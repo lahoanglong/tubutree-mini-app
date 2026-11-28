@@ -23,6 +23,8 @@ export const SEASONAL_THEMES = ['none', 'christmas', 'tet'];
 export const EXPECT_KEYS = ['emailLoginConfigured', 'seasonalTheme', 'webGuestCheckoutEnabled'];
 /** Sàn tối thiểu của sitemap: PROD có hàng trăm địa chỉ, dưới sàn này là sitemap hỏng hay rỗng chứ không phải catalogue nhỏ. */
 export const MIN_SITEMAP_LOCS = 30;
+/** Số ký tự chữ tối thiểu của một trang đã dựng (khung chờ hay lỗi dữ liệu thường ngắn hơn nhiều). */
+export const MIN_PAGE_TEXT = 40;
 const FETCH_TIMEOUT_MS = 20_000;
 const NAV_TIMEOUT_MS = 45_000;
 const IDLE_TIMEOUT_MS = 10_000;
@@ -131,6 +133,12 @@ export function judgeConfig(res, expect = {}) {
  * Phán một lượt mở trang. `audit` do `auditPage` đo: status, console, pageErrors, failed, bad, scrollWidth, clientWidth, emailForm.
  * `needEmailForm`: trang /dang-nhap phải có ô Email (khi cấu hình công khai báo đã cấu hình Email).
  */
+/** Đường dẫn không dấu `/` cuối (trừ gốc), để so trang đã mở với trang trình duyệt dừng lại. */
+export function pathOf(url) {
+  const p = new URL(url).pathname;
+  return p.length > 1 ? p.replace(/\/+$/, '') : p;
+}
+
 export function judgePage(audit, { needEmailForm = false } = {}) {
   const problems = [];
   if (audit.status !== 200) problems.push(`HTTP ${audit.status}`);
@@ -140,6 +148,9 @@ export function judgePage(audit, { needEmailForm = false } = {}) {
   if (bad.length > 0) problems.push(`${bad.length} request hỏng: ${bad.slice(0, 3).join(' | ')}`);
   if (audit.scrollWidth > audit.clientWidth) problems.push(`cuộn ngang: rộng ${audit.scrollWidth}px > khung ${audit.clientWidth}px`);
   if (needEmailForm && !audit.emailForm) problems.push('không thấy ô Email (input[type=email])');
+  const wantPath = pathOf(audit.url);
+  if (audit.finalPath !== wantPath) problems.push(`chuyển hướng: mở ${wantPath} nhưng dừng ở ${audit.finalPath}`);
+  if (audit.textLength < MIN_PAGE_TEXT || audit.controls < 1) problems.push(`trang gần như trống: ${audit.textLength} ký tự chữ, ${audit.controls} điều khiển`);
   return { ok: problems.length === 0, problems };
 }
 
@@ -194,7 +205,7 @@ export function isCancelledPrefetch(url, errorText) {
  */
 export async function auditPage(context, blocked, url, { waitEmailForm = false } = {}) {
   const page = await context.newPage();
-  const audit = { url, status: 0, console: [], pageErrors: [], failed: [], bad: [], scrollWidth: 0, clientWidth: 0, emailForm: false };
+  const audit = { url, status: 0, console: [], pageErrors: [], failed: [], bad: [], scrollWidth: 0, clientWidth: 0, emailForm: false, finalPath: '', textLength: 0, controls: 0 };
   const blockedUrls = () => new Set(Array.from(blocked, (k) => k.slice(k.indexOf(' ') + 1)));
   page.on('console', (msg) => {
     if (msg.type() !== 'error') return;
@@ -206,6 +217,11 @@ export async function auditPage(context, blocked, url, { waitEmailForm = false }
   page.on('requestfailed', (req) => {
     const why = req.failure()?.errorText ?? '';
     if (why.includes('ERR_BLOCKED_BY_CLIENT') && blockedUrls().has(req.url())) return;
+    // Mọi yêu cầu ghi đều bị ta chặn; lúc rời trang Chromium báo chúng ERR_ABORTED (fetch keepalive) thay vì ERR_BLOCKED_BY_CLIENT. Vẫn là ghi bị chặn, không phải trang hỏng.
+    if (!SAFE_METHODS.has(req.method())) {
+      blocked.add(`${req.method()} ${req.url()}`);
+      return;
+    }
     if (isCancelledPrefetch(req.url(), why)) return;
     audit.failed.push(`${req.method()} ${req.url()} ${why}`.trim());
   });
@@ -234,7 +250,22 @@ export async function auditPage(context, blocked, url, { waitEmailForm = false }
     }));
     audit.scrollWidth = m.scrollWidth;
     audit.clientWidth = m.clientWidth;
+    audit.finalPath = pathOf(page.url());
+    // Trang 200 mà không dựng gì (lỗi dữ liệu phía máy chủ, khung chờ) vẫn không có lỗi console: đòi có chữ và có điều khiển nhìn thấy.
+    const content = await page.evaluate(() => ({
+      text: (document.body?.innerText ?? '').replace(/\s+/g, ' ').trim().length,
+      controls: Array.from(document.querySelectorAll('a[href], button, input, select, textarea')).filter((el) => {
+        const r = el.getBoundingClientRect();
+        return r.width > 1 && r.height > 1 && getComputedStyle(el).visibility !== 'hidden';
+      }).length,
+    }));
+    audit.textLength = content.text;
+    audit.controls = content.controls;
   } finally {
+    // Đóng thẳng một trang đang mở làm Playwright bỏ qua route cho yêu cầu phát ra lúc `pagehide` (sendBeacon của analytics, fetch keepalive).
+    // Rời sang about:blank trước: `pagehide` bắn khi trang còn sống và route của context còn chặn ghi.
+    await page.goto('about:blank').catch(() => undefined);
+    await page.waitForTimeout(300).catch(() => undefined);
     await page.close().catch(() => undefined);
   }
   return audit;
@@ -259,6 +290,12 @@ export async function openBrowser(widths) {
       locale: 'vi-VN',
       timezoneId: 'Asia/Ho_Chi_Minh',
       serviceWorkers: 'block',
+    });
+    // Lớp phòng thủ thứ hai ngoài route chặn ghi: web đọc `navigator.doNotTrack` để tắt analytics/vitals, và `sendBeacon` không gửi gì,
+    // nên lượt khói không để lại sự kiện giả trên PROD ngay cả khi route bị bỏ qua lúc đóng trang.
+    await context.addInitScript(() => {
+      Object.defineProperty(Navigator.prototype, 'doNotTrack', { get: () => '1', configurable: true });
+      Navigator.prototype.sendBeacon = () => true;
     });
     const blocked = new Set();
     await context.route('**/*', (route) => {

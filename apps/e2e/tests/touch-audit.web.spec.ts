@@ -6,7 +6,7 @@ import { solidPng } from './support/noise-png';
 import { tourEntries } from './support/tour';
 import { mockTourWorld, tourUser } from './support/tour-world';
 import { settle } from './support/visual';
-import { AUDIT_HEIGHT, AUDIT_WIDTH, auditScreen, probeOnTinyButton } from './support/touch-audit';
+import { AUDIT_HEIGHT, AUDIT_WIDTH, MIN_CONTROLS, auditScreen, pathnameOf, probeOnTinyButton } from './support/touch-audit';
 
 /**
  * Kiểm toán vùng chạm toàn trang của web ở 360px (tubu-w58-01): Trang chủ, Danh mục, Chi tiết sản phẩm, Giỏ hàng, Thanh toán, Vườn Xanh, Quét mã, Tài khoản.
@@ -57,10 +57,12 @@ for (const entry of entries) {
     const res = await page.goto(entry.web);
     expect(res?.status(), `${entry.web} phải mở được`).toBeLessThan(400);
     await settle(page);
-    // Trang rỗng (lỗi dựng, khung chờ) thì phép đo qua vì không có gì để đo: đòi có điều khiển trong thân trang, và riêng Quét mã phải có ô nhập mã.
-    expect(await page.locator('main a[href], main button, main input').count(), `${entry.web}: thân trang chưa dựng`).toBeGreaterThan(0);
-    if (entry.key === '/points/scan') await expect(page.locator('main input').first(), 'Quét mã: chưa dựng ô nhập mã').toBeVisible();
+    // Màn bị chuyển hướng (đăng nhập, về giỏ) sẽ đo nhầm màn khác dưới tên này.
+    expect(pathnameOf(page.url()), `${entry.web}: bị chuyển hướng sang màn khác`).toBe(pathnameOf(new URL(entry.web, page.url()).href));
+    // Quét mã chỉ có ô nhập mã khi cấu hình bật; thiếu ô này thì màn đo là màn trống.
+    if (entry.key === '/points/scan') await expect(page.locator('main input:visible').first(), 'Quét mã: chưa dựng ô nhập mã').toBeVisible();
     const result = await auditScreen(page, 'web', entry.name);
+    expect(result.controls, `${entry.name} 360px: bộ dò chỉ xét ${result.controls} điều khiển (màn chưa dựng hay bị phủ)`).toBeGreaterThanOrEqual(MIN_CONTROLS);
     expect(result.unexpected, `${entry.name} 360px: điều khiển dưới 44 × 44px (đo cả trang)`).toEqual([]);
   });
 }

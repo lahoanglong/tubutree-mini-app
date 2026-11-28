@@ -29,7 +29,7 @@ export interface KnownGap {
 export const KNOWN_GAPS: KnownGap[] = [];
 
 export interface AuditResult {
-  /** Số điều khiển nhìn thấy trên trang lúc đo: bằng 0 nghĩa là phép đo không có gì để đo (trang rỗng), không phải "không có vi phạm". */
+  /** Số điều khiển bộ dò thật sự xét: nhìn thấy và không nằm trong `aria-hidden`/`inert`/`hidden` (bộ dò bỏ qua các điều khiển đó). Thấp hơn `MIN_CONTROLS` nghĩa là màn không dựng hay bị phủ, không phải "không có vi phạm". */
   controls: number;
   found: string[];
   unexpected: string[];
@@ -40,11 +40,25 @@ const slug = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/
 
 const CONTROLS = 'button, a[href], [role="button"], [role="checkbox"], [role="radio"], [role="switch"], [role="tab"], input:not([type="hidden"]), select, textarea';
 
+/** Sàn số điều khiển được xét trên mỗi màn: màn dựng đủ (đầu trang, thân, thanh đáy) luôn có hơn thế nhiều. */
+export const MIN_CONTROLS = 5;
+
 async function countControls(page: Page): Promise<number> {
-  return page.evaluate((sel) => Array.from(document.querySelectorAll(sel)).filter((el) => {
-    const r = el.getBoundingClientRect();
-    return r.width > 1 && r.height > 1 && getComputedStyle(el).visibility !== 'hidden';
-  }).length, CONTROLS);
+  return page.evaluate(
+    (sel) =>
+      Array.from(document.querySelectorAll(sel)).filter((el) => {
+        if (el.closest('[aria-hidden="true"], [hidden], [inert], [data-probe-ignore]')) return false;
+        const r = el.getBoundingClientRect();
+        return r.width > 1 && r.height > 1 && getComputedStyle(el).visibility !== 'hidden' && getComputedStyle(el).display !== 'none';
+      }).length,
+    CONTROLS,
+  );
+}
+
+/** Đường dẫn của URL hiện tại (bỏ `/` cuối, trừ gốc), để biết màn đo có đúng là màn đã mở hay bị chuyển hướng. */
+export function pathnameOf(url: string): string {
+  const p = new URL(url).pathname;
+  return p.length > 1 ? p.replace(/\/+$/, '') : p;
 }
 
 /**

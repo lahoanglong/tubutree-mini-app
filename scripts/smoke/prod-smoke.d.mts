@@ -26,6 +26,9 @@ export interface PageAudit {
   scrollWidth: number;
   clientWidth: number;
   emailForm: boolean;
+  finalPath: string;
+  textLength: number;
+  controls: number;
 }
 export interface CheckResult {
   name?: string;
@@ -60,6 +63,8 @@ export function parseSitemapLocs(xml: string): string[];
 export function pickPdpPath(locs: string[]): string | null;
 export function judgeSitemap(res: { status: number; text: string }, webOrigin: string): CheckResult & { count?: number; pdp?: string | null };
 export function judgeConfig(res: { status: number; text: string }, expect?: Record<string, string | boolean>): CheckResult & { cfg?: Record<string, unknown> };
+export const MIN_PAGE_TEXT: number;
+export function pathOf(url: string): string;
 export function judgePage(audit: PageAudit, opts?: { needEmailForm?: boolean }): { ok: boolean; problems: string[] };
 export function summaryLines(opts: SmokeOptions, outcome: SmokeOutcome, when: string): string[];
 export function isCancelledPrefetch(url: string, errorText: string): boolean;

@@ -2,6 +2,7 @@ import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
+  MIN_PAGE_TEXT,
   MIN_SITEMAP_LOCS,
   isCancelledPrefetch,
   judgeConfig,
@@ -10,6 +11,7 @@ import {
   openBrowser,
   parseArgs,
   parseSitemapLocs,
+  pathOf,
   pickPdpPath,
   probeZmp,
   runSmoke,
@@ -20,18 +22,24 @@ import {
 } from '../../../../../scripts/smoke/prod-smoke.mjs';
 
 const SITE = 'https://tubutree.com';
-const cleanAudit = (over: Partial<PageAudit> = {}): PageAudit => ({
-  url: `${SITE}/`,
-  status: 200,
-  console: [],
-  pageErrors: [],
-  failed: [],
-  bad: [],
-  scrollWidth: 360,
-  clientWidth: 360,
-  emailForm: true,
-  ...over,
-});
+const cleanAudit = (over: Partial<PageAudit> = {}): PageAudit => {
+  const audit: PageAudit = {
+    url: `${SITE}/`,
+    status: 200,
+    console: [],
+    pageErrors: [],
+    failed: [],
+    bad: [],
+    scrollWidth: 360,
+    clientWidth: 360,
+    emailForm: true,
+    finalPath: '',
+    textLength: 500,
+    controls: 12,
+    ...over,
+  };
+  return { ...audit, finalPath: over.finalPath ?? pathOf(audit.url) };
+};
 const sitemapXml = (locs: string[]) => `<?xml version="1.0"?><urlset>${locs.map((l) => `<url><loc>${l}</loc></url>`).join('')}</urlset>`;
 const manyLocs = [SITE, `${SITE}/san-pham/a-1`, ...Array.from({ length: MIN_SITEMAP_LOCS }, (_, i) => `${SITE}/chinh-sach/p${i}`)];
 
@@ -118,6 +126,17 @@ describe('prod-smoke: phán một lượt mở trang', () => {
     expect(r.ok).toBe(false);
     const all = r.problems.join(' | ');
     for (const want of ['HTTP 500', '1 lỗi console', '1 lỗi script', '2 request hỏng', 'cuộn ngang: rộng 420px', 'ô Email']) expect(all).toContain(want);
+  });
+  it('trang bị chuyển hướng sang trang khác, hay chỉ còn khung trống, đều đỏ dù HTTP 200 và không lỗi console', () => {
+    const moved = judgePage(cleanAudit({ url: `${SITE}/vuon-xanh`, finalPath: '/dang-nhap' }));
+    expect(moved.ok).toBe(false);
+    expect(moved.problems.join(' | ')).toContain('chuyển hướng: mở /vuon-xanh nhưng dừng ở /dang-nhap');
+    expect(judgePage(cleanAudit({ url: `${SITE}/vuon-xanh/`, finalPath: '/vuon-xanh' })).ok).toBe(true);
+    for (const empty of [{ textLength: MIN_PAGE_TEXT - 1 }, { controls: 0 }]) {
+      const r = judgePage(cleanAudit(empty));
+      expect(r.ok).toBe(false);
+      expect(r.problems.join(' | ')).toContain('trang gần như trống');
+    }
   });
   it('ô Email chỉ đòi khi needEmailForm', () => {
     expect(judgePage(cleanAudit({ emailForm: false })).ok).toBe(true);
@@ -249,12 +268,18 @@ describe('prod-smoke: trình duyệt thật chặn ghi (máy chủ cục bộ, k
       if (url.startsWith('/sink')) return void res.writeHead(204).end();
       if (url.startsWith('/gone.png')) return void res.writeHead(404).end();
       res.writeHead(200, { 'content-type': 'text/html' });
-      if (url.startsWith('/clean')) return void res.end(`${meta}<title>ok</title><p>xin chào</p>`);
+      if (url.startsWith('/clean')) return void res.end(`${meta}<title>ok</title><main><h1>Trang sạch của máy chủ cục bộ</h1><p>Nội dung đủ dài để qua ngưỡng trang trống.</p><a href="/clean">về trang sạch</a></main>`);
       if (url.startsWith('/writes'))
         return void res.end(
-          `${meta}<title>w</title><script>fetch('/sink/post',{method:'POST',body:'a=1'}).catch(()=>{});fetch('/sink/put',{method:'PUT'}).catch(()=>{});navigator.sendBeacon('/sink/beacon','x');</script><p>ghi</p>`,
+          `${meta}<title>w</title><script>fetch('/sink/post',{method:'POST',body:'a=1'}).catch(()=>{});fetch('/sink/put',{method:'PUT'}).catch(()=>{});navigator.sendBeacon('/sink/beacon','x');</script><main><h1>Trang ghi dữ liệu khi tải</h1><p>Nội dung đủ dài để qua ngưỡng trang trống.</p><a href="/clean">về trang sạch</a></main>`,
         );
-      if (url.startsWith('/broken')) return void res.end(`${meta}<title>b</title><img src="/gone.png" alt=""><script>console.error("boom");</script><div style="width:900px;height:10px;background:red"></div>`);
+      if (url.startsWith('/unload'))
+        return void res.end(
+          `${meta}<title>u</title><main><h1>Trang gửi dữ liệu lúc rời đi</h1><p>Nội dung đủ dài để qua ngưỡng trang trống.</p><a href="/clean">về trang sạch</a></main>` +
+            `<script>const send=()=>{fetch('/sink/unload-fetch',{method:'POST',body:'a=1',keepalive:true}).catch(()=>{});};` +
+            `addEventListener('pagehide',send);addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')send();});addEventListener('beforeunload',send);</script>`,
+        );
+      if (url.startsWith('/broken')) return void res.end(`${meta}<title>b</title><main><h1>Trang hỏng có chủ ý, đủ chữ để không bị coi là trống</h1><a href="/clean">về</a></main><img src="/gone.png" alt=""><script>console.error("boom");</script><div style="width:900px;height:10px;background:red"></div>`);
       res.end('<!doctype html><title>?</title>');
     });
     await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
@@ -286,6 +311,19 @@ describe('prod-smoke: trình duyệt thật chặn ghi (máy chủ cục bộ, k
     expect(got.filter((s) => !/^(GET|HEAD|OPTIONS) /.test(s))).toEqual([]);
     expect(browser.blockedList().some((s) => s.startsWith('POST ') && s.includes('/sink/post'))).toBe(true);
     expect(browser.blockedList().some((s) => s.startsWith('PUT ') && s.includes('/sink/put'))).toBe(true);
+    expect(judgePage(a)).toEqual({ ok: true, problems: [] });
+  }, 60_000);
+
+  it('ghi phát ra lúc rời/đóng trang (pagehide, visibilitychange, fetch keepalive) cũng không tới máy chủ', async (ctx) => {
+    if (!browser) return ctx.skip();
+    const before = seen.length;
+    const a = await browser.audit(360, `${base}/unload`);
+    // Yêu cầu lúc đóng có thể tới trễ: đợi thêm rồi mới kết luận.
+    await new Promise((r) => setTimeout(r, 1000));
+    const got = seen.slice(before);
+    expect(got.some((s) => s.startsWith('GET /unload'))).toBe(true);
+    expect(got.filter((s) => !/^(GET|HEAD|OPTIONS) /.test(s))).toEqual([]);
+    expect(browser.blockedList().some((s) => s.startsWith('POST ') && s.includes('/sink/unload-fetch'))).toBe(true);
     expect(judgePage(a)).toEqual({ ok: true, problems: [] });
   }, 60_000);
 

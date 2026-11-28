@@ -3,7 +3,7 @@ import { mockExternalPoints } from './support/external-points-mocks';
 import { tourEntries } from './support/tour';
 import { mockTourWorld, tourUser } from './support/tour-world';
 import { settle } from './support/visual';
-import { AUDIT_HEIGHT, AUDIT_WIDTH, auditScreen, probeOnTinyButton } from './support/touch-audit';
+import { AUDIT_HEIGHT, AUDIT_WIDTH, MIN_CONTROLS, auditScreen, pathnameOf, probeOnTinyButton } from './support/touch-audit';
 
 /**
  * Kiểm toán vùng chạm toàn trang của Mini App ở 360px (tubu-w58-01), cùng tám màn với `touch-audit.web.spec.ts`: Trang chủ, Danh mục, Chi tiết sản phẩm, Giỏ hàng,
@@ -40,13 +40,14 @@ for (const entry of entries) {
     // Phiên khôi phục bất đồng bộ: đo trước khi đăng nhập xong sẽ đo màn của khách chưa đăng nhập.
     await expect
       .poll(() => api.callsTo('POST', '/auth/guest').length + api.callsTo('POST', '/auth/zalo-mini-app').length + api.callsTo('POST', '/auth/refresh').length, { timeout: 8000 })
-      .toBeGreaterThan(0)
-      .catch(() => {});
+      .toBeGreaterThan(0);
     await settle(page);
-    // Trang rỗng (lỗi dựng, khung chờ) thì phép đo qua vì không có gì để đo: đòi có điều khiển trên trang.
-    expect(await page.locator('button, a[href], [role="button"], input').count(), `${entry.miniapp}: màn chưa dựng`).toBeGreaterThan(0);
-    if (entry.key === '/points/scan') await expect(page.locator('input').first(), 'Quét mã: chưa dựng ô nhập mã').toBeVisible();
+    // Màn bị chuyển hướng (đăng nhập, về giỏ) sẽ đo nhầm màn khác dưới tên này.
+    expect(pathnameOf(page.url()), `${entry.miniapp}: bị chuyển hướng sang màn khác`).toBe(pathnameOf(new URL(entry.miniapp, page.url()).href));
+    // Quét mã chỉ có ô nhập mã khi cấu hình bật; thiếu ô này thì màn đo là màn trống.
+    if (entry.key === '/points/scan') await expect(page.locator('input:visible').first(), 'Quét mã: chưa dựng ô nhập mã').toBeVisible();
     const result = await auditScreen(page, 'miniapp', entry.name);
+    expect(result.controls, `${entry.name} 360px: bộ dò chỉ xét ${result.controls} điều khiển (màn chưa dựng hay bị phủ)`).toBeGreaterThanOrEqual(MIN_CONTROLS);
     expect(result.unexpected, `${entry.name} 360px: điều khiển dưới 44 × 44px (đo cả trang)`).toEqual([]);
   });
 }

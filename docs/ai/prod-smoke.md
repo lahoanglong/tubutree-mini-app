@@ -1,6 +1,6 @@
 # Khói PROD sau mỗi lần phát hành
 
-Script: `scripts/smoke/prod-smoke.mjs`. **Chỉ đọc**: không đăng nhập, không ghi gì lên PROD. Mọi lời gọi ra mạng ngoài trình duyệt là GET. Trong trình duyệt, mọi yêu cầu không phải GET/HEAD/OPTIONS (POST, PUT, `sendBeacon`...) bị chặn ngay tại trình duyệt, không tới máy chủ; script chỉ đếm và nêu chúng. Script không đọc `.env`, không dùng `ZMP_TOKEN`, không chạy `zmp login` hay `zmp deploy`.
+Script: `scripts/smoke/prod-smoke.mjs`. **Chỉ đọc**: không đăng nhập, không ghi gì lên PROD. Mọi lời gọi ra mạng ngoài trình duyệt là GET. Trong trình duyệt, mọi yêu cầu không phải GET/HEAD/OPTIONS (POST, PUT, fetch keepalive...) bị chặn ngay tại trình duyệt, không tới máy chủ; script chỉ đếm và nêu chúng. Có thêm hai lớp phòng thủ: trang chạy với `navigator.doNotTrack = '1'` (web tắt analytics và vitals) và `navigator.sendBeacon` không gửi gì, nên lượt khói không để lại sự kiện giả trên PROD; mỗi trang được đưa về `about:blank` trước khi đóng để các yêu cầu bắn lúc `pagehide` vẫn đi qua route chặn ghi (đóng thẳng một trang đang mở làm Playwright bỏ qua route cho chúng). Script không đọc `.env`, không dùng `ZMP_TOKEN`, không chạy `zmp login` hay `zmp deploy`.
 
 ## Cách gọi (wave release)
 
@@ -26,7 +26,7 @@ Mã thoát: `0` mọi mục đạt, `1` có mục đỏ, `2` sai đối số. Cu
 
 ## Kiểm gì
 
-- **Năm trang x từng khổ:** Trang chủ `/`, `/dang-nhap` (phải có `input[type=email]` hiện ra), `/quet-ma`, `/vuon-xanh`, và một trang sản phẩm (trang `/san-pham/<slug>` đầu tiên của sitemap, nên lần nào cũng cùng một trang). Mỗi lượt: HTTP 200, **0 lỗi console, 0 lỗi script, 0 request hỏng** (kể cả phản hồi HTTP >= 400), **0 cuộn ngang** (`scrollWidth` <= khung nhìn, đo sau khi kéo xuống đáy).
+- **Năm trang x từng khổ:** Trang chủ `/`, `/dang-nhap` (phải có `input[type=email]` hiện ra), `/quet-ma`, `/vuon-xanh`, và một trang sản phẩm (trang `/san-pham/<slug>` đầu tiên của sitemap, nên lần nào cũng cùng một trang). Mỗi lượt: HTTP 200, trình duyệt dừng đúng đường dẫn đã mở (chuyển hướng sang trang khác là đỏ), trang không trống (từ 40 ký tự chữ và ít nhất một điều khiển nhìn thấy), **0 lỗi console, 0 lỗi script, 0 request hỏng** (kể cả phản hồi HTTP >= 400), **0 cuộn ngang** (`scrollWidth` <= khung nhìn, đo sau khi kéo xuống đáy). Yêu cầu ghi bị chặn (kể cả khi Chromium báo `ERR_ABORTED` lúc rời trang) được đếm ở `ghi bị chặn`, không tính là request hỏng.
   - Miễn đúng một trường hợp: yêu cầu nạp trước của `<Link>` (`?_rsc=`) bị Next huỷ, trình duyệt báo `net::ERR_ABORTED` dù máy chủ không lỗi. `ERR_ABORTED` của ảnh, script hay API vẫn đỏ.
 - **`GET <api>/api/config/public`:** JSON, `emailLoginConfigured` là boolean, `seasonalTheme` thuộc `none|christmas|tet`. Chú ý: đường đúng là `/api/config/public` ở host API (`api.tubutree.com`); `/api/public-config` không có, và host web không proxy `/api`. Dòng kết quả in kèm `webGuestCheckoutEnabled` để so đầu và cuối wave.
 - **`GET <web>/sitemap.xml`:** có `<urlset>`, từ 30 địa chỉ trở lên (PROD hiện 156), cùng gốc với web, có trang chủ và ít nhất một `/san-pham/<slug>`.
@@ -41,4 +41,4 @@ Mã thoát: `0` mọi mục đạt, `1` có mục đỏ, `2` sai đối số. Cu
 
 ## Kiểm script
 
-`pnpm --filter @tubutree/web exec vitest run ./src/lib/smoke/prod-smoke.spec.ts` (qua cổng RAM; viết `./src/...`, không viết `src/...` vì cổng đổi thành `--changed`). Spec chạy Chromium thật với máy chủ cục bộ để chứng minh POST, PUT và `sendBeacon` bị chặn (máy chủ không nhận yêu cầu ghi nào); máy không có Chromium của Playwright thì ba ca này tự bỏ qua.
+`pnpm --filter @tubutree/web exec vitest run ./src/lib/smoke/prod-smoke.spec.ts` (qua cổng RAM; viết `./src/...`, không viết `src/...` vì cổng đổi thành `--changed`). Spec chạy Chromium thật với máy chủ cục bộ để chứng minh POST, PUT, `sendBeacon` lúc tải và fetch keepalive lúc rời trang (`pagehide`, `visibilitychange`) đều không tới máy chủ (máy chủ không nhận yêu cầu ghi nào, kể cả sau 1 giây chờ); máy không có Chromium của Playwright thì các ca này tự bỏ qua.
