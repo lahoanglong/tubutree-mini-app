@@ -23,6 +23,12 @@ import { AdventGreenStrip, ChristmasHomeHero } from '@/components/home/season/ch
 import { OrderConsent } from '@/components/order-consent';
 import { pdpBuyModes } from '@tubutree/app-core/commerce/pdp-buy-modes';
 import { pdpHighlights } from '@tubutree/app-core/commerce/pdp-highlights';
+import { Button } from '@/components/mini/button';
+import { Burst } from '@/components/game/burst';
+import { GardenHero } from '@/components/game/garden-hero';
+import { SoundToggle } from '@/components/game/sound-toggle';
+import { TierMedallion } from '@/components/loyalty/tier-medallion';
+import { WasteRulesSheet, WasteStepStrip } from '@/components/recycle/waste-steps';
 import { BannerCarousel, CartVoucherHintStrip, ComboCard, Countdown, FlashSoldBar, Heading, FreeShippingProgressBar, FreeshipAddonRail, FrequentlyBoughtTogether, ProductStoryShowcase, ProductTrustStrip, QuickReorderStrip, Section, SectionHeader, SortBar, StoryReelStrip, Text, VoucherPicker, VoucherTicket } from '@/components/mini';
 
 const GALLERY_REEL_ITEMS = [
@@ -92,6 +98,51 @@ const comboRows = COMBO_LINES.map((l) => (
     <Text variant="body-sm" as="div">Dòng giỏ {l.id.toUpperCase()}</Text>
   </div>
 ));
+
+const GALLERY_ECO = { progress: 24, target: 60, treeType: 'Cây Dứa Fuwa3e', treesPlanted: 2 };
+const GALLERY_RHYTHM = { lastCheckInAt: '2026-11-28T03:00:00.000Z', activeToday: true };
+const GALLERY_WASTE_STEPS = ['Chọn các món bạn muốn đổi.', 'Mang tới điểm nhận hoặc gửi theo hướng dẫn.', 'Nhận Điểm Xanh sau khi Tubu kiểm hàng.'];
+const GALLERY_WASTE_METHODS = [
+  { label: 'Mang tới điểm nhận', line: 'Đưa trực tiếp tới quầy gần bạn.' },
+  { label: 'Gửi qua đường bưu điện', line: 'Đóng gói và gửi về kho Tubu.' },
+];
+const GALLERY_WASTE_ITEMS = [
+  { name: 'Chai nhựa PET', notes: ['Rửa sạch, bỏ nắp.', 'Tối thiểu 5 chai mỗi lần.'] },
+  { name: 'Hộp giấy', notes: ['Gấp phẳng, không dính dầu mỡ.'] },
+];
+
+function RulesSheetDemo({ full }: { full: boolean }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <Button variant="secondary" onPress={() => setOpen(true)}>
+        Mở thể lệ
+      </Button>
+      <WasteRulesSheet
+        open={open}
+        onClose={() => setOpen(false)}
+        steps={full ? GALLERY_WASTE_STEPS : []}
+        methods={full ? GALLERY_WASTE_METHODS : []}
+        items={GALLERY_WASTE_ITEMS}
+        rulesHref="/ds-gallery"
+      />
+    </>
+  );
+}
+
+function BurstDemo() {
+  const [n, setN] = useState(0);
+  return (
+    <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
+      <div style={{ position: 'relative', width: 64, height: 64 }}>
+        <Burst key={n} />
+      </div>
+      <Button variant="secondary" onPress={() => setN((v) => v + 1)}>
+        Phát lại
+      </Button>
+    </div>
+  );
+}
 
 function Group({ name, children }: { name: string; children: ReactNode }) {
   return (
@@ -515,6 +566,69 @@ export function DsGallery() {
           </Variant>
           <Variant label="đổi trả tắt: hai trụ cột + xem chính sách vận chuyển">
             <ProductTrustStrip view={productTrustStrip({ fulfillerKind: 'TUBU', returnWindowDays: 0 })} />
+          </Variant>
+        </Group>
+
+        <Group name="tier-medallion">
+          {[0, 1, 2, 3].map((rank) => (
+            <Variant key={rank} label={`hạng ${rank}, cỡ lg`}>
+              <TierMedallion rank={rank} label={`Hạng ${rank}`} />
+            </Variant>
+          ))}
+          <Variant label="bốn cỡ: sm, md, lg, xl (hạng 1, chỉ trang trí)">
+            <div style={{ display: 'flex', alignItems: 'flex-end', gap: 16 }}>
+              {(['sm', 'md', 'lg', 'xl'] as const).map((size) => (
+                <TierMedallion key={size} rank={1} size={size} />
+              ))}
+            </div>
+          </Variant>
+        </Group>
+
+        <Group name="waste-step-strip">
+          <Variant label="giao tại điểm + gửi bưu điện">
+            <WasteStepStrip flags={{ dropoff: true, mailin: true }} />
+          </Variant>
+          <Variant label="chỉ giao tại điểm">
+            <WasteStepStrip flags={{ dropoff: true, mailin: false }} />
+          </Variant>
+          <Variant label="chỉ gửi bưu điện">
+            <WasteStepStrip flags={{ dropoff: false, mailin: true }} />
+          </Variant>
+        </Group>
+
+        <Group name="waste-rules-sheet">
+          <Variant label="đủ ba mục: các bước, cách giao, điều kiện từng món">
+            <RulesSheetDemo full />
+          </Variant>
+          <Variant label="chỉ điều kiện từng món (mở từ bước chọn món)">
+            <RulesSheetDemo full={false} />
+          </Variant>
+        </Group>
+
+        <Group name="garden-hero">
+          <Variant label="cây đang lớn, hôm nay đã chăm">
+            <GardenHero eco={GALLERY_ECO} totalSeeds={120} streakDays={5} rhythm={GALLERY_RHYTHM} />
+          </Variant>
+          <Variant label="đủ tiến độ, sẵn sàng thu hoạch">
+            <GardenHero eco={{ ...GALLERY_ECO, progress: 60 }} totalSeeds={120} streakDays={5} rhythm={GALLERY_RHYTHM} harvestReady />
+          </Variant>
+          <Variant label="cây héo vì quá hạn chưa tưới">
+            <GardenHero eco={GALLERY_ECO} totalSeeds={8} streakDays={0} rhythm={{ lastCheckInAt: null, activeToday: false }} wilted />
+          </Variant>
+          <Variant label="chưa có dữ liệu hồ sơ">
+            <GardenHero eco={undefined} totalSeeds={undefined} streakDays={undefined} rhythm={{ lastCheckInAt: undefined, activeToday: false }} />
+          </Variant>
+        </Group>
+
+        <Group name="sound-toggle">
+          <Variant label="bật/tắt âm thanh (nhớ lựa chọn)">
+            <SoundToggle />
+          </Variant>
+        </Group>
+
+        <Group name="burst">
+          <Variant label="chùm hạt khi nhận thưởng (bấm Phát lại để xem lần nữa)">
+            <BurstDemo />
           </Variant>
         </Group>
       </div>
