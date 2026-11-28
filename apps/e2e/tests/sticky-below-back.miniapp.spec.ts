@@ -89,7 +89,8 @@ for (const safe of SAFE_TOPS) {
       await expect(tablist).toBeVisible({ timeout: 15_000 });
       const scroller = page.locator('.zaui-page', { has: tablist }).first();
       await scroller.evaluate((el) => el.scrollTo(0, 5000));
-      await expect.poll(() => scroller.evaluate((el) => el.scrollTop), { timeout: 10_000 }).toBeGreaterThan(300);
+      // Tab Chăm vườn gọn từ W62 (bỏ thẻ hướng dẫn, thẻ chuỗi dài): ở vùng an toàn 0px trang chỉ cuộn được ~260px, vẫn đủ để thanh tab phải dính.
+      await expect.poll(() => scroller.evaluate((el) => el.scrollTop), { timeout: 10_000 }).toBeGreaterThan(200);
       const sticky = page.locator('.sticky-below-back');
       expect(await page.evaluate(() => document.body.classList.contains('with-back-btn'))).toBe(true);
       await expect.poll(async () => round((await sticky.boundingBox())!.y), { timeout: 5_000 }).toBe(56 + safe);

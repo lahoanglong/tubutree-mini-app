@@ -410,8 +410,9 @@ test.describe('Web /quet-ma: sai 4 số cuối không tạo dòng "Đang kiểm 
       await footer.scrollIntoViewIfNeeded();
       await expect(footer).toBeVisible();
       const box = await footer.boundingBox();
-      // Chân trang gọn (W59): điện thoại không quá ~một phần ba màn, máy tính không thành bức tường chữ.
-      expect(box!.height).toBeLessThanOrEqual(width >= 768 ? 460 : 300);
+      // Chân trang gọn: máy tính không thành bức tường chữ. Điện thoại theo chân trang Bộ Công Thương của W62 (7 link chính sách 2 cột + dòng pháp lý,
+      // đo ~346px ở 360/375), không còn ngân sách 300px của bản 5 link W59.
+      expect(box!.height).toBeLessThanOrEqual(width >= 768 ? 460 : 360);
       if (SHOTS) await footer.screenshot({ path: `${SHOTS}/web${width}-w59-footer.png` });
     });
   }

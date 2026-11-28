@@ -195,7 +195,7 @@ test.describe('Buy-flow 4a — mua lại, tab Đơn hàng', () => {
     await expect(page.getByRole('button', { name: `Đơn ${DELIVERED_CODE}` })).toBeVisible();
   });
 
-  test('/subscriptions là trang đích Mua xoay vòng (W171), không còn redirect: khách chưa có gói thấy quyền lợi + kệ sản phẩm; nút "Xem mục Định kỳ" mở thẳng tab Định kỳ', async ({ page, api }) => {
+  test('/subscriptions là trang đích Mua xoay vòng (W171), không còn redirect: khách chưa có gói thấy dải quyền lợi + kệ sản phẩm; lối "Lịch của tôi" mở thẳng tab Định kỳ', async ({ page, api }) => {
     mockBuyFlowSession(api);
     mockOrdersTab(api);
     api.get('/me/subscriptions', []);
@@ -205,7 +205,7 @@ test.describe('Buy-flow 4a — mua lại, tab Đơn hàng', () => {
     await expect(page.getByTestId('subscription-products')).toBeVisible();
     await expect(page).toHaveURL(/\/subscriptions$/);
 
-    await page.getByRole('button', { name: 'Xem mục Định kỳ trong Đơn hàng' }).click();
+    await page.getByTestId('subscription-hero').getByRole('button', { name: /^Lịch của tôi/ }).click();
     await expect(page).toHaveURL(/\/orders\?tab=subscriptions$/, { timeout: 15_000 });
     await expect(page.getByRole('tab', { name: 'Định kỳ' })).toHaveAttribute('aria-selected', 'true', { timeout: 15_000 });
     await expect(page.getByRole('tab', { name: 'Tất cả' })).toHaveAttribute('aria-selected', 'false');
