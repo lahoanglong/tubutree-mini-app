@@ -71,6 +71,7 @@ export const CLIENT_EVENT_NAMES = [
   'miniapp_smartbar_click',
   'campaign_banner_click',
   'campaign_landing_view',
+  'noel_action',
 ] as const;
 
 /**
@@ -325,6 +326,7 @@ export interface RecycleFunnelProps {
 
 export const SERVER_EVENT_NAMES = [
   'add_to_cart',
+  'arcade_run',
   'coupon_applied',
   'engagement_action',
   'ext_claim_credited',

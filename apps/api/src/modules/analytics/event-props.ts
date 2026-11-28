@@ -21,6 +21,7 @@ import {
   WEB_VITAL_NAMES,
   type ClientEventName,
 } from '@tubutree/shared-types';
+import { NOEL_ORNAMENT_SLOTS } from './noel-metrics-window';
 import { isVitalRoute } from './vitals/vitals-rules';
 
 // Cách khách gửi link mời từ thẻ thành tích Sổ tay Xanh. Không đặt ở shared-types: gói đó (CJS) nằm trọn trong chunk khởi động của web.
@@ -29,6 +30,8 @@ const GREEN_CARD_SHARE_METHODS = ['share', 'copy'] as const;
 const GREEN_CARD_SHARE_SURFACES = ['order', 'account'] as const;
 // Nơi hiện thẻ "Mua lại" hàng tiêu hao (w36-01): khối đầu trang Tài khoản, giỏ trống, hoặc đầu trang Tiết kiệm với Refill (w55-01). Không đặt ở shared-types, cùng lý do trên.
 const REPURCHASE_DUE_SURFACES = ['account', 'cart_empty', 'refill_landing'] as const;
+// Thao tác Noel Xanh ở máy khách (tab Noel của Admin): mở khoá/treo/gỡ món trên cây thông, bấm chia sẻ thiệp, bật/tắt tuyết. Không có hằng này ở shared-types vì lý do trên.
+export const NOEL_ACTIONS = ['ornament_unlock', 'ornament_on', 'ornament_off', 'share_tap', 'snow_on', 'snow_off'] as const;
 
 type Rule = (v: unknown) => boolean;
 
@@ -178,6 +181,8 @@ export const CLIENT_EVENT_RULES: Record<ClientEventName, EventRule> = {
   // Hiệu quả chiến dịch (w52-01): chỉ id chiến dịch (cuid công khai), không mang slug, tên hay khách. Admin đếm theo `props.campaignId` (campaign-roi.ts).
   campaign_banner_click: { props: { campaignId: ID }, required: ['campaignId'] },
   campaign_landing_view: { props: { campaignId: ID }, required: ['campaignId'] },
+  // Noel Xanh (wave tubu-w58-02): thao tác và món (một trong sáu món cố định), không mang mã khách, mã mời hay nội dung thiệp.
+  noel_action: { props: { action: oneOf(NOEL_ACTIONS), slot: oneOf(NOEL_ORNAMENT_SLOTS) }, required: ['action'] },
 };
 
 /**

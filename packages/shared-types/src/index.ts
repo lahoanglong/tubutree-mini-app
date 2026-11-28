@@ -35,3 +35,4 @@ export * from './gift-trial';
 export * from './guest-order';
 export * from './order-code';
 export * from './goodwill';
+export * from './noel-metrics';
