@@ -25,7 +25,6 @@ import { GardenHero } from './garden-hero';
 import { GardenPlots } from './garden-plots';
 import { EcoImpact } from './eco-impact';
 import { WaterTank } from './water-tank';
-import { SeasonEmpty } from './season-banner';
 
 describe('OrderWaterCard', () => {
   it('hiện nguồn "Từ đơn hàng" và tiến độ tuần', () => {
@@ -103,12 +102,12 @@ describe('GardenHero', () => {
     expect(screen.queryByText(/400/)).toBeNull();
     expect(screen.getByText(/thu hoạch ngay/i)).toBeInTheDocument();
   });
-  it('hai chip thành tích, viên chuỗi chỉ ghi "N ngày" (không lặp nguyên văn "Chuỗi N ngày" của thẻ Điểm danh), dải có bảy ô', () => {
+  it('hai chip thành tích, không có viên chuỗi trên thẻ cây (viên chuỗi ở dưới hai nút, w62-01), dải có bảy ô', () => {
     const { container } = render(hero({ eco: { progress: 10, target: 60, treeType: 'Sồi', treesPlanted: 2 }, totalSeeds: 10, streakDays: 5 }));
     expect(screen.getByText('10/60💧')).toBeInTheDocument();
     expect(screen.getByText('🌳 Đã thu hoạch 2 cây')).toBeInTheDocument();
-    expect(screen.getByRole('img', { name: 'Chuỗi điểm danh 5 ngày' })).toHaveTextContent('5 ngày');
-    expect(container.textContent).not.toContain('Chuỗi 5 ngày');
+    expect(screen.queryByTestId('hero-streak')).toBeNull();
+    expect(container.textContent).not.toMatch(/5 ngày/);
     expect(screen.getByTestId('week-rhythm').querySelectorAll('li')).toHaveLength(7);
   });
   it('tên thẻ: có loài thì hiện loài; loài mặc định hay trống thì "Cây của bạn"; chưa có dữ liệu vườn thì "Vườn của bạn"', () => {
@@ -186,10 +185,6 @@ describe('G3 lượt 2', () => {
   it('thẻ nước đơn nói rõ lần mua giao thành công và trần tuần', () => {
     render(<OrderWaterCard info={{ perOrder: 100, weeklyCap: 300, weeklyGranted: 0 }} onShop={vi.fn()} />);
     expect(screen.getByText(/Mỗi lần mua giao thành công \+100/)).toHaveTextContent('tối đa 300');
-  });
-  it('màn mùa rỗng có tiêu đề và lời nhắn', () => {
-    render(<SeasonEmpty />);
-    expect(screen.getByTestId('season-empty')).toBeInTheDocument();
   });
   it('hộp thu hoạch ghi giá trị, đơn tối thiểu, hạn của mã', () => {
     const base = { open: true, guest: false, onLogin: vi.fn(), certificate: null, species: null, points: null, sprout: false, couponCapped: null, nextTarget: 60, onClose: vi.fn(), onShare: vi.fn(), onUseCoupon: vi.fn() };
