@@ -72,6 +72,10 @@ export const IMAGE_COMPATIBLE_MIGRATIONS: readonly string[] = [
   '20261127220000_w45_02_users_merged_into_idx',
   // Chỉ thêm hai dòng cờ game mini vào `system_configs`, không đổi schema; image cũ không đọc hai khoá này.
   '20261128140000_w48_01b_game_mini_arcade_flags',
+  // Chỉ thêm một dòng `theme.seasonal` vào `system_configs`, không đổi schema; image cũ không đọc khoá này.
+  '20261128190000_w57_01_theme_seasonal',
+  // Bảng mới `order_staff_notes` rỗng lúc tạo, FK CASCADE về orders (khoá ngắn, lock_timeout 5 giây); image cũ không đọc, không ghi.
+  '20261128220000_w51_01_order_staff_notes',
 ];
 
 /**
