@@ -4,7 +4,8 @@ const mocks = vi.hoisted(() => ({ getPublicConfig: vi.fn() }));
 vi.mock('../services/api', () => ({ api: { get: vi.fn() } }));
 vi.mock('../services/shop-api', () => ({ getPublicConfig: mocks.getPublicConfig }));
 
-import { fallbackFaq, fetchSupportContact } from './about-data';
+import { fetchSupportContact } from './about-data';
+import { fallbackFaq } from './about-faq';
 
 describe('fetchSupportContact (Q-17: liên hệ đọc từ /config/public, dòng chưa có giá trị thì ẩn)', () => {
   beforeEach(() => vi.clearAllMocks());

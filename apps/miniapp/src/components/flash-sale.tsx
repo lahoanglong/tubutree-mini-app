@@ -26,7 +26,7 @@ import { useCountdown } from '../hooks/use-countdown';
 import { useNotify } from '../hooks/use-notify';
 import { usePublicConfig } from '../hooks/use-public-config';
 import { useAuthStore } from '../store/auth';
-import { browserStorage } from '../utils/recently-viewed';
+import { browserStorage } from '../utils/browser-storage';
 import { FLASH_NEXT_SLOT_HEIGHT, FLASH_SKELETON_HEIGHT, readFlashHint, readFlashSlotHint, writeFlashHint } from '@tubutree/app-core/home-layout';
 import { useLockedMutation } from './game/use-locked-mutation';
 import { Skeleton } from './ui/skeleton';

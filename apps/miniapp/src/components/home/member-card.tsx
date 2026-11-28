@@ -11,7 +11,7 @@ import { useSmartNavigate } from '../../lib/smart-nav';
 import { getLoyalty } from '../../services/account-api';
 import { useAuthStore } from '../../store/auth';
 import { haptic } from '../../utils/haptic';
-import { pointsSummary } from '../../utils/points-lots';
+import { pointsSummary } from '@tubutree/app-core/points-summary';
 import { Icon } from '../ui/icon';
 import { Skeleton } from '../ui/skeleton';
 import { Text } from '../ui/text';

@@ -11,7 +11,7 @@ import { useClaimCoupon } from '../../hooks/use-claim-coupon';
 import { useCouponUse } from '../../hooks/use-coupon-use';
 import { getLoadErrorMessage } from '../../services/api';
 import { coreHttp } from '../../services/core-http';
-import { browserStorage } from '../../utils/recently-viewed';
+import { browserStorage } from '../../utils/browser-storage';
 import { Button } from '../ui/button';
 import { Chip } from '../ui/chip';
 import { EmptyState, ErrorState } from '../ui/empty-state';

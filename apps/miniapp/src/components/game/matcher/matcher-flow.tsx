@@ -45,7 +45,7 @@ import { trackEvent } from '../../../services/analytics';
 import { cartStorefrontSlug } from '../../../services/cart-key';
 import { coreHttp } from '../../../services/core-http';
 import { useAuthStore } from '../../../store/auth';
-import { browserStorage } from '../../../utils/recently-viewed';
+import { browserStorage } from '../../../utils/browser-storage';
 import '../mini/mini-game.css';
 import './matcher.css';
 

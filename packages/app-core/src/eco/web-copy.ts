@@ -1,5 +1,6 @@
 import { fillTemplate } from '../copy-template';
-import { ecoFactsFor, ecoGrams } from './facts';
+import { ecoFactsFor } from './fact-lines';
+import { ecoGrams } from './facts';
 
 /**
  * Chữ "Điểm cộng xanh" chỉ có ở web: link nguồn mở được (webview Zalo chặn link ngoài), thẻ so sánh, hàng của bảng "So với món tương tự" và

@@ -11,7 +11,7 @@ import { useCheckIn } from '../../hooks/use-check-in';
 import { useLoginWithNotice } from '../../hooks/use-login-notice';
 import { useAuthStore } from '../../store/auth';
 import { haptic } from '../../utils/haptic';
-import { browserStorage } from '../../utils/recently-viewed';
+import { browserStorage } from '../../utils/browser-storage';
 import { serverNow } from '../../utils/server-clock';
 import { SR_ONLY } from '../ui/sr-only';
 import { flakeVars, SnowfallLayer, useReducedMotion, XmasIcon } from './snowfall';

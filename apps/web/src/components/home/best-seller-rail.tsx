@@ -3,7 +3,7 @@
 import { useQuery } from '@tanstack/react-query';
 import type { BestSellersBasis } from '@tubutree/app-core/api/browse';
 import type { ProductCard as ProductCardData } from '@tubutree/app-core/api/catalog';
-import { bestSellersHeading, curatedShelfItems } from '@tubutree/app-core/browse/best-sellers';
+import { bestSellersHeading, curatedShelfItems } from '@tubutree/app-core/browse/best-sellers-heading';
 import { homeBestSellerQuery } from '@tubutree/app-core/queries/home';
 import { bestSellerShelfItems, ranksAreSequential, seeAllHref } from '@tubutree/app-core/merch/home-shelves';
 import { shelf } from '@tubutree/app-core/merch/shelves';

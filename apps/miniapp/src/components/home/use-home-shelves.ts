@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import type { BestSellersBasis, BestSellersPage } from '@tubutree/app-core/api/browse';
-import { comboView, type ComboView } from '@tubutree/app-core/commerce/bundle-view';
+import { comboView, type ComboView } from '@tubutree/app-core/commerce/bundle-combo';
 import { quickReorderShelfItems } from '@tubutree/app-core/commerce/quick-reorder';
 import { homePromoPick, type HomeKindState, type HomePromoKind } from '@tubutree/app-core/home-layout';
 import { COMBO_HOLD_MS, comboShelfEntry, composeHomeShelves, flashExcludedVariations, flashShelfEntry, bestSellerShelfItems, purchasedShelfEntry } from '@tubutree/app-core/merch/home-shelves';

@@ -6,6 +6,11 @@
  * KHÔNG lưu giá: giá đổi theo giờ vàng/khuyến mãi nên giá chụp lúc xem sẽ lệch giá thật (R4-BUYER-5). Dải hiển thị hỏi giá hiện
  * hành theo slug. Mục cũ còn trường `price` vẫn đọc được, trường đó bị bỏ khi đọc/ghi lại.
  */
+import { browserStorage, type StorageLike } from './browser-storage';
+
+// Trang chủ và nhiều khối chỉ cần `browserStorage`: lấy từ browser-storage.ts để không kéo bộ "Đã xem gần đây" vào gói đầu của Mini.
+export { browserStorage, type StorageLike } from './browser-storage';
+
 export interface RecentlyViewedItem {
   slug: string;
   name: string;
@@ -13,24 +18,10 @@ export interface RecentlyViewedItem {
   viewedAt: number;
 }
 
-export interface StorageLike {
-  getItem(key: string): string | null;
-  setItem(key: string, value: string): void;
-  removeItem(key: string): void;
-}
-
 export const RECENTLY_VIEWED_KEY = 'tubu_recently_viewed';
 export const RECENTLY_VIEWED_MAX = 20;
 /** Bắn trên `window` sau mỗi lần ghi để các hook cùng tab cập nhật (sự kiện `storage` chỉ tới tab KHÁC). */
 export const RECENTLY_VIEWED_EVENT = 'tubu:recently-viewed';
-
-export function browserStorage(): StorageLike | null {
-  try {
-    return typeof localStorage === 'undefined' ? null : localStorage;
-  } catch {
-    return null;
-  }
-}
 
 function isItem(x: unknown): x is RecentlyViewedItem {
   if (typeof x !== 'object' || x === null) return false;

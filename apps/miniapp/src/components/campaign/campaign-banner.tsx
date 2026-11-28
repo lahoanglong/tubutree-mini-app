@@ -3,7 +3,7 @@ import type { CampaignPlacement } from '@tubutree/app-core/api/campaign';
 import { OFFERS_BANNER_HINT_KEY, readBannerHint, writeBannerHint, type HomeKindState } from '@tubutree/app-core/home-layout';
 import { useCampaignSlides } from '../../hooks/use-campaign-slides';
 import { trackEvent } from '../../services/analytics';
-import { browserStorage } from '../../utils/recently-viewed';
+import { browserStorage } from '../../utils/browser-storage';
 import { Skeleton } from '../ui/skeleton';
 
 // Cùng chunk với băng chuyền của Trang chủ; không có slide thì không tải mã này.

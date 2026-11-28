@@ -24,7 +24,7 @@ const MARKER = /\/\/ hardcoded-amount-ok: (.+)$/;
 const VI_FILES = readdirSync(__dirname)
   .filter((f) => /^vi(-[a-z-]+)?\.ts$/.test(f))
   .map((f) => `i18n/${f}`);
-const FILES = [...VI_FILES, 'pages/about-data.ts'];
+const FILES = [...VI_FILES, 'pages/about-data.ts', 'pages/about-faq.ts'];
 
 const isCommentOnly = (line: string) => /^\s*(\/\/|\/\*|\*)/.test(line);
 const hits = FILES.flatMap((file) =>
@@ -90,7 +90,7 @@ describe('chữ hiển thị không viết cứng số tiền', () => {
   });
 
   it('quét cả vi.ts lẫn câu hỏi thường gặp dự phòng của trang Về Tubu Tree', () => {
-    expect(FILES).toEqual(expect.arrayContaining(['i18n/vi.ts', 'pages/about-data.ts']));
+    expect(FILES).toEqual(expect.arrayContaining(['i18n/vi.ts', 'pages/about-data.ts', 'pages/about-faq.ts']));
   });
 
   it('mọi dòng có số tiền cứng đều ghi lý do ngoại lệ ngay trên dòng', () => {

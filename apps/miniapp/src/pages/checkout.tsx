@@ -58,7 +58,7 @@ import { checkoutEtaLabel, etaSchedule } from '@tubutree/app-core/shipping-eta';
 import { createOrderKeyRing } from '../utils/idempotency';
 import { settleWithin } from '../utils/settle-within';
 import { rememberActiveOrder } from '@tubutree/app-core/home-todo-rows';
-import { browserStorage } from '../utils/recently-viewed';
+import { browserStorage } from '../utils/browser-storage';
 import {
   checkoutPoints,
   isInvoiceValid,

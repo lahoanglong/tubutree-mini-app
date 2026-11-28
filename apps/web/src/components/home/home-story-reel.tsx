@@ -10,7 +10,7 @@ import { productQuery } from '@tubutree/app-core/queries/catalog';
 import { homeBestSellerQuery } from '@tubutree/app-core/queries/home';
 import { fillCopy } from '@tubutree/app-core/shop-copy';
 import { guestQuickAddLogin, useQuickAdd } from '@/app/tai-khoan/yeu-thich/quick-add';
-import { ProductStoryShowcase, StoryReelStrip } from '@/components/mini';
+import { StoryReelStrip } from '@/components/mini';
 import { coreHttp } from '@/lib/core-http';
 import { formatVnd } from '@/lib/format-vnd';
 import { useCardPricing } from '@/lib/use-card-pricing';
@@ -29,6 +29,24 @@ function sessionStore(): Storage | null {
 }
 
 const detailOf = (slug: string) => ({ ...productQuery(coreHttp, slug), staleTime: DETAIL_STALE });
+
+type ShowcaseModule = typeof import('@/components/mini/product-story-showcase');
+let showcaseModule: ShowcaseModule | null = null;
+let showcaseLoad: Promise<ShowcaseModule> | null = null;
+/**
+ * Reel toàn màn chỉ dựng sau khi khách chạm một vòng, nên mã của nó (~17 KB gzip) không nằm trong JS tải lần đầu của Trang chủ. Chạm hay rê vào vòng
+ * (`onWarm`) là bắt đầu tải cùng lúc với chi tiết món; lỗi tải thì lần sau thử lại.
+ */
+function loadShowcase(): Promise<ShowcaseModule> {
+  showcaseLoad ??= import('@/components/mini/product-story-showcase').then(
+    (m) => (showcaseModule = m),
+    (err: unknown) => {
+      showcaseLoad = null;
+      throw err;
+    },
+  );
+  return showcaseLoad;
+}
 
 /**
  * Khung chờ toàn màn trong lúc tải chi tiết món: cùng khung và nút đóng với Reel thật (nút đóng 44x44 dùng được ngay, Escape đóng), nên Reel hiện ra không chớp.
@@ -95,6 +113,18 @@ function ReelOverlay({ slug, items, onGo, onClose, onFail, onAdd }: OverlayProps
   useEffect(() => {
     if (q.isError) failRef.current();
   }, [q.isError]);
+  const [showcase, setShowcase] = useState<ShowcaseModule | null>(showcaseModule);
+  useEffect(() => {
+    if (showcase) return;
+    let live = true;
+    loadShowcase().then(
+      (m) => live && setShowcase(m),
+      () => live && failRef.current(),
+    );
+    return () => {
+      live = false;
+    };
+  }, [showcase]);
 
   const skipRef = useRef<() => void>(() => undefined);
   skipRef.current = () => (next ? onGo(next) : onClose());
@@ -106,7 +136,8 @@ function ReelOverlay({ slug, items, onGo, onClose, onFail, onAdd }: OverlayProps
     if (detail && next) void qc.prefetchQuery(detailOf(next));
   }, [qc, detail, next]);
 
-  if (!detail || skip || !card) return <ReelPending onClose={onClose} />;
+  if (!detail || skip || !card || !showcase) return <ReelPending onClose={onClose} />;
+  const { ProductStoryShowcase } = showcase;
   const index = slugs.indexOf(slug);
   return (
     <ProductStoryShowcase
@@ -148,7 +179,10 @@ export function HomeStoryReel({ initialBestSellers }: { initialBestSellers?: Bes
     setSeen((prev) => markReelSeen(sessionStore(), prev, slug));
     setOpenSlug(slug);
   };
-  const warm = (slug: string) => void qc.prefetchQuery(detailOf(slug));
+  const warm = (slug: string) => {
+    void loadShowcase().catch(() => undefined);
+    void qc.prefetchQuery(detailOf(slug));
+  };
   const close = () => setOpenSlug(null);
   const fail = () => {
     setOpenSlug(null);

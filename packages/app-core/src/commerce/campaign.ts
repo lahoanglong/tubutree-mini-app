@@ -1,10 +1,9 @@
-import type { CampaignBanner, CampaignCouponDTO } from '../api/campaign';
+import type { CampaignBanner } from '../api/campaign';
 import type { PageResponse, ProductCard } from '../api/catalog';
 import type { HomeKindState } from '../home-layout';
 import { CAMPAIGN_ENTITY_SLUG_RE, CAMPAIGN_INTERNAL_TARGETS, CAMPAIGN_SLIDES_MAX, campaignLinkUsable } from '@tubutree/shared-types';
 import { liveRoute } from '../merch/route-fallback';
 import { fillBootCopy } from '../shop-copy-boot';
-import { sortVouchers, voucherView, type VoucherView } from './voucher';
 
 export { CAMPAIGN_SLIDES_MAX };
 export const CAMPAIGN_PRODUCTS_PAGE = 20;
@@ -93,11 +92,6 @@ export function campaignDateRange(c: Pick<CampaignBanner, 'startAt' | 'endAt'>):
   const a = vnDayMonth(c.startAt);
   const b = vnDayMonth(c.endAt);
   return a && b ? fillBootCopy('campaign.dateRange', { a, b }) : '';
-}
-
-/** Mã của chiến dịch dạng thẻ voucher: sắp hết hạn trước. Là mã công khai nên trạng thái luôn "saved" (dùng được ngay), không có nút nhận. */
-export function campaignVoucherViews(coupons: readonly CampaignCouponDTO[], now: number): VoucherView[] {
-  return sortVouchers([...coupons], now).map((c) => voucherView(c, now));
 }
 
 /** Gộp các trang sản phẩm đã tải của trang chiến dịch (xem thêm từng 20 món); trang chưa về bị bỏ qua. */

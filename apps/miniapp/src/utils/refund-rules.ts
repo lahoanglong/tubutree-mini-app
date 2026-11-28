@@ -1,6 +1,9 @@
 import type { OrderStatus, PaymentMethod, PaymentStatus } from '@tubutree/shared-types';
 import { formatDateTime, formatVnd } from './format';
 
+// Hai luật hạn thanh toán ở payment-deadline.ts (Việc cần làm ở Trang chủ dùng, nằm trong gói đầu của Mini); giữ export ở đây cho các màn đơn.
+export { canPayOrderNow, showsPaymentDeadline } from './payment-deadline';
+
 /** Lý do đổi/trả chọn sẵn — cùng mã với API (return-reasons.ts). "Lý do khác" bắt buộc mô tả. */
 export const RETURN_REASONS = [
   { code: 'DEFECTIVE', label: 'Sản phẩm lỗi, hỏng' },
@@ -149,24 +152,6 @@ export function showsRefundPanel(o: { status: OrderStatus; paymentStatus: Paymen
   return (
     o.status === 'CANCELLED' || o.status === 'RETURNED' || o.status === 'DELIVERED' || o.paymentStatus === 'PAID' || o.paymentStatus === 'REFUNDED'
   );
-}
-
-/** Đơn trả trước đang chờ tiền và còn hạn — hiện "Thanh toán trước HH:mm dd/MM/yyyy". */
-export function showsPaymentDeadline(o: { status: OrderStatus; paymentStatus: PaymentStatus; paymentDeadline?: string | null }): boolean {
-  return o.status === 'PENDING_PAYMENT' && o.paymentStatus === 'UNPAID' && !!o.paymentDeadline;
-}
-
-/**
- * Đơn chuyển khoản còn chờ tiền, Tubu chưa nhận xử lý tay và chưa quá hạn — dùng chung cho nút "Thanh toán ngay" ở chi tiết
- * đơn và thẻ đơn. Quá hạn thì cron sắp huỷ đơn nên không mời trả nữa; không có hạn (hoặc hạn không đọc được) thì giữ như cũ.
- */
-export function canPayOrderNow(
-  o: { status: OrderStatus; paymentMethod: PaymentMethod; manualHandling?: boolean; paymentDeadline?: string | null },
-  now: number = Date.now(),
-): boolean {
-  if (o.status !== 'PENDING_PAYMENT' || o.paymentMethod !== 'BANK_TRANSFER' || o.manualHandling) return false;
-  const deadline = o.paymentDeadline ? Date.parse(o.paymentDeadline) : Number.NaN;
-  return Number.isNaN(deadline) || deadline > now;
 }
 
 export interface ReturnLike {

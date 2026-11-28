@@ -2,7 +2,7 @@ import { useEffect, useState, useSyncExternalStore, type ComponentProps, type Re
 import { HOME_SETTLING_HEIGHTS, purchasedSkeletonHeight, readPurchasedHint, type HomeInterleaveCard } from '@tubutree/app-core/home-layout';
 import { PURCHASED_RAIL_LIMIT, usePurchasedItems } from '../../hooks/use-purchased-items';
 import { isChunkError } from '../../utils/chunk-error';
-import { browserStorage } from '../../utils/recently-viewed';
+import { browserStorage } from '../../utils/browser-storage';
 import { PurchasedRailSkeleton } from '../reorder/purchased-rail-skeleton';
 import { BestSellerRail } from './best-seller-rail';
 import type * as BelowModule from './home-below';

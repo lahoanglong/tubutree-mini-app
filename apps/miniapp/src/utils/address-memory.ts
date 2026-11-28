@@ -1,4 +1,4 @@
-import { browserStorage, type StorageLike } from './recently-viewed';
+import { browserStorage, type StorageLike } from './browser-storage';
 import {
   isLegacyGeo,
   LAST_GEO_KEY,

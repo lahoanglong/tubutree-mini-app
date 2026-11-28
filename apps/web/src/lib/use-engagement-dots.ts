@@ -1,8 +1,8 @@
 'use client';
 
 import { useQuery } from '@tanstack/react-query';
-import { dailyMissionsQuery } from '@tubutree/app-core/engagement/api';
-import { checkInDotMovesToGarden, gardenDotOn, profileDotOn } from '@tubutree/app-core/engagement/view';
+import { dailyMissionsQuery } from '@tubutree/app-core/engagement/daily-api';
+import { checkInDotMovesToGarden, gardenDotOn, profileDotOn } from '@tubutree/app-core/engagement/dots';
 import { checkInQuery } from '@tubutree/app-core/queries/loyalty';
 import { useAuthPhase } from '@/lib/auth-phase';
 import { coreHttp } from '@/lib/core-http';

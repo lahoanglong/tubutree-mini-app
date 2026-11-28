@@ -5,6 +5,8 @@ import { SHOP_MAX_SECTIONS } from './collection-view';
 import type { ShopStat } from './shop-stats';
 import { expiryText, type VoucherView } from './voucher';
 
+export { comboTotals } from './combo-totals';
+
 /** Số sản phẩm mỗi trang của tab Sản phẩm (Mini App "Xem thêm", web lg phân trang số). */
 export const SHOP_PAGE_SIZE = 20;
 
@@ -99,17 +101,6 @@ export function uniqueShopProducts<P extends { id: string }>(collections: { item
 export function planShopSections<C extends { kind: string; items: { product: { id: string } }[] }>(collections: C[]): { main: C[]; extra: C[] } {
   const live = collections.filter((c) => c.items.length > 0 && (c.kind !== 'COMBO' || new Set(c.items.map((i) => i.product.id)).size >= 2));
   return { main: live.slice(0, SHOP_MAX_SECTIONS), extra: live.slice(SHOP_MAX_SECTIONS) };
-}
-
-/**
- * Tổng combo để hiện "Mua cả bộ": giảm sàn từng dòng, đúng phép tính `allocateComboDiscounts` của API, nên số ở trang shop
- * khớp số giỏ trừ (giỏ vẫn là nguồn chính thức). `pct` hỏng hoặc ≤0 thì không giảm, quá 100 kẹp 100.
- */
-export function comboTotals(prices: readonly number[], pct: number | null): { total: number; comboTotal: number; saving: number } {
-  const total = prices.reduce((s, p) => s + p, 0);
-  const rate = typeof pct === 'number' && Number.isFinite(pct) && pct > 0 ? Math.min(pct, 100) : 0;
-  const saving = prices.reduce((s, p) => s + Math.floor((p * rate) / 100), 0);
-  return { total, comboTotal: total - saving, saving };
 }
 
 /** Bậc CTV chỉ hiện từ bậc thứ 2 (§4 Q9): thiếu cờ `publicBadge` (API cũ) cũng ẩn. */

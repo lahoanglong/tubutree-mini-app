@@ -1,7 +1,7 @@
 import { Component, lazy, Suspense, useEffect, useState, type CSSProperties, type ReactNode } from 'react';
 import { CHRISTMAS_HERO_HEIGHT, normalizeSeasonalTheme, readSeasonHint, seasonHasHomeTheme, writeSeasonHint } from '@tubutree/app-core/seasonal/seasonal-theme';
 import { usePublicConfig } from '../../hooks/use-public-config';
-import { browserStorage } from '../../utils/recently-viewed';
+import { browserStorage } from '../../utils/browser-storage';
 
 const ChristmasHome = lazy(() => import('../season/christmas-home'));
 

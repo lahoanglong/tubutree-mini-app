@@ -3,6 +3,7 @@
 import { useSyncExternalStore } from 'react';
 import Link from 'next/link';
 import { useQuery } from '@tanstack/react-query';
+import type { PublicConfig } from '@tubutree/app-core/api/config';
 import { extractClaimCode } from '@tubutree/app-core/claim-code';
 import { MARKETPLACE_CLAIM_WEB_COPY as WEB } from '@tubutree/app-core/marketplace-claim-copy';
 import { MARKETPLACE_SCAN_COPY, scanGuideCollapsed } from '@tubutree/app-core/marketplace-scan-guide';
@@ -114,8 +115,8 @@ function AuthedScan({ search }: { search: string }) {
   );
 }
 
-export function ScanView() {
-  const cfg = usePublicConfig();
+export function ScanView({ initialConfig }: { initialConfig?: PublicConfig } = {}) {
+  const cfg = usePublicConfig(initialConfig);
   const phase = useAuthPhase();
   // Máy chủ dựng không có query; trình duyệt đọc lại sau khi hydrate nên không lệch HTML.
   const search = useSyncExternalStore(noSubscribe, () => window.location.search, () => '');

@@ -105,7 +105,7 @@ import { PdpHighlights } from '../components/product/pdp-highlights';
 import { PdpBuyModes } from '../components/product/pdp-buy-modes';
 import { pdpBuyModeOrRetail, pdpBuyModes, type PdpBuyModeKey } from '@tubutree/app-core/commerce/pdp-buy-modes';
 import { pdpDescriptionLead, pdpHighlights } from '@tubutree/app-core/commerce/pdp-highlights';
-import { ecoFactLines } from '@tubutree/app-core/eco/facts';
+import { ecoFactLines } from '@tubutree/app-core/eco/fact-lines';
 import { PriceTag } from '../components/ui/price-tag';
 import { PointsEarnLine } from '../components/product/points-earn-line';
 import { Badge } from '../components/ui/badge';

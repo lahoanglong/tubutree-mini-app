@@ -20,7 +20,8 @@ import { PageHeader } from '../components/ui/page-header';
 import { ScrollRow } from '../components/ui/scroll-row';
 import { Skeleton } from '../components/ui/skeleton';
 import { Heading, Text } from '../components/ui/text';
-import { DEFAULT_SUPPORT, fallbackFaq, fetchFaqs, fetchSupportContact } from './about-data';
+import { fallbackFaq, fetchFaqs } from './about-faq';
+import { DEFAULT_SUPPORT, fetchSupportContact } from './about-data';
 
 const ALL_CATS = 'Tất cả';
 

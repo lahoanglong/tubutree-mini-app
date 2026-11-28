@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({ touch: vi.fn(), clicks: [] as Array<number | undefined> }));
 // clickedAgoMs tách riêng để các ca cũ vẫn so nguyên dto; ca về lúc bấm đọc mocks.clicks.
-vi.mock('../services/affiliate-api', () => ({
+vi.mock('../services/affiliate-launch-api', () => ({
   recordReferralTouch: ({ clickedAgoMs, ...dto }: { clickedAgoMs?: number }) => {
     mocks.clicks.push(clickedAgoMs);
     return mocks.touch(dto);

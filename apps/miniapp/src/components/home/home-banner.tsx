@@ -2,7 +2,7 @@ import { lazy, Suspense, useState } from 'react';
 import { readBannerHint, type HomeKindState } from '@tubutree/app-core/home-layout';
 import { useHomeBanners } from '../../hooks/use-home-banners';
 import { trackEvent } from '../../services/analytics';
-import { browserStorage } from '../../utils/recently-viewed';
+import { browserStorage } from '../../utils/browser-storage';
 import { Skeleton } from '../ui/skeleton';
 
 // Nạp lười: không có slide thì gói đầu không mang mã băng chuyền (autoplay, chấm, nút dừng).
