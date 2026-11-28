@@ -16,8 +16,8 @@ const LINK =
 /** Kênh cộng đồng: chữ nhỏ cho gọn một hàng ở 360px, vùng chạm vẫn 44px. */
 const SMALL_LINK =
   'inline-flex min-h-11 min-w-11 items-center justify-center gap-1 text-xs font-medium text-stone-600 transition-colors hover:text-forest-800 hover:underline';
-/** Ô của lưới chính sách / hỗ trợ: chữ nhỏ canh trái, vùng chạm 44px; lưới đều cột nên không có link lẻ rớt dòng. */
-const GRID_BASE = 'inline-flex min-h-11 min-w-0 items-center gap-1.5 text-xs font-medium transition-colors hover:text-forest-800 hover:underline';
+/** Ô của lưới chính sách / hỗ trợ: chữ nhỏ canh trái, link phủ cả ô nên nhãn ngắn ("Đổi trả", "Blog") vẫn rộng ≥ 44px; lưới đều cột nên không có link lẻ rớt dòng. */
+const GRID_BASE = 'inline-flex min-h-11 w-full min-w-0 items-center gap-1.5 text-xs font-medium transition-colors hover:text-forest-800 hover:underline';
 const GRID_LINK = `${GRID_BASE} text-stone-600`;
 const GRID_CONTACT = `${GRID_BASE} text-forest-700`;
 
