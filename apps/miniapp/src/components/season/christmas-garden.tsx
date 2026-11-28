@@ -16,7 +16,7 @@ import {
 } from '@tubutree/app-core/seasonal/xmas-tree';
 import { shareLink } from '../../services/zmp-bridge';
 import { useAuthStore } from '../../store/auth';
-import { browserStorage } from '../../utils/recently-viewed';
+import { browserStorage } from '../../utils/browser-storage';
 import { withReferral } from '../../utils/share-link';
 import { sfx } from '../../utils/sfx';
 import { Burst } from '../game/burst';

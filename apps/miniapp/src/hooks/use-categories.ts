@@ -4,7 +4,7 @@ import { Baby, Coffee, Droplets, Flower2, HeartHandshake, LayoutGrid, Recycle, S
 import { categoryIconKey, type CategoryIconKey } from '@tubutree/app-core/browse/category-icons';
 import { fetchCategories, type CategoryDTO } from '../services/shop-api';
 import { vi } from '../i18n/vi';
-import { browserStorage } from '../utils/recently-viewed';
+import { browserStorage } from '../utils/browser-storage';
 
 export interface CategoryEntry {
   kind: 'category' | 'segment';

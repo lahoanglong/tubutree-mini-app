@@ -1,4 +1,4 @@
-import type { EcoFactLine } from '../eco/facts';
+import type { EcoFactLine } from '../eco/fact-lines';
 
 /**
  * Khối "Điểm nổi bật" của trang sản phẩm (Mini App và web, THUẦN): gộp Điểm cộng xanh, mô tả ngắn và chứng nhận thành tối đa 3 dòng đọc lướt,

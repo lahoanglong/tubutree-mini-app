@@ -2,7 +2,7 @@ import type { GiftComboDTO, GiftLanding } from '../api/bundle';
 import type { GiftTrialSummaryDTO } from '@tubutree/shared-types';
 import { fillTemplate } from '../copy-template';
 import { fillCopy } from '../shop-copy';
-import { comboView, type ComboView } from './bundle-view';
+import { comboView, type ComboView } from './bundle-combo';
 import { cartGiftThreshold, computeCartThresholdProgress } from './cart-progress';
 import { vnd } from './money';
 

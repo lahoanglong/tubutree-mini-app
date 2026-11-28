@@ -27,7 +27,7 @@ import type {
 import { cartStorefrontSlug } from './cart-key';
 import type { MyRefund, RefundBankInput, ReturnReasonCode } from '../utils/refund-rules';
 import { imageTimeout } from './http';
-import { reviewFilterQuery, type ReviewFilterKey } from '@tubutree/app-core/commerce/review-filter';
+import { reviewFilterQuery, type ReviewFilterKey } from '@tubutree/app-core/commerce/review-query';
 
 /** Shape phân trang backend trả về (§12.1): { data, meta }. */
 export interface PageResponse<T> {

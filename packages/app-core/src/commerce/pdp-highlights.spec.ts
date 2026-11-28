@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { EcoFactLine } from '../eco/facts';
+import type { EcoFactLine } from '../eco/fact-lines';
 import { PDP_HIGHLIGHTS_MAX, benefitLines, pdpDescriptionLead, pdpHighlights } from './pdp-highlights';
 
 const eco = (kind: EcoFactLine['kind'], text = `eco ${kind}`): EcoFactLine => ({ kind, text, sourceUrl: 'https://pannature.org/x', sourceHost: 'pannature.org' });

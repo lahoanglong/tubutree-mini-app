@@ -4,7 +4,7 @@ import { RHYTHM_STORAGE_KEY, mergeLocalRhythmDays, parseLocalRhythmDays, vnDayKe
 import { useRealUser } from '../../hooks/use-real-user';
 import { arcadeStatusQuery } from '../../services/arcade-api';
 import { useAuthStore } from '../../store/auth';
-import { browserStorage } from '../../utils/recently-viewed';
+import { browserStorage } from '../../utils/browser-storage';
 
 const DAY_CHECK_MS = 60_000;
 

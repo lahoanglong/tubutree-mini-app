@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
-import { dailyMissionsQuery } from '@tubutree/app-core/engagement/api';
-import { checkInDotMovesToGarden, gardenDotOn, profileDotOn } from '@tubutree/app-core/engagement/view';
+import { dailyMissionsQuery } from '@tubutree/app-core/engagement/daily-api';
+import { checkInDotMovesToGarden, gardenDotOn, profileDotOn } from '@tubutree/app-core/engagement/dots';
 import { coreHttp } from '../services/core-http';
 import { getDailyCheckInStatus } from '../services/account-api';
 import { useAuthStore } from '../store/auth';

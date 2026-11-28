@@ -4,7 +4,7 @@ import { expiringCouponIds, mergeSeenCouponIds, offersDotReason, readSeenCoupons
 import type { CouponDTO } from '@tubutree/app-core/api/loyalty';
 import { getCoupons, getDailyCheckInStatus } from '../services/account-api';
 import { useAuthStore } from '../store/auth';
-import { browserStorage } from '../utils/recently-viewed';
+import { browserStorage } from '../utils/browser-storage';
 
 const seenQueryKey = (userId: string | null | undefined) => ['offers-seen-coupons', userId ?? null] as const;
 const readSeen = (userId: string | null | undefined) => readSeenCoupons(browserStorage(), userId);

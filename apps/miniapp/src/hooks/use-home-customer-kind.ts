@@ -3,7 +3,7 @@ import type { UseQueryResult } from '@tanstack/react-query';
 import { HOME_KIND_KEY } from '@tubutree/app-core/home-layout';
 import { customerKind, resolveHomeKind, type HomeCustomerKind, type HomeKindState } from '../components/home/home-blocks';
 import type { PurchasedItemsPage } from '../services/shop-api';
-import { browserStorage } from '../utils/recently-viewed';
+import { browserStorage } from '../utils/browser-storage';
 
 export { HOME_KIND_KEY };
 

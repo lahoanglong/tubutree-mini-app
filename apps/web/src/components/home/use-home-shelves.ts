@@ -6,7 +6,7 @@ import type { BestSellersBasis, BestSellersPage } from '@tubutree/app-core/api/b
 import type { ProductCard } from '@tubutree/app-core/api/catalog';
 import type { FlashSaleActiveItem } from '@tubutree/app-core/api/flash-sale';
 import type { BundleDTO } from '@tubutree/app-core/api/bundle';
-import { comboView, type ComboView } from '@tubutree/app-core/commerce/bundle-view';
+import { comboView, type ComboView } from '@tubutree/app-core/commerce/bundle-combo';
 import { quickReorderShelfItems } from '@tubutree/app-core/commerce/quick-reorder';
 import { homePromoPick, readFlashHint, type HomeKindState, type HomePromoKind } from '@tubutree/app-core/home-layout';
 import { comboShelfEntry, composeHomeShelves, flashExcludedVariations, flashShelfEntry, bestSellerShelfItems, purchasedShelfEntry } from '@tubutree/app-core/merch/home-shelves';

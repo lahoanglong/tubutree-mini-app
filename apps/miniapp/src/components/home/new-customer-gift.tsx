@@ -13,7 +13,7 @@ import { vi } from '../../i18n/vi';
 import { SUBSCRIPTIONS_IN_MINIAPP } from '../../utils/features';
 import { formatDate, formatVnd } from '../../utils/format';
 import { haptic } from '../../utils/haptic';
-import { earnPctOf, percentLabel } from '../../utils/loyalty-copy';
+import { earnPctOf, percentLabel } from '@tubutree/app-core/loyalty-copy';
 import { Button } from '../ui/button';
 import { Card } from '../ui/card';
 import { Icon } from '../ui/icon';

@@ -1,4 +1,4 @@
-import { browserStorage, type StorageLike } from './recently-viewed';
+import { browserStorage, type StorageLike } from './browser-storage';
 
 /** Từ khoá đã tìm (chuyển từ pages/browse.tsx, GIỮ khoá cũ để khách không mất lịch sử). */
 export const RECENT_SEARCHES_KEY = 'tubu_recent_searches';

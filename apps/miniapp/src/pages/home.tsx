@@ -54,7 +54,7 @@ import {
 } from '@tubutree/app-core/home-layout';
 import { vnDateSeed } from '@tubutree/app-core/home-suggest';
 import { haptic } from '../utils/haptic';
-import { browserStorage } from '../utils/recently-viewed';
+import { browserStorage } from '../utils/browser-storage';
 import { serverNow } from '../utils/server-clock';
 import { usePublicConfig } from '../hooks/use-public-config';
 import { noteMiniRum, type MiniRum } from '../lib/vitals/mini-vitals';

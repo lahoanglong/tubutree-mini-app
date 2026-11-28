@@ -1,6 +1,6 @@
 'use client';
 
-import { ecoFactLines } from '@tubutree/app-core/eco/facts';
+import { ecoFactLines } from '@tubutree/app-core/eco/fact-lines';
 import { pdpHighlights } from '@tubutree/app-core/commerce/pdp-highlights';
 import { PdpHighlights } from '@/components/mini/pdp-highlights';
 import { usePdpSelection } from '@/components/pdp-selection';

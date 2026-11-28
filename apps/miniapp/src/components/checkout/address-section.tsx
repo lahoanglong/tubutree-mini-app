@@ -9,7 +9,7 @@ import { viCheckout } from '../../i18n/vi-checkout';
 import { haptic } from '../../utils/haptic';
 import { addressLine } from '../../utils/format';
 import { isLegacyGeo } from '../../utils/address-memory';
-import { browserStorage } from '../../utils/recently-viewed';
+import { browserStorage } from '../../utils/browser-storage';
 import { AddressForm } from '../address-form';
 import { Badge } from '../ui/badge';
 import { BottomSheet } from '../ui/bottom-sheet';

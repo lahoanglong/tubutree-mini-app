@@ -1,4 +1,7 @@
 import { parseTypedVnPhone } from '../../utils/vn-phone';
+import { RECENT_CUSTOMERS_KEY_PREFIX as KEY_PREFIX } from './recent-customers-clear';
+
+export { clearAllRecentCustomers } from './recent-customers-clear';
 
 /**
  * Khách gần đây của CTV khi lên đơn hộ — lưu trên máy của CTV để lần sau điền sẵn tên, SĐT và
@@ -19,8 +22,6 @@ export interface RecentCustomer {
 }
 
 export const MAX_RECENT_CUSTOMERS = 8;
-
-const KEY_PREFIX = 'tubu_ctv_recent_customers';
 
 const keyOf = (userId: string) => `${KEY_PREFIX}:${userId}`;
 
@@ -57,21 +58,6 @@ function write(userId: string, list: RecentCustomer[]): void {
     localStorage.setItem(keyOf(userId), JSON.stringify(list));
   } catch {
     /* không lưu được thì lần sau nhập tay, không ảnh hưởng đơn đã tạo */
-  }
-}
-
-/** Xoá khách gần đây của mọi tài khoản trên máy (đăng xuất): tên, SĐT, địa chỉ khách của CTV không được để lại cho người dùng máy sau. */
-export function clearAllRecentCustomers(): void {
-  try {
-    const prefix = `${KEY_PREFIX}:`;
-    const keys: string[] = [];
-    for (let i = 0; i < localStorage.length; i++) {
-      const k = localStorage.key(i);
-      if (k?.startsWith(prefix)) keys.push(k);
-    }
-    keys.forEach((k) => localStorage.removeItem(k));
-  } catch {
-    /* storage bị chặn: không có gì để xoá */
   }
 }
 

@@ -8,7 +8,7 @@ import { usePublicConfig } from '../../hooks/use-public-config';
 import { fetchActiveFlashSales } from '../../services/shop-api';
 import { serverNow } from '../../utils/server-clock';
 import { variationLabel } from '../../utils/variation-label';
-import { browserStorage } from '../../utils/recently-viewed';
+import { browserStorage } from '../../utils/browser-storage';
 import { ActiveFlashCard, FlashSkeleton } from '../flash-sale';
 import { HomeQuickAddProvider } from '../home/home-quick-add';
 import { Countdown } from '../ui/countdown';

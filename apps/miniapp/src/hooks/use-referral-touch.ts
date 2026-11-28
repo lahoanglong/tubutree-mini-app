@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { recordReferralTouch } from '../services/affiliate-api';
+import { recordReferralTouch } from '../services/affiliate-launch-api';
 import { clickedAgoParam } from '@tubutree/app-core/referral-touch';
 import { useAuthStore } from '../store/auth';
 import { updateCtvTouchMark, useStorefrontContext, wasCtvTouched } from '../store/storefront-context';

@@ -18,10 +18,10 @@ import { getZaloAccessToken, requestZaloPhoneToken, getLaunchReferral } from '..
 import { loadFirstTouch } from '../services/first-touch';
 import { vi } from '../i18n/vi';
 import { clearHomeHints, dropForeignHomeHints } from '@tubutree/app-core/home-layout';
-import { browserStorage } from '../utils/recently-viewed';
+import { browserStorage } from '../utils/browser-storage';
 import { isHttpError } from '../services/http';
 import { isGuestUser } from '../utils/guest-user';
-import { clearAllRecentCustomers } from '../components/affiliate/recent-customers';
+import { clearAllRecentCustomers } from '../components/affiliate/recent-customers-clear';
 import { clearCtvTouched } from './storefront-context';
 import { CATALOG_KEYS, getQueryClient } from '../services/query-client';
 import { errorCode } from '@tubutree/app-core/api/error-status';

@@ -4,7 +4,7 @@ import { createPortal } from 'react-dom';
 import { ICON_VIEWBOX, SNOWFLAKES, XMAS_ICONS, type Flake } from '@tubutree/app-core/seasonal/christmas-art';
 import { christmasCopy as c } from '@tubutree/app-core/seasonal/christmas-copy';
 import { readSnowOff, writeSnowOff } from '@tubutree/app-core/seasonal/christmas-hero';
-import { browserStorage } from '../../utils/recently-viewed';
+import { browserStorage } from '../../utils/browser-storage';
 
 /**
  * Tuyết Noel toàn app: lớp tuyết toàn màn và nút ❄️ nổi ở góc phải dưới cho các trang `showsSiteSnow` (Trang chủ có lớp tuyết và nút ❄️ riêng

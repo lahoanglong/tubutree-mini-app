@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
 import { writeBannerHint, type HomeKindState } from '@tubutree/app-core/home-layout';
 import type { BannerSlide } from '../components/ui/banner-carousel';
-import { browserStorage } from '../utils/recently-viewed';
+import { browserStorage } from '../utils/browser-storage';
 import { useCampaignSlides } from './use-campaign-slides';
 
 /**

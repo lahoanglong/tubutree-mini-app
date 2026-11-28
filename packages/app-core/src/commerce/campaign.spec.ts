@@ -13,8 +13,8 @@ import {
   campaignSlides,
   campaignsRevealByKind,
   campaignVisible,
-  campaignVoucherViews,
 } from './campaign';
+import { campaignVoucherViews } from './campaign-vouchers';
 
 const NOW = Date.parse('2026-11-05T05:00:00Z');
 const banner = (over: Partial<CampaignBanner> = {}): CampaignBanner => ({

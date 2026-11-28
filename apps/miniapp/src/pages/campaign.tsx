@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Page, useNavigate, useParams } from 'zmp-ui';
 import { useQueries, useQuery } from '@tanstack/react-query';
-import { campaignDateRange, campaignProductPages, campaignVoucherViews } from '@tubutree/app-core/commerce/campaign';
+import { campaignDateRange, campaignProductPages } from '@tubutree/app-core/commerce/campaign';
+import { campaignVoucherViews } from '@tubutree/app-core/commerce/campaign-vouchers';
 import { fillCopy } from '@tubutree/app-core/shop-copy';
 import { campaignProductsQuery, campaignQuery } from '@tubutree/app-core/queries/campaign';
 import { coreHttp } from '../services/core-http';

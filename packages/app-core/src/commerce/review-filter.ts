@@ -3,7 +3,10 @@
  * (`reviewFilterQuery`), mỗi trang 100 dòng kèm `nextCursor`; lọc ở client chỉ thấy 100 dòng mới nhất nên sản phẩm nhiều đánh giá
  * từng báo "không có đánh giá khớp" dù có. Hai app chỉ vẽ.
  */
-export type ReviewFilterKey = number | 'all' | 'photo' | 'video';
+import type { ReviewFilterKey } from './review-query';
+
+// Loại chip và chuỗi query ở review-query.ts: services/shop-api.ts của Mini (gói đầu) chỉ cần hai thứ đó để gọi API đánh giá.
+export { reviewFilterQuery, type ReviewFilterKey } from './review-query';
 
 export interface ReviewFilterChip {
   key: ReviewFilterKey;
@@ -59,21 +62,6 @@ export function filterReviews<T extends ReviewLike>(items: readonly T[], key: Re
     if (key === 'video') return Boolean(r.videoUrl);
     return r.rating === key;
   });
-}
-
-/**
- * Tham số gửi `GET /products/:slug/reviews` cho chip đang chọn; '' khi xem tất cả hoặc số sao máy chủ không nhận (ngoài 1..5).
- * `cursor` là `nextCursor` của trang trước cùng chip: máy chủ trả trang kế tiếp (đánh giá cũ hơn), không gửi là trang đầu.
- * Có video gửi `hasVideo=true` (W34). API chặn trường lạ, nên bản API trước W34 trả 400 cho tham số này: app chỉ được lên sau API.
- * Bản Mini App cũ còn gửi `media=video`, API vẫn nhận.
- */
-export function reviewFilterQuery(key: ReviewFilterKey, cursor?: string | null): string {
-  const params: string[] = [];
-  if (key === 'photo') params.push('media=photo');
-  else if (key === 'video') params.push('hasVideo=true');
-  else if (typeof key === 'number' && Number.isInteger(key) && key >= 1 && key <= 5) params.push(`rating=${key}`);
-  if (cursor) params.push(`cursor=${encodeURIComponent(cursor)}`);
-  return params.length > 0 ? `?${params.join('&')}` : '';
 }
 
 /**

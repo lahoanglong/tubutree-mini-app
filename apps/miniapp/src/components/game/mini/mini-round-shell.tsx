@@ -16,7 +16,7 @@ import { useSmartNavigate } from '../../../lib/smart-nav';
 import { getDailyCheckInStatus } from '../../../services/account-api';
 import { refreshAccessToken } from '../../../services/api';
 import { coreHttp } from '../../../services/core-http';
-import { browserStorage } from '../../../utils/recently-viewed';
+import { browserStorage } from '../../../utils/browser-storage';
 import { useLockedMutation } from '../use-locked-mutation';
 import './mini-game.css';
 import './mini-game-b.css';

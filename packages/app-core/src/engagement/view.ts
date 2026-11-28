@@ -2,6 +2,8 @@ import type { BadgesResponse, DailyMissionClaimResponse, DailyMissionId, DailyMi
 import type { MissionTarget } from '../game-newbie';
 import { fillBootCopy } from '../shop-copy-boot';
 
+export { checkInDotMovesToGarden, gardenDotOn, profileDotOn } from './dots';
+
 /** Đích của nút "Làm": việc trong Vườn Xanh cuộn về khối điểm danh và tưới; việc ở gian hàng mở danh mục. */
 const DAILY_TARGETS: Record<DailyMissionId, MissionTarget> = {
   DAILY_QUIZ: 'checkin',
@@ -58,23 +60,6 @@ export function dailyClaimToast(r: Pick<DailyMissionClaimResponse, 'water' | 'po
   if (r.water <= 0 && r.points <= 0) return fillBootCopy('daily.toastCapped');
   if (r.points > 0) return fillBootCopy('daily.toastBonus', { n: r.water, points: r.points });
   return fillBootCopy('daily.toastWater', { n: r.water });
-}
-
-/**
- * Chấm ở tab Vườn Xanh: hôm nay chưa làm Đố Xanh (khi Đố Xanh đang bật, máy chủ tính sẵn `quizPending`) hoặc chưa điểm danh. Chỉ khi
- * nhiệm vụ hằng ngày bật; dữ liệu chưa về thì không chấm (không nháy lên rồi tắt).
- */
-export function gardenDotOn(daily: DailyMissionsResponse | undefined, checkIn: { checkedInToday: boolean } | null | undefined): boolean {
-  if (!daily?.enabled) return false;
-  return daily.quizPending || checkIn?.checkedInToday === false;
-}
-
-/** Nhiệm vụ hằng ngày bật thì lý do "chưa điểm danh" chuyển sang chấm Vườn Xanh, tab Ưu đãi chỉ còn lý do mã sắp hết hạn. */
-export const checkInDotMovesToGarden = (daily: DailyMissionsResponse | undefined): boolean => daily?.enabled === true;
-
-/** Chấm ở tab Cá nhân: có thông báo chưa đọc. Tab đã mang số đơn đang xử lý thì số thắng, không vẽ cả hai. */
-export function profileDotOn(daily: DailyMissionsResponse | undefined, unread: number | undefined, activeOrders: number): boolean {
-  return daily?.enabled === true && (unread ?? 0) > 0 && activeOrders <= 0;
 }
 
 export interface BadgeChipView {

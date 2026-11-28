@@ -9,6 +9,7 @@
  *
  *   node scripts/perf/lab-vitals.mjs --base http://localhost:3132 [--runs 3] [--out kết-quả.json] [--shots thư-mục] [--api https://api.tubutree.com]
  *     [--pages /gio-hang,/vuon-xanh]   chỉ đo các trang này (bỏ qua bước tìm PDP)
+ *     [--net slow4g]                    mạng như Lighthouse mobile (Slow 4G) thay cho Fast 4G
  *     [--signed-in] [--mock-ms 250]     đo như khách ĐÃ đăng nhập (xem signed-in-fixtures.mjs): máy có cờ + cookie phiên, POST /auth/refresh
  *                                       và các GET cần phiên trả dữ liệu giả sau `--mock-ms` ms (một vòng mạng + máy chủ), preflight CORS tới
  *                                       API chờ một RTT; GET công khai vẫn lấy hộ từ API thật. Không request nào có token thật rời máy.
@@ -37,6 +38,9 @@ const signedIn = SIGNED_IN ? await import('./signed-in-fixtures.mjs').then((m) =
 
 /** Chrome DevTools "Fast 4G": 9 Mb/s xuống, 1,5 Mb/s lên, RTT 60 ms, đã nhân hệ số của Lighthouse (độ trễ ×2,75, băng thông ×0,9). */
 const FAST_4G = { offline: false, latency: 60 * 2.75, downloadThroughput: ((9 * 1e6) / 8) * 0.9, uploadThroughput: ((1.5 * 1e6) / 8) * 0.9 };
+/** `--net slow4g`: mức mobile mặc định của Lighthouse (mobileSlow4G, kiểu devtools): RTT 150 ms ×3,75, 1,6 Mb/s xuống ×0,9, 750 kb/s lên ×0,9. */
+const SLOW_4G = { offline: false, latency: 150 * 3.75, downloadThroughput: (1.6 * 1024 * 1024 * 0.9) / 8, uploadThroughput: (750 * 1024 * 0.9) / 8 };
+const NET = args.net === 'slow4g' ? { name: 'Slow 4G (Lighthouse mobile)', conditions: SLOW_4G } : { name: 'Fast 4G (DevTools)', conditions: FAST_4G };
 const CPU_SLOWDOWN = 4;
 const VIEWPORT = { width: 390, height: 844 };
 /** Sau `load` chờ thêm ngần này cho LCP muộn, khối tải lười và tác vụ dài sau hydrate. */
@@ -125,7 +129,7 @@ async function measureOnce(browser, path) {
   const page = await context.newPage();
   const cdp = await context.newCDPSession(page);
   await cdp.send('Network.enable');
-  await cdp.send('Network.emulateNetworkConditions', FAST_4G);
+  await cdp.send('Network.emulateNetworkConditions', NET.conditions);
   await cdp.send('Emulation.setCPUThrottlingRate', { rate: CPU_SLOWDOWN });
   signedIn?.mark();
   const res = await page.goto(BASE + path, { waitUntil: 'load', timeout: 120_000 });
@@ -200,7 +204,7 @@ try {
     for (let i = 0; i < RUNS; i++) runs.push(await measureOnce(browser, p));
     lab[p] = { lcp: median(runs.map((r) => r.lcp)), cls: median(runs.map((r) => r.cls)), tbt: median(runs.map((r) => r.tbt)), runs };
   }
-  const out = { base: BASE, at: new Date().toISOString(), conditions: { viewport: VIEWPORT, network: 'Fast 4G (DevTools)', cpuSlowdown: CPU_SLOWDOWN, runs: RUNS, signedIn: SIGNED_IN, mockMs: SIGNED_IN ? MOCK_MS : null }, html, lab };
+  const out = { base: BASE, at: new Date().toISOString(), conditions: { viewport: VIEWPORT, network: NET.name, cpuSlowdown: CPU_SLOWDOWN, runs: RUNS, signedIn: SIGNED_IN, mockMs: SIGNED_IN ? MOCK_MS : null }, html, lab };
   if (args.out) writeFileSync(args.out, JSON.stringify(out, null, 2));
   console.log('| Trang | HTML chưa nén (B) | HTML gzip (B) | FCP (ms) | LCP (ms) | CLS | TBT (ms) | tác vụ dài (số / ms) | phần tử LCP |');
   console.log('|---|---:|---:|---:|---:|---:|---:|---|---|');

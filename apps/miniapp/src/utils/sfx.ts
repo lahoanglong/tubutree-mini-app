@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react';
 import { createSfx, unlockSfxOnGesture, type SfxAudio } from '@tubutree/app-core/game-hub/sfx';
-import { browserStorage } from './recently-viewed';
+import { browserStorage } from './browser-storage';
 
 type AudioCtor = new () => SfxAudio;
 

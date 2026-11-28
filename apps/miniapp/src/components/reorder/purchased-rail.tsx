@@ -22,7 +22,7 @@ import { useCartKey } from '../../services/cart-key';
 import { fetchActiveFlashSales, getCart, type PurchasedItem } from '../../services/shop-api';
 import { serverNow } from '../../utils/server-clock';
 import { haptic } from '../../utils/haptic';
-import { browserStorage } from '../../utils/recently-viewed';
+import { browserStorage } from '../../utils/browser-storage';
 import { SUBSCRIPTIONS_IN_MINIAPP } from '../../utils/features';
 import { joinDetailParts, joinVariationLine, variationLabel } from '../../utils/variation-label';
 import { isEndpointMissing } from '../home/home-blocks';

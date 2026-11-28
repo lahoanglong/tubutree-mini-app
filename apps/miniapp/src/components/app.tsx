@@ -15,7 +15,7 @@ import { RouteShell, RouteSkeleton, SilentBoundary } from './route-shell';
 import ErrorBoundary, { hashMessage } from './error-boundary';
 import { useAuthStore, setLogoutCleanup } from '../store/auth';
 import { useStorefrontContext } from '../store/storefront-context';
-import { reportLaunchLinkClick } from '../services/affiliate-api';
+import { reportLaunchLinkClick } from '../services/affiliate-launch-api';
 import { hasPartnerLinkParams } from './onboarding-rules';
 import { readClaimParam, savePendingClaim } from '../services/coupon-claim';
 import { createQueryClient } from '../services/query-client';

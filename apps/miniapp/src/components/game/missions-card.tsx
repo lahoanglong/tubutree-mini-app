@@ -15,7 +15,7 @@ import { useAuthStore } from '../../store/auth';
 import { viGame } from '../../i18n/vi-game';
 import { formatNumber } from '../../utils/format';
 import { haptic } from '../../utils/haptic';
-import { browserStorage } from '../../utils/recently-viewed';
+import { browserStorage } from '../../utils/browser-storage';
 import { settleWithin } from '../../utils/settle-within';
 import { Button } from '../ui/button';
 import { Icon } from '../ui/icon';

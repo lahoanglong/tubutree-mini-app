@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 vi.mock('../../services/analytics', () => ({ trackEvent: vi.fn() }));
 
 import { pdpHighlights } from '@tubutree/app-core/commerce/pdp-highlights';
-import { ecoFactLines } from '@tubutree/app-core/eco/facts';
+import { ecoFactLines } from '@tubutree/app-core/eco/fact-lines';
 import { trackEvent } from '../../services/analytics';
 import { PdpHighlights } from './pdp-highlights';
 
