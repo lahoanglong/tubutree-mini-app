@@ -10,13 +10,15 @@ vi.mock('next/link', () => ({
 }));
 vi.mock('@/lib/auth-phase', async (importOriginal) => ({ ...(await importOriginal<Record<string, unknown>>()), useAuthPhase: () => 'guest' }));
 vi.mock('next/navigation', async (importOriginal) => ({ ...(await importOriginal<Record<string, unknown>>()), useRouter: () => ({ push: vi.fn() }) }));
+// GardenHero (dải Nhịp Sống Xanh) đọc mã khách từ AuthProvider của app; ở đây là khách chưa đăng nhập.
+vi.mock('@/lib/auth-context', async (importOriginal) => ({ ...(await importOriginal<Record<string, unknown>>()), useAuth: () => ({ user: null }) }));
 
 import DsGalleryPage from './page';
 
 // Thẻ cây thông Noel Xanh trong gallery là thẻ thật (đọc phiên và trạng thái điểm danh) nên cần QueryClient, router và phiên (ở đây: khách) như ở app.
 const mount = (ui: ReactElement) => mountRaw(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>{ui}</QueryClientProvider>);
 
-const GROUPS = ['section-header', 'section', 'countdown', 'flash-sold-bar', 'sort-bar', 'voucher-ticket', 'combo-card', 'banner-carousel', 'product-story-showcase', 'christmas-home-hero'];
+const GROUPS = ['section-header', 'section', 'countdown', 'flash-sold-bar', 'sort-bar', 'voucher-ticket', 'combo-card', 'banner-carousel', 'product-story-showcase', 'christmas-home-hero', 'tier-medallion', 'waste-step-strip', 'waste-rules-sheet', 'garden-hero'];
 
 afterEach(() => vi.unstubAllEnvs());
 
@@ -70,6 +72,18 @@ describe('/ds-gallery (web)', () => {
       (s) => document.getElementById(s.getAttribute('aria-labelledby')!)?.textContent === STOREFRONT_TRUST_TITLE,
     );
     expect(trust).toHaveLength(2);
+  });
+
+  it('tubu-w58-01: sáu thành phần W48 đã có mặt (SoundToggle và Burst chỉ có một trạng thái nên không nằm trong GROUPS)', () => {
+    vi.stubEnv('NODE_ENV', 'development');
+    mount(<DsGalleryPage />);
+    for (const g of ['tier-medallion', 'waste-step-strip', 'waste-rules-sheet', 'garden-hero', 'sound-toggle', 'burst']) {
+      expect(document.getElementById(`ds-${g}`), g).not.toBeNull();
+    }
+    expect(document.querySelector('#ds-sound-toggle [data-testid="sound-toggle"]')).not.toBeNull();
+    expect(document.querySelector('#ds-burst [data-testid="burst"]')).not.toBeNull();
+    expect(document.querySelectorAll('#ds-garden-hero [data-testid="garden-hero"]')).toHaveLength(4);
+    expect(document.querySelectorAll('#ds-waste-step-strip [data-testid="waste-step-strip"]')).toHaveLength(3);
   });
 
   it('metadata: không cho công cụ tìm kiếm lập chỉ mục', async () => {

@@ -1,0 +1,340 @@
+import { createServer, type Server } from 'node:http';
+import type { AddressInfo } from 'node:net';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import {
+  MIN_PAGE_TEXT,
+  MIN_SITEMAP_LOCS,
+  isCancelledPrefetch,
+  judgeConfig,
+  judgePage,
+  judgeSitemap,
+  openBrowser,
+  parseArgs,
+  parseSitemapLocs,
+  pathOf,
+  pickPdpPath,
+  probeZmp,
+  runSmoke,
+  summaryLines,
+  type PageAudit,
+  type SmokeBrowser,
+  type SmokeOptions,
+} from '../../../../../scripts/smoke/prod-smoke.mjs';
+
+const SITE = 'https://tubutree.com';
+const cleanAudit = (over: Partial<PageAudit> = {}): PageAudit => {
+  const audit: PageAudit = {
+    url: `${SITE}/`,
+    status: 200,
+    console: [],
+    pageErrors: [],
+    failed: [],
+    bad: [],
+    scrollWidth: 360,
+    clientWidth: 360,
+    emailForm: true,
+    finalPath: '',
+    textLength: 500,
+    controls: 12,
+    ...over,
+  };
+  return { ...audit, finalPath: over.finalPath ?? pathOf(audit.url) };
+};
+const sitemapXml = (locs: string[]) => `<?xml version="1.0"?><urlset>${locs.map((l) => `<url><loc>${l}</loc></url>`).join('')}</urlset>`;
+const manyLocs = [SITE, `${SITE}/san-pham/a-1`, ...Array.from({ length: MIN_SITEMAP_LOCS }, (_, i) => `${SITE}/chinh-sach/p${i}`)];
+
+describe('prod-smoke: đối số', () => {
+  it('mặc định là web PROD, API PROD, hai khổ 360 và 375, không --expect', () => {
+    expect(parseArgs([])).toEqual({ web: 'https://tubutree.com', api: 'https://api.tubutree.com', widths: [360, 375], expect: {} });
+  });
+  it('web khác thì API mặc định cùng host với web; bỏ dấu / cuối', () => {
+    const o = parseArgs(['--web', 'http://127.0.0.1:3112/']);
+    expect(o.web).toBe('http://127.0.0.1:3112');
+    expect(o.api).toBe('http://127.0.0.1:3112');
+  });
+  it('--expect đọc boolean và chữ; khoá lạ, thiếu giá trị, --widths hỏng, đối số lạ đều báo lỗi', () => {
+    expect(parseArgs(['--expect', 'emailLoginConfigured=false', '--expect', 'seasonalTheme=none']).expect).toEqual({ emailLoginConfigured: false, seasonalTheme: 'none' });
+    expect(() => parseArgs(['--expect', 'chat.enabled=true'])).toThrow(/--expect/);
+    expect(() => parseArgs(['--expect', 'seasonalTheme'])).toThrow(/--expect/);
+    expect(() => parseArgs(['--widths', '360,abc'])).toThrow(/--widths/);
+    expect(() => parseArgs(['--widths', '100'])).toThrow(/--widths/);
+    expect(() => parseArgs(['--post'])).toThrow(/đối số không biết/);
+    expect(() => parseArgs(['--web', 'tubutree.com'])).toThrow(/--web/);
+  });
+});
+
+describe('prod-smoke: sitemap', () => {
+  it('đọc <loc>, giải thực thể &amp; và chọn trang sản phẩm đầu tiên (bỏ ?category, bỏ /san-pham gốc)', () => {
+    const locs = parseSitemapLocs(sitemapXml([`${SITE}/san-pham?category=a&amp;x=1`, `${SITE}/san-pham`, `${SITE}/san-pham/gel-1`, `${SITE}/san-pham/gel-2`]));
+    expect(locs[0]).toBe(`${SITE}/san-pham?category=a&x=1`);
+    expect(pickPdpPath(locs)).toBe('/san-pham/gel-1');
+    expect(pickPdpPath(['not a url', `${SITE}/brand/x`])).toBeNull();
+  });
+  it('đạt khi đủ địa chỉ, cùng gốc, có trang chủ và sản phẩm', () => {
+    const r = judgeSitemap({ status: 200, text: sitemapXml(manyLocs) }, SITE);
+    expect(r.ok).toBe(true);
+    expect(r.pdp).toBe('/san-pham/a-1');
+  });
+  it.each([
+    ['HTTP 500', { status: 500, text: '' }, /HTTP 500/],
+    ['không phải sitemap', { status: 200, text: '<html></html>' }, /urlset/],
+    ['quá ít địa chỉ', { status: 200, text: sitemapXml([SITE, `${SITE}/san-pham/a`]) }, /chỉ 2 địa chỉ/],
+    ['lệch gốc', { status: 200, text: sitemapXml([...manyLocs, 'https://app.tubutree.com/x']) }, /lệch gốc/],
+    ['thiếu trang chủ', { status: 200, text: sitemapXml(manyLocs.filter((l) => l !== SITE)) }, /thiếu trang chủ/],
+    ['thiếu sản phẩm', { status: 200, text: sitemapXml(manyLocs.filter((l) => !l.includes('/san-pham/'))) }, /không có trang sản phẩm/],
+  ])('đỏ: %s', (_name, res, why) => {
+    const r = judgeSitemap(res, SITE);
+    expect(r.ok).toBe(false);
+    expect(r.detail).toMatch(why);
+  });
+});
+
+describe('prod-smoke: cấu hình công khai', () => {
+  const cfg = (over: Record<string, unknown> = {}) => ({ status: 200, text: JSON.stringify({ emailLoginConfigured: true, seasonalTheme: 'christmas', webGuestCheckoutEnabled: true, ...over }) });
+  it('đạt: emailLoginConfigured boolean, seasonalTheme hợp lệ; in cả cờ khách vãng lai để so đầu/cuối', () => {
+    const r = judgeConfig(cfg());
+    expect(r.ok).toBe(true);
+    expect(r.detail).toContain('webGuestCheckoutEnabled=true');
+  });
+  it('mặc định đòi emailLoginConfigured=true; --expect đổi được', () => {
+    expect(judgeConfig(cfg({ emailLoginConfigured: false })).ok).toBe(false);
+    expect(judgeConfig(cfg({ emailLoginConfigured: false }), { emailLoginConfigured: false }).ok).toBe(true);
+  });
+  it('--expect so cờ khác; cờ đổi so với lúc đầu thì đỏ', () => {
+    expect(judgeConfig(cfg(), { webGuestCheckoutEnabled: true }).ok).toBe(true);
+    expect(judgeConfig(cfg({ webGuestCheckoutEnabled: false }), { webGuestCheckoutEnabled: true }).ok).toBe(false);
+  });
+  it.each([
+    ['HTTP 502', { status: 502, text: '' }],
+    ['không phải JSON', { status: 200, text: 'nope' }],
+    ['mảng', { status: 200, text: '[]' }],
+    ['seasonalTheme lạ', cfg({ seasonalTheme: 'halloween' })],
+    ['emailLoginConfigured không boolean', cfg({ emailLoginConfigured: 'yes' })],
+  ])('đỏ: %s', (_name, res) => {
+    expect(judgeConfig(res).ok).toBe(false);
+  });
+});
+
+describe('prod-smoke: phán một lượt mở trang', () => {
+  it('sạch thì đạt', () => {
+    expect(judgePage(cleanAudit(), { needEmailForm: true })).toEqual({ ok: true, problems: [] });
+  });
+  it('mỗi loại lỗi đều làm đỏ và nêu đúng chỗ', () => {
+    const r = judgePage(cleanAudit({ status: 500, console: ['boom'], pageErrors: ['x is not defined'], failed: ['GET https://x/y.js net::ERR_FAILED'], bad: ['404 GET https://x/a.png'], scrollWidth: 420, emailForm: false }), {
+      needEmailForm: true,
+    });
+    expect(r.ok).toBe(false);
+    const all = r.problems.join(' | ');
+    for (const want of ['HTTP 500', '1 lỗi console', '1 lỗi script', '2 request hỏng', 'cuộn ngang: rộng 420px', 'ô Email']) expect(all).toContain(want);
+  });
+  it('trang bị chuyển hướng sang trang khác, hay chỉ còn khung trống, đều đỏ dù HTTP 200 và không lỗi console', () => {
+    const moved = judgePage(cleanAudit({ url: `${SITE}/vuon-xanh`, finalPath: '/dang-nhap' }));
+    expect(moved.ok).toBe(false);
+    expect(moved.problems.join(' | ')).toContain('chuyển hướng: mở /vuon-xanh nhưng dừng ở /dang-nhap');
+    expect(judgePage(cleanAudit({ url: `${SITE}/vuon-xanh/`, finalPath: '/vuon-xanh' })).ok).toBe(true);
+    for (const empty of [{ textLength: MIN_PAGE_TEXT - 1 }, { controls: 0 }]) {
+      const r = judgePage(cleanAudit(empty));
+      expect(r.ok).toBe(false);
+      expect(r.problems.join(' | ')).toContain('trang gần như trống');
+    }
+  });
+  it('ô Email chỉ đòi khi needEmailForm', () => {
+    expect(judgePage(cleanAudit({ emailForm: false })).ok).toBe(true);
+    expect(judgePage(cleanAudit({ emailForm: false }), { needEmailForm: true }).ok).toBe(false);
+  });
+  it('chỉ miễn yêu cầu nạp trước ?_rsc= bị huỷ, không miễn ERR_ABORTED khác', () => {
+    expect(isCancelledPrefetch('https://tubutree.com/don?_rsc=abc', 'net::ERR_ABORTED')).toBe(true);
+    expect(isCancelledPrefetch('https://tubutree.com/a.png', 'net::ERR_ABORTED')).toBe(false);
+    expect(isCancelledPrefetch('https://tubutree.com/don?_rsc=abc', 'net::ERR_CONNECTION_RESET')).toBe(false);
+  });
+});
+
+describe('prod-smoke: zmp CLI', () => {
+  it('chỉ chạy `zmp --version`, đọc số bản, không bao giờ làm đỏ', () => {
+    const calls: string[][] = [];
+    const out = probeZmp((cmd, args) => {
+      calls.push([cmd, ...args]);
+      return { status: 0, stdout: '  ___\n Version: 4.0.7\n' };
+    });
+    expect(calls).toEqual([['zmp', '--version']]);
+    expect(out).toContain('zmp CLI 4.0.7');
+    expect(out).toContain('không có lệnh chỉ đọc');
+  });
+  it('không có CLI thì báo bỏ qua', () => {
+    expect(probeZmp(() => ({ error: new Error('ENOENT'), status: null }))).toContain('bỏ qua');
+  });
+});
+
+describe('prod-smoke: runSmoke với bản giả', () => {
+  const opts = (over: Partial<SmokeOptions> = {}): SmokeOptions => ({ ...parseArgs([]), ...over });
+  const okFetch = async (url: string) =>
+    url.endsWith('/api/config/public')
+      ? { status: 200, bytes: 0, text: JSON.stringify({ emailLoginConfigured: true, seasonalTheme: 'none', webGuestCheckoutEnabled: true }) }
+      : { status: 200, bytes: 0, text: sitemapXml(manyLocs) };
+  const fakeBrowser = (audit: (width: number, url: string) => PageAudit, blocked: string[] = []): ((w: number[]) => Promise<SmokeBrowser>) => {
+    return async () => ({ audit: async (w, u) => audit(w, u), blockedCount: () => blocked.length, blockedList: () => blocked, close: async () => undefined });
+  };
+
+  it('mọi thứ sạch: 5 trang x 2 khổ đều đạt, cuối cùng đúng 6 dòng tóm tắt, không mục đỏ', async () => {
+    const urls: string[] = [];
+    const out = await runSmoke(opts(), {
+      fetchGet: okFetch,
+      openBrowser: fakeBrowser((_w, u) => {
+        urls.push(u);
+        return cleanAudit({ url: u });
+      }),
+      probeZmp: () => 'zmp CLI 4.0.7; bỏ qua',
+    });
+    expect(out.results.filter((r) => r.ok === false)).toEqual([]);
+    expect(out.facts.pages).toMatchObject({ total: 10, ok: 10, paths: 5, blocked: 0 });
+    expect(new Set(urls)).toEqual(new Set([`${SITE}/`, `${SITE}/dang-nhap`, `${SITE}/quet-ma`, `${SITE}/vuon-xanh`, `${SITE}/san-pham/a-1`]));
+    const lines = summaryLines(opts(), out, '2026-11-29T00:00:00.000Z');
+    expect(lines).toHaveLength(6);
+    expect(lines[5]).toMatch(/ĐẠT.*thoát 0/);
+  });
+
+  it('chỉ gọi mạng ngoài trình duyệt tới đúng hai địa chỉ; web khác dùng API cùng host', async () => {
+    const seen: string[] = [];
+    await runSmoke(opts({ ...parseArgs(['--web', 'http://127.0.0.1:3112']) }), {
+      fetchGet: async (u) => {
+        seen.push(u);
+        const r = await okFetch(u);
+        return { ...r, text: r.text.replaceAll(SITE, 'http://127.0.0.1:3112') };
+      },
+      openBrowser: fakeBrowser(() => cleanAudit()),
+      probeZmp: () => 'x',
+    });
+    expect(seen).toEqual(['http://127.0.0.1:3112/api/config/public', 'http://127.0.0.1:3112/sitemap.xml']);
+  });
+
+  it('một trang có lỗi console: mục đó đỏ, tóm tắt báo KHÔNG ĐẠT thoát 1 và đếm lỗi', async () => {
+    const out = await runSmoke(opts(), {
+      fetchGet: okFetch,
+      openBrowser: fakeBrowser((w, u) => cleanAudit({ url: u, console: u.endsWith('/quet-ma') && w === 375 ? ['TypeError: x'] : [] })),
+      probeZmp: () => 'x',
+    });
+    expect(out.results.filter((r) => r.ok === false).map((r) => r.name)).toEqual(['Quét mã /quet-ma @375px']);
+    const lines = summaryLines(opts(), out, 'now');
+    expect(lines[1]).toContain('9/10');
+    expect(lines[1]).toContain('lỗi console 1');
+    expect(lines[5]).toMatch(/KHÔNG ĐẠT, 1 mục đỏ, thoát 1/);
+  });
+
+  it('trình duyệt không mở được là đỏ chứ không bỏ qua im lặng', async () => {
+    const out = await runSmoke(opts(), {
+      fetchGet: okFetch,
+      openBrowser: async () => {
+        throw new Error("browserType.launch: Executable doesn't exist");
+      },
+      probeZmp: () => 'x',
+    });
+    expect(out.results.some((r) => r.name === 'Trình duyệt' && r.ok === false)).toBe(true);
+    expect(summaryLines(opts(), out, 'now')).toHaveLength(6);
+  });
+
+  it('sitemap hỏng: đỏ cả sitemap lẫn trang sản phẩm, và vẫn mở bốn trang còn lại', async () => {
+    const out = await runSmoke(opts(), {
+      fetchGet: async (u) => (u.endsWith('/sitemap.xml') ? { status: 500, bytes: 0, text: '' } : okFetch(u)),
+      openBrowser: fakeBrowser(() => cleanAudit()),
+      probeZmp: () => 'x',
+    });
+    expect(out.results.filter((r) => r.ok === false).map((r) => r.name)).toEqual(['GET /sitemap.xml', 'Trang sản phẩm']);
+    expect(out.facts.pages.paths).toBe(4);
+  });
+
+  it('ghi bị chặn được đếm và nêu trong kết quả, nhưng không làm đỏ', async () => {
+    const out = await runSmoke(opts(), {
+      fetchGet: okFetch,
+      openBrowser: fakeBrowser(() => cleanAudit(), ['POST https://api.tubutree.com/api/analytics/events']),
+      probeZmp: () => 'x',
+    });
+    expect(out.facts.pages.blocked).toBe(1);
+    expect(out.results.some((r) => r.ok === false)).toBe(false);
+    expect(out.results.find((r) => r.name.startsWith('Ghi bị chặn'))?.detail).toContain('POST');
+  });
+});
+
+describe('prod-smoke: trình duyệt thật chặn ghi (máy chủ cục bộ, không chạm PROD)', () => {
+  let server: Server;
+  let base = '';
+  const seen: string[] = [];
+  let browser: SmokeBrowser | null = null;
+
+  beforeAll(async () => {
+    const meta = '<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1">';
+    server = createServer((req, res) => {
+      seen.push(`${req.method} ${req.url}`);
+      const url = req.url ?? '/';
+      if (url.startsWith('/sink')) return void res.writeHead(204).end();
+      if (url.startsWith('/gone.png')) return void res.writeHead(404).end();
+      res.writeHead(200, { 'content-type': 'text/html' });
+      if (url.startsWith('/clean')) return void res.end(`${meta}<title>ok</title><main><h1>Trang sạch của máy chủ cục bộ</h1><p>Nội dung đủ dài để qua ngưỡng trang trống.</p><a href="/clean">về trang sạch</a></main>`);
+      if (url.startsWith('/writes'))
+        return void res.end(
+          `${meta}<title>w</title><script>fetch('/sink/post',{method:'POST',body:'a=1'}).catch(()=>{});fetch('/sink/put',{method:'PUT'}).catch(()=>{});navigator.sendBeacon('/sink/beacon','x');</script><main><h1>Trang ghi dữ liệu khi tải</h1><p>Nội dung đủ dài để qua ngưỡng trang trống.</p><a href="/clean">về trang sạch</a></main>`,
+        );
+      if (url.startsWith('/unload'))
+        return void res.end(
+          `${meta}<title>u</title><main><h1>Trang gửi dữ liệu lúc rời đi</h1><p>Nội dung đủ dài để qua ngưỡng trang trống.</p><a href="/clean">về trang sạch</a></main>` +
+            `<script>const send=()=>{fetch('/sink/unload-fetch',{method:'POST',body:'a=1',keepalive:true}).catch(()=>{});};` +
+            `addEventListener('pagehide',send);addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')send();});addEventListener('beforeunload',send);</script>`,
+        );
+      if (url.startsWith('/broken')) return void res.end(`${meta}<title>b</title><main><h1>Trang hỏng có chủ ý, đủ chữ để không bị coi là trống</h1><a href="/clean">về</a></main><img src="/gone.png" alt=""><script>console.error("boom");</script><div style="width:900px;height:10px;background:red"></div>`);
+      res.end('<!doctype html><title>?</title>');
+    });
+    await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
+    base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+    try {
+      browser = await openBrowser([360]);
+    } catch {
+      // Máy không có Chromium của Playwright (CI không cài): các ca dưới tự bỏ qua.
+      browser = null;
+    }
+  }, 60_000);
+  afterAll(async () => {
+    await browser?.close();
+    await new Promise<void>((r) => server.close(() => r()));
+  });
+
+  it('trang sạch: 0 lỗi, 0 request hỏng, 0 cuộn ngang', async (ctx) => {
+    if (!browser) return ctx.skip();
+    const a = await browser.audit(360, `${base}/clean`);
+    expect(judgePage(a)).toEqual({ ok: true, problems: [] });
+  }, 60_000);
+
+  it('POST, PUT và sendBeacon bị chặn tại trình duyệt: máy chủ không nhận yêu cầu ghi nào, và trang không đỏ vì thế', async (ctx) => {
+    if (!browser) return ctx.skip();
+    const before = seen.length;
+    const a = await browser.audit(360, `${base}/writes`);
+    const got = seen.slice(before);
+    expect(got.some((s) => s.startsWith('GET /writes'))).toBe(true);
+    expect(got.filter((s) => !/^(GET|HEAD|OPTIONS) /.test(s))).toEqual([]);
+    expect(browser.blockedList().some((s) => s.startsWith('POST ') && s.includes('/sink/post'))).toBe(true);
+    expect(browser.blockedList().some((s) => s.startsWith('PUT ') && s.includes('/sink/put'))).toBe(true);
+    expect(judgePage(a)).toEqual({ ok: true, problems: [] });
+  }, 60_000);
+
+  it('ghi phát ra lúc rời/đóng trang (pagehide, visibilitychange, fetch keepalive) cũng không tới máy chủ', async (ctx) => {
+    if (!browser) return ctx.skip();
+    const before = seen.length;
+    const a = await browser.audit(360, `${base}/unload`);
+    // Yêu cầu lúc đóng có thể tới trễ: đợi thêm rồi mới kết luận.
+    await new Promise((r) => setTimeout(r, 1000));
+    const got = seen.slice(before);
+    expect(got.some((s) => s.startsWith('GET /unload'))).toBe(true);
+    expect(got.filter((s) => !/^(GET|HEAD|OPTIONS) /.test(s))).toEqual([]);
+    expect(browser.blockedList().some((s) => s.startsWith('POST ') && s.includes('/sink/unload-fetch'))).toBe(true);
+    expect(judgePage(a)).toEqual({ ok: true, problems: [] });
+  }, 60_000);
+
+  it('trang hỏng: bắt được lỗi console, ảnh 404 và cuộn ngang', async (ctx) => {
+    if (!browser) return ctx.skip();
+    const a = await browser.audit(360, `${base}/broken`);
+    const r = judgePage(a);
+    expect(r.ok).toBe(false);
+    const all = r.problems.join(' | ');
+    expect(all).toContain('lỗi console');
+    expect(all).toContain('request hỏng');
+    expect(all).toContain('cuộn ngang');
+  }, 60_000);
+});
