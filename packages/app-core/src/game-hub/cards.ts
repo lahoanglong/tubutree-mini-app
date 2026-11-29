@@ -7,18 +7,17 @@ import { fillCopy } from '../shop-copy';
 import { hubCopy } from './copy';
 
 /** Hình minh hoạ của thẻ (mỗi app vẽ SVG theo khoá này). Game chưa có hình riêng dùng `leaf`. */
-export type HubArt = 'dew' | 'rush' | 'quiz' | 'sort' | 'match' | 'origin' | 'basket' | 'kitchen' | 'merge' | 'conveyor' | 'matcher' | 'wheel' | 'leaf';
+export type HubArt = 'dew' | 'rush' | 'quiz' | 'sort' | 'match' | 'origin' | 'basket' | 'kitchen' | 'merge' | 'conveyor' | 'matcher' | 'leaf';
 /** Nền chuyển màu của thẻ: mỗi game một tông để lưới hai cột không thành một mảng xanh đều. */
 export type HubTone = 'sky' | 'mint' | 'sun' | 'berry' | 'earth' | 'leaf';
 
 export type HubAction =
   | { kind: 'arcade'; game: ArcadeGameId }
   | { kind: 'mini'; game: PlayableMiniGame }
-  | { kind: 'matcher' }
-  | { kind: 'wheel' };
+  | { kind: 'matcher' };
 
 export interface HubCard {
-  /** Mã game: `dew_catcher`, mã game mini, `matcher`, `wheel`. */
+  /** Mã game: `dew_catcher`, mã game mini, `matcher`. */
   id: string;
   title: string;
   art: HubArt;
@@ -44,8 +43,6 @@ export interface HubInput {
   /** "Chơi hôm nay" của game mini; null khi `game.mini.enabled` tắt. */
   mini: MiniTodayResponse | null;
   matcher: boolean;
-  /** Giá một lượt quay; null thì không có thẻ Vòng quay (khách chưa đăng nhập). */
-  wheelCost: number | null;
 }
 
 const ARCADE_META: Record<ArcadeGameId, { copy: 'dew' | 'rush'; art: HubArt; tone: HubTone }> = {
@@ -132,20 +129,6 @@ export function buildHubCards(input: HubInput): HubCard[] {
       badge: null,
       cta: hubCopy('cta.open'),
       action: { kind: 'matcher' },
-    });
-  }
-  if (input.wheelCost != null) {
-    cards.push({
-      id: 'wheel',
-      title: hubCopy('wheel.title'),
-      art: 'wheel',
-      tone: 'sun',
-      reward: hubCopy('reward.wheel'),
-      best: null,
-      status: { text: hubCopy('wheel.cost', { n: fmt(input.wheelCost) }), tone: 'secondary' },
-      badge: null,
-      cta: hubCopy('cta.wheel'),
-      action: { kind: 'wheel' },
     });
   }
   const isNew = (c: HubCard) => (c.badge?.kind === 'new' ? 0 : 1);

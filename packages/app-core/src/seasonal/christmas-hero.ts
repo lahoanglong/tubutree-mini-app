@@ -1,7 +1,6 @@
 import type { CheckInStatusResponse } from '../api/loyalty';
 import { checkInTodayLine } from '../daily-check-in-today-line';
 import { christmasCopy as c } from './christmas-copy';
-import type { HintStorage } from './seasonal-theme';
 
 /**
  * Thẻ "Cây Thông Tubu Tree Rung Quà" (`ChristmasHomeHero`, Mini App và web): chạm cây hay nút → cây rung → hộp quà rơi → "Mở quà".
@@ -98,24 +97,5 @@ export function adventLeadLine(o: { phase: 'before' | 'during' | 'after'; daysUn
   return o.phase === 'before' ? `${c.adventTitle} mở từ ${o.firstLabel} · ${c.adventStartsIn(o.daysUntilStart)}` : null;
 }
 
-/**
- * Nút ❄️ trên thẻ cây thông: khách tắt tuyết thì nhớ trên máy này, mọi lần mở sau không rơi tuyết. Nằm ở đây (không ở seasonal-theme.ts) vì chỉ chunk Noel
- * dùng: seasonal-theme.ts nằm trong chunk khối dưới màn đầu của Mini App, chunk Noel import tĩnh từ đó thì rào mini-lazy-chunks.cjs đỏ.
- */
-export const SNOW_OFF_KEY = 'tubu_snow_off';
-
-export function readSnowOff(storage: HintStorage | null): boolean {
-  try {
-    return storage?.getItem(SNOW_OFF_KEY) === '1';
-  } catch {
-    return false;
-  }
-}
-
-export function writeSnowOff(storage: HintStorage | null, off: boolean): void {
-  try {
-    storage?.setItem(SNOW_OFF_KEY, off ? '1' : '0');
-  } catch {
-    /* không nhớ được: lựa chọn chỉ giữ trong lần mở này */
-  }
-}
+/** Nút ❄️ trên thẻ cây thông và công tắc ở Cài đặt nhớ cùng một khoá (`snow-pref.ts`). */
+export { SNOW_OFF_KEY, readSnowOff, writeSnowOff } from './snow-pref';

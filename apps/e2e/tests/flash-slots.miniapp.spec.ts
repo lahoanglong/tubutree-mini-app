@@ -112,7 +112,8 @@ test.describe('Mini App — Giờ vàng theo khung: khách đã đăng nhập', 
     expect((await posted).path).toBe('/flash-sales/items/fi-21/remind');
     const undo = page.getByRole('button', { name: 'Đã đặt nhắc Sản phẩm Giờ vàng 21, bỏ nhắc', exact: true });
     await expect(undo).toHaveAttribute('aria-pressed', 'true');
-    await expect(page.getByText('Tubu sẽ nhắc bạn lúc 20:00')).toBeVisible();
+    // Vùng đọc màn hình của lời báo (snackbar zmp-ui hiện cùng câu đó): khoá theo testid, không theo chữ, để không khớp hai phần tử.
+    await expect(page.getByTestId('notify-status')).toHaveText('Tubu sẽ nhắc bạn lúc 20:00');
 
     const deleted = api.waitForCall('DELETE', '/flash-sales/items/:id/remind');
     await undo.click();

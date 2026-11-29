@@ -17,7 +17,7 @@ export function seasonHasHomeTheme(theme: SeasonalTheme): theme is 'christmas' {
 }
 
 /**
- * Trang có lớp tuyết và nút ❄️ nổi khi mùa Noel bật: các trang mua sắm chính, Ưu đãi, Cộng đồng, Đổi rác và mọi trang Vườn Xanh/trò chơi.
+ * Trang có lớp tuyết khi mùa Noel bật (tắt ở nút ❄️ của thẻ Noel Trang chủ hoặc ở Cài đặt): các trang mua sắm chính, Ưu đãi, Cộng đồng, Đổi rác và mọi trang Vườn Xanh/trò chơi.
  * Trang chủ không nằm đây (thẻ Noel ở đó đã có lớp tuyết và nút ❄️ riêng); trang sản phẩm, giỏ, thanh toán, tài khoản cũng không.
  */
 export const SITE_SNOW_PAGES = {

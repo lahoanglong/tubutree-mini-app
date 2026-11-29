@@ -757,7 +757,7 @@ describe('CouponBox — nút "Áp dụng" ở cuối hàng mã (quickApply, W166
     expect(row.parentElement).toBe(button.parentElement);
     expect(r.container.querySelector('[data-testid="coupon-cta"]')).toBeNull();
     expect(r.container.textContent).not.toContain('Chọn mã');
-    expect(r.container.querySelector('[data-testid="coupon-hint"]')!.textContent).toBe('1 mã · giảm đến 45k');
+    expect(r.container.querySelector('[data-testid="coupon-hint"]')!.textContent).toBe('1 mã · giảm đến 45.000đ');
     expect(smallTouchTargets(r.container)).toEqual([]);
     expect(unnamedControls(r.container)).toEqual([]);
   });
@@ -1344,8 +1344,8 @@ describe('CouponBox — dạng bảng trượt (điện thoại, trong thanh dí
     await flush(8);
     const row = r.container.querySelector<HTMLButtonElement>('button[aria-haspopup="dialog"]')!;
     oneLine(row);
-    // 43.800đ rút xuống 43k: "giảm đến" không nói quá mức giảm thật, và chữ không phụ thuộc số lẻ.
-    expect(row.textContent).toContain('1 mã · giảm đến 43k');
+    // Số tiền chính xác như ở thanh toán, vẫn một dòng.
+    expect(row.textContent).toContain('1 mã · giảm đến 43.800đ');
   });
 
   it('đang có mã: chip mã, số đã giảm và "Thay đổi" cùng một dòng', async () => {

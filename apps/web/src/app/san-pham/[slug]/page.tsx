@@ -185,6 +185,19 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
     categoryTrail.length > 0 ? { trail: categoryTrail, products: pdpCategoryLinks(sameCategory?.products, { currentId: product.id, exclude: related }) } : null;
   const linkRefill = shownRefill ? pdpRefillLink(shownRefill) : null;
   const hasLinkHub = linkFaq.length > 0 || linkCategory !== null || linkRefill !== null;
+  const subscribeBlock = (
+    <div data-section="pdp-subscribe" className="empty:hidden md:mt-3 md:[&>.tubu-buy-modes]:px-0 md:[&>.tubu-rebuy]:px-0">
+      <PdpRebuyRow productId={product.id} slug={product.slug} productName={product.name} variations={product.variations} blocked={!!unavailableText} />
+      <PdpBuyModeStrip
+        slug={product.slug}
+        variations={product.variations}
+        initialConfig={publicConfig}
+        refill={shownRefill}
+        retailOnly={retailOnly}
+        refillExtra={shownRefill ? <PdpRefillLandingLink entry={refillEntryLink()} /> : null}
+      />
+    </div>
+  );
 
   return (
     <main data-page-bleed className={`${PAGE_WIDE} py-6 max-md:px-0 max-md:py-0`}>
@@ -281,29 +294,29 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
               </div>
 
               {/* Gốc AddToCart là `contents` ở điện thoại; khung khối này là khối thường nên chip và Số lượng nằm đúng chỗ HTML (lớp `order` bên trong không còn tác dụng).
-                  Hàng chip không tự có đệm trên (vốn nối tiếp dải Vận chuyển), nên khung tách dải và đệm thay; một phân loại thì dải Số lượng tự tách. */}
-              {product.variations.length > 0 && (
+                  Hàng chip không tự có đệm trên (vốn nối tiếp dải Vận chuyển), nên khung tách dải và đệm thay; một phân loại thì dải Số lượng tự tách.
+                  Dòng nhỏ "Bạn đã mua · Mua lại" rồi MỘT dải chọn cách mua (Mua lẻ / Túi Refill / Định kỳ) nằm ngay sau Số lượng (`beforeActions`): điện thoại
+                  nối liền dải phân loại như Mini App, máy tính nằm trên hai nút mua; cả hai rỗng thì không chiếm chỗ. Từ md hai dòng thẳng lề với cột thông tin. */}
+              {product.variations.length > 0 ? (
                 <div
                   data-pdp-block="variations"
                   className={`min-w-0 ${product.variations.length > 1 ? 'max-md:mt-2 max-md:bg-[var(--color-bg-surface)] max-md:pt-4' : ''}`}
                 >
-                  <AddToCart slug={product.slug} variations={product.variations} blockedReason={unavailableText} productName={product.name} thumbnail={product.thumbnail} pdpSlug={product.slug} productId={product.id} initialConfig={publicConfig} />
+                  <AddToCart
+                    slug={product.slug}
+                    variations={product.variations}
+                    blockedReason={unavailableText}
+                    productName={product.name}
+                    thumbnail={product.thumbnail}
+                    pdpSlug={product.slug}
+                    productId={product.id}
+                    initialConfig={publicConfig}
+                    beforeActions={subscribeBlock}
+                  />
                 </div>
+              ) : (
+                subscribeBlock
               )}
-
-              {/* Dòng nhỏ "Bạn đã mua · Mua lại" rồi MỘT dải chọn cách mua (Mua lẻ / Túi Refill / Định kỳ), nối liền dải phân loại như Mini App; cả hai rỗng thì
-                  không chiếm chỗ. Từ md hai dòng thẳng lề với cột thông tin (bỏ đệm ngang của dải điện thoại). */}
-              <div data-section="pdp-subscribe" className="empty:hidden md:mt-3 md:[&>.tubu-buy-modes]:px-0 md:[&>.tubu-rebuy]:px-0">
-                <PdpRebuyRow productId={product.id} slug={product.slug} productName={product.name} variations={product.variations} blocked={!!unavailableText} />
-                <PdpBuyModeStrip
-                  slug={product.slug}
-                  variations={product.variations}
-                  initialConfig={publicConfig}
-                  refill={shownRefill}
-                  retailOnly={retailOnly}
-                  refillExtra={shownRefill ? <PdpRefillLandingLink entry={refillEntryLink()} /> : null}
-                />
-              </div>
 
               <div data-pdp-block="shipping" className="mt-3 max-md:mt-2">
                 {/* Dòng thông tin kiểu Mini App: Ưu đãi › và Vận chuyển › (mở chính sách vận chuyển). */}

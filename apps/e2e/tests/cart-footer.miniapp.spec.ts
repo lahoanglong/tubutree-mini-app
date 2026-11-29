@@ -121,20 +121,23 @@ test.describe('Giỏ Mini App: chân dính gọn', () => {
     expect(last.y + last.height, `dòng cuối kết thúc ở ${Math.round(last.y + last.height)}px, chân dính bắt đầu ở ${Math.round(top)}px`).toBeLessThanOrEqual(top);
   });
 
-  for (const [usable, maxSaving, text] of [
-    [6, 60_000, '6 mã · giảm đến 60k'],
-    [9, 123_456, '9 mã · giảm đến 123k'],
-    [99, 1_234_567, '99 mã · giảm đến 1,2tr'],
+  // Máy hẹp 320px chỉ thử chữ dài nhất (99 mã, số lẻ bảy chữ số).
+  for (const [usable, maxSaving, text, width] of [
+    [6, 60_000, '6 mã · giảm đến 60.000đ', 375],
+    [9, 123_456, '9 mã · giảm đến 123.456đ', 375],
+    [99, 1_234_567, '99 mã · giảm đến 1.234.567đ', 375],
+    [99, 1_234_567, '99 mã · giảm đến 1.234.567đ', 320],
   ] as const) {
-    test(`gợi ý ${usable} mã dùng được, mã tốt nhất giảm ${maxSaving}: hiện đủ "${text}" trên một dòng, không bị cắt "…" (P1 #8)`, async ({ page, api }) => {
+    test(`${width}px, gợi ý ${usable} mã dùng được, mã tốt nhất giảm ${maxSaving}: hiện đủ "${text}" trên một dòng, không bị cắt "…" (P1 #8)`, async ({ page, api }) => {
       mockFooterCart(api, { lines: 3, reached: true, hint: { usable, maxSaving } });
+      if (width === 320) await page.setViewportSize({ width: 320, height: 640 });
       await openCart(page);
 
       const hint = bar(page).getByText(text, { exact: true });
       await expect(hint).toBeVisible();
       const fit = await hint.evaluate((el) => ({ scroll: el.scrollWidth, client: el.clientWidth }));
       expect(fit.scroll, `chữ gợi ý cần ${fit.scroll}px, chỗ có ${fit.client}px`).toBeLessThanOrEqual(fit.client);
-      // Số tiền làm tròn xuống k/tr nên luôn một dòng, kể cả số lẻ (123.456đ, 1.234.567đ) và 99 mã; hàng mã vẫn 44px nên chân dính không cao thêm.
+      // Số tiền chính xác như ở thanh toán vẫn một dòng, kể cả số lẻ (123.456đ, 1.234.567đ) và 99 mã; hàng mã vẫn 44px nên chân dính không cao thêm.
       const lines = Math.round((await hint.evaluate((el) => el.getBoundingClientRect().height)) / 16);
       expect(lines, `gợi ý chiếm ${lines} dòng`).toBeLessThanOrEqual(1);
       expect(await barHeight(page), 'hàng mã vẫn 44px nên chân dính không cao thêm').toBeLessThanOrEqual(150);
@@ -145,7 +148,7 @@ test.describe('Giỏ Mini App: chân dính gọn', () => {
       await expect(bar(page).getByText('Chọn mã')).toHaveCount(0);
       const a = (await apply.boundingBox())!;
       expect(a.height, 'chiều cao nút Áp dụng').toBeGreaterThanOrEqual(44);
-      expect(a.x + a.width, 'nút Áp dụng nằm trong màn hình').toBeLessThanOrEqual(375);
+      expect(a.x + a.width, 'nút Áp dụng nằm trong màn hình').toBeLessThanOrEqual(width);
       const hintBox = (await hint.boundingBox())!;
       expect(hintBox.x + hintBox.width, 'gợi ý không đè lên nút Áp dụng').toBeLessThanOrEqual(a.x);
     });

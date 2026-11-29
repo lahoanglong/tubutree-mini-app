@@ -280,3 +280,10 @@
   height: 44px;
   padding: 0 var(--space-inline-md);
 }
+/* Máy rất hẹp (320-359px): hàng mã ở chân dính giỏ bỏ icon vé trang trí, nhường 28px để dòng gợi ý dài nhất ("99 mã · giảm đến 1.234.567đ")
+ * nằm trên một dòng cạnh nút "Áp dụng"; hàng vẫn 44px. */
+@media (max-width: 359px) {
+  .tubu-coupon-row-icon {
+    display: none;
+  }
+}

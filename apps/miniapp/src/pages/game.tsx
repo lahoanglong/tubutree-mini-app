@@ -243,7 +243,7 @@ export default function GamePage() {
 
         {/* Sảnh Game: mọi game chơi được (hai game hành động, game mini, Chọn Chuẩn Xanh) và Vòng quay trong một lưới thẻ. */}
         <GameTabPanel tab="games" active={tab === 'games'}>
-          <ArcadeHub mini={mini.today} wheel={{ cost: profile?.spinCostPoints ?? 10_000, anchorId: 'game-wheel' }} />
+          <ArcadeHub mini={mini.today} />
           {!mini.quiz && <div id="game-quiz">
             <QuizCard
               quiz={quiz}

@@ -24,12 +24,13 @@ const mocks = vi.hoisted(() => ({
   getWallet: vi.fn(),
   apiPost: vi.fn(),
   orderZaloEnabled: false,
+  seasonalTheme: 'none' as string,
   coreGet: vi.fn(),
   corePatch: vi.fn(),
 }));
 vi.mock('../hooks/use-public-config', async (importOriginal) => {
   const orig = await importOriginal<{ usePublicConfig: () => Record<string, unknown> }>();
-  return { ...orig, usePublicConfig: () => ({ ...orig.usePublicConfig(), orderZaloEnabled: mocks.orderZaloEnabled }) };
+  return { ...orig, usePublicConfig: () => ({ ...orig.usePublicConfig(), orderZaloEnabled: mocks.orderZaloEnabled, seasonalTheme: mocks.seasonalTheme }) };
 });
 vi.mock('../services/core-http', () => ({ coreHttp: { get: mocks.coreGet, patch: mocks.corePatch } }));
 vi.mock('zmp-ui', async (importOriginal) => ({
@@ -91,6 +92,8 @@ describe('Cài đặt thông báo lưu trên server (C-022)', () => {
     mocks.stored = undefined;
     mocks.user = { phone: '0900000000', zaloId: 'z123' };
     mocks.storageReads = 0;
+    mocks.seasonalTheme = 'none';
+    localStorage.removeItem('tubu_snow_off');
     mocks.apiPost.mockReset().mockResolvedValue({});
     mocks.requestAccountDeletion.mockResolvedValue({ message: 'Đã ghi nhận yêu cầu' });
     mocks.getWallet.mockResolvedValue({ walletBalance: 0 });
@@ -219,6 +222,27 @@ describe('Cài đặt theo DS v2 (C-076, C-114)', () => {
     expect(mocks.applyFontScale).toHaveBeenCalledWith('large');
     expect(mocks.setStorage).toHaveBeenCalledWith({ data: { tubu_prefs: JSON.stringify({ fontScale: 'large' }) } });
     expect(radios.map((r) => r.getAttribute('aria-checked'))).toEqual(['false', 'false', 'true']);
+  });
+
+  it('mùa Noel: công tắc "Tuyết rơi mùa Noel" trong nhóm Hiển thị (khung chạm 44px), nhớ cùng khoá với nút ❄️ ở Trang chủ; ngoài mùa thì không có', async () => {
+    mocks.seasonalTheme = 'christmas';
+    localStorage.setItem('tubu_snow_off', '1');
+    const { unmount } = render(<SettingsPage />);
+    const sw = await screen.findByRole('switch', { name: 'Tuyết rơi mùa Noel' });
+    expect(sw).toHaveAttribute('aria-checked', 'false');
+    expect(parseInt(sw.style.minHeight, 10)).toBeGreaterThanOrEqual(44);
+    // Cùng thẻ Hiển thị, ngay sau nhóm Cỡ chữ.
+    expect(sw.parentElement).toBe(screen.getByRole('radiogroup', { name: 'Cỡ chữ' }).parentElement);
+    fireEvent.click(sw);
+    expect(sw).toHaveAttribute('aria-checked', 'true');
+    expect(localStorage.getItem('tubu_snow_off')).toBe('0');
+    fireEvent.click(sw);
+    expect(localStorage.getItem('tubu_snow_off')).toBe('1');
+    unmount();
+    mocks.seasonalTheme = 'none';
+    render(<SettingsPage />);
+    await waitFor(() => expect(promoSwitch()).toHaveAttribute('aria-checked', 'true'));
+    expect(screen.queryByRole('switch', { name: 'Tuyết rơi mùa Noel' })).toBeNull();
   });
 
   it('cỡ chữ chọn được bằng bàn phím (Enter)', async () => {

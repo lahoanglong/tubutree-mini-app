@@ -101,16 +101,6 @@ const ART: Record<HubArt, ReactNode> = {
       <path d="M50 6l2.5 6 6 2.5-6 2.5L50 23l-2.5-6-6-2.5 6-2.5z" fill={SUN} />
     </>
   ),
-  wheel: (
-    <>
-      <circle cx="32" cy="34" r="24" fill={W} />
-      <path d="M32 34V10a24 24 0 0 1 20.8 12z" fill={SUN} />
-      <path d="M32 34l20.8 12A24 24 0 0 1 32 58z" fill={LEAF} />
-      <path d="M32 34L11.2 46A24 24 0 0 1 11.2 22z" fill={CLAY} />
-      <circle cx="32" cy="34" r="5" fill={DEEP} />
-      <path d="M26 4h12l-6 9z" fill={DEEP} />
-    </>
-  ),
   leaf: (
     <>
       <path d="M10 50C14 24 32 12 54 10c-2 24-16 42-40 42-2 0-3-1-4-2z" fill={W} />

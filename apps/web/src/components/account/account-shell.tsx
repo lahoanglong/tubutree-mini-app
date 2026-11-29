@@ -16,6 +16,7 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import { CASHBACK_ENABLED } from '@tubutree/app-core/features';
+import { RouteSlot } from '@/components/route-slot';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useAuthPhase, useAuthRestoring } from '@/lib/auth-phase';
 import { isWebRouteReady } from '@/lib/route-map';
@@ -159,7 +160,7 @@ export function AccountShell({ children }: { children: ReactNode }) {
         </nav>
       )}
       <div className={framed ? innerFrameCls : bootInnerCls}>
-        {children}
+        <RouteSlot>{children}</RouteSlot>
       </div>
     </div>
   );

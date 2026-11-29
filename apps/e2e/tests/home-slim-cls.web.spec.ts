@@ -15,12 +15,12 @@ const MEASURE_ONLY = process.env.HOME_SLIM_MEASURE === '1';
 const SHOT_DIR = process.env.HOME_SLIM_SHOTS;
 const CLS_MAX = 0.1;
 /**
- * Mục tiêu wave: trang chủ (trước khi cuộn vô tận nạp thêm) không dài quá 4,5 khung nhìn ở điện thoại, DOM ≤ 1.210 nút. Trần cũ 1.200: link
- * "Kênh chính thức" (/channels) nằm ở cả chân trang điện thoại lẫn chân trang máy tính (ẩn bằng CSS ở điện thoại nhưng vẫn trong DOM), đẩy khách
- * có phiên ở 360/390px từ 1.196 lên 1.203. Muốn hạ lại 1.200 thì cắt nút ở trang chủ, đừng bỏ link khỏi chân trang.
+ * Mục tiêu wave: trang chủ (trước khi cuộn vô tận nạp thêm) không dài quá 4,5 khung nhìn ở điện thoại, DOM dưới 1.200 nút. Chân trang máy tính
+ * (ẩn bằng CSS ở điện thoại, ~97 nút) vẫn nằm trong DOM vì là link cho máy tìm kiếm: muốn hạ trần thì cắt nút ở thân trang chủ, đừng bỏ link
+ * khỏi chân trang. Dữ liệu e2e không có ảnh nên mỗi thẻ vẽ hình giữ chỗ SVG: số đo ở đây cao hơn trang thật có ảnh.
  */
 const HEIGHT_MAX_VIEWPORTS = 4.5;
-const DOM_MAX = 1210;
+const DOM_MAX = 1199;
 /** Thẻ đầu phải lộ ít nhất chừng này (px) trên thanh đáy: một mép ảnh lấp ló không phải "thấy sản phẩm". */
 const CARD_VISIBLE_MIN = 48;
 /** Dải ngữ cảnh của khách có phiên về sau chừng này: đủ để HTML đầu đã vẽ xong phần dưới. */

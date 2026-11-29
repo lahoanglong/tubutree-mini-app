@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { MATCHER_PENDING_KEY, encodeMatcherPending, type MatcherContent, type MatcherResult } from '@tubutree/app-core/game-mini/matcher';
+import { MATCHER_CONTENT_KEY, MATCHER_PENDING_KEY, encodeMatcherPending, type MatcherContent, type MatcherResult } from '@tubutree/app-core/game-mini/matcher';
 import { matcherCopy } from '@tubutree/app-core/game-mini/matcher-copy';
 import { gameWebCopy } from '@tubutree/app-core/game-mini/web-copy';
 import { QueryClient } from '@tanstack/react-query';
@@ -253,6 +253,26 @@ describe('Chọn Chuẩn Xanh (web)', () => {
     await waitFor(() => expect(q('matcher-result')).not.toBeNull());
     expect(mocks.post.mock.calls[1]![1].answers).toEqual(mocks.post.mock.calls[0]![1].answers);
     expect(weekRuns()).toBe(1);
+  });
+
+  it('lượt có Giọt nước: làm mới ngay số giọt của Vườn Xanh (hồ sơ game), không tải lại bộ câu hỏi; lượt 0 giọt không làm mới', async () => {
+    const client = clientWithArcade();
+    client.setQueryData(['game', 'profile'], { waterDrops: 3 });
+    mocks.post.mockResolvedValue({ ...RESULT, water: 4 });
+    mounted = render(<MatcherFlow />, client);
+    await playTo(['kitchen', 'machine', 'large']);
+    await waitFor(() => expect(q('matcher-result')).not.toBeNull());
+    expect(client.getQueryState(['game', 'profile'])?.isInvalidated).toBe(true);
+    expect(client.getQueryState(MATCHER_CONTENT_KEY)?.isInvalidated).toBe(false);
+
+    mounted.unmount();
+    const dry = clientWithArcade();
+    dry.setQueryData(['game', 'profile'], { waterDrops: 3 });
+    mocks.post.mockResolvedValue({ ...RESULT, water: 0 });
+    mounted = render(<MatcherFlow />, dry);
+    await playTo(['kitchen', 'machine', 'large']);
+    await waitFor(() => expect(q('matcher-result')).not.toBeNull());
+    expect(dry.getQueryState(['game', 'profile'])?.isInvalidated).toBe(false);
   });
 
   describe('Nhiệm vụ tuần "Chơi game xanh"', () => {

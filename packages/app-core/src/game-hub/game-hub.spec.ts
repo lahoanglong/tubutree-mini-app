@@ -54,7 +54,6 @@ const input = (over: Partial<HubInput> = {}): HubInput => ({
   guestBest: null,
   mini: today(),
   matcher: false,
-  wheelCost: null,
   ...over,
 });
 
@@ -124,11 +123,10 @@ describe('buildHubCards', () => {
     expect(buildHubCards(input({ mini })).map((c) => c.id)).toEqual(['dew_catcher', 'refill_rush', 'sort']);
   });
 
-  it('Chọn Chuẩn Xanh và Vòng quay ở cuối, vòng quay ghi giá lượt', () => {
-    const cards = buildHubCards(input({ matcher: true, wheelCost: 10_000 }));
-    expect(cards.slice(-2).map((c) => c.id)).toEqual(['matcher', 'wheel']);
-    expect(cards.at(-1)!.status?.text).toBe('10.000 Điểm Xanh mỗi lượt');
-    expect(cards.at(-1)!.action).toEqual({ kind: 'wheel' });
+  it('Chọn Chuẩn Xanh ở cuối; không có thẻ Vòng quay (khối vòng quay ngay dưới sảnh, thẻ chỉ lặp lại nó)', () => {
+    const cards = buildHubCards(input({ matcher: true }));
+    expect(cards.at(-1)!.id).toBe('matcher');
+    expect(cards.map((c) => c.id)).not.toContain('wheel');
   });
 
   it('tên đọc của thẻ là chữ nút + tên game nhìn thấy', () => {

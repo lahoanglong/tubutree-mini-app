@@ -620,33 +620,20 @@ describe('ArcadeHub: Sảnh Game gom mọi game (như Mini)', () => {
     m.get.mockImplementation((path: string) => Promise.resolve(path === '/game/matcher/status' ? { enabled: true } : STATUS));
   });
 
-  it('có game mini: hai game hành động VẪN hiện (trước đây bị ẩn), rồi game mini theo thứ tự của `playableToday`, Chọn Chuẩn Xanh, Vòng quay', async () => {
-    mounted = render(<ArcadeHub mini={TODAY} wheel={{ cost: 10_000, anchorId: 'game-wheel' }} />);
+  it('có game mini: hai game hành động VẪN hiện (trước đây bị ẩn), rồi game mini theo thứ tự của `playableToday`, Chọn Chuẩn Xanh; không thẻ Vòng quay', async () => {
+    mounted = render(<ArcadeHub mini={TODAY} />);
     await flush(4);
-    expect(hubIds()).toEqual(['arcade-card-dew_catcher', 'arcade-card-refill_rush', 'mini-play-row-daily_quiz', 'mini-play-row-sort', 'mini-play-row-matcher', 'hub-card-wheel']);
+    expect(hubIds()).toEqual(['arcade-card-dew_catcher', 'arcade-card-refill_rush', 'mini-play-row-daily_quiz', 'mini-play-row-sort', 'mini-play-row-matcher']);
     expect(q('[data-testid="mini-play-status-sort"]')!.textContent).toBe('Còn 2 lượt thưởng');
     expect(q('[data-testid="mini-play-status-daily_quiz"]')!.textContent).toBe('Đã nhận đủ hôm nay');
   });
 
-  it('game mini và Chọn Chuẩn Xanh là liên kết thật (mở tab mới, chép link được); game hành động và Vòng quay là nút', async () => {
-    mounted = render(<ArcadeHub mini={TODAY} wheel={{ cost: 10_000, anchorId: 'game-wheel' }} />);
+  it('game mini và Chọn Chuẩn Xanh là liên kết thật (mở tab mới, chép link được); game hành động là nút', async () => {
+    mounted = render(<ArcadeHub mini={TODAY} />);
     await flush(4);
     expect(q('[data-testid="mini-play-row-sort"] h3 a')!.getAttribute('href')).toBe('/vuon-xanh/choi/sort');
     expect(q('[data-testid="mini-play-row-matcher"] h3 a')!.getAttribute('href')).toBe('/vuon-xanh/chon-chuan-xanh?from=play_today');
     expect(q('[data-testid="arcade-card-dew_catcher"] h3 button')).not.toBeNull();
-    expect(q('[data-testid="hub-card-wheel"] h3 button')!.getAttribute('aria-label')).toBe('Quay Vòng Quay May Mắn');
-  });
-
-  it('thẻ Vòng quay cuộn tới khối vòng quay cùng tab, không mở lớp phủ game', async () => {
-    const anchor = document.createElement('div');
-    anchor.id = 'game-wheel';
-    anchor.scrollIntoView = vi.fn();
-    document.body.appendChild(anchor);
-    mounted = render(<ArcadeHub mini={TODAY} wheel={{ cost: 10_000, anchorId: 'game-wheel' }} />);
-    await flush(4);
-    click(q('[data-testid="hub-card-wheel"] h3 button')!);
-    expect(anchor.scrollIntoView).toHaveBeenCalledTimes(1);
-    expect(q('[role="dialog"]')).toBeNull();
   });
 
   it('không có game mini: chỉ hai game hành động, không gọi trạng thái Chọn Chuẩn Xanh', async () => {

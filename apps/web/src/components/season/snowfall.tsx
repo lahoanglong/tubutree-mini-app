@@ -4,12 +4,12 @@ import '@tubutree/design-tokens/src/seasonal-christmas.css';
 import { useEffect, useState, type CSSProperties } from 'react';
 import { createPortal } from 'react-dom';
 import { ICON_VIEWBOX, SNOWFLAKES, type Flake } from '@tubutree/app-core/seasonal/christmas-art';
-import { readSnowOff } from '@tubutree/app-core/seasonal/christmas-hero';
+import { readSnowOff } from '@tubutree/app-core/seasonal/snow-pref';
 import { browserStorage } from '@/lib/recently-viewed';
 
 /**
  * Tuyết Noel toàn app cho các trang `showsSiteSnow`: chỉ lớp tuyết ở dải đỉnh màn hình, không nút nổi (nút ❄️ nổi từng đè thẻ Nhiệm vụ, Kho quà).
- * Bật/tắt bằng nút ❄️ trên thẻ Noel ở Trang chủ, nhớ chung một khoá. Chunk riêng, chỉ tải khi `theme.seasonal` là Noel (site-snow-gate.tsx).
+ * Bật/tắt bằng nút ❄️ trên thẻ Noel ở Trang chủ hoặc công tắc "Tuyết rơi mùa Noel" ở Cài đặt, nhớ chung một khoá (`snow-pref.ts`). Chunk riêng, chỉ tải khi `theme.seasonal` là Noel (site-snow-gate.tsx).
  * Máy bật giảm chuyển động thì không vẽ gì.
  */
 export default function SiteSnow() {

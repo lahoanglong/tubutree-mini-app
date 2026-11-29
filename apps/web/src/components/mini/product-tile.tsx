@@ -143,6 +143,9 @@ export function ProductTile({
     />
   );
 
+  const showRank = !isLine && variant === 'rank' && view.rank !== null;
+  const hasOverlay = showRank || (imageBadge && !isLine) || out;
+
   return (
     <div
       data-ds="product-tile"
@@ -188,67 +191,70 @@ export function ProductTile({
           size={isLine ? undefined : 400}
           priority={priority}
         />
-        <div aria-hidden>
-          {!isLine && variant === 'rank' && view.rank !== null && (
-            <span
-              data-ds-part="rank"
-              style={{
-                position: 'absolute',
-                top: 0,
-                left: 8,
-                maxWidth: 'calc(100% - 16px)',
-                minWidth: 24,
-                height: 28,
-                padding: '0 6px',
-                boxSizing: 'border-box',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                overflow: 'hidden',
-                whiteSpace: 'nowrap',
-                borderRadius: '0 0 var(--radius-tag) var(--radius-tag)',
-                fontSize: 'var(--type-label-size)',
-                fontWeight: 700,
-                fontVariantNumeric: 'tabular-nums',
-                ...rankBackground(view.rank, rankPlain),
-              }}
-            >
-              {rankPlain ? fillTileCopy('rank.plain') : `#${view.rank}`}
-            </span>
-          )}
-          {imageBadge && !isLine && (
-            <div data-ds-part="image-badge" style={{ position: 'absolute', left: 8, ...(variant === 'rank' ? { bottom: 8 } : { top: 8 }) }}>
-              <Badge tone={BADGE_TONE[imageBadge.kind]} size="sm" icon={imageBadge.kind === 'flash' ? Zap : undefined}>
-                {imageBadge.short ? (
-                  <>
-                    <span className="tubu-badge-long">{imageBadge.text}</span>
-                    <span className="tubu-badge-short">{imageBadge.short}</span>
-                  </>
-                ) : (
-                  imageBadge.text
-                )}
-              </Badge>
-            </div>
-          )}
-          {out && (
-            <div style={{ position: 'absolute', inset: 0, background: 'var(--color-bg-scrim-light)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-              <Text
-                variant="caption"
-                as="span"
+        {/* Lớp chữ trên ảnh chỉ dựng khi có gì để vẽ: thẻ thường không mang thêm một nút rỗng (Trang chủ điện thoại giữ dưới 1.200 nút DOM). */}
+        {hasOverlay && (
+          <div aria-hidden>
+            {showRank && view.rank !== null && (
+              <span
+                data-ds-part="rank"
                 style={{
-                  background: 'var(--color-bg-surface)',
-                  padding: isLine ? '2px 6px' : '4px 12px',
-                  borderRadius: 'var(--radius-pill)',
-                  boxShadow: 'var(--elevation-1)',
+                  position: 'absolute',
+                  top: 0,
+                  left: 8,
+                  maxWidth: 'calc(100% - 16px)',
+                  minWidth: 24,
+                  height: 28,
+                  padding: '0 6px',
+                  boxSizing: 'border-box',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  overflow: 'hidden',
+                  whiteSpace: 'nowrap',
+                  borderRadius: '0 0 var(--radius-tag) var(--radius-tag)',
+                  fontSize: 'var(--type-label-size)',
                   fontWeight: 700,
-                  ...(isLine ? { fontSize: 'var(--type-label-size)', lineHeight: 'normal' } : null),
+                  fontVariantNumeric: 'tabular-nums',
+                  ...rankBackground(view.rank, rankPlain),
                 }}
               >
-                {view.stockText}
-              </Text>
-            </div>
-          )}
-        </div>
+                {rankPlain ? fillTileCopy('rank.plain') : `#${view.rank}`}
+              </span>
+            )}
+            {imageBadge && !isLine && (
+              <div data-ds-part="image-badge" style={{ position: 'absolute', left: 8, ...(variant === 'rank' ? { bottom: 8 } : { top: 8 }) }}>
+                <Badge tone={BADGE_TONE[imageBadge.kind]} size="sm" icon={imageBadge.kind === 'flash' ? Zap : undefined}>
+                  {imageBadge.short ? (
+                    <>
+                      <span className="tubu-badge-long">{imageBadge.text}</span>
+                      <span className="tubu-badge-short">{imageBadge.short}</span>
+                    </>
+                  ) : (
+                    imageBadge.text
+                  )}
+                </Badge>
+              </div>
+            )}
+            {out && (
+              <div style={{ position: 'absolute', inset: 0, background: 'var(--color-bg-scrim-light)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                <Text
+                  variant="caption"
+                  as="span"
+                  style={{
+                    background: 'var(--color-bg-surface)',
+                    padding: isLine ? '2px 6px' : '4px 12px',
+                    borderRadius: 'var(--radius-pill)',
+                    boxShadow: 'var(--elevation-1)',
+                    fontWeight: 700,
+                    ...(isLine ? { fontSize: 'var(--type-label-size)', lineHeight: 'normal' } : null),
+                  }}
+                >
+                  {view.stockText}
+                </Text>
+              </div>
+            )}
+          </div>
+        )}
       </div>
 
       <div

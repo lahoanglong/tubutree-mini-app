@@ -20,6 +20,8 @@ export interface RowFacts {
 }
 
 export async function rowFacts(page: Page, rowTestId = 'coupon-row'): Promise<RowFacts> {
+  // Đo sau khi phông web đã thay phông dự phòng: đo giữa chừng thì bề rộng chữ lệch vài px giữa các lượt chạy.
+  await page.evaluate(() => document.fonts.ready.then(() => undefined));
   return page.getByTestId(rowTestId).first().evaluate((row) => {
     const rect = row.getBoundingClientRect();
     const clipped: string[] = [];

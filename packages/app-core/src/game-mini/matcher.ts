@@ -69,6 +69,14 @@ export interface MatcherResult {
 export const MATCHER_PATH = '/vuon-xanh/chon-chuan-xanh';
 export const MATCHER_CONTENT_KEY = ['game', 'matcher', 'content'] as const;
 
+/**
+ * Lượt có thưởng giọt nước: số giọt của Vườn Xanh (các truy vấn `['game', …]`) phải đổi ngay, không chờ khách tải lại trang. Chừa nội dung bộ câu hỏi
+ * (`MATCHER_CONTENT_KEY`) để màn kết quả không tải lại câu hỏi. Không có giọt nào (khách vãng lai, đã nhận đủ hôm nay) thì không làm mới gì.
+ */
+export function matcherGardenRefresh(result: Pick<MatcherResult, 'water'>): { queryKey: readonly ['game']; predicate: (q: { queryKey: readonly unknown[] }) => boolean } | null {
+  return result.water > 0 ? { queryKey: ['game'] as const, predicate: (q) => q.queryKey[1] !== MATCHER_CONTENT_KEY[1] } : null;
+}
+
 export const getMatcherContent = (http: HttpClient) => http.get<MatcherContent>('/game/matcher');
 
 export const postMatcherResult = (http: HttpClient, body: { answers: MatcherAnswer[]; deviceId?: string }) =>
