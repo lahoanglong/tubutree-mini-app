@@ -159,10 +159,17 @@ describe('PostCard — hành vi giữ nguyên khi chuyển DS v2', () => {
   it('bấm hashtag mở /feed?tag=…&tagName=… mà KHÔNG kích hoạt onClick của thẻ', () => {
     const { onClick } = renderCard(withTags);
     fireEvent.click(screen.getByText('da nhạy cảm'));
-    expect(mocks.navigate).toHaveBeenCalledWith('/feed?tag=da-nhay-cam&tagName=da%20nh%E1%BA%A1y%20c%E1%BA%A3m');
+    expect(mocks.navigate).toHaveBeenCalledWith('/feed?tag=da-nhay-cam&tagName=da%20nh%E1%BA%A1y%20c%E1%BA%A3m', { replace: false });
     expect(onClick).not.toHaveBeenCalled();
   });
 
+  it('đang ở bảng tin (/feed): bấm hashtag thay mục lịch sử hiện tại, không đẩy thêm', () => {
+    window.history.replaceState(null, '', '/zapps/123/feed');
+    renderCard(withTags);
+    fireEvent.click(screen.getByText('da nhạy cảm'));
+    expect(mocks.navigate).toHaveBeenLastCalledWith('/feed?tag=da-nhay-cam&tagName=da%20nh%E1%BA%A1y%20c%E1%BA%A3m', { replace: true });
+    window.history.replaceState(null, '', '/');
+  });
   it('KIND_LABEL (dùng lại ở trang kiểm duyệt) vẫn có nhãn tiếng Việt cho 3 loại bài người dùng đăng', () => {
     expect(KIND_LABEL.QUESTION).toContain('Hỏi đáp');
     expect(KIND_LABEL.SHOWCASE).toContain('Trải nghiệm');

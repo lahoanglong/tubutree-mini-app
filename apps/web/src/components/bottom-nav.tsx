@@ -12,6 +12,8 @@ import { useOffersDot } from '@/lib/use-offers-dot';
 import { useEngagementDots } from '@/lib/use-engagement-dots';
 import { CountBadge } from './mini/badge';
 import { useShellPathname } from '@/lib/shell-pathname';
+import { stepsBackTo } from '@/lib/nav-depth';
+import { useRootLinkGuard } from '@/lib/root-link-guard';
 
 /** Bấm lại tab đang mở thì cuộn mượt về đầu trang (như Mini App). Khách bật giảm chuyển động thì nhảy thẳng. */
 function scrollToTop() {
@@ -22,10 +24,13 @@ function scrollToTop() {
 /**
  * Thanh đáy 5 mục cho điện thoại (từ md thì thanh đầu trang đảm nhiệm). Tab Ưu đãi có chấm đỏ khi chưa điểm danh hôm nay hoặc có mã
  * sắp hết hạn; tab Cá nhân mang huy hiệu số đơn đang xử lý. Chỉ hiện ở 5 route gốc; ẩn khi trang có `sticky-action-bar` (globals.css, theo lớp `has-sticky-bar` của <body>). Khối đệm cùng chiều cao giữ chân trang không bị che.
- * Chuyển tab gốc dùng replace (như `navigate(..., { replace: true })` ở Mini App): Back không tua qua từng tab đã bấm.
+ * Chuyển tab gốc dùng replace (như `navigate(..., { replace: true })` ở Mini App): Back không tua qua từng tab đã bấm. Tab đích đã nằm ngay trong hai
+ * mục lịch sử trước (vào trang khám phá từ Trang chủ rồi bấm "Trang chủ") thì lùi thật về nó: replace ở đó để lại hai mục liền nhau cùng một tab,
+ * Back như không chạy.
  */
 export default function BottomNav() {
   const pathname = useShellPathname();
+  useRootLinkGuard();
   const { status } = useAuth();
   const visible = showsWebBottomNav(pathname);
   const tabs = readyNavTabs();
@@ -75,9 +80,16 @@ export default function BottomNav() {
               aria-current={active ? 'page' : undefined}
               data-center={t.center ? 'true' : undefined}
               onClick={(e) => {
-                if (!active) return;
+                if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+                if (active) {
+                  e.preventDefault();
+                  scrollToTop();
+                  return;
+                }
+                const steps = stepsBackTo(t.path, true);
+                if (steps === 0) return;
                 e.preventDefault();
-                scrollToTop();
+                window.history.go(-steps);
               }}
               className={`relative flex min-h-11 min-w-0 flex-1 flex-col items-center gap-[3px] justify-center ${active ? 'font-semibold text-forest-700' : 'font-medium text-stone-500'}`}
             >

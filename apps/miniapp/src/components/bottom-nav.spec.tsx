@@ -29,6 +29,7 @@ vi.mock('../hooks/use-engagement-dots', () => ({
 vi.mock('../utils/haptic', () => ({ haptic: vi.fn() }));
 
 import BottomNav from './bottom-nav';
+import { recordVisit, resetNavTrail } from '../lib/smart-nav';
 
 describe('BottomNav', () => {
   beforeEach(() => {
@@ -171,6 +172,20 @@ describe('BottomNav', () => {
     expect(screen.getByRole('button', { name: 'Ưu đãi' })).toHaveAttribute('aria-current', 'page');
     fireEvent.click(screen.getByRole('button', { name: 'Cá nhân' }));
     expect(mocks.navigate).toHaveBeenCalledWith('/profile', { replace: true });
+  });
+
+  it('tab đích là trang ngay trước (Trang chủ → Vườn Xanh → bấm "Trang chủ"): lùi thật, không replace thành hai mục cùng tab', () => {
+    resetNavTrail();
+    window.history.replaceState({ idx: 0 }, '');
+    recordVisit('/');
+    window.history.replaceState({ idx: 1 }, '');
+    mocks.pathname = '/game';
+    render(<BottomNav />);
+    fireEvent.click(screen.getByRole('button', { name: 'Trang chủ' }));
+    expect(mocks.navigate).toHaveBeenCalledTimes(1);
+    expect(mocks.navigate).toHaveBeenCalledWith(-1);
+    resetNavTrail();
+    window.history.replaceState({ idx: 0 }, '');
   });
 
   describe('bấm lại tab đang mở', () => {

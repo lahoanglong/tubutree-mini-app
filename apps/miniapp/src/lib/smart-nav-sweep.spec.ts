@@ -10,7 +10,7 @@ const SRC = fileURLToPath(new URL('..', import.meta.url));
  * là trang ngay trước, thay mục khi đang ở tab gốc khác. `navigate('/browse')` trần luôn đẩy thêm một mục vào lịch sử nên
  * Giỏ → Duyệt → Giỏ → Duyệt chồng bản sao và nút Lùi quay vòng. Gọi có `replace:` tường minh vẫn hợp lệ.
  */
-const ROOT_LITERAL = /['"`]\/(?:browse|game|offers|profile)?(?:\?[^'"`]*)?['"`]/;
+const ROOT_LITERAL = /['"`]\/(?:browse|points\/scan|offers|profile)?(?:\?[^'"`]*)?['"`]/;
 const NAVIGATE_CALL = /\bnavigate\(([^\n]*)\)/;
 
 /** Đối số đầu của lời gọi (tới dấu phẩy ngoài ngoặc đầu tiên): `state: { from: '/profile' }` ở đối số sau không tính là đích. */
@@ -29,7 +29,10 @@ function firstArg(args: string): string {
   return args;
 }
 
-/** Mã đang chạy ngay trên một tab gốc (Trang chủ, Vườn Xanh, lưới Duyệt): đi sang tab khác từ đây là đổi tab, không phải trang con. */
+/**
+ * Mã đang chạy ngay trên một tab gốc (Trang chủ, lưới Duyệt, bài trắc nghiệm mở từ Trang chủ): đi sang tab khác từ đây là đổi tab, không phải trang con.
+ * `pages/game.tsx` đặt tên `navigate` cho chính `useSmartNavigate()` nên mọi lời gọi ở đó đã đi qua smartNavigate.
+ */
 const ROOT_TAB_FILES = [
   'pages/home.tsx',
   'pages/game.tsx',
