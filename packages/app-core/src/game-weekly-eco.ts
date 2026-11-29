@@ -169,6 +169,21 @@ export function countsForWeeklyRun(noRewardReason: string | null | undefined): b
   return noRewardReason !== 'NOT_LOGGED_IN' && noRewardReason !== 'NOT_REAL_USER';
 }
 
+/**
+ * Lượt "Chọn Chuẩn Xanh" (`matcher`) có tính cho "Chơi game xanh" không. Máy chủ không trả lý do không thưởng như game mini, nên nơi gọi tự báo
+ * phiên đã đăng nhập bằng tài khoản thật (Mini App: cùng luật `useRealUser`; web: phiên `authenticated`), cùng ý với `countsForWeeklyRun`. Bộ rỗng (cả nhóm
+ * tạm hết hàng) không tính: máy chủ không coi đó là một lượt (không dùng lượt thưởng của ngày) và màn chỉ mời chọn lại.
+ */
+export function countsMatcherForWeeklyRun(result: { items: readonly unknown[] }, realUser: boolean): boolean {
+  return realUser && result.items.length > 0;
+}
+
+/**
+ * Khoá truy vấn trạng thái mini game (`gameArcadeStatusQuery`): khối Nhiệm vụ tuần đọc lại bộ đếm mỗi khi truy vấn này về, nên nơi ghi ván
+ * không tự làm mới truy vấn đó (Chọn Chuẩn Xanh) làm mới khoá này ngay sau `recordWeeklyRun`.
+ */
+export const WEEKLY_RUN_REFRESH_KEY = ['game', 'arcade'] as const;
+
 export interface WeeklyEcoInput {
   now: Date;
   /** Cờ `loyalty.marketplaceClaimEnabled`: tắt thì nhiệm vụ quét đơn không hiện (không hứa việc làm không được). */

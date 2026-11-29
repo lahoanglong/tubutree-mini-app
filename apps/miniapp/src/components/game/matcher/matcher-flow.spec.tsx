@@ -4,6 +4,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { gameCopy } from '@tubutree/app-core/game-mini/copy';
 import { matcherCopy } from '@tubutree/app-core/game-mini/matcher-copy';
+import { WEEKLY_RUN_REFRESH_KEY, readRunCounts, weekRunCount } from '@tubutree/app-core/game-weekly-eco';
 
 const mocks = vi.hoisted(() => ({
   navigate: vi.fn(),
@@ -12,6 +13,8 @@ const mocks = vi.hoisted(() => ({
   get: vi.fn(),
   post: vi.fn(),
   status: 'authenticated' as 'authenticated' | 'idle',
+  /** Tài khoản thật (có SĐT hay Zalo thật); tài khoản khách theo thiết bị (`guest_…`) có phiên nhưng không thật. */
+  real: true,
 }));
 vi.mock('zmp-ui', async (orig) => ({ ...(await orig<Record<string, unknown>>()), useNavigate: () => vi.fn(), useLocation: () => ({ search: '?from=play_today' }) }));
 vi.mock('../../../lib/smart-nav', () => ({ useSmartNavigate: () => mocks.navigate }));
@@ -20,7 +23,9 @@ vi.mock('../../../hooks/use-login-notice', () => ({ useLoginWithNotice: () => mo
 vi.mock('../../../services/analytics', () => ({ trackEvent: mocks.track }));
 vi.mock('../../../services/cart-key', () => ({ cartStorefrontSlug: () => null }));
 vi.mock('../../../services/core-http', () => ({ coreHttp: { get: mocks.get, post: mocks.post } }));
-vi.mock('../../../store/auth', () => ({ useAuthStore: { getState: () => ({ status: mocks.status }) } }));
+vi.mock('../../../store/auth', () => ({
+  useAuthStore: { getState: () => ({ status: mocks.status, user: mocks.real ? { phone: '0912345678', zaloId: 'z-1' } : { phone: null, zaloId: 'guest_d1' } }) },
+}));
 
 import MatcherFlow from './matcher-flow';
 
@@ -56,9 +61,17 @@ const item = (n: number) => ({
 });
 const RESULT = { outcomeId: 'o-kitchen', code: 'kitchen_machine', title: 'Bộ máy rửa chén', fallback: false, items: [item(1), item(2)], total: 200_000, water: 0 };
 
-const wrap = (ui: ReactNode) => (
-  <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>{ui}</QueryClientProvider>
-);
+let client: QueryClient;
+const wrap = (ui: ReactNode) => <QueryClientProvider client={client}>{ui}</QueryClientProvider>;
+/** Số ván "Chơi game xanh" của tuần trên máy (khối Nhiệm vụ tuần đọc đúng bộ đếm này). */
+const weekRuns = () => weekRunCount(readRunCounts(localStorage), new Date());
+const arcadeInvalidated = () => client.getQueryState(WEEKLY_RUN_REFRESH_KEY)?.isInvalidated === true;
+/** Bộ đếm nạp bằng import động: chờ lượt nạp và lượt ghi sau nó xong rồi mới khẳng định "không tính". */
+const settle = () =>
+  act(async () => {
+    await import('@tubutree/app-core/game-weekly-eco');
+    await new Promise((r) => setTimeout(r, 0));
+  });
 const value = (v: string) => document.querySelector<HTMLElement>(`button[data-value="${v}"]`)!;
 const resultPosts = () => mocks.post.mock.calls.filter((c) => c[0] === '/game/matcher/result');
 const cartPosts = () => mocks.post.mock.calls.filter((c) => c[0] === '/cart/items/batch');
@@ -72,7 +85,7 @@ async function start() {
   await screen.findByTestId('matcher-question-1');
 }
 
-async function play() {
+async function play(resultId = 'matcher-result') {
   await start();
   fireEvent.click(value('kitchen'));
   fireEvent.click(screen.getByTestId('matcher-trivia').querySelector('.tubu-mg-option')!);
@@ -82,11 +95,16 @@ async function play() {
   fireEvent.click(screen.getByTestId('matcher-trivia').querySelector('.tubu-mg-option')!);
   fireEvent.click(await screen.findByRole('button', { name: matcherCopy('next') }));
   fireEvent.click(value('large'));
-  return screen.findByTestId('matcher-result');
+  return screen.findByTestId(resultId);
 }
 
 beforeEach(() => {
   mocks.status = 'authenticated';
+  mocks.real = true;
+  localStorage.clear();
+  client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  // Trạng thái mini game đã tải: khối Nhiệm vụ tuần theo dõi truy vấn này để đọc lại bộ đếm.
+  client.setQueryData(WEEKLY_RUN_REFRESH_KEY, { runs: [] });
   for (const m of [mocks.get, mocks.post, mocks.navigate, mocks.login, mocks.track]) m.mockReset();
   mocks.get.mockImplementation((path: string) => (path === '/game/matcher' ? Promise.resolve(CONTENT) : Promise.reject(new Error(`unmocked ${path}`))));
 });
@@ -144,6 +162,47 @@ describe('MatcherFlow (Mini App)', () => {
     await screen.findByTestId('matcher-trivia');
     fireEvent.click(screen.getByTestId('matcher-back'));
     expect(value('kitchen')).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  describe('Nhiệm vụ tuần "Chơi game xanh"', () => {
+    it('tài khoản thật: máy chủ ra bộ thì tính đúng một ván và làm mới trạng thái mini game; chọn lại từ đầu là ván thứ hai', async () => {
+      mocks.post.mockResolvedValue(RESULT);
+      expect(weekRuns()).toBe(0);
+      await play();
+      await waitFor(() => expect(weekRuns()).toBe(1));
+      expect(arcadeInvalidated()).toBe(true);
+      fireEvent.click(screen.getByTestId('matcher-again'));
+      fireEvent.click(await screen.findByRole('button', { name: matcherCopy('intro.start') }));
+      fireEvent.click(value('kitchen'));
+      fireEvent.click(screen.getByTestId('matcher-trivia').querySelector('.tubu-mg-option')!);
+      fireEvent.click(await screen.findByRole('button', { name: matcherCopy('next') }));
+      fireEvent.click(value('hand'));
+      fireEvent.click(screen.getByTestId('matcher-trivia').querySelector('.tubu-mg-option')!);
+      fireEvent.click(await screen.findByRole('button', { name: matcherCopy('next') }));
+      fireEvent.click(value('small'));
+      await waitFor(() => expect(resultPosts()).toHaveLength(2));
+      await waitFor(() => expect(weekRuns()).toBe(2));
+    });
+
+    it.each([
+      ['tài khoản khách theo thiết bị (guest_…)', () => (mocks.real = false)],
+      ['chưa đăng nhập', () => (mocks.status = 'idle')],
+    ])('%s: không tính, không làm mới', async (_name, arrange) => {
+      mocks.post.mockResolvedValue(RESULT);
+      arrange();
+      await play();
+      await settle();
+      expect(weekRuns()).toBe(0);
+      expect(arcadeInvalidated()).toBe(false);
+    });
+
+    it('bộ rỗng (nhóm tạm hết hàng) không tính', async () => {
+      mocks.post.mockResolvedValue({ ...RESULT, items: [], total: 0 });
+      await play('matcher-result-empty');
+      await settle();
+      expect(weekRuns()).toBe(0);
+      expect(arcadeInvalidated()).toBe(false);
+    });
   });
 
   it('cờ tắt (404 GAME_DISABLED): báo tạm nghỉ, nút về Vườn Xanh; không nộp gì', async () => {

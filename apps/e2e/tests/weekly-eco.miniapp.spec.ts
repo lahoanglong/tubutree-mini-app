@@ -3,6 +3,8 @@ import { WEEKLY_CARE_STORAGE_KEY, WEEKLY_ECO_STORAGE_KEY } from '../../../packag
 import type { Garden, GameProfile } from '../../miniapp/src/services/game-api';
 import { test, expect, makeUser, mockSession, type MockApi } from './support/mock-api';
 import { mockExternalPoints } from './support/external-points-mocks';
+import { mockMiniGames } from './support/game-mini-mocks';
+import { mockMatcherOn, playMatcher } from './support/matcher-mocks';
 
 /**
  * Zalo Mini App E2E — Nhiệm vụ tuần ở Vườn Xanh (apps/miniapp/src/components/game/weekly-eco-missions.tsx, route /game, tab Chăm vườn).
@@ -101,6 +103,33 @@ test.describe('Nhiệm vụ tuần (Mini App)', () => {
     await page.getByRole('tab', { name: 'Chăm vườn' }).click();
     await page.getByTestId('weekly-eco-scan').click();
     await expect(page).toHaveURL(/\/points\/scan/);
+  });
+
+  test('xong Chọn Chuẩn Xanh rồi lùi về: ô Chơi game xanh lên 1/3 ngay, không tải lại trang; ván của tuần ghi trên máy', async ({ page, api }) => {
+    mockGarden(api);
+    mockMiniGames(api);
+    mockMatcherOn(api);
+    await page.setViewportSize({ width: 375, height: 812 });
+    await page.goto('/game');
+    await expect(page.getByTestId('weekly-eco-play')).toContainText('0/3', { timeout: 15_000 });
+    await page.evaluate(() => ((window as unknown as { __sameDoc: boolean }).__sameDoc = true));
+
+    await page.getByRole('tab', { name: 'Sảnh Game' }).click();
+    await page.getByTestId('mini-play-row-matcher').click({ timeout: 15_000 });
+    await expect(page).toHaveURL(/\/game\/matcher/);
+    await playMatcher(page, ['kitchen', 'machine', 'large']);
+    expect(api.calls.filter((c) => c.method === 'POST' && c.path === '/game/matcher/result')).toHaveLength(1);
+
+    await page.goBack();
+    await expect(page).toHaveURL(/\/game(\?|$)/);
+    await page.getByRole('tab', { name: 'Chăm vườn' }).click();
+    const play = page.getByTestId('weekly-eco-play');
+    await expect(play).toContainText('1/3');
+    await expect(page.getByRole('group', { name: 'Nhiệm vụ tuần này, đã xong 0 trên 3' })).toBeVisible();
+    expect(await page.evaluate(() => (window as unknown as { __sameDoc?: boolean }).__sameDoc === true), 'không tải lại trang').toBe(true);
+    const stored = await page.evaluate((key) => window.localStorage.getItem(key), WEEKLY_ECO_STORAGE_KEY);
+    expect(JSON.parse(stored ?? '{}')).toEqual({ [vnDayKey(new Date())]: 1 });
+    await page.getByTestId('weekly-eco').screenshot({ path: test.info().outputPath('weekly-eco-after-matcher-375.png') });
   });
 
   test('xong cả ba: khối co về một dòng với huy hiệu Xanh Tuần, không còn ô nào', async ({ page, api }) => {
