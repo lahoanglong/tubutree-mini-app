@@ -23,8 +23,10 @@ import { ExternalClaimLookupService } from './external-claim-lookup.service';
 import {
   evaluateClaimRules,
   evaluateReviewPhoneRetry,
+  isWeakPhoneConfirm,
   lockedUntil,
   PHONE_CONFIRM_RESULTS,
+  PHONE_CONFIRM_WEAK_REVIEW_REASON,
   PHONE_CONFIRMED_NOTE,
   phoneRetryableReason,
   type ClaimDecision,
@@ -33,7 +35,7 @@ import {
 import { normalizeTrackingCode } from './external-order.mapper';
 import { UNMATCHED_RETRY_DAYS_FOR_ATTENTION } from './external-points-attention';
 import { maskClaimCode } from './external-points-rate';
-import { orderPhoneMatch, orderPhoneVisibleDigits, RECIPIENT_LAST_DIGITS, recipientLast4MatchesOrder } from './order-phone-match';
+import { orderPhoneMatch, orderPhoneVisibleDigits, RECIPIENT_LAST_DIGITS, recipientLast4MatchesOrder, recipientLast4VerifiedDigits } from './order-phone-match';
 
 const DAY_MS = 864e5;
 export const UNMATCHED_RETRY_DAYS = UNMATCHED_RETRY_DAYS_FOR_ATTENTION;
@@ -419,7 +421,7 @@ export class ExternalClaimService {
 
   /**
    * W59: khách nhập 4 số cuối SĐT người nhận từ một dòng lịch sử, không phải quét lại. `attemptId`: lượt dừng ở bước 4 số (chạy lại đúng luồng gửi
-   * mã với mã đã lưu). `claimId`: claim REVIEW của chính khách mà lý do chỉ là SĐT (W45/W42): đúng 4 số thì sang PENDING, sai thì ghi một lần sai
+   * mã với mã đã lưu). `claimId`: claim REVIEW của chính khách mà lý do chỉ là SĐT (W45/W42): đúng 4 số thì sang PENDING (W66: đơn chỉ so được 2 số cuối thì ở lại REVIEW), sai thì ghi một lần sai
    * (tính vào khoá 3 lần của đơn và khoá 24h của khách), claim giữ nguyên.
    */
   async retryPhone(userId: string, target: { claimId?: string; attemptId?: string }, last4: string): Promise<SubmitExternalClaimResponse> {
@@ -471,20 +473,35 @@ export class ExternalClaimService {
             : undefined;
           return { kind: 'REJECT', code: decision.code, confirm };
         }
+        // W66 (PO A4): SĐT tài khoản lệch đơn mà đơn chỉ cho so 2 số cuối thì nhập đúng 4 số vẫn chưa đủ tin: claim ở lại REVIEW với lý do mới (không
+        // còn là lý do "chỉ vì SĐT" nên dòng lịch sử thôi mời nhập lại), người kiểm duyệt. Chỉ xét khi SĐT lệch, như lượt gửi mã: claim cũ của SĐT
+        // web khớp đơn thì nhập đúng 4 số vẫn sang PENDING (W59). Lượt đúng vẫn là lượt xác nhận: REQUIRED cũ thôi tính vào khoá 24h.
+        const member = await tx.user.findUnique({ where: { id: userId }, select: { phone: true } });
+        const weak = orderPhoneMatch(member?.phone ?? null, order) === 'MISMATCH' && isWeakPhoneConfirm(recipientLast4VerifiedDigits(order));
+        const state = weak ? ('REVIEW' as const) : ('PENDING' as const);
         const moved = await tx.externalPointsClaim.updateMany({
           where: { id: claim.id, userId, state: 'REVIEW', decidedById: null },
-          data: { state: 'PENDING', reviewReason: null },
+          data: weak ? { reviewReason: PHONE_CONFIRM_WEAK_REVIEW_REASON } : { state, reviewReason: null },
         });
         if (moved.count !== 1) return { kind: 'GONE' };
-        await recordClaimEvent(tx, { claimId: claim.id, action: 'PHONE_CONFIRMED', actorId: userId, fromState: 'REVIEW', toState: 'PENDING', userIdBefore: userId, userIdAfter: userId, note: PHONE_CONFIRMED_NOTE });
+        await recordClaimEvent(tx, {
+          claimId: claim.id,
+          action: 'PHONE_CONFIRMED',
+          actorId: userId,
+          fromState: 'REVIEW',
+          toState: state,
+          userIdBefore: userId,
+          userIdAfter: userId,
+          note: weak ? claimCreatedNote(PHONE_CONFIRM_WEAK_REVIEW_REASON, true) : PHONE_CONFIRMED_NOTE,
+        });
         await tx.externalClaimAttempt.updateMany({
           where: { userId, externalOrderId: claim.externalOrderId, result: PHONE_CONFIRM_RESULTS.required },
           data: { result: PHONE_CONFIRM_RESULTS.confirmed, resolvedAt: now, note: PHONE_CONFIRMED_NOTE },
         });
-        await recordExtClaimEvent(tx, { name: 'ext_claim_submitted', userId, at: now, props: { via: 'history', result: 'CLAIMED', channel: order.channel, points: claim.points, phoneConfirmed: true } });
+        await recordExtClaimEvent(tx, { name: 'ext_claim_submitted', userId, at: now, props: { via: 'history', result: weak ? 'REVIEW' : 'CLAIMED', channel: order.channel, points: claim.points, phoneConfirmed: true } });
         return {
           kind: 'DONE',
-          created: { claimId: claim.id, state: 'PENDING', points: claim.points, channel: order.channel, maskedCode: maskClaimCode(code), expectedCreditAt: claim.releaseAt, phoneConfirmed: true },
+          created: { claimId: claim.id, state, points: claim.points, channel: order.channel, maskedCode: maskClaimCode(code), expectedCreditAt: claim.releaseAt, phoneConfirmed: true },
         };
       },
       { timeout: 15_000, maxWait: 10_000 },
@@ -578,7 +595,12 @@ export class ExternalClaimService {
         where: { userId, externalOrderId: order.id, result: PHONE_CONFIRM_RESULTS.wrong, createdAt: { gte: sinceNotFound } },
         select: { createdAt: true },
       });
-      phoneConfirm = { last4, matches: last4 !== null && recipientLast4MatchesOrder(last4, order), wrongTimes: wrong.map((w) => w.createdAt) };
+      phoneConfirm = {
+        last4,
+        matches: last4 !== null && recipientLast4MatchesOrder(last4, order),
+        wrongTimes: wrong.map((w) => w.createdAt),
+        verifiedDigits: recipientLast4VerifiedDigits(order),
+      };
     }
 
     const [claimsToday, month] = await Promise.all([

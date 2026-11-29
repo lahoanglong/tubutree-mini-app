@@ -2,7 +2,7 @@ import type { HttpException } from '@nestjs/common';
 import { PrismaService } from '../../src/prisma/prisma.service';
 import { SystemConfigService } from '../../src/modules/system-config/system-config.service';
 import { ExternalClaimService } from '../../src/modules/external-points/external-claim.service';
-import { PHONE_CONFIRM_RESULTS, PHONE_CONFIRMED_NOTE } from '../../src/modules/external-points/external-claim.rules';
+import { PHONE_CONFIRM_RESULTS, PHONE_CONFIRM_WEAK_REVIEW_REASON, PHONE_CONFIRMED_NOTE } from '../../src/modules/external-points/external-claim.rules';
 import { releaseClaim } from '../../src/modules/external-points/external-claim-release';
 import { findPointsLotDrift } from '../../src/modules/loyalty/points-reconcile';
 import { createUser, deleteItData, pinConfig, randCode, warmPool } from './helpers';
@@ -82,7 +82,7 @@ describe('W46: xác nhận 4 số cuối SĐT người nhận (real Postgres)', 
     expect((await prisma.externalClaimAttempt.findMany({ where: { userId: user.id }, select: { result: true } })).map((a) => a.result)).toEqual(['MATCHED']);
   });
 
-  it('2 + 3. Shopee 0*26, SĐT khách đuôi 11: REQUIRED (403, kèm shopee, không lộ số) → nhập 8326 → PENDING; lượt REQUIRED thôi tính khoá', async () => {
+  it('2 + 3. Shopee 0*26 (chỉ so được 2 số cuối), SĐT khách đuôi 11: REQUIRED (403, kèm shopee, không lộ số) → nhập 8326 → REVIEW (W66); lượt REQUIRED thôi tính khoá', async () => {
     const user = await mkUser('11');
     const o = await mkOrder({ phoneMask: '0*26' });
     const first = await outcome(svc().submit(user.id, o.code, 'scan'));
@@ -90,13 +90,24 @@ describe('W46: xác nhận 4 số cuối SĐT người nhận (real Postgres)', 
     expect(JSON.stringify(first.body)).not.toContain('26');
 
     const second = await outcome(svc().submit(user.id, o.code, 'scan', '8326'));
-    expect(second.code).toBe('CLAIMED');
+    expect(second.code).toBe('REVIEW');
     const claim = await prisma.externalPointsClaim.findFirstOrThrow({ where: { userId: user.id } });
-    expect(claim).toMatchObject({ state: 'PENDING', reviewReason: null, externalOrderId: o.id });
-    expect(await prisma.externalClaimEvent.findFirstOrThrow({ where: { claimId: claim.id } })).toMatchObject({ action: 'CLAIM_CREATED', note: PHONE_CONFIRMED_NOTE });
+    expect(claim).toMatchObject({ state: 'REVIEW', reviewReason: PHONE_CONFIRM_WEAK_REVIEW_REASON, externalOrderId: o.id });
+    expect(await prisma.externalClaimEvent.findFirstOrThrow({ where: { claimId: claim.id } })).toMatchObject({
+      action: 'CLAIM_CREATED',
+      toState: 'REVIEW',
+      note: `${PHONE_CONFIRMED_NOTE}; ${PHONE_CONFIRM_WEAK_REVIEW_REASON}`,
+    });
     const attempts = await prisma.externalClaimAttempt.findMany({ where: { userId: user.id }, orderBy: { createdAt: 'asc' }, select: { result: true, resolvedAt: true } });
     expect(attempts.map((a) => a.result)).toEqual([PHONE_CONFIRM_RESULTS.confirmed, 'MATCHED']);
     expect(attempts[0]!.resolvedAt).not.toBeNull();
+  });
+
+  it('2b. W66 TikTok ******526 (so được 3 số cuối), SĐT khách đuôi 12: nhập 4526 → vẫn PENDING', async () => {
+    const user = await mkUser('12');
+    const o = await mkOrder({ phoneMask: '******526' });
+    expect((await outcome(svc().submit(user.id, o.code, 'scan', '4526'))).code).toBe('CLAIMED');
+    expect(await prisma.externalPointsClaim.findFirstOrThrow({ where: { userId: user.id } })).toMatchObject({ state: 'PENDING', reviewReason: null });
   });
 
   it('4. Lazada số đầy đủ 0987654321: 9921 → WRONG còn 2 lượt; 4321 → PENDING', async () => {
@@ -142,13 +153,13 @@ describe('W46: xác nhận 4 số cuối SĐT người nhận (real Postgres)', 
     for (const d of ['1111', '2222', '3333']) await outcome(svc().submit(user.id, locked.code, 'typed', d));
     expect((await outcome(svc().submit(user.id, locked.code, 'typed', '4321'))).code).toBe('PHONE_CONFIRM_LOCKED');
     const free = await mkOrder({ phoneMask: '0*26' });
-    expect((await outcome(svc().submit(user.id, free.code, 'scan', '0026'))).code).toBe('CLAIMED');
+    expect((await outcome(svc().submit(user.id, free.code, 'scan', '0026'))).code).toBe('REVIEW');
     expect((await outcome(svc().submit(other.id, locked.code, 'typed', '4321'))).code).toBe('CLAIMED');
   });
 
   it('claim xác nhận bằng 4 số tới hạn thì được cộng vào lô MARKETPLACE, không bị đưa về REVIEW vì SĐT lệch', async () => {
     const user = await mkUser('77');
-    const o = await mkOrder({ phoneMask: '0*26', status: 'DELIVERED', pancakeStatus: 3, deliveredAt: new Date(Date.now() - 20 * DAY) });
+    const o = await mkOrder({ phoneMask: '******226', status: 'DELIVERED', pancakeStatus: 3, deliveredAt: new Date(Date.now() - 20 * DAY) });
     await outcome(svc().submit(user.id, o.code, 'scan'));
     expect((await outcome(svc().submit(user.id, o.code, 'scan', '1226'))).code).toBe('CLAIMED');
     const claim = await prisma.externalPointsClaim.findFirstOrThrow({ where: { userId: user.id } });
@@ -156,6 +167,17 @@ describe('W46: xác nhận 4 số cuối SĐT người nhận (real Postgres)', 
     expect(runs.map((r) => (r as PromiseFulfilledResult<{ outcome: string }>).value.outcome).filter((x) => x === 'CREDITED')).toHaveLength(1);
     expect(await prisma.externalPointsClaim.findUniqueOrThrow({ where: { id: claim.id } })).toMatchObject({ state: 'CREDITED' });
     expect(await prisma.pointsTransaction.findMany({ where: { userId: user.id } })).toEqual([expect.objectContaining({ lot: 'MARKETPLACE', delta: 10_000, refId: claim.id })]);
+  });
+
+  it('W66: claim xác nhận 4 số trên đơn chỉ so được 2 số cuối nằm ở REVIEW: tới hạn cũng không tự cộng điểm (chờ người duyệt)', async () => {
+    const user = await mkUser('99');
+    const o = await mkOrder({ phoneMask: '0*26', status: 'DELIVERED', pancakeStatus: 3, deliveredAt: new Date(Date.now() - 20 * DAY) });
+    await outcome(svc().submit(user.id, o.code, 'scan'));
+    expect((await outcome(svc().submit(user.id, o.code, 'scan', '1226'))).code).toBe('REVIEW');
+    const claim = await prisma.externalPointsClaim.findFirstOrThrow({ where: { userId: user.id } });
+    expect((await releaseClaim(prisma, claim.id, { pendingDays: 14, expiryMonths: 12 })).outcome).toBe('SKIPPED');
+    expect(await prisma.externalPointsClaim.findUniqueOrThrow({ where: { id: claim.id } })).toMatchObject({ state: 'REVIEW', reviewReason: PHONE_CONFIRM_WEAK_REVIEW_REASON });
+    expect(await prisma.pointsTransaction.findMany({ where: { userId: user.id } })).toEqual([]);
   });
 
   it('claim SĐT lệch không có ghi chú xác nhận (khớp lúc gửi, khách đổi SĐT sau) vẫn về REVIEW lúc cộng như W42', async () => {
