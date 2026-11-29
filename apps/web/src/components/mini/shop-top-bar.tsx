@@ -35,7 +35,7 @@ export function ShopTopBar({ title, threshold = SHOP_COVER_HEIGHT - 56 }: ShopTo
       }}
     >
       <span style={{ display: 'block', width: '100%', textAlign: 'center', paddingBottom: 15, fontFamily: 'var(--font-ui)', fontSize: 'var(--type-body-md-size)', lineHeight: '26px', fontWeight: 600, color: 'var(--color-text-primary)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-        {title}
+        {shown ? title : null}
       </span>
     </div>
   );

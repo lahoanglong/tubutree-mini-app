@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useNavigate } from 'zmp-ui';
+import { useSmartNavigate } from '../../lib/smart-nav';
 import { homeQuizQuestions, pickKitProducts, type HomeQuizAnswers } from '@tubutree/app-core/arcade/home-quiz';
 import { completeHomeQuiz, type HomeQuizResult } from '@tubutree/app-core/api/home-quiz';
 import { fillCopy } from '@tubutree/app-core/shop-copy';
@@ -41,7 +41,7 @@ export interface HomeQuizSheetProps {
  * đăng nhập xong thì quà tự được ghi.
  */
 export function HomeQuizSheet({ open, real, onClose, onClaimed }: HomeQuizSheetProps) {
-  const navigate = useNavigate();
+  const navigate = useSmartNavigate();
   const queryClient = useQueryClient();
   const login = useLoginWithNotice();
   const questions = useMemo(() => homeQuizQuestions(), []);

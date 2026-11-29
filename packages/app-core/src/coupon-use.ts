@@ -33,14 +33,16 @@ export function couponHint(previews: readonly CouponPreviewDTO[] | null | undefi
   return { count: usable.length, maxSaving: Math.max(...usable.map(saving)) };
 }
 
-/** Giỏ chưa chọn địa chỉ thì mã freeship chưa có số tiền: nói số mã thôi, không hứa "giảm đến 0đ". */
+/**
+ * Giỏ chưa chọn địa chỉ thì mã freeship chưa có số tiền: nói số mã thôi, không hứa "giảm đến 0đ". Có số tiền thì cùng khuôn "{n} mã · giảm đến {x}"
+ * với dòng ở chân giỏ (`couponHintShort`), chỉ khác số tiền ghi chính xác: câu dài cũ làm số tiền rớt xuống dòng riêng ở 375px.
+ */
 export function couponHintText(hint: CouponHint, formatMoney: (n: number) => string): string {
-  const base = `Bạn có ${hint.count} mã dùng được`;
-  return hint.maxSaving > 0 ? `${base} · giảm đến ${formatMoney(hint.maxSaving)}` : base;
+  return hint.maxSaving > 0 ? `${hint.count} mã · giảm đến ${formatMoney(hint.maxSaving)}` : `Bạn có ${hint.count} mã dùng được`;
 }
 
 /**
- * Bản ngắn của `couponHintText` cho dòng một hàng ở chân dính giỏ (Mini App và web), nơi "Bạn có 6 mã dùng được · giảm đến 60.000đ" bị
+ * Bản ngắn của `couponHintText` cho dòng một hàng ở chân dính giỏ (Mini App và web), nơi "6 mã · giảm đến 60.000đ" bị
  * cắt "…" ở 375px. Số tiền luôn rút gọn xuống tròn nghìn (tới 1 triệu) hay tròn trăm nghìn (từ 1 triệu): "giảm đến" chỉ được nói thấp hơn
  * mức giảm thật, không bao giờ cao hơn, và chữ không còn phụ thuộc số lẻ (123.456đ → 123k) nên một dòng ở 375px dù mã giảm bao nhiêu.
  * Câu đầy đủ với số tiền chính xác vẫn dùng ở thanh toán và khung mở rộng (`couponHintText`).

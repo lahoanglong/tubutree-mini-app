@@ -1,12 +1,14 @@
 'use client';
 
 // Nguồn: apps/miniapp/src/components/back-button.tsx (nút quay lại tròn nổi, ẩn ở 5 trang gốc)
-import { useEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useState } from 'react';
 import { ChevronLeft } from 'lucide-react';
 import { useOptionalPathname, useOptionalRouter } from '@/lib/optional-nav';
 import { backWouldLoop, climbOnNextReplace, historyDepth, trackHistoryDepth } from '@/lib/nav-depth';
 import { isWebRouteReady } from '@/lib/route-map';
-import { isWebRootPath } from '@/lib/web-nav';
+import { isWebRootPath, showsWebBottomNav } from '@/lib/web-nav';
+
+const useIsoLayoutEffect = typeof window === 'undefined' ? useEffect : useLayoutEffect;
 
 /** Trang cha hợp lý trong web: bỏ dần đoạn cuối của đường dẫn tới route đã có, không thì trang chủ. */
 function parentOf(pathname: string | null): string {
@@ -33,7 +35,20 @@ export interface BackButtonProps {
 export default function BackButton({ fallbackHref, className }: BackButtonProps) {
   const router = useOptionalRouter();
   const pathname = useOptionalPathname();
-  const show = !isWebRootPath(pathname);
+  // Trang khám phá có thanh đáy (`/vuon-xanh`, `/cong-dong`, `/doi-rac`) mở thẳng (độ sâu 0): thanh đáy đã lo việc về tab gốc, nút lùi chỉ trùng việc.
+  // Độ sâu chỉ đọc được ở trình duyệt nên HTML máy chủ vẫn có nút; ẩn sau khi gắn (trước lần vẽ đầu, `useLayoutEffect`).
+  const [rootEntry, setRootEntry] = useState(false);
+  useIsoLayoutEffect(() => {
+    setRootEntry(showsWebBottomNav(pathname) && historyDepth() === 0);
+  }, [pathname]);
+  const show = !isWebRootPath(pathname) && !rootEntry;
+
+  // `no-back-btn`: PageHeader bỏ 48px chừa cho nút (globals.css).
+  useIsoLayoutEffect(() => {
+    if (!rootEntry) return;
+    document.body.classList.add('no-back-btn');
+    return () => document.body.classList.remove('no-back-btn');
+  }, [rootEntry]);
 
   useEffect(() => {
     trackHistoryDepth();

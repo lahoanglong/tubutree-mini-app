@@ -4,6 +4,7 @@ import { Suspense, useEffect, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import dynamic from 'next/dynamic';
 import { useRouter } from 'next/navigation';
+import { smartPush } from '@/lib/root-link-guard';
 import { MessagesSquare, Recycle } from 'lucide-react';
 import { browserSessionStore, clearHubReturn, hasHubReturn } from '@tubutree/app-core/game-hub/hub-return';
 import { GAME_SOCIAL_ON_WEB, SEASON_PASS_ENABLED } from '@tubutree/app-core/features';
@@ -410,7 +411,7 @@ function GameBody() {
       </div>
 
       {/* Hộp kết quả vòng quay: ngoài khối tab để vẫn hiện khi khách đã đổi tab trong lúc quay. */}
-      <WheelPrizeSheet {...wheelPrize.sheet} onUseCoupon={() => router.push('/san-pham')} />
+      <WheelPrizeSheet {...wheelPrize.sheet} onUseCoupon={() => smartPush(router, '/san-pham')} />
 
       <GardenRulesSheet
         open={rulesOpen}

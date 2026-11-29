@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
+import { smartPush } from '@/lib/root-link-guard';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Gift } from 'lucide-react';
 import { claimCoupon, type ClaimedCoupon } from '@tubutree/app-core/api/coupon-claim';
@@ -119,7 +120,7 @@ export function CouponClaimGateInner({ initialCode }: { initialCode: string | nu
 
   const useNow = () => {
     close();
-    router.push(cartCount > 0 ? '/gio-hang' : '/san-pham');
+    smartPush(router, cartCount > 0 ? '/gio-hang' : '/san-pham');
   };
 
   const view = describe(phase);

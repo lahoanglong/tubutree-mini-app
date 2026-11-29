@@ -64,7 +64,7 @@ async function expectFooterCompliant(page: Page, wide: boolean): Promise<void> {
   for (const [label] of FOOTER_LINKS) await expect(nav.getByRole('link', { name: label, exact: true })).toBeVisible();
   // Lưới đều cột: mọi link cùng cột thẳng hàng, không link lẻ rớt dòng giữa chừng.
   const lefts = new Set(await links.evaluateAll((as) => as.map((a) => Math.round(a.getBoundingClientRect().left))));
-  expect(lefts.size, 'số cột của lưới chính sách').toBe(wide ? 7 : 2);
+  expect(lefts.size, 'số cột của lưới chính sách').toBe(wide ? 7 : 3);
 
   const company = footer.getByTestId('footer-company');
   await expect(company).toContainText(/.+ · MST \d{10} · Cấp ngày \d{2}\/\d{2}\/\d{4} tại .+/);

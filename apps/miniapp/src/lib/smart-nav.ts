@@ -55,6 +55,36 @@ export function stepsBackTo(pathname: string, exact = false): 0 | 1 | 2 {
   return 0;
 }
 
+/**
+ * Chạm một tab gốc của thanh đáy: đặt lại ngăn xếp. Đang ở mục đầu của phiên thì thay mục đó; đang sâu `n` mục (trang khám phá, hoặc một tab gốc
+ * do trang con đẩy lên) thì lùi thật `n` mục rồi mới thay, để tab gốc luôn nằm ở mục đầu: Back không dừng lại ở một bản sao của chính tab đó và
+ * không rơi về trang con cũ. Mục đầu đã đúng là tab đích (đường dẫn trần) thì chỉ lùi.
+ */
+export function resetToRootTab(navigate: NavigateLike, tabPath: string): void {
+  const depth = historyIdx();
+  if (depth === 0) {
+    navigate(tabPath, { replace: true });
+    return;
+  }
+  if (trail.get(0) === tabPath) {
+    navigate(-depth);
+    return;
+  }
+  let done = false;
+  const land = () => {
+    if (done) return;
+    done = true;
+    window.removeEventListener('popstate', onPop);
+    clearTimeout(timer);
+    navigate(tabPath, { replace: true });
+  };
+  // react-router xử lý popstate trước (đăng ký từ lúc dựng router); thay mục ở lượt sau để nó đã đứng yên ở mục đầu.
+  const onPop = () => setTimeout(land, 0);
+  const timer = setTimeout(land, 600);
+  window.addEventListener('popstate', onPop);
+  navigate(-depth);
+}
+
 // Mục lịch sử (theo `key` react-router cấp cho từng mục) mà nút lùi đã thay bằng trang cha để thoát vòng: lùi tiếp ở đó phải leo lên trang cha kế,
 // không `navigate(-1)` ngược vào đoạn vòng vừa thoát. Trang mới đẩy lên cùng vị trí mang key khác nên không dính.
 const climbed = new Set<string>();

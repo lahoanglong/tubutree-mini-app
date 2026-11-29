@@ -60,7 +60,7 @@ describe('HomeHeader — một hàng dính 56px (logo, ô tìm, chuông, giỏ)'
     expect(screen.getByTestId('home-header')).toHaveStyle({ height: '56px' });
     expect(screen.getByRole('heading', { level: 1 })).toContainElement(screen.getByAltText('Tubu Tree'));
     fireEvent.click(screen.getByRole('button', { name: 'Tìm sản phẩm' }));
-    expect(mocks.navigate).toHaveBeenCalledWith('/browse?focus=search');
+    expect(mocks.navigate).toHaveBeenCalledWith('/browse?focus=search', { replace: true });
   });
 
   it('chừa vùng viên thuốc của Zalo bên phải (96px) để chuông và giỏ không nằm dưới nó; lề trái là lề trang', () => {

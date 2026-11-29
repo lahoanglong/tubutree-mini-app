@@ -371,7 +371,7 @@ export default function ProfilePage() {
       <section aria-label={homeCopy.profile.ordersTitle} style={{ padding: '12px 16px 0' }}>
         <Card padding={12}>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}>
-            <Heading variant="title-sm" as="h2">
+            <Heading variant="title-sm" as="h2" font="ui">
               {homeCopy.profile.ordersTitle}
             </Heading>
             <button

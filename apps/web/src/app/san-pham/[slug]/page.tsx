@@ -54,6 +54,7 @@ import { PdpStory } from './pdp-story';
 import { PdpOriginGuide } from './pdp-origin-guide';
 import { pdpOriginView } from '@tubutree/app-core/commerce/pdp-origin';
 import BackLink from '@/components/back-link';
+import { ShopTopBar } from '@/components/mini/shop-top-bar';
 import { PAGE_WIDE } from '@/lib/page-frame';
 import { phoneBandPad, phoneBrandLabel } from '@/lib/phone-ui';
 
@@ -224,8 +225,11 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
           info={
             // Điện thoại: mỗi khối là một dải trắng riêng trên nền canvas như Mini App; cột thông tin tự nó không tô nền.
             <div data-testid="pdp-info" className="flex min-w-0 flex-col">
+              {/* Cuộn qua ảnh và tên (400px, như `PDP_TITLE_BAR_FROM` của Mini): thanh đầu điện thoại mang tên sản phẩm rút gọn, không để dải 56px trống. */}
+              <ShopTopBar title={product.name} threshold={400} />
               <div data-pdp-block="main" data-section="pdp-main" className={`flex min-w-0 flex-col ${phoneBandPad} max-md:py-4`}>
-              <div className="flex items-center justify-between gap-2">
+              {/* items-start: nhãn và xuất xứ có thể thành hai dòng; Tim/Chia sẻ đứng cùng hàng với dòng nhãn, không lơ lửng giữa hai dòng. */}
+              <div className="flex items-start justify-between gap-2">
                 {/* Nhãn và chip xuất xứ xuống dòng trong nhóm này (flex-wrap, min-w-0) để cụm Tim/Chia sẻ bên phải không bị đẩy tràn ở 320px. */}
                 <div className="flex min-w-0 flex-wrap items-center gap-x-3">
                 {/* Như Mini App: tên nhãn mở danh mục lọc theo nhãn (brandBrowsePath), không rẽ sang trang nhãn. */}

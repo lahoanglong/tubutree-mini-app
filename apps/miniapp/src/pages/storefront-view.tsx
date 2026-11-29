@@ -28,6 +28,7 @@ import { ShopHeader } from '../components/ui/shop-header';
 import { ShopSection } from '../components/ui/shop-section';
 import { ShopStatsRow } from '../components/ui/shop-stats-row';
 import { ShopTopBar } from '../components/ui/shop-top-bar';
+import { useTabParam } from '../hooks/use-tab-param';
 import { ShopCategoriesTab } from '../components/shop-page/shop-categories-tab';
 import { ShopProductsTab } from '../components/shop-page/shop-products-tab';
 import { StorefrontTrustChips } from '../components/shop-page/storefront-trust-chips';
@@ -74,6 +75,7 @@ export default function StorefrontViewPage() {
  * Cao thanh nút lùi cố định (56): dải tab và thanh sắp xếp dính ngay dưới nó. `top` của phần tử dính đo từ mép NỘI DUNG của `.zaui-page`, mà trang
  * `page-bleed` đã đệm đầu đúng vùng an toàn, nên KHÔNG cộng `--safe-top` nữa (cộng thì trên máy có tai thỏ dải tab hở đúng một vùng an toàn dưới thanh).
  */
+const SHOP_TAB_KEYS: readonly ShopTabKey[] = ['shop', 'products', 'categories', 'story'];
 const STICKY_TOP = '56px';
 /** Đo ở 375px: đệm 12 + dải tab 50 + đệm 8 = 70. Thanh sắp xếp chui dưới 8px đệm đáy (khoảng trống) cho khỏi hở một sợi khi chữ đổi cỡ, không chui vào phần chữ. */
 const TABS_HEIGHT = 70;
@@ -83,7 +85,7 @@ function StorefrontShop({ sf }: { sf: Storefront }) {
   const navigate = useNavigate();
   const goSmart = useSmartNavigate();
   const [shareOpen, setShareOpen] = useState(false);
-  const [tab, setTab] = useState<ShopTabKey>('shop');
+  const [tab, setTab] = useTabParam(SHOP_TAB_KEYS, 'shop');
   const [scopeId, setScopeId] = useState<string | null>(null);
   const tabsRef = useRef<HTMLDivElement>(null);
   const myReferralCode = useAuthStore((s) => s.user?.referralCode);

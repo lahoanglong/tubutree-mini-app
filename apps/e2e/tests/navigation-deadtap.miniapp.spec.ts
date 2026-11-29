@@ -10,16 +10,16 @@ import { mockTourWorld, tourUser } from './support/tour-world';
  */
 const WIDTHS = [360, 375] as const;
 
-const SCREENS: { tour: string; root: boolean }[] = [
+const SCREENS: { tour: string; root: boolean; discovery?: boolean }[] = [
   { tour: '/', root: true },
   { tour: '/browse', root: true },
   { tour: '/product/:slug', root: false },
   { tour: '/cart', root: false },
   { tour: '/points/scan', root: true },
   { tour: '/offers', root: true },
-  { tour: '/game', root: false },
-  { tour: '/recycle', root: false },
-  { tour: '/feed', root: false },
+  { tour: '/game', root: false, discovery: true },
+  { tour: '/recycle', root: false, discovery: true },
+  { tour: '/feed', root: false, discovery: true },
   { tour: '/profile', root: true },
 ];
 
@@ -99,6 +99,15 @@ for (const width of WIDTHS) {
         if (screen.root) {
           await expect(back).toHaveCount(0);
           await expect(page.getByRole('navigation', { name: NAV })).toBeVisible();
+          return;
+        }
+        if (screen.discovery) {
+          // Trang khám phá có thanh đáy, mở thẳng (độ sâu 0): không có nút lùi nổi trùng việc, lối thoát là thanh đáy và một chạm là rời trang.
+          await expect(back).toHaveCount(0);
+          const nav = page.getByRole('navigation', { name: NAV });
+          await expect(nav).toBeVisible();
+          await nav.getByRole('button', { name: /^Trang chủ/ }).click();
+          await expect.poll(() => appPath(page), { message: 'một chạm vào tab gốc rời trang khám phá' }).toBe('/');
           return;
         }
         // Trang con mở thẳng (link Zalo, mã QR): một chạm vào "Quay lại" là rời trang, vẫn ở trong ứng dụng.

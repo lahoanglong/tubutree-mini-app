@@ -16,7 +16,7 @@ const FLASH_PRICE = 1_000;
 const LIMIT = 3;
 const vnd = (n: number) => `${n.toLocaleString('vi-VN')}đ`;
 const IN_CART_2 = 'Giỏ đã có 2. Thêm 2 thì cả 4 sản phẩm tính giá thường.';
-const MERGE_2 = 'Giỏ đã có 2: Mua ngay thanh toán cả 3 sản phẩm.';
+const MERGE_2 = 'Mua ngay sẽ thanh toán cả 3 sản phẩm trong giỏ.';
 const SPENT = 'Bạn không còn suất Giờ vàng của sản phẩm này nên tính giá thường.';
 const user = {
   id: 'u1', fullName: 'Nguyễn Văn An', referralCode: 'AN123', phone: '0912345678', role: 'CUSTOMER',

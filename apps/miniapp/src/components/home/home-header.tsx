@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Bell, Search } from 'lucide-react';
-import { useNavigate } from 'zmp-ui';
+import { useSmartNavigate } from '../../lib/smart-nav';
 import { HOME_HEADER_HEIGHT } from '@tubutree/app-core/home-layout';
 import logo from '../../assets/tubu-logo-mark.png';
 import { vi } from '../../i18n/vi';
@@ -46,7 +46,7 @@ function useMaxWidth(maxWidth: number): boolean {
  * Lề phải chừa vùng viên thuốc (⋯ ✕) của Zalo: nội dung tràn lên dưới nó (actionBarHidden), nên chuông và giỏ nằm bên trái viên thuốc chứ không dưới nó.
  */
 export function HomeHeader({ unreadCount }: { unreadCount: number }) {
-  const navigate = useNavigate();
+  const navigate = useSmartNavigate();
   const compact = useMaxWidth(COMPACT_HEADER_MAX_WIDTH);
   const iconOnlySearch = useMaxWidth(ICON_ONLY_SEARCH_MAX_WIDTH);
   return (

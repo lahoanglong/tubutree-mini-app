@@ -44,6 +44,8 @@ export function SectionHeader({ title, id, icon, tone = 'default', trailing, act
   const actionStyle = {
     flex: '0 0 auto',
     minHeight: 44,
+    // Có dòng phụ: chữ nút đứng cùng hàng với tiêu đề (nút cao bằng hàng, tiêu đề một dòng: kéo lên nửa phần chênh), không lơ lửng giữa tiêu đề và dòng phụ.
+    marginTop: subtitle ? 'calc((var(--type-title-sm-size) * var(--type-title-sm-lh) - var(--section-header-h)) / 2)' : undefined,
     padding: 0,
     textDecoration: 'none',
     display: 'inline-flex',
@@ -65,7 +67,7 @@ export function SectionHeader({ title, id, icon, tone = 'default', trailing, act
     </>
   );
   return (
-    <div data-testid="section-header" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, minHeight: 'var(--section-header-h)' }}>
+    <div data-testid="section-header" style={{ display: 'flex', alignItems: subtitle ? 'flex-start' : 'center', justifyContent: 'space-between', gap: 8, minHeight: 'var(--section-header-h)' }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0, flex: '1 1 auto' }}>
         {IconCmp && (
           <IconCmp

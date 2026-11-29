@@ -2,7 +2,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { click, flush, render } from '@/test-utils/dom';
+import { flush, render } from '@/test-utils/dom';
 
 const mocks = vi.hoisted(() => ({ pathname: '/san-pham', seasonalTheme: 'christmas' as string | undefined }));
 vi.mock('@/lib/shell-pathname', () => ({ useShellPathname: () => mocks.pathname }));
@@ -39,34 +39,20 @@ afterEach(() => {
 });
 
 describe('SiteSnowGate web: tuyết Noel ngoài Trang chủ (tubu-w62-01)', () => {
-  it('trang có thanh đáy điện thoại: tuyết gắn vào body, nút ❄️ trên thanh đáy; tắt thì gỡ tuyết và nhớ chung khoá với thẻ Noel', async () => {
-    const r = render(<SiteSnowGate />);
-    await flush();
-    expect(toggle()!.getAttribute('aria-label')).toBe('Tuyết rơi');
-    expect(toggle()!.getAttribute('aria-pressed')).toBe('true');
-    expect(toggle()!.hasAttribute('data-over-nav')).toBe(true);
-    expect(snow()!.parentElement).toBe(document.body);
-    click(toggle());
-    expect(snow()).toBeNull();
-    expect(toggle()!.getAttribute('aria-pressed')).toBe('false');
-    expect(localStorage.getItem('tubu_snow_off')).toBe('1');
-    r.unmount();
-    const again = render(<SiteSnowGate />);
-    await flush();
-    expect(toggle()!.getAttribute('aria-pressed')).toBe('false');
-    expect(snow()).toBeNull();
-    again.unmount();
-  });
-
-  it('trang không có thanh đáy (Bộ quà tặng, màn chơi Vườn Xanh): nút ❄️ sát đáy', async () => {
-    for (const pathname of ['/bo-qua-tang', '/vuon-xanh/choi']) {
+  it('tuyết gắn vào body, không còn nút ❄️ nổi; khách đã tắt ❄️ ở thẻ Noel thì không vẽ tuyết', async () => {
+    for (const pathname of ['/san-pham', '/bo-qua-tang', '/vuon-xanh/choi']) {
       mocks.pathname = pathname;
       const r = render(<SiteSnowGate />);
       await flush();
-      expect(toggle(), pathname).not.toBeNull();
-      expect(toggle()!.hasAttribute('data-over-nav'), pathname).toBe(false);
+      expect(snow()!.parentElement, pathname).toBe(document.body);
+      expect(toggle(), pathname).toBeNull();
       r.unmount();
     }
+    localStorage.setItem('tubu_snow_off', '1');
+    const off = render(<SiteSnowGate />);
+    await flush();
+    expect(snow()).toBeNull();
+    off.unmount();
   });
 
   it('Trang chủ (thẻ Noel lo tuyết), trang ngoài danh sách, mùa khác Noel: không vẽ gì', async () => {

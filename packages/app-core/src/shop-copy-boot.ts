@@ -31,7 +31,7 @@ export const BOOT_COPY = {
   // Giỏ đã vượt suất từ trước (n > allowance): dòng giỏ đang tính giá thường rồi, phần thêm không phải nguyên nhân mất giá.
   'flash.sheetOverInCartAlready': 'Giỏ đã có {n}, quá {allowance} suất Giờ vàng nên cả dòng đang tính giá thường.',
   // "Mua ngay" thanh toán cả dòng giỏ của phân loại (số có sẵn + số thêm), nên nói trước khi bấm khi giỏ đã có sẵn mà chưa mất giá.
-  'flash.sheetBuyMerge': 'Giỏ đã có {n}: Mua ngay thanh toán cả {total} sản phẩm.',
+  'flash.sheetBuyMerge': 'Mua ngay sẽ thanh toán cả {total} sản phẩm trong giỏ.',
   'flash.remind': 'Nhắc tôi',
   'flash.nextSlot': '{time} · {n} món sắp mở',
   // Bán chạy nhất

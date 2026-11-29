@@ -142,7 +142,7 @@ describe('VariationSheet: giỏ đã có sẵn cùng phân loại (thêm giỏ c
     const buy = renderSheet({ mode: 'buy', initialQty: 2, cartLines: inCart2 });
     fireEvent.click(minus());
     expect(buyButton()).toHaveTextContent('Mua ngay · 78.000đ');
-    expect(screen.getByRole('status')).toHaveTextContent('Giỏ đã có 2: Mua ngay thanh toán cả 3 sản phẩm.');
+    expect(screen.getByRole('status')).toHaveTextContent('Mua ngay sẽ thanh toán cả 3 sản phẩm trong giỏ.');
     buy.unmount();
     renderSheet({ mode: 'add', initialQty: 2, cartLines: inCart2 });
     fireEvent.click(minus());
@@ -163,7 +163,7 @@ describe('VariationSheet: giỏ đã có sẵn cùng phân loại (thêm giỏ c
     const buy = renderSheet({ mode: 'buy', initialQty: 1, flash: [], cartLines: inCart2 });
     expect(buyButton()).toHaveTextContent('Mua ngay · 105.000đ');
     const region = screen.getByRole('status');
-    expect(region).toHaveTextContent('Giỏ đã có 2: Mua ngay thanh toán cả 3 sản phẩm.');
+    expect(region).toHaveTextContent('Mua ngay sẽ thanh toán cả 3 sản phẩm trong giỏ.');
     expect(region.style.minHeight).not.toBe('');
     buy.unmount();
     renderSheet({ mode: 'add', initialQty: 1, flash: [], cartLines: inCart2 });
@@ -188,7 +188,7 @@ describe('VariationSheet: giỏ đã có sẵn cùng phân loại (thêm giỏ c
       <VariationSheet open onClose={() => undefined} mode="buy" productName="Khăn ướt" thumbnail={null} variations={variations} flash={[]} initialId="v1" initialQty={1} busy={false} cartLines={inCart2} onConfirm={vi.fn()} />,
     );
     expect(screen.getByRole('status')).toBe(region);
-    expect(region).toHaveTextContent('Giỏ đã có 2: Mua ngay thanh toán cả 3 sản phẩm.');
+    expect(region).toHaveTextContent('Mua ngay sẽ thanh toán cả 3 sản phẩm trong giỏ.');
   });
 
   it('Mua ngay giỏ về rỗng: vùng giữ chỗ vẫn còn (không co lại dưới ngón tay)', () => {
@@ -215,7 +215,7 @@ describe('VariationSheet: giỏ đã có sẵn cùng phân loại (thêm giỏ c
     renderSheet({ mode: 'buy', initialQty: 1, flash: [], cartLines: inCart2, cartMayArrive: false });
     const region = screen.getByRole('status');
     expect(region.style.minHeight).not.toBe('');
-    expect(region).toHaveTextContent('Giỏ đã có 2: Mua ngay thanh toán cả 3 sản phẩm.');
+    expect(region).toHaveTextContent('Mua ngay sẽ thanh toán cả 3 sản phẩm trong giỏ.');
   });
 
   it('cartMayArrive đổi khi bảng còn mở (đăng nhập bấm từ chính bảng này, rồi huỷ): chốt theo lúc mở, dải trống không hiện rồi ẩn dưới ngón tay (L5 2)', () => {

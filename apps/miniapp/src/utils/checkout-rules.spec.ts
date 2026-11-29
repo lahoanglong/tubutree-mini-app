@@ -60,7 +60,7 @@ describe('chọn phương thức thanh toán theo báo giá (R4-CHECKOUT-2)', ()
     const quote = { total: 5_400_000, blockedPaymentMethods: { COD: COD_OVER } };
     expect(paymentUnavailableReason('COD', quote, 0)).toBe(COD_OVER);
     expect(paymentUnavailableReason('BANK_TRANSFER', quote, 0)).toBeNull();
-    expect(paymentUnavailableReason('WALLET', quote, 5_000_000)).toBe('Số dư chưa đủ — cần thêm 400.000đ');
+    expect(paymentUnavailableReason('WALLET', quote, 5_000_000)).toBe('Số dư chưa đủ, cần thêm 400.000đ');
     expect(paymentUnavailableReason('WALLET', quote, 5_400_000)).toBeNull();
     expect(paymentUnavailableReason('WALLET', { total: 70_000 }, 70_000)).toBeNull();
   });
@@ -261,7 +261,7 @@ describe('checkoutPoints — số ≥ 1.000 có dấu phân cách nghìn (C-080)
 
 describe('walletUnavailableReason (C-080)', () => {
   it('Ví Tubu thiếu → nói rõ vì sao mờ và cần thêm bao nhiêu', () => {
-    expect(walletUnavailableReason(130_000, 798_000)).toBe('Số dư chưa đủ — cần thêm 668.000đ');
+    expect(walletUnavailableReason(130_000, 798_000)).toBe('Số dư chưa đủ, cần thêm 668.000đ');
   });
 
   it('Ví âm (thu hồi hoa hồng đơn trả hàng) → lời riêng nêu số âm, không "cần thêm" tính từ số âm; chọn lại cách khác', () => {
@@ -298,9 +298,9 @@ describe('zeroTotalNote — đơn 0đ (PD-3)', () => {
 });
 
 describe('pointsUseLabel / pointsEarnLabel (C-080)', () => {
-  it('điểm dùng có dấu nghìn: "Dùng 1.250 điểm — giảm 12.500đ"', () => {
-    expect(pointsUseLabel(1250, '12.500đ')).toBe('Dùng 1.250 điểm — giảm 12.500đ');
-    expect(pointsUseLabel(48, '480đ')).toBe('Dùng 48 điểm — giảm 480đ');
+  it('điểm dùng có dấu nghìn: "Dùng 1.250 điểm, giảm 12.500đ"', () => {
+    expect(pointsUseLabel(1250, '12.500đ')).toBe('Dùng 1.250 điểm, giảm 12.500đ');
+    expect(pointsUseLabel(48, '480đ')).toBe('Dùng 48 điểm, giảm 480đ');
   });
 
   it('điểm sẽ tích có dấu nghìn: "Nhận +1.250 Điểm Xanh khi giao thành công"', () => {

@@ -90,11 +90,30 @@ describe('BackButton — ROOTS từ nav-config', () => {
         <BackButton />
       </>,
     );
-    const z = (el: HTMLElement) => Number(el.style.zIndex);
     const button = screen.getByRole('button', { name: 'Quay lại' });
     const bar = document.querySelector('[data-back-bar]') as HTMLElement;
-    expect(z(button)).toBeGreaterThan(z(screen.getByTestId('shop-top-bar')));
-    expect(z(screen.getByTestId('shop-top-bar'))).toBeGreaterThan(z(bar));
+    // Ba lớp cùng neo vào token `--z-back` (không số viết tay): nền dưới một bậc, tên shop đúng bậc, nút lùi trên một bậc.
+    expect(button.style.zIndex).toBe('calc(var(--z-back) + 1)');
+    expect(screen.getByTestId('shop-top-bar').style.zIndex).toBe('var(--z-back)');
+    expect(bar.style.zIndex).toBe('calc(var(--z-back) - 1)');
+  });
+  it('trang khám phá có thanh đáy mở thẳng (mục đầu của phiên): không nút lùi; đã có lịch sử thì hiện', () => {
+    for (const pathname of ['/game', '/feed', '/recycle']) {
+      window.history.replaceState({ idx: 0, key: 'root', usr: null }, '');
+      mocks.location = { pathname, search: '', state: null };
+      const first = render(<BackButton />);
+      expect(screen.queryByRole('button', { name: 'Quay lại' }), pathname).toBeNull();
+      expect(document.body.classList.contains('with-back-btn')).toBe(false);
+      first.unmount();
+      window.history.replaceState({ idx: 1, key: 'deep', usr: null }, '');
+      const deep = render(<BackButton />);
+      expect(screen.getByRole('button', { name: 'Quay lại' })).toBeInTheDocument();
+      deep.unmount();
+    }
+    window.history.replaceState({ idx: 0, key: 'root', usr: null }, '');
+    mocks.location = { pathname: '/game/play/eco-merge', search: '', state: null };
+    render(<BackButton />);
+    expect(screen.getByRole('button', { name: 'Quay lại' })).toBeInTheDocument();
   });
 });
 

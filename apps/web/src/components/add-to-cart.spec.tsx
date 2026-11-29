@@ -1286,7 +1286,7 @@ describe('AddToCart — giỏ đã có sẵn cùng phân loại: thêm giỏ c�
   };
   const cartOf = (quantity: number) => ({ items: [{ id: 'ci1', variationId: 'v2', quantity }], itemCount: quantity });
   const IN_CART_2 = 'Giỏ đã có 2. Thêm 2 thì cả 4 sản phẩm tính giá thường.';
-  const MERGE_2 = 'Giỏ đã có 2: Mua ngay thanh toán cả 3 sản phẩm.';
+  const MERGE_2 = 'Mua ngay sẽ thanh toán cả 3 sản phẩm trong giỏ.';
   const plus = (c: HTMLElement) => c.querySelector('[data-section="pdp-quantity"] button[aria-label="Tăng số lượng"]');
   const stickyBuy = (c: HTMLElement) => c.querySelector('button[aria-label^="Mua ngay"]') as HTMLButtonElement;
 

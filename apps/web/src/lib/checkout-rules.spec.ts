@@ -53,7 +53,7 @@ describe('Ví Tubu ở thanh toán', () => {
     expect(pickPaymentMethod('WALLET', { total: 120000 }, -50000)).toBe('COD');
   });
   it('số dư thiếu → nói thiếu bao nhiêu và chọn lại COD', () => {
-    expect(walletUnavailableReason(50000, 120000)).toBe('Số dư chưa đủ — cần thêm 70.000đ');
+    expect(walletUnavailableReason(50000, 120000)).toBe('Số dư chưa đủ, cần thêm 70.000đ');
     expect(pickPaymentMethod('WALLET', { total: 120000 }, 50000)).toBe('COD');
     expect(pickPaymentMethod('COD', { total: 120000 }, 0)).toBe('COD');
   });
@@ -67,7 +67,7 @@ describe('chọn phương thức thanh toán theo báo giá (R4-CHECKOUT-2)', ()
     const quote = { total: 5400000, blockedPaymentMethods: { COD: COD_OVER } };
     expect(paymentUnavailableReason('COD', quote, 0)).toBe(COD_OVER);
     expect(paymentUnavailableReason('BANK_TRANSFER', quote, 0)).toBeNull();
-    expect(paymentUnavailableReason('WALLET', quote, 5000000)).toBe('Số dư chưa đủ — cần thêm 400.000đ');
+    expect(paymentUnavailableReason('WALLET', quote, 5000000)).toBe('Số dư chưa đủ, cần thêm 400.000đ');
   });
 
   it('COD bị khoá → chọn chuyển khoản; chuyển khoản bị khoá → COD', () => {

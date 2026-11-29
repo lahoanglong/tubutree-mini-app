@@ -2,6 +2,7 @@
 
 import { Fragment, useEffect, useLayoutEffect, useMemo, useState, type CSSProperties, type ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
+import { smartPush } from '@/lib/root-link-guard';
 import { useWindowScrollRestore } from '@/lib/use-window-scroll-restore';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { meSummaryQuery } from '@tubutree/app-core/api/me-summary';
@@ -187,9 +188,9 @@ function HomeViewBody({ initial }: { initial: HomeInitial }) {
         entries={entries}
         isLoading={categories.isLoading}
         onSelect={(e) =>
-          router.push(browseHref({ ...EMPTY_SEARCH_STATE, ...(e.kind === 'category' ? { category: e.key } : { segment: e.key }) }))
+          smartPush(router, browseHref({ ...EMPTY_SEARCH_STATE, ...(e.kind === 'category' ? { category: e.key } : { segment: e.key }) }))
         }
-        onSeeAll={() => router.push(browseHref(EMPTY_SEARCH_STATE))}
+        onSeeAll={() => smartPush(router, browseHref(EMPTY_SEARCH_STATE))}
       />
     ),
     // Bán chạy nhất luôn là khối ảnh đầu tiên (header, dải ngữ cảnh và Danh mục không có ảnh sản phẩm; ô khuyến mãi và Mua lại nằm dưới nó): ảnh của kệ là LCP nên không được tải lười.

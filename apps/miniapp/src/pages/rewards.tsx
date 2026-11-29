@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react';
 import { useNavigate, useSnackbar } from 'zmp-ui';
+import { useTabParam } from '../hooks/use-tab-param';
 import { useIsMutating, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Gift, Info, Leaf, Sprout, Ticket } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
@@ -52,6 +53,10 @@ import { pointAddress } from '../utils/waste-labels';
 import '../css/member-polish.css';
 
 export { REWARD_TABS, openingHoursText };
+
+type RewardTabKey = (typeof REWARD_TABS)[number]['key'];
+// `kind`, không phải `tab`: khối này nằm trong trang Ưu đãi, nơi `?tab=` đã là tab của trang.
+const REWARD_TAB_KEYS: readonly RewardTabKey[] = REWARD_TABS.map((t) => t.key);
 
 const COLUMN = { display: 'flex', flexDirection: 'column' } as const;
 
@@ -326,7 +331,7 @@ function RewardsBody() {
   const rewardsQ = useQuery({ queryKey: WASTE_QUERY_KEYS.rewards, queryFn: getLoyaltyRewards });
   const loyaltyQ = useQuery({ queryKey: ['loyalty'], queryFn: getLoyalty });
   const cfg = usePublicConfig();
-  const [tab, setTab] = useState<string>(REWARD_TABS[0].key);
+  const [tab, setTab] = useTabParam(REWARD_TAB_KEYS, REWARD_TABS[0].key, 'kind');
   const [confirmReward, setConfirmReward] = useState<RewardItemDTO | null>(null);
   const [result, setResult] = useState<RedeemOutcome | null>(null);
   const [rulesOpen, setRulesOpen] = useState(false);
@@ -404,7 +409,7 @@ function RewardsBody() {
         </div>
       </BottomSheet>
       <ListRow icon={<Icon icon={Gift} tone="brand" />} title="Quà của tôi" trailing="chevron" onPress={() => navigate('/rewards/mine')} />
-      <SegmentedTabs value={tab} onChange={setTab} items={REWARD_TABS.map((t) => ({ key: t.key, label: t.label }))} />
+      <SegmentedTabs value={tab} onChange={(k) => setTab(k as RewardTabKey)} items={REWARD_TABS.map((t) => ({ key: t.key, label: t.label }))} />
       {showPhoneBanner && (
         <div ref={verifyBannerRef} data-testid="rewards-phone-verify-banner">
           <Card variant="outline">
@@ -455,7 +460,7 @@ function RewardsBody() {
 /** Khách chưa đăng nhập: xem được quà đổi bằng Điểm Xanh nhưng chưa đổi được. */
 function GuestRewards() {
   const q = useQuery(loyaltyPreviewQuery(coreHttp));
-  const [tab, setTab] = useState<string>(REWARD_TABS[0].key);
+  const [tab, setTab] = useTabParam(REWARD_TAB_KEYS, REWARD_TABS[0].key, 'kind');
   const kinds: readonly string[] = REWARD_TABS.find((t) => t.key === tab)?.kinds ?? [];
   const shown = q.data ? q.data.rewards.filter((r) => kinds.includes(r.kind)) : [];
   const catalog = q.data ? previewAsCatalog(q.data) : null;
@@ -469,7 +474,7 @@ function GuestRewards() {
         <Skeleton height={120} />
       ) : (
         <>
-          <SegmentedTabs value={tab} onChange={setTab} items={REWARD_TABS.map((t) => ({ key: t.key, label: t.label }))} />
+          <SegmentedTabs value={tab} onChange={(k) => setTab(k as RewardTabKey)} items={REWARD_TABS.map((t) => ({ key: t.key, label: t.label }))} />
           {shown.length === 0 ? (
             <Text variant="body-sm" tone="secondary" as="div">Chưa có quà trong mục này</Text>
           ) : (

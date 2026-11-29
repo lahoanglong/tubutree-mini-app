@@ -11,6 +11,7 @@ vi.mock('next/navigation', () => ({
 }));
 
 import BackButton from './back-button';
+import { trackHistoryDepth } from '@/lib/nav-depth';
 import { SegmentedTabs } from './segmented-tabs';
 import { ScrollRow } from './scroll-row';
 import { SearchField } from './search-field';
@@ -46,9 +47,21 @@ describe('BackButton', () => {
     expect(mount(<BackButton />).container.querySelector('button')).not.toBeNull();
   });
 
-  it('hiện ở /vuon-xanh vì Vườn Xanh là trang con từ W42 (tab giữa là Quét mã)', () => {
+  it('/vuon-xanh (trang khám phá có thanh đáy): đi từ trang khác tới thì có nút lùi; mở thẳng thì thanh đáy lo, không có nút và PageHeader thôi chừa chỗ', () => {
     nav.pathname = '/vuon-xanh';
-    expect(mount(<BackButton />).container.querySelector('button')).not.toBeNull();
+    trackHistoryDepth();
+    Object.getPrototypeOf(window.history).replaceState.call(window.history, { __NA: true }, '', '/');
+    window.history.pushState({ __NA: true }, '', '/vuon-xanh');
+    const deep = mount(<BackButton />);
+    expect(deep.container.querySelector('button')).not.toBeNull();
+    expect(document.body.classList.contains('no-back-btn')).toBe(false);
+    deep.unmount();
+    Object.getPrototypeOf(window.history).replaceState.call(window.history, { __NA: true }, '', '/vuon-xanh');
+    const direct = mount(<BackButton />);
+    expect(direct.container.querySelector('button')).toBeNull();
+    expect(document.body.classList.contains('no-back-btn')).toBe(true);
+    direct.unmount();
+    expect(document.body.classList.contains('no-back-btn')).toBe(false);
   });
 
   it('gỡ with-back-btn khi gỡ nút', () => {

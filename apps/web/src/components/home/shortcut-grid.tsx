@@ -7,6 +7,7 @@ import type { PublicConfig } from '@tubutree/app-core/api/config';
 import { homeCopy } from '@tubutree/app-core/home-copy';
 import { homeShortcutGrid, SHORTCUT_TINT_VARS, type HomeGridCell, type HomeShortcutSpec } from '@tubutree/app-core/home-layout';
 import { useRouter } from 'next/navigation';
+import { smartPush } from '@/lib/root-link-guard';
 import { isWebRouteReady } from '@/lib/route-map';
 import { useAuthPhase } from '@/lib/auth-phase';
 import { useRecycleOpenRequests } from '@/lib/use-recycle-open-requests';
@@ -50,7 +51,7 @@ export function ShortcutGrid({ initialConfig, flashLive }: { initialConfig?: Pub
 
   const openShortcut = (id: HomeShortcutSpec['id']) => {
     const to = SHORTCUT_ROUTES[id];
-    if (to) router.push(to);
+    if (to) smartPush(router, to);
     else setEarnOpen(true);
   };
 

@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 // Nối thật NewCustomerGift → fetchHasAnyOrder → khối /home/me (chỉ giả lớp HTTP): tài khoản khách đã có đơn thì dải ẩn mà không tốn lời /orders.
 vi.mock('../../services/api', () => ({ api: { get: vi.fn(), post: vi.fn() } }));
-vi.mock('zmp-ui', async (importOriginal) => ({ ...(await importOriginal<Record<string, unknown>>()), useNavigate: () => vi.fn() }));
+vi.mock('zmp-ui', async (importOriginal) => ({ ...(await importOriginal<Record<string, unknown>>()), useNavigate: () => vi.fn(), useLocation: () => ({ pathname: '/', search: '', hash: '', state: null, key: 'k' }) }));
 vi.mock('../../store/auth', () => ({
   useAuthStore: (sel: (s: unknown) => unknown) =>
     sel({ status: 'authenticated', user: { id: 'u1', phone: null, zaloId: 'guest_1' }, ensurePhoneOrThrow: vi.fn() }),

@@ -15,7 +15,7 @@ const mocks = vi.hoisted(() => ({
   ensurePhone: vi.fn(),
 }));
 const flags = vi.hoisted(() => ({ subscriptions: true }));
-vi.mock('zmp-ui', async (importOriginal) => ({ ...(await importOriginal<Record<string, unknown>>()), useNavigate: () => mocks.navigate }));
+vi.mock('zmp-ui', async (importOriginal) => ({ ...(await importOriginal<Record<string, unknown>>()), useNavigate: () => mocks.navigate, useLocation: () => ({ pathname: '/', search: '', hash: '', state: null, key: 'k' }) }));
 vi.mock('../../utils/features', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   get SUBSCRIPTIONS_IN_MINIAPP() {
@@ -303,6 +303,6 @@ describe('NewCustomerGift — khối "Quà khách mới" ở Trang chủ (D2-07b
     renderGift();
     await section();
     await userEvent.setup().click(screen.getByRole('button', { name: 'Chọn sản phẩm' }));
-    expect(mocks.navigate).toHaveBeenCalledWith('/browse');
+    expect(mocks.navigate).toHaveBeenCalledWith('/browse', { replace: true });
   });
 });

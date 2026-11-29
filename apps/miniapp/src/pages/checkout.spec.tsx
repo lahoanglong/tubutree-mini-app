@@ -461,7 +461,7 @@ describe('CheckoutPage — Ví bị mờ phải nói lý do, số điểm có d�
 
   it('số dư Ví Tubu không đủ tổng đơn → dòng Ví bị khoá, có lý do + số tiền còn thiếu', async () => {
     renderPage();
-    expect(await screen.findByText('Số dư chưa đủ — cần thêm 668.000đ')).toBeInTheDocument();
+    expect(await screen.findByText('Số dư chưa đủ, cần thêm 668.000đ')).toBeInTheDocument();
     expect(screen.getByRole('radio', { name: /Ví Tubu/ })).toHaveAttribute('aria-disabled', 'true');
   });
 
@@ -494,7 +494,7 @@ describe('CheckoutPage — Ví bị mờ phải nói lý do, số điểm có d�
 
   it('lý do KHÔNG bị làm mờ theo dòng (chữ phải đọc được): không có tổ tiên nào của lý do có opacity < 1', async () => {
     renderPage();
-    const hint = await screen.findByText('Số dư chưa đủ — cần thêm 668.000đ');
+    const hint = await screen.findByText('Số dư chưa đủ, cần thêm 668.000đ');
     for (let el: HTMLElement | null = hint; el && el !== document.body; el = el.parentElement) {
       const o = el.style.opacity;
       expect(o === '' || Number(o) === 1).toBe(true);
@@ -2376,7 +2376,7 @@ describe('CheckoutPage: tự áp mã giảm nhiều nhất, gợi ý khi chưa �
   it('bấm Gỡ → bỏ mã bằng đường gỡ sẵn có, không tự áp lại, câu gợi ý hiện lại', async () => {
     renderPage();
     fireEvent.click(await screen.findByTestId('coupon-auto-remove'));
-    expect(await screen.findByText('Bạn có 2 mã dùng được · giảm đến 30.000đ')).toBeInTheDocument();
+    expect(await screen.findByText('2 mã · giảm đến 30.000đ')).toBeInTheDocument();
     expect(mocks.removeCoupon).toHaveBeenCalledTimes(1);
     expect(screen.queryByTestId('coupon-auto-label')).toBeNull();
     await act(async () => {
@@ -2421,7 +2421,7 @@ describe('CheckoutPage: tự áp mã giảm nhiều nhất, gợi ý khi chưa �
   it('áp không được (mạng, mã vừa hết) → im lặng: không báo lỗi, giữ câu gợi ý như chưa áp', async () => {
     mocks.applyCoupon.mockRejectedValue(new Error('mạng'));
     renderPage();
-    expect(await screen.findByText('Bạn có 2 mã dùng được · giảm đến 30.000đ')).toBeInTheDocument();
+    expect(await screen.findByText('2 mã · giảm đến 30.000đ')).toBeInTheDocument();
     await waitFor(() => expect(mocks.applyCoupon).toHaveBeenCalledTimes(1));
     expect(screen.queryByTestId('coupon-auto-label')).toBeNull();
     expect(screen.queryByRole('alert')).toBeNull();
@@ -2440,11 +2440,11 @@ describe('CheckoutPage: tự áp mã giảm nhiều nhất, gợi ý khi chưa �
   it('tải lại trang sau khi gỡ → không tự áp lại; cờ nhớ theo phiên', async () => {
     const first = renderPage();
     fireEvent.click(await screen.findByTestId('coupon-auto-remove'));
-    await screen.findByText('Bạn có 2 mã dùng được · giảm đến 30.000đ');
+    await screen.findByText('2 mã · giảm đến 30.000đ');
     first.unmount();
     mocks.applyCoupon.mockClear();
     renderPage();
-    await screen.findByText('Bạn có 2 mã dùng được · giảm đến 30.000đ');
+    await screen.findByText('2 mã · giảm đến 30.000đ');
     await act(async () => {
       await new Promise((r) => setTimeout(r, 450));
     });
@@ -2481,7 +2481,7 @@ describe('CheckoutPage: tự áp mã giảm nhiều nhất, gợi ý khi chưa �
   it('"Mua ngay" khi giỏ chỉ có đúng món đó (có itemIds) → không tự áp, vẫn gợi ý', async () => {
     mocks.locState = { itemIds: ['ci1'] };
     renderPage();
-    expect(await screen.findByText('Bạn có 2 mã dùng được · giảm đến 30.000đ')).toBeInTheDocument();
+    expect(await screen.findByText('2 mã · giảm đến 30.000đ')).toBeInTheDocument();
     await act(async () => {
       await new Promise((r) => setTimeout(r, 450));
     });
@@ -2525,7 +2525,7 @@ describe('CheckoutPage: tự áp mã giảm nhiều nhất, gợi ý khi chưa �
     (mocks.user as { id: string | undefined }).id = undefined;
     try {
       renderPage();
-      await screen.findByText('Bạn có 2 mã dùng được · giảm đến 30.000đ');
+      await screen.findByText('2 mã · giảm đến 30.000đ');
       await act(async () => {
         await new Promise((r) => setTimeout(r, 450));
       });
@@ -2568,7 +2568,7 @@ describe('CheckoutPage: tự áp mã giảm nhiều nhất, gợi ý khi chưa �
     (mocks.user as { id: string | undefined }).id = undefined;
     try {
       renderPage();
-      await screen.findByText('Bạn có 2 mã dùng được · giảm đến 30.000đ');
+      await screen.findByText('2 mã · giảm đến 30.000đ');
       await act(async () => {
         await new Promise((r) => setTimeout(r, 450));
       });
@@ -2581,7 +2581,7 @@ describe('CheckoutPage: tự áp mã giảm nhiều nhất, gợi ý khi chưa �
   it('đổi tài khoản trong cùng lần mở → đọc cờ của khách mới', async () => {
     sessionStorage.setItem('tubu.autocoupon.off:u1', '1');
     renderPage();
-    await screen.findByText('Bạn có 2 mã dùng được · giảm đến 30.000đ');
+    await screen.findByText('2 mã · giảm đến 30.000đ');
     await act(async () => {
       await new Promise((r) => setTimeout(r, 450));
     });

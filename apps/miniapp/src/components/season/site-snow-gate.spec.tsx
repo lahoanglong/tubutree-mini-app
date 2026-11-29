@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import path from 'node:path';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -34,28 +34,23 @@ beforeEach(() => {
 afterEach(() => localStorage.clear());
 
 describe('SiteSnowGate: tuyết Noel ngoài Trang chủ (tubu-w62-01)', () => {
-  it('trang có thanh đáy: tuyết gắn vào body và nút ❄️ nằm trên thanh đáy; tắt thì gỡ tuyết, nhớ chung khoá với thẻ Noel', async () => {
+  it('tuyết gắn vào body, không còn nút ❄️ nổi; khách đã tắt ❄️ ở thẻ Noel thì không vẽ tuyết', async () => {
     const { unmount } = render(<SiteSnowGate />);
-    const toggle = await screen.findByTestId('site-snow-toggle');
-    expect(toggle).toHaveAccessibleName('Tuyết rơi');
-    expect(toggle).toHaveAttribute('aria-pressed', 'true');
-    expect(toggle).toHaveAttribute('data-over-nav');
+    await waitFor(() => expect(snow()).not.toBeNull());
     expect(snow()!.parentElement).toBe(document.body);
-    fireEvent.click(toggle);
-    expect(snow()).toBeNull();
-    expect(toggle).toHaveAttribute('aria-pressed', 'false');
-    expect(localStorage.getItem('tubu_snow_off')).toBe('1');
+    expect(screen.queryByTestId('site-snow-toggle')).toBeNull();
+    expect(screen.queryByRole('button')).toBeNull();
     unmount();
+    localStorage.setItem('tubu_snow_off', '1');
     render(<SiteSnowGate />);
-    expect(await screen.findByTestId('site-snow-toggle')).toHaveAttribute('aria-pressed', 'false');
+    await new Promise((r) => setTimeout(r, 0));
     expect(snow()).toBeNull();
   });
 
-  it('màn chơi không có thanh đáy: nút ❄️ ở sát đáy', async () => {
+  it('màn chơi không có thanh đáy: vẫn có tuyết', async () => {
     mocks.pathname = '/game/play/eco-merge';
     render(<SiteSnowGate />);
-    expect(await screen.findByTestId('site-snow-toggle')).not.toHaveAttribute('data-over-nav');
-    expect(snow()).not.toBeNull();
+    await waitFor(() => expect(snow()).not.toBeNull());
   });
 
   it('Trang chủ (thẻ Noel lo tuyết), trang ngoài danh sách, mùa khác Noel: không vẽ gì', () => {
@@ -77,11 +72,12 @@ describe('SiteSnowGate: tuyết Noel ngoài Trang chủ (tubu-w62-01)', () => {
     expect(snow()).toBeNull();
   });
 
-  it('mã tuyết chỉ vào bằng import() (0 byte trong gói đầu); trang có thanh mua dính đáy thì nút ❄️ ẩn', () => {
+  it('mã tuyết chỉ vào bằng import() (0 byte trong gói đầu); lớp tuyết chỉ ở dải đỉnh màn hình, CSS không còn nút nổi', () => {
     const gate = readText(path.join(SRC, 'components/season/site-snow-gate.tsx'));
     expect(gate).toContain("import('./snowfall')");
     expect(gate).not.toMatch(/from '\.\/snowfall'/);
     const css = readText(path.join(SRC, '../../../packages/design-tokens/src/seasonal-christmas.css'));
-    expect(css).toMatch(/html\[data-sticky-bar\] \.tubu-xmas-snow-pill,\s*body\.has-sticky-bar \.tubu-xmas-snow-pill \{ display: none; \}/);
+    expect(css).not.toContain('tubu-xmas-snow-pill');
+    expect(css).toMatch(/\.tubu-xmas-snow \{[^}]*height: 26vh;[^}]*mask-image: linear-gradient/);
   });
 });

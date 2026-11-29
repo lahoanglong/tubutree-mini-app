@@ -6,7 +6,7 @@ import { useActiveOrderCount } from '../hooks/use-active-order-count';
 import { useOffersDot } from '../hooks/use-offers-dot';
 import { useEngagementDots } from '../hooks/use-engagement-dots';
 import { NAV_TABS, showsBottomNav, type NavTab } from './nav-config';
-import { stepsBackTo } from '../lib/smart-nav';
+import { resetToRootTab, type NavigateLike } from '../lib/smart-nav';
 import { Icon } from './ui/icon';
 import { Text } from './ui/text';
 import { CountBadge } from './ui/cart-badge';
@@ -43,11 +43,9 @@ export default function BottomNav() {
       scrollPageToTop();
       return;
     }
-    // Tab gốc ↔ tab gốc thay mục hiện tại (không chồng lịch sử ngang): Back từ tab nào cũng không bị trượt qua hàng loạt tab đã mở. Tab đích đã
-    // nằm ngay trong hai mục trước (vào Vườn Xanh từ Trang chủ rồi bấm "Trang chủ") thì lùi thật về nó, kẻo hai mục liền nhau cùng một tab.
-    const steps = stepsBackTo(t.path, true);
-    if (steps) navigate(-steps);
-    else navigate(t.path, { replace: true });
+    // Tab gốc ↔ tab gốc thay mục hiện tại (không chồng lịch sử ngang). Đang sâu hơn mục đầu (trang khám phá, tab gốc do trang con đẩy lên) thì
+    // lùi hết về mục đầu rồi mới thay: tab gốc luôn ở đáy ngăn xếp, Back không dừng ở bản sao của chính nó.
+    resetToRootTab(navigate as unknown as NavigateLike, t.path);
   };
 
   return (
@@ -65,13 +63,14 @@ export default function BottomNav() {
         boxShadow: 'var(--elevation-nav)',
         display: 'flex',
         alignItems: 'stretch',
-        zIndex: 100,
+        zIndex: 'var(--z-nav)',
       }}
     >
       {NAV_TABS.map((t) => {
         const active = pathname === t.path;
         const count = t.badge === 'active-orders' ? activeOrders : 0;
         const dot = t.badge === 'offers-dot' && offersDot !== null;
+        // Có số đơn thì nới khung biểu tượng 8px mỗi bên: huy hiệu 18px đứng lệch ra ngoài, không che gần hết biểu tượng 24px.
         // Mỗi tab tối đa một dấu: số đơn đang xử lý thắng chấm nhắc, để hai dấu đỏ không chồng lên một biểu tượng 24px.
         const remind = t.badge === 'active-orders' && profileDot && count === 0;
         const label =
@@ -130,7 +129,7 @@ export default function BottomNav() {
                 </span>
               </>
             ) : (
-              <span aria-hidden className={active ? 'tubu-tab-pop' : undefined} style={{ position: 'relative', display: 'grid', placeItems: 'center' }}>
+              <span aria-hidden className={active ? 'tubu-tab-pop' : undefined} style={{ position: 'relative', display: 'grid', placeItems: 'center', paddingInline: count > 0 ? 'var(--space-inline-sm)' : 0 }}>
                 <Icon icon={t.Icon} size="lg" tone={active ? 'brand' : 'muted'} filled={active} />
                 <CountBadge count={count} label={vi.nav.activeOrders(count)} />
                 {remind && <RemindDot testId="profile-dot" />}

@@ -681,7 +681,7 @@ export default function CartPage() {
             return (
               <section key={g.key} aria-label={withHeaders ? fulfillerLabel(g.fulfiller) : 'Sản phẩm trong giỏ'}>
                 {withHeaders && (
-                  <Heading variant="title-sm" as="h2" style={{ padding: '12px 12px 0' }}>
+                  <Heading variant="title-sm" as="h2" font="ui" style={{ padding: '12px 12px 0' }}>
                     {fulfillerLabel(g.fulfiller)}
                   </Heading>
                 )}

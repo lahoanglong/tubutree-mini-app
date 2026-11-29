@@ -14,6 +14,7 @@ import { ShopHeader } from '@/components/mini/shop-header';
 import { ShopSection, type ShopSectionItem } from '@/components/mini/shop-section';
 import { ShopStatsRow } from '@/components/mini/shop-stats-row';
 import { ShopTopBar } from '@/components/mini/shop-top-bar';
+import { useShallowTab } from '@/lib/use-shallow-tab';
 import { Text } from '@/components/mini/text';
 import { TierBadge } from '@/components/mini/tier-badge';
 import { ShopCategoriesTab } from './shop-categories-tab';
@@ -31,6 +32,7 @@ export interface StorefrontBodyProps {
 }
 
 /** Thanh tab dính ở điện thoại ngay dưới nút lùi cố định (56px); từ md web có thanh đầu trang riêng nên tab trôi theo trang. */
+const SHOP_TAB_KEYS: readonly ShopTabKey[] = ['shop', 'products', 'categories', 'story'];
 const STICKY_TOP = 'calc(var(--safe-top, 0px) + 56px)';
 const TABS_HEIGHT = 62;
 const SORT_TOP = `calc(var(--safe-top, 0px) + 56px + ${TABS_HEIGHT - 12}px)`;
@@ -49,7 +51,7 @@ const asSection = (c: { id: string; title: string; kind: string; layout: string;
  * (và khối `intro` đã dựng) xuống đây vì hàm không đi qua ranh giới server/client. Gian hàng chưa có sản phẩm nào thì chỉ có đầu shop.
  */
 export function StorefrontBody({ storefront: sf, badgeLabel, intro }: StorefrontBodyProps) {
-  const [tab, setTab] = useState<ShopTabKey>('shop');
+  const [tab, setTab] = useShallowTab(SHOP_TAB_KEYS, 'shop');
   const [scopeId, setScopeId] = useState<string | null>(null);
   const tabsRef = useRef<HTMLDivElement>(null);
 

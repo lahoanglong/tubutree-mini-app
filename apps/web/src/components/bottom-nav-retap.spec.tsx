@@ -2,8 +2,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, type Rendered } from '@/test-utils/dom';
 
-const mocks = vi.hoisted(() => ({ pathname: '/uu-dai' }));
-vi.mock('next/navigation', () => ({ usePathname: () => mocks.pathname, useRouter: () => ({ push: vi.fn() }) }));
+const mocks = vi.hoisted(() => ({ pathname: '/uu-dai', replace: vi.fn() }));
+vi.mock('next/navigation', () => ({ usePathname: () => mocks.pathname, useRouter: () => ({ push: vi.fn(), replace: mocks.replace }) }));
 vi.mock('@/lib/auth-context', () => ({ useAuth: () => ({ status: 'authenticated' }) }));
 vi.mock('@/lib/route-map', async (orig) => ({ ...(await orig<object>()), isWebRouteReady: () => true }));
 vi.mock('@/lib/use-offers-dot', () => ({ useOffersDot: () => null }));
@@ -52,30 +52,43 @@ describe('BottomNav web — bấm lại tab đang mở', () => {
     expect(scrollTo).toHaveBeenCalledWith({ top: 0, behavior: 'auto' });
   });
 
-  it('tab đích là trang ngay trước trong lịch sử: lùi thật một mục, không replace thành hai mục cùng tab', () => {
+  // Bản gốc của trình duyệt (không qua lớp đóng dấu): mục vào thẳng, độ sâu 0, không mang trang trước của ca trên.
+  const enterAt = (path: string) => Object.getPrototypeOf(window.history).replaceState.call(window.history, { __NA: true }, '', path);
+
+  it('đang sâu một mục trong web: lùi thật về mục đầu rồi thay bằng tab đích, không chồng thêm mục cùng tab', () => {
+    vi.useFakeTimers();
+    mocks.replace.mockClear();
     const go = vi.spyOn(window.history, 'go').mockImplementation(() => {});
-    window.history.replaceState({ __NA: true }, '', '/san-pham');
+    enterAt('/san-pham?category=rau');
     window.history.pushState({ __NA: true }, '', '/uu-dai');
     const ev = click('/san-pham');
     expect(ev.defaultPrevented).toBe(true);
     expect(go).toHaveBeenCalledWith(-1);
+    // go() bị giả nên popstate không tới: hẹn giờ dự phòng vẫn thay mục bằng tab trần.
+    vi.advanceTimersByTime(600);
+    expect(mocks.replace).toHaveBeenCalledTimes(1);
+    expect(mocks.replace).toHaveBeenCalledWith('/san-pham');
     go.mockRestore();
+    vi.useRealTimers();
   });
 
-  it('tab đích không nằm trong hai mục trước: để Link replace như thường', () => {
+  it('sâu hai mục: lùi đúng hai mục', () => {
+    vi.useFakeTimers();
     const go = vi.spyOn(window.history, 'go').mockImplementation(() => {});
-    const ev = click('/tai-khoan');
-    expect(ev.defaultPrevented).toBe(false);
-    expect(go).not.toHaveBeenCalled();
-    go.mockRestore();
-  });
-
-  it('mục trước là tab đích nhưng đang mang bộ lọc: không lùi về danh sách lọc, để Link replace về tab trần', () => {
-    const go = vi.spyOn(window.history, 'go').mockImplementation(() => {});
-    // Bản gốc của trình duyệt (không qua lớp đóng dấu): bắt đầu từ một mục vào thẳng, không mang trang trước của ca trên.
-    Object.getPrototypeOf(window.history).replaceState.call(window.history, { __NA: true }, '', '/san-pham?category=rau');
+    enterAt('/');
+    window.history.pushState({ __NA: true }, '', '/san-pham/abc');
     window.history.pushState({ __NA: true }, '', '/uu-dai');
-    const ev = click('/san-pham');
+    click('/tai-khoan');
+    expect(go).toHaveBeenCalledWith(-2);
+    vi.advanceTimersByTime(600);
+    go.mockRestore();
+    vi.useRealTimers();
+  });
+
+  it('vào thẳng (độ sâu 0): để Link replace như thường', () => {
+    const go = vi.spyOn(window.history, 'go').mockImplementation(() => {});
+    enterAt('/uu-dai');
+    const ev = click('/tai-khoan');
     expect(ev.defaultPrevented).toBe(false);
     expect(go).not.toHaveBeenCalled();
     go.mockRestore();

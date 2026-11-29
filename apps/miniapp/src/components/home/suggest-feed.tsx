@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useNavigate } from 'zmp-ui';
+import { useSmartNavigate } from '../../lib/smart-nav';
 import { homeCopy } from '@tubutree/app-core/home-copy';
 import { mergeSuggestions, SUGGEST_PAGE_SIZE } from '@tubutree/app-core/home-layout';
 import { SUGGEST_MAX, vnDateSeed } from '@tubutree/app-core/home-suggest';
@@ -35,7 +35,7 @@ export const suggestPagesKey = (seed: string) => ['products', 'home-suggest', se
  * Khách đã đăng nhập thấy gợi ý cá nhân lên đầu. Dừng ở `SUGGEST_MAX` món rồi mời vào Danh mục: cuộn vô tận không có đáy làm khách mất đường tới thanh đáy.
  */
 export function SuggestFeed({ exclude, interleave }: SuggestFeedProps) {
-  const navigate = useNavigate();
+  const navigate = useSmartNavigate();
   const navType = useNavigationType();
   const authed = useAuthStore((s) => s.status === 'authenticated');
   // Chốt một lần mỗi lần mở: qua nửa đêm giữa chừng không đổi thứ tự dưới chân khách.

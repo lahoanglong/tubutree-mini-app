@@ -22,6 +22,7 @@ import {
 } from '@/lib/order-view';
 import { reorderText } from '@/lib/home-text';
 import { ReorderSheet } from '@/components/reorder/reorder-sheet';
+import { useShallowTab } from '@/lib/use-shallow-tab';
 import { orderReorderTarget, type ReorderTarget } from '@/components/reorder/reorder-types';
 import { ui } from '@/lib/guest-ui';
 import { usePressLock } from '@/lib/use-press-lock';
@@ -34,6 +35,7 @@ import { variationLabel } from '@/lib/variation-label';
 
 /** Số sản phẩm đầu mỗi đơn hiện tên + ảnh; phần còn lại gộp thành "và N sản phẩm khác". */
 const PREVIEW_ITEMS = 2;
+const ORDER_TAB_KEYS: readonly OrderTabKey[] = ORDER_TABS.map((t) => t.key);
 
 function OrderItemsPreview({ items }: { items: OrderDTO['items'] }) {
   const shown = items.slice(0, PREVIEW_ITEMS);
@@ -60,7 +62,8 @@ function OrderItemsPreview({ items }: { items: OrderDTO['items'] }) {
 
 /** Danh sách đơn có lọc theo trạng thái, ô tìm theo mã/tên sản phẩm, tải thêm từng trang 20 đơn và hiện tổng số đơn. */
 export function OrdersSection() {
-  const [tab, setTab] = useState<OrderTabKey>('all');
+  // `orders`, không phải `tab`: mục này nằm trong trang Cá nhân. Ghi vào URL để mở một đơn rồi lùi về vẫn đúng tab.
+  const [tab, setTab] = useShallowTab<OrderTabKey>(ORDER_TAB_KEYS, 'all', 'orders');
   const tabHints = useScrollHints<HTMLDivElement>();
   const [draft, setDraft] = useState('');
   const [query, setQuery] = useState('');

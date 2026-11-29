@@ -241,7 +241,7 @@ describe('HomePage (phương án A, 9 khối)', () => {
   it('ô tìm là vỏ: chạm mở /browse?focus=search', async () => {
     renderHome();
     await userEvent.setup().click(screen.getByRole('button', { name: 'Tìm sản phẩm' }));
-    expect(mocks.navigate).toHaveBeenCalledWith('/browse?focus=search');
+    expect(mocks.navigate).toHaveBeenCalledWith('/browse?focus=search', { replace: true });
   });
 
   it('D7-7: API sập hẳn (Bán chạy lỗi, chưa có dữ liệu) → MỘT dải lỗi cấp trang ngay dưới ô tìm, không thẻ lỗi từng khối; thử lại xong thì dải biến mất', async () => {

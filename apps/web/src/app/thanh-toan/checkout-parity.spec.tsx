@@ -108,7 +108,7 @@ describe('/thanh-toan — Ví Tubu (R2-BUYERWEB-2)', () => {
     const r = await mount();
     const wallet = radio(r, 'Ví Tubu')!;
     expect(wallet.disabled).toBe(true);
-    expect(r.container.querySelector(`#${wallet.getAttribute('aria-describedby')}`)!.textContent).toBe('Số dư chưa đủ — cần thêm 80.000đ');
+    expect(r.container.querySelector(`#${wallet.getAttribute('aria-describedby')}`)!.textContent).toBe('Số dư chưa đủ, cần thêm 80.000đ');
   });
 
   it('lý do nằm cùng cột chữ với nhãn dưới md (cạnh radio), bản dòng riêng chỉ hiện từ md (K2)', async () => {
