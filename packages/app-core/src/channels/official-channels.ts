@@ -220,7 +220,7 @@ export function channelCompareRows(cfg?: Partial<ChannelsConfig>): CompareRow[] 
   }
   const sub = cfg?.subscribeDiscountPct;
   if (typeof sub === 'number' && sub > 0) {
-    rows.push({ key: 'subscribe', label: 'Giao định kỳ', marketplace: NOT_AVAILABLE, web: { mark: 'yes', text: `Giảm ${pctText(sub < 1 ? sub * 100 : sub)} mỗi kỳ` } });
+    rows.push({ key: 'subscribe', label: 'Giao định kỳ', marketplace: NOT_AVAILABLE, web: { mark: 'yes', text: `Giảm ${pctText(sub < 1 ? sub * 100 : sub)} mỗi kỳ cho món Tubu` } });
   }
   const group = cfg?.groupBuy;
   if (group && group.discountPct > 0 && group.targetSize > 1) {
@@ -228,7 +228,7 @@ export function channelCompareRows(cfg?: Partial<ChannelsConfig>): CompareRow[] 
       key: 'groupBuy',
       label: 'Mua chung',
       marketplace: NOT_AVAILABLE,
-      web: { mark: 'yes', text: `Rủ ${group.targetSize} người, giảm ${pctText(group.discountPct)}` },
+      web: { mark: 'yes', text: `Rủ ${group.targetSize} người, giảm ${pctText(group.discountPct)} cho món Tubu` },
     });
   }
   return rows;
