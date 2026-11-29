@@ -1,0 +1,145 @@
+import { vnDayKey, vnWeekStartKey } from '../../../packages/app-core/src/game-week-rhythm';
+import { WEEKLY_CARE_STORAGE_KEY, WEEKLY_ECO_STORAGE_KEY } from '../../../packages/app-core/src/game-weekly-eco';
+import { expect, test, type MockApi } from './support/mock-api';
+import { mockExternalPoints } from './support/external-points-mocks';
+
+/**
+ * Web khách: Nhiệm vụ tuần ở Vườn Xanh (/vuon-xanh, tab Chăm vườn), cùng số đo với Mini App (weekly-eco.miniapp.spec.ts).
+ * Mọi lời gọi /api/** đi qua mock (fixture `api`). Không có API riêng: quét đơn sàn từ GET /me/external-points/claims, ván chơi từ bộ đếm trên máy.
+ */
+
+const USER = {
+  id: 'u-weco', fullName: 'Nguyễn Văn An', referralCode: 'AN123', phone: '0912345678', role: 'CUSTOMER',
+  pointsBalance: 1681, pointsConvertedBalance: 119, walletBalance: 0,
+};
+
+type Claims = { data: unknown[]; meta: { page: number; limit: number; total: number }; searching: unknown[] };
+const NO_CLAIMS: Claims = { data: [], meta: { page: 1, limit: 10, total: 0 }, searching: [] };
+
+function mockGarden(api: MockApi, claims: Claims = NO_CLAIMS) {
+  api.post('/auth/refresh', () => ({ accessToken: 'e2e-token', user: USER }));
+  api.get('/me', () => USER);
+  mockExternalPoints(api, { enabled: true, claims: claims as never });
+  api.get('/game/profile', {
+    totalSeeds: 1250, streakDays: 0, treeStage: 1, treeHealth: 'HEALTHY', streakFreezes: 1, lastDewAt: null, lastCheckInAt: null,
+    ecoImpact: { progress: 600, target: 1000, treeType: 'Cây Sưa', treesPlanted: 2 }, streakFreezeCost: 80, treePointsPrice: 20000, spinCostPoints: 10,
+  });
+  api.get('/me/daily-check-in', { checkedInToday: false, pointsDone: false, waterDone: false, streakDays: 0, currentCycleDay: 1, todayPoints: 0, todayWater: 10, rewards: [] });
+  api.get('/game/quiz/today', []);
+  api.get('/game/missions', []);
+  api.get('/game/forest', { count: 0, plantedCount: 0, trees: [] });
+  api.get('/me/loyalty', { pointsBalance: 100000, redeemablePoints: 100000, redeemableTotal: 100000, tier: null, nextTier: null, tiers: [] });
+  api.get('/game/season', null);
+  api.get('/game/garden', {
+    plots: [{ id: null, slot: 1, isHome: true, treeType: 'Sưa', speciesId: null, progress: 600, target: 1000, treeStage: 1, treesPlanted: 2, treeHealth: 'HEALTHY' }],
+    maxPlots: 3,
+    nextUnlock: { slot: 2, seedCost: 1200 },
+  });
+  api.get('/game/collection', []);
+  api.get('/game/community', { goal: null, myDrops: 0, pct: 0 });
+  api.get('/game/friends', []);
+  api.get('/game/leaderboard', []);
+  api.get('/game/season/leaderboard', []);
+}
+
+const WIDTHS = [320, 360, 375] as const;
+
+test.describe('Nhiệm vụ tuần (web)', () => {
+  test.beforeEach(async ({ page }) => {
+    await page.addInitScript(() => {
+      try {
+        localStorage.setItem('tubu_web_session', '1');
+      } catch {
+        // không có localStorage: spec vẫn chạy, chỉ không có phiên khôi phục
+      }
+    });
+    await page.context().addCookies([{ name: 'tubu_web_session', value: '1', domain: 'localhost', path: '/' }]);
+  });
+
+  for (const width of WIDTHS) {
+    test(`${width}px: ba ô 0/1, 0/3, 0/5 là nút đủ 44px, cùng chiều cao, không tràn ngang`, async ({ page, api }, testInfo) => {
+      mockGarden(api);
+      await page.setViewportSize({ width, height: 812 });
+      await page.goto('/vuon-xanh');
+
+      const strip = page.getByTestId('weekly-eco');
+      await expect(strip).toBeVisible({ timeout: 30_000 });
+      await expect(page.getByRole('group', { name: 'Nhiệm vụ tuần này, đã xong 0 trên 3' })).toBeVisible();
+      await expect(strip.getByRole('heading', { name: 'Nhiệm vụ tuần' })).toBeVisible();
+      const heights: number[] = [];
+      for (const [id, text] of [['scan', '0/1'], ['play', '0/3'], ['care', '0/5']] as const) {
+        const pill = page.getByTestId(`weekly-eco-${id}`);
+        await expect(pill).toBeVisible();
+        await expect(pill).toContainText(text);
+        const box = await pill.boundingBox();
+        expect(box?.height ?? 0, `${id} cao >= 44px`).toBeGreaterThanOrEqual(44);
+        expect(box?.width ?? 0, `${id} rộng >= 44px`).toBeGreaterThanOrEqual(44);
+        heights.push(box?.height ?? 0);
+      }
+      expect(Math.max(...heights) - Math.min(...heights), `chiều cao ba ô ${heights.join(', ')}`).toBeLessThanOrEqual(1);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+      await strip.screenshot({ path: testInfo.outputPath(`weekly-eco-web-${width}.png`) });
+      if (width === 375) await page.screenshot({ path: testInfo.outputPath('garden-web-375-full.png') });
+    });
+  }
+
+  test('máy tính 1280px: khối ở cột bên, ba ô là nút >= 44px, không tràn ngang', async ({ page, api }, testInfo) => {
+    mockGarden(api);
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.goto('/vuon-xanh');
+
+    const strip = page.getByTestId('weekly-eco');
+    await expect(strip).toBeVisible({ timeout: 30_000 });
+    for (const id of ['scan', 'play', 'care']) {
+      const box = await page.getByTestId(`weekly-eco-${id}`).boundingBox();
+      expect(box?.height ?? 0, `${id} cao >= 44px`).toBeGreaterThanOrEqual(44);
+      expect(box?.width ?? 0, `${id} rộng >= 44px`).toBeGreaterThanOrEqual(44);
+    }
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    await page.screenshot({ path: testInfo.outputPath('garden-web-1280-full.png') });
+  });
+
+  test('lượt quét hợp lệ trong tuần: ô Quét đơn sàn thành nhãn đã xong, không còn là nút', async ({ page, api }) => {
+    mockGarden(api, { data: [{ id: 'c1', kind: 'SCAN', createdAt: new Date().toISOString(), state: 'CREDITED' }], meta: { page: 1, limit: 10, total: 1 }, searching: [] });
+    await page.goto('/vuon-xanh');
+
+    const scan = page.getByTestId('weekly-eco-scan');
+    await expect(scan).toBeVisible({ timeout: 30_000 });
+    await expect(scan).toHaveAttribute('data-done', 'true');
+    await expect(scan).toContainText('1/1');
+    await expect(page.getByRole('button', { name: /Quét đơn sàn/ })).toHaveCount(0);
+  });
+
+  test('chạm ô Chơi game xanh mở Sảnh Game; chạm ô Quét đơn sàn mở trang Quét mã', async ({ page, api }) => {
+    mockGarden(api);
+    await page.goto('/vuon-xanh');
+    await expect(page.getByTestId('weekly-eco-play')).toBeVisible({ timeout: 30_000 });
+
+    await page.getByTestId('weekly-eco-play').click();
+    await expect(page.getByRole('tab', { name: 'Sảnh Game' })).toHaveAttribute('aria-selected', 'true');
+
+    await page.getByRole('tab', { name: 'Chăm vườn' }).click();
+    await page.getByTestId('weekly-eco-scan').click();
+    // `next dev` dịch trang /quet-ma (có bộ quét mã) ở lần đầu nên chậm hơn mặc định 5 giây.
+    await expect(page).toHaveURL(/\/quet-ma/, { timeout: 45_000 });
+  });
+
+  test('xong cả ba: khối co về một dòng với huy hiệu Xanh Tuần, không còn ô nào', async ({ page, api }, testInfo) => {
+    mockGarden(api, { data: [{ id: 'c1', kind: 'SCAN', createdAt: new Date().toISOString(), state: 'PENDING' }], meta: { page: 1, limit: 10, total: 1 }, searching: [] });
+    await page.addInitScript(
+      ({ runsKey, careKey, today, week }) => {
+        window.localStorage.setItem(runsKey, JSON.stringify({ [today]: 3 }));
+        window.localStorage.setItem(careKey, JSON.stringify({ week, best: 5 }));
+      },
+      { runsKey: WEEKLY_ECO_STORAGE_KEY, careKey: `${WEEKLY_CARE_STORAGE_KEY}.${USER.id}`, today: vnDayKey(new Date()), week: vnWeekStartKey(new Date()) },
+    );
+    await page.setViewportSize({ width: 375, height: 812 });
+    await page.goto('/vuon-xanh');
+
+    await expect(page.getByTestId('weekly-eco-badge')).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByTestId('weekly-eco')).toHaveAttribute('data-all-done', 'true');
+    await expect(page.getByText('Huy hiệu Xanh Tuần')).toBeVisible();
+    await expect(page.getByTestId('weekly-eco').getByRole('button')).toHaveCount(0);
+    await page.getByTestId('weekly-eco').screenshot({ path: testInfo.outputPath('weekly-eco-web-done-375.png') });
+  });
+});

@@ -8,6 +8,7 @@ import { MessagesSquare, Recycle } from 'lucide-react';
 import { browserSessionStore, clearHubReturn, hasHubReturn } from '@tubutree/app-core/game-hub/hub-return';
 import { GAME_SOCIAL_ON_WEB, SEASON_PASS_ENABLED } from '@tubutree/app-core/features';
 import { MISSION_PATHS } from '@tubutree/app-core/game-mission-paths';
+import type { WeeklyMissionId } from '@tubutree/app-core/game-weekly-eco';
 import { GAME_CHECKIN_ANCHOR, extraPlotsVisible, gameNewbieCopy, type MissionTarget, type PrimaryWaterAction } from '@tubutree/app-core/game-newbie';
 import { checkInQuery, loyaltyQuery } from '@tubutree/app-core/queries/loyalty';
 import type { AnswerResult, HarvestSpecies } from '@tubutree/app-core/api/game';
@@ -38,6 +39,7 @@ import { GardenHero } from '@/components/game/garden-hero';
 import { HarvestCelebration } from '@/components/game/harvest-celebration';
 import { LuckyWheelCard } from '@/components/game/lucky-wheel-card';
 import { MissionsCard } from '@/components/game/missions-card';
+import { WeeklyEcoMissions } from '@/components/game/weekly-eco-missions';
 import { QuizCard, type QuizReveal } from '@/components/game/quiz-card';
 import { SeasonBanner } from '@/components/game/season-banner';
 import { SeasonLeaderboard } from '@/components/game/season-leaderboard';
@@ -141,6 +143,12 @@ function GameBody() {
   const goMission = (target: MissionTarget) => {
     if (target === 'checkin') goTab('today', GAME_CHECKIN_ANCHOR);
     else router.push(MISSION_PATHS.web[target]);
+  };
+  // Nhiệm vụ tuần: quét đơn sàn sang `/quet-ma`; chơi game sang Sảnh Game; chăm cây cuộn tới hai nút chăm vườn.
+  const goWeekly = (id: WeeklyMissionId) => {
+    if (id === 'scan') router.push('/quet-ma');
+    else if (id === 'play') goTab('games');
+    else goTab('today', GAME_CHECKIN_ANCHOR);
   };
   const shareToCommunity = () => {
     const sentFor = harvest.id;
@@ -261,6 +269,12 @@ function GameBody() {
           </GameCol>
 
           <GameCol place={GAME_COL.side}>
+          <WeeklyEcoMissions
+            streakDays={status?.streakDays ?? profile?.streakDays}
+            lastCheckInAt={profile?.lastCheckInAt}
+            activeToday={checkedInToday || dewToday || (status?.checkedInToday ?? false)}
+            onGo={goWeekly}
+          />
           <div className="empty:hidden">
           <MissionsCard
             missions={missions}

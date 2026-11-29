@@ -1150,6 +1150,15 @@
       ]
     },
     {
+      "name": "WeeklyEcoMissions",
+      "miniapp": "apps/miniapp/src/components/game/weekly-eco-missions.tsx",
+      "web": "apps/web/src/components/game/weekly-eco-missions.tsx",
+      "props": "WeeklyEcoMissionsProps",
+      "screens": [
+        "/game"
+      ]
+    },
+    {
       "name": "GiftTrialRow",
       "miniapp": "apps/miniapp/src/components/checkout/gift-rows.tsx",
       "web": "apps/web/src/components/checkout/gift-rows.tsx",

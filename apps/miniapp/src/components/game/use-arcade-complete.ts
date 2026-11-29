@@ -2,7 +2,9 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { isArcadeRunRejected, isArcadeRunReplayed, type ArcadeCompleteResult } from '@tubutree/app-core/api/game';
 import type { ArcadeResult } from '@tubutree/app-core/arcade/arcade-canvas';
+import { recordWeeklyRun } from '@tubutree/app-core/game-weekly-eco';
 import { submitArcadeRun } from '../../services/arcade-api';
+import { browserStorage } from '../../utils/recently-viewed';
 
 /** `invalid` = máy chủ từ chối chính ván này (400), `replayed` = 409 mã ván đã dùng (thường là lần gửi trước đã ghi mà phản hồi bị mất), `error` = lỗi tạm, thử lại được. */
 export type ArcadeSaveStatus = 'idle' | 'saving' | 'saved' | 'error' | 'invalid' | 'replayed';
@@ -44,6 +46,8 @@ export function useArcadeComplete(run: PlayedRun | null, authed: boolean) {
           return;
         }
         const result = await submitArcadeRun({ gameId: r.gameId, score: r.score, durationMs: r.durationMs, runId });
+        // Ghi TRƯỚC khi làm mới truy vấn bên dưới: khối Nhiệm vụ tuần đọc lại bộ đếm khi trạng thái mini game về.
+        recordWeeklyRun(browserStorage());
         // Ván mới bắt đầu trong lúc chờ: phản hồi cũ không được đè bảng điểm mới.
         setSlot((s) => (s?.run === r ? { run: r, status: 'saved', result } : s));
         // Giọt nước ở Vườn, lượt thưởng, và Điểm Xanh (hồ sơ, thẻ hội viên) đổi theo ván này.
