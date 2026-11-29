@@ -54,10 +54,14 @@ function adminToken(): string {
 
 test.describe('Admin: mở mọi mục menu với API thật', () => {
   test.skip(!runnable, 'Cần web-gate.sh (API + DB tạm thật)');
+  // Mục "Noel" chỉ có khi `theme.seasonal` = christmas (w58-02); đọc đúng DB tạm để biết menu phải có mục này hay không.
+  let noelOn = false;
+  const expectedNavLabels = () => navLabelsFromSource().filter((label) => noelOn || label !== 'Noel');
 
   test.beforeAll(async () => {
     const prisma = prismaClient();
     try {
+      noelOn = (await prisma.systemConfig.findUnique({ where: { key: 'theme.seasonal' } }))?.value === 'christmas';
       // fullyParallel: mỗi worker chạy beforeAll riêng, có khi cùng lúc. upsert theo id thành INSERT … ON CONFLICT (id), lần chèn thứ hai vẫn
       // vấp unique zaloId/referralCode. ON CONFLICT DO NOTHING không chỉ định cột che mọi chỉ mục unique và chờ lần chèn kia commit.
       await prisma.user.createMany({
@@ -114,7 +118,7 @@ test.describe('Admin: mở mọi mục menu với API thật', () => {
     const collapsed = nav.locator('button[aria-expanded="false"]');
     while ((await collapsed.count()) > 0) await collapsed.first().click();
     const labels = await nav.locator('button:not([aria-expanded])').allInnerTexts();
-    const expectedLabels = navLabelsFromSource();
+    const expectedLabels = expectedNavLabels();
     expect(expectedLabels.length).toBeGreaterThan(30);
     expect(labels.map(navText).sort()).toEqual([...expectedLabels].sort());
 
@@ -146,7 +150,7 @@ test.describe('Admin: mở mọi mục menu với API thật', () => {
     // Đầu trang + tiêu đề + nút thu ngân + nút "Đổi mục" phải nằm gọn trong khoảng 220px đầu (trước đây ~490px).
     const mainTop = await page.getByRole('button', { name: /Đổi mục|Chọn mục/ }).evaluate((el) => el.getBoundingClientRect().bottom);
     expect(mainTop).toBeLessThan(220);
-    const labels = navLabelsFromSource();
+    const labels = expectedNavLabels();
     const wide: string[] = [];
     for (const label of labels) {
       await page.getByRole('button', { name: /Đổi mục/ }).click();
