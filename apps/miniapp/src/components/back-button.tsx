@@ -52,13 +52,19 @@ export default function BackButton() {
     recordVisit(fullPath);
   }, [fullPath]);
 
+  // `with-back-btn` đổi đệm `.page` 48px: giữ ở effect sau khi vẽ. Gỡ nó trong layout effect làm hook khôi phục cuộn của trang vừa lùi về
+  // (Danh mục) đặt `scrollTop` lệch đúng 48px (buy-flow-4b-browse.miniapp.spec.ts).
+  useEffect(() => {
+    document.body.classList.toggle('with-back-btn', show);
+    return () => document.body.classList.remove('with-back-btn');
+  }, [show]);
+
   // `no-back-btn`: trang con đang ẩn nút (trang khám phá mở thẳng), để PageHeader bỏ 48px chừa cho nút (tokens.css). Gắn trước lần vẽ đầu.
   const bare = !show && !isRootPath(location.pathname);
   useLayoutEffect(() => {
-    document.body.classList.toggle('with-back-btn', show);
     document.body.classList.toggle('no-back-btn', bare);
-    return () => document.body.classList.remove('with-back-btn', 'no-back-btn');
-  }, [show, bare]);
+    return () => document.body.classList.remove('no-back-btn');
+  }, [bare]);
 
   // Nút lùi nổi đè lên nội dung khi cuộn; cuộn xuống thì nền thanh đặc lên (ở đỉnh vẫn trong suốt để ảnh hero tràn mép).
   const [scrolled, setScrolled] = useState(false);
