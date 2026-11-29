@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { MISSION_PATHS } from '@tubutree/app-core/game-mission-paths';
+import type { WeeklyMissionId } from '@tubutree/app-core/game-weekly-eco';
 import { GAME_CHECKIN_ANCHOR, extraPlotsVisible, type MissionTarget, type PrimaryWaterAction, gameNewbieCopy } from '@tubutree/app-core/game-newbie';
 import { Page } from 'zmp-ui';
 import { useSmartNavigate } from '../lib/smart-nav';
@@ -42,6 +43,7 @@ import { EcoImpact } from '../components/game/eco-impact';
 import { LuckyWheelCard } from '../components/game/lucky-wheel-card';
 import { QuizCard, type QuizReveal } from '../components/game/quiz-card';
 import { MissionsCard } from '../components/game/missions-card';
+import { WeeklyEcoMissions } from '../components/game/weekly-eco-missions';
 import { ArcadeHub } from '../components/game/arcade-hub';
 import { HarvestCelebration } from '../components/game/harvest-celebration';
 import { WheelPrizeSheet } from '../components/game/wheel-prize-sheet';
@@ -116,6 +118,12 @@ export default function GamePage() {
     checkInM.mutate(undefined, { onSuccess: () => action.withDew && dewM.mutate() });
   const goMission = (target: MissionTarget) =>
     target === 'checkin' ? goTab('today', GAME_CHECKIN_ANCHOR) : navigate(MISSION_PATHS.miniapp[target]);
+  // Nhiệm vụ tuần: quét đơn sàn mở tab gốc `/points/scan` kèm `from` để màn quét có nút lùi về Vườn; chơi game sang Sảnh Game; chăm cây cuộn tới hai nút chăm vườn.
+  const goWeekly = (id: WeeklyMissionId) => {
+    if (id === 'scan') navigate('/points/scan', { state: { from: '/game' } });
+    else if (id === 'play') goTab('games');
+    else goTab('today', GAME_CHECKIN_ANCHOR);
+  };
   const shareHarvest = () => {
     const t = gameNewbieCopy.harvest;
     return shareLink({ title: t.shareTitle, description: shareDescription(t.shareDescription, welcomeOfferOf(publicConfig)), path: withReferral('/game', referralCode) }).catch(() => undefined);
@@ -209,6 +217,8 @@ export default function GamePage() {
               onRules={() => setRulesOpen(true)}
             />
           </div>
+
+          <WeeklyEcoMissions streakDays={status?.streakDays ?? profile?.streakDays} lastCheckInAt={profile?.lastCheckInAt} activeToday={checkedInToday || dewToday || (status?.checkedInToday ?? false)} onGo={goWeekly} />
 
           <MissionsCard
             missions={missions}

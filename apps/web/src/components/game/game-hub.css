@@ -561,6 +561,12 @@
   }
 }
 
+/* Ô Nhiệm vụ tuần (weekly-eco-missions.tsx): luật vùng chạm khai ở đây để bộ kiểm a11y đọc được; Mini khai cùng số đo ở css/weekly-eco.css. */
+.tubu-weco-pill {
+  width: 100%;
+  min-height: 56px;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .tubu-burst,
   .tubu-drops {

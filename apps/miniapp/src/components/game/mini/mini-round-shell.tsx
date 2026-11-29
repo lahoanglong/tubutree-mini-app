@@ -6,6 +6,7 @@ import { type MiniBoardProps, type MiniBoardStatus } from '@tubutree/app-core/ga
 import { gameCopy } from '@tubutree/app-core/game-mini/copy';
 import { miniClock, miniFailureView, miniGameRules, miniGameTitle, miniIntroReward, miniProgressLabel, type PlayableMiniGame } from '@tubutree/app-core/game-mini/format';
 import { initialRoundState, roundReducer, submitDelayMs } from '@tubutree/app-core/game-mini/round-machine';
+import { countsForWeeklyRun, recordWeeklyRun } from '@tubutree/app-core/game-weekly-eco';
 import { useLoginWithNotice } from '../../ui/auth-gate';
 import { Button } from '../../ui/button';
 import { PageHeader } from '../../ui/page-header';
@@ -64,7 +65,11 @@ function useMiniRound(game: PlayableMiniGame, authed: boolean) {
     let live = true;
     const t = setTimeout(() => {
       submitMiniRound(coreHttp, game, { roundId, token, answers, deviceId: miniDeviceId(browserStorage(), randomBytes) })
-        .then((result) => live && dispatch({ type: 'submitted', result }))
+        .then((result) => {
+          // Máy chủ đã nhận ván: tính cho Nhiệm vụ tuần dù màn đã đóng (`live` false), ghi TRƯỚC khi làm mới truy vấn ở hiệu ứng bên dưới. Ván của khách (không thưởng) không tính.
+          if (countsForWeeklyRun(result.noRewardReason)) recordWeeklyRun(browserStorage());
+          return live && dispatch({ type: 'submitted', result });
+        })
         .catch((err: unknown) => live && dispatch({ type: 'submit_failed', failure: classifyMiniError(err), now: Date.now() }));
     }, submitDelayMs(state, Date.now()));
     return () => {

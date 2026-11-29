@@ -243,6 +243,7 @@ Logic ở `packages/app-core/src/commerce/unit-price.ts` (`parseNetAmount` khôn
 | Cần | Dùng |
 |---|---|
 | 3 nhiệm vụ trong ngày (mỗi việc +5 💧, xong cả 3 thêm Điểm Xanh) đứng đầu thẻ Nhiệm vụ ở Vườn Xanh; nhiệm vụ một lần thu lại sau một nút | `MissionsCard` (tự tải `GET /game/daily`; cờ `engagement.daily_missions_enabled` tắt hay API cũ thì thẻ như trước) |
+| 3 nhiệm vụ tuần ở đầu tab Chăm vườn (Quét đơn sàn 0/1, Chơi game xanh 0/3, Chăm cây 0/5; ô chưa xong là một nút một chạm tới nơi làm việc đó; xong cả ba co về một dòng với huy hiệu SVG "Huy hiệu Xanh Tuần") | `WeeklyEcoMissions` (tính từ dữ liệu có sẵn bằng `game-weekly-eco` ở app-core, không API riêng; cờ quét đơn sàn tắt thì còn hai ô; số ván đếm theo thiết bị) |
 | hàng huy hiệu cuộn ngang ở Cá nhân (một thẻ, "n/8", đã đạt đứng trước, chưa đạt mờ kèm biểu tượng khoá, chạm thì báo điều kiện) | `BadgeRow` (không props; cờ `engagement.badges_enabled` bật thì thay dòng "Câu chuyện thương hiệu" trong menu) |
 | chấm nhắc 8px ở ô Vườn Xanh của lưới lối tắt Trang chủ (chưa chơi Đố Xanh hoặc chưa điểm danh) và tab Cá nhân (có thông báo chưa đọc, nhường số đơn đang xử lý) | ô: `garden-card-dot` (`.tubu-remind-dot--card`) trong `ShortcutGrid`, nghĩa nằm ở `aria-label` của ô (`home.pillar.garden.dot`, dựng trong `homeShortcutGrid`); tab: `RemindDot` trong `BottomNav` (`nav.profileDot`); đứng yên, không nhấp nháy |
 

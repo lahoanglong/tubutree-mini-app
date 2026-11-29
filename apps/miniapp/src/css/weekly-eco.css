@@ -1,0 +1,104 @@
+/* Nhiệm vụ tuần ở Vườn Xanh (w60-01): một khối gọn, ba ô nhiệm vụ trên một hàng, mỗi ô cao ≥ 56px (vùng chạm ≥ 44px). Xong cả tuần co về một dòng cao 44px. Số đo đặt ở đây (bánh cóc px chỉ đếm TSX). */
+
+.tubu-weco {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-stack-xs);
+  padding: var(--space-stack-sm) var(--space-inset-card);
+  border-radius: var(--radius-card);
+  background: var(--color-bg-surface);
+  box-shadow: var(--elevation-1);
+}
+.tubu-weco-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-inline-md);
+  min-height: 28px;
+}
+.tubu-weco[data-all-done='true'] .tubu-weco-head {
+  min-height: 44px;
+}
+.tubu-weco-title {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-stack-xs);
+}
+.tubu-weco-badge {
+  flex: none;
+  width: 28px;
+  height: 28px;
+}
+.tubu-weco-list {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-stack-xs);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.tubu-weco-list[data-count='2'] {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+/* Ô trong cùng hàng cao bằng nhau: nhãn xuống dòng ở màn hẹp (320px) không làm ô bên cạnh thấp hơn. */
+.tubu-weco-list > li {
+  display: flex;
+}
+.tubu-weco-pill {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: var(--space-stack-xs);
+  width: 100%;
+  min-height: 56px;
+  padding: var(--space-stack-xs);
+  border: 0;
+  border-radius: var(--radius-control);
+  background: var(--color-action-secondary-bg);
+  color: var(--color-text-primary);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.tubu-weco-pill[data-done='true'] {
+  background: var(--color-bg-subtle);
+  cursor: default;
+}
+.tubu-weco-label {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-inline-xs);
+  font-size: var(--type-label-size);
+  font-weight: 600;
+  line-height: 1.25;
+  text-wrap: balance;
+}
+.tubu-weco-meter {
+  display: flex;
+  align-items: center;
+  gap: var(--space-stack-xs);
+}
+.tubu-weco-track {
+  flex: 1;
+  min-width: 0;
+  height: 4px;
+  border-radius: var(--radius-pill);
+  background: var(--color-track);
+  overflow: hidden;
+}
+.tubu-weco-check {
+  flex: none;
+  margin-top: 1px;
+}
+.tubu-weco-fill {
+  display: block;
+  height: 100%;
+  border-radius: var(--radius-pill);
+  background: var(--color-action-primary-bg);
+}
+.tubu-weco-count {
+  flex: none;
+  font-size: var(--type-label-size);
+  font-variant-numeric: tabular-nums;
+  color: var(--color-text-secondary);
+}
