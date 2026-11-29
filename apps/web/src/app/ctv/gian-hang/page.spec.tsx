@@ -22,7 +22,8 @@ const nav = vi.hoisted(() => {
     subscribe(l: () => void) { n.listeners.add(l); return () => { n.listeners.delete(l); }; },
     routerCalls: [] as string[],
     emit() {
-      History.prototype.replaceState.call(window.history, { tubuDepth: n.idx, ...n.loc.state }, '');
+      const before = n.idx > 0 ? n.stack[n.idx - 1]! : null;
+      History.prototype.replaceState.call(window.history, { tubuDepth: n.idx, tubuPrev: before ? `${before.path}${before.search}` : '', ...n.loc.state }, '');
       n.listeners.forEach((l) => l());
     },
     reset() {

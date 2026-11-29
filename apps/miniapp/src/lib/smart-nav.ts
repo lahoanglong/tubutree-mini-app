@@ -31,6 +31,9 @@ const trail = new Map<number, string>();
 
 export function recordVisit(fullPath: string): void {
   trail.set(historyIdx(), fullPath);
+  const key = entryKey();
+  if (climbNext && key !== undefined) climbed.add(key);
+  climbNext = false;
 }
 
 export function previousPath(): string | undefined {
@@ -38,12 +41,39 @@ export function previousPath(): string | undefined {
   return idx > 0 ? trail.get(idx - 1) : undefined;
 }
 
+/**
+ * Số mục phải lùi để về lại `pathname` nếu nó nằm ngay trong hai mục trước (1 hoặc 2), không thì 0. Thanh đáy dùng để lùi thật về tab đã có trong
+ * lịch sử thay vì thay mục (để lại hai mục liền nhau cùng một tab); nút lùi dùng để nhận ra lùi sẽ quay về chính màn đang đứng. `exact`: mục đó phải
+ * đúng là đường dẫn trần, không kèm query, để chạm tab "Danh mục" không lùi về một danh sách đang lọc.
+ */
+export function stepsBackTo(pathname: string, exact = false): 0 | 1 | 2 {
+  const idx = historyIdx();
+  for (const n of [1, 2] as const) {
+    const p = idx >= n ? trail.get(idx - n) : undefined;
+    if (p !== undefined && (exact ? p : pathOnly(p)) === pathname) return n;
+  }
+  return 0;
+}
+
+// Mục lịch sử (theo `key` react-router cấp cho từng mục) mà nút lùi đã thay bằng trang cha để thoát vòng: lùi tiếp ở đó phải leo lên trang cha kế,
+// không `navigate(-1)` ngược vào đoạn vòng vừa thoát. Trang mới đẩy lên cùng vị trí mang key khác nên không dính.
+const climbed = new Set<string>();
+let climbNext = false;
+const entryKey = (): string | undefined => {
+  const key = typeof window === 'undefined' ? undefined : (window.history.state as { key?: unknown } | null)?.key;
+  return typeof key === 'string' ? key : undefined;
+};
+
 /** Xoá vết (dùng cho test). */
 export function resetNavTrail(): void {
   trail.clear();
+  climbed.clear();
+  climbNext = false;
 }
 
-const pathOnly = (p: string): string => p.split(/[?#]/)[0] ?? p;
+function pathOnly(p: string): string {
+  return p.split(/[?#]/)[0] ?? p;
+}
 
 /** Đích không kèm `?query` khớp trang trước theo pathname; đích có query phải khớp đủ để không lùi nhầm sang tab khác của cùng trang. */
 function sameTarget(prev: string, target: string): boolean {
@@ -53,10 +83,15 @@ function sameTarget(prev: string, target: string): boolean {
 
 /**
  * Nút lùi: có lịch sử trước đó trong phiên thì lùi THẬT một mục (`navigate(-1)`), không đẩy thêm mục mới (Hồ sơ → Ví → Lùi không được thành
- * Hồ sơ → Ví → Hồ sơ). Mở thẳng trang con (idx 0) thì đi tới `fallbackPath` bằng `replace` để bấm tiếp còn leo lên được.
+ * Hồ sơ → Ví → Hồ sơ). Mở thẳng trang con (idx 0) thì đi tới `fallbackPath` bằng `replace` để bấm tiếp còn leo lên được. Lùi mà chỉ đưa về chính
+ * `currentPath` (mục trước cùng trang, khác tab/bộ lọc; hoặc vòng A → B → A) thì đi tới `parentPath` bằng `replace`, không lùi vòng.
  */
-export function smartBack(navigate: NavigateLike, fallbackPath = '/'): void {
-  if (canPop()) navigate(-1);
+export function smartBack(navigate: NavigateLike, fallbackPath = '/', loop?: { currentPath: string; parentPath: string }): void {
+  const key = entryKey();
+  if (loop && canPop() && ((key !== undefined && climbed.has(key)) || stepsBackTo(loop.currentPath) !== 0)) {
+    climbNext = true;
+    navigate(loop.parentPath, { replace: true });
+  } else if (canPop()) navigate(-1);
   else navigate(fallbackPath, { replace: true });
 }
 

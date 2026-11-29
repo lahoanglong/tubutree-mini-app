@@ -51,4 +51,33 @@ describe('BottomNav web — bấm lại tab đang mở', () => {
     click('/uu-dai');
     expect(scrollTo).toHaveBeenCalledWith({ top: 0, behavior: 'auto' });
   });
+
+  it('tab đích là trang ngay trước trong lịch sử: lùi thật một mục, không replace thành hai mục cùng tab', () => {
+    const go = vi.spyOn(window.history, 'go').mockImplementation(() => {});
+    window.history.replaceState({ __NA: true }, '', '/san-pham');
+    window.history.pushState({ __NA: true }, '', '/uu-dai');
+    const ev = click('/san-pham');
+    expect(ev.defaultPrevented).toBe(true);
+    expect(go).toHaveBeenCalledWith(-1);
+    go.mockRestore();
+  });
+
+  it('tab đích không nằm trong hai mục trước: để Link replace như thường', () => {
+    const go = vi.spyOn(window.history, 'go').mockImplementation(() => {});
+    const ev = click('/tai-khoan');
+    expect(ev.defaultPrevented).toBe(false);
+    expect(go).not.toHaveBeenCalled();
+    go.mockRestore();
+  });
+
+  it('mục trước là tab đích nhưng đang mang bộ lọc: không lùi về danh sách lọc, để Link replace về tab trần', () => {
+    const go = vi.spyOn(window.history, 'go').mockImplementation(() => {});
+    // Bản gốc của trình duyệt (không qua lớp đóng dấu): bắt đầu từ một mục vào thẳng, không mang trang trước của ca trên.
+    Object.getPrototypeOf(window.history).replaceState.call(window.history, { __NA: true }, '', '/san-pham?category=rau');
+    window.history.pushState({ __NA: true }, '', '/uu-dai');
+    const ev = click('/san-pham');
+    expect(ev.defaultPrevented).toBe(false);
+    expect(go).not.toHaveBeenCalled();
+    go.mockRestore();
+  });
 });

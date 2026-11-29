@@ -95,6 +95,27 @@ describe('BackButton: không bao giờ rời web, không bao giờ im lặng', (
     expect(nav.replace).toHaveBeenCalled();
   });
 
+  it('mục trước là chính trang này (chỉ đổi tab): về trang cha bằng replace, không back() vòng', () => {
+    nav.pathname = '/tai-khoan/don-hang';
+    const { container } = mount(<BackButton />);
+    nextPush('/tai-khoan/don-hang?tab=shipping');
+    nextPush('/tai-khoan/don-hang?tab=done');
+    press(container);
+    expect(nav.back).not.toHaveBeenCalled();
+    expect(nav.replace).toHaveBeenCalledWith('/tai-khoan');
+  });
+
+  it('vòng A → B → A: về trang cha; mục thay thế mang độ sâu 0 nên bấm tiếp còn leo lên', () => {
+    const { container } = mount(<BackButton />);
+    nextPush('/gio-hang');
+    nextPush('/san-pham/abc');
+    press(container);
+    expect(nav.back).not.toHaveBeenCalled();
+    expect(nav.replace).toHaveBeenCalledWith('/san-pham');
+    nextReplace('/san-pham');
+    expect((window.history.state as { tubuDepth?: number }).tubuDepth).toBe(0);
+  });
+
   it('replace B thành C không tăng độ sâu: từ trang vào thẳng rồi replace thì nút đi tới trang cha, không back()', () => {
     const { container } = mount(<BackButton />);
     nextReplace('/san-pham/c');

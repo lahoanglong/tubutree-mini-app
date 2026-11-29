@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { historyDepth, pathMatchesPrevious, previousPath, pushOrBack } from './nav-depth';
+import { backWouldLoop, climbOnNextReplace, historyDepth, pathMatchesPrevious, previousPath, previousPath2, pushOrBack, stepsBackTo } from './nav-depth';
 
 // Next ghi lịch sử bằng pushState/replaceState với state riêng của nó; spec giả lại đúng cách đó.
 const nextPush = (path: string) => window.history.pushState({ __NA: true }, '', path);
@@ -107,5 +107,86 @@ describe('nav-depth: pathMatchesPrevious và pushOrBack', () => {
     pushOrBack(router, '/san-pham');
     expect(router.push).toHaveBeenCalledWith('/san-pham');
     expect(router.back).not.toHaveBeenCalled();
+  });
+});
+
+describe('nav-depth: hai mục về trước và nhận ra vòng lùi', () => {
+  it('push thứ hai mang trang trước của mục cũ thành tubuPrev2; replace giữ nguyên cả hai', () => {
+    nextPush('/thanh-toan');
+    expect(previousPath2()).toBeUndefined();
+    nextPush('/chuyen-khoan/TB1');
+    expect(previousPath()).toBe('/thanh-toan');
+    expect(previousPath2()).toBe('/gio-hang');
+    nextReplace('/chuyen-khoan/TB1?x=1');
+    expect(previousPath2()).toBe('/gio-hang');
+  });
+
+  it('stepsBackTo: 1 khi đích là trang ngay trước, 2 khi là trang trước nữa, 0 khi không có trong hai mục', () => {
+    nextReplace('/');
+    nextPush('/vuon-xanh');
+    expect(stepsBackTo('/')).toBe(1);
+    nextPush('/vuon-xanh/choi');
+    expect(stepsBackTo('/')).toBe(2);
+    expect(stepsBackTo('/vuon-xanh')).toBe(1);
+    expect(stepsBackTo('/uu-dai')).toBe(0);
+  });
+
+  it('backWouldLoop: mục trước cùng trang (chỉ khác tab) là vòng', () => {
+    nextReplace('/tai-khoan/don-hang?tab=shipping');
+    nextPush('/tai-khoan/don-hang?tab=done');
+    expect(backWouldLoop('/tai-khoan/don-hang')).toBe(true);
+  });
+
+  it('backWouldLoop: A → B → A là vòng, A → B → C thì không', () => {
+    nextReplace('/san-pham/a');
+    nextPush('/gio-hang');
+    nextPush('/san-pham/a');
+    expect(backWouldLoop('/san-pham/a')).toBe(true);
+    nextReplace('/san-pham/c');
+    expect(backWouldLoop('/san-pham/c')).toBe(false);
+  });
+
+  it('vào thẳng thì không có gì để vòng', () => {
+    expect(backWouldLoop('/gio-hang')).toBe(false);
+    expect(stepsBackTo('/gio-hang')).toBe(0);
+  });
+
+  it('climbOnNextReplace: mục thay thế kế tiếp về độ sâu 0 và bỏ trang trước; replace sau đó trở lại bình thường', () => {
+    nextPush('/thanh-toan');
+    nextPush('/gio-hang');
+    climbOnNextReplace('/');
+    nextReplace('/');
+    expect(historyDepth()).toBe(0);
+    expect(previousPath()).toBeUndefined();
+    expect(previousPath2()).toBeUndefined();
+    nextPush('/san-pham/a');
+    nextReplace('/san-pham/a?x=1');
+    expect(historyDepth()).toBe(1);
+    expect(previousPath()).toBe('/');
+  });
+
+  it('climbOnNextReplace chỉ áp cho replace tới đúng đích; replace khác đường dẫn hoặc một push chen vào thì bỏ', () => {
+    nextPush('/thanh-toan');
+    climbOnNextReplace('/san-pham');
+    nextReplace('/thanh-toan?x=1');
+    expect(historyDepth()).toBe(1);
+    nextPush('/gio-hang');
+    nextReplace('/san-pham');
+    expect(historyDepth()).toBe(2);
+  });
+
+  it('stepsBackTo exact: mục trước còn mang bộ lọc thì không tính là tab trần', () => {
+    nextReplace('/san-pham?category=rau');
+    nextPush('/uu-dai');
+    expect(stepsBackTo('/san-pham')).toBe(1);
+    expect(stepsBackTo('/san-pham', true)).toBe(0);
+  });
+
+  it('mục trang tự đẩy cho một bước của nó (tubuStep) không tính là vòng; replace trên mục đó vẫn giữ dấu', () => {
+    nextReplace('/ctv/gian-hang');
+    window.history.pushState({ __NA: true, tubuStep: true }, '', '/ctv/gian-hang?khoi=c1');
+    expect(backWouldLoop('/ctv/gian-hang')).toBe(false);
+    nextReplace('/ctv/gian-hang?khoi=c2');
+    expect(backWouldLoop('/ctv/gian-hang')).toBe(false);
   });
 });

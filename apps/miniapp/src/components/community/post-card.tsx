@@ -50,6 +50,10 @@ const CLAMP = (lines: number) =>
  */
 export default function PostCard({ post, onClick }: { post: FeedItem; onClick: () => void }) {
   const navigate = useNavigate();
+  // Đang ở bảng tin thì chọn hashtag là đổi bộ lọc tại chỗ (replace): Back rời bảng tin, không tua lại từng hashtag đã chạm. Đọc địa chỉ lúc chạm
+  // (đuôi `/feed`, vì Mini App chạy dưới tiền tố `/zapps/<id>`), không cần đăng ký theo dõi location cho từng thẻ.
+  const openTag = (slug: string, name: string) =>
+    navigate(`/feed?tag=${encodeURIComponent(slug)}&tagName=${encodeURIComponent(name)}`, { replace: window.location.pathname.endsWith('/feed') });
   const label = KIND_LABEL[post.kind];
   const KindIcon = KIND_ICON[post.kind];
   const bodyId = useId();
@@ -160,7 +164,7 @@ export default function PostCard({ post, onClick }: { post: FeedItem; onClick: (
                 size="sm"
                 icon={Hash}
                 style={{ maxWidth: '100%' }}
-                onPress={() => navigate(`/feed?tag=${encodeURIComponent(t.slug)}&tagName=${encodeURIComponent(t.name)}`)}
+                onPress={() => openTag(t.slug, t.name)}
               >
                 <span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis' }}>{t.name}</span>
               </Chip>
