@@ -48,10 +48,25 @@ import { useAuthStore } from '../../store/auth';
 import { MemoryRouter } from 'react-router-dom';
 import { LinkBuilderSheet } from '../affiliate/link-builder-sheet';
 import { SoundToggle } from '../game/mini/mini-arcade-ui';
+import { WeeklyEcoMissions } from '../game/weekly-eco-missions';
 
 // `SectionHeader` (tiêu đề của dải) gọi useNavigate của ZaUI, cần router thật; vùng chạm không phụ thuộc nó.
 vi.mock('zmp-ui', async (importOriginal) => ({ ...(await importOriginal<typeof ZmpUi>()), useNavigate: () => vi.fn() }));
 vi.mock('../../services/analytics', () => ({ trackEvent: vi.fn() }));
+// Nhiệm vụ tuần: guard chỉ đo vùng chạm của khối, dữ liệu thật (truy vấn, bộ đếm trên máy) có spec riêng ở weekly-eco-missions.spec.tsx.
+vi.mock('../game/use-weekly-eco-missions', () => ({
+  useWeeklyEcoMissions: () => ({
+    missions: [
+      { id: 'scan', label: 'Quét đơn sàn', progress: 0, goal: 1, done: false },
+      { id: 'play', label: 'Chơi game xanh', progress: 1, goal: 3, done: false },
+      { id: 'care', label: 'Chăm cây', progress: 5, goal: 5, done: true },
+    ],
+    doneCount: 1,
+    total: 3,
+    ready: true,
+    allDone: false,
+  }),
+}));
 
 /**
  * Vùng chạm >= 44x44 (C-021, WCAG 2.5.5) cho mọi phần tử bấm được mà DS v2 dựng. jsdom không có layout,
@@ -89,7 +104,8 @@ function declared(el: HTMLElement, axis: 'w' | 'h'): number {
  */
 const CSS_HIT_CLASSES = (() => {
   // Cùng luật cho bảng kiểu Noel Xanh (tubu-w57-01): nút của thẻ cây thông khai vùng chạm trong design-tokens/src/seasonal-christmas.css.
-  const css = ['../../css/declutter.css', '../game/mini/mini-arcade.css', '../game/mini/mini-game.css', '../../../../../packages/design-tokens/src/seasonal-christmas.css']
+  // `weekly-eco.css` (w60-01): ô nhiệm vụ tuần của Vườn Xanh tự khai min-height 56px, width 100%.
+  const css = ['../../css/declutter.css', '../../css/weekly-eco.css', '../game/mini/mini-arcade.css', '../game/mini/mini-game.css', '../../../../../packages/design-tokens/src/seasonal-christmas.css']
     .map((f) => readFileSync(resolve(__dirname, f), 'utf-8'))
     .join('\n')
     .replace(/\/\*[\s\S]*?\*\//g, '');
@@ -324,6 +340,14 @@ describe('vùng chạm DS v2 >= 44x44', () => {
     const els = interactiveIn(container);
     expect(els).toHaveLength(1);
     expect(reaches44(els[0]!)).toBe(true);
+  });
+
+  it('WeeklyEcoMissions (w60-01): ô nhiệm vụ chưa xong là nút đạt 44x44 (cao 56px khai trong CSS); ô đã xong không phải nút', () => {
+    expect(CSS_HIT_CLASSES.has('tubu-weco-pill')).toBe(true);
+    const { container } = render(<WeeklyEcoMissions streakDays={1} lastCheckInAt={null} activeToday={false} onGo={() => {}} />);
+    const els = interactiveIn(container);
+    expect(els.map((el) => el.getAttribute('data-testid'))).toEqual(['weekly-eco-scan', 'weekly-eco-play']);
+    for (const el of els) expect(reaches44(el), `${el.tagName} ${el.className} không đạt 44x44`).toBe(true);
   });
 
   it('QuickReorderStrip: thân thẻ và "+ Thêm" đạt 44x44; "Thêm lại tất cả" của tiêu đề khai minHeight 44', () => {

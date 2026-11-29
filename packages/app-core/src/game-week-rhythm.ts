@@ -60,6 +60,13 @@ const shiftDay = (key: string, days: number): string => new Date(keyMs(key) + da
 const weekdayIndex = (key: string): number => (new Date(keyMs(key)).getUTCDay() + 6) % 7;
 const isDayKey = (v: unknown): v is string => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) && Number.isFinite(keyMs(v));
 
+/** Thứ 2 đầu tuần chứa `now` (giờ VN), dạng `YYYY-MM-DD`: mốc "tuần này" chung của dải nhịp và nhiệm vụ tuần. */
+export const vnWeekStartKey = (now: Date): string => {
+  const today = vnDayKey(now);
+  return shiftDay(today, -weekdayIndex(today));
+};
+export { isDayKey as isVnDayKey };
+
 /** Đọc danh sách ngày đã ghi: giá trị hỏng hay sai kiểu cho mảng rỗng, không bao giờ ném. */
 export function parseLocalRhythmDays(raw: string | null | undefined): string[] {
   if (!raw) return [];
