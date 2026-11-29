@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { TUBU_SAME_AS_URLS, channelUrlKey } from '@tubutree/app-core/channels/official-channels';
 import { normalizeSearchQuery } from './catalog-filter';
 import { homeText } from './home-text';
 import { SITE_URL } from './site';
@@ -111,7 +112,15 @@ export const toE164 = (phone: string): string | undefined => {
  * Logo là app/icon.png, được Next phục vụ ở /icon.png.
  */
 export function siteJsonLd(support: Pick<SupportContact, 'hotline' | 'email' | 'community' | 'company'> | undefined): Record<string, unknown> {
-  const sameAs = Object.values(support?.community ?? {}).filter((u): u is string => typeof u === 'string' && u !== '');
+  const fromConfig = Object.values(support?.community ?? {}).filter((u): u is string => typeof u === 'string' && u !== '');
+  // Link cộng đồng admin nhập rồi tới kênh mang tên Tubu Tree; bỏ trùng theo khoá (giao thức, www, / cuối), giữ bản xuất hiện trước.
+  const seen = new Set<string>();
+  const sameAs = [...fromConfig, ...TUBU_SAME_AS_URLS].filter((u) => {
+    const k = channelUrlKey(u);
+    if (seen.has(k)) return false;
+    seen.add(k);
+    return true;
+  });
   const contact: Record<string, string> = {};
   const telephone = support?.hotline ? toE164(support.hotline) : undefined;
   if (telephone) contact.telephone = telephone;

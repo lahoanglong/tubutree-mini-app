@@ -5,6 +5,7 @@ import { getMatcherStatus, matcherOn } from '@tubutree/app-core/game-mini/matche
 import { fetchRefillLanding, REFILL_LANDING_PATH, refillLandingRows } from '@tubutree/app-core/refill/refill-landing';
 import { NOINDEX_PUBLIC_PATHS, SITE_URL } from '@/lib/site';
 import { publicStaticRoutes } from '@/lib/route-map';
+import { CHANNELS_PATH } from '@tubutree/app-core/channels/official-channels';
 import { ApiUnavailableError, getBrands, getCategories, getLegalDoc, getProducts, getStorefrontList, type CategoryItem } from '@/lib/api';
 import { ApiNotFoundError, createServerHttp, getListOrEmptyAtBuild } from '@/lib/core-http-server';
 import { browseCanonicalPath } from '@/lib/home-seo';
@@ -147,6 +148,8 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     if (route === MATCHER_PATH && !matcherIndexOn) continue;
     base.push({ url: `${SITE_URL}${route}`, changeFrequency: 'weekly', priority: 0.6 });
   }
+  // Trang chỉ có trên web nên không nằm trong route-map.
+  base.push({ url: `${SITE_URL}${CHANNELS_PATH}`, changeFrequency: 'monthly', priority: 0.5 });
   // Không bắt lỗi: nếu nuốt lỗi rồi trả sitemap rút gọn thì ISR sẽ giữ bản thiếu cả giờ; để lỗi nổi lên
   // thì Next giữ sitemap đầy đủ lần trước. Lúc build API chưa chạy đã được getProducts/getStorefrontList xử lý.
   for (let page = 1; page <= MAX_PRODUCT_PAGES; page++) {

@@ -18,14 +18,14 @@ describe('sitemap lúc build với API không chạm tới được', () => {
     vi.stubEnv('NEXT_PHASE', 'phase-production-build');
     vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('fetch failed')));
     const out = await sitemap();
-    expect(out.map((e) => e.url)).toEqual(['https://app.tubutree.com/']);
+    expect(out.map((e) => e.url)).toEqual(['https://app.tubutree.com/', 'https://app.tubutree.com/channels']);
   });
 
   it('NEXT_PHASE=phase-production-build, API trả 503 cho mọi lời gọi (kể cả /campaigns/public-slugs): build không hỏng', async () => {
     vi.stubEnv('NEXT_PHASE', 'phase-production-build');
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response('{}', { status: 503 })));
     const out = await sitemap();
-    expect(out.map((e) => e.url)).toEqual(['https://app.tubutree.com/']);
+    expect(out.map((e) => e.url)).toEqual(['https://app.tubutree.com/', 'https://app.tubutree.com/channels']);
   });
 
   it('NEXT_PHASE=phase-production-build, API trả lời: nộp ngay cả 5 trang /chinh-sach/* đã có nội dung, không đợi revalidate', async () => {
