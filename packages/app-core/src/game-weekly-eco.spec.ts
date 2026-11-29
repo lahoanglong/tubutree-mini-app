@@ -2,8 +2,10 @@ import { describe, expect, it, vi } from 'vitest';
 import {
   WEEKLY_CARE_STORAGE_KEY,
   WEEKLY_ECO_STORAGE_KEY,
+  WEEKLY_RUN_REFRESH_KEY,
   addRun,
   countsForWeeklyRun,
+  countsMatcherForWeeklyRun,
   longestCareRun,
   parseRunCounts,
   readCareBest,
@@ -15,6 +17,8 @@ import {
   weeklyEco,
   weeklyEcoCopy,
 } from './game-weekly-eco';
+import { fakeHttp } from './api/fake-http';
+import { gameArcadeStatusQuery } from './queries/game';
 
 // 2026-11-29 là Chủ nhật; giờ VN = UTC+7. Tuần này: Thứ 2 2026-11-23 tới Chủ nhật 2026-11-29.
 const SUNDAY_NOON = new Date('2026-11-29T05:00:00Z');
@@ -250,6 +254,23 @@ describe('countsForWeeklyRun', () => {
     expect(countsForWeeklyRun(undefined)).toBe(true);
     expect(countsForWeeklyRun('NO_REWARDED_ROUNDS_LEFT')).toBe(true);
     expect(countsForWeeklyRun('ACCOUNT_TOO_NEW')).toBe(true);
+  });
+});
+
+describe('countsMatcherForWeeklyRun', () => {
+  const set = { items: [{ slug: 'a' }, { slug: 'b' }] };
+  it('lượt Chọn Chuẩn Xanh có bộ gợi ý của tài khoản thật thì tính; khách hay tài khoản chưa thật thì không', () => {
+    expect(countsMatcherForWeeklyRun(set, true)).toBe(true);
+    expect(countsMatcherForWeeklyRun(set, false)).toBe(false);
+  });
+  it('bộ rỗng (cả nhóm tạm hết hàng) không tính, kể cả tài khoản thật', () => {
+    expect(countsMatcherForWeeklyRun({ items: [] }, true)).toBe(false);
+  });
+});
+
+describe('WEEKLY_RUN_REFRESH_KEY', () => {
+  it('trùng khoá truy vấn trạng thái mini game mà khối Nhiệm vụ tuần theo dõi để đọc lại bộ đếm', () => {
+    expect([...gameArcadeStatusQuery(fakeHttp().http).queryKey]).toEqual([...WEEKLY_RUN_REFRESH_KEY]);
   });
 });
 

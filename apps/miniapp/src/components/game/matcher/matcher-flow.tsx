@@ -46,6 +46,7 @@ import { cartStorefrontSlug } from '../../../services/cart-key';
 import { coreHttp } from '../../../services/core-http';
 import { useAuthStore } from '../../../store/auth';
 import { browserStorage } from '../../../utils/browser-storage';
+import { isGuestUser } from '../../../utils/guest-user';
 import '../mini/mini-game.css';
 import './matcher.css';
 
@@ -266,6 +267,7 @@ function MatcherResultView({ result, onAgain }: { result: MatcherResult; onAgain
  */
 export default function MatcherFlow() {
   const phase = useAuthPhase();
+  const qc = useQueryClient();
   const location = useLocation();
   const navigate = useSmartNavigate();
   const contentQ = useQuery(matcherContentQuery(coreHttp));
@@ -295,6 +297,25 @@ export default function MatcherFlow() {
     trackEvent('matcher_started', 'miniapp', { entry });
   };
 
+  /**
+   * Máy chủ đã ra bộ: tính một ván "Chơi game xanh" của Nhiệm vụ tuần (dù màn đã đóng) cho tài khoản thật (cùng luật `useRealUser`, đọc lúc này),
+   * ghi TRƯỚC khi làm mới truy vấn mà khối Nhiệm vụ tuần theo dõi. Bộ đếm nạp bằng import động: nhập tĩnh thì Rollup tách lại chunk dùng chung với
+   * Vườn Xanh và khung ván game mini, đẩy mô-đun nhỏ vào gói đầu.
+   */
+  const recordMatcherRun = (result: MatcherResult) => {
+    const auth = useAuthStore.getState();
+    const real = auth.status === 'authenticated' && !!auth.user && !isGuestUser(auth.user);
+    if (!real) return;
+    void import('@tubutree/app-core/game-weekly-eco')
+      .then(({ WEEKLY_RUN_REFRESH_KEY, countsMatcherForWeeklyRun, recordWeeklyRun }) => {
+        if (!countsMatcherForWeeklyRun(result, real)) return;
+        recordWeeklyRun(browserStorage());
+        void qc.invalidateQueries({ queryKey: WEEKLY_RUN_REFRESH_KEY });
+      })
+      // Không nạp được chunk (mất mạng): chỉ mất một lần đếm, bộ gợi ý vẫn hiện.
+      .catch(() => {});
+  };
+
   const submit = async (s: MatcherState) => {
     if (!content || submitting.current) return;
     const answers = matcherAnswers(content.questions, s);
@@ -304,6 +325,7 @@ export default function MatcherFlow() {
     try {
       const deviceId = phase === 'authenticated' ? miniDeviceId(browserStorage(), randomBytes) : undefined;
       const result = await postMatcherResult(coreHttp, { answers, ...(deviceId ? { deviceId } : {}) });
+      recordMatcherRun(result);
       trackEvent('matcher_completed', 'miniapp', { outcomeId: result.outcomeId, fallback: result.fallback, seconds: matcherSeconds(Date.now() - startedAt.current) });
       setView({ kind: 'result', result });
     } catch (err) {

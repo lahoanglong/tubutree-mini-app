@@ -3,6 +3,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MATCHER_PENDING_KEY, encodeMatcherPending, type MatcherContent, type MatcherResult } from '@tubutree/app-core/game-mini/matcher';
 import { matcherCopy } from '@tubutree/app-core/game-mini/matcher-copy';
 import { gameWebCopy } from '@tubutree/app-core/game-mini/web-copy';
+import { QueryClient } from '@tanstack/react-query';
+import { WEEKLY_ECO_STORAGE_KEY, WEEKLY_RUN_REFRESH_KEY, readRunCounts, weekRunCount } from '@tubutree/app-core/game-weekly-eco';
 import { click, flush, render, type Rendered } from '@/test-utils/dom';
 import { waitFor } from '@/test-utils/render-hook';
 
@@ -55,6 +57,16 @@ const q = (id: string) => mounted!.container.querySelector<HTMLElement>(`[data-t
 const buttonByText = (text: string) => [...mounted!.container.querySelectorAll('button')].find((b) => b.textContent?.trim() === text) ?? null;
 const option = (value: string) => mounted!.container.querySelector<HTMLElement>(`button[data-value="${value}"]`);
 const triviaOption = (i: number) => mounted!.container.querySelectorAll<HTMLElement>('[data-testid="matcher-trivia"] .tubu-mg-option')[i] ?? null;
+
+/** Số ván "Chơi game xanh" của tuần trên máy (khối Nhiệm vụ tuần đọc đúng bộ đếm này). */
+const weekRuns = () => weekRunCount(readRunCounts(window.localStorage), new Date());
+/** QueryClient có sẵn trạng thái mini game đã tải: khối Nhiệm vụ tuần theo dõi truy vấn này để đọc lại bộ đếm. */
+function clientWithArcade() {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
+  client.setQueryData(WEEKLY_RUN_REFRESH_KEY, { runs: [] });
+  return client;
+}
+const arcadeInvalidated = (client: QueryClient) => client.getQueryState(WEEKLY_RUN_REFRESH_KEY)?.isInvalidated === true;
 
 async function playTo(values: [string, string, string]) {
   await waitFor(() => expect(buttonByText(matcherCopy('intro.start'))?.getAttribute('aria-busy')).not.toBe('true'));
@@ -237,6 +249,61 @@ describe('Chọn Chuẩn Xanh (web)', () => {
     click(buttonByText(matcherCopy('error.retry')));
     await waitFor(() => expect(q('matcher-result')).not.toBeNull());
     expect(mocks.post.mock.calls[1]![1].answers).toEqual(mocks.post.mock.calls[0]![1].answers);
+    expect(weekRuns()).toBe(1);
+  });
+
+  describe('Nhiệm vụ tuần "Chơi game xanh"', () => {
+    it('thành viên: máy chủ ra bộ thì tính đúng một ván và làm mới trạng thái mini game; chọn lại từ đầu là ván thứ hai', async () => {
+      mocks.post.mockResolvedValue(RESULT);
+      const client = clientWithArcade();
+      mounted = render(<MatcherFlow />, client);
+      expect(weekRuns()).toBe(0);
+      await playTo(['kitchen', 'machine', 'large']);
+      await waitFor(() => expect(q('matcher-result')).not.toBeNull());
+      expect(weekRuns()).toBe(1);
+      expect(arcadeInvalidated(client)).toBe(true);
+      expect(window.localStorage.getItem(WEEKLY_ECO_STORAGE_KEY)).not.toBeNull();
+      click(q('matcher-again'));
+      await flush();
+      await playTo(['laundry', 'family', 'small']);
+      await waitFor(() => expect(mocks.post).toHaveBeenCalledTimes(2));
+      await waitFor(() => expect(weekRuns()).toBe(2));
+    });
+
+    it('khách: không tính, không làm mới; bộ chờ hiện lại sau đăng nhập cũng không tính', async () => {
+      mocks.phase = 'guest';
+      mocks.post.mockResolvedValue(RESULT);
+      const client = clientWithArcade();
+      mounted = render(<MatcherFlow />, client);
+      await playTo(['kitchen', 'machine', 'large']);
+      await waitFor(() => expect(q('matcher-result')).not.toBeNull());
+      expect(weekRuns()).toBe(0);
+      expect(arcadeInvalidated(client)).toBe(false);
+      click(buttonByText(matcherCopy('result.addAll')));
+      await waitFor(() => expect(mocks.push).toHaveBeenCalledTimes(1));
+      mounted.unmount();
+      mocks.phase = 'authenticated';
+      mounted = render(<MatcherFlow />, client);
+      await waitFor(() => expect(q('matcher-result')).not.toBeNull());
+      expect(q('matcher-result')?.textContent).toContain(gameWebCopy('matcher.result.pending'));
+      expect(weekRuns()).toBe(0);
+      expect(arcadeInvalidated(client)).toBe(false);
+    });
+
+    it('bộ rỗng (nhóm tạm hết hàng) hay lỗi khi ra bộ: không tính', async () => {
+      mocks.post.mockRejectedValueOnce(Object.assign(new Error('bad'), { status: 400, code: 'ANSWERS_INVALID' })).mockResolvedValueOnce({ ...RESULT, items: [], total: 0 });
+      mounted = render(<MatcherFlow />);
+      await playTo(['kitchen', 'machine', 'large']);
+      await waitFor(() => expect(mocks.post).toHaveBeenCalledTimes(1));
+      await flush();
+      expect(weekRuns()).toBe(0);
+      mounted.unmount();
+      mounted = render(<MatcherFlow />);
+      await playTo(['kitchen', 'machine', 'large']);
+      await waitFor(() => expect(mocks.post).toHaveBeenCalledTimes(2));
+      await flush();
+      expect(weekRuns()).toBe(0);
+    });
   });
 });
 

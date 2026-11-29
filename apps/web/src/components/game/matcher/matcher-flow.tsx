@@ -2,10 +2,11 @@
 
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ChevronLeft } from 'lucide-react';
 import { MATCHER_ENTRIES, type MatcherEntry } from '@tubutree/shared-types';
 import { gameCopy } from '@tubutree/app-core/game-mini/copy';
+import { WEEKLY_RUN_REFRESH_KEY, countsMatcherForWeeklyRun } from '@tubutree/app-core/game-weekly-eco';
 import { miniDeviceId } from '@tubutree/app-core/game-mini/api';
 import {
   MATCHER_FLOW,
@@ -38,6 +39,7 @@ import { useAuthPhase } from '@/lib/auth-phase';
 import { coreHttp } from '@/lib/core-http';
 import { MatcherResultView } from './matcher-result';
 import { takePendingMatcher } from './matcher-pending';
+import { recordRunOnDevice } from '../weekly-eco-storage';
 import '../mini/mini-game.css';
 import './matcher.css';
 
@@ -209,6 +211,7 @@ function Steps({
  */
 export default function MatcherFlow() {
   const phase = useAuthPhase();
+  const qc = useQueryClient();
   const contentQ = useQuery(matcherContentQuery(coreHttp));
   const [view, setView] = useState<View>({ kind: 'intro' });
   const [state, setState] = useState<MatcherState>(matcherStart);
@@ -248,6 +251,12 @@ export default function MatcherFlow() {
     try {
       const deviceId = phase === 'authenticated' ? miniDeviceId(webStorage(), randomBytes) : undefined;
       const result = await postMatcherResult(coreHttp, { answers, ...(deviceId ? { deviceId } : {}) });
+      // Máy chủ đã ra bộ: tính một ván "Chơi game xanh" (dù màn đã đóng), ghi TRƯỚC khi làm mới truy vấn khối Nhiệm vụ tuần theo dõi. Bộ chờ hiện lại
+      // sau đăng nhập không qua đây nên không tính lần nữa.
+      if (countsMatcherForWeeklyRun(result, phase === 'authenticated')) {
+        recordRunOnDevice();
+        void qc.invalidateQueries({ queryKey: WEEKLY_RUN_REFRESH_KEY });
+      }
       trackWebEvent('matcher_completed', { outcomeId: result.outcomeId, fallback: result.fallback, seconds: matcherSeconds(Date.now() - startedAt.current) });
       setView({ kind: 'result', result, pending: false });
     } catch (err) {

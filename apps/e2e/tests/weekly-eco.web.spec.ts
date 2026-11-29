@@ -2,6 +2,8 @@ import { vnDayKey, vnWeekStartKey } from '../../../packages/app-core/src/game-we
 import { WEEKLY_CARE_STORAGE_KEY, WEEKLY_ECO_STORAGE_KEY } from '../../../packages/app-core/src/game-weekly-eco';
 import { expect, test, type MockApi } from './support/mock-api';
 import { mockExternalPoints } from './support/external-points-mocks';
+import { mockMiniGames } from './support/game-mini-mocks';
+import { mockMatcherOn, playMatcher } from './support/matcher-mocks';
 
 /**
  * Web khách: Nhiệm vụ tuần ở Vườn Xanh (/vuon-xanh, tab Chăm vườn), cùng số đo với Mini App (weekly-eco.miniapp.spec.ts).
@@ -122,6 +124,32 @@ test.describe('Nhiệm vụ tuần (web)', () => {
     await page.getByTestId('weekly-eco-scan').click();
     // `next dev` dịch trang /quet-ma (có bộ quét mã) ở lần đầu nên chậm hơn mặc định 5 giây.
     await expect(page).toHaveURL(/\/quet-ma/, { timeout: 45_000 });
+  });
+
+  test('xong Chọn Chuẩn Xanh rồi lùi về: ô Chơi game xanh lên 1/3 ngay, không tải lại trang; ván của tuần ghi trên máy', async ({ page, api }, testInfo) => {
+    mockGarden(api);
+    mockMiniGames(api);
+    mockMatcherOn(api);
+    await page.setViewportSize({ width: 375, height: 812 });
+    await page.goto('/vuon-xanh');
+    await expect(page.getByTestId('weekly-eco-play')).toContainText('0/3', { timeout: 30_000 });
+    await page.evaluate(() => ((window as unknown as { __sameDoc: boolean }).__sameDoc = true));
+
+    await page.getByRole('tab', { name: 'Sảnh Game' }).click();
+    // `next dev` dịch trang Chọn Chuẩn Xanh ở lần đầu nên chậm hơn mặc định 5 giây.
+    await page.getByTestId('mini-play-row-matcher').getByRole('link').click({ timeout: 30_000 });
+    await expect(page).toHaveURL(/\/vuon-xanh\/chon-chuan-xanh/, { timeout: 45_000 });
+    await playMatcher(page, ['kitchen', 'machine', 'large']);
+    expect(api.callsTo('POST', '/game/matcher/result')).toHaveLength(1);
+
+    await page.goBack();
+    await expect(page).toHaveURL(/\/vuon-xanh(\?|$)/);
+    await page.getByRole('tab', { name: 'Chăm vườn' }).click();
+    await expect(page.getByTestId('weekly-eco-play')).toContainText('1/3', { timeout: 15_000 });
+    expect(await page.evaluate(() => (window as unknown as { __sameDoc?: boolean }).__sameDoc === true), 'không tải lại trang').toBe(true);
+    const stored = await page.evaluate((key) => window.localStorage.getItem(key), WEEKLY_ECO_STORAGE_KEY);
+    expect(JSON.parse(stored ?? '{}')).toEqual({ [vnDayKey(new Date())]: 1 });
+    await page.getByTestId('weekly-eco').screenshot({ path: testInfo.outputPath('weekly-eco-web-after-matcher-375.png') });
   });
 
   test('xong cả ba: khối co về một dòng với huy hiệu Xanh Tuần, không còn ô nào', async ({ page, api }, testInfo) => {

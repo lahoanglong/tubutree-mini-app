@@ -1,3 +1,5 @@
+import { expect, type Page } from '@playwright/test';
+import { matcherCopy } from '../../../../packages/app-core/src/game-mini/matcher-copy';
 import type { MockApi } from './mock-api';
 
 /**
@@ -58,4 +60,19 @@ export function mockMatcherOn(api: MockApi, result: unknown = MATCHER_RESULT) {
   api.get('/game/matcher', MATCHER_CONTENT);
   api.post('/game/matcher/result', () => result);
   api.allowUnmocked('POST /events');
+}
+
+/** Đi trọn 5 bước bằng chạm (3 câu nhu cầu, 2 câu đố) tới khi bộ gợi ý hiện; cùng testid ở web và Mini App. */
+export async function playMatcher(page: Page, values: [string, string, string]) {
+  const root = page.getByTestId('matcher');
+  await root.getByRole('button', { name: matcherCopy('intro.start') }).click({ timeout: 15_000 });
+  await root.locator(`button[data-value="${values[0]}"]`).click();
+  await page.getByTestId('matcher-trivia').locator('.tubu-mg-option').first().click();
+  await root.getByRole('button', { name: matcherCopy('next') }).click();
+  await root.locator(`button[data-value="${values[1]}"]`).click();
+  await page.getByTestId('matcher-trivia').locator('.tubu-mg-option').nth(1).click();
+  await root.getByRole('button', { name: matcherCopy('next') }).click();
+  await expect(page.getByTestId('matcher-question-3')).toBeVisible();
+  await root.locator(`button[data-value="${values[2]}"]`).click();
+  await expect(page.getByTestId('matcher-result')).toBeVisible({ timeout: 15_000 });
 }
