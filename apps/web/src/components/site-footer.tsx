@@ -10,6 +10,7 @@ import { isWebRouteReady } from '@/lib/route-map';
 import { FooterProgramLinks } from '@/components/footer-program-links';
 import { guestCopy } from '@/lib/guest-checkout/copy';
 import { REFILL_LANDING_PATH, refillLandingCopy } from '@tubutree/app-core/refill/refill-landing';
+import { CHANNELS_PATH, channelsCopy } from '@tubutree/app-core/channels/official-channels';
 
 const LINK =
   'inline-flex min-h-11 min-w-11 items-center gap-2 text-sm font-medium text-forest-700 transition-colors hover:text-forest-800 hover:underline';
@@ -24,7 +25,8 @@ const GRID_CONTACT = `${GRID_BASE} text-forest-700`;
 /** Khách đặt không đăng nhập mất đường dẫn theo dõi: chỉ chữ, không icon (chân trang nằm trong HTML mọi trang, kể cả trang chủ). */
 const LOOKUP_LABEL = guestCopy('lookupTitle');
 
-type DiscoverLink = { to: string; label: string; external?: boolean };
+/** `webOnly`: trang chỉ có trên web (không có dòng trong route-map vì Mini không có màn tương ứng), luôn hiện. */
+type DiscoverLink = { to: string; label: string; external?: boolean; webOnly?: boolean };
 
 /** Lối vào chức năng ở chân trang máy tính: các chương trình trước đây không có link nào ngoài thanh đáy điện thoại. Route chưa làm xong thì ẩn. */
 const DISCOVER_LINKS: DiscoverLink[] = [
@@ -42,11 +44,12 @@ const DISCOVER_LINKS: DiscoverLink[] = [
   { to: '/cau-chuyen', label: 'Câu chuyện thương hiệu' },
   { to: 'https://blog.tubutree.com', label: 'Blog', external: true },
   { to: '/gioi-thieu', label: 'Về Tubu Tree' },
+  { to: CHANNELS_PATH, label: channelsCopy('title'), webOnly: true },
 ];
 
 /** Cột "Khám phá" chiếm hai rãnh lưới và chia hai cột con, để mười hai lối vào chỉ cao sáu hàng thay vì một cột dài. */
 function LinkColumn({ title, links }: { title: string; links: DiscoverLink[] }) {
-  const ready = links.filter((l) => l.external || isWebRouteReady(l.to));
+  const ready = links.filter((l) => l.external || l.webOnly || isWebRouteReady(l.to));
   if (ready.length === 0) return null;
   return (
     <nav aria-label={title} className="lg:col-span-2">
@@ -213,6 +216,11 @@ export default async function SiteFooter() {
             </Link>
           </li>
         )}
+        <li className="min-w-0">
+          <Link href={CHANNELS_PATH} className={GRID_LINK}>
+            {channelsCopy('title')}
+          </Link>
+        </li>
         <li className="min-w-0">
           <a href="https://blog.tubutree.com" target="_blank" rel="noopener noreferrer" className={GRID_LINK}>
             <span>Blog</span>
