@@ -27,7 +27,6 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { ErrorState } from '@/components/ui/error-state';
 import { PageHeader } from '@/components/ui/page-header';
 import { SegmentedTabs, useTabParam } from '@/components/ui/segmented-tabs';
-import { ArcadeHub } from '@/components/game/arcade-hub';
 import { CommunityGoal } from '@/components/game/community-goal';
 import { EcoImpact } from '@/components/game/eco-impact';
 import { FriendGifts } from '@/components/game/friend-gifts';
@@ -67,6 +66,12 @@ import { SoundToggle } from '@/components/game/sound-toggle';
 
 // Chỉ vẽ khi có "Chơi hôm nay": chunk riêng để trang không nặng thêm khi cờ game mini hay cờ sổ tắt.
 const AlbumLine = dynamic(() => import('@/components/game-album/album-line').then((m) => m.AlbumLine), { ssr: false });
+// Sảnh Game nằm ở tab không mở sẵn (và dưới cổng đăng nhập với khách): chunk riêng khoảng 15 KB gzip, để tab Chăm vườn không chờ tải và dịch mã các game.
+// Máy chủ không bao giờ vẽ sảnh (chỉ vẽ sau hydrate hoặc sau khi biết đã đăng nhập). Khung chờ cao bằng khoảng hai hàng thẻ để khối dưới không nhảy nhiều.
+const ArcadeHub = dynamic(() => import('@/components/game/arcade-hub').then((m) => m.ArcadeHub), {
+  ssr: false,
+  loading: () => <Skeleton height={560} rounded="rounded-card" />,
+});
 
 const TITLE = 'Vườn Xanh';
 const WASTE_PATH = '/doi-rac';
@@ -489,7 +494,7 @@ export default function GamePage() {
   const hydrated = useHydrated();
   const guestMini = useMiniToday(false, phase === 'guest' && hydrated);
   return (
-    <main className={`${PAGE_WIDE} py-6 pb-24 max-md:pt-0`}>
+    <main className={`${PAGE_WIDE} py-6 max-md:pt-0`}>
       <PageHeader title={TITLE} backHref="/" actions={<SoundToggle />} />
       <div className="mt-4">
         {phase === 'loading' && <AuthLoading />}

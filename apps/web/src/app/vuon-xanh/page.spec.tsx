@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { act } from 'react';
 import { QueryClient } from '@tanstack/react-query';
-import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest';
 import { byText, click, flush, render, type Rendered } from '@/test-utils/dom';
 import { headingProblems, smallTouchTargets, unnamedControls } from '@/test-utils/a11y';
 
@@ -59,6 +59,9 @@ vi.mock('@/lib/core-http', () => ({
 }));
 
 import GamePage from './garden-page';
+
+// Sảnh Game là chunk tách riêng (`next/dynamic`): nạp sẵn mô-đun để `mount()` không phải chờ lần biên dịch đầu của nó trên máy CI chậm.
+beforeAll(() => import('@/components/game/arcade-hub'));
 
 const todayIso = () => new Date().toISOString();
 const PROFILE = (over: Record<string, unknown> = {}) => ({

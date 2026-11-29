@@ -1737,6 +1737,14 @@
   flex-direction: column;
   gap: var(--space-stack-sm);
 }
+/* Từ md khung 4:3 phủ cả cột (khoảng 540×400px) dù webcam máy tính ít khi dùng để quét: giữ cỡ như điện thoại lớn, canh giữa thẻ. */
+@media (min-width: 768px) {
+  .tubu-scanner {
+    width: 100%;
+    max-width: 26rem;
+    margin-inline: auto;
+  }
+}
 .tubu-scanner__frame {
   position: relative;
   overflow: hidden;

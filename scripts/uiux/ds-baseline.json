@@ -122,7 +122,7 @@
   "apps/web/src/app/cong-dong/su-kien/page.tsx": 1,
   "apps/web/src/app/ctv/ctv-page.tsx": 13,
   "apps/web/src/app/ctv/gian-hang/page.tsx": 3,
-  "apps/web/src/app/gio-hang/cart-page.tsx": 76,
+  "apps/web/src/app/gio-hang/cart-page.tsx": 74,
   "apps/web/src/app/gio-hang/empty-cart.tsx": 2,
   "apps/web/src/app/gio-vang/flash-slots-view.tsx": 2,
   "apps/web/src/app/gioi-thieu/about-view.tsx": 37,

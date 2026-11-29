@@ -76,12 +76,12 @@ export function MissionsCard({
           return (
             <div key={m.code} className={`py-3 ${idx > 0 ? 'border-t border-stone-200' : ''}`}>
               <div className="flex items-center justify-between gap-2">
-                <span className={`inline-flex items-center gap-1 text-sm ${m.claimed ? 'text-stone-600' : 'font-semibold text-stone-900'}`}>
+                <span className={`inline-flex items-center gap-1 text-sm tabular-nums ${m.claimed ? 'text-stone-600' : 'font-semibold text-stone-900'}`}>
                   {m.claimed && <Check className="h-4 w-4 text-forest-600" aria-hidden="true" />}
                   {m.title}
                   {m.claimed && <span className="sr-only"> (đã nhận thưởng)</span>}
                 </span>
-                {!m.pointsBlocked && <span className="whitespace-nowrap text-caption text-forest-700">+{formatNumber(m.rewardPoints)} Điểm Xanh</span>}
+                {!m.pointsBlocked && <span className="whitespace-nowrap text-caption tabular-nums text-forest-700">+{formatNumber(m.rewardPoints)} Điểm Xanh</span>}
               </div>
               {m.description && <div className="text-caption text-stone-600">{m.description}</div>}
               <div className="mt-2">

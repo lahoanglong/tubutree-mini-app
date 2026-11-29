@@ -170,7 +170,9 @@ function HubCardView({ card, loading, onPlay }: { card: HubCard; loading: boolea
  */
 export function ArcadeHub({ mini, wheel = null }: { mini: MiniTodayResponse | null; wheel?: { cost: number; anchorId: string } | null }) {
   const authed = useAuthPhase() === 'authenticated';
-  const status = useQuery({ ...gameArcadeStatusQuery(coreHttp), enabled: authed });
+  // Ở Vườn Xanh, dải Nhịp Sống Xanh và khối Nhiệm vụ tuần của tab Chăm vườn đọc cùng khoá và mount trước (sảnh là chunk tách riêng nên tới sau): 30 giây để sảnh dùng lại lần tải đó thay vì
+  // gọi lại. Ván vừa xong vẫn làm mới ngay vì `use-arcade-save` làm cũ cả khoá ['game'].
+  const status = useQuery({ ...gameArcadeStatusQuery(coreHttp), enabled: authed, staleTime: 30_000 });
   const matcher = matcherOn(useQuery({ ...matcherStatusQuery(coreHttp), enabled: mini !== null }).data);
   const badge = arcadeWindowBadge(useMinuteClock());
   const xmas = usePublicConfig().seasonalTheme === 'christmas';
