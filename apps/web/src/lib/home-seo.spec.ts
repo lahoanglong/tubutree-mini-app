@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { BROWSE_INDEX_MAX_PAGE, toE164, browseBreadcrumb, browseCanonicalPath, browseMetadata, browseNoindex, HOME_DESCRIPTION, HOME_TITLE, siteJsonLd } from './home-seo';
-import { OFFICIAL_CHANNEL_URLS } from '@tubutree/app-core/channels/official-channels';
+import { TUBU_SAME_AS_URLS } from '@tubutree/app-core/channels/official-channels';
 
 // R2-BUYERWEB-9: /san-pham?page=N và ?brand= dùng chung một tiêu đề, không có canonical. Danh mục chuyển từ "/" sang
 // /san-pham (00-ma-tran dòng 2) nên canonical, tiêu đề và noindex theo trang mới.
@@ -145,10 +145,10 @@ describe('siteJsonLd', () => {
     expect((site!.potentialAction as { target: string }).target).toBe('https://app.tubutree.com/san-pham?q={search_term_string}');
   });
 
-  it('contactPoint đổi hotline sang +84; sameAs gồm link cộng đồng đã có rồi tới kênh chính thức, không trùng', () => {
+  it('contactPoint đổi hotline sang +84; sameAs gồm link cộng đồng đã có rồi tới kênh mang tên Tubu Tree, không trùng', () => {
     const [org] = graph(siteJsonLd({ hotline: '0984 606 774', email: 'a@b.vn', community: { facebookUrl: 'https://fb.com/x', zaloGroupUrl: 'https://zalo.me/g/y' } }));
     expect(org!.contactPoint).toEqual([expect.objectContaining({ telephone: '+84984606774', email: 'a@b.vn', contactType: 'customer service' })]);
-    expect(org!.sameAs).toEqual(['https://fb.com/x', 'https://zalo.me/g/y', ...OFFICIAL_CHANNEL_URLS]);
+    expect(org!.sameAs).toEqual(['https://fb.com/x', 'https://zalo.me/g/y', ...TUBU_SAME_AS_URLS]);
   });
 
   it('hotline là chữ tự do nhiều số: bỏ telephone, vẫn giữ email', () => {
@@ -175,9 +175,15 @@ describe('siteJsonLd', () => {
     expect(org).not.toHaveProperty('address');
   });
 
+  it('link admin nhập khác kênh chính thức mỗi www hoặc / cuối thì không lặp', () => {
+    const [org] = graph(siteJsonLd({ hotline: '0984 606 774', email: 'a@b.vn', community: { facebookUrl: 'https://facebook.com/tubutree/' } }));
+    const fb = (org!.sameAs as string[]).filter((u) => /facebook\.com\/tubutree/.test(u));
+    expect(fb).toEqual(['https://facebook.com/tubutree/']);
+  });
+
   it('thiếu dữ liệu thì bỏ trường, không bịa', () => {
     const [org] = graph(siteJsonLd(undefined));
-    expect(org!.sameAs).toEqual([...OFFICIAL_CHANNEL_URLS]);
+    expect(org!.sameAs).toEqual([...TUBU_SAME_AS_URLS]);
     expect(org).not.toHaveProperty('contactPoint');
   });
 });

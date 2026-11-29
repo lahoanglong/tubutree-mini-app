@@ -3,6 +3,8 @@ import {
   CHANNELS_COPY,
   CHANNELS_COPY_MAX,
   OFFICIAL_CHANNEL_URLS,
+  TUBU_SAME_AS_URLS,
+  channelUrlKey,
   channelCompareRows,
   channelsClaimLine,
   channelsReturnLine,
@@ -67,9 +69,13 @@ describe('channelCompareRows', () => {
     expect(row(on, 'support')!.web.text).toBe('Chat thẳng với Tubu 08:00–21:00');
   });
 
-  it('đổi rác chỉ nhận ở điểm nhận thì không hứa người giao đơn thu', () => {
-    const rows = channelCompareRows({ ...PROD, waste: { enabled: true, dropoff: true, mailin: false, pickup: false } });
-    expect(row(rows, 'recycle')!.web.text).toBe('Mang vỏ chai, bao bì, pin cũ tới điểm nhận');
+  it('đổi rác không hứa người giao đơn thu mọi món (vỏ chai chỉ nhận ở kho, pin chỉ TP.HCM)', () => {
+    expect(row(channelCompareRows(PROD), 'recycle')!.web.text).toBe('Đổi bao bì, vỏ chai, pin cũ lấy Điểm Xanh');
+    expect(row(channelCompareRows(PROD), 'recycle')!.web.text).not.toMatch(/người giao/);
+  });
+
+  it('mua chung dưới 1% không bị nhân 100', () => {
+    expect(row(channelCompareRows({ ...PROD, groupBuy: { discountPct: 0.5, targetSize: 3 } }), 'groupBuy')!.web.text).toBe('Rủ 3 người, giảm 0.5%');
   });
 
   it('chương trình tắt thì bỏ dòng; không có cấu hình thì còn dòng không cần số', () => {
@@ -77,7 +83,7 @@ describe('channelCompareRows', () => {
     expect(off.map((r) => r.key)).not.toContain('recycle');
     expect(off.map((r) => r.key)).not.toContain('groupBuy');
     expect(off.map((r) => r.key)).not.toContain('subscribe');
-    expect(channelCompareRows().map((r) => r.key)).toEqual(['authentic', 'price', 'support', 'points']);
+    expect(channelCompareRows().map((r) => r.key)).toEqual(['authentic', 'price', 'support']);
   });
 
   it('số đọc từ cấu hình', () => {
@@ -98,9 +104,10 @@ describe('dòng phụ', () => {
   });
 
   it('đổi trả và quét đơn sàn', () => {
-    expect(channelsReturnLine(PROD)).toContain('trong 7 ngày');
+    expect(channelsReturnLine(PROD)).toContain('trong 7 ngày sau khi nhận');
+    expect(channelsReturnLine(PROD)).not.toMatch(/duyệt/);
     expect(channelsReturnLine()).not.toMatch(/\d/);
-    expect(channelsClaimLine(PROD)).toBe('Quét mã trên đơn Shopee, Lazada trong 60 ngày sau khi nhận để được cộng Điểm Xanh.');
+    expect(channelsClaimLine(PROD)).toBe('Quét mã trên đơn Shopee, Lazada trong 60 ngày kể từ ngày đặt để được cộng Điểm Xanh.');
     expect(channelsClaimLine({ loyalty: { ...PROD.loyalty!, marketplaceClaimEnabled: false } })).toBeNull();
   });
 });
@@ -119,5 +126,11 @@ describe('chữ và link', () => {
       expect(u).not.toMatch(/^https:\/\/s\.(shopee|lazada)\.vn/);
     }
     expect(new Set(OFFICIAL_CHANNEL_URLS).size).toBe(OFFICIAL_CHANNEL_URLS.length);
+  });
+
+  it('sameAs chỉ gồm kênh mang tên Tubu Tree; khoá so trùng bỏ giao thức, www, / cuối', () => {
+    expect(TUBU_SAME_AS_URLS.some((u) => /fuwa3e/i.test(u))).toBe(false);
+    expect(TUBU_SAME_AS_URLS.length).toBeGreaterThan(0);
+    expect(channelUrlKey('https://facebook.com/tubutree/')).toBe(channelUrlKey('https://www.facebook.com/tubutree'));
   });
 });

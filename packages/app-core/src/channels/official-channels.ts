@@ -9,10 +9,12 @@ export const CHANNELS_PATH = '/channels';
  */
 export const CHANNELS_COPY = {
   title: 'Kênh chính thức Tubu Tree',
+  /** Tiêu đề thẻ trang: khuôn của layout tự thêm " — Tubu Tree". */
+  seoTitle: 'Kênh chính thức',
   intro: 'Mua ở đâu cũng là hàng chính hãng. Mua thẳng trên tubutree.com, bạn có thêm những quyền lợi sàn không có.',
   metaDescription: 'Gian hàng Shopee, Lazada và trang mạng xã hội chính thức của Tubu Tree. So sánh quyền lợi khi mua trên sàn và mua thẳng trên tubutree.com.',
   heroTitle: 'Mua thẳng trên tubutree.com',
-  heroBody: 'Hàng gửi thẳng từ kho Tubu, Tubu chăm sóc đơn của bạn từ lúc đặt tới lúc dùng hết.',
+  heroBody: 'Tubu chăm sóc đơn của bạn từ lúc đặt tới lúc dùng hết, không qua trung gian.',
   heroWelcome: 'Khách mới: giảm {amount} cho đơn từ {min}',
   heroWelcomeFreeShip: 'Khách mới: giảm {amount} và miễn phí giao đơn đầu từ {min}',
   heroCta: 'Mua sắm ngay',
@@ -23,14 +25,14 @@ export const CHANNELS_COPY = {
   colWeb: 'tubutree.com',
   supportTitle: 'Hỗ trợ trực tiếp là thế nào',
   supportPeople: 'Bạn nói chuyện thẳng với người đóng gói đơn của bạn, không qua tổng đài trung gian.',
-  supportReturn: 'Sản phẩm lỗi, thiếu: gửi ảnh cho Tubu, Tubu duyệt đổi trả trong {days} ngày, không chờ bên thứ ba xét.',
-  supportReturnNoDays: 'Sản phẩm lỗi, thiếu: gửi ảnh cho Tubu, Tubu duyệt đổi trả trực tiếp, không chờ bên thứ ba xét.',
+  supportReturn: 'Sản phẩm lỗi, thiếu: báo Tubu kèm ảnh trong {days} ngày sau khi nhận, Tubu xét đổi trả trực tiếp, không qua bên thứ ba.',
+  supportReturnNoDays: 'Sản phẩm lỗi, thiếu: báo Tubu kèm ảnh, Tubu xét đổi trả trực tiếp, không qua bên thứ ba.',
   supportAdvice: 'Hỏi cách dùng, cách pha, chọn mùi: người hiểu sản phẩm trả lời bạn.',
   supportChat: 'Chat với Tubu',
   supportCall: 'Gọi {phone}',
   supportZalo: 'Nhắn Zalo',
   claimTitle: 'Đã mua Tubu trên sàn?',
-  claimBody: 'Quét mã trên đơn Shopee, Lazada trong {days} ngày sau khi nhận để được cộng Điểm Xanh.',
+  claimBody: 'Quét mã trên đơn Shopee, Lazada trong {days} ngày kể từ ngày đặt để được cộng Điểm Xanh.',
   claimCta: 'Quét đơn nhận điểm',
   marketplacesTitle: 'Tubu Tree trên sàn',
   marketplacesSub: 'Tiện khi bạn đang có mã giảm giá của sàn',
@@ -45,6 +47,7 @@ export type ChannelsCopyKey = keyof typeof CHANNELS_COPY;
 /** Số ký tự tối đa sau khi điền giá trị xấu nhất; null = đoạn văn tự xuống dòng. Chỉ spec đọc. */
 export const CHANNELS_COPY_MAX: Record<ChannelsCopyKey, number | null> = {
   title: 30,
+  seoTitle: 20,
   intro: null,
   metaDescription: 160,
   heroTitle: 30,
@@ -90,6 +93,8 @@ export interface OfficialChannel {
   handle: string;
   /** Link gốc, không kèm tham số tiếp thị liên kết. */
   url: string;
+  /** Mang tên Tubu Tree: chỉ những kênh này vào `sameAs` của Organization Tubu Tree (kênh Fuwa3e là thương hiệu khác). */
+  tubuBrand: boolean;
 }
 
 /**
@@ -97,23 +102,31 @@ export interface OfficialChannel {
  * tham số tiếp thị liên kết, nên ở đây dùng link gốc. Thêm, bớt gian hàng chỉ sửa ở đây.
  */
 export const OFFICIAL_MARKETPLACES: readonly OfficialChannel[] = [
-  { kind: 'shopee', name: 'Tubu Tree', handle: 'Shopee', url: 'https://shopee.vn/tubu.tree' },
-  { kind: 'shopee', name: 'Fuwa3e Official', handle: 'Shopee', url: 'https://shopee.vn/fuwa3e_official' },
-  { kind: 'lazada', name: 'Tubu Tree', handle: 'Lazada', url: 'https://www.lazada.vn/shop/tubu-tree' },
-  { kind: 'lazada', name: 'Fuwa3e Vietnam', handle: 'Lazada', url: 'https://www.lazada.vn/shop/fuwa3e-vietnam' },
+  { kind: 'shopee', name: 'Tubu Tree', handle: 'Shopee', url: 'https://shopee.vn/tubu.tree', tubuBrand: true },
+  { kind: 'shopee', name: 'Fuwa3e Official', handle: 'Shopee', url: 'https://shopee.vn/fuwa3e_official', tubuBrand: false },
+  { kind: 'lazada', name: 'Tubu Tree', handle: 'Lazada', url: 'https://www.lazada.vn/shop/tubu-tree', tubuBrand: true },
+  { kind: 'lazada', name: 'Fuwa3e Vietnam', handle: 'Lazada', url: 'https://www.lazada.vn/shop/fuwa3e-vietnam', tubuBrand: false },
 ];
 
 /** Trang mạng xã hội chính thức (cùng nguồn với `sameAs` của Organization ở trang chủ). */
 export const OFFICIAL_SOCIALS: readonly OfficialChannel[] = [
-  { kind: 'facebook', name: 'Facebook', handle: 'Tubu Tree', url: 'https://www.facebook.com/tubutree' },
-  { kind: 'tiktok', name: 'TikTok', handle: '@tubutree.com', url: 'https://www.tiktok.com/@tubutree.com' },
-  { kind: 'tiktok', name: 'TikTok', handle: '@fuwa3e.com', url: 'https://www.tiktok.com/@fuwa3e.com' },
-  { kind: 'youtube', name: 'YouTube', handle: '@tubu_tree', url: 'https://www.youtube.com/@tubu_tree' },
-  { kind: 'instagram', name: 'Instagram', handle: '@tubutree', url: 'https://www.instagram.com/tubutree' },
+  { kind: 'facebook', name: 'Facebook', handle: 'Tubu Tree', url: 'https://www.facebook.com/tubutree', tubuBrand: true },
+  { kind: 'tiktok', name: 'TikTok', handle: '@tubutree.com', url: 'https://www.tiktok.com/@tubutree.com', tubuBrand: true },
+  { kind: 'tiktok', name: 'TikTok', handle: '@fuwa3e.com', url: 'https://www.tiktok.com/@fuwa3e.com', tubuBrand: false },
+  { kind: 'youtube', name: 'YouTube', handle: '@tubu_tree', url: 'https://www.youtube.com/@tubu_tree', tubuBrand: true },
+  { kind: 'instagram', name: 'Instagram', handle: '@tubutree', url: 'https://www.instagram.com/tubutree', tubuBrand: true },
 ];
 
-/** Mọi link chính thức (sàn + mạng xã hội), cho `sameAs` của Organization. */
+/** Mọi link chính thức (sàn + mạng xã hội). */
 export const OFFICIAL_CHANNEL_URLS: readonly string[] = [...OFFICIAL_MARKETPLACES, ...OFFICIAL_SOCIALS].map((c) => c.url);
+
+/** Link mang tên Tubu Tree, cho `sameAs` của Organization Tubu Tree. */
+export const TUBU_SAME_AS_URLS: readonly string[] = [...OFFICIAL_MARKETPLACES, ...OFFICIAL_SOCIALS].filter((c) => c.tubuBrand).map((c) => c.url);
+
+/** Khoá so trùng link: bỏ giao thức, `www.`, `/` cuối, không phân biệt hoa thường. */
+export function channelUrlKey(url: string): string {
+  return url.trim().toLowerCase().replace(/^https?:\/\//, '').replace(/^www\./, '').replace(/\/+$/, '');
+}
 
 export type CompareMark = 'yes' | 'partial' | 'no';
 
@@ -137,8 +150,6 @@ export type ChannelsConfig = Pick<
 const vndText = (n: number) => `${Math.round(n).toLocaleString('vi-VN')}đ`;
 const pctText = (n: number) => `${Number.isInteger(n) ? n : Number(n.toFixed(1))}%`;
 
-/** Phân số (0,12) hay phần trăm (12) đều ra phần trăm. */
-const asPct = (n: number) => (n > 0 && n < 1 ? n * 100 : n);
 
 const NOT_AVAILABLE: CompareCell = { mark: 'no', text: 'Không có' };
 
@@ -186,17 +197,18 @@ export function channelCompareRows(cfg?: Partial<ChannelsConfig>): CompareRow[] 
       key: 'authentic',
       label: 'Hàng chính hãng',
       marketplace: { mark: 'yes', text: 'Gian hàng chính thức' },
-      web: { mark: 'yes', text: 'Gửi thẳng từ kho Tubu' },
+      web: { mark: 'yes', text: 'Tubu phân phối chính hãng' },
     },
     { key: 'price', label: 'Giá tốt', marketplace: { mark: 'yes', text: 'Có' }, web: { mark: 'yes', text: 'Có' } },
   ];
   const waste = cfg?.waste;
   if (waste?.enabled && (waste.pickup || waste.dropoff)) {
-    const how = waste.pickup ? 'Gửi vỏ chai, bao bì, pin cũ cho người giao đơn' : 'Mang vỏ chai, bao bì, pin cũ tới điểm nhận';
-    rows.push({ key: 'recycle', label: 'Đổi rác lấy quà', marketplace: NOT_AVAILABLE, web: { mark: 'yes', text: how } });
+    // Không hứa người giao đơn thu mọi món: vỏ chai, hộp sữa chỉ nhận ở kho, pin chỉ nhận ở điểm nhận hoặc lấy tận nơi TP.HCM.
+    rows.push({ key: 'recycle', label: 'Đổi rác lấy quà', marketplace: NOT_AVAILABLE, web: { mark: 'yes', text: 'Đổi bao bì, vỏ chai, pin cũ lấy Điểm Xanh' } });
   }
   rows.push(supportRow(cfg?.chat));
-  rows.push(pointsRow(cfg?.loyalty));
+  // Chưa đọc được cấu hình điểm thì bỏ dòng: không biết chương trình quét đơn sàn bật hay tắt, ghi gì cũng có thể sai.
+  if (cfg?.loyalty) rows.push(pointsRow(cfg.loyalty));
   const welcome = cfg?.newCustomer?.welcomeVoucher;
   if (welcome && welcome.amount > 0) {
     rows.push({
@@ -208,7 +220,7 @@ export function channelCompareRows(cfg?: Partial<ChannelsConfig>): CompareRow[] 
   }
   const sub = cfg?.subscribeDiscountPct;
   if (typeof sub === 'number' && sub > 0) {
-    rows.push({ key: 'subscribe', label: 'Giao định kỳ', marketplace: NOT_AVAILABLE, web: { mark: 'yes', text: `Giảm ${pctText(asPct(sub))} mỗi kỳ` } });
+    rows.push({ key: 'subscribe', label: 'Giao định kỳ', marketplace: NOT_AVAILABLE, web: { mark: 'yes', text: `Giảm ${pctText(sub < 1 ? sub * 100 : sub)} mỗi kỳ` } });
   }
   const group = cfg?.groupBuy;
   if (group && group.discountPct > 0 && group.targetSize > 1) {
@@ -216,7 +228,7 @@ export function channelCompareRows(cfg?: Partial<ChannelsConfig>): CompareRow[] 
       key: 'groupBuy',
       label: 'Mua chung',
       marketplace: NOT_AVAILABLE,
-      web: { mark: 'yes', text: `Rủ ${group.targetSize} người, giảm ${pctText(asPct(group.discountPct))}` },
+      web: { mark: 'yes', text: `Rủ ${group.targetSize} người, giảm ${pctText(group.discountPct)}` },
     });
   }
   return rows;
