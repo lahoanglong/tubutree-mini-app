@@ -81,7 +81,8 @@ for (const safe of SAFE_TOPS) {
       expect(round(sortBox.y - (tabsBox.y + 62 - 12))).toBe(0);
     });
 
-    test(`Vườn Xanh (trang con từ W42, luôn có nút lùi): thanh tab dính ngay dưới thanh lùi`, async ({ page, api }) => {
+    // w63-02: trang khám phá có thanh đáy mở thẳng (mục đầu của phiên) không có nút lùi, nên thanh tab dính sát vùng an toàn, không chừa 56px.
+    test(`Vườn Xanh mở thẳng (không nút lùi): thanh tab dính sát vùng an toàn`, async ({ page, api }) => {
       mockGame(api);
       await setSafeTop(page, safe);
       await page.goto('/game');
@@ -92,8 +93,9 @@ for (const safe of SAFE_TOPS) {
       // Tab Chăm vườn gọn từ W62 (bỏ thẻ hướng dẫn, thẻ chuỗi dài): ở vùng an toàn 0px trang chỉ cuộn được ~260px, vẫn đủ để thanh tab phải dính.
       await expect.poll(() => scroller.evaluate((el) => el.scrollTop), { timeout: 10_000 }).toBeGreaterThan(200);
       const sticky = page.locator('.sticky-below-back');
-      expect(await page.evaluate(() => document.body.classList.contains('with-back-btn'))).toBe(true);
-      await expect.poll(async () => round((await sticky.boundingBox())!.y), { timeout: 5_000 }).toBe(56 + safe);
+      expect(await page.evaluate(() => document.body.classList.contains('with-back-btn'))).toBe(false);
+      await expect(page.getByRole('button', { name: 'Quay lại' })).toHaveCount(0);
+      await expect.poll(async () => round((await sticky.boundingBox())!.y), { timeout: 5_000 }).toBe(safe);
     });
   });
 }

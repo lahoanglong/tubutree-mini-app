@@ -48,7 +48,7 @@ async function setup(page: Page, api: MockApi, vp: { width: number; height: numb
 
 async function openGarden(page: Page, api: MockApi): Promise<void> {
   await page.goto('/vuon-xanh');
-  await expect(page.getByRole('heading', { name: 'Nhiệm vụ' })).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByRole('heading', { name: 'Nhiệm vụ', exact: true })).toBeVisible({ timeout: 30_000 });
   await expect.poll(() => api.callsTo('GET', '/game/daily').length, { timeout: 10_000 }).toBeGreaterThan(0);
   await page.waitForLoadState('networkidle', { timeout: 8_000 }).catch(() => {});
   await page.waitForTimeout(600);
@@ -103,7 +103,7 @@ for (const size of SIZES) {
       await expect(page.locator('[data-testid^="daily-row-"]')).toHaveCount(0);
       await expect(page.getByRole('button', { name: /Xem nhiệm vụ một lần/ })).toHaveCount(0);
       if (phone) expect((await horizontalOverflow(page)).ok).toBe(true);
-      if (size.tag === 'web390') await shoot(page, 'web390-garden-before', page.getByRole('heading', { name: 'Nhiệm vụ' }));
+      if (size.tag === 'web390') await shoot(page, 'web390-garden-before', page.getByRole('heading', { name: 'Nhiệm vụ', exact: true }));
 
       await openProfile(page, api);
       await expect(page.getByTestId('badge-row')).toHaveCount(0);
@@ -140,13 +140,13 @@ for (const size of SIZES) {
       await expect(toggle).toHaveAttribute('aria-expanded', 'false');
       await expect(page.getByText('Đánh giá 3 sản phẩm')).toHaveCount(0);
       await expect(page.getByText('Mời 3 bạn bè')).toHaveCount(0);
-      const heading = (await page.getByRole('heading', { name: 'Nhiệm vụ' }).boundingBox())!;
+      const heading = (await page.getByRole('heading', { name: 'Nhiệm vụ', exact: true }).boundingBox())!;
       const secBox = (await section.boundingBox())!;
       const toggleBox = (await toggle.boundingBox())!;
       expect(secBox.y).toBeGreaterThanOrEqual(heading.y + heading.height - 1);
       expect(secBox.y + secBox.height).toBeLessThanOrEqual(toggleBox.y + 1);
       if (phone) expect((await horizontalOverflow(page)).ok).toBe(true);
-      await shoot(page, `${size.tag}-garden-after`, page.getByRole('heading', { name: 'Nhiệm vụ' }));
+      await shoot(page, `${size.tag}-garden-after`, page.getByRole('heading', { name: 'Nhiệm vụ', exact: true }));
 
       await toggle.click();
       await expect(page.getByRole('button', { name: 'Ẩn nhiệm vụ một lần' })).toHaveAttribute('aria-expanded', 'true');
