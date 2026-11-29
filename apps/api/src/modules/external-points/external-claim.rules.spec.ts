@@ -1,9 +1,12 @@
 import {
   evaluateClaimRules,
   evaluateReviewPhoneRetry,
+  isWeakPhoneConfirm,
   lockedUntil,
   NO_PHONE_REVIEW_REASON,
   PHONE_CONFIRM_RESULTS,
+  PHONE_CONFIRM_WEAK_DIGITS,
+  PHONE_CONFIRM_WEAK_REVIEW_REASON,
   PHONE_CONFIRMED_NOTE,
   PHONE_MISMATCH_REVIEW_REASON,
   phoneRetryableReason,
@@ -388,5 +391,86 @@ describe('W59: evaluateReviewPhoneRetry (nhập 4 số cuối từ dòng lịch 
     expect(evaluateReviewPhoneRetry(f({ lockedUntil: new Date(NOW.getTime() + 36e5) }))).toEqual({ kind: 'REJECT', code: 'LOCKED' });
     expect(evaluateReviewPhoneRetry(f({ attemptsToday: 10 }))).toEqual({ kind: 'REJECT', code: 'DAILY_ATTEMPTS' });
     expect(evaluateReviewPhoneRetry(f({ phoneConfirm: { last4: '4321', matches: true, wrongTimes: [hour(3), hour(2), hour(1)] } }))).toMatchObject({ code: 'PHONE_CONFIRM_LOCKED' });
+  });
+});
+
+describe('W66 (PO A4): nhập đúng 4 số cuối nhưng đơn chỉ so được 2 số cuối → REVIEW, không PENDING', () => {
+  const hour = (n: number) => new Date(NOW.getTime() - n * 36e5);
+  const mismatch = (pc: ClaimFacts['phoneConfirm'], over: Partial<ClaimFacts> = {}) =>
+    base({ order: { ...base().order!, phoneMatch: 'MISMATCH' }, phoneConfirm: pc, ...over });
+  const weakOk = { last4: '8326', matches: true, wrongTimes: [] as Date[], verifiedDigits: 2 };
+
+  it('ngưỡng: so được ≤ 2 số là bằng chứng yếu; 3 và 4 số không', () => {
+    expect(PHONE_CONFIRM_WEAK_DIGITS).toBe(2);
+    expect([0, 1, 2].map(isWeakPhoneConfirm)).toEqual([true, true, true]);
+    expect([3, 4].map(isWeakPhoneConfirm)).toEqual([false, false]);
+  });
+  it('2 số được so + nhập đúng: CLAIM REVIEW với lý do bằng chứng yếu, vẫn giữ điểm và đánh dấu phoneConfirmed', () => {
+    expect(evaluateClaimRules(mismatch(weakOk))).toEqual({
+      kind: 'CLAIM',
+      state: 'REVIEW',
+      reviewReason: PHONE_CONFIRM_WEAK_REVIEW_REASON,
+      points: 2_000,
+      phoneConfirmed: true,
+    });
+  });
+  it('3 hoặc 4 số được so (hoặc không khai verifiedDigits): vẫn PENDING như W46/W59', () => {
+    for (const verifiedDigits of [3, 4, undefined]) {
+      expect(evaluateClaimRules(mismatch({ ...weakOk, verifiedDigits }))).toEqual({ kind: 'CLAIM', state: 'PENDING', reviewReason: null, points: 2_000, phoneConfirmed: true });
+    }
+  });
+  it('lý do bằng chứng yếu đứng trước các lý do khác (vượt ngưỡng, nhân viên, hoàn một phần, thiếu tiền hàng)', () => {
+    const over = { order: { ...base().order!, phoneMatch: 'MISMATCH' as const, goodsValue: 3_000_000 } };
+    expect(evaluateClaimRules(mismatch(weakOk, over))).toMatchObject({ state: 'REVIEW', reviewReason: `${PHONE_CONFIRM_WEAK_REVIEW_REASON}; Giá trị đơn vượt ngưỡng tự duyệt` });
+    expect(evaluateClaimRules(mismatch(weakOk, { userIsStaff: true }))).toMatchObject({
+      state: 'REVIEW',
+      reviewReason: `${PHONE_CONFIRM_WEAK_REVIEW_REASON}; Thành viên là nhân viên Tubu Tree, cần người khác duyệt`,
+    });
+    expect(evaluateClaimRules(mismatch(weakOk, { order: { ...base().order!, phoneMatch: 'MISMATCH', goodsValue: null } }))).toMatchObject({
+      state: 'REVIEW',
+      reviewReason: `${PHONE_CONFIRM_WEAK_REVIEW_REASON}; Chưa tính được tiền hàng của đơn`,
+    });
+  });
+  it('SĐT web chưa xác minh + 2 số được so: chỉ có lý do bằng chứng yếu, không thêm lý do "chưa xác thực Zalo"', () => {
+    expect(evaluateClaimRules(mismatch(weakOk, { phoneVerified: false }))).toMatchObject({ state: 'REVIEW', reviewReason: PHONE_CONFIRM_WEAK_REVIEW_REASON, phoneConfirmed: true });
+  });
+  it('SĐT khớp mẫu che 2 số (không cần nhập 4 số): luật W66 không đụng, vẫn PENDING như W59', () => {
+    const pc = { last4: null, matches: false, wrongTimes: [] as Date[], verifiedDigits: 2 };
+    expect(evaluateClaimRules(base({ order: { ...base().order!, phoneMatch: 'MATCH', phoneVisibleDigits: 2 }, phoneConfirm: pc }))).toEqual({ kind: 'CLAIM', state: 'PENDING', reviewReason: null, points: 2_000 });
+  });
+  it('lý do bằng chứng yếu không phải lý do "chỉ vì SĐT": khách không tự thử lại để sang PENDING', () => {
+    expect(phoneRetryableReason(PHONE_CONFIRM_WEAK_REVIEW_REASON)).toBe(false);
+    expect(phoneRetryableReason(`${PHONE_MISMATCH_REVIEW_REASON}; ${PHONE_CONFIRM_WEAK_REVIEW_REASON}`)).toBe(false);
+    expect(phoneRetryableReason(`${WEB_UNVERIFIED_PHONE_REVIEW_REASON}; ${PHONE_CONFIRM_WEAK_REVIEW_REASON}`)).toBe(false);
+    expect(PHONE_CONFIRM_WEAK_REVIEW_REASON).not.toContain('; ');
+  });
+  it('khoá 3 lần sai của đơn vẫn thắng: đủ 3 lần sai trong 24 giờ thì lần đúng cũng LOCKED, không ra CLAIM REVIEW', () => {
+    expect(evaluateClaimRules(mismatch({ ...weakOk, wrongTimes: [hour(3), hour(2), hour(1)] }))).toEqual({
+      kind: 'REJECT',
+      code: 'PHONE_CONFIRM_LOCKED',
+      attemptResult: PHONE_CONFIRM_RESULTS.locked,
+      remainingAttempts: 0,
+    });
+  });
+  it('ranh giới khoá: mới sai 2 lần thì lần đúng qua (REVIEW); 3 lần sai nhưng cũ hơn 24 giờ thì mở lại (REVIEW)', () => {
+    expect(evaluateClaimRules(mismatch({ ...weakOk, wrongTimes: [hour(2), hour(1)] }))).toMatchObject({ kind: 'CLAIM', state: 'REVIEW' });
+    expect(evaluateClaimRules(mismatch({ ...weakOk, wrongTimes: [hour(27), hour(26), hour(25)] }))).toMatchObject({ kind: 'CLAIM', state: 'REVIEW' });
+    expect(evaluateClaimRules(mismatch({ ...weakOk, wrongTimes: [hour(23.9), hour(2), hour(1)] }))).toMatchObject({ kind: 'REJECT', code: 'PHONE_CONFIRM_LOCKED' });
+  });
+  it('nhập sai hoặc chưa nhập: không bao giờ tạo claim, kể cả khi đơn chỉ so được 2 số cuối', () => {
+    expect(evaluateClaimRules(mismatch({ last4: '9921', matches: false, wrongTimes: [], verifiedDigits: 2 }))).toMatchObject({ kind: 'REJECT', code: 'PHONE_CONFIRM_WRONG', remainingAttempts: 2 });
+    expect(evaluateClaimRules(mismatch({ last4: null, matches: false, wrongTimes: [], verifiedDigits: 2 }))).toMatchObject({ kind: 'REJECT', code: 'PHONE_CONFIRM_REQUIRED' });
+  });
+  it('khoá 24h của khách (5 lần) và trần lần thử/ngày đứng trước cả lần đúng', () => {
+    expect(evaluateClaimRules(mismatch(weakOk, { lockedUntil: new Date(NOW.getTime() + 36e5) }))).toEqual({ kind: 'REJECT', code: 'LOCKED' });
+    expect(evaluateClaimRules(mismatch(weakOk, { attemptsToday: 10 }))).toEqual({ kind: 'REJECT', code: 'DAILY_ATTEMPTS' });
+  });
+  it('luật khác vẫn chạy trước kết luận REVIEW: đơn đã huỷ → CLOSED, trần điểm tháng → MONTHLY_CAP', () => {
+    expect(evaluateClaimRules(mismatch(weakOk, { order: { ...base().order!, phoneMatch: 'MISMATCH', status: 'CANCELLED' } }))).toEqual({ kind: 'REJECT', code: 'CLOSED' });
+    expect(evaluateClaimRules(mismatch(weakOk, { monthPoints: 199_000 }))).toEqual({ kind: 'REJECT', code: 'MONTHLY_CAP' });
+  });
+  it('claim của chính khách (gửi lại mã đã có) không đi qua bước 4 số nên không dính luật W66', () => {
+    const own = { claim: { id: 'c1', reopenable: false, own: true, state: 'REVIEW' } };
+    expect(evaluateClaimRules(mismatch(weakOk, own))).toEqual({ kind: 'OWN_CLAIM', claimId: 'c1', state: 'REVIEW' });
   });
 });

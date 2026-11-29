@@ -1,4 +1,12 @@
-import { orderPhoneMatch, parseOrderPhoneForMatch, phoneMatchesOrderMask, recipientLast4MatchesOrder, visibleDigits, type OrderPhoneMatch } from './order-phone-match';
+import {
+  orderPhoneMatch,
+  parseOrderPhoneForMatch,
+  phoneMatchesOrderMask,
+  recipientLast4MatchesOrder,
+  recipientLast4VerifiedDigits,
+  visibleDigits,
+  type OrderPhoneMatch,
+} from './order-phone-match';
 
 const USER = '0981234526';
 
@@ -137,5 +145,32 @@ describe('recipientLast4MatchesOrder: 4 số cuối SĐT người nhận (W46)',
   ];
   it.each(rows)('%j + %s → %s (%s)', (order, last4, ok) => {
     expect(recipientLast4MatchesOrder(last4, order)).toBe(ok);
+  });
+});
+
+describe('recipientLast4VerifiedDigits: bao nhiêu số trong 4 số cuối thật sự được so với đơn (W66)', () => {
+  const mask = (phoneMask: string | null, phone: string | null = null) => ({ phone, phoneMask });
+  it.each([
+    ['số đầy đủ (Lazada, TikTok có số)', mask(null, '0987654321'), 4],
+    ['mẫu che chỉ có đuôi 2 số (Shopee 0*26)', mask('0*26'), 2],
+    ['mẫu che chỉ có đuôi 2 số, nhiều dấu * (******26)', mask('******26'), 2],
+    ['mẫu che chỉ có đuôi 3 số (TikTok ******526)', mask('******526'), 3],
+    ['mẫu che chỉ có đuôi 4 số', mask('******4526'), 4],
+    ['mẫu vị trí 098*****11: chỉ 2 số nằm trong 4 vị trí cuối', mask('098*****11'), 2],
+    ['mẫu vị trí 0981234*26: 3 số nằm trong 4 vị trí cuối', mask('0981234*26'), 3],
+    ['mẫu vị trí lộ đủ 4 số cuối (098123**** không có đuôi → không so được)', mask('098123****'), 0],
+    ['mẫu vị trí lộ đủ 4 số cuối (09812*4526)', mask('09812*4526'), 4],
+    ['không có SĐT nào', mask(null), 0],
+    ['che hết', mask('**********'), 0],
+    ['đuôi 1 số: dưới ngưỡng so', mask('*********6'), 0],
+  ])('%s → %i', (_label, order, expected) => {
+    expect(recipientLast4VerifiedDigits(order)).toBe(expected);
+  });
+  it('số đầy đủ (phone) thắng mẫu che (phoneMask) như recipientLast4MatchesOrder', () => {
+    expect(recipientLast4VerifiedDigits({ phone: '0987654321', phoneMask: '0*26' })).toBe(4);
+  });
+  it('chỉ khi so được ít nhất 1 số thì mới có thể khớp: 0 số → recipientLast4MatchesOrder luôn false', () => {
+    expect(recipientLast4VerifiedDigits(mask(null))).toBe(0);
+    expect(recipientLast4MatchesOrder('1234', mask(null))).toBe(false);
   });
 });
