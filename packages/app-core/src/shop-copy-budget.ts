@@ -279,8 +279,8 @@ export const SHOP_COPY_MAX: Record<string, number | null> = {
   'coupon.outOfQuota': 16,
   'coupon.expired': 16,
   'coupon.used': 16,
-  // 24 = "99 mã · giảm đến 999,9tr": couponHintShort luôn làm tròn xuống k/tr nên số tiền tối đa 7 ký tự (coupon-use.spec quét nhiều số lẻ).
-  'coupon.hintShort': 24,
+  // 27 = "99 mã · giảm đến 9.999.999đ": số tiền chính xác như ở thanh toán; một mã giảm tới 10 triệu không có thật (coupon-use.spec quét các số).
+  'coupon.hintShort': 27,
   'coupon.hintShortPlain': 15,
   'coupon.savedToast': null,
   'coupon.loginToSave': null,
@@ -984,6 +984,7 @@ export const SHOP_COPY_MAX: Record<string, number | null> = {
   'groupBuy.linkCopied': 32,
   'settings.notifyGarden': 20,
   'settings.notifySocial': 20,
+  'settings.snow': 20,
   'daily.today': 10,
   'daily.progress': 7,
   'daily.mission.DAILY_QUIZ': 32,

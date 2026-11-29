@@ -14,6 +14,7 @@ import { ErrorReporter } from '@/components/error-reporter';
 import { EntrySourceCapture } from '@/components/entry-source-capture';
 import { ScreenTracker } from '@/components/analytics/screen-tracker';
 import { PdpNavSkeleton } from '@/components/skeletons/pdp-nav-skeleton';
+import { RouteSlot } from '@/components/route-slot';
 import { SkipLink } from '@/components/skip-link';
 import { MD_DOWN, useMediaQuery } from '@/lib/use-media-query';
 import { MINI_APP_BAR_ATTR } from '@/lib/mini-app-attr';
@@ -77,7 +78,11 @@ export function LayoutShell({ vitals, footer, children }: { vitals: ReactNode; f
           <MiniAppAutoOpenGate />
         </div>
       </HideOnPortals>
-      {children}
+      {/* Khối bọc cao ít nhất phần khung nhìn còn lại dưới thanh đầu: chân trang luôn bắt đầu ở mép dưới màn đầu, nên khi nội dung thay khung chờ
+          (dài ra hay ngắn lại) chân trang chỉ dịch ngoài tầm nhìn, không gây CLS. <main> bên trong giữ nguyên bố cục. Đích của liên kết bỏ qua tự nhận tabindex khi được kích hoạt (SkipLink). */}
+      <div id="main-content" className="flex-1 min-h-[calc(100svh_-_var(--header-h))] outline-none">
+        <RouteSlot>{children}</RouteSlot>
+      </div>
       <HideOnPortals>{footer}</HideOnPortals>
       <HideOnPortals>
         <BottomNav />

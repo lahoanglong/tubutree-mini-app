@@ -39,12 +39,8 @@ export function ProductImageFallback({ brand, compact = false }: { brand: string
       style={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}
     >
       <svg viewBox="0 0 100 100" width="100%" height="100%" preserveAspectRatio="xMidYMid meet" fill="none" style={{ display: 'block' }}>
-        <g transform="translate(46 -14) rotate(24) scale(1.6)" fill="var(--forest-200)" opacity="0.55">
-          <path d={FALLBACK_LEAF} />
-        </g>
-        <g transform="translate(60 108) rotate(204) scale(1.3)" fill="var(--forest-200)" opacity="0.4">
-          <path d={FALLBACK_LEAF} />
-        </g>
+        <path transform="translate(46 -14) rotate(24) scale(1.6)" fill="var(--forest-200)" opacity="0.55" d={FALLBACK_LEAF} />
+        <path transform="translate(60 108) rotate(204) scale(1.3)" fill="var(--forest-200)" opacity="0.4" d={FALLBACK_LEAF} />
         <circle cx="50" cy={compact ? 50 : 44} r="19" fill="var(--color-bg-surface)" stroke="var(--forest-300)" strokeWidth="1.4" />
         <text
           x="50"

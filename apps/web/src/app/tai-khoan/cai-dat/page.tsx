@@ -7,6 +7,8 @@ import { ChevronRight } from 'lucide-react';
 import { fetchNotifyPrefs, saveNotifyPrefs, type NotifyPrefs } from '@tubutree/app-core/api/account';
 import { orderZaloConsentView, saveOrderZaloChoice } from '@tubutree/app-core/order-zalo';
 import { fillCopy } from '@tubutree/app-core/shop-copy';
+import { normalizeSeasonalTheme } from '@tubutree/app-core/seasonal/seasonal-theme';
+import { readSnowOff, writeSnowOff } from '@tubutree/app-core/seasonal/snow-pref';
 import { ORDER_ZALO_KEY, useOrderZaloStatus } from '@/components/checkout/order-zalo';
 import { LogoutAllSection } from '@/components/account/logout-all-section';
 import { AccountDeletionSection } from '@/components/account/account-deletion-section';
@@ -20,6 +22,8 @@ import { useAuthPhase } from '@/lib/auth-phase';
 import { coreHttp } from '@/lib/core-http';
 import { ui } from '@/lib/guest-ui';
 import { platformBridge } from '@/lib/platform-bridge';
+import { browserStorage } from '@/lib/recently-viewed';
+import { usePublicConfig } from '@/lib/use-public-config';
 import { PAGE_NARROW } from '@/lib/page-frame';
 import { usePressLock } from '@/lib/use-press-lock';
 import { useRovingGroup } from '@/lib/use-roving-group';
@@ -34,6 +38,27 @@ const FONT_OPTIONS: { scale: FontScale; label: string; glyph: string }[] = [
 ];
 
 /** Cài đặt (cùng nội dung với `settings.tsx` của Mini App): thông báo lưu trên server, cỡ chữ, liên kết hồ sơ/địa chỉ, đăng xuất, xoá tài khoản. */
+/**
+ * Mùa Noel: tắt/bật tuyết ở đây thay vì phải về thẻ cây thông ở Trang chủ (cùng khoá với nút ❄️ ở đó). Thành phần riêng nằm trong phần đã đăng nhập:
+ * khách và lúc đang khôi phục phiên trang không gọi API nào, kể cả cấu hình công khai. Đọc kho sau mount: HTML máy chủ không có kho.
+ */
+function SnowSwitch() {
+  const xmas = normalizeSeasonalTheme(usePublicConfig().seasonalTheme) === 'christmas';
+  const [snowOn, setSnowOn] = useState(true);
+  useEffect(() => setSnowOn(!readSnowOff(browserStorage())), []);
+  if (!xmas) return null;
+  const toggle = () => {
+    const next = !snowOn;
+    setSnowOn(next);
+    writeSnowOff(browserStorage(), !next);
+  };
+  return (
+    <div className="mt-2">
+      <SwitchRow label={fillCopy('settings.snow')} on={snowOn} onToggle={toggle} last />
+    </div>
+  );
+}
+
 export default function SettingsPage() {
   const fontGroup = useRovingGroup();
   const { logout } = useAuth();
@@ -203,6 +228,7 @@ export default function SettingsPage() {
             );
           })}
         </div>
+        <SnowSwitch />
       </Section>
 
       <Section title="Tài khoản">

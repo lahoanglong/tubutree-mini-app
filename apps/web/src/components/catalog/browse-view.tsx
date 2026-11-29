@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import Link from 'next/link';
+import dynamic from 'next/dynamic';
 import { useRouter } from 'next/navigation';
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { ChevronRight, MessageCircle, Search, X } from 'lucide-react';
@@ -50,14 +51,21 @@ import { ActiveFilters } from './active-filters';
 import { RefillLandingLink, type RefillEntryLink } from '@/components/refill/refill-landing-link';
 import { BrowseHub } from './browse-hub';
 import { CategoryChipRow } from './category-chip-row';
-import { FilterSheet } from './filter-sheet';
 import { FilterSidebar } from './filter-sidebar';
 import { ListHeading } from './list-heading';
 import { RecentlyViewedRail } from './recently-viewed-rail';
 import { SuggestedRail } from './suggested-rail';
-import { SuggestList } from './suggest-list';
 import { loadErrorText } from '@/lib/error-text';
 import { announcePdpNavigation } from '@/components/skeletons/pdp-nav-event';
+
+// Sheet lọc và danh sách gợi ý chỉ hiện sau khi khách chạm: tách khỏi JS tải lần đầu của /san-pham. Hai chunk được nạp ngay khi mã trang chạy trên trình
+// duyệt (trước cả hydrate), để chạm "Lọc" hay ô tìm (vào từ ô tìm của Trang chủ, `?focus=search`) lần đầu không phải chờ thêm một lượt mạng.
+const FilterSheet = dynamic(() => import('./filter-sheet').then((m) => m.FilterSheet), { ssr: false });
+const SuggestList = dynamic(() => import('./suggest-list').then((m) => m.SuggestList), { ssr: false });
+if (typeof window !== 'undefined') {
+  void import('./filter-sheet');
+  void import('./suggest-list');
+}
 
 
 /** Danh sách đã tải phía server cho đúng URL ban đầu: hiện ngay (và cho crawler) rồi React Query tiếp quản. */

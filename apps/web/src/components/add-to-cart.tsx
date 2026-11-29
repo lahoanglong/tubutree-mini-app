@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
 import { BackAwareLink } from '@/components/back-aware-link';
 import { ShoppingCart } from 'lucide-react';
@@ -95,6 +95,7 @@ export default function AddToCart({
   pdpSlug,
   productId,
   initialConfig,
+  beforeActions = null,
 }: {
   slug: string;
   productName?: string;
@@ -108,6 +109,11 @@ export default function AddToCart({
   productId?: string;
   /** Cấu hình công khai máy chủ đã đọc: cờ `catalog.unit_price_enabled` có ngay trong HTML nên dòng giá theo đơn vị của chip không chèn sau khi tải. */
   initialConfig?: PublicConfig;
+  /**
+   * Khối nằm sau Số lượng và trước hai nút Thêm vào giỏ / Mua ngay của máy tính (trang sản phẩm: dải Mua lẻ | Định kỳ), để khách chọn cách mua rồi
+   * mới bấm mua như ở điện thoại. Điện thoại không đổi: khối vẫn ngay sau Số lượng, hai nút ở thanh dính đáy.
+   */
+  beforeActions?: ReactNode;
 }) {
   const router = useRouter();
   const qc = useQueryClient();
@@ -452,11 +458,14 @@ export default function AddToCart({
 
   if (blockedReason) {
     return (
-      <div className={`mt-4 tubu-pdp-order-6 ${phoneBand}`}>
-        <button type="button" disabled className={`${ui.btnPrimary} w-full`}>
-          Tạm thời chưa mua được
-        </button>
-      </div>
+      <>
+        <div className={`mt-4 tubu-pdp-order-6 ${phoneBand}`}>
+          <button type="button" disabled className={`${ui.btnPrimary} w-full`}>
+            Tạm thời chưa mua được
+          </button>
+        </div>
+        {beforeActions}
+      </>
     );
   }
 
@@ -533,14 +542,9 @@ export default function AddToCart({
         </p>
       )}
 
-      <div data-section="pdp-quantity" className={`mt-4 flex items-center gap-3 tubu-pdp-order-6 max-md:justify-between md:flex-wrap ${phoneBand}`}>
+      <div data-section="pdp-quantity" className={`mt-4 flex items-center gap-3 tubu-pdp-order-6 max-md:justify-between ${phoneBand}`}>
         <span className="text-sm font-semibold text-stone-900 md:hidden">Số lượng</span>
         <QuantitySelector value={qty} max={maxQty} onChange={setQty} />
-        {/* Từ md: nút thêm giỏ ngay cạnh số lượng; cột thông tin hẹp (~344px ở 768) không đủ chỗ cho "Thêm vào giỏ · giá" nên nút xuống hàng riêng thay vì gãy chữ.
-            Dưới md hai nút nằm ở thanh dính đáy (bên dưới). */}
-        <button type="button" data-testid="pdp-add-to-cart" onClick={(e) => { addSource.current = e.currentTarget; onAdd(); }} disabled={cannotBuy} aria-busy={addBusy} aria-disabled={busy || undefined} className={`${ui.btnSecondary} hidden flex-1 whitespace-nowrap tabular-nums md:inline-flex`}>
-          {addLabel}
-        </button>
       </div>
       {/* Mua quá giới hạn Giờ vàng mỗi khách (máy chủ tính cả dòng giá thường) hoặc giỏ đã có sẵn phân loại này (Mua ngay thanh toán cả dòng): nói trước ở đây, các nút đã ghi đúng số đó. Chỉ đẩy phần bên dưới, không dịch ô Số lượng. */}
       <div
@@ -552,6 +556,23 @@ export default function AddToCart({
           <p className={`text-sm text-[var(--color-text-secondary)] md:pt-2 ${phoneCaption} ${phoneBandPad} max-md:pb-3`}>{overLimitText}</p>
         )}
       </div>
+      {beforeActions}
+      {/* Từ md: hai nút mua nằm sau Số lượng và khối chọn cách mua, mỗi nút một hàng (cột thông tin ~344px ở 768 không đủ cho "Thêm vào giỏ · giá"
+          cạnh nút khác mà không gãy chữ). Dưới md hai nút nằm ở thanh dính đáy (bên dưới). */}
+      <button
+        type="button"
+        data-testid="pdp-add-to-cart"
+        onClick={(e) => {
+          addSource.current = e.currentTarget;
+          onAdd();
+        }}
+        disabled={cannotBuy}
+        aria-busy={addBusy}
+        aria-disabled={busy || undefined}
+        className={`${ui.btnSecondary} mt-4 hidden w-full whitespace-nowrap tabular-nums md:inline-flex`}
+      >
+        {addLabel}
+      </button>
       {showRestock ? (
         <RestockButton
           control={restock}

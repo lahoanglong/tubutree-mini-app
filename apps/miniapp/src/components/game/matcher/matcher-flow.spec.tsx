@@ -3,6 +3,7 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { gameCopy } from '@tubutree/app-core/game-mini/copy';
+import { MATCHER_CONTENT_KEY } from '@tubutree/app-core/game-mini/matcher';
 import { matcherCopy } from '@tubutree/app-core/game-mini/matcher-copy';
 import { WEEKLY_RUN_REFRESH_KEY, readRunCounts, weekRunCount } from '@tubutree/app-core/game-weekly-eco';
 
@@ -162,6 +163,17 @@ describe('MatcherFlow (Mini App)', () => {
     await screen.findByTestId('matcher-trivia');
     fireEvent.click(screen.getByTestId('matcher-back'));
     expect(value('kitchen')).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  it.each([
+    [4, true],
+    [0, false],
+  ])('lượt có %i Giọt nước: làm mới số giọt của Vườn Xanh (hồ sơ game) = %s, không tải lại bộ câu hỏi', async (water, refreshed) => {
+    client.setQueryData(['game', 'profile'], { waterDrops: 3 });
+    mocks.post.mockResolvedValue({ ...RESULT, water });
+    await play();
+    expect(client.getQueryState(['game', 'profile'])?.isInvalidated).toBe(refreshed);
+    expect(client.getQueryState(MATCHER_CONTENT_KEY)?.isInvalidated).toBe(false);
   });
 
   describe('Nhiệm vụ tuần "Chơi game xanh"', () => {

@@ -180,19 +180,13 @@ describe('ArcadeHub: Sảnh Game gom mọi game', () => {
     expect(mocks.play).toHaveBeenCalledWith('pop');
   });
 
-  it('Chọn Chuẩn Xanh khi cờ bật; Vòng quay cuộn tới khối vòng quay cùng tab', async () => {
+  it('Chọn Chuẩn Xanh khi cờ bật; không có thẻ Vòng quay (khối vòng quay nằm ngay dưới sảnh)', async () => {
     mocks.matcher.mockResolvedValue({ enabled: true });
-    const anchor = document.createElement('div');
-    anchor.id = 'game-wheel';
-    anchor.scrollIntoView = vi.fn();
-    document.body.appendChild(anchor);
-    renderHub({ mini: TODAY, wheel: { cost: 10_000, anchorId: 'game-wheel' } });
+    renderHub({ mini: TODAY });
     fireEvent.click(await screen.findByRole('button', { name: 'Mở Chọn Chuẩn Xanh' }));
     expect(mocks.navigate).toHaveBeenCalledWith('/game/matcher?from=play_today');
-    expect(within(screen.getByTestId('hub-card-wheel')).getByText('10.000 Điểm Xanh mỗi lượt')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Quay Vòng Quay May Mắn' }));
-    expect(anchor.scrollIntoView).toHaveBeenCalled();
-    anchor.remove();
+    expect(screen.queryByTestId('hub-card-wheel')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Quay Vòng Quay May Mắn' })).toBeNull();
   });
 
   it('không có game mini thì không hỏi cờ Chọn Chuẩn Xanh và không có dòng Sổ tay', () => {

@@ -53,6 +53,18 @@ const promo = (c: HTMLElement) => c.querySelector<HTMLElement>('[role="switch"][
 const garden = (c: HTMLElement) => c.querySelector<HTMLElement>('[role="switch"][aria-label="Nhắc Vườn Xanh"]')!;
 const radios = (c: HTMLElement) => Array.from(c.querySelectorAll<HTMLElement>('[role="radiogroup"][aria-label="Cỡ chữ"] [role="radio"]'));
 
+// Chỉ lần tải tuỳ chọn thông báo đầu tiên lỗi: công tắc tuyết (thành phần con) có thể gọi cấu hình công khai trước.
+const failPrefsOnce = () => {
+  let failed = false;
+  mocks.get.mockImplementation(async (path: string) => {
+    if (path === '/me/notifications/prefs' && !failed) {
+      failed = true;
+      throw new Error('x');
+    }
+    return { notifyPromo: true, notifyGarden: true };
+  });
+};
+
 beforeEach(() => {
   mocks.auth.user = { id: 'u1', fullName: 'Lan' };
   mocks.auth.status = 'authenticated';
@@ -162,7 +174,7 @@ describe('/tai-khoan/cai-dat: thông báo lưu trên server', () => {
   });
 
   it('tải tuỳ chọn lỗi: báo lỗi, công tắc vẫn khoá, "Thử lại" tải lại', async () => {
-    mocks.get.mockRejectedValueOnce(new Error('x'));
+    failPrefsOnce();
     const { container } = await mount();
     expect(container.querySelector('[role="alert"]')?.textContent).toContain('Chưa tải được cài đặt thông báo. Thử lại sau nhé.');
     expect(promo(container).getAttribute('aria-disabled')).toBe('true');
@@ -206,6 +218,44 @@ describe('/tai-khoan/cai-dat: cỡ chữ', () => {
     const { container } = await mount();
     expect(radios(container).map((r) => r.getAttribute('aria-checked'))).toEqual(['true', 'false', 'false']);
     expect(document.documentElement.style.fontSize).toBe('93.75%');
+  });
+});
+
+describe('/tai-khoan/cai-dat: tuyết mùa Noel', () => {
+  const snow = (c: HTMLElement) => c.querySelector<HTMLElement>('[role="switch"][aria-label="Tuyết rơi mùa Noel"]');
+  const withSeason = (theme: string) =>
+    mocks.get.mockImplementation(async (path: string) => (path === '/config/public' ? { freeshipThreshold: 199_000, seasonalTheme: theme } : { notifyPromo: true, notifyGarden: true }));
+  afterEach(() => localStorage.removeItem('tubu_snow_off'));
+
+  it('mùa Noel: công tắc trong nhóm Hiển thị, bật sẵn; tắt thì nhớ cùng khoá với nút ❄️ ở Trang chủ, bật lại thì ghi "0"', async () => {
+    withSeason('christmas');
+    const { container } = await mount();
+    const sw = snow(container)!;
+    expect(sw.closest('section')!.querySelector('h2')!.textContent).toBe('Hiển thị · Cỡ chữ');
+    expect(sw.getAttribute('aria-checked')).toBe('true');
+    click(sw);
+    await flush(1);
+    expect(localStorage.getItem('tubu_snow_off')).toBe('1');
+    expect(snow(container)!.getAttribute('aria-checked')).toBe('false');
+    click(snow(container)!);
+    await flush(1);
+    expect(localStorage.getItem('tubu_snow_off')).toBe('0');
+  });
+
+  it('đã tắt tuyết từ trước: công tắc mở ra ở trạng thái tắt', async () => {
+    withSeason('christmas');
+    localStorage.setItem('tubu_snow_off', '1');
+    const { container } = await mount();
+    expect(snow(container)!.getAttribute('aria-checked')).toBe('false');
+  });
+
+  it('ngoài mùa Noel: không có công tắc tuyết', async () => {
+    withSeason('none');
+    const { container } = await mount();
+    // Cấu hình đã về rồi mới kết luận: chưa về thì công tắc cũng chưa hiện, phép kiểm sẽ đúng mà không kiểm gì.
+    expect(mocks.get.mock.calls.some(([path]) => path === '/config/public')).toBe(true);
+    await flush(4);
+    expect(snow(container)).toBeNull();
   });
 });
 
@@ -317,7 +367,7 @@ describe('/tai-khoan/cai-dat: khoá chạm đúp (Mini ↔ web)', () => {
   });
 
   it('tải tuỳ chọn lỗi: hai cú bấm "Thử lại" cùng khung hình chỉ tải lại một lần', async () => {
-    mocks.get.mockRejectedValueOnce(new Error('x'));
+    failPrefsOnce();
     const { container } = await mount();
     const before = mocks.get.mock.calls.length;
     let resolveGet: (v: object) => void = () => undefined;

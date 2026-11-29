@@ -4,6 +4,8 @@ import { QueryClient } from '@tanstack/react-query';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest';
 import { byText, click, flush, render, type Rendered } from '@/test-utils/dom';
 import { headingProblems, smallTouchTargets, unnamedControls } from '@/test-utils/a11y';
+import { playableToday } from '@tubutree/app-core/game-mini/format';
+import type { MiniTodayResponse } from '@tubutree/shared-types';
 
 type Call = { method: string; path: string; body?: unknown; headers?: Record<string, string> };
 
@@ -45,7 +47,7 @@ vi.mock('@/lib/core-http', () => ({
       }
       if (state.hang.has(path)) return new Promise(() => undefined);
       if (path === '/config/public') return state.config;
-      if (path === '/game/mini/today') throw Object.assign(new Error('GAME_DISABLED'), { status: 404 });
+      if (path === '/game/mini/today' && !(path in state.data)) throw Object.assign(new Error('GAME_DISABLED'), { status: 404 });
       if (path in state.data) return state.data[path];
       throw new Error(`chưa mock ${path}`);
     },
@@ -890,6 +892,31 @@ describe('Vườn Xanh: Sảnh Game', () => {
     expect(after(c.querySelector('[role="tablist"]')!, c.querySelector('[data-testid="garden-hero"]')!)).toBe(true);
   });
 
+  it('có game mini: sảnh chỉ dựng khi đã biết cờ Chọn Chuẩn Xanh, khung chờ giữ chỗ cả thẻ đó; cờ tắt thì sảnh đúng số thẻ còn lại', async () => {
+    const today: MiniTodayResponse = {
+      dayKey: '2026-11-28',
+      games: [{ game: 'sort', items: 10, timeLimitMs: 45_000, rewardedRoundsPerDay: 2, rewardedRoundsLeft: 2, playedToday: 0 }],
+      rewardEligible: true,
+      noRewardReason: null,
+      caps: { waterUsed: 0, waterCap: 40, pointsUsed: 0, pointsCap: 100, accountCapReached: false, pointsBudgetExhausted: false },
+      dailyQuizDoneToday: false,
+    };
+    const mini = playableToday(today).length;
+    state.data['/game/mini/today'] = today;
+    state.hang.add('/game/matcher/status');
+    const c = await mount();
+    const games = panel(c, 'Sảnh Game');
+    expect(games.querySelector('[data-testid="arcade-hub"]')).toBeNull();
+    expect(games.querySelectorAll('[data-testid="arcade-hub-skeleton"] .tubu-hub-grid > li')).toHaveLength(2 + mini + 1);
+    mounted.forEach((m) => m.unmount());
+    mounted = [];
+    state.hang.delete('/game/matcher/status');
+    state.data['/game/matcher/status'] = { enabled: false };
+    const again = panel(await mount(), 'Sảnh Game');
+    expect(again.querySelector('[data-testid="arcade-hub-skeleton"]')).toBeNull();
+    expect(again.querySelectorAll('[data-testid="arcade-hub"] .tubu-hub-grid > li')).toHaveLength(2 + mini);
+  });
+
   it('đã đăng nhập: thẻ game ghi kỷ lục và số lượt thưởng còn lại từ máy chủ, mỗi game một nút Chơi', async () => {
     const c = await mount();
     expect(getsOf('/game/arcade/status')).toHaveLength(1);
@@ -903,12 +930,11 @@ describe('Vườn Xanh: Sảnh Game', () => {
     ]);
   });
 
-  it('thẻ Vòng quay của sảnh cuộn tới khối vòng quay cùng tab', async () => {
+  it('Sảnh Game có đúng MỘT vòng quay: khối vòng quay dưới sảnh, không thẻ Vòng quay lặp lại trong lưới', async () => {
     const c = await mount();
-    const wheel = panel(c, 'Sảnh Game').querySelector<HTMLElement>('#game-wheel')!;
-    wheel.scrollIntoView = vi.fn();
-    click(c.querySelector<HTMLButtonElement>('[data-testid="hub-card-wheel"] h3 button')!);
-    expect(wheel.scrollIntoView).toHaveBeenCalledTimes(1);
+    const games = panel(c, 'Sảnh Game');
+    expect(games.querySelectorAll('#game-wheel')).toHaveLength(1);
+    expect(c.querySelector('[data-testid="hub-card-wheel"]')).toBeNull();
   });
 
   it('khách vẫn chơi thử được: sảnh nằm dưới cổng đăng nhập, không gọi API trạng thái, nút "Chơi thử"; không có thẻ Chẩn đoán tổ ấm', async () => {

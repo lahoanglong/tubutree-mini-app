@@ -23,7 +23,11 @@ import { useQueryClient } from '@tanstack/react-query';
 import { ORDER_ZALO_KEY, useOrderZaloStatus } from '../components/checkout/order-zalo';
 import { orderZaloConsentView, saveOrderZaloChoice } from '@tubutree/app-core/order-zalo';
 import { fillCopy } from '@tubutree/app-core/shop-copy';
+import { normalizeSeasonalTheme } from '@tubutree/app-core/seasonal/seasonal-theme';
+import { readSnowOff, writeSnowOff } from '@tubutree/app-core/seasonal/snow-pref';
 import { coreHttp } from '../services/core-http';
+import { usePublicConfig } from '../hooks/use-public-config';
+import { browserStorage } from '../utils/browser-storage';
 
 const SAVE_FAILED = 'Chưa lưu được cài đặt. Kiểm tra mạng rồi thử lại.';
 
@@ -58,6 +62,15 @@ export default function SettingsPage() {
   const { logout, user } = useAuthStore();
   const zalo = useOrderZaloStatus();
   const qc = useQueryClient();
+  // Mùa Noel: tắt/bật tuyết ở đây thay vì phải về thẻ cây thông ở Trang chủ (cùng khoá với nút ❄️ ở đó).
+  const xmas = normalizeSeasonalTheme(usePublicConfig().seasonalTheme) === 'christmas';
+  const [snowOn, setSnowOn] = useState(() => !readSnowOff(browserStorage()));
+  const toggleSnow = () => {
+    haptic('light');
+    const next = !snowOn;
+    setSnowOn(next);
+    writeSnowOff(browserStorage(), !next);
+  };
   const [zaloSaving, setZaloSaving] = useState(false);
   // Tài khoản khách tạm không có mật khẩu hay Zalo để đăng nhập lại, đăng xuất là mất đơn và điểm.
   const canLogout = !!user && !isGuestUser(user);
@@ -189,7 +202,7 @@ export default function SettingsPage() {
       </Section>
 
       <Section title="Hiển thị · Cỡ chữ">
-        <div role="radiogroup" aria-label="Cỡ chữ" style={{ display: 'flex', gap: 8 }}>
+        <div role="radiogroup" aria-label="Cỡ chữ" style={{ display: 'flex', gap: 8, marginBottom: xmas ? 'var(--space-stack-sm)' : 0 }}>
           {(['small', 'normal', 'large'] as const).map((s) => {
             const active = local.fontScale === s;
             return (
@@ -225,6 +238,7 @@ export default function SettingsPage() {
             );
           })}
         </div>
+        {xmas && <Toggle label={fillCopy('settings.snow')} on={snowOn} onToggle={toggleSnow} last />}
       </Section>
 
       <Section title="Tài khoản">

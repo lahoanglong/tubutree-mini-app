@@ -14,7 +14,12 @@ export interface AxeViolation {
 
 declare global {
   interface Window {
-    axe: { run(context: Document, options: object): Promise<{ violations: (Omit<AxeViolation, 'nodes'> & { nodes: { target: string[]; html: string }[] })[] }> };
+    axe: {
+      run(
+        context: Document | string,
+        options: object,
+      ): Promise<{ violations: (Omit<AxeViolation, 'nodes'> & { nodes: { target: string[]; html: string; any?: { message: string }[] }[] })[] }>;
+    };
   }
 }
 
@@ -65,4 +70,21 @@ export async function runAxeRules(page: Page, ruleIds: readonly string[]): Promi
     const result = await window.axe.run(document, { runOnly: { type: 'rule', values: ids }, resultTypes: ['violations'] });
     return result.violations.map((v) => ({ id: v.id, impact: v.impact, nodes: v.nodes.map((n) => ({ target: n.target as string[], html: n.html })) }));
   }, [...ruleIds]);
+}
+
+/**
+ * Chỉ luật `color-contrast` của axe, trong một vùng (vd. hộp thoại đang mở: `[role="dialog"]`) hoặc cả trang. Mỗi dòng là một nút chữ không đủ
+ * tương phản kèm lời giải thích của axe. Tắt chuyển động như runAxe trước khi đo (sheet đang trượt vào cho màu sai), nên gọi ở bước cuối của ca.
+ */
+export async function contrastIssues(page: Page, scope = 'body'): Promise<string[]> {
+  axeSource ??= readFileSync(require.resolve('axe-core/axe.min.js'), 'utf8');
+  await page.addStyleTag({ content: '*,*::before,*::after{transition:none!important;animation:none!important}' });
+  await page.evaluate(() =>
+    Promise.race([Promise.all(document.getAnimations().map((a) => a.finished.catch(() => undefined))), new Promise((r) => setTimeout(r, 2_000))]),
+  );
+  if (!(await page.evaluate(() => typeof window.axe !== 'undefined'))) await page.addScriptTag({ content: axeSource });
+  return page.evaluate(async (sel) => {
+    const result = await window.axe.run(sel, { runOnly: { type: 'rule', values: ['color-contrast'] }, resultTypes: ['violations'] });
+    return result.violations.flatMap((v) => v.nodes.map((n) => `${n.target.join(' ')} ${n.html.slice(0, 80)} :: ${n.any?.[0]?.message ?? ''}`));
+  }, scope);
 }

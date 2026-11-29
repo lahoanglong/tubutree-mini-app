@@ -19,6 +19,7 @@ import {
   matcherChooseTrivia,
   matcherContentQuery,
   matcherCurrent,
+  matcherGardenRefresh,
   matcherNext,
   matcherQuestionAt,
   matcherSeconds,
@@ -263,6 +264,8 @@ export default function MatcherFlow() {
         recordRunOnDevice();
         void qc.invalidateQueries({ queryKey: WEEKLY_RUN_REFRESH_KEY });
       }
+      const garden = matcherGardenRefresh(result);
+      if (garden) void qc.invalidateQueries(garden);
       trackWebEvent('matcher_completed', { outcomeId: result.outcomeId, fallback: result.fallback, seconds: matcherSeconds(Date.now() - startedAt.current) });
       setView({ kind: 'result', result, pending: false });
     } catch (err) {

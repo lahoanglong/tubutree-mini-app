@@ -464,7 +464,8 @@ export function CouponBox({
         className="tubu-press flex min-h-11 min-w-0 flex-1 items-center justify-between gap-2 text-left"
       >
         <span className="flex min-w-0 flex-1 items-center gap-2">
-          <Ticket className="h-5 w-5 flex-none text-promo-fg" aria-hidden="true" />
+          {/* `.tubu-coupon-row-icon` ẩn dưới 360px (mini.css, như Mini App): nhường chỗ cho dòng gợi ý dài nhất nằm trên một dòng cạnh nút "Áp dụng". */}
+          <Ticket className="tubu-coupon-row-icon h-5 w-5 flex-none text-promo-fg" aria-hidden="true" />
           {/* Nhãn và nội dung cùng một dòng khi đủ chỗ; máy hẹp (320px) thì nội dung xuống dòng dưới nhãn, thay vì bị cắt "…" hay vỡ ba dòng. Hai dòng vẫn gọn trong 44px. */}
           <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2">
             <span data-testid="coupon-label" className="flex-none text-sm font-medium text-[color:var(--color-text-primary)]">Mã giảm giá</span>
@@ -551,7 +552,7 @@ export function CouponBox({
             onClick={togglePanel}
             {...panelAria}
             data-testid="coupon-change"
-            className="tubu-press flex min-h-11 w-full items-center justify-between gap-2 text-left md:hidden"
+            className="tubu-press flex min-h-11 w-full items-center justify-between gap-3 text-left md:hidden"
           >
             <span className="inline-flex min-w-0 flex-1 items-center gap-2">
               <span className="grid h-9 w-9 flex-none place-items-center rounded-control bg-promo-bg">
@@ -560,7 +561,7 @@ export function CouponBox({
               <span className="flex min-w-0 flex-col text-sm font-semibold text-[color:var(--color-text-primary)]">
                 <span data-testid="coupon-label">Mã giảm giá</span>
                 <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5">
-                  <span data-testid="coupon-code" className="min-w-0 max-w-full rounded-control border border-dashed border-promo-solid bg-promo-bg px-1.5 py-0.5 text-label font-bold text-promo-fg [overflow-wrap:anywhere]">
+                  <span data-testid="coupon-code" className="min-w-0 max-w-full rounded-control border border-dashed border-promo-solid bg-promo-bg px-1 py-0.5 text-label font-bold text-promo-fg [overflow-wrap:anywhere]">
                     {currentCode}
                   </span>
                   {appliedDiscount > 0 && (

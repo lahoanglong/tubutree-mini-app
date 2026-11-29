@@ -486,7 +486,7 @@ describe('/gio-hang — chỉ MỘT nút áp mã, ở cuối hàng "Mã giảm g
     expect(c.querySelectorAll('[data-testid="cart-voucher-apply-cta"]')).toHaveLength(1);
     expect(bar(c).querySelector('[data-testid="coupon-cta"]')).toBeNull();
     expect(bar(c).textContent).not.toContain('Chọn mã');
-    expect(bar(c).querySelector('[data-testid="coupon-hint"]')!.textContent).toBe('1 mã · giảm đến 45k');
+    expect(bar(c).querySelector('[data-testid="coupon-hint"]')!.textContent).toBe('1 mã · giảm đến 45.000đ');
     expect(c.textContent).not.toContain('Bạn có mã giảm giá');
     expect(c.querySelector('[data-testid="cart-voucher-hint"]')).toBeNull();
   });

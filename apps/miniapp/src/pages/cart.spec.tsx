@@ -1095,7 +1095,7 @@ describe('CartPage: gợi ý mã dùng được ở dòng "Mã giảm giá" (ch�
       preview('BIG', { eligible: false, reason: 'Cần đơn tối thiểu 500.000đ', discount: 100_000 }),
     ]);
     renderPage();
-    expect(await screen.findByText('2 mã · giảm đến 30k')).toBeInTheDocument();
+    expect(await screen.findByText('2 mã · giảm đến 30.000đ')).toBeInTheDocument();
     expect(screen.queryByText('Chọn hoặc nhập mã')).toBeNull();
     expect(mocks.getCouponPreviews).toHaveBeenCalledTimes(1);
     expect(mocks.getCouponPreviews).toHaveBeenCalledWith({ storefrontSlug: undefined, itemIds: undefined });
@@ -2055,7 +2055,7 @@ describe('CartPage: chỉ MỘT nút áp mã, ở cuối hàng "Mã giảm giá"
     expect(screen.getAllByTestId('cart-voucher-apply-cta')).toHaveLength(1);
     expect(screen.queryByTestId('coupon-cta')).toBeNull();
     expect(screen.queryByText('Chọn mã')).toBeNull();
-    expect(screen.getByTestId('coupon-hint')).toHaveTextContent('1 mã · giảm đến 45k');
+    expect(screen.getByTestId('coupon-hint')).toHaveTextContent('1 mã · giảm đến 45.000đ');
     expect(screen.queryByText(/Bạn có mã giảm giá/)).toBeNull();
     expect(screen.getAllByRole('button', { name: /Áp dụng/ })).toHaveLength(1);
   });

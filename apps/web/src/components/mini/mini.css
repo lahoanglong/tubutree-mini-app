@@ -1301,6 +1301,9 @@
 .tubu-vhint-head { display: flex; align-items: center; gap: var(--space-inline-md); }
 .tubu-vhint-text { flex: 1 1 auto; min-width: 0; margin: 0; color: var(--color-text-secondary); font-size: var(--type-caption-size); line-height: var(--type-caption-lh); font-weight: var(--type-label-weight); overflow-wrap: anywhere; }
 .tubu-vhint-cta.zaui-btn { flex: 0 0 auto; min-width: 0; height: 44px; padding: 0 var(--space-inline-md); }
+/* Máy rất hẹp (320-359px): hàng mã ở chân dính giỏ bỏ icon vé trang trí, nhường 28px để dòng gợi ý dài nhất ("99 mã · giảm đến 1.234.567đ") nằm trên
+ * một dòng cạnh nút "Áp dụng"; hàng vẫn 44px. Cùng luật với freeship.css của Mini App. */
+@media (max-width: 359px) { .tubu-coupon-row-icon { display: none; } }
 
 /* ── Dải cam kết ở trang chi tiết (W45A, ProductTrustStrip): cùng số đo với apps/miniapp/src/css/product-trust.css. ── */
 /* Điện thoại: dải trắng riêng tràn mép (cách dải trên 8, đệm 16 như Mini App); từ md dải nằm trong cột thông tin: không đệm ngang để chữ thẳng cột, ngăn bằng đường kẻ trên. */

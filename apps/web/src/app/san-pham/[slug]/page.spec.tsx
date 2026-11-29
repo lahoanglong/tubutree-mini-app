@@ -27,7 +27,15 @@ vi.mock('@/lib/api', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/api')>()),
   getProduct: async () => api.product,
 }));
-vi.mock('@/components/add-to-cart', () => ({ default: () => <div data-testid="add-to-cart" /> }));
+// Bản giả giữ đúng chỗ của `beforeActions` trong AddToCart thật: sau chip và Số lượng, trước hai nút mua.
+vi.mock('@/components/add-to-cart', () => ({
+  default: ({ beforeActions }: { beforeActions?: import('react').ReactNode }) => (
+    <div data-testid="add-to-cart">
+      {beforeActions}
+      <div data-testid="add-to-cart-actions" />
+    </div>
+  ),
+}));
 vi.mock('@/lib/core-http', () => ({
   coreHttp: {
     get: async (path: string) => {
@@ -959,7 +967,7 @@ describe('/san-pham/[slug] — bố cục máy tính và khối mới (P8)', () 
     expect(sold2[0]!.parentElement).not.toBe(c2.querySelector('[data-testid="pdp-rating"]')!.parentElement);
   });
 
-  it('khối mua đứng ngay sau thông tin chính, trước dải chọn cách mua, Vận chuyển và chứng nhận (nút mua nằm trong 1280×800); cột thông tin không xếp lại bằng order', async () => {
+  it('khối mua đứng ngay sau thông tin chính, dải chọn cách mua nằm trong khối mua ngay trên hai nút mua, rồi Vận chuyển và chứng nhận (nút mua nằm trong 1280×800); cột thông tin không xếp lại bằng order', async () => {
     api.product = { ...PRODUCT, fulfiller: { kind: 'TUBU' }, fulfilment: 'TUBU' };
     const c = await mount();
     const after = (a: Element, b: Element) => Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
@@ -968,7 +976,8 @@ describe('/san-pham/[slug] — bố cục máy tính và khối mới (P8)', () 
     const subscribe = c.querySelector('[data-testid="pdp-buy-modes"]')!;
     expect(subscribe).not.toBeNull();
     expect(after(c.querySelector('[data-pdp-block="main"]')!, add)).toBe(true);
-    expect(after(add, subscribe)).toBe(true);
+    expect(add.contains(subscribe)).toBe(true);
+    expect(after(subscribe, add.querySelector('[data-testid="add-to-cart-actions"]')!)).toBe(true);
     expect(after(subscribe, c.querySelector('[data-pdp-block="shipping"]')!)).toBe(true);
     expect(after(add, certs)).toBe(true);
     // Khung khối phân loại là khối thường (không `contents`): chip và Số lượng ở đúng chỗ HTML, lớp order bên trong AddToCart hết tác dụng.

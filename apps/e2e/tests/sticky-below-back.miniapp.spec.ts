@@ -97,5 +97,32 @@ for (const safe of SAFE_TOPS) {
       await expect(page.getByRole('button', { name: 'Quay lại' })).toHaveCount(0);
       await expect.poll(async () => round((await sticky.boundingBox())!.y), { timeout: 5_000 }).toBe(safe);
     });
+
+    // Vườn Xanh mở từ một trang con (lối Vườn Xanh ở Điểm & Ví, trang thương hiệu): có nút lùi, nên thanh tab dính ngay dưới thanh lùi đặc (56px +
+    // vùng an toàn), không bị nó che khi cuộn. Ca này dựng lịch sử có mục trước (`idx` + 1, như sau một lần đẩy trang) rồi phát popstate: nút lùi
+    // chỉ đọc `idx`, đường `navigate()` của từng lối vào do spec của lối đó kiểm.
+    test(`Vườn Xanh có nút lùi (lịch sử có mục trước): thanh tab dính ngay dưới thanh lùi, không hở không chồng`, async ({ page, api }) => {
+      mockBrandPage(api);
+      mockGame(api);
+      await setSafeTop(page, safe);
+      await page.goto(`/brand/${BRAND_SLUG}`);
+      await expect(page.getByRole('tablist').first()).toBeVisible({ timeout: 15_000 });
+      await page.evaluate(() => {
+        const idx = ((history.state as { idx?: number } | null)?.idx ?? 0) + 1;
+        history.pushState({ usr: null, key: 'w69-push-game', idx }, '', '/game');
+        window.dispatchEvent(new PopStateEvent('popstate', { state: history.state }));
+      });
+      await expect(page).toHaveURL(/\/game$/);
+      const care = page.getByRole('tab', { name: 'Chăm vườn' });
+      await expect(care).toBeVisible({ timeout: 15_000 });
+      await expect.poll(() => page.evaluate(() => document.body.classList.contains('with-back-btn')), { timeout: 5_000 }).toBe(true);
+      await expect(page.getByRole('button', { name: 'Quay lại' })).toBeVisible();
+      const scroller = page.locator('.zaui-page', { has: care }).first();
+      await scroller.evaluate((el) => el.scrollTo(0, 5000));
+      await expect.poll(() => scroller.evaluate((el) => el.scrollTop), { timeout: 10_000 }).toBeGreaterThan(200);
+      expect(await backBarHeight(page)).toBe(56 + safe);
+      const sticky = page.locator('.sticky-below-back', { has: care });
+      await expect.poll(async () => round((await sticky.boundingBox())!.y), { timeout: 5_000 }).toBe(56 + safe);
+    });
   });
 }

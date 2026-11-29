@@ -18,6 +18,7 @@ import {
   matcherChooseTrivia,
   matcherContentQuery,
   matcherCurrent,
+  matcherGardenRefresh,
   matcherItemView,
   matcherNext,
   matcherQuestionAt,
@@ -326,6 +327,8 @@ export default function MatcherFlow() {
       const deviceId = phase === 'authenticated' ? miniDeviceId(browserStorage(), randomBytes) : undefined;
       const result = await postMatcherResult(coreHttp, { answers, ...(deviceId ? { deviceId } : {}) });
       recordMatcherRun(result);
+      const garden = matcherGardenRefresh(result);
+      if (garden) void qc.invalidateQueries(garden);
       trackEvent('matcher_completed', 'miniapp', { outcomeId: result.outcomeId, fallback: result.fallback, seconds: matcherSeconds(Date.now() - startedAt.current) });
       setView({ kind: 'result', result });
     } catch (err) {

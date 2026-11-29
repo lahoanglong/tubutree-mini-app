@@ -44,7 +44,6 @@ function useMinuteClock(): Date {
 
 function cardTestId(card: HubCard): string {
   if (card.action.kind === 'arcade') return `arcade-game-${card.id}`;
-  if (card.action.kind === 'wheel') return 'hub-card-wheel';
   return `mini-play-row-${card.id}`;
 }
 
@@ -101,11 +100,11 @@ function HubCardView({ card, loading, onPlay }: { card: HubCard; loading: boolea
 
 /**
  * Sảnh Game của Vườn Xanh: MỌI game chơi được trong một lưới hai cột thẻ có hình (hai game hành động canvas, game mini của "Chơi hôm nay",
- * Chọn Chuẩn Xanh, Vòng quay); danh sách dựng ở `buildHubCards` cho cả Mini App và web. Khách thật đã đăng nhập thấy kỷ lục và lượt thưởng
+ * Chọn Chuẩn Xanh); danh sách dựng ở `buildHubCards` cho cả Mini App và web. Vòng quay không có thẻ ở đây: khối vòng quay nằm ngay dưới sảnh. Khách thật đã đăng nhập thấy kỷ lục và lượt thưởng
  * arcade từ máy chủ; khách chơi thử, kỷ lục lưu trên máy. Giữ luôn trạng thái mở `ArcadeGameOverlay`. Thẻ mở màn game riêng đặt dấu
- * `markHubReturn` để ván xong quay về đúng Sảnh Game. `wheel`: thẻ Vòng quay cuộn tới khối vòng quay (có `anchorId`) cùng tab.
+ * `markHubReturn` để ván xong quay về đúng Sảnh Game.
  */
-export function ArcadeHub({ mini, wheel = null }: { mini: MiniTodayResponse | null; wheel?: { cost: number; anchorId: string } | null }) {
+export function ArcadeHub({ mini }: { mini: MiniTodayResponse | null }) {
   const real = useRealUser();
   const navigate = useSmartNavigate();
   const status = useQuery({ ...arcadeStatusQuery, enabled: real, staleTime: 30_000 });
@@ -121,7 +120,6 @@ export function ArcadeHub({ mini, wheel = null }: { mini: MiniTodayResponse | nu
     xmas,
     mini,
     matcher,
-    wheelCost: wheel?.cost ?? null,
   });
 
   const play = (card: HubCard) => {
@@ -136,7 +134,6 @@ export function ArcadeHub({ mini, wheel = null }: { mini: MiniTodayResponse | nu
       markHubReturn(browserSessionStore);
       navigate(`${MATCHER_MINI_PATH}?from=play_today`);
     }
-    else if (wheel) document.getElementById(wheel.anchorId)?.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
   };
 
   return (

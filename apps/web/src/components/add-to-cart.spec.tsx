@@ -227,18 +227,30 @@ describe('AddToCart — ô số lượng như Mini App', () => {
     expect(minus.getAttribute('aria-disabled')).toBe('false');
   });
 
-  it('từ md hàng Số lượng cho nút "Thêm vào giỏ · giá" xuống hàng riêng khi cột hẹp (nhãn không ngắt dòng, vẫn ≥ 44px), điện thoại không đổi', async () => {
-    const { container } = mount();
+  it('từ md: khối chọn cách mua (beforeActions) nằm sau Số lượng và TRÊN hai nút Thêm vào giỏ / Mua ngay, mỗi nút một hàng, nhãn không ngắt dòng', async () => {
+    const r = render(<AddToCart slug="dau-goi" variations={VARIATIONS} beforeActions={<div data-testid="buy-modes-probe">Mua lẻ | Định kỳ</div>} />);
+    mounted.push(r);
     await flush();
-    const row = container.querySelector<HTMLElement>('[data-section="pdp-quantity"]')!;
-    expect(row.className).toMatch(/\bmd:flex-wrap\b/);
-    expect(row.className).not.toMatch(/(^|\s)flex-wrap\b/);
-    const add = row.querySelector<HTMLButtonElement>('[data-testid="pdp-add-to-cart"]')!;
-    expect(add.className).toMatch(/\bwhitespace-nowrap\b/);
-    expect(add.className).toMatch(/\bmin-h-11\b/);
-    expect(add.className).toMatch(/\bhidden\b/);
-    expect(add.className).toMatch(/\bmd:inline-flex\b/);
+    const c = r.container;
+    const row = c.querySelector<HTMLElement>('[data-section="pdp-quantity"]')!;
+    expect(row.querySelector('[data-testid="pdp-add-to-cart"]'), 'nút thêm giỏ không còn chung hàng Số lượng').toBeNull();
+    const strip = c.querySelector<HTMLElement>('[data-testid="buy-modes-probe"]')!;
+    const add = c.querySelector<HTMLButtonElement>('[data-testid="pdp-add-to-cart"]')!;
+    const buy = c.querySelector<HTMLButtonElement>('[data-testid="pdp-buy-now"]')!;
+    const before = (x: Node, y: Node) => (x.compareDocumentPosition(y) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
+    expect(before(row, strip)).toBe(true);
+    expect(before(strip, add)).toBe(true);
+    expect(before(add, buy)).toBe(true);
+    for (const cls of ['hidden', 'md:inline-flex', 'w-full', 'whitespace-nowrap', 'min-h-11']) expect(add.className.split(/\s+/)).toContain(cls);
     expect(add.textContent).toMatch(/^Thêm vào giỏ · /);
+  });
+
+  it('gian hàng tạm nghỉ: khối chọn cách mua vẫn có, sau nút "Tạm thời chưa mua được"', () => {
+    const r = render(<AddToCart slug="dau-goi" variations={VARIATIONS} blockedReason="Tạm nghỉ" beforeActions={<div data-testid="buy-modes-probe" />} />);
+    mounted.push(r);
+    const blocked = byText(r.container, 'button', /^Tạm thời chưa mua được/)!;
+    const strip = r.container.querySelector('[data-testid="buy-modes-probe"]')!;
+    expect(blocked.compareDocumentPosition(strip) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 });
 

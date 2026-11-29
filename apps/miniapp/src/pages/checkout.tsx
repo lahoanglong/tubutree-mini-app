@@ -1024,7 +1024,7 @@ export default function CheckoutPage() {
           flex
           alignItems="center"
           justifyContent="space-between"
-          style={{ cursor: 'pointer', minHeight: 44, gap: 8 }}
+          style={{ cursor: 'pointer', minHeight: 44, gap: 'var(--space-inline-md)' }}
         >
           <Box flex alignItems="center" style={{ gap: 'var(--space-inline-sm)', minWidth: 0, flex: 1 }}>
             <Box
@@ -1052,7 +1052,7 @@ export default function CheckoutPage() {
                       background: 'var(--color-promo-bg)',
                       border: '1px dashed var(--color-promo-solid-bg)',
                       borderRadius: 'var(--radius-control)',
-                      padding: '2px 6px',
+                      padding: '2px 4px',
                       color: 'var(--color-promo-fg)',
                       fontSize: 'var(--type-label-size)',
                       fontWeight: 700,

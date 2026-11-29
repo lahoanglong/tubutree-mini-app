@@ -85,7 +85,6 @@ function PendingSaved({ state, retry }: { state: PendingSaveState; retry: () => 
 
 function cardTestId(card: HubCard): string {
   if (card.action.kind === 'arcade') return `arcade-card-${card.id}`;
-  if (card.action.kind === 'wheel') return 'hub-card-wheel';
   return `mini-play-row-${card.id}`;
 }
 
@@ -164,11 +163,11 @@ function HubCardView({ card, loading, onPlay }: { card: HubCard; loading: boolea
 
 /**
  * Sảnh Game của Vườn Xanh (bản web của Mini `ArcadeHub`, cùng props): MỌI game chơi được trong một lưới hai cột thẻ có hình (hai game hành động
- * canvas, game mini của "Chơi hôm nay", Chọn Chuẩn Xanh, Vòng quay); danh sách dựng ở `buildHubCards`. Thẻ mở trang game riêng đặt dấu
+ * canvas, game mini của "Chơi hôm nay", Chọn Chuẩn Xanh); danh sách dựng ở `buildHubCards`. Vòng quay không có thẻ ở đây: khối vòng quay nằm ngay dưới sảnh. Thẻ mở trang game riêng đặt dấu
  * `markHubReturn` để ván xong quay về đúng Sảnh Game. Đã đăng nhập: kỷ lục và số lượt thưởng lấy từ máy chủ; khách chơi thử, kỷ lục lưu trên máy (`readGuestBest`). Giữ luôn trạng thái mở
- * `ArcadeGameOverlay` và dải báo ván chơi trước khi đăng nhập. `wheel`: thẻ Vòng quay cuộn tới khối vòng quay (có `anchorId`) cùng tab.
+ * `ArcadeGameOverlay` và dải báo ván chơi trước khi đăng nhập.
  */
-export function ArcadeHub({ mini, wheel = null }: { mini: MiniTodayResponse | null; wheel?: { cost: number; anchorId: string } | null }) {
+export function ArcadeHub({ mini }: { mini: MiniTodayResponse | null }) {
   const authed = useAuthPhase() === 'authenticated';
   // Ở Vườn Xanh, dải Nhịp Sống Xanh và khối Nhiệm vụ tuần của tab Chăm vườn đọc cùng khoá và mount trước (sảnh là chunk tách riêng nên tới sau): 30 giây để sảnh dùng lại lần tải đó thay vì
   // gọi lại. Ván vừa xong vẫn làm mới ngay vì `use-arcade-save` làm cũ cả khoá ['game'].
@@ -191,14 +190,12 @@ export function ArcadeHub({ mini, wheel = null }: { mini: MiniTodayResponse | nu
     xmas,
     mini,
     matcher,
-    wheelCost: wheel?.cost ?? null,
   });
 
   const play = (card: HubCard) => {
     sfx.play('pop');
     const a = card.action;
     if (a.kind === 'arcade') setOpen(a.game);
-    else if (a.kind === 'wheel' && wheel) document.getElementById(wheel.anchorId)?.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
   };
 
   return (

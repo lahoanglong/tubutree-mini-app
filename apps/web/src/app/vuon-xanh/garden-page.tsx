@@ -1,6 +1,6 @@
 'use client';
 
-import { Suspense, useEffect, useState } from 'react';
+import { Suspense, createContext, useContext, useEffect, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import dynamic from 'next/dynamic';
 import { useRouter } from 'next/navigation';
@@ -15,6 +15,7 @@ import { checkInQuery, loyaltyQuery } from '@tubutree/app-core/queries/loyalty';
 import type { AnswerResult, HarvestSpecies } from '@tubutree/app-core/api/game';
 import { useAuthPhase } from '@/lib/auth-phase';
 import { useHydrated } from '@/lib/use-hydrated';
+import { MD_UP, useMediaQuery } from '@/lib/use-media-query';
 import { loginHref } from '@/lib/return-to';
 import { refreshSession } from '@/lib/client-api';
 import { coreHttp } from '@/lib/core-http';
@@ -60,6 +61,7 @@ import { WheelPrizeSheet } from '@/components/game/wheel-prize-sheet';
 import { PAGE_WIDE } from '@/lib/page-frame';
 import { actionErrorText, loadErrorText } from '@/lib/error-text';
 import { miniTodayQuery } from '@tubutree/app-core/game-mini/today';
+import { matcherOn, matcherStatusQuery } from '@tubutree/app-core/game-mini/matcher-status';
 import { miniEarnQuizLeft, miniPlayPath, playableToday } from '@tubutree/app-core/game-mini/format';
 import type { MiniTodayResponse } from '@tubutree/shared-types';
 import { SoundToggle } from '@/components/game/sound-toggle';
@@ -67,11 +69,54 @@ import { SoundToggle } from '@/components/game/sound-toggle';
 // Chỉ vẽ khi có "Chơi hôm nay": chunk riêng để trang không nặng thêm khi cờ game mini hay cờ sổ tắt.
 const AlbumLine = dynamic(() => import('@/components/game-album/album-line').then((m) => m.AlbumLine), { ssr: false });
 // Sảnh Game nằm ở tab không mở sẵn (và dưới cổng đăng nhập với khách): chunk riêng khoảng 15 KB gzip, để tab Chăm vườn không chờ tải và dịch mã các game.
-// Máy chủ không bao giờ vẽ sảnh (chỉ vẽ sau hydrate hoặc sau khi biết đã đăng nhập). Khung chờ cao bằng khoảng hai hàng thẻ để khối dưới không nhảy nhiều.
+// Máy chủ không bao giờ vẽ sảnh (chỉ vẽ sau hydrate hoặc sau khi biết đã đăng nhập).
 const ArcadeHub = dynamic(() => import('@/components/game/arcade-hub').then((m) => m.ArcadeHub), {
   ssr: false,
-  loading: () => <Skeleton height={560} rounded="rounded-card" />,
+  loading: () => <ArcadeHubSkeleton />,
 });
+
+/** Số thẻ sảnh sẽ có và sảnh có dòng "chơi thử" của khách không: khung chờ đọc để cao đúng bằng sảnh thật. */
+const HubShapeContext = createContext<{ cards: number; guest: boolean }>({ cards: 2, guest: false });
+
+/**
+ * Khung chờ của Sảnh Game cùng khuôn với sảnh thật (tiêu đề 44px, ô khung giờ thưởng 88px, lưới hai cột thẻ 234px ở điện thoại, 210px từ md, đo ở
+ * 375/1280px): thẻ thật thay vào không đẩy khối dưới (khung cũ cố định 560px cao hơn sảnh hai thẻ ~170px).
+ */
+function ArcadeHubSkeleton() {
+  const { cards, guest } = useContext(HubShapeContext);
+  const wide = useMediaQuery(MD_UP);
+  return (
+    <div aria-hidden="true" data-testid="arcade-hub-skeleton" className="flex flex-col gap-3">
+      <Skeleton height={44} />
+      <Skeleton height={88} rounded="rounded-card" />
+      {guest && <Skeleton height={18} width="70%" />}
+      <ul className="tubu-hub-grid">
+        {Array.from({ length: cards }, (_, i) => (
+          <li key={i}>
+            <Skeleton height={wide ? 210 : 234} rounded="rounded-card" />
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+/**
+ * Hai game hành động luôn có; game mini của "Chơi hôm nay" khi máy chủ bật game mini, thẻ Chọn Chuẩn Xanh khi thêm cờ của nó (`buildHubCards`). Cờ Chọn
+ * Chuẩn Xanh tải song song với chunk sảnh, sảnh chỉ dựng khi đã biết cờ: dựng sớm thì lưới thiếu một thẻ rồi mọc thêm một hàng, đẩy khối dưới hai lần.
+ * Lúc chờ, khung tính cả thẻ đó (cờ đang bật ở bản chạy thật).
+ */
+function ArcadeHubSlot({ mini, guest = false }: { mini: MiniTodayResponse | null; guest?: boolean }) {
+  const matcherStatus = useQuery({ ...matcherStatusQuery(coreHttp), enabled: mini !== null });
+  const waiting = mini !== null && matcherStatus.isPending;
+  const matcherCard = waiting || matcherOn(matcherStatus.data);
+  const cards = 2 + (mini ? playableToday(mini).length + (matcherCard ? 1 : 0) : 0);
+  return (
+    <HubShapeContext.Provider value={{ cards, guest }}>
+      {waiting ? <ArcadeHubSkeleton /> : <ArcadeHub mini={mini} />}
+    </HubShapeContext.Provider>
+  );
+}
 
 const TITLE = 'Vườn Xanh';
 const WASTE_PATH = '/doi-rac';
@@ -306,7 +351,7 @@ function GameBody() {
         {/* Sảnh Game: mọi game chơi được (hai game hành động, game mini, Chọn Chuẩn Xanh) và Vòng quay trong một lưới thẻ, như Mini App. */}
         <GameTabPanel tab="games" active={tab === 'games'}>
           <div className="flex flex-col gap-3">
-            <ArcadeHub mini={miniToday} wheel={{ cost: profile?.spinCostPoints ?? 10_000, anchorId: 'game-wheel' }} />
+            <ArcadeHubSlot mini={miniToday} />
             {miniToday && <AlbumLine />}
           </div>
 
@@ -502,7 +547,7 @@ export default function GamePage() {
         {phase === 'guest' && (
           <div className="flex flex-col gap-3">
             <GameLoginGate returnTo="/vuon-xanh" />
-            {hydrated && <ArcadeHub mini={guestMini} />}
+            {hydrated && <ArcadeHubSlot mini={guestMini} guest />}
           </div>
         )}
         {phase === 'authenticated' && (

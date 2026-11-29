@@ -4,6 +4,7 @@ import { claimsIn } from '../commerce/copy-claims-guard';
 import { MATCHER_COPY, MATCHER_COPY_MAX, matcherCopy, type MatcherCopyKey } from './matcher-copy';
 import { MATCHER_MINI_PATH, matcherOn } from './matcher-status';
 import {
+  MATCHER_CONTENT_KEY,
   MATCHER_FLOW_LENGTH,
   MATCHER_PENDING_TTL_MS,
   classifyMatcherError,
@@ -16,6 +17,7 @@ import {
   matcherChooseTrivia,
   matcherCurrent,
   matcherDone,
+  matcherGardenRefresh,
   matcherItemName,
   matcherItemView,
   matcherNext,
@@ -273,5 +275,16 @@ describe('Chọn Chuẩn Xanh: chữ', () => {
 
   it('Mini App chơi ngay trong app ở `/game/matcher`, không còn dòng "chơi trên tubutree.com"', () => {
     expect(MATCHER_MINI_PATH).toBe('/game/matcher');
+  });
+});
+
+describe('matcherGardenRefresh', () => {
+  it('có giọt nước: làm mới mọi truy vấn game trừ nội dung bộ câu hỏi; không giọt thì null', () => {
+    const r = matcherGardenRefresh({ water: 4 })!;
+    expect(r.queryKey).toEqual(['game']);
+    expect(r.predicate({ queryKey: ['game', 'profile'] })).toBe(true);
+    expect(r.predicate({ queryKey: ['game', 'garden'] })).toBe(true);
+    expect(r.predicate({ queryKey: MATCHER_CONTENT_KEY })).toBe(false);
+    expect(matcherGardenRefresh({ water: 0 })).toBeNull();
   });
 });

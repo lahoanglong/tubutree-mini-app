@@ -46,7 +46,7 @@ const MAX_H = 56;
 const MAX_H_WRAPPED = 84;
 // Mã 33 ký tự xuống nhiều dòng ngay trong pill nên hàng cao hơn nữa; chỉ cần không cắt chữ và không tràn.
 const MAX_H_LONG_CODE = 160;
-// Từ chữ "Thay đổi" tới số giảm: 8px của khoảng cách trong hàng cộng ít nhất 4px độ dư, để lệch phông vài px không đẩy số giảm xuống dòng.
+// Từ số giảm tới chữ "Thay đổi": hàng đặt khoảng cách cố định 12px giữa hai khối, độ dư không tuỳ vào chỗ thừa sau số giảm.
 const MIN_BREATH = 12;
 
 async function open(page: import('@playwright/test').Page, api: Parameters<typeof mockWorld>[0], state: CheckoutState, size: { width: number; height: number }): Promise<void> {

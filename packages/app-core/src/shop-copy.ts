@@ -940,6 +940,7 @@ export const SHOP_COPY: Record<string, string> = {
   // Cài đặt thông báo: hai công tắc tách từ công tắc gộp cũ. Đổi chữ ở đây thì đổi cả NOTIFY_PREFS_TEXT_VERSION (api/account.ts).
   'settings.notifyGarden': 'Nhắc Vườn Xanh',
   'settings.notifySocial': 'Tương tác bài viết',
+  'settings.snow': 'Tuyết rơi mùa Noel',
   // Nhiệm vụ hằng ngày (cờ engagement.daily_missions_enabled): phần "Hôm nay" ở đầu thẻ Nhiệm vụ của Vườn Xanh.
   'daily.today': 'Hôm nay',
   'daily.claim': 'Nhận',
