@@ -13,7 +13,8 @@ import {
 } from './external-claims-admin.controller';
 import { ExternalClaimsController, SubmitExternalClaimDto } from './external-claims.controller';
 import { displayOrderPhoneMask, ExternalClaimsAdminService } from './external-claims-admin.service';
-import { closedCreditedWhere, partialRefundWhere } from './external-points-attention';
+import { closedCreditedWhere, isWeakConfirmReview, partialRefundWhere, weakConfirmReviewWhere } from './external-points-attention';
+import { PHONE_CONFIRM_WEAK_REVIEW_REASON, PHONE_MISMATCH_REVIEW_REASON } from './external-claim.rules';
 
 const proto = ExternalClaimsAdminController.prototype as unknown as Record<string, object>;
 const perms = (handler: string): string[] =>
@@ -56,8 +57,8 @@ describe('DTO', () => {
     expect(validateSync(plainToInstance(ExternalClaimListQueryDto, { state: 'REVIEW', q: 'SPX', page: '2' }))).toHaveLength(0);
     expect(validateSync(plainToInstance(ExternalClaimListQueryDto, { state: 'PAID' })).length).toBeGreaterThan(0);
   });
-  it('lọc việc cần chú ý nhận thêm partial_refund, từ chối giá trị lạ', () => {
-    for (const attention of ['closed_credited', 'stale', 'partial_refund']) {
+  it('lọc việc cần chú ý nhận thêm partial_refund và weak_confirm (W68), từ chối giá trị lạ', () => {
+    for (const attention of ['closed_credited', 'stale', 'partial_refund', 'weak_confirm']) {
       expect(validateSync(plainToInstance(ExternalClaimListQueryDto, { attention }))).toHaveLength(0);
     }
     expect(validateSync(plainToInstance(ExternalClaimListQueryDto, { attention: 'all' })).length).toBeGreaterThan(0);
@@ -98,6 +99,28 @@ describe('ExternalClaimsAdminService.list: lọc việc cần chú ý khớp đi
     const { svc, findMany } = mk();
     await svc.list({ page: 1, limit: 20, attention: 'closed_credited' });
     expect(findMany.mock.calls[0][0].where).toEqual({ AND: [closedCreditedWhere] });
+  });
+
+  it('weak_confirm (W68) = claim đang REVIEW có câu lý do "xác nhận yếu" của luật W66, kể cả khi ghép với lý do khác', async () => {
+    const { svc, findMany, count } = mk();
+    await svc.list({ page: 1, limit: 20, attention: 'weak_confirm' });
+    expect(findMany.mock.calls[0][0].where).toEqual({ AND: [weakConfirmReviewWhere] });
+    expect(count).toHaveBeenCalledWith({ where: { AND: [weakConfirmReviewWhere] } });
+    expect(weakConfirmReviewWhere).toEqual({ state: 'REVIEW', reviewReason: { contains: PHONE_CONFIRM_WEAK_REVIEW_REASON } });
+  });
+});
+
+describe('isWeakConfirmReview: cùng điều kiện với weakConfirmReviewWhere', () => {
+  it.each([
+    ['REVIEW', PHONE_CONFIRM_WEAK_REVIEW_REASON, true],
+    ['REVIEW', `${PHONE_CONFIRM_WEAK_REVIEW_REASON}; Giá trị đơn vượt ngưỡng tự duyệt`, true],
+    ['REVIEW', PHONE_MISMATCH_REVIEW_REASON, false],
+    ['REVIEW', null, false],
+    // Đã duyệt (PENDING) hay đã huỷ thì không còn là hàng chờ của CSKH, dù lý do còn lưu.
+    ['PENDING', PHONE_CONFIRM_WEAK_REVIEW_REASON, false],
+    ['VOIDED', PHONE_CONFIRM_WEAK_REVIEW_REASON, false],
+  ] as const)('%s + %p → %p', (state, reviewReason, expected) => {
+    expect(isWeakConfirmReview({ state, reviewReason })).toBe(expected);
   });
 });
 
@@ -234,6 +257,15 @@ describe('ExternalClaimsAdminService: tín hiệu duyệt claim SCAN (W45)', () 
       kind: 'SCAN', state: 'CREDITED', reviewReason: null, externalOrder: { status: { notIn: ['CANCELLED', 'RETURNED', 'DELETED'] } },
     });
     expect(prisma.order.groupBy.mock.calls[0]![0].where).toMatchObject({ status: 'DELIVERED', type: 'RETAIL', placedForCustomer: false });
+  });
+
+  it('W68: dòng REVIEW vì xác nhận yếu có cờ weakPhoneConfirm (huy hiệu "Xác nhận yếu"); lý do khác hay đã duyệt thì không', async () => {
+    const weak = mk([mkRow({ reviewReason: PHONE_CONFIRM_WEAK_REVIEW_REASON })]);
+    expect((await weak.svc.list({ page: 1, limit: 20 })).data[0]!.weakPhoneConfirm).toBe(true);
+    const noPhone = mk([mkRow({})]);
+    expect((await noPhone.svc.list({ page: 1, limit: 20 })).data[0]!.weakPhoneConfirm).toBe(false);
+    const approved = mk([mkRow({ state: 'PENDING', reviewReason: null })]);
+    expect((await approved.svc.list({ page: 1, limit: 20 })).data[0]!.weakPhoneConfirm).toBe(false);
   });
 
   it('SCAN chưa có thành viên: không có tín hiệu thành viên, vẫn có giỏ hàng', async () => {

@@ -1,6 +1,6 @@
 import { BadRequestException } from '@nestjs/common';
 import type { ExternalClaimFunnel, ExternalClaimFunnelPeriod } from '@tubutree/shared-types';
-import { NO_PHONE_REVIEW_REASON, PHONE_MISMATCH_REVIEW_REASON } from './external-claim.rules';
+import { NO_PHONE_REVIEW_REASON, PHONE_CONFIRM_WEAK_REVIEW_REASON, PHONE_MISMATCH_REVIEW_REASON } from './external-claim.rules';
 import { ExternalClaimFunnelCache, FUNNEL_CACHE_TTL_MS, FUNNEL_PERIODS, funnelRange, isFunnelPeriod, loadExternalClaimFunnel } from './external-claims-funnel';
 
 const NOW = new Date('2026-11-27T05:00:00.000Z');
@@ -46,7 +46,7 @@ describe('loadExternalClaimFunnel', () => {
   it('ánh xạ bigint sang số và dựng đúng DTO', async () => {
     const prisma = fakePrisma({
       submissions: [{ total: 12n, scan: 7n, typed: 4n }],
-      created: [{ matched: 6n, pending_claims: 3n, pending_points: 4500n, phone_review: 1n, no_phone_review: 5n, no_phone_waiting: 2n }],
+      created: [{ matched: 6n, pending_claims: 3n, pending_points: 4500n, phone_review: 1n, no_phone_review: 5n, no_phone_waiting: 2n, weak_review: 4n, weak_waiting: 1n }],
       credited: [{ credited_claims: 4n, credited_points: 9000n, credited_users: 3n, conv_users: 2n, conv_orders: 5n, conv_gmv: 3_250_000_000n }],
       attempts: [{ unmatched: 3n, phone_rejected: 2n }],
     });
@@ -59,6 +59,7 @@ describe('loadExternalClaimFunnel', () => {
       matchedOrders: 6,
       phoneMismatch: { rejected: 2, review: 1 },
       noPhoneReview: { review: 5, waiting: 2 },
+      weakConfirm: { review: 4, waiting: 1 },
       unmatched: 3,
       pending: { claims: 3, points: 4500 },
       credited: { claims: 4, points: 9000, users: 3 },
@@ -78,6 +79,7 @@ describe('loadExternalClaimFunnel', () => {
     expect(out.submissions).toEqual({ total: 0, scan: 0, typed: 0 });
     expect(out.unmatched).toBe(0);
     expect(out.noPhoneReview).toEqual({ review: 0, waiting: 0 });
+    expect(out.weakConfirm).toEqual({ review: 0, waiting: 0 });
     expect(Number.isFinite(out.converted.rate)).toBe(true);
   });
 
@@ -105,6 +107,10 @@ describe('loadExternalClaimFunnel', () => {
     expect(values.filter((v) => v === NO_PHONE_REVIEW_REASON)).toHaveLength(3);
     expect(text).toContain('AS no_phone_review');
     expect(text).toContain("c.state = 'REVIEW' AND strpos");
+    // W68 "Xác nhận yếu": cùng cách đếm, với đúng câu lý do của luật W66 (cột, sổ sự kiện, đang chờ).
+    expect(values.filter((v) => v === PHONE_CONFIRM_WEAK_REVIEW_REASON)).toHaveLength(3);
+    expect(text).toContain('AS weak_review');
+    expect(text).toContain('AS weak_waiting');
     expect(values).toContain(new Date(NOW.getTime() - 90 * DAY_MS).toISOString());
     expect(values).toContain(NOW.toISOString());
     // GMV_ORDER_SQL là mảnh Prisma.sql lồng vào: trạng thái GMV và loại đơn thử đã dọn.

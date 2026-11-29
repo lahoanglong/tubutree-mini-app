@@ -10,6 +10,8 @@ export interface MeProfile {
   phone?: string | null;
   /** `phone` đã xác minh qua Zalo; false = SĐT liên hệ tự gõ trên Web. API cũ chưa trả thì vắng. */
   phoneVerified?: AuthUser['phoneVerified'];
+  /** Mã Zalo của tài khoản: `guest_…` là khách Mini chưa cấp quyền, `email_…` là tài khoản đăng nhập web bằng Email (không phải Zalo). API cũ chưa trả thì vắng. */
+  zaloId?: string | null;
   avatarUrl: string | null;
   dob: string | null;
   onboarded: boolean;

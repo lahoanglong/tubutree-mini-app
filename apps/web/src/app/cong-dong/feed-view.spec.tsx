@@ -39,6 +39,7 @@ vi.mock('@/components/community/post-composer', () => ({
 }));
 
 import { FeedView } from './feed-view';
+import { FEED_SUBTITLE } from './feed-shell';
 
 const POST = (id: string, author: string): FeedItem => ({
   id,
@@ -437,7 +438,7 @@ describe('/cong-dong — giao diện điện thoại như Mini App', () => {
 
   it('đã đăng nhập: không có câu phụ đề dưới tiêu đề để bài đầu lên sớm hơn (D6-05)', async () => {
     const { container } = await mount();
-    expect(container.textContent).not.toContain('Hỏi đáp cách dùng');
+    expect(container.textContent).not.toContain(FEED_SUBTITLE);
   });
 
   it('vùng đầu (nút, ô tìm, chip) nằm trên dải trắng liền khối dưới md', async () => {

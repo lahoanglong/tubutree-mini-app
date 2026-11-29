@@ -3,10 +3,10 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { getExternalClaimFunnel, type ExternalClaimFunnelPeriod } from '@/lib/admin-client';
-import { groupThousands } from '@/lib/external-claims';
+import { groupThousands, WEAK_CONFIRM_HINT, WEAK_CONFIRM_LABEL } from '@/lib/external-claims';
 import { formatDateTime } from '@/lib/format-date';
 import { formatVnd } from '@/lib/shop-client';
-import { DlRow, LoadError, chipClass } from './ui';
+import { BTN_LINK, DlRow, LoadError, chipClass } from './ui';
 
 const PERIODS: { value: ExternalClaimFunnelPeriod; label: string }[] = [
   { value: '7d', label: '7 ngày' },
@@ -22,9 +22,10 @@ export function funnelRateText(rate: number): string {
 
 /**
  * Số liệu đơn sàn → Điểm Xanh → mua lại trên Mini App hoặc web (W43), cho ADMIN, CSKH và KE_TOAN. Chỉ đơn sàn khách quét hoặc gõ mã
- * vận đơn; đơn chốt qua chat không tính. Chỉ số đếm và tổng, không có tên hay SĐT khách.
+ * vận đơn; đơn chốt qua chat không tính. Chỉ số đếm và tổng, không có tên hay SĐT khách. `onShowWeak`: mở danh sách lọc "Xác nhận yếu" (mọi
+ * yêu cầu còn chờ, không chỉ trong kỳ đang xem), nút chỉ hiện khi kỳ này còn yêu cầu đang chờ.
  */
-export function ExternalClaimsFunnelCard() {
+export function ExternalClaimsFunnelCard({ onShowWeak }: { onShowWeak?: () => void } = {}) {
   const [period, setPeriod] = useState<ExternalClaimFunnelPeriod>('30d');
   const q = useQuery({
     queryKey: ['admin-external-claims-funnel', period],
@@ -74,6 +75,18 @@ export function ExternalClaimsFunnelCard() {
                 <span data-funnel-no-phone>
                   {n(f.noPhoneReview.review)} yêu cầu phải duyệt, {n(f.noPhoneReview.waiting)} còn đang chờ
                 </span>
+              </DlRow>
+            )}
+            {f.weakConfirm && (
+              <DlRow label={`${WEAK_CONFIRM_LABEL} (${WEAK_CONFIRM_HINT})`} className="sm:col-span-2">
+                <span data-funnel-weak-confirm>
+                  {n(f.weakConfirm.review)} yêu cầu phải duyệt, {n(f.weakConfirm.waiting)} còn đang chờ
+                </span>
+                {onShowWeak && f.weakConfirm.waiting > 0 && (
+                  <button type="button" onClick={onShowWeak} className={`${BTN_LINK} ml-2`} data-funnel-weak-open>
+                    Xem các yêu cầu đang chờ
+                  </button>
+                )}
               </DlRow>
             )}
             <DlRow label="Mã chưa tìm thấy đơn">{n(f.unmatched)}</DlRow>

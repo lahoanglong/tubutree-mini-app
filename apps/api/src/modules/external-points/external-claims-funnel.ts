@@ -2,7 +2,7 @@ import { BadRequestException } from '@nestjs/common';
 import type { ExternalClaimFunnel, ExternalClaimFunnelPeriod } from '@tubutree/shared-types';
 import type { PrismaService } from '../../prisma/prisma.service';
 import { GMV_ORDER_SQL } from '../admin/admin-revenue';
-import { NO_PHONE_REVIEW_REASON, PHONE_MISMATCH_REVIEW_REASON } from './external-claim.rules';
+import { NO_PHONE_REVIEW_REASON, PHONE_CONFIRM_WEAK_REVIEW_REASON, PHONE_MISMATCH_REVIEW_REASON } from './external-claim.rules';
 
 export const FUNNEL_PERIODS = ['7d', '30d', '90d'] as const satisfies readonly ExternalClaimFunnelPeriod[];
 
@@ -40,6 +40,8 @@ interface CreatedRow {
   phone_review: Count;
   no_phone_review: Count;
   no_phone_waiting: Count;
+  weak_review: Count;
+  weak_waiting: Count;
 }
 
 interface CreditedRow {
@@ -68,6 +70,9 @@ interface AttemptRow {
  *   `reviewReason` của claim, nên chỉ đọc cột đó thì claim đã duyệt và đã cộng rơi khỏi số đếm.
  * - Chờ duyệt vì đơn không có SĐT để đối chiếu (Lazada che `***`): đọc như dòng trên, với câu `NO_PHONE_REVIEW_REASON`, tách khỏi SĐT lệch
  *   để Ops thấy đúng lượng hàng chờ thiếu SĐT. `waiting` là phần trong số đó hiện vẫn REVIEW với đúng lý do này.
+ * - Xác nhận yếu (W68): đọc như dòng trên, với câu `PHONE_CONFIRM_WEAK_REVIEW_REASON` (khách nhập đúng 4 số cuối nhưng đơn chỉ cho so ≤ 2 số). Lượt
+ *   nhập 4 số từ lịch sử ghi lý do này vào cả claim lẫn sự kiện PHONE_CONFIRMED (toState REVIEW), nên claim tạo lúc SĐT lệch có thể nằm ở cả
+ *   "SĐT lệch" lẫn nhóm này.
  * - Chưa thấy đơn: đếm theo MÃ gửi trong kỳ mà tới giờ chưa lượt nào của mã đó tìm thấy đơn (không theo lượt: khách gửi lại sau khi
  *   lượt chờ hết hạn, hay người thứ hai gửi cùng mã, không đếm thêm).
  * - Khách quay lại mua: gộp tài khoản theo `users.mergedIntoId` (một bước, như báo cáo nguồn khách). Đơn của tài khoản đã gộp vẫn tính
@@ -116,7 +121,19 @@ export async function loadExternalClaimFunnel(
              ) AS no_phone_review,
              count(*) FILTER (
                WHERE c.state = 'REVIEW' AND strpos(COALESCE(c."reviewReason", ''), ${NO_PHONE_REVIEW_REASON}) > 0
-             ) AS no_phone_waiting
+             ) AS no_phone_waiting,
+             count(*) FILTER (
+               WHERE strpos(COALESCE(c."reviewReason", ''), ${PHONE_CONFIRM_WEAK_REVIEW_REASON}) > 0
+                  OR EXISTS (
+                    SELECT 1 FROM "external_claim_events" ev
+                     WHERE ev."claimId" = c.id
+                       AND ev."toState" = 'REVIEW'
+                       AND strpos(COALESCE(ev.note, ''), ${PHONE_CONFIRM_WEAK_REVIEW_REASON}) > 0
+                  )
+             ) AS weak_review,
+             count(*) FILTER (
+               WHERE c.state = 'REVIEW' AND strpos(COALESCE(c."reviewReason", ''), ${PHONE_CONFIRM_WEAK_REVIEW_REASON}) > 0
+             ) AS weak_waiting
         FROM "external_points_claims" c
        WHERE c.kind = 'SCAN'
          AND c."createdAt" >= ${f}::timestamp
@@ -183,6 +200,7 @@ export async function loadExternalClaimFunnel(
     matchedOrders: num(c?.matched),
     phoneMismatch: { rejected: num(attempts[0]?.phone_rejected), review: num(c?.phone_review) },
     noPhoneReview: { review: num(c?.no_phone_review), waiting: num(c?.no_phone_waiting) },
+    weakConfirm: { review: num(c?.weak_review), waiting: num(c?.weak_waiting) },
     unmatched: num(attempts[0]?.unmatched),
     pending: { claims: num(c?.pending_claims), points: num(c?.pending_points) },
     credited: { claims: num(k?.credited_claims), points: num(k?.credited_points), users: creditedUsers },

@@ -3,6 +3,7 @@ import { Prisma, type ExternalClaimState } from '@prisma/client';
 import type {
   AdminExternalAttemptListResponse,
   AdminExternalAttemptOtherSubmitter,
+  AdminExternalClaimAttentionFilter,
   AdminExternalClaimDetail,
   AdminExternalClaimListResponse,
   AdminExternalClaimRow,
@@ -37,7 +38,14 @@ import { lockOrderThenClaim, reverseCreditedClaim } from './external-claim-statu
 import { evaluateClaimRules, settlePoints } from './external-claim.rules';
 import { ExternalClaimFunnelCache, loadExternalClaimFunnel } from './external-claims-funnel';
 import { advisoryUserLock, type CreatedClaim, ExternalClaimService, LOCK_COUNTED_RESULTS, rejectionOf, USER_SELECT } from './external-claim.service';
-import { closedCreditedWhere, partialRefundWhere, stalePendingWhere, UNMATCHED_RETRY_DAYS_FOR_ATTENTION } from './external-points-attention';
+import {
+  closedCreditedWhere,
+  isWeakConfirmReview,
+  partialRefundWhere,
+  stalePendingWhere,
+  UNMATCHED_RETRY_DAYS_FOR_ATTENTION,
+  weakConfirmReviewWhere,
+} from './external-points-attention';
 import { normalizeTrackingCode, pancakeCreatorRefs } from './external-order.mapper';
 import { orderPhoneMatch } from './order-phone-match';
 import { claimCodeLabel, claimPoints, maskClaimCode } from './external-points-rate';
@@ -118,8 +126,11 @@ export interface AdminClaimListQuery {
   state?: ExternalClaimState;
   /** SCAN = đơn sàn khách tự nhập mã; PHONE = đơn chat/điện thoại tự cộng theo SĐT. Bỏ trống = cả hai. */
   kind?: 'SCAN' | 'PHONE';
-  /** Lọc đúng các dòng "Cần xử lý" đang đếm: claim đã cộng mà đơn đã đóng hoặc hoàn một phần, hoặc PENDING không tới hạn. */
-  attention?: 'closed_credited' | 'stale' | 'partial_refund';
+  /**
+   * Lọc đúng các dòng "Cần xử lý" đang đếm: claim đã cộng mà đơn đã đóng hoặc hoàn một phần, hoặc PENDING không tới hạn. `weak_confirm` (W68):
+   * claim đang chờ duyệt vì xác nhận yếu.
+   */
+  attention?: AdminExternalClaimAttentionFilter;
   q?: string;
 }
 
@@ -180,6 +191,7 @@ export class ExternalClaimsAdminService {
         : null,
       itemSummary: c.kind === 'SCAN' ? itemSummary(scan?.items) : null,
       recipientNameMatch: scanMember ? recipientNameMatch(scan?.recipient, user?.name) : null,
+      weakPhoneConfirm: isWeakConfirmReview(c),
     };
   }
 
@@ -238,6 +250,7 @@ export class ExternalClaimsAdminService {
     if (q.attention === 'closed_credited') and.push(closedCreditedWhere);
     if (q.attention === 'stale') and.push(stalePendingWhere(new Date()));
     if (q.attention === 'partial_refund') and.push(partialRefundWhere);
+    if (q.attention === 'weak_confirm') and.push(weakConfirmReviewWhere);
     const where: Prisma.ExternalPointsClaimWhereInput = { ...(q.state ? { state: q.state } : {}), ...(q.kind ? { kind: q.kind } : {}), ...(and.length ? { AND: and } : {}) };
     const text = q.q?.trim();
     if (text) {

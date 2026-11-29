@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { MiniTodayResponse } from '@tubutree/shared-types';
 import type { ArcadeCompleteResult, ArcadeStatus } from '@tubutree/app-core/api/game';
 import { fillCopy } from '@tubutree/app-core/shop-copy';
+import { readRunCounts } from '@tubutree/app-core/game-weekly-eco';
 import { ApiError } from '@/lib/client-api';
 import type { ArcadeMountOptions } from '@tubutree/app-core/arcade/arcade-canvas';
 import { click, flush, render, type Rendered } from '@/test-utils/dom';
@@ -353,6 +354,19 @@ describe('ArcadeHub: gửi nốt ván khách chơi trước khi đăng nhập', 
     expect(banner.textContent).toContain('+1 Điểm Xanh');
     expect(banner.textContent).toContain('Đã dùng 2/4 lượt thưởng hôm nay');
     expect(banner.getAttribute('role')).toBe('status');
+  });
+
+  it.each([
+    ['có SĐT', { id: 'u1', phone: '0912345678', zaloId: null }, null, 1],
+    ['máy chủ báo chưa thật', { id: 'u1', phone: '0912345678', zaloId: null }, 'NOT_REAL_USER', 0],
+    ['tài khoản Email chưa có SĐT', { id: 'u1', phone: null, zaloId: 'email_3f9a' }, null, 0],
+  ] as const)('Nhiệm vụ tuần, ván chờ: %s', async (_label, me, reason, runs) => {
+    m.get.mockImplementation((path: string) => Promise.resolve(path === '/me' ? me : STATUS));
+    m.post.mockResolvedValue(SAVED({ rewarded: reason === null, reason }));
+    putPending();
+    await mountHub();
+    expect(completes()).toHaveLength(1);
+    expect(Object.values(readRunCounts(localStorage)).reduce((a, b) => a + b, 0)).toBe(runs);
   });
 
   it('làm mới game, me, loyalty sau khi gửi', async () => {

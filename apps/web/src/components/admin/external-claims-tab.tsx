@@ -48,6 +48,8 @@ import {
   type ClaimActor,
   type ExternalAttentionPart,
   groupThousands,
+  WEAK_CONFIRM_HINT,
+  WEAK_CONFIRM_LABEL,
 } from '@/lib/external-claims';
 import { configValue } from '@/lib/admin-config-forms';
 import { formatDate, formatDateTime } from '@/lib/format-date';
@@ -141,7 +143,12 @@ export function ExternalClaimsTab({ isAdmin, canAct, meId, seed }: Who & { seed?
         Không ai xử lý được yêu cầu của chính mình, và người gắn đơn hoặc đưa yêu cầu vào chờ duyệt không tự duyệt được.
         {!canAct && ' Bạn chỉ có quyền xem.'}
       </Notice>
-      <ExternalClaimsFunnelCard />
+      <ExternalClaimsFunnelCard
+        onShowWeak={() => {
+          setState('');
+          setAttention('weak_confirm');
+        }}
+      />
       {isAdmin && (
         // Đóng sẵn, dựng thẻ từ lần mở đầu: tải tab không gọi /admin/config. Đã dựng thì giữ khi đóng lại, để chữ đang sửa và kết quả lưu
         // (kể cả "Đã lưu: … Chưa lưu: …") không mất.
@@ -362,6 +369,11 @@ function ClaimRow({ claim: c, who, onOutcome }: { claim: AdminExternalClaimRow; 
           <ToneBadge tone="info">{c.channel ? `${CLAIM_SOURCE_LABEL[c.source]} · ${c.channel}` : CLAIM_SOURCE_LABEL[c.source]}</ToneBadge>
           <ToneBadge tone={CLAIM_STATE_TONE[c.state]}>{CLAIM_STATE_LABEL[c.state]}</ToneBadge>
           {creditedOnClosedOrder(c) && <ToneBadge tone="danger">Đã cộng, đơn đã đóng: cần đảo điểm</ToneBadge>}
+          {c.weakPhoneConfirm && (
+            <span data-weak-confirm title={WEAK_CONFIRM_HINT}>
+              <ToneBadge tone="warning">{WEAK_CONFIRM_LABEL}</ToneBadge>
+            </span>
+          )}
         </span>
       </div>
       <dl className="mt-1 grid grid-cols-1 gap-x-4 gap-y-0.5 text-xs text-stone-600 sm:grid-cols-2">

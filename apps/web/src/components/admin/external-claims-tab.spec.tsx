@@ -276,7 +276,7 @@ describe('ExternalClaimsTab', () => {
     const r = mount(<ExternalClaimsTab isAdmin canAct meId="ad1" />);
     await flush();
     const select = r.container.querySelector<HTMLSelectElement>('select[aria-label="Lọc việc cần chú ý"]')!;
-    expect([...select.options].map((o) => o.textContent)).toEqual(['Mọi yêu cầu', 'Đã cộng mà đơn đã đóng', 'Kẹt chờ quá lâu', 'Đã cộng, đơn hoàn một phần']);
+    expect([...select.options].map((o) => o.textContent)).toEqual(['Mọi yêu cầu', 'Đã cộng mà đơn đã đóng', 'Kẹt chờ quá lâu', 'Đã cộng, đơn hoàn một phần', 'Xác nhận yếu']);
     selectValue(select, 'closed_credited');
     await flush();
     const last = m.calls.filter((c) => c.url.includes('/admin/external-claims?')).at(-1)!;
@@ -685,6 +685,59 @@ describe('ExternalClaimsTab: phễu, cài đặt và mã QR bỏ hộp (W43)', (
       r.unmount();
       mounted = [];
     }
+  });
+
+  it('W68 "Xác nhận yếu": dòng phễu có số phải duyệt / đang chờ; nút xem mở danh sách lọc attention=weak_confirm, bỏ lọc trạng thái', async () => {
+    const m = stub({ claims: [] });
+    const r = mount(<ExternalClaimsTab isAdmin={false} canAct meId="s1" />);
+    await flush();
+    const card = r.container.querySelector('[data-external-funnel]')!;
+    expect(card.querySelector('[data-funnel-weak-confirm]')!.textContent).toBe('14 yêu cầu phải duyệt, 5 còn đang chờ');
+    expect(card.textContent).toContain('Xác nhận yếu (khách nhập đúng 4 số cuối nhưng đơn sàn chỉ hiện 2 số để so)');
+    expect(dlProblems(card)).toEqual([]);
+    click(card.querySelector<HTMLButtonElement>('[data-funnel-weak-open]'));
+    await flush();
+    const last = m.calls.filter((c) => c.url.includes('/admin/external-claims?')).at(-1)!;
+    expect(last.url).toContain('attention=weak_confirm');
+    expect(last.url).not.toContain('state=');
+    expect(r.container.querySelector<HTMLSelectElement>('select[aria-label="Lọc việc cần chú ý"]')!.value).toBe('weak_confirm');
+  });
+
+  it('W68: hết yêu cầu đang chờ thì không có nút xem; API cũ không trả weakConfirm thì không có dòng', async () => {
+    const m = mockFetch({
+      [EXTERNAL_FUNNEL_PATH]: { body: { ...EXTERNAL_FUNNEL, weakConfirm: { review: 3, waiting: 0 } } },
+      '/admin/external-claims/attempts?': { body: { data: [], meta: { page: 1, limit: 20, total: 0 } } },
+      '/admin/external-claims?': { body: { data: [], meta: { page: 1, limit: 20, total: 0 } } },
+    });
+    vi.stubGlobal('fetch', vi.fn(m.fn));
+    const r = mount(<ExternalClaimsTab isAdmin={false} canAct meId="s1" />);
+    await flush();
+    const card = r.container.querySelector('[data-external-funnel]')!;
+    expect(card.querySelector('[data-funnel-weak-confirm]')!.textContent).toBe('3 yêu cầu phải duyệt, 0 còn đang chờ');
+    expect(card.querySelector('[data-funnel-weak-open]')).toBeNull();
+    r.unmount();
+    mounted = [];
+
+    const { weakConfirm: _drop, ...old } = EXTERNAL_FUNNEL;
+    const m2 = mockFetch({
+      [EXTERNAL_FUNNEL_PATH]: { body: old },
+      '/admin/external-claims/attempts?': { body: { data: [], meta: { page: 1, limit: 20, total: 0 } } },
+      '/admin/external-claims?': { body: { data: [], meta: { page: 1, limit: 20, total: 0 } } },
+    });
+    vi.stubGlobal('fetch', vi.fn(m2.fn));
+    const r2 = mount(<ExternalClaimsTab isAdmin={false} canAct meId="s1" />);
+    await flush();
+    expect(r2.container.querySelector('[data-external-funnel] [data-funnel-no-phone]')).not.toBeNull();
+    expect(r2.container.querySelector('[data-funnel-weak-confirm]')).toBeNull();
+  });
+
+  it('W68: dòng có cờ weakPhoneConfirm hiện huy hiệu "Xác nhận yếu"; dòng khác không', async () => {
+    stub({ claims: [claim({ weakPhoneConfirm: true, reviewReason: 'Khách nhập đúng 4 số cuối nhưng đơn sàn chỉ hiện 2 số cuối để đối chiếu — chờ CSKH kiểm' }), claim({ id: 'c2' })] });
+    const r = mount(<ExternalClaimsTab isAdmin={false} canAct meId="s1" />);
+    await flush();
+    const weak = r.container.querySelector('[data-external-claim="c1"]')!;
+    expect(weak.querySelector('[data-weak-confirm]')!.textContent).toBe('Xác nhận yếu');
+    expect(r.container.querySelector('[data-external-claim="c2"] [data-weak-confirm]')).toBeNull();
   });
 
   it('phễu lỗi: câu lỗi kèm Thử lại, bấm thì tải lại', async () => {

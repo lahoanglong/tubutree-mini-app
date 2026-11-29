@@ -10,13 +10,25 @@ const mocks = vi.hoisted(() => ({
   claims: { data: [], meta: { page: 1, limit: 10, total: 0 }, searching: [] } as unknown,
   arcade: { games: { dew_catcher: { bestScore: 0, plays: 0, used: 0, cap: 3 }, refill_rush: { bestScore: 0, plays: 0, used: 0, cap: 3 } } } as unknown,
   claimCalls: 0,
+  me: null as unknown,
+  meFails: false,
 }));
+const PHONE_ME = { id: 'u1', phone: '0912345678', zaloId: null, email: null };
 vi.mock('@/lib/auth-context', () => ({ useAuth: () => ({ user: { id: 'u1' } }) }));
 vi.mock('@/lib/auth-phase', () => ({ useAuthPhase: () => 'authenticated' }));
 vi.mock('@/lib/core-http', () => ({ coreHttp: {} }));
 vi.mock('@/lib/use-public-config', () => ({ usePublicConfig: () => ({ isLoaded: mocks.cfgLoaded, isPending: !mocks.cfgLoaded, loyalty: { marketplaceClaimEnabled: mocks.scanOn } }) }));
 vi.mock('@tubutree/app-core/queries/game', () => ({
   gameArcadeStatusQuery: () => ({ queryKey: ['game', 'arcade'], queryFn: async () => ({ ...(mocks.arcade as object) }) }),
+}));
+vi.mock('@tubutree/app-core/queries/account', () => ({
+  meQuery: () => ({
+    queryKey: ['me'],
+    queryFn: async () => {
+      if (mocks.meFails) throw new Error('network');
+      return mocks.me;
+    },
+  }),
 }));
 vi.mock('@tubutree/app-core/queries/external-points', () => ({
   externalClaimsQuery: () => ({
@@ -54,6 +66,8 @@ beforeEach(() => {
   mocks.scanOn = true;
   mocks.cfgLoaded = true;
   mocks.claimCalls = 0;
+  mocks.me = PHONE_ME;
+  mocks.meFails = false;
   mocks.claims = { data: [], meta: { page: 1, limit: 10, total: 0 }, searching: [] };
   mocks.arcade = { games: { dew_catcher: { bestScore: 0, plays: 0, used: 0, cap: 3 }, refill_rush: { bestScore: 0, plays: 0, used: 0, cap: 3 } } };
 });
@@ -185,6 +199,51 @@ describe('WeeklyEcoMissions (web)', () => {
     await flush();
     expect(pill(sunday.r, 'care')!.textContent).toContain('5/5');
     expect(pill(sunday.r, 'care')!.getAttribute('data-done')).toBe('true');
+  });
+
+  it('tài khoản chỉ có Email: ô Chơi game xanh không tính ván trên máy, mời thêm SĐT bằng link tới hồ sơ; ô khác vẫn là nút', async () => {
+    mocks.me = { id: 'u1', phone: null, zaloId: 'email_3f9a0c1d2e', email: 'khach@example.com' };
+    recordWeeklyRun(window.localStorage, new Date('2026-11-24T05:00:00Z'));
+    recordWeeklyRun(window.localStorage, new Date('2026-11-24T06:00:00Z'));
+    recordWeeklyRun(window.localStorage, new Date('2026-11-24T07:00:00Z'));
+    const { r, onGo } = renderStrip();
+    await flush();
+    const play = pill(r, 'play')!;
+    expect(play.tagName).toBe('A');
+    expect(play.getAttribute('href')).toBe('/tai-khoan/ho-so');
+    expect(play.getAttribute('data-needs-phone')).toBe('true');
+    expect(play.getAttribute('data-done')).toBe('false');
+    expect(play.textContent).toContain('Chơi game xanh');
+    expect(play.textContent).toContain('Thêm SĐT');
+    expect(play.textContent).not.toContain('3/3');
+    expect(play.getAttribute('aria-label')).toBe('Chơi game xanh: cần số điện thoại để tính ván, bấm để thêm');
+    expect(head(r).textContent).toBe('Nhiệm vụ tuần0/3');
+    expect(r.container.querySelectorAll('button')).toHaveLength(2);
+    click(pill(r, 'care'));
+    expect(onGo).toHaveBeenCalledWith('care');
+  });
+
+  it.each([
+    ['Zalo thật, chưa có SĐT', { id: 'u1', phone: null, zaloId: '7812345678', email: null }, '2/3'],
+    ['có SĐT', PHONE_ME, '2/3'],
+    ['Zalo tạm guest_', { id: 'u1', phone: null, zaloId: 'guest_abc', email: null }, 'Thêm SĐT'],
+    ['API cũ chưa trả zaloId', { id: 'u1', phone: null, email: null }, '2/3'],
+  ])('tài khoản %s: ô Chơi game xanh hiện %s', async (_label, me, expected) => {
+    mocks.me = me;
+    recordWeeklyRun(window.localStorage, new Date('2026-11-24T05:00:00Z'));
+    recordWeeklyRun(window.localStorage, new Date('2026-11-24T06:00:00Z'));
+    const { r } = renderStrip();
+    await flush();
+    expect(pill(r, 'play')!.textContent).toContain(expected);
+  });
+
+  it('tải hồ sơ lỗi: không đoán là chỉ Email, vẫn đếm ván trên máy như trước', async () => {
+    mocks.meFails = true;
+    recordWeeklyRun(window.localStorage, new Date('2026-11-24T05:00:00Z'));
+    const { r } = renderStrip();
+    await flush();
+    expect(pill(r, 'play')!.tagName).toBe('BUTTON');
+    expect(pill(r, 'play')!.textContent).toContain('1/3');
   });
 
   it('chưa từng xong thì bỏ ngày vẫn chỉ tính chuỗi liên tiếp trong các ô', async () => {

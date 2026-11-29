@@ -7,6 +7,7 @@ import type { ArcadeMountOptions, ArcadeResult } from '@tubutree/app-core/arcade
 import { click, flush, render, type Rendered } from '@/test-utils/dom';
 import { headingLevels, smallTouchTargets, unnamedControls } from '@/test-utils/a11y';
 import { fillCopy } from '@tubutree/app-core/shop-copy';
+import { readRunCounts } from '@tubutree/app-core/game-weekly-eco';
 import { ApiError } from '@/lib/client-api';
 import { ARCADE_PENDING_KEY } from './arcade-pending';
 
@@ -17,12 +18,18 @@ const m = vi.hoisted(() => ({
   ctl: { start: vi.fn(), pause: vi.fn(), resume: vi.fn(), destroy: vi.fn(), resize: vi.fn() },
   opts: null as ArcadeMountOptions | null,
   mount: vi.fn(),
+  me: null as unknown,
 }));
+const PHONE_ME = { id: 'u1', phone: '0912345678', zaloId: 'email_3f9a', email: 'an@example.com' };
+const EMAIL_ME = { id: 'u1', phone: null, zaloId: 'email_3f9a', email: 'an@example.com' };
 
 vi.mock('@/lib/auth-phase', () => ({ useAuthPhase: () => m.phase }));
 // `arcade-start` (xin mã ván lúc bấm Chơi) tách khỏi `arcade-complete` để các ca gửi kết quả đếm đúng số lần lưu.
 vi.mock('@/lib/core-http', () => ({
-  coreHttp: { get: vi.fn(), post: (...a: unknown[]) => (a[0] === '/game/arcade-start' ? m.start(...a) : m.post(...a)) },
+  coreHttp: {
+    get: (path: string) => (path !== '/me' ? undefined : m.me === undefined ? Promise.reject(new Error('network')) : Promise.resolve(m.me)),
+    post: (...a: unknown[]) => (a[0] === '/game/arcade-start' ? m.start(...a) : m.post(...a)),
+  },
 }));
 // jsdom không có canvas 2D: bộ vẽ thật đã có spec ở app-core, ở đây chỉ kiểm cách lớp phủ gắn và điều khiển nó.
 vi.mock('@tubutree/app-core/arcade/arcade-canvas', () => ({
@@ -74,6 +81,7 @@ async function finish(run: ArcadeResult = dewRun()) {
 
 beforeEach(() => {
   m.phase = 'authenticated';
+  m.me = PHONE_ME;
   qc = client();
   m.opts = null;
   m.mount.mockClear();
@@ -447,6 +455,22 @@ describe('ArcadeGameOverlay: đã đăng nhập, lưu kết quả', () => {
     await finish();
     expect(text()).toContain(expected);
     expect(text()).not.toContain('Giọt nước vào Vườn');
+  });
+
+  it.each([
+    ['có SĐT, ván thưởng', PHONE_ME, null, 1],
+    ['có SĐT, hết lượt thưởng', PHONE_ME, 'DAILY_CAP', 1],
+    ['máy chủ báo chưa thật', PHONE_ME, 'NOT_REAL_USER', 0],
+    ['tài khoản Email chưa có SĐT (máy chủ vẫn thưởng)', EMAIL_ME, null, 0],
+    ['hồ sơ tải lỗi: không đoán', undefined, null, 1],
+  ] as const)('Nhiệm vụ tuần: %s', async (_label, me, reason, runs) => {
+    m.me = me;
+    m.post.mockResolvedValue(SAVED({ rewarded: reason === null, reason, isNewBest: false }));
+    await open();
+    await play();
+    await finish();
+    expect(text()).toContain('Bạn đạt 520 điểm');
+    expect(Object.values(readRunCounts(localStorage)).reduce((a, b) => a + b, 0)).toBe(runs);
   });
 
   it('lỗi mạng: giữ bảng điểm, báo chưa lưu được; Thử lại gửi lại ĐÚNG ván đó một lần và hết nút khi xong', async () => {

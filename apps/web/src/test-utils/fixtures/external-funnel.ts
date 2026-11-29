@@ -9,6 +9,7 @@ export const EXTERNAL_FUNNEL: ExternalClaimFunnel = {
   matchedOrders: 820,
   phoneMismatch: { rejected: 12, review: 7 },
   noPhoneReview: { review: 31, waiting: 9 },
+  weakConfirm: { review: 14, waiting: 5 },
   unmatched: 95,
   pending: { claims: 140, points: 210_000 },
   credited: { claims: 600, points: 905_000, users: 480 },

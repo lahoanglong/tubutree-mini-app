@@ -8,8 +8,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import type { MiniProductCard } from '@tubutree/shared-types';
 import { fetchProductsBySlugs } from '@tubutree/app-core/api/catalog';
 import { classifyMiniError, miniDeviceId, startMiniRound, submitMiniRound } from '@tubutree/app-core/game-mini/api';
-import { countsForWeeklyRun } from '@tubutree/app-core/game-weekly-eco';
-import { recordRunOnDevice } from '../weekly-eco-storage';
+import { recordPlayForWeek } from '../weekly-eco-storage';
 import { isMiniDisabled, miniTodayQuery, withFreshSession, type MiniSessionRefresh } from '@tubutree/app-core/game-mini/today';
 import { formatVnNumber } from '@tubutree/app-core/number-format';
 import { type MiniBoardProps, type MiniBoardStatus } from '@tubutree/app-core/game-mini/boards';
@@ -122,8 +121,8 @@ function useMiniRound(game: PlayableMiniGame, authed: boolean) {
     const t = setTimeout(() => {
       submitMiniRound(coreHttp, game, { roundId, token, answers, deviceId: miniDeviceId(webStorage(), randomBytes) })
         .then((result) => {
-          // Máy chủ đã nhận ván: tính cho Nhiệm vụ tuần dù màn đã đóng (`live` false), ghi TRƯỚC khi làm mới truy vấn ở hiệu ứng bên dưới. Ván của khách (không thưởng) không tính.
-          if (countsForWeeklyRun(result.noRewardReason)) recordRunOnDevice();
+          // Máy chủ đã nhận ván: tính cho Nhiệm vụ tuần dù màn đã đóng (`live` false). Ván của khách và tài khoản Email không tính (`recordPlayForWeek`).
+          void recordPlayForWeek(qc, result.noRewardReason);
           return live && dispatch({ type: 'submitted', result });
         })
         .catch((err: unknown) => live && dispatch({ type: 'submit_failed', failure: classifyMiniError(err), now: Date.now() }));

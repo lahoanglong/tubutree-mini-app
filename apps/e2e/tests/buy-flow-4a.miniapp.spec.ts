@@ -1,5 +1,5 @@
 import { test, expect, makeOrder, reply, type MockApi, type MockHandler } from './support/mock-api';
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import { DELIVERED_CODE, HOME_PRODUCT, PURCHASED, PURCHASED_PAGE, REMINDER, THUMB, mockBuyFlowSession, mockHomeBestSellers, mockOrdersTab } from './support/buy-flow-mocks';
 import { mockCheckout, placedOrderFor, publicConfig, ORDER_CODE_COD } from './support/checkout-mocks';
 import { mockWorld as mockCheckoutWorld, openState as openCheckoutState } from './support/checkout-states';
@@ -25,6 +25,29 @@ const orderCardOf = (page: Page, code: string) =>
 async function waitRailSettled(page: Page, api: MockApi): Promise<void> {
   await expect.poll(() => api.callsTo('GET', '/me/purchased-items').length, { timeout: 15_000 }).toBeGreaterThan(0);
   await expect(page.getByTestId('purchased-rail-loading')).toHaveCount(0);
+}
+
+type Box = NonNullable<Awaited<ReturnType<Locator['boundingBox']>>>;
+const sameBox = (a: Box, b: Box) => a.x === b.x && a.y === b.y && a.width === b.width && a.height === b.height;
+
+/**
+ * Khung của phần tử khi đã đứng yên. Khung chờ kệ Mua lại được vẽ hai lần liền nhau (khung chờ của khối lười `PurchasedRailWait` ở home-lazy.tsx
+ * rồi khung chờ của kệ thật, cùng testid, cùng chiều cao): đọc đúng lúc nút DOM bị thay thì `boundingBox()` ra null. Đọc lại tới khi có khung và
+ * hai lần đọc liền nhau trùng nhau.
+ */
+async function settledBox(locator: Locator): Promise<Box> {
+  const seen: { prev: Box | null; box: Box | null } = { prev: null, box: null };
+  await expect
+    .poll(
+      async () => {
+        seen.prev = seen.box;
+        seen.box = await locator.boundingBox();
+        return seen.box !== null && seen.prev !== null && sameBox(seen.box, seen.prev);
+      },
+      { timeout: 10_000, intervals: [50, 100, 100, 250] },
+    )
+    .toBe(true);
+  return seen.box!;
 }
 
 /**
@@ -80,19 +103,19 @@ test.describe('Buy-flow 4a — mua lại, tab Đơn hàng', () => {
 
     const skeleton = page.getByTestId('purchased-rail-loading');
     await expect(skeleton).toBeVisible({ timeout: 15_000 });
-    const skeletonBox = await skeleton.boundingBox();
-    const belowBefore = await page.locator('[data-home-block="shortcuts"]').boundingBox();
+    const skeletonBox = await settledBox(skeleton);
+    const belowBefore = await settledBox(page.locator('[data-home-block="shortcuts"]'));
     release();
 
     const rail = page.getByRole('region', { name: 'Mua lại' });
     await expect(rail).toBeVisible({ timeout: 15_000 });
     await expect(skeleton).toHaveCount(0);
-    const railBox = await rail.boundingBox();
-    const belowAfter = await page.locator('[data-home-block="shortcuts"]').boundingBox();
+    const railBox = await settledBox(rail);
+    const belowAfter = await settledBox(page.locator('[data-home-block="shortcuts"]'));
 
-    expect(Math.abs(skeletonBox!.height - railBox!.height), `skeleton ${skeletonBox!.height}px vs kệ ${railBox!.height}px`).toBeLessThanOrEqual(16);
+    expect(Math.abs(skeletonBox.height - railBox.height), `skeleton ${skeletonBox.height}px vs kệ ${railBox.height}px`).toBeLessThanOrEqual(16);
     // Hệ quả người dùng thấy: khối bên dưới (lối tắt) gần như không nhảy vị trí.
-    expect(Math.abs(belowAfter!.y - belowBefore!.y), 'khối bên dưới bị đẩy').toBeLessThanOrEqual(16);
+    expect(Math.abs(belowAfter.y - belowBefore.y), 'khối bên dưới bị đẩy').toBeLessThanOrEqual(16);
   });
 
   test('Home: khách cũ đã nhớ loại — lối tắt (khối dưới Mua lại) không xê dịch khi purchased-items về (thứ tự khối đúng ngay từ đầu)', async ({ page, api }) => {
@@ -114,13 +137,13 @@ test.describe('Buy-flow 4a — mua lại, tab Đơn hàng', () => {
     const below = page.locator('[data-home-block="shortcuts"]');
     await expect(member).toBeVisible({ timeout: 15_000 });
     await expect(page.getByTestId('purchased-rail-loading')).toBeVisible(); // purchased-items vẫn đang chờ
-    const before = await below.boundingBox();
+    const before = await settledBox(below);
 
     release();
     await expect(page.getByRole('region', { name: 'Mua lại' })).toBeVisible({ timeout: 15_000 });
     await expect(page.getByTestId('purchased-rail-loading')).toHaveCount(0);
-    const after = await below.boundingBox();
-    expect(Math.abs(after!.y - before!.y), `Lối tắt bị đẩy ${Math.abs(after!.y - before!.y)}px khi purchased-items về`).toBeLessThanOrEqual(2);
+    const after = await settledBox(below);
+    expect(Math.abs(after.y - before.y), `Lối tắt bị đẩy ${Math.abs(after.y - before.y)}px khi purchased-items về`).toBeLessThanOrEqual(2);
   });
 
   test('Khách mới (chưa có đơn giao) → không có kệ Mua lại', async ({ page, api }) => {

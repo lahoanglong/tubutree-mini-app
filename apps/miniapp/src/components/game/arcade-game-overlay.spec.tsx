@@ -5,6 +5,7 @@ import type { ArcadeCompleteResult } from '@tubutree/app-core/api/game';
 import type { ArcadeMountOptions, ArcadeResult } from '@tubutree/app-core/arcade/arcade-canvas';
 import { arcadeWaterFor } from '@tubutree/app-core/arcade/arcade-config';
 import { fillCopy } from '@tubutree/app-core/shop-copy';
+import { readRunCounts } from '@tubutree/app-core/game-weekly-eco';
 import { HttpError } from '../../services/http';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -360,6 +361,18 @@ describe('ArcadeGameOverlay: kết quả khi đã đăng nhập', () => {
     await playToEnd(dewRun(100));
     expect(await within(screen.getByTestId('arcade-result')).findByText(fillCopy(key))).toBeInTheDocument();
     expect(screen.queryByText(/Đã dùng \d+\/\d+ lượt thưởng/)).toBeNull();
+  });
+
+  it.each([
+    [null, 1],
+    ['DAILY_CAP', 1],
+    ['NOT_REAL_USER', 0],
+  ] as const)('Nhiệm vụ tuần: ván lý do %s ghi %i ván trên máy (tài khoản chưa thật không tính)', async (reason, runs) => {
+    mocks.submit.mockResolvedValue(saved({ rewarded: reason === null, reason }));
+    mountOverlay();
+    await playToEnd(dewRun(100));
+    await waitFor(() => expect(screen.queryByTestId('arcade-saving')).toBeNull());
+    expect(Object.values(readRunCounts(window.localStorage)).reduce((a, b) => a + b, 0)).toBe(runs);
   });
 
   it('khung giờ thưởng: có thêm dòng nói rõ được thêm một lượt', async () => {

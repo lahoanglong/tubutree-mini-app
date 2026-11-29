@@ -18,8 +18,8 @@ import { footerCart, mockCouponHint } from './support/cart-footer-mocks';
 const EVIDENCE = process.env.W67_EVIDENCE_DIR ?? '';
 const PHONES = [360, 375] as const;
 const HEIGHT = 812;
-/** Chân trang gọn ở 375px: năm hàng liên kết 44px (220) + khối pháp lý + khoảng trống. Trần này chặn việc thêm hàng mới mà không tính lại. */
-const FOOTER_MAX_HEIGHT = 320;
+/** Chân trang gọn ở 360–375px: năm hàng liên kết 44px (220) + khối pháp lý giãn dòng gọn + khoảng trống. Trần này chặn việc thêm hàng mới mà không tính lại. */
+const FOOTER_MAX_HEIGHT = 310;
 const metrics: Record<string, unknown> = {};
 
 function onlyDesktopProject(testInfo: TestInfo) {
@@ -56,6 +56,9 @@ async function textLines(page: Page, selector: string): Promise<number> {
 }
 
 const FEED_TITLE = 'Cộng đồng Vườn Tubu';
+/** Dòng phụ dưới tiêu đề (chỉ khách chưa đăng nhập thấy), cùng chữ với FEED_SUBTITLE ở apps/web/src/app/cong-dong/feed-shell.tsx. */
+const FEED_SUBTITLE = 'Hỏi đáp, chia sẻ, cổ vũ nhau 🌿';
+const SUBTITLE = '.tubu-ph-title > div';
 
 base.describe('w67: tiêu đề Cộng đồng Vườn Tubu một dòng', () => {
   for (const width of PHONES) {
@@ -66,6 +69,8 @@ base.describe('w67: tiêu đề Cộng đồng Vườn Tubu một dòng', () => 
       const h1 = page.getByRole('heading', { name: FEED_TITLE, level: 1 });
       await expect(h1).toBeVisible();
       expect(await textLines(page, 'h1'), `h1 ${width}px mở thẳng`).toBe(1);
+      await expect(page.locator(SUBTITLE)).toHaveText(FEED_SUBTITLE);
+      expect(await textLines(page, SUBTITLE), `dòng phụ ${width}px mở thẳng`).toBe(1);
       expect(await overflow(page)).toEqual({ doc: 0, body: 0 });
       await shot(page, `feed.${width}.png`);
     });
@@ -82,6 +87,8 @@ base.describe('w67: tiêu đề Cộng đồng Vườn Tubu một dòng', () => 
       await expect(page.getByRole('button', { name: 'Quay lại' })).toBeVisible();
       await expect(page.locator('body')).toHaveClass(/with-back-btn/);
       expect(await textLines(page, 'h1'), `h1 ${width}px sau điều hướng`).toBe(1);
+      await expect(page.locator(SUBTITLE)).toHaveText(FEED_SUBTITLE);
+      expect(await textLines(page, SUBTITLE), `dòng phụ ${width}px sau điều hướng`).toBe(1);
       await shot(page, `feed.${width}.from-home.png`);
     });
   }
