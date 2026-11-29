@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { smartPush } from '@/lib/root-link-guard';
 import { useQueryClient } from '@tanstack/react-query';
 import { couponUseCopy, couponUseOutcome, couponUseTarget } from '@tubutree/app-core/coupon-use';
 import { cartKey } from '@/lib/cart-key';
@@ -97,7 +98,7 @@ export function useCouponUse() {
     if (stale()) return;
     if (couponUseTarget(before.itemCount) === 'products') {
       onBeforeNavigate?.();
-      router.push('/san-pham');
+      smartPush(router, '/san-pham');
       return;
     }
     try {

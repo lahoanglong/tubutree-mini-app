@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import { useShallowTab } from '@/lib/use-shallow-tab';
 import Link from 'next/link';
 import { usePathname, useSearchParams } from 'next/navigation';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -54,6 +55,9 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { miniBtnSecondary, miniOutline } from '@/components/loyalty/mini-surface';
 import { actionErrorText, loadErrorText } from '@/lib/error-text';
 
+type RewardTabKey = (typeof REWARD_TABS)[number]['key'];
+// `kind`, không phải `tab`: khối này cũng nằm trong trang Ưu đãi, nơi `?tab=` đã là tab của trang.
+const REWARD_TAB_KEYS: readonly RewardTabKey[] = REWARD_TABS.map((t) => t.key);
 const errText = loadErrorText;
 const actErrText = actionErrorText;
 const points = (n: number) => `${formatCount(n)} điểm`;
@@ -368,7 +372,7 @@ function RewardsBody() {
   const rewardsQ = useQuery(rewardsQuery(coreHttp));
   const loyaltyQ = useQuery(loyaltyQuery(coreHttp));
   const cfg = usePublicConfig();
-  const [tab, setTab] = useState<string>(REWARD_TABS[0].key);
+  const [tab, setTab] = useShallowTab(REWARD_TAB_KEYS, REWARD_TABS[0].key, 'kind');
   const [confirmReward, setConfirmReward] = useState<RewardItemDTO | null>(null);
   const [posting, setPosting] = useState(false);
   const [result, setResult] = useState<RedeemOutcome | null>(null);
@@ -433,7 +437,7 @@ function RewardsBody() {
         <span className="flex-1 text-sm font-semibold text-stone-900">Quà của tôi</span>
         <ChevronRight className="h-4 w-4 flex-none text-stone-500" aria-hidden="true" />
       </Link>
-      <SegmentedTabs value={tab} onChange={setTab} items={REWARD_TABS.map((t) => ({ key: t.key, label: t.label }))} label="Loại quà" />
+      <SegmentedTabs value={tab} onChange={(k) => setTab(k as RewardTabKey)} items={REWARD_TABS.map((t) => ({ key: t.key, label: t.label }))} label="Loại quà" />
       {showPhoneBanner && (
         <div ref={verifyBannerRef} data-testid="rewards-phone-verify-banner" className={`space-y-3 p-4 ${ui.card}`}>
           <p className="text-sm font-semibold text-stone-900">{rewardPhoneVerifyCopy.notice}</p>
@@ -479,7 +483,7 @@ function GuestRewards() {
   const search = useSearchParams()?.toString();
   const returnTo = search ? `${pathname}?${search}` : pathname;
   const q = useQuery(loyaltyPreviewQuery(coreHttp));
-  const [tab, setTab] = useState<string>(REWARD_TABS[0].key);
+  const [tab, setTab] = useShallowTab(REWARD_TAB_KEYS, REWARD_TABS[0].key, 'kind');
   const kinds: readonly string[] = REWARD_TABS.find((t) => t.key === tab)?.kinds ?? [];
   const shown = q.data ? q.data.rewards.filter((r) => kinds.includes(r.kind)) : [];
   const catalog = q.data ? previewAsCatalog(q.data) : null;
@@ -493,7 +497,7 @@ function GuestRewards() {
         <Skeleton height={120} />
       ) : (
         <>
-          <SegmentedTabs value={tab} onChange={setTab} items={REWARD_TABS.map((t) => ({ key: t.key, label: t.label }))} label="Loại quà" />
+          <SegmentedTabs value={tab} onChange={(k) => setTab(k as RewardTabKey)} items={REWARD_TABS.map((t) => ({ key: t.key, label: t.label }))} label="Loại quà" />
           {shown.length === 0 ? (
             <p className="text-sm text-stone-700">Chưa có quà trong mục này</p>
           ) : (

@@ -1,44 +1,19 @@
 import '@tubutree/design-tokens/src/seasonal-christmas.css';
 import { useEffect, useState, type CSSProperties } from 'react';
 import { createPortal } from 'react-dom';
-import { ICON_VIEWBOX, SNOWFLAKES, XMAS_ICONS, type Flake } from '@tubutree/app-core/seasonal/christmas-art';
-import { christmasCopy as c } from '@tubutree/app-core/seasonal/christmas-copy';
-import { readSnowOff, writeSnowOff } from '@tubutree/app-core/seasonal/christmas-hero';
+import { ICON_VIEWBOX, SNOWFLAKES, type Flake } from '@tubutree/app-core/seasonal/christmas-art';
+import { readSnowOff } from '@tubutree/app-core/seasonal/christmas-hero';
 import { browserStorage } from '../../utils/browser-storage';
 
 /**
- * Tuyết Noel toàn app: lớp tuyết toàn màn và nút ❄️ nổi ở góc phải dưới cho các trang `showsSiteSnow` (Trang chủ có lớp tuyết và nút ❄️ riêng
- * trên thẻ Noel). Chunk riêng, chỉ tải khi `theme.seasonal` là Noel (site-snow-gate.tsx). Máy bật giảm chuyển động thì không vẽ gì; bật/tắt ❄️
- * nhớ chung một khoá với nút trên thẻ Noel. Trang có thanh mua dính đáy thì nút ẩn (seasonal-christmas.css).
+ * Tuyết Noel toàn app cho các trang `showsSiteSnow`: chỉ lớp tuyết ở dải đỉnh màn hình, không nút nổi (nút ❄️ nổi từng đè thẻ Nhiệm vụ, Kho quà).
+ * Bật/tắt bằng nút ❄️ trên thẻ Noel ở Trang chủ, nhớ chung một khoá. Chunk riêng, chỉ tải khi `theme.seasonal` là Noel (site-snow-gate.tsx).
+ * Máy bật giảm chuyển động thì không vẽ gì.
  */
-export default function SiteSnow({ overNav }: { overNav: boolean }) {
+export default function SiteSnow() {
   const reduced = useReducedMotion();
-  const [on, setOn] = useState(() => !readSnowOff(browserStorage()));
-  if (reduced) return null;
-  const toggle = () => {
-    const next = !on;
-    setOn(next);
-    writeSnowOff(browserStorage(), !next);
-  };
-  return (
-    <>
-      {on && <SnowfallLayer />}
-      <button
-        type="button"
-        className="tubu-xmas-snow-pill"
-        data-season="christmas"
-        data-over-nav={overNav || undefined}
-        aria-label={c.snow}
-        aria-pressed={on}
-        onClick={toggle}
-        data-testid="site-snow-toggle"
-      >
-        <span>
-          <XmasIcon d={XMAS_ICONS.snowflake} />
-        </span>
-      </button>
-    </>
-  );
+  const [on] = useState(() => !readSnowOff(browserStorage()));
+  return on && !reduced ? <SnowfallLayer /> : null;
 }
 
 export function XmasIcon({ d }: { d: string }) {

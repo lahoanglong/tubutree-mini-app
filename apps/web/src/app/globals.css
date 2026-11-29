@@ -175,6 +175,15 @@ body.has-sticky-bar [data-bottom-nav] {
   body.with-back-btn {
     padding-top: calc(var(--safe-top) + 48px);
   }
+  /* Trang khám phá mở thẳng không có nút lùi (BackButton gắn `no-back-btn`): tiêu đề PageHeader về sát lề, không chừa 48px trống. */
+  body.no-back-btn .tubu-ph-title {
+    padding-left: 0;
+  }
+  /* PageHeader `dense`: tiêu đề dài ("Cộng đồng Vườn Tubu") xuống cỡ title-md để nằm một dòng ở 375px. `h1.` để thắng lớp tiện ích cỡ chữ của chính thẻ. */
+  h1.tubu-ph-dense {
+    font-size: var(--type-title-md-size);
+    line-height: var(--type-title-md-lh);
+  }
   /* Thanh dính của trang (vd. tab Vườn Xanh) nằm dưới thanh đặc của nút lùi (56px + vùng an toàn). */
   body.with-back-btn .sticky-below-back {
     top: calc(var(--safe-top) + 56px) !important;

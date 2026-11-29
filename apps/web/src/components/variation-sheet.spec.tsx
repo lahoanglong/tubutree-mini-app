@@ -132,7 +132,7 @@ describe('VariationSheet web: giỏ đã có sẵn cùng phân loại (thêm gi�
     const r = mountSheet({ mode: 'buy', initialQty: 2, cartLines: inCart2 });
     click(minus());
     expect(buy().textContent).toBe('Mua ngay · 78.000đ');
-    expect(status()!.textContent).toBe('Giỏ đã có 2: Mua ngay thanh toán cả 3 sản phẩm.');
+    expect(status()!.textContent).toBe('Mua ngay sẽ thanh toán cả 3 sản phẩm trong giỏ.');
     r.unmount();
     mounted = [];
     mountSheet({ mode: 'add', initialQty: 2, cartLines: inCart2 });
@@ -154,7 +154,7 @@ describe('VariationSheet web: giỏ đã có sẵn cùng phân loại (thêm gi�
   it('sản phẩm không Giờ vàng, giỏ có 2 chọn 1: Mua ngay ghi cả 3 và có câu giải thích, vùng ghi chú giữ chỗ từ lúc mở; Thêm vào giỏ không có vùng', () => {
     const r = mountSheet({ mode: 'buy', initialQty: 1, flash: [], cartLines: inCart2 });
     expect(buy().textContent).toBe('Mua ngay · 105.000đ');
-    expect(status()!.textContent).toBe('Giỏ đã có 2: Mua ngay thanh toán cả 3 sản phẩm.');
+    expect(status()!.textContent).toBe('Mua ngay sẽ thanh toán cả 3 sản phẩm trong giỏ.');
     expect((status() as HTMLElement).style.minHeight).not.toBe('');
     r.unmount();
     mounted = [];
@@ -186,7 +186,7 @@ describe('VariationSheet web: giỏ đã có sẵn cùng phân loại (thêm gi�
     expect(region.textContent).toBe('');
     act(() => setLines(inCart2));
     expect(status()).toBe(region);
-    expect(region.textContent).toBe('Giỏ đã có 2: Mua ngay thanh toán cả 3 sản phẩm.');
+    expect(region.textContent).toBe('Mua ngay sẽ thanh toán cả 3 sản phẩm trong giỏ.');
   });
 
   it('Mua ngay giỏ về rỗng: vùng giữ chỗ vẫn còn (không co lại dưới ngón tay)', () => {
@@ -212,7 +212,7 @@ describe('VariationSheet web: giỏ đã có sẵn cùng phân loại (thêm gi�
   it('cartMayArrive=false mà giỏ đã có trong cache: vẫn giữ chỗ và ghi câu giỏ có sẵn (L5 2)', () => {
     mountSheet({ mode: 'buy', initialQty: 1, flash: [], cartLines: inCart2, cartMayArrive: false });
     expect((status() as HTMLElement).style.minHeight).not.toBe('');
-    expect(status()!.textContent).toBe('Giỏ đã có 2: Mua ngay thanh toán cả 3 sản phẩm.');
+    expect(status()!.textContent).toBe('Mua ngay sẽ thanh toán cả 3 sản phẩm trong giỏ.');
   });
 
   // Harness giữ `cartMayArrive` và `open` trong state để đổi khi bảng còn mở (phiên đổi trạng thái giữa chừng).

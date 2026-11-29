@@ -33,7 +33,7 @@ export function isInvoiceValid(wantInvoice: boolean, invoice: InvoiceInfo): bool
 export function walletUnavailableReason(balance: number, total: number): string | null {
   if (balance >= total) return null;
   if (balance < 0) return walletNegativeCheckoutReason(formatVnd(-balance));
-  return `Số dư chưa đủ — cần thêm ${formatVnd(total - balance)}`;
+  return `Số dư chưa đủ, cần thêm ${formatVnd(total - balance)}`;
 }
 
 /** Các cách thanh toán màn thanh toán cho chọn. ZALOPAY chưa mở (chưa nối cổng thanh toán thật). */
@@ -86,9 +86,9 @@ export function zeroTotalNote(q: { total: number; pointsDiscount: number }): str
 
 const groupThousands = (n: number) => formatNumber(n);
 
-/** "Dùng 1.250 điểm — giảm 12.500đ" (số điểm có dấu nghìn như mọi màn khác). */
+/** "Dùng 1.250 điểm, giảm 12.500đ" (số điểm có dấu nghìn như mọi màn khác). */
 export function pointsUseLabel(points: number, discount: string): string {
-  return `Dùng ${formatPoints(points)} — giảm ${discount}`;
+  return `Dùng ${formatPoints(points)}, giảm ${discount}`;
 }
 
 /** "Nhận +1.250 Điểm Xanh khi giao thành công". */

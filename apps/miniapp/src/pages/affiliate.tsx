@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import type { CSSProperties, ReactNode } from 'react';
-import { Page, Sheet, useSnackbar, useNavigate, useLocation } from 'zmp-ui';
+import { Page, Sheet, useSnackbar, useNavigate } from 'zmp-ui';
 import { useSmartNavigate } from '../lib/smart-nav';
+import { useTabParam } from '../hooks/use-tab-param';
 import { useQuery, useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
 import { useLockedMutation } from '../components/game/use-locked-mutation';
 import { fetchCourses } from '../services/academy-api';
@@ -355,9 +356,8 @@ function Dashboard() {
   const meQ = useQuery({ queryKey: ['affiliate-me'], queryFn: getAffiliateMe });
   const dashQ = useQuery({ queryKey: ['affiliate-dashboard'], queryFn: getAffiliateDashboard });
   // Mỗi tab chỉ tải dữ liệu của tab đó: mở trang CTV không còn gọi cả 15 request.
-  // Mở từ Ví thì vào thẳng tab Hoa hồng (?tab=commission); đổi tab sau đó chỉ giữ trong trang.
-  const { search } = useLocation();
-  const [tab, setTab] = useState<CtvTabKey>(() => CTV_TAB_KEYS.find((k) => k === new URLSearchParams(search).get('tab')) ?? 'overview');
+  // Mở từ Ví thì vào thẳng tab Hoa hồng (?tab=commission); đổi tab ghi lại vào `?tab=` (replace) để lùi về từ trang con vẫn đúng tab.
+  const [tab, setTab] = useTabParam<CtvTabKey>(CTV_TAB_KEYS, 'overview');
   const linksQ = useQuery({ queryKey: ['affiliate-links'], queryFn: getAffiliateLinks, enabled: tab === 'share' });
   const commQ = useInfiniteQuery({
     queryKey: ['affiliate-commissions'],

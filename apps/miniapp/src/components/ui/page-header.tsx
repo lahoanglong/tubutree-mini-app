@@ -7,6 +7,8 @@ export interface PageHeaderProps {
   back?: 'auto' | false;
   actions?: ReactNode;
   variant?: 'plain' | 'hero';
+  /** Tiêu đề dài (vd "Cộng đồng Vườn Tubu" cạnh nút tìm và viên thuốc Zalo): chữ 18px để nằm gọn một dòng ở 375px thay vì rớt hai dòng. */
+  dense?: boolean;
 }
 
 // Nút Quay lại là position:fixed (left:12, width:44 — xem back-button.tsx) và do vỏ app dựng MỘT lần cho mọi trang con (app.tsx), nên KHÔNG chiếm chỗ
@@ -20,7 +22,7 @@ const BACK_BUTTON_TITLE_CLEARANCE = 48;
  * (audit A4-05: Giỏ hàng, Đơn hàng, Thông báo, Cài đặt, Yêu thích, Sửa hồ sơ, Sổ địa chỉ, Đặt
  * định kỳ, Thanh toán). Nút Quay lại nổi (position: fixed) do app.tsx dựng và tự ẩn ở trang gốc —
  * PageHeader chỉ quyết định có chừa chỗ cho nó hay không (`back`), không vẽ và không kiểm soát vị trí của nó. */
-export function PageHeader({ title, subtitle, back = 'auto', actions, variant = 'plain' }: PageHeaderProps) {
+export function PageHeader({ title, subtitle, back = 'auto', actions, variant = 'plain', dense = false }: PageHeaderProps) {
   return (
     <div
       style={{
@@ -29,8 +31,8 @@ export function PageHeader({ title, subtitle, back = 'auto', actions, variant = 
         paddingTop: 'calc(12px + var(--safe-top))',
       }}
     >
-      <div style={{ flex: 1, minWidth: 0, paddingLeft: back !== false ? BACK_BUTTON_TITLE_CLEARANCE : 0 }}>
-        <Heading variant="title-lg" as="h1" tone={variant === 'hero' ? 'inverse' : 'primary'}>{title}</Heading>
+      <div className="tubu-ph-title" style={{ flex: 1, minWidth: 0, paddingLeft: back !== false ? BACK_BUTTON_TITLE_CLEARANCE : 0 }}>
+        <Heading variant={dense ? 'title-md' : 'title-lg'} as="h1" tone={variant === 'hero' ? 'inverse' : 'primary'}>{title}</Heading>
         {subtitle && <Text variant="caption" tone={variant === 'hero' ? 'inverse' : 'tertiary'} as="div" numeric style={{ overflowWrap: 'anywhere' }}>{subtitle}</Text>}
       </div>
       {actions}

@@ -58,6 +58,8 @@ const mount = async () => {
 };
 
 beforeEach(() => {
+  // Tab đang chọn nằm ở query (useShallowTab): jsdom giữ URL giữa các ca, ca sau phải bắt đầu từ URL trần.
+  window.history.replaceState(null, '', '/');
   state.calls = [];
   state.orders = [];
   state.keyset = [];

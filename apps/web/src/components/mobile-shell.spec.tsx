@@ -81,8 +81,8 @@ describe('PageHeader (web) ở điện thoại', () => {
   });
 
   it('layout gắn đúng một nút lùi nổi cho trang con không có backHref (như app.tsx của Mini App)', () => {
-    mocks.pathname = '/doi-rac';
-    const { container } = mount(<><PageHeader title="Đổi rác" /><BackButton className="md:!hidden" /></>);
+    mocks.pathname = '/tai-khoan/don-hang';
+    const { container } = mount(<><PageHeader title="Đơn hàng" /><BackButton className="md:!hidden" /></>);
     const buttons = container.querySelectorAll('button[aria-label="Quay lại"]');
     expect(buttons).toHaveLength(1);
     const b = buttons[0] as HTMLElement;

@@ -5,7 +5,7 @@ import { render, type Rendered } from '@/test-utils/dom';
 
 vi.mock('@/lib/route-map', async (orig) => ({ ...(await orig<object>()), isWebRouteReady: () => true }));
 
-import { rootLinkSteps, useRootLinkGuard } from './root-link-guard';
+import { rootLinkSteps, smartPush, useRootLinkGuard } from './root-link-guard';
 
 const prevIs = (...paths: string[]) => (to: string) => (paths[0] === to ? 1 : paths[1] === to ? 2 : 0) as 0 | 1 | 2;
 
@@ -94,5 +94,51 @@ describe('useRootLinkGuard: bắt click ở pha capture', () => {
     expect(press(link('/', { target: '_blank' }))).toBe(false);
     expect(press(link('/'), { metaKey: true })).toBe(false);
     expect(go).not.toHaveBeenCalled();
+  });
+});
+
+describe('smartPush: lối đi tới tab gốc từ nút, thẻ, sheet', () => {
+  const enterAt = (path: string) => Object.getPrototypeOf(window.history).replaceState.call(window.history, { __NA: true }, '', path);
+  const router = () => ({ back: vi.fn(), push: vi.fn() });
+
+  it('đang ở tab gốc, đích là tab gốc trần ngay trước: lùi thật một mục, không đẩy bản sao', () => {
+    const go = vi.spyOn(window.history, 'go').mockImplementation(() => {});
+    enterAt('/');
+    window.history.pushState({ __NA: true }, '', '/uu-dai');
+    const r = router();
+    smartPush(r, '/');
+    expect(go).toHaveBeenCalledWith(-1);
+    expect(r.push).not.toHaveBeenCalled();
+    go.mockRestore();
+  });
+
+  it('đích chưa có trong lịch sử: đẩy như thường', () => {
+    const go = vi.spyOn(window.history, 'go').mockImplementation(() => {});
+    enterAt('/');
+    const r = router();
+    smartPush(r, '/san-pham');
+    expect(r.push).toHaveBeenCalledWith('/san-pham');
+    expect(go).not.toHaveBeenCalled();
+    go.mockRestore();
+  });
+
+  it('từ trang con về đúng trang ngay trước: back(), không đẩy', () => {
+    enterAt('/san-pham');
+    window.history.pushState({ __NA: true }, '', '/quet-ma/ket-qua');
+    const r = router();
+    smartPush(r, '/san-pham');
+    expect(r.back).toHaveBeenCalledTimes(1);
+    expect(r.push).not.toHaveBeenCalled();
+  });
+
+  it('đích kèm query là một trạng thái cụ thể: đẩy, không lùi thay', () => {
+    const go = vi.spyOn(window.history, 'go').mockImplementation(() => {});
+    enterAt('/uu-dai');
+    window.history.pushState({ __NA: true }, '', '/');
+    const r = router();
+    smartPush(r, '/uu-dai?tab=ma');
+    expect(go).not.toHaveBeenCalled();
+    expect(r.push).toHaveBeenCalledWith('/uu-dai?tab=ma');
+    go.mockRestore();
   });
 });

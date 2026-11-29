@@ -69,6 +69,10 @@ export default function OrdersPage() {
   const noMoreSubscriptions = isSubscriptions && !SUBSCRIPTIONS_IN_MINIAPP && !hasSubscription && keepSubsTab && !subsLoading;
   const pickTab = (key: OrdersTabKey) => {
     setPicked(key);
+    // Ghi tab vào URL (replace, không thêm lịch sử): mở một đơn rồi lùi về vẫn đúng tab đang xem.
+    const next = new URLSearchParams(location.search);
+    next.set('tab', key);
+    navigate(`${location.pathname}?${next.toString()}`, { replace: true, state: location.state });
     if (key !== 'subscriptions' && !hasSubscription) setKeepSubsTab(false);
   };
 

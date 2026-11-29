@@ -66,8 +66,8 @@ describe('couponHint', () => {
 
 describe('couponHintText', () => {
   const fmt = (n: number) => `${n}đ`;
-  it('có mức tiết kiệm → "Bạn có N mã dùng được · giảm đến X"', () => {
-    expect(couponHintText({ count: 2, maxSaving: 30_000 }, fmt)).toBe('Bạn có 2 mã dùng được · giảm đến 30000đ');
+  it('có mức tiết kiệm → "N mã · giảm đến X"', () => {
+    expect(couponHintText({ count: 2, maxSaving: 30_000 }, fmt)).toBe('2 mã · giảm đến 30000đ');
   });
   it('chưa biết mức tiết kiệm → chỉ nói số mã, không hứa số 0đ', () => {
     expect(couponHintText({ count: 1, maxSaving: 0 }, fmt)).toBe('Bạn có 1 mã dùng được');

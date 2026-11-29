@@ -1,6 +1,7 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
+import { smartPush } from '@/lib/root-link-guard';
 import { BookOpen, Store, Users, type LucideIcon } from 'lucide-react';
 import { canUseAcademy } from '@tubutree/app-core/academy-access';
 import { homeCopy } from '@tubutree/app-core/home-copy';
@@ -30,7 +31,7 @@ export function EarnSheet({ open, onClose }: { open: boolean; onClose: () => voi
             trailing="chevron"
             onPress={() => {
               onClose();
-              router.push(it.to);
+              smartPush(router, it.to);
             }}
             style={{ borderTop: i === 0 ? 'none' : '1px solid var(--color-border-subtle)' }}
           />

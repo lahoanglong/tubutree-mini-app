@@ -17,7 +17,7 @@ const LINK =
 const SMALL_LINK =
   'inline-flex min-h-11 min-w-11 items-center justify-center gap-1 text-xs font-medium text-stone-600 transition-colors hover:text-forest-800 hover:underline';
 /** Ô của lưới chính sách / hỗ trợ: chữ nhỏ canh trái, link phủ cả ô nên nhãn ngắn ("Đổi trả", "Blog") vẫn rộng ≥ 44px; lưới đều cột nên không có link lẻ rớt dòng. */
-const GRID_BASE = 'inline-flex min-h-11 w-full min-w-0 items-center gap-1.5 text-xs font-medium transition-colors hover:text-forest-800 hover:underline';
+const GRID_BASE = 'inline-flex min-h-11 w-full min-w-0 items-center gap-1.5 text-xs font-medium leading-tight transition-colors hover:text-forest-800 hover:underline';
 const GRID_LINK = `${GRID_BASE} text-stone-600`;
 const GRID_CONTACT = `${GRID_BASE} text-forest-700`;
 
@@ -187,9 +187,9 @@ export default async function SiteFooter() {
     </footer>
 
     {/* Điện thoại: chân trang đầy đủ ẩn (Mini App không có), nhưng hotline, email, chính sách và thông tin thương nhân vẫn phải với tới được từ
-        mọi trang (Bộ Công Thương). Hai lưới 2 cột đều nhau (liên hệ, chính sách) thay hàng link tự xuống dòng. Trang có thanh dính đáy
+        mọi trang (Bộ Công Thương). Hai lưới đều cột (liên hệ 2 cột, chính sách 3 cột: bảy lối chỉ cao ba hàng) thay hàng link tự xuống dòng. Trang có thanh dính đáy
         ([data-sticky-bar]) thì globals.css ẩn luôn chân trang gọn này, nhắm theo data-compact-footer. */}
-    <footer aria-label="Hỗ trợ và chính sách" data-compact-footer className="mt-6 border-t border-stone-200 bg-stone-0 px-4 pb-3 md:hidden">
+    <footer aria-label="Hỗ trợ và chính sách" data-compact-footer className="mt-4 border-t border-stone-200 bg-stone-0 px-4 pb-3 md:hidden">
       <ul aria-label="Hỗ trợ" className="grid grid-cols-2 gap-x-4">
         <li className="min-w-0">
           <a href={`tel:${tel}`} className={GRID_CONTACT}>
@@ -221,7 +221,7 @@ export default async function SiteFooter() {
         </li>
       </ul>
       <div className="border-t border-stone-100">
-        <PolicyNav label="Chính sách (điện thoại)" cols="grid-cols-2" />
+        <PolicyNav label="Chính sách (điện thoại)" cols="grid-cols-3" />
       </div>
       <LegalBlock company={company} className="border-t border-stone-100 pt-2" />
     </footer>

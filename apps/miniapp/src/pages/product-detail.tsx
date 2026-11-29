@@ -56,6 +56,7 @@ import { joinVariationLine, variationLabel } from '../utils/variation-label';
 import { hasOA, openOAChat } from '../services/zmp-bridge';
 import { isRetailOnly } from '../utils/retail-only';
 import { StorefrontContextBar } from '../components/storefront-context-bar';
+import { PDP_TITLE_BAR_FROM, ShopTopBar } from '../components/ui/shop-top-bar';
 import { useLoginWithNotice } from '../components/ui/auth-gate';
 import { serverNow } from '../utils/server-clock';
 import { cardPricing, defaultVariationFor, isFlashRunning, pickDefaultVariation, variationPricing } from '@tubutree/app-core/flash-price';
@@ -878,6 +879,8 @@ export default function ProductDetailPage() {
     <Page className="page page-bleed" style={{ background: 'var(--color-bg-canvas)', paddingBottom: 96 }}>
 
       <StorefrontContextBar />
+      {/* Cuộn qua ảnh và tên: thanh đầu mang tên sản phẩm rút gọn, không để dải 56px trống. Giỏ đã có ở thanh mua dính đáy. */}
+      <ShopTopBar title={p.name} threshold={PDP_TITLE_BAR_FROM} />
       <div data-pdp-block="gallery">
         {/* `selectedId` chỉ có sau khi khách tự chọn phân loại (chỉ có từ 2 phân loại): lúc mở trang (phân loại mặc định) thư viện không nhảy, ảnh đầu vẫn là ảnh LCP. */}
         <Gallery key={p.slug} images={p.images.length > 0 ? p.images : p.thumbnail ? [p.thumbnail] : []} videos={p.videos} alt={p.name} focusSrc={selectedId && variations.length > 1 ? selected?.imageUrl : null} />
@@ -897,7 +900,8 @@ export default function ProductDetailPage() {
 
       {/* ── Info chính: nhãn, xuất xứ, tim, chia sẻ, tên, sao, giá, Điểm Xanh, tồn ── */}
       <Box data-pdp-block="main" p={4} style={{ background: 'var(--color-bg-surface)' }}>
-        <Box flex alignItems="center" style={{ gap: 6 }}>
+        {/* flex-start: nhãn và xuất xứ có thể thành hai dòng; Tim/Chia sẻ đứng cùng hàng với dòng nhãn, không lơ lửng giữa hai dòng. */}
+        <Box flex alignItems="flex-start" style={{ gap: 6 }}>
           {/* Nhãn và chip xuất xứ xuống dòng trong nhóm này (flexWrap, minWidth 0) để cụm Tim/Chia sẻ bên phải không bị đẩy tràn ở 320px. */}
           <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', columnGap: 'var(--space-inline-md)', minWidth: 0 }}>
           {/* Lọc theo tên nhãn đúng như catalog (p.brand), không phải slug: API so khớp chính xác tên. */}

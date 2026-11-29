@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect } from 'react';
-import { stepsBackTo } from './nav-depth';
+import { pushOrBack, stepsBackTo } from './nav-depth';
 import { isWebRootPath } from './web-nav';
 
 /** Khổ có thanh đáy (dưới `md`). Từ `md` trở lên các mục gốc là link thường của thanh đầu trang, Back của trình duyệt phải đi qua từng trang như mọi site. */
@@ -43,4 +43,15 @@ export function useRootLinkGuard(): void {
     document.addEventListener('click', onClick, true);
     return () => document.removeEventListener('click', onClick, true);
   }, []);
+}
+
+/**
+ * `router.push(href)` cho lối đi trong trang (nút, thẻ, sheet) mà không chồng bản sao: đích là tab gốc trần, đang đứng ở một tab gốc khác và đích đã
+ * nằm trong hai mục lịch sử trước thì lùi thật về nó (cùng luật với link ở `useRootLinkGuard`); còn lại theo `pushOrBack` (đích là trang ngay trước
+ * thì lùi, không thì đẩy). Mọi lời gọi tới tab gốc từ mã nên đi qua đây thay vì `router.push` trần.
+ */
+export function smartPush(router: { back: () => void; push: (href: string) => void }, href: string): void {
+  const steps = rootLinkSteps({ from: window.location.pathname, to: href.split(/[?#]/)[0] ?? href, decorated: /[?#]/.test(href) });
+  if (steps !== 0) window.history.go(-steps);
+  else pushOrBack(router, href);
 }

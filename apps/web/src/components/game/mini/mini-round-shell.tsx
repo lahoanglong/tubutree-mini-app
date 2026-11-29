@@ -47,7 +47,7 @@ import { initialRoundState, roundReducer, submitDelayMs, type RoundState } from 
 import { xmasTierName } from '@tubutree/app-core/seasonal/xmas-tier-names';
 import { checkInQuery } from '@tubutree/app-core/queries/loyalty';
 import { gameWebCopy } from '@tubutree/app-core/game-mini/web-copy';
-import { Button, Heading, ProductTile, Text } from '@/components/mini';
+import { Button, EmptyState, Heading, ProductTile, Text } from '@/components/mini';
 import { PageHeader } from '@/components/ui/page-header';
 import { useLockedMutation } from '@/components/game/use-locked-mutation';
 import { useAuthPhase } from '@/lib/auth-phase';
@@ -416,13 +416,8 @@ export default function MiniRoundShell({ game }: { game: PlayableMiniGame }) {
   let body;
   if (state.phase === 'idle' || state.phase === 'starting') {
     const startPanel = disabled ? (
-      <div className="tubu-mg-panel" data-testid="mini-disabled">
-        <Text variant="body-md" as="p">
-          {gameCopy('error.disabled')}
-        </Text>
-        <Button fullWidth size="lg" onPress={back}>
-          {gameCopy('result.done')}
-        </Button>
+      <div data-testid="mini-disabled">
+        <EmptyState art="sprout" heading={gameCopy('error.disabled')} ctaLabel={gameCopy('result.done')} onCta={back} />
       </div>
     ) : (
       <div className="tubu-mg-panel" data-testid="mini-intro">

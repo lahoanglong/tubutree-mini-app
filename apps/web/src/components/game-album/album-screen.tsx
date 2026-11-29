@@ -23,6 +23,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { useAuthPhase } from '@/lib/auth-phase';
 import { coreHttp } from '@/lib/core-http';
 import { loadErrorText } from '@/lib/error-text';
+import { pushOrBack } from '@/lib/nav-depth';
 import { loginHref } from '@/lib/return-to';
 import { GreenCardBlock } from '@/components/referral/green-card-lazy';
 import './album.css';
@@ -127,7 +128,7 @@ export function AlbumScreen() {
   } else if (phase === 'guest') {
     body = <EmptyState art="leaf" heading={albumCopy('guest')} ctaLabel={albumCopy('login')} onCta={() => router.push(loginHref(ALBUM_PATH.web))} />;
   } else if (q.isError) {
-    body = isAlbumOff(q.error) ? <EmptyState art="sprout" heading={albumCopy('off')} /> : <ErrorState message={loadErrorText(q.error)} onRetry={() => q.refetch()} />;
+    body = isAlbumOff(q.error) ? <EmptyState art="sprout" heading={albumCopy('off')} ctaLabel={gameCopy('result.done')} onCta={() => pushOrBack(router, '/vuon-xanh')} /> : <ErrorState message={loadErrorText(q.error)} onRetry={() => q.refetch()} />;
   } else if (!r) {
     body = skeleton();
   } else {

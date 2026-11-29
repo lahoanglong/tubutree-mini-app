@@ -7,8 +7,10 @@
 // với ngưỡng, nên bản dựng vượt trần tới 511 B vẫn qua strict. Log in số byte thô, số byte còn tới trần và nguồn của ngưỡng (biến môi trường hay mặc định).
 //   MINIAPP_ENTRY_WARN_KB  file JS lớn nhất (entry), raw, mặc định 312 = 319 488 B (cảnh báo từ 319 489 B; entry đo ở w31-04 là 308 778 B).
 //                          Gọi `fillCopy` trong mô-đun gói đầu là kéo cả `SHOP_COPY` về entry: dùng `fillBootCopy` (packages/app-core/src/shop-copy-boot.ts).
-//   MINIAPP_TOTAL_WARN_KB  tổng mọi file của bản build (JS + CSS + font/ảnh), raw, mặc định 2210 = 2 263 040 B = trần gói mà các lần phát hành từ w24-04 đã chặn
-//                          (w28-01 hạ từ 2350 sau khi gom chuỗi lặp của từng chunk đưa bản dựng từ 2168 KB về 2082 KB; trước đó: W177 hạ từ 2500 xuống 2350 sau khi chuyển 8 màn quản trị/đối tác/nhân sự sang cổng web đưa bản dựng về 2237 KB; w3-09 nâng lên 2380 khi gộp 9 tính năng đợt 3,
+//   MINIAPP_TOTAL_WARN_KB  tổng mọi file của bản build (JS + CSS + font/ảnh), raw, mặc định 2350 = 2 406 400 B (PO chốt 29/11/2026 ở w63-02: bản dựng sau
+//                          w53-03 là 2 293 321 B, đã vượt trần 2210 cũ và phải nới tay 2232 ở hai lần phát hành; đây là ngưỡng của dự án, giới hạn gói của Zalo lớn hơn nhiều.
+//                          Entry vẫn giữ 312 và mọi chunk nặng vẫn tải lười, xem `mini-lazy-chunks.cjs`)
+//                          (lịch sử: w28-01 hạ từ 2350 xuống 2210 sau khi gom chuỗi lặp của từng chunk đưa bản dựng từ 2168 KB về 2082 KB; trước đó: W177 hạ từ 2500 xuống 2350 sau khi chuyển 8 màn quản trị/đối tác/nhân sự sang cổng web đưa bản dựng về 2237 KB; w3-09 nâng lên 2380 khi gộp 9 tính năng đợt 3,
 //                          gồm cả 6 game chơi ngay trong Mini App, đưa bản dựng lên 2357 KB; w6-03 hạ lại 2350 sau khi cắt 4 tệp Inter
 //                          về bộ glyph trình duyệt dùng mặc định (−43 KB, chữ hiển thị trùng từng pixel, xem packages/design-tokens/src/fonts.css), bản dựng còn ~2335 KB).
 //   MINIAPP_GAME_MINI_WARN_BYTES  tổng các chunk JS `mini-*` (khung ván, màn kết quả, bàn chơi game mini, tải lười), raw, mặc định 50000: khung ván,
@@ -60,7 +62,7 @@ function main() {
   const dir = path.resolve(process.argv[2] || 'apps/miniapp/www');
   const strict = process.env.BUNDLE_BUDGET_STRICT === '1';
   const entryWarn = threshold('MINIAPP_ENTRY_WARN_KB', 312);
-  const totalWarn = threshold('MINIAPP_TOTAL_WARN_KB', 2210);
+  const totalWarn = threshold('MINIAPP_TOTAL_WARN_KB', 2350);
   const gameMiniWarnBytes = threshold('MINIAPP_GAME_MINI_WARN_BYTES', 50000).value;
 
   if (!fs.existsSync(dir)) {

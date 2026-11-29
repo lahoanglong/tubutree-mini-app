@@ -90,6 +90,32 @@ export function pushOrBack(router: { back: () => void; push: (href: string) => v
   else router.push(href);
 }
 
+/**
+ * Chạm một tab gốc của thanh đáy: đặt lại ngăn xếp trong web. Độ sâu 0 thì thay mục hiện tại; sâu `n` mục thì lùi thật `n` mục (về mục đầu của
+ * lượt vào site) rồi mới thay, để tab gốc luôn nằm ở mục đầu: Back không dừng ở bản sao của chính tab đó và không rơi về trang con cũ.
+ * Mục đầu đã đúng là tab đích (đường dẫn trần) thì chỉ lùi.
+ */
+export function resetToRootTab(replace: (href: string) => void, href: string): void {
+  const depth = historyDepth();
+  if (depth === 0) {
+    replace(href);
+    return;
+  }
+  let done = false;
+  const land = () => {
+    if (done) return;
+    done = true;
+    window.removeEventListener('popstate', onPop);
+    clearTimeout(timer);
+    if (`${window.location.pathname}${window.location.search}` !== href) replace(href);
+  };
+  // App Router xử lý popstate của nó trước; thay mục ở lượt sau để không chen vào lượt khôi phục trang đó.
+  const onPop = () => setTimeout(land, 0);
+  const timer = setTimeout(land, 600);
+  window.addEventListener('popstate', onPop);
+  window.history.go(-depth);
+}
+
 // Chỉ đóng dấu state dạng object (Next luôn truyền object); state null/ngoài ý muốn giữ nguyên để không làm Next hiểu sai mục lịch sử.
 const stamp = (state: unknown, depth: number, prev: string | undefined, prev2: string | undefined, step = false) =>
   state && typeof state === 'object'

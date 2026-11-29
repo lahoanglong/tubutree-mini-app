@@ -94,11 +94,11 @@ describe('SiteFooter', () => {
     }
   });
 
-  it('không có link lẻ rớt dòng: chính sách và liên hệ là lưới đều cột (điện thoại 2 cột; máy tính 4 cột, 7 cột từ lg), không phải hàng tự xuống dòng', async () => {
+  it('không có link lẻ rớt dòng: chính sách và liên hệ là lưới đều cột (điện thoại: liên hệ 2 cột, chính sách 3 cột; máy tính 4 cột, 7 cột từ lg), không phải hàng tự xuống dòng', async () => {
     mocks.getPublicSupport.mockResolvedValue({ hotline: '0984 606 774', email: 'tubutree@gmail.com', guestOrderLookup: true });
     const out = await html();
     expect(out).toMatch(/<nav aria-label="Chính sách"><ul class="grid gap-x-4 grid-cols-4 lg:grid-cols-7">/);
-    expect(out).toMatch(/<nav aria-label="Chính sách \(điện thoại\)"><ul class="grid gap-x-4 grid-cols-2">/);
+    expect(out).toMatch(/<nav aria-label="Chính sách \(điện thoại\)"><ul class="grid gap-x-4 grid-cols-3">/);
     const compact = out.match(/<footer[^>]*data-compact-footer[^>]*>[\s\S]*?<\/footer>/)?.[0] ?? '';
     expect(compact).toMatch(/<ul aria-label="Hỗ trợ" class="grid grid-cols-2 gap-x-4">/);
     expect(compact).not.toContain('flex-wrap');

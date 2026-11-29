@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
+import { smartPush } from '@/lib/root-link-guard';
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { homeCopy } from '@tubutree/app-core/home-copy';
 import { HOME_INTERLEAVE_AFTER, mergeSuggestions, SUGGEST_FIRST_RENDER, SUGGEST_FIRST_RENDER_WIDE, SUGGEST_PAGE_SIZE } from '@tubutree/app-core/home-layout';
@@ -136,7 +137,7 @@ export function SuggestFeed({ initial, seed: serverSeed, exclude, interleave }: 
   // Tải xong mà rỗng (không lỗi, hết trang): không để lại tiêu đề trên khoảng trống.
   if (!loadingFirst && !draining && !pages.isError && items.length === 0) return null;
 
-  const toBrowse = () => router.push(browseHref(EMPTY_SEARCH_STATE));
+  const toBrowse = () => smartPush(router, browseHref(EMPTY_SEARCH_STATE));
   return (
     <section aria-label={homeCopy.suggest.title} data-testid="home-suggest">
       <SectionHeader title={homeCopy.suggest.title} />

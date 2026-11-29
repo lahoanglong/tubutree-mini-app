@@ -215,12 +215,20 @@ describe('hai nút màu và viên chuỗi của Chăm vườn (tubu-w62-01) đ�
   };
   const white = tokenRgb('--stone-0');
 
-  it.each(['.tubu-day-btn--water', '.tubu-day-btn--checkin'])('chữ trắng trên %s ở mọi điểm của gradient', (sel) => {
-    const [from, to] = gradient(sel);
+  it('chữ trắng trên nút chính "Tưới cây" ở mọi điểm của gradient', () => {
+    const [from, to] = gradient('.tubu-day-btn--water');
     for (const t of [0, 0.25, 0.5, 0.75, 1]) expect(ratio(white, lerp(from, to, t))).toBeGreaterThanOrEqual(4.5);
   });
 
+  it('"Điểm danh" là nút phụ: không gradient, dùng cặp token nút phụ', () => {
+    const body = /\.tubu-day-btn--checkin \{([^}]*)\}/.exec(HUB)?.[1] ?? '';
+    expect(body).not.toContain('gradient');
+    expect(body).toContain('var(--color-action-secondary-bg)');
+    expect(body).toContain('var(--color-action-secondary-fg)');
+  });
+
   it.each([
+    ['--color-action-secondary-fg', '--color-action-secondary-bg'],
     ['--amber-600', '--amber-50'],
     ['--color-status-success-fg', '--color-status-success-bg'],
     ['--color-text-secondary', '--color-bg-subtle'],

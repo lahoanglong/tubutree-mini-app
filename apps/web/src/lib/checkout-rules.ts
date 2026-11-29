@@ -30,7 +30,7 @@ export function isInvoiceValid(wantInvoice: boolean, invoice: InvoiceInfo): bool
 export function walletUnavailableReason(balance: number, total: number): string | null {
   if (balance >= total) return null;
   if (balance < 0) return walletNegativeCheckoutReason(formatVnd(-balance));
-  return `Số dư chưa đủ — cần thêm ${formatVnd(total - balance)}`;
+  return `Số dư chưa đủ, cần thêm ${formatVnd(total - balance)}`;
 }
 
 /** Các cách thanh toán màn thanh toán cho chọn, cùng Mini App. */

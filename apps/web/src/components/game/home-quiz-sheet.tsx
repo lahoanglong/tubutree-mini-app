@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
+import { smartPush } from '@/lib/root-link-guard';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { fetchProducts, type ProductCard as ProductCardData } from '@tubutree/app-core/api/catalog';
 import { completeHomeQuiz, type HomeQuizResult } from '@tubutree/app-core/api/game';
@@ -168,7 +169,7 @@ export function HomeQuizSheet({ onClose, claimed, onClaimed }: HomeQuizSheetProp
                 variant="secondary"
                 onPress={() => {
                   onClose();
-                  router.push('/san-pham');
+                  smartPush(router, '/san-pham');
                 }}
               >
                 {fillCopy('homeQuiz.result.shop')}

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { canPop, historyIdx, isRootPath, previousPath, recordVisit, resetNavTrail, smartBack, smartNavigate, type NavigateLike } from './smart-nav';
+import { canPop, historyIdx, isRootPath, previousPath, recordVisit, resetNavTrail, resetToRootTab, smartBack, smartNavigate, type NavigateLike } from './smart-nav';
 
 /** Lịch sử giả: `idx` đúng như react-router ghi vào `history.state`. */
 function setIdx(idx: number | undefined) {
@@ -163,5 +163,53 @@ describe('smartNavigate: đích chính là trang ngay trước', () => {
     const navigate = fakeNavigate();
     smartNavigate(navigate, '/checkout', '/cart', { prevPath: '/cart' });
     expect(navigate).toHaveBeenCalledWith(-1);
+  });
+});
+
+describe('resetToRootTab: chạm tab gốc ở thanh đáy', () => {
+  it('đang ở mục đầu của phiên: thay mục đó, không lùi', () => {
+    const navigate = fakeNavigate();
+    resetToRootTab(navigate, '/offers');
+    expect(navigate.mock.calls).toEqual([['/offers', { replace: true }]]);
+  });
+
+  it('sâu 2 mục và mục đầu đã là tab đích: chỉ lùi 2 mục', () => {
+    vi.useFakeTimers();
+    recordVisit('/browse');
+    setIdx(2);
+    const navigate = fakeNavigate();
+    resetToRootTab(navigate, '/browse');
+    vi.advanceTimersByTime(1000);
+    expect(navigate.mock.calls).toEqual([[-2]]);
+    vi.useRealTimers();
+  });
+
+  it('sâu 3 mục, mục đầu là tab khác: lùi 3 mục, popstate xong mới thay bằng tab đích đúng một lần', () => {
+    vi.useFakeTimers();
+    recordVisit('/');
+    setIdx(3);
+    const navigate = fakeNavigate();
+    resetToRootTab(navigate, '/profile');
+    expect(navigate.mock.calls).toEqual([[-3]]);
+    window.dispatchEvent(new PopStateEvent('popstate'));
+    vi.advanceTimersByTime(0);
+    expect(navigate.mock.calls).toEqual([[-3], ['/profile', { replace: true }]]);
+    // Hẹn giờ dự phòng đã huỷ, popstate tới sau không thay thêm lần nữa.
+    window.dispatchEvent(new PopStateEvent('popstate'));
+    vi.advanceTimersByTime(1000);
+    expect(navigate).toHaveBeenCalledTimes(2);
+    vi.useRealTimers();
+  });
+
+  it('popstate không tới (WebView nuốt sự kiện): sau 600ms vẫn thay bằng tab đích', () => {
+    vi.useFakeTimers();
+    setIdx(1);
+    const navigate = fakeNavigate();
+    resetToRootTab(navigate, '/offers');
+    vi.advanceTimersByTime(599);
+    expect(navigate).toHaveBeenCalledTimes(1);
+    vi.advanceTimersByTime(1);
+    expect(navigate.mock.calls).toEqual([[-1], ['/offers', { replace: true }]]);
+    vi.useRealTimers();
   });
 });

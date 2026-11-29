@@ -115,6 +115,8 @@ const openDetail = async (c: HTMLElement, name: string) => {
 };
 
 beforeEach(() => {
+  // Tab đang chọn nằm ở query (useShallowTab): jsdom giữ URL giữa các ca, ca sau phải bắt đầu từ URL trần.
+  window.history.replaceState(null, '', '/');
   state.phase = 'authenticated';
   state.rewards = makeRewardCatalog();
   state.loyalty = { pointsBalance: 30_000, pointsConvertedBalance: 5000, lockedPoints: 0, redeemablePoints: 30_000 };

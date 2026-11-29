@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { smartPush } from '@/lib/root-link-guard';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { CheckCircle2, Clock, Info } from 'lucide-react';
 import type { SubmitExternalClaimResponse } from '@tubutree/shared-types';
@@ -108,7 +109,7 @@ function ShopNowButton() {
   const loyaltyQ = useQuery(loyaltyQuery(coreHttp));
   return (
     <div data-testid="scan-shop-now" style={{ marginTop: 'var(--space-inline-md)' }}>
-      <Button fullWidth size="lg" onPress={() => router.push('/')}>
+      <Button fullWidth size="lg" onPress={() => smartPush(router, '/')}>
         {scanSuccessCtaLabel(usableShopPoints(loyaltyQ.data), 'web')}
       </Button>
     </div>

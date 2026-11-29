@@ -50,6 +50,8 @@ const mount = async () => {
 const codes = (c: HTMLElement) => Array.from(c.querySelectorAll('li > div:first-child > span:first-child')).map((s) => s.textContent);
 
 beforeEach(() => {
+  // Tab đang chọn nằm ở query (useShallowTab): jsdom giữ URL giữa các ca, ca sau phải bắt đầu từ URL trần.
+  window.history.replaceState(null, '', '/');
   state.orders = mk(36);
   state.calls = [];
   state.failPage = 0;

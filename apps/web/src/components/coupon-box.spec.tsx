@@ -322,7 +322,7 @@ describe('CouponBox — dòng thu gọn nói khách đang có mã dùng được
     return r.container;
   };
 
-  it('có mã dùng được → "Bạn có N mã dùng được · giảm đến X" thay câu mời, không áp mã nào', async () => {
+  it('có mã dùng được → "N mã · giảm đến X" thay câu mời, không áp mã nào', async () => {
     state.coupons = [c('GIAM30'), c('FS', { type: 'FREESHIP', value: 15000, maxDiscount: null }), c('BIG', { minOrder: 900000 })];
     state.previews.mockResolvedValue([
       { code: 'GIAM30', eligible: true, discount: 43800 },
@@ -330,7 +330,7 @@ describe('CouponBox — dòng thu gọn nói khách đang có mã dùng được
       { code: 'BIG', eligible: false, reason: 'Cần đơn tối thiểu', discount: 999000 },
     ]);
     const box = await mountWith({ addressId: 'a1' });
-    expect(toggle(box).textContent).toContain('Bạn có 2 mã dùng được · giảm đến 43.800đ');
+    expect(toggle(box).textContent).toContain('2 mã · giảm đến 43.800đ');
     expect(box.querySelector('[data-testid="coupon-placeholder"]')).toBeNull();
     expect(toggle(box).textContent).toContain('Chọn mã');
     expect(state.applied).toEqual([]);
@@ -1090,7 +1090,7 @@ describe('CouponBox — tự áp mã giảm nhiều nhất ở thanh toán', () 
     await flush(10);
     expect(state.removed).toBe(1);
     expect(label(box)).toBeNull();
-    expect(box.textContent).toContain('Bạn có 2 mã dùng được · giảm đến 43.800đ');
+    expect(box.textContent).toContain('2 mã · giảm đến 43.800đ');
     expect(state.applied).toEqual(['GIAM30']);
   });
 
@@ -1153,7 +1153,7 @@ describe('CouponBox — tự áp mã giảm nhiều nhất ở thanh toán', () 
     expect(label(withCode)).toBeNull();
     const off = await mountHarness({ autoApply: false });
     expect(state.applied).toEqual([]);
-    expect(off.textContent).toContain('Bạn có 2 mã dùng được');
+    expect(off.textContent).toContain('2 mã · giảm đến');
   });
 
   it('không mã nào dùng được → không áp', async () => {
@@ -1167,7 +1167,7 @@ describe('CouponBox — tự áp mã giảm nhiều nhất ở thanh toán', () 
     const box = await mountHarness();
     expect(box.querySelector('[role="alert"]')).toBeNull();
     expect(label(box)).toBeNull();
-    expect(box.textContent).toContain('Bạn có 2 mã dùng được');
+    expect(box.textContent).toContain('2 mã · giảm đến');
   });
 
   it('tải lại sau khi gỡ → không áp lại; theo từng khách', async () => {
@@ -1232,7 +1232,7 @@ describe('CouponBox — tự áp mã giảm nhiều nhất ở thanh toán', () 
     mounted.push(r);
     await flush(10);
     expect(state.applied).toEqual([]);
-    expect(r.container.textContent).toContain('Bạn có 2 mã dùng được');
+    expect(r.container.textContent).toContain('2 mã · giảm đến');
   });
 });
 

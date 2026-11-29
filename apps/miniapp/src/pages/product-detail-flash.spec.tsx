@@ -266,7 +266,7 @@ describe('ProductDetailPage — giờ vàng ở chỗ biên (D7 #12)', () => {
       itemCount: quantity,
     });
     const IN_CART_2 = 'Giỏ đã có 2. Thêm 2 thì cả 4 sản phẩm tính giá thường.';
-    const MERGE_2 = 'Giỏ đã có 2: Mua ngay thanh toán cả 3 sản phẩm.';
+    const MERGE_2 = 'Mua ngay sẽ thanh toán cả 3 sản phẩm trong giỏ.';
 
     it('giới hạn 3, giỏ có 2: qty 1 (tổng 3) 3 × 80.000đ; qty 2 (tổng 4) cả dòng giá thường 400.000đ kèm ghi chú theo giỏ', async () => {
       mocks.authStatus = 'authenticated';

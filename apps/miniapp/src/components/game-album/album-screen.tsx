@@ -169,7 +169,7 @@ export function AlbumScreen() {
   } else if (q.isError && !isAlbumOff(q.error)) {
     body = <ErrorState message={getLoadErrorMessage(q.error)} onRetry={() => q.refetch()} />;
   } else if (phase === 'guest' || q.isError) {
-    body = phase === 'guest' ? <EmptyState art="leaf" heading={albumCopy('guest')} ctaLabel={albumCopy('login')} onCta={() => void login()} /> : <EmptyState art="sprout" heading={albumCopy('off')} />;
+    body = phase === 'guest' ? <EmptyState art="leaf" heading={albumCopy('guest')} ctaLabel={albumCopy('login')} onCta={() => void login()} /> : <EmptyState art="sprout" heading={albumCopy('off')} ctaLabel={gameCopy('result.done')} onCta={() => navigate('/game')} />;
   } else if (!r) {
     body = <Skeleton height={240} />;
   } else {

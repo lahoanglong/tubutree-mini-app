@@ -36,6 +36,7 @@ import { SegmentedTabs } from '../components/ui/segmented-tabs';
 import { ShopHeader } from '../components/ui/shop-header';
 import { ShopStatsRow } from '../components/ui/shop-stats-row';
 import { ShopTopBar } from '../components/ui/shop-top-bar';
+import { useTabParam } from '../hooks/use-tab-param';
 import { CartButton } from '../components/cart-button';
 import { CAPSULE_CART_GAP, CAPSULE_CART_SLOT, CAPSULE_INSET_END } from '../utils/capsule';
 import { VoucherTicket } from '../components/ui/voucher-ticket';
@@ -44,6 +45,7 @@ import { brandPageOrigin } from '../utils/brand-origins';
 import { hideBrokenImage } from '@tubutree/app-core/image-fallback';
 
 /** Tiêu đề khi chưa có tên nhãn (đang tải/lỗi); tải xong thì tên nhãn là h1 của ShopHeader. */
+const SHOP_TAB_KEYS: readonly ShopTabKey[] = ['shop', 'products', 'categories', 'story'];
 const PAGE_TITLE = 'Thương hiệu';
 
 /** Số sản phẩm nổi bật trên tab Shop (kệ ngang); phần còn lại ở tab Sản phẩm. */
@@ -61,7 +63,7 @@ export default function BrandViewPage() {
   const qc = useQueryClient();
   const { notify } = useNotify();
   const [shareOpen, setShareOpen] = useState(false);
-  const [tab, setTab] = useState<ShopTabKey>('shop');
+  const [tab, setTab] = useTabParam(SHOP_TAB_KEYS, 'shop');
   const tabsRef = useRef<HTMLDivElement>(null);
   const setSfContext = useStorefrontContext((s) => s.setContext);
   const q = useQuery({ queryKey: ['public-brand', slug], queryFn: () => getPublicBrand(slug), staleTime: 60_000 });

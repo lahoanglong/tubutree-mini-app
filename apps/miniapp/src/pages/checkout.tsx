@@ -1447,7 +1447,7 @@ export default function CheckoutPage() {
         <Box p={4} data-testid="place-notice" role="alert" style={{ background: 'var(--color-bg-surface)' }}>
           {placeNotice === 'unknown' && retryingPlace ? (
             <Text variant="body-sm" as="div" style={{ lineHeight: 18 / 14 }}>
-              Đơn có thể đã được ghi nhận. Bấm Thử lại để gửi lại đúng đơn này — hệ thống nhận ra yêu cầu trùng nên không tạo thêm đơn. Hoặc xem Đơn của tôi.
+              Đơn có thể đã được ghi nhận. Bấm Thử lại để gửi lại đúng đơn này: hệ thống nhận ra yêu cầu trùng nên không tạo thêm đơn. Hoặc xem Đơn của tôi.
             </Text>
           ) : placeNotice === 'unknown' ? (
             <Text variant="body-sm" as="div" style={{ lineHeight: 18 / 14 }}>{PREVIOUS_MAYBE_PLACED}</Text>

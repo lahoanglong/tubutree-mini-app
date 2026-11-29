@@ -13,7 +13,7 @@ const mocks = vi.hoisted(() => ({
   // 08:00 ngày 01/11/2026 giờ Việt Nam.
   now: Date.parse('2026-11-01T01:00:00.000Z'),
 }));
-vi.mock('zmp-ui', async (importOriginal) => ({ ...(await importOriginal<typeof ZmpUi>()), useNavigate: () => mocks.navigate }));
+vi.mock('zmp-ui', async (importOriginal) => ({ ...(await importOriginal<typeof ZmpUi>()), useNavigate: () => mocks.navigate, useLocation: () => ({ pathname: '/', search: '', hash: '', state: null, key: 'k' }) }));
 vi.mock('../../services/shop-api', () => ({
   fetchCatalog: mocks.fetchCatalog,
   fetchForYou: mocks.fetchForYou,
@@ -142,7 +142,7 @@ describe('SuggestFeed: "Gợi ý cho bạn", một lưới 2 cột cuối Trang 
     expect(screen.queryByRole('button', { name: 'Xem thêm' })).toBeNull();
     expect(screen.getByText('Bạn đã xem hết gợi ý hôm nay')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Vào Danh mục' }));
-    expect(mocks.navigate).toHaveBeenCalledWith('/browse');
+    expect(mocks.navigate).toHaveBeenCalledWith('/browse', { replace: true });
   });
 
   it('còn trang sau và chưa tới trần: có "Xem thêm"; chưa hết thì không báo hết', async () => {

@@ -309,8 +309,8 @@ describe('buyNowMergeNote / lineNote: "Mua ngay" thanh toán cả dòng giỏ', 
   it('giỏ có 2, chọn 1, chưa vượt suất: báo "Mua ngay" thanh toán cả 3 (nút ghi 78.000đ)', () => {
     const line = variationLinePreview(variation, item({ perUserLimit: 3 }), 1, 2);
     expect(line.lineTotal).toBe(78_000);
-    expect(buyNowMergeNote(line)).toBe('Giỏ đã có 2: Mua ngay thanh toán cả 3 sản phẩm.');
-    expect(lineNote(line, 1, true)).toBe('Giỏ đã có 2: Mua ngay thanh toán cả 3 sản phẩm.');
+    expect(buyNowMergeNote(line)).toBe('Mua ngay sẽ thanh toán cả 3 sản phẩm trong giỏ.');
+    expect(lineNote(line, 1, true)).toBe('Mua ngay sẽ thanh toán cả 3 sản phẩm trong giỏ.');
   });
 
   it('giỏ chưa có phân loại: không có câu nào', () => {
@@ -333,7 +333,7 @@ describe('buyNowMergeNote / lineNote: "Mua ngay" thanh toán cả dòng giỏ', 
   it('sản phẩm không Giờ vàng cũng thế: giỏ có 2 chọn 1 thì cả 3 × giá thường', () => {
     const line = variationLinePreview(variation, [], 1, 2);
     expect(line.lineTotal).toBe(105_000);
-    expect(lineNote(line, 1, true)).toBe('Giỏ đã có 2: Mua ngay thanh toán cả 3 sản phẩm.');
+    expect(lineNote(line, 1, true)).toBe('Mua ngay sẽ thanh toán cả 3 sản phẩm trong giỏ.');
   });
 });
 

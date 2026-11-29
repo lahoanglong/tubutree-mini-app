@@ -291,7 +291,7 @@ button.tubu-cart-total { cursor: pointer; }
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
-  column-gap: var(--space-inline-xs);
+  column-gap: var(--space-inline-sm);
 }
 .tubu-cart-total-label {
   white-space: nowrap;

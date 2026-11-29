@@ -9,6 +9,7 @@ import { initialRoundState, roundReducer, submitDelayMs } from '@tubutree/app-co
 import { countsForWeeklyRun, recordWeeklyRun } from '@tubutree/app-core/game-weekly-eco';
 import { useLoginWithNotice } from '../../ui/auth-gate';
 import { Button } from '../../ui/button';
+import { EmptyState } from '../../ui/empty-state';
 import { PageHeader } from '../../ui/page-header';
 import { Heading, Text } from '../../ui/text';
 import { useAuthPhase } from '../../../hooks/use-auth-phase';
@@ -159,13 +160,8 @@ export default function MiniRoundShell({ game }: { game: PlayableMiniGame }) {
   let body;
   if (state.phase === 'idle' || state.phase === 'starting') {
     body = disabled ? (
-      <div className="tubu-mg-panel" data-testid="mini-disabled">
-        <Text variant="body-md" as="p">
-          {gameCopy('error.disabled')}
-        </Text>
-        <Button fullWidth size="lg" onPress={back}>
-          {gameCopy('result.done')}
-        </Button>
+      <div data-testid="mini-disabled">
+        <EmptyState art="sprout" heading={gameCopy('error.disabled')} ctaLabel={gameCopy('result.done')} onCta={back} />
       </div>
     ) : (
       <div className="tubu-mg-panel" data-testid="mini-intro">

@@ -25,6 +25,7 @@ import { SegmentedTabs } from '@/components/mini/segmented-tabs';
 import { ShopHeader } from '@/components/mini/shop-header';
 import { ShopStatsRow } from '@/components/mini/shop-stats-row';
 import { ShopTopBar } from '@/components/mini/shop-top-bar';
+import { useShallowTab } from '@/lib/use-shallow-tab';
 import { Text } from '@/components/mini/text';
 import { VoucherTicket } from '@/components/mini/voucher-ticket';
 import { RefillLandingLink, type RefillEntryLink } from '@/components/refill/refill-landing-link';
@@ -42,6 +43,7 @@ export interface BrandBodyProps {
 }
 
 /** Ảnh câu chuyện rộng 240px (`w-60`) trong kệ cuộn ngang. */
+const SHOP_TAB_KEYS: readonly ShopTabKey[] = ['shop', 'products', 'categories', 'story'];
 const STORY_IMAGE_WIDTH = 240;
 const STICKY_TOP = 'calc(var(--safe-top, 0px) + 56px)';
 const TABS_HEIGHT = 62;
@@ -54,7 +56,7 @@ const LINK_BTN = 'inline-flex min-h-11 flex-none items-center justify-center rou
  */
 export function BrandBody({ brand: b, mapOriginId, originFallback = null, refillEntry = null }: BrandBodyProps) {
   const router = useRouter();
-  const [tab, setTab] = useState<ShopTabKey>('shop');
+  const [tab, setTab] = useShallowTab(SHOP_TAB_KEYS, 'shop');
   const [promoNote, setPromoNote] = useState<string | null>(null);
   const tabsRef = useRef<HTMLDivElement>(null);
 

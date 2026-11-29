@@ -114,7 +114,7 @@ export default function FeedPage() {
   if (phase === 'loading') {
     return (
       <Page style={{ background: 'var(--color-bg-canvas)' }}>
-        <PageHeader title={viCommunity.title} />
+        <PageHeader dense title={viCommunity.title} />
         <PostListSkeleton />
       </Page>
     );
@@ -125,7 +125,7 @@ export default function FeedPage() {
   if (phase === 'unavailable') {
     return (
       <Page style={{ background: 'var(--color-bg-canvas)' }}>
-        <PageHeader title={viCommunity.title} />
+        <PageHeader dense title={viCommunity.title} />
         <SessionUnavailable />
       </Page>
     );
@@ -136,7 +136,7 @@ export default function FeedPage() {
     if (preview.isPending && preview.fetchStatus !== 'idle') {
       return (
         <Page style={{ background: 'var(--color-bg-canvas)' }}>
-          <PageHeader title={viCommunity.title} />
+          <PageHeader dense title={viCommunity.title} />
           <PostListSkeleton testId="feed-preview-loading" />
         </Page>
       );
@@ -145,14 +145,14 @@ export default function FeedPage() {
     if (preview.data && preview.data.posts.length > 0) {
       return (
         <Page style={{ background: 'var(--color-bg-canvas)' }}>
-          <PageHeader title={viCommunity.title} subtitle={viCommunity.subtitle} />
+          <PageHeader dense title={viCommunity.title} subtitle={viCommunity.subtitle} />
           <PublicPreviewList posts={preview.data.posts} onLogin={() => void loginWithNotice()} />
         </Page>
       );
     }
     return (
       <Page style={{ background: 'var(--color-bg-canvas)' }}>
-        <PageHeader title={viCommunity.title} />
+        <PageHeader dense title={viCommunity.title} />
         <EmptyState art="sprout" heading={viCommunity.loginToView} body={blocked ?? undefined} ctaLabel={vi.auth.loginCta} onCta={() => void login()} />
       </Page>
     );
@@ -163,6 +163,7 @@ export default function FeedPage() {
       <PullToRefresh onRefresh={() => feed.refetch()} />
 
       <PageHeader
+        dense
         title={viCommunity.title}
         actions={
           // `PageHeader` đã có lề phải 16; bù phần còn lại để hai nút nằm bên trái viên thuốc của Zalo.

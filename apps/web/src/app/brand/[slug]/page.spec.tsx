@@ -84,6 +84,8 @@ const refillPair = (bottleSlug: string, refillSlug: string) => ({
 });
 
 beforeEach(() => {
+  // Tab đang chọn nằm ở query (useShallowTab): jsdom giữ URL giữa các ca, ca sau phải bắt đầu từ URL trần.
+  window.history.replaceState(null, '', '/');
   mocks.brand = BRAND;
   mocks.landing = { enabled: false, pairs: [] };
 });

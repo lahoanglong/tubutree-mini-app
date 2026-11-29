@@ -24,6 +24,7 @@ const mocks = vi.hoisted(() => ({
 vi.mock('zmp-ui', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   useNavigate: () => mocks.navigate,
+  useLocation: () => ({ pathname: '/', search: '', hash: '', state: null, key: 'k' }),
   useSnackbar: () => ({ openSnackbar: mocks.snackbar }),
 }));
 vi.mock('../../store/auth', () => {
@@ -362,7 +363,7 @@ describe('HomeQuizCard: kết quả và gợi ý sản phẩm', () => {
     expect(await screen.findByText(fillCopy('homeQuiz.result.empty'))).toBeInTheDocument();
     expect(screen.queryByTestId('kit-card')).toBeNull();
     fireEvent.click(sheet().getByRole('button', { name: 'Xem sản phẩm' }));
-    expect(mocks.navigate).toHaveBeenCalledWith('/browse');
+    expect(mocks.navigate).toHaveBeenCalledWith('/browse', { replace: true });
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   });
 

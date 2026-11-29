@@ -1,6 +1,6 @@
 import { useState, type CSSProperties, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { useNavigate } from 'zmp-ui';
+import { useSmartNavigate } from '../../lib/smart-nav';
 import { CalendarClock, ChevronDown, ChevronUp, Gift, Leaf, Ticket, Truck, type LucideIcon } from 'lucide-react';
 import { homeCopy } from '@tubutree/app-core/home-copy';
 import { HOME_GIFT_HEIGHT } from '@tubutree/app-core/home-layout';
@@ -77,7 +77,7 @@ export interface NewCustomerGiftProps {
  * Đang tải: khung chờ cùng chiều cao. Lỗi tải hay thiếu cấu hình không được hiện số suy đoán: vẽ `fallback` (không có thì không vẽ gì).
  */
 export function NewCustomerGift({ fallback }: NewCustomerGiftProps) {
-  const navigate = useNavigate();
+  const navigate = useSmartNavigate();
   const authed = useAuthStore((s) => s.status === 'authenticated');
   const userId = useAuthStore((s) => s.user?.id);
   const user = useAuthStore((s) => s.user);

@@ -187,17 +187,17 @@ describe('BackButton: không bao giờ rời web, không bao giờ im lặng', (
   });
 
   it('vào thẳng trang con: bấm đi tới trang cha bằng replace, bấm tiếp ở trang cha lên tiếp chứ không back() về trang con', () => {
-    nav.pathname = '/cong-dong/su-kien';
+    nav.pathname = '/kho-qua/cua-toi';
     const header = document.createElement('header');
-    header.setAttribute('data-back-href', '/cong-dong');
+    header.setAttribute('data-back-href', '/kho-qua');
     document.body.appendChild(header);
     const first = mount(<BackButton />);
     press(first.container);
-    expect(nav.replace).toHaveBeenCalledWith('/cong-dong');
+    expect(nav.replace).toHaveBeenCalledWith('/kho-qua');
     expect(nav.push).not.toHaveBeenCalled();
     first.unmount();
-    nextReplace('/cong-dong');
-    nav.pathname = '/cong-dong';
+    nextReplace('/kho-qua');
+    nav.pathname = '/kho-qua';
     header.removeAttribute('data-back-href');
     const { container } = mount(<BackButton />);
     press(container);

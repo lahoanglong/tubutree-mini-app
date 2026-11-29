@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { backWouldLoop, climbOnNextReplace, historyDepth, pathMatchesPrevious, previousPath, previousPath2, pushOrBack, stepsBackTo } from './nav-depth';
+import { backWouldLoop, climbOnNextReplace, historyDepth, pathMatchesPrevious, previousPath, previousPath2, pushOrBack, resetToRootTab, stepsBackTo } from './nav-depth';
 
 // Next ghi lịch sử bằng pushState/replaceState với state riêng của nó; spec giả lại đúng cách đó.
 const nextPush = (path: string) => window.history.pushState({ __NA: true }, '', path);
@@ -188,5 +188,53 @@ describe('nav-depth: hai mục về trước và nhận ra vòng lùi', () => {
     expect(backWouldLoop('/ctv/gian-hang')).toBe(false);
     nextReplace('/ctv/gian-hang?khoi=c2');
     expect(backWouldLoop('/ctv/gian-hang')).toBe(false);
+  });
+});
+
+describe('nav-depth: resetToRootTab (chạm tab gốc ở thanh đáy)', () => {
+  const settled = () => new Promise<void>((resolve) => setTimeout(resolve, 20));
+
+  it('vào thẳng (độ sâu 0): thay mục hiện tại, không lùi', () => {
+    const go = vi.spyOn(window.history, 'go');
+    const replace = vi.fn();
+    resetToRootTab(replace, '/uu-dai');
+    expect(replace).toHaveBeenCalledWith('/uu-dai');
+    expect(go).not.toHaveBeenCalled();
+    go.mockRestore();
+  });
+
+  it('sâu 2 mục: lùi thật về mục đầu rồi thay bằng tab đích đúng một lần', async () => {
+    nextPush('/san-pham/abc');
+    nextPush('/thanh-toan');
+    const replace = vi.fn();
+    const p = popped();
+    resetToRootTab(replace, '/uu-dai');
+    await p;
+    await settled();
+    expect(window.location.pathname).toBe('/gio-hang');
+    expect(historyDepth()).toBe(0);
+    expect(replace.mock.calls).toEqual([['/uu-dai']]);
+  });
+
+  it('mục đầu đã là tab đích (đường dẫn trần): chỉ lùi, không thay', async () => {
+    nextPush('/san-pham/abc');
+    const replace = vi.fn();
+    const p = popped();
+    resetToRootTab(replace, '/gio-hang');
+    await p;
+    await settled();
+    expect(window.location.pathname).toBe('/gio-hang');
+    expect(replace).not.toHaveBeenCalled();
+  });
+
+  it('mục đầu là tab đích nhưng mang query: vẫn thay về đường dẫn trần', async () => {
+    nextReplace('/gio-hang?ma=A');
+    nextPush('/san-pham/abc');
+    const replace = vi.fn();
+    const p = popped();
+    resetToRootTab(replace, '/gio-hang');
+    await p;
+    await settled();
+    expect(replace.mock.calls).toEqual([['/gio-hang']]);
   });
 });

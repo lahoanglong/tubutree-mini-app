@@ -1,9 +1,9 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useState } from 'react';
 import { useNavigate, useLocation } from 'zmp-ui';
 import { ChevronLeft } from 'lucide-react';
 import { useStorefrontContext } from '../store/storefront-context';
 import { canPop, isRootPath, recordVisit, smartBack } from '../lib/smart-nav';
-import { isBackableRoot, parentPath } from './nav-config';
+import { isBackableRoot, parentPath, showsBottomNav } from './nav-config';
 
 /**
  * Nút back NỔI cho trang con. Vì đã ẩn actionBar gốc Zalo (immersive, content tràn
@@ -15,14 +15,15 @@ import { isBackableRoot, parentPath } from './nav-config';
  * (nội dung không bị nút back đè) — trừ trang hero full-bleed (.page-bleed).
  */
 /** Thanh đặc phía sau nút lùi: cao 56px + vùng an toàn, cùng bề cao với PageHeader (đệm 48px) nên nội dung cuộn lên không chui dưới nút. */
-function BAR_STYLE(solid: boolean, zIndex: number): React.CSSProperties {
+function BAR_STYLE(solid: boolean): React.CSSProperties {
   return {
     position: 'fixed',
     top: 0,
     left: 0,
     right: 0,
     height: 'calc(var(--safe-top) + 56px)',
-    zIndex,
+    // Dưới thanh tên (`ShopTopBar`, `--z-back`) một bậc, nút lùi trên một bậc: nền đặc không che chữ, nút luôn bấm được.
+    zIndex: 'calc(var(--z-back) - 1)',
     background: 'var(--color-bg-surface)',
     borderBottom: '1px solid var(--color-border-subtle)',
     opacity: solid ? 1 : 0,
@@ -40,7 +41,10 @@ export default function BackButton() {
   const fromPath =
     typeof rawFrom === 'string' && rawFrom !== location.pathname ? rawFrom : undefined;
   // Tab gốc ẩn nút (có BottomNav; nút nổi ở đó chỉ gây lùi vòng). Ngoại lệ duy nhất: `/points/scan` vào bằng PUSH từ trang con (`isBackableRoot`).
-  const show = !isRootPath(location.pathname) || isBackableRoot(location.pathname, location.state, canPop);
+  // Trang khám phá có thanh đáy (`/game`, `/feed`, `/recycle`) mở thẳng (mục đầu của phiên): thanh đáy đã lo việc về tab gốc, nút lùi ở đó chỉ trùng việc.
+  const show = isRootPath(location.pathname)
+    ? isBackableRoot(location.pathname, location.state, canPop)
+    : canPop() || !showsBottomNav(location.pathname);
 
   // Vết đường dẫn cho `smartNavigate` biết trang ngay trước (xem lib/smart-nav.ts). Ghi cả khi nút ẩn vì tab gốc cũng là "trang trước".
   const fullPath = location.pathname + (location.search ?? '');
@@ -48,10 +52,13 @@ export default function BackButton() {
     recordVisit(fullPath);
   }, [fullPath]);
 
-  useEffect(() => {
+  // `no-back-btn`: trang con đang ẩn nút (trang khám phá mở thẳng), để PageHeader bỏ 48px chừa cho nút (tokens.css). Gắn trước lần vẽ đầu.
+  const bare = !show && !isRootPath(location.pathname);
+  useLayoutEffect(() => {
     document.body.classList.toggle('with-back-btn', show);
-    return () => document.body.classList.remove('with-back-btn');
-  }, [show]);
+    document.body.classList.toggle('no-back-btn', bare);
+    return () => document.body.classList.remove('with-back-btn', 'no-back-btn');
+  }, [show, bare]);
 
   // Nút lùi nổi đè lên nội dung khi cuộn; cuộn xuống thì nền thanh đặc lên (ở đỉnh vẫn trong suốt để ảnh hero tràn mép).
   const [scrolled, setScrolled] = useState(false);
@@ -81,7 +88,7 @@ export default function BackButton() {
         aria-hidden="true"
         data-back-bar=""
         data-scrolled={scrolled ? 'true' : 'false'}
-        style={BAR_STYLE(scrolled, 199)}
+        style={BAR_STYLE(scrolled)}
       />
       <button
         type="button"
@@ -97,8 +104,7 @@ export default function BackButton() {
           position: 'fixed',
           top: 'calc(var(--safe-top) + 8px)',
           left: 12,
-          // 201, cao hơn thanh tên shop (`ShopTopBar`, 200): nút lùi đứng trước nội dung trong DOM (thứ tự Tab) nên cùng 200 thì thanh đó vẽ đè lên nó.
-          zIndex: 201,
+          zIndex: 'calc(var(--z-back) + 1)',
           width: 44,
           height: 44,
           borderRadius: '50%',

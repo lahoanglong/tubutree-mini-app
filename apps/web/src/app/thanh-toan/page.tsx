@@ -1279,7 +1279,7 @@ export default function CheckoutPage() {
               )}
               {retryingPlace && (
                 <p className="mt-1 text-[color:var(--color-text-secondary)]">
-                  Đơn có thể đã được ghi nhận. Bấm Thử lại để gửi lại đúng đơn này — hệ thống nhận ra yêu cầu trùng nên không tạo thêm đơn. Hoặc xem{' '}
+                  Đơn có thể đã được ghi nhận. Bấm Thử lại để gửi lại đúng đơn này: hệ thống nhận ra yêu cầu trùng nên không tạo thêm đơn. Hoặc xem{' '}
                   <Link href="/tai-khoan/don-hang" className="font-semibold text-[color:var(--color-text-brand)] underline">
                     Đơn của tôi
                   </Link>

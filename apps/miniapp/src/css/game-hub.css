@@ -491,11 +491,15 @@
   outline: 2px solid var(--color-border-focus);
   outline-offset: 2px;
 }
+/* Một nút chính của ngày: "Tưới cây" (lục chủ đạo). "Điểm danh" là nút phụ cùng bảng lục: nền lục nhạt, viền, chữ lục. */
 .tubu-day-btn--water {
-  background-image: linear-gradient(135deg, var(--blue-600), var(--forest-600));
+  background-image: linear-gradient(135deg, var(--forest-500), var(--forest-700));
 }
 .tubu-day-btn--checkin {
-  background-image: linear-gradient(135deg, var(--amber-600), var(--clay-600));
+  background-color: var(--color-action-secondary-bg);
+  border: 1px solid var(--color-action-secondary-border);
+  color: var(--color-action-secondary-fg);
+  box-shadow: none;
 }
 /* Lời mời điểm danh: ba nhịp sáng quanh nút rồi đứng yên, không nhấp nháy mãi. */
 .tubu-day-btn--ready {
@@ -503,11 +507,11 @@
 }
 @keyframes tubu-day-pulse {
   0% {
-    box-shadow: var(--elevation-1), 0 0 0 0 color-mix(in srgb, var(--amber-600) 45%, transparent);
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--forest-600) 40%, transparent);
   }
   70%,
   100% {
-    box-shadow: var(--elevation-1), 0 0 0 10px color-mix(in srgb, var(--amber-600) 0%, transparent);
+    box-shadow: 0 0 0 10px color-mix(in srgb, var(--forest-600) 0%, transparent);
   }
 }
 /* Nút đang chờ lượt kia xong: bỏ gradient để không trông như bấm được; nút đang gửi (aria-busy) giữ màu. */
