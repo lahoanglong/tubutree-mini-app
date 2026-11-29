@@ -75,7 +75,7 @@ describe('channelCompareRows', () => {
   });
 
   it('mua chung dưới 1% không bị nhân 100', () => {
-    expect(row(channelCompareRows({ ...PROD, groupBuy: { discountPct: 0.5, targetSize: 3 } }), 'groupBuy')!.web.text).toBe('Rủ 3 người, giảm 0.5%');
+    expect(row(channelCompareRows({ ...PROD, groupBuy: { discountPct: 0.5, targetSize: 3 } }), 'groupBuy')!.web.text).toBe('Rủ 3 người, giảm 0.5% cho món Tubu');
   });
 
   it('chương trình tắt thì bỏ dòng; không có cấu hình thì còn dòng không cần số', () => {
@@ -89,8 +89,8 @@ describe('channelCompareRows', () => {
   it('số đọc từ cấu hình', () => {
     const rows = channelCompareRows(PROD);
     expect(row(rows, 'welcome')!.web.text).toBe('Giảm 30.000đ đơn đầu');
-    expect(row(rows, 'subscribe')!.web.text).toBe('Giảm 12% mỗi kỳ');
-    expect(row(rows, 'groupBuy')!.web.text).toBe('Rủ 3 người, giảm 15%');
+    expect(row(rows, 'subscribe')!.web.text).toBe('Giảm 12% mỗi kỳ cho món Tubu');
+    expect(row(rows, 'groupBuy')!.web.text).toBe('Rủ 3 người, giảm 15% cho món Tubu');
   });
 });
 
