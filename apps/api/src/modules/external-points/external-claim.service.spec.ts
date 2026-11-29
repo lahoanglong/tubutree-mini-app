@@ -691,6 +691,14 @@ describe('W59: nhập lại 4 số cuối từ dòng lịch sử (retryPhone)', 
     expect(tx.analyticsEvent.create).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ props: expect.objectContaining({ via: 'history', result: 'REVIEW', phoneConfirmed: true }) }) }));
     expect(notifications.notify).not.toHaveBeenCalled();
   });
+  it('(c) W66 chỉ áp khi SĐT tài khoản LỆCH đơn: claim cũ của SĐT web khớp mẫu che 2 số (091*****78) nhập đúng 4 số vẫn sang PENDING như W59', async () => {
+    const { svc, tx } = setup(reviewClaim(), { order: order({ phoneMask: '091*****78', phoneLast3: '678' }) });
+    expect(await svc.retryPhone('u1', { claimId: 'c9' }, '5578')).toMatchObject({ status: 'CLAIMED', claimId: 'c9' });
+    expect(tx.externalPointsClaim.updateMany).toHaveBeenCalledWith({
+      where: { id: 'c9', userId: 'u1', state: 'REVIEW', decidedById: null },
+      data: { state: 'PENDING', reviewReason: null },
+    });
+  });
   it('(c) W66 sau lần xác nhận yếu dòng lịch sử không còn mời nhập lại: lý do mới không phải "chỉ vì SĐT" nên nhập lại là 409 PHONE_RETRY_GONE', async () => {
     const { svc, tx } = setup(reviewClaim({ reviewReason: PHONE_CONFIRM_WEAK_REVIEW_REASON }));
     expect(await codeOf(svc.retryPhone('u1', { claimId: 'c9' }, '5511'))).toBe('PHONE_RETRY_GONE');

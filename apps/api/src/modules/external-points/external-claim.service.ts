@@ -473,9 +473,11 @@ export class ExternalClaimService {
             : undefined;
           return { kind: 'REJECT', code: decision.code, confirm };
         }
-        // W66 (PO A4): đơn chỉ cho so 2 số cuối thì nhập đúng 4 số vẫn chưa đủ tin: claim ở lại REVIEW với lý do mới (không còn là lý do "chỉ vì
-        // SĐT" nên dòng lịch sử thôi mời nhập lại), người kiểm duyệt. Lượt đúng vẫn là lượt xác nhận: REQUIRED cũ thôi tính vào khoá 24h.
-        const weak = isWeakPhoneConfirm(recipientLast4VerifiedDigits(order));
+        // W66 (PO A4): SĐT tài khoản lệch đơn mà đơn chỉ cho so 2 số cuối thì nhập đúng 4 số vẫn chưa đủ tin: claim ở lại REVIEW với lý do mới (không
+        // còn là lý do "chỉ vì SĐT" nên dòng lịch sử thôi mời nhập lại), người kiểm duyệt. Chỉ xét khi SĐT lệch, như lượt gửi mã: claim cũ của SĐT
+        // web khớp đơn thì nhập đúng 4 số vẫn sang PENDING (W59). Lượt đúng vẫn là lượt xác nhận: REQUIRED cũ thôi tính vào khoá 24h.
+        const member = await tx.user.findUnique({ where: { id: userId }, select: { phone: true } });
+        const weak = orderPhoneMatch(member?.phone ?? null, order) === 'MISMATCH' && isWeakPhoneConfirm(recipientLast4VerifiedDigits(order));
         const state = weak ? ('REVIEW' as const) : ('PENDING' as const);
         const moved = await tx.externalPointsClaim.updateMany({
           where: { id: claim.id, userId, state: 'REVIEW', decidedById: null },
