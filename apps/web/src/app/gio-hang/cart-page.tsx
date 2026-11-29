@@ -862,8 +862,9 @@ export default function CartPage() {
           </div>
 
           {/* Giỏ chưa có dòng nào trước tổng (không giảm, không phí giao): khung từ md mở đầu bằng khối mã giảm giá, bỏ vạch kẻ + khoảng trống của nó. */}
-          <div data-testid="cart-summary" className={`h-fit p-4 tabular-nums ${ui.card} max-md:contents lg:pb-0 lg:sticky lg:top-[calc(var(--header-h)+16px)] lg:self-start md:[&>[data-testid=cart-summary-rows]:empty+*]:mt-0 md:[&>[data-testid=cart-summary-rows]:empty+*]:border-t-0 md:[&>[data-testid=cart-summary-rows]:empty+*]:pt-0`}>
-            <div data-testid="cart-summary-rows" className="empty:hidden max-md:hidden">
+          {/* Không đặt tabular-nums ở khung này: couponBox nằm bên trong và sẽ kế thừa (coupon-discount-no-tabular.spec.ts); đặt ở từng khối số. */}
+          <div data-testid="cart-summary" className={`h-fit p-4 ${ui.card} max-md:contents lg:pb-0 lg:sticky lg:top-[calc(var(--header-h)+16px)] lg:self-start md:[&>[data-testid=cart-summary-rows]:empty+*]:mt-0 md:[&>[data-testid=cart-summary-rows]:empty+*]:border-t-0 md:[&>[data-testid=cart-summary-rows]:empty+*]:pt-0`}>
+            <div data-testid="cart-summary-rows" className="tabular-nums empty:hidden max-md:hidden">
             {/* Có giảm hay có phí giao thì hàng này là tiền hàng chưa trừ, hàng cuối là tổng; không có gì xen giữa thì hai số bằng nhau nên chỉ giữ hàng cuối. */}
             {/* Chỉ theo số phí thật: lúc phí còn chờ, hàng cuối vẫn là "Tạm tính" nên thêm hàng này là hai dòng "Tạm tính" cùng số. */}
             {(hasDiscount || ship) && (
@@ -919,13 +920,13 @@ export default function CartPage() {
                 {allSelected ? 'Bỏ món hết' : 'Mua một phần giỏ'}: mã giảm giá được tính lại ở bước thanh toán.
               </p>
             )}
-            <div className="mt-3 flex justify-between border-t border-stone-200 pt-3 font-bold text-stone-900 max-md:hidden lg:hidden">
+            <div className="mt-3 flex justify-between border-t border-stone-200 pt-3 font-bold tabular-nums text-stone-900 max-md:hidden lg:hidden">
               <span>{totalLabel}</span>
               <span>{formatVnd(shownTotal)}</span>
             </div>
             {/* Dưới lg nút và lời giải thích nằm ở thanh dính đáy (cuối trang); từ lg giữ ở khung tóm tắt dính bên phải. */}
             <div className="hidden lg:sticky lg:bottom-0 lg:block lg:bg-stone-0 lg:py-4">
-              <div className="mb-3 flex justify-between border-t border-stone-200 pt-3 font-bold text-stone-900">
+              <div className="mb-3 flex justify-between border-t border-stone-200 pt-3 font-bold tabular-nums text-stone-900">
                 <span>{totalLabel}</span>
                 <span>{formatVnd(shownTotal)}</span>
               </div>
