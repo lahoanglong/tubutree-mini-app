@@ -157,7 +157,7 @@ base.describe('w67: chân trang gọn ở điện thoại', () => {
         return {
           height: Math.round(f.height),
           rows: { contact: rows(contact).size, more: rows(more).size, policy: rows(policy).size },
-          links: [...el.querySelectorAll('a')].map((a) => ({ text: (a.textContent ?? '').trim(), h: Math.round(a.getBoundingClientRect().height), w: Math.round(a.getBoundingClientRect().width) })),
+          links: [...el.querySelectorAll('a')].map((a) => ({ text: (a.textContent ?? '').trim(), h: Math.round(a.getBoundingClientRect().height), w: a.getBoundingClientRect().width })),
           footerBottom: Math.round(f.bottom),
           navTop: nav ? Math.round(nav.getBoundingClientRect().top) : null,
           company: (el.querySelector('[data-testid="footer-company"]')?.textContent ?? '').trim(),
@@ -168,6 +168,8 @@ base.describe('w67: chân trang gọn ở điện thoại', () => {
       expect(m.rows).toEqual({ contact: 1, more: 1, policy: 3 });
       expect(m.links.length, 'hotline + email + (tra cứu đơn) + kênh chính thức + Blog + 7 chính sách').toBeGreaterThanOrEqual(11);
       for (const l of m.links) expect(l.h, `link "${l.text}" cao ${l.h}px`).toBeGreaterThanOrEqual(44);
+      // Bề ngang không làm tròn: "Blog" + icon rộng ~43,6px làm tròn thành 44 nhưng vẫn là vùng chạm nhỏ (w169-uiux-audit đo số thật).
+      for (const l of m.links) expect(l.w, `link "${l.text}" rộng ${l.w}px`).toBeGreaterThanOrEqual(44);
       expect(m.height, `chân trang gọn cao ${m.height}px`).toBeLessThanOrEqual(FOOTER_MAX_HEIGHT);
       if (m.navTop !== null) expect(m.footerBottom, 'chân trang nằm trên thanh đáy').toBeLessThanOrEqual(m.navTop + 1);
       expect(m.company).toMatch(/MST \d{10}/);
