@@ -94,14 +94,39 @@ describe('SiteFooter', () => {
     }
   });
 
-  it('không có link lẻ rớt dòng: chính sách và liên hệ là lưới đều cột (điện thoại: liên hệ 2 cột, chính sách 3 cột; máy tính 4 cột, 7 cột từ lg), không phải hàng tự xuống dòng', async () => {
+  it('không có link lẻ rớt dòng: chính sách và liên hệ là hàng/lưới đều cột (điện thoại: liên hệ 2 cột, lối phụ một hàng 3 mục, chính sách 3 cột; máy tính 4 cột, 7 cột từ lg), không phải hàng tự xuống dòng', async () => {
     mocks.getPublicSupport.mockResolvedValue({ hotline: '0984 606 774', email: 'tubutree@gmail.com', guestOrderLookup: true });
     const out = await html();
     expect(out).toMatch(/<nav aria-label="Chính sách"><ul class="grid gap-x-4 grid-cols-4 lg:grid-cols-7">/);
     expect(out).toMatch(/<nav aria-label="Chính sách \(điện thoại\)"><ul class="grid gap-x-4 grid-cols-\[repeat\(3,auto\)\] justify-between">/);
     const compact = out.match(/<footer[^>]*data-compact-footer[^>]*>[\s\S]*?<\/footer>/)?.[0] ?? '';
     expect(compact).toMatch(/<ul aria-label="Hỗ trợ" class="grid grid-cols-2 gap-x-4">/);
+    expect(compact).toMatch(/<ul aria-label="Liên kết khác" class="flex justify-between gap-x-4[^"]*">/);
     expect(compact).not.toContain('flex-wrap');
+  });
+
+  it('chân trang gọn (điện thoại) cao năm hàng 44px: hotline+email một hàng, tra cứu đơn / kênh chính thức / Blog một hàng riêng, chính sách ba hàng; không link nào mất', async () => {
+    mocks.getPublicSupport.mockResolvedValue({ hotline: '0984 606 774', email: 'tubutree@gmail.com', guestOrderLookup: true });
+    const compact = (await html()).match(/<footer[^>]*data-compact-footer[^>]*>[\s\S]*?<\/footer>/)?.[0] ?? '';
+    const list = (label: string) => compact.match(new RegExp(`<ul aria-label="${label}"[^>]*>[\\s\\S]*?</ul>`))?.[0] ?? '';
+    const contact = list('Hỗ trợ');
+    expect(contact.match(/<a /g)).toHaveLength(2);
+    expect(contact).toContain('href="tel:0984606774"');
+    expect(contact).toContain('href="mailto:tubutree@gmail.com"');
+    const more = list('Liên kết khác');
+    expect(more.match(/<a /g)).toHaveLength(3);
+    expect(more).toContain('href="/don"');
+    expect(more).toContain('href="/channels"');
+    expect(more).toContain('href="https://blog.tubutree.com"');
+    for (const a of compact.match(/<a [^>]*>/g) ?? []) expect(a).toContain('min-h-11');
+  });
+
+  it('cờ tra cứu đơn tắt: hàng lối phụ còn hai mục (kênh chính thức, Blog), chân trang vẫn không có link /don', async () => {
+    mocks.getPublicSupport.mockResolvedValue({ hotline: '0984 606 774', email: 'tubutree@gmail.com' });
+    const compact = (await html()).match(/<footer[^>]*data-compact-footer[^>]*>[\s\S]*?<\/footer>/)?.[0] ?? '';
+    const more = compact.match(/<ul aria-label="Liên kết khác"[^>]*>[\s\S]*?<\/ul>/)?.[0] ?? '';
+    expect(more.match(/<a /g)).toHaveLength(2);
+    expect(more).not.toContain('/don');
   });
 
   it('cờ đặt không đăng nhập bật: lối "Tra cứu đơn hàng" (/don) ở cả chân trang đầy đủ và gọn, chỉ chữ, vùng chạm 44px; cờ tắt thì không có', async () => {

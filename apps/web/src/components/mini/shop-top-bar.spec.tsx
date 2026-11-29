@@ -34,6 +34,12 @@ describe('ShopTopBar (web)', () => {
     expect(bar().getAttribute('aria-hidden')).toBe('true');
   });
 
+  it('nằm đúng mốc `--z-web-back`: trên nền thanh (mốc − 1) của BackButton, dưới nút lùi (mốc + 1)', () => {
+    scrollWindowTo(0);
+    mount(<ShopTopBar title="Shop" threshold={100} />);
+    expect(bar().style.zIndex).toBe('var(--z-web-back)');
+  });
+
   it('chừa 64px bên trái cho nút lùi và 96px bên phải cho nút Zalo như Mini, để tên shop không lệch tâm (G6 #31)', () => {
     scrollWindowTo(0);
     mount(<ShopTopBar title="Shop" threshold={100} />);

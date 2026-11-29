@@ -190,7 +190,8 @@ export default async function SiteFooter() {
     </footer>
 
     {/* Điện thoại: chân trang đầy đủ ẩn (Mini App không có), nhưng hotline, email, chính sách và thông tin thương nhân vẫn phải với tới được từ
-        mọi trang (Bộ Công Thương). Hai lưới đều cột (liên hệ 2 cột, chính sách 3 cột: bảy lối chỉ cao ba hàng) thay hàng link tự xuống dòng. Trang có thanh dính đáy
+        mọi trang (Bộ Công Thương). Ba khối đều hàng, không link tự xuống dòng: liên hệ (hotline + email, màu nhấn) một hàng; lối phụ (tra cứu đơn,
+        kênh chính thức, Blog) một hàng; chính sách 3 cột (bảy lối cao ba hàng): tổng năm hàng 44px. Trang có thanh dính đáy
         ([data-sticky-bar]) thì globals.css ẩn luôn chân trang gọn này, nhắm theo data-compact-footer. */}
     <footer aria-label="Hỗ trợ và chính sách" data-compact-footer className="mt-4 border-t border-stone-200 bg-stone-0 px-4 pb-3 md:hidden">
       <ul aria-label="Hỗ trợ" className="grid grid-cols-2 gap-x-4">
@@ -209,6 +210,8 @@ export default async function SiteFooter() {
             <span className="break-all">{email}</span>
           </a>
         </li>
+      </ul>
+      <ul aria-label="Liên kết khác" className="flex justify-between gap-x-4 border-t border-stone-100">
         {guestOrderLookup && (
           <li className="min-w-0">
             <Link href="/don" className={GRID_LINK}>

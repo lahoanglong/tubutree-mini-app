@@ -273,6 +273,9 @@
   --z-sticky: 20;
   --z-nav: 100;
   --z-back: 110;
+  /* Chỉ web: web xếp lớp theo thang Tailwind (thanh dính z-20/30, thanh đáy và header z-40, sheet/hộp thoại z-50), nên `--z-back` (110) sẽ nằm TRÊN sheet.
+     Nút lùi nổi dưới 50 để lớp phủ che được nó: nền thanh = mốc − 1, tên shop (ShopTopBar) = mốc, nút lùi = mốc + 1 (cùng thứ tự với `--z-back` ở Mini App). */
+  --z-web-back: 40;
   --z-overlay: 900;
   --z-sheet: 1000;
   --z-dialog: 1100;

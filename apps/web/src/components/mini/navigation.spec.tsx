@@ -1,6 +1,8 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, useState } from 'react';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { click, typeInto } from '@/test-utils/dom';
 import { mount } from './harness';
 
@@ -73,9 +75,32 @@ describe('BackButton', () => {
 });
 
 describe('BackButton lớp phủ', () => {
+  // Mốc `--z-web-back` khai ở design-tokens/tokens.css; style nội tuyến chỉ nói "mốc ± n", nên spec đọc mốc thật từ CSS rồi quy ra số.
+  const css = readFileSync(join(__dirname, '../../../../../packages/design-tokens/src/tokens.css'), 'utf8');
+  const TOKEN = Number(/--z-web-back:\s*(\d+)\s*;/.exec(css)?.[1]);
+  const zOf = (el: HTMLElement) => {
+    const m = /^calc\(var\(--z-web-back\) ([+-]) (\d+)\)$/.exec(el.style.zIndex);
+    if (m) return TOKEN + (m[1] === '+' ? 1 : -1) * Number(m[2]);
+    return el.style.zIndex === 'var(--z-web-back)' ? TOKEN : Number(el.style.zIndex);
+  };
+
   it('nút nổi thấp hơn Sheet (z-50) và OnboardingGate (z-60) để lớp phủ che được nó', () => {
     const b = mount(<BackButton />).container.querySelector('button')!;
-    expect(Number(b.style.zIndex)).toBeLessThan(50);
+    expect(zOf(b)).toBeLessThan(50);
+  });
+
+  it('thứ tự lớp dùng token `--z-web-back`: nền thanh < nút lùi, cả hai dưới Sheet z-50, không còn số 39/40 viết cứng', () => {
+    const c = mount(<BackButton />).container;
+    const bar = c.querySelector<HTMLElement>('[data-back-bar]')!;
+    const btn = c.querySelector<HTMLElement>('button')!;
+    expect(Number.isFinite(TOKEN)).toBe(true);
+    expect(TOKEN).toBeLessThan(49);
+    expect(zOf(bar)).toBe(TOKEN - 1);
+    expect(zOf(btn)).toBe(TOKEN + 1);
+    expect(zOf(bar)).toBeLessThan(zOf(btn));
+    for (const f of ['back-button.tsx', 'shop-top-bar.tsx']) {
+      expect(readFileSync(join(__dirname, f), 'utf8'), `${f} không viết cứng z-index`).not.toMatch(/zIndex:\s*\d+/);
+    }
   });
 
   it('hai bản cùng gắn: gỡ một bản không làm mất with-back-btn của bản còn lại', () => {
