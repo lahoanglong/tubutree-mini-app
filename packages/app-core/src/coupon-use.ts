@@ -35,7 +35,7 @@ export function couponHint(previews: readonly CouponPreviewDTO[] | null | undefi
 
 /**
  * Giỏ chưa chọn địa chỉ thì mã freeship chưa có số tiền: nói số mã thôi, không hứa "giảm đến 0đ". Có số tiền thì cùng khuôn và cùng số tiền
- * "{n} mã · giảm đến {x}" với dòng ở chân giỏ (`couponHintShort`): câu dài cũ làm số tiền rớt xuống dòng riêng ở 375px.
+ * "{n} mã · giảm đến {x}" với dòng ở chân giỏ (`couponHintShort`), đủ ngắn để số tiền không rớt xuống dòng riêng ở 375px.
  */
 export function couponHintText(hint: CouponHint, formatMoney: (n: number) => string): string {
   return hint.maxSaving > 0 ? `${hint.count} mã · giảm đến ${formatMoney(hint.maxSaving)}` : `Bạn có ${hint.count} mã dùng được`;

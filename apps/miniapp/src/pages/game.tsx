@@ -241,7 +241,7 @@ export default function GamePage() {
           )}
         </GameTabPanel>
 
-        {/* Sảnh Game: mọi game chơi được (hai game hành động, game mini, Chọn Chuẩn Xanh) và Vòng quay trong một lưới thẻ. */}
+        {/* Sảnh Game: mọi game chơi được (hai game hành động, game mini, Chọn Chuẩn Xanh) trong một lưới thẻ; khối Vòng quay nằm ngay dưới. */}
         <GameTabPanel tab="games" active={tab === 'games'}>
           <ArcadeHub mini={mini.today} />
           {!mini.quiz && <div id="game-quiz">

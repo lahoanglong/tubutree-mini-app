@@ -146,6 +146,7 @@ export function ExternalClaimsTab({ isAdmin, canAct, meId, seed }: Who & { seed?
       <ExternalClaimsFunnelCard
         onShowWeak={() => {
           setState('');
+          setTyped('');
           setAttention('weak_confirm');
         }}
       />

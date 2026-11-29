@@ -60,11 +60,12 @@ import { announcePdpNavigation } from '@/components/skeletons/pdp-nav-event';
 
 // Sheet lọc và danh sách gợi ý chỉ hiện sau khi khách chạm: tách khỏi JS tải lần đầu của /san-pham. Hai chunk được nạp ngay khi mã trang chạy trên trình
 // duyệt (trước cả hydrate), để chạm "Lọc" hay ô tìm (vào từ ô tìm của Trang chủ, `?focus=search`) lần đầu không phải chờ thêm một lượt mạng.
+// Lượt nạp sớm lỗi (mạng chập chờn) không báo lỗi riêng: lượt nạp của chính thành phần sẽ ném và khung lỗi tự tải lại trang một lần (`useChunkRecovery`).
 const FilterSheet = dynamic(() => import('./filter-sheet').then((m) => m.FilterSheet), { ssr: false });
 const SuggestList = dynamic(() => import('./suggest-list').then((m) => m.SuggestList), { ssr: false });
 if (typeof window !== 'undefined') {
-  void import('./filter-sheet');
-  void import('./suggest-list');
+  import('./filter-sheet').catch(() => undefined);
+  import('./suggest-list').catch(() => undefined);
 }
 
 

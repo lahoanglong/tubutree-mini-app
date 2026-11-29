@@ -37,7 +37,6 @@ const FONT_OPTIONS: { scale: FontScale; label: string; glyph: string }[] = [
   { scale: 'large', label: 'Lớn', glyph: 'text-lg' },
 ];
 
-/** Cài đặt (cùng nội dung với `settings.tsx` của Mini App): thông báo lưu trên server, cỡ chữ, liên kết hồ sơ/địa chỉ, đăng xuất, xoá tài khoản. */
 /**
  * Mùa Noel: tắt/bật tuyết ở đây thay vì phải về thẻ cây thông ở Trang chủ (cùng khoá với nút ❄️ ở đó). Thành phần riêng nằm trong phần đã đăng nhập:
  * khách và lúc đang khôi phục phiên trang không gọi API nào, kể cả cấu hình công khai. Đọc kho sau mount: HTML máy chủ không có kho.
@@ -59,6 +58,7 @@ function SnowSwitch() {
   );
 }
 
+/** Cài đặt (cùng nội dung với `settings.tsx` của Mini App): thông báo lưu trên server, cỡ chữ, liên kết hồ sơ/địa chỉ, đăng xuất, xoá tài khoản. */
 export default function SettingsPage() {
   const fontGroup = useRovingGroup();
   const { logout } = useAuth();

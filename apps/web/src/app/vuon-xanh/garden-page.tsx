@@ -80,7 +80,7 @@ const HubShapeContext = createContext<{ cards: number; guest: boolean }>({ cards
 
 /**
  * Khung chờ của Sảnh Game cùng khuôn với sảnh thật (tiêu đề 44px, ô khung giờ thưởng 88px, lưới hai cột thẻ 234px ở điện thoại, 210px từ md, đo ở
- * 375/1280px): thẻ thật thay vào không đẩy khối dưới (khung cũ cố định 560px cao hơn sảnh hai thẻ ~170px).
+ * 375/1280px): thẻ thật thay vào không đẩy khối dưới.
  */
 function ArcadeHubSkeleton() {
   const { cards, guest } = useContext(HubShapeContext);
@@ -348,7 +348,7 @@ function GameBody() {
           </GameCol>
         </GameTabPanel>
 
-        {/* Sảnh Game: mọi game chơi được (hai game hành động, game mini, Chọn Chuẩn Xanh) và Vòng quay trong một lưới thẻ, như Mini App. */}
+        {/* Sảnh Game: mọi game chơi được (hai game hành động, game mini, Chọn Chuẩn Xanh) trong một lưới thẻ, như Mini App; khối Vòng quay nằm ngay dưới. */}
         <GameTabPanel tab="games" active={tab === 'games'}>
           <div className="flex flex-col gap-3">
             <ArcadeHubSlot mini={miniToday} />
