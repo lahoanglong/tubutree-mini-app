@@ -3,7 +3,7 @@ import { useNavigate, useLocation } from 'zmp-ui';
 import { ChevronLeft } from 'lucide-react';
 import { useStorefrontContext } from '../store/storefront-context';
 import { canPop, isRootPath, recordVisit, smartBack } from '../lib/smart-nav';
-import { isBackableRoot } from './nav-config';
+import { isBackableRoot, parentPath } from './nav-config';
 
 /**
  * Nút back NỔI cho trang con. Vì đã ẩn actionBar gốc Zalo (immersive, content tràn
@@ -88,8 +88,10 @@ export default function BackButton() {
         aria-label="Quay lại"
         className="tubu-press"
         onClick={() => {
-          // Còn lịch sử thì lùi thật (navigate(-1)); `state.from` chỉ còn là đích khi mở thẳng trang con (share-link/thông báo, idx 0).
-          smartBack(navigate, fromPath ?? (sfSlug ? (sfKind === 'brand' ? `/brand/${sfSlug}` : `/s/${sfSlug}`) : '/'));
+          // Còn lịch sử thì lùi thật (navigate(-1)); `state.from` chỉ còn là đích khi mở thẳng trang con (share-link/thông báo, idx 0). Lùi mà quay
+          // vòng về chính màn này thì về trang cha cố định, không theo `state.from` (nó có thể chính là màn kia của vòng).
+          const parent = sfSlug ? (sfKind === 'brand' ? `/brand/${sfSlug}` : `/s/${sfSlug}`) : parentPath(location.pathname);
+          smartBack(navigate, fromPath ?? parent, { currentPath: location.pathname, parentPath: parent === location.pathname ? '/' : parent });
         }}
         style={{
           position: 'fixed',

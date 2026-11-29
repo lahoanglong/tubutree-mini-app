@@ -6,6 +6,7 @@ import { useActiveOrderCount } from '../hooks/use-active-order-count';
 import { useOffersDot } from '../hooks/use-offers-dot';
 import { useEngagementDots } from '../hooks/use-engagement-dots';
 import { NAV_TABS, showsBottomNav, type NavTab } from './nav-config';
+import { stepsBackTo } from '../lib/smart-nav';
 import { Icon } from './ui/icon';
 import { Text } from './ui/text';
 import { CountBadge } from './ui/cart-badge';
@@ -42,8 +43,11 @@ export default function BottomNav() {
       scrollPageToTop();
       return;
     }
-    // Tab gốc ↔ tab gốc thay mục hiện tại (không chồng lịch sử ngang): Back từ tab nào cũng không bị trượt qua hàng loạt tab đã mở.
-    navigate(t.path, { replace: true });
+    // Tab gốc ↔ tab gốc thay mục hiện tại (không chồng lịch sử ngang): Back từ tab nào cũng không bị trượt qua hàng loạt tab đã mở. Tab đích đã
+    // nằm ngay trong hai mục trước (vào Vườn Xanh từ Trang chủ rồi bấm "Trang chủ") thì lùi thật về nó, kẻo hai mục liền nhau cùng một tab.
+    const steps = stepsBackTo(t.path, true);
+    if (steps) navigate(-steps);
+    else navigate(t.path, { replace: true });
   };
 
   return (

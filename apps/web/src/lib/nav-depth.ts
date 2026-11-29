@@ -5,8 +5,12 @@
 // Cùng lúc push, đường dẫn trang đang đứng (pathname + query) được ghi thành `tubuPrev` trên mục MỚI: đó là "trang ngay trước" trong lịch sử, để
 // liên kết như "Về giỏ hàng" biết khi nào nên lùi thật (router.back) thay vì đẩy thêm một bản sao của trang trước (Giỏ → Thanh toán → Giỏ). replace giữ nguyên
 // `tubuPrev` của mục hiện tại vì mục đứng trước nó trong lịch sử không đổi. Bản Mini App làm việc này bằng vết trong bộ nhớ (lib/smart-nav.ts).
+// `tubuPrev2` là trang đứng trước `tubuPrev` (hai mục về trước): đủ để nút lùi và thanh đáy nhận ra vòng A → B → A mà không cần giữ cả vết lịch sử.
 const KEY = 'tubuDepth';
 const PREV = 'tubuPrev';
+const PREV2 = 'tubuPrev2';
+// `tubuStep`: mục do trang tự đẩy cho một bước trong chính nó (`shallowPush`, vd mở một khối của trình dựng gian hàng) để Back đóng bước đó.
+const STEP = 'tubuStep';
 
 function currentState(): Record<string, unknown> | null {
   const s: unknown = typeof window === 'undefined' ? null : window.history.state;
@@ -25,7 +29,46 @@ export function previousPath(): string | undefined {
   return typeof p === 'string' && p !== '' ? p : undefined;
 }
 
+/** Trang đứng trước trang ngay trước (hai mục về trước), chỉ khi lịch sử trong web đủ sâu. */
+export function previousPath2(): string | undefined {
+  if (historyDepth() < 2) return undefined;
+  const p = currentState()?.[PREV2];
+  return typeof p === 'string' && p !== '' ? p : undefined;
+}
+
 const pathOnly = (p: string): string => p.split(/[?#]/)[0] ?? p;
+
+/**
+ * Số mục phải lùi để về lại `pathname` nếu nó nằm ngay trong hai mục trước (1 hoặc 2), không thì 0. Thanh đáy và link giữa các tab gốc dùng số này
+ * để lùi thật thay vì chồng thêm một bản sao của tab đã có trong lịch sử. `exact`: mục đó phải đúng là đường dẫn trần, không kèm query, để chạm tab
+ * "Danh mục" không lùi về một danh sách đang lọc.
+ */
+export function stepsBackTo(pathname: string, exact = false): 0 | 1 | 2 {
+  const hit = (p: string | undefined) => p !== undefined && (exact ? p : pathOnly(p)) === pathname;
+  if (hit(previousPath())) return 1;
+  return hit(previousPath2()) ? 2 : 0;
+}
+
+/**
+ * Lùi một mục có đưa khách về chính màn đang đứng không: trang trước cùng pathname (chỉ đổi tab, bộ lọc, hash), hoặc trang trước nữa là màn này
+ * (A → B → A, lùi tới B rồi B lại lùi về A). Gặp vậy nút lùi đi thẳng tới trang cha thay vì lùi. Mục do trang tự đẩy cho một bước của chính nó
+ * (`tubuStep`) thì không tính: lùi một mục ở đó là đóng bước, đúng ý trang.
+ */
+export function backWouldLoop(pathname: string): boolean {
+  const steps = stepsBackTo(pathname);
+  return steps === 2 || (steps === 1 && currentState()?.[STEP] !== true);
+}
+
+let climbTo: string | null = null;
+
+/**
+ * Gọi ngay trước `router.replace(target)` khi nút lùi thoát vòng: mục thay thế được đóng dấu độ sâu 0 (bỏ luôn trang trước), nên bấm lùi tiếp
+ * sẽ leo dần lên trang cha chứ không lùi ngược vào đoạn lịch sử vòng vừa thoát. Chỉ áp cho replaceState tới đúng `target`; khách kịp bấm sang trang
+ * khác (pushState) trước khi replace xong thì bỏ.
+ */
+export function climbOnNextReplace(target: string): void {
+  climbTo = pathOnly(target);
+}
 
 /**
  * Đích khớp trang trước theo pathname. Đích có `?query` hay `#` phải khớp đủ để không lùi nhầm sang tab khác của cùng trang
@@ -48,8 +91,21 @@ export function pushOrBack(router: { back: () => void; push: (href: string) => v
 }
 
 // Chỉ đóng dấu state dạng object (Next luôn truyền object); state null/ngoài ý muốn giữ nguyên để không làm Next hiểu sai mục lịch sử.
-const stamp = (state: unknown, depth: number, prev: string | undefined) =>
-  state && typeof state === 'object' ? { ...(state as object), [KEY]: depth, ...(prev === undefined ? {} : { [PREV]: prev }) } : state;
+const stamp = (state: unknown, depth: number, prev: string | undefined, prev2: string | undefined, step = false) =>
+  state && typeof state === 'object'
+    ? { ...(state as object), [KEY]: depth, [PREV]: prev ?? '', [PREV2]: prev2 ?? '', ...(step ? { [STEP]: true } : {}) }
+    : state;
+
+const targetPath = (url: string | URL | null | undefined): string | null => {
+  if (url === null || url === undefined) return null;
+  try {
+    return new URL(String(url), window.location.href).pathname;
+  } catch {
+    return null;
+  }
+};
+
+const str = (v: unknown): string | undefined => (typeof v === 'string' && v !== '' ? v : undefined);
 
 const PATCHED = Symbol.for('tubu.history.depth');
 
@@ -61,11 +117,17 @@ export function trackHistoryDepth(): void {
   const push = h.pushState;
   const replace = h.replaceState;
   h.pushState = function pushState(this: History, state, unused, url) {
-    return push.call(this, stamp(state, historyDepth() + 1, `${window.location.pathname}${window.location.search}`), unused, url);
+    climbTo = null;
+    const here = `${window.location.pathname}${window.location.search}`;
+    return push.call(this, stamp(state, historyDepth() + 1, here, historyDepth() > 0 ? str(currentState()?.[PREV]) : undefined), unused, url);
   };
   h.replaceState = function replaceState(this: History, state, unused, url) {
-    const prev = currentState()?.[PREV];
-    return replace.call(this, stamp(state, historyDepth(), typeof prev === 'string' ? prev : undefined), unused, url);
+    if (climbTo !== null && targetPath(url) === climbTo) {
+      climbTo = null;
+      return replace.call(this, stamp(state, 0, undefined, undefined), unused, url);
+    }
+    const cur = currentState();
+    return replace.call(this, stamp(state, historyDepth(), str(cur?.[PREV]), str(cur?.[PREV2]), cur?.[STEP] === true), unused, url);
   };
 }
 

@@ -51,6 +51,7 @@ import { useLockedMutation } from '@/components/game/use-locked-mutation';
 import { useAuthPhase } from '@/lib/auth-phase';
 import { refreshSession as refreshWebSession } from '@/lib/client-api';
 import { coreHttp } from '@/lib/core-http';
+import { pushOrBack } from '@/lib/nav-depth';
 import { loginHref } from '@/lib/return-to';
 import { isWebRouteReady } from '@/lib/route-map';
 import { usePublicConfig } from '@/lib/use-public-config';
@@ -388,7 +389,8 @@ export default function MiniRoundShell({ game }: { game: PlayableMiniGame }) {
     [],
   );
   const onFinish = useCallback((answers: unknown[]) => dispatch({ type: 'finish', answers, now: Date.now() }), [dispatch]);
-  const back = () => router.push(GAME_PATH);
+  // Vào màn chơi từ Vườn Xanh rồi "Về Vườn Xanh": lùi thật, không đẩy thêm bản sao để Back dội lại màn chơi.
+  const back = () => pushOrBack(router, GAME_PATH);
   const login = () => router.push(loginHref(miniPlayPath.web(game)));
   // Bộ sản phẩm khách chưa đăng nhập bấm thêm ở ván trước (đã sang đăng nhập rồi quay về): hiện lại trên màn bắt đầu để khách bấm thêm.
   const [pendingBasket, setPendingBasket] = useState<MiniProductCard[] | null>(null);

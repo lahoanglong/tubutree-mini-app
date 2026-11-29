@@ -9,6 +9,7 @@ import { dedupeTagsAgainstProducts } from './post-tags';
 import { miniBleed } from '@/components/loyalty/mini-surface';
 import { ProductThumb } from '@/components/mini';
 import { hideBrokenImage } from '@tubutree/app-core/image-fallback';
+import { useOptionalPathname } from '@/lib/optional-nav';
 
 const CLAMP3 = { display: '-webkit-box', WebkitLineClamp: 3, WebkitBoxOrient: 'vertical', overflow: 'hidden' } as const;
 const CLAMP1 = { display: '-webkit-box', WebkitLineClamp: 1, WebkitBoxOrient: 'vertical', overflow: 'hidden' } as const;
@@ -18,6 +19,8 @@ const STRETCHED = 'block min-h-11 py-2.5 -my-2.5 after:absolute after:inset-0 af
 
 /** Thẻ bài đăng của bảng tin: vỏ không tương tác, liên kết thật bọc tiêu đề (bài không tiêu đề thì bọc nội dung). */
 export function PostCard({ post }: { post: FeedItem }) {
+  // Đang ở bảng tin thì chọn hashtag là đổi bộ lọc tại chỗ (replace): Back rời bảng tin, không tua lại từng hashtag đã chạm.
+  const onFeed = useOptionalPathname() === '/cong-dong';
   const label = KIND_LABEL[post.kind];
   const KindIcon = KIND_ICON[post.kind];
   const tags = dedupeTagsAgainstProducts(post.tags, post.productTags);
@@ -87,6 +90,7 @@ export function PostCard({ post }: { post: FeedItem }) {
             <Link
               key={t.slug}
               href={`/cong-dong?tag=${encodeURIComponent(t.slug)}&tagName=${encodeURIComponent(t.name)}`}
+              replace={onFeed}
               className="relative z-10 inline-flex min-h-11 max-w-[60%] items-center gap-1 rounded-full bg-stone-100 px-3 text-xs font-medium text-forest-700"
             >
               <Hash className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />

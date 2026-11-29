@@ -9,7 +9,7 @@ describe('shallow-url', () => {
     const push = vi.spyOn(window.history, 'pushState').mockImplementation(() => undefined);
     const replace = vi.spyOn(window.history, 'replaceState').mockImplementation(() => undefined);
     shallowPush('/ctv/gian-hang?khoi=c1', { builderSection: true });
-    expect(push).toHaveBeenCalledWith({ builderSection: true }, '', '/ctv/gian-hang?khoi=c1');
+    expect(push).toHaveBeenCalledWith({ builderSection: true, tubuStep: true }, '', '/ctv/gian-hang?khoi=c1');
     shallowReplace('/ctv/gian-hang');
     expect(replace).toHaveBeenCalledWith({}, '', '/ctv/gian-hang');
   });

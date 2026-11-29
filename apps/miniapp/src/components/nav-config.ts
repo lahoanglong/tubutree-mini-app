@@ -33,6 +33,11 @@ export function showsBottomNav(pathname: string): boolean {
   return isRootPath(pathname) || (NAV_DISCOVERY_PATHS.miniapp as readonly string[]).includes(pathname);
 }
 
+/** Trang cha khi nút lùi không lùi được (mở thẳng, hoặc lùi sẽ quay vòng): trang con của một trang khám phá về trang đó, còn lại về Trang chủ. */
+export function parentPath(pathname: string): string {
+  return (NAV_DISCOVERY_PATHS.miniapp as readonly string[]).find((d) => pathname.startsWith(`${d}/`)) ?? '/';
+}
+
 /**
  * Tab gốc `/points/scan` có hiện nút lùi không. Dòng "Tích điểm đơn sàn" trong popup "Cách tính Điểm Xanh" ở trang sản phẩm mở màn quét kèm
  * `state.from`: khách vào kiểu đó cần nút lùi về đúng trang sản phẩm. Vào bằng thanh đáy, mở nguội hay deep link (không `from`, hoặc `from` là tab

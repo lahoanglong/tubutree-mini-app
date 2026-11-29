@@ -4,7 +4,7 @@
 import { useEffect, useState } from 'react';
 import { ChevronLeft } from 'lucide-react';
 import { useOptionalPathname, useOptionalRouter } from '@/lib/optional-nav';
-import { historyDepth, trackHistoryDepth } from '@/lib/nav-depth';
+import { backWouldLoop, climbOnNextReplace, historyDepth, trackHistoryDepth } from '@/lib/nav-depth';
 import { isWebRouteReady } from '@/lib/route-map';
 import { isWebRootPath } from '@/lib/web-nav';
 
@@ -87,8 +87,12 @@ export default function BackButton({ fallbackHref, className }: BackButtonProps)
         aria-label="Quay lại"
         className={className ? `tubu-press ${className}` : 'tubu-press'}
         onClick={() => {
-          // Có mục lịch sử trước đó trong web thì lùi một bước. Không thì back() sẽ rời site (link chia sẻ, tab mới) nên đi tới trang cha bằng replace: mục mới giữ độ sâu 0 để bấm tiếp còn leo lên, không dội về trang con.
-          if (historyDepth() > 0) {
+          // Có mục lịch sử trước đó trong web thì lùi một bước, trừ khi lùi chỉ đưa về chính màn này (mục trước cùng trang, khác tab/bộ lọc, hoặc
+          // vòng A → B → A). Không lùi được thì đi tới trang cha bằng replace: back() ở mục đầu sẽ rời site (link chia sẻ, tab mới), và mục thay thế
+          // mang độ sâu 0 để bấm tiếp còn leo lên, không dội về trang con.
+          const here = window.location.pathname;
+          const loops = historyDepth() > 0 && backWouldLoop(here);
+          if (historyDepth() > 0 && !loops) {
             if (router) router.back();
             else window.history.back();
             return;
@@ -98,6 +102,7 @@ export default function BackButton({ fallbackHref, className }: BackButtonProps)
             ?.getAttribute('data-back-href');
           let target = fallbackHref ?? declared ?? parentOf(pathname);
           if (target === pathname) target = '/';
+          if (loops) climbOnNextReplace(target);
           if (router) router.replace(target);
           else window.location.replace(target);
         }}

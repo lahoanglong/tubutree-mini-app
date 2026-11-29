@@ -12,6 +12,7 @@ vi.mock('../store/storefront-context', () => ({
 }));
 
 import BackButton from './back-button';
+import { recordVisit, resetNavTrail } from '../lib/smart-nav';
 import { ShopTopBar } from './ui/shop-top-bar';
 
 describe('BackButton — ROOTS từ nav-config', () => {
@@ -104,6 +105,7 @@ function setIdx(idx: number) {
 describe('BackButton: lùi thật, không đẩy chồng (W163)', () => {
   beforeEach(() => {
     mocks.navigate.mockClear();
+    resetNavTrail();
     setIdx(0);
   });
   it('tab gốc luôn ẩn nút, kể cả khi state còn `from` (bám theo từ trang khác)', () => {
@@ -178,5 +180,57 @@ describe('BackButton: /points/scan vào bằng PUSH từ trang con (W44)', () =>
     mocks.location = { pathname: '/offers', search: '', state: { from: '/product/dau-goi-buoi' } };
     render(<BackButton />);
     expect(screen.queryByRole('button', { name: 'Quay lại' })).toBeNull();
+  });
+  it('mục trước là chính trang này (chỉ khác tab): về trang cha bằng replace, không lùi vòng', () => {
+    setIdx(1);
+    recordVisit('/orders?tab=shipping');
+    setIdx(2);
+    mocks.location = { pathname: '/orders', search: '?tab=done', state: null };
+    render(<BackButton />);
+    act(() => screen.getByRole('button', { name: 'Quay lại' }).click());
+    expect(mocks.navigate).toHaveBeenCalledTimes(1);
+    expect(mocks.navigate).toHaveBeenCalledWith('/', { replace: true });
+  });
+  it('vòng A → B → A: về trang cha cố định, không theo `from` (chính là màn B)', () => {
+    setIdx(1);
+    recordVisit('/game/play/quiz');
+    setIdx(2);
+    recordVisit('/cart');
+    setIdx(3);
+    mocks.location = { pathname: '/game/play/quiz', search: '', state: { from: '/cart' } };
+    render(<BackButton />);
+    act(() => screen.getByRole('button', { name: 'Quay lại' }).click());
+    expect(mocks.navigate).toHaveBeenCalledWith('/game', { replace: true });
+  });
+  it('A → B → C: không vòng, vẫn lùi thật', () => {
+    setIdx(1);
+    recordVisit('/orders');
+    setIdx(2);
+    recordVisit('/order/TB1');
+    setIdx(3);
+    mocks.location = { pathname: '/product/abc', search: '', state: null };
+    render(<BackButton />);
+    act(() => screen.getByRole('button', { name: 'Quay lại' }).click());
+    expect(mocks.navigate).toHaveBeenCalledWith(-1);
+  });
+  it('thoát vòng rồi bấm lùi tiếp ở trang cha: leo lên trang cha kế, không lùi ngược vào vòng', () => {
+    setIdx(1);
+    recordVisit('/game/play/quiz');
+    setIdx(2);
+    recordVisit('/cart');
+    setIdx(3);
+    mocks.location = { pathname: '/game/play/quiz', search: '', state: null };
+    const first = render(<BackButton />);
+    act(() => screen.getByRole('button', { name: 'Quay lại' }).click());
+    expect(mocks.navigate).toHaveBeenLastCalledWith('/game', { replace: true });
+    first.unmount();
+    // react-router thay mục: cùng vị trí, key mới; nút lùi của trang cha ghi vết rồi được bấm.
+    window.history.replaceState({ idx: 3, key: 'climbed', usr: null }, '');
+    mocks.location = { pathname: '/game', search: '', state: null };
+    mocks.navigate.mockClear();
+    render(<BackButton />);
+    act(() => screen.getByRole('button', { name: 'Quay lại' }).click());
+    expect(mocks.navigate).toHaveBeenCalledTimes(1);
+    expect(mocks.navigate).toHaveBeenCalledWith('/', { replace: true });
   });
 });
