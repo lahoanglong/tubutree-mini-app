@@ -27,6 +27,7 @@ import {
   lockedUntil,
   PHONE_CONFIRM_RESULTS,
   PHONE_CONFIRM_WEAK_REVIEW_REASON,
+  PHONE_MISMATCH_REVIEW_REASON,
   PHONE_CONFIRMED_NOTE,
   phoneRetryableReason,
   type ClaimDecision,
@@ -476,8 +477,11 @@ export class ExternalClaimService {
         // W66 (PO A4): SĐT tài khoản lệch đơn mà đơn chỉ cho so 2 số cuối thì nhập đúng 4 số vẫn chưa đủ tin: claim ở lại REVIEW với lý do mới (không
         // còn là lý do "chỉ vì SĐT" nên dòng lịch sử thôi mời nhập lại), người kiểm duyệt. Chỉ xét khi SĐT lệch, như lượt gửi mã: claim cũ của SĐT
         // web khớp đơn thì nhập đúng 4 số vẫn sang PENDING (W59). Lượt đúng vẫn là lượt xác nhận: REQUIRED cũ thôi tính vào khoá 24h.
+        // Lý do đã lưu cũng tính: claim tạo lúc SĐT lệch mà sau đó tài khoản đổi SĐT (bị thu hồi rồi gõ số mới trùng 2 số cuối, hay để trống) thì
+        // SĐT hiện tại không còn "lệch" nhưng bằng chứng vẫn chỉ là 2 số.
         const member = await tx.user.findUnique({ where: { id: userId }, select: { phone: true } });
-        const weak = orderPhoneMatch(member?.phone ?? null, order) === 'MISMATCH' && isWeakPhoneConfirm(recipientLast4VerifiedDigits(order));
+        const createdOnMismatch = (claim.reviewReason ?? '').split('; ').map((p) => p.trim()).includes(PHONE_MISMATCH_REVIEW_REASON);
+        const weak = (createdOnMismatch || orderPhoneMatch(member?.phone ?? null, order) === 'MISMATCH') && isWeakPhoneConfirm(recipientLast4VerifiedDigits(order));
         const state = weak ? ('REVIEW' as const) : ('PENDING' as const);
         const moved = await tx.externalPointsClaim.updateMany({
           where: { id: claim.id, userId, state: 'REVIEW', decidedById: null },

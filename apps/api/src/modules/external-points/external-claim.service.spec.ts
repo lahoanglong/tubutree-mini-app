@@ -1,5 +1,5 @@
 import { HttpException } from '@nestjs/common';
-import { PHONE_CONFIRM_RESULTS, PHONE_CONFIRM_WEAK_REVIEW_REASON, PHONE_CONFIRMED_NOTE } from './external-claim.rules';
+import { PHONE_CONFIRM_RESULTS, PHONE_CONFIRM_WEAK_REVIEW_REASON, PHONE_CONFIRMED_NOTE, PHONE_MISMATCH_REVIEW_REASON } from './external-claim.rules';
 import { ExternalClaimService, LOCK_COUNTED_RESULTS } from './external-claim.service';
 
 const NOW = new Date();
@@ -698,6 +698,19 @@ describe('W59: nhập lại 4 số cuối từ dòng lịch sử (retryPhone)', 
       where: { id: 'c9', userId: 'u1', state: 'REVIEW', decidedById: null },
       data: { state: 'PENDING', reviewReason: null },
     });
+  });
+  it('(c) W66 claim tạo lúc SĐT lệch, sau đó tài khoản đổi sang SĐT trùng 2 số cuối của mẫu che (091*****78): nhập đúng 4 số vẫn ở REVIEW', async () => {
+    const { svc, tx, notifications } = setup(reviewClaim({ reviewReason: PHONE_MISMATCH_REVIEW_REASON }), { order: order({ phoneMask: '091*****78', phoneLast3: '678' }) });
+    expect(await svc.retryPhone('u1', { claimId: 'c9' }, '5578')).toMatchObject({ status: 'REVIEW', claimId: 'c9' });
+    expect(tx.externalPointsClaim.updateMany).toHaveBeenCalledWith({
+      where: { id: 'c9', userId: 'u1', state: 'REVIEW', decidedById: null },
+      data: { reviewReason: PHONE_CONFIRM_WEAK_REVIEW_REASON },
+    });
+    expect(notifications.notify).not.toHaveBeenCalled();
+  });
+  it('(c) W66 claim tạo lúc SĐT lệch, đơn lộ đủ số: tài khoản đã đổi SĐT thì nhập đúng 4 số vẫn sang PENDING (bằng chứng đủ 4 số)', async () => {
+    const { svc } = setup(reviewClaim({ reviewReason: PHONE_MISMATCH_REVIEW_REASON }), { order: fullPhoneOrder() });
+    expect(await svc.retryPhone('u1', { claimId: 'c9' }, '0011')).toMatchObject({ status: 'CLAIMED', claimId: 'c9' });
   });
   it('(c) W66 sau lần xác nhận yếu dòng lịch sử không còn mời nhập lại: lý do mới không phải "chỉ vì SĐT" nên nhập lại là 409 PHONE_RETRY_GONE', async () => {
     const { svc, tx } = setup(reviewClaim({ reviewReason: PHONE_CONFIRM_WEAK_REVIEW_REASON }));
