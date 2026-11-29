@@ -78,14 +78,14 @@ function LinkColumn({ title, links }: { title: string; links: DiscoverLink[] }) 
  * Khối pháp lý gọn (Bộ Công Thương): "CÔNG TY TNHH TUBU TREE · MST … · Cấp ngày … tại … · <địa chỉ>" kèm `contact` (hotline, email) khi chỗ vẽ
  * chưa có link liên hệ riêng. Ô huy hiệu "Đã thông báo Bộ Công Thương" chỉ hiện khi admin dán link thật của cổng online.gov.vn (company.bctNoticeUrl).
  */
-function LegalBlock({ company, contact, className }: { company: SupportContact['company']; contact?: string; className?: string }) {
+function LegalBlock({ company, contact, className, dense = false }: { company: SupportContact['company']; contact?: string; className?: string; dense?: boolean }) {
   const text = [footerCompanyLine(company), contact].filter(Boolean).join(' · ');
   const bctRaw = company?.bctNoticeUrl;
   const bctUrl = isBctNoticeUrl(bctRaw) ? bctRaw : null;
   if (!text && !bctUrl) return null;
   return (
     <div className={className} data-testid="footer-company">
-      {text && <p className="text-xs leading-relaxed text-stone-600 [text-wrap:pretty]">{text}</p>}
+      {text && <p className={`text-xs ${dense ? 'leading-snug' : 'leading-relaxed'} text-stone-600 [text-wrap:pretty]`}>{text}</p>}
       {bctUrl && (
         <a
           href={bctUrl}
@@ -235,7 +235,7 @@ export default async function SiteFooter() {
         {/* Cột co theo nhãn dài nhất (vẫn 3 cột thẳng hàng): chia đều 3 cột thì "Hướng dẫn mua hàng", "Điều khoản sử dụng" gãy hai dòng ở 360–375px. */}
         <PolicyNav label="Chính sách (điện thoại)" cols="grid-cols-[repeat(3,auto)] justify-between" />
       </div>
-      <LegalBlock company={company} className="border-t border-stone-100 pt-2" />
+      <LegalBlock company={company} className="border-t border-stone-100 pt-2" dense />
     </footer>
     </>
   );

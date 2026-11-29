@@ -1,7 +1,9 @@
 import { randomUUID } from 'node:crypto';
 import type { ExternalClaimKind, ExternalClaimState, OrderStatus, OrderType, Prisma } from '@prisma/client';
 import { PrismaService } from '../../src/prisma/prisma.service';
-import { NO_PHONE_REVIEW_REASON, PHONE_MISMATCH_REVIEW_REASON } from '../../src/modules/external-points/external-claim.rules';
+import { NO_PHONE_REVIEW_REASON, PHONE_CONFIRM_WEAK_REVIEW_REASON, PHONE_MISMATCH_REVIEW_REASON } from '../../src/modules/external-points/external-claim.rules';
+import { claimCreatedNote } from '../../src/modules/external-points/external-claim.service';
+import { weakConfirmReviewWhere } from '../../src/modules/external-points/external-points-attention';
 import { ATTACH_PHONE_MISMATCH_REASON } from '../../src/modules/external-points/external-claims-admin.service';
 import { loadExternalClaimFunnel } from '../../src/modules/external-points/external-claims-funnel';
 import { createOrder, createUser, deleteItData, randCode, warmPool } from './helpers';
@@ -172,6 +174,7 @@ describe('Phễu tích điểm đơn sàn (real Postgres)', () => {
       matchedOrders: 5,
       phoneMismatch: { rejected: 1, review: 2 },
       noPhoneReview: { review: 0, waiting: 0 },
+      weakConfirm: { review: 0, waiting: 0 },
       unmatched: 2,
       pending: { claims: 2, points: 2_000 },
       credited: { claims: 2, points: 2_900, users: 2 },
@@ -355,5 +358,35 @@ describe('Phễu tích điểm đơn sàn (real Postgres)', () => {
     const f = await loadExternalClaimFunnel(prisma, '30d', now);
     expect(f.noPhoneReview).toEqual({ review: 3, waiting: 2 });
     expect(f.phoneMismatch.review).toBe(1);
+  });
+
+  it('11. W68 "Xác nhận yếu": từng chờ duyệt vì đơn chỉ cho so 2 số (cột, kể cả ghép lý do khác, hoặc sổ sự kiện) và đang chờ; bộ lọc admin khớp', async () => {
+    const now = nextNow();
+    const t = (daysAgo: number) => new Date(now.getTime() - daysAgo * DAY);
+    const u = await mkUser();
+    const created = claimCreatedNote(PHONE_CONFIRM_WEAK_REVIEW_REASON, true)!;
+    // Lượt gửi mã: lý do yếu đứng một mình, hoặc ghép với lý do khác (vượt ngưỡng), ghi ở cả cột lẫn sổ CLAIM_CREATED.
+    const a = await claim({ userId: u.id, at: t(10), state: 'REVIEW', reviewReason: PHONE_CONFIRM_WEAK_REVIEW_REASON, reviewEvent: { action: 'CLAIM_CREATED', note: created } });
+    const b = await claim({
+      userId: u.id,
+      at: t(9),
+      state: 'REVIEW',
+      reviewReason: `${PHONE_CONFIRM_WEAK_REVIEW_REASON}; Giá trị đơn vượt ngưỡng tự duyệt`,
+      reviewEvent: { action: 'CLAIM_CREATED', note: `${created}; Giá trị đơn vượt ngưỡng tự duyệt` },
+    });
+    // Tạo lúc SĐT lệch, khách nhập 4 số từ lịch sử: sự kiện PHONE_CONFIRMED vào lại REVIEW với lý do yếu, rồi CSKH đã duyệt và cộng (cột lý do bị xoá).
+    await claim({ userId: u.id, at: t(8), state: 'CREDITED', creditedAt: t(2), reviewReason: null, reviewEvent: { action: 'PHONE_CONFIRMED', note: created } });
+    // Lý do khác không lẫn vào nhóm yếu; claim yếu ngoài kỳ không tính.
+    await claim({ userId: u.id, at: t(7), state: 'REVIEW', reviewReason: NO_PHONE_REVIEW_REASON });
+    await claim({ userId: u.id, at: t(40), state: 'REVIEW', reviewReason: PHONE_CONFIRM_WEAK_REVIEW_REASON });
+
+    const f = await loadExternalClaimFunnel(prisma, '30d', now);
+    expect(f.weakConfirm).toEqual({ review: 3, waiting: 2 });
+    expect(f.noPhoneReview).toEqual({ review: 1, waiting: 1 });
+
+    // Bộ lọc "Xác nhận yếu" của danh sách admin (đọc mọi thời điểm) gồm hai claim đang chờ của ca này và claim ngoài kỳ, không gồm claim đã cộng.
+    const listed = await prisma.externalPointsClaim.findMany({ where: { AND: [weakConfirmReviewWhere, { userId: u.id }] }, select: { id: true } });
+    expect(listed.map((r) => r.id).sort()).toEqual(expect.arrayContaining([a.id, b.id].sort()));
+    expect(listed).toHaveLength(3);
   });
 });

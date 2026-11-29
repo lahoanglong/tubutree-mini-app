@@ -8,6 +8,7 @@ import { MATCHER_ENTRIES, type MatcherEntry } from '@tubutree/shared-types';
 import { gameCopy } from '@tubutree/app-core/game-mini/copy';
 import { WEEKLY_RUN_REFRESH_KEY, countsMatcherForWeeklyRun } from '@tubutree/app-core/game-weekly-eco';
 import { miniDeviceId } from '@tubutree/app-core/game-mini/api';
+import { meQuery } from '@tubutree/app-core/queries/account';
 import {
   MATCHER_FLOW,
   MATCHER_FLOW_LENGTH,
@@ -37,6 +38,7 @@ import { PageHeader } from '@/components/ui/page-header';
 import { trackWebEvent } from '@/lib/analytics';
 import { useAuthPhase } from '@/lib/auth-phase';
 import { coreHttp } from '@/lib/core-http';
+import { needsPhoneForPlay } from '@/lib/play-account';
 import { MatcherResultView } from './matcher-result';
 import { takePendingMatcher } from './matcher-pending';
 import { recordRunOnDevice } from '../weekly-eco-storage';
@@ -211,6 +213,10 @@ function Steps({
  */
 export default function MatcherFlow() {
   const phase = useAuthPhase();
+  // "Chơi game xanh" chỉ tính tài khoản có SĐT hoặc Zalo thật: tài khoản web đăng nhập bằng Email không tính. Hồ sơ chưa về hay tải lỗi thì không đoán
+  // (tính như trước), cùng luật với khối Nhiệm vụ tuần.
+  const me = useQuery({ ...meQuery(coreHttp), enabled: phase === 'authenticated', staleTime: 60_000 });
+  const countsPlay = phase === 'authenticated' && !needsPhoneForPlay(me.data);
   const qc = useQueryClient();
   const contentQ = useQuery(matcherContentQuery(coreHttp));
   const [view, setView] = useState<View>({ kind: 'intro' });
@@ -253,7 +259,7 @@ export default function MatcherFlow() {
       const result = await postMatcherResult(coreHttp, { answers, ...(deviceId ? { deviceId } : {}) });
       // Máy chủ đã ra bộ: tính một ván "Chơi game xanh" (dù màn đã đóng), ghi TRƯỚC khi làm mới truy vấn khối Nhiệm vụ tuần theo dõi. Bộ chờ hiện lại
       // sau đăng nhập không qua đây nên không tính lần nữa.
-      if (countsMatcherForWeeklyRun(result, phase === 'authenticated')) {
+      if (countsMatcherForWeeklyRun(result, countsPlay)) {
         recordRunOnDevice();
         void qc.invalidateQueries({ queryKey: WEEKLY_RUN_REFRESH_KEY });
       }

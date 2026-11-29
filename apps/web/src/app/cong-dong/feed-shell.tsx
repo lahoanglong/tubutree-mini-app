@@ -5,7 +5,8 @@ import { ui } from '@/lib/guest-ui';
 import { PAGE_NARROW_UNTIL_LG } from '@/lib/page-frame';
 
 export const FEED_TITLE = 'Cộng đồng Vườn Tubu';
-export const FEED_SUBTITLE = 'Hỏi đáp cách dùng, chia sẻ trải nghiệm, cổ vũ nhau 🌿';
+/** Ngắn để nằm một dòng ở 360–375px cả khi tiêu đề chừa chỗ cho nút lùi nổi và nút "Đăng" bên phải. */
+export const FEED_SUBTITLE = 'Hỏi đáp, chia sẻ, cổ vũ nhau 🌿';
 
 const GUIDE_KEYS = ['community.guideAsk', 'community.guideTag', 'community.guideUnanswered'] as const;
 

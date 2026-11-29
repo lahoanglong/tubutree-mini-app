@@ -457,6 +457,7 @@ export const test = base.extend<{ api: MockApi; visualCapture: void }>({
         matchedOrders: 0,
         phoneMismatch: { rejected: 0, review: 0 },
         noPhoneReview: { review: 0, waiting: 0 },
+        weakConfirm: { review: 0, waiting: 0 },
         unmatched: 0,
         pending: { claims: 0, points: 0 },
         credited: { claims: 0, points: 0, users: 0 },

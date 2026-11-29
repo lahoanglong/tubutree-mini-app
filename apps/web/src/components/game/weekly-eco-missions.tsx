@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { Check } from 'lucide-react';
 import { weeklyEcoCopy, type WeeklyMission, type WeeklyMissionId } from '@tubutree/app-core/game-weekly-eco';
 import { miniCard } from '@/components/loyalty/mini-surface';
@@ -27,7 +28,12 @@ function EcoBadge() {
 
 const PILL = 'tubu-weco-pill flex flex-col justify-between gap-2 rounded-control border-0 p-2 text-left font-[inherit]';
 
-function Pill({ m, onGo }: { m: WeeklyMission; onGo: (id: WeeklyMissionId) => void }) {
+/** Tài khoản Email chưa có SĐT: nhiệm vụ tuần không tính ván game, ô "Chơi game xanh" mời thêm SĐT ở trang hồ sơ thay cho số ván. */
+const ADD_PHONE_PATH = '/tai-khoan/ho-so';
+const ADD_PHONE_SHORT = 'Thêm SĐT';
+const addPhoneAria = (label: string) => `${label}: cần số điện thoại để tính ván, bấm để thêm`;
+
+function Pill({ m, onGo, needsPhone = false }: { m: WeeklyMission; onGo: (id: WeeklyMissionId) => void; needsPhone?: boolean }) {
   const body = (
     <>
       <span className="flex items-start gap-1 text-label font-semibold leading-tight text-stone-900 [text-wrap:balance]">
@@ -38,10 +44,26 @@ function Pill({ m, onGo }: { m: WeeklyMission; onGo: (id: WeeklyMissionId) => vo
         <span className="h-1 min-w-0 flex-1 overflow-hidden rounded-full bg-stone-200" aria-hidden="true">
           <span className="block h-full rounded-full bg-forest-600" style={{ width: `${Math.round((m.progress / m.goal) * 100)}%` }} />
         </span>
-        <span className="flex-none text-label tabular-nums text-stone-600">{weeklyEcoCopy.progress(m.progress, m.goal)}</span>
+        <span className="flex-none text-label tabular-nums text-stone-600">{needsPhone ? ADD_PHONE_SHORT : weeklyEcoCopy.progress(m.progress, m.goal)}</span>
       </span>
     </>
   );
+  if (needsPhone) {
+    return (
+      <li className="flex">
+        <Link
+          href={ADD_PHONE_PATH}
+          className={`${PILL} tubu-press bg-forest-50 no-underline`}
+          data-testid={`weekly-eco-${m.id}`}
+          data-done="false"
+          data-needs-phone="true"
+          aria-label={addPhoneAria(m.label)}
+        >
+          {body}
+        </Link>
+      </li>
+    );
+  }
   // Ô đã xong chỉ để xem: không nút, không hứa thêm một hành động nào.
   if (m.done) {
     return (
@@ -93,7 +115,7 @@ export function WeeklyEcoMissions({ onGo, ...rhythm }: WeeklyEcoMissionsProps) {
       {!eco.allDone && (
         <ul className={`m-0 grid list-none gap-2 p-0 ${eco.total === 2 ? 'grid-cols-2' : 'grid-cols-3'}`} data-count={eco.total}>
           {eco.missions.map((m) => (
-            <Pill key={m.id} m={m} onGo={onGo} />
+            <Pill key={m.id} m={m} onGo={onGo} needsPhone={m.id === 'play' && eco.playNeedsPhone} />
           ))}
         </ul>
       )}

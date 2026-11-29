@@ -5,7 +5,7 @@ import { useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { completeArcade, isArcadeRunRejected, isArcadeRunReplayed, type ArcadeCompleteResult } from '@tubutree/app-core/api/game';
 import type { ArcadeResult } from '@tubutree/app-core/arcade/arcade-canvas';
 import { coreHttp } from '@/lib/core-http';
-import { recordRunOnDevice } from './weekly-eco-storage';
+import { recordPlayForWeek } from './weekly-eco-storage';
 import { clearPendingArcade, rememberPendingArcade, takePendingArcade, type ArcadeRunTicket, type PendingArcade } from './arcade-pending';
 
 /**
@@ -22,7 +22,6 @@ export type ArcadeTicketPromise = Promise<ArcadeRunTicket | null>;
 const refreshAfterSave = (qc: QueryClient) => {
   for (const queryKey of [['game'], ['me'], ['loyalty']]) void qc.invalidateQueries({ queryKey });
 };
-
 export type ArcadeSaveState =
   | { status: 'idle' }
   | { status: 'saving' }
@@ -59,8 +58,8 @@ export function useArcadeSave() {
       }
       const data = await completeArcade(coreHttp, { gameId: r.gameId, score: r.score, durationMs: r.durationMs, runId: t.runId });
       settled.current = r;
-      // Ghi TRƯỚC khi làm mới truy vấn: khối Nhiệm vụ tuần đọc lại bộ đếm khi trạng thái mini game về.
-      recordRunOnDevice();
+      // Gọi TRƯỚC khi làm mới ['me'] bên dưới: xét tài khoản bằng hồ sơ còn mới trong bộ đệm, không tải lại.
+      void recordPlayForWeek(qc, data.reason);
       refreshAfterSave(qc);
       if (run.current === r) setState({ status: 'done', data });
     } catch (e) {
@@ -120,7 +119,7 @@ export function usePendingArcadeSave(enabled: boolean) {
       setState({ status: 'saving', run });
       try {
         const data = await completeArcade(coreHttp, { gameId: run.gameId, score: run.score, durationMs: run.durationMs, runId: run.runId });
-        recordRunOnDevice();
+        void recordPlayForWeek(qc, data.reason);
         refreshAfterSave(qc);
         current.current = null;
         setState({ status: 'done', run, data });

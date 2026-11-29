@@ -202,6 +202,11 @@ export interface AdminExternalClaimRow {
   itemSummary?: string | null;
   /** W45, chỉ claim SCAN có thành viên: tên người nhận trên đơn so với tên thành viên. null ở claim PHONE / chưa có thành viên. */
   recipientNameMatch?: AdminRecipientNameMatch | null;
+  /**
+   * W68, chỉ claim đang REVIEW: chờ duyệt vì "xác nhận yếu" (khách nhập đúng 4 số cuối nhưng đơn sàn chỉ cho so ≤ 2 số, W66). Optional: API cũ
+   * chưa trả.
+   */
+  weakPhoneConfirm?: boolean;
 }
 
 /** Một dòng nhật ký chỉ-thêm của claim: mọi thao tác của người, cron và khách. */
@@ -223,8 +228,11 @@ export interface AdminExternalClaimDetail extends AdminExternalClaimRow {
   events: AdminExternalClaimEvent[];
 }
 
-/** Bộ lọc `attention` của GET /admin/external-claims (thêm sau review lượt 3): đúng các dòng mục "Cần xử lý" đếm. */
-export type AdminExternalClaimAttentionFilter = 'closed_credited' | 'stale' | 'partial_refund';
+/**
+ * Bộ lọc `attention` của GET /admin/external-claims (thêm sau review lượt 3): đúng các dòng mục "Cần xử lý" đếm. `weak_confirm` (W68) là phần
+ * của "Chờ duyệt" vì xác nhận yếu, không phải một mục riêng của "Cần xử lý" (không cộng thêm vào số của thẻ Hôm nay).
+ */
+export type AdminExternalClaimAttentionFilter = 'closed_credited' | 'stale' | 'partial_refund' | 'weak_confirm';
 
 export interface AdminExternalClaimListResponse {
   data: AdminExternalClaimRow[];
@@ -327,6 +335,12 @@ export interface ExternalClaimFunnel {
    * tách khỏi `phoneMismatch.review`; `waiting` = phần trong số đó hiện vẫn chờ duyệt với đúng lý do này. Optional: API cũ chưa trả.
    */
   noPhoneReview?: { review: number; waiting: number };
+  /**
+   * W68: claim SCAN tạo trong kỳ từng chờ duyệt vì "xác nhận yếu" (khách nhập đúng 4 số cuối nhưng đơn sàn chỉ cho so ≤ 2 số, W66), kể cả đã
+   * duyệt hay cộng sau đó; `waiting` = phần hiện vẫn chờ duyệt với lý do này. Claim tạo lúc SĐT lệch rồi khách nhập 4 số từ lịch sử có thể
+   * nằm ở cả `phoneMismatch.review` lẫn đây. Optional: API cũ chưa trả.
+   */
+  weakConfirm?: { review: number; waiting: number };
   /** Số mã gửi trong kỳ mà tới giờ chưa lượt nào tìm thấy đơn (đếm theo mã, không theo lượt gửi). */
   unmatched: number;
   /** Claim SCAN tạo trong kỳ đang chờ cộng hoặc chờ duyệt, và số điểm của chúng. */

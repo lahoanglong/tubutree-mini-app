@@ -200,10 +200,19 @@ export function groupThousands(n: number): string {
 }
 
 
+/**
+ * W68: claim chờ duyệt vì khách nhập đúng 4 số cuối nhưng đơn sàn chỉ cho so ≤ 2 số (W66). Cùng chữ ở bộ lọc, huy hiệu dòng và phễu, để CSKH
+ * thấy một tên cho một nhóm.
+ */
+export const WEAK_CONFIRM_LABEL = 'Xác nhận yếu';
+export const WEAK_CONFIRM_HINT = 'khách nhập đúng 4 số cuối nhưng đơn sàn chỉ hiện 2 số để so';
+
 export const ATTENTION_FILTER_LABEL: Record<AdminExternalClaimAttentionFilter, string> = {
   closed_credited: 'Đã cộng mà đơn đã đóng',
   stale: 'Kẹt chờ quá lâu',
   partial_refund: 'Đã cộng, đơn hoàn một phần',
+  // W68: phần của "Chờ duyệt", không phải mục riêng của "Cần xử lý" (không có trong ATTENTION_PART_ORDER, không cộng vào số thẻ Hôm nay).
+  weak_confirm: WEAK_CONFIRM_LABEL,
 };
 
 /** Các phần cộng nên số trên thẻ "Tích điểm đơn sàn cần xử lý" của Hôm nay (khớp `parts` của API). */

@@ -15,6 +15,8 @@ const mocks = vi.hoisted(() => ({
   track: vi.fn(),
   guestOn: false,
   phase: 'authenticated' as 'authenticated' | 'guest' | 'loading',
+  /** GET /me: thành viên có SĐT (tài khoản thật) trừ khi ca tự đổi. */
+  me: { id: 'u1', phone: '0912345678', zaloId: null, email: null } as Record<string, unknown>,
 }));
 vi.mock('next/link', () => ({ default: ({ href, children, ...p }: { href: string; children: React.ReactNode }) => <a href={href} {...p}>{children}</a> }));
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: mocks.push }), usePathname: () => '/vuon-xanh/chon-chuan-xanh' }));
@@ -88,12 +90,13 @@ async function playTo(values: [string, string, string]) {
 
 beforeEach(() => {
   mocks.phase = 'authenticated';
+  mocks.me = { id: 'u1', phone: '0912345678', zaloId: null, email: null };
   mocks.guestOn = false;
   mocks.get.mockReset();
   mocks.post.mockReset();
   mocks.push.mockReset();
   mocks.track.mockReset();
-  mocks.get.mockImplementation((path: string) => Promise.resolve(path === '/game/matcher/status' ? { enabled: true } : CONTENT));
+  mocks.get.mockImplementation((path: string) => Promise.resolve(path === '/game/matcher/status' ? { enabled: true } : path === '/me' ? mocks.me : CONTENT));
 });
 afterEach(() => {
   mounted?.unmount();
@@ -288,6 +291,26 @@ describe('Chọn Chuẩn Xanh (web)', () => {
       expect(q('matcher-result')?.textContent).toContain(gameWebCopy('matcher.result.pending'));
       expect(weekRuns()).toBe(0);
       expect(arcadeInvalidated(client)).toBe(false);
+    });
+
+    it('tài khoản web đăng nhập bằng Email (zaloId email_, không SĐT) không tính, không làm mới; có Zalo thật thì tính', async () => {
+      mocks.me = { id: 'u-mail', phone: null, zaloId: 'email_3f9a0c1d2e', email: 'lan@example.com' };
+      mocks.post.mockResolvedValue(RESULT);
+      const client = clientWithArcade();
+      mounted = render(<MatcherFlow />, client);
+      await playTo(['kitchen', 'machine', 'large']);
+      await waitFor(() => expect(q('matcher-result')).not.toBeNull());
+      expect(mocks.get).toHaveBeenCalledWith('/me');
+      expect(weekRuns()).toBe(0);
+      expect(arcadeInvalidated(client)).toBe(false);
+      mounted.unmount();
+
+      mocks.me = { id: 'u-zalo', phone: null, zaloId: '7812345678', email: null };
+      const zaloClient = clientWithArcade();
+      mounted = render(<MatcherFlow />, zaloClient);
+      await playTo(['kitchen', 'machine', 'large']);
+      await waitFor(() => expect(weekRuns()).toBe(1));
+      expect(arcadeInvalidated(zaloClient)).toBe(true);
     });
 
     it('bộ rỗng (nhóm tạm hết hàng) hay lỗi khi ra bộ: không tính', async () => {

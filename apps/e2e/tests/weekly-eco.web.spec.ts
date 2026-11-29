@@ -18,9 +18,12 @@ const USER = {
 type Claims = { data: unknown[]; meta: { page: number; limit: number; total: number }; searching: unknown[] };
 const NO_CLAIMS: Claims = { data: [], meta: { page: 1, limit: 10, total: 0 }, searching: [] };
 
-function mockGarden(api: MockApi, claims: Claims = NO_CLAIMS) {
-  api.post('/auth/refresh', () => ({ accessToken: 'e2e-token', user: USER }));
-  api.get('/me', () => USER);
+/** Tài khoản đăng nhập web bằng Email: zaloId `email_<băm>`, chưa có SĐT. "Chơi game xanh" không tính tới khi thêm SĐT. */
+const EMAIL_USER = { ...USER, id: 'u-weco-mail', phone: null, zaloId: 'email_3f9a0c1d2e', email: 'an@example.com' };
+
+function mockGarden(api: MockApi, claims: Claims = NO_CLAIMS, user: object = USER) {
+  api.post('/auth/refresh', () => ({ accessToken: 'e2e-token', user }));
+  api.get('/me', () => user);
   mockExternalPoints(api, { enabled: true, claims: claims as never });
   api.get('/game/profile', {
     totalSeeds: 1250, streakDays: 0, treeStage: 1, treeHealth: 'HEALTHY', streakFreezes: 1, lastDewAt: null, lastCheckInAt: null,
@@ -150,6 +153,50 @@ test.describe('Nhiệm vụ tuần (web)', () => {
     const stored = await page.evaluate((key) => window.localStorage.getItem(key), WEEKLY_ECO_STORAGE_KEY);
     expect(JSON.parse(stored ?? '{}')).toEqual({ [vnDayKey(new Date())]: 1 });
     await page.getByTestId('weekly-eco').screenshot({ path: testInfo.outputPath('weekly-eco-web-after-matcher-375.png') });
+  });
+
+  test('tài khoản Email chưa có SĐT: ô Chơi game xanh mời "Thêm SĐT" (link hồ sơ, >= 44px), ván trên máy không tính, ván Chọn Chuẩn Xanh không ghi', async ({ page, api }, testInfo) => {
+    mockGarden(api, NO_CLAIMS, EMAIL_USER);
+    mockMiniGames(api);
+    mockMatcherOn(api);
+    await page.addInitScript(
+      ({ runsKey, today }) => {
+        if (!sessionStorage.getItem('e2e-seeded')) {
+          window.localStorage.setItem(runsKey, JSON.stringify({ [today]: 3 }));
+          sessionStorage.setItem('e2e-seeded', '1');
+        }
+      },
+      { runsKey: WEEKLY_ECO_STORAGE_KEY, today: vnDayKey(new Date()) },
+    );
+    await page.setViewportSize({ width: 375, height: 812 });
+    await page.goto('/vuon-xanh');
+
+    const play = page.getByTestId('weekly-eco-play');
+    await expect(play).toContainText('Thêm SĐT', { timeout: 30_000 });
+    await expect(play).toHaveAttribute('data-needs-phone', 'true');
+    await expect(play).toHaveAttribute('data-done', 'false');
+    await expect(play).toHaveAttribute('href', '/tai-khoan/ho-so');
+    await expect(play).not.toContainText('3/3');
+    await expect(page.getByRole('group', { name: 'Nhiệm vụ tuần này, đã xong 0 trên 3' })).toBeVisible();
+    const box = await play.boundingBox();
+    expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
+    expect(box?.width ?? 0).toBeGreaterThanOrEqual(44);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    await page.getByTestId('weekly-eco').screenshot({ path: testInfo.outputPath('weekly-eco-web-email-375.png') });
+
+    await page.evaluate((key) => window.localStorage.removeItem(key), WEEKLY_ECO_STORAGE_KEY);
+    await page.getByRole('tab', { name: 'Sảnh Game' }).click();
+    await page.getByTestId('mini-play-row-matcher').getByRole('link').click({ timeout: 30_000 });
+    await expect(page).toHaveURL(/\/vuon-xanh\/chon-chuan-xanh/, { timeout: 45_000 });
+    await playMatcher(page, ['kitchen', 'machine', 'large']);
+    expect(api.callsTo('POST', '/game/matcher/result')).toHaveLength(1);
+    expect(await page.evaluate((key) => window.localStorage.getItem(key), WEEKLY_ECO_STORAGE_KEY)).toBeNull();
+
+    await page.goBack();
+    await page.getByRole('tab', { name: 'Chăm vườn' }).click();
+    await page.getByTestId('weekly-eco-play').click();
+    // `next dev` dịch trang hồ sơ ở lần đầu nên chậm hơn mặc định 5 giây.
+    await expect(page).toHaveURL(/\/tai-khoan\/ho-so/, { timeout: 45_000 });
   });
 
   test('xong cả ba: khối co về một dòng với huy hiệu Xanh Tuần, không còn ô nào', async ({ page, api }, testInfo) => {
