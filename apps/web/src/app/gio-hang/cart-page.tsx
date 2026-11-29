@@ -584,11 +584,11 @@ export default function CartPage() {
             </Link>
           </div>
           {lineVariation && <div className="basis-full break-words text-caption text-stone-600 max-md:text-[color:var(--color-text-tertiary)]">{lineVariation}</div>}
-          <div className="mt-1 flex items-baseline gap-x-2 max-md:order-3 max-md:mt-1.5 max-md:flex-col max-md:items-start max-md:gap-0">
+          <div className="mt-1 flex items-baseline gap-x-2 tabular-nums max-md:order-3 max-md:mt-1.5 max-md:flex-col max-md:items-start max-md:gap-0">
             {/* Điện thoại: giá 14/20 và giá gạch 12/16 như PriceTag sm + stack của Mini App, khối giá cao 36 bằng bộ đếm nên dòng giảm giá không cao hơn dòng thường. */}
-            <span className={`font-semibold max-md:text-[length:var(--type-price-sm-size)] max-md:leading-5 max-md:tabular-nums ${compareAt || it.isFlash ? 'text-[color:var(--color-text-price-deal)]' : 'text-stone-900'}`}>{formatVnd(it.unitPrice)}</span>
+            <span className={`font-semibold max-md:text-[length:var(--type-price-sm-size)] max-md:leading-5 ${compareAt || it.isFlash ? 'text-[color:var(--color-text-price-deal)]' : 'text-stone-900'}`}>{formatVnd(it.unitPrice)}</span>
             {compareAt && (
-              <span className="text-caption text-[color:var(--color-text-price-compare)] line-through max-md:text-[length:var(--type-label-size)] max-md:leading-4 max-md:tabular-nums">
+              <span className="text-caption text-[color:var(--color-text-price-compare)] line-through max-md:text-[length:var(--type-label-size)] max-md:leading-4">
                 {formatVnd(compareAt)}
               </span>
             )}
@@ -679,7 +679,7 @@ export default function CartPage() {
             </p>
           )}
         </div>
-        <div className="flex-none font-semibold text-stone-900 max-md:hidden">{formatVnd(it.total)}</div>
+        <div className="flex-none font-semibold tabular-nums text-stone-900 max-md:hidden">{formatVnd(it.total)}</div>
       </div>
     );
   };
@@ -862,7 +862,7 @@ export default function CartPage() {
           </div>
 
           {/* Giỏ chưa có dòng nào trước tổng (không giảm, không phí giao): khung từ md mở đầu bằng khối mã giảm giá, bỏ vạch kẻ + khoảng trống của nó. */}
-          <div data-testid="cart-summary" className={`h-fit p-4 ${ui.card} max-md:contents lg:pb-0 lg:sticky lg:top-[calc(var(--header-h)+16px)] lg:self-start md:[&>[data-testid=cart-summary-rows]:empty+*]:mt-0 md:[&>[data-testid=cart-summary-rows]:empty+*]:border-t-0 md:[&>[data-testid=cart-summary-rows]:empty+*]:pt-0`}>
+          <div data-testid="cart-summary" className={`h-fit p-4 tabular-nums ${ui.card} max-md:contents lg:pb-0 lg:sticky lg:top-[calc(var(--header-h)+16px)] lg:self-start md:[&>[data-testid=cart-summary-rows]:empty+*]:mt-0 md:[&>[data-testid=cart-summary-rows]:empty+*]:border-t-0 md:[&>[data-testid=cart-summary-rows]:empty+*]:pt-0`}>
             <div data-testid="cart-summary-rows" className="empty:hidden max-md:hidden">
             {/* Có giảm hay có phí giao thì hàng này là tiền hàng chưa trừ, hàng cuối là tổng; không có gì xen giữa thì hai số bằng nhau nên chỉ giữ hàng cuối. */}
             {/* Chỉ theo số phí thật: lúc phí còn chờ, hàng cuối vẫn là "Tạm tính" nên thêm hàng này là hai dòng "Tạm tính" cùng số. */}

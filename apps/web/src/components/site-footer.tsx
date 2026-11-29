@@ -221,7 +221,8 @@ export default async function SiteFooter() {
         </li>
       </ul>
       <div className="border-t border-stone-100">
-        <PolicyNav label="Chính sách (điện thoại)" cols="grid-cols-3" />
+        {/* Cột co theo nhãn dài nhất (vẫn 3 cột thẳng hàng): chia đều 3 cột thì "Hướng dẫn mua hàng", "Điều khoản sử dụng" gãy hai dòng ở 360–375px. */}
+        <PolicyNav label="Chính sách (điện thoại)" cols="grid-cols-[repeat(3,auto)] justify-between" />
       </div>
       <LegalBlock company={company} className="border-t border-stone-100 pt-2" />
     </footer>
