@@ -81,12 +81,12 @@ describe('ShortcutGrid Mini App: hàng "Đổi rác lấy quà" + MỘT hàng 4 
     expect(recycleRow().getAttribute('aria-label')).toBe('Đổi rác lấy quà. Miễn ship đơn sau, nhận Điểm Xanh');
   });
 
-  it('"Thêm" mở hộp thoại các lối vào chưa lên lưới (Định kỳ, Kho quà, Mã giảm giá, Cộng đồng, Bộ quà tặng, Kiếm tiền): không lặp Giờ vàng hay Đổi rác', async () => {
+  it('"Thêm" mở hộp thoại các lối vào chưa lên lưới (Định kỳ, Kho quà, Mã giảm giá, Cộng đồng, Bộ quà tặng, Kiếm tiền, Cẩm nang): không lặp Giờ vàng hay Đổi rác', async () => {
     render(<ShortcutGrid />);
     expect(screen.queryByRole('dialog')).toBeNull();
     const dialog = await openMore();
     const names = rows(dialog).map((b) => b.textContent ?? '');
-    expect(names).toHaveLength(6);
+    expect(names).toHaveLength(7);
     expect(names.some((t) => /Giờ vàng|Đơn hàng|Đổi rác/.test(t))).toBe(false);
     fireEvent.click(within(dialog).getByRole('button', { name: /Định kỳ/ }));
     expect(mocks.navigate).toHaveBeenLastCalledWith('/subscriptions');

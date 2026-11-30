@@ -8,7 +8,7 @@ import { ErrorState } from '@/components/ui/error-state';
 import { ARTICLE_GRID, ArticleCard } from '@/components/articles/article-card';
 import { coreHttp } from '@/lib/core-http';
 import { loadErrorText } from '@/lib/error-text';
-import { fetchArticlePage, hasMoreArticles, mergeArticlePages, type ArticlePage } from '@/lib/articles';
+import { fetchArticlePage, GUIDE_PAGE_SIZE, hasMoreArticles, mergeArticlePages, type ArticlePage } from '@/lib/articles';
 
 const STALE_MS = 5 * 60_000;
 
@@ -19,7 +19,7 @@ export function ArticleList({ initial }: { initial: ArticlePage }) {
     queries: Array.from({ length: pages }, (_, i) => ({
       queryKey: ['articles', 'page', i + 1],
       // wave-preflight-ignore mock-api-fallback: trang 1 do máy chủ dựng sẵn (initialData), các trang sau chỉ gọi khi bấm "Xem thêm"
-      queryFn: () => fetchArticlePage(coreHttp, i + 1),
+      queryFn: () => fetchArticlePage(coreHttp, { page: i + 1, limit: GUIDE_PAGE_SIZE }),
       staleTime: STALE_MS,
       retry: false,
       ...(i === 0 ? { initialData: initial } : {}),

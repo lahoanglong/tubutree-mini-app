@@ -1,4 +1,4 @@
-import { Gift, HeartHandshake, MessagesSquare, Recycle, RefreshCw, ShoppingBasket, Sprout, Ticket, Users, Zap, type LucideIcon } from 'lucide-react';
+import { BookOpen, Gift, HeartHandshake, MessagesSquare, Recycle, RefreshCw, ShoppingBasket, Sprout, Ticket, Users, Zap, type LucideIcon } from 'lucide-react';
 import { liveRoute } from '@tubutree/app-core/merch/route-fallback';
 import type { HomePillarId, HomeShortcutId } from '@tubutree/app-core/home-layout';
 
@@ -7,6 +7,7 @@ export const SHORTCUT_ICONS: Record<HomeShortcutId, LucideIcon> = {
   gifts: ShoppingBasket,
   earn: HeartHandshake,
   community: MessagesSquare,
+  guides: BookOpen,
 };
 
 export const PILLAR_ICONS: Record<HomePillarId, LucideIcon> = {
@@ -27,4 +28,5 @@ export const SHORTCUT_ROUTES: Record<HomeShortcutId, string | null> = {
   gifts: liveRoute('/gift-combos', 'web'),
   earn: null,
   community: '/cong-dong',
+  guides: '/cam-nang',
 };

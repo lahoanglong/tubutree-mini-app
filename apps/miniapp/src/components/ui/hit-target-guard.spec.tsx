@@ -48,6 +48,10 @@ import { useAuthStore } from '../../store/auth';
 import { MemoryRouter } from 'react-router-dom';
 import { LinkBuilderSheet } from '../affiliate/link-builder-sheet';
 import { SoundToggle } from '../game/mini/mini-arcade-ui';
+import { GuideCard } from '../guides/guide-card';
+import { GuideFaq } from '../guides/guide-faq';
+import { GuideTopicTile } from '../guides/guide-topic-tile';
+import { RelatedGuides } from '../guides/related-guides';
 import { WeeklyEcoMissions } from '../game/weekly-eco-missions';
 
 // `SectionHeader` (tiêu đề của dải) gọi useNavigate của ZaUI, cần router thật; vùng chạm không phụ thuộc nó.
@@ -106,7 +110,8 @@ const CSS_HIT_CLASSES = (() => {
   // Cùng luật cho bảng kiểu Noel Xanh (tubu-w57-01): nút của thẻ cây thông khai vùng chạm trong design-tokens/src/seasonal-christmas.css.
   // `weekly-eco.css` (w60-01): ô nhiệm vụ tuần của Vườn Xanh tự khai min-height 56px, width 100%.
   // `ecosystem-hub.css` (hàng Đổi rác lấy quà) và `pdp-video.css` (nút "Video" trên ảnh sản phẩm) w68-03.
-  const css = ['../../css/declutter.css', '../../css/weekly-eco.css', '../../css/ecosystem-hub.css', '../../css/pdp-video.css', '../game/mini/mini-arcade.css', '../game/mini/mini-game.css', '../../../../../packages/design-tokens/src/seasonal-christmas.css']
+  // `guides.css` (w76-01): dòng bài, ô chủ đề, câu hỏi thường gặp của Cẩm nang.
+  const css = ['../../css/declutter.css', '../../css/weekly-eco.css', '../../css/ecosystem-hub.css', '../../css/pdp-video.css', '../../css/guides.css', '../game/mini/mini-arcade.css', '../game/mini/mini-game.css', '../../../../../packages/design-tokens/src/seasonal-christmas.css']
     .map((f) => readFileSync(resolve(__dirname, f), 'utf-8'))
     .join('\n')
     .replace(/\/\*[\s\S]*?\*\//g, '');
@@ -307,6 +312,20 @@ describe('vùng chạm DS v2 >= 44x44', () => {
             <PostScanOffer points={398} />
           </QueryClientProvider>
         </MemoryRouter>
+      );
+    }],
+    ['GuideCard (dòng bài Cẩm nang)', () => (
+      <GuideCard article={{ slug: 'a', title: 'A', description: 'B', coverImage: null, coverAlt: null, publishedAt: '2026-11-30T03:00:00.000Z', updatedAt: '2026-11-30T03:00:00.000Z' }} onOpen={() => {}} />
+    )],
+    ['GuideTopicTile (ô chủ đề Cẩm nang)', () => <GuideTopicTile topic={{ name: 'Mẹ & bé', articleCount: 3 }} onOpen={() => {}} />],
+    ['GuideFaq (câu hỏi thường gặp)', () => <GuideFaq items={[{ q: 'Hỏi?', a: 'Đáp.' }]} />],
+    ['RelatedGuides (dòng Cẩm nang liên quan ở trang sản phẩm)', () => {
+      const qc = new QueryClient();
+      qc.setQueryData(['articles', 'for-product', 'sp'], [{ slug: 'a', title: 'A', description: '', coverImage: null, coverAlt: null, publishedAt: '2026-11-30T03:00:00.000Z', updatedAt: '2026-11-30T03:00:00.000Z' }]);
+      return (
+        <QueryClientProvider client={qc}>
+          <RelatedGuides productSlug="sp" />
+        </QueryClientProvider>
       );
     }],
   ];

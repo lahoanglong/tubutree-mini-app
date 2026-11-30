@@ -42,6 +42,7 @@ import { useLockedMutation } from '../components/game/use-locked-mutation';
 import { settleWithin } from '../utils/settle-within';
 import { ErrorState } from '../components/ui/empty-state';
 import { SuggestedRail } from '../components/catalog/suggested-rail';
+import { RelatedGuides } from '../components/guides/related-guides';
 import { SR_ONLY } from '../components/ui/sr-only';
 import { QuantitySelector } from '../components/ui/quantity-selector';
 import { brandAccent, brandBrowseLabel, brandBrowsePath } from '../utils/brands';
@@ -1159,6 +1160,8 @@ export default function ProductDetailPage() {
           {(hasDescription || descriptionLead) && <PdpDescription text={p.description} lead={descriptionLead} />}
         </section>
       )}
+
+      <RelatedGuides productSlug={p.slug} />
 
       {/* Dải câu chuyện chỉ khi sản phẩm có câu chuyện riêng đang bật (kịch bản mẫu hay tự sinh lặp lại khối Thành phần). Nút mua nằm ở thanh dưới nên dải không có nút/khung toàn màn riêng. */}
       {storyProduct && (
