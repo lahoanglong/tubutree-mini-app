@@ -22,7 +22,7 @@ import { SystemConfigService } from '../system-config/system-config.service';
 import { isCouponEligible, requiresRealUser } from '../coupons/coupon-scope';
 import { hasPriorOrder } from '../../common/first-order';
 import { couponProductIds } from '../coupons/coupons.service';
-import { isRealUser, pointsBlockedFor, REAL_USER_REQUIRED_MSG } from '../../common/real-user';
+import { isRealUser, isSignedInUser, pointsBlockedFor, REAL_USER_REQUIRED_MSG } from '../../common/real-user';
 import { voucherCode } from '../vouchers/voucher-code';
 import { projectCheckIn, streakCycleDay } from '../game/checkin-streak';
 import { decideTier } from './tier-policy';
@@ -1189,8 +1189,9 @@ export class LoyaltyService {
     }
     const physical = gift.kind === 'SEED_PACK' || gift.kind === 'GIFT';
     if (physical) {
+      // Đổi điểm đã tích từ đơn (không phải quà khuyến mãi): tài khoản Email chưa có SĐT vẫn đổi được như trước PO A3.
       const u = await this.prisma.user.findUnique({ where: { id: userId }, select: { phone: true, zaloId: true } });
-      if (!isRealUser(u)) throw new ForbiddenException(REAL_USER_REQUIRED_MSG);
+      if (!isSignedInUser(u)) throw new ForbiddenException(REAL_USER_REQUIRED_MSG);
     }
 
     // NGOÀI tx: xem lockedOrderPoints (lần trượt cache cấu hình trong tx xin kết nối pool thứ hai khi đang khoá dòng user).

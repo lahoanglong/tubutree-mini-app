@@ -1,6 +1,6 @@
 import { Prisma } from '@prisma/client';
 import type { PrismaService } from '../../prisma/prisma.service';
-import { isRealUser } from '../../common/real-user';
+import { isSignedInUser } from '../../common/real-user';
 import { OVERDUE_CANCELLED_ID_CAP, vnDayRange } from './admin-order-filter';
 
 /**
@@ -36,7 +36,7 @@ export async function findOverdueCancelledIds(
 export type OrderGuestSource = 'guest' | 'merged';
 
 export function orderGuestSource(o: { guestPhone?: string | null; user?: { phone?: string | null; zaloId?: string | null } | null }): OrderGuestSource | null {
-  const real = isRealUser(o.user);
+  const real = isSignedInUser(o.user);
   if (o.guestPhone) return real ? 'merged' : 'guest';
   return o.user && !real ? 'guest' : null;
 }

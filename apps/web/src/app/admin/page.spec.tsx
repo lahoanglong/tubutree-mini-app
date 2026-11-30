@@ -94,6 +94,7 @@ const mocks = vi.hoisted(() => ({
   createCoupon: vi.fn(),
   config: [] as unknown[],
   configFails: false,
+  getConfigCalls: 0,
   accessFails: false,
   brands: [] as unknown[],
   brandProducts: [] as unknown[],
@@ -147,6 +148,19 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock('@/lib/auth-context', () => ({ useAuth: () => mocks.auth, useViewerRole: () => mocks.auth.user?.role }));
+// Tab Noel đọc `seasonalTheme` của cấu hình công khai; giả theo dòng `theme.seasonal` của `mocks.config` để các ca đặt mùa ở một chỗ như cấu hình admin.
+vi.mock('@/lib/use-public-config', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/lib/use-public-config')>();
+  const { useQuery } = await import('@tanstack/react-query');
+  const seasonOf = () => (mocks.config as { key?: string; value?: unknown }[]).find((r) => r.key === 'theme.seasonal')?.value;
+  return {
+    ...actual,
+    usePublicConfig: (_initial?: unknown, opts?: { enabled?: boolean }) => {
+      const q = useQuery({ queryKey: ['public-config'], queryFn: async () => ({ ...actual.PUBLIC_CONFIG_FALLBACK, seasonalTheme: seasonOf() }), enabled: opts?.enabled !== false });
+      return { ...actual.resolvePublicConfig(q.data as never), isLoaded: q.data != null, isPending: q.isPending };
+    },
+  };
+});
 vi.mock('@/lib/admin-client', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/lib/admin-client')>();
   const order = (status: string, i: number) => ({
@@ -333,6 +347,7 @@ vi.mock('@/lib/admin-client', async (importOriginal) => {
     listCoupons: async () => ({ data: [], meta: { total: 0, page: 1, limit: 20 } }),
     updateCoupon: vi.fn(),
     getConfig: async () => {
+      mocks.getConfigCalls++;
       if (mocks.configFails) throw new Error('boom');
       return mocks.config;
     },
@@ -432,6 +447,7 @@ beforeEach(() => {
   mocks.createCoupon.mockReset();
   mocks.config = [];
   mocks.configFails = false;
+  mocks.getConfigCalls = 0;
   mocks.accessFails = false;
   mocks.brands = [];
   mocks.brandProducts = [];
@@ -3132,6 +3148,8 @@ describe('admin/page — nhân viên theo nhóm việc (ADMINOPS-10)', () => {
       expect(navItems(container)).toContain('Noel');
       expect(noelCalls(api.calls)).toHaveLength(1);
       expect(window.location.search).toBe('?tab=noel');
+      // Biết mùa từ cấu hình công khai: không tải cả bảng cấu hình admin chỉ để dựng menu.
+      expect(mocks.getConfigCalls).toBe(0);
     });
 
     it('chưa bật mùa Noel (không có dòng cấu hình, hoặc mùa khác): menu không có Noel và ?tab=noel rơi về tab đầu', async () => {

@@ -1010,8 +1010,8 @@ export class AuthService {
 
   /**
    * Đăng nhập web bằng email đã chứng minh sở hữu (mã 6 số gửi qua email, hoặc email Google đã xác minh) → cùng cặp token như Zalo.
-   * Một hộp thư là một tài khoản riêng (zaloId `email_<băm hộp thư>`, xem emailLoginZaloId): lần đầu thì tạo (là user thật, nhận quà
-   * chào mừng như tài khoản Zalo mới), các lần sau vào lại đúng tài khoản đó. Không ghép theo email trong hồ sơ tài khoản Zalo: ô email
+   * Một hộp thư là một tài khoản riêng (zaloId `email_<băm hộp thư>`, xem emailLoginZaloId): lần đầu thì tạo, các lần sau vào lại đúng tài khoản
+   * đó. Chưa có SĐT hay Zalo thì chưa là user thật (PO A3, `isRealUser`): mua và tích điểm đơn như thường nhưng không nhận voucher chào mừng. Không ghép theo email trong hồ sơ tài khoản Zalo: ô email
    * hồ sơ (PATCH /users/me) không được xác minh, ai cũng gõ được email của người khác vào đó, nên ghép theo nó là mở đường chiếm tài khoản.
    */
   async loginWithVerifiedEmail(
@@ -1051,7 +1051,6 @@ export class AuthService {
       // Hai lần xác minh đồng thời cùng hộp thư → P2002 trên zaloId; dùng tài khoản lần kia vừa tạo.
       user = await this.recoverFromZaloIdConflict(err, key);
     }
-    await this.grantWelcomeVoucher(user.id);
     return user;
   }
 

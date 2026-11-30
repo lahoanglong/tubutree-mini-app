@@ -146,6 +146,17 @@ describe('WeeklyEcoMissions (web)', () => {
     expect(pill(r, 'play')!.textContent).toContain('2/3');
   });
 
+  it('ván chơi ở Mini App (máy chủ đếm, `weekRuns`): web chưa có bộ đếm vẫn hiện đúng tiến độ và tô ngày đó ở Chăm cây; gộp max từng ngày với máy', async () => {
+    // Thứ 2 (23/11) chơi 2 ván ở Mini App; hôm nay (Thứ 4) web đã ghi 1 ván, máy chủ cũng đếm 1: không cộng đôi.
+    mocks.arcade = { ...(mocks.arcade as object), weekRuns: { '2026-11-23': 2, '2026-11-25': 1, '2026-11-16': 5 } };
+    recordWeeklyRun(window.localStorage);
+    const { r } = renderStrip();
+    await flush();
+    expect(pill(r, 'play')!.textContent).toContain('3/3');
+    // Thứ 2 có ván (máy chủ), hôm nay có ván: hai ngày đã chăm vườn nhưng không liên tiếp nên chuỗi dài nhất là 1.
+    expect(pill(r, 'care')!.textContent).toContain('1/5');
+  });
+
   it('cờ quét đơn sàn tắt: chỉ còn hai ô, không gọi lịch sử quét', async () => {
     mocks.scanOn = false;
     const { r } = renderStrip();

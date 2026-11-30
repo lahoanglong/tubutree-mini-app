@@ -290,6 +290,33 @@ describe('Đặt hàng không đăng nhập trên web (real Postgres)', () => {
       }
     });
 
+    // PO A4 (w70-02): giỏ /gio-hang báo giá không kèm địa chỉ. Chưa từng nhập địa chỉ: tiền hàng và giảm như trang thanh toán, chưa có phí và tổng.
+    // Đã nhập ở trang thanh toán trên cùng thiết bị: đúng từng số của báo giá có địa chỉ đó.
+    it('giỏ khách không kèm địa chỉ: tiền hàng và giảm khớp báo giá có địa chỉ; nhập địa chỉ rồi thì phí giao và tổng cũng khớp', async () => {
+      const lines = [
+        { variationId: (await product(120_000)).variationId, quantity: 1 },
+        { variationId: (await product(45_000)).variationId, quantity: 2 },
+      ];
+      const meta = { deviceId: device(), ip: ip() };
+      const bare = await guest.quote(meta, { lines });
+      expect(bare).toMatchObject({ subtotal: 210_000, shippingFee: null, total: null });
+      const full = await guest.quote(meta, { lines, address: addressOf(uniquePhone()) });
+      expect({ subtotal: bare.subtotal, comboDiscount: bare.comboDiscount, greenBoxDiscount: bare.greenBoxDiscount }).toEqual({
+        subtotal: full.subtotal,
+        comboDiscount: full.comboDiscount,
+        greenBoxDiscount: full.greenBoxDiscount,
+      });
+      const again = await guest.quote(meta, { lines });
+      expect({ subtotal: again.subtotal, comboDiscount: again.comboDiscount, shippingFee: again.shippingFee, total: again.total }).toEqual({
+        subtotal: full.subtotal,
+        comboDiscount: full.comboDiscount,
+        shippingFee: full.shippingFee,
+        total: full.total,
+      });
+      // Thiết bị khác chưa nhập địa chỉ: không dùng địa chỉ của thiết bị này.
+      expect(await guest.quote({ deviceId: device(), ip: ip() }, { lines })).toMatchObject({ shippingFee: null, total: null });
+    });
+
     it('mốc kinh tế: 198.000đ còn phí giao, 199.000đ miễn phí giao; quà dùng thử chỉ mở từ 299.000đ', async () => {
       const meta = { deviceId: device(), ip: ip() };
       const phone = uniquePhone();

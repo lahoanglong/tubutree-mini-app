@@ -8,6 +8,8 @@ import { subtotalBucket } from '@tubutree/shared-types';
 import { CART_OUT_OF_STOCK } from '@tubutree/app-core/cart-copy';
 import { cartStockNote } from '@tubutree/app-core/commerce/stock-text';
 import { cartUnlockLevel, freeshipProgress } from '@tubutree/app-core/commerce/freeship-progress';
+import { cartTotalLabel } from '@tubutree/app-core/commerce/cart-total';
+import { comboOnlyDiscount, greenBoxDiscountOf } from '@tubutree/app-core/commerce/green-box';
 import { aovUpsellGoal } from '@tubutree/app-core/cart/aov-upsell';
 import { CartUnlockSlot } from '@/components/cart/freeship-booster/cart-unlock-slot';
 import { cartShippingView } from '@tubutree/app-core/api/shipping-estimate';
@@ -31,6 +33,7 @@ import { variationLabel } from '@/lib/variation-label';
 import { useGuestCartProducts } from '@/lib/guest-cart/products';
 import { removeGuestLine, setGuestQuantity } from '@/lib/guest-cart/store';
 import { useGuestCartLines } from '@/lib/guest-cart/use-guest-cart';
+import { useGuestCartQuote } from '@/lib/guest-cart/use-guest-cart-quote';
 import { useHydrated } from '@/lib/use-hydrated';
 import { guestCartView, type GuestCartRow } from '@/lib/guest-cart/view';
 import { FreeshipAddons } from './freeship-addons';
@@ -60,6 +63,10 @@ export function GuestCartView({ empty, gridClassName }: { empty: ReactNode; grid
   const ctaHref = guestCheckout ? '/thanh-toan' : LOGIN_TO_ORDER;
   // Khách chưa đăng nhập: phí theo mức chung (không hạng, không ưu đãi đơn đầu), hỏi không kèm phiên. Có hàng gian hàng tự giao thì không ước tính.
   const shipQ = useShippingEstimate(view.settled && !view.hasMerchant ? view.subtotal : null, { anonymous: true });
+  // Đặt hàng không đăng nhập bật: hỏi máy chủ số tiền của đúng các dòng mua được (giảm combo, Hộp Xanh; phí giao và tổng khi thiết bị đã có địa chỉ)
+  // để giỏ cùng số với /thanh-toan. Chưa có báo giá khớp giỏ hiện tại thì giữ cách tính trên máy.
+  const buyLines = view.rows.filter((r) => r.state === 'ok').map((r) => ({ variationId: r.variationId, quantity: r.quantity }));
+  const sq = useGuestCartQuote(buyLines, guestCheckout && view.settled);
 
   // Cùng sự kiện với giỏ đã đăng nhập; khách chưa đăng nhập phân biệt bằng sự kiện không có tài khoản. Một lần mỗi lần mở giỏ, khi mọi dòng đã có giá.
   // Chờ hydrate: bản dựng sẵn cho khách hydrate ngay khối này với giỏ trống của máy chủ, giỏ thật (localStorage) chỉ có từ lượt vẽ sau.
@@ -82,9 +89,19 @@ export function GuestCartView({ empty, gridClassName }: { empty: ReactNode; grid
   const freeshipReached = freeship?.reached ?? false;
   // Dải 2 món mua thêm như giỏ tài khoản, chỉ mốc Miễn phí giao hàng: giỏ khách chưa có khối quà dùng thử nên đạt mốc là hết dải.
   const aovGoal = showFreeship && freeship && threshold !== null ? aovUpsellGoal({ base: freeshipBase, freeship: { ...freeship, threshold }, giftTrial: null, tubuOnly: view.hasMerchant }) : null;
-  const ship = cartShippingView(shipQ.estimate, { goodsNet: view.subtotal, freeshipReached, stale: shipQ.stale });
-  const totalLabel = ship?.totalLabel ?? subtotalLabel;
-  const total = ship?.total ?? view.subtotal;
+  const goods = sq?.subtotal ?? view.subtotal;
+  // `comboDiscount` của máy chủ đã gồm Hộp Xanh: tách dòng để hiện, cộng lại để tính.
+  const comboOnly = comboOnlyDiscount(sq);
+  const greenBoxOff = greenBoxDiscountOf(sq);
+  const off = comboOnly + greenBoxOff + Math.max(0, sq?.discount ?? 0);
+  const goodsNet = Math.max(0, goods - off);
+  // Thiết bị đã có địa chỉ: phí và tổng đúng như trang thanh toán (cùng nhãn). Chưa có: ước tính phí theo mức chung như trước.
+  const ship =
+    sq && sq.shippingFee !== null && sq.total !== null
+      ? { feeLabel: 'Phí vận chuyển', feeText: sq.shippingFee === 0 ? fillCopy('cart.shipEstimateFree') : formatVnd(sq.shippingFee), free: sq.shippingFee === 0, totalLabel: 'Tổng cộng', total: sq.total }
+      : cartShippingView(shipQ.estimate, { goodsNet, freeshipReached, stale: shipQ.stale });
+  const totalLabel = ship?.totalLabel ?? cartTotalLabel(off);
+  const total = ship?.total ?? goodsNet;
 
   return (
     <>
@@ -103,19 +120,23 @@ export function GuestCartView({ empty, gridClassName }: { empty: ReactNode; grid
         </div>
 
         <div data-testid="cart-summary" className={`hidden h-fit p-4 ${ui.card} lg:sticky lg:top-[calc(var(--header-h)+theme(spacing.4))] lg:block lg:self-start`}>
-          {ship && (
+          {(ship || off > 0) && (
             <>
               <div className="flex justify-between text-sm">
                 <span className="text-[var(--color-text-secondary)]">{subtotalLabel}</span>
-                <span className="tabular-nums text-[var(--color-text-primary)]">{formatVnd(view.subtotal)}</span>
+                <span className="tabular-nums text-[var(--color-text-primary)]">{formatVnd(goods)}</span>
               </div>
-              <div data-testid="cart-ship-estimate" className="mt-1 flex justify-between text-sm">
-                <span className="text-[var(--color-text-secondary)]">{ship.feeLabel}</span>
-                <span className={`tabular-nums ${ship.free ? 'text-success-fg' : 'text-[var(--color-text-primary)]'}`}>{ship.feeText}</span>
-              </div>
+              {comboOnly > 0 && <SummaryOff testId="cart-combo-discount" label="Giảm giá combo" amount={comboOnly} />}
+              {greenBoxOff > 0 && <SummaryOff testId="cart-green-box-discount" label={fillCopy('greenBox.name')} amount={greenBoxOff} />}
+              {ship && (
+                <div data-testid="cart-ship-estimate" className="mt-1 flex justify-between text-sm">
+                  <span className="text-[var(--color-text-secondary)]">{ship.feeLabel}</span>
+                  <span className={`tabular-nums ${ship.free ? 'text-success-fg' : 'text-[var(--color-text-primary)]'}`}>{ship.feeText}</span>
+                </div>
+              )}
             </>
           )}
-          <div className={`mb-3 flex justify-between font-bold text-[var(--color-text-primary)] ${ship ? 'mt-3 border-t border-[var(--color-border-subtle)] pt-3' : ''}`}>
+          <div className={`mb-3 flex justify-between font-bold text-[var(--color-text-primary)] ${ship || off > 0 ? 'mt-3 border-t border-[var(--color-border-subtle)] pt-3' : ''}`}>
             <span>{totalLabel}</span>
             <span className="tabular-nums">{formatVnd(total)}</span>
           </div>
@@ -139,6 +160,12 @@ export function GuestCartView({ empty, gridClassName }: { empty: ReactNode; grid
               <div data-testid="cart-total-value" className="whitespace-nowrap text-[length:var(--type-title-md-size)] font-bold leading-[var(--type-title-md-lh)] tabular-nums text-[color:var(--color-text-primary)]">
                 {formatVnd(total)}
               </div>
+              {/* Chân dính 375px không có chỗ cho từng dòng giảm (khung tóm tắt từ lg mới ghi đủ): một dòng "Tiết kiệm" như giỏ tài khoản. */}
+              {off > 0 && (
+                <div data-testid="cart-saving" className="whitespace-nowrap text-label tabular-nums text-[color:var(--color-text-price-deal)]">
+                  {fillCopy('cart.saving', { x: formatVnd(off) })}
+                </div>
+              )}
             </div>
             <Link href={ctaHref} data-testid="guest-cart-login" className={`${uiBar.primary} flex-[1_0_auto] whitespace-nowrap`}>
               {cta}
@@ -147,6 +174,15 @@ export function GuestCartView({ empty, gridClassName }: { empty: ReactNode; grid
         </div>
       </StickyActionBar>
     </>
+  );
+}
+
+function SummaryOff({ testId, label, amount }: { testId: string; label: string; amount: number }) {
+  return (
+    <div data-testid={testId} className="mt-1 flex justify-between text-sm">
+      <span className="text-[var(--color-text-secondary)]">{label}</span>
+      <span className="tabular-nums text-success-fg">-{formatVnd(amount)}</span>
+    </div>
   );
 }
 

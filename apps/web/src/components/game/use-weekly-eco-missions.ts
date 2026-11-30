@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { longestCareRun, readCareBest, readRunCounts, recordCareBest, weeklyEco, type WeeklyEco } from '@tubutree/app-core/game-weekly-eco';
+import { longestCareRun, mergeRunCounts, readCareBest, readRunCounts, recordCareBest, weeklyEco, type WeeklyEco } from '@tubutree/app-core/game-weekly-eco';
 import { meQuery } from '@tubutree/app-core/queries/account';
 import { externalClaimsQuery } from '@tubutree/app-core/queries/external-points';
 import { gameArcadeStatusQuery } from '@tubutree/app-core/queries/game';
@@ -23,7 +23,7 @@ const CLAIMS_PAGE_SIZE = 10;
 /**
  * Dữ liệu của khối Nhiệm vụ tuần (cùng việc với `use-weekly-eco-missions.ts` của Mini App): lượt quét đơn sàn từ lịch sử quét (chỉ khi cờ quét đơn sàn bật), số ván
  * mini game trong tuần từ bộ đếm trên máy theo thiết bị (ghi lúc ván được máy chủ nhận, `recordRunOnDevice`; đọc lại mỗi khi trạng thái mini game tải lại, vì lúc đó ván vừa gửi đã
- * làm mới truy vấn này), và số ngày chăm vườn liên tiếp từ các ô của dải Nhịp Sống Xanh (kèm kỷ lục của tuần nhớ trên máy, vì bỏ một ngày là các ô cũ hiện lại
+ * làm mới truy vấn này) gộp max từng ngày với số ván máy chủ đã nhận của tài khoản (`weekRuns`, cùng truy vấn: ván chơi ở Mini App cũng tính), và số ngày chăm vườn liên tiếp từ các ô của dải Nhịp Sống Xanh (kèm kỷ lục của tuần nhớ trên máy, vì bỏ một ngày là các ô cũ hiện lại
  * "chưa làm"). Qua nửa đêm giờ VN các ô đổi nên tiến độ tính lại. `ready` false khi còn chờ cấu hình hay lịch sử quét: chưa đủ dữ liệu để biết có mấy ô và ô nào đã xong.
  */
 export function useWeeklyEcoMissions(input: { streakDays: number | undefined; lastCheckInAt: string | null | undefined; activeToday: boolean }): WeeklyEcoState {
@@ -42,7 +42,7 @@ export function useWeeklyEcoMissions(input: { streakDays: number | undefined; la
   // `dataUpdatedAt` chỉ để đọc lại bộ đếm sau mỗi lần trạng thái mini game về. Tài khoản Email: nhiệm vụ tuần không tính ván của họ (luật riêng của
   // nhiệm vụ, máy chủ vẫn thưởng ván); bộ đếm theo thiết bị có thể còn ván của tài khoản khác trên cùng máy nên không đọc.
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  const runCounts = useMemo(() => (playNeedsPhone ? {} : readRunCounts(weeklyEcoStorage())), [playNeedsPhone, arcade.dataUpdatedAt]);
+  const runCounts = useMemo(() => (playNeedsPhone ? {} : mergeRunCounts(readRunCounts(weeklyEcoStorage()), arcade.data?.weekRuns)), [playNeedsPhone, arcade.dataUpdatedAt]);
   const careRun = longestCareRun(cells);
   useEffect(() => {
     recordCareBest(weeklyEcoStorage(), scope, new Date(), careRun);

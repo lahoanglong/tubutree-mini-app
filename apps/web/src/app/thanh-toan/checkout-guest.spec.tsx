@@ -2,6 +2,8 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { byText, chooseGeo, click, flush, render, typeInto, type Rendered } from '@/test-utils/dom';
 import { act } from 'react';
+import { QueryClient } from '@tanstack/react-query';
+import { GUEST_CART_QUOTE_KEY } from '@/lib/guest-cart/use-guest-cart-quote';
 import { ApiError } from '@/lib/client-api';
 
 /**
@@ -223,6 +225,19 @@ describe('/thanh-toan chưa đăng nhập, cờ bật', () => {
     expect(m.replace).toHaveBeenCalledWith(`/don/TB123#k=${body.trackingKey as string}`);
     expect(m.clear).toHaveBeenCalled();
     expect(JSON.parse(localStorage.getItem('tubu.guestCheckout.orders')!)).toHaveProperty('TB123');
+  });
+
+  it('báo giá theo địa chỉ về: xoá đệm báo giá của giỏ /gio-hang (địa chỉ gần nhất vừa đổi nên phí và tổng giỏ đã đệm có thể sai)', async () => {
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
+    const cartKey = [...GUEST_CART_QUOTE_KEY, 'v1:2'];
+    qc.setQueryData(cartKey, { subtotal: 240_000, comboDiscount: 0, shippingFee: 35_000, total: 275_000 });
+    const r = render(<CheckoutPage />, qc);
+    mounted.push(r);
+    await flush(8);
+    expect(qc.getQueryData(cartKey)).toBeDefined();
+    await fillForm(r);
+    expect(m.quote).toHaveBeenCalledTimes(1);
+    expect(qc.getQueryData(cartKey)).toBeUndefined();
   });
 
   it('khách mở từ link CTV (?ref=&l=): đơn gửi kèm mã giới thiệu và mã link để máy chủ ghi công đúng link', async () => {

@@ -127,6 +127,7 @@ import { CASHBACK_ENABLED } from '@tubutree/app-core/features';
 import { formatVnNumber } from '@tubutree/app-core/number-format';
 import { isDirectVideoUrl } from '@tubutree/app-core/video-url';
 import { useDebounced } from '@/lib/use-debounced';
+import { usePublicConfig } from '@/lib/use-public-config';
 import { FeatureFlagsCard } from '@/components/admin/feature-flags-card';
 import { PartnerRulesCard } from '@/components/admin/partner-rules-card';
 import { ShopInfoCard } from '@/components/admin/shop-info-card';
@@ -526,13 +527,15 @@ const TAB_KEYS = new Set<Tab>(TABS.map((t) => t.k));
 const ALL_TABS: ReadonlySet<Tab> = TAB_KEYS;
 const ALL_TABS_WITHOUT_NOEL: ReadonlySet<Tab> = new Set([...TAB_KEYS].filter((k) => k !== 'noel'));
 
-/** Tab Noel chỉ có khi giao diện mùa đang là Noel (`theme.seasonal`, cùng khoá nhóm "Giao diện theo mùa" ở Trung tâm tăng trưởng). */
+/**
+ * Tab Noel chỉ có khi giao diện mùa đang là Noel (`theme.seasonal`, cùng khoá nhóm "Giao diện theo mùa" ở Trung tâm tăng trưởng). Đọc
+ * `seasonalTheme` của cấu hình công khai (vài trăm byte, Trang chủ đã tải sẵn) chứ không tải cả bảng cấu hình admin chỉ để biết một khoá.
+ */
 type NoelTabState = 'on' | 'off' | 'loading';
-const SEASONAL_THEME_ROW = 'theme.seasonal';
-function noelTabState(isAdmin: boolean, loading: boolean, rows: ReadonlyArray<{ key: string; value: unknown }> | undefined): NoelTabState {
+function noelTabState(isAdmin: boolean, loading: boolean, seasonalTheme: string | undefined): NoelTabState {
   if (!isAdmin) return 'off';
   if (loading) return 'loading';
-  return rows?.find((r) => r.key === SEASONAL_THEME_ROW)?.value === 'christmas' ? 'on' : 'off';
+  return seasonalTheme === 'christmas' ? 'on' : 'off';
 }
 /**
  * Tab ADMIN được mở. Đang tải cấu hình thì Noel vẫn được mở (link `?tab=noel` không bị đá về tab đầu và ghi đè URL) nhưng chưa vào menu (`forMenu`):
@@ -621,9 +624,9 @@ export default function AdminPage() {
   // Cờ tích điểm tại quầy đang tắt thì không mời vào màn thu ngân; chưa biết (đang tải hoặc lỗi) thì vẫn hiện để nhân viên quầy không mất lối vào.
   // Chỉ hỏi sau khi có phiên: trước đó /me/loyalty/member-card trả 401 ở mỗi lần mở /admin (token chưa được làm mới xong).
   const posOffQ = useQuery({ queryKey: ['pos-credit-enabled'], queryFn: getPosCreditEnabled, staleTime: 60_000, enabled: status === 'authenticated' });
-  // Chung khoá `admin-config` với Trung tâm tăng trưởng và tab Cấu hình, nên không thêm lượt gọi khi họ đã mở.
-  const configQ = useQuery({ queryKey: ['admin-config'], queryFn: () => getConfig(), staleTime: 60_000, enabled: status === 'authenticated' && role === 'ADMIN' });
-  const noel = noelTabState(role === 'ADMIN', role === 'ADMIN' && configQ.isLoading, configQ.data);
+  // Cấu hình công khai được máy chủ giữ đệm tới 5 phút: vừa bật mùa Noel ở Trung tâm tăng trưởng thì tab Noel có thể hiện chậm tới chừng đó.
+  const publicCfg = usePublicConfig(undefined, { enabled: status === 'authenticated' && role === 'ADMIN' });
+  const noel = noelTabState(role === 'ADMIN', role === 'ADMIN' && publicCfg.isPending, publicCfg.seasonalTheme);
   const accessQ = useQuery({
     queryKey: ['admin-ops-access'],
     queryFn: getOpsAccess,

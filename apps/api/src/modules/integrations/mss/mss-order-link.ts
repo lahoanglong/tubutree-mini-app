@@ -1,4 +1,4 @@
-import { isRealUser } from '../../../common/real-user';
+import { isSignedInUser } from '../../../common/real-user';
 import { GUEST_TRACK_TTL_DAYS } from '../../checkout/guest/guest-checkout.config';
 import { isLiveGuestOwner, signGuestLookupKey } from '../../checkout/guest/guest-track-link';
 
@@ -46,7 +46,7 @@ export function orderDetailUrl(i: OrderDetailUrlInput): string | null {
     url = i.secret
       ? `${i.origin}/don/${code}#k=${signGuestLookupKey(i.code, i.guestTokenHash, i.secret, i.now, MSS_GUEST_LINK_TTL_MS).key}`
       : `${i.origin}/don?ma=${code}`;
-  } else if (isRealUser(i.owner)) {
+  } else if (isSignedInUser(i.owner)) {
     url = `${i.origin}/tai-khoan/don-hang/${code}`;
   }
   return url && url.length <= MSS_DETAIL_URL_MAX ? url : null;

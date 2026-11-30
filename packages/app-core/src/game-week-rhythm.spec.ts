@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { mergeLocalRhythmDays, parseLocalRhythmDays, vnDayKey, weekRhythm, weekRhythmCopy, RHYTHM_KEEP_DAYS } from './game-week-rhythm';
+import { mergeLocalRhythmDays, parseLocalRhythmDays, serverPlayDays, vnDayKey, weekRhythm, weekRhythmCopy, RHYTHM_KEEP_DAYS } from './game-week-rhythm';
 
 // Tuần 09/11 (Thứ 2) đến 15/11/2026 (Chủ nhật); 11/11 là Thứ 4.
 const WED_10H = new Date('2026-11-11T03:00:00Z');
@@ -108,5 +108,20 @@ describe('chữ của dải', () => {
     expect(weekRhythmCopy.labels.every((l) => l.length <= 2)).toBe(true);
     expect(weekRhythmCopy.labels).toHaveLength(7);
     expect(weekRhythmCopy.names).toHaveLength(7);
+  });
+});
+
+describe('serverPlayDays (ngày đã chơi ở thiết bị khác của tài khoản)', () => {
+  it('lấy các ngày có ván, sắp tăng dần; bỏ số không dương, khoá hỏng, sai kiểu', () => {
+    expect(serverPlayDays({ '2026-11-11': 1, '2026-11-09': 3, '2026-11-10': 0, '2026-13-40': 2, x: 1, '2026-11-12': '2' })).toEqual(['2026-11-09', '2026-11-11']);
+  });
+  it('vắng, null, sai kiểu: rỗng', () => {
+    expect(serverPlayDays(undefined)).toEqual([]);
+    expect(serverPlayDays(null)).toEqual([]);
+    expect(serverPlayDays('x' as unknown as Record<string, number>)).toEqual([]);
+  });
+  it('gộp vào dải: ngày chỉ chơi ở máy khác được tô đã chăm vườn', () => {
+    const r = weekRhythm({ now: WED_10H, streakDays: 0, lastCheckInAt: null, todayDone: false, localDays: serverPlayDays({ '2026-11-09': 1, '2026-11-10': 2 }) });
+    expect(states(r).slice(0, 3)).toEqual(['done', 'done', 'today-open']);
   });
 });

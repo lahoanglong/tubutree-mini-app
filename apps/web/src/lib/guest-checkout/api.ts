@@ -87,6 +87,22 @@ const deviceHeader = () => ({ 'x-guest-device': guestDeviceId() });
 export const guestQuote = (body: { lines: GuestLineInput[]; address: GuestAddressInput }) =>
   apiFetch<GuestQuote>('/checkout/guest/quote', { method: 'POST', body, auth: false, headers: deviceHeader() });
 
+/**
+ * Báo giá của giỏ /gio-hang: gửi các dòng mua được, không kèm địa chỉ. Máy chủ tính đúng giảm combo và Hộp Xanh như trang thanh toán; phí giao và
+ * tổng chỉ có khi thiết bị này đã từng nhập địa chỉ (tính theo địa chỉ gần nhất), chưa có thì `null`.
+ */
+export interface GuestCartQuote {
+  subtotal: number;
+  discount?: number;
+  comboDiscount: number;
+  greenBoxDiscount?: number;
+  shippingFee: number | null;
+  total: number | null;
+}
+
+export const guestCartQuote = (lines: readonly GuestLineInput[]) =>
+  apiFetch<GuestCartQuote>('/checkout/guest/quote', { method: 'POST', body: { lines }, auth: false, headers: deviceHeader() });
+
 export const guestPlaceOrder = (body: GuestPlaceBody, idempotencyKey: string) =>
   apiFetch<GuestPlaced>('/checkout/guest/orders', {
     method: 'POST',

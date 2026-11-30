@@ -94,7 +94,7 @@ function makeWorld(opts: WorldOpts = {}) {
 
   const gameWaterEvent = {
     findMany: jest.fn(async ({ where }: { where: Parameters<typeof eventMatches>[1] }) =>
-      events.filter((e) => eventMatches(e, where)).map((e) => ({ reason: e.reason, refId: e.refId })),
+      events.filter((e) => eventMatches(e, where)).map((e) => ({ reason: e.reason, refId: e.refId, createdAt: e.createdAt })),
     ),
     findUnique: jest.fn(async ({ where }: { where: { reason_refId: { reason: string; refId: string } } }) => {
       const { reason, refId } = where.reason_refId;
@@ -173,8 +173,27 @@ function makeWorld(opts: WorldOpts = {}) {
     }),
   };
 
+  /** Dòng `game_play_rounds` tối giản cho `weekRuns` của status: groupBy theo dayKey, lọc tuần, có thưởng và (đã nộp hoặc matcher). */
+  const rounds: { userId: string; game: string; dayKey: string; slot?: number | null; submittedAt: Date | null }[] = [];
+  const gamePlayRound = {
+    groupBy: jest.fn(
+      async ({ where }: { where: { userId: string; dayKey: { gte: string; lte: string }; slot: { not: null }; OR: [{ submittedAt: { not: null } }, { game: string }] } }) => {
+        const counts = new Map<string, number>();
+        for (const r of rounds) {
+          if (r.userId !== where.userId || r.dayKey < where.dayKey.gte || r.dayKey > where.dayKey.lte) continue;
+          // Dòng thử không ghi `slot` coi như ván có thưởng (slot 1).
+          if (where.slot?.not === null && r.slot === null) continue;
+          if (r.submittedAt === null && r.game !== where.OR[1].game) continue;
+          counts.set(r.dayKey, (counts.get(r.dayKey) ?? 0) + 1);
+        }
+        return [...counts].map(([dayKey, n]) => ({ dayKey, _count: { _all: n } }));
+      },
+    ),
+  };
+
   const prisma = {
     user: { findUnique: user.findUnique },
+    gamePlayRound,
     gameProfile: { findUnique: gameProfile.findUnique, create: gameProfile.create },
     gameArcadeScore: { findMany: gameArcadeScore.findMany },
     gameWaterEvent: { findMany: gameWaterEvent.findMany, findUnique: gameWaterEvent.findUnique },
@@ -244,6 +263,7 @@ function makeWorld(opts: WorldOpts = {}) {
     cfg,
     loyalty,
     prisma,
+    rounds,
     tx: { gameWaterEvent, gameArcadeScore, gameProfile, pointsTransaction, user },
     state: {
       get events() {
@@ -1039,11 +1059,12 @@ describe('GameArcadeService.status', () => {
       windowBonus: true,
       nextWindowAt: vn('20:00:00').toISOString(),
       quizClaimed: false,
+      weekRuns: { '2026-11-15': 3 },
     });
     expect(Object.keys(status.games).sort()).toEqual([...ARCADE_GAME_IDS].sort());
   });
 
-  it('người mới: mọi số 0, ngoài khung giờ trần 3; lượt hôm qua không tính', async () => {
+  it('người mới: mọi số 0, ngoài khung giờ trần 3; lượt hôm qua không tính vào lượt hôm nay (vẫn là ván của tuần)', async () => {
     const w = makeWorld();
     w.seedBase('dew_catcher', 3, vn('10:00:00', '2026-11-14'));
     w.seedBonus('dew_catcher', 'MUA_RAO', vn('21:00:00', '2026-11-14'));
@@ -1056,6 +1077,54 @@ describe('GameArcadeService.status', () => {
       windowBonus: false,
       nextWindowAt: vn('20:00:00').toISOString(),
       quizClaimed: false,
+      weekRuns: { '2026-11-14': 4 },
+    });
+  });
+
+  describe('weekRuns (Nhiệm vụ tuần đồng bộ web và Mini App)', () => {
+    // 2026-11-15 là Chủ nhật: tuần VN từ Thứ 2 2026-11-09.
+    it('cộng ván game mini đã nộp, lượt matcher có ghi sổ và lượt thưởng arcade theo ngày VN của tuần; bỏ ván chưa nộp, ván tuần trước', async () => {
+      const w = makeWorld();
+      w.rounds.push(
+        { userId: USER, game: 'quiz', dayKey: '2026-11-09', submittedAt: vn('09:00:00', '2026-11-09') },
+        { userId: USER, game: 'sort', dayKey: '2026-11-12', submittedAt: vn('09:00:00', '2026-11-12') },
+        { userId: USER, game: 'sort', dayKey: '2026-11-12', submittedAt: null },
+        { userId: USER, game: 'matcher', dayKey: '2026-11-12', submittedAt: null },
+        { userId: USER, game: 'quiz', dayKey: '2026-11-08', submittedAt: vn('09:00:00', '2026-11-08') },
+        { userId: 'u-other', game: 'quiz', dayKey: '2026-11-12', submittedAt: vn('09:00:00', '2026-11-12') },
+        // Ván không thưởng (lúc còn là khách trên cùng dòng user, hay quá suất thưởng): máy chủ không đếm.
+        { userId: USER, game: 'quiz', dayKey: '2026-11-10', slot: null, submittedAt: vn('09:00:00', '2026-11-10') },
+      );
+      w.seedBase('refill_rush', 2, vn('23:30:00', '2026-11-12'));
+      w.seedBase('dew_catcher', 1, vn('23:59:00', '2026-11-08'));
+      const status = await w.svc.status(USER, T0);
+      expect(status.weekRuns).toEqual({ '2026-11-09': 1, '2026-11-12': 4 });
+      const where = w.prisma.gamePlayRound.groupBy.mock.calls[0]![0].where;
+      expect(where.dayKey).toEqual({ gte: '2026-11-09', lte: '2026-11-15' });
+      expect(where.slot).toEqual({ not: null });
+    });
+
+    it('ngày theo giờ VN: lượt thưởng lúc 23:30 VN (16:30 UTC) vẫn thuộc ngày VN đó', async () => {
+      const w = makeWorld();
+      w.seedBase('dew_catcher', 1, new Date('2026-11-13T16:30:00.000Z'));
+      expect((await w.svc.status(USER, T0)).weekRuns).toEqual({ '2026-11-13': 1 });
+    });
+
+    it.each([
+      ['khách vãng lai guest_', { zaloId: 'guest_h_abc', phone: null }],
+      ['tài khoản Email chưa có SĐT (PO A3)', { zaloId: 'email_3f9a0c1d2e', phone: null }],
+    ])('%s: không có weekRuns, không đọc game_play_rounds', async (_label, user) => {
+      const w = makeWorld({ user });
+      w.rounds.push({ userId: USER, game: 'quiz', dayKey: '2026-11-15', submittedAt: vn('09:00:00') });
+      const status = await w.svc.status(USER, T0);
+      expect(status).not.toHaveProperty('weekRuns');
+      expect(w.prisma.gamePlayRound.groupBy).not.toHaveBeenCalled();
+    });
+
+    it('tài khoản Email đã có SĐT là user thật: có weekRuns', async () => {
+      const w = makeWorld({ user: { zaloId: 'email_3f9a0c1d2e', phone: '0912345678' } });
+      w.rounds.push({ userId: USER, game: 'quiz', dayKey: '2026-11-15', submittedAt: vn('09:00:00') });
+      expect((await w.svc.status(USER, T0)).weekRuns).toEqual({ '2026-11-15': 1 });
     });
   });
 

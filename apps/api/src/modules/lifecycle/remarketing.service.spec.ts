@@ -1,6 +1,6 @@
 import { MSS_CART_RECORD_TIMEOUT_MS, RemarketingService } from './remarketing.service';
 import type { MssCartEventRecorder } from '../integrations/mss/mss-cart-event.recorder';
-import { REAL_USER_WHERE } from '../../common/real-user';
+import { SIGNED_IN_USER_WHERE } from '../../common/real-user';
 import type { PrismaService } from '../../prisma/prisma.service';
 import type { SystemConfigService } from '../system-config/system-config.service';
 import type { NotificationsService } from '../notifications/notifications.service';
@@ -51,10 +51,10 @@ describe('RemarketingService.sendCartAbandonReminders', () => {
     jest.useRealTimers();
   });
 
-  it('chỉ lấy giỏ của khách thật: giỏ tài khoản guest_ không vào tập nhắc', async () => {
+  it('chỉ lấy giỏ của tài khoản đã đăng nhập (cả tài khoản Email): giỏ tài khoản guest_ không vào tập nhắc', async () => {
     const { svc, findMany } = setupCart([]);
     await svc.sendCartAbandonReminders();
-    expect(findMany.mock.calls[0][0].where.user).toEqual(REAL_USER_WHERE);
+    expect(findMany.mock.calls[0][0].where.user).toEqual(SIGNED_IN_USER_WHERE);
   });
 
   it('giỏ trong khung giờ (min..max), chưa từng nhắc → notify + claim atomic', async () => {

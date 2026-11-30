@@ -79,6 +79,18 @@ export function parseLocalRhythmDays(raw: string | null | undefined): string[] {
 }
 
 /**
+ * Ngày có ván máy chủ đã nhận (`weekRuns` của `GET /game/arcade/status`): ngày đã chơi mini game ở bất kỳ thiết bị nào của tài khoản, nên dải
+ * Nhịp Sống Xanh trên web và Mini App cùng tô các ngày đó. Bỏ khoá hỏng và số không dương; không bao giờ ném.
+ */
+export function serverPlayDays(weekRuns: Readonly<Record<string, unknown>> | null | undefined): string[] {
+  if (!weekRuns || typeof weekRuns !== 'object') return [];
+  return Object.entries(weekRuns)
+    .filter(([k, v]) => isDayKey(k) && typeof v === 'number' && v > 0)
+    .map(([k]) => k)
+    .sort();
+}
+
+/**
  * Danh sách ngày sau khi ghi thêm hôm nay (nếu đã chăm vườn): bỏ trùng, bỏ ngày quá cũ hoặc ở tương lai (đồng hồ máy lệch), sắp tăng dần.
  * Trả về cùng nội dung `existing` khi không có gì đổi để nơi gọi bỏ qua việc ghi.
  */

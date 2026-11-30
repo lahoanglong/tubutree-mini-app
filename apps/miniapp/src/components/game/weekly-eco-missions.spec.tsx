@@ -140,6 +140,16 @@ describe('WeeklyEcoMissions', () => {
     await waitFor(() => expect(pill('play')).toHaveTextContent('2/3'));
   });
 
+  it('ván chơi trên web (máy chủ đếm, `weekRuns`): Mini App hiện đúng tiến độ và tô ngày đó ở Chăm cây; gộp max từng ngày với máy', async () => {
+    // Thứ 2 (23/11) chơi 2 ván trên web; hôm nay (Thứ 4) máy này đã ghi 1 ván, máy chủ cũng đếm 1: không cộng đôi.
+    mocks.arcade = { ...(mocks.arcade as object), weekRuns: { '2026-11-23': 2, '2026-11-25': 1, '2026-11-16': 5 } };
+    recordWeeklyRun(window.localStorage);
+    await renderStrip();
+    await waitFor(() => expect(pill('play')).toHaveTextContent('3/3'));
+    // Thứ 2 và hôm nay có ván, Thứ 3 trống: chuỗi chăm vườn dài nhất là 1.
+    expect(pill('care')).toHaveTextContent('1/5');
+  });
+
   it('cờ quét đơn sàn tắt: chỉ còn hai ô, không gọi lịch sử quét', async () => {
     mocks.scanOn = false;
     const { container } = await renderStrip();

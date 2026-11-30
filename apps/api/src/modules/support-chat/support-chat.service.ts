@@ -14,7 +14,7 @@ import { PrismaService } from '../../prisma/prisma.service';
 import { SystemConfigService } from '../system-config/system-config.service';
 import { QUEUE_SUPPORT_CHAT_FORWARD } from '../../jobs/queues';
 import { withQueueTimeout } from '../../jobs/queue-timeout';
-import { isRealUser } from '../../common/real-user';
+import { isSignedInUser } from '../../common/real-user';
 import { startOfVnDay, vnDateKey } from '../../common/vn-time';
 import { isWithinHours } from './chat-hours';
 import { issueConversationCode } from './conversation-code';
@@ -65,7 +65,7 @@ export class SupportChatService {
   /** Khách vãng lai (guest_<deviceId>) tạo vô hạn tài khoản bằng deviceId mới, nên không được mở hội thoại hay gửi tin: làm cạn trần tin của cầu nối. */
   private async assertRealUser(userId: string): Promise<void> {
     const u = await this.prisma.user.findUnique({ where: { id: userId }, select: { phone: true, zaloId: true } });
-    if (!isRealUser(u)) {
+    if (!isSignedInUser(u)) {
       throw new ForbiddenException({ statusCode: 403, error: 'Forbidden', code: 'CHAT_LOGIN_REQUIRED', message: CHAT_LOGIN_REQUIRED_MESSAGE });
     }
   }
@@ -252,7 +252,7 @@ export class SupportChatService {
 
   async unreadCount(userId: string): Promise<number> {
     const u = await this.prisma.user.findUnique({ where: { id: userId }, select: { phone: true, zaloId: true } });
-    if (!isRealUser(u)) return 0;
+    if (!isSignedInUser(u)) return 0;
     const conv = await this.prisma.supportConversation.findUnique({ where: { userId } });
     if (!conv) return 0;
     return this.prisma.supportMessage.count({

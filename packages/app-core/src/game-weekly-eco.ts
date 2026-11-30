@@ -1,7 +1,8 @@
 /**
  * Nhiệm vụ xanh trong tuần ở Vườn Xanh (Mini App và web dùng chung), tính hoàn toàn từ dữ liệu đã có, không thêm API hay migration:
  * - Quét đơn sàn: có ít nhất một lượt quét hợp lệ tạo trong tuần (danh sách `GET /me/external-points/claims` trang 1, mới nhất trước).
- * - Chơi game xanh: số ván mini game đã gửi thành công trong tuần, đếm trên máy theo thiết bị (máy chủ chỉ giữ tổng ván cả đời và lượt của hôm nay).
+ * - Chơi game xanh: số ván mini game đã gửi thành công trong tuần: đếm trên máy theo thiết bị, gộp max từng ngày với số ván máy chủ đã nhận
+ *   (`weekRuns` của `GET /game/arcade/status`, `mergeRunCounts`) để ván chơi ở web hiện ở Mini App và ngược lại.
  * - Chăm cây: số ngày chăm vườn liên tiếp dài nhất trong tuần, đọc từ các ô của dải Nhịp Sống Xanh; kỷ lục đã thấy trong tuần được nhớ trên máy theo tài khoản,
  *   vì dải chỉ tin chuỗi điểm danh của máy chủ khi lần gần nhất là hôm nay hay hôm qua, nên bỏ một ngày là các ô cũ của tuần hiện lại "chưa làm".
  * Tuần theo giờ VN, Thứ 2 đến Chủ nhật, cùng mốc với `game-week-rhythm`.
@@ -101,6 +102,21 @@ export function addRun(existing: RunCounts, now: Date): RunCounts {
   const out: RunCounts = {};
   for (const [k, v] of Object.entries(existing)) if (k >= oldest && k <= today) out[k] = v;
   out[today] = Math.min((out[today] ?? 0) + 1, MAX_PER_DAY);
+  return out;
+}
+
+/**
+ * Gộp bộ đếm trên máy với số ván máy chủ đã nhận theo ngày (`weekRuns`): lấy số lớn hơn của từng ngày. Một ván thường nằm ở cả hai nên không
+ * cộng; ván chơi ở thiết bị khác chỉ máy chủ có, còn ván máy chủ không ghi sổ (mini game arcade hết lượt thưởng, Chọn Chuẩn Xanh sau lượt đầu
+ * của ngày) chỉ máy này có. Dữ liệu máy chủ hỏng (ngày lạ, số âm, sai kiểu) bị bỏ như `parseRunCounts`, không bao giờ ném.
+ */
+export function mergeRunCounts(local: RunCounts, server: Readonly<Record<string, unknown>> | null | undefined): RunCounts {
+  const out: RunCounts = { ...local };
+  if (!server || typeof server !== 'object') return out;
+  for (const [k, v] of Object.entries(server)) {
+    if (!isVnDayKey(k) || typeof v !== 'number' || !Number.isInteger(v) || v <= 0) continue;
+    out[k] = Math.max(out[k] ?? 0, Math.min(v, MAX_PER_DAY));
+  }
   return out;
 }
 
