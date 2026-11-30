@@ -71,7 +71,7 @@ Trên blog (mọi thay đổi đều khôi phục được, vì xoá chỉ vào 
 | Khoảng 03/12, mở Search Console, xem URL mẫu của nhóm 404, 5xx, 403 rồi sửa | Phiên SEO | Thuộc tính mới nên Google chưa hiện URL mẫu. |
 | Sửa tiêu đề mẫu "Webcake" trên shop/hello/meo/fuwa3e/hector.tubutree.com, hoặc đặt noindex trang nào không dùng | Chủ (trong Webcake) | Đang có trang để index với tiêu đề trống hoặc tiêu đề mẫu. |
 | Sửa lỗi `/product/<slug không có>`: link này đang chuyển về `/san-pham/<slug>` rồi ra 404. Nên chuyển về `/san-pham` hoặc trang tìm kiếm | Phiên code `apps/web` | Lỗi nhỏ, nhưng 69% lượt bấm cũ đi qua link `/product/`. |
-| Gộp bài "nước rửa chén an toàn cho da tay" bản 07/2026 vào bài 04/2026 (bài đang có 135 lượt bấm), rồi chuyển hướng 301 | Chủ duyệt, phiên SEO làm | Hai bài đang tranh cùng từ khoá. |
+| Đã xong 30/11: gộp 2 bài "nước rửa chén an toàn cho da tay" (07/2026) vào bài 04/2026 (135 lượt bấm), rồi chuyển hướng 301 | Phiên SEO | Bài 04/2026 có thêm FAQ, mục sai lầm thường gặp, mục cách dùng. |
 
 ### Giai đoạn 2: 12/12 đến Tết (06/02/2027)
 
@@ -87,12 +87,12 @@ Trên blog (mọi thay đổi đều khôi phục được, vì xoá chỉ vào 
   - link tới trang chiến dịch và 2 sản phẩm;
   - phần câu hỏi thường gặp.
 - Làm mới bài top "nước rửa chén an toàn cho da tay": thêm ảnh thật, cập nhật năm, thêm bảng so sánh có link mua.
-- Gộp cụm 27 bài "rửa chén cho máy" thành 2–3 bài mạnh:
-  - cách chọn;
-  - so sánh;
-  - cách dùng đúng.
+- Đã xong 30/11: cụm 29 bài "rửa chén cho máy" được gộp thành 3 bài viết mới:
+  - [cách chọn](https://blog.tubutree.com/2021/06/22/nuoc-rua-chen-dung-cho-may-rua-chen/);
+  - [so sánh gel, bột, viên](https://blog.tubutree.com/2022/10/29/review-dung-dich-rua-chen-cho-may-an-toan-moi-nha-nen-so-huu/);
+  - [cách dùng đúng](https://blog.tubutree.com/2022/10/29/bi-quyet-su-dung-rua-chen-may-huu-co-sieu-tiet-kiem/).
 
-  Các bài còn lại chuyển hướng 301 về bài gộp. Mỗi tuần làm 5–7 bài.
+  26 bài còn lại đã chuyển hướng 301 về 3 bài trên và đã vào thùng rác. Trước khi gộp, cả cụm chỉ có 1 lượt bấm trong 6 tháng.
 - Thêm 1 ảnh cho 20 bài nhiều lượt xem nhất. Hiện 162 bài không còn ảnh trong thân bài.
 - Đổi logo trong Rank Math, mục Knowledge Graph, sang logo Tubu Tree. Hiện vẫn là logo Fuwa3e.
 
@@ -128,5 +128,5 @@ Trên blog (mọi thay đổi đều khôi phục được, vì xoá chỉ vào 
 
 1. Bài chép từ fuwa.com.vn: viết lại dần, hay đặt noindex hàng loạt?
 2. Có chuyển blog về tubutree.com sau Tết không?
-3. Có gộp bài trùng chủ đề và chuyển hướng 301 không (bắt đầu từ 2 bài "nước rửa chén an toàn cho da tay")?
+3. Có gộp tiếp các cụm bài trùng chủ đề khác không? Cụm "da tay" và cụm "rửa chén cho máy" đã gộp ngày 30/11.
 4. Ai viết 2 bài mỗi tuần, và ai chụp ảnh sản phẩm?
