@@ -8,7 +8,16 @@ import { PrismaService } from '../../prisma/prisma.service';
 import { isLockBusy, LOCK_BUSY_MESSAGE } from '../../common/lock-busy';
 import type { Env } from '../../config/env.validation';
 import { SessionStateService } from './session-state.service';
-import { ZaloService } from './zalo.service';
+import { ZaloService, type ZaloUserInfo } from './zalo.service';
+import {
+  hasRealZaloId,
+  isEmailLoginAccount,
+  zaloLinkedElsewhere,
+  zaloLinkEmailOnly,
+  zaloLinkFailed,
+  zaloLinkRetry,
+  type ZaloLinkResponse,
+} from './zalo-link';
 import { RbacService } from '../staff/rbac/rbac.service';
 import { applyWalletDelta } from '../wallet/wallet-ledger.service';
 import { isAnonymized, renameMergedMilestones, resolveMergedUserId, revokeReferralRewardForReferee } from '../wallet/referral-reward';
@@ -1006,6 +1015,100 @@ export class AuthService {
       });
     }
     return this.issueTokens(user);
+  }
+
+  /**
+   * W75-01: tài khoản Email đang đăng nhập gắn Zalo của chính mình (web "Xác minh bằng Zalo"). Giữ nguyên id tài khoản (đơn, điểm, ví, giỏ
+   * không phải chuyển), chỉ đổi zaloId `email_<băm>` sang Zalo ID: từ đó tài khoản là user thật theo luật Zalo (isRealUser), và đăng nhập
+   * Zalo trên web hay Mini App vào đúng tài khoản này. Khoá đăng nhập Email chuyển sang một dòng bí danh mang zaloId cũ với
+   * mergedIntoId = tài khoản này, nên mã email vẫn vào đúng tài khoản (userForVerifiedEmail đi theo dòng đã gộp). Không cần migration.
+   *  - Zalo ID đã thuộc tài khoản khác: không tự gộp (hai tài khoản thật, có thể cả hai có đơn và điểm), ghi sổ admin ở cả hai, trả 409.
+   *  - Voucher chào mừng theo luật sẵn có (grantWelcomeNow: chưa có đơn tính, mã tất định WELCOME-<id> nên không cấp hai lần).
+   */
+  async linkZaloToEmailAccount(currentUserId: string, code: string, codeVerifier?: string): Promise<ZaloLinkResponse> {
+    const current = await this.prisma.user.findUnique({ where: { id: currentUserId } });
+    if (!current || current.mergedIntoId) throw this.sessionExpired();
+    if (hasRealZaloId(current.zaloId)) return { ...(await this.issueTokens(current)), zaloLink: 'ALREADY_LINKED' };
+    const emailKey = current.zaloId;
+    if (!isEmailLoginAccount(emailKey)) throw zaloLinkEmailOnly();
+
+    const info = await this.zaloInfoForLink(code, codeVerifier);
+    const owner = await this.prisma.user.findUnique({ where: { zaloId: info.zaloId }, select: { id: true } });
+    if (owner && owner.id !== current.id) return this.refuseZaloLink(current.id, owner.id);
+
+    let linked: User | null;
+    try {
+      linked = await this.prisma.$transaction(async (tx) => {
+        // Có điều kiện trên zaloId cũ: hai tab gắn cùng lúc thì chỉ một bên đổi được.
+        const moved = await tx.user.updateMany({
+          where: { id: current.id, zaloId: emailKey, mergedIntoId: null },
+          data: {
+            zaloId: info.zaloId,
+            ...(!current.fullName && info.name ? { fullName: info.name } : {}),
+            ...(!current.avatarUrl && info.avatar ? { avatarUrl: info.avatar } : {}),
+          },
+        });
+        if (moved.count === 0) return null;
+        await tx.user.create({ data: { zaloId: emailKey, mergedIntoId: current.id, referralCode: await this.generateReferralCode() } });
+        await recordUserAdminEvent(tx, { userId: current.id, kind: 'ZALO_LINKED', from: 'EMAIL', to: 'ZALO', reason: 'Khách tự xác minh bằng Zalo trên web' });
+        return tx.user.findUniqueOrThrow({ where: { id: current.id } });
+      });
+    } catch (err) {
+      // Zalo ID vừa được tài khoản khác giữ (đăng nhập Zalo chen vào giữa lúc kiểm và lúc ghi).
+      if (!(err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2002')) throw err;
+      const winner = await this.prisma.user.findUnique({ where: { zaloId: info.zaloId }, select: { id: true } });
+      if (winner && winner.id !== current.id) return this.refuseZaloLink(current.id, winner.id);
+      throw zaloLinkRetry();
+    }
+    if (!linked) {
+      const fresh = await this.prisma.user.findUnique({ where: { id: current.id } });
+      if (!fresh || fresh.mergedIntoId) throw this.sessionExpired();
+      if (hasRealZaloId(fresh.zaloId)) return { ...(await this.issueTokens(fresh)), zaloLink: 'ALREADY_LINKED' };
+      throw zaloLinkRetry();
+    }
+    this.logger.log(`user ${current.id} (Email) đã gắn Zalo`);
+    await this.grantWelcomeVoucher(linked.id);
+    return { ...(await this.issueTokens(linked)), zaloLink: 'LINKED' };
+  }
+
+  /** Mã Zalo sai hay hết hạn ở lượt gắn thành 400: 401 làm web tưởng phiên Email đã chết. Zalo bận, chưa duyệt (503) giữ nguyên. */
+  private async zaloInfoForLink(code: string, codeVerifier?: string): Promise<ZaloUserInfo> {
+    try {
+      return await this.zalo.getUserInfo(await this.zalo.exchangeOAuthCode(code, codeVerifier));
+    } catch (err) {
+      if (err instanceof UnauthorizedException) throw zaloLinkFailed();
+      throw err;
+    }
+  }
+
+  /** Zalo ID đã thuộc tài khoản khác: không gộp, ghi sổ admin ở cả hai tài khoản (mỗi cặp một lần trong 24 giờ) rồi báo khách. */
+  private async refuseZaloLink(emailUserId: string, ownerId: string): Promise<never> {
+    this.logger.warn(`Gắn Zalo bị từ chối: Zalo đã thuộc user ${ownerId}, tài khoản Email ${emailUserId} giữ nguyên`);
+    try {
+      const seen = await this.prisma.userAdminEvent.findFirst({
+        where: { userId: emailUserId, kind: 'ZALO_LINK_CONFLICT', toValue: ownerId, createdAt: { gte: new Date(Date.now() - 24 * 3600_000) } },
+        select: { id: true },
+      });
+      if (!seen) {
+        await this.prisma.$transaction([
+          recordUserAdminEvent(this.prisma, {
+            userId: emailUserId,
+            kind: 'ZALO_LINK_CONFLICT',
+            to: ownerId,
+            reason: `Zalo khách chọn đã thuộc tài khoản ${ownerId}. Không tự gộp; khách cần gộp thì CSKH xử lý.`,
+          }),
+          recordUserAdminEvent(this.prisma, {
+            userId: ownerId,
+            kind: 'ZALO_LINK_CONFLICT',
+            to: emailUserId,
+            reason: `Tài khoản Email ${emailUserId} thử gắn Zalo của tài khoản này. Không tự gộp.`,
+          }),
+        ]);
+      }
+    } catch (err) {
+      this.logger.warn(`Ghi sổ admin cho lượt gắn Zalo bị từ chối lỗi: ${err instanceof Error ? err.message : err}`);
+    }
+    throw zaloLinkedElsewhere();
   }
 
   /**

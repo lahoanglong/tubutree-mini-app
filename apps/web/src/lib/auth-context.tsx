@@ -22,6 +22,11 @@ import { readFirstTouchCookie } from './entry-source';
 import { forgetRecentSearchesOfSignedOutUser, scopeRecentSearchesToUser } from './recent-searches';
 import { browserStorage } from './recently-viewed';
 import { readGuestCart } from './guest-cart/store';
+import { rememberReturnTo } from './return-to';
+import { clearZaloLinkIntent, markZaloLinkIntent } from './zalo-link';
+
+/** LINKED: vừa gắn. ALREADY_LINKED: tài khoản đã có Zalo từ trước (tải lại trang nhận mã, hai tab). */
+export type ZaloLinkOutcome = 'LINKED' | 'ALREADY_LINKED';
 
 export interface WebUser {
   id: string;
@@ -72,6 +77,10 @@ interface AuthState {
   zaloLoginConfigured: boolean;
   startZaloLogin: () => Promise<void>;
   handleCallback: (code: string, state: string | null) => Promise<void>;
+  /** Tài khoản Email bấm "Xác minh bằng Zalo": đi vòng Zalo OAuth như đăng nhập, xong quay lại `returnTo`. */
+  startZaloLink: (returnTo: string) => Promise<void>;
+  /** Trang callback ở lượt gắn: đổi `code` lấy Zalo ID gắn vào tài khoản đang đăng nhập (POST /auth/link-zalo). */
+  completeZaloLink: (code: string, state: string | null) => Promise<ZaloLinkOutcome>;
   /** Đổi mã 6 số gửi qua email lấy phiên đăng nhập: cùng token và cookie như đăng nhập Zalo. */
   loginWithEmailOtp: (email: string, code: string) => Promise<void>;
   /** Rời sang trang chọn tài khoản Google; API giữ state + PKCE trong cookie HttpOnly của lượt này. */
@@ -182,7 +191,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     };
   }, [initialized, status, user, restore]);
 
-  const startZaloLogin = useCallback(async () => {
+  const goToZaloOAuth = useCallback(async () => {
     if (!ZALO_APP_ID) {
       throw new Error('Đăng nhập Zalo chưa được cấu hình (thiếu NEXT_PUBLIC_ZALO_APP_ID).');
     }
@@ -198,6 +207,20 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       `&code_challenge=${encodeURIComponent(challenge)}&state=${encodeURIComponent(state)}`;
     window.location.href = url;
   }, []);
+
+  const startZaloLogin = useCallback(async () => {
+    clearZaloLinkIntent();
+    await goToZaloOAuth();
+  }, [goToZaloOAuth]);
+
+  const startZaloLink = useCallback(
+    async (returnTo: string) => {
+      rememberReturnTo(returnTo);
+      markZaloLinkIntent();
+      await goToZaloOAuth();
+    },
+    [goToZaloOAuth],
+  );
 
   // Mọi cách đăng nhập (Zalo, Email, Google) kết thúc giống nhau: API trả cùng cặp token, refresh đi bằng cookie HttpOnly.
   const exchangeForSession = useCallback(async (path: string, body: Record<string, unknown>) => {
@@ -243,6 +266,27 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       sessionStorage.removeItem(PKCE_KEY);
     }
   }, [exchangeForSession]);
+
+  // Giữ nguyên phiên đang có (không qua 'loading'): khách vẫn là chính tài khoản Email đó, chỉ nhận cặp token mới mang Zalo ID.
+  const completeZaloLink = useCallback(async (code: string, state: string | null): Promise<ZaloLinkOutcome> => {
+    const expectedState = sessionStorage.getItem(STATE_KEY);
+    sessionStorage.removeItem(STATE_KEY);
+    const codeVerifier = sessionStorage.getItem(PKCE_KEY) ?? undefined;
+    sessionStorage.removeItem(PKCE_KEY);
+    if (!expectedState || state !== expectedState) {
+      throw new Error('Phiên xác minh không hợp lệ hoặc đã hết hạn. Bạn bấm "Xác minh bằng Zalo" lại nhé.');
+    }
+    const res = await apiFetch<LoginResponse & { zaloLink: ZaloLinkOutcome }>('/auth/link-zalo', {
+      method: 'POST',
+      body: { code, codeVerifier },
+    });
+    setAccessToken(res.accessToken);
+    setSessionMarker();
+    setUser(res.user);
+    // Hồ sơ, voucher chào mừng, Điểm Xanh, nhiệm vụ tuần đều đổi theo tài khoản vừa thành user thật.
+    void qc.invalidateQueries();
+    return res.zaloLink;
+  }, [qc]);
 
   const loginWithEmailOtp = useCallback(
     (email: string, code: string) => exchangeForSession('/auth/email-otp/verify', { email, code }),
@@ -293,6 +337,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         zaloLoginConfigured: !!ZALO_APP_ID,
         startZaloLogin,
         handleCallback,
+        startZaloLink,
+        completeZaloLink,
         loginWithEmailOtp,
         startGoogleLogin,
         completeGoogleLogin,
