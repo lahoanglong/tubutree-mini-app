@@ -98,11 +98,11 @@ Trên blog (mọi thay đổi đều khôi phục được, vì xoá chỉ vào 
 
 ### Giai đoạn 3: sau Tết (tháng 2–3/2027)
 
-- Xử lý bài chép từ fuwa.com.vn. Có 2 cách:
-  - bài nào có lượt bấm thì viết lại bằng lời mình;
-  - bài nào không có lượt bấm sau 3 tháng thì đặt noindex, hoặc bỏ vào thùng rác và chuyển hướng 301 về bài cùng chủ đề.
-
-  Trước khi làm, lấy danh sách lượt bấm từng bài trong Search Console.
+- Đã làm ngày 30/11: xử lý bài chép từ fuwa.com.vn.
+  - Cách dò: so từng bài blog với 470 bài của fuwa.com.vn, theo cụm 8 chữ liền nhau. 147/172 bài trùng từ 50% trở lên (142 bài viết năm 2021).
+  - 10 bài có lượt bấm hoặc từ 100 lượt hiển thị trong 16 tháng: viết lại bằng lời mới, giữ nguyên URL.
+  - 137 bài còn lại: đặt noindex, follow. Bài vẫn đọc được và vẫn có link mua, nhưng Google bỏ khỏi kết quả tìm kiếm. Muốn đưa bài nào trở lại thì viết lại bài đó rồi bỏ noindex.
+  - Sau đợt này, blog còn khoảng 36 bài để Google lập chỉ mục, toàn là nội dung riêng.
 - Cân nhắc chuyển blog về tubutree.com (ví dụ `/cam-nang/…`), chuyển hướng 301 từ blog cũ:
   - Lợi ích: sức mạnh của bài viết dồn về một tên miền, nơi có giỏ hàng.
   - Cần: một phiên code làm trang bài viết trên web, kèm sitemap và dữ liệu cấu trúc Article.
@@ -126,7 +126,7 @@ Trên blog (mọi thay đổi đều khôi phục được, vì xoá chỉ vào 
 
 ## 6. Cần chủ quyết
 
-1. Bài chép từ fuwa.com.vn: viết lại dần, hay đặt noindex hàng loạt?
+1. Bài chép từ fuwa.com.vn đã xử lý ngày 30/11. Có muốn viết lại thêm bài nào trong 137 bài đang noindex không? Nên chọn theo sản phẩm đang bán chạy.
 2. Có chuyển blog về tubutree.com sau Tết không?
 3. Có gộp tiếp các cụm bài trùng chủ đề khác không? Cụm "da tay" và cụm "rửa chén cho máy" đã gộp ngày 30/11.
 4. Ai viết 2 bài mỗi tuần, và ai chụp ảnh sản phẩm?
