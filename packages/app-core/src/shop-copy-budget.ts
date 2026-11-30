@@ -252,6 +252,18 @@ export const SHOP_COPY_MAX: Record<string, number | null> = {
   'campaign.copyCode': 14,
   'campaign.productsEmpty': null,
   'campaign.backHome': 14,
+  'guide.title': 10,
+  'guide.intro': null,
+  'guide.published': 16,
+  'guide.updated': 20,
+  'guide.shopTitle': 30,
+  'guide.relatedTitle': 26,
+  'guide.empty': 30,
+  'guide.emptyBody': null,
+  'guide.notFound': 30,
+  'guide.notFoundBody': null,
+  'guide.backList': 14,
+  'guide.seeProducts': 14,
 
   // Mã giảm giá
   'coupon.title': 14,

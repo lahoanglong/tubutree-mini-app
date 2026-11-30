@@ -6,7 +6,7 @@ import { uniqueById } from '../unique-by-id';
  * Sổ đăng ký kệ hàng: mỗi khối hàng ở mọi màn khai một dòng (ý định, bố cục, trần/sàn số món, hạng chống trùng, lối "Xem tất cả").
  * Màn mới thêm kệ thì khai ở đây; `shelves.spec.ts` chặn kệ thiếu ngân sách, lối xem tất cả không có route, hai kệ cùng ý định.
  */
-export type ShelfScreen = 'home' | 'browse' | 'pdp' | 'shop' | 'offers' | 'flash';
+export type ShelfScreen = 'home' | 'browse' | 'pdp' | 'shop' | 'offers' | 'flash' | 'guide';
 
 export interface ShelfSpec {
   /** `<màn>.<tên>`: `flash` và `bestSellers` có ở hai màn mà `shelf(id)` chỉ nhận id, nên id mang tiền tố màn. */
@@ -44,6 +44,9 @@ export const SHELVES: readonly ShelfSpec[] = [
 
   // Bố cục thật của khối shop theo `layout` của bộ sưu tập (`collectionView`); sàn 1 vì chủ shop tự chọn món, không ẩn khối ít món.
   { id: 'shop.section', screen: 'shop', intent: 'bộ sưu tập của shop', layout: 'rail', maxItems: SECTION_BUDGET.rail, minItems: 1, dedupeRank: null, seeAllRoute: null },
+
+  // Khối "Mua chính hãng tại Tubu Tree" cuối bài Cẩm nang (chỉ web): đúng các món admin gắn vào bài, theo thứ tự admin chọn; không tham gia chống trùng.
+  { id: 'guide.products', screen: 'guide', intent: 'món nêu trong bài', layout: 'grid', maxItems: 4, minItems: 1, dedupeRank: null, seeAllRoute: null },
 
   { id: 'offers.flash', screen: 'offers', intent: 'deal có hạn', layout: 'rail', maxItems: 4, minItems: 1, dedupeRank: 1, seeAllRoute: '/flash-sale' },
 ];

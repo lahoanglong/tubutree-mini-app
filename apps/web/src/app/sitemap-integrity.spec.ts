@@ -24,6 +24,10 @@ const PRODUCT = {
 const BRAND = { name: 'Bồ Hòn Xanh', slug: 'bo-hon-xanh', isVerified: true, tagline: 'Giặt sạch, nhẹ với đất', story: 'Câu chuyện', origin: null, products: [] };
 const STOREFRONT = { slug: 'chi-lan', title: 'Góc xanh của Lan', headerNote: 'Đồ sống xanh chị Lan dùng mỗi ngày', isSample: false };
 const CAMPAIGN = { slug: 'tuan-le-xanh', title: 'Tuần lễ xanh', subtitle: 'Giảm đến 20%', image: null };
+const ARTICLE = {
+  slug: 'qua-tet-cho-bo-me', title: 'Quà Tết cho bố mẹ', description: 'Gợi ý quà Tết theo thói quen ăn uống.', coverImage: null, coverAlt: null,
+  publishedAt: '2026-11-30T03:00:00.000Z', updatedAt: '2026-11-30T04:00:00.000Z', bodyHtml: '<p>Gói quà gọn.</p>', products: [], related: [],
+};
 const CATEGORY = { id: 'cat-tay-rua', name: 'Tẩy rửa', slug: 'tay-rua', sortOrder: 1, productCount: 4 };
 // Tên phải có dung tích: thẻ Refill chỉ lên trang (và trang chỉ được lập chỉ mục) khi so được giá theo lượng với chai.
 const refillItem = (kind: 'chai' | 'refill') => ({
@@ -49,6 +53,9 @@ vi.mock('@/lib/core-http-server', async (importOriginal) => {
   const get = async (p: string) => {
     if (p === '/campaigns/public-slugs') return [{ slug: CAMPAIGN.slug, updatedAt: '2026-11-01T00:00:00.000Z' }];
     if (p === `/campaigns/${CAMPAIGN.slug}`) return CAMPAIGN;
+    if (p === '/articles/public-slugs') return [{ slug: ARTICLE.slug, updatedAt: ARTICLE.updatedAt }];
+    if (p === `/articles/${ARTICLE.slug}`) return ARTICLE;
+    if (p === '/articles') return { data: [ARTICLE], meta: { page: 1, limit: 12, total: 1 } };
     if (p === '/catalog/refill-pairs/landing') return REFILL_LANDING;
     if (p === '/categories') return [CATEGORY];
     if (p === '/brands') return [{ brand: BRAND.name, count: 4 }];
@@ -266,7 +273,7 @@ beforeAll(async () => {
 afterAll(() => vi.unstubAllEnvs());
 
 describe('sitemap ↔ canonical ↔ robots (bản dựng NEXT_PUBLIC_SITE_URL=https://tubutree.com)', () => {
-  it('dữ liệu giả phủ đủ mọi loại URL: trang chủ, trang tĩnh, sản phẩm, danh mục, nhãn, 5 chính sách, gian hàng, chiến dịch, Refill', () => {
+  it('dữ liệu giả phủ đủ mọi loại URL: trang chủ, trang tĩnh, sản phẩm, danh mục, nhãn, 5 chính sách, gian hàng, chiến dịch, Cẩm nang, Refill', () => {
     expect(SITE_URL).toBe(SITE);
     const paths = urls.map((url) => new URL(url).pathname + new URL(url).search);
     expect(paths).toEqual(
@@ -279,6 +286,8 @@ describe('sitemap ↔ canonical ↔ robots (bản dựng NEXT_PUBLIC_SITE_URL=ht
         ...LEGAL_SLUGS.map((s) => `/chinh-sach/${s}`),
         `/s/${STOREFRONT.slug}`,
         `/chien-dich/${CAMPAIGN.slug}`,
+        '/cam-nang',
+        `/cam-nang/${ARTICLE.slug}`,
         '/tiet-kiem-refill',
         '/vuon-xanh/chon-chuan-xanh',
       ]),

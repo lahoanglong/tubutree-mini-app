@@ -1,0 +1,44 @@
+'use client';
+
+import Link from 'next/link';
+import { useAuth } from '@/lib/auth-context';
+import { ArticlesCard } from '@/components/admin/articles-card';
+
+/** "Cẩm nang": soạn bài SEO đăng ở tubutree.com/cam-nang. Chỉ ADMIN: các điểm cuối `admin/articles` của API chỉ nhận ADMIN. */
+export default function GuideAdminPage() {
+  const { user, status, initialized } = useAuth();
+
+  if (!initialized || status === 'loading') return <Center>Đang tải…</Center>;
+  if (status !== 'authenticated')
+    return (
+      <Center>
+        Cần đăng nhập tài khoản quản trị.{' '}
+        <Link href="/dang-nhap" className="inline-flex min-h-[44px] items-center font-semibold text-forest-700 underline">
+          Đăng nhập
+        </Link>
+      </Center>
+    );
+  if (user?.role !== 'ADMIN') return <Center>Chỉ quản trị viên mới soạn được bài Cẩm nang.</Center>;
+
+  return (
+    <main id="admin-main" className="mx-auto w-full max-w-2xl px-4 py-6 text-stone-900 md:max-w-4xl">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h1 className="min-w-0 break-words font-display text-xl font-semibold">Cẩm nang</h1>
+        <Link href="/admin" className="inline-flex min-h-[44px] items-center text-sm font-medium text-forest-700 underline">
+          ← Về trang quản trị
+        </Link>
+      </div>
+      <p className="mt-1 text-sm text-stone-600">
+        Bài viết mẹo, hướng dẫn, gợi ý quà ở tubutree.com/cam-nang. Bài nháp khách không thấy; bài đăng vào sitemap và hiện trên web sau tối đa 5 phút. Câu nêu
+        công dụng y tế, chứng nhận, con số hay lời hứa bị chặn khi đăng, cùng luật với mô tả sản phẩm.
+      </p>
+      <div className="mt-4">
+        <ArticlesCard />
+      </div>
+    </main>
+  );
+}
+
+function Center({ children }: { children: React.ReactNode }) {
+  return <main className="mx-auto max-w-3xl px-4 py-20 text-center text-stone-600">{children}</main>;
+}
