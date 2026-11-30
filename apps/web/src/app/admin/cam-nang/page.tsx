@@ -1,12 +1,21 @@
 'use client';
 
+import { useState } from 'react';
 import Link from 'next/link';
 import { useAuth } from '@/lib/auth-context';
 import { ArticlesCard } from '@/components/admin/articles-card';
+import { ClipsCard } from '@/components/admin/clips-card';
+import { chipClass } from '@/components/admin/ui';
 
-/** "Cẩm nang": soạn bài SEO đăng ở tubutree.com/cam-nang. Chỉ ADMIN: các điểm cuối `admin/articles` của API chỉ nhận ADMIN. */
+const TABS = [
+  { id: 'articles', label: 'Bài viết' },
+  { id: 'clips', label: 'Video' },
+] as const;
+
+/** "Cẩm nang": soạn bài SEO đăng ở tubutree.com/cam-nang và quản lý video ngắn. Chỉ ADMIN: các điểm cuối `admin/articles` của API chỉ nhận ADMIN. */
 export default function GuideAdminPage() {
   const { user, status, initialized } = useAuth();
+  const [tab, setTab] = useState<(typeof TABS)[number]['id']>('articles');
 
   if (!initialized || status === 'loading') return <Center>Đang tải…</Center>;
   if (status !== 'authenticated')
@@ -30,11 +39,17 @@ export default function GuideAdminPage() {
       </div>
       <p className="mt-1 text-sm text-stone-600">
         Bài viết mẹo, hướng dẫn, gợi ý quà ở tubutree.com/cam-nang. Bài nháp khách không thấy; bài đăng vào sitemap và hiện trên web sau tối đa 10 phút (gỡ bài cũng vậy). Câu nêu
-        công dụng y tế, chứng nhận, con số hay lời hứa bị chặn khi đăng, cùng luật với mô tả sản phẩm.
+        công dụng y tế, chứng nhận, con số hay lời hứa bị chặn khi đăng, cùng luật với mô tả sản phẩm. Tab Video: tải tệp mp4, gắn sản phẩm, đăng hoặc hẹn giờ; video hiện ở
+        tubutree.com/cam-nang/video và màn Video mẹo trong Mini App.
       </p>
-      <div className="mt-4">
-        <ArticlesCard />
+      <div className="mt-4 flex flex-wrap gap-1.5" role="group" aria-label="Chọn mục">
+        {TABS.map((t) => (
+          <button key={t.id} type="button" aria-pressed={tab === t.id} className={chipClass(tab === t.id)} onClick={() => setTab(t.id)}>
+            {t.label}
+          </button>
+        ))}
       </div>
+      <div className="mt-3">{tab === 'articles' ? <ArticlesCard /> : <ClipsCard />}</div>
     </main>
   );
 }

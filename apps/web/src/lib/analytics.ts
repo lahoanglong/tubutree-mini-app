@@ -46,6 +46,7 @@ export const BEACON_URL = `${API_BASE}/events/web/beacon`;
 export const WEB_DYNAMIC_ROUTES = [
   '/brand/:slug',
   '/cam-nang/:slug',
+  '/cam-nang/video/:id',
   '/chien-dich/:slug',
   '/chinh-sach/:loai',
   '/cong-dong/:id',

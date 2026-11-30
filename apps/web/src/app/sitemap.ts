@@ -11,6 +11,7 @@ import { ApiNotFoundError, createServerHttp, getListOrEmptyAtBuild } from '@/lib
 import { browseCanonicalPath } from '@/lib/home-seo';
 import { LEGAL_SLUGS } from '@/lib/legal';
 import { articlePath, articleSlugRows, GUIDE_PATH } from '@/lib/articles';
+import { clipIdRows, clipPath, VIDEO_PATH } from '@/lib/clips';
 
 export const revalidate = 3600;
 
@@ -92,6 +93,19 @@ async function getArticleSlugs(): Promise<{ slug: string; updatedAt?: string }[]
 }
 
 /**
+ * Video mẹo đủ chữ để có trang riêng (API chỉ trả video đã đăng, đã tới giờ, `indexable`). Cùng cách xử lý lỗi với bài viết: lúc build API chưa chạy ra rỗng,
+ * 404 là API bản cũ chưa có endpoint, lỗi tạm thì ném để Next giữ bản đầy đủ lần trước.
+ */
+async function getClipIds(): Promise<{ id: string; updatedAt?: string }[]> {
+  try {
+    return await getListOrEmptyAtBuild(createServerHttp({ revalidate }), '/clips/public-ids', clipIdRows);
+  } catch (err) {
+    if (err instanceof ApiNotFoundError) return [];
+    throw err;
+  }
+}
+
+/**
  * Trang "Tiết kiệm với Refill" chỉ được lập chỉ mục khi có ít nhất một thẻ gói bán được (cùng luật noindex của page.tsx: cờ `catalog.refill_first_enabled` tắt
  * hay mọi gói hết hàng thì trang chỉ còn lời trống). Lúc build API thường chưa chạy, và 404 là API bản cũ chưa có endpoint: không nộp. Lỗi tạm lúc chạy thì ném
  * như mọi danh sách khác để Next giữ bản đầy đủ lần trước.
@@ -158,6 +172,8 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     if (route === '/' || NOINDEX_PUBLIC_PATHS.includes(route)) continue;
     // Trang danh sách Cẩm nang nằm trong route-map (cho Mini ↔ web) nhưng chỉ nộp khi có bài: khối Cẩm nang bên dưới tự quyết.
     if (route === GUIDE_PATH) continue;
+    // Cùng lý do với Cẩm nang: lưới Video mẹo chỉ nộp khi có video có trang riêng (khối bên dưới).
+    if (route === VIDEO_PATH) continue;
     // Cùng cờ với robots noindex của layout /hoan-tien: không nộp URL mà chính trang đánh dấu noindex.
     if (route === '/hoan-tien' && !CASHBACK_ENABLED) continue;
     if (route === REFILL_LANDING_PATH.web && !refillOn) continue;
@@ -176,6 +192,16 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     articleSeen.add(a.slug);
     const lastmod = lastModified(a.updatedAt);
     base.push({ url: `${SITE_URL}${articlePath(a.slug)}`, ...(lastmod ? { lastModified: lastmod } : {}), changeFrequency: 'monthly', priority: 0.6 });
+  }
+  // Video mẹo (chỉ web): lưới chỉ nộp khi có video có trang riêng; video chưa đủ chữ (noindex) không có trong `/clips/public-ids` nên không lọt vào đây.
+  const clips = await getClipIds();
+  if (clips.length > 0) base.push({ url: `${SITE_URL}${VIDEO_PATH}`, changeFrequency: 'weekly', priority: 0.5 });
+  const clipSeen = new Set<string>();
+  for (const c of clips) {
+    if (clipSeen.has(c.id)) continue;
+    clipSeen.add(c.id);
+    const lastmod = lastModified(c.updatedAt);
+    base.push({ url: `${SITE_URL}${clipPath(c.id)}`, ...(lastmod ? { lastModified: lastmod } : {}), changeFrequency: 'monthly', priority: 0.5 });
   }
   // Không bắt lỗi: nếu nuốt lỗi rồi trả sitemap rút gọn thì ISR sẽ giữ bản thiếu cả giờ; để lỗi nổi lên
   // thì Next giữ sitemap đầy đủ lần trước. Lúc build API chưa chạy đã được getProducts/getStorefrontList xử lý.
