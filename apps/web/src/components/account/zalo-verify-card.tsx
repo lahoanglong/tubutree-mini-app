@@ -38,7 +38,14 @@ export function ZaloVerifyCard({ me }: { me: AccountIds | undefined }) {
       </p>
     );
   }
-  if (!needsVerify || !zaloLoginConfigured) return null;
+  if (!needsVerify || !zaloLoginConfigured) {
+    // Tài khoản đã có Zalo (tab khác vừa gắn) mà lượt này chọn Zalo khác: ô xác minh đã ẩn nhưng lời báo vẫn phải tới khách.
+    return result ? (
+      <p role="alert" data-testid="zalo-verify-error" className={ui.error}>
+        {result.message}
+      </p>
+    ) : null;
+  }
 
   const message = openError ?? (result ? result.message : null);
   const start = () => {

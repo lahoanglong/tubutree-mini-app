@@ -18,6 +18,7 @@ export const ZALO_LINK_FAILED_CODE = 'ZALO_LINK_FAILED';
 export const ZALO_LINK_FAILED_MESSAGE = 'Zalo chưa xác nhận được tài khoản của bạn. Bạn bấm "Xác minh bằng Zalo" lại nhé.';
 export const ZALO_LINK_EMAIL_ONLY_CODE = 'ZALO_LINK_EMAIL_ONLY';
 export const ZALO_LINK_RETRY_CODE = 'ZALO_LINK_RETRY';
+export const ZALO_LINK_OTHER_ZALO_CODE = 'ZALO_LINK_OTHER_ZALO';
 
 export function isEmailLoginAccount(zaloId: string | null | undefined): zaloId is string {
   return !!zaloId && zaloId.startsWith(EMAIL_LOGIN_ZALO_PREFIX);
@@ -43,6 +44,16 @@ export function zaloLinkEmailOnly(): BadRequestException {
     error: 'Bad Request',
     code: ZALO_LINK_EMAIL_ONLY_CODE,
     message: 'Chỉ tài khoản đăng nhập bằng Email mới cần xác minh bằng Zalo.',
+  });
+}
+
+/** Tài khoản đã gắn một Zalo, khách lại chọn Zalo khác (tab cũ còn ô xác minh): không báo "đã xác minh" cho Zalo không được gắn. */
+export function zaloLinkOtherZalo(): ConflictException {
+  return new ConflictException({
+    statusCode: 409,
+    error: 'Conflict',
+    code: ZALO_LINK_OTHER_ZALO_CODE,
+    message: 'Tài khoản này đã xác minh bằng một tài khoản Zalo khác. Bạn dùng đúng tài khoản Zalo đó, hoặc nhắn CSKH nếu cần đổi.',
   });
 }
 

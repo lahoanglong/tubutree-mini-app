@@ -6,7 +6,6 @@ import { isZaloNotApproved } from './login-errors';
 
 const INTENT_KEY = 'tubu_oauth_intent';
 const RESULT_KEY = 'tubu_zalo_link_result';
-const INTENT_LINK = 'link';
 
 /** Trang hồ sơ có ô xác minh; ô "Xác minh SĐT để nhận quà" của Nhiệm vụ tuần trỏ thẳng tới ô này. */
 export const ZALO_VERIFY_ANCHOR = 'xac-minh-zalo';
@@ -24,6 +23,7 @@ export const zaloVerifyCopy = {
   unfinished: 'Zalo chưa hoàn tất việc xác minh. Bạn thử lại nhé.',
   noCode: 'Zalo không gửi kèm mã xác minh. Bạn thử lại nhé.',
   signedOut: 'Phiên đăng nhập Email đã hết. Bạn đăng nhập lại rồi bấm "Xác minh bằng Zalo" nhé.',
+  accountChanged: 'Tài khoản đang đăng nhập đã đổi trong lúc mở Zalo nên chưa gắn. Bạn kiểm tra đúng tài khoản rồi bấm "Xác minh bằng Zalo" lại nhé.',
   rateLimited: 'Bạn thử quá nhiều lần. Đợi ít phút rồi thử lại nhé.',
   generic: 'Chưa xác minh được lúc này. Bạn thử lại sau ít phút; nếu vẫn lỗi, nhắn CSKH để được hỗ trợ.',
 } as const;
@@ -40,9 +40,10 @@ function store(): Storage | null {
   }
 }
 
-export function markZaloLinkIntent(): void {
+/** Ghi cả id tài khoản bấm nút: lúc Zalo trả về, phiên đang mở phải đúng tài khoản đó mới được gắn (tab khác có thể đã đổi tài khoản). */
+export function markZaloLinkIntent(userId: string): void {
   try {
-    store()?.setItem(INTENT_KEY, INTENT_LINK);
+    store()?.setItem(INTENT_KEY, userId);
   } catch {
     /* không có storage thì callback coi như đăng nhập, vẫn an toàn: phiên đăng nhập Zalo không gộp vào tài khoản Email */
   }
@@ -57,12 +58,17 @@ export function clearZaloLinkIntent(): void {
   }
 }
 
-export function hasZaloLinkIntent(): boolean {
+/** Id tài khoản đã bấm "Xác minh bằng Zalo", null khi lượt OAuth này là đăng nhập thường. */
+export function zaloLinkIntentUser(): string | null {
   try {
-    return store()?.getItem(INTENT_KEY) === INTENT_LINK;
+    return store()?.getItem(INTENT_KEY) || null;
   } catch {
-    return false;
+    return null;
   }
+}
+
+export function hasZaloLinkIntent(): boolean {
+  return zaloLinkIntentUser() !== null;
 }
 
 export function saveZaloLinkResult(result: ZaloLinkResult): void {

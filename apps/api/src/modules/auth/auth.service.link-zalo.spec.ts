@@ -9,7 +9,7 @@ import type { RbacService } from '../staff/rbac/rbac.service';
 import type { VouchersService } from '../vouchers/vouchers.service';
 import { emailLoginZaloId } from './web-login/email-otp.rules';
 import { isRealUser } from '../../common/real-user';
-import { ZALO_LINK_EMAIL_ONLY_CODE, ZALO_LINK_FAILED_CODE, ZALO_LINKED_ELSEWHERE_CODE } from './zalo-link';
+import { ZALO_LINK_EMAIL_ONLY_CODE, ZALO_LINK_FAILED_CODE, ZALO_LINK_OTHER_ZALO_CODE, ZALO_LINKED_ELSEWHERE_CODE } from './zalo-link';
 
 /**
  * W75-01 (PO 30/11): tài khoản Email gắn Zalo để xác minh. DB giả trong bộ nhớ giữ đúng ràng buộc unique của bảng users (zaloId, phone,
@@ -238,13 +238,22 @@ describe('AuthService.linkZaloToEmailAccount — tài khoản Email xác minh b�
     expect(row('u1').zaloId).toBe(EMAIL_KEY);
   });
 
-  it('tài khoản đã có Zalo: ALREADY_LINKED, không gọi Zalo, không ghi gì', async () => {
+  it('tài khoản đã có Zalo, khách chọn đúng Zalo đó: ALREADY_LINKED, không ghi gì, không quà', async () => {
     const { svc, zalo, user, vouchers } = setup([{ zaloId: ZALO_ID }]);
     const res = await svc.linkZaloToEmailAccount('u1', 'c');
     expect(res.zaloLink).toBe('ALREADY_LINKED');
-    expect(zalo.exchangeOAuthCode).not.toHaveBeenCalled();
+    expect(zalo.exchangeOAuthCode).toHaveBeenCalledTimes(1);
     expect(user.updateMany).not.toHaveBeenCalled();
     expect(vouchers.grantWelcomeNow).not.toHaveBeenCalled();
+  });
+
+  it('tài khoản đã có Zalo, tab cũ chọn Zalo khác: 409 ZALO_LINK_OTHER_ZALO, không báo "đã xác minh", không đổi gì', async () => {
+    const { svc, zalo, user, row } = setup([{ zaloId: ZALO_ID }]);
+    zalo.getUserInfo.mockResolvedValue({ zaloId: 'zalo-khac-999', name: 'Zalo khác' });
+    const err = await svc.linkZaloToEmailAccount('u1', 'c').catch((e: unknown) => e);
+    expect((err as ConflictException).getResponse()).toMatchObject({ code: ZALO_LINK_OTHER_ZALO_CODE });
+    expect(row('u1').zaloId).toBe(ZALO_ID);
+    expect(user.updateMany).not.toHaveBeenCalled();
   });
 
   it('phiên khách guest_: 400 chỉ dành cho tài khoản Email; tài khoản đã gộp hay không còn: 401', async () => {
@@ -279,5 +288,16 @@ describe('AuthService.linkZaloToEmailAccount — tài khoản Email xác minh b�
     expect(res.zaloLink).toBe('ALREADY_LINKED');
     expect(users.filter((u) => u.mergedIntoId === 'u1')).toHaveLength(1);
     expect(vouchers.grantWelcomeNow).not.toHaveBeenCalled();
+  });
+  it('hai tab chọn hai Zalo khác nhau: tab sau không báo "đã gắn" cho Zalo không được gắn', async () => {
+    const { svc, users, zalo } = setup([emailAccount()]);
+    zalo.getUserInfo.mockImplementation(async () => {
+      Object.assign(users[0]!, { zaloId: ZALO_ID });
+      users.push({ ...users[0]!, id: 'alias', zaloId: EMAIL_KEY, mergedIntoId: 'u1', referralCode: 'REFA' });
+      return { zaloId: 'zalo-tab-2', name: 'Zalo tab 2' };
+    });
+    const err = await svc.linkZaloToEmailAccount('u1', 'c').catch((e: unknown) => e);
+    expect((err as ConflictException).getResponse()).toMatchObject({ code: ZALO_LINK_OTHER_ZALO_CODE });
+    expect(users[0]!.zaloId).toBe(ZALO_ID);
   });
 });

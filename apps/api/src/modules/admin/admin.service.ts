@@ -251,10 +251,13 @@ export const REAL_USER_WHERE: Prisma.UserWhereInput = {
   OR: [{ role: { not: 'CUSTOMER' } }, { phone: { not: null } }, { zaloId: null }, { NOT: { zaloId: { startsWith: 'guest_' } } }],
 };
 
+/** Dòng bí danh giữ khoá đăng nhập Email của tài khoản đã gắn Zalo (W75-01): không phải người riêng, kể cả khi danh sách kèm khách. */
+const NOT_EMAIL_ALIAS_WHERE: Prisma.UserWhereInput = { OR: [{ mergedIntoId: null }, { NOT: { zaloId: { startsWith: 'email_' } } }] };
+
 /** Tập người dùng của danh sách và file xuất: mặc định chỉ tài khoản thật, `includeGuests` thêm phiên khách vãng lai. */
 export function adminUserListWhere(search?: string, includeGuests = false): Prisma.UserWhereInput | undefined {
   const searchWhere = adminUserSearchWhere(search);
-  if (includeGuests) return searchWhere;
+  if (includeGuests) return searchWhere ? { AND: [NOT_EMAIL_ALIAS_WHERE, searchWhere] } : NOT_EMAIL_ALIAS_WHERE;
   return searchWhere ? { AND: [REAL_USER_WHERE, searchWhere] } : REAL_USER_WHERE;
 }
 

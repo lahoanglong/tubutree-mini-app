@@ -15,7 +15,7 @@ const mocks = vi.hoisted(() => ({
     status: 'idle' as string,
     initialized: true,
     zaloLoginConfigured: true,
-    user: null,
+    user: null as { id: string } | null,
     startZaloLogin: vi.fn(),
     handleCallback: vi.fn(),
     completeZaloLink: vi.fn(),
@@ -62,6 +62,7 @@ beforeEach(() => {
   mocks.auth.startZaloLogin.mockReset().mockResolvedValue(undefined);
   mocks.auth.handleCallback.mockReset().mockResolvedValue(undefined);
   mocks.auth.initialized = true;
+  mocks.auth.user = null;
   mocks.auth.completeZaloLink.mockReset().mockResolvedValue('LINKED');
   mocks.auth.startGoogleLogin.mockReset();
   mocks.auth.completeGoogleLogin.mockReset().mockResolvedValue(undefined);
@@ -293,9 +294,10 @@ describe('/dang-nhap/callback', () => {
 
 describe('/dang-nhap/callback — lượt "Xác minh bằng Zalo" của tài khoản Email (W75-01)', () => {
   const linkTurn = (search: Record<string, string>) => {
-    sessionStorage.setItem('tubu_oauth_intent', 'link');
+    sessionStorage.setItem('tubu_oauth_intent', 'u-mail');
     sessionStorage.setItem('tubu_return_to', '/tai-khoan/ho-so#xac-minh-zalo');
     mocks.auth.status = 'authenticated';
+    mocks.auth.user = { id: 'u-mail' };
     mocks.search = new URLSearchParams(search);
   };
 
@@ -353,15 +355,28 @@ describe('/dang-nhap/callback — lượt "Xác minh bằng Zalo" của tài kho
     expect(mocks.replace).toHaveBeenCalledWith('/tai-khoan/ho-so#xac-minh-zalo');
   });
 
-  it('phiên Email đã hết khi quay về: không đăng nhập bằng Zalo thay, báo đăng nhập lại', async () => {
+  it('phiên Email đã hết khi quay về: không đăng nhập bằng Zalo thay, sang trang đăng nhập rồi quay về ô xác minh, không để lại lời báo cũ', async () => {
     linkTurn({ code: 'abc', state: 's' });
     mocks.auth.status = 'idle';
-    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    mocks.auth.user = null;
     mount(<CallbackPage />);
     await flush();
     expect(mocks.auth.completeZaloLink).not.toHaveBeenCalled();
     expect(mocks.auth.handleCallback).not.toHaveBeenCalled();
-    expect(takeZaloLinkResult()).toEqual({ kind: 'failed', message: zaloVerifyCopy.signedOut });
+    expect(mocks.replace).toHaveBeenCalledWith('/dang-nhap?returnTo=%2Ftai-khoan%2Fho-so%23xac-minh-zalo');
+    expect(takeZaloLinkResult()).toBeNull();
+    expect(sessionStorage.getItem('tubu_oauth_intent')).toBeNull();
+  });
+
+  it('tab khác đã đổi sang tài khoản khác trong lúc mở Zalo: không gắn vào tài khoản đang mở, báo đổi tài khoản', async () => {
+    linkTurn({ code: 'abc', state: 's' });
+    mocks.auth.user = { id: 'u-khac' };
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    mount(<CallbackPage />);
+    await flush();
+    expect(mocks.auth.completeZaloLink).not.toHaveBeenCalled();
+    expect(takeZaloLinkResult()).toEqual({ kind: 'failed', message: zaloVerifyCopy.accountChanged });
+    expect(mocks.replace).toHaveBeenCalledWith('/tai-khoan/ho-so#xac-minh-zalo');
   });
 
   it('không có ý định gắn: lượt đăng nhập Zalo thường, không gọi API gắn', async () => {

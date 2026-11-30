@@ -13,7 +13,7 @@ import { NotificationsService } from '../../src/modules/notifications/notificati
 import { VouchersService } from '../../src/modules/vouchers/vouchers.service';
 import { emailLoginZaloId } from '../../src/modules/auth/web-login/email-otp.rules';
 import { isRealUser } from '../../src/common/real-user';
-import { ZALO_LINKED_ELSEWHERE_CODE } from '../../src/modules/auth/zalo-link';
+import { ZALO_LINK_OTHER_ZALO_CODE, ZALO_LINKED_ELSEWHERE_CODE } from '../../src/modules/auth/zalo-link';
 import { createUser, randCode, warmPool } from './helpers';
 
 /**
@@ -137,6 +137,17 @@ describe('Gắn Zalo vào tài khoản Email (real Postgres)', () => {
     expect(outs.map((o) => o.zaloLink).sort()).toEqual(['ALREADY_LINKED', 'LINKED']);
     expect(await prisma.user.count({ where: { zaloId: emailLoginZaloId(email) } })).toBe(1);
     expect(await welcomeOf(userId)).toBe(1);
+  });
+
+  it('đã gắn Zalo rồi: bấm lại với đúng Zalo đó báo đã gắn; tab cũ chọn Zalo khác thì 409, không đổi Zalo đã gắn', async () => {
+    const { userId } = await emailAccount();
+    const zaloId = newZaloId();
+    await auth.linkZaloToEmailAccount(userId, zaloId);
+
+    expect((await auth.linkZaloToEmailAccount(userId, zaloId)).zaloLink).toBe('ALREADY_LINKED');
+    const err = await auth.linkZaloToEmailAccount(userId, newZaloId()).catch((e: unknown) => e);
+    expect(codeOf(err)).toBe(ZALO_LINK_OTHER_ZALO_CODE);
+    expect((await prisma.user.findUniqueOrThrow({ where: { id: userId } })).zaloId).toBe(zaloId);
   });
 
   it('tài khoản Email đã có voucher chào mừng từ trước (SĐT đã xác minh): gắn Zalo không cấp thêm', async () => {

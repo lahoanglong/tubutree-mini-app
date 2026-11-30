@@ -15,6 +15,7 @@ import {
   zaloLinkedElsewhere,
   zaloLinkEmailOnly,
   zaloLinkFailed,
+  zaloLinkOtherZalo,
   zaloLinkRetry,
   type ZaloLinkResponse,
 } from './zalo-link';
@@ -1028,7 +1029,7 @@ export class AuthService {
   async linkZaloToEmailAccount(currentUserId: string, code: string, codeVerifier?: string): Promise<ZaloLinkResponse> {
     const current = await this.prisma.user.findUnique({ where: { id: currentUserId } });
     if (!current || current.mergedIntoId) throw this.sessionExpired();
-    if (hasRealZaloId(current.zaloId)) return { ...(await this.issueTokens(current)), zaloLink: 'ALREADY_LINKED' };
+    if (hasRealZaloId(current.zaloId)) return this.alreadyLinked(current, await this.zaloInfoForLink(code, codeVerifier));
     const emailKey = current.zaloId;
     if (!isEmailLoginAccount(emailKey)) throw zaloLinkEmailOnly();
 
@@ -1063,7 +1064,7 @@ export class AuthService {
     if (!linked) {
       const fresh = await this.prisma.user.findUnique({ where: { id: current.id } });
       if (!fresh || fresh.mergedIntoId) throw this.sessionExpired();
-      if (hasRealZaloId(fresh.zaloId)) return { ...(await this.issueTokens(fresh)), zaloLink: 'ALREADY_LINKED' };
+      if (hasRealZaloId(fresh.zaloId)) return this.alreadyLinked(fresh, info);
       throw zaloLinkRetry();
     }
     this.logger.log(`user ${current.id} (Email) đã gắn Zalo`);
@@ -1072,6 +1073,12 @@ export class AuthService {
   }
 
   /** Mã Zalo sai hay hết hạn ở lượt gắn thành 400: 401 làm web tưởng phiên Email đã chết. Zalo bận, chưa duyệt (503) giữ nguyên. */
+  /** Tài khoản đã có Zalo (tab khác vừa gắn, hay bấm lại): chỉ báo "đã gắn" khi đúng Zalo khách vừa chọn. */
+  private async alreadyLinked(user: User, info: ZaloUserInfo): Promise<ZaloLinkResponse> {
+    if (user.zaloId !== info.zaloId) throw zaloLinkOtherZalo();
+    return { ...(await this.issueTokens(user)), zaloLink: 'ALREADY_LINKED' };
+  }
+
   private async zaloInfoForLink(code: string, codeVerifier?: string): Promise<ZaloUserInfo> {
     try {
       return await this.zalo.getUserInfo(await this.zalo.exchangeOAuthCode(code, codeVerifier));

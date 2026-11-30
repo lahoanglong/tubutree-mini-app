@@ -87,6 +87,15 @@ describe('ZaloVerifyCard: ô "Xác minh SĐT để nhận quà" ở trang hồ s
     expect(sessionStorage.getItem('tubu_zalo_link_result')).toBeNull();
   });
 
+  it('tài khoản đã có Zalo mà lượt vừa rồi chọn Zalo khác: ô ẩn nhưng vẫn hiện lời báo, không có nút', async () => {
+    saveZaloLinkResult({ kind: 'failed', message: 'Tài khoản này đã xác minh bằng một tài khoản Zalo khác.' });
+    const r = mount({ zaloId: '7812345678', phone: null, phoneVerified: false } as Me);
+    await flush();
+    expect(card(r)).toBeNull();
+    expect(r.container.querySelector('[role="alert"]')?.textContent).toBe('Tài khoản này đã xác minh bằng một tài khoản Zalo khác.');
+    expect(r.container.querySelector('button')).toBeNull();
+  });
+
   it('quay về sau khi gắn xong: báo thành công, không còn nút, kể cả khi hồ sơ cũ chưa tải lại', async () => {
     saveZaloLinkResult({ kind: 'linked' });
     const r = mount(EMAIL_ME);

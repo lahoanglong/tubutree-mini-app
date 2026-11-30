@@ -23,7 +23,7 @@ import { forgetRecentSearchesOfSignedOutUser, scopeRecentSearchesToUser } from '
 import { browserStorage } from './recently-viewed';
 import { readGuestCart } from './guest-cart/store';
 import { rememberReturnTo } from './return-to';
-import { clearZaloLinkIntent, markZaloLinkIntent } from './zalo-link';
+import { clearZaloLinkIntent, markZaloLinkIntent, zaloVerifyCopy } from './zalo-link';
 
 /** LINKED: vừa gắn. ALREADY_LINKED: tài khoản đã có Zalo từ trước (tải lại trang nhận mã, hai tab). */
 export type ZaloLinkOutcome = 'LINKED' | 'ALREADY_LINKED';
@@ -215,11 +215,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const startZaloLink = useCallback(
     async (returnTo: string) => {
+      if (!user) throw new Error(zaloVerifyCopy.signedOut);
       rememberReturnTo(returnTo);
-      markZaloLinkIntent();
+      markZaloLinkIntent(user.id);
       await goToZaloOAuth();
     },
-    [goToZaloOAuth],
+    [goToZaloOAuth, user],
   );
 
   // Mọi cách đăng nhập (Zalo, Email, Google) kết thúc giống nhau: API trả cùng cặp token, refresh đi bằng cookie HttpOnly.

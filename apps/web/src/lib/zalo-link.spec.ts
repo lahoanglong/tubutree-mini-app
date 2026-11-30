@@ -4,6 +4,7 @@ import { ApiError, NetworkError } from './client-api';
 import {
   clearZaloLinkIntent,
   hasZaloLinkIntent,
+  zaloLinkIntentUser,
   markZaloLinkIntent,
   saveZaloLinkResult,
   takeZaloLinkResult,
@@ -17,10 +18,12 @@ import { safeReturnPath } from './return-to';
 beforeEach(() => sessionStorage.clear());
 
 describe('ý định "gắn Zalo" qua vòng OAuth', () => {
-  it('đánh dấu, đọc, xoá', () => {
+  it('đánh dấu kèm id tài khoản đã bấm, đọc, xoá', () => {
     expect(hasZaloLinkIntent()).toBe(false);
-    markZaloLinkIntent();
+    expect(zaloLinkIntentUser()).toBeNull();
+    markZaloLinkIntent('u-mail');
     expect(hasZaloLinkIntent()).toBe(true);
+    expect(zaloLinkIntentUser()).toBe('u-mail');
     clearZaloLinkIntent();
     expect(hasZaloLinkIntent()).toBe(false);
   });

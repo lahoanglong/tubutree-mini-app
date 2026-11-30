@@ -112,8 +112,10 @@ describe('AdminService.lookupVariations — nhãn cho Variation ID đã lưu', (
   });
 });
 
+const NOT_EMAIL_ALIAS = { OR: [{ mergedIntoId: null }, { NOT: { zaloId: { startsWith: 'email_' } } }] };
+
 describe('AdminService.listUsers — tìm khách theo SĐT/tên/id', () => {
-  it('không search → mặc định chỉ tài khoản thật (bỏ phiên khách vãng lai), kèm số khách vãng lai riêng; guests=1 → không lọc', async () => {
+  it('không search → mặc định chỉ tài khoản thật (bỏ phiên khách vãng lai), kèm số khách vãng lai riêng; guests=1 → chỉ bỏ dòng bí danh Email của tài khoản đã gắn Zalo', async () => {
     const findMany = jest.fn().mockResolvedValue([]);
     const count = jest.fn().mockResolvedValueOnce(5);
     const queryRaw = jest.fn().mockResolvedValue([{ n: 2 }]);
@@ -124,7 +126,7 @@ describe('AdminService.listUsers — tìm khách theo SĐT/tên/id', () => {
     expect(res).toMatchObject({ guestCount: 2, meta: { total: 5 } });
     const all = jest.fn().mockResolvedValue(0);
     await mkAdmin({ user: { findMany, count: all }, $queryRaw: queryRaw, $transaction: tx }).listUsers(1, 20, undefined, true);
-    expect(findMany.mock.calls[1]![0].where).toBeUndefined();
+    expect(findMany.mock.calls[1]![0].where).toEqual(NOT_EMAIL_ALIAS);
   });
 
   it('số khách vãng lai không search đếm bằng SQL literal khớp partial index users_guest_idx; có search thì dùng Prisma cùng where cũ', async () => {
@@ -148,7 +150,7 @@ describe('AdminService.listUsers — tìm khách theo SĐT/tên/id', () => {
     for await (const _ of svc.userCsv()) void _;
     expect(findMany.mock.calls[0]![0].where).toEqual(REAL_USER_WHERE);
     for await (const _ of svc.userCsv(undefined, true)) void _;
-    expect(findMany.mock.calls[1]![0].where).toBeUndefined();
+    expect(findMany.mock.calls[1]![0].where).toEqual(NOT_EMAIL_ALIAS);
   });
 
   it('có search → lọc OR theo SĐT chứa, tên chứa (không phân biệt hoa thường), tên không dấu, id đúng; count dùng cùng where', async () => {
