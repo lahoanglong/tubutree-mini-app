@@ -1,4 +1,4 @@
-import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import type { Article, Prisma } from '@prisma/client';
 import {
   ARTICLE_PRODUCTS_MAX,
@@ -293,9 +293,11 @@ export class ArticlesService {
     }
   }
 
-  async update(id: string, dto: UpdateArticleDto, adminId: string) {
+  async update(id: string, dto: UpdateArticleDto, adminId: string, role: string) {
     const cur = await this.prisma.article.findUnique({ where: { id } });
     if (!cur) throw new NotFoundException('Không tìm thấy bài viết');
+    // Đăng là việc của ADMIN: nhân viên sửa bài đang hiện cho khách sẽ là đăng nội dung mới không qua duyệt.
+    if (cur.status === 'PUBLISHED' && role !== 'ADMIN') throw new ForbiddenException('Bài đã đăng chỉ ADMIN sửa được. Nhờ ADMIN gỡ về nháp nếu cần sửa.');
     const next = {
       slug: dto.slug !== undefined ? assertArticleSlug(dto.slug) : cur.slug,
       title: dto.title ?? cur.title,

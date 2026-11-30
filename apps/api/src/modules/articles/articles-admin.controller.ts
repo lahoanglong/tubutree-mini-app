@@ -47,8 +47,8 @@ export class ArticlesAdminController {
   }
 
   @Patch(':id')
-  update(@Param('id') id: string, @Body() dto: UpdateArticleDto, @CurrentUser('sub') adminId: string) {
-    return this.articles.update(id, dto, adminId);
+  update(@Param('id') id: string, @Body() dto: UpdateArticleDto, @CurrentUser('sub') adminId: string, @CurrentUser('role') role: string) {
+    return this.articles.update(id, dto, adminId, role);
   }
 
   @Post(':id/submit')

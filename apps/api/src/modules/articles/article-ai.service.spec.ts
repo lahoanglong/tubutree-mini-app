@@ -35,15 +35,15 @@ describe('ArticleAiService.draft', () => {
     expect(complete).not.toHaveBeenCalled();
   });
 
-  it('trả bản nháp + slug + báo cáo chữ + trùng từ khoá blog cũ; gọi model với 6000 token, 90 giây; không ghi DB', async () => {
+  it('trả bản nháp + slug + báo cáo chữ + trùng từ khoá blog cũ; gọi model với 4500 token, 50 giây; không ghi DB', async () => {
     const { svc, complete, prisma } = setup();
     const r = await svc.draft(INPUT);
     expect(complete).toHaveBeenCalledTimes(1);
     const [system, user, maxTokens, timeoutMs] = complete.mock.calls[0] as unknown as [string, string, number, number];
     expect(system).toContain('chữa');
     expect(user).toContain('nuoc-rua-binh-sua');
-    expect(maxTokens).toBe(6000);
-    expect(timeoutMs).toBe(90_000);
+    expect(maxTokens).toBe(4500);
+    expect(timeoutMs).toBe(50_000);
     expect(r).toEqual({
       title: REPLY.title,
       description: REPLY.description,

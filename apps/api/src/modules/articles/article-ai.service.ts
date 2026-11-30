@@ -6,8 +6,9 @@ import { ingredientNames } from '../catalog/ingredient-names';
 import { buildArticleDraftMessages, parseArticleDraftReply } from './article-draft-prompt';
 
 /** Bài 900–1400 chữ cộng phần suy nghĩ của model nằm trong `max_tokens`: chừa dư để JSON không bị cụt. */
-export const ARTICLE_AI_MAX_TOKENS = 6000;
-export const ARTICLE_AI_TIMEOUT_MS = 90_000;
+export const ARTICLE_AI_MAX_TOKENS = 4500;
+/** Apache trước API cắt kết nối ở 60 s: dừng sớm hơn để admin nhận lời báo rõ thay vì lỗi 502 trống. */
+export const ARTICLE_AI_TIMEOUT_MS = 50_000;
 /** Mỗi lượt soạn chỉ nhận 1–2 sản phẩm (bài nhắc mỗi món một lần). */
 export const ARTICLE_AI_PRODUCTS_MAX = 2;
 const MAX_CONCURRENT = 1;
