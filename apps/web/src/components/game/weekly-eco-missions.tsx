@@ -5,6 +5,7 @@ import { Check } from 'lucide-react';
 import { weeklyEcoCopy, type WeeklyMission, type WeeklyMissionId } from '@tubutree/app-core/game-weekly-eco';
 import { miniCard } from '@/components/loyalty/mini-surface';
 import { useWeeklyEcoMissions } from './use-weekly-eco-missions';
+import { ZALO_VERIFY_PATH, zaloVerifyCopy } from '@/lib/zalo-link';
 
 export interface WeeklyEcoMissionsProps {
   streakDays: number | undefined;
@@ -28,10 +29,11 @@ function EcoBadge() {
 
 const PILL = 'tubu-weco-pill flex flex-col justify-between gap-2 rounded-control border-0 p-2 text-left font-[inherit]';
 
-/** Tài khoản Email chưa có SĐT: nhiệm vụ tuần không tính ván game, ô "Chơi game xanh" mời thêm SĐT ở trang hồ sơ thay cho số ván. */
-const ADD_PHONE_PATH = '/tai-khoan/ho-so';
-const ADD_PHONE_SHORT = 'Thêm SĐT';
-const addPhoneAria = (label: string) => `${label}: cần số điện thoại để tính ván, bấm để thêm`;
+/**
+ * Tài khoản Email chưa là user thật: nhiệm vụ tuần không tính ván game, ô "Chơi game xanh" mời xác minh bằng Zalo ở trang hồ sơ (W75-01, PO 30/11)
+ * thay cho số ván và thanh tiến độ.
+ */
+const VERIFY_ARIA = (label: string) => `${label}: ${zaloVerifyCopy.title}, bấm để xác minh bằng Zalo`;
 
 function Pill({ m, onGo, needsPhone = false }: { m: WeeklyMission; onGo: (id: WeeklyMissionId) => void; needsPhone?: boolean }) {
   const body = (
@@ -40,24 +42,30 @@ function Pill({ m, onGo, needsPhone = false }: { m: WeeklyMission; onGo: (id: We
         {m.done && <Check size={14} aria-hidden="true" className="mt-px flex-none" />}
         {m.label}
       </span>
-      <span className="flex items-center gap-2">
-        <span className="h-1 min-w-0 flex-1 overflow-hidden rounded-full bg-stone-200" aria-hidden="true">
-          <span className="block h-full rounded-full bg-forest-600" style={{ width: `${Math.round((m.progress / m.goal) * 100)}%` }} />
+      {needsPhone ? (
+        <span className="text-label font-semibold leading-tight text-forest-700" data-testid="weekly-eco-verify">
+          {zaloVerifyCopy.title}
         </span>
-        <span className="flex-none text-label tabular-nums text-stone-600">{needsPhone ? ADD_PHONE_SHORT : weeklyEcoCopy.progress(m.progress, m.goal)}</span>
-      </span>
+      ) : (
+        <span className="flex items-center gap-2">
+          <span className="h-1 min-w-0 flex-1 overflow-hidden rounded-full bg-stone-200" aria-hidden="true">
+            <span className="block h-full rounded-full bg-forest-600" style={{ width: `${Math.round((m.progress / m.goal) * 100)}%` }} />
+          </span>
+          <span className="flex-none text-label tabular-nums text-stone-600">{weeklyEcoCopy.progress(m.progress, m.goal)}</span>
+        </span>
+      )}
     </>
   );
   if (needsPhone) {
     return (
       <li className="flex">
         <Link
-          href={ADD_PHONE_PATH}
+          href={ZALO_VERIFY_PATH}
           className={`${PILL} tubu-press bg-forest-50 no-underline`}
           data-testid={`weekly-eco-${m.id}`}
           data-done="false"
           data-needs-phone="true"
-          aria-label={addPhoneAria(m.label)}
+          aria-label={VERIFY_ARIA(m.label)}
         >
           {body}
         </Link>

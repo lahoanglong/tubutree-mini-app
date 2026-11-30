@@ -20,6 +20,8 @@ import { ZaloMiniAppLoginDto } from './dto/zalo-login.dto';
 import { ZaloOAuthDto } from './dto/zalo-oauth.dto';
 import { RefreshTokenDto } from './dto/refresh.dto';
 import { EnsurePhoneDto } from './dto/ensure-phone.dto';
+import { LinkZaloDto } from './dto/link-zalo.dto';
+import type { ZaloLinkResponse } from './zalo-link';
 import { Trim } from '../../common/decorators/trim.decorator';
 
 export class GuestLoginDto {
@@ -182,5 +184,22 @@ export class AuthController {
   ): Promise<LoginResponse> {
     const r = await this.auth.ensurePhoneForCurrentUser(user.sub, dto.code, dto.accessToken, dto.phoneToken);
     return this.withRefreshDelivery(req, res, r);
+  }
+
+  /**
+   * POST /api/auth/link-zalo — yêu cầu JWT. Tài khoản Email bấm "Xác minh bằng Zalo" trên web: đổi `code` Zalo lấy Zalo ID rồi gắn vào
+   * chính tài khoản của phiên này. Zalo ID đã thuộc tài khoản khác thì từ chối (409), không tự gộp. Trả cặp token mới vì JWT mang zaloId.
+   */
+  @Throttle({ default: { ttl: 60_000, limit: 10 } })
+  @Post('link-zalo')
+  @HttpCode(HttpStatus.OK)
+  async linkZalo(
+    @CurrentUser() user: JwtPayload,
+    @Body() dto: LinkZaloDto,
+    @Req() req: Request,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<ZaloLinkResponse> {
+    const { zaloLink, ...r } = await this.auth.linkZaloToEmailAccount(user.sub, dto.code, dto.codeVerifier);
+    return { ...this.withRefreshDelivery(req, res, r), zaloLink };
   }
 }

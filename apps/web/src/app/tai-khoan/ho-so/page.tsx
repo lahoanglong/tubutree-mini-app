@@ -13,6 +13,7 @@ import { WASTE_QUERY_KEYS } from '@tubutree/app-core/api/waste';
 import { meQuery } from '@tubutree/app-core/queries/account';
 import { AvatarCropSheet } from '@/components/account/avatar-crop-sheet';
 import { ProfileAvatar } from '@/components/account/profile-avatar';
+import { ZaloVerifyCard } from '@/components/account/zalo-verify-card';
 import { isCloudinaryConfigured, uploadToCloudinary } from '@/components/account/cloudinary-upload';
 import { AuthLoading, LoginRequired, SessionUnavailable } from '@/components/login-required';
 import { ErrorState } from '@/components/ui/error-state';
@@ -386,6 +387,8 @@ export default function EditProfilePage() {
           </span>
         </p>
       </div>
+
+      <ZaloVerifyCard me={me} />
 
       {phoneText ? (
         <dl className="rounded-control bg-stone-50 px-3 py-2 text-sm max-md:hidden">

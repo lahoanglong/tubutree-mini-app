@@ -212,7 +212,7 @@ describe('WeeklyEcoMissions (web)', () => {
     expect(pill(sunday.r, 'care')!.getAttribute('data-done')).toBe('true');
   });
 
-  it('tài khoản chỉ có Email: ô Chơi game xanh không tính ván trên máy, mời thêm SĐT bằng link tới hồ sơ; ô khác vẫn là nút', async () => {
+  it('tài khoản chỉ có Email: ô Chơi game xanh không tính ván trên máy, mời "Xác minh SĐT để nhận quà" bằng link tới ô xác minh ở hồ sơ; ô khác vẫn là nút', async () => {
     mocks.me = { id: 'u1', phone: null, zaloId: 'email_3f9a0c1d2e', email: 'khach@example.com' };
     recordWeeklyRun(window.localStorage, new Date('2026-11-24T05:00:00Z'));
     recordWeeklyRun(window.localStorage, new Date('2026-11-24T06:00:00Z'));
@@ -221,13 +221,14 @@ describe('WeeklyEcoMissions (web)', () => {
     await flush();
     const play = pill(r, 'play')!;
     expect(play.tagName).toBe('A');
-    expect(play.getAttribute('href')).toBe('/tai-khoan/ho-so');
+    expect(play.getAttribute('href')).toBe('/tai-khoan/ho-so#xac-minh-zalo');
     expect(play.getAttribute('data-needs-phone')).toBe('true');
     expect(play.getAttribute('data-done')).toBe('false');
     expect(play.textContent).toContain('Chơi game xanh');
-    expect(play.textContent).toContain('Thêm SĐT');
+    expect(play.textContent).toContain('Xác minh SĐT để nhận quà');
+    expect(play.textContent).not.toContain('Thêm SĐT');
     expect(play.textContent).not.toContain('3/3');
-    expect(play.getAttribute('aria-label')).toBe('Chơi game xanh: cần số điện thoại để tính ván, bấm để thêm');
+    expect(play.getAttribute('aria-label')).toBe('Chơi game xanh: Xác minh SĐT để nhận quà, bấm để xác minh bằng Zalo');
     expect(head(r).textContent).toBe('Nhiệm vụ tuần0/3');
     expect(r.container.querySelectorAll('button')).toHaveLength(2);
     click(pill(r, 'care'));
@@ -237,7 +238,7 @@ describe('WeeklyEcoMissions (web)', () => {
   it.each([
     ['Zalo thật, chưa có SĐT', { id: 'u1', phone: null, zaloId: '7812345678', email: null }, '2/3'],
     ['có SĐT', PHONE_ME, '2/3'],
-    ['Zalo tạm guest_', { id: 'u1', phone: null, zaloId: 'guest_abc', email: null }, 'Thêm SĐT'],
+    ['Zalo tạm guest_', { id: 'u1', phone: null, zaloId: 'guest_abc', email: null }, 'Xác minh SĐT để nhận quà'],
     ['API cũ chưa trả zaloId', { id: 'u1', phone: null, email: null }, '2/3'],
   ])('tài khoản %s: ô Chơi game xanh hiện %s', async (_label, me, expected) => {
     mocks.me = me;

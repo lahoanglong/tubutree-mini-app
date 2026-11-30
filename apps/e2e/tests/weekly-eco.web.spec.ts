@@ -155,7 +155,7 @@ test.describe('Nhiệm vụ tuần (web)', () => {
     await page.getByTestId('weekly-eco').screenshot({ path: testInfo.outputPath('weekly-eco-web-after-matcher-375.png') });
   });
 
-  test('tài khoản Email chưa có SĐT: ô Chơi game xanh mời "Thêm SĐT" (link hồ sơ, >= 44px), ván trên máy không tính, ván Chọn Chuẩn Xanh không ghi', async ({ page, api }, testInfo) => {
+  test('tài khoản Email chưa có SĐT: ô Chơi game xanh mời "Xác minh SĐT để nhận quà" (link ô xác minh ở hồ sơ, >= 44px), ván trên máy không tính, ván Chọn Chuẩn Xanh không ghi', async ({ page, api }, testInfo) => {
     mockGarden(api, NO_CLAIMS, EMAIL_USER);
     mockMiniGames(api);
     mockMatcherOn(api);
@@ -172,10 +172,10 @@ test.describe('Nhiệm vụ tuần (web)', () => {
     await page.goto('/vuon-xanh');
 
     const play = page.getByTestId('weekly-eco-play');
-    await expect(play).toContainText('Thêm SĐT', { timeout: 30_000 });
+    await expect(play).toContainText('Xác minh SĐT để nhận quà', { timeout: 30_000 });
     await expect(play).toHaveAttribute('data-needs-phone', 'true');
     await expect(play).toHaveAttribute('data-done', 'false');
-    await expect(play).toHaveAttribute('href', '/tai-khoan/ho-so');
+    await expect(play).toHaveAttribute('href', '/tai-khoan/ho-so#xac-minh-zalo');
     await expect(play).not.toContainText('3/3');
     await expect(page.getByRole('group', { name: 'Nhiệm vụ tuần này, đã xong 0 trên 3' })).toBeVisible();
     const box = await play.boundingBox();

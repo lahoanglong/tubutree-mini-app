@@ -94,6 +94,10 @@ function EventLine({ e }: { e: AdminUserEvent }) {
                 : 'Mở lại quyền CTV'
               : e.kind === 'SESSIONS_REVOKED'
                 ? `Cắt mọi phiên đăng nhập${e.toValue ? ` (${e.toValue} phiên)` : ''}`
+              : e.kind === 'ZALO_LINKED'
+                ? 'Tài khoản Email đã gắn Zalo'
+              : e.kind === 'ZALO_LINK_CONFLICT'
+                ? 'Gắn Zalo bị từ chối: Zalo thuộc tài khoản khác'
               : e.kind === 'BLOCK'
                 ? 'Khoá tài khoản'
                 : 'Mở khoá';

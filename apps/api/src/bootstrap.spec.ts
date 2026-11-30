@@ -171,6 +171,7 @@ describe('bootstrap — khởi động API (R5-SYNC-2)', () => {
       @Post('auth/zalo-oauth') zaloOauth() { return { ok: true }; }
       @Post('auth/zalo-mini-app') zaloMini() { return { ok: true }; }
       @Post('auth/ensure-phone') ensurePhone() { return { ok: true }; }
+      @Post('auth/link-zalo') linkZalo() { return { ok: true }; }
     }
     async function start(env: 'production' | 'test') {
       process.env.NODE_ENV = env;
@@ -245,14 +246,14 @@ describe('bootstrap — khởi động API (R5-SYNC-2)', () => {
       expect(await cookieCall(base, 'refresh', 'http://localhost:3000')).not.toBe(403);
     });
 
-    it.each(['guest', 'zalo-oauth', 'zalo-mini-app', 'ensure-phone'])('%s chế độ cookie (đặt cookie phiên): Origin Zalo, lạ hoặc thiếu → 403; Origin web → chạy', async (route) => {
+    it.each(['guest', 'zalo-oauth', 'zalo-mini-app', 'ensure-phone', 'link-zalo'])('%s chế độ cookie (đặt cookie phiên): Origin Zalo, lạ hoặc thiếu → 403; Origin web → chạy', async (route) => {
       const base = await start('production');
       for (const origin of ['https://h5.zdn.vn', 'https://evil.example', undefined]) expect(await cookieCall(base, route, origin)).toBe(403);
       expect(await cookieCall(base, route, 'https://app.tubutree.com')).toBe(201);
       expect(await cookieCall(base, route, 'https://abc.tubutree.com')).toBe(201);
     });
 
-    it.each(['guest', 'zalo-oauth', 'zalo-mini-app', 'ensure-phone'])('%s chế độ thân (Mini App, không x-client) không cần Origin', async (route) => {
+    it.each(['guest', 'zalo-oauth', 'zalo-mini-app', 'ensure-phone', 'link-zalo'])('%s chế độ thân (Mini App, không x-client) không cần Origin', async (route) => {
       const base = await start('production');
       const res = await fetch(`${base}/api/auth/${route}`, { method: 'POST', headers: { 'content-type': 'application/json', Origin: 'https://h5.zdn.vn' }, body: '{}' });
       expect(res.status).toBe(201);

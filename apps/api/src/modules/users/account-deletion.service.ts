@@ -503,6 +503,9 @@ export class AccountDeletionService {
         metadata: { anonymizedAt: now.toISOString(), deletionRequestId: requestId },
       },
     });
+    // Tài khoản Email đã gắn Zalo để lại một dòng bí danh giữ khoá đăng nhập `email_<băm>` (AuthService.linkZaloToEmailAccount): nhả khoá
+    // đó như zaloId của chính tài khoản, để hộp thư đăng ký lại được và không còn băm nào của hộp thư nằm lại.
+    await tx.user.updateMany({ where: { mergedIntoId: userId, zaloId: { startsWith: 'email_' } }, data: { zaloId: null } });
     await tx.referralTouch.updateMany({ where: { referrerUserId: userId, expiresAt: { gt: now } }, data: { expiresAt: now } });
     // Giữ dòng địa chỉ (gói định kỳ đã huỷ vẫn trỏ FK RESTRICT tới) nhưng xoá phần nhận diện; tỉnh/huyện
     // giữ lại vì đơn cũ và thống kê vùng giao còn dùng, một mình chúng không chỉ ra được ai.
