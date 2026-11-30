@@ -3,8 +3,10 @@
 // về trang hồ sơ. Cùng tab, cùng chỗ với PKCE verifier và nơi quay lại (return-to.ts).
 import { ApiError, NetworkError } from './client-api';
 import { isZaloNotApproved } from './login-errors';
+import { ZALO_LINK_SIGNED_OUT } from './zalo-link-intent';
 
-const INTENT_KEY = 'tubu_oauth_intent';
+export { clearZaloLinkIntent, hasZaloLinkIntent, markZaloLinkIntent, zaloLinkIntentUser } from './zalo-link-intent';
+
 const RESULT_KEY = 'tubu_zalo_link_result';
 
 /** Trang hồ sơ có ô xác minh; ô "Xác minh SĐT để nhận quà" của Nhiệm vụ tuần trỏ thẳng tới ô này. */
@@ -22,7 +24,7 @@ export const zaloVerifyCopy = {
   denied: 'Bạn chưa bấm "Cho phép" trên Zalo nên tài khoản chưa được xác minh. Bạn thử lại khi sẵn sàng nhé.',
   unfinished: 'Zalo chưa hoàn tất việc xác minh. Bạn thử lại nhé.',
   noCode: 'Zalo không gửi kèm mã xác minh. Bạn thử lại nhé.',
-  signedOut: 'Phiên đăng nhập Email đã hết. Bạn đăng nhập lại rồi bấm "Xác minh bằng Zalo" nhé.',
+  signedOut: ZALO_LINK_SIGNED_OUT,
   accountChanged: 'Tài khoản đang đăng nhập đã đổi trong lúc mở Zalo nên chưa gắn. Bạn kiểm tra đúng tài khoản rồi bấm "Xác minh bằng Zalo" lại nhé.',
   rateLimited: 'Bạn thử quá nhiều lần. Đợi ít phút rồi thử lại nhé.',
   generic: 'Chưa xác minh được lúc này. Bạn thử lại sau ít phút; nếu vẫn lỗi, nhắn CSKH để được hỗ trợ.',
@@ -38,37 +40,6 @@ function store(): Storage | null {
   } catch {
     return null;
   }
-}
-
-/** Ghi cả id tài khoản bấm nút: lúc Zalo trả về, phiên đang mở phải đúng tài khoản đó mới được gắn (tab khác có thể đã đổi tài khoản). */
-export function markZaloLinkIntent(userId: string): void {
-  try {
-    store()?.setItem(INTENT_KEY, userId);
-  } catch {
-    /* không có storage thì callback coi như đăng nhập, vẫn an toàn: phiên đăng nhập Zalo không gộp vào tài khoản Email */
-  }
-}
-
-/** Lượt đăng nhập Zalo thường phải xoá ý định "gắn" còn sót, không thì callback gọi nhầm đường gắn. */
-export function clearZaloLinkIntent(): void {
-  try {
-    store()?.removeItem(INTENT_KEY);
-  } catch {
-    /* bỏ qua */
-  }
-}
-
-/** Id tài khoản đã bấm "Xác minh bằng Zalo", null khi lượt OAuth này là đăng nhập thường. */
-export function zaloLinkIntentUser(): string | null {
-  try {
-    return store()?.getItem(INTENT_KEY) || null;
-  } catch {
-    return null;
-  }
-}
-
-export function hasZaloLinkIntent(): boolean {
-  return zaloLinkIntentUser() !== null;
 }
 
 export function saveZaloLinkResult(result: ZaloLinkResult): void {

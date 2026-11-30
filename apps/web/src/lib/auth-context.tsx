@@ -23,7 +23,7 @@ import { forgetRecentSearchesOfSignedOutUser, scopeRecentSearchesToUser } from '
 import { browserStorage } from './recently-viewed';
 import { readGuestCart } from './guest-cart/store';
 import { rememberReturnTo } from './return-to';
-import { clearZaloLinkIntent, markZaloLinkIntent, zaloVerifyCopy } from './zalo-link';
+import { clearZaloLinkIntent, markZaloLinkIntent, ZALO_LINK_SIGNED_OUT } from './zalo-link-intent';
 
 /** LINKED: vừa gắn. ALREADY_LINKED: tài khoản đã có Zalo từ trước (tải lại trang nhận mã, hai tab). */
 export type ZaloLinkOutcome = 'LINKED' | 'ALREADY_LINKED';
@@ -215,7 +215,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const startZaloLink = useCallback(
     async (returnTo: string) => {
-      if (!user) throw new Error(zaloVerifyCopy.signedOut);
+      if (!user) throw new Error(ZALO_LINK_SIGNED_OUT);
       rememberReturnTo(returnTo);
       markZaloLinkIntent(user.id);
       await goToZaloOAuth();
