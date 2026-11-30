@@ -3720,11 +3720,30 @@ model FaqEntry {
 
 enum ArticleStatus {
   DRAFT
+  /// Chờ ADMIN duyệt. STAFF MARKETING chỉ soạn, lưu DRAFT và gửi duyệt; chỉ ADMIN chuyển sang PUBLISHED.
+  IN_REVIEW
   PUBLISHED
 }
 
+/// Chủ đề của Cẩm nang (/cam-nang/chu-de/<slug>): trang trụ cột gom các bài con. 9 chủ đề đầu được seed trong migration.
+model ArticleTopic {
+  id         String    @id @default(cuid())
+  slug       String    @unique @db.VarChar(80)
+  name       String    @db.VarChar(80)
+  /// Đoạn mở của trang chủ đề; chữ này vào meta description nên không dùng chữ nằm trong bộ chặn của bài (`ARTICLE_BLOCK_CLAIMS`).
+  intro      String    @db.VarChar(600)
+  coverImage String?
+  sortOrder  Int       @default(0)
+  isActive   Boolean   @default(true)
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+  articles   Article[]
+
+  @@map("article_topics")
+}
+
 /// Bài "Cẩm nang" của web (/cam-nang/<slug>): bài SEO mới viết thẳng trên tubutree.com thay vì blog WordPress. Admin soạn ở /admin/cam-nang.
-/// `bodyHtml` đã qua `sanitizeArticleHtml` (shared-types) lúc lưu; bài PUBLISHED đã qua bộ chặn tuyên bố (`articleClaimProblems`).
+/// `bodyHtml` đã qua `sanitizeArticleHtml` (shared-types) lúc lưu; bài PUBLISHED đã qua bộ lọc 2 mức (`articleClaimReport`): không còn chữ CHẶN, và mọi chữ CẢNH BÁO nằm trong `warnAck`.
 /// Bài DRAFT trả 404 ở API công khai và không vào sitemap.
 model Article {
   id               String        @id @default(cuid())
@@ -3738,6 +3757,23 @@ model Article {
   bodyHtml         String        @db.Text
   /// Sản phẩm gắn kèm theo thứ tự hiển thị, tối đa 4 (khối "Mua chính hãng tại Tubu Tree"). Sản phẩm ngừng bán tự rơi khỏi khối.
   productIds       String[]      @default([])
+  topicId          String?
+  topic            ArticleTopic? @relation(fields: [topicId], references: [id], onDelete: SetNull)
+  /// Từ khoá chính của bài; admin được cảnh báo khi trùng từ khoá blog cũ còn index.
+  focusKeyword     String?       @db.VarChar(120)
+  /// Câu hỏi thường gặp `[{ q, a }]` (0–8 cặp); dựng thành FAQPage JSON-LD. Chữ này cũng qua bộ lọc 2 mức.
+  faq              Json          @default("[]")
+  /// Nguồn tham khảo `[{ label, url }]` (0–10, url http(s)); không bị quét chữ.
+  sources          Json          @default("[]")
+  /// Tên hiện trên bài; chuyên gia (nếu có) hiện kèm.
+  bylineName       String        @default("Biên tập Tubu Tree") @db.VarChar(80)
+  expertName       String?       @db.VarChar(80)
+  expertTitle      String?       @db.VarChar(120)
+  /// Người duyệt = tài khoản ADMIN bấm Đăng.
+  reviewedById     String?
+  reviewedAt       DateTime?
+  /// Từ cảnh báo mà người duyệt đã xác nhận lúc đăng; sửa bài đang đăng mà có từ mới ngoài danh sách này thì phải đăng lại.
+  warnAck          String[]      @default([])
   status           ArticleStatus @default(DRAFT)
   /// Lần đăng đầu; đặt khi chuyển sang PUBLISHED lần đầu và giữ nguyên khi sửa (ngày đăng trên trang). Script chuyển bài có thể đặt ngày gốc.
   publishedAt      DateTime?
@@ -3749,6 +3785,7 @@ model Article {
   updatedAt        DateTime      @updatedAt
 
   @@index([status, publishedAt])
+  @@index([topicId])
   @@map("articles")
 }
 
