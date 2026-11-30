@@ -29,7 +29,7 @@ export default function GuideAdminPage() {
         </Link>
       </div>
       <p className="mt-1 text-sm text-stone-600">
-        Bài viết mẹo, hướng dẫn, gợi ý quà ở tubutree.com/cam-nang. Bài nháp khách không thấy; bài đăng vào sitemap và hiện trên web sau tối đa 5 phút. Câu nêu
+        Bài viết mẹo, hướng dẫn, gợi ý quà ở tubutree.com/cam-nang. Bài nháp khách không thấy; bài đăng vào sitemap và hiện trên web sau tối đa 10 phút (gỡ bài cũng vậy). Câu nêu
         công dụng y tế, chứng nhận, con số hay lời hứa bị chặn khi đăng, cùng luật với mô tả sản phẩm.
       </p>
       <div className="mt-4">

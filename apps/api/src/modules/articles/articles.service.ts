@@ -202,13 +202,16 @@ export class ArticlesService {
       next.coverAlt !== cur.coverAlt ||
       next.bodyHtml !== cur.bodyHtml ||
       next.productIds.join(',') !== cur.productIds.join(',');
+    const firstPublish = next.status === 'PUBLISHED' && !cur.publishedAt;
+    const now = new Date();
     try {
       const a = await this.prisma.article.update({
         where: { id },
         data: {
           ...next,
-          publishedAt: next.status === 'PUBLISHED' && !cur.publishedAt ? new Date() : cur.publishedAt,
-          ...(contentChanged ? { contentUpdatedAt: new Date() } : {}),
+          publishedAt: firstPublish ? now : cur.publishedAt,
+          // Bản nháp soạn từ hôm trước rồi mới đăng: ngày sửa không được trước ngày đăng (dateModified, lastmod sitemap).
+          ...(contentChanged || firstPublish ? { contentUpdatedAt: now } : {}),
           updatedById: adminId,
         },
       });

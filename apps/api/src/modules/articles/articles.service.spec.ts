@@ -101,18 +101,23 @@ describe('ArticlesService admin', () => {
     expect(prisma.article.create).toHaveBeenCalledTimes(1);
   });
 
-  it('đăng lần đầu đặt ngày đăng; sửa sau giữ nguyên ngày đăng, chỉ đổi ngày sửa khi nội dung đổi', async () => {
+  it('đăng lần đầu đặt ngày đăng và ngày sửa bằng nhau; sửa sau giữ nguyên ngày đăng, chỉ đổi ngày sửa khi nội dung đổi', async () => {
     const { prisma, svc } = setup();
     prisma.article.findUnique.mockResolvedValue(row());
     await svc.update('a1', { status: 'PUBLISHED' }, 'u2');
     let data = prisma.article.update.mock.calls[0]![0].data;
     expect(data.publishedAt).toBeInstanceOf(Date);
-    expect(data.contentUpdatedAt).toBeUndefined();
+    expect(data.contentUpdatedAt).toBe(data.publishedAt);
 
     const first = new Date('2026-11-01T00:00:00.000Z');
     prisma.article.findUnique.mockResolvedValue(row({ status: 'PUBLISHED', publishedAt: first }));
-    await svc.update('a1', { title: 'Quà Tết cho ông bà' }, 'u2');
+    await svc.update('a1', { status: 'PUBLISHED' }, 'u2');
     data = prisma.article.update.mock.calls[1]![0].data;
+    expect(data.publishedAt).toBe(first);
+    expect(data.contentUpdatedAt).toBeUndefined();
+
+    await svc.update('a1', { title: 'Quà Tết cho ông bà' }, 'u2');
+    data = prisma.article.update.mock.calls[2]![0].data;
     expect(data.publishedAt).toBe(first);
     expect(data.contentUpdatedAt).toBeInstanceOf(Date);
   });

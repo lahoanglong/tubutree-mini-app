@@ -116,7 +116,7 @@ function ArticleEditor({ id, onClose, onCreated }: { id: string | null; onClose:
   const save = useMutation({
     mutationFn: (body: ArticleInput) => (id ? updateArticle(id, body) : createArticle(body)),
     onSuccess: (a) => {
-      setMsg({ ok: true, text: a.status === 'PUBLISHED' ? 'Đã lưu. Bài hiện trên web sau tối đa 5 phút.' : 'Đã lưu bản nháp.' });
+      setMsg({ ok: true, text: a.status === 'PUBLISHED' ? 'Đã lưu. Bài hiện trên web sau tối đa 10 phút.' : 'Đã lưu bản nháp.' });
       qc.setQueryData([...LIST_KEY, a.id], a);
       void qc.invalidateQueries({ queryKey: LIST_KEY, exact: true });
       if (!id) onCreated(a.id);

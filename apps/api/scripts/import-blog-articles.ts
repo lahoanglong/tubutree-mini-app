@@ -9,21 +9,25 @@
  * link giữa 5 bài thành `/cam-nang/<slug>`, link sản phẩm thành `/san-pham/<slug>`; đoạn "Mua chính hãng" cuối bài thành khối sản phẩm gắn kèm.
  * Bài còn câu bị bộ chặn tuyên bố bắt thì lưu NHÁP để admin sửa.
  *
- * Chạy với DATABASE_URL nào thì ghi vào DB đó: in DB đích trước khi chạy. Chạy lại an toàn (cập nhật bài cùng slug).
+ * Chạy với DATABASE_URL nào thì ghi vào DB đó: in DB đích trước khi chạy. DB không nằm trên máy này (VPS, PROD) thì phải thêm
+ * `--confirm-db=<host:port/db>` đúng như dòng "DB đích" in ra, nếu không script dừng.
+ *
+ * Chạy lại: cập nhật bài cùng slug, NHƯNG bỏ qua bài admin đã sửa trên Web Admin và bài đang đăng mà bản blog sẽ thành nháp
+ * (thêm `--overwrite` để ghi đè cả những bài đó).
  */
 import { PrismaClient } from '@prisma/client';
 import { claimProblemsMessage } from '../src/modules/articles/articles.service';
-import { TET_2027_POSTS, metaDescriptionOf, pickProductIds, toArticle, type WpPost } from '../src/modules/articles/blog-import.core';
+import { TET_2027_POSTS, importSkipReason, isLocalDbHost, metaDescriptionOf, pickProductIds, toArticle, type WpPost } from '../src/modules/articles/blog-import.core';
 
 const BLOG = 'https://blog.tubutree.com';
 const prisma = new PrismaClient();
 
-function target(): string {
+function target(): { label: string; local: boolean } {
   try {
     const u = new URL(process.env.DATABASE_URL ?? '');
-    return `${u.hostname}:${u.port || '5432'}${u.pathname}`;
+    return { label: `${u.hostname}:${u.port || '5432'}${u.pathname}`, local: isLocalDbHost(u.hostname) };
   } catch {
-    return '(không đọc được DATABASE_URL)';
+    return { label: '(không đọc được DATABASE_URL)', local: false };
   }
 }
 
@@ -35,8 +39,16 @@ async function get(url: string): Promise<Response> {
 
 async function main() {
   const apply = process.argv.includes('--apply');
+  const overwrite = process.argv.includes('--overwrite');
+  const db = target();
   console.log(`\n=== CHUYỂN BÀI BLOG SANG CẨM NANG ${apply ? '(APPLY — sẽ ghi DB)' : '(DRY-RUN — chỉ xem)'} ===`);
-  console.log(`DB đích: ${target()}\n`);
+  console.log(`DB đích: ${db.label}\n`);
+  const confirmed = process.argv.find((a) => a.startsWith('--confirm-db='))?.slice('--confirm-db='.length);
+  if (apply && !db.local && confirmed !== db.label) {
+    console.error(`DB đích không nằm trên máy này. Kiểm lại đúng DB rồi chạy lại với --confirm-db=${db.label}`);
+    process.exitCode = 2;
+    return;
+  }
 
   const migrated = new Set(TET_2027_POSTS.map((p) => p.slug));
   let failed = 0;
@@ -59,7 +71,11 @@ async function main() {
       console.log(`    Sản phẩm: ${productIds.length} gắn kèm${missing.length ? `; không có trong DB: ${missing.join(', ')}` : ''}`);
       if (a.problems.length) console.log(`    ${claimProblemsMessage(a.problems)}`);
 
-      if (apply) {
+      const existing = await prisma.article.findUnique({ where: { slug: a.slug }, select: { status: true, updatedById: true, publishedAt: true } });
+      const skip = overwrite ? null : importSkipReason(existing, status);
+      if (skip) console.log(`    BỎ QUA: ${skip} (thêm --overwrite để ghi đè)`);
+
+      if (apply && !skip) {
         const data = {
           title: a.title,
           description: a.description,
@@ -68,7 +84,7 @@ async function main() {
           bodyHtml: a.bodyHtml,
           productIds,
           status,
-          publishedAt: status === 'PUBLISHED' ? a.publishedAt : null,
+          publishedAt: status === 'PUBLISHED' ? (existing?.publishedAt ?? a.publishedAt) : null,
           contentUpdatedAt: a.contentUpdatedAt,
           updatedById: null,
         } as const;

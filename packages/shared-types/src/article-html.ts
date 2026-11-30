@@ -98,7 +98,7 @@ const DROP_IF_EMPTY = new Set<ArticleTag>(['p', 'h2', 'h3', 'h4', 'li', 'a', 'st
 
 /** Thuộc tính được giữ theo thẻ; mọi thuộc tính khác (class, style, on*, srcset, target…) bị bỏ. */
 const ALLOWED_ATTRS: Partial<Record<ArticleTag, readonly string[]>> = {
-  a: ['href', 'title'],
+  a: ['href'],
   img: ['src', 'alt', 'width', 'height'],
   th: ['colspan', 'rowspan'],
   td: ['colspan', 'rowspan'],
@@ -314,8 +314,12 @@ export function parseArticleHtml(html: string): ArticleNode[] {
 const escapeText = (s: string): string => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\u00a0/g, '&nbsp;');
 const escapeAttr = (s: string): string => escapeText(s).replace(/"/g, '&quot;');
 
-/** Ghi cây thành HTML. Đọc lại kết quả bằng `parseArticleHtml` ra đúng cây đó (API lưu bản này, nên lưu lần hai không đổi gì). */
-export function serializeArticleHtml(nodes: readonly ArticleNode[]): string {
+/**
+ * Ghi cây thành HTML. Đọc lại kết quả bằng `parseArticleHtml` ra đúng cây đó (API lưu bản này, nên lưu lần hai không đổi gì).
+ * Xuống dòng sau thẻ khối chỉ ở gốc và trong thẻ chứa khối: `prune` bỏ khoảng trắng ở đó khi đọc lại. Trong `li`, `td`, `figcaption`
+ * khoảng trắng là chữ thật, thêm `\n` ở đó thì mỗi lần lưu lại dài thêm một dòng.
+ */
+export function serializeArticleHtml(nodes: readonly ArticleNode[], inBlockFlow = true): string {
   return nodes
     .map((n) => {
       if (n.type === 'text') return escapeText(n.text);
@@ -323,8 +327,8 @@ export function serializeArticleHtml(nodes: readonly ArticleNode[]): string {
         .map(([k, v]) => ` ${k}="${escapeAttr(v)}"`)
         .join('');
       if (VOID_TAGS.has(n.tag)) return `<${n.tag}${attrs}>`;
-      const html = `<${n.tag}${attrs}>${serializeArticleHtml(n.children)}</${n.tag}>`;
-      return BLOCK_LEVEL.has(n.tag) && !CONTAINER_TAGS.has(n.tag) ? `${html}\n` : html;
+      const html = `<${n.tag}${attrs}>${serializeArticleHtml(n.children, CONTAINER_TAGS.has(n.tag))}</${n.tag}>`;
+      return inBlockFlow && BLOCK_LEVEL.has(n.tag) && !CONTAINER_TAGS.has(n.tag) ? `${html}\n` : html;
     })
     .join('');
 }

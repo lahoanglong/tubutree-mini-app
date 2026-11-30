@@ -41,7 +41,6 @@ function renderNodes(nodes: readonly ArticleNode[], keyPrefix: string): ReactNod
     const props: Record<string, unknown> = { key, style: STYLE[n.tag] };
     if (n.tag === 'a') {
       if (n.attrs.href) props.href = n.attrs.href;
-      if (n.attrs.title) props.title = n.attrs.title;
       if (n.attrs.href && isExternal(n.attrs.href)) {
         props.target = '_blank';
         props.rel = 'noopener noreferrer';

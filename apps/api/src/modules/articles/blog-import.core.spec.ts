@@ -1,4 +1,4 @@
-import { excerptDescription, metaDescriptionOf, pickProductIds, rewriteLinks, toArticle, type WpPost } from './blog-import.core';
+import { applyApprovedRewrites, excerptDescription, importSkipReason, isLocalDbHost, metaDescriptionOf, pickProductIds, rewriteLinks, toArticle, type WpPost } from './blog-import.core';
 
 const MIGRATED = new Set(['qua-tet-cho-bo-me', 'qua-tet-ca-phe']);
 
@@ -54,5 +54,22 @@ describe('chuyển bài blog sang Cẩm nang', () => {
   it('id sản phẩm theo thứ tự, bỏ slug không có, tối đa 4', () => {
     const ids = new Map(['a', 'b', 'c', 'd', 'e'].map((s) => [s, `id-${s}`]));
     expect(pickProductIds(['x', 'a', 'b', 'c', 'd', 'e'], ids)).toEqual(['id-a', 'id-b', 'id-c', 'id-d']);
+  });
+
+  it('đổi "bác sĩ" cả khi viết hoa đầu câu, giữ chữ hoa', () => {
+    expect(applyApprovedRewrites('Bác sĩ khuyên vậy. Hỏi bác sĩ nhé.')).toBe('Người có chuyên môn y tế khuyên vậy. Hỏi người có chuyên môn y tế nhé.');
+  });
+
+  it('chạy lại không đè bài admin đã sửa, không hạ bài đang đăng thành nháp', () => {
+    expect(importSkipReason(null, 'DRAFT')).toBeNull();
+    expect(importSkipReason({ status: 'PUBLISHED', updatedById: null }, 'PUBLISHED')).toBeNull();
+    expect(importSkipReason({ status: 'DRAFT', updatedById: 'admin-1' }, 'PUBLISHED')).toMatch(/admin/);
+    expect(importSkipReason({ status: 'PUBLISHED', updatedById: null }, 'DRAFT')).toMatch(/nháp/);
+  });
+
+  it('chỉ localhost là DB trên máy', () => {
+    expect(isLocalDbHost('127.0.0.1')).toBe(true);
+    expect(isLocalDbHost('localhost')).toBe(true);
+    expect(isLocalDbHost('14.225.207.177')).toBe(false);
   });
 });

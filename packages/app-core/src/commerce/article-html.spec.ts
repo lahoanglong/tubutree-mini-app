@@ -49,6 +49,18 @@ describe('sanitizeArticleHtml (bài Cẩm nang)', () => {
     );
   });
 
+  it('khối lồng trong li, td, figcaption: lưu nhiều lần không thêm dòng trống', () => {
+    for (const html of ['<ul><li><p>a</p><p>b</p></li></ul>', '<table><tr><td><h3>x</h3>y</td></tr></table>', '<figure><figcaption><p>c</p></figcaption></figure>']) {
+      const once = sanitizeArticleHtml(html);
+      expect(sanitizeArticleHtml(sanitizeArticleHtml(once))).toBe(once);
+    }
+    expect(sanitizeArticleHtml('<ul><li><p>a</p></li></ul>')).toBe('<ul><li><p>a</p></li>\n</ul>');
+  });
+
+  it('link không giữ title (chữ hiện khi rê chuột không qua bộ chặn tuyên bố)', () => {
+    expect(sanitizeArticleHtml('<p><a href="/x" title="Chữa bệnh">x</a></p>')).toBe('<p><a href="/x">x</a></p>');
+  });
+
   it('chữ trần ở gốc được gói vào đoạn', () => {
     expect(sanitizeArticleHtml('Xin chào <strong>bạn</strong>')).toBe('<p>Xin chào <strong>bạn</strong></p>');
     expect(sanitizeArticleHtml('   ')).toBe('');
