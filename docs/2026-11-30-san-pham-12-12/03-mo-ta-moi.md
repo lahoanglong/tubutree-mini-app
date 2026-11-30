@@ -182,6 +182,18 @@ Ngày 30/11 đã đọc thêm mô tả Shopee (tệp 07). Đợt 4 và phần "B
 
 **Nên mua kèm:** Lau đa năng Fuwa3e, Nước lau sàn Quế (bộ dọn nhà đón Tết).
 
+### Kết quả đăng đợt 1 (tối 30/11, chủ duyệt)
+
+Chủ chọn "Duyệt, lưu cả 41 món". Đã sửa câu mở và mô tả của 41 món Fuwa3e trên trang quản trị. Không đụng giá, ảnh, video, danh mục, Pancake, sàn.
+
+- 41 món: 4 rửa chén, 4 ngâm thực phẩm, 8 nước giặt, 1 giặt đồ lót, 5 lau sàn, 3 lau đa năng, 4 toilet (kể cả Refill bồn cầu 10L), 6 rửa tay, 4 gel máy rửa chén, 1 muối máy rửa chén, 1 lau bàn thờ.
+- Mỗi món: câu mở riêng theo dòng (lau sàn Quế có câu mở riêng), mô tả gồm Dùng để, Vì sao chọn, Cách dùng, Dung tích (ghi đúng dung tích của món và các dung tích khác trong dòng), Nên mua kèm. Rửa chén có thêm Thành phần, Lưu ý, Nơi sản xuất lấy từ Shopee của gian mình.
+- Đã bỏ mọi chỗ **[kiểm]** ở trên: "không cần đeo găng", "chờ 5–10 phút", "không giãn chun", "không ố trắng", tên tinh dầu, "3,8L dùng 2–3 tháng". Bỏ thêm câu "không cần lau lại bằng nước sạch" của lau sàn (chưa có nguồn). Lau bàn thờ ghi theo bao bì: "Fuwa3e Enzyme Cleaner, hương quế". Muối không ghi enzyme.
+- Câu "Refill 10L rẻ nhất tính theo lít": đã so giá web 30/11, đúng ở mọi dòng.
+- Kiểm sau khi lưu: cả 41 món trên `api.tubutree.com/api/products/<slug>` khớp đúng bản đã duyệt; trang web hiện câu mở dưới tên và mô tả trong mục "Mô tả chi tiết".
+- Không làm trong đợt này: "Nước hỗ trợ xả & làm bóng Fuwa3e 500ml" (không có trong 10 dòng). Còn thiếu ảnh: "Nước lau sàn sả chanh Fuwa3e 500ml" và "Refill Nước rửa tay dạng Bọt Fuwa3e 10L" có 0 ảnh.
+- Chủ muốn thêm lại câu nào ở chỗ [kiểm]: đối chiếu bao bì rồi báo, sửa lại trên admin.
+
 ---
 
 ## Đợt 2: đồ cho bé, ô tô, mỹ phẩm Pơ Lang (đề xuất trước 10/12)
