@@ -18,7 +18,14 @@ export const TET_2027_POSTS: readonly { id: number; slug: string }[] = [
  * Sửa chữ PO đã duyệt (30/11/2026) để bài qua bộ chặn tuyên bố: "bác sĩ" thuộc nhóm y tế bị chặn, đổi thành cụm trung tính, giữ nguyên ý khuyên
  * người đọc hỏi người có chuyên môn trước khi chọn đồ ăn uống.
  */
-export const APPROVED_REWRITES: readonly [RegExp, string][] = [[/bác sĩ/g, 'người có chuyên môn y tế']];
+export const APPROVED_REWRITES: readonly [RegExp, (m: string) => string][] = [
+  [/bác sĩ/giu, (m) => (m[0] === m[0]!.toUpperCase() ? 'Người có chuyên môn y tế' : 'người có chuyên môn y tế')],
+];
+
+/** Áp các sửa chữ đã duyệt lên một chuỗi (thân bài, tiêu đề, mô tả, chữ thay thế ảnh). */
+export function applyApprovedRewrites(text: string): string {
+  return APPROVED_REWRITES.reduce((t, [re, to]) => t.replace(re, to), text);
+}
 
 /** Phần của bài WordPress mà REST `wp/v2/posts/<id>?_embed=wp:featuredmedia` trả về và script cần. */
 export interface WpPost {
@@ -118,23 +125,34 @@ export function toArticle(post: WpPost, description: string | null, migratedSlug
   const raw = post.content.rendered;
   const ctaSlugs = [...raw.matchAll(SHOP_CTA)].flatMap((m) => productSlugsIn(m[0]));
   const bodySlugs = productSlugsIn(raw);
-  let body = rewriteLinks(raw.replace(SHOP_CTA, ''), migratedSlugs);
-  for (const [re, to] of APPROVED_REWRITES) body = body.replace(re, to);
-  const bodyHtml = sanitizeArticleHtml(body);
+  const bodyHtml = sanitizeArticleHtml(applyApprovedRewrites(rewriteLinks(raw.replace(SHOP_CTA, ''), migratedSlugs)));
   const media = post._embedded?.['wp:featuredmedia']?.[0];
   const cover = media?.source_url && /^https:\/\//i.test(media.source_url) ? media.source_url : null;
   const article = {
     slug: post.slug.toLowerCase(),
-    title: decodeText(post.title.rendered),
-    description: description ?? excerptDescription(post.excerpt.rendered),
+    title: applyApprovedRewrites(decodeText(post.title.rendered)),
+    description: applyApprovedRewrites(description ?? excerptDescription(post.excerpt.rendered)),
     coverImage: cover,
-    coverAlt: cover ? decodeText(media?.alt_text ?? '') || null : null,
+    coverAlt: cover ? applyApprovedRewrites(decodeText(media?.alt_text ?? '')) || null : null,
     bodyHtml,
     productSlugs: [...new Set([...ctaSlugs, ...bodySlugs])],
     publishedAt: new Date(`${post.date_gmt}Z`),
     contentUpdatedAt: new Date(`${post.modified_gmt}Z`),
   };
   return { ...article, problems: articleClaimProblems(article) };
+}
+
+/** Bài đã có trong DB: ghi đè được không. Bài admin đã sửa hoặc bài đang đăng mà bản blog sẽ thành nháp thì giữ nguyên (chỉ ghi khi có --overwrite). */
+export function importSkipReason(existing: { status: string; updatedById: string | null } | null, nextStatus: 'DRAFT' | 'PUBLISHED'): string | null {
+  if (!existing) return null;
+  if (existing.updatedById) return 'admin đã sửa bài này trên Web Admin';
+  if (existing.status === 'PUBLISHED' && nextStatus === 'DRAFT') return 'bài đang đăng, bản blog còn câu bị chặn nên sẽ thành nháp';
+  return null;
+}
+
+/** DB đích nằm trên máy này (localhost). DB khác (VPS, PROD) phải gõ lại đúng tên DB bằng --confirm-db mới được ghi. */
+export function isLocalDbHost(host: string): boolean {
+  return ['localhost', '127.0.0.1', '::1', '[::1]'].includes(host);
 }
 
 /** Id sản phẩm theo thứ tự slug, bỏ slug không có trong DB, tối đa 4. */

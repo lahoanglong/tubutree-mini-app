@@ -373,7 +373,16 @@ export class ArticlesService {
     const now = new Date();
     const a = await this.prisma.article.update({
       where: { id },
-      data: { status: 'PUBLISHED', publishedAt: cur.publishedAt ?? now, reviewedById: adminId, reviewedAt: now, warnAck: report.warn, updatedById: adminId },
+      data: {
+        status: 'PUBLISHED',
+        publishedAt: cur.publishedAt ?? now,
+        // Nháp soạn từ hôm trước rồi mới đăng: ngày sửa không được trước ngày đăng (dateModified, lastmod sitemap).
+        ...(cur.publishedAt ? {} : { contentUpdatedAt: now }),
+        reviewedById: adminId,
+        reviewedAt: now,
+        warnAck: report.warn,
+        updatedById: adminId,
+      },
     });
     return this.withProductNames(a);
   }

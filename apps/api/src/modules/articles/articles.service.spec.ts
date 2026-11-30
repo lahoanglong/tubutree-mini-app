@@ -373,7 +373,17 @@ describe('ArticlesService.publish', () => {
     expect(call.data).toMatchObject({ status: 'PUBLISHED', reviewedById: 'admin-1', warnAck: ['vi khuẩn'] });
     expect(call.data.reviewedAt).toBeInstanceOf(Date);
     expect(call.data.publishedAt).toBeInstanceOf(Date);
-    expect(call.data).not.toHaveProperty('contentUpdatedAt');
+    expect(call.data.contentUpdatedAt).toBe(call.data.publishedAt);
+  });
+
+  it('đăng lại bài đã từng đăng: giữ ngày đăng đầu, không đổi ngày sửa', async () => {
+    const { prisma, svc } = setup();
+    const first = new Date('2026-11-01T00:00:00.000Z');
+    prisma.article.findUnique.mockResolvedValue(row({ status: 'DRAFT', publishedAt: first }));
+    await svc.publish('a1', 'admin-1', []);
+    const data = prisma.article.update.mock.calls[0]![0].data;
+    expect(data.publishedAt).toBe(first);
+    expect(data).not.toHaveProperty('contentUpdatedAt');
   });
 
   it('xác nhận không phân biệt hoa thường; từ xác nhận thừa không được lưu', async () => {

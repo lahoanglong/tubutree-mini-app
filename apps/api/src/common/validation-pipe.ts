@@ -7,6 +7,17 @@ import { NOT_NULL_CONSTRAINT } from './decorators/optional-not-null.decorator';
  * message[0] của lỗi 400 nên không để câu tiếng Anh của class-validator lọt ra.
  */
 export const FIELD_LABELS: Record<string, string> = {
+  bylineName: 'Tên người viết',
+  expertName: 'Tên chuyên gia',
+  expertTitle: 'Chức danh chuyên gia',
+  faq: 'Câu hỏi thường gặp',
+  focusKeyword: 'Từ khoá chính',
+  intro: 'Lời mở đầu',
+  sources: 'Nguồn tham khảo',
+  topic: 'Chủ đề',
+  topicId: 'Chủ đề',
+  url: 'Đường dẫn',
+  warnAck: 'Xác nhận đã đọc cảnh báo',
   term: 'Cụm khách gõ',
   canonical: 'Cụm tìm thay',
   meta: 'Kiểu trả về',
@@ -22,6 +33,7 @@ export const FIELD_LABELS: Record<string, string> = {
   mediaKey: 'Phiên bản ảnh đang xem',
   reason: 'Lý do',
   body: 'Nội dung',
+  bodyHtml: 'Nội dung bài',
   title: 'Tiêu đề',
   question: 'Câu hỏi',
   answer: 'Câu trả lời',
@@ -95,6 +107,8 @@ export const FIELD_LABELS: Record<string, string> = {
   couponCode: 'Mã giảm giá',
   couponCodes: 'Danh sách mã giảm giá',
   coverUrl: 'Ảnh bìa',
+  coverImage: 'Ảnh đại diện',
+  coverAlt: 'Chữ thay thế ảnh',
   creditLimit: 'Hạn mức công nợ',
   csv: 'Dữ liệu CSV',
   currency: 'Loại tiền',
@@ -302,6 +316,7 @@ export const FIELD_LABELS_BY_DTO: Record<string, Record<string, string>> = {
   FeedQuery: { category: 'Chủ đề' },
   ProductQuery: { category: 'Danh mục' },
   ContentKitFaqDto: { q: 'Câu hỏi' },
+  ArticleFaqDto: { q: 'Câu hỏi' },
 };
 
 const trailingNumber = (original: string): string => original.match(/(-?\d+(?:\.\d+)?)(?: characters| elements)?$/)?.[1] ?? '';

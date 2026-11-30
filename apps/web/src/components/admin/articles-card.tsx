@@ -129,7 +129,7 @@ function ArticleEditor({ id, onClose, onCreated }: { id: string | null; onClose:
       setMsg(
         notPublished
           ? { ok: false, text: `Đã lưu nội dung nhưng chưa đổi trạng thái được. ${notPublished}` }
-          : { ok: true, text: a.status === 'PUBLISHED' ? 'Đã lưu. Bài hiện trên web sau tối đa 5 phút.' : 'Đã lưu bản nháp.' },
+          : { ok: true, text: a.status === 'PUBLISHED' ? 'Đã lưu. Bài hiện trên web sau tối đa 10 phút.' : 'Đã lưu bản nháp.' },
       );
       qc.setQueryData([...LIST_KEY, a.id], a);
       void qc.invalidateQueries({ queryKey: LIST_KEY, exact: true });
