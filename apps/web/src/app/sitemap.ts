@@ -156,6 +156,8 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const matcherIndexOn = routes.includes(MATCHER_PATH) && (await matcherIndexed());
   for (const route of routes) {
     if (route === '/' || NOINDEX_PUBLIC_PATHS.includes(route)) continue;
+    // Trang danh sách Cẩm nang nằm trong route-map (cho Mini ↔ web) nhưng chỉ nộp khi có bài: khối Cẩm nang bên dưới tự quyết.
+    if (route === GUIDE_PATH) continue;
     // Cùng cờ với robots noindex của layout /hoan-tien: không nộp URL mà chính trang đánh dấu noindex.
     if (route === '/hoan-tien' && !CASHBACK_ENABLED) continue;
     if (route === REFILL_LANDING_PATH.web && !refillOn) continue;

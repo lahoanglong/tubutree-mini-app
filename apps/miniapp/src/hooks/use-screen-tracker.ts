@@ -16,6 +16,8 @@ export const MINI_DYNAMIC_ROUTES = [
   '/feed/:id',
   '/game/play/:game',
   '/group-buy/:id',
+  '/guides/topic/:slug',
+  '/guides/:slug',
   '/order/:code',
   '/product/:slug',
   '/recycle/done/:id',

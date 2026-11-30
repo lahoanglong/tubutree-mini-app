@@ -231,6 +231,7 @@ export const SHOP_COPY: Record<string, string> = {
   'guide.relatedGuides': 'Cẩm nang liên quan',
   'guide.share': 'Chia sẻ bài viết',
   'guide.topicEmpty': 'Chủ đề này chưa có bài nào',
+  'guide.topicNotFound': 'Không tìm thấy chủ đề này',
   'guide.topicEmptyBody': 'Bài mới sẽ lên sớm. Bạn xem các chủ đề khác nhé.',
 
   // Mã giảm giá

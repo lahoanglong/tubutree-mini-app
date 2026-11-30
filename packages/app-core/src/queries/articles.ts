@@ -1,4 +1,5 @@
 import type { HttpClient } from '../http';
+import { fetchProductsBySlugs } from '../api/catalog';
 import {
   fetchArticle,
   fetchArticlePage,
@@ -31,4 +32,10 @@ export const articleTopicQuery = (http: HttpClient, slug: string) => ({
 export const articlesForProductQuery = (http: HttpClient, productSlug: string) => ({
   queryKey: ['articles', 'for-product', productSlug] as const,
   queryFn: () => fetchArticlesForProduct(http, productSlug),
+});
+
+/** Thẻ sản phẩm của các `{{product:<slug>}}` giữa bài: giá và còn hàng hiện hành, sản phẩm ẩn không có trong kết quả. */
+export const articleProductsQuery = (http: HttpClient, slugs: string[]) => ({
+  queryKey: ['articles', 'products', slugs.join(',')] as const,
+  queryFn: () => fetchProductsBySlugs(http, slugs),
 });

@@ -212,7 +212,7 @@ export function customerKind(purchasedCount: number | undefined): HomeCustomerKi
  * Lối tắt phụ: chỉ những đích chưa có lối vào nào khác ở Trang chủ. Giờ vàng, Đổi rác, Mua chung và Đổi quà đã là ô trụ cột của lưới (một đích một nút trên
  * một màn); Đơn hàng nằm ở tab Cá nhân và dải "Việc cần làm"; Vườn Xanh là ô trụ cột; Tích điểm đơn sàn là tab giữa "Quét mã" của thanh đáy.
  */
-export type HomeShortcutId = 'coupons' | 'gifts' | 'earn' | 'community';
+export type HomeShortcutId = 'coupons' | 'gifts' | 'earn' | 'community' | 'guides';
 export type ShortcutTint = 'forest' | 'sage' | 'clay' | 'amber' | 'sky' | 'rose';
 
 export interface HomeShortcutSpec {
@@ -233,6 +233,7 @@ export const HOME_SHORTCUTS: readonly HomeShortcutSpec[] = [
   { id: 'community', label: 'Cộng đồng', ariaLabel: 'Cộng đồng hỏi đáp', tint: 'sky' },
   { id: 'gifts', label: 'Bộ quà tặng', ariaLabel: 'Bộ quà tặng và combo khởi đầu', tint: 'rose' },
   { id: 'earn', label: 'Kiếm tiền', ariaLabel: 'Kiếm tiền cùng Tubu', tint: 'amber' },
+  { id: 'guides', label: 'Cẩm nang', ariaLabel: 'Cẩm nang sống khoẻ', tint: 'sage' },
 ];
 
 export type HomePillarId = 'retail' | 'recycle' | 'groupBuy' | 'subscription' | 'garden' | 'rewards';

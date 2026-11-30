@@ -273,6 +273,7 @@ export const SHOP_COPY_MAX: Record<string, number | null> = {
   'guide.relatedGuides': 22,
   'guide.share': 20,
   'guide.topicEmpty': 34,
+  'guide.topicNotFound': 30,
   'guide.topicEmptyBody': null,
 
   // Mã giảm giá

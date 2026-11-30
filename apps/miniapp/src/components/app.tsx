@@ -64,6 +64,9 @@ const OnboardingGate: ComponentType<{ openedFromPartnerLink?: boolean }> = ONBOA
   : () => null;
 const loadBrowse = () => import('../pages/browse');
 const CampaignPage = lazy(() => import('../pages/campaign'));
+const GuidesPage = lazy(() => import('../pages/guides'));
+const GuideTopicPage = lazy(() => import('../pages/guide-topic'));
+const GuideArticlePage = lazy(() => import('../pages/guide-article'));
 const BrowsePage = lazy(loadBrowse);
 const BestSellersPage = lazy(() => import('../pages/best-sellers'));
 const GiftCombosPage = lazy(() => import('../pages/gift-combos'));
@@ -233,6 +236,9 @@ export default function MyApp() {
                     <Route path="/green-box" element={<RouteShell skeleton="grid"><GreenBoxPage /></RouteShell>} />
                     <Route path="/vouchers" element={<LegacyVouchersRedirect />} />
                     <Route path="/campaign/:slug" element={<RouteShell skeleton="grid"><CampaignPage /></RouteShell>} />
+                    <Route path="/guides" element={<RouteShell><GuidesPage /></RouteShell>} />
+                    <Route path="/guides/topic/:slug" element={<RouteShell><GuideTopicPage /></RouteShell>} />
+                    <Route path="/guides/:slug" element={<RouteShell><GuideArticlePage /></RouteShell>} />
                     <Route path="/product/:slug" element={<RouteShell skeleton="detail"><ProductDetailPage /></RouteShell>} />
                     <Route path="/cart" element={<RouteShell><CartPage /></RouteShell>} />
                     <Route path="/checkout" element={<RouteShell><CheckoutPage /></RouteShell>} />

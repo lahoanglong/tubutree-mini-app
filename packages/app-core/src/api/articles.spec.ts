@@ -6,6 +6,7 @@ import {
   fetchArticleTopic,
   fetchArticleTopics,
   fetchArticlesForProduct,
+  articleCoverUrl,
   hasMoreArticles,
   mergeArticlePages,
   type ArticlePage,
@@ -47,5 +48,12 @@ describe('articles — hợp đồng gọi API', () => {
     expect(hasMoreArticles([page(['a', 'b'], 1, 2, 3)])).toBe(true);
     expect(hasMoreArticles([page(['a', 'b'], 1, 2, 3), page(['c'], 2, 2, 3)])).toBe(false);
     expect(hasMoreArticles([])).toBe(false);
+  });
+
+  it('ảnh bìa chỉ nhận http/https', () => {
+    expect(articleCoverUrl({ coverImage: 'https://img.test/a.jpg' })).toBe('https://img.test/a.jpg');
+    expect(articleCoverUrl({ coverImage: 'javascript:alert(1)' })).toBeNull();
+    expect(articleCoverUrl({ coverImage: '/a.jpg' })).toBeNull();
+    expect(articleCoverUrl({ coverImage: null })).toBeNull();
   });
 });

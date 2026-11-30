@@ -80,6 +80,11 @@ export const fetchArticleTopic = (http: HttpClient, slug: string): Promise<Artic
 export const fetchArticlesForProduct = (http: HttpClient, productSlug: string): Promise<ArticleSummary[]> =>
   http.get<ArticleSummary[]>(`/articles/for-product/${encodeURIComponent(productSlug)}`, { anonymous: true });
 
+const HTTP_URL = /^https?:\/\//i;
+
+/** Ảnh bìa dùng được (chỉ http/https); không thì null để màn hình bỏ ô ảnh thay vì vẽ ảnh hỏng. */
+export const articleCoverUrl = (a: Pick<ArticleSummary, 'coverImage'>): string | null => (a.coverImage && HTTP_URL.test(a.coverImage) ? a.coverImage : null);
+
 /** Còn trang sau không (cùng luật với "Xem thêm" của lưới chiến dịch). */
 export const hasMoreArticles = (pages: readonly (ArticlePage | undefined)[]): boolean => {
   const last = pages[pages.length - 1];

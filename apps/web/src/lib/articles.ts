@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import { ARTICLE_PAGE_SIZE, type ArticleSummary } from '@tubutree/app-core/api/articles';
+import { ARTICLE_PAGE_SIZE, articleCoverUrl, type ArticleSummary } from '@tubutree/app-core/api/articles';
 import { fillCopy } from '@tubutree/app-core/shop-copy';
 import { ogBase, OG_IMAGE, withBrand } from './og';
 import { breadcrumbJsonLd } from './product-seo';
@@ -34,9 +34,8 @@ export const articleSlugRows = (json: unknown): { slug: string; updatedAt?: stri
     ? json.filter((r): r is { slug: string; updatedAt?: string } => typeof r === 'object' && r !== null && typeof (r as { slug?: unknown }).slug === 'string' && (r as { slug: string }).slug !== '')
     : [];
 
-const HTTP_URL = /^https?:\/\//i;
-const coverOf = (a: Pick<ArticleSummary, 'coverImage'>): string | null => (a.coverImage && HTTP_URL.test(a.coverImage) ? a.coverImage : null);
-export { coverOf as articleCover };
+export { articleCoverUrl as articleCover };
+const coverOf = articleCoverUrl;
 
 /** Tiêu đề, mô tả, canonical, og (kiểu article, ảnh đại diện của bài, ngày đăng/sửa) của một bài. */
 export function articleMetadata(a: ArticleSummary): Metadata {
