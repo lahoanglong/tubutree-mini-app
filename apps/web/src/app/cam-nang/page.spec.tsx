@@ -77,6 +77,44 @@ describe('/cam-nang — danh sách bài (server)', () => {
   });
 });
 
+describe('/cam-nang — dải chủ đề', () => {
+  const topic = (slug: string, name: string, articleCount: number) => ({ slug, name, intro: `Giới thiệu ${name}`, coverImage: null, articleCount });
+  const serve = (topics: unknown) =>
+    mocks.get.mockImplementation(async (path: string) => {
+      if (path === '/articles/topics') {
+        if (topics instanceof Error) throw topics;
+        return topics;
+      }
+      return { data: [item(1)], meta: { page: 1, limit: 12, total: 1 } };
+    });
+
+  it('mỗi chủ đề có bài là một ô link tới /cam-nang/chu-de/<slug> kèm số bài; chủ đề rỗng không có ô; "Bài mới" đứng dưới dải', async () => {
+    serve([topic('me-va-be', 'Mẹ & bé', 3), topic('mua-lanh', 'Mùa lạnh', 0), topic('song-xanh', 'Sống xanh', 1)]);
+    const box = await render();
+    const tiles = [...box.querySelectorAll('[data-testid="guide-topic-tile"]')];
+    expect(tiles.map((t) => t.getAttribute('href'))).toEqual(['/cam-nang/chu-de/me-va-be', '/cam-nang/chu-de/song-xanh']);
+    expect(tiles[0]!.textContent).toContain('Mẹ & bé');
+    expect(tiles[0]!.textContent).toContain('3 bài');
+    const headings = [...box.querySelectorAll('h2')].map((h) => h.textContent);
+    expect(headings).toEqual(['Chủ đề', 'Bài mới']);
+    expect(box.querySelector('[data-testid="guide-topics"]')!.compareDocumentPosition(box.querySelector('[data-testid="article-card"]')!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it('chưa có chủ đề nào, API bản cũ (404) hoặc trả thân lạ: không có dải, danh sách bài vẫn hiện', async () => {
+    for (const topics of [[], new mocks.FakeNotFound('/articles/topics'), { oops: true }]) {
+      serve(topics);
+      const box = await render();
+      expect(box.querySelector('[data-testid="guide-topics"]')).toBeNull();
+      expect(box.querySelectorAll('[data-testid="article-card"]')).toHaveLength(1);
+    }
+  });
+
+  it('API chủ đề lỗi tạm lúc chạy: ném để Next giữ bản đã dựng, không lưu trang thiếu dải', async () => {
+    serve(new Error('503'));
+    await expect(render()).rejects.toThrow('503');
+  });
+});
+
 describe('ghép trang "Xem thêm"', () => {
   it('bỏ bài trùng giữa hai trang, biết còn trang sau', () => {
     const p1 = { data: [item(1), item(2)], meta: { page: 1, limit: 2, total: 3 } };

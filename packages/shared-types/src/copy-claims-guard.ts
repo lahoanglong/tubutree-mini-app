@@ -69,10 +69,19 @@ function decodeEntity(match: string, body: string): string {
  * Bộ chặn phải chạy trên bản này: chạy trên chữ thô thì NBSP, thực thể số hay thẻ chèn giữa chữ qua mặt được regex.
  */
 export function normalizeCopyText(input: string): string {
-  return input
-    .replace(BLOCK_TAG, '\n')
-    .replace(ANY_TAG, '')
-    .replace(ENTITY, decodeEntity)
+  return tidyText(input.replace(BLOCK_TAG, '\n').replace(ANY_TAG, '').replace(ENTITY, decodeEntity));
+}
+
+/**
+ * Như `normalizeCopyText` nhưng KHÔNG gỡ thẻ: dùng cho ô chữ thuần (tiêu đề, mô tả, câu hỏi FAQ, chữ của bài sau khi đã tách thẻ thật). Ở ô chữ thuần
+ * `<chữa ho>` là chữ khách thấy chứ không phải thẻ, và "1 < 2 chữa ho > 3" không được mất phần giữa. Giải thực thể một lượt, rồi cùng bước dọn như bản có gỡ thẻ.
+ */
+export function normalizePlainCopyText(input: string): string {
+  return tidyText(input.replace(ENTITY, decodeEntity));
+}
+
+function tidyText(decoded: string): string {
+  return decoded
     .replace(ZERO_WIDTH, '')
     .normalize('NFC')
     .replace(SPACE_LIKE, ' ')

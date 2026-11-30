@@ -226,6 +226,8 @@ describe('routeTemplate', () => {
     ['/san-pham', '/san-pham'],
     ['/san-pham/', '/san-pham'],
     ['/san-pham/nuoc-rua-chen-x?utm_source=fb#top', '/san-pham/:slug'],
+    ['/cam-nang/chu-de/me-va-be', '/cam-nang/chu-de/:slug'],
+    ['/cam-nang/kem-chong-nang', '/cam-nang/:slug'],
     ['/doi-rac/yeu-cau/abc/sua', '/doi-rac/yeu-cau/:id/sua'],
     ['/thanh-toan/chuyen-khoan/TT123', '/thanh-toan/chuyen-khoan/:code'],
     ['/thanh-toan', '/thanh-toan'],

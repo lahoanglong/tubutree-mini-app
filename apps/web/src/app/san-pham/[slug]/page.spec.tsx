@@ -11,6 +11,7 @@ const api = vi.hoisted(() => ({
   reviews: null as unknown,
   related: [] as unknown,
   together: [] as unknown,
+  guides: [] as unknown,
   bundles: { combos: [], addons: [] } as unknown,
   serverFails: false,
   auth: { status: 'idle', initialized: true, sessionUnavailable: false, user: null } as Record<string, unknown>,
@@ -64,6 +65,7 @@ vi.mock('@/lib/core-http-server', () => ({
         if (!api.compare) throw new Error('404');
         return api.compare;
       }
+      if (path.startsWith('/articles/for-product/')) return api.guides;
       return path.endsWith('/related') ? api.related : api.together;
     },
   }),
@@ -148,6 +150,7 @@ beforeEach(() => {
   api.reviews = REVIEWS;
   api.related = [];
   api.together = [];
+  api.guides = [];
   api.bundles = { combos: [], addons: [] };
   api.serverFails = false;
   api.auth = { status: 'idle', initialized: true, sessionUnavailable: false, user: null };
@@ -372,6 +375,54 @@ describe('/san-pham/[slug] — kiểu Mini App ở điện thoại', () => {
     const c = await mount();
     const sold = Array.from(c.querySelectorAll('span')).find((s) => s.textContent === 'Đã bán 12')!;
     expect(sold.className).toContain('max-md:ml-auto');
+  });
+});
+
+describe('/san-pham/[slug] — khối "Cẩm nang liên quan"', () => {
+  const guide = (n: number) => ({
+    slug: `bai-${n}`,
+    title: `Bài ${n}: cách dùng dầu gội`,
+    description: 'x',
+    coverImage: null,
+    coverAlt: null,
+    publishedAt: '2026-11-30T15:00:00.000Z',
+    updatedAt: '2026-11-30T15:00:00.000Z',
+  });
+
+  it('có bài gắn sản phẩm: một khối dưới "Chi tiết sản phẩm", trước dải câu chuyện, mỗi bài là link tới /cam-nang/<slug>, không có nút nổi', async () => {
+    api.guides = [guide(1), guide(2)];
+    api.product = {
+      ...PRODUCT,
+      ingredients: [{ name: 'Bồ kết', percentage: '12%', benefit: 'Sạch dịu' }],
+      storyConfig: { version: 1, enabled: true, scenes: [{ kind: 'hud_callouts', closing: 'An lành', points: [{ id: 'p1', xPct: 40, yPct: 40, label: 'Bồ kết', side: 'left' }] }] },
+    };
+    const c = await mount();
+    const blocks = c.querySelectorAll('[data-pdp-block="guides"]');
+    expect(blocks).toHaveLength(1);
+    const block = blocks[0]!;
+    expect(block.querySelector('h2')!.textContent).toBe('Cẩm nang liên quan');
+    expect([...block.querySelectorAll('a')].map((a) => a.getAttribute('href'))).toEqual(['/cam-nang/bai-1', '/cam-nang/bai-2']);
+    expect(block.querySelectorAll('button')).toHaveLength(0);
+    const after = (a: Element, b: Element) => Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(after(c.querySelector('[data-pdp-group="details"]')!, block)).toBe(true);
+    expect(after(block, c.querySelector('[data-pdp-block="story"]')!)).toBe(true);
+    expect(c.querySelector('[data-pdp-group="details"]')!.contains(block)).toBe(false);
+  });
+
+  it('không có bài nào (hoặc sản phẩm không công khai nên API trả []): không có khối, ô lưới chứa nó rỗng để tự ẩn', async () => {
+    api.guides = [];
+    const c = await mount();
+    expect(c.querySelector('[data-pdp-block="guides"]')).toBeNull();
+    expect(c.textContent).not.toContain('Cẩm nang liên quan');
+    const emptyCells = [...c.querySelectorAll('[data-testid="pdp-below-cols"] > div')].filter((el) => el.className.includes('empty:hidden') && el.childElementCount === 0 && el.textContent === '');
+    expect(emptyCells.length).toBeGreaterThan(0);
+  });
+
+  it('tải bài lỗi (API cũ chưa có endpoint, 404 hay 5xx): trang sản phẩm vẫn dựng đủ, chỉ thiếu khối', async () => {
+    api.guides = null;
+    const c = await mount();
+    expect(c.querySelector('[data-pdp-block="guides"]')).toBeNull();
+    expect(c.querySelector('h1')!.textContent).toBe('Dầu gội bồ kết');
   });
 });
 

@@ -1,80 +1,165 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ARTICLE_BODY_MAX, ARTICLE_DESC_MAX, ARTICLE_PRODUCTS_MAX, ARTICLE_SLUG_MAX, ARTICLE_SLUG_RE, ARTICLE_TITLE_MAX, articleClaimProblems, articleSlugFromTitle } from '@tubutree/shared-types';
+import {
+  ARTICLE_BODY_MAX,
+  ARTICLE_DESC_MAX,
+  ARTICLE_PRODUCTS_MAX,
+  ARTICLE_SLUG_MAX,
+  ARTICLE_SLUG_RE,
+  ARTICLE_TITLE_MAX,
+  articleClaimReport,
+  articleSlugFromTitle,
+  legacyKeywordOverlap,
+  parseArticleHtml,
+} from '@tubutree/shared-types';
+import { fetchProductsBySlugs } from '@tubutree/app-core/api/catalog';
+import { productTokenSlugs } from '@tubutree/app-core/content/article-product-tokens';
+import { hideBrokenImage } from '@tubutree/app-core/image-fallback';
 import { actionErrorText, loadErrorText } from '@/lib/admin-error-text';
+import { ApiError } from '@/lib/client-api';
+import { coreHttp } from '@/lib/core-http';
 import { formatDateTime } from '@/lib/format-date';
 import { articlePath } from '@/lib/articles';
 import { ArticleBody } from '@/components/articles/article-body';
 import { useToastedMessage, type AdminMsg } from '@/components/admin/admin-toast';
+import { useConfirm } from '@/components/admin/confirm-dialog';
 import { ProductPicker } from '@/components/admin/product-picker';
-import { hideBrokenImage } from '@tubutree/app-core/image-fallback';
-import { BTN_PRIMARY, BTN_SECONDARY, BTN_XS_DANGER, BTN_XS_SECONDARY, Field, INPUT_CLASS, ListSkeleton, LoadError, Notice, ToneBadge } from '@/components/admin/ui';
-import { createArticle, getAdminArticle, listAdminArticles, publishArticle, unpublishArticle, updateArticle, type AdminArticle, type ArticleInput } from './articles-api';
+import { BTN_DANGER_OUTLINE, BTN_PRIMARY, BTN_SECONDARY, BTN_XS_DANGER, BTN_XS_SECONDARY, chipClass, Field, INPUT_CLASS, ListSkeleton, LoadError, Notice, ToneBadge } from '@/components/admin/ui';
+import { ClaimsPanel } from './article-claims-panel';
+import { ArticleTopicsCard } from './article-topics-card';
+import { cleanFaq, cleanSources, FaqEditor, faqIncomplete, SourcesEditor, sourcesIncomplete } from './article-list-editors';
+import {
+  aiDraftArticle,
+  ARTICLES_KEY,
+  BYLINE_DEFAULT,
+  createArticle,
+  getAdminArticle,
+  listAdminArticles,
+  listAdminTopics,
+  listOfFaq,
+  listOfSources,
+  publishArticle,
+  submitArticle,
+  TOPICS_KEY,
+  unpublishArticle,
+  updateArticle,
+  type AdminArticle,
+  type ArticleInput,
+  type ArticleStatus,
+} from './articles-api';
 
-const LIST_KEY = ['admin', 'articles'] as const;
 /** Google cắt mô tả quanh số ký tự này; dài hơn vẫn lưu được (tới ARTICLE_DESC_MAX). */
 const DESC_SOFT_MAX = 155;
+/** Khớp `ARTICLE_AI_PRODUCTS_MAX` của API: mỗi lượt soạn chỉ nhận 1–2 sản phẩm. */
+const AI_PRODUCTS_MAX = 2;
+const PUBLISH_DELAY = 'tối đa 10 phút';
 
-const FIELD_NAME = { title: 'Tiêu đề', description: 'Mô tả SEO', body: 'Nội dung', coverAlt: 'Chữ thay thế ảnh', faq: 'Câu hỏi thường gặp' } as const;
+type Role = 'ADMIN' | 'STAFF';
+type Step = 'save' | 'submit' | 'publish' | 'unpublish';
+type Picked = { id: string; label: string; slug: string | null; onSale: boolean };
 
-type Picked = { id: string; label: string; onSale: boolean };
+const EMPTY: ArticleInput = {
+  slug: '',
+  title: '',
+  description: '',
+  coverImage: null,
+  coverAlt: null,
+  bodyHtml: '',
+  productIds: [],
+  topicId: null,
+  focusKeyword: null,
+  faq: [],
+  sources: [],
+  bylineName: BYLINE_DEFAULT,
+  expertName: null,
+  expertTitle: null,
+};
 
-const EMPTY: ArticleInput = { slug: '', title: '', description: '', coverImage: null, coverAlt: null, bodyHtml: '', productIds: [], status: 'DRAFT' };
+const STATUS_BADGE: Record<ArticleStatus, { tone: 'success' | 'info' | 'neutral'; label: string }> = {
+  PUBLISHED: { tone: 'success', label: 'Đang đăng' },
+  IN_REVIEW: { tone: 'info', label: 'Chờ duyệt' },
+  DRAFT: { tone: 'neutral', label: 'Nháp' },
+};
+
+const lower = (s: string) => s.trim().toLowerCase();
+
+/** Lời 409 "bài vừa được người khác sửa" của máy chủ (`ARTICLE_STALE_MESSAGE`); 409 trùng slug là chuyện khác nên so thêm lời. */
+const isStaleConflict = (e: unknown): boolean => e instanceof ApiError && e.status === 409 && e.message.includes('người khác sửa');
 
 /**
- * Thẻ "Cẩm nang": danh sách bài và form soạn. Bài nháp không hiện cho khách; chuyển sang "Đăng" thì máy chủ chạy bộ chặn tuyên bố (cùng chuẩn chữ
- * mô tả sản phẩm) và từ chối câu nêu công dụng y tế, chứng nhận, con số, "tốt nhất", "an toàn", "tự nhiên". Form báo trước các câu đó ngay khi gõ.
+ * Trang "Cẩm nang": hai bảng, "Bài viết" và "Chủ đề". Nhân viên nhóm MARKETING soạn, lưu nháp và gửi duyệt; chỉ quản trị viên đăng, gỡ, sửa bài đang đăng
+ * và thêm/sửa chủ đề (API chặn từng bước, form chỉ ẩn nút cho khỏi bấm nhầm). Máy chủ chạy bộ chặn tuyên bố 2 mức khi gửi duyệt, đăng và sửa bài đang đăng.
  */
-export function ArticlesCard() {
+export function ArticlesCard({ role }: { role: Role }) {
+  const [tab, setTab] = useState<'articles' | 'topics'>('articles');
   const [editing, setEditing] = useState<string | null>(null);
-  const list = useQuery({ queryKey: LIST_KEY, queryFn: listAdminArticles });
+  const list = useQuery({ queryKey: ARTICLES_KEY, queryFn: listAdminArticles });
 
-  if (editing) return <ArticleEditor key={editing} id={editing === 'new' ? null : editing} onClose={() => setEditing(null)} onCreated={(id) => setEditing(id)} />;
+  if (editing) return <ArticleEditor key={editing} id={editing === 'new' ? null : editing} role={role} onClose={() => setEditing(null)} onCreated={(id) => setEditing(id)} />;
 
   return (
-    <section aria-label="Danh sách bài" className="rounded-card border border-stone-200 bg-stone-0 p-4">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-sm font-semibold text-stone-900">Bài viết</h2>
-        <button type="button" className={BTN_PRIMARY} onClick={() => setEditing('new')}>
-          Viết bài mới
-        </button>
+    <div className="flex flex-col gap-3">
+      <div className="flex flex-wrap gap-2" role="group" aria-label="Chọn bảng Cẩm nang">
+        {(
+          [
+            ['articles', 'Bài viết'],
+            ['topics', 'Chủ đề'],
+          ] as const
+        ).map(([key, label]) => (
+          <button key={key} type="button" aria-pressed={tab === key} onClick={() => setTab(key)} className={chipClass(tab === key)}>
+            {label}
+          </button>
+        ))}
       </div>
-      <div className="mt-3">
-        {list.isPending ? (
-          <ListSkeleton label="Đang tải danh sách bài" />
-        ) : list.isError ? (
-          <LoadError message={loadErrorText(list.error)} onRetry={() => list.refetch()} retrying={list.isFetching} />
-        ) : list.data.length === 0 ? (
-          <p className="text-sm text-stone-600">Chưa có bài nào. Bấm &quot;Viết bài mới&quot; để bắt đầu.</p>
-        ) : (
-          <ul className="divide-y divide-stone-100">
-            {list.data.map((a) => (
-              <li key={a.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2">
-                <div className="min-w-0 flex-1">
-                  <p className="break-words text-sm font-medium text-stone-900">{a.title}</p>
-                  <p className="break-all text-xs text-stone-600">
-                    /cam-nang/{a.slug} · sửa {formatDateTime(a.contentUpdatedAt)}
-                    {a.publishedAt ? ` · đăng ${formatDateTime(a.publishedAt)}` : ''}
-                  </p>
-                </div>
-                <ToneBadge tone={a.status === 'PUBLISHED' ? 'success' : 'neutral'}>{a.status === 'PUBLISHED' ? 'Đang đăng' : a.status === 'IN_REVIEW' ? 'Chờ duyệt' : 'Nháp'}</ToneBadge>
-                <button type="button" className={BTN_XS_SECONDARY} onClick={() => setEditing(a.id)}>
-                  Sửa
-                </button>
-                {a.status === 'PUBLISHED' && (
-                  <Link href={articlePath(a.slug)} target="_blank" rel="noopener" className={`${BTN_XS_SECONDARY} inline-flex items-center`}>
-                    Xem trên web
-                  </Link>
-                )}
-              </li>
-            ))}
-          </ul>
-        )}
-      </div>
-    </section>
+
+      {tab === 'topics' ? (
+        <ArticleTopicsCard role={role} />
+      ) : (
+        <section aria-label="Danh sách bài" className="rounded-card border border-stone-200 bg-stone-0 p-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-sm font-semibold text-stone-900">Bài viết</h2>
+            <button type="button" className={BTN_PRIMARY} onClick={() => setEditing('new')}>
+              Viết bài mới
+            </button>
+          </div>
+          <div className="mt-3">
+            {list.isPending ? (
+              <ListSkeleton label="Đang tải danh sách bài" />
+            ) : list.isError ? (
+              <LoadError message={loadErrorText(list.error)} onRetry={() => list.refetch()} retrying={list.isFetching} />
+            ) : list.data.length === 0 ? (
+              <p className="text-sm text-stone-600">Chưa có bài nào. Bấm &quot;Viết bài mới&quot; để bắt đầu.</p>
+            ) : (
+              <ul className="divide-y divide-stone-100">
+                {list.data.map((a) => (
+                  <li key={a.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2">
+                    <div className="min-w-0 flex-1">
+                      <p className="break-words text-sm font-medium text-stone-900">{a.title}</p>
+                      <p className="break-all text-xs text-stone-600">
+                        /cam-nang/{a.slug} · sửa {formatDateTime(a.contentUpdatedAt)}
+                        {a.publishedAt ? ` · đăng ${formatDateTime(a.publishedAt)}` : ''}
+                      </p>
+                    </div>
+                    <ToneBadge tone={STATUS_BADGE[a.status].tone}>{STATUS_BADGE[a.status].label}</ToneBadge>
+                    <button type="button" className={BTN_XS_SECONDARY} onClick={() => setEditing(a.id)}>
+                      Sửa
+                    </button>
+                    {a.status === 'PUBLISHED' && (
+                      <Link href={articlePath(a.slug)} target="_blank" rel="noopener" className={`${BTN_XS_SECONDARY} inline-flex items-center`}>
+                        Xem trên web
+                      </Link>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        </section>
+      )}
+    </div>
   );
 }
 
@@ -86,71 +171,227 @@ const toInput = (a: AdminArticle): ArticleInput => ({
   coverAlt: a.coverAlt,
   bodyHtml: a.bodyHtml,
   productIds: a.productIds,
-  status: a.status === 'PUBLISHED' ? 'PUBLISHED' : 'DRAFT',
+  topicId: a.topicId,
+  focusKeyword: a.focusKeyword,
+  faq: listOfFaq(a.faq),
+  sources: listOfSources(a.sources),
+  bylineName: a.bylineName,
+  expertName: a.expertName,
+  expertTitle: a.expertTitle,
 });
 
-function ArticleEditor({ id, onClose, onCreated }: { id: string | null; onClose: () => void; onCreated: (id: string) => void }) {
+function ArticleEditor({ id, role, onClose, onCreated }: { id: string | null; role: Role; onClose: () => void; onCreated: (id: string) => void }) {
   const qc = useQueryClient();
-  const current = useQuery({ queryKey: [...LIST_KEY, id], queryFn: () => getAdminArticle(id!), enabled: id !== null });
+  const { confirm, dialog } = useConfirm();
+  const current = useQuery({ queryKey: [...ARTICLES_KEY, id], queryFn: () => getAdminArticle(id!), enabled: id !== null });
+  const topics = useQuery({ queryKey: TOPICS_KEY, queryFn: listAdminTopics });
   const [form, setForm] = useState<ArticleInput>(EMPTY);
   const [picked, setPicked] = useState<Picked[]>([]);
+  const [ack, setAck] = useState<ReadonlySet<string>>(new Set());
   const [slugTouched, setSlugTouched] = useState(id !== null);
   const [preview, setPreview] = useState(false);
   const [msg, setMsg] = useState<AdminMsg | null>(null);
   const shown = useToastedMessage(msg);
+  // `updatedAt` bản mà form đang dựa vào: đặt lúc nạp bài và sau mỗi lần máy chủ trả bài về. Gửi kèm khi lưu và đăng để bài bị sửa ở nơi khác thì máy chủ báo 409.
+  const [version, setVersion] = useState<string | null>(null);
+  const [stale, setStale] = useState(false);
   const loaded = current.data;
+  const status: ArticleStatus = loaded?.status ?? 'DRAFT';
+  const isAdmin = role === 'ADMIN';
 
-  // Nạp bài vào form một lần mỗi id: bản lưu xong được ghi vào cache cùng khoá, không được đè lên chữ admin đang gõ tiếp.
+  // Nạp bài vào form một lần mỗi id: bản lưu xong được ghi vào cache cùng khoá, không được đè lên chữ admin đang gõ tiếp. "Tải lại bài" (sau 409) nạp lại có chủ ý.
   const [seeded, setSeeded] = useState<string | null>(null);
+  const apply = useCallback((a: AdminArticle) => {
+    setForm(toInput(a));
+    setPicked(a.products.map((p) => ({ id: p.id, label: p.name, slug: p.slug, onSale: p.onSale })));
+    setAck(new Set(a.warnAck.map(lower)));
+    setSlugTouched(true);
+    setSeeded(a.id);
+    setVersion(a.updatedAt);
+    setStale(false);
+  }, []);
   useEffect(() => {
     if (!loaded || seeded === loaded.id) return;
-    setForm(toInput(loaded));
-    setPicked(loaded.products.map((p) => ({ id: p.id, label: p.name, onSale: p.onSale })));
-    setSlugTouched(true);
-    setSeeded(loaded.id);
-  }, [loaded, seeded]);
+    apply(loaded);
+  }, [loaded, seeded, apply]);
 
   const set = (patch: Partial<ArticleInput>) => setForm((f) => ({ ...f, ...patch }));
   const onTitle = (title: string) => set(slugTouched ? { title } : { title, slug: articleSlugFromTitle(title) });
+  const toggleAck = (word: string, on: boolean) =>
+    setAck((cur) => {
+      const next = new Set(cur);
+      if (on) next.add(lower(word));
+      else next.delete(lower(word));
+      return next;
+    });
 
-  // Lưu nội dung trước, rồi mới đổi trạng thái (máy chủ tách hai việc). Đăng không được thì bài vẫn nằm đó ở dạng nháp và lời báo của máy chủ hiện ra.
-  const save = useMutation({
-    mutationFn: async (body: ArticleInput): Promise<{ article: AdminArticle; notPublished?: string }> => {
-      const saved = id ? await updateArticle(id, body) : await createArticle(body);
+  const report = useMemo(
+    () =>
+      articleClaimReport({
+        title: form.title,
+        description: form.description,
+        bodyHtml: form.bodyHtml,
+        coverAlt: form.coverAlt,
+        faq: form.faq,
+        bylineName: form.bylineName,
+        expertName: form.expertName,
+        expertTitle: form.expertTitle,
+        sources: form.sources,
+      }),
+    [form.title, form.description, form.bodyHtml, form.coverAlt, form.faq, form.bylineName, form.expertName, form.expertTitle, form.sources],
+  );
+  const overlap = useMemo(() => legacyKeywordOverlap(form.focusKeyword ?? ''), [form.focusKeyword]);
+
+  const payload = (): ArticleInput => ({
+    ...form,
+    productIds: picked.map((p) => p.id),
+    coverImage: form.coverImage?.trim() || null,
+    coverAlt: form.coverAlt?.trim() || null,
+    focusKeyword: form.focusKeyword?.trim() || null,
+    faq: cleanFaq(form.faq),
+    sources: cleanSources(form.sources),
+    bylineName: form.bylineName.trim() || BYLINE_DEFAULT,
+    expertName: form.expertName?.trim() || null,
+    expertTitle: form.expertTitle?.trim() || null,
+  });
+
+  // Lưu nội dung trước, rồi mới đổi trạng thái (máy chủ tách hai việc). Đổi không được thì nội dung vẫn đã lưu và lời báo của máy chủ hiện ra.
+  const run = useMutation({
+    mutationFn: async (step: Step): Promise<{ step: Step; article: AdminArticle; failed?: string; staleConflict?: boolean }> => {
+      if (step === 'unpublish') return { step, article: await unpublishArticle(id!) };
+      const ackedWords = report.warn.filter((w) => ack.has(lower(w)));
+      // Bài đang đăng: ADMIN xác nhận từ cảnh báo ngay lúc lưu (máy chủ chỉ nhận warnAck ở bài đang đăng).
+      const saved = id
+        ? await updateArticle(id, payload(), { ...(version ? { expectedUpdatedAt: version } : {}), ...(status === 'PUBLISHED' && isAdmin ? { warnAck: ackedWords } : {}) })
+        : await createArticle(payload());
       try {
-        if (body.status === 'PUBLISHED' && saved.status !== 'PUBLISHED') return { article: await publishArticle(saved.id) };
-        if (body.status === 'DRAFT' && saved.status === 'PUBLISHED') return { article: await unpublishArticle(saved.id) };
+        if (step === 'submit') return { step, article: await submitArticle(saved.id) };
+        if (step === 'publish') return { step, article: await publishArticle(saved.id, ackedWords, saved.updatedAt) };
       } catch (e) {
-        return { article: saved, notPublished: actionErrorText(e) };
+        return { step, article: saved, failed: actionErrorText(e), staleConflict: isStaleConflict(e) };
       }
-      return { article: saved };
+      return { step, article: saved };
     },
-    onSuccess: ({ article: a, notPublished }) => {
-      setMsg(
-        notPublished
-          ? { ok: false, text: `Đã lưu nội dung nhưng chưa đổi trạng thái được. ${notPublished}` }
-          : { ok: true, text: a.status === 'PUBLISHED' ? 'Đã lưu. Bài hiện trên web sau tối đa 10 phút.' : 'Đã lưu bản nháp.' },
-      );
-      qc.setQueryData([...LIST_KEY, a.id], a);
-      void qc.invalidateQueries({ queryKey: LIST_KEY, exact: true });
+    onSuccess: ({ step, article: a, failed, staleConflict }) => {
+      setVersion(a.updatedAt);
+      if (failed) {
+        setStale(staleConflict === true);
+        setMsg({ ok: false, text: `Đã lưu nội dung nhưng chưa ${step === 'submit' ? 'gửi duyệt' : 'đăng'} được. ${failed}` });
+      } else if (step === 'submit') {
+        setMsg({ ok: true, text: 'Đã gửi duyệt. Quản trị viên sẽ đọc và đăng.' });
+      } else if (step === 'publish') {
+        setMsg({ ok: true, text: `Đã đăng. Bài hiện trên web sau ${PUBLISH_DELAY}.` });
+      } else if (step === 'unpublish') {
+        setMsg({ ok: true, text: `Đã gỡ về nháp. Bài ẩn khỏi web sau ${PUBLISH_DELAY}.` });
+      } else if (status === 'IN_REVIEW' && a.status === 'DRAFT') {
+        setMsg({ ok: true, text: 'Đã lưu. Bài về lại bản nháp vì vừa được sửa: bấm "Gửi duyệt" khi sửa xong.' });
+      } else {
+        setMsg({ ok: true, text: a.status === 'PUBLISHED' ? `Đã lưu. Bài hiện trên web sau ${PUBLISH_DELAY}.` : a.status === 'IN_REVIEW' ? 'Đã lưu. Bài vẫn chờ duyệt.' : 'Đã lưu bản nháp.' });
+      }
+      qc.setQueryData([...ARTICLES_KEY, a.id], a);
+      void qc.invalidateQueries({ queryKey: ARTICLES_KEY, exact: true });
+      void qc.invalidateQueries({ queryKey: TOPICS_KEY });
       if (!id) onCreated(a.id);
+    },
+    onError: (e) => {
+      setStale(isStaleConflict(e));
+      setMsg({ ok: false, text: actionErrorText(e) });
+    },
+  });
+
+  // Sau 409: bỏ chữ đang soạn dở và nạp lại bản mới nhất của máy chủ để người duyệt đọc lại rồi mới làm tiếp.
+  const reload = useMutation({
+    mutationFn: async () => {
+      const r = await current.refetch();
+      if (!r.data) throw r.error ?? new Error('Không tải lại được bài.');
+      return r.data;
+    },
+    onSuccess: (a) => {
+      apply(a);
+      setMsg({ ok: true, text: 'Đã tải bản mới của bài. Đọc lại rồi làm tiếp.' });
     },
     onError: (e) => setMsg({ ok: false, text: actionErrorText(e) }),
   });
 
+  const ai = useMutation({
+    mutationFn: () => aiDraftArticle({ focusKeyword: (form.focusKeyword ?? '').trim(), topicId: form.topicId ?? '', productIds: picked.map((p) => p.id) }),
+    onSuccess: (d) => {
+      setForm((f) => ({ ...f, title: d.title, description: d.description, bodyHtml: d.bodyHtml, faq: d.faq, ...(slugTouched ? {} : { slug: d.slug }) }));
+      setPreview(false);
+      setMsg({ ok: true, text: 'AI đã soạn xong. Đọc lại, sửa rồi bấm Lưu nháp. Chưa có gì được lưu.' });
+    },
+    onError: (e) => setMsg({ ok: false, text: actionErrorText(e) }),
+  });
+
+  // Xem trước dựng thẻ sản phẩm giữa bài như trang thật: lấy món theo mã `{{product:<slug>}}` có trong nội dung.
+  const tokenSlugs = useMemo(() => productTokenSlugs(parseArticleHtml(form.bodyHtml)), [form.bodyHtml]);
+  const previewProducts = useQuery({
+    queryKey: ['admin', 'article-preview-products', tokenSlugs.join(',')],
+    queryFn: () => fetchProductsBySlugs(coreHttp, tokenSlugs),
+    enabled: preview && tokenSlugs.length > 0,
+  });
+  const previewMap = useMemo(() => new Map((previewProducts.data ?? []).map((p) => [p.slug, p])), [previewProducts.data]);
+
   if (id && current.isPending) return <ListSkeleton label="Đang tải bài" />;
   if (id && current.isError) return <LoadError message={loadErrorText(current.error)} onRetry={() => current.refetch()} retrying={current.isFetching} />;
 
-  const problems = articleClaimProblems({ title: form.title, description: form.description, bodyHtml: form.bodyHtml, coverAlt: form.coverAlt });
+  const published = status === 'PUBLISHED';
+  const readOnly = published && !isAdmin;
+  const busy = run.isPending || ai.isPending;
   const slugOk = ARTICLE_SLUG_RE.test(form.slug);
-  const blocked = form.status === 'PUBLISHED' && problems.length > 0;
-  const canSave = form.title.trim() !== '' && form.description.trim() !== '' && slugOk && !save.isPending && !blocked;
-  const submit = () => save.mutate({ ...form, productIds: picked.map((p) => p.id), coverImage: form.coverImage?.trim() || null, coverAlt: form.coverAlt?.trim() || null });
+  const unacked = report.warn.filter((w) => !ack.has(lower(w)));
+  const hasBody = form.bodyHtml.trim() !== '';
+  const missing = [
+    !form.coverImage?.trim() && 'ảnh bìa',
+    form.description.trim() === '' && 'mô tả',
+    !form.topicId && 'chủ đề',
+    picked.length === 0 && 'sản phẩm gắn kèm',
+    !hasBody && 'nội dung',
+  ].filter((m): m is string => typeof m === 'string');
+  const listsOk = !faqIncomplete(form.faq) && !sourcesIncomplete(form.sources);
+  // Bài đang đăng: máy chủ chỉ nhận bản không còn câu CHẶN và có đủ xác nhận cho mọi từ cảnh báo (ADMIN tích ngay ở form), nên khoá nút từ đầu cho khỏi bấm rồi mới thấy lỗi.
+  const blockedPublished = published && (report.block.length > 0 || unacked.length > 0);
+  const canSave = form.title.trim() !== '' && form.description.trim() !== '' && slugOk && listsOk && !busy && !readOnly && !blockedPublished;
+  const canSubmit = canSave && hasBody && report.block.length === 0;
+  const canPublish = canSave && missing.length === 0 && report.block.length === 0 && unacked.length === 0;
+  const aiReady = (form.focusKeyword ?? '').trim() !== '' && !!form.topicId && picked.length >= 1 && picked.length <= AI_PRODUCTS_MAX;
+
+  const why: string[] = [];
+  if (readOnly) why.push('Bài đã đăng, chỉ quản trị viên sửa được. Nhờ quản trị viên gỡ về nháp nếu cần sửa.');
+  else if (published && report.block.length > 0) why.push('Còn câu bị chặn (khung đỏ). Sửa hết rồi mới lưu được bài đang đăng.');
+  else if (published && unacked.length > 0) why.push('Bài đang đăng có từ cảnh báo chưa tích xác nhận. Tích từng từ rồi bấm "Lưu thay đổi".');
+  else if (!listsOk) why.push('Còn dòng câu hỏi hoặc nguồn bị thiếu chữ hay link. Điền đủ hoặc xoá dòng đó.');
+  else if (isAdmin && !published && !canPublish && form.title.trim() !== '') {
+    if (missing.length > 0) why.push(`Chưa đăng được, còn thiếu: ${missing.join(', ')}.`);
+    if (report.block.length > 0) why.push('Còn câu bị chặn (khung đỏ).');
+    if (unacked.length > 0) why.push('Còn từ cảnh báo chưa tích xác nhận.');
+  } else if (!isAdmin && status === 'DRAFT' && report.block.length > 0) why.push('Sửa các câu bị chặn (khung đỏ) trước khi gửi duyệt.');
+  else if (!isAdmin && status === 'IN_REVIEW') why.push('Bài đang chờ quản trị viên duyệt. Bấm Lưu sẽ đưa bài về nháp, bạn cần gửi duyệt lại.');
+
+  const onAi = async () => {
+    if (hasBody && !(await confirm({ title: 'Soạn lại bằng AI?', message: 'Bài đã có nội dung. AI sẽ thay tiêu đề, mô tả, nội dung và câu hỏi thường gặp bằng bản mới. Chữ cũ mất nếu bạn chưa lưu.', confirmLabel: 'Soạn lại' }))) return;
+    ai.mutate();
+  };
+
+  const onUnpublish = async () => {
+    const ok = await confirm({
+      title: published ? 'Gỡ bài về nháp?' : 'Trả bài về nháp?',
+      message: published ? `Khách sẽ không thấy bài nữa sau ${PUBLISH_DELAY}. Bài vẫn còn trong danh sách ở dạng nháp.` : 'Bài quay về nháp để người soạn sửa tiếp.',
+      confirmLabel: published ? 'Gỡ bài' : 'Trả về nháp',
+      tone: published ? 'danger' : 'default',
+    });
+    if (ok) run.mutate('unpublish');
+  };
+
+  const topicRows = topics.data ?? [];
 
   return (
     <section aria-label={id ? 'Sửa bài' : 'Viết bài mới'} className="rounded-card border border-stone-200 bg-stone-0 p-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-sm font-semibold text-stone-900">{id ? 'Sửa bài' : 'Viết bài mới'}</h2>
+        <div className="flex flex-wrap items-center gap-2">
+          <h2 className="text-sm font-semibold text-stone-900">{id ? 'Sửa bài' : 'Viết bài mới'}</h2>
+          {id && <ToneBadge tone={STATUS_BADGE[status].tone}>{STATUS_BADGE[status].label}</ToneBadge>}
+        </div>
         <button type="button" className={BTN_SECONDARY} onClick={onClose}>
           ← Về danh sách
         </button>
@@ -160,129 +401,151 @@ function ArticleEditor({ id, onClose, onCreated }: { id: string | null; onClose:
         className="mt-3 flex flex-col gap-3"
         onSubmit={(e) => {
           e.preventDefault();
-          if (canSave) submit();
+          if (canSave) run.mutate('save');
         }}
       >
-        <Field label="Tiêu đề" hint={`${form.title.length}/${ARTICLE_TITLE_MAX} ký tự. Là tiêu đề bài và tiêu đề trên Google.`}>
-          <input className={INPUT_CLASS} value={form.title} maxLength={ARTICLE_TITLE_MAX} onChange={(e) => onTitle(e.target.value)} required />
-        </Field>
-        <Field label="Slug (đường dẫn)" hint={slugOk || form.slug === '' ? `tubutree.com/cam-nang/${form.slug || '…'}` : 'Chỉ chữ thường không dấu, số và dấu gạch nối.'}>
-          <input
-            className={INPUT_CLASS}
-            value={form.slug}
-            maxLength={ARTICLE_SLUG_MAX}
-            onChange={(e) => {
-              setSlugTouched(true);
-              set({ slug: e.target.value.trim().toLowerCase() });
-            }}
-            aria-invalid={!slugOk && form.slug !== ''}
-            required
-          />
-        </Field>
-        <Field label="Mô tả SEO" hint={`${form.description.length}/${DESC_SOFT_MAX} ký tự nên có (Google cắt phần dư). Cũng là mô tả ngắn ở thẻ bài trên trang Cẩm nang.`}>
-          <textarea className={INPUT_CLASS} rows={3} value={form.description} maxLength={ARTICLE_DESC_MAX} onChange={(e) => set({ description: e.target.value })} required />
-        </Field>
-        <div className="grid gap-3 md:grid-cols-2">
-          <Field label="Ảnh đại diện (link https)" hint="Dùng cho thẻ bài, đầu bài và ảnh khi chia sẻ link.">
-            <input className={INPUT_CLASS} type="url" inputMode="url" value={form.coverImage ?? ''} maxLength={2000} onChange={(e) => set({ coverImage: e.target.value })} placeholder="https://…" />
+        <fieldset disabled={readOnly} className="m-0 flex min-w-0 flex-col gap-3 border-0 p-0">
+          <Field label="Tiêu đề" hint={`${form.title.length}/${ARTICLE_TITLE_MAX} ký tự. Là tiêu đề bài và tiêu đề trên Google.`}>
+            <input className={INPUT_CLASS} value={form.title} maxLength={ARTICLE_TITLE_MAX} onChange={(e) => onTitle(e.target.value)} required />
           </Field>
-          <Field label="Chữ thay thế ảnh" hint="Tả ngắn ảnh cho người dùng trình đọc màn hình.">
-            <input className={INPUT_CLASS} value={form.coverAlt ?? ''} maxLength={200} onChange={(e) => set({ coverAlt: e.target.value })} />
+          <Field label="Slug (đường dẫn)" hint={slugOk || form.slug === '' ? `tubutree.com/cam-nang/${form.slug || '…'}` : 'Chỉ chữ thường không dấu, số và dấu gạch nối.'}>
+            <input
+              className={INPUT_CLASS}
+              value={form.slug}
+              maxLength={ARTICLE_SLUG_MAX}
+              onChange={(e) => {
+                setSlugTouched(true);
+                set({ slug: e.target.value.trim().toLowerCase() });
+              }}
+              aria-invalid={!slugOk && form.slug !== ''}
+              required
+            />
           </Field>
-        </div>
-        {form.coverImage?.startsWith('https://') && (
-          // eslint-disable-next-line @next/next/no-img-element -- xem trước ảnh admin dán, nguồn ngoài
-          <img src={form.coverImage} alt="" onError={hideBrokenImage} className="max-h-48 w-auto self-start rounded-control border border-stone-200" />
-        )}
-
-        <div>
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="text-xs font-medium text-stone-700">Nội dung (HTML)</span>
-            <button type="button" className={BTN_XS_SECONDARY} onClick={() => setPreview((v) => !v)} aria-pressed={preview}>
-              {preview ? 'Sửa HTML' : 'Xem trước'}
-            </button>
+          <div className="grid gap-3 md:grid-cols-2">
+            <Field
+              label="Chủ đề (cần có mới đăng được)"
+              hint={topics.isError ? loadErrorText(topics.error) : topics.isSuccess && topicRows.length === 0 ? 'Chưa có chủ đề. Tạo ở bảng "Chủ đề" trước.' : undefined}
+            >
+              <select className={INPUT_CLASS} value={form.topicId ?? ''} onChange={(e) => set({ topicId: e.target.value || null })}>
+                <option value="">Chưa chọn</option>
+                {topicRows.map((t) => (
+                  <option key={t.id} value={t.id}>
+                    {t.name}
+                    {t.isActive ? '' : ' (đang tắt)'}
+                  </option>
+                ))}
+              </select>
+            </Field>
+            <Field label="Từ khoá chính" hint="Cụm khách hay gõ lên Google, vd kem chống nắng cho bé. Mỗi bài một từ khoá.">
+              <input className={INPUT_CLASS} value={form.focusKeyword ?? ''} maxLength={120} onChange={(e) => set({ focusKeyword: e.target.value })} />
+            </Field>
           </div>
-          {preview ? (
-            <div className="mt-1 max-h-[32rem] overflow-y-auto rounded-control border border-stone-200 p-3">
-              <ArticleBody html={form.bodyHtml} />
-            </div>
-          ) : (
-            <textarea
-              aria-label="Nội dung (HTML)"
-              className={`${INPUT_CLASS} mt-1 font-mono`}
-              rows={18}
-              value={form.bodyHtml}
-              maxLength={ARTICLE_BODY_MAX}
-              onChange={(e) => set({ bodyHtml: e.target.value })}
-              placeholder={'<p>Đoạn mở đầu…</p>\n<h2>Mục 1</h2>\n<p>…</p>'}
-            />
+          {overlap.length > 0 && (
+            <Notice tone="warning" role="status">
+              Từ khoá này trùng bài blog cũ: {overlap.slice(0, 3).map((k) => `"${k}"`).join(', ')}. Hai trang cùng tranh một từ khoá thì Google khó chọn trang nào. Nên đổi sang từ khoá khác.
+            </Notice>
           )}
-          <p className="mt-0.5 text-[11px] text-stone-500">
-            Dùng thẻ p, h2, h3, ul, ol, li, strong, em, a, img, figure, blockquote, table. Máy chủ bỏ thẻ và thuộc tính khác (class, style, script, iframe) khi lưu. Link tới
-            sản phẩm nên dùng đường dẫn gọn, vd /san-pham/ten-san-pham.
-          </p>
-        </div>
+          <Field label="Mô tả SEO" hint={`${form.description.length}/${DESC_SOFT_MAX} ký tự nên có (Google cắt phần dư). Cũng là mô tả ngắn ở thẻ bài trên trang Cẩm nang.`}>
+            <textarea className={INPUT_CLASS} rows={3} value={form.description} maxLength={ARTICLE_DESC_MAX} onChange={(e) => set({ description: e.target.value })} required />
+          </Field>
+          <div className="grid gap-3 md:grid-cols-2">
+            <Field label="Ảnh đại diện (link https)" hint="Dùng cho thẻ bài, đầu bài và ảnh khi chia sẻ link. Cần có mới đăng được.">
+              <input className={INPUT_CLASS} type="url" inputMode="url" value={form.coverImage ?? ''} maxLength={2000} onChange={(e) => set({ coverImage: e.target.value })} placeholder="https://…" />
+            </Field>
+            <Field label="Chữ thay thế ảnh" hint="Tả ngắn ảnh cho người dùng trình đọc màn hình.">
+              <input className={INPUT_CLASS} value={form.coverAlt ?? ''} maxLength={200} onChange={(e) => set({ coverAlt: e.target.value })} />
+            </Field>
+          </div>
+          {form.coverImage?.startsWith('https://') && (
+            // eslint-disable-next-line @next/next/no-img-element -- xem trước ảnh admin dán, nguồn ngoài
+            <img src={form.coverImage} alt="" onError={hideBrokenImage} className="max-h-48 w-auto self-start rounded-control border border-stone-200" />
+          )}
 
-        <div>
-          <span className="text-xs font-medium text-stone-700">
-            Sản phẩm gắn kèm ({picked.length}/{ARTICLE_PRODUCTS_MAX}), hiện ở khối &quot;Mua chính hãng tại Tubu Tree&quot; cuối bài
-          </span>
-          {picked.length > 0 && (
-            <ol className="mt-1 flex flex-col gap-1">
-              {picked.map((p, i) => (
-                <li key={p.id} className="flex flex-wrap items-center gap-2 text-sm text-stone-900">
-                  <span className="min-w-0 flex-1 break-words">
-                    {i + 1}. {p.label}
-                    {!p.onSale && <span className="text-xs text-warning-fg"> · đang ẩn, khách không thấy</span>}
-                  </span>
-                  <button type="button" className={BTN_XS_DANGER} onClick={() => setPicked((list) => list.filter((x) => x.id !== p.id))}>
-                    Bỏ
+          <div>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="text-xs font-medium text-stone-700">Nội dung (HTML)</span>
+              <div className="flex flex-wrap items-center gap-2">
+                {!published && (
+                  <button type="button" className={BTN_XS_SECONDARY} disabled={!aiReady || busy} onClick={() => void onAi()}>
+                    {ai.isPending ? 'AI đang soạn… (tới 1 phút)' : 'AI soạn nháp'}
                   </button>
-                </li>
-              ))}
-            </ol>
-          )}
-          {picked.length < ARTICLE_PRODUCTS_MAX && (
-            <ProductPicker
-              mode="product"
-              label="Thêm sản phẩm"
-              value={null}
-              className="mt-1"
-              onChange={(p) => p && setPicked((list) => (list.some((x) => x.id === p.id) ? list : [...list, { id: p.id, label: p.label, onSale: true }]))}
-            />
-          )}
-        </div>
+                )}
+                <button type="button" className={BTN_XS_SECONDARY} onClick={() => setPreview((v) => !v)} aria-pressed={preview}>
+                  {preview ? 'Sửa HTML' : 'Xem trước'}
+                </button>
+              </div>
+            </div>
+            {!published && !aiReady && <p className="mt-0.5 text-[11px] text-stone-500">AI soạn nháp cần từ khoá chính, chủ đề và 1 đến {AI_PRODUCTS_MAX} sản phẩm gắn kèm.</p>}
+            {preview ? (
+              <div className="mt-1 max-h-[32rem] overflow-y-auto rounded-control border border-stone-200 p-3">
+                <ArticleBody html={form.bodyHtml} products={previewMap} />
+              </div>
+            ) : (
+              <textarea
+                aria-label="Nội dung (HTML)"
+                className={`${INPUT_CLASS} mt-1 font-mono`}
+                rows={18}
+                value={form.bodyHtml}
+                maxLength={ARTICLE_BODY_MAX}
+                onChange={(e) => set({ bodyHtml: e.target.value })}
+                placeholder={'<p>Đoạn mở đầu…</p>\n<h2>Mục 1</h2>\n<p>…</p>'}
+              />
+            )}
+            <p className="mt-0.5 text-[11px] text-stone-500">
+              Dùng thẻ p, h2, h3, ul, ol, li, strong, em, a, img, figure, blockquote, table. Máy chủ bỏ thẻ và thuộc tính khác (class, style, script, iframe) khi lưu. Muốn hiện thẻ
+              sản phẩm giữa bài, gõ riêng một dòng <code>{'<p>{{product:slug-san-pham}}</p>'}</code> (slug ghi ở danh sách bên dưới).
+            </p>
+          </div>
 
-        <fieldset className="flex flex-wrap gap-4">
-          <legend className="text-xs font-medium text-stone-700">Trạng thái</legend>
-          {(
-            [
-              ['DRAFT', 'Nháp (khách không thấy)'],
-              ['PUBLISHED', 'Đăng lên web'],
-            ] as const
-          ).map(([v, label]) => (
-            <label key={v} className="inline-flex min-h-[44px] items-center gap-2 text-sm text-stone-900">
-              <input type="radio" name="article-status" value={v} checked={form.status === v} onChange={() => set({ status: v })} />
-              {label}
-            </label>
-          ))}
+          <div>
+            <span className="text-xs font-medium text-stone-700">
+              Sản phẩm gắn kèm ({picked.length}/{ARTICLE_PRODUCTS_MAX}), hiện ở khối &quot;Mua chính hãng tại Tubu Tree&quot; cuối bài. Cần ít nhất 1 mới đăng được.
+            </span>
+            {picked.length > 0 && (
+              <ol className="mt-1 flex flex-col gap-1">
+                {picked.map((p, i) => (
+                  <li key={p.id} className="flex flex-wrap items-center gap-2 text-sm text-stone-900">
+                    <span className="min-w-0 flex-1 break-words">
+                      {i + 1}. {p.label}
+                      {p.slug && <span className="text-xs text-stone-600"> · {p.slug}</span>}
+                      {!p.onSale && <span className="text-xs text-warning-fg"> · đang ẩn, khách không thấy</span>}
+                    </span>
+                    <button type="button" className={BTN_XS_DANGER} onClick={() => setPicked((list) => list.filter((x) => x.id !== p.id))}>
+                      Bỏ
+                    </button>
+                  </li>
+                ))}
+              </ol>
+            )}
+            {picked.length < ARTICLE_PRODUCTS_MAX && (
+              <ProductPicker
+                mode="product"
+                label="Thêm sản phẩm"
+                value={null}
+                className="mt-1"
+                onChange={() => undefined}
+                onPickHit={(hit) => hit && setPicked((list) => (list.some((x) => x.id === hit.id) ? list : [...list, { id: hit.id, label: hit.name, slug: hit.slug, onSale: hit.isActive }]))}
+              />
+            )}
+          </div>
+
+          <FaqEditor items={form.faq} onChange={(faq) => set({ faq })} disabled={readOnly} />
+          <SourcesEditor items={form.sources} onChange={(sources) => set({ sources })} disabled={readOnly} />
+
+          <div className="grid gap-3 md:grid-cols-3">
+            <Field label="Người viết" hint={`Để trống thì hiện "${BYLINE_DEFAULT}".`}>
+              <input className={INPUT_CLASS} value={form.bylineName} maxLength={80} onChange={(e) => set({ bylineName: e.target.value })} placeholder={BYLINE_DEFAULT} />
+            </Field>
+            <Field label="Chuyên gia duyệt (không bắt buộc)">
+              <input className={INPUT_CLASS} value={form.expertName ?? ''} maxLength={80} onChange={(e) => set({ expertName: e.target.value })} />
+            </Field>
+            <Field label="Chức danh chuyên gia">
+              <input className={INPUT_CLASS} value={form.expertTitle ?? ''} maxLength={120} onChange={(e) => set({ expertTitle: e.target.value })} />
+            </Field>
+          </div>
         </fieldset>
 
-        {problems.length > 0 && (
-          <Notice tone={blocked ? 'danger' : 'warning'} role="status">
-            <p className="font-semibold">
-              {blocked ? 'Chưa đăng được. ' : 'Lưu nháp được, nhưng cần sửa trước khi đăng. '}
-              Các câu dưới nêu công dụng y tế, chứng nhận, con số hoặc lời hứa (&quot;tốt nhất&quot;, &quot;an toàn&quot;, &quot;tự nhiên&quot;):
-            </p>
-            <ul className="mt-1 list-disc pl-4">
-              {problems.slice(0, 10).map((p, i) => (
-                <li key={i}>
-                  {FIELD_NAME[p.field]}: &quot;{p.sentence}&quot;
-                </li>
-              ))}
-            </ul>
-          </Notice>
-        )}
+        <ClaimsPanel block={report.block} warn={report.warn} acked={ack} canAck={isAdmin && !readOnly} onToggle={toggleAck} verb={published ? 'lưu' : 'đăng'} />
 
         {shown && (
           <Notice tone={shown.ok ? 'success' : 'danger'} role={shown.ok ? 'status' : 'alert'}>
@@ -291,16 +554,43 @@ function ArticleEditor({ id, onClose, onCreated }: { id: string | null; onClose:
         )}
 
         <div className="flex flex-wrap items-center gap-2">
-          <button type="submit" className={BTN_PRIMARY} disabled={!canSave}>
-            {save.isPending ? 'Đang lưu…' : form.status === 'PUBLISHED' ? 'Lưu và đăng' : 'Lưu nháp'}
+          <button type="submit" className={BTN_SECONDARY} disabled={!canSave}>
+            {run.isPending && run.variables === 'save' ? 'Đang lưu…' : published ? 'Lưu thay đổi' : status === 'IN_REVIEW' ? 'Lưu' : 'Lưu nháp'}
           </button>
+          {isAdmin && !published && (
+            <button type="button" className={BTN_PRIMARY} disabled={!canPublish} onClick={() => run.mutate('publish')}>
+              {run.isPending && run.variables === 'publish' ? 'Đang đăng…' : 'Đăng'}
+            </button>
+          )}
+          {!isAdmin && status === 'DRAFT' && (
+            <button type="button" className={BTN_PRIMARY} disabled={!canSubmit} onClick={() => run.mutate('submit')}>
+              {run.isPending && run.variables === 'submit' ? 'Đang gửi…' : 'Gửi duyệt'}
+            </button>
+          )}
+          {isAdmin && id && status !== 'DRAFT' && (
+            <button type="button" className={BTN_DANGER_OUTLINE} disabled={busy} onClick={() => void onUnpublish()}>
+              {published ? 'Gỡ bài' : 'Trả về nháp'}
+            </button>
+          )}
+          {stale && (
+            <button type="button" className={BTN_SECONDARY} disabled={reload.isPending} onClick={() => reload.mutate()}>
+              {reload.isPending ? 'Đang tải lại…' : 'Tải lại bài'}
+            </button>
+          )}
           {id && loaded?.status === 'PUBLISHED' && (
             <Link href={articlePath(loaded.slug)} target="_blank" rel="noopener" className="inline-flex min-h-[44px] items-center text-sm font-medium text-forest-700 underline">
               Xem trên web
             </Link>
           )}
         </div>
+        {why.length > 0 && (
+          <p className="text-xs text-stone-600" data-testid="article-why">
+            {why.join(' ')}
+          </p>
+        )}
+        {loaded?.reviewedAt && published && <p className="text-xs text-stone-500">Đã duyệt lúc {formatDateTime(loaded.reviewedAt)}.</p>}
       </form>
+      {dialog}
     </section>
   );
 }

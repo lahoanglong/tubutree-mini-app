@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import { ARTICLE_PAGE_SIZE, articleCoverUrl, type ArticleSummary } from '@tubutree/app-core/api/articles';
+import { ARTICLE_PAGE_SIZE, articleCoverUrl, type ArticleDetail, type ArticleSummary, type ArticleTopicSummary } from '@tubutree/app-core/api/articles';
 import { fillCopy } from '@tubutree/app-core/shop-copy';
 import { ogBase, OG_IMAGE, withBrand } from './og';
 import { breadcrumbJsonLd } from './product-seo';
@@ -16,7 +16,15 @@ export const GUIDE_SEO = {
   description: 'Cẩm nang Tubu Tree: mẹo dọn nhà, giặt giũ, chọn quà Tết và sống xanh mỗi ngày, kèm gợi ý món dùng được ngay.',
 } as const;
 
-export { fetchArticle, fetchArticlePage, hasMoreArticles, mergeArticlePages } from '@tubutree/app-core/api/articles';
+export {
+  fetchArticle,
+  fetchArticlePage,
+  fetchArticleTopic,
+  fetchArticleTopics,
+  fetchArticlesForProduct,
+  hasMoreArticles,
+  mergeArticlePages,
+} from '@tubutree/app-core/api/articles';
 export type {
   ArticleDetail,
   ArticleFaq,
@@ -27,11 +35,22 @@ export type {
 } from '@tubutree/app-core/api/articles';
 
 export const articlePath = (slug: string): string => `${GUIDE_PATH}/${encodeURIComponent(slug)}`;
+/** Trang trụ cột của một chủ đề; `chu-de` không thể trùng slug bài (API giữ chỗ `topics`, và slug bài không có dấu "/"). */
+export const topicPath = (slug: string): string => `${GUIDE_PATH}/chu-de/${encodeURIComponent(slug)}`;
 
 /** Thân trả về không phải mảng hay dòng thiếu slug thì bỏ (không đoán URL). */
 export const articleSlugRows = (json: unknown): { slug: string; updatedAt?: string }[] =>
   Array.isArray(json)
     ? json.filter((r): r is { slug: string; updatedAt?: string } => typeof r === 'object' && r !== null && typeof (r as { slug?: unknown }).slug === 'string' && (r as { slug: string }).slug !== '')
+    : [];
+
+/** Chủ đề trong `GET /articles/topics` đủ để vào sitemap: có slug và ít nhất một bài đã đăng (trang chủ đề rỗng là trang mỏng, không nộp). */
+export const articleTopicRows = (json: unknown): { slug: string }[] =>
+  Array.isArray(json)
+    ? json.filter(
+        (r): r is { slug: string; articleCount: number } =>
+          typeof r === 'object' && r !== null && typeof (r as { slug?: unknown }).slug === 'string' && (r as { slug: string }).slug !== '' && Number((r as { articleCount?: unknown }).articleCount) > 0,
+      )
     : [];
 
 export { articleCoverUrl as articleCover };
@@ -58,21 +77,24 @@ export function articleMetadata(a: ArticleSummary): Metadata {
   };
 }
 
-/** Vệt breadcrumb của bài: Trang chủ › Cẩm nang › tên bài (cùng chữ với phần hiển thị). */
-export const articleCrumbs = (a: Pick<ArticleSummary, 'slug' | 'title'>) => [
+/** Vệt breadcrumb của bài: Trang chủ › Cẩm nang › chủ đề (nếu có) › tên bài (cùng chữ với phần hiển thị). */
+export const articleCrumbs = (a: Pick<ArticleSummary, 'slug' | 'title' | 'topic'>) => [
   { name: fillCopy('browse.crumbHome'), href: '/' },
   { name: fillCopy('guide.title'), href: GUIDE_PATH },
+  ...(a.topic ? [{ name: a.topic.name, href: topicPath(a.topic.slug) }] : []),
   { name: a.title, href: articlePath(a.slug) },
 ];
 
 /**
- * Article + BreadcrumbList (một `@graph`). Chỉ khai điều trang hiển thị: tiêu đề, mô tả, ảnh đại diện, ngày đăng và ngày sửa; tác giả và nhà xuất
- * bản là tổ chức Tubu Tree (cùng `@id` Organization với trang chủ nếu có, kèm tên để đọc được riêng).
+ * Article + BreadcrumbList (một `@graph`). Chỉ khai điều trang hiển thị: tiêu đề, mô tả, ảnh đại diện, ngày đăng và ngày sửa. Nhà xuất bản là tổ chức
+ * Tubu Tree (cùng `@id` Organization với trang chủ nếu có, kèm tên để đọc được riêng); tác giả là chuyên gia khi bài ghi tên họ ở phần người viết,
+ * không thì cũng là tổ chức ("Biên tập Tubu Tree").
  */
-export function articleJsonLd(a: ArticleSummary): Record<string, unknown> {
+export function articleJsonLd(a: ArticleSummary & Pick<Partial<ArticleDetail>, 'expertName' | 'expertTitle'>): Record<string, unknown> {
   const url = `${SITE_URL}${articlePath(a.slug)}`;
   const cover = coverOf(a);
   const org = { '@type': 'Organization', '@id': `${SITE_URL}/#organization`, name: 'Tubu Tree', url: `${SITE_URL}/` };
+  const author = a.expertName ? { '@type': 'Person', name: a.expertName, ...(a.expertTitle ? { jobTitle: a.expertTitle } : {}) } : org;
   const { itemListElement } = breadcrumbJsonLd(articleCrumbs(a));
   return {
     '@context': 'https://schema.org',
@@ -87,9 +109,77 @@ export function articleJsonLd(a: ArticleSummary): Record<string, unknown> {
         datePublished: a.publishedAt,
         dateModified: a.updatedAt,
         inLanguage: 'vi',
-        author: org,
+        author,
         publisher: org,
         isPartOf: { '@id': `${SITE_URL}/#website` },
+      },
+      { '@type': 'BreadcrumbList', '@id': `${url}#breadcrumb`, itemListElement },
+    ],
+  };
+}
+
+const META_DESC_MAX = 155;
+
+/** Đoạn mở của chủ đề (tới 600 ký tự) cắt cho gọn như mô tả Google hiển thị: ở ranh giới từ, thêm "…". */
+const clip = (text: string, max: number): string => {
+  const flat = text.replace(/\s+/g, ' ').trim();
+  if (flat.length <= max) return flat;
+  const cut = flat.slice(0, max - 1);
+  const space = cut.lastIndexOf(' ');
+  return `${(space > max / 2 ? cut.slice(0, space) : cut).replace(/[\s,.;:]+$/, '')}…`;
+};
+
+/**
+ * Metadata của trang chủ đề. Chủ đề chưa có bài đã đăng thì noindex (trang mỏng) và không khai canonical, như trang bài không tìm thấy;
+ * sitemap cũng không nộp chủ đề rỗng (`articleTopicRows`).
+ */
+export function topicMetadata(t: ArticleTopicSummary): Metadata {
+  const title = `${fillCopy('guide.title')}: ${t.name}`;
+  if (t.articleCount === 0) return { title, robots: { index: false, follow: true } };
+  const path = topicPath(t.slug);
+  const description = clip(t.intro, META_DESC_MAX);
+  const cover = articleCoverUrl(t);
+  return {
+    title,
+    description,
+    alternates: { canonical: path },
+    openGraph: { ...ogBase, url: path, title: withBrand(title), description, images: cover ? [{ url: cover, alt: t.name }] : [OG_IMAGE] },
+  };
+}
+
+/** Trang chủ đề trong vệt breadcrumb: Trang chủ › Cẩm nang › tên chủ đề. */
+export const topicCrumbs = (t: Pick<ArticleTopicSummary, 'slug' | 'name'>) => [
+  { name: fillCopy('browse.crumbHome'), href: '/' },
+  { name: fillCopy('guide.title'), href: GUIDE_PATH },
+  { name: t.name, href: topicPath(t.slug) },
+];
+
+/**
+ * CollectionPage + BreadcrumbList (một `@graph`) của trang chủ đề. Danh sách bài khai đúng các bài trang đầu đang hiện (cùng mảng vẽ lưới), mỗi bài một URL.
+ */
+export function topicJsonLd(t: ArticleTopicSummary, articles: readonly Pick<ArticleSummary, 'slug' | 'title'>[]): Record<string, unknown> {
+  const url = `${SITE_URL}${topicPath(t.slug)}`;
+  const { itemListElement } = breadcrumbJsonLd(topicCrumbs(t));
+  return {
+    '@context': 'https://schema.org',
+    '@graph': [
+      {
+        '@type': 'CollectionPage',
+        '@id': `${url}#webpage`,
+        url,
+        name: t.name,
+        description: clip(t.intro, META_DESC_MAX),
+        inLanguage: 'vi',
+        isPartOf: { '@id': `${SITE_URL}/#website` },
+        breadcrumb: { '@id': `${url}#breadcrumb` },
+        ...(articles.length > 0
+          ? {
+              mainEntity: {
+                '@type': 'ItemList',
+                itemListElement: articles.map((a, i) => ({ '@type': 'ListItem', position: i + 1, url: `${SITE_URL}${articlePath(a.slug)}`, name: a.title })),
+              },
+            }
+          : {}),
       },
       { '@type': 'BreadcrumbList', '@id': `${url}#breadcrumb`, itemListElement },
     ],

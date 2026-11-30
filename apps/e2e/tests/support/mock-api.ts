@@ -477,6 +477,8 @@ export const test = base.extend<{ api: MockApi; visualCapture: void }>({
       // Khối "Cẩm nang liên quan" ở trang sản phẩm tự ẩn khi rỗng: mặc định sản phẩm chưa có bài nào.
       api.fallback('GET', '/articles/for-product/:slug', []);
       api.fallback('GET', '/admin/articles', []);
+      // Ô "Chủ đề" của form soạn bài và bảng Chủ đề ở /admin/cam-nang: mặc định chưa có chủ đề nào.
+      api.fallback('GET', '/admin/article-topics', []);
       api.fallback('GET', '/admin/articles/:id', reply(404, { statusCode: 404, message: 'Không tìm thấy bài viết' }));
       // Video mẹo (web /cam-nang/video, Mini /clips, dải Trang chủ, thư viện PDP) tự ẩn khi rỗng: mặc định chưa có video nào như PROD trước khi nhập Shorts; video lạ 404 như video nháp.
       api.fallback('GET', '/admin/clips', []);

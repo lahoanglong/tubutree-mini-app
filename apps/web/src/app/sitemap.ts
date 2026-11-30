@@ -10,7 +10,7 @@ import { ApiUnavailableError, getBrands, getCategories, getLegalDoc, getProducts
 import { ApiNotFoundError, createServerHttp, getListOrEmptyAtBuild } from '@/lib/core-http-server';
 import { browseCanonicalPath } from '@/lib/home-seo';
 import { LEGAL_SLUGS } from '@/lib/legal';
-import { articlePath, articleSlugRows, GUIDE_PATH } from '@/lib/articles';
+import { articlePath, articleSlugRows, articleTopicRows, GUIDE_PATH, topicPath } from '@/lib/articles';
 import { clipIdRows, clipPath, VIDEO_PATH } from '@/lib/clips';
 
 export const revalidate = 3600;
@@ -86,6 +86,18 @@ async function getCampaignSlugs(): Promise<CampaignSlug[]> {
 async function getArticleSlugs(): Promise<{ slug: string; updatedAt?: string }[]> {
   try {
     return await getListOrEmptyAtBuild(createServerHttp({ revalidate }), '/articles/public-slugs', articleSlugRows);
+  } catch (err) {
+    if (err instanceof ApiNotFoundError) return [];
+    throw err;
+  }
+}
+
+/**
+ * Chủ đề Cẩm nang có bài đã đăng (`GET /articles/topics`; chủ đề rỗng và chủ đề đã tắt không có trong danh sách hay bị lọc). Cùng cách xử lý lỗi với `getArticleSlugs`.
+ */
+async function getArticleTopicSlugs(): Promise<{ slug: string }[]> {
+  try {
+    return await getListOrEmptyAtBuild(createServerHttp({ revalidate }), '/articles/topics', articleTopicRows);
   } catch (err) {
     if (err instanceof ApiNotFoundError) return [];
     throw err;
@@ -182,7 +194,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   }
   // Trang chỉ có trên web nên không nằm trong route-map.
   base.push({ url: `${SITE_URL}${CHANNELS_PATH}`, changeFrequency: 'monthly', priority: 0.5 });
-  // Cẩm nang (chỉ web): trang danh sách chỉ nộp khi có bài (trang rỗng không đáng lập chỉ mục); mỗi bài đã đăng một URL, `lastmod` là lần sửa
+  // Cẩm nang: trang danh sách chỉ nộp khi có bài (trang rỗng không đáng lập chỉ mục); mỗi bài đã đăng một URL, `lastmod` là lần sửa
   // nội dung thật (`contentUpdatedAt` của bài).
   const articles = await getArticleSlugs();
   if (articles.length > 0) base.push({ url: `${SITE_URL}${GUIDE_PATH}`, changeFrequency: 'weekly', priority: 0.6 });
@@ -192,6 +204,13 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     articleSeen.add(a.slug);
     const lastmod = lastModified(a.updatedAt);
     base.push({ url: `${SITE_URL}${articlePath(a.slug)}`, ...(lastmod ? { lastModified: lastmod } : {}), changeFrequency: 'monthly', priority: 0.6 });
+  }
+  // Trang chủ đề (trụ cột gom bài): không có `lastmod` vì ngày của chủ đề không phản ánh việc có bài mới.
+  const topicSeen = new Set<string>();
+  for (const t of await getArticleTopicSlugs()) {
+    if (topicSeen.has(t.slug)) continue;
+    topicSeen.add(t.slug);
+    base.push({ url: `${SITE_URL}${topicPath(t.slug)}`, changeFrequency: 'weekly', priority: 0.6 });
   }
   // Video mẹo (chỉ web): lưới chỉ nộp khi có video có trang riêng; video chưa đủ chữ (noindex) không có trong `/clips/public-ids` nên không lọt vào đây.
   const clips = await getClipIds();

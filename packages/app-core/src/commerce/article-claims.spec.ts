@@ -50,7 +50,7 @@ describe('articleClaimLevels', () => {
   it('cắt câu bị chặn ở 120 ký tự', () => {
     const [s] = articleClaimLevels(`Chữa ${'rất '.repeat(60)}hiệu quả.`).block;
     expect(s).toHaveLength(120);
-    expect(s.endsWith('…')).toBe(true);
+    expect(s!.endsWith('…')).toBe(true);
   });
 
   it('chữ sạch và chuỗi rỗng không có gì', () => {
@@ -71,8 +71,8 @@ describe('articleClaimTexts', () => {
       { field: 'title', text: 'Mẹo rửa rau' },
       { field: 'faq', text: 'Có điều trị được không?' },
     ]);
-    expect(r.block[0].field).toBe('faq');
-    expect(r.block[0].sentence).toBe('Có điều trị được không?');
+    expect(r.block[0]!.field).toBe('faq');
+    expect(r.block[0]!.sentence).toBe('Có điều trị được không?');
   });
 
   it('gộp cảnh báo của mọi trường, không trùng, theo thứ tự trường', () => {
@@ -86,7 +86,7 @@ describe('articleClaimTexts', () => {
 
   it('câu chặn dài cũng cắt 120 ký tự', () => {
     const r = articleClaimTexts([{ field: 'body', text: `Chữa ${'rất '.repeat(60)}hiệu quả.` }]);
-    expect(r.block[0].sentence).toHaveLength(120);
+    expect(r.block[0]!.sentence).toHaveLength(120);
   });
 
   it('danh sách rỗng', () => {
@@ -100,8 +100,8 @@ describe('articleClaimReport', () => {
   it('chữ "điều trị" trong FAQ bị chặn và mang field faq', () => {
     const r = articleClaimReport({ ...clean, faq: [{ q: 'Có điều trị được không?', a: 'Không.' }] });
     expect(r.block).toHaveLength(1);
-    expect(r.block[0].field).toBe('faq');
-    expect(r.block[0].sentence).toBe('Có điều trị được không?');
+    expect(r.block[0]!.field).toBe('faq');
+    expect(r.block[0]!.sentence).toBe('Có điều trị được không?');
   });
 
   it('chữ chặn ở câu trả lời FAQ cũng bị bắt', () => {
@@ -115,7 +115,7 @@ describe('articleClaimReport', () => {
       bodyHtml: '<figure><img src="https://a.b/c.jpg" alt="x"><figcaption>Giúp khỏi hẳn mẩn đỏ</figcaption></figure>',
     });
     expect(r.block).toHaveLength(1);
-    expect(r.block[0].field).toBe('body');
+    expect(r.block[0]!.field).toBe('body');
   });
 
   it('chữ thay thế ảnh bìa (coverAlt) bị chặn, tiêu đề và mô tả cũng vậy', () => {
@@ -148,6 +148,121 @@ describe('articleClaimReport', () => {
   it('dòng lưu ý cuối bài và nguồn tham khảo không thuộc đầu vào nên không bị quét', () => {
     const r = articleClaimReport({ ...clean, bodyHtml: '<p>Rửa rau kỹ.</p>' });
     expect(r.warn).not.toContain('bác sĩ');
+  });
+});
+
+describe('chữ nằm trong dấu < ... > không được qua mặt bộ lọc', () => {
+  const clean = { title: 'Mẹo rửa rau', description: 'Cách rửa rau gọn.', bodyHtml: '<p>Rửa rau dưới vòi nước chảy.</p>' };
+
+  it('tiêu đề, mô tả, chữ ảnh bìa: chữ trong < > vẫn bị đọc', () => {
+    expect(articleClaimReport({ ...clean, title: 'Mẹo <chữa ho> cho bé' }).block.map((p) => p.field)).toEqual(['title']);
+    expect(articleClaimReport({ ...clean, description: 'Dùng <điều trị mụn> mỗi ngày.' }).block.map((p) => p.field)).toEqual(['description']);
+    expect(articleClaimReport({ ...clean, coverAlt: '<diệt khuẩn> 99%' }).block.map((p) => p.field)).toEqual(['coverAlt']);
+  });
+
+  it('câu hỏi và câu trả lời FAQ', () => {
+    expect(articleClaimReport({ ...clean, faq: [{ q: 'Dùng thế nào?', a: 'Dùng đều <sẽ khỏi hẳn bệnh>' }] }).block.map((p) => p.field)).toEqual(['faq']);
+    expect(articleClaimReport({ ...clean, faq: [{ q: 'Có <chữa ho> không?', a: 'Không.' }] }).block.map((p) => p.field)).toEqual(['faq']);
+  });
+
+  it('thân bài: chữ khách thấy sau khi giải thực thể (&lt; &gt;) vẫn bị đọc', () => {
+    const r = articleClaimReport({ ...clean, bodyHtml: '<p>Dùng nó &lt;chữa khỏi ho&gt; cho bé</p>' });
+    expect(r.block.map((p) => p.field)).toEqual(['body']);
+    expect(r.block[0]!.sentence).toContain('chữa khỏi ho');
+  });
+
+  it('dấu < và > rời nhau không bị coi là thẻ để xoá phần giữa', () => {
+    expect(articleClaimLevels('Giá 1 < 2 chữa ho > 3').block).toHaveLength(1);
+    expect(articleClaimReport({ ...clean, bodyHtml: '<p>Giá 1 &lt; 2 chữa ho &gt; 3</p>' }).block).toHaveLength(1);
+  });
+
+  it('thẻ HTML thật trong thân bài vẫn không gây báo nhầm: thẻ đã thành chữ thuần trước khi quét', () => {
+    const r = articleClaimReport({
+      ...clean,
+      bodyHtml: '<h2>Rửa <strong>rau</strong> sạch</h2><p>Ăn <a href="https://x.vn/chua-benh">sữa chua</a> mỗi ngày<br>nhé.</p><ul><li>Rửa <em>kỹ</em></li></ul>',
+    });
+    expect(r).toEqual({ block: [], warn: [] });
+  });
+
+  it('thẻ chèn giữa chữ trong thân bài vẫn đọc ra từ nguyên (Ch<em></em>ữa)', () => {
+    expect(articleClaimReport({ ...clean, bodyHtml: '<p>Giúp Ch<em></em>ữa ho nhanh.</p>' }).block).toHaveLength(1);
+  });
+
+  it('nhãn chủ đề (articleClaimLevels) cũng đọc chữ trong < >', () => {
+    expect(articleClaimLevels('Chủ đề <điều trị mụn>').block).toHaveLength(1);
+  });
+});
+
+describe('dấu nối và chữ không dấu', () => {
+  const clean = { title: 'Mẹo rửa rau', description: 'Cách rửa rau gọn.', bodyHtml: '<p>Rửa rau dưới vòi nước chảy.</p>' };
+
+  it('dấu - _ / . giữa hai chữ cái đọc như dấu cách: kháng-khuẩn bị chặn', () => {
+    for (const t of ['Sản phẩm kháng-khuẩn', 'Sản phẩm kháng_khuẩn', 'Sản phẩm kháng/khuẩn', 'Sản phẩm kháng.khuẩn', 'Sản phẩm kháng–khuẩn']) {
+      expect(articleClaimLevels(t).block).toHaveLength(1);
+    }
+    expect(articleClaimReport({ ...clean, title: 'Sản phẩm kháng-khuẩn' }).block.map((p) => p.field)).toEqual(['title']);
+  });
+
+  it('chữ cảnh báo viết nối cũng được đưa ra xác nhận', () => {
+    expect(articleClaimLevels('Nước rửa chén lành-tính cho da tay.')).toEqual({ block: [], warn: ['lành tính'] });
+    expect(articleClaimLevels('Chọn loại an_toàn.').warn).toEqual(['an toàn']);
+  });
+
+  it('câu bị chặn báo lại đúng chữ người soạn gõ (giữ nguyên dấu nối)', () => {
+    expect(articleClaimLevels('Sản phẩm kháng-khuẩn.').block).toEqual(['Sản phẩm kháng-khuẩn.']);
+  });
+
+  it('dấu nối giữa số hoặc đầu/cuối từ không bị đổi nghĩa', () => {
+    expect(articleClaimLevels('Rửa 2-3 lần mỗi ngày, nước ấm - không nóng.')).toEqual({ block: [], warn: [] });
+  });
+
+  it('cụm bỏ dấu: "chua benh dieu tri ho" bị chặn', () => {
+    expect(articleClaimLevels('Mẹo chua benh dieu tri ho').block).toHaveLength(1);
+    expect(articleClaimLevels('Meo chua benh tai nha').block).toHaveLength(1);
+    for (const t of ['Dieu tri ho tai nha', 'San pham khang khuan', 'Cam ket hieu qua', 'Tot nhat thi truong', 'Hang dau viet nam', 'Tuyet doi an toan', 'Khoi han sau 3 ngay']) {
+      expect(articleClaimLevels(t).block).toHaveLength(1);
+    }
+  });
+
+  it('cụm bỏ dấu kết hợp dấu nối: dieu-tri', () => {
+    expect(articleClaimLevels('Meo dieu-tri ho').block).toHaveLength(1);
+  });
+
+  it('chữ không dấu thường gặp KHÔNG bị chặn nhầm: "sữa chua", "chưa", "gặp 2 lần"', () => {
+    for (const t of ['Ăn sữa chua mỗi ngày.', 'An sua chua moi ngay.', 'Bé chưa khỏi ốm, chưa bệnh nặng.', 'Be chua khoi om.', 'Bé gặp 2 lần mỗi tuần.', 'Be gap 2 lan moi tuan.', 'Canh chua cá lóc rất ngon.', 'So một chiếc áo với chiếc kia.', 'So mot chiec ao voi chiec kia.', 'Giảm dầu mỡ trên chảo.', 'Giam dau mo tren chao.', 'Rửa so 1 lần với 2 lần.']) {
+      expect(articleClaimLevels(t).block).toEqual([]);
+    }
+    expect(articleClaimLevels('An sua chua moi ngay.')).toEqual({ block: [], warn: [] });
+  });
+
+  it('chữ có dấu bị khuyết một phần vẫn bị bắt: "điều tri", "dieu trị"', () => {
+    expect(articleClaimLevels('Giúp điều tri ho').block).toHaveLength(1);
+    expect(articleClaimLevels('Giúp dieu trị ho').block).toHaveLength(1);
+  });
+});
+
+describe('người viết, chuyên gia và nguồn tham khảo', () => {
+  const clean = { title: 'Mẹo rửa rau', description: 'Cách rửa rau gọn.', bodyHtml: '<p>Rửa rau dưới vòi nước chảy.</p>' };
+
+  it('tên người viết, tên và chức danh chuyên gia được quét ở mức CHẶN', () => {
+    const r = articleClaimReport({ ...clean, bylineName: 'Chuyên gia chữa bệnh', expertName: 'Tốt nhất Việt Nam', expertTitle: 'Điều trị mụn' });
+    expect(r.block.map((p) => p.field)).toEqual(['byline', 'expert', 'expert']);
+  });
+
+  it('chức danh thường như "Bác sĩ dinh dưỡng" không bị chặn và không đòi xác nhận (chỉ mức CHẶN)', () => {
+    expect(articleClaimReport({ ...clean, bylineName: 'Biên tập Tubu Tree', expertName: 'Nguyễn An', expertTitle: 'Bác sĩ dinh dưỡng' })).toEqual({ block: [], warn: [] });
+  });
+
+  it('nhãn nguồn tham khảo quét ở mức CẢNH BÁO: có chữ y tế thì phải xác nhận, không bị chặn', () => {
+    const r = articleClaimReport({ ...clean, sources: [{ label: 'Hướng dẫn điều trị tiểu đường, Bộ Y tế' }, { label: 'WHO' }] });
+    expect(r.block).toEqual([]);
+    expect(r.warn).toEqual(['điều trị', 'tiểu đường']);
+  });
+
+  it('thứ tự cảnh báo: sau FAQ; nguồn rỗng hoặc vắng thì như cũ', () => {
+    const r = articleClaimReport({ ...clean, bodyHtml: '<p>Rau có vi khuẩn.</p>', sources: [{ label: 'Viện dinh dưỡng' }] });
+    expect(r.warn).toEqual(['vi khuẩn', 'viện']);
+    expect(articleClaimReport({ ...clean, sources: [] })).toEqual({ block: [], warn: [] });
   });
 });
 

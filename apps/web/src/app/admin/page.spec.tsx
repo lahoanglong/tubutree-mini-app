@@ -4720,9 +4720,22 @@ describe('admin/page: Hôm nay, đơn chuyển khoản, người dùng thật (R
     const nav = container.querySelector('nav[aria-label="Mục quản trị"]')!;
     expect(nav.querySelector('a[href="/admin/su-that-xanh"]')).toBeNull();
     expect(nav.querySelector('a[href="/admin/tu-khoa-tim"]')).toBeNull();
-    expect(nav.querySelector('a[href="/admin/cam-nang"]')).toBeNull();
     expect(nav.textContent).not.toContain('Sự thật xanh');
     expect(nav.textContent).not.toContain('Từ khoá tìm kiếm');
+  });
+
+  it('nhân viên nhóm MARKETING có lối vào "Cẩm nang" (API admin/articles mở cho MARKETING để soạn và gửi duyệt); CSKH, KHO, KE_TOAN thì không', async () => {
+    mocks.auth = { user: { role: 'STAFF' }, status: 'authenticated', initialized: true };
+    mocks.access = { role: 'STAFF', staffPermissions: ['MARKETING'] };
+    vi.stubGlobal('fetch', vi.fn(mockFetch({}).fn));
+    let r = await mount();
+    const link = r.container.querySelector<HTMLAnchorElement>('nav[aria-label="Mục quản trị"] a[data-nav-item="guide"]');
+    expect(link?.getAttribute('href')).toBe('/admin/cam-nang');
+    r.unmount();
+    mounted = mounted.filter((m) => m !== r);
+    mocks.access = { role: 'STAFF', staffPermissions: ['CSKH', 'KHO', 'KE_TOAN'] };
+    r = await mount();
+    expect(r.container.querySelector('nav[aria-label="Mục quản trị"] a[href="/admin/cam-nang"]')).toBeNull();
   });
 
   it('quản trị viên có lối vào "Bảng kiểm Giờ G" ngay dưới "Sức khoẻ hệ thống" trong nhóm Cài đặt: liên kết /admin/gio-g, đủ 44px, bấm không đổi tab', async () => {

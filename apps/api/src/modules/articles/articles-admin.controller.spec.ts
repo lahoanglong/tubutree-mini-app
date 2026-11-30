@@ -48,10 +48,17 @@ describe('Phân quyền /admin/articles', () => {
     expect(canEnter(ArticlesAdminController, h, CUSTOMER)).toBe(false);
   });
 
-  it.each(['list', 'create', 'update'])('chủ đề %s: ADMIN và MARKETING', (h) => {
+  it('chủ đề list: ADMIN và MARKETING (form bài cần danh sách để chọn)', () => {
+    expect(canEnter(ArticleTopicsAdminController, 'list', ADMIN)).toBe(true);
+    expect(canEnter(ArticleTopicsAdminController, 'list', MARKETING)).toBe(true);
+    expect(canEnter(ArticleTopicsAdminController, 'list', CSKH)).toBe(false);
+  });
+
+  it.each(['create', 'update'])('chủ đề %s: chỉ ADMIN (trang chủ đề công khai, đoạn mở vào meta); STAFF MARKETING bị 403', (h) => {
     expect(canEnter(ArticleTopicsAdminController, h, ADMIN)).toBe(true);
-    expect(canEnter(ArticleTopicsAdminController, h, MARKETING)).toBe(true);
+    expect(canEnter(ArticleTopicsAdminController, h, MARKETING)).toBe(false);
     expect(canEnter(ArticleTopicsAdminController, h, CSKH)).toBe(false);
+    expect(canEnter(ArticleTopicsAdminController, h, CUSTOMER)).toBe(false);
   });
 
   it('khai các route tĩnh của /articles công khai trước :slug (topics, for-product)', () => {
@@ -106,10 +113,24 @@ describe('DTO bài viết', () => {
     expect(errs(PublishArticleDto, { warnAck: 'vi khuẩn' }).length).toBeGreaterThan(0);
   });
 
+  it('đăng và sửa: expectedUpdatedAt tuỳ chọn, phải là ngày giờ ISO; sửa bài nhận thêm warnAck', () => {
+    expect(errs(PublishArticleDto, { expectedUpdatedAt: '2026-11-30T15:00:00.000Z' })).toHaveLength(0);
+    expect(errs(PublishArticleDto, { expectedUpdatedAt: 'hôm qua' }).length).toBeGreaterThan(0);
+    expect(errs(UpdateArticleDto, { expectedUpdatedAt: '2026-11-30T15:00:00.000Z', warnAck: ['tự nhiên'] })).toHaveLength(0);
+    expect(errs(UpdateArticleDto, { expectedUpdatedAt: 'xx' }).length).toBeGreaterThan(0);
+    expect(errs(UpdateArticleDto, { warnAck: 'tự nhiên' }).length).toBeGreaterThan(0);
+  });
+
   it('kiểm chữ: nhận tiêu đề, mô tả, thân bài, chữ ảnh bìa, FAQ; cho rỗng khi đang gõ dở', () => {
     expect(errs(ArticleClaimsCheckDto, { title: '', description: '', bodyHtml: '' })).toHaveLength(0);
     expect(errs(ArticleClaimsCheckDto, { title: 'a', description: 'b', bodyHtml: '<p>x</p>', coverAlt: null, faq: [{ q: 'q', a: 'a' }] })).toHaveLength(0);
     expect(errs(ArticleClaimsCheckDto, { title: 'a' }).length).toBeGreaterThan(0);
+  });
+
+  it('kiểm chữ: nhận thêm người viết, chuyên gia và nhãn nguồn (chưa cần link)', () => {
+    const ok = { title: 'a', description: 'b', bodyHtml: '<p>x</p>' };
+    expect(errs(ArticleClaimsCheckDto, { ...ok, bylineName: 'Biên tập', expertName: null, expertTitle: 'Bác sĩ', sources: [{ label: 'WHO' }] })).toHaveLength(0);
+    expect(errs(ArticleClaimsCheckDto, { ...ok, sources: [{ label: 'x'.repeat(121) }] }).length).toBeGreaterThan(0);
   });
 });
 
@@ -141,6 +162,12 @@ describe('DTO chủ đề', () => {
     expect(errs(CreateArticleTopicDto, { slug: 'me-va-be', name: 'x'.repeat(81), intro: 'y' }).length).toBeGreaterThan(0);
     expect(errs(CreateArticleTopicDto, { slug: 'me-va-be', name: 'x', intro: 'y'.repeat(601) }).length).toBeGreaterThan(0);
     expect(errs(CreateArticleTopicDto, { name: 'x', intro: 'y' }).length).toBeGreaterThan(0);
+  });
+
+  it('tạo và sửa: warnAck là mảng chuỗi tuỳ chọn', () => {
+    expect(errs(CreateArticleTopicDto, { slug: 'me-va-be', name: 'Mẹ & bé', intro: 'Gợi ý.', warnAck: ['an toàn'] })).toHaveLength(0);
+    expect(errs(UpdateArticleTopicDto, { warnAck: ['an toàn'] })).toHaveLength(0);
+    expect(errs(UpdateArticleTopicDto, { warnAck: 'an toàn' }).length).toBeGreaterThan(0);
   });
 
   it('sửa: mọi trường tuỳ chọn; coverImage null được', () => {

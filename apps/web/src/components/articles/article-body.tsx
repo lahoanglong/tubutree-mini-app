@@ -1,6 +1,9 @@
-import { createElement, type CSSProperties, type ReactNode } from 'react';
+import { createElement, Fragment, type CSSProperties, type ReactNode } from 'react';
 import { parseArticleHtml, type ArticleNode, type ArticleTag } from '@tubutree/shared-types';
+import type { ProductCard as ProductCardData } from '@tubutree/app-core/api/catalog';
+import { splitProductTokens } from '@tubutree/app-core/content/article-product-tokens';
 import { ArticleImage } from './article-image';
+import { ArticleProductSlot } from './article-product-slot';
 
 const type = (v: string, weight?: number): CSSProperties => ({
   fontSize: `var(--type-${v}-size)`,
@@ -74,7 +77,18 @@ function renderNodes(nodes: readonly ArticleNode[], keyPrefix: string): ReactNod
 /**
  * Thân bài Cẩm nang, vẽ ở máy chủ từ HTML đã lưu. HTML được đọc lại qua `parseArticleHtml` (danh sách thẻ và thuộc tính cho phép) rồi dựng bằng React:
  * chữ và thuộc tính đều được React thoát, không dùng dangerouslySetInnerHTML, nên dù dữ liệu trong DB bị sửa tay cũng không chạy được mã.
+ * Đoạn chỉ có `{{product:<slug>}}` thành thẻ sản phẩm lấy từ `products` (theo slug). Slug không có trong `products` (ẩn, ngừng bán, chưa tải được) thì bỏ cả đoạn:
+ * không để lại chữ `{{product:…}}` hay chỗ trống.
  */
-export function ArticleBody({ html }: { html: string }) {
-  return <div data-testid="article-body">{renderNodes(parseArticleHtml(html), 'n')}</div>;
+export function ArticleBody({ html, products }: { html: string; products?: ReadonlyMap<string, ProductCardData> }) {
+  let slot = 0;
+  return (
+    <div data-testid="article-body">
+      {splitProductTokens(parseArticleHtml(html)).map((block, i) => {
+        if (block.kind === 'nodes') return <Fragment key={i}>{renderNodes(block.nodes, `n${i}.`)}</Fragment>;
+        const product = products?.get(block.slug);
+        return product ? <ArticleProductSlot key={i} product={product} position={++slot} /> : null;
+      })}
+    </div>
+  );
 }
