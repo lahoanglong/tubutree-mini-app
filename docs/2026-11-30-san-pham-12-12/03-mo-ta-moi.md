@@ -457,6 +457,17 @@ Mô tả bên dưới câu mở: chép phần "Dùng để", "Cách dùng" của
 
 ---
 
+### Kết quả đăng đợt 4 (tối 30/11, chủ duyệt)
+
+- Mô tả các món ở mục 21–25 đã lên web từ lúc đăng đợt A và B (tệp 07 mục 3). Kiểm lại 30/11: 18 món đang hiện trên web đều có câu mở và mô tả mới, không còn chỗ [kiểm]. Yến Anbinest và combo 3 hộp Choco-oke đang ẩn nên không kiểm qua API công khai.
+- Chủ chọn "Lưu cả 2 món" cho 2 món cuối cùng còn mô tả cũ:
+  - Nước hỗ trợ xả & làm bóng Fuwa3e 500ml: thông tin lấy từ trang Shopee của gian Fuwa3e (nước trợ xả cho máy rửa chén; thành phần nước, acid chanh, cồn sinh học từ ngô, chất tạo bọt từ dầu dừa; hạn 24 tháng, mở nắp dùng trong 6 tháng). Bỏ các chữ Shopee ghi mà web không được ghi: "hữu cơ", "diệt khuẩn", "an toàn cho mẹ bầu và trẻ nhỏ", "không cồn" (trái với thành phần có cồn từ ngô). Trang Shopee ghi "hương cam" nhưng ô thông số ghi "Lemon"; web ghi hương cam.
+  - Xịt thơm hương Xuân Fuwa3e 300ml: không có trên Shopee, web 0 ảnh, nên chỉ viết theo tên và cách xịt chung. Chủ gửi ảnh và chữ bao bì thì viết thêm.
+- Không đụng giá, ảnh, video, danh mục, tên món.
+- Kiểm sau khi lưu: 2/2 khớp trên API; đợt 1, 2, 3 vẫn nguyên. Cả 135 món đang hiện trên web đều có câu mở và mô tả mới.
+
+---
+
 ## Cách đăng sau khi chủ duyệt
 
 1. Chủ trả lời "duyệt đợt 1" (hoặc sửa từng món).
