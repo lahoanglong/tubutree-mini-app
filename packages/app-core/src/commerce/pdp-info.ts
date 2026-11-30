@@ -1,8 +1,6 @@
 import type { ProductStoryConfig } from '@tubutree/shared-types';
 import type { PurchasedItem } from '../api/orders';
 
-export { subscribePct } from './subscribe-pct';
-
 /**
  * Thứ tự khối trang sản phẩm (Mini App và web cùng thứ tự; web máy tính đặt phần sau nút mua ở hàng dưới nhưng giữ đúng thứ tự này trong HTML).
  * Mỗi khối có `data-pdp-block` bằng khoá ở đây; Playwright đọc thứ tự xuất hiện và so với danh sách. Khối không có dữ liệu thì không vẽ.
@@ -36,6 +34,16 @@ export function pdpAddOnSource(has: { bundles: boolean; fbt: boolean; bought: bo
   if (has.fbt) return 'fbt';
   if (has.bought) return 'bought';
   return null;
+}
+
+/**
+ * Phần trăm Đặt định kỳ để in lên màn: đọc `config.subscribeDiscountPct` (phân số, 0.12 = 12%). Thiếu, sai kiểu, 0 hay từ 100% trở lên thì null và
+ * màn không nêu số (không tự đặt sàn hay trần: số trên màn phải đúng số máy chủ tính).
+ */
+export function subscribePct(fraction: number | null | undefined): number | null {
+  if (typeof fraction !== 'number' || !Number.isFinite(fraction) || fraction <= 0 || fraction >= 1) return null;
+  const pct = Math.round(fraction * 100);
+  return pct > 0 ? pct : null;
 }
 
 /**
