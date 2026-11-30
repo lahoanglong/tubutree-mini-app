@@ -564,11 +564,11 @@ describe('/san-pham/[slug] — SEO (BUYERWEB-16)', () => {
     api.product = { ...PRODUCT, images: Array.from({ length: 6 }, (_, i) => `https://cdn/${i}.jpg`), shortDesc: '<b>Sạch</b> dịu nhẹ' };
     const m = await generateMetadata({ params: Promise.resolve({ slug: 'dau-goi-bo-ket' }) });
     expect(m.alternates?.canonical).toBe('/san-pham/dau-goi-bo-ket');
-    expect(m.description).toBe('Sạch dịu nhẹ');
+    expect(m.description).toBe('Sạch dịu nhẹ. Hàng chính hãng tại Tubu Tree, giao nhanh toàn quốc.');
     const og = m.openGraph as { images: string[]; url: string; siteName: string };
     expect(og.images).toHaveLength(4);
     expect(og.images[0]).toBe('https://cdn/a.jpg');
-    expect(m.title).toBe('Dầu gội bồ kết — Xanh Việt');
+    expect(m.title).toBe('Dầu gội bồ kết — Xanh Việt chính hãng');
     expect(og.url).toBe('/san-pham/dau-goi-bo-ket');
     expect(og.siteName).toBe('Tubu Tree');
     expect((m.twitter as { card: string }).card).toBe('summary_large_image');
@@ -585,9 +585,9 @@ describe('/san-pham/[slug] — SEO (BUYERWEB-16)', () => {
   it('nhãn Tubu Tree không lặp trong <title>; thiếu mô tả thì dựng từ tên + nhãn (luôn có meta description)', async () => {
     api.product = { ...PRODUCT, brand: 'Tubu Tree', name: 'Xịt tràm cho bé Pineboo 150ml', shortDesc: '', description: '' };
     const m = await generateMetadata({ params: Promise.resolve({ slug: 'x' }) });
-    expect(m.title).toBe('Xịt tràm cho bé Pineboo 150ml');
-    expect((m.openGraph as { title: string }).title).toBe('Xịt tràm cho bé Pineboo 150ml — Tubu Tree');
-    expect(m.description).toBe('Xịt tràm cho bé Pineboo 150ml — sản phẩm thiên nhiên tại Tubu Tree.');
+    expect(m.title).toBe('Xịt tràm cho bé Pineboo 150ml chính hãng');
+    expect((m.openGraph as { title: string }).title).toBe('Xịt tràm cho bé Pineboo 150ml chính hãng — Tubu Tree');
+    expect(m.description).toBe('Xịt tràm cho bé Pineboo 150ml — sản phẩm thiên nhiên. Hàng chính hãng tại Tubu Tree, giao nhanh toàn quốc.');
   });
 
   it('có BreadcrumbList JSON-LD khớp vệt breadcrumb hiển thị (Trang chủ › nhãn › sản phẩm), URL tuyệt đối', async () => {

@@ -347,7 +347,7 @@ describe('BrowsePage — SEO', () => {
 
   it('?category=<id có thật> đứng một mình: tiêu đề là tên danh mục, canonical riêng, cho lập chỉ mục', async () => {
     const m = await generateMetadata({ searchParams: sp({ category: 'c-goi' }) });
-    expect(m.title).toBe('Dầu gội');
+    expect(m.title).toBe('Dầu gội: sản phẩm thiên nhiên chính hãng');
     expect(m.alternates).toEqual({ canonical: '/san-pham?category=c-goi' });
     expect(m.robots).toBeUndefined();
     const tracked = await generateMetadata({ searchParams: sp({ category: 'c-goi', utm_source: 'zalo' }) });

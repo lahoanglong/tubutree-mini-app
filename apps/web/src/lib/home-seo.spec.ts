@@ -61,11 +61,16 @@ describe('browseMetadata', () => {
     expect(m.alternates).toBeUndefined();
   });
 
-  it('danh mục có thật: tiêu đề là tên danh mục, mô tả ≤ 160, canonical /san-pham?category=<id>, cho lập chỉ mục', () => {
+  it('danh mục có thật: tiêu đề là tên danh mục + "chính hãng", mô tả 120–160 không gán "mỹ phẩm" cho mọi danh mục, canonical /san-pham?category=<id>, cho lập chỉ mục', () => {
     const m = browseMetadata({ category: { id: 'c1', name: 'Chăm sóc da' } }, true);
-    expect(m.title).toBe('Chăm sóc da');
-    expect(m.description).toContain('Chăm sóc da');
+    expect(m.title).toBe('Chăm sóc da: sản phẩm thiên nhiên chính hãng');
+    expect(m.description).toContain('Chăm sóc da chính hãng');
     expect((m.description as string).length).toBeLessThanOrEqual(160);
+    expect((m.description as string).length).toBeGreaterThanOrEqual(120);
+    expect(browseMetadata({ category: { id: 'c2', name: 'Cà phê & Đồ uống' } }, true).description).not.toContain('mỹ phẩm');
+    expect(browseMetadata({ category: { id: 'c3', name: 'Thực phẩm & Đồ uống hữu cơ' } }, true).title).toBe('Thực phẩm & Đồ uống hữu cơ chính hãng');
+    const long = 'Đồ dùng nhà bếp thân thiện môi trường cho cả nhà';
+    expect(browseMetadata({ category: { id: 'c4', name: long } }, true).title).toBe(long);
     expect(m.alternates).toEqual({ canonical: '/san-pham?category=c1' });
     expect(m.robots).toBeUndefined();
   });

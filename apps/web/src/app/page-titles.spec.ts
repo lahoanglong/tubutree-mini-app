@@ -171,6 +171,10 @@ describe('tiêu đề trang khách', () => {
     expect(renderTitle([rootMetadata, { title: { default: 'Tài khoản', template: '%s — Tubu Tree' } }, { title: 'Sửa hồ sơ' }, null])).toBe('Sửa hồ sơ — Tubu Tree');
   });
 
+  it('trang con công khai của /vuon-xanh (Chọn Chuẩn Xanh, không layout riêng) giữ hậu tố "— Tubu Tree" (PROD 30/11 hiện "Chọn Chuẩn Xanh" trần)', () => {
+    expect(renderTitle([rootMetadata, game, null, { title: 'Chọn Chuẩn Xanh' }])).toBe('Chọn Chuẩn Xanh — Tubu Tree');
+  });
+
   it('layout gốc: template "%s — Tubu Tree", tiêu đề mặc định và mô tả đủ dài', () => {
     expect(rootMetadata.title).toEqual({ default: 'Tubu Tree — Sống xanh An Lành', template: '%s — Tubu Tree' });
     expect((rootMetadata.description as string).length).toBeGreaterThan(100);
