@@ -3,7 +3,7 @@
 // Nguồn: apps/miniapp/src/components/ui/sort-bar.tsx
 import { Fragment, useEffect, useId, useRef } from 'react';
 import { SlidersHorizontal } from 'lucide-react';
-import { tabKeyTarget } from '@tubutree/app-core/commerce/flash-slots';
+import { tabKeyTarget } from '@tubutree/app-core/tab-keys';
 import { fillCopy } from '@tubutree/app-core/shop-copy';
 import { SR_ONLY } from './sr-only';
 import { useScrollHints } from './use-scroll-hints';

@@ -32,22 +32,25 @@ export function applyLabel(p: { settled: boolean; data?: CatalogPage; isError: b
  * có số kết quả. Nháp khởi tạo ngay trong lượt render mở sheet (không lộ một khung hình nháp cũ) và giữ nguyên khi đóng.
  * `onApply` được gọi đúng một lần cho mỗi nháp (bấm đúp không gửi hai lần). `refillOn`: cờ `catalog.refill_first_enabled`, tắt thì không
  * mời "Có bản Refill" (link đang mang sẵn bộ lọc đó vẫn hiện để bỏ chọn).
+ * Phần thân (nháp, hook đếm kết quả) chỉ dựng từ lần mở đầu rồi giữ luôn. Trang danh sách đặt sẵn sheet từ lúc dựng trang, nên chạm "Lọc" lần đầu
+ * mở ngay trong cùng lượt vẽ (không chờ lượt nạp lazy); khách không mở thì hook đếm không chạy ở mỗi lượt vẽ danh sách.
  */
-export function FilterSheet({
-  open,
-  onClose,
-  state,
-  brands,
-  onApply,
-  refillOn = false,
-}: {
+export function FilterSheet(props: FilterSheetProps) {
+  const [opened, setOpened] = useState(props.open);
+  if (props.open && !opened) setOpened(true);
+  return opened ? <FilterSheetBody {...props} /> : null;
+}
+
+interface FilterSheetProps {
   open: boolean;
   onClose: () => void;
   state: SearchState;
   brands: { brand: string; count: number }[];
   onApply: (draft: FilterDraft) => void;
   refillOn?: boolean;
-}) {
+}
+
+function FilterSheetBody({ open, onClose, state, brands, onApply, refillOn = false }: FilterSheetProps) {
   const [draft, setDraft] = useState<FilterDraft>(() => draftFromState(state));
   const appliedDraft = useRef<FilterDraft | null>(null);
   const [wasOpen, setWasOpen] = useState(open);

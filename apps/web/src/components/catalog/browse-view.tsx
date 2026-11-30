@@ -28,7 +28,7 @@ import { foldVietnamese } from '@/lib/vn-fold';
 import { ui } from '@/lib/guest-ui';
 import { usePublicConfig } from '@/lib/use-public-config';
 import { refillFirstOn } from '@tubutree/app-core/refill/refill-api';
-import { subscribePct } from '@tubutree/app-core/commerce/pdp-info';
+import { subscribePct } from '@tubutree/app-core/commerce/subscribe-pct';
 import { clearRecentSearches, pushRecentSearch, readRecentSearches, RECENT_SEARCHES_CHANGED_EVENT } from '@/lib/recent-searches';
 import {
   BROWSE_PATH, CLEAR_SEARCH_PATCH, EMPTY_SEARCH_STATE, PAGE_LIMIT, activeFilterChips, activeFilterCount, browseHref, isBrowseHub, isBrowseRoot,
