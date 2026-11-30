@@ -86,6 +86,14 @@ Trên blog (mọi thay đổi đều khôi phục được, vì xoá chỉ vào 
   - 1 ảnh tự chụp;
   - link tới trang chiến dịch và 2 sản phẩm;
   - phần câu hỏi thường gặp.
+- Đã đăng 30/11: 5 bài mới cho món mùa Tết. Link mua mang `utm_campaign=tet-2027` để đếm riêng đơn mùa Tết. Các bài có link qua lại với nhau.
+  - [Cách lau bàn thờ ngày Tết](https://blog.tubutree.com/2026/11/30/cach-lau-ban-tho-ngay-tet/): Nước lau bàn thờ, Lau đa năng.
+  - [Dọn nhà đón Tết theo 4 tuần](https://blog.tubutree.com/2026/11/30/don-nha-don-tet-lich-don-tung-phong/): lau sàn, lau đa năng, combo nhà tắm, combo rửa chén, lau bàn thờ.
+  - [Giặt chăn màn cuối năm](https://blog.tubutree.com/2026/11/30/giat-chan-man-cuoi-nam/): nước giặt 3,5L, refill 10L.
+  - [Quà Tết cho bố mẹ](https://blog.tubutree.com/2026/11/30/qua-tet-cho-bo-me/): sữa hạt và trà BH.Nong, bánh hộp thiếc, Sokfarm, Hector, bao lì xì. Bài không nêu công dụng sức khỏe, chỉ nêu điều ghi trên trang sản phẩm.
+  - [Quà Tết cà phê](https://blog.tubutree.com/2026/11/30/qua-tet-ca-phe/): cà phê muối, trứng, sầu riêng.
+
+  Còn thiếu: ảnh tự chụp cho 5 bài, và xin Google quét 5 bài trong Search Console. Bài "ngâm rau củ ngày Tết" chưa viết, vì blog đã có 3 bài tự viết về ngâm rửa thực phẩm.
 - Làm mới bài top "nước rửa chén an toàn cho da tay": thêm ảnh thật, cập nhật năm, thêm bảng so sánh có link mua.
 - Đã xong 30/11: cụm 29 bài "rửa chén cho máy" được gộp thành 3 bài viết mới:
   - [cách chọn](https://blog.tubutree.com/2021/06/22/nuoc-rua-chen-dung-cho-may-rua-chen/);
