@@ -2,9 +2,8 @@ import type { Page } from '@playwright/test';
 import { test, expect, E2E_TOKENS, makeUser } from './support/mock-api';
 import { PURCHASED_PAGE } from './support/buy-flow-mocks';
 import { mockDiscovery, mockHomeEngagement } from './support/discovery-mocks';
-import { expectChipHitArea44 } from './support/hit-area';
-import { BRAND_BAR } from './support/home-brands';
 import { hubTab, mockRewardsCatalog } from './support/offers-mocks';
+import { probeTapTargets } from './support/touch-probe';
 
 /**
  * Zalo Mini App E2E — gói H sau review: không nhảy bố cục ở Trang chủ, chấm đỏ Ưu đãi nhớ đã xem, vùng chạm chip.
@@ -190,15 +189,12 @@ test.describe('Trang chủ — chấm đỏ Ưu đãi', () => {
 });
 
 test.describe('Trang chủ — vùng chạm 44px', () => {
-  test('chip Thương hiệu dưới Danh mục có vùng chạm 44px quanh tâm (chip nhìn cao 36px)', async ({ page, api }) => {
+  test('dòng Đổi rác lấy quà và hàng 4 ô lối tắt có vùng chạm thật ≥ 44×44px', async ({ page, api }) => {
     await page.setViewportSize({ width: 375, height: 812 });
     mockDiscovery(api, { returning: true });
     await page.goto('/');
-    const chips = page.getByRole('region', { name: BRAND_BAR, exact: true });
-    await expect(chips).toBeAttached({ timeout: 15_000 });
-    const chip = chips.getByRole('button').first();
-    await chip.scrollIntoViewIfNeeded();
-    await expectChipHitArea44(chip);
+    await expect(page.getByTestId('home-recycle-row')).toBeVisible({ timeout: 15_000 });
+    expect(await probeTapTargets(page, { scope: '[data-testid="shortcut-grid"]' })).toEqual([]);
   });
 });
 
@@ -210,7 +206,8 @@ test.describe('Đổi rác tạm dừng nhưng còn yêu cầu đang mở', () =
     api.get('/waste/me/open-count', { count: 2 });
     mockRewardsCatalog(api);
     await page.goto('/');
-    await expect(page.getByRole('button', { name: /Yêu cầu của tôi/ }).first()).toBeVisible({ timeout: 15_000 });
+    // Dòng Đổi rác phía trên lưới lối tắt đổi sang theo dõi yêu cầu đang mở.
+    await expect(page.getByTestId('home-recycle-row')).toContainText('Yêu cầu của tôi', { timeout: 15_000 });
     // Lối vào Đổi rác của Ưu đãi nằm ở tab Đổi quà.
     await page.goto('/offers?tab=rewards');
     await expect(page.getByText('Yêu cầu của tôi', { exact: true }).first()).toBeVisible({ timeout: 15_000 });
@@ -227,13 +224,15 @@ test.describe('Đổi rác tạm dừng nhưng còn yêu cầu đang mở', () =
     await page.goto('/');
     await openCount;
     await expect(page.getByTestId('shortcut-grid')).toBeVisible({ timeout: 15_000 });
-    // Ô Đổi rác giữ nhãn thường (không đổi sang "Yêu cầu"). Hộp "Thêm lối tắt" chỉ gồm lối tắt chưa lên lưới (không lặp Giờ vàng, không có Đơn hàng):
-    // ở đó cũng không được có lối vào Yêu cầu.
-    await expect(page.getByTestId('shortcut-grid').locator('[data-pillar="recycle"] [data-shortcut-label]')).toHaveText('Đổi rác');
+    // Dòng Đổi rác giữ tiêu đề thường (không đổi sang "Yêu cầu của tôi"). Hộp "Thêm lối tắt" chỉ gồm lối vào chưa lên hàng (không lặp Giờ vàng, không có Đơn hàng,
+    // Đổi rác không bao giờ nằm trong hộp): ở đó cũng không được có lối vào Yêu cầu.
+    const recycleRow = page.getByTestId('home-recycle-row');
+    await expect(recycleRow.locator('.tubu-recycle-row-title')).toHaveText('Đổi rác lấy quà');
+    await expect(recycleRow).toHaveAttribute('data-pillar', 'recycle');
     await page.getByRole('button', { name: 'Thêm lối tắt' }).click();
     const dialog = page.getByRole('dialog', { name: 'Thêm lối tắt' });
     await expect(dialog.getByRole('button', { name: /Kiếm tiền/ })).toBeVisible();
-    await expect(dialog.getByText(/Đơn hàng|Giờ vàng/)).toHaveCount(0);
+    await expect(dialog.getByText(/Đơn hàng|Giờ vàng|Đổi rác/)).toHaveCount(0);
     await expect(page.getByText(/Yêu cầu của tôi/)).toHaveCount(0);
     await expect(page.getByRole('button', { name: /Yêu cầu của tôi/ })).toHaveCount(0);
   });

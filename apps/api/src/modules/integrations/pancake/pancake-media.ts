@@ -1,3 +1,4 @@
+import { youtubeVideoId } from '@tubutree/shared-types';
 import { payloadTextList } from './pancake-payload';
 
 /** Số video tối đa lưu cho một sản phẩm: PDP chỉ cần vài clip, và chặn payload Pancake bất thường làm phình hàng. */
@@ -38,6 +39,17 @@ export function pancakeVideos(variations: ReadonlyArray<{ videos?: unknown }>): 
     }
   }
   return { videos: [...out], reported };
+}
+
+/**
+ * Video sẽ lưu sau một lượt đồng bộ có báo `videos`: video Pancake trước, rồi video YouTube admin đã nhập trên Tubu Tree (tubu-w68-03).
+ * Giả định: Pancake chỉ gửi tệp video, không gửi link YouTube. Vì vậy link YouTube Pancake gửi bị bỏ, và mọi link YouTube trong `stored` là của admin,
+ * đồng bộ không gỡ. Trần `PANCAKE_VIDEOS_MAX` chỉ áp cho phần Pancake: phần YouTube có trần riêng ở trang quản trị (`PRODUCT_YOUTUBE_MAX`), cắt chung thì
+ * lượt đồng bộ sau âm thầm xoá link admin vừa lưu.
+ */
+export function mergeAdminVideos(pancake: readonly string[], stored: readonly string[]): string[] {
+  const files = [...new Set(pancake.filter((v) => !youtubeVideoId(v)))].slice(0, PANCAKE_VIDEOS_MAX);
+  return [...new Set([...files, ...stored.filter((v) => youtubeVideoId(v) !== null)])];
 }
 
 /** Ảnh Pancake của sản phẩm theo thứ tự ưu tiên: ảnh sản phẩm, ảnh đại diện, rồi ảnh từng biến thể; bỏ trùng. */

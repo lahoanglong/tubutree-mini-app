@@ -2,10 +2,10 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
-import { Ellipsis } from 'lucide-react';
+import { ChevronRight, Ellipsis, Recycle } from 'lucide-react';
 import type { PublicConfig } from '@tubutree/app-core/api/config';
 import { homeCopy } from '@tubutree/app-core/home-copy';
-import { homeShortcutGrid, SHORTCUT_TINT_VARS, type HomeGridCell, type HomeShortcutSpec } from '@tubutree/app-core/home-layout';
+import { homeRecycleRow, homeShortcutGrid, SHORTCUT_TINT_VARS, type HomeGridCell, type HomeShortcutSpec } from '@tubutree/app-core/home-layout';
 import { useRouter } from 'next/navigation';
 import { smartPush } from '@/lib/root-link-guard';
 import { isWebRouteReady } from '@/lib/route-map';
@@ -25,9 +25,9 @@ const shortcutReady = (s: HomeShortcutSpec) => {
 };
 
 /**
- * Lối tắt Trang chủ web (W47, bản web của `shortcut-grid.tsx` ở Mini App): MỘT lưới biểu tượng 4 cột × 2 hàng (`homeShortcutGrid`), cùng cấu trúc ở điện
- * thoại lẫn máy tính, dựng tĩnh ngay từ khung hình đầu nên CLS = 0. Sáu lối vào hệ sinh thái giữ `data-pillar` của W171; ô cuối "Thêm" mở sheet các lối
- * tắt chưa lên lưới. Ô Vườn Xanh mang chấm "có việc hôm nay" như Mini App (chỉ vẽ sau khi tải nhiệm vụ của khách đã đăng nhập, HTML máy chủ không đổi).
+ * Lối tắt Trang chủ web (tubu-w68-03, bản web của `shortcut-grid.tsx` ở Mini App): dòng nhắc "Đổi rác lấy quà" (`homeRecycleRow`) rồi MỘT hàng 4 ô
+ * (`homeShortcutGrid`), cùng cấu trúc ở điện thoại lẫn máy tính, dựng tĩnh ngay từ khung hình đầu nên CLS = 0. Lối vào hệ sinh thái giữ `data-pillar`
+ * của W171; ô cuối "Thêm" mở sheet các lối vào chưa lên lưới. Ô Vườn Xanh mang chấm "có việc hôm nay" như Mini App (chỉ vẽ sau khi tải nhiệm vụ của khách đã đăng nhập, HTML máy chủ không đổi).
  */
 export function ShortcutGrid({ initialConfig, flashLive }: { initialConfig?: PublicConfig; /** `false` = đã biết không có suất Giờ vàng nào có món: bỏ ô Giờ vàng. `undefined` = chưa biết (giữ). */ flashLive?: boolean } = {}) {
   const router = useRouter();
@@ -40,6 +40,8 @@ export function ShortcutGrid({ initialConfig, flashLive }: { initialConfig?: Pub
   // Cùng khoá truy vấn với thanh đáy nên không thêm lệnh gọi.
   const gardenDot = useEngagementDots(true, 0).garden;
 
+  const recycle = homeRecycleRow({ wastePausedWithOpenRequests: wastePaused && recycleOpenRequests });
+  const recycleTint = SHORTCUT_TINT_VARS.sage;
   const { cells, more } = homeShortcutGrid({
     wastePausedWithOpenRequests: wastePaused && recycleOpenRequests,
     // Chưa có cấu hình thật thì không hứa con số tiết kiệm của đơn định kỳ.
@@ -72,6 +74,18 @@ export function ShortcutGrid({ initialConfig, flashLive }: { initialConfig?: Pub
 
   return (
     <section aria-label={homeCopy.shortcuts.title} data-testid="shortcut-grid">
+      <Link href={recycle.webHref} data-testid="home-recycle-row" data-pillar="recycle" aria-label={`${recycle.title}. ${recycle.line}`} className="tubu-recycle-row tubu-press">
+        <span aria-hidden="true" className="tubu-recycle-row-icon" style={{ background: recycleTint.bg, color: recycleTint.fg }}>
+          <Icon icon={Recycle} size="md" tone="current" />
+        </span>
+        <span className="tubu-recycle-row-text">
+          <span className="tubu-recycle-row-title">{recycle.title}</span>
+          <span className="tubu-recycle-row-line">{recycle.line}</span>
+        </span>
+        <span aria-hidden="true" className="tubu-recycle-row-chev">
+          <Icon icon={ChevronRight} size="sm" tone="current" />
+        </span>
+      </Link>
       <div className="tubu-shortcut-grid">
         {cells.map((c) => {
           const href = c.kind === 'pillar' ? c.webHref : SHORTCUT_ROUTES[c.id];
@@ -113,9 +127,10 @@ export function ShortcutGrid({ initialConfig, flashLive }: { initialConfig?: Pub
         open={allOpen}
         onClose={() => setAllOpen(false)}
         items={more}
-        onSelect={(s) => {
+        onSelect={(c) => {
           setAllOpen(false);
-          openShortcut(s.id);
+          if (c.kind === 'pillar') smartPush(router, c.webHref);
+          else openShortcut(c.id);
         }}
       />
       <EarnSheet open={earnOpen} onClose={() => setEarnOpen(false)} />

@@ -350,3 +350,39 @@ describe('ProductEditDrawer: toast', () => {
     expect(toastRegion().querySelectorAll('[data-admin-toast]')).toHaveLength(0);
   });
 });
+
+describe('ProductEditDrawer: video YouTube', () => {
+  const yt = () => document.querySelector('[data-testid="product-youtube-videos"]') as HTMLTextAreaElement;
+
+  it('hiện link đã lưu mỗi dòng một link; sửa rồi Lưu chỉ gửi danh sách link (bỏ dòng trống)', async () => {
+    const { m } = mount({ server: product({ youtubeVideos: ['https://www.youtube.com/watch?v=aaaaaaaaaaa'] }) });
+    await flush(6);
+    expect(yt().value).toBe('https://www.youtube.com/watch?v=aaaaaaaaaaa');
+    typeInto(yt(), 'https://www.youtube.com/watch?v=aaaaaaaaaaa\n\n https://youtu.be/bbbbbbbbbbb ');
+    click(saveBtn());
+    await flush(6);
+    expect(patches(m)).toEqual([{ youtubeVideos: ['https://www.youtube.com/watch?v=aaaaaaaaaaa', 'https://youtu.be/bbbbbbbbbbb'] }]);
+  });
+
+  it('không đụng ô video thì Lưu không gửi youtubeVideos; API cũ không trả trường này vẫn mở được', async () => {
+    const { m } = mount({ server: product() });
+    await flush(6);
+    expect(yt().value).toBe('');
+    typeInto(textarea(), 'Mô tả mới');
+    click(saveBtn());
+    await flush(6);
+    expect(patches(m)).toEqual([{ description: 'Mô tả mới' }]);
+  });
+
+  it('hàng đối tác không có ô video; còn video Pancake thì nói rõ sửa bên Pancake', async () => {
+    mount({ server: product({ partnerOwned: true }) });
+    await flush(6);
+    expect(yt()).toBeNull();
+    mounted.forEach((r) => r.unmount());
+    mounted = [];
+    document.body.innerHTML = '';
+    mount({ server: product({ fileVideoCount: 2 }) });
+    await flush(6);
+    expect(document.body.textContent).toContain('còn 2 video từ Pancake');
+  });
+});

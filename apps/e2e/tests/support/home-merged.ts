@@ -12,9 +12,9 @@ const pageOf = <T>(data: T[], limit: number) => ({ data, meta: { page: 1, limit,
 
 export const MERGED_FOR_YOU = 'Gợi ý từ request gộp';
 export const MERGED_PURCHASED = 'Mua lại từ request gộp';
-/** Nhãn nhiều sản phẩm nhất: chip đầu của thanh Thương hiệu dưới Danh mục. */
+/** Nhãn nhiều sản phẩm nhất trong danh sách thương hiệu của khối gộp. */
 export const MERGED_BRAND = 'Tubu';
-/** Nhiều nhãn thật như PROD: thanh chip Thương hiệu dưới Danh mục chỉ hiện khi có ít nhất hai nhãn khác "Tubu Tree" (W47). */
+/** Nhiều nhãn thật như PROD: lưới Thương hiệu của hub Danh mục chỉ hiện khi có ít nhất hai nhãn khác "Tubu Tree" (W47). */
 const MERGED_BRANDS = [
   { brand: MERGED_BRAND, count: 12 },
   { brand: 'Fuwa3e', count: 9 },
@@ -63,7 +63,7 @@ export const MERGED_LONE_ENDPOINTS = [
 export function mockMergedHome(api: MockApi): void {
   api.get('/home', HOME_PUBLIC);
   api.get('/home/me', HOME_ME);
-  // Web không lấy thương hiệu từ /home: thanh chip Thương hiệu hỏi /brands ở trình duyệt khi HTML đầu chưa có. Mini lấy từ khối gộp, không gọi.
+  // Thương hiệu chỉ phục vụ hub Danh mục và bộ lọc (Trang chủ không còn thanh chip): Trang chủ Mini không được gọi /brands.
   api.get('/brands', MERGED_BRANDS);
 }
 

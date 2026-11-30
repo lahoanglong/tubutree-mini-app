@@ -1,8 +1,15 @@
+import { youtubeVideoId } from '../video-url';
+
 /**
  * Thư viện media của trang chi tiết (Mini App và web dùng chung): ảnh trước, video sau. Video chỉ là một ô trong dải cuộn, cùng khung
  * vuông với ảnh nên không làm trang nhảy; trình phát chỉ tải khi khách bấm (xem `PdpVideoSlide` của từng nền tảng).
+ * `youtube` là video YouTube (chủ nhập link trong admin): chỉ web nhúng; Mini App bỏ qua vì logo YouTube trong khung nhúng dẫn ra ngoài Zalo,
+ * trái mục 4.1 chính sách kiểm duyệt Mini App.
  */
-export type PdpMediaItem = { kind: 'image'; src: string } | { kind: 'video'; src: string; poster: string | null };
+export type PdpMediaItem =
+  | { kind: 'image'; src: string }
+  | { kind: 'video'; src: string; poster: string | null }
+  | { kind: 'youtube'; id: string; src: string; poster: string | null };
 
 /** Khớp trần của API (`PANCAKE_VIDEOS_MAX`): dữ liệu cũ hay đối tác nhập tay không làm dải dài vô hạn. */
 export const PDP_VIDEOS_MAX = 6;
@@ -17,16 +24,43 @@ export function pdpVideoUrls(videos: readonly unknown[] | null | undefined): str
   const out = new Set<string>();
   for (const v of Array.isArray(videos) ? videos : []) {
     const url = typeof v === 'string' ? v.trim() : '';
-    if (HTTP_URL.test(url)) out.add(url.replace(/^http:/i, 'https:'));
+    // Link YouTube là trang web, không phải tệp video: thẻ <video> không phát được (xem `pdpYoutubeIds`).
+    if (HTTP_URL.test(url) && !youtubeVideoId(url)) out.add(url.replace(/^http:/i, 'https:'));
     if (out.size >= PDP_VIDEOS_MAX) break;
   }
   return [...out];
 }
 
-/** Ảnh trước rồi video; poster của video là ảnh đầu (không có ảnh thì không poster, ô vẫn có nút phát). */
-export function pdpMedia(images: readonly string[], videos: readonly unknown[] | null | undefined): PdpMediaItem[] {
+/** Mã các video YouTube trong danh sách video, theo thứ tự, bỏ trùng mã, chung trần `PDP_VIDEOS_MAX`. */
+export function pdpYoutubeIds(videos: readonly unknown[] | null | undefined): string[] {
+  const out = new Set<string>();
+  for (const v of Array.isArray(videos) ? videos : []) {
+    const id = typeof v === 'string' ? youtubeVideoId(v) : null;
+    if (id) out.add(id);
+    if (out.size >= PDP_VIDEOS_MAX) break;
+  }
+  return [...out];
+}
+
+/** Sản phẩm có video xem được trên nền này không (Mini App không tính YouTube). */
+export function pdpHasVideo(videos: readonly unknown[] | null | undefined, opts: { youtube: boolean }): boolean {
+  return pdpVideoUrls(videos).length > 0 || (opts.youtube && pdpYoutubeIds(videos).length > 0);
+}
+
+/**
+ * Ảnh trước rồi video; poster của video là ảnh đầu (không có ảnh thì không poster, ô vẫn có nút phát). YouTube (chỉ khi `youtube`: web) đứng
+ * trước tệp video vì đó là video chủ chọn trong admin; tệp video đồng bộ từ Pancake theo sau. Tổng số ô video không quá `PDP_VIDEOS_MAX`.
+ */
+export function pdpMedia(images: readonly string[], videos: readonly unknown[] | null | undefined, opts: { youtube?: boolean } = {}): PdpMediaItem[] {
   const poster = images[0] ?? null;
-  return [...images.map((src): PdpMediaItem => ({ kind: 'image', src })), ...pdpVideoUrls(videos).map((src): PdpMediaItem => ({ kind: 'video', src, poster }))];
+  const yt = opts.youtube ? pdpYoutubeIds(videos).map((id): PdpMediaItem => ({ kind: 'youtube', id, src: `youtube:${id}`, poster })) : [];
+  const files = pdpVideoUrls(videos).map((src): PdpMediaItem => ({ kind: 'video', src, poster }));
+  return [...images.map((src): PdpMediaItem => ({ kind: 'image', src })), ...[...yt, ...files].slice(0, PDP_VIDEOS_MAX)];
+}
+
+/** Vị trí ô video đầu tiên (YouTube hay tệp), -1 khi không có: nhãn "Video" trên ảnh đầu nhảy tới đó. */
+export function pdpFirstVideoIndex(media: readonly PdpMediaItem[]): number {
+  return media.findIndex((m) => m.kind !== 'image');
 }
 
 /** Vị trí ô ảnh của biến thể trong thư viện, -1 nếu biến thể không có ảnh riêng hoặc ảnh đó không nằm trong thư viện. */

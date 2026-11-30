@@ -45,58 +45,54 @@ beforeEach(() => {
   mocks.gardenDot = false;
 });
 
-describe('ShortcutGrid Mini App: MỘT lưới biểu tượng 4 cột × 2 hàng (W47)', () => {
-  it('8 ô: sáu lối vào hệ sinh thái, Mã giảm giá, rồi "Thêm"; không còn thẻ chính, ô phụ hay viên lối tắt', () => {
+const recycleRow = () => screen.getByTestId('home-recycle-row');
+
+describe('ShortcutGrid Mini App: hàng "Đổi rác lấy quà" + MỘT hàng 4 ô (12/12)', () => {
+  it('hàng Đổi rác trên cùng, rồi 4 ô: Giờ vàng, Vườn Xanh, Mua chung, "Thêm"; không còn thẻ chính, ô phụ hay viên lối tắt', () => {
     const { container } = render(<ShortcutGrid />);
     expect(screen.getByTestId('shortcut-grid')).toBeInTheDocument();
-    expect(cellIds(container)).toEqual(['retail', 'garden', 'recycle', 'groupBuy', 'subscription', 'rewards', 'coupons', 'more']);
+    expect(recycleRow()).toHaveAttribute('data-pillar', 'recycle');
+    expect(recycleRow()).toHaveTextContent('Đổi rác lấy quà');
+    expect(cellIds(container)).toEqual(['retail', 'garden', 'groupBuy', 'more']);
     expect(container.querySelectorAll('[data-tier], .tubu-bento-card--hero, .tubu-chip, .tubu-quick-pill')).toHaveLength(0);
-    expect(cells(container).map((b) => b.querySelector('[data-shortcut-label]')?.textContent)).toEqual([
-      'Giờ vàng',
-      'Vườn Xanh',
-      'Đổi rác',
-      'Mua chung',
-      'Định kỳ',
-      'Kho quà',
-      'Mã giảm giá',
-      'Thêm',
-    ]);
+    expect(cells(container).map((b) => b.querySelector('[data-shortcut-label]')?.textContent)).toEqual(['Giờ vàng', 'Vườn Xanh', 'Mua chung', 'Thêm']);
   });
 
-  it('lối vào hệ sinh thái đi đúng route Mini App; Mã giảm giá đi đích lối tắt của Mini App', () => {
+  it('lối vào đi đúng route Mini App: hàng Đổi rác → /recycle, các ô theo lối vào hệ sinh thái', () => {
     const { container } = render(<ShortcutGrid />);
-    const expected = ['/flash-sale', '/game', '/recycle', '/group-buy', '/subscriptions', '/offers?tab=rewards'];
+    fireEvent.click(recycleRow());
+    expect(mocks.navigate).toHaveBeenLastCalledWith('/recycle');
+    const expected = ['/flash-sale', '/game', '/group-buy'];
     cells(container)
       .filter((b) => b.dataset.pillar)
       .forEach((b, i) => {
         fireEvent.click(b);
         expect(mocks.navigate).toHaveBeenLastCalledWith(expected[i]);
       });
-    fireEvent.click(container.querySelector<HTMLButtonElement>('[data-shortcut="coupons"]')!);
-    expect(mocks.navigate.mock.calls.at(-1)![0]).toBe(SHORTCUT_ROUTES.coupons);
   });
 
-  it('tên đọc mỗi ô bắt đầu bằng đúng nhãn nhìn thấy (WCAG 2.5.3) và nói phụ đề cho trình đọc màn hình', () => {
+  it('tên đọc bắt đầu bằng đúng nhãn nhìn thấy (WCAG 2.5.3) và nói phụ đề cho trình đọc màn hình', () => {
     const { container } = render(<ShortcutGrid />);
     for (const b of cells(container)) {
       const visible = b.querySelector('[data-shortcut-label]')!.textContent!;
       expect(b.getAttribute('aria-label')!.startsWith(visible), `${b.getAttribute('aria-label')} / ${visible}`).toBe(true);
     }
     expect(container.querySelector('[data-pillar="retail"]')?.getAttribute('aria-label')).toBe('Giờ vàng (Mua lẻ · Giờ vàng). Giá tốt theo giờ');
-    expect(container.querySelector('[data-pillar="recycle"]')?.getAttribute('aria-label')).toBe('Đổi rác. Miễn ship đơn sau, nhận Điểm Xanh');
+    expect(recycleRow().getAttribute('aria-label')).toBe('Đổi rác lấy quà. Miễn ship đơn sau, nhận Điểm Xanh');
   });
 
-  it('"Thêm" mở hộp thoại chỉ gồm lối tắt chưa lên lưới (Cộng đồng, Bộ quà tặng, Kiếm tiền): không lặp Giờ vàng, không có Đơn hàng', async () => {
+  it('"Thêm" mở hộp thoại các lối vào chưa lên lưới (Định kỳ, Kho quà, Mã giảm giá, Cộng đồng, Bộ quà tặng, Kiếm tiền): không lặp Giờ vàng hay Đổi rác', async () => {
     render(<ShortcutGrid />);
     expect(screen.queryByRole('dialog')).toBeNull();
     const dialog = await openMore();
     const names = rows(dialog).map((b) => b.textContent ?? '');
-    expect(names).toHaveLength(3);
-    expect(names.map((t) => t.split(/\s/)[0])).toEqual(['Cộng', 'Bộ', 'Kiếm']);
-    expect(names.some((t) => /Giờ vàng|Đơn hàng|Mã giảm giá/.test(t))).toBe(false);
-    fireEvent.click(within(dialog).getByRole('button', { name: /Cộng đồng/ }));
-    expect(mocks.navigate).toHaveBeenLastCalledWith('/feed');
+    expect(names).toHaveLength(6);
+    expect(names.some((t) => /Giờ vàng|Đơn hàng|Đổi rác/.test(t))).toBe(false);
+    fireEvent.click(within(dialog).getByRole('button', { name: /Định kỳ/ }));
+    expect(mocks.navigate).toHaveBeenLastCalledWith('/subscriptions');
     await waitFor(() => expect(screen.queryByRole('dialog', { name: MORE })).toBeNull());
+    fireEvent.click(within(await openMore()).getByRole('button', { name: /Mã giảm giá/ }));
+    expect(mocks.navigate.mock.calls.at(-1)![0]).toBe(SHORTCUT_ROUTES.coupons);
   });
 
   it('"Bộ quà tặng" trong hộp thoại mở /gift-combos qua smartNavigate', async () => {
@@ -127,23 +123,23 @@ describe('ShortcutGrid Mini App: MỘT lưới biểu tượng 4 cột × 2 hàn
     expect(await screen.findByRole('dialog', { name: 'Kiếm tiền cùng Tubu' })).toBeInTheDocument();
   });
 
-  it('Đổi rác tạm dừng mà khách còn yêu cầu đang mở: ô Đổi rác ghi "Yêu cầu", đọc đủ "Yêu cầu của tôi" và dẫn vào /recycle/requests', () => {
+  it('Đổi rác tạm dừng mà khách còn yêu cầu đang mở: hàng ghi "Yêu cầu của tôi" và dẫn vào /recycle/requests; lưới vẫn 4 ô', () => {
     mocks.cfg = { isLoaded: true, waste: { enabled: false }, loyalty: { marketplaceClaimEnabled: false } };
     mocks.openRequests = true;
     const { container } = render(<ShortcutGrid />);
     expect(mocks.recycleHook).toHaveBeenCalledWith(true, true);
-    const cell = container.querySelector<HTMLButtonElement>('[data-pillar="recycle"]')!;
-    expect(cell.querySelector('[data-shortcut-label]')?.textContent).toBe('Yêu cầu');
-    expect(cell.getAttribute('aria-label')).toContain('Yêu cầu của tôi');
-    fireEvent.click(cell);
+    expect(recycleRow()).toHaveTextContent('Yêu cầu của tôi');
+    expect(recycleRow().getAttribute('aria-label')!.startsWith('Yêu cầu của tôi')).toBe(true);
+    fireEvent.click(recycleRow());
     expect(mocks.navigate).toHaveBeenLastCalledWith('/recycle/requests');
-    expect(cells(container)).toHaveLength(8);
+    expect(cells(container)).toHaveLength(4);
   });
 
-  it('cấu hình đang chờ vẫn đủ 8 ô (CLS = 0); chương trình đang chạy thì không hỏi yêu cầu đang mở', () => {
+  it('cấu hình đang chờ vẫn đủ hàng Đổi rác + 4 ô (CLS = 0); chương trình đang chạy thì không hỏi yêu cầu đang mở', () => {
     mocks.cfg = { isLoaded: false, isPending: true, waste: { enabled: false } };
     const pending = render(<ShortcutGrid />);
-    expect(cells(pending.container)).toHaveLength(8);
+    expect(cells(pending.container)).toHaveLength(4);
+    expect(pending.getByTestId('home-recycle-row')).toBeInTheDocument();
     pending.unmount();
     mocks.cfg = { isLoaded: true, waste: { enabled: true } };
     render(<ShortcutGrid />);
@@ -152,10 +148,10 @@ describe('ShortcutGrid Mini App: MỘT lưới biểu tượng 4 cột × 2 hàn
 });
 
 describe('ShortcutGrid Mini App: Giờ vàng đã biết và con số tiết kiệm lấy từ cấu hình', () => {
-  it('flashLive=false: bỏ ô Giờ vàng, Cộng đồng lên lưới, vẫn 8 ô; hộp thoại "Thêm" không liệt kê Giờ vàng', async () => {
+  it('flashLive=false: bỏ ô Giờ vàng, Định kỳ lên lưới, vẫn 4 ô; hộp thoại "Thêm" không liệt kê Giờ vàng', async () => {
     const { container } = render(<ShortcutGrid flashLive={false} />);
     expect(container.querySelector('[data-pillar="retail"]')).toBeNull();
-    expect(cellIds(container)).toEqual(['garden', 'recycle', 'groupBuy', 'subscription', 'rewards', 'coupons', 'community', 'more']);
+    expect(cellIds(container)).toEqual(['garden', 'groupBuy', 'subscription', 'more']);
     const dialog = await openMore();
     expect(rows(dialog).some((b) => /Giờ vàng/.test(b.textContent ?? ''))).toBe(false);
   });
@@ -170,19 +166,19 @@ describe('ShortcutGrid Mini App: Giờ vàng đã biết và con số tiết ki�
 
   it('Mua xoay vòng nói con số tiết kiệm CHỈ khi cấu hình đã về: 0,12 → 12% từ máy chủ, không còn số cố định trong mã', () => {
     mocks.cfg = { isLoaded: true, subscribeDiscountPct: 0.12, waste: { enabled: true }, loyalty: { marketplaceClaimEnabled: true } };
-    const first = render(<ShortcutGrid />);
+    const first = render(<ShortcutGrid flashLive={false} />);
     const label = (c: HTMLElement) => c.querySelector('[data-pillar="subscription"]')!.getAttribute('aria-label') ?? '';
     expect(label(first.container)).toContain('12%');
     expect(label(first.container)).not.toContain('17%');
     first.unmount();
 
     mocks.cfg = { isLoaded: false, isPending: true, subscribeDiscountPct: 0.17, waste: { enabled: false } };
-    const loading = render(<ShortcutGrid />);
+    const loading = render(<ShortcutGrid flashLive={false} />);
     expect(label(loading.container)).not.toMatch(/\d+%/);
     loading.unmount();
 
     mocks.cfg = { isLoaded: true, subscribeDiscountPct: 0, waste: { enabled: true } };
-    const zero = render(<ShortcutGrid />);
+    const zero = render(<ShortcutGrid flashLive={false} />);
     expect(label(zero.container)).not.toMatch(/\d+%/);
   });
 });

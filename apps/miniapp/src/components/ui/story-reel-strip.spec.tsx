@@ -12,7 +12,7 @@ describe('StoryReelStrip (Mini)', () => {
     render(<StoryReelStrip items={[item('a'), item('b'), item('c')]} onOpen={vi.fn()} />);
     expect(screen.getByRole('heading', { level: 2, name: 'Câu chuyện sản phẩm' })).toBeInTheDocument();
     expect(screen.getAllByTestId('story-reel-item')).toHaveLength(3);
-    expect(screen.getByRole('button', { name: 'Story Món a, mở câu chuyện' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Xem Món a, mở câu chuyện' })).toBeInTheDocument();
   });
 
   it('hàng cuộn là vùng có tên (ScrollRow), mỗi vòng có huy hiệu Story và nhãn tên', () => {
@@ -20,7 +20,7 @@ describe('StoryReelStrip (Mini)', () => {
     const row = screen.getAllByRole('region', { name: 'Câu chuyện sản phẩm' }).find((r) => r.className.includes('scroll-x'))!;
     expect(row).toBeDefined();
     const btn = within(row).getByRole('button');
-    expect(within(btn).getByText('Story')).toBeInTheDocument();
+    expect(within(btn).getByText('Xem')).toBeInTheDocument();
     expect(within(btn).getByText('Món a')).toHaveClass('tubu-reel-label');
   });
 
@@ -29,7 +29,7 @@ describe('StoryReelStrip (Mini)', () => {
     const [fresh, seen] = screen.getAllByTestId('story-reel-item');
     expect(fresh).toHaveAttribute('data-seen', 'false');
     expect(seen).toHaveAttribute('data-seen', 'true');
-    expect(seen).toHaveAccessibleName('Story Món b, đã xem, mở lại');
+    expect(seen).toHaveAccessibleName('Xem Món b, câu chuyện đã xem');
   });
 
   it('vòng .tubu-reel-ring mang data-seen như web: "false" khi chưa xem, "true" khi đã xem', () => {
@@ -55,7 +55,7 @@ describe('StoryReelStrip (Mini)', () => {
   it('chạm một vòng gọi onOpen với đúng slug', () => {
     const onOpen = vi.fn();
     render(<StoryReelStrip items={[item('a'), item('b')]} onOpen={onOpen} />);
-    fireEvent.click(screen.getByRole('button', { name: 'Story Món b, mở câu chuyện' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Xem Món b, mở câu chuyện' }));
     expect(onOpen).toHaveBeenCalledWith('b');
     expect(onOpen).toHaveBeenCalledTimes(1);
   });
@@ -64,9 +64,9 @@ describe('StoryReelStrip (Mini)', () => {
     const onWarm = vi.fn();
     render(<StoryReelStrip items={[item('a'), item('b')]} onOpen={vi.fn()} onWarm={onWarm} />);
     expect(onWarm).not.toHaveBeenCalled();
-    fireEvent.pointerDown(screen.getByRole('button', { name: 'Story Món a, mở câu chuyện' }));
+    fireEvent.pointerDown(screen.getByRole('button', { name: 'Xem Món a, mở câu chuyện' }));
     expect(onWarm).toHaveBeenLastCalledWith('a');
-    fireEvent.focus(screen.getByRole('button', { name: 'Story Món b, mở câu chuyện' }));
+    fireEvent.focus(screen.getByRole('button', { name: 'Xem Món b, mở câu chuyện' }));
     expect(onWarm).toHaveBeenLastCalledWith('b');
   });
 

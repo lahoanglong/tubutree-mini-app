@@ -4,10 +4,9 @@ import { checkInStatus, mockHomeEngagement } from './support/discovery-mocks';
 import { hubTab } from './support/offers-mocks';
 import { mockCollectable } from './support/voucher-mocks';
 import { assertSeededOnCi, firstPublicBrandSlug, seedShopScreens } from './support/a11y-db';
-import { expectChipHitArea44 } from './support/hit-area';
 import { homeHierarchyProblems } from './support/home-hierarchy';
 import { shortcutLabelProblems } from './support/shortcut-labels';
-import { BRAND_BAR, HOME_SUGGEST } from './support/home-brands';
+import { HOME_SUGGEST } from './support/home-brands';
 import { homeInterleaveCard } from '../../../packages/app-core/src/home-layout';
 
 /**
@@ -231,7 +230,7 @@ function mockCustomer(api: MockApi) {
 }
 
 test.describe('Web khách: Trang chủ /', () => {
-  test('khách vãng lai: kệ Bán chạy, chip Thương hiệu và lưới Gợi ý cho bạn, ô tìm sang /san-pham?focus=search, danh mục sang /san-pham?category=', async ({ page, api }) => {
+  test('khách vãng lai: kệ Bán chạy và lưới Gợi ý cho bạn (không chip Thương hiệu), ô tìm sang /san-pham?focus=search, danh mục sang /san-pham?category=', async ({ page, api }) => {
     mockHome(api);
     await page.goto('/');
     await refetchStale(page, api, 'GET', '/products');
@@ -240,10 +239,10 @@ test.describe('Web khách: Trang chủ /', () => {
     await expect(page.getByTestId('best-seller-grid')).toHaveCount(0);
     await expect(best.getByText('Sữa rửa mặt bán chạy')).toBeVisible();
     for (const rank of ['#1', '#2', '#3']) await expect(best.getByText(rank, { exact: true })).toBeVisible();
-    // W47: hàng chip Thương hiệu dưới Danh mục (nhiều sản phẩm trước) là lối duyệt theo thương hiệu duy nhất; cuối trang MỘT lưới Gợi ý cho bạn,
-    // không còn khối "Khám phá theo Thương hiệu" hay chip lọc gợi ý theo danh mục. Thương hiệu trong HTML đầu là của DB e2e: ép hỏi lại mock.
-    await refetchStale(page, api, 'GET', '/brands');
-    await expect(page.getByRole('region', { name: BRAND_BAR, exact: true }).getByRole('button')).toHaveText(['Tubu', 'Mộc An']);
+    // Trang chủ không còn lối duyệt theo thương hiệu (không thanh chip dưới Danh mục, không khối "Khám phá theo Thương hiệu"); cuối trang MỘT lưới Gợi ý cho bạn,
+    // không có chip lọc gợi ý theo danh mục.
+    await expect(page.getByTestId('home-brand-bar')).toHaveCount(0);
+    await expect(page.getByRole('region', { name: 'Thương hiệu', exact: true })).toHaveCount(0);
     const suggest = page.getByRole('region', { name: HOME_SUGGEST });
     await suggest.scrollIntoViewIfNeeded();
     await expect(suggest.getByText('Sản phẩm nổi bật').first()).toBeVisible();
@@ -356,21 +355,26 @@ test.describe('Web khách: Trang chủ /', () => {
   });
 
   for (const width of [375, 320]) {
-    test(`điện thoại ${width}px: không có suất Giờ vàng thì lưới lối tắt vẫn 4 cột × 2 hàng (5 lối vào + lối tắt phụ + Thêm), không tràn chữ, vùng chạm ≥44px`, async ({ page, api }) => {
+    test(`điện thoại ${width}px: không có suất Giờ vàng thì dòng "Đổi rác lấy quà" + một hàng 4 ô (Vườn Xanh, Mua chung, Định kỳ, Thêm), không tràn chữ, vùng chạm ≥44px`, async ({ page, api }) => {
       mockHome(api);
       await page.setViewportSize({ width, height: 812 });
       await page.goto('/');
       const grid = page.getByTestId('shortcut-grid');
-      // mockHome không có suất Giờ vàng nào: ô Giờ vàng bị bỏ, lối tắt phụ kế tiếp lấp chỗ (lưới vẫn đủ hai hàng).
-      await expect(grid.locator('[data-pillar]')).toHaveCount(5);
-      await expect(grid.getByRole('link', { name: /Mã giảm giá/ })).toBeVisible();
+      // mockHome không có suất Giờ vàng nào: ô Giờ vàng bị bỏ, lối vào kế tiếp lấp chỗ (hàng vẫn đủ 4 ô). 4 `data-pillar` = 3 lối vào + dòng Đổi rác.
+      await expect(grid.locator('[data-pillar]')).toHaveCount(4);
+      await expect(grid.locator('.tubu-shortcut-cell')).toHaveCount(4);
+      await expect(grid.getByTestId('home-recycle-row')).toContainText('Đổi rác lấy quà');
+      // Mã giảm giá đã vào hộp "Thêm lối tắt", không còn ô trên hàng.
+      await expect(grid.getByRole('link', { name: /Mã giảm giá/ })).toHaveCount(0);
       expect(await shortcutLabelProblems(page)).toEqual([]);
       expect(await homeHierarchyProblems(page, { retail: false })).toEqual([]);
       const heights = await grid.locator('.tubu-shortcut-cell').evaluateAll((els) =>
         els.map((el) => Math.round(el.getBoundingClientRect().height)),
       );
-      expect(heights.length).toBe(8);
+      expect(heights.length).toBe(4);
       for (const h of heights) expect(h).toBeGreaterThanOrEqual(44);
+      await grid.getByRole('button', { name: 'Thêm lối tắt', exact: true }).click();
+      await expect(page.getByRole('dialog', { name: 'Thêm lối tắt' }).getByRole('button', { name: /Mã giảm giá/ })).toBeVisible();
     });
   }
 });
@@ -872,16 +876,20 @@ test.describe('Web khách: Trang chủ — chấm đỏ Ưu đãi, Cộng đồn
     await expect(page.getByTestId('offers-dot')).toHaveCount(0);
   });
 
-  test('chip Thương hiệu dưới Danh mục nhìn cao 36px nhưng vùng chạm 44px: cách tâm ±21px vẫn trúng chip, hàng cuộn không cắt', async ({ page, api }) => {
+  test('đã đăng nhập: khi biết có phiên, dòng Đổi rác lấy quà và hàng 4 ô lối tắt vẫn đủ (không bị gỡ giữa chừng), không có chip Thương hiệu', async ({ page, api }) => {
     await login(page, api);
     mockHomeEngagement(api, { checkedIn: true, expiringInDays: null });
     await page.goto('/');
     // login() chỉ đặt cờ phiên trong localStorage (không có cookie) nên HTML đầu là bản khách vãng lai; khi biết có phiên, các khối dưới
-    // thẻ thành viên đổi sang khung chờ rồi dựng lại. Đo chip trước lúc đó thì chip bị gỡ khỏi trang giữa chừng.
+    // thẻ thành viên đổi sang khung chờ rồi dựng lại. Đo lối tắt trước lúc đó thì đo vào khối sắp bị gỡ.
     await expect(page.getByText('Chào An')).toBeVisible();
     await expect(page.getByTestId('home-settling')).toHaveCount(0);
-    await refetchStale(page, api, 'GET', '/brands');
-    await expectChipHitArea44(page.getByRole('region', { name: BRAND_BAR, exact: true }).getByRole('button', { name: 'Tubu', exact: true }));
+    const grid = page.getByTestId('shortcut-grid');
+    await expect(grid.getByTestId('home-recycle-row')).toBeVisible();
+    // Ô Giờ vàng theo suất Giờ vàng mà máy chủ dựng sẵn từ DB e2e: ca này đo hình học, không đo luật có/không ô Giờ vàng.
+    const retail = (await grid.locator('[data-pillar="retail"]').count()) > 0;
+    expect(await homeHierarchyProblems(page, { retail })).toEqual([]);
+    await expect(page.getByTestId('home-brand-bar')).toHaveCount(0);
   });
 
   test('khách cũ đã nhớ "returning", /auth/refresh chậm 3s: Danh mục không xê dịch từ lúc đầu tới sau đăng nhập (≤ 2px)', async ({ page, api }) => {
@@ -928,7 +936,10 @@ test.describe('Web khách: Trang chủ — chấm đỏ Ưu đãi, Cộng đồn
     // Cấu hình Đổi rác do test đặt, không phụ thuộc giá trị trong DB gate lúc chạy.
     api.get('/config/public', { freeshipThreshold: 350000, subscribeDiscountPct: 0.12, waste: { enabled: false, dropoff: false, mailin: false, pickup: false } });
     await page.goto('/');
-    await expect(page.getByRole('link', { name: /Yêu cầu của tôi/ }).first()).toHaveAttribute('href', '/doi-rac/yeu-cau', { timeout: 15_000 });
+    // Dòng Đổi rác phía trên lưới lối tắt đổi sang theo dõi yêu cầu đang mở (không còn ô Đổi rác trong hàng).
+    const recycleRow = page.getByTestId('home-recycle-row');
+    await expect(recycleRow).toHaveAttribute('href', '/doi-rac/yeu-cau', { timeout: 15_000 });
+    await expect(recycleRow).toContainText('Yêu cầu của tôi');
     expect(api.callsTo('GET', '/waste/me')).toHaveLength(0);
   });
 

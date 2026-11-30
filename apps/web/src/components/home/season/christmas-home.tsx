@@ -3,6 +3,7 @@
 import '@tubutree/design-tokens/src/seasonal-christmas.css';
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { createPortal } from 'react-dom';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useQueryClient } from '@tanstack/react-query';
 import { countdownClock } from '@tubutree/app-core/commerce/countdown';
@@ -10,8 +11,9 @@ import { checkInQuery } from '@tubutree/app-core/queries/loyalty';
 import { adventTileClock, adventView, msUntilNextVnDay, vnDayKeyOf, type AdventView } from '@tubutree/app-core/seasonal/advent';
 import { BURST_FLAKES, GIFT_ART, GIFT_VIEWBOX, TREE_ART, TREE_VIEWBOX, XMAS_ICONS } from '@tubutree/app-core/seasonal/christmas-art';
 import { christmasCopy as c } from '@tubutree/app-core/seasonal/christmas-copy';
-import { adventLeadLine, christmasHeroView, giftPreview, readSnowOff, settleOpening, SHAKE_MS, shouldClaim, type GiftPhase, writeSnowOff } from '@tubutree/app-core/seasonal/christmas-hero';
+import { adventLeadLine, christmasHeroView, giftPreview, heroSeasonRow, readSnowOff, settleOpening, SHAKE_MS, shouldClaim, type GiftPhase, writeSnowOff } from '@tubutree/app-core/seasonal/christmas-hero';
 import { snowActionProps } from '@tubutree/app-core/seasonal/xmas-track';
+import { liveRoute } from '@tubutree/app-core/merch/route-fallback';
 import { serverNow } from '@tubutree/app-core/server-clock';
 import { trackWebEvent } from '@/lib/analytics';
 import { useAuthPhase } from '@/lib/auth-phase';
@@ -66,10 +68,12 @@ export function ChristmasHomeHero({ snowOn, onToggleSnow }: { snowOn: boolean; o
   const claimedToday = authed && status?.checkedInToday === true;
   const now = useNow(authed && (claimedToday || phase === 'opened'));
   const advent = adventView({ nowMs: now, checkInDays: authed ? status?.checkInDays : null, claimedToday });
-  const lead = adventLeadLine({ phase: advent.phase, daysUntilStart: advent.daysUntilStart, firstLabel: advent.tiles[0]!.dateLabel });
+  const seasonRow = heroSeasonRow(now);
+  // Dòng "Mùa sắm 12/12 · còn N ngày" đã đếm ngày ở hàng dưới: dòng phụ của thẻ không đếm lần thứ hai.
+  const lead = seasonRow.kind === 'advent' ? adventLeadLine({ phase: advent.phase, daysUntilStart: advent.daysUntilStart, firstLabel: advent.tiles[0]!.dateLabel }) : null;
   const view = christmasHeroView({ authed, status, statusFailed: authed && statusQ.isError && !status, phase, gift, advent: lead });
   // Web không có thanh thông báo nổi: mở quà lỗi hay chỉ nhận một phần thì câu của máy chủ thay dòng phụ ngay trên nút "Mở quà".
-  const line = message?.error && phase === 'dropped' ? message.text : view.line;
+  const failedText = message?.error && phase === 'dropped' ? message.text : null;
 
   // Qua 00:00 giờ VN: quà ngày mới, cây về trạng thái đầu và trạng thái điểm danh tải lại.
   const dayKey = vnDayKeyOf(now);
@@ -146,7 +150,14 @@ export function ChristmasHomeHero({ snowOn, onToggleSnow }: { snowOn: boolean; o
         <div className="tubu-xmas-body">
           <p className="tubu-xmas-title">{view.title}</p>
           <p className="tubu-xmas-line" role="status">
-            {line}
+            {failedText === null ? (
+              view.line
+            ) : (
+              <>
+                <span aria-hidden="true">{c.openFailed}</span>
+                <span className="sr-only">{failedText}</span>
+              </>
+            )}
           </p>
           {view.cta ? (
             <button type="button" className="tubu-xmas-cta" aria-busy={ctaBusy || undefined} onClick={onCta} data-testid="christmas-cta">
@@ -168,9 +179,28 @@ export function ChristmasHomeHero({ snowOn, onToggleSnow }: { snowOn: boolean; o
           </button>
         )}
       </div>
-      <AdventGreenStrip view={advent} clock={adventTileClock(advent.msToNextUnlock)} />
+      {seasonRow.kind === 'advent' ? <AdventGreenStrip view={advent} clock={adventTileClock(advent.msToNextUnlock)} /> : <SeasonRowLink row={seasonRow} />}
       {burst > 0 && <SnowBurst key={burst} />}
     </section>
+  );
+}
+
+/** Hàng dưới của thẻ trước 13/12 ("Mùa sắm 12/12", tới Mã giảm giá) và sau 25/12 ("Quà Tết xanh", tới Bộ quà tặng): cả hàng là một liên kết 44px. */
+function SeasonRowLink({ row }: { row: Exclude<ReturnType<typeof heroSeasonRow>, { kind: 'advent' }> }) {
+  const href = liveRoute(row.kind === 'sale' ? '/vouchers' : '/gift-combos', 'web');
+  return (
+    <Link
+      href={href}
+      className="tubu-xmas-season-row"
+      data-testid="christmas-season-row"
+      data-kind={row.kind}
+    >
+      <span className="tubu-xmas-season-row-line">{row.line}</span>
+      <span className="tubu-xmas-season-row-cta">
+        {row.cta}
+        <XmasIcon d={XMAS_ICONS.chevron} />
+      </span>
+    </Link>
   );
 }
 

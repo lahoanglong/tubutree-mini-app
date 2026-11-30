@@ -13,8 +13,8 @@ describe('StoryReelStrip (web)', () => {
   it('mỗi món một vòng: tên, huy hiệu Story, aria-label "Story {tên}, mở câu chuyện"', () => {
     const { container } = mount(<StoryReelStrip items={[item('a'), item('b'), item('c')]} onOpen={vi.fn()} />);
     expect(rings(container).map((r) => r.dataset.slug)).toEqual(['a', 'b', 'c']);
-    expect(rings(container)[0]!.getAttribute('aria-label')).toBe('Story Món a, mở câu chuyện');
-    expect(rings(container)[0]!.textContent).toContain('Story');
+    expect(rings(container)[0]!.getAttribute('aria-label')).toBe('Xem Món a, mở câu chuyện');
+    expect(rings(container)[0]!.textContent).toContain('Xem');
     expect(container.querySelector('h2, h3, [data-testid="section-title"]')?.textContent ?? container.textContent).toContain('Câu chuyện sản phẩm');
   });
 
@@ -25,7 +25,7 @@ describe('StoryReelStrip (web)', () => {
     expect(a!.querySelector('.tubu-reel-ring')!.getAttribute('data-seen')).toBe('false');
     expect(b!.dataset.seen).toBe('true');
     expect(b!.querySelector('.tubu-reel-ring')!.getAttribute('data-seen')).toBe('true');
-    expect(b!.getAttribute('aria-label')).toBe('Story Món b, đã xem, mở lại');
+    expect(b!.getAttribute('aria-label')).toBe('Xem Món b, câu chuyện đã xem');
   });
 
   it('chạm vòng gọi onOpen(slug); pointerdown và focus gọi onWarm(slug) để tải trước chi tiết', () => {

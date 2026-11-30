@@ -1,4 +1,4 @@
-import { fireEvent, render as rtlRender, screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, render as rtlRender, screen, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Baby, LayoutGrid } from 'lucide-react';
 import type { ReactElement, ReactNode } from 'react';
@@ -10,7 +10,7 @@ vi.mock('zmp-ui', async (importOriginal) => ({ ...(await importOriginal<Record<s
 vi.mock('../../utils/haptic', () => ({ haptic: vi.fn() }));
 vi.mock('../../services/shop-api', () => ({ fetchBrands: mocks.fetchBrands }));
 
-import { BRAND_BAR_HEIGHT, CATEGORY_CELL_HEIGHT, CATEGORY_LABEL_HEIGHT } from '@tubutree/app-core/home-layout';
+import { CATEGORY_CELL_HEIGHT, CATEGORY_LABEL_HEIGHT } from '@tubutree/app-core/home-layout';
 import { CategoryRow } from './category-row';
 
 /** Thanh chip thương hiệu dưới lưới đọc danh sách nhãn qua React Query: mỗi lần vẽ một QueryClient mới để các ca không dùng chung cache. */
@@ -248,53 +248,10 @@ describe('CategoryRow — một hàng 5 ô: 4 danh mục + "Tất cả"', () => 
   });
 });
 
-describe('CategoryRow — thanh chip thương hiệu (lối duyệt theo thương hiệu duy nhất của Trang chủ, W47)', () => {
-  const BRANDS = [
-    { brand: 'Tubu Tree', count: 30 },
-    { brand: 'Fuwa3e', count: 20, slug: 'fuwa3e' },
-    { brand: 'Pơ Lang', count: 6 },
-  ];
-  const bar = () => screen.queryByTestId('home-brand-bar');
-
-  it('chip theo số sản phẩm giảm dần, "Tubu Tree" luôn cuối; vùng cuộn ngang có tên "Thương hiệu"', async () => {
-    mocks.fetchBrands.mockResolvedValue(BRANDS);
-    renderRow(4);
-    const row = await screen.findByRole('region', { name: 'Thương hiệu' });
-    expect(within(row).getAllByRole('button').map((b) => b.textContent)).toEqual(['Fuwa3e', 'Pơ Lang', 'Tubu Tree']);
-  });
-
-  it('lúc tải giữ chỗ BRAND_BAR_HEIGHT (khung chờ), có chip thì vẫn đúng chiều cao đó', async () => {
-    let resolve: (v: typeof BRANDS) => void = () => undefined;
-    mocks.fetchBrands.mockReturnValue(new Promise((r) => (resolve = r)));
-    renderRow(4);
-    expect(bar()).toHaveStyle({ height: `${BRAND_BAR_HEIGHT}px` });
-    expect(bar()!.querySelector('[aria-hidden="true"]')).not.toBeNull();
-    resolve(BRANDS);
-    await screen.findByRole('button', { name: 'Fuwa3e' });
-    expect(bar()).toHaveStyle({ height: `${BRAND_BAR_HEIGHT}px` });
-  });
-
-  it('lỗi hay rỗng: không vẽ hàng (không để dải trống)', async () => {
-    mocks.fetchBrands.mockRejectedValue(new Error('down'));
-    renderRow(4);
-    await waitFor(() => expect(mocks.fetchBrands).toHaveBeenCalled());
-    await waitFor(() => expect(bar()).toBeNull());
-  });
-
-  it('chỉ "Tubu Tree" hay một nhãn thật kèm "Tubu Tree": không có lựa chọn nên không vẽ hàng', async () => {
-    mocks.fetchBrands.mockResolvedValue([{ brand: 'Tubu Tree', count: 30 }, { brand: 'Fuwa3e', count: 20 }]);
-    renderRow(4);
-    await waitFor(() => expect(mocks.fetchBrands).toHaveBeenCalled());
-    await waitFor(() => expect(bar()).toBeNull());
-    expect(screen.queryByRole('button', { name: 'Fuwa3e' })).toBeNull();
-  });
-
-  it('chạm chip: mở trang nhãn khi có slug, không thì danh sách lọc theo nhãn', async () => {
-    mocks.fetchBrands.mockResolvedValue(BRANDS);
-    renderRow(4);
-    fireEvent.click(await screen.findByRole('button', { name: 'Fuwa3e' }));
-    expect(mocks.navigate).toHaveBeenLastCalledWith('/brand/fuwa3e');
-    fireEvent.click(screen.getByRole('button', { name: 'Pơ Lang' }));
-    expect(mocks.navigate.mock.calls.at(-1)![0]).toContain('brand=');
+describe('CategoryRow — Trang chủ bỏ thanh chip thương hiệu (12/12: hàng lên trước)', () => {
+  it('không gọi danh sách thương hiệu, không vẽ thanh chip; lối theo thương hiệu còn ở Danh mục và bộ lọc', () => {
+    renderRow(6);
+    expect(screen.queryByTestId('home-brand-bar')).toBeNull();
+    expect(mocks.fetchBrands).not.toHaveBeenCalled();
   });
 });

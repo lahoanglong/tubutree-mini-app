@@ -2418,6 +2418,12 @@ describe('CatalogService.getBySlug — select tường minh (L3-01)', () => {
     expect(toPublicProductDetail(r)).toHaveProperty('videos', ['https://cdn/v.mp4']);
     expect(toPublicProductDetail({ ...r, pancakeImages: ['x'] })).not.toHaveProperty('pancakeImages');
   });
+
+  it('GET /products/:slug: link YouTube tách sang youtubeVideos, `videos` chỉ còn tệp (bản Mini App cũ đưa mọi URL trong videos vào thẻ <video>)', () => {
+    const YT = 'https://www.youtube.com/watch?v=dQw4w9WgXcQ';
+    expect(toPublicProductDetail({ slug: 's', videos: ['https://cdn/v.mp4', YT] })).toEqual({ slug: 's', videos: ['https://cdn/v.mp4'], youtubeVideos: [YT] });
+    expect(toPublicProductDetail({ slug: 's' })).toEqual({ slug: 's' });
+  });
 });
 
 describe('CatalogService.list — tầng trưng bày (hàng chưa ảnh sau, hết hàng cuối)', () => {

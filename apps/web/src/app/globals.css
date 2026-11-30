@@ -204,7 +204,7 @@ body.has-sticky-bar [data-bottom-nav] {
   content: attr(data-initial);
 }
 
-/* Lối tắt Trang chủ (W47): MỘT lưới biểu tượng 4 cột × 2 hàng ở mọi cỡ màn, cùng số đo với Mini App (ecosystem-hub.css).
+/* Lối tắt Trang chủ (W47, tubu-w68-03): MỘT hàng 4 ô ở mọi cỡ màn, cùng số đo với Mini App (ecosystem-hub.css).
    Dùng lớp ngữ nghĩa trong CSS để không thêm số px viết tay hay max-md: vào file TSX. */
 .tubu-shortcut-grid {
   display: grid;
@@ -262,10 +262,10 @@ body.has-sticky-bar [data-bottom-nav] {
   font-weight: 500;
 }
 
-/* Từ md lưới đủ rộng cho cả tám ô trên MỘT hàng. */
+/* Từ md: vẫn MỘT hàng bốn ô (tubu-w68-03), khe rộng hơn. */
 @media (min-width: 768px) {
   .tubu-shortcut-grid {
-    grid-template-columns: repeat(8, minmax(0, 1fr));
+    grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: var(--space-inline-md);
   }
 }

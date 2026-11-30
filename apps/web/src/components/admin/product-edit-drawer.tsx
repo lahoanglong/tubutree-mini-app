@@ -77,8 +77,9 @@ function Form({
   const [isFeatured, setIsFeatured] = useState(product.isFeatured);
   const [categoryIds, setCategoryIds] = useState<string[]>(product.categoryIds);
   const [story, setStory] = useState<ProductStoryConfig | null>(product.storyConfig ?? null);
+  const [youtube, setYoutube] = useState((product.youtubeVideos ?? []).join('\n'));
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
-  useEffect(() => setMsg(null), [images, description, shortDesc, isActive, isFeatured, categoryIds, story]);
+  useEffect(() => setMsg(null), [images, description, shortDesc, isActive, isFeatured, categoryIds, story, youtube]);
   // "Đã lưu." lên toast để thấy cả khi ngăn đã cuộn xa; lỗi giữ trong chân dính, nằm ngay cạnh nút Lưu và đứng yên tới khi sửa xong.
   const inlineMsg = useToastedMessage(msg, { successOnly: true });
 
@@ -92,6 +93,8 @@ function Form({
     if (JSON.stringify(cleanImages) !== JSON.stringify(product.images)) patch.images = cleanImages;
     if (description !== product.description) patch.description = description;
     if ((shortDesc.trim() || null) !== (product.shortDesc?.trim() || null)) patch.shortDesc = shortDesc.trim() || null;
+    const youtubeLinks = youtube.split('\n').map((s) => s.trim()).filter(Boolean);
+    if (JSON.stringify(youtubeLinks) !== JSON.stringify(product.youtubeVideos ?? [])) patch.youtubeVideos = youtubeLinks;
   }
   if (isActive !== product.isActive) patch.isActive = isActive;
   if (isFeatured !== product.isFeatured) patch.isFeatured = isFeatured;
@@ -112,8 +115,11 @@ function Form({
 
   const save = useMutation({
     mutationFn: (sent: ProductPatch) => patchAdminProduct(product.id, sent),
-    onSuccess: (_saved, sent) => {
-      setBase((b) => ({ ...b, ...sent }));
+    onSuccess: (saved, sent) => {
+      // API trả link YouTube đã chuẩn hoá (bỏ trùng, cùng một dạng): hiện lại đúng bản đã lưu.
+      const savedYoutube = saved?.youtubeVideos ?? sent.youtubeVideos;
+      setBase((b) => ({ ...b, ...sent, ...(savedYoutube ? { youtubeVideos: savedYoutube } : {}) }));
+      if (savedYoutube) setYoutube(savedYoutube.join('\n'));
       setMsg({ ok: true, text: 'Đã lưu.' });
       onSaved();
     },
@@ -168,6 +174,22 @@ function Form({
           <label className="block text-sm text-stone-700">
             Mô tả
             <textarea value={description} maxLength={6000} rows={6} onChange={(e) => setDescription(e.target.value)} className={`${INPUT_CLASS} ${TOUCH_H} mt-1`} />
+          </label>
+          <label className="block text-sm text-stone-700">
+            Video YouTube (mỗi dòng một link, tối đa 6)
+            <textarea
+              value={youtube}
+              rows={3}
+              maxLength={2000}
+              placeholder="https://youtu.be/…"
+              data-testid="product-youtube-videos"
+              onChange={(e) => setYoutube(e.target.value)}
+              className={`${INPUT_CLASS} ${TOUCH_H} mt-1`}
+            />
+            <span className="mt-1 block text-xs text-stone-500">
+              Video hiện ở trang sản phẩm trên web, khách bấm mới phát. Mini App không nhúng YouTube.
+              {(product.fileVideoCount ?? 0) > 0 && ` Sản phẩm còn ${product.fileVideoCount} video từ Pancake, sửa bên Pancake.`}
+            </span>
           </label>
           {product.managedByPancake && (
             <p className="text-xs text-stone-500">

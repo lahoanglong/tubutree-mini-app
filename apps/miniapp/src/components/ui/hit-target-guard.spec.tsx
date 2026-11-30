@@ -105,7 +105,8 @@ function declared(el: HTMLElement, axis: 'w' | 'h'): number {
 const CSS_HIT_CLASSES = (() => {
   // Cùng luật cho bảng kiểu Noel Xanh (tubu-w57-01): nút của thẻ cây thông khai vùng chạm trong design-tokens/src/seasonal-christmas.css.
   // `weekly-eco.css` (w60-01): ô nhiệm vụ tuần của Vườn Xanh tự khai min-height 56px, width 100%.
-  const css = ['../../css/declutter.css', '../../css/weekly-eco.css', '../game/mini/mini-arcade.css', '../game/mini/mini-game.css', '../../../../../packages/design-tokens/src/seasonal-christmas.css']
+  // `ecosystem-hub.css` (hàng Đổi rác lấy quà) và `pdp-video.css` (nút "Video" trên ảnh sản phẩm) w68-03.
+  const css = ['../../css/declutter.css', '../../css/weekly-eco.css', '../../css/ecosystem-hub.css', '../../css/pdp-video.css', '../game/mini/mini-arcade.css', '../game/mini/mini-game.css', '../../../../../packages/design-tokens/src/seasonal-christmas.css']
     .map((f) => readFileSync(resolve(__dirname, f), 'utf-8'))
     .join('\n')
     .replace(/\/\*[\s\S]*?\*\//g, '');
@@ -322,8 +323,12 @@ describe('vùng chạm DS v2 >= 44x44', () => {
     }
   });
 
-  it('seasonal-christmas.css: nút cây thông, nút chữ và nút ❄️ của thẻ Noel Xanh tự khai vùng chạm >= 44px', () => {
-    for (const c of ['tubu-xmas-tree-btn', 'tubu-xmas-cta', 'tubu-xmas-snow-toggle']) expect(CSS_HIT_CLASSES.has(c), c).toBe(true);
+  it('seasonal-christmas.css: nút cây thông, nút chữ, nút ❄️ và hàng mùa sắm của thẻ Noel Xanh tự khai vùng chạm >= 44px', () => {
+    for (const c of ['tubu-xmas-tree-btn', 'tubu-xmas-cta', 'tubu-xmas-snow-toggle', 'tubu-xmas-season-row']) expect(CSS_HIT_CLASSES.has(c), c).toBe(true);
+  });
+
+  it('hàng "Đổi rác lấy quà" ở Trang chủ và nút "Video" trên ảnh sản phẩm tự khai vùng chạm >= 44px (w68-03)', () => {
+    for (const c of ['tubu-recycle-row', 'tubu-pdp-video-jump']) expect(CSS_HIT_CLASSES.has(c), c).toBe(true);
   });
 
   it('seasonal-christmas.css: nút "Trang trí" và 6 ô khay của Cây Thông Noel Tự Trang Trí (w57-02) tự khai vùng chạm >= 44px', () => {

@@ -99,6 +99,10 @@ export interface ProductDetail {
   slug?: string;
   /** Cấu hình câu chuyện đã lưu; null = đang dùng kịch bản mẫu hoặc tự sinh. API cũ chưa trả → coi như null. */
   storyConfig?: ProductStoryConfig | null;
+  /** Link YouTube đã lưu (dạng `youtube.com/watch?v=`); API cũ không trả thì coi là rỗng. */
+  youtubeVideos?: string[];
+  /** Số video tệp (đồng bộ từ Pancake) cũng hiện ở trang sản phẩm, không sửa ở đây. */
+  fileVideoCount?: number;
   /** Dữ liệu để Story Studio tự sinh kịch bản (API cũ chưa trả → bỏ qua). */
   ingredients?: unknown;
   certifications?: string[];
@@ -113,6 +117,7 @@ export interface ProductPatch {
   categoryIds?: string[];
   /** null = xoá cấu hình (quay về kịch bản mẫu/tự sinh). */
   storyConfig?: ProductStoryConfig | null;
+  youtubeVideos?: string[];
 }
 export const getAdminProduct = (id: string) => apiFetch<ProductDetail>(`/admin/catalog-products/${encodeURIComponent(id)}`);
 export const patchAdminProduct = (id: string, body: ProductPatch) =>

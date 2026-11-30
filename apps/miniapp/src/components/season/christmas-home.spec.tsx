@@ -15,7 +15,9 @@ const mocks = vi.hoisted(() => ({
   login: vi.fn(async () => {}),
   haptic: vi.fn(),
   now: 0,
+  go: vi.fn(),
 }));
+vi.mock('../../lib/smart-nav', () => ({ useSmartNavigate: () => mocks.go }));
 vi.mock('../../store/auth', () => ({ useAuthStore: (sel: (s: { status: string }) => unknown) => sel({ status: mocks.authStatus }) }));
 vi.mock('../../hooks/use-check-in', () => ({
   useCheckIn: (enabled: boolean) => ({
@@ -31,6 +33,7 @@ vi.mock('../../utils/haptic', () => ({ haptic: mocks.haptic }));
 vi.mock('../../utils/server-clock', () => ({ serverNow: () => mocks.now }));
 
 import { SHAKE_MS } from '@tubutree/app-core/seasonal/christmas-hero';
+import { liveRoute } from '@tubutree/app-core/merch/route-fallback';
 import ChristmasHome, { ChristmasHomeHero } from './christmas-home';
 
 const withQuery = (qc: QueryClient) => (ui: ReactElement) => <QueryClientProvider client={qc}>{ui}</QueryClientProvider>;
@@ -160,22 +163,44 @@ describe('ChristmasHomeHero: rung cây → hộp quà rơi → mở quà = đi�
     act(() => void vi.advanceTimersByTime(SHAKE_MS));
     fireEvent.click(cta());
     expect(screen.getByText('Giáng sinh an lành!')).toBeInTheDocument();
-    expect(screen.getByText('Đăng nhập để nhận Điểm Xanh và giọt nước mỗi ngày')).toBeInTheDocument();
+    expect(screen.getByText('Nhận Điểm Xanh mỗi ngày')).toBeInTheDocument();
     expect(cta()).toHaveTextContent('Đăng nhập nhận quà');
     fireEvent.click(cta());
     expect(mocks.login).toHaveBeenCalledTimes(1);
     expect(mocks.checkIn).not.toHaveBeenCalled();
   });
 
-  it('trước 14/12: dòng phụ báo ngày mở lịch, mọi ô khoá, ô đầu chưa đếm giờ (còn hơn 1 ngày)', () => {
-    mocks.now = vn('2026-11-28T18:00:00');
+  it('13/12: dòng phụ báo ngày mở lịch, mọi ô khoá, chưa ô nào mở', () => {
+    mocks.now = vn('2026-12-13T08:00:00');
     mocks.status = { ...OPEN_STATUS, checkInDays: [] };
     render(<ChristmasHomeHero snowOn={false} />);
-    expect(screen.getByText('Lịch quà 12 ngày mở từ 14/12 · còn 16 ngày')).toBeInTheDocument();
+    expect(screen.getByText('Lịch quà mở từ 14/12')).toBeInTheDocument();
     const tiles = screen.getByTestId('advent-strip').querySelectorAll('.tubu-xmas-tile');
     expect(tiles).toHaveLength(12);
     expect([...tiles].every((t) => t.getAttribute('data-state') === 'locked')).toBe(true);
     expect(screen.getByTestId('advent-strip')).toHaveAttribute('aria-label', 'Lịch quà 12 ngày, đã mở 0/12');
+    expect(screen.queryByTestId('christmas-season-row')).toBeNull();
+  });
+
+  it('tới 12/12: hàng dưới là "Mùa sắm 12/12 · còn N ngày" dẫn tới Mã giảm giá, không có lịch quà', () => {
+    mocks.now = vn('2026-11-30T18:00:00');
+    render(<ChristmasHomeHero snowOn={false} />);
+    expect(screen.queryByTestId('advent-strip')).toBeNull();
+    const row = screen.getByTestId('christmas-season-row');
+    expect(row).toHaveAttribute('data-kind', 'sale');
+    expect(row).toHaveTextContent('Mùa sắm 12/12 · còn 12 ngày');
+    expect(row).toHaveTextContent('Xem mã giảm giá');
+    fireEvent.click(row);
+    expect(mocks.go).toHaveBeenCalledWith(liveRoute('/vouchers', 'mini'));
+  });
+
+  it('sau 25/12: hàng dưới là "Quà Tết xanh" dẫn tới Bộ quà tặng', () => {
+    mocks.now = vn('2026-12-27T09:00:00');
+    render(<ChristmasHomeHero snowOn={false} />);
+    const row = screen.getByTestId('christmas-season-row');
+    expect(row).toHaveAttribute('data-kind', 'tet');
+    fireEvent.click(row);
+    expect(mocks.go).toHaveBeenCalledWith(liveRoute('/gift-combos', 'mini'));
   });
 });
 
@@ -185,6 +210,14 @@ describe('vùng chạm', () => {
     const buttons = [...container.querySelectorAll('button')];
     expect(buttons).toHaveLength(3);
     for (const b of buttons) expect(b.className).toMatch(/^tubu-xmas-(tree-btn|cta|snow-toggle)$/);
+  });
+
+  it('hàng mùa sắm cũng là nút mang lớp tự khai vùng chạm 44px', () => {
+    mocks.now = vn('2026-11-30T18:00:00');
+    const { container } = render(<ChristmasHomeHero snowOn={false} />);
+    const buttons = [...container.querySelectorAll('button')];
+    for (const b of buttons) expect(b.className).toMatch(/^tubu-xmas-(tree-btn|cta|snow-toggle|season-row)$/);
+    expect(buttons.some((b) => b.className === 'tubu-xmas-season-row')).toBe(true);
   });
 });
 

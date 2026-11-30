@@ -35,7 +35,7 @@ export function showsSiteSnow(app: keyof typeof SITE_SNOW_PAGES, pathname: strin
 }
 
 /** Chiều cao thẻ cây thông (`.tubu-xmas-hero` trong design-tokens/src/seasonal-christmas.css): chỗ gắn giữ đúng chừng này khi chunk mùa lễ chưa về. */
-export const CHRISTMAS_HERO_HEIGHT = 184;
+export const CHRISTMAS_HERO_HEIGHT = 160;
 
 export type HintStorage = Pick<Storage, 'getItem' | 'setItem'>;
 

@@ -5,7 +5,7 @@ import { Text } from '../components/ui/text';
 import { useSmartNavigate } from '../lib/smart-nav';
 import { announce, useNotify } from '../hooks/use-notify';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Repeat, ChevronRight, ShoppingCart, Share2, Users, Truck, Megaphone, Check, MessageCircle, Ticket, MapPin } from 'lucide-react';
+import { Play, Repeat, ChevronRight, ShoppingCart, Share2, Users, Truck, Megaphone, Check, MessageCircle, Ticket, MapPin } from 'lucide-react';
 import { PRODUCT_NOT_FOUND } from '@tubutree/app-core/client-copy';
 import {
   fetchProduct,
@@ -71,7 +71,7 @@ import { withProductCopyFallback } from '@tubutree/app-core/commerce/product-cop
 import { formatRating } from '@tubutree/app-core/commerce/card-meta';
 import { offerAmount } from '@tubutree/app-core/commerce/voucher-picker';
 import { fillCopy } from '@tubutree/app-core/shop-copy';
-import { pdpMedia, pdpMediaIndexOfImage } from '@tubutree/app-core/commerce/pdp-media';
+import { pdpFirstVideoIndex, pdpHasVideo, pdpMedia, pdpMediaIndexOfImage } from '@tubutree/app-core/commerce/pdp-media';
 import { PdpVideoSlide } from '../components/product/pdp-video-slide';
 import { PdpRestockButton, useRestockStatus } from '../components/product/pdp-restock-button';
 import { hasOwnStory, resolveStoryConfig } from '@tubutree/app-core/commerce/product-story';
@@ -365,7 +365,7 @@ export default function ProductDetailPage() {
     const viewPrice = view.price;
     void trackEvent('product_viewed', 'miniapp', {
       productSlug: product.data.slug,
-      hasVideo: !!product.data.videos?.length,
+      hasVideo: pdpHasVideo(product.data.videos, { youtube: false }),
       imageCount: product.data.images.length,
       productId: product.data.id,
       variationId: selected.id,
@@ -1488,6 +1488,7 @@ export function Gallery({ images, videos, alt, focusSrc }: { images: string[]; v
   // Ảnh không bấm được nên vùng cuộn phải tự focus được khi tràn, nếu không bàn phím không lật ảnh được (axe scrollable-region-focusable).
   const track = useScrollHints<HTMLDivElement>();
   const media = pdpMedia(images, videos);
+  const firstVideo = pdpFirstVideoIndex(media);
   const jumpTo = pdpMediaIndexOfImage(media, focusSrc);
   const trackEl = track.ref;
   useEffect(() => {
@@ -1513,6 +1514,15 @@ export function Gallery({ images, videos, alt, focusSrc }: { images: string[]; v
       </Box>
     );
   }
+
+  const goTo = (to: number) => {
+    const el = track.ref.current;
+    if (!el) return;
+    const reduce = typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (typeof el.scrollTo === 'function') el.scrollTo({ left: to * el.clientWidth, behavior: reduce ? 'auto' : 'smooth' });
+    else el.scrollLeft = to * el.clientWidth;
+    setIndex(to);
+  };
 
   const onScroll = () => {
     track.onScroll();
@@ -1544,6 +1554,12 @@ export function Gallery({ images, videos, alt, focusSrc }: { images: string[]; v
           ),
         )}
       </div>
+      {firstVideo > 0 && index < firstVideo && (
+        <button type="button" onClick={() => goTo(firstVideo)} className="tubu-pdp-video-jump" data-testid="pdp-video-jump">
+          <Play aria-hidden="true" fill="currentColor" />
+          {fillCopy('pdp.videoJump')}
+        </button>
+      )}
       {media.length > 1 && (
         <Box
           aria-hidden

@@ -47,3 +47,32 @@
   color: var(--color-text-secondary);
   font-size: var(--type-body-sm-size);
 }
+
+/* Nhãn "▶ Video" trên ảnh đầu thư viện trang chi tiết (tubu-w68-03): video là ô cuối dải nên khách khó thấy; chạm thì dải cuộn tới ô video đầu.
+   Mini (pdp-video.css) và web (mini.css) giữ giống hệt. */
+.tubu-pdp-video-jump {
+  position: absolute;
+  left: var(--space-inline-md);
+  bottom: var(--space-stack-sm);
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-inline-xs);
+  min-width: 72px;
+  min-height: 44px;
+  padding: 0 var(--space-inline-md);
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: var(--color-bg-inverse);
+  color: var(--color-text-inverse);
+  font-family: inherit;
+  font-size: var(--type-caption-size);
+  font-weight: 600;
+  opacity: 0.92;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.tubu-pdp-video-jump svg {
+  width: 14px;
+  height: 14px;
+}
+.tubu-pdp-video-jump:focus-visible { outline: 2px solid var(--color-border-focus); outline-offset: 2px; }

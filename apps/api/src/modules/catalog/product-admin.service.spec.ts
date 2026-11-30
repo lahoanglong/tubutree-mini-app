@@ -32,8 +32,9 @@ const row = (over: Record<string, unknown> = {}) => ({
 
 function setup(current: ReturnType<typeof row> | null = row(), alive: string[] | 'all' = 'all', sellableVariations = 1, parents: { name: string }[] = []) {
   const update = jest.fn().mockImplementation(({ data }) => Promise.resolve({ ...current, ...data }));
+  const updateMany = jest.fn().mockResolvedValue({ count: 1 });
   const prisma = {
-    product: { findUnique: jest.fn().mockResolvedValue(current), update },
+    product: { findUnique: jest.fn().mockResolvedValue(current), update, updateMany },
     category: {
       findMany: jest.fn().mockImplementation(({ where }: { where: { id: { in: string[] }; children?: unknown } }) =>
         Promise.resolve(where.children ? parents : where.id.in.filter((i) => alive === 'all' || alive.includes(i)).map((id) => ({ id }))),
@@ -45,7 +46,7 @@ function setup(current: ReturnType<typeof row> | null = row(), alive: string[] |
   };
   prisma.$transaction.mockImplementation(async (fn: (tx: unknown) => unknown) => fn(prisma));
   const imageResize = { invalidateRegistry: jest.fn() };
-  return { svc: new ProductAdminService(prisma as never, imageResize as never), update, prisma, imageResize };
+  return { svc: new ProductAdminService(prisma as never, imageResize as never), update, updateMany, prisma, imageResize };
 }
 
 describe('ProductAdminService — sửa sản phẩm', () => {
@@ -372,5 +373,72 @@ describe('ProductAdminService — dữ liệu cho Story Studio', () => {
     await svc.get('p1');
     const select = (prisma.product.findUnique as jest.Mock).mock.calls[0][0].select;
     expect(select.variations).toMatchObject({ where: { isActive: true }, select: { id: true, name: true } });
+  });
+});
+
+describe('ProductAdminService — video YouTube', () => {
+  const MP4 = 'https://content.pancake.vn/v/a.mp4';
+  const YT = 'https://www.youtube.com/watch?v=dQw4w9WgXcQ';
+
+  it('chuẩn hoá mọi dạng link, bỏ trùng và dòng trống, giữ video Pancake đứng trước', async () => {
+    const { svc, updateMany } = setup(row({ videos: [MP4, 'https://youtu.be/aaaaaaaaaaa'] }));
+    await svc.update('a1', 'p1', { youtubeVideos: ['https://youtu.be/dQw4w9WgXcQ?t=3', '', 'https://www.youtube.com/shorts/dQw4w9WgXcQ', 'youtube.com/watch?v=bbbbbbbbbbb'] });
+    expect(updateMany).toHaveBeenCalledWith({
+      where: { id: 'p1', videos: { equals: [MP4, 'https://youtu.be/aaaaaaaaaaa'] } },
+      data: { videos: [MP4, YT, 'https://www.youtube.com/watch?v=bbbbbbbbbbb'] },
+    });
+  });
+
+  it('mảng rỗng gỡ hết YouTube, giữ video Pancake; không đổi gì thì không ghi', async () => {
+    const { svc, updateMany, update } = setup(row({ videos: [MP4, YT] }));
+    await svc.update('a1', 'p1', { youtubeVideos: [] });
+    expect(updateMany.mock.calls[0][0].data).toEqual({ videos: [MP4] });
+    const same = setup(row({ videos: [MP4, YT] }));
+    expect(await same.svc.update('a1', 'p1', { youtubeVideos: ['https://youtu.be/dQw4w9WgXcQ'] })).toMatchObject({ youtubeVideos: [YT], fileVideoCount: 1 });
+    expect(same.updateMany).not.toHaveBeenCalled();
+    expect(same.update).not.toHaveBeenCalled();
+    expect(update).toHaveBeenCalledTimes(1);
+  });
+
+  it('7 dòng nhưng chỉ 6 video khác nhau thì lưu được', async () => {
+    const { svc, updateMany } = setup(row({ videos: [] }));
+    const six = Array.from({ length: 6 }, (_, i) => `https://youtu.be/${String(i).repeat(11)}`);
+    await svc.update('a1', 'p1', { youtubeVideos: [...six, six[0]!] });
+    expect((updateMany.mock.calls[0]![0] as { data: { videos: string[] } }).data.videos).toHaveLength(6);
+  });
+
+  it('link không phải YouTube hoặc quá 6 video → 400, không ghi', async () => {
+    const { svc, updateMany } = setup(row({ videos: [] }));
+    await expect(svc.update('a1', 'p1', { youtubeVideos: ['https://vimeo.com/123'] })).rejects.toThrow(/không phải một video YouTube/);
+    const seven = Array.from({ length: 7 }, (_, i) => `https://youtu.be/${String(i).repeat(11)}`);
+    await expect(svc.update('a1', 'p1', { youtubeVideos: seven })).rejects.toThrow(/Tối đa 6 video/);
+    expect(updateMany).not.toHaveBeenCalled();
+  });
+
+  it('đồng bộ Pancake vừa đổi cột videos giữa lúc đọc và ghi → 409, không ghi các trường khác', async () => {
+    const { svc, updateMany, update } = setup(row({ videos: [MP4] }));
+    updateMany.mockResolvedValueOnce({ count: 0 });
+    await expect(svc.update('a1', 'p1', { youtubeVideos: [YT], isFeatured: true })).rejects.toBeInstanceOf(ConflictException);
+    expect(update).not.toHaveBeenCalled();
+  });
+
+  it('hàng đối tác: không sửa video ở đây', async () => {
+    const { svc } = setup(row({ storefrontId: 'sf1', videos: [] }));
+    await expect(svc.update('a1', 'p1', { youtubeVideos: [YT] })).rejects.toBeInstanceOf(BadRequestException);
+  });
+
+  it('xem: tách link YouTube và đếm video tệp', async () => {
+    const { svc } = setup(row({ videos: [MP4, YT] }));
+    expect(await svc.get('p1')).toMatchObject({ youtubeVideos: [YT], fileVideoCount: 1 });
+    expect(await setup(row()).svc.get('p1')).toMatchObject({ youtubeVideos: [], fileVideoCount: 0 });
+  });
+
+  it('DTO: dán 7 dòng có dòng trùng vẫn qua DTO (service bỏ trùng rồi mới đếm); thân quá lớn bị chặn bằng câu tiếng Việt', () => {
+    const ok = validateSync(plainToInstance(UpdateProductDto, { youtubeVideos: [YT] }));
+    expect(ok).toHaveLength(0);
+    expect(validateSync(plainToInstance(UpdateProductDto, { youtubeVideos: Array(7).fill(YT) }))).toHaveLength(0);
+    const tooMany = validateSync(plainToInstance(UpdateProductDto, { youtubeVideos: Array(13).fill(YT) }));
+    expect(JSON.stringify(tooMany)).toContain('Tối đa 6 video YouTube');
+    expect(validateSync(plainToInstance(UpdateProductDto, { youtubeVideos: 'x' })).length).toBeGreaterThan(0);
   });
 });

@@ -39,6 +39,8 @@ export function buildCsp({ apiBaseUrl, sentryConnect = '', dev = false, frameAnc
     "font-src 'self' data:",
     // https: cho video sản phẩm đồng bộ từ Pancake (host CDN của Pancake, như img-src); Cloudinary nêu riêng vì video đánh giá của khách.
     "media-src 'self' blob: https://res.cloudinary.com https:",
+    // Video YouTube của trang chi tiết (PdpYoutubeSlide): chỉ khung nhúng không cookie, chỉ dựng sau khi khách bấm phát.
+    "frame-src 'self' https://www.youtube-nocookie.com",
     `connect-src 'self'${apiOrigin && apiOrigin !== 'null' ? ` ${apiOrigin}` : ''} https://api.cloudinary.com${sentryConnect ? ` ${sentryConnect}` : ''}`,
     ...(reportUrl ? [`report-uri ${reportUrl}`, `report-to ${CSP_REPORT_GROUP}`] : []),
   ];

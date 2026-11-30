@@ -3,10 +3,11 @@
 import { useEffect, useRef, useState } from 'react';
 import { preload } from 'react-dom';
 import { ChevronLeft, ChevronRight, Play } from 'lucide-react';
-import { pdpMedia, pdpMediaIndexOfImage } from '@tubutree/app-core/commerce/pdp-media';
+import { pdpFirstVideoIndex, pdpMedia, pdpMediaIndexOfImage } from '@tubutree/app-core/commerce/pdp-media';
 import { fillCopy } from '@tubutree/app-core/shop-copy';
 import { LeafGlyph } from '@/components/mini/product-image';
 import PdpVideoSlide from '@/components/pdp-video-slide';
+import PdpYoutubeSlide from '@/components/pdp-youtube-slide';
 import { usePdpSelection } from '@/components/pdp-selection';
 import { cappedSrcSet, useSizedImage } from '@/lib/image-src';
 import { FROM_MD_MEDIA as WIDE_MEDIA, PDP_MAIN_IMAGE_SIZES, PHONE_MEDIA } from '@/lib/image-sizes';
@@ -94,8 +95,9 @@ export default function ProductGallery({
   const [active, setActive] = useState(0);
   const [broken, setBroken] = useState<ReadonlySet<number>>(new Set());
   const trackRef = useRef<HTMLDivElement>(null);
-  const media = pdpMedia(images, videos);
+  const media = pdpMedia(images, videos, { youtube: true });
   const count = media.length;
+  const firstVideo = pdpFirstVideoIndex(media);
   const selection = usePdpSelection();
   const selectedId = selection?.selectedId;
   const selectedImage = selectedId ? variationImages?.[selectedId] : undefined;
@@ -153,10 +155,12 @@ export default function ProductGallery({
               key={`${m.kind}:${m.src}`}
               role="group"
               aria-roledescription="slide"
-              aria-label={m.kind === 'video' ? `Video ${i + 1} trên ${count}` : `Ảnh ${i + 1} trên ${count}`}
+              aria-label={m.kind === 'image' ? `Ảnh ${i + 1} trên ${count}` : `Video ${i + 1} trên ${count}`}
               className="flex h-full w-full flex-none snap-center items-center justify-center"
             >
-              {m.kind === 'video' ? (
+              {m.kind === 'youtube' ? (
+                <PdpYoutubeSlide id={m.id} poster={m.poster} name={name} active={i === active} pdpSlug={pdpSlug} />
+              ) : m.kind === 'video' ? (
                 <PdpVideoSlide src={m.src} poster={m.poster} name={name} active={i === active} pdpSlug={pdpSlug} />
               ) : broken.has(i) ? (
                 <LeafGlyph size={80} />
@@ -171,6 +175,12 @@ export default function ProductGallery({
             </div>
           ))}
         </div>
+        {firstVideo > 0 && active < firstVideo && (
+          <button type="button" onClick={() => go(firstVideo)} className="tubu-pdp-video-jump" data-testid="pdp-video-jump">
+            <Play aria-hidden="true" fill="currentColor" />
+            {fillCopy('pdp.videoJump')}
+          </button>
+        )}
         {count > 1 && (
           <>
             <button type="button" onClick={() => go(active - 1)} disabled={active === 0} aria-label="Ảnh trước" className={`${ARROW} left-2`}>
@@ -205,13 +215,13 @@ export default function ProductGallery({
               <button
                 type="button"
                 onClick={() => go(i)}
-                aria-label={m.kind === 'video' ? fillCopy('pdp.videoThumb') : `Xem ảnh ${i + 1}`}
+                aria-label={m.kind === 'image' ? `Xem ảnh ${i + 1}` : fillCopy('pdp.videoThumb')}
                 aria-pressed={i === active}
                 className={`relative flex h-14 min-h-11 w-14 min-w-11 items-center justify-center overflow-hidden rounded-control border-2 bg-stone-0 ${
                   i === active ? 'border-forest-600' : 'border-stone-200'
                 }`}
               >
-                {m.kind === 'video' ? (
+                {m.kind !== 'image' ? (
                   <>
                     {m.poster && !broken.has(i) ? <ThumbImage src={m.poster} onBroken={() => markBroken(i)} /> : <LeafGlyph size={24} />}
                     <span aria-hidden="true" className="absolute inset-0 flex items-center justify-center bg-stone-900/30 text-stone-0">

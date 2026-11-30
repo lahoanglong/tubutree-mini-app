@@ -133,8 +133,8 @@ describe('Trang chủ gộp request (C-037)', () => {
     // D2-07b: khối "Quà khách mới" (số công khai + ưu đãi của khách) đi cùng hai request gộp, không thêm request lẻ.
     expect(await screen.findByText(/^Mã 25\.000đ/)).toBeInTheDocument();
     await new Promise((r) => setTimeout(r, 50));
-    // Danh sách nhãn đến từ khối gộp /home (thanh chip dưới Danh mục, có vì đủ hai nhãn thật); lưới gợi ý chưa tải vì khối còn ở xa màn.
-    expect(screen.getAllByText('Cobote').length).toBeGreaterThan(0);
+    // Trang chủ không còn hàng chip thương hiệu (lối theo nhãn ở Danh mục); lưới gợi ý chưa tải vì khối còn ở xa màn.
+    expect(screen.queryByTestId('home-brand-bar')).toBeNull();
     expect(screen.queryByText(SUGGEST_ITEM)).toBeNull();
     // Số yêu cầu đổi rác đang mở lấy từ /home/me (không gọi /waste/me). /game/daily là chấm của thẻ Vườn Xanh (W42), cùng khoá truy vấn với
     // thanh đáy vốn đã gọi ở mọi tab gốc, nên trong app thật không thêm request.
@@ -239,7 +239,8 @@ describe('Trang chủ gộp request (C-037)', () => {
     mocks.routes['/me/subscriptions'] = () => ({ data: [] });
     renderHome();
     expect(await screen.findByText(SUGGEST_ITEM)).toBeInTheDocument();
-    await waitFor(() => expect(paths()).toEqual(expect.arrayContaining(['/home', '/home/me', '/products', '/categories', '/brands'])));
+    await waitFor(() => expect(paths()).toEqual(expect.arrayContaining(['/home', '/home/me', '/products', '/categories'])));
+    expect(paths()).not.toContain('/brands');
   });
 
   it('khối null phía server: chỉ khối đó gọi lẻ, khối khác vẫn lấy từ gộp', async () => {

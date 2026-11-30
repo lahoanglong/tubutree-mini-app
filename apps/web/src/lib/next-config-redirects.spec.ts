@@ -54,6 +54,13 @@ describe('next.config CSP', () => {
     expect(media?.split(' ')).toEqual(expect.arrayContaining(["'self'", 'blob:', 'https://res.cloudinary.com', 'https:']));
   });
 
+  it('frame-src chỉ mở cho khung nhúng YouTube không cookie (video trang chi tiết), không rơi về default-src', async () => {
+    const rules = await nextConfig.headers!();
+    const csp = rules.flatMap((r) => r.headers).find((h) => h.key === 'Content-Security-Policy-Report-Only')!.value;
+    const frame = csp.split('; ').find((d) => d.startsWith('frame-src '));
+    expect(frame).toBe("frame-src 'self' https://www.youtube-nocookie.com");
+  });
+
   it('Permissions-Policy cho phép geolocation=(self) để tìm điểm thu gom rác gần khách trên Web, khoá camera và microphone', async () => {
     const rules = await nextConfig.headers!();
     const perm = rules.flatMap((r) => r.headers).find((h) => h.key === 'Permissions-Policy')!.value;

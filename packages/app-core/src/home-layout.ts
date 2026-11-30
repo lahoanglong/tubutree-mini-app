@@ -303,9 +303,9 @@ export function resolveHomeEcosystemPillars(opts: HomePillarOptions = {}): HomeE
   });
 }
 
-/** Lưới lối tắt: 4 cột × 2 hàng, ô cuối là "Thêm" khi còn lối tắt chưa lên lưới. */
+/** Lưới lối tắt: MỘT hàng 4 ô (tubu-w68-03), ô cuối là "Thêm" khi còn lối vào chưa lên lưới. */
 export const HOME_GRID_COLUMNS = 4;
-export const HOME_GRID_CELLS = 8;
+export const HOME_GRID_CELLS = 4;
 
 export type HomeGridCell =
   | { kind: 'pillar'; id: HomePillarId; label: string; ariaLabel: string; tint: ShortcutTint; webHref: string; miniRoute: string; dot?: boolean }
@@ -318,24 +318,38 @@ export interface HomeShortcutGridOptions extends HomePillarOptions {
   gardenDot?: boolean;
 }
 
+function pillarCell(p: HomeEcosystemPillarSpec, gardenDot: boolean | undefined): Extract<HomeGridCell, { kind: 'pillar' }> {
+  const dot = p.id === 'garden' && gardenDot === true;
+  // Câu đọc bắt đầu bằng đúng nhãn nhìn thấy (WCAG 2.5.3), tên đầy đủ trong ngoặc khi khác nhãn.
+  const label = p.title === p.short ? p.short : `${p.short} (${p.title})`;
+  const name = dot ? fillBootCopy('home.pillar.garden.dot', { name: label }) : label;
+  return { kind: 'pillar', id: p.id, label: p.short, ariaLabel: `${name}. ${p.subtitle}`, tint: p.tint, webHref: p.webHref, miniRoute: p.miniRoute, ...(dot ? { dot } : {}) };
+}
+
 /**
- * Trang chủ Mini App và web: MỘT lưới biểu tượng, mọi ô cùng cỡ để khách quét một lượt. Sáu lối vào hệ sinh thái lên trước, lối tắt phụ lấp
- * ô còn lại; quá `HOME_GRID_CELLS` thì ô cuối là "Thêm" và `more` là các lối tắt còn lại (sheet không lặp lại đích đã có trên lưới). Bỏ ô Giờ vàng
- * (`flashLive === false`) thì lối tắt kế tiếp lên lưới: lưới giữ đủ hai hàng nên khối dưới không nhảy.
+ * Trang chủ Mini App và web: MỘT hàng biểu tượng 4 ô, mọi ô cùng cỡ. Lối vào hệ sinh thái lên trước (trừ Đổi rác, đã có dòng nhắc riêng
+ * `homeRecycleRow` ngay trên lưới), lối tắt phụ theo sau; quá `HOME_GRID_CELLS` thì ô cuối là "Thêm" và `more` là các lối vào còn lại theo đúng thứ
+ * tự (sheet không lặp lại đích đã có trên lưới). Bỏ ô Giờ vàng (`flashLive === false`) thì lối kế tiếp lên lưới: lưới luôn đủ một hàng nên khối dưới
+ * không nhảy.
  */
-export function homeShortcutGrid(opts: HomeShortcutGridOptions = {}): { cells: HomeGridCell[]; more: HomeShortcutSpec[] } {
-  const pillars: HomeGridCell[] = resolveHomeEcosystemPillars(opts).map((p) => {
-    const dot = p.id === 'garden' && opts.gardenDot === true;
-    // Câu đọc bắt đầu bằng đúng nhãn nhìn thấy (WCAG 2.5.3), tên đầy đủ trong ngoặc khi khác nhãn.
-    const label = p.title === p.short ? p.short : `${p.short} (${p.title})`;
-    const name = dot ? fillBootCopy('home.pillar.garden.dot', { name: label }) : label;
-    return { kind: 'pillar', id: p.id, label: p.short, ariaLabel: `${name}. ${p.subtitle}`, tint: p.tint, webHref: p.webHref, miniRoute: p.miniRoute, ...(dot ? { dot } : {}) };
-  });
-  const extras = HOME_SHORTCUTS.filter((s) => opts.shortcutReady?.(s) ?? true);
-  const toCell = (s: HomeShortcutSpec): HomeGridCell => ({ kind: 'shortcut', id: s.id, label: s.label, ariaLabel: s.ariaLabel, tint: s.tint });
-  if (pillars.length + extras.length <= HOME_GRID_CELLS) return { cells: [...pillars, ...extras.map(toCell)], more: [] };
-  const room = Math.max(0, HOME_GRID_CELLS - 1 - pillars.length);
-  return { cells: [...pillars.slice(0, HOME_GRID_CELLS - 1), ...extras.slice(0, room).map(toCell)], more: extras.slice(room) };
+export function homeShortcutGrid(opts: HomeShortcutGridOptions = {}): { cells: HomeGridCell[]; more: HomeGridCell[] } {
+  const pillars: HomeGridCell[] = resolveHomeEcosystemPillars(opts)
+    .filter((p) => p.id !== 'recycle')
+    .map((p) => pillarCell(p, opts.gardenDot));
+  const extras: HomeGridCell[] = HOME_SHORTCUTS.filter((s) => opts.shortcutReady?.(s) ?? true).map((s) => ({ kind: 'shortcut', id: s.id, label: s.label, ariaLabel: s.ariaLabel, tint: s.tint }));
+  const all = [...pillars, ...extras];
+  if (all.length <= HOME_GRID_CELLS) return { cells: all, more: [] };
+  return { cells: all.slice(0, HOME_GRID_CELLS - 1), more: all.slice(HOME_GRID_CELLS - 1) };
+}
+
+/**
+ * Dòng nhắc "Đổi rác lấy quà" ngay trên lưới lối tắt (thay ô Đổi rác cũ trong lưới): luôn có một dòng nên khối không đổi chiều cao khi cấu hình về.
+ * Chương trình tạm dừng mà khách còn yêu cầu mở thì dòng đổi sang theo dõi yêu cầu, như ô cũ.
+ */
+export function homeRecycleRow(opts: HomePillarOptions = {}): { title: string; line: string; webHref: string; miniRoute: string; requests: boolean } {
+  const p = resolveHomeEcosystemPillars({ ...opts, flashLive: true }).find((x) => x.id === 'recycle')!;
+  const requests = opts.wastePausedWithOpenRequests === true;
+  return { title: requests ? p.title : fillBootCopy('home.recycle.title'), line: p.subtitle, webHref: p.webHref, miniRoute: p.miniRoute, requests };
 }
 
 // ---- Thanh đáy ----
@@ -804,15 +818,15 @@ export function categoriesBlockHeight(cells: number): number {
 }
 
 /**
- * Thanh chip thương hiệu ngay dưới lưới Danh mục ở Trang chủ: một hàng chip 36 cuộn ngang, đệm trên dưới 4 (vùng chạm 44 của chip không bị cắt). Đang tải
- * thì giữ đúng chiều cao này (cửa hàng thật có nhiều nhãn nên thanh thường ở lại); không đủ hai nhãn thật (`hasBrandChoice`), lỗi hay rỗng thì không vẽ.
+ * Chiều cao khối Danh mục của Trang chủ: đúng một hàng lưới (`categoriesBlockHeight`). tubu-w68-03 bỏ hàng chip Thương hiệu khỏi Trang chủ (hai hàng điều
+ * hướng chồng nhau ở màn đầu); chip Thương hiệu còn ở tab Danh mục.
  */
-export const BRAND_BAR_HEIGHT = 44;
-
-/** Chiều cao khối Danh mục của Trang chủ: lưới (`categoriesBlockHeight`) cộng thanh thương hiệu. Tab Danh mục không có thanh này. */
 export function homeCategoriesBlockHeight(cells: number): number {
-  return categoriesBlockHeight(cells) + BRAND_BAR_HEIGHT;
+  return categoriesBlockHeight(cells);
 }
+
+/** Dòng nhắc "Đổi rác lấy quà" (`homeRecycleRow`) ngay trên lưới lối tắt: biểu tượng 40, tiêu đề + một dòng phụ, chạm cả dòng. */
+export const HOME_RECYCLE_ROW_HEIGHT = 64;
 
 /**
  * Chiều cao các ô của khung chờ chung Trang chủ (`HomeSettlingSkeleton`), theo thứ tự khối dưới dải ngữ cảnh: danh mục một hàng 5 ô, kệ Bán chạy nhất, lối vào, dải Story.
@@ -821,8 +835,8 @@ export function homeCategoriesBlockHeight(cells: number): number {
 export const HOME_SETTLING_HEIGHTS = {
   // Banner tỉ lệ 5:2 (`--banner-ratio`) ở 375px trừ đệm 16 mỗi bên.
   banner: Math.round((375 - 32) / 2.5),
-  // Lưới lối tắt 4 cột luôn đủ hai hàng (`homeShortcutGrid`): ô 80 (biểu tượng 44 + 4 + nhãn hai dòng 32) + khe 8 + ô 80 = 168.
-  shortcuts: 168,
+  // Khối lối tắt: dòng Đổi rác 64 + khe 8 + MỘT hàng 4 ô (`homeShortcutGrid`), ô 80 (biểu tượng 44 + 4 + nhãn hai dòng 32) = 152.
+  shortcuts: HOME_RECYCLE_ROW_HEIGHT + 8 + 80,
   // Dải Story: tiêu đề 24 + 8, vòng 72 (ảnh 64 + viền 4 mỗi bên), 6, nhãn hai dòng 32 = 142, làm tròn 144. Khối thật đặt đúng chiều cao này.
   stories: 144,
   flash: FLASH_SKELETON_HEIGHT,

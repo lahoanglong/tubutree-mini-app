@@ -1,5 +1,5 @@
 import type { Prisma } from '@prisma/client';
-import { parseStoryConfig, type ProductStoryConfig } from '@tubutree/shared-types';
+import { parseStoryConfig, youtubeVideoId, type ProductStoryConfig } from '@tubutree/shared-types';
 
 /**
  * Nội dung bổ sung MSS đã kiểm và lọc, đúng như lưu ở `product_mss_enrichment.payload` (hợp đồng commerce v0.9 mục 1.2). Quy ước:
@@ -150,7 +150,12 @@ export function mergeEnrichment<T extends EnrichableProduct>(product: T, e: MssE
     out.images = orderedImageUrls(e.images);
     out.thumbnail = out.images[0] ?? null;
   }
-  if (e.videos !== null) out.videos = e.videos.map((v) => v.url);
+  if (e.videos !== null) {
+    // MSS thay phần video tệp; link YouTube admin Tubu tự nhập (ô "Video YouTube" ở trang quản trị) MSS không biết tới nên vẫn giữ.
+    const mss = e.videos.map((v) => v.url);
+    const mssYoutube = new Set(mss.map(youtubeVideoId).filter((x): x is string => x !== null));
+    out.videos = [...mss, ...product.videos.filter((v) => { const id = youtubeVideoId(v); return id !== null && !mssYoutube.has(id); })];
+  }
   if (e.ingredients !== null) out.ingredients = e.ingredients.map((i) => (i.note ? { name: i.name, benefit: i.note } : { name: i.name }));
   if (e.certifications !== null) out.certifications = [...e.certifications];
   if (e.metaTitle !== null) out.metaTitle = e.metaTitle;

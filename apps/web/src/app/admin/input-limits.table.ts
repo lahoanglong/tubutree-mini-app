@@ -161,6 +161,7 @@ export const INPUT_LIMITS: Record<string, { dto: string; max: number; stricter?:
 
 /** Ô gõ chữ không đặt `maxLength`, kèm lý do. */
 export const EXEMPT_INPUTS: Record<string, string> = {
+  "components/admin/product-edit-drawer.tsx::youtube": "mỗi dòng một link: gửi thành mảng youtubeVideos (UpdateProductDto: tối đa 6 link, mỗi link 300 ký tự); service kiểm từng link là video YouTube. Ô chặn 2000 ký tự cho cả 6 dòng",
   "components/admin/support-chat/quick-reply-picker.tsx::query": "chỉ lọc tại máy trên danh sách mẫu trả lời đã tải (GET /admin/quick-replies), không gửi lên API nên không có DTO; 60 ký tự đủ cho một cụm tìm",
   "components/admin/search-terms-card.tsx::popValue": "mỗi dòng một cụm: khoá catalog.search_popular_terms là mảng chuỗi kiểm bằng assertPopularTerms (admin-config-rules.ts: tối đa 12 cụm, mỗi cụm 2–40 ký tự), không có DTO; web đếm cụm và độ dài từng cụm (popularTermsError) rồi khoá nút Lưu trước khi gửi",
   "components/admin/eco-facts-card.tsx::form.valueGrams": "số gam nguyên: bộ đọc parseEcoFactInput kiểm số nguyên 0…1.000.000 (ECO_LIMITS.maxGrams), ô chặn 9 chữ số",

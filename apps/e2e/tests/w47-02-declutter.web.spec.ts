@@ -5,7 +5,6 @@ import { homeHierarchyProblems } from './support/home-hierarchy';
 import { mockMergedHome } from './support/home-merged';
 import { mockWorld } from './support/order-detail-states';
 import { stateOf } from './support/order-tracking-flow';
-import { refetchStale } from './support/refetch-stale';
 import { orderDetailProblems, overflowProblems, shootW47, sortBarProblems, suggestGridProblems } from './support/w47-declutter';
 
 const card = (n: number) => ({
@@ -18,9 +17,8 @@ function mockHome(api: MockApi) {
   api.get('/me/wishlist/ids', []);
   api.get('/flash-sales/upcoming', []);
   mockMergedHome(api);
-  // Ép hỏi lại thương hiệu làm mọi query hết tươi hỏi lại, kể cả danh mục (khối chứa thanh chip): thiếu mock thì khối đó rơi vào khung lỗi.
   api.get('/categories', CATEGORIES);
-  // Cấu hình công khai cũng bị hỏi lại; mặc định của mock là `{}`, đầu và chân trang web cần đủ trường.
+  // Mặc định của mock là `{}`, đầu và chân trang web cần đủ trường.
   api.get('/config/public', publicConfig());
   api.get('/products', ({ call }) => {
     const limit = Number(call.query.get('limit') ?? '20');
@@ -30,7 +28,7 @@ function mockHome(api: MockApi) {
 
 /**
  * Nghiệm thu W47-02 ở 375px và 360px trên web khổ điện thoại (cùng số đo với `w47-02-declutter.miniapp.spec.ts`): Trang chủ, Duyệt, Chi tiết đơn.
- * Phần máy chủ của Next gọi API thật nên dữ liệu SSR là của DB e2e; khối cần dữ liệu mock thì ép trình duyệt hỏi lại. Có W47_SHOT_DIR thì chụp từng màn vào thư mục đó.
+ * Phần máy chủ của Next gọi API thật nên dữ liệu SSR là của DB e2e. Có W47_SHOT_DIR thì chụp từng màn vào thư mục đó.
  */
 for (const width of [375, 360]) {
   test.describe(`web ${width}px: Trang chủ, Duyệt, Chi tiết đơn gọn (W47)`, () => {
@@ -38,13 +36,13 @@ for (const width of [375, 360]) {
       test.skip(testInfo.project.name !== 'Web Customer Mobile', 'Một project đủ: khổ do spec tự đặt');
     });
 
-    test('Trang chủ: lưới lối tắt tối đa 2 hàng, chip Thương hiệu là lối duy nhất theo nhãn, cuối trang lưới Gợi ý cho bạn 2 cột', async ({ page, api }) => {
+    test('Trang chủ: dòng Đổi rác lấy quà + một hàng 4 lối tắt, không có chip Thương hiệu, cuối trang lưới Gợi ý cho bạn 2 cột', async ({ page, api }) => {
       await page.setViewportSize({ width, height: 812 });
       mockHome(api);
       await page.goto('/');
-      await refetchStale(page, api, 'GET', '/brands');
-      await expect(page.getByTestId('home-brand-bar').getByRole('button').first()).toBeVisible({ timeout: 15_000 });
-      await expect(page.getByTestId('shortcut-grid').locator('.tubu-shortcut-cell').first()).toBeVisible();
+      await expect(page.getByTestId('shortcut-grid').locator('.tubu-shortcut-cell').first()).toBeVisible({ timeout: 15_000 });
+      await page.waitForLoadState('networkidle', { timeout: 8_000 }).catch(() => {});
+      await expect(page.getByTestId('home-brand-bar')).toHaveCount(0);
       // Ô Giờ vàng theo suất Giờ vàng mà máy chủ dựng sẵn từ DB e2e: spec này đo bố cục, không đo luật có/không ô Giờ vàng (shop.web.spec.ts).
       const retail = (await page.getByTestId('shortcut-grid').locator('[data-pillar="retail"]').count()) > 0;
       expect(await homeHierarchyProblems(page, { retail })).toEqual([]);
