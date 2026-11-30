@@ -477,6 +477,8 @@ export const test = base.extend<{ api: MockApi; visualCapture: void }>({
       // Khối "Cẩm nang liên quan" ở trang sản phẩm tự ẩn khi rỗng: mặc định sản phẩm chưa có bài nào.
       api.fallback('GET', '/articles/for-product/:slug', []);
       api.fallback('GET', '/admin/articles', []);
+      // Ô "Chủ đề" của form soạn bài và bảng Chủ đề ở /admin/cam-nang: mặc định chưa có chủ đề nào.
+      api.fallback('GET', '/admin/article-topics', []);
       api.fallback('GET', '/admin/articles/:id', reply(404, { statusCode: 404, message: 'Không tìm thấy bài viết' }));
       // Dải "Khách hàng sống xanh" ở Trang chủ chỉ hỏi khi /config/public bật reviewGreenCorner; mặc định như PROD khi cờ reviews.green_corner_enabled tắt.
       api.fallback('GET', '/green-corner', { enabled: false, items: [] });

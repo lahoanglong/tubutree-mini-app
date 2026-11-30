@@ -138,3 +138,119 @@ describe('/cam-nang/[slug] — trang bài (server)', () => {
     expect(box.querySelector('[data-testid="article-related"]')).toBeNull();
   });
 });
+
+describe('/cam-nang/[slug] — người viết, chủ đề, FAQ, nguồn, thẻ sản phẩm giữa bài', () => {
+  const FULL = {
+    ...ARTICLE,
+    topic: { slug: 'me-va-be', name: 'Mẹ & bé' },
+    bylineName: 'Biên tập Tubu Tree',
+    expertName: null,
+    expertTitle: null,
+    reviewedAt: '2026-12-02T03:00:00.000Z',
+    faq: [
+      { q: 'Ngâm rau bao lâu?', a: 'Khoảng 10 phút.' },
+      { q: 'Có cần xả lại không?', a: 'Có, xả dưới vòi nước.' },
+    ],
+    sources: [{ label: 'Bộ Y tế: rửa rau', url: 'https://moh.gov.vn/rua-rau' }],
+    bodyHtml: '<p>Mở đầu.</p><p>{{product:sp-1}}</p><h2>Cách làm</h2><p>{{product:sp-an}}</p><p>Kết.</p>',
+  };
+  const serve = (article: unknown, products: unknown = { data: [card(1)], meta: { page: 1, limit: 2, total: 1 } }) =>
+    mocks.get.mockImplementation(async (path: string) => {
+      if (path === '/articles/qua-tet-cho-bo-me') return article;
+      if (path === '/products') {
+        if (products instanceof Error) throw products;
+        return products;
+      }
+      throw new mocks.FakeNotFound(path);
+    });
+  const ldNodes = (box: HTMLElement) => [...box.querySelectorAll('script[type="application/ld+json"]')].map((n) => JSON.parse(n.textContent!));
+
+  it('người viết và ngày duyệt hiện ngay dưới tiêu đề, trước ảnh đại diện; có chuyên gia thì thêm một dòng', async () => {
+    serve({ ...FULL, expertName: 'Bác sĩ Lan', expertTitle: 'Dinh dưỡng' });
+    const box = await html();
+    const byline = box.querySelector('[data-testid="article-byline"]')!;
+    expect([...byline.querySelectorAll('span')].map((x) => x.textContent)).toEqual(['Biên tập Tubu Tree · Đã duyệt 02/12/2026', 'Bác sĩ Lan, Dinh dưỡng']);
+    expect(byline.compareDocumentPosition(box.querySelector('img')!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it('chưa có người duyệt (reviewedAt null): chỉ tên người viết, không có chữ "Đã duyệt"', async () => {
+    serve({ ...FULL, reviewedAt: null });
+    const box = await html();
+    expect(box.querySelector('[data-testid="article-byline"]')!.textContent).toBe('Biên tập Tubu Tree');
+  });
+
+  it('breadcrumb hiện chủ đề giữa Cẩm nang và tên bài, link tới trang chủ đề; JSON-LD cùng vệt', async () => {
+    serve(FULL);
+    const box = await html();
+    const crumbs = box.querySelector('nav[aria-label="Breadcrumb"]')!;
+    expect([...crumbs.querySelectorAll('a')].map((a) => a.getAttribute('href'))).toEqual(['/', '/cam-nang', '/cam-nang/chu-de/me-va-be']);
+    expect(crumbs.querySelector('[aria-current="page"]')!.textContent).toBe(ARTICLE.title);
+    const [article] = ldNodes(box);
+    expect(article['@graph'][1].itemListElement.map((c: { name: string }) => c.name)).toEqual(['Trang chủ', 'Cẩm nang', 'Mẹ & bé', ARTICLE.title]);
+  });
+
+  it('thứ tự cuối bài: thân → FAQ → nguồn → dòng lưu ý → sản phẩm gắn kèm → bài khác; dòng lưu ý là câu chuẩn', async () => {
+    serve(FULL);
+    const box = await html();
+    const marks = ['article-body', 'article-faq', 'article-sources', 'article-disclaimer', 'article-products', 'article-related'].map((id) => box.querySelector(`[data-testid="${id}"]`)!);
+    expect(marks.every(Boolean)).toBe(true);
+    for (let i = 1; i < marks.length; i++) expect(marks[i - 1]!.compareDocumentPosition(marks[i]!) & Node.DOCUMENT_POSITION_FOLLOWING, `khối ${i}`).toBeTruthy();
+    expect(marks[3]!.textContent).toBe('Bài viết chỉ để tham khảo, không thay lời khuyên của bác sĩ.');
+  });
+
+  it('FAQ dựng <details> từng câu và khai FAQPage; nguồn mở tab mới với rel nofollow noopener', async () => {
+    serve(FULL);
+    const box = await html();
+    expect(box.querySelectorAll('[data-testid="article-faq"] details')).toHaveLength(2);
+    const faqLd = ldNodes(box).find((n) => n['@type'] === 'FAQPage');
+    expect(faqLd.mainEntity.map((m: { name: string }) => m.name)).toEqual(['Ngâm rau bao lâu?', 'Có cần xả lại không?']);
+    const link = box.querySelector('[data-testid="article-sources"] a')!;
+    expect(link.getAttribute('rel')).toBe('nofollow noopener');
+    expect(link.getAttribute('target')).toBe('_blank');
+  });
+
+  it('bài chưa có FAQ và nguồn (hay API bản cũ không trả): không có khối FAQ, nguồn, không khai FAQPage; dòng lưu ý vẫn có', async () => {
+    serve({ ...ARTICLE, topic: null });
+    const box = await html();
+    expect(box.querySelector('[data-testid="article-faq"]')).toBeNull();
+    expect(box.querySelector('[data-testid="article-sources"]')).toBeNull();
+    expect(box.querySelector('[data-testid="article-byline"]')).toBeNull();
+    expect(box.querySelector('[data-testid="article-disclaimer"]')).not.toBeNull();
+    expect(ldNodes(box).some((n) => n['@type'] === 'FAQPage')).toBe(false);
+    expect(box.querySelector('nav[aria-label="Breadcrumb"]')!.querySelectorAll('a')).toHaveLength(2);
+  });
+
+  it('thẻ sản phẩm giữa bài: lấy theo slug ở máy chủ; slug không còn bán (không có trong kết quả) bị bỏ cả đoạn, trang vẫn dựng', async () => {
+    serve(FULL);
+    const box = await html();
+    expect(mocks.get).toHaveBeenCalledWith('/products', { query: { slugs: 'sp-1,sp-an', limit: 2 } });
+    const body = box.querySelector('[data-testid="article-body"]')!;
+    const slots = body.querySelectorAll('[data-testid="article-product-slot"]');
+    expect(slots).toHaveLength(1);
+    expect(slots[0]!.textContent).toContain('Sữa hạt 1');
+    expect(body.textContent).not.toContain('{{');
+    expect(body.textContent).toContain('Kết.');
+  });
+
+  it('tải sản phẩm giữa bài lỗi: lùi về sản phẩm gắn kèm đã đi cùng bài, không làm hỏng cả trang', async () => {
+    serve(FULL, new Error('503'));
+    const box = await html();
+    const slots = box.querySelectorAll('[data-testid="article-product-slot"]');
+    expect(slots).toHaveLength(1);
+    expect(slots[0]!.textContent).toContain('Sữa hạt 1');
+  });
+
+  it('bài không có thẻ sản phẩm nào trong thân: không gọi /products', async () => {
+    serve({ ...FULL, bodyHtml: '<p>Chỉ có chữ.</p>' });
+    await html();
+    expect(mocks.get.mock.calls.some(([p]) => p === '/products')).toBe(false);
+  });
+
+  it('JSON-LD Article: tác giả là tổ chức Tubu Tree; có chuyên gia thì là Person kèm chức danh', async () => {
+    serve(FULL);
+    expect(ldNodes(await html())[0]['@graph'][0].author).toMatchObject({ '@type': 'Organization', name: 'Tubu Tree' });
+    serve({ ...FULL, expertName: 'Bác sĩ Lan', expertTitle: 'Dinh dưỡng' });
+    expect(ldNodes(await html())[0]['@graph'][0].author).toEqual({ '@type': 'Person', name: 'Bác sĩ Lan', jobTitle: 'Dinh dưỡng' });
+  });
+});
+

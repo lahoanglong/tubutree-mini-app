@@ -1,14 +1,20 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
+import { parseArticleHtml } from '@tubutree/shared-types';
+import { fetchProductsBySlugs, type ProductCard } from '@tubutree/app-core/api/catalog';
+import { productTokenSlugs } from '@tubutree/app-core/content/article-product-tokens';
 import { fillCopy } from '@tubutree/app-core/shop-copy';
 import { ArticleBody } from '@/components/articles/article-body';
 import { ArticleCard } from '@/components/articles/article-card';
+import { ArticleFaq } from '@/components/articles/article-faq';
 import { ArticleImage } from '@/components/articles/article-image';
+import { ArticleSources } from '@/components/articles/article-sources';
+import { ListingBreadcrumb } from '@/components/layouts/listing-layout';
 import { ProductGrid, SectionHeader } from '@/components/mini';
 import { JsonLd } from '@/components/seo/json-ld';
 import { PageHeader } from '@/components/ui/page-header';
-import { articleCover, articleJsonLd, articleMetadata, fetchArticle, GUIDE_PATH, type ArticleDetail } from '@/lib/articles';
+import { articleCover, articleCrumbs, articleJsonLd, articleMetadata, fetchArticle, GUIDE_PATH, topicPath, type ArticleDetail } from '@/lib/articles';
 import { ApiNotFoundError, createServerHttp } from '@/lib/core-http-server';
 import { formatDate } from '@/lib/format-date';
 import { PAGE_NARROW } from '@/lib/page-frame';
@@ -32,6 +38,22 @@ async function loadArticle(slug: string): Promise<ArticleDetail | null> {
   }
 }
 
+/**
+ * Thẻ sản phẩm giữa bài theo giá và tồn hiện hành. Sản phẩm ẩn hay ngừng bán không có trong kết quả nên slug đó bị bỏ khỏi bài. Tải lỗi thì lùi về các sản phẩm gắn
+ * kèm đã đi cùng bài (cũng chỉ sản phẩm đang bán): thẻ giữa bài là phần phụ, không đáng làm hỏng cả trang đang đọc được.
+ */
+async function loadSlotProducts(a: ArticleDetail): Promise<Map<string, ProductCard>> {
+  const slugs = productTokenSlugs(parseArticleHtml(a.bodyHtml));
+  if (slugs.length === 0) return new Map();
+  let cards: ProductCard[];
+  try {
+    cards = await fetchProductsBySlugs(createServerHttp({ revalidate }), slugs);
+  } catch {
+    cards = a.products;
+  }
+  return new Map(cards.map((p) => [p.slug, p]));
+}
+
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   const { slug } = await params;
   const a = await loadArticle(slug);
@@ -48,18 +70,39 @@ const dateLine = (a: ArticleDetail): string => {
   return parts.join(' · ');
 };
 
+/** Người viết, ngày duyệt và (nếu có) chuyên gia: hai dòng chữ nhỏ dưới tiêu đề, như Mini App. */
+function Byline({ a }: { a: ArticleDetail }) {
+  const reviewed = a.reviewedAt ? fillCopy('guide.reviewed', { date: formatDate(a.reviewedAt) }) : null;
+  const who = [a.bylineName, reviewed].filter(Boolean).join(' · ');
+  const expert = a.expertName ? (a.expertTitle ? `${a.expertName}, ${a.expertTitle}` : a.expertName) : null;
+  if (!who && !expert) return null;
+  return (
+    <div
+      data-testid="article-byline"
+      className="mt-2 flex flex-col"
+      style={{ gap: 'var(--space-stack-xs)', fontSize: 'var(--type-caption-size)', lineHeight: 'var(--type-caption-lh)', color: 'var(--color-text-tertiary)' }}
+    >
+      {who && <span>{who}</span>}
+      {expert && <span>{expert}</span>}
+    </div>
+  );
+}
+
 export default async function GuideArticlePage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
   const a = await loadArticle(slug);
   if (!a) notFound();
+  const slotProducts = await loadSlotProducts(a);
   const cover = articleCover(a);
   const shopTitle = fillCopy('guide.shopTitle');
   const relatedTitle = fillCopy('guide.relatedTitle');
   return (
     <main className={`${PAGE_NARROW} pb-10 md:pt-6`}>
       <JsonLd data={articleJsonLd(a)} />
+      <ListingBreadcrumb trail={articleCrumbs(a).map((c, i, all) => ({ label: c.name, ...(i < all.length - 1 ? { href: c.href } : {}) }))} />
       <article>
-        <PageHeader title={a.title} subtitle={dateLine(a)} backHref={GUIDE_PATH} backLabel={fillCopy('guide.backList')} dense />
+        <PageHeader title={a.title} subtitle={dateLine(a)} parentHref={a.topic ? topicPath(a.topic.slug) : GUIDE_PATH} dense />
+        <Byline a={a} />
         {cover && (
           <ArticleImage
             src={cover}
@@ -71,7 +114,16 @@ export default async function GuideArticlePage({ params }: { params: Promise<{ s
             style={{ display: 'block', width: '100%', aspectRatio: '16 / 9', objectFit: 'cover', borderRadius: 'var(--radius-media)', background: 'var(--color-bg-media)' }}
           />
         )}
-        <ArticleBody html={a.bodyHtml} />
+        <ArticleBody html={a.bodyHtml} products={slotProducts} />
+        <ArticleFaq items={a.faq ?? []} />
+        <ArticleSources items={a.sources ?? []} />
+        <p
+          data-testid="article-disclaimer"
+          className="m-0 mt-8"
+          style={{ fontSize: 'var(--type-caption-size)', lineHeight: 'var(--type-caption-lh)', color: 'var(--color-text-tertiary)' }}
+        >
+          {fillCopy('guide.disclaimer')}
+        </p>
       </article>
 
       <section aria-label={shopTitle} className="mt-8" data-testid="article-products">

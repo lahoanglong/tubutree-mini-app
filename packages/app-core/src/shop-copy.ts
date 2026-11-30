@@ -214,6 +214,7 @@ export const SHOP_COPY: Record<string, string> = {
   'guide.intro': 'Mẹo dọn nhà, chọn quà và sống xanh mỗi ngày, kèm món dùng được ngay ở Tubu Tree.',
   'guide.published': 'Đăng {date}',
   'guide.updated': 'Cập nhật {date}',
+  'guide.reviewed': 'Đã duyệt {date}',
   'guide.shopTitle': 'Mua chính hãng tại Tubu Tree',
   'guide.relatedTitle': 'Bài khác trong Cẩm nang',
   'guide.empty': 'Cẩm nang chưa có bài nào',
