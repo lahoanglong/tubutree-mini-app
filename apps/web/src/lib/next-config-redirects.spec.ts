@@ -54,11 +54,13 @@ describe('next.config CSP', () => {
     expect(media?.split(' ')).toEqual(expect.arrayContaining(["'self'", 'blob:', 'https://res.cloudinary.com', 'https:']));
   });
 
-  it('frame-src chỉ mở cho khung nhúng YouTube không cookie (video trang chi tiết), không rơi về default-src', async () => {
+  it('frame-src chỉ mở cho khung nhúng YouTube không cookie (video trang chi tiết) và khung Turnstile (/dang-nhap), không rơi về default-src', async () => {
     const rules = await nextConfig.headers!();
     const csp = rules.flatMap((r) => r.headers).find((h) => h.key === 'Content-Security-Policy-Report-Only')!.value;
     const frame = csp.split('; ').find((d) => d.startsWith('frame-src '));
-    expect(frame).toBe("frame-src 'self' https://www.youtube-nocookie.com");
+    expect(frame).toBe("frame-src 'self' https://www.youtube-nocookie.com https://challenges.cloudflare.com");
+    const script = csp.split('; ').find((d) => d.startsWith('script-src '));
+    expect(script?.split(' ')).toEqual(expect.arrayContaining(["'self'", 'https://challenges.cloudflare.com']));
   });
 
   it('Permissions-Policy cho phép geolocation=(self) để tìm điểm thu gom rác gần khách trên Web, khoá camera và microphone', async () => {

@@ -3,8 +3,10 @@ import type { ConfigService } from '@nestjs/config';
 import type { EmailOtpMailer } from './email-otp.mailer';
 import { EmailOtpService } from './email-otp.service';
 import { MemoryEmailOtpStore, type EmailOtpStore } from './email-otp.store';
+import type { TurnstileOutcome, TurnstileVerifier } from './turnstile';
 import {
   canonicalEmail,
+  EMAIL_OTP_COOLDOWN_LONG_MS,
   EMAIL_OTP_DAILY_PER_IP,
   EMAIL_OTP_DAILY_TOTAL,
   EMAIL_OTP_HOUR_MS,
@@ -18,11 +20,12 @@ import {
   hashEmailOtp,
   maskEmail,
   normalizeEmail,
+  recipientCooldownMs,
 } from './email-otp.rules';
 
 const SECRET = 'access-secret-for-tests';
 
-function makeService(opts: { store?: EmailOtpStore | null; configured?: boolean; sendFails?: boolean } = {}) {
+function makeService(opts: { store?: EmailOtpStore | null; configured?: boolean; sendFails?: boolean; turnstile?: TurnstileOutcome | (() => TurnstileOutcome) } = {}) {
   let now = Date.parse('2026-11-28T03:00:00Z');
   const clock = {
     now: () => now,
@@ -40,9 +43,13 @@ function makeService(opts: { store?: EmailOtpStore | null; configured?: boolean;
     }),
   } as unknown as EmailOtpMailer;
   const config = { get: (k: string) => (k === 'JWT_ACCESS_SECRET' ? SECRET : undefined) } as unknown as ConfigService<never, true>;
-  const svc = new EmailOtpService(config, mailer, store);
+  const outcome = opts.turnstile;
+  const turnstile = outcome
+    ? ({ verify: jest.fn(async () => (typeof outcome === 'function' ? outcome() : outcome)) } as unknown as TurnstileVerifier)
+    : undefined;
+  const svc = new EmailOtpService(config, mailer, store, turnstile);
   const lastCode = () => sent[sent.length - 1]!.code;
-  return { svc, sent, mailer, clock, lastCode, store };
+  return { svc, sent, mailer, clock, lastCode, store, turnstile };
 }
 
 async function rejection(p: Promise<unknown>): Promise<{ status: number; body: Record<string, unknown> }> {
@@ -135,17 +142,58 @@ describe('EmailOtpService.request', () => {
     }
   });
 
-  it(`tối đa ${EMAIL_OTP_HOURLY_PER_EMAIL} mã/giờ cho một email (kể cả đổi IP) → 429 EMAIL_OTP_RATE_LIMITED`, async () => {
+  it('chờ gửi lại tăng dần theo người nhận: 60 giây, 60 giây, 3 phút, 3 phút, rồi 10 phút; resendAfterSec đúng bậc, kể cả khi đổi IP', async () => {
     const { svc, clock } = makeService();
-    for (let i = 0; i < EMAIL_OTP_HOURLY_PER_EMAIL; i++) {
-      await svc.request('a@x.com', `ip${i}`);
-      clock.advance(61_000);
+    const waits: number[] = [];
+    for (let i = 0; i < 6; i++) {
+      const out = await svc.request('a@x.com', `ip${i}`);
+      waits.push(out.resendAfterSec);
+      clock.advance(out.resendAfterSec * 1000 - 1000);
+      const early = await rejection(svc.request('a@x.com', `ip-other${i}`));
+      expect(early.body).toMatchObject({ code: 'EMAIL_OTP_COOLDOWN', retryAfterSec: 1 });
+      clock.advance(1000);
     }
-    const r = await rejection(svc.request('a@x.com', 'ip-new'));
-    expect(r.status).toBe(429);
-    expect(r.body.code).toBe('EMAIL_OTP_RATE_LIMITED');
-    clock.advance(60 * 60_000);
-    await expect(svc.request('a@x.com', 'ip-new')).resolves.toBeTruthy();
+    expect(waits).toEqual([60, 60, 180, 180, 600, 600]);
+    expect(waits).toEqual([1, 2, 3, 4, 5, 6].map((n) => recipientCooldownMs(n) / 1000));
+  });
+
+  it('chờ dài báo bằng phút và chỉ khách dùng thư mới nhất', async () => {
+    const { svc, clock } = makeService();
+    for (let i = 0; i < 5; i++) {
+      const out = await svc.request('a@x.com', 'ip1');
+      clock.advance(out.resendAfterSec * 1000);
+    }
+    const sixth = await svc.request('a@x.com', 'ip1');
+    expect(sixth.resendAfterSec).toBe(EMAIL_OTP_COOLDOWN_LONG_MS / 1000);
+    clock.advance(60_000);
+    const r = await rejection(svc.request('a@x.com', 'ip1'));
+    expect(r.body.retryAfterSec).toBe(540);
+    expect(String(r.body.message)).toContain('9 phút');
+    expect(String(r.body.message)).toContain('thư mới nhất');
+  });
+
+  it(`kẻ biết email xin mã liên tục suốt 3 giờ: hộp thư nhận không quá ${EMAIL_OTP_HOURLY_PER_EMAIL} thư trong một giờ, chủ hộp thư chờ nhiều nhất 10 phút`, async () => {
+    const { svc, clock, sent } = makeService();
+    const start = clock.now();
+    const sentAt: number[] = [];
+    let longestWait = 0;
+    let blockedSince: number | null = null;
+    while (clock.now() - start < 3 * EMAIL_OTP_HOUR_MS) {
+      try {
+        await svc.request('victim@x.com', `ip-attacker-${sentAt.length % 7}`);
+        sentAt.push(clock.now());
+        if (blockedSince !== null) longestWait = Math.max(longestWait, clock.now() - blockedSince);
+        blockedSince = null;
+      } catch (e) {
+        if (!(e instanceof HttpException) || e.getStatus() !== 429) throw e;
+        blockedSince ??= clock.now();
+      }
+      clock.advance(10_000);
+    }
+    expect(sent.length).toBe(sentAt.length);
+    expect(sentAt.length).toBeGreaterThanOrEqual(25);
+    expect(longestWait).toBeLessThanOrEqual(EMAIL_OTP_COOLDOWN_LONG_MS);
+    for (const t of sentAt) expect(sentAt.filter((u) => u >= t && u < t + EMAIL_OTP_HOUR_MS).length).toBeLessThanOrEqual(EMAIL_OTP_HOURLY_PER_EMAIL);
   });
 
   it('Gmail đổi dấu chấm/+nhãn không né được trần theo email', async () => {
@@ -314,12 +362,73 @@ describe('EmailOtpService.verify', () => {
   });
 
   it('kho lưu đúng định danh băm của hộp thư, không lưu email thô; ngày theo giờ Việt Nam', async () => {
-    const store: EmailOtpStore = { start: jest.fn().mockResolvedValue({ ok: true }), cancel: jest.fn(), verify: jest.fn().mockResolvedValue({ kind: 'ok' }) };
+    const store: EmailOtpStore = { start: jest.fn().mockResolvedValue({ ok: true, cooldownMs: 60_000 }), cancel: jest.fn(), verify: jest.fn().mockResolvedValue({ kind: 'ok' }) };
     const { svc } = makeService({ store });
     await svc.request('a@x.com', 'ip1', new Date('2026-11-28T18:30:00Z'));
     const arg = (store.start as jest.Mock).mock.calls[0][0];
     expect(arg.id).toBe(emailIdentityHash('a@x.com'));
     expect(JSON.stringify(arg)).not.toContain('a@x.com');
     expect(arg.day).toBe('2026-11-29');
+  });
+});
+
+describe('EmailOtpService.request — Cloudflare Turnstile', () => {
+  it('máy chủ không bật Turnstile (off) hoặc không có bộ kiểm: gửi như cũ, không cần token', async () => {
+    const off = makeService({ turnstile: { kind: 'off' } });
+    await expect(off.svc.request('a@x.com', 'ip1')).resolves.toBeTruthy();
+    expect(off.sent).toHaveLength(1);
+    const none = makeService();
+    await expect(none.svc.request('a@x.com', 'ip1')).resolves.toBeTruthy();
+  });
+
+  it('token hợp lệ: gửi mã; bộ kiểm nhận đúng token và IP thật của khách', async () => {
+    const { svc, sent, turnstile } = makeService({ turnstile: { kind: 'ok' } });
+    await svc.request('a@x.com', 'ip-key', new Date(), { token: 'tok-1', remoteIp: '203.0.113.7' });
+    expect(sent).toHaveLength(1);
+    expect(turnstile!.verify).toHaveBeenCalledWith('tok-1', '203.0.113.7');
+  });
+
+  it('thiếu token → 400 CAPTCHA_REQUIRED; không gửi thư, không tiêu lượt: khách thật gửi lại ngay được', async () => {
+    let outcome: TurnstileOutcome = { kind: 'missing' };
+    const { svc, mailer, sent } = makeService({ turnstile: () => outcome });
+    const r = await rejection(svc.request('a@x.com', 'ip1'));
+    expect(r.status).toBe(400);
+    expect(r.body.code).toBe('CAPTCHA_REQUIRED');
+    expect(String(r.body.message)).toContain('tải lại trang');
+    expect(mailer.send).not.toHaveBeenCalled();
+    outcome = { kind: 'ok' };
+    await expect(svc.request('a@x.com', 'ip1', new Date(), { token: 't' })).resolves.toMatchObject({ resendAfterSec: 60 });
+    expect(sent).toHaveLength(1);
+  });
+
+  it('token sai/hết hạn/dùng lại → 400 CAPTCHA_FAILED; không gửi thư, không đặt thời gian chờ cho hộp thư', async () => {
+    let outcome: TurnstileOutcome = { kind: 'rejected', codes: ['timeout-or-duplicate'] };
+    const { svc, mailer } = makeService({ turnstile: () => outcome });
+    for (let i = 0; i < EMAIL_OTP_HOURLY_PER_EMAIL + 2; i++) {
+      const r = await rejection(svc.request('victim@x.com', 'ip-bot', new Date(), { token: 'forged' }));
+      expect(r.body.code).toBe('CAPTCHA_FAILED');
+    }
+    expect(mailer.send).not.toHaveBeenCalled();
+    outcome = { kind: 'ok' };
+    await expect(svc.request('victim@x.com', 'ip-owner', new Date(), { token: 'good' })).resolves.toBeTruthy();
+  });
+
+  it('Cloudflare không trả lời: vẫn gửi mã (trần cũ còn giữ), ghi lỗi vận hành tối đa một dòng mỗi phút', async () => {
+    const error = jest.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
+    const { svc, sent } = makeService({ turnstile: { kind: 'unreachable', detail: 'quá 5 giây không trả lời' } });
+    const t0 = Date.parse('2026-11-30T15:00:00Z');
+    await svc.request('a@x.com', 'ip1', new Date(t0), { token: 't' });
+    await svc.request('b@x.com', 'ip1', new Date(t0 + 30_000), { token: 't' });
+    await svc.request('c@x.com', 'ip1', new Date(t0 + 61_000), { token: 't' });
+    expect(sent).toHaveLength(3);
+    expect(error).toHaveBeenCalledTimes(2);
+    expect(String(error.mock.calls[0]![0])).toContain('Turnstile');
+    error.mockRestore();
+  });
+
+  it('email sai định dạng báo trước, không gọi Cloudflare', async () => {
+    const { svc, turnstile } = makeService({ turnstile: { kind: 'ok' } });
+    expect((await rejection(svc.request('not-an-email', 'ip1'))).body.code).toBe('EMAIL_INVALID');
+    expect(turnstile!.verify).not.toHaveBeenCalled();
   });
 });

@@ -142,7 +142,7 @@ function LoginInner() {
           )}
           {emailOn && (
             <div className="mt-6 w-full">
-              <EmailLoginForm onStart={trackStart} onLoggedIn={onEmailLoggedIn} />
+              <EmailLoginForm onStart={trackStart} onLoggedIn={onEmailLoggedIn} captchaSiteKey={cfg?.turnstileSiteKey ?? null} />
             </div>
           )}
           {(zaloOn || googleOn) && (

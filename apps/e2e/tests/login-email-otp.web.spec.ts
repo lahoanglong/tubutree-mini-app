@@ -111,5 +111,38 @@ for (const width of [360, 375]) {
       const q = api.callsTo('GET', '/auth/google/start')[0]!.query;
       expect(q.get('redirect_uri')).toBe(new URL('/dang-nhap/google', baseURL).toString());
     });
+
+    test('API bật Turnstile: tải script Cloudflare (giả), gửi mã kèm token; ô kiểm tra ẩn không đẩy bố cục', async ({ page, api }) => {
+      mockLogin(api, { turnstileSiteKey: '1x00000000000000000000AA' });
+      // Script giả của Cloudflare: không ra mạng thật, trả token cố định khi trang gọi execute.
+      await page.route('https://challenges.cloudflare.com/**', (route) =>
+        route.fulfill({
+          contentType: 'application/javascript',
+          body: `window.__tsRender = [];
+            window.turnstile = {
+              render: function (el, o) { window.__tsRender.push({ sitekey: o.sitekey, action: o.action, appearance: o.appearance }); window.__tsOpts = o; return 'w1'; },
+              reset: function () {},
+              remove: function () {},
+              execute: function () { setTimeout(function () { window.__tsOpts.callback('e2e-turnstile-token'); }, 10); }
+            };`,
+        }),
+      );
+      await page.goto('/dang-nhap');
+      await expect(page.getByRole('button', { name: 'Nhận mã qua Email' })).toBeVisible();
+      await expect.poll(() => page.evaluate(() => (window as unknown as { __tsRender?: unknown[] }).__tsRender?.length ?? 0)).toBe(1);
+      expect(await page.evaluate(() => (window as unknown as { __tsRender: unknown[] }).__tsRender[0])).toEqual({
+        sitekey: '1x00000000000000000000AA',
+        action: 'email_otp',
+        appearance: 'interaction-only',
+      });
+      await page.getByLabel('Email').fill('khach@gmail.com');
+      await page.getByRole('button', { name: 'Nhận mã qua Email' }).click();
+      await expect(page.getByLabel('Mã đăng nhập')).toBeVisible();
+      const sent = api.callsTo('POST', '/auth/email-otp/request');
+      expect(sent).toHaveLength(1);
+      expect(sent[0]!.body).toEqual({ email: 'khach@gmail.com', captchaToken: 'e2e-turnstile-token' });
+      await expectNoSideScroll(page);
+      await shot(page, `w75-login-${width}-turnstile-code`);
+    });
   });
 }

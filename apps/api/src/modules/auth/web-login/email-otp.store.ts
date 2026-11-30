@@ -8,13 +8,19 @@ import {
   EMAIL_OTP_HOURLY_PER_EMAIL,
   EMAIL_OTP_HOURLY_PER_IP,
   EMAIL_OTP_MAX_WRONG,
+  EMAIL_OTP_COOLDOWN_LONG_AFTER,
+  EMAIL_OTP_COOLDOWN_LONG_MS,
+  EMAIL_OTP_COOLDOWN_MID_AFTER,
+  EMAIL_OTP_COOLDOWN_MID_MS,
   EMAIL_OTP_RESEND_COOLDOWN_MS,
   EMAIL_OTP_TTL_MS,
   EMAIL_OTP_WRONG_PER_HOUR,
+  recipientCooldownMs,
 } from './email-otp.rules';
 
 export type EmailOtpLimit = 'cooldown' | 'email_hourly' | 'ip_hourly' | 'ip_daily' | 'daily_cap';
-export type EmailOtpStartResult = { ok: true } | { ok: false; reason: EmailOtpLimit; retryAfterMs: number };
+/** `cooldownMs`: thời gian chờ trước lần gửi kế tới hộp thư này (dài dần theo số thư trong giờ, xem recipientCooldownMs). */
+export type EmailOtpStartResult = { ok: true; cooldownMs: number } | { ok: false; reason: EmailOtpLimit; retryAfterMs: number };
 export type EmailOtpVerifyResult = { kind: 'ok' } | { kind: 'wrong'; attemptsLeft: number } | { kind: 'locked' } | { kind: 'missing' };
 
 export interface EmailOtpStartInput {
@@ -54,7 +60,8 @@ const keys = (i: Omit<EmailOtpStartInput, 'codeHash'>) => [
 ];
 
 // KEYS: mã, chờ gửi lại, đếm giờ theo email, đếm giờ theo IP, đếm ngày, đếm ngày theo IP, lượt sai trong giờ theo email.
-// Bộ đếm thiếu hạn (PTTL -1) được đặt lại hạn để không kẹt mãi.
+// Bộ đếm thiếu hạn (PTTL -1) được đặt lại hạn để không kẹt mãi. Chờ gửi lại dài dần theo số thư tới hộp thư này trong giờ
+// (ARGV[3] cơ bản, ARGV[11..14] ngưỡng/độ dài bậc giữa và bậc dài), cùng luật với recipientCooldownMs.
 const START_LUA = `
 local cd = redis.call('PTTL', KEYS[2])
 if cd > 0 then return {'cooldown', cd} end
@@ -88,8 +95,12 @@ bump(KEYS[6], ARGV[5])
 redis.call('DEL', KEYS[1])
 redis.call('HSET', KEYS[1], 'h', ARGV[1], 'n', '0')
 redis.call('PEXPIRE', KEYS[1], ARGV[2])
-redis.call('SET', KEYS[2], '1', 'PX', ARGV[3])
-return {'ok', 0}
+local sent = tonumber(redis.call('GET', KEYS[3]) or '0')
+local cdms = tonumber(ARGV[3])
+if sent > tonumber(ARGV[13]) then cdms = tonumber(ARGV[14])
+elseif sent > tonumber(ARGV[11]) then cdms = tonumber(ARGV[12]) end
+redis.call('SET', KEYS[2], '1', 'PX', cdms)
+return {'ok', cdms}
 `;
 
 const CANCEL_LUA = `
@@ -158,9 +169,13 @@ export class RedisEmailOtpStore implements EmailOtpStore {
         EMAIL_OTP_DAILY_TOTAL,
         EMAIL_OTP_DAILY_PER_IP,
         EMAIL_OTP_WRONG_PER_HOUR,
+        EMAIL_OTP_COOLDOWN_MID_AFTER,
+        EMAIL_OTP_COOLDOWN_MID_MS,
+        EMAIL_OTP_COOLDOWN_LONG_AFTER,
+        EMAIL_OTP_COOLDOWN_LONG_MS,
       ]),
     );
-    if (kind === 'ok') return { ok: true };
+    if (kind === 'ok') return { ok: true, cooldownMs: ms };
     if (kind === 'cooldown' || kind === 'email_hourly' || kind === 'ip_hourly' || kind === 'ip_daily' || kind === 'daily_cap') return { ok: false, reason: kind, retryAfterMs: ms };
     throw new Error(`Redis trả kết quả lạ (email OTP start): ${kind}`);
   }
@@ -224,8 +239,9 @@ export class MemoryEmailOtpStore implements EmailOtpStore {
     this.bump(d, EMAIL_OTP_DAY_MS);
     this.bump(di, EMAIL_OTP_DAY_MS);
     this.values.set(c, { v: input.codeHash, n: 0, until: this.now() + EMAIL_OTP_TTL_MS });
-    this.values.set(cd, { v: '1', n: 0, until: this.now() + EMAIL_OTP_RESEND_COOLDOWN_MS });
-    return { ok: true };
+    const cooldownMs = recipientCooldownMs(this.count(he));
+    this.values.set(cd, { v: '1', n: 0, until: this.now() + cooldownMs });
+    return { ok: true, cooldownMs };
   }
 
   async cancel(input: Omit<EmailOtpStartInput, 'codeHash'>): Promise<void> {

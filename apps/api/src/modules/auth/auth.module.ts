@@ -16,6 +16,7 @@ import { EmailOtpService } from './web-login/email-otp.service';
 import { EmailOtpMailer } from './web-login/email-otp.mailer';
 import { EMAIL_OTP_STORE, RedisEmailOtpStore } from './web-login/email-otp.store';
 import { GoogleOAuthService } from './web-login/google-oauth.service';
+import { TurnstileVerifier } from './web-login/turnstile';
 
 @Module({
   imports: [PassportModule, JwtModule.register({}), StaffModule, VouchersModule, ExternalPointsModule],
@@ -26,6 +27,7 @@ import { GoogleOAuthService } from './web-login/google-oauth.service';
     JwtStrategy,
     EmailOtpService,
     EmailOtpMailer,
+    TurnstileVerifier,
     GoogleOAuthService,
     // Mã email nằm trên kết nối Redis sẵn có của BullMQ. App dựng không có QueueModule (vài test) thì không có kho: đăng nhập email trả 503.
     {
