@@ -2,7 +2,26 @@
 
 Nguồn: kênh YouTube `@tubu_tree`, đọc 30/11/2026: 12 video dài + 1.144 Shorts. Số trong ngoặc là lượt xem lúc đọc. Video số 1 của mỗi dòng là video nên gắn lên trang sản phẩm (phiên làm giao diện dùng); các video sau để dự phòng hoặc đăng lại.
 
-Shopee chưa đọc được nên chưa có link video Shopee. TikTok không có trong tệp này (video TikTok thường là bản gốc của Shorts).
+TikTok không có trong tệp này (video TikTok thường là bản gốc của Shorts).
+
+Video trên Shopee (đọc 30/11): trang Shopee của các món sau có video ở ảnh đầu. Video Shopee chỉ xem được trên trang Shopee; muốn gắn lên web phải tải về, việc này hỏi chủ trước. Nên dùng video YouTube ở bảng dưới, gắn được ngay.
+
+| Món | Trang Shopee có video |
+|---|---|
+| Nước rửa chén 3,8L / 3 chai 500ml | https://shopee.vn/product/859714895/23520258433 |
+| Nước ngâm rửa thực phẩm 3,8L | https://shopee.vn/product/859714895/20173096897 |
+| Nước ngâm rửa thực phẩm 1L | https://shopee.vn/product/859714895/23420495068 |
+| Nước giặt 500ml | https://shopee.vn/product/859714895/22723689700 |
+| Nước lau sàn 1L | https://shopee.vn/product/859714895/23420260775 |
+| Nước lau nhà sả chanh / quế | https://shopee.vn/product/859714895/23329011166 |
+| Vệ sinh bồn cầu 500ml | https://shopee.vn/product/859714895/24073441206 |
+| Nước rửa tay 300ml | https://shopee.vn/product/859714895/25873431491 |
+| Tinh dầu treo xe (web chưa có) | https://shopee.vn/product/859714895/21977462842 |
+| Dầu gội Fuse Lab 500g (web chưa có) | https://shopee.vn/product/859714895/56866312040 |
+| Bánh gạo lứt hạnh nhân BH.Nong (web chưa có) | https://shopee.vn/product/1589027489/56368962295 |
+| Giấm mật hoa dừa Sokfarm (web chưa có) | https://shopee.vn/product/1589027489/45917771358 |
+
+Video YouTube cho món mới kéo từ Shopee (tệp 07): tinh dầu treo xe https://www.youtube.com/shorts/OxbYYw1Iem0 (15); Visante tắm gội 3 trong 1 https://www.youtube.com/shorts/7Ae6dDSLLoc (926) và https://www.youtube.com/shorts/XNe2rj4lauY (645); nước matcha mật hoa dừa https://www.youtube.com/shorts/b0qHjxHOcMo (9); xịt lau đồ chơi Fuwa3e https://www.youtube.com/shorts/Q6LNGrnhTWU (881).
 
 Video Shorts dọc 9:16, dài 15–60 giây. Video dài (`youtu.be/…`) ngang 16:9.
 

@@ -10,7 +10,9 @@
 
 ## Nguồn thông tin và chỗ cần chủ kiểm
 
-Shopee chưa đọc được nên mô tả lấy từ: chữ in bao bì đã có trên web (enzyme lên men từ vỏ dứa, mùi hương), tên sản phẩm trên 2 gian hàng Lazada của Tubu, tên video YouTube `@tubu_tree`. Chỗ có dấu **[kiểm]** là thông tin lấy từ tên sản phẩm Lazada, chủ đối chiếu bao bì trước khi đăng. Khi đọc được Shopee, Claude so lại từng mô tả.
+Đợt 1–3 lấy từ: chữ in bao bì đã có trên web (enzyme lên men từ vỏ dứa, mùi hương), tên sản phẩm trên 2 gian hàng Lazada của Tubu, tên video YouTube `@tubu_tree`. Chỗ có dấu **[kiểm]** là thông tin lấy từ tên sản phẩm Lazada, chủ đối chiếu bao bì trước khi đăng.
+
+Ngày 30/11 đã đọc thêm mô tả Shopee (tệp 07). Đợt 4 và phần "Bổ sung từ Shopee" ở món 1 lấy từ trang Shopee của chính Tubu và Fuwa3e. Shopee ghi nhiều lời hứa web không được dùng (con số diệt khuẩn, tên viện kiểm nghiệm, "hữu cơ", "thuần chay", "an toàn cho mẹ bầu", công dụng tiêu hoá, giảm say xe): đã bỏ hết.
 
 ---
 
@@ -32,6 +34,13 @@ Shopee chưa đọc được nên mô tả lấy từ: chữ in bao bì đã có
 **Dung tích:** 100ml dùng thử, 500ml cho nhà ít người, 3,8L cho nhà 4 người dùng khoảng 2–3 tháng **[kiểm]**, Refill 10L rót lại vào chai cũ, rẻ nhất tính theo lít.
 
 **Nên mua kèm:** Nước ngâm rửa thực phẩm Fuwa3e, Muối rửa chén cho máy (nếu nhà có máy rửa chén).
+
+**Bổ sung từ Shopee (thêm vào cuối mô tả):**
+- Thành phần: enzyme lên men từ vỏ dứa, bồ hòn, Cocamidopropyl Betaine, Decyl glucoside, Sodium coco sulfate, Glycerin, Xanthan Gum, Baking soda, Phenoxyethanol, Potassium sorbate, hương dứa.
+- Ít bọt hơn nước rửa chén thường. Đó là đặc điểm của sản phẩm, không phải pha loãng.
+- Dùng trong vòng 24 tháng từ ngày sản xuất, trong 6 tháng sau khi mở nắp.
+- Để nơi khô thoáng, tránh nắng, dưới 45°C.
+- Nơi sản xuất: Công ty TNHH Fuwa Biotech, Việt Nam.
 
 ### 2. Nước ngâm rửa thực phẩm Fuwa3e (100ml, 1L, 3,8L, Refill 10L)
 
@@ -296,6 +305,112 @@ Chủ kiểm giá trước (tệp 02 mục B), rồi mới viết mô tả.
 | Cà phê sầu riêng Durica | Thơm sầu riêng, béo, cho người mê sầu riêng. |
 | Cà phê sữa dừa Kafedua | Sữa dừa béo, uống nóng hay đá đều ngon. |
 | Socola Choco-oke | Socola hoà tan uống liền, trẻ con người lớn đều thích. |
+
+---
+
+## Đợt 4: món kéo từ Shopee về web (tệp 07 mục 3)
+
+Đăng cùng lúc thêm món mới trên trang quản trị. Mỗi món cần ảnh: lấy từ trang Shopee (hỏi chủ trước khi tải) hoặc chủ gửi ảnh gốc.
+
+### 21. Tinh dầu treo xe Fuwa3e 10ml (Hạ, Thu, Đà Lạt)
+
+**Câu mở:** Lọ tinh dầu nhỏ treo trong xe, 3 mùi để chọn, mùi nồng hay nhẹ tuỳ bạn chỉnh.
+
+**Dùng để:** treo trong ô tô cho xe bớt mùi ẩm, mùi thuốc lá, mùi xe mới. Làm quà Tết cho người lái xe.
+
+**Vì sao chọn:**
+- 3 mùi: Hạ (quýt, chanh), Thu (bạc hà, bưởi), Đà Lạt (gỗ thông).
+- Chỉnh được độ thơm: tháo hẳn nắp nhựa bên trong cho mùi nồng, chỉ đâm thủng một lỗ cho mùi nhẹ.
+- Một lọ thơm khoảng 2–4 tuần **[kiểm]**.
+- Lọ 10ml, nắp gỗ, kèm dây treo, gọn trong xe.
+
+**Cách dùng:**
+1. Xoay mở nắp gỗ.
+2. Tháo hoặc đâm thủng nắp nhựa bên trong.
+3. Đóng nắp nhựa và nắp gỗ lại, dốc ngược lọ cho tinh dầu thấm vào nắp gỗ.
+4. Treo lên gương hoặc chỗ bạn muốn trong xe.
+
+**Lưu ý:** treo xa tầm tay trẻ em. Lâu không dùng thì đậy kín nắp nhựa. Dùng trong vòng 3 năm từ ngày sản xuất. Người nhạy mùi nên chỉnh mùi nhẹ trước.
+
+**Nơi sản xuất:** Công ty TNHH Fuwa Biotech, Việt Nam.
+
+**Nên mua kèm:** Xịt khử mùi ô tô Fuwa3e 150ml, Lau nội thất ô tô Fuwa3e 300ml (bộ quà C5, tệp 05).
+
+### 22. Dầu gội, dầu xả, gel tắm Fuse Lab 500g
+
+**Câu mở (dầu gội):** Dầu gội từ vỏ dứa lên men, thêm bồ kết và nha đam, 2 mùi Hương thảo và Hoa cam.
+
+**Dùng để:** gội đầu hằng ngày. Hợp người có da đầu dầu, tóc dễ bết.
+
+**Vì sao chọn:**
+- Nền dịch lên men từ vỏ dứa, do Fuwa Biotech làm (cùng nhà làm Fuwa3e).
+- Có bồ kết và nha đam trong thành phần.
+- Hương thảo: mùi lá thơm mát. Hoa cam: mùi hoa dịu **[kiểm]**.
+- Chai 500g dùng lâu. Muốn thử trước thì có bản 50g.
+
+**Cách dùng:** làm ướt tóc, lấy một lượng vừa đủ, xoa nhẹ da đầu 1–2 phút, xả sạch. Dùng tiếp dầu xả cùng mùi.
+
+**Thông tin:** sản xuất bởi Công ty CP Nghiên cứu và Sản xuất Fuwa Biotech, Công ty CP Fuse Lab đưa ra thị trường. Số công bố mỹ phẩm 25/26/CBMP-TH. Dùng trong vòng 3 năm từ ngày sản xuất.
+
+**Dầu xả 500g (Hương thảo, Hoa cam):** câu mở "Dầu xả cùng mùi với dầu gội Fuse Lab, giúp tóc mềm, dễ chải." Cách dùng: sau khi gội, thoa lên thân và ngọn tóc, để 1–2 phút, xả sạch **[kiểm]**.
+
+**Gel tắm 500g (Khổ qua nha đam, Cà phê dứa):** câu mở "Gel tắm nền vỏ dứa lên men, 2 mùi: Khổ qua nha đam mát, Cà phê dứa thơm." Chưa đọc trang chi tiết; chủ gửi chữ bao bì để viết tiếp **[kiểm]**.
+
+**Nên mua kèm:** dầu gội + dầu xả cùng mùi. Bản 50g làm quà dùng thử trong hộp quà Tết.
+
+### 23. Bánh gạo lứt hạnh nhân BH.Nong 300g
+
+**Câu mở:** Bánh giòn từ gạo lứt, hạnh nhân, khoai lang, mè đen, ngọt dịu từ đường hoa dừa.
+
+**Dùng để:** ăn xế, ăn sáng nhẹ, bỏ túi đi làm, đi học, đi chơi.
+
+**Vì sao chọn:**
+- Béo bùi từ hạnh nhân xay và mè đen.
+- Ngọt dịu từ khoai lang và đường hoa dừa, không ngọt gắt.
+- Hộp 300g chia 20 tuýp nhỏ, mở ăn từng phần.
+
+**Cách dùng:** xé ăn liền. Ngon hơn khi ăn cùng trà gạo lứt, cà phê hoặc sữa hạt.
+
+**Thành phần:** bột mì, gạo lứt, khoai lang, hạnh nhân, mè đen, dầu mè, đường hoa dừa, muối.
+
+**Lưu ý:** có hạnh nhân, mè và bột mì. Ai không ăn được các món này thì không dùng. Mở ra thì cột kín túi để giữ giòn. Bánh giòn nên có thể vỡ nhẹ khi giao. Dùng trong vòng 6 tháng từ ngày sản xuất.
+
+**Nơi sản xuất:** Công ty TNHH Thực phẩm Dinh dưỡng BH.Nong Food.
+
+**Nên mua kèm:** Trà gạo lứt rẫy đậu đen BH.Nong, Sữa hạt gạo lứt nảy mầm BH.Nong.
+
+### 24. Giấm mật hoa dừa Sokfarm (265ml, 500ml)
+
+**Câu mở:** Giấm lên men từ mật hoa dừa Trà Vinh, chua dịu, thơm mùi hoa dừa.
+
+**Dùng để:** trộn gỏi, salad, pha nước chấm, ướp thịt cá, nấu canh chua. Pha loãng để uống.
+
+**Vì sao chọn:**
+- Chỉ một thành phần: giấm mật hoa dừa.
+- Lên men 6 tháng, còn "giấm mẹ": lớp men đục lắng ở đáy chai là bình thường, lắc nhẹ trước khi dùng **[kiểm]**.
+- Vị chua dịu, có mùi thơm của hoa dừa.
+
+**Cách dùng:**
+- Nấu ăn: dùng như giấm thường.
+- Pha uống: 1–2 muỗng cà phê (5–10ml) với 150–200ml nước ấm. Thích ngọt thì thêm chút mật hoa dừa cô đặc Sokfarm.
+
+**Bảo quản:** nơi khô mát, tránh nắng, đậy kín nắp sau khi dùng. Dùng trong vòng 60 tháng từ ngày sản xuất.
+
+**Nên mua kèm:** Mật hoa dừa cô đặc Sokfarm, Nước tương mật hoa dừa Sokfarm.
+
+### 25. Combo kéo từ Shopee (dùng lại mô tả món lẻ)
+
+| Combo | Câu mở |
+|---|---|
+| Ngâm rửa thực phẩm 1L + Nước rửa chén 500ml | Cặp đôi cho bếp: ngâm rau trái trước, rửa chén sau. |
+| Nước rửa chén 3,8L + Ngâm rửa thực phẩm 3,8L | Bếp sạch đón Tết: 2 can lớn, dùng 2–3 tháng **[kiểm]**. |
+| Ngâm rửa thực phẩm 3,8L + 1L | Can lớn để rót lại, chai 1L để ngay bồn rửa. |
+| 3 chai vệ sinh nhà tắm và toilet 500ml | 3 chai cho 3 phòng tắm, hoặc dùng dần cả năm. |
+| 3 chai rửa tay dạng Gel 300ml | Đặt ở bếp, phòng tắm, bàn làm việc. |
+| 3 chai nước rửa chén 500ml | Rẻ hơn mua lẻ, dùng dần hoặc chia cho người nhà. |
+| Bộ dùng thử 5 chai 100ml | Thử cả bộ Fuwa3e trước khi mua chai lớn. |
+
+Mô tả bên dưới câu mở: chép phần "Dùng để", "Cách dùng" của từng món lẻ (đợt 1), ghi rõ combo gồm những chai nào.
 
 ---
 

@@ -127,13 +127,13 @@ Nước lau sàn sả chanh 500ml, Teriyaki mật hoa dừa Sokfarm 265g, 4 món
 
 7 món Hector và 4 món Visante có tên dài 70–100 ký tự (chép từ sàn). Đề xuất tên ngắn ở tệp 03.
 
-## E. Shopee: chưa rà, cách bổ sung
+## E. Shopee: đã rà ngày 30/11, xem tệp 07
 
-Lý do: Shopee bắt đăng nhập. Chrome của chủ chưa nối với Claude (tiện ích "Claude in Chrome" không phản hồi ngày 30/11), trình duyệt riêng của Claude chưa đăng nhập Shopee.
+Đã đọc 2 gian `shopee.vn/fuwa3e_official` (65 món) và `shopee.vn/tubu.tree` (101 món) bằng Chrome của chủ, chỉ xem. Kết quả ở [07-shopee.md](07-shopee.md):
 
-Hai cách bổ sung, chọn một:
+- So giá web với Shopee: web đắt hơn Shopee ở khoảng 30 món, nhiều hơn so với Lazada. Chênh lớn nhất: lau sàn 500ml (65.000 so với 45.190), ngâm 3,8L (245.000 so với 219.400 ở gian Tubu Tree).
+- 28 món Shopee có mà web chưa có, chia 2 đợt, kèm link trang Shopee và video.
+- 9 chương trình Shopee tháng 12, hạn đăng ký từng cái.
+- Lỗi giá và tên trên chính Shopee.
 
-1. Chủ mở Chrome, bấm biểu tượng Claude trên thanh công cụ, đăng nhập. Claude đọc `shopee.vn/tubu.tree` và `shopee.vn/fuwa3e_official`, chỉ xem.
-2. Chủ xuất danh sách sản phẩm từ Kênh Người Bán Shopee (tên, giá, số đã bán, số đánh giá) ra Excel, gửi vào thư mục này.
-
-Khi có số Shopee: thêm cột Shopee vào bảng 01, bổ sung mục A (món Shopee có mà web chưa có) và mục B (giá lệch), lấy chữ mô tả Shopee để đối chiếu tệp 03.
+Món Lazada ở mục A trên đây phần lớn cũng có trên Shopee. Danh sách kéo về web dùng bảng tệp 07 mục 3 (đã gộp cả hai sàn).

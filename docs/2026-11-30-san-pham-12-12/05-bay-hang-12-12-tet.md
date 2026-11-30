@@ -104,6 +104,8 @@ Hiện ở trang sản phẩm và giỏ hàng (khối "Thường mua cùng"):
 | Lau sàn sả chanh 1L, Lau đa năng 500ml, Dầu gội Pơ Lang 300g | giữ | chờ chủ kiểm | Lazada có thể đang rẻ hơn (tệp 02) |
 | Visante (5 món) | giữ | chờ chủ kiểm | Giá web thấp bất thường so với Lazada |
 
+Bảng trên chỉ so với Lazada. So với Shopee (tệp 07 mục 2) còn khoảng 30 món web đắt hơn; ưu tiên hạ lau sàn 500ml và 1L, ngâm 3,8L, ngâm 1L, rửa tay 300ml, vệ sinh nhà tắm 500ml.
+
 Sau khi chỉnh, viết trong bài đăng: "Giá trên tubutree.com không cao hơn sàn".
 
 ## 7. Điểm Xanh
