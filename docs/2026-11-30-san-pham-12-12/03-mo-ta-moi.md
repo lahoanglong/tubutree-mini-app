@@ -250,6 +250,20 @@ Mỗi món một câu mở, chủ bổ sung thành phần theo bao bì:
 | Dầu gội thảo dược 300g | Gội sạch, tóc mềm, mùi thảo mộc nhẹ. |
 | Nước tẩy trang 300ml | Tẩy trang dịu, không cay mắt. |
 
+### Kết quả đăng đợt 2 (tối 30/11, chủ duyệt)
+
+Chủ chọn "Duyệt, lưu cả 23 món". Đã sửa câu mở và mô tả của 23 món trên trang quản trị. Không đụng giá, ảnh, video, danh mục, tên món, Pancake, sàn.
+
+- 6 Pineboo: bọt rửa bình sữa 500ml, bọt tắm gội 500ml, bọt rửa tay 300ml, nước giặt 500ml và 2,1L, xịt tràm 150ml.
+- 2 ô tô: xịt khử mùi 150ml, lau nội thất 300ml.
+- 15 Pơ Lang: son A08, son gấc A07, son có màu, combo son, dầu rửa mặt, sữa rửa mặt, nước tẩy trang, combo sạch dịu nhẹ, dầu gội thảo dược, dầu gội-xả quả bơ, dầu ủ tóc, mặt nạ bơ tươi, mặt nạ ngủ, nước mùi già, dầu bơ tươi.
+- Không làm lại 3 món đã có mô tả mới từ trước: xịt tràm 50ml, combo 3 dầu rửa mặt, bộ 3 chai du lịch.
+- Nguồn: chữ bao bì đã có trên web (eco-enzyme vỏ dứa, bọt từ ngô, Outside Body Spray, Foaming Hand Soap for Kids). Phần Pơ Lang (rau má, tinh dầu cam và chanh; bồ kết, vỏ bưởi, hà thủ ô, sả chanh, hương nhu; cách dùng; nơi sản xuất) lấy từ mô tả bộ du lịch và combo dầu rửa mặt đã đăng.
+- Đã bỏ chỗ **[kiểm]** và lời hứa: tràm trà, mướp đắng, bạch đàn chanh, hương quýt bạc hà, "không gây nhức đầu", "hợp người say xe", "mẹ bầu và bé dùng được", "không cay mắt", "làm thủ công".
+- 4 món ít thông tin, cách dùng viết chung và dẫn về hướng dẫn in trên bao bì: dầu bơ tươi, dầu ủ tóc, mặt nạ ngủ, dầu gội-xả quả bơ. Chủ xem bao bì, có gì khác thì báo để sửa.
+- Kiểm sau khi lưu: cả 23 món trên API khớp đúng bản đã duyệt; 41 món đợt 1 vẫn còn nguyên.
+- Lỗi dữ liệu thấy khi làm, chưa sửa: tên "Sửa rửa mặt tạo bọt PƠ LANG 150ml" sai chữ (đúng là "Sữa"); "Son dưỡng gấc tươi A07" có thương hiệu "Tubu Tree", tên thiếu "PƠ LANG". Xịt khử mùi ô tô 150ml, nước mùi già, dầu gội-xả quả bơ, combo son, combo sạch dịu nhẹ đang có 0 ảnh.
+
 ---
 
 ## Đợt 3: hàng đối tác ăn uống và chăm sóc (sau 12/12)
