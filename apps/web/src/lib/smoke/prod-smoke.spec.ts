@@ -267,6 +267,33 @@ describe('prod-smoke: runSmoke với bản giả', () => {
     expect(out.results.some((r) => r.ok === false)).toBe(false);
     expect(out.results.find((r) => r.name.startsWith('Ghi bị chặn'))?.detail).toContain('POST');
   });
+
+  it('chunk /_next/static/ bị huỷ: tải lại một lần mỗi địa chỉ; 200 thì trang đạt, 404 hay quá giờ thì trang đỏ', async () => {
+    const chunk = `${SITE}/_next/static/chunks/app/channels/page-28950e1900a0c3dd.js`;
+    const gone = `${SITE}/_next/static/chunks/4375-76b0dee415aed518.js`;
+    const hung = `${SITE}/_next/static/css/27e782d218c214cb.css`;
+    const refetched: string[] = [];
+    const out = await runSmoke(opts(), {
+      fetchGet: async (u, accept) => {
+        if (!u.includes('/_next/static/')) return okFetch(u);
+        refetched.push(`${accept} ${u}`);
+        if (u === gone) return { status: 404, bytes: 0, text: '' };
+        if (u === hung) throw new Error('The operation was aborted due to timeout');
+        return { status: 200, bytes: 10, text: 'x' };
+      },
+      openBrowser: fakeBrowser((w, u) =>
+        cleanAudit({ url: u, abortedStatic: u === `${SITE}/` ? [chunk, chunk] : u.endsWith('/vuon-xanh') && w === 375 ? [chunk, gone, hung] : [] }),
+      ),
+      probeZmp: () => 'x',
+    });
+    expect(refetched.sort()).toEqual([chunk, gone, hung].map((u) => `*/* ${u}`).sort());
+    const red = out.results.filter((r) => r.ok === false);
+    expect(red.map((r) => r.name)).toEqual(['Vườn Xanh /vuon-xanh @375px']);
+    expect(red[0]!.detail).toBe(
+      `2 request hỏng: GET ${gone} net::ERR_ABORTED, tải lại: HTTP 404 | GET ${hung} net::ERR_ABORTED, tải lại: The operation was aborted due to timeout`,
+    );
+    expect(out.facts.pages).toMatchObject({ total: 10, ok: 9, failed: 2 });
+  });
 });
 
 describe('prod-smoke: trình duyệt thật chặn ghi (máy chủ cục bộ, không chạm PROD)', () => {
@@ -282,6 +309,8 @@ describe('prod-smoke: trình duyệt thật chặn ghi (máy chủ cục bộ, k
       const url = req.url ?? '/';
       if (url.startsWith('/sink')) return void res.writeHead(204).end();
       if (url.startsWith('/gone.png')) return void res.writeHead(404).end();
+      // Chunk treo: không bao giờ trả lời, tới khi smoke rời trang thì trình duyệt huỷ (ERR_ABORTED).
+      if (url.startsWith('/_next/static/')) return;
       res.writeHead(200, { 'content-type': 'text/html' });
       if (url.startsWith('/clean')) return void res.end(`${meta}<title>ok</title><main><h1>Trang sạch của máy chủ cục bộ</h1><p>Nội dung đủ dài để qua ngưỡng trang trống.</p><a href="/clean">về trang sạch</a></main>`);
       if (url.startsWith('/writes'))
@@ -293,6 +322,11 @@ describe('prod-smoke: trình duyệt thật chặn ghi (máy chủ cục bộ, k
           `${meta}<title>u</title><main><h1>Trang gửi dữ liệu lúc rời đi</h1><p>Nội dung đủ dài để qua ngưỡng trang trống.</p><a href="/clean">về trang sạch</a></main>` +
             `<script>const send=()=>{fetch('/sink/unload-fetch',{method:'POST',body:'a=1',keepalive:true}).catch(()=>{});};` +
             `addEventListener('pagehide',send);addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')send();});addEventListener('beforeunload',send);</script>`,
+        );
+      if (url.startsWith('/lazy-chunk'))
+        return void res.end(
+          `${meta}<title>l</title><main><h1>Trang nạp chunk sau khi tải xong</h1><p>Nội dung đủ dài để qua ngưỡng trang trống.</p><a href="/clean">về trang sạch</a></main>` +
+            `<script>addEventListener('load',()=>{fetch('/_next/static/chunks/hang.js').catch(()=>{});});</script>`,
         );
       if (url.startsWith('/broken')) return void res.end(`${meta}<title>b</title><main><h1>Trang hỏng có chủ ý, đủ chữ để không bị coi là trống</h1><a href="/clean">về</a></main><img src="/gone.png" alt=""><script>console.error("boom");</script><div style="width:900px;height:10px;background:red"></div>`);
       res.end('<!doctype html><title>?</title>');
@@ -308,6 +342,7 @@ describe('prod-smoke: trình duyệt thật chặn ghi (máy chủ cục bộ, k
   }, 60_000);
   afterAll(async () => {
     await browser?.close();
+    server.closeAllConnections();
     await new Promise<void>((r) => server.close(() => r()));
   });
 
@@ -315,6 +350,13 @@ describe('prod-smoke: trình duyệt thật chặn ghi (máy chủ cục bộ, k
     if (!browser) return ctx.skip();
     const a = await browser.audit(360, `${base}/clean`);
     expect(judgePage(a)).toEqual({ ok: true, problems: [] });
+  }, 60_000);
+
+  it('chunk /_next/static/ còn treo lúc đóng trang: ghi vào abortedStatic để tải lại, không tính hỏng ngay', async (ctx) => {
+    if (!browser) return ctx.skip();
+    const a = await browser.audit(360, `${base}/lazy-chunk`);
+    expect(a.abortedStatic).toEqual([`${base}/_next/static/chunks/hang.js`]);
+    expect(a.failed).toEqual([]);
   }, 60_000);
 
   it('POST, PUT và sendBeacon bị chặn tại trình duyệt: máy chủ không nhận yêu cầu ghi nào, và trang không đỏ vì thế', async (ctx) => {

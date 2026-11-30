@@ -4,7 +4,7 @@
 //   node scripts/smoke/prod-smoke.mjs [--web https://tubutree.com] [--api https://api.tubutree.com] [--widths 360,375] [--expect <khoá>=<giá trị> ...]
 // Kiểm:
 //   Trang chủ, /dang-nhap (ô Email có mặt), /quet-ma, /vuon-xanh, một trang sản phẩm (lấy từ sitemap): HTTP 200, 0 lỗi console, 0 request hỏng
-//     (kể cả HTTP >= 400), 0 cuộn ngang, ở từng khổ.
+//     (kể cả HTTP >= 400), 0 cuộn ngang, ở từng khổ. Chunk `/_next/static/` bị huỷ (ERR_ABORTED) được tải lại một lần bằng GET: 200 thì bỏ qua.
 //   GET <api>/api/config/public: JSON, emailLoginConfigured (boolean), seasonalTheme (none|christmas|tet); --expect so giá trị.
 //   GET <web>/sitemap.xml: urlset, đủ địa chỉ, cùng gốc với web, có trang chủ và sản phẩm.
 //   zmp CLI: ghi số bản CLI nếu có. zmp 4.x không có lệnh chỉ đọc nào cho số bản Testing, nên mục này chỉ báo, không bao giờ làm đỏ.
@@ -191,18 +191,42 @@ export function probeZmp(run = spawnSync) {
   return `zmp CLI ${m ? m[1] : 'có (không đọc được số bản)'}; zmp 4.x không có lệnh chỉ đọc cho số bản Testing nên bỏ qua`;
 }
 
-/**
- * Next huỷ yêu cầu nạp trước của <Link> khi liên kết trượt khỏi khung nhìn, trang chuyển cảnh hay smoke đóng trang: trình duyệt báo ERR_ABORTED dù máy
- * chủ không lỗi. Hai loại: dữ liệu RSC (`?_rsc=`) và chunk JS của route đích (`/_next/static/…`, nạp trước theo link trên trang). Chunk mà trang
- * thật sự cần mà không tải được thì Next ném ChunkLoadError, smoke vẫn bắt ở lỗi console/lỗi trang. ERR_ABORTED của ảnh hay API vẫn tính là hỏng.
- */
-export function isCancelledPrefetch(url, errorText) {
-  if (!errorText.includes('ERR_ABORTED')) return false;
-  if (/[?&]_rsc=/.test(url)) return true;
+/** Tệp tĩnh của Next (chunk JS, CSS): `/_next/static/…` ở đường dẫn, không tính chuỗi đó nằm trong query. */
+export function isNextStatic(url) {
   try {
     return new URL(url).pathname.startsWith('/_next/static/');
   } catch {
     return false;
+  }
+}
+
+/**
+ * Next huỷ yêu cầu nạp trước của <Link> khi liên kết trượt khỏi khung nhìn, trang chuyển cảnh hay smoke đóng trang: trình duyệt báo ERR_ABORTED dù máy
+ * chủ không lỗi. Hai loại: dữ liệu RSC (`?_rsc=`) và chunk JS/CSS của route đích (`/_next/static/…`, nạp trước theo link trên trang). Chunk tĩnh
+ * không được miễn thẳng: `recheckAbortedStatic` tải lại nó. ERR_ABORTED của ảnh hay API vẫn tính là hỏng.
+ */
+export function isCancelledPrefetch(url, errorText) {
+  if (!errorText.includes('ERR_ABORTED')) return false;
+  return /[?&]_rsc=/.test(url) || isNextStatic(url);
+}
+
+/**
+ * Chunk `/_next/static/` bị huỷ chỉ được bỏ qua khi tải lại đúng địa chỉ đó (GET) ra 200. Chunk trang cần mà máy chủ treo hay mất thì lần tải lại
+ * cũng hỏng, và vẫn tính là request hỏng. `seen` giữ kết quả theo địa chỉ để mỗi chunk chỉ tải lại một lần trong cả lượt smoke.
+ */
+export async function recheckAbortedStatic(audit, fetchGet, seen = new Map()) {
+  for (const url of new Set(audit.abortedStatic ?? [])) {
+    if (!seen.has(url)) {
+      seen.set(
+        url,
+        fetchGet(url, '*/*').then(
+          (r) => (r.status === 200 ? null : `HTTP ${r.status}`),
+          (e) => (e instanceof Error ? e.message : String(e)),
+        ),
+      );
+    }
+    const why = await seen.get(url);
+    if (why) audit.failed.push(`GET ${url} net::ERR_ABORTED, tải lại: ${why}`);
   }
 }
 
@@ -212,7 +236,7 @@ export function isCancelledPrefetch(url, errorText) {
  */
 export async function auditPage(context, blocked, url, { waitEmailForm = false } = {}) {
   const page = await context.newPage();
-  const audit = { url, status: 0, console: [], pageErrors: [], failed: [], bad: [], scrollWidth: 0, clientWidth: 0, emailForm: false, finalPath: '', textLength: 0, controls: 0 };
+  const audit = { url, status: 0, console: [], pageErrors: [], failed: [], bad: [], abortedStatic: [], scrollWidth: 0, clientWidth: 0, emailForm: false, finalPath: '', textLength: 0, controls: 0 };
   const blockedUrls = () => new Set(Array.from(blocked, (k) => k.slice(k.indexOf(' ') + 1)));
   page.on('console', (msg) => {
     if (msg.type() !== 'error') return;
@@ -229,7 +253,10 @@ export async function auditPage(context, blocked, url, { waitEmailForm = false }
       blocked.add(`${req.method()} ${req.url()}`);
       return;
     }
-    if (isCancelledPrefetch(req.url(), why)) return;
+    if (isCancelledPrefetch(req.url(), why)) {
+      if (isNextStatic(req.url())) audit.abortedStatic.push(req.url());
+      return;
+    }
     audit.failed.push(`${req.method()} ${req.url()} ${why}`.trim());
   });
   page.on('response', (res) => {
@@ -330,6 +357,7 @@ export async function runSmoke(opts, deps = {}) {
   const fetchGet = deps.fetchGet ?? get;
   const open = deps.openBrowser ?? openBrowser;
   const zmp = deps.probeZmp ?? probeZmp;
+  const staticChecks = new Map();
   const results = [];
   const facts = { pages: { total: 0, ok: 0, paths: 0, console: 0, failed: 0, sideways: 0, blocked: 0 }, config: '', sitemap: '', zmp: '' };
   const check = async (name, fn) => {
@@ -376,6 +404,7 @@ export async function runSmoke(opts, deps = {}) {
         facts.pages.total++;
         const r = await check(name, async () => {
           const audit = await browser.audit(width, `${opts.web}${p.path}`, { waitEmailForm: p.waitEmailForm });
+          await recheckAbortedStatic(audit, fetchGet, staticChecks);
           const verdict = judgePage(audit, { needEmailForm: p.waitEmailForm === true });
           facts.pages.console += audit.console.length + audit.pageErrors.length;
           facts.pages.failed += audit.failed.length + audit.bad.length;
