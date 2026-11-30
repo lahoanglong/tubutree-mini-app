@@ -189,6 +189,25 @@ describe('bảng màu Noel Xanh (tubu-w57-01) đạt 4,5:1 cho chữ — WCAG 1.
   });
 });
 
+describe('bảng màu Tết Xanh (tubu-w75-03) đạt 4,5:1 cho chữ — WCAG 1.4.3', () => {
+  const TET = readText(path.join(SRC, '../../../packages/design-tokens/src/seasonal-tet.css'));
+  const rgb = (name: string) => {
+    const v = firstDecl(TET, name);
+    expect(v, `thiếu ${name} trong seasonal-tet.css`).toBeTruthy();
+    return parseColor(v!).rgb;
+  };
+  // Tiêu đề và dòng phụ đỏ trên nền kem/hồng của thẻ; nút vàng chữ đỏ đậm; hàng dưới chữ đỏ trên nền kính kem (nền thẻ hồng lộ qua: đo trên hồng).
+  it.each([
+    ['--tet-red-deep', '--tet-cream'],
+    ['--tet-red-deep', '--tet-blush'],
+    ['--tet-text', '--tet-cream'],
+    ['--tet-text', '--tet-blush'],
+    ['--tet-red-deep', '--tet-gold'],
+  ])('%s trên %s', (fg, bg) => {
+    expect(ratio(rgb(fg), rgb(bg))).toBeGreaterThanOrEqual(4.5);
+  });
+});
+
 describe('hai nút màu và viên chuỗi của Chăm vườn (tubu-w62-01) đạt 4,5:1 cho chữ — WCAG 1.4.3', () => {
   const HUB = readText(path.join(SRC, 'css/game-hub.css'));
   const gradient = (sel: string) => {

@@ -414,6 +414,10 @@ export const SHOP_COPY: Record<string, string> = {
   'cart.shipEstimateFree': 'Miễn phí',
   'cart.shipEstimateRange': '{min}–{max}',
   'cart.totalEstimate': 'Tổng tạm tính',
+  // Dòng "Giao tới …" đầu giỏ (tubu-w75-03): địa chỉ dùng để tính phí giao (phường, tỉnh), chạm để đổi; chưa có địa chỉ thì mời chọn.
+  'cart.shipTo': 'Giao tới {area}',
+  'cart.shipToPick': 'Chọn địa chỉ giao hàng',
+  'cart.shipToAria': 'Giao tới {area}. Đổi địa chỉ giao hàng',
   // Món đang chọn hết hàng trong lúc khách vắng (cart/sold-out-recovery.ts): nút chính bỏ chọn món hết rồi sang Thanh toán, món hết vẫn ở giỏ.
   'cart.dropSoldOutCta': 'Bỏ món hết & thanh toán tiếp',
   'cart.dropSoldOutNote': '{names} đã hết hàng, được giữ lại trong giỏ.',

@@ -145,8 +145,8 @@ export function MemberCard() {
             {homeCopy.member.retry}
           </button>
         )}
-        {/* Mùa Noel: điểm danh là "Mở quà" của thẻ cây thông ngay dưới, không để hai nút cho cùng một việc. */}
-        {cfg.seasonalTheme !== 'christmas' && (
+        {/* Mùa Noel/Tết: điểm danh là "Mở quà"/"Mở lì xì" của thẻ mùa lễ ngay dưới, không để hai nút cho cùng một việc. */}
+        {cfg.seasonalTheme !== 'christmas' && cfg.seasonalTheme !== 'tet' && (
           <button
             type="button"
             className="tubu-press"

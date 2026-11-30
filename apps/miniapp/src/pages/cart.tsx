@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { lazy, Suspense, useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Page, useNavigate, useSnackbar } from 'zmp-ui';
 import { Box } from '../components/ui/box';
 import { useSmartNavigate } from '../lib/smart-nav';
@@ -90,6 +90,10 @@ import { CartUnlockSlot } from '../components/cart/freeship-booster/cart-unlock-
 import { CartVoucherHintStrip } from '../components/ui/cart-voucher-hint-strip';
 import { useCartVoucherHint } from '../components/checkout/use-cart-voucher-hint';
 import { useShippingEstimate } from '../components/checkout/use-shipping-estimate';
+import { CartShipTo } from '../components/cart/cart-ship-to';
+import { cartShipToView, defaultShipAddress } from '@tubutree/app-core/commerce/cart-ship-to';
+import { peekCheckoutDraft } from '@tubutree/app-core/commerce/checkout-draft';
+import { useAuthStore } from '../store/auth';
 import { settleWithin } from '../utils/settle-within';
 import { refillConfirmText, refillSwapOffers } from '@tubutree/app-core/refill/refill-swap';
 import { refillSavingBadge } from '@tubutree/app-core/refill/refill-saving';
@@ -206,6 +210,15 @@ function useOptimisticCart<TVars>(
   return useMutation(useOptimisticCartOptions(mutationFn, apply, onResponse));
 }
 
+/** Bộ nhớ theo phiên nơi màn Thanh toán giữ bản nháp; bị chặn thì null (dòng "Giao tới …" về địa chỉ mặc định). */
+function sessionOrNull(): Storage | null {
+  try {
+    return window.sessionStorage;
+  } catch {
+    return null;
+  }
+}
+
 export default function CartPage() {
   const navigate = useNavigate();
   const goSmart = useSmartNavigate();
@@ -226,6 +239,16 @@ export default function CartPage() {
       q.state.status === 'error'
         ? isTransientError(q.state.error)
         : cartRefetchOnReturn(q.state.dataUpdatedAt, countEdits(queryClient, 0) + queryClient.isMutating()),
+  });
+  // Dòng "Giao tới …" đầu giỏ (w75-03): địa chỉ Thanh toán chọn sẵn, cùng khoá sổ địa chỉ với Thanh toán nên đổi ở Sổ địa chỉ là giỏ thấy ngay;
+  // khách vừa chọn địa chỉ khác ở Thanh toán rồi về giỏ sửa thì theo bản nháp mà Thanh toán sẽ mở lại.
+  const userId = useAuthStore((s) => s.user?.id);
+  const draftAddressId = useMemo(() => peekCheckoutDraft(sessionOrNull(), userId, Date.now())?.addressId ?? null, [userId]);
+  const addresses = useQuery({
+    queryKey: ['addresses'],
+    queryFn: getAddresses,
+    enabled: phase === 'authenticated' && (cart.data?.items.length ?? 0) > 0,
+    staleTime: 30_000,
   });
   // Máy chủ gỡ mã khi giỏ rơi dưới đơn tối thiểu và chỉ báo đúng một lần: nhớ để khách thấy mã nào mất và cần mua thêm bao nhiêu.
   const removedCoupon = useRemovedCoupon(cart.data, formatVnd);
@@ -584,8 +607,11 @@ export default function CartPage() {
         </>
       ) : (
         <>
+          <Box px={3}>
+            <CartShipTo view={cartShipToView({ pending: addresses.isPending, area: defaultShipAddress(addresses.data, draftAddressId) })} href="/addresses" />
+          </Box>
           {showFreeship && (
-            <Box px={3} pt={2}>
+            <Box px={3}>
               <CartUnlockSlot level={unlockLevel}>
                 {greenBoxView ? (
                   <GreenBoxStrip view={greenBoxView} onMore={() => goSmart('/green-box')} />

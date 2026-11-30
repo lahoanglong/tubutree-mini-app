@@ -214,25 +214,29 @@ export class GuestCheckoutService {
     });
   }
 
-  /** Địa chỉ khách nhập gần nhất trên thiết bị này (addressFor giữ dòng mới nhất là mặc định); null khi chưa từng báo giá có địa chỉ. */
-  private async lastAddressId(userId: string): Promise<string | null> {
-    return (await this.prisma.address.findFirst({ where: { userId, isDefault: true }, orderBy: { id: 'desc' }, select: { id: true } }))?.id ?? null;
+  /**
+   * Địa chỉ khách nhập gần nhất trên thiết bị này (addressFor giữ dòng mới nhất là mặc định); null khi chưa từng báo giá có địa chỉ. Kèm phường, tỉnh
+   * để giỏ hiện "Giao tới …" (tubu-w75-03): chỉ phần đó, không tên, SĐT hay số nhà.
+   */
+  private async lastAddress(userId: string): Promise<{ id: string; ward: string; province: string } | null> {
+    return this.prisma.address.findFirst({ where: { userId, isDefault: true }, orderBy: { id: 'desc' }, select: { id: true, ward: true, province: true } });
   }
 
   /**
    * Báo giá có `address` (trang thanh toán) như trước. Không có `address` (giỏ /gio-hang): theo địa chỉ khách nhập gần nhất trên thiết bị này
-   * (cùng dòng địa chỉ nên cùng số với trang thanh toán); chưa từng nhập thì chỉ tiền hàng, giảm combo và Hộp Xanh, `shippingFee` và `total` là
-   * null (web hiện phí giao ước tính).
+   * (cùng dòng địa chỉ nên cùng số với trang thanh toán), kèm `shipTo` (phường, tỉnh của địa chỉ đó) cho dòng "Giao tới …"; chưa từng nhập thì chỉ
+   * tiền hàng, giảm combo và Hộp Xanh, `shippingFee`, `total` và `shipTo` là null (web hiện phí giao ước tính và lời mời chọn địa chỉ).
    */
   async quote(meta: GuestRequestMeta, dto: GuestQuoteDto) {
     const settings = await this.settingsOrNotFound();
     const user = await this.guestUser(meta.deviceId);
     await this.syncCart(user.id, dto.lines);
     const ipHash = this.ipHashOf(meta.ip);
-    const addressId = dto.address ? await this.addressFor(user.id, dto.address) : await this.lastAddressId(user.id);
+    const last = dto.address ? null : await this.lastAddress(user.id);
+    const addressId = dto.address ? await this.addressFor(user.id, dto.address) : (last?.id ?? null);
     if (!addressId) {
       const goods = await this.checkout.goodsQuote(user.id, buyerFlashLimitKeys(user, { phone: null, ipHash }));
-      return { ...goods, shippingFee: null, total: null };
+      return { ...goods, shippingFee: null, total: null, shipTo: null };
     }
     const q = dto.address
       ? await this.checkout.quote(user.id, { addressId } as QuoteDto, { ipHash })
@@ -244,6 +248,7 @@ export class GuestCheckoutService {
     }
     if (!blockedPaymentMethods.COD && q.total > settings.codMax) blockedPaymentMethods.COD = guestCodOverMaxMessage(settings.codMax);
     return {
+      ...(last ? { shipTo: { ward: last.ward, province: last.province } } : {}),
       // Món đang Giờ vàng mà lần mua này tính giá thường (SĐT, IP hay thiết bị đã mua hết suất của món): web mời đăng nhập Zalo.
       flashNotice: q.items.some((it) => it.flashLimitNotice != null),
       shipments: q.shipments,

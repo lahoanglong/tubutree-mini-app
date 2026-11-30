@@ -475,6 +475,10 @@ export const SHOP_COPY_MAX: Record<string, number | null> = {
   'cart.shipEstimateFree': 10,
   'cart.shipEstimateRange': 24,
   'cart.totalEstimate': 14,
+  // Dài theo tên phường, tỉnh: dòng một hàng tự cắt "…".
+  'cart.shipTo': null,
+  'cart.shipToPick': 24,
+  'cart.shipToAria': null,
   'cart.dropSoldOutCta': 28,
   // Liệt kê tên món hết hàng: dài theo tên.
   'cart.dropSoldOutNote': null,

@@ -11,9 +11,9 @@ export function normalizeSeasonalTheme(v: unknown): SeasonalTheme {
   return typeof v === 'string' && (SEASONAL_THEMES as readonly string[]).includes(v) ? (v as SeasonalTheme) : 'none';
 }
 
-/** Mùa đã có giao diện trên Trang chủ. `tet` để dành: chưa có giao diện nên vẽ như `none`, không tải chunk nào. */
-export function seasonHasHomeTheme(theme: SeasonalTheme): theme is 'christmas' {
-  return theme === 'christmas';
+/** Mùa có giao diện trên Trang chủ (Noel: cây thông rung quà; Tết: cây mai hái lộc, tubu-w75-03). `none` không vẽ gì, không tải chunk nào. */
+export function seasonHasHomeTheme(theme: SeasonalTheme): theme is 'christmas' | 'tet' {
+  return theme === 'christmas' || theme === 'tet';
 }
 
 /**
@@ -34,8 +34,12 @@ export function showsSiteSnow(app: keyof typeof SITE_SNOW_PAGES, pathname: strin
   return (pages.exact as readonly string[]).includes(pathname) || pages.prefix.some((p) => pathname === p || pathname.startsWith(`${p}/`));
 }
 
-/** Chiều cao thẻ cây thông (`.tubu-xmas-hero` trong design-tokens/src/seasonal-christmas.css): chỗ gắn giữ đúng chừng này khi chunk mùa lễ chưa về. */
-export const CHRISTMAS_HERO_HEIGHT = 160;
+/**
+ * Chiều cao thẻ mùa lễ (`.tubu-xmas-hero` trong design-tokens/src/seasonal-christmas.css, `.tubu-tet-hero` trong seasonal-tet.css): chỗ gắn giữ đúng
+ * chừng này khi chunk mùa lễ chưa về.
+ */
+export const SEASON_HERO_HEIGHT = 160;
+export const CHRISTMAS_HERO_HEIGHT = SEASON_HERO_HEIGHT;
 
 export type HintStorage = Pick<Storage, 'getItem' | 'setItem'>;
 
