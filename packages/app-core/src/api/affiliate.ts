@@ -226,6 +226,44 @@ export interface ProductStat {
   commission: number;
   orders: number;
 }
+/** Bảng xếp hạng CTV theo tháng VN: tháng này hoặc tháng trước (`GET /affiliate/leaderboard`). */
+export type CtvLeaderboardPeriod = 'current' | 'previous';
+export interface CtvLeaderboardRow {
+  rank: number;
+  /** Tên CTV đã bật hiện tên, còn lại "CTV #1234" (4 số cố định cho mỗi người). */
+  label: string;
+  named: boolean;
+  /** Đơn có hoa hồng đã giao trong tháng, trừ đơn bị trả. */
+  deliveredOrders: number;
+  /** Thưởng Điểm Xanh của hạng này: chỉ hiển thị, admin trao sau khi chốt tháng. */
+  prizePoints: number;
+  isMe: boolean;
+}
+export interface CtvLeaderboard {
+  period: CtvLeaderboardPeriod;
+  /** Tháng VN 'YYYY-MM'. */
+  monthKey: string;
+  totalRanked: number;
+  rows: CtvLeaderboardRow[];
+  me: {
+    rank: number | null;
+    deliveredOrders: number;
+    prizePoints: number;
+    /** Số đơn còn thiếu để vào nhóm 10 người dẫn đầu (0: đã ở trong); null ở tháng trước. */
+    ordersToEnter: number | null;
+    optIn: boolean;
+    /** Tên sẽ hiện nếu bật; null khi hồ sơ chưa có tên dùng được. */
+    publicName: string | null;
+    anonLabel: string;
+  };
+  prizes: { fromRank: number; toRank: number; points: number }[];
+}
+export const getCtvLeaderboard = (http: HttpClient, period: CtvLeaderboardPeriod = 'current') =>
+  http.get<CtvLeaderboard>('/affiliate/leaderboard', { query: period === 'previous' ? { month: 'previous' } : {} });
+/** Bật/tắt hiện tên mình trên bảng xếp hạng (mặc định tắt). */
+export const setCtvLeaderboardOptIn = (http: HttpClient, optIn: boolean) =>
+  http.post<{ optIn: boolean }>('/affiliate/leaderboard/opt-in', { optIn });
+
 export const getStorefrontAnalytics = (http: HttpClient) =>
   http.get<{ storefronts: StorefrontStat[] }>('/affiliate/analytics/storefronts');
 export const getProductBreakdown = (http: HttpClient) =>

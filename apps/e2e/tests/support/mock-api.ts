@@ -391,6 +391,15 @@ export const test = base.extend<{ api: MockApi; visualCapture: void }>({
       api.fallback('GET', '/waste/me/open-count', { count: 0 });
       // Đầu và chân trang web đọc cờ Đổi rác ở MỌI trang; spec nào cần cờ bật thì tự mock /config/public.
       api.fallback('GET', '/config/public', {});
+      // Tab "Xếp hạng" của trang CTV (w76-02) chỉ đọc khi mở tab hoặc ?tab=rank; mặc định tháng chưa có CTV nào có đơn giao. Spec của tab tự mock bảng có dòng.
+      api.fallback('GET', '/affiliate/leaderboard', {
+        period: 'current',
+        monthKey: '2026-12',
+        totalRanked: 0,
+        rows: [],
+        me: { rank: null, deliveredOrders: 0, prizePoints: 0, ordersToEnter: 1, optIn: false, publicName: null, anonLabel: 'CTV #0000' },
+        prizes: [],
+      });
       // Ô KPI đầu tab Đơn hàng (admin) đọc số đếm vận hành ở mọi lần mở tab; spec kiểm ô KPI tự mock số khác 0.
       api.fallback('GET', '/admin/orders/ops-counts', { guestWeb: 0, guestWebUnmerged: 0, bankTransferPending: 0, bankTransferOverdue: 0, overdueCancelled: 0, ttlHours: 24 });
       // Trang Hôm nay của ADMIN đọc thẻ "Điều phối hôm nay" ở mọi lần mở /admin; mặc định chưa có đơn, hàng sắp hết hay hoa hồng chờ chi.

@@ -345,11 +345,11 @@ function RetentionBlock({ data }: { data: NoelMetricsDTO }) {
   return (
     <Block
       title="Quay lại hôm sau (D+1)"
-      hint={`Khách đã đăng nhập, ngày ${rangeLabel(r.cohortFromDayKey, r.cohortToDayKey)} (chỉ lấy ngày đã đủ ngày kế tiếp). Nhóm Noel là có điểm danh nhận quà hoặc thao tác với cây, tuyết, thiệp trong ngày; điểm danh cũng làm được ở Vườn Xanh và trước khi bật mùa Noel, nên nhóm này chưa riêng cho người dùng Noel. Quay lại là có mặt trong app hôm sau.`}
+      hint={`Khách đã đăng nhập, ngày ${rangeLabel(r.cohortFromDayKey, r.cohortToDayKey)} (chỉ lấy ngày đã đủ ngày kế tiếp). Nhóm Noel là có mở quà ở cây thông Trang chủ hoặc thao tác với cây, tuyết, thiệp trong ngày; chỉ điểm danh ở Vườn Xanh không tính. Mở quà được ghi từ bản w76-02, ngày trước đó nhóm Noel chỉ gồm khách có thao tác. Quay lại là có mặt trong app hôm sau.`}
     >
       <div className="grid gap-2 sm:grid-cols-2">
-        <RetentionCard title="Có điểm danh hoặc thao tác Noel" g={r.noel} />
-        <RetentionCard title="Không điểm danh, không thao tác Noel" g={r.other} />
+        <RetentionCard title="Có mở quà hoặc thao tác Noel" g={r.noel} />
+        <RetentionCard title="Không mở quà, không thao tác Noel" g={r.other} />
       </div>
       {gap && <p className="mt-2 text-sm text-stone-900">Chênh lệch: <strong>{gap}</strong>.</p>}
       {small && <Notice tone="warning">{`Mẫu còn nhỏ (dưới ${MIN_RETENTION_SAMPLE} lượt khách-ngày ở một nhóm), chưa đủ để kết luận.`}</Notice>}

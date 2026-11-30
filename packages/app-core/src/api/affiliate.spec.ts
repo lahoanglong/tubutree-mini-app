@@ -34,6 +34,21 @@ describe('affiliate — đúng route, query, body, Idempotency-Key', () => {
       { method: 'post', path: '/affiliate/milestones/m1/claim', body: { month: '2026-09' } },
     ],
     [
+      'getCtvLeaderboard()',
+      (h) => a.getCtvLeaderboard(h),
+      { method: 'get', path: '/affiliate/leaderboard', opts: { query: {} } },
+    ],
+    [
+      'getCtvLeaderboard(previous)',
+      (h) => a.getCtvLeaderboard(h, 'previous'),
+      { method: 'get', path: '/affiliate/leaderboard', opts: { query: { month: 'previous' } } },
+    ],
+    [
+      'setCtvLeaderboardOptIn',
+      (h) => a.setCtvLeaderboardOptIn(h, true),
+      { method: 'post', path: '/affiliate/leaderboard/opt-in', body: { optIn: true } },
+    ],
+    [
       'registerAffiliate()',
       (h) => a.registerAffiliate(h),
       { method: 'post', path: '/affiliate/register', body: {} },

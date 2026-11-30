@@ -4,8 +4,8 @@ import { needsTaxIdForAutoTransfer, commissionPendingNote, COMMISSION_PENDING_NO
 const ZERO = { monthCommission: 0, pendingCommission: 0, withdrawableCommission: 0, totalConversions: 0 };
 
 describe('CTV_TAB_KEYS', () => {
-  it('ba tab theo thứ tự Tổng quan, Hoa hồng, Chia sẻ', () => {
-    expect(CTV_TAB_KEYS).toEqual(['overview', 'commission', 'share']);
+  it('bốn tab theo thứ tự Tổng quan, Hoa hồng, Chia sẻ, Xếp hạng', () => {
+    expect(CTV_TAB_KEYS).toEqual(['overview', 'commission', 'share', 'rank']);
   });
 });
 

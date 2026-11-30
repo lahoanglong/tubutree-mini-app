@@ -72,6 +72,7 @@ export const CLIENT_EVENT_NAMES = [
   'campaign_banner_click',
   'campaign_landing_view',
   'noel_action',
+  'gift_open',
 ] as const;
 
 /**
