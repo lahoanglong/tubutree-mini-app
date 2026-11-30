@@ -817,11 +817,13 @@ describe('/dang-nhap — Email kèm Cloudflare Turnstile (w75-02)', () => {
     const { container } = mount(<LoginPage />);
     await flush();
     await sendEmail(container);
+    // Chỉ đếm lệnh xin mã: hàng đợi analytics dùng chung apiFetch và tự gửi /events/web khi đủ lô, lúc nào tuỳ số test chạy trước.
+    const otpRequests = () => mocks.apiFetch.mock.calls.filter(([path]) => path === '/auth/email-otp/request');
     expect(alertText(container)).toContain('Chưa kiểm tra được bạn không phải máy');
-    expect(mocks.apiFetch).not.toHaveBeenCalled();
+    expect(otpRequests()).toHaveLength(0);
     click(byText(container, 'button', 'Nhận mã qua Email'));
     await flush(8);
-    expect(mocks.apiFetch).toHaveBeenCalledTimes(1);
+    expect(otpRequests()).toHaveLength(1);
   });
 
   it('API từ chối token (CAPTCHA_FAILED): hiện đúng câu của API, vẫn ở bước nhập email', async () => {
