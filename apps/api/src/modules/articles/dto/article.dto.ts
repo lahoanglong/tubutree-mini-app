@@ -1,5 +1,5 @@
 import { Type } from 'class-transformer';
-import { ArrayMaxSize, IsArray, IsNotEmpty, IsOptional, IsString, Matches, MaxLength, ValidateNested } from 'class-validator';
+import { ArrayMaxSize, ArrayMinSize, IsArray, IsNotEmpty, IsOptional, IsString, Matches, MaxLength, ValidateNested } from 'class-validator';
 import { ARTICLE_BODY_MAX, ARTICLE_DESC_MAX, ARTICLE_PRODUCTS_MAX, ARTICLE_SLUG_MAX, ARTICLE_TITLE_MAX } from '@tubutree/shared-types';
 import { Trim } from '../../../common/decorators/trim.decorator';
 import { OptionalNotNull } from '../../../common/decorators/optional-not-null.decorator';
@@ -72,6 +72,13 @@ export class ArticleClaimsCheckDto {
   @IsString() @MaxLength(ARTICLE_BODY_MAX) bodyHtml!: string;
   @IsOptional() @IsString() @MaxLength(200) coverAlt?: string | null;
   @IsOptional() @IsArray() @ArrayMaxSize(ARTICLE_FAQ_MAX) @ValidateNested({ each: true }) @Type(() => ArticleFaqDto) faq?: ArticleFaqDto[];
+}
+
+/** AI soạn nháp: máy chủ tự lấy chủ đề và dữ liệu sản phẩm theo mã, không nhận chữ mô tả sản phẩm từ máy khách. */
+export class ArticleAiDraftDto {
+  @Trim() @IsString() @IsNotEmpty() @MaxLength(120) focusKeyword!: string;
+  @IsString() @IsNotEmpty() @MaxLength(40) topicId!: string;
+  @IsArray() @ArrayMinSize(1) @ArrayMaxSize(2) @IsString({ each: true }) @IsNotEmpty({ each: true }) @MaxLength(40, { each: true }) productIds!: string[];
 }
 
 export class ArticleListQuery extends PaginationQuery {

@@ -2,8 +2,9 @@ import { Body, Controller, Get, Param, Patch, Post } from '@nestjs/common';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { Roles } from '../../common/decorators/roles.decorator';
 import { AllowStaff } from '../../common/staff-permissions';
+import { ArticleAiService } from './article-ai.service';
 import { ArticlesService } from './articles.service';
-import { ArticleClaimsCheckDto, CreateArticleDto, PublishArticleDto, UpdateArticleDto } from './dto/article.dto';
+import { ArticleAiDraftDto, ArticleClaimsCheckDto, CreateArticleDto, PublishArticleDto, UpdateArticleDto } from './dto/article.dto';
 
 /**
  * Soạn bài "Cẩm nang" (/admin/cam-nang). ADMIN và STAFF nhóm MARKETING soạn, lưu nháp và gửi duyệt; chỉ ADMIN đăng và gỡ.
@@ -13,7 +14,10 @@ import { ArticleClaimsCheckDto, CreateArticleDto, PublishArticleDto, UpdateArtic
 @AllowStaff('MARKETING')
 @Controller('admin/articles')
 export class ArticlesAdminController {
-  constructor(private readonly articles: ArticlesService) {}
+  constructor(
+    private readonly articles: ArticlesService,
+    private readonly ai: ArticleAiService,
+  ) {}
 
   @Get()
   list() {
@@ -24,6 +28,12 @@ export class ArticlesAdminController {
   @Post('claims-check')
   claimsCheck(@Body() dto: ArticleClaimsCheckDto) {
     return this.articles.claimsCheck(dto);
+  }
+
+  /** AI soạn nháp: không ghi DB, trả bản nháp để người biên tập xem và lưu. */
+  @Post('ai-draft')
+  aiDraft(@Body() dto: ArticleAiDraftDto) {
+    return this.ai.draft(dto);
   }
 
   @Get(':id')

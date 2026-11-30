@@ -26,6 +26,7 @@ export * from './product-copy-fallback';
 export * from './copy-claims-guard';
 export * from './article-html';
 export * from './article-claims';
+export * from './legacy-blog-keywords';
 export * from './catalog-copy';
 export * from './order-discount';
 export * from './game-mini';

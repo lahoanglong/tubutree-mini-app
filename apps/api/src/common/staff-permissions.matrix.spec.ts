@@ -278,6 +278,7 @@ const EXPECTED: Record<string, Access> = {
   'POST /admin/articles/:id/publish': ADMIN_ONLY,
   'POST /admin/articles/:id/unpublish': ADMIN_ONLY,
   'POST /admin/articles/claims-check': [MARKETING],
+  'POST /admin/articles/ai-draft': [MARKETING],
   'GET /admin/article-topics': [MARKETING],
   'POST /admin/article-topics': [MARKETING],
   'PATCH /admin/article-topics/:id': [MARKETING],

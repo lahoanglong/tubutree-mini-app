@@ -7,7 +7,7 @@ import { RolesGuard } from '../../common/guards/roles.guard';
 import { ArticlesAdminController } from './articles-admin.controller';
 import { ArticleTopicsAdminController } from './article-topics-admin.controller';
 import { ArticlesController } from './articles.controller';
-import { ArticleClaimsCheckDto, CreateArticleDto, PublishArticleDto, UpdateArticleDto } from './dto/article.dto';
+import { ArticleAiDraftDto, ArticleClaimsCheckDto, CreateArticleDto, PublishArticleDto, UpdateArticleDto } from './dto/article.dto';
 import { CreateArticleTopicDto, UpdateArticleTopicDto } from './dto/article-topic.dto';
 
 const guard = new RolesGuard(new Reflector());
@@ -34,7 +34,7 @@ const canEnter = (controller: new (...a: never[]) => object, handler: string, us
 };
 
 describe('Phân quyền /admin/articles', () => {
-  it.each(['list', 'get', 'create', 'update', 'submit', 'claimsCheck'])('%s: ADMIN và STAFF nhóm MARKETING vào được, nhóm khác và khách không', (h) => {
+  it.each(['list', 'get', 'create', 'update', 'submit', 'claimsCheck', 'aiDraft'])('%s: ADMIN và STAFF nhóm MARKETING vào được, nhóm khác và khách không', (h) => {
     expect(canEnter(ArticlesAdminController, h, ADMIN)).toBe(true);
     expect(canEnter(ArticlesAdminController, h, MARKETING)).toBe(true);
     expect(canEnter(ArticlesAdminController, h, CSKH)).toBe(false);
@@ -110,6 +110,25 @@ describe('DTO bài viết', () => {
     expect(errs(ArticleClaimsCheckDto, { title: '', description: '', bodyHtml: '' })).toHaveLength(0);
     expect(errs(ArticleClaimsCheckDto, { title: 'a', description: 'b', bodyHtml: '<p>x</p>', coverAlt: null, faq: [{ q: 'q', a: 'a' }] })).toHaveLength(0);
     expect(errs(ArticleClaimsCheckDto, { title: 'a' }).length).toBeGreaterThan(0);
+  });
+});
+
+describe('DTO AI soạn nháp', () => {
+  const errs = (plain: object) => validateSync(plainToInstance(ArticleAiDraftDto, plain), { whitelist: true, forbidNonWhitelisted: true });
+  const ok = { focusKeyword: 'vệ sinh bình sữa', topicId: 'topic-me-va-be', productIds: ['p1'] };
+
+  it('từ khoá ≤ 120, chủ đề bắt buộc, 1–2 sản phẩm', () => {
+    expect(errs(ok)).toHaveLength(0);
+    expect(errs({ ...ok, productIds: ['p1', 'p2'] })).toHaveLength(0);
+    expect(errs({ ...ok, productIds: [] }).length).toBeGreaterThan(0);
+    expect(errs({ ...ok, productIds: ['p1', 'p2', 'p3'] }).length).toBeGreaterThan(0);
+    expect(errs({ ...ok, focusKeyword: 'x'.repeat(121) }).length).toBeGreaterThan(0);
+    expect(errs({ ...ok, focusKeyword: '   ' }).length).toBeGreaterThan(0);
+    expect(errs({ ...ok, topicId: '' }).length).toBeGreaterThan(0);
+  });
+
+  it('không nhận chữ mô tả sản phẩm từ máy khách', () => {
+    expect(errs({ ...ok, products: [{ name: 'x' }] }).length).toBeGreaterThan(0);
   });
 });
 
