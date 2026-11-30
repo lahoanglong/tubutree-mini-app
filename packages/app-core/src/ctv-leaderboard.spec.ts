@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { CtvLeaderboard } from './api/affiliate';
-import { CTV_RANK_COPY, CTV_RANK_PERIODS, rankMeLine, rankMonthLabel, rankOptInHint, rankPrizeText, rankRowAria } from './ctv-leaderboard';
+import { CTV_RANK_COPY, CTV_RANK_PERIODS, rankMeLine, rankMonthLabel, rankOptInHint, rankPrizeText, rankRowAria, rankRuleText } from './ctv-leaderboard';
 import { FORBIDDEN_TERMS } from './shop-copy';
 
 const me = (over: Partial<CtvLeaderboard['me']> = {}): CtvLeaderboard['me'] => ({
@@ -29,6 +29,13 @@ describe('ctv-leaderboard (chữ tab Xếp hạng)', () => {
     expect(rankMonthLabel('lạ')).toBe('lạ');
     expect(rankPrizeText(300_000)).toBe('300.000 điểm');
     expect(rankPrizeText(0)).toBe('');
+  });
+
+  it('luật đếm ghi mức tối thiểu từ API; tháng trước nhắc bảng còn đổi', () => {
+    expect(rankRuleText({ period: 'current', minOrderValue: 100_000 })).toBe(
+      'Xếp theo số đơn đã giao trong tháng, mỗi đơn từ 100.000đ tiền hàng. Đơn bị trả không tính. Bằng số đơn thì ai đạt trước đứng trên.',
+    );
+    expect(rankRuleText({ period: 'previous', minOrderValue: 100_000 })).toMatch(/Bằng số đơn thì ai đạt trước đứng trên\. Bảng tháng trước còn đổi nếu có đơn bị trả trong hạn đổi trả\.$/);
   });
 
   it('dòng của mình: trong nhóm 10, ngoài nhóm, chưa có đơn, tháng trước', () => {

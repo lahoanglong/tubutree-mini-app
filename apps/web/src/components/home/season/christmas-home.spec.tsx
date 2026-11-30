@@ -13,6 +13,7 @@ const mocks = vi.hoisted(() => ({
   checkIn: vi.fn(),
   push: vi.fn(),
   now: 0,
+  track: vi.fn(),
 }));
 vi.mock('@/lib/auth-phase', () => ({ useAuthPhase: () => mocks.phase }));
 vi.mock('@/lib/core-http', () => ({ coreHttp: {} }));
@@ -20,6 +21,7 @@ vi.mock('@/lib/use-check-in', () => ({
   useCheckIn: (enabled: boolean) => ({ status: enabled ? mocks.status : undefined, statusQ: { isError: false }, view: null, pending: false, checkIn: mocks.checkIn, message: mocks.message }),
 }));
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: mocks.push }) }));
+vi.mock('@/lib/analytics', () => ({ trackWebEvent: mocks.track }));
 vi.mock('@tubutree/app-core/server-clock', () => ({ serverNow: () => mocks.now }));
 
 import { SHAKE_MS } from '@tubutree/app-core/seasonal/christmas-hero';
@@ -46,6 +48,7 @@ beforeEach(() => {
   mocks.status = { ...OPEN_STATUS };
   mocks.message = null;
   mocks.checkIn.mockReset();
+  mocks.track.mockReset();
   mocks.push.mockReset();
   mocks.now = vn('2026-12-16T10:00:00');
   localStorage.clear();
@@ -70,10 +73,21 @@ describe('ChristmasHomeHero web (cùng luồng với Mini App)', () => {
     click(cta());
     expect(mocks.checkIn).toHaveBeenCalledTimes(1);
     mocks.status = { ...OPEN_STATUS, checkedInToday: true, todayPoints: 0, todayWater: 0 };
-    act(() => (mocks.checkIn.mock.calls[0]![0] as (ok: boolean) => void)(true));
+    act(() => (mocks.checkIn.mock.calls[0]![0] as (ok: boolean, opened: boolean) => void)(true, true));
+    expect(mocks.track).toHaveBeenCalledWith('gift_open', { season: 'christmas', surface: 'home' });
     expect(cta()).toBeNull();
     expect(c.textContent).toContain('Đã mở quà hôm nay');
     expect(c.textContent).toContain('Quà mới sau 14:00:00');
+  });
+
+  it('quà hôm nay đã nhận từ trước (máy khác, trạng thái trên máy còn cũ): không ghi gift_open; lỗi cũng không ghi', () => {
+    mount(<ChristmasHomeHero snowOn={false} />);
+    click(cta());
+    tick(SHAKE_MS);
+    click(cta());
+    act(() => (mocks.checkIn.mock.calls[0]![0] as (ok: boolean, opened: boolean) => void)(true, false));
+    act(() => (mocks.checkIn.mock.calls[0]![0] as (ok: boolean, opened: boolean) => void)(false, false));
+    expect(mocks.track.mock.calls.filter((c) => c[0] === 'gift_open')).toEqual([]);
   });
 
   it('mở quà lỗi: dòng phụ một dòng báo ngắn, câu đầy đủ của máy chủ đọc cho trình đọc màn hình; "Mở quà" bấm lại được', () => {
@@ -82,7 +96,7 @@ describe('ChristmasHomeHero web (cùng luồng với Mini App)', () => {
     tick(SHAKE_MS);
     click(cta());
     mocks.message = { text: 'Mất kết nối, thử lại sau', error: true };
-    act(() => (mocks.checkIn.mock.calls[0]![0] as (ok: boolean) => void)(false));
+    act(() => (mocks.checkIn.mock.calls[0]![0] as (ok: boolean, opened: boolean) => void)(false, false));
     expect(cta()!.textContent).toBe('Mở quà');
     const status = c.querySelector('[role="status"]')!;
     expect(status.querySelector('[aria-hidden="true"]')!.textContent).toBe('Chưa mở được, thử lại');
@@ -118,7 +132,7 @@ describe('ChristmasHomeHero web (cùng luồng với Mini App)', () => {
     tick(SHAKE_MS);
     click(cta());
     mocks.now = vn('2026-12-17T00:00:05');
-    act(() => (mocks.checkIn.mock.calls[0]![0] as (ok: boolean) => void)(true));
+    act(() => (mocks.checkIn.mock.calls[0]![0] as (ok: boolean, opened: boolean) => void)(true, true));
     expect(cta()!.textContent).toBe('Rung cây nhận quà');
   });
 

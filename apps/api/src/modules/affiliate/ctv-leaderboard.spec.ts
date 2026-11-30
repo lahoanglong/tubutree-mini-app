@@ -6,6 +6,8 @@ import type { PrismaService } from '../../prisma/prisma.service';
 import {
   anonLabel,
   buildLeaderboard,
+  countPurchases,
+  CTV_LEADERBOARD_MIN_ORDER,
   CTV_LEADERBOARD_PRIZES,
   deliveredCommissionWhere,
   monthOf,
@@ -14,6 +16,7 @@ import {
   publicName,
   sortCandidates,
   withOptIn,
+  type DeliveredCommissionRow,
   type RankCandidate,
   type RankUser,
 } from './ctv-leaderboard';
@@ -50,19 +53,25 @@ describe('ctv-leaderboard: luật thuần', () => {
     expect(monthOf('previous', at('2027-01-05T00:00:00Z')).key).toBe('2026-12');
   });
 
-  it('nhãn ẩn danh cố định cho mỗi tài khoản, 4 số, không chứa mã tài khoản', () => {
+  it('nhãn ẩn danh cố định cho mỗi tài khoản, 4 số, không chứa mã tài khoản, đổi theo khoá máy chủ', () => {
     expect(anonLabel('cuid_abc')).toBe(anonLabel('cuid_abc'));
     expect(anonLabel('cuid_abc')).toMatch(/^CTV #\d{4}$/);
     expect(anonLabel('cuid_abc')).not.toContain('abc');
+    const ids = Array.from({ length: 20 }, (_, i) => `cuid_${i}`);
+    expect(ids.map((id) => anonLabel(id, 'khoa-a'))).not.toEqual(ids.map((id) => anonLabel(id, 'khoa-b')));
   });
 
-  it('tên công khai: gộp khoảng trắng, cắt 40 ký tự, bỏ tên trông như SĐT', () => {
+  it('tên công khai: gộp khoảng trắng, cắt 40 ký tự, bỏ tên trông như SĐT, số tài khoản hay email', () => {
     expect(publicName('  Nguyễn   Thị  Thư ')).toBe('Nguyễn Thị Thư');
     expect(publicName(null)).toBeNull();
     expect(publicName('   ')).toBeNull();
     expect(publicName('0912345678')).toBeNull();
     expect(publicName('Thư 0912 345 678')).toBeNull();
     expect(publicName('Shop 2 con')).toBe('Shop 2 con');
+    expect(publicName('Lan 1234567')).toBeNull();
+    expect(publicName('Lan 123456')).toBe('Lan 123456');
+    expect(publicName('lan@gmail.com')).toBeNull();
+    expect(publicName('Lan @lan.shop')).toBeNull();
     const long = publicName('A'.repeat(60))!;
     expect(long.length).toBe(40);
     expect(long.endsWith('…')).toBe(true);
@@ -93,14 +102,40 @@ describe('ctv-leaderboard: luật thuần', () => {
     expect(withOptIn(['x'], true, NOW)).toEqual({ ctvLeaderboard: { optIn: true, at: NOW.toISOString() } });
   });
 
-  it('điều kiện đếm: hoa hồng còn hiệu lực, giao trong tháng, lớn hơn 0, bỏ đơn vãng lai chưa thu tiền', () => {
+  it('điều kiện đếm: hoa hồng còn hiệu lực, giao trong tháng, lớn hơn 0, đơn còn ở DELIVERED, bỏ đơn vãng lai chưa thu tiền', () => {
     const m = monthOf('current', NOW);
     expect(deliveredCommissionWhere(m)).toEqual({
       status: { in: ['LOCKED', 'APPROVED', 'PAID'] },
       lockedAt: { gte: m.start, lt: m.end },
       amount: { gt: 0 },
+      order: { status: 'DELIVERED' },
       NOT: { status: 'LOCKED', order: GUEST_ORDER_AWAITING_PAYMENT_WHERE },
     });
+  });
+
+  it('đếm theo lần mua: đơn tách theo nơi giao đếm một, lần mua dưới mức tối thiểu không đếm, lúc đạt là lần mua muộn nhất', () => {
+    const row = (affiliateUserId: string, orderId: string, total: number, lockedAt: string, checkoutGroup: string | null = null): DeliveredCommissionRow => ({
+      affiliateUserId,
+      orderId,
+      checkoutGroup,
+      lockedAt: at(lockedAt),
+      commissionableTotal: total,
+    });
+    const out = countPurchases([
+      row('a', 'o1', 60_000, '2026-12-02T00:00:00Z', 'o1'),
+      row('a', 'o2', 60_000, '2026-12-04T00:00:00Z', 'o1'),
+      row('a', 'o3', 150_000, '2026-12-03T00:00:00Z'),
+      row('a', 'o4', 99_999, '2026-12-09T00:00:00Z'),
+      row('b', 'o1', 100_000, '2026-12-02T00:00:00Z', 'o1'),
+      row('c', 'o5', 30_000, '2026-12-02T00:00:00Z'),
+      { ...row('d', 'o6', 500_000, '2026-12-02T00:00:00Z'), lockedAt: null },
+    ]);
+    expect(out.sort((x, y) => x.userId.localeCompare(y.userId))).toEqual([
+      { userId: 'a', deliveredOrders: 2, lastDeliveredAt: at('2026-12-04T00:00:00Z') },
+      { userId: 'b', deliveredOrders: 1, lastDeliveredAt: at('2026-12-02T00:00:00Z') },
+    ]);
+    expect(CTV_LEADERBOARD_MIN_ORDER).toBe(100_000);
+    expect(countPurchases([row('a', 'o1', 1, '2026-12-02T00:00:00Z')], 0)).toHaveLength(1);
   });
 });
 
@@ -123,6 +158,21 @@ describe('buildLeaderboard', () => {
     expect(view.me).toMatchObject({ rank: 3, deliveredOrders: 3, prizePoints: 100_000, ordersToEnter: 0, optIn: false, publicName: 'Cúc', anonLabel: anonLabel('c') });
     expect(view.totalRanked).toBe(3);
     expect(view.monthKey).toBe('2026-12');
+    expect(view.minOrderValue).toBe(CTV_LEADERBOARD_MIN_ORDER);
+  });
+
+  it('hai người trên bảng không bao giờ trùng nhãn "CTV #…"; nhãn của mình khớp dòng của mình', () => {
+    const ids = Array.from({ length: 400 }, (_, i) => `id${i}`);
+    const byLabel = new Map<string, string[]>();
+    for (const id of ids) byLabel.set(anonLabel(id), [...(byLabel.get(anonLabel(id)) ?? []), id]);
+    const pair = [...byLabel.values()].find((v) => v.length > 1);
+    expect(pair).toBeDefined();
+    const [first, second] = pair!;
+    const users = new Map([first!, second!].map((id) => [id, user(id)]));
+    const view = buildLeaderboard({ period: 'current', month, candidates: [cand(first!, 5), cand(second!, 4)], users, viewer: users.get(second!)! });
+    expect(view.rows[0]!.label).toBe(anonLabel(first!));
+    expect(view.rows[1]!.label).not.toBe(view.rows[0]!.label);
+    expect(view.me.anonLabel).toBe(view.rows[1]!.label);
   });
 
   it('bật mà hồ sơ không có tên dùng được thì vẫn ẩn danh', () => {
@@ -175,7 +225,7 @@ describe('buildLeaderboard', () => {
 });
 
 describe('CtvLeaderboardService', () => {
-  function prismaWith(opts: { viewer: RankUser | null; groups?: unknown[]; users?: RankUser[]; lockedMeta?: unknown; storefront?: unknown; commission?: unknown }) {
+  function prismaWith(opts: { viewer: RankUser | null; commissions?: unknown[]; users?: RankUser[]; lockedMeta?: unknown; storefront?: unknown; commission?: unknown }) {
     const update = jest.fn().mockResolvedValue({});
     const tx = {
       $queryRaw: jest.fn().mockResolvedValue(opts.lockedMeta === undefined ? [{ metadata: null }] : [{ metadata: opts.lockedMeta }]),
@@ -189,7 +239,7 @@ describe('CtvLeaderboardService', () => {
       storefront: { findFirst: jest.fn().mockResolvedValue(opts.storefront ?? null) },
       commission: {
         findFirst: jest.fn().mockResolvedValue(opts.commission ?? null),
-        groupBy: jest.fn().mockResolvedValue(opts.groups ?? []),
+        findMany: jest.fn().mockResolvedValue(opts.commissions ?? []),
       },
       $transaction: jest.fn((fn: (t: typeof tx) => unknown) => fn(tx)),
     };
@@ -203,26 +253,38 @@ describe('CtvLeaderboardService', () => {
     await expect(prismaWith({ viewer: null }).svc.setOptIn('x', true, NOW)).rejects.toBeInstanceOf(ForbiddenException);
   });
 
-  it('đọc một lượt gộp theo CTV với điều kiện đếm của tháng xem, rồi một lượt người dùng', async () => {
+  it('đọc một lượt hoa hồng với điều kiện đếm của tháng xem, gộp lần mua, rồi một lượt người dùng', async () => {
     const me = user('me');
+    const c = (affiliateUserId: string, orderId: string, checkoutGroup: string | null, day: number) => ({
+      affiliateUserId,
+      orderId,
+      lockedAt: at(`2026-11-${String(day).padStart(2, '0')}T00:00:00Z`),
+      commissionableTotal: 120_000,
+      order: { checkoutGroup },
+    });
     const { prisma, svc } = prismaWith({
       viewer: me,
-      groups: [
-        { affiliateUserId: 'me', _count: { _all: 4 }, _max: { lockedAt: at('2026-11-20T00:00:00Z') } },
-        { affiliateUserId: 'x', _count: { _all: 6 }, _max: { lockedAt: at('2026-11-21T00:00:00Z') } },
-      ],
+      commissions: [c('me', 'o1', 'o1', 3), c('me', 'o2', 'o1', 4), c('me', 'o3', null, 5), c('x', 'o4', null, 6), c('x', 'o5', null, 7), c('x', 'o6', null, 8)],
       users: [me, user('x')],
     });
     const view = await svc.get('me', 'previous', NOW);
     const month = monthOf('previous', NOW);
-    expect(prisma.commission.groupBy).toHaveBeenCalledWith({
-      by: ['affiliateUserId'],
+    expect(prisma.commission.findMany).toHaveBeenCalledWith({
       where: deliveredCommissionWhere(month),
-      _count: { _all: true },
-      _max: { lockedAt: true },
+      select: { affiliateUserId: true, orderId: true, lockedAt: true, commissionableTotal: true, order: { select: { checkoutGroup: true } } },
     });
     expect(prisma.user.findMany.mock.calls[0][0].where).toEqual({ id: { in: ['me', 'x'] } });
-    expect(view).toMatchObject({ period: 'previous', monthKey: '2026-11', totalRanked: 2, me: { rank: 2, deliveredOrders: 4, prizePoints: 200_000 } });
+    expect(view).toMatchObject({ period: 'previous', monthKey: '2026-11', totalRanked: 2, me: { rank: 2, deliveredOrders: 2, prizePoints: 200_000 } });
+  });
+
+  it('nhãn ẩn danh dùng khoá máy chủ JWT_ACCESS_SECRET', async () => {
+    const me = user('me');
+    const base = prismaWith({ viewer: me });
+    const env = { get: jest.fn().mockReturnValue('khoa-may-chu-dai-16') };
+    const svc = new CtvLeaderboardService(base.prisma as unknown as PrismaService, env as never);
+    const view = await svc.get('me', 'current', NOW);
+    expect(env.get).toHaveBeenCalledWith('JWT_ACCESS_SECRET', { infer: true });
+    expect(view.me.anonLabel).toBe(anonLabel('me', 'khoa-may-chu-dai-16'));
   });
 
   it('không ai có đơn: không đọc bảng người dùng', async () => {

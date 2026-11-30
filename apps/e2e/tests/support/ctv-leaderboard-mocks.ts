@@ -21,6 +21,7 @@ export function leaderboardFixture(period: 'current' | 'previous', optIn: boolea
     period,
     monthKey: period === 'previous' ? '2026-11' : '2026-12',
     totalRanked: 27,
+    minOrderValue: 100_000,
     rows,
     me: { rank: 3, deliveredOrders: rows[2]!.deliveredOrders, prizePoints: 100_000, ordersToEnter: period === 'previous' ? null : 0, optIn, publicName: ME_NAME, anonLabel: ME_ANON },
     prizes: [

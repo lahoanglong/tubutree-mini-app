@@ -7,7 +7,8 @@ import { formatVnNumber } from './number-format';
  */
 export const CTV_RANK_COPY = {
   title: 'Bảng xếp hạng CTV',
-  rule: 'Xếp theo số đơn đã giao trong tháng. Đơn bị trả không tính. Bằng số đơn thì ai đạt trước đứng trên.',
+  rule: 'Xếp theo số đơn đã giao trong tháng, mỗi đơn từ {min} tiền hàng. Đơn bị trả không tính. Bằng số đơn thì ai đạt trước đứng trên.',
+  previousNote: 'Bảng tháng trước còn đổi nếu có đơn bị trả trong hạn đổi trả.',
   prizeNote: 'Thưởng Điểm Xanh cho 10 CTV dẫn đầu, Tubu trao sau khi chốt tháng.',
   periodLabel: 'Chọn tháng',
   empty: 'Tháng này chưa có CTV nào có đơn giao. Đơn giao đầu tiên sẽ đứng đầu bảng.',
@@ -37,6 +38,12 @@ export function rankPrizeText(points: number): string {
 
 export function rankOrdersText(n: number): string {
   return `${formatVnNumber(n)} đơn`;
+}
+
+/** Luật đếm dưới bảng; tháng trước thêm câu nhắc bảng còn đổi tới khi hết hạn đổi trả (thưởng chốt sau đó). */
+export function rankRuleText(lb: Pick<CtvLeaderboard, 'period' | 'minOrderValue'>): string {
+  const rule = CTV_RANK_COPY.rule.replace('{min}', `${formatVnNumber(lb.minOrderValue)}đ`);
+  return lb.period === 'previous' ? `${rule} ${CTV_RANK_COPY.previousNote}` : rule;
 }
 
 /** Dòng tóm tắt vị trí của mình, đặt ngay dưới chọn tháng. */

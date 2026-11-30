@@ -203,3 +203,19 @@ describe('useCheckIn: bị từ chối thì giữ khoá tới khi trạng thái 
     expect(mocks.postDailyCheckIn).toHaveBeenCalledTimes(2);
   });
 });
+
+describe('useCheckIn: báo kết quả cho thẻ cây thông Noel', () => {
+  it.each([
+    ['lần này mới nhận', DONE, [true, true]],
+    ['đã nhận từ trước ở máy khác', { ...DONE, alreadyDone: true }, [true, false]],
+    ['còn phần chưa nhận', { ...DONE, pending: ['water'] }, [false, true]],
+  ])('%s → onDone%j', async (_label, res, want) => {
+    mocks.postDailyCheckIn.mockResolvedValue(res);
+    const { result } = setup();
+    const onDone = vi.fn();
+    await act(async () => {
+      result.current.checkIn(onDone);
+    });
+    await waitFor(() => expect(onDone).toHaveBeenCalledWith(...want));
+  });
+});

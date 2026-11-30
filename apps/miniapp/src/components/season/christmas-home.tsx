@@ -120,9 +120,10 @@ export function ChristmasHomeHero({ snowOn, onToggleSnow }: { snowOn: boolean; o
     setGift(giftPreview(status));
     setPhase('opening');
     // Máy chủ trả lời sau 00:00 giờ VN: "opened" đổi nhịp đồng hồ thẻ (useNow đọc lại giờ ngay), hiệu ứng sang ngày đưa thẻ về đầu.
-    checkIn((ok) => {
-      // Chỉ ghi khi máy chủ đã nhận đủ phần quà hôm nay: tách nhóm khách mở quà ở cây thông khỏi khách điểm danh ở Vườn Xanh (tab Noel của Admin).
-      if (ok) trackEvent('gift_open', 'miniapp', giftOpenProps('christmas'));
+    checkIn((ok, opened) => {
+      // Chỉ ghi khi lần bấm này mở quà và máy chủ đã nhận đủ phần hôm nay: tách nhóm khách mở quà ở cây thông khỏi khách điểm danh ở Vườn Xanh
+      // (tab Noel của Admin). Đã nhận từ trước ở máy khác (trạng thái trên máy còn cũ) thì không ghi.
+      if (ok && opened) trackEvent('gift_open', 'miniapp', giftOpenProps('christmas'));
       setPhase(settleOpening({ pending: false, claimedToday: ok, failed: !ok }) ?? 'dropped');
     });
   };

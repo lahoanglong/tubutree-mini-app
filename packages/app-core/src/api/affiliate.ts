@@ -244,6 +244,8 @@ export interface CtvLeaderboard {
   /** Tháng VN 'YYYY-MM'. */
   monthKey: string;
   totalRanked: number;
+  /** Tiền hàng tối thiểu (đồng) của một lần mua được đếm; đơn tách theo nơi giao tính chung một lần mua. */
+  minOrderValue: number;
   rows: CtvLeaderboardRow[];
   me: {
     rank: number | null;

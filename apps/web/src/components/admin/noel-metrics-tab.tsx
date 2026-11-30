@@ -345,7 +345,7 @@ function RetentionBlock({ data }: { data: NoelMetricsDTO }) {
   return (
     <Block
       title="Quay lại hôm sau (D+1)"
-      hint={`Khách đã đăng nhập, ngày ${rangeLabel(r.cohortFromDayKey, r.cohortToDayKey)} (chỉ lấy ngày đã đủ ngày kế tiếp). Nhóm Noel là có mở quà ở cây thông Trang chủ hoặc thao tác với cây, tuyết, thiệp trong ngày; chỉ điểm danh ở Vườn Xanh không tính. Mở quà được ghi từ bản w76-02, ngày trước đó nhóm Noel chỉ gồm khách có thao tác. Quay lại là có mặt trong app hôm sau.`}
+      hint={`Khách đã đăng nhập, ngày ${rangeLabel(r.cohortFromDayKey, r.cohortToDayKey)} (chỉ lấy ngày đã đủ ngày kế tiếp). Nhóm Noel là có mở quà ở cây thông Trang chủ hoặc thao tác với cây, tuyết, thiệp trong ngày; chỉ điểm danh ở Vườn Xanh không tính. Mở quà được ghi từ bản w76-02, ngày trước đó nhóm Noel chỉ gồm khách có thao tác. Trên web, trình duyệt bật "Không theo dõi" không gửi mở quà và thao tác Noel, nên khách đó (nếu có trong số liệu) rơi vào nhóm không Noel. Quay lại là có mặt trong app hôm sau.`}
     >
       <div className="grid gap-2 sm:grid-cols-2">
         <RetentionCard title="Có mở quà hoặc thao tác Noel" g={r.noel} />

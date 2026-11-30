@@ -52,6 +52,7 @@ for (const width of [360, 1280]) {
       await expect(page.getByTestId('ctv-leaderboard-me')).toHaveText('Bạn đang hạng 3 với 31 đơn. Giữ vững để nhận 100.000 điểm.');
       const mine = page.locator('li[data-me]');
       await expect(mine).toContainText(ME_ANON);
+      await expect(page.getByTestId('ctv-leaderboard')).toContainText('mỗi đơn từ 100.000đ tiền hàng');
       await noHorizontalOverflow(page);
       const sw = await page.getByTestId('ctv-leaderboard-optin').boundingBox();
       expect(sw!.height).toBeGreaterThanOrEqual(44);
@@ -59,6 +60,7 @@ for (const width of [360, 1280]) {
 
       await page.getByRole('button', { name: 'Tháng trước' }).click();
       await expect(page.getByTestId('ctv-leaderboard-me')).toHaveText('Tháng 11/2026 bạn đứng hạng 3 với 36 đơn.');
+      await expect(page.getByTestId('ctv-leaderboard')).toContainText('Bảng tháng trước còn đổi nếu có đơn bị trả trong hạn đổi trả.');
       expect(seen.periods).toContain('previous');
       await page.screenshot({ path: shot(testInfo, `web-${width}-rank-previous.png`), fullPage: true });
 
@@ -67,6 +69,8 @@ for (const width of [360, 1280]) {
       await expect(page.getByTestId('ctv-leaderboard-optin')).toHaveAttribute('aria-checked', 'true');
       await expect(mine).toContainText(ME_NAME);
       await expect(page.getByTestId('ctv-leaderboard-optin-hint')).toHaveText(`Bảng hiện tên: ${ME_NAME}.`);
+      // Núm công tắc trượt sang phải hết hiệu ứng (1.3125rem) rồi mới chụp: ảnh cho thấy đúng trạng thái bật.
+      await expect(page.getByTestId('ctv-leaderboard-optin').locator('span[aria-hidden="true"] > span')).toHaveCSS('left', '21px');
       expect(seen.optInCalls).toEqual([true]);
       await page.screenshot({ path: shot(testInfo, `web-${width}-rank-optin.png`), fullPage: true });
     });

@@ -5,7 +5,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Trophy } from 'lucide-react';
 import { setCtvLeaderboardOptIn, type CtvLeaderboard, type CtvLeaderboardPeriod } from '@tubutree/app-core/api/affiliate';
 import { ctvLeaderboardQuery } from '@tubutree/app-core/queries/affiliate';
-import { CTV_RANK_COPY as C, CTV_RANK_PERIODS, rankMeLine, rankMonthLabel, rankOptInHint, rankOrdersText, rankPrizeText, rankRowAria } from '@tubutree/app-core/ctv-leaderboard';
+import { CTV_RANK_COPY as C, CTV_RANK_PERIODS, rankMeLine, rankMonthLabel, rankOptInHint, rankOrdersText, rankPrizeText, rankRowAria, rankRuleText } from '@tubutree/app-core/ctv-leaderboard';
 import { coreHttp } from '@/lib/core-http';
 import { loadErrorText } from '@/lib/error-text';
 import { settleWithin } from '@/lib/settle-within';
@@ -75,7 +75,7 @@ export function CtvLeaderboardPanel() {
           )}
 
           <Text variant="caption" tone="tertiary" as="p" className="m-0">
-            {C.rule} {C.prizeNote}
+            {data ? `${rankRuleText(data)} ${C.prizeNote}` : C.prizeNote}
           </Text>
         </div>
       </section>
@@ -146,7 +146,10 @@ function LeaderboardBody({ data }: { data: CtvLeaderboard }) {
   );
 }
 
-/** Công tắc hiện tên. Khoá từ lúc chạm tới khi bảng tải lại xong, để chữ dưới công tắc và dòng của mình đổi cùng lúc. */
+/**
+ * Công tắc hiện tên. Khoá từ lúc chạm tới khi bảng tải lại xong. Lưu xong thì sửa ngay `me.optIn` trong mọi bảng đã tải (tháng này, tháng trước):
+ * công tắc không kẹt ở trạng thái cũ khi tải lại chậm hay lỗi; tên trên dòng của mình đổi khi bảng tải lại xong.
+ */
 function OptInCard({ me }: { me: CtvLeaderboard['me'] }) {
   const qc = useQueryClient();
   const lock = useRef(false);
@@ -154,7 +157,10 @@ function OptInCard({ me }: { me: CtvLeaderboard['me'] }) {
   const save = useMutation({
     mutationFn: (optIn: boolean) => setCtvLeaderboardOptIn(coreHttp, optIn),
     onMutate: () => setFailed(false),
-    onSuccess: () => settleWithin(qc.invalidateQueries({ queryKey: LEADERBOARD_KEY })),
+    onSuccess: (res) => {
+      qc.setQueriesData<CtvLeaderboard>({ queryKey: LEADERBOARD_KEY }, (old) => (old ? { ...old, me: { ...old.me, optIn: res.optIn } } : old));
+      return settleWithin(qc.invalidateQueries({ queryKey: LEADERBOARD_KEY }));
+    },
     onError: () => setFailed(true),
     onSettled: () => {
       lock.current = false;

@@ -396,6 +396,7 @@ export const test = base.extend<{ api: MockApi; visualCapture: void }>({
         period: 'current',
         monthKey: '2026-12',
         totalRanked: 0,
+        minOrderValue: 100_000,
         rows: [],
         me: { rank: null, deliveredOrders: 0, prizePoints: 0, ordersToEnter: 1, optIn: false, publicName: null, anonLabel: 'CTV #0000' },
         prizes: [],
