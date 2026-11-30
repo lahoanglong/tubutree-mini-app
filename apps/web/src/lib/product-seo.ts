@@ -83,29 +83,108 @@ export interface ApprovedSeo {
 // Template tiêu đề gốc đã thêm " — Tubu Tree", nên hậu tố thương hiệu của chính `metaTitle` ("| Tubu Tree", "— Tubu Tree") phải gỡ để khỏi lặp.
 const OWN_BRAND_SUFFIX = new RegExp(`\\s*[|—–-]\\s*${BRAND_NAME}\\s*$`, 'i');
 
+const GENUINE = 'chính hãng';
+/** Tiêu đề hay mô tả đã có chữ "chính hãng" (cả dạng không dấu, cả chữ ghép dấu kiểu NFD từ nguồn nhập ngoài) thì không nối thêm. */
+const hasGenuine = (s: string): boolean => /chính hãng|chinh hang/i.test(s.normalize('NFC'));
 /**
- * Tiêu đề trang sản phẩm (chưa gồm hậu tố "— Tubu Tree" của template gốc). Có `metaTitle` đã duyệt thì dùng đúng giá trị đó (cắt an toàn nếu vượt trần);
- * không thì dựng từ tên + nhãn, sản phẩm thuộc nhãn Tubu Tree không lặp tên nhãn.
+ * Tiêu đề (chưa gồm " — Tubu Tree", 12 ký tự) dài tối đa bao nhiêu thì còn chỗ nối " chính hãng" mà cả <title> không quá 65 ký tự, mức Google
+ * thường hiện đủ ở kết quả tìm kiếm. Tên dài hơn thì giữ nguyên tên: tên và công dụng quan trọng hơn chữ "chính hãng".
  */
-export function productTitle(p: Pick<ProductDetail, 'name' | 'brand'> & ApprovedSeo): string {
-  const approved = p.metaTitle?.trim();
-  if (approved) return trimAtWord(approved.replace(OWN_BRAND_SUFFIX, '').trim() || approved, META_TITLE_APPROVED_MAX);
-  const brand = p.brand?.trim();
-  return brand && brand.toLowerCase() !== BRAND_NAME.toLowerCase() ? `${p.name} — ${brand}` : p.name;
+const GENUINE_TITLE_MAX = 65 - ' — Tubu Tree'.length - ` ${GENUINE}`.length;
+
+const isOwnBrand = (brand: string | null | undefined): boolean => !brand?.trim() || brand.trim().toLowerCase() === BRAND_NAME.toLowerCase();
+const escapeRegExp = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+/** `text` có `word` đứng thành từ riêng (không tính "an" trong "an toàn" là nhãn "An", hay "Co" trong "Coconut"). */
+const containsWord = (text: string, word: string): boolean =>
+  new RegExp(`(?<![\\p{L}\\p{N}])${escapeRegExp(word.normalize('NFC'))}(?![\\p{L}\\p{N}])`, 'iu').test(text.normalize('NFC'));
+
+type SellerInfo = Pick<ProductDetail, 'fulfilment' | 'fulfiller' | 'partnerOwned'>;
+
+/**
+ * Hàng Tubu Tree tự bán và đang nhận đơn: chỉ khi đó tiêu đề và mô tả meta mới hứa "chính hãng", "giao nhanh toàn quốc". Hàng gian hàng đối tác
+ * (kể cả Tubu giao hộ) không được hứa "chính hãng" (cùng luật huy hiệu ở `storefront-badge.ts`) và giao theo phí riêng; gian hàng tạm nghỉ hay đã
+ * ngừng bán thì không giao được. API cũ chưa trả `fulfiller` thì theo `fulfilment`.
+ */
+function tubuSells(p: SellerInfo): boolean {
+  if (p.partnerOwned) return false;
+  return p.fulfiller ? p.fulfiller.kind === 'TUBU' : p.fulfilment !== 'MERCHANT';
 }
 
-/** Mô tả meta: `metaDesc` đã duyệt, rồi mô tả ngắn, rồi mô tả đầy đủ (chuỗi rỗng từ Pancake không rơi xuống `??`), cuối cùng dựng từ tên + nhãn. */
-export function productMetaDescription(p: Pick<ProductDetail, 'name' | 'brand' | 'shortDesc' | 'description'> & ApprovedSeo): string {
-  const approved = p.metaDesc?.trim();
-  if (approved) return trimAtWord(approved, META_DESC_APPROVED_MAX);
-  const own = plainText(p.shortDesc) || plainText(p.description);
-  if (own) return trimAtWord(own);
+/**
+ * `metaTitle` soạn tự động có dạng "Tên | Nhãn" dù tên đã chứa tên nhãn ("Nước giặt cho bé Pineboo 2,1L | Pineboo"): bỏ đuôi "| Nhãn"/"— Nhãn"
+ * khi phần trước đã có tên nhãn, để tiêu đề không lặp một từ và còn chỗ cho chữ khác.
+ */
+function dropRepeatedBrand(title: string, brand: string | null | undefined): string {
+  const b = brand?.trim();
+  if (!b) return title;
+  const suffix = new RegExp(`\\s*[|—–-]\\s*${escapeRegExp(b)}\\s*$`, 'i');
+  const head = title.replace(suffix, '').trim();
+  return head !== title && containsWord(head, b) ? head : title;
+}
+
+/**
+ * Tiêu đề trang sản phẩm (chưa gồm hậu tố "— Tubu Tree" của template gốc). Có `metaTitle` đã duyệt thì dùng giá trị đó (bỏ đuôi tên nhãn lặp lại,
+ * cắt an toàn nếu vượt trần); không thì dựng từ tên + nhãn, không lặp tên nhãn khi tên đã có hoặc nhãn là Tubu Tree. Hàng Tubu Tree tự bán thì
+ * nối " chính hãng" khi còn chỗ và tiêu đề chưa có chữ đó.
+ */
+export function productTitle(p: Pick<ProductDetail, 'name' | 'brand'> & Partial<SellerInfo> & ApprovedSeo): string {
+  const approved = p.metaTitle?.trim();
   const brand = p.brand?.trim();
-  return trimAtWord(
-    brand && brand.toLowerCase() !== BRAND_NAME.toLowerCase()
-      ? `${p.name} — ${brand}, bán tại Tubu Tree.`
-      : `${p.name} — sản phẩm thiên nhiên tại Tubu Tree.`,
-  );
+  let core: string;
+  if (approved) {
+    core = trimAtWord(dropRepeatedBrand(approved.replace(OWN_BRAND_SUFFIX, '').trim() || approved, brand), META_TITLE_APPROVED_MAX);
+  } else {
+    core = !isOwnBrand(brand) && !containsWord(p.name, brand!) ? `${p.name} — ${brand}` : p.name;
+  }
+  if (!tubuSells(p) || hasGenuine(core) || core.endsWith('…') || core.length > GENUINE_TITLE_MAX) return core;
+  return `${core} ${GENUINE}`;
+}
+
+/** Mô tả meta ngắn hơn mức này thì Google hay tự lấy một đoạn trong trang thay vào; nối thêm câu về nơi bán cho đủ dài. */
+const META_DESCRIPTION_MIN = 120;
+// Câu riêng "Mua tại Tubu Tree." ở cuối mô tả soạn tự động: bỏ trước khi nối câu nơi bán để tên Tubu Tree không lặp hai lần. Chỉ bỏ khi nó là cả
+// một câu (đầu chuỗi hoặc sau dấu chấm câu): "Có thể mua tại Tubu Tree" giữ nguyên.
+const SHOP_SENTENCE = /(^|[.!?…])\s*(?:mua|bán|có bán) tại Tubu Tree\.?$/i;
+
+/**
+ * Nối `tail` thành câu sau `text` khi `text` ngắn dưới 120 ký tự và cả hai vừa trong `max`; không vừa thì trả `text` nguyên (không cắt câu nối
+ * giữa chừng). Dấu ":", "—", "," cuối `text` được bỏ trước khi chấm câu.
+ */
+function appendSentence(text: string, tail: string, max: number): string {
+  if (text.length >= META_DESCRIPTION_MIN) return text;
+  const core = text.replace(/[\s:;,—–-]+$/, '');
+  const sentence = core && !/[.!?…]$/.test(core) ? `${core}.` : core;
+  const joined = sentence ? `${sentence} ${tail}` : tail;
+  return joined.length <= max ? joined : text;
+}
+
+/** Mô tả quá ngắn của hàng Tubu Tree tự bán: bỏ câu "Mua tại Tubu Tree." cũ rồi nối câu nơi bán. Hàng khác giữ nguyên mô tả. */
+function withShopSentence(text: string, max: number, promise: boolean): string {
+  const flat = text.replace(/\s+/g, ' ').trim();
+  if (!promise || flat.length >= META_DESCRIPTION_MIN) return flat;
+  const core = flat.replace(SHOP_SENTENCE, '$1').trim();
+  const tail = hasGenuine(core) ? 'Mua tại Tubu Tree, giao nhanh toàn quốc.' : `Hàng ${GENUINE} tại Tubu Tree, giao nhanh toàn quốc.`;
+  const joined = appendSentence(core, tail, max);
+  return joined === core ? flat : joined;
+}
+
+type DescribedProduct = Pick<ProductDetail, 'name' | 'brand' | 'shortDesc' | 'description'> & Partial<SellerInfo> & ApprovedSeo;
+
+/** Mô tả gốc và trần độ dài của nó: `metaDesc` đã duyệt, rồi mô tả ngắn, rồi mô tả đầy đủ (chuỗi rỗng từ Pancake không rơi xuống `??`), cuối cùng dựng từ tên + nhãn. */
+function baseDescription(p: DescribedProduct): [text: string, max: number] {
+  const approved = p.metaDesc?.trim();
+  if (approved) return [trimAtWord(approved, META_DESC_APPROVED_MAX), META_DESC_APPROVED_MAX];
+  const own = plainText(p.shortDesc) || plainText(p.description);
+  if (own) return [trimAtWord(own), META_DESCRIPTION_MAX];
+  const brand = p.brand?.trim();
+  return [isOwnBrand(brand) ? `${p.name} — sản phẩm thiên nhiên.` : `${p.name} — ${brand}.`, META_DESCRIPTION_MAX];
+}
+
+/** Mô tả meta: mô tả gốc (`baseDescription`); hàng Tubu Tree tự bán mà mô tả dưới 120 ký tự thì nối câu nơi bán (`withShopSentence`). */
+export function productMetaDescription(p: DescribedProduct): string {
+  const [text, max] = baseDescription(p);
+  return withShopSentence(text, max, tubuSells(p));
 }
 
 /** Tình trạng bán cho JSON-LD: gian hàng tạm nghỉ → hết hàng, đã ngừng bán → Discontinued, còn lại theo tồn kho. */
@@ -115,14 +194,20 @@ export function productAvailability(p: Pick<ProductDetail, 'variations' | 'fulfi
   return p.variations.some((v) => v.stock > 0) ? IN_STOCK : OUT_OF_STOCK;
 }
 
-/** Mô tả meta của trang thương hiệu: khẩu hiệu, rồi câu giới thiệu, cuối cùng dựng từ tên (+ xuất xứ nếu có); không đưa thêm điều khẳng định nào. */
-export function brandMetaDescription(b: { name: string; tagline?: string | null; story?: string | null; origin?: string | null }): string {
+/**
+ * Mô tả meta của trang thương hiệu: khẩu hiệu, rồi câu giới thiệu, cuối cùng dựng từ tên (+ xuất xứ nếu có). Bản ngắn dưới 120 ký tự (khẩu hiệu
+ * thường chỉ vài chữ) thì nối câu mời mua tại Tubu Tree khi vừa 160 ký tự; chữ "chính hãng" chỉ có khi thương hiệu đã được xác minh.
+ */
+export function brandMetaDescription(b: { name: string; tagline?: string | null; story?: string | null; origin?: string | null; isVerified?: boolean }): string {
   const tagline = plainText(b.tagline);
-  if (tagline) return trimAtWord(tagline);
   const story = plainText(b.story);
-  if (story) return trimAtWord(`${b.name} trên Tubu Tree: ${story}`);
   const origin = b.origin?.trim();
-  return trimAtWord(`${b.name}${origin ? ` đến từ ${origin}` : ''} — thương hiệu sống xanh trên Tubu Tree.`);
+  const tail = `Mua sản phẩm ${b.name}${b.isVerified ? ` ${GENUINE}` : ''} tại Tubu Tree, giao nhanh toàn quốc.`;
+  // Câu giới thiệu chỉ nói "trên Tubu Tree" khi không có câu nối (câu nối đã có tên Tubu Tree).
+  const short = trimAtWord(tagline || (story ? `${b.name}: ${story}` : `${b.name}${origin ? ` đến từ ${origin}` : ''} — thương hiệu sống xanh.`));
+  const joined = appendSentence(short, tail, META_DESCRIPTION_MAX);
+  if (joined !== short) return joined;
+  return !tagline && story ? trimAtWord(`${b.name} trên Tubu Tree: ${story}`) : short;
 }
 
 export interface Crumb {
@@ -271,7 +356,8 @@ export function productJsonLd(p: ProductDetail & ApprovedSeo, url: string, polic
     url,
     brand: { '@type': 'Brand', name: p.brand?.trim() || BRAND_NAME },
     // Chuỗi rỗng từ Pancake không rơi xuống `??`; mô tả JSON-LD không bao giờ rỗng vì Google coi thiếu `description` là cảnh báo.
-    description: (plainText(p.shortDesc) || plainText(p.description) || productMetaDescription(p)).slice(0, JSON_LD_DESCRIPTION_MAX),
+    // Không dùng mô tả meta: câu nơi bán ("Hàng chính hãng tại Tubu Tree…") là lời mời cho kết quả tìm kiếm, không phải mô tả sản phẩm.
+    description: (plainText(p.shortDesc) || plainText(p.description) || baseDescription(p)[0]).slice(0, JSON_LD_DESCRIPTION_MAX),
     offers,
   };
   if (images.length > 0) ld.image = images;

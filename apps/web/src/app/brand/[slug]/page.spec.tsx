@@ -161,20 +161,20 @@ describe('trang thương hiệu /brand/[slug] — khung shop giống Mini App', 
     expect((await html()).textContent).not.toContain('Chính hãng');
   });
 
-  it('tiêu đề trang vẫn gắn ✓ cho nhãn chính hãng (chuỗi <title>, không phải icon); nhãn thường không có', async () => {
+  it('tiêu đề trang gắn chữ "chính hãng" (không phải ký hiệu ✓) cho nhãn chính hãng; nhãn thường không có', async () => {
     const meta = await generateMetadata({ params: Promise.resolve({ slug: 'bo-hon' }) });
-    expect(meta.title).toBe('Bồ Hòn Xanh ✓');
-    expect((meta.openGraph as { title: string }).title).toBe('Bồ Hòn Xanh ✓ — Tubu Tree');
+    expect(meta.title).toBe('Bồ Hòn Xanh chính hãng');
+    expect((meta.openGraph as { title: string }).title).toBe('Bồ Hòn Xanh chính hãng — Tubu Tree');
     mocks.brand = { ...BRAND, isVerified: false };
     expect((await generateMetadata({ params: Promise.resolve({ slug: 'bo-hon' }) })).title).toBe('Bồ Hòn Xanh');
   });
 
   it('metadata: tiêu đề là tên nhãn (template gốc thêm hậu tố), canonical không mang ?ref=, og đủ siteName/locale/url/ảnh', async () => {
     const meta = await generateMetadata({ params: Promise.resolve({ slug: 'bo-hon' }) });
-    expect(meta.title).toBe('Bồ Hòn Xanh ✓');
-    expect(meta.description).toBe('Giặt sạch, nhẹ với đất');
+    expect(meta.title).toBe('Bồ Hòn Xanh chính hãng');
+    expect(meta.description).toBe('Giặt sạch, nhẹ với đất. Mua sản phẩm Bồ Hòn Xanh chính hãng tại Tubu Tree, giao nhanh toàn quốc.');
     expect(meta.alternates).toEqual({ canonical: '/brand/bo-hon' });
-    expect(meta.openGraph).toMatchObject({ type: 'website', siteName: 'Tubu Tree', locale: 'vi_VN', url: '/brand/bo-hon', title: 'Bồ Hòn Xanh ✓ — Tubu Tree' });
+    expect(meta.openGraph).toMatchObject({ type: 'website', siteName: 'Tubu Tree', locale: 'vi_VN', url: '/brand/bo-hon', title: 'Bồ Hòn Xanh chính hãng — Tubu Tree' });
     expect((meta.openGraph as { images: { url: string }[] }).images[0]!.url).toBeTruthy();
   });
 
@@ -224,7 +224,7 @@ describe('trang thương hiệu /brand/[slug] — khung shop giống Mini App', 
   it('metadata có thẻ twitter cùng tiêu đề với og; ảnh bìa nhãn đi vào cả og lẫn twitter', async () => {
     mocks.brand = { ...BRAND, coverUrl: 'https://cdn.test/bia.jpg' };
     const meta = await generateMetadata({ params: Promise.resolve({ slug: 'bo-hon' }) });
-    expect(meta.twitter).toMatchObject({ card: 'summary_large_image', title: 'Bồ Hòn Xanh ✓ — Tubu Tree', images: ['https://cdn.test/bia.jpg'] });
+    expect(meta.twitter).toMatchObject({ card: 'summary_large_image', title: 'Bồ Hòn Xanh chính hãng — Tubu Tree', images: ['https://cdn.test/bia.jpg'] });
     expect((meta.openGraph as { images: unknown[] }).images).toEqual(['https://cdn.test/bia.jpg']);
   });
 

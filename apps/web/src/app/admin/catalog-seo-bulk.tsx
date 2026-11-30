@@ -163,7 +163,7 @@ export function CatalogSeoBulk() {
         Duyệt SEO sản phẩm
       </h3>
       <p className="max-w-2xl text-sm text-stone-600">
-        Tiêu đề (tối đa {SEO_TITLE_MAX} ký tự) và mô tả (tối đa {SEO_DESC_MAX} ký tự) hiện trên Google. Bản nháp chỉ dựng từ tên, thương hiệu, phân loại và câu đầu mô tả của chính sản phẩm; không tự thêm công dụng, hữu cơ hay xuất xứ. Bạn xem và sửa rồi mới bấm Lưu.
+        Tiêu đề (tối đa {SEO_TITLE_MAX} ký tự) và mô tả (tối đa {SEO_DESC_MAX} ký tự) hiện trên Google. Bản nháp chỉ dựng từ tên, thương hiệu, phân loại và câu đầu mô tả của chính sản phẩm; không tự thêm công dụng, hữu cơ hay xuất xứ. Bạn xem và sửa rồi mới bấm Lưu. Với hàng Tubu Tree tự bán, web còn bỏ tên thương hiệu lặp ở cuối tiêu đề, thêm &quot;chính hãng&quot; khi còn chỗ và nối câu nơi bán vào mô tả dưới 120 ký tự.
       </p>
       <div className="flex flex-wrap items-center gap-3">
         <button type="button" className={BTN_SECONDARY_44} aria-disabled={loading || undefined} aria-busy={loading || undefined} onClick={() => void load()}>

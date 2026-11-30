@@ -241,15 +241,18 @@ describe('trimAtWord — mô tả meta ≤ 160, cắt ở ranh giới từ', () 
 });
 
 describe('productTitle / productMetaDescription (S9, S16)', () => {
-  it('nhãn Tubu Tree không bị lặp trong tiêu đề; nhãn khác thì "Tên — Nhãn"', () => {
-    expect(productTitle({ name: 'Xịt tràm 150ml', brand: 'Tubu Tree' })).toBe('Xịt tràm 150ml');
-    expect(productTitle({ name: 'Xịt tràm 150ml', brand: ' tubu tree ' })).toBe('Xịt tràm 150ml');
-    expect(productTitle({ name: 'Dầu gội', brand: 'Xanh Việt' })).toBe('Dầu gội — Xanh Việt');
+  it('nhãn Tubu Tree không bị lặp trong tiêu đề; nhãn khác thì "Tên — Nhãn"; tên đã có tên nhãn thì không nối nhãn; đều kèm "chính hãng"', () => {
+    expect(productTitle({ name: 'Xịt tràm 150ml', brand: 'Tubu Tree' })).toBe('Xịt tràm 150ml chính hãng');
+    expect(productTitle({ name: 'Xịt tràm 150ml', brand: ' tubu tree ' })).toBe('Xịt tràm 150ml chính hãng');
+    expect(productTitle({ name: 'Dầu gội', brand: 'Xanh Việt' })).toBe('Dầu gội — Xanh Việt chính hãng');
+    expect(productTitle({ name: 'Xịt tràm cho bé Pineboo 150ml', brand: 'Pineboo' })).toBe('Xịt tràm cho bé Pineboo 150ml chính hãng');
   });
-  it('mô tả: ngắn → đầy đủ khi ngắn rỗng ("" không lọt qua ??) → dựng từ tên + nhãn', () => {
-    expect(productMetaDescription({ ...BASE, shortDesc: '', description: '<p>Mô tả   dài.</p>' })).toBe('Mô tả dài.');
-    expect(productMetaDescription({ ...BASE, shortDesc: null, description: '' })).toBe('Dầu gội bồ kết — Xanh Việt, bán tại Tubu Tree.');
-    expect(productMetaDescription({ ...BASE, brand: 'Tubu Tree', shortDesc: ' ', description: null as unknown as string })).toBe('Dầu gội bồ kết — sản phẩm thiên nhiên tại Tubu Tree.');
+  it('mô tả: ngắn → đầy đủ khi ngắn rỗng ("" không lọt qua ??) → dựng từ tên + nhãn; dưới 120 ký tự thì nối câu nơi bán', () => {
+    expect(productMetaDescription({ ...BASE, shortDesc: '', description: '<p>Mô tả   dài.</p>' })).toBe('Mô tả dài. Hàng chính hãng tại Tubu Tree, giao nhanh toàn quốc.');
+    expect(productMetaDescription({ ...BASE, shortDesc: null, description: '' })).toBe('Dầu gội bồ kết — Xanh Việt. Hàng chính hãng tại Tubu Tree, giao nhanh toàn quốc.');
+    expect(productMetaDescription({ ...BASE, brand: 'Tubu Tree', shortDesc: ' ', description: null as unknown as string })).toBe(
+      'Dầu gội bồ kết — sản phẩm thiên nhiên. Hàng chính hãng tại Tubu Tree, giao nhanh toàn quốc.',
+    );
   });
   it('mô tả dài bị cắt ≤ 160 ở ranh giới từ', () => {
     const long = Array.from({ length: 80 }, (_, i) => `từ${i}`).join(' ');
@@ -260,16 +263,36 @@ describe('productTitle / productMetaDescription (S9, S16)', () => {
 });
 
 describe('W160 — metaTitle/metaDesc đã duyệt trong DB được ưu tiên', () => {
-  it('productTitle dùng đúng metaTitle đã duyệt; layout tự thêm " — Tubu Tree" nên hậu tố thương hiệu Tubu Tree của chính nó bị gỡ để khỏi lặp', () => {
-    expect(productTitle({ name: 'Dầu gội', brand: 'Xanh Việt', metaTitle: 'Dầu gội bồ kết | Xanh Việt' })).toBe('Dầu gội bồ kết | Xanh Việt');
-    expect(productTitle({ name: 'Dầu gội', brand: 'Tubu Tree', metaTitle: 'Dầu gội bồ kết | Tubu Tree' })).toBe('Dầu gội bồ kết');
-    expect(productTitle({ name: 'Dầu gội', brand: 'Tubu Tree', metaTitle: 'Dầu gội bồ kết — Tubu Tree' })).toBe('Dầu gội bồ kết');
-    expect(productTitle({ name: 'Dầu gội', brand: 'Tubu Tree', metaTitle: 'Dầu gội bồ kết | TUBU TREE' })).toBe('Dầu gội bồ kết');
+  it('productTitle dùng metaTitle đã duyệt; layout tự thêm " — Tubu Tree" nên hậu tố thương hiệu Tubu Tree của chính nó bị gỡ để khỏi lặp', () => {
+    expect(productTitle({ name: 'Dầu gội', brand: 'Xanh Việt', metaTitle: 'Dầu gội bồ kết | Xanh Việt' })).toBe('Dầu gội bồ kết | Xanh Việt chính hãng');
+    expect(productTitle({ name: 'Dầu gội', brand: 'Tubu Tree', metaTitle: 'Dầu gội bồ kết | Tubu Tree' })).toBe('Dầu gội bồ kết chính hãng');
+    expect(productTitle({ name: 'Dầu gội', brand: 'Tubu Tree', metaTitle: 'Dầu gội bồ kết — Tubu Tree' })).toBe('Dầu gội bồ kết chính hãng');
+    expect(productTitle({ name: 'Dầu gội', brand: 'Tubu Tree', metaTitle: 'Dầu gội bồ kết | TUBU TREE' })).toBe('Dầu gội bồ kết chính hãng');
   });
 
-  it('metaTitle trống, chỉ khoảng trắng hay null: rơi về cách dựng từ tên + nhãn như cũ', () => {
+  it('metaTitle "Tên | Nhãn" mà tên đã chứa tên nhãn: bỏ đuôi nhãn lặp (dữ liệu PROD "Nước giặt cho bé Pineboo 2,1L | Pineboo")', () => {
+    expect(productTitle({ name: 'x', brand: 'Pineboo', metaTitle: 'Nước giặt cho bé Pineboo 2,1L | Pineboo' })).toBe('Nước giặt cho bé Pineboo 2,1L chính hãng');
+    expect(productTitle({ name: 'x', brand: 'Fuwa3e', metaTitle: 'Nước rửa chén Fuwa3e 500ml — FUWA3E' })).toBe('Nước rửa chén Fuwa3e 500ml chính hãng');
+    expect(productTitle({ name: 'x', brand: 'BH.Nong', metaTitle: 'Xoài sấy dẻo BH.Nong | BH.Nong' })).toBe('Xoài sấy dẻo BH.Nong chính hãng');
+    // Tên nhãn chỉ ở đuôi: giữ đuôi, không mất tên nhãn.
+    expect(productTitle({ name: 'x', brand: 'Pineboo', metaTitle: 'Nước giặt cho bé 2,1L | Pineboo' })).toBe('Nước giặt cho bé 2,1L | Pineboo chính hãng');
+  });
+
+  it('"chính hãng" chỉ nối khi còn chỗ (cả <title> ≤ 65 ký tự) và tiêu đề chưa có chữ đó', () => {
+    expect(productTitle({ name: 'x', brand: 'Pineboo', metaTitle: 'Nước giặt Pineboo chính hãng 2,1L' })).toBe('Nước giặt Pineboo chính hãng 2,1L');
+    const name42 = 'Nước ngâm rửa thực phẩm hữu cơ Tubu 1L xxx'; // 42 ký tự: 42 + 11 + 12 = 65
+    expect(name42).toHaveLength(42);
+    expect(productTitle({ name: name42, brand: 'Tubu Tree' })).toBe(`${name42} chính hãng`);
+    const name43 = `${name42}x`;
+    expect(productTitle({ name: name43, brand: 'Tubu Tree' })).toBe(name43);
+    for (const name of ['Bọt rửa bình sữa cho bé Pineboo 500ml', 'Refill Nước ngâm rửa thực phẩm Fuwa3e 10L']) {
+      expect(`${productTitle({ name, brand: 'x' })} — Tubu Tree`.length).toBeLessThanOrEqual(65);
+    }
+  });
+
+  it('metaTitle trống, chỉ khoảng trắng hay null: rơi về cách dựng từ tên + nhãn', () => {
     for (const metaTitle of [null, undefined, '', '   ']) {
-      expect(productTitle({ name: 'Dầu gội', brand: 'Xanh Việt', metaTitle })).toBe('Dầu gội — Xanh Việt');
+      expect(productTitle({ name: 'Dầu gội', brand: 'Xanh Việt', metaTitle })).toBe('Dầu gội — Xanh Việt chính hãng');
     }
   });
 
@@ -282,14 +305,27 @@ describe('W160 — metaTitle/metaDesc đã duyệt trong DB được ưu tiên',
   });
 
   it('metaTitle đủ ngắn: giữ nguyên, chỉ cắt khoảng trắng hai đầu', () => {
-    expect(productTitle({ name: 'x', brand: 'Xanh Việt', metaTitle: '  Dầu gội bồ kết | Xanh Việt  ' })).toBe('Dầu gội bồ kết | Xanh Việt');
+    expect(productTitle({ name: 'x', brand: 'Xanh Việt', metaTitle: '  Dầu gội bồ kết | Xanh Việt  ' })).toBe('Dầu gội bồ kết | Xanh Việt chính hãng');
   });
 
   it('productMetaDescription dùng metaDesc đã duyệt trước mô tả ngắn/đầy đủ; trống thì như cũ', () => {
-    expect(productMetaDescription({ ...BASE, metaDesc: 'Mô tả đã duyệt.' })).toBe('Mô tả đã duyệt.');
+    expect(productMetaDescription({ ...BASE, metaDesc: 'Mô tả đã duyệt.' })).toBe('Mô tả đã duyệt. Hàng chính hãng tại Tubu Tree, giao nhanh toàn quốc.');
     for (const metaDesc of [null, undefined, '', '  ']) {
-      expect(productMetaDescription({ ...BASE, metaDesc })).toBe('Sạch dịu nhẹ');
+      expect(productMetaDescription({ ...BASE, metaDesc })).toBe('Sạch dịu nhẹ. Hàng chính hãng tại Tubu Tree, giao nhanh toàn quốc.');
     }
+  });
+
+  it('mô tả ngắn soạn tự động: bỏ câu "Mua tại Tubu Tree." cũ rồi nối câu nơi bán; đủ 120 ký tự thì giữ nguyên; đã có "chính hãng" thì không lặp', () => {
+    const auto = 'Nước giặt cho bé Pineboo 2,1L. Nước giặt sinh học cho bé Pineboo, quy cách 2,1L. Mua tại Tubu Tree.';
+    const out = productMetaDescription({ ...BASE, metaDesc: auto });
+    expect(out).toBe('Nước giặt cho bé Pineboo 2,1L. Nước giặt sinh học cho bé Pineboo, quy cách 2,1L. Hàng chính hãng tại Tubu Tree, giao nhanh toàn quốc.');
+    expect(out.length).toBeGreaterThanOrEqual(120);
+    expect(out.length).toBeLessThanOrEqual(155);
+    expect(out.match(/Tubu Tree/g)).toHaveLength(1);
+    const long = 'Gel rửa chén cho máy rửa bát, sạch dầu mỡ, không để lại vệt trên ly, chiết xuất enzyme từ vỏ trái cây lên men, an toàn cho cả nhà.';
+    expect(long.length).toBeGreaterThanOrEqual(120);
+    expect(productMetaDescription({ ...BASE, metaDesc: long })).toBe(long);
+    expect(productMetaDescription({ ...BASE, metaDesc: 'Xà bông chính hãng từ dầu dừa' })).toBe('Xà bông chính hãng từ dầu dừa. Mua tại Tubu Tree, giao nhanh toàn quốc.');
   });
 
   it('metaDesc vượt trần 155 ký tự bị cắt an toàn ở ranh giới từ', () => {
@@ -303,7 +339,8 @@ describe('W160 — metaTitle/metaDesc đã duyệt trong DB được ưu tiên',
     const URL = 'https://app.tubutree.com/san-pham/dau-goi';
     expect(productJsonLd({ ...BASE, shortDesc: '', description: '<p>Mô tả dài.</p>' }, URL).description).toBe('Mô tả dài.');
     expect(productJsonLd({ ...BASE, shortDesc: ' ', description: '', metaDesc: 'Mô tả đã duyệt.' } as ProductDetail, URL).description).toBe('Mô tả đã duyệt.');
-    expect(productJsonLd({ ...BASE, shortDesc: null, description: '' }, URL).description).toBe('Dầu gội bồ kết — Xanh Việt, bán tại Tubu Tree.');
+    // JSON-LD giữ mô tả gốc, không mang câu nơi bán của thẻ meta.
+    expect(productJsonLd({ ...BASE, shortDesc: null, description: '' }, URL).description).toBe('Dầu gội bồ kết — Xanh Việt.');
   });
 
   it('productJsonLd: nhãn trống thì brand là "Tubu Tree" (JSON-LD không có name rỗng); có sku và offers khi một phân loại', () => {
@@ -315,13 +352,67 @@ describe('W160 — metaTitle/metaDesc đã duyệt trong DB được ưu tiên',
   });
 });
 
+describe('Review 30/11 — chỉ hứa "chính hãng"/"giao nhanh" cho hàng Tubu Tree tự bán; câu nối không bị cắt; so tên nhãn theo nguyên từ', () => {
+  const TUBU = { kind: 'TUBU' as const, name: 'Tubu Tree', shippingFee: null, freeShipFrom: null };
+  it('gian hàng đối tác, hàng đối tác Tubu giao hộ, gian hàng ngừng nhận đơn: tiêu đề không có "chính hãng", mô tả không nối câu', () => {
+    const others = [
+      { fulfilment: 'MERCHANT' as const },
+      { fulfiller: { kind: 'MERCHANT' as const, name: 'Gian hàng A', shippingFee: 20000, freeShipFrom: null } },
+      { fulfiller: TUBU, partnerOwned: true },
+      { fulfiller: { kind: 'UNAVAILABLE' as const, name: 'Gian hàng A', shippingFee: null, freeShipFrom: null, reason: 'STORE_PAUSED' as const } },
+    ];
+    for (const seller of others) {
+      expect(productTitle({ name: 'Dầu gội', brand: 'Xanh Việt', ...seller }), JSON.stringify(seller)).toBe('Dầu gội — Xanh Việt');
+      expect(productMetaDescription({ ...BASE, ...seller }), JSON.stringify(seller)).toBe('Sạch dịu nhẹ');
+    }
+    expect(productTitle({ name: 'Dầu gội', brand: 'Xanh Việt', fulfiller: TUBU })).toBe('Dầu gội — Xanh Việt chính hãng');
+    expect(productTitle({ name: 'Dầu gội', brand: 'Xanh Việt', fulfilment: 'TUBU' })).toBe('Dầu gội — Xanh Việt chính hãng');
+  });
+
+  it('câu nối không vừa trần thì giữ mô tả gốc (không cắt "giao nhanh toàn…")', () => {
+    const d110 = `${'x'.repeat(108)}.`; // 109 ký tự: + 1 + 52 = 162 > 160
+    expect(productMetaDescription({ ...BASE, shortDesc: d110 })).toBe(d110);
+    const a119 = `${'y'.repeat(118)}.`;
+    expect(productMetaDescription({ ...BASE, metaDesc: a119 })).toBe(a119);
+    const d100 = `${'z'.repeat(99)}.`; // 100 + 1 + 52 = 153 ≤ 155
+    expect(productMetaDescription({ ...BASE, metaDesc: d100 })).toBe(`${d100} Hàng chính hãng tại Tubu Tree, giao nhanh toàn quốc.`);
+  });
+
+  it('"mua tại Tubu Tree" giữa câu không bị cắt; dấu ":" hay "—" cuối được bỏ trước khi chấm câu', () => {
+    expect(productMetaDescription({ ...BASE, shortDesc: 'Có thể mua tại Tubu Tree' })).toBe('Có thể mua tại Tubu Tree. Hàng chính hãng tại Tubu Tree, giao nhanh toàn quốc.');
+    expect(productMetaDescription({ ...BASE, shortDesc: 'Gội sạch. Mua tại Tubu Tree.' })).toBe('Gội sạch. Hàng chính hãng tại Tubu Tree, giao nhanh toàn quốc.');
+    expect(productMetaDescription({ ...BASE, shortDesc: 'Thành phần:' })).toBe('Thành phần. Hàng chính hãng tại Tubu Tree, giao nhanh toàn quốc.');
+    expect(productMetaDescription({ ...BASE, shortDesc: 'Dầu gội thảo mộc —' })).toBe('Dầu gội thảo mộc. Hàng chính hãng tại Tubu Tree, giao nhanh toàn quốc.');
+  });
+
+  it('tên nhãn so theo nguyên từ: nhãn "Co" không khớp "Coconut", nhãn "Nong" không khớp "Nông"', () => {
+    expect(productTitle({ name: 'x', brand: 'Nong', metaTitle: 'Gạo Nông sản sạch | Nong' })).toBe('Gạo Nông sản sạch | Nong chính hãng');
+    expect(productTitle({ name: 'Coconut oil 500ml', brand: 'Co' })).toBe('Coconut oil 500ml — Co chính hãng');
+    expect(productTitle({ name: 'Dầu dừa Co 500ml', brand: 'Co' })).toBe('Dầu dừa Co 500ml chính hãng');
+  });
+
+  it('"chính hãng" dạng NFD hay không dấu đã có thì không nối thêm', () => {
+    const nfd = 'Nước giặt chính hãng'.normalize('NFD');
+    expect(productTitle({ name: nfd, brand: 'Tubu Tree' })).toBe(nfd);
+    expect(productTitle({ name: 'Nuoc giat chinh hang 1L', brand: 'Tubu Tree' })).toBe('Nuoc giat chinh hang 1L');
+  });
+});
+
 describe('brandMetaDescription (S2)', () => {
   it('khẩu hiệu → câu giới thiệu → dựng từ tên (+ xuất xứ)', () => {
-    expect(brandMetaDescription({ name: 'Hector', tagline: 'Sống xanh', story: 'dài' })).toBe('Sống xanh');
-    expect(brandMetaDescription({ name: 'Hector', tagline: '', story: '<p>Câu chuyện nhãn.</p>' })).toBe('Hector trên Tubu Tree: Câu chuyện nhãn.');
-    expect(brandMetaDescription({ name: 'Hector', tagline: null, story: null, origin: 'Đà Lạt' })).toBe('Hector đến từ Đà Lạt — thương hiệu sống xanh trên Tubu Tree.');
-    expect(brandMetaDescription({ name: 'Hector' })).toBe('Hector — thương hiệu sống xanh trên Tubu Tree.');
+    const tail = 'Mua sản phẩm Hector tại Tubu Tree, giao nhanh toàn quốc.';
+    expect(brandMetaDescription({ name: 'Hector', tagline: 'Sống xanh', story: 'dài' })).toBe(`Sống xanh. ${tail}`);
+    expect(brandMetaDescription({ name: 'Hector', tagline: '', story: '<p>Câu chuyện nhãn.</p>' })).toBe(`Hector: Câu chuyện nhãn. ${tail}`);
+    expect(brandMetaDescription({ name: 'Hector', tagline: null, story: null, origin: 'Đà Lạt' })).toBe(`Hector đến từ Đà Lạt — thương hiệu sống xanh. ${tail}`);
+    expect(brandMetaDescription({ name: 'Hector' })).toBe(`Hector — thương hiệu sống xanh. ${tail}`);
+    expect(brandMetaDescription({ name: 'Hector', isVerified: true })).toBe('Hector — thương hiệu sống xanh. Mua sản phẩm Hector chính hãng tại Tubu Tree, giao nhanh toàn quốc.');
     expect(brandMetaDescription({ name: 'H', story: 'x '.repeat(300) }).length).toBeLessThanOrEqual(160);
+    expect(brandMetaDescription({ name: 'Hector', tagline: 'Sống xanh:' })).toBe(`Sống xanh. ${tail}`);
+    // Khẩu hiệu 116 ký tự: câu nối không vừa 160 thì giữ nguyên khẩu hiệu, không cắt câu nối giữa chừng.
+    const t116 = 'a'.repeat(116);
+    expect(brandMetaDescription({ name: 'Hector Nguyên Bản Thiên Nhiên', tagline: t116 })).toBe(t116);
+    const story = 'Hector làm trà thảo mộc từ vườn Đà Lạt, sấy lạnh giữ hương, đóng túi giấy tái chế, không chất bảo quản, phù hợp cho cả nhà dùng mỗi ngày.';
+    expect(brandMetaDescription({ name: 'Hector', tagline: story })).toBe(story);
   });
 });
 

@@ -60,6 +60,13 @@ export function browseCanonicalPath({ brand, page, category }: BrowseSeoFilter):
 /** Trang sâu nhất của danh sách được lập chỉ mục; app/san-pham cũng chỉ dựng sẵn danh sách tới trang này, nên hai bên khớp nhau. */
 export const BROWSE_INDEX_MAX_PAGE = 50;
 
+/** `<title>` (cả hậu tố " — Tubu Tree") không quá 65 ký tự: tên ngắn có đủ câu, tên dài chỉ thêm "chính hãng", tên rất dài giữ nguyên. */
+const TITLE_BUDGET = 65 - ' — Tubu Tree'.length;
+function categoryTitle(name: string): string {
+  for (const t of [`${name}: sản phẩm thiên nhiên chính hãng`, `${name} chính hãng`]) if (t.length <= TITLE_BUDGET) return t;
+  return name;
+}
+
 export function browseMetadata(filter: BrowseSeoFilter, brandKnown: boolean): Metadata {
   const brand = filter.brand?.slice(0, BRAND_TITLE_MAX).trim() || undefined;
   const page = filter.page && filter.page > 1 ? Math.floor(filter.page) : 1;
@@ -70,8 +77,11 @@ export function browseMetadata(filter: BrowseSeoFilter, brandKnown: boolean): Me
   else meta.alternates = { canonical: browseCanonicalPath({ brand: filter.brand, page, category }) };
 
   if (category) {
-    meta.title = category.name;
-    meta.description = trimAtWord(`${category.name} tại Tubu Tree: sản phẩm mỹ phẩm và đồ tiêu dùng thiên nhiên, lọc theo giá, thương hiệu, đánh giá.`);
+    // Không nêu loại hàng trong câu chung: "mỹ phẩm" sai với danh mục cà phê, thực phẩm hay tẩy rửa. Tên danh mục đã nói loại hàng.
+    meta.title = categoryTitle(category.name);
+    meta.description = trimAtWord(
+      `${category.name} chính hãng tại Tubu Tree: sản phẩm thiên nhiên từ thương hiệu sống xanh, xem giá, đánh giá và mua online, giao nhanh toàn quốc.`,
+    );
   } else if (brand) {
     meta.title = `Sản phẩm ${brand}${page > 1 ? ` — Trang ${page}` : ''}`;
     meta.description = `Mua sản phẩm ${brand} chính hãng tại Tubu Tree${page > 1 ? ` (trang ${page})` : ''}: hàng sống xanh, an toàn, giao nhanh toàn quốc.`;
