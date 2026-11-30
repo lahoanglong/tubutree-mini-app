@@ -26,7 +26,7 @@ const VALID_TRI = /giá trị|quản trị|chính trị|trị giá/gi;
 /** "trị" là một từ riêng (trị gàu, trị tróc...). Biên từ theo chữ cái Unicode vì `\b` của JS chỉ biết ASCII. */
 const STANDALONE_TRI = /(?:^|[^\p{L}])trị(?![\p{L}])/iu;
 
-const hasStandaloneTri = (text: string): boolean => STANDALONE_TRI.test(text.replace(VALID_TRI, ' '));
+export const hasStandaloneTri = (text: string): boolean => STANDALONE_TRI.test(text.replace(VALID_TRI, ' '));
 
 const hasMedicalClaim = (text: string): boolean => MEDICAL_CLAIMS.test(text) || hasStandaloneTri(text);
 
@@ -98,7 +98,7 @@ export function claimsIn(text: string, level: SanitizeCopyLevel = 'strict'): str
 }
 
 /** Tách câu ở dấu kết câu theo sau bởi khoảng trắng (không tách "1.000đ", "v2.0"), và ở mỗi xuống dòng. Không dùng lookbehind. */
-function splitSentences(text: string): string[] {
+export function splitSentences(text: string): string[] {
   const out: string[] = [];
   for (const line of text.split('\n')) {
     const parts = line.match(/[\s\S]*?[.!?…](?=\s|$)|[\s\S]+$/g);
