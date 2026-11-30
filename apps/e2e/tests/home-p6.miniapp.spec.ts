@@ -142,24 +142,37 @@ test.describe('Trang chủ Mini — màn đầu và độ ổn định bố cụ
   });
 
   for (const width of [375, 360, 320]) {
-    test(`${width}px: có Giờ vàng thì một lưới 4 cột × 2 hàng (6 lối vào + Mã giảm giá + Thêm) đọc đủ nhãn, vùng chạm ≥44px, không tràn ngang`, async ({ page, api }) => {
+    test(`${width}px: có Giờ vàng thì dòng "Đổi rác lấy quà" + một hàng 4 ô (Giờ vàng, Vườn Xanh, Mua chung, Thêm) đọc đủ nhãn, vùng chạm ≥44px, không tràn ngang`, async ({ page, api }) => {
       mockDiscovery(api, { returning: true });
-      // Ô Giờ vàng chỉ hiện khi có suất Giờ vàng đang chạy hay sắp tới: không mock thì lưới chỉ còn 5 lối vào.
+      // Ô Giờ vàng chỉ hiện khi có suất Giờ vàng đang chạy hay sắp tới: không mock thì hàng lấy Định kỳ thay chỗ.
       mockFlash(api);
       await page.setViewportSize({ width, height: 812 });
       await page.goto('/');
       const grid = page.getByTestId('shortcut-grid');
-      await expect(grid.locator('[data-pillar]')).toHaveCount(6, { timeout: 15_000 });
-      await expect(grid.getByRole('button', { name: /Mã giảm giá/ })).toBeVisible({ timeout: 15_000 });
+      // 3 lối vào trong hàng + dòng Đổi rác (cũng mang data-pillar).
+      await expect(grid.locator('[data-pillar]')).toHaveCount(4, { timeout: 15_000 });
+      await expect(grid.locator('.tubu-shortcut-cell')).toHaveCount(4);
+      await expect(grid.getByTestId('home-recycle-row')).toContainText('Đổi rác lấy quà');
+      await expect(grid.locator('.tubu-shortcut-cell[data-pillar="recycle"]')).toHaveCount(0);
+      await expect(grid.getByRole('button', { name: 'Thêm lối tắt', exact: true })).toBeVisible();
       expect(await shortcutLabelProblems(page)).toEqual([]);
       expect(await homeHierarchyProblems(page)).toEqual([]);
-      // 6 lối vào + Mã giảm giá + Thêm: Giờ vàng chỉ có một ô, không lặp ở hộp "Thêm lối tắt".
+      // Giờ vàng chỉ có một ô, không lặp ở hộp "Thêm lối tắt"; Mã giảm giá và Đổi rác không nằm trong hàng.
       const goldenHour = grid.getByRole('button', { name: /Giờ vàng/ });
       await expect(goldenHour).toHaveCount(1);
       await expect(goldenHour).toHaveAttribute('data-pillar', 'retail');
+      await expect(grid.getByRole('button', { name: /Mã giảm giá/ })).toHaveCount(0);
+      // Dòng Đổi rác + 3 lối vào + Thêm.
       const heights = await grid.getByRole('button').evaluateAll((els) => els.map((el) => Math.round(el.getBoundingClientRect().height)));
-      expect(heights).toHaveLength(8);
+      expect(heights).toHaveLength(5);
       for (const h of heights) expect(h).toBeGreaterThanOrEqual(44);
+      await grid.getByRole('button', { name: 'Thêm lối tắt', exact: true }).click();
+      const dialog = page.getByRole('dialog', { name: 'Thêm lối tắt' });
+      await expect(dialog.getByRole('button', { name: /Mã giảm giá/ })).toBeVisible({ timeout: 15_000 });
+      await expect(dialog.getByRole('button', { name: /Định kỳ/ })).toBeVisible();
+      await expect(dialog.getByText(/Giờ vàng|Đổi rác/)).toHaveCount(0);
+      await dialog.getByRole('button', { name: 'Đóng' }).click();
+      await expect(dialog).toHaveCount(0);
       const overflow = await page.evaluate(() => {
         const scroller = document.querySelector('.zaui-page') as HTMLElement | null;
         return Math.max(document.documentElement.scrollWidth - document.documentElement.clientWidth, scroller ? scroller.scrollWidth - scroller.clientWidth : 0);
@@ -168,15 +181,19 @@ test.describe('Trang chủ Mini — màn đầu và độ ổn định bố cụ
     });
   }
 
-  test('375px: không có Giờ vàng (đang chạy lẫn sắp tới) thì khối lối vào còn 5 lối, không thẻ "Giờ vàng", vùng chạm ≥44px', async ({ page, api }) => {
+  test('375px: không có Giờ vàng (đang chạy lẫn sắp tới) thì hàng 4 ô là Vườn Xanh, Mua chung, Định kỳ, Thêm; không thẻ "Giờ vàng", vùng chạm ≥44px', async ({ page, api }) => {
     mockDiscovery(api, { returning: true });
     await page.goto('/');
     const grid = page.getByTestId('shortcut-grid');
-    await expect(grid.locator('[data-pillar]')).toHaveCount(5, { timeout: 15_000 });
+    // 3 lối vào trong hàng + dòng Đổi rác (cũng mang data-pillar).
+    await expect(grid.locator('[data-pillar]')).toHaveCount(4, { timeout: 15_000 });
+    await expect(grid.locator('.tubu-shortcut-cell')).toHaveCount(4);
     await expect(grid.locator('[data-pillar="retail"]')).toHaveCount(0);
     await expect(grid.getByRole('button', { name: /Giờ vàng/ })).toHaveCount(0);
     expect(await shortcutLabelProblems(page)).toEqual([]);
+    expect(await homeHierarchyProblems(page, { retail: false })).toEqual([]);
     const heights = await grid.getByRole('button').evaluateAll((els) => els.map((el) => Math.round(el.getBoundingClientRect().height)));
+    expect(heights).toHaveLength(5);
     for (const h of heights) expect(h).toBeGreaterThanOrEqual(44);
   });
 });

@@ -100,6 +100,7 @@ export const ICON_VIEWBOX = '0 0 16 16';
 export const XMAS_ICONS = {
   check: 'M3.5 8.5 L6.5 11.5 L12.5 4.5',
   lock: 'M4.5 7.5 H11.5 V13 H4.5 Z M6 7.5 V5.5 A2 2 0 0 1 10 5.5 V7.5',
+  chevron: 'M6 3.5 L10.5 8 L6 12.5',
   snowflake: 'M8 1.5 V14.5 M2.4 4.75 L13.6 11.25 M2.4 11.25 L13.6 4.75 M6.5 2.5 L8 4 L9.5 2.5 M6.5 13.5 L8 12 L9.5 13.5',
 } as const;
 

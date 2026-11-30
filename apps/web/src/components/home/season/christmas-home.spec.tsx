@@ -23,6 +23,7 @@ vi.mock('next/navigation', () => ({ useRouter: () => ({ push: mocks.push }) }));
 vi.mock('@tubutree/app-core/server-clock', () => ({ serverNow: () => mocks.now }));
 
 import { SHAKE_MS } from '@tubutree/app-core/seasonal/christmas-hero';
+import { liveRoute } from '@tubutree/app-core/merch/route-fallback';
 import ChristmasHome, { ChristmasHomeHero } from './christmas-home';
 
 const OPEN_STATUS: Partial<CheckInStatusResponse> = { checkedInToday: false, todayPoints: 1000, todayWater: 10, pointsDone: false, waterDone: false, checkInDays: ['2026-12-14'] };
@@ -75,7 +76,7 @@ describe('ChristmasHomeHero web (cùng luồng với Mini App)', () => {
     expect(c.textContent).toContain('Quà mới sau 14:00:00');
   });
 
-  it('mở quà lỗi: câu lỗi của máy chủ thay dòng phụ, "Mở quà" bấm lại được', () => {
+  it('mở quà lỗi: dòng phụ một dòng báo ngắn, câu đầy đủ của máy chủ đọc cho trình đọc màn hình; "Mở quà" bấm lại được', () => {
     const c = mount(<ChristmasHomeHero snowOn={false} />);
     click(cta());
     tick(SHAKE_MS);
@@ -83,7 +84,31 @@ describe('ChristmasHomeHero web (cùng luồng với Mini App)', () => {
     mocks.message = { text: 'Mất kết nối, thử lại sau', error: true };
     act(() => (mocks.checkIn.mock.calls[0]![0] as (ok: boolean) => void)(false));
     expect(cta()!.textContent).toBe('Mở quà');
-    expect(c.querySelector('[role="status"]')!.textContent).toBe('Mất kết nối, thử lại sau');
+    const status = c.querySelector('[role="status"]')!;
+    expect(status.querySelector('[aria-hidden="true"]')!.textContent).toBe('Chưa mở được, thử lại');
+    expect(status.querySelector('.sr-only')!.textContent).toBe('Mất kết nối, thử lại sau');
+  });
+
+  it('tới 12/12: hàng dưới "Mùa sắm 12/12 · còn N ngày" là liên kết tới Mã giảm giá; 13/12 là lịch quà; sau 25/12 "Quà Tết xanh" tới Bộ quà tặng', () => {
+    mocks.now = vn('2026-11-30T18:00:00');
+    let c = mount(<ChristmasHomeHero snowOn={false} />);
+    let row = c.querySelector<HTMLAnchorElement>('[data-testid="christmas-season-row"]')!;
+    expect(row.dataset.kind).toBe('sale');
+    expect(row.textContent).toContain('Mùa sắm 12/12 · còn 12 ngày');
+    expect(row.getAttribute('href')).toBe(liveRoute('/vouchers', 'web'));
+    expect(c.querySelector('[data-testid="advent-strip"]')).toBeNull();
+    mounted?.unmount();
+    mocks.now = vn('2026-12-13T08:00:00');
+    c = mount(<ChristmasHomeHero snowOn={false} />);
+    expect(c.querySelector('[data-testid="christmas-season-row"]')).toBeNull();
+    expect(c.querySelector('[data-testid="advent-strip"]')).not.toBeNull();
+    expect(c.textContent).toContain('Lịch quà mở từ 14/12');
+    mounted?.unmount();
+    mocks.now = vn('2026-12-27T09:00:00');
+    c = mount(<ChristmasHomeHero snowOn={false} />);
+    row = c.querySelector<HTMLAnchorElement>('[data-testid="christmas-season-row"]')!;
+    expect(row.dataset.kind).toBe('tet');
+    expect(row.getAttribute('href')).toBe(liveRoute('/gift-combos', 'web'));
   });
 
   it('bấm "Mở quà" lúc 23:59:55 mà máy chủ trả lời sau 00:00 giờ VN: thẻ ngày mới về đầu, không kẹt "đã mở" (đồng hồ thẻ đọc lại giờ khi sang opened)', () => {

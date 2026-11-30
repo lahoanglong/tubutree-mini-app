@@ -175,6 +175,8 @@ export const BOOT_COPY = {
   'badges.lockedAria': '{name}, chưa đạt. {how}',
   // Chấm nhắc (cùng cờ nhiệm vụ hằng ngày): chữ đọc của thẻ Vườn Xanh ở Trang chủ và của tab Cá nhân khi có chấm.
   'home.pillar.garden.dot': '{name}, có việc hôm nay',
+  // Dòng nhắc Đổi rác ngay trên lưới lối tắt Trang chủ (tubu-w68-03); dòng phụ là câu của lối vào Đổi rác.
+  'home.recycle.title': 'Đổi rác lấy quà',
   'nav.profileDot': '{name}, có thông báo chưa đọc',
 } as const;
 

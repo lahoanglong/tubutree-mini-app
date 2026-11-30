@@ -5,13 +5,15 @@ import { storedThumbnailFor } from '../../common/public-image';
 import { CATEGORY_MSG, CATEGORY_TREE_LOCK } from './category-tree';
 import { VARIATION_ORDER_BY } from './variation-order';
 import { Prisma } from '@prisma/client';
-import { parseStoryConfig } from '@tubutree/shared-types';
+import { parseStoryConfig, youtubeVideoId, youtubeWatchUrl } from '@tubutree/shared-types';
 import { ImageResizeService } from './image-resize.service';
 
 export const PRODUCT_IMAGES_MAX = 8;
 /** Trần cứng của DTO: đồng bộ Pancake gộp ảnh của cả các phân loại nên một sản phẩm có thể có hơn 8 ảnh; admin vẫn lưu lại được (xem `update`) nhưng không thêm tới mức vô hạn. */
 export const PRODUCT_IMAGES_HARD_MAX = 40;
 export const PRODUCT_CATEGORIES_MAX = 10;
+/** Số video YouTube tối đa cho một sản phẩm: cùng trần số ô video của thư viện ảnh (`PDP_VIDEOS_MAX` của app-core, `PANCAKE_VIDEOS_MAX`). */
+export const PRODUCT_YOUTUBE_MAX = 6;
 
 export interface ProductPatch {
   images?: string[];
@@ -22,6 +24,8 @@ export interface ProductPatch {
   isActive?: boolean;
   isFeatured?: boolean;
   categoryIds?: string[];
+  /** Link YouTube (dạng nào cũng được, lưu về `youtube.com/watch?v=`). Thay toàn bộ phần YouTube của `videos`; video Pancake giữ nguyên. */
+  youtubeVideos?: string[];
   /** Cấu hình câu chuyện sản phẩm; null = xoá (quay về preset/tự sinh). Kiểm bằng parseStoryConfig trước khi ghi. */
   storyConfig?: unknown;
 }
@@ -41,6 +45,7 @@ const SELECT = {
   shortDesc: true,
   images: true,
   thumbnail: true,
+  videos: true,
   categoryIds: true,
   basePrice: true,
   salePrice: true,
@@ -78,9 +83,9 @@ export class ProductAdminService {
     const current = await this.prisma.product.findUnique({ where: { id }, select: SELECT });
     if (!current) throw new NotFoundException('Không tìm thấy sản phẩm.');
 
-    const touchesContent = patch.images !== undefined || patch.description !== undefined || patch.shortDesc !== undefined;
+    const touchesContent = patch.images !== undefined || patch.description !== undefined || patch.shortDesc !== undefined || patch.youtubeVideos !== undefined;
     if (touchesContent && current.storefrontId !== null) {
-      throw new BadRequestException('Ảnh và mô tả của sản phẩm đối tác do đối tác tự sửa trong Cổng người bán. Ở đây chỉ ẩn/hiện, nổi bật và danh mục.');
+      throw new BadRequestException('Ảnh, mô tả và video của sản phẩm đối tác do đối tác tự sửa trong Cổng người bán. Ở đây chỉ ẩn/hiện, nổi bật và danh mục.');
     }
 
     if (patch.ifImagesEmpty && patch.images !== undefined && current.images.length > 0) {
@@ -107,6 +112,22 @@ export class ProductAdminService {
     if (patch.shortDesc !== undefined) {
       const shortDesc = patch.shortDesc?.trim() || null;
       data.shortDesc = shortDesc;
+    }
+    let videosNext: string[] | null = null;
+    if (patch.youtubeVideos !== undefined) {
+      const ids: string[] = [];
+      for (const raw of patch.youtubeVideos) {
+        const link = raw.trim();
+        if (link === '') continue;
+        // Link copy từ thanh địa chỉ điện thoại hay thiếu "https://".
+        const vid = youtubeVideoId(/^[a-z]+:\/\//i.test(link) ? link : `https://${link}`);
+        if (!vid) throw new BadRequestException(`Link "${link.slice(0, 80)}" không phải một video YouTube. Dán link dạng youtube.com/watch?v=…, youtu.be/… hoặc youtube.com/shorts/….`);
+        if (!ids.includes(vid)) ids.push(vid);
+      }
+      if (ids.length > PRODUCT_YOUTUBE_MAX) throw new BadRequestException(`Tối đa ${PRODUCT_YOUTUBE_MAX} video YouTube cho một sản phẩm.`);
+      // Video Pancake (tệp mp4) đứng trước như lúc đồng bộ ghi (`mergeAdminVideos`); phần YouTube thay bằng danh sách admin vừa lưu.
+      const next = [...current.videos.filter((v) => !youtubeVideoId(v)), ...ids.map(youtubeWatchUrl)];
+      if (next.join('\n') !== current.videos.join('\n')) videosNext = next;
     }
     if (patch.isFeatured !== undefined) data.isFeatured = patch.isFeatured;
     if (patch.storyConfig !== undefined) {
@@ -137,20 +158,33 @@ export class ProductAdminService {
       }
       data.isActive = patch.isActive;
     }
+    // Đồng bộ Pancake cũng ghi cột `videos` (phần tệp mp4) bằng lệnh có điều kiện: ghi ở đây cũng chỉ khi cột còn đúng bản vừa đọc,
+    // nếu không video Pancake vừa đổi bị bản cũ đè mất.
+    const writeVideos = async (tx: Prisma.TransactionClient) => {
+      if (videosNext === null) return;
+      const res = await tx.product.updateMany({ where: { id, videos: { equals: current.videos } }, data: { videos: videosNext } });
+      if (res.count === 0) throw new ConflictException('Video của sản phẩm vừa được đồng bộ từ Pancake. Tải lại rồi lưu lại link YouTube.');
+    };
     let updated;
     if (patch.categoryIds === undefined) {
-      if (Object.keys(data).filter((k) => k !== 'thumbnail').length === 0) return this.view(current);
-      updated = await this.prisma.product.update({ where: { id }, data, select: SELECT });
+      if (Object.keys(data).filter((k) => k !== 'thumbnail').length === 0 && videosNext === null) return this.view(current);
+      updated = videosNext === null
+        ? await this.prisma.product.update({ where: { id }, data, select: SELECT })
+        : await this.prisma.$transaction(async (tx) => {
+          await writeVideos(tx);
+          return tx.product.update({ where: { id }, data, select: SELECT });
+        });
     } else {
       // Kiểm danh mục và ghi mảng cùng một transaction giữ khoá cây: lệnh xoá danh mục và gán hàng loạt ADD cũng giữ khoá này, nên danh mục vừa kiểm còn sống không bị xoá trước khi ghi.
       const categoryIds = patch.categoryIds;
       updated = await this.prisma.$transaction(async (tx) => {
         await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${CATEGORY_TREE_LOCK}))`;
+        await writeVideos(tx);
         data.categoryIds = await this.resolveCategoryIds(tx, id, categoryIds);
         return tx.product.update({ where: { id }, data, select: SELECT });
       });
     }
-    const fields = Object.keys(data).filter((k) => k !== 'thumbnail');
+    const fields = [...Object.keys(data).filter((k) => k !== 'thumbnail'), ...(videosNext === null ? [] : ['videos'])];
     if (data.images !== undefined) this.imageResize.invalidateRegistry();
     this.logger.warn(`Admin ${adminId} sửa sản phẩm ${id} (${current.name}): ${fields.join(', ')}`);
     return this.view(updated);
@@ -198,6 +232,7 @@ export class ProductAdminService {
     shortDesc: string | null;
     images: string[];
     thumbnail: string | null;
+    videos?: string[];
     categoryIds: string[];
     basePrice: number;
     salePrice: number | null;
@@ -216,6 +251,9 @@ export class ProductAdminService {
       shortDesc: p.shortDesc,
       images: p.images,
       thumbnail: p.thumbnail,
+      // Ô nhập chỉ sửa phần YouTube; số video tệp (Pancake) hiện để admin biết trang sản phẩm còn các video đó.
+      youtubeVideos: (p.videos ?? []).filter((v) => youtubeVideoId(v) !== null),
+      fileVideoCount: (p.videos ?? []).filter((v) => youtubeVideoId(v) === null).length,
       isActive: p.isActive,
       isFeatured: p.isFeatured,
       categoryIds: p.categoryIds,

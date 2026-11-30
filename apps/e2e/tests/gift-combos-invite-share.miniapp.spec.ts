@@ -104,14 +104,14 @@ for (const width of [320, 375]) {
       if (SHOTS) await page.screenshot({ path: `${SHOTS}/mini-${width}-gift-combos-added.png` });
     });
 
-    test('tubu-w15-02 Trang chủ: "Bộ quà tặng" nằm trong hộp "Thêm lối tắt" (lưới vẫn 8 ô), chạm mở /gift-combos', async ({ page, api }) => {
+    test('tubu-w15-02 Trang chủ: "Bộ quà tặng" nằm trong hộp "Thêm lối tắt" (hàng lối tắt chỉ có 4 ô), chạm mở /gift-combos', async ({ page, api }) => {
       mockDiscovery(api, { returning: true });
       api.get('/bundles/gift-landing', LANDING);
       await page.goto('/');
       const shortcuts = page.getByRole('region', { name: 'Lối tắt', exact: true });
       const more = shortcuts.getByRole('button', { name: 'Thêm lối tắt', exact: true });
       await expect(more).toBeVisible({ timeout: 30_000 });
-      await expect(shortcuts.locator('.tubu-shortcut-cell')).toHaveCount(8);
+      await expect(shortcuts.locator('.tubu-shortcut-cell')).toHaveCount(4);
       await expect(shortcuts.getByRole('button', { name: /Bộ quà tặng/ })).toHaveCount(0);
       await more.click();
       const dialog = page.getByRole('dialog', { name: 'Thêm lối tắt' });

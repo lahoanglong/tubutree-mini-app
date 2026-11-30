@@ -9,7 +9,7 @@ import {
   HOME_ECOSYSTEM_PILLARS, HOME_MAX_BLOCKS, HOME_CONTEXT_HEIGHT, HOME_INTERLEAVE_AFTER, homeContextVariant, homeContextBlockName, homeInterleaveCard, homePromoPick, homeTodoCount, homeTodoLead, resolveHomeEcosystemPillars,
   readPurchasedHint, writePurchasedHint, PURCHASED_HINT_KEY, purchasedSkeletonHeight, todoSkeletonHeight,
   readFlashHint, readFlashSlotHint, writeFlashHint, FLASH_HINT_KEY, FLASH_NEXT_SLOT_HEIGHT,
-  HOME_SETTLING_HEIGHTS, BRAND_BAR_HEIGHT, categoriesBlockHeight, homeCategoriesBlockHeight, categorySkeletonCells, homeCategoryEntries, CATEGORY_CELL_HEIGHT, CATEGORY_GRID_COLUMNS, CATEGORY_GRID_MAX_CELLS,
+  HOME_SETTLING_HEIGHTS, HOME_RECYCLE_ROW_HEIGHT, homeRecycleRow, categoriesBlockHeight, homeCategoriesBlockHeight, categorySkeletonCells, homeCategoryEntries, CATEGORY_CELL_HEIGHT, CATEGORY_GRID_COLUMNS, CATEGORY_GRID_MAX_CELLS,
   BANNER_HINT_KEY, OFFERS_BANNER_HINT_KEY, readBannerHint, writeBannerHint,
   COLLECT_HINT_KEY, COLLECT_HINT_MAX, collectSkeletonHeight, readCollectHint, writeCollectHint, HOME_BEST_SELLER_LIMIT,
 } from './home-layout';
@@ -150,12 +150,13 @@ describe('homeInterleaveCard', () => {
 describe('homeShortcutGrid (W47: MỘT lưới biểu tượng thay ba tầng thẻ chính, ô phụ, viên lối tắt)', () => {
   const ids = (cells: { id: string }[]) => cells.map((c) => c.id);
 
-  it('lưới 4 cột × 2 hàng: sáu lối vào hệ sinh thái trước, Mã giảm giá, rồi ô "Thêm" mở Cộng đồng, Bộ quà tặng, Kiếm tiền', () => {
+  it('MỘT hàng 4 ô (tubu-w68-03): ba lối vào đầu, ô "Thêm" mở phần còn lại theo thứ tự; Đổi rác không ở lưới (đã có dòng nhắc riêng)', () => {
     expect(HOME_GRID_COLUMNS).toBe(4);
-    expect(HOME_GRID_CELLS).toBe(8);
+    expect(HOME_GRID_CELLS).toBe(4);
     const { cells, more } = homeShortcutGrid();
-    expect(ids(cells)).toEqual(['retail', 'garden', 'recycle', 'groupBuy', 'subscription', 'rewards', 'coupons']);
-    expect(ids(more)).toEqual(['community', 'gifts', 'earn']);
+    expect(ids(cells)).toEqual(['retail', 'garden', 'groupBuy']);
+    expect(ids(more)).toEqual(['subscription', 'rewards', 'coupons', 'community', 'gifts', 'earn']);
+    expect([...ids(cells), ...ids(more)]).not.toContain('recycle');
   });
 
   it('không còn lối tắt trùng: không có Giờ vàng thứ hai (ô retail là lối duy nhất) và không có ô Đơn hàng (tab Tài khoản đã có)', () => {
@@ -178,16 +179,22 @@ describe('homeShortcutGrid (W47: MỘT lưới biểu tượng thay ba tầng th
     }
   });
 
-  it('biết chắc không có suất Giờ vàng: bỏ ô retail, Cộng đồng lên lưới, vẫn đủ 8 ô (khối dưới không nhảy)', () => {
+  it('biết chắc không có suất Giờ vàng: bỏ ô retail, Định kỳ lên lưới, vẫn đủ một hàng (khối dưới không nhảy)', () => {
     const { cells, more } = homeShortcutGrid({ flashLive: false });
-    expect(ids(cells)).toEqual(['garden', 'recycle', 'groupBuy', 'subscription', 'rewards', 'coupons', 'community']);
-    expect(ids(more)).toEqual(['gifts', 'earn']);
+    expect(ids(cells)).toEqual(['garden', 'groupBuy', 'subscription']);
+    expect(ids(more)).toEqual(['rewards', 'coupons', 'community', 'gifts', 'earn']);
   });
 
-  it('web bỏ lối tắt chưa có trang: còn ≤ 8 ô thì không có ô "Thêm"', () => {
+  it('web bỏ lối tắt chưa có trang: lối đó không có cả ở lưới lẫn sheet "Thêm"', () => {
     const { cells, more } = homeShortcutGrid({ shortcutReady: (s) => s.id === 'coupons' || s.id === 'community' });
-    expect(ids(cells)).toEqual(['retail', 'garden', 'recycle', 'groupBuy', 'subscription', 'rewards', 'coupons', 'community']);
-    expect(more).toEqual([]);
+    expect(ids(cells)).toEqual(['retail', 'garden', 'groupBuy']);
+    expect(ids(more)).toEqual(['subscription', 'rewards', 'coupons', 'community']);
+  });
+
+  it('dòng Đổi rác: chữ nhắc và đích Đổi rác; chương trình dừng mà còn yêu cầu mở thì theo dõi yêu cầu', () => {
+    expect(homeRecycleRow()).toMatchObject({ title: 'Đổi rác lấy quà', webHref: '/doi-rac', miniRoute: '/recycle', requests: false });
+    expect(homeRecycleRow({ wastePausedWithOpenRequests: true })).toMatchObject({ title: 'Yêu cầu của tôi', webHref: '/doi-rac/yeu-cau', miniRoute: '/recycle/requests', requests: true });
+    expect(HOME_RECYCLE_ROW_HEIGHT).toBe(64);
   });
 
   it('Vườn Xanh có việc hôm nay: ô mang chấm, câu đọc nói có việc; không có thì không chấm', () => {
@@ -197,8 +204,8 @@ describe('homeShortcutGrid (W47: MỘT lưới biểu tượng thay ba tầng th
     expect(homeShortcutGrid().cells.find((c) => c.id === 'garden')).not.toHaveProperty('dot');
   });
 
-  it('khung chờ khối lối tắt = hai hàng ô 80 + khe 8', () => {
-    expect(HOME_SETTLING_HEIGHTS.shortcuts).toBe(80 + 8 + 80);
+  it('khung chờ khối lối tắt = dòng Đổi rác 64 + khe 8 + một hàng ô 80', () => {
+    expect(HOME_SETTLING_HEIGHTS.shortcuts).toBe(64 + 8 + 80);
   });
 });
 
@@ -265,12 +272,11 @@ describe('chiều cao khối Danh mục theo số ô', () => {
   it('ô danh mục cao 92 (56 + 4 + nhãn hai dòng 32)', () => {
     expect(CATEGORY_CELL_HEIGHT).toBe(92);
   });
-  it('tới 5 ô một hàng (148), từ 6 ô hai hàng (248) là phép đo chung; Trang chủ một hàng cộng thanh thương hiệu 44 nên khung chờ chung là 192', () => {
+  it('tới 5 ô một hàng (148), từ 6 ô hai hàng (248) là phép đo chung; Trang chủ một hàng, không còn thanh thương hiệu (tubu-w68-03) nên khung chờ chung là 148', () => {
     for (const n of [1, 4, 5]) expect(categoriesBlockHeight(n), `${n} ô`).toBe(148);
     for (const n of [6, 10, 14]) expect(categoriesBlockHeight(n), `${n} ô`).toBe(248);
-    expect(BRAND_BAR_HEIGHT).toBe(44);
-    expect(homeCategoriesBlockHeight(5)).toBe(192);
-    expect(HOME_SETTLING_HEIGHTS.categories).toBe(192);
+    expect(homeCategoriesBlockHeight(5)).toBe(148);
+    expect(HOME_SETTLING_HEIGHTS.categories).toBe(148);
   });
   it('số ô khung chờ = số danh mục nhớ + "Tất cả", không quá một hàng (5)', () => {
     expect(categorySkeletonCells(3)).toBe(4);

@@ -1,4 +1,4 @@
-import { mergePancakeImages, pancakeImageList, pancakeVideos, PANCAKE_VIDEOS_MAX } from './pancake-media';
+import { mergePancakeImages, pancakeImageList, pancakeVideos, PANCAKE_VIDEOS_MAX, mergeAdminVideos } from './pancake-media';
 
 describe('pancakeVideos (W181)', () => {
   it('nhận chuỗi URL và object có url, bỏ trùng, giữ thứ tự theo biến thể', () => {
@@ -96,5 +96,22 @@ describe('mergePancakeImages (W181)', () => {
 
   it('bỏ trùng và chuỗi rỗng trong ảnh đang lưu', () => {
     expect(mergePancakeImages([A], [A], ['', ADMIN, ADMIN, A]).images).toEqual([A, ADMIN]);
+  });
+});
+
+describe('mergeAdminVideos (tubu-w68-03)', () => {
+  const YT = 'https://www.youtube.com/watch?v=dQw4w9WgXcQ';
+  const YT2 = 'https://www.youtube.com/watch?v=aaaaaaaaaaa';
+  it('video Pancake trước, link YouTube đang lưu theo sau, bỏ video Pancake cũ', () => {
+    expect(mergeAdminVideos(['https://c/new.mp4'], ['https://c/old.mp4', YT])).toEqual(['https://c/new.mp4', YT]);
+  });
+  it('bỏ trùng; trần PANCAKE_VIDEOS_MAX chỉ cắt video Pancake, không bao giờ cắt link YouTube admin đã lưu', () => {
+    const pancake = Array.from({ length: 8 }, (_, i) => `https://c/${i}.mp4`);
+    const yt = Array.from({ length: 6 }, (_, i) => `https://www.youtube.com/watch?v=${String(i).repeat(11)}`);
+    expect(mergeAdminVideos(pancake, [YT, YT, YT2])).toEqual([...pancake.slice(0, PANCAKE_VIDEOS_MAX), YT, YT2]);
+    expect(mergeAdminVideos(pancake.slice(0, 2), ['https://c/0.mp4', ...yt])).toEqual([...pancake.slice(0, 2), ...yt]);
+  });
+  it('link YouTube Pancake gửi bị bỏ (giả định Pancake chỉ gửi tệp)', () => {
+    expect(mergeAdminVideos([YT2, 'https://c/a.mp4'], [])).toEqual(['https://c/a.mp4']);
   });
 });

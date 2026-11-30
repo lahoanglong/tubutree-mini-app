@@ -1,16 +1,16 @@
 'use client';
 
 import { homeCopy } from '@tubutree/app-core/home-copy';
-import { SHORTCUT_TINT_VARS, type HomeShortcutSpec } from '@tubutree/app-core/home-layout';
+import { SHORTCUT_TINT_VARS, type HomeGridCell } from '@tubutree/app-core/home-layout';
 import { BottomSheet, Icon, ListRow } from '@/components/mini';
-import { SHORTCUT_ICONS } from './shortcut-visuals';
+import { PILLAR_ICONS, SHORTCUT_ICONS } from './shortcut-visuals';
 
 export interface ShortcutsSheetProps {
   open: boolean;
   onClose: () => void;
-  items: HomeShortcutSpec[];
+  items: HomeGridCell[];
   /** `onSelect` lo điều hướng/mở sheet con để sheet này không biết đích. */
-  onSelect: (item: HomeShortcutSpec) => void;
+  onSelect: (item: HomeGridCell) => void;
 }
 
 /** "Thêm lối tắt", bản web của `shortcuts-sheet.tsx` ở Mini App: các lối tắt chưa lên lưới Trang chủ, mỗi mục một dòng, câu đọc đầy đủ làm mô tả. */
@@ -22,10 +22,10 @@ export function ShortcutsSheet({ open, onClose, items, onSelect }: ShortcutsShee
           const tint = SHORTCUT_TINT_VARS[it.tint];
           return (
             <ListRow
-              key={it.id}
+              key={`${it.kind}:${it.id}`}
               icon={
                 <span aria-hidden style={{ width: 36, height: 36, borderRadius: 'var(--radius-pill)', background: tint.bg, color: tint.fg, display: 'grid', placeItems: 'center', flex: '0 0 auto' }}>
-                  <Icon icon={SHORTCUT_ICONS[it.id]} size="sm" tone="current" />
+                  <Icon icon={it.kind === 'pillar' ? PILLAR_ICONS[it.id] : SHORTCUT_ICONS[it.id]} size="sm" tone="current" />
                 </span>
               }
               title={it.label}

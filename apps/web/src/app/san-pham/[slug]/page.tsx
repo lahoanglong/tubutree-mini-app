@@ -11,7 +11,7 @@ import { pdpDescriptionLead } from '@tubutree/app-core/commerce/pdp-highlights';
 import { fetchProductCompare } from '@tubutree/app-core/api/product-compare';
 import { fetchRefillPair, pdpRefillOffer } from '@tubutree/app-core/refill/refill-saving';
 import { addonRows, comboView } from '@tubutree/app-core/commerce/bundle-view';
-import { pdpVideoUrls } from '@tubutree/app-core/commerce/pdp-media';
+import { pdpHasVideo } from '@tubutree/app-core/commerce/pdp-media';
 import { parseRichText } from '@tubutree/app-core/rich-text';
 import { fetchActiveFlashSalesNoSync, toFlashSeed } from '@/lib/server-flash';
 import { publicConfigQuery } from '@tubutree/app-core/queries/config';
@@ -214,7 +214,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
       <RecordRecentlyViewed slug={product.slug} name={product.name} thumbnail={product.thumbnail ?? product.images[0] ?? null} />
       <ProductViewTracker
         slug={product.slug}
-        hasVideo={pdpVideoUrls(product.videos).length > 0}
+        hasVideo={pdpHasVideo([...(product.videos ?? []), ...(product.youtubeVideos ?? [])], { youtube: true })}
         imageCount={images.length}
         inStock={!unavailableText && product.variations.some((v) => v.stock > 0)}
       />
@@ -230,7 +230,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
         <PdpLayout
           gallery={
             <div data-pdp-block="gallery" className="min-w-0">
-              <ProductGallery images={images} videos={product.videos} name={product.name} variationImages={variationImages} pdpSlug={product.slug} />
+              <ProductGallery images={images} videos={[...(product.videos ?? []), ...(product.youtubeVideos ?? [])]} name={product.name} variationImages={variationImages} pdpSlug={product.slug} />
               {/* Giờ vàng: giá deal nằm ngay dưới ảnh (đồng hồ, đã bán, giới hạn mua); hết giờ thì thanh biến mất, giá thường quay lại. */}
               <PdpFlashBar product={product} />
             </div>

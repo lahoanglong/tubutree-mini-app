@@ -1,16 +1,9 @@
-import { memo, useMemo } from 'react';
-import { useQuery } from '@tanstack/react-query';
-import { useNavigate } from 'zmp-ui';
+import { memo } from 'react';
 import { LayoutGrid } from 'lucide-react';
 import type { CategoryEntry } from '../../hooks/use-categories';
 import { homeCopy } from '@tubutree/app-core/home-copy';
-import { brandJumpHref, brandShowcase, hasBrandChoice } from '@tubutree/app-core/merch/brand-showcase';
-import { BRAND_BAR_HEIGHT, CATEGORY_GRID_MAX_CELLS, CATEGORY_LABEL_HEIGHT, CATEGORY_TILE_SIZE, categorySkeletonCells, homeCategoryEntries, SHORTCUT_TINT_VARS, type ShortcutTint } from '@tubutree/app-core/home-layout';
-import { fetchBrands } from '../../services/shop-api';
-import { haptic } from '../../utils/haptic';
-import { Chip } from '../ui/chip';
+import { CATEGORY_GRID_MAX_CELLS, CATEGORY_LABEL_HEIGHT, CATEGORY_TILE_SIZE, categorySkeletonCells, homeCategoryEntries, SHORTCUT_TINT_VARS, type ShortcutTint } from '@tubutree/app-core/home-layout';
 import { Icon } from '../ui/icon';
-import { ScrollRow } from '../ui/scroll-row';
 import { SectionHeader } from '../ui/section-header';
 import { Skeleton } from '../ui/skeleton';
 import { Text } from '../ui/text';
@@ -20,9 +13,6 @@ const TILE = CATEGORY_TILE_SIZE;
 const LABEL_HEIGHT = CATEGORY_LABEL_HEIGHT;
 const MAX_CELLS = CATEGORY_GRID_MAX_CELLS;
 const TINTS: ShortcutTint[] = ['forest', 'sage', 'clay', 'amber', 'sky', 'rose'];
-/** Bề ngang khung chờ của chip thương hiệu (tên nhãn dài ngắn khác nhau). */
-const BRAND_SKELETON_WIDTHS = [76, 92, 68, 84, 72];
-const BRAND_ROW = { display: 'flex', gap: 'var(--space-inline-sm)', padding: 'var(--space-stack-xs) var(--space-inset-page)' } as const;
 
 export interface CategoryRowProps {
   entries: CategoryEntry[];
@@ -60,44 +50,6 @@ function Label({ children }: { children: string }) {
     >
       {children}
     </Text>
-  );
-}
-
-/**
- * Thanh chip thương hiệu dưới lưới Danh mục (lối duyệt theo thương hiệu DUY NHẤT của Trang chủ từ W47): chip theo số sản phẩm giảm dần, "Tubu Tree" cuối
- * (`brandShowcase`), chạm thì mở trang của nhãn (không có thì danh sách lọc theo nhãn). Thương hiệu đến từ khối gộp `/home` (cùng khoá với tab Danh mục).
- * Đang tải thì giữ chỗ `BRAND_BAR_HEIGHT`; cửa hàng không có ít nhất hai nhãn thật (`hasBrandChoice`), lỗi hay rỗng thì không vẽ gì.
- */
-function BrandBar() {
-  const navigate = useNavigate();
-  const q = useQuery({ queryKey: ['brands'], queryFn: fetchBrands, staleTime: 60_000, retry: false });
-  const brands = useMemo(() => (hasBrandChoice(q.data) ? brandShowcase(q.data) : []), [q.data]);
-  if (q.isLoading) {
-    return (
-      <div data-testid="home-brand-bar" aria-hidden="true" style={{ ...BRAND_ROW, height: BRAND_BAR_HEIGHT, overflow: 'hidden', boxSizing: 'border-box' }}>
-        {BRAND_SKELETON_WIDTHS.map((w, i) => (
-          <Skeleton key={i} width={w} height={36} radius="var(--radius-pill)" style={{ flex: 'none' }} />
-        ))}
-      </div>
-    );
-  }
-  if (brands.length === 0) return null;
-  return (
-    <div data-testid="home-brand-bar" style={{ height: BRAND_BAR_HEIGHT }}>
-      <ScrollRow label={homeCopy.categories.brands} style={BRAND_ROW}>
-        {brands.map((b) => (
-          <Chip
-            key={b.key}
-            onPress={() => {
-              haptic('light');
-              navigate(brandJumpHref(b, 'mini'));
-            }}
-          >
-            {b.brand}
-          </Chip>
-        ))}
-      </ScrollRow>
-    </div>
   );
 }
 
@@ -155,7 +107,6 @@ export const CategoryRow = memo(function CategoryRow({ entries, isLoading, onSel
             </>
           )}
       </div>
-      <BrandBar />
     </section>
   );
 });

@@ -16,6 +16,7 @@ export * from './price';
 export * from './me-summary';
 export * from './flash-allowance';
 export * from './product-story';
+export * from './video-url';
 export * from './pancake-push';
 export * from './stock';
 export * from './catalog-text';

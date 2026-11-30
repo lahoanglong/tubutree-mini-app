@@ -98,7 +98,7 @@ for (const vp of VIEWPORTS) {
       await dialog.getByTestId('story-close').click();
       await expect(dialog).toHaveCount(0);
       await expect(first).toHaveAttribute('data-seen', 'true');
-      await expect(first).toHaveAccessibleName(/^Story .+, đã xem, mở lại$/);
+      await expect(first).toHaveAccessibleName(/^Xem .+, câu chuyện đã xem$/);
       await expect(rings(page).nth(1)).toHaveAttribute('data-seen', 'false');
 
       await rings(page).nth(1).click();

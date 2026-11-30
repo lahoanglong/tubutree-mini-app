@@ -20,8 +20,8 @@ test.describe('Trang chủ — request gộp', () => {
     expect(me).toHaveLength(1);
     expect(me[0]!.query.get('purchasedLimit')).toBe(String(HOME_ME.purchasedLimit));
     expect(api.callsTo('GET', '/categories')).toHaveLength(0);
-    // Thanh chip Thương hiệu dưới Danh mục lấy danh sách nhãn từ khối gộp /home, không gọi /brands.
-    await expect(page.getByTestId('home-brand-bar').getByRole('button').first()).toBeVisible();
+    // Trang chủ không còn thanh chip Thương hiệu nên không cần danh sách nhãn: không vẽ thanh, không gọi /brands.
+    await expect(page.getByTestId('home-brand-bar')).toHaveCount(0);
     expect(api.callsTo('GET', '/brands')).toHaveLength(0);
     // Request lẻ nổ muộn (sau khi nội dung đã hiện) vẫn phải bị bắt: chờ mạng yên rồi mới kiểm.
     await page.waitForLoadState('networkidle');

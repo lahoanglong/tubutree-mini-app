@@ -172,7 +172,7 @@ describe('HomeStoryReel (web)', () => {
     mount(<HomeStoryReel initialBestSellers={PAGE(CARDS)} />);
     await flush(2);
     expect(rings()[0]!.dataset.seen).toBe('true');
-    expect(rings()[0]!.getAttribute('aria-label')).toBe('Story Món a, đã xem, mở lại');
+    expect(rings()[0]!.getAttribute('aria-label')).toBe('Xem Món a, câu chuyện đã xem');
   });
 
   it('đóng bằng nút Đóng và bằng phím Esc; trả cuộn trang', async () => {

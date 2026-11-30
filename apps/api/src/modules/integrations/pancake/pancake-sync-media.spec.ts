@@ -40,6 +40,13 @@ function makeStore(initial: Row | null) {
     }),
     // Chỉ lệnh ghi ảnh (có điều kiện `updatedAt`) được áp dụng thật; các lệnh có điều kiện khác (mô tả, danh mục, nhãn) không liên quan tới spec này.
     updateMany: jest.fn(async ({ where, data }: { where: Row; data: Row }) => {
+      // Lệnh ghi video có điều kiện "cột vẫn như lúc đọc" (tubu-w68-03).
+      if ('videos' in where) {
+        const want = (where.videos as { equals: unknown }).equals;
+        if (!row || JSON.stringify(row.videos ?? []) !== JSON.stringify(want)) return { count: 0 };
+        Object.assign(row, data);
+        return { count: 1 };
+      }
       if (!('updatedAt' in where)) return { count: 1 };
       if (!row || Number(row.updatedAt ?? 0) !== Number(where.updatedAt ?? 0)) return { count: 0 };
       Object.assign(row, data, { updatedAt: new Date(Number(row.updatedAt ?? 0) + 1) });
@@ -202,6 +209,29 @@ describe('W181: video từ variations[].videos', () => {
   it('video đổi: thay bằng danh sách mới của Pancake', async () => {
     const { row } = await sync({ ...EXISTING, videos: [V1] }, [product([variation('v1', { videos: [V2] })])]);
     expect(row().videos).toEqual([V2]);
+  });
+});
+
+describe('tubu-w68-03: link YouTube admin nhập', () => {
+  const YT = 'https://www.youtube.com/watch?v=dQw4w9WgXcQ';
+  it('Pancake gửi video mới: video Pancake trước, link YouTube của admin được giữ', async () => {
+    const { row } = await sync({ ...EXISTING, videos: [V1, YT] }, [product([variation('v1', { videos: [V2] })])]);
+    expect(row().videos).toEqual([V2, YT]);
+  });
+  it('Pancake gỡ hết video: chỉ còn link YouTube của admin', async () => {
+    const { row } = await sync({ ...EXISTING, videos: [V1, YT] }, [product([variation('v1', { videos: [] })])]);
+    expect(row().videos).toEqual([YT]);
+  });
+  it('admin lưu video xen giữa lúc đọc và lúc ghi: lệnh ghi video không khớp, bản của admin còn nguyên', async () => {
+    const store = makeStore({ ...EXISTING, videos: [V1] });
+    const ADMIN_NOW = [V1, YT];
+    const tx = store.raw.$transaction.getMockImplementation()!;
+    store.raw.$transaction.mockImplementation(async (fn: (t: unknown) => Promise<unknown>) => {
+      Object.assign(store.row(), { videos: ADMIN_NOW });
+      return tx(fn);
+    });
+    await new PancakeSyncService(store.prisma, makeClient([[product([variation('v1', { videos: [V2] })])]]), lifecycle).syncProducts();
+    expect(store.row().videos).toEqual(ADMIN_NOW);
   });
 });
 

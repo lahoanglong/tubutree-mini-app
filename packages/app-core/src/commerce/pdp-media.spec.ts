@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { PDP_VIDEOS_MAX, pdpMedia, pdpMediaIndexOfImage, pdpVideoUrls } from './pdp-media';
+import { PDP_VIDEOS_MAX, pdpFirstVideoIndex, pdpHasVideo, pdpMedia, pdpMediaIndexOfImage, pdpVideoUrls, pdpYoutubeIds } from './pdp-media';
 
 describe('pdpVideoUrls', () => {
   it('chỉ nhận http(s), bỏ trùng, bỏ mục không phải chuỗi và scheme nguy hiểm', () => {
@@ -50,5 +50,35 @@ describe('pdpMediaIndexOfImage', () => {
     expect(pdpMediaIndexOfImage(media, null)).toBe(-1);
     expect(pdpMediaIndexOfImage(media, undefined)).toBe(-1);
     expect(pdpMediaIndexOfImage(media, 'https://i/zzz.jpg')).toBe(-1);
+  });
+});
+
+describe('YouTube trong thư viện', () => {
+  const yt = 'https://youtu.be/dQw4w9WgXcQ';
+  it('link YouTube không vào thẻ <video>', () => {
+    expect(pdpVideoUrls([yt, 'https://c/a.mp4'])).toEqual(['https://c/a.mp4']);
+  });
+  it('pdpYoutubeIds bỏ trùng mã giữa các dạng link', () => {
+    expect(pdpYoutubeIds([yt, 'https://www.youtube.com/watch?v=dQw4w9WgXcQ', 'https://www.youtube.com/shorts/aaaaaaaaaaa', 7])).toEqual(['dQw4w9WgXcQ', 'aaaaaaaaaaa']);
+  });
+  it('web: YouTube đứng trước tệp video, poster là ảnh đầu', () => {
+    expect(pdpMedia(['https://i/a.jpg'], ['https://c/v.mp4', yt], { youtube: true })).toEqual([
+      { kind: 'image', src: 'https://i/a.jpg' },
+      { kind: 'youtube', id: 'dQw4w9WgXcQ', src: 'youtube:dQw4w9WgXcQ', poster: 'https://i/a.jpg' },
+      { kind: 'video', src: 'https://c/v.mp4', poster: 'https://i/a.jpg' },
+    ]);
+  });
+  it('Mini (mặc định): bỏ YouTube, giữ tệp video', () => {
+    expect(pdpMedia(['https://i/a.jpg'], [yt, 'https://c/v.mp4']).map((m) => m.kind)).toEqual(['image', 'video']);
+  });
+  it(`tổng ô video không quá ${PDP_VIDEOS_MAX}`, () => {
+    const many = [...Array.from({ length: 4 }, (_, i) => `https://youtu.be/aaaaaaaaaa${i}`), ...Array.from({ length: 4 }, (_, i) => `https://c/${i}.mp4`)];
+    expect(pdpMedia([], many, { youtube: true })).toHaveLength(PDP_VIDEOS_MAX);
+  });
+  it('pdpHasVideo và pdpFirstVideoIndex', () => {
+    expect(pdpHasVideo([yt], { youtube: false })).toBe(false);
+    expect(pdpHasVideo([yt], { youtube: true })).toBe(true);
+    expect(pdpFirstVideoIndex(pdpMedia(['https://i/a.jpg', 'https://i/b.jpg'], [yt], { youtube: true }))).toBe(2);
+    expect(pdpFirstVideoIndex(pdpMedia(['https://i/a.jpg'], []))).toBe(-1);
   });
 });

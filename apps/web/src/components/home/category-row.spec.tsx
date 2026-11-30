@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { Baby, LayoutGrid } from 'lucide-react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { click, flush, render, type Rendered } from '@/test-utils/dom';
-import { BRAND_BAR_HEIGHT, CATEGORY_CELL_HEIGHT, CATEGORY_LABEL_HEIGHT, CATEGORY_TILE_GUTTER } from '@tubutree/app-core/home-layout';
+import { CATEGORY_CELL_HEIGHT, CATEGORY_LABEL_HEIGHT, CATEGORY_TILE_GUTTER } from '@tubutree/app-core/home-layout';
 import type { CategoryEntry } from '@/lib/browse-categories';
 
 const mocks = vi.hoisted(() => ({ push: vi.fn(), get: vi.fn() }));
@@ -335,53 +335,10 @@ describe('CategoryRow web — từ md là hàng 5 thẻ ngang (W134)', () => {
   });
 });
 
-describe('CategoryRow web: thanh chip thương hiệu, lối duyệt theo thương hiệu duy nhất của Trang chủ (W47)', () => {
-  const BRANDS = [
-    { brand: 'Tubu Tree', count: 9, slug: null },
-    { brand: 'Visante', count: 7, slug: null },
-    { brand: 'Fuwa3e', count: 44, slug: 'fuwa3e' },
-    { brand: 'Pơ Lang', count: 14, slug: null },
-  ];
-  const bar = (c: HTMLElement) => c.querySelector<HTMLElement>('[data-testid="home-brand-bar"]')!;
-  const chips = (c: HTMLElement) => Array.from(bar(c).querySelectorAll<HTMLButtonElement>('button'));
-
-  it('đang tải: hàng giữ đúng BRAND_BAR_HEIGHT với khung chờ ẩn khỏi trình đọc màn hình, chưa có chip', () => {
-    mocks.get.mockReturnValue(new Promise(() => {}));
-    const { c } = mount(4);
-    expect(mocks.get).toHaveBeenCalledWith('/brands');
-    expect(bar(c).style.height).toBe(`${BRAND_BAR_HEIGHT}px`);
-    expect(bar(c).querySelector('[aria-hidden="true"] .tubu-skeleton')).not.toBeNull();
-    expect(chips(c)).toHaveLength(0);
-  });
-
-  it('chip theo số sản phẩm giảm dần, "Tubu Tree" cuối; vùng cuộn có tên "Thương hiệu"; hàng vẫn cao BRAND_BAR_HEIGHT', async () => {
-    mocks.get.mockResolvedValue(BRANDS);
-    const { c } = mount(4);
-    await flush();
-    expect(chips(c).map((b) => b.textContent)).toEqual(['Fuwa3e', 'Pơ Lang', 'Visante', 'Tubu Tree']);
-    expect(bar(c).querySelector('[role="region"]')?.getAttribute('aria-label')).toBe('Thương hiệu');
-    expect(bar(c).style.height).toBe(`${BRAND_BAR_HEIGHT}px`);
-  });
-
-  it('chạm chip: mở trang nhãn nếu có slug, không thì danh sách lọc theo nhãn (không còn khối thương hiệu cuối trang để cuộn tới)', async () => {
-    mocks.get.mockResolvedValue(BRANDS);
-    const { c } = mount(4);
-    await flush();
-    click(chips(c)[0]!);
-    expect(mocks.push).toHaveBeenLastCalledWith('/brand/fuwa3e');
-    click(chips(c)[1]!);
-    expect(mocks.push).toHaveBeenLastCalledWith('/san-pham?brand=P%C6%A1+Lang');
-  });
-
-  it('lỗi, rỗng, chỉ "Tubu Tree" hay một nhãn thật: không có lựa chọn nên không vẽ thanh (hasBrandChoice)', async () => {
-    for (const reply of [[], [{ brand: 'Tubu Tree', count: 40 }], [{ brand: 'Tubu Tree', count: 40 }, { brand: 'Fuwa3e', count: 12 }], new Error('x')]) {
-      if (reply instanceof Error) mocks.get.mockRejectedValue(reply);
-      else mocks.get.mockResolvedValue(reply);
-      const { c } = mount(4);
-      await flush();
-      expect(c.querySelector('[data-testid="home-brand-bar"]')).toBeNull();
-      mounted?.unmount();
-      mounted = null;
-    }
+describe('CategoryRow web — Trang chủ bỏ thanh chip thương hiệu (12/12: hàng lên trước)', () => {
+  it('không gọi /brands, không vẽ thanh chip; lối theo thương hiệu còn ở Danh mục và bộ lọc', () => {
+    const { c } = mount(6);
+    expect(c.querySelector('[data-testid="home-brand-bar"]')).toBeNull();
+    expect(mocks.get).not.toHaveBeenCalled();
   });
 });

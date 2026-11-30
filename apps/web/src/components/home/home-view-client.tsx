@@ -6,7 +6,7 @@ import { smartPush } from '@/lib/root-link-guard';
 import { useWindowScrollRestore } from '@/lib/use-window-scroll-restore';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { meSummaryQuery } from '@tubutree/app-core/api/me-summary';
-import { brandsQuery, categoriesQuery } from '@tubutree/app-core/queries/catalog';
+import { categoriesQuery } from '@tubutree/app-core/queries/catalog';
 import { flashUpcomingQuery } from '@tubutree/app-core/queries/flash-sale';
 import { HOME_CONTEXT_HEIGHT, HOME_SETTLING_HEIGHTS, homeContextBlockName, homeInterleaveCard, homeKeptOrder, homeRenderOrder, writeFlashHint, type HomeRenderBlock } from '@tubutree/app-core/home-layout';
 import { vnDateSeed } from '@tubutree/app-core/home-suggest';
@@ -112,8 +112,6 @@ function HomeViewBody({ initial }: { initial: HomeInitial }) {
     { slides: banners.slides.length, pending: banners.loading, remembered: banners.hinted },
   );
   const categories = useQuery({ ...categoriesQuery(coreHttp), staleTime: STALE, retry: false, ...(initial.categories ? { initialData: initial.categories } : {}) });
-  // Gieo sẵn thương hiệu máy chủ đã tải (cùng khoá với thanh chip trong Danh mục, không thêm request): thanh vẽ hay ẩn ngay từ HTML đầu.
-  useQuery({ ...brandsQuery(coreHttp), staleTime: STALE, retry: false, ...(initial.brands ? { initialData: initial.brands } : {}) });
 
   // Lần mở đầu chưa biết loại khách: các khối dưới dải ngữ cảnh chờ dữ liệu quyết định hình dạng của chúng rồi hiện cùng lúc, nên tải sớm các
   // query mà khối nào cũng sẽ dùng (cùng khoá, không thêm request).

@@ -4,7 +4,7 @@ import { ArrayMaxSize, IsArray, IsBoolean, IsObject, IsOptional, IsString, MaxLe
 import { Roles } from '../../common/decorators/roles.decorator';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { OptionalNotNull } from '../../common/decorators/optional-not-null.decorator';
-import { PRODUCT_CATEGORIES_MAX, PRODUCT_IMAGES_HARD_MAX, ProductAdminService } from './product-admin.service';
+import { PRODUCT_CATEGORIES_MAX, PRODUCT_IMAGES_HARD_MAX, PRODUCT_YOUTUBE_MAX, ProductAdminService } from './product-admin.service';
 import { Trim } from '../../common/decorators/trim.decorator';
 
 // Ảnh base64 nén tới ~1,5 triệu ký tự (cùng trần ảnh gian hàng); trần body 10 MB ở main.ts đủ cho 8 ảnh nén.
@@ -22,9 +22,11 @@ export class UpdateProductDto {
   /** null = xoá cấu hình câu chuyện. Cấu trúc chi tiết do parseStoryConfig kiểm trong service (400 kèm lý do). */
   @IsOptional() @ValidateIf((_, v) => v !== null) @IsObject() storyConfig?: Record<string, unknown> | null;
   @OptionalNotNull() @IsArray() @ArrayMaxSize(PRODUCT_CATEGORIES_MAX + 5) @IsString({ each: true }) @MaxLength(64, { each: true }) categoryIds?: string[];
+  /** Link video YouTube hiện ở trang sản phẩm web (thay toàn bộ phần YouTube; video Pancake giữ nguyên). Rỗng = gỡ hết. Service kiểm từng link và trần sau khi bỏ dòng trùng; DTO chỉ chặn thân quá lớn. */
+  @OptionalNotNull() @IsArray() @ArrayMaxSize(PRODUCT_YOUTUBE_MAX * 2, { message: `Tối đa ${PRODUCT_YOUTUBE_MAX} video YouTube cho một sản phẩm.` }) @IsString({ each: true }) @MaxLength(300, { each: true }) youtubeVideos?: string[];
 }
 
-/** Sửa sản phẩm: ảnh, mô tả, ẩn/hiện, nổi bật, danh mục. Chỉ ADMIN; tên và giá không sửa ở đây (xem ProductAdminService). */
+/** Sửa sản phẩm: ảnh, mô tả, video YouTube, ẩn/hiện, nổi bật, danh mục. Chỉ ADMIN; tên và giá không sửa ở đây (xem ProductAdminService). */
 @ApiTags('admin-catalog')
 @Roles('ADMIN')
 @Controller('admin/catalog-products')

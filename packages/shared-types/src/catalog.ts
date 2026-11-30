@@ -29,6 +29,8 @@ export interface ProductDTO {
   images: string[];
   /** Video sản phẩm (URL http/https) đồng bộ từ Pancake; chỉ phát khi khách bấm. API cũ chưa trả thì thiếu. */
   videos?: string[];
+  /** Link YouTube admin nhập (`youtube.com/watch?v=`), tách khỏi `videos` để bản Mini App cũ không đưa vào thẻ <video>. Chỉ web phát (nhúng khi khách bấm). */
+  youtubeVideos?: string[];
   thumbnail?: string | null;
   tags: string[];
   isActive: boolean;

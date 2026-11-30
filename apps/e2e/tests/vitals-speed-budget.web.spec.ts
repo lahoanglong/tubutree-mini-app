@@ -9,8 +9,7 @@ import { mockTourWorld, tourUser } from './support/tour-world';
 /**
  * Đợt tốc độ trên máy khách, phía web:
  * - HTML đầu của Trang chủ chỉ có ô giữ chỗ cho lưới Gợi ý và dải Story (dựng ở trình duyệt khi khách cuộn tới gần; dải không đủ món thì khối rỗng,
- *   không giữ chỗ), và dữ liệu `suggest` không theo vào dữ liệu RSC của trang. `brands` thì có (W47): thanh chip Thương hiệu nằm trong khối Danh mục ở
- *   màn đầu, HTML đầu phải biết có vẽ thanh hay không.
+ *   không giữ chỗ), và dữ liệu `suggest` không theo vào dữ liệu RSC của trang.
  * - Ô giữ chỗ cao bằng dải Story thật (đo HTML không chạy JS so với trang đã dựng), cuộn hết trang thì lưới Gợi ý hiện và CLS ≤ 0,1, ở 360, 390, 768 và 1440.
  * - Cờ `perf.rum_enabled` tắt (mặc định của DB e2e sau migration): ẩn trang không gửi sự kiện `web_vital` nào, trong khi sự kiện web thường vẫn đi.
  */

@@ -7,3 +7,7 @@ export function isDirectVideoUrl(url: string): boolean {
     return false;
   }
 }
+
+
+/** Link YouTube: logic ở shared-types để API (admin lưu link, đồng bộ Pancake giữ link) và hai app nhận cùng một dạng. */
+export { youtubeEmbedUrl, youtubeVideoId, youtubeWatchUrl } from '@tubutree/shared-types';

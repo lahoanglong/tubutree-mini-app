@@ -8,19 +8,19 @@ import { stateOf } from './support/order-tracking-flow';
 import { orderDetailProblems, overflowProblems, shootW47, sortBarProblems, suggestGridProblems } from './support/w47-declutter';
 
 /**
- * Nghiệm thu W47-02 ở 375px và 360px trên Mini App: Trang chủ (một lưới lối tắt, một hàng chip Thương hiệu, cuối trang lưới "Gợi ý cho bạn" 2 cột),
+ * Nghiệm thu W47-02 ở 375px và 360px trên Mini App: Trang chủ (dòng Đổi rác lấy quà + một hàng 4 lối tắt, không có thanh chip Thương hiệu, cuối trang lưới "Gợi ý cho bạn" 2 cột),
  * Duyệt (Sắp xếp + Lọc một thanh dính 44px) và Chi tiết đơn (hero ≤3 phần, một thẻ Vận chuyển gồm hành trình + viên mã + địa chỉ, sản phẩm phía dưới).
  * Có W47_SHOT_DIR thì chụp từng màn vào thư mục đó.
  */
 for (const width of [375, 360]) {
   test.describe(`Mini App ${width}px: Trang chủ, Duyệt, Chi tiết đơn gọn (W47)`, () => {
-    test('Trang chủ: lưới lối tắt tối đa 2 hàng, chip Thương hiệu là lối duy nhất theo nhãn, cuối trang lưới Gợi ý cho bạn 2 cột', async ({ page, api }) => {
+    test('Trang chủ: dòng Đổi rác lấy quà + một hàng 4 lối tắt, không có chip Thương hiệu, cuối trang lưới Gợi ý cho bạn 2 cột', async ({ page, api }) => {
       await page.setViewportSize({ width, height: 812 });
       mockDiscovery(api, { returning: true });
       mockMergedHome(api);
       await page.goto('/');
       await expect(page.getByTestId('shortcut-grid').locator('.tubu-shortcut-cell').first()).toBeVisible({ timeout: 20_000 });
-      await expect(page.getByTestId('home-brand-bar').getByRole('button').first()).toBeVisible({ timeout: 15_000 });
+      await expect(page.getByTestId('home-brand-bar')).toHaveCount(0);
       expect(await homeHierarchyProblems(page, { retail: false })).toEqual([]);
       await expect(page.getByRole('region', { name: 'Khám phá theo Thương hiệu' })).toHaveCount(0);
       await shootW47(page, 'miniapp', width, 'home');

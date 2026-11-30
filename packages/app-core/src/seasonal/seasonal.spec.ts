@@ -4,7 +4,7 @@ import { SEASONAL_THEMES as API_THEMES, normalizeSeasonalTheme as apiNormalize }
 import { ADVENT_DAYS, adventDayKeys, adventTileClock, adventView, adventYear, msUntilNextVnDay, vnDayKeyOf } from './advent';
 import { BURST_FLAKES, SNOWFLAKES, TREE_ART, XMAS_ICONS } from './christmas-art';
 import { christmasCopy } from './christmas-copy';
-import { adventLeadLine, christmasHeroView, giftPreview, readSnowOff, settleOpening, shouldClaim, type HeroInput, writeSnowOff } from './christmas-hero';
+import { adventLeadLine, christmasHeroView, giftPreview, heroSeasonRow, readSnowOff, settleOpening, shouldClaim, type HeroInput, writeSnowOff } from './christmas-hero';
 import { normalizeSeasonalTheme, readSeasonHint, SEASONAL_THEMES, seasonHasHomeTheme, showsSiteSnow, SITE_SNOW_PAGES, writeSeasonHint } from './seasonal-theme';
 
 const vn = (iso: string) => Date.parse(`${iso}+07:00`);
@@ -92,7 +92,7 @@ describe('lịch quà 12 ngày (giờ VN +07:00)', () => {
     expect(v.nextIndex).toBe(0);
     expect(v.tiles[0]!.isNext).toBe(true);
     expect(now + v.msToNextUnlock).toBe(vn('2026-12-14T00:00:00'));
-    expect(adventLeadLine({ phase: v.phase, daysUntilStart: v.daysUntilStart, firstLabel: v.tiles[0]!.dateLabel })).toBe('Lịch quà 12 ngày mở từ 14/12 · còn 16 ngày');
+    expect(adventLeadLine({ phase: v.phase, daysUntilStart: v.daysUntilStart, firstLabel: v.tiles[0]!.dateLabel })).toBe('Lịch quà mở từ 14/12');
   });
 
   it('giữa lịch: ô đã điểm danh xanh, ngày lỡ mờ, hôm nay mở được, ngày mai đếm giờ', () => {
@@ -218,9 +218,10 @@ describe('hình và chữ', () => {
   });
 
   it('chữ vừa thẻ 288px ở 320px', () => {
-    const MAX: Partial<Record<keyof typeof christmasCopy, number>> = { title: 14, shake: 20, open: 10, opening: 16, shaking: 16, login: 20, guestWish: 22, opened: 22, doneToday: 22, subtitle: 48, guestLead: 56, loadFailed: 56 };
+    const MAX: Partial<Record<keyof typeof christmasCopy, number>> = { title: 14, shake: 20, open: 10, opening: 16, shaking: 16, login: 20, guestWish: 22, opened: 22, doneToday: 22, subtitle: 26, guestLead: 26, loadFailed: 26, openFailed: 26 };
     for (const [k, max] of Object.entries(MAX)) expect((christmasCopy[k as keyof typeof christmasCopy] as string).length, k).toBeLessThanOrEqual(max!);
     expect(christmasCopy.nextGift('05:12:09').length).toBeLessThanOrEqual(24);
+    expect(christmasCopy.adventFrom('14/12').length).toBeLessThanOrEqual(26);
     expect(christmasCopy.adventLabel(12, 12)).toBe('Lịch quà 12 ngày, đã mở 12/12');
   });
 });
@@ -240,5 +241,34 @@ describe('tuyết toàn site (tubu-w62-01)', () => {
       const dir = new URL(`../../../../apps/web/src/app${p}/`, import.meta.url);
       expect(existsSync(new URL('page.tsx', dir)) || existsSync(new URL('[[...variant]]/page.tsx', dir)), p).toBe(true);
     }
+  });
+});
+
+describe('heroSeasonRow (tubu-w68-03)', () => {
+  const at = (iso: string) => Date.parse(iso);
+  it('tới hết 12/12 giờ VN: dòng Mùa sắm 12/12 đếm ngày, dẫn tới mã giảm giá', () => {
+    expect(heroSeasonRow(at('2026-11-30T10:00:00+07:00'))).toEqual({ kind: 'sale', line: 'Mùa sắm 12/12 · còn 12 ngày', cta: 'Xem mã giảm giá' });
+    expect(heroSeasonRow(at('2026-12-11T23:59:00+07:00'))).toMatchObject({ kind: 'sale', line: 'Mùa sắm 12/12 · còn 1 ngày' });
+    expect(heroSeasonRow(at('2026-12-12T08:00:00+07:00'))).toMatchObject({ kind: 'sale', line: 'Mùa sắm 12/12 · hôm nay' });
+    // 17:30 UTC ngày 11/12 đã là 00:30 ngày 12/12 ở VN.
+    expect(heroSeasonRow(at('2026-12-11T17:30:00Z'))).toMatchObject({ line: 'Mùa sắm 12/12 · hôm nay' });
+  });
+  it('13/12 → 25/12: lịch quà 12 ngày', () => {
+    expect(heroSeasonRow(at('2026-12-13T00:00:00+07:00'))).toEqual({ kind: 'advent' });
+    expect(heroSeasonRow(at('2026-12-25T23:59:00+07:00'))).toEqual({ kind: 'advent' });
+  });
+  it('tháng 3–10 (chủ đề Noel để quên): dòng Bộ quà tặng, không hiện lịch quà khoá đếm hàng trăm ngày', () => {
+    for (const iso of ['2027-02-28T23:59:00+07:00', '2027-03-01T00:00:00+07:00', '2027-10-31T23:59:00+07:00']) expect(heroSeasonRow(at(iso)).kind, iso).toBe('tet');
+    expect(heroSeasonRow(at('2027-11-01T00:00:00+07:00')).kind).toBe('sale');
+  });
+
+  it('từ 26/12 tới hết tháng 2: Quà Tết xanh, dẫn tới Bộ quà tặng', () => {
+    for (const iso of ['2026-12-26T00:00:00+07:00', '2027-01-15T12:00:00+07:00', '2027-02-05T12:00:00+07:00']) {
+      expect(heroSeasonRow(at(iso)), iso).toEqual({ kind: 'tet', line: 'Quà Tết xanh', cta: 'Xem bộ quà' });
+    }
+  });
+  it('chữ vừa hàng 288px ở khổ 320', () => {
+    expect(christmasCopy.sale(12).length + christmasCopy.saleCta.length).toBeLessThanOrEqual(44);
+    expect(christmasCopy.tet.length + christmasCopy.tetCta.length).toBeLessThanOrEqual(44);
   });
 });

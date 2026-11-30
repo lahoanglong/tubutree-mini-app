@@ -8,6 +8,8 @@ vi.mock('zmp-ui', async (importOriginal) => ({
   Page: ({ children }: { children: ReactNode }) => <div data-testid="page">{children}</div>,
   useNavigate: () => vi.fn(),
 }));
+// Thẻ Noel trong gallery vẽ hàng theo mùa (một nút điều hướng); gallery dựng ngoài router.
+vi.mock('../lib/smart-nav', () => ({ useSmartNavigate: () => vi.fn() }));
 
 import DsGalleryPage from './ds-gallery';
 

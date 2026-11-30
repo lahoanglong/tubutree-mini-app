@@ -116,6 +116,14 @@ describe('mergeEnrichment: ghép từng trường', () => {
     expect(out.name).toBe(tubu().name);
   });
 
+  it('video MSS thay video tệp của Tubu nhưng giữ link YouTube admin nhập (không lặp nếu MSS cũng có)', () => {
+    const YT = 'https://www.youtube.com/watch?v=dQw4w9WgXcQ';
+    const base = { ...tubu(), videos: ['https://content.pancake.vn/a.mp4', YT] };
+    expect(mergeEnrichment(base, { ...EMPTY_MSS_PAYLOAD, videos: [] }).videos).toEqual([YT]);
+    expect(mergeEnrichment(base, { ...EMPTY_MSS_PAYLOAD, videos: [{ url: `${MSS}/v.mp4`, posterUrl: null, durationS: null }] }).videos).toEqual([`${MSS}/v.mp4`, YT]);
+    expect(mergeEnrichment(base, { ...EMPTY_MSS_PAYLOAD, videos: [{ url: 'https://youtu.be/dQw4w9WgXcQ', posterUrl: null, durationS: null }] }).videos).toEqual(['https://youtu.be/dQw4w9WgXcQ']);
+  });
+
   it('thẻ: tên và ảnh đại diện; MSS cố ý không ảnh thì thẻ không rơi về ảnh Pancake', () => {
     const row = { id: 'p1', name: 'Tubu', thumbnail: 'https://content.pancake.vn/a.jpg' as string | null, images: ['https://content.pancake.vn/a.jpg'] };
     expect(mergeCardOverride(row, { title: 'MSS', imagesOverride: true, coverImage: `${MSS}/c0000001.webp` })).toEqual({

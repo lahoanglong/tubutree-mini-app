@@ -63,6 +63,8 @@ export interface ProductDetail {
   images: string[];
   /** Video sản phẩm (URL http/https từ Pancake); thiếu hoặc API cũ → không có video. */
   videos?: string[];
+  /** Link YouTube admin nhập, tách khỏi `videos` (bản Mini App cũ đưa mọi URL trong `videos` vào thẻ <video>). Chỉ web phát. */
+  youtubeVideos?: string[];
   thumbnail: string | null;
   basePrice: number;
   salePrice: number | null;

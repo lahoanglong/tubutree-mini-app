@@ -373,6 +373,8 @@ export const SHOP_COPY: Record<string, string> = {
   'pdp.videoPlay': 'Phát video',
   'pdp.videoPlayAria': 'Phát video của {name}',
   'pdp.videoThumb': 'Xem video',
+  // Nhãn trên ảnh đầu của thư viện khi sản phẩm có video (tubu-w68-03): chạm thì dải cuộn tới ô video đầu tiên.
+  'pdp.videoJump': 'Video',
   'pdp.videoFailed': 'Không phát được video này.',
   // Xem ảnh/video đánh giá toàn màn hình (ReviewMediaLightbox): nhãn đọc của nút mở, nút trước/sau, nhãn người mua, nút thêm giỏ ở chân.
   'review.mediaOpenImage': 'Xem ảnh đánh giá {n}',
@@ -667,9 +669,9 @@ export const SHOP_COPY: Record<string, string> = {
   'story.def4': '{a}.',
   'story.def5': '{brand} gửi bạn {name}.',
   // Dải Story đầu Trang chủ và khung Reel toàn màn (W42A)
-  'reel.badge': 'Story',
-  'reel.openAria': 'Story {name}, mở câu chuyện',
-  'reel.openAriaSeen': 'Story {name}, đã xem, mở lại',
+  'reel.badge': 'Xem',
+  'reel.openAria': 'Xem {name}, mở câu chuyện',
+  'reel.openAriaSeen': 'Xem {name}, câu chuyện đã xem',
   'reel.next': 'Câu chuyện kế',
   'reel.nextAria': 'Câu chuyện kế, xem sản phẩm kế tiếp',
   'reel.addPrice': 'Thêm vào giỏ · {price}',

@@ -1,8 +1,8 @@
 import { lazy, Suspense, useState } from 'react';
 import { useNavigate } from 'zmp-ui';
-import { Ellipsis } from 'lucide-react';
+import { ChevronRight, Ellipsis, Recycle } from 'lucide-react';
 import { homeCopy } from '@tubutree/app-core/home-copy';
-import { homeShortcutGrid, SHORTCUT_TINT_VARS, type HomeGridCell, type HomeShortcutSpec } from '@tubutree/app-core/home-layout';
+import { homeRecycleRow, homeShortcutGrid, SHORTCUT_TINT_VARS, type HomeGridCell, type HomeShortcutSpec } from '@tubutree/app-core/home-layout';
 import { usePublicConfig } from '../../hooks/use-public-config';
 import { isRootPath, useSmartNavigate } from '../../lib/smart-nav';
 import { useRecycleOpenRequests } from '../../hooks/use-recycle-open-requests';
@@ -23,9 +23,9 @@ export interface ShortcutGridProps {
 }
 
 /**
- * Lối tắt Trang chủ Mini App (W47): MỘT lưới biểu tượng 4 cột × 2 hàng (`homeShortcutGrid`), mọi ô cùng cỡ để khách quét một lượt. Sáu lối vào hệ
- * sinh thái giữ `data-pillar` của W171, lối tắt phụ lấp ô còn lại, ô cuối "Thêm" mở sheet các lối tắt chưa lên lưới (không lặp đích đã có trên lưới).
- * - Dựng tĩnh ngay từ khung hình đầu, nhãn giữ chỗ hai dòng: lưới luôn cao như nhau (CLS = 0), vùng chạm ≥ 44px.
+ * Lối tắt Trang chủ Mini App (tubu-w68-03): dòng nhắc "Đổi rác lấy quà" (`homeRecycleRow`) rồi MỘT hàng 4 ô (`homeShortcutGrid`), mọi ô cùng cỡ.
+ * Lối vào hệ sinh thái giữ `data-pillar` của W171, ô cuối "Thêm" mở sheet các lối vào chưa lên lưới (không lặp đích đã có trên lưới).
+ * - Dựng tĩnh ngay từ khung hình đầu, nhãn giữ chỗ hai dòng: khối luôn cao như nhau (CLS = 0), vùng chạm ≥ 44px.
  * - Ô Vườn Xanh mang chấm "có việc hôm nay" (chưa điểm danh hoặc chưa làm Đố Xanh).
  */
 export function ShortcutGrid({ flashLive }: ShortcutGridProps) {
@@ -41,6 +41,8 @@ export function ShortcutGrid({ flashLive }: ShortcutGridProps) {
   // Cùng khoá truy vấn với thanh đáy (đang hiện ở Trang chủ) nên không thêm lệnh gọi.
   const gardenDot = useEngagementDots(true, 0).garden;
 
+  const recycle = homeRecycleRow({ wastePausedWithOpenRequests: wastePaused && recycleOpenRequests });
+  const recycleTint = SHORTCUT_TINT_VARS.sage;
   const { cells, more } = homeShortcutGrid({
     wastePausedWithOpenRequests: wastePaused && recycleOpenRequests,
     subscribeDiscountPct: cfg.isLoaded ? cfg.subscribeDiscountPct : null,
@@ -62,14 +64,39 @@ export function ShortcutGrid({ flashLive }: ShortcutGridProps) {
     }
   };
 
-  const press = (c: HomeGridCell) => {
-    haptic('light');
+  const open = (c: HomeGridCell) => {
     if (c.kind === 'pillar') navigate(c.miniRoute);
     else openShortcut(c.id);
+  };
+  const press = (c: HomeGridCell) => {
+    haptic('light');
+    open(c);
   };
 
   return (
     <section aria-label={homeCopy.shortcuts.title} data-testid="shortcut-grid" className="tubu-shortcut-section">
+      <button
+        type="button"
+        data-testid="home-recycle-row"
+        data-pillar="recycle"
+        aria-label={`${recycle.title}. ${recycle.line}`}
+        className="tubu-recycle-row tubu-press"
+        onClick={() => {
+          haptic('light');
+          navigate(recycle.miniRoute);
+        }}
+      >
+        <span aria-hidden="true" className="tubu-recycle-row-icon" style={{ background: recycleTint.bg, color: recycleTint.fg }}>
+          <Icon icon={Recycle} size="md" tone="current" />
+        </span>
+        <span className="tubu-recycle-row-text">
+          <span className="tubu-recycle-row-title">{recycle.title}</span>
+          <span className="tubu-recycle-row-line">{recycle.line}</span>
+        </span>
+        <span aria-hidden="true" className="tubu-recycle-row-chev">
+          <Icon icon={ChevronRight} size="sm" tone="current" />
+        </span>
+      </button>
       <div className="tubu-shortcut-grid">
         {cells.map((c) => {
           const dot = c.kind === 'pillar' && c.dot === true;
@@ -122,9 +149,9 @@ export function ShortcutGrid({ flashLive }: ShortcutGridProps) {
             open={allOpen}
             onClose={() => setAllOpen(false)}
             items={more}
-            onSelect={(s) => {
+            onSelect={(c) => {
               setAllOpen(false);
-              openShortcut(s.id);
+              open(c);
             }}
           />
         </Suspense>

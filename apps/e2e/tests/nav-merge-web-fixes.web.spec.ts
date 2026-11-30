@@ -10,7 +10,7 @@ import { mockTourWorld, tourUser } from './support/tour-world';
 /**
  * Wave tubu-nav-merge, nhánh D (web): chân trang không bị đẩy trong tầm nhìn khi nội dung thay khung chờ (CLS ≤ 0,1 ở /mua-chung, /gio-vang, /kho-qua,
  * 390×844 và 1440×900, khách mới bộ nhớ trống, 3 lần lấy trung vị), trang ngắn không có khoảng trắng vô lý trước chân trang, canonical của hai landing,
- * vùng chạm chip ở Trang chủ và link Điều khoản/Bảo mật ở /dang-nhap, chữ ≥ 12px ở /cau-chuyen.
+ * vùng chạm lối tắt ở Trang chủ và link Điều khoản/Bảo mật ở /dang-nhap, chữ ≥ 12px ở /cau-chuyen.
  * Dữ liệu trình duyệt mock (API về trễ như PROD để khung chờ hiện); Trang chủ dựng phía máy chủ từ DB e2e đã seed như w182-acceptance.
  */
 const CLS_MAX = 0.1;
@@ -229,15 +229,14 @@ test.describe('Trang chủ 390px (dữ liệu máy chủ từ DB e2e)', () => {
     await page.evaluate(() => document.fonts.ready.then(() => undefined)).catch(() => {});
   }
 
-  test('chip Thương hiệu dưới Danh mục: vùng chạm thật ≥ 44×44px (hộp nhìn 36px, ::after của .tubu-hit-44 giãn dọc)', async ({ page, api, request }, testInfo) => {
+  test('lối tắt Trang chủ (dòng Đổi rác lấy quà + hàng 4 ô): vùng chạm thật ≥ 44×44px, không còn chip Thương hiệu', async ({ page, api, request }, testInfo) => {
     test.skip(testInfo.project.name !== 'Web Customer Mobile', 'khổ chạm điện thoại');
     await openHome(page, api, request, { width: 390, height: 844 });
-    const row = page.locator('[role="region"][aria-label="Thương hiệu"]');
-    await row.scrollIntoViewIfNeeded();
-    await expect(row.locator('button').first()).toBeVisible();
-    const box = await row.locator('button').first().boundingBox();
-    console.log(`NAV_MERGE_CHIP visual ${box?.width}x${box?.height}`);
-    expect(await probeTapTargets(page, { scope: '[role="region"][aria-label="Thương hiệu"]' })).toEqual([]);
+    const grid = page.getByTestId('shortcut-grid');
+    await grid.scrollIntoViewIfNeeded();
+    await expect(grid.getByTestId('home-recycle-row')).toBeVisible();
+    await expect(page.getByTestId('home-brand-bar')).toHaveCount(0);
+    expect(await probeTapTargets(page, { scope: '[data-testid="shortcut-grid"]' })).toEqual([]);
   });
 });
 
