@@ -42,14 +42,14 @@ describe('channelCompareRows', () => {
 
   it('web cộng điểm thấp hơn sàn thì không ghi số phần trăm nào', () => {
     const points = row(channelCompareRows(PROD), 'points')!;
-    expect(points.web.text).toBe('Tự cộng sau mỗi đơn, lên hạng nhân tới x2');
-    expect(points.marketplace.text).toBe('Phải tự quét đơn sau khi nhận');
+    expect(points.web.text).toBe('Tự cộng sau mỗi đơn, hạng cao nhân tới x2');
+    expect(points.marketplace.text).toBe('Tự quét đơn để nhận');
     expect(`${points.web.text}${points.marketplace.text}`).not.toMatch(/%/);
   });
 
   it('web cộng điểm cao hơn sàn thì ghi cả hai số', () => {
     const points = row(channelCompareRows({ ...PROD, loyalty: { ...PROD.loyalty!, earnPct: 6 } }), 'points')!;
-    expect(points.web.text).toBe('Tự cộng 6% mỗi đơn, lên hạng nhân tới x2');
+    expect(points.web.text).toBe('Tự cộng 6% mỗi đơn, hạng cao nhân tới x2');
     expect(points.marketplace).toEqual({ mark: 'partial', text: 'Tự quét đơn, nhận 5%' });
   });
 
@@ -64,13 +64,13 @@ describe('channelCompareRows', () => {
   });
 
   it('chat bật thì hứa chat kèm giờ, tắt thì gọi và nhắn Zalo', () => {
-    expect(row(channelCompareRows(PROD), 'support')!.web.text).toBe('Gọi, nhắn Zalo thẳng cho Tubu');
+    expect(row(channelCompareRows(PROD), 'support')!.web.text).toBe('Gọi, nhắn Zalo cho Tubu');
     const on = channelCompareRows({ ...PROD, chat: { enabled: true, hours: { start: '08:00', end: '21:00' } } });
-    expect(row(on, 'support')!.web.text).toBe('Chat thẳng với Tubu 08:00–21:00');
+    expect(row(on, 'support')!.web.text).toBe('Chat với Tubu 08:00–21:00');
   });
 
   it('đổi rác không hứa người giao đơn thu mọi món (vỏ chai chỉ nhận ở kho, pin chỉ TP.HCM)', () => {
-    expect(row(channelCompareRows(PROD), 'recycle')!.web.text).toBe('Đổi bao bì, vỏ chai, pin cũ lấy Điểm Xanh');
+    expect(row(channelCompareRows(PROD), 'recycle')!.web.text).toBe('Đổi vỏ chai, bao bì, pin cũ lấy Điểm Xanh');
     expect(row(channelCompareRows(PROD), 'recycle')!.web.text).not.toMatch(/người giao/);
   });
 
@@ -107,7 +107,7 @@ describe('dòng phụ', () => {
     expect(channelsReturnLine(PROD)).toContain('trong 7 ngày sau khi nhận');
     expect(channelsReturnLine(PROD)).not.toMatch(/duyệt/);
     expect(channelsReturnLine()).not.toMatch(/\d/);
-    expect(channelsClaimLine(PROD)).toBe('Quét mã trên đơn Shopee, Lazada trong 60 ngày kể từ ngày đặt để được cộng Điểm Xanh.');
+    expect(channelsClaimLine(PROD)).toBe('Quét mã trên đơn Shopee, Lazada trong 60 ngày kể từ ngày đặt để nhận Điểm Xanh.');
     expect(channelsClaimLine({ loyalty: { ...PROD.loyalty!, marketplaceClaimEnabled: false } })).toBeNull();
   });
 });

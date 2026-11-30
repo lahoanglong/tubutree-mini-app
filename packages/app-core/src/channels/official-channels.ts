@@ -11,34 +11,34 @@ export const CHANNELS_COPY = {
   title: 'Kênh chính thức Tubu Tree',
   /** Tiêu đề thẻ trang: khuôn của layout tự thêm " — Tubu Tree". */
   seoTitle: 'Kênh chính thức',
-  intro: 'Mua ở đâu cũng là hàng chính hãng. Mua thẳng trên tubutree.com, bạn có thêm những quyền lợi sàn không có.',
+  intro: 'Kênh nào cũng bán hàng chính hãng. Mua trên tubutree.com, bạn có thêm quyền lợi riêng.',
   metaDescription: 'Gian hàng Shopee, Lazada và trang mạng xã hội chính thức của Tubu Tree. So sánh quyền lợi khi mua trên sàn và mua thẳng trên tubutree.com.',
-  heroTitle: 'Mua thẳng trên tubutree.com',
-  heroBody: 'Tubu chăm sóc đơn của bạn từ lúc đặt tới lúc dùng hết, không qua trung gian.',
+  heroTitle: 'Mua thẳng từ Tubu',
+  heroBody: 'Đặt hàng và hỏi đáp thẳng với Tubu, không qua sàn.',
   heroWelcome: 'Khách mới: giảm {amount} cho đơn từ {min}',
   heroWelcomeFreeShip: 'Khách mới: giảm {amount} và miễn phí giao đơn đầu từ {min}',
-  heroCta: 'Mua sắm ngay',
-  compareTitle: 'Sàn và tubutree.com khác nhau ở đâu',
+  heroCta: 'Mua ngay',
+  compareTitle: 'Mua trên sàn và trên web khác gì?',
   compareCaption: 'So sánh quyền lợi khi mua trên sàn và trên tubutree.com',
   colBenefit: 'Quyền lợi',
   colMarketplace: 'Sàn',
   colWeb: 'tubutree.com',
-  supportTitle: 'Hỗ trợ trực tiếp là thế nào',
-  supportPeople: 'Bạn nói chuyện thẳng với người đóng gói đơn của bạn, không qua tổng đài trung gian.',
-  supportReturn: 'Sản phẩm lỗi, thiếu: báo Tubu kèm ảnh trong {days} ngày sau khi nhận, Tubu xét đổi trả trực tiếp, không qua bên thứ ba.',
-  supportReturnNoDays: 'Sản phẩm lỗi, thiếu: báo Tubu kèm ảnh, Tubu xét đổi trả trực tiếp, không qua bên thứ ba.',
-  supportAdvice: 'Hỏi cách dùng, cách pha, chọn mùi: người hiểu sản phẩm trả lời bạn.',
+  supportTitle: 'Tubu hỗ trợ bạn thế nào',
+  supportPeople: 'Bạn nhắn thẳng cho Tubu, không qua tổng đài của sàn.',
+  supportReturn: 'Hàng lỗi, thiếu: chụp ảnh gửi Tubu trong {days} ngày sau khi nhận. Tubu xem và đổi trả trực tiếp.',
+  supportReturnNoDays: 'Hàng lỗi, thiếu: chụp ảnh gửi Tubu. Tubu xem và đổi trả trực tiếp.',
+  supportAdvice: 'Cần hỏi cách dùng, cách pha: nhắn Tubu, có người trả lời.',
   supportChat: 'Chat với Tubu',
   supportCall: 'Gọi {phone}',
   supportZalo: 'Nhắn Zalo',
   claimTitle: 'Đã mua Tubu trên sàn?',
-  claimBody: 'Quét mã trên đơn Shopee, Lazada trong {days} ngày kể từ ngày đặt để được cộng Điểm Xanh.',
+  claimBody: 'Quét mã trên đơn Shopee, Lazada trong {days} ngày kể từ ngày đặt để nhận Điểm Xanh.',
   claimCta: 'Quét đơn nhận điểm',
   marketplacesTitle: 'Tubu Tree trên sàn',
-  marketplacesSub: 'Tiện khi bạn đang có mã giảm giá của sàn',
+  marketplacesSub: 'Dùng khi bạn có mã giảm giá của sàn',
   socialsTitle: 'Theo dõi Tubu',
-  socialsSub: 'Mẹo sống xanh, video cách dùng, ưu đãi mới',
-  bottomCta: 'Xem sản phẩm trên tubutree.com',
+  socialsSub: 'Mẹo sống xanh, video hướng dẫn, ưu đãi mới',
+  bottomCta: 'Xem sản phẩm',
   opensNewTab: '(mở thẻ mới)',
 } as const;
 
@@ -161,12 +161,12 @@ function pointsRow(loyalty: ChannelsConfig['loyalty']): CompareRow {
   // Chỉ ghi số khi web cộng nhiều hơn sàn: ghi số lúc web thấp hơn thì chính bảng kéo khách về sàn.
   const webHigher =
     typeof webPct === 'number' && webPct > 0 && (!claimOn || (typeof marketPct === 'number' && webPct > marketPct));
-  const multText = maxMult > 1 ? `, lên hạng nhân tới x${Number(maxMult.toFixed(1))}` : '';
+  const multText = maxMult > 1 ? `, hạng cao nhân tới x${Number(maxMult.toFixed(1))}` : '';
   const marketplace: CompareCell = !claimOn
     ? NOT_AVAILABLE
     : webHigher && typeof marketPct === 'number'
       ? { mark: 'partial', text: `Tự quét đơn, nhận ${pctText(marketPct)}` }
-      : { mark: 'partial', text: 'Phải tự quét đơn sau khi nhận' };
+      : { mark: 'partial', text: 'Tự quét đơn để nhận' };
   return {
     key: 'points',
     label: 'Điểm Xanh',
@@ -179,10 +179,10 @@ function supportRow(chat: ChannelsConfig['chat']): CompareRow {
   return {
     key: 'support',
     label: 'Hỗ trợ',
-    marketplace: { mark: 'partial', text: 'Qua quy trình khiếu nại của sàn' },
+    marketplace: { mark: 'partial', text: 'Qua sàn' },
     web: {
       mark: 'yes',
-      text: chat?.enabled === true ? `Chat thẳng với Tubu ${chat.hours.start}–${chat.hours.end}` : 'Gọi, nhắn Zalo thẳng cho Tubu',
+      text: chat?.enabled === true ? `Chat với Tubu ${chat.hours.start}–${chat.hours.end}` : 'Gọi, nhắn Zalo cho Tubu',
     },
   };
 }
@@ -196,15 +196,15 @@ export function channelCompareRows(cfg?: Partial<ChannelsConfig>): CompareRow[] 
     {
       key: 'authentic',
       label: 'Hàng chính hãng',
-      marketplace: { mark: 'yes', text: 'Gian hàng chính thức' },
-      web: { mark: 'yes', text: 'Tubu phân phối chính hãng' },
+      marketplace: { mark: 'yes', text: 'Có' },
+      web: { mark: 'yes', text: 'Có' },
     },
     { key: 'price', label: 'Giá tốt', marketplace: { mark: 'yes', text: 'Có' }, web: { mark: 'yes', text: 'Có' } },
   ];
   const waste = cfg?.waste;
   if (waste?.enabled && (waste.pickup || waste.dropoff)) {
     // Không hứa người giao đơn thu mọi món: vỏ chai, hộp sữa chỉ nhận ở kho, pin chỉ nhận ở điểm nhận hoặc lấy tận nơi TP.HCM.
-    rows.push({ key: 'recycle', label: 'Đổi rác lấy quà', marketplace: NOT_AVAILABLE, web: { mark: 'yes', text: 'Đổi bao bì, vỏ chai, pin cũ lấy Điểm Xanh' } });
+    rows.push({ key: 'recycle', label: 'Đổi rác lấy quà', marketplace: NOT_AVAILABLE, web: { mark: 'yes', text: 'Đổi vỏ chai, bao bì, pin cũ lấy Điểm Xanh' } });
   }
   rows.push(supportRow(cfg?.chat));
   // Chưa đọc được cấu hình điểm thì bỏ dòng: không biết chương trình quét đơn sàn bật hay tắt, ghi gì cũng có thể sai.
@@ -214,7 +214,7 @@ export function channelCompareRows(cfg?: Partial<ChannelsConfig>): CompareRow[] 
     rows.push({
       key: 'welcome',
       label: 'Quà khách mới',
-      marketplace: { mark: 'partial', text: 'Theo chương trình của sàn' },
+      marketplace: { mark: 'partial', text: 'Tùy sàn' },
       web: { mark: 'yes', text: `Giảm ${vndText(welcome.amount)} đơn đầu` },
     });
   }
