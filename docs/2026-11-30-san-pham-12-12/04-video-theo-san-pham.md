@@ -4,7 +4,9 @@ Nguồn: kênh YouTube `@tubu_tree`, đọc 30/11/2026: 12 video dài + 1.144 Sh
 
 TikTok không có trong tệp này (video TikTok thường là bản gốc của Shorts).
 
-Video trên Shopee (đọc 30/11): trang Shopee của các món sau có video ở ảnh đầu. Video Shopee chỉ xem được trên trang Shopee; muốn gắn lên web phải tải về, việc này hỏi chủ trước. Nên dùng video YouTube ở bảng dưới, gắn được ngay.
+Ô video trang sản phẩm trên web chỉ nhận link YouTube (tối đa 6 link mỗi món). Link Shopee bị từ chối. Cột "Video gắn trang sản phẩm" ở các bảng dưới chỉ chứa YouTube. Mini App không phát YouTube (luật Zalo).
+
+Bảng sau chỉ để tham khảo, **không gắn vào trang sản phẩm**: trang Shopee của các món này có video ở ảnh đầu (đọc 30/11). Không tải video Shopee về.
 
 | Món | Trang Shopee có video |
 |---|---|
