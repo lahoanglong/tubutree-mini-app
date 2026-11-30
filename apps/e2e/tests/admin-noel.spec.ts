@@ -1,8 +1,8 @@
-import { test, expect, type MockApi } from './support/mock-api';
+import { test, expect, publicConfig, type MockApi } from './support/mock-api';
 import type { NoelEconomyPeriod, NoelMetricsDTO } from '@tubutree/shared-types';
 
 /**
- * Admin: tab "Noel" (chỉ khi `theme.seasonal` = christmas). Mock mọi lệnh gọi /api/ nên KHÔNG cần API/DB.
+ * Admin: tab "Noel" (chỉ khi `theme.seasonal` = christmas, đọc qua `seasonalTheme` của /config/public). Mock mọi lệnh gọi /api/ nên KHÔNG cần API/DB.
  * Mở thẳng `/admin?tab=noel`; ảnh chụp 375px và 1280px nằm ở test-results (hoặc đường dẫn NOEL_SHOT_DIR).
  */
 
@@ -84,7 +84,7 @@ test.describe('Admin: tab Noel', () => {
       window.localStorage.setItem('tubu_web_session', '1');
     });
     api.get('/admin/customer-refunds', { data: [], meta: { page: 1, limit: 1, total: 0 } });
-    api.get('/admin/config', [{ key: 'theme.seasonal', value: 'christmas', description: 'Giao diện mùa', category: 'theme' }]);
+    api.get('/config/public', publicConfig({ seasonalTheme: 'christmas' }));
     api.get('/admin/analytics/noel', SNAPSHOT);
   });
 

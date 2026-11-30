@@ -273,13 +273,13 @@ test.describe('Web Admin - Tích điểm đơn sàn', () => {
 
     const setup = p.locator('details[data-external-setup]');
     await expect(setup).not.toHaveAttribute('open', '');
-    // Trang Admin đọc cả bảng đúng một lần cho ADMIN để biết mùa Noel (tab Noel, w58-02). Khối cài đặt dùng chung khoá `admin-config`
-    // (khoá admin cũ sau 30 giây), nên mở ra dùng lại bản đó, không đọc thêm lần nào.
-    await expect.poll(wholeConfigCalls).toBe(1);
+    // Trang Admin biết mùa Noel qua /config/public (w70-02), không đọc cả bảng cấu hình lúc mở: khối cài đặt đóng thì chưa đọc lần nào,
+    // mở ra mới đọc đúng một lần.
+    expect(wholeConfigCalls()).toBe(0);
     await setup.locator('summary').click();
     await expect(setup.getByRole('heading', { name: 'Cài đặt tích điểm đơn sàn' })).toBeVisible();
     await expect(setup.getByLabel('Tỉ lệ tích điểm đơn sàn (%)')).toHaveValue('5');
-    expect(wholeConfigCalls()).toBe(1);
+    await expect.poll(wholeConfigCalls).toBe(1);
 
     await setup.getByLabel('Tỉ lệ tích điểm đơn sàn (%)').fill('6');
     await setup.getByRole('button', { name: 'Lưu cài đặt' }).click();
