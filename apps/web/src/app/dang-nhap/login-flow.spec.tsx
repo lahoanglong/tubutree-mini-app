@@ -166,6 +166,8 @@ describe('/dang-nhap — mặt tiền trang', () => {
     expect(benefit).not.toBeNull();
     expect(benefit!.textContent).toContain('70.000đ');
     expect(benefit!.textContent).toContain('199.000đ');
+    // Tài khoản Email mới không nhận mã chào mừng: dòng lợi ích phải gắn với đăng nhập Zalo.
+    expect(benefit!.textContent).toContain('khi đăng nhập Zalo');
   });
 
   it.each([
