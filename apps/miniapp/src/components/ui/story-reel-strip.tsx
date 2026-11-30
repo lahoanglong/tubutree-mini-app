@@ -18,6 +18,8 @@ export interface StoryReelStripProps {
   onOpen: (slug: string) => void;
   /** Gọi khi khách vừa chạm xuống hoặc focus một vòng: nơi gọi tải trước chi tiết món để Reel mở ngay. */
   onWarm?: (slug: string) => void;
+  /** `clip`: dải "Video mẹo" (vòng ảnh bìa video, `slug` là mã video, `name` là tên ngắn); mặc định `story`. Cùng khung, cùng số đo. */
+  kind?: 'story' | 'clip';
 }
 
 /** Số vòng xám của khung chờ: đủ lấp một màn ở 375px, phần dư nằm ngoài khung nhìn. */
@@ -27,7 +29,7 @@ const SKELETON_COUNT = 6;
  * Dải Story đầu Trang chủ: hàng vòng tròn ảnh sản phẩm, chạm một vòng mở khung Reel toàn màn. Viền chuyển sắc báo chưa xem, xám khi đã xem trong phiên.
  * Khối cao đúng `HOME_SETTLING_HEIGHTS.stories` (144) cả lúc chờ lẫn lúc có dữ liệu; số đo ở `css/story-reel.css`. Không có món (và không đang tải) thì không vẽ gì.
  */
-export function StoryReelStrip({ items, loading = false, onOpen, onWarm }: StoryReelStripProps) {
+export function StoryReelStrip({ items, loading = false, onOpen, onWarm, kind = 'story' }: StoryReelStripProps) {
   if (loading) {
     return (
       <section data-testid="story-reel-skeleton" aria-busy="true" aria-hidden="true" className="tubu-reel-strip">
@@ -48,7 +50,7 @@ export function StoryReelStrip({ items, loading = false, onOpen, onWarm }: Story
     );
   }
   if (items.length === 0) return null;
-  const title = fillCopy('story.title');
+  const title = fillCopy(kind === 'clip' ? 'clip.title' : 'story.title');
   return (
     <section data-testid="story-reel-strip" aria-label={title} className="tubu-reel-strip">
       <div className="tubu-reel-head">
@@ -63,7 +65,7 @@ export function StoryReelStrip({ items, loading = false, onOpen, onWarm }: Story
               data-testid="story-reel-item"
               data-slug={item.slug}
               data-seen={item.seen ? 'true' : 'false'}
-              aria-label={fillCopy(item.seen ? 'reel.openAriaSeen' : 'reel.openAria', { name: item.name })}
+              aria-label={kind === 'clip' ? fillCopy('clip.openAria', { title: item.name }) : fillCopy(item.seen ? 'reel.openAriaSeen' : 'reel.openAria', { name: item.name })}
               className="tubu-reel-item tubu-press tubu-hit-44-square"
               onPointerDown={() => onWarm?.(item.slug)}
               onFocus={() => onWarm?.(item.slug)}

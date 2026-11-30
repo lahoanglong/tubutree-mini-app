@@ -22,6 +22,8 @@ export interface StoryReelStripProps {
   onOpen: (slug: string) => void;
   /** Gọi khi khách vừa chạm hoặc lấy nét vòng: nơi dùng tải trước chi tiết để Reel mở ngay. */
   onWarm?: (slug: string) => void;
+  /** `clip`: dải "Video mẹo" (vòng ảnh bìa video, `slug` là mã video, `name` là tên ngắn); mặc định `story`. Cùng khung, cùng số đo. */
+  kind?: 'story' | 'clip';
 }
 
 const SKELETON_COUNT = 6;
@@ -30,9 +32,9 @@ const SKELETON_COUNT = 6;
  * Dải vòng tròn Story đầu Trang chủ: mỗi vòng mở khung Reel toàn màn của một sản phẩm. Số đo (cao 144 ở 375px, vòng 72 gồm viền 4, nhãn hai dòng 32)
  * nằm ở `.tubu-reel-*` của mini.css và khung chờ dùng đúng các lớp đó, nên đổi từ chờ sang thật không làm trang nhảy. Rỗng và không chờ thì không vẽ gì.
  */
-export function StoryReelStrip({ items, loading = false, onOpen, onWarm }: StoryReelStripProps) {
+export function StoryReelStrip({ items, loading = false, onOpen, onWarm, kind = 'story' }: StoryReelStripProps) {
   if (!loading && items.length === 0) return null;
-  const title = fillCopy('story.title');
+  const title = fillCopy(kind === 'clip' ? 'clip.title' : 'story.title');
   return (
     <section data-testid="story-reel-strip" aria-label={title} aria-busy={loading || undefined} className="tubu-reel-strip">
       <div className="tubu-reel-head">
@@ -55,7 +57,7 @@ export function StoryReelStrip({ items, loading = false, onOpen, onWarm }: Story
                 data-testid="story-reel-item"
                 data-slug={it.slug}
                 data-seen={it.seen ? 'true' : 'false'}
-                aria-label={fillCopy(it.seen ? 'reel.openAriaSeen' : 'reel.openAria', { name: it.name })}
+                aria-label={kind === 'clip' ? fillCopy('clip.openAria', { title: it.name }) : fillCopy(it.seen ? 'reel.openAriaSeen' : 'reel.openAria', { name: it.name })}
                 className="tubu-reel-item tubu-press tubu-hit-44-square"
                 onClick={() => onOpen(it.slug)}
                 onPointerDown={() => onWarm?.(it.slug)}

@@ -3,6 +3,8 @@ import { fakeHttp } from './fake-http';
 import {
   CLIP_PAGE_SIZE,
   clipIsoDuration,
+  clipLabel,
+  playableClips,
   clipProductCard,
   clipsStartingAt,
   fetchClip,
@@ -90,6 +92,17 @@ describe('clips — hàm thuần', () => {
   it('mở từ một video: nó đứng đầu, bản trùng ở danh sách sau bị bỏ', () => {
     expect(clipsStartingAt(clip('b'), [clip('a'), clip('b'), clip('c')]).map((c) => c.id)).toEqual(['b', 'a', 'c']);
     expect(clipsStartingAt(undefined, [clip('a')]).map((c) => c.id)).toEqual(['a']);
+  });
+});
+
+describe('playableClips và clipLabel', () => {
+  it('bỏ dòng hỏng và id trùng, giữ thứ tự', () => {
+    expect(playableClips([clip('a'), clip('b', { mp4Url: 'x' }), clip('a'), clip('c')]).map((c) => c.id)).toEqual(['a', 'c']);
+  });
+  it('nhãn lấy tiêu đề, không có thì chú thích, trống cả hai thì rỗng', () => {
+    expect(clipLabel({ title: ' Rửa rau ', caption: 'x' })).toBe('Rửa rau');
+    expect(clipLabel({ title: '', caption: 'Chú thích' })).toBe('Chú thích');
+    expect(clipLabel({ title: ' ', caption: ' ' })).toBe('');
   });
 });
 

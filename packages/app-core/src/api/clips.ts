@@ -61,13 +61,17 @@ const HTTP_URL = /^https?:\/\//i;
 /** Video có địa chỉ phát và ảnh bìa hợp lệ (chỉ http/https): dòng hỏng bị bỏ thay vì vẽ ô phát không chạy. */
 export const isPlayableClip = (c: Pick<ClipCard, 'mp4Url' | 'posterUrl'>): boolean => HTTP_URL.test(c.mp4Url) && HTTP_URL.test(c.posterUrl);
 
-/** Nối các trang theo thứ tự, bỏ video trùng (video mới đăng giữa hai lần tải đẩy video cũ sang trang sau). */
-export const mergeClipPages = (pages: readonly (ClipPage | undefined)[]): ClipCard[] => {
+/** Bỏ dòng hỏng và video trùng id, giữ thứ tự. */
+export const playableClips = (list: readonly ClipCard[]): ClipCard[] => {
   const seen = new Set<string>();
-  const out: ClipCard[] = [];
-  for (const p of pages) for (const c of p?.items ?? []) if (isPlayableClip(c) && !seen.has(c.id)) (seen.add(c.id), out.push(c));
-  return out;
+  return list.filter((c) => isPlayableClip(c) && !seen.has(c.id) && (seen.add(c.id), true));
 };
+
+/** Nối các trang theo thứ tự, bỏ video trùng (video mới đăng giữa hai lần tải đẩy video cũ sang trang sau). */
+export const mergeClipPages = (pages: readonly (ClipPage | undefined)[]): ClipCard[] => playableClips(pages.flatMap((p) => p?.items ?? []));
+
+/** Tên ngắn của video cho nhãn vòng/ô: tiêu đề, không có thì chú thích; trống cả hai thì chữ rỗng để nơi dùng chọn chữ thay. */
+export const clipLabel = (c: Pick<ClipCard, 'title' | 'caption'>): string => c.title.trim() || c.caption.trim();
 
 /** "0:35", "1:05": độ dài hiện trên ô video. */
 export const formatClipDuration = (sec: number): string => {

@@ -58,3 +58,26 @@ describe('Gallery: video và ảnh theo phân loại (W181)', () => {
     delete (HTMLElement.prototype as { clientWidth?: number }).clientWidth;
   });
 });
+
+describe('Gallery: video cẩm nang gắn vào sản phẩm', () => {
+  const IMAGES = ['https://img.test/a.jpg', 'https://img.test/b.jpg'];
+  const CLIP = { mp4Url: 'https://media.test/clip-1.mp4', posterUrl: 'https://media.test/clip-1.jpg' };
+
+  it('video cẩm nang là ô video sau ảnh, dùng mp4 của mình', () => {
+    const { container } = render(<Gallery images={IMAGES} clips={[CLIP]} alt="Tiêu" />);
+    expect(screen.getAllByTestId('pdp-video')).toHaveLength(1);
+    expect(container.querySelector('video')?.getAttribute('src')).toBe(CLIP.mp4Url);
+    const track = screen.getByRole('region', { name: 'Ảnh sản phẩm' });
+    expect(track.lastElementChild).toBe(screen.getByTestId('pdp-video'));
+  });
+
+  it('video Pancake trùng mp4 với video cẩm nang chỉ hiện một ô', () => {
+    render(<Gallery images={IMAGES} videos={[CLIP.mp4Url]} clips={[CLIP]} alt="Tiêu" />);
+    expect(screen.getAllByTestId('pdp-video')).toHaveLength(1);
+  });
+
+  it('không có video cẩm nang thì như cũ', () => {
+    render(<Gallery images={IMAGES} clips={[]} alt="Tiêu" />);
+    expect(screen.queryByTestId('pdp-video')).toBeNull();
+  });
+});
