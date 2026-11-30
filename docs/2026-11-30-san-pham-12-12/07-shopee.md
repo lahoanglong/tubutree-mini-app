@@ -122,6 +122,51 @@ Mô tả hoàn chỉnh cho món 1, 9–11, 14, 15 ở tệp 03, đợt 4. Combo 
 
 Fuse Lab: web đang có bản 50g, cả 4 món hết hàng, không ảnh. Fuse Lab 500g trên Shopee bán rất ít (1 lượt). Chủ quyết có đưa lên web không.
 
+### Kết quả đăng đợt A (tối 30/11, chủ duyệt từng bước)
+
+Cả 13 món đợt A đã lên web.
+
+**4 combo web** (trang quản trị, "Combo và mua kèm"; chạy 30/11 17:00 → 05/02/2027 23:45; đã hiện trên `/bo-qua-tang`):
+
+| Combo | Giảm | Giá cả bộ |
+|---|---|---|
+| Ngâm rửa thực phẩm 1L + nước rửa chén 500ml | 4% | 138.240 |
+| Bếp sạch đón Tết: rửa chén 3,8L + ngâm 3,8L | 5% | 598.500 |
+| Ngâm rửa thực phẩm 3,8L + 1L | 4% | 308.160 |
+| Bộ dùng thử Fuwa3e 5 chai 100ml | 8% | 79.120 |
+
+Combo web không chứa được 3 chai cùng loại (mỗi món chỉ một lần trong bộ). Vì vậy 3 combo 3 chai được tạo thành món riêng trong Pancake.
+
+**9 món mới trong Pancake** (shop Fuwa3e, kho Fuwa3e Official, mỗi phân loại tồn 20). Đồng bộ sang web lúc 30/11, khoảng 18:45:
+
+| Mã Pancake | Món | Giá | Ảnh | Video |
+|---|---|---|---|---|
+| 257 | Xịt tràm cho bé Pineboo 50ml (PBXITTRAM50) | 72.000 | 2 | có |
+| 258 | Combo 3 chai Nước rửa chén Fuwa3e 500ml (CB3RC500) | 189.000 | 1 | có |
+| 259 | Combo 3 chai Vệ sinh nhà tắm và toilet Fuwa3e 500ml (CB3BC500) | 209.000 | 2 | có |
+| 260 | Combo 3 chai Nước rửa tay dạng Gel Fuwa3e 300ml (CB3RTGEL300) | 199.000 | 1 | có |
+| 261 | Bao lì xì Tết (LIXITET) | 10.000 | 0 | không |
+| 262 | Tinh dầu treo xe Fuwa3e 10ml (TDXE10; 3 mùi Hạ, Thu, Đà Lạt) | 105.000 | 3 | có |
+| 263 | Dầu gội Fuselab 500g (FLGOI500; Hương thảo, Hoa cam) | 305.000 | 2 | không |
+| 264 | Dầu xả Fuselab 500g (FLXA500; Hương thảo, Hoa cam) | 305.000 | 1 | không |
+| 265 | Gel tắm Fuselab 500g (FLGEL500; Khổ qua nha đam, Cà phê dứa) | 279.000 | 1 | không |
+
+Trên trang quản trị web, 9 món đã có câu mở, mô tả và danh mục. Mô tả lấy từ tệp 03 đợt 4 và đã qua bộ chặn chữ của web. Mô tả dài hơn 80 chữ cái, nên lần đồng bộ Pancake không ghi đè.
+
+Danh mục:
+- Fuselab: Chăm sóc cá nhân.
+- Xịt tràm: Cho bé.
+- Tinh dầu xe và 3 combo: Tẩy rửa sinh học.
+- Bao lì xì: không danh mục.
+
+Ảnh lấy từ trang Shopee của chính gian Fuwa3e và Tubu Tree. Đã tải 37 ảnh, chỉ dùng 15. Đã bỏ các ảnh có chữ web không được ghi: "diệt khuẩn 99%", "an toàn cho bé", "100% vegan", "thuần chay", "thúc đẩy mọc tóc", "giảm gãy rụng", "ngừa mụn", "chống say xe", và ảnh ghi giá cũ 75.000.
+
+Còn thiếu (chủ gửi khi có):
+- Bao lì xì chưa có ảnh: ảnh Shopee chỉ là tranh vẽ minh hoạ, không phải ảnh bao thật.
+- 3 combo 3 chai chưa có ảnh 3 chai đứng cạnh nhau: ảnh 3 chai trên Shopee đều có chữ cấm. Hiện chỉ có ảnh 1 chai.
+- Gel tắm Fuselab: mô tả còn ngắn. Cần chữ bao bì (thành phần, cách dùng) để viết thêm.
+- Fuselab 500g chưa có video YouTube.
+
 ### Đợt B: hàng đối tác, thêm khi đối tác đồng ý giá
 
 | # | Món | Giá Shopee | Video | Trang Shopee |

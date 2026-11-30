@@ -39,7 +39,7 @@ Chỉ đọc trang công khai. Chưa sửa gì trên web, Mini App, sàn hay m�
 | 5 | Duyệt đợt 1 mô tả mới (10 dòng Fuwa3e chủ lực, tệp 03) | Trước 05/12 |
 | 6 | Đăng ký Shopee 12.12 Siêu Sale Sinh Nhật (hạn khoảng 08/12) | Trước 08/12 |
 | 7 | Duyệt 3 combo quà Tết cho web (tệp 05 mục 2) | Trước 08/12 |
-| 8 | Thêm 13 món Shopee đợt A lên web, kèm mô tả tệp 03 đợt 4 (tệp 07 mục 3) | Trước 10/12 |
+| 8 | ~~Thêm 13 món Shopee đợt A lên web~~: **đã xong tối 30/11** (4 combo web + 9 món Pancake, có mô tả, ảnh, video; tệp 07 mục 3 "Kết quả đăng đợt A"). Còn chờ chủ: ảnh bao lì xì, ảnh 3 chai cho combo, chữ bao bì gel tắm | Xong |
 
 Mỗi đợt sửa trên trang quản trị, Claude hỏi lại chủ trước khi bấm.
 
