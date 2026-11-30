@@ -56,3 +56,47 @@ describe('ZaloOaMessageClient.sendText', () => {
     expect(post).not.toHaveBeenCalled();
   });
 });
+
+describe('ZaloOaMessageClient.followerStatus (w76-03: chỉ gửi tin OA cho khách đang quan tâm OA)', () => {
+  const get = axios.get as jest.Mock;
+  beforeEach(() => {
+    get.mockReset();
+    jest.spyOn(Logger.prototype, 'warn').mockImplementation();
+  });
+  afterEach(() => jest.restoreAllMocks());
+
+  it('gọi API thông tin người dùng (GET, chỉ đọc) với user_id trong tham số data và token ở header', async () => {
+    get.mockResolvedValue({ data: { error: 0, data: { user_is_follower: true } } });
+    expect(await makeClient().followerStatus('oa-1')).toBe('FOLLOWER');
+    expect(get).toHaveBeenCalledWith('https://openapi.zalo.me/v3.0/oa/user/detail', {
+      params: { data: JSON.stringify({ user_id: 'oa-1' }) },
+      headers: { access_token: 'acc' },
+      timeout: 10000,
+    });
+    expect(post).not.toHaveBeenCalled();
+  });
+
+  it.each<[string, unknown, string]>([
+    ['user_is_follower false', { error: 0, data: { user_is_follower: false } }, 'NOT_FOLLOWER'],
+    ['thiếu trường user_is_follower', { error: 0, data: {} }, 'UNKNOWN'],
+    ['user_is_follower là chuỗi "true" (không tin)', { error: 0, data: { user_is_follower: 'true' } }, 'UNKNOWN'],
+    ['mã lỗi Zalo', { error: -213, message: 'User has not followed OA' }, 'UNKNOWN'],
+    ['mã lỗi dạng chuỗi', { error: '-235', message: 'Oa type' }, 'UNKNOWN'],
+  ])('%s → %s', async (_name, body, want) => {
+    get.mockResolvedValue({ data: body });
+    expect(await makeClient().followerStatus('oa-1')).toBe(want);
+  });
+
+  it('lỗi mạng → UNKNOWN, không ném', async () => {
+    get.mockRejectedValue(new Error('ETIMEDOUT'));
+    await expect(makeClient().followerStatus('oa-1')).resolves.toBe('UNKNOWN');
+  });
+
+  it('chưa có token → UNKNOWN, không gọi Zalo; isConfigured false', async () => {
+    const client = makeClient('');
+    expect(await client.followerStatus('oa-1')).toBe('UNKNOWN');
+    expect(await client.isConfigured()).toBe(false);
+    expect(get).not.toHaveBeenCalled();
+    expect(await makeClient().isConfigured()).toBe(true);
+  });
+});

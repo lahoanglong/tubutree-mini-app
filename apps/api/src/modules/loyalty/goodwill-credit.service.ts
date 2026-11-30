@@ -1,4 +1,4 @@
-import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, ForbiddenException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import type { Prisma } from '@prisma/client';
 import {
   GOODWILL_DAILY_CAP_PER_ADMIN,
@@ -14,11 +14,13 @@ import {
 } from '@tubutree/shared-types';
 import { formatVndDigits, formatVndText } from '../../common/format-vnd';
 import { startOfVnDay } from '../../common/vn-time';
+import { captureServerError } from '../../config/sentry';
 import { PrismaService } from '../../prisma/prisma.service';
 import { SystemConfigService } from '../system-config/system-config.service';
 import { applyWalletDelta } from '../wallet/wallet-ledger.service';
 import { applyPointsDelta } from './points-ledger';
 import { DEFAULT_POINT_EXPIRE_MONTHS, pointsExpiryFrom } from './points-expiry-date';
+import { GoodwillNoticeService, type GoodwillNoticeInput } from './goodwill-notice.service';
 
 export const GOODWILL_AUDIT_ACTION = 'GOODWILL_CREDIT';
 /** refType của dòng sổ Điểm Xanh / Ví do lần tặng ghi (Ví dùng loại ADJUST "điều chỉnh tay của admin", không thêm loại mới). */
@@ -51,13 +53,17 @@ const isPayload = (p: unknown): p is GoodwillAuditPayload =>
 /**
  * Tặng thiện chí cho khách (bù giao trễ, hàng lỗi…): Điểm Xanh vào lô STANDARD (có hạn như điểm thường, không tính xét hạng) hoặc tiền vào
  * Ví Tubu. Chỉ ADMIN (controller không mở @AllowStaff). Mỗi lần: trần GOODWILL_MAX_PER_GRANT, trần ngày GOODWILL_DAILY_CAP_PER_ADMIN theo
- * người tặng, lý do nội bộ bắt buộc, Idempotency-Key bắt buộc; dòng sổ và dòng admin_audit_logs cùng một transaction.
+ * người tặng, lý do nội bộ bắt buộc, Idempotency-Key bắt buộc; dòng sổ và dòng admin_audit_logs cùng một transaction. Sau khi ghi sổ, báo khách
+ * (GoodwillNoticeService) ngoài luồng trả lời: quản trị viên không chờ Zalo.
  */
 @Injectable()
 export class GoodwillCreditService {
+  private readonly logger = new Logger(GoodwillCreditService.name);
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly config: SystemConfigService,
+    private readonly notice: GoodwillNoticeService,
   ) {}
 
   async grant(actorId: string, userId: string, input: GoodwillCreditInput, idempotencyKey: string, now: Date = new Date()): Promise<GoodwillCreditResult> {
@@ -75,7 +81,7 @@ export class GoodwillCreditService {
     const expiresAt =
       input.kind === 'POINTS' ? pointsExpiryFrom(now, await this.config.get<number>('loyalty.point_expire_months', DEFAULT_POINT_EXPIRE_MONTHS)) : null;
 
-    return this.prisma.$transaction(async (tx) => {
+    const result = await this.prisma.$transaction(async (tx): Promise<GoodwillCreditResult> => {
       // Mọi lần tặng của cùng người tặng đi tuần tự: tra trùng khoá + cộng trần ngày + ghi sổ không đan vào nhau giữa hai tab/hai cú bấm.
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${LOCK_NAMESPACE}), hashtext(${actorId}))`;
 
@@ -173,6 +179,17 @@ export class GoodwillCreditService {
       };
       // Các lần tặng của cùng người tặng xếp hàng sau khoá: lần sau có thể chờ vài lần trước xong mới chạy, nên nới hạn 5 giây mặc định.
     }, { timeout: 15_000, maxWait: 10_000 });
+    // Lần gửi lại cùng khoá (replayed) không báo lần hai: lần đầu đã báo.
+    if (!result.replayed) this.dispatchNotice({ grantId: result.id, userId, kind: result.kind, amount: result.amount, orderCode: result.orderCode });
+    return result;
+  }
+
+  /** Báo khách sau commit, không chờ: GoodwillNoticeService không ném, chặn thêm ở đây để một lỗi lạ không thành unhandled rejection. */
+  private dispatchNotice(g: GoodwillNoticeInput): void {
+    void this.notice.send(g).catch((err: unknown) => {
+      this.logger.error(`Báo khách lần tặng thiện chí ${g.grantId} lỗi: ${err instanceof Error ? err.message : String(err)}`);
+      captureServerError(err);
+    });
   }
 
   /** Lần tặng gần nhất cho khách (mọi người tặng) và hạn mức hôm nay của người xem. */

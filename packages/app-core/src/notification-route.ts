@@ -62,6 +62,7 @@ export function notificationTitle(code: string): string {
   if (code === 'REFERRAL_MILESTONE_PAID') return 'Thưởng mốc giới thiệu';
   if (code === 'REFERRAL_REWARD_REVOKED') return 'Thu lại thưởng giới thiệu';
   if (code === EXTERNAL_POINTS_CREDITED) return 'Điểm Xanh đã cộng, dùng ngay';
+  if (code.startsWith('GOODWILL_')) return 'Quà tặng từ Tubu Tree';
   if (code.startsWith('POINTS') || code === 'XU_CONVERTED' || code.startsWith('EXTERNAL_POINTS_') || code.startsWith('CHAT_ORDER_POINTS_')) return 'Điểm Xanh';
   if (code === 'TIER_DROP_NOTICE' || code === 'TIER_UPGRADED') return 'Hạng thành viên';
   if (code.startsWith('STOREFRONT')) return 'Gian hàng của bạn';
@@ -154,6 +155,9 @@ export function notificationAction(
   if (templateCode === 'TIER_UPGRADED') return { kind: 'link', label: 'Xem hạng của tôi', to: '/loyalty' };
   if (templateCode === 'TIER_DROP_NOTICE') return { kind: 'link', label: 'Xem cách giữ hạng', to: '/loyalty' };
   if (templateCode === EXTERNAL_POINTS_CREDITED) return { kind: 'link', label: 'Dùng điểm mua hàng', to: '/browse' };
+  // Quà thiện chí: về đúng sổ nhận quà, kể cả khi tin nhắc tới mã đơn.
+  if (templateCode === 'GOODWILL_WALLET_CREDITED') return { kind: 'link', label: 'Xem Ví Tubu', to: '/wallet' };
+  if (templateCode === 'GOODWILL_POINTS_CREDITED') return { kind: 'link', label: 'Xem Điểm Xanh', to: '/loyalty' };
   if (templateCode.startsWith('EXTERNAL_POINTS_') || templateCode.startsWith('CHAT_ORDER_POINTS_')) {
     return { kind: 'link', label: 'Xem Điểm Xanh', to: '/loyalty' };
   }

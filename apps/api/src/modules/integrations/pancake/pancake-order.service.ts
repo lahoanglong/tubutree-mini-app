@@ -54,6 +54,7 @@ import { switchedFromTransfer } from '../../orders/cod-switch';
 import { orderEditHistoryWhere, snapshotOf } from '../../orders/order-customer-edit';
 import { classifyPushError, isPushFailureSettled, keepsPriorKind, kindAfterFailure, PUSH_ERROR_KIND, PUSH_RETRY, storedErrorText, type PushErrorKind } from './pancake-push-error';
 import { withQueueTimeout } from '../../../jobs/queue-timeout';
+import { pancakeStaffNoteEnabled, pancakeStaffNoteSegment } from './pancake-staff-note';
 import {
   BULK_RETRY_BUDGET_MS,
   BULK_RETRY_WHERE,
@@ -468,6 +469,7 @@ export class PancakeOrderService {
       onDealerCredit: await this.isOnDealerCredit(order),
       recyclingNote: await this.buildRecyclingNote(order),
       giftNote: await this.buildGiftNote(order),
+      staffNote: await this.buildStaffNote(order),
       isPancakeLine,
     });
     const tags = await this.client.resolveOrderTags(tagNames);
@@ -1004,6 +1006,40 @@ export class PancakeOrderService {
   }
 
   /**
+   * CSKH/Admin vừa sửa ghi chú nội bộ cho kho (cờ pancake.staff_note_enabled): PUT lại ghi chú + thẻ dựng từ đơn hiện tại, không gửi tiền
+   * (như job khách tự sửa). Đơn chưa lên Pancake thì lần đẩy sau dựng thân có sẵn ghi chú; lệnh tạo đang bay thì ném để thử lại khi đã có mã.
+   * Người khác lưu ghi chú mới trong lúc PUT (BullMQ bỏ lần thêm trùng khi job đang chạy) thì ném để chạy lại với chữ mới. Lần cuối vẫn lỗi
+   * chỉ ghi log: ghi chú vẫn in trên phiếu soạn hàng của Tubu, không chặn giao.
+   */
+  async syncStaffNote(orderId: string, final = false): Promise<void> {
+    if (!(await pancakeStaffNoteEnabled(this.systemConfig))) return;
+    const order = await this.prisma.order.findUniqueOrThrow({ where: { id: orderId }, include: { items: true } });
+    if (order.status === 'CANCELLED' || order.status === 'RETURNED' || order.status === 'DELIVERED' || isMerchantFulfilledOrder(order)) return;
+    if (!order.pancakeOrderId) {
+      if (!final && order.pancakePushClaimedAt && Date.now() - order.pancakePushClaimedAt.getTime() < PancakeOrderService.SEND_SETTLE_MS) {
+        throw new Error(`Đơn ${order.code} đang được tạo trên Pancake: chờ có mã đơn rồi mới gửi ghi chú kho.`);
+      }
+      return;
+    }
+    if (!this.client.isConfigured()) return;
+    const noteAt = async () => (await this.prisma.orderStaffNote.findUnique({ where: { orderId }, select: { updatedAt: true } }))?.updatedAt.getTime() ?? null;
+    const before = await noteAt();
+    try {
+      const { payload } = await this.orderUpdate(order, await this.isOnDealerCredit(order), { money: false });
+      await this.putOrder(order.pancakeOrderId, payload);
+    } catch (err) {
+      if (final) this.logger.error(`Không gửi được ghi chú kho của đơn ${order.code} sang Pancake #${order.pancakeOrderId}: ${pancakeErrorText(err)}`);
+      throw err;
+    }
+    if ((await noteAt()) !== before) {
+      const stale = new Error(`Đơn ${order.code}: ghi chú kho vừa đổi trong lúc gửi Pancake, gửi lại với chữ mới.`);
+      if (final) this.logger.error(stale.message);
+      throw stale;
+    }
+    this.logger.log(`Đã gửi ghi chú kho của đơn ${order.code} sang Pancake #${order.pancakeOrderId}.`);
+  }
+
+  /**
    * Nội dung PUT: note/tag (và số đã trả khi trả trước, trừ khi `money: false`) dựng từ đơn hiện tại; amountDue = phần giao qua Pancake. `address`
    * (địa chỉ giao, tên/SĐT người nhận) chỉ job khách tự sửa gửi kèm, và job đó không gửi tiền.
    */
@@ -1015,6 +1051,7 @@ export class PancakeOrderService {
       onDealerCredit: onCredit,
       recyclingNote: await this.buildRecyclingNote(order),
       giftNote: await this.buildGiftNote(order),
+      staffNote: await this.buildStaffNote(order),
       isPancakeLine: this.pancakeLinesOf(variations),
     });
     const tags = await this.mergedTags(order, tagNames);
@@ -1472,6 +1509,13 @@ export class PancakeOrderService {
       orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
     });
     return giftNoteSegment(gifts);
+  }
+
+  /** Đoạn "Ghi chú kho: …" khi cờ pancake.staff_note_enabled bật và đơn có ghi chú nội bộ; còn lại null (ghi chú Pancake như trước). */
+  private async buildStaffNote(order: Pick<Order, 'id'>): Promise<string | null> {
+    if (!(await pancakeStaffNoteEnabled(this.systemConfig))) return null;
+    const row = await this.prisma.orderStaffNote.findUnique({ where: { orderId: order.id }, select: { note: true } });
+    return pancakeStaffNoteSegment(row?.note);
   }
 
   private async recyclingWeightFallback(): Promise<number> {

@@ -1,4 +1,5 @@
 import { buildPancakeOrderBody, CUSTOMER_NOTE_MAX, customerDeliveryNote, giftNoteSegment, pancakePaymentState, recyclingNoteDetail, type PancakePushOrder, type PancakeRecipient } from './pancake-order-body';
+import { pancakeStaffNoteSegment } from './pancake-staff-note';
 import type { PancakeCreateOrderBody } from './pancake.types';
 
 const recipient: PancakeRecipient = {
@@ -253,5 +254,38 @@ describe('buildPancakeOrderBody — thẻ', () => {
   it('body không mang tên thẻ lạ ở bất kỳ khoá nào, kể cả đơn định kỳ', () => {
     const r = buildPancakeOrderBody(order({ platform: 'system' }), { recipient, variations, onDealerCredit: false });
     expect(JSON.stringify(r.body)).not.toContain('DINH_KY');
+  });
+});
+
+describe('buildPancakeOrderBody — ghi chú nội bộ cho kho (cờ pancake.staff_note_enabled)', () => {
+  const ctx = { recipient, variations, onDealerCredit: false };
+
+  it('có staffNote → là đoạn CUỐI của ghi chú, sau lời dặn của khách', () => {
+    const { body } = buildPancakeOrderBody(order({ note: 'Gọi trước' }), { ...ctx, staffNote: pancakeStaffNoteSegment('Gói kỹ, hàng dễ vỡ') });
+    expect(body.note).toBe('Order code: TUBU42 | [THU COD 290.000đ] | Khách dặn: Gọi trước | Ghi chú kho: Gói kỹ, hàng dễ vỡ');
+    expect(body.note!.endsWith(' | Ghi chú kho: Gói kỹ, hàng dễ vỡ')).toBe(true);
+  });
+
+  it('đứng sau cả ghi chú thu gom và quà tặng kèm', () => {
+    const giftNote = giftNoteSegment([{ code: 'QG-7K2M', giftName: 'Túi vải Tubu' }]);
+    const { body } = buildPancakeOrderBody(order(), { ...ctx, recyclingNote: '[THU GOM]', giftNote, staffNote: 'Ghi chú kho: Gọi chị Lan' });
+    expect(body.note).toBe('Order code: TUBU42 | [THU GOM] | 🎁 TẶNG KÈM QUÀ ĐỔI ĐIỂM (0đ): [QG-7K2M] Túi vải Tubu | [THU COD 290.000đ] | Ghi chú kho: Gọi chị Lan');
+  });
+
+  it('không có staffNote (không truyền, null, rỗng) → ghi chú y như trước, "Order code:" vẫn đứng đầu', () => {
+    const before = buildPancakeOrderBody(order({ note: 'Gọi trước' }), ctx).body.note;
+    expect(before).toBe('Order code: TUBU42 | [THU COD 290.000đ] | Khách dặn: Gọi trước');
+    for (const staffNote of [null, undefined, '']) {
+      expect(buildPancakeOrderBody(order({ note: 'Gọi trước' }), { ...ctx, staffNote }).body.note).toBe(before);
+    }
+    expect(before).not.toContain('Ghi chú kho');
+  });
+
+  it('staffNote không đụng tiền, thẻ hay số dòng hàng', () => {
+    const plain = buildPancakeOrderBody(order(), ctx);
+    const withNote = buildPancakeOrderBody(order(), { ...ctx, staffNote: 'Ghi chú kho: x' });
+    expect({ ...withNote.body, note: '' }).toEqual({ ...plain.body, note: '' });
+    expect(withNote.tagNames).toEqual(plain.tagNames);
+    expect(withNote.amountDue).toBe(plain.amountDue);
   });
 });
