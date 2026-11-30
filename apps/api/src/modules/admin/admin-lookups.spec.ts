@@ -565,13 +565,18 @@ describe('NON_GUEST_USER_WHERE: tập tài khoản của admin, không phải lu
   const VERIFIED = new Date('2026-11-01T00:00:00Z');
   const rows = ['CUSTOMER', 'ADMIN'].flatMap((role) =>
     [null, '123456789', 'guest_dev1', 'email_abc'].flatMap((zaloId) =>
-      [null, '0912345678'].flatMap((phone) => [null, VERIFIED].map((phoneVerifiedAt) => ({ role, zaloId, phone, phoneVerifiedAt }))),
+      [null, '0912345678'].flatMap((phone) =>
+        [null, VERIFIED].map((phoneVerifiedAt) => ({ role, zaloId, phone, phoneVerifiedAt, mergedIntoId: null as string | null })),
+      ),
     ),
   );
-  it.each(rows.map((r) => [JSON.stringify(r), r] as const))('%s: đúng phần bù của GUEST_USER_WHERE, không dòng nào ra NULL', (_label, row) => {
+  it.each(rows.map((r) => [JSON.stringify(r), r] as const))('%s: dòng chưa gộp đúng phần bù của GUEST_USER_WHERE, không dòng nào ra NULL', (_label, row) => {
     const inList = evalUserWhere(NON_GUEST_USER_WHERE, row);
     expect(inList).not.toBeNull();
     expect(inList).toBe(evalUserWhere(GUEST_USER_WHERE, row) !== true);
+  });
+  it('dòng đã gộp (khách đã gộp, bí danh Email của tài khoản đã gắn Zalo) không vào danh sách và số người dùng của admin (W75-01)', () => {
+    for (const row of rows) expect(evalUserWhere(NON_GUEST_USER_WHERE, { ...row, mergedIntoId: 'u-main' })).toBe(false);
   });
   it('tài khoản Email có SĐT tự gõ chưa xác minh và nhân viên không SĐT: admin vẫn thấy, nhưng không là user thật nhận quà', () => {
     const emailUnverified = { role: 'CUSTOMER', zaloId: 'email_abc', phone: '0912345678', phoneVerifiedAt: null };
