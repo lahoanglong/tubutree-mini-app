@@ -1,7 +1,9 @@
 /**
  * Âm thanh nhỏ của Vườn Xanh (tưới, chạm thẻ game, thắng ván, thu hoạch), tổng hợp bằng WebAudio nên không tải tệp âm thanh nào. Chỉ phát sau một
- * thao tác của khách. Khách tắt bằng nút "Âm thanh trò chơi"; lựa chọn lưu trên máy (`SFX_MUTED_KEY`). Lõi không chạm `window`: app truyền cách tạo
- * AudioContext và kho lưu (PlatformBridge của từng nền tảng), lỗi nào cũng nuốt im vì âm thanh không bao giờ được làm hỏng thao tác chính.
+ * thao tác của khách. Khách tắt bằng nút "Âm thanh trò chơi"; lựa chọn lưu trên máy (`SFX_MUTED_KEY`). Đây là công tắc âm thanh DUY NHẤT của Vườn Xanh:
+ * bàn chơi Ghép Mầm Xanh / Băng Chuyền Xanh (`game-mini/arcade-sfx.ts`) cũng hỏi `isMuted()` của bộ này, nên tắt ở đầu Vườn là im cả bàn chơi và
+ * ngược lại. Lõi không chạm `window`: app truyền cách tạo AudioContext và kho lưu (PlatformBridge của từng nền tảng), lỗi nào cũng nuốt im vì âm thanh
+ * không bao giờ được làm hỏng thao tác chính.
  */
 /** `bell` (chuông xe trượt: treo món lên cây thông, hứng hộp quà) và `jingle` (ngũ cung, thắng ván) chỉ phát khi `theme.seasonal` là "christmas". */
 export type SfxCue = 'water' | 'pop' | 'win' | 'harvest' | 'bell' | 'jingle';
@@ -88,9 +90,16 @@ export interface SfxAudio {
 export interface SfxStorage {
   getItem(key: string): string | null;
   setItem(key: string, value: string): void;
+  removeItem?(key: string): void;
 }
 
 export const SFX_MUTED_KEY = 'tubu.sfx.muted';
+/**
+ * Khoá cũ của nút âm thanh riêng trên bàn chơi game thao tác (trước tubu-w70-01): `'off'` là tắt, `'on'` là bật. Gộp MỘT lần ở lần đọc đầu: khách
+ * đã tắt ở bất kỳ nút nào thì vẫn im (`'off'` thắng cả `SFX_MUTED_KEY` = `'0'`); `'on'` chỉ điền khi máy chưa chọn ở Vườn. Gộp xong thì ghi
+ * `SFX_MUTED_KEY` và xoá khoá cũ, để lần bật lại sau đó của khách không bị khoá cũ đè.
+ */
+export const LEGACY_ARCADE_SOUND_KEY = 'tubu.game.sound';
 
 export interface Sfx {
   play(cue: SfxCue): boolean;
@@ -123,10 +132,25 @@ export function createSfx(deps: { audio: () => SfxAudio | null; storage: () => S
   const isMuted = () => {
     if (muted === null) {
       let saved: string | null = null;
+      let store: SfxStorage | null = null;
+      let legacy: string | null = null;
       try {
-        saved = deps.storage()?.getItem(SFX_MUTED_KEY) ?? null;
+        store = deps.storage();
+        saved = store?.getItem(SFX_MUTED_KEY) ?? null;
+        legacy = store?.getItem(LEGACY_ARCADE_SOUND_KEY) ?? null;
       } catch {
         saved = null;
+        legacy = null;
+      }
+      if (store && (legacy === 'off' || legacy === 'on')) {
+        saved = legacy === 'off' ? '1' : (saved ?? '0');
+        try {
+          store.setItem(SFX_MUTED_KEY, saved);
+          if (store.removeItem) store.removeItem(LEGACY_ARCADE_SOUND_KEY);
+          else store.setItem(LEGACY_ARCADE_SOUND_KEY, '');
+        } catch {
+          /* không ghi được: lần mở sau gộp lại, cùng kết quả */
+        }
       }
       muted = saved === '1' || (saved !== '0' && prefersQuiet());
     }

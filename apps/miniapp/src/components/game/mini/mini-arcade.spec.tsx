@@ -1,10 +1,10 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, renderHook, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { conveyorDecode, type MiniConveyorItem } from '@tubutree/shared-types';
 import { arcadeCopy } from '@tubutree/app-core/game-mini/arcade-copy';
-import { ARCADE_SOUND_KEY } from '@tubutree/app-core/game-mini/arcade-sfx';
+import { SFX_MUTED_KEY } from '@tubutree/app-core/game-hub/sfx';
 import { CONVEYOR_LEAD_MS, CONVEYOR_ROUND_MS } from '@tubutree/app-core/game-mini/conveyor';
 
 const mocks = vi.hoisted(() => ({ vibrate: vi.fn(() => Promise.resolve()), season: null as string | null }));
@@ -13,6 +13,9 @@ vi.mock('../../../hooks/use-public-config', () => ({ usePublicConfig: () => ({ s
 
 import MiniEcoMerge from './mini-eco-merge';
 import MiniGreenConveyor from './mini-green-conveyor';
+import { useArcadeSound } from './mini-arcade-hooks';
+import { SoundToggle as GardenSoundToggle } from '../sound-toggle';
+import { sfx } from '../../../utils/sfx';
 
 const BINS = ['recycle', 'organic', 'refill'] as const;
 const items: MiniConveyorItem[] = Array.from({ length: 24 }, (_, i) => ({
@@ -25,10 +28,35 @@ const items: MiniConveyorItem[] = Array.from({ length: 24 }, (_, i) => ({
 
 beforeEach(() => {
   localStorage.clear();
+  sfx.setMuted(false);
+  localStorage.clear();
   mocks.vibrate.mockClear();
   mocks.season = null;
 });
-afterEach(() => vi.useRealTimers());
+afterEach(() => {
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+});
+
+/** AudioContext giả đếm số nốt đã phát, để biết bộ phát của bàn chơi có kêu hay không. */
+function stubAudio() {
+  const count = { oscillators: 0 };
+  const param = { value: 0, setValueAtTime: () => undefined, linearRampToValueAtTime: () => undefined, exponentialRampToValueAtTime: () => undefined };
+  class FakeCtx {
+    state = 'running';
+    currentTime = 0;
+    destination = {};
+    resume = () => Promise.resolve();
+    close = () => Promise.resolve();
+    createOscillator = () => {
+      count.oscillators += 1;
+      return { type: '', frequency: { ...param }, connect: () => undefined, start: () => undefined, stop: () => undefined };
+    };
+    createGain = () => ({ gain: { ...param }, connect: () => undefined });
+  }
+  vi.stubGlobal('AudioContext', FakeCtx);
+  return count;
+}
 
 describe('áo Noel (theme.seasonal = christmas)', () => {
   it('2048: ô mang tên bậc Noel, bàn gắn data-season; tắt mùa thì về tên thường', async () => {
@@ -103,13 +131,44 @@ describe('MiniEcoMerge', () => {
     expect(board.getAttribute('data-moves')).not.toBe(before);
   });
 
-  it('nút âm thanh: một chạm tắt, nhớ trên máy', () => {
-    render(<MiniEcoMerge content={{ seed: 3, size: 4, goal: 256, maxMoves: 2000 }} onFinish={vi.fn()} onStatus={vi.fn()} />);
-    const btn = screen.getByTestId('arcade-sound');
-    expect(btn).toHaveAttribute('aria-label', arcadeCopy('sound.off'));
-    fireEvent.click(btn);
-    expect(btn).toHaveAttribute('aria-label', arcadeCopy('sound.on'));
-    expect(localStorage.getItem(ARCADE_SOUND_KEY)).toBe('off');
+  it('nút âm thanh trên bàn và nút ở đầu Vườn Xanh là một công tắc (tubu.sfx.muted), nhớ trên máy', () => {
+    render(
+      <>
+        <GardenSoundToggle />
+        <MiniEcoMerge content={{ seed: 3, size: 4, goal: 256, maxMoves: 2000 }} onFinish={vi.fn()} onStatus={vi.fn()} />
+      </>,
+    );
+    const board = screen.getByTestId('arcade-sound');
+    const garden = screen.getByTestId('sound-toggle');
+    expect(board).toHaveAttribute('aria-label', arcadeCopy('sound.off'));
+    expect(garden).toHaveAttribute('aria-pressed', 'true');
+    fireEvent.click(garden);
+    expect(board).toHaveAttribute('aria-label', arcadeCopy('sound.on'));
+    expect(localStorage.getItem(SFX_MUTED_KEY)).toBe('1');
+    expect(localStorage.getItem('tubu.game.sound')).toBeNull();
+    fireEvent.click(board);
+    expect(garden).toHaveAttribute('aria-pressed', 'true');
+    expect(board).toHaveAttribute('aria-label', arcadeCopy('sound.off'));
+    expect(localStorage.getItem(SFX_MUTED_KEY)).toBe('0');
+  });
+
+  it('tắt ở đầu Vườn Xanh thì bộ phát của bàn chơi im ngay, bật lại thì kêu', () => {
+    const audio = stubAudio();
+    const { result } = renderHook(() => useArcadeSound());
+    act(() => result.current.synth.play('win'));
+    const loud = audio.oscillators;
+    expect(loud).toBeGreaterThan(0);
+    render(<GardenSoundToggle />);
+    fireEvent.click(screen.getByTestId('sound-toggle'));
+    expect(result.current.on).toBe(false);
+    const afterPop = audio.oscillators;
+    act(() => result.current.synth.play('win'));
+    expect(audio.oscillators).toBe(afterPop);
+    fireEvent.click(screen.getByTestId('sound-toggle'));
+    expect(result.current.on).toBe(true);
+    const beforeWin = audio.oscillators;
+    act(() => result.current.synth.play('win'));
+    expect(audio.oscillators).toBe(beforeWin + loud);
   });
 });
 

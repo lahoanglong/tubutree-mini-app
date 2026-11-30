@@ -94,16 +94,20 @@ Thêm một trang web có thanh toán mà Mini App có màn trỏ tới thì th�
 
 ```bash
 bash scripts/ops/publish-zmp-release.sh                       # chỉ kiểm, không đẩy gì lên Zalo
-bash scripts/ops/publish-zmp-release.sh --testing "<mô tả>"   # kiểm rồi `zmp deploy -t -e -m "<mô tả>"` ở apps/miniapp (kênh test)
+bash scripts/ops/publish-zmp-release.sh --testing "<mô tả>"   # kiểm rồi `zmp deploy -t -e -p -m "<mô tả>"` từ thư mục dựng tạm của apps/miniapp/www (kênh test)
 ```
 
 Script dừng ở bước đầu tiên lỗi:
+0. Đặt thư mục bin của Node 22 cài tay (`~/.local/node/node-v22.23.3-darwin-arm64/bin`, nơi có `zmp-cli@4.0.7`; đổi bằng `NODE22_BIN`) lên đầu `PATH` nếu có. Shell không tương tác (`bash script`, ssh, cron, agent) không nạp `~/.zshrc`, trước tubu-w70-01 chỉ thấy Node 20 và không thấy `zmp`.
 1. `GET https://api.tubutree.com/api/health` phải trả 200 và có `"db":"up"` + `"redis":"up"`.
-2. Chỉ với `--testing`: kiểm `zmp` CLI (`command -v zmp`, hoặc `npx --no-install zmp`) và phiên đăng nhập (`ZMP_TOKEN` trong môi trường, hoặc dòng `ZMP_TOKEN=` ở `apps/miniapp/.env` nơi `zmp login` ghi token và đã nằm trong `.gitignore`, hoặc `~/.zmp`) TRƯỚC khi build, để khỏi build xong mới biết thiếu. Chưa đăng nhập thì in hướng dẫn: chạy `cd apps/miniapp && zmp login`, rồi chạy lại lệnh `--testing`; thoát mã 3.
-3. Node >= 22, rồi cả chuỗi ở mục 2 với `VITE_API_BASE_URL=https://api.tubutree.com/api`, bundle-budget strict.
-4. Chỉ cờ `--testing` mới gọi `zmp deploy`; không có cờ này script không bao giờ đẩy gì lên Zalo.
+2. Node >= 22.
+3. Chỉ với `--testing`: có `zmp` CLI, có `ZMP_TOKEN` + `APP_ID` (môi trường, hoặc `apps/miniapp/.env` nơi `zmp login` ghi, đã nằm trong `.gitignore`), và token CÒN SỐNG: script hỏi `GET https://zmp-api.developers.zalo.me/app/get-info?appId=<APP_ID>` với `Authorization: Bearer <token>` (đúng lời gọi zmp-cli làm trước khi tải bản lên, chỉ đọc). Zalo trả `err: -2001` ("Permission denied") hoặc HTTP 401/403 thì in lệnh `zmp login` đầy đủ (đường dẫn tuyệt đối, kèm `PATH` Node 22) và thoát 3 TRƯỚC khi build; không gọi được zmp-api thì thoát 1. zmp-cli 4.0.7 không dùng `~/.zmp`, nên `~/.zmp` không còn được tính là đã đăng nhập.
+4. Cả chuỗi ở mục 2 với `VITE_API_BASE_URL=https://api.tubutree.com/api`, bundle-budget strict. Không có `--testing` thì sau build vẫn kiểm zmp + token như bước 3 (thiếu hay hết hạn: thoát 3).
+5. Chỉ cờ `--testing` mới gọi `zmp deploy`; không có cờ này script không bao giờ đẩy gì lên Zalo.
 
-Script không in giá trị `ZMP_TOKEN` hay nội dung `~/.zmp` và `apps/miniapp/.env` (chỉ `grep -q` xem có dòng `ZMP_TOKEN=` có giá trị), và không bao giờ nộp bản production.
+Script không in giá trị `ZMP_TOKEN` hay nội dung `apps/miniapp/.env`, token không nằm trong tham số dòng lệnh của tiến trình nào (curl đọc dòng `Authorization` từ stdin), và script không bao giờ nộp bản production. Test: `node --test scripts/ops/publish-zmp-release.test.mjs` (máy chủ zmp-api giả trên 127.0.0.1, không gọi Zalo).
+
+Trạng thái kiểm 2026-11-30 (tubu-w70-01): token trong `apps/miniapp/.env` của checkout chính (ghi 27/11) bị zmp-api trả `-2001 Permission denied`, tức đã hết hạn. Trước lần `--testing` kế tiếp phải chạy `cd /Users/longla/coding/tubutree-mini-app/apps/miniapp && PATH="$HOME/.local/node/node-v22.23.3-darwin-arm64/bin:$PATH" zmp login`.
 
 Trạng thái kiểm 2026-11-14 trên máy dev này: không cài `zmp` CLI (`command -v zmp` rỗng) và không có `~/.zmp`, nên CHƯA có bằng chứng `zmp deploy` chạy được; script mới được chạy thử với `curl`, `pnpm`, `zmp` giả ở 16 ca (chỉ kiểm, `--testing` đủ điều kiện, thiếu `zmp`, thiếu mô tả, tham số sai, health 500, health thiếu redis, test lỗi, `--help`, và 5 ca nhận diện đăng nhập: `.env` có token, `.env` token rỗng, `.env` token bị chú thích, không có `.env`, token trong môi trường) và phần build/bundle thật ở mục 2. Đưa bản lên Zalo là thao tác ra bên ngoài nên cần người phát hành quyết định.
 

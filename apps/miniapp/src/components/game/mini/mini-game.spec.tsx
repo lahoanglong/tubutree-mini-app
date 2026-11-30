@@ -24,7 +24,6 @@ vi.mock('../../../services/core-http', () => ({ coreHttp: { get: mocks.get, post
 
 import MiniSort from './mini-sort';
 import MiniRoundShell from './mini-round-shell';
-import { PlayTodayCard } from './play-today-card';
 
 function today(over: Partial<MiniTodayResponse> = {}): MiniTodayResponse {
   return {
@@ -59,57 +58,6 @@ beforeEach(() => {
   mocks.navigate.mockReset();
 });
 afterEach(() => vi.useRealTimers());
-
-describe('PlayTodayCard', () => {
-  it('mọi game máy chủ bật đều là dòng chơi ngay trong Mini App, theo thứ tự cố định, ghi lượt thưởng thật; không còn dòng "chơi trên tubutree.com"', () => {
-    mocks.get.mockResolvedValue({ enabled: false });
-    render(wrap(<PlayTodayCard today={today()} />));
-    const rows = screen.getAllByRole('button').map((b) => b.getAttribute('data-testid'));
-    expect(rows).toEqual(['mini-play-row-daily_quiz', 'mini-play-row-sort', 'mini-play-row-match']);
-    expect(screen.queryByText(/tubutree\.com/)).toBeNull();
-    expect(screen.getByTestId('mini-play-status-sort')).toHaveTextContent(gameCopy('row.left', { n: 2 }));
-    expect(screen.getByTestId('mini-play-status-daily_quiz')).toHaveTextContent(gameCopy('row.full'));
-    fireEvent.click(screen.getByTestId('mini-play-row-match'));
-    expect(mocks.navigate).toHaveBeenCalledWith('/game/play/match');
-  });
-
-  it('Chọn Chuẩn Xanh: cờ bật thì thêm dòng cuối mở màn chơi trong Mini App (kèm from), cờ tắt thì không có dòng', async () => {
-    mocks.get.mockImplementation((path: string) => Promise.resolve(path === '/game/matcher/status' ? { enabled: true } : undefined));
-    render(wrap(<PlayTodayCard today={today()} />));
-    const row = await screen.findByTestId('mini-play-row-matcher');
-    expect(row.tagName).toBe('BUTTON');
-    expect(screen.getAllByRole('button').at(-1)).toBe(row);
-    fireEvent.click(row);
-    expect(mocks.navigate).toHaveBeenCalledWith('/game/matcher?from=play_today');
-  });
-
-  it('game thao tác đứng ngay sau Đố Xanh kèm nhãn "Mới", hình vector nạp lười hiện trong ô hình; game cũ giữ biểu tượng', async () => {
-    mocks.get.mockResolvedValue({ enabled: false });
-    const arcade = { items: 8, timeLimitMs: 180_000, rewardedRoundsPerDay: 2, rewardedRoundsLeft: 2, playedToday: 0 };
-    const t = today();
-    render(wrap(<PlayTodayCard today={{ ...t, games: [...t.games, { game: 'eco_merge', ...arcade }, { game: 'green_conveyor', ...arcade, items: 24 }] }} />));
-    const rows = screen.getAllByRole('button').map((b) => b.getAttribute('data-testid'));
-    expect(rows).toEqual(['mini-play-row-daily_quiz', 'mini-play-row-eco_merge', 'mini-play-row-green_conveyor', 'mini-play-row-sort', 'mini-play-row-match']);
-    const merge = screen.getByTestId('mini-play-row-eco_merge');
-    expect(merge).toHaveTextContent(gameCopy('card.new'));
-    await waitFor(() => expect(merge.querySelector('svg.tubu-mg-gcard-svg')).not.toBeNull());
-    await waitFor(() => expect(screen.getByTestId('mini-play-row-green_conveyor').querySelector('svg.tubu-mg-gcard-svg')).not.toBeNull());
-    expect(screen.getByTestId('mini-play-row-sort').querySelector('svg.tubu-mg-gcard-svg')).toBeNull();
-    fireEvent.click(screen.getByTestId('mini-play-row-green_conveyor'));
-    expect(mocks.navigate).toHaveBeenCalledWith('/game/play/green_conveyor');
-  });
-
-  it('Chọn Chuẩn Xanh: cờ tắt thì không có dòng', async () => {
-    mocks.get.mockResolvedValue({ enabled: false });
-    render(wrap(<PlayTodayCard today={today()} />));
-    await waitFor(() => expect(mocks.get).toHaveBeenCalledWith('/game/matcher/status'));
-    // Đợi câu trả lời {enabled:false} về và được vẽ, không chỉ lúc lệnh vừa gửi.
-    await act(async () => {
-      await mocks.get.mock.results[0]!.value;
-    });
-    expect(screen.queryByTestId('mini-play-row-matcher')).toBeNull();
-  });
-});
 
 describe('MiniSort', () => {
   function setup() {

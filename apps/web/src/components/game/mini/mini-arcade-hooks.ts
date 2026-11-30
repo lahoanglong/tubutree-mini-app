@@ -3,9 +3,9 @@
 import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import type { MergeDir } from '@tubutree/shared-types';
 import { swipeDir } from '@tubutree/app-core/game-mini/arcade';
-import { createArcadeSynth, readSoundOn, saveSoundOn } from '@tubutree/app-core/game-mini/arcade-sfx';
+import { createArcadeSynth } from '@tubutree/app-core/game-mini/arcade-sfx';
+import { sfx, useSfxMuted } from '@/lib/sfx';
 import { usePublicConfig } from '@/lib/use-public-config';
-import { arcadeStorage } from './arcade-platform';
 
 type XmasSkin = typeof import('../season/xmas-arcade-skin');
 let skinLoad: Promise<XmasSkin> | null = null;
@@ -32,18 +32,15 @@ export function useXmasSkin(): XmasSkin | null {
   return xmas ? skin : null;
 }
 
-/** Âm thanh của bàn chơi: bật/tắt nhớ trên máy (mặc định tắt khi máy bật giảm chuyển động), bộ phát tạo lười ở lần phát đầu, đóng khi rời bàn. */
+/**
+ * Âm thanh của bàn chơi theo công tắc chung của Vườn Xanh (`sfx`, khoá `tubu.sfx.muted`; mặc định im khi máy bật giảm chuyển động): nút trên bàn
+ * và nút ở đầu Vườn là một, bấm bên nào bên kia vẽ lại theo. Bộ phát tạo lười ở lần phát đầu, đóng khi rời bàn.
+ */
 export function useArcadeSound() {
-  const [on, setOn] = useState(() => readSoundOn(arcadeStorage(), typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches === true));
-  const onRef = useRef(on);
-  onRef.current = on;
-  const synth = useMemo(() => createArcadeSynth(() => onRef.current), []);
+  const on = !useSfxMuted();
+  const synth = useMemo(() => createArcadeSynth(() => !sfx.isMuted()), []);
   useEffect(() => () => synth.close(), [synth]);
-  const toggle = () => {
-    const next = !onRef.current;
-    setOn(next);
-    saveSoundOn(arcadeStorage(), next);
-  };
+  const toggle = () => sfx.setMuted(!sfx.isMuted());
   return { on, toggle, synth };
 }
 

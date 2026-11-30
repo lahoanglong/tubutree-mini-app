@@ -2,7 +2,7 @@ import { ARCADE_HAPTIC_MS, type ArcadeHaptic } from '@tubutree/app-core/game-min
 import { vibrate } from 'zmp-sdk/apis';
 import { browserStorage } from '../../../utils/browser-storage';
 
-/** Kho lưu kỷ lục và lựa chọn âm thanh của game thao tác trên Mini App. */
+/** Kho lưu kỷ lục của game thao tác trên Mini App. */
 export const arcadeStorage = browserStorage;
 
 /** Rung ngắn qua Zalo; máy không hỗ trợ thì bỏ qua êm. */

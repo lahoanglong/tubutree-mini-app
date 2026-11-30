@@ -52,7 +52,7 @@ import { useGameData } from '../components/game/use-game-data';
 import { useWheelPrize } from '../components/game/use-wheel-prize';
 import { useGameActions, type HarvestMeta, type HarvestReward } from '../components/game/use-game-actions';
 import { SEASON_PASS_ENABLED } from '../utils/features';
-import { useMiniToday } from '../components/game/mini/play-today-card';
+import { useMiniToday } from '../hooks/use-mini-today';
 import { SoundToggle } from '../components/game/sound-toggle';
 
 export default function GamePage() {

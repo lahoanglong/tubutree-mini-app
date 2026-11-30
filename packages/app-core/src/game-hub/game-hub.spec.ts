@@ -7,7 +7,7 @@ import { buildHubCards, hubCardLabel, type HubInput } from './cards';
 import { GAME_HUB_COPY, GAME_HUB_COPY_MAX, hubCopy, type GameHubCopyKey } from './copy';
 import { skyPhase, treeStage, treeStageLabel, vnHour } from './scene';
 import { clearHubReturn, hasHubReturn, HUB_RETURN_KEY, HUB_RETURN_TTL_MS, markHubReturn, type HubReturnStorage } from './hub-return';
-import { createSfx, SFX_CUES, SFX_GESTURE_EVENTS, SFX_MUTED_KEY, unlockSfxOnGesture, type SfxAudio, type SfxStorage } from './sfx';
+import { createSfx, LEGACY_ARCADE_SOUND_KEY, SFX_CUES, SFX_GESTURE_EVENTS, SFX_MUTED_KEY, unlockSfxOnGesture, type SfxAudio, type SfxStorage } from './sfx';
 
 const keys = Object.keys(GAME_HUB_COPY) as GameHubCopyKey[];
 const sample = { n: 1234, stage: 'đã ra quả' };
@@ -230,6 +230,31 @@ describe('createSfx', () => {
       },
     });
     expect(broken.isMuted()).toBe(false);
+  });
+
+  it('một công tắc cho cả Vườn Xanh và bàn chơi: đã tắt ở bất kỳ nút cũ nào thì vẫn im; gộp một lần rồi bỏ khoá cũ', () => {
+    const { audio } = fakeAudio();
+    const of = (seed: Record<string, string>, quiet = false) => {
+      const store = memoryStorage(seed);
+      return { store, sfx: createSfx({ audio: () => audio, storage: () => store, reducedMotion: () => quiet }) };
+    };
+    expect(of({ [LEGACY_ARCADE_SOUND_KEY]: 'off' }).sfx.isMuted()).toBe(true);
+    expect(of({ [LEGACY_ARCADE_SOUND_KEY]: 'on' }, true).sfx.isMuted()).toBe(false);
+    expect(of({ [LEGACY_ARCADE_SOUND_KEY]: 'lạ' }, true).sfx.isMuted()).toBe(true);
+    expect(of({ [LEGACY_ARCADE_SOUND_KEY]: 'off', [SFX_MUTED_KEY]: '0' }).sfx.isMuted()).toBe(true);
+    expect(of({ [LEGACY_ARCADE_SOUND_KEY]: 'on', [SFX_MUTED_KEY]: '1' }).sfx.isMuted()).toBe(true);
+    expect(of({ [LEGACY_ARCADE_SOUND_KEY]: 'on', [SFX_MUTED_KEY]: '0' }, true).sfx.isMuted()).toBe(false);
+    const { store, sfx } = of({ [LEGACY_ARCADE_SOUND_KEY]: 'off', [SFX_MUTED_KEY]: '0' });
+    expect(sfx.isMuted()).toBe(true);
+    expect(store.data[SFX_MUTED_KEY]).toBe('1');
+    expect(store.data[LEGACY_ARCADE_SOUND_KEY]).toBe('');
+    sfx.setMuted(false);
+    expect(store.data[SFX_MUTED_KEY]).toBe('0');
+    expect(createSfx({ audio: () => audio, storage: () => store }).isMuted()).toBe(false);
+    const real = new Map<string, string>([[LEGACY_ARCADE_SOUND_KEY, 'off']]);
+    const withRemove: SfxStorage = { getItem: (k) => real.get(k) ?? null, setItem: (k, v) => void real.set(k, v), removeItem: (k) => void real.delete(k) };
+    expect(createSfx({ audio: () => audio, storage: () => withRemove }).isMuted()).toBe(true);
+    expect([...real]).toEqual([[SFX_MUTED_KEY, '1']]);
   });
 
   it('không có WebAudio hay kho lưu bị chặn: không ném lỗi', () => {
