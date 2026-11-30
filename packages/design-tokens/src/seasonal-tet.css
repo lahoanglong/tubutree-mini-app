@@ -1,0 +1,303 @@
+/*
+ * Tết Xanh (tubu-w75-03): giao diện mùa Tết của Trang chủ Mini App và web, chỉ nạp cùng chunk mùa lễ khi `theme.seasonal` là "tet".
+ * Bảng màu mai vàng, lì xì đỏ trên nền kem chỉ sống dưới [data-season="tet"], không đổi token chung của app. Mọi số đo ở đây (không ở TSX) để hai
+ * app ra cùng hình và bánh cóc px (scripts/uiux/ds-ratchet.mjs) không tăng. Khuôn thẻ cùng số đo thẻ Noel (160px, cây 72 × 88, hàng dưới 44px).
+ * Chuyển động chỉ dùng transform/opacity, chỉ chạy khi khách chạm (không có chuyển động tự lặp), tắt hết khi prefers-reduced-motion.
+ */
+[data-season='tet'] {
+  --tet-red-deep: #8f1f17;
+  --tet-red: #c8372a;
+  --tet-text: #6e2a1c;
+  --tet-gold: #f2b632;
+  --tet-mai: #f7c531;
+  --tet-mai-deep: #d98e0b;
+  --tet-peach: #f3a7a0;
+  --tet-bark: #6b4a2b;
+  --tet-leaf: #2f7d5a;
+  --tet-cream: #fff8ec;
+  --tet-blush: #fde8d8;
+  --tet-line: #f0cfa4;
+  --tet-glass: rgba(255, 248, 236, 0.72);
+  --tet-gold-glow: rgba(242, 182, 50, 0.5);
+}
+
+/* ---- Thẻ cây mai hái lộc ---- */
+.tubu-tet-hero {
+  position: relative;
+  overflow: hidden;
+  box-sizing: border-box;
+  height: 160px;
+  padding: 10px 12px;
+  border-radius: var(--radius-card);
+  border: 1px solid var(--tet-line);
+  background: radial-gradient(120% 90% at 0% 0%, var(--tet-cream) 0%, var(--tet-blush) 78%);
+  color: var(--tet-red-deep);
+  display: grid;
+  grid-template-rows: 88px 44px;
+  row-gap: 8px;
+}
+.tubu-tet-top {
+  position: relative;
+  display: flex;
+  gap: 10px;
+  min-width: 0;
+}
+.tubu-tet-tree-btn {
+  position: relative;
+  flex: 0 0 72px;
+  width: 72px;
+  height: 88px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.tubu-tet-cta:focus-visible,
+.tubu-tet-season-row:focus-visible {
+  outline: 2px solid var(--tet-red-deep);
+  outline-offset: 2px;
+}
+.tubu-tet-tree {
+  display: block;
+  width: 72px;
+  height: 88px;
+  transform-origin: 50% 96%;
+  overflow: visible;
+}
+.tubu-tet-tree.is-shaking {
+  animation: tet-shake 700ms cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
+}
+.tubu-tet-trunk,
+.tubu-tet-branch {
+  fill: none;
+  stroke: var(--tet-bark);
+  stroke-linecap: round;
+}
+.tubu-tet-trunk { stroke-width: 4; }
+.tubu-tet-branch { stroke-width: 2; }
+.tubu-tet-blossom { fill: var(--tet-mai); stroke: var(--tet-mai-deep); stroke-width: 0.5; }
+.tubu-tet-center { fill: var(--tet-red); }
+.tubu-tet-bud { fill: var(--tet-leaf); }
+.tubu-tet-hang { fill: var(--tet-red); }
+.tubu-tet-hang-band { fill: var(--tet-gold); }
+.tubu-tet-pot-rim { fill: var(--tet-red-deep); }
+.tubu-tet-pot { fill: var(--tet-red); }
+.tubu-tet-leaf { fill: var(--tet-gold); }
+
+/* Bao lì xì rơi xuống gốc mai; mở thì nắp lật lên, đồng xu vàng nhô ra. */
+.tubu-tet-lixi {
+  position: absolute;
+  right: -10px;
+  bottom: 0;
+  width: 36px;
+  height: 36px;
+  pointer-events: none;
+  overflow: visible;
+}
+.tubu-tet-lixi.is-dropped {
+  animation: tet-drop 520ms cubic-bezier(0.3, 1.45, 0.5, 1) both;
+}
+.tubu-tet-lixi-body { fill: var(--tet-red); }
+.tubu-tet-lixi-flap { fill: var(--tet-red-deep); }
+.tubu-tet-lixi-seal { fill: var(--tet-gold); }
+.tubu-tet-lixi-trim { fill: none; stroke: var(--tet-gold); stroke-width: 1.4; stroke-linecap: round; }
+.tubu-tet-lixi-coin {
+  fill: var(--tet-gold);
+  stroke: var(--tet-mai-deep);
+  stroke-width: 1;
+  opacity: 0;
+  transform: translateY(8px);
+  transition: transform 320ms cubic-bezier(0.3, 1.45, 0.5, 1), opacity 200ms ease-out;
+}
+.tubu-tet-lixi-flap-group {
+  transform-box: fill-box;
+  transform-origin: 50% 0%;
+  transition: transform 320ms cubic-bezier(0.3, 1.45, 0.5, 1);
+}
+.tubu-tet-lixi.is-open .tubu-tet-lixi-flap-group { transform: scaleY(-1); }
+.tubu-tet-lixi.is-open .tubu-tet-lixi-coin { opacity: 1; transform: translateY(-4px); }
+
+/* Đợt cánh mai rơi quanh cây khi rung: một lượt rồi thôi. */
+.tubu-tet-burst {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+.tubu-tet-petal {
+  position: absolute;
+  top: -8px;
+  left: calc(var(--x) * 1%);
+  width: calc(var(--s) * 1px);
+  height: calc(var(--s) * 0.8px);
+  border-radius: 60% 40% 60% 40%;
+  background: var(--tet-mai);
+  box-shadow: 0 0 0 0.5px var(--tet-mai-deep);
+  opacity: 0;
+  animation: tet-petal calc(var(--d) * 1s) ease-in calc(var(--delay) * 1s) both;
+}
+.tubu-tet-petal[data-tone='dao'] {
+  background: var(--tet-peach);
+  box-shadow: none;
+}
+
+.tubu-tet-body {
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 4px;
+}
+.tubu-tet-title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--type-body-md-size);
+  line-height: 20px;
+  font-weight: 700;
+  color: var(--tet-red-deep);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.tubu-tet-line {
+  margin: 0;
+  font-size: var(--type-label-size);
+  line-height: 16px;
+  min-height: 16px;
+  color: var(--tet-text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.tubu-tet-clock {
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  color: var(--tet-red-deep);
+}
+.tubu-tet-cta {
+  align-self: flex-start;
+  max-width: 100%;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 14px;
+  border: none;
+  border-radius: var(--radius-pill);
+  background: var(--tet-gold);
+  color: var(--tet-red-deep);
+  font-family: inherit;
+  font-size: var(--type-caption-size);
+  font-weight: 700;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: pointer;
+  box-shadow: 0 2px 0 var(--tet-red-deep);
+}
+.tubu-tet-cta[aria-busy='true'] { cursor: default; opacity: 0.85; }
+.tubu-tet-cta:active { transform: translateY(1px); box-shadow: 0 1px 0 var(--tet-red-deep); }
+.tubu-tet-icon {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* Hàng dưới (tetSeasonRow): một liên kết cao 44px, chữ đếm ngày Tết bên trái, lối đi Bộ quà tặng bên phải. */
+.tubu-tet-season-row {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: var(--space-inline-sm);
+  width: 100%;
+  min-height: 44px;
+  padding: 0 var(--space-inline-md);
+  border-radius: 10px;
+  border: 1px solid var(--tet-line);
+  background: var(--tet-glass);
+  color: var(--tet-red-deep);
+  font-size: var(--type-caption-size);
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.tubu-tet-season-row-line {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.tubu-tet-season-row-cta {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  font-weight: 600;
+  color: var(--tet-text);
+}
+
+/* ---- Dây đèn lồng ở mép dưới header Trang chủ (không thêm chiều cao header, không nhấp nháy) ---- */
+.tubu-tet-garland {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -6px;
+  height: 12px;
+  pointer-events: none;
+  z-index: 1;
+}
+.tubu-tet-garland::before,
+.tubu-tet-garland::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+.tubu-tet-garland::before {
+  background: radial-gradient(circle at 50% 0, transparent 11px, var(--tet-gold) 11px 12.2px, transparent 13px) 0 -7px / 32px 14px repeat-x;
+  opacity: 0.8;
+}
+.tubu-tet-garland::after {
+  background:
+    radial-gradient(ellipse 3.4px 4.2px, var(--tet-red) 0 92%, transparent 100%) 0 3px / 32px 12px repeat-x,
+    radial-gradient(circle, var(--tet-mai) 0 2px, transparent 2.8px) 16px 4px / 32px 12px repeat-x;
+}
+/* Web: từ md thanh đầu website thay header Trang chủ (không còn dính), dây đèn lồng chỉ ở khổ điện thoại. */
+@media (min-width: 768px) {
+  .tubu-tet-garland.is-phone-only { display: none; }
+}
+
+@keyframes tet-shake {
+  0% { transform: rotate(0deg); }
+  15% { transform: rotate(-6deg); }
+  32% { transform: rotate(5deg); }
+  48% { transform: rotate(-3.5deg); }
+  64% { transform: rotate(2.5deg); }
+  80% { transform: rotate(-1deg); }
+  100% { transform: rotate(0deg); }
+}
+@keyframes tet-drop {
+  0% { transform: translateY(-64px) rotate(-14deg); opacity: 0; }
+  35% { opacity: 1; }
+  100% { transform: translateY(0) rotate(0deg); opacity: 1; }
+}
+@keyframes tet-petal {
+  0% { transform: translate3d(0, 0, 0) rotate(0deg); opacity: 0; }
+  15% { opacity: 1; }
+  100% { transform: translate3d(calc(var(--drift) * 1px), 120px, 0) rotate(200deg); opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tubu-tet-burst { display: none; }
+  .tubu-tet-tree.is-shaking,
+  .tubu-tet-lixi.is-dropped { animation: none; }
+  .tubu-tet-lixi-flap-group,
+  .tubu-tet-lixi-coin { transition: none; }
+}

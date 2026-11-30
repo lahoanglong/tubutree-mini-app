@@ -60,6 +60,23 @@ export function takeCheckoutDraft(storage: DraftStorageLike | null, userId: stri
   } catch {
     return null;
   }
+  return parseDraft(raw, nowMs);
+}
+
+/**
+ * Đọc mà KHÔNG xoá: giỏ xem trước địa chỉ màn Thanh toán sẽ mở lại (dòng "Giao tới …", tubu-w75-03) để hai màn nói cùng một nơi. Màn Thanh toán
+ * vẫn là nơi duy nhất đọc rồi xoá (`takeCheckoutDraft`).
+ */
+export function peekCheckoutDraft(storage: DraftStorageLike | null, userId: string | null | undefined, nowMs: number): CheckoutDraft | null {
+  if (!storage || !userId) return null;
+  try {
+    return parseDraft(storage.getItem(draftKey(userId)), nowMs);
+  } catch {
+    return null;
+  }
+}
+
+function parseDraft(raw: string | null, nowMs: number): CheckoutDraft | null {
   if (!raw) return null;
   try {
     const v = JSON.parse(raw) as Record<string, unknown>;

@@ -28,13 +28,13 @@ const RESULT: CheckInResult = {
 };
 
 /**
- * Bật mùa Noel Xanh cho Trang chủ (cấu hình công khai `seasonalTheme: 'christmas'`) và điểm danh hôm nay chưa mở; POST mở quà đổi trạng thái sang đã mở.
+ * Bật một mùa có thẻ Trang chủ (cấu hình công khai `seasonalTheme`: Noel Xanh, Tết Xanh) và điểm danh hôm nay chưa mở; POST mở quà đổi trạng thái sang đã mở.
  * Đăng ký SAU mock phiên/Trang chủ của spec (đăng ký sau thắng). Trả số lần POST để spec kiểm "mở một lần".
  */
-export function mockChristmasHome(api: MockApi): { posts: () => number } {
+export function mockSeasonHome(api: MockApi, theme: 'christmas' | 'tet'): { posts: () => number } {
   let claimed = false;
   let posts = 0;
-  api.get('/config/public', publicConfig({ seasonalTheme: 'christmas' }));
+  api.get('/config/public', publicConfig({ seasonalTheme: theme }));
   api.get('/me/daily-check-in', () => status(claimed));
   api.post('/me/daily-check-in', () => {
     posts += 1;
@@ -43,6 +43,8 @@ export function mockChristmasHome(api: MockApi): { posts: () => number } {
   });
   return { posts: () => posts };
 }
+
+export const mockChristmasHome = (api: MockApi): { posts: () => number } => mockSeasonHome(api, 'christmas');
 
 /** Ảnh chụp cho báo cáo wave: chỉ ghi khi có `XMAS_SHOTS_DIR` (không làm chậm lượt e2e thường). */
 export async function xmasShot(page: Page, name: string): Promise<void> {

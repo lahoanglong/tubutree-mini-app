@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useId, useRef, useState, type ComponentProps } from 'react';
+import { useEffect, useId, useMemo, useRef, useState, type ComponentProps } from 'react';
 import Link from 'next/link';
 import dynamic from 'next/dynamic';
 import { useRouter } from 'next/navigation';
@@ -11,7 +11,7 @@ import { CART_OUT_OF_STOCK, CART_OVER_STOCK_BLOCKED, cartOutOfStockBlocked } fro
 import { cartTotalLabel } from '@tubutree/app-core/commerce/cart-total';
 import { cartShippingView } from '@tubutree/app-core/api/shipping-estimate';
 import { useShippingEstimate } from '@/components/checkout/use-shipping-estimate';
-import { useCheckoutWarmup } from '@/lib/use-checkout-warmup';
+import { useCheckoutWarmup, WARM_ADDRESSES_MS } from '@/lib/use-checkout-warmup';
 import { cartComboBlocks, comboRemovalNotice, comboSavingPending, type ComboRemovalNotice } from '@tubutree/app-core/commerce/cart-combo';
 import { aovGiftExclusions, aovGiftLockedRowShown, aovUpsellGoal } from '@tubutree/app-core/cart/aov-upsell';
 import { cartPricingLines, cartRefetchOnReturn, soldOutRecovery } from '@tubutree/app-core/cart/sold-out-recovery';
@@ -23,7 +23,11 @@ import { couponNoticeText } from '@tubutree/app-core/coupon-min-order';
 import { useRemovedCoupon } from '@/lib/use-removed-coupon';
 import { useAuthPhase } from '@/lib/auth-phase';
 import { useMediaQuery } from '@/lib/use-media-query';
-import { addToCart, getCart, getCartSelection, updateCartItem, removeCartItem, setCartGift, formatVnd, type CartLine } from '@/lib/shop-client';
+import { addToCart, getAddresses, getCart, getCartSelection, updateCartItem, removeCartItem, setCartGift, formatVnd, type CartLine } from '@/lib/shop-client';
+import { CartShipTo } from '@/components/cart/cart-ship-to';
+import { cartShipToView, defaultShipAddress } from '@tubutree/app-core/commerce/cart-ship-to';
+import { peekCheckoutDraft } from '@tubutree/app-core/commerce/checkout-draft';
+import { useAuth } from '@/lib/auth-context';
 import { CouponBox, couponPreviewKey, couponProductIds, PREVIEW_DEBOUNCE_MS, useSettled } from '@/components/coupon-box';
 import { AuthLoading, LoginRequired, SessionUnavailable } from '@/components/login-required';
 import { StickyActionBar } from '@/components/sticky-action-bar';
@@ -137,6 +141,15 @@ const focusHeading = () => {
 };
 
 const clampPercent = (pct: number) => (Number.isFinite(pct) ? Math.min(100, Math.max(0, Math.round(pct))) : 0);
+
+/** Bộ nhớ theo tab nơi màn Thanh toán giữ bản nháp; máy chủ hay bị chặn thì null (dòng "Giao tới …" về địa chỉ mặc định). */
+function sessionOrNull(): Storage | null {
+  try {
+    return window.sessionStorage;
+  } catch {
+    return null;
+  }
+}
 
 export default function CartPage() {
   const phase = useAuthPhase();
@@ -370,6 +383,16 @@ export default function CartPage() {
   const shipQ = useShippingEstimate(estBase);
   // Nút đi tới Thanh toán (Thanh toán, hoặc bỏ món hết rồi thanh toán) vào khung nhìn: lúc rảnh tải sẵn mã trang Thanh toán, sổ địa chỉ và khoá phí giao Thanh toán đọc.
   const warmCheckoutRef = useCheckoutWarmup(estBase);
+  // Dòng "Giao tới …" đầu giỏ (w75-03): địa chỉ Thanh toán chọn sẵn, cùng khoá sổ địa chỉ với Thanh toán nên đổi ở Sổ địa chỉ là giỏ thấy ngay;
+  // khách vừa chọn địa chỉ khác ở Thanh toán rồi về giỏ sửa thì theo bản nháp mà Thanh toán sẽ mở lại.
+  const userId = useAuth().user?.id;
+  const draftAddressId = useMemo(() => peekCheckoutDraft(sessionOrNull(), userId, Date.now())?.addressId ?? null, [userId]);
+  const addrQ = useQuery({
+    queryKey: ['addresses'],
+    queryFn: getAddresses,
+    enabled: phase === 'authenticated' && (cartQ.data?.items.length ?? 0) > 0,
+    staleTime: WARM_ADDRESSES_MS,
+  });
   // Dải mua thêm ở đầu Giỏ có đang hiện không (`onShownChange`); gọi trước các `return` theo phiên đăng nhập.
   const [aovRailShown, setAovRailShown] = useState<boolean | null>(null);
 
@@ -760,6 +783,7 @@ export default function CartPage() {
       ) : (
         <div className={CART_GRID}>
           <div className="min-w-0">
+            <CartShipTo view={cartShipToView({ pending: addrQ.isPending, area: defaultShipAddress(addrQ.data, draftAddressId) })} href="/tai-khoan/dia-chi" />
             {showFreeship && freeship && (
               <CartUnlockSlot testId="cart-freeship" className="mb-3 max-md:mb-2" level={cartUnlockLevel(freeship.reached, greenBox?.tier?.minItems)}>
                 {greenBoxView ? (

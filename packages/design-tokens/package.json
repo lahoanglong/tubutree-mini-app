@@ -9,7 +9,8 @@
     "./css": "./src/tokens.css",
     "./src/tokens.css": "./src/tokens.css",
     "./src/fonts.css": "./src/fonts.css",
-    "./src/seasonal-christmas.css": "./src/seasonal-christmas.css"
+    "./src/seasonal-christmas.css": "./src/seasonal-christmas.css",
+    "./src/seasonal-tet.css": "./src/seasonal-tet.css"
   },
   "scripts": {
     "test": "vitest run"

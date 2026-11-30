@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CHECKOUT_DRAFT_KEY, CHECKOUT_DRAFT_TTL_MS, draftAddressId, saveCheckoutDraft, takeCheckoutDraft, type DraftStorageLike } from './checkout-draft';
+import { CHECKOUT_DRAFT_KEY, CHECKOUT_DRAFT_TTL_MS, draftAddressId, peekCheckoutDraft, saveCheckoutDraft, takeCheckoutDraft, type DraftStorageLike } from './checkout-draft';
 
 function memory(): DraftStorageLike & { map: Map<string, string> } {
   const map = new Map<string, string>();
@@ -25,6 +25,18 @@ describe('checkout-draft — giữ lựa chọn thanh toán qua một lần sang
     expect(takeCheckoutDraft(s, 'u1', T0 + 60_000)).toEqual({ addressId: 'a2', note: 'Giao giờ hành chính' });
     expect(takeCheckoutDraft(s, 'u1', T0 + 61_000)).toBeNull();
     expect(s.map.size).toBe(0);
+  });
+
+  it('giỏ xem trước (peek, tubu-w75-03): đọc được mà không xoá, màn Thanh toán vẫn nhận đủ; quá hạn, tài khoản khác hay không bộ nhớ thì null', () => {
+    const s = memory();
+    saveCheckoutDraft(s, 'u1', { addressId: 'a2', note: 'x' }, T0);
+    expect(peekCheckoutDraft(s, 'u1', T0 + 1_000)).toEqual({ addressId: 'a2', note: 'x' });
+    expect(peekCheckoutDraft(s, 'u1', T0 + 2_000)?.addressId).toBe('a2');
+    expect(peekCheckoutDraft(s, 'u2', T0)).toBeNull();
+    expect(peekCheckoutDraft(s, 'u1', T0 + CHECKOUT_DRAFT_TTL_MS + 1)).toBeNull();
+    expect(peekCheckoutDraft(null, 'u1', T0)).toBeNull();
+    expect(s.map.size).toBe(1);
+    expect(takeCheckoutDraft(s, 'u1', T0 + 3_000)).toEqual({ addressId: 'a2', note: 'x' });
   });
 
   it('theo tài khoản: tài khoản khác trên cùng tab không nhận lựa chọn của người trước, và nháp sót đó bị xoá (máy dùng chung)', () => {

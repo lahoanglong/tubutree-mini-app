@@ -18,11 +18,21 @@ const sane = (q: GuestCartQuote | undefined): q is GuestCartQuote =>
   (q.shippingFee === null || Number.isFinite(q.shippingFee)) &&
   (q.total === null || Number.isFinite(q.total));
 
-/**
- * Số tiền máy chủ tính cho đúng các dòng giỏ khách đang có (`POST /checkout/guest/quote` không kèm địa chỉ). Chỉ trả về khi báo giá khớp đúng
- * các dòng hiện tại: lúc đang chờ, lỗi hay máy chủ trả số hỏng thì `null` để giỏ giữ cách tính trên máy như trước, không hiện số của giỏ cũ.
- */
-export function useGuestCartQuote(lines: readonly GuestLineInput[], enabled: boolean): GuestCartQuote | null {
+export interface GuestCartQuoteState {
+  /**
+   * Số tiền máy chủ tính cho đúng các dòng hiện tại. Lúc đang chờ, lỗi hay máy chủ trả số hỏng thì `null` để giỏ giữ cách tính trên máy như trước,
+   * không hiện số của giỏ cũ.
+   */
+  quote: GuestCartQuote | null;
+  /**
+   * Phường, tỉnh của địa chỉ tính phí theo lần báo giá xong gần nhất (dòng "Giao tới …", tubu-w75-03). Giữ qua các lần đổi số lượng (địa chỉ không đổi
+   * theo số lượng) để dòng không nháy về khung chờ; `undefined` = chưa có lần nào xong; lần đầu lỗi = `null` (mời chọn địa chỉ).
+   */
+  shipTo: GuestCartQuote['shipTo'];
+}
+
+/** Báo giá của giỏ khách (`POST /checkout/guest/quote` không kèm địa chỉ) cho đúng các dòng đang có. */
+export function useGuestCartQuote(lines: readonly GuestLineInput[], enabled: boolean): GuestCartQuoteState {
   const key = enabled && lines.length > 0 ? keyOf(lines) : '';
   const [settled, setSettled] = useState<{ key: string; lines: readonly GuestLineInput[] }>({ key: '', lines: [] });
   useEffect(() => {
@@ -41,5 +51,11 @@ export function useGuestCartQuote(lines: readonly GuestLineInput[], enabled: boo
     staleTime: 30_000,
     retry: false,
   });
-  return current && sane(q.data) ? q.data : null;
+  const quote = current && sane(q.data) ? q.data : null;
+  const [shipTo, setShipTo] = useState<GuestCartQuote['shipTo']>(undefined);
+  useEffect(() => {
+    if (quote) setShipTo(quote.shipTo ?? null);
+    else if (current && (q.isError || q.isSuccess)) setShipTo((prev) => (prev === undefined ? null : prev));
+  }, [quote, current, q.isError, q.isSuccess]);
+  return { quote, shipTo };
 }

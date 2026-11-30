@@ -2731,14 +2731,25 @@ describe('CartPage — đọc sẵn sổ địa chỉ cho Thanh toán (w32-04)',
     await waitFor(() => expect(mocks.getAddresses).toHaveBeenCalledTimes(1));
   });
 
-  it('nút Thanh toán bị khoá (vượt tồn): không đọc sổ địa chỉ', async () => {
+  it('nút Thanh toán bị khoá (vượt tồn): chỉ dòng "Giao tới …" đọc sổ, đúng một lần', async () => {
     mocks.getCart.mockResolvedValue(summary({ items: [{ ...OK_LINE, quantity: 3, stock: 1, total: 150_000 }] }));
     renderPage();
     expect(await screen.findByRole('button', { name: 'Thanh toán (3)' })).toBeDisabled();
-    await act(async () => {
-      await new Promise((r) => setTimeout(r, 20));
-    });
-    expect(mocks.getAddresses).not.toHaveBeenCalled();
+    expect(await screen.findByRole('button', { name: 'Chọn địa chỉ giao hàng' })).toBeInTheDocument();
+    expect(mocks.getAddresses).toHaveBeenCalledTimes(1);
+  });
+
+  it('dòng "Giao tới …" (tubu-w75-03): địa chỉ mặc định, chạm mở Sổ địa chỉ', async () => {
+    mocks.getCart.mockResolvedValue(summary({}));
+    mocks.getAddresses.mockResolvedValue([
+      { id: 'a1', ward: 'Phường Hải Châu', province: 'Thành phố Đà Nẵng', isDefault: false },
+      { id: 'a2', ward: 'Phường Bến Nghé', province: 'Thành phố Hồ Chí Minh', isDefault: true },
+    ]);
+    renderPage();
+    const row = await screen.findByRole('button', { name: 'Giao tới Phường Bến Nghé, Thành phố Hồ Chí Minh. Đổi địa chỉ giao hàng' });
+    expect(row).toHaveTextContent('Giao tới Phường Bến Nghé, Thành phố Hồ Chí Minh');
+    fireEvent.click(row);
+    expect(mocks.navigate).toHaveBeenLastCalledWith('/addresses');
   });
 });
 
