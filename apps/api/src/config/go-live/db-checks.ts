@@ -128,6 +128,8 @@ export const HEAVY_MIGRATIONS: ReadonlyArray<{ name: string; ordersLock: boolean
   { name: '20261127100000_w42_01_marketplace_lot_phone_mask', ordersLock: false },
   // Chỉ mục thường (không CONCURRENTLY) trên users.mergedIntoId: chặn ghi users trong lúc dựng; cột thưa, không đụng orders.
   { name: '20261127220000_w45_02_users_merged_into_idx', ordersLock: false },
+  // Tạo 3 kiểu enum và 2 bảng mới (short_videos, content_events), thêm 2 cột NULL vào orders rồi dựng chỉ mục thường (không CONCURRENTLY) trên orders: chặn ghi orders trong lúc dựng.
+  { name: '20261201020000_tubu_w76_02_short_videos', ordersLock: true },
 ];
 
 export const ORDERS_LOCK_SECONDS_PER_300K = 14;

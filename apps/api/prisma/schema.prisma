@@ -1346,6 +1346,9 @@ model Order {
   /// Huỷ đơn bên Pancake khi đơn huỷ ở Tubu: PENDING | CANCELLED | NOT_FOUND | TOO_LATE (Pancake đã gửi hàng) |
   /// FAILED (hết lượt thử). Null = không cần (chưa từng lên Pancake, Pancake tự huỷ) hoặc đơn cũ.
   pancakeCancelStatus    String?
+  /// Nội dung Cẩm nang khách chạm gần nhất (trong 7 ngày) trước khi đặt: bài viết hoặc video. Đóng dấu lúc tạo đơn, kể cả đơn khách vãng lai; không bao giờ đổi.
+  contentSourceType      ContentType?
+  contentSourceId        String?
   items                  OrderItem[]
   commissions            Commission[]
   paymentAttempts        PaymentAttempt[]
@@ -1395,6 +1398,8 @@ model Order {
   @@index([type, createdAt])
   @@index([platform, createdAt])
   @@index([placedForCustomer, createdAt])
+  // Màn "Cẩm nang › Hiệu quả" cộng đơn và doanh thu theo nội dung.
+  @@index([contentSourceType, contentSourceId])
   @@map("orders")
 }
 
@@ -3738,6 +3743,7 @@ model ArticleTopic {
   createdAt  DateTime  @default(now())
   updatedAt  DateTime  @updatedAt
   articles   Article[]
+  videos     ShortVideo[]
 
   @@map("article_topics")
 }
@@ -3783,10 +3789,85 @@ model Article {
   updatedById      String?
   createdAt        DateTime      @default(now())
   updatedAt        DateTime      @updatedAt
+  videos           ShortVideo[]
 
   @@index([status, publishedAt])
   @@index([topicId])
   @@map("articles")
+}
+
+enum ShortVideoStatus {
+  DRAFT
+  /// Chờ ADMIN duyệt. STAFF MARKETING tải lên, sửa và gửi duyệt; chỉ ADMIN chuyển sang PUBLISHED.
+  IN_REVIEW
+  PUBLISHED
+  ARCHIVED
+}
+
+/// Video ngắn của Cẩm nang (web /cam-nang/video, Mini /clips). Tệp nằm ở Cloudflare R2 (`storageKey` = khoá mp4), phát qua VIDEO_PUBLIC_BASE; không lưu video trên VPS.
+/// Chỉ hiện công khai khi PUBLISHED và (`scheduledAt` null hoặc đã qua). `title`/`caption` qua bộ lọc 2 mức của Cẩm nang (`articleClaimReport`), `warnAck` giữ chữ CẢNH BÁO người duyệt đã xác nhận.
+model ShortVideo {
+  id           String           @id @default(cuid())
+  /// Khoá mp4 trên R2 (clips/<yyyy>/<mm>/<id>.mp4); ảnh bìa cùng khoá nhưng đuôi .jpg.
+  storageKey   String           @unique
+  mp4Url       String
+  posterUrl    String
+  durationSec  Int
+  width        Int
+  height       Int
+  bytes        Int
+  title        String           @default("") @db.VarChar(120)
+  caption      String           @default("") @db.VarChar(300)
+  topicId      String?
+  topic        ArticleTopic?    @relation(fields: [topicId], references: [id], onDelete: SetNull)
+  articleId    String?
+  article      Article?         @relation(fields: [articleId], references: [id], onDelete: SetNull)
+  /// Sản phẩm gắn kèm theo thứ tự hiển thị, tối đa 3. Sản phẩm ngừng bán tự rơi khỏi thẻ công khai.
+  productIds   String[]         @default([])
+  /// Mã YouTube của Short gốc khi nhập từ kênh; chống nhập trùng.
+  youtubeId    String?          @unique @db.VarChar(20)
+  status       ShortVideoStatus @default(DRAFT)
+  /// Đăng theo lịch: PUBLISHED nhưng chưa hiện công khai cho tới mốc này.
+  scheduledAt  DateTime?
+  publishedAt  DateTime?
+  reviewedById String?
+  warnAck      String[]         @default([])
+  createdById  String?
+  createdAt    DateTime         @default(now())
+  updatedAt    DateTime         @updatedAt
+
+  @@index([status, scheduledAt])
+  @@map("short_videos")
+}
+
+enum ContentEventKind {
+  ARTICLE_VIEW
+  VIDEO_VIEW_3S
+  VIDEO_COMPLETE
+  PRODUCT_TAP
+  ADD_TO_CART
+}
+
+enum ContentType {
+  ARTICLE
+  VIDEO
+}
+
+/// Sự kiện chạm nội dung Cẩm nang (xem bài, xem video 3 giây/hết, bấm sản phẩm, thêm giỏ) để đo lượt xem → đơn. `sessionId` do máy khách tự sinh, không phải định danh người dùng.
+model ContentEvent {
+  id          String           @id @default(cuid())
+  kind        ContentEventKind
+  contentType ContentType
+  contentId   String
+  productId   String?
+  userId      String?
+  sessionId   String           @db.VarChar(64)
+  platform    String           @db.VarChar(10)
+  createdAt   DateTime         @default(now())
+
+  @@index([contentType, contentId, createdAt])
+  @@index([createdAt])
+  @@map("content_events")
 }
 
 // ============================================================
