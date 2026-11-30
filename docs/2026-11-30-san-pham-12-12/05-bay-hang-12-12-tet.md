@@ -108,6 +108,43 @@ Bảng trên chỉ so với Lazada. So với Shopee (tệp 07 mục 2) còn kho�
 
 Sau khi chỉnh, viết trong bài đăng: "Giá trên tubutree.com không cao hơn sàn".
 
+### Kết quả chỉnh giá (tối 30/11, chủ bảo làm)
+
+Chủ nói "bắt đầu chỉnh giá web đi" và "tự làm, bớt hỏi lại". Đã sửa giá bán của 17 món trong Pancake, shop Fuwa3e, khoảng 22:40–22:55. Web và Mini App lấy giá từ Pancake: trang quản trị web không có ô sửa giá, và lần đồng bộ Pancake 15 phút một lần sẽ ghi đè giá sửa ở chỗ khác.
+
+Luật đã dùng:
+- Chỉ sửa hàng Fuwa3e và Pineboo, vì Tubu tự quyết giá. Hàng đối tác (Pơ Lang, Sokfarm, BH.Nong, cà phê, Visante, Hector) giữ giá, chờ đối tác đồng ý.
+- Giá mới bằng hoặc thấp hơn giá thấp nhất trên Shopee hoặc Lazada, cho cùng món, cùng dung tích. Giá sàn lấy từ bảng ngày 30/11 (tệp 02 mục B, tệp 07 mục 2), làm tròn xuống tới nghìn.
+- Bỏ qua các giá sàn có dấu `~` (chưa chắc cùng dung tích): muối rửa chén, làm bóng, gel rửa chén cho máy.
+- Combo 3 chai phải rẻ hơn mua 3 chai lẻ theo giá mới.
+
+| Món | Giá cũ | Giá mới | Căn cứ |
+|---|---|---|---|
+| Xịt khử mùi ô tô 150ml | 195.000 | 185.000 | Lazada 189.420, Shopee Tubu Tree 188.240 |
+| Nước lau bàn thờ 500ml | 135.000 | 119.000 | Lazada 123.454 |
+| Nước giặt Bạc hà 500ml | 79.000 | 68.000 | Shopee Fuwa3e 68.970 |
+| Nước giặt Cam 500ml | 72.000 | 68.000 | Lazada 69.855, bằng giá Bạc hà |
+| Ngâm rửa thực phẩm 3,8L | 245.000 | 219.000 | Shopee Tubu Tree 219.400 |
+| Ngâm rửa thực phẩm 1L | 76.000 | 67.000 | Shopee Fuwa3e 67.330 |
+| Nước giặt đồ lót 500ml | 98.000 | 81.000 | Shopee Tubu Tree 81.080 |
+| Lau sàn sả chanh 1L | 98.000 | 89.000 | Shopee Fuwa3e 89.880 |
+| Lau sàn sả chanh 500ml | 65.000 | 45.000 | Shopee Fuwa3e 45.190 (chai Quế 500ml) |
+| Lau đa năng 500ml | 95.000 | 85.000 | Shopee Fuwa3e 85.780 |
+| Vệ sinh nhà tắm và toilet 500ml | 75.000 | 66.000 | Shopee Fuwa3e 66.100 |
+| Rửa tay dạng Gel 300ml | 75.000 | 66.000 | Shopee Fuwa3e 66.100 |
+| Rửa tay dạng Bọt 300ml | 87.000 | 80.000 | Shopee Fuwa3e 80.040 |
+| Bọt rửa tay cho bé Pineboo 300ml | 87.000 | 79.000 | Shopee Fuwa3e 79.220 |
+| Lau nội thất ô tô 300ml | 125.000 | 116.000 | Shopee Tubu Tree 116.040 |
+| Combo 3 chai vệ sinh nhà tắm 500ml | 209.000 | 189.000 | 3 chai lẻ giá mới là 198.000 |
+| Combo 3 chai rửa tay Gel 300ml | 199.000 | 189.000 | 3 chai lẻ giá mới là 198.000 |
+
+- Giá trên sàn không đổi. Pancake có nối với Shopee, Lazada, TikTok, Tiki và web cũ WooCommerce, nhưng giá trên các kênh này vốn đã khác giá Pancake. Kiểm sau khi sửa: giặt đồ lót trên Shopee vẫn 134.000.
+- Combo web giảm theo % (tệp 07 mục 3) tự tính theo giá mới. Ví dụ "Bếp sạch đón Tết" giờ rẻ hơn vì ngâm 3,8L đã hạ.
+- Giá Shopee là giá sau mã giảm. Bán trên web cùng mức này vẫn thu về nhiều hơn bán trên Shopee, vì web không mất phí sàn.
+- Câu "Giá trên tubutree.com không cao hơn sàn" hiện chỉ đúng với hàng Fuwa3e và Pineboo, cho các món có giá sàn chắc chắn. Chưa ghi câu này chung cho cả web.
+- Chưa làm, chờ chủ: hàng đối tác đắt hơn sàn (khoảng 13 món ở tệp 07 mục 2), giá Visante nghi nhập sai, chọn một giá chung cho 2 gian Shopee.
+
+
 ## 7. Điểm Xanh
 
 Báo cáo 29/11 đã nêu: web tích 2%, quét đơn sàn tích 5%. Trước 12/12 nên nâng web lên bằng hoặc cao hơn sàn, nếu không khách sẽ mua sàn rồi quét đơn. Việc này chủ chỉnh ở trang quản trị, không thuộc tệp này.
