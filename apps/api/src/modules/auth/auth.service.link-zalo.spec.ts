@@ -114,7 +114,7 @@ function setup(seed: Partial<Row>[]) {
     userAdminEvent,
     refreshToken: { create: jest.fn().mockResolvedValue({}) },
     roleGrant: { findFirst: jest.fn().mockResolvedValue(null) },
-    $transaction: jest.fn(async (arg: unknown) => (Array.isArray(arg) ? Promise.all(arg) : (arg as (tx: unknown) => unknown)(prisma))),
+    $transaction: jest.fn(async (arg: unknown): Promise<unknown> => (Array.isArray(arg) ? Promise.all(arg) : (arg as (tx: unknown) => unknown)(prisma))),
   };
   const jwt = { signAsync: jest.fn().mockResolvedValue('access-jwt') } as unknown as JwtService;
   const config = { get: (k: string) => configValues[k] } as unknown as ConfigService<never, true>;
