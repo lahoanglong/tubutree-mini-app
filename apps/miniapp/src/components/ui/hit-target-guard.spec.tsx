@@ -334,8 +334,8 @@ describe('vùng chạm DS v2 >= 44x44', () => {
     for (const c of ['tubu-buy-mode', 'tubu-buy-mode-action', 'tubu-pdp-detail-toggle', 'tubu-points-row-info', 'tubu-consent-line']) expect(CSS_HIT_CLASSES.has(c), c).toBe(true);
   });
 
-  it('game thao tác và lưới thẻ "Chơi hôm nay": nút âm thanh, thùng Băng Chuyền Xanh, thẻ game tự khai vùng chạm >= 44px trong CSS', () => {
-    for (const c of ['tubu-ar-sound', 'tubu-ar-bin', 'tubu-mg-gcard']) expect(CSS_HIT_CLASSES.has(c), c).toBe(true);
+  it('game thao tác: nút âm thanh, thùng Băng Chuyền Xanh tự khai vùng chạm >= 44px trong CSS', () => {
+    for (const c of ['tubu-ar-sound', 'tubu-ar-bin']) expect(CSS_HIT_CLASSES.has(c), c).toBe(true);
     const { container } = render(<SoundToggle on onToggle={() => {}} />);
     const els = interactiveIn(container);
     expect(els).toHaveLength(1);

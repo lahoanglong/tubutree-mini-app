@@ -16,7 +16,6 @@ vi.mock('@/lib/use-public-config', () => ({ usePublicConfig: () => ({ waste: { e
 
 import MiniSort from './mini-sort';
 import MiniRoundShell from './mini-round-shell';
-import { PlayTodayCard } from './play-today-card';
 
 function today(over: Partial<MiniTodayResponse> = {}): MiniTodayResponse {
   return {
@@ -52,16 +51,6 @@ afterEach(() => {
   mounted?.unmount();
   mounted = null;
   vi.useRealTimers();
-});
-
-describe('PlayTodayCard (web)', () => {
-  it('mỗi game có giao diện là một liên kết tới /vuon-xanh/choi/<game>, ghi lượt thưởng thật', () => {
-    mounted = render(<PlayTodayCard today={today()} />);
-    expect(q('mini-play-row-sort')?.getAttribute('href')).toBe('/vuon-xanh/choi/sort');
-    expect(q('mini-play-row-daily_quiz')?.getAttribute('href')).toBe('/vuon-xanh/choi/daily_quiz');
-    expect(q('mini-play-status-sort')?.textContent).toBe(gameCopy('row.left', { n: 2 }));
-    expect(q('mini-play-status-daily_quiz')?.textContent).toBe(gameCopy('row.full'));
-  });
 });
 
 describe('MiniSort (web)', () => {

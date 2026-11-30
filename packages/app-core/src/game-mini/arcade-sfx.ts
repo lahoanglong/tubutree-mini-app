@@ -1,5 +1,6 @@
 /**
- * Âm thanh ngắn của hai game thao tác, tổng hợp bằng WebAudio (không tải tệp âm thanh). Tắt được bằng một chạm, nhớ lựa chọn trên máy.
+ * Âm thanh ngắn của hai game thao tác, tổng hợp bằng WebAudio (không tải tệp âm thanh). Bật/tắt theo công tắc chung của Vườn Xanh
+ * (`game-hub/sfx.ts`, khoá `tubu.sfx.muted`): app truyền `isOn` đọc từ bộ đó, nên nút ở đầu Vườn và nút trên bàn chơi là một.
  * Mọi lỗi (trình duyệt không có WebAudio, WebView chặn, chưa có cử chỉ chạm) đều im lặng bỏ qua: âm thanh không bao giờ làm vỡ ván chơi.
  */
 /** `bell`, `jingle`: tiếng chuông và hợp âm ngũ cung thay `combo`/`golden` và `win` khi bàn chơi mặc áo Noel. */
@@ -74,35 +75,7 @@ export const ARCADE_SFX_NOTES: Record<ArcadeSfx, readonly Note[]> = {
   ],
 };
 
-export const ARCADE_SOUND_KEY = 'tubu.game.sound';
 const GAIN = 0.06;
-
-export interface ArcadeSoundStorage {
-  getItem(key: string): string | null;
-  setItem(key: string, value: string): void;
-}
-
-/**
- * Mặc định bật, trừ máy bật giảm chuyển động (`reducedMotion`): khi đó mặc định im, cùng luật với âm thanh Vườn Xanh (`game-hub/sfx`). Lựa chọn của
- * khách (`'on'`/`'off'`) luôn thắng. Kho bị chặn thì theo mặc định.
- */
-export function readSoundOn(storage: ArcadeSoundStorage | null, reducedMotion = false): boolean {
-  let saved: string | null = null;
-  try {
-    saved = storage?.getItem(ARCADE_SOUND_KEY) ?? null;
-  } catch {
-    saved = null;
-  }
-  return saved === 'on' || (saved !== 'off' && !reducedMotion);
-}
-
-export function saveSoundOn(storage: ArcadeSoundStorage | null, on: boolean): void {
-  try {
-    storage?.setItem(ARCADE_SOUND_KEY, on ? 'on' : 'off');
-  } catch {
-    /* kho bị chặn: chỉ giữ trong phiên */
-  }
-}
 
 export interface ArcadeSynth {
   play(kind: ArcadeSfx): void;
@@ -111,7 +84,7 @@ export interface ArcadeSynth {
 
 type AudioCtor = new () => AudioContextLike;
 
-/** Bộ phát lười: chỉ tạo `AudioContext` ở lần phát đầu (lần chạm đầu của ván), không tạo khi đang tắt tiếng. */
+/** Bộ phát lười: chỉ tạo `AudioContext` ở lần phát đầu (lần chạm đầu của ván), không tạo khi đang tắt tiếng (`isOn()` hỏi ở mỗi lần phát). */
 export function createArcadeSynth(isOn: () => boolean): ArcadeSynth {
   let ctx: AudioContextLike | null = null;
   let broken = false;

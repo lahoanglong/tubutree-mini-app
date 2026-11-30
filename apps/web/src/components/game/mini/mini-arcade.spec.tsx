@@ -1,18 +1,22 @@
 // @vitest-environment jsdom
 import { act } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { conveyorDecode, type MiniConveyorItem, type MiniTodayResponse } from '@tubutree/shared-types';
+import { conveyorDecode, type MiniConveyorItem } from '@tubutree/shared-types';
 import { CONVEYOR_LEAD_MS, CONVEYOR_ROUND_MS } from '@tubutree/app-core/game-mini/conveyor';
-import { gameCopy } from '@tubutree/app-core/game-mini/copy';
-import { click, flush, render, type Rendered } from '@/test-utils/dom';
+import { click, render, type Rendered } from '@/test-utils/dom';
 
 const mocks = vi.hoisted(() => ({ get: vi.fn() }));
 vi.mock('next/link', () => ({ default: ({ href, children, ...p }: { href: string; children: React.ReactNode }) => <a href={href} {...p}>{children}</a> }));
 vi.mock('@/lib/core-http', () => ({ coreHttp: { get: mocks.get, post: vi.fn() } }));
 
+import { renderHook } from '@/test-utils/render-hook';
+import { sfx } from '@/lib/sfx';
+import { SFX_MUTED_KEY } from '@tubutree/app-core/game-hub/sfx';
+import { arcadeCopy } from '@tubutree/app-core/game-mini/arcade-copy';
 import MiniEcoMerge from './mini-eco-merge';
 import MiniGreenConveyor from './mini-green-conveyor';
-import { PlayTodayCard } from './play-today-card';
+import { useArcadeSound } from './mini-arcade-hooks';
+import { SoundToggle as GardenSoundToggle } from '../sound-toggle';
 
 const BINS = ['recycle', 'organic', 'refill'] as const;
 const items: MiniConveyorItem[] = Array.from({ length: 24 }, (_, i) => ({ id: `m-${i}`, label: `Món ${i}`, art: 'can', bin: BINS[i % 3]!, golden: false }));
@@ -22,13 +26,36 @@ const key = (k: string) => act(() => void window.dispatchEvent(new KeyboardEvent
 let r: Rendered | null = null;
 beforeEach(() => {
   localStorage.clear();
+  act(() => sfx.setMuted(false));
+  localStorage.clear();
   mocks.get.mockResolvedValue({ enabled: false });
 });
 afterEach(() => {
   r?.unmount();
   r = null;
   vi.useRealTimers();
+  vi.unstubAllGlobals();
 });
+
+/** AudioContext giả đếm số nốt đã phát, để biết bộ phát của bàn chơi có kêu hay không. */
+function stubAudio() {
+  const count = { oscillators: 0 };
+  const param = { value: 0, setValueAtTime: () => undefined, linearRampToValueAtTime: () => undefined, exponentialRampToValueAtTime: () => undefined };
+  class FakeCtx {
+    state = 'running';
+    currentTime = 0;
+    destination = {};
+    resume = () => Promise.resolve();
+    close = () => Promise.resolve();
+    createOscillator = () => {
+      count.oscillators += 1;
+      return { type: '', frequency: { ...param }, connect: () => undefined, start: () => undefined, stop: () => undefined };
+    };
+    createGain = () => ({ gain: { ...param }, connect: () => undefined });
+  }
+  vi.stubGlobal('AudioContext', FakeCtx);
+  return count;
+}
 
 describe('MiniEcoMerge (web)', () => {
   it('phím mũi tên dồn bàn trên máy tính; ô đặt theo data-cell', () => {
@@ -73,29 +100,33 @@ describe('MiniGreenConveyor (web)', () => {
   });
 });
 
-describe('PlayTodayCard (web)', () => {
-  it('lưới thẻ: hai game mới có nhãn "Mới" và liên kết tới màn chơi web, Đố Xanh đứng đầu', async () => {
-    const today: MiniTodayResponse = {
-      dayKey: '2026-11-28',
-      games: [
-        { game: 'sort', items: 10, timeLimitMs: 45_000, rewardedRoundsPerDay: 2, rewardedRoundsLeft: 2, playedToday: 0 },
-        { game: 'eco_merge', items: 8, timeLimitMs: 180_000, rewardedRoundsPerDay: 2, rewardedRoundsLeft: 2, playedToday: 0 },
-        { game: 'green_conveyor', items: 24, timeLimitMs: 30_000, rewardedRoundsPerDay: 2, rewardedRoundsLeft: 2, playedToday: 0 },
-        { game: 'daily_quiz', items: 3, timeLimitMs: 60_000, rewardedRoundsPerDay: 1, rewardedRoundsLeft: 1, playedToday: 0 },
-      ],
-      rewardEligible: true,
-      noRewardReason: null,
-      caps: { waterUsed: 0, waterCap: 40, pointsUsed: 0, pointsCap: 100, accountCapReached: false, pointsBudgetExhausted: false },
-      dailyQuizDoneToday: false,
-    };
-    r = render(<PlayTodayCard today={today} />);
-    await flush();
-    const cards = [...r.container.querySelectorAll('.tubu-mg-gcard')];
-    expect(cards.map((c) => c.getAttribute('data-testid'))).toEqual(['mini-play-row-daily_quiz', 'mini-play-row-eco_merge', 'mini-play-row-green_conveyor', 'mini-play-row-sort']);
-    expect(q(r, 'mini-play-row-eco_merge')!.getAttribute('href')).toBe('/vuon-xanh/choi/eco_merge');
-    expect(q(r, 'mini-play-row-green_conveyor')!.getAttribute('href')).toBe('/vuon-xanh/choi/green_conveyor');
-    const badges = cards.map((c) => c.querySelector('.tubu-mg-gcard-badge')?.textContent ?? null);
-    expect(badges).toEqual([null, gameCopy('card.new'), gameCopy('card.new'), null]);
-    expect(q(r, 'mini-play-row-eco_merge')!.querySelector('svg')).not.toBeNull();
+describe('âm thanh: một công tắc cho Vườn Xanh và bàn chơi (web)', () => {
+  it('bấm nút ở đầu Vườn Xanh thì nút trên bàn đổi theo, bộ phát của bàn im; bấm nút trên bàn thì đầu Vườn đổi theo', () => {
+    const audio = stubAudio();
+    r = render(
+      <>
+        <GardenSoundToggle />
+        <MiniEcoMerge content={{ seed: 3, size: 4, goal: 256, maxMoves: 2000 }} onFinish={vi.fn()} onStatus={vi.fn()} />
+      </>,
+    );
+    const hook = renderHook(() => useArcadeSound());
+    const board = q(r, 'arcade-sound')!;
+    const garden = q(r, 'sound-toggle')!;
+    expect(board.getAttribute('aria-label')).toBe(arcadeCopy('sound.off'));
+    act(() => hook.result.current.synth.play('win'));
+    const loud = audio.oscillators;
+    expect(loud).toBeGreaterThan(0);
+    click(garden);
+    expect(garden.getAttribute('aria-pressed')).toBe('false');
+    expect(board.getAttribute('aria-label')).toBe(arcadeCopy('sound.on'));
+    expect(hook.result.current.on).toBe(false);
+    expect(localStorage.getItem(SFX_MUTED_KEY)).toBe('1');
+    act(() => hook.result.current.synth.play('win'));
+    expect(audio.oscillators).toBe(loud);
+    click(board);
+    expect(garden.getAttribute('aria-pressed')).toBe('true');
+    expect(localStorage.getItem(SFX_MUTED_KEY)).toBe('0');
+    expect(localStorage.getItem('tubu.game.sound')).toBeNull();
+    hook.unmount();
   });
 });

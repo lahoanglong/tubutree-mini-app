@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   CONVEYOR_GOLDEN_BONUS,
   MERGE_MAX_MOVES,
@@ -22,8 +22,7 @@ import { ARCADE_MINI_COPY, ARCADE_MINI_COPY_MAX, arcadeCopy, type ArcadeMiniCopy
 import { ARCADE_TONES, CONVEYOR_ART, GOLDEN_DROP_ART, MERGE_TIER_ART, type ArcadeShape } from './arcade-art';
 import { arcadeBestKey, arcadeResultCelebration, arcadeResultView, readArcadeBest, saveArcadeBest, swipeDir } from './arcade';
 import { xmasTierName } from '../seasonal/xmas-tier-names';
-import { ARCADE_SOUND_KEY, createArcadeSynth, readSoundOn, saveSoundOn } from './arcade-sfx';
-import { MINI_NEW_GAMES, miniGameCards } from './cards';
+import { ARCADE_SFX_NOTES, createArcadeSynth } from './arcade-sfx';
 import {
   CONVEYOR_LEAD_MS,
   CONVEYOR_ROUND_MS,
@@ -39,6 +38,8 @@ import {
 } from './conveyor';
 import { mergeGameMove, mergeGameSettle, mergeGameStart, mergeGameTier, mergeKeyDir, mergeTierName, type MergeGame } from './eco-merge';
 import { miniIntroReward, miniProgressLabel } from './format';
+
+afterEach(() => vi.unstubAllGlobals());
 
 const memoryStorage = () => {
   const data = new Map<string, string>();
@@ -269,17 +270,43 @@ describe('kỷ lục, âm thanh, dòng kết quả', () => {
     expect(saveArcadeBest(blockedStorage, 'eco_merge', 50).best).toBe(50);
   });
 
-  it('âm thanh mặc định bật, nhớ lựa chọn tắt; không có AudioContext thì phát êm không lỗi', () => {
-    const st = memoryStorage();
-    expect(readSoundOn(st)).toBe(true);
-    saveSoundOn(st, false);
-    expect(st.data.get(ARCADE_SOUND_KEY)).toBe('off');
-    expect(readSoundOn(st)).toBe(false);
-    expect(readSoundOn(blockedStorage)).toBe(true);
-    expect(() => saveSoundOn(blockedStorage, true)).not.toThrow();
+  it('không có AudioContext thì phát êm không lỗi', () => {
     const synth = createArcadeSynth(() => true);
     expect(() => synth.play('combo')).not.toThrow();
     expect(() => synth.close()).not.toThrow();
+  });
+
+  it('bộ phát hỏi công tắc chung ở MỖI lần phát: tắt giữa ván là im ngay, tắt từ đầu thì không tạo AudioContext', () => {
+    let created = 0;
+    let oscillators = 0;
+    const param = { value: 0, setValueAtTime: () => undefined, exponentialRampToValueAtTime: () => undefined };
+    class FakeCtx {
+      state = 'running';
+      currentTime = 0;
+      destination = {};
+      constructor() {
+        created += 1;
+      }
+      resume = () => Promise.resolve();
+      close = () => Promise.resolve();
+      createOscillator = () => {
+        oscillators += 1;
+        return { type: '', frequency: { ...param }, connect: () => undefined, start: () => undefined, stop: () => undefined };
+      };
+      createGain = () => ({ gain: { ...param }, connect: () => undefined });
+    }
+    vi.stubGlobal('AudioContext', FakeCtx);
+    let on = false;
+    const synth = createArcadeSynth(() => on);
+    synth.play('win');
+    expect(created).toBe(0);
+    on = true;
+    synth.play('win');
+    expect([created, oscillators]).toEqual([1, ARCADE_SFX_NOTES.win.length]);
+    on = false;
+    synth.play('merge');
+    expect(oscillators).toBe(ARCADE_SFX_NOTES.win.length);
+    synth.close();
   });
 
   it('dòng kết quả theo phần chấm của máy chủ; game nội dung thì không có', () => {
@@ -326,18 +353,7 @@ const todayWith = (over: Partial<MiniTodayResponse> = {}): MiniTodayResponse => 
   ...over,
 });
 
-describe('thẻ "Chơi hôm nay" và chữ phần mở đầu', () => {
-  it('thẻ theo thứ tự cố định: Đố Xanh trước, hai game mới ngay sau và có nhãn "Mới"; Chọn Chuẩn Xanh cuối khi cờ bật', () => {
-    const cards = miniGameCards(todayWith(), true);
-    expect(cards.map((c) => c.id)).toEqual(['daily_quiz', 'eco_merge', 'green_conveyor', 'sort', 'matcher']);
-    expect(cards.filter((c) => c.badge).map((c) => c.id)).toEqual([...MINI_NEW_GAMES]);
-    expect(cards.find((c) => c.id === 'eco_merge')).toMatchObject({ title: 'Ghép Mầm Xanh', badge: 'Mới', tone: 'leaf' });
-    expect(cards.find((c) => c.id === 'eco_merge')!.status?.text).toBe('Còn 1 lượt thưởng');
-    expect(cards.at(-1)).toMatchObject({ id: 'matcher', status: null, badge: null });
-    expect(new Set(cards.map((c) => c.tone)).size).toBe(cards.length);
-    expect(miniGameCards(todayWith(), false).map((c) => c.id)).not.toContain('matcher');
-  });
-
+describe('chữ phần mở đầu', () => {
   it('thưởng hứa trước của hai game mới theo đúng công thức máy chủ', () => {
     expect(miniIntroReward(todayWith(), 'green_conveyor').lines).toEqual(['Thưởng tới 10 Giọt nước, thêm 10 Điểm Xanh khi đúng từ 80%']);
     expect(miniIntroReward(todayWith(), 'eco_merge').lines).toEqual(['Thưởng tới 10 Giọt nước, thêm 10 Điểm Xanh khi ghép tới Cổ thụ']);

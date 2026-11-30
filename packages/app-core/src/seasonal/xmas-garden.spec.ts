@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { MERGE_TIER_ART, ARCADE_TONES, GOLDEN_DROP_ART, type ArcadeShape } from '../game-mini/arcade-art';
-import { ARCADE_SFX_NOTES, readSoundOn } from '../game-mini/arcade-sfx';
+import { ARCADE_SFX_NOTES } from '../game-mini/arcade-sfx';
 import { mergeTierName } from '../game-mini/eco-merge';
 import { miniGameTitle } from '../game-mini/format';
-import { SFX_CUES } from '../game-hub/sfx';
+import { createSfx, SFX_CUES } from '../game-hub/sfx';
 import { FORBIDDEN_TERMS } from '../shop-copy';
 import { XMAS_GOLDEN_ART, XMAS_MERGE_ART, XMAS_MERGE_WIN, xmasTierName } from './xmas-arcade';
 import { XMAS_DEW_GLYPH, xmasDewSkin } from './xmas-dew';
@@ -202,15 +202,18 @@ describe('Tiếng chuông Noel (WebAudio tổng hợp, không tệp âm thanh)',
     expect(JSON.stringify([SFX_CUES.bell, SFX_CUES.jingle, ARCADE_SFX_NOTES.bell, ARCADE_SFX_NOTES.jingle]).length).toBeLessThan(1024);
   });
 
-  it('âm thanh bàn chơi: mặc định bật, mặc định im khi giảm chuyển động, lựa chọn của khách luôn thắng', () => {
+  it('âm thanh bàn chơi theo công tắc chung: mặc định bật, mặc định im khi giảm chuyển động, lựa chọn của khách (kể cả khoá cũ) luôn thắng', () => {
+    const muted = (s: Storage | null, quiet: boolean) => createSfx({ audio: () => null, storage: () => s, reducedMotion: () => quiet }).isMuted();
     const s = memory();
-    expect(readSoundOn(s)).toBe(true);
-    expect(readSoundOn(s, true)).toBe(false);
+    expect(muted(s, false)).toBe(false);
+    expect(muted(s, true)).toBe(true);
     s.setItem('tubu.game.sound', 'on');
-    expect(readSoundOn(s, true)).toBe(true);
+    expect(muted(s, true)).toBe(false);
     s.setItem('tubu.game.sound', 'off');
-    expect(readSoundOn(s, false)).toBe(false);
-    expect(readSoundOn(null, true)).toBe(false);
+    expect(muted(s, false)).toBe(true);
+    s.setItem('tubu.sfx.muted', '0');
+    expect(muted(s, true)).toBe(false);
+    expect(muted(null, true)).toBe(true);
   });
 });
 

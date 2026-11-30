@@ -1,7 +1,7 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { arcadeCopy } from '@tubutree/app-core/game-mini/arcade-copy';
 import { arcadeResultCelebration, arcadeResultView, isMiniArcadeGameId, readArcadeBest, saveArcadeBest } from '@tubutree/app-core/game-mini/arcade';
-import { createArcadeSynth, readSoundOn } from '@tubutree/app-core/game-mini/arcade-sfx';
+import { createArcadeSynth } from '@tubutree/app-core/game-mini/arcade-sfx';
 import { gameCopy } from '@tubutree/app-core/game-mini/copy';
 import { MINI_RECYCLE_PATH, miniResultSummary, sourceHost, type PlayableMiniGame } from '@tubutree/app-core/game-mini/format';
 import { kitchenReviewRows } from '@tubutree/app-core/game-mini/kitchen';
@@ -15,6 +15,7 @@ import { usePublicConfig } from '../../../hooks/use-public-config';
 import { useSmartNavigate } from '../../../lib/smart-nav';
 import { arcadeStorage } from './arcade-platform';
 import { formatNumber } from '../../../utils/format';
+import { sfx } from '../../../utils/sfx';
 
 // Sản phẩm của ván và "Thêm vào giỏ" là một chunk lười riêng; Đúng Thùng không có sản phẩm nên không tải nó. Tải chunk lỗi (mạng chập chờn)
 // thì chỉ khối này biến mất, điểm và "Vì sao" của ván vẫn còn.
@@ -94,12 +95,10 @@ export default function MiniResult({
     if (arcade && isMiniArcadeGameId(game)) saveArcadeBest(arcadeStorage(), game, arcade.score);
   }, [arcade?.score, game]);
   const newBest = arcade !== null && previousBest > 0 && arcade.score > previousBest;
-  // Lấp lánh và hồi chuông (chuông Noel khi bật mùa) theo `arcadeResultCelebration`, tiếng theo nút âm thanh của bàn chơi. Bộ phát tạo ở đây
-  // (không qua useArcadeSound) để chunk kết quả không kéo theo chunk hook của bàn chơi.
+  // Lấp lánh và hồi chuông (chuông Noel khi bật mùa) theo `arcadeResultCelebration`, tiếng theo công tắc âm thanh chung của Vườn Xanh (`sfx`).
+  // Bộ phát tạo ở đây (không qua useArcadeSound) để chunk kết quả không kéo theo chunk hook của bàn chơi.
   const party = arcadeResultCelebration(r.review);
-  const [synth] = useState(() =>
-    createArcadeSynth(() => readSoundOn(arcadeStorage(), typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches === true)),
-  );
+  const [synth] = useState(() => createArcadeSynth(() => !sfx.isMuted()));
   useEffect(() => () => synth.close(), [synth]);
   // Một hồi cho một màn kết quả: cấu hình mùa về muộn (đổi `jingle`) không kêu lại lần hai.
   const played = useRef(false);

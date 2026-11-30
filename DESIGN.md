@@ -201,11 +201,10 @@ Logic ở `packages/app-core/src/arcade/`: engine thuần không DOM (`dew-catch
 
 Màn Hạng thành viên mở bằng thẻ hạng có huy chương, rồi `PointsBoostStrip`, tiến độ lên hạng một dòng (`tierNextLine`). Thẻ quà ở Đổi điểm là một dòng gọn (biểu tượng, tên, viên giá điểm, tối đa một viên ngắn, nút Đổi); câu dài nằm trong sheet chi tiết mở khi chạm tên. CSS: Mini `css/member-polish.css` và `css/waste-steps.css`, web `components/loyalty/member-polish.css` và `components/recycle/waste-steps.css` (từng cặp giữ giống hệt).
 
-### Game mini: lưới "Chơi hôm nay" và game thao tác (tubu-w48-01b)
+### Game mini: game thao tác (tubu-w48-01b)
 
 | Cần | Dùng |
 |---|---|
-| lưới 2 cột ở Vườn Xanh, mỗi game một thẻ: ô hình 44px trên nền tông riêng (`data-tone`), nhãn "Mới", tên, mô tả hai dòng, lượt thưởng còn lại; chạm thẻ mở màn chơi | `PlayTodayCard` (`today`; dữ liệu, tông và thứ tự ở `miniGameCards`, `packages/app-core/src/game-mini/cards.ts`). Mini nạp lười hình vector của hai game thao tác (`ArcadeCardArt`) để chunk Vườn Xanh không kéo chunk bàn chơi vào bản đồ preload của entry |
 | Ghép Mầm Xanh: bàn 4×4 vuốt hoặc phím mũi tên, 8 bậc cây từ Hạt giống tới Rừng Tubu | `MiniEcoMerge` (props bàn chơi chung `MiniBoardProps`), route `/game/play/eco_merge`, web `/vuon-xanh/choi/eco_merge` |
 | Băng Chuyền Xanh: 30 giây phân loại vào 3 thùng Tái chế / Hữu cơ / Refill bằng vuốt trái/xuống/phải, chạm thùng hoặc phím | `MiniGreenConveyor` (cùng props), route `/game/play/green_conveyor`, web `/vuon-xanh/choi/green_conveyor` |
 | nút bật/tắt âm thanh 44×44 nhớ trên máy; hình vector của game thao tác | `SoundToggle`, `ArcadeArt` (`mini-arcade-ui.tsx`); hook vuốt, phím, âm thanh ở `mini-arcade-hooks.ts` |

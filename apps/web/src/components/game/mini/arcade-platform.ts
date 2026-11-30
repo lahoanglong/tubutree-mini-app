@@ -1,6 +1,6 @@
 import { ARCADE_HAPTIC_MS, type ArcadeHaptic } from '@tubutree/app-core/game-mini/arcade';
 
-/** Kho lưu kỷ lục và lựa chọn âm thanh của game thao tác trên web; trình duyệt chặn kho thì null (vẫn chơi được, không nhớ). */
+/** Kho lưu kỷ lục của game thao tác trên web; trình duyệt chặn kho thì null (vẫn chơi được, không nhớ). */
 export function arcadeStorage(): Storage | null {
   try {
     return window.localStorage;
