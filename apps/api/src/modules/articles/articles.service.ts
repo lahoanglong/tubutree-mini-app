@@ -80,7 +80,9 @@ const toListItem = (a: ListRow): ArticleListItem => ({
   topic: a.topic && a.topic.isActive ? { slug: a.topic.slug, name: a.topic.name } : null,
 });
 
-const isP2002 = (e: unknown) => typeof e === 'object' && e !== null && (e as { code?: string }).code === 'P2002';
+const prismaCode = (e: unknown): string | undefined => (typeof e === 'object' && e !== null ? (e as { code?: string }).code : undefined);
+const isP2002 = (e: unknown) => prismaCode(e) === 'P2002';
+const isP2025 = (e: unknown) => prismaCode(e) === 'P2025';
 
 const FIELD_LABEL: Record<ArticleClaimProblem['field'], string> = {
   title: 'Tiêu đề',
@@ -88,14 +90,30 @@ const FIELD_LABEL: Record<ArticleClaimProblem['field'], string> = {
   body: 'Nội dung',
   coverAlt: 'Chữ thay thế ảnh',
   faq: 'Câu hỏi thường gặp',
+  byline: 'Tên người viết',
+  expert: 'Chuyên gia',
 };
 
-/** Lời báo cho admin: từng câu bị chặn kèm ô chứa nó. */
-export function claimProblemsMessage(problems: readonly ArticleClaimProblem[]): string {
+/** Lời báo cho admin: từng câu bị chặn kèm ô chứa nó. `action` là việc đang làm ("đăng", "gửi duyệt") để lời báo nói đúng nút vừa bấm. */
+export function claimProblemsMessage(problems: readonly ArticleClaimProblem[], action: 'đăng' | 'gửi duyệt' = 'đăng'): string {
   const lines = problems.slice(0, 8).map((p) => `${FIELD_LABEL[p.field]}: "${p.sentence}"`);
   const more = problems.length > 8 ? ` (và ${problems.length - 8} câu khác)` : '';
-  return `Chưa đăng được: có câu hứa chữa bệnh, diệt khuẩn hoặc so sánh tuyệt đối ("chữa", "điều trị", "tốt nhất", "cam kết"...). Sửa các câu sau rồi đăng lại: ${lines.join('; ')}${more}.`;
+  const again = action === 'đăng' ? 'đăng lại' : 'gửi lại';
+  return `Chưa ${action} được: có câu hứa chữa bệnh, diệt khuẩn hoặc so sánh tuyệt đối ("chữa", "điều trị", "tốt nhất", "cam kết"...). Sửa các câu sau rồi ${again}: ${lines.join('; ')}${more}.`;
 }
+
+export const ARTICLE_STALE_MESSAGE = 'Bài vừa được người khác sửa. Tải lại để xem bản mới rồi duyệt lại.';
+
+/** Máy khách gửi `expectedUpdatedAt` thì chỉ ghi khi bài chưa ai đổi từ lúc đó: ném 409 nếu đã đổi, 400 nếu ngày giờ sai khuôn. Không gửi thì bỏ qua (máy khách cũ). */
+function assertFreshVersion(cur: { updatedAt: Date }, expected: string | undefined): void {
+  if (expected === undefined) return;
+  const t = new Date(expected).getTime();
+  if (Number.isNaN(t)) throw new BadRequestException('expectedUpdatedAt phải là ngày giờ hợp lệ (ISO 8601).');
+  if (cur.updatedAt.getTime() !== t) throw new ConflictException(ARTICLE_STALE_MESSAGE);
+}
+
+/** Điều kiện ghi: có kiểm phiên bản thì khoá thêm `updatedAt` đã đọc, để người khác chen vào giữa lúc đọc và lúc ghi cũng thành 409 (Prisma P2025) thay vì bị đè. */
+const writeWhere = (id: string, cur: { updatedAt: Date }, expected: string | undefined) => (expected === undefined ? { id } : { id, updatedAt: cur.updatedAt });
 
 /** Slug hợp lệ hoặc lỗi 400 có lời. */
 export function assertArticleSlug(slug: string): string {
@@ -119,6 +137,21 @@ export function normalizeProductIds(ids: readonly string[] | undefined): string[
 }
 
 const lowerTrim = (s: string): string => s.trim().toLowerCase();
+
+/** Mọi ô chữ của bài mà bộ lọc quét, theo dạng `articleClaimReport` nhận. `faq` và `sources` là cột Json: đọc qua `readFaq`/`readSources`. */
+function claimInput(a: { title: string; description: string; bodyHtml: string; coverAlt: string | null; faq: unknown; sources: unknown; bylineName: string; expertName: string | null; expertTitle: string | null }): ArticleClaimInput {
+  return {
+    title: a.title,
+    description: a.description,
+    bodyHtml: a.bodyHtml,
+    coverAlt: a.coverAlt,
+    faq: readFaq(a.faq),
+    sources: readSources(a.sources),
+    bylineName: a.bylineName,
+    expertName: a.expertName,
+    expertTitle: a.expertTitle,
+  };
+}
 
 /** FAQ 0–8 cặp: cắt khoảng trắng, bỏ cặp thiếu câu hỏi hoặc câu trả lời; quá dài là lỗi 400 (không lặng lẽ cắt chữ của người soạn). */
 export function normalizeFaq(faq: readonly ArticleFaqItem[] | undefined): ArticleFaqItem[] {
@@ -298,6 +331,7 @@ export class ArticlesService {
     if (!cur) throw new NotFoundException('Không tìm thấy bài viết');
     // Đăng là việc của ADMIN: nhân viên sửa bài đang hiện cho khách sẽ là đăng nội dung mới không qua duyệt.
     if (cur.status === 'PUBLISHED' && role !== 'ADMIN') throw new ForbiddenException('Bài đã đăng chỉ ADMIN sửa được. Nhờ ADMIN gỡ về nháp nếu cần sửa.');
+    assertFreshVersion(cur, dto.expectedUpdatedAt);
     const next = {
       slug: dto.slug !== undefined ? assertArticleSlug(dto.slug) : cur.slug,
       title: dto.title ?? cur.title,
@@ -314,7 +348,7 @@ export class ArticlesService {
       expertName: dto.expertName !== undefined ? dto.expertName?.trim() || null : cur.expertName,
       expertTitle: dto.expertTitle !== undefined ? dto.expertTitle?.trim() || null : cur.expertTitle,
     };
-    if (cur.status === 'PUBLISHED') this.assertStillPublishable(next, cur.warnAck);
+    const warnAck = cur.status === 'PUBLISHED' ? this.assertStillPublishable(next, [...cur.warnAck, ...(dto.warnAck ?? [])]) : undefined;
     const contentChanged =
       next.title !== cur.title ||
       next.description !== cur.description ||
@@ -328,34 +362,50 @@ export class ArticlesService {
       next.expertTitle !== cur.expertTitle ||
       JSON.stringify(next.faq) !== JSON.stringify(readFaq(cur.faq)) ||
       JSON.stringify(next.sources) !== JSON.stringify(readSources(cur.sources));
+    // Nhân viên sửa bài đang chờ duyệt thì bài thành nháp: ADMIN không được đăng bản sửa mà mình chưa đọc.
+    const backToDraft = cur.status === 'IN_REVIEW' && role !== 'ADMIN';
     try {
       const a = await this.prisma.article.update({
-        where: { id },
-        data: { ...next, ...(contentChanged ? { contentUpdatedAt: new Date() } : {}), updatedById: adminId },
+        where: writeWhere(id, cur, dto.expectedUpdatedAt),
+        data: {
+          ...next,
+          ...(warnAck ? { warnAck } : {}),
+          ...(backToDraft ? { status: 'DRAFT' as const } : {}),
+          ...(contentChanged ? { contentUpdatedAt: new Date() } : {}),
+          updatedById: adminId,
+        },
       });
       return this.withProductNames(a);
     } catch (e) {
+      if (isP2025(e) && dto.expectedUpdatedAt !== undefined) throw new ConflictException(ARTICLE_STALE_MESSAGE);
       throw isP2002(e) ? new ConflictException('Slug này đã có bài khác dùng.') : e;
     }
   }
 
-  /** Nháp sang "chờ duyệt". Người soạn (STAFF MARKETING hay ADMIN) gọi được; chỉ ADMIN mới đăng. */
+  /**
+   * Nháp sang "chờ duyệt". Người soạn (STAFF MARKETING hay ADMIN) gọi được; chỉ ADMIN mới đăng. Bài còn câu mức CHẶN thì không gửi: ADMIN không phải
+   * là người đọc lại lời hứa chữa bệnh hộ người soạn. Chữ CẢNH BÁO không cản (ADMIN xác nhận từng từ lúc đăng).
+   */
   async submit(id: string, userId: string) {
     const cur = await this.prisma.article.findUnique({ where: { id } });
     if (!cur) throw new NotFoundException('Không tìm thấy bài viết');
     if (cur.status !== 'DRAFT') throw new BadRequestException('Chỉ bài nháp mới gửi duyệt được.');
     if (cur.bodyHtml.trim() === '') throw new BadRequestException('Bài chưa có nội dung nên chưa gửi duyệt được.');
+    const { block } = articleClaimReport(claimInput(cur));
+    if (block.length > 0) throw new BadRequestException(claimProblemsMessage(block, 'gửi duyệt'));
     const a = await this.prisma.article.update({ where: { id }, data: { status: 'IN_REVIEW', updatedById: userId } });
     return this.withProductNames(a);
   }
 
   /**
    * Đăng bài (hoặc đăng lại để xác nhận thêm chữ cảnh báo): đủ ô bắt buộc, không còn chữ CHẶN, mọi chữ CẢNH BÁO nằm trong `warnAck`.
-   * Người bấm là người duyệt. `contentUpdatedAt` không đổi: đăng không phải là sửa nội dung.
+   * Người bấm là người duyệt. `contentUpdatedAt` không đổi: đăng không phải là sửa nội dung. Gửi `expectedUpdatedAt` thì chỉ đăng đúng bản người duyệt đã đọc:
+   * bài đã bị sửa từ lúc đó là 409, kiểm trước mọi lỗi khác vì lời báo thiếu ô của bản cũ không còn đúng.
    */
-  async publish(id: string, adminId: string, warnAck: readonly string[] = []) {
+  async publish(id: string, adminId: string, warnAck: readonly string[] = [], expectedUpdatedAt?: string) {
     const cur = await this.prisma.article.findUnique({ where: { id } });
     if (!cur) throw new NotFoundException('Không tìm thấy bài viết');
+    assertFreshVersion(cur, expectedUpdatedAt);
     const missing: string[] = [];
     if (!cur.coverImage) missing.push('ảnh bìa');
     if (cur.description.trim() === '') missing.push('mô tả');
@@ -364,27 +414,32 @@ export class ArticlesService {
     if (cur.bodyHtml.trim() === '') missing.push('nội dung');
     if (missing.length > 0) throw new BadRequestException(`Chưa đăng được, còn thiếu: ${missing.join(', ')}.`);
 
-    const report = articleClaimReport({ title: cur.title, description: cur.description, bodyHtml: cur.bodyHtml, coverAlt: cur.coverAlt, faq: readFaq(cur.faq) });
+    const report = articleClaimReport(claimInput(cur));
     if (report.block.length > 0) throw new BadRequestException(claimProblemsMessage(report.block));
     const acked = new Set(warnAck.map(lowerTrim));
     const unacked = report.warn.filter((w) => !acked.has(w));
     if (unacked.length > 0) throw new BadRequestException(`Còn chữ cần xác nhận: ${unacked.join(', ')}`);
 
     const now = new Date();
-    const a = await this.prisma.article.update({
-      where: { id },
-      data: {
-        status: 'PUBLISHED',
-        publishedAt: cur.publishedAt ?? now,
-        // Nháp soạn từ hôm trước rồi mới đăng: ngày sửa không được trước ngày đăng (dateModified, lastmod sitemap).
-        ...(cur.publishedAt ? {} : { contentUpdatedAt: now }),
-        reviewedById: adminId,
-        reviewedAt: now,
-        warnAck: report.warn,
-        updatedById: adminId,
-      },
-    });
-    return this.withProductNames(a);
+    try {
+      const a = await this.prisma.article.update({
+        where: writeWhere(id, cur, expectedUpdatedAt),
+        data: {
+          status: 'PUBLISHED',
+          publishedAt: cur.publishedAt ?? now,
+          // Nháp soạn từ hôm trước rồi mới đăng: ngày sửa không được trước ngày đăng (dateModified, lastmod sitemap).
+          ...(cur.publishedAt ? {} : { contentUpdatedAt: now }),
+          reviewedById: adminId,
+          reviewedAt: now,
+          warnAck: report.warn,
+          updatedById: adminId,
+        },
+      });
+      return this.withProductNames(a);
+    } catch (e) {
+      if (isP2025(e) && expectedUpdatedAt !== undefined) throw new ConflictException(ARTICLE_STALE_MESSAGE);
+      throw e;
+    }
   }
 
   /** Gỡ về nháp (bài đang đăng) hoặc trả về nháp (bài chờ duyệt). Giữ ngày đăng đầu và người duyệt cũ để đăng lại không mất lịch sử. */
@@ -402,18 +457,20 @@ export class ArticlesService {
   }
 
   /**
-   * Bài đang đăng mà sửa thì chạy lại bộ lọc như lúc đăng: chữ CHẶN bị từ chối, chữ CẢNH BÁO mới (chưa có trong `warnAck` đã lưu) bắt đăng lại
-   * để người duyệt xác nhận. Không bắt đủ ô như lúc đăng lần đầu: bài chuyển từ WordPress chưa có chủ đề vẫn sửa chính tả được.
+   * Bài đang đăng mà sửa thì chạy lại bộ lọc như lúc đăng: chữ CHẶN bị từ chối; chữ CẢNH BÁO phải nằm trong `acked` (`warnAck` đã lưu hợp với `warnAck` ADMIN gửi kèm lần sửa này),
+   * nếu không thì 400 nêu từ còn thiếu để ADMIN tích xác nhận rồi lưu lại. Không bắt đủ ô như lúc đăng lần đầu: bài chuyển từ WordPress chưa có chủ đề vẫn sửa chính tả được.
+   * Trả danh sách chữ cảnh báo hiện có của bản sửa: đó là `warnAck` mới (từ không còn trong bài thì rơi khỏi danh sách).
    */
-  private assertStillPublishable(
-    next: { title: string; description: string; bodyHtml: string; coverAlt: string | null; faq: ArticleFaqItem[] },
-    ackStored: readonly string[],
-  ) {
+  private assertStillPublishable(next: Parameters<typeof claimInput>[0], acked: readonly string[]): string[] {
     if (next.bodyHtml.trim() === '') throw new BadRequestException('Bài đang đăng không được để trống nội dung.');
-    const report = articleClaimReport(next);
+    const report = articleClaimReport(claimInput(next));
     if (report.block.length > 0) throw new BadRequestException(claimProblemsMessage(report.block));
-    const acked = new Set(ackStored.map(lowerTrim));
-    if (report.warn.some((w) => !acked.has(w))) throw new BadRequestException('Bài đang đăng có chữ mới cần xác nhận, hãy bấm Đăng lại');
+    const ok = new Set(acked.map(lowerTrim));
+    const unacked = report.warn.filter((w) => !ok.has(w));
+    if (unacked.length > 0) {
+      throw new BadRequestException(`Bài đang đăng còn chữ cảnh báo chưa xác nhận: ${unacked.join(', ')}. Tích xác nhận từng từ rồi bấm Lưu thay đổi.`);
+    }
+    return report.warn;
   }
 
   /** Chủ đề phải có thật (kể cả chủ đề đã tắt: bài vẫn gắn được, trang khách tự bỏ chủ đề tắt). */

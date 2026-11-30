@@ -1,15 +1,46 @@
 import { articlePlainText, parseArticleHtml } from './article-html';
-import { MEDICAL_CLAIMS, NATURAL_CLAIMS, PROOF_CLAIMS, hasStandaloneTri, normalizeCopyText, splitSentences } from './copy-claims-guard';
+import { MEDICAL_CLAIMS, NATURAL_CLAIMS, PROOF_CLAIMS, hasStandaloneTri, normalizePlainCopyText, splitSentences } from './copy-claims-guard';
 
 /**
  * Bộ lọc chữ cho bài viết (cẩm nang), hai mức khác với chữ sản phẩm ở `copy-claims-guard.ts`:
  * - CHẶN: lời hứa chữa bệnh, diệt khuẩn, so sánh hơn tuyệt đối. Bài có câu này không đăng được.
  * - CẢNH BÁO: chữ nhạy cảm (y tế, chứng nhận, con số, "tự nhiên") mà bài sức khoẻ vẫn cần nhắc đến. Đăng được khi người duyệt xác nhận từng từ.
  *
+ * Chữ của bài là chữ thuần, không phải HTML (thân bài đã được tách thẻ thật trước khi quét): `<chữa ho>` khách thấy trên trang thì bộ lọc cũng phải thấy,
+ * nên ở đây không gỡ thẻ như chữ sản phẩm (`normalizePlainCopyText`).
+ *
  * Gói này vào bundle Mini (WebView cũ): không dùng lookbehind trong regex.
  */
 export const ARTICLE_BLOCK_CLAIMS =
   /chữa|điều trị|trị (?:bệnh|mụn|nám|ho|cảm|viêm|sẹo)|khỏi hẳn|kháng khuẩn|diệt khuẩn|sát khuẩn|khử khuẩn|tiệt trùng|trị liệu|giảm đau|hạ sốt|thải độc|detox|tốt nhất|số 1|số một|hàng đầu|tuyệt đối|cam kết|gấp \d+ lần/i;
+
+/**
+ * Bản không dấu của các cụm CHẶN, chỉ gồm cụm từ hai chữ trở lên và chỉ những cụm mà bản không dấu không trùng chữ thường gặp: "chua" đứng riêng là "sữa chua",
+ * "canh chua", "chưa"; "gap 2 lan" là "gặp 2 lần"; "so 1"/"so mot" là "so 1 với 2", "so một"; "giam dau" là "giảm dầu mỡ". Nên "chữa", "gấp N lần", "số 1", "số một", "giảm đau"
+ * không có bản không dấu (riêng "chua benh/chua tri" chỉ bắt khi gõ hoàn toàn không dấu, xem `ASCII_CHUA_CLAIMS`). Chạy trên chữ đã bỏ dấu của từng câu
+ * (xem `stripAccents`), nên cũng bắt chữ gõ thiếu dấu một phần ("điều tri").
+ */
+const UNACCENTED_BLOCK_CLAIMS =
+  /\b(?:dieu tri|tri (?:benh|mun|nam|ho|cam|viem|seo)|khoi han|khang khuan|diet khuan|sat khuan|khu khuan|tiet trung|tri lieu|ha sot|thai doc|tot nhat|hang dau|tuyet doi|cam ket)\b/i;
+
+/** "chữa bệnh/chữa trị" gõ thiếu dấu hoàn toàn. Chạy trên chữ GỐC chứ không phải chữ đã bỏ dấu: bỏ dấu thì "chưa bệnh nặng" cũng thành "chua benh". */
+const ASCII_CHUA_CLAIMS = /\bchua (?:benh|tri)\b/i;
+
+/** Dấu nối, gạch dưới, gạch chéo, chấm GIỮA hai chữ cái ("kháng-khuẩn", "kháng/khuẩn") đọc như dấu cách. Không lookbehind: chữ cái trước được giữ lại bằng `$1`. */
+const JOINER_BETWEEN_LETTERS = /(\p{L})[-\u2010-\u2015_/.](?=\p{L})/gu;
+
+const stripAccents = (s: string): string =>
+  s
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/đ/g, 'd')
+    .replace(/Đ/g, 'D');
+
+/** Dạng để so khớp của một câu: dấu nối giữa hai chữ cái thành dấu cách. Câu báo cho admin vẫn là câu gốc người soạn gõ. */
+const matchForm = (sentence: string): string => sentence.replace(JOINER_BETWEEN_LETTERS, '$1 ');
+
+const isBlocked = (matchText: string): boolean =>
+  ARTICLE_BLOCK_CLAIMS.test(matchText) || hasStandaloneTri(matchText) || ASCII_CHUA_CLAIMS.test(matchText) || UNACCENTED_BLOCK_CLAIMS.test(stripAccents(matchText));
 
 export interface ArticleClaimFaq {
   q: string;
@@ -56,28 +87,37 @@ function warnWords(sentence: string): string[] {
   return hits.map((h) => h.word);
 }
 
-/** Phân loại từng câu của `text` (đã chuẩn hoá như chữ sản phẩm, cùng cách tách câu): câu dính `ARTICLE_BLOCK_CLAIMS` hay chữ "trị" đứng riêng thì CHẶN; các câu còn lại lấy từ cảnh báo. */
-export function articleClaimLevels(text: string): ArticleClaimLevels {
+/** `both`: chặn câu dính chữ CHẶN, các câu còn lại lấy chữ cảnh báo. `block`: chỉ tìm câu chặn (ô mà chữ y tế thông thường như "bác sĩ" là bình thường). `warn`: chỉ lấy chữ cảnh báo, kể cả từ câu có chữ CHẶN (ô nguồn tham khảo). */
+export type ArticleClaimScan = 'both' | 'block' | 'warn';
+
+function scan(text: string, mode: ArticleClaimScan): ArticleClaimLevels {
   const block: string[] = [];
   const warn: string[] = [];
-  for (const raw of splitSentences(normalizeCopyText(text))) {
+  for (const raw of splitSentences(normalizePlainCopyText(text))) {
     const s = raw.trim();
     if (s === '') continue;
-    if (ARTICLE_BLOCK_CLAIMS.test(s) || hasStandaloneTri(s)) {
+    const m = matchForm(s);
+    if (mode !== 'warn' && isBlocked(m)) {
       block.push(cutSentence(s));
       continue;
     }
-    for (const w of warnWords(s)) if (!warn.includes(w)) warn.push(w);
+    if (mode === 'block') continue;
+    for (const w of warnWords(m)) if (!warn.includes(w)) warn.push(w);
   }
   return { block, warn };
 }
 
-/** Chạy `articleClaimLevels` trên từng trường chữ (tiêu đề, mô tả, thân bài, FAQ...), câu chặn mang theo tên trường, từ cảnh báo gộp không trùng theo thứ tự gặp. */
-export function articleClaimTexts<F extends string>(fields: readonly { field: F; text: string }[]): ArticleClaimTextsResult<F> {
+/** Phân loại từng câu của `text` (chữ thuần, chuẩn hoá như chữ sản phẩm nhưng không gỡ thẻ; cùng cách tách câu): câu dính `ARTICLE_BLOCK_CLAIMS`, chữ "trị" đứng riêng hay cụm CHẶN không dấu thì CHẶN; các câu còn lại lấy từ cảnh báo. */
+export function articleClaimLevels(text: string): ArticleClaimLevels {
+  return scan(text, 'both');
+}
+
+/** Chạy bộ lọc trên từng trường chữ (tiêu đề, mô tả, thân bài, FAQ...), câu chặn mang theo tên trường, từ cảnh báo gộp không trùng theo thứ tự gặp. `level` mặc định `both`. */
+export function articleClaimTexts<F extends string>(fields: readonly { field: F; text: string; level?: ArticleClaimScan }[]): ArticleClaimTextsResult<F> {
   const block: { field: F; sentence: string }[] = [];
   const warn: string[] = [];
-  for (const { field, text } of fields) {
-    const r = articleClaimLevels(text);
+  for (const { field, text, level } of fields) {
+    const r = scan(text, level ?? 'both');
     for (const sentence of r.block) block.push({ field, sentence: cutSentence(sentence) });
     for (const w of r.warn) if (!warn.includes(w)) warn.push(w);
   }
@@ -85,7 +125,7 @@ export function articleClaimTexts<F extends string>(fields: readonly { field: F;
 }
 
 export interface ArticleClaimProblem {
-  field: 'title' | 'description' | 'body' | 'coverAlt' | 'faq';
+  field: 'title' | 'description' | 'body' | 'coverAlt' | 'faq' | 'byline' | 'expert';
   /** Câu bị chặn (cắt 120 ký tự) để admin biết sửa chỗ nào. */
   sentence: string;
 }
@@ -96,22 +136,35 @@ export interface ArticleClaimInput {
   bodyHtml: string;
   coverAlt?: string | null;
   faq?: readonly ArticleClaimFaq[];
+  bylineName?: string | null;
+  expertName?: string | null;
+  expertTitle?: string | null;
+  /** Chỉ nhãn nguồn được quét (link không phải chữ khách đọc). */
+  sources?: readonly { label: string }[];
 }
 
 /**
- * Báo cáo chữ của một bài: quét tiêu đề, mô tả, chữ khách đọc được trong thân bài (kể cả chú thích và chữ thay thế của ảnh), chữ thay thế ảnh bìa và
- * từng câu hỏi lẫn câu trả lời của FAQ. Dòng lưu ý cuối bài và nguồn tham khảo không nằm trong đầu vào nên không bị quét.
+ * Báo cáo chữ của một bài: quét tiêu đề, mô tả, chữ khách đọc được trong thân bài (kể cả chú thích và chữ thay thế của ảnh), chữ thay thế ảnh bìa,
+ * từng câu hỏi lẫn câu trả lời của FAQ; tên người viết, tên và chức danh chuyên gia ở mức CHẶN (chức danh như "bác sĩ dinh dưỡng" là bình thường, chỉ lời hứa mới cấm);
+ * nhãn nguồn tham khảo ở mức CẢNH BÁO (tên văn bản nguồn có thể có chữ y tế thật, người duyệt xác nhận). Dòng lưu ý cuối bài và link nguồn không nằm trong đầu vào nên không bị quét.
  * `block` rỗng mới đăng được; mỗi từ trong `warn` phải được người duyệt xác nhận (`warnAck`).
  */
 export function articleClaimReport(a: ArticleClaimInput): { block: ArticleClaimProblem[]; warn: string[] } {
-  const fields: { field: ArticleClaimProblem['field']; text: string }[] = [
+  const fields: { field: ArticleClaimProblem['field']; text: string; level?: ArticleClaimScan }[] = [
     { field: 'title', text: a.title },
     { field: 'description', text: a.description },
     { field: 'body', text: articlePlainText(parseArticleHtml(a.bodyHtml)) },
     { field: 'coverAlt', text: a.coverAlt ?? '' },
   ];
   for (const f of a.faq ?? []) fields.push({ field: 'faq', text: f.q }, { field: 'faq', text: f.a });
-  return articleClaimTexts(fields);
+  fields.push(
+    { field: 'byline', text: a.bylineName ?? '', level: 'block' },
+    { field: 'expert', text: a.expertName ?? '', level: 'block' },
+    { field: 'expert', text: a.expertTitle ?? '', level: 'block' },
+  );
+  const { block, warn } = articleClaimTexts(fields);
+  for (const s of a.sources ?? []) for (const w of scan(s.label, 'warn').warn) if (!warn.includes(w)) warn.push(w);
+  return { block, warn };
 }
 
 /** Chỉ mức CHẶN của `articleClaimReport`: rỗng nghĩa là không có câu nào cấm đăng. Chữ CẢNH BÁO không nằm ở đây. */

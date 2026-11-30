@@ -110,6 +110,15 @@ export interface ArticleTopicInput {
   isActive: boolean;
 }
 
+/** Thêm vào thân PATCH một bài: `warnAck` chỉ ADMIN sửa bài đang đăng gửi (máy chủ bỏ qua với bài chưa đăng); `expectedUpdatedAt` là phiên bản máy khách đã tải, khác bản đang lưu thì 409. */
+export interface ArticleSaveExtras {
+  warnAck?: string[];
+  expectedUpdatedAt?: string;
+}
+
+/** Chủ đề kèm các từ cảnh báo ADMIN đã tích (không lưu vào DB, chỉ để máy chủ cho qua bộ lọc chữ). */
+export type ArticleTopicSave = ArticleTopicInput & { warnAck: string[] };
+
 export const ARTICLES_KEY = ['admin', 'articles'] as const;
 export const TOPICS_KEY = ['admin', 'article-topics'] as const;
 
@@ -121,12 +130,14 @@ const AI_DRAFT_TIMEOUT_MS = 60_000;
 export const listAdminArticles = () => apiFetch<AdminArticleRow[]>(BASE);
 export const getAdminArticle = (id: string) => apiFetch<AdminArticle>(`${BASE}/${encodeURIComponent(id)}`);
 export const createArticle = (body: ArticleInput) => apiFetch<AdminArticle>(BASE, { method: 'POST', body });
-export const updateArticle = (id: string, body: ArticleInput) => apiFetch<AdminArticle>(`${BASE}/${encodeURIComponent(id)}`, { method: 'PATCH', body });
+export const updateArticle = (id: string, body: ArticleInput, extras: ArticleSaveExtras = {}) =>
+  apiFetch<AdminArticle>(`${BASE}/${encodeURIComponent(id)}`, { method: 'PATCH', body: { ...body, ...extras } });
 export const submitArticle = (id: string) => apiFetch<AdminArticle>(`${BASE}/${encodeURIComponent(id)}/submit`, { method: 'POST' });
-export const publishArticle = (id: string, warnAck: string[] = []) => apiFetch<AdminArticle>(`${BASE}/${encodeURIComponent(id)}/publish`, { method: 'POST', body: { warnAck } });
+export const publishArticle = (id: string, warnAck: string[] = [], expectedUpdatedAt?: string) =>
+  apiFetch<AdminArticle>(`${BASE}/${encodeURIComponent(id)}/publish`, { method: 'POST', body: { warnAck, ...(expectedUpdatedAt ? { expectedUpdatedAt } : {}) } });
 export const unpublishArticle = (id: string) => apiFetch<AdminArticle>(`${BASE}/${encodeURIComponent(id)}/unpublish`, { method: 'POST' });
 export const aiDraftArticle = (body: ArticleAiDraftInput) => apiFetch<ArticleAiDraft>(`${BASE}/ai-draft`, { method: 'POST', body, timeoutMs: AI_DRAFT_TIMEOUT_MS });
 
 export const listAdminTopics = () => apiFetch<AdminArticleTopic[]>(TOPICS);
-export const createTopic = (body: ArticleTopicInput) => apiFetch<AdminArticleTopic>(TOPICS, { method: 'POST', body });
-export const updateTopic = (id: string, body: ArticleTopicInput) => apiFetch<AdminArticleTopic>(`${TOPICS}/${encodeURIComponent(id)}`, { method: 'PATCH', body });
+export const createTopic = (body: ArticleTopicSave) => apiFetch<AdminArticleTopic>(TOPICS, { method: 'POST', body });
+export const updateTopic = (id: string, body: ArticleTopicSave) => apiFetch<AdminArticleTopic>(`${TOPICS}/${encodeURIComponent(id)}`, { method: 'PATCH', body });

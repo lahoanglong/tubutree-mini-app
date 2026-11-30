@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
@@ -19,6 +19,7 @@ import { fetchProductsBySlugs } from '@tubutree/app-core/api/catalog';
 import { productTokenSlugs } from '@tubutree/app-core/content/article-product-tokens';
 import { hideBrokenImage } from '@tubutree/app-core/image-fallback';
 import { actionErrorText, loadErrorText } from '@/lib/admin-error-text';
+import { ApiError } from '@/lib/client-api';
 import { coreHttp } from '@/lib/core-http';
 import { formatDateTime } from '@/lib/format-date';
 import { articlePath } from '@/lib/articles';
@@ -85,9 +86,12 @@ const STATUS_BADGE: Record<ArticleStatus, { tone: 'success' | 'info' | 'neutral'
 
 const lower = (s: string) => s.trim().toLowerCase();
 
+/** Lời 409 "bài vừa được người khác sửa" của máy chủ (`ARTICLE_STALE_MESSAGE`); 409 trùng slug là chuyện khác nên so thêm lời. */
+const isStaleConflict = (e: unknown): boolean => e instanceof ApiError && e.status === 409 && e.message.includes('người khác sửa');
+
 /**
- * Trang "Cẩm nang": hai bảng, "Bài viết" và "Chủ đề". Nhân viên nhóm MARKETING soạn, lưu nháp và gửi duyệt; chỉ quản trị viên đăng và gỡ
- * (API `admin/articles` chặn từng bước, form chỉ ẩn nút cho khỏi bấm nhầm). Khi đăng, máy chủ chạy bộ chặn tuyên bố (cùng chuẩn chữ mô tả sản phẩm).
+ * Trang "Cẩm nang": hai bảng, "Bài viết" và "Chủ đề". Nhân viên nhóm MARKETING soạn, lưu nháp và gửi duyệt; chỉ quản trị viên đăng, gỡ, sửa bài đang đăng
+ * và thêm/sửa chủ đề (API chặn từng bước, form chỉ ẩn nút cho khỏi bấm nhầm). Máy chủ chạy bộ chặn tuyên bố 2 mức khi gửi duyệt, đăng và sửa bài đang đăng.
  */
 export function ArticlesCard({ role }: { role: Role }) {
   const [tab, setTab] = useState<'articles' | 'topics'>('articles');
@@ -112,7 +116,7 @@ export function ArticlesCard({ role }: { role: Role }) {
       </div>
 
       {tab === 'topics' ? (
-        <ArticleTopicsCard />
+        <ArticleTopicsCard role={role} />
       ) : (
         <section aria-label="Danh sách bài" className="rounded-card border border-stone-200 bg-stone-0 p-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
@@ -188,20 +192,28 @@ function ArticleEditor({ id, role, onClose, onCreated }: { id: string | null; ro
   const [preview, setPreview] = useState(false);
   const [msg, setMsg] = useState<AdminMsg | null>(null);
   const shown = useToastedMessage(msg);
+  // `updatedAt` bản mà form đang dựa vào: đặt lúc nạp bài và sau mỗi lần máy chủ trả bài về. Gửi kèm khi lưu và đăng để bài bị sửa ở nơi khác thì máy chủ báo 409.
+  const [version, setVersion] = useState<string | null>(null);
+  const [stale, setStale] = useState(false);
   const loaded = current.data;
   const status: ArticleStatus = loaded?.status ?? 'DRAFT';
   const isAdmin = role === 'ADMIN';
 
-  // Nạp bài vào form một lần mỗi id: bản lưu xong được ghi vào cache cùng khoá, không được đè lên chữ admin đang gõ tiếp.
+  // Nạp bài vào form một lần mỗi id: bản lưu xong được ghi vào cache cùng khoá, không được đè lên chữ admin đang gõ tiếp. "Tải lại bài" (sau 409) nạp lại có chủ ý.
   const [seeded, setSeeded] = useState<string | null>(null);
+  const apply = useCallback((a: AdminArticle) => {
+    setForm(toInput(a));
+    setPicked(a.products.map((p) => ({ id: p.id, label: p.name, slug: p.slug, onSale: p.onSale })));
+    setAck(new Set(a.warnAck.map(lower)));
+    setSlugTouched(true);
+    setSeeded(a.id);
+    setVersion(a.updatedAt);
+    setStale(false);
+  }, []);
   useEffect(() => {
     if (!loaded || seeded === loaded.id) return;
-    setForm(toInput(loaded));
-    setPicked(loaded.products.map((p) => ({ id: p.id, label: p.name, slug: p.slug, onSale: p.onSale })));
-    setAck(new Set(loaded.warnAck.map(lower)));
-    setSlugTouched(true);
-    setSeeded(loaded.id);
-  }, [loaded, seeded]);
+    apply(loaded);
+  }, [loaded, seeded, apply]);
 
   const set = (patch: Partial<ArticleInput>) => setForm((f) => ({ ...f, ...patch }));
   const onTitle = (title: string) => set(slugTouched ? { title } : { title, slug: articleSlugFromTitle(title) });
@@ -214,8 +226,19 @@ function ArticleEditor({ id, role, onClose, onCreated }: { id: string | null; ro
     });
 
   const report = useMemo(
-    () => articleClaimReport({ title: form.title, description: form.description, bodyHtml: form.bodyHtml, coverAlt: form.coverAlt, faq: form.faq }),
-    [form.title, form.description, form.bodyHtml, form.coverAlt, form.faq],
+    () =>
+      articleClaimReport({
+        title: form.title,
+        description: form.description,
+        bodyHtml: form.bodyHtml,
+        coverAlt: form.coverAlt,
+        faq: form.faq,
+        bylineName: form.bylineName,
+        expertName: form.expertName,
+        expertTitle: form.expertTitle,
+        sources: form.sources,
+      }),
+    [form.title, form.description, form.bodyHtml, form.coverAlt, form.faq, form.bylineName, form.expertName, form.expertTitle, form.sources],
   );
   const overlap = useMemo(() => legacyKeywordOverlap(form.focusKeyword ?? ''), [form.focusKeyword]);
 
@@ -234,19 +257,25 @@ function ArticleEditor({ id, role, onClose, onCreated }: { id: string | null; ro
 
   // Lưu nội dung trước, rồi mới đổi trạng thái (máy chủ tách hai việc). Đổi không được thì nội dung vẫn đã lưu và lời báo của máy chủ hiện ra.
   const run = useMutation({
-    mutationFn: async (step: Step): Promise<{ step: Step; article: AdminArticle; failed?: string }> => {
+    mutationFn: async (step: Step): Promise<{ step: Step; article: AdminArticle; failed?: string; staleConflict?: boolean }> => {
       if (step === 'unpublish') return { step, article: await unpublishArticle(id!) };
-      const saved = id ? await updateArticle(id, payload()) : await createArticle(payload());
+      const ackedWords = report.warn.filter((w) => ack.has(lower(w)));
+      // Bài đang đăng: ADMIN xác nhận từ cảnh báo ngay lúc lưu (máy chủ chỉ nhận warnAck ở bài đang đăng).
+      const saved = id
+        ? await updateArticle(id, payload(), { ...(version ? { expectedUpdatedAt: version } : {}), ...(status === 'PUBLISHED' && isAdmin ? { warnAck: ackedWords } : {}) })
+        : await createArticle(payload());
       try {
         if (step === 'submit') return { step, article: await submitArticle(saved.id) };
-        if (step === 'publish') return { step, article: await publishArticle(saved.id, report.warn.filter((w) => ack.has(lower(w)))) };
+        if (step === 'publish') return { step, article: await publishArticle(saved.id, ackedWords, saved.updatedAt) };
       } catch (e) {
-        return { step, article: saved, failed: actionErrorText(e) };
+        return { step, article: saved, failed: actionErrorText(e), staleConflict: isStaleConflict(e) };
       }
       return { step, article: saved };
     },
-    onSuccess: ({ step, article: a, failed }) => {
+    onSuccess: ({ step, article: a, failed, staleConflict }) => {
+      setVersion(a.updatedAt);
       if (failed) {
+        setStale(staleConflict === true);
         setMsg({ ok: false, text: `Đã lưu nội dung nhưng chưa ${step === 'submit' ? 'gửi duyệt' : 'đăng'} được. ${failed}` });
       } else if (step === 'submit') {
         setMsg({ ok: true, text: 'Đã gửi duyệt. Quản trị viên sẽ đọc và đăng.' });
@@ -254,6 +283,8 @@ function ArticleEditor({ id, role, onClose, onCreated }: { id: string | null; ro
         setMsg({ ok: true, text: `Đã đăng. Bài hiện trên web sau ${PUBLISH_DELAY}.` });
       } else if (step === 'unpublish') {
         setMsg({ ok: true, text: `Đã gỡ về nháp. Bài ẩn khỏi web sau ${PUBLISH_DELAY}.` });
+      } else if (status === 'IN_REVIEW' && a.status === 'DRAFT') {
+        setMsg({ ok: true, text: 'Đã lưu. Bài về lại bản nháp vì vừa được sửa: bấm "Gửi duyệt" khi sửa xong.' });
       } else {
         setMsg({ ok: true, text: a.status === 'PUBLISHED' ? `Đã lưu. Bài hiện trên web sau ${PUBLISH_DELAY}.` : a.status === 'IN_REVIEW' ? 'Đã lưu. Bài vẫn chờ duyệt.' : 'Đã lưu bản nháp.' });
       }
@@ -261,6 +292,23 @@ function ArticleEditor({ id, role, onClose, onCreated }: { id: string | null; ro
       void qc.invalidateQueries({ queryKey: ARTICLES_KEY, exact: true });
       void qc.invalidateQueries({ queryKey: TOPICS_KEY });
       if (!id) onCreated(a.id);
+    },
+    onError: (e) => {
+      setStale(isStaleConflict(e));
+      setMsg({ ok: false, text: actionErrorText(e) });
+    },
+  });
+
+  // Sau 409: bỏ chữ đang soạn dở và nạp lại bản mới nhất của máy chủ để người duyệt đọc lại rồi mới làm tiếp.
+  const reload = useMutation({
+    mutationFn: async () => {
+      const r = await current.refetch();
+      if (!r.data) throw r.error ?? new Error('Không tải lại được bài.');
+      return r.data;
+    },
+    onSuccess: (a) => {
+      apply(a);
+      setMsg({ ok: true, text: 'Đã tải bản mới của bài. Đọc lại rồi làm tiếp.' });
     },
     onError: (e) => setMsg({ ok: false, text: actionErrorText(e) }),
   });
@@ -291,8 +339,6 @@ function ArticleEditor({ id, role, onClose, onCreated }: { id: string | null; ro
   const readOnly = published && !isAdmin;
   const busy = run.isPending || ai.isPending;
   const slugOk = ARTICLE_SLUG_RE.test(form.slug);
-  const storedAck = new Set((loaded?.warnAck ?? []).map(lower));
-  const newWarn = report.warn.filter((w) => !storedAck.has(lower(w)));
   const unacked = report.warn.filter((w) => !ack.has(lower(w)));
   const hasBody = form.bodyHtml.trim() !== '';
   const missing = [
@@ -303,23 +349,24 @@ function ArticleEditor({ id, role, onClose, onCreated }: { id: string | null; ro
     !hasBody && 'nội dung',
   ].filter((m): m is string => typeof m === 'string');
   const listsOk = !faqIncomplete(form.faq) && !sourcesIncomplete(form.sources);
-  // Bài đang đăng mà thêm chữ cảnh báo mới thì máy chủ từ chối lưu (phải gỡ về nháp, sửa, đăng lại): khoá nút từ đầu cho khỏi bấm rồi mới thấy lỗi.
-  const frozenByWarn = published && newWarn.length > 0;
-  const canSave = form.title.trim() !== '' && form.description.trim() !== '' && slugOk && listsOk && !busy && !readOnly && !frozenByWarn;
+  // Bài đang đăng: máy chủ chỉ nhận bản không còn câu CHẶN và có đủ xác nhận cho mọi từ cảnh báo (ADMIN tích ngay ở form), nên khoá nút từ đầu cho khỏi bấm rồi mới thấy lỗi.
+  const blockedPublished = published && (report.block.length > 0 || unacked.length > 0);
+  const canSave = form.title.trim() !== '' && form.description.trim() !== '' && slugOk && listsOk && !busy && !readOnly && !blockedPublished;
   const canSubmit = canSave && hasBody && report.block.length === 0;
   const canPublish = canSave && missing.length === 0 && report.block.length === 0 && unacked.length === 0;
   const aiReady = (form.focusKeyword ?? '').trim() !== '' && !!form.topicId && picked.length >= 1 && picked.length <= AI_PRODUCTS_MAX;
 
   const why: string[] = [];
   if (readOnly) why.push('Bài đã đăng, chỉ quản trị viên sửa được. Nhờ quản trị viên gỡ về nháp nếu cần sửa.');
-  else if (frozenByWarn) why.push('Bài đang đăng mà có từ cảnh báo mới. Bấm "Gỡ bài", sửa xong rồi đăng lại.');
+  else if (published && report.block.length > 0) why.push('Còn câu bị chặn (khung đỏ). Sửa hết rồi mới lưu được bài đang đăng.');
+  else if (published && unacked.length > 0) why.push('Bài đang đăng có từ cảnh báo chưa tích xác nhận. Tích từng từ rồi bấm "Lưu thay đổi".');
   else if (!listsOk) why.push('Còn dòng câu hỏi hoặc nguồn bị thiếu chữ hay link. Điền đủ hoặc xoá dòng đó.');
   else if (isAdmin && !published && !canPublish && form.title.trim() !== '') {
     if (missing.length > 0) why.push(`Chưa đăng được, còn thiếu: ${missing.join(', ')}.`);
     if (report.block.length > 0) why.push('Còn câu bị chặn (khung đỏ).');
     if (unacked.length > 0) why.push('Còn từ cảnh báo chưa tích xác nhận.');
   } else if (!isAdmin && status === 'DRAFT' && report.block.length > 0) why.push('Sửa các câu bị chặn (khung đỏ) trước khi gửi duyệt.');
-  else if (!isAdmin && status === 'IN_REVIEW') why.push('Bài đang chờ quản trị viên duyệt.');
+  else if (!isAdmin && status === 'IN_REVIEW') why.push('Bài đang chờ quản trị viên duyệt. Bấm Lưu sẽ đưa bài về nháp, bạn cần gửi duyệt lại.');
 
   const onAi = async () => {
     if (hasBody && !(await confirm({ title: 'Soạn lại bằng AI?', message: 'Bài đã có nội dung. AI sẽ thay tiêu đề, mô tả, nội dung và câu hỏi thường gặp bằng bản mới. Chữ cũ mất nếu bạn chưa lưu.', confirmLabel: 'Soạn lại' }))) return;
@@ -498,7 +545,7 @@ function ArticleEditor({ id, role, onClose, onCreated }: { id: string | null; ro
           </div>
         </fieldset>
 
-        <ClaimsPanel block={report.block} warn={report.warn} acked={ack} canAck={isAdmin && !readOnly} onToggle={toggleAck} />
+        <ClaimsPanel block={report.block} warn={report.warn} acked={ack} canAck={isAdmin && !readOnly} onToggle={toggleAck} verb={published ? 'lưu' : 'đăng'} />
 
         {shown && (
           <Notice tone={shown.ok ? 'success' : 'danger'} role={shown.ok ? 'status' : 'alert'}>
@@ -523,6 +570,11 @@ function ArticleEditor({ id, role, onClose, onCreated }: { id: string | null; ro
           {isAdmin && id && status !== 'DRAFT' && (
             <button type="button" className={BTN_DANGER_OUTLINE} disabled={busy} onClick={() => void onUnpublish()}>
               {published ? 'Gỡ bài' : 'Trả về nháp'}
+            </button>
+          )}
+          {stale && (
+            <button type="button" className={BTN_SECONDARY} disabled={reload.isPending} onClick={() => reload.mutate()}>
+              {reload.isPending ? 'Đang tải lại…' : 'Tải lại bài'}
             </button>
           )}
           {id && loaded?.status === 'PUBLISHED' && (

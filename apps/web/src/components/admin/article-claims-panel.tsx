@@ -1,22 +1,26 @@
 'use client';
 
-import type { ArticleClaimProblem } from '@tubutree/shared-types';
 import { Notice } from './ui';
 
-const FIELD_NAME: Record<ArticleClaimProblem['field'], string> = {
+/** Tên ô theo `field` của câu bị chặn: ô của bài (`ArticleClaimProblem['field']`) và ô của chủ đề (`name`, `intro`). */
+const FIELD_NAME: Record<string, string> = {
   title: 'Tiêu đề',
   description: 'Mô tả SEO',
   body: 'Nội dung',
   coverAlt: 'Chữ thay thế ảnh',
   faq: 'Câu hỏi thường gặp',
+  byline: 'Tên người viết',
+  expert: 'Chuyên gia',
+  name: 'Tên chủ đề',
+  intro: 'Đoạn mở',
 };
 
 const SHOWN_MAX = 10;
 
 /**
- * Vùng báo chữ của bài. Đỏ (CHẶN): câu nêu công dụng y tế, chứng nhận, con số hay lời hứa tuyệt đối, phải sửa mới đăng được.
- * Vàng (CẢNH BÁO): từ dễ gây hiểu lầm ("tự nhiên", "an toàn"...) cho đăng nếu người duyệt tích xác nhận từng từ (`warnAck`);
- * nhân viên chỉ xem, quản trị viên tích.
+ * Vùng báo chữ của bài (và của chủ đề). Đỏ (CHẶN): câu nêu công dụng y tế, chứng nhận, con số hay lời hứa tuyệt đối, phải sửa mới lưu hay đăng được.
+ * Vàng (CẢNH BÁO): từ dễ gây hiểu lầm ("tự nhiên", "an toàn"...) cho qua nếu người duyệt tích xác nhận từng từ (`warnAck`);
+ * nhân viên chỉ xem, quản trị viên tích. `verb` là việc đang chờ: "đăng" (mặc định) hay "lưu" (sửa bài đang đăng, chủ đề).
  */
 export function ClaimsPanel({
   block,
@@ -24,23 +28,25 @@ export function ClaimsPanel({
   acked,
   canAck,
   onToggle,
+  verb = 'đăng',
 }: {
-  block: readonly ArticleClaimProblem[];
+  block: readonly { field: string; sentence: string }[];
   warn: readonly string[];
   acked: ReadonlySet<string>;
   canAck: boolean;
   onToggle: (word: string, on: boolean) => void;
+  verb?: 'đăng' | 'lưu';
 }) {
   if (block.length === 0 && warn.length === 0) return null;
   return (
     <div className="flex flex-col gap-2" data-testid="article-claims">
       {block.length > 0 && (
         <Notice tone="danger" role="status">
-          <p className="font-semibold">Chưa đăng được. Các câu dưới nêu công dụng y tế, chứng nhận, con số hoặc lời hứa tuyệt đối. Sửa hoặc bỏ câu đó:</p>
+          <p className="font-semibold">Chưa {verb} được. Các câu dưới nêu công dụng y tế, chứng nhận, con số hoặc lời hứa tuyệt đối. Sửa hoặc bỏ câu đó:</p>
           <ul className="mt-1 list-disc pl-4" data-testid="article-claims-block">
             {block.slice(0, SHOWN_MAX).map((p, i) => (
               <li key={i}>
-                {FIELD_NAME[p.field]}: &quot;{p.sentence}&quot;
+                {FIELD_NAME[p.field] ?? p.field}: &quot;{p.sentence}&quot;
               </li>
             ))}
           </ul>
@@ -51,7 +57,7 @@ export function ClaimsPanel({
         <Notice tone="warning" role="status">
           <p className="font-semibold">
             {canAck
-              ? 'Các từ dưới dễ gây hiểu lầm. Đọc lại câu có từ đó, rồi tích từng từ để xác nhận trước khi đăng:'
+              ? `Các từ dưới dễ gây hiểu lầm. Đọc lại câu có từ đó, rồi tích từng từ để xác nhận trước khi ${verb}:`
               : 'Các từ dưới dễ gây hiểu lầm. Quản trị viên sẽ đọc lại và xác nhận khi duyệt:'}
           </p>
           <ul className="mt-1 flex flex-col" data-testid="article-claims-warn">
