@@ -1,11 +1,12 @@
 #!/usr/bin/env node
-// API giả cho phần dựng phía máy chủ (SSR/ISR) của web khi chạy tests/cam-nang.web.spec.ts: /cam-nang, /cam-nang/chu-de/:slug, /cam-nang/:slug và khối
-// "Cẩm nang liên quan" của trang sản phẩm gọi API từ máy chủ Next nên mock trình duyệt (support/mock-api.ts) không chặn được. Dữ liệu ở
-// tests/support/cam-nang-fixture.json; sản phẩm (trang sản phẩm và thẻ giữa bài) lấy từ tests/support/mss-catalog-fixture.json.
+// API giả cho phần dựng phía máy chủ (SSR/ISR) của web khi chạy tests/cam-nang.web.spec.ts và tests/clips.web.spec.ts: /cam-nang, /cam-nang/chu-de/:slug,
+// /cam-nang/:slug, khối "Cẩm nang liên quan" của trang sản phẩm, lưới /cam-nang/video và trang /cam-nang/video/:id gọi API từ máy chủ Next nên mock trình
+// duyệt (support/mock-api.ts) không chặn được. Dữ liệu ở tests/support/cam-nang-fixture.json (bài) và tests/support/clips-fixture.json (video); sản phẩm
+// (trang sản phẩm, thẻ giữa bài, thẻ sản phẩm của video) lấy từ tests/support/mss-catalog-fixture.json.
 //
 // Chạy (cổng mẫu; Playwright tự bật `next dev` trỏ vào API giả này vì E2E_API_PORT khớp và /api/health đã trả lời):
 //   PORT=3141 node apps/e2e/scripts/cam-nang-fixture-api.mjs &
-//   cd apps/e2e && E2E_SCOPE=web E2E_API_PORT=3141 E2E_WEB_PORT=3142 npx playwright test tests/cam-nang.web.spec.ts --project="Web Customer" --project="Web Customer Mobile"
+//   cd apps/e2e && E2E_SCOPE=web E2E_API_PORT=3141 E2E_WEB_PORT=3142 npx playwright test tests/cam-nang.web.spec.ts tests/clips.web.spec.ts --project="Web Customer" --project="Web Customer Mobile"
 // Đường không khai ở dưới bị cắt kết nối, y như API chưa lên (cùng cách của mss-preview-fixture-api.mjs). apps/web/.next/cache/fetch-cache giữ phản hồi theo URL
 // qua các lần chạy: đổi dữ liệu mẫu thì đổi PORT (hoặc xoá thư mục đó).
 import { readFileSync } from 'node:fs';
@@ -13,12 +14,18 @@ import { createServer } from 'node:http';
 
 const read = (name) => JSON.parse(readFileSync(new URL(`../tests/support/${name}`, import.meta.url), 'utf8'));
 const fx = read('cam-nang-fixture.json');
+const clipsFx = read('clips-fixture.json');
 const mss = read('mss-catalog-fixture.json');
 const port = Number(process.env.PORT ?? 3141);
 
 const P = mss.product;
 const CARD = { id: P.id, slug: P.slug, brand: P.brand, name: P.name, thumbnail: null, basePrice: P.basePrice, salePrice: P.salePrice, isFeatured: false, inStock: true, repVariationId: P.variations[0].id };
 const FIRST = fx.articles[0];
+// Sản phẩm gắn vào video đánh dấu `withMssProduct`: cùng sản phẩm của trang sản phẩm mẫu.
+const CLIP_PRODUCT = { id: P.id, slug: P.slug, name: P.name, price: P.basePrice, salePrice: P.salePrice, image: null };
+const toClip = ({ withMssProduct, ...c }) => ({ ...c, products: withMssProduct ? [CLIP_PRODUCT] : [] });
+const CLIPS = clipsFx.clips.map(toClip);
+const CLIPS_PAGE2 = clipsFx.page2.map(toClip);
 const RELATED = fx.articles.slice(1, 3);
 
 function send(res, status, body) {
@@ -36,11 +43,27 @@ function list(res, topic) {
   return send(res, 200, page(fx.articles, 13));
 }
 
+function clipList(res, params) {
+  if (params.get('topic')) return send(res, 200, { items: [], nextCursor: null });
+  const product = params.get('product');
+  if (product) return send(res, 200, { items: CLIPS.filter((c) => c.products.some((p) => p.slug === product)), nextCursor: null });
+  if (params.get('cursor') === clipsFx.nextCursor) return send(res, 200, { items: CLIPS_PAGE2, nextCursor: null });
+  return send(res, 200, { items: CLIPS, nextCursor: clipsFx.nextCursor });
+}
+
 createServer((req, res) => {
   const url = new URL(req.url ?? '/', 'http://fixture.local');
   const path = url.pathname.replace(/^\/api(?=\/)/, '');
   if (req.method !== 'GET') return req.socket.destroy();
   if (path === '/health') return send(res, 200, { status: 'ok' });
+  if (path === '/clips') return clipList(res, url.searchParams);
+  if (path === '/clips/home') return send(res, 200, CLIPS);
+  if (path === '/clips/public-ids') return send(res, 200, CLIPS.filter((c) => c.indexable).map((c) => ({ id: c.id, updatedAt: c.publishedAt })));
+  if (path.startsWith('/clips/')) {
+    const id = decodeURIComponent(path.slice('/clips/'.length));
+    const found = [...CLIPS, ...CLIPS_PAGE2].find((c) => c.id === id);
+    return found ? send(res, 200, found) : notFound(res, 'Không tìm thấy video');
+  }
   if (path === '/articles') return list(res, url.searchParams.get('topic'));
   if (path === '/articles/topics') return send(res, 200, [fx.topic, fx.emptyTopic]);
   if (path.startsWith('/articles/topics/')) {
@@ -66,5 +89,5 @@ createServer((req, res) => {
   if (path === `/products/${P.slug}`) return send(res, 200, P);
   return req.socket.destroy();
 }).listen(port, () => {
-  console.log(`cam-nang-fixture-api: http://localhost:${port}/api (bài ${FIRST.slug}, sản phẩm ${P.slug})`);
+  console.log(`cam-nang-fixture-api: http://localhost:${port}/api (bài ${FIRST.slug}, video ${CLIPS[0].id}, sản phẩm ${P.slug})`);
 });
