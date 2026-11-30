@@ -67,3 +67,18 @@ export function parseFfprobeDuration(json: string): number | null {
   // WebM thường để duration của format là "N/A" và chỉ ghi ở luồng.
   return positiveSeconds(format?.duration) ?? positiveSeconds(video?.duration);
 }
+
+/** Kích thước luồng hình đầu tiên trong đầu ra của ffprobe. Null khi không có luồng hình hoặc kích thước không hợp lệ. */
+export function parseFfprobeSize(json: string): { width: number; height: number } | null {
+  let data: unknown;
+  try {
+    data = JSON.parse(json);
+  } catch {
+    return null;
+  }
+  const streams = data && typeof data === 'object' ? (data as { streams?: unknown }).streams : undefined;
+  if (!Array.isArray(streams)) return null;
+  const video = (streams as { codec_type?: unknown; width?: unknown; height?: unknown }[]).find((s) => s?.codec_type === 'video');
+  const { width, height } = video ?? {};
+  return typeof width === 'number' && typeof height === 'number' && Number.isInteger(width) && Number.isInteger(height) && width > 0 && height > 0 ? { width, height } : null;
+}

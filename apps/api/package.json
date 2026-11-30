@@ -23,6 +23,7 @@
     "reconcile:wallet": "tsx scripts/reconcile-wallet.ts",
     "wp-image:sync": "tsx scripts/wp-image-sync.ts",
     "blog:import-articles": "tsx scripts/import-blog-articles.ts",
+    "clips:import": "tsx scripts/import-shorts.ts",
     "go-live:check": "tsx scripts/go-live-check.ts"
   },
   "prisma": {

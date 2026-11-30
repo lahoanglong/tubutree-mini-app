@@ -1,4 +1,4 @@
-import { parseFfprobeDuration, posterArgs, transcodeArgs } from './transcode';
+import { parseFfprobeDuration, parseFfprobeSize, posterArgs, transcodeArgs } from './transcode';
 
 const after = (args: string[], flag: string) => args[args.indexOf(flag) + 1];
 
@@ -90,6 +90,20 @@ describe('parseFfprobeDuration', () => {
     '%p → null',
     (raw) => {
       expect(parseFfprobeDuration(raw)).toBeNull();
+    },
+  );
+});
+
+describe('parseFfprobeSize', () => {
+  it('lấy rộng và cao của luồng hình đầu tiên, bỏ qua luồng tiếng', () => {
+    const json = JSON.stringify({ streams: [{ codec_type: 'audio' }, { codec_type: 'video', width: 720, height: 1280 }, { codec_type: 'video', width: 1, height: 1 }] });
+    expect(parseFfprobeSize(json)).toEqual({ width: 720, height: 1280 });
+  });
+
+  it.each(['', 'not json', '{}', '{"streams":[]}', '{"streams":[{"codec_type":"audio"}]}', '{"streams":[{"codec_type":"video"}]}', '{"streams":[{"codec_type":"video","width":0,"height":10}]}', '{"streams":[{"codec_type":"video","width":"720","height":1280}]}'])(
+    '%p → null',
+    (raw) => {
+      expect(parseFfprobeSize(raw)).toBeNull();
     },
   );
 });
