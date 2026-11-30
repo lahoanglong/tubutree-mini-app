@@ -1,3 +1,4 @@
+import { articlePlainText, parseArticleHtml } from './article-html';
 import { MEDICAL_CLAIMS, NATURAL_CLAIMS, PROOF_CLAIMS, hasStandaloneTri, normalizeCopyText, splitSentences } from './copy-claims-guard';
 
 /**
@@ -22,8 +23,8 @@ export interface ArticleClaimLevels {
   warn: string[];
 }
 
-export interface ArticleClaimTextsResult {
-  block: { field: string; sentence: string }[];
+export interface ArticleClaimTextsResult<F extends string = string> {
+  block: { field: F; sentence: string }[];
   warn: string[];
 }
 
@@ -72,8 +73,8 @@ export function articleClaimLevels(text: string): ArticleClaimLevels {
 }
 
 /** Chạy `articleClaimLevels` trên từng trường chữ (tiêu đề, mô tả, thân bài, FAQ...), câu chặn mang theo tên trường, từ cảnh báo gộp không trùng theo thứ tự gặp. */
-export function articleClaimTexts(fields: readonly { field: string; text: string }[]): ArticleClaimTextsResult {
-  const block: { field: string; sentence: string }[] = [];
+export function articleClaimTexts<F extends string>(fields: readonly { field: F; text: string }[]): ArticleClaimTextsResult<F> {
+  const block: { field: F; sentence: string }[] = [];
   const warn: string[] = [];
   for (const { field, text } of fields) {
     const r = articleClaimLevels(text);
@@ -81,4 +82,39 @@ export function articleClaimTexts(fields: readonly { field: string; text: string
     for (const w of r.warn) if (!warn.includes(w)) warn.push(w);
   }
   return { block, warn };
+}
+
+export interface ArticleClaimProblem {
+  field: 'title' | 'description' | 'body' | 'coverAlt' | 'faq';
+  /** Câu bị chặn (cắt 120 ký tự) để admin biết sửa chỗ nào. */
+  sentence: string;
+}
+
+export interface ArticleClaimInput {
+  title: string;
+  description: string;
+  bodyHtml: string;
+  coverAlt?: string | null;
+  faq?: readonly ArticleClaimFaq[];
+}
+
+/**
+ * Báo cáo chữ của một bài: quét tiêu đề, mô tả, chữ khách đọc được trong thân bài (kể cả chú thích và chữ thay thế của ảnh), chữ thay thế ảnh bìa và
+ * từng câu hỏi lẫn câu trả lời của FAQ. Dòng lưu ý cuối bài và nguồn tham khảo không nằm trong đầu vào nên không bị quét.
+ * `block` rỗng mới đăng được; mỗi từ trong `warn` phải được người duyệt xác nhận (`warnAck`).
+ */
+export function articleClaimReport(a: ArticleClaimInput): { block: ArticleClaimProblem[]; warn: string[] } {
+  const fields: { field: ArticleClaimProblem['field']; text: string }[] = [
+    { field: 'title', text: a.title },
+    { field: 'description', text: a.description },
+    { field: 'body', text: articlePlainText(parseArticleHtml(a.bodyHtml)) },
+    { field: 'coverAlt', text: a.coverAlt ?? '' },
+  ];
+  for (const f of a.faq ?? []) fields.push({ field: 'faq', text: f.q }, { field: 'faq', text: f.a });
+  return articleClaimTexts(fields);
+}
+
+/** Chỉ mức CHẶN của `articleClaimReport`: rỗng nghĩa là không có câu nào cấm đăng. Chữ CẢNH BÁO không nằm ở đây. */
+export function articleClaimProblems(a: ArticleClaimInput): ArticleClaimProblem[] {
+  return articleClaimReport(a).block;
 }

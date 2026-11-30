@@ -6,8 +6,6 @@
  *
  * Gói này vào bundle Mini (WebView cũ): không dùng lookbehind trong regex.
  */
-import { sanitizeCopyText } from './copy-claims-guard';
-
 export type ArticleTag =
   | 'p'
   | 'br'
@@ -363,26 +361,6 @@ export const ARTICLE_TITLE_MAX = 200;
 export const ARTICLE_DESC_MAX = 300;
 export const ARTICLE_BODY_MAX = 200_000;
 export const ARTICLE_PRODUCTS_MAX = 4;
-
-export interface ArticleClaimProblem {
-  field: 'title' | 'description' | 'body' | 'coverAlt';
-  /** Câu bị chặn (cắt 120 ký tự) để admin biết sửa chỗ nào. */
-  sentence: string;
-}
-
-/**
- * Câu có tuyên bố bị chặn (công dụng y tế, chứng nhận, con số, "tốt nhất", "an toàn", "tự nhiên"…) trong chữ khách đọc được của bài: cùng bộ chặn
- * mức `strict` với chữ mô tả sản phẩm (`sanitizeCopyText` của copy-claims-guard). Rỗng nghĩa là đăng được.
- */
-export function articleClaimProblems(a: { title: string; description: string; bodyHtml: string; coverAlt?: string | null }): ArticleClaimProblem[] {
-  const fields: [ArticleClaimProblem['field'], string][] = [
-    ['title', a.title],
-    ['description', a.description],
-    ['body', articlePlainText(parseArticleHtml(a.bodyHtml))],
-    ['coverAlt', a.coverAlt ?? ''],
-  ];
-  return fields.flatMap(([field, text]) => sanitizeCopyText(text, 'strict').removed.map((sentence) => ({ field, sentence })));
-}
 
 /** Slug gợi ý từ tiêu đề tiếng Việt: bỏ dấu, "đ" thành "d", chữ thường, mọi ký tự khác thành một gạch nối; cắt ở ranh giới từ trong 120 ký tự. */
 export function articleSlugFromTitle(title: string): string {

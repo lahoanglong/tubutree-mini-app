@@ -77,11 +77,15 @@ describe('articlePlainText + articleClaimProblems', () => {
     const problems = articleClaimProblems({
       title: 'Nước lau tốt nhất',
       description: 'Gợi ý.',
-      bodyHtml: '<p>Lau sạch bụi. Hãy hỏi bác sĩ trước khi dùng.</p>',
+      bodyHtml: '<p>Lau sạch bụi. Giúp chữa nứt da tay.</p>',
       coverAlt: 'Diệt khuẩn 99%',
     });
     expect(problems.map((p) => p.field)).toEqual(['title', 'body', 'coverAlt']);
-    expect(problems[1]!.sentence).toBe('Hãy hỏi bác sĩ trước khi dùng.');
+    expect(problems[1]!.sentence).toBe('Giúp chữa nứt da tay.');
+  });
+
+  it('chữ nhạy cảm mức cảnh báo ("bác sĩ", "an toàn") không bị chặn', () => {
+    expect(articleClaimProblems({ title: 'Quà Tết', description: 'x', bodyHtml: '<p>Lau sạch bụi. Hãy hỏi bác sĩ trước khi dùng.</p>', coverAlt: 'An toàn cho bé' })).toEqual([]);
   });
 });
 

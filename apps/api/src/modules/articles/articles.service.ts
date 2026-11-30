@@ -58,6 +58,7 @@ const FIELD_LABEL: Record<ArticleClaimProblem['field'], string> = {
   description: 'Mô tả SEO',
   body: 'Nội dung',
   coverAlt: 'Chữ thay thế ảnh',
+  faq: 'Câu hỏi thường gặp',
 };
 
 /** Lời báo cho admin: từng câu bị chặn kèm ô chứa nó. */

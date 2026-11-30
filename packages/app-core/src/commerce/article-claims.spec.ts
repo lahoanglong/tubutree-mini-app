@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { articleClaimLevels, articleClaimTexts } from '@tubutree/shared-types';
+import { articleClaimLevels, articleClaimProblems, articleClaimReport, articleClaimTexts } from '@tubutree/shared-types';
 
 describe('articleClaimLevels', () => {
   it('chặn câu có chữ "chữa"', () => {
@@ -91,5 +91,75 @@ describe('articleClaimTexts', () => {
 
   it('danh sách rỗng', () => {
     expect(articleClaimTexts([])).toEqual({ block: [], warn: [] });
+  });
+});
+
+describe('articleClaimReport', () => {
+  const clean = { title: 'Mẹo rửa rau', description: 'Cách rửa rau gọn.', bodyHtml: '<p>Rửa rau dưới vòi nước chảy.</p>' };
+
+  it('chữ "điều trị" trong FAQ bị chặn và mang field faq', () => {
+    const r = articleClaimReport({ ...clean, faq: [{ q: 'Có điều trị được không?', a: 'Không.' }] });
+    expect(r.block).toHaveLength(1);
+    expect(r.block[0].field).toBe('faq');
+    expect(r.block[0].sentence).toBe('Có điều trị được không?');
+  });
+
+  it('chữ chặn ở câu trả lời FAQ cũng bị bắt', () => {
+    const r = articleClaimReport({ ...clean, faq: [{ q: 'Dùng thế nào?', a: 'Pha loãng rồi ngâm. Giúp khỏi hẳn mẩn đỏ.' }] });
+    expect(r.block.map((p) => p.field)).toEqual(['faq']);
+  });
+
+  it('chú thích ảnh (figcaption) trong thân bài bị chặn', () => {
+    const r = articleClaimReport({
+      ...clean,
+      bodyHtml: '<figure><img src="https://a.b/c.jpg" alt="x"><figcaption>Giúp khỏi hẳn mẩn đỏ</figcaption></figure>',
+    });
+    expect(r.block).toHaveLength(1);
+    expect(r.block[0].field).toBe('body');
+  });
+
+  it('chữ thay thế ảnh bìa (coverAlt) bị chặn, tiêu đề và mô tả cũng vậy', () => {
+    const r = articleClaimReport({ title: 'Nước lau tốt nhất', description: 'Giúp chữa nứt da.', bodyHtml: '<p>ok</p>', coverAlt: 'Diệt khuẩn 99%' });
+    expect(r.block.map((p) => p.field)).toEqual(['title', 'description', 'coverAlt']);
+  });
+
+  it('chữ cảnh báo từ mọi trường gộp một danh sách không trùng, thứ tự: tiêu đề, mô tả, thân, ảnh bìa, FAQ', () => {
+    const r = articleClaimReport({
+      title: 'Nước rửa chén an toàn',
+      description: 'Rau còn vi khuẩn.',
+      bodyHtml: '<p>Chọn loại an toàn cho da.</p><p>Hỏi bác sĩ khi cần.</p>',
+      faq: [{ q: 'Có vi khuẩn không?', a: 'Có thể.' }],
+    });
+    expect(r.block).toEqual([]);
+    expect(r.warn).toEqual(['an toàn', 'vi khuẩn', 'bác sĩ']);
+  });
+
+  it('câu bị chặn của một trường không tạo cảnh báo từ cùng câu đó', () => {
+    const r = articleClaimReport({ ...clean, faq: [{ q: 'Có chữa dị ứng không?', a: 'Có an toàn không?' }] });
+    expect(r.block).toHaveLength(1);
+    expect(r.warn).toEqual(['an toàn']);
+  });
+
+  it('bài sạch: không chặn, không cảnh báo; FAQ vắng cũng được', () => {
+    expect(articleClaimReport(clean)).toEqual({ block: [], warn: [] });
+    expect(articleClaimReport({ ...clean, faq: [], coverAlt: null })).toEqual({ block: [], warn: [] });
+  });
+
+  it('dòng lưu ý cuối bài và nguồn tham khảo không thuộc đầu vào nên không bị quét', () => {
+    const r = articleClaimReport({ ...clean, bodyHtml: '<p>Rửa rau kỹ.</p>' });
+    expect(r.warn).not.toContain('bác sĩ');
+  });
+});
+
+describe('articleClaimProblems', () => {
+  it('chỉ trả mức CHẶN: chữ cảnh báo như "vi khuẩn" không còn bị chặn', () => {
+    expect(articleClaimProblems({ title: 'Mẹo', description: 'x', bodyHtml: '<p>Rau có vi khuẩn</p>' })).toEqual([]);
+    expect(articleClaimProblems({ title: 'Mẹo', description: 'x', bodyHtml: '<p>Hãy hỏi bác sĩ trước khi dùng.</p>' })).toEqual([]);
+  });
+
+  it('bằng articleClaimReport(...).block cho cùng đầu vào', () => {
+    const input = { title: 'Nước lau tốt nhất', description: 'x', bodyHtml: '<p>Giúp chữa nứt da.</p>', coverAlt: 'Diệt khuẩn 99%' };
+    expect(articleClaimProblems(input)).toEqual(articleClaimReport(input).block);
+    expect(articleClaimProblems(input).map((p) => p.field)).toEqual(['title', 'body', 'coverAlt']);
   });
 });

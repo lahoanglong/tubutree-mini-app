@@ -94,8 +94,8 @@ describe('ArticlesService admin', () => {
 
   it('đăng bài có câu bị chặn: 400 nêu đúng câu; lưu nháp cùng nội dung thì được', async () => {
     const { prisma, svc } = setup();
-    const bad = { ...base, bodyHtml: '<p>Gói quà gọn. Hãy hỏi bác sĩ trước khi chọn.</p>' };
-    await expect(svc.create({ ...bad, status: 'PUBLISHED' }, 'u1')).rejects.toThrow(/Nội dung: "Hãy hỏi bác sĩ trước khi chọn\."/);
+    const bad = { ...base, bodyHtml: '<p>Gói quà gọn. Giúp chữa nứt da tay.</p>' };
+    await expect(svc.create({ ...bad, status: 'PUBLISHED' }, 'u1')).rejects.toThrow(/Nội dung: "Giúp chữa nứt da tay\."/);
     expect(prisma.article.create).not.toHaveBeenCalled();
     await svc.create(bad, 'u1');
     expect(prisma.article.create).toHaveBeenCalledTimes(1);
