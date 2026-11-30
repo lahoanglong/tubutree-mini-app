@@ -5,7 +5,8 @@ import { SystemConfigService } from '../system-config/system-config.service';
 import { LoyaltyService } from '../loyalty/loyalty.service';
 import { applyPointsDelta } from '../loyalty/points-ledger';
 import { isRealUser } from '../../common/real-user';
-import { startOfVnDay, vnDateKey } from '../../common/vn-time';
+import type { GameWeekRuns } from '@tubutree/shared-types';
+import { startOfVnDay, startOfVnWeek, vnDateKey } from '../../common/vn-time';
 import { ensureGameProfile } from './game-profile';
 import {
   ARCADE_DURATION_SLACK_MS,
@@ -41,6 +42,7 @@ import {
   type ArcadeWindowId,
 } from './game-arcade.constants';
 import { readArcadeRun, signArcadeRun } from './game-arcade-run';
+import { MATCHER_GAME } from './mini/matcher/matcher.rules';
 
 export interface ArcadeCompleteInput {
   gameId: ArcadeGameId;
@@ -84,6 +86,8 @@ export interface ArcadeStatus {
   windowBonus: boolean;
   nextWindowAt: string | null;
   quizClaimed: boolean;
+  /** Chỉ có khi user thật: ván đã nhận theo ngày VN của tuần này, cho Nhiệm vụ tuần đồng bộ web và Mini App (xem `GameWeekRuns`). */
+  weekRuns?: GameWeekRuns;
 }
 
 export interface HomeQuizResult {
@@ -336,17 +340,21 @@ export class GameArcadeService {
     const settings = await this.settings();
     const window = this.windowFor(now, settings.enabled);
     const reasons = ARCADE_GAME_IDS.map((g) => ARCADE_WATER_REASONS[g]);
-    const [scores, todayRows, quiz] = await Promise.all([
+    const dayStart = startOfVnDay(now);
+    // Đọc lượt thưởng của cả tuần trong cùng một truy vấn (mỗi ngày vài dòng): hôm nay cho trần lượt, cả tuần cho `weekRuns`.
+    const [scores, weekRows, quiz, rounds] = await Promise.all([
       this.prisma.gameArcadeScore.findMany({ where: { userId }, select: { gameId: true, bestScore: true, plays: true } }),
       this.prisma.gameWaterEvent.findMany({
-        where: { userId, reason: { in: reasons }, createdAt: { gte: startOfVnDay(now) } },
-        select: { reason: true, refId: true },
+        where: { userId, reason: { in: reasons }, createdAt: { gte: startOfVnWeek(now) } },
+        select: { reason: true, refId: true, createdAt: true },
       }),
       this.prisma.gameWaterEvent.findUnique({
         where: { reason_refId: { reason: HOME_QUIZ_REASON, refId: userId } },
         select: { id: true },
       }),
+      this.weekRoundsByDay(userId, now),
     ]);
+    const todayRows = weekRows.filter((r) => r.createdAt >= dayStart);
     const usages = Object.fromEntries(
       ARCADE_GAME_IDS.map((gameId) => [gameId, this.usageOf(todayRows.filter((r) => r.reason === ARCADE_WATER_REASONS[gameId]))]),
     ) as Record<ArcadeGameId, ArcadeUsage>;
@@ -363,7 +371,43 @@ export class GameArcadeService {
       windowBonus: ARCADE_GAME_IDS.some((gameId) => arcadeWindowBonusOpen(window, usages[gameId])),
       nextWindowAt: settings.enabled ? nextArcadeWindowStart(now).toISOString() : null,
       quizClaimed: quiz !== null,
+      ...(rounds ? { weekRuns: this.weekRuns(rounds, weekRows) } : {}),
     };
+  }
+
+  /**
+   * Ván game mini đã nộp và lượt Chọn Chuẩn Xanh có ghi sổ (dòng `matcher` không có `submittedAt`) theo ngày VN, từ Thứ 2 tuần này tới hôm nay.
+   * null khi không phải user thật: Nhiệm vụ tuần không tính ván của khách, tài khoản Email chưa có SĐT (`isRealUser`). `groupBy` theo `dayKey`
+   * nên tối đa 7 dòng dù người chơi nộp nhiều ván (chỉ mục `userId, dayKey, game`).
+   */
+  private async weekRoundsByDay(userId: string, now: Date): Promise<GameWeekRuns | null> {
+    const user = await this.prisma.user.findUnique({ where: { id: userId }, select: { zaloId: true, phone: true } });
+    if (!isRealUser(user)) return null;
+    const rows = await this.prisma.gamePlayRound.groupBy({
+      by: ['dayKey'],
+      where: {
+        userId,
+        dayKey: { gte: vnDateKey(startOfVnWeek(now)), lte: vnDateKey(now) },
+        // Chỉ ván có thưởng (`slot` khác NULL): khách được nâng thành tài khoản thật giữ nguyên dòng user, nên ván không thưởng lúc còn là khách
+        // không được làm xong nhiệm vụ (cùng ý `countsForWeeklyRun`). Ván thật quá suất thưởng vẫn được bộ đếm trên máy tính.
+        slot: { not: null },
+        OR: [{ submittedAt: { not: null } }, { game: MATCHER_GAME }],
+      },
+      _count: { _all: true },
+    });
+    const out: GameWeekRuns = {};
+    for (const r of rows) if (r._count._all > 0) out[r.dayKey] = r._count._all;
+    return out;
+  }
+
+  /** Cộng lượt thưởng mini game arcade của tuần (mỗi dòng sổ là một ván được thưởng) vào số ván theo ngày. Ván không thưởng không có dòng nên không đếm được ở đây; máy khách giữ phần đó trên máy. */
+  private weekRuns(rounds: GameWeekRuns, arcadeRows: readonly { createdAt: Date }[]): GameWeekRuns {
+    const out: GameWeekRuns = { ...rounds };
+    for (const r of arcadeRows) {
+      const key = vnDateKey(r.createdAt);
+      out[key] = (out[key] ?? 0) + 1;
+    }
+    return out;
   }
 
   /**

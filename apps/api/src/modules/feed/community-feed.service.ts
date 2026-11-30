@@ -21,7 +21,7 @@ import {
   GUEST_PENDING_IMAGE_BYTES_MAX,
   GUEST_PENDING_IMAGE_POSTS_MAX,
 } from './community-limits';
-import { isRealUser, REAL_USER_SQL } from '../../common/real-user';
+import { isSignedInUser, SIGNED_IN_USER_SQL } from '../../common/real-user';
 import { loadFeedImages, matchesFeedImageVersion, MAX_FEED_IMAGES, type FeedPostImages } from './feed-images';
 import { publicAuthorName, PUBLIC_PREVIEW_DEFAULT, PUBLIC_PREVIEW_KEY, PUBLIC_PREVIEW_KINDS, PUBLIC_PREVIEW_POSTS, toPublicPreviewItem } from './community-public-preview';
 import { containsBannedContent, DEFAULT_BANNED_KEYWORDS, parseBannedKeywords } from './content-filter';
@@ -569,7 +569,7 @@ export class CommunityFeedService {
     const incoming = images.filter((u) => u.startsWith('data:'));
     if (incoming.length === 0) return write(this.prisma, false);
     const user = await this.prisma.user.findUnique({ where: { id: userId }, select: { phone: true, zaloId: true } });
-    if (!user || isRealUser(user)) return write(this.prisma, false);
+    if (!user || isSignedInUser(user)) return write(this.prisma, false);
     // Kiểm rồi ghi cùng một khoá advisory toàn cục: nhiều khách vãng lai bắn song song không cùng đọc thấy tổng còn chỗ.
     // Người dùng thật không đi vào nhánh này nên không bị khoá.
     return this.prisma.$transaction(async (tx) => {
@@ -594,7 +594,7 @@ export class CommunityFeedService {
     const [total] = await tx.$queryRaw<{ bytes: bigint | number }[]>`
       SELECT COALESCE(sum(pg_column_size(p."images")), 0)::bigint AS "bytes"
       FROM "feed_posts" p JOIN "users" u ON u."id" = p."userId"
-      WHERE p."status" = 'PENDING' ${exclude} AND pg_column_size(p."images") > 4096 AND NOT ${REAL_USER_SQL}`;
+      WHERE p."status" = 'PENDING' ${exclude} AND pg_column_size(p."images") > 4096 AND NOT ${SIGNED_IN_USER_SQL}`;
     const incomingBytes = incoming.reduce((sum, u) => sum + u.length, 0);
     if (Number(total?.bytes ?? 0) + incomingBytes > GUEST_PENDING_IMAGE_BYTES_MAX) throw new BadRequestException(GUEST_IMAGE_TOTAL_LIMIT_MESSAGE);
   }
@@ -608,7 +608,7 @@ export class CommunityFeedService {
       UPDATE "feed_posts" p
       SET "images" = ARRAY(SELECT i FROM unnest(p."images") AS i WHERE left(i, 5) <> 'data:')
       FROM "users" u
-      WHERE p."id" = ${postId} AND p."status" = 'REMOVED' AND u."id" = p."userId" AND NOT ${REAL_USER_SQL}`;
+      WHERE p."id" = ${postId} AND p."status" = 'REMOVED' AND u."id" = p."userId" AND NOT ${SIGNED_IN_USER_SQL}`;
   }
 
   async createPost(userId: string, role: string, input: CreatePostInput): Promise<{ id: string; status: string }> {
@@ -669,7 +669,7 @@ export class CommunityFeedService {
     // Khách vãng lai có ảnh `data:` ở bài chờ duyệt mới phải qua trần ảnh (người dùng thật không bị).
     const dataImages = status === 'PENDING' ? images.filter((u) => u.startsWith('data:')) : [];
     const guestUser = dataImages.length ? await this.prisma.user.findUnique({ where: { id: userId }, select: { phone: true, zaloId: true } }) : null;
-    const guestIncoming = dataImages.length && (!guestUser || !isRealUser(guestUser)) ? dataImages : [];
+    const guestIncoming = dataImages.length && (!guestUser || !isSignedInUser(guestUser)) ? dataImages : [];
     const createDeduped = async (tx: Prisma.TransactionClient) => {
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`feed-post:${userId}`}))`;
       // Đọc sản phẩm ngay trong giao dịch, một lần cho cả so trùng lẫn ghi gắn, bằng SELECT ... FOR KEY SHARE: dòng sản phẩm bị khoá

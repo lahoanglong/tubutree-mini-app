@@ -1,6 +1,9 @@
 import type { Page } from '@playwright/test';
 import { test, expect, makeUser, mockSession, type MockApi } from './support/mock-api';
 import { BRAND_SLUG, mockBrandPage } from './support/shop-page-mocks';
+import { mockDiscovery, mockHomeEngagement } from './support/discovery-mocks';
+import { mockGardenStub, mockRewardsCatalog } from './support/offers-mocks';
+import { mockCollectable, mockWallet } from './support/voucher-mocks';
 
 /**
  * Thanh dính dưới thanh lùi đặc của Mini App (cao 56px + `--safe-top`), đo ở 375px với `--safe-top` 0 (trình duyệt) và 47 (tai thỏ).
@@ -116,6 +119,35 @@ for (const safe of SAFE_TOPS) {
       const care = page.getByRole('tab', { name: 'Chăm vườn' });
       await expect(care).toBeVisible({ timeout: 15_000 });
       await expect.poll(() => page.evaluate(() => document.body.classList.contains('with-back-btn')), { timeout: 5_000 }).toBe(true);
+      await expect(page.getByRole('button', { name: 'Quay lại' })).toBeVisible();
+      const scroller = page.locator('.zaui-page', { has: care }).first();
+      await scroller.evaluate((el) => el.scrollTo(0, 5000));
+      await expect.poll(() => scroller.evaluate((el) => el.scrollTop), { timeout: 10_000 }).toBeGreaterThan(200);
+      expect(await backBarHeight(page)).toBe(56 + safe);
+      const sticky = page.locator('.sticky-below-back', { has: care });
+      await expect.poll(async () => round((await sticky.boundingBox())!.y), { timeout: 5_000 }).toBe(56 + safe);
+    });
+
+    // Cùng điều kiện qua đường đẩy trang thật của app: bấm dải điểm danh ở Ưu đãi (tab gốc) đi `navigate('/game')`. Vườn Xanh là trang khám phá,
+    // không phải tab gốc, nên được đẩy thêm một mục (có nút lùi) chứ không thay mục.
+    test(`Vườn Xanh mở bằng lối thật từ Ưu đãi (đẩy trang): có nút lùi, thanh tab dính ngay dưới thanh lùi`, async ({ page, api }) => {
+      mockDiscovery(api, { returning: true });
+      mockHomeEngagement(api);
+      api.get('/flash-sales/active', []);
+      mockCollectable(api);
+      mockWallet(api);
+      mockRewardsCatalog(api);
+      mockGardenStub(api);
+      await setSafeTop(page, safe);
+      await page.goto('/offers');
+      const strip = page.getByRole('region', { name: 'Hôm nay bạn chưa điểm danh', exact: true });
+      await expect(strip).toBeVisible({ timeout: 15_000 });
+      const before = await page.evaluate(() => window.history.length);
+      await strip.getByRole('button').click();
+      await expect(page).toHaveURL(/\/game$/);
+      expect(await page.evaluate(() => window.history.length), 'lối vào phải đẩy trang, không thay mục').toBe(before + 1);
+      const care = page.getByRole('tab', { name: 'Chăm vườn' });
+      await expect(care).toBeVisible({ timeout: 15_000 });
       await expect(page.getByRole('button', { name: 'Quay lại' })).toBeVisible();
       const scroller = page.locator('.zaui-page', { has: care }).first();
       await scroller.evaluate((el) => el.scrollTo(0, 5000));

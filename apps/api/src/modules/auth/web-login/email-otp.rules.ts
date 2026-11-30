@@ -57,8 +57,9 @@ export function emailIdentityHash(email: string): string {
 }
 
 /**
- * zaloId của tài khoản đăng nhập bằng email (chưa từng có Zalo). Không mang tiền tố `guest_` nên là "user thật" (real-user.ts);
- * cột zaloId là @unique nên hai lần xác minh đồng thời cùng email không tạo được hai tài khoản.
+ * zaloId của tài khoản đăng nhập bằng email (chưa từng có Zalo). Chưa có SĐT thì không là "user thật" (`isRealUser`, PO A3: không nhận
+ * quyền lợi khuyến mãi) nhưng là tài khoản đã đăng nhập (`isSignedInUser`); cùng tiền tố với EMAIL_ZALO_PREFIX ở common/real-user.ts.
+ * Cột zaloId là @unique nên hai lần xác minh đồng thời cùng email không tạo được hai tài khoản.
  */
 export const EMAIL_LOGIN_ZALO_PREFIX = 'email_';
 export function emailLoginZaloId(email: string): string {

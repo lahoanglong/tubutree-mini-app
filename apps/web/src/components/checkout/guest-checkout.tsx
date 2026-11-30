@@ -4,7 +4,8 @@ import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { AlertTriangle, Zap } from 'lucide-react';
-import { useMutation, useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { GUEST_CART_QUOTE_KEY } from '@/lib/guest-cart/use-guest-cart-quote';
 import { parseVnContactPhone, parseVnPhoneInput } from '@tubutree/app-core/phone-input';
 import { maskOrderZaloPhone } from '@tubutree/app-core/order-zalo';
 import { fillCopy } from '@tubutree/app-core/shop-copy';
@@ -157,6 +158,11 @@ export function GuestCheckout({ welcomeAmount }: { welcomeAmount: number | null 
     placeholderData: (prev) => prev,
   });
   const quote = settledInput !== null ? quoteQ.data : undefined;
+  // Máy chủ vừa lấy địa chỉ này làm địa chỉ gần nhất: số phí và tổng giỏ /gio-hang đã đệm có thể theo địa chỉ cũ.
+  const qc = useQueryClient();
+  useEffect(() => {
+    if (quoteQ.data && !quoteQ.isPlaceholderData) qc.removeQueries({ queryKey: GUEST_CART_QUOTE_KEY });
+  }, [qc, quoteQ.data, quoteQ.isPlaceholderData]);
   const quoteFresh = !!quote && settledInput === quoteInput && !quoteQ.isPlaceholderData && !quoteQ.isFetching;
   const blocked = quote?.blockedPaymentMethods ?? {};
   useEffect(() => {

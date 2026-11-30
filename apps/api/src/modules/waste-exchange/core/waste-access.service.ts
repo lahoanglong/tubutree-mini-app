@@ -1,7 +1,7 @@
 import { ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import type { WasteEligibility, WastePointKind, WastePointStaffRole, WastePointStatus } from '@tubutree/shared-types';
-import { isRealUser, REAL_USER_REQUIRED_MSG } from '../../../common/real-user';
+import { isSignedInUser, REAL_USER_REQUIRED_MSG } from '../../../common/real-user';
 import { assertActiveStaff, type ActiveStaff } from '../../../common/staff-access';
 import { PrismaService } from '../../../prisma/prisma.service';
 import { WASTE_MESSAGES } from './waste-messages';
@@ -29,7 +29,8 @@ export interface WastePointAccess {
 }
 
 export function eligibilityOf(u: { phone: string | null; zaloId: string | null }): WasteEligibility {
-  if (!isRealUser(u)) return 'GUEST';
+  // Tài khoản Email chưa có SĐT vẫn bị chặn ở bước dưới, nhưng với lời mời thêm SĐT chứ không phải "đăng nhập Zalo".
+  if (!isSignedInUser(u)) return 'GUEST';
   if (!u.phone) return 'NEED_PHONE';
   return 'OK';
 }

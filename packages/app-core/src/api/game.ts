@@ -1,3 +1,4 @@
+import type { GameWeekRuns } from '@tubutree/shared-types';
 import type { HttpClient } from '../http';
 import { errorCode, errorStatus } from './error-status';
 import type { ArcadeGameId, ArcadeWindowId } from '../arcade/arcade-config';
@@ -365,6 +366,8 @@ export interface ArcadeStatus {
   windowBonus: boolean;
   nextWindowAt: string | null;
   quizClaimed: boolean;
+  /** Ván máy chủ đã nhận theo ngày VN của tuần này (xem `GameWeekRuns`); vắng khi chưa là user thật hay máy chủ cũ. */
+  weekRuns?: GameWeekRuns;
 }
 export type { HomeQuizResult } from './home-quiz';
 /** Xin mã ván lúc khách bấm Chơi (công khai: khách chưa đăng nhập cũng xin được, để đăng nhập xong vẫn nhận thưởng ván đó). */

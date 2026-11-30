@@ -1,6 +1,6 @@
 import { BadRequestException, Injectable, Logger, Optional } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service';
-import { isRealUser } from '../../common/real-user';
+import { isSignedInUser } from '../../common/real-user';
 import { FaqService } from '../faq/faq.service';
 import { AdvisorStatsService, type AdvisorOutcome } from './advisor-stats.service';
 import { MAX_INPUT_CHARS } from './gateway-prompt';
@@ -117,7 +117,8 @@ export class AiAdvisorService {
     if (!this.allowUser(userId)) return done('fallback', USER_LIMIT_REPLY);
 
     const user = await this.prisma.user.findUnique({ where: { id: userId }, select: { phone: true, zaloId: true } });
-    if (!isRealUser(user) && !this.allowGuest()) {
+    // Trợ lý mua sắm là dịch vụ, không phải quà: tài khoản Email chưa có SĐT vẫn dùng được (PO A3 chỉ chặn quyền lợi khuyến mãi).
+    if (!isSignedInUser(user) && !this.allowGuest()) {
       this.refundUser(userId);
       return done('fallback', BUSY_REPLY);
     }

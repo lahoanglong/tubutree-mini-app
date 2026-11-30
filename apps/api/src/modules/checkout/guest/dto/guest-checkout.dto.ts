@@ -4,6 +4,7 @@ import {
   ArrayMinSize,
   IsArray,
   IsBoolean,
+  IsDefined,
   IsIn,
   IsInt,
   IsOptional,
@@ -49,12 +50,21 @@ export class GuestAddressDto {
   @IsString() @MaxLength(20) wardCode!: string;
 }
 
-export class GuestQuoteDto {
+class GuestLinesDto {
   @IsArray() @ArrayMinSize(1) @ArrayMaxSize(GUEST_MAX_LINES) @ValidateNested({ each: true }) @Type(() => GuestLineDto) lines!: GuestLineDto[];
-  @ValidateNested() @Type(() => GuestAddressDto) address!: GuestAddressDto;
 }
 
-export class GuestPlaceOrderDto extends GuestQuoteDto {
+/**
+ * Báo giá của khách web. Trang thanh toán luôn gửi `address`; giỏ /gio-hang không có biểu mẫu địa chỉ nên bỏ trống, khi đó máy chủ báo giá theo
+ * địa chỉ khách nhập gần nhất trên thiết bị này, chưa có thì chỉ tiền hàng (GuestCheckoutService.quote).
+ */
+export class GuestQuoteDto extends GuestLinesDto {
+  @IsOptional() @ValidateNested() @Type(() => GuestAddressDto) address?: GuestAddressDto;
+}
+
+export class GuestPlaceOrderDto extends GuestLinesDto {
+  // `ValidateNested` bỏ qua giá trị vắng: thiếu `IsDefined` thì đơn không địa chỉ lọt qua kiểm tra và hỏng ở bước ghi địa chỉ (500).
+  @IsDefined() @ValidateNested() @Type(() => GuestAddressDto) address!: GuestAddressDto;
   @IsIn(['COD', 'BANK_TRANSFER']) paymentMethod!: 'COD' | 'BANK_TRANSFER';
   @IsOptional() @IsInt() @Min(0) expectedTotal?: number;
   @IsOptional() @Trim() @IsString() @MaxLength(500) @Matches(NO_HTML, NO_HTML_MSG) note?: string;

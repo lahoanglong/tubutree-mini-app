@@ -46,6 +46,8 @@ describe('orderDetailUrl: link xem đơn trong tin Zalo của người mua (w37-
     for (const owner of [
       { ...GUEST, phone: '0901234567' },
       { ...GUEST, zaloId: 'zalo_real_123' },
+      // Tài khoản web đăng nhập bằng Email chưa có SĐT: không nhận quyền lợi khuyến mãi (PO A3) nhưng vẫn đăng nhập xem được đơn của mình.
+      { ...GUEST, zaloId: 'email_3f9a0c1d2e' },
     ]) {
       expect(orderDetailUrl(make({ guestTokenHash: HASH, owner }))).toBe('https://tubutree.com/tai-khoan/don-hang/TB7K4M');
     }

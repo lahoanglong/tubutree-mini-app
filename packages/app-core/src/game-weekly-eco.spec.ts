@@ -7,6 +7,7 @@ import {
   countsForWeeklyRun,
   countsMatcherForWeeklyRun,
   longestCareRun,
+  mergeRunCounts,
   parseRunCounts,
   readCareBest,
   readRunCounts,
@@ -281,5 +282,42 @@ describe('weeklyEcoCopy', () => {
     expect(weeklyEcoCopy.itemAria({ ...m, progress: 3, done: true })).toBe('Chơi game xanh: đã xong 3/3');
     expect(weeklyEcoCopy.groupAria(2, 3)).toBe('Nhiệm vụ tuần này, đã xong 2 trên 3');
     expect(weeklyEcoCopy.progress(2, 3)).toBe('2/3');
+  });
+});
+
+describe('mergeRunCounts (đồng bộ Nhiệm vụ tuần web và Mini App)', () => {
+  // Thứ 4 11/11/2026 10:00 giờ VN; tuần từ Thứ 2 09/11.
+  const NOW = new Date('2026-11-11T03:00:00Z');
+
+  it('lấy số lớn hơn của từng ngày, không cộng dồn ván nằm ở cả hai', () => {
+    const merged = mergeRunCounts({ '2026-11-09': 1, '2026-11-10': 2 }, { '2026-11-10': 1, '2026-11-11': 2 });
+    expect(merged).toEqual({ '2026-11-09': 1, '2026-11-10': 2, '2026-11-11': 2 });
+    expect(weekRunCount(merged, NOW)).toBe(5);
+  });
+
+  it('chơi ở Mini App, mở web chưa có bộ đếm: tiến độ lấy từ máy chủ', () => {
+    expect(weekRunCount(mergeRunCounts({}, { '2026-11-09': 2, '2026-11-11': 1 }), NOW)).toBe(3);
+  });
+
+  it('ván máy chủ không ghi sổ (hết lượt thưởng) chỉ có trên máy: giữ số của máy', () => {
+    expect(mergeRunCounts({ '2026-11-11': 4 }, { '2026-11-11': 1 })).toEqual({ '2026-11-11': 4 });
+  });
+
+  it('máy chủ cũ (không có weekRuns), null hay sai kiểu: giữ nguyên bộ đếm trên máy', () => {
+    const local = { '2026-11-10': 2 };
+    expect(mergeRunCounts(local, undefined)).toEqual(local);
+    expect(mergeRunCounts(local, null)).toEqual(local);
+    expect(mergeRunCounts(local, 'x' as unknown as Record<string, number>)).toEqual(local);
+  });
+
+  it('bỏ ngày lạ, số âm, số lẻ, sai kiểu; kẹp trần mỗi ngày; không đổi bộ đếm gốc', () => {
+    const local = { '2026-11-10': 1 };
+    const merged = mergeRunCounts(local, { 'không-phải-ngày': 5, '2026-11-09': -1, '2026-11-10': 1.5, '2026-11-11': '3', '2026-11-12': 5000 });
+    expect(merged).toEqual({ '2026-11-10': 1, '2026-11-12': 999 });
+    expect(local).toEqual({ '2026-11-10': 1 });
+  });
+
+  it('ván tuần trước của máy chủ không vào tiến độ tuần này', () => {
+    expect(weekRunCount(mergeRunCounts({}, { '2026-11-08': 3, '2026-11-11': 1 }), NOW)).toBe(1);
   });
 });

@@ -31,15 +31,16 @@ function setup(users: { findUnique?: jest.Mock; findMany?: jest.Mock; create?: j
 describe('AuthService.loginWithVerifiedEmail', () => {
   afterEach(() => jest.restoreAllMocks());
 
-  it('lần đầu: tạo tài khoản email (zaloId email_<băm>, lưu email) là user thật, cấp quà chào mừng, trả đúng cặp token như Zalo', async () => {
+  // PO A3 (30/11): tài khoản Email chưa có SĐT hay Zalo không là user thật nên không nhận voucher chào mừng (vẫn mua và tích điểm đơn).
+  it('lần đầu: tạo tài khoản email (zaloId email_<băm>, lưu email), chưa là user thật nên không cấp quà chào mừng, trả đúng cặp token như Zalo', async () => {
     const { svc, user, vouchers } = setup();
     const res = await svc.loginWithVerifiedEmail('khach@gmail.com', { referralCode: undefined, firstTouch: { source: 'facebook' } });
     expect(user.create).toHaveBeenCalledTimes(1);
     const data = user.create.mock.calls[0][0].data;
     expect(data.zaloId).toBe(emailLoginZaloId('khach@gmail.com'));
     expect(data.email).toBe('khach@gmail.com');
-    expect(isRealUser({ zaloId: data.zaloId, phone: null })).toBe(true);
-    expect(vouchers.grantWelcomeNow).toHaveBeenCalledWith('new-u', { becameRealNow: true });
+    expect(isRealUser({ zaloId: data.zaloId, phone: null })).toBe(false);
+    expect(vouchers.grantWelcomeNow).not.toHaveBeenCalled();
     expect(res.accessToken).toBe('access-jwt');
     expect(res.refreshToken).toMatch(/^[A-Za-z0-9_-]{40,}$/);
     expect(res.user.id).toBe('new-u');

@@ -92,6 +92,9 @@ describe('orderGuestSource — badge nguồn khách', () => {
     [{ guestPhone: null, user: { phone: null, zaloId: 'guest_h_abc' } }, 'guest'],
     [{ guestPhone: null, user: { phone: '0901234567', zaloId: 'guest_h_abc' } }, null],
     [{ guestPhone: null, user: { phone: null, zaloId: '123' } }, null],
+    // Tài khoản Email chưa có SĐT (PO A3: không phải user thật cho khuyến mãi) vẫn là đơn tài khoản, không gắn nhãn khách vãng lai.
+    [{ guestPhone: null, user: { phone: null, zaloId: 'email_3f9a0c1d2e' } }, null],
+    [{ guestPhone: '0901234567', user: { phone: null, zaloId: 'email_3f9a0c1d2e' } }, 'merged'],
     [{ guestPhone: null, user: null }, null],
   ])('%j → %s', (o, expected) => {
     expect(orderGuestSource(o)).toBe(expected);

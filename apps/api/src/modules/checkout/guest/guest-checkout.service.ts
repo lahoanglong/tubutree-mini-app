@@ -5,7 +5,7 @@ import { createHash } from 'node:crypto';
 import { PrismaService } from '../../../prisma/prisma.service';
 import type { Env } from '../../../config/env.validation';
 import { isRealUser } from '../../../common/real-user';
-import { flashIpHash } from '../../flash-sale/flash-buyer-keys';
+import { buyerFlashLimitKeys, flashIpHash } from '../../flash-sale/flash-buyer-keys';
 import { safeEqualStrings } from '../../../common/safe-equal';
 import { SystemConfigService } from '../../system-config/system-config.service';
 import { AnalyticsEventsService } from '../../analytics/analytics-events.service';
@@ -196,8 +196,15 @@ export class GuestCheckoutService {
     };
     return this.prisma.$transaction(async (tx) => {
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`guest-address:${userId}`}))`;
-      const same = await tx.address.findFirst({ where: { userId, ...fields }, select: { id: true } });
-      if (same) return same.id;
+      const same = await tx.address.findFirst({ where: { userId, ...fields }, select: { id: true, isDefault: true } });
+      if (same) {
+        // Quay lại địa chỉ đã nhập trước đó: nó thành địa chỉ gần nhất, để giỏ /gio-hang (`lastAddressId`) tính phí đúng địa chỉ trang thanh toán vừa dùng.
+        if (!same.isDefault) {
+          await tx.address.updateMany({ where: { userId, id: { not: same.id } }, data: { isDefault: false } });
+          await tx.address.update({ where: { id: same.id }, data: { isDefault: true } });
+        }
+        return same.id;
+      }
       const created = await tx.address.create({ data: { ...fields, userId, isDefault: true }, select: { id: true } });
       await tx.address.updateMany({ where: { userId, id: { not: created.id } }, data: { isDefault: false } });
       // addresses không có cột thời gian; id cuid tăng theo thời điểm tạo nên giữ các dòng có id lớn nhất.
@@ -207,12 +214,29 @@ export class GuestCheckoutService {
     });
   }
 
+  /** Địa chỉ khách nhập gần nhất trên thiết bị này (addressFor giữ dòng mới nhất là mặc định); null khi chưa từng báo giá có địa chỉ. */
+  private async lastAddressId(userId: string): Promise<string | null> {
+    return (await this.prisma.address.findFirst({ where: { userId, isDefault: true }, orderBy: { id: 'desc' }, select: { id: true } }))?.id ?? null;
+  }
+
+  /**
+   * Báo giá có `address` (trang thanh toán) như trước. Không có `address` (giỏ /gio-hang): theo địa chỉ khách nhập gần nhất trên thiết bị này
+   * (cùng dòng địa chỉ nên cùng số với trang thanh toán); chưa từng nhập thì chỉ tiền hàng, giảm combo và Hộp Xanh, `shippingFee` và `total` là
+   * null (web hiện phí giao ước tính).
+   */
   async quote(meta: GuestRequestMeta, dto: GuestQuoteDto) {
     const settings = await this.settingsOrNotFound();
     const user = await this.guestUser(meta.deviceId);
     await this.syncCart(user.id, dto.lines);
-    const addressId = await this.addressFor(user.id, dto.address);
-    const q = await this.checkout.quote(user.id, { addressId } as QuoteDto, { ipHash: this.ipHashOf(meta.ip) });
+    const ipHash = this.ipHashOf(meta.ip);
+    const addressId = dto.address ? await this.addressFor(user.id, dto.address) : await this.lastAddressId(user.id);
+    if (!addressId) {
+      const goods = await this.checkout.goodsQuote(user.id, buyerFlashLimitKeys(user, { phone: null, ipHash }));
+      return { ...goods, shippingFee: null, total: null };
+    }
+    const q = dto.address
+      ? await this.checkout.quote(user.id, { addressId } as QuoteDto, { ipHash })
+      : await this.checkout.quoteSilent(user.id, { addressId } as QuoteDto, { ipHash });
     const blockedPaymentMethods: Record<string, string> = {};
     for (const method of ['COD', 'BANK_TRANSFER'] as const) {
       const reason = q.blockedPaymentMethods[method];

@@ -391,6 +391,11 @@ export class CheckoutService {
     }
   }
 
+  /** Như `quote` nhưng không ghi `order_place_failed`: giỏ khách /gio-hang tự hỏi mỗi khi giỏ đứng yên, lỗi ở đó không phải một lần thanh toán hỏng. */
+  async quoteSilent(userId: string, dto: QuoteDto, guest: GuestPricingContext | false = false, buyerIpHash: string | null = null) {
+    return this.quoteInner(userId, dto, guest, buyerIpHash);
+  }
+
   private async quoteInner(userId: string, dto: QuoteDto, guest: GuestPricingContext | false, buyerIpHash: string | null) {
     const pickupInput = pickupInputOf(dto);
     // Ghi công (tra "chạm" giới thiệu) và quà chờ gắn đơn không phụ thuộc giỏ: bắt đầu cùng lúc với phần tính giá thay vì nối trước/sau nó.
@@ -1363,6 +1368,18 @@ export class CheckoutService {
     }
     const subtotal = subset ? items.reduce((s, l) => s + l.total, 0) : fullCart.subtotal;
     return { ...fullCart, items, subtotal };
+  }
+
+  /**
+   * Tiền hàng của cả giỏ khi chưa có địa chỉ (giỏ khách web /gio-hang chưa từng nhập địa chỉ): cùng dòng giỏ, cùng khoá Giờ vàng và cùng bước
+   * combo + Hộp Xanh với báo giá của khách web (`compute`, không gian hàng, không mã), nên tạm tính và mức giảm khớp trang thanh toán. Phí giao
+   * cần địa chỉ nên không có ở đây.
+   */
+  async goodsQuote(userId: string, flashLimitKeys: readonly string[]): Promise<{ subtotal: number; comboDiscount: number; greenBoxDiscount?: number }> {
+    const cart = await this.checkoutLines(userId, undefined, flashLimitKeys);
+    if (cart.items.length === 0) throw new BadRequestException('Chưa chọn sản phẩm để thanh toán.');
+    const { combo, greenBox } = await this.couponBase(cart.items, undefined, userId, null);
+    return { subtotal: cart.subtotal, comboDiscount: combo.total, ...(greenBox ? { greenBoxDiscount: greenBox.total } : {}) };
   }
 
   private async deliveryAddress(userId: string, addressId: string) {

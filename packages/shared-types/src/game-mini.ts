@@ -116,6 +116,13 @@ export type MiniErrorCode = (typeof MINI_ERROR_CODES)[keyof typeof MINI_ERROR_CO
 /** Vì sao ván không có thưởng (biết trước khi chơi, hiện "ván này không tính thưởng"). */
 export type MiniNoRewardReason = 'NOT_LOGGED_IN' | 'NOT_REAL_USER' | 'ACCOUNT_TOO_NEW' | 'NO_REWARDED_ROUNDS_LEFT';
 
+/**
+ * `GET /game/arcade/status` → `weekRuns` (chỉ có khi tài khoản là user thật): số ván máy chủ đã nhận theo ngày giờ VN (`YYYY-MM-DD`) từ Thứ 2
+ * tuần này tới hôm nay, gồm ván có thưởng của game mini đã nộp, lượt Chọn Chuẩn Xanh có ghi sổ và lượt thưởng của mini game arcade. Web và Mini App gộp với
+ * bộ đếm trên máy bằng max từng ngày, để Nhiệm vụ tuần và dải Nhịp Sống Xanh giống nhau trên mọi thiết bị của cùng tài khoản.
+ */
+export type GameWeekRuns = Record<string, number>;
+
 /** Trần đã hạ thưởng của một ván: 💧/điểm trong ngày của tài khoản, số tài khoản trên thiết bị, ngân sách điểm toàn hệ thống, bình 💧 đầy. */
 export const MINI_CAP_IDS = ['account_water', 'account_points', 'device', 'global', 'tank'] as const;
 export type MiniCapId = (typeof MINI_CAP_IDS)[number];

@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { act } from 'react';
 import { QueryClient } from '@tanstack/react-query';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { subtotalBucket } from '@tubutree/shared-types';
@@ -512,5 +513,131 @@ describe('/gio-hang — khách chưa đăng nhập, lời báo "Mua lại đơn 
     putGuestLines([{ variationId: 'v1', slug: 'dau-goi', quantity: 1 }]);
     const c = await mount(clientWith(true), (el) => !!el.querySelector('[data-testid="cart-line"][data-state="ok"]'));
     expect(c.querySelector('[data-testid="guest-reorder-note"]')).toBeNull();
+  });
+});
+
+// PO A4 (30/11): đặt hàng không đăng nhập bật thì giỏ khách hỏi máy chủ (`POST /checkout/guest/quote` không kèm địa chỉ) khi giỏ đứng yên,
+// để giảm combo, Hộp Xanh, phí giao và tổng cùng số với /thanh-toan. Chưa có báo giá khớp giỏ hiện tại thì giữ cách tính trên máy.
+describe('GuestCartView — số tiền của máy chủ khi đặt hàng không đăng nhập bật', () => {
+  type Quote = { subtotal: number; comboDiscount: number; greenBoxDiscount?: number; shippingFee: number | null; total: number | null };
+  let quote: (lines: { variationId: string; quantity: number }[]) => Response;
+  let quoteBodies: { lines: { variationId: string; quantity: number }[]; address?: unknown }[];
+  let quoteDevices: (string | null)[];
+  const reply = (q: Quote) => () => json(q);
+
+  beforeEach(() => {
+    quoteBodies = [];
+    quoteDevices = [];
+    quote = reply({ subtotal: 300_000, comboDiscount: 40_000, greenBoxDiscount: 10_000, shippingFee: null, total: null });
+    const base = globalThis.fetch as unknown as (url: string, init?: RequestInit) => Promise<Response>;
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string, init?: RequestInit) => {
+        const u = new URL(url);
+        if (u.pathname.endsWith('/config/public')) {
+          calls.push(u);
+          return json({ ...PUBLIC_CONFIG_FALLBACK, webGuestCartEnabled: true, webGuestCheckoutEnabled: true });
+        }
+        if (u.pathname.endsWith('/checkout/guest/quote')) {
+          calls.push(u);
+          const body = JSON.parse(String(init?.body)) as (typeof quoteBodies)[number];
+          quoteBodies.push(body);
+          quoteDevices.push(new Headers(init?.headers).get('x-guest-device'));
+          return quote(body.lines);
+        }
+        return base(url, init);
+      }),
+    );
+  });
+
+  const qcOn = () => {
+    const qc = clientWith(null);
+    qc.setQueryData(['public-config'], { ...PUBLIC_CONFIG_FALLBACK, webGuestCartEnabled: true, webGuestCheckoutEnabled: true });
+    return qc;
+  };
+  const mountOn = async (until: (c: HTMLElement) => boolean) => {
+    const r = render(<GuestCartView empty={<p>Giỏ trống</p>} gridClassName="grid" />, qcOn());
+    mounted.push(r);
+    await waitUntil(() => until(r.container));
+    return r.container;
+  };
+  const waitUntil = async (cond: () => boolean, ms = 3000) => {
+    const end = Date.now() + ms;
+    while (!cond() && Date.now() < end) {
+      await act(async () => {
+        await new Promise((res) => setTimeout(res, 20));
+      });
+    }
+  };
+  const text = (c: HTMLElement, id: string) => c.querySelector(`[data-testid="${id}"]`)?.textContent ?? null;
+  const summary = (c: HTMLElement) => c.querySelector('[data-testid="cart-summary"]')!.textContent ?? '';
+
+  it('chưa có địa chỉ: một lần hỏi (chỉ các dòng, kèm mã thiết bị), hiện giảm combo và Hộp Xanh tách dòng, tổng là tiền hàng đã giảm', async () => {
+    putGuestLines([{ variationId: 'v1', slug: 'dau-goi', quantity: 2 }]);
+    const c = await mountOn((el) => !!el.querySelector('[data-testid="cart-combo-discount"]'));
+
+    expect(quoteBodies).toEqual([{ lines: [{ variationId: 'v1', quantity: 2 }] }]);
+    expect(quoteDevices[0]).toMatch(/\S{8,}/);
+    expect(text(c, 'cart-combo-discount')).toBe(`Giảm giá combo-${formatVnd(30_000)}`);
+    expect(text(c, 'cart-green-box-discount')).toBe(`${fillCopy('greenBox.name')}-${formatVnd(10_000)}`);
+    expect(summary(c)).toContain(`${fillCopy('cart.subtotalNet')}${formatVnd(260_000)}`);
+    expect(text(c, 'cart-total-value')).toBe(formatVnd(260_000));
+    expect(text(c, 'cart-saving')).toBe(fillCopy('cart.saving', { x: formatVnd(40_000) }));
+    expect(c.querySelector('a[data-testid="guest-cart-login"]')!.getAttribute('href')).toBe('/thanh-toan');
+  });
+
+  it('thiết bị đã có địa chỉ: phí và tổng đúng số máy chủ, cùng nhãn trang thanh toán', async () => {
+    quote = reply({ subtotal: 300_000, comboDiscount: 30_000, shippingFee: 0, total: 270_000 });
+    putGuestLines([{ variationId: 'v1', slug: 'dau-goi', quantity: 2 }]);
+    const c = await mountOn((el) => text(el, 'cart-total-value') === formatVnd(270_000));
+
+    expect(text(c, 'cart-ship-estimate')).toBe(`Phí vận chuyển${fillCopy('cart.shipEstimateFree')}`);
+    expect(summary(c)).toContain(`Tổng cộng${formatVnd(270_000)}`);
+    expect(c.querySelector('[data-testid="cart-green-box-discount"]')).toBeNull();
+    expect(text(c, 'cart-combo-discount')).toBe(`Giảm giá combo-${formatVnd(30_000)}`);
+  });
+
+  it('bấm + liên tục: không hiện số của giỏ cũ lúc chờ, chỉ hỏi lại một lần khi giỏ đứng yên', async () => {
+    quote = (lines) => {
+      const qty = lines[0]!.quantity;
+      return json({ subtotal: 150_000 * qty, comboDiscount: 10_000 * qty, shippingFee: null, total: null });
+    };
+    putGuestLines([{ variationId: 'v1', slug: 'dau-goi', quantity: 1 }]);
+    const c = await mountOn((el) => text(el, 'cart-total-value') === formatVnd(140_000));
+    expect(quoteBodies).toHaveLength(1);
+
+    click(c.querySelector('button[aria-label="Tăng số lượng Dầu gội bồ kết"]'));
+    await flush(2);
+    click(c.querySelector('button[aria-label="Tăng số lượng Dầu gội bồ kết"]'));
+    await flush(2);
+    // Đang chờ: tính trên máy (3 × 150.000), không còn dòng giảm của giỏ 1 món.
+    expect(text(c, 'cart-total-value')).toBe(formatVnd(450_000));
+    expect(c.querySelector('[data-testid="cart-combo-discount"]')).toBeNull();
+
+    await waitUntil(() => text(c, 'cart-total-value') === formatVnd(420_000));
+    expect(text(c, 'cart-total-value')).toBe(formatVnd(420_000));
+    expect(quoteBodies.map((b) => b.lines[0]!.quantity)).toEqual([1, 3]);
+  });
+
+  it('máy chủ từ chối (API cũ bắt buộc địa chỉ): giữ cách tính trên máy, không dòng giảm', async () => {
+    quote = () => json({ message: 'address must be an object' }, 400);
+    putGuestLines([{ variationId: 'v1', slug: 'dau-goi', quantity: 2 }]);
+    const c = await mountOn(() => quoteBodies.length > 0);
+    await flush(4);
+    expect(text(c, 'cart-total-value')).toBe(formatVnd(300_000));
+    expect(c.querySelector('[data-testid="cart-combo-discount"]')).toBeNull();
+    expect(c.querySelector('[data-testid="cart-saving"]')).toBeNull();
+  });
+
+  it('đặt hàng không đăng nhập tắt: không hỏi báo giá', async () => {
+    putGuestLines([{ variationId: 'v1', slug: 'dau-goi', quantity: 2 }]);
+    const r = render(<GuestCartView empty={<p>Giỏ trống</p>} gridClassName="grid" />, clientWith(true));
+    mounted.push(r);
+    await waitUntil(() => !!r.container.querySelector('[data-state="ok"]'));
+    await act(async () => {
+      await new Promise((res) => setTimeout(res, 800));
+    });
+    expect(quoteBodies).toHaveLength(0);
+    expect(text(r.container, 'cart-total-value')).toBe(formatVnd(300_000));
   });
 });

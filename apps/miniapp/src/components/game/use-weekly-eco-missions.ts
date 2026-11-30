@@ -1,6 +1,6 @@
 import { useEffect, useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { longestCareRun, readCareBest, readRunCounts, recordCareBest, weeklyEco, type WeeklyEco } from '@tubutree/app-core/game-weekly-eco';
+import { longestCareRun, mergeRunCounts, readCareBest, readRunCounts, recordCareBest, weeklyEco, type WeeklyEco } from '@tubutree/app-core/game-weekly-eco';
 import { externalClaimsQuery } from '@tubutree/app-core/queries/external-points';
 import { useRealUser } from '../../hooks/use-real-user';
 import { usePublicConfig } from '../../hooks/use-public-config';
@@ -18,7 +18,7 @@ const CLAIMS_PAGE_SIZE = 10;
 /**
  * Dữ liệu của khối Nhiệm vụ tuần (cùng việc với `use-weekly-eco-missions.ts` của web): lượt quét đơn sàn từ lịch sử quét (chỉ khi cờ quét đơn sàn bật), số ván
  * mini game trong tuần từ bộ đếm trên máy theo thiết bị (ghi lúc ván được máy chủ nhận, `recordWeeklyRun`; đọc lại mỗi khi trạng thái mini game tải lại, vì lúc đó ván vừa gửi đã
- * làm mới truy vấn này), và số ngày chăm vườn liên tiếp từ các ô của dải Nhịp Sống Xanh (kèm kỷ lục của tuần nhớ trên máy, vì bỏ một ngày là các ô cũ hiện lại
+ * làm mới truy vấn này) gộp max từng ngày với số ván máy chủ đã nhận của tài khoản (`weekRuns`, cùng truy vấn: ván chơi trên web cũng tính), và số ngày chăm vườn liên tiếp từ các ô của dải Nhịp Sống Xanh (kèm kỷ lục của tuần nhớ trên máy, vì bỏ một ngày là các ô cũ hiện lại
  * "chưa làm"). Qua nửa đêm giờ VN các ô đổi nên tiến độ tính lại. `ready` false khi còn chờ cấu hình hay lịch sử quét: chưa đủ dữ liệu để biết có mấy ô và ô nào đã xong.
  */
 export function useWeeklyEcoMissions(input: { streakDays: number | undefined; lastCheckInAt: string | null | undefined; activeToday: boolean }): WeeklyEcoState {
@@ -31,8 +31,8 @@ export function useWeeklyEcoMissions(input: { streakDays: number | undefined; la
   const arcade = useQuery({ ...arcadeStatusQuery, enabled: real, staleTime: 30_000 });
   const claims = useQuery({ ...externalClaimsQuery(coreHttp, 1, CLAIMS_PAGE_SIZE), enabled: real && scanEnabled, staleTime: 60_000 });
 
-  // `dataUpdatedAt` chỉ để đọc lại bộ đếm sau mỗi lần trạng thái mini game về.
-  const runCounts = useMemo(() => readRunCounts(browserStorage()), [arcade.dataUpdatedAt]);
+  // `dataUpdatedAt` chỉ để đọc lại bộ đếm (và `weekRuns` vừa về) sau mỗi lần trạng thái mini game về.
+  const runCounts = useMemo(() => mergeRunCounts(readRunCounts(browserStorage()), arcade.data?.weekRuns), [arcade.dataUpdatedAt]);
   const careRun = longestCareRun(cells);
   useEffect(() => {
     recordCareBest(browserStorage(), scope, new Date(), careRun);

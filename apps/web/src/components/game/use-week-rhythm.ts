@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { RHYTHM_STORAGE_KEY, mergeLocalRhythmDays, parseLocalRhythmDays, vnDayKey, weekRhythm } from '@tubutree/app-core/game-week-rhythm';
+import { RHYTHM_STORAGE_KEY, mergeLocalRhythmDays, parseLocalRhythmDays, serverPlayDays, vnDayKey, weekRhythm } from '@tubutree/app-core/game-week-rhythm';
 import { gameArcadeStatusQuery } from '@tubutree/app-core/queries/game';
 import { useAuth } from '@/lib/auth-context';
 import { useAuthPhase } from '@/lib/auth-phase';
@@ -36,11 +36,14 @@ export function useWeekRhythm({ streakDays, lastCheckInAt, activeToday }: { stre
   const userId = useAuth().user?.id;
   const authed = useAuthPhase() === 'authenticated';
   const arcade = useQuery({ ...gameArcadeStatusQuery(coreHttp), enabled: authed });
-  const playedToday = arcade.data ? Object.values(arcade.data.games).some((g) => (g?.used ?? 0) > 0) : false;
+  const [dayKey, setDayKey] = useState(() => vnDayKey(new Date()));
+  // Ngày đã chơi ở bất kỳ thiết bị nào của tài khoản (máy chủ đếm, cùng truy vấn): ván chơi ở Mini App tô dải trên web và ngược lại.
+  const weekRuns = arcade.data?.weekRuns;
+  const serverDays = useMemo(() => serverPlayDays(weekRuns), [weekRuns]);
+  const playedToday = (arcade.data ? Object.values(arcade.data.games).some((g) => (g?.used ?? 0) > 0) : false) || serverDays.includes(dayKey);
   const todayDone = activeToday || playedToday;
   const key = `${RHYTHM_STORAGE_KEY}.${userId ?? 'anon'}`;
 
-  const [dayKey, setDayKey] = useState(() => vnDayKey(new Date()));
   const [localDays, setLocalDays] = useState(() => readDays(key));
 
   useEffect(() => {
@@ -59,9 +62,9 @@ export function useWeekRhythm({ streakDays, lastCheckInAt, activeToday }: { stre
   }, [key, todayDone, dayKey]);
 
   return useMemo(
-    () => weekRhythm({ now: new Date(), streakDays, lastCheckInAt, todayDone, localDays }),
+    () => weekRhythm({ now: new Date(), streakDays, lastCheckInAt, todayDone, localDays: serverDays.length > 0 ? [...localDays, ...serverDays] : localDays }),
     // dayKey đổi khi qua nửa đêm: buộc tính lại với ngày mới.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [streakDays, lastCheckInAt, todayDone, localDays, dayKey],
+    [streakDays, lastCheckInAt, todayDone, localDays, serverDays, dayKey],
   );
 }
