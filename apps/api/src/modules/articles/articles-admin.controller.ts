@@ -1,11 +1,16 @@
 import { Body, Controller, Get, Param, Patch, Post } from '@nestjs/common';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { Roles } from '../../common/decorators/roles.decorator';
+import { AllowStaff } from '../../common/staff-permissions';
 import { ArticlesService } from './articles.service';
-import { CreateArticleDto, UpdateArticleDto } from './dto/article.dto';
+import { ArticleClaimsCheckDto, CreateArticleDto, PublishArticleDto, UpdateArticleDto } from './dto/article.dto';
 
-/** Soạn bài "Cẩm nang" (/admin/cam-nang). Chỉ ADMIN; không có xoá: gỡ bài là chuyển về nháp. */
+/**
+ * Soạn bài "Cẩm nang" (/admin/cam-nang). ADMIN và STAFF nhóm MARKETING soạn, lưu nháp và gửi duyệt; chỉ ADMIN đăng và gỡ.
+ * Không có xoá: gỡ bài là chuyển về nháp.
+ */
 @Roles('ADMIN')
+@AllowStaff('MARKETING')
 @Controller('admin/articles')
 export class ArticlesAdminController {
   constructor(private readonly articles: ArticlesService) {}
@@ -13,6 +18,12 @@ export class ArticlesAdminController {
   @Get()
   list() {
     return this.articles.adminList();
+  }
+
+  /** Khai trước `:id` để đường dẫn tĩnh không bị nuốt. */
+  @Post('claims-check')
+  claimsCheck(@Body() dto: ArticleClaimsCheckDto) {
+    return this.articles.claimsCheck(dto);
   }
 
   @Get(':id')
@@ -28,5 +39,25 @@ export class ArticlesAdminController {
   @Patch(':id')
   update(@Param('id') id: string, @Body() dto: UpdateArticleDto, @CurrentUser('sub') adminId: string) {
     return this.articles.update(id, dto, adminId);
+  }
+
+  @Post(':id/submit')
+  submit(@Param('id') id: string, @CurrentUser('sub') userId: string) {
+    return this.articles.submit(id, userId);
+  }
+
+  /** `@AllowStaff()` rỗng ở handler ghi đè nhóm MARKETING của lớp: STAFF không bao giờ đăng được. */
+  @Roles('ADMIN')
+  @AllowStaff()
+  @Post(':id/publish')
+  publish(@Param('id') id: string, @Body() dto: PublishArticleDto, @CurrentUser('sub') adminId: string) {
+    return this.articles.publish(id, adminId, dto.warnAck ?? []);
+  }
+
+  @Roles('ADMIN')
+  @AllowStaff()
+  @Post(':id/unpublish')
+  unpublish(@Param('id') id: string, @CurrentUser('sub') adminId: string) {
+    return this.articles.unpublish(id, adminId);
   }
 }

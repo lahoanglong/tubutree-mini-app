@@ -12,13 +12,13 @@ import { useToastedMessage, type AdminMsg } from '@/components/admin/admin-toast
 import { ProductPicker } from '@/components/admin/product-picker';
 import { hideBrokenImage } from '@tubutree/app-core/image-fallback';
 import { BTN_PRIMARY, BTN_SECONDARY, BTN_XS_DANGER, BTN_XS_SECONDARY, Field, INPUT_CLASS, ListSkeleton, LoadError, Notice, ToneBadge } from '@/components/admin/ui';
-import { createArticle, getAdminArticle, listAdminArticles, updateArticle, type AdminArticle, type ArticleInput } from './articles-api';
+import { createArticle, getAdminArticle, listAdminArticles, publishArticle, unpublishArticle, updateArticle, type AdminArticle, type ArticleInput } from './articles-api';
 
 const LIST_KEY = ['admin', 'articles'] as const;
 /** Google cắt mô tả quanh số ký tự này; dài hơn vẫn lưu được (tới ARTICLE_DESC_MAX). */
 const DESC_SOFT_MAX = 155;
 
-const FIELD_NAME = { title: 'Tiêu đề', description: 'Mô tả SEO', body: 'Nội dung', coverAlt: 'Chữ thay thế ảnh' } as const;
+const FIELD_NAME = { title: 'Tiêu đề', description: 'Mô tả SEO', body: 'Nội dung', coverAlt: 'Chữ thay thế ảnh', faq: 'Câu hỏi thường gặp' } as const;
 
 type Picked = { id: string; label: string; onSale: boolean };
 
@@ -60,7 +60,7 @@ export function ArticlesCard() {
                     {a.publishedAt ? ` · đăng ${formatDateTime(a.publishedAt)}` : ''}
                   </p>
                 </div>
-                <ToneBadge tone={a.status === 'PUBLISHED' ? 'success' : 'neutral'}>{a.status === 'PUBLISHED' ? 'Đang đăng' : 'Nháp'}</ToneBadge>
+                <ToneBadge tone={a.status === 'PUBLISHED' ? 'success' : 'neutral'}>{a.status === 'PUBLISHED' ? 'Đang đăng' : a.status === 'IN_REVIEW' ? 'Chờ duyệt' : 'Nháp'}</ToneBadge>
                 <button type="button" className={BTN_XS_SECONDARY} onClick={() => setEditing(a.id)}>
                   Sửa
                 </button>
@@ -86,7 +86,7 @@ const toInput = (a: AdminArticle): ArticleInput => ({
   coverAlt: a.coverAlt,
   bodyHtml: a.bodyHtml,
   productIds: a.productIds,
-  status: a.status,
+  status: a.status === 'PUBLISHED' ? 'PUBLISHED' : 'DRAFT',
 });
 
 function ArticleEditor({ id, onClose, onCreated }: { id: string | null; onClose: () => void; onCreated: (id: string) => void }) {
@@ -113,10 +113,24 @@ function ArticleEditor({ id, onClose, onCreated }: { id: string | null; onClose:
   const set = (patch: Partial<ArticleInput>) => setForm((f) => ({ ...f, ...patch }));
   const onTitle = (title: string) => set(slugTouched ? { title } : { title, slug: articleSlugFromTitle(title) });
 
+  // Lưu nội dung trước, rồi mới đổi trạng thái (máy chủ tách hai việc). Đăng không được thì bài vẫn nằm đó ở dạng nháp và lời báo của máy chủ hiện ra.
   const save = useMutation({
-    mutationFn: (body: ArticleInput) => (id ? updateArticle(id, body) : createArticle(body)),
-    onSuccess: (a) => {
-      setMsg({ ok: true, text: a.status === 'PUBLISHED' ? 'Đã lưu. Bài hiện trên web sau tối đa 5 phút.' : 'Đã lưu bản nháp.' });
+    mutationFn: async (body: ArticleInput): Promise<{ article: AdminArticle; notPublished?: string }> => {
+      const saved = id ? await updateArticle(id, body) : await createArticle(body);
+      try {
+        if (body.status === 'PUBLISHED' && saved.status !== 'PUBLISHED') return { article: await publishArticle(saved.id) };
+        if (body.status === 'DRAFT' && saved.status === 'PUBLISHED') return { article: await unpublishArticle(saved.id) };
+      } catch (e) {
+        return { article: saved, notPublished: actionErrorText(e) };
+      }
+      return { article: saved };
+    },
+    onSuccess: ({ article: a, notPublished }) => {
+      setMsg(
+        notPublished
+          ? { ok: false, text: `Đã lưu nội dung nhưng chưa đổi trạng thái được. ${notPublished}` }
+          : { ok: true, text: a.status === 'PUBLISHED' ? 'Đã lưu. Bài hiện trên web sau tối đa 5 phút.' : 'Đã lưu bản nháp.' },
+      );
       qc.setQueryData([...LIST_KEY, a.id], a);
       void qc.invalidateQueries({ queryKey: LIST_KEY, exact: true });
       if (!id) onCreated(a.id);

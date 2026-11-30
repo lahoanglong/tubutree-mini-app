@@ -1,10 +1,27 @@
-import { ArrayMaxSize, IsArray, IsIn, IsNotEmpty, IsOptional, IsString, MaxLength } from 'class-validator';
+import { Type } from 'class-transformer';
+import { ArrayMaxSize, IsArray, IsNotEmpty, IsOptional, IsString, Matches, MaxLength, ValidateNested } from 'class-validator';
 import { ARTICLE_BODY_MAX, ARTICLE_DESC_MAX, ARTICLE_PRODUCTS_MAX, ARTICLE_SLUG_MAX, ARTICLE_TITLE_MAX } from '@tubutree/shared-types';
 import { Trim } from '../../../common/decorators/trim.decorator';
 import { OptionalNotNull } from '../../../common/decorators/optional-not-null.decorator';
+import { PaginationQuery } from '../../../common/pagination';
 
-export const ARTICLE_STATUSES = ['DRAFT', 'PUBLISHED'] as const;
-export type ArticleStatusInput = (typeof ARTICLE_STATUSES)[number];
+export const ARTICLE_FAQ_MAX = 8;
+export const ARTICLE_FAQ_Q_MAX = 200;
+export const ARTICLE_FAQ_A_MAX = 1000;
+export const ARTICLE_SOURCES_MAX = 10;
+export const ARTICLE_SOURCE_LABEL_MAX = 120;
+export const ARTICLE_SOURCE_URL_MAX = 2000;
+export const ARTICLE_BYLINE_DEFAULT = 'Biên tập Tubu Tree';
+
+export class ArticleFaqDto {
+  @Trim() @IsString() @IsNotEmpty() @MaxLength(ARTICLE_FAQ_Q_MAX) q!: string;
+  @Trim() @IsString() @IsNotEmpty() @MaxLength(ARTICLE_FAQ_A_MAX) a!: string;
+}
+
+export class ArticleSourceDto {
+  @Trim() @IsString() @IsNotEmpty() @MaxLength(ARTICLE_SOURCE_LABEL_MAX) label!: string;
+  @Trim() @IsString() @MaxLength(ARTICLE_SOURCE_URL_MAX) @Matches(/^https?:\/\/[^\s/\\]\S*$/i, { message: 'url must be an http(s) link' }) url!: string;
+}
 
 export class CreateArticleDto {
   @Trim() @IsString() @IsNotEmpty() @MaxLength(ARTICLE_SLUG_MAX) slug!: string;
@@ -14,9 +31,16 @@ export class CreateArticleDto {
   @IsOptional() @Trim() @IsString() @MaxLength(200) coverAlt?: string | null;
   @IsString() @MaxLength(ARTICLE_BODY_MAX) bodyHtml!: string;
   @IsOptional() @IsArray() @ArrayMaxSize(ARTICLE_PRODUCTS_MAX) @IsString({ each: true }) @MaxLength(40, { each: true }) productIds?: string[];
-  @IsOptional() @IsIn(ARTICLE_STATUSES) status?: ArticleStatusInput;
+  @IsOptional() @IsString() @MaxLength(40) topicId?: string | null;
+  @IsOptional() @Trim() @IsString() @MaxLength(120) focusKeyword?: string | null;
+  @IsOptional() @IsArray() @ArrayMaxSize(ARTICLE_FAQ_MAX) @ValidateNested({ each: true }) @Type(() => ArticleFaqDto) faq?: ArticleFaqDto[];
+  @IsOptional() @IsArray() @ArrayMaxSize(ARTICLE_SOURCES_MAX) @ValidateNested({ each: true }) @Type(() => ArticleSourceDto) sources?: ArticleSourceDto[];
+  @IsOptional() @Trim() @IsString() @MaxLength(80) bylineName?: string;
+  @IsOptional() @Trim() @IsString() @MaxLength(80) expertName?: string | null;
+  @IsOptional() @Trim() @IsString() @MaxLength(120) expertTitle?: string | null;
 }
 
+/** Không có `status`: trạng thái chỉ đổi qua submit / publish / unpublish để luật duyệt không đi vòng được. */
 export class UpdateArticleDto {
   @OptionalNotNull() @Trim() @IsString() @IsNotEmpty() @MaxLength(ARTICLE_SLUG_MAX) slug?: string;
   @OptionalNotNull() @Trim() @IsString() @IsNotEmpty() @MaxLength(ARTICLE_TITLE_MAX) title?: string;
@@ -26,5 +50,30 @@ export class UpdateArticleDto {
   @IsOptional() @Trim() @IsString() @MaxLength(200) coverAlt?: string | null;
   @OptionalNotNull() @IsString() @MaxLength(ARTICLE_BODY_MAX) bodyHtml?: string;
   @OptionalNotNull() @IsArray() @ArrayMaxSize(ARTICLE_PRODUCTS_MAX) @IsString({ each: true }) @MaxLength(40, { each: true }) productIds?: string[];
-  @OptionalNotNull() @IsIn(ARTICLE_STATUSES) status?: ArticleStatusInput;
+  /** null bỏ chủ đề. */
+  @IsOptional() @IsString() @MaxLength(40) topicId?: string | null;
+  @IsOptional() @Trim() @IsString() @MaxLength(120) focusKeyword?: string | null;
+  @OptionalNotNull() @IsArray() @ArrayMaxSize(ARTICLE_FAQ_MAX) @ValidateNested({ each: true }) @Type(() => ArticleFaqDto) faq?: ArticleFaqDto[];
+  @OptionalNotNull() @IsArray() @ArrayMaxSize(ARTICLE_SOURCES_MAX) @ValidateNested({ each: true }) @Type(() => ArticleSourceDto) sources?: ArticleSourceDto[];
+  @OptionalNotNull() @Trim() @IsString() @MaxLength(80) bylineName?: string;
+  @IsOptional() @Trim() @IsString() @MaxLength(80) expertName?: string | null;
+  @IsOptional() @Trim() @IsString() @MaxLength(120) expertTitle?: string | null;
+}
+
+/** Các từ cảnh báo người duyệt đã xem; bài có từ cảnh báo ngoài danh sách này không đăng được. */
+export class PublishArticleDto {
+  @IsOptional() @IsArray() @ArrayMaxSize(100) @IsString({ each: true }) @MaxLength(120, { each: true }) warnAck?: string[];
+}
+
+/** Kiểm chữ khi đang soạn: ô còn rỗng vẫn được gửi (khác lúc lưu, không bắt buộc có chữ). */
+export class ArticleClaimsCheckDto {
+  @IsString() @MaxLength(ARTICLE_TITLE_MAX) title!: string;
+  @IsString() @MaxLength(ARTICLE_DESC_MAX) description!: string;
+  @IsString() @MaxLength(ARTICLE_BODY_MAX) bodyHtml!: string;
+  @IsOptional() @IsString() @MaxLength(200) coverAlt?: string | null;
+  @IsOptional() @IsArray() @ArrayMaxSize(ARTICLE_FAQ_MAX) @ValidateNested({ each: true }) @Type(() => ArticleFaqDto) faq?: ArticleFaqDto[];
+}
+
+export class ArticleListQuery extends PaginationQuery {
+  @IsOptional() @Trim() @IsString() @MaxLength(80) topic?: string;
 }
