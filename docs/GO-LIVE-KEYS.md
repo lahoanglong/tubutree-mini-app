@@ -365,6 +365,41 @@ Lỗi vĩnh viễn hiện rõ trên thẻ, vd "Lỗi xác thực SMTP — kiểm
 
 ---
 
+## 8b) Chống spam thư mã đăng nhập Email (Turnstile + Resend, tuỳ chọn)
+
+Cả hai đều tắt khi chưa đặt khoá; đăng nhập Email vẫn chạy qua SMTP như cũ.
+
+**Cloudflare Turnstile** (ô kiểm tra "không phải máy" trước khi gửi mã, chỉ trên web):
+
+1. Cloudflare dashboard (tài khoản đang giữ DNS tubutree.com) → **Turnstile** → **Add widget**.
+2. Tên: `Tubu Tree đăng nhập`. Hostname: `tubutree.com` và `www.tubutree.com` (thêm tên miền web khác nếu có). Widget mode: **Managed**. Không bật pre-clearance.
+3. Chép **Site Key** và **Secret Key**, đặt vào `.env` của API:
+   ```
+   TURNSTILE_SITE_KEY=<Site Key>
+   TURNSTILE_SECRET_KEY=<Secret Key>
+   TURNSTILE_ENABLED=true
+   ```
+4. Tạo lại container api. Kiểm: `curl -s https://api.tubutree.com/api/config/public | grep -o '"turnstileSiteKey":"[^"]*"'` ra đúng Site Key.
+   Muốn tắt nhanh: `TURNSTILE_ENABLED=false` rồi tạo lại container (giữ nguyên hai khoá).
+
+**Resend** (nhà gửi thư giao dịch thay Gmail cho thư mã; SMTP Gmail ở mục 8 giữ làm dự phòng):
+
+1. Đăng ký https://resend.com → **Domains** → **Add domain** `mail.tubutree.com` (tên miền con, không đụng email của tên miền chính).
+2. Thêm đúng các bản ghi DNS Resend hiện (MX và TXT SPF ở `send.mail.tubutree.com`, TXT DKIM `resend._domainkey.mail.tubutree.com`)
+   vào Cloudflare, proxy **tắt** (DNS only). Chờ trạng thái **Verified**.
+3. **API Keys** → **Create API key**, quyền **Sending access**, chỉ tên miền `mail.tubutree.com`.
+4. Đặt vào `.env` của API:
+   ```
+   EMAIL_OTP_PROVIDER=resend
+   RESEND_API_KEY=<re_...>
+   EMAIL_OTP_FROM=Tubu Tree <ma@mail.tubutree.com>
+   ```
+5. Tạo lại container api, đăng nhập Email thử một lần trên web. Resend lỗi thì thư tự gửi lại qua SMTP và log API ghi
+   "đã gửi qua smtp sau khi resend lỗi". Gói miễn phí của Resend giới hạn 100 thư/ngày; trần của hệ thống là 400 thư/ngày,
+   nên khi khách đông cần gói trả phí.
+
+---
+
 ## Thứ tự khuyến nghị go-live
 1. **Zalo OA + ZNS** trước (lead time template lâu nhất ~2 tuần) — đăng ký sớm.
 2. **ZaloPay** (cần cho thanh toán online; trước mắt COD/Ví/TubuXu đã đủ bán hàng).
