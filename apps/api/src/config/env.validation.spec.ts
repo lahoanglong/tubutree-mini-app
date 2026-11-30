@@ -174,6 +174,47 @@ describe('envSchema — CLOUDINARY_CLOUD_NAME', () => {
   });
 });
 
+describe('envSchema — kho video R2', () => {
+  const R2_KEYS = ['R2_ACCOUNT_ID', 'R2_ACCESS_KEY_ID', 'R2_SECRET_ACCESS_KEY', 'R2_BUCKET', 'VIDEO_PUBLIC_BASE', 'R2_ENDPOINT'] as const;
+
+  it('không đặt biến nào → production vẫn boot, cả sáu khoá mặc định rỗng (kho tắt)', () => {
+    const r = envSchema.safeParse(PROD_BASE);
+    expect(r.success).toBe(true);
+    if (r.success) for (const k of R2_KEYS) expect({ k, v: r.data[k] }).toEqual({ k, v: '' });
+  });
+
+  it('đặt rỗng (compose đưa chuỗi rỗng vào) vẫn boot', () => {
+    const empty = Object.fromEntries(R2_KEYS.map((k) => [k, '']));
+    expect(envSchema.safeParse({ ...PROD_BASE, ...empty }).success).toBe(true);
+  });
+
+  it('đặt đủ giá trị hợp lệ thì giữ nguyên', () => {
+    const r = envSchema.safeParse({
+      ...PROD_BASE,
+      R2_ACCOUNT_ID: 'abc123DEF456',
+      R2_ACCESS_KEY_ID: 'key',
+      R2_SECRET_ACCESS_KEY: 'secret',
+      R2_BUCKET: 'tubu-video',
+      VIDEO_PUBLIC_BASE: 'https://video.tubutree.com',
+      R2_ENDPOINT: 'http://localhost:59000',
+    });
+    expect(r.success).toBe(true);
+    if (r.success) {
+      expect(r.data.R2_BUCKET).toBe('tubu-video');
+      expect(r.data.VIDEO_PUBLIC_BASE).toBe('https://video.tubutree.com');
+    }
+  });
+
+  it.each([
+    ['VIDEO_PUBLIC_BASE', 'video.tubutree.com'],
+    ['R2_ENDPOINT', 'not a url'],
+    ['R2_BUCKET', 'Tubu Video'],
+    ['R2_ACCOUNT_ID', 'a/b'],
+  ])('từ chối %s = %p', (key, value) => {
+    expect(envSchema.safeParse({ ...PROD_BASE, [key]: value }).success).toBe(false);
+  });
+});
+
 describe('envSchema — DB_SESSION_OPTIONS', () => {
   const OK = '-c statement_timeout=30s -c lock_timeout=10s -c idle_in_transaction_session_timeout=30s';
 
