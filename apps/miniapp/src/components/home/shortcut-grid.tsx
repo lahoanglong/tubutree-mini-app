@@ -91,6 +91,7 @@ export function ShortcutGrid({ flashLive }: ShortcutGridProps) {
         </span>
         <span className="tubu-recycle-row-text">
           <span className="tubu-recycle-row-title">{recycle.title}</span>
+          {' '}
           <span className="tubu-recycle-row-line">{recycle.line}</span>
         </span>
         <span aria-hidden="true" className="tubu-recycle-row-chev">

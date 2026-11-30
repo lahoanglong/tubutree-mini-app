@@ -68,7 +68,7 @@ describe('ShortcutGrid web: hàng "Đổi rác lấy quà" + MỘT hàng 4 ô (1
     expect(section.className).not.toContain('md:hidden');
     expect(section.className).not.toContain('lg:hidden');
     expect(recycleRow(c).dataset.pillar).toBe('recycle');
-    expect(recycleRow(c).textContent).toContain('Đổi rác lấy quà');
+    expect(recycleRow(c).textContent).toMatch(/^Đổi rác lấy quà \S/);
     expect(cellIds(c)).toEqual(['retail', 'garden', 'groupBuy', 'more']);
     expect(c.querySelectorAll('[data-tier], .tubu-bento-card--hero, .tubu-chip, [data-testid="shortcut-quick-pills"]')).toHaveLength(0);
     expect(cells(c).map((el) => el.querySelector('[data-shortcut-label]')?.textContent)).toEqual(['Giờ vàng', 'Vườn Xanh', 'Mua chung', 'Thêm']);
