@@ -51,6 +51,7 @@ import { SoundToggle } from '../game/mini/mini-arcade-ui';
 import { GuideCard } from '../guides/guide-card';
 import { GuideFaq } from '../guides/guide-faq';
 import { GuideTopicTile } from '../guides/guide-topic-tile';
+import { RelatedGuides } from '../guides/related-guides';
 import { WeeklyEcoMissions } from '../game/weekly-eco-missions';
 
 // `SectionHeader` (tiêu đề của dải) gọi useNavigate của ZaUI, cần router thật; vùng chạm không phụ thuộc nó.
@@ -318,6 +319,15 @@ describe('vùng chạm DS v2 >= 44x44', () => {
     )],
     ['GuideTopicTile (ô chủ đề Cẩm nang)', () => <GuideTopicTile topic={{ name: 'Mẹ & bé', articleCount: 3 }} onOpen={() => {}} />],
     ['GuideFaq (câu hỏi thường gặp)', () => <GuideFaq items={[{ q: 'Hỏi?', a: 'Đáp.' }]} />],
+    ['RelatedGuides (dòng Cẩm nang liên quan ở trang sản phẩm)', () => {
+      const qc = new QueryClient();
+      qc.setQueryData(['articles', 'for-product', 'sp'], [{ slug: 'a', title: 'A', description: '', coverImage: null, coverAlt: null, publishedAt: '2026-11-30T03:00:00.000Z', updatedAt: '2026-11-30T03:00:00.000Z' }]);
+      return (
+        <QueryClientProvider client={qc}>
+          <RelatedGuides productSlug="sp" />
+        </QueryClientProvider>
+      );
+    }],
   ];
 
   it.each(cases)('%s', (_name, ui) => {
