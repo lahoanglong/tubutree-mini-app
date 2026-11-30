@@ -633,3 +633,110 @@ describe('/dang-nhap/google', () => {
     expect(byText(container, 'a', 'Đăng nhập lại')?.getAttribute('href')).toBe('/dang-nhap?returnTo=%2Fgio-hang');
   });
 });
+
+describe('/dang-nhap — Email kèm Cloudflare Turnstile (w75-02)', () => {
+  type WidgetOpts = Record<string, unknown> & { callback: (t: string) => void; 'error-callback': () => void };
+  const emailInput = (c: HTMLElement) => c.querySelector<HTMLInputElement>('input[type="email"]');
+  const resendButton = (c: HTMLElement) => byText(c, 'button', /^Gửi lại mã/) as HTMLButtonElement;
+  const alertText = (c: HTMLElement) => c.querySelector('[role="alert"]')?.textContent ?? null;
+  const SENT = { email: 'khach@gmail.com', resendAfterSec: 60, expiresInSec: 600 };
+  let widgets: { el: HTMLElement; opts: WidgetOpts }[];
+  let outcomes: string[];
+  let api: { render: ReturnType<typeof vi.fn>; execute: ReturnType<typeof vi.fn>; reset: ReturnType<typeof vi.fn>; remove: ReturnType<typeof vi.fn> };
+
+  beforeEach(() => {
+    widgets = [];
+    outcomes = [];
+    let n = 0;
+    api = {
+      render: vi.fn((el: HTMLElement, opts: WidgetOpts) => {
+        widgets.push({ el, opts });
+        return 'w1';
+      }),
+      execute: vi.fn(() => {
+        const next = outcomes.shift() ?? `cf-token-${++n}`;
+        const o = widgets[0]!.opts;
+        setTimeout(() => (next === 'error' ? o['error-callback']() : o.callback(next)), 0);
+      }),
+      reset: vi.fn(),
+      remove: vi.fn(),
+    };
+    window.turnstile = api as never;
+  });
+  afterEach(() => {
+    delete window.turnstile;
+  });
+
+  async function sendEmail(c: HTMLElement) {
+    typeInto(emailInput(c), 'khach@gmail.com');
+    click(byText(c, 'button', 'Nhận mã qua Email'));
+    await flush(8);
+  }
+
+  it('máy chủ không bật (không có turnstileSiteKey): không dựng ô kiểm tra, không tải script Cloudflare, API không nhận token', async () => {
+    mocks.apiFetch.mockResolvedValue(SENT);
+    const { container } = mount(<LoginPage />);
+    await flush();
+    await sendEmail(container);
+    expect(api.render).not.toHaveBeenCalled();
+    expect(container.querySelector('[data-testid="turnstile-box"]')).toBeNull();
+    expect(document.querySelector('script[src*="challenges.cloudflare.com"]')).toBeNull();
+    expect(mocks.apiFetch).toHaveBeenCalledWith('/auth/email-otp/request', { method: 'POST', body: { email: 'khach@gmail.com' }, auth: false });
+  });
+
+  it('có khoá: dựng một ô ẩn đúng khoá và hành động; mỗi lần gửi mã (cả "Gửi lại mã") kèm một token mới', async () => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'] });
+    try {
+      mocks.config.mockResolvedValue({ turnstileSiteKey: '0xSITE' });
+      mocks.apiFetch.mockResolvedValue(SENT);
+      const { container } = mount(<LoginPage />);
+      await flush();
+      expect(api.render).toHaveBeenCalledTimes(1);
+      expect(widgets[0]!.opts).toMatchObject({ sitekey: '0xSITE', action: 'email_otp', execution: 'execute', appearance: 'interaction-only' });
+      expect(container.contains(widgets[0]!.el)).toBe(true);
+      await sendEmail(container);
+      expect(mocks.apiFetch).toHaveBeenLastCalledWith('/auth/email-otp/request', { method: 'POST', body: { email: 'khach@gmail.com', captchaToken: 'cf-token-1' }, auth: false });
+      expect(container.contains(widgets[0]!.el)).toBe(true);
+      act(() => vi.advanceTimersByTime(60_000));
+      click(resendButton(container));
+      await flush(8);
+      expect(mocks.apiFetch).toHaveBeenLastCalledWith('/auth/email-otp/request', { method: 'POST', body: { email: 'khach@gmail.com', captchaToken: 'cf-token-2' }, auth: false });
+      expect(api.render).toHaveBeenCalledTimes(1);
+      expect(api.reset).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('Cloudflare báo lỗi: câu tiếng Việt dễ hiểu, không gọi API; bấm lại thì lấy token mới và gửi được', async () => {
+    mocks.config.mockResolvedValue({ turnstileSiteKey: '0xSITE' });
+    mocks.apiFetch.mockResolvedValue(SENT);
+    outcomes = ['error'];
+    const { container } = mount(<LoginPage />);
+    await flush();
+    await sendEmail(container);
+    expect(alertText(container)).toContain('Chưa kiểm tra được bạn không phải máy');
+    expect(mocks.apiFetch).not.toHaveBeenCalled();
+    click(byText(container, 'button', 'Nhận mã qua Email'));
+    await flush(8);
+    expect(mocks.apiFetch).toHaveBeenCalledTimes(1);
+  });
+
+  it('API từ chối token (CAPTCHA_FAILED): hiện đúng câu của API, vẫn ở bước nhập email', async () => {
+    mocks.config.mockResolvedValue({ turnstileSiteKey: '0xSITE' });
+    mocks.apiFetch.mockRejectedValue(new ApiError('Chưa kiểm tra được bạn không phải máy. Bạn thử lại, hoặc đăng nhập bằng Zalo nhé.', 400, 'CAPTCHA_FAILED'));
+    const { container } = mount(<LoginPage />);
+    await flush();
+    await sendEmail(container);
+    expect(alertText(container)).toBe('Chưa kiểm tra được bạn không phải máy. Bạn thử lại, hoặc đăng nhập bằng Zalo nhé.');
+    expect(emailInput(container)).not.toBeNull();
+  });
+
+  it('máy chủ bắt chờ lâu (chờ tăng dần theo người nhận): nút gửi lại đếm theo phút', async () => {
+    mocks.apiFetch.mockResolvedValue({ ...SENT, resendAfterSec: 600 });
+    const { container } = mount(<LoginPage />);
+    await flush();
+    await sendEmail(container);
+    expect(resendButton(container).textContent).toBe('Gửi lại mã (10 phút)');
+  });
+});

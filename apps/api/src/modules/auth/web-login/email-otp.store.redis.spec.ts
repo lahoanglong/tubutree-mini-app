@@ -1,7 +1,7 @@
 import { Queue } from 'bullmq';
 import { randomUUID } from 'node:crypto';
 import { RedisEmailOtpStore } from './email-otp.store';
-import { EMAIL_OTP_DAILY_PER_IP, EMAIL_OTP_HOURLY_PER_EMAIL, EMAIL_OTP_MAX_WRONG, EMAIL_OTP_WRONG_PER_HOUR } from './email-otp.rules';
+import { EMAIL_OTP_DAILY_PER_IP, EMAIL_OTP_HOURLY_PER_EMAIL, EMAIL_OTP_MAX_WRONG, EMAIL_OTP_WRONG_PER_HOUR, recipientCooldownMs } from './email-otp.rules';
 
 /**
  * Lua của RedisEmailOtpStore chạy trên Redis thật. Cần EMAIL_OTP_TEST_REDIS_URL (vd Redis tạm `docker run --rm -p 127.0.0.1:16399:6379 redis:7-alpine`);
@@ -26,7 +26,7 @@ suite('RedisEmailOtpStore (Redis thật)', () => {
 
   it('cấp mã, đúng thì xoá (dùng lại → missing)', async () => {
     const s = slot();
-    expect(await store.start({ ...s, codeHash: 'h1' })).toEqual({ ok: true });
+    expect(await store.start({ ...s, codeHash: 'h1' })).toEqual({ ok: true, cooldownMs: 60_000 });
     expect(await store.verify(s.id, 'h1')).toEqual({ kind: 'ok' });
     expect(await store.verify(s.id, 'h1')).toEqual({ kind: 'missing' });
   });
@@ -57,6 +57,33 @@ suite('RedisEmailOtpStore (Redis thật)', () => {
     await store.start({ ...s, codeHash: 'h' });
     const out = await Promise.all(Array.from({ length: 8 }, () => store.verify(s.id, 'h')));
     expect(out.filter((r) => r.kind === 'ok')).toHaveLength(1);
+  });
+
+  it('chờ gửi lại tăng dần theo số thư tới hộp thư trong giờ (cùng bậc với recipientCooldownMs), khoá cd có đúng hạn đó', async () => {
+    const s = slot();
+    const client = (await queue.client) as unknown as { del(...k: string[]): Promise<number>; pttl(k: string): Promise<number> };
+    const got: number[] = [];
+    for (let i = 1; i <= 6; i++) {
+      const r = await store.start({ ...s, codeHash: `h${i}` });
+      if (!r.ok) throw new Error(`lần ${i} bị từ chối: ${r.reason}`);
+      got.push(r.cooldownMs);
+      const ttl = await client.pttl(`tubu:auth:eotp:cd:${s.id}`);
+      expect(ttl).toBeGreaterThan(r.cooldownMs - 5_000);
+      expect(ttl).toBeLessThanOrEqual(r.cooldownMs);
+      await client.del(`tubu:auth:eotp:cd:${s.id}`);
+    }
+    expect(got).toEqual([1, 2, 3, 4, 5, 6].map(recipientCooldownMs));
+  });
+
+  it('gửi thư hỏng (cancel) không tính vào bậc chờ: lần sau vẫn chờ 60 giây', async () => {
+    const s = slot();
+    await store.start({ ...s, codeHash: 'h1' });
+    await store.cancel(s);
+    await store.start({ ...s, codeHash: 'h2' });
+    await store.cancel(s);
+    await store.start({ ...s, codeHash: 'h3' });
+    await store.cancel(s);
+    expect(await store.start({ ...s, codeHash: 'h4' })).toEqual({ ok: true, cooldownMs: 60_000 });
   });
 
   it(`trần ${EMAIL_OTP_HOURLY_PER_EMAIL}/giờ theo email; cancel trả lại lượt và xoá thời gian chờ`, async () => {

@@ -5,7 +5,7 @@ import { WebLoginController } from './web-login.controller';
 import { encodeFlowCookie, GOOGLE_STATE_COOKIE } from './google-oauth.service';
 import { REFRESH_COOKIE } from '../refresh-cookie';
 import { createValidationPipe } from '../../../common/validation-pipe';
-import { EmailOtpVerifyDto, GoogleCallbackDto } from './web-login.dto';
+import { EmailOtpRequestDto, EmailOtpVerifyDto, GoogleCallbackDto } from './web-login.dto';
 
 const LOGIN: LoginResponse = { accessToken: 'at', refreshToken: 'rt-secret', user: { id: 'u1' } as LoginResponse['user'] };
 const FLOW = { state: 'state-abcdefghijklmnop', verifier: 'verifier-abcdefghijklmnopqrstuvwxyz0123456789', redirectUri: 'https://tubutree.com/dang-nhap/google' };
@@ -39,10 +39,21 @@ function setup(opts: { googleOn?: boolean; env?: Record<string, unknown> } = {})
 }
 
 describe('POST /auth/email-otp/request + verify', () => {
-  it('request chuyển email + khoá IP đã gom cho service', async () => {
+  it('request chuyển email + khoá IP đã gom cho service; kèm token Turnstile và IP thật của khách', async () => {
     const { c, otp } = setup();
     await c.requestEmailOtp({ email: 'a@x.com' }, req());
-    expect(otp.request).toHaveBeenCalledWith('a@x.com', '1.2.3.4');
+    expect(otp.request).toHaveBeenCalledWith('a@x.com', '1.2.3.4', expect.any(Date), { token: undefined, remoteIp: '1.2.3.4' });
+    await c.requestEmailOtp({ email: 'a@x.com', captchaToken: 'cf-token' }, req());
+    expect(otp.request).toHaveBeenLastCalledWith('a@x.com', '1.2.3.4', expect.any(Date), { token: 'cf-token', remoteIp: '1.2.3.4' });
+  });
+
+  it('DTO: captchaToken tuỳ chọn, phải là chuỗi, chặn chuỗi quá dài', async () => {
+    const pipe = createValidationPipe();
+    const meta = { type: 'body' as const, metatype: EmailOtpRequestDto };
+    await expect(pipe.transform({ email: 'a@x.com' }, meta)).resolves.toBeTruthy();
+    await expect(pipe.transform({ email: 'a@x.com', captchaToken: 'tok' }, meta)).resolves.toMatchObject({ captchaToken: 'tok' });
+    await expect(pipe.transform({ email: 'a@x.com', captchaToken: 42 }, meta)).rejects.toBeInstanceOf(BadRequestException);
+    await expect(pipe.transform({ email: 'a@x.com', captchaToken: 'x'.repeat(4097) }, meta)).rejects.toBeInstanceOf(BadRequestException);
   });
 
   it('verify đúng → đăng nhập bằng email đã chuẩn hoá; web (x-client: web) nhận refresh qua cookie HttpOnly, thân không có token', async () => {

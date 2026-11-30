@@ -8,6 +8,12 @@ export class EmailOtpRequestDto {
   @IsNotEmpty()
   @MaxLength(254)
   email!: string;
+
+  /** Token Cloudflare Turnstile của trang /dang-nhap (khi máy chủ bật Turnstile). Thiếu hay sai thì TurnstileVerifier báo, không phải DTO. */
+  @IsOptional()
+  @IsString()
+  @MaxLength(4096)
+  captchaToken?: string;
 }
 
 /** POST /api/auth/email-otp/verify. */

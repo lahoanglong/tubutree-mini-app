@@ -6,7 +6,6 @@ import { EmailOtpMailer } from './email-otp.mailer';
 import {
   EMAIL_OTP_DAILY_TOTAL,
   EMAIL_OTP_MAX_WRONG,
-  EMAIL_OTP_RESEND_COOLDOWN_MS,
   EMAIL_OTP_TTL_MS,
   emailIdentityHash,
   generateEmailOtp,
@@ -15,6 +14,18 @@ import {
   normalizeEmail,
 } from './email-otp.rules';
 import { EMAIL_OTP_STORE, type EmailOtpLimit, type EmailOtpStore } from './email-otp.store';
+import { TurnstileVerifier } from './turnstile';
+
+export const CAPTCHA_REQUIRED_MESSAGE = 'Trang cần kiểm tra chống spam. Bạn tải lại trang rồi bấm nhận mã nhé.';
+export const CAPTCHA_FAILED_MESSAGE = 'Chưa kiểm tra được bạn không phải máy. Bạn thử lại, hoặc đăng nhập bằng Zalo nhé.';
+/** Lỗi gọi Cloudflare ghi tối đa một dòng mỗi phút (mỗi tiến trình), không một dòng cho mỗi khách. */
+const CAPTCHA_ERROR_LOG_EVERY_MS = 60_000;
+
+/** Token Turnstile web gửi kèm và IP thật của khách (Cloudflare dùng để chấm điểm). */
+export interface EmailOtpCaptcha {
+  token?: unknown;
+  remoteIp?: string;
+}
 
 export const INVALID_EMAIL_MESSAGE = 'Email chưa đúng định dạng. Bạn kiểm tra lại giúp Tubu nhé.';
 export const EMAIL_LOGIN_UNAVAILABLE_MESSAGE = 'Đăng nhập bằng Email đang tạm ngưng. Bạn thử lại sau ít phút nhé.';
@@ -24,7 +35,10 @@ export const OTP_LOCKED_MESSAGE = `Bạn nhập sai quá ${EMAIL_OTP_MAX_WRONG} 
 export const otpWrongMessage = (left: number) => `Mã chưa đúng. Bạn còn ${left} lần thử.`;
 
 function limitMessage(reason: EmailOtpLimit, retryAfterSec: number): string {
-  if (reason === 'cooldown') return `Bạn đợi ${retryAfterSec} giây rồi bấm gửi lại mã nhé.`;
+  if (reason === 'cooldown') {
+    if (retryAfterSec < 90) return `Bạn đợi ${retryAfterSec} giây rồi bấm gửi lại mã nhé.`;
+    return `Tubu vừa gửi mã tới email này. Bạn dùng mã trong thư mới nhất, hoặc đợi ${Math.ceil(retryAfterSec / 60)} phút để gửi lại nhé.`;
+  }
   if (reason === 'daily_cap') return 'Đăng nhập bằng Email đang quá tải. Bạn thử lại sau hoặc đăng nhập bằng Zalo nhé.';
   const minutes = Math.max(1, Math.ceil(retryAfterSec / 60));
   const wait = minutes >= 90 ? `${Math.ceil(minutes / 60)} giờ` : `${minutes} phút`;
@@ -47,12 +61,33 @@ export class EmailOtpService {
   private readonly logger = new Logger(EmailOtpService.name);
   /** Ngày đã báo chạm trần chung (mỗi tiến trình báo một lần mỗi ngày, không ghi một dòng cho mỗi lượt bị từ chối). */
   private dailyCapReported: string | null = null;
+  private captchaErrorLoggedAt = 0;
 
   constructor(
     private readonly config: ConfigService<Env, true>,
     private readonly mailer: EmailOtpMailer,
     @Optional() @Inject(EMAIL_OTP_STORE) private readonly store?: EmailOtpStore,
+    @Optional() private readonly turnstile?: TurnstileVerifier,
   ) {}
+
+  /**
+   * Turnstile (khi bật) chạy trước khi đụng trần: token thiếu/sai không tiêu lượt của khách thật, cũng không tới hộp thư. Cloudflare không
+   * trả lời được thì cho qua: các trần theo IP, hộp thư và ngày vẫn giữ, còn khách không bị chặn vì lỗi bên ngoài.
+   */
+  private async checkCaptcha(captcha: EmailOtpCaptcha, now: Date): Promise<void> {
+    if (!this.turnstile) return;
+    const out = await this.turnstile.verify(captcha.token, captcha.remoteIp);
+    if (out.kind === 'missing') {
+      throw new BadRequestException({ statusCode: 400, error: 'Bad Request', code: 'CAPTCHA_REQUIRED', message: CAPTCHA_REQUIRED_MESSAGE });
+    }
+    if (out.kind === 'rejected') {
+      throw new BadRequestException({ statusCode: 400, error: 'Bad Request', code: 'CAPTCHA_FAILED', message: CAPTCHA_FAILED_MESSAGE });
+    }
+    if (out.kind === 'unreachable' && now.getTime() - this.captchaErrorLoggedAt >= CAPTCHA_ERROR_LOG_EVERY_MS) {
+      this.captchaErrorLoggedAt = now.getTime();
+      this.logger.error(`Không kiểm được Turnstile (${out.detail}): tạm cho gửi mã email, trần theo IP/hộp thư/ngày vẫn giữ`);
+    }
+  }
 
   private secret(): string {
     return this.config.get('JWT_ACCESS_SECRET', { infer: true });
@@ -68,10 +103,11 @@ export class EmailOtpService {
     return new ServiceUnavailableException({ statusCode: 503, error: 'Service Unavailable', code: 'EMAIL_LOGIN_UNAVAILABLE', message: EMAIL_LOGIN_UNAVAILABLE_MESSAGE });
   }
 
-  async request(rawEmail: unknown, ipKey: string, now = new Date()): Promise<EmailOtpRequestResult> {
+  async request(rawEmail: unknown, ipKey: string, now = new Date(), captcha: EmailOtpCaptcha = {}): Promise<EmailOtpRequestResult> {
     const email = this.emailOrThrow(rawEmail);
     const store = this.store;
     if (!store || !this.mailer.configured()) throw this.unavailable();
+    await this.checkCaptcha(captcha, now);
 
     const slot = { id: emailIdentityHash(email), ip: ipKey, day: vnDateKey(now) };
     const code = generateEmailOtp();
@@ -103,13 +139,13 @@ export class EmailOtpService {
     try {
       await this.mailer.send(email, code);
     } catch (err) {
-      // Lời lỗi SMTP có thể kèm nguyên thư bị từ chối: che mọi dãy 6 số để mã không bao giờ vào log.
+      // Lời lỗi của nhà gửi có thể kèm nguyên thư bị từ chối: che mọi dãy 6 số để mã không bao giờ vào log.
       const detail = err instanceof Error ? err.message.replace(/\d{6}/g, '******') : 'lỗi không rõ';
       this.logger.warn(`Gửi mã đăng nhập tới ${maskEmail(email)} thất bại: ${detail}`);
       await store.cancel(slot).catch(() => undefined);
       throw new ServiceUnavailableException({ statusCode: 503, error: 'Service Unavailable', code: 'EMAIL_SEND_FAILED', message: EMAIL_SEND_FAILED_MESSAGE });
     }
-    return { email, resendAfterSec: Math.round(EMAIL_OTP_RESEND_COOLDOWN_MS / 1000), expiresInSec: Math.round(EMAIL_OTP_TTL_MS / 1000) };
+    return { email, resendAfterSec: Math.round(started.cooldownMs / 1000), expiresInSec: Math.round(EMAIL_OTP_TTL_MS / 1000) };
   }
 
   /** Mã đúng thì trả email đã chuẩn hoá (mã bị xoá ngay, dùng một lần); sai/hết hạn thì ném 400 kèm mã lỗi ổn định cho web. */

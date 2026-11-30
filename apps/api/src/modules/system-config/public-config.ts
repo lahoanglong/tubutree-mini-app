@@ -24,7 +24,7 @@ import { REFILL_FIRST_ENABLED_KEY } from '../catalog/refill/refill-pairs';
 import { MSS_ORDER_CONSENT_PRECHECKED_KEY, TUBU_ZALO_PHONE_DEFAULT, TUBU_ZALO_PHONE_KEY, orderZaloGateOpen, tubuZaloPhoneOf, type OrderZaloGate } from './order-zalo-config';
 import { REFERRAL_VIRAL_ENABLED_KEY } from '../referral/viral-config';
 import { MOBILE_MINIAPP_REDIRECT_KEY } from './mobile-miniapp-redirect';
-import { emailLoginConfigured, googleLoginConfigured } from '../auth/web-login/web-login-config';
+import { emailLoginConfigured, googleLoginConfigured, turnstileSiteKey } from '../auth/web-login/web-login-config';
 import { SEASONAL_THEME_FALLBACK, SEASONAL_THEME_KEY, normalizeSeasonalTheme } from './seasonal-theme';
 
 /** Giỏ cho khách chưa đăng nhập trên web; mặc định tắt (seed createOnly + migration 20261117030000_web_guest_cart_flag). */
@@ -310,6 +310,9 @@ export async function buildPublicConfig(config: SystemConfigService, loadTiers: 
     // Chỉ boolean, không lộ khoá nào. API cũ không trả thì web coi như tắt.
     emailLoginConfigured: emailLoginConfigured(),
     googleLoginConfigured: googleLoginConfigured(),
+    // Khoá công khai Cloudflare Turnstile cho ô kiểm tra chống spam trước khi gửi mã email; null khi máy chủ không bắt kiểm tra
+    // (TURNSTILE_ENABLED tắt hoặc thiếu khoá) thì web không tải script Cloudflare. Khoá bí mật không bao giờ ra đây.
+    turnstileSiteKey: turnstileSiteKey(),
     // Giao diện mùa của Trang chủ ('none' | 'christmas' | 'tet'); giá trị lạ hay dòng chưa có là 'none'. App chỉ tải mã của mùa khi khác 'none'; API cũ không trả thì như 'none'.
     seasonalTheme: normalizeSeasonalTheme(seasonalTheme),
   };
