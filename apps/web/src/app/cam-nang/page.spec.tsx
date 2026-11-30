@@ -49,7 +49,7 @@ describe('/cam-nang — danh sách bài (server)', () => {
   it('trang 1 có trong HTML: mỗi thẻ có link bài, ảnh, tiêu đề, mô tả, ngày; còn bài thì có nút "Xem thêm"', async () => {
     mocks.get.mockResolvedValue({ data: [item(1), item(2)], meta: { page: 1, limit: 12, total: 20 } });
     const box = await render();
-    expect(mocks.get).toHaveBeenCalledWith('/articles', { query: { page: '1', limit: '12' } });
+    expect(mocks.get).toHaveBeenCalledWith('/articles', { query: { page: '1', limit: '12' }, anonymous: true });
     expect(box.querySelector('h1')!.textContent).toBe('Cẩm nang');
     const cards = box.querySelectorAll('[data-testid="article-card"]');
     expect(cards).toHaveLength(2);

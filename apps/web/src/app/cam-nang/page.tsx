@@ -3,7 +3,7 @@ import { fillCopy } from '@tubutree/app-core/shop-copy';
 import { EmptyStateLink } from '@/components/articles/empty-state-link';
 import { JsonLd } from '@/components/seo/json-ld';
 import { PageHeader } from '@/components/ui/page-header';
-import { fetchArticlePage, GUIDE_SEO, type ArticlePage } from '@/lib/articles';
+import { fetchArticlePage, GUIDE_PAGE_SIZE, GUIDE_SEO, type ArticlePage } from '@/lib/articles';
 import { ApiUnavailableError } from '@/lib/api';
 import { ApiNotFoundError, createServerHttp } from '@/lib/core-http-server';
 import { PAGE_WIDE } from '@/lib/page-frame';
@@ -23,7 +23,7 @@ const EMPTY: ArticlePage = { data: [], meta: { page: 1, limit: 12, total: 0 } };
  */
 async function firstPage(): Promise<ArticlePage> {
   try {
-    return await fetchArticlePage(createServerHttp({ revalidate }), 1);
+    return await fetchArticlePage(createServerHttp({ revalidate }), { page: 1, limit: GUIDE_PAGE_SIZE });
   } catch (err) {
     if (err instanceof ApiNotFoundError) return EMPTY;
     if (err instanceof ApiUnavailableError && process.env.NEXT_PHASE === 'phase-production-build') return EMPTY;

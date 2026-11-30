@@ -470,6 +470,12 @@ export const test = base.extend<{ api: MockApi; visualCapture: void }>({
       // Cẩm nang (chỉ web): mặc định chưa có bài nào như PROD trước khi chuyển bài; bài lạ 404 như bài nháp.
       api.fallback('GET', '/articles', { data: [], meta: { page: 1, limit: 12, total: 0 } });
       api.fallback('GET', '/articles/:slug', reply(404, { statusCode: 404, message: 'Không tìm thấy bài viết' }));
+      // Dải chủ đề của Cẩm nang (web /cam-nang, Mini /guides) tự ẩn khi rỗng: mặc định chưa có chủ đề nào.
+      api.fallback('GET', '/articles/topics', []);
+      // Chủ đề lạ 404 như chủ đề đã tắt.
+      api.fallback('GET', '/articles/topics/:slug', reply(404, { statusCode: 404, message: 'Không tìm thấy chủ đề' }));
+      // Khối "Cẩm nang liên quan" ở trang sản phẩm tự ẩn khi rỗng: mặc định sản phẩm chưa có bài nào.
+      api.fallback('GET', '/articles/for-product/:slug', []);
       api.fallback('GET', '/admin/articles', []);
       api.fallback('GET', '/admin/articles/:id', reply(404, { statusCode: 404, message: 'Không tìm thấy bài viết' }));
       // Dải "Khách hàng sống xanh" ở Trang chủ chỉ hỏi khi /config/public bật reviewGreenCorner; mặc định như PROD khi cờ reviews.green_corner_enabled tắt.

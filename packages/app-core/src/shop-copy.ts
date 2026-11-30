@@ -209,7 +209,7 @@ export const SHOP_COPY: Record<string, string> = {
   'campaign.productsEmpty': 'Chương trình chưa có sản phẩm',
   'campaign.backHome': 'Về trang chủ',
 
-  // Cẩm nang (chỉ web: /cam-nang, /cam-nang/<slug>): bài viết mẹo dọn nhà, chọn quà, sống xanh do admin soạn.
+  // Cẩm nang (web /cam-nang, Mini /guides): bài viết sức khoẻ, dọn nhà, chọn quà, sống xanh do admin soạn.
   'guide.title': 'Cẩm nang',
   'guide.intro': 'Mẹo dọn nhà, chọn quà và sống xanh mỗi ngày, kèm món dùng được ngay ở Tubu Tree.',
   'guide.published': 'Đăng {date}',
@@ -222,6 +222,16 @@ export const SHOP_COPY: Record<string, string> = {
   'guide.notFoundBody': 'Bài có thể đã được gỡ. Xem các bài khác trong Cẩm nang nhé.',
   'guide.backList': 'Về Cẩm nang',
   'guide.seeProducts': 'Xem sản phẩm',
+  'guide.disclaimer': 'Bài viết chỉ để tham khảo, không thay lời khuyên của bác sĩ.',
+  'guide.topicsTitle': 'Chủ đề',
+  'guide.latestTitle': 'Bài mới',
+  'guide.topicCount': '{n} bài',
+  'guide.faqTitle': 'Câu hỏi thường gặp',
+  'guide.sourcesTitle': 'Nguồn tham khảo',
+  'guide.relatedGuides': 'Cẩm nang liên quan',
+  'guide.share': 'Chia sẻ bài viết',
+  'guide.topicEmpty': 'Chủ đề này chưa có bài nào',
+  'guide.topicEmptyBody': 'Bài mới sẽ lên sớm. Bạn xem các chủ đề khác nhé.',
 
   // Mã giảm giá
   'coupon.title': 'Mã giảm giá',
