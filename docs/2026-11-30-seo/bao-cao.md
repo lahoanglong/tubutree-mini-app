@@ -53,6 +53,7 @@ Code (để đợt sau, đụng giao diện hoặc cần quyết định):
 6. Trang danh mục dùng dạng `/san-pham?category=cat-baby`. Địa chỉ có dấu "?" bị dựng lại mỗi lượt (không lưu sẵn); lúc quét có lượt mất 1,4 giây, các lượt sau 0,07–0,27 giây. Nên có địa chỉ riêng như `/danh-muc/cho-be`.
 7. Mỗi thương hiệu có hai trang gần giống nhau: `/brand/hector` và `/san-pham?brand=Hector`, cả hai tự khai canonical về chính mình. Nên để trang thứ hai trỏ canonical về `/brand/hector`.
 8. Trang `/dai-ly` có 2 thẻ H1 (file giao diện, không sửa ở đây).
+11. Trang thương hiệu `/brand/<slug>` gần như không có liên kết nội bộ trong HTML máy chủ: trang chủ, `/san-pham`, `/hub-san-pham` và trang sản phẩm trên PROD đều có 0 liên kết tới đó. Chỉ `/san-pham?brand=X` có 1 liên kết, cộng với sitemap. Phiên giao diện bỏ hàng chip thương hiệu ở trang chủ (nhánh `claude/tubu-w68-03-giao-dien-37c3e0`), nhưng hàng chip đó vốn không nằm trong HTML máy chủ nên Google không mất gì. Nên thêm một cột "Thương hiệu" ở chân trang (dựng ở máy chủ), hoặc cho vệt "Trang chủ › thương hiệu" ở trang sản phẩm trỏ về `/brand/<slug>`. Đây là sửa file giao diện, để đợt sau.
 9. Trang 404 dùng tiêu đề mặc định "Tubu Tree — Sống xanh An Lành". Không hại SEO vì đã `noindex`, nhưng tab trình duyệt khó phân biệt.
 10. Trang chính sách có mô tả ngắn (56–80 ký tự).
 
