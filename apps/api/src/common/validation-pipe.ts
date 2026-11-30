@@ -17,6 +17,7 @@ export const FIELD_LABELS: Record<string, string> = {
   comment: 'Nội dung đánh giá',
   images: 'Ảnh',
   videoUrl: 'Video',
+  youtubeVideos: 'Video YouTube',
   ecoTags: 'Thẻ cảm nhận',
   mediaKey: 'Phiên bản ảnh đang xem',
   reason: 'Lý do',
