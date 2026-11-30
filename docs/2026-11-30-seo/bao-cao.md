@@ -34,7 +34,7 @@ Phần đang tốt (không cần sửa):
 
 File đã đổi: `apps/web/src/lib/product-seo.ts`, `apps/web/src/lib/home-seo.ts`, `apps/web/src/app/brand/[slug]/page.tsx`, `apps/web/src/app/vuon-xanh/layout.tsx`, kèm test. Màn admin "Duyệt SEO sản phẩm" (`catalog-seo-bulk.tsx`) thêm một câu báo nhân viên rằng web tự thêm "chính hãng" và câu nơi bán.
 
-Cần chủ biết: tiêu đề và mô tả nhân viên đã duyệt trong admin giờ được web thêm "chính hãng" và câu nơi bán (nếu còn chỗ). Muốn giữ nguyên chữ đã duyệt thì báo, sửa một dòng.
+Chủ đã đồng ý (30/11): tiêu đề và mô tả nhân viên đã duyệt trong admin được web thêm "chính hãng" và câu nơi bán (nếu còn chỗ).
 
 Sau khi deploy, Google cần vài ngày đến vài tuần để thấy tiêu đề mới. Nên vào Search Console nộp lại sitemap để Google quét sớm hơn.
 
