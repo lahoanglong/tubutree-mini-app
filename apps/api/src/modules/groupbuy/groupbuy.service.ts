@@ -78,7 +78,7 @@ export class GroupBuyService {
    * nên trước đây một người tự mở nhóm rồi lấp đủ bằng 2 tài khoản khách là có 3 mã giảm (MONEY-4, ENGAGE-8).
    */
   private async assertRealUser(userId: string): Promise<void> {
-    const u = await this.prisma.user.findUnique({ where: { id: userId }, select: { phone: true, zaloId: true } });
+    const u = await this.prisma.user.findUnique({ where: { id: userId }, select: { phone: true, phoneVerifiedAt: true, zaloId: true } });
     if (!isRealUser(u)) throw new BadRequestException(REAL_USER_REQUIRED_MSG);
   }
 

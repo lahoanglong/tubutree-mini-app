@@ -93,7 +93,7 @@ export class CashbackService {
 
   /** Tạo click + sinh deeplink chứa clickId theo provider của merchant. */
   async createClick(userId: string, merchantId: string, productUrl?: string) {
-    const user = await this.prisma.user.findUnique({ where: { id: userId }, select: { phone: true, zaloId: true } });
+    const user = await this.prisma.user.findUnique({ where: { id: userId }, select: { phone: true, phoneVerifiedAt: true, zaloId: true } });
     if (!isRealUser(user)) throw new BadRequestException('Đăng nhập Zalo để nhận hoàn tiền mua sắm.');
     const merchant = await this.prisma.cashbackMerchant.findUnique({ where: { id: merchantId } });
     if (!merchant || !merchant.isActive) throw new BadRequestException('Sàn không khả dụng.');

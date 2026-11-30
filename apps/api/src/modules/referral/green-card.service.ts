@@ -33,7 +33,7 @@ export class GreenCardService {
     const [user, album, waste, monthCount] = await Promise.all([
       this.prisma.user.findUniqueOrThrow({
         where: { id: userId },
-        select: { referralCode: true, role: true, isBlocked: true, metadata: true, phone: true, zaloId: true },
+        select: { referralCode: true, role: true, isBlocked: true, metadata: true, phone: true, phoneVerifiedAt: true, zaloId: true },
       }),
       // Sổ tắt hoặc đọc lỗi: thẻ vẫn hiện số vỏ và link mời, không hiện số thẻ.
       this.album.album(userId, { summary: true }).then(

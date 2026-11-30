@@ -135,6 +135,7 @@ function couponAmount(coupon: Coupon, subtotal: number): { discount: number; fre
 /** Dữ liệu khách mà người gọi đã đọc trong cùng yêu cầu (giỏ đọc khách một lần): đỡ đọc lại user và đơn cho mỗi lần xét mã. */
 export interface CouponUserFacts {
   phone: string | null;
+  phoneVerifiedAt: Date | null;
   zaloId: string | null;
   /** Có đơn tính là "đã mua" (COUNTED_ORDER_WHERE); thiếu thì tra lại từ DB. */
   hasPriorOrder?: boolean;
@@ -173,7 +174,7 @@ export class CouponsService {
 
     await this.assertScopeOwnership(coupon, userId, this.prisma);
     if (requiresRealUser(coupon)) {
-      const u = userFacts ?? (await this.prisma.user.findUnique({ where: { id: userId }, select: { phone: true, zaloId: true } }));
+      const u = userFacts ?? (await this.prisma.user.findUnique({ where: { id: userId }, select: { phone: true, phoneVerifiedAt: true, zaloId: true } }));
       if (!isRealUser(u)) throw new BadRequestException(REAL_USER_REQUIRED_MSG);
     }
     // Chỉ để báo sớm; chốt cuối nằm trong transaction đặt đơn (redeemInTx).
@@ -232,7 +233,7 @@ export class CouponsService {
     const limitedIds = rows.filter((c) => c.usageLimit != null).map((c) => c.id);
     const claimIds = rows.filter((c) => c.scope === 'CLAIM').map((c) => c.id);
     const [user, mine, all, claims, priorOrder] = await Promise.all([
-      this.prisma.user.findUnique({ where: { id: userId }, select: { tierId: true, phone: true, zaloId: true, role: true } }),
+      this.prisma.user.findUnique({ where: { id: userId }, select: { tierId: true, phone: true, phoneVerifiedAt: true, zaloId: true, role: true } }),
       ids.length
         ? this.prisma.couponRedemption.groupBy({ by: ['couponId'], where: { userId, couponId: { in: ids } }, _count: { _all: true } })
         : [],

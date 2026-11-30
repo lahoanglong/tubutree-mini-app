@@ -41,7 +41,7 @@ export interface MiniSubmitInput {
 }
 
 type Eligibility = { ok: true } | { ok: false; reason: MiniNoRewardReason };
-type UserRow = { zaloId: string | null; phone: string | null; createdAt: Date };
+type UserRow = { zaloId: string | null; phone: string | null; phoneVerifiedAt: Date | null; createdAt: Date };
 
 function miniError(status: HttpStatus, code: MiniErrorCode, message: string): HttpException {
   return new HttpException({ statusCode: status, code, message }, status);
@@ -92,7 +92,7 @@ export class GameMiniService {
   }
 
   private user(userId: string): Promise<UserRow | null> {
-    return this.prisma.user.findUnique({ where: { id: userId }, select: { zaloId: true, phone: true, createdAt: true } });
+    return this.prisma.user.findUnique({ where: { id: userId }, select: { zaloId: true, phone: true, phoneVerifiedAt: true, createdAt: true } });
   }
 
   private buildCtx(roundKey: string, dayKey: string, extra?: Partial<MiniBuildCtx>): MiniBuildCtx {

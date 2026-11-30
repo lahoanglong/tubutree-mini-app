@@ -323,6 +323,16 @@ describe('ExternalClaimService.submit: SĐT liên hệ tự gõ trên Web, chưa
       data: expect.objectContaining({ action: 'CLAIM_CREATED', note: 'SĐT tự nhập chỉ khớp 5/10 chữ số nhìn thấy trên đơn sàn' }),
     });
   });
+  // W71 (chủ chốt 30/11): điểm đơn sàn là điểm của đơn đã mua, không phải quà khuyến mãi, nên tài khoản Email không cần SĐT đã xác minh như isRealUser.
+  it('tài khoản Email có SĐT tự gõ: cùng đường với SĐT web chưa xác minh (khớp SĐT trên đơn thì PENDING); tài khoản Email không SĐT: 403 NOT_ELIGIBLE_USER', async () => {
+    const emailUser = { ...webUser, zaloId: 'email_3f9a0c1d2e' };
+    const { svc, tx } = build({ config: flagOn, order: order(), user: emailUser });
+    expect(await svc.submit('u1', 'SPXVN0123456789')).toMatchObject({ status: 'CLAIMED', points: 10_000 });
+    expect(created(tx)).toMatchObject({ state: 'PENDING', userId: 'u1' });
+
+    const noPhone = build({ config: flagOn, order: order(), user: { ...emailUser, phone: null } });
+    expect(await codeOf(noPhone.svc.submit('u1', 'SPXVN0123456789'))).toBe('NOT_ELIGIBLE_USER');
+  });
   it('đơn không có SĐT nhưng khách đã có đơn app giao thành công: REVIEW', async () => {
     const { svc, tx } = build({ config: flagOn, order: order({ phoneMask: null, phoneLast3: null }), user: webUser, deliveredAppOrders: 1 });
     expect((await svc.submit('u1', 'SPXVN0123456789')).status).toBe('REVIEW');

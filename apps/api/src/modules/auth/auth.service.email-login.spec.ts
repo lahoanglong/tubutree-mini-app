@@ -39,7 +39,7 @@ describe('AuthService.loginWithVerifiedEmail', () => {
     const data = user.create.mock.calls[0][0].data;
     expect(data.zaloId).toBe(emailLoginZaloId('khach@gmail.com'));
     expect(data.email).toBe('khach@gmail.com');
-    expect(isRealUser({ zaloId: data.zaloId, phone: null })).toBe(false);
+    expect(isRealUser({ zaloId: data.zaloId, phone: null, phoneVerifiedAt: data.phoneVerifiedAt })).toBe(false);
     expect(vouchers.grantWelcomeNow).not.toHaveBeenCalled();
     expect(res.accessToken).toBe('access-jwt');
     expect(res.refreshToken).toMatch(/^[A-Za-z0-9_-]{40,}$/);

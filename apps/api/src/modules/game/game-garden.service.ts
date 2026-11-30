@@ -185,7 +185,7 @@ export class GameGardenService {
     let rewardBlocked: 'GUEST' | undefined;
 
     // Chỉ khách thật nhận mã thu hoạch (guest_ tạo vô hạn bằng deviceId). Đọc ngoài tx như các cấu hình khác.
-    const owner = await this.prisma.user.findUnique({ where: { id: userId }, select: { zaloId: true, phone: true } });
+    const owner = await this.prisma.user.findUnique({ where: { id: userId }, select: { zaloId: true, phone: true, phoneVerifiedAt: true } });
     const realUser = isRealUser(owner);
 
     try {

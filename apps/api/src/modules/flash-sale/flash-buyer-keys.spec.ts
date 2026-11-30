@@ -16,9 +16,9 @@ import {
 /** Khoá SĐT trước tubu-w11-01: sha256 trần, vét cạn được. Chỉ còn để đếm dòng đã ghi trước khi deploy. */
 const legacyKey = (phone: string) => `fsk:p:${createHash('sha256').update(`flash-phone:${phone}`).digest('hex')}`;
 
-const GUEST = { phone: null, zaloId: 'guest_dev1' };
-const REAL = { phone: '0912345678', zaloId: 'guest_dev1' };
-const ZALO = { phone: null, zaloId: '8812345' };
+const GUEST = { phone: null, phoneVerifiedAt: null, zaloId: 'guest_dev1' };
+const REAL = { phone: '0912345678', phoneVerifiedAt: null, zaloId: 'guest_dev1' };
+const ZALO = { phone: null, phoneVerifiedAt: null, zaloId: '8812345' };
 
 describe('flashLimitKeys', () => {
   it('SĐT mọi cách ghi (0…, +84…, 84…, có khoảng trắng) ra cùng một khoá HMAC (hmacPhone), không chứa số thô, không phải sha256 trần', () => {

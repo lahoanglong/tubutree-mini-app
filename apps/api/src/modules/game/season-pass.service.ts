@@ -94,7 +94,7 @@ export class SeasonPassService {
     const claimedFree = pass?.claimedFree ?? [];
     const claimedPremium = pass?.claimedPremium ?? [];
     const premiumEligible = await this.hasPremiumSubscription(this.prisma, userId);
-    const owner = await this.prisma.user.findUnique({ where: { id: userId }, select: { phone: true, zaloId: true } });
+    const owner = await this.prisma.user.findUnique({ where: { id: userId }, select: { phone: true, phoneVerifiedAt: true, zaloId: true } });
     const pointsBlocked = pointsBlockedFor(owner);
 
     return {
@@ -139,7 +139,7 @@ export class SeasonPassService {
     // Điểm Xanh chỉ cho user thật (khách vãng lai tạo vô hạn bằng deviceId); giọt nước thì ai cũng nhận. Chặn trước khi
     // đánh dấu đã nhận để sau khi đăng nhập Zalo khách vẫn nhận được bậc này.
     if (reward.type === 'POINTS') {
-      const owner = await this.prisma.user.findUnique({ where: { id: userId }, select: { phone: true, zaloId: true } });
+      const owner = await this.prisma.user.findUnique({ where: { id: userId }, select: { phone: true, phoneVerifiedAt: true, zaloId: true } });
       if (!isRealUser(owner)) throw new ForbiddenException(GUEST_POINTS_MSG);
     }
 

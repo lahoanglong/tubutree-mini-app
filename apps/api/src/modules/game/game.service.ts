@@ -348,7 +348,7 @@ export class GameService {
     const firstHarvestPoints = await configInt(this.config, 'game.first_harvest_points', FIRST_HARVEST_POINTS_DEFAULT);
     // Chỉ khách thật (isRealUser: có SĐT hoặc zaloId Zalo thật) nhận mã thu hoạch và điểm cây mầm; guest_ tạo vô hạn
     // bằng deviceId nên không được nhận. Guest đã xác thực SĐT vẫn là khách thật.
-    const owner = await this.prisma.user.findUnique({ where: { id: userId }, select: { zaloId: true, phone: true } });
+    const owner = await this.prisma.user.findUnique({ where: { id: userId }, select: { zaloId: true, phone: true, phoneVerifiedAt: true } });
     const realUser = isRealUser(owner);
     // Cây mầm (lần thu hoạch đầu của khách thật chưa nhận điểm cây mầm) thưởng điểm thay mã; hạn điểm tính trước tx như
     // `spin`. Đọc trước tx chỉ để quyết định có cần tính hạn điểm; cờ thật được đọc lại trong tx.
@@ -542,7 +542,7 @@ export class GameService {
    * nhận gì từ client. Mỗi mức `treesPlanted` chỉ có một bài: khoá tư vấn theo user giữ hai request song song nối đuôi nhau.
    */
   async shareHarvest(userId: string): Promise<{ shared: true; alreadyShared: boolean }> {
-    const owner = await this.prisma.user.findUnique({ where: { id: userId }, select: { phone: true, zaloId: true } });
+    const owner = await this.prisma.user.findUnique({ where: { id: userId }, select: { phone: true, phoneVerifiedAt: true, zaloId: true } });
     if (!isRealUser(owner)) throw new ForbiddenException('Chỉ tài khoản đã đăng nhập Zalo mới chia sẻ được lên Cộng đồng.');
     const profile = await this.prisma.gameProfile.findUnique({ where: { userId }, select: { ecoImpact: true } });
     const treesPlanted = profile ? this.eco(profile.ecoImpact).treesPlanted : 0;
@@ -863,7 +863,7 @@ export class GameService {
   async getMissions(userId: string) {
     const missions = await this.prisma.mission.findMany({ where: { disabledAt: null } });
     const metricsFor = await this.metricsBySince(userId, missions);
-    const owner = await this.prisma.user.findUnique({ where: { id: userId }, select: { phone: true, zaloId: true } });
+    const owner = await this.prisma.user.findUnique({ where: { id: userId }, select: { phone: true, phoneVerifiedAt: true, zaloId: true } });
     const pointsBlocked = pointsBlockedFor(owner);
 
     const missionIds = missions.map((m) => m.id);
@@ -920,7 +920,7 @@ export class GameService {
     if (!mission) throw new NotFoundException(`Nhiệm vụ "${code}" không tồn tại.`);
     if (mission.disabledAt) throw new BadRequestException('Nhiệm vụ này đang tạm dừng.');
     // Khách vãng lai chưa nhận được thưởng: không ghi dòng "đã nhận" để sau khi đăng nhập Zalo vẫn nhận được.
-    const owner = await this.prisma.user.findUnique({ where: { id: userId }, select: { phone: true, zaloId: true } });
+    const owner = await this.prisma.user.findUnique({ where: { id: userId }, select: { phone: true, phoneVerifiedAt: true, zaloId: true } });
     if (!isRealUser(owner)) throw new ForbiddenException(GUEST_POINTS_MSG);
 
     const metrics = await this.missionMetrics(userId, mission);

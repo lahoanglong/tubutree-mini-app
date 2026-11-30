@@ -80,7 +80,7 @@ export class DailyMissionsService {
     const ids = pickDailyMissions(userId, dayKey, dailyMissionPool(quizOn));
     const doneKinds = new Set<DailyMissionId>([...ids, ...(quizOn ? (['DAILY_QUIZ'] as const) : [])]);
     const [user, done, claims, ledger] = await Promise.all([
-      this.prisma.user.findUnique({ where: { id: userId }, select: { phone: true, zaloId: true } }),
+      this.prisma.user.findUnique({ where: { id: userId }, select: { phone: true, phoneVerifiedAt: true, zaloId: true } }),
       this.doneToday(userId, [...doneKinds], now),
       this.prisma.missionProgress.findMany({
         where: { userId, cycleKey: dayKey, missionId: { in: [...ids.map((id) => DAILY_TEMPLATE_IDS[id]), DAILY_TEMPLATE_IDS.DAILY_BONUS] } },
@@ -112,7 +112,7 @@ export class DailyMissionsService {
       throw dailyError(HttpStatus.BAD_REQUEST, DAILY_ERROR_CODES.notToday, 'Nhiệm vụ này không có trong ngày hôm nay của bạn.');
     }
     const id = rawId;
-    const user = await this.prisma.user.findUnique({ where: { id: userId }, select: { phone: true, zaloId: true, createdAt: true } });
+    const user = await this.prisma.user.findUnique({ where: { id: userId }, select: { phone: true, phoneVerifiedAt: true, zaloId: true, createdAt: true } });
     if (!user || !isRealUser(user)) {
       throw dailyError(HttpStatus.FORBIDDEN, DAILY_ERROR_CODES.guest, 'Bạn đăng nhập Zalo để nhận thưởng nhiệm vụ nhé.');
     }

@@ -127,7 +127,7 @@ describe('CouponsService.validateAndCompute — số câu SQL (R-82)', () => {
 
   it('có thông tin khách từ giỏ → không đọc lại user và đơn', async () => {
     const { prisma, svc } = setup(coupon({ newCustomerOnly: true, perUserLimit: 1 }));
-    await svc.validateAndCompute('SALE', 'u1', 100000, undefined, { phone: '0912345678', zaloId: 'z1', hasPriorOrder: false });
+    await svc.validateAndCompute('SALE', 'u1', 100000, undefined, { phone: '0912345678', phoneVerifiedAt: null, zaloId: 'z1', hasPriorOrder: false });
     expect(prisma.user.findUnique).not.toHaveBeenCalled();
     expect(prisma.order.findFirst).not.toHaveBeenCalled();
   });
@@ -135,20 +135,30 @@ describe('CouponsService.validateAndCompute — số câu SQL (R-82)', () => {
   it('thông tin khách từ giỏ: khách đã có đơn → mã chỉ-khách-mới bị từ chối như khi đọc từ DB', async () => {
     const { svc } = setup(coupon({ newCustomerOnly: true }));
     await expect(
-      svc.validateAndCompute('SALE', 'u1', 100000, undefined, { phone: '0912345678', zaloId: 'z1', hasPriorOrder: true }),
+      svc.validateAndCompute('SALE', 'u1', 100000, undefined, { phone: '0912345678', phoneVerifiedAt: null, zaloId: 'z1', hasPriorOrder: true }),
     ).rejects.toThrow('đơn đầu tiên');
   });
 
   it('thông tin khách từ giỏ: tài khoản khách (chưa SĐT) → vẫn đòi đăng nhập Zalo', async () => {
     const { svc } = setup(coupon({ scope: 'PUBLIC', perUserLimit: 1 }));
     await expect(
-      svc.validateAndCompute('SALE', 'u1', 100000, undefined, { phone: null, zaloId: 'guest_dev1' }),
+      svc.validateAndCompute('SALE', 'u1', 100000, undefined, { phone: null, phoneVerifiedAt: null, zaloId: 'guest_dev1' }),
     ).rejects.toThrow('đăng nhập Zalo');
+  });
+
+  it('thông tin khách từ giỏ: tài khoản Email có SĐT tự gõ chưa xác minh → vẫn đòi đăng nhập Zalo; SĐT đã xác minh → dùng được mã', async () => {
+    const { svc } = setup(coupon({ scope: 'PUBLIC', perUserLimit: 1 }));
+    await expect(
+      svc.validateAndCompute('SALE', 'u1', 100000, undefined, { phone: '0912345678', phoneVerifiedAt: null, zaloId: 'email_abc123' }),
+    ).rejects.toThrow('đăng nhập Zalo');
+    await expect(
+      svc.validateAndCompute('SALE', 'u1', 100000, undefined, { phone: '0912345678', phoneVerifiedAt: new Date(), zaloId: 'email_abc123', hasPriorOrder: false }),
+    ).resolves.toBeDefined();
   });
 
   it('thiếu hasPriorOrder trong thông tin từ giỏ → vẫn tra đơn như cũ', async () => {
     const { prisma, svc } = setup(coupon({ newCustomerOnly: true, perUserLimit: 1 }));
-    await svc.validateAndCompute('SALE', 'u1', 100000, undefined, { phone: '0912345678', zaloId: 'z1' });
+    await svc.validateAndCompute('SALE', 'u1', 100000, undefined, { phone: '0912345678', phoneVerifiedAt: null, zaloId: 'z1' });
     expect(prisma.order.findFirst).toHaveBeenCalledTimes(1);
   });
 });

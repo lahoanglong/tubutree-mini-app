@@ -329,7 +329,7 @@ export class WasteAdminPointsService {
         if (p.kind === 'WAREHOUSE') throw new BadRequestException(NO_STAFF_AT_WAREHOUSE);
         const u = await tx.user.findUnique({
           where: { id: body.userId },
-          select: { id: true, isBlocked: true, mergedIntoId: true, phone: true, zaloId: true },
+          select: { id: true, isBlocked: true, mergedIntoId: true, phone: true, phoneVerifiedAt: true, zaloId: true },
         });
         if (!u || u.mergedIntoId) throw new NotFoundException('Không tìm thấy người dùng.');
         if (!isRealUser(u)) throw new BadRequestException('Người này chưa đăng nhập bằng Zalo nên chưa gắn được vào điểm nhận.');
