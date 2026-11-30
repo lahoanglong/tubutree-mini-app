@@ -64,7 +64,7 @@ Ngày 30/11/2026. Nhánh `claude/tubu-w68-03-giao-dien-37c3e0`, đã push. Chưa
 
 - Thẻ Noel chỉ thấp đi 24px (bản xem trước ghi khoảng 112px). Muốn thấp hơn nữa thì phải bỏ hàng dưới.
 - Khối combo / Giờ vàng / banner vẫn đứng dưới dải Story, không đưa lên trên. Lý do: dữ liệu khối này về muộn, đặt cao thì trang bị nhảy khi tải.
-- Bỏ chip thương hiệu làm trang chủ web mất vài liên kết nội bộ tới trang thương hiệu. Đã báo phiên SEO.
+- Bỏ chip thương hiệu không ảnh hưởng SEO. Phiên SEO đã kiểm: HTML máy chủ trang chủ trên PROD vốn không có liên kết nào tới trang thương hiệu. Đề xuất bù liên kết (cột "Thương hiệu" ở chân trang) nằm ở mục 3.11 báo cáo SEO, nhánh `feat/tubu-w70-03-seo`; nhánh này không sửa chân trang.
 - Phạm vi: không đổi metadata, JSON-LD hay sitemap; không sửa nội dung sản phẩm trong DB.
 
 ## Review (một lượt)
