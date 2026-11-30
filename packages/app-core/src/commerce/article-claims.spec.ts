@@ -50,7 +50,7 @@ describe('articleClaimLevels', () => {
   it('cắt câu bị chặn ở 120 ký tự', () => {
     const [s] = articleClaimLevels(`Chữa ${'rất '.repeat(60)}hiệu quả.`).block;
     expect(s).toHaveLength(120);
-    expect(s.endsWith('…')).toBe(true);
+    expect(s!.endsWith('…')).toBe(true);
   });
 
   it('chữ sạch và chuỗi rỗng không có gì', () => {
@@ -71,8 +71,8 @@ describe('articleClaimTexts', () => {
       { field: 'title', text: 'Mẹo rửa rau' },
       { field: 'faq', text: 'Có điều trị được không?' },
     ]);
-    expect(r.block[0].field).toBe('faq');
-    expect(r.block[0].sentence).toBe('Có điều trị được không?');
+    expect(r.block[0]!.field).toBe('faq');
+    expect(r.block[0]!.sentence).toBe('Có điều trị được không?');
   });
 
   it('gộp cảnh báo của mọi trường, không trùng, theo thứ tự trường', () => {
@@ -86,7 +86,7 @@ describe('articleClaimTexts', () => {
 
   it('câu chặn dài cũng cắt 120 ký tự', () => {
     const r = articleClaimTexts([{ field: 'body', text: `Chữa ${'rất '.repeat(60)}hiệu quả.` }]);
-    expect(r.block[0].sentence).toHaveLength(120);
+    expect(r.block[0]!.sentence).toHaveLength(120);
   });
 
   it('danh sách rỗng', () => {
@@ -100,8 +100,8 @@ describe('articleClaimReport', () => {
   it('chữ "điều trị" trong FAQ bị chặn và mang field faq', () => {
     const r = articleClaimReport({ ...clean, faq: [{ q: 'Có điều trị được không?', a: 'Không.' }] });
     expect(r.block).toHaveLength(1);
-    expect(r.block[0].field).toBe('faq');
-    expect(r.block[0].sentence).toBe('Có điều trị được không?');
+    expect(r.block[0]!.field).toBe('faq');
+    expect(r.block[0]!.sentence).toBe('Có điều trị được không?');
   });
 
   it('chữ chặn ở câu trả lời FAQ cũng bị bắt', () => {
@@ -115,7 +115,7 @@ describe('articleClaimReport', () => {
       bodyHtml: '<figure><img src="https://a.b/c.jpg" alt="x"><figcaption>Giúp khỏi hẳn mẩn đỏ</figcaption></figure>',
     });
     expect(r.block).toHaveLength(1);
-    expect(r.block[0].field).toBe('body');
+    expect(r.block[0]!.field).toBe('body');
   });
 
   it('chữ thay thế ảnh bìa (coverAlt) bị chặn, tiêu đề và mô tả cũng vậy', () => {
