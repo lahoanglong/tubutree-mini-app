@@ -191,6 +191,48 @@ Hàng thùng sỉ (thùng granola, thùng thanh gạo lứt, thùng 4 can, thùn
 
 Món 27 và 28 là thương hiệu mới, web chưa có trang thương hiệu. Tên Shopee của món 27 có lời hứa về sức khoẻ: web chỉ ghi tên món, quy cách, cách dùng.
 
+### Kết quả đăng đợt B (tối 30/11, chủ duyệt từng bước)
+
+Chủ chọn: 9 món đối tác web đã có (làm combo), 2 thương hiệu mới, 2 combo web giảm 3%, giá theo bảng đề xuất, mỗi món tồn 20.
+
+**2 combo web** (chạy 30/11 19:00 → 05/02/2027 23:45, giảm 3% mỗi món, đã hiện trên `/bo-qua-tang`):
+
+| Combo | Món trong bộ | Giá cả bộ |
+|---|---|---|
+| Gia vị cho bé Sokfarm | [CHO BÉ] Mật cô đặc 250g + Nước tương 200ml + Đường hoa dừa hũ 150g | 318.160 |
+| Cà phê muối C&Sea + cà phê sầu riêng Durica | 2 hộp 10 gói | 116.400 |
+
+**11 món mới trong Pancake** (kho Fuwa3e Official, tồn 20, không tạo phiếu chi). Đồng bộ sang web khoảng 20:30:
+
+| Mã Pancake | Món | Giá | Ảnh | Video | Danh mục | Trên web |
+|---|---|---|---|---|---|---|
+| 266 | Bánh gạo lứt hạnh nhân BH.NONG 300g (BHGAOLUT300) | 170.000 | 3 | không | Nông sản & Thực phẩm | đang bán |
+| 267 | Giấm mật hoa dừa Sokfarm 265ml (SFGIAM265) | 76.000 | 2 | không | Nông sản & Thực phẩm | đang bán |
+| 268 | Nước mật hoa dừa matcha Sokfarm 330ml (SFMATCHA330) | 35.000 | 2 | có | Cà phê & Đồ uống | đang bán |
+| 269 | Tắm gội 3 trong 1 cho nam VISANTE 300ml (VSTG3IN1300) | 222.000 | 1 | có | Chăm sóc cá nhân | đang bán |
+| 270 | Sữa tắm VISANTE chiết xuất sâm 400ml (VSSUATAM400) | 202.000 | 1 | không | Chăm sóc cá nhân | đang bán |
+| 271 | Sữa tắm gội cho bé VISANTE 250ml (VSTGBE250) | 222.000 | 2 | không | Cho bé | đang bán |
+| 272 | Bộ 3 chai du lịch PƠ LANG (PLDULICH3) | 106.000 | 5 | không | Mỹ phẩm thiên nhiên | đang bán |
+| 273 | Combo 3 dầu rửa mặt PƠ LANG 55ml (CB3PLDRM55) | 495.000 | 3 | không | Mỹ phẩm thiên nhiên | đang bán |
+| 274 | Combo 3 hộp socola hòa tan CHOCO-OKE (CB3CHOCO) | 162.000 | 2 | không | Cà phê & Đồ uống | **đang ẩn** |
+| 275 | Yến chưng sẵn Anbinest Gold 70ml, lốc 6 hũ (ANBINEST6) | 403.000 | 2 | không | Nông sản & Thực phẩm | **đang ẩn** |
+| 276 | Xịt thơm miệng Mộc Nam 10ml (MNXITMIENG10) | 66.000 | 3 | không | Chăm sóc cá nhân | đang bán |
+
+Mô tả: bánh gạo và giấm lấy từ tệp 03 đợt 4. 9 món còn lại viết từ thông tin trang Shopee của gian Tubu Tree (thành phần, cách dùng, nơi sản xuất). Đã bỏ các lời hứa: hữu cơ, ngừa mụn, ngừa rôm sảy, sạch gàu, kháng khuẩn, bồi bổ, an toàn, lành tính. Cả 11 mô tả qua bộ chặn chữ của web, 0 lỗi.
+
+Ảnh: tải 49 ảnh từ trang Shopee của gian Tubu Tree, dùng 26. Đã bỏ ảnh có chữ "hữu cơ", "organic", "thuần chay", "ngừa mụn", "ngừa rôm sảy", "sạch gàu", "kháng khuẩn", "kháng viêm", "giảm cân", "tốt cho não", "giảm huyết áp", "phục hồi sức khỏe cho người ốm", "chứng nhận CGMP/ISO", và ảnh có quà tặng Shopee. Giấm, sữa tắm VISANTE và sữa tắm bé không còn ảnh sạch, nên đã cắt lấy riêng hình chai (ảnh nhỏ hơn, khoảng 600–800px).
+
+**2 món đang ẩn chờ chủ kiểm hạn dùng:**
+- Yến Anbinest: trang Shopee ghi "Expiry Date 01-12-2026".
+- Socola CHOCO-OKE: một khách Shopee viết hạn dùng đến 12/12/2026.
+
+Chủ xem hạn in trên hàng thật rồi bật lại ở trang quản trị (Sản phẩm → Sửa → "Đang bán"). Đồng bộ Pancake không tự bật lại món do admin tắt (`holdPatch` trong `pancake-sync.service.ts`).
+
+Còn lại:
+- Đường hoa dừa 5kg (món 18) và thùng 12 hộp nước mật hoa dừa (món 19) web đã có, không tạo lại. Giá Shopee món 18 là 398.320, web 1.500.000: giá Shopee có thể nhập sai, chủ kiểm.
+- Matcha bản 5 chai trên Shopee bỏ qua vì giá không khớp (252.000 cho cả 1 chai lẫn 5 chai).
+- Sữa tắm và sữa tắm bé VISANTE mới có ảnh chai cắt từ ảnh quảng cáo. Ảnh gốc từ đối tác sẽ đẹp hơn.
+
 ### Ảnh cho các món trên
 
 Web chưa có ảnh của 28 món này. Ảnh nằm trên trang Shopee. Tải ảnh về máy phải hỏi chủ trước (tên tệp, nguồn, dung lượng). Cách nhanh hơn: chủ gửi ảnh gốc từ thư mục thiết kế.

@@ -40,6 +40,7 @@ Chỉ đọc trang công khai. Chưa sửa gì trên web, Mini App, sàn hay m�
 | 6 | Đăng ký Shopee 12.12 Siêu Sale Sinh Nhật (hạn khoảng 08/12) | Trước 08/12 |
 | 7 | Duyệt 3 combo quà Tết cho web (tệp 05 mục 2) | Trước 08/12 |
 | 8 | ~~Thêm 13 món Shopee đợt A lên web~~: **đã xong tối 30/11** (4 combo web + 9 món Pancake, có mô tả, ảnh, video; tệp 07 mục 3 "Kết quả đăng đợt A"). Còn chờ chủ: ảnh bao lì xì, ảnh 3 chai cho combo, chữ bao bì gel tắm | Xong |
+| 9 | ~~Thêm 15 món Shopee đợt B lên web~~: **đã xong tối 30/11** (2 combo web giảm 3% + 11 món Pancake 266–276, có mô tả, ảnh, video; tệp 07 mục 3 "Kết quả đăng đợt B"). **Yến Anbinest và socola CHOCO-OKE đang ẩn**: chủ kiểm hạn dùng trên hàng thật rồi bật lại | Kiểm hạn: 01/12 |
 
 Mỗi đợt sửa trên trang quản trị, Claude hỏi lại chủ trước khi bấm.
 
