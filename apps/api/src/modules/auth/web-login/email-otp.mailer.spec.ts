@@ -23,7 +23,7 @@ function makeMailer(env: Record<string, string>, opts: { resendStatus?: number |
     resendCalls.push({ url, headers: init.headers, body: JSON.parse(init.body) as Record<string, unknown>, hasSignal: Boolean(init.signal) });
     if (opts.resendStatus === 'network') throw new Error('getaddrinfo ENOTFOUND api.resend.com');
     const status = opts.resendStatus ?? 200;
-    return { ok: status < 400, status, text: async () => (status < 400 ? '{"id":"e1"}' : `{"message":"rejected ${String(resendCalls.at(-1)?.body.subject)}"}`) };
+    return { ok: status < 400, status, text: async () => (status < 400 ? '{"id":"e1"}' : JSON.stringify({ statusCode: status, name: 'validation_error', message: `rejected ${JSON.stringify(resendCalls.at(-1)?.body.to)}` })) };
   });
   const config = { get: (k: string) => env[k] ?? '' } as unknown as ConfigService<never, true>;
   return { mailer: new EmailOtpMailer(config, factory, fetchImpl), smtpSent, resendCalls, factory, fetchImpl };
@@ -106,7 +106,10 @@ describe('EmailOtpMailer', () => {
 
   it('chỉ Resend (không SMTP dự phòng): lỗi thì ném, không thử gì thêm', async () => {
     const { mailer, factory } = makeMailer(RESEND, { resendStatus: 422 });
-    await expect(mailer.send('khach@gmail.com', '135790')).rejects.toThrow('Resend trả HTTP 422');
+    const err = await mailer.send('khach@gmail.com', '135790').catch((e: Error) => e);
+    expect((err as Error).message).toContain('Resend trả HTTP 422 (validation_error)');
+    // Thân lỗi Resend chép địa chỉ người nhận; lỗi này đi vào log nên không được mang theo địa chỉ.
+    expect((err as Error).message).not.toContain('khach@gmail.com');
     expect(factory).not.toHaveBeenCalled();
   });
 

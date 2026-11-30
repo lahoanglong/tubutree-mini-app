@@ -93,7 +93,17 @@ export class ResendOtpProvider implements OtpMailProvider {
       },
       timeoutMs,
     );
-    if (!res.ok) throw new Error(`Resend trả HTTP ${res.status}: ${res.text.slice(0, 200)}`);
+    if (!res.ok) throw new Error(`Resend trả HTTP ${res.status}${resendErrorName(res.text)}`);
+  }
+}
+
+/** Chỉ lấy `name` (vd. "validation_error") từ thân lỗi Resend: `message` có thể chép nguyên địa chỉ người nhận vào log. */
+function resendErrorName(body: string): string {
+  try {
+    const name = (JSON.parse(body) as { name?: unknown } | null)?.name;
+    return typeof name === 'string' && /^[a-z_]{1,40}$/.test(name) ? ` (${name})` : '';
+  } catch {
+    return '';
   }
 }
 

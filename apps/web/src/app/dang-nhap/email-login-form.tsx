@@ -10,6 +10,8 @@ import { TURNSTILE_FAILED, useTurnstile } from './use-turnstile';
 
 const OTP_LENGTH = 6;
 const DEFAULT_TTL_SEC = 600;
+// Máy chủ có thể mất tới ~30 giây (Cloudflare 5 s, Resend 8 s rồi SMTP dự phòng 15 s): chờ lâu hơn mức chung 20 s để khách không thấy "quá lâu" trong khi thư vẫn tới.
+const OTP_REQUEST_TIMEOUT_MS = 35_000;
 const EMAIL_SHAPE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const OTP_FAILURES = new Set(['EMAIL_OTP_WRONG', 'EMAIL_OTP_LOCKED', 'EMAIL_OTP_EXPIRED']);
 const OTP_FIELD = `${ui.field.replace('text-sm', 'text-lg')} text-center font-semibold tracking-[0.4em] tabular-nums`;
@@ -93,7 +95,7 @@ export function EmailLoginForm({ onStart, onLoggedIn, captchaSiteKey }: { onStar
       }
       try {
         const body = captchaToken ? { email: target, captchaToken } : { email: target };
-        const r = await apiFetch<OtpRequestReply>('/auth/email-otp/request', { method: 'POST', body, auth: false });
+        const r = await apiFetch<OtpRequestReply>('/auth/email-otp/request', { method: 'POST', body, auth: false, timeoutMs: OTP_REQUEST_TIMEOUT_MS });
         setSentTo(r.email);
         setTtlMin(Math.max(1, Math.round(r.expiresInSec / 60)));
         setResendAt(Date.now() + r.resendAfterSec * 1000);

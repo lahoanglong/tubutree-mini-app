@@ -398,7 +398,7 @@ describe('/dang-nhap — đăng nhập bằng mã gửi qua Email (w54-01)', () 
     const { container } = mount(<LoginPage />);
     await flush();
     await openCodeStep(container);
-    expect(mocks.apiFetch).toHaveBeenCalledWith('/auth/email-otp/request', { method: 'POST', body: { email: 'Khach@Gmail.com' }, auth: false });
+    expect(mocks.apiFetch).toHaveBeenCalledWith('/auth/email-otp/request', { method: 'POST', body: { email: 'Khach@Gmail.com' }, auth: false, timeoutMs: 35_000 });
     const input = codeInput(container)!;
     expect(input.getAttribute('inputmode')).toBe('numeric');
     expect(input.getAttribute('maxlength')).toBe('6');
@@ -681,7 +681,7 @@ describe('/dang-nhap — Email kèm Cloudflare Turnstile (w75-02)', () => {
     expect(api.render).not.toHaveBeenCalled();
     expect(container.querySelector('[data-testid="turnstile-box"]')).toBeNull();
     expect(document.querySelector('script[src*="challenges.cloudflare.com"]')).toBeNull();
-    expect(mocks.apiFetch).toHaveBeenCalledWith('/auth/email-otp/request', { method: 'POST', body: { email: 'khach@gmail.com' }, auth: false });
+    expect(mocks.apiFetch).toHaveBeenCalledWith('/auth/email-otp/request', { method: 'POST', body: { email: 'khach@gmail.com' }, auth: false, timeoutMs: 35_000 });
   });
 
   it('có khoá: dựng một ô ẩn đúng khoá và hành động; mỗi lần gửi mã (cả "Gửi lại mã") kèm một token mới', async () => {
@@ -695,12 +695,12 @@ describe('/dang-nhap — Email kèm Cloudflare Turnstile (w75-02)', () => {
       expect(widgets[0]!.opts).toMatchObject({ sitekey: '0xSITE', action: 'email_otp', execution: 'execute', appearance: 'interaction-only' });
       expect(container.contains(widgets[0]!.el)).toBe(true);
       await sendEmail(container);
-      expect(mocks.apiFetch).toHaveBeenLastCalledWith('/auth/email-otp/request', { method: 'POST', body: { email: 'khach@gmail.com', captchaToken: 'cf-token-1' }, auth: false });
+      expect(mocks.apiFetch).toHaveBeenLastCalledWith('/auth/email-otp/request', { method: 'POST', body: { email: 'khach@gmail.com', captchaToken: 'cf-token-1' }, auth: false, timeoutMs: 35_000 });
       expect(container.contains(widgets[0]!.el)).toBe(true);
       act(() => vi.advanceTimersByTime(60_000));
       click(resendButton(container));
       await flush(8);
-      expect(mocks.apiFetch).toHaveBeenLastCalledWith('/auth/email-otp/request', { method: 'POST', body: { email: 'khach@gmail.com', captchaToken: 'cf-token-2' }, auth: false });
+      expect(mocks.apiFetch).toHaveBeenLastCalledWith('/auth/email-otp/request', { method: 'POST', body: { email: 'khach@gmail.com', captchaToken: 'cf-token-2' }, auth: false, timeoutMs: 35_000 });
       expect(api.render).toHaveBeenCalledTimes(1);
       expect(api.reset).toHaveBeenCalledTimes(2);
     } finally {
