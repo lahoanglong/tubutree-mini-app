@@ -2447,14 +2447,20 @@ describe('PancakeOrderService.syncStaffNote — ghi chú nội bộ cho kho lên
     noPancakeCalls(t);
   });
 
-  it('chưa có mã Pancake + lệnh tạo đơn vừa gửi (dấu gửi còn mới) → ném để BullMQ thử lại; lượt cuối thì thôi, không gọi Pancake', async () => {
+  it('chưa có mã Pancake + lệnh tạo đơn vừa gửi (dấu gửi còn mới) → ném để BullMQ thử lại; lượt cuối thì thôi, không gọi Pancake, ghi cảnh báo', async () => {
     const fresh = { pancakeOrderId: null, pancakePushClaimedAt: new Date(Date.now() - 30_000) };
     const early = setupNote(fresh);
     await expect(early.svc.syncStaffNote('o1', false)).rejects.toThrow(/đang được tạo trên Pancake/);
     noPancakeCalls(early);
-    const last = setupNote(fresh);
-    await expect(last.svc.syncStaffNote('o1', true)).resolves.toBeUndefined();
-    noPancakeCalls(last);
+    const warn = jest.spyOn(Logger.prototype, 'warn').mockImplementation();
+    try {
+      const last = setupNote(fresh);
+      await expect(last.svc.syncStaffNote('o1', true)).resolves.toBeUndefined();
+      noPancakeCalls(last);
+      expect(warn).toHaveBeenCalledWith(expect.stringContaining('ghi chú kho chưa lên Pancake'));
+    } finally {
+      warn.mockRestore();
+    }
   });
 
   it('chưa có mã Pancake + không có dấu gửi, hay dấu đã quá cửa sổ chờ → trả về êm (lần đẩy sau dựng thân có sẵn ghi chú)', async () => {

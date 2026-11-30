@@ -18,7 +18,7 @@ describe('Tặng thiện chí Điểm Xanh / Ví và ghi chú nội bộ đơn (
   let goodwill: GoodwillCreditService;
   let notes: OrderStaffNoteService;
   // Bên báo khách là giả: spec này không gửi tin nào, chỉ đếm số lần lần tặng gọi báo.
-  const notice = { send: jest.fn().mockResolvedValue({ inApp: 'SENT', oa: 'SKIPPED_NO_ZALO' }) };
+  const notice = { sendInApp: jest.fn().mockResolvedValue('SENT'), sendOa: jest.fn().mockResolvedValue('SKIPPED_NO_ZALO') };
 
   beforeAll(async () => {
     moduleRef = await Test.createTestingModule({
@@ -50,7 +50,8 @@ describe('Tặng thiện chí Điểm Xanh / Ví và ghi chú nội bộ đơn (
     const admin = await createUser(prisma, { role: 'ADMIN' });
     const customer = await createUser(prisma);
     const k = key();
-    notice.send.mockClear();
+    notice.sendInApp.mockClear();
+    notice.sendOa.mockClear();
     const results = await Promise.all(
       Array.from({ length: 6 }, () => goodwill.grant(admin.id, customer.id, { kind: 'WALLET', amount: 50_000, reason: 'Giao trễ 3 ngày, xin lỗi khách' }, k)),
     );
@@ -67,8 +68,12 @@ describe('Tặng thiện chí Điểm Xanh / Ví và ghi chú nội bộ đơn (
     expect(audits).toHaveLength(1);
     expect(audits[0]!.payload).toMatchObject({ idempotencyKey: k, userId: customer.id, kind: 'WALLET', amount: 50_000, reason: 'Giao trễ 3 ngày, xin lỗi khách', entryId: tx[0]!.id });
     expect(audits[0]!.targetIds).toEqual([customer.id]);
-    expect(notice.send).toHaveBeenCalledTimes(1);
-    expect(notice.send).toHaveBeenCalledWith({ grantId: audits[0]!.id, userId: customer.id, kind: 'WALLET', amount: 50_000, orderCode: null });
+    // Tin OA một lần (lần tặng mới). Tin trong app gọi ở cả 6 lượt, cùng một lần tặng: chống trùng theo `goodwill:<id>` giữ một tin.
+    const grant = { grantId: audits[0]!.id, userId: customer.id, kind: 'WALLET', amount: 50_000, orderCode: null };
+    expect(notice.sendOa).toHaveBeenCalledTimes(1);
+    expect(notice.sendOa).toHaveBeenCalledWith(grant);
+    expect(notice.sendInApp).toHaveBeenCalledTimes(6);
+    for (const [g] of notice.sendInApp.mock.calls) expect(g).toEqual(grant);
     await expectLedgersBalanced(customer.id);
   });
 
@@ -143,7 +148,8 @@ describe('Tặng thiện chí Điểm Xanh / Ví và ghi chú nội bộ đơn (
     await expect(goodwill.grant(admin.id, staff.id, { kind: 'POINTS', amount: 1_000, reason }, key())).rejects.toBeInstanceOf(BadRequestException);
     await expect(goodwill.grant(admin.id, customer.id, { kind: 'POINTS', amount: 1_000, reason, orderCode: foreignOrder.code }, key())).rejects.toBeInstanceOf(BadRequestException);
     expect(await prisma.adminAuditLog.count({ where: { actorId: admin.id, action: GOODWILL_AUDIT_ACTION } })).toBe(0);
-    expect(notice.send.mock.calls.filter(([g]) => (g as { userId: string }).userId === customer.id || (g as { userId: string }).userId === staff.id)).toHaveLength(0);
+    const toBlocked = ([g]: unknown[]) => (g as { userId: string }).userId === customer.id || (g as { userId: string }).userId === staff.id;
+    expect([...notice.sendInApp.mock.calls, ...notice.sendOa.mock.calls].filter(toBlocked)).toHaveLength(0);
     expect(await prisma.walletTransaction.count({ where: { userId: { in: [customer.id, staff.id, admin.id] } } })).toBe(0);
     expect(await prisma.pointsTransaction.count({ where: { userId: { in: [customer.id, staff.id, admin.id] } } })).toBe(0);
   });

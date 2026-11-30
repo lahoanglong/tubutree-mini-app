@@ -2,7 +2,7 @@ import { Logger } from '@nestjs/common';
 import type { PrismaService } from '../../prisma/prisma.service';
 import type { NotificationsService } from '../notifications/notifications.service';
 import type { ZaloOaMessageClient, ZaloOaFollowStatus } from '../integrations/zalo-oa/zalo-oa-message.client';
-import { GOODWILL_OA_CHANNEL, GoodwillNoticeService, goodwillNotice, type GoodwillNoticeInput } from './goodwill-notice.service';
+import { GOODWILL_OA_CHANNEL, GoodwillNoticeService, OA_CS_WINDOW_MS, goodwillNotice, type GoodwillNoticeInput } from './goodwill-notice.service';
 
 jest.mock('../../config/sentry', () => ({ captureServerError: jest.fn() }));
 
@@ -27,8 +27,8 @@ function setup(o: Opts = {}) {
     },
   };
   const prisma = {
-    user: { findUnique: jest.fn().mockResolvedValue(o.zaloId === null ? { zaloId: null } : { zaloId: o.zaloId ?? 'app-1' }) },
-    oaInboundMessage: { findFirst: jest.fn().mockResolvedValue(o.inbound ?? null) },
+    user: { findUnique: jest.fn().mockResolvedValue({ zaloId: o.zaloId === undefined ? 'app-1' : o.zaloId }) },
+    oaInboundMessage: { findFirst: jest.fn().mockResolvedValue(o.inbound === undefined ? { zaloUserId: 'oa-77' } : o.inbound) },
     notificationLog: { create: jest.fn().mockResolvedValue({ id: 'skip' }), update: jest.fn().mockResolvedValue({}) },
     $transaction: jest.fn(async (fn: (t: typeof tx) => unknown) => fn(tx)),
   };
@@ -47,10 +47,11 @@ function setup(o: Opts = {}) {
 
 const POINTS: GoodwillNoticeInput = { grantId: 'g1', userId: 'u1', kind: 'POINTS', amount: 30_000, orderCode: 'TB123' };
 const WALLET: GoodwillNoticeInput = { grantId: 'g2', userId: 'u1', kind: 'WALLET', amount: 50_000, orderCode: null };
+const POINTS_DATA = { points: '30.000', order_note: ' cho đơn TB123' };
 
 describe('goodwillNotice — mẫu tin và dữ liệu', () => {
   it('Điểm Xanh: mã GOODWILL_POINTS_CREDITED, số điểm có dấu chấm, câu đơn khi có mã đơn', () => {
-    expect(goodwillNotice(POINTS)).toEqual({ templateCode: 'GOODWILL_POINTS_CREDITED', data: { points: '30.000', order_note: ' cho đơn TB123' } });
+    expect(goodwillNotice(POINTS)).toEqual({ templateCode: 'GOODWILL_POINTS_CREDITED', data: POINTS_DATA });
   });
 
   it('Ví: mã GOODWILL_WALLET_CREDITED, số tiền kèm "đ", không có mã đơn thì câu đơn rỗng', () => {
@@ -58,81 +59,100 @@ describe('goodwillNotice — mẫu tin và dữ liệu', () => {
   });
 });
 
-describe('GoodwillNoticeService.send (w76-03)', () => {
-  beforeEach(() => {
-    jest.spyOn(Logger.prototype, 'error').mockImplementation();
-  });
+describe('GoodwillNoticeService.sendInApp (w76-03)', () => {
+  beforeEach(() => jest.spyOn(Logger.prototype, 'error').mockImplementation());
   afterEach(() => jest.restoreAllMocks());
 
-  it('tin trong app: chỉ in-app (inAppOnly, không ZNS), khoá chống trùng theo lần tặng, đi đường thử lại', async () => {
-    const { svc, notifications } = setup({ zaloId: null });
-    const r = await svc.send(POINTS);
-    expect(notifications.notifyWithRetry).toHaveBeenCalledWith(
-      'u1',
-      'GOODWILL_POINTS_CREDITED',
-      { points: '30.000', order_note: ' cho đơn TB123' },
-      { dedupeKey: 'goodwill:g1', inAppOnly: true },
-      'goodwill=g1',
-    );
-    expect(r.inApp).toBe('SENT');
+  it('chỉ in-app (inAppOnly, không ZNS), khoá chống trùng theo lần tặng, đi đường thử lại; không đụng Zalo', async () => {
+    const { svc, notifications, oa } = setup();
+    expect(await svc.sendInApp(POINTS)).toBe('SENT');
+    expect(notifications.notifyWithRetry).toHaveBeenCalledWith('u1', 'GOODWILL_POINTS_CREDITED', POINTS_DATA, { dedupeKey: 'goodwill:g1', inAppOnly: true }, 'goodwill=g1');
+    expect(oa.followerStatus).not.toHaveBeenCalled();
+    expect(oa.sendText).not.toHaveBeenCalled();
   });
 
-  it('khách quan tâm OA: kiểm quan tâm rồi gửi đúng lời tin trong app tới id theo OA của lần nhắn gần nhất; log PENDING → SENT', async () => {
-    const { svc, prisma, tx, oa, notifications } = setup({ inbound: { zaloUserId: 'oa-77' } });
-    const r = await svc.send(POINTS);
-    expect(r).toEqual({ inApp: 'SENT', oa: 'SENT' });
-    expect(prisma.oaInboundMessage.findFirst).toHaveBeenCalledWith(expect.objectContaining({ where: { rawPayload: { path: ['user_id_by_app'], equals: 'app-1' } } }));
-    expect(notifications.renderBody).toHaveBeenCalledWith('GOODWILL_POINTS_CREDITED', { points: '30.000', order_note: ' cho đơn TB123' });
+  it('lỗi lạ: không ném, trả LOST và ghi log', async () => {
+    const { svc, notifications } = setup();
+    notifications.notifyWithRetry.mockRejectedValue(new Error('boom'));
+    await expect(svc.sendInApp(POINTS)).resolves.toBe('LOST');
+    expect(Logger.prototype.error).toHaveBeenCalledWith(expect.stringContaining('Tin trong app báo tặng thiện chí g1 lỗi: boom'));
+  });
+});
+
+describe('GoodwillNoticeService.sendOa (w76-03)', () => {
+  beforeEach(() => jest.spyOn(Logger.prototype, 'error').mockImplementation());
+  afterEach(() => jest.restoreAllMocks());
+
+  it('khách nhắn OA trong 48 giờ và đang quan tâm OA: gửi đúng lời tin trong app tới id theo OA; log PENDING → SENT', async () => {
+    const { svc, prisma, tx, oa, notifications } = setup();
+    const before = Date.now();
+    expect(await svc.sendOa(POINTS)).toBe('SENT');
+    const where = prisma.oaInboundMessage.findFirst.mock.calls[0][0].where;
+    expect(where.rawPayload).toEqual({ path: ['user_id_by_app'], equals: 'app-1' });
+    expect(before - (where.createdAt.gte as Date).getTime()).toBeGreaterThanOrEqual(OA_CS_WINDOW_MS);
+    expect(before - (where.createdAt.gte as Date).getTime()).toBeLessThan(OA_CS_WINDOW_MS + 5_000);
+    expect(notifications.renderBody).toHaveBeenCalledWith('GOODWILL_POINTS_CREDITED', POINTS_DATA);
     expect(oa.followerStatus).toHaveBeenCalledWith('oa-77');
     expect(oa.sendText).toHaveBeenCalledWith('oa-77', BODY);
     expect(tx.notificationLog.create).toHaveBeenCalledWith({
-      data: { userId: 'u1', templateCode: 'GOODWILL_POINTS_CREDITED', channel: GOODWILL_OA_CHANNEL, status: 'PENDING', payload: { body: BODY, data: { points: '30.000', order_note: ' cho đơn TB123' }, dedupeKey: 'goodwill:g1' } },
+      data: { userId: 'u1', templateCode: 'GOODWILL_POINTS_CREDITED', channel: GOODWILL_OA_CHANNEL, status: 'PENDING', payload: { body: BODY, data: POINTS_DATA, dedupeKey: 'goodwill:g1' } },
       select: { id: true },
     });
     expect(prisma.notificationLog.update).toHaveBeenCalledWith({ where: { id: 'log-oa' }, data: { status: 'SENT' } });
-  });
-
-  it('chưa từng nhắn OA: thử id theo ứng dụng (users.zaloId)', async () => {
-    const { svc, oa } = setup({ inbound: null });
-    await svc.send(WALLET);
-    expect(oa.followerStatus).toHaveBeenCalledWith('app-1');
-    expect(oa.sendText).toHaveBeenCalledWith('app-1', BODY);
+    expect(notifications.notifyWithRetry).not.toHaveBeenCalled();
   });
 
   it.each<[string, Opts, string, string]>([
-    ['khách chưa đăng nhập bằng Zalo', { zaloId: null }, 'SKIPPED_NO_ZALO', 'no_zalo'],
+    ['khách không có zaloId', { zaloId: null }, 'SKIPPED_NO_ZALO', 'no_zalo'],
+    ['khách vãng lai (id guest_<deviceId> là bí mật đăng nhập)', { zaloId: 'guest_dev-123' }, 'SKIPPED_NO_ZALO', 'no_zalo'],
+    ['tài khoản Email', { zaloId: 'email_abc' }, 'SKIPPED_NO_ZALO', 'no_zalo'],
     ['OA chưa có token', { configured: false }, 'SKIPPED_NOT_CONFIGURED', 'oa_not_configured'],
     ['mẫu tin bị xoá', { body: null }, 'SKIPPED_NO_TEMPLATE', 'no_template'],
+    ['khách không nhắn OA trong 48 giờ (Zalo không nhận tin tư vấn)', { inbound: null }, 'SKIPPED_OUTSIDE_WINDOW', 'outside_cs_window'],
     ['khách không quan tâm OA', { follow: 'NOT_FOLLOWER' }, 'SKIPPED_NOT_FOLLOWER', 'not_follower'],
     ['Zalo không trả lời rõ trạng thái quan tâm', { follow: 'UNKNOWN' }, 'SKIPPED_NOT_FOLLOWER', 'follow_unknown'],
-  ])('%s: không gửi OA, ghi log SKIPPED kèm lý do; tin trong app vẫn đi', async (_name, opts, outcome, reason) => {
-    const { svc, prisma, oa, notifications } = setup(opts);
-    const r = await svc.send(POINTS);
-    expect(r).toEqual({ inApp: 'SENT', oa: outcome });
+  ])('%s: không gửi OA, ghi log SKIPPED kèm lý do', async (_name, opts, outcome, reason) => {
+    const { svc, prisma, oa } = setup(opts);
+    expect(await svc.sendOa(POINTS)).toBe(outcome);
     expect(oa.sendText).not.toHaveBeenCalled();
-    expect(notifications.notifyWithRetry).toHaveBeenCalledTimes(1);
     expect(prisma.notificationLog.create).toHaveBeenCalledWith({
-      data: { userId: 'u1', templateCode: 'GOODWILL_POINTS_CREDITED', channel: GOODWILL_OA_CHANNEL, status: 'SKIPPED', error: reason, payload: { data: { points: '30.000', order_note: ' cho đơn TB123' }, dedupeKey: 'goodwill:g1' } },
+      data: { userId: 'u1', templateCode: 'GOODWILL_POINTS_CREDITED', channel: GOODWILL_OA_CHANNEL, status: 'SKIPPED', error: reason, payload: { data: POINTS_DATA, dedupeKey: 'goodwill:g1' } },
     });
+  });
+
+  it('id giả (khách vãng lai, Email): không gọi Zalo và không tìm tin OA', async () => {
+    for (const zaloId of ['guest_dev-123', 'guest_h_abc', 'email_abc']) {
+      const { svc, prisma, oa } = setup({ zaloId });
+      await svc.sendOa(POINTS);
+      expect(oa.isConfigured).not.toHaveBeenCalled();
+      expect(oa.followerStatus).not.toHaveBeenCalled();
+      expect(prisma.oaInboundMessage.findFirst).not.toHaveBeenCalled();
+    }
+  });
+
+  it('ngoài 48 giờ: không hỏi Zalo trạng thái quan tâm', async () => {
+    const { svc, oa } = setup({ inbound: null });
+    await svc.sendOa(WALLET);
+    expect(oa.followerStatus).not.toHaveBeenCalled();
   });
 
   it('Zalo từ chối gửi: FAILED, log FAILED kèm lý do', async () => {
     const { svc, prisma } = setup({ sent: false });
-    expect((await svc.send(POINTS)).oa).toBe('FAILED');
+    expect(await svc.sendOa(POINTS)).toBe('FAILED');
     expect(prisma.notificationLog.update).toHaveBeenCalledWith({ where: { id: 'log-oa' }, data: { status: 'FAILED', error: 'oa_send_failed' } });
   });
 
   it('lần tặng đã có tin OA (PENDING/SENT): không gửi lần hai', async () => {
     const { svc, oa, tx } = setup({ alreadyClaimed: true });
-    expect((await svc.send(POINTS)).oa).toBe('DUPLICATE');
+    expect(await svc.sendOa(POINTS)).toBe('DUPLICATE');
     expect(oa.sendText).not.toHaveBeenCalled();
     expect(tx.notificationLog.create).not.toHaveBeenCalled();
   });
 
-  it('lỗi DB ở kênh OA: không ném, OA = FAILED, kết quả tin trong app giữ nguyên', async () => {
-    const { svc, prisma, notifications } = setup();
-    notifications.notifyWithRetry.mockResolvedValue('QUEUED');
+  it('lỗi DB: không ném, FAILED và ghi log', async () => {
+    const { svc, prisma } = setup();
     prisma.user.findUnique.mockRejectedValue(new Error('db down'));
-    await expect(svc.send(POINTS)).resolves.toEqual({ inApp: 'QUEUED', oa: 'FAILED' });
+    await expect(svc.sendOa(POINTS)).resolves.toBe('FAILED');
+    expect(Logger.prototype.error).toHaveBeenCalledWith(expect.stringContaining('Tin Zalo OA báo tặng thiện chí g1 lỗi: db down'));
   });
 });

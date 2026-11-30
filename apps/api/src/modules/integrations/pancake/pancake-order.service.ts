@@ -1009,15 +1009,17 @@ export class PancakeOrderService {
    * CSKH/Admin vừa sửa ghi chú nội bộ cho kho (cờ pancake.staff_note_enabled): PUT lại ghi chú + thẻ dựng từ đơn hiện tại, không gửi tiền
    * (như job khách tự sửa). Đơn chưa lên Pancake thì lần đẩy sau dựng thân có sẵn ghi chú; lệnh tạo đang bay thì ném để thử lại khi đã có mã.
    * Người khác lưu ghi chú mới trong lúc PUT (BullMQ bỏ lần thêm trùng khi job đang chạy) thì ném để chạy lại với chữ mới. Lần cuối vẫn lỗi
-   * chỉ ghi log: ghi chú vẫn in trên phiếu soạn hàng của Tubu, không chặn giao.
+   * chỉ ghi log: ghi chú vẫn in trên phiếu soạn hàng của Tubu, không chặn giao. Job PUT khác (thanh toán, khách sửa) dựng thân trước khi ghi
+   * chú lưu mà PUT sau job này thì đè mất ghi chú trên Pancake tới lần PUT kế tiếp, như ghi chú của khách.
    */
   async syncStaffNote(orderId: string, final = false): Promise<void> {
     if (!(await pancakeStaffNoteEnabled(this.systemConfig))) return;
     const order = await this.prisma.order.findUniqueOrThrow({ where: { id: orderId }, include: { items: true } });
     if (order.status === 'CANCELLED' || order.status === 'RETURNED' || order.status === 'DELIVERED' || isMerchantFulfilledOrder(order)) return;
     if (!order.pancakeOrderId) {
-      if (!final && order.pancakePushClaimedAt && Date.now() - order.pancakePushClaimedAt.getTime() < PancakeOrderService.SEND_SETTLE_MS) {
-        throw new Error(`Đơn ${order.code} đang được tạo trên Pancake: chờ có mã đơn rồi mới gửi ghi chú kho.`);
+      if (order.pancakePushClaimedAt && Date.now() - order.pancakePushClaimedAt.getTime() < PancakeOrderService.SEND_SETTLE_MS) {
+        if (!final) throw new Error(`Đơn ${order.code} đang được tạo trên Pancake: chờ có mã đơn rồi mới gửi ghi chú kho.`);
+        this.logger.warn(`Đơn ${order.code}: lệnh tạo trên Pancake chưa xong sau mọi lần thử, ghi chú kho chưa lên Pancake (lưu lại ghi chú để gửi lại).`);
       }
       return;
     }

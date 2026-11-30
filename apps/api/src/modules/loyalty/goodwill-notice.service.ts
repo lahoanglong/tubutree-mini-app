@@ -1,6 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import type { GoodwillKind } from '@tubutree/shared-types';
 import { formatVndDigits, formatVndText } from '../../common/format-vnd';
+import { isZaloAccountId } from '../../common/real-user';
 import { captureServerError } from '../../config/sentry';
 import { PrismaService } from '../../prisma/prisma.service';
 import { ZaloOaMessageClient } from '../integrations/zalo-oa/zalo-oa-message.client';
@@ -9,7 +10,10 @@ import { NotificationsService } from '../notifications/notifications.service';
 /** Kênh của dòng notification_logs ghi kết cục tin Zalo OA (hộp tin trong app chỉ đọc INAPP, trang mẫu tin chỉ đếm INAPP/ZNS). */
 export const GOODWILL_OA_CHANNEL = 'ZALO_OA';
 
-/** Một lần tặng vừa ghi sổ (không phải lần gửi lại cùng Idempotency-Key). `grantId` là id dòng admin_audit_logs. */
+/** Zalo chỉ nhận tin tư vấn (oa/message/cs) trong 48 giờ sau lần khách nhắn OA gần nhất (như trả lời tự động CSKH). */
+export const OA_CS_WINDOW_MS = 48 * 60 * 60 * 1000;
+
+/** Một lần tặng đã ghi sổ. `grantId` là id dòng admin_audit_logs, giữ nguyên khi gửi lại cùng Idempotency-Key. */
 export interface GoodwillNoticeInput {
   grantId: string;
   userId: string;
@@ -18,16 +22,22 @@ export interface GoodwillNoticeInput {
   orderCode: string | null;
 }
 
-/**
- * SENT: Zalo nhận tin. SKIPPED_*: không gửi, lý do ghi ở cột `error` của log (khách chưa đăng nhập bằng Zalo, OA chưa có token, thiếu mẫu tin,
- * khách không quan tâm OA hoặc Zalo không trả lời rõ). DUPLICATE: lần tặng này đã có tin OA. FAILED: Zalo từ chối hay lỗi mạng.
- */
-export type GoodwillOaOutcome = 'SENT' | 'SKIPPED_NO_ZALO' | 'SKIPPED_NOT_CONFIGURED' | 'SKIPPED_NO_TEMPLATE' | 'SKIPPED_NOT_FOLLOWER' | 'DUPLICATE' | 'FAILED';
+export type GoodwillInAppOutcome = 'SENT' | 'QUEUED' | 'LOST';
 
-export interface GoodwillNoticeResult {
-  inApp: 'SENT' | 'QUEUED' | 'LOST';
-  oa: GoodwillOaOutcome;
-}
+/**
+ * SENT: Zalo nhận tin. SKIPPED_*: không gửi, lý do ghi ở cột `error` của log (khách không đăng nhập bằng Zalo, OA chưa có token, thiếu
+ * mẫu tin, khách không nhắn OA trong 48 giờ, khách không quan tâm OA hoặc Zalo không trả lời rõ). DUPLICATE: lần tặng này đã có tin OA.
+ * FAILED: Zalo từ chối, lỗi mạng hay lỗi DB.
+ */
+export type GoodwillOaOutcome =
+  | 'SENT'
+  | 'SKIPPED_NO_ZALO'
+  | 'SKIPPED_NOT_CONFIGURED'
+  | 'SKIPPED_NO_TEMPLATE'
+  | 'SKIPPED_OUTSIDE_WINDOW'
+  | 'SKIPPED_NOT_FOLLOWER'
+  | 'DUPLICATE'
+  | 'FAILED';
 
 /** Mẫu tin và dữ liệu của lần tặng: lý do nội bộ của quản trị viên không bao giờ nằm ở đây. */
 export function goodwillNotice(g: Pick<GoodwillNoticeInput, 'kind' | 'amount' | 'orderCode'>): { templateCode: string; data: Record<string, string> } {
@@ -38,8 +48,9 @@ export function goodwillNotice(g: Pick<GoodwillNoticeInput, 'kind' | 'amount' | 
 }
 
 /**
- * Báo khách khi quản trị viên tặng thiện chí (w76-03, PO 30/11): tin trong app luôn có, thêm tin Zalo OA khi khách đang quan tâm OA. Không
- * gửi ZNS (tin trong app đi với `inAppOnly`, kể cả khi ai đó gắn mã ZNS cho mẫu). Không ném: lần tặng đã ghi sổ, lỗi báo tin chỉ ghi log.
+ * Báo khách khi quản trị viên tặng thiện chí (w76-03, PO 30/11): tin trong app luôn có, thêm tin Zalo OA khi khách đang quan tâm OA và
+ * Zalo còn cho gửi tin tư vấn. Không gửi ZNS (tin trong app đi với `inAppOnly`, kể cả khi ai đó gắn mã ZNS cho mẫu). Cả hai hàm không ném:
+ * lần tặng đã ghi sổ, lỗi báo tin chỉ ghi log.
  */
 @Injectable()
 export class GoodwillNoticeService {
@@ -51,32 +62,44 @@ export class GoodwillNoticeService {
     private readonly oa: ZaloOaMessageClient,
   ) {}
 
-  async send(g: GoodwillNoticeInput): Promise<GoodwillNoticeResult> {
-    const notice = goodwillNotice(g);
-    const dedupeKey = `goodwill:${g.grantId}`;
-    const inApp = await this.notifications.notifyWithRetry(g.userId, notice.templateCode, notice.data, { dedupeKey, inAppOnly: true }, `goodwill=${g.grantId}`);
-    let oa: GoodwillOaOutcome;
+  /** Tin trong app. Chống trùng theo lần tặng: gọi lại (lần gửi lại cùng Idempotency-Key) không tạo tin thứ hai. */
+  async sendInApp(g: GoodwillNoticeInput): Promise<GoodwillInAppOutcome> {
     try {
-      oa = await this.sendOa(g.userId, notice.templateCode, notice.data, dedupeKey);
+      const notice = goodwillNotice(g);
+      return await this.notifications.notifyWithRetry(g.userId, notice.templateCode, notice.data, { dedupeKey: dedupeKeyOf(g), inAppOnly: true }, `goodwill=${g.grantId}`);
     } catch (err) {
-      this.logger.error(`Tin Zalo OA báo tặng thiện chí ${g.grantId} lỗi: ${err instanceof Error ? err.message : String(err)}`);
-      captureServerError(err);
-      oa = 'FAILED';
+      this.fail('Tin trong app', g, err);
+      return 'LOST';
     }
-    return { inApp, oa };
   }
 
-  private async sendOa(userId: string, templateCode: string, data: Record<string, string>, dedupeKey: string): Promise<GoodwillOaOutcome> {
+  async sendOa(g: GoodwillNoticeInput): Promise<GoodwillOaOutcome> {
+    try {
+      const notice = goodwillNotice(g);
+      return await this.trySendOa(g.userId, notice.templateCode, notice.data, dedupeKeyOf(g));
+    } catch (err) {
+      this.fail('Tin Zalo OA', g, err);
+      return 'FAILED';
+    }
+  }
+
+  private fail(what: string, g: GoodwillNoticeInput, err: unknown): void {
+    this.logger.error(`${what} báo tặng thiện chí ${g.grantId} lỗi: ${err instanceof Error ? err.message : String(err)}`);
+    captureServerError(err);
+  }
+
+  private async trySendOa(userId: string, templateCode: string, data: Record<string, string>, dedupeKey: string): Promise<GoodwillOaOutcome> {
     const skip = async (outcome: GoodwillOaOutcome, reason: string): Promise<GoodwillOaOutcome> => {
       await this.prisma.notificationLog.create({ data: { userId, templateCode, channel: GOODWILL_OA_CHANNEL, status: 'SKIPPED', error: reason, payload: { data, dedupeKey } } });
       return outcome;
     };
     const user = await this.prisma.user.findUnique({ where: { id: userId }, select: { zaloId: true } });
-    if (!user?.zaloId) return skip('SKIPPED_NO_ZALO', 'no_zalo');
+    if (!isZaloAccountId(user?.zaloId)) return skip('SKIPPED_NO_ZALO', 'no_zalo');
     if (!(await this.oa.isConfigured())) return skip('SKIPPED_NOT_CONFIGURED', 'oa_not_configured');
     const body = await this.notifications.renderBody(templateCode, data);
     if (!body) return skip('SKIPPED_NO_TEMPLATE', 'no_template');
-    const recipient = await this.oaRecipient(user.zaloId);
+    const recipient = await this.recentOaSender(user.zaloId);
+    if (!recipient) return skip('SKIPPED_OUTSIDE_WINDOW', 'outside_cs_window');
     const follow = await this.oa.followerStatus(recipient);
     if (follow !== 'FOLLOWER') return skip('SKIPPED_NOT_FOLLOWER', follow === 'NOT_FOLLOWER' ? 'not_follower' : 'follow_unknown');
 
@@ -101,15 +124,19 @@ export class GoodwillNoticeService {
   }
 
   /**
-   * Id người nhận phía OA. `users.zaloId` là id theo ứng dụng (Mini App, đăng nhập Zalo); webhook OA lưu `sender.id` (id theo OA) và kèm
-   * `user_id_by_app` trong thân. Khách đã nhắn OA thì dùng id theo OA của lần nhắn gần nhất; chưa từng nhắn thì thử id theo ứng dụng.
+   * Id phía OA của khách nếu khách nhắn OA trong 48 giờ qua, không thì null. `users.zaloId` là id theo ứng dụng (đăng nhập Zalo); webhook OA
+   * lưu `sender.id` (id theo OA) và cả thân sự kiện, trong đó có `user_id_by_app`. Lọc theo giờ trước để dùng chỉ mục createdAt.
    */
-  private async oaRecipient(zaloId: string): Promise<string> {
+  private async recentOaSender(zaloId: string): Promise<string | null> {
     const seen = await this.prisma.oaInboundMessage.findFirst({
-      where: { rawPayload: { path: ['user_id_by_app'], equals: zaloId } },
+      where: { createdAt: { gte: new Date(Date.now() - OA_CS_WINDOW_MS) }, rawPayload: { path: ['user_id_by_app'], equals: zaloId } },
       orderBy: { createdAt: 'desc' },
       select: { zaloUserId: true },
     });
-    return seen?.zaloUserId ?? zaloId;
+    return seen?.zaloUserId ?? null;
   }
+}
+
+function dedupeKeyOf(g: GoodwillNoticeInput): string {
+  return `goodwill:${g.grantId}`;
 }

@@ -939,7 +939,7 @@ export const NOTIFICATION_TEMPLATES = [
   // Tặng thiện chí (w76-03): quản trị viên tặng Điểm Xanh hoặc tiền Ví để bù sự cố. {{order_note}} là " cho đơn <mã>" hoặc rỗng. Chỉ tin trong
   // app (không ZNS); khách đang quan tâm Zalo OA nhận thêm tin OA cùng lời. Lý do nội bộ của quản trị viên không đi vào tin.
   { id: 'nt-goodwill-points', code: 'GOODWILL_POINTS_CREDITED', channel: 'INAPP', bodyTemplate: 'Tubu Tree tặng bạn {{points}} Điểm Xanh{{order_note}}. Điểm đã vào tài khoản, dùng được khi mua hàng. Cảm ơn bạn đã thông cảm 🌿', createOnly: true },
-  { id: 'nt-goodwill-wallet', code: 'GOODWILL_WALLET_CREDITED', channel: 'INAPP', bodyTemplate: 'Tubu Tree tặng bạn {{amount}} vào Ví Tubu{{order_note}}. Bạn dùng được ngay khi thanh toán. Cảm ơn bạn đã thông cảm 🌿', createOnly: true },
+  { id: 'nt-goodwill-wallet', code: 'GOODWILL_WALLET_CREDITED', channel: 'INAPP', bodyTemplate: 'Tubu Tree tặng bạn {{amount}} vào Ví Tubu{{order_note}}. Khi số dư Ví đủ, bạn trả cả đơn bằng Ví. Cảm ơn bạn đã thông cảm 🌿', createOnly: true },
   { id: 'nt-game-checkin', code: 'GAME_CHECKIN_REMINDER', channel: 'INAPP', bodyTemplate: '🔥 Chuỗi {{streak}} ngày của bạn sắp lỡ! Điểm danh Vườn Xanh hôm nay để giữ lửa nhé 🌿' },
   { id: 'nt-game-thirsty', code: 'GAME_TREE_THIRSTY', channel: 'INAPP', bodyTemplate: '🥀 Cây của bạn đang khát! Tưới nước hôm nay để cây không héo và mất tiến trình nhé 💧' },
   { id: 'nt-game-gift', code: 'GAME_WATER_GIFT', channel: 'INAPP', bodyTemplate: '🎁 Một người bạn vừa tặng bạn {{amount}}💧 cho Vườn Xanh! Vào tưới cây ngay nhé 🌿' },
