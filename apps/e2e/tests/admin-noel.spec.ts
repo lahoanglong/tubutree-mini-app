@@ -128,7 +128,7 @@ test.describe('Admin: tab Noel', () => {
   });
 
   test('mùa Noel tắt: menu không có Noel, ?tab=noel rơi về tab đầu và không hiện tab Noel', async ({ page, api }) => {
-    api.get('/admin/config', []);
+    api.get('/config/public', publicConfig({ seasonalTheme: 'none' }));
     // Rơi về tab đầu (Hôm nay): các lời gọi của tab đó không thuộc phạm vi ca này.
     api.allowUnmocked('GET /admin/dashboard/today', 'GET /admin/analytics/retention-daily');
     const noelCalls: string[] = [];
