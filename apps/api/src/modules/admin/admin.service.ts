@@ -244,8 +244,12 @@ function canAdminRecordLatePayment(o: PaymentFlagFacts, codSwitched = false) {
  * Nâng cấp lên tài khoản thật thì zaloId đổi hoặc có SĐT nên rời nhóm này. Không xoá, chỉ tách khỏi số "người dùng".
  */
 export const GUEST_USER_WHERE: Prisma.UserWhereInput = { role: 'CUSTOMER', phone: null, zaloId: { startsWith: 'guest_' } };
-// Bù đúng của GUEST_USER_WHERE; viết rõ từng nhánh vì NOT(... zaloId LIKE ...) trên zaloId NULL ra NULL và làm tài khoản đã ẩn danh biến mất.
-export const REAL_USER_WHERE: Prisma.UserWhereInput = {
+/**
+ * Bù đúng của GUEST_USER_WHERE: mọi tài khoản admin quản lý (nhân viên, CTV, tài khoản Email kể cả SĐT chưa xác minh). Danh sách, file xuất và số
+ * "người dùng" ở dashboard admin đếm tập này. KHÁC luật "user thật" nhận quà (`REAL_USER_WHERE` ở common/real-user.ts), nên không mang tên đó.
+ * Viết rõ từng nhánh vì NOT(... zaloId LIKE ...) trên zaloId NULL ra NULL và làm tài khoản đã ẩn danh biến mất.
+ */
+export const NON_GUEST_USER_WHERE: Prisma.UserWhereInput = {
   OR: [{ role: { not: 'CUSTOMER' } }, { phone: { not: null } }, { zaloId: null }, { NOT: { zaloId: { startsWith: 'guest_' } } }],
 };
 
@@ -253,7 +257,7 @@ export const REAL_USER_WHERE: Prisma.UserWhereInput = {
 export function adminUserListWhere(search?: string, includeGuests = false): Prisma.UserWhereInput | undefined {
   const searchWhere = adminUserSearchWhere(search);
   if (includeGuests) return searchWhere;
-  return searchWhere ? { AND: [REAL_USER_WHERE, searchWhere] } : REAL_USER_WHERE;
+  return searchWhere ? { AND: [NON_GUEST_USER_WHERE, searchWhere] } : NON_GUEST_USER_WHERE;
 }
 
 /** Ô tìm người dùng: SĐT (cả +84/84), tên có hoặc không dấu, hoặc đúng id. `%`/`_` khớp đúng nghĩa đen. */
@@ -1108,7 +1112,7 @@ export class AdminService {
         SELECT SUM(balance) AS outstanding
         FROM (SELECT SUM(delta) AS balance FROM dealer_credit_ledgers GROUP BY "userId") b
         WHERE balance > 0`,
-      this.userCounts.get('dash:real', () => this.prisma.user.count({ where: REAL_USER_WHERE })),
+      this.userCounts.get('dash:nonguest', () => this.prisma.user.count({ where: NON_GUEST_USER_WHERE })),
       this.userCounts.get('dash:guest', () => this.countGuestUsers()),
       this.userCounts.get('dash:affiliate', () => this.prisma.user.count({ where: { role: 'AFFILIATE' } })),
       this.prisma.product.count(),

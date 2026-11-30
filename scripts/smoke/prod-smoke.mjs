@@ -192,11 +192,18 @@ export function probeZmp(run = spawnSync) {
 }
 
 /**
- * Next huỷ yêu cầu nạp trước của <Link> (`?_rsc=`) khi liên kết trượt khỏi khung nhìn hay trang chuyển cảnh: trình duyệt báo ERR_ABORTED dù máy chủ không lỗi.
- * Chỉ miễn đúng trường hợp này; ERR_ABORTED của ảnh, script hay API vẫn tính là hỏng.
+ * Next huỷ yêu cầu nạp trước của <Link> khi liên kết trượt khỏi khung nhìn, trang chuyển cảnh hay smoke đóng trang: trình duyệt báo ERR_ABORTED dù máy
+ * chủ không lỗi. Hai loại: dữ liệu RSC (`?_rsc=`) và chunk JS của route đích (`/_next/static/…`, nạp trước theo link trên trang). Chunk mà trang
+ * thật sự cần mà không tải được thì Next ném ChunkLoadError, smoke vẫn bắt ở lỗi console/lỗi trang. ERR_ABORTED của ảnh hay API vẫn tính là hỏng.
  */
 export function isCancelledPrefetch(url, errorText) {
-  return errorText.includes('ERR_ABORTED') && /[?&]_rsc=/.test(url);
+  if (!errorText.includes('ERR_ABORTED')) return false;
+  if (/[?&]_rsc=/.test(url)) return true;
+  try {
+    return new URL(url).pathname.startsWith('/_next/static/');
+  } catch {
+    return false;
+  }
 }
 
 /**

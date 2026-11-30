@@ -147,6 +147,21 @@ describe('prod-smoke: phán một lượt mở trang', () => {
     expect(isCancelledPrefetch('https://tubutree.com/a.png', 'net::ERR_ABORTED')).toBe(false);
     expect(isCancelledPrefetch('https://tubutree.com/don?_rsc=abc', 'net::ERR_CONNECTION_RESET')).toBe(false);
   });
+  it('miễn chunk /_next/static/ nạp trước bị huỷ (đỏ giả ở W70-03, W73-01, W74-01), chỉ khi ERR_ABORTED và đúng đường dẫn', () => {
+    for (const chunk of [
+      'https://tubutree.com/_next/static/chunks/4375-76b0dee415aed518.js',
+      'https://tubutree.com/_next/static/chunks/app/channels/page-28950e1900a0c3dd.js',
+      'https://tubutree.com/_next/static/chunks/app/chinh-sach/%5Bloai%5D/page-c93f53ca314b5ef5.js',
+    ]) {
+      expect(isCancelledPrefetch(chunk, 'net::ERR_ABORTED')).toBe(true);
+      expect(isCancelledPrefetch(chunk, 'net::ERR_CONNECTION_RESET')).toBe(false);
+      expect(isCancelledPrefetch(chunk, 'net::ERR_FAILED')).toBe(false);
+    }
+    expect(isCancelledPrefetch('https://api.tubutree.com/api/flash-sales/active', 'net::ERR_ABORTED')).toBe(false);
+    expect(isCancelledPrefetch('https://tubutree.com/api/img?u=/_next/static/x.js', 'net::ERR_ABORTED')).toBe(false);
+    expect(isCancelledPrefetch('https://tubutree.com/static/_next/static/x.js', 'net::ERR_ABORTED')).toBe(false);
+    expect(isCancelledPrefetch('không phải URL /_next/static/x.js', 'net::ERR_ABORTED')).toBe(false);
+  });
 });
 
 describe('prod-smoke: zmp CLI', () => {

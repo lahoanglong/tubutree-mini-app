@@ -331,7 +331,7 @@ test.describe('Web Admin - Tích điểm đơn sàn', () => {
     await expect(qr.locator('[data-card-earn-pct]')).toContainText('Nhận 5% Điểm Xanh');
 
     // In / Lưu PDF: bấm nút thì khung in ẩn được dựng và `print` gọi đúng một lần với trang A6 chứa thẻ SVG cỡ mm; mở đúng HTML đó ra PDF thì ra một trang A6 (≈ 297,6 × 419,5 pt).
-    await qr.getByRole('button', { name: 'In / Lưu PDF thẻ A6 (10×15cm)' }).click();
+    await qr.getByRole('button', { name: 'In / Lưu PDF thẻ A6 (105×148 mm)' }).click();
     const printed = () => p.evaluate(() => (window as unknown as { __printed?: string[] }).__printed ?? []);
     await expect.poll(async () => (await printed()).length, { timeout: 5_000 }).toBe(1);
     const printHtml = (await printed())[0]!;
@@ -389,7 +389,7 @@ test.describe('Web Admin - Tích điểm đơn sàn', () => {
       expect(frame.x).toBeGreaterThanOrEqual(0);
       expect(frame.x + frame.width).toBeLessThanOrEqual(width);
       expect(await qr.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
-      for (const name of ['Tải PNG thẻ A6 sẵn in (300 DPI)', 'In / Lưu PDF thẻ A6 (10×15cm)']) {
+      for (const name of ['Tải PNG thẻ A6 sẵn in (300 DPI)', 'In / Lưu PDF thẻ A6 (105×148 mm)']) {
         const b = (await qr.getByRole('button', { name }).boundingBox())!;
         expect(b.height, name).toBeGreaterThanOrEqual(44);
         expect(b.x, name).toBeGreaterThanOrEqual(frame.x);

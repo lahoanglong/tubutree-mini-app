@@ -54,6 +54,10 @@ jobs:
         # Unit test (loại @tubutree/e2e — Playwright cần DB + dev server, chạy riêng ở e2e.yml).
         run: pnpm test:ci
 
+      - name: Test script (scripts/**/*.test.mjs)
+        # Test của script vận hành/release (node --test, không cần DB): đăng ZMP, kiểm chuyển hướng cutover. Glob do Node tự mở rộng, tệp test mới tự vào.
+        run: pnpm test:ops
+
       - name: Build
         # Bản build production của Mini App bắt buộc có địa chỉ API https (apps/miniapp/src/build-env.ts); bundle CI không đem đi deploy.
         run: pnpm build
