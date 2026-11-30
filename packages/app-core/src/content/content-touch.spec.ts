@@ -1,12 +1,12 @@
 import { describe, expect, it, vi } from 'vitest';
-import { contentSourceField, CONTENT_TOUCH_KEY, CONTENT_TOUCH_MAX_AGE_MS, localTouchStorage, readContentTouch, recordContentTouch, type TouchStorage } from './content-touch';
+import { clearContentTouch, contentSourceField, CONTENT_TOUCH_KEY, CONTENT_TOUCH_MAX_AGE_MS, localTouchStorage, readContentTouch, recordContentTouch, type TouchStorage } from './content-touch';
 
 const NOW = new Date('2026-12-01T03:00:00.000Z');
 const DAY = 24 * 3600_000;
 
 function memory(): TouchStorage & { map: Map<string, string> } {
   const map = new Map<string, string>();
-  return { map, get: (k) => map.get(k) ?? null, set: (k, v) => void map.set(k, v) };
+  return { map, get: (k) => map.get(k) ?? null, set: (k, v) => void map.set(k, v), remove: (k) => void map.delete(k) };
 }
 
 describe('recordContentTouch / readContentTouch', () => {
@@ -52,7 +52,7 @@ describe('recordContentTouch / readContentTouch', () => {
   it('không có chỗ nhớ hoặc chỗ nhớ ném lỗi: không ném, trả null', () => {
     expect(() => recordContentTouch(null, { type: 'VIDEO', id: 'v1' }, NOW)).not.toThrow();
     expect(readContentTouch(null, NOW)).toBeNull();
-    const broken: TouchStorage = { get: () => { throw new Error('x'); }, set: () => { throw new Error('x'); } };
+    const broken: TouchStorage = { get: () => { throw new Error('x'); }, set: () => { throw new Error('x'); }, remove: () => { throw new Error('x'); } };
     expect(() => recordContentTouch(broken, { type: 'VIDEO', id: 'v1' }, NOW)).not.toThrow();
     expect(readContentTouch(broken, NOW)).toBeNull();
   });
@@ -93,5 +93,23 @@ describe('contentSourceField', () => {
     expect(contentSourceField(s, NOW)).toEqual({ contentSource: { type: 'ARTICLE', id: 'a1', at: new Date(NOW.getTime() - DAY).toISOString() } });
     expect(contentSourceField(s, new Date(NOW.getTime() + 8 * DAY))).toEqual({});
     expect(contentSourceField(null, NOW)).toEqual({});
+  });
+});
+
+describe('clearContentTouch', () => {
+  it('xoá lần chạm đã ghi: đọc lại null, đơn kế không mang contentSource', () => {
+    const s = memory();
+    recordContentTouch(s, { type: 'VIDEO', id: 'v1' }, NOW);
+    expect(readContentTouch(s, NOW)).not.toBeNull();
+    clearContentTouch(s);
+    expect(readContentTouch(s, NOW)).toBeNull();
+    expect(s.map.has(CONTENT_TOUCH_KEY)).toBe(false);
+    expect(contentSourceField(s, NOW)).toEqual({});
+  });
+
+  it('không có chỗ nhớ hoặc xoá ném lỗi: bỏ qua, không ném', () => {
+    expect(() => clearContentTouch(null)).not.toThrow();
+    const broken: TouchStorage = { get: () => null, set: () => undefined, remove: () => { throw new Error('denied'); } };
+    expect(() => clearContentTouch(broken)).not.toThrow();
   });
 });

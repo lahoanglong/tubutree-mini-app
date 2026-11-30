@@ -329,6 +329,7 @@ describe('CheckoutPage — mã giới thiệu CTV (C-020)', () => {
     renderPage();
     const body = await placeOrderClick();
     expect(body.contentSource).toEqual({ type: 'VIDEO', id: 'v1', at });
+    await waitFor(() => expect(localStorage.getItem('tubu.contentTouch')).toBeNull());
   });
 
   it('chạm Cẩm nang đã quá 7 ngày → đơn không gửi contentSource', async () => {

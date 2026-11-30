@@ -550,8 +550,11 @@ export class CheckoutService {
       : await this.resolveAttribution(userId, dto);
     const storefrontSlug = storefront?.slug ?? null;
     const affiliateLinkCode = await this.linkCodeFor(dto.affiliateLinkCode, referrerUserId);
-    // Dấu nguồn Cẩm nang: tra trước giao dịch; hỏng/quá hạn/nội dung đã gỡ thì đơn vẫn đặt, chỉ không mang dấu.
-    const contentSource = await resolveContentSource(this.prisma, dto.contentSource, new Date());
+    // Dấu nguồn Cẩm nang: tra trước giao dịch; hỏng/quá hạn/nội dung đã gỡ/DB trục trặc thì đơn vẫn đặt, chỉ không mang dấu.
+    const contentSource = await resolveContentSource(this.prisma, dto.contentSource, new Date()).catch((err: unknown) => {
+      this.logger.warn(`Bỏ dấu nguồn nội dung của đơn vì tra lỗi: ${err instanceof Error ? err.message : err}`);
+      return null;
+    });
     // Chủ gian hàng đối tác không hưởng hoa hồng giới thiệu trên đơn con do chính gian hàng của mình giao (mua hàng của anh ta qua
     // slug CTV của anh ta); đơn con hàng của người bán khác vẫn ghi hoa hồng như cũ.
     const referrerFor = (fulfiller: { ownerUserId: string | null }) =>

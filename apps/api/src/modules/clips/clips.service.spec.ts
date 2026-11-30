@@ -3,7 +3,7 @@ import { ConfigService } from '@nestjs/config';
 import type { PrismaService } from '../../prisma/prisma.service';
 import type { CatalogService } from '../catalog/catalog.service';
 import { assertClipKeys, ClipsService, isClipIndexable, scheduleSlots } from './clips.service';
-import { VideoStorage } from './video-storage.service';
+import { PRESIGN_TTL_SECONDS, VideoStorage } from './video-storage.service';
 
 const NOW = new Date('2026-12-01T03:00:00.000Z');
 const PAST = new Date('2026-11-20T03:00:00.000Z');
@@ -93,9 +93,17 @@ function setup(rows: Row[] = [], opts: { storage?: Partial<VideoStorage> } = {})
       }),
     },
     articleTopic: { findUnique: jest.fn().mockResolvedValue({ id: 't1' }) },
-    article: { findUnique: jest.fn().mockResolvedValue({ id: 'a1' }) },
+    article: {
+      findUnique: jest.fn().mockResolvedValue({ id: 'a1' }),
+      findMany: jest.fn(async ({ where }: { where: { id: { in: string[] }; status?: string } }) => where.id.in.filter((id) => !(where.status === 'PUBLISHED' && id.startsWith('draft'))).map((id) => ({ id }))),
+    },
     product: {
-      findMany: jest.fn(async ({ where }: { where: { id: { in: string[] } } }) => where.id.in.filter((id) => id.startsWith('p')).map((id) => ({ id, name: `Sản phẩm ${id}`, slug: id, isActive: true, approvalStatus: 'APPROVED' }))),
+      findMany: jest.fn(async ({ where }: { where: { id: { in: string[] }; isActive?: boolean; approvalStatus?: string } }) =>
+        where.id.in
+          .filter((id) => id.startsWith('p') || id.startsWith('off'))
+          .filter((id) => !(where.isActive === true && where.approvalStatus === 'APPROVED' && id.startsWith('off')))
+          .map((id) => ({ id, name: `Sản phẩm ${id}`, slug: id, isActive: !id.startsWith('off'), approvalStatus: 'APPROVED' })),
+      ),
       findFirst: jest.fn().mockResolvedValue({ id: 'p1' }),
     },
   };
@@ -311,6 +319,29 @@ describe('ClipsService.bulkSchedule', () => {
     expect(res.failed).toEqual([{ id: 'unacked', reason: expect.stringContaining('Còn chữ cần xác nhận') }]);
   });
 
+  it('sửa chữ sau khi đã xác nhận cảnh báo: update xoá warnAck nên hẹn giờ hàng loạt từ chối video đó', async () => {
+    const { svc, store } = setup([ready('v1', { caption: 'Da dị ứng cũng dùng được.', warnAck: ['dị ứng'] })]);
+    await svc.update('v1', { caption: 'Da dị ứng và da nhạy cảm cũng dùng được.' }, 'ADMIN');
+    expect(store[0]!.warnAck).toEqual([]);
+    const res = await svc.bulkSchedule(['v1'], '2026-12-10', 1, 'admin1');
+    expect(res.scheduled).toEqual([]);
+    expect(res.failed).toEqual([{ id: 'v1', reason: expect.stringContaining('Còn chữ cần xác nhận') }]);
+  });
+
+  it('video vừa tải lên (chữ ký PUT chưa hết hạn) vào failed, không chiếm mốc', async () => {
+    const { svc } = setup([ready('fresh', { createdAt: new Date(NOW.getTime() - 60_000) }), ready('old')]);
+    const res = await svc.bulkSchedule(['fresh', 'old'], '2026-12-10', 1, 'admin1');
+    expect(res.scheduled.map((s) => s.id)).toEqual(['old']);
+    expect(res.failed).toEqual([{ id: 'fresh', reason: 'Video vừa tải lên, chờ vài phút rồi đăng.' }]);
+  });
+
+  it('chỉ gắn sản phẩm đã ẩn hoặc bài chưa đăng: vào failed', async () => {
+    const { svc } = setup([ready('off', { productIds: ['off1'] }), ready('draftArticle', { productIds: [], articleId: 'draft-a' }), ready('ok', { productIds: ['off1', 'p1'] })]);
+    const res = await svc.bulkSchedule(['off', 'draftArticle', 'ok'], '2026-12-10', 1, 'admin1');
+    expect(res.scheduled.map((s) => s.id)).toEqual(['ok']);
+    expect(res.failed.map((f) => f.id).sort()).toEqual(['draftArticle', 'off']);
+  });
+
   it('id trùng chỉ tính một lần', async () => {
     const { svc } = setup([ready('v1')]);
     const res = await svc.bulkSchedule(['v1', 'v1'], '2026-12-10', 1, 'admin1');
@@ -349,6 +380,20 @@ describe('ClipsService.publish', () => {
     await expect(svc.publish('v2', 'admin1')).resolves.toMatchObject({ status: 'PUBLISHED' });
   });
 
+  it('sản phẩm gắn kèm phải đang bán (công khai), bài gắn kèm phải đã đăng', async () => {
+    const { svc, prisma } = setup([
+      row({ id: 'hiddenProduct', productIds: ['off1'] }),
+      row({ id: 'draftArticle', productIds: [], articleId: 'draft-a' }),
+      row({ id: 'publishedArticle', productIds: [], articleId: 'a1' }),
+      row({ id: 'mixed', productIds: ['off1', 'p1'] }),
+    ]);
+    await expect(svc.publish('hiddenProduct', 'admin1')).rejects.toThrow(/sản phẩm hoặc một bài/);
+    await expect(svc.publish('draftArticle', 'admin1')).rejects.toThrow(/sản phẩm hoặc một bài/);
+    await expect(svc.publish('publishedArticle', 'admin1')).resolves.toMatchObject({ status: 'PUBLISHED' });
+    await expect(svc.publish('mixed', 'admin1')).resolves.toMatchObject({ status: 'PUBLISHED' });
+    expect(prisma.product.findMany).toHaveBeenCalledWith(expect.objectContaining({ where: expect.objectContaining({ isActive: true, approvalStatus: 'APPROVED' }) }));
+  });
+
   it('đăng ngay: scheduledAt trống, publishedAt = bây giờ', async () => {
     const { svc, store } = setup([row({ id: 'v1' })]);
     await svc.publish('v1', 'admin1');
@@ -375,11 +420,32 @@ describe('ClipsService.publish', () => {
     await expect(svc.publish('ghost', 'admin1')).rejects.toBeInstanceOf(NotFoundException);
   });
 
-  it('unpublish: về nháp và xoá giờ hẹn; video nháp thì 400', async () => {
-    const { svc, store } = setup([live('v1', FUTURE, { scheduledAt: FUTURE }), row({ id: 'v2' })]);
+  it('unpublish: về nháp, xoá giờ hẹn và các chữ cảnh báo đã xác nhận; video nháp thì 400', async () => {
+    const { svc, store } = setup([live('v1', FUTURE, { scheduledAt: FUTURE, warnAck: ['dị ứng'] }), row({ id: 'v2' })]);
     await svc.unpublish('v1');
-    expect(store[0]).toMatchObject({ status: 'DRAFT', scheduledAt: null });
+    expect(store[0]).toMatchObject({ status: 'DRAFT', scheduledAt: null, warnAck: [] });
     await expect(svc.unpublish('v2')).rejects.toBeInstanceOf(BadRequestException);
+  });
+
+  describe('tệp vừa tải lên', () => {
+    const MIN = 60_000;
+
+    it('trong 5 phút từ lúc tạo (chữ ký PUT có thể còn dùng): publish 400, không ghi', async () => {
+      const { svc, prisma } = setup([row({ id: 'v1', createdAt: new Date(NOW.getTime() - 2 * MIN) })]);
+      await expect(svc.publish('v1', 'admin1')).rejects.toThrow(/Video vừa tải lên, chờ vài phút rồi đăng/);
+      expect(prisma.shortVideo.update).not.toHaveBeenCalled();
+    });
+
+    it('đúng mốc 5 phút thì đăng được; sớm hơn 1 ms thì chưa', async () => {
+      const { svc, store } = setup([row({ id: 'v1', createdAt: new Date(NOW.getTime() - 5 * MIN + 1) }), row({ id: 'v2', createdAt: new Date(NOW.getTime() - 5 * MIN) })]);
+      await expect(svc.publish('v1', 'admin1')).rejects.toBeInstanceOf(BadRequestException);
+      await svc.publish('v2', 'admin1');
+      expect(store[1]!.status).toBe('PUBLISHED');
+    });
+
+    it('hạn bằng với hạn chữ ký PUT của kho', () => {
+      expect(PRESIGN_TTL_SECONDS).toBe(5 * 60);
+    });
   });
 });
 
@@ -402,6 +468,29 @@ describe('ClipsService soạn và gửi duyệt', () => {
     await expect(svc.update('v1', { caption: 'Giúp chữa nứt tay.' }, 'ADMIN')).rejects.toThrow(/chữa/);
     await expect(svc.update('v1', { caption: 'Hợp da dị ứng nhẹ.' }, 'ADMIN')).rejects.toThrow(/Đăng lại/);
     await expect(svc.update('v1', { productIds: [] }, 'ADMIN')).rejects.toThrow(/sản phẩm hoặc một bài/);
+  });
+
+  it('sửa tiêu đề hoặc chú thích của video chưa đăng: xoá các chữ cảnh báo đã xác nhận; sửa phần khác thì giữ', async () => {
+    const { svc, store } = setup([row({ id: 'v1', status: 'IN_REVIEW', warnAck: ['dị ứng'] })]);
+    await svc.update('v1', { topicId: 't1' }, 'ADMIN');
+    await svc.update('v1', { title: 'Mẹo ngắn' }, 'ADMIN');
+    expect(store[0]!.warnAck).toEqual(['dị ứng']);
+    await svc.update('v1', { title: 'Tiêu đề khác' }, 'ADMIN');
+    expect(store[0]!.warnAck).toEqual([]);
+    store[0]!.warnAck = ['dị ứng'];
+    await svc.update('v1', { caption: 'Chú thích khác.' }, 'ADMIN');
+    expect(store[0]!.warnAck).toEqual([]);
+  });
+
+  it('video đang đăng: sửa chữ không xoá warnAck (chữ mới còn cảnh báo vẫn bị chặn bằng "Đăng lại")', async () => {
+    const { svc, store } = setup([live('v1', PAST, { caption: 'Da dị ứng cũng dùng được.', warnAck: ['dị ứng'] })]);
+    await svc.update('v1', { title: 'Tiêu đề mới', caption: 'Da dị ứng dùng tốt.' }, 'ADMIN');
+    expect(store[0]!.warnAck).toEqual(['dị ứng']);
+  });
+
+  it('sửa video đang đăng: bỏ hết sản phẩm đang bán (chỉ còn sản phẩm đã ẩn) cũng 400', async () => {
+    const { svc } = setup([live('v1', PAST)]);
+    await expect(svc.update('v1', { productIds: ['off1'] }, 'ADMIN')).rejects.toThrow(/sản phẩm hoặc một bài/);
   });
 
   it('nháp sửa tự do: chữ CHẶN chỉ chặn lúc đăng, không chặn lúc lưu', async () => {

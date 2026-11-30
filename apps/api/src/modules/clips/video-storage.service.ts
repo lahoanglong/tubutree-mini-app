@@ -11,7 +11,11 @@ export const VIDEO_S3_CLIENT = Symbol('VIDEO_S3_CLIENT');
 export const MAX_UPLOAD_BYTES = 100 * 1024 * 1024;
 export const MAX_POSTER_BYTES = 5 * 1024 * 1024;
 
-const PRESIGN_TTL_SECONDS = 15 * 60;
+/**
+ * Chữ ký PUT dùng lại được tới hết hạn: ai giữ URL ghi đè được tệp trong chừng này. `ClipsService` vì vậy chưa cho đăng video trước mốc
+ * `createdAt + TTL` (bản ghi chỉ được tạo SAU khi cấp chữ ký nên mốc đó luôn muộn hơn hạn chữ ký). Ngắn để người soạn không phải chờ lâu.
+ */
+export const PRESIGN_TTL_SECONDS = 5 * 60;
 /** Khoá tệp không bao giờ đổi nội dung (cuid mới cho mỗi lần tải) nên cho cache vĩnh viễn ở CDN và trình duyệt. */
 const CACHE_CONTROL = 'public, max-age=31536000, immutable';
 export const NOT_CONFIGURED_MESSAGE = 'Chưa cấu hình kho video';
@@ -49,7 +53,7 @@ export class VideoStorage {
     return hasEndpoint && !!this.get('R2_ACCESS_KEY_ID') && !!this.get('R2_SECRET_ACCESS_KEY') && !!this.get('R2_BUCKET') && !!this.get('VIDEO_PUBLIC_BASE');
   }
 
-  /** PUT ký trước 15 phút. Khách phải gửi đúng `headers` và đúng `bytes`, nếu không chữ ký lệch và R2 từ chối. */
+  /** PUT ký trước 5 phút. Khách phải gửi đúng `headers` và đúng `bytes`, nếu không chữ ký lệch và R2 từ chối. */
   async presignUpload(key: string, contentType: ClipContentType, bytes: number): Promise<{ url: string; headers: Record<string, string> }> {
     this.assertConfigured();
     this.assertKey(key, contentType);

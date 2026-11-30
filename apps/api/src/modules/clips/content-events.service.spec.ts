@@ -1,4 +1,5 @@
 import { BadRequestException } from '@nestjs/common';
+import type { Prisma } from '@prisma/client';
 import type { PrismaService } from '../../prisma/prisma.service';
 import { ContentEventsService, statsRange } from './content-events.service';
 import type { ContentEventDto } from './dto/content-event.dto';
@@ -8,12 +9,19 @@ const DAY = 24 * 3600_000;
 
 const EVENT: ContentEventDto = { kind: 'VIDEO_VIEW_3S', contentType: 'VIDEO', contentId: 'v1', sessionId: 'sess-12345678', platform: 'miniapp' };
 
-function build(over: { video?: unknown; article?: unknown; events?: unknown[]; orders?: unknown[]; videos?: unknown[]; articles?: unknown[] } = {}) {
+interface SourceOrderRow {
+  type: 'ARTICLE' | 'VIDEO';
+  id: string;
+  orders: number;
+  revenue: bigint | number;
+}
+
+function build(over: { video?: unknown; article?: unknown; events?: unknown[]; orders?: SourceOrderRow[]; videos?: unknown[]; articles?: unknown[] } = {}) {
   const prisma = {
     shortVideo: { findFirst: jest.fn().mockResolvedValue(over.video ?? null), findMany: jest.fn().mockResolvedValue(over.videos ?? []) },
     article: { findFirst: jest.fn().mockResolvedValue(over.article ?? null), findMany: jest.fn().mockResolvedValue(over.articles ?? []) },
     contentEvent: { create: jest.fn().mockResolvedValue({}), groupBy: jest.fn().mockResolvedValue(over.events ?? []) },
-    order: { groupBy: jest.fn().mockResolvedValue(over.orders ?? []) },
+    $queryRaw: jest.fn().mockResolvedValue(over.orders ?? []),
   };
   return { svc: new ContentEventsService(prisma as unknown as PrismaService), prisma };
 }
@@ -33,6 +41,33 @@ describe('ContentEventsService.record', () => {
     expect(prisma.contentEvent.create).toHaveBeenCalledWith({
       data: { kind: 'ARTICLE_VIEW', contentType: 'ARTICLE', contentId: 'a-real', productId: null, userId: 'u1', sessionId: 'sess-12345678', platform: 'web' },
     });
+  });
+
+  it('bấm sản phẩm / thêm giỏ: chỉ ghi khi sản phẩm gắn trên video; mã lạ hoặc thiếu mã thì bỏ qua êm', async () => {
+    const { svc, prisma } = build({ video: { id: 'v1', productIds: ['p1', 'p2'] } });
+    await svc.record({ ...EVENT, kind: 'PRODUCT_TAP', productId: 'p2' }, null, NOW);
+    await svc.record({ ...EVENT, kind: 'ADD_TO_CART', productId: 'p1' }, null, NOW);
+    expect(prisma.contentEvent.create).toHaveBeenCalledTimes(2);
+    await svc.record({ ...EVENT, kind: 'PRODUCT_TAP', productId: 'khong-gan' }, null, NOW);
+    await svc.record({ ...EVENT, kind: 'ADD_TO_CART', productId: 'khong-gan' }, null, NOW);
+    await svc.record({ ...EVENT, kind: 'PRODUCT_TAP' }, null, NOW);
+    expect(prisma.contentEvent.create).toHaveBeenCalledTimes(2);
+  });
+
+  it('bấm sản phẩm trên bài viết: so với sản phẩm gắn trên bài', async () => {
+    const { svc, prisma } = build({ article: { id: 'a1', productIds: ['p9'] } });
+    const base = { ...EVENT, contentType: 'ARTICLE' as const, contentId: 'a1', kind: 'PRODUCT_TAP' as const };
+    await svc.record({ ...base, productId: 'p1' }, null, NOW);
+    expect(prisma.contentEvent.create).not.toHaveBeenCalled();
+    await svc.record({ ...base, productId: 'p9' }, null, NOW);
+    expect(prisma.contentEvent.create).toHaveBeenCalledTimes(1);
+  });
+
+  it('mã nội dung ngoài khuôn (byte NUL...): bỏ qua êm, không chạm DB', async () => {
+    const { svc, prisma } = build({ video: { id: 'v1' } });
+    await expect(svc.record({ ...EVENT, contentId: 'v1\u0000x' }, null, NOW)).resolves.toBeUndefined();
+    expect(prisma.shortVideo.findFirst).not.toHaveBeenCalled();
+    expect(prisma.contentEvent.create).not.toHaveBeenCalled();
   });
 
   it('nội dung không có hoặc chưa đăng: bỏ qua êm, không ghi, không lỗi', async () => {
@@ -82,7 +117,7 @@ describe('ContentEventsService.stats', () => {
         { contentType: 'VIDEO', contentId: 'v1', kind: 'ADD_TO_CART', _count: { _all: 4 } },
         { contentType: 'ARTICLE', contentId: 'a1', kind: 'ARTICLE_VIEW', _count: { _all: 100 } },
       ],
-      orders: [{ contentSourceType: 'VIDEO', contentSourceId: 'v1', _count: { _all: 2 }, _sum: { total: 350_000 } }],
+      orders: [{ type: 'VIDEO', id: 'v1', orders: 2, revenue: 350_000n }],
       videos: [{ id: 'v1', title: 'Mẹo rửa chén' }],
       articles: [{ id: 'a1', title: 'Cẩm nang giặt' }],
     });
@@ -96,14 +131,33 @@ describe('ContentEventsService.stats', () => {
     expect(out.totals).toEqual({ views: 140, completes: 12, productTaps: 9, addToCarts: 4, orders: 2, revenue: 350_000 });
     expect([out.from, out.to]).toEqual(['2026-11-01', '2026-11-30']);
 
-    const orderWhere = prisma.order.groupBy.mock.calls[0]![0].where;
-    expect(orderWhere.status).toEqual({ not: 'CANCELLED' });
-    expect(orderWhere.createdAt).toEqual({ gte: new Date('2026-10-31T17:00:00.000Z'), lt: new Date('2026-11-30T17:00:00.000Z') });
-    expect(prisma.contentEvent.groupBy.mock.calls[0]![0].where.createdAt).toEqual(orderWhere.createdAt);
+    const createdAt = { gte: new Date('2026-10-31T17:00:00.000Z'), lt: new Date('2026-11-30T17:00:00.000Z') };
+    expect(prisma.contentEvent.groupBy.mock.calls[0]![0].where.createdAt).toEqual(createdAt);
+    expect((prisma.$queryRaw.mock.calls[0]![0] as Prisma.Sql).values).toEqual(expect.arrayContaining([createdAt.gte, createdAt.lt]));
+  });
+
+  it('đơn và doanh thu theo luật Doanh thu của admin (REVENUE_ORDER_SQL), một lần thanh toán nhiều đơn giao chỉ là 1 đơn', async () => {
+    const { svc, prisma } = build();
+    await svc.stats('2026-11-01', '2026-11-30', NOW);
+    const sql = (prisma.$queryRaw.mock.calls[0]![0] as Prisma.Sql).sql;
+    expect(sql).toContain(`o.status NOT IN ('CANCELLED', 'RETURNED')`);
+    expect(sql).toContain(`o."paymentStatus" <> 'REFUNDED'`);
+    expect(sql).toContain(`o."paymentStatus" = 'PAID'`);
+    expect(sql).toContain('admin_audit_logs');
+    expect(sql).toContain('COUNT(DISTINCT COALESCE(o."checkoutGroup", o.code))');
+    expect(sql).toContain('return_requests');
+  });
+
+  it('tổng cộng cả những dòng nằm ngoài 200 dòng đầu', async () => {
+    const orders = Array.from({ length: 205 }, (_, i): SourceOrderRow => ({ type: 'VIDEO', id: `v${String(i).padStart(3, '0')}`, orders: 1, revenue: 1000 }));
+    const { svc } = build({ orders });
+    const out = await svc.stats(undefined, undefined, NOW);
+    expect(out.items).toHaveLength(200);
+    expect(out.totals).toMatchObject({ orders: 205, revenue: 205_000 });
   });
 
   it('đơn có nguồn nhưng chưa có sự kiện nào trong kỳ vẫn hiện một dòng; nội dung đã xoá thì lấy mã làm tên', async () => {
-    const { svc } = build({ orders: [{ contentSourceType: 'ARTICLE', contentSourceId: 'gone', _count: { _all: 1 }, _sum: { total: 90_000 } }] });
+    const { svc } = build({ orders: [{ type: 'ARTICLE', id: 'gone', orders: 1, revenue: 90_000n }] });
     const out = await svc.stats(undefined, undefined, NOW);
     expect(out.items).toEqual([{ contentType: 'ARTICLE', contentId: 'gone', title: 'gone', views: 0, completes: 0, productTaps: 0, addToCarts: 0, orders: 1, revenue: 90_000 }]);
   });

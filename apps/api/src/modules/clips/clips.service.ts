@@ -13,7 +13,7 @@ import {
   type PresignClipDto,
   type UpdateClipDto,
 } from './dto/clip.dto';
-import { NOT_CONFIGURED_MESSAGE, newClipKey, VideoStorage } from './video-storage.service';
+import { NOT_CONFIGURED_MESSAGE, newClipKey, PRESIGN_TTL_SECONDS, VideoStorage } from './video-storage.service';
 
 export const CLIP_HOME_MAX = 10;
 const CLIP_LIST_DEFAULT = 10;
@@ -107,6 +107,10 @@ function decodeCursor(cursor: string): { at: Date; id: string } {
 }
 
 type CatalogCard = Awaited<ReturnType<CatalogService['cardsByIds']>>[number];
+interface LiveTargets {
+  products: Set<string>;
+  articles: Set<string>;
+}
 
 const toProductCard = (c: CatalogCard): ClipProductCard => ({ id: c.id, slug: c.slug, name: c.name, price: c.basePrice, salePrice: c.salePrice, image: c.thumbnail });
 
@@ -228,13 +232,15 @@ export class ClipsService {
       productIds: dto.productIds !== undefined ? await this.checkedProductIds(dto.productIds) : cur.productIds,
     };
     if (cur.status === 'PUBLISHED') {
-      this.assertHasProductOrArticle(next);
+      this.assertHasLiveTarget(next, await this.liveTargets([next]));
       const report = this.claimReport(next);
       if (report.block.length > 0) throw new BadRequestException(clipClaimMessage(report.block));
       const acked = new Set(cur.warnAck.map(lowerTrim));
       if (report.warn.some((w) => !acked.has(w))) throw new BadRequestException('Video đang đăng có chữ mới cần xác nhận, hãy bấm Đăng lại');
     }
-    const row = await this.prisma.shortVideo.update({ where: { id }, data: next });
+    // Lời xác nhận cảnh báo gắn với chữ lúc xác nhận: chữ đổi ở video chưa đăng thì xác nhận cũ hết giá trị (hẹn giờ hàng loạt đọc lại warnAck đã lưu).
+    const textChanged = next.title !== cur.title || next.caption !== cur.caption;
+    const row = await this.prisma.shortVideo.update({ where: { id }, data: cur.status !== 'PUBLISHED' && textChanged ? { ...next, warnAck: [] } : next });
     return (await this.withProducts([row]))[0]!;
   }
 
@@ -254,8 +260,8 @@ export class ClipsService {
   async publish(id: string, adminId: string, warnAck: readonly string[] = [], scheduledAt?: string) {
     const cur = await this.findOrThrow(id);
     if (cur.status === 'ARCHIVED') throw new BadRequestException('Video đã lưu trữ, không đăng được.');
-    const warn = this.assertPublishable(cur, warnAck);
     const now = new Date();
+    const warn = this.assertPublishable(cur, warnAck, await this.liveTargets([cur]), now);
     const at = scheduledAt ? new Date(scheduledAt) : null;
     let schedule: { scheduledAt: Date | null; publishedAt: Date };
     if (at && at > now) schedule = { scheduledAt: at, publishedAt: at };
@@ -270,7 +276,7 @@ export class ClipsService {
   async unpublish(id: string) {
     const cur = await this.findOrThrow(id);
     if (cur.status === 'DRAFT') throw new BadRequestException('Video đang là bản nháp.');
-    const row = await this.prisma.shortVideo.update({ where: { id }, data: { status: 'DRAFT', scheduledAt: null } });
+    const row = await this.prisma.shortVideo.update({ where: { id }, data: { status: 'DRAFT', scheduledAt: null, warnAck: [] } });
     return (await this.withProducts([row]))[0]!;
   }
 
@@ -282,6 +288,8 @@ export class ClipsService {
     const wanted = [...new Set(ids)];
     const rows = await this.prisma.shortVideo.findMany({ where: { id: { in: wanted } } });
     const byId = new Map(rows.map((r) => [r.id, r]));
+    const live = await this.liveTargets(rows);
+    const now = new Date();
     const failed: BulkScheduleResult['failed'] = [];
     const ok: { row: ShortVideo; warn: string[] }[] = [];
     for (const id of wanted) {
@@ -295,7 +303,7 @@ export class ClipsService {
         continue;
       }
       try {
-        ok.push({ row, warn: this.assertPublishable(row, row.warnAck) });
+        ok.push({ row, warn: this.assertPublishable(row, row.warnAck, live, now) });
       } catch (e) {
         failed.push({ id, reason: e instanceof BadRequestException ? errorText(e) : 'Không hẹn giờ được' });
       }
@@ -325,13 +333,27 @@ export class ClipsService {
     ]);
   }
 
-  private assertHasProductOrArticle(v: { productIds: readonly string[]; articleId: string | null }) {
-    if (v.productIds.length === 0 && !v.articleId) throw new BadRequestException('Chưa đăng được: video cần gắn ít nhất một sản phẩm hoặc một bài Cẩm nang.');
+  /** Sản phẩm đang bán và bài đã đăng trong số những gì các video gắn vào: một lần tra cho cả lô. */
+  private async liveTargets(rows: readonly { productIds: readonly string[]; articleId: string | null }[]): Promise<LiveTargets> {
+    const productIds = [...new Set(rows.flatMap((r) => r.productIds))];
+    const articleIds = [...new Set(rows.flatMap((r) => (r.articleId ? [r.articleId] : [])))];
+    const [products, articles] = await Promise.all([
+      productIds.length ? this.prisma.product.findMany({ where: { id: { in: productIds }, ...PUBLIC_PRODUCT_WHERE }, select: { id: true } }) : [],
+      articleIds.length ? this.prisma.article.findMany({ where: { id: { in: articleIds }, status: 'PUBLISHED' }, select: { id: true } }) : [],
+    ]);
+    return { products: new Set(products.map((p) => p.id)), articles: new Set(articles.map((a) => a.id)) };
+  }
+
+  /** Video phải dẫn khách tới đâu đó: ít nhất một sản phẩm đang bán hoặc một bài đã đăng (gắn vào mã đã ẩn/chưa đăng thì không tính). */
+  private assertHasLiveTarget(v: { productIds: readonly string[]; articleId: string | null }, live: LiveTargets) {
+    if (v.productIds.some((id) => live.products.has(id)) || (v.articleId !== null && live.articles.has(v.articleId))) return;
+    throw new BadRequestException('Chưa đăng được: video cần gắn ít nhất một sản phẩm hoặc một bài Cẩm nang đang hiện với khách (sản phẩm đang bán, bài đã đăng).');
   }
 
   /** Luật đăng. Trả các từ cảnh báo hiện có (đã được xác nhận) để lưu vào `warnAck`. */
-  private assertPublishable(v: ShortVideo, warnAck: readonly string[]): string[] {
-    this.assertHasProductOrArticle(v);
+  private assertPublishable(v: ShortVideo, warnAck: readonly string[], live: LiveTargets, now: Date): string[] {
+    if (now.getTime() < v.createdAt.getTime() + PRESIGN_TTL_SECONDS * 1000) throw new BadRequestException('Video vừa tải lên, chờ vài phút rồi đăng.');
+    this.assertHasLiveTarget(v, live);
     const report = this.claimReport(v);
     if (report.block.length > 0) throw new BadRequestException(clipClaimMessage(report.block));
     const acked = new Set(warnAck.map(lowerTrim));

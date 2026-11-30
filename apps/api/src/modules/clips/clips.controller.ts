@@ -6,6 +6,7 @@ import { ClipListQuery } from './dto/clip.dto';
 
 /**
  * Công khai, chỉ đọc: video ngắn đã đăng cho web (/cam-nang/video) và Mini App (/clips). Nháp, chờ duyệt và video hẹn giờ chưa tới không lộ ra ở đây.
+ * Cache công khai (CDN 5 phút) cộng ISR của trang web (5 phút): video vừa gỡ hay đổi chữ có thể còn hiện tối đa ~10 phút, không phải 5.
  * Route tĩnh (`home`, `public-ids`) khai trước `:id`.
  */
 @Controller('clips')

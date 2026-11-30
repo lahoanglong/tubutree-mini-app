@@ -11,7 +11,7 @@ import { ApiNotFoundError, createServerHttp } from '@/lib/core-http-server';
 import { formatDate } from '@/lib/format-date';
 import { PAGE_NARROW } from '@/lib/page-frame';
 
-// Gỡ video hay sửa chữ không làm mới được trang này: hạn 5 phút, cùng cache công khai của API.
+// Gỡ video hay sửa chữ không làm mới được trang này ngay: tối đa ~10 phút (cache công khai của API 5 phút cộng ISR 5 phút).
 export const revalidate = 300;
 
 // Không dựng sẵn video nào lúc build; video đầu tiên dựng khi có người vào rồi giữ theo revalidate.

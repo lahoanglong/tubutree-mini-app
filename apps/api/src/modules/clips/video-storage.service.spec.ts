@@ -62,13 +62,13 @@ describe('VideoStorage khi tắt (thiếu biến)', () => {
 describe('VideoStorage.presignUpload', () => {
   const KEY = 'clips/2026/12/abc123.mp4';
 
-  it('trả URL PUT ký trước 15 phút trỏ đúng bucket và khoá, kèm header phải gửi lại', async () => {
+  it('trả URL PUT ký trước 5 phút trỏ đúng bucket và khoá, kèm header phải gửi lại', async () => {
     const r = await make().presignUpload(KEY, 'video/mp4', 5_000_000);
     const u = new URL(r.url);
     expect(u.host).toContain('r2.cloudflarestorage.com');
     expect(u.host).toContain('acct123');
     expect(decodeURIComponent(u.pathname + u.host)).toContain(KEY);
-    expect(u.searchParams.get('X-Amz-Expires')).toBe('900');
+    expect(u.searchParams.get('X-Amz-Expires')).toBe('300');
     expect(u.searchParams.get('X-Amz-Signature')).toMatch(/^[0-9a-f]{64}$/);
     expect(r.headers['Content-Type']).toBe('video/mp4');
     expect(r.headers['Cache-Control']).toContain('immutable');

@@ -10,7 +10,7 @@ import { ApiNotFoundError, createServerHttp } from '@/lib/core-http-server';
 import { PAGE_WIDE } from '@/lib/page-frame';
 import { staticPageJsonLd, staticPageMetadata } from '@/lib/page-seo';
 
-// Video mới đăng hay vừa gỡ hiện ra sau tối đa 5 phút (cùng hạn cache công khai của API).
+// Video mới đăng hay vừa gỡ đổi trên trang này sau tối đa ~10 phút: cache công khai của API (CDN 5 phút) cộng ISR của trang (5 phút).
 export const revalidate = 300;
 
 export const metadata: Metadata = staticPageMetadata(VIDEO_SEO);

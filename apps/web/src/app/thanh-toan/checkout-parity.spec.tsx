@@ -295,10 +295,18 @@ describe('/thanh-toan — mã giới thiệu CTV (R2-BUYERWEB-6)', () => {
   it('đã chạm video/bài Cẩm nang trong 7 ngày: đơn gửi kèm contentSource; quá 7 ngày thì không gửi trường này', async () => {
     const at = new Date(Date.now() - 2 * 24 * 3600_000).toISOString();
     localStorage.setItem('tubu.contentTouch', JSON.stringify({ type: 'ARTICLE', id: 'rua-rau', at }));
+    let finish: (order: unknown) => void = () => undefined;
+    m.placeOrder.mockReturnValue(new Promise((res) => (finish = res)));
     const r = await mount();
     click(placeButton(r));
     await flush(4);
     expect(m.placeOrder.mock.calls[0]![0]).toMatchObject({ contentSource: { type: 'ARTICLE', id: 'rua-rau', at } });
+    // Đơn chưa xong (hoặc lỗi) thì chưa được xoá: khách thử lại vẫn mang nguồn.
+    expect(localStorage.getItem('tubu.contentTouch')).not.toBeNull();
+    finish({ code: 'TB1', status: 'CONFIRMED', total: 90000, paymentMethod: 'COD', items: [] });
+    await flush(6);
+    // Đơn đã đặt xong: lần chạm đó đã được dùng, đơn sau không được mang lại cùng nguồn.
+    expect(localStorage.getItem('tubu.contentTouch')).toBeNull();
   });
 
   it('chạm Cẩm nang quá 7 ngày: đơn không gửi contentSource', async () => {

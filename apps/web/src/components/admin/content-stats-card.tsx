@@ -35,7 +35,7 @@ function StatGrid({ viewsLabel, row }: { viewsLabel: string; row: Pick<ContentSt
 
 /**
  * Thẻ "Hiệu quả" của Cẩm nang: mỗi bài và video khách đã xem, bấm sản phẩm, thêm giỏ và đặt trong khoảng ngày chọn.
- * Đơn và doanh thu tính từ nguồn đã ghi lúc khách đặt (bài hay video chạm gần nhất trong 7 ngày); đơn huỷ không tính.
+ * Đơn và doanh thu tính từ nguồn đã ghi lúc khách đặt (bài hay video chạm gần nhất trong 7 ngày), theo cùng luật với báo cáo Doanh thu.
  */
 export function ContentStatsCard() {
   const [days, setDays] = useState<number>(30);
@@ -55,7 +55,7 @@ export function ContentStatsCard() {
         </div>
       </div>
       <p className="text-xs text-stone-600">
-        Đơn và doanh thu tính cho bài hoặc video khách xem gần nhất trong 7 ngày trước khi đặt; đơn huỷ không tính. Với video, “Lượt xem” là xem đủ 3 giây.
+        Đơn và doanh thu tính cho bài hoặc video khách xem gần nhất trong 7 ngày trước khi đặt, như báo cáo Doanh thu: chỉ đơn đã thu tiền (đơn huỷ, trả, hoàn tiền hay chưa thanh toán không tính), trừ phần đã hoàn một phần; một lần thanh toán tách nhiều đơn giao tính là 1 đơn. Với video, “Lượt xem” là xem đủ 3 giây.
       </p>
       {q.isPending ? (
         <ListSkeleton label="Đang tải số liệu" />
