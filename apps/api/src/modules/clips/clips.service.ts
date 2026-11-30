@@ -1,0 +1,411 @@
+import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException, ServiceUnavailableException } from '@nestjs/common';
+import type { Prisma, ShortVideo } from '@prisma/client';
+import { articleClaimTexts } from '@tubutree/shared-types';
+import { PrismaService } from '../../prisma/prisma.service';
+import { CatalogService } from '../catalog/catalog.service';
+import { isPublicProduct, PUBLIC_PRODUCT_WHERE } from '../catalog/public-product';
+import { newClipId } from './clip-id';
+import {
+  CLIP_LIST_MAX,
+  CLIP_PRODUCTS_MAX,
+  type ClipListQuery,
+  type CreateClipDto,
+  type PresignClipDto,
+  type UpdateClipDto,
+} from './dto/clip.dto';
+import { NOT_CONFIGURED_MESSAGE, newClipKey, VideoStorage } from './video-storage.service';
+
+export const CLIP_HOME_MAX = 10;
+const CLIP_LIST_DEFAULT = 10;
+/** Sitemap đọc hết id một lần; trần để một request không quét bảng vô hạn. */
+const SITEMAP_MAX = 5000;
+/** Trang riêng của video chỉ được lập chỉ mục khi đủ chữ để không thành trang mỏng. */
+export const CLIP_INDEXABLE_TITLE_MIN = 20;
+export const CLIP_INDEXABLE_CAPTION_MIN = 80;
+
+export interface ClipProductCard {
+  id: string;
+  slug: string;
+  name: string;
+  price: number;
+  salePrice: number | null;
+  image: string | null;
+}
+
+export interface ClipCard {
+  id: string;
+  mp4Url: string;
+  posterUrl: string;
+  durationSec: number;
+  title: string;
+  caption: string;
+  indexable: boolean;
+  publishedAt: string;
+  products: ClipProductCard[];
+}
+
+export interface ClipIdRow {
+  id: string;
+  updatedAt: string;
+}
+
+export interface BulkScheduleResult {
+  scheduled: { id: string; scheduledAt: string }[];
+  failed: { id: string; reason: string }[];
+}
+
+export const isClipIndexable = (c: { title: string; caption: string }): boolean =>
+  c.title.trim().length >= CLIP_INDEXABLE_TITLE_MIN && c.caption.trim().length >= CLIP_INDEXABLE_CAPTION_MIN;
+
+const isP2002 = (e: unknown) => typeof e === 'object' && e !== null && (e as { code?: string }).code === 'P2002';
+const lowerTrim = (s: string): string => s.trim().toLowerCase();
+
+/** Giờ đăng theo số video mỗi ngày, giờ Việt Nam. */
+const SLOT_HOURS: Readonly<Record<1 | 2 | 3, readonly number[]>> = { 1: [19], 2: [7, 19], 3: [7, 12, 19] };
+const VN_UTC_OFFSET_HOURS = 7;
+
+/**
+ * Rải `count` mốc đăng từ `startDate` (YYYY-MM-DD, ngày theo giờ Việt Nam): mỗi ngày `perDay` mốc, theo thứ tự. Việt Nam không đổi giờ mùa hè
+ * nên cộng thẳng 7 giờ là đủ; giờ nào cũng từ 07:00 trở đi nên đổi sang UTC không lùi qua ngày hôm trước.
+ */
+export function scheduleSlots(startDate: string, perDay: 1 | 2 | 3, count: number): Date[] {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(startDate);
+  const hours = SLOT_HOURS[perDay];
+  if (!m || !hours) throw new BadRequestException('Ngày bắt đầu phải có dạng YYYY-MM-DD và số video mỗi ngày là 1, 2 hoặc 3.');
+  const [y, mo, d] = [Number(m[1]), Number(m[2]), Number(m[3])];
+  const probe = new Date(Date.UTC(y, mo - 1, d));
+  if (probe.getUTCFullYear() !== y || probe.getUTCMonth() !== mo - 1 || probe.getUTCDate() !== d) throw new BadRequestException('Ngày bắt đầu không có thật.');
+  return Array.from({ length: count }, (_, i) => new Date(Date.UTC(y, mo - 1, d + Math.floor(i / perDay), hours[i % perDay]! - VN_UTC_OFFSET_HOURS)));
+}
+
+/** Khoá R2 của video và ảnh bìa phải cùng mã, đúng dạng `clips/<yyyy>/<mm>/<mã>.mp4|jpg`. */
+const CLIP_KEY = /^clips\/\d{4}\/\d{2}\/([A-Za-z0-9_-]+)\.(mp4|jpg)$/;
+export function assertClipKeys(key: string, posterKey: string): void {
+  const v = CLIP_KEY.exec(key);
+  const p = CLIP_KEY.exec(posterKey);
+  if (!v || v[2] !== 'mp4' || !p || p[2] !== 'jpg' || key.slice(0, -4) !== posterKey.slice(0, -4)) throw new BadRequestException('Khoá tệp video hoặc ảnh bìa không hợp lệ');
+}
+
+/** Lời báo cho admin: từng câu bị chặn kèm ô chứa nó. */
+export function clipClaimMessage(problems: readonly { field: 'title' | 'caption'; sentence: string }[]): string {
+  const label = { title: 'Tiêu đề', caption: 'Chú thích' } as const;
+  const lines = problems.slice(0, 8).map((p) => `${label[p.field]}: "${p.sentence}"`);
+  const more = problems.length > 8 ? ` (và ${problems.length - 8} câu khác)` : '';
+  return `Chưa đăng được: có câu hứa chữa bệnh, diệt khuẩn hoặc so sánh tuyệt đối ("chữa", "điều trị", "tốt nhất", "cam kết"...). Sửa các câu sau rồi đăng lại: ${lines.join('; ')}${more}.`;
+}
+
+/** Con trỏ phân trang: mốc đăng và id của video cuối trang, mã hoá một chuỗi để máy khách không đoán cấu trúc. */
+const encodeCursor = (v: { publishedAt: Date | null; id: string }): string => Buffer.from(`${(v.publishedAt ?? new Date(0)).toISOString()}|${v.id}`).toString('base64url');
+function decodeCursor(cursor: string): { at: Date; id: string } {
+  const [iso, id] = Buffer.from(cursor, 'base64url').toString('utf8').split('|');
+  const at = new Date(iso ?? '');
+  if (!id || Number.isNaN(at.getTime())) throw new BadRequestException('Con trỏ phân trang không hợp lệ');
+  return { at, id };
+}
+
+type CatalogCard = Awaited<ReturnType<CatalogService['cardsByIds']>>[number];
+
+const toProductCard = (c: CatalogCard): ClipProductCard => ({ id: c.id, slug: c.slug, name: c.name, price: c.basePrice, salePrice: c.salePrice, image: c.thumbnail });
+
+/**
+ * Video ngắn của Cẩm nang. Công khai chỉ thấy video PUBLISHED mà `scheduledAt` trống hoặc đã qua (nháp, chờ duyệt, lưu trữ và video hẹn giờ chưa tới
+ * đều 404 hoặc vắng khỏi danh sách). Trạng thái chỉ đổi qua `submit` (STAFF/ADMIN), `publish`, `unpublish` và `bulkSchedule` (ADMIN).
+ *
+ * `publishedAt` của video PUBLISHED là lúc video lên công khai: đăng hẹn giờ đặt nó bằng `scheduledAt`, nên xếp theo `publishedAt` cũng là xếp theo
+ * `coalesce(scheduledAt, publishedAt)` mà không cần biểu thức trong câu truy vấn.
+ */
+@Injectable()
+export class ClipsService {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly catalog: CatalogService,
+    private readonly storage: VideoStorage,
+  ) {}
+
+  // ---------- Công khai ----------
+
+  private publicWhere(now: Date): Prisma.ShortVideoWhereInput {
+    return { status: 'PUBLISHED', OR: [{ scheduledAt: null }, { scheduledAt: { lte: now } }] };
+  }
+
+  async listPublic(q: Pick<ClipListQuery, 'cursor' | 'limit' | 'topic' | 'product'>): Promise<{ items: ClipCard[]; nextCursor: string | null }> {
+    const limit = Math.min(Math.max(q.limit ?? CLIP_LIST_DEFAULT, 1), CLIP_LIST_MAX);
+    const and: Prisma.ShortVideoWhereInput[] = [this.publicWhere(new Date())];
+    if (q.topic) and.push({ topic: { slug: q.topic } });
+    if (q.product) {
+      const product = await this.prisma.product.findFirst({ where: { slug: q.product, ...PUBLIC_PRODUCT_WHERE }, select: { id: true } });
+      if (!product) return { items: [], nextCursor: null };
+      and.push({ productIds: { has: product.id } });
+    }
+    if (q.cursor) {
+      const { at, id } = decodeCursor(q.cursor);
+      and.push({ OR: [{ publishedAt: { lt: at } }, { publishedAt: at, id: { lt: id } }] });
+    }
+    const rows = await this.prisma.shortVideo.findMany({ where: { AND: and }, orderBy: [{ publishedAt: 'desc' }, { id: 'desc' }], take: limit + 1 });
+    const page = rows.slice(0, limit);
+    return { items: await this.toCards(page), nextCursor: rows.length > limit ? encodeCursor(page[page.length - 1]!) : null };
+  }
+
+  /** Dải "Video mẹo" của Trang chủ: vài video đăng gần nhất. */
+  async homePublic(): Promise<ClipCard[]> {
+    const rows = await this.prisma.shortVideo.findMany({ where: this.publicWhere(new Date()), orderBy: [{ publishedAt: 'desc' }, { id: 'desc' }], take: CLIP_HOME_MAX });
+    return this.toCards(rows);
+  }
+
+  /** Id và ngày sửa của video có trang riêng được lập chỉ mục, cho sitemap. */
+  async publicIds(): Promise<ClipIdRow[]> {
+    const rows = await this.prisma.shortVideo.findMany({
+      where: this.publicWhere(new Date()),
+      orderBy: [{ publishedAt: 'desc' }, { id: 'desc' }],
+      take: SITEMAP_MAX,
+      select: { id: true, title: true, caption: true, updatedAt: true },
+    });
+    return rows.filter(isClipIndexable).map((r) => ({ id: r.id, updatedAt: r.updatedAt.toISOString() }));
+  }
+
+  async getPublic(id: string): Promise<ClipCard> {
+    const row = await this.prisma.shortVideo.findFirst({ where: { id, ...this.publicWhere(new Date()) } });
+    if (!row) throw new NotFoundException('Không tìm thấy video');
+    return (await this.toCards([row]))[0]!;
+  }
+
+  // ---------- Quản trị ----------
+
+  async presign(dto: PresignClipDto) {
+    const id = newClipId();
+    const now = new Date();
+    const key = newClipKey(now, id, 'mp4');
+    const posterKey = newClipKey(now, id, 'jpg');
+    // Tuần tự: kho chưa cấu hình thì cả hai đều 503, lỗi nào tới trước cũng cùng một lời báo.
+    const upload = await this.storage.presignUpload(key, 'video/mp4', dto.bytes);
+    const posterUpload = await this.storage.presignUpload(posterKey, 'image/jpeg', dto.posterBytes);
+    return { key, upload, posterKey, posterUpload };
+  }
+
+  async adminList(status?: ShortVideo['status']) {
+    const rows = await this.prisma.shortVideo.findMany({ where: status ? { status } : {}, orderBy: [{ updatedAt: 'desc' }], take: 500 });
+    return this.withProducts(rows);
+  }
+
+  /** Video mới luôn là nháp: không có đường đăng ngay lúc tạo. */
+  async create(dto: CreateClipDto, userId: string) {
+    if (!this.storage.isConfigured()) throw new ServiceUnavailableException(NOT_CONFIGURED_MESSAGE);
+    assertClipKeys(dto.key, dto.posterKey);
+    const data = {
+      storageKey: dto.key,
+      mp4Url: this.storage.publicUrl(dto.key),
+      posterUrl: this.storage.publicUrl(dto.posterKey),
+      durationSec: dto.durationSec,
+      width: dto.width,
+      height: dto.height,
+      bytes: dto.bytes,
+      title: dto.title ?? '',
+      caption: dto.caption ?? '',
+      topicId: await this.checkedTopicId(dto.topicId),
+      articleId: await this.checkedArticleId(dto.articleId),
+      productIds: await this.checkedProductIds(dto.productIds),
+    };
+    try {
+      const row = await this.prisma.shortVideo.create({ data: { ...data, status: 'DRAFT', createdById: userId } });
+      return (await this.withProducts([row]))[0]!;
+    } catch (e) {
+      throw isP2002(e) ? new ConflictException('Video này đã được tạo rồi.') : e;
+    }
+  }
+
+  async update(id: string, dto: UpdateClipDto, role: string) {
+    const cur = await this.findOrThrow(id);
+    // Đăng là việc của ADMIN: nhân viên sửa video đang hiện cho khách sẽ là đăng nội dung mới không qua duyệt.
+    if (cur.status === 'PUBLISHED' && role !== 'ADMIN') throw new ForbiddenException('Video đã đăng chỉ ADMIN sửa được. Nhờ ADMIN gỡ về nháp nếu cần sửa.');
+    const next = {
+      title: dto.title ?? cur.title,
+      caption: dto.caption ?? cur.caption,
+      topicId: dto.topicId !== undefined ? await this.checkedTopicId(dto.topicId) : cur.topicId,
+      articleId: dto.articleId !== undefined ? await this.checkedArticleId(dto.articleId) : cur.articleId,
+      productIds: dto.productIds !== undefined ? await this.checkedProductIds(dto.productIds) : cur.productIds,
+    };
+    if (cur.status === 'PUBLISHED') {
+      this.assertHasProductOrArticle(next);
+      const report = this.claimReport(next);
+      if (report.block.length > 0) throw new BadRequestException(clipClaimMessage(report.block));
+      const acked = new Set(cur.warnAck.map(lowerTrim));
+      if (report.warn.some((w) => !acked.has(w))) throw new BadRequestException('Video đang đăng có chữ mới cần xác nhận, hãy bấm Đăng lại');
+    }
+    const row = await this.prisma.shortVideo.update({ where: { id }, data: next });
+    return (await this.withProducts([row]))[0]!;
+  }
+
+  /** Nháp sang "chờ duyệt". Người soạn (STAFF MARKETING hay ADMIN) gọi được; chỉ ADMIN mới đăng. */
+  async submit(id: string) {
+    const cur = await this.findOrThrow(id);
+    if (cur.status !== 'DRAFT') throw new BadRequestException('Chỉ video nháp mới gửi duyệt được.');
+    const row = await this.prisma.shortVideo.update({ where: { id }, data: { status: 'IN_REVIEW' } });
+    return (await this.withProducts([row]))[0]!;
+  }
+
+  /**
+   * Đăng (hoặc đăng lại để xác nhận thêm chữ cảnh báo, hay đổi giờ hẹn): video gắn ít nhất một sản phẩm hoặc một bài, không còn chữ CHẶN, mọi chữ
+   * CẢNH BÁO nằm trong `warnAck`. `scheduledAt` ở tương lai thì video chỉ hiện công khai từ mốc đó; thiếu hoặc đã qua thì hiện ngay.
+   * Đăng lại video đang đăng mà không gửi `scheduledAt` giữ nguyên lịch cũ để không đẩy video lên đầu dải.
+   */
+  async publish(id: string, adminId: string, warnAck: readonly string[] = [], scheduledAt?: string) {
+    const cur = await this.findOrThrow(id);
+    if (cur.status === 'ARCHIVED') throw new BadRequestException('Video đã lưu trữ, không đăng được.');
+    const warn = this.assertPublishable(cur, warnAck);
+    const now = new Date();
+    const at = scheduledAt ? new Date(scheduledAt) : null;
+    let schedule: { scheduledAt: Date | null; publishedAt: Date };
+    if (at && at > now) schedule = { scheduledAt: at, publishedAt: at };
+    else if (at) schedule = { scheduledAt: null, publishedAt: now };
+    else if (cur.status === 'PUBLISHED' && cur.publishedAt) schedule = { scheduledAt: cur.scheduledAt, publishedAt: cur.publishedAt };
+    else schedule = { scheduledAt: null, publishedAt: now };
+    const row = await this.prisma.shortVideo.update({ where: { id }, data: { status: 'PUBLISHED', ...schedule, reviewedById: adminId, warnAck: warn } });
+    return (await this.withProducts([row]))[0]!;
+  }
+
+  /** Gỡ về nháp (video đang đăng hoặc hẹn giờ) hoặc trả về nháp (video chờ duyệt). */
+  async unpublish(id: string) {
+    const cur = await this.findOrThrow(id);
+    if (cur.status === 'DRAFT') throw new BadRequestException('Video đang là bản nháp.');
+    const row = await this.prisma.shortVideo.update({ where: { id }, data: { status: 'DRAFT', scheduledAt: null } });
+    return (await this.withProducts([row]))[0]!;
+  }
+
+  /**
+   * Hẹn giờ đăng nhiều video: mỗi video phải qua đúng luật đăng như `publish` (chữ CHẶN, chữ CẢNH BÁO chưa xác nhận, thiếu sản phẩm/bài). Video lỗi không
+   * chiếm mốc nào và được trả về trong `failed`; các video còn lại nhận mốc liên tiếp theo thứ tự `ids`.
+   */
+  async bulkSchedule(ids: readonly string[], startDate: string, perDay: 1 | 2 | 3, adminId: string): Promise<BulkScheduleResult> {
+    const wanted = [...new Set(ids)];
+    const rows = await this.prisma.shortVideo.findMany({ where: { id: { in: wanted } } });
+    const byId = new Map(rows.map((r) => [r.id, r]));
+    const failed: BulkScheduleResult['failed'] = [];
+    const ok: { row: ShortVideo; warn: string[] }[] = [];
+    for (const id of wanted) {
+      const row = byId.get(id);
+      if (!row) {
+        failed.push({ id, reason: 'Không tìm thấy video' });
+        continue;
+      }
+      if (row.status !== 'DRAFT' && row.status !== 'IN_REVIEW') {
+        failed.push({ id, reason: 'Chỉ video nháp hoặc chờ duyệt mới hẹn giờ được' });
+        continue;
+      }
+      try {
+        ok.push({ row, warn: this.assertPublishable(row, row.warnAck) });
+      } catch (e) {
+        failed.push({ id, reason: e instanceof BadRequestException ? errorText(e) : 'Không hẹn giờ được' });
+      }
+    }
+    const slots = scheduleSlots(startDate, perDay, ok.length);
+    const scheduled: BulkScheduleResult['scheduled'] = [];
+    for (const [i, { row, warn }] of ok.entries()) {
+      const at = slots[i]!;
+      await this.prisma.shortVideo.update({ where: { id: row.id }, data: { status: 'PUBLISHED', scheduledAt: at, publishedAt: at, reviewedById: adminId, warnAck: warn } });
+      scheduled.push({ id: row.id, scheduledAt: at.toISOString() });
+    }
+    return { scheduled, failed };
+  }
+
+  // ---------- Dùng chung ----------
+
+  private async findOrThrow(id: string): Promise<ShortVideo> {
+    const row = await this.prisma.shortVideo.findUnique({ where: { id } });
+    if (!row) throw new NotFoundException('Không tìm thấy video');
+    return row;
+  }
+
+  private claimReport(v: { title: string; caption: string }) {
+    return articleClaimTexts([
+      { field: 'title' as const, text: v.title },
+      { field: 'caption' as const, text: v.caption },
+    ]);
+  }
+
+  private assertHasProductOrArticle(v: { productIds: readonly string[]; articleId: string | null }) {
+    if (v.productIds.length === 0 && !v.articleId) throw new BadRequestException('Chưa đăng được: video cần gắn ít nhất một sản phẩm hoặc một bài Cẩm nang.');
+  }
+
+  /** Luật đăng. Trả các từ cảnh báo hiện có (đã được xác nhận) để lưu vào `warnAck`. */
+  private assertPublishable(v: ShortVideo, warnAck: readonly string[]): string[] {
+    this.assertHasProductOrArticle(v);
+    const report = this.claimReport(v);
+    if (report.block.length > 0) throw new BadRequestException(clipClaimMessage(report.block));
+    const acked = new Set(warnAck.map(lowerTrim));
+    const unacked = report.warn.filter((w) => !acked.has(w));
+    if (unacked.length > 0) throw new BadRequestException(`Còn chữ cần xác nhận: ${unacked.join(', ')}`);
+    return report.warn;
+  }
+
+  /** Chủ đề phải có thật (kể cả chủ đề đã tắt, như bài viết). */
+  private async checkedTopicId(id: string | null | undefined): Promise<string | null> {
+    if (id === undefined || id === null || id.trim() === '') return null;
+    const t = await this.prisma.articleTopic.findUnique({ where: { id }, select: { id: true } });
+    if (!t) throw new BadRequestException('Không tìm thấy chủ đề');
+    return t.id;
+  }
+
+  private async checkedArticleId(id: string | null | undefined): Promise<string | null> {
+    if (id === undefined || id === null || id.trim() === '') return null;
+    const a = await this.prisma.article.findUnique({ where: { id }, select: { id: true } });
+    if (!a) throw new BadRequestException('Không tìm thấy bài viết');
+    return a.id;
+  }
+
+  /** Mã sản phẩm: bỏ trùng, giữ thứ tự, tối đa 3 và phải có thật (sản phẩm đang ẩn vẫn gắn được, trang khách tự bỏ qua). */
+  private async checkedProductIds(ids: readonly string[] | undefined): Promise<string[]> {
+    const wanted = [...new Set((ids ?? []).map((s) => s.trim()).filter(Boolean))];
+    if (wanted.length > CLIP_PRODUCTS_MAX) throw new BadRequestException(`Tối đa ${CLIP_PRODUCTS_MAX} sản phẩm gắn kèm.`);
+    if (wanted.length === 0) return [];
+    const found = await this.prisma.product.findMany({ where: { id: { in: wanted } }, select: { id: true } });
+    const ok = new Set(found.map((p) => p.id));
+    const missing = wanted.filter((id) => !ok.has(id));
+    if (missing.length > 0) throw new BadRequestException(`Không tìm thấy sản phẩm: ${missing.join(', ')}`);
+    return wanted;
+  }
+
+  /** Thẻ công khai: chỉ sản phẩm đang bán, theo thứ tự đã gắn. Một lần tra catalog cho cả trang. */
+  private async toCards(rows: readonly ShortVideo[]): Promise<ClipCard[]> {
+    const ids = [...new Set(rows.flatMap((r) => r.productIds.slice(0, CLIP_PRODUCTS_MAX)))];
+    const byId = new Map((await this.catalog.cardsByIds(ids)).map((c) => [c.id, c]));
+    return rows.map((r) => ({
+      id: r.id,
+      mp4Url: r.mp4Url,
+      posterUrl: r.posterUrl,
+      durationSec: r.durationSec,
+      title: r.title,
+      caption: r.caption,
+      indexable: isClipIndexable(r),
+      publishedAt: (r.scheduledAt ?? r.publishedAt ?? r.createdAt).toISOString(),
+      products: r.productIds
+        .slice(0, CLIP_PRODUCTS_MAX)
+        .map((id) => byId.get(id))
+        .filter((c): c is CatalogCard => Boolean(c))
+        .map(toProductCard),
+    }));
+  }
+
+  /** Bản admin kèm tên sản phẩm gắn kèm và cờ đang bán, để form hiện tên thay vì mã. */
+  private async withProducts(rows: readonly ShortVideo[]) {
+    const ids = [...new Set(rows.flatMap((r) => r.productIds))];
+    const found = ids.length
+      ? await this.prisma.product.findMany({ where: { id: { in: ids } }, select: { id: true, name: true, slug: true, isActive: true, approvalStatus: true } })
+      : [];
+    const byId = new Map(found.map((p) => [p.id, p]));
+    return rows.map((r) => ({
+      ...r,
+      indexable: isClipIndexable(r),
+      products: r.productIds.map((id) => {
+        const p = byId.get(id);
+        return { id, name: p?.name ?? id, slug: p?.slug ?? null, onSale: p ? isPublicProduct(p) : false };
+      }),
+    }));
+  }
+}
+
+/** Câu lỗi 400 của Nest là chuỗi hoặc `{ message }`. */
+function errorText(e: BadRequestException): string {
+  const body = e.getResponse();
+  const m = typeof body === 'string' ? body : (body as { message?: unknown }).message;
+  return Array.isArray(m) ? String(m[0]) : String(m ?? e.message);
+}

@@ -14,7 +14,7 @@ export const MAX_POSTER_BYTES = 5 * 1024 * 1024;
 const PRESIGN_TTL_SECONDS = 15 * 60;
 /** Khoá tệp không bao giờ đổi nội dung (cuid mới cho mỗi lần tải) nên cho cache vĩnh viễn ở CDN và trình duyệt. */
 const CACHE_CONTROL = 'public, max-age=31536000, immutable';
-const NOT_CONFIGURED_MESSAGE = 'Chưa cấu hình kho video';
+export const NOT_CONFIGURED_MESSAGE = 'Chưa cấu hình kho video';
 
 type ClipContentType = 'video/mp4' | 'image/jpeg';
 const EXT_OF: Record<ClipContentType, 'mp4' | 'jpg'> = { 'video/mp4': 'mp4', 'image/jpeg': 'jpg' };
