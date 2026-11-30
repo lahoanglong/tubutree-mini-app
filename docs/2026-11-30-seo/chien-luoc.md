@@ -102,7 +102,13 @@ Trên blog (mọi thay đổi đều khôi phục được, vì xoá chỉ vào 
   - Cách dò: so từng bài blog với 470 bài của fuwa.com.vn, theo cụm 8 chữ liền nhau. 147/172 bài trùng từ 50% trở lên (142 bài viết năm 2021).
   - 10 bài có lượt bấm hoặc từ 100 lượt hiển thị trong 16 tháng: viết lại bằng lời mới, giữ nguyên URL.
   - 137 bài còn lại: đặt noindex, follow. Bài vẫn đọc được và vẫn có link mua, nhưng Google bỏ khỏi kết quả tìm kiếm. Muốn đưa bài nào trở lại thì viết lại bài đó rồi bỏ noindex.
-  - Sau đợt này, blog còn khoảng 36 bài để Google lập chỉ mục, toàn là nội dung riêng.
+  - Đợt 2, cùng ngày: viết lại thêm 5 bài theo món Fuwa3e bán chạy trên Shopee mà blog chưa có bài riêng, rồi bỏ noindex:
+    - tẩy bồn cầu: [bồn cầu bị ố vàng](https://blog.tubutree.com/2021/08/12/cach-ve-sinh-bon-cau-bi-o-vang/), [sai lầm khi cọ rửa nhà tắm](https://blog.tubutree.com/2021/10/09/sai-lam-tay-rua-nha-tam-khong-the-khong-nam-vung/);
+    - nước lau sàn: [sàn gỗ](https://blog.tubutree.com/2021/08/27/cach-chon-nuoc-lau-san-go/), [nhà có bé](https://blog.tubutree.com/2021/08/17/chon-nuoc-lau-san-an-toan-cho-be/);
+    - nước giặt: [máy giặt cửa trước](https://blog.tubutree.com/2021/06/21/nuoc-giat-cho-may-giat-cua-truoc/).
+
+    Không viết thêm bài về nước rửa chén và nước ngâm rửa thực phẩm, dù đây là 2 món bán chạy nhất. Blog đã có nhiều bài tự viết về 2 chủ đề này, viết thêm sẽ tranh từ khoá với nhau. Số bán lấy từ Kênh Người Bán Shopee (tệp `07-shopee.md` trên nhánh `docs/tubu-2026-11-30-san-pham-12-12`), vì web chưa có số bán công khai.
+  - Sau 2 đợt, blog còn khoảng 40 bài để Google lập chỉ mục, toàn là nội dung riêng. 132 bài vẫn noindex.
 - Cân nhắc chuyển blog về tubutree.com (ví dụ `/cam-nang/…`), chuyển hướng 301 từ blog cũ:
   - Lợi ích: sức mạnh của bài viết dồn về một tên miền, nơi có giỏ hàng.
   - Cần: một phiên code làm trang bài viết trên web, kèm sitemap và dữ liệu cấu trúc Article.
@@ -126,7 +132,7 @@ Trên blog (mọi thay đổi đều khôi phục được, vì xoá chỉ vào 
 
 ## 6. Cần chủ quyết
 
-1. Bài chép từ fuwa.com.vn đã xử lý ngày 30/11. Có muốn viết lại thêm bài nào trong 137 bài đang noindex không? Nên chọn theo sản phẩm đang bán chạy.
+1. Bài chép từ fuwa.com.vn đã xử lý ngày 30/11: viết lại 15 bài, 132 bài đang noindex. Có viết lại thêm không? Các món bán chạy đều đã có bài riêng, nên đợt sau nên chọn theo món mới hoặc món mùa Tết.
 2. Có chuyển blog về tubutree.com sau Tết không?
 3. Có gộp tiếp các cụm bài trùng chủ đề khác không? Cụm "da tay" và cụm "rửa chén cho máy" đã gộp ngày 30/11.
 4. Ai viết 2 bài mỗi tuần, và ai chụp ảnh sản phẩm?
