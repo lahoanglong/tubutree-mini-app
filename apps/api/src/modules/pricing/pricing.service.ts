@@ -43,10 +43,10 @@ export async function firstOrderFreeShipFrom(
   prisma: Pick<PrismaService, 'user' | 'order'>,
   userId: string,
   /** Khách đã đọc sẵn ở nơi gọi (giỏ đã nạp user cùng lúc): không đọc lại. */
-  knownUser?: { phone: string | null; zaloId: string | null; hasPriorOrder?: boolean },
+  knownUser?: { phone: string | null; phoneVerifiedAt: Date | null; zaloId: string | null; hasPriorOrder?: boolean },
 ): Promise<number | null> {
   if (!config || (await config.get<boolean>(FIRST_ORDER_FREESHIP_ENABLED_KEY, FIRST_ORDER_FREESHIP_ENABLED_DEFAULT)) !== true) return null;
-  const user = knownUser ?? (await prisma.user.findUnique({ where: { id: userId }, select: { phone: true, zaloId: true } }));
+  const user = knownUser ?? (await prisma.user.findUnique({ where: { id: userId }, select: { phone: true, phoneVerifiedAt: true, zaloId: true } }));
   if (!isRealUser(user)) return null;
   if (knownUser?.hasPriorOrder ?? (await hasPriorOrder(prisma, userId))) return null;
   const min: unknown = await config.get<number>(FIRST_ORDER_FREESHIP_MIN_KEY, FIRST_ORDER_FREESHIP_MIN_DEFAULT);

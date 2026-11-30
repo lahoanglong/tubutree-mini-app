@@ -1454,7 +1454,7 @@ export class LoyaltyService {
       this.getCheckInPointsTable(),
       this.todayCheckIn(userId, today),
       this.sharedStreak(userId, now),
-      this.prisma.user.findUnique({ where: { id: userId }, select: { phone: true, zaloId: true } }),
+      this.prisma.user.findUnique({ where: { id: userId }, select: { phone: true, phoneVerifiedAt: true, zaloId: true } }),
     ]);
     const pointsBlocked = pointsBlockedFor(owner);
     const checkedInToday = !!doneRow;
@@ -1502,7 +1502,7 @@ export class LoyaltyService {
     const streak = await this.sharedStreak(userId, now);
     const { cycleDay, streakDays } = streak;
     const table = await this.getCheckInPointsTable();
-    const owner = await this.prisma.user.findUnique({ where: { id: userId }, select: { phone: true, zaloId: true } });
+    const owner = await this.prisma.user.findUnique({ where: { id: userId }, select: { phone: true, phoneVerifiedAt: true, zaloId: true } });
     const pointsBlocked = pointsBlockedFor(owner);
     const points = pointsBlocked ? 0 : (table[cycleDay - 1] ?? 0);
     const expiresAt = await this.pointsExpiresAt(now);

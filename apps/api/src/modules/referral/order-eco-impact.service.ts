@@ -48,7 +48,7 @@ export class OrderEcoImpactService {
         where: { code, userId },
         select: { id: true, code: true, status: true, paymentStatus: true, type: true, placedForCustomer: true, pointsEarned: true },
       }),
-      this.prisma.user.findUnique({ where: { id: userId }, select: { referralCode: true, role: true, isBlocked: true, metadata: true, phone: true, zaloId: true } }),
+      this.prisma.user.findUnique({ where: { id: userId }, select: { referralCode: true, role: true, isBlocked: true, metadata: true, phone: true, phoneVerifiedAt: true, zaloId: true } }),
     ]);
     if (!order || !user) throw new NotFoundException('Không tìm thấy đơn hàng.');
     const empty: OrderEcoImpact = {

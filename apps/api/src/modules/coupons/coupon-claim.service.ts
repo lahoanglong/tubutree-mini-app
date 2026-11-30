@@ -56,7 +56,7 @@ export class CouponClaimService {
     // Mọi lần nhận đòi tài khoản thật: mã thẻ riêng chỉ có một lượt nhận, tài khoản khách (deviceId mới) không được giữ chỗ.
     const user = await this.prisma.user.findUnique({
       where: { id: userId },
-      select: { id: true, tierId: true, phone: true, zaloId: true, role: true },
+      select: { id: true, tierId: true, phone: true, phoneVerifiedAt: true, zaloId: true, role: true },
     });
     if (!user || !isRealUser(user)) throw new BadRequestException(REAL_USER_REQUIRED_MSG);
     if (isOwnStaffCoupon(coupon, user)) throw new BadRequestException(OWN_COUPON_MSG);

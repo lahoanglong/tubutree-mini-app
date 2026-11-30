@@ -264,7 +264,7 @@ export class MatcherService {
     if (!userId || !deviceId) return 0;
     const settings = await readMiniSettings(this.config);
     if (!settings.enabled) return 0;
-    const user = await this.prisma.user.findUnique({ where: { id: userId }, select: { zaloId: true, phone: true, createdAt: true } });
+    const user = await this.prisma.user.findUnique({ where: { id: userId }, select: { zaloId: true, phone: true, phoneVerifiedAt: true, createdAt: true } });
     if (!user || !isRealUser(user)) return 0;
     if (settings.minAccountAgeHours > 0 && now.getTime() - user.createdAt.getTime() < settings.minAccountAgeHours * 3_600_000) return 0;
     try {

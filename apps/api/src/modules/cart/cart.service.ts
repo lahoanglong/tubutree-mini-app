@@ -185,7 +185,7 @@ export class CartService {
       this.prisma.cart.findUnique({
         where: { userId },
         include: {
-          user: forCheckout ? false : { select: { tierId: true, phone: true, zaloId: true, _count: { select: { orders: { where: COUNTED_ORDER_WHERE } } } } },
+          user: forCheckout ? false : { select: { tierId: true, phone: true, phoneVerifiedAt: true, zaloId: true, _count: { select: { orders: { where: COUNTED_ORDER_WHERE } } } } },
         },
       }),
       this.prisma.cartItem.findMany({ where: { cart: { userId } }, orderBy: { id: 'asc' }, select: CART_ITEM_SELECT }),
@@ -199,13 +199,23 @@ export class CartService {
         items: [],
         user: forCheckout
           ? null
-          : await this.prisma.user.findUnique({ where: { id: userId }, select: { tierId: true, phone: true, zaloId: true, _count: { select: { orders: { where: COUNTED_ORDER_WHERE } } } } }),
+          : await this.prisma.user.findUnique({ where: { id: userId }, select: { tierId: true, phone: true, phoneVerifiedAt: true, zaloId: true, _count: { select: { orders: { where: COUNTED_ORDER_WHERE } } } } }),
       } as unknown as NonNullable<typeof found>);
     const cartId = cart.id;
-    const cartUser = (cart as { user?: { tierId: string | null; phone: string | null; zaloId: string | null; _count?: { orders: number } } | null }).user ?? null;
+    const cartUser =
+      (
+        cart as {
+          user?: { tierId: string | null; phone: string | null; phoneVerifiedAt: Date | null; zaloId: string | null; _count?: { orders: number } } | null;
+        }
+      ).user ?? null;
     // Giỏ đã đọc khách (SĐT, Zalo, số đơn đã mua) nên xét mã không đọc lại hai thứ này.
     const userFacts = cartUser
-      ? { phone: cartUser.phone, zaloId: cartUser.zaloId, hasPriorOrder: cartUser._count ? cartUser._count.orders > 0 : undefined }
+      ? {
+          phone: cartUser.phone,
+          phoneVerifiedAt: cartUser.phoneVerifiedAt,
+          zaloId: cartUser.zaloId,
+          hasPriorOrder: cartUser._count ? cartUser._count.orders > 0 : undefined,
+        }
       : undefined;
 
     // Q-14: dòng SP đã ngừng bán/chưa duyệt vẫn giữ trong DB (SP mở bán lại thì tự hiện lại) nhưng

@@ -35,7 +35,7 @@ type PointRow = { id: string; userId: string; delta: number; lot: string; reason
 
 interface WorldOpts {
   cfg?: Record<string, unknown>;
-  user?: { zaloId: string | null; phone: string | null };
+  user?: { zaloId: string | null; phone: string | null; phoneVerifiedAt?: Date | null };
   noProfile?: boolean;
   seeds?: number;
   /** Bỏ khoá users của tx: kiểm backstop unique khi hai tx cùng đọc "còn chỗ". */
@@ -165,7 +165,7 @@ function makeWorld(opts: WorldOpts = {}) {
   const user = {
     findUnique: jest.fn(async ({ where }: { where: { id: string } }) => {
       const u = users.get(where.id);
-      return u ? { zaloId: u.zaloId, phone: u.phone } : null;
+      return u ? { zaloId: u.zaloId, phone: u.phone, phoneVerifiedAt: u.phoneVerifiedAt ?? null } : null;
     }),
     update: jest.fn(async ({ where, data }: { where: { id: string }; data: { pointsBalance: { increment: number } } }) => {
       users.get(where.id)!.pointsBalance += data.pointsBalance.increment;
@@ -1113,6 +1113,7 @@ describe('GameArcadeService.status', () => {
     it.each([
       ['khách vãng lai guest_', { zaloId: 'guest_h_abc', phone: null }],
       ['tài khoản Email chưa có SĐT (PO A3)', { zaloId: 'email_3f9a0c1d2e', phone: null }],
+      ['tài khoản Email có SĐT tự gõ chưa xác minh (W71)', { zaloId: 'email_3f9a0c1d2e', phone: '0912345678', phoneVerifiedAt: null }],
     ])('%s: không có weekRuns, không đọc game_play_rounds', async (_label, user) => {
       const w = makeWorld({ user });
       w.rounds.push({ userId: USER, game: 'quiz', dayKey: '2026-11-15', submittedAt: vn('09:00:00') });
@@ -1121,8 +1122,8 @@ describe('GameArcadeService.status', () => {
       expect(w.prisma.gamePlayRound.groupBy).not.toHaveBeenCalled();
     });
 
-    it('tài khoản Email đã có SĐT là user thật: có weekRuns', async () => {
-      const w = makeWorld({ user: { zaloId: 'email_3f9a0c1d2e', phone: '0912345678' } });
+    it('tài khoản Email có SĐT đã xác minh là user thật: có weekRuns', async () => {
+      const w = makeWorld({ user: { zaloId: 'email_3f9a0c1d2e', phone: '0912345678', phoneVerifiedAt: new Date('2026-11-01T00:00:00Z') } });
       w.rounds.push({ userId: USER, game: 'quiz', dayKey: '2026-11-15', submittedAt: vn('09:00:00') });
       expect((await w.svc.status(USER, T0)).weekRuns).toEqual({ '2026-11-15': 1 });
     });

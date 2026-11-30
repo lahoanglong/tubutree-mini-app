@@ -6,17 +6,23 @@ const GUEST_ZALO_PREFIX = 'guest_';
 export const EMAIL_ZALO_PREFIX = 'email_';
 
 /**
- * "User thật" (Q-05, siết theo PO A3 30/11): có SĐT, hoặc zaloId của Zalo thật. Hai loại zaloId không phải Zalo:
- * - `guest_<deviceId>`: tạo vô hạn chỉ bằng deviceId mới.
- * - `email_<băm>`: tài khoản web đăng nhập bằng email, chưa chứng minh SĐT hay Zalo.
+ * "User thật" (Q-05, siết theo PO A3 và W71 30/11): zaloId của Zalo thật, hoặc có SĐT. Hai loại zaloId không phải Zalo:
+ * - `guest_<deviceId>`: tạo vô hạn chỉ bằng deviceId mới. Có SĐT (từ phoneToken Zalo) thì là user thật.
+ * - `email_<băm>`: tài khoản web đăng nhập bằng email. Chỉ là user thật khi SĐT ĐÃ XÁC MINH (`phoneVerifiedAt` khác null). SĐT liên hệ
+ *   tự gõ (UsersService.setContactPhone, không OTP, giữ `phoneVerifiedAt = null`) không tính: ai cũng gõ được số bất kỳ để mở lại quyền lợi.
  * Không phải user thật thì không nhận hay được đếm vào quyền lợi khuyến mãi (voucher chào mừng, mã công khai, freeship đơn đầu, mua chung,
- * nhiệm vụ mời bạn, Điểm Xanh từ điểm danh, game, nhiệm vụ và chặng mùa); vẫn mua hàng và tích điểm đơn như thường. Có SĐT thì là user thật
- * kể cả khi dòng vẫn mang zaloId guest_/email_ (SĐT từ phoneToken Zalo, hay SĐT liên hệ tài khoản web tự lưu: UsersService.setContactPhone).
+ * nhiệm vụ mời bạn, Điểm Xanh từ điểm danh, game, nhiệm vụ và chặng mùa); vẫn mua hàng và tích điểm đơn như thường.
  * Việc chỉ cần biết "đã đăng nhập, không phải phiên vãng lai" (chat CSKH, link đơn, nhắc đơn) dùng `isSignedInUser`.
  */
 export const REAL_USER_WHERE: Prisma.UserWhereInput = {
   OR: [
-    { phone: { not: null } },
+    // `zaloId: null` viết rõ: NOT (zaloId LIKE ...) trên zaloId NULL ra NULL và làm rơi dòng có SĐT mà không có zaloId.
+    {
+      AND: [
+        { phone: { not: null } },
+        { OR: [{ zaloId: null }, { NOT: { zaloId: { startsWith: EMAIL_ZALO_PREFIX } } }, { phoneVerifiedAt: { not: null } }] },
+      ],
+    },
     {
       AND: [
         { zaloId: { not: null } },
@@ -28,12 +34,19 @@ export const REAL_USER_WHERE: Prisma.UserWhereInput = {
 };
 
 /** Bản SQL của REAL_USER_WHERE, bảng users phải có alias `u`. `left()` thay LIKE vì `_` là ký tự đại diện; hai tiền tố cùng dài 6 ký tự. */
-export const REAL_USER_SQL = Prisma.sql`(u.phone IS NOT NULL OR (u."zaloId" IS NOT NULL AND left(u."zaloId", 6) NOT IN ('guest_', 'email_')))`;
+export const REAL_USER_SQL = Prisma.sql`((u.phone IS NOT NULL AND (u."zaloId" IS NULL OR left(u."zaloId", 6) <> 'email_' OR u."phoneVerifiedAt" IS NOT NULL)) OR (u."zaloId" IS NOT NULL AND left(u."zaloId", 6) NOT IN ('guest_', 'email_')))`;
 
-export function isRealUser(u: { phone?: string | null; zaloId?: string | null } | null | undefined): boolean {
+/**
+ * Dữ kiện để xét user thật. `phoneVerifiedAt` là khoá BẮT BUỘC (được phép null/undefined) để mọi chỗ gọi phải select cột này: thiếu thì
+ * tài khoản Email đã xác minh SĐT bị coi nhầm là chưa xác minh.
+ */
+export type RealUserFacts = { phone?: string | null; zaloId?: string | null; phoneVerifiedAt: Date | string | null | undefined };
+
+export function isRealUser(u: RealUserFacts | null | undefined): boolean {
   if (!u) return false;
+  if (u.zaloId?.startsWith(EMAIL_ZALO_PREFIX)) return !!u.phone && u.phoneVerifiedAt != null;
   if (u.phone) return true;
-  return !!u.zaloId && !u.zaloId.startsWith(GUEST_ZALO_PREFIX) && !u.zaloId.startsWith(EMAIL_ZALO_PREFIX);
+  return !!u.zaloId && !u.zaloId.startsWith(GUEST_ZALO_PREFIX);
 }
 
 /**
@@ -61,6 +74,6 @@ export const REAL_USER_REQUIRED_MSG =
 export const GUEST_POINTS_MSG = 'Đăng nhập Zalo để nhận Điểm Xanh';
 
 /** Lý do không cộng Điểm Xanh cho `u`: 'GUEST' = chưa là user thật (xem REAL_USER_WHERE); undefined = được nhận. */
-export function pointsBlockedFor(u: { phone?: string | null; zaloId?: string | null } | null | undefined): 'GUEST' | undefined {
+export function pointsBlockedFor(u: RealUserFacts | null | undefined): 'GUEST' | undefined {
   return isRealUser(u) ? undefined : 'GUEST';
 }

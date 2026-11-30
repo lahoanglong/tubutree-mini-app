@@ -77,7 +77,7 @@ export class GameOrderWaterService {
     if (!order || order.status !== 'DELIVERED') return { granted: 0, skipped: 'NOT_DELIVERED' };
     // Đơn CTV lên hộ khách mang userId của CTV: nước thưởng mua hàng không thuộc về người lên đơn.
     if (order.placedForCustomer) return { granted: 0, skipped: 'NOT_ELIGIBLE' };
-    const owner = await this.prisma.user.findUnique({ where: { id: order.userId }, select: { zaloId: true, phone: true } });
+    const owner = await this.prisma.user.findUnique({ where: { id: order.userId }, select: { zaloId: true, phone: true, phoneVerifiedAt: true } });
     if (!isRealUser(owner)) return { granted: 0, skipped: 'NOT_ELIGIBLE' };
 
     const refId = order.checkoutGroup ? `grp:${order.checkoutGroup}` : order.id;

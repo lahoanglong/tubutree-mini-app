@@ -225,7 +225,7 @@ export class GameArcadeService {
     const { gameId, score, durationMs } = input;
     const issuedAt = this.assertRun(input.runId, gameId, durationMs, now);
     const settings = await this.settings();
-    const user = await this.prisma.user.findUnique({ where: { id: userId }, select: { zaloId: true, phone: true } });
+    const user = await this.prisma.user.findUnique({ where: { id: userId }, select: { zaloId: true, phone: true, phoneVerifiedAt: true } });
     const real = isRealUser(user);
     const lowScore = score < ARCADE_MIN_REWARD_SCORE[gameId];
     const eligible = settings.enabled && real && !lowScore;
@@ -377,11 +377,11 @@ export class GameArcadeService {
 
   /**
    * Ván game mini đã nộp và lượt Chọn Chuẩn Xanh có ghi sổ (dòng `matcher` không có `submittedAt`) theo ngày VN, từ Thứ 2 tuần này tới hôm nay.
-   * null khi không phải user thật: Nhiệm vụ tuần không tính ván của khách, tài khoản Email chưa có SĐT (`isRealUser`). `groupBy` theo `dayKey`
+   * null khi không phải user thật: Nhiệm vụ tuần không tính ván của khách, tài khoản Email chưa có SĐT đã xác minh (`isRealUser`). `groupBy` theo `dayKey`
    * nên tối đa 7 dòng dù người chơi nộp nhiều ván (chỉ mục `userId, dayKey, game`).
    */
   private async weekRoundsByDay(userId: string, now: Date): Promise<GameWeekRuns | null> {
-    const user = await this.prisma.user.findUnique({ where: { id: userId }, select: { zaloId: true, phone: true } });
+    const user = await this.prisma.user.findUnique({ where: { id: userId }, select: { zaloId: true, phone: true, phoneVerifiedAt: true } });
     if (!isRealUser(user)) return null;
     const rows = await this.prisma.gamePlayRound.groupBy({
       by: ['dayKey'],
@@ -417,7 +417,7 @@ export class GameArcadeService {
    */
   async completeHomeQuiz(userId: string, now: Date = new Date()): Promise<HomeQuizResult> {
     const seeds = await this.intSetting('game.home_quiz_seeds', HOME_QUIZ_SEEDS_DEFAULT, HOME_QUIZ_SEEDS_MAX, 'default');
-    const user = await this.prisma.user.findUnique({ where: { id: userId }, select: { zaloId: true, phone: true } });
+    const user = await this.prisma.user.findUnique({ where: { id: userId }, select: { zaloId: true, phone: true, phoneVerifiedAt: true } });
     if (!isRealUser(user)) {
       const profile = await this.prisma.gameProfile.findUnique({ where: { userId }, select: { totalSeeds: true } });
       return { granted: 0, alreadyClaimed: false, totalSeeds: profile?.totalSeeds ?? 0 };

@@ -96,7 +96,14 @@ async function firstQualifyingOrder(db: Db, refereeId: string, minOrder: number)
 }
 
 /** Người mời có thể nhận Điểm Xanh giới thiệu: dùng chung cho lúc cấp thưởng và lời hứa trên thẻ thành tích. */
-export function canEarnAsReferrer(u: { role: string; isBlocked: boolean; metadata: unknown; phone: string | null; zaloId: string | null }): boolean {
+export function canEarnAsReferrer(u: {
+  role: string;
+  isBlocked: boolean;
+  metadata: unknown;
+  phone: string | null;
+  phoneVerifiedAt: Date | null;
+  zaloId: string | null;
+}): boolean {
   return u.role !== 'AFFILIATE' && !u.isBlocked && !sampleOwner(u.metadata) && !isAnonymized(u.metadata) && isRealUser(u);
 }
 
@@ -168,7 +175,7 @@ async function evaluate(deps: FirstOrderDeps, rules: ViralRules, orderId: string
   const refereeId = order.userId;
   const referee = await deps.prisma.user.findUnique({
     where: { id: refereeId },
-    select: { referredById: true, mergedIntoId: true, phone: true, zaloId: true, metadata: true, isBlocked: true },
+    select: { referredById: true, mergedIntoId: true, phone: true, phoneVerifiedAt: true, zaloId: true, metadata: true, isBlocked: true },
   });
   // Đơn đọc trước khi lần gộp commit, dòng người được mời đọc sau: đọc lại thì đơn đã thuộc tài khoản đích. Đọc lại rồi mà đơn vẫn nằm ở
   // dòng đã gộp thì không phải chạy chen.
@@ -182,7 +189,7 @@ async function evaluate(deps: FirstOrderDeps, rules: ViralRules, orderId: string
   // nên số đếm chặn (một dòng theo đơn) không cộng thêm cho mỗi đơn sau của cùng người.
   const referrer = await deps.prisma.user.findUnique({
     where: { id: referrerId },
-    select: { role: true, metadata: true, phone: true, zaloId: true, isBlocked: true },
+    select: { role: true, metadata: true, phone: true, phoneVerifiedAt: true, zaloId: true, isBlocked: true },
   });
   if (!referrer || !canEarnAsReferrer(referrer)) return { status: 'SKIPPED', reason: 'REFERRER_INELIGIBLE' };
   // Hạn điểm đọc TRƯỚC khi mở tx: đọc cấu hình trong tx xin kết nối pool thứ hai (RewardPointsService.grant).

@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { hmacPhone } from '../../common/crypto/phone-hmac';
 import { hashIp } from '../../common/ip-hash';
-import { isRealUser } from '../../common/real-user';
+import { isRealUser, type RealUserFacts } from '../../common/real-user';
 import { toLocalPhone } from '../../common/phone';
 
 /**
@@ -76,7 +76,7 @@ function legacyPhoneKey(phone: string | null | undefined): string | null {
  * danh khoá SĐT cũ (chỉ đọc, xem FLASH_LEGACY_PHONE_KEY_PREFIX), đã sắp xếp. Đơn chỉ ghi `writableFlashKeys` của danh sách này.
  */
 export function buyerFlashLimitKeys(
-  buyer: { phone?: string | null; zaloId?: string | null } | null | undefined,
+  buyer: RealUserFacts | null | undefined,
   identity: FlashBuyerIdentity,
 ): string[] {
   if (isRealUser(buyer)) return [];

@@ -10,7 +10,7 @@ import type {
 } from '@tubutree/shared-types';
 import { formatPoints } from '../../common/format-points';
 import { paginated, skipTake } from '../../common/pagination';
-import { isRealUser } from '../../common/real-user';
+import { isSignedInUser } from '../../common/real-user';
 import { startOfVnMonth, vnDateKey } from '../../common/vn-time';
 import { PrismaService } from '../../prisma/prisma.service';
 import { NotificationsService } from '../notifications/notifications.service';
@@ -618,7 +618,9 @@ export class ExternalClaimService {
     const facts: ClaimFacts = {
       now,
       cfg,
-      userOk: !!user && isRealUser(user) && !!user.phone && !user.isBlocked,
+      // Điểm của đơn đã mua, không phải quà khuyến mãi (chủ chốt 30/11, W71): tài khoản Email có SĐT tự gõ vẫn gửi mã; SĐT chưa xác minh qua
+      // Zalo đi đường khớp SĐT trên đơn hoặc chờ CSKH (W45) như mọi SĐT web khác. `isRealUser` sẽ chặn hẳn vì tài khoản Email chưa xác minh được SĐT.
+      userOk: !!user && isSignedInUser(user) && !!user.phone && !user.isBlocked,
       phoneVerified,
       deliveredAppOrder: deliveredAppOrders > 0,
       userIsStaff: user?.role === 'STAFF' || user?.role === 'ADMIN',
