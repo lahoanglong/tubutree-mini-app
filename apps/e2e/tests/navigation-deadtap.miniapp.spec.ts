@@ -3,6 +3,8 @@ import { test, mockSession, type MockApi } from './support/mock-api';
 import { blockedControls, scrollToEnd } from './support/deadtap';
 import { tourEntries } from './support/tour';
 import { mockTourWorld, tourUser } from './support/tour-world';
+import { gameCopy, mockMiniGames, playQuiz, startRound } from './support/game-mini-mocks';
+import { mockNewbieGame } from './support/game-newbie-states';
 
 /**
  * tubu-w63-01, bản Mini App của `navigation-deadtap.web.spec.ts`: hợp đồng điều hướng 2 lớp và quét "chạm không ăn" ở 360px và 375px.
@@ -48,6 +50,30 @@ async function settle(page: Page) {
 /** Đường dẫn trong ứng dụng: bỏ tiền tố `/zapps/<id>` nếu bản chạy có. */
 const appPath = (page: Page) => new URL(page.url()).pathname.replace(/^\/zapps\/[^/]+/, '') || '/';
 const historyIdx = (page: Page) => page.evaluate(() => (window.history.state as { idx?: number } | null)?.idx ?? 0);
+const historyLength = (page: Page) => page.evaluate(() => window.history.length);
+
+type NavLogEntry = { kind: 'pop' | 'push' | 'replace'; path: string; t: number };
+
+/** Ghi `popstate`, `pushState`, `replaceState` theo thứ tự thời gian (cài trước khi ứng dụng chạy) để biết lượt thay tab gốc đi theo popstate thật. */
+async function recordHistory(page: Page) {
+  await page.addInitScript(() => {
+    const log: { kind: string; path: string; t: number }[] = [];
+    (window as unknown as { __navLog: typeof log }).__navLog = log;
+    const at = () => location.pathname.replace(/^\/zapps\/[^/]+/, '') || '/';
+    window.addEventListener('popstate', () => log.push({ kind: 'pop', path: at(), t: performance.now() }), true);
+    const wrap = (kind: 'push' | 'replace') => {
+      const original = kind === 'push' ? history.pushState : history.replaceState;
+      return function (this: History, ...args: Parameters<History['pushState']>) {
+        original.apply(this, args);
+        log.push({ kind, path: at(), t: performance.now() });
+      };
+    };
+    history.pushState = wrap('push');
+    history.replaceState = wrap('replace');
+  });
+}
+const navLog = (page: Page) => page.evaluate(() => (window as unknown as { __navLog: NavLogEntry[] }).__navLog.slice());
+
 const scrollPage = (page: Page, top: number) =>
   page.evaluate((y) => {
     const pages = document.querySelectorAll<HTMLElement>('.zaui-page');
@@ -77,6 +103,84 @@ for (const width of WIDTHS) {
       await page.waitForTimeout(200);
       expect(appPath(page)).toBe('/profile');
       expect(await historyIdx(page)).toBe(idx);
+    });
+
+    // `resetToRootTab`: đang sâu 1 mục thì lùi thật về mục đầu, chờ popstate rồi mới thay bằng tab đích (mục đầu đã là tab đích thì chỉ lùi).
+    for (const [label, path] of [['Ưu đãi', '/offers'], ['Trang chủ', '/']] as const) {
+      test(`lớp 1: Trang chủ → Vườn Xanh (lối tắt) → chạm "${label}": lùi về mục đầu, tab gốc nằm ở đáy ngăn xếp`, async ({ page, api }) => {
+        await prepare(page, api, ['/', '/game', '/offers']);
+        await recordHistory(page);
+        await page.goto('/');
+        const nav = page.getByRole('navigation', { name: NAV });
+        await expect(nav).toBeVisible({ timeout: 15_000 });
+        await settle(page);
+        expect(await historyIdx(page)).toBe(0);
+
+        await page.locator('[data-pillar="garden"]').click();
+        await expect.poll(() => appPath(page), { message: 'lối tắt Vườn Xanh đẩy một mục' }).toBe('/game');
+        expect(await historyIdx(page)).toBe(1);
+        await settle(page);
+        const length = await historyLength(page);
+        const mark = (await navLog(page)).length;
+
+        await nav.getByRole('button', { name: new RegExp(`^${label}`) }).click();
+        await expect.poll(() => appPath(page), { message: `chạm tab ${label}` }).toBe(path);
+        await expect.poll(() => historyIdx(page), { message: 'tab gốc ở mục đầu: Back kế tiếp rời ứng dụng' }).toBe(0);
+        expect(await historyLength(page), 'lùi chứ không đẩy thêm mục').toBe(length);
+
+        const after = (await navLog(page)).slice(mark);
+        const pop = after.find((e) => e.kind === 'pop');
+        expect(pop, 'lùi thật (có popstate), không thay tại chỗ').toBeDefined();
+        const replaces = after.filter((e) => e.kind === 'replace' && e.path === path);
+        if (path === '/') {
+          expect(replaces, 'mục đầu đã là Trang chủ: chỉ lùi, không thay').toEqual([]);
+        } else {
+          expect(replaces).toHaveLength(1);
+          const replace = replaces[0]!;
+          expect(replace.t, 'thay mục SAU khi đã lùi về mục đầu').toBeGreaterThan(pop!.t);
+          // Hẹn giờ dự phòng là 600 ms sau lượt lùi; thay trong khoảng ngắn sau popstate nghĩa là đi theo popstate thật của trình duyệt.
+          expect(replace.t - pop!.t, 'thay theo popstate, không chờ hẹn giờ dự phòng').toBeLessThan(400);
+        }
+      });
+    }
+
+    test('lớp 2: Vườn Xanh → ván → "Về Vườn Xanh" lùi thật về Vườn; ván lần hai → "Quay lại" cũng vậy; Back của máy về Trang chủ, không dội lại ván', async ({ page, api }) => {
+      await prepare(page, api, ['/', '/game']);
+      mockNewbieGame(api, 'new');
+      mockMiniGames(api);
+      api.allowUnmocked('POST /events');
+      await page.goto('/');
+      await expect(page.getByRole('navigation', { name: NAV })).toBeVisible({ timeout: 15_000 });
+      await settle(page);
+      await page.locator('[data-pillar="garden"]').click();
+      await expect.poll(() => appPath(page)).toBe('/game');
+      await page.getByRole('tab', { name: 'Sảnh Game' }).click({ timeout: 15_000 });
+      const garden = await historyIdx(page);
+      expect(garden, 'Vườn Xanh đứng sau Trang chủ').toBe(1);
+
+      const row = page.getByTestId('mini-play-row-daily_quiz');
+      await row.click();
+      await expect.poll(() => appPath(page)).toBe('/game/play/daily_quiz');
+      expect(await historyIdx(page)).toBe(garden + 1);
+      const length = await historyLength(page);
+      await startRound(page);
+      await playQuiz(page);
+      await expect(page.getByTestId('mini-result')).toBeVisible({ timeout: 15_000 });
+      await page.getByRole('button', { name: gameCopy('result.done') }).click();
+      await expect.poll(() => appPath(page)).toBe('/game');
+      expect(await historyIdx(page), '"Về Vườn Xanh" lùi một mục, không đẩy bản sao Vườn').toBe(garden);
+      expect(await historyLength(page)).toBe(length);
+
+      await row.click();
+      await expect.poll(() => appPath(page)).toBe('/game/play/daily_quiz');
+      expect(await historyIdx(page)).toBe(garden + 1);
+      await page.getByRole('button', { name: 'Quay lại' }).click();
+      await expect.poll(() => appPath(page)).toBe('/game');
+      expect(await historyIdx(page), '"Quay lại" ở ván lùi một mục').toBe(garden);
+
+      await page.goBack();
+      await expect.poll(() => appPath(page), { message: 'Back của máy rời Vườn về Trang chủ, không quay lại ván' }).toBe('/');
+      expect(await historyIdx(page)).toBe(0);
     });
 
     for (const screen of SCREENS) {

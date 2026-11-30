@@ -68,6 +68,7 @@ async function settle(page: Page) {
 
 const pathOf = (page: Page) => new URL(page.url()).pathname;
 const historyLength = (page: Page) => page.evaluate(() => window.history.length);
+const depthOf = (page: Page) => page.evaluate(() => (window.history.state as { tubuDepth?: number } | null)?.tubuDepth ?? 0);
 
 test.beforeAll(async () => {
   for (let attempt = 1; ; attempt += 1) {
@@ -143,6 +144,30 @@ for (const width of WIDTHS) {
       await expect.poll(() => pathOf(page)).toBe('/');
       // Lùi thật về mục Trang chủ ban đầu (độ sâu 0): nút Back kế tiếp rời site chứ không hiện lại Trang chủ lần nữa.
       expect(await page.evaluate(() => (window.history.state as { tubuDepth?: number } | null)?.tubuDepth ?? 0)).toBe(0);
+    });
+
+    test('lớp 1: link trong trang giữa hai tab gốc, đích nằm ngay trước: lùi thật (Ưu đãi → Mua xoay vòng → Ưu đãi không thành ba mục)', async ({ page, api }) => {
+      await prepare(page, api, ['/offers', '/browse']);
+      await page.goto(entryOf('/offers').web);
+      await expect(page.getByTestId('ecosystem-nav-pills')).toBeVisible({ timeout: 15_000 });
+      await settle(page);
+      const before = await historyLength(page);
+
+      // Link mang query là một trạng thái cụ thể của tab (không phải "về tab đó"): đi như thường, đẩy một mục.
+      await page.getByTestId('ecosystem-nav-pills').locator('a[href="/san-pham?filter=subscription"]').click();
+      await expect.poll(() => new URL(page.url()).search).toBe('?filter=subscription');
+      expect(pathOf(page)).toBe('/san-pham');
+      expect(await historyLength(page)).toBe(before + 1);
+      expect(await depthOf(page)).toBe(1);
+      await settle(page);
+
+      await page.getByTestId('ecosystem-nav-pills').locator('a[href="/uu-dai"]').click();
+      await expect.poll(() => pathOf(page), { message: 'về lại Ưu đãi' }).toBe('/uu-dai');
+      expect(await historyLength(page), 'lùi về mục Ưu đãi có sẵn, không đẩy bản sao').toBe(before + 1);
+      expect(await depthOf(page), 'Ưu đãi lại là mục đầu: Back kế tiếp rời site').toBe(0);
+      // Mục Mua xoay vòng vẫn nằm phía trước (Forward), chứng tỏ đây là lùi chứ không phải thay mục.
+      await page.goForward();
+      await expect.poll(() => new URL(page.url()).search).toBe('?filter=subscription');
     });
 
     for (const screen of SCREENS) {
@@ -239,3 +264,25 @@ for (const width of WIDTHS) {
     });
   });
 }
+
+test.describe('điều hướng web từ md, 1280px', () => {
+  test.use({ viewport: { width: 1280, height: 800 } });
+  test.beforeEach(({}, testInfo) => {
+    test.skip(testInfo.project.name !== 'Web Customer', 'tự đặt khổ, chỉ chạy ở một project');
+  });
+
+  test('link giữa hai tab gốc đi như mọi site (không lùi thay): Back của trình duyệt qua từng trang', async ({ page, api }) => {
+    await prepare(page, api, ['/offers', '/browse']);
+    await page.goto(entryOf('/offers').web);
+    await expect(page.getByTestId('ecosystem-nav-pills')).toBeVisible({ timeout: 15_000 });
+    await settle(page);
+    const before = await historyLength(page);
+    await page.getByTestId('ecosystem-nav-pills').locator('a[href="/san-pham?filter=subscription"]').click();
+    await expect.poll(() => new URL(page.url()).search).toBe('?filter=subscription');
+    await settle(page);
+    await page.getByTestId('ecosystem-nav-pills').locator('a[href="/uu-dai"]').click();
+    await expect.poll(() => pathOf(page)).toBe('/uu-dai');
+    expect(await historyLength(page), 'từ md link đẩy mục mới').toBe(before + 2);
+    expect(await depthOf(page)).toBe(2);
+  });
+});
