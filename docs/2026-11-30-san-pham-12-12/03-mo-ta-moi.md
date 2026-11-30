@@ -334,6 +334,23 @@ Chủ kiểm giá trước (tệp 02 mục B), rồi mới viết mô tả.
 
 ---
 
+### Kết quả đăng đợt 3 (tối 30/11, chủ duyệt)
+
+Chủ chọn "làm hết toàn bộ", "đăng luôn, đối tác xem sau", "chưa đổi tên", rồi "Lưu cả 51, Hector giữ câu". Đã sửa câu mở và mô tả của 51 món trên trang quản trị. Không đụng giá, ảnh, video, danh mục, tên món, Pancake, sàn.
+
+- 11 Sokfarm: nước tương chấm, nước tương nấu, nước tương cho bé, mật cô đặc (thường, cho bé, hộp 12 gói), đường hoa dừa (túi, hũ 150g, hũ cho bé), nước mật hoa dừa 330ml, teriyaki.
+- 15 BH.Nong và granola: 2 sữa hạt gạo lứt, bột hạt củ quả, 4 bánh mầm hạt (túi và hộp thiếc), 4 granola, trà gạo lứt đậu đen, 2 thanh gạo lứt, xoài sấy dẻo. Món có hạt có dòng lưu ý dị ứng.
+- 7 cà phê, socola: cà phê muối C&Sea (hộp, túi 50 gói), Kafedua, Durica (hộp, túi 20 gói), Ahano, Choco-oke. Choco-oke đang ẩn vẫn được sửa mô tả; lưu ý xem hạn dùng trên hộp.
+- 7 Hector đông trùng hạ thảo: giữ câu bắt buộc "Sản phẩm này không phải là thuốc và không có tác dụng thay thế thuốc chữa bệnh." Không ghi công dụng; tên món vẫn còn chữ hứa hẹn (đẹp da, chống lão hoá, điều hoà đường huyết), chờ chủ đổi tên.
+- 7 Visante: 2 dầu gội, dầu xả, xịt dưỡng tóc, tẩy tế bào chết da đầu, sữa rửa mặt, nước tẩy trang. Không hứa trị gàu, giảm rụng.
+- 4 Fuselab 50g: dầu gội và dầu xả, mùi Hương thảo và Hoa cam.
+- Đã bỏ chữ vị chưa có nguồn: "thơm béo", "thơm ngậy", "giòn", "đậm đà". Chữ cũ đổi sang kiểu mới: "hoà", "thuỷ".
+- Nhà sản xuất ghi theo bao bì đã có trên web: Trà Vinh Farm, BH.Nong Food, Viginseng, Fuwa Biotech / Fuse Lab, Le Plateau (Kafedua, Durica, Choco-oke). Món chưa rõ nơi làm thì bỏ dòng này.
+- Ô tìm kiếm trên trang quản trị chỉ nhận 64 ký tự, nên 11 món tên dài phải lưu lại lần hai. Tên dài quá cũng khó đọc trên thẻ sản phẩm.
+- Kiểm sau khi lưu: cả 51 món trên API khớp đúng bản đã duyệt; 41 món đợt 1 và 23 món đợt 2 vẫn còn nguyên.
+
+---
+
 ## Đợt 4: món kéo từ Shopee về web (tệp 07 mục 3)
 
 Đăng cùng lúc thêm món mới trên trang quản trị. Mỗi món cần ảnh: lấy từ trang Shopee (hỏi chủ trước khi tải) hoặc chủ gửi ảnh gốc.
@@ -437,6 +454,17 @@ Chủ kiểm giá trước (tệp 02 mục B), rồi mới viết mô tả.
 | Bộ dùng thử 5 chai 100ml | Thử cả bộ Fuwa3e trước khi mua chai lớn. |
 
 Mô tả bên dưới câu mở: chép phần "Dùng để", "Cách dùng" của từng món lẻ (đợt 1), ghi rõ combo gồm những chai nào.
+
+---
+
+### Kết quả đăng đợt 4 (tối 30/11, chủ duyệt)
+
+- Mô tả các món ở mục 21–25 đã lên web từ lúc đăng đợt A và B (tệp 07 mục 3). Kiểm lại 30/11: 18 món đang hiện trên web đều có câu mở và mô tả mới, không còn chỗ [kiểm]. Yến Anbinest và combo 3 hộp Choco-oke đang ẩn nên không kiểm qua API công khai.
+- Chủ chọn "Lưu cả 2 món" cho 2 món cuối cùng còn mô tả cũ:
+  - Nước hỗ trợ xả & làm bóng Fuwa3e 500ml: thông tin lấy từ trang Shopee của gian Fuwa3e (nước trợ xả cho máy rửa chén; thành phần nước, acid chanh, cồn sinh học từ ngô, chất tạo bọt từ dầu dừa; hạn 24 tháng, mở nắp dùng trong 6 tháng). Bỏ các chữ Shopee ghi mà web không được ghi: "hữu cơ", "diệt khuẩn", "an toàn cho mẹ bầu và trẻ nhỏ", "không cồn" (trái với thành phần có cồn từ ngô). Trang Shopee ghi "hương cam" nhưng ô thông số ghi "Lemon"; web ghi hương cam.
+  - Xịt thơm hương Xuân Fuwa3e 300ml: không có trên Shopee, web 0 ảnh, nên chỉ viết theo tên và cách xịt chung. Chủ gửi ảnh và chữ bao bì thì viết thêm.
+- Không đụng giá, ảnh, video, danh mục, tên món.
+- Kiểm sau khi lưu: 2/2 khớp trên API; đợt 1, 2, 3 vẫn nguyên. Cả 135 món đang hiện trên web đều có câu mở và mô tả mới.
 
 ---
 
