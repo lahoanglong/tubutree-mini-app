@@ -1,6 +1,6 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import type { Prisma } from '@prisma/client';
-import { ARTICLE_SLUG_RE, articleClaimLevels } from '@tubutree/shared-types';
+import { ARTICLE_SLUG_RE, articleClaimTexts } from '@tubutree/shared-types';
 import { PrismaService } from '../../prisma/prisma.service';
 import type { CreateArticleTopicDto, UpdateArticleTopicDto } from './dto/article-topic.dto';
 import { normalizeCover } from './articles.service';
@@ -25,11 +25,22 @@ const toSummary = (t: PublicRow): ArticleTopicSummary => ({ slug: t.slug, name: 
 
 const isP2002 = (e: unknown) => typeof e === 'object' && e !== null && (e as { code?: string }).code === 'P2002';
 
-/** Tên và đoạn mở của chủ đề hiện công khai (đoạn mở còn vào meta description) nên qua cùng mức CHẶN của bài viết. */
-function assertTopicText(label: string, text: string | undefined) {
-  if (text === undefined) return;
-  const { block } = articleClaimLevels(text);
-  if (block.length > 0) throw new BadRequestException(`${label} có chữ không được dùng (hứa chữa bệnh, diệt khuẩn hoặc so sánh tuyệt đối): "${block[0]}"`);
+const TOPIC_FIELD_LABEL = { name: 'Tên chủ đề', intro: 'Đoạn mở' } as const;
+
+/**
+ * Tên và đoạn mở của chủ đề hiện công khai (đoạn mở còn vào meta description) nên qua cùng bộ lọc 2 mức của bài viết, chỉ với các ô gửi lên:
+ * câu CHẶN bị từ chối; chữ CẢNH BÁO bị từ chối trừ khi `warnAck` (ADMIN đã tích) phủ hết. Chủ đề không lưu `warnAck`, nên mỗi lần đổi chữ phải xác nhận lại.
+ */
+function assertTopicText(fields: { name?: string; intro?: string }, warnAck: readonly string[] | undefined) {
+  const parts = (['name', 'intro'] as const).flatMap((field) => (fields[field] === undefined ? [] : [{ field, text: fields[field] }]));
+  const { block, warn } = articleClaimTexts(parts);
+  if (block.length > 0) {
+    const first = block[0]!;
+    throw new BadRequestException(`${TOPIC_FIELD_LABEL[first.field]} có chữ không được dùng (hứa chữa bệnh, diệt khuẩn hoặc so sánh tuyệt đối): "${first.sentence}"`);
+  }
+  const acked = new Set((warnAck ?? []).map((w) => w.trim().toLowerCase()));
+  const unacked = warn.filter((w) => !acked.has(w));
+  if (unacked.length > 0) throw new BadRequestException(`Tên hoặc đoạn mở còn chữ cần xác nhận: ${unacked.join(', ')}. Tích xác nhận từng từ rồi lưu lại.`);
 }
 
 /** Độ dài tối đa của slug do DTO chặn (`@MaxLength(TOPIC_SLUG_MAX)`); ở đây chỉ kiểm khuôn chữ. */
@@ -60,8 +71,7 @@ export class ArticleTopicsService {
   }
 
   async create(dto: CreateArticleTopicDto) {
-    assertTopicText('Tên chủ đề', dto.name);
-    assertTopicText('Đoạn mở', dto.intro);
+    assertTopicText(dto, dto.warnAck);
     try {
       const t = await this.prisma.articleTopic.create({
         data: {
@@ -83,8 +93,7 @@ export class ArticleTopicsService {
   async update(id: string, dto: UpdateArticleTopicDto) {
     const cur = await this.prisma.articleTopic.findUnique({ where: { id }, select: { id: true } });
     if (!cur) throw new NotFoundException('Không tìm thấy chủ đề');
-    assertTopicText('Tên chủ đề', dto.name);
-    assertTopicText('Đoạn mở', dto.intro);
+    assertTopicText(dto, dto.warnAck);
     try {
       const t = await this.prisma.articleTopic.update({
         where: { id },

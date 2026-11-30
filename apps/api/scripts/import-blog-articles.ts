@@ -7,7 +7,7 @@
  *
  * Script chỉ GET công khai từ blog (REST `wp/v2/posts/<id>` + trang bài để đọc mô tả Rank Math). Giữ slug, tiêu đề, mô tả, ảnh đại diện;
  * link giữa 5 bài thành `/cam-nang/<slug>`, link sản phẩm thành `/san-pham/<slug>`; đoạn "Mua chính hãng" cuối bài thành khối sản phẩm gắn kèm.
- * Bài còn câu bị bộ chặn tuyên bố bắt thì lưu NHÁP để admin sửa.
+ * Bài còn câu bị bộ chặn tuyên bố bắt, hoặc còn chữ cảnh báo chưa ai xác nhận, thì lưu NHÁP để admin sửa hoặc tích xác nhận.
  *
  * Chạy với DATABASE_URL nào thì ghi vào DB đó: in DB đích trước khi chạy. DB không nằm trên máy này (VPS, PROD) thì phải thêm
  * `--confirm-db=<host:port/db>` đúng như dòng "DB đích" in ra, nếu không script dừng.
@@ -17,7 +17,7 @@
  */
 import { PrismaClient } from '@prisma/client';
 import { claimProblemsMessage } from '../src/modules/articles/articles.service';
-import { TET_2027_POSTS, importSkipReason, isLocalDbHost, metaDescriptionOf, pickProductIds, toArticle, type WpPost } from '../src/modules/articles/blog-import.core';
+import { TET_2027_POSTS, importSkipReason, importStatus, isLocalDbHost, metaDescriptionOf, pickProductIds, toArticle, type WpPost } from '../src/modules/articles/blog-import.core';
 
 const BLOG = 'https://blog.tubutree.com';
 const prisma = new PrismaClient();
@@ -61,7 +61,7 @@ async function main() {
       const products = await prisma.product.findMany({ where: { slug: { in: a.productSlugs } }, select: { id: true, slug: true } });
       const productIds = pickProductIds(a.productSlugs, new Map(products.map((p) => [p.slug, p.id])));
       const missing = a.productSlugs.filter((s) => !products.some((p) => p.slug === s));
-      const status = a.problems.length === 0 && a.bodyHtml !== '' ? 'PUBLISHED' : 'DRAFT';
+      const status = importStatus(a);
 
       console.log(`• ${a.slug} → ${status}`);
       console.log(`    Tiêu đề: ${a.title}`);
@@ -70,6 +70,7 @@ async function main() {
       console.log(`    Thân bài: ${a.bodyHtml.length} ký tự; link Cẩm nang: ${(a.bodyHtml.match(/href="\/cam-nang\//g) ?? []).length}`);
       console.log(`    Sản phẩm: ${productIds.length} gắn kèm${missing.length ? `; không có trong DB: ${missing.join(', ')}` : ''}`);
       if (a.problems.length) console.log(`    ${claimProblemsMessage(a.problems)}`);
+      if (a.warn.length) console.log(`    Chữ cần ADMIN xác nhận trên Web Admin (nên lưu NHÁP): ${a.warn.join(', ')}`);
 
       const existing = await prisma.article.findUnique({ where: { slug: a.slug }, select: { status: true, updatedById: true, publishedAt: true } });
       const skip = overwrite ? null : importSkipReason(existing, status);

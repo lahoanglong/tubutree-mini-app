@@ -1,12 +1,13 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ARTICLE_SLUG_RE, articleSlugFromTitle } from '@tubutree/shared-types';
+import { ARTICLE_SLUG_RE, articleClaimTexts, articleSlugFromTitle } from '@tubutree/shared-types';
 import { actionErrorText, loadErrorText } from '@/lib/admin-error-text';
 import { useToastedMessage, type AdminMsg } from '@/components/admin/admin-toast';
 import { BTN_PRIMARY, BTN_SECONDARY, BTN_XS_SECONDARY, Field, INPUT_CLASS, ListSkeleton, LoadError, Notice, ToneBadge } from '@/components/admin/ui';
-import { createTopic, listAdminTopics, TOPICS_KEY, updateTopic, type AdminArticleTopic, type ArticleTopicInput } from './articles-api';
+import { ClaimsPanel } from './article-claims-panel';
+import { createTopic, listAdminTopics, TOPICS_KEY, updateTopic, type AdminArticleTopic, type ArticleTopicInput, type ArticleTopicSave } from './articles-api';
 
 /** Trần khớp `dto/article-topic.dto.ts` của API (spec `input-limits.spec.ts` đối chiếu từng ô). */
 const NAME_MAX = 80;
@@ -15,13 +16,17 @@ const INTRO_MAX = 600;
 
 const EMPTY: ArticleTopicInput = { slug: '', name: '', intro: '', coverImage: null, sortOrder: 0, isActive: true };
 
+const lower = (s: string) => s.trim().toLowerCase();
+
 const toInput = (t: AdminArticleTopic): ArticleTopicInput => ({ slug: t.slug, name: t.name, intro: t.intro, coverImage: t.coverImage, sortOrder: t.sortOrder, isActive: t.isActive });
 
 /**
  * Tab "Chủ đề" của Cẩm nang: mỗi chủ đề là một trang tổng hợp bài ở tubutree.com/cam-nang/chu-de/<slug>, và là ô bắt buộc của bài trước khi đăng.
  * Tắt chủ đề thì trang chủ đề ngừng hiện với khách; bài đã gắn chủ đề đó vẫn đọc được.
+ * Tên và đoạn mở hiện công khai ngay (không qua bước duyệt như bài) nên chỉ quản trị viên thêm và sửa; nhân viên chỉ xem danh sách (API `admin/article-topics` chặn ghi).
  */
-export function ArticleTopicsCard() {
+export function ArticleTopicsCard({ role }: { role: 'ADMIN' | 'STAFF' }) {
+  const isAdmin = role === 'ADMIN';
   const [editing, setEditing] = useState<string | null>(null);
   const list = useQuery({ queryKey: TOPICS_KEY, queryFn: listAdminTopics });
 
@@ -34,17 +39,22 @@ export function ArticleTopicsCard() {
     <section aria-label="Danh sách chủ đề" className="rounded-card border border-stone-200 bg-stone-0 p-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="text-sm font-semibold text-stone-900">Chủ đề</h2>
-        <button type="button" className={BTN_PRIMARY} onClick={() => setEditing('new')}>
-          Thêm chủ đề
-        </button>
+        {isAdmin && (
+          <button type="button" className={BTN_PRIMARY} onClick={() => setEditing('new')}>
+            Thêm chủ đề
+          </button>
+        )}
       </div>
+      {!isAdmin && <p className="mt-2 text-xs text-stone-600">Chỉ quản trị viên thêm và sửa chủ đề. Bạn xem danh sách để chọn chủ đề cho bài.</p>}
       <div className="mt-3">
         {list.isPending ? (
           <ListSkeleton label="Đang tải danh sách chủ đề" />
         ) : list.isError ? (
           <LoadError message={loadErrorText(list.error)} onRetry={() => list.refetch()} retrying={list.isFetching} />
         ) : list.data.length === 0 ? (
-          <p className="text-sm text-stone-600">Chưa có chủ đề nào. Bấm &quot;Thêm chủ đề&quot; để tạo. Bài viết cần có chủ đề mới đăng được.</p>
+          <p className="text-sm text-stone-600">
+            {isAdmin ? 'Chưa có chủ đề nào. Bấm "Thêm chủ đề" để tạo. Bài viết cần có chủ đề mới đăng được.' : 'Chưa có chủ đề nào. Nhờ quản trị viên tạo chủ đề. Bài viết cần có chủ đề mới đăng được.'}
+          </p>
         ) : (
           <ul className="divide-y divide-stone-100">
             {list.data.map((t) => (
@@ -56,9 +66,11 @@ export function ArticleTopicsCard() {
                   </p>
                 </div>
                 <ToneBadge tone={t.isActive ? 'success' : 'neutral'}>{t.isActive ? 'Đang bật' : 'Đang tắt'}</ToneBadge>
-                <button type="button" className={BTN_XS_SECONDARY} onClick={() => setEditing(t.id)}>
-                  Sửa
-                </button>
+                {isAdmin && (
+                  <button type="button" className={BTN_XS_SECONDARY} onClick={() => setEditing(t.id)}>
+                    Sửa
+                  </button>
+                )}
               </li>
             ))}
           </ul>
@@ -75,6 +87,7 @@ function TopicEditor({ topic, onClose }: { topic: AdminArticleTopic | null; onCl
   const [slugTouched, setSlugTouched] = useState(id !== null);
   const [msg, setMsg] = useState<AdminMsg | null>(null);
   const shown = useToastedMessage(msg);
+  const [ack, setAck] = useState<ReadonlySet<string>>(new Set());
 
   // Chủ đề mở từ danh sách đã có sẵn trong cache; nếu danh sách tải sau (mở thẳng từ cache trống) thì nạp một lần khi nó về.
   const [seeded, setSeeded] = useState(topic !== null);
@@ -85,9 +98,27 @@ function TopicEditor({ topic, onClose }: { topic: AdminArticleTopic | null; onCl
   }, [topic, seeded]);
 
   const set = (patch: Partial<ArticleTopicInput>) => setForm((f) => ({ ...f, ...patch }));
+  const toggleAck = (word: string, on: boolean) =>
+    setAck((cur) => {
+      const next = new Set(cur);
+      if (on) next.add(lower(word));
+      else next.delete(lower(word));
+      return next;
+    });
+
+  // Cùng bộ lọc 2 mức với máy chủ (tên + đoạn mở hiện công khai): câu CHẶN phải sửa, từ CẢNH BÁO phải tích. Chủ đề không lưu xác nhận, nên mỗi lần lưu xác nhận lại.
+  const report = useMemo(
+    () =>
+      articleClaimTexts([
+        { field: 'name', text: form.name },
+        { field: 'intro', text: form.intro },
+      ]),
+    [form.name, form.intro],
+  );
+  const unacked = report.warn.filter((w) => !ack.has(lower(w)));
 
   const save = useMutation({
-    mutationFn: (body: ArticleTopicInput) => (id ? updateTopic(id, body) : createTopic(body)),
+    mutationFn: (body: ArticleTopicSave) => (id ? updateTopic(id, body) : createTopic(body)),
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: TOPICS_KEY });
       onClose();
@@ -96,7 +127,7 @@ function TopicEditor({ topic, onClose }: { topic: AdminArticleTopic | null; onCl
   });
 
   const slugOk = ARTICLE_SLUG_RE.test(form.slug);
-  const canSave = form.name.trim() !== '' && form.intro.trim() !== '' && slugOk && !save.isPending;
+  const canSave = form.name.trim() !== '' && form.intro.trim() !== '' && slugOk && !save.isPending && report.block.length === 0 && unacked.length === 0;
 
   return (
     <section aria-label={id ? 'Sửa chủ đề' : 'Thêm chủ đề'} className="rounded-card border border-stone-200 bg-stone-0 p-4">
@@ -110,7 +141,7 @@ function TopicEditor({ topic, onClose }: { topic: AdminArticleTopic | null; onCl
         className="mt-3 flex flex-col gap-3"
         onSubmit={(e) => {
           e.preventDefault();
-          if (canSave) save.mutate({ ...form, coverImage: form.coverImage?.trim() || null });
+          if (canSave) save.mutate({ ...form, coverImage: form.coverImage?.trim() || null, warnAck: report.warn.filter((w) => ack.has(lower(w))) });
         }}
       >
         <Field label="Tên chủ đề" hint={`${form.name.length}/${NAME_MAX} ký tự. Hiện ở ô chủ đề trang Cẩm nang và đầu trang chủ đề.`}>
@@ -161,6 +192,7 @@ function TopicEditor({ topic, onClose }: { topic: AdminArticleTopic | null; onCl
             Hiện cho khách
           </label>
         </div>
+        <ClaimsPanel block={report.block} warn={report.warn} acked={ack} canAck onToggle={toggleAck} verb="lưu" />
         {shown && (
           <Notice tone={shown.ok ? 'success' : 'danger'} role={shown.ok ? 'status' : 'alert'}>
             {shown.text}
