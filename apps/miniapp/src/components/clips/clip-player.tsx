@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Play } from 'lucide-react';
 import type { ClipCard } from '@tubutree/app-core/api/clips';
+import { hideBrokenImage } from '@tubutree/app-core/image-fallback';
 import { fillCopy } from '@tubutree/app-core/shop-copy';
 import { Icon } from '../ui/icon';
 import '../../css/clips.css';
@@ -77,7 +78,7 @@ export function ClipPlayer({ clip, active, mounted, preload, muted, onViewed, on
     };
   }, [mounted, play]);
 
-  if (!mounted) return <img className="tubu-clip__media" src={clip.posterUrl} alt="" loading="lazy" decoding="async" />;
+  if (!mounted) return <img className="tubu-clip__media" src={clip.posterUrl} alt="" loading="lazy" decoding="async" onError={hideBrokenImage} />;
   if (failed) {
     return (
       <div className="tubu-clip__failed" role="status" data-testid="clip-failed">

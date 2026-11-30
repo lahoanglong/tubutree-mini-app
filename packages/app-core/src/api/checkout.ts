@@ -11,6 +11,7 @@ import type {
   ShippingFeeWaivedReason,
 } from '@tubutree/shared-types';
 import type { HttpClient } from '../http';
+import type { ContentTouch } from '../content/content-touch';
 import type { LineFulfiller } from './cart';
 
 export type {
@@ -173,6 +174,8 @@ export interface PlaceOrderBody {
   referralCode?: string;
   /** `?l=` của link CTV khách mở: máy chủ chỉ lưu khi link thuộc đúng người giới thiệu của đơn. */
   affiliateLinkCode?: string;
+  /** Bài hoặc video Cẩm nang khách chạm gần nhất (trong 7 ngày): máy chủ đóng dấu lên đơn để tính doanh thu theo nội dung; sai thì bỏ qua. */
+  contentSource?: ContentTouch;
   storefrontSlug?: string;
   itemIds?: string[];
   /** Phiếu thu kèm rác có sẵn (PICKUP, OPEN). Loại trừ với `inlinePickup`. */

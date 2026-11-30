@@ -2,6 +2,7 @@ import { useContext } from 'react';
 import { Share2, Volume2, VolumeX } from 'lucide-react';
 import { clipProductCard, type ClipCard, type ClipProduct } from '@tubutree/app-core/api/clips';
 import { fillCopy } from '@tubutree/app-core/shop-copy';
+import { trackContent } from '../../services/content-tracker';
 import { haptic } from '../../utils/haptic';
 import { miniAppLink } from '../../utils/miniapp-link';
 import { useShareWithFallback } from '../share-sheet';
@@ -38,7 +39,15 @@ export function ClipSlide({ clip, index, active, mounted, preload, muted, expand
   };
   return (
     <section className="tubu-clip" data-index={index} data-clip-id={clip.id} data-testid="clip-slide" aria-label={clip.title || fillCopy('clip.title')}>
-      <ClipPlayer clip={clip} active={active} mounted={mounted} preload={preload} muted={muted} />
+      <ClipPlayer
+        clip={clip}
+        active={active}
+        mounted={mounted}
+        preload={preload}
+        muted={muted}
+        onViewed={() => trackContent({ kind: 'VIDEO_VIEW_3S', contentType: 'VIDEO', contentId: clip.id })}
+        onCompleted={() => trackContent({ kind: 'VIDEO_COMPLETE', contentType: 'VIDEO', contentId: clip.id })}
+      />
       <div className="tubu-clip__scrim" aria-hidden />
       <div className="tubu-clip__rail">
         <button type="button" className="tubu-clip__btn tubu-press" data-testid="clip-mute" aria-label={fillCopy(muted ? 'clip.unmute' : 'clip.mute')} onClick={onToggleMute}>
@@ -57,7 +66,11 @@ export function ClipSlide({ clip, index, active, mounted, preload, muted, expand
         )}
         <ClipProductBar
           products={clip.products}
-          onAdd={(p: ClipProduct) => quickAdd?.add(clipProductCard(p), null)}
+          onOpen={(p: ClipProduct) => trackContent({ kind: 'PRODUCT_TAP', contentType: 'VIDEO', contentId: clip.id, productId: p.id })}
+          onAdd={(p: ClipProduct) => {
+            trackContent({ kind: 'ADD_TO_CART', contentType: 'VIDEO', contentId: clip.id, productId: p.id });
+            quickAdd?.add(clipProductCard(p), null);
+          }}
         />
       </div>
     </section>

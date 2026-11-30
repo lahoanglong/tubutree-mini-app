@@ -1,0 +1,56 @@
+import type { PrismaService } from '../../prisma/prisma.service';
+import { publicClipWhere } from './clips.service';
+
+export type ContentKind = 'ARTICLE' | 'VIDEO';
+export const CONTENT_KINDS: readonly ContentKind[] = ['ARTICLE', 'VIDEO'];
+
+/** Lần chạm nội dung chỉ được ghi công cho đơn trong chừng này (cùng hạn với bộ nhớ máy khách). */
+export const CONTENT_SOURCE_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
+/** Đồng hồ máy khách chạy trước máy chủ tới chừng này vẫn coi là hợp lệ. */
+const CLOCK_SKEW_MS = 5 * 60 * 1000;
+const ID_MAX = 64;
+
+export interface ContentTarget {
+  type: ContentKind;
+  id: string;
+}
+
+/**
+ * Đọc `contentSource` máy khách gửi kèm đơn. Chỉ nhận đúng khuôn, `at` trong 7 ngày gần đây: sai thì trả null (không ném) vì đơn phải đặt được
+ * dù trường này hỏng, và máy chủ không nói gì về lý do để không thành chỗ dò.
+ */
+export function parseContentSource(raw: unknown, now: Date): ContentTarget | null {
+  if (typeof raw !== 'object' || raw === null) return null;
+  const { type, id, at } = raw as Record<string, unknown>;
+  if (type !== 'ARTICLE' && type !== 'VIDEO') return null;
+  if (typeof id !== 'string' || id.length === 0 || id.length > ID_MAX) return null;
+  if (typeof at !== 'string') return null;
+  const ms = Date.parse(at);
+  if (!Number.isFinite(ms)) return null;
+  const age = now.getTime() - ms;
+  if (age < -CLOCK_SKEW_MS || age > CONTENT_SOURCE_MAX_AGE_MS) return null;
+  return { type, id };
+}
+
+type Db = Pick<PrismaService, 'article' | 'shortVideo'>;
+
+/**
+ * Mã thật của nội dung khách thấy được (null nếu không có hoặc chưa/không còn đăng). Bài viết nhận cả mã lẫn slug vì trang bài chỉ biết slug:
+ * mọi nơi ghi sau đây dùng mã thật để thống kê gộp đúng một bài.
+ */
+export async function resolveContentId(db: Db, type: ContentKind, id: string, now: Date): Promise<string | null> {
+  if (type === 'VIDEO') {
+    const v = await db.shortVideo.findFirst({ where: { id, ...publicClipWhere(now) }, select: { id: true } });
+    return v?.id ?? null;
+  }
+  const a = await db.article.findFirst({ where: { status: 'PUBLISHED', OR: [{ id }, { slug: id }] }, select: { id: true } });
+  return a?.id ?? null;
+}
+
+/** Nguồn nội dung để đóng dấu lên đơn: null (đơn vẫn tạo bình thường) khi trường thiếu, sai khuôn, quá 7 ngày hoặc nội dung không còn đăng. */
+export async function resolveContentSource(db: Db, raw: unknown, now: Date): Promise<ContentTarget | null> {
+  const parsed = parseContentSource(raw, now);
+  if (!parsed) return null;
+  const id = await resolveContentId(db, parsed.type, parsed.id, now);
+  return id ? { type: parsed.type, id } : null;
+}

@@ -251,6 +251,29 @@ describe('/thanh-toan chưa đăng nhập, cờ bật', () => {
     expect(body).toMatchObject({ referralCode: 'CTV0001', affiliateLinkCode: 'prod01' });
   });
 
+  it('khách vãng lai đã chạm video Cẩm nang trong 7 ngày: đơn gửi kèm contentSource; quá 7 ngày thì không', async () => {
+    const at = new Date(Date.now() - 2 * 24 * 3600_000).toISOString();
+    localStorage.setItem('tubu.contentTouch', JSON.stringify({ type: 'VIDEO', id: 'v1', at }));
+    m.place.mockResolvedValue({ code: 'TB125', status: 'PENDING', paymentMethod: 'COD', total: 240_000, codes: ['TB125'], keyAccepted: true });
+    const r = await mount();
+    await fillForm(r);
+    click(placeButtons(r)[0]!);
+    await flush(6);
+    const [body] = m.place.mock.calls[0]! as [Record<string, unknown>];
+    expect(body.contentSource).toEqual({ type: 'VIDEO', id: 'v1', at });
+  });
+
+  it('khách vãng lai chạm Cẩm nang quá 7 ngày: đơn không gửi contentSource', async () => {
+    localStorage.setItem('tubu.contentTouch', JSON.stringify({ type: 'VIDEO', id: 'v1', at: new Date(Date.now() - 8 * 24 * 3600_000).toISOString() }));
+    m.place.mockResolvedValue({ code: 'TB126', status: 'PENDING', paymentMethod: 'COD', total: 240_000, codes: ['TB126'], keyAccepted: true });
+    const r = await mount();
+    await fillForm(r);
+    click(placeButtons(r)[0]!);
+    await flush(6);
+    const [body] = m.place.mock.calls[0]! as [Record<string, unknown>];
+    expect('contentSource' in body).toBe(false);
+  });
+
   it('tổng trên mức COD: COD khoá kèm một dòng lý do, tự chuyển sang chuyển khoản; đặt xong sang trang QR có khoá', async () => {
     const reason = 'Đơn trên 500.000đ khi chưa đăng nhập cần chuyển khoản trước. Bạn chọn Chuyển khoản nhé.';
     m.quote.mockResolvedValue({ ...QUOTE, total: 620_000, subtotal: 620_000, blockedPaymentMethods: { COD: reason } });

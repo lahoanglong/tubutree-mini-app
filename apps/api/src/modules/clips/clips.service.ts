@@ -54,6 +54,9 @@ export interface BulkScheduleResult {
   failed: { id: string; reason: string }[];
 }
 
+/** Video khách thấy được: đã đăng và hẹn giờ (nếu có) đã tới. Dùng chung với việc kiểm nguồn nội dung của đơn và sự kiện đo. */
+export const publicClipWhere = (now: Date): Prisma.ShortVideoWhereInput => ({ status: 'PUBLISHED', OR: [{ scheduledAt: null }, { scheduledAt: { lte: now } }] });
+
 export const isClipIndexable = (c: { title: string; caption: string }): boolean =>
   c.title.trim().length >= CLIP_INDEXABLE_TITLE_MIN && c.caption.trim().length >= CLIP_INDEXABLE_CAPTION_MIN;
 
@@ -125,7 +128,7 @@ export class ClipsService {
   // ---------- Công khai ----------
 
   private publicWhere(now: Date): Prisma.ShortVideoWhereInput {
-    return { status: 'PUBLISHED', OR: [{ scheduledAt: null }, { scheduledAt: { lte: now } }] };
+    return publicClipWhere(now);
   }
 
   async listPublic(q: Pick<ClipListQuery, 'cursor' | 'limit' | 'topic' | 'product'>): Promise<{ items: ClipCard[]; nextCursor: string | null }> {

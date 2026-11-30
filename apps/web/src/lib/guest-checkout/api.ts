@@ -1,4 +1,5 @@
 import { syncServerClock } from '@tubutree/app-core/server-clock';
+import type { ContentTouch } from '@tubutree/app-core/content/content-touch';
 import type { CodSwitchResultDTO, GiftTrialSummaryDTO, GuestOrderLookupDTO, GuestOrderTrackDTO, GuestReorderDTO } from '@tubutree/shared-types';
 import { apiFetch } from '../client-api';
 import type { BankQrDTO, QuoteShipment } from '../shop-client';
@@ -64,6 +65,8 @@ export interface GuestPlaceBody {
   referralCode?: string;
   /** `?l=` mã link CTV đi cùng mã giới thiệu đó. */
   affiliateLinkCode?: string;
+  /** Bài/video Cẩm nang khách chạm gần nhất (7 ngày): máy chủ đóng dấu nguồn lên đơn. */
+  contentSource?: ContentTouch;
   trackingKey: string;
   website?: string;
   fillMs: number;

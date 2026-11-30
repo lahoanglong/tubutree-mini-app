@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Page, useNavigate, useParams } from 'zmp-ui';
+import { Page, useParams } from 'zmp-ui';
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { clipsStartingAt, mergeClipPages, type ClipCard } from '@tubutree/app-core/api/clips';
 import { clipQuery, clipsFeedQuery } from '@tubutree/app-core/queries/clips';
 import { fillCopy } from '@tubutree/app-core/shop-copy';
 import { coreHttp } from '../services/core-http';
+import { useSmartNavigate } from '../lib/smart-nav';
 import { getLoadErrorMessage } from '../services/api';
 import { ClipSlide } from '../components/clips/clip-slide';
 import { HomeQuickAddProvider } from '../components/home/home-quick-add';
@@ -79,7 +80,7 @@ function Feed({ clips, onNearEnd }: { clips: readonly ClipCard[]; onNearEnd: () 
  */
 export default function ClipsPage() {
   const { id = '' } = useParams<{ id: string }>();
-  const navigate = useNavigate();
+  const goSmart = useSmartNavigate();
   const feedQ = useInfiniteQuery({ ...clipsFeedQuery(coreHttp), staleTime: STALE_MS });
   const firstQ = useQuery({ ...clipQuery(coreHttp, id), enabled: id !== '', retry: false, staleTime: STALE_MS });
   const clips = useMemo(() => clipsStartingAt(firstQ.data, mergeClipPages(feedQ.data?.pages ?? [])), [firstQ.data, feedQ.data]);
@@ -109,7 +110,7 @@ export default function ClipsPage() {
         {feedQ.isError ? (
           <ErrorState message={getLoadErrorMessage(feedQ.error)} onRetry={() => feedQ.refetch()} retrying={feedQ.isFetching} />
         ) : (
-          <EmptyState art="leaf" heading={fillCopy('clip.empty')} body={fillCopy('clip.emptyBody')} ctaLabel={fillCopy('guide.seeProducts')} onCta={() => navigate('/browse')} />
+          <EmptyState art="leaf" heading={fillCopy('clip.empty')} body={fillCopy('clip.emptyBody')} ctaLabel={fillCopy('guide.seeProducts')} onCta={() => goSmart('/browse')} />
         )}
       </div>
     </Page>

@@ -1,4 +1,5 @@
 import type { CancelReasonBody } from '@tubutree/app-core/cancel-reasons';
+import type { ContentTouch } from '@tubutree/app-core/content/content-touch';
 import type { DeliverySchedule } from '@tubutree/app-core/api/config';
 import { flashAllowancePath } from '@tubutree/app-core/api/flash-allowance';
 import { normalizeSuggestMeta, type BrandCount, type SuggestMeta } from '@tubutree/app-core/api/catalog';
@@ -664,6 +665,8 @@ export const placeOrder = (
     referralCode?: string;
     /** `?l=` của link CTV khách mở (store storefront-context). */
     affiliateLinkCode?: string;
+    /** Bài/video Cẩm nang khách chạm gần nhất (7 ngày): máy chủ đóng dấu nguồn lên đơn. */
+    contentSource?: ContentTouch;
     storefrontSlug?: string;
     itemIds?: string[];
     /** Ô "Nhận hành trình đơn hàng qua Zalo"; thiếu khi ô không hiện thì máy chủ dùng lựa chọn đã nhớ. */

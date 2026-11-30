@@ -47,6 +47,7 @@ import { couponNoticeText } from '@tubutree/app-core/coupon-min-order';
 import { useRemovedCoupon } from '@/lib/use-removed-coupon';
 import { checkoutLineProblems, priceChangedActions, type LineFix } from '@tubutree/app-core/commerce/checkout-issues';
 import { giftTrialPlaceField } from '@tubutree/app-core/commerce/gift-trial';
+import { contentSourceField } from '@tubutree/app-core/content/content-touch';
 import { checkoutEtaLabel, etaSchedule, placedOrderKinds } from '@tubutree/app-core/shipping-eta';
 import { checkoutPointsOffer, convertedPointsLine, formatCount, idlePointsLabel, lockedPointsLabel, marketplacePointsLine, pointsCapState, zeroTotalNote, type CheckoutPointsOffer } from '@/lib/checkout-points';
 import {
@@ -445,6 +446,7 @@ export default function CheckoutPage() {
         referralCode: effectiveReferralCode(referralApplied, orderLinkReferral),
         // Máy chủ chỉ lưu mã link khi link thuộc đúng người giới thiệu của đơn (mã khách tự nhập của CTV khác thì bỏ).
         affiliateLinkCode: getStorefrontContext().linkCode ?? undefined,
+        ...contentSourceField(),
         ...(zalo.checked !== undefined ? { orderZaloConsent: zalo.checked } : {}),
         ...(zalo.notifyRecipientZalo ? { notifyRecipientZalo: true } : {}),
         // Quà dùng thử đúng như khách đang thấy: quà vừa đổi mốc hoặc hết thì BE trả 409 thay vì âm thầm đổi quà.

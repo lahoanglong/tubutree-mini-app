@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useEffect, useMemo } from 'react';
 import { Page, useNavigate, useParams } from 'zmp-ui';
 import { useQuery } from '@tanstack/react-query';
 import { Share2 } from 'lucide-react';
@@ -10,6 +10,7 @@ import { hideBrokenImage } from '@tubutree/app-core/image-fallback';
 import { articleProductsQuery, articleQuery } from '@tubutree/app-core/queries/articles';
 import { fillCopy } from '@tubutree/app-core/shop-copy';
 import { coreHttp } from '../services/core-http';
+import { trackContent } from '../services/content-tracker';
 import { getLoadErrorMessage, isNotFoundError } from '../services/api';
 import { GuideFaq } from '../components/guides/guide-faq';
 import { MiniArticleBody } from '../components/guides/mini-article-body';
@@ -44,6 +45,10 @@ export default function GuideArticlePage() {
     for (const p of productsQ.data ?? []) map.set(p.slug, p);
     return map;
   }, [a, productsQ.data]);
+  const viewedSlug = a?.slug;
+  useEffect(() => {
+    if (viewedSlug) trackContent({ kind: 'ARTICLE_VIEW', contentType: 'ARTICLE', contentId: viewedSlug });
+  }, [viewedSlug]);
 
   if (!a) {
     return (

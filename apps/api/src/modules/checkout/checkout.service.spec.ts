@@ -678,6 +678,74 @@ describe('CheckoutService.placeOrder — storefrontSlug attribution (Lớp 2)', 
   });
 });
 
+describe('CheckoutService.placeOrder — nguồn nội dung Cẩm nang (contentSource)', () => {
+  const NOW = new Date();
+  const GUEST_CTX = { phone: '0901234567', tokenHash: 'hash', ipHash: 'ip', codMax: 5_000_000, assertCaps: jest.fn().mockResolvedValue(undefined) };
+  const touchAt = (ageMs: number, type: 'VIDEO' | 'ARTICLE' = 'VIDEO', id = 'v1') => ({ type, id, at: new Date(NOW.getTime() - ageMs).toISOString() });
+  const DAY = 24 * 3600_000;
+
+  function withContent(published: { videos?: string[]; articles?: string[] } = { videos: ['v1'] }) {
+    const b = build({ stockCount: 1 });
+    const shortVideo = { findFirst: jest.fn().mockImplementation(async ({ where }: { where: { id: string } }) => ((published.videos ?? []).includes(where.id) ? { id: where.id } : null)) };
+    const article = {
+      findFirst: jest.fn().mockImplementation(async ({ where }: { where: { OR: { id?: string; slug?: string }[] } }) => {
+        const key = where.OR[0]?.id ?? '';
+        return (published.articles ?? []).includes(key) ? { id: key } : null;
+      }),
+    };
+    Object.assign(b.prisma, { shortVideo, article });
+    return { ...b, shortVideo, article };
+  }
+
+  it('khách vãng lai (không tài khoản) chạm video trong 7 ngày: đơn mang contentSourceType VIDEO và mã video', async () => {
+    const { svc, orderCreate } = withContent();
+    await svc.placeOrder('u1', { addressId: 'addr1', paymentMethod: 'COD', contentSource: touchAt(2 * DAY) } as never, undefined, 'web', GUEST_CTX as never);
+    const data = orderCreate.mock.calls[0][0].data;
+    expect(data.contentSourceType).toBe('VIDEO');
+    expect(data.contentSourceId).toBe('v1');
+    expect(data.guestPhone).toBe('0901234567');
+  });
+
+  it('người đăng nhập chạm bài viết: đơn mang ARTICLE và mã bài', async () => {
+    const { svc, orderCreate } = withContent({ articles: ['a1'] });
+    await svc.placeOrder('u1', { addressId: 'addr1', paymentMethod: 'COD', contentSource: touchAt(DAY, 'ARTICLE', 'a1') } as never);
+    const data = orderCreate.mock.calls[0][0].data;
+    expect([data.contentSourceType, data.contentSourceId]).toEqual(['ARTICLE', 'a1']);
+  });
+
+  it('lần chạm cách 8 ngày: đơn vẫn tạo, không mang nguồn, không tra nội dung', async () => {
+    const { svc, orderCreate, shortVideo } = withContent();
+    await svc.placeOrder('u1', { addressId: 'addr1', paymentMethod: 'COD', contentSource: touchAt(8 * DAY) } as never);
+    const data = orderCreate.mock.calls[0][0].data;
+    expect(data.contentSourceType).toBeNull();
+    expect(data.contentSourceId).toBeNull();
+    expect(shortVideo.findFirst).not.toHaveBeenCalled();
+  });
+
+  it('video chưa đăng / đã gỡ hoặc mã không có thật: đơn vẫn tạo, không mang nguồn', async () => {
+    const { svc, orderCreate } = withContent({ videos: [] });
+    await svc.placeOrder('u1', { addressId: 'addr1', paymentMethod: 'COD', contentSource: touchAt(DAY) } as never);
+    expect(orderCreate.mock.calls[0][0].data.contentSourceType).toBeNull();
+  });
+
+  it.each([['chuỗi', 'abc'], ['mảng', []], ['kiểu lạ', { type: 'PRODUCT', id: 'v1', at: new Date().toISOString() }], ['thiếu at', { type: 'VIDEO', id: 'v1' }]])(
+    'contentSource sai khuôn (%s): đơn vẫn tạo, không nguồn',
+    async (_n, bad) => {
+      const { svc, orderCreate } = withContent();
+      await svc.placeOrder('u1', { addressId: 'addr1', paymentMethod: 'COD', contentSource: bad } as never);
+      expect(orderCreate.mock.calls[0][0].data.contentSourceType).toBeNull();
+    },
+  );
+
+  it('không gửi contentSource: không tra nội dung và đơn không mang nguồn', async () => {
+    const { svc, orderCreate, shortVideo, article } = withContent();
+    await svc.placeOrder('u1', { addressId: 'addr1', paymentMethod: 'COD' } as never);
+    expect(orderCreate.mock.calls[0][0].data.contentSourceId).toBeNull();
+    expect(shortVideo.findFirst).not.toHaveBeenCalled();
+    expect(article.findFirst).not.toHaveBeenCalled();
+  });
+});
+
 // C-002: hoa hồng từng được tạo SAU commit với `.catch(log)` — lỗi DB/process chết giữa chừng làm
 // CTV mất hoa hồng vĩnh viễn mà không ai biết.
 describe('CheckoutService.placeOrder — hoa hồng CTV tạo trong tx của đơn (C-002)', () => {

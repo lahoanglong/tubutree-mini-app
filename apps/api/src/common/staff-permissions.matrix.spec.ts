@@ -97,6 +97,7 @@ const EXPECTED: Record<string, Access> = {
   'PUT /admin/config': ADMIN_ONLY,
   'GET /admin/content-kits/:productId': [MARKETING],
   'PUT /admin/content-kits/:productId': [MARKETING],
+  'GET /admin/content-stats': [MARKETING],
   'GET /admin/coupon-batches': [MARKETING],
   'POST /admin/coupon-batches': [MARKETING],
   'PATCH /admin/coupon-batches/:batch': [MARKETING],

@@ -323,6 +323,21 @@ describe('CheckoutPage — mã giới thiệu CTV (C-020)', () => {
     expect(body.affiliateLinkCode).toBe('prod01');
   });
 
+  it('đã chạm video/bài Cẩm nang trong 7 ngày → đơn gửi kèm contentSource; chạm quá 7 ngày hoặc chưa chạm thì không gửi trường này', async () => {
+    const at = new Date(Date.now() - 2 * 24 * 3600_000).toISOString();
+    localStorage.setItem('tubu.contentTouch', JSON.stringify({ type: 'VIDEO', id: 'v1', at }));
+    renderPage();
+    const body = await placeOrderClick();
+    expect(body.contentSource).toEqual({ type: 'VIDEO', id: 'v1', at });
+  });
+
+  it('chạm Cẩm nang đã quá 7 ngày → đơn không gửi contentSource', async () => {
+    localStorage.setItem('tubu.contentTouch', JSON.stringify({ type: 'VIDEO', id: 'v1', at: new Date(Date.now() - 8 * 24 * 3600_000).toISOString() }));
+    renderPage();
+    const body = await placeOrderClick();
+    expect('contentSource' in body).toBe(false);
+  });
+
   it('mã từ link là của khách thường (máy chủ bỏ qua, referralEligible=false) → không khoá ô nhập, không nói "mua qua link giới thiệu", đơn không gửi mã đó', async () => {
     mocks.sfCtx.referralCode = 'KHACH01';
     mocks.sfCtx.referralEligible = false;

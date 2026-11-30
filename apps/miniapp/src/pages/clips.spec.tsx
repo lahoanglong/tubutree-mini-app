@@ -3,14 +3,16 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
-const mocks = vi.hoisted(() => ({ get: vi.fn(), navigate: vi.fn(), add: vi.fn(), share: vi.fn(), params: {} as { id?: string } }));
+const mocks = vi.hoisted(() => ({ get: vi.fn(), navigate: vi.fn(), add: vi.fn(), share: vi.fn(), track: vi.fn(), params: {} as { id?: string } }));
 vi.mock('zmp-ui', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   Page: ({ children }: { children: ReactNode }) => <div data-testid="page">{children}</div>,
   useNavigate: () => mocks.navigate,
+  useLocation: () => ({ pathname: '/clips' }),
   useParams: () => mocks.params,
 }));
 vi.mock('../services/core-http', () => ({ coreHttp: { get: mocks.get } }));
+vi.mock('../services/content-tracker', () => ({ trackContent: mocks.track }));
 vi.mock('../utils/haptic', () => ({ haptic: vi.fn() }));
 vi.mock('../components/share-sheet', () => ({ useShareWithFallback: () => mocks.share }));
 vi.mock('../components/ui/product-card', () => ({
@@ -107,6 +109,35 @@ describe('ClipsPage (Mini /clips)', () => {
     const [first] = await screen.findAllByTestId('clip-slide');
     fireEvent.click(within(first!).getByText('Thêm giỏ'));
     expect(mocks.add).toHaveBeenCalledWith(expect.objectContaining({ id: 'p1', slug: 'sp-1', name: 'Sản phẩm 1', basePrice: 100_000 }), null);
+  });
+
+  it('đo: bấm tên sản phẩm là PRODUCT_TAP, bấm "Thêm giỏ" là ADD_TO_CART, cùng mã video và sản phẩm', async () => {
+    route();
+    renderPage();
+    const [first] = await screen.findAllByTestId('clip-slide');
+    fireEvent.click(within(first!).getByText('Sản phẩm 1'));
+    expect(mocks.track).toHaveBeenLastCalledWith({ kind: 'PRODUCT_TAP', contentType: 'VIDEO', contentId: 'a', productId: 'p1' });
+    fireEvent.click(within(first!).getByText('Thêm giỏ'));
+    expect(mocks.track).toHaveBeenLastCalledWith({ kind: 'ADD_TO_CART', contentType: 'VIDEO', contentId: 'a', productId: 'p1' });
+    expect(mocks.add).toHaveBeenCalledTimes(1);
+  });
+
+  it('đo: phát đủ 3 giây là VIDEO_VIEW_3S, tới cuối video là VIDEO_COMPLETE; chưa đủ 3 giây thì chưa ghi', async () => {
+    route();
+    renderPage();
+    const [first] = await screen.findAllByTestId('clip-slide');
+    const video = within(first!).getByTestId('clip-video') as HTMLVideoElement;
+    Object.defineProperty(video, 'duration', { configurable: true, value: 20 });
+    const at = (t: number) => {
+      Object.defineProperty(video, 'currentTime', { configurable: true, writable: true, value: t });
+      fireEvent.timeUpdate(video);
+    };
+    at(2.5);
+    expect(mocks.track).not.toHaveBeenCalled();
+    at(3.1);
+    expect(mocks.track).toHaveBeenCalledWith({ kind: 'VIDEO_VIEW_3S', contentType: 'VIDEO', contentId: 'a' });
+    at(19.8);
+    expect(mocks.track).toHaveBeenCalledWith({ kind: 'VIDEO_COMPLETE', contentType: 'VIDEO', contentId: 'a' });
   });
 
   it('nút loa bật/tắt tiếng chung; chia sẻ gửi link /clips/<id> của đúng video', async () => {

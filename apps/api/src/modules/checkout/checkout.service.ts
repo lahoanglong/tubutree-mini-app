@@ -56,6 +56,7 @@ import { normalizeZaloPhone } from '../../common/phone';
 import { ComboService, goodsAfterComboOf } from '../storefront/combo.service';
 import { applyGreenBox, comboKeyIds, greenBoxLineOf, loadGreenBoxSettings, yieldGreenBoxToCoupon, type GreenBoxResult } from '../bundles/green-box';
 import { resolveAttribution } from './attribution';
+import { resolveContentSource } from '../clips/content-source';
 import { prefetch } from '../../common/prefetch';
 import {
   FlashQuotaLineError,
@@ -549,6 +550,8 @@ export class CheckoutService {
       : await this.resolveAttribution(userId, dto);
     const storefrontSlug = storefront?.slug ?? null;
     const affiliateLinkCode = await this.linkCodeFor(dto.affiliateLinkCode, referrerUserId);
+    // Dấu nguồn Cẩm nang: tra trước giao dịch; hỏng/quá hạn/nội dung đã gỡ thì đơn vẫn đặt, chỉ không mang dấu.
+    const contentSource = await resolveContentSource(this.prisma, dto.contentSource, new Date());
     // Chủ gian hàng đối tác không hưởng hoa hồng giới thiệu trên đơn con do chính gian hàng của mình giao (mua hàng của anh ta qua
     // slug CTV của anh ta); đơn con hàng của người bán khác vẫn ghi hoa hồng như cũ.
     const referrerFor = (fulfiller: { ownerUserId: string | null }) =>
@@ -735,6 +738,8 @@ export class CheckoutService {
                 affiliateLinkCode: referrerFor(shipment.fulfiller) ? affiliateLinkCode : null,
                 storefrontSlug,
                 storefrontId: storefront?.id ?? null,
+                contentSourceType: contentSource?.type ?? null,
+                contentSourceId: contentSource?.id ?? null,
                 fulfiller: shipment.fulfiller.kind === 'MERCHANT' ? 'MERCHANT' : 'TUBU',
                 fulfillerStorefrontId: shipment.fulfiller.storefrontId,
                 merchantCommissionPct: shipment.commissionPct,

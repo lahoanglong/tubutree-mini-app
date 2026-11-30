@@ -2,15 +2,14 @@ import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { clipLabel, clipProductCard } from '@tubutree/app-core/api/clips';
 import { fillCopy } from '@tubutree/app-core/shop-copy';
-import { ClipPlayer } from '@/components/clips/clip-player';
-import { ProductGrid, SectionHeader } from '@/components/mini';
+import { ClipProducts, ClipVideo } from '@/components/clips/clip-detail';
+import { SectionHeader } from '@/components/mini';
 import { JsonLd } from '@/components/seo/json-ld';
 import { PageHeader } from '@/components/ui/page-header';
 import { clipJsonLd, clipMetadata, fetchClip, VIDEO_PATH, type ClipCard } from '@/lib/clips';
 import { ApiNotFoundError, createServerHttp } from '@/lib/core-http-server';
 import { formatDate } from '@/lib/format-date';
 import { PAGE_NARROW } from '@/lib/page-frame';
-import { GRID_BRAND } from '@/lib/product-grid';
 
 // Gỡ video hay sửa chữ không làm mới được trang này: hạn 5 phút, cùng cache công khai của API.
 export const revalidate = 300;
@@ -49,7 +48,7 @@ export default async function ClipPage({ params }: { params: Promise<{ id: strin
       <article>
         <PageHeader title={title} subtitle={fillCopy('guide.published', { date: formatDate(c.publishedAt) })} backHref={VIDEO_PATH} backLabel={fillCopy('clip.backList')} dense />
         <div className="mt-3">
-          <ClipPlayer clip={c} label={fillCopy('clip.playAria', { title })} />
+          <ClipVideo clip={c} label={fillCopy('clip.playAria', { title })} />
         </div>
         {c.caption.trim() && (
           <p className="mx-auto mt-3 max-w-sm" style={{ fontSize: 'var(--type-body-md-size)', lineHeight: 'var(--type-body-md-lh)', color: 'var(--color-text-primary)' }}>
@@ -61,7 +60,7 @@ export default async function ClipPage({ params }: { params: Promise<{ id: strin
       {products.length > 0 && (
         <section aria-label={fillCopy('clip.productsTitle')} className="mt-8" data-testid="clip-products">
           <SectionHeader title={fillCopy('clip.productsTitle')} as="h2" action={{ label: fillCopy('clip.seeAll'), to: VIDEO_PATH }} />
-          <ProductGrid items={products} variant="grid" className={GRID_BRAND} shelf="clip.products" />
+          <ClipProducts clipId={c.id} items={products} />
         </section>
       )}
     </main>

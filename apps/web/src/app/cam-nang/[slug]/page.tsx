@@ -5,6 +5,7 @@ import { fillCopy } from '@tubutree/app-core/shop-copy';
 import { ArticleBody } from '@/components/articles/article-body';
 import { ArticleCard } from '@/components/articles/article-card';
 import { ArticleImage } from '@/components/articles/article-image';
+import { ArticleViewTracker } from '@/components/articles/article-view-tracker';
 import { ProductGrid, SectionHeader } from '@/components/mini';
 import { JsonLd } from '@/components/seo/json-ld';
 import { PageHeader } from '@/components/ui/page-header';
@@ -58,6 +59,7 @@ export default async function GuideArticlePage({ params }: { params: Promise<{ s
   return (
     <main className={`${PAGE_NARROW} pb-10 md:pt-6`}>
       <JsonLd data={articleJsonLd(a)} />
+      <ArticleViewTracker slug={a.slug} />
       <article>
         <PageHeader title={a.title} subtitle={dateLine(a)} backHref={GUIDE_PATH} backLabel={fillCopy('guide.backList')} dense />
         {cover && (

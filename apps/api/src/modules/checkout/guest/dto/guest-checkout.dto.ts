@@ -1,5 +1,6 @@
 import { Transform, Type } from 'class-transformer';
 import {
+  Allow,
   ArrayMaxSize,
   ArrayMinSize,
   IsArray,
@@ -79,6 +80,8 @@ export class GuestPlaceOrderDto extends GuestLinesDto {
   @IsOptional() @Trim() @IsString() @MaxLength(64) referralCode?: string;
   /** Mã link CTV (`?l=`): như PlaceOrderDto.affiliateLinkCode, chỉ lưu khi thuộc đúng người giới thiệu của đơn. */
   @IsOptional() @Trim() @IsString() @MaxLength(64) affiliateLinkCode?: string;
+  /** Như PlaceOrderDto.contentSource: bài/video Cẩm nang chạm gần nhất, sai thì bỏ qua. */
+  @IsOptional() @Allow() contentSource?: unknown;
 }
 
 /** Mã đơn trên đơn hàng: chữ hoa, số, gạch nối (mã ngắn TB…, DL…, TS…; mã dài cũ TUBU…, DLR…, TUBUSUB…). */

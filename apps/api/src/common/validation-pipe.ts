@@ -18,6 +18,7 @@ export const FIELD_LABELS: Record<string, string> = {
   topicId: 'Chủ đề',
   url: 'Đường dẫn',
   warnAck: 'Xác nhận đã đọc cảnh báo',
+  contentId: 'Mã bài hoặc video',
   caption: 'Chú thích',
   articleId: 'Bài viết gắn kèm',
   product: 'Sản phẩm',

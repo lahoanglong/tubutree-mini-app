@@ -5,11 +5,13 @@ import Link from 'next/link';
 import { useAuth } from '@/lib/auth-context';
 import { ArticlesCard } from '@/components/admin/articles-card';
 import { ClipsCard } from '@/components/admin/clips-card';
+import { ContentStatsCard } from '@/components/admin/content-stats-card';
 import { chipClass } from '@/components/admin/ui';
 
 const TABS = [
   { id: 'articles', label: 'Bài viết' },
   { id: 'clips', label: 'Video' },
+  { id: 'stats', label: 'Hiệu quả' },
 ] as const;
 
 /** "Cẩm nang": soạn bài SEO đăng ở tubutree.com/cam-nang và quản lý video ngắn. Chỉ ADMIN: các điểm cuối `admin/articles` của API chỉ nhận ADMIN. */
@@ -40,7 +42,7 @@ export default function GuideAdminPage() {
       <p className="mt-1 text-sm text-stone-600">
         Bài viết mẹo, hướng dẫn, gợi ý quà ở tubutree.com/cam-nang. Bài nháp khách không thấy; bài đăng vào sitemap và hiện trên web sau tối đa 10 phút (gỡ bài cũng vậy). Câu nêu
         công dụng y tế, chứng nhận, con số hay lời hứa bị chặn khi đăng, cùng luật với mô tả sản phẩm. Tab Video: tải tệp mp4, gắn sản phẩm, đăng hoặc hẹn giờ; video hiện ở
-        tubutree.com/cam-nang/video và màn Video mẹo trong Mini App.
+        tubutree.com/cam-nang/video và màn Video mẹo trong Mini App. Tab Hiệu quả: lượt xem, bấm sản phẩm, thêm giỏ và doanh thu theo từng bài, video.
       </p>
       <div className="mt-4 flex flex-wrap gap-1.5" role="group" aria-label="Chọn mục">
         {TABS.map((t) => (
@@ -49,7 +51,7 @@ export default function GuideAdminPage() {
           </button>
         ))}
       </div>
-      <div className="mt-3">{tab === 'articles' ? <ArticlesCard /> : <ClipsCard />}</div>
+      <div className="mt-3">{tab === 'articles' ? <ArticlesCard /> : tab === 'clips' ? <ClipsCard /> : <ContentStatsCard />}</div>
     </main>
   );
 }

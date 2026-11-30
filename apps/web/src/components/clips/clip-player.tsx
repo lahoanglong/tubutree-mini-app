@@ -5,14 +5,18 @@ import { Play } from 'lucide-react';
 import { fillCopy } from '@tubutree/app-core/shop-copy';
 import type { ClipCard } from '@tubutree/app-core/api/clips';
 
+/** Xem đủ từng này giây thì tính là một lượt xem (cùng mốc `VIDEO_VIEW_3S` của Mini App và của đo lường). */
+export const CLIP_VIEW_SECONDS = 3;
+
 /**
- * Trình phát của trang `/cam-nang/video/<mã>`. Chưa bấm thì chỉ có ảnh bìa và nút phát: thẻ video `preload="none"` nên không tải một byte video nào
+ * Trình phát của trang `/cam-nang/video/<mã>`. `onViewed` chạy một lần khi video phát qua 3 giây, `onCompleted` khi hết video. Chưa bấm thì chỉ có ảnh bìa và nút phát: thẻ video `preload="none"` nên không tải một byte video nào
  * (trang chỉ để đọc và để Google thấy, nhiều khách không bấm). Bấm là phát có tiếng ngay (đã có lượt chạm của khách), `playsInline` để iOS không bật toàn màn hình.
  */
-export function ClipPlayer({ clip, label, onViewed }: { clip: Pick<ClipCard, 'mp4Url' | 'posterUrl'>; label: string; onViewed?: () => void }) {
+export function ClipPlayer({ clip, label, onViewed, onCompleted }: { clip: Pick<ClipCard, 'mp4Url' | 'posterUrl'>; label: string; onViewed?: () => void; onCompleted?: () => void }) {
   const ref = useRef<HTMLVideoElement>(null);
   const [started, setStarted] = useState(false);
   const [failed, setFailed] = useState(false);
+  const viewed = useRef(false);
 
   if (failed) {
     return (
@@ -26,7 +30,6 @@ export function ClipPlayer({ clip, label, onViewed }: { clip: Pick<ClipCard, 'mp
     const el = ref.current;
     if (!el) return;
     setStarted(true);
-    onViewed?.();
     // play() trả Promise (trình duyệt cũ thì không): định dạng không hỗ trợ thì báo hỏng, bị chặn hay ngắt giữa chừng thì chỉ giữ thanh điều khiển.
     const p = el.play() as Promise<void> | undefined;
     p?.catch((e: unknown) => {
@@ -46,6 +49,13 @@ export function ClipPlayer({ clip, label, onViewed }: { clip: Pick<ClipCard, 'mp
         aria-label={label}
         className="h-full w-full object-cover"
         onError={() => setFailed(true)}
+        onTimeUpdate={(e) => {
+          if (!viewed.current && e.currentTarget.currentTime >= CLIP_VIEW_SECONDS) {
+            viewed.current = true;
+            onViewed?.();
+          }
+        }}
+        onEnded={onCompleted}
       />
       {!started && (
         <button

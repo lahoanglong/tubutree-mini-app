@@ -3,7 +3,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const mocks = vi.hoisted(() => ({ get: vi.fn(), navigate: vi.fn(), share: vi.fn() }));
+const mocks = vi.hoisted(() => ({ get: vi.fn(), navigate: vi.fn(), share: vi.fn(), track: vi.fn() }));
 vi.mock('zmp-ui', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   Page: ({ children }: { children: ReactNode }) => <div data-testid="page">{children}</div>,
@@ -11,6 +11,7 @@ vi.mock('zmp-ui', async (importOriginal) => ({
   useNavigate: () => mocks.navigate,
 }));
 vi.mock('../services/core-http', () => ({ coreHttp: { get: mocks.get } }));
+vi.mock('../services/content-tracker', () => ({ trackContent: mocks.track }));
 vi.mock('../utils/haptic', () => ({ haptic: vi.fn() }));
 vi.mock('../components/share-sheet', () => ({ useShareWithFallback: () => mocks.share }));
 vi.mock('../components/ui/product-card', () => ({
@@ -159,5 +160,26 @@ describe('Cẩm nang (Mini): đọc bài', () => {
     renderPage();
     expect(await screen.findByRole('button', { name: /thử lại/i })).toBeInTheDocument();
     expect(screen.queryByText('Không tìm thấy bài viết này')).toBeNull();
+  });
+  it('mở bài ghi một lần xem bài (theo slug) để đo hiệu quả và nhớ lần chạm cuối', async () => {
+    route();
+    const { rerender } = renderPage();
+    await screen.findByRole('heading', { level: 1, name: 'Cách rửa rau củ sạch' });
+    expect(mocks.track).toHaveBeenCalledTimes(1);
+    expect(mocks.track).toHaveBeenCalledWith({ kind: 'ARTICLE_VIEW', contentType: 'ARTICLE', contentId: 'rua-rau' });
+    rerender(
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+        <GuideArticlePage />
+      </QueryClientProvider>,
+    );
+    await screen.findByRole('heading', { level: 1, name: 'Cách rửa rau củ sạch' });
+    expect(mocks.track).toHaveBeenCalledTimes(1);
+  });
+
+  it('bài không có (404): không ghi lượt xem', async () => {
+    route(httpError(404));
+    renderPage();
+    await screen.findByText(/không tìm thấy|Không tìm thấy/);
+    expect(mocks.track).not.toHaveBeenCalled();
   });
 });
