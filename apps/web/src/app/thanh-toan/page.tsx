@@ -47,7 +47,7 @@ import { couponNoticeText } from '@tubutree/app-core/coupon-min-order';
 import { useRemovedCoupon } from '@/lib/use-removed-coupon';
 import { checkoutLineProblems, priceChangedActions, type LineFix } from '@tubutree/app-core/commerce/checkout-issues';
 import { giftTrialPlaceField } from '@tubutree/app-core/commerce/gift-trial';
-import { contentSourceField } from '@tubutree/app-core/content/content-touch';
+import { clearContentTouch, contentSourceField } from '@tubutree/app-core/content/content-touch';
 import { checkoutEtaLabel, etaSchedule, placedOrderKinds } from '@tubutree/app-core/shipping-eta';
 import { checkoutPointsOffer, convertedPointsLine, formatCount, idlePointsLabel, lockedPointsLabel, marketplacePointsLine, pointsCapState, zeroTotalNote, type CheckoutPointsOffer } from '@/lib/checkout-points';
 import {
@@ -468,6 +468,7 @@ export default function CheckoutPage() {
     },
     onSuccess: (order) => {
       funnel.ordered();
+      clearContentTouch();
       orderKeys.current.reset();
       unknownAttempt.current = null;
       setUnknownRev(null);

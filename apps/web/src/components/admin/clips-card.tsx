@@ -283,7 +283,7 @@ function ClipEditor({ initial, onClose }: { initial: AdminClip; onClose: () => v
       if (dirty) await updateClip(clip.id, fields());
       return publishClip(clip.id, { warnAck: ack ? report.warn : [], scheduledAt: localToIso(when) });
     },
-    onSuccess: (c) => done(c, isScheduled(c) ? `Đã hẹn giờ đăng ${formatDateTime(c.scheduledAt!)}.` : 'Đã đăng. Hiện trên web và Mini App sau tối đa 5 phút.'),
+    onSuccess: (c) => done(c, isScheduled(c) ? `Đã hẹn giờ đăng ${formatDateTime(c.scheduledAt!)}.` : 'Đã đăng. Hiện trên web và Mini App sau vài phút (tối đa khoảng 10 phút).'),
     onError: (e) => setMsg({ ok: false, text: actionErrorText(e) }),
   });
   const unpublish = useMutation({ mutationFn: () => unpublishClip(clip.id), onSuccess: (c) => done(c, 'Đã gỡ về nháp.'), onError: (e) => setMsg({ ok: false, text: actionErrorText(e) }) });

@@ -37,7 +37,7 @@ import { validateInvoiceFields, type InvoiceField } from '@tubutree/app-core/com
 import { flashLimitNotice, isCartFixableError } from '@tubutree/app-core/commerce/flash-limit';
 import { checkoutLineProblems, isPriceChangedError, priceChangedActions, type LineFix } from '@tubutree/app-core/commerce/checkout-issues';
 import { giftTrialPlaceField, isGiftTrialError } from '@tubutree/app-core/commerce/gift-trial';
-import { contentSourceField } from '@tubutree/app-core/content/content-touch';
+import { clearContentTouch, contentSourceField } from '@tubutree/app-core/content/content-touch';
 import { checkoutPlaceHint, checkoutTotalText, markTransferOrderPlaced, paymentMethodCue, rememberRecentAddress } from '@tubutree/app-core/commerce/checkout-display';
 import { draftAddressId, saveCheckoutDraft, takeCheckoutDraft, type CheckoutDraft } from '@tubutree/app-core/commerce/checkout-draft';
 import { fillCopy } from '@tubutree/app-core/shop-copy';
@@ -499,6 +499,7 @@ export default function CheckoutPage() {
     },
     onSuccess: (o) => {
       funnel.current.done = true;
+      clearContentTouch();
       unknownAttempt.current = null;
       setUnknownRev(null);
       setMaybePlaced(false);

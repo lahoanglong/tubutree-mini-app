@@ -737,6 +737,23 @@ describe('CheckoutService.placeOrder — nguồn nội dung Cẩm nang (contentS
     },
   );
 
+  it('id chứa byte NUL: đơn vẫn đặt được, không mang nguồn, không chạm DB', async () => {
+    const { svc, orderCreate, shortVideo } = withContent();
+    await svc.placeOrder('u1', { addressId: 'addr1', paymentMethod: 'COD', contentSource: touchAt(DAY, 'VIDEO', 'v1\u0000x') } as never);
+    expect(orderCreate).toHaveBeenCalledTimes(1);
+    expect(orderCreate.mock.calls[0][0].data.contentSourceType).toBeNull();
+    expect(shortVideo.findFirst).not.toHaveBeenCalled();
+  });
+
+  it('tra nội dung ném lỗi (DB chập chờn): đơn vẫn đặt được, không mang nguồn', async () => {
+    const { svc, orderCreate, shortVideo } = withContent();
+    shortVideo.findFirst.mockRejectedValueOnce(new Error('db blip'));
+    await svc.placeOrder('u1', { addressId: 'addr1', paymentMethod: 'COD', contentSource: touchAt(DAY) } as never);
+    expect(orderCreate).toHaveBeenCalledTimes(1);
+    expect(orderCreate.mock.calls[0][0].data.contentSourceType).toBeNull();
+    expect(orderCreate.mock.calls[0][0].data.contentSourceId).toBeNull();
+  });
+
   it('không gửi contentSource: không tra nội dung và đơn không mang nguồn', async () => {
     const { svc, orderCreate, shortVideo, article } = withContent();
     await svc.placeOrder('u1', { addressId: 'addr1', paymentMethod: 'COD' } as never);

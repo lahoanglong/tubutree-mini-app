@@ -1,6 +1,8 @@
+SET LOCAL lock_timeout = '5s';
 -- Cẩm nang đợt 2: kho video ngắn, sự kiện chạm nội dung, nguồn nội dung của đơn.
--- Chỉ thêm kiểu/bảng/cột mới; không đụng dữ liệu cũ. Hai cột mới của `orders` là NULL không mặc định (chỉ sửa catalog, không viết lại bảng);
--- chỉ mục `orders_contentSourceType_contentSourceId_idx` dựng không CONCURRENTLY nên chặn ghi `orders` lúc dựng (xem HEAVY_MIGRATIONS).
+-- Chỉ thêm kiểu/bảng/cột mới; không đụng dữ liệu cũ. Hai cột mới của `orders` là NULL không mặc định (chỉ sửa catalog, không viết lại bảng) nhưng
+-- vẫn cần khoá ACCESS EXCLUSIVE trên `orders` trong tích tắc: lock_timeout 5 giây để migration hỏng sớm (chạy lại được) thay vì xếp hàng làm treo checkout.
+-- Chỉ mục trên hai cột đó dựng ở migration kế (20261201020100_tubu_w76_02_orders_content_source_index, CONCURRENTLY) nên không chặn ghi `orders`.
 
 -- CreateEnum
 CREATE TYPE "ShortVideoStatus" AS ENUM ('DRAFT', 'IN_REVIEW', 'PUBLISHED', 'ARCHIVED');
@@ -72,9 +74,6 @@ CREATE INDEX "content_events_contentType_contentId_createdAt_idx" ON "content_ev
 
 -- CreateIndex
 CREATE INDEX "content_events_createdAt_idx" ON "content_events"("createdAt");
-
--- CreateIndex
-CREATE INDEX "orders_contentSourceType_contentSourceId_idx" ON "orders"("contentSourceType", "contentSourceId");
 
 -- AddForeignKey
 ALTER TABLE "short_videos" ADD CONSTRAINT "short_videos_topicId_fkey" FOREIGN KEY ("topicId") REFERENCES "article_topics"("id") ON DELETE SET NULL ON UPDATE CASCADE;

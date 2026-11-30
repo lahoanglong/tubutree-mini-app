@@ -40,12 +40,12 @@ describe('clipFileProblem', () => {
 });
 
 describe('uploadClip', () => {
-  it('xin chữ ký đúng cỡ, tải video rồi ảnh bìa, cuối cùng mới tạo bản ghi', async () => {
+  it('xin chữ ký đúng cỡ, tải ảnh bìa rồi video (chữ ký chỉ sống 5 phút, video lớn tải lâu), cuối cùng mới tạo bản ghi', async () => {
     const d = deps();
     const f = file({ size: 5000 });
     await uploadClip(f, d);
     expect(d.presign).toHaveBeenCalledWith(5000, 3);
-    expect(d.order).toEqual(['put https://r2.test/v', 'put https://r2.test/p', 'create']);
+    expect(d.order).toEqual(['put https://r2.test/p', 'put https://r2.test/v', 'create']);
     expect(d.create).toHaveBeenCalledWith({ key: 'clips/2026/12/a.mp4', posterKey: 'clips/2026/12/a.jpg', durationSec: 30, width: 720, height: 1280, bytes: 5000 });
   });
 

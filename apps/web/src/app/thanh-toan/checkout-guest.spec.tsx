@@ -261,6 +261,7 @@ describe('/thanh-toan chưa đăng nhập, cờ bật', () => {
     await flush(6);
     const [body] = m.place.mock.calls[0]! as [Record<string, unknown>];
     expect(body.contentSource).toEqual({ type: 'VIDEO', id: 'v1', at });
+    expect(localStorage.getItem('tubu.contentTouch')).toBeNull();
   });
 
   it('khách vãng lai chạm Cẩm nang quá 7 ngày: đơn không gửi contentSource', async () => {

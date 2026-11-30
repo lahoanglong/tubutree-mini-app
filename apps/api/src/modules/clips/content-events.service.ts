@@ -1,6 +1,8 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
-import { resolveContentId } from './content-source';
+import { REVENUE_ORDER_SQL } from '../admin/admin-revenue';
+import { CONTENT_ID_RE, resolveContent } from './content-source';
 import type { ContentEventDto } from './dto/content-event.dto';
 
 const VN_UTC_OFFSET_MS = 7 * 3600_000;
@@ -8,6 +10,7 @@ const DAY_MS = 24 * 3600_000;
 const DEFAULT_DAYS = 30;
 const MAX_DAYS = 366;
 const STATS_MAX_ROWS = 200;
+const PRODUCT_KINDS: ReadonlySet<string> = new Set(['PRODUCT_TAP', 'ADD_TO_CART']);
 
 export interface ContentStatRow {
   contentType: 'ARTICLE' | 'VIDEO';
@@ -58,27 +61,43 @@ export class ContentEventsService {
 
   /**
    * Ghi một sự kiện. Nội dung không có hoặc chưa/không còn đăng thì bỏ qua êm (không lỗi, không hàng rác): người gửi ẩn danh không dò được mã nào có thật.
+   * Bấm sản phẩm / thêm giỏ chỉ ghi khi sản phẩm đó thật sự gắn trên video hoặc bài; mã sản phẩm lạ cũng bỏ qua êm.
    */
   async record(dto: ContentEventDto, userId: string | null, now = new Date()): Promise<void> {
-    const contentId = await resolveContentId(this.prisma, dto.contentType, dto.contentId, now);
-    if (!contentId) return;
+    if (!CONTENT_ID_RE.test(dto.contentId)) return;
+    const content = await resolveContent(this.prisma, dto.contentType, dto.contentId, now);
+    if (!content) return;
+    if (PRODUCT_KINDS.has(dto.kind) && (!dto.productId || !content.productIds.includes(dto.productId))) return;
     await this.prisma.contentEvent.create({
-      data: { kind: dto.kind, contentType: dto.contentType, contentId, productId: dto.productId ?? null, userId, sessionId: dto.sessionId, platform: dto.platform },
+      data: { kind: dto.kind, contentType: dto.contentType, contentId: content.id, productId: dto.productId ?? null, userId, sessionId: dto.sessionId, platform: dto.platform },
     });
   }
 
-  /** Doanh thu và số đơn lấy từ dấu nguồn đã đóng lúc đặt (`Order.contentSource*`), đơn huỷ không tính; không suy ngược bằng cách nối sự kiện với đơn. */
+  /**
+   * Đơn và doanh thu lấy từ dấu nguồn đã đóng lúc đặt (`Order.contentSource*`), không suy ngược bằng cách nối sự kiện với đơn. Cùng luật "Doanh thu"
+   * của báo cáo admin (REVENUE_ORDER_SQL: đã thu tiền, không huỷ/trả/hoàn, không phải đơn thử), trừ phần hoàn của lần trả hàng một phần. Một lần thanh toán
+   * tách nhiều đơn giao (cùng `checkoutGroup`) là một đơn.
+   */
   async stats(fromDay: string | undefined, toDay: string | undefined, now = new Date()): Promise<ContentStats> {
     const { start, end, from, to } = statsRange(fromDay, toDay, now);
     const createdAt = { gte: start, lt: end };
     const [events, orders] = await Promise.all([
       this.prisma.contentEvent.groupBy({ by: ['contentType', 'contentId', 'kind'], where: { createdAt }, _count: { _all: true } }),
-      this.prisma.order.groupBy({
-        by: ['contentSourceType', 'contentSourceId'],
-        where: { createdAt, status: { not: 'CANCELLED' }, contentSourceType: { not: null }, contentSourceId: { not: null } },
-        _count: { _all: true },
-        _sum: { total: true },
-      }),
+      this.prisma.$queryRaw<{ type: 'ARTICLE' | 'VIDEO'; id: string; orders: number; revenue: bigint }[]>(Prisma.sql`
+        SELECT o."contentSourceType"::text AS type,
+               o."contentSourceId" AS id,
+               COUNT(DISTINCT COALESCE(o."checkoutGroup", o.code))::int AS orders,
+               COALESCE(SUM(o.total - COALESCE(pr.refund, 0)), 0)::bigint AS revenue
+        FROM orders o
+        LEFT JOIN LATERAL (
+          SELECT SUM(r."refundAmount" + r."shippingRefund") AS refund
+          FROM return_requests r
+          WHERE r."orderId" = o.id AND r.status = 'APPROVED'
+        ) pr ON true
+        WHERE o."createdAt" >= ${start} AND o."createdAt" < ${end}
+          AND o."contentSourceType" IS NOT NULL AND o."contentSourceId" IS NOT NULL
+          AND ${REVENUE_ORDER_SQL}
+        GROUP BY 1, 2`),
     ]);
 
     const rows = new Map<string, ContentStatRow>();
@@ -97,18 +116,19 @@ export class ContentEventsService {
       else r.addToCarts += n;
     }
     for (const o of orders) {
-      if (!o.contentSourceType || !o.contentSourceId) continue;
-      const r = rowOf(o.contentSourceType, o.contentSourceId);
-      r.orders += o._count._all;
-      r.revenue += o._sum.total ?? 0;
+      const r = rowOf(o.type, o.id);
+      r.orders += o.orders;
+      r.revenue += Number(o.revenue);
     }
 
-    const items = [...rows.values()].sort((a, b) => b.revenue - a.revenue || b.views - a.views || a.contentId.localeCompare(b.contentId)).slice(0, STATS_MAX_ROWS);
-    await this.fillTitles(items);
-    const totals = items.reduce(
+    const all = [...rows.values()];
+    // Tổng tính trên mọi dòng, không chỉ phần hiện ra: cắt danh sách không được làm tổng hụt.
+    const totals = all.reduce(
       (t, r) => ({ views: t.views + r.views, completes: t.completes + r.completes, productTaps: t.productTaps + r.productTaps, addToCarts: t.addToCarts + r.addToCarts, orders: t.orders + r.orders, revenue: t.revenue + r.revenue }),
       { views: 0, completes: 0, productTaps: 0, addToCarts: 0, orders: 0, revenue: 0 },
     );
+    const items = all.sort((a, b) => b.revenue - a.revenue || b.views - a.views || a.contentId.localeCompare(b.contentId)).slice(0, STATS_MAX_ROWS);
+    await this.fillTitles(items);
     return { from, to, items, totals };
   }
 

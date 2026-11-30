@@ -28,7 +28,7 @@ export function clipFileProblem(file: Pick<File, 'name' | 'type' | 'size'>): str
 }
 
 /**
- * Tải một video lên: đọc độ dài, kích thước và cắt ảnh bìa ở máy, xin chữ ký, PUT thẳng lên kho (video rồi ảnh bìa), rồi tạo bản nháp.
+ * Tải một video lên: đọc độ dài, kích thước và cắt ảnh bìa ở máy, xin chữ ký, PUT thẳng lên kho (ảnh bìa rồi video), rồi tạo bản nháp.
  * Bước nào lỗi thì dừng ở đó và ném lỗi; không có gì bị xoá (tệp đã lên kho mà chưa tạo bản ghi chỉ là tệp mồ côi, tên khoá không đụng ai).
  */
 export async function uploadClip(file: File, deps: UploadDeps): Promise<AdminClip> {
@@ -37,8 +37,9 @@ export async function uploadClip(file: File, deps: UploadDeps): Promise<AdminCli
   const probed = await deps.probe(file);
   if (probed.durationSec > CLIP_MAX_SECONDS) throw new Error(`Video dài hơn ${CLIP_MAX_SECONDS} giây.`);
   const signed = await deps.presign(file.size, probed.poster.size);
-  await deps.put(signed.upload, file);
+  // Chữ ký chỉ sống vài phút và R2 kiểm hạn lúc bắt đầu PUT: ảnh bìa (nhỏ) đi trước để video lớn tải chậm không làm ảnh bìa hết hạn chữ ký.
   await deps.put(signed.posterUpload, probed.poster);
+  await deps.put(signed.upload, file);
   return deps.create({ key: signed.key, posterKey: signed.posterKey, durationSec: probed.durationSec, width: probed.width, height: probed.height, bytes: file.size });
 }
 

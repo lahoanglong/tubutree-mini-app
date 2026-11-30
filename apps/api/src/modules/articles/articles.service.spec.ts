@@ -661,7 +661,7 @@ describe('ArticlesService.claimsCheck', () => {
 describe('luật nhập liệu', () => {
   it('slug: chữ thường không dấu, số, gạch nối; chặn slug trùng đường dẫn API', () => {
     expect(assertArticleSlug('qua-tet-2027')).toBe('qua-tet-2027');
-    for (const bad of ['Qua-Tet', 'quà-tết', 'a--b', '-a', 'a b', 'public-slugs', 'topics', 'for-product']) expect(() => assertArticleSlug(bad)).toThrow(BadRequestException);
+    for (const bad of ['Qua-Tet', 'quà-tết', 'a--b', '-a', 'a b', 'public-slugs', 'topics', 'for-product', 'video', 'chu-de']) expect(() => assertArticleSlug(bad)).toThrow(BadRequestException);
   });
 
   it('ảnh đại diện: chỉ http(s), rỗng là bỏ ảnh', () => {

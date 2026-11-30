@@ -41,7 +41,8 @@ export function buildCsp({ apiBaseUrl, sentryConnect = '', dev = false, frameAnc
     "media-src 'self' blob: https://res.cloudinary.com https:",
     // Video YouTube của trang chi tiết (PdpYoutubeSlide): chỉ khung nhúng không cookie, chỉ dựng sau khi khách bấm phát.
     "frame-src 'self' https://www.youtube-nocookie.com",
-    `connect-src 'self'${apiOrigin && apiOrigin !== 'null' ? ` ${apiOrigin}` : ''} https://api.cloudinary.com${sentryConnect ? ` ${sentryConnect}` : ''}`,
+    // R2: admin PUT video và ảnh bìa thẳng lên URL ký trước của kho video (https://<mã tài khoản>.r2.cloudflarestorage.com); web không biết mã tài khoản nên mở theo tên miền con.
+    `connect-src 'self'${apiOrigin && apiOrigin !== 'null' ? ` ${apiOrigin}` : ''} https://api.cloudinary.com https://*.r2.cloudflarestorage.com${sentryConnect ? ` ${sentryConnect}` : ''}`,
     ...(reportUrl ? [`report-uri ${reportUrl}`, `report-to ${CSP_REPORT_GROUP}`] : []),
   ];
   return {

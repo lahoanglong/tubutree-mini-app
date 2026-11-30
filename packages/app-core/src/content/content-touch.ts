@@ -18,6 +18,7 @@ export interface ContentTouch extends ContentTarget {
 export interface TouchStorage {
   get(key: string): string | null;
   set(key: string, value: string): void;
+  remove(key: string): void;
 }
 
 export const CONTENT_TOUCH_KEY = 'tubu.contentTouch';
@@ -29,7 +30,7 @@ const ID_MAX = 64;
 export function localTouchStorage(): TouchStorage | null {
   try {
     const ls = typeof localStorage === 'undefined' ? null : localStorage;
-    return ls ? { get: (k) => ls.getItem(k), set: (k, v) => ls.setItem(k, v) } : null;
+    return ls ? { get: (k) => ls.getItem(k), set: (k, v) => ls.setItem(k, v), remove: (k) => ls.removeItem(k) } : null;
   } catch {
     return null;
   }
@@ -40,6 +41,19 @@ export function recordContentTouch(storage: TouchStorage | null, target: Content
   if (!storage || !target.id || target.id.length > ID_MAX) return;
   try {
     storage.set(CONTENT_TOUCH_KEY, JSON.stringify({ type: target.type, id: target.id, at: now.toISOString() } satisfies ContentTouch));
+  } catch {
+    /* bỏ qua */
+  }
+}
+
+/**
+ * Xoá lần chạm sau khi đặt đơn thành công: một lần chạm chỉ được ghi công cho MỘT đơn, nếu không mọi đơn trong 7 ngày kế đều mang cùng nguồn
+ * dù khách không xem thêm gì. Không ném (bộ nhớ bị chặn thì bỏ qua).
+ */
+export function clearContentTouch(storage: TouchStorage | null = localTouchStorage()): void {
+  if (!storage) return;
+  try {
+    storage.remove(CONTENT_TOUCH_KEY);
   } catch {
     /* bỏ qua */
   }
