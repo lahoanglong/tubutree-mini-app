@@ -138,6 +138,7 @@ Luật đã dùng:
 | Combo 3 chai vệ sinh nhà tắm 500ml | 209.000 | 189.000 | 3 chai lẻ giá mới là 198.000 |
 | Combo 3 chai rửa tay Gel 300ml | 199.000 | 189.000 | 3 chai lẻ giá mới là 198.000 |
 
+- Kiểm trên web sau lần đồng bộ 23:00: cả 17 món khớp giá mới trên API (giá sản phẩm và giá mẫu mã).
 - Giá trên sàn không đổi. Pancake có nối với Shopee, Lazada, TikTok, Tiki và web cũ WooCommerce, nhưng giá trên các kênh này vốn đã khác giá Pancake. Kiểm sau khi sửa: giặt đồ lót trên Shopee vẫn 134.000.
 - Combo web giảm theo % (tệp 07 mục 3) tự tính theo giá mới. Ví dụ "Bếp sạch đón Tết" giờ rẻ hơn vì ngâm 3,8L đã hạ.
 - Giá Shopee là giá sau mã giảm. Bán trên web cùng mức này vẫn thu về nhiều hơn bán trên Shopee, vì web không mất phí sàn.
