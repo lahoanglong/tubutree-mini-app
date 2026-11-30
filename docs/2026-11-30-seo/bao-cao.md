@@ -96,3 +96,5 @@ Trang đích nên có:
 - `wave-preflight`: 0 lỗi.
 - Reviewer soát 1 lượt, đã sửa: chỉ hứa "chính hãng"/"giao nhanh" cho hàng Tubu Tree tự bán; câu nối không bị cắt giữa chừng; không cắt nhầm "mua tại Tubu Tree" giữa câu; bỏ dấu ":"/"—" trước khi chấm câu; so tên thương hiệu theo nguyên từ; nhận cả "chính hãng" không dấu; tiêu đề danh mục dài không quá 65 ký tự; câu giới thiệu thương hiệu không lặp "Tubu Tree".
 - Chưa kiểm trên trình duyệt bản chạy thật của nhánh: thay đổi chỉ nằm ở thẻ meta, đã kiểm bằng test.
+
+Kế hoạch SEO các tháng tới, kèm việc đã làm trên blog ngày 30/11: [chien-luoc.md](chien-luoc.md).
