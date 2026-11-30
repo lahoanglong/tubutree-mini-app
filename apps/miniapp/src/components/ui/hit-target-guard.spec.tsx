@@ -51,6 +51,7 @@ import { SoundToggle } from '../game/mini/mini-arcade-ui';
 import { GuideCard } from '../guides/guide-card';
 import { GuideFaq } from '../guides/guide-faq';
 import { GuideTopicTile } from '../guides/guide-topic-tile';
+import { ClipSlide } from '../clips/clip-slide';
 import { RelatedGuides } from '../guides/related-guides';
 import { WeeklyEcoMissions } from '../game/weekly-eco-missions';
 
@@ -110,8 +111,8 @@ const CSS_HIT_CLASSES = (() => {
   // Cùng luật cho bảng kiểu Noel Xanh (tubu-w57-01): nút của thẻ cây thông khai vùng chạm trong design-tokens/src/seasonal-christmas.css.
   // `weekly-eco.css` (w60-01): ô nhiệm vụ tuần của Vườn Xanh tự khai min-height 56px, width 100%.
   // `ecosystem-hub.css` (hàng Đổi rác lấy quà) và `pdp-video.css` (nút "Video" trên ảnh sản phẩm) w68-03.
-  // `guides.css` (w76-01): dòng bài, ô chủ đề, câu hỏi thường gặp của Cẩm nang.
-  const css = ['../../css/declutter.css', '../../css/weekly-eco.css', '../../css/ecosystem-hub.css', '../../css/pdp-video.css', '../../css/guides.css', '../game/mini/mini-arcade.css', '../game/mini/mini-game.css', '../../../../../packages/design-tokens/src/seasonal-christmas.css']
+  // `guides.css` (w76-01): dòng bài, ô chủ đề, câu hỏi thường gặp của Cẩm nang. `clips.css` (w76-02): nút phát/dừng, loa, chia sẻ, chú thích của màn lướt video.
+  const css = ['../../css/declutter.css', '../../css/weekly-eco.css', '../../css/ecosystem-hub.css', '../../css/pdp-video.css', '../../css/guides.css', '../../css/clips.css', '../game/mini/mini-arcade.css', '../game/mini/mini-game.css', '../../../../../packages/design-tokens/src/seasonal-christmas.css']
     .map((f) => readFileSync(resolve(__dirname, f), 'utf-8'))
     .join('\n')
     .replace(/\/\*[\s\S]*?\*\//g, '');
@@ -318,6 +319,21 @@ describe('vùng chạm DS v2 >= 44x44', () => {
       <GuideCard article={{ slug: 'a', title: 'A', description: 'B', coverImage: null, coverAlt: null, publishedAt: '2026-11-30T03:00:00.000Z', updatedAt: '2026-11-30T03:00:00.000Z' }} onOpen={() => {}} />
     )],
     ['GuideTopicTile (ô chủ đề Cẩm nang)', () => <GuideTopicTile topic={{ name: 'Mẹ & bé', articleCount: 3 }} onOpen={() => {}} />],
+    ['ClipSlide (phát/dừng, loa, chia sẻ, chú thích của màn lướt video)', () => (
+      <SnackbarProvider>
+        <ClipSlide
+          clip={{ id: 'c', mp4Url: 'https://video.test/c.mp4', posterUrl: 'https://video.test/c.jpg', durationSec: 20, title: 'A', caption: 'B', indexable: false, publishedAt: '2026-12-01T00:00:00Z', products: [] }}
+          index={0}
+          active={false}
+          mounted
+          preload="metadata"
+          muted
+          expanded={false}
+          onToggleExpand={() => {}}
+          onToggleMute={() => {}}
+        />
+      </SnackbarProvider>
+    )],
     ['GuideFaq (câu hỏi thường gặp)', () => <GuideFaq items={[{ q: 'Hỏi?', a: 'Đáp.' }]} />],
     ['RelatedGuides (dòng Cẩm nang liên quan ở trang sản phẩm)', () => {
       const qc = new QueryClient();

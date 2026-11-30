@@ -11,6 +11,7 @@ export const MINI_DYNAMIC_ROUTES = [
   '/bank-payment/:code',
   '/brand/:slug',
   '/campaign/:slug',
+  '/clips/:id',
   '/feed/events',
   '/feed/leaderboard',
   '/feed/:id',

@@ -17,6 +17,8 @@
       { "miniapp": "/guides", "web": "/cam-nang", "private": false },
       { "miniapp": "/guides/topic/:slug", "web": "/cam-nang/chu-de/:slug", "private": false, "pending": true },
       { "miniapp": "/guides/:slug", "web": "/cam-nang/:slug", "private": false },
+      { "miniapp": "/clips", "web": "/cam-nang/video", "private": false, "pending": true },
+      { "miniapp": "/clips/:id", "web": "/cam-nang/video/:id", "private": false, "pending": true },
       { "miniapp": "/brand-story", "web": "/cau-chuyen", "private": false }
     ]},
     { "lane": "order", "items": [
