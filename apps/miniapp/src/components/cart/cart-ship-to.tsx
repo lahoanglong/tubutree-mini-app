@@ -32,6 +32,8 @@ export function CartShipTo({ view, href }: { view: CartShipToView; href: string 
     >
       <MapPin size={16} aria-hidden="true" className="tubu-ship-to-icon" />
       <span className="tubu-ship-to-text">{view.text}</span>
+      {/* Khoảng trắng trước "Đổi" để chữ nhìn thấy là "… Hà Nội Đổi", khớp aria-label (axe label-content-name-mismatch); flex bỏ qua nó khi dàn. */}
+      {view.state === 'known' && ' '}
       <span className="tubu-ship-to-change">
         {view.state === 'known' && fillCopy('checkout.addressChange')}
         <ChevronRight size={16} aria-hidden="true" />
