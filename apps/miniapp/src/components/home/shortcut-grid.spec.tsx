@@ -52,7 +52,7 @@ describe('ShortcutGrid Mini App: hàng "Đổi rác lấy quà" + MỘT hàng 4 
     const { container } = render(<ShortcutGrid />);
     expect(screen.getByTestId('shortcut-grid')).toBeInTheDocument();
     expect(recycleRow()).toHaveAttribute('data-pillar', 'recycle');
-    expect(recycleRow()).toHaveTextContent('Đổi rác lấy quà');
+    expect(recycleRow().textContent).toMatch(/^Đổi rác lấy quà \S/);
     expect(cellIds(container)).toEqual(['retail', 'garden', 'groupBuy', 'more']);
     expect(container.querySelectorAll('[data-tier], .tubu-bento-card--hero, .tubu-chip, .tubu-quick-pill')).toHaveLength(0);
     expect(cells(container).map((b) => b.querySelector('[data-shortcut-label]')?.textContent)).toEqual(['Giờ vàng', 'Vườn Xanh', 'Mua chung', 'Thêm']);

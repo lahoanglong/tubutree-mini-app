@@ -42,7 +42,9 @@ Ngày 30/11/2026. Nhánh `claude/tubu-w68-03-giao-dien-37c3e0`, đã push. Chưa
   - Mini App: 10 374 test;
   - web: 18 070 test;
   - API: catalog, Pancake, MSS, 3 647 test.
-- Test e2e Mini App (trình duyệt thật, API giả) cho trang chủ, lối tắt, Story, quà tặng: 96/96 xanh. Test e2e web đã sửa theo bố cục mới nhưng chưa chạy (cần dựng máy chủ và DB tạm).
+- Test e2e Mini App (trình duyệt thật, API giả) cho trang chủ, lối tắt, Story, quà tặng: 96/96 xanh.
+- Test e2e web (`apps/e2e/scripts/web-gate.sh`, máy chủ và DB tạm) cho 10 bộ test trang chủ, nhãn hàng, quà tặng, Noel, Story, axe: 281 xanh, 0 lỗi.
+  - Lần đầu axe bắt lỗi ở hàng "Đổi rác lấy quà": hai dòng chữ dính nhau nên trình đọc màn hình đọc "quàMiễn". Đã thêm khoảng trắng giữa hai dòng (web và Mini), chạy lại xanh.
 - Kiểm kiểu dữ liệu (tsc) sạch ở 5 gói.
 - Cỡ gói Mini App vẫn dưới trần: tệp đầu 269 090 B (trần 319 488 B), cả gói 2 310 657 B (trần 2 406 400 B). Thẻ Noel vẫn tải lười (10 039 B).
 - Đạt các bước kiểm giao diện: chỉ dùng token màu, Mini và web cùng thành phần, nút đủ vùng chạm 44px.
@@ -94,4 +96,4 @@ Thư mục `anh/`, khổ 375px:
 - `sau-trang-chu-mini.png`: Mini App nhánh này, dữ liệu giả của bộ test. Không có kệ Bán chạy và thẻ Noel vì dữ liệu giả không có. Thấy: danh mục lên đầu, không còn chip thương hiệu, hàng "Đổi rác lấy quà" và hàng 4 ô.
 - `sau-san-pham-mini.png`: trang sản phẩm Mini có video, nút "▶ Video" trên ảnh đầu.
 
-Chưa chụp web nhánh này: bộ test web cần dựng cả máy chủ và DB tạm. Web điện thoại dùng cùng bố cục với Mini.
+Chưa chụp ảnh web nhánh này. Web điện thoại dùng cùng bố cục với Mini, và bộ test e2e web đã xanh.
