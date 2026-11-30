@@ -274,7 +274,7 @@ test('token hết hạn (Zalo trả err -2001 "Permission denied"): trả 1, lý
   assert.equal(`${r.stdout}${r.stderr}`.includes(ENV_TOKEN), false);
 });
 
-test('HTTP 401 cũng là token hết hạn; lỗi khác của zmp-api (err âm) là cần đăng nhập lại đúng tài khoản', async (t) => {
+test('HTTP 401 cũng là token hết hạn; mã lỗi âm khác -2001 là "chưa biết", không bảo đăng nhập lại', async (t) => {
   const fx = fixture();
   let mode = 401;
   const srv = await fakeServer(() => (mode === 401 ? { status: 401, body: { error: 'unauthorized' } } : { body: { err: -1400, msg: 'App not found' } }));
@@ -287,7 +287,7 @@ test('HTTP 401 cũng là token hết hạn; lỗi khác của zmp-api (err âm) 
   assert.match(r.stdout, /HTTP 401/);
   mode = 200;
   r = await sessionCheck(fx, srv.base);
-  assert.match(r.stdout, /RC=1/);
+  assert.match(r.stdout, /RC=2/);
   assert.match(r.stdout, /-1400 App not found/);
 });
 
@@ -355,6 +355,17 @@ test('--testing với token hết hạn: thoát 3 trước mọi bước build, 
   assert.equal(`${r.stdout}${r.stderr}`.includes(ENV_TOKEN), false);
 });
 
+test('lệnh chạy lại in ra thoát nháy kép, $, ` và \\ trong mô tả: chép dán vào bash ra đúng mô tả', () => {
+  const desc = 'fix "giỏ" $5 `x` a\\b';
+  const cmd = 'set -u; s="$1"; d="$2"; set --; PUBLISH_ZMP_LIB_ONLY=1 source "$s"; MESSAGE="$d"; ZMP_REASON=x; print_zmp_help "T" 2>&1';
+  const r = spawnSync('bash', ['-c', cmd, 'test', SCRIPT, desc], { encoding: 'utf8' });
+  const line = r.stdout.split('\n').find((l) => l.includes('--testing'));
+  assert.ok(line, r.stdout);
+  const quoted = line.slice(line.indexOf('--testing ') + '--testing '.length);
+  const back = spawnSync('bash', ['-c', `printf '%s' ${quoted}`], { encoding: 'utf8' });
+  assert.equal(back.stdout, desc);
+});
+
 test('--testing khi zmp-api không gọi được: thoát 1 trước build, không bảo đăng nhập lại', async (t) => {
   const { home } = fakeNodeHome();
   const health = await fakeServer(() => ({ body: {} }));
@@ -380,4 +391,18 @@ test('--testing khi zmp-api không gọi được: thoát 1 trước build, khô
   assert.doesNotMatch(r.stdout, /\[1\/\d\]/);
   assert.match(r.stderr, /chưa kiểm được phiên zmp: không gọi được/);
   assert.doesNotMatch(r.stderr, /zmp login/);
+});
+
+test('chế độ chỉ kiểm (không --testing) mà zmp-api không gọi được: báo chưa xác nhận, thoát 3 chứ không 1', async (t) => {
+  const fx = fixture();
+  const dead = await fakeServer(() => ({ body: {} }));
+  const deadBase = dead.base;
+  await dead.close();
+  t.after(() => rmSync(fx.root, { recursive: true, force: true }));
+  const cmd = 'set -u; s="$1" m="$2" z="$3"; set --; PUBLISH_ZMP_LIB_ONLY=1 source "$s"; ZMP_ENV_FILE="$m/.env"; zmp_status() { ZMP_CMD=("$z"); return 0; }; require_zmp_session "Bản build đã kiểm xong nhưng"; echo after';
+  const r = await run(['-c', cmd, 'test', SCRIPT, fx.mini, fx.fake], cleanEnv({ ZMP_API_DOMAIN: deadBase }));
+  assert.equal(r.status, 3, `${r.stdout}\n${r.stderr}`);
+  assert.match(r.stderr, /CHƯA xác nhận được phiên zmp: không gọi được/);
+  assert.doesNotMatch(r.stderr, /zmp login/);
+  assert.doesNotMatch(r.stdout, /after/);
 });

@@ -90,12 +90,14 @@ export interface SfxAudio {
 export interface SfxStorage {
   getItem(key: string): string | null;
   setItem(key: string, value: string): void;
+  removeItem?(key: string): void;
 }
 
 export const SFX_MUTED_KEY = 'tubu.sfx.muted';
 /**
- * Khoá cũ của nút âm thanh riêng trên bàn chơi game thao tác (trước tubu-w70-01): `'off'` là tắt, `'on'` là bật. Chỉ đọc khi máy chưa có
- * `SFX_MUTED_KEY`, để khách đã tắt tiếng bàn chơi không bị bật lại sau khi gộp hai công tắc; lần bấm đầu tiên ghi `SFX_MUTED_KEY` và khoá cũ hết tác dụng.
+ * Khoá cũ của nút âm thanh riêng trên bàn chơi game thao tác (trước tubu-w70-01): `'off'` là tắt, `'on'` là bật. Gộp MỘT lần ở lần đọc đầu: khách
+ * đã tắt ở bất kỳ nút nào thì vẫn im (`'off'` thắng cả `SFX_MUTED_KEY` = `'0'`); `'on'` chỉ điền khi máy chưa chọn ở Vườn. Gộp xong thì ghi
+ * `SFX_MUTED_KEY` và xoá khoá cũ, để lần bật lại sau đó của khách không bị khoá cũ đè.
  */
 export const LEGACY_ARCADE_SOUND_KEY = 'tubu.game.sound';
 
@@ -130,15 +132,25 @@ export function createSfx(deps: { audio: () => SfxAudio | null; storage: () => S
   const isMuted = () => {
     if (muted === null) {
       let saved: string | null = null;
+      let store: SfxStorage | null = null;
+      let legacy: string | null = null;
       try {
-        const store = deps.storage();
+        store = deps.storage();
         saved = store?.getItem(SFX_MUTED_KEY) ?? null;
-        if (saved === null) {
-          const legacy = store?.getItem(LEGACY_ARCADE_SOUND_KEY) ?? null;
-          saved = legacy === 'off' ? '1' : legacy === 'on' ? '0' : null;
-        }
+        legacy = store?.getItem(LEGACY_ARCADE_SOUND_KEY) ?? null;
       } catch {
         saved = null;
+        legacy = null;
+      }
+      if (store && (legacy === 'off' || legacy === 'on')) {
+        saved = legacy === 'off' ? '1' : (saved ?? '0');
+        try {
+          store.setItem(SFX_MUTED_KEY, saved);
+          if (store.removeItem) store.removeItem(LEGACY_ARCADE_SOUND_KEY);
+          else store.setItem(LEGACY_ARCADE_SOUND_KEY, '');
+        } catch {
+          /* không ghi được: lần mở sau gộp lại, cùng kết quả */
+        }
       }
       muted = saved === '1' || (saved !== '0' && prefersQuiet());
     }

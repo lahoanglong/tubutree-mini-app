@@ -13,7 +13,7 @@
 #   3. (chỉ với --testing) có zmp CLI, có ZMP_TOKEN + APP_ID (môi trường, hoặc dòng ZMP_TOKEN=/APP_ID= ở apps/miniapp/.env nơi `zmp login` ghi), và token
 #      CÒN SỐNG: hỏi máy chủ Zalo `GET <ZMP_API_DOMAIN>app/get-info?appId=<APP_ID>` kèm `Authorization: Bearer <token>`, đúng lời gọi zmp-cli 4.0.7 làm
 #      trước khi tải bản lên (chỉ đọc). Token hết hạn hay bị thu hồi (Zalo trả err -2001 "Permission denied" hoặc HTTP 401/403): in lệnh `zmp login`
-#      đầy đủ rồi thoát 3, TRƯỚC khi build, thay vì build vài phút rồi mới vỡ ở bước deploy. Không gọi được zmp-api (mạng): thoát 1.
+#      đầy đủ rồi thoát 3, TRƯỚC khi build, thay vì build vài phút rồi mới vỡ ở bước deploy. Chưa biết (mạng, mã lỗi khác): thoát 1.
 #   4. pnpm --filter @tubutree/shared-types build; typecheck; test; VITE_API_BASE_URL=https://api.tubutree.com/api ... build; bundle-budget.cjs ở chế độ strict
 #      (vượt ngưỡng cảnh báo của dự án thì dừng; đặt MINIAPP_ENTRY_WARN_KB / MINIAPP_TOTAL_WARN_KB nếu chủ chấp nhận bản lớn hơn). apps/miniapp/www nằm trong .gitignore, không commit.
 #      Không có --testing: sau build vẫn kiểm zmp + phiên như bước 3; thiếu zmp, chưa đăng nhập hay token hết hạn thì in hướng dẫn rồi thoát 3 (bản build đã kiểm xong).
@@ -24,7 +24,8 @@
 #      truyền qua biến môi trường của tiến trình zmp (không qua tham số dòng lệnh, không ghi ra đĩa).
 # Giá trị ZMP_TOKEN KHÔNG BAO GIỜ được in và không nằm trong tham số dòng lệnh của tiến trình nào (curl đọc dòng Authorization từ stdin).
 # zmp-cli 4.0.7 chỉ đọc ZMP_TOKEN/APP_ID từ môi trường hoặc .env ở thư mục nó chạy; nó không dùng ~/.zmp, nên ~/.zmp không được tính là "đã đăng nhập".
-# Mã thoát: 0 mọi thứ xong (kiểm xong; hoặc đã đẩy lên test nếu có --testing), 1 một bước kiểm lỗi, 2 sai tham số, 3 thiếu zmp CLI hoặc chưa đăng nhập.
+# Mã thoát: 0 mọi thứ xong (kiểm xong; hoặc đã đẩy lên test nếu có --testing), 1 một bước kiểm lỗi (kể cả không kiểm được token với --testing),
+# 2 sai tham số, 3 thiếu zmp CLI, chưa đăng nhập, token hết hạn, hoặc (chỉ khi không có --testing) chưa kiểm được token vì mạng.
 #
 # Biến môi trường, chủ yếu để diễn tập/kiểm thử: API_HEALTH_URL (https://api.tubutree.com/api/health), CURL_TIMEOUT (15),
 # NODE22_BIN (~/.local/node/node-v22.23.3-darwin-arm64/bin), ZMP_API_DOMAIN (https://zmp-api.developers.zalo.me/).
@@ -109,7 +110,8 @@ zmp_status() { # trả 0 khi đủ CLI và phiên đăng nhập
 
 # Token còn sống không: GET <ZMP_API_DOMAIN>app/get-info?appId=<APP_ID> với `Authorization: Bearer <token>` (cùng lời gọi zmp-cli 4.0.7 làm trước khi tải
 # bản lên; chỉ đọc). Dòng Authorization đi qua stdin của curl (`-H @-`, printf là lệnh dựng sẵn của bash) nên token không hiện trong `ps`.
-# Trả 0: hợp lệ. 1: token thiếu, hết hạn, bị thu hồi hoặc không có quyền với APP_ID (cần `zmp login` lại). 2: không hỏi được (mạng, zmp-api lỗi).
+# Trả 0: hợp lệ. 1: thiếu token/APP_ID, hoặc token hết hạn/bị thu hồi (err -2001, HTTP 401/403): cần `zmp login` lại. 2: chưa biết (mạng, HTTP khác,
+# thân lạ, mã lỗi âm khác -2001).
 # Đặt ZMP_REASON; không bao giờ in token.
 zmp_session_check() {
   local token app body_file code verdict
@@ -164,8 +166,9 @@ zmp_session_check() {
       return 1
       ;;
     -*)
-      ZMP_REASON="zmp-api từ chối token với APP_ID $app (${verdict}): đăng nhập lại đúng tài khoản dev của app này"
-      return 1
+      # Mã âm khác (vd. -2003 hết giờ chờ phía Zalo, APP_ID không tồn tại): không chắc lỗi do token, không bảo đăng nhập lại.
+      ZMP_REASON="zmp-api trả lỗi khi kiểm token với APP_ID $app (${verdict}), chưa biết token còn sống không"
+      return 2
       ;;
   esac
   return 0
@@ -173,6 +176,8 @@ zmp_session_check() {
 
 print_zmp_help() { # $1 = dòng mở đầu (build đã xong hay chưa chạy)
   local path_prefix="" desc="${MESSAGE:-<mô tả phiên bản>}"
+  # Mô tả nằm trong nháy kép của lệnh in ra để chép dán: thoát \ " $ ` cho lệnh vẫn đúng.
+  desc="$(printf '%s' "$desc" | sed 's/[\\"$`]/\\&/g')"
   [ -d "$NODE22_BIN" ] && path_prefix="PATH=\"$NODE22_BIN:\$PATH\" "
   echo "$1 CHƯA thể đưa lên Zalo: $ZMP_REASON" >&2
   echo "  1) Đăng nhập lại (quét QR bằng Zalo của tài khoản dev; token ghi vào $ZMP_ENV_FILE, đã nằm trong .gitignore):" >&2
@@ -182,7 +187,8 @@ print_zmp_help() { # $1 = dòng mở đầu (build đã xong hay chưa chạy)
   echo "       bash \"$REPO_ROOT/scripts/ops/publish-zmp-release.sh\" --testing \"$desc\"" >&2
 }
 
-# Kiểm CLI + token trước khi đụng tới Zalo; thiếu hay hết hạn thì in hướng dẫn và thoát 3, mạng lỗi thì thoát 1.
+# Kiểm CLI + token trước khi đụng tới Zalo; thiếu hay hết hạn thì in hướng dẫn và thoát 3. Chưa biết (mạng…): với --testing thoát 1 trước khi build;
+# chế độ chỉ kiểm (bản build đã xong) thì báo và thoát 3, không biến một lần kiểm build xanh thành lỗi chỉ vì mạng tới Zalo.
 require_zmp_session() { # $1 = dòng mở đầu cho hướng dẫn
   local rc
   if ! zmp_status; then
@@ -194,7 +200,13 @@ require_zmp_session() { # $1 = dòng mở đầu cho hướng dẫn
   case "$rc" in
     0) say "zmp sẵn sàng: $(command -v "${ZMP_CMD[0]}" 2>/dev/null || echo "${ZMP_CMD[0]}"), Node $(node -v 2>/dev/null), token còn hiệu lực với APP_ID đã khai" ;;
     1) print_zmp_help "$1"; exit 3 ;;
-    *) fail "chưa kiểm được phiên zmp: $ZMP_REASON. Kiểm mạng rồi chạy lại." ;;
+    *)
+      [ "$TESTING" = 1 ] || {
+        echo "$1 CHƯA xác nhận được phiên zmp: $ZMP_REASON. Kiểm mạng rồi chạy lại trước khi dùng --testing." >&2
+        exit 3
+      }
+      fail "chưa kiểm được phiên zmp: $ZMP_REASON. Kiểm mạng rồi chạy lại."
+      ;;
   esac
 }
 
