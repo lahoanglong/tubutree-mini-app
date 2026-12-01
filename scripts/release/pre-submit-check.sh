@@ -17,7 +17,7 @@
 #   PRE_SUBMIT_BASE                ref gốc cho wave-preflight (mặc định merge-base với origin/main)
 #   WEB_GATE                       script e2e web (mặc định apps/e2e/scripts/web-gate.sh)
 #   PW_WORKERS                     số worker Playwright (mặc định 2); PW web các spec đọc cờ ở máy chủ chạy lại riêng với 1 worker (bước pw-web-db)
-#   FOOTER_CLS_ROWS                số lượt đo CLS chân trang phải có trong log pw-web (mặc định 6 = 3 trang x 2 project web)
+#   FOOTER_CLS_ROWS                số lượt đo CLS chân trang phải có trong log pw-web (mặc định 12 = 6 kiểu đo x 2 project web)
 #   RACE_PG_PORT / RACE_REDIS_PORT cổng Postgres/Redis tạm của bước race (mặc định 5638/6438)
 #   PRE_SUBMIT_MINI_PORT / PRE_SUBMIT_MINI_WWW_PORT cổng Vite dev / vite preview của hai bước Playwright Mini (mặc định 5613/5623). Không dùng cổng 3113
 #                                  mặc định: playwright.config.ts dùng lại máy chủ đang nghe ở đó, có thể là Vite của worktree khác.
@@ -162,10 +162,10 @@ step vitest vitest_all
 step pw-mini bash -c "cd apps/e2e && CI=1 E2E_SCOPE=miniapp E2E_MINIAPP_PORT=${PRE_SUBMIT_MINI_PORT:-5613} npx playwright test --project='Zalo Mini App' --workers=$PW_WORKERS --retries=0 --reporter=line --output='$OUT/pw-mini-results'"
 step pw-mini-www bash -c "cd apps/e2e && CI=1 E2E_MINI_WWW_PORT=${PRE_SUBMIT_MINI_WWW_PORT:-5623} npx playwright test -c playwright.mini-www.config.ts --workers=$PW_WORKERS --retries=0 --output='$OUT/pw-mini-www-results'"
 step pw-web bash "$WEB_GATE" --workers="$PW_WORKERS" --retries=0 --reporter=line --output="$OUT/pw-web-results"
-# Số CLS chân trang gọn (footer-cls.web.spec.ts chạy trong pw-web): in từng trang, đỏ khi thiếu lượt đo hay vượt trần của trang (`max=`). Chỉ đọc log khi pw-web chạy
+# Số CLS chân trang gọn (footer-cls.web.spec.ts chạy trong pw-web, 6 kiểu đo x 2 project = 12 dòng): in từng trang, đỏ khi thiếu lượt đo hay vượt trần của trang (`max=`). Chỉ đọc log khi pw-web chạy
 # ngay lần này: $OUT theo SHA nên `--only footer-cls` hay `--skip pw-web` sẽ đọc log của lần chạy trước, không đo cây hiện tại.
 if wanted pw-web; then
-  step footer-cls node "$LIB" footer-cls "$OUT/pw-web.txt" "${FOOTER_CLS_ROWS:-6}"
+  step footer-cls node "$LIB" footer-cls "$OUT/pw-web.txt" "${FOOTER_CLS_ROWS:-12}"
 else
   record footer-cls "BỎ QUA" "(pw-web không chạy lần này, không đọc log cũ)"; NOT_RUN=$((NOT_RUN + 1))
 fi

@@ -23,7 +23,47 @@ const wasteMe = {
 // nhảy thấy được.
 const CLS_SETTLED_MAX = 0.03;
 
-interface Route { name: string; fixme?: string; path: string; hold: string; max?: number; mock: (api: MockApi) => void }
+const PASSPORT = {
+  firstOrderAt: '2026-06-30T18:00:00.000Z', plasticAvoidedGrams: 2410, refillPacks: 3, wasteReturned: { requests: 2, grams: 4500, unitsWithoutWeight: 0 },
+  trees: { pledged: 1, planted: 1 }, co2Grams: null, monthly: [], stamps: [{ id: 'first_order', reached: true }],
+};
+const CHECK_IN = { checkedInToday: false, streakDays: 2, currentCycleDay: 3, todayPoints: 3, todayWater: 10, rewards: [1, 2, 3, 4, 5, 6, 7].map((day) => ({ day, points: day, claimed: day < 3, isToday: day === 3 })) };
+const after = (released: Promise<void>, ms: number, body: unknown) => async () => { await released; await new Promise((r) => setTimeout(r, ms)); return body; };
+
+function mockLoyalty(api: MockApi) {
+  api.get('/me/loyalty', {
+    pointsBalance: 1681, pointsConvertedBalance: 119,
+    tier: { id: 't1', name: 'Mầm Xanh', multiplier: 1, perks: ['Quà sinh nhật'] },
+    nextTier: { id: 't2', name: 'Lộc Biếc', minPoints: 200, minSpending: 4_000_000, pointsToGo: 120, spendingToGo: 2_500_000 },
+    tiers, spent12m: 1_500_000, tierPoints: 80, rates: { earnPct: 2, vndPerPoint: 50, vndPerPointRedeem: 1000, maxRedeemPct: 0.5 },
+  });
+  api.get('/waste/me', wasteMe);
+  api.get('/waste/requests', []);
+  api.get('/me/coupons', []);
+  api.get('/me/points/transactions', []);
+  api.get('/me/daily-check-in', CHECK_IN);
+  api.get('/me/loyalty/member-card', { memberCode: 'TUBUAN123', name: 'An', phone: null, tierName: 'Mầm Xanh', tierMultiplier: 1, pointsBalance: 1681, posCreditEnabled: true });
+}
+
+/**
+ * Điểm Xanh với các khối về SAU thẻ hạng (W81-07): trạng thái điểm danh, hộ chiếu xanh (cờ bật) và /waste/me có điểm tạm tính về lần lượt sau
+ * 0,4 / 0,7 / 1 giây. Đo trên mã cũ ở 320px: dòng hộ chiếu chèn muộn đẩy trang 80px, dòng "Điểm tạm tính" 22px, tiêu đề Vườn Xanh từ một dòng
+ * "Vườn Xanh" sang hai dòng "Hôm nay bạn chưa điểm danh" 22px (CLS 0,047; chữ lớn 0,038).
+ */
+function mockLoyaltyLate(api: MockApi, released: Promise<void>) {
+  mockLoyalty(api);
+  api.get('/config/public', { freeshipThreshold: 500000, waste: { enabled: true, dropoff: true, mailin: true, pickup: false }, ecoPassportEnabled: true });
+  api.get('/me/daily-check-in', after(released, 400, CHECK_IN));
+  api.get('/me/eco-passport', after(released, 700, PASSPORT));
+  api.get('/waste/me', after(released, 1000, { ...wasteMe, pendingPoints: 3000 }));
+}
+
+interface Route {
+  name: string; fixme?: string; path: string; hold: string; max?: number;
+  /** Nhãn in ở dòng `CLS` khi cùng một đường dẫn đo nhiều kiểu (khổ, cỡ chữ); bước footer-cls của pre-submit gom theo nhãn này. */
+  label?: string; width?: number; fontScale?: 'large';
+  mock: (api: MockApi, released: Promise<void>) => void;
+}
 const ROUTES: Route[] = [
   {
     name: 'thong-bao', path: '/tai-khoan/thong-bao', hold: '/me/notifications', max: CLS_SETTLED_MAX,
@@ -31,20 +71,15 @@ const ROUTES: Route[] = [
   },
   {
     name: 'diem-xanh', path: '/tai-khoan/diem-xanh', hold: '/me/loyalty', max: CLS_SETTLED_MAX,
-    mock: (api) => {
-      api.get('/me/loyalty', {
-        pointsBalance: 1681, pointsConvertedBalance: 119,
-        tier: { id: 't1', name: 'Mầm Xanh', multiplier: 1, perks: ['Quà sinh nhật'] },
-        nextTier: { id: 't2', name: 'Lộc Biếc', minPoints: 200, minSpending: 4_000_000, pointsToGo: 120, spendingToGo: 2_500_000 },
-        tiers, spent12m: 1_500_000, tierPoints: 80, rates: { earnPct: 2, vndPerPoint: 50, vndPerPointRedeem: 1000, maxRedeemPct: 0.5 },
-      });
-      api.get('/waste/me', wasteMe);
-      api.get('/waste/requests', []);
-      api.get('/me/coupons', []);
-      api.get('/me/points/transactions', []);
-      api.get('/me/daily-check-in', { checkedInToday: false, streakDays: 2, currentCycleDay: 3, todayPoints: 3, todayWater: 10, rewards: [1, 2, 3, 4, 5, 6, 7].map((day) => ({ day, points: day, claimed: day < 3, isToday: day === 3 })) });
-      api.get('/me/loyalty/member-card', { memberCode: 'TUBUAN123', name: 'An', phone: null, tierName: 'Mầm Xanh', tierMultiplier: 1, pointsBalance: 1681, posCreditEnabled: true });
-    },
+    mock: (api) => mockLoyalty(api),
+  },
+  {
+    name: 'diem-xanh-muon-320', label: '/tai-khoan/diem-xanh@320-muon', path: '/tai-khoan/diem-xanh', hold: '/me/loyalty', max: CLS_SETTLED_MAX, width: 320,
+    mock: mockLoyaltyLate,
+  },
+  {
+    name: 'diem-xanh-muon-320-chu-lon', label: '/tai-khoan/diem-xanh@320-muon-chu-lon', path: '/tai-khoan/diem-xanh', hold: '/me/loyalty', max: CLS_SETTLED_MAX, width: 320, fontScale: 'large',
+    mock: mockLoyaltyLate,
   },
   {
     name: 'doi-rac', path: '/doi-rac', hold: '/waste/me',
@@ -58,9 +93,12 @@ const ROUTES: Route[] = [
 
 /** Web 375, khách đã đăng nhập, API chính của trang về muộn: chân trang gọn không được hiện dưới khung chờ rồi bị đẩy đi khi dữ liệu về (HIEUNANG-04). */
 for (const r of ROUTES) {
-  test(`CLS ${r.path} 375: khung chờ về muộn`, async ({ page, api }) => {
+  const label = r.label ?? r.path;
+  test(`CLS ${label} ${r.width ?? 375}: khung chờ về muộn`, async ({ page, api }) => {
     test.fixme(!!r.fixme, r.fixme);
-    await page.setViewportSize({ width: 375, height: 812 });
+    await page.setViewportSize({ width: r.width ?? 375, height: 812 });
+    // Cỡ chữ "Lớn" của Cài đặt (tubu_prefs, script ở <head> đặt html 112,5% trước khi vẽ).
+    if (r.fontScale) await page.addInitScript((scale) => { try { localStorage.setItem('tubu_prefs', JSON.stringify({ fontScale: scale })); } catch { /* không có localStorage */ } }, r.fontScale);
     let release!: () => void;
     const hold = new Promise<void>((resolve) => { release = resolve; });
     await page.context().addCookies([{ name: 'tubu_web_session', value: '1', domain: 'localhost', path: '/' }]);
@@ -97,11 +135,11 @@ for (const r of ROUTES) {
     api.get('/me/wishlist/ids', []);
     api.get('/cart', { items: [], couponCode: null, subtotal: 0, discount: 0, freeship: false, freeshipThreshold: 350000, itemCount: 0 });
     api.get('/config/public', { freeshipThreshold: 500000, waste: { enabled: true, dropoff: true, mailin: true, pickup: false } });
-    r.mock(api);
+    r.mock(api, hold);
     // Giữ lời gọi chính: đăng ký sau cùng để ghi đè mock cùng đường dẫn bằng bản chờ.
     const real = r;
     const cap: { fn?: () => unknown } = {};
-    real.mock({ get: (p: string, h: unknown) => { if (p === real.hold) cap.fn = typeof h === 'function' ? (h as () => unknown) : () => h; } } as unknown as MockApi);
+    real.mock({ get: (p: string, h: unknown) => { if (p === real.hold) cap.fn = typeof h === 'function' ? (h as () => unknown) : () => h; } } as unknown as MockApi, hold);
     let held = false;
     api.get(r.hold, async () => { held = true; await hold; return cap.fn!(); });
     await page.goto(r.path);
@@ -117,12 +155,78 @@ for (const r of ROUTES) {
     const cls = await page.evaluate(() => (window as unknown as { __cls: number }).__cls);
     const sources = await page.evaluate(() => (window as unknown as { __clsSrc: string[] }).__clsSrc);
     test.info().annotations.push({ type: 'CLS', description: `${cls.toFixed(4)} footerHiddenWhileLoading=${footerHidden}` });
-    for (const s of sources) console.log(`CLS-SRC ${r.path} project=${test.info().project.name} released=${releasedAt} ${s}`);
+    for (const s of sources) console.log(`CLS-SRC ${label} project=${test.info().project.name} released=${releasedAt} ${s}`);
     const fonts = await page.evaluate(() => performance.getEntriesByType('resource').filter((e) => e.name.endsWith('.woff2')).map((e) => `${e.name.split('/').pop()}@${Math.round((e as PerformanceResourceTiming).responseEnd)}`).join(' '));
-    console.log(`CLS-FONTS ${r.path} project=${test.info().project.name} ${fonts}`);
+    console.log(`CLS-FONTS ${label} project=${test.info().project.name} ${fonts}`);
     // scripts/release/pre-submit-lib.mjs (bước footer-cls) đọc đúng dạng dòng này.
-    console.log(`CLS ${r.path} = ${cls.toFixed(4)} footerHiddenWhileLoading=${footerHidden} project=${test.info().project.name} max=${r.max ?? CLS_MAX}`);
+    console.log(`CLS ${label} = ${cls.toFixed(4)} footerHiddenWhileLoading=${footerHidden} project=${test.info().project.name} max=${r.max ?? CLS_MAX}`);
     expect(footerHidden).toBe(true);
     expect(cls).toBeLessThan(r.max ?? CLS_MAX);
   });
 }
+
+/**
+ * Chuyển trang phía client sang /tai-khoan/thong-bao khi tệp JS của trang về chậm (W81-07): khung chờ loading.tsx của Tài khoản phải có dải cỡ
+ * PageHeader mang `data-page-bleed`. Thiếu dải thì `body.with-back-btn` bật đệm đỉnh 48px trong lúc chờ, cả #main-content tụt rồi nhảy lên khi
+ * trang về (CLS 0,1182 = 2 × 0,0591, đúng con số lượt B0 của W81-05 bắt được lúc máy chủ lạnh). Trang dựng sẵn (tĩnh) nên prefetch đã có đủ RSC;
+ * khung chờ chỉ hiện trong lúc tải tệp JS của trang, vì vậy giữ tệp đó tới sau cú bấm thì khung chờ luôn hiện. Bấm bằng script nên lần dịch
+ * chuyển vẫn được tính (không có `hadRecentInput`).
+ */
+test('CLS /tai-khoan/thong-bao 375: chuyển trang client, tệp JS trang chậm', async ({ page, api }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.context().addCookies([{ name: 'tubu_web_session', value: '1', domain: 'localhost', path: '/' }]);
+  await page.addInitScript(() => {
+    try { localStorage.setItem('tubu_web_session', '1'); } catch { /* không có localStorage */ }
+    const w = window as unknown as { __cls: number; __tops: number[] };
+    w.__cls = 0;
+    w.__tops = [];
+    new PerformanceObserver((list) => {
+      for (const e of list.getEntries() as unknown as { hadRecentInput: boolean; value: number }[]) if (!e.hadRecentInput) w.__cls += e.value;
+    }).observe({ type: 'layout-shift', buffered: true });
+    const frame = () => {
+      const m = document.getElementById('main-content');
+      if (m) w.__tops.push(Math.round(m.getBoundingClientRect().top + window.scrollY));
+      requestAnimationFrame(frame);
+    };
+    requestAnimationFrame(frame);
+  });
+  api.post('/auth/refresh', () => ({ accessToken: 'e2e-token', user: USER }));
+  api.get('/me', () => USER);
+  api.get('/me/notifications/unread-count', { count: 0 });
+  api.get('/me/subscriptions', []);
+  api.get('/me/wishlist/ids', []);
+  api.get('/cart', { items: [], couponCode: null, subtotal: 0, discount: 0, freeship: false, freeshipThreshold: 350000, itemCount: 0 });
+  api.get('/config/public', { freeshipThreshold: 500000, waste: { enabled: true, dropoff: true, mailin: true, pickup: false } });
+  mockLoyalty(api);
+  api.get('/me/notifications', () => Array.from({ length: 12 }, (_, i) => notif(i)));
+  let release!: () => void;
+  const clicked = new Promise<void>((r) => { release = r; });
+  let chunkHeld = false;
+  // Tệp có thể được tải sớm lúc prefetch: vẫn giữ tới sau cú bấm, nên không chờ networkidle ở dưới.
+  await page.route(/\/_next\/static\/chunks\/app\/tai-khoan\/thong-bao\/page-[^/]+\.js/, async (route) => {
+    chunkHeld = true;
+    await clicked;
+    await new Promise((r) => setTimeout(r, 1200));
+    await route.continue();
+  });
+  await page.goto('/tai-khoan/diem-xanh');
+  await expect(page.getByRole('region', { name: 'Hạng thành viên' })).toBeVisible({ timeout: 20_000 });
+  await page.waitForTimeout(1000);
+  await page.evaluate(() => { const w = window as unknown as { __cls: number; __tops: number[] }; w.__cls = 0; w.__tops = []; });
+  // Liên kết của menu tài khoản (ẩn dưới md nhưng vẫn là <Link> của Next): bấm bằng script để chuyển trang phía client.
+  await page.evaluate(() => (document.querySelector('[data-testid="account-shell-nav"] a[href="/tai-khoan/thong-bao"]') as HTMLAnchorElement).click());
+  release();
+  await expect(page.locator('[role="status"][aria-busy="true"]').first()).toBeVisible({ timeout: 5_000 });
+  expect(chunkHeld).toBe(true);
+  const footerHidden = await page.evaluate(() => { const f = document.querySelector('footer[data-compact-footer]'); return !f || getComputedStyle(f).display === 'none'; });
+  await page.waitForURL('**/tai-khoan/thong-bao');
+  await expect(page.getByRole('heading', { level: 1, name: 'Thông báo' })).toBeVisible({ timeout: 10_000 });
+  await page.waitForTimeout(800);
+  const { cls, tops } = await page.evaluate(() => { const w = window as unknown as { __cls: number; __tops: number[] }; return { cls: w.__cls, tops: w.__tops }; });
+  const drop = Math.max(...tops) - Math.min(...tops);
+  console.log(`CLS-DROP /tai-khoan/thong-bao@chuyen-trang project=${test.info().project.name} mainContent=${drop}px`);
+  // scripts/release/pre-submit-lib.mjs (bước footer-cls) đọc đúng dạng dòng này.
+  console.log(`CLS /tai-khoan/thong-bao@chuyen-trang = ${cls.toFixed(4)} footerHiddenWhileLoading=${footerHidden} project=${test.info().project.name} max=${CLS_SETTLED_MAX}`);
+  expect(drop).toBe(0);
+  expect(cls).toBeLessThan(CLS_SETTLED_MAX);
+});
