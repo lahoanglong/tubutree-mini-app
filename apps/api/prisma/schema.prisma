@@ -3718,6 +3718,40 @@ model FaqEntry {
   @@map("faq_entries")
 }
 
+enum ArticleStatus {
+  DRAFT
+  PUBLISHED
+}
+
+/// Bài "Cẩm nang" của web (/cam-nang/<slug>): bài SEO mới viết thẳng trên tubutree.com thay vì blog WordPress. Admin soạn ở /admin/cam-nang.
+/// `bodyHtml` đã qua `sanitizeArticleHtml` (shared-types) lúc lưu; bài PUBLISHED đã qua bộ chặn tuyên bố (`articleClaimProblems`).
+/// Bài DRAFT trả 404 ở API công khai và không vào sitemap.
+model Article {
+  id               String        @id @default(cuid())
+  slug             String        @unique @db.VarChar(120)
+  title            String        @db.VarChar(200)
+  /// Mô tả SEO (thẻ meta, og) kiêm mô tả ngắn ở thẻ bài của trang danh sách.
+  description      String        @db.VarChar(300)
+  /// Ảnh đại diện: link http(s) (og:image, thẻ bài, đầu bài).
+  coverImage       String?       @db.VarChar(2000)
+  coverAlt         String?       @db.VarChar(200)
+  bodyHtml         String        @db.Text
+  /// Sản phẩm gắn kèm theo thứ tự hiển thị, tối đa 4 (khối "Mua chính hãng tại Tubu Tree"). Sản phẩm ngừng bán tự rơi khỏi khối.
+  productIds       String[]      @default([])
+  status           ArticleStatus @default(DRAFT)
+  /// Lần đăng đầu; đặt khi chuyển sang PUBLISHED lần đầu và giữ nguyên khi sửa (ngày đăng trên trang). Script chuyển bài có thể đặt ngày gốc.
+  publishedAt      DateTime?
+  /// Lần sửa nội dung khách đọc được (tiêu đề, mô tả, ảnh, thân, sản phẩm): "Cập nhật" trên trang, `dateModified` của JSON-LD, `lastmod` của sitemap.
+  contentUpdatedAt DateTime      @default(now())
+  createdById      String?
+  updatedById      String?
+  createdAt        DateTime      @default(now())
+  updatedAt        DateTime      @updatedAt
+
+  @@index([status, publishedAt])
+  @@map("articles")
+}
+
 // ============================================================
 // 17. CTV Academy — khoá học/bài học đào tạo CTV + tiến độ học
 // ============================================================

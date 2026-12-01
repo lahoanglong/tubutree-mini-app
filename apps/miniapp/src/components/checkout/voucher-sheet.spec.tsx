@@ -29,15 +29,18 @@ vi.mock('../../services/shop-api', () => ({
 vi.mock('../../utils/haptic', () => ({ haptic: vi.fn() }));
 
 import { fillCopy } from '@tubutree/app-core/shop-copy';
-import { syncServerClock } from '../../utils/server-clock';
+import { expiryText } from '@tubutree/app-core/commerce/voucher';
+import { serverNow, syncServerClock } from '../../utils/server-clock';
 import { VoucherSheet } from './voucher-sheet';
 import { COUPON_CHANGE_KEY } from './use-coupon-hint';
 import { HttpError } from '../../services/http';
 import { LOCK_REFRESH_WAIT_MS } from '../../utils/settle-within';
 
+// Hạn tính từ giờ chạy: hạn cố định 01/01/2027 07:00 (giờ VN) thành "Còn n ngày" từ 29/12/2026 và "Hết hạn" sau mốc đó, cả tấm đỏ.
+const END_AT = new Date(Date.now() + 40 * 86_400_000).toISOString();
 const COUPONS = [
-  { code: 'GIAM10', type: 'PERCENT', value: 10, minOrder: null, maxDiscount: 50_000, endAt: '2027-01-01T00:00:00.000Z' },
-  { code: 'FREESHIP', type: 'FREESHIP', value: 20_000, minOrder: 500_000, maxDiscount: null, endAt: '2027-01-01T00:00:00.000Z' },
+  { code: 'GIAM10', type: 'PERCENT', value: 10, minOrder: null, maxDiscount: 50_000, endAt: END_AT },
+  { code: 'FREESHIP', type: 'FREESHIP', value: 20_000, minOrder: 500_000, maxDiscount: null, endAt: END_AT },
 ];
 
 function renderSheet(
@@ -112,7 +115,8 @@ describe('VoucherSheet — hành vi (C-076 di cư DS v2: giữ nguyên hành vi)
     expect(screen.queryByText(/Miễn phí giao hàng \(tối đa/)).toBeNull();
     expect(screen.getByText(/^Đơn từ 500k/)).toBeInTheDocument();
     expect(screen.getByText('Mua thêm 400k để dùng')).toBeInTheDocument();
-    expect(screen.getAllByText(/^Dùng đến 01\/01/)).toHaveLength(2);
+    expect(screen.getAllByText(expiryText(Date.parse(END_AT), serverNow()))).toHaveLength(2);
+    expect(expiryText(Date.parse(END_AT), serverNow())).toMatch(/^Dùng đến \d{2}\/\d{2}/);
   });
 
   it('hạn dùng không còn chữ "HSD"; mã không có hạn hoặc hạn hỏng không hiện dòng hạn, không "—" hay Invalid Date', async () => {
@@ -401,7 +405,7 @@ describe('VoucherSheet — hành vi (C-076 di cư DS v2: giữ nguyên hành vi)
 describe('VoucherSheet — mã chỉ áp cho sản phẩm cụ thể (R2-BUYERMINI-3)', () => {
   beforeEach(() => vi.clearAllMocks());
 
-  const scoped = { code: 'GBUY-CHIA', type: 'AMOUNT', value: 17_250, minOrder: null, maxDiscount: null, endAt: '2027-01-01T00:00:00.000Z', products: [{ id: 'p-chia', name: 'Hạt chia Úc' }] };
+  const scoped = { code: 'GBUY-CHIA', type: 'AMOUNT', value: 17_250, minOrder: null, maxDiscount: null, endAt: END_AT, products: [{ id: 'p-chia', name: 'Hạt chia Úc' }] };
   const renderWith = (productIds: string[]) => {
     const qc = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
     return render(

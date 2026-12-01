@@ -415,16 +415,16 @@ const TABS = NAV_GROUPS.flatMap((g) => g.items);
 const DEFAULT_TAB: Tab = 'inbox';
 
 /** Mục menu dẫn sang trang riêng, không phải tab: nên không nằm trong `Tab`, `NAV_GROUPS` hay `STAFF_TABS` mà chỉ gắn vào menu của ADMIN (xem `adminNavGroups`). */
-type AdminPageKey = 'catalogWpImages' | 'ecoFacts' | 'searchTerms' | 'goLive' | 'stockReconcile' | 'restockPlan';
+type AdminPageKey = 'catalogWpImages' | 'ecoFacts' | 'searchTerms' | 'guide' | 'goLive' | 'stockReconcile' | 'restockPlan';
 type NavKey = Tab | AdminPageKey;
-const ADMIN_PAGE_KEYS: ReadonlySet<NavKey> = new Set<AdminPageKey>(['catalogWpImages', 'ecoFacts', 'searchTerms', 'goLive', 'stockReconcile', 'restockPlan']);
+const ADMIN_PAGE_KEYS: ReadonlySet<NavKey> = new Set<AdminPageKey>(['catalogWpImages', 'ecoFacts', 'searchTerms', 'guide', 'goLive', 'stockReconcile', 'restockPlan']);
 /** Trang riêng có API mở thêm cho một nhóm nhân viên (`@AllowStaff`): nhân viên có nhóm đó cũng thấy lối vào, miễn mục neo nằm trong menu của họ. */
 type AdminPageLink = NavItem<NavKey> & { staff?: StaffPermission };
 const isTabKey = (k: NavKey): k is Tab => !ADMIN_PAGE_KEYS.has(k);
 
 /**
  * Trang riêng chỉ ADMIN mở được (API của chúng chỉ nhận ADMIN), xếp ngay sau mục tab neo: bổ sung ảnh dưới "Kiểm tra catalog" (API ảnh WordPress),
- * Sự thật xanh và Từ khoá tìm kiếm cuối nhóm Nội dung (`admin/eco-facts`, `admin/search-synonyms`), Bảng kiểm Giờ G ngay sau "Sức khoẻ hệ thống" (`admin/golive`).
+ * Sự thật xanh, Từ khoá tìm kiếm và Cẩm nang cuối nhóm Nội dung (`admin/eco-facts`, `admin/search-synonyms`, `admin/articles`), Bảng kiểm Giờ G ngay sau "Sức khoẻ hệ thống" (`admin/golive`).
  */
 const ADMIN_PAGE_LINKS: Partial<Record<Tab, AdminPageLink[]>> = {
   catalogQuality: [
@@ -447,6 +447,12 @@ const ADMIN_PAGE_LINKS: Partial<Record<Tab, AdminPageLink[]>> = {
       label: 'Từ khoá tìm kiếm',
       href: '/admin/tu-khoa-tim',
       keywords: 'từ khoá tìm kiếm từ đồng nghĩa ô tìm gõ sai tìm phổ biến cụm dự phòng synonym',
+    },
+    {
+      k: 'guide',
+      label: 'Cẩm nang',
+      href: '/admin/cam-nang',
+      keywords: 'cẩm nang bài viết blog seo mẹo hướng dẫn quà tết đăng bài nháp tubutree.com/cam-nang',
     },
   ],
   returns: [

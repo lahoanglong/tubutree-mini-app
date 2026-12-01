@@ -209,6 +209,20 @@ export const SHOP_COPY: Record<string, string> = {
   'campaign.productsEmpty': 'Chương trình chưa có sản phẩm',
   'campaign.backHome': 'Về trang chủ',
 
+  // Cẩm nang (chỉ web: /cam-nang, /cam-nang/<slug>): bài viết mẹo dọn nhà, chọn quà, sống xanh do admin soạn.
+  'guide.title': 'Cẩm nang',
+  'guide.intro': 'Mẹo dọn nhà, chọn quà và sống xanh mỗi ngày, kèm món dùng được ngay ở Tubu Tree.',
+  'guide.published': 'Đăng {date}',
+  'guide.updated': 'Cập nhật {date}',
+  'guide.shopTitle': 'Mua chính hãng tại Tubu Tree',
+  'guide.relatedTitle': 'Bài khác trong Cẩm nang',
+  'guide.empty': 'Cẩm nang chưa có bài nào',
+  'guide.emptyBody': 'Bài mới sẽ lên sớm. Bạn xem sản phẩm trước nhé.',
+  'guide.notFound': 'Không tìm thấy bài viết này',
+  'guide.notFoundBody': 'Bài có thể đã được gỡ. Xem các bài khác trong Cẩm nang nhé.',
+  'guide.backList': 'Về Cẩm nang',
+  'guide.seeProducts': 'Xem sản phẩm',
+
   // Mã giảm giá
   'coupon.title': 'Mã giảm giá',
   'coupon.tabClaim': 'Nhận mã',

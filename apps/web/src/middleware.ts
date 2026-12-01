@@ -11,8 +11,8 @@ import { isLegacyAppHost, tenantSubdomain } from './lib/tenant-subdomain';
 // Chỉ cho vào những đường dẫn có thể là slug thật; còn lại 404 ngay ở middleware, không chạm cache.
 // Trần lấy theo slug dài nhất API sinh ra: tên SP đối tác tối đa 200 ký tự + '-' + Date.now().toString(36); slug Pancake và brand không có trần nên chừa dư.
 const SLUG_CHARS = /^[A-Za-z0-9_-]+$/;
-const SLUG_ROUTE = /^\/(san-pham|brand|chinh-sach|s|chien-dich)\/([^/]+)\/?$/;
-const SLUG_MAX: Record<string, number> = { 'san-pham': 256, brand: 256, s: 256, 'chien-dich': 80, 'chinh-sach': 80 };
+const SLUG_ROUTE = /^\/(san-pham|brand|chinh-sach|s|chien-dich|cam-nang)\/([^/]+)\/?$/;
+const SLUG_MAX: Record<string, number> = { 'san-pham': 256, brand: 256, s: 256, 'chien-dich': 80, 'chinh-sach': 80, 'cam-nang': 120 };
 
 function isPlausibleSlug(route: string, slug: string): boolean {
   if (slug.length > (SLUG_MAX[route] ?? 0) || !SLUG_CHARS.test(slug)) return false;

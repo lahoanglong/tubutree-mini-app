@@ -1,0 +1,50 @@
+'use client';
+
+import { useState } from 'react';
+import { useQueries } from '@tanstack/react-query';
+import { fillCopy } from '@tubutree/app-core/shop-copy';
+import { Button } from '@/components/mini';
+import { ErrorState } from '@/components/ui/error-state';
+import { ARTICLE_GRID, ArticleCard } from '@/components/articles/article-card';
+import { coreHttp } from '@/lib/core-http';
+import { loadErrorText } from '@/lib/error-text';
+import { fetchArticlePage, hasMoreArticles, mergeArticlePages, type ArticlePage } from '@/lib/articles';
+
+const STALE_MS = 5 * 60_000;
+
+/** Lưới bài Cẩm nang: trang 1 có sẵn trong HTML máy chủ, "Xem thêm" tải từng trang 12 bài. */
+export function ArticleList({ initial }: { initial: ArticlePage }) {
+  const [pages, setPages] = useState(1);
+  const results = useQueries({
+    queries: Array.from({ length: pages }, (_, i) => ({
+      queryKey: ['articles', 'page', i + 1],
+      // wave-preflight-ignore mock-api-fallback: trang 1 do máy chủ dựng sẵn (initialData), các trang sau chỉ gọi khi bấm "Xem thêm"
+      queryFn: () => fetchArticlePage(coreHttp, i + 1),
+      staleTime: STALE_MS,
+      retry: false,
+      ...(i === 0 ? { initialData: initial } : {}),
+    })),
+  });
+  const data = results.map((r) => r.data);
+  const items = mergeArticlePages(data);
+  const last = results[results.length - 1];
+  return (
+    <>
+      <ul role="list" className={ARTICLE_GRID} style={{ listStyle: 'none', margin: 0, padding: 0 }}>
+        {items.map((a, i) => (
+          <li key={a.slug}>
+            <ArticleCard article={a} priority={i < 2} />
+          </li>
+        ))}
+      </ul>
+      {last?.isError && <ErrorState variant="inline" message={loadErrorText(last.error)} onRetry={() => last.refetch()} />}
+      {!last?.isError && (hasMoreArticles(data) || last?.isPending) && (
+        <div className="mt-6 md:mx-auto md:w-80">
+          <Button variant="secondary" fullWidth loading={last?.isPending} onPress={() => setPages((n) => n + 1)}>
+            {fillCopy('shop.loadMore')}
+          </Button>
+        </div>
+      )}
+    </>
+  );
+}

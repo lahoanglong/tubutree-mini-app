@@ -24,6 +24,7 @@ export * from './fuwa3e-skus';
 export * from './catalog-brand';
 export * from './product-copy-fallback';
 export * from './copy-claims-guard';
+export * from './article-html';
 export * from './catalog-copy';
 export * from './order-discount';
 export * from './game-mini';

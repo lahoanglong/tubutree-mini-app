@@ -168,6 +168,14 @@ describe('trần tra cứu mã + SĐT giữ nguyên (GUEST_LOOKUP_LIMIT)', () =>
 
 describe('U3 zaloFriendCard: thẻ kết bạn Zalo ở /don', () => {
   const ON = { enabled: true, open: true, rolloutPct: 100 };
+  // Đơn mẫu cập nhật 25/11/2026: đơn đã giao/huỷ quá 60 ngày (từ 24/01/2027 08:00 giờ VN) thì /don trả 404 chứ không còn xét thẻ. Ghim giờ, chỉ giả Date.
+  beforeEach(() => {
+    jest.useFakeTimers({
+      now: new Date('2026-12-01T03:00:00.000Z'),
+      doNotFake: ['nextTick', 'queueMicrotask', 'setImmediate', 'clearImmediate', 'setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'],
+    });
+  });
+  afterEach(() => jest.useRealTimers());
 
   it('cổng mở, khách đồng ý ở đơn này, đơn đang đi, MSS chưa nhắn được như bạn bè: hiện; truy vấn đúng dòng người mua của đơn', async () => {
     const { svc, prisma } = service({ gate: ON, order: { orderZaloConsent: true } });

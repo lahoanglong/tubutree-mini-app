@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CouponList } from './coupon-list';
 import { answerConfirm, byText, click, confirmDialog, flush, mockFetch, render, typeInto, type Rendered } from '@/test-utils/dom';
 import type { AdminCoupon } from '@/lib/admin-client';
@@ -30,6 +30,14 @@ const coupon = (over: Partial<AdminCoupon> = {}): AdminCoupon => ({
 });
 
 describe('CouponList — xem, tắt, gia hạn mã (ADMINOPS-8)', () => {
+  // Ô hạn khoá ngày trước hôm nay (giờ VN) mà các ca gõ ngày cố định 01/01/2027 và 05/01/2027: ghim đồng hồ để ngày đó luôn ở tương lai.
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-11-20T03:00:00.000Z') });
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
   it('hiện mã kèm giá trị, điều kiện và số lượt đã dùng', async () => {
     const api = mockFetch({ '/admin/coupons': { body: { data: [coupon()], meta: { page: 1, limit: 20, total: 1 } } } });
     vi.stubGlobal('fetch', vi.fn(api.fn));

@@ -10,6 +10,7 @@ import { ApiUnavailableError, getBrands, getCategories, getLegalDoc, getProducts
 import { ApiNotFoundError, createServerHttp, getListOrEmptyAtBuild } from '@/lib/core-http-server';
 import { browseCanonicalPath } from '@/lib/home-seo';
 import { LEGAL_SLUGS } from '@/lib/legal';
+import { articlePath, articleSlugRows, GUIDE_PATH } from '@/lib/articles';
 
 export const revalidate = 3600;
 
@@ -71,6 +72,19 @@ const campaignSlugRows = (json: unknown): CampaignSlug[] =>
 async function getCampaignSlugs(): Promise<CampaignSlug[]> {
   try {
     return await getListOrEmptyAtBuild(createServerHttp({ revalidate }), '/campaigns/public-slugs', campaignSlugRows);
+  } catch (err) {
+    if (err instanceof ApiNotFoundError) return [];
+    throw err;
+  }
+}
+
+/**
+ * Bài Cẩm nang đã đăng (bài nháp API không trả). Lúc build lỗi API ra rỗng (getListOrEmptyAtBuild); lúc chạy 404 là API bản cũ chưa có endpoint:
+ * không có bài để nộp. Lỗi tạm thì ném như mọi danh sách khác để Next giữ bản đầy đủ lần trước.
+ */
+async function getArticleSlugs(): Promise<{ slug: string; updatedAt?: string }[]> {
+  try {
+    return await getListOrEmptyAtBuild(createServerHttp({ revalidate }), '/articles/public-slugs', articleSlugRows);
   } catch (err) {
     if (err instanceof ApiNotFoundError) return [];
     throw err;
@@ -150,6 +164,17 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   }
   // Trang chỉ có trên web nên không nằm trong route-map.
   base.push({ url: `${SITE_URL}${CHANNELS_PATH}`, changeFrequency: 'monthly', priority: 0.5 });
+  // Cẩm nang (chỉ web): trang danh sách chỉ nộp khi có bài (trang rỗng không đáng lập chỉ mục); mỗi bài đã đăng một URL, `lastmod` là lần sửa
+  // nội dung thật (`contentUpdatedAt` của bài).
+  const articles = await getArticleSlugs();
+  if (articles.length > 0) base.push({ url: `${SITE_URL}${GUIDE_PATH}`, changeFrequency: 'weekly', priority: 0.6 });
+  const articleSeen = new Set<string>();
+  for (const a of articles) {
+    if (articleSeen.has(a.slug)) continue;
+    articleSeen.add(a.slug);
+    const lastmod = lastModified(a.updatedAt);
+    base.push({ url: `${SITE_URL}${articlePath(a.slug)}`, ...(lastmod ? { lastModified: lastmod } : {}), changeFrequency: 'monthly', priority: 0.6 });
+  }
   // Không bắt lỗi: nếu nuốt lỗi rồi trả sitemap rút gọn thì ISR sẽ giữ bản thiếu cả giờ; để lỗi nổi lên
   // thì Next giữ sitemap đầy đủ lần trước. Lúc build API chưa chạy đã được getProducts/getStorefrontList xử lý.
   for (let page = 1; page <= MAX_PRODUCT_PAGES; page++) {
