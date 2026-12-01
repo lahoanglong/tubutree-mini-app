@@ -57,9 +57,11 @@ const product = (over: Record<string, unknown> = {}) => ({
   images: ['https://img/1.jpg', 'https://img/2.jpg', 'https://img/3.jpg'], thumbnail: 'https://img/thumb.jpg',
   basePrice: 100000, salePrice: 80000, certifications: [], ingredients: null, sold: 0, variations: [variation], ...over,
 });
+// Hạn tính từ giờ chạy: hạn cố định 31/12/2026 07:00 (giờ VN) qua rồi thì phiếu mất nút "Sao chép".
+const COUPON_END_AT = new Date(Date.now() + 30 * 86_400_000).toISOString();
 const COUPONS = [
-  { code: 'GIAM10', type: 'PERCENT', value: 10, minOrder: null, maxDiscount: null, endAt: '2026-12-31T00:00:00.000Z' },
-  { code: 'FREESHIP', type: 'FREESHIP', value: 0, minOrder: 200000, maxDiscount: null, endAt: '2026-12-31T00:00:00.000Z' },
+  { code: 'GIAM10', type: 'PERCENT', value: 10, minOrder: null, maxDiscount: null, endAt: COUPON_END_AT },
+  { code: 'FREESHIP', type: 'FREESHIP', value: 0, minOrder: 200000, maxDiscount: null, endAt: COUPON_END_AT },
 ];
 
 /** jsdom không có layout: giả lập vùng cuộn rộng 1170 trong khung 390. */

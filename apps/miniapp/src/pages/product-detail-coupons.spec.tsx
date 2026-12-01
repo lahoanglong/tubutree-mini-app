@@ -65,7 +65,8 @@ function renderPdp() {
   );
 }
 
-const END = '2027-01-01T00:00:00.000Z';
+// Hạn tính từ giờ chạy: hạn cố định 01/01/2027 07:00 (giờ VN) qua rồi thì mã thành "Hết hạn".
+const END = new Date(Date.now() + 30 * 86_400_000).toISOString();
 
 describe('ProductDetailPage — mã giảm giá trên trang sản phẩm (R2-BUYERMINI-3)', () => {
   beforeEach(() => {

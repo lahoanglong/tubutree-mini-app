@@ -18,6 +18,7 @@ afterEach(() => {
   mounted.forEach((m) => m.unmount());
   mounted = [];
   vi.unstubAllGlobals();
+  vi.useRealTimers();
 });
 beforeEach(() => mocks.download.mockClear());
 
@@ -114,6 +115,8 @@ describe('ClaimCampaignPanel — đợt thẻ hộp hàng sàn (D2-03)', () => {
   });
 
   it('ngày bắt đầu và hết hạn gõ dạng dd/mm/yyyy: gửi mốc 00:00 và 23:59:59 giờ Việt Nam; gõ dở thì khoá nút tạo', async () => {
+    // Hết hạn trước hôm nay thì nút tạo khoá: ghim đồng hồ để hạn cố định 31/12/2026 luôn ở tương lai.
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-10-20T03:00:00.000Z') });
     const { r, api } = mount({
       '/admin/coupon-batches/claim-url-base': configRoute(BASE),
       '/admin/coupon-batches': (init) => (init?.method === 'POST' ? { body: { batch: 'HOA', created: 1, claimUrlBase: BASE, codes: [] } } : { body: [] }),
