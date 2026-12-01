@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { Check, ChevronRight, Copy, Gift, Leaf, Lightbulb, QrCode as QrCodeIcon } from 'lucide-react';
-import { couponsQuery, loyaltyQuery, memberCardQuery, pointsTxnPagesQuery } from '@tubutree/app-core/queries/loyalty';
+import { checkInQuery, couponsQuery, loyaltyQuery, memberCardQuery, pointsTxnPagesQuery } from '@tubutree/app-core/queries/loyalty';
 import { publicConfigQuery } from '@tubutree/app-core/queries/config';
 import { wasteMeQuery } from '@tubutree/app-core/queries/waste';
 import { pendingPointsBalanceLine } from '@tubutree/app-core/waste-copy';
@@ -68,6 +68,9 @@ export default function LoyaltyPage() {
   // Chỉ hỏi hộ chiếu khi /config/public báo `ecoPassportEnabled: true` (cùng cách `waste.enabled`): cờ tắt thì trang không phát thêm request 404.
   const passportOn = (configQ.data as { ecoPassportEnabled?: unknown } | undefined)?.ecoPassportEnabled === true;
   const passportQ = useQuery({ ...ecoPassportQuery(coreHttp), enabled: authed && passportOn });
+  // Dòng Vườn Xanh chỉ gắn sau khi thẻ hạng về; hỏi trạng thái điểm danh ngay từ đây (cùng khoá, cùng tuỳ chọn với dòng) để hai thứ về cùng lúc,
+  // dòng giữ chỗ ít phải đổi chữ.
+  useQuery({ ...checkInQuery(coreHttp), enabled: authed && isWebRouteReady('/vuon-xanh'), staleTime: 60_000, retry: false });
 
   const loadMore = usePressLock(() => txnQ.fetchNextPage());
   const [showCard, setShowCard] = useState(false);
@@ -208,7 +211,7 @@ export default function LoyaltyPage() {
 
           {/* Điểm danh chỉ làm ở Vườn Xanh: trang này chỉ báo hôm nay đã/chưa và mở Vườn Xanh. */}
           {isWebRouteReady('/vuon-xanh') && (
-            <OffersCheckInStrip authed={authed} onOpenGarden={() => router.push('/vuon-xanh')} variant="raised" className="lg:col-start-1" />
+            <OffersCheckInStrip authed={authed} onOpenGarden={() => router.push('/vuon-xanh')} reserve variant="raised" className="lg:col-start-1" />
           )}
 
           {/* Đổi quà và ví mã nằm ở hub Ưu đãi: một dòng dẫn sang, không lặp danh sách ở đây. */}

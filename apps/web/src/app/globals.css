@@ -15,8 +15,21 @@
   descent-override: 22.48%;
   line-gap-override: 0%;
 }
+/* Cùng ý cho tiêu đề (Fraunces 600): tải trước (layout.tsx) vẫn có lúc về sau lần vẽ đầu. Không có mặt này thì ngăn xếp rơi vào Georgia Bold,
+   rộng hơn Fraunces ~15%: tiêu đề dài ở 375px xuống hai dòng rồi về một dòng khi Fraunces tải xong, cả trang nhảy (Điểm Xanh: 30px, CLS 0,0283).
+   Georgia thường đậm giả ở 600 chỉ lệch Fraunces ~1% (đo trong Chromium trên các tiêu đề trang); ascent/descent của Fraunces (0,978/0,255 em,
+   không line-gap) chia cho size-adjust. Máy không có Georgia (Android) bỏ qua mặt này như trước. */
+@font-face {
+  font-family: 'Fraunces Fallback';
+  src: local('Georgia');
+  size-adjust: 98.7%;
+  ascent-override: 99.09%;
+  descent-override: 25.84%;
+  line-gap-override: 0%;
+}
 :root {
   --font-ui: 'Inter', 'Inter Fallback', system-ui, sans-serif;
+  --font-display: 'Fraunces', 'Fraunces Fallback', 'Georgia', serif;
 }
 
 @tailwind base;

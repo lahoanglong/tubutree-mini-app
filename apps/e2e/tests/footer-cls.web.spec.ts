@@ -18,14 +18,19 @@ const wasteMe = {
   openRequests: [], deskPoints: [],
 };
 
-interface Route { name: string; fixme?: string; path: string; hold: string; mock: (api: MockApi) => void }
+// Hai trang tài khoản giữ chỗ đủ (phông dự phòng chỉnh cỡ của tiêu đề, khối thân flow-root, dòng Vườn Xanh giữ chỗ) nên đo ra 0 trên Chromium
+// macOS. Trần chặt hơn trần chung để bắt thoái lui: chỉ riêng tiêu đề đổi phông hay một dòng chèn muộn đã ra 0,016–0,08, dưới trần 0,1 mà vẫn
+// nhảy thấy được.
+const CLS_SETTLED_MAX = 0.03;
+
+interface Route { name: string; fixme?: string; path: string; hold: string; max?: number; mock: (api: MockApi) => void }
 const ROUTES: Route[] = [
   {
-    name: 'thong-bao', path: '/tai-khoan/thong-bao', hold: '/me/notifications',
+    name: 'thong-bao', path: '/tai-khoan/thong-bao', hold: '/me/notifications', max: CLS_SETTLED_MAX,
     mock: (api) => { api.get('/me/notifications', () => Array.from({ length: 12 }, (_, i) => notif(i))); },
   },
   {
-    name: 'diem-xanh', path: '/tai-khoan/diem-xanh', hold: '/me/loyalty',
+    name: 'diem-xanh', path: '/tai-khoan/diem-xanh', hold: '/me/loyalty', max: CLS_SETTLED_MAX,
     mock: (api) => {
       api.get('/me/loyalty', {
         pointsBalance: 1681, pointsConvertedBalance: 119,
@@ -61,10 +66,28 @@ for (const r of ROUTES) {
     await page.context().addCookies([{ name: 'tubu_web_session', value: '1', domain: 'localhost', path: '/' }]);
     await page.addInitScript(() => {
       try { localStorage.setItem('tubu_web_session', '1'); } catch { /* không có localStorage */ }
-      const w = window as unknown as { __cls: number };
+      type Src = { node: Node | null; previousRect: DOMRectReadOnly; currentRect: DOMRectReadOnly };
+      const w = window as unknown as { __cls: number; __clsSrc: string[] };
       w.__cls = 0;
+      w.__clsSrc = [];
+      const rect = (r: DOMRectReadOnly) => `${Math.round(r.x)},${Math.round(r.y)} ${Math.round(r.width)}x${Math.round(r.height)}`;
+      const name = (n: Node | null): string => {
+        if (!n) return '?';
+        const el = n instanceof Element ? n : n.parentElement;
+        if (!el) return n.nodeName;
+        const tag = el.tagName.toLowerCase();
+        const id = el.getAttribute('data-testid') ?? el.getAttribute('aria-label') ?? (typeof el.className === 'string' ? el.className.split(' ').slice(0, 3).join('.') : '');
+        const text = (el.textContent ?? '').replace(/\s+/g, ' ').trim().slice(0, 30);
+        return `${n instanceof Element ? '' : '#text in '}${tag}[${id}] "${text}"`;
+      };
+      // Nguồn từng lần dịch chuyển (phần tử, khung trước → sau): biết phần tử nào nhảy ở lượt đo nào, không chỉ tổng.
       new PerformanceObserver((list) => {
-        for (const e of list.getEntries() as unknown as { hadRecentInput: boolean; value: number }[]) if (!e.hadRecentInput) w.__cls += e.value;
+        for (const e of list.getEntries() as unknown as { hadRecentInput: boolean; value: number; startTime: number; sources?: Src[] }[]) {
+          if (e.hadRecentInput) continue;
+          w.__cls += e.value;
+          const sources = (e.sources ?? []).map((s) => `${name(s.node)} ${rect(s.previousRect)} -> ${rect(s.currentRect)}`).join(' | ');
+          w.__clsSrc.push(`t=${Math.round(e.startTime)} v=${e.value.toFixed(4)} gutter=${window.innerWidth - document.documentElement.clientWidth} :: ${sources}`);
+        }
       }).observe({ type: 'layout-shift', buffered: true });
     });
     api.post('/auth/refresh', () => ({ accessToken: 'e2e-token', user: USER }));
@@ -87,14 +110,19 @@ for (const r of ROUTES) {
     await expect(page.locator('[aria-busy="true"]:not([role="status"])').first()).toBeVisible({ timeout: 20_000 });
     await expect(page.locator('[role="status"][aria-busy="true"]')).toHaveCount(0);
     const footerHidden = await page.evaluate(() => { const f = document.querySelector('footer[data-compact-footer]'); return !f || getComputedStyle(f).display === 'none'; });
+    const releasedAt = await page.evaluate(() => Math.round(performance.now()));
     release();
     await page.waitForLoadState('networkidle');
     await page.waitForTimeout(800);
     const cls = await page.evaluate(() => (window as unknown as { __cls: number }).__cls);
+    const sources = await page.evaluate(() => (window as unknown as { __clsSrc: string[] }).__clsSrc);
     test.info().annotations.push({ type: 'CLS', description: `${cls.toFixed(4)} footerHiddenWhileLoading=${footerHidden}` });
+    for (const s of sources) console.log(`CLS-SRC ${r.path} project=${test.info().project.name} released=${releasedAt} ${s}`);
+    const fonts = await page.evaluate(() => performance.getEntriesByType('resource').filter((e) => e.name.endsWith('.woff2')).map((e) => `${e.name.split('/').pop()}@${Math.round((e as PerformanceResourceTiming).responseEnd)}`).join(' '));
+    console.log(`CLS-FONTS ${r.path} project=${test.info().project.name} ${fonts}`);
     // scripts/release/pre-submit-lib.mjs (bước footer-cls) đọc đúng dạng dòng này.
-    console.log(`CLS ${r.path} = ${cls.toFixed(4)} footerHiddenWhileLoading=${footerHidden} project=${test.info().project.name}`);
+    console.log(`CLS ${r.path} = ${cls.toFixed(4)} footerHiddenWhileLoading=${footerHidden} project=${test.info().project.name} max=${r.max ?? CLS_MAX}`);
     expect(footerHidden).toBe(true);
-    expect(cls).toBeLessThan(CLS_MAX);
+    expect(cls).toBeLessThan(r.max ?? CLS_MAX);
   });
 }

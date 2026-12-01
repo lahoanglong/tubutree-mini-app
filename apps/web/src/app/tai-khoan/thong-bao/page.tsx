@@ -181,7 +181,9 @@ export default function NotificationsPage() {
           ) : undefined
         }
       />
-      <div className="max-md:px-4">
+      {/* flow-root: lề trên của khung chờ / danh sách (mt-4) nằm trong khối này, không gộp ra ngoài. Nếu gộp, lúc khung chờ phiên (không lề) đổi sang
+          khung chờ của trang (mt-4) cả khối tụt 16px (CLS 0,0158). */}
+      <div className="flow-root max-md:px-4">
         {/* Hết tin chưa đọc (đọc lẻ từng tin, hoặc lệnh hết giờ mà máy chủ đã làm xong) thì không còn gì để thử lại: ẩn khối. */}
         {phase === 'authenticated' && readAllError && unreadCount > 0 && (
           <div role="alert" className="mt-3 flex items-center justify-between gap-3">
