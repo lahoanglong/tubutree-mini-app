@@ -73,6 +73,15 @@ describe('PostScanOffer (web)', () => {
     expect(value(await mount(598))?.textContent).toBe('≈ 59.800đ giảm cho lần mua sau');
   });
 
+  it('trần dùng điểm 20% (w81-01): 2.000 điểm cần đơn từ 10.000đ mới dùng hết; trần 0 thì không hứa giảm', async () => {
+    mocks.cfg = { isLoaded: true, loyalty: { vndPerPointRedeem: 1, maxRedeemPct: 0.2 } };
+    expect(value(await mount(2_000))?.textContent).toBe('≈ 2.000đ giảm cho đơn từ 10.000đ');
+    mocks.cfg = { isLoaded: true, loyalty: { vndPerPointRedeem: 1, maxRedeemPct: 0 } };
+    const c = await mount(2_000);
+    expect(buttonNamed(c, 'Thêm Túi Refill a 2L vào giỏ')).toBeTruthy();
+    expect(value(c)).toBeNull();
+  });
+
   it('thêm một chạm: POST /cart/items đúng phân loại, SL 1, không nguồn riêng; chạm đúp một lệnh; nút thành "Đã thêm" và khoá; báo nổi trong thẻ', async () => {
     let resolve!: (v: unknown) => void;
     mocks.post.mockImplementation(() => new Promise((r) => (resolve = r)));

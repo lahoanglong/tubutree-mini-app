@@ -7,6 +7,7 @@ import {
   POST_SCAN_OFFERS_MAX,
   POST_SCAN_VND_PER_POINT,
   postScanCopy,
+  postScanMinOrderVnd,
   postScanValueVnd,
   postScanView,
   type PostScanCopyKey,
@@ -113,11 +114,44 @@ describe('postScanView', () => {
   });
 });
 
+describe('trần dùng điểm loyalty.max_redeem_pct (w81-01)', () => {
+  it('đơn tối thiểu để dùng hết = giá trị ÷ trần, làm tròn lên nghìn', () => {
+    expect(postScanMinOrderVnd(2_000, 0.2)).toBe(10_000);
+    expect(postScanMinOrderVnd(398, 0.2)).toBe(2_000);
+    expect(postScanMinOrderVnd(20_001, 0.2)).toBe(101_000);
+    expect(postScanMinOrderVnd(700, 0.07)).toBe(10_000);
+    expect(postScanMinOrderVnd(300, 0.1)).toBe(3_000);
+  });
+
+  it('không có trần (1 = 100%, thiếu, hỏng) thì không có đơn tối thiểu; trần 0 do nơi gọi xử lý', () => {
+    for (const none of [1, 1.5, undefined, null, Number.NaN]) expect(postScanMinOrderVnd(2_000, none)).toBeNull();
+  });
+
+  it('trần 20%: dòng giá trị nói đơn tối thiểu để dùng hết', () => {
+    expect(postScanView({ points: 2_000, vndPerPointRedeem: 1, maxRedeemPct: 0.2, landing: null }, money).valueText).toBe('≈ 2.000đ giảm cho đơn từ 10.000đ');
+    expect(postScanView({ points: 398, maxRedeemPct: 0.2, landing: null }, money).valueText).toBe('≈ 398đ giảm cho đơn từ 2.000đ');
+  });
+
+  it('trần 0 (admin tắt dùng điểm): không hứa giảm, vẫn có gói gợi ý', () => {
+    const landing: RefillLandingDTO = { enabled: true, pairs: [pair(SOAP, SOAP_REFILL)] };
+    const v = postScanView({ points: 2_000, vndPerPointRedeem: 1, maxRedeemPct: 0, landing }, money);
+    expect(v.valueText).toBeNull();
+    expect(v.offers).toHaveLength(1);
+  });
+
+  it('trần 100% hay cấu hình chưa về: câu cũ "cho lần mua sau"', () => {
+    for (const pct of [1, undefined, null]) {
+      expect(postScanView({ points: 2_000, maxRedeemPct: pct, landing: null }, money).valueText).toBe('≈ 2.000đ giảm cho lần mua sau');
+    }
+  });
+});
+
 describe('chữ của thẻ', () => {
   it('mọi chữ vừa ngân sách độ dài ở trường hợp xấu nhất', () => {
     const worst: Record<PostScanCopyKey, string> = {
       region: postScanCopy('region'),
       value: postScanCopy('value', { vnd: '999.999.999' }),
+      valueMinOrder: postScanCopy('valueMinOrder', { vnd: '999.999.999', min: '999.999.999' }),
       add: postScanCopy('add'),
       added: postScanCopy('added'),
       addAria: postScanCopy('addAria', { name: 'x' }),
