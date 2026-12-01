@@ -1,4 +1,5 @@
 import type { CancelReasonBody } from '@tubutree/app-core/cancel-reasons';
+import type { ContentTouch } from '@tubutree/app-core/content/content-touch';
 import type { DeliverySchedule } from '@tubutree/app-core/api/config';
 import { flashAllowancePath } from '@tubutree/app-core/api/flash-allowance';
 import { normalizeSuggestMeta, type BrandCount, type SuggestMeta } from '@tubutree/app-core/api/catalog';
@@ -20,10 +21,12 @@ import type {
   PendingGiftRedemptionDTO,
   PickupOptionsResponse,
   ProductStoryConfig,
+  QuantityTier,
   QuotePendingGiftDTO,
   ShippingFeeWaivedReason,
   WastePublicFlags,
 } from '@tubutree/shared-types';
+import type { ReviewMediaGalleryItem, ReviewSource, ReviewSourceCounts } from '@tubutree/app-core/api/reviews';
 import { cartStorefrontSlug } from './cart-key';
 import type { MyRefund, RefundBankInput, ReturnReasonCode } from '../utils/refund-rules';
 import { imageTimeout } from './http';
@@ -93,6 +96,8 @@ export interface ProductDetail {
   partnerOwned?: boolean;
   /** Câu chuyện sản phẩm do Admin Story Studio lưu; `resolveStoryConfig` và `reelDisabled` đọc nó (cùng kiểu với `ProductDetail` của app-core). */
   storyConfig?: ProductStoryConfig | null;
+  /** Bậc giảm giá mua nhiều; rỗng hoặc thiếu khi không áp dụng. */
+  quantityTiers?: QuantityTier[];
 }
 
 export interface ProductFulfiller {
@@ -129,6 +134,10 @@ export interface CartLine {
   flashLimitNotice?: string | null;
   /** Nơi giao dòng này (D4): kho Tubu, gian hàng đối tác tự giao, hoặc không giao được. API cũ chưa trả. */
   fulfiller?: LineFulfiller;
+  /** Bậc giảm giá mua nhiều áp dụng cho sản phẩm của dòng này. */
+  quantityTiers?: QuantityTier[];
+  /** Số tiền giảm mua nhiều riêng của dòng này (đã nằm trong `CartSummary.quantityTierDiscount`). */
+  quantityTierLineDiscount?: number;
 }
 
 export interface LineFulfiller {
@@ -189,6 +198,10 @@ export interface CartSummary {
   subtotal: number;
   /** Giảm giá combo của gian hàng đang ghi công (đã trừ trước khi tính mã); API cũ chưa trả → coi như 0. */
   comboDiscount?: number;
+  /** Phần giảm của Thùng Xanh (nằm trong `comboDiscount`); API cũ chưa trả → coi như 0. */
+  greenBoxDiscount?: number;
+  /** Phần giảm mua nhiều theo bậc số lượng (nằm trong `comboDiscount`); API cũ chưa trả → coi như 0. */
+  quantityTierDiscount?: number;
   /** Các combo đã khớp của giỏ (id, tên, dòng, số giảm); tổng `discount` bằng `comboDiscount`. API cũ chưa trả → coi như rỗng, mọi dòng là dòng lẻ. */
   comboGroups?: CartComboGroup[];
   /** CHỈ ở máy khách (`recompute`): giỏ vừa sửa, chờ máy chủ tính lại; `comboDiscount` đã về 0 nhưng `comboGroups[].discount` còn số lần trước. Máy chủ không trả trường này. */
@@ -217,6 +230,10 @@ export interface CheckoutQuote {
   /** Mã bị kẹp ở trần giảm gộp voucher + Điểm Xanh (`loyalty.max_redeem_pct` tạm tính): câu giải thích vì sao mã giảm ít hơn mệnh giá. null/không có = không kẹp. */
   couponCapNote?: string | null;
   comboDiscount: number;
+  /** Phần giảm của Thùng Xanh (nằm trong `comboDiscount`); API cũ chưa trả → coi như 0. */
+  greenBoxDiscount?: number;
+  /** Phần giảm mua nhiều theo bậc số lượng (nằm trong `comboDiscount`); API cũ chưa trả → coi như 0. */
+  quantityTierDiscount?: number;
   /** Ưu đãi hạng thành viên tự động (API cũ chưa trả). */
   tierDiscount?: number;
   pointsUsed: number;
@@ -664,6 +681,8 @@ export const placeOrder = (
     referralCode?: string;
     /** `?l=` của link CTV khách mở (store storefront-context). */
     affiliateLinkCode?: string;
+    /** Bài/video Cẩm nang khách chạm gần nhất (7 ngày): máy chủ đóng dấu nguồn lên đơn. */
+    contentSource?: ContentTouch;
     storefrontSlug?: string;
     itemIds?: string[];
     /** Ô "Nhận hành trình đơn hàng qua Zalo"; thiếu khi ô không hiện thì máy chủ dùng lựa chọn đã nhớ. */
@@ -682,6 +701,7 @@ export const placeOrder = (
     .then((r) => r.data);
 
 // Reviews
+export type { ReviewMediaGalleryItem, ReviewSource, ReviewSourceCounts };
 export interface ReviewItem {
   id: string;
   rating: number;
@@ -693,6 +713,16 @@ export interface ReviewItem {
   verifiedPurchase?: boolean;
   /** Khoá thẻ cảm nhận Góc Sống Xanh (`review.eco.<khoá>`); thiếu khi API cũ. */
   ecoTags?: string[];
+  /** Nguồn đánh giá (APP hoặc sàn TMĐT); thiếu khi API cũ → coi như APP. */
+  source?: ReviewSource;
+  /** Tên gian hàng chính hãng trên sàn (khi nhập từ sàn). */
+  sourceShopName?: string | null;
+  /** Tên người mua hiển thị phía sàn. */
+  externalAuthorName?: string | null;
+  /** Phân loại khách đã mua trên sàn. */
+  variantLabel?: string | null;
+  /** Thời điểm khách viết trên sàn (ISO). */
+  externalReviewedAt?: string | null;
 }
 export interface ReviewSummary {
   average: number;
@@ -701,6 +731,10 @@ export interface ReviewSummary {
   /** Số đánh giá có ảnh đang hiện (số trên chip "Có ảnh"); thiếu khi API cũ. */
   photoCount?: number;
   distribution?: Record<string, number>;
+  /** Số lượng theo nguồn (all, withPhoto, marketplace, app); thiếu khi API cũ. */
+  sourceCounts?: ReviewSourceCounts;
+  /** Dải ảnh khách đã mua (tối đa 12 ảnh gần nhất); thiếu khi API cũ. */
+  mediaGallery?: ReviewMediaGalleryItem[];
   items: ReviewItem[];
   /** Còn trang sau thì gửi lại kèm cùng chip để lấy tiếp; null là hết. Thiếu khi API cũ (chưa phân trang). */
   nextCursor?: string | null;

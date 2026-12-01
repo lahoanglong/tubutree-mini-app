@@ -209,11 +209,12 @@ export const SHOP_COPY: Record<string, string> = {
   'campaign.productsEmpty': 'Chương trình chưa có sản phẩm',
   'campaign.backHome': 'Về trang chủ',
 
-  // Cẩm nang (chỉ web: /cam-nang, /cam-nang/<slug>): bài viết mẹo dọn nhà, chọn quà, sống xanh do admin soạn.
+  // Cẩm nang (web /cam-nang, Mini /guides): bài viết sức khoẻ, dọn nhà, chọn quà, sống xanh do admin soạn.
   'guide.title': 'Cẩm nang',
   'guide.intro': 'Mẹo dọn nhà, chọn quà và sống xanh mỗi ngày, kèm món dùng được ngay ở Tubu Tree.',
   'guide.published': 'Đăng {date}',
   'guide.updated': 'Cập nhật {date}',
+  'guide.reviewed': 'Đã duyệt {date}',
   'guide.shopTitle': 'Mua chính hãng tại Tubu Tree',
   'guide.relatedTitle': 'Bài khác trong Cẩm nang',
   'guide.empty': 'Cẩm nang chưa có bài nào',
@@ -222,6 +223,40 @@ export const SHOP_COPY: Record<string, string> = {
   'guide.notFoundBody': 'Bài có thể đã được gỡ. Xem các bài khác trong Cẩm nang nhé.',
   'guide.backList': 'Về Cẩm nang',
   'guide.seeProducts': 'Xem sản phẩm',
+  'guide.disclaimer': 'Bài viết chỉ để tham khảo, không thay lời khuyên của bác sĩ.',
+  'guide.topicsTitle': 'Chủ đề',
+  'guide.latestTitle': 'Bài mới',
+  'guide.topicCount': '{n} bài',
+  'guide.faqTitle': 'Câu hỏi thường gặp',
+  'guide.sourcesTitle': 'Nguồn tham khảo',
+  'guide.relatedGuides': 'Cẩm nang liên quan',
+  'guide.share': 'Chia sẻ bài viết',
+  'guide.topicEmpty': 'Chủ đề này chưa có bài nào',
+  'guide.topicNotFound': 'Không tìm thấy chủ đề này',
+  'guide.topicEmptyBody': 'Bài mới sẽ lên sớm. Bạn xem các chủ đề khác nhé.',
+
+  // Video mẹo (web /cam-nang/video, Mini /clips): video ngắn gắn sản phẩm, đăng ở admin /admin/cam-nang tab Video.
+  'clip.title': 'Video mẹo',
+  'clip.intro': 'Video ngắn về mẹo dọn nhà, chăm bé và sống xanh, kèm món dùng được ngay ở Tubu Tree.',
+  'clip.openAria': 'Xem video: {title}',
+  'clip.playAria': 'Phát video: {title}',
+  'clip.toggleAria': 'Phát hoặc dừng video',
+  'clip.mute': 'Tắt tiếng',
+  'clip.unmute': 'Bật tiếng',
+  'clip.share': 'Chia sẻ video',
+  'clip.more': 'Xem thêm',
+  'clip.less': 'Thu gọn',
+  'clip.add': 'Thêm giỏ',
+  'clip.addAria': 'Thêm {name} vào giỏ',
+  'clip.empty': 'Chưa có video nào',
+  'clip.emptyBody': 'Video mới sẽ lên sớm. Bạn xem sản phẩm trước nhé.',
+  'clip.loadError': 'Không tải được video',
+  'clip.failed': 'Video này chưa phát được',
+  'clip.notFound': 'Không tìm thấy video này',
+  'clip.notFoundBody': 'Video có thể đã được gỡ. Xem các video khác nhé.',
+  'clip.backList': 'Về Video mẹo',
+  'clip.productsTitle': 'Món trong video',
+  'clip.seeAll': 'Xem video',
 
   // Mã giảm giá
   'coupon.title': 'Mã giảm giá',
@@ -984,6 +1019,23 @@ export const SHOP_COPY: Record<string, string> = {
   'loyalty.expiringRedeemable': 'Điểm sắp hết hạn là điểm thường: đổi quà dùng được ngay {n} điểm',
   // Thẻ thành viên số (sheet mã QR): mã thành viên không đổi theo thời gian nên ảnh chụp màn hình quét được khi máy mất mạng ở quầy.
   'loyalty.cardOfflineHint': 'Mất mạng ở quầy? Chụp sẵn thẻ này, mã không đổi nên vẫn quét được.',
+  // Đánh giá có nguồn sàn TMĐT & dải ảnh từ khách đã mua (W85).
+  'review.galleryTitle': 'Ảnh từ khách đã mua',
+  'review.galleryOpenAria': 'Xem ảnh đánh giá của {author}',
+  'review.filterMarketplace': 'Từ sàn TMĐT',
+  'review.sourceShop': 'Đã mua trên sàn · {shop}',
+  'review.sourceGeneric': 'Đã mua trên sàn TMĐT',
+  'review.variantLabel': 'Phân loại: {variant}',
+  // Mua nhiều giảm sâu: bậc giảm theo số lượng ở PDP, giỏ và thanh toán (W85).
+  'qtyTier.title': 'Mua nhiều giảm sâu',
+  'qtyTier.pill': 'Mua từ {n} giảm {pct}%',
+  'qtyTier.pillAria': 'Chọn số lượng {n} để giảm {pct}%',
+  'qtyTier.activeSave': 'Đang giảm {pct}% · Tiết kiệm {save}',
+  'qtyTier.cartNudge': 'Thêm {n} giảm {pct}%',
+  'qtyTier.cartUpgrade': 'Đã giảm {pct}% · Thêm {n} giảm {next}%',
+  'qtyTier.cartApplied': 'Đã giảm {pct}% mua nhiều',
+  'qtyTier.cartNudgeAria': 'Tăng số lượng lên {n} để giảm {pct}%',
+  'qtyTier.rowLabel': 'Mua nhiều giảm sâu',
 };
 
 /** Thuật ngữ không được xuất hiện trong chữ hiển thị cho khách; `use` là chữ thay thế. Bảng gốc: ux-copy mục D2 và thiết kế §4 Q5. */

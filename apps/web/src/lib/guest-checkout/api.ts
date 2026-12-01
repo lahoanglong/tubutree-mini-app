@@ -1,4 +1,5 @@
 import { syncServerClock } from '@tubutree/app-core/server-clock';
+import type { ContentTouch } from '@tubutree/app-core/content/content-touch';
 import type { CodSwitchResultDTO, GiftTrialSummaryDTO, GuestOrderLookupDTO, GuestOrderTrackDTO, GuestReorderDTO } from '@tubutree/shared-types';
 import { apiFetch } from '../client-api';
 import type { BankQrDTO, QuoteShipment } from '../shop-client';
@@ -33,6 +34,7 @@ export interface GuestQuote {
   discount: number;
   comboDiscount: number;
   greenBoxDiscount?: number;
+  quantityTierDiscount?: number;
   shippingFee: number;
   giftTrial?: GiftTrialSummaryDTO;
   total: number;
@@ -64,6 +66,8 @@ export interface GuestPlaceBody {
   referralCode?: string;
   /** `?l=` mã link CTV đi cùng mã giới thiệu đó. */
   affiliateLinkCode?: string;
+  /** Bài/video Cẩm nang khách chạm gần nhất (7 ngày): máy chủ đóng dấu nguồn lên đơn. */
+  contentSource?: ContentTouch;
   trackingKey: string;
   website?: string;
   fillMs: number;
@@ -96,6 +100,7 @@ export interface GuestCartQuote {
   discount?: number;
   comboDiscount: number;
   greenBoxDiscount?: number;
+  quantityTierDiscount?: number;
   shippingFee: number | null;
   total: number | null;
   /** Phường, tỉnh của địa chỉ vừa tính phí (dòng "Giao tới …" của giỏ); null khi thiết bị chưa có địa chỉ. API cũ không trả: undefined. */

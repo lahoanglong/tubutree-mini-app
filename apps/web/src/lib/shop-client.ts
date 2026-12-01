@@ -1,6 +1,7 @@
 'use client';
 
 import type { CancelReasonBody } from '@tubutree/app-core/cancel-reasons';
+import type { ContentTouch } from '@tubutree/app-core/content/content-touch';
 import type { DeliverySchedule } from '@tubutree/app-core/api/config';
 import type {
   CartComboGroup,
@@ -9,6 +10,7 @@ import type {
   CodSwitchResultDTO,
   GiftTrialSummaryDTO,
   PendingGiftRedemptionDTO,
+  QuantityTier,
   QuotePendingGiftDTO,
   ShippingFeeWaivedReason,
 } from '@tubutree/shared-types';
@@ -48,6 +50,10 @@ export interface CartLine {
   soldPct?: number | null;
   /** Số lượng vượt giới hạn mua Giờ vàng nên dòng tính giá thường: câu giải thích từ server. */
   flashLimitNotice?: string | null;
+  /** Bậc giảm giá mua nhiều áp dụng cho sản phẩm của dòng này. */
+  quantityTiers?: QuantityTier[];
+  /** Số tiền giảm mua nhiều riêng của dòng này (đã nằm trong `CartSummary.quantityTierDiscount`). */
+  quantityTierLineDiscount?: number;
 }
 export interface LineFulfiller {
   kind: 'TUBU' | 'MERCHANT' | 'UNAVAILABLE';
@@ -82,6 +88,10 @@ export interface CartSummary {
   subtotal: number;
   /** Giảm giá combo của gian hàng đang ghi công (đã trừ trước khi tính mã); API cũ chưa trả → coi như 0. */
   comboDiscount?: number;
+  /** Phần giảm của Thùng Xanh (nằm trong `comboDiscount`); API cũ chưa trả → coi như 0. */
+  greenBoxDiscount?: number;
+  /** Phần giảm mua nhiều theo bậc số lượng (nằm trong `comboDiscount`); API cũ chưa trả → coi như 0. */
+  quantityTierDiscount?: number;
   /** Các combo đã khớp của giỏ (id, tên, dòng, số giảm); tổng `discount` bằng `comboDiscount`. API cũ chưa trả → coi như rỗng, mọi dòng là dòng lẻ. */
   comboGroups?: CartComboGroup[];
   /** Mức giảm của mã, tính trên phần hàng sau combo (cùng số báo giá checkout trừ). */
@@ -122,6 +132,10 @@ export interface CheckoutQuote {
   couponCapNote?: string | null;
   /** Ưu đãi combo và ưu đãi hạng thành viên: hai khoản riêng ngoài `discount` (mã) và `pointsDiscount`. API cũ chưa trả. */
   comboDiscount?: number;
+  /** Phần giảm của Thùng Xanh (nằm trong `comboDiscount`); API cũ chưa trả → coi như 0. */
+  greenBoxDiscount?: number;
+  /** Phần giảm mua nhiều theo bậc số lượng (nằm trong `comboDiscount`); API cũ chưa trả → coi như 0. */
+  quantityTierDiscount?: number;
   tierDiscount?: number;
   pointsUsed: number;
   pointsDiscount: number;
@@ -429,6 +443,8 @@ export const placeOrder = (
     referralCode?: string;
     /** `?l=` của link CTV khách mở (storefront-context): máy chủ chỉ lưu khi link thuộc đúng người giới thiệu của đơn. */
     affiliateLinkCode?: string;
+    /** Bài/video Cẩm nang khách chạm gần nhất (7 ngày): máy chủ đóng dấu nguồn lên đơn. */
+    contentSource?: ContentTouch;
     /** Ô "Nhận hành trình đơn hàng qua Zalo"; thiếu khi ô không hiện thì máy chủ dùng lựa chọn đã nhớ. */
     orderZaloConsent?: boolean;
     /** PO A1: gửi thêm tin giao hàng (không kèm giá) cho số người nhận; máy chủ chỉ ghi khi có `orderZaloConsent: true`. */

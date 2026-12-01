@@ -1,5 +1,5 @@
 import { Transform, Type } from 'class-transformer';
-import { ArrayMaxSize, ArrayMinSize, IsArray, IsBoolean, IsEmail, IsInt, IsNotEmpty, IsObject, IsOptional, IsString, Matches, Max, MaxLength, Min, ValidateNested } from 'class-validator';
+import { Allow, ArrayMaxSize, ArrayMinSize, IsArray, IsBoolean, IsEmail, IsInt, IsNotEmpty, IsObject, IsOptional, IsString, Matches, Max, MaxLength, Min, ValidateNested } from 'class-validator';
 import { PaymentMethod } from '@tubutree/shared-types';
 import { IsIn } from 'class-validator';
 import { Trim } from '../../../common/decorators/trim.decorator';
@@ -126,6 +126,12 @@ export class PlaceOrderDto extends CheckoutPickupFieldsDto {
    * (đơn vẫn đặt), không trả 400: dữ liệu ghi công lỗi không được chặn khách mua.
    */
   @IsOptional() @Trim() @IsString() @MaxLength(64) affiliateLinkCode?: string;
+
+  /**
+   * Bài hoặc video Cẩm nang khách chạm gần nhất ({type, id, at}): máy chủ đóng dấu lên đơn để thống kê hiệu quả. Hỏng, quá 7 ngày hay nội dung
+   * không còn đăng thì bỏ qua (đơn vẫn đặt), không trả 400: dữ liệu ghi công lỗi không được chặn khách mua.
+   */
+  @IsOptional() @Allow() contentSource?: unknown;
 
   /** ID các dòng giỏ được CHỌN để thanh toán. Rỗng/thiếu = toàn giỏ (tương thích ngược). */
   // Giới hạn để 1 request không ép server duyệt mảng vô hạn (giỏ thật tối đa vài chục dòng).

@@ -23,12 +23,15 @@
     "reconcile:wallet": "tsx scripts/reconcile-wallet.ts",
     "wp-image:sync": "tsx scripts/wp-image-sync.ts",
     "blog:import-articles": "tsx scripts/import-blog-articles.ts",
+    "clips:import": "tsx scripts/import-shorts.ts",
     "go-live:check": "tsx scripts/go-live-check.ts"
   },
   "prisma": {
     "seed": "tsx prisma/seed.ts"
   },
   "dependencies": {
+    "@aws-sdk/client-s3": "3.1169.0",
+    "@aws-sdk/s3-request-presigner": "3.1169.0",
     "@nestjs/bullmq": "^10.2.3",
     "@nestjs/common": "^10.4.15",
     "@nestjs/config": "^3.3.0",

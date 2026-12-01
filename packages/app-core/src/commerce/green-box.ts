@@ -46,9 +46,14 @@ export function greenBoxDiscountOf(src: { comboDiscount?: number | null; greenBo
   return Math.min(gb, Math.max(0, nat(src?.comboDiscount) ?? 0));
 }
 
-/** Dòng "Giảm giá combo" khi Hộp Xanh có dòng riêng: phần combo thật còn lại. */
-export function comboOnlyDiscount(src: { comboDiscount?: number | null; greenBoxDiscount?: unknown } | null | undefined): number {
-  return Math.max(0, (nat(src?.comboDiscount) ?? 0) - greenBoxDiscountOf(src));
+/** Dòng "Giảm giá combo" khi Hộp Xanh và Mua nhiều giảm sâu có dòng riêng: phần combo thật còn lại. */
+export function comboOnlyDiscount(
+  src: { comboDiscount?: number | null; greenBoxDiscount?: unknown; quantityTierDiscount?: unknown } | null | undefined,
+): number {
+  const total = nat(src?.comboDiscount) ?? 0;
+  const gb = greenBoxDiscountOf(src);
+  const qt = Math.min(nat(src?.quantityTierDiscount) ?? 0, Math.max(0, total - gb));
+  return Math.max(0, total - gb - qt);
 }
 
 export interface GreenBoxProgressView {

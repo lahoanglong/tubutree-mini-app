@@ -29,6 +29,10 @@ export function returnWindowClosed(order: { deliveredAt: Date | null; updatedAt:
  */
 export const reviewRewardLockKey = (userId: string, productId: string): string => `review-reward:${userId}:${productId}`;
 
+/** Đánh giá khách viết trong app: luôn có khách và lần mua. Đánh giá nhập từ sàn (source khác APP) không có cả hai. */
+export const isAppReview = <T extends { userId: string | null; orderId: string | null }>(r: T): r is T & { userId: string; orderId: string } =>
+  r.userId !== null && r.orderId !== null;
+
 /** Trạng thái đánh giá của một dòng ở màn chi tiết đơn: đánh giá khách đã viết cho lần mua này, hoặc còn viết được không. */
 export interface OrderLineReview {
   reviewId: string | null;
@@ -180,7 +184,7 @@ export async function pendingReviewCounts(db: PendingReviewDb, orders: readonly 
       select: { orderItemId: true },
     }),
   ]);
-  for (const r of reviews) if (ownerOf.get(r.orderId) === r.userId) invite.get(r.orderId)?.delete(r.productId);
+  for (const r of reviews.filter(isAppReview)) if (ownerOf.get(r.orderId) === r.userId) invite.get(r.orderId)?.delete(r.productId);
   for (const l of returnedLines) {
     const line = productOfLine.get(l.orderItemId);
     if (line) invite.get(line.orderId)?.get(line.productId)?.delete(l.orderItemId);

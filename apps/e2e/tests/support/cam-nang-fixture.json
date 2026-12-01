@@ -1,0 +1,60 @@
+{
+  "topic": { "slug": "ve-sinh-nha-cua", "name": "Vệ sinh nhà cửa", "intro": "Mẹo giữ nhà sạch bằng đồ sinh học, dùng được ngay trong bếp và phòng tắm.", "coverImage": null, "articleCount": 2 },
+  "emptyTopic": { "slug": "chu-de-rong", "name": "Chủ đề chưa có bài", "intro": "", "coverImage": null, "articleCount": 0 },
+  "articles": [
+    {
+      "slug": "rua-chen-bang-bo-hon",
+      "title": "Rửa chén bằng bồ hòn có sạch dầu không?",
+      "description": "Cách dùng nước rửa chén bồ hòn cho đúng, kèm vài mẹo tiết kiệm.",
+      "coverImage": null,
+      "coverAlt": null,
+      "publishedAt": "2026-11-20T03:00:00.000Z",
+      "updatedAt": "2026-11-25T03:00:00.000Z",
+      "topic": { "slug": "ve-sinh-nha-cua", "name": "Vệ sinh nhà cửa" }
+    },
+    {
+      "slug": "khu-mui-tu-lanh",
+      "title": "Khử mùi tủ lạnh bằng đồ có sẵn trong bếp",
+      "description": "Ba cách khử mùi tủ lạnh không cần hoá chất.",
+      "coverImage": null,
+      "coverAlt": null,
+      "publishedAt": "2026-11-18T03:00:00.000Z",
+      "updatedAt": "2026-11-18T03:00:00.000Z",
+      "topic": { "slug": "ve-sinh-nha-cua", "name": "Vệ sinh nhà cửa" }
+    },
+    {
+      "slug": "qua-tet-cho-bo-me",
+      "title": "Gợi ý quà Tết cho bố mẹ",
+      "description": "Quà Tết thiết thực, không lo thừa.",
+      "coverImage": null,
+      "coverAlt": null,
+      "publishedAt": "2026-11-15T03:00:00.000Z",
+      "updatedAt": "2026-11-15T03:00:00.000Z",
+      "topic": { "slug": "qua-tang", "name": "Quà tặng" }
+    }
+  ],
+  "page2": [
+    {
+      "slug": "bai-trang-hai",
+      "title": "Bài ở trang hai của danh sách",
+      "description": "Chỉ hiện sau khi bấm Xem thêm.",
+      "coverImage": null,
+      "coverAlt": null,
+      "publishedAt": "2026-11-10T03:00:00.000Z",
+      "updatedAt": "2026-11-10T03:00:00.000Z",
+      "topic": null
+    }
+  ],
+  "detail": {
+    "bodyHtml": "<p>Bồ hòn là chất giặt rửa có sẵn từ cây.</p><h2>Cách dùng</h2><p>Pha loãng rồi rửa như bình thường.</p><p>{{product:nuoc-rua-chen-bo-ket-mss-e2e}}</p><p>Xả lại bằng nước sạch.</p>",
+    "faq": [
+      { "q": "Rửa chén bằng bồ hòn có hại da tay không?", "a": "Thường dịu hơn nước rửa chén tẩy mạnh, nhưng da rất nhạy cảm thì thử trước một ít." },
+      { "q": "Một chai dùng được bao lâu?", "a": "Khoảng một tháng cho gia đình bốn người." }
+    ],
+    "sources": [{ "label": "Hướng dẫn dùng bồ hòn", "url": "https://example.org/bo-hon" }],
+    "bylineName": "Biên tập Tubu Tree",
+    "expertName": "Nguyễn Thị Hoa",
+    "expertTitle": "Dược sĩ",
+    "reviewedAt": "2026-11-24T03:00:00.000Z"
+  }
+}

@@ -33,7 +33,8 @@ function makePrisma(over: Record<string, unknown> = {}) {
     variation: { findMany: jest.fn().mockResolvedValue([{ id: 'v1' }]) },
     order: { findMany: jest.fn().mockResolvedValue([PURCHASE_O1]) }, // một lần mua đã nhận
     review: {
-      findUnique: jest.fn().mockResolvedValue(null), // đơn này chưa có đánh giá
+      findFirst: jest.fn().mockResolvedValue(null), // đơn này chưa có đánh giá
+      findUnique: jest.fn().mockResolvedValue(null),
       findMany: jest.fn().mockResolvedValue([]), // chưa đánh giá đơn nào
       create: jest.fn().mockResolvedValue({ id: 'r1', images: [] }),
       update: jest.fn().mockResolvedValue({ id: 'old', rating: 3, images: [] }),
@@ -78,7 +79,7 @@ describe('ReviewsService.create', () => {
     const withExisting = () =>
       makePrisma({
         review: {
-          findUnique: jest.fn().mockResolvedValue(existing),
+          findFirst: jest.fn().mockResolvedValue(existing),
           findMany: jest.fn().mockResolvedValue([{ orderId: 'o1' }]),
           create: jest.fn(),
           update: jest.fn().mockResolvedValue({ ...existing, rating: 2, comment: 'đổi ý', images: [] }),
@@ -95,7 +96,7 @@ describe('ReviewsService.create', () => {
     it('phản hồi sau khi sửa không lộ cột nội bộ imageVersions (trigger giữ, không phải dữ liệu của khách)', async () => {
       const prisma = makePrisma({
         review: {
-          findUnique: jest.fn().mockResolvedValue(existing),
+          findFirst: jest.fn().mockResolvedValue(existing),
           findMany: jest.fn().mockResolvedValue([{ orderId: 'o1' }]),
           create: jest.fn(),
           update: jest.fn().mockResolvedValue({ ...existing, rating: 2, images: ['x.jpg'], imageVersions: ['x.jpg'] }),
@@ -119,7 +120,7 @@ describe('ReviewsService.create', () => {
       expect(p.review.create).not.toHaveBeenCalled();
       expect(p.review.update).toHaveBeenCalledTimes(1);
       expect(p.review.update.mock.calls[0][0]).toEqual({
-        where: { userId_productId_orderId: { userId: 'u1', productId: 'p1', orderId: 'o1' } },
+        where: { id: 'old', userId: 'u1' },
         data: {
           rating: 2,
           comment: 'đổi ý',
@@ -170,7 +171,7 @@ describe('ReviewsService.create', () => {
     it('luật điều kiện giữ nguyên: đã có đánh giá nhưng không còn đơn DELIVERED → BadRequest, không sửa', async () => {
       const prisma = makePrisma({
         order: { findMany: jest.fn().mockResolvedValue([]) },
-        review: { findUnique: jest.fn().mockResolvedValue(existing), findMany: jest.fn(), update: jest.fn(), create: jest.fn() },
+        review: { findFirst: jest.fn().mockResolvedValue(existing), findMany: jest.fn(), update: jest.fn(), create: jest.fn() },
       });
       await expect(
         new ReviewsService(prisma, analytics, loyalty).create('u1', 'tinh-dau', { ...dto, orderId: 'o1' } as never),
@@ -182,7 +183,7 @@ describe('ReviewsService.create', () => {
       const gone = Object.assign(new Error('not found'), { code: 'P2025' });
       const prisma = makePrisma({
         review: {
-          findUnique: jest.fn().mockResolvedValueOnce(existing).mockResolvedValue(null),
+          findFirst: jest.fn().mockResolvedValueOnce(existing).mockResolvedValue(null),
           findMany: jest.fn().mockResolvedValue([{ orderId: 'o1' }]),
           create: jest.fn().mockResolvedValue({ id: 'r-new', images: [] }),
           update: jest.fn().mockRejectedValue(gone),
@@ -199,7 +200,7 @@ describe('ReviewsService.create', () => {
       const gone = Object.assign(new Error('not found'), { code: 'P2025' });
       const prisma = makePrisma({
         review: {
-          findUnique: jest.fn().mockResolvedValue(existing),
+          findFirst: jest.fn().mockResolvedValue(existing),
           findMany: jest.fn().mockResolvedValue([{ orderId: 'o1' }]),
           create: jest.fn(),
           update: jest.fn().mockRejectedValue(gone),
@@ -215,12 +216,13 @@ describe('ReviewsService.create', () => {
     it('chỉ chủ đánh giá sửa được: tìm và ghi luôn theo userId của người gọi', async () => {
       const prisma = withExisting();
       await new ReviewsService(prisma, analytics, loyalty).create('u2', 'tinh-dau', { ...dto, orderId: 'o1' } as never);
-      const p = prisma as unknown as P & { review: { findUnique: jest.Mock } };
-      expect(p.review.findUnique).toHaveBeenCalledWith({
-        where: { userId_productId_orderId: { userId: 'u2', productId: 'p1', orderId: 'o1' } },
+      const p = prisma as unknown as P & { review: { findFirst: jest.Mock } };
+      expect(p.review.findFirst).toHaveBeenCalledWith({
+        where: { userId: 'u2', productId: 'p1', orderId: 'o1' },
       });
       expect(p.review.update.mock.calls[0][0].where).toEqual({
-        userId_productId_orderId: { userId: 'u2', productId: 'p1', orderId: 'o1' },
+        id: 'old',
+        userId: 'u2',
       });
     });
 
@@ -235,7 +237,7 @@ describe('ReviewsService.create', () => {
   describe('đánh giá theo từng lần mua', () => {
     type Db = PrismaService & {
       order: { findMany: jest.Mock };
-      review: { findUnique: jest.Mock; findMany: jest.Mock; create: jest.Mock; update: jest.Mock };
+      review: { findFirst: jest.Mock; findUnique: jest.Mock; findMany: jest.Mock; create: jest.Mock; update: jest.Mock };
       pointsTransaction: { create: jest.Mock; findMany: jest.Mock };
       user: { update: jest.Mock };
       $executeRaw: jest.Mock;
@@ -270,8 +272,8 @@ describe('ReviewsService.create', () => {
     it('khách chọn đơn → đánh giá gắn đúng đơn đó', async () => {
       const prisma = twoPurchases(['o1']);
       await create(prisma, { orderId: 'o2' });
-      expect(prisma.review.findUnique).toHaveBeenCalledWith({
-        where: { userId_productId_orderId: { userId: 'u1', productId: 'p1', orderId: 'o2' } },
+      expect(prisma.review.findFirst).toHaveBeenCalledWith({
+        where: { userId: 'u1', productId: 'p1', orderId: 'o2' },
       });
       expect(prisma.review.create.mock.calls[0]![0].data).toMatchObject({ userId: 'u1', productId: 'p1', orderId: 'o2' });
     });
@@ -297,13 +299,14 @@ describe('ReviewsService.create', () => {
 
     it('không gửi đơn và mọi đơn đã có đánh giá → sửa đánh giá mới nhất như app cũ, không tạo thêm', async () => {
       const prisma = twoPurchases(['o2', 'o1']);
-      prisma.review.findUnique.mockResolvedValue({ id: 'r-o2', userId: 'u1', productId: 'p1', orderId: 'o2', pointsEarned: 0 });
+      prisma.review.findFirst.mockResolvedValue({ id: 'r-o2', userId: 'u1', productId: 'p1', orderId: 'o2', pointsEarned: 0 });
       prisma.review.update.mockResolvedValue({ id: 'r-o2', rating: 5, images: [] });
       const out = await create(prisma);
       expect(out).toMatchObject({ id: 'r-o2', updated: true });
       expect(prisma.review.create).not.toHaveBeenCalled();
       expect(prisma.review.update.mock.calls[0]![0].where).toEqual({
-        userId_productId_orderId: { userId: 'u1', productId: 'p1', orderId: 'o2' },
+        id: 'r-o2',
+        userId: 'u1',
       });
     });
 
@@ -548,7 +551,7 @@ describe('ReviewsService.create', () => {
       const prisma = makePrisma({
         review: {
           findMany: jest.fn().mockResolvedValue([]),
-          findUnique: jest.fn().mockResolvedValue(existing),
+          findFirst: jest.fn().mockResolvedValue(existing),
           update: jest.fn().mockResolvedValue(existing),
           aggregate: jest.fn().mockResolvedValue({ _avg: { rating: 5 }, _count: 1 }),
         },
@@ -563,7 +566,7 @@ describe('ReviewsService.create', () => {
       const prisma = makePrisma({
         review: {
           findMany: jest.fn().mockResolvedValue([]),
-          findUnique: jest.fn().mockResolvedValueOnce(null).mockResolvedValue(created),
+          findFirst: jest.fn().mockResolvedValueOnce(null).mockResolvedValue(created),
           create: jest.fn().mockRejectedValue(Object.assign(new Error('unique'), { code: 'P2002' })),
           update: jest.fn().mockResolvedValue(created),
           aggregate: jest.fn().mockResolvedValue({ _avg: { rating: 5 }, _count: 1 }),
@@ -580,7 +583,7 @@ describe('ReviewsService.create', () => {
       review: {
         // lần đọc đầu: chưa có; sau khi tạo đồng thời thua cuộc: đã có
         findMany: jest.fn().mockResolvedValue([]),
-        findUnique: jest.fn().mockResolvedValueOnce(null).mockResolvedValue(created),
+        findFirst: jest.fn().mockResolvedValueOnce(null).mockResolvedValue(created),
         create: jest.fn().mockRejectedValue(Object.assign(new Error('unique'), { code: 'P2002' })),
         update: jest.fn().mockResolvedValue({ ...created, rating: 5 }),
         aggregate: jest.fn().mockResolvedValue({ _avg: { rating: 5 }, _count: 1 }),
@@ -745,8 +748,10 @@ describe('ReviewsService.listByProduct: lọc theo sao, ảnh, video ở máy ch
   ])('bộ lọc %j → findMany where %j, mới nhất trước, mỗi trang 100', async (filter, where) => {
     const prisma = listPrisma([]);
     await new ReviewsService(prisma, analytics, loyalty).listByProduct('tinh-dau', filter);
-    expect(prisma.review.findMany).toHaveBeenCalledTimes(1);
-    expect(prisma.review.findMany).toHaveBeenCalledWith(
+    // Lần 1: trang đánh giá theo bộ lọc (take 101); lần 2: dải ảnh mediaGallery (take 12).
+    expect(prisma.review.findMany).toHaveBeenCalledTimes(2);
+    expect(prisma.review.findMany).toHaveBeenNthCalledWith(
+      1,
       expect.objectContaining({ where, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], take: 101 }),
     );
   });
@@ -919,7 +924,7 @@ describe('ReviewsService.create — phản hồi không nhúng ảnh base64 (R3-
     const prisma = makePrisma({
       review: {
         findMany: jest.fn().mockResolvedValue([]),
-        findUnique: jest.fn().mockResolvedValue(null),
+        findFirst: jest.fn().mockResolvedValue(null),
         create: jest.fn().mockResolvedValue({ id: 'r9', rating: 5, images: [PNG, HTTPS] }),
         aggregate: jest.fn().mockResolvedValue({ _avg: { rating: 5 }, _count: 1 }),
       },
@@ -934,7 +939,7 @@ describe('ReviewsService.create — phản hồi không nhúng ảnh base64 (R3-
     const prisma = makePrisma({
       review: {
         findMany: jest.fn().mockResolvedValue([]),
-        findUnique: jest.fn().mockResolvedValue({ id: 'old', userId: 'u1', productId: 'p1', pointsEarned: 5 }),
+        findFirst: jest.fn().mockResolvedValue({ id: 'old', userId: 'u1', productId: 'p1', pointsEarned: 5 }),
         update: jest.fn().mockResolvedValue({ id: 'old', rating: 4, images: [PNG] }),
         aggregate: jest.fn().mockResolvedValue({ _avg: { rating: 4 }, _count: 1 }),
       },

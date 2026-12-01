@@ -84,3 +84,5 @@ export { QuickReorderStrip } from './quick-reorder-strip';
 export type { QuickReorderStripProps } from './quick-reorder-strip';
 export { FrequentlyBoughtTogether } from './frequently-bought-together';
 export type { FrequentlyBoughtTogetherProps } from './frequently-bought-together';
+export { QuantityTierStrip } from './quantity-tier-strip';
+export type { QuantityTierStripProps } from './quantity-tier-strip';

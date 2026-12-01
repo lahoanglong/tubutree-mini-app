@@ -2,14 +2,16 @@ import type { Metadata } from 'next';
 import { cache } from 'react';
 import { fillCopy } from '@tubutree/app-core/shop-copy';
 import { EmptyStateLink } from '@/components/articles/empty-state-link';
+import { TopicTiles } from '@/components/articles/topic-tiles';
+import { SectionHeader } from '@/components/mini';
 import { JsonLd } from '@/components/seo/json-ld';
 import { PageHeader } from '@/components/ui/page-header';
-import { fetchArticlePage, GUIDE_SEO, type ArticlePage } from '@/lib/articles';
-import { ApiUnavailableError } from '@/lib/api';
-import { ApiNotFoundError, createServerHttp } from '@/lib/core-http-server';
+import { fetchArticlePage, fetchArticleTopics, GUIDE_PAGE_SIZE, GUIDE_SEO, type ArticlePage, type ArticleTopicSummary } from '@/lib/articles';
+import { createServerHttp } from '@/lib/core-http-server';
 import { PAGE_WIDE } from '@/lib/page-frame';
 import { staticPageJsonLd, staticPageMetadata } from '@/lib/page-seo';
 import { ArticleList } from './article-list';
+import { loadOrEmpty } from './server-fetch';
 
 // Bài mới đăng hay vừa gỡ hiện ra sau tối đa 5 phút (cùng hạn cache công khai của API).
 export const revalidate = 300;
@@ -23,28 +25,28 @@ export async function generateMetadata(): Promise<Metadata> {
 
 const EMPTY: ArticlePage = { data: [], meta: { page: 1, limit: 12, total: 0 } };
 
-/**
- * Trang 1 của danh sách. Lúc `next build` API thường chưa chạy (và 404 là API bản cũ chưa có endpoint): dựng trang rỗng, ISR thay sau `revalidate`.
- * Lúc chạy, lỗi tạm thì ném để Next giữ bản đã dựng trước thay vì lưu trang rỗng.
- */
-const firstPage = cache(async (): Promise<ArticlePage> => {
-  try {
-    return await fetchArticlePage(createServerHttp({ revalidate }), 1);
-  } catch (err) {
-    if (err instanceof ApiNotFoundError) return EMPTY;
-    if (err instanceof ApiUnavailableError && process.env.NEXT_PHASE === 'phase-production-build') return EMPTY;
-    throw err;
-  }
-});
+/** `GET /articles/topics` trả mảng; thân lạ (API đổi dạng) thì coi như chưa có chủ đề thay vì làm hỏng cả trang. */
+const topicList = (json: ArticleTopicSummary[]): ArticleTopicSummary[] => (Array.isArray(json) ? json : []);
+
+/** Trang 1 của danh sách, dùng chung cho `generateMetadata` và trang (một lần gọi API mỗi lượt dựng). */
+const firstPage = cache(
+  (): Promise<ArticlePage> => loadOrEmpty(() => fetchArticlePage(createServerHttp({ revalidate }), { page: 1, limit: GUIDE_PAGE_SIZE }), EMPTY),
+);
 
 export default async function GuideListPage() {
-  const first = await firstPage();
+  const [first, topics] = await Promise.all([firstPage(), loadOrEmpty(() => fetchArticleTopics(createServerHttp({ revalidate })), [])]);
   return (
     <main className={`${PAGE_WIDE} pb-10 md:pt-6`}>
       <PageHeader title={fillCopy('guide.title')} subtitle={fillCopy('guide.intro')} backHref="/" backLabel={fillCopy('campaign.backHome')} />
-      <div className="mt-4">
+      <div className="mt-4 flex flex-col gap-6">
+        <TopicTiles topics={topicList(topics)} />
         {first.data.length > 0 ? (
-          <ArticleList initial={first} />
+          <section aria-labelledby="guide-latest-title">
+            <SectionHeader id="guide-latest-title" title={fillCopy('guide.latestTitle')} as="h2" />
+            <div className="mt-2">
+              <ArticleList initial={first} />
+            </div>
+          </section>
         ) : (
           <EmptyStateLink heading={fillCopy('guide.empty')} body={fillCopy('guide.emptyBody')} ctaLabel={fillCopy('guide.seeProducts')} href="/san-pham" />
         )}

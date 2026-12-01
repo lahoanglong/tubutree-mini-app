@@ -1,0 +1,312 @@
+/* Cẩm nang trên Mini App (/guides, /guides/topic/:slug, /guides/:slug). Web vẽ cùng khuôn ở components/articles (số đo qua token nên hai nền ra cùng
+ * 375px). Màu, cỡ chữ, khoảng cách đều là token ngữ nghĩa, không hex, không primitive. */
+
+.tubu-guide-page {
+  background: var(--color-bg-canvas);
+  padding-bottom: calc(var(--space-stack-xl) + var(--safe-bottom));
+}
+
+.tubu-guide-main {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-section);
+  padding: var(--space-inset-page) var(--space-gutter) 0;
+}
+
+.tubu-guide-section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-stack-sm);
+}
+
+.tubu-guide-topics {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-inline-sm);
+}
+
+.tubu-guide-topic {
+  width: 100%;
+  min-height: 56px;
+  box-sizing: border-box;
+  padding: var(--space-inline-md);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: var(--space-stack-xs);
+  text-align: left;
+  font-family: inherit;
+  cursor: pointer;
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-card);
+  background: var(--color-bg-surface);
+}
+
+.tubu-guide-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.tubu-guide-row {
+  width: 100%;
+  min-height: 88px;
+  box-sizing: border-box;
+  padding: var(--space-inline-md) 0;
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-inline-md);
+  text-align: left;
+  font-family: inherit;
+  cursor: pointer;
+  border: 0;
+  border-bottom: 1px solid var(--color-border-subtle);
+  background: transparent;
+}
+
+.tubu-guide-row__img {
+  flex: 0 0 88px;
+  width: 88px;
+  height: 88px;
+  object-fit: cover;
+  border-radius: var(--radius-media);
+  background: var(--color-bg-media);
+}
+
+.tubu-guide-row__text {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-stack-xs);
+}
+
+.tubu-guide-clamp-2 {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+
+.tubu-guide-cover {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  border-radius: var(--radius-media);
+  background: var(--color-bg-media);
+}
+
+.tubu-guide-byline {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-stack-xs);
+}
+
+.tubu-guide-faq {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.tubu-guide-faq__q {
+  width: 100%;
+  min-height: 44px;
+  box-sizing: border-box;
+  padding: var(--space-inline-md) 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-inline-md);
+  text-align: left;
+  font-family: inherit;
+  cursor: pointer;
+  border: 0;
+  border-bottom: 1px solid var(--color-border-subtle);
+  background: transparent;
+}
+
+.tubu-guide-faq__a {
+  margin: 0;
+  padding: var(--space-inline-md) 0;
+}
+
+.tubu-guide-sources {
+  margin: 0;
+  padding-inline-start: var(--space-inline-lg);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-stack-xs);
+}
+
+.tubu-guide-related {
+  display: flex;
+  flex-direction: column;
+  padding: var(--space-stack-md) var(--space-gutter) 0;
+}
+
+.tubu-guide-related__row {
+  width: 100%;
+  min-height: 56px;
+  box-sizing: border-box;
+  padding: var(--space-inline-sm) 0;
+  display: flex;
+  align-items: center;
+  gap: var(--space-inline-md);
+  text-align: left;
+  font-family: inherit;
+  cursor: pointer;
+  border: 0;
+  border-bottom: 1px solid var(--color-border-subtle);
+  background: transparent;
+}
+
+.tubu-guide-related__img {
+  flex: 0 0 56px;
+  width: 56px;
+  height: 56px;
+  object-fit: cover;
+  border-radius: var(--radius-media);
+  background: var(--color-bg-media);
+}
+
+/* Thân bài: thẻ HTML gốc của bài, kiểu theo token như web (components/articles/article-body.tsx). */
+.tubu-guide-body {
+  font-family: var(--font-ui);
+  color: var(--color-text-primary);
+  overflow-wrap: anywhere;
+}
+
+.tubu-guide-body > :first-child {
+  margin-top: 0;
+}
+
+.tubu-guide-body p,
+.tubu-guide-body ul,
+.tubu-guide-body ol,
+.tubu-guide-body blockquote {
+  margin: var(--space-stack-md) 0 0;
+  font-size: var(--type-body-lg-size);
+  line-height: var(--type-body-lg-lh);
+  font-weight: var(--type-body-lg-weight);
+}
+
+.tubu-guide-body h2,
+.tubu-guide-body h3,
+.tubu-guide-body h4 {
+  margin: var(--space-section) 0 0;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+.tubu-guide-body h2 {
+  font-size: var(--type-title-md-size);
+  line-height: var(--type-title-md-lh);
+}
+
+.tubu-guide-body h3 {
+  font-size: var(--type-title-sm-size);
+  line-height: var(--type-title-sm-lh);
+}
+
+.tubu-guide-body h4 {
+  margin-top: var(--space-stack-lg);
+  font-size: var(--type-body-lg-size);
+  line-height: var(--type-body-lg-lh);
+}
+
+.tubu-guide-body ul,
+.tubu-guide-body ol {
+  padding-inline-start: var(--space-inline-lg);
+}
+
+.tubu-guide-body ul {
+  list-style: disc;
+}
+
+.tubu-guide-body ol {
+  list-style: decimal;
+}
+
+.tubu-guide-body li {
+  margin: var(--space-stack-xs) 0 0;
+}
+
+.tubu-guide-body blockquote {
+  border-inline-start: 0.2em solid var(--color-border-strong);
+  padding-inline-start: var(--space-inline-md);
+  color: var(--color-text-secondary);
+}
+
+.tubu-guide-body hr {
+  margin: var(--space-section) 0 0;
+  border: 0;
+  border-top: 1px solid var(--color-border-subtle);
+}
+
+.tubu-guide-body figure {
+  margin: var(--space-stack-lg) 0 0;
+}
+
+.tubu-guide-body img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: var(--radius-media);
+  background: var(--color-bg-media);
+}
+
+.tubu-guide-body figcaption {
+  margin: var(--space-stack-xs) 0 0;
+  text-align: center;
+  color: var(--color-text-secondary);
+  font-size: var(--type-caption-size);
+  line-height: var(--type-caption-lh);
+}
+
+.tubu-guide-table {
+  margin: var(--space-stack-md) 0 0;
+  overflow-x: auto;
+}
+
+.tubu-guide-body table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--type-body-md-size);
+  line-height: var(--type-body-md-lh);
+}
+
+.tubu-guide-body th {
+  text-align: left;
+  font-weight: 700;
+  padding: var(--space-inline-xs) var(--space-inline-sm);
+  border-bottom: 1px solid var(--color-border-default);
+}
+
+.tubu-guide-body td {
+  vertical-align: top;
+  padding: var(--space-inline-xs) var(--space-inline-sm);
+  border-bottom: 1px solid var(--color-border-subtle);
+}
+
+/* Link nội bộ trong bài là nút (Mini không mở link ra ngoài); dáng chữ gạch chân như <a> của web. */
+.tubu-guide-link {
+  display: inline;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: var(--color-text-link);
+  text-align: inherit;
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
+  cursor: pointer;
+}
+
+.tubu-guide-product {
+  margin: var(--space-stack-lg) 0 0;
+}

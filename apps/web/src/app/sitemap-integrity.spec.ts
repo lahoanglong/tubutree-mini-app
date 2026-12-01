@@ -28,6 +28,13 @@ const ARTICLE = {
   slug: 'qua-tet-cho-bo-me', title: 'Quà Tết cho bố mẹ', description: 'Gợi ý quà Tết theo thói quen ăn uống.', coverImage: null, coverAlt: null,
   publishedAt: '2026-11-30T03:00:00.000Z', updatedAt: '2026-11-30T04:00:00.000Z', bodyHtml: '<p>Gói quà gọn.</p>', products: [], related: [],
 };
+const TOPIC = { slug: 'me-va-be', name: 'Mẹ & bé', intro: 'Mẹo giữ nhà sạch, đồ dùng của bé gọn gàng và an tâm mỗi ngày.', coverImage: null, articleCount: 1 };
+const EMPTY_TOPIC = { slug: 'mua-lanh', name: 'Mùa lạnh', intro: 'Chuẩn bị cho những ngày se lạnh.', coverImage: null, articleCount: 0 };
+const CLIP = {
+  id: 'vo-gao-rua-rau', mp4Url: 'https://video.test/clips/2026/12/vo-gao-rua-rau.mp4', posterUrl: 'https://video.test/clips/2026/12/vo-gao-rua-rau.jpg', durationSec: 32,
+  title: 'Mẹo ngâm rau củ bằng nước vo gạo', caption: 'Ngâm rau củ vào nước vo gạo vài phút rồi xả lại nhiều lần với nước sạch, rau tươi và gọn hơn, bé ăn cũng yên tâm hơn nhiều.',
+  indexable: true, publishedAt: '2026-12-01T03:00:00.000Z', products: [],
+};
 const CATEGORY = { id: 'cat-tay-rua', name: 'Tẩy rửa', slug: 'tay-rua', sortOrder: 1, productCount: 4 };
 // Tên phải có dung tích: thẻ Refill chỉ lên trang (và trang chỉ được lập chỉ mục) khi so được giá theo lượng với chai.
 const refillItem = (kind: 'chai' | 'refill') => ({
@@ -56,6 +63,13 @@ vi.mock('@/lib/core-http-server', async (importOriginal) => {
     if (p === '/articles/public-slugs') return [{ slug: ARTICLE.slug, updatedAt: ARTICLE.updatedAt }];
     if (p === `/articles/${ARTICLE.slug}`) return ARTICLE;
     if (p === '/articles') return { data: [ARTICLE], meta: { page: 1, limit: 12, total: 1 } };
+    // Chủ đề rỗng có trong danh sách của API (để Mini ẩn theo `articleCount`) nhưng sitemap không được nộp trang mỏng đó.
+    if (p === '/articles/topics') return [TOPIC, EMPTY_TOPIC];
+    if (p === `/articles/topics/${TOPIC.slug}`) return TOPIC;
+    if (p === `/articles/topics/${EMPTY_TOPIC.slug}`) return EMPTY_TOPIC;
+    if (p === '/clips/public-ids') return [{ id: CLIP.id, updatedAt: '2026-12-01T04:00:00.000Z' }];
+    if (p === `/clips/${CLIP.id}`) return CLIP;
+    if (p === '/clips') return { items: [CLIP], nextCursor: null };
     if (p === '/catalog/refill-pairs/landing') return REFILL_LANDING;
     if (p === '/categories') return [CATEGORY];
     if (p === '/brands') return [{ brand: BRAND.name, count: 4 }];
@@ -273,7 +287,7 @@ beforeAll(async () => {
 afterAll(() => vi.unstubAllEnvs());
 
 describe('sitemap ↔ canonical ↔ robots (bản dựng NEXT_PUBLIC_SITE_URL=https://tubutree.com)', () => {
-  it('dữ liệu giả phủ đủ mọi loại URL: trang chủ, trang tĩnh, sản phẩm, danh mục, nhãn, 5 chính sách, gian hàng, chiến dịch, Cẩm nang, Refill', () => {
+  it('dữ liệu giả phủ đủ mọi loại URL: trang chủ, trang tĩnh, sản phẩm, danh mục, nhãn, 5 chính sách, gian hàng, chiến dịch, Cẩm nang (bài và chủ đề), Video mẹo, Refill', () => {
     expect(SITE_URL).toBe(SITE);
     const paths = urls.map((url) => new URL(url).pathname + new URL(url).search);
     expect(paths).toEqual(
@@ -288,6 +302,9 @@ describe('sitemap ↔ canonical ↔ robots (bản dựng NEXT_PUBLIC_SITE_URL=ht
         `/chien-dich/${CAMPAIGN.slug}`,
         '/cam-nang',
         `/cam-nang/${ARTICLE.slug}`,
+        `/cam-nang/chu-de/${TOPIC.slug}`,
+        '/cam-nang/video',
+        `/cam-nang/video/${CLIP.id}`,
         '/tiet-kiem-refill',
         '/vuon-xanh/chon-chuan-xanh',
       ]),
@@ -322,6 +339,14 @@ describe('sitemap ↔ canonical ↔ robots (bản dựng NEXT_PUBLIC_SITE_URL=ht
     } finally {
       api.legalContent = '# Nội dung đã duyệt';
     }
+  });
+
+  it('chủ đề chưa có bài: sitemap bỏ trang vì chính trang tự noindex — hai bên không mâu thuẫn', async () => {
+    expect(urls.map((url) => new URL(url).pathname)).not.toContain(`/cam-nang/chu-de/${EMPTY_TOPIC.slug}`);
+    expect(await audit(`${SITE}/cam-nang/chu-de/${EMPTY_TOPIC.slug}`, ctx)).toEqual([
+      expect.stringMatching(/^metadata robots noindex/),
+      'metadata không có alternates.canonical',
+    ]);
   });
 
   it('Chọn Chuẩn Xanh tắt (game.matcher_enabled): sitemap bỏ trang vì chính trang tự noindex', async () => {

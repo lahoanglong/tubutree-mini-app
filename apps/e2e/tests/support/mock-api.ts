@@ -482,8 +482,24 @@ export const test = base.extend<{ api: MockApi; visualCapture: void }>({
       // Cẩm nang (chỉ web): mặc định chưa có bài nào như PROD trước khi chuyển bài; bài lạ 404 như bài nháp.
       api.fallback('GET', '/articles', { data: [], meta: { page: 1, limit: 12, total: 0 } });
       api.fallback('GET', '/articles/:slug', reply(404, { statusCode: 404, message: 'Không tìm thấy bài viết' }));
+      // Dải chủ đề của Cẩm nang (web /cam-nang, Mini /guides) tự ẩn khi rỗng: mặc định chưa có chủ đề nào.
+      api.fallback('GET', '/articles/topics', []);
+      // Chủ đề lạ 404 như chủ đề đã tắt.
+      api.fallback('GET', '/articles/topics/:slug', reply(404, { statusCode: 404, message: 'Không tìm thấy chủ đề' }));
+      // Khối "Cẩm nang liên quan" ở trang sản phẩm tự ẩn khi rỗng: mặc định sản phẩm chưa có bài nào.
+      api.fallback('GET', '/articles/for-product/:slug', []);
       api.fallback('GET', '/admin/articles', []);
+      // Ô "Chủ đề" của form soạn bài và bảng Chủ đề ở /admin/cam-nang: mặc định chưa có chủ đề nào.
+      api.fallback('GET', '/admin/article-topics', []);
       api.fallback('GET', '/admin/articles/:id', reply(404, { statusCode: 404, message: 'Không tìm thấy bài viết' }));
+      // Video mẹo (web /cam-nang/video, Mini /clips, dải Trang chủ, thư viện PDP) tự ẩn khi rỗng: mặc định chưa có video nào như PROD trước khi nhập Shorts; video lạ 404 như video nháp.
+      api.fallback('GET', '/admin/clips', []);
+      api.fallback('GET', '/admin/content-stats', { from: '2026-11-02', to: '2026-12-01', items: [], totals: { views: 0, completes: 0, productTaps: 0, addToCarts: 0, orders: 0, revenue: 0 } });
+      // Đo lường Cẩm nang (POST công khai, 204): màn đọc bài/xem video gửi và bỏ qua kết quả.
+      api.fallback('POST', '/content-events', replyEmptyBody(204));
+      api.fallback('GET', '/clips', { items: [], nextCursor: null });
+      api.fallback('GET', '/clips/home', []);
+      api.fallback('GET', '/clips/:id', reply(404, { statusCode: 404, message: 'Không tìm thấy video' }));
       // Dải "Khách hàng sống xanh" ở Trang chủ chỉ hỏi khi /config/public bật reviewGreenCorner; mặc định như PROD khi cờ reviews.green_corner_enabled tắt.
       api.fallback('GET', '/green-corner', { enabled: false, items: [] });
       // Số suất Giờ vàng khách còn mua được (đã trừ đơn trước) cho nút mua: mặc định chưa có số nào, UI giữ số theo danh sách Giờ vàng như API cũ.

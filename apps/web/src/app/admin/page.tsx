@@ -426,6 +426,7 @@ const isTabKey = (k: NavKey): k is Tab => !ADMIN_PAGE_KEYS.has(k);
 /**
  * Trang riêng chỉ ADMIN mở được (API của chúng chỉ nhận ADMIN), xếp ngay sau mục tab neo: bổ sung ảnh dưới "Kiểm tra catalog" (API ảnh WordPress),
  * Sự thật xanh, Từ khoá tìm kiếm và Cẩm nang cuối nhóm Nội dung (`admin/eco-facts`, `admin/search-synonyms`, `admin/articles`), Bảng kiểm Giờ G ngay sau "Sức khoẻ hệ thống" (`admin/golive`).
+ * Cẩm nang có `staff: 'MARKETING'`: nhân viên nhóm đó soạn và gửi duyệt, chỉ ADMIN đăng.
  */
 const ADMIN_PAGE_LINKS: Partial<Record<Tab, AdminPageLink[]>> = {
   catalogQuality: [
@@ -453,6 +454,7 @@ const ADMIN_PAGE_LINKS: Partial<Record<Tab, AdminPageLink[]>> = {
       k: 'guide',
       label: 'Cẩm nang',
       href: '/admin/cam-nang',
+      staff: 'MARKETING',
       keywords: 'cẩm nang bài viết blog seo mẹo hướng dẫn quà tết đăng bài nháp tubutree.com/cam-nang',
     },
   ],

@@ -39,7 +39,7 @@ import { HomeBlockErrorSuppressed } from './home-block-error';
 import { HomeHeader } from './home-header';
 import { HomePageError } from './home-page-error';
 import { HomeEditorialHero } from './home-editorial-hero';
-import { HomeStoryReel } from './home-story-reel';
+import { HomeStories } from './home-stories';
 import { ShortcutGrid } from './shortcut-grid';
 import { SuggestFeed } from './suggest-feed';
 import { useHomeTodoQueries } from './todo-strip';
@@ -174,10 +174,10 @@ function HomeViewBody({ initial }: { initial: HomeInitial }) {
     stories:
       initial.bestSellers && reelItems(initial.bestSellers.data).length === 0 ? (
         // Dữ liệu server không đủ món có ảnh cho dải: dải không hiện, nên không giữ chỗ (khung 144px rồi co về 0 là một lần nhảy trang).
-        <HomeStoryReel initialBestSellers={initial.bestSellers} />
+        <HomeStories initialBestSellers={initial.bestSellers} reserve={false} />
       ) : (
         <DeferUntilNear placeholderStyle={STORIES_PLACEHOLDER}>
-          <HomeStoryReel initialBestSellers={initial.bestSellers} />
+          <HomeStories initialBestSellers={initial.bestSellers} />
         </DeferUntilNear>
       ),
     purchased: <PurchasedRail source="home_rail" restoring={restoring} excludeVariations={shelves.flashVariationIds} />,

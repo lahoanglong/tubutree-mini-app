@@ -1,4 +1,4 @@
-import { applyApprovedRewrites, excerptDescription, importSkipReason, metaDescriptionOf, pickProductIds, rewriteLinks, toArticle, type WpPost } from './blog-import.core';
+import { applyApprovedRewrites, excerptDescription, importSkipReason, importStatus, metaDescriptionOf, pickProductIds, rewriteLinks, toArticle, type WpPost } from './blog-import.core';
 
 const MIGRATED = new Set(['qua-tet-cho-bo-me', 'qua-tet-ca-phe']);
 
@@ -49,6 +49,29 @@ describe('chuyển bài blog sang Cẩm nang', () => {
     expect(a.coverAlt).toBe('Hộp quà');
     expect(a.publishedAt.toISOString()).toBe('2026-11-30T03:00:00.000Z');
     expect(a.contentUpdatedAt.toISOString()).toBe('2026-11-30T05:30:00.000Z');
+  });
+
+  it('bài có chữ CẢNH BÁO (vd "an toàn", "tự nhiên") hoặc chữ CHẶN chỉ vào nháp; clean mới đăng', () => {
+    const clean = toArticle(post('<p>Rửa rau dưới vòi nước chảy.</p>'), null, MIGRATED);
+    expect(clean.problems).toEqual([]);
+    expect(clean.warn).toEqual([]);
+    expect(importStatus(clean)).toBe('PUBLISHED');
+
+    const warn = toArticle(post('<p>Chọn loại an toàn cho da tay.</p>'), null, MIGRATED);
+    expect(warn.problems).toEqual([]);
+    expect(warn.warn).toEqual(['an toàn']);
+    expect(importStatus(warn)).toBe('DRAFT');
+
+    const block = toArticle(post('<p>Giúp chữa nứt da tay.</p>'), null, MIGRATED);
+    expect(block.problems).toHaveLength(1);
+    expect(importStatus(block)).toBe('DRAFT');
+  });
+
+  it('chữ cảnh báo ở tiêu đề, mô tả hay chữ ảnh cũng đẩy bài về nháp; thân bài rỗng cũng nháp', () => {
+    const inDesc = toArticle(post('<p>Rửa rau.</p>'), 'Công thức tự nhiên cho cả nhà.', MIGRATED);
+    expect(inDesc.warn).toEqual(['tự nhiên']);
+    expect(importStatus(inDesc)).toBe('DRAFT');
+    expect(importStatus(toArticle(post(''), null, MIGRATED))).toBe('DRAFT');
   });
 
   it('id sản phẩm theo thứ tự, bỏ slug không có, tối đa 4', () => {

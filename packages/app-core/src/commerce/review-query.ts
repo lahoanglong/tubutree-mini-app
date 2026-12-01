@@ -1,4 +1,4 @@
-export type ReviewFilterKey = number | 'all' | 'photo' | 'video';
+export type ReviewFilterKey = number | 'all' | 'photo' | 'video' | 'marketplace';
 
 /**
  * Tham số gửi `GET /products/:slug/reviews` cho chip đang chọn; '' khi xem tất cả hoặc số sao máy chủ không nhận (ngoài 1..5).
@@ -10,6 +10,7 @@ export function reviewFilterQuery(key: ReviewFilterKey, cursor?: string | null):
   const params: string[] = [];
   if (key === 'photo') params.push('media=photo');
   else if (key === 'video') params.push('hasVideo=true');
+  else if (key === 'marketplace') params.push('source=MARKETPLACE');
   else if (typeof key === 'number' && Number.isInteger(key) && key >= 1 && key <= 5) params.push(`rating=${key}`);
   if (cursor) params.push(`cursor=${encodeURIComponent(cursor)}`);
   return params.length > 0 ? `?${params.join('&')}` : '';

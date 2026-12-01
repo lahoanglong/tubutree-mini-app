@@ -8,8 +8,10 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { GUEST_CART_QUOTE_KEY } from '@/lib/guest-cart/use-guest-cart-quote';
 import { parseVnContactPhone, parseVnPhoneInput } from '@tubutree/app-core/phone-input';
 import { maskOrderZaloPhone } from '@tubutree/app-core/order-zalo';
+import { clearContentTouch, contentSourceField } from '@tubutree/app-core/content/content-touch';
 import { fillCopy } from '@tubutree/app-core/shop-copy';
 import { comboOnlyDiscount } from '@tubutree/app-core/commerce/green-box';
+import { quantityTierDiscountOf } from '@tubutree/app-core/commerce/quantity-tier';
 import { paymentMethodCue } from '@tubutree/app-core/commerce/checkout-display';
 import { GeoPicker, type GeoValue } from '@/components/geo-picker';
 import { GiftTrialRow } from '@/components/checkout/gift-rows';
@@ -181,6 +183,7 @@ export function GuestCheckout({ welcomeAmount }: { welcomeAmount: number | null 
       const key = res.keyAccepted ? trackingKey : (savedGuestOrderKey(res.code) ?? trackingKey);
       rememberGuestOrder(res.codes.length > 0 ? res.codes : [res.code], key);
       placed.current = true;
+      clearContentTouch();
       clearGuestDraft();
       keyRing.current.reset();
       trackingKeys.current.clear();
@@ -218,6 +221,7 @@ export function GuestCheckout({ welcomeAmount }: { welcomeAmount: number | null 
       ...(gift !== undefined ? { giftVariationId: gift } : {}),
       ...(zaloChecked !== undefined ? { orderZaloConsent: zaloChecked } : {}),
       ...guestReferralFields(getStorefrontContext()),
+      ...contentSourceField(),
     };
     const idem = keyRing.current.keyFor(body);
     let trackingKey = trackingKeys.current.get(idem);
@@ -244,6 +248,7 @@ export function GuestCheckout({ welcomeAmount }: { welcomeAmount: number | null 
   const subtotal = quote?.subtotal ?? view.subtotal;
   const comboOnly = quote ? comboOnlyDiscount(quote) : 0;
   const greenBox = quote?.greenBoxDiscount ?? 0;
+  const qtyTier = quote ? quantityTierDiscountOf(quote) : 0;
   const otherDiscount = quote?.discount ?? 0;
   const recalculating = quoteQ.isFetching || (quoteInput !== null && settledInput !== quoteInput);
   const totalText = quote ? formatVnd(quote.total) : fillCopy('checkout.totalPending');
@@ -439,6 +444,7 @@ export function GuestCheckout({ welcomeAmount }: { welcomeAmount: number | null 
             <Row ds="checkout-summary-row" label="Tạm tính" value={formatVnd(subtotal)} />
             {comboOnly > 0 && <Row label="Ưu đãi combo" value={`-${formatVnd(comboOnly)}`} green />}
             {greenBox > 0 && <Row label={fillCopy('greenBox.name')} value={`-${formatVnd(greenBox)}`} green />}
+            {qtyTier > 0 && <Row label={fillCopy('qtyTier.rowLabel')} value={`-${formatVnd(qtyTier)}`} green />}
             {otherDiscount > 0 && <Row label="Giảm giá" value={`-${formatVnd(otherDiscount)}`} green />}
             <Row label="Phí vận chuyển" value={shipText} valueGreen={quote?.shippingFee === 0} dim={recalculating} />
             {giftSummary && <GiftTrialRow summary={giftSummary} showLocked={false} onChoose={setGift} busy={busy} />}

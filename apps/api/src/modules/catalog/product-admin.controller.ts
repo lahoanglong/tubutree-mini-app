@@ -26,6 +26,13 @@ export class UpdateProductDto {
   @OptionalNotNull() @IsArray() @ArrayMaxSize(PRODUCT_YOUTUBE_MAX * 2, { message: `Tối đa ${PRODUCT_YOUTUBE_MAX} video YouTube cho một sản phẩm.` }) @IsString({ each: true }) @MaxLength(300, { each: true }) youtubeVideos?: string[];
 }
 
+export class UpdateQuantityTiersDto {
+  /** Danh sách bậc giảm theo số lượng (`[{ minQty, discountPct }]`), `[]` = tắt cho sản phẩm này, `null` = quay về cấu hình mặc định. */
+  @ValidateIf((_, v) => v !== null)
+  @IsArray()
+  quantityTiers!: unknown[] | null;
+}
+
 /** Sửa sản phẩm: ảnh, mô tả, video YouTube, ẩn/hiện, nổi bật, danh mục. Chỉ ADMIN; tên và giá không sửa ở đây (xem ProductAdminService). */
 @ApiTags('admin-catalog')
 @Roles('ADMIN')
@@ -41,5 +48,10 @@ export class ProductAdminController {
   @Patch(':id')
   update(@CurrentUser('sub') adminId: string, @Param('id') id: string, @Body() dto: UpdateProductDto) {
     return this.svc.update(adminId, id, dto);
+  }
+
+  @Patch(':id/quantity-tiers')
+  updateQuantityTiers(@CurrentUser('sub') adminId: string, @Param('id') id: string, @Body() dto: UpdateQuantityTiersDto) {
+    return this.svc.updateQuantityTiers(adminId, id, dto.quantityTiers);
   }
 }

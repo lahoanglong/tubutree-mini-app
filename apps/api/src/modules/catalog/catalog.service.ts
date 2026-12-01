@@ -40,6 +40,7 @@ import { merchantStoreUnavailableReason, TUBU_FULFILLER_NAME, type UnavailableRe
 import { isPartnerStore } from '../merchant/partner-store';
 import { DEFAULT_MERCHANT_SHIPPING_FEE } from '../merchant/merchant-config';
 import { isPartnerOwnedProduct } from '../cart/partner-goods';
+import { effectiveQuantityTiers, loadDefaultQuantityTiers } from '../pricing/quantity-tiers';
 import { TrackCron } from '../../common/cron-run/track-cron';
 import { publicImages, publicProductThumb } from '../../common/public-image';
 import { publicImage } from '../../common/public-image';
@@ -265,6 +266,7 @@ export class CatalogService {
     forSegment: true,
     ingredients: true,
     storyConfig: true,
+    quantityTiers: true,
     certifications: true,
     storefrontId: true,
     approvalStatus: true,
@@ -951,8 +953,11 @@ export class CatalogService {
     const brandSlug = brandRef?.isPublished ? brandRef.slug : null;
     // Cờ `eco.product_badges_enabled` tắt: null, trang sản phẩm không có khoá `ecoFacts` (như trước cờ).
     const ecoFacts = this.eco ? await this.eco.productFacts(product.id) : null;
+    const defaultQuantityTiers = product.quantityTiers == null ? await loadDefaultQuantityTiers(this.config) : [];
+    const quantityTiers = effectiveQuantityTiers(product, defaultQuantityTiers);
     return {
       ...publicProduct,
+      quantityTiers,
       brand: canonicalCatalogBrand(publicProduct.brand),
       images: publicImages('product', product.id, publicProduct.images ?? []),
       thumbnail: publicProductThumb(publicProduct),

@@ -15,7 +15,8 @@ import {
   STAFF_COUPON_MAX_USAGE_KEY,
 } from './coupon-input-rules';
 import { MINI_ENABLED_KEY, MINI_NUMERIC_SETTINGS, miniGameFlagKey } from '../game/mini/game-mini.settings';
-import { MINI_GAME_IDS } from '@tubutree/shared-types';
+import { MINI_GAME_IDS, quantityTiersProblem } from '@tubutree/shared-types';
+import { DEFAULT_QUANTITY_TIERS_KEY } from '../pricing/quantity-tiers';
 import { POPULAR_FALLBACK_MAX, SEARCH_POPULAR_FLAG, SEARCH_POPULAR_TERMS_KEY, isPopularCandidate } from '../catalog/search-popular.service';
 import { SEARCH_FUZZY_FLAG } from '../catalog/search-fuzzy';
 import { REFILL_REMINDER_ENABLED_KEY, REFILL_REMINDER_ZNS_KEY } from '../notifications/refill-reminder.rules';
@@ -302,6 +303,10 @@ const RULES: Record<string, (key: string, v: unknown) => void> = {
   [REFILL_REMINDER_ENABLED_KEY]: assertBoolean,
   [REPURCHASE_DUE_CARD_ENABLED_KEY]: assertBoolean,
   [REFILL_REMINDER_ZNS_KEY]: assertBoolean,
+  [DEFAULT_QUANTITY_TIERS_KEY]: (k, v) => {
+    const err = quantityTiersProblem(v);
+    if (err) throw fail(k, err);
+  },
 };
 
 /** Khoá có luật ghi ở đây (form riêng trong web admin): được ghi kể cả khi DB chưa có dòng. */

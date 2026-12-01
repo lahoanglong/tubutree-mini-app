@@ -121,6 +121,7 @@ Trên blog (mọi thay đổi đều khôi phục được, vì xoá chỉ vào 
   - Lợi ích: sức mạnh của bài viết dồn về một tên miền, nơi có giỏ hàng.
   - Cần: một phiên code làm trang bài viết trên web, kèm sitemap và dữ liệu cấu trúc Article.
   - Nên làm sau Tết để không đụng mùa bán.
+  - Thiết kế đầy đủ (bài viết + video ngắn trên web và Mini App, dời blog ở đợt 3): `docs/superpowers/specs/2026-11-30-cam-nang-bai-viet-video-design.md`.
 - Mời khách đã mua viết đánh giá. Khi có đánh giá, Google hiện sao ở kết quả tìm kiếm.
 - Có địa chỉ riêng cho danh mục (ví dụ `/danh-muc/cho-be`) và link nội bộ tới trang thương hiệu (mục 3 của bao-cao.md).
 

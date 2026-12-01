@@ -13,6 +13,18 @@ export const INPUT_LIMITS: Record<string, { dto: string; max: number; stricter?:
   "components/admin/articles-card.tsx::form.coverImage ?? ''": { dto: "apps/api/src/modules/articles/dto/article.dto.ts:CreateArticleDto.coverImage", max: 2000 },
   "components/admin/articles-card.tsx::form.coverAlt ?? ''": { dto: "apps/api/src/modules/articles/dto/article.dto.ts:CreateArticleDto.coverAlt", max: 200 },
   "components/admin/articles-card.tsx::form.bodyHtml": { dto: "apps/api/src/modules/articles/dto/article.dto.ts:CreateArticleDto.bodyHtml", max: 200000 },
+  "components/admin/articles-card.tsx::form.focusKeyword ?? ''": { dto: "apps/api/src/modules/articles/dto/article.dto.ts:CreateArticleDto.focusKeyword", max: 120 },
+  "components/admin/articles-card.tsx::form.bylineName": { dto: "apps/api/src/modules/articles/dto/article.dto.ts:CreateArticleDto.bylineName", max: 80 },
+  "components/admin/articles-card.tsx::form.expertName ?? ''": { dto: "apps/api/src/modules/articles/dto/article.dto.ts:CreateArticleDto.expertName", max: 80 },
+  "components/admin/articles-card.tsx::form.expertTitle ?? ''": { dto: "apps/api/src/modules/articles/dto/article.dto.ts:CreateArticleDto.expertTitle", max: 120 },
+  "components/admin/article-list-editors.tsx::f.q": { dto: "apps/api/src/modules/articles/dto/article.dto.ts:ArticleFaqDto.q", max: 200 },
+  "components/admin/article-list-editors.tsx::f.a": { dto: "apps/api/src/modules/articles/dto/article.dto.ts:ArticleFaqDto.a", max: 1000 },
+  "components/admin/article-list-editors.tsx::s.label": { dto: "apps/api/src/modules/articles/dto/article.dto.ts:ArticleSourceDto.label", max: 120 },
+  "components/admin/article-list-editors.tsx::s.url": { dto: "apps/api/src/modules/articles/dto/article.dto.ts:ArticleSourceDto.url", max: 2000 },
+  "components/admin/article-topics-card.tsx::form.name": { dto: "apps/api/src/modules/articles/dto/article-topic.dto.ts:CreateArticleTopicDto.name", max: 80 },
+  "components/admin/article-topics-card.tsx::form.slug": { dto: "apps/api/src/modules/articles/dto/article-topic.dto.ts:CreateArticleTopicDto.slug", max: 80 },
+  "components/admin/article-topics-card.tsx::form.intro": { dto: "apps/api/src/modules/articles/dto/article-topic.dto.ts:CreateArticleTopicDto.intro", max: 600 },
+  "components/admin/article-topics-card.tsx::form.coverImage ?? ''": { dto: "apps/api/src/modules/articles/dto/article-topic.dto.ts:CreateArticleTopicDto.coverImage", max: 2000 },
   "components/admin/search-terms-card.tsx::form.term": { dto: "apps/api/src/modules/catalog/dto/search-synonym.dto.ts:CreateSearchSynonymDto.term", max: 60 },
   "components/admin/search-terms-card.tsx::form.canonical": { dto: "apps/api/src/modules/catalog/dto/search-synonym.dto.ts:CreateSearchSynonymDto.canonical", max: 60 },
   "app/admin/doi-soat-kho/reconcile-board.tsx::search": { dto: "apps/api/src/modules/admin/pancake-reconcile/pancake-reconcile.controller.ts:PancakeReconcileQuery.q", max: 100 },
@@ -167,6 +179,9 @@ export const INPUT_LIMITS: Record<string, { dto: string; max: number; stricter?:
 
 /** Ô gõ chữ không đặt `maxLength`, kèm lý do. */
 export const EXEMPT_INPUTS: Record<string, string> = {
+  "components/admin/clips-card.tsx::title": "ô chặn 120 ký tự = CLIP_TITLE_MAX = @MaxLength của UpdateClipDto.title (clip.dto.ts); không đưa vào INPUT_LIMITS vì bộ dò trần của service nhầm ngưỡng tối thiểu `length >= 20` của isClipIndexable (clips.service.ts, video đủ chữ mới có trang riêng) với trần chặn",
+  "components/admin/clips-card.tsx::caption": "ô chặn 300 ký tự = CLIP_CAPTION_MAX = @MaxLength của UpdateClipDto.caption (clip.dto.ts); không đưa vào INPUT_LIMITS vì bộ dò trần của service nhầm ngưỡng tối thiểu `length >= 80` của isClipIndexable (clips.service.ts) với trần chặn",
+  "components/admin/clips-card.tsx::when": "ô chọn ngày giờ hẹn đăng (datetime-local) do trình duyệt dựng, không gõ chữ tự do; gửi lên là mốc ISO 8601 của PublishClipDto.scheduledAt (IsISO8601 strict)",
   "components/admin/product-edit-drawer.tsx::youtube": "mỗi dòng một link: gửi thành mảng youtubeVideos (UpdateProductDto: tối đa 6 link, mỗi link 300 ký tự); service kiểm từng link là video YouTube. Ô chặn 2000 ký tự cho cả 6 dòng",
   "components/admin/support-chat/quick-reply-picker.tsx::query": "chỉ lọc tại máy trên danh sách mẫu trả lời đã tải (GET /admin/quick-replies), không gửi lên API nên không có DTO; 60 ký tự đủ cho một cụm tìm",
   "components/admin/search-terms-card.tsx::popValue": "mỗi dòng một cụm: khoá catalog.search_popular_terms là mảng chuỗi kiểm bằng assertPopularTerms (admin-config-rules.ts: tối đa 12 cụm, mỗi cụm 2–40 ký tự), không có DTO; web đếm cụm và độ dài từng cụm (popularTermsError) rồi khoá nút Lưu trước khi gửi",

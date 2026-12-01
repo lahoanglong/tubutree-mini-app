@@ -1,28 +1,54 @@
 'use client';
 
+import type { ArticleClaimProblem } from '@tubutree/shared-types';
 import { apiFetch } from '@/lib/client-api';
+
+export type ArticleStatus = 'DRAFT' | 'IN_REVIEW' | 'PUBLISHED';
+
+/** Tên người soạn khi để trống: cùng chữ với `ARTICLE_BYLINE_DEFAULT` của API (`dto/article.dto.ts`). */
+export const BYLINE_DEFAULT = 'Biên tập Tubu Tree';
 
 /** Một dòng của `GET /admin/articles` (`ArticlesService.adminList` ở `apps/api/src/modules/articles/articles.service.ts`). */
 export interface AdminArticleRow {
   id: string;
   slug: string;
   title: string;
-  status: 'DRAFT' | 'PUBLISHED';
+  status: ArticleStatus;
+  topicId: string | null;
   publishedAt: string | null;
   contentUpdatedAt: string;
   updatedAt: string;
   coverImage: string | null;
 }
 
-/** Bản đầy đủ của một bài (`GET /admin/articles/:id`, cũng là thân trả về của POST/PATCH). */
+export interface ArticleFaqItem {
+  q: string;
+  a: string;
+}
+
+export interface ArticleSourceItem {
+  label: string;
+  url: string;
+}
+
+/** Bản đầy đủ của một bài (`GET /admin/articles/:id`, cũng là thân trả về của POST/PATCH/submit/publish/unpublish). `faq` và `sources` lưu dạng Json: đọc bằng `listOf*`. */
 export interface AdminArticle extends AdminArticleRow {
   description: string;
   coverAlt: string | null;
   bodyHtml: string;
+  focusKeyword: string | null;
+  faq: unknown;
+  sources: unknown;
+  bylineName: string;
+  expertName: string | null;
+  expertTitle: string | null;
+  reviewedAt: string | null;
+  warnAck: string[];
   productIds: string[];
   products: { id: string; name: string; slug: string | null; onSale: boolean }[];
 }
 
+/** Ý định của người soạn. Không có `status`: máy chủ không nhận, đổi trạng thái đi qua `submitArticle` / `publishArticle` / `unpublishArticle`. */
 export interface ArticleInput {
   slug: string;
   title: string;
@@ -31,12 +57,87 @@ export interface ArticleInput {
   coverAlt: string | null;
   bodyHtml: string;
   productIds: string[];
-  status: 'DRAFT' | 'PUBLISHED';
+  topicId: string | null;
+  focusKeyword: string | null;
+  faq: ArticleFaqItem[];
+  sources: ArticleSourceItem[];
+  bylineName: string;
+  expertName: string | null;
+  expertTitle: string | null;
 }
 
+export const listOfFaq = (v: unknown): ArticleFaqItem[] =>
+  Array.isArray(v) ? v.flatMap((x) => (x && typeof x.q === 'string' && typeof x.a === 'string' ? [{ q: x.q, a: x.a }] : [])) : [];
+
+export const listOfSources = (v: unknown): ArticleSourceItem[] =>
+  Array.isArray(v) ? v.flatMap((x) => (x && typeof x.label === 'string' && typeof x.url === 'string' ? [{ label: x.label, url: x.url }] : [])) : [];
+
+/** Bản nháp AI trả về (`ArticleAiService.draft`): chưa ghi gì vào DB. */
+export interface ArticleAiDraft {
+  title: string;
+  description: string;
+  bodyHtml: string;
+  faq: ArticleFaqItem[];
+  slug: string;
+  claims: { block: ArticleClaimProblem[]; warn: string[] };
+  legacyOverlap: string[];
+}
+
+export interface ArticleAiDraftInput {
+  focusKeyword: string;
+  topicId: string;
+  productIds: string[];
+}
+
+/** Một chủ đề ở `GET /admin/article-topics`: kèm chủ đề đang tắt; `articleCount` chỉ đếm bài đã đăng. */
+export interface AdminArticleTopic {
+  id: string;
+  slug: string;
+  name: string;
+  intro: string;
+  coverImage: string | null;
+  articleCount: number;
+  sortOrder: number;
+  isActive: boolean;
+}
+
+export interface ArticleTopicInput {
+  slug: string;
+  name: string;
+  intro: string;
+  coverImage: string | null;
+  sortOrder: number;
+  isActive: boolean;
+}
+
+/** Thêm vào thân PATCH một bài: `warnAck` chỉ ADMIN sửa bài đang đăng gửi (máy chủ bỏ qua với bài chưa đăng); `expectedUpdatedAt` là phiên bản máy khách đã tải, khác bản đang lưu thì 409. */
+export interface ArticleSaveExtras {
+  warnAck?: string[];
+  expectedUpdatedAt?: string;
+}
+
+/** Chủ đề kèm các từ cảnh báo ADMIN đã tích (không lưu vào DB, chỉ để máy chủ cho qua bộ lọc chữ). */
+export type ArticleTopicSave = ArticleTopicInput & { warnAck: string[] };
+
+export const ARTICLES_KEY = ['admin', 'articles'] as const;
+export const TOPICS_KEY = ['admin', 'article-topics'] as const;
+
 const BASE = '/admin/articles';
+const TOPICS = '/admin/article-topics';
+/** Soạn bài chạy tới 50 giây phía máy chủ (`ARTICLE_AI_TIMEOUT_MS`): hạn của máy khách phải dài hơn. */
+const AI_DRAFT_TIMEOUT_MS = 60_000;
 
 export const listAdminArticles = () => apiFetch<AdminArticleRow[]>(BASE);
 export const getAdminArticle = (id: string) => apiFetch<AdminArticle>(`${BASE}/${encodeURIComponent(id)}`);
 export const createArticle = (body: ArticleInput) => apiFetch<AdminArticle>(BASE, { method: 'POST', body });
-export const updateArticle = (id: string, body: ArticleInput) => apiFetch<AdminArticle>(`${BASE}/${encodeURIComponent(id)}`, { method: 'PATCH', body });
+export const updateArticle = (id: string, body: ArticleInput, extras: ArticleSaveExtras = {}) =>
+  apiFetch<AdminArticle>(`${BASE}/${encodeURIComponent(id)}`, { method: 'PATCH', body: { ...body, ...extras } });
+export const submitArticle = (id: string) => apiFetch<AdminArticle>(`${BASE}/${encodeURIComponent(id)}/submit`, { method: 'POST' });
+export const publishArticle = (id: string, warnAck: string[] = [], expectedUpdatedAt?: string) =>
+  apiFetch<AdminArticle>(`${BASE}/${encodeURIComponent(id)}/publish`, { method: 'POST', body: { warnAck, ...(expectedUpdatedAt ? { expectedUpdatedAt } : {}) } });
+export const unpublishArticle = (id: string) => apiFetch<AdminArticle>(`${BASE}/${encodeURIComponent(id)}/unpublish`, { method: 'POST' });
+export const aiDraftArticle = (body: ArticleAiDraftInput) => apiFetch<ArticleAiDraft>(`${BASE}/ai-draft`, { method: 'POST', body, timeoutMs: AI_DRAFT_TIMEOUT_MS });
+
+export const listAdminTopics = () => apiFetch<AdminArticleTopic[]>(TOPICS);
+export const createTopic = (body: ArticleTopicSave) => apiFetch<AdminArticleTopic>(TOPICS, { method: 'POST', body });
+export const updateTopic = (id: string, body: ArticleTopicSave) => apiFetch<AdminArticleTopic>(`${TOPICS}/${encodeURIComponent(id)}`, { method: 'PATCH', body });

@@ -30,6 +30,7 @@ import {
   tierDiscountPctOf,
 } from '../pricing/pricing.service';
 import { combinedRedeemCap, COUPON_CAP_ZERO_REASON, couponCapNote, loadRedeemPct, pointsCapNote } from '../pricing/redeem-cap';
+import { applyQuantityTiers } from '../pricing/quantity-tiers';
 import { assertFirstOrderInTx } from '../../common/first-order';
 import { LoyaltyService } from '../loyalty/loyalty.service';
 import { NotificationsService } from '../notifications/notifications.service';
@@ -56,6 +57,7 @@ import { normalizeZaloPhone } from '../../common/phone';
 import { ComboService, goodsAfterComboOf } from '../storefront/combo.service';
 import { applyGreenBox, comboKeyIds, greenBoxLineOf, loadGreenBoxSettings, yieldGreenBoxToCoupon, type GreenBoxResult } from '../bundles/green-box';
 import { resolveAttribution } from './attribution';
+import { resolveContentSource } from '../clips/content-source';
 import { prefetch } from '../../common/prefetch';
 import {
   FlashQuotaLineError,
@@ -443,6 +445,8 @@ export class CheckoutService {
       comboDiscount: computed.comboDiscount,
       // Cờ commerce.green_box_enabled tắt thì không có trường này. Bật: phần Hộp Xanh nằm TRONG `comboDiscount` (cùng đường tiền với combo).
       ...(computed.greenBox ? { greenBoxDiscount: computed.greenBox.total } : {}),
+      // Mua nhiều giảm sâu (W85): nằm TRONG `comboDiscount` (cùng đường tiền với combo/Hộp Xanh).
+      ...(computed.hasQuantityTiers ? { quantityTierDiscount: computed.quantityTierDiscount } : {}),
       tierDiscount: computed.tierDiscount,
       pointsUsed: computed.pointsUsed,
       pointsUsedConverted: computed.pointsUsedConverted,
@@ -549,6 +553,11 @@ export class CheckoutService {
       : await this.resolveAttribution(userId, dto);
     const storefrontSlug = storefront?.slug ?? null;
     const affiliateLinkCode = await this.linkCodeFor(dto.affiliateLinkCode, referrerUserId);
+    // Dấu nguồn Cẩm nang: tra trước giao dịch; hỏng/quá hạn/nội dung đã gỡ/DB trục trặc thì đơn vẫn đặt, chỉ không mang dấu.
+    const contentSource = await resolveContentSource(this.prisma, dto.contentSource, new Date()).catch((err: unknown) => {
+      this.logger.warn(`Bỏ dấu nguồn nội dung của đơn vì tra lỗi: ${err instanceof Error ? err.message : err}`);
+      return null;
+    });
     // Chủ gian hàng đối tác không hưởng hoa hồng giới thiệu trên đơn con do chính gian hàng của mình giao (mua hàng của anh ta qua
     // slug CTV của anh ta); đơn con hàng của người bán khác vẫn ghi hoa hồng như cũ.
     const referrerFor = (fulfiller: { ownerUserId: string | null }) =>
@@ -735,6 +744,8 @@ export class CheckoutService {
                 affiliateLinkCode: referrerFor(shipment.fulfiller) ? affiliateLinkCode : null,
                 storefrontSlug,
                 storefrontId: storefront?.id ?? null,
+                contentSourceType: contentSource?.type ?? null,
+                contentSourceId: contentSource?.id ?? null,
                 fulfiller: shipment.fulfiller.kind === 'MERCHANT' ? 'MERCHANT' : 'TUBU',
                 fulfillerStorefrontId: shipment.fulfiller.storefrontId,
                 merchantCommissionPct: shipment.commissionPct,
@@ -1375,11 +1386,19 @@ export class CheckoutService {
    * combo + Hộp Xanh với báo giá của khách web (`compute`, không gian hàng, không mã), nên tạm tính và mức giảm khớp trang thanh toán. Phí giao
    * cần địa chỉ nên không có ở đây.
    */
-  async goodsQuote(userId: string, flashLimitKeys: readonly string[]): Promise<{ subtotal: number; comboDiscount: number; greenBoxDiscount?: number }> {
+  async goodsQuote(
+    userId: string,
+    flashLimitKeys: readonly string[],
+  ): Promise<{ subtotal: number; comboDiscount: number; greenBoxDiscount?: number; quantityTierDiscount?: number }> {
     const cart = await this.checkoutLines(userId, undefined, flashLimitKeys);
     if (cart.items.length === 0) throw new BadRequestException('Chưa chọn sản phẩm để thanh toán.');
-    const { combo, greenBox } = await this.couponBase(cart.items, undefined, userId, null);
-    return { subtotal: cart.subtotal, comboDiscount: combo.total, ...(greenBox ? { greenBoxDiscount: greenBox.total } : {}) };
+    const { combo, greenBox, quantityTier } = await this.couponBase(cart.items, undefined, userId, null);
+    return {
+      subtotal: cart.subtotal,
+      comboDiscount: combo.total,
+      ...(greenBox ? { greenBoxDiscount: greenBox.total } : {}),
+      ...(quantityTier.total > 0 ? { quantityTierDiscount: quantityTier.total } : {}),
+    };
   }
 
   private async deliveryAddress(userId: string, addressId: string) {
@@ -1404,22 +1423,23 @@ export class CheckoutService {
     const greenBoxSettings = await loadGreenBoxSettings(this.config);
     // Cờ Hộp Xanh tắt: đúng một lời gọi như trước. Bật: cần nhóm combo để biết dòng khoá của bộ đang áp (sản phẩm chính của "mua kèm").
     if (!greenBoxSettings.enabled) {
-      const combo = await this.combo.computeForStorefront(storefrontSlug, comboLines, userId);
+      const match = await this.combo.computeForStorefront(storefrontSlug, comboLines, userId);
+      const { combo, quantityTier } = applyQuantityTiers(match, nonFlash);
       // goodsAfterCombo = coupon base (loại flash)
-      return { flashSubtotal, combo, greenBox: null, ...goodsAfterComboOf(nonFlash, combo), withoutGreenBox: null };
+      return { flashSubtotal, combo, quantityTier, greenBox: null, ...goodsAfterComboOf(nonFlash, combo), withoutGreenBox: null };
     }
     const match = await this.combo.computeWithGroups(storefrontSlug, comboLines, userId);
-    const plainCombo = { total: match.total, perLine: match.perLine };
-    const applied = applyGreenBox(plainCombo, nonFlash.map(greenBoxLineOf), greenBoxSettings, comboKeyIds(match.groups));
+    const { combo: withQtyTier, quantityTier } = applyQuantityTiers({ total: match.total, perLine: match.perLine }, nonFlash);
+    const applied = applyGreenBox(withQtyTier, nonFlash.map(greenBoxLineOf), greenBoxSettings, comboKeyIds(match.groups));
     const withBox = { combo: applied.combo, greenBox: applied.greenBox as GreenBoxResult | null, ...goodsAfterComboOf(nonFlash, applied.combo) };
-    if (!applied.greenBox?.total) return { flashSubtotal, ...withBox, withoutGreenBox: null };
+    if (!applied.greenBox?.total) return { flashSubtotal, quantityTier, ...withBox, withoutGreenBox: null };
     // Bản không Hộp Xanh: để mã của khách được xét lại khi Hộp Xanh làm nó hụt đơn tối thiểu (yieldGreenBoxToCoupon).
-    const withoutBox = { combo: plainCombo, greenBox: null as GreenBoxResult | null, ...goodsAfterComboOf(nonFlash, plainCombo) };
-    if (!couponCode) return { flashSubtotal, ...withBox, withoutGreenBox: withoutBox };
+    const withoutBox = { combo: withQtyTier, greenBox: null as GreenBoxResult | null, ...goodsAfterComboOf(nonFlash, withQtyTier) };
+    if (!couponCode) return { flashSubtotal, quantityTier, ...withBox, withoutGreenBox: withoutBox };
     const picked = await yieldGreenBoxToCoupon(withBox, withoutBox, (b) =>
       this.coupons.validateAndCompute(couponCode, userId, b.goodsAfterCombo, b.couponLines),
     );
-    return { flashSubtotal, ...picked, withoutGreenBox: null };
+    return { flashSubtotal, quantityTier, ...picked, withoutGreenBox: null };
   }
 
   private async compute(
@@ -1454,9 +1474,9 @@ export class CheckoutService {
     //   1) Combo (shop tài trợ) — phân bổ vào từng dòng → cũng ghi vào OrderItem.total (§7.2, hoa hồng trên giá thực trả).
     //   2) Coupon (Tubu tài trợ) — tính lại trên base SAU combo (đơn không-combo: base = subtotal → y hệt cũ).
     //   3) Điểm Xanh — trên phần còn lại sau coupon (lô STANDARD có trần %, lô quy đổi thì không).
-    const { flashSubtotal, combo, greenBox, goodsAfterCombo, couponLines } = await this.couponBase(cart.items, await storefrontSlug, userId, couponCode);
-    // Lời báo mã chỉ nhắc combo khi có combo thật: `combo.total` gồm cả Hộp Xanh.
-    const hasCombo = combo.total - (greenBox?.total ?? 0) > 0;
+    const { flashSubtotal, combo, greenBox, quantityTier, goodsAfterCombo, couponLines } = await this.couponBase(cart.items, await storefrontSlug, userId, couponCode);
+    // Lời báo mã chỉ nhắc combo khi có combo thật: `combo.total` gồm cả Hộp Xanh và Mua nhiều giảm sâu.
+    const hasCombo = combo.total - (greenBox?.total ?? 0) - quantityTier.total > 0;
 
     // Trần giảm gộp voucher + Điểm Xanh trên tạm tính của lần đặt (redeem-cap.ts): mã lấy trước, điểm lô thường lấy phần còn lại.
     const redeemPct = await loadRedeemPct(this.config ?? DEFAULT_TTL_CONFIG);
@@ -1630,6 +1650,8 @@ export class CheckoutService {
         comboDiscount: combo.total,
         comboPerLine: combo.perLine,
         greenBox,
+        quantityTierDiscount: quantityTier.total,
+        hasQuantityTiers: cart.items.some((l) => (l.quantityTiers?.length ?? 0) > 0),
         tierDiscount,
         pointsUsed: redemption.pointsUsed,
         pointsUsedConverted: redemption.pointsUsedConverted,

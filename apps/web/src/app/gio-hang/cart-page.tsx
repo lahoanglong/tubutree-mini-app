@@ -18,6 +18,8 @@ import { cartPricingLines, cartRefetchOnReturn, soldOutRecovery } from '@tubutre
 import { cartGiftThreshold } from '@tubutree/app-core/commerce/cart-progress';
 import { cartUnlockLevel, freeshipProgress } from '@tubutree/app-core/commerce/freeship-progress';
 import { cartProgressStrip, comboOnlyDiscount, greenBoxCartHint, greenBoxDiscountOf, greenBoxProgress, readGreenBox } from '@tubutree/app-core/commerce/green-box';
+import { quantityTierDiscountOf } from '@tubutree/app-core/commerce/quantity-tier';
+import { QuantityTierStrip } from '@/components/mini/quantity-tier-strip';
 import { fillCopy } from '@tubutree/app-core/shop-copy';
 import { couponNoticeText } from '@tubutree/app-core/coupon-min-order';
 import { useRemovedCoupon } from '@/lib/use-removed-coupon';
@@ -487,8 +489,9 @@ export default function CartPage() {
   const shownDiscount = shown?.discount ?? 0;
   const shownCombo = shown?.comboDiscount ?? 0;
   const shownTier = shown?.tierDiscount ?? 0;
-  // Hộp Xanh nằm trong `comboDiscount` của máy chủ: tách ra dòng riêng, tổng không đổi. Tiến độ đọc cùng nguồn số với các dòng giảm.
+  // Hộp Xanh và Mua nhiều giảm sâu nằm trong `comboDiscount` của máy chủ: tách ra dòng riêng, tổng không đổi.
   const shownGreenBox = greenBoxDiscountOf(shown);
+  const shownQtyTier = quantityTierDiscountOf(shown);
   const shownComboOnly = comboOnlyDiscount(shown);
   const greenBox = showFreeship ? readGreenBox(shown) : null;
   const strip = cartProgressStrip(!!freeship?.reached, greenBox);
@@ -697,6 +700,19 @@ export default function CartPage() {
               <span className="max-md:hidden">Xoá</span>
             </button>
           </div>
+          {it.quantityTiers && it.quantityTiers.length > 0 && (
+            <div className="tubu-cart-qty-tier-slot">
+              <QuantityTierStrip
+                tiers={it.quantityTiers}
+                currentQty={it.quantity}
+                unitPrice={it.unitPrice}
+                maxQty={qtyPickMax(it.stock)}
+                isFlash={it.isFlash}
+                compact
+                onSelectQty={(q) => !busy && lineOp.mutate({ op: 'qty', id: it.id, q })}
+              />
+            </div>
+          )}
           {swap && <RefillSwapLink view={swap} disabled={refill.busy} onPress={refill.press} />}
           {lineErrors.has(it.id) && (
             <p role="alert" className="mt-1 basis-full text-caption text-danger-fg max-md:order-5">
@@ -911,6 +927,12 @@ export default function CartPage() {
                 <span>-{formatVnd(shownGreenBox)}</span>
               </div>
             )}
+            {shownQtyTier > 0 && (
+              <div data-testid="cart-qty-tier" className="mt-1 flex justify-between text-sm text-success-fg">
+                <span>{fillCopy('qtyTier.rowLabel')}</span>
+                <span>-{formatVnd(shownQtyTier)}</span>
+              </div>
+            )}
             {shownDiscount > 0 && (
               <div className="mt-1 flex justify-between text-sm text-success-fg">
                 <span>Giảm giá{cart.couponCode ? ` (${cart.couponCode})` : ''}</span>
@@ -1056,6 +1078,7 @@ export default function CartPage() {
               <KeyValueRow label={cartTotalLabel(0)} value={formatVnd(shownSubtotal)} style={{ padding: 0 }} />
               {shownComboOnly > 0 && <KeyValueRow label="Giảm giá combo" value={`-${formatVnd(shownComboOnly)}`} tone="success" style={{ padding: 0 }} />}
               {shownGreenBox > 0 && <KeyValueRow label={fillCopy('greenBox.name')} value={`-${formatVnd(shownGreenBox)}`} tone="success" style={{ padding: 0 }} />}
+              {shownQtyTier > 0 && <KeyValueRow label={fillCopy('qtyTier.rowLabel')} value={`-${formatVnd(shownQtyTier)}`} tone="success" style={{ padding: 0 }} dataDs="cart-qty-tier" />}
               {shownDiscount > 0 && <KeyValueRow label="Giảm giá" value={`-${formatVnd(shownDiscount)}`} tone="success" style={{ padding: 0 }} />}
               {shownTier > 0 && <KeyValueRow label="Ưu đãi hạng thành viên" value={`-${formatVnd(shownTier)}`} tone="success" style={{ padding: 0 }} />}
               {ship ? (

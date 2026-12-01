@@ -4,6 +4,7 @@ import { notFound } from 'next/navigation';
 import Link from 'next/link';
 import { AlertCircle, ChevronRight, MapPin } from 'lucide-react';
 import { fillCopy } from '@tubutree/app-core/shop-copy';
+import { fetchArticlesForProduct } from '@tubutree/app-core/api/articles';
 import { fetchProductBundles } from '@tubutree/app-core/api/bundle';
 import { fetchBoughtTogether, fetchCatalog, fetchCategories, fetchRelated } from '@tubutree/app-core/api/catalog';
 import { pdpCategoryLinks, pdpCategoryTrail, pdpGeneratedFaq, pdpRefillLink } from '@tubutree/app-core/commerce/pdp-link-hub';
@@ -14,6 +15,7 @@ import { addonRows, comboView } from '@tubutree/app-core/commerce/bundle-view';
 import { pdpHasVideo } from '@tubutree/app-core/commerce/pdp-media';
 import { parseRichText } from '@tubutree/app-core/rich-text';
 import { fetchActiveFlashSalesNoSync, toFlashSeed } from '@/lib/server-flash';
+import { RelatedArticles } from '@/components/articles/related-articles';
 import { publicConfigQuery } from '@tubutree/app-core/queries/config';
 import { formatSold, getProduct, pdpFulfillerText, pdpPartnerNote, pdpUnavailableText } from '@/lib/api';
 import AddToCart from '@/components/add-to-cart';
@@ -38,7 +40,7 @@ import { SITE_URL } from '@/lib/site';
 import { ProductReviews, ProductReviewsFallback } from './product-reviews';
 import { RecordRecentlyViewed } from './record-recently-viewed';
 import { ProductViewTracker } from './product-view-tracker';
-import { PdpChatButton, PdpContentKitRow, PdpCoupons, PdpFlashBar, PdpFreeship, PdpGroupBuyRow, PdpLowStock, PdpPointsEarn, PdpShippingRow, PdpSold } from './pdp-extras';
+import { PdpChatButton, PdpContentKitRow, PdpCoupons, PdpFlashBar, PdpFreeship, PdpGroupBuyRow, PdpLowStock, PdpPointsEarn, PdpQuantityTiers, PdpShippingRow, PdpSold } from './pdp-extras';
 import { PdpBuyModeStrip } from './pdp-buy-mode-strip';
 import { PdpHighlightsBlock } from './pdp-highlights-block';
 import { PdpAddOns, PdpAddOnScope } from './pdp-addons';
@@ -100,7 +102,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
   if (!product) notFound();
   const http = createServerHttp();
   const bundlesFetchedAt = Date.now();
-  const [related, boughtTogether, bundles, flashAll, publicConfig, compare, refillPairs, sameCategory] = await Promise.all([
+  const [related, boughtTogether, bundles, flashAll, publicConfig, compare, refillPairs, sameCategory, guides] = await Promise.all([
     orUndefined(fetchRelated(http, product.slug)),
     orUndefined(fetchBoughtTogether(http, product.slug)),
     orUndefined(fetchProductBundles(http, product.slug)),
@@ -121,6 +123,8 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
         return { trail: trail.map((c) => ({ id: c.id, name: c.name })), products: list?.data };
       }),
     ),
+    // "Cẩm nang liên quan" (tối đa 3 bài đã đăng gắn sản phẩm này): khối phụ, lỗi hay API bản cũ chưa có endpoint thì bỏ khối, trang vẫn dựng.
+    orUndefined(fetchArticlesForProduct(http, product.slug)),
   ]);
   // Hết giờ rồi thì không đưa vào HTML: lần tải ngay sau đó sẽ không còn, thanh Giờ vàng biến mất và trang nhảy.
   const generatedAt = Date.now();
@@ -288,6 +292,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
                 {soldText && <PdpSold text={soldText} product={product} slot="price" />}
                 <PdpUnitPrice product={product} initialConfig={publicConfig} />
               </div>
+              <PdpQuantityTiers product={product} />
               <PdpPointsEarn product={product} initialConfig={publicConfig} />
               {/* Gian hàng tạm nghỉ thì khối mua không dựng ("Tạm thời chưa mua được"), nên không nhắc chốt sớm. */}
               {!unavailableText && <PdpLowStock slug={product.slug} variations={product.variations} />}
@@ -385,6 +390,9 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
                   </section>
                 </div>
               )}
+              <div className="min-w-0 empty:hidden lg:col-span-2">
+                <RelatedArticles items={guides} />
+              </div>
               <div className="min-w-0 empty:hidden lg:col-span-2">
                 <PdpStory product={product} />
               </div>

@@ -16,7 +16,7 @@ import {
   HomeInterleave,
   HomePurchasedRail,
   HomeSeason,
-  HomeStoryReel,
+  HomeStories,
   HomeSuggestFeed,
   HomeScrollRestoration,
   loadHomeBelow,
@@ -168,8 +168,8 @@ export default function HomePage() {
         <HomeCombos views={shelves.combos} />
       ) : null,
     shortcuts: <ShortcutGrid flashLive={flashLive} />,
-    // Dải Story tự tải Bán chạy nhất (cùng khoá với kệ Bán chạy nhất) và tự ẩn khi lỗi hoặc dưới 3 món; khi chờ giữ khung cao đúng khối thật.
-    stories: <HomeStoryReel />,
+    // Đủ video đã đăng thì "Video mẹo"; không thì dải Story, tự tải Bán chạy nhất (cùng khoá với kệ Bán chạy nhất) và tự ẩn khi lỗi hoặc dưới 3 món; khi chờ giữ khung cao đúng khối thật.
+    stories: <HomeStories />,
     // Lỗi tải Mua lại (kể cả 404 của API cũ) đưa trang về bố cục khách mới, nơi khối này không có mặt, nên khối tự có trạng thái lỗi riêng ở PurchasedRail.
     purchased: <HomePurchasedRail source="home_rail" restoring={restoring} excludeVariations={shelves.flashVariationIds} />,
     categories: (

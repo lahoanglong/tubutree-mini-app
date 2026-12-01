@@ -8,18 +8,18 @@ import { ErrorState } from '@/components/ui/error-state';
 import { ARTICLE_GRID, ArticleCard } from '@/components/articles/article-card';
 import { coreHttp } from '@/lib/core-http';
 import { loadErrorText } from '@/lib/error-text';
-import { fetchArticlePage, hasMoreArticles, mergeArticlePages, type ArticlePage } from '@/lib/articles';
+import { fetchArticlePage, GUIDE_PAGE_SIZE, hasMoreArticles, mergeArticlePages, type ArticlePage } from '@/lib/articles';
 
 const STALE_MS = 5 * 60_000;
 
-/** Lưới bài Cẩm nang: trang 1 có sẵn trong HTML máy chủ, "Xem thêm" tải từng trang 12 bài. */
-export function ArticleList({ initial }: { initial: ArticlePage }) {
+/** Lưới bài Cẩm nang (cả kho, hoặc một chủ đề khi có `topic`): trang 1 có sẵn trong HTML máy chủ, "Xem thêm" tải từng trang 12 bài. */
+export function ArticleList({ initial, topic }: { initial: ArticlePage; topic?: string }) {
   const [pages, setPages] = useState(1);
   const results = useQueries({
     queries: Array.from({ length: pages }, (_, i) => ({
-      queryKey: ['articles', 'page', i + 1],
+      queryKey: ['articles', 'page', topic ?? null, i + 1],
       // wave-preflight-ignore mock-api-fallback: trang 1 do máy chủ dựng sẵn (initialData), các trang sau chỉ gọi khi bấm "Xem thêm"
-      queryFn: () => fetchArticlePage(coreHttp, i + 1),
+      queryFn: () => fetchArticlePage(coreHttp, { page: i + 1, limit: GUIDE_PAGE_SIZE, ...(topic ? { topic } : {}) }),
       staleTime: STALE_MS,
       retry: false,
       ...(i === 0 ? { initialData: initial } : {}),

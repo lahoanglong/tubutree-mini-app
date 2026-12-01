@@ -155,12 +155,12 @@ describe('homeShortcutGrid (W47: MỘT lưới biểu tượng thay ba tầng th
     expect(HOME_GRID_CELLS).toBe(4);
     const { cells, more } = homeShortcutGrid();
     expect(ids(cells)).toEqual(['retail', 'garden', 'groupBuy']);
-    expect(ids(more)).toEqual(['subscription', 'rewards', 'coupons', 'community', 'gifts', 'earn']);
+    expect(ids(more)).toEqual(['subscription', 'rewards', 'coupons', 'community', 'gifts', 'earn', 'guides']);
     expect([...ids(cells), ...ids(more)]).not.toContain('recycle');
   });
 
   it('không còn lối tắt trùng: không có Giờ vàng thứ hai (ô retail là lối duy nhất) và không có ô Đơn hàng (tab Tài khoản đã có)', () => {
-    expect(HOME_SHORTCUTS.map((s) => s.id)).toEqual(['coupons', 'community', 'gifts', 'earn']);
+    expect(HOME_SHORTCUTS.map((s) => s.id)).toEqual(['coupons', 'community', 'gifts', 'earn', 'guides']);
     const { cells, more } = homeShortcutGrid();
     const all = [...ids(cells), ...ids(more)];
     expect(all).not.toContain('flash');
@@ -182,7 +182,7 @@ describe('homeShortcutGrid (W47: MỘT lưới biểu tượng thay ba tầng th
   it('biết chắc không có suất Giờ vàng: bỏ ô retail, Định kỳ lên lưới, vẫn đủ một hàng (khối dưới không nhảy)', () => {
     const { cells, more } = homeShortcutGrid({ flashLive: false });
     expect(ids(cells)).toEqual(['garden', 'groupBuy', 'subscription']);
-    expect(ids(more)).toEqual(['rewards', 'coupons', 'community', 'gifts', 'earn']);
+    expect(ids(more)).toEqual(['rewards', 'coupons', 'community', 'gifts', 'earn', 'guides']);
   });
 
   it('web bỏ lối tắt chưa có trang: lối đó không có cả ở lưới lẫn sheet "Thêm"', () => {

@@ -258,6 +258,7 @@ export class GuestCheckoutService {
       discount: q.discount,
       comboDiscount: q.comboDiscount,
       ...(q.greenBoxDiscount !== undefined ? { greenBoxDiscount: q.greenBoxDiscount } : {}),
+      ...(q.quantityTierDiscount !== undefined ? { quantityTierDiscount: q.quantityTierDiscount } : {}),
       shippingFee: q.shippingFee,
       ...(q.giftTrial ? { giftTrial: q.giftTrial } : {}),
       total: q.total,
@@ -273,6 +274,12 @@ export class GuestCheckoutService {
         isFlash: it.isFlash,
         quantity: it.quantity,
         total: it.total,
+        ...(it.quantityTiers?.length
+          ? {
+              quantityTiers: it.quantityTiers,
+              quantityTierLineDiscount: 'quantityTierLineDiscount' in it ? (it.quantityTierLineDiscount ?? 0) : 0,
+            }
+          : {}),
       })),
     };
   }
@@ -336,6 +343,7 @@ export class GuestCheckoutService {
       orderZaloConsent: dto.orderZaloConsent === true,
       referralCode: dto.referralCode,
       affiliateLinkCode: dto.affiliateLinkCode,
+      contentSource: dto.contentSource,
     } as PlaceOrderDto;
     const placed = await this.checkout.placeOrder(user.id, placeDto, idempotencyKey, 'web', ctx);
     const primary = await this.prisma.order.findUniqueOrThrow({

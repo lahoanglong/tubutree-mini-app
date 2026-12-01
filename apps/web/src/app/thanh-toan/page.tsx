@@ -47,6 +47,7 @@ import { couponNoticeText } from '@tubutree/app-core/coupon-min-order';
 import { useRemovedCoupon } from '@/lib/use-removed-coupon';
 import { checkoutLineProblems, priceChangedActions, type LineFix } from '@tubutree/app-core/commerce/checkout-issues';
 import { giftTrialPlaceField } from '@tubutree/app-core/commerce/gift-trial';
+import { clearContentTouch, contentSourceField } from '@tubutree/app-core/content/content-touch';
 import { checkoutEtaLabel, etaSchedule, placedOrderKinds } from '@tubutree/app-core/shipping-eta';
 import { checkoutPointsOffer, convertedPointsLine, formatCount, idlePointsLabel, lockedPointsLabel, marketplacePointsLine, pointsCapState, zeroTotalNote, type CheckoutPointsOffer } from '@/lib/checkout-points';
 import {
@@ -79,6 +80,7 @@ import { GiftRows } from '@/components/checkout/pending-gift-rows';
 import { useShippingEstimate } from '@/components/checkout/use-shipping-estimate';
 import { cartShippingView } from '@tubutree/app-core/api/shipping-estimate';
 import { comboOnlyDiscount, greenBoxDiscountOf } from '@tubutree/app-core/commerce/green-box';
+import { quantityTierDiscountOf } from '@tubutree/app-core/commerce/quantity-tier';
 import { PickupSection, WaivedShippingValue } from '@/components/checkout/pickup-section';
 import { PICKUP_OPTIONS_KEY, useCheckoutPickup } from '@/components/checkout/use-checkout-pickup';
 import { useCheckoutFunnel } from '@/components/analytics/use-checkout-funnel';
@@ -446,6 +448,7 @@ export default function CheckoutPage() {
         referralCode: effectiveReferralCode(referralApplied, orderLinkReferral),
         // Máy chủ chỉ lưu mã link khi link thuộc đúng người giới thiệu của đơn (mã khách tự nhập của CTV khác thì bỏ).
         affiliateLinkCode: getStorefrontContext().linkCode ?? undefined,
+        ...contentSourceField(),
         ...(zalo.checked !== undefined ? { orderZaloConsent: zalo.checked } : {}),
         ...(zalo.notifyRecipientZalo ? { notifyRecipientZalo: true } : {}),
         // Quà dùng thử đúng như khách đang thấy: quà vừa đổi mốc hoặc hết thì BE trả 409 thay vì âm thầm đổi quà.
@@ -467,6 +470,7 @@ export default function CheckoutPage() {
     },
     onSuccess: (order) => {
       funnel.ordered();
+      clearContentTouch();
       orderKeys.current.reset();
       unknownAttempt.current = null;
       setUnknownRev(null);
@@ -806,6 +810,7 @@ export default function CheckoutPage() {
   const comboSrc = quote ?? (wholeCart ? cart : null);
   const shownComboOnly = comboOnlyDiscount(comboSrc);
   const shownGreenBox = greenBoxDiscountOf(comboSrc);
+  const shownQtyTier = quantityTierDiscountOf(comboSrc);
   const previewDiscount = wholeCart && cart?.couponCode ? (cart.discount ?? 0) : 0;
   const previewTier = wholeCart ? (cart?.tierDiscount ?? 0) : 0;
   // Như Mini: thẻ tóm tắt chỉ dùng xem trước khi báo giá không chạy (chưa có địa chỉ); đang tải hay lỗi thì không chen dòng giảm vào.
@@ -1129,6 +1134,7 @@ export default function CheckoutPage() {
           <Row ds="checkout-summary-row" label="Tạm tính" value={formatVnd(quote?.subtotal ?? previewSubtotal)} />
           {cardPreview && shownComboOnly > 0 && <Row label="Giảm giá combo" value={`-${formatVnd(shownComboOnly)}`} green />}
           {cardPreview && shownGreenBox > 0 && <Row label={fillCopy('greenBox.name')} value={`-${formatVnd(shownGreenBox)}`} green />}
+          {cardPreview && shownQtyTier > 0 && <Row label={fillCopy('qtyTier.rowLabel')} value={`-${formatVnd(shownQtyTier)}`} green />}
           {cardPreview && previewDiscount > 0 && <Row label="Giảm giá" value={`-${formatVnd(previewDiscount)}`} green />}
           {cardPreview && previewTier > 0 && <Row label="Ưu đãi hạng thành viên" value={`-${formatVnd(previewTier)}`} green />}
           {cardPreview && previewRecalcNote && (
@@ -1143,6 +1149,7 @@ export default function CheckoutPage() {
           )}
           {quote && shownComboOnly > 0 && <Row label="Ưu đãi combo" value={`-${formatVnd(shownComboOnly)}`} green />}
           {quote && shownGreenBox > 0 && <Row label={fillCopy('greenBox.name')} value={`-${formatVnd(shownGreenBox)}`} green />}
+          {quote && shownQtyTier > 0 && <Row label={fillCopy('qtyTier.rowLabel')} value={`-${formatVnd(shownQtyTier)}`} green />}
           {(quote?.tierDiscount ?? 0) > 0 && (
             <Row label="Ưu đãi hạng thành viên" value={`-${formatVnd(quote!.tierDiscount!)}`} green />
           )}

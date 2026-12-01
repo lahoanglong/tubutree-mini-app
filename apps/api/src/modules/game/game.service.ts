@@ -753,8 +753,10 @@ export class GameService {
       (returnWindowClosed(o, windowDays, now) && !withOpenRequest.has(o.id) ? settled : pending).add(o.id);
     }
     // Sản phẩm đã bị trả (dù một phần) trên đơn đó đã mất thưởng đánh giá nên không tính vào nhiệm vụ nữa.
-    const returned = await returnedProductsByOrder(this.prisma, [...new Set(imageReviews.map((r) => r.orderId))]);
-    const counted = imageReviews.filter((r) => !returned.get(r.orderId)?.has(r.productId));
+    // Lọc theo userId của khách nên mọi dòng là đánh giá trong app (có đơn); bỏ dòng không đơn chỉ để kiểu orderId chắc chắn.
+    const ownReviews = imageReviews.filter((r): r is typeof r & { orderId: string } => r.orderId !== null);
+    const returned = await returnedProductsByOrder(this.prisma, [...new Set(ownReviews.map((r) => r.orderId))]);
+    const counted = ownReviews.filter((r) => !returned.get(r.orderId)?.has(r.productId));
     return { profile, settled, pending, orderAt, counted, referralRows, referralTotal, now };
   }
 

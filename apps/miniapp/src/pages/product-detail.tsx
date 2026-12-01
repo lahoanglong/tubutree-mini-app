@@ -42,6 +42,7 @@ import { useLockedMutation } from '../components/game/use-locked-mutation';
 import { settleWithin } from '../utils/settle-within';
 import { ErrorState } from '../components/ui/empty-state';
 import { SuggestedRail } from '../components/catalog/suggested-rail';
+import { RelatedGuides } from '../components/guides/related-guides';
 import { SR_ONLY } from '../components/ui/sr-only';
 import { QuantitySelector } from '../components/ui/quantity-selector';
 import { brandAccent, brandBrowseLabel, brandBrowsePath } from '../utils/brands';
@@ -71,7 +72,9 @@ import { withProductCopyFallback } from '@tubutree/app-core/commerce/product-cop
 import { formatRating } from '@tubutree/app-core/commerce/card-meta';
 import { offerAmount } from '@tubutree/app-core/commerce/voucher-picker';
 import { fillCopy } from '@tubutree/app-core/shop-copy';
-import { pdpFirstVideoIndex, pdpHasVideo, pdpMedia, pdpMediaIndexOfImage } from '@tubutree/app-core/commerce/pdp-media';
+import { PDP_VIDEOS_MAX, pdpFirstVideoIndex, pdpHasVideo, pdpMedia, pdpMediaIndexOfImage, type PdpClipMedia } from '@tubutree/app-core/commerce/pdp-media';
+import { playableClips } from '@tubutree/app-core/api/clips';
+import { clipsQuery } from '@tubutree/app-core/queries/clips';
 import { PdpVideoSlide } from '../components/product/pdp-video-slide';
 import { PdpRestockButton, useRestockStatus } from '../components/product/pdp-restock-button';
 import { hasOwnStory, resolveStoryConfig } from '@tubutree/app-core/commerce/product-story';
@@ -121,6 +124,7 @@ import { FlashPriceBar } from '../components/product/flash-price-bar';
 import { hasLiveBundles, PdpBundles } from '../components/product/pdp-bundles';
 import { PdpFbt, useFbtCartProductIds } from '../components/product/pdp-fbt';
 import { ProductTrustStrip } from '../components/ui/product-trust-strip';
+import { QuantityTierStrip } from '../components/ui/quantity-tier-strip';
 import { VariationChip } from '../components/product/variation-chip';
 import { useBundlesWait, useProductBundles } from '../components/product/use-product-bundles';
 import { PdpOffersSheet } from '../components/product/pdp-offers-sheet';
@@ -256,6 +260,13 @@ export default function ProductDetailPage() {
     queryFn: () => fetchForYou(),
     enabled: !!slug && product.isSuccess,
     staleTime: 5 * 60_000,
+  });
+  // Video cẩm nang gắn sản phẩm vào thư viện sau video Pancake (tổng ≤ PDP_VIDEOS_MAX, xem `pdpMedia`). Lỗi hay chưa có video thì thư viện như cũ.
+  const clipsQ = useQuery({
+    ...clipsQuery(coreHttp, { product: slug ?? '', limit: PDP_VIDEOS_MAX }),
+    enabled: !!slug && product.isSuccess,
+    staleTime: 5 * 60_000,
+    retry: false,
   });
   const cart = useQuery({
     queryKey: useCartKey(),
@@ -883,7 +894,7 @@ export default function ProductDetailPage() {
       <ShopTopBar title={p.name} threshold={PDP_TITLE_BAR_FROM} />
       <div data-pdp-block="gallery">
         {/* `selectedId` chỉ có sau khi khách tự chọn phân loại (chỉ có từ 2 phân loại): lúc mở trang (phân loại mặc định) thư viện không nhảy, ảnh đầu vẫn là ảnh LCP. */}
-        <Gallery key={p.slug} images={p.images.length > 0 ? p.images : p.thumbnail ? [p.thumbnail] : []} videos={p.videos} alt={p.name} focusSrc={selectedId && variations.length > 1 ? selected?.imageUrl : null} />
+        <Gallery key={p.slug} images={p.images.length > 0 ? p.images : p.thumbnail ? [p.thumbnail] : []} videos={p.videos} clips={playableClips(clipsQ.data?.items ?? [])} alt={p.name} focusSrc={selectedId && variations.length > 1 ? selected?.imageUrl : null} />
         {flashItem && priceView.isFlash && (
           <FlashPriceBar
             price={price}
@@ -996,6 +1007,20 @@ export default function ProductDetailPage() {
               </Text>
             )}
           </Box>
+        )}
+
+        {p.quantityTiers && p.quantityTiers.length > 0 && (
+          <QuantityTierStrip
+            tiers={p.quantityTiers}
+            currentQty={quantity}
+            unitPrice={price}
+            maxQty={selected?.stock}
+            isFlash={priceView.isFlash}
+            onSelectQty={(n) => {
+              haptic('light');
+              setQuantity(selected?.stock ? Math.min(n, selected.stock) : n);
+            }}
+          />
         )}
 
         {units && <UnitPriceLine text={units.line} />}
@@ -1159,6 +1184,8 @@ export default function ProductDetailPage() {
           {(hasDescription || descriptionLead) && <PdpDescription text={p.description} lead={descriptionLead} />}
         </section>
       )}
+
+      <RelatedGuides productSlug={p.slug} />
 
       {/* Dải câu chuyện chỉ khi sản phẩm có câu chuyện riêng đang bật (kịch bản mẫu hay tự sinh lặp lại khối Thành phần). Nút mua nằm ở thanh dưới nên dải không có nút/khung toàn màn riêng. */}
       {storyProduct && (
@@ -1483,11 +1510,11 @@ export function GallerySlide({ src, alt, eager }: { src: string; alt: string; ea
 }
 
 /** Carousel ảnh và video scroll-snap + dots — không cần lib ngoài. `focusSrc`: ảnh của phân loại khách vừa chọn, cuộn tới ô ảnh đó. */
-export function Gallery({ images, videos, alt, focusSrc }: { images: string[]; videos?: string[]; alt: string; focusSrc?: string | null }) {
+export function Gallery({ images, videos, clips, alt, focusSrc }: { images: string[]; videos?: string[]; clips?: readonly PdpClipMedia[]; alt: string; focusSrc?: string | null }) {
   const [index, setIndex] = useState(0);
   // Ảnh không bấm được nên vùng cuộn phải tự focus được khi tràn, nếu không bàn phím không lật ảnh được (axe scrollable-region-focusable).
   const track = useScrollHints<HTMLDivElement>();
-  const media = pdpMedia(images, videos);
+  const media = pdpMedia(images, videos, { clips });
   const firstVideo = pdpFirstVideoIndex(media);
   const jumpTo = pdpMediaIndexOfImage(media, focusSrc);
   const trackEl = track.ref;
