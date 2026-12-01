@@ -52,7 +52,7 @@ const VARIATIONS = [
   { id: 'v2', stock: 4 },
 ];
 const COUPON_PRODUCT = { slug: 'dau-goi', basePrice: 150000, salePrice: null, variations: [{ id: 'v1', retailPrice: 150000, salePrice: null }, { id: 'v2', retailPrice: 150000, salePrice: null }] };
-const coupon = (code: string, over: Record<string, unknown> = {}) => ({ code, type: 'AMOUNT', value: 20000, minOrder: null, maxDiscount: null, endAt: '2026-12-01', ...over });
+const coupon = (code: string, over: Record<string, unknown> = {}) => ({ code, type: 'AMOUNT', value: 20000, minOrder: null, maxDiscount: null, endAt: '2099-12-31', ...over });
 
 // Ba sheet tải bằng next/dynamic: nạp trước để lần mở đầu không phải chờ chunk.
 beforeAll(async () => {
