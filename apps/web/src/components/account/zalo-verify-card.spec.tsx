@@ -12,7 +12,8 @@ import { ZaloVerifyCard } from './zalo-verify-card';
 import { saveZaloLinkResult, zaloVerifyCopy } from '@/lib/zalo-link';
 
 type Me = Parameters<typeof ZaloVerifyCard>[0]['me'];
-const EMAIL_ME = { zaloId: 'email_3f9a0c1d2e', phone: null, phoneVerified: false } as Me;
+// Tester (W81-03): /me trả zaloLinkOpen true khi cờ auth.zalo_link_public bật hoặc mã tài khoản nằm trong auth.zalo_link_tester_ids.
+const EMAIL_ME = { zaloId: 'email_3f9a0c1d2e', phone: null, phoneVerified: false, zaloLinkOpen: true } as Me;
 
 let mounted: Rendered[] = [];
 const mount = (me: Me) => {
@@ -102,6 +103,34 @@ describe('ZaloVerifyCard: ô "Xác minh SĐT để nhận quà" ở trang hồ s
     await flush();
     expect(r.container.querySelector('[data-testid="zalo-verify-done"]')?.textContent).toContain(zaloVerifyCopy.linked);
     expect(button(r)).toBeNull();
+  });
+});
+
+describe('ZaloVerifyCard: chỉ tester thấy nút Zalo khi Zalo chưa duyệt đăng nhập web (W81-03, -14029)', () => {
+  it.each([
+    ['máy chủ trả zaloLinkOpen false (không phải tester, cờ tắt)', { ...EMAIL_ME, zaloLinkOpen: false } as Me],
+    ['API cũ chưa trả trường', { zaloId: 'email_3f9a0c1d2e', phone: null, phoneVerified: false } as Me],
+    ['SĐT tự gõ chưa xác minh, không phải tester', { ...EMAIL_ME, phone: '0912345678', zaloLinkOpen: false } as Me],
+  ])('%s: không có ô, không có nút Zalo (khách dùng ô SĐT liên hệ sẵn có)', async (_label, me) => {
+    const r = mount(me);
+    await flush();
+    expect(card(r)).toBeNull();
+    expect(button(r)).toBeNull();
+    expect(r.container.textContent).not.toContain(zaloVerifyCopy.title);
+  });
+
+  it('không phải tester mà vẫn có lời báo từ lượt trước: vẫn hiện lời báo, không có nút', async () => {
+    saveZaloLinkResult({ kind: 'failed', message: zaloVerifyCopy.notApproved });
+    const r = mount({ ...EMAIL_ME, zaloLinkOpen: false } as Me);
+    await flush();
+    expect(r.container.querySelector('[role="alert"]')?.textContent).toBe(zaloVerifyCopy.notApproved);
+    expect(r.container.querySelector('button')).toBeNull();
+  });
+
+  it('Zalo đã gắn vẫn hiện tên và "Không phải tôi?" dù không còn trong danh sách tester', async () => {
+    const r = mount({ zaloId: '7812345678', phone: '0912345678', phoneVerified: true, zaloLinkOpen: false, linkedZalo: { name: 'An Zalo', avatarUrl: null } } as Me);
+    await flush();
+    expect(r.container.querySelector('[data-testid="zalo-linked"]')?.textContent).toContain('An Zalo');
   });
 });
 

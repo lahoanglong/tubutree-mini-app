@@ -67,6 +67,16 @@ describe('validateAdminConfigValue', () => {
     bad('auth.zalo_link_public', null);
   });
 
+  it('auth.zalo_link_tester_ids (w81-03): ghi được khi chưa có dòng DB; danh sách mã tài khoản (chữ, số, _ -), tối đa 50, không trùng', () => {
+    expect(hasAdminConfigRule('auth.zalo_link_tester_ids')).toBe(true);
+    ok('auth.zalo_link_tester_ids', []);
+    ok('auth.zalo_link_tester_ids', ['cmh8x2k9p0001qz7l3v5a1b2c', 'u-mail_2']);
+    for (const v of ['cmh8x2k9p0001', null, true, {}, [1], [''], [' cmh8x2k9p0001'], ['a b'], ['a,b'], ['u1', 'u1'], ['x'.repeat(65)]]) {
+      bad('auth.zalo_link_tester_ids', v);
+    }
+    bad('auth.zalo_link_tester_ids', Array.from({ length: 51 }, (_, i) => `u${i}`));
+  });
+
   it('trần POS: số nguyên dương trong biên', () => {
     ok('loyalty.pos_max_order_total', 5_000_000);
     bad('loyalty.pos_max_order_total', 0);
