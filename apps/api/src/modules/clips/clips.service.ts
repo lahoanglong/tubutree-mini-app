@@ -4,6 +4,8 @@ import { articleClaimTexts } from '@tubutree/shared-types';
 import { PrismaService } from '../../prisma/prisma.service';
 import { CatalogService } from '../catalog/catalog.service';
 import { isPublicProduct, PUBLIC_PRODUCT_WHERE } from '../catalog/public-product';
+import { MINIAPP_RESTRICTED_PRODUCT_WHERE, channelProductWhere } from '../catalog/miniapp-restricted';
+import { hidesRestrictedProducts } from '../../common/client-channel';
 import { newClipId } from './clip-id';
 import {
   CLIP_LIST_MAX,
@@ -140,7 +142,7 @@ export class ClipsService {
     const and: Prisma.ShortVideoWhereInput[] = [this.publicWhere(new Date())];
     if (q.topic) and.push({ topic: { slug: q.topic } });
     if (q.product) {
-      const product = await this.prisma.product.findFirst({ where: { slug: q.product, ...PUBLIC_PRODUCT_WHERE }, select: { id: true } });
+      const product = await this.prisma.product.findFirst({ where: channelProductWhere({ slug: q.product, ...PUBLIC_PRODUCT_WHERE }), select: { id: true } });
       if (!product) return { items: [], nextCursor: null };
       and.push({ productIds: { has: product.id } });
     }
@@ -172,8 +174,9 @@ export class ClipsService {
 
   async getPublic(id: string): Promise<ClipCard> {
     const row = await this.prisma.shortVideo.findFirst({ where: { id, ...this.publicWhere(new Date()) } });
-    if (!row) throw new NotFoundException('Không tìm thấy video');
-    return (await this.toCards([row]))[0]!;
+    const card = row ? (await this.toCards([row]))[0] : undefined;
+    if (!card) throw new NotFoundException('Không tìm thấy video');
+    return card;
   }
 
   // ---------- Quản trị ----------
@@ -389,8 +392,23 @@ export class ClipsService {
     return wanted;
   }
 
+  /**
+   * Mini App đang ẩn nhóm hàng hạn chế: bỏ video chỉ gắn sản phẩm của nhóm đó (video quay chính món hàng). Video gắn thêm món khác hay chỉ gắn bài
+   * Cẩm nang vẫn hiện, thẻ sản phẩm của nó đã qua lọc kênh ở `cardsByIds`.
+   */
+  private async channelRows<R extends Pick<ShortVideo, 'productIds'>>(rows: readonly R[]): Promise<R[]> {
+    if (!hidesRestrictedProducts()) return [...rows];
+    const ids = [...new Set(rows.flatMap((r) => r.productIds))];
+    if (ids.length === 0) return [...rows];
+    const restricted = new Set(
+      (await this.prisma.product.findMany({ where: { AND: [{ id: { in: ids } }, MINIAPP_RESTRICTED_PRODUCT_WHERE] }, select: { id: true } })).map((p) => p.id),
+    );
+    return rows.filter((r) => r.productIds.length === 0 || r.productIds.some((id) => !restricted.has(id)));
+  }
+
   /** Thẻ công khai: chỉ sản phẩm đang bán, theo thứ tự đã gắn. Một lần tra catalog cho cả trang. */
-  private async toCards(rows: readonly ShortVideo[]): Promise<ClipCard[]> {
+  private async toCards(all: readonly ShortVideo[]): Promise<ClipCard[]> {
+    const rows = await this.channelRows(all);
     const ids = [...new Set(rows.flatMap((r) => r.productIds.slice(0, CLIP_PRODUCTS_MAX)))];
     const byId = new Map((await this.catalog.cardsByIds(ids)).map((c) => [c.id, c]));
     return rows.map((r) => ({

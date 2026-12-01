@@ -1,5 +1,7 @@
 import { BadRequestException, ForbiddenException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { Cron } from '@nestjs/schedule';
+import { channelAnd } from '../catalog/miniapp-restricted';
+import { channelCacheKey } from '../../common/client-channel';
 import { Prisma } from '@prisma/client';
 import { randomUUID } from 'node:crypto';
 import { FLASH_IP_KEY_PREFIX, FLASH_IP_LIMIT_FACTOR, FLASH_PHONE_KEY_PREFIX, flashKeyLimit, isLegacyFlashKey } from './flash-buyer-keys';
@@ -261,7 +263,7 @@ export class FlashSaleService {
    */
   async listActive(now: Date = new Date(), limit?: number) {
     const items = await this.prisma.flashSaleItem.findMany({
-      where: activeFlashWhere(now),
+      where: channelAnd<Prisma.FlashSaleItemWhereInput>(activeFlashWhere(now), (p) => ({ variation: { product: p } })),
       include: {
         flashSale: { select: { endAt: true, startAt: true, title: true } },
         variation: {
@@ -337,12 +339,15 @@ export class FlashSaleService {
    * giờ của lần gọi, không theo bản cache, để khung vừa hết giờ biến mất ngay.
    */
   async listSlots(now: Date = new Date()): Promise<{ serverNow: string; slots: FlashSlotDTO[] }> {
-    const sales = await this.cachedSlot('slots', now.getTime(), async () => {
+    const sales = await this.cachedSlot(`${channelCacheKey()}:slots`, now.getTime(), async () => {
       const rows = await this.prisma.flashSale.findMany({
         where: { isActive: true, endAt: { gt: now }, startAt: { lt: vnHorizonEnd(now) } },
         orderBy: [{ startAt: 'asc' }, { id: 'asc' }],
         include: {
-          items: { where: { variation: SELLABLE_VARIATION_WHERE }, select: { flashPrice: true, variation: { select: { salePrice: true, retailPrice: true } } } },
+          items: {
+            where: channelAnd({ variation: SELLABLE_VARIATION_WHERE }, (p) => ({ variation: { product: p } })),
+            select: { flashPrice: true, variation: { select: { salePrice: true, retailPrice: true } } },
+          },
         },
       });
       return rows.map((r) => ({ id: r.id, title: r.title, startAt: r.startAt, endAt: r.endAt, itemCount: r.items.filter(isStillDiscounted).length }));
@@ -358,12 +363,12 @@ export class FlashSaleService {
    * giá đang bán bị loại như `listActive`. Khung đã kết thúc vẫn 200 với `items: []` (mở từ thông báo cũ); id lạ hoặc đợt tắt thì 404.
    */
   async listSlotItems(slotId: string, now: Date = new Date()): Promise<{ serverNow: string; slot: FlashSlotDTO; items: FlashSlotItemDTO[] }> {
-    const built = await this.cachedSlot(`slot:${slotId}`, now.getTime(), async () => {
+    const built = await this.cachedSlot(`${channelCacheKey()}:slot:${slotId}`, now.getTime(), async () => {
       const sale = await this.prisma.flashSale.findFirst({
         where: { id: slotId, isActive: true },
         include: {
           items: {
-            where: { variation: SELLABLE_VARIATION_WHERE },
+            where: channelAnd({ variation: SELLABLE_VARIATION_WHERE }, (p) => ({ variation: { product: p } })),
             orderBy: SLOT_ITEM_ORDER_BY,
             include: {
               variation: {
@@ -961,11 +966,14 @@ export class FlashSaleService {
   /** Danh sách item flash SẮP diễn ra (chưa bắt đầu) — cho FE mục "Sắp diễn ra" + nút Nhắc tôi. Không `userId` (khách): không đọc nhắc, `reminded=false`. */
   async listUpcoming(userId?: string, now: Date = new Date()) {
     const args = {
-      where: {
-        variation: SELLABLE_VARIATION_WHERE,
-        // Cùng cửa sổ với listSlots: mọi món trên trang Giờ vàng vẫn có cờ `reminded`; đợt xa hơn chưa có gì để nhắc.
-        flashSale: { isActive: true, startAt: { gt: now, lt: vnHorizonEnd(now) }, endAt: { gt: now } },
-      },
+      where: channelAnd<Prisma.FlashSaleItemWhereInput>(
+        {
+          variation: SELLABLE_VARIATION_WHERE,
+          // Cùng cửa sổ với listSlots: mọi món trên trang Giờ vàng vẫn có cờ `reminded`; đợt xa hơn chưa có gì để nhắc.
+          flashSale: { isActive: true, startAt: { gt: now, lt: vnHorizonEnd(now) }, endAt: { gt: now } },
+        },
+        (p) => ({ variation: { product: p } }),
+      ),
       include: {
         flashSale: { select: { startAt: true } },
         variation: { include: { product: { select: { slug: true, name: true, thumbnail: true } } } },

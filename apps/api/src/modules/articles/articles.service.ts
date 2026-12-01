@@ -13,6 +13,7 @@ import { paginated } from '../../common/pagination';
 import { PrismaService } from '../../prisma/prisma.service';
 import { CatalogService } from '../catalog/catalog.service';
 import { PUBLIC_PRODUCT_WHERE } from '../catalog/public-product';
+import { channelProductWhere } from '../catalog/miniapp-restricted';
 import {
   ARTICLE_BYLINE_DEFAULT,
   ARTICLE_FAQ_A_MAX,
@@ -276,7 +277,7 @@ export class ArticlesService {
 
   /** Khối "Cẩm nang liên quan" của trang sản phẩm: tối đa 3 bài đã đăng gắn sản phẩm này. Sản phẩm không công khai thì không có gì để hiện. */
   async relatedForProduct(productSlug: string): Promise<ArticleListItem[]> {
-    const product = await this.prisma.product.findFirst({ where: { slug: productSlug, ...PUBLIC_PRODUCT_WHERE }, select: { id: true } });
+    const product = await this.prisma.product.findFirst({ where: channelProductWhere({ slug: productSlug, ...PUBLIC_PRODUCT_WHERE }), select: { id: true } });
     if (!product) return [];
     const rows = await this.prisma.article.findMany({
       where: { status: 'PUBLISHED', productIds: { has: product.id } },

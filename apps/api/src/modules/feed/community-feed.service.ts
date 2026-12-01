@@ -8,6 +8,7 @@ import { SystemConfigService } from '../system-config/system-config.service';
 import { AnalyticsEventsService } from '../analytics/analytics-events.service';
 import { authorBadge } from './author-badge';
 import { PUBLIC_PRODUCT_WHERE } from '../catalog/public-product';
+import { RESTRICTION_FACTS_SELECT, isChannelVisible } from '../catalog/miniapp-restricted';
 import { startOfVnDay } from '../../common/vn-time';
 import { publicDisplayName } from '../../common/mask-name';
 import { formatPoints } from '../../common/format-points';
@@ -125,7 +126,7 @@ const FEED_INCLUDE = {
     include: {
       product: {
         select: {
-          slug: true, name: true, thumbnail: true, salePrice: true, basePrice: true,
+          name: true, thumbnail: true, salePrice: true, basePrice: true, ...RESTRICTION_FACTS_SELECT,
           variations: { where: { isActive: true }, select: { id: true, sku: true, retailPrice: true, salePrice: true, stock: true } },
         },
       },
@@ -541,7 +542,8 @@ export class CommunityFeedService {
       category: p.category ? { slug: p.category.slug, name: p.category.name, icon: p.category.icon } : null,
       // Ảnh sản phẩm đối tác có thể là base64 tới 1,5 triệu ký tự (chưa cấu hình Cloudinary): danh sách (20 đến 50 bài) không
       // nhúng chỉ để vẽ biểu tượng 28px, client đã chịu được thumbnail rỗng. Chi tiết một bài vẫn trả để vẽ ảnh 48px.
-      productTags: (p.productTags ?? []).map((t) => ({
+      // Mini App đang ẩn nhóm hàng hạn chế: bỏ chip sản phẩm của nhóm đó (bài vẫn hiện).
+      productTags: (p.productTags ?? []).filter((t) => isChannelVisible(t.product)).map((t) => ({
         slug: t.product.slug, name: t.product.name,
         thumbnail: opts.list && t.product.thumbnail?.startsWith('data:') ? null : t.product.thumbnail,
         ...cardPrices(t.product, t.product.variations ?? []),

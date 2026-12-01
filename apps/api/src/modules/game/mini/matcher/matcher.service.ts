@@ -4,6 +4,7 @@ import { MINI_ERROR_CODES, type MiniErrorCode } from '@tubutree/shared-types';
 import { PrismaService } from '../../../../prisma/prisma.service';
 import { SystemConfigService } from '../../../system-config/system-config.service';
 import { PUBLIC_PRODUCT_WHERE } from '../../../catalog/public-product';
+import { channelProductWhere } from '../../../catalog/miniapp-restricted';
 import { SELLABLE_VARIATION_WHERE } from '../../../cart/sellable';
 import { withCoverImages } from '../../../catalog/card-select';
 import { VARIATION_ORDER_BY, cardPriceWithFlash, cardPrices, type FlashOffer } from '../../../catalog/variation-order';
@@ -174,7 +175,7 @@ export class MatcherService {
     const unique = [...new Set(slugs)];
     if (unique.length === 0) return new Map();
     const products = await this.prisma.product.findMany({
-      where: { ...PUBLIC_PRODUCT_WHERE, slug: { in: unique } },
+      where: channelProductWhere({ ...PUBLIC_PRODUCT_WHERE, slug: { in: unique } }),
       select: {
         id: true,
         slug: true,
@@ -237,11 +238,11 @@ export class MatcherService {
     });
     if (cats.length === 0) return [];
     const rows = await this.prisma.product.findMany({
-      where: {
+      where: channelProductWhere({
         ...PUBLIC_PRODUCT_WHERE,
         categoryIds: { hasSome: cats.map((c) => c.id) },
         variations: { some: { isActive: SELLABLE_VARIATION_WHERE.isActive, stock: { gt: 0 } } },
-      },
+      }),
       select: { slug: true, soldApp: true, soldExternal: true },
       orderBy: [{ soldApp: 'desc' }, { slug: 'asc' }],
       take: FALLBACK_SCAN,

@@ -5,6 +5,7 @@ import { publicImage } from '../../common/public-image';
 import { PrismaService } from '../../prisma/prisma.service';
 import { CatalogService } from '../catalog/catalog.service';
 import { PUBLIC_PRODUCT_WHERE } from '../catalog/public-product';
+import { channelProductWhere } from '../catalog/miniapp-restricted';
 import { listLiveBanners, listPublicCampaignSlugs, liveWhere, type CampaignBannerDTO, type CampaignSlugDTO } from './campaign-public';
 
 export interface CampaignCouponDTO {
@@ -81,7 +82,7 @@ export class CampaignsService {
       include: { coupons: { orderBy: [{ sortOrder: 'asc' }, { couponId: 'asc' }], include: { coupon: true } } },
     });
     if (!row) throw new NotFoundException('Chương trình không còn hoặc chưa mở.');
-    const productCount = await this.prisma.campaignProduct.count({ where: { campaignId: row.id, product: PUBLIC_PRODUCT_WHERE } });
+    const productCount = await this.prisma.campaignProduct.count({ where: { campaignId: row.id, product: channelProductWhere(PUBLIC_PRODUCT_WHERE) } });
     return {
       id: row.id,
       slug: row.slug,
@@ -104,7 +105,7 @@ export class CampaignsService {
     const campaign = await this.liveBySlug(slug, now);
     // Một chiến dịch giữ tối đa vài trăm sản phẩm (trần ở admin): xếp và cắt trang trong bộ nhớ, rồi dựng thẻ đúng lát trang.
     const rows = await this.prisma.campaignProduct.findMany({
-      where: { campaignId: campaign.id, product: PUBLIC_PRODUCT_WHERE },
+      where: { campaignId: campaign.id, product: channelProductWhere(PUBLIC_PRODUCT_WHERE) },
       orderBy: [{ sortOrder: 'asc' }, { productId: 'asc' }],
       select: { productId: true },
     });

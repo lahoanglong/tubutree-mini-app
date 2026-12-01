@@ -13,6 +13,7 @@ import { publicDisplayName } from '../../common/mask-name';
 import { decodeKeysetCursor, encodeKeysetCursor, KEYSET_ORDER, keysetAfter } from '../../common/keyset-cursor';
 import { endOfVnDay, startOfVnDay } from '../../common/vn-time';
 import { PUBLIC_PRODUCT_WHERE } from '../catalog/public-product';
+import { channelProductWhere } from '../catalog/miniapp-restricted';
 import { GREEN_CORNER_MAX_ITEMS, GREEN_CORNER_MAX_PHOTOS, normalizeEcoTags, type GreenCornerResponse } from '@tubutree/shared-types';
 // Import giá trị (không `import type`): Nest đọc kiểu tham số constructor lúc chạy để tiêm SystemConfigService.
 import { SystemConfigService } from '../system-config/system-config.service';
@@ -788,7 +789,7 @@ export class ReviewsService {
     const program = await this.program();
     if (!program.enabled) return { enabled: false, items: [] };
     const rows = await this.prisma.review.findMany({
-      where: { isVisible: true, approvedAt: { not: null }, imageVersions: { isEmpty: false }, product: PUBLIC_PRODUCT_WHERE },
+      where: { isVisible: true, approvedAt: { not: null }, imageVersions: { isEmpty: false }, product: channelProductWhere(PUBLIC_PRODUCT_WHERE) },
       orderBy: [{ approvedAt: 'desc' }, { id: 'desc' }],
       // Lấy dư để còn đủ sau khi bỏ trùng sản phẩm; bảng nhỏ và có chỉ mục approvedAt.
       take: GREEN_CORNER_MAX_ITEMS * 4,

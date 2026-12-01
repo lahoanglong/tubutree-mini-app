@@ -4,6 +4,7 @@ import { PrismaService } from '../../prisma/prisma.service';
 import { isPartnerOwnedProduct } from '../cart/partner-goods';
 import { CatalogService } from '../catalog/catalog.service';
 import { PUBLIC_PRODUCT_WHERE } from '../catalog/public-product';
+import { channelProductWhere } from '../catalog/miniapp-restricted';
 import { SystemConfigService } from '../system-config/system-config.service';
 import { BUNDLE_MIN_PRODUCTS, addonPayPrice, bundleSetSaving, type BundleLine, type LiveBundle } from './bundle-rules';
 import { bundleLiveWhere, isTubuOnlyBundle, loadFlashFootprint, readBundleMaxPct, staffBundlePredicate, type FlashFootprint } from './bundle-read';
@@ -128,7 +129,7 @@ export class BundlesService {
    */
   async forProduct(slug: string, now: Date = new Date()): Promise<{ combos: BundleDTO[]; addons: BundleDTO[]; addonsSoldOut?: true }> {
     const product = await this.prisma.product.findFirst({
-      where: { slug, ...PUBLIC_PRODUCT_WHERE },
+      where: channelProductWhere({ slug, ...PUBLIC_PRODUCT_WHERE }),
       select: { id: true, storefrontId: true, variations: { where: { isActive: true, stock: { gt: 0 } }, select: { id: true }, take: 1 } },
     });
     if (!product) throw new NotFoundException('Không tìm thấy sản phẩm.');

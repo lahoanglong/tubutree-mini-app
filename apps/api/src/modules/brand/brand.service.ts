@@ -8,6 +8,7 @@ import type { BrandSalesPeriod } from './dto/brand.dto';
 import { publicImage, publicImages } from '../../common/public-image';
 import { cardPrices } from '../catalog/variation-order';
 import { PUBLIC_PRODUCT_WHERE } from '../catalog/public-product';
+import { channelProductWhere, isChannelVisible } from '../catalog/miniapp-restricted';
 import { RefillPairsService } from '../catalog/refill/refill-pairs.service';
 import { refillPairProductIds } from '../catalog/refill/refill-pair-table';
 import { isStorefrontImageValue } from '../../common/uploaded-image';
@@ -107,7 +108,8 @@ export class BrandService {
   /** Trang nhãn flagship cho khách. `now` truyền vào để test tất định. KHÔNG lộ % hoa hồng. */
   async getPublicBySlug(slug: string, now: Date = new Date()) {
     const brand = await this.prisma.brand.findFirst({ where: { slug, isPublished: true } });
-    if (!brand) throw new NotFoundException('Thương hiệu không tồn tại hoặc chưa đăng.');
+    // Mini App đang ẩn nhóm hàng hạn chế: thương hiệu chỉ bán nhóm đó không có trang trên Mini App (web vẫn 200).
+    if (!brand || !isChannelVisible({ brand: brand.name })) throw new NotFoundException('Thương hiệu không tồn tại hoặc chưa đăng.');
 
     const certs: Cert[] = Array.isArray(brand.certifications) ? (brand.certifications as unknown as Cert[]) : [];
     const verifiedCerts = certs
@@ -115,7 +117,7 @@ export class BrandService {
       .map((c) => ({ code: c.code, label: c.label, proofUrl: c.proofUrl ?? null }));
 
     // Cùng điều kiện cho danh sách và đếm, và là điều kiện công khai của catalog (SP chưa duyệt không lộ ra trang nhãn).
-    const productWhere = { brandId: brand.id, ...PUBLIC_PRODUCT_WHERE };
+    const productWhere = channelProductWhere({ brandId: brand.id, ...PUBLIC_PRODUCT_WHERE });
     const [promotions, products, productCount, dealerRewards, refillProductSlugs] = await Promise.all([
       this.prisma.brandPromotion.findMany({
         where: { brandId: brand.id, isActive: true, startAt: { lte: now }, endAt: { gte: now } },
