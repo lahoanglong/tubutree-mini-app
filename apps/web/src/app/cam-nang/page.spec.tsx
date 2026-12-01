@@ -20,7 +20,7 @@ vi.mock('next/link', () => ({
 vi.mock('@/lib/core-http', () => ({ coreHttp: { get: vi.fn() } }));
 vi.mock('@/lib/core-http-server', () => ({ ApiNotFoundError: mocks.FakeNotFound, createServerHttp: () => ({ get: mocks.get }) }));
 
-import GuideListPage, { metadata } from './page';
+import GuideListPage, { generateMetadata } from './page';
 import { hasMoreArticles, mergeArticlePages } from '@/lib/articles';
 
 const item = (n: number) => ({
@@ -69,11 +69,23 @@ describe('/cam-nang — danh sách bài (server)', () => {
   });
 
   it('metadata: canonical /cam-nang, JSON-LD WebPage + BreadcrumbList', async () => {
-    expect(metadata.alternates).toEqual({ canonical: '/cam-nang' });
+    mocks.get.mockResolvedValue({ data: [item(1)], meta: { page: 1, limit: 12, total: 1 } });
+    const meta = await generateMetadata();
+    expect(meta.alternates).toEqual({ canonical: '/cam-nang' });
+    expect(meta.robots).toBeUndefined();
     mocks.get.mockResolvedValue({ data: [], meta: { page: 1, limit: 12, total: 0 } });
     const box = await render();
     const ld = JSON.parse(box.querySelector('script[type="application/ld+json"]')!.textContent!);
     expect(ld['@graph'].map((n: { '@type': string }) => n['@type'])).toEqual(['WebPage', 'BreadcrumbList']);
+  });
+});
+
+describe('/cam-nang — trang rỗng', () => {
+  it('chưa có bài thì noindex (vẫn follow), giữ canonical', async () => {
+    mocks.get.mockResolvedValue({ data: [], meta: { page: 1, limit: 12, total: 0 } });
+    const meta = await generateMetadata();
+    expect(meta.robots).toEqual({ index: false, follow: true });
+    expect(meta.alternates).toEqual({ canonical: '/cam-nang' });
   });
 });
 

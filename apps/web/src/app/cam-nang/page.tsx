@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { cache } from 'react';
 import { fillCopy } from '@tubutree/app-core/shop-copy';
 import { EmptyStateLink } from '@/components/articles/empty-state-link';
 import { JsonLd } from '@/components/seo/json-ld';
@@ -13,7 +14,12 @@ import { ArticleList } from './article-list';
 // Bài mới đăng hay vừa gỡ hiện ra sau tối đa 5 phút (cùng hạn cache công khai của API).
 export const revalidate = 300;
 
-export const metadata: Metadata = staticPageMetadata(GUIDE_SEO);
+/** Chưa có bài nào thì không cho Google lập chỉ mục trang rỗng (link "Cẩm nang" ở chân trang có từ trước khi nhập bài). */
+export async function generateMetadata(): Promise<Metadata> {
+  const first = await firstPage();
+  const base = staticPageMetadata(GUIDE_SEO);
+  return first.data.length > 0 ? base : { ...base, robots: { index: false, follow: true } };
+}
 
 const EMPTY: ArticlePage = { data: [], meta: { page: 1, limit: 12, total: 0 } };
 
@@ -21,7 +27,7 @@ const EMPTY: ArticlePage = { data: [], meta: { page: 1, limit: 12, total: 0 } };
  * Trang 1 của danh sách. Lúc `next build` API thường chưa chạy (và 404 là API bản cũ chưa có endpoint): dựng trang rỗng, ISR thay sau `revalidate`.
  * Lúc chạy, lỗi tạm thì ném để Next giữ bản đã dựng trước thay vì lưu trang rỗng.
  */
-async function firstPage(): Promise<ArticlePage> {
+const firstPage = cache(async (): Promise<ArticlePage> => {
   try {
     return await fetchArticlePage(createServerHttp({ revalidate }), 1);
   } catch (err) {
@@ -29,7 +35,7 @@ async function firstPage(): Promise<ArticlePage> {
     if (err instanceof ApiUnavailableError && process.env.NEXT_PHASE === 'phase-production-build') return EMPTY;
     throw err;
   }
-}
+});
 
 export default async function GuideListPage() {
   const first = await firstPage();

@@ -75,7 +75,7 @@ export function assertArticleSlug(slug: string): string {
   return slug;
 }
 
-/** Ảnh đại diện: chỉ link http(s); rỗng hay null là bỏ ảnh. */
+/** Ảnh đại diện: chỉ link https; rỗng hay null là bỏ ảnh. */
 export function normalizeCover(raw: string | null | undefined): string | null {
   if (raw === undefined || raw === null || raw.trim() === '') return null;
   const safe = safeArticleUrl(raw, 'src');

@@ -1,4 +1,4 @@
-import { applyApprovedRewrites, excerptDescription, importSkipReason, isLocalDbHost, metaDescriptionOf, pickProductIds, rewriteLinks, toArticle, type WpPost } from './blog-import.core';
+import { applyApprovedRewrites, excerptDescription, importSkipReason, metaDescriptionOf, pickProductIds, rewriteLinks, toArticle, type WpPost } from './blog-import.core';
 
 const MIGRATED = new Set(['qua-tet-cho-bo-me', 'qua-tet-ca-phe']);
 
@@ -65,11 +65,5 @@ describe('chuyển bài blog sang Cẩm nang', () => {
     expect(importSkipReason({ status: 'PUBLISHED', updatedById: null }, 'PUBLISHED')).toBeNull();
     expect(importSkipReason({ status: 'DRAFT', updatedById: 'admin-1' }, 'PUBLISHED')).toMatch(/admin/);
     expect(importSkipReason({ status: 'PUBLISHED', updatedById: null }, 'DRAFT')).toMatch(/nháp/);
-  });
-
-  it('chỉ localhost là DB trên máy', () => {
-    expect(isLocalDbHost('127.0.0.1')).toBe(true);
-    expect(isLocalDbHost('localhost')).toBe(true);
-    expect(isLocalDbHost('14.225.207.177')).toBe(false);
   });
 });

@@ -70,6 +70,7 @@ describe('sanitizeArticleHtml (bài Cẩm nang)', () => {
 describe('safeArticleUrl', () => {
   it('nhận link an toàn, từ chối scheme lạ', () => {
     expect(safeArticleUrl('https://a.test/x')).toBe('https://a.test/x');
+    expect(sanitizeArticleHtml('<p><img src="http://img.test/a.jpg" alt="a"></p>')).not.toContain('http://img.test');
     expect(safeArticleUrl('/cam-nang/a')).toBe('/cam-nang/a');
     expect(safeArticleUrl('#muc-1')).toBe('#muc-1');
     expect(safeArticleUrl('tel:0984606774')).toBe('tel:0984606774');
@@ -94,6 +95,17 @@ describe('articlePlainText + articleClaimProblems', () => {
     });
     expect(problems.map((p) => p.field)).toEqual(['title', 'body', 'coverAlt']);
     expect(problems[1]!.sentence).toBe('Hãy hỏi bác sĩ trước khi dùng.');
+  });
+
+  it('bài viết chặn thêm lời hứa và công dụng sức khoẻ mà bộ chặn sản phẩm chưa bắt', () => {
+    const problems = articleClaimProblems({
+      title: 'Quà Tết',
+      description: 'Cam kết hoàn tiền.',
+      bodyHtml: '<p>Gói quà gọn. Tốt cho sức khỏe của cả nhà.</p><p>Giúp ngủ ngon hơn.</p><p>Không gây kích ứng da.</p>',
+    });
+    expect(problems.map((p) => p.field)).toEqual(['description', 'body', 'body', 'body']);
+    expect(problems[1]!.sentence).toBe('Tốt cho sức khỏe của cả nhà.');
+    expect(articleClaimProblems({ title: 'Quà Tết cho bố mẹ', description: 'Gợi ý quà.', bodyHtml: '<p>Gói quà gọn, giao nhanh.</p>' })).toEqual([]);
   });
 });
 
