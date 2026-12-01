@@ -629,72 +629,75 @@ function ClaimForm({ fromCard, channel, initialCode, codeParamRejected }: { from
 
   return (
     <div style={{ padding: 16 }}>
-      <Card variant="raised" padding={16}>
-        {fromCard && (
-          <div data-testid="card-welcome" style={{ marginBottom: 14 }}>
-            <Text variant="body-lg" as="h2" style={{ fontWeight: 600 }}>{t.greeting(channel)}</Text>
+      {/* Gửi mã xong (CLAIMED/REVIEW): màn kết quả chỉ còn một lối quét tiếp là "Quét đơn khác" dưới nút chính, nên thẻ quét ẩn tới khi khách bấm nó. */}
+      {!shopNow && (
+        <Card variant="raised" padding={16}>
+          {fromCard && (
+            <div data-testid="card-welcome" style={{ marginBottom: 14 }}>
+              <Text variant="body-lg" as="h2" style={{ fontWeight: 600 }}>{t.greeting(channel)}</Text>
+            </div>
+          )}
+          {/* Một nút chính trên màn: khi mã đã sẵn (quét xong hay gõ đúng dạng) thì "Tích điểm" là nút chính. */}
+          <Button fullWidth size="lg" variant={ready ? 'secondary' : 'primary'} icon={ScanLine} onPress={scan}>{t.scanMain}</Button>
+          {!hasPhone && (
+            <Text variant="caption" tone="tertiary" as="div" style={{ marginTop: 8 }}>
+              {t.phoneWhy}
+            </Text>
+          )}
+          {giftNote === 'new-customers-only' && (
+            <Text variant="caption" tone="secondary" as="div" style={{ marginTop: 8 }}>
+              <span role="status">{t.giftNewOnly}</span>
+            </Text>
+          )}
+          <div style={{ marginTop: 16 }}>
+            <Field label={t.inputLabel}>
+              <Input maxLength={INPUT_LIMITS.externalPointsCode}
+                placeholder={t.inputPlaceholder}
+                value={code}
+                onChange={(e) => {
+                  setCode(e.target.value);
+                  setScanned(null);
+                }}
+                autoCapitalize="characters"
+                autoComplete="off"
+              />
+            </Field>
+            <Text variant="caption" tone="tertiary" as="div" style={{ marginTop: 6 }}>
+              {t.inputHelp}
+            </Text>
           </div>
-        )}
-        {/* Một nút chính trên màn: khi mã đã sẵn (quét xong hay gõ đúng dạng) thì "Tích điểm" là nút chính, sau khi gửi xong thì "mua ngay" là nút chính. */}
-        <Button fullWidth size="lg" variant={ready || shopNow ? 'secondary' : 'primary'} icon={ScanLine} onPress={scan}>{t.scanMain}</Button>
-        {!hasPhone && (
-          <Text variant="caption" tone="tertiary" as="div" style={{ marginTop: 8 }}>
-            {t.phoneWhy}
-          </Text>
-        )}
-        {giftNote === 'new-customers-only' && (
-          <Text variant="caption" tone="secondary" as="div" style={{ marginTop: 8 }}>
-            <span role="status">{t.giftNewOnly}</span>
-          </Text>
-        )}
-        <div style={{ marginTop: 16 }}>
-          <Field label={t.inputLabel}>
-            <Input maxLength={INPUT_LIMITS.externalPointsCode}
-              placeholder={t.inputPlaceholder}
-              value={code}
-              onChange={(e) => {
-                setCode(e.target.value);
-                setScanned(null);
-              }}
-              autoCapitalize="characters"
-              autoComplete="off"
-            />
-          </Field>
-          <Text variant="caption" tone="tertiary" as="div" style={{ marginTop: 6 }}>
-            {t.inputHelp}
-          </Text>
-        </div>
-        {error && (
-          <Text variant="body-sm" tone="danger" as="div" style={{ marginTop: 8 }}>
-            <span role="alert">{error}</span>
-          </Text>
-        )}
-        {notice && (
-          <Text variant="body-sm" tone="secondary" as="div" style={{ marginTop: 8 }}>
-            <span role="status">{notice}</span>
-          </Text>
-        )}
-        {phoneDeclined && !hasPhone && (
-          <Text variant="body-sm" tone="secondary" as="div" data-testid="phone-declined" style={{ marginTop: 8 }}>
-            <span role="status">{t.phoneDeclined}</span>
-          </Text>
-        )}
-        {showSupportOnReject && rejectedCode && <SupportButton maskedCode={maskForSupport(rejectedCode.code)} />}
-        {needPhone && !hasPhone && (
-          <Button fullWidth variant="secondary" onPress={sharePhone} style={{ marginTop: 8 }}>{t.sharePhone}</Button>
-        )}
-        <div ref={submitWrap} style={{ marginTop: 12 }}>
-          <Button
-            fullWidth
-            size={ready ? 'lg' : undefined}
-            variant={ready ? 'primary' : 'secondary'}
-            loading={submit.isPending}
-            onPress={() => send(code, scanned !== null && scanned === code.trim() ? 'scan' : 'typed')}
-          >
-            {t.submit}
-          </Button>
-        </div>
-      </Card>
+          {error && (
+            <Text variant="body-sm" tone="danger" as="div" style={{ marginTop: 8 }}>
+              <span role="alert">{error}</span>
+            </Text>
+          )}
+          {notice && (
+            <Text variant="body-sm" tone="secondary" as="div" style={{ marginTop: 8 }}>
+              <span role="status">{notice}</span>
+            </Text>
+          )}
+          {phoneDeclined && !hasPhone && (
+            <Text variant="body-sm" tone="secondary" as="div" data-testid="phone-declined" style={{ marginTop: 8 }}>
+              <span role="status">{t.phoneDeclined}</span>
+            </Text>
+          )}
+          {showSupportOnReject && rejectedCode && <SupportButton maskedCode={maskForSupport(rejectedCode.code)} />}
+          {needPhone && !hasPhone && (
+            <Button fullWidth variant="secondary" onPress={sharePhone} style={{ marginTop: 8 }}>{t.sharePhone}</Button>
+          )}
+          <div ref={submitWrap} style={{ marginTop: 12 }}>
+            <Button
+              fullWidth
+              size={ready ? 'lg' : undefined}
+              variant={ready ? 'primary' : 'secondary'}
+              loading={submit.isPending}
+              onPress={() => send(code, scanned !== null && scanned === code.trim() ? 'scan' : 'typed')}
+            >
+              {t.submit}
+            </Button>
+          </div>
+        </Card>
+      )}
       <div ref={resultRef} />
       {result && (
         <ResultCard result={result}>

@@ -714,6 +714,55 @@ describe('/quet-ma — khung quét camera trình duyệt (W44 U5, W46 camera tr�
     expect(c.querySelector('[data-testid="claim-result"]')).not.toBeNull();
   });
 
+  it('w81-01: gửi xong một lối quét: khung camera và lối nhập tay ẩn, chỉ còn "Quét đơn khác"; bấm thì khung về lại và camera mở lại', async () => {
+    mocks.post.mockResolvedValue(claimed());
+    const c = await mount();
+    await startCamera(c);
+    await waitFrames();
+    await flush(3);
+    expect(c.querySelector('[data-testid="claim-result"]')).not.toBeNull();
+    const hidden = (el: Element | null) => el !== null && el.closest('[hidden]') !== null;
+    expect(hidden(c.querySelector('[data-testid="claim-scanner"]'))).toBe(true);
+    expect(hidden(c.querySelector('[data-testid="claim-manual-toggle"]'))).toBe(true);
+    const visibleScanButtons = Array.from(c.querySelectorAll('button')).filter((b) => !hidden(b) && /quét|camera|mã/i.test(b.textContent ?? ''));
+    expect(visibleScanButtons.map((b) => b.textContent)).toEqual([MARKETPLACE_SCAN_COPY.scanAnother]);
+    const gum = navigator.mediaDevices.getUserMedia as unknown as ReturnType<typeof vi.fn>;
+    const opened = gum.mock.calls.length;
+    scan.value = '';
+    click(c.querySelector('[data-testid="scan-another"] button'));
+    await flush(4);
+    expect(hidden(c.querySelector('[data-testid="claim-scanner"]'))).toBe(false);
+    expect(gum.mock.calls.length).toBe(opened + 1);
+    expect(c.querySelector('.tubu-scanner__frame')?.hasAttribute('data-live')).toBe(true);
+  });
+
+  it('w81-01: camera đang mở mà khách gõ tay và gửi xong: tắt camera (khung đã ẩn, không giữ đèn camera)', async () => {
+    Object.defineProperty(navigator, 'permissions', { configurable: true, value: { query: vi.fn(async () => ({ state: 'granted' })) } });
+    scan.value = '';
+    mocks.post.mockResolvedValue(claimed());
+    const c = await mount();
+    await flush(3);
+    expect(c.querySelector('.tubu-scanner__frame')?.hasAttribute('data-live')).toBe(true);
+    stopTrack.mockClear();
+    openManual(c);
+    typeInto(input(c), 'SPXVN123456789');
+    await submitForm(c);
+    await flush(3);
+    expect(c.querySelector('[data-testid="claim-result"]')).not.toBeNull();
+    expect(stopTrack).toHaveBeenCalled();
+    expect(c.querySelector('.tubu-scanner__frame')?.hasAttribute('data-live')).toBe(false);
+  });
+
+  it('w81-01: mã đã có người nhận: khung quét vẫn hiện để thử mã khác', async () => {
+    mocks.post.mockResolvedValue(claimed({ status: 'CLAIMED_BY_OTHER', points: null, expectedCreditAt: null }));
+    const c = await mount();
+    openManual(c);
+    typeInto(input(c), 'SPXVN123456789');
+    await submitForm(c);
+    expect(c.querySelector('[data-testid="claim-result"]')).not.toBeNull();
+    expect(c.querySelector('[data-testid="claim-scanner"]')?.closest('[hidden]')).toBeNull();
+  });
+
   it('"Quét đơn khác" trong hộp 4 số: mở lại camera', async () => {
     mocks.post.mockRejectedValueOnce(new ApiError('x', 403, 'PHONE_CONFIRM_REQUIRED', { code: 'PHONE_CONFIRM_REQUIRED', channel: 'shopee', requiredDigits: 4 }));
     const c = await mount();
