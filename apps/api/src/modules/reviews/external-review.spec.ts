@@ -1,0 +1,197 @@
+import { externalReviewKey, isExternalReviewImageUrl } from './external-review';
+import { ReviewsService } from './reviews.service';
+import type { PrismaService } from '../../prisma/prisma.service';
+import type { AnalyticsEventsService } from '../analytics/analytics-events.service';
+import type { LoyaltyService } from '../loyalty/loyalty.service';
+
+const analytics = { record: jest.fn(), recordBestEffort: jest.fn() } as unknown as AnalyticsEventsService;
+const loyalty = { pointsExpiresAt: jest.fn(async () => new Date('2027-01-01T00:00:00Z')) } as unknown as LoyaltyService;
+
+describe('external-review helpers', () => {
+  it('isExternalReviewImageUrl: nhận CDN sàn (gồm down-vn.img.susercontent.com) và Cloudinary; chặn host lạ, http, data URL', () => {
+    expect(isExternalReviewImageUrl('https://down-vn.img.susercontent.com/file/abc123.webp')).toBe(true);
+    expect(isExternalReviewImageUrl('https://res.cloudinary.com/tubu/image/upload/v1/r.jpg')).toBe(true);
+    expect(isExternalReviewImageUrl('https://p16-oec-va.ibyteimg.com/tos-maliva/img.jpg')).toBe(true);
+    expect(isExternalReviewImageUrl('https://salt.tikicdn.com/ts/review/a.png')).toBe(true);
+    expect(isExternalReviewImageUrl('https://lzd-img-global.slatic.net/g/p/a.jpg')).toBe(true);
+    expect(isExternalReviewImageUrl('http://down-vn.img.susercontent.com/file/abc.jpg')).toBe(false);
+    expect(isExternalReviewImageUrl('https://susercontent.com.evil.com/x.jpg')).toBe(false);
+    expect(isExternalReviewImageUrl('data:image/png;base64,AAAA')).toBe(false);
+    expect(isExternalReviewImageUrl('')).toBe(false);
+  });
+
+  it('externalReviewKey: gắn tiền tố sàn và không lặp tiền tố khi nhập lại', () => {
+    expect(externalReviewKey('SHOPEE', '12345')).toBe('SHOPEE:12345');
+    expect(externalReviewKey('SHOPEE', 'SHOPEE:12345')).toBe('SHOPEE:12345');
+    expect(externalReviewKey('LAZADA', ' 999 ')).toBe('LAZADA:999');
+  });
+});
+
+describe('ReviewsService.importExternal & listByProduct (W85)', () => {
+  it('nhập mới và cập nhật idempotent theo externalReviewId, hỗ trợ productSlug và sku, tính lại ratingAvg/reviewCount', async () => {
+    const store = new Map<string, { id: string; externalReviewId: string; productId: string; rating: number }>();
+    let seq = 1;
+    const prisma = {
+      product: {
+        findMany: jest.fn().mockResolvedValue([{ id: 'p1', slug: 'nuoc-rua-chen' }]),
+        update: jest.fn().mockResolvedValue({}),
+      },
+      variation: {
+        findMany: jest.fn().mockResolvedValue([{ sku: 'SKU-2', productId: 'p2' }]),
+      },
+      review: {
+        findMany: jest.fn().mockImplementation(async ({ where }: { where: { externalReviewId?: { in: string[] } } }) => {
+          const keys = where.externalReviewId?.in ?? [];
+          return keys.map((k) => store.get(k)).filter(Boolean);
+        }),
+        create: jest.fn().mockImplementation(async ({ data }: { data: { externalReviewId: string; productId: string; rating: number } }) => {
+          const row = { id: `r${seq++}`, externalReviewId: data.externalReviewId, productId: data.productId, rating: data.rating };
+          store.set(data.externalReviewId, row);
+          return row;
+        }),
+        update: jest.fn().mockImplementation(async ({ where, data }: { where: { id: string }; data: { productId: string; rating: number } }) => {
+          for (const [k, v] of store.entries()) {
+            if (v.id === where.id) store.set(k, { ...v, productId: data.productId, rating: data.rating });
+          }
+          return {};
+        }),
+        groupBy: jest.fn().mockImplementation(async () => {
+          const byP = new Map<string, { sum: number; n: number }>();
+          for (const v of store.values()) {
+            const cur = byP.get(v.productId) ?? { sum: 0, n: 0 };
+            cur.sum += v.rating;
+            cur.n += 1;
+            byP.set(v.productId, cur);
+          }
+          return [...byP.entries()].map(([productId, g]) => ({ productId, _avg: { rating: g.sum / g.n }, _count: { _all: g.n } }));
+        }),
+      },
+      $transaction: jest.fn(),
+    };
+    prisma.$transaction.mockImplementation(async (cb: (tx: typeof prisma) => unknown) => cb(prisma));
+    const svc = new ReviewsService(prisma as unknown as PrismaService, analytics, loyalty);
+
+    const first = await svc.importExternal([
+      {
+        productSlug: 'nuoc-rua-chen',
+        source: 'SHOPEE',
+        sourceShopName: 'Tubu Tree Official',
+        externalReviewId: 'sp-1',
+        externalAuthorName: 'n***1',
+        rating: 5,
+        comment: 'Rất sạch tay',
+        images: ['https://down-vn.img.susercontent.com/file/1.webp'],
+        variantLabel: '500ml',
+        externalReviewedAt: '2026-10-01T10:00:00.000Z',
+      },
+      {
+        sku: 'SKU-2',
+        source: 'LAZADA',
+        sourceShopName: 'Tubu Tree Mall',
+        externalReviewId: 'lz-1',
+        externalAuthorName: 'l***2',
+        rating: 4,
+        comment: 'Giao nhanh',
+      },
+      {
+        productSlug: 'khong-ton-tai',
+        source: 'SHOPEE',
+        sourceShopName: 'Tubu Tree Official',
+        externalReviewId: 'sp-bad',
+        externalAuthorName: 'x',
+        rating: 5,
+        comment: '',
+      },
+    ]);
+
+    expect(first.created).toBe(2);
+    expect(first.updated).toBe(0);
+    expect(first.productsRecomputed).toBe(2);
+    expect(first.skipped).toHaveLength(1);
+    expect(prisma.product.update).toHaveBeenCalledWith({ where: { id: 'p1' }, data: { ratingAvg: 5, reviewCount: 1 } });
+    expect(prisma.product.update).toHaveBeenCalledWith({ where: { id: 'p2' }, data: { ratingAvg: 4, reviewCount: 1 } });
+
+    // Nhập lại cùng externalReviewId → cập nhật, không tạo trùng.
+    const second = await svc.importExternal([
+      {
+        productSlug: 'nuoc-rua-chen',
+        source: 'SHOPEE',
+        sourceShopName: 'Tubu Tree Official',
+        externalReviewId: 'sp-1',
+        externalAuthorName: 'n***1',
+        rating: 4,
+        comment: 'Cập nhật đánh giá',
+      },
+    ]);
+    expect(second).toEqual({ created: 0, updated: 1, skipped: [], productsRecomputed: 1 });
+    expect(prisma.product.update).toHaveBeenLastCalledWith({ where: { id: 'p1' }, data: { ratingAvg: 4, reviewCount: 1 } });
+  });
+
+  it('listByProduct: lọc source=MARKETPLACE, trả sourceCounts, mediaGallery (tối đa 12 ảnh) và trường nguồn sàn', async () => {
+    const now = new Date('2026-11-20T00:00:00Z');
+    const galleryRows = Array.from({ length: 8 }, (_, i) => ({
+      id: `rg${i}`,
+      rating: 5,
+      imageVersions: [`https://down-vn.img.susercontent.com/file/${i}a.jpg`, `https://down-vn.img.susercontent.com/file/${i}b.jpg`],
+      source: 'SHOPEE',
+      externalAuthorName: `khach_${i}`,
+      user: null,
+    }));
+    const pageRows = [
+      {
+        id: 'r-ext',
+        rating: 5,
+        comment: 'Dùng thích',
+        imageVersions: ['https://down-vn.img.susercontent.com/file/1.jpg'],
+        videoUrl: null,
+        createdAt: now,
+        ecoTags: [],
+        source: 'SHOPEE',
+        sourceShopName: 'Tubu Tree Official',
+        externalAuthorName: 'a***9',
+        variantLabel: 'Chai 500ml',
+        externalReviewedAt: now,
+        user: null,
+      },
+    ];
+    const prisma = {
+      product: { findUnique: jest.fn().mockResolvedValue({ id: 'p1' }) },
+      review: {
+        findMany: jest.fn().mockResolvedValueOnce(pageRows).mockResolvedValueOnce(galleryRows),
+        groupBy: jest
+          .fn()
+          .mockResolvedValueOnce([{ rating: 5, _count: { _all: 5 } }])
+          .mockResolvedValueOnce([
+            { source: 'APP', _count: { _all: 2 } },
+            { source: 'SHOPEE', _count: { _all: 3 } },
+          ]),
+        count: jest.fn().mockResolvedValueOnce(0).mockResolvedValueOnce(4),
+      },
+    };
+    const svc = new ReviewsService(prisma as unknown as PrismaService, analytics, loyalty);
+    const out = await svc.listByProduct('nuoc-rua-chen', { source: 'MARKETPLACE' });
+
+    expect(prisma.review.findMany).toHaveBeenNthCalledWith(
+      1,
+      expect.objectContaining({ where: { productId: 'p1', isVisible: true, source: { not: 'APP' } } }),
+    );
+    expect(out.sourceCounts).toEqual({ all: 5, withPhoto: 4, marketplace: 3, app: 2 });
+    expect(out.mediaGallery).toHaveLength(12);
+    expect(out.mediaGallery[0]).toEqual({
+      reviewId: 'rg0',
+      url: 'https://down-vn.img.susercontent.com/file/0a.jpg',
+      rating: 5,
+      authorName: 'khach_0',
+      source: 'SHOPEE',
+    });
+    expect(out.items[0]).toMatchObject({
+      id: 'r-ext',
+      author: 'a***9',
+      source: 'SHOPEE',
+      sourceShopName: 'Tubu Tree Official',
+      externalAuthorName: 'a***9',
+      variantLabel: 'Chai 500ml',
+      externalReviewedAt: now,
+    });
+  });
+});

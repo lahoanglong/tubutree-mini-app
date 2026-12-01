@@ -5,7 +5,7 @@ import { storedThumbnailFor } from '../../common/public-image';
 import { CATEGORY_MSG, CATEGORY_TREE_LOCK } from './category-tree';
 import { VARIATION_ORDER_BY } from './variation-order';
 import { Prisma } from '@prisma/client';
-import { parseStoryConfig, youtubeVideoId, youtubeWatchUrl } from '@tubutree/shared-types';
+import { parseQuantityTiers, parseStoryConfig, quantityTiersProblem, youtubeVideoId, youtubeWatchUrl } from '@tubutree/shared-types';
 import { ImageResizeService } from './image-resize.service';
 
 export const PRODUCT_IMAGES_MAX = 8;
@@ -50,6 +50,7 @@ const SELECT = {
   basePrice: true,
   salePrice: true,
   storyConfig: true,
+  quantityTiers: true,
   // Story Studio tự sinh kịch bản từ thành phần và biến thể đang bán (cùng thứ tự khách thấy).
   ingredients: true,
   certifications: true,
@@ -190,6 +191,30 @@ export class ProductAdminService {
     return this.view(updated);
   }
 
+  /** Cập nhật bậc "Mua nhiều giảm sâu" của một sản phẩm Tubu; `null` = quay về cấu hình mặc định, `[]` = tắt cho sản phẩm này. */
+  async updateQuantityTiers(adminId: string, id: string, raw: unknown[] | null) {
+    const current = await this.prisma.product.findUnique({ where: { id }, select: SELECT });
+    if (!current) throw new NotFoundException('Không tìm thấy sản phẩm.');
+    if (current.storefrontId !== null) {
+      throw new BadRequestException('Sản phẩm của gian hàng đối tác chỉ bán giá lẻ, không cấu hình bậc giảm theo số lượng.');
+    }
+    let next: Prisma.InputJsonValue | typeof Prisma.DbNull;
+    if (raw === null) {
+      next = Prisma.DbNull;
+    } else {
+      const problem = quantityTiersProblem(raw);
+      if (problem) throw new BadRequestException(`Bậc giảm theo số lượng không hợp lệ: ${problem}.`);
+      next = parseQuantityTiers(raw) as unknown as Prisma.InputJsonValue;
+    }
+    const updated = await this.prisma.product.update({
+      where: { id },
+      data: { quantityTiers: next },
+      select: SELECT,
+    });
+    this.logger.warn(`Admin ${adminId} cập nhật bậc mua nhiều sản phẩm ${id} (${current.name})`);
+    return this.view(updated);
+  }
+
   /**
    * Danh mục sẽ ghi, tính trên bản đang lưu (đọc dưới khoá cây). Id không còn tồn tại mà sản phẩm đã mang từ trước thì bỏ đi
    * (danh mục bị xoá khi sản phẩm vẫn gắn), nếu không sản phẩm bị 400 mãi vì drawer không vẽ chip để gỡ. Trần chỉ chặn khi số danh mục tăng:
@@ -237,6 +262,7 @@ export class ProductAdminService {
     basePrice: number;
     salePrice: number | null;
     storyConfig?: unknown;
+    quantityTiers?: unknown;
     ingredients?: unknown;
     certifications?: string[];
     variations?: { id: string; name: string }[];
@@ -260,6 +286,7 @@ export class ProductAdminService {
       basePrice: p.basePrice,
       salePrice: p.salePrice,
       storyConfig: p.storyConfig ?? null,
+      quantityTiers: p.quantityTiers === null || p.quantityTiers === undefined ? null : parseQuantityTiers(p.quantityTiers),
       ingredients: p.ingredients ?? null,
       certifications: p.certifications ?? [],
       variations: p.variations ?? [],

@@ -1279,6 +1279,16 @@
       "screens": [
         "/game"
       ]
+    },
+    {
+      "name": "QuantityTierStrip",
+      "miniapp": "apps/miniapp/src/components/ui/quantity-tier-strip.tsx",
+      "web": "apps/web/src/components/mini/quantity-tier-strip.tsx",
+      "props": "QuantityTierStripProps",
+      "screens": [
+        "/product/:slug",
+        "/cart"
+      ]
     }
   ],
   "webOnly": [

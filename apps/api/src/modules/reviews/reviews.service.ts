@@ -2,12 +2,12 @@ import { createHash } from 'node:crypto';
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import type { Prisma } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
-import { CreateReviewDto, type PublicReviewsQuery } from './dto/review.dto';
+import { CreateReviewDto, type ImportExternalReviewItemDto, type PublicReviewsQuery, type ReviewSourceFilter } from './dto/review.dto';
 import { AnalyticsEventsService } from '../analytics/analytics-events.service';
 import { LoyaltyService } from '../loyalty/loyalty.service';
 import { isUploadedImage, isUploadedMediaUrl, PUBLIC_CONTENT_IMAGE } from '../../common/uploaded-image';
 import { decodeServedImage } from '../../common/served-image';
-import { returnedProductsByOrder, REVIEWABLE_ORDER, reviewRewardLockKey } from './review-eligibility';
+import { isAppReview, returnedProductsByOrder, REVIEWABLE_ORDER, reviewRewardLockKey } from './review-eligibility';
 import { reviewReturnReason, takeBackReviewReward } from './review-reward-reversal';
 import { publicDisplayName } from '../../common/mask-name';
 import { decodeKeysetCursor, encodeKeysetCursor, KEYSET_ORDER, keysetAfter } from '../../common/keyset-cursor';
@@ -16,6 +16,7 @@ import { PUBLIC_PRODUCT_WHERE } from '../catalog/public-product';
 import { GREEN_CORNER_MAX_ITEMS, GREEN_CORNER_MAX_PHOTOS, normalizeEcoTags, type GreenCornerResponse } from '@tubutree/shared-types';
 // Import giá trị (không `import type`): Nest đọc kiểu tham số constructor lúc chạy để tiêm SystemConfigService.
 import { SystemConfigService } from '../system-config/system-config.service';
+import { externalReviewKey } from './external-review';
 import {
   clipComment,
   photoRewardCapLockKey,
@@ -68,6 +69,10 @@ const MEDIA_CHANGED = 'Khách vừa đổi ảnh hoặc video của đánh giá 
 const errCode = (err: unknown): string | undefined =>
   typeof err === 'object' && err !== null ? (err as { code?: string }).code : undefined;
 
+/** Dòng đánh giá đọc theo (khách, đơn): luôn có đơn; bỏ dòng không đơn (đánh giá nhập từ sàn) chỉ để kiểu `orderId` chắc chắn. */
+const withOrder = <T extends { orderId: string | null }>(rows: T[]): (T & { orderId: string })[] =>
+  rows.filter((r): r is T & { orderId: string } => r.orderId !== null);
+
 /**
  * Ảnh đánh giá trong danh sách công khai. Ảnh base64 (khi chưa cấu hình Cloudinary) nặng tới ~700 nghìn ký tự/ảnh nên
  * không nhúng trong JSON: trả đường dẫn tương đối tới API (`/reviews/:id/images/:i`) để trình duyệt tải lười và cache;
@@ -102,6 +107,34 @@ const SAVE_ATTEMPTS = 3;
 /** Số dòng tối đa của danh sách đánh giá công khai (FE hiện dần 5 dòng một). */
 const LIST_LIMIT = 100;
 
+/** Số ảnh tối đa của dải "Ảnh từ khách đã mua" ở trang sản phẩm. */
+export const MEDIA_GALLERY_LIMIT = 12;
+
+/** Cột chung của dòng đánh giá công khai và dải ảnh: đủ để dựng ảnh và tên người viết (cả đánh giá nhập từ sàn). */
+const PUBLIC_REVIEW_SELECT = {
+  id: true,
+  rating: true,
+  imageVersions: true,
+  source: true,
+  externalAuthorName: true,
+  user: { select: { fullName: true } },
+} as const satisfies Prisma.ReviewSelect;
+
+/**
+ * Tên người viết hiện công khai. Đánh giá trong app: tên khách rút gọn (`publicDisplayName`). Đánh giá nhập từ sàn không có khách:
+ * tên sàn hiển thị (sàn đã che), trống thì "Khách hàng".
+ */
+export function reviewAuthorName(r: { source?: string; externalAuthorName?: string | null; user: { fullName: string | null } | null }): string {
+  if ((r.source != null && r.source !== 'APP') || !r.user) return r.externalAuthorName?.trim() || 'Khách hàng';
+  return publicDisplayName(r.user.fullName, 'Khách Tubu');
+}
+
+/** Điều kiện của bộ lọc nguồn: một sàn, mọi sàn (MARKETPLACE), hay chỉ đánh giá trong app. Không gửi = mọi nguồn. */
+export function reviewSourceWhere(source: ReviewSourceFilter | undefined): Prisma.ReviewWhereInput {
+  if (!source) return {};
+  return source === 'MARKETPLACE' ? { source: { not: 'APP' } } : { source };
+}
+
 export interface MyReviewRef {
   id: string;
   orderId: string;
@@ -111,6 +144,15 @@ export interface MyReviewRef {
   isVisible: boolean;
   /** Đánh giá có ảnh/video đang chờ admin duyệt (Góc Sống Xanh); isVisible false nhưng chưa bị ẩn. */
   awaitingApproval: boolean;
+}
+
+/** Kết quả nhập đánh giá từ sàn: số dòng tạo mới, số dòng cập nhật (nhập lại), và dòng bỏ qua kèm lý do (số thứ tự trong `items`). */
+export interface ImportExternalReviewsResult {
+  created: number;
+  updated: number;
+  skipped: { index: number; externalReviewId: string; reason: string }[];
+  /** Số sản phẩm đã tính lại điểm trung bình và số đánh giá. */
+  productsRecomputed: number;
 }
 
 export type CanReviewResult =
@@ -177,11 +219,13 @@ export class ReviewsService {
     const purchases = await this.purchasesOf(userId, product.id);
     if (purchases.length === 0) return { canReview: false, reason: 'NOT_PURCHASED' };
 
-    const mine = await this.prisma.review.findMany({
-      where: { userId, productId: product.id, orderId: { in: purchases.map((o) => o.id) } },
-      orderBy: { createdAt: 'desc' },
-      select: { id: true, orderId: true, rating: true, createdAt: true, isVisible: true, awaitingApproval: true },
-    });
+    const mine = withOrder(
+      await this.prisma.review.findMany({
+        where: { userId, productId: product.id, orderId: { in: purchases.map((o) => o.id) } },
+        orderBy: { createdAt: 'desc' },
+        select: { id: true, orderId: true, rating: true, createdAt: true, isVisible: true, awaitingApproval: true },
+      }),
+    );
     const reviewed = new Set(mine.map((r) => r.orderId));
     const codeOf = new Map(purchases.map((o) => [o.id, o.code]));
     const unreviewed = purchases.filter((o) => !reviewed.has(o.id));
@@ -253,11 +297,13 @@ export class ReviewsService {
       }
       return requested;
     }
-    const reviewed = await this.prisma.review.findMany({
-      where: { userId, productId, orderId: { in: purchases.map((o) => o.id) } },
-      orderBy: { createdAt: 'desc' },
-      select: { orderId: true },
-    });
+    const reviewed = withOrder(
+      await this.prisma.review.findMany({
+        where: { userId, productId, orderId: { in: purchases.map((o) => o.id) } },
+        orderBy: { createdAt: 'desc' },
+        select: { orderId: true },
+      }),
+    );
     const done = new Set(reviewed.map((r) => r.orderId));
     return purchases.find((o) => !done.has(o.id))?.id ?? reviewed[0]!.orderId;
   }
@@ -274,14 +320,12 @@ export class ReviewsService {
     const orderId = await this.targetOrder(userId, product.id, purchases, dto.orderId);
     const program = await this.program();
 
-    // Mỗi lần mua một đánh giá (unique userId+productId+orderId). Đơn đã có đánh giá thì gửi lại = SỬA đánh giá đó và KHÔNG
-    // thưởng điểm. Khoá unique là chốt chặn cuối cho cùng một đơn: hai request tạo đồng thời thì request thua nhận P2002 ở
-    // bước tạo (trước cả bước ghi điểm, cùng transaction) rồi đọc lại và chuyển sang sửa. Thưởng giữa các đơn khác nhau
-    // của cùng sản phẩm do khoá advisory trong createFirst giữ.
+    // Mỗi lần mua một đánh giá (unique một phần userId+productId+orderId, xem migration 20261201100000). Đơn đã có đánh giá thì gửi
+    // lại = SỬA đánh giá đó và KHÔNG thưởng điểm. Khoá unique là chốt chặn cuối cho cùng một đơn: hai request tạo đồng thời thì request
+    // thua nhận P2002 ở bước tạo (trước cả bước ghi điểm, cùng transaction) rồi đọc lại và chuyển sang sửa. Thưởng giữa các đơn khác
+    // nhau của cùng sản phẩm do khoá advisory trong createFirst giữ.
     for (let attempt = 0; attempt < SAVE_ATTEMPTS; attempt++) {
-      const existing = await this.prisma.review.findUnique({
-        where: { userId_productId_orderId: { userId, productId: product.id, orderId } },
-      });
+      const existing = await this.prisma.review.findFirst({ where: { userId, productId: product.id, orderId } });
       // Góc Sống Xanh: đánh giá mới tối đa 3 ảnh; đánh giá cũ đã có nhiều ảnh hơn vẫn sửa được nhưng không thêm.
       const photoCap = Math.max(GREEN_CORNER_MAX_PHOTOS, existing?.images?.length ?? 0);
       if (program.enabled && (dto.images?.length ?? 0) > photoCap) {
@@ -289,7 +333,7 @@ export class ReviewsService {
       }
       try {
         const review = existing
-          ? await this.updateOwn(userId, product, orderId, dto, program)
+          ? await this.updateOwn(existing.id, userId, product, dto, program)
           : await this.createFirst(userId, product, orderId, dto, program);
         const { imageVersions: _versions, ...publicReview } = review;
         return { ...publicReview, images: review.images.map((img, i) => reviewImageRef(review.id, i, img)), updated: !!existing };
@@ -422,14 +466,14 @@ export class ReviewsService {
   }
 
   /**
-   * Sửa đánh giá của chính người gọi cho một lần mua (khoá theo userId+productId+orderId nên không thể sửa của người
-   * khác). Thay toàn bộ sao/nội dung/ảnh/video như lúc tạo; giữ nguyên điểm đã thưởng (pointsEarned còn được `remove` dùng
-   * để hoàn điểm), orderId và isVisible — sửa không gỡ được lệnh ẩn của admin.
+   * Sửa đánh giá của chính người gọi cho một lần mua: `reviewId` là dòng `create` vừa tìm theo (khách, sản phẩm, đơn), và câu khoá
+   * dòng còn đòi đúng userId nên không thể sửa của người khác. Thay toàn bộ sao/nội dung/ảnh/video như lúc tạo; giữ nguyên điểm đã
+   * thưởng (pointsEarned còn được `remove` dùng để hoàn điểm), orderId và isVisible — sửa không gỡ được lệnh ẩn của admin.
    */
   private async updateOwn(
+    reviewId: string,
     userId: string,
     product: { id: string; slug: string },
-    orderId: string,
     dto: CreateReviewDto,
     program: GreenCornerConfig = PROGRAM_OFF,
   ) {
@@ -440,10 +484,11 @@ export class ReviewsService {
         { imageVersions: string[]; videoUrl: string | null; isVisible: boolean; awaitingApproval: boolean; approvedAt: Date | null }[]
       >`
         SELECT "imageVersions", "videoUrl", "isVisible", "awaitingApproval", "approvedAt" FROM "reviews"
-        WHERE "userId" = ${userId} AND "productId" = ${product.id} AND "orderId" = ${orderId} FOR UPDATE`;
+        WHERE "id" = ${reviewId} AND "userId" = ${userId} FOR UPDATE`;
       const moderation = current ? moderationAfterEdit(program, current, dto) : {};
+      // Dòng vừa bị xoá (hay đổi chủ do gộp tài khoản) thì update ném P2025 và vòng lưu ở `create` đọc lại.
       const r = await tx.review.update({
-        where: { userId_productId_orderId: { userId, productId: product.id, orderId } },
+        where: { id: reviewId, userId },
         data: {
           rating: dto.rating,
           comment: dto.comment ?? null,
@@ -481,6 +526,28 @@ export class ReviewsService {
   }
 
   /**
+   * Như recomputeRating cho nhiều sản phẩm một lượt (nhập đánh giá từ sàn): một câu gom theo sản phẩm rồi ghi từng sản phẩm. Sản phẩm không
+   * còn đánh giá đang hiện (đánh giá vừa chuyển sang sản phẩm khác) về 0, đúng như aggregate rỗng ở recomputeRating.
+   */
+  private async recomputeRatings(productIds: readonly string[], db: Db): Promise<void> {
+    if (productIds.length === 0) return;
+    const groups = await db.review.groupBy({
+      by: ['productId'],
+      where: { productId: { in: [...productIds] }, isVisible: true },
+      _avg: { rating: true },
+      _count: { _all: true },
+    });
+    const byProduct = new Map(groups.map((g) => [g.productId, g]));
+    for (const productId of [...productIds].sort()) {
+      const g = byProduct.get(productId);
+      await db.product.update({
+        where: { id: productId },
+        data: { ratingAvg: Math.round((g?._avg.rating ?? 0) * 10) / 10, reviewCount: g?._count._all ?? 0 },
+      });
+    }
+  }
+
+  /**
    * Danh sách công khai: đánh giá đang hiện khớp bộ lọc (số sao, có ảnh, có video qua `media=video` hoặc `hasVideo`), mới nhất
    * trước, mỗi trang tối đa LIST_LIMIT dòng.
    * Còn dòng phía sau thì `nextCursor` là con trỏ keyset (createdAt, id) của dòng cuối, gửi lại kèm cùng bộ lọc để lấy trang tiếp;
@@ -489,6 +556,10 @@ export class ReviewsService {
    * khớp dù có. Điểm trung bình, số đánh giá, phân bổ sao và số đánh giá có video luôn tính trên TẤT CẢ đánh giá đang hiện
    * (khớp ratingAvg/reviewCount của sản phẩm), không theo bộ lọc và không chỉ trên các dòng trả về. Response lọc vẫn mang thống
    * kê để mọi chip nhận cùng một dạng: tiêu đề, biểu đồ sao và chip "Có video" không đổi khi khách đổi chip.
+   *
+   * Đánh giá nhập từ gian hàng chính hãng trên sàn (`source` khác APP) nằm chung danh sách và chung thống kê; `source` lọc theo nguồn
+   * (MARKETPLACE = mọi sàn). `sourceCounts` là số trên chip nguồn và `mediaGallery` là dải ảnh khách đã mua (tối đa
+   * MEDIA_GALLERY_LIMIT ảnh mới nhất), cùng tính trên mọi đánh giá đang hiện như thống kê, không theo bộ lọc.
    */
   async listByProduct(slug: string, filter: PublicReviewsQuery = {}) {
     const cursor = filter.cursor ? decodeKeysetCursor(filter.cursor) : null;
@@ -501,29 +572,29 @@ export class ReviewsService {
       ...(filter.rating ? { rating: filter.rating } : {}),
       ...(filter.media === 'photo' ? { imageVersions: { isEmpty: false } } : {}),
       ...(filter.media === 'video' || filter.hasVideo ? hasVideo : {}),
+      ...reviewSourceWhere(filter.source),
     };
-    const [reviews, byRating, videoCount, photoCount] = await Promise.all([
+    const [reviews, byRating, videoCount, photoCount, bySource, galleryRows] = await Promise.all([
       this.prisma.review.findMany({
         where: cursor ? { AND: [listWhere, keysetAfter(cursor)] } : listWhere,
         // id phá hoà khi nhiều đánh giá cùng mili giây: trang sau không lặp, không sót dòng.
         orderBy: KEYSET_ORDER,
         // Không chọn `images`: base64 tới ~700 nghìn ký tự/ảnh, phải giải nén TOAST cả trăm dòng cho mỗi lượt xem trang.
-        select: {
-          id: true,
-          rating: true,
-          comment: true,
-          imageVersions: true,
-          videoUrl: true,
-          createdAt: true,
-          ecoTags: true,
-          user: { select: { fullName: true } },
-        },
+        select: { ...PUBLIC_REVIEW_SELECT, comment: true, videoUrl: true, createdAt: true, ecoTags: true, sourceShopName: true, variantLabel: true, externalReviewedAt: true },
         take: LIST_LIMIT + 1,
       }),
       this.prisma.review.groupBy({ by: ['rating'], where, _count: { _all: true } }),
       this.prisma.review.count({ where: { ...where, ...hasVideo } }),
       // Số trên chip "Có ảnh", trên mọi đánh giá đang hiện như các chip khác (không đếm trên 100 dòng đã trả).
       this.prisma.review.count({ where: { ...where, imageVersions: { isEmpty: false } } }),
+      this.prisma.review.groupBy({ by: ['source'], where, _count: { _all: true } }),
+      // Dải ảnh: mỗi đánh giá có ít nhất một ảnh, nên MEDIA_GALLERY_LIMIT đánh giá mới nhất luôn đủ MEDIA_GALLERY_LIMIT ảnh nếu có.
+      this.prisma.review.findMany({
+        where: { ...where, imageVersions: { isEmpty: false } },
+        orderBy: KEYSET_ORDER,
+        select: PUBLIC_REVIEW_SELECT,
+        take: MEDIA_GALLERY_LIMIT,
+      }),
     ]);
     const hasMore = reviews.length > LIST_LIMIT;
     const page = hasMore ? reviews.slice(0, LIST_LIMIT) : reviews;
@@ -536,12 +607,26 @@ export class ReviewsService {
       count += g._count._all;
       sum += g.rating * g._count._all;
     }
+    const appCount = bySource.find((g) => g.source === 'APP')?._count._all ?? 0;
+    const mediaGallery = galleryRows
+      .flatMap((r) =>
+        r.imageVersions.map((entry, i) => ({
+          reviewId: r.id,
+          url: reviewImageRefFromVersion(r.id, i, entry),
+          rating: r.rating,
+          authorName: reviewAuthorName(r),
+          source: r.source,
+        })),
+      )
+      .slice(0, MEDIA_GALLERY_LIMIT);
     return {
       average: count > 0 ? Math.round((sum / count) * 10) / 10 : 0,
       count,
       videoCount,
       photoCount,
       distribution,
+      sourceCounts: { all: count, withPhoto: photoCount, marketplace: Math.max(0, count - appCount), app: appCount },
+      mediaGallery,
       items: page.map((r) => ({
         id: r.id,
         rating: r.rating,
@@ -550,9 +635,14 @@ export class ReviewsService {
         videoUrl: r.videoUrl,
         createdAt: r.createdAt,
         ecoTags: normalizeEcoTags(r.ecoTags),
-        author: publicDisplayName(r.user.fullName, 'Khách Tubu'),
-        // Mọi review đều ràng buộc đơn DELIVERED (§6.13) → luôn là khách đã mua.
+        author: reviewAuthorName(r),
+        // Đánh giá trong app ràng buộc đơn DELIVERED (§6.13); đánh giá nhập từ sàn là của người đã mua ở gian hàng chính hãng trên sàn.
         verifiedPurchase: true,
+        source: r.source,
+        sourceShopName: r.sourceShopName,
+        externalAuthorName: r.externalAuthorName,
+        variantLabel: r.variantLabel,
+        externalReviewedAt: r.externalReviewedAt,
       })),
       nextCursor: hasMore ? encodeKeysetCursor(page[page.length - 1]!) : null,
     };
@@ -615,6 +705,15 @@ export class ReviewsService {
     if (review.userId !== userId && role !== 'ADMIN') {
       throw new ForbiddenException('Không có quyền xoá đánh giá này.');
     }
+    const ownerId = review.userId;
+    if (ownerId === null) {
+      // Đánh giá nhập từ sàn (chỉ admin tới được đây): không có khách nên không có thưởng để thu hồi.
+      await this.prisma.$transaction(async (tx) => {
+        await tx.review.delete({ where: { id } });
+        await this.recomputeRating(review.productId, tx);
+      });
+      return { ok: true };
+    }
     // Đánh giá đã qua hàng chờ Góc Sống Xanh mà chưa có thưởng có thể vừa được duyệt (cộng thưởng) sau lần đọc trên: đọc lại điểm dưới khoá
     // dòng để thu hồi cả phần đó. Đánh giá đã có thưởng thì lần duyệt không cộng thêm (ALREADY_REWARDED), số đọc ngoài tx vẫn đúng.
     const mayGainReward = review.pointsEarned === 0 && review.photoQueuedAt != null;
@@ -622,7 +721,7 @@ export class ReviewsService {
       // Cùng khoá cặp (khách, sản phẩm) với createFirst và approve, lấy trước khoá dòng đánh giá và dòng user như hai đường đó: đánh giá
       // mới viết song song với lần xoá này đọc sổ REVIEW sau khi thu hồi đã ghi xong.
       if (review.pointsEarned > 0 || mayGainReward) {
-        await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${reviewRewardLockKey(review.userId, review.productId)}))`;
+        await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${reviewRewardLockKey(ownerId, review.productId)}))`;
       }
       let pointsEarned = review.pointsEarned;
       if (mayGainReward) {
@@ -635,7 +734,7 @@ export class ReviewsService {
       // đó trừ thêm lần hai. Số dư đọc cùng câu khoá để chặn thu hồi quá số dư.
       const locked =
         pointsEarned > 0
-          ? await tx.$queryRaw<{ pointsBalance: number }[]>`SELECT "pointsBalance" FROM "users" WHERE "id" = ${review.userId} FOR UPDATE`
+          ? await tx.$queryRaw<{ pointsBalance: number }[]>`SELECT "pointsBalance" FROM "users" WHERE "id" = ${ownerId} FOR UPDATE`
           : [];
       await tx.review.delete({ where: { id } });
       // Hoàn tác điểm đã thưởng lúc tạo review — nếu không, user có thể farm điểm vô hạn bằng cách tạo review (+điểm)
@@ -643,7 +742,7 @@ export class ReviewsService {
       // thu hồi được gì thì không ghi dòng nào (khác đơn hàng, xoá đánh giá không cần dấu "đã xử lý": dòng đánh giá đã mất
       // nên không có lượt xoá thứ hai).
       if (pointsEarned > 0) {
-        await takeBackReviewReward(tx, { ...review, pointsEarned }, locked[0]?.pointsBalance ?? 0, `REVIEW_DELETE:${review.productId}`);
+        await takeBackReviewReward(tx, { ...review, userId: ownerId, pointsEarned }, locked[0]?.pointsBalance ?? 0, `REVIEW_DELETE:${review.productId}`);
       }
       await this.recomputeRating(review.productId, tx);
     });
@@ -694,8 +793,10 @@ export class ReviewsService {
    * thì 409, ảnh chưa ai xem không lên công khai. "Đã qua hàng chờ" là `photoQueuedAt` (không xoá khi ẩn), nên lỡ tay ẩn rồi duyệt lại vẫn thưởng.
    */
   async approve(id: string, mediaKey: string): Promise<ApproveResult> {
-    const head = await this.prisma.review.findUnique({ where: { id }, select: { userId: true, productId: true, orderId: true } });
-    if (!head) throw new NotFoundException('Không tìm thấy đánh giá.');
+    const found = await this.prisma.review.findUnique({ where: { id }, select: { userId: true, productId: true, orderId: true } });
+    if (!found) throw new NotFoundException('Không tìm thấy đánh giá.');
+    if (!isAppReview(found)) return this.approveExternal(id, mediaKey);
+    const head = found;
     const [program, expiresAt, line] = await Promise.all([
       this.program(),
       this.loyalty.pointsExpiresAt(new Date()),
@@ -780,6 +881,115 @@ export class ReviewsService {
   }
 
   /**
+   * Nhập đánh giá từ gian hàng chính hãng trên sàn (admin). Nhập lại cùng `externalReviewId` (theo từng sàn, xem externalReviewKey) là
+   * cập nhật dòng cũ, không tạo trùng. Dòng mới hiện ngay (isVerified, isVisible, không qua hàng chờ, không thưởng điểm); dòng cũ giữ
+   * nguyên trạng thái ẩn/hiện admin đã đặt. createdAt lấy theo lúc khách viết trên sàn để xếp chung với đánh giá trong app.
+   * Cả lô ghi trong một transaction rồi tính lại ratingAvg/reviewCount một lượt cho mọi sản phẩm bị chạm (kể cả sản phẩm cũ của dòng
+   * vừa đổi sản phẩm).
+   */
+  async importExternal(items: readonly ImportExternalReviewItemDto[], now: Date = new Date()): Promise<ImportExternalReviewsResult> {
+    const skipped: ImportExternalReviewsResult['skipped'] = [];
+    const slugs = [...new Set(items.flatMap((it) => (it.productSlug ? [it.productSlug] : [])))];
+    const skus = [...new Set(items.flatMap((it) => (it.sku ? [it.sku] : [])))];
+    const [products, variations] = await Promise.all([
+      slugs.length ? this.prisma.product.findMany({ where: { slug: { in: slugs } }, select: { id: true, slug: true } }) : [],
+      skus.length ? this.prisma.variation.findMany({ where: { sku: { in: skus } }, select: { sku: true, productId: true } }) : [],
+    ]);
+    const productOfSlug = new Map(products.map((p) => [p.slug, p.id]));
+    const productOfSku = new Map(variations.map((v) => [v.sku, v.productId]));
+
+    const rows: { key: string; productId: string; item: ImportExternalReviewItemDto; reviewedAt: Date | null }[] = [];
+    const seen = new Set<string>();
+    items.forEach((item, index) => {
+      const key = externalReviewKey(item.source, item.externalReviewId);
+      const skip = (reason: string) => skipped.push({ index, externalReviewId: item.externalReviewId, reason });
+      const bySlug = item.productSlug ? productOfSlug.get(item.productSlug) : undefined;
+      const bySku = item.sku ? productOfSku.get(item.sku) : undefined;
+      if (!item.productSlug && !item.sku) return skip('Thiếu productSlug hoặc sku.');
+      if (item.productSlug && !bySlug) return skip(`Không có sản phẩm "${item.productSlug}".`);
+      if (item.sku && !bySku) return skip(`Không có phân loại mã SKU "${item.sku}".`);
+      if (bySlug && bySku && bySlug !== bySku) return skip('productSlug và sku thuộc hai sản phẩm khác nhau.');
+      if (seen.has(key)) return skip('Trùng mã đánh giá với một dòng trước trong cùng lần nhập.');
+      seen.add(key);
+      // Mốc tương lai (giờ máy lệch, nhập tay sai) không được đẩy đánh giá lên đầu danh sách mãi.
+      const at = item.externalReviewedAt ? new Date(item.externalReviewedAt) : null;
+      rows.push({ key, productId: (bySlug ?? bySku)!, item, reviewedAt: at && at.getTime() < now.getTime() ? at : at ? now : null });
+    });
+    if (rows.length === 0) return { created: 0, updated: 0, skipped, productsRecomputed: 0 };
+
+    return this.prisma.$transaction(
+      async (tx) => {
+        const existing = await tx.review.findMany({
+          where: { externalReviewId: { in: rows.map((r) => r.key) } },
+          select: { id: true, externalReviewId: true, productId: true },
+        });
+        const byKey = new Map(existing.map((e) => [e.externalReviewId, e]));
+        const touched = new Set<string>();
+        let created = 0;
+        let updated = 0;
+        for (const { key, productId, item, reviewedAt } of rows) {
+          const content = {
+            productId,
+            source: item.source,
+            sourceShopName: item.sourceShopName,
+            externalAuthorName: item.externalAuthorName || null,
+            rating: item.rating,
+            comment: item.comment || null,
+            images: [...new Set(item.images ?? [])],
+            variantLabel: item.variantLabel || null,
+            externalReviewedAt: reviewedAt,
+          };
+          const old = byKey.get(key);
+          touched.add(productId);
+          if (old) {
+            touched.add(old.productId);
+            await tx.review.update({ where: { id: old.id }, data: { ...content, ...(reviewedAt ? { createdAt: reviewedAt } : {}) } });
+            updated++;
+          } else {
+            await tx.review.create({
+              data: {
+                ...content,
+                externalReviewId: key,
+                userId: null,
+                orderId: null,
+                isVerified: true,
+                isVisible: true,
+                awaitingApproval: false,
+                pointsEarned: 0,
+                createdAt: reviewedAt ?? now,
+              },
+            });
+            created++;
+          }
+        }
+        await this.recomputeRatings([...touched], tx);
+        return { created, updated, skipped, productsRecomputed: touched.size };
+      },
+      // Tối đa EXTERNAL_REVIEW_IMPORT_MAX dòng ghi nối tiếp: quá 5 giây mặc định của Prisma khi DB bận.
+      { timeout: 60_000, maxWait: 10_000 },
+    );
+  }
+
+  /**
+   * Duyệt đánh giá nhập từ sàn: hiện công khai và ghi mốc duyệt (đưa ảnh lên dải Góc Sống Xanh), không thưởng gì vì không có khách. Cùng
+   * đối chiếu `mediaKey` dưới khoá dòng như `approve`.
+   */
+  private async approveExternal(id: string, mediaKey: string): Promise<ApproveResult> {
+    return this.prisma.$transaction(async (tx) => {
+      const [r] = await tx.$queryRaw<{ productId: string; isVisible: boolean; approvedAt: Date | null; imageVersions: string[]; videoUrl: string | null }[]>`
+        SELECT "productId", "isVisible", "approvedAt", "imageVersions", "videoUrl" FROM "reviews" WHERE "id" = ${id} FOR UPDATE`;
+      if (!r) throw new NotFoundException('Không tìm thấy đánh giá.');
+      if (r.isVisible && r.approvedAt) {
+        return { ok: true, isVisible: true, alreadyApproved: true, rewardPoints: 0, rewardSkipped: null } as const;
+      }
+      if (reviewMediaKey(r.imageVersions, r.videoUrl) !== mediaKey) throw new ConflictException(MEDIA_CHANGED);
+      await tx.review.update({ where: { id }, data: { isVisible: true, awaitingApproval: false, approvedAt: new Date() } });
+      await this.recomputeRating(r.productId, tx);
+      return { ok: true, isVisible: true, alreadyApproved: false, rewardPoints: 0, rewardSkipped: 'NOT_ENROLLED' } as const;
+    });
+  }
+
+  /**
    * Dải "Khách hàng sống xanh cùng TubuTree" (Trang chủ Mini App và web): đánh giá đã duyệt, đang hiện, có ảnh, mới duyệt trước, mỗi sản
    * phẩm một đánh giá, tối đa GREEN_CORNER_MAX_ITEMS. Cờ tắt thì `enabled: false` và không truy vấn gì. Chỉ đọc cột nhẹ (`imageVersions`,
    * không `images`): ảnh base64 đi qua đường dẫn `/reviews/:id/images/0` như danh sách ở trang sản phẩm.
@@ -798,6 +1008,8 @@ export class ReviewsService {
         comment: true,
         imageVersions: true,
         ecoTags: true,
+        source: true,
+        externalAuthorName: true,
         user: { select: { fullName: true } },
         product: { select: { id: true, slug: true, name: true } },
       },
@@ -812,7 +1024,7 @@ export class ReviewsService {
         rating: r.rating,
         comment: clipComment(r.comment),
         image: reviewImageRefFromVersion(r.id, 0, r.imageVersions[0]!),
-        author: publicDisplayName(r.user.fullName, 'Khách Tubu'),
+        author: reviewAuthorName(r),
         ecoTags: normalizeEcoTags(r.ecoTags),
         product: { slug: r.product.slug, name: r.product.name },
       });

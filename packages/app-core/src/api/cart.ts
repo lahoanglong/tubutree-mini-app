@@ -1,4 +1,4 @@
-import type { CartComboGroup, GiftTrialSummaryDTO, PendingGiftRedemptionDTO } from '@tubutree/shared-types';
+import type { CartComboGroup, GiftTrialSummaryDTO, PendingGiftRedemptionDTO, QuantityTier } from '@tubutree/shared-types';
 import type { HttpClient, RequestOptions } from '../http';
 import type { RemovedCoupon } from '../coupon-min-order';
 
@@ -29,6 +29,10 @@ export interface CartLine {
   flashLimitNotice?: string | null;
   /** Nơi giao dòng này (D4): kho Tubu, gian hàng đối tác tự giao, hoặc không giao được. API cũ chưa trả. */
   fulfiller?: LineFulfiller;
+  /** Bậc "Mua nhiều giảm sâu" của dòng (chỉ hàng Tubu có cấu hình bậc). */
+  quantityTiers?: QuantityTier[];
+  /** Số tiền dòng này được giảm từ bậc mua nhiều (0 nếu chưa đủ bậc hoặc đang Giờ vàng). */
+  quantityTierLineDiscount?: number;
 }
 
 export interface LineFulfiller {
@@ -72,6 +76,8 @@ export interface CartSummary {
   greenBoxDiscount?: number;
   /** Tiến độ bậc Hộp Xanh; đọc qua `readGreenBox` (commerce/green-box). Cờ tắt: không có. */
   greenBox?: unknown;
+  /** Phần "Mua nhiều giảm sâu" NẰM TRONG `comboDiscount` (W85). Đọc qua `quantityTierDiscountOf`. */
+  quantityTierDiscount?: number;
   /** Mức giảm của mã, tính trên phần hàng sau combo (cùng số báo giá checkout trừ). */
   discount: number;
   /** Ưu đãi hạng thành viên, tính sau combo và mã (cùng số báo giá checkout trừ); API cũ chưa trả → coi như 0. */

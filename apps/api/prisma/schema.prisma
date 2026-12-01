@@ -539,6 +539,9 @@ model Product {
   certifications   String[]
   /// Cấu hình câu chuyện sản phẩm (ProductStoryConfig, kiểm bằng parseStoryConfig của shared-types). NULL = dùng preset hoặc tự sinh từ thành phần.
   storyConfig      Json?
+  /// Bậc "Mua nhiều giảm sâu": [{ "minQty": 2, "discountPct": 5 }, ...] (kiểm bằng parseQuantityTiers của shared-types). NULL = dùng
+  /// `pricing.default_quantity_tiers` (chỉ hàng Tubu, không hàng gian hàng đối tác); [] = sản phẩm này không giảm theo số lượng.
+  quantityTiers    Json?
   variations       Variation[]
   reviews          Review[]
   groupBuys        GroupBuy[]
@@ -3408,13 +3411,26 @@ model MissionProgress {
 // 4.9 Đánh giá
 // ============================================================
 
+/// Nguồn của một đánh giá: APP là khách viết trong Mini App/web (có userId và orderId); còn lại là đánh giá nhập từ gian hàng chính hãng
+/// của Tubu Tree trên sàn (không có khách hay đơn trong hệ thống).
+enum ReviewSource {
+  APP
+  SHOPEE
+  LAZADA
+  TIKTOK
+  TIKI
+}
+
 model Review {
   id            String   @id @default(cuid())
-  userId        String
-  user          User     @relation(fields: [userId], references: [id])
+  /// Null với đánh giá nhập từ sàn (source khác APP).
+  userId        String?
+  // Giữ RESTRICT như khi userId bắt buộc: xoá user còn đánh giá vẫn bị chặn (ẩn danh hoá giữ dòng user), không âm thầm thành đánh giá mồ côi.
+  user          User?    @relation(fields: [userId], references: [id], onDelete: Restrict, onUpdate: Cascade)
   productId     String
   product       Product  @relation(fields: [productId], references: [id])
-  orderId       String
+  /// Null với đánh giá nhập từ sàn (source khác APP).
+  orderId       String?
   rating        Int
   comment       String?
   images        String[]
@@ -3438,14 +3454,29 @@ model Review {
   // Điểm thưởng Góc Sống Xanh đã cộng lúc duyệt (đã gộp trong pointsEarned để xoá/trả hàng thu hồi như thưởng cũ). Sổ: REVIEW_PHOTO:<id dòng đơn>.
   photoRewardPoints Int       @default(0)
 
-  // Một đánh giá cho mỗi lần mua (đơn) của sản phẩm. Thứ tự cột để các truy vấn theo (khách, sản phẩm) vẫn dùng tiền tố chỉ mục.
-  @@unique([userId, productId, orderId])
+  source             ReviewSource @default(APP)
+  /// Tên gian hàng trên sàn (vd "Tubu Tree Official"); chỉ có ở đánh giá nhập từ sàn.
+  sourceShopName     String?
+  /// Tên người mua như sàn hiển thị (sàn đã che); chỉ có ở đánh giá nhập từ sàn.
+  externalAuthorName String?
+  /// Mã đánh giá phía sàn, khoá nhập lại không tạo trùng (`<SÀN>:<mã>`).
+  externalReviewId   String?      @unique
+  /// Lúc khách viết đánh giá trên sàn; createdAt của đánh giá nhập lấy theo mốc này để xếp chung với đánh giá trong app.
+  externalReviewedAt DateTime?
+  /// Phân loại khách đã mua trên sàn (vd "Hương sả chanh, 500ml").
+  variantLabel       String?
+
+  // Một đánh giá cho mỗi lần mua (đơn) của sản phẩm: khoá unique MỘT PHẦN "reviews_userId_productId_orderId_key" (WHERE userId và orderId
+  // khác NULL) nằm trong migration 20261201100000, Prisma không khai được. Chỉ mục thường dưới đây giữ truy vấn theo (khách, sản phẩm, đơn).
+  @@index([userId, productId, orderId])
   @@index([productId])
   @@index([awaitingApproval, createdAt])
   @@index([approvedAt(sort: Desc)])
   // listByProduct: WHERE productId AND isVisible ORDER BY createdAt DESC LIMIT n — khỏi sắp lại mọi đánh giá của sản phẩm.
   @@index([productId, isVisible, createdAt(sort: Desc)])
   @@index([productId, isVisible, rating, createdAt(sort: Desc)])
+  // Chip "Từ sàn TMĐT"/"Trong app" ở PDP: WHERE productId AND isVisible AND source ORDER BY createdAt DESC.
+  @@index([productId, isVisible, source, createdAt(sort: Desc)])
   @@map("reviews")
 }
 

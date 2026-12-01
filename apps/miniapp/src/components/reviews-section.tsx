@@ -28,8 +28,10 @@ import {
   reviewMoreKey,
   reviewMorePrefix,
   reviewMoreStep,
+  reviewSourceBadge,
   type ReviewFilterKey,
 } from '@tubutree/app-core/commerce/review-filter';
+import '../css/review-gallery.css';
 import { fillCopy } from '@tubutree/app-core/shop-copy';
 import { ratingFromKey, reviewFormIssue, type ReviewFormField } from '@tubutree/app-core/commerce/review-form';
 import { isImeEnter, isSubmitShortcut } from '@tubutree/app-core/keyboard';
@@ -156,8 +158,8 @@ export function ReviewsSection({
   openCount?: number;
 }) {
   const { status } = useAuthStore();
-  // Đánh giá đang xem ảnh/video toàn màn hình và vị trí tệp.
-  const [lightbox, setLightbox] = useState<{ id: string; index: number } | null>(null);
+  // Đánh giá hoặc dải ảnh đang xem toàn màn hình và vị trí tệp.
+  const [lightbox, setLightbox] = useState<{ kind: 'review'; id: string; index: number } | { kind: 'gallery'; index: number } | null>(null);
   const [writing, setWriting] = useState(false);
   // Đang gửi thì không đóng được form: đóng giữa chừng gỡ WriteReview (mất khoá chống gửi đôi và chỗ hiện lỗi), mở lại là gửi được lần hai.
   const [submitting, setSubmitting] = useState(false);
@@ -261,8 +263,21 @@ export function ReviewsSection({
   const lead = openCount !== undefined && filter === 'all' ? pickQuickReviews(data?.items ?? [], openCount) : [];
   const leadIds = new Set(lead.map((r) => r.id));
   const filtered = lead.length > 0 ? [...lead, ...list.items.filter((r) => !leadIds.has(r.id))] : list.items;
-  const lbReview = lightbox ? filtered.find((x) => x.id === lightbox.id) : undefined;
-  const lbMedia = lbReview ? reviewMediaItems(lbReview) : [];
+  const gallery = data?.mediaGallery ?? [];
+  const lbReview = lightbox?.kind === 'review' ? filtered.find((x) => x.id === lightbox.id) : undefined;
+  const lbGalleryItem = lightbox?.kind === 'gallery' ? gallery[lightbox.index] : undefined;
+  const lbGalleryReview = lbGalleryItem ? filtered.find((x) => x.id === lbGalleryItem.reviewId) : undefined;
+  const lbMedia =
+    lightbox?.kind === 'gallery'
+      ? gallery.map((g) => ({ kind: 'image' as const, src: g.url }))
+      : lbReview
+        ? reviewMediaItems(lbReview)
+        : [];
+  const lbOpen = lightbox?.kind === 'gallery' ? lbGalleryItem !== undefined && lbMedia.length > 0 : lbReview !== undefined && lbMedia.length > 0;
+  const lbAuthor = lightbox?.kind === 'gallery' ? (lbGalleryItem?.authorName ?? '') : (lbReview?.author ?? '');
+  const lbRating = lightbox?.kind === 'gallery' ? (lbGalleryItem?.rating ?? 0) : (lbReview?.rating ?? 0);
+  const lbVerified = lightbox?.kind === 'gallery' ? true : lbReview?.verifiedPurchase;
+  const lbComment = lightbox?.kind === 'gallery' ? (lbGalleryReview?.comment ?? null) : lbReview?.comment;
   const chips = reviewFilterChips(data, filter);
   const showMore = () => {
     const step = reviewMoreStep(visible, filtered.length, list.hasMore);
@@ -376,6 +391,31 @@ export function ReviewsSection({
             </div>
           </div>
 
+          {/* Dải ảnh khách đã mua (W85) */}
+          {gallery.length > 0 && (
+            <div data-testid="review-media-gallery" className="tubu-review-gallery">
+              <p className="tubu-review-gallery-title">{fillCopy('review.galleryTitle')}</p>
+              <div role="list" className="tubu-review-gallery-strip">
+                {gallery.map((g, i) => (
+                  <button
+                    key={`${g.reviewId}-${i}`}
+                    type="button"
+                    role="listitem"
+                    aria-label={fillCopy('review.galleryOpenAria', { author: g.authorName })}
+                    aria-haspopup="dialog"
+                    className="tubu-press tubu-review-gallery-item"
+                    onClick={() => {
+                      haptic('light');
+                      setLightbox({ kind: 'gallery', index: i });
+                    }}
+                  >
+                    <img src={apiMediaUrl(g.url)} alt="" loading="lazy" className="tubu-review-gallery-img" onError={hideBrokenImage} />
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
           {/* Filter chips */}
           {/* Hàng dưới cách hàng trên 12px: chip nhìn cao ~33px, vùng chạm 44px giãn ~5,5px mỗi phía; cách dưới 11px thì vùng chạm hai hàng chồng nhau. */}
           <div style={{ display: 'flex', gap: 'var(--space-inset-card) var(--space-inline-sm)', marginTop: 12, flexWrap: 'wrap' }}>
@@ -407,6 +447,7 @@ export function ReviewsSection({
           <div style={{ display: 'flex', flexDirection: 'column', gap: 12, marginTop: 12 }}>
             {filtered.slice(0, visible).map((r) => {
               const mine = mineById.get(r.id);
+              const sourceBadge = reviewSourceBadge(r);
               return (
               <div key={r.id} style={{ borderTop: '1px solid var(--color-border-subtle)', paddingTop: 12 }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
@@ -420,6 +461,11 @@ export function ReviewsSection({
                           Đã mua
                         </Badge>
                       )}
+                      {sourceBadge && (
+                        <span data-testid="review-source-badge" className="tubu-review-source-badge">
+                          {sourceBadge}
+                        </span>
+                      )}
                       {mine && (
                         <Badge tone="brand" size="sm">
                           Của bạn
@@ -432,6 +478,11 @@ export function ReviewsSection({
                     {formatDate(r.createdAt)}
                   </Text>
                 </div>
+                {r.variantLabel && (
+                  <p data-testid="review-variant-label" className="tubu-review-variant">
+                    {fillCopy('review.variantLabel', { variant: r.variantLabel })}
+                  </p>
+                )}
                 {mine && (
                   <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
                     {mine.orderCode && (
@@ -473,7 +524,7 @@ export function ReviewsSection({
                         aria-haspopup="dialog"
                         onClick={() => {
                           haptic('light');
-                          setLightbox({ id: r.id, index: i });
+                          setLightbox({ kind: 'review', id: r.id, index: i });
                         }}
                         style={{ width: 64, height: 64, minWidth: 44, minHeight: 44, flex: '0 0 auto', padding: 0, border: 'none', overflow: 'hidden', borderRadius: 'var(--radius-media)', cursor: 'pointer', background: m.kind === 'video' ? 'var(--color-bg-inverse)' : 'transparent', color: 'var(--color-text-inverse)', display: 'grid', placeItems: 'center' }}
                       >
@@ -490,15 +541,15 @@ export function ReviewsSection({
               );
             })}
             <ReviewMediaLightbox
-              open={lbReview !== undefined && lbMedia.length > 0}
+              open={lbOpen}
               onClose={() => setLightbox(null)}
               items={lbMedia}
               index={lightbox?.index ?? 0}
               onIndexChange={(index) => setLightbox((cur) => (cur ? { ...cur, index } : cur))}
-              author={lbReview?.author ?? ''}
-              rating={lbReview?.rating ?? 0}
-              verifiedPurchase={lbReview?.verifiedPurchase}
-              comment={lbReview?.comment}
+              author={lbAuthor}
+              rating={lbRating}
+              verifiedPurchase={lbVerified}
+              comment={lbComment}
               resolveSrc={apiMediaUrl}
               onAdd={
                 onQuickAdd

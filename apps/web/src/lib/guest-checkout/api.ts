@@ -34,6 +34,7 @@ export interface GuestQuote {
   discount: number;
   comboDiscount: number;
   greenBoxDiscount?: number;
+  quantityTierDiscount?: number;
   shippingFee: number;
   giftTrial?: GiftTrialSummaryDTO;
   total: number;
@@ -99,6 +100,7 @@ export interface GuestCartQuote {
   discount?: number;
   comboDiscount: number;
   greenBoxDiscount?: number;
+  quantityTierDiscount?: number;
   shippingFee: number | null;
   total: number | null;
   /** Phường, tỉnh của địa chỉ vừa tính phí (dòng "Giao tới …" của giỏ); null khi thiết bị chưa có địa chỉ. API cũ không trả: undefined. */

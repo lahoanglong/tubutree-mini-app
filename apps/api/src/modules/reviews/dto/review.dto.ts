@@ -1,10 +1,33 @@
 import { Transform, Type } from 'class-transformer';
-import { ArrayMaxSize, ArrayUnique, IsArray, IsBoolean, IsIn, IsInt, IsOptional, IsString, Max, MaxLength, Min } from 'class-validator';
+import {
+  ArrayMaxSize,
+  ArrayMinSize,
+  ArrayUnique,
+  IsArray,
+  IsBoolean,
+  IsIn,
+  IsInt,
+  IsISO8601,
+  IsNotEmpty,
+  IsOptional,
+  IsString,
+  Max,
+  MaxLength,
+  Min,
+  ValidateNested,
+} from 'class-validator';
 import { REVIEW_ECO_TAG_MAX, REVIEW_ECO_TAGS } from '@tubutree/shared-types';
 import { IsUploadedImage, IsUploadedMediaUrl, PUBLIC_CONTENT_IMAGE } from '../../../common/uploaded-image';
 import { Trim } from '../../../common/decorators/trim.decorator';
 import { KeysetCursorField } from '../../../common/keyset-cursor';
 import { toQueryBool } from '../../../common/query-bool';
+import {
+  EXTERNAL_REVIEW_IMPORT_MAX,
+  EXTERNAL_REVIEW_MAX_IMAGES,
+  EXTERNAL_REVIEW_SOURCES,
+  IsExternalReviewImageUrl,
+  type ExternalReviewSource,
+} from '../external-review';
 
 export class CreateReviewDto {
   @IsInt() @Min(1) @Max(5) rating!: number;
@@ -32,12 +55,52 @@ export class CreateReviewDto {
 export const REVIEW_MEDIA_FILTERS = ['photo', 'video'] as const;
 export type ReviewMediaFilter = (typeof REVIEW_MEDIA_FILTERS)[number];
 
+/** Bộ lọc nguồn: APP (viết trong app), một sàn, hoặc MARKETPLACE = mọi sàn. */
+export const REVIEW_SOURCE_FILTERS = ['APP', ...EXTERNAL_REVIEW_SOURCES, 'MARKETPLACE'] as const;
+export type ReviewSourceFilter = (typeof REVIEW_SOURCE_FILTERS)[number];
+
 /** Bộ lọc danh sách đánh giá công khai: số sao và/hoặc có ảnh, có video. Lọc trong truy vấn, không trên 100 dòng đã trả. */
 export class PublicReviewsQuery {
   @IsOptional() @Type(() => Number) @IsInt() @Min(1) @Max(5) rating?: number;
   @IsOptional() @IsIn(REVIEW_MEDIA_FILTERS) media?: ReviewMediaFilter;
   /** `true`/`1` chỉ giữ đánh giá có video; `false`/`0` như không gửi. Gộp được với `media=photo` (vừa có ảnh vừa có video). */
   @IsOptional() @Transform(toQueryBool) @IsBoolean() hasVideo?: boolean;
+  /** Chỉ đánh giá của một nguồn (xem REVIEW_SOURCE_FILTERS). Không gửi = mọi nguồn, như trước. */
+  @IsOptional() @IsIn(REVIEW_SOURCE_FILTERS) source?: ReviewSourceFilter;
   /** `nextCursor` của trang trước (cùng bộ lọc). Không gửi là trang đầu, như trước khi có phân trang. */
   @KeysetCursorField() cursor?: string;
+}
+
+/**
+ * Một đánh giá nhập từ gian hàng chính hãng của Tubu Tree trên sàn. Sản phẩm tra theo `productSlug` hoặc `sku` (mã SKU của một phân
+ * loại); thiếu cả hai hay không khớp thì dòng bị bỏ qua kèm lý do, các dòng khác vẫn nhập.
+ */
+export class ImportExternalReviewItemDto {
+  @IsOptional() @Trim() @IsString() @MaxLength(200) productSlug?: string;
+  @IsOptional() @Trim() @IsString() @MaxLength(100) sku?: string;
+  @IsIn(EXTERNAL_REVIEW_SOURCES) source!: ExternalReviewSource;
+  @Trim() @IsString() @IsNotEmpty() @MaxLength(120) sourceShopName!: string;
+  @Trim() @IsString() @IsNotEmpty() @MaxLength(128) externalReviewId!: string;
+  /** Tên người mua như sàn hiển thị (sàn đã che). Trống thì trang sản phẩm ghi "Khách hàng". */
+  @Trim() @IsString() @MaxLength(80) externalAuthorName!: string;
+  @IsInt() @Min(1) @Max(5) rating!: number;
+  /** Có thể trống: sàn cho đánh giá chỉ chấm sao. */
+  @Trim() @IsString() @MaxLength(2000) comment!: string;
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(EXTERNAL_REVIEW_MAX_IMAGES)
+  @IsExternalReviewImageUrl({ each: true })
+  images?: string[];
+  @IsOptional() @Trim() @IsString() @MaxLength(160) variantLabel?: string;
+  /** Lúc khách viết trên sàn (ISO 8601). Không gửi = lúc nhập. */
+  @IsOptional() @IsISO8601({ strict: true }) externalReviewedAt?: string;
+}
+
+export class ImportExternalReviewsDto {
+  @IsArray()
+  @ArrayMinSize(1)
+  @ArrayMaxSize(EXTERNAL_REVIEW_IMPORT_MAX)
+  @ValidateNested({ each: true })
+  @Type(() => ImportExternalReviewItemDto)
+  items!: ImportExternalReviewItemDto[];
 }

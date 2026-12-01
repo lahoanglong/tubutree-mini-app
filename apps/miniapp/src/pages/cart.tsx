@@ -43,6 +43,8 @@ import { getErrorMessage, getLoadErrorMessage, isStaleStateError } from '../serv
 import { AuthPhaseView } from '../components/ui/auth-gate';
 import { useAuthPhase } from '../hooks/use-auth-phase';
 import { QuantitySelector } from '../components/ui/quantity-selector';
+import { QuantityTierStrip } from '../components/ui/quantity-tier-strip';
+import { quantityTierDiscountOf } from '@tubutree/app-core/commerce/quantity-tier';
 import { LineItemSkeleton } from '../components/ui/skeleton';
 import { EmptyState, ErrorState } from '../components/ui/empty-state';
 import { SuggestedRail } from '../components/catalog/suggested-rail';
@@ -1090,6 +1092,17 @@ function CartLineRow({
             Thành tiền {formatVnd(line.total)}
           </Text>
         )}
+        {line.quantityTiers && line.quantityTiers.length > 0 && (
+          <QuantityTierStrip
+            tiers={line.quantityTiers}
+            currentQty={localQty}
+            unitPrice={line.unitPrice}
+            maxQty={qtyPickMax(line.stock)}
+            isFlash={line.isFlash}
+            compact
+            onSelectQty={(q) => setLocalQty(q)}
+          />
+        )}
         {refill}
       </Box>
       <IconButton
@@ -1363,8 +1376,9 @@ function StickySummary({
   const discount = shown?.discount ?? 0;
   const comboDiscount = shown?.comboDiscount ?? 0;
   const tierDiscount = shown?.tierDiscount ?? 0;
-  // Hộp Xanh nằm trong `comboDiscount` của máy chủ: tách ra dòng riêng, tổng không đổi.
+  // Hộp Xanh và Mua nhiều giảm sâu nằm trong `comboDiscount` của máy chủ: tách ra dòng riêng, tổng không đổi.
   const greenBoxDiscount = greenBoxDiscountOf(shown);
+  const quantityTierDiscount = quantityTierDiscountOf(shown);
   const comboRowDiscount = comboOnlyDiscount(shown);
   // Cùng số `comboDiscount` đang hiện ở dòng "Giảm giá combo" (0 khi chưa có giá phần chọn). Mã giảm giá và hạng đã có dòng riêng nên không cộng.
   const saving = cartSaving(savingLines, comboDiscount);
@@ -1429,6 +1443,9 @@ function StickySummary({
             )}
             {greenBoxDiscount > 0 && (
               <KeyValueRow label={fillCopy('greenBox.name')} value={`-${formatVnd(greenBoxDiscount)}`} tone="success" style={COMPACT_ROW} dataDs="cart-green-box" />
+            )}
+            {quantityTierDiscount > 0 && (
+              <KeyValueRow label={fillCopy('qtyTier.rowLabel')} value={`-${formatVnd(quantityTierDiscount)}`} tone="success" style={COMPACT_ROW} dataDs="cart-qty-tier" />
             )}
             {discount > 0 && <KeyValueRow label={vi.cart.discount} value={`-${formatVnd(discount)}`} tone="success" style={COMPACT_ROW} />}
             {tierDiscount > 0 && <KeyValueRow label={vi.cart.tierDiscount} value={`-${formatVnd(tierDiscount)}`} tone="success" style={COMPACT_ROW} />}

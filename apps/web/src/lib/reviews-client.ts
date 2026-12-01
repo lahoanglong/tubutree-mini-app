@@ -1,6 +1,9 @@
+import type { ReviewMediaGalleryItem, ReviewSource, ReviewSourceCounts } from '@tubutree/app-core/api/reviews';
 import { reviewFilterQuery, type ReviewFilterKey } from '@tubutree/app-core/commerce/review-filter';
 import { REVIEW_PENDING_SAVED } from '@tubutree/app-core/review-copy';
 import { apiFetch } from './client-api';
+
+export type { ReviewMediaGalleryItem, ReviewSource, ReviewSourceCounts };
 
 /** Một dòng của danh sách đánh giá công khai (GET /products/:slug/reviews). Ảnh base64 đã thành đường dẫn API. */
 export interface PublicReview {
@@ -14,6 +17,16 @@ export interface PublicReview {
   verifiedPurchase?: boolean;
   /** Khoá thẻ cảm nhận Góc Sống Xanh (`review.eco.<khoá>`); thiếu khi API cũ. */
   ecoTags?: string[];
+  /** Nguồn đánh giá (APP hoặc sàn TMĐT); thiếu khi API cũ → coi như APP. */
+  source?: ReviewSource;
+  /** Tên gian hàng chính hãng trên sàn (khi nhập từ sàn). */
+  sourceShopName?: string | null;
+  /** Tên người mua hiển thị phía sàn. */
+  externalAuthorName?: string | null;
+  /** Phân loại khách đã mua trên sàn. */
+  variantLabel?: string | null;
+  /** Thời điểm khách viết trên sàn (ISO). */
+  externalReviewedAt?: string | null;
 }
 
 /** Số đánh giá, điểm trung bình, phân bổ sao tính trên mọi đánh giá đang hiện; `items` mới nhất trước. */
@@ -24,6 +37,10 @@ export interface ProductReviews {
   /** Số đánh giá có ảnh đang hiện (số trên chip "Có ảnh"); thiếu khi API cũ. */
   photoCount?: number;
   distribution?: Record<string, number>;
+  /** Số lượng theo nguồn (all, withPhoto, marketplace, app); thiếu khi API cũ. */
+  sourceCounts?: ReviewSourceCounts;
+  /** Dải ảnh khách đã mua (tối đa 12 ảnh gần nhất); thiếu khi API cũ. */
+  mediaGallery?: ReviewMediaGalleryItem[];
   items: PublicReview[];
   /** Còn trang sau thì gửi lại kèm cùng chip để lấy tiếp; null là hết. Thiếu khi API cũ (chưa phân trang). */
   nextCursor?: string | null;

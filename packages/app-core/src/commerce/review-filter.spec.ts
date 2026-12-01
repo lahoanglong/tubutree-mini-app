@@ -10,6 +10,7 @@ import {
   reviewMoreKey,
   reviewMorePrefix,
   reviewMoreStep,
+  reviewSourceBadge,
 } from './review-filter';
 import { fillCopy } from '../shop-copy';
 
@@ -267,5 +268,24 @@ describe('phân trang: trang đầu + các trang tải thêm', () => {
 
   it('chữ nút dùng chung hai app', () => {
     expect(fillCopy('pdp.reviewsMore')).toBe('Xem thêm đánh giá');
+  });
+
+  it('lọc đánh giá từ sàn TMĐT (marketplace) và huy hiệu nguồn sàn', () => {
+    expect(reviewFilterQuery('marketplace')).toBe('?source=MARKETPLACE');
+    expect(reviewFilterQuery('marketplace', 'c1')).toBe('?source=MARKETPLACE&cursor=c1');
+    const chips = reviewFilterChips({ count: 5, sourceCounts: { all: 5, withPhoto: 2, marketplace: 3, app: 2 } });
+    expect(chips.find((c) => c.key === 'marketplace')).toEqual({ key: 'marketplace', label: 'Từ sàn TMĐT', count: 3 });
+    const filtered = filterReviews(
+      [
+        { ...r('a', 5), source: 'APP' },
+        { ...r('b', 5), source: 'SHOPEE' },
+        { ...r('c', 4), source: 'LAZADA' },
+      ],
+      'marketplace',
+    );
+    expect(filtered.map((x) => x.id)).toEqual(['b', 'c']);
+    expect(reviewSourceBadge({ source: 'APP', sourceShopName: null })).toBeNull();
+    expect(reviewSourceBadge({ source: 'SHOPEE', sourceShopName: 'Tubu Tree Official' })).toBe('Đã mua trên sàn · Tubu Tree Official');
+    expect(reviewSourceBadge({ source: 'TIKTOK', sourceShopName: null })).toBe('Đã mua trên sàn TMĐT');
   });
 });

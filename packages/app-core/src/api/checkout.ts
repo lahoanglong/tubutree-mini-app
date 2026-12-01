@@ -66,6 +66,8 @@ export interface CheckoutQuote {
   comboDiscount: number;
   /** Phần Hộp Xanh nằm TRONG `comboDiscount`; cờ tắt hoặc API cũ: không có. */
   greenBoxDiscount?: number;
+  /** Phần "Mua nhiều giảm sâu" nằm TRONG `comboDiscount` (W85); thiếu khi không có bậc hoặc API cũ. */
+  quantityTierDiscount?: number;
   /** Ưu đãi hạng thành viên tự động (API cũ chưa trả). */
   tierDiscount?: number;
   pointsUsed: number;

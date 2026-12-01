@@ -28,6 +28,7 @@ import {
   reviewMoreKey,
   reviewMorePrefix,
   reviewMoreStep,
+  reviewSourceBadge,
   type ReviewFilterKey,
 } from '@tubutree/app-core/commerce/review-filter';
 import { fillCopy } from '@tubutree/app-core/shop-copy';
@@ -180,8 +181,8 @@ export function ProductReviews({ slug }: { slug: string }) {
     placeholderData: (prev, prevQuery) => (prevQuery?.queryKey[3] === filter ? prev : undefined),
   });
   const [notice, setNotice] = useState<string | null>(null);
-  // Đánh giá đang xem ảnh/video toàn màn hình và vị trí tệp.
-  const [lightbox, setLightbox] = useState<{ id: string; index: number } | null>(null);
+  // Đánh giá hoặc dải ảnh đang xem toàn màn hình và vị trí tệp.
+  const [lightbox, setLightbox] = useState<{ kind: 'review'; id: string; index: number } | { kind: 'gallery'; index: number } | null>(null);
 
   const elig = phase === 'authenticated' ? eligQ.data : undefined;
   const myReviews = elig?.myReviews ?? [];
@@ -234,8 +235,24 @@ export function ProductReviews({ slug }: { slug: string }) {
   );
   const items = list.items;
   const picked = data ? pickQuickReviews(data.items ?? []) : [];
-  const lbReview = lightbox ? (items.find((x) => x.id === lightbox.id) ?? picked.find((x) => x.id === lightbox.id)) : undefined;
-  const lbMedia = lbReview ? reviewMediaItems(lbReview) : [];
+  const gallery = data?.mediaGallery ?? [];
+  const lbReview =
+    lightbox?.kind === 'review' ? (items.find((x) => x.id === lightbox.id) ?? picked.find((x) => x.id === lightbox.id)) : undefined;
+  const lbGalleryItem = lightbox?.kind === 'gallery' ? gallery[lightbox.index] : undefined;
+  const lbGalleryReview = lbGalleryItem
+    ? (items.find((x) => x.id === lbGalleryItem.reviewId) ?? picked.find((x) => x.id === lbGalleryItem.reviewId))
+    : undefined;
+  const lbMedia =
+    lightbox?.kind === 'gallery'
+      ? gallery.map((g) => ({ kind: 'image' as const, src: g.url }))
+      : lbReview
+        ? reviewMediaItems(lbReview)
+        : [];
+  const lbOpen = lightbox?.kind === 'gallery' ? lbGalleryItem !== undefined && lbMedia.length > 0 : lbReview !== undefined && lbMedia.length > 0;
+  const lbAuthor = lightbox?.kind === 'gallery' ? (lbGalleryItem?.authorName ?? '') : (lbReview?.author ?? '');
+  const lbRating = lightbox?.kind === 'gallery' ? (lbGalleryItem?.rating ?? 0) : (lbReview?.rating ?? 0);
+  const lbVerified = lightbox?.kind === 'gallery' ? true : lbReview?.verifiedPurchase;
+  const lbComment = lightbox?.kind === 'gallery' ? (lbGalleryReview?.comment ?? null) : lbReview?.comment;
   const chips = reviewFilterChips(data, filter);
   const moreLoading = list.more === 'loading';
   const showMore = () => {
@@ -269,6 +286,7 @@ export function ProductReviews({ slug }: { slug: string }) {
   }, [expanded]);
   const reviewItem = (r: (typeof items)[number]) => {
     const mine = mineById.get(r.id);
+    const sourceBadge = reviewSourceBadge(r);
     return (
       <li key={r.id} className="border-t border-stone-200 py-3">
         <div className="flex items-center gap-2">
@@ -287,6 +305,11 @@ export function ProductReviews({ slug }: { slug: string }) {
                   Đã mua
                 </span>
               )}
+              {sourceBadge && (
+                <span data-testid="review-source-badge" className="tubu-review-source-badge">
+                  {sourceBadge}
+                </span>
+              )}
               {mine && (
                 <span className="rounded-full bg-forest-50 px-2 py-0.5 text-xs font-medium text-forest-800">Của bạn</span>
               )}
@@ -295,6 +318,11 @@ export function ProductReviews({ slug }: { slug: string }) {
           </div>
           <span className="flex-none text-xs text-stone-600">{formatDate(r.createdAt)}</span>
         </div>
+        {r.variantLabel && (
+          <p data-testid="review-variant-label" className="tubu-review-variant">
+            {fillCopy('review.variantLabel', { variant: r.variantLabel })}
+          </p>
+        )}
         {mine && (
           <div className="mt-1 flex items-center justify-between gap-2">
             {mine.orderCode && <span className="text-xs text-stone-600">Đơn {mine.orderCode}</span>}
@@ -321,7 +349,7 @@ export function ProductReviews({ slug }: { slug: string }) {
                   type="button"
                   aria-label={fillCopy('review.mediaOpenImage', { n: i + 1 })}
                   aria-haspopup="dialog"
-                  onClick={() => setLightbox({ id: r.id, index: i })}
+                  onClick={() => setLightbox({ kind: 'review', id: r.id, index: i })}
                   className="tubu-press block h-16 min-h-11 w-16 min-w-11 flex-none overflow-hidden rounded-control"
                 >
                   {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -333,7 +361,7 @@ export function ProductReviews({ slug }: { slug: string }) {
                   type="button"
                   aria-label={fillCopy('review.mediaOpenVideo')}
                   aria-haspopup="dialog"
-                  onClick={() => setLightbox({ id: r.id, index: i })}
+                  onClick={() => setLightbox({ kind: 'review', id: r.id, index: i })}
                   className="tubu-press flex h-16 min-h-11 w-16 min-w-11 flex-none items-center justify-center rounded-control bg-stone-900 text-[var(--color-text-inverse)]"
                 >
                   <Play className="h-6 w-6" aria-hidden="true" />
@@ -453,6 +481,29 @@ export function ProductReviews({ slug }: { slug: string }) {
             </ul>
           </div>
 
+          {/* Dải ảnh khách đã mua (W85) */}
+          {gallery.length > 0 && (
+            <div data-testid="review-media-gallery" className="tubu-review-gallery">
+              <p className="tubu-review-gallery-title">{fillCopy('review.galleryTitle')}</p>
+              <div role="list" className="tubu-review-gallery-strip">
+                {gallery.map((g, i) => (
+                  <button
+                    key={`${g.reviewId}-${i}`}
+                    type="button"
+                    role="listitem"
+                    aria-label={fillCopy('review.galleryOpenAria', { author: g.authorName })}
+                    aria-haspopup="dialog"
+                    className="tubu-press tubu-review-gallery-item"
+                    onClick={() => setLightbox({ kind: 'gallery', index: i })}
+                  >
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={mediaSrc(g.url)} alt="" loading="lazy" className="tubu-review-gallery-img" onError={hideBrokenImage} />
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
           {/* Hàng chip lọc như Mini App, có cả lúc thu gọn: đổi bộ lọc thì mở danh sách đầy đủ ở 5 dòng đầu của chip đó. */}
           {/* Hàng dưới cách hàng trên 12px (gap-y-3): chip nhìn cao ~33px, vùng chạm 44px giãn ~5,5px mỗi phía; khoảng 8px làm vùng chạm hai hàng chồng nhau. */}
           <div ref={listTop} tabIndex={-1} aria-label="Lọc đánh giá" role="group" className="mt-3 flex flex-wrap gap-x-2 gap-y-3 outline-none">
@@ -520,15 +571,15 @@ export function ProductReviews({ slug }: { slug: string }) {
             </>
           )}
           <ReviewMediaLightbox
-            open={lbReview !== undefined && lbMedia.length > 0}
+            open={lbOpen}
             onClose={() => setLightbox(null)}
             items={lbMedia}
             index={lightbox?.index ?? 0}
             onIndexChange={(index) => setLightbox((cur) => (cur ? { ...cur, index } : cur))}
-            author={lbReview?.author ?? ''}
-            rating={lbReview?.rating ?? 0}
-            verifiedPurchase={lbReview?.verifiedPurchase}
-            comment={lbReview?.comment}
+            author={lbAuthor}
+            rating={lbRating}
+            verifiedPurchase={lbVerified}
+            comment={lbComment}
             resolveSrc={mediaSrc}
             onAdd={
               canPdpQuickAdd()

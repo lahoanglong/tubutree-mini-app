@@ -3,6 +3,7 @@ import { notFound } from 'next/navigation';
 import { clipLabel, clipProductCard } from '@tubutree/app-core/api/clips';
 import { fillCopy } from '@tubutree/app-core/shop-copy';
 import { ClipProducts, ClipVideo } from '@/components/clips/clip-detail';
+import { HomeQuickAddProvider } from '@/components/home/home-quick-add';
 import { SectionHeader } from '@/components/mini';
 import { JsonLd } from '@/components/seo/json-ld';
 import { PageHeader } from '@/components/ui/page-header';
@@ -60,7 +61,9 @@ export default async function ClipPage({ params }: { params: Promise<{ id: strin
       {products.length > 0 && (
         <section aria-label={fillCopy('clip.productsTitle')} className="mt-8" data-testid="clip-products">
           <SectionHeader title={fillCopy('clip.productsTitle')} as="h2" action={{ label: fillCopy('clip.seeAll'), to: VIDEO_PATH }} />
-          <ClipProducts clipId={c.id} items={products} />
+          <HomeQuickAddProvider>
+            <ClipProducts clipId={c.id} items={products} />
+          </HomeQuickAddProvider>
         </section>
       )}
     </main>

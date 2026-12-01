@@ -1,6 +1,6 @@
 import type { Prisma } from '@prisma/client';
 import { loadPointExpiryTxns, lotRecoverable, reviewLotKey } from '../loyalty/loyalty-expiry.service';
-import { reviewRewardLockKey } from './review-eligibility';
+import { isAppReview, reviewRewardLockKey } from './review-eligibility';
 
 /** Dòng sổ thu hồi thưởng đánh giá vì dòng hàng được đánh giá bị trả; unique theo reason (một lần cho mỗi đánh giá). */
 export const reviewReturnReason = (reviewId: string): string => `REVIEW_RETURN:${reviewId}`;
@@ -52,12 +52,15 @@ export async function takeBackReviewReward(
   return take;
 }
 
-const rewardedReviewsOf = (tx: Prisma.TransactionClient, orderId: string, productIds: readonly string[] | null) =>
-  tx.review.findMany({
-    where: { orderId, pointsEarned: { gt: 0 }, ...(productIds ? { productId: { in: [...productIds] } } : {}) },
-    select: { id: true, userId: true, productId: true, pointsEarned: true },
-    orderBy: [{ userId: 'asc' }, { productId: 'asc' }, { id: 'asc' }],
-  });
+// Đánh giá nhập từ sàn không có đơn trong hệ thống nên không bao giờ khớp `orderId`; lọc isAppReview chỉ để có kiểu userId chắc chắn.
+const rewardedReviewsOf = async (tx: Prisma.TransactionClient, orderId: string, productIds: readonly string[] | null) =>
+  (
+    await tx.review.findMany({
+      where: { orderId, pointsEarned: { gt: 0 }, ...(productIds ? { productId: { in: [...productIds] } } : {}) },
+      select: { id: true, userId: true, orderId: true, productId: true, pointsEarned: true },
+      orderBy: [{ userId: 'asc' }, { productId: 'asc' }, { id: 'asc' }],
+    })
+  ).filter(isAppReview);
 
 /**
  * Khoá advisory của từng cặp (khách, sản phẩm) có đánh giá được thưởng trên đơn bị trả, TRƯỚC mọi ghi lên dòng users của lần
