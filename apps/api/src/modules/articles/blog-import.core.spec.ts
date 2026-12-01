@@ -1,4 +1,4 @@
-import { applyApprovedRewrites, excerptDescription, importSkipReason, importStatus, metaDescriptionOf, pickProductIds, rewriteLinks, toArticle, type WpPost } from './blog-import.core';
+import { applyApprovedRewrites, excerptDescription, importSkipReason, importStatus, metaDescriptionOf, pickProductIds, planImport, rewriteLinks, toArticle, unlinkProducts, type WpPost } from './blog-import.core';
 
 const MIGRATED = new Set(['qua-tet-cho-bo-me', 'qua-tet-ca-phe']);
 
@@ -88,5 +88,42 @@ describe('chuyển bài blog sang Cẩm nang', () => {
     expect(importSkipReason({ status: 'PUBLISHED', updatedById: null }, 'PUBLISHED')).toBeNull();
     expect(importSkipReason({ status: 'DRAFT', updatedById: 'admin-1' }, 'PUBLISHED')).toMatch(/admin/);
     expect(importSkipReason({ status: 'PUBLISHED', updatedById: null }, 'DRAFT')).toMatch(/nháp/);
+  });
+  describe('lập kế hoạch cả lô: link giữa các bài chỉ trỏ tới bài đọc được trên web', () => {
+    const at = (slug: string, content: string): { post: WpPost; description: string | null } => ({ post: { ...post(content), slug, link: `https://blog.tubutree.com/2026/11/30/${slug}/` }, description: null });
+    const TO_CA_PHE = '<p>Xem thêm <a href="https://blog.tubutree.com/2026/11/30/qua-tet-ca-phe/">quà cà phê</a> và <a href="https://blog.tubutree.com/2026/11/30/giat-chan-man-cuoi-nam/">giặt chăn</a>.</p>';
+
+    it('bài đích thành nháp (chữ cần xác nhận): giữ link blog, không thành /cam-nang/ (khách sẽ gặp 404)', () => {
+      const { items, live } = planImport([at('qua-tet-cho-bo-me', TO_CA_PHE), at('qua-tet-ca-phe', '<p>Chọn loại an toàn cho cả nhà.</p>')], new Map(), false);
+      expect([...live]).toEqual(['qua-tet-cho-bo-me']);
+      expect(items.map((i) => i.status)).toEqual(['PUBLISHED', 'DRAFT']);
+      expect(items[0]!.article.bodyHtml).toContain('href="https://blog.tubutree.com/2026/11/30/qua-tet-ca-phe/"');
+      expect(items[0]!.article.bodyHtml).not.toContain('/cam-nang/');
+    });
+
+    it('bài đích đăng mới, hoặc bị bỏ qua mà bản trong DB đang đăng, hoặc không tải được mà DB đang đăng: link thành /cam-nang/<slug>', () => {
+      const fresh = planImport([at('qua-tet-cho-bo-me', TO_CA_PHE), at('qua-tet-ca-phe', '<p>Rang xay vừa.</p>')], new Map(), false);
+      expect(fresh.items[0]!.article.bodyHtml).toContain('href="/cam-nang/qua-tet-ca-phe"');
+
+      const existing = new Map([
+        ['qua-tet-ca-phe', { status: 'PUBLISHED', updatedById: 'admin-1' }],
+        ['giat-chan-man-cuoi-nam', { status: 'PUBLISHED', updatedById: null }],
+      ]);
+      const kept = planImport([at('qua-tet-cho-bo-me', TO_CA_PHE), at('qua-tet-ca-phe', '<p>Chọn loại an toàn.</p>')], existing, false);
+      expect(kept.items[1]!.skip).toMatch(/admin/);
+      expect(kept.live).toEqual(new Set(['qua-tet-cho-bo-me', 'qua-tet-ca-phe', 'giat-chan-man-cuoi-nam']));
+      expect(kept.items[0]!.article.bodyHtml).toContain('href="/cam-nang/qua-tet-ca-phe"');
+      expect(kept.items[0]!.article.bodyHtml).toContain('href="/cam-nang/giat-chan-man-cuoi-nam"');
+
+      const forced = planImport([at('qua-tet-cho-bo-me', TO_CA_PHE), at('qua-tet-ca-phe', '<p>Chọn loại an toàn.</p>')], existing, true);
+      expect(forced.live.has('qua-tet-ca-phe')).toBe(false);
+      expect(forced.items[0]!.article.bodyHtml).toContain('href="https://blog.tubutree.com/2026/11/30/qua-tet-ca-phe/"');
+    });
+  });
+
+  it('sản phẩm không có trong DB: bỏ thẻ link, giữ chữ; sản phẩm có thì giữ link', () => {
+    const html = '<p>Dùng <a href="/san-pham/tra-sen">trà sen</a> hoặc <a href="/san-pham/het-ban" rel="noopener"><strong>món cũ</strong></a>.</p>';
+    expect(unlinkProducts(html, new Set(['het-ban']))).toBe('<p>Dùng <a href="/san-pham/tra-sen">trà sen</a> hoặc <strong>món cũ</strong>.</p>');
+    expect(unlinkProducts(html, new Set())).toBe(html);
   });
 });

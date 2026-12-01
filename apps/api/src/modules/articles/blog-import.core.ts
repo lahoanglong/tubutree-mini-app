@@ -166,3 +166,47 @@ export function pickProductIds(slugs: readonly string[], idBySlug: ReadonlyMap<s
     .filter((id): id is string => Boolean(id))
     .slice(0, ARTICLE_PRODUCTS_MAX);
 }
+
+export interface ImportPlanItem {
+  article: ImportedArticle;
+  status: 'DRAFT' | 'PUBLISHED';
+  skip: string | null;
+}
+
+/**
+ * Lập kế hoạch nhập cả lô: link giữa các bài chỉ đổi sang `/cam-nang/<slug>` khi bài đích sẽ đọc được trên web sau lượt này (đăng mới, hoặc bị bỏ qua
+ * mà bản trong DB đang đăng). Bài đích thành nháp thì API trả 404 cho khách, nên link giữ địa chỉ blog (bài vẫn còn trên blog).
+ * Trạng thái mỗi bài không phụ thuộc link, nên lặp tới khi tập bài đọc được không đổi.
+ */
+export function planImport(
+  posts: readonly { post: WpPost; description: string | null }[],
+  existing: ReadonlyMap<string, { status: string; updatedById: string | null }>,
+  overwrite: boolean,
+): { items: ImportPlanItem[]; live: Set<string> } {
+  const fetched = new Set(posts.map(({ post }) => post.slug.toLowerCase()));
+  let live = new Set<string>([...fetched, ...[...existing].filter(([slug, e]) => !fetched.has(slug) && e.status === 'PUBLISHED').map(([slug]) => slug)]);
+  for (let round = 0; ; round++) {
+    const items = posts.map(({ post, description }) => {
+      const article = toArticle(post, description, live);
+      const status = importStatus(article);
+      const prior = existing.get(article.slug) ?? null;
+      const skip = overwrite ? null : importSkipReason(prior, status);
+      return { article, status, skip };
+    });
+    const next = new Set<string>(
+      [...live].filter((slug) => !fetched.has(slug)).concat(
+        items.filter((i) => (i.skip ? existing.get(i.article.slug)?.status === 'PUBLISHED' : i.status === 'PUBLISHED')).map((i) => i.article.slug),
+      ),
+    );
+    if ((next.size === live.size && [...next].every((s) => live.has(s))) || round >= 3) return { items, live };
+    live = next;
+  }
+}
+
+const PRODUCT_ANCHOR = /<a\b[^>]*\bhref="\/san-pham\/([a-z0-9-]+)"[^>]*>([\s\S]*?)<\/a>/gi;
+
+/** Sản phẩm không có trong DB thì trang `/san-pham/<slug>` 404: giữ chữ, bỏ thẻ link. */
+export function unlinkProducts(html: string, missing: ReadonlySet<string>): string {
+  if (missing.size === 0) return html;
+  return html.replace(PRODUCT_ANCHOR, (whole, slug: string, inner: string) => (missing.has(slug.toLowerCase()) ? inner : whole));
+}
