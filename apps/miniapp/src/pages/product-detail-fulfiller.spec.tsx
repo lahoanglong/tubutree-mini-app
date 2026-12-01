@@ -134,7 +134,7 @@ describe('ProductDetailPage — ai giao hàng (D4, R2-BUYERMINI-1)', () => {
     const subscribe = screen.getByRole('button', { name: /^Định kỳ/ });
     expect(subscribe.className).toContain('tubu-buy-mode');
     expect(subscribe.getAttribute('aria-pressed')).toBe('false');
-    // Tiêu đề ngắn, lợi ích chỉ nói một lần ở dòng phụ (W81-08: hai dòng từng cùng nói "nhận mã khi đủ người").
+    // Tiêu đề nói việc cần làm, lợi ích chỉ nói một lần ở dòng phụ.
     expect(screen.getByText('Mở nhóm mua chung')).toBeInTheDocument();
     expect(screen.queryByText(/khi đủ người/)).toBeNull();
     expect(screen.queryByText(/tự giao/)).toBeNull();

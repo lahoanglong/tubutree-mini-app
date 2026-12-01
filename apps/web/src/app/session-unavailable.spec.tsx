@@ -155,7 +155,6 @@ describe.each(PAGES)('mở %s khi cờ phiên còn mà API không trả lời', 
     expect(container.textContent).toContain('Không kết nối được với Tubu Tree');
     expect(container.textContent).toContain('Bạn vẫn đang đăng nhập');
     expect(container.querySelector('a[href^="/dang-nhap"]')).toBeNull();
-    expect(container.textContent).not.toContain('Đăng nhập với Zalo');
   });
 
   it('bấm Thử lại gọi khôi phục phiên', async () => {

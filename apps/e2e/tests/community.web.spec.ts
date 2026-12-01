@@ -48,7 +48,7 @@ test.describe('Web khách: cộng đồng', () => {
     await expect(page.getByRole('heading', { name: 'Cộng đồng Vườn Tubu', level: 1 })).toBeVisible();
     await expect(page.getByText('Pha nước rửa chén từ vỏ bưởi')).toBeVisible();
     await expect(page.getByRole('button', { name: 'Đăng bài' })).toHaveCount(0);
-    const login = page.getByRole('link', { name: 'Đăng nhập', exact: true });
+    const login = page.locator('#main-content').getByRole('link', { name: 'Đăng nhập', exact: true });
     await expect(login).toHaveAttribute('href', `/dang-nhap?returnTo=${encodeURIComponent('/cong-dong')}`);
   });
 
@@ -172,7 +172,7 @@ test.describe('Web khách: cộng đồng', () => {
   test('chi tiết bài khi chưa đăng nhập: mời đăng nhập và quay lại đúng bài', async ({ page, api }) => {
     api.post('/auth/refresh', () => reply(401, { message: 'no session' }));
     await page.goto('/cong-dong/p1');
-    await expect(page.getByRole('link', { name: 'Đăng nhập', exact: true })).toHaveAttribute('href', `/dang-nhap?returnTo=${encodeURIComponent('/cong-dong/p1')}`);
+    await expect(page.locator('#main-content').getByRole('link', { name: 'Đăng nhập', exact: true })).toHaveAttribute('href', `/dang-nhap?returnTo=${encodeURIComponent('/cong-dong/p1')}`);
   });
 
   test('sự kiện: chọn sự kiện xem bài dự thi, đăng bài dự thi gửi kèm eventId', async ({ page, api }) => {
@@ -202,7 +202,7 @@ test.describe('Web khách: cộng đồng', () => {
   test('sự kiện khi chưa đăng nhập: mời đăng nhập và quay lại đúng trang', async ({ page, api }) => {
     api.post('/auth/refresh', () => reply(401, { message: 'no session' }));
     await page.goto('/cong-dong/su-kien');
-    await expect(page.getByRole('link', { name: 'Đăng nhập', exact: true })).toHaveAttribute('href', `/dang-nhap?returnTo=${encodeURIComponent('/cong-dong/su-kien')}`);
+    await expect(page.locator('#main-content').getByRole('link', { name: 'Đăng nhập', exact: true })).toHaveAttribute('href', `/dang-nhap?returnTo=${encodeURIComponent('/cong-dong/su-kien')}`);
   });
 
   test('học viện: danh sách khoá, mở khoá, đánh dấu đã học gửi đúng bài', async ({ page, api }) => {
@@ -231,6 +231,6 @@ test.describe('Web khách: cộng đồng', () => {
   test('học viện khi chưa đăng nhập: mời đăng nhập và quay lại đúng khoá', async ({ page, api }) => {
     api.post('/auth/refresh', () => reply(401, { message: 'no session' }));
     await page.goto('/hoc-vien/c1');
-    await expect(page.getByRole('link', { name: 'Đăng nhập', exact: true })).toHaveAttribute('href', `/dang-nhap?returnTo=${encodeURIComponent('/hoc-vien/c1')}`);
+    await expect(page.locator('#main-content').getByRole('link', { name: 'Đăng nhập', exact: true })).toHaveAttribute('href', `/dang-nhap?returnTo=${encodeURIComponent('/hoc-vien/c1')}`);
   });
 });

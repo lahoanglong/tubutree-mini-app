@@ -540,7 +540,7 @@ describe('PdpGroupBuyRow', () => {
     // D2: luôn "mã giảm giá", không "mã giảm" thiếu chữ "giá".
     const row = byText(container, 'button', /Mở nhóm mua chung/)!;
     expect(row.textContent).toContain('mã giảm giá');
-    // Tiêu đề ngắn, lợi ích chỉ nói một lần ở dòng phụ (W81-08).
+    // Tiêu đề nói việc cần làm, lợi ích chỉ nói một lần ở dòng phụ.
     expect(row.querySelector('span.block')!.textContent).toBe('Mở nhóm mua chung');
     expect(row.textContent).not.toContain('khi đủ người');
   });
