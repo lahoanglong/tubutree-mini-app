@@ -82,6 +82,16 @@ export const envSchema = z.object({
   IMAGE_RESIZE_EXTRA_HOSTS: z.string().default(''),
   // Tên cloud Cloudinary của Tubu Tree (cùng giá trị VITE_CLOUDINARY_CLOUD_NAME của Mini App). Có thì chỉ ảnh `https://res.cloudinary.com/<cloud>/image/upload/…` của banner chiến dịch và ảnh gian hàng được đổi cỡ; trống = chỉ kiểm host.
   CLOUDINARY_CLOUD_NAME: z.string().regex(/^[A-Za-z0-9_-]*$/, 'CLOUDINARY_CLOUD_NAME chỉ gồm chữ, số, - và _').default(''),
+  // Kho video ngắn trên Cloudflare R2 (API S3). Tuỳ chọn: thiếu một biến bắt buộc thì kho tắt êm (VideoStorage.isConfigured() = false,
+  // admin tải lên trả 503 có lời báo), API vẫn khởi động. Không lưu video trên VPS.
+  R2_ACCOUNT_ID: z.string().regex(/^[A-Za-z0-9]*$/, 'R2_ACCOUNT_ID chỉ gồm chữ và số').default(''),
+  R2_ACCESS_KEY_ID: z.string().default(''),
+  R2_SECRET_ACCESS_KEY: z.string().default(''),
+  R2_BUCKET: z.string().regex(/^[a-z0-9.-]*$/, 'R2_BUCKET chỉ gồm chữ thường, số, - và .').default(''),
+  // Gốc URL công khai của bucket (vd https://video.tubutree.com). VideoStorage tự bỏ dấu / cuối khi ghép URL.
+  VIDEO_PUBLIC_BASE: z.union([z.literal(''), z.string().url()]).default(''),
+  // Chỉ để kiểm thử với MinIO. Trống = https://<R2_ACCOUNT_ID>.r2.cloudflarestorage.com.
+  R2_ENDPOINT: z.union([z.literal(''), z.string().url()]).default(''),
   // Tên miền được phép làm link hoá đơn VAT (dấu phẩy, `*.x` gồm tên miền con). Trống = danh sách mặc định (common/vat-invoice-url.ts); có giá trị = thay hẳn.
   ALLOWED_VAT_INVOICE_HOSTS: z.string().default(''),
   // Pancake POS

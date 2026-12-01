@@ -8,6 +8,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { GUEST_CART_QUOTE_KEY } from '@/lib/guest-cart/use-guest-cart-quote';
 import { parseVnContactPhone, parseVnPhoneInput } from '@tubutree/app-core/phone-input';
 import { maskOrderZaloPhone } from '@tubutree/app-core/order-zalo';
+import { clearContentTouch, contentSourceField } from '@tubutree/app-core/content/content-touch';
 import { fillCopy } from '@tubutree/app-core/shop-copy';
 import { comboOnlyDiscount } from '@tubutree/app-core/commerce/green-box';
 import { paymentMethodCue } from '@tubutree/app-core/commerce/checkout-display';
@@ -181,6 +182,7 @@ export function GuestCheckout({ welcomeAmount }: { welcomeAmount: number | null 
       const key = res.keyAccepted ? trackingKey : (savedGuestOrderKey(res.code) ?? trackingKey);
       rememberGuestOrder(res.codes.length > 0 ? res.codes : [res.code], key);
       placed.current = true;
+      clearContentTouch();
       clearGuestDraft();
       keyRing.current.reset();
       trackingKeys.current.clear();
@@ -218,6 +220,7 @@ export function GuestCheckout({ welcomeAmount }: { welcomeAmount: number | null 
       ...(gift !== undefined ? { giftVariationId: gift } : {}),
       ...(zaloChecked !== undefined ? { orderZaloConsent: zaloChecked } : {}),
       ...guestReferralFields(getStorefrontContext()),
+      ...contentSourceField(),
     };
     const idem = keyRing.current.keyFor(body);
     let trackingKey = trackingKeys.current.get(idem);

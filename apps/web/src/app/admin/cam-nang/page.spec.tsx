@@ -1,0 +1,66 @@
+// @vitest-environment jsdom
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { flush, mockFetch, render, type Rendered } from '@/test-utils/dom';
+import GuideAdminPage from './page';
+
+const auth = vi.hoisted(() => ({ value: { user: { role: 'ADMIN' } as { role: string } | null, status: 'authenticated', initialized: true } }));
+vi.mock('@/lib/auth-context', () => ({ useAuth: () => auth.value }));
+vi.mock('@/components/admin/articles-card', () => ({ ArticlesCard: ({ role }: { role: string }) => <div data-testid="articles-card" data-role={role} /> }));
+
+let mounted: Rendered | null = null;
+afterEach(() => {
+  mounted?.unmount();
+  mounted = null;
+  vi.unstubAllGlobals();
+  document.body.innerHTML = '';
+  auth.value = { user: { role: 'ADMIN' }, status: 'authenticated', initialized: true };
+});
+
+async function mount(access: string[] | 'fail' = []) {
+  const m = mockFetch({ '/admin/ops/access': access === 'fail' ? { status: 500, body: { message: 'boom' } } : { body: { role: 'STAFF', staffPermissions: access } } });
+  vi.stubGlobal('fetch', m.fn);
+  mounted = render(<GuideAdminPage />);
+  await flush(8);
+  return { c: mounted.container, calls: m.calls };
+}
+
+describe('/admin/cam-nang: ai vào được', () => {
+  it('quản trị viên vào ngay, không hỏi quyền nhân viên, form nhận vai ADMIN', async () => {
+    const { c, calls } = await mount();
+    expect(c.querySelector('[data-testid="articles-card"]')?.getAttribute('data-role')).toBe('ADMIN');
+    expect(calls.some((x) => x.url.includes('/admin/ops/access'))).toBe(false);
+    expect(c.textContent).toContain('hiện trên web sau tối đa 10 phút');
+  });
+
+  it('nhân viên nhóm MARKETING vào được với vai STAFF và được dặn "Gửi duyệt"', async () => {
+    auth.value = { user: { role: 'STAFF' }, status: 'authenticated', initialized: true };
+    const { c } = await mount(['MARKETING']);
+    expect(c.querySelector('[data-testid="articles-card"]')?.getAttribute('data-role')).toBe('STAFF');
+    expect(c.textContent).toContain('Gửi duyệt');
+  });
+
+  it('nhân viên nhóm khác bị từ chối bằng một câu rõ ràng', async () => {
+    auth.value = { user: { role: 'STAFF' }, status: 'authenticated', initialized: true };
+    const { c } = await mount(['CSKH', 'KHO', 'KE_TOAN']);
+    expect(c.querySelector('[data-testid="articles-card"]')).toBeNull();
+    expect(c.textContent).toContain('Chỉ quản trị viên và nhân viên nhóm Marketing');
+  });
+
+  it('không tải được quyền của nhân viên thì báo lỗi kèm nút thử lại, không mở form', async () => {
+    auth.value = { user: { role: 'STAFF' }, status: 'authenticated', initialized: true };
+    const { c } = await mount('fail');
+    expect(c.querySelector('[data-testid="articles-card"]')).toBeNull();
+    expect(c.textContent).toContain('Không tải được quyền của bạn.');
+  });
+
+  it('khách chưa đăng nhập thấy lối đăng nhập; khách thường không mở được', async () => {
+    auth.value = { user: null, status: 'unauthenticated', initialized: true };
+    let r = await mount();
+    expect(r.c.textContent).toContain('Cần đăng nhập tài khoản quản trị.');
+    mounted?.unmount();
+    auth.value = { user: { role: 'USER' }, status: 'authenticated', initialized: true };
+    r = await mount();
+    expect(r.c.querySelector('[data-testid="articles-card"]')).toBeNull();
+    expect(r.c.textContent).toContain('Chỉ quản trị viên');
+  });
+});

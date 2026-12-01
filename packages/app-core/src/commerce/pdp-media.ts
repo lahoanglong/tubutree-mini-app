@@ -47,15 +47,30 @@ export function pdpHasVideo(videos: readonly unknown[] | null | undefined, opts:
   return pdpVideoUrls(videos).length > 0 || (opts.youtube && pdpYoutubeIds(videos).length > 0);
 }
 
+/** Video cẩm nang gắn sản phẩm (kho video riêng, đã có ảnh bìa): vào thư viện sau video Pancake. */
+export interface PdpClipMedia {
+  mp4Url: string;
+  posterUrl: string;
+}
+
 /**
  * Ảnh trước rồi video; poster của video là ảnh đầu (không có ảnh thì không poster, ô vẫn có nút phát). YouTube (chỉ khi `youtube`: web) đứng
- * trước tệp video vì đó là video chủ chọn trong admin; tệp video đồng bộ từ Pancake theo sau. Tổng số ô video không quá `PDP_VIDEOS_MAX`.
+ * trước tệp video vì đó là video chủ chọn trong admin; tệp video đồng bộ từ Pancake theo sau, rồi video cẩm nang (`clips`, mới nhất trước, poster
+ * là ảnh bìa riêng của clip). Tổng số ô video không quá `PDP_VIDEOS_MAX`; clip trùng địa chỉ với video đã có thì bỏ bản sau.
  */
-export function pdpMedia(images: readonly string[], videos: readonly unknown[] | null | undefined, opts: { youtube?: boolean } = {}): PdpMediaItem[] {
+export function pdpMedia(images: readonly string[], videos: readonly unknown[] | null | undefined, opts: { youtube?: boolean; clips?: readonly PdpClipMedia[] } = {}): PdpMediaItem[] {
   const poster = images[0] ?? null;
   const yt = opts.youtube ? pdpYoutubeIds(videos).map((id): PdpMediaItem => ({ kind: 'youtube', id, src: `youtube:${id}`, poster })) : [];
   const files = pdpVideoUrls(videos).map((src): PdpMediaItem => ({ kind: 'video', src, poster }));
-  return [...images.map((src): PdpMediaItem => ({ kind: 'image', src })), ...[...yt, ...files].slice(0, PDP_VIDEOS_MAX)];
+  const seen = new Set(files.map((f) => f.src));
+  const clipItems: PdpMediaItem[] = [];
+  for (const c of opts.clips ?? []) {
+    const [src] = pdpVideoUrls([c.mp4Url]);
+    if (!src || seen.has(src)) continue;
+    seen.add(src);
+    clipItems.push({ kind: 'video', src, poster: HTTP_URL.test(c.posterUrl) ? c.posterUrl : poster });
+  }
+  return [...images.map((src): PdpMediaItem => ({ kind: 'image', src })), ...[...yt, ...files, ...clipItems].slice(0, PDP_VIDEOS_MAX)];
 }
 
 /** Vị trí ô video đầu tiên (YouTube hay tệp), -1 khi không có: nhãn "Video" trên ảnh đầu nhảy tới đó. */

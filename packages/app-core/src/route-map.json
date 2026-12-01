@@ -14,6 +14,11 @@
       { "miniapp": "/group-buy/:id", "web": "/mua-chung/:id", "private": false },
       { "miniapp": "/brand/:slug", "web": "/brand/:slug", "private": false },
       { "miniapp": "/campaign/:slug", "web": "/chien-dich/:slug", "private": false },
+      { "miniapp": "/guides", "web": "/cam-nang", "private": false },
+      { "miniapp": "/guides/topic/:slug", "web": "/cam-nang/chu-de/:slug", "private": false },
+      { "miniapp": "/guides/:slug", "web": "/cam-nang/:slug", "private": false },
+      { "miniapp": "/clips", "web": "/cam-nang/video", "private": false },
+      { "miniapp": "/clips/:id", "web": "/cam-nang/video/:id", "private": false },
       { "miniapp": "/brand-story", "web": "/cau-chuyen", "private": false }
     ]},
     { "lane": "order", "items": [

@@ -239,6 +239,7 @@ export const CRON_JOB_LABELS: Record<string, string> = {
   'CashbackService.settleConfirmed': 'Chuyển hoàn tiền sàn ngoài đã xác nhận vào Ví khi hết thời gian giữ',
   'CashbackService.reconcile': 'Kéo giao dịch hoàn tiền sàn ngoài về đối chiếu (bắt tin báo bị rớt)',
   'CatalogService.recomputeSoldCron': 'Tính lại số đã bán của sản phẩm',
+  'content-events.prune': 'Dọn sự kiện xem bài và video Cẩm nang quá 180 ngày',
   'coupons.cleanup-personal-expired': 'Dọn mã giảm giá cá nhân đã hết hạn lâu và chưa dùng',
   'data-retention.cleanup': 'Dọn nhật ký và dữ liệu cũ quá thời hạn lưu',
   'DealerBackorderService.reconcile': 'Lấp hàng cho đơn đại lý đặt chờ khi có tồn kho',

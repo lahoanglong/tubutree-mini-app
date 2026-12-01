@@ -20,7 +20,7 @@ const STALE = 60_000;
 // Chi tiết món đã tải (khi chạm vòng, hoặc tải trước món kế) dùng lại trong chừng này: Reel mở ngay lần chạm thứ hai và khi bấm "Câu chuyện kế".
 const DETAIL_STALE = 60_000;
 
-function sessionStore(): Storage | null {
+export function sessionStore(): Storage | null {
   try {
     return typeof window === 'undefined' ? null : window.sessionStorage;
   } catch {

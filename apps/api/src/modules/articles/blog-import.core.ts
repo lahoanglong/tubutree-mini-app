@@ -1,4 +1,4 @@
-import { ARTICLE_PRODUCTS_MAX, articleClaimProblems, sanitizeArticleHtml, type ArticleClaimProblem } from '@tubutree/shared-types';
+import { ARTICLE_PRODUCTS_MAX, articleClaimReport, sanitizeArticleHtml, type ArticleClaimProblem } from '@tubutree/shared-types';
 
 /**
  * Chuyển bài từ blog WordPress (blog.tubutree.com) sang Cẩm nang (tubutree.com/cam-nang). Tệp này không import Nest hay Prisma để
@@ -52,7 +52,10 @@ export interface ImportedArticle {
   productSlugs: string[];
   publishedAt: Date;
   contentUpdatedAt: Date;
+  /** Câu bị chặn (mức CHẶN). */
   problems: ArticleClaimProblem[];
+  /** Chữ cảnh báo cần ADMIN xác nhận từng từ; script chuyển bài không tự xác nhận nên bài còn chữ này vào nháp. */
+  warn: string[];
 }
 
 const NAMED: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ', hellip: '…', ndash: '–', mdash: '—' };
@@ -139,14 +142,20 @@ export function toArticle(post: WpPost, description: string | null, migratedSlug
     publishedAt: new Date(`${post.date_gmt}Z`),
     contentUpdatedAt: new Date(`${post.modified_gmt}Z`),
   };
-  return { ...article, problems: articleClaimProblems(article) };
+  const report = articleClaimReport(article);
+  return { ...article, problems: report.block, warn: report.warn };
+}
+
+/** Bài chỉ lên PUBLISHED khi không còn chữ CHẶN lẫn chữ CẢNH BÁO (người duyệt chưa xác nhận từ nào); còn lại là nháp để ADMIN đọc và tích xác nhận trên Web Admin. */
+export function importStatus(a: Pick<ImportedArticle, 'problems' | 'warn' | 'bodyHtml'>): 'DRAFT' | 'PUBLISHED' {
+  return a.problems.length === 0 && a.warn.length === 0 && a.bodyHtml !== '' ? 'PUBLISHED' : 'DRAFT';
 }
 
 /** Bài đã có trong DB: ghi đè được không. Bài admin đã sửa hoặc bài đang đăng mà bản blog sẽ thành nháp thì giữ nguyên (chỉ ghi khi có --overwrite). */
 export function importSkipReason(existing: { status: string; updatedById: string | null } | null, nextStatus: 'DRAFT' | 'PUBLISHED'): string | null {
   if (!existing) return null;
   if (existing.updatedById) return 'admin đã sửa bài này trên Web Admin';
-  if (existing.status === 'PUBLISHED' && nextStatus === 'DRAFT') return 'bài đang đăng, bản blog còn câu bị chặn nên sẽ thành nháp';
+  if (existing.status === 'PUBLISHED' && nextStatus === 'DRAFT') return 'bài đang đăng, bản blog còn câu bị chặn hoặc chữ cần xác nhận nên sẽ thành nháp';
   return null;
 }
 

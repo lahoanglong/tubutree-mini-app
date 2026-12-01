@@ -7,6 +7,29 @@ import { NOT_NULL_CONSTRAINT } from './decorators/optional-not-null.decorator';
  * message[0] của lỗi 400 nên không để câu tiếng Anh của class-validator lọt ra.
  */
 export const FIELD_LABELS: Record<string, string> = {
+  bylineName: 'Tên người viết',
+  expertName: 'Tên chuyên gia',
+  expertTitle: 'Chức danh chuyên gia',
+  faq: 'Câu hỏi thường gặp',
+  focusKeyword: 'Từ khoá chính',
+  intro: 'Lời mở đầu',
+  sources: 'Nguồn tham khảo',
+  topic: 'Chủ đề',
+  topicId: 'Chủ đề',
+  url: 'Đường dẫn',
+  warnAck: 'Xác nhận đã đọc cảnh báo',
+  contentId: 'Mã bài hoặc video',
+  caption: 'Chú thích',
+  articleId: 'Bài viết gắn kèm',
+  product: 'Sản phẩm',
+  bytes: 'Dung lượng video',
+  posterBytes: 'Dung lượng ảnh bìa',
+  posterKey: 'Ảnh bìa',
+  durationSec: 'Thời lượng video',
+  width: 'Chiều rộng video',
+  height: 'Chiều cao video',
+  scheduledAt: 'Giờ đăng',
+  perDay: 'Số video mỗi ngày',
   term: 'Cụm khách gõ',
   canonical: 'Cụm tìm thay',
   meta: 'Kiểu trả về',
@@ -305,6 +328,7 @@ export const FIELD_LABELS_BY_DTO: Record<string, Record<string, string>> = {
   FeedQuery: { category: 'Chủ đề' },
   ProductQuery: { category: 'Danh mục' },
   ContentKitFaqDto: { q: 'Câu hỏi' },
+  ArticleFaqDto: { q: 'Câu hỏi' },
 };
 
 const trailingNumber = (original: string): string => original.match(/(-?\d+(?:\.\d+)?)(?: characters| elements)?$/)?.[1] ?? '';

@@ -3,12 +3,16 @@
 import { useEffect, useRef, useState } from 'react';
 import { preload } from 'react-dom';
 import { ChevronLeft, ChevronRight, Play } from 'lucide-react';
-import { pdpFirstVideoIndex, pdpMedia, pdpMediaIndexOfImage } from '@tubutree/app-core/commerce/pdp-media';
+import { useQuery } from '@tanstack/react-query';
+import { playableClips } from '@tubutree/app-core/api/clips';
+import { PDP_VIDEOS_MAX, pdpFirstVideoIndex, pdpMedia, pdpMediaIndexOfImage } from '@tubutree/app-core/commerce/pdp-media';
+import { clipsQuery } from '@tubutree/app-core/queries/clips';
 import { fillCopy } from '@tubutree/app-core/shop-copy';
 import { LeafGlyph } from '@/components/mini/product-image';
 import PdpVideoSlide from '@/components/pdp-video-slide';
 import PdpYoutubeSlide from '@/components/pdp-youtube-slide';
 import { usePdpSelection } from '@/components/pdp-selection';
+import { coreHttp } from '@/lib/core-http';
 import { cappedSrcSet, useSizedImage } from '@/lib/image-src';
 import { FROM_MD_MEDIA as WIDE_MEDIA, PDP_MAIN_IMAGE_SIZES, PHONE_MEDIA } from '@/lib/image-sizes';
 
@@ -95,7 +99,9 @@ export default function ProductGallery({
   const [active, setActive] = useState(0);
   const [broken, setBroken] = useState<ReadonlySet<number>>(new Set());
   const trackRef = useRef<HTMLDivElement>(null);
-  const media = pdpMedia(images, videos, { youtube: true });
+  // Video cẩm nang gắn với món này (nếu có) vào cuối dải; chưa tải xong hay lỗi thì dải như cũ.
+  const clipsQ = useQuery({ ...clipsQuery(coreHttp, { product: pdpSlug ?? '', limit: PDP_VIDEOS_MAX }), enabled: !!pdpSlug, staleTime: 5 * 60_000, retry: false });
+  const media = pdpMedia(images, videos, { youtube: true, clips: playableClips(clipsQ.data?.items ?? []) });
   const count = media.length;
   const firstVideo = pdpFirstVideoIndex(media);
   const selection = usePdpSelection();

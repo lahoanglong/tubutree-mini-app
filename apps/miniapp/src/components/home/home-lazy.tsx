@@ -108,9 +108,9 @@ export const HomeInterleave = ({ fallback }: { fallback: HomeInterleaveCard }) =
 );
 export const HomeScrollRestoration = (p: ComponentProps<Below['HomeScrollRestoration']>) => <Block>{(m) => <m.HomeScrollRestoration {...p} />}</Block>;
 export const HomeSuggestFeed = (p: ComponentProps<Below['SuggestFeed']>) => <Block>{(m) => <m.SuggestFeed {...p} />}</Block>;
-// Dải Story (dưới màn đầu) cao đúng `HOME_SETTLING_HEIGHTS.stories` cả lúc chờ lẫn lúc có dữ liệu: khung giữ chỗ cùng chiều cao nên Mua lại và lưới Gợi ý không nhảy khi chunk về.
-export const HomeStoryReel = () => (
-  <Block fallback={<div aria-hidden data-testid="home-stories-wait" style={{ height: HOME_SETTLING_HEIGHTS.stories }} />}>{(m) => <m.HomeStoryReel />}</Block>
+// Dải Story hoặc "Video mẹo" (dưới màn đầu) cao đúng `HOME_SETTLING_HEIGHTS.stories` cả lúc chờ lẫn lúc có dữ liệu: khung giữ chỗ cùng chiều cao nên Mua lại và lưới Gợi ý không nhảy khi chunk về.
+export const HomeStories = () => (
+  <Block fallback={<div aria-hidden data-testid="home-stories-wait" style={{ height: HOME_SETTLING_HEIGHTS.stories }} />}>{(m) => <m.HomeStories />}</Block>
 );
 // Khối mùa lễ dưới dải ngữ cảnh: mùa không có giao diện thì không vẽ gì; giữ chỗ khi chờ nằm trong chunk (home-season-slot).
 export const HomeSeason = () => <Block>{(m) => <m.HomeSeasonSlot />}</Block>;

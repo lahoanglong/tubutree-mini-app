@@ -47,6 +47,13 @@ describe('next.config CSP', () => {
     expect(connect.split(' ')).toContain('https://api.cloudinary.com');
   });
 
+  it('connect-src cho phép PUT video thẳng lên kho R2 (admin Cẩm nang, URL ký trước *.r2.cloudflarestorage.com)', async () => {
+    const rules = await nextConfig.headers!();
+    const csp = rules.flatMap((r) => r.headers).find((h) => h.key === 'Content-Security-Policy-Report-Only')!.value;
+    const connect = csp.split('; ').find((d) => d.startsWith('connect-src '))!;
+    expect(connect.split(' ')).toContain('https://*.r2.cloudflarestorage.com');
+  });
+
   it('media-src cho video Cloudinary, video sản phẩm Pancake (https) và blob: (xem trước, đo độ dài video trên máy), không rơi về default-src', async () => {
     const rules = await nextConfig.headers!();
     const csp = rules.flatMap((r) => r.headers).find((h) => h.key === 'Content-Security-Policy-Report-Only')!.value;
@@ -91,7 +98,7 @@ describe('CSP gửi báo cáo vi phạm về API', () => {
       expect(directive(policy, 'report-uri'), String(apiBaseUrl)).toBeUndefined();
       expect(directive(policy, 'report-to'), String(apiBaseUrl)).toBeUndefined();
       expect(reportingEndpoints, String(apiBaseUrl)).toBe('');
-      expect(directive(policy, 'connect-src'), String(apiBaseUrl)).toBe("connect-src 'self' https://api.cloudinary.com");
+      expect(directive(policy, 'connect-src'), String(apiBaseUrl)).toBe("connect-src 'self' https://api.cloudinary.com https://*.r2.cloudflarestorage.com");
     }
   });
 

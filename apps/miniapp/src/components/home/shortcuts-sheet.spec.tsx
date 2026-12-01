@@ -18,7 +18,7 @@ describe('ShortcutsSheet', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
     rerender(<ShortcutsSheet open onClose={vi.fn()} items={all} onSelect={vi.fn()} />);
     expect(screen.getByRole('dialog', { name: 'Thêm lối tắt' })).toBeInTheDocument();
-    expect(all.map((s) => s.id)).toEqual(['subscription', 'rewards', 'coupons', 'community', 'gifts', 'earn']);
+    expect(all.map((s) => s.id)).toEqual(['subscription', 'rewards', 'coupons', 'community', 'gifts', 'earn', 'guides']);
     expect(screen.getAllByRole('button').filter((b) => b.getAttribute('aria-label') !== 'Đóng')).toHaveLength(all.length);
   });
 

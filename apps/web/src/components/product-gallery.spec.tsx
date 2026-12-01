@@ -2,8 +2,14 @@
 import { act } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { mount } from '@/components/mini/harness';
+import { QueryClientProvider } from '@tanstack/react-query';
+import { flush } from '@/test-utils/dom';
+import { newTestClient } from '@/test-utils/render-hook';
 import { PdpSelectionProvider, usePdpSelection } from './pdp-selection';
 import ProductGallery from './product-gallery';
+
+const net = vi.hoisted(() => ({ apiFetch: vi.fn() }));
+vi.mock('@/lib/client-api', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/lib/client-api')>()), apiFetch: net.apiFetch }));
 
 const LEAF = 'M14 36c-1.5-14 8-26 24-27 1 16-7 27-20 28-2 .2-3.4-.4-4-1z';
 
@@ -166,7 +172,11 @@ describe('ProductGallery: ảnh đầu là LCP (w2-06)', () => {
 
   it('HTML máy chủ có preload ảnh đầu cho từng khổ (điện thoại tới 640, từ md bản đầy đủ), ảnh sau không preload', async () => {
     const { renderToString } = await import('react-dom/server');
-    const html = renderToString(<ProductGallery images={PANCAKE} name="Tiêu đen" />);
+    const html = renderToString(
+      <QueryClientProvider client={newTestClient()}>
+        <ProductGallery images={PANCAKE} name="Tiêu đen" />
+      </QueryClientProvider>,
+    );
     const links = html.match(/<link rel="preload"[^>]*>/g) ?? [];
     expect(links).toHaveLength(2);
     expect(links.every((l) => /as="image"/.test(l) && /fetchPriority="high"/i.test(l))).toBe(true);
@@ -184,5 +194,37 @@ describe('ProductGallery: ảnh đầu là LCP (w2-06)', () => {
     const after = container.querySelector('img')!;
     expect(after.getAttribute('src')).toBe(PANCAKE[0]);
     expect(after.closest('picture')!.querySelector('source')).toBeNull();
+  });
+});
+
+describe('ProductGallery: video cẩm nang gắn với món', () => {
+  const IMAGES = ['https://img.test/a.jpg', 'https://img.test/b.jpg'];
+  const CLIP = { id: 'c1', mp4Url: 'https://media.test/c1.mp4', posterUrl: 'https://media.test/c1.jpg', durationSec: 20, title: 'Mẹo', caption: '', indexable: true, publishedAt: '2026-12-01T00:00:00Z', products: [] };
+
+  it('có pdpSlug: hỏi video theo món và thêm ô video ở cuối dải, dùng ảnh bìa của video', async () => {
+    net.apiFetch.mockReset().mockResolvedValue({ items: [CLIP], nextCursor: null });
+    const { container } = mount(<ProductGallery images={IMAGES} name="Tiêu đen" pdpSlug="tieu-den" />);
+    await flush(3);
+    expect(String(net.apiFetch.mock.calls[0]![0])).toBe('/clips?limit=6&product=tieu-den');
+    const video = container.querySelector('video')!;
+    expect(video.getAttribute('src')).toBe(CLIP.mp4Url);
+    expect(video.getAttribute('poster')).toBe(CLIP.posterUrl);
+    expect(container.querySelectorAll('[aria-roledescription="slide"]')).toHaveLength(3);
+  });
+
+  it('không có pdpSlug: không gọi API video', async () => {
+    net.apiFetch.mockReset();
+    const { container } = mount(<ProductGallery images={IMAGES} name="Tiêu đen" />);
+    await flush(2);
+    expect(net.apiFetch).not.toHaveBeenCalled();
+    expect(container.querySelector('video')).toBeNull();
+  });
+
+  it('API video lỗi: dải như cũ, không ném lỗi', async () => {
+    net.apiFetch.mockReset().mockRejectedValue(new Error('mạng'));
+    const { container } = mount(<ProductGallery images={IMAGES} name="Tiêu đen" pdpSlug="tieu-den" />);
+    await flush(3);
+    expect(container.querySelector('video')).toBeNull();
+    expect(container.querySelectorAll('[aria-roledescription="slide"]')).toHaveLength(2);
   });
 });

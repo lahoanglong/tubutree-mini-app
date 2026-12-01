@@ -14,6 +14,6 @@ import { StoryAiService } from './story-ai.service';
   imports: [FaqModule],
   controllers: [AiAdvisorController, AdvisorStatsController],
   providers: [AiAdvisorService, AdvisorStatsService, LlmClient, AnthropicClient, StoryAiService, CopyAiService, IngredientOcrService],
-  exports: [AiAdvisorService, StoryAiService, CopyAiService, IngredientOcrService],
+  exports: [AiAdvisorService, AnthropicClient, StoryAiService, CopyAiService, IngredientOcrService],
 })
 export class AiAdvisorModule {}

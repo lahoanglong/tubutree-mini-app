@@ -1,6 +1,7 @@
 'use client';
 
 import type { CancelReasonBody } from '@tubutree/app-core/cancel-reasons';
+import type { ContentTouch } from '@tubutree/app-core/content/content-touch';
 import type { DeliverySchedule } from '@tubutree/app-core/api/config';
 import type {
   CartComboGroup,
@@ -429,6 +430,8 @@ export const placeOrder = (
     referralCode?: string;
     /** `?l=` của link CTV khách mở (storefront-context): máy chủ chỉ lưu khi link thuộc đúng người giới thiệu của đơn. */
     affiliateLinkCode?: string;
+    /** Bài/video Cẩm nang khách chạm gần nhất (7 ngày): máy chủ đóng dấu nguồn lên đơn. */
+    contentSource?: ContentTouch;
     /** Ô "Nhận hành trình đơn hàng qua Zalo"; thiếu khi ô không hiện thì máy chủ dùng lựa chọn đã nhớ. */
     orderZaloConsent?: boolean;
     /** PO A1: gửi thêm tin giao hàng (không kèm giá) cho số người nhận; máy chủ chỉ ghi khi có `orderZaloConsent: true`. */

@@ -1,0 +1,49 @@
+{
+  "host": "https://video.e2e.test",
+  "nextCursor": "c2",
+  "clips": [
+    {
+      "id": "a1b2c3d4e5f60718293a4b5c",
+      "mp4Url": "https://video.e2e.test/v/khu-mui-tu-lanh.mp4",
+      "posterUrl": "https://video.e2e.test/v/khu-mui-tu-lanh.svg",
+      "durationSec": 35,
+      "title": "Khử mùi tủ lạnh trong một phút",
+      "caption": "Ba cách khử mùi tủ lạnh bằng đồ có sẵn trong bếp, không cần hoá chất.",
+      "indexable": true,
+      "publishedAt": "2026-11-28T03:00:00.000Z",
+      "withMssProduct": true
+    },
+    {
+      "id": "b2c3d4e5f60718293a4b5c6d",
+      "mp4Url": "https://video.e2e.test/v/chua-du-chu.mp4",
+      "posterUrl": "https://video.e2e.test/v/chua-du-chu.svg",
+      "durationSec": 20,
+      "title": "Video chưa đủ chữ để lên Google",
+      "caption": "",
+      "indexable": false,
+      "publishedAt": "2026-11-27T03:00:00.000Z"
+    },
+    {
+      "id": "c3d4e5f60718293a4b5c6d7e",
+      "mp4Url": "https://video.e2e.test/v/rua-chen.mp4",
+      "posterUrl": "https://video.e2e.test/v/rua-chen.svg",
+      "durationSec": 65,
+      "title": "Rửa chén bằng bồ hòn sạch dầu không?",
+      "caption": "Thử rửa chén dầu mỡ bằng nước rửa chén bồ hòn pha loãng.",
+      "indexable": true,
+      "publishedAt": "2026-11-26T03:00:00.000Z"
+    }
+  ],
+  "page2": [
+    {
+      "id": "d4e5f60718293a4b5c6d7e8f",
+      "mp4Url": "https://video.e2e.test/v/trang-hai.mp4",
+      "posterUrl": "https://video.e2e.test/v/trang-hai.svg",
+      "durationSec": 48,
+      "title": "Video ở trang hai của lưới",
+      "caption": "Chỉ hiện sau khi bấm Xem thêm.",
+      "indexable": true,
+      "publishedAt": "2026-11-20T03:00:00.000Z"
+    }
+  ]
+}

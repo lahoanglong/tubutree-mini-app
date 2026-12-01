@@ -90,12 +90,12 @@ describe('ShortcutGrid web: hàng "Đổi rác lấy quà" + MỘT hàng 4 ô (1
     expect(more.querySelector('svg.lucide-ellipsis')).not.toBeNull();
   });
 
-  it('"Thêm" mở hộp thoại các lối vào chưa lên lưới (Định kỳ, Kho quà, Mã giảm giá, Cộng đồng, Bộ quà tặng, Kiếm tiền): không lặp Giờ vàng hay Đổi rác', () => {
+  it('"Thêm" mở hộp thoại các lối vào chưa lên lưới (Định kỳ, Kho quà, Mã giảm giá, Cộng đồng, Bộ quà tặng, Kiếm tiền, Cẩm nang): không lặp Giờ vàng hay Đổi rác', () => {
     const c = mount();
     expect(moreSheet()).toBeNull();
     openMore(c);
     const names = sheetRows().map((b) => b.textContent ?? '');
-    expect(names).toHaveLength(6);
+    expect(names).toHaveLength(7);
     expect(names.some((t) => /Giờ vàng|Đơn hàng|Đổi rác/.test(t))).toBe(false);
     expect(document.body.textContent).not.toContain('sàn khác');
     click(sheetRows().find((b) => /Mã giảm giá/.test(b.textContent ?? '')) ?? null);

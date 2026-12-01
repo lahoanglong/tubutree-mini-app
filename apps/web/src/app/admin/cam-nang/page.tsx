@@ -1,12 +1,30 @@
 'use client';
 
+import { useState } from 'react';
 import Link from 'next/link';
+import { useQuery } from '@tanstack/react-query';
 import { useAuth } from '@/lib/auth-context';
+import { getOpsAccess } from '@/lib/admin-client';
 import { ArticlesCard } from '@/components/admin/articles-card';
+import { ClipsCard } from '@/components/admin/clips-card';
+import { ContentStatsCard } from '@/components/admin/content-stats-card';
+import { chipClass, LoadError } from '@/components/admin/ui';
 
-/** "Cẩm nang": soạn bài SEO đăng ở tubutree.com/cam-nang. Chỉ ADMIN: các điểm cuối `admin/articles` của API chỉ nhận ADMIN. */
+const TABS = [
+  { id: 'articles', label: 'Bài viết' },
+  { id: 'clips', label: 'Video' },
+  { id: 'stats', label: 'Hiệu quả' },
+] as const;
+
+/**
+ * "Cẩm nang": bài SEO ở tubutree.com/cam-nang và video ngắn. ADMIN và nhân viên nhóm MARKETING soạn, lưu nháp và gửi duyệt bài (API `admin/articles` cho
+ * `@AllowStaff('MARKETING')`); chỉ ADMIN đăng và gỡ. Tab Video và Hiệu quả chỉ ADMIN thấy: thẻ video có nút Đăng / Hẹn giờ mà API chỉ nhận ADMIN.
+ */
 export default function GuideAdminPage() {
   const { user, status, initialized } = useAuth();
+  const role = user?.role;
+  const accessQ = useQuery({ queryKey: ['admin-ops-access'], queryFn: getOpsAccess, enabled: status === 'authenticated' && role === 'STAFF' });
+  const [tab, setTab] = useState<(typeof TABS)[number]['id']>('articles');
 
   if (!initialized || status === 'loading') return <Center>Đang tải…</Center>;
   if (status !== 'authenticated')
@@ -18,7 +36,16 @@ export default function GuideAdminPage() {
         </Link>
       </Center>
     );
-  if (user?.role !== 'ADMIN') return <Center>Chỉ quản trị viên mới soạn được bài Cẩm nang.</Center>;
+  if (role === 'STAFF' && accessQ.isLoading) return <Center>Đang tải…</Center>;
+  if (role === 'STAFF' && accessQ.isError)
+    return (
+      <Center>
+        <LoadError message="Không tải được quyền của bạn." onRetry={() => accessQ.refetch()} retrying={accessQ.isFetching} />
+      </Center>
+    );
+  const isAdmin = role === 'ADMIN';
+  const isMarketing = role === 'STAFF' && (accessQ.data?.staffPermissions ?? []).includes('MARKETING');
+  if (!isAdmin && !isMarketing) return <Center>Chỉ quản trị viên và nhân viên nhóm Marketing soạn được bài Cẩm nang.</Center>;
 
   return (
     <main id="admin-main" className="mx-auto w-full max-w-2xl px-4 py-6 text-stone-900 md:max-w-4xl">
@@ -29,11 +56,22 @@ export default function GuideAdminPage() {
         </Link>
       </div>
       <p className="mt-1 text-sm text-stone-600">
-        Bài viết mẹo, hướng dẫn, gợi ý quà ở tubutree.com/cam-nang. Bài nháp khách không thấy; bài đăng vào sitemap và hiện trên web sau tối đa 10 phút (gỡ bài cũng vậy). Câu nêu
-        công dụng y tế, chứng nhận, con số hay lời hứa bị chặn khi đăng, cùng luật với mô tả sản phẩm.
+        Bài viết mẹo, hướng dẫn, gợi ý quà ở tubutree.com/cam-nang. Bài nháp khách không thấy.{' '}
+        {isAdmin
+          ? 'Bài đăng vào sitemap và hiện trên web sau tối đa 10 phút (gỡ bài cũng vậy). Câu nêu công dụng y tế, chứng nhận, con số hay lời hứa bị chặn khi đăng, cùng luật với mô tả sản phẩm. Tab Video: tải tệp mp4, gắn sản phẩm, đăng hoặc hẹn giờ. Tab Hiệu quả: lượt xem, bấm sản phẩm, thêm giỏ và doanh thu theo từng bài, video.'
+          : 'Soạn xong bấm "Gửi duyệt", quản trị viên sẽ đọc và đăng.'}
       </p>
-      <div className="mt-4">
-        <ArticlesCard />
+      {isAdmin && (
+        <div className="mt-4 flex flex-wrap gap-1.5" role="group" aria-label="Chọn mục">
+          {TABS.map((t) => (
+            <button key={t.id} type="button" aria-pressed={tab === t.id} className={chipClass(tab === t.id)} onClick={() => setTab(t.id)}>
+              {t.label}
+            </button>
+          ))}
+        </div>
+      )}
+      <div className="mt-3">
+        {!isAdmin || tab === 'articles' ? <ArticlesCard role={isAdmin ? 'ADMIN' : 'STAFF'} /> : tab === 'clips' ? <ClipsCard /> : <ContentStatsCard />}
       </div>
     </main>
   );

@@ -41,6 +41,43 @@ describe('pdpMedia', () => {
   });
 });
 
+describe('pdpMedia — video cẩm nang', () => {
+  const pancake = Array.from({ length: 5 }, (_, i) => `https://p/${i}.mp4`);
+  const clip = (id: string) => ({ mp4Url: `https://video.test/${id}.mp4`, posterUrl: `https://video.test/${id}.jpg` });
+
+  it('Pancake trước, clip sau, tổng ≤ 6 và clip trùng URL Pancake bị bỏ', () => {
+    const media = pdpMedia(['https://i/a.jpg'], pancake, { clips: [{ mp4Url: pancake[1]!, posterUrl: 'https://video.test/dup.jpg' }, clip('c1'), clip('c2')] });
+    expect(media.filter((m) => m.kind === 'image')).toHaveLength(1);
+    const videos = media.filter((m) => m.kind === 'video');
+    expect(videos).toHaveLength(PDP_VIDEOS_MAX);
+    expect(videos.slice(0, 5).map((v) => v.src)).toEqual(pancake);
+    expect(videos[5]).toEqual({ kind: 'video', src: 'https://video.test/c1.mp4', poster: 'https://video.test/c1.jpg' });
+  });
+
+  it('không video Pancake: clip giữ thứ tự (mới nhất trước) và dùng ảnh bìa riêng', () => {
+    const media = pdpMedia([], undefined, { clips: [clip('new'), clip('old')] });
+    expect(media).toEqual([
+      { kind: 'video', src: 'https://video.test/new.mp4', poster: 'https://video.test/new.jpg' },
+      { kind: 'video', src: 'https://video.test/old.mp4', poster: 'https://video.test/old.jpg' },
+    ]);
+  });
+
+  it('clip trùng nhau chỉ một ô; địa chỉ không phải http(s) không vào thẻ video', () => {
+    const media = pdpMedia([], undefined, { clips: [clip('a'), clip('a'), { mp4Url: 'javascript:alert(1)', posterUrl: 'https://x/p.jpg' }] });
+    expect(media).toHaveLength(1);
+  });
+
+  it('YouTube (web) vẫn đứng đầu và chung trần', () => {
+    const yt = ['https://youtu.be/dQw4w9WgXcQ'];
+    const media = pdpMedia([], [...yt, ...pancake], { youtube: true, clips: [clip('c1'), clip('c2')] });
+    expect(media.map((m) => m.kind)).toEqual(['youtube', 'video', 'video', 'video', 'video', 'video']);
+  });
+
+  it('không truyền clips: như trước', () => {
+    expect(pdpMedia([], ['https://c/v.mp4'])).toEqual([{ kind: 'video', src: 'https://c/v.mp4', poster: null }]);
+  });
+});
+
 describe('pdpMediaIndexOfImage', () => {
   const media = pdpMedia(['https://i/a.jpg', 'https://i/b.jpg'], ['https://i/b.jpg']);
   it('trả vị trí ô ảnh; ô video trùng URL không tính', () => {

@@ -1,17 +1,42 @@
-import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import type { Article, Prisma } from '@prisma/client';
-import { ARTICLE_PRODUCTS_MAX, ARTICLE_SLUG_RE, articleClaimProblems, safeArticleUrl, sanitizeArticleHtml, type ArticleClaimProblem } from '@tubutree/shared-types';
+import {
+  ARTICLE_PRODUCTS_MAX,
+  ARTICLE_SLUG_RE,
+  articleClaimReport,
+  safeArticleUrl,
+  sanitizeArticleHtml,
+  type ArticleClaimInput,
+  type ArticleClaimProblem,
+} from '@tubutree/shared-types';
 import { paginated } from '../../common/pagination';
 import { PrismaService } from '../../prisma/prisma.service';
 import { CatalogService } from '../catalog/catalog.service';
 import { PUBLIC_PRODUCT_WHERE } from '../catalog/public-product';
-import type { ArticleStatusInput, CreateArticleDto, UpdateArticleDto } from './dto/article.dto';
+import {
+  ARTICLE_BYLINE_DEFAULT,
+  ARTICLE_FAQ_A_MAX,
+  ARTICLE_FAQ_MAX,
+  ARTICLE_FAQ_Q_MAX,
+  ARTICLE_SOURCES_MAX,
+  ARTICLE_SOURCE_LABEL_MAX,
+  type CreateArticleDto,
+  type UpdateArticleDto,
+} from './dto/article.dto';
 
-/** Slug trùng đường dẫn con của API công khai (`GET /articles/public-slugs`) thì bài không mở được. */
-const RESERVED_SLUGS = new Set(['public-slugs']);
+/**
+ * Slug trùng đường dẫn con của API công khai (`GET /articles/public-slugs`, `/topics`, `/for-product`) hoặc thư mục tĩnh của trang web
+ * (`/cam-nang/video`, `/cam-nang/chu-de`) thì bài không mở được: route tĩnh thắng route `[slug]`.
+ */
+const RESERVED_SLUGS = new Set(['public-slugs', 'topics', 'for-product', 'video', 'chu-de']);
 /** Sitemap đọc hết slug một lần; trần để một request không quét bảng vô hạn. */
 const SITEMAP_MAX = 5000;
 export const RELATED_ARTICLES = 3;
+
+export interface ArticleTopicRef {
+  slug: string;
+  name: string;
+}
 
 export interface ArticleListItem {
   slug: string;
@@ -21,7 +46,11 @@ export interface ArticleListItem {
   coverAlt: string | null;
   publishedAt: string;
   updatedAt: string;
+  topic: ArticleTopicRef | null;
 }
+
+export type ArticleFaqItem = { q: string; a: string };
+export type ArticleSourceItem = { label: string; url: string };
 
 export interface ArticleSlugRow {
   slug: string;
@@ -36,6 +65,7 @@ const LIST_SELECT = {
   coverAlt: true,
   publishedAt: true,
   contentUpdatedAt: true,
+  topic: { select: { slug: true, name: true, isActive: true } },
 } satisfies Prisma.ArticleSelect;
 
 type ListRow = Prisma.ArticleGetPayload<{ select: typeof LIST_SELECT }>;
@@ -49,23 +79,44 @@ const toListItem = (a: ListRow): ArticleListItem => ({
   // Bài PUBLISHED luôn có publishedAt (service đặt khi đăng); dòng hỏng thì dùng ngày sửa thay vì trả null cho trang.
   publishedAt: (a.publishedAt ?? a.contentUpdatedAt).toISOString(),
   updatedAt: a.contentUpdatedAt.toISOString(),
+  // Chủ đề đã tắt không có trang: không trả để khỏi link sang 404.
+  topic: a.topic && a.topic.isActive ? { slug: a.topic.slug, name: a.topic.name } : null,
 });
 
-const isP2002 = (e: unknown) => typeof e === 'object' && e !== null && (e as { code?: string }).code === 'P2002';
+const prismaCode = (e: unknown): string | undefined => (typeof e === 'object' && e !== null ? (e as { code?: string }).code : undefined);
+const isP2002 = (e: unknown) => prismaCode(e) === 'P2002';
+const isP2025 = (e: unknown) => prismaCode(e) === 'P2025';
 
 const FIELD_LABEL: Record<ArticleClaimProblem['field'], string> = {
   title: 'Tiêu đề',
   description: 'Mô tả SEO',
   body: 'Nội dung',
   coverAlt: 'Chữ thay thế ảnh',
+  faq: 'Câu hỏi thường gặp',
+  byline: 'Tên người viết',
+  expert: 'Chuyên gia',
 };
 
-/** Lời báo cho admin: từng câu bị chặn kèm ô chứa nó. */
-export function claimProblemsMessage(problems: readonly ArticleClaimProblem[]): string {
+/** Lời báo cho admin: từng câu bị chặn kèm ô chứa nó. `action` là việc đang làm ("đăng", "gửi duyệt") để lời báo nói đúng nút vừa bấm. */
+export function claimProblemsMessage(problems: readonly ArticleClaimProblem[], action: 'đăng' | 'gửi duyệt' = 'đăng'): string {
   const lines = problems.slice(0, 8).map((p) => `${FIELD_LABEL[p.field]}: "${p.sentence}"`);
   const more = problems.length > 8 ? ` (và ${problems.length - 8} câu khác)` : '';
-  return `Chưa đăng được: có câu nêu công dụng y tế, chứng nhận, con số hoặc lời hứa ("tốt nhất", "an toàn", "tự nhiên"...). Sửa các câu sau rồi đăng lại: ${lines.join('; ')}${more}.`;
+  const again = action === 'đăng' ? 'đăng lại' : 'gửi lại';
+  return `Chưa ${action} được: có câu hứa chữa bệnh, diệt khuẩn hoặc so sánh tuyệt đối ("chữa", "điều trị", "tốt nhất", "cam kết"...). Sửa các câu sau rồi ${again}: ${lines.join('; ')}${more}.`;
 }
+
+export const ARTICLE_STALE_MESSAGE = 'Bài vừa được người khác sửa. Tải lại để xem bản mới rồi duyệt lại.';
+
+/** Máy khách gửi `expectedUpdatedAt` thì chỉ ghi khi bài chưa ai đổi từ lúc đó: ném 409 nếu đã đổi, 400 nếu ngày giờ sai khuôn. Không gửi thì bỏ qua (máy khách cũ). */
+function assertFreshVersion(cur: { updatedAt: Date }, expected: string | undefined): void {
+  if (expected === undefined) return;
+  const t = new Date(expected).getTime();
+  if (Number.isNaN(t)) throw new BadRequestException('expectedUpdatedAt phải là ngày giờ hợp lệ (ISO 8601).');
+  if (cur.updatedAt.getTime() !== t) throw new ConflictException(ARTICLE_STALE_MESSAGE);
+}
+
+/** Điều kiện ghi: có kiểm phiên bản thì khoá thêm `updatedAt` đã đọc, để người khác chen vào giữa lúc đọc và lúc ghi cũng thành 409 (Prisma P2025) thay vì bị đè. */
+const writeWhere = (id: string, cur: { updatedAt: Date }, expected: string | undefined) => (expected === undefined ? { id } : { id, updatedAt: cur.updatedAt });
 
 /** Slug hợp lệ hoặc lỗi 400 có lời. */
 export function assertArticleSlug(slug: string): string {
@@ -88,9 +139,81 @@ export function normalizeProductIds(ids: readonly string[] | undefined): string[
   return [...new Set((ids ?? []).map((s) => s.trim()).filter(Boolean))].slice(0, ARTICLE_PRODUCTS_MAX);
 }
 
+const lowerTrim = (s: string): string => s.trim().toLowerCase();
+
+/** Mọi ô chữ của bài mà bộ lọc quét, theo dạng `articleClaimReport` nhận. `faq` và `sources` là cột Json: đọc qua `readFaq`/`readSources`. */
+function claimInput(a: { title: string; description: string; bodyHtml: string; coverAlt: string | null; faq: unknown; sources: unknown; bylineName: string; expertName: string | null; expertTitle: string | null }): ArticleClaimInput {
+  return {
+    title: a.title,
+    description: a.description,
+    bodyHtml: a.bodyHtml,
+    coverAlt: a.coverAlt,
+    faq: readFaq(a.faq),
+    sources: readSources(a.sources),
+    bylineName: a.bylineName,
+    expertName: a.expertName,
+    expertTitle: a.expertTitle,
+  };
+}
+
+/** FAQ 0–8 cặp: cắt khoảng trắng, bỏ cặp thiếu câu hỏi hoặc câu trả lời; quá dài là lỗi 400 (không lặng lẽ cắt chữ của người soạn). */
+export function normalizeFaq(faq: readonly ArticleFaqItem[] | undefined): ArticleFaqItem[] {
+  const out = (faq ?? []).map((f) => ({ q: f.q.trim(), a: f.a.trim() })).filter((f) => f.q !== '' && f.a !== '');
+  if (out.length > ARTICLE_FAQ_MAX) throw new BadRequestException(`Tối đa ${ARTICLE_FAQ_MAX} câu hỏi thường gặp.`);
+  for (const f of out) {
+    if (f.q.length > ARTICLE_FAQ_Q_MAX) throw new BadRequestException(`Câu hỏi thường gặp tối đa ${ARTICLE_FAQ_Q_MAX} ký tự.`);
+    if (f.a.length > ARTICLE_FAQ_A_MAX) throw new BadRequestException(`Câu trả lời thường gặp tối đa ${ARTICLE_FAQ_A_MAX} ký tự.`);
+  }
+  return out;
+}
+
+/** Nguồn tham khảo: link chỉ http(s) (không đường dẫn gốc, không scheme khác). */
+const httpUrlOrNull = (raw: string): string | null => {
+  const safe = safeArticleUrl(raw, 'src');
+  return safe && !safe.startsWith('/') ? safe : null;
+};
+
+/** Nguồn tham khảo 0–10: nhãn ≤ 120, link chỉ http(s). */
+export function normalizeSources(sources: readonly ArticleSourceItem[] | undefined): ArticleSourceItem[] {
+  const list = sources ?? [];
+  if (list.length > ARTICLE_SOURCES_MAX) throw new BadRequestException(`Tối đa ${ARTICLE_SOURCES_MAX} nguồn tham khảo.`);
+  return list.map((s) => {
+    const label = s.label.trim();
+    if (label === '' || label.length > ARTICLE_SOURCE_LABEL_MAX) throw new BadRequestException(`Tên nguồn tham khảo cần 1 đến ${ARTICLE_SOURCE_LABEL_MAX} ký tự.`);
+    const url = httpUrlOrNull(s.url);
+    if (!url) throw new BadRequestException('Link nguồn tham khảo phải bắt đầu bằng http:// hoặc https://');
+    return { label, url };
+  });
+}
+
+const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
+
+/** Đọc cột Json `faq` an toàn: dòng hỏng (sai kiểu, rỗng) bị bỏ thay vì làm hỏng cả trang. */
+export function readFaq(json: unknown): ArticleFaqItem[] {
+  if (!Array.isArray(json)) return [];
+  const out: ArticleFaqItem[] = [];
+  for (const f of json) {
+    if (isRecord(f) && typeof f.q === 'string' && typeof f.a === 'string' && f.q.trim() !== '' && f.a.trim() !== '') out.push({ q: f.q, a: f.a });
+  }
+  return out.slice(0, ARTICLE_FAQ_MAX);
+}
+
+/** Đọc cột Json `sources` an toàn: nguồn có link không phải http(s) bị bỏ. */
+export function readSources(json: unknown): ArticleSourceItem[] {
+  if (!Array.isArray(json)) return [];
+  const out: ArticleSourceItem[] = [];
+  for (const s of json) {
+    if (!isRecord(s) || typeof s.label !== 'string' || typeof s.url !== 'string' || s.label.trim() === '') continue;
+    const url = httpUrlOrNull(s.url);
+    if (url) out.push({ label: s.label, url });
+  }
+  return out.slice(0, ARTICLE_SOURCES_MAX);
+}
+
 /**
- * Bài "Cẩm nang" của web. Công khai chỉ thấy bài PUBLISHED (bài nháp 404). Thân bài luôn được làm sạch khi lưu (`sanitizeArticleHtml`);
- * bài chỉ được ở trạng thái PUBLISHED khi chữ khách đọc được qua bộ chặn tuyên bố `strict` (cùng chuẩn chữ mô tả sản phẩm).
+ * Bài "Cẩm nang" của web. Công khai chỉ thấy bài PUBLISHED (nháp và chờ duyệt đều 404). Thân bài luôn được làm sạch khi lưu (`sanitizeArticleHtml`).
+ * Trạng thái chỉ đổi qua `submit` (STAFF/ADMIN), `publish` và `unpublish` (ADMIN): bài lên PUBLISHED khi đủ ô bắt buộc, không còn chữ mức CHẶN
+ * và mọi chữ mức CẢNH BÁO đã được người duyệt xác nhận (`warnAck`).
  */
 @Injectable()
 export class ArticlesService {
@@ -99,8 +222,8 @@ export class ArticlesService {
     private readonly catalog: CatalogService,
   ) {}
 
-  async listPublished(page: number, limit: number) {
-    const where = { status: 'PUBLISHED' } as const;
+  async listPublished(page: number, limit: number, topicSlug?: string) {
+    const where = { status: 'PUBLISHED', ...(topicSlug ? { topic: { slug: topicSlug } } : {}) } as const;
     const [rows, total] = await Promise.all([
       this.prisma.article.findMany({
         where,
@@ -124,10 +247,10 @@ export class ArticlesService {
     return rows.map((r) => ({ slug: r.slug, updatedAt: r.contentUpdatedAt.toISOString() }));
   }
 
-  /** Bài đã đăng + thẻ sản phẩm gắn kèm (sản phẩm ngừng bán tự rơi) + vài bài mới nhất khác. Không có hoặc còn nháp: 404. */
+  /** Bài đã đăng + thẻ sản phẩm gắn kèm (sản phẩm ngừng bán tự rơi) + vài bài mới nhất khác. Không có hoặc chưa đăng: 404. */
   async getPublished(slug: string) {
-    const a = await this.prisma.article.findFirst({ where: { slug, status: 'PUBLISHED' } });
-    if (!a) throw new NotFoundException('Không tìm thấy bài viết');
+    const a = await this.prisma.article.findFirst({ where: { slug, status: 'PUBLISHED' }, include: { topic: { select: { slug: true, name: true, isActive: true } } } });
+    if (!a || a.status !== 'PUBLISHED') throw new NotFoundException('Không tìm thấy bài viết');
     const [products, related] = await Promise.all([
       this.catalog.cardsByIds(a.productIds.slice(0, ARTICLE_PRODUCTS_MAX)),
       this.prisma.article.findMany({
@@ -140,15 +263,34 @@ export class ArticlesService {
     return {
       ...toListItem(a),
       bodyHtml: a.bodyHtml,
+      faq: readFaq(a.faq),
+      sources: readSources(a.sources),
+      bylineName: a.bylineName,
+      expertName: a.expertName,
+      expertTitle: a.expertTitle,
+      reviewedAt: a.reviewedAt ? a.reviewedAt.toISOString() : null,
       products,
       related: related.map(toListItem),
     };
   }
 
+  /** Khối "Cẩm nang liên quan" của trang sản phẩm: tối đa 3 bài đã đăng gắn sản phẩm này. Sản phẩm không công khai thì không có gì để hiện. */
+  async relatedForProduct(productSlug: string): Promise<ArticleListItem[]> {
+    const product = await this.prisma.product.findFirst({ where: { slug: productSlug, ...PUBLIC_PRODUCT_WHERE }, select: { id: true } });
+    if (!product) return [];
+    const rows = await this.prisma.article.findMany({
+      where: { status: 'PUBLISHED', productIds: { has: product.id } },
+      orderBy: [{ publishedAt: 'desc' }, { id: 'desc' }],
+      take: RELATED_ARTICLES,
+      select: LIST_SELECT,
+    });
+    return rows.map(toListItem);
+  }
+
   adminList() {
     return this.prisma.article.findMany({
       orderBy: [{ updatedAt: 'desc' }],
-      select: { id: true, slug: true, title: true, status: true, publishedAt: true, contentUpdatedAt: true, updatedAt: true, coverImage: true },
+      select: { id: true, slug: true, title: true, status: true, topicId: true, publishedAt: true, contentUpdatedAt: true, updatedAt: true, coverImage: true },
       take: 500,
     });
   }
@@ -159,6 +301,7 @@ export class ArticlesService {
     return this.withProductNames(a);
   }
 
+  /** Bài mới luôn là nháp: không có đường đăng ngay lúc tạo. */
   async create(dto: CreateArticleDto, adminId: string) {
     const data = {
       slug: assertArticleSlug(dto.slug),
@@ -168,12 +311,17 @@ export class ArticlesService {
       coverAlt: dto.coverAlt?.trim() || null,
       bodyHtml: sanitizeArticleHtml(dto.bodyHtml),
       productIds: await this.checkedProductIds(dto.productIds),
-      status: dto.status ?? 'DRAFT',
+      topicId: await this.checkedTopicId(dto.topicId),
+      focusKeyword: dto.focusKeyword?.trim() || null,
+      faq: normalizeFaq(dto.faq),
+      sources: normalizeSources(dto.sources),
+      bylineName: dto.bylineName?.trim() || ARTICLE_BYLINE_DEFAULT,
+      expertName: dto.expertName?.trim() || null,
+      expertTitle: dto.expertTitle?.trim() || null,
     };
-    this.assertPublishable(data);
     try {
       const a = await this.prisma.article.create({
-        data: { ...data, publishedAt: data.status === 'PUBLISHED' ? new Date() : null, createdById: adminId, updatedById: adminId },
+        data: { ...data, status: 'DRAFT', publishedAt: null, createdById: adminId, updatedById: adminId },
       });
       return this.withProductNames(a);
     } catch (e) {
@@ -181,9 +329,12 @@ export class ArticlesService {
     }
   }
 
-  async update(id: string, dto: UpdateArticleDto, adminId: string) {
+  async update(id: string, dto: UpdateArticleDto, adminId: string, role: string) {
     const cur = await this.prisma.article.findUnique({ where: { id } });
     if (!cur) throw new NotFoundException('Không tìm thấy bài viết');
+    // Đăng là việc của ADMIN: nhân viên sửa bài đang hiện cho khách sẽ là đăng nội dung mới không qua duyệt.
+    if (cur.status === 'PUBLISHED' && role !== 'ADMIN') throw new ForbiddenException('Bài đã đăng chỉ ADMIN sửa được. Nhờ ADMIN gỡ về nháp nếu cần sửa.');
+    assertFreshVersion(cur, dto.expectedUpdatedAt);
     const next = {
       slug: dto.slug !== undefined ? assertArticleSlug(dto.slug) : cur.slug,
       title: dto.title ?? cur.title,
@@ -192,41 +343,145 @@ export class ArticlesService {
       coverAlt: dto.coverAlt !== undefined ? dto.coverAlt?.trim() || null : cur.coverAlt,
       bodyHtml: dto.bodyHtml !== undefined ? sanitizeArticleHtml(dto.bodyHtml) : cur.bodyHtml,
       productIds: dto.productIds !== undefined ? await this.checkedProductIds(dto.productIds) : cur.productIds,
-      status: (dto.status ?? cur.status) as ArticleStatusInput,
+      topicId: dto.topicId !== undefined ? await this.checkedTopicId(dto.topicId) : cur.topicId,
+      focusKeyword: dto.focusKeyword !== undefined ? dto.focusKeyword?.trim() || null : cur.focusKeyword,
+      faq: dto.faq !== undefined ? normalizeFaq(dto.faq) : readFaq(cur.faq),
+      sources: dto.sources !== undefined ? normalizeSources(dto.sources) : readSources(cur.sources),
+      bylineName: dto.bylineName !== undefined ? dto.bylineName.trim() || ARTICLE_BYLINE_DEFAULT : cur.bylineName,
+      expertName: dto.expertName !== undefined ? dto.expertName?.trim() || null : cur.expertName,
+      expertTitle: dto.expertTitle !== undefined ? dto.expertTitle?.trim() || null : cur.expertTitle,
     };
-    this.assertPublishable(next);
+    const warnAck = cur.status === 'PUBLISHED' ? this.assertStillPublishable(next, [...cur.warnAck, ...(dto.warnAck ?? [])]) : undefined;
     const contentChanged =
       next.title !== cur.title ||
       next.description !== cur.description ||
       next.coverImage !== cur.coverImage ||
       next.coverAlt !== cur.coverAlt ||
       next.bodyHtml !== cur.bodyHtml ||
-      next.productIds.join(',') !== cur.productIds.join(',');
-    const firstPublish = next.status === 'PUBLISHED' && !cur.publishedAt;
-    const now = new Date();
+      next.productIds.join(',') !== cur.productIds.join(',') ||
+      next.topicId !== cur.topicId ||
+      next.bylineName !== cur.bylineName ||
+      next.expertName !== cur.expertName ||
+      next.expertTitle !== cur.expertTitle ||
+      JSON.stringify(next.faq) !== JSON.stringify(readFaq(cur.faq)) ||
+      JSON.stringify(next.sources) !== JSON.stringify(readSources(cur.sources));
+    // Nhân viên sửa bài đang chờ duyệt thì bài thành nháp: ADMIN không được đăng bản sửa mà mình chưa đọc.
+    const backToDraft = cur.status === 'IN_REVIEW' && role !== 'ADMIN';
     try {
       const a = await this.prisma.article.update({
-        where: { id },
+        where: writeWhere(id, cur, dto.expectedUpdatedAt),
         data: {
           ...next,
-          publishedAt: firstPublish ? now : cur.publishedAt,
-          // Bản nháp soạn từ hôm trước rồi mới đăng: ngày sửa không được trước ngày đăng (dateModified, lastmod sitemap).
-          ...(contentChanged || firstPublish ? { contentUpdatedAt: now } : {}),
+          ...(warnAck ? { warnAck } : {}),
+          ...(backToDraft ? { status: 'DRAFT' as const } : {}),
+          ...(contentChanged ? { contentUpdatedAt: new Date() } : {}),
           updatedById: adminId,
         },
       });
       return this.withProductNames(a);
     } catch (e) {
+      if (isP2025(e) && dto.expectedUpdatedAt !== undefined) throw new ConflictException(ARTICLE_STALE_MESSAGE);
       throw isP2002(e) ? new ConflictException('Slug này đã có bài khác dùng.') : e;
     }
   }
 
-  /** Bài đăng phải có thân và qua bộ chặn tuyên bố; bản nháp thì lưu được để admin sửa dần. */
-  private assertPublishable(a: { status: string; title: string; description: string; bodyHtml: string; coverAlt: string | null }) {
-    if (a.status !== 'PUBLISHED') return;
-    if (a.bodyHtml.trim() === '') throw new BadRequestException('Bài chưa có nội dung nên chưa đăng được.');
-    const problems = articleClaimProblems(a);
-    if (problems.length > 0) throw new BadRequestException(claimProblemsMessage(problems));
+  /**
+   * Nháp sang "chờ duyệt". Người soạn (STAFF MARKETING hay ADMIN) gọi được; chỉ ADMIN mới đăng. Bài còn câu mức CHẶN thì không gửi: ADMIN không phải
+   * là người đọc lại lời hứa chữa bệnh hộ người soạn. Chữ CẢNH BÁO không cản (ADMIN xác nhận từng từ lúc đăng).
+   */
+  async submit(id: string, userId: string) {
+    const cur = await this.prisma.article.findUnique({ where: { id } });
+    if (!cur) throw new NotFoundException('Không tìm thấy bài viết');
+    if (cur.status !== 'DRAFT') throw new BadRequestException('Chỉ bài nháp mới gửi duyệt được.');
+    if (cur.bodyHtml.trim() === '') throw new BadRequestException('Bài chưa có nội dung nên chưa gửi duyệt được.');
+    const { block } = articleClaimReport(claimInput(cur));
+    if (block.length > 0) throw new BadRequestException(claimProblemsMessage(block, 'gửi duyệt'));
+    const a = await this.prisma.article.update({ where: { id }, data: { status: 'IN_REVIEW', updatedById: userId } });
+    return this.withProductNames(a);
+  }
+
+  /**
+   * Đăng bài (hoặc đăng lại để xác nhận thêm chữ cảnh báo): đủ ô bắt buộc, không còn chữ CHẶN, mọi chữ CẢNH BÁO nằm trong `warnAck`.
+   * Người bấm là người duyệt. `contentUpdatedAt` không đổi: đăng không phải là sửa nội dung. Gửi `expectedUpdatedAt` thì chỉ đăng đúng bản người duyệt đã đọc:
+   * bài đã bị sửa từ lúc đó là 409, kiểm trước mọi lỗi khác vì lời báo thiếu ô của bản cũ không còn đúng.
+   */
+  async publish(id: string, adminId: string, warnAck: readonly string[] = [], expectedUpdatedAt?: string) {
+    const cur = await this.prisma.article.findUnique({ where: { id } });
+    if (!cur) throw new NotFoundException('Không tìm thấy bài viết');
+    assertFreshVersion(cur, expectedUpdatedAt);
+    const missing: string[] = [];
+    if (!cur.coverImage) missing.push('ảnh bìa');
+    if (cur.description.trim() === '') missing.push('mô tả');
+    if (!cur.topicId) missing.push('chủ đề');
+    if (cur.productIds.length === 0) missing.push('sản phẩm gắn kèm');
+    if (cur.bodyHtml.trim() === '') missing.push('nội dung');
+    if (missing.length > 0) throw new BadRequestException(`Chưa đăng được, còn thiếu: ${missing.join(', ')}.`);
+
+    const report = articleClaimReport(claimInput(cur));
+    if (report.block.length > 0) throw new BadRequestException(claimProblemsMessage(report.block));
+    const acked = new Set(warnAck.map(lowerTrim));
+    const unacked = report.warn.filter((w) => !acked.has(w));
+    if (unacked.length > 0) throw new BadRequestException(`Còn chữ cần xác nhận: ${unacked.join(', ')}`);
+
+    const now = new Date();
+    try {
+      const a = await this.prisma.article.update({
+        where: writeWhere(id, cur, expectedUpdatedAt),
+        data: {
+          status: 'PUBLISHED',
+          publishedAt: cur.publishedAt ?? now,
+          // Nháp soạn từ hôm trước rồi mới đăng: ngày sửa không được trước ngày đăng (dateModified, lastmod sitemap).
+          ...(cur.publishedAt ? {} : { contentUpdatedAt: now }),
+          reviewedById: adminId,
+          reviewedAt: now,
+          warnAck: report.warn,
+          updatedById: adminId,
+        },
+      });
+      return this.withProductNames(a);
+    } catch (e) {
+      if (isP2025(e) && expectedUpdatedAt !== undefined) throw new ConflictException(ARTICLE_STALE_MESSAGE);
+      throw e;
+    }
+  }
+
+  /** Gỡ về nháp (bài đang đăng) hoặc trả về nháp (bài chờ duyệt). Giữ ngày đăng đầu và người duyệt cũ để đăng lại không mất lịch sử. */
+  async unpublish(id: string, adminId: string) {
+    const cur = await this.prisma.article.findUnique({ where: { id } });
+    if (!cur) throw new NotFoundException('Không tìm thấy bài viết');
+    if (cur.status === 'DRAFT') throw new BadRequestException('Bài đang là bản nháp.');
+    const a = await this.prisma.article.update({ where: { id }, data: { status: 'DRAFT', updatedById: adminId } });
+    return this.withProductNames(a);
+  }
+
+  /** Báo cáo chữ lúc đang soạn (không ghi gì): câu bị chặn theo ô, chữ cần xác nhận. */
+  claimsCheck(input: ArticleClaimInput) {
+    return articleClaimReport(input);
+  }
+
+  /**
+   * Bài đang đăng mà sửa thì chạy lại bộ lọc như lúc đăng: chữ CHẶN bị từ chối; chữ CẢNH BÁO phải nằm trong `acked` (`warnAck` đã lưu hợp với `warnAck` ADMIN gửi kèm lần sửa này),
+   * nếu không thì 400 nêu từ còn thiếu để ADMIN tích xác nhận rồi lưu lại. Không bắt đủ ô như lúc đăng lần đầu: bài chuyển từ WordPress chưa có chủ đề vẫn sửa chính tả được.
+   * Trả danh sách chữ cảnh báo hiện có của bản sửa: đó là `warnAck` mới (từ không còn trong bài thì rơi khỏi danh sách).
+   */
+  private assertStillPublishable(next: Parameters<typeof claimInput>[0], acked: readonly string[]): string[] {
+    if (next.bodyHtml.trim() === '') throw new BadRequestException('Bài đang đăng không được để trống nội dung.');
+    const report = articleClaimReport(claimInput(next));
+    if (report.block.length > 0) throw new BadRequestException(claimProblemsMessage(report.block));
+    const ok = new Set(acked.map(lowerTrim));
+    const unacked = report.warn.filter((w) => !ok.has(w));
+    if (unacked.length > 0) {
+      throw new BadRequestException(`Bài đang đăng còn chữ cảnh báo chưa xác nhận: ${unacked.join(', ')}. Tích xác nhận từng từ rồi bấm Lưu thay đổi.`);
+    }
+    return report.warn;
+  }
+
+  /** Chủ đề phải có thật (kể cả chủ đề đã tắt: bài vẫn gắn được, trang khách tự bỏ chủ đề tắt). */
+  private async checkedTopicId(id: string | null | undefined): Promise<string | null> {
+    if (id === undefined || id === null || id.trim() === '') return null;
+    const t = await this.prisma.articleTopic.findUnique({ where: { id }, select: { id: true } });
+    if (!t) throw new BadRequestException('Không tìm thấy chủ đề');
+    return t.id;
   }
 
   /** Mã sản phẩm phải có thật (sản phẩm đang ẩn vẫn gắn được, trang khách tự bỏ qua). */

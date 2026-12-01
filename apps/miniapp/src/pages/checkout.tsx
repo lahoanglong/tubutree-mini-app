@@ -37,6 +37,7 @@ import { validateInvoiceFields, type InvoiceField } from '@tubutree/app-core/com
 import { flashLimitNotice, isCartFixableError } from '@tubutree/app-core/commerce/flash-limit';
 import { checkoutLineProblems, isPriceChangedError, priceChangedActions, type LineFix } from '@tubutree/app-core/commerce/checkout-issues';
 import { giftTrialPlaceField, isGiftTrialError } from '@tubutree/app-core/commerce/gift-trial';
+import { clearContentTouch, contentSourceField } from '@tubutree/app-core/content/content-touch';
 import { checkoutPlaceHint, checkoutTotalText, markTransferOrderPlaced, paymentMethodCue, rememberRecentAddress } from '@tubutree/app-core/commerce/checkout-display';
 import { draftAddressId, saveCheckoutDraft, takeCheckoutDraft, type CheckoutDraft } from '@tubutree/app-core/commerce/checkout-draft';
 import { fillCopy } from '@tubutree/app-core/shop-copy';
@@ -472,6 +473,7 @@ export default function CheckoutPage() {
         referralCode: effectiveReferralCode(referralApplied, orderLinkReferral),
         // Máy chủ chỉ lưu mã link khi link thuộc đúng người giới thiệu của đơn (mã tự nhập khác CTV thì bỏ).
         affiliateLinkCode: sfCtx.linkCode ?? undefined,
+        ...contentSourceField(),
         storefrontSlug: ctvSlug,
         itemIds,
         ...(zalo.checked !== undefined ? { orderZaloConsent: zalo.checked } : {}),
@@ -497,6 +499,7 @@ export default function CheckoutPage() {
     },
     onSuccess: (o) => {
       funnel.current.done = true;
+      clearContentTouch();
       unknownAttempt.current = null;
       setUnknownRev(null);
       setMaybePlaced(false);

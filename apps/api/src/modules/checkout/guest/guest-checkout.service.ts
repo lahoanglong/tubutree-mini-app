@@ -336,6 +336,7 @@ export class GuestCheckoutService {
       orderZaloConsent: dto.orderZaloConsent === true,
       referralCode: dto.referralCode,
       affiliateLinkCode: dto.affiliateLinkCode,
+      contentSource: dto.contentSource,
     } as PlaceOrderDto;
     const placed = await this.checkout.placeOrder(user.id, placeDto, idempotencyKey, 'web', ctx);
     const primary = await this.prisma.order.findUniqueOrThrow({

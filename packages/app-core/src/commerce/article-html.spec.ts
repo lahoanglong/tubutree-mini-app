@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { articleClaimProblems, articleSlugFromTitle, articlePlainText, parseArticleHtml, safeArticleUrl, sanitizeArticleHtml, type ArticleNode } from '@tubutree/shared-types';
+import { articleClaimProblems, articleClaimReport, articleSlugFromTitle, articlePlainText, parseArticleHtml, safeArticleUrl, sanitizeArticleHtml, type ArticleNode } from '@tubutree/shared-types';
 
 const tags = (nodes: readonly ArticleNode[]): string[] => nodes.flatMap((n) => (n.type === 'el' ? [n.tag, ...tags(n.children)] : []));
 
@@ -90,21 +90,27 @@ describe('articlePlainText + articleClaimProblems', () => {
     const problems = articleClaimProblems({
       title: 'Nước lau tốt nhất',
       description: 'Gợi ý.',
-      bodyHtml: '<p>Lau sạch bụi. Hãy hỏi bác sĩ trước khi dùng.</p>',
+      bodyHtml: '<p>Lau sạch bụi. Giúp chữa nứt da tay.</p>',
       coverAlt: 'Diệt khuẩn 99%',
     });
     expect(problems.map((p) => p.field)).toEqual(['title', 'body', 'coverAlt']);
-    expect(problems[1]!.sentence).toBe('Hãy hỏi bác sĩ trước khi dùng.');
+    expect(problems[1]!.sentence).toBe('Giúp chữa nứt da tay.');
   });
 
-  it('bài viết chặn thêm lời hứa và công dụng sức khoẻ mà bộ chặn sản phẩm chưa bắt', () => {
-    const problems = articleClaimProblems({
+  it('chữ nhạy cảm mức cảnh báo ("bác sĩ", "an toàn") không bị chặn', () => {
+    expect(articleClaimProblems({ title: 'Quà Tết', description: 'x', bodyHtml: '<p>Lau sạch bụi. Hãy hỏi bác sĩ trước khi dùng.</p>', coverAlt: 'An toàn cho bé' })).toEqual([]);
+  });
+
+  it('bài viết chặn lời hứa và "giải độc"; công dụng sức khoẻ chỉ cảnh báo', () => {
+    const input = {
       title: 'Quà Tết',
       description: 'Cam kết hoàn tiền.',
-      bodyHtml: '<p>Gói quà gọn. Tốt cho sức khỏe của cả nhà.</p><p>Giúp ngủ ngon hơn.</p><p>Không gây kích ứng da.</p>',
-    });
-    expect(problems.map((p) => p.field)).toEqual(['description', 'body', 'body', 'body']);
-    expect(problems[1]!.sentence).toBe('Tốt cho sức khỏe của cả nhà.');
+      bodyHtml: '<p>Gói quà gọn. Trà giúp giải độc gan.</p><p>Tốt cho sức khỏe của cả nhà.</p><p>Giúp ngủ ngon hơn.</p><p>Không gây kích ứng da.</p>',
+    };
+    const problems = articleClaimProblems(input);
+    expect(problems.map((p) => p.field)).toEqual(['description', 'body']);
+    expect(problems[1]!.sentence).toBe('Trà giúp giải độc gan.');
+    expect(articleClaimReport(input).warn).toEqual(expect.arrayContaining(['sức khỏe', 'ngủ ngon', 'kích ứng']));
     expect(articleClaimProblems({ title: 'Quà Tết cho bố mẹ', description: 'Gợi ý quà.', bodyHtml: '<p>Gói quà gọn, giao nhanh.</p>' })).toEqual([]);
   });
 });

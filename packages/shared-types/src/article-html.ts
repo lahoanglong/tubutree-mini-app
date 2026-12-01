@@ -6,8 +6,6 @@
  *
  * Gói này vào bundle Mini (WebView cũ): không dùng lookbehind trong regex.
  */
-import { sanitizeCopyText } from './copy-claims-guard';
-
 export type ArticleTag =
   | 'p'
   | 'br'
@@ -368,43 +366,6 @@ export const ARTICLE_TITLE_MAX = 200;
 export const ARTICLE_DESC_MAX = 300;
 export const ARTICLE_BODY_MAX = 200_000;
 export const ARTICLE_PRODUCTS_MAX = 4;
-
-export interface ArticleClaimProblem {
-  field: 'title' | 'description' | 'body' | 'coverAlt';
-  /** Câu bị chặn (cắt 120 ký tự) để admin biết sửa chỗ nào. */
-  sentence: string;
-}
-
-/**
- * Lời hứa và công dụng sức khoẻ mà bộ chặn mô tả sản phẩm chưa bắt. Bài viết là văn xuôi dài do admin tự soạn, dễ lọt các câu kiểu "Cam kết hoàn tiền",
- * "Tốt cho sức khỏe cả nhà", nên chặn thêm ở đây thay vì nới bộ chặn chung (sẽ làm rớt chữ sản phẩm đã duyệt).
- */
-const ARTICLE_EXTRA_CLAIMS =
-  /cam kết|sức khỏe|sức khoẻ|thanh lọc|kích ứng|vượt trội|ngủ ngon|tăng cường|bồi bổ|lão hóa|lão hoá|đường huyết|đẹp da|giảm cân|miễn dịch|đề kháng|giải độc/i;
-
-function clip(s: string): string {
-  return s.length > 120 ? `${s.slice(0, 119)}…` : s;
-}
-
-function claimSentences(text: string): string[] {
-  const { text: kept, removed } = sanitizeCopyText(text, 'strict');
-  const extra = (kept.match(/[\s\S]*?[.!?…](?=\s|$)|[\s\S]+$/g) ?? []).map((s) => s.trim()).filter((s) => s !== '' && ARTICLE_EXTRA_CLAIMS.test(s));
-  return [...removed, ...extra.map(clip)];
-}
-
-/**
- * Câu có tuyên bố bị chặn (công dụng y tế, chứng nhận, con số, "tốt nhất", "an toàn", "tự nhiên"…) trong chữ khách đọc được của bài: bộ chặn
- * mức `strict` của chữ mô tả sản phẩm (`sanitizeCopyText` của copy-claims-guard) cộng `ARTICLE_EXTRA_CLAIMS`. Rỗng nghĩa là đăng được.
- */
-export function articleClaimProblems(a: { title: string; description: string; bodyHtml: string; coverAlt?: string | null }): ArticleClaimProblem[] {
-  const fields: [ArticleClaimProblem['field'], string][] = [
-    ['title', a.title],
-    ['description', a.description],
-    ['body', articlePlainText(parseArticleHtml(a.bodyHtml))],
-    ['coverAlt', a.coverAlt ?? ''],
-  ];
-  return fields.flatMap(([field, text]) => claimSentences(text).map((sentence) => ({ field, sentence })));
-}
 
 /** Slug gợi ý từ tiêu đề tiếng Việt: bỏ dấu, "đ" thành "d", chữ thường, mọi ký tự khác thành một gạch nối; cắt ở ranh giới từ trong 120 ký tự. */
 export function articleSlugFromTitle(title: string): string {
