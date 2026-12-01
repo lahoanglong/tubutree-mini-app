@@ -430,7 +430,7 @@ export const SHOP_COPY: Record<string, string> = {
   'guestCart.retry': 'Thử lại',
   'guestCart.removeAria': 'Xoá {name} khỏi giỏ hàng',
   // Trang giỏ sau khi đăng nhập: món chọn lúc chưa đăng nhập đã chuyển vào giỏ tài khoản, chỉ báo khi có món không chuyển đủ.
-  'guestCart.mergeFailed': '{n} món chọn lúc chưa đăng nhập không thêm được: hết hàng hoặc ngừng bán.',
+  'guestCart.mergeFailed': '{n} món chọn lúc chưa đăng nhập không thêm được vì hết hàng hoặc ngừng bán.',
   'guestCart.mergeReduced': '{n} món chọn lúc chưa đăng nhập đã giảm theo số hàng còn.',
   'guestCart.mergeKept': '{n} món chọn lúc chưa đăng nhập chưa vào giỏ. Mở lại giỏ để thử lại.',
   'guestCart.itemFallback': 'Sản phẩm trong giỏ',

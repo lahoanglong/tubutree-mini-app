@@ -36,13 +36,13 @@ describe('client-copy: chữ dùng chung hai app', () => {
 
   it('đơn hàng và đại lý', () => {
     expect(copy.INVOICE_ISSUE_FAILED).toBe('Phát hành lỗi. Liên hệ Tubu để được hỗ trợ.');
-    expect(copy.returnWindowExpired(7)).toBe('Đã quá hạn đổi/trả (7 ngày từ khi nhận). Cần hỗ trợ, liên hệ Tubu bên dưới.');
+    expect(copy.returnWindowExpired(7)).toBe('Đã quá hạn đổi/trả (7 ngày từ khi nhận hàng). Cần hỗ trợ, liên hệ Tubu bên dưới.');
     expect(copy.DEALER_REJECTED_RESUBMIT).toBe('Hồ sơ trước bị từ chối. Kiểm tra lại thông tin rồi nộp lại.');
     expect(copy.DEALER_PRICE_LOADING).toBe('Đang tải bảng giá, đợi chút rồi dán đơn…');
   });
 
   it('vượt tồn ở thanh toán: còn hàng thì bảo sửa số lượng, hết hàng thì bảo bỏ khỏi giỏ', () => {
-    expect(copy.overStockMessage('Dầu gội', 2)).toBe('"Dầu gội" hiện còn 2 sản phẩm. Bạn sửa số lượng trong giỏ nhé.');
+    expect(copy.overStockMessage('Dầu gội', 2)).toBe('"Dầu gội" hiện còn 2 sản phẩm. Sửa số lượng trong giỏ để tiếp tục.');
     expect(copy.overStockMessage('Dầu gội', 0)).toBe('Sản phẩm "Dầu gội" đã hết hàng. Bỏ khỏi giỏ để đặt các món còn lại.');
   });
 
