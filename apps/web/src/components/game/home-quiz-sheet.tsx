@@ -15,6 +15,7 @@ import { guestQuickAddLogin, useQuickAdd } from '@/app/tai-khoan/yeu-thich/quick
 import { useAuthPhase } from '@/lib/auth-phase';
 import { coreHttp } from '@/lib/core-http';
 import { loadErrorText } from '@/lib/error-text';
+import { isGuestNow } from '@/lib/guest-now';
 import { ui } from '@/lib/guest-ui';
 import { loginHref } from '@/lib/return-to';
 import { Button, Heading, ProductCard, ProductTileSkeleton, Text } from '@/components/mini';
@@ -56,7 +57,7 @@ export function HomeQuizSheet({ onClose, claimed, onClaimed }: HomeQuizSheetProp
   const quick = useQuickAdd(undefined, HOME_QUIZ_KEY, { inlineNotice: true, guest });
   // Khách: tải cờ giỏ khách ngay lúc mở sheet (khách còn trả lời ba câu), để chạm "+ Thêm vào giỏ" không phải chờ cấu hình tới 1,5 giây.
   useEffect(() => {
-    if (phase === 'guest') void qc.prefetchQuery({ ...publicConfigQuery(coreHttp), staleTime: 5 * 60_000 });
+    if (isGuestNow(phase)) void qc.prefetchQuery({ ...publicConfigQuery(coreHttp), staleTime: 5 * 60_000 });
   }, [phase, qc]);
 
   const products = useQuery({

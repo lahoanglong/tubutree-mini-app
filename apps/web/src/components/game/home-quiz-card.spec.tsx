@@ -517,7 +517,7 @@ describe('HomeQuizCard: khách', () => {
 });
 
 describe('HomeQuizCard: chưa rõ phiên (w81-01)', () => {
-  it.each(['loading', 'unavailable'] as const)('pha %s: + Thêm vào giỏ không gọi giỏ máy chủ (không 401), không chờ cấu hình; đi lối đăng nhập như khách', async (phase) => {
+  it.each(['loading', 'unavailable'] as const)('pha %s, máy không có cờ phiên (không có phiên để khôi phục): + Thêm vào giỏ đi lối khách, không gọi giỏ máy chủ (không 401)', async (phase) => {
     net.phase = phase;
     await reachResult();
     const configBefore = callsTo('GET /config/public').length;
@@ -527,6 +527,16 @@ describe('HomeQuizCard: chưa rõ phiên (w81-01)', () => {
     expect(callsTo('GET /cart')).toHaveLength(0);
     expect(callsTo('GET /config/public')).toHaveLength(configBefore);
     expect(net.push).toHaveBeenCalledWith(loginHref('/san-pham/refill'));
+  });
+
+  it.each(['loading', 'unavailable'] as const)('pha %s, máy còn cờ phiên (khách quay lại, phiên đang khôi phục): + Thêm vào giỏ gọi giỏ máy chủ như đã đăng nhập, không sang đăng nhập', async (phase) => {
+    net.phase = phase;
+    localStorage.setItem('tubu_web_session', '1');
+    await reachResult();
+    click(addButtons()[0]!);
+    await flush(4);
+    expect(callsTo('POST /cart/items')).toHaveLength(1);
+    expect(net.push).not.toHaveBeenCalled();
     expect(localStorage.getItem('tubu.guestCart.v1')).toBeNull();
   });
 });

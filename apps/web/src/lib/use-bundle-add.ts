@@ -11,6 +11,7 @@ import { ApiError } from './client-api';
 import { actionErrorText, isBusinessMessage } from './error-text';
 import { guestCartFlagNow } from './guest-cart/flag';
 import { addGuestLines, GUEST_CART_MAX_LINES } from './guest-cart/store';
+import { isGuestNow } from './guest-now';
 import { loginHref } from './return-to';
 import { serverRejectedState } from './server-rejected-state';
 import { settleWithin } from './settle-within';
@@ -96,13 +97,13 @@ export function useBundleAdd(staleKeys: readonly (readonly unknown[])[]) {
   });
   // Khách chưa đăng nhập: cờ giỏ khách bật và mọi dòng có `slug` thì cả bộ vào giỏ trình duyệt; còn lại đi lối cũ (sang đăng nhập). Cờ đọc lúc bấm
   // (bản đã có sẵn, chưa có thì chờ ngắn) để khối không gọi cấu hình ngay khi vẽ.
-  const addAsGuest = async (v: BundleAdd, guestCartAllowed: boolean) => {
+  const addAsGuest = async (v: BundleAdd) => {
     let keepLock = false;
     setResult(null);
     setGuestBusyId(v.id);
     try {
       const guestLines = v.lines.flatMap((l) => (l.slug ? [{ variationId: l.variationId, slug: l.slug, quantity: l.quantity }] : []));
-      if (guestCartAllowed && guestLines.length === v.lines.length && (await guestCartFlagNow(qc))) {
+      if (guestLines.length === v.lines.length && (await guestCartFlagNow(qc))) {
         const res = addGuestLines(guestLines);
         if (res.ok) {
           // Thêm vào giỏ trình duyệt là việc đồng bộ: giữ khoá ngắn để chạm đúp không cộng hai lần.
@@ -128,10 +129,9 @@ export function useBundleAdd(staleKeys: readonly (readonly unknown[])[]) {
   return {
     add: (v: BundleAdd) => {
       if (inflight.current || v.lines.length === 0) return;
-      // Chưa rõ phiên (đang khôi phục, mất kết nối lúc khôi phục): không gọi giỏ máy chủ (401) và không ghi giỏ trình duyệt, sang đăng nhập như trước.
-      if (phase !== 'authenticated') {
+      if (isGuestNow(phase)) {
         inflight.current = true;
-        void addAsGuest(v, phase === 'guest');
+        void addAsGuest(v);
         return;
       }
       inflight.current = true;

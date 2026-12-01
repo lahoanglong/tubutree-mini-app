@@ -365,15 +365,27 @@ describe('PdpBundles (web): Combo ưu đãi', () => {
     expect(readGuestCart()).toHaveLength(2);
   });
 
-  it.each(['loading', 'unavailable'])('w81-01: pha %s (chưa rõ phiên): không gọi giỏ máy chủ (không 401), không ghi giỏ khách, sang đăng nhập', async (phase) => {
+  it.each(['loading', 'unavailable'])('w81-01: pha %s, máy không có cờ phiên (không có phiên để khôi phục): đi lối khách, không gọi giỏ máy chủ (không 401)', async (phase) => {
     mocks.phase = phase;
     mocks.get.mockResolvedValue({ webGuestCartEnabled: true });
     const c = await mount({ combos: ONE_COMBO, addons: [] });
     click(buttonText(c, /Thêm cả combo/)!);
     await flush();
     expect(mocks.addAll).not.toHaveBeenCalled();
+    expect(readGuestCart()).toHaveLength(2);
+    expect(mocks.push).not.toHaveBeenCalled();
+  });
+
+  it.each(['loading', 'unavailable'])('w81-01: pha %s, máy còn cờ phiên (phiên đang khôi phục): gọi giỏ máy chủ như đã đăng nhập, không sang đăng nhập, không ghi giỏ khách', async (phase) => {
+    mocks.phase = phase;
+    localStorage.setItem('tubu_web_session', '1');
+    mocks.get.mockResolvedValue({ webGuestCartEnabled: true });
+    const c = await mount({ combos: ONE_COMBO, addons: [] });
+    click(buttonText(c, /Thêm cả combo/)!);
+    await flush();
+    expect(mocks.addAll).toHaveBeenCalledTimes(1);
     expect(readGuestCart()).toHaveLength(0);
-    expect(mocks.push).toHaveBeenCalledWith(expect.stringContaining('/dang-nhap'));
+    expect(mocks.push).not.toHaveBeenCalled();
   });
 
   it('lỗi nghiệp vụ 4xx đọc thẳng lời máy chủ; lỗi khác dùng câu cố định (giỏ không đổi)', async () => {

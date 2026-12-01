@@ -19,6 +19,7 @@ import { actionErrorText } from '@/lib/error-text';
 import { guestCartFlagNow } from '@/lib/guest-cart/flag';
 import { addGuestLine, GUEST_CART_MAX_LINES } from '@/lib/guest-cart/store';
 import { useGuestCartLines } from '@/lib/guest-cart/use-guest-cart';
+import { isGuestNow } from '@/lib/guest-now';
 import { loginHref, rememberPendingAdd } from '@/lib/return-to';
 import { serverRejectedState } from '@/lib/server-rejected-state';
 import { settleWithin } from '@/lib/settle-within';
@@ -77,10 +78,7 @@ export function useQuickAdd(
   const flash = useActiveFlashSales();
   const phase = useAuthPhase();
   const guestLines = useGuestCartLines();
-  // Chưa rõ phiên (đang khôi phục, mất kết nối lúc khôi phục) cũng không gọi giỏ máy chủ: chưa có phiên thì máy chủ trả 401. Nơi bán cho khách đi lối
-  // đăng nhập cũ, không ghi giỏ trình duyệt (người này có thể đã đăng nhập) và không chờ cấu hình.
-  const guest = phase !== 'authenticated' ? opts.guest : undefined;
-  const guestCartAllowed = phase === 'guest';
+  const guestLogin = opts.guest;
   // Giỏ cho bảng chọn: thêm giỏ cộng dồn và máy chủ giá Giờ vàng trên cả dòng, nên nút phải biết số đã có (cùng khoá với giỏ ở thanh đầu và trang sản phẩm, thêm xong `setQueryData` cập nhật).
   const cartQ = useQuery({ queryKey: useCartKey(), queryFn: () => getCart(coreHttp, cartStorefrontSlug()), enabled: phase === 'authenticated' });
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -112,7 +110,7 @@ export function useQuickAdd(
       return;
     }
     if (res.reason === 'storage') {
-      guest?.login(product, variations);
+      guestLogin?.login(product, variations);
       return;
     }
     show({ ok: false, text: res.reason === 'full' ? fillCopy('guestCart.full', { n: GUEST_CART_MAX_LINES }) : fillCopy('guestCart.atMax') });
@@ -142,10 +140,11 @@ export function useQuickAdd(
   const quickAdd = async (product: ProductCard, opts?: { initialId?: string | null; origin?: Element | null }): Promise<void> => {
     // Sang đăng nhập chạy SAU `run` (đã nhả khoá, đã bắt lỗi của chính lượt thêm): lỗi điều hướng ném ra khỏi hàm này, không bị `run` nuốt thành thông báo.
     let login: (() => void) | undefined;
+    const guest = isGuestNow(phase) ? guestLogin : undefined;
     await run(async () => {
       setBusyId(product.id);
       // Cờ đọc lúc bấm (bản đã có sẵn, chưa có thì chờ ngắn) để Trang chủ không gọi cấu hình riêng cho nút này.
-      const guestOn = guest && guestCartAllowed ? await guestCartFlagNow(qc) : false;
+      const guestOn = guest ? await guestCartFlagNow(qc) : false;
       if (guest && !guestOn) {
         // Cờ giỏ khách tắt hay chưa về: lối cũ. Chi tiết không tải được thì khách tự chọn ở trang sản phẩm sau đăng nhập.
         const variations = await fetchProduct(coreHttp, product.slug).then((d) => d.variations, () => [] as VariationDetail[]);
@@ -175,7 +174,7 @@ export function useQuickAdd(
   const confirmPick = async (variation: { id: string; stock?: number }, qty: number): Promise<void> => {
     await run(async () => {
       setBusyId(picker?.product.id ?? null);
-      if (picker?.guestCart && guest) addGuest(picker.product, picker.variations, variation, qty);
+      if (picker?.guestCart && isGuestNow(phase)) addGuest(picker.product, picker.variations, variation, qty);
       else await addLine(variation.id, qty);
       setPicker(null);
     }, picker?.product.slug);
