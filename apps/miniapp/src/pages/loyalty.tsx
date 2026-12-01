@@ -5,6 +5,7 @@ import { useSmartNavigate } from '../lib/smart-nav';
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { Check, Gift, Copy, Lightbulb, QrCode as QrCodeIcon } from 'lucide-react';
 import {
+  getDailyCheckInStatus,
   getLoyalty,
   getCoupons,
   getMemberCard,
@@ -68,6 +69,9 @@ export default function LoyaltyPage() {
   const loyaltyQ = useQuery({ queryKey: ['loyalty'], queryFn: getLoyalty, enabled: authed });
   const couponsQ = useQuery({ queryKey: ['coupons'], queryFn: getCoupons, enabled: authed });
   const txnQ = useInfiniteQuery({ ...pointsTxnPagesQuery(coreHttp), enabled: authed });
+  // Dòng Vườn Xanh chỉ gắn sau khi thẻ hạng về; hỏi trạng thái điểm danh ngay từ đây (cùng khoá, cùng tuỳ chọn với dòng) để hai thứ về cùng lúc,
+  // dòng giữ chỗ ít phải đổi chữ.
+  useQuery({ queryKey: ['loyalty-checkin'], queryFn: getDailyCheckInStatus, enabled: authed, staleTime: 60_000, retry: false });
   const history: PointsTxn[] = txnQ.data?.pages.flat() ?? [];
   const [showMemberCard, setShowMemberCard] = useState(false);
   // Thẻ thành viên chỉ tải khi khách mở thẻ: bớt một lần gọi mỗi lần vào trang.
@@ -257,6 +261,7 @@ export default function LoyaltyPage() {
           <OffersCheckInStrip
             authed={authed}
             onOpenGarden={() => goSmart('/game')}
+            reserve
             variant="raised"
             style={{ padding: '0 var(--space-gutter) var(--space-inset-card)' }}
           />

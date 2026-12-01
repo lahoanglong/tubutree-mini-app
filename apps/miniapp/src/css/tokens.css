@@ -21,8 +21,20 @@
   descent-override: 22.48%;
   line-gap-override: 0%;
 }
+/* Cùng ý cho tiêu đề (Fraunces 600): Georgia Bold mà ngăn xếp cũ rơi vào rộng hơn Fraunces ~15%, tiêu đề dài ở 375px xuống hai dòng rồi về một dòng
+ * khi Fraunces tải xong. Georgia thường (đậm giả ở 600) chỉ lệch ~1%; ascent/descent của Fraunces (0,978/0,255 em, không line-gap) chia cho size-adjust.
+ * Máy không có Georgia bỏ qua mặt này. design-tokens khai `--font-display` không có chỗ cho nó nên khai lại ở đây; font-inter-fallback-sync.spec.ts giữ khớp web. */
+@font-face {
+  font-family: 'Fraunces Fallback';
+  src: local('Georgia');
+  size-adjust: 98.7%;
+  ascent-override: 99.09%;
+  descent-override: 25.84%;
+  line-gap-override: 0%;
+}
 :root {
   --font-ui: 'Inter', 'Inter Fallback', system-ui, sans-serif;
+  --font-display: 'Fraunces', 'Fraunces Fallback', 'Georgia', serif;
   --safe-top: env(safe-area-inset-top, 0px);
   --safe-bottom: env(safe-area-inset-bottom, 0px);
   --shadow-card: var(--elevation-1);

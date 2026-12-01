@@ -94,5 +94,3 @@ export function cartFixableNotice(err: unknown, message: string | null): string 
 export function outOfStockLine<T extends { quantity: number; stock: number }>(items: T[]): T | undefined {
   return items.find((it) => it.quantity > it.stock);
 }
-
-export { overStockMessage } from '@tubutree/app-core/client-copy';

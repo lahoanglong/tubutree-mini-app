@@ -30,15 +30,6 @@ export const returnWindowExpired = (days: number): string =>
 export const DEALER_REJECTED_RESUBMIT = 'Hồ sơ trước bị từ chối. Kiểm tra lại thông tin rồi nộp lại.';
 export const DEALER_PRICE_LOADING = 'Đang tải bảng giá, đợi chút rồi dán đơn…';
 
-/** Câu báo dòng hết hàng/vượt tồn ở màn thanh toán. */
-export function overStockMessage(productName: string, stock: number): string {
-  if (!(stock > 0)) return `Sản phẩm "${productName}" đã hết hàng. Bỏ khỏi giỏ để đặt các món còn lại.`;
-  // Tồn trên LOW_STOCK_NOTICE (20) không bao giờ ghi số (Smart Stock).
-  return stock <= 20
-    ? `"${productName}" hiện còn ${stock} sản phẩm. Sửa số lượng trong giỏ để tiếp tục.`
-    : `Số lượng "${productName}" vượt số hàng đang có. Sửa số lượng trong giỏ để tiếp tục.`;
-}
-
 export const STOREFRONT_TEMPLATE_HINT = 'Chọn danh mục giống hàng của bạn. Tubu thêm sẵn 8 sản phẩm nổi bật, sửa sau được.';
 export const STOREFRONT_TEMPLATE_BUSY = 'Đang dựng…';
 export const STOREFRONT_PUBLIC_TITLE = 'Gian hàng';

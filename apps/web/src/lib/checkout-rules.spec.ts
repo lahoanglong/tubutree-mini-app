@@ -6,7 +6,6 @@ import {
   cartFixableNotice,
   isInvoiceValid,
   outOfStockLine,
-  overStockMessage,
   paymentMissingNote,
   paymentUnavailableReason,
   pickPaymentMethod,
@@ -118,13 +117,5 @@ describe('lỗi chỉ sửa được ở giỏ', () => {
     ];
     expect(outOfStockLine(items)?.id).toBe('b');
     expect(outOfStockLine(items.slice(0, 1))).toBeUndefined();
-  });
-});
-
-describe('overStockMessage', () => {
-  it('còn ít hơn số đặt → nói còn bao nhiêu; hết hàng → bảo bỏ khỏi giỏ', () => {
-    expect(overStockMessage('Dầu gội', 2)).toBe('"Dầu gội" hiện còn 2 sản phẩm. Sửa số lượng trong giỏ để tiếp tục.');
-    expect(overStockMessage('Dầu gội', 0)).toBe('Sản phẩm "Dầu gội" đã hết hàng. Bỏ khỏi giỏ để đặt các món còn lại.');
-    expect(overStockMessage('Dầu gội', 25)).toBe('Số lượng "Dầu gội" vượt số hàng đang có. Sửa số lượng trong giỏ để tiếp tục.');
   });
 });

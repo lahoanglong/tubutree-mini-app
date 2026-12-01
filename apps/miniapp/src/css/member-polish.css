@@ -146,3 +146,29 @@
   margin-left: 4px;
   vertical-align: -2px;
 }
+
+/* ── Chỗ giữ dài bằng chữ thật (dòng Vườn Xanh ở Điểm Xanh) ──
+ * Chữ của dòng đổi khi trạng thái về ("Vườn Xanh" → "Hôm nay bạn chưa/đã điểm danh"). Ở 320px hay chữ lớn câu dài xuống hai dòng, nên dòng giữ chỗ
+ * một dòng làm mọi khối bên dưới nhảy 22px. Hai câu dài nằm ẩn ở ::before/::after cùng ô lưới với chữ thật: ô luôn cao bằng câu dài nhất ở mọi
+ * khổ và cỡ chữ. Chữ ma không vào DOM (tìm chữ, đọc màn hình không thấy); chữ thật nằm đáy ô, sát dòng phụ. */
+.tubu-full-length {
+  display: grid;
+}
+.tubu-full-length::before,
+.tubu-full-length::after,
+.tubu-full-length > * {
+  grid-area: 1 / 1;
+}
+.tubu-full-length::before,
+.tubu-full-length::after {
+  visibility: hidden;
+}
+.tubu-full-length::before {
+  content: attr(data-ghost-a);
+}
+.tubu-full-length::after {
+  content: attr(data-ghost-b);
+}
+.tubu-full-length > * {
+  align-self: end;
+}
