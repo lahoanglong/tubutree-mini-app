@@ -7,7 +7,7 @@ import { isRealUser, REAL_USER_REQUIRED_MSG } from '../../common/real-user';
 import { isPartnerOwnedProduct, partnerGoodsError } from '../cart/partner-goods';
 import { cardPrices, representativeVariation, sortVariationsByPrice } from '../catalog/variation-order';
 import { isPublicProduct, PUBLIC_PRODUCT_WHERE } from '../catalog/public-product';
-import { RESTRICTION_FACTS_SELECT, channelProductWhere, isChannelVisible } from '../catalog/miniapp-restricted';
+import { RESTRICTION_FACTS_SELECT, channelMssFactsSelect, channelProductWhere, isChannelVisible } from '../catalog/miniapp-restricted';
 import { formatVnDate } from '../../common/vn-time';
 import { publicImage } from '../../common/public-image';
 
@@ -310,7 +310,7 @@ export class GroupBuyService {
     const group = await this.prisma.groupBuy.findUnique({
       where: { id: groupBuyId },
       include: {
-        product: { select: { name: true, thumbnail: true, ...RESTRICTION_FACTS_SELECT } },
+        product: { select: { name: true, thumbnail: true, ...RESTRICTION_FACTS_SELECT, mssEnrichment: channelMssFactsSelect() } },
         _count: { select: { members: true } },
         members: userId ? { where: { userId }, select: { id: true } } : false,
       },

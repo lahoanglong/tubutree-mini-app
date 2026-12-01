@@ -10,6 +10,11 @@ import { ProductCompareService } from '../../src/modules/catalog/product-compare
 import { SEARCH_POPULAR_FLAG, SEARCH_POPULAR_TERMS_KEY, SearchPopularService, popularSql } from '../../src/modules/catalog/search-popular.service';
 import { foldVietnamese } from '../../src/modules/catalog/search-text';
 import { FlashSaleService } from '../../src/modules/flash-sale/flash-sale.service';
+import { SearchMatchService } from '../../src/modules/catalog/search-match.service';
+import { SEARCH_FUZZY_FLAG } from '../../src/modules/catalog/search-fuzzy';
+import { ClipsService } from '../../src/modules/clips/clips.service';
+import { GiftTrialService } from '../../src/modules/gift-tiers/gift-trial.service';
+import { listLiveBanners } from '../../src/modules/campaigns/campaign-public';
 import { createValidationPipe } from '../../src/common/validation-pipe';
 import { clientChannelMiddleware, runInClientChannel } from '../../src/common/client-channel';
 import { MINIAPP_HIDE_RESTRICTED_KEY, MINIAPP_RESTRICTED_SLUGS, channelProductSql } from '../../src/modules/catalog/miniapp-restricted';
@@ -19,11 +24,11 @@ type Card = { slug: string };
 type CategoryNode = { id: string; productCount: number; children?: CategoryNode[] };
 
 /**
- * W83-02: Mini App ẩn Mỹ phẩm và thực phẩm bảo vệ sức khỏe để qua duyệt Zalo, web giữ nguyên. Chạy HTTP thật với middleware kênh như
+ * W83-02: Mini App ẩn Mỹ phẩm và thực phẩm bảo vệ sức khoẻ để qua duyệt Zalo, web giữ nguyên. Chạy HTTP thật với middleware kênh như
  * bootstrap: header `X-Client-Platform: miniapp` (Mini App gửi ở mọi lời gọi) thì ẩn, web và request không header thì không đổi gì.
  * Mock Prisma không kiểm được `hasSome`, `mode: insensitive`, quan hệ MSS và SQL thô `channelProductSql` trên Postgres thật.
  */
-describe('Mini App ẩn mỹ phẩm và thực phẩm bảo vệ sức khỏe, web giữ nguyên (real Postgres + HTTP)', () => {
+describe('Mini App ẩn mỹ phẩm và thực phẩm bảo vệ sức khoẻ, web giữ nguyên (real Postgres + HTTP)', () => {
   let moduleRef: TestingModule;
   let app: INestApplication;
   let prisma: PrismaService;
@@ -33,8 +38,10 @@ describe('Mini App ẩn mỹ phẩm và thực phẩm bảo vệ sức khỏe, w
   const brand = `W83${tag}`;
   const productIds: string[] = [];
   const flashSaleIds: string[] = [];
-  const CONFIG_KEYS = [MINIAPP_HIDE_RESTRICTED_KEY, SEARCH_POPULAR_FLAG, SEARCH_POPULAR_TERMS_KEY];
-  const slug = {} as Record<'soap' | 'skin' | 'personal' | 'mss' | 'listed' | 'hector', string>;
+  const CONFIG_KEYS = [MINIAPP_HIDE_RESTRICTED_KEY, SEARCH_POPULAR_FLAG, SEARCH_POPULAR_TERMS_KEY, SEARCH_FUZZY_FLAG];
+  const campaignIds: string[] = [];
+  const clipIds: string[] = [];
+  const slug = {} as Record<'soap' | 'skin' | 'personal' | 'mss' | 'listed' | 'hector' | 'serum', string>;
   const variation: Record<string, string> = {};
 
   const MINI = { 'x-client-platform': 'miniapp' };
@@ -75,7 +82,7 @@ describe('Mini App ẩn mỹ phẩm và thực phẩm bảo vệ sức khỏe, w
     moduleRef = await Test.createTestingModule({
       imports: [PrismaModule],
       controllers: [CatalogController],
-      providers: [SystemConfigService, CatalogService, ProductCompareService, SearchPopularService],
+      providers: [SystemConfigService, CatalogService, ProductCompareService, SearchPopularService, SearchMatchService],
     }).compile();
     app = moduleRef.createNestApplication();
     sys = moduleRef.get(SystemConfigService);
@@ -101,12 +108,14 @@ describe('Mini App ẩn mỹ phẩm và thực phẩm bảo vệ sức khỏe, w
     });
     // Sản phẩm thật nằm ngoài danh mục hạn chế (dầu xả Fuselab chưa gán danh mục): ẩn theo slug đích danh.
     await product('listed', 'Dau xa', { slug: MINIAPP_RESTRICTED_SLUGS[13], categoryIds: [] });
-    // Thương hiệu thực phẩm bảo vệ sức khỏe, viết hoa khác: ẩn theo thương hiệu dù danh mục là Đồ uống. Không lọt vào `?brand=` của bộ test.
+    // Thương hiệu thực phẩm bảo vệ sức khoẻ, viết hoa khác: ẩn theo thương hiệu dù danh mục là Đồ uống. Không lọt vào `?brand=` của bộ test.
     const hector = await product('hector', 'Nuoc dong trung', { categoryIds: ['cat-coffee'] });
     await prisma.product.update({ where: { id: hector.id }, data: { brand: 'HECTOR' } });
   });
 
   afterAll(async () => {
+    await prisma.shortVideo.deleteMany({ where: { id: { in: clipIds } } });
+    await prisma.campaign.deleteMany({ where: { id: { in: campaignIds } } });
     await deleteItData(prisma, { productIds, flashSaleIds });
     await prisma.systemConfigHistory.deleteMany({ where: { key: { in: CONFIG_KEYS } } });
     await prisma.systemConfig.deleteMany({ where: { key: { in: CONFIG_KEYS } } });
@@ -199,5 +208,62 @@ describe('Mini App ẩn mỹ phẩm và thực phẩm bảo vệ sức khỏe, w
     expect((await categoryIds(MINI)).flat).toContain('cat-skincare');
     await sys.set(MINIAPP_HIDE_RESTRICTED_KEY, true, 'it');
     expect((await listSlugs(MINI)).slugs).toEqual([slug.soap]);
+  });
+  it('tìm gần đúng gõ sai: web sửa ra món hạn chế, Mini App không gợi "Có phải bạn muốn tìm" tên đó', async () => {
+    const word = `zq${tag}`;
+    await product('serum', `Serum ${word}`, { brand: `Z${brand}`, categoryIds: ['cat-skincare'] });
+    await sys.set(SEARCH_FUZZY_FLAG, true, 'it');
+    const typo = word.slice(0, -1) + (word.endsWith('x') ? 'y' : 'x');
+    type Meta = { items: Card[]; corrected: boolean; didYouMean: string | null };
+    const web = (await (await get(`/search/suggest?q=${typo}&meta=1`, WEB)).json()) as Meta;
+    const mini = (await (await get(`/search/suggest?q=${typo}&meta=1`, MINI)).json()) as Meta;
+    expect(web.corrected).toBe(true);
+    expect(web.didYouMean?.toLowerCase()).toContain(word);
+    expect(web.items.map((c) => c.slug)).toContain(slug.serum);
+    expect(mini).toEqual({ items: [], corrected: false, didYouMean: null });
+  });
+
+  it('banner trỏ danh mục hạn chế (ghi id như Mini App mở): web giữ, Mini App bỏ', async () => {
+    const now = Date.now();
+    const banner = (linkValue: string) =>
+      prisma.campaign.create({
+        data: {
+          slug: `w83-${randCode(8).toLowerCase()}`, title: `IT ${brand}`, placement: 'HOME_TOP', image: 'https://example.com/w83.jpg',
+          linkType: 'CATEGORY', linkValue, startAt: new Date(now - 60_000), endAt: new Date(now + 3_600_000),
+        },
+      });
+    const skin = await banner('cat-skincare');
+    const clean = await banner('cat-cleaning');
+    campaignIds.push(skin.id, clean.id);
+    const ours = (rows: { id: string }[]) => rows.map((b) => b.id).filter((id) => campaignIds.includes(id)).sort();
+    expect(ours(await listLiveBanners(prisma, 'HOME_TOP'))).toEqual([skin.id, clean.id].sort());
+    expect(ours(await inMini(() => listLiveBanners(prisma, 'HOME_TOP')))).toEqual([clean.id]);
+  });
+
+  it('quà dùng thử: Mini App không đưa quà thuộc nhóm hạn chế, web vẫn đưa', async () => {
+    const gift = new GiftTrialService(prisma, sys);
+    const ids = [variation.soap, variation.skin, variation.hector];
+    expect([...(await gift.stockOf(ids)).keys()].sort()).toEqual([...ids].sort());
+    expect([...(await inMini(() => gift.stockOf(ids))).keys()]).toEqual([variation.soap]);
+  });
+
+  it('video: trang đầu toàn video gắn hàng hạn chế thì Mini App đọc tiếp, không trả trang rỗng mà còn trang sau', async () => {
+    const now = Date.now();
+    const clip = (productId: string, minutesAhead: number) =>
+      prisma.shortVideo.create({
+        data: {
+          storageKey: `w83/${randCode(10)}`, mp4Url: 'https://example.com/v.mp4', posterUrl: 'https://example.com/p.jpg', durationSec: 10, width: 720,
+          height: 1280, bytes: 1000, productIds: [productId], status: 'PUBLISHED', publishedAt: new Date(now + minutesAhead * 60_000),
+        },
+      });
+    const skinA = await clip(productIds[1]!, 30);
+    const skinB = await clip(productIds[1]!, 20);
+    const soap = await clip(productIds[0]!, 10);
+    clipIds.push(skinA.id, skinB.id, soap.id);
+    const clips = new ClipsService(prisma, moduleRef.get(CatalogService), {} as never);
+    expect((await clips.listPublic({ limit: 2 })).items.map((c) => c.id)).toEqual([skinA.id, skinB.id]);
+    const mini = await inMini(() => clips.listPublic({ limit: 2 }));
+    expect(mini.items[0]?.id).toBe(soap.id);
+    expect(mini.items.map((c) => c.id)).not.toContain(skinA.id);
   });
 });

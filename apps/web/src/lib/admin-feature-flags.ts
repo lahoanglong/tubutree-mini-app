@@ -150,11 +150,11 @@ export const FEATURE_FLAGS: FeatureFlag[] = [
   },
   {
     key: 'miniapp.hide_restricted_products',
-    label: 'Ẩn mỹ phẩm và thực phẩm bảo vệ sức khỏe trên Mini App',
+    label: 'Ẩn mỹ phẩm và thực phẩm bảo vệ sức khoẻ trên Mini App',
     description: 'Mini App không hiện sản phẩm thuộc nhóm Zalo đòi hồ sơ riêng: danh mục Mỹ phẩm thiên nhiên, Chăm sóc cá nhân, các thương hiệu Hector, Pơ Lang, Visante, Anbinest, dầu gội Fuselab, nước rửa tay và đồ tắm, xịt tràm cho bé. Web vẫn bán đủ. Tắt khi Zalo đã duyệt hồ sơ các sản phẩm này.',
     fallback: true,
     onWarning: 'Mini App ẩn nhóm hàng này ở mọi nơi khách xem: Trang chủ, danh mục, tìm kiếm, combo, Giờ vàng, trang sản phẩm. Đơn và giỏ đã có không đổi. Có hiệu lực trong khoảng 1 phút.',
-    offWarning: 'Mini App hiện lại mỹ phẩm và thực phẩm bảo vệ sức khỏe. Chỉ tắt khi Zalo đã duyệt hồ sơ các sản phẩm này, nếu không bản Mini App kế tiếp có thể bị trả lại.',
+    offWarning: 'Mini App hiện lại mỹ phẩm và thực phẩm bảo vệ sức khoẻ. Chỉ tắt khi Zalo đã duyệt hồ sơ các sản phẩm này, nếu không bản Mini App kế tiếp có thể bị trả lại.',
   },
   {
     key: 'catalog.unit_price_enabled',

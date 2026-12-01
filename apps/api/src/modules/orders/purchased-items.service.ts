@@ -11,7 +11,7 @@ import { FlashSaleService, type EffectivePrice } from '../flash-sale/flash-sale.
 import { NOT_PILOT_CLEANED_SQL } from '../admin/admin-revenue';
 import { RESTOCK_ALERT_ENABLED_KEY } from '../restock-alerts/restock-alerts.service';
 import { SystemConfigService } from '../system-config/system-config.service';
-import { channelProductSql } from '../catalog/miniapp-restricted';
+import { andChannelProductSql } from '../catalog/miniapp-restricted';
 
 export interface PurchasedItem {
   variationId: string;
@@ -119,7 +119,7 @@ export class PurchasedItemsService {
         AND v."isActive" = true
         AND p."isActive" = true
         AND p."approvalStatus"::text = 'APPROVED'
-        AND ${channelProductSql('p')}
+        ${andChannelProductSql('p')}
         ${opts.variationId ? Prisma.sql`AND oi."variationId" = ${opts.variationId}` : Prisma.empty}
       GROUP BY oi."variationId"
       ${

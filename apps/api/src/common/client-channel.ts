@@ -11,7 +11,7 @@ import type { NextFunction, Request, Response } from 'express';
 export type ClientChannel = {
   /** Request đến từ Zalo Mini App. */
   miniapp: boolean;
-  /** Mini App và cờ `miniapp.hide_restricted_products` bật: ẩn Mỹ phẩm và thực phẩm bảo vệ sức khỏe. */
+  /** Mini App và cờ `miniapp.hide_restricted_products` bật: ẩn Mỹ phẩm và thực phẩm bảo vệ sức khoẻ. */
   hideRestricted: boolean;
 };
 

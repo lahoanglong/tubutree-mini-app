@@ -4,7 +4,7 @@ import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
 import { SystemConfigService } from '../system-config/system-config.service';
 import { foldVietnamese } from './search-text';
-import { channelProductSql } from './miniapp-restricted';
+import { andChannelProductSql, channelProductSql } from './miniapp-restricted';
 import { channelCacheKey, hidesRestrictedProducts } from '../../common/client-channel';
 
 export const SEARCH_POPULAR_FLAG = 'catalog.search_popular_enabled';
@@ -78,7 +78,7 @@ export function popularSql(since: Date, limit = POPULAR_MAX): Prisma.Sql {
       SELECT 1 FROM products p
       WHERE p."isActive" = true
         AND p."approvalStatus" = 'APPROVED'
-        AND ${channelProductSql('p')}
+        ${andChannelProductSql('p')}
         AND NOT EXISTS (
           SELECT 1 FROM unnest(string_to_array(g.k, ' ')) AS w(t)
           WHERE w.t <> '' AND strpos(p."nameSearch", w.t) = 0

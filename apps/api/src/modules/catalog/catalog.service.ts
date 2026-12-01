@@ -23,7 +23,14 @@ import { SearchMatchService } from './search-match.service';
 import { exactMatch, type TextMatch } from './search-fuzzy';
 import { CRON_TZ } from '../../common/cron-tz';
 import { PUBLIC_PRODUCT_WHERE, isPublicProduct } from './public-product';
-import { RESTRICTION_FACTS_SELECT, channelProductWhere, isChannelVisible, isMiniappRestrictedCategory } from './miniapp-restricted';
+import {
+  RESTRICTION_FACTS_SELECT,
+  andChannelProductSql,
+  channelMssFactsSelect,
+  channelProductWhere,
+  isChannelVisible,
+  isMiniappRestrictedCategory,
+} from './miniapp-restricted';
 import { channelCacheKey } from '../../common/client-channel';
 import { loadRefillPairTable, refillPairProductIds } from './refill/refill-pair-table';
 import { cardPriceEpoch } from './card-price-signal';
@@ -117,6 +124,7 @@ export function textMatchSql(raw: string): Prisma.Sql {
     SELECT p.id FROM products p
     WHERE p."isActive" = true
       AND p."approvalStatus" = 'APPROVED'
+      ${andChannelProductSql('p')}
       AND ((${Prisma.join(terms, ' AND ')}) OR p.tags @> ARRAY[${tag}]::text[])
     ORDER BY (p."nameSearch" LIKE ${likePrefixPattern(raw)} ESCAPE '!') DESC,
       (p."nameSearch" LIKE ${likeContainsPattern(raw)} ESCAPE '!') DESC,
@@ -836,8 +844,13 @@ export class CatalogService {
   private readonly MATCH_TTL_MS = 60_000;
   private readonly MATCH_MAX_KEYS = 50;
 
+  /** Kết quả khớp của Mini App đã bỏ nhóm hàng hạn chế (`textMatchSql`), nên đệm riêng theo kênh. */
+  private matchKey(raw: string): string {
+    return `${channelCacheKey()}:${raw.toLowerCase()}`;
+  }
+
   private recallMatch(raw: string): TextMatch | undefined {
-    const hit = this.matchCache.get(raw.toLowerCase());
+    const hit = this.matchCache.get(this.matchKey(raw));
     return hit && hit.expiresAt > Date.now() ? hit.match : undefined;
   }
 
@@ -850,7 +863,7 @@ export class CatalogService {
     const exact = await this.exactIds(raw);
     const match = this.searchMatch ? await this.searchMatch.refine(raw, exact, (q) => this.exactIds(q)) : exactMatch(exact);
     if (remember) {
-      const key = raw.toLowerCase();
+      const key = this.matchKey(raw);
       // Xoá trước khi ghi: Map giữ vị trí cũ của khoá có sẵn, nên khoá vừa làm mới sẽ bị coi là cũ nhất và bỏ đầu tiên.
       this.matchCache.delete(key);
       if (this.matchCache.size >= this.MATCH_MAX_KEYS) this.matchCache.delete(this.matchCache.keys().next().value as string);
@@ -902,7 +915,7 @@ export class CatalogService {
         // Chỉ slug + cờ công khai của nhãn (không kéo cả bản ghi Brand: có ownerUserId): để tên nhãn ở PDP dẫn sang /brand/:slug.
         brandRef: { select: { slug: true, isPublished: true } },
         // Danh mục MSS chỉ để kiểm nhóm hàng Mini App ẩn, bỏ khỏi phản hồi ngay dưới.
-        mssEnrichment: RESTRICTION_FACTS_SELECT.mssEnrichment,
+        mssEnrichment: channelMssFactsSelect(),
         // take:20 — trang chi tiết không phân trang review; sản phẩm nhiều review sẽ load hết
         // nếu không giới hạn. FE cần xem thêm thì gọi endpoint /products/:slug/reviews riêng.
         reviews: {

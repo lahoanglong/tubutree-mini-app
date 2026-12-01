@@ -6,7 +6,9 @@ import {
   MINIAPP_RESTRICTED_CATEGORY_IDS,
   MINIAPP_RESTRICTED_PRODUCT_WHERE,
   MINIAPP_RESTRICTED_SLUGS,
+  andChannelProductSql,
   channelAnd,
+  channelMssFactsSelect,
   channelProductSql,
   channelProductWhere,
   isChannelVisible,
@@ -17,7 +19,7 @@ import { PUBLIC_PRODUCT_WHERE } from './public-product';
 const MINI = { miniapp: true, hideRestricted: true };
 const inMini = <T>(fn: () => T) => runInClientChannel(MINI, fn);
 
-describe('nhóm hàng Mini App ẩn khi chờ Zalo duyệt (mỹ phẩm, thực phẩm bảo vệ sức khỏe)', () => {
+describe('nhóm hàng Mini App ẩn khi chờ Zalo duyệt (mỹ phẩm, thực phẩm bảo vệ sức khoẻ)', () => {
   it('danh sách khớp catalog PROD 01/12: 2 danh mục, 4 thương hiệu, 24 slug ngoài danh mục, không trùng', () => {
     expect([...MINIAPP_RESTRICTED_CATEGORY_IDS]).toEqual(['cat-skincare', 'cat-personal']);
     expect([...MINIAPP_RESTRICTED_BRANDS]).toEqual(['Hector', 'Pơ Lang', 'Visante', 'Anbinest']);
@@ -49,6 +51,9 @@ describe('nhóm hàng Mini App ẩn khi chờ Zalo duyệt (mỹ phẩm, thực 
     const flash: Prisma.FlashSaleItemWhereInput = { flashSale: { isActive: true } };
     expect(channelAnd(flash, (p) => ({ variation: { product: p } }))).toBe(flash);
     expect(channelProductSql('p').sql).toBe('TRUE');
+    // Câu SQL có chỉ mục một phần (tìm gần đúng) giữ nguyên từng chữ trên web; web cũng không đọc thêm quan hệ MSS.
+    expect(andChannelProductSql('p')).toBe(Prisma.empty);
+    expect(channelMssFactsSelect()).toBe(false);
     expect(isChannelVisible({ categoryIds: ['cat-skincare'] })).toBe(true);
   });
 
@@ -67,6 +72,8 @@ describe('nhóm hàng Mini App ẩn khi chờ Zalo duyệt (mỹ phẩm, thực 
     const flash = inMini(() => channelAnd<Prisma.FlashSaleItemWhereInput>({ quota: { gt: 0 } }, (p) => ({ variation: { product: p } })));
     expect(flash).toEqual({ AND: [{ quota: { gt: 0 } }, { variation: { product: { NOT: MINIAPP_RESTRICTED_PRODUCT_WHERE } } }] });
     expect(inMini(() => channelCacheKey())).toBe('mini');
+    expect(inMini(() => andChannelProductSql('p')).sql).toMatch(/^AND NOT \(/);
+    expect(inMini(() => channelMssFactsSelect())).toEqual({ select: { categoryIds: true } });
     expect(inMini(() => isChannelVisible({ categoryIds: ['cat-skincare'] }))).toBe(false);
     expect(inMini(() => isChannelVisible({ categoryIds: ['cat-cleaning'], slug: 'nuoc-giat' }))).toBe(true);
   });
