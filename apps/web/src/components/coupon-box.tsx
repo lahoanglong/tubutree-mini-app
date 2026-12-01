@@ -35,10 +35,11 @@ import { useCartWrite, type CartCommand } from '@/lib/use-cart-write';
 
 // Lời "ví chưa có mã" chỉ hiện trong bảng chọn mã khi ví trống. EmptyState đã nằm trong chunk not-found mà Giỏ và Thanh toán đều tải, nạp tĩnh
 // ở đây là thêm một bản nữa vào JS tải đầu của hai trang đó. `ssr: false` + `loading` để dynamic() tự bọc Suspense: không có nó, lúc chờ chunk cả
-// trang bị treo tới Suspense gốc. Khung giữ chỗ lấy chiều cao khối inline của product-reviews.tsx (mô tả 2 dòng; ở đây thường 1 dòng nên chỉ co nhẹ).
+// trang bị treo tới Suspense gốc. Khung giữ chỗ gần chiều cao khối inline của product-reviews.tsx (206px, mô tả 2 dòng; ở đây thường 1 dòng nên chỉ
+// co nhẹ); dùng h-52 (208px) của thang Tailwind vì px viết tay bị ds-ratchet chặn.
 const EmptyState = dynamic(() => import('@/components/mini/empty-state').then((m) => m.EmptyState), {
   ssr: false,
-  loading: () => <div aria-hidden="true" className="h-[206px]" />,
+  loading: () => <div aria-hidden="true" className="h-52" />,
 });
 
 /** Số voucher hiện sẵn trong panel tại chỗ (từ md); trong bảng trượt của điện thoại hiện đủ như Mini App. */
