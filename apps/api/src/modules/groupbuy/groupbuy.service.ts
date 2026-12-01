@@ -7,6 +7,7 @@ import { isRealUser, REAL_USER_REQUIRED_MSG } from '../../common/real-user';
 import { isPartnerOwnedProduct, partnerGoodsError } from '../cart/partner-goods';
 import { cardPrices, representativeVariation, sortVariationsByPrice } from '../catalog/variation-order';
 import { isPublicProduct, PUBLIC_PRODUCT_WHERE } from '../catalog/public-product';
+import { RESTRICTION_FACTS_SELECT, channelProductWhere, isChannelVisible } from '../catalog/miniapp-restricted';
 import { formatVnDate } from '../../common/vn-time';
 import { publicImage } from '../../common/public-image';
 
@@ -309,24 +310,25 @@ export class GroupBuyService {
     const group = await this.prisma.groupBuy.findUnique({
       where: { id: groupBuyId },
       include: {
-        product: { select: { name: true, slug: true, thumbnail: true } },
+        product: { select: { name: true, thumbnail: true, ...RESTRICTION_FACTS_SELECT } },
         _count: { select: { members: true } },
         members: userId ? { where: { userId }, select: { id: true } } : false,
       },
     });
-    if (!group) throw new NotFoundException('Không tìm thấy nhóm mua chung.');
+    if (!group || !isChannelVisible(group.product)) throw new NotFoundException('Không tìm thấy nhóm mua chung.');
     const joined = Array.isArray((group as { members?: unknown[] }).members)
       ? (group as { members: unknown[] }).members.length > 0
       : false;
     const minOrders = await this.minOrders([group as unknown as GroupRow]);
-    return this.toView(group as unknown as GroupRow, group.product, group._count.members, joined, minOrders.get(group.id) ?? { minOrder: group.unitPrice }, userId);
+    const { name, slug, thumbnail } = group.product;
+    return this.toView(group as unknown as GroupRow, { name, slug, thumbnail }, group._count.members, joined, minOrders.get(group.id) ?? { minOrder: group.unitPrice }, userId);
   }
 
   /** `userId` (khi đã đăng nhập) để đánh dấu nhóm mình đã tham gia / tự mở; khách thì joined=false. */
   async listOpen(userId?: string) {
     const groups = await this.prisma.groupBuy.findMany({
       // Nhóm trên hàng của gian hàng đối tác không tham gia được nữa (join đóng nhóm) nên không mời khách vào.
-      where: { status: 'OPEN', expiresAt: { gt: new Date() }, product: LISTED_GROUP_PRODUCT },
+      where: { status: 'OPEN', expiresAt: { gt: new Date() }, product: channelProductWhere(LISTED_GROUP_PRODUCT) },
       orderBy: { createdAt: 'desc' },
       take: 30,
       include: { product: { select: { name: true, slug: true, thumbnail: true } }, _count: { select: { members: true } } },

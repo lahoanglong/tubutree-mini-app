@@ -21,6 +21,7 @@ import { isStorefrontApproved, ownerStorefrontState, publicStorefrontWhere } fro
 import { assertCanPublish, isLostToTakeDown, PUBLISH_WHERE_NOT_TAKEN_DOWN, takenDownError } from './storefront-publish';
 import { contentChangedPatch } from './storefront-content-change';
 import { childrenByParent, expandCategoryScope } from '../catalog/category-scope';
+import { RESTRICTION_FACTS_SELECT, channelProductWhere, isChannelVisible } from '../catalog/miniapp-restricted';
 
 // Chặn CTV tạo vô hạn bộ sưu tập/sản phẩm trong 1 gian hàng (không ai cần vượt số này để
 // bán hàng bình thường) — mirror MAX_WISHLIST_ITEMS ở wishlist.service.ts.
@@ -269,13 +270,13 @@ export class StorefrontService {
     const take = Math.min(q.limit ?? 20, 50);
     const skip = ((q.page ?? 1) - 1) * take;
     const products = await this.prisma.product.findMany({
-      where: {
+      where: channelProductWhere({
         isActive: true,
         affiliateBlocked: false,
         // SELLER-15: sản phẩm đối tác chờ duyệt/bị từ chối gắn vào gian hàng thì khách không thấy — không mời CTV chọn.
         approvalStatus: 'APPROVED',
         ...(q.search ? { name: { contains: q.search, mode: 'insensitive' } } : {}),
-      },
+      }),
       orderBy: [{ isFeatured: 'desc' }, { reviewCount: 'desc' }],
       take,
       skip,
@@ -311,9 +312,10 @@ export class StorefrontService {
               include: {
                 product: {
                   select: {
-                    id: true, name: true, slug: true, thumbnail: true, brand: true,
+                    id: true, name: true, thumbnail: true,
                     basePrice: true, salePrice: true, ratingAvg: true, reviewCount: true, isActive: true,
                     affiliateBlocked: true, soldExternal: true, soldApp: true, approvalStatus: true, storefrontId: true, createdAt: true,
+                    ...RESTRICTION_FACTS_SELECT,
                     // Chỉ để tính inStock (audit A4-06: lưới gian hàng chưa từng biết SP hết hàng
                     // hay chưa, ProductTile giờ cần cờ này để hiện overlay "tạm hết hàng").
                     variations: { where: { isActive: true }, select: { id: true, sku: true, retailPrice: true, salePrice: true, stock: true } },
@@ -368,6 +370,7 @@ export class StorefrontService {
             i.product.isActive &&
             !i.product.affiliateBlocked &&
             (!i.product.approvalStatus || i.product.approvalStatus === 'APPROVED') &&
+            isChannelVisible(i.product) &&
             // Hàng của gian hàng đối tác không được giảm combo (combo.service.ts) nên không hiện như một phần của combo.
             !(c.kind === 'COMBO' && isPartnerOwnedProduct(i.product)),
         );
@@ -547,7 +550,7 @@ export class StorefrontService {
     const scope = expandCategoryScope(childrenByParent(await this.prisma.category.findMany({ select: { id: true, parentId: true } })), categoryId);
     const products = await this.prisma.product.findMany({
       // Như picker (SELLER-15, D3-16): món đối tác chờ duyệt/bị từ chối vào gian hàng thì khách không thấy.
-      where: { categoryIds: { hasSome: scope }, isActive: true, affiliateBlocked: false, approvalStatus: 'APPROVED' },
+      where: channelProductWhere({ categoryIds: { hasSome: scope }, isActive: true, affiliateBlocked: false, approvalStatus: 'APPROVED' }),
       orderBy: [{ isFeatured: 'desc' }, { reviewCount: 'desc' }],
       take: 8,
       select: { id: true },

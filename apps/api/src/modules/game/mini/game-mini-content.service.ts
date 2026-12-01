@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { MINI_MIN_ACTIVE_ITEMS, isMiniArcadeGameId, type MiniGameId, type MiniProductCard } from '@tubutree/shared-types';
 import { PrismaService } from '../../../prisma/prisma.service';
 import { PUBLIC_PRODUCT_WHERE } from '../../catalog/public-product';
+import { channelProductWhere } from '../../catalog/miniapp-restricted';
 import { publicProductThumb } from '../../../common/public-image';
 import { MINI_GAMES, type MiniContentRow } from './games';
 import { kitchenSwapReady } from './games/kitchen-swap';
@@ -56,7 +57,7 @@ export class GameMiniContentService {
     const unique = [...new Set(slugs)];
     if (unique.length === 0) return new Map();
     const rows = await this.prisma.product.findMany({
-      where: { ...PUBLIC_PRODUCT_WHERE, slug: { in: unique } },
+      where: channelProductWhere({ ...PUBLIC_PRODUCT_WHERE, slug: { in: unique } }),
       select: {
         id: true,
         slug: true,

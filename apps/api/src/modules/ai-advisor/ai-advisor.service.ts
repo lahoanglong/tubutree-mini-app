@@ -10,6 +10,7 @@ import { productQueryTokens, rankProducts } from './product-match';
 import { cardInStock } from '../catalog/card-select';
 import { cardPrices } from '../catalog/variation-order';
 import { PUBLIC_PRODUCT_WHERE } from '../catalog/public-product';
+import { channelProductWhere } from '../catalog/miniapp-restricted';
 import { publicImage } from '../../common/public-image';
 
 export interface ProductSuggestion {
@@ -183,7 +184,7 @@ export class AiAdvisorService {
     const tokens = productQueryTokens(query);
     if (tokens.length === 0) return [];
     const candidates = await this.prisma.product.findMany({
-      where: { ...PUBLIC_PRODUCT_WHERE, OR: tokens.map((t) => ({ nameSearch: { contains: t } })) },
+      where: channelProductWhere({ ...PUBLIC_PRODUCT_WHERE, OR: tokens.map((t) => ({ nameSearch: { contains: t } })) }),
       take: SUGGEST_CANDIDATES,
       orderBy: [{ isFeatured: 'desc' }, { ratingAvg: 'desc' }],
       select: { id: true, name: true, slug: true, brand: true, shortDesc: true, thumbnail: true, basePrice: true, salePrice: true, description: true, ingredients: true,

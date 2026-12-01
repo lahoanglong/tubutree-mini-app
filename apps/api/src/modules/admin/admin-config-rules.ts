@@ -259,6 +259,8 @@ const RULES: Record<string, (key: string, v: unknown) => void> = {
   // Máy chủ đọc đúng boolean true (guest-checkout.config.ts); chuỗi "true" sẽ lặng lẽ thành tắt nên chặn ngay lúc lưu.
   'web.guest_checkout_enabled': assertBoolean,
   'catalog.pdp_compare_enabled': assertBoolean,
+  // Chưa có dòng seed: API mặc định bật (ẩn) khi khoá chưa có; công tắc ở tab Cấu hình tạo dòng ở lần lưu đầu.
+  'miniapp.hide_restricted_products': assertBoolean,
   'perf.rum_enabled': assertBoolean,
   'perf.rum_sample_pct': (k, v) => assertIntInRange(k, v, 0, 100, '%'),
   'orders.timeline_v2_enabled': assertBoolean,

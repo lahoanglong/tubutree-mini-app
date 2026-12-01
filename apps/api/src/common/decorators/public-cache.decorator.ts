@@ -1,6 +1,7 @@
 import { applyDecorators, CallHandler, ExecutionContext, Injectable, NestInterceptor, SetMetadata, UseInterceptors } from '@nestjs/common';
 import type { Response } from 'express';
 import { Observable, tap } from 'rxjs';
+import { CLIENT_PLATFORM_HEADER } from '../client-channel';
 
 /**
  * Cache-Control cho endpoint công khai KHÔNG phụ thuộc người gọi (không đọc JWT, không giá sỉ/PII).
@@ -34,7 +35,11 @@ export class PublicCacheInterceptor implements NestInterceptor {
     const res = context.switchToHttp().getResponse<Response>();
     return next.handle().pipe(
       tap(() => {
-        if (res.statusCode >= 200 && res.statusCode < 300) res.setHeader('Cache-Control', PUBLIC_CACHE[policy]);
+        if (res.statusCode >= 200 && res.statusCode < 300) {
+          res.setHeader('Cache-Control', PUBLIC_CACHE[policy]);
+          // Mini App nhận danh sách đã ẩn nhóm hàng hạn chế (common/client-channel.ts): cache chung phải tách theo kênh.
+          res.vary?.(CLIENT_PLATFORM_HEADER);
+        }
       }),
     );
   }

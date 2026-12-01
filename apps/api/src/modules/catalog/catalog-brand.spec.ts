@@ -42,7 +42,7 @@ describe('CatalogService.brands — nhãn suy từ tên khi cột brand còn "Tu
     expect(findMany).toHaveBeenCalledTimes(1);
     expect(findMany).toHaveBeenCalledWith({
       where: expect.objectContaining({ isActive: true, approvalStatus: 'APPROVED', brand: { in: ['', 'Tubu Tree'] } }),
-      select: { id: true, name: true, slug: true, brand: true },
+      select: { id: true, name: true, slug: true, brand: true, categoryIds: true, mssEnrichment: { select: { categoryIds: true } } },
       orderBy: { id: 'asc' },
     });
   });
