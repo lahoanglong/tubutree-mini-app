@@ -198,6 +198,47 @@ describe('maskVnPhonesInText: ngày, bảng tiền và số dính tên người 
   );
 });
 
+describe('maskVnPhonesInText: số 0 trước "|" chỉ là ô bảng tiền khi phần sau không phải một SĐT di động', () => {
+  it.each<[string, string]>([
+    ['0|912|345|679', '*|***|***|679'],
+    ['SĐT: 0| 912.345.678', 'SĐT: *| ***.***.678'],
+    ['sđt 0 | 912 345 678', 'sđt * | *** *** 678'],
+    ['CK 0 | 0912345678', 'CK 0 | *******678'],
+  ])('che %j', (raw, out) => {
+    expect(maskVnPhonesInText(raw)).toBe(out);
+  });
+
+  it.each(['CK 0 | 125.000 | 30.000', 'SL 0 | 12.500.000đ', 'CK 0 | 125.000 | 300.000 | 30.000'])('giữ nguyên %j', (raw) => {
+    expect(maskVnPhonesInText(raw)).toBe(raw);
+  });
+});
+
+describe('maskVnPhonesInText: cách gọi, người thân viết dính số', () => {
+  it.each<[string, string]>([
+    ['chồng0912345679', 'chồng*******679'],
+    ['anh0912345679', 'anh*******679'],
+    ['chị0912345679', 'chị*******679'],
+    ['gọi vợ0912.345.679', 'gọi vợ****.***.679'],
+    ['a0912345679', 'a*******679'],
+  ])('che %j', (raw, out) => {
+    expect(maskVnPhonesInText(raw)).toBe(out);
+  });
+});
+
+describe('maskVnPhonesInText strict (gửi ra hệ thống ngoài): chỉ giữ số dính chữ viết hoa toàn bộ từ 2 chữ cái', () => {
+  it.each<[string, string]>([
+    ['lan0912345678', 'lan*******678'],
+    ['1Lan0912345678', '1Lan*******678'],
+    ['abcsdt0912345678', 'abcsdt*******678'],
+  ])('che %j', (raw, out) => {
+    expect(maskVnPhonesInText(raw, { strict: true })).toBe(out);
+  });
+
+  it.each(['GHN0912345678', 'SPXVN84912345678', 'SO0912345678', 'DT 01/12/2026 125.000', 'CK 0 | 125.000 | 30.000'])('giữ nguyên %j', (raw) => {
+    expect(maskVnPhonesInText(raw, { strict: true })).toBe(raw);
+  });
+});
+
 describe('maskPhoneLikeRuns: ngày đủ năm không bị coi là số tài khoản (w81-06)', () => {
   it.each(['DT 01/12/2026', 'DT 01/12/2026 125.000', 'ngày 2026-12-01', 'Hạn 05.01.2027'])('giữ nguyên %j', (raw) => {
     expect(maskPhoneLikeRuns(raw)).toBe(raw);

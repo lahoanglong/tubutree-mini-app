@@ -66,6 +66,26 @@ describe('pancakeStaffNoteSegment — che tên, SĐT, địa chỉ của khách 
     expect(pancakeStaffNoteSegment('anh shipper gọi Anh trước', anh)).toBe('Ghi chú kho: anh shipper gọi A*** trước');
   });
 
+  it('tên gọi đứng riêng chỉ che sau cách gọi (chị, anh, khách, gọi, cho...): địa danh và chữ thường ngày trùng tên giữ nguyên', () => {
+    const ha = { names: ['Nguyễn Thu Hà'], phones: [], addresses: [] };
+    expect(pancakeStaffNoteSegment('giao Hà Nội, Hà Đông giao chiều; chị Hà nhận', ha)).toBe('Ghi chú kho: giao Hà Nội, Hà Đông giao chiều; chị H*** nhận');
+    const mai = { names: ['Nguyễn Thị Mai'], phones: [], addresses: [] };
+    expect(pancakeStaffNoteSegment('Mai giao sớm, giao cho Mai', mai)).toBe('Ghi chú kho: Mai giao sớm, giao cho M***');
+    const thu = { names: ['Lê Thu'], phones: [], addresses: [] };
+    expect(pancakeStaffNoteSegment('Thu xếp giao chiều, khách Thu dặn', thu)).toBe('Ghi chú kho: Thu xếp giao chiều, khách T*** dặn');
+  });
+
+  it('SĐT người khác viết dính chữ thường hay cách gọi cũng bị che; ký tự điều khiển, ký tự ẩn giữa các số không giúp lọt', () => {
+    expect(pancakeStaffNoteSegment('gọi chồng0912345679 hoặc lan0987654321')).toBe('Ghi chú kho: gọi chồng*******679 hoặc lan*******321');
+    const ctl = pancakeStaffNoteSegment('gọi chồng 0912\u0001345\u0001679, em 0987\u200B654\u200B321');
+    expect(ctl).not.toMatch(/0912|345|0987|654/);
+    expect(ctl).toContain('679');
+  });
+
+  it('địa chỉ không có chữ cái (chỉ số nhà) thì không dùng để so: số khác trong ghi chú giữ nguyên', () => {
+    expect(pancakeStaffNoteSegment('tầng 12, gói 12 hộp', { names: [], phones: [], addresses: ['12'] })).toBe('Ghi chú kho: tầng 12, gói 12 hộp');
+  });
+
   it('chỉ che cả từ: tên nằm trong từ khác giữ nguyên', () => {
     expect(pancakeStaffNoteSegment('Tặng kèm cây Lantana', { names: ['Lan'], phones: [], addresses: [] })).toBe('Ghi chú kho: Tặng kèm cây Lantana');
   });

@@ -58,7 +58,7 @@ function mockGarden(api: MockApi, claims: Claims = NO_CLAIMS, user: object = USE
 }
 
 /**
- * Giờ trang ghim ở giữa ngày, giữa tuần (thứ Tư 02/12/2026 10:00 giờ VN), đồng hồ vẫn chạy tiếp từ đó (w81-06). Khoá ngày/tuần mà spec ghi
+ * Giờ trang ghim ở giữa ngày, giữa tuần (thứ Tư 02/12/2026 10:00 giờ VN), đồng hồ vẫn chạy tiếp từ đó. Khoá ngày/tuần mà spec ghi
  * vào máy hay đọc lại tính từ cùng mốc này, nên spec chạy qua nửa đêm hay qua ranh giới tuần (thứ Hai 00:00) không lệch ngày giữa Node và trang.
  */
 const NOW = new Date('2026-12-02T10:00:00+07:00');

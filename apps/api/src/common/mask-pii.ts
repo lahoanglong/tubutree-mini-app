@@ -87,6 +87,12 @@ const LOWER_CASE_WORD = /^[\p{Ll}\p{M}]+$/u;
 /** Cách gọi đứng trước tên viết thường (`chị lan0912…`, `a minh0912…`, `c.lan0912…`). */
 const HONORIFIC_BEFORE = /(?<![\p{L}\p{M}\p{Nd}])(?:chị|chi|anh|em|cô|co|chú|chu|bác|bac|ông|ong|bà|ba|dì|di|cậu|cau|c|a|e)[\s.]+$/iu;
 
+/** Cách gọi hay người thân viết dính ngay số (`chồng0912…`, `anh0912…`, `a0912…`): chính từ đó là nhãn của SĐT. */
+const KIN_WORD = /^(?:chị|chi|anh|em|cô|co|chú|chu|bác|bac|ông|ong|bà|dì|di|cậu|cau|mợ|thím|chồng|chong|vợ|vo|mẹ|me|bố|bo|má|con|c|a|e)$/u;
+
+/** Chữ viết hoa toàn bộ từ 2 chữ cái: đầu mã vận đơn, mã đơn (`GHN`, `SPXVN`, `SO`). */
+const CODE_PREFIX_WORD = /^\p{Lu}{2,}$/u;
+
 const TRAILING_WORD = /[\p{L}\p{M}]+$/u;
 
 /** Ký tự cách giữa các nhóm số: . , - _ / ( ) | \ · • và U+00AD (gạch mềm, NFKC không bỏ). */
@@ -94,31 +100,65 @@ const VN_PHONE_SEP = String.raw`[\s.,\-_/()|\\\u00B7\u2022\u00AD]`;
 
 /**
  * Ứng viên SĐT Việt Nam trong chữ tự do: đầu 0 / 84 / +84 / 0084 rồi 8–10 chữ số, giữa các chữ số cho tối đa 3 ký tự cách (VN_PHONE_SEP), không dính
- * chữ số trước hay sau. Số 0 đứng riêng trước dấu "|" là ô bảng tiền (`CK 0 | 125.000 | 30.000`), không phải đầu SĐT. Chữ đứng liền trước do
- * `phoneAfterLetters` xét. Không che số không đầu 0 (`901 234 567`): trùng số tiền. Mã số thuế 10 số đầu 0 bị che nhầm là chấp nhận được. Hẹp hơn
+ * chữ số trước hay sau, không bắt đầu giữa một số tiền (`125.000 | 300.000` không cho SĐT bắt đầu ở "000"). Ô "0 |" của bảng tiền do `zeroCellIsPhone`
+ * xét, chữ đứng liền trước do `phoneAfterLetters` xét. Không che số không đầu 0 (`901 234 567`): trùng số tiền. Mã số thuế 10 số đầu 0 bị che nhầm là chấp nhận được. Hẹp hơn
  * `maskPhoneLikeRuns` có chủ ý: màn kế toán phải còn đọc được mã giao dịch ngân hàng (FT26270…), số tiền và mã đơn để đối soát.
  */
-const VN_PHONE_IN_TEXT = new RegExp(String.raw`(?<!\p{Nd})(?:\+?84|0084|0(?!\s*\|))(?:${VN_PHONE_SEP}{0,3}\p{Nd}){8,10}(?!\p{Nd})`, 'gu');
+const VN_PHONE_IN_TEXT = new RegExp(String.raw`(?<!\p{Nd}|\p{Nd}[.,])(?:\+?84|0084|0)(?:${VN_PHONE_SEP}{0,3}\p{Nd}){8,10}(?!\p{Nd})`, 'gu');
+
+/** Số 0 đứng riêng rồi dấu "|": thường là ô bảng tiền (`SL 0 | 12.500.000đ`, `CK 0 | 125.000 | 30.000`). */
+const ZERO_CELL = /^0\s*\|/u;
+const DIGITS_GO_ON = new RegExp(String.raw`^${VN_PHONE_SEP}{1,3}\p{Nd}`, 'u');
+
+/** Dãy bắt đầu bằng ô "0 |" chỉ là SĐT khi đúng 10 chữ số như SĐT di động và dãy số không còn nối tiếp phía sau (bảng tiền nhiều cột). */
+function zeroCellIsPhone(run: string, after: string): boolean {
+  return run.replace(/\D/g, '').length === 10 && !DIGITS_GO_ON.test(after);
+}
 
 /**
  * SĐT dính liền sau chữ (`before` là phần chữ đứng trước) có phải SĐT không. Che khi chữ liền trước là: nhãn SĐT (`sdt`, `Zalo`…), tên viết hoa chữ
- * đầu (`chị Lan0912…`), hoặc từ viết thường ngay sau cách gọi (`chị lan0912…`). Giữ khi là chữ viết hoa toàn bộ (`GHN0912…`, `SPXVN84…`, `SO0912…`)
- * hay chữ thường không có cách gọi (`abcsdt0912…`), và khi từ đó dính chữ số phía trước (`1Lan0912…`): không phân biệt được với mã vận đơn, mã đơn.
+ * đầu (`chị Lan0912…`), cách gọi hay người thân (`chồng0912…`), hoặc từ viết thường ngay sau cách gọi (`chị lan0912…`). Giữ khi là chữ viết hoa toàn
+ * bộ (`GHN0912…`, `SPXVN84…`, `SO0912…`) hay chữ thường khác (`abcsdt0912…`), và khi từ đó dính chữ số phía trước (`1Lan0912…`): không phân biệt được
+ * với mã vận đơn, mã đơn. `strict`: chỉ giữ chữ viết hoa toàn bộ từ 2 chữ cái.
  */
-function phoneAfterLetters(before: string): boolean {
+function phoneAfterLetters(before: string, strict: boolean): boolean {
   const word = TRAILING_WORD.exec(before)?.[0];
   if (!word) return true;
+  if (strict) return !CODE_PREFIX_WORD.test(word);
   const rest = before.slice(0, -word.length);
   if (/\p{Nd}$/u.test(rest)) return false;
   if (PHONE_LABEL_WORD.test(word) || TITLE_CASE_WORD.test(word)) return true;
-  return LOWER_CASE_WORD.test(word) && HONORIFIC_BEFORE.test(rest);
+  if (!LOWER_CASE_WORD.test(word)) return false;
+  return KIN_WORD.test(word) || HONORIFIC_BEFORE.test(rest);
 }
 
-/** Che SĐT VN trong chữ tự do, giữ 3 chữ số cuối và ký tự cách. Ngày đủ năm giữ nguyên. */
-export function maskVnPhonesInText(text: string): string {
-  return maskKeepingDates(text.normalize('NFKC'), (t) =>
-    t.replace(VN_PHONE_IN_TEXT, (run: string, offset: number) => (run.startsWith('+') || phoneAfterLetters(t.slice(0, offset)) ? keepLast3Digits(run) : run)),
-  );
+/** Đủ dài cho "cách gọi + tên + nhãn" đứng trước SĐT; xét cả chữ phía trước thì mỗi SĐT tốn công theo độ dài cả ghi chú. */
+const BEFORE_WINDOW = 64;
+
+/**
+ * Che SĐT VN trong chữ tự do, giữ 3 chữ số cuối và ký tự cách. Ngày đủ năm giữ nguyên. `strict` cho chữ gửi ra hệ thống ngoài (ghi chú Pancake): SĐT
+ * dính chữ nào cũng che, trừ chữ viết hoa toàn bộ từ 2 chữ cái (đầu mã vận đơn, mã đơn).
+ */
+export function maskVnPhonesInText(text: string, opts: { strict?: boolean } = {}): string {
+  const strict = opts.strict === true;
+  return maskKeepingDates(text.normalize('NFKC'), (t) => {
+    const re = new RegExp(VN_PHONE_IN_TEXT.source, VN_PHONE_IN_TEXT.flags);
+    let out = '';
+    let last = 0;
+    for (let m = re.exec(t); m; m = re.exec(t)) {
+      const run = m[0];
+      const end = m.index + run.length;
+      // Ô "0 |" của bảng tiền: bỏ số 0 đó, dò tiếp từ ký tự sau (SĐT có thể nằm ở ô kế: `CK 0 | 0912…`).
+      if (ZERO_CELL.test(run) && !zeroCellIsPhone(run, t.slice(end))) {
+        re.lastIndex = m.index + 1;
+        continue;
+      }
+      if (!run.startsWith('+') && !phoneAfterLetters(t.slice(Math.max(0, m.index - BEFORE_WINDOW), m.index), strict)) continue;
+      out += t.slice(last, m.index) + keepLast3Digits(run);
+      last = end;
+    }
+    return out + t.slice(last);
+  });
 }
 
 /**

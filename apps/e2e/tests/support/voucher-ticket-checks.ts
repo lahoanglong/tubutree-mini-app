@@ -8,7 +8,7 @@ const DAY = 86_400_000;
 const inDays = (n: number) => new Date(Date.now() + n * DAY).toISOString();
 
 /**
- * Mốc cuối năm (28/12/2026 10:00 giờ VN, w81-06): mã hạn từ 4 ngày trở lên rơi sang năm sau, nên chữ hạn có năm (`expiryText`) và hàng đáy
+ * Mốc cuối năm (28/12/2026 10:00 giờ VN): mã hạn từ 4 ngày trở lên rơi sang năm sau, nên chữ hạn có năm (`expiryText`) và hàng đáy
  * "Dùng đến …· Còn 3 lượt · NHANLOCXANH2026" dài nhất. Spec ghim đồng hồ trang ở mốc này (`page.clock.setFixedTime`) và dời bộ phiếu theo.
  */
 export const YEAR_END_NOW = Date.parse('2026-12-28T10:00:00+07:00');
