@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import dynamic from 'next/dynamic';
 import { ChevronRight, Ticket, X } from 'lucide-react';
 import { useIsMutating, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
@@ -17,7 +18,6 @@ import { pickerRows } from '@tubutree/app-core/commerce/voucher-picker';
 import { serverNow } from '@tubutree/app-core/server-clock';
 import { BottomSheet } from '@/components/mini/bottom-sheet';
 import { Button } from '@/components/mini/button';
-import { EmptyState } from '@/components/mini/empty-state';
 import { Skeleton } from '@/components/mini/skeleton';
 import { ErrorState } from '@/components/ui/error-state';
 import { VoucherPicker } from '@/components/mini/voucher-picker';
@@ -32,6 +32,10 @@ import { serverRejectedState } from '@/lib/server-rejected-state';
 import { useAutoDismiss } from '@/lib/use-auto-dismiss';
 import { useSheetSeq } from '@/lib/use-sheet-seq';
 import { useCartWrite, type CartCommand } from '@/lib/use-cart-write';
+
+// Lời "ví chưa có mã" chỉ hiện trong bảng chọn mã đã mở khi ví trống. EmptyState đã nằm trong chunk not-found mà Giỏ và Thanh toán đều tải,
+// nạp tĩnh ở đây là thêm một bản nữa vào JS tải đầu của hai trang đó.
+const EmptyState = dynamic(() => import('@/components/mini/empty-state').then((m) => m.EmptyState));
 
 /** Số voucher hiện sẵn trong panel tại chỗ (từ md); trong bảng trượt của điện thoại hiện đủ như Mini App. */
 const VISIBLE_COUPONS = 3;
