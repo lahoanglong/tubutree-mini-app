@@ -162,8 +162,13 @@ step vitest vitest_all
 step pw-mini bash -c "cd apps/e2e && CI=1 E2E_SCOPE=miniapp E2E_MINIAPP_PORT=${PRE_SUBMIT_MINI_PORT:-5613} npx playwright test --project='Zalo Mini App' --workers=$PW_WORKERS --retries=0 --reporter=line --output='$OUT/pw-mini-results'"
 step pw-mini-www bash -c "cd apps/e2e && CI=1 E2E_MINI_WWW_PORT=${PRE_SUBMIT_MINI_WWW_PORT:-5623} npx playwright test -c playwright.mini-www.config.ts --workers=$PW_WORKERS --retries=0 --output='$OUT/pw-mini-www-results'"
 step pw-web bash "$WEB_GATE" --workers="$PW_WORKERS" --retries=0 --reporter=line --output="$OUT/pw-web-results"
-# Số CLS chân trang gọn (footer-cls.web.spec.ts chạy trong pw-web): in từng trang, đỏ khi thiếu lượt đo hay vượt 0,1.
-step footer-cls node "$LIB" footer-cls "$OUT/pw-web.txt" "${FOOTER_CLS_ROWS:-6}"
+# Số CLS chân trang gọn (footer-cls.web.spec.ts chạy trong pw-web): in từng trang, đỏ khi thiếu lượt đo hay vượt 0,1. Chỉ đọc log khi pw-web chạy
+# ngay lần này: $OUT theo SHA nên `--only footer-cls` hay `--skip pw-web` sẽ đọc log của lần chạy trước, không đo cây hiện tại.
+if wanted pw-web; then
+  step footer-cls node "$LIB" footer-cls "$OUT/pw-web.txt" "${FOOTER_CLS_ROWS:-6}"
+else
+  record footer-cls "BỎ QUA" "(pw-web không chạy lần này, không đọc log cũ)"; NOT_RUN=$((NOT_RUN + 1))
+fi
 # Trang /don đọc cờ khách vãng lai ở máy chủ: các spec bật cờ thật trong DB tạm chỉ chạy khi một worker (support/guest-checkout-flag.ts).
 step pw-web-db bash "$WEB_GATE" tests/web-guest-checkout.web.spec.ts tests/pre-submit-order-code.web.spec.ts --project='Web Customer' --project='Web Customer Mobile' --workers=1 --retries=0 --reporter=line --output="$OUT/pw-web-db-results"
 

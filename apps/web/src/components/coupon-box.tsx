@@ -33,9 +33,13 @@ import { useAutoDismiss } from '@/lib/use-auto-dismiss';
 import { useSheetSeq } from '@/lib/use-sheet-seq';
 import { useCartWrite, type CartCommand } from '@/lib/use-cart-write';
 
-// Lời "ví chưa có mã" chỉ hiện trong bảng chọn mã đã mở khi ví trống. EmptyState đã nằm trong chunk not-found mà Giỏ và Thanh toán đều tải,
-// nạp tĩnh ở đây là thêm một bản nữa vào JS tải đầu của hai trang đó.
-const EmptyState = dynamic(() => import('@/components/mini/empty-state').then((m) => m.EmptyState));
+// Lời "ví chưa có mã" chỉ hiện trong bảng chọn mã khi ví trống. EmptyState đã nằm trong chunk not-found mà Giỏ và Thanh toán đều tải, nạp tĩnh
+// ở đây là thêm một bản nữa vào JS tải đầu của hai trang đó. `ssr: false` + `loading` để dynamic() tự bọc Suspense: không có nó, lúc chờ chunk cả
+// trang bị treo tới Suspense gốc. Khung giữ chỗ lấy chiều cao khối inline của product-reviews.tsx (mô tả 2 dòng; ở đây thường 1 dòng nên chỉ co nhẹ).
+const EmptyState = dynamic(() => import('@/components/mini/empty-state').then((m) => m.EmptyState), {
+  ssr: false,
+  loading: () => <div aria-hidden="true" className="h-[206px]" />,
+});
 
 /** Số voucher hiện sẵn trong panel tại chỗ (từ md); trong bảng trượt của điện thoại hiện đủ như Mini App. */
 const VISIBLE_COUPONS = 3;

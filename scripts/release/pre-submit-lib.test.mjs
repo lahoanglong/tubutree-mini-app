@@ -30,6 +30,13 @@ test('footer CLS: đọc số từng (đường, project), đủ dòng và dư�
   assert.equal(v.worst, 0.04);
 });
 
+test('footer CLS: dòng có mã xoá dòng của reporter line ở đầu vẫn đọc được', () => {
+  const esc = String.fromCharCode(27);
+  const v = footerClsVerdict(`${esc}[1A${esc}[2KCLS /doi-rac = 0.0156 footerHiddenWhileLoading=true project=Web Customer`, 1);
+  assert.equal(v.ok, true);
+  assert.deepEqual(v.rows.map((r) => [r.path, r.project, r.cls]), [['/doi-rac', 'Web Customer', 0.0156]]);
+});
+
 test('footer CLS: thiếu dòng (spec bị bỏ qua) thì không đạt', () => {
   assert.equal(footerClsVerdict(LOG, 6).ok, false);
   assert.equal(footerClsVerdict('', 1).ok, false);

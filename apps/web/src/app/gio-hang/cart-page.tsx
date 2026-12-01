@@ -51,6 +51,7 @@ import { PAGE_WIDE } from '@/lib/page-frame';
 import { cartStockNote, overStockTarget, qtyPickMax } from '@tubutree/app-core/commerce/stock-text';
 import { CartComboBlock } from '@/components/cart-combo-block';
 import { GiftNote, GiftTrialRow } from '@/components/checkout/gift-rows';
+import { ConfirmSheetLazy, preloadConfirmSheet } from '@/components/ui/confirm-sheet-lazy';
 import { useAutoDismiss } from '@/lib/use-auto-dismiss';
 import { useLockedMutation } from '@/components/game/use-locked-mutation';
 import { cartWritesInFlight, useCartWrite } from '@/lib/use-cart-write';
@@ -100,9 +101,6 @@ const EmptyCart = dynamic(() => import('./empty-cart'), {
 
 // Liên kết Refill cho khách mua chai lần đầu và gợi ý giao định kỳ: chunk riêng, nằm dưới các dòng giỏ nên tải muộn không xô nội dung đang xem.
 const CartNudges = dynamic(() => import('./cart-nudges').then((m) => m.CartNudges), { ssr: false });
-
-// Tấm xác nhận chỉ mở sau một lần bấm (bỏ dòng có quà hay combo, đổi chai Refill): chunk riêng để Sheet và bẫy focus không nằm trong JS tải đầu.
-const ConfirmSheet = dynamic(() => import('@/components/ui/confirm-sheet').then((m) => m.ConfirmSheet), { ssr: false });
 
 // Lưới của giỏ có dòng và của khung chờ dùng chung một chuỗi lớp, nên khung chờ không nhảy khi giỏ về (một cột tới md, từ lg cột tóm tắt 360px).
 const CART_GRID = 'grid grid-cols-1 gap-6 max-md:gap-3 md:mx-auto md:max-w-2xl lg:max-w-none lg:grid-cols-[minmax(0,1fr)_360px]';
@@ -397,6 +395,8 @@ export default function CartPage() {
   });
   // Dải mua thêm ở đầu Giỏ có đang hiện không (`onShownChange`); gọi trước các `return` theo phiên đăng nhập.
   const [aovRailShown, setAovRailShown] = useState<boolean | null>(null);
+  const hasLines = (cartQ.data?.items.length ?? 0) > 0;
+  useEffect(() => (hasLines ? preloadConfirmSheet() : undefined), [hasLines]);
 
   if (phase === 'loading') {
     return (
@@ -998,7 +998,7 @@ export default function CartPage() {
         </p>
       )}
       {cart && cart.items.length > 0 && pendingRemove && (
-        <ConfirmSheet
+        <ConfirmSheetLazy
           open={confirmOpen}
           title={pendingRemove.notice.title}
           message={pendingRemove.notice.message}
@@ -1009,7 +1009,7 @@ export default function CartPage() {
         />
       )}
       {cart && cart.items.length > 0 && refillConfirm && (
-        <ConfirmSheet
+        <ConfirmSheetLazy
           open
           title={refillConfirm.title}
           message={refillConfirm.body}

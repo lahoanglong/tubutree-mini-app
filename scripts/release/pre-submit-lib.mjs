@@ -100,12 +100,14 @@ function checkTypecheck(file, expectedRaw) {
 }
 
 const CLS_LINE = /^CLS (\/\S*) = (\d+(?:\.\d+)?) footerHiddenWhileLoading=(true|false)(?: project=(.+?))?\s*$/;
+// Reporter `line` của Playwright chèn mã xoá dòng (ESC[1A ESC[2K) trước mỗi lần test in ra stdout, kể cả khi không có terminal.
+const ANSI = new RegExp(`${String.fromCharCode(27)}\\[[0-9;]*[A-Za-z]`, 'g');
 
 /** Dòng `CLS <đường> = <số> footerHiddenWhileLoading=<bool> project=<tên>` do footer-cls.web.spec.ts in ra trong log Playwright; trùng (đường, project) thì lấy dòng sau. */
 export function footerClsVerdict(text, minRows, max = 0.1) {
   const rows = new Map();
   for (const line of text.split('\n')) {
-    const m = CLS_LINE.exec(line.trim());
+    const m = CLS_LINE.exec(line.replace(ANSI, '').trim());
     if (m) rows.set(`${m[1]}|${m[4] ?? ''}`, { path: m[1], cls: Number(m[2]), footerHidden: m[3] === 'true', project: m[4] ?? null });
   }
   const list = [...rows.values()].sort((a, b) => a.path.localeCompare(b.path) || String(a.project).localeCompare(String(b.project)));
