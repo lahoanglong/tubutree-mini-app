@@ -67,6 +67,15 @@ describe('validateAdminConfigValue', () => {
     bad('auth.zalo_link_public', null);
   });
 
+  it('cờ loyalty.goodwill_oa_enabled (w81-06): ghi được khi chưa có dòng DB, chỉ nhận boolean', () => {
+    expect(hasAdminConfigRule('loyalty.goodwill_oa_enabled')).toBe(true);
+    ok('loyalty.goodwill_oa_enabled', true);
+    ok('loyalty.goodwill_oa_enabled', false);
+    bad('loyalty.goodwill_oa_enabled', 'false');
+    bad('loyalty.goodwill_oa_enabled', 0);
+    bad('loyalty.goodwill_oa_enabled', null);
+  });
+
   it('trần POS: số nguyên dương trong biên', () => {
     ok('loyalty.pos_max_order_total', 5_000_000);
     bad('loyalty.pos_max_order_total', 0);

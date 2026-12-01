@@ -49,6 +49,13 @@ export const FEATURE_FLAGS: FeatureFlag[] = [
     offWarning: 'Ghi chú mới không lên Pancake nữa. Ghi chú đã gửi vẫn còn trên đơn Pancake tới lần cập nhật đơn sau.',
   },
   {
+    key: 'loyalty.goodwill_oa_enabled',
+    label: 'Báo khách qua Zalo OA khi tặng thiện chí',
+    description: 'Khi bạn tặng Điểm Xanh hoặc tiền Ví thiện chí, khách nhận thêm tin Zalo OA nếu đã nhắn OA trong 48 giờ qua. Tin trong app luôn gửi.',
+    fallback: true,
+    offWarning: 'Từ lần tặng sau, khách chỉ nhận tin trong app, không nhận tin Zalo OA. Lần tặng đã gửi tin không đổi.',
+  },
+  {
     key: 'loyalty.chat_order_points_enabled',
     label: 'Tích điểm cho đơn chốt qua chat hoặc điện thoại',
     description: 'Đơn nhân viên chốt trên Pancake được cộng Điểm Xanh cho khách sau khi giao thành công. Cần có SĐT khách và mã vận đơn.',

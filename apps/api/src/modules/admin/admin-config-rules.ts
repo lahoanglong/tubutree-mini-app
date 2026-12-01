@@ -22,6 +22,7 @@ import { REFILL_REMINDER_ENABLED_KEY, REFILL_REMINDER_ZNS_KEY } from '../notific
 import { REPURCHASE_DUE_CARD_ENABLED_KEY } from '../orders/repurchase-due.rules';
 import { MOBILE_MINIAPP_REDIRECT_KEY } from '../system-config/mobile-miniapp-redirect';
 import { ZALO_LINK_PUBLIC_KEY } from '../system-config/zalo-link-public';
+import { GOODWILL_OA_ENABLED_KEY } from '../loyalty/goodwill-oa-switch';
 import { SEASONAL_THEME_KEY, SEASONAL_THEMES } from '../system-config/seasonal-theme';
 import {
   REFERRAL_FIRST_ORDER_MIN_KEY,
@@ -263,6 +264,8 @@ const RULES: Record<string, (key: string, v: unknown) => void> = {
   [MOBILE_MINIAPP_REDIRECT_KEY]: assertBoolean,
   // Web đọc đúng boolean true (public-config.ts). Chưa có dòng DB (mặc định trong mã là tắt): luật ở đây cho admin bật được khi Zalo đã duyệt.
   [ZALO_LINK_PUBLIC_KEY]: assertBoolean,
+  // Công tắc tin Zalo OA báo tặng thiện chí: chưa có dòng DB (mặc định trong mã là bật); API chỉ coi đúng false là tắt nên chặn chuỗi "false" lúc lưu.
+  [GOODWILL_OA_ENABLED_KEY]: assertBoolean,
   [SEASONAL_THEME_KEY]: assertSeasonalTheme,
   [REFERRAL_FIRST_ORDER_POINTS_KEY]: (k, v) => assertIntInRange(k, v, 0, REFERRAL_FIRST_ORDER_POINTS_MAX, 'Điểm Xanh'),
   [REFERRAL_FIRST_ORDER_MIN_KEY]: (k, v) => assertIntInRange(k, v, 0, REFERRAL_FIRST_ORDER_MIN_MAX, 'đ'),

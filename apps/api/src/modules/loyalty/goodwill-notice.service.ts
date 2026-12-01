@@ -1,4 +1,4 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger, Optional } from '@nestjs/common';
 import type { GoodwillKind } from '@tubutree/shared-types';
 import { formatVndDigits, formatVndText } from '../../common/format-vnd';
 import { isZaloAccountId } from '../../common/real-user';
@@ -6,6 +6,10 @@ import { captureServerError } from '../../config/sentry';
 import { PrismaService } from '../../prisma/prisma.service';
 import { ZaloOaMessageClient } from '../integrations/zalo-oa/zalo-oa-message.client';
 import { NotificationsService } from '../notifications/notifications.service';
+import { SystemConfigService } from '../system-config/system-config.service';
+import { GOODWILL_OA_ENABLED_KEY } from './goodwill-oa-switch';
+
+export { GOODWILL_OA_ENABLED_KEY };
 
 /** Kênh của dòng notification_logs ghi kết cục tin Zalo OA (hộp tin trong app chỉ đọc INAPP, trang mẫu tin chỉ đếm INAPP/ZNS). */
 export const GOODWILL_OA_CHANNEL = 'ZALO_OA';
@@ -26,7 +30,7 @@ export type GoodwillInAppOutcome = 'SENT' | 'QUEUED' | 'LOST';
 
 /**
  * SENT: Zalo nhận tin. SKIPPED_*: không gửi, lý do ghi ở cột `error` của log (khách không đăng nhập bằng Zalo, OA chưa có token, thiếu
- * mẫu tin, khách không nhắn OA trong 48 giờ, khách không quan tâm OA hoặc Zalo không trả lời rõ). DUPLICATE: lần tặng này đã có tin OA.
+ * mẫu tin, khách không nhắn OA trong 48 giờ, khách không quan tâm OA hoặc Zalo không trả lời rõ, admin tắt GOODWILL_OA_ENABLED_KEY). DUPLICATE: lần tặng này đã có tin OA.
  * FAILED: Zalo từ chối, lỗi mạng hay lỗi DB.
  */
 export type GoodwillOaOutcome =
@@ -36,6 +40,7 @@ export type GoodwillOaOutcome =
   | 'SKIPPED_NO_TEMPLATE'
   | 'SKIPPED_OUTSIDE_WINDOW'
   | 'SKIPPED_NOT_FOLLOWER'
+  | 'SKIPPED_DISABLED'
   | 'DUPLICATE'
   | 'FAILED';
 
@@ -60,7 +65,17 @@ export class GoodwillNoticeService {
     private readonly prisma: PrismaService,
     private readonly notifications: NotificationsService,
     private readonly oa: ZaloOaMessageClient,
+    @Optional() private readonly config?: SystemConfigService,
   ) {}
+
+  private async oaEnabled(): Promise<boolean> {
+    if (!this.config) return true;
+    try {
+      return (await this.config.get<unknown>(GOODWILL_OA_ENABLED_KEY, true)) !== false;
+    } catch {
+      return true;
+    }
+  }
 
   /** Tin trong app. Chống trùng theo lần tặng: gọi lại (lần gửi lại cùng Idempotency-Key) không tạo tin thứ hai. */
   async sendInApp(g: GoodwillNoticeInput): Promise<GoodwillInAppOutcome> {
@@ -93,6 +108,7 @@ export class GoodwillNoticeService {
       await this.prisma.notificationLog.create({ data: { userId, templateCode, channel: GOODWILL_OA_CHANNEL, status: 'SKIPPED', error: reason, payload: { data, dedupeKey } } });
       return outcome;
     };
+    if (!(await this.oaEnabled())) return skip('SKIPPED_DISABLED', 'oa_disabled');
     const user = await this.prisma.user.findUnique({ where: { id: userId }, select: { zaloId: true } });
     if (!isZaloAccountId(user?.zaloId)) return skip('SKIPPED_NO_ZALO', 'no_zalo');
     if (!(await this.oa.isConfigured())) return skip('SKIPPED_NOT_CONFIGURED', 'oa_not_configured');
