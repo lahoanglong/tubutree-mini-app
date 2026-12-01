@@ -6,7 +6,10 @@ import { RequestMethod } from '@nestjs/common';
 import { METHOD_METADATA, PATH_METADATA } from '@nestjs/common/constants';
 import { plainToInstance } from 'class-transformer';
 import { validate } from 'class-validator';
-import { AdminService, GUEST_USER_WHERE, REAL_USER_WHERE } from './admin.service';
+import { AdminService, GUEST_USER_WHERE, NON_GUEST_USER_WHERE } from './admin.service';
+import * as adminServiceModule from './admin.service';
+import { isRealUser, REAL_USER_WHERE } from '../../common/real-user';
+import { evalUserWhere } from '../../common/user-where.fixtures';
 import {
   AdminController,
   ListReviewsQuery,
@@ -120,9 +123,9 @@ describe('AdminService.listUsers — tìm khách theo SĐT/tên/id', () => {
     const count = jest.fn().mockResolvedValueOnce(5);
     const queryRaw = jest.fn().mockResolvedValue([{ n: 2 }]);
     const res = await mkAdmin({ user: { findMany, count }, $queryRaw: queryRaw, $transaction: tx }).listUsers(1, 20);
-    expect(findMany.mock.calls[0]![0].where).toEqual(REAL_USER_WHERE);
+    expect(findMany.mock.calls[0]![0].where).toEqual(NON_GUEST_USER_WHERE);
     expect(count).toHaveBeenCalledTimes(1);
-    expect(count).toHaveBeenNthCalledWith(1, { where: REAL_USER_WHERE });
+    expect(count).toHaveBeenNthCalledWith(1, { where: NON_GUEST_USER_WHERE });
     expect(res).toMatchObject({ guestCount: 2, meta: { total: 5 } });
     const all = jest.fn().mockResolvedValue(0);
     await mkAdmin({ user: { findMany, count: all }, $queryRaw: queryRaw, $transaction: tx }).listUsers(1, 20, undefined, true);
@@ -148,7 +151,7 @@ describe('AdminService.listUsers — tìm khách theo SĐT/tên/id', () => {
     const findMany = jest.fn().mockResolvedValue([]);
     const svc = mkAdmin({ user: { findMany } });
     for await (const _ of svc.userCsv()) void _;
-    expect(findMany.mock.calls[0]![0].where).toEqual(REAL_USER_WHERE);
+    expect(findMany.mock.calls[0]![0].where).toEqual(NON_GUEST_USER_WHERE);
     for await (const _ of svc.userCsv(undefined, true)) void _;
     expect(findMany.mock.calls[1]![0].where).toEqual(NOT_EMAIL_ALIAS);
   });
@@ -166,7 +169,7 @@ describe('AdminService.listUsers — tìm khách theo SĐT/tên/id', () => {
         { id: '0901' },
       ],
     };
-    expect(where).toEqual({ AND: [REAL_USER_WHERE, searchWhere] });
+    expect(where).toEqual({ AND: [NON_GUEST_USER_WHERE, searchWhere] });
     expect(count).toHaveBeenCalledWith({ where });
   });
 
@@ -555,5 +558,32 @@ describe('AdminService.getTodaySummary (R-74)', () => {
     expect(queryRaw.mock.calls[0]).toContainEqual(dayStart);
     expect(queryRaw.mock.calls[0]).toContainEqual(new Date('2026-10-21T17:00:00Z'));
     expect(queryRaw.mock.calls[1]).toContainEqual(dayStart);
+  });
+});
+
+describe('NON_GUEST_USER_WHERE: tập tài khoản của admin, không phải luật user thật nhận quà (W76-01)', () => {
+  const VERIFIED = new Date('2026-11-01T00:00:00Z');
+  const rows = ['CUSTOMER', 'ADMIN'].flatMap((role) =>
+    [null, '123456789', 'guest_dev1', 'email_abc'].flatMap((zaloId) =>
+      [null, '0912345678'].flatMap((phone) => [null, VERIFIED].map((phoneVerifiedAt) => ({ role, zaloId, phone, phoneVerifiedAt }))),
+    ),
+  );
+  it.each(rows.map((r) => [JSON.stringify(r), r] as const))('%s: đúng phần bù của GUEST_USER_WHERE, không dòng nào ra NULL', (_label, row) => {
+    const inList = evalUserWhere(NON_GUEST_USER_WHERE, row);
+    expect(inList).not.toBeNull();
+    expect(inList).toBe(evalUserWhere(GUEST_USER_WHERE, row) !== true);
+  });
+  it('tài khoản Email có SĐT tự gõ chưa xác minh và nhân viên không SĐT: admin vẫn thấy, nhưng không là user thật nhận quà', () => {
+    const emailUnverified = { role: 'CUSTOMER', zaloId: 'email_abc', phone: '0912345678', phoneVerifiedAt: null };
+    const staffNoPhone = { role: 'ADMIN', zaloId: null, phone: null, phoneVerifiedAt: null };
+    for (const row of [emailUnverified, staffNoPhone]) {
+      expect(evalUserWhere(NON_GUEST_USER_WHERE, row)).toBe(true);
+      expect(evalUserWhere(REAL_USER_WHERE, row) === true).toBe(false);
+      expect(isRealUser(row)).toBe(false);
+    }
+  });
+  it('module admin không còn xuất tên REAL_USER_WHERE (chỉ một REAL_USER_WHERE, ở common/real-user.ts)', () => {
+    expect(Object.keys(adminServiceModule)).not.toContain('REAL_USER_WHERE');
+    expect(NON_GUEST_USER_WHERE).not.toEqual(REAL_USER_WHERE);
   });
 });

@@ -225,11 +225,12 @@ describe('evaluateClaimRules: SĐT liên hệ tự gõ trên Web, chưa xác min
 
 describe('evaluateClaimRules: xác nhận 4 số cuối SĐT người nhận khi SĐT lệch (W46)', () => {
   const hour = (n: number) => new Date(NOW.getTime() - n * 36e5);
-  const mismatch = (pc: ClaimFacts['phoneConfirm'], over: Partial<ClaimFacts> = {}) =>
-    base({ order: { ...base().order!, phoneMatch: 'MISMATCH' }, phoneConfirm: pc, ...over });
+  // Các ca W46 là đơn cho so đủ 4 số; ca chỉ so được 2 số ở khối W66 bên dưới.
+  const mismatch = (pc: Omit<NonNullable<ClaimFacts['phoneConfirm']>, 'verifiedDigits'> | undefined, over: Partial<ClaimFacts> = {}) =>
+    base({ order: { ...base().order!, phoneMatch: 'MISMATCH' }, phoneConfirm: pc && { verifiedDigits: 4, ...pc }, ...over });
 
   it('SĐT khớp: PENDING ngay, không hỏi 4 số (kể cả khi lượt này là khách tự gửi)', () => {
-    expect(evaluateClaimRules(base({ phoneConfirm: { last4: null, matches: false, wrongTimes: [] } }))).toEqual({ kind: 'CLAIM', state: 'PENDING', reviewReason: null, points: 2_000 });
+    expect(evaluateClaimRules(base({ phoneConfirm: { last4: null, matches: false, wrongTimes: [], verifiedDigits: 4 } }))).toEqual({ kind: 'CLAIM', state: 'PENDING', reviewReason: null, points: 2_000 });
   });
   it('SĐT lệch, chưa nhập 4 số: PHONE_CONFIRM_REQUIRED, ghi lần thử REQUIRED (tính vào khoá 24h)', () => {
     expect(evaluateClaimRules(mismatch({ last4: null, matches: false, wrongTimes: [] }))).toEqual({
@@ -414,10 +415,28 @@ describe('W66 (PO A4): nhập đúng 4 số cuối nhưng đơn chỉ so đượ
       phoneConfirmed: true,
     });
   });
-  it('3 hoặc 4 số được so (hoặc không khai verifiedDigits): vẫn PENDING như W46/W59', () => {
-    for (const verifiedDigits of [3, 4, undefined]) {
+  it('3 hoặc 4 số được so: vẫn PENDING như W46/W59', () => {
+    for (const verifiedDigits of [3, 4]) {
       expect(evaluateClaimRules(mismatch({ ...weakOk, verifiedDigits }))).toEqual({ kind: 'CLAIM', state: 'PENDING', reviewReason: null, points: 2_000, phoneConfirmed: true });
     }
+  });
+  it('W76-01: verifiedDigits bắt buộc; thiếu hay hỏng lúc chạy thì coi là bằng chứng yếu (REVIEW), không mở cửa sang PENDING', () => {
+    // @ts-expect-error verifiedDigits là khoá bắt buộc của phoneConfirm
+    const missingAtCompile: ClaimFacts['phoneConfirm'] = { last4: '8326', matches: true, wrongTimes: [] };
+    expect(missingAtCompile).toBeDefined();
+    expect([Number.NaN, Number.POSITIVE_INFINITY, undefined as unknown as number].map(isWeakPhoneConfirm)).toEqual([true, true, true]);
+    for (const broken of [undefined as unknown as number, Number.NaN]) {
+      expect(evaluateClaimRules(mismatch({ ...weakOk, verifiedDigits: broken }))).toEqual({
+        kind: 'CLAIM',
+        state: 'REVIEW',
+        reviewReason: PHONE_CONFIRM_WEAK_REVIEW_REASON,
+        points: 2_000,
+        phoneConfirmed: true,
+      });
+    }
+    const { verifiedDigits: _dropped, ...noDigits } = weakOk;
+    void _dropped;
+    expect(evaluateClaimRules(mismatch(noDigits as unknown as NonNullable<ClaimFacts['phoneConfirm']>))).toMatchObject({ state: 'REVIEW', reviewReason: PHONE_CONFIRM_WEAK_REVIEW_REASON });
   });
   it('lý do bằng chứng yếu đứng trước các lý do khác (vượt ngưỡng, nhân viên, hoàn một phần, thiếu tiền hàng)', () => {
     const over = { order: { ...base().order!, phoneMatch: 'MISMATCH' as const, goodsValue: 3_000_000 } };

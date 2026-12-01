@@ -23,7 +23,7 @@ export const PHONE_CONFIRMED_NOTE = 'Xác nhận qua 4 số cuối SĐT nhận h
 export const PHONE_CONFIRM_WEAK_DIGITS = 2;
 export const PHONE_CONFIRM_WEAK_REVIEW_REASON = 'Khách nhập đúng 4 số cuối nhưng đơn sàn chỉ hiện 2 số cuối để đối chiếu — chờ CSKH kiểm';
 /** `verifiedDigits` (số chữ số trong 4 số cuối thật sự được so với đơn, `recipientLast4VerifiedDigits`) quá ít để tin: cần người kiểm. */
-export const isWeakPhoneConfirm = (verifiedDigits: number): boolean => verifiedDigits <= PHONE_CONFIRM_WEAK_DIGITS;
+export const isWeakPhoneConfirm = (verifiedDigits: number): boolean => !Number.isFinite(verifiedDigits) || verifiedDigits <= PHONE_CONFIRM_WEAK_DIGITS;
 /** Kết quả lượt gửi mã (`external_claim_attempts.result`) của luồng xác nhận 4 số cuối. */
 export const PHONE_CONFIRM_RESULTS = {
   /** Lượt đầu, chưa nhập 4 số: tính vào khoá 24h như PHONE_MISMATCH cũ, đổi thành CONFIRMED khi khách xác nhận đúng sau đó. */
@@ -74,9 +74,10 @@ export interface ClaimFacts {
   /**
    * W46: chỉ có ở lượt khách tự gửi mã. Vắng (cron ghép lại, nhân viên gắn tay) thì SĐT lệch vẫn là PHONE_MISMATCH như W42.
    * `last4` null = khách chưa nhập; `matches` = 4 số khớp SĐT người nhận trên đơn; `wrongTimes` = các lần nhập sai cho đơn này (48 giờ gần nhất).
-   * `verifiedDigits` (W66): số chữ số trong 4 số cuối thật sự được so với đơn; ≤ 2 thì nhập đúng vẫn vào REVIEW. Vắng = coi là so đủ 4 số.
+   * `verifiedDigits` (W66): số chữ số trong 4 số cuối thật sự được so với đơn (`recipientLast4VerifiedDigits`); ≤ 2 thì nhập đúng vẫn vào REVIEW.
+   * Bắt buộc: thiếu thì tsc báo. Giá trị hỏng lúc chạy (thiếu, NaN) tính là bằng chứng yếu, không mặc định là so đủ 4 số.
    */
-  phoneConfirm?: { last4: string | null; matches: boolean; wrongTimes: readonly Date[]; verifiedDigits?: number };
+  phoneConfirm?: { last4: string | null; matches: boolean; wrongTimes: readonly Date[]; verifiedDigits: number };
 }
 
 export type ClaimDecision =
@@ -136,7 +137,7 @@ function unverifiedMatchNote(order: ClaimOrderFacts, phoneConfirmed: boolean): s
  * hoặc null khi khách đã xác nhận đúng (đi tiếp các luật sau như đơn khớp SĐT). Đơn đang khoá (đủ 3 lần sai trong 24 giờ) thì chặn trước
  * mọi thứ, kể cả lần nhập đúng.
  */
-function phoneConfirmStep(pc: NonNullable<ClaimFacts['phoneConfirm']>, now: Date): ClaimDecision | null {
+function phoneConfirmStep(pc: Omit<NonNullable<ClaimFacts['phoneConfirm']>, 'verifiedDigits'>, now: Date): ClaimDecision | null {
   const locked = { kind: 'REJECT' as const, code: 'PHONE_CONFIRM_LOCKED' as const, remainingAttempts: 0 };
   if (lockedUntil(pc.wrongTimes, now, PHONE_CONFIRM_MAX_WRONG)) return { ...locked, attemptResult: PHONE_CONFIRM_RESULTS.locked };
   if (pc.last4 === null) return { kind: 'REJECT', code: 'PHONE_CONFIRM_REQUIRED', attemptResult: PHONE_CONFIRM_RESULTS.required };
@@ -159,11 +160,13 @@ export function evaluateClaimRules(f: ClaimFacts): ClaimDecision {
   if (order.source === 'CHAT') return reject('CHAT_ORDER');
   if (order.source === 'UNKNOWN') return { kind: 'UNKNOWN_SOURCE' };
   let phoneConfirmed = false;
+  let weakPhoneConfirm = false;
   if (order.phoneMatch === 'MISMATCH' && !f.claim?.own) {
     if (!f.phoneConfirm) return reject('PHONE_MISMATCH');
     const step = phoneConfirmStep(f.phoneConfirm, f.now);
     if (step) return step;
     phoneConfirmed = true;
+    weakPhoneConfirm = isWeakPhoneConfirm(f.phoneConfirm.verifiedDigits);
   }
   const phoneOk = order.phoneMatch === 'MATCH' || phoneConfirmed;
   if (!f.phoneVerified && !phoneOk && !f.deliveredAppOrder && !f.claim?.own) return { kind: 'REJECT', code: 'NOT_ELIGIBLE_USER', record: true };
@@ -195,8 +198,7 @@ export function evaluateClaimRules(f: ClaimFacts): ClaimDecision {
   // Khách đã xác nhận 4 số cuối SĐT người nhận (W46) thì SĐT lệch không còn là lý do chờ duyệt: claim vào PENDING như đơn khớp SĐT.
   if (order.phoneMatch === 'MISMATCH' && !phoneConfirmed) reviewReason = [PHONE_MISMATCH_REVIEW_REASON, reviewReason].filter(Boolean).join('; ');
   // W66 (PO A4): khách nhập đúng 4 số nhưng đơn chỉ cho so 2 số cuối: bằng chứng yếu (1/100), người kiểm xem trước khi cộng.
-  const verifiedDigits = f.phoneConfirm?.verifiedDigits;
-  if (phoneConfirmed && verifiedDigits !== undefined && isWeakPhoneConfirm(verifiedDigits)) {
+  if (weakPhoneConfirm) {
     reviewReason = [PHONE_CONFIRM_WEAK_REVIEW_REASON, reviewReason].filter(Boolean).join('; ');
   }
   // W59 (PO 28/11): SĐT tự gõ trên Web mà khớp SĐT trên đơn (hoặc khách nhập đúng 4 số cuối) đi PENDING như SĐT Zalo; claim REVIEW "chờ CSKH"

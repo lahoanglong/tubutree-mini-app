@@ -116,10 +116,10 @@ describe('ExternalInsertQrCard', () => {
     const labels = Array.from(r.container.querySelectorAll('button'))
       .map((b) => b.textContent!.trim())
       .filter((t) => /A6|SVG|PNG/.test(t));
-    expect(labels).toEqual(['Tải PNG thẻ A6 sẵn in (300 DPI)', 'In / Lưu PDF thẻ A6 (10×15cm)', 'Tải SVG', 'Tải PNG']);
+    expect(labels).toEqual(['Tải PNG thẻ A6 sẵn in (300 DPI)', 'In / Lưu PDF thẻ A6 (105×148 mm)', 'Tải SVG', 'Tải PNG']);
     typeInto(r.container.querySelector('input'), 'có dấu');
     expect(exactButton(r.container, 'Tải PNG thẻ A6 sẵn in (300 DPI)')).toBeNull();
-    expect(exactButton(r.container, 'In / Lưu PDF thẻ A6 (10×15cm)')).toBeNull();
+    expect(exactButton(r.container, 'In / Lưu PDF thẻ A6 (105×148 mm)')).toBeNull();
   });
 
   it('Tải PNG thẻ A6: vẽ từ SVG của đúng sàn rồi tải tệp tubu-the-a6-<sàn>-<đợt>.png', async () => {
@@ -161,14 +161,14 @@ describe('ExternalInsertQrCard', () => {
     const r = mount();
     await flush();
     click(byText(r.container, 'button', 'TikTok Shop'));
-    click(exactButton(r.container, 'In / Lưu PDF thẻ A6 (10×15cm)'));
+    click(exactButton(r.container, 'In / Lưu PDF thẻ A6 (105×148 mm)'));
     await flush();
     expect(vi.mocked(printInsertQrCard)).toHaveBeenCalledTimes(1);
     const svg = vi.mocked(printInsertQrCard).mock.calls[0]![0];
     expect(svg).toBe(insertQrCardSvg(`${SITE_URL}/quet-ma?utm_source=tiktok`, 'tiktok', { unit: 'mm', earnPct: 5 }));
     expect(svg).toContain('width="105mm" height="148mm"');
     expect(r.container.querySelector('[role="alert"]')).toBeNull();
-    click(exactButton(r.container, 'In / Lưu PDF thẻ A6 (10×15cm)'));
+    click(exactButton(r.container, 'In / Lưu PDF thẻ A6 (105×148 mm)'));
     await flush();
     expect(r.container.querySelector('[role="alert"]')!.textContent).toBe('Trình duyệt không mở được trang in.');
   });
