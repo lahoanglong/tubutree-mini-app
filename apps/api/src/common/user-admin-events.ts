@@ -6,7 +6,9 @@ import type { Prisma, PrismaClient } from '@prisma/client';
  * SESSIONS_REVOKED: admin cắt mọi phiên đăng nhập mà không khoá (reason = lý do admin, to = số refresh token đã thu hồi).
  * STOREFRONT_PARTNER: admin bật/tắt cờ đối tác của gian hàng do người này làm chủ (reason = id gian hàng).
  * ZALO_LINKED: tài khoản Email tự gắn Zalo trên web (from = EMAIL, to = ZALO), hệ thống ghi, actor null.
- * ZALO_LINK_CONFLICT: lượt gắn Zalo bị từ chối vì Zalo đó đã thuộc tài khoản khác; ghi ở cả hai tài khoản, to = id tài khoản bên kia. */
+ * ZALO_LINK_CONFLICT: lượt gắn Zalo bị từ chối vì Zalo đó đã thuộc tài khoản khác; ghi ở cả hai tài khoản, to = id tài khoản bên kia.
+ * ACCOUNT_MERGED: admin gộp tài khoản Email vào tài khoản Zalo của ca ZALO_LINK_CONFLICT (W81-04); ghi ở cả hai tài khoản,
+ *   from/to = JSON số dòng theo bảng và số dư trước/sau gộp, reason nêu tài khoản bên kia và mã xem trước. */
 export type UserAdminEventKind =
   | 'ROLE'
   | 'STAFF_PERMISSIONS'
@@ -19,7 +21,8 @@ export type UserAdminEventKind =
   | 'SESSIONS_REVOKED'
   | 'CONTACT_PHONE_SET'
   | 'ZALO_LINKED'
-  | 'ZALO_LINK_CONFLICT';
+  | 'ZALO_LINK_CONFLICT'
+  | 'ACCOUNT_MERGED';
 
 type Db = Pick<PrismaClient, 'userAdminEvent'> | Prisma.TransactionClient;
 

@@ -2593,7 +2593,8 @@ export interface AdminUserEvent {
     | 'AFFILIATE_REVOKE'
     | 'SESSIONS_REVOKED'
     | 'ZALO_LINKED'
-    | 'ZALO_LINK_CONFLICT';
+    | 'ZALO_LINK_CONFLICT'
+    | 'ACCOUNT_MERGED';
   fromValue: string | null;
   toValue: string | null;
   reason: string | null;
@@ -2655,6 +2656,87 @@ export const setStaffPermissions = (id: string, permissions: StaffPermission[], 
     method: 'PUT',
     body: { permissions, reason },
   });
+
+// ── Gộp tài khoản Email vào tài khoản Zalo (ca ZALO_LINK_CONFLICT) ──
+export interface AccountMergeSide {
+  id: string;
+  fullName: string | null;
+  phone: string | null;
+  email: string | null;
+  login: 'EMAIL' | 'ZALO' | 'OTHER';
+  role: string;
+  ctvRevoked: boolean;
+  isBlocked: boolean;
+  deleted: boolean;
+  mergedIntoId: string | null;
+  createdAt: string;
+  orders: { count: number; lastAt: string | null };
+  points: { standard: number; converted: number; marketplace: number; activeLots: number; nextExpiry: string | null };
+  walletBalance: number;
+  vouchers: { usable: number; total: number };
+  addresses: number;
+  ctv: { commissions: number; commissionPending: number; affiliateLinks: number; storefront: boolean };
+}
+export interface ZaloConflictCase {
+  sourceId: string;
+  targetId: string;
+  firstAt: string;
+  lastAt: string;
+  attempts: number;
+  source: AccountMergeSide;
+  target: AccountMergeSide;
+}
+export interface AccountMergeBalances {
+  pointsBalance: number;
+  pointsConvertedBalance: number;
+  pointsMarketplaceBalance: number;
+  walletBalance: number;
+  cashbackPending: number;
+}
+export interface AccountMergeTableDiff {
+  table: string;
+  label: string;
+  /** Dòng của tài khoản Email nay thuộc tài khoản Zalo. */
+  moved: string[];
+  /** Dòng của tài khoản Email được cộng vào dòng có sẵn của Zalo rồi xoá. */
+  folded: string[];
+  /** Dòng ở lại tài khoản Email; `stayedChanged` là phần bị đổi tại chỗ (vd phiên bị thu hồi). */
+  stayed: string[];
+  stayedChanged: string[];
+  /** Dòng có sẵn của tài khoản Zalo bị sửa (cộng dồn số lượng) hoặc bị thay. */
+  targetChanged: string[];
+  targetRemoved: string[];
+  /** Dòng mới (sổ Ví MERGE_OUT/MERGE_IN). */
+  created: string[];
+  inPlan: boolean;
+}
+export interface AccountMergePreview {
+  status: 'READY' | 'BLOCKED' | 'ALREADY_MERGED';
+  sourceId: string;
+  targetId: string;
+  blockers: { code: string; message: string }[];
+  planHash: string | null;
+  tables: AccountMergeTableDiff[];
+  /** Dòng ở lại tài khoản Email; `count` null = không đếm (bảng nhật ký). */
+  kept: { table: string; label: string; count: number | null }[];
+  balances: { before: { source: AccountMergeBalances; target: AccountMergeBalances }; after: { source: AccountMergeBalances; target: AccountMergeBalances } } | null;
+  /** Trường hồ sơ của tài khoản Zalo được điền từ tài khoản Email: fullName | avatarUrl | email | dob | phone. */
+  profileFilled: string[];
+  /** Trường của tài khoản Email bị bỏ mà không sang tài khoản Zalo (Zalo đã có giá trị riêng): phone. */
+  sourceCleared: string[];
+}
+export interface AccountMergeResult {
+  status: 'MERGED' | 'ALREADY_MERGED';
+  sourceId: string;
+  targetId: string;
+  planHash: string | null;
+  moved: number;
+}
+export const listAccountMergeCases = () => apiFetch<ZaloConflictCase[]>('/admin/account-merge/cases');
+export const previewAccountMerge = (sourceId: string, targetId: string) =>
+  apiFetch<AccountMergePreview>('/admin/account-merge/preview', { method: 'POST', body: { sourceId, targetId } });
+export const mergeAccounts = (body: { sourceId: string; targetId: string; planHash: string; confirm: string }) =>
+  apiFetch<AccountMergeResult>('/admin/account-merge/merge', { method: 'POST', body });
 
 export interface AdminMission {
   id: string;

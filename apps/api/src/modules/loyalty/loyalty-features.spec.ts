@@ -1248,6 +1248,18 @@ describe('LoyaltyService — tính năng CNV Loyalty Parity', () => {
       const found = await svc.lookupMemberByStaff('staff-1', card.memberCode);
       expect(found.member.id).toBe('m1');
     });
+
+    it('mã thẻ cũ của tài khoản đã gộp (admin gộp Email vào Zalo) tra ra tài khoản đang dùng; mã cũ + SĐT mới không bị coi là hai người', async () => {
+      const { prisma } = makeFakeDb([
+        { id: 'staff-1', role: 'STAFF', referralCode: 'STAFF001' },
+        { id: 'e1', referralCode: 'EE11EE11', fullName: 'Khách Email', mergedIntoId: 't1' },
+        { id: 't1', phone: '0987654321', referralCode: 'TT22TT22', fullName: 'Khách Zalo' },
+      ]);
+      const svc = new LoyaltyService(prisma, makeConfig());
+      expect((await svc.lookupMemberByStaff('staff-1', 'TUBUEE11EE11')).member.id).toBe('t1');
+      expect((await svc.lookupMemberByStaff('staff-1', 'EE11EE11')).member.id).toBe('t1');
+      expect((await svc.lookupMemberByStaff('staff-1', '0987654321')).member.id).toBe('t1');
+    });
   });
 
   // ───────────────────────────── Staff lookup ─────────────────────────────
@@ -1297,7 +1309,8 @@ describe('LoyaltyService — tính năng CNV Loyalty Parity', () => {
       expect(JSON.stringify(where)).not.toContain('endsWith');
       expect(JSON.stringify(where)).not.toContain('"id"');
       expect(where.OR).toEqual(expect.arrayContaining([{ referralCode: { in: expect.arrayContaining(['AB12CD34']) } }]));
-      expect(findMany.mock.calls[0][0].take).toBe(2);
+      // Đọc vài dòng (không phải cả bảng): dòng đã gộp và tài khoản đang dùng của cùng một người tính là một thành viên.
+      expect(findMany.mock.calls[0][0].take).toBe(4);
     });
 
     it('SĐT dạng 84xxxxxxxxx / +84 được chuẩn hoá về 0xxxxxxxxx và so khớp chính xác (chỉ SĐT đã xác minh)', async () => {

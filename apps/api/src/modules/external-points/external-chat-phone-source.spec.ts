@@ -56,10 +56,17 @@ export function userPhoneWriters(): string[] {
 describe('nguồn của users.phone (điều kiện để tự liên kết điểm đơn chat theo SĐT)', () => {
   it('chỉ AuthService ghi SĐT xác minh Zalo, UsersService.saveContactPhone chỉ ghi khi phone=null (giữ phoneVerifiedAt=null), xoá tài khoản chỉ xoá số về null', () => {
     expect(userPhoneWriters()).toEqual([
+      'modules/admin/account-merge/account-merge.service.ts',
       'modules/auth/auth.service.ts',
       'modules/users/account-deletion.service.ts',
       'modules/users/users.service.ts',
     ]);
+    // Admin gộp tài khoản Email vào tài khoản Zalo: SĐT của nguồn sang đích (đích trống) kèm đúng mốc xác minh của nguồn, số tự
+    // gõ vẫn là chưa xác minh; nguồn luôn bị xoá số.
+    const merge = readFileSync(join(SRC, 'modules/admin/account-merge/account-merge.service.ts'), 'utf8');
+    expect(merge).toContain('data: { phone: null, phoneVerifiedAt: null }');
+    expect(merge).toContain('if (!target.phone) {');
+    expect(merge).toContain('data: { phone: source.phone, phoneVerifiedAt: source.phoneVerifiedAt }');
     const deletion = readFileSync(join(SRC, 'modules/users/account-deletion.service.ts'), 'utf8');
     expect(deletion).toContain('phone: null,');
     const auth = readFileSync(join(SRC, 'modules/auth/auth.service.ts'), 'utf8');

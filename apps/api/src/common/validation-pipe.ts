@@ -305,6 +305,7 @@ export const FIELD_LABELS_BY_DTO: Record<string, Record<string, string>> = {
   FeedQuery: { category: 'Chủ đề' },
   ProductQuery: { category: 'Danh mục' },
   ContentKitFaqDto: { q: 'Câu hỏi' },
+  MergeAccountsDto: { confirm: 'Chữ xác nhận gộp' },
 };
 
 const trailingNumber = (original: string): string => original.match(/(-?\d+(?:\.\d+)?)(?: characters| elements)?$/)?.[1] ?? '';

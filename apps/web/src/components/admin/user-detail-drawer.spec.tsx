@@ -460,6 +460,16 @@ describe('UserDetailDrawer — Cắt phiên (L1-04)', () => {
     expect(text).toContain('Nghi lộ phiên');
   });
 
+  it('lịch sử ghi dòng gộp tài khoản kèm lý do', async () => {
+    const body = await open({
+      ...DETAIL,
+      blockHistory: [{ id: 'e4', kind: 'ACCOUNT_MERGED', fromValue: '{}', toValue: '{}', reason: 'Gộp tài khoản Email này vào tài khoản Zalo z1.', actorId: 'a1', actorName: 'Admin', createdAt: '2026-12-01T03:00:00.000Z' }],
+    });
+    const text = section(body, 'Khoá và phiên đăng nhập').textContent ?? '';
+    expect(text).toContain('Admin gộp tài khoản');
+    expect(text).toContain('Gộp tài khoản Email này vào tài khoản Zalo z1.');
+  });
+
   it.each([
     ['chính mình / khách tạm / dòng đã gộp (API trả sessionsRevocable=false)', false],
   ])('m5: ẩn nút Cắt phiên với %s', async (_label, flag) => {

@@ -98,6 +98,8 @@ function EventLine({ e }: { e: AdminUserEvent }) {
                 ? 'Tài khoản Email đã gắn Zalo'
               : e.kind === 'ZALO_LINK_CONFLICT'
                 ? 'Gắn Zalo bị từ chối: Zalo thuộc tài khoản khác'
+              : e.kind === 'ACCOUNT_MERGED'
+                ? 'Admin gộp tài khoản'
               : e.kind === 'BLOCK'
                 ? 'Khoá tài khoản'
                 : 'Mở khoá';
