@@ -14,6 +14,8 @@ export interface MeProfile {
   zaloId?: string | null;
   /** Zalo đã gắn vào tài khoản Email qua web (tên, ảnh lưu lúc gắn, W80-01); null với tài khoản Zalo gốc hay chưa gắn. API cũ chưa trả thì vắng. */
   linkedZalo?: { name: string | null; avatarUrl: string | null } | null;
+  /** Tài khoản này thấy nút "Xác minh bằng Zalo": cờ auth.zalo_link_public bật, hoặc là tài khoản thử nghiệm (W81-03). API cũ chưa trả thì vắng (ẩn nút). */
+  zaloLinkOpen?: boolean;
   avatarUrl: string | null;
   dob: string | null;
   onboarded: boolean;

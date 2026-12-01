@@ -11,8 +11,8 @@ import { expectChipMetrics } from './support/variation-chip';
 test.use({ viewport: { width: 375, height: 812 } });
 
 const HOUR = 3_600_000;
-const OVER_5 = 'Giá Giờ vàng tối đa 3 sản phẩm mỗi khách. Mua 5 thì cả dòng tính giá thường.';
-const OVER_4 = 'Giá Giờ vàng tối đa 3 sản phẩm mỗi khách. Mua 4 thì cả dòng tính giá thường.';
+const OVER_5 = 'Giờ vàng tối đa 3 sản phẩm mỗi khách. Mua 5 thì cả dòng tính giá thường.';
+const OVER_4 = 'Giờ vàng tối đa 3 sản phẩm mỗi khách. Mua 4 thì cả dòng tính giá thường.';
 const IN_CART_2 = 'Giỏ đã có 2. Thêm 2 thì cả 4 sản phẩm tính giá thường.';
 const MERGE_2 = 'Mua ngay sẽ thanh toán cả 3 sản phẩm trong giỏ.';
 const SPENT = 'Bạn không còn suất Giờ vàng của sản phẩm này nên tính giá thường.';

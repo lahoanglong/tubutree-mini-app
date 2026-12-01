@@ -28,10 +28,10 @@ describe('client-copy: chữ dùng chung hai app', () => {
     expect(copy.REQUIRED_FIELD).toBe('Bạn điền giúp Tubu mục này nhé');
     expect(copy.BANK_NAME_REQUIRED).toBe('Nhập tên ngân hàng nhận tiền hoàn.');
     expect(copy.ACCOUNT_NAME_REQUIRED).toBe('Nhập tên chủ tài khoản nhận tiền hoàn.');
-    expect(copy.BANK_TX_FAILED).toBe('Giao dịch không thành công hoặc đã hoàn lại. Liên hệ Tubu để được hỗ trợ.');
+    expect(copy.BANK_TX_FAILED).toBe('Giao dịch không thành công hoặc đã hoàn lại. Bạn liên hệ Tubu nhé.');
     expect(copy.bankCopyFailed('số tài khoản')).toBe('Không thể sao chép số tài khoản. Bạn chép thủ công nhé.');
-    expect(copy.BANK_NOT_RECEIVED).toBe('Chưa thấy tiền về. Ngân hàng thường xử lý trong khoảng 1 phút, bạn kiểm tra lại sau nhé.');
-    expect(copy.BANK_CHECK_NETWORK).toBe('Không kết nối được tới Tubu Tree. Bạn kiểm tra mạng rồi bấm lại nhé.');
+    expect(copy.BANK_NOT_RECEIVED).toBe('Chưa thấy tiền về. Bạn đợi khoảng 1 phút rồi kiểm tra lại nhé.');
+    expect(copy.BANK_CHECK_NETWORK).toBe('Chưa kết nối được Tubu Tree. Bạn kiểm tra mạng rồi bấm lại nhé.');
   });
 
   it('đơn hàng và đại lý', () => {
@@ -42,12 +42,12 @@ describe('client-copy: chữ dùng chung hai app', () => {
   });
 
   it('vượt tồn ở thanh toán: còn hàng thì bảo sửa số lượng, hết hàng thì bảo bỏ khỏi giỏ', () => {
-    expect(copy.overStockMessage('Dầu gội', 2)).toBe('Sản phẩm "Dầu gội" hiện còn 2 sản phẩm. Sửa số lượng trong giỏ để tiếp tục.');
+    expect(copy.overStockMessage('Dầu gội', 2)).toBe('"Dầu gội" hiện còn 2 sản phẩm. Sửa số lượng trong giỏ để tiếp tục.');
     expect(copy.overStockMessage('Dầu gội', 0)).toBe('Sản phẩm "Dầu gội" đã hết hàng. Bỏ khỏi giỏ để đặt các món còn lại.');
   });
 
   it('gian hàng CTV, giới thiệu, hoàn tiền sàn', () => {
-    expect(copy.STOREFRONT_TEMPLATE_HINT).toBe('Chọn danh mục gần với sản phẩm bạn muốn giới thiệu. Tubu tự thêm 8 sản phẩm nổi bật, bạn chỉnh sau được.');
+    expect(copy.STOREFRONT_TEMPLATE_HINT).toBe('Chọn danh mục giống hàng của bạn. Tubu thêm sẵn 8 sản phẩm nổi bật, sửa sau được.');
     expect(copy.STOREFRONT_TEMPLATE_BUSY).toBe('Đang dựng…');
     expect(copy.ABOUT_MISSION).toBe('Tubu Tree tin rằng mỗi lựa chọn tiêu dùng nhỏ đều là một hạt mầm cho thiên nhiên. Tubu kết nối bạn với những thương hiệu Việt tử tế — minh bạch nguồn gốc, lành cho da, nhẹ với đất.');
     expect(copy.CASHBACK_REDIRECT).toBe('Đã ghi nhận hoàn tiền! Đang chuyển hướng sang sàn…');

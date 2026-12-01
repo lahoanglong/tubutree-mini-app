@@ -382,7 +382,7 @@ function PermissionPicker({
   return (
     <fieldset className="space-y-1">
       <legend className="text-xs font-semibold text-stone-700">Nhóm việc</legend>
-      <p className="text-xs text-stone-500">Không chọn nhóm nào: chỉ dùng quầy thu ngân, Đổi rác và chấm công.</p>
+      <p className="text-xs text-stone-500">Không chọn nhóm: chỉ dùng quầy thu ngân, Đổi rác, chấm công.</p>
       {PERMISSIONS.map((p) => (
         <label key={p} className="flex min-h-[44px] items-start gap-2 py-1 text-sm sm:min-h-[32px]">
           <input

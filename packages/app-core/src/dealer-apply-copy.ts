@@ -26,5 +26,5 @@ export function dealerReviewLine(hours: number | null | undefined): string {
 
 export const PARTNER_STOREFRONT_TITLE = 'Gian hàng đối tác';
 export const PARTNER_STOREFRONT_WEB_HINT =
-  'Quản lý sản phẩm, đơn, đối soát ở mục Gian hàng đối tác trên web Tubu Tree. Đăng nhập cùng Zalo.';
+  'Quản lý hàng, đơn, đối soát ở Gian hàng đối tác trên web, đăng nhập bằng Zalo.';
 export const PARTNER_STOREFRONT_WEB_CTA = 'Mở trang quản lý';

@@ -481,7 +481,7 @@ describe('/tai-khoan/diem-xanh — thẻ thành viên số', () => {
   it('posCreditEnabled=false: không hứa tích điểm tại quầy', async () => {
     state.card = { ...state.card!, posCreditEnabled: false };
     await open();
-    expect(document.querySelector('[role="dialog"]')!.textContent).toContain('chỉ tích khi mua hàng online');
+    expect(document.querySelector('[role="dialog"]')!.textContent).toContain('chỉ tích khi mua online');
   });
 
   it('chép mã thành công: báo "Đã sao chép", nút đổi thành "Đã chép"', async () => {
@@ -573,7 +573,7 @@ describe('/tai-khoan/diem-xanh — tubu-w21-02: đổi điểm trước khi hế
     expect(frame.className).toContain('p-4');
     expect(frame.querySelector('img[alt="QR"], [data-qr-placeholder]')).not.toBeNull();
     expect(dialog.querySelector('[data-testid="member-card-offline-hint"]')?.textContent).toBe(
-      'Mất mạng ở quầy? Chụp màn hình thẻ này trước: mã không đổi nên vẫn quét được.',
+      'Mất mạng ở quầy? Chụp sẵn thẻ này, mã không đổi nên vẫn quét được.',
     );
   });
 

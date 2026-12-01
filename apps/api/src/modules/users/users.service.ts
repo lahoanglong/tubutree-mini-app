@@ -12,6 +12,8 @@ import { GeoService } from '../integrations/pancake/geo.service';
 import { assertDeliverableAddress } from '../integrations/pancake/address-geo';
 import { ORDER_ZALO_CONSENT_TEXT_VERSION } from '../integrations/mss/mss-order-event-types';
 import { linkedZaloOf } from '../../common/linked-zalo';
+import { SystemConfigService } from '../system-config/system-config.service';
+import { ZALO_LINK_PUBLIC_KEY, ZALO_LINK_TESTER_IDS_KEY, zaloLinkOpenFor } from '../system-config/zalo-link-public';
 
 const VN_CONTACT_MOBILE = /^0[35789]\d{8}$/;
 const PHONE_SEPARATORS = /[\s.()\-\u2010-\u2015\u2212]/g;
@@ -79,6 +81,7 @@ export class UsersService {
     // truyền notifications. Thiếu wiring thì log cảnh báo, KHÔNG im lặng bỏ qua.
     @Optional() private readonly notifications?: NotificationsService,
     @Optional() private readonly geo?: GeoService,
+    @Optional() private readonly config?: SystemConfigService,
   ) {}
 
   async getMe(userId: string) {
@@ -86,7 +89,7 @@ export class UsersService {
       where: { id: userId },
       include: { tier: true },
     });
-    return this.serialize(user);
+    return this.present(user);
   }
 
   /** Lựa chọn "nhận tin xác nhận hành trình đơn qua Zalo" (hợp đồng tubu-mss-order-events mục 7), tách khỏi tin khuyến mãi. */
@@ -152,7 +155,7 @@ export class UsersService {
       data,
       include: { tier: true },
     });
-    return this.serialize(user);
+    return this.present(user);
   }
 
   /**
@@ -175,7 +178,7 @@ export class UsersService {
       throw new ForbiddenException(GUEST_CONTACT_PHONE_MESSAGE);
     }
     if (current.phone === normalized) {
-      return this.serialize(current);
+      return this.present(current);
     }
     if (current.phone !== null) {
       throw new ConflictException(CONTACT_PHONE_ALREADY_SET_MESSAGE);
@@ -215,7 +218,7 @@ export class UsersService {
           include: { tier: true },
         });
       });
-      return this.serialize(updated);
+      return this.present(updated);
     } catch (err) {
       if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2002') {
         throw new ConflictException(CONTACT_PHONE_TAKEN_MESSAGE);
@@ -327,7 +330,7 @@ export class UsersService {
         include: { tier: true },
       });
     });
-    return this.serialize(updated);
+    return this.present(updated);
   }
 
   /**
@@ -409,6 +412,24 @@ export class UsersService {
     if (!user) return { userId: null, alreadyRequested: false };
     const res = await this.requestAccountDeletion(user.id, reason);
     return { userId: user.id, alreadyRequested: res.alreadyRequested };
+  }
+
+  /**
+   * Mọi đường trả hồ sơ (GET, PATCH /me, SĐT liên hệ, onboarding) đi qua đây: web ghi thẳng kết quả PATCH vào cache hồ sơ, thiếu trường
+   * thì nút "Xác minh bằng Zalo" chớp tắt tới lần tải lại.
+   */
+  private async present(user: Parameters<UsersService['serialize']>[0]) {
+    return { ...this.serialize(user), zaloLinkOpen: await this.zaloLinkOpen(user.id) };
+  }
+
+  /** Nút "Xác minh bằng Zalo" (tubu-w81-03): mọi khách khi cờ công khai bật, còn không thì chỉ tài khoản thử nghiệm. Không có cấu hình thì đóng. */
+  private async zaloLinkOpen(userId: string): Promise<boolean> {
+    if (!this.config) return false;
+    const [publicFlag, testerIds] = await Promise.all([
+      this.config.get<unknown>(ZALO_LINK_PUBLIC_KEY, false),
+      this.config.get<unknown>(ZALO_LINK_TESTER_IDS_KEY, []),
+    ]);
+    return zaloLinkOpenFor(userId, publicFlag, testerIds);
   }
 
   private serialize(user: {

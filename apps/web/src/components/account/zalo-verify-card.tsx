@@ -10,7 +10,7 @@ import { needsPhoneForPlay } from '@/lib/play-account';
 import { takeZaloLinkResult, ZALO_VERIFY_ANCHOR, ZALO_VERIFY_PATH, zaloVerifyCopy, type ZaloLinkResult } from '@/lib/zalo-link';
 
 type LinkedZalo = { name: string | null; avatarUrl: string | null };
-type AccountIds = { zaloId?: string | null; phone?: string | null; phoneVerified?: boolean; linkedZalo?: LinkedZalo | null };
+type AccountIds = { zaloId?: string | null; phone?: string | null; phoneVerified?: boolean; linkedZalo?: LinkedZalo | null; zaloLinkOpen?: boolean };
 
 /** Kênh CSKH có sẵn của web (chat; tắt chat thì trang này hiện OA, hotline, email). */
 const SUPPORT_PATH = '/ho-tro/chat';
@@ -47,6 +47,8 @@ function LinkedZaloRow({ zalo }: { zalo: LinkedZalo }) {
 /**
  * Ô "Xác minh SĐT để nhận quà" ở trang hồ sơ (W75-01): chỉ tài khoản Email chưa là user thật mới thấy. Một nút "Xác minh bằng Zalo" đi vòng
  * Zalo OAuth rồi quay lại đây; kết quả (đã gắn, Zalo thuộc tài khoản khác, khách huỷ, Zalo lỗi) do trang nhận mã để lại và hiện đúng một lần.
+ * Zalo chưa duyệt đăng nhập web thì khách thường bấm vào chỉ gặp -14029, nên ô chỉ hiện khi /me trả `zaloLinkOpen` (W81-03); khách khác dùng
+ * ô SĐT liên hệ ngay dưới.
  */
 export function ZaloVerifyCard({ me }: { me: AccountIds | undefined }) {
   const { zaloLoginConfigured, startZaloLink } = useAuth();
@@ -54,7 +56,7 @@ export function ZaloVerifyCard({ me }: { me: AccountIds | undefined }) {
   const [opening, setOpening] = useState(false);
   const [openError, setOpenError] = useState<string | null>(null);
   const cardRef = useRef<HTMLElement>(null);
-  const needsVerify = needsPhoneForPlay(me) && !!me?.zaloId?.startsWith('email_');
+  const needsVerify = needsPhoneForPlay(me) && !!me?.zaloId?.startsWith('email_') && me?.zaloLinkOpen === true;
 
   useEffect(() => {
     setResult(takeZaloLinkResult());

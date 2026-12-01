@@ -184,13 +184,13 @@ describe('StaffRosterTab (Nhân sự)', () => {
       stub();
       const { container } = mount(<StaffRosterTab />);
       await flush();
-      expect(hint(container)).toContain('Không chọn nhóm nào: chỉ dùng quầy thu ngân');
+      expect(hint(container)).toContain('Không chọn nhóm: chỉ dùng quầy thu ngân');
       typeInto(container.querySelector('input[type=tel]'), '0911111111');
-      expect(hint(container)).toContain('Nhóm đang có: Kho');
-      expect(hint(container)).toContain('thay bằng nhóm bạn chọn');
+      expect(hint(container)).toContain('(nhóm: Kho)');
+      expect(hint(container)).toContain('thay bằng nhóm đã chọn');
       expect(hint(container)).not.toContain('chỉ dùng quầy thu ngân');
       typeInto(container.querySelector('input[type=tel]'), '0944444444');
-      expect(hint(container)).toContain('Không chọn nhóm nào: chỉ dùng quầy thu ngân');
+      expect(hint(container)).toContain('Không chọn nhóm: chỉ dùng quầy thu ngân');
     });
 
     it('vai trò không đổi mà nhóm đã đổi ngay: báo "Đã đổi nhóm việc của <SĐT> thành ...", không hứa "sẽ áp khi họ mở app"', async () => {
@@ -237,8 +237,8 @@ describe('StaffRosterTab (Nhân sự)', () => {
       const { container } = mount(<StaffRosterTab />);
       await flush();
       typeInto(container.querySelector('input[type=tel]'), '0933333333');
-      expect(hint(container)).toContain('Lời mời đang chờ với nhóm: Kế toán');
-      expect(hint(container)).toContain('giữ nguyên nhóm của lời mời');
+      expect(hint(container)).toContain('Lời mời đang chờ (nhóm: Kế toán)');
+      expect(hint(container)).toContain('Không chọn: giữ nguyên');
       expect(hint(container)).not.toContain('chỉ dùng quầy thu ngân');
     });
   });

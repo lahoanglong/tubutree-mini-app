@@ -182,7 +182,7 @@ describe('ShopSection combo', () => {
     const setData = vi.spyOn(qc, 'setQueryData');
     fireEvent.click(addButton());
     await waitFor(() =>
-      expect(mocks.notify).toHaveBeenCalledWith(expect.objectContaining({ type: 'error', text: 'Chưa thêm được combo, giỏ của bạn không thay đổi. Bạn thử lại nhé.' })),
+      expect(mocks.notify).toHaveBeenCalledWith(expect.objectContaining({ type: 'error', text: 'Chưa thêm được combo, giỏ vẫn như cũ. Bạn thử lại nhé.' })),
     );
     expect(invalidate).not.toHaveBeenCalled();
     expect(setData).not.toHaveBeenCalled();

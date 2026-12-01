@@ -229,7 +229,7 @@ describe('/don/[code] đổi chuyển khoản chưa trả sang COD', () => {
     expect(cta.textContent).toBe('Đổi sang trả tiền khi nhận (COD)');
     expect(cta.className).toMatch(/\bmin-h-11\b/);
     await act(async () => cta.click());
-    expect(document.body.textContent).toContain('Bạn trả 240.000đ cho shipper khi nhận hàng');
+    expect(document.body.textContent).toContain('Trả 240.000đ khi nhận hàng');
     expect(m.switchCod).not.toHaveBeenCalled();
     await act(async () => buttonByText('Đổi sang COD')!.click());
     await flush(8);

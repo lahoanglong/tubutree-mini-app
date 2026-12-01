@@ -109,8 +109,8 @@ describe('trang đích link mời và tiến độ (cờ referral.share_card_ena
 
   it('tiến độ: chỉ số đếm; CTV không thấy phần điểm; API cũ thiếu số thì không có dòng', () => {
     const r = { invitedCount: 4, firstOrderCount: 2, successCount: 1, earnedPoints: 5000 };
-    expect(inviteProgressLine(r, true)).toBe('4 bạn đã nhận mã · 2 bạn đã mua đơn đầu · 1 bạn đã đủ điều kiện, bạn nhận 5.000 Điểm Xanh');
-    expect(inviteProgressLine(r, false)).toBe('4 bạn đã nhận mã · 2 bạn đã mua đơn đầu');
+    expect(inviteProgressLine(r, true)).toBe('4 bạn nhận mã · 2 bạn mua đơn đầu · 1 bạn đủ điều kiện, bạn nhận 5.000 Điểm Xanh');
+    expect(inviteProgressLine(r, false)).toBe('4 bạn nhận mã · 2 bạn mua đơn đầu');
     expect(inviteProgressLine({ successCount: 1, earnedPoints: 5000 }, true)).toBeNull();
     expect(inviteProgressLine({ ...r, invitedCount: -1 }, true)).toBeNull();
     expect(inviteProgressLine(null, true)).toBeNull();

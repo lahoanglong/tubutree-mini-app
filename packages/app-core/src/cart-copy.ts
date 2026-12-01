@@ -18,7 +18,7 @@ export const CART_EMPTY = {
   cta: 'Khám phá ngay',
 } as const;
 
-/** "1.250 điểm từ đơn còn trong hạn hoặc đang chờ xử lý đổi/trả chưa dùng được" — phần điểm Xanh bị giữ ở ô thanh toán. */
+/** "1.250 điểm chưa dùng được: đơn còn trong hạn hoặc đang xử lý đổi/trả" — phần điểm Xanh bị giữ ở ô thanh toán. */
 export function heldPointsNote(held: number): string {
-  return `${formatVnNumber(held)} điểm từ đơn còn trong hạn hoặc đang chờ xử lý đổi/trả chưa dùng được`;
+  return `${formatVnNumber(held)} điểm chưa dùng được: đơn còn trong hạn hoặc đang xử lý đổi/trả`;
 }

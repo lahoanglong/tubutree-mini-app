@@ -324,7 +324,7 @@ describe('SubscriptionsPanel', () => {
     const cards = [...c.querySelectorAll('li')];
     expect(cards).toHaveLength(5);
     expect(cards[0]!.textContent).toContain('Ví Tubu chưa đủ tiền cho kỳ này');
-    expect(cards[0]!.textContent).toContain('bấm Sửa để đổi cách thanh toán, rồi bấm Tiếp tục.');
+    expect(cards[0]!.textContent).toContain('bấm Sửa đổi cách thanh toán, rồi bấm Tiếp tục.');
     for (const i of [1, 2]) {
       expect(cards[i]!.textContent).toContain('Đang tạm dừng');
       expect(cards[i]!.textContent).not.toContain('Bấm Sửa');

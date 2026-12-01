@@ -211,7 +211,7 @@ describe('ProductDetailPage — giờ vàng ở chỗ biên (D7 #12)', () => {
   describe('tiền nút mua theo luật máy chủ khi vượt giới hạn Giờ vàng mỗi khách', () => {
     const buyNow = () => screen.getByRole('button', { name: /^Mua ngay/ });
     const plus = () => screen.getByRole('button', { name: 'Tăng số lượng' });
-    const OVER_4 = 'Giá Giờ vàng tối đa 3 sản phẩm mỗi khách. Mua 4 thì cả dòng tính giá thường.';
+    const OVER_4 = 'Giờ vàng tối đa 3 sản phẩm mỗi khách. Mua 4 thì cả dòng tính giá thường.';
 
     it('qty = giới hạn: 3 × 80.000đ; qty 4: cả dòng giá thường 4 × 100.000đ kèm ghi chú dưới ô Số lượng', async () => {
       mocks.fetchActiveFlashSales.mockResolvedValue([flash({ perUserLimit: 3 })]);

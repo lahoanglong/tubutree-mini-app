@@ -78,7 +78,7 @@ describe('Góc Sống Xanh: câu thưởng và lời báo chờ duyệt', () => 
 
   it('không hứa điểm khi lần mua này hết thưởng, hoặc cấu hình 0', () => {
     expect(greenCornerHint({ ...gc, rewardAvailable: false })).toBe(
-      'Đánh giá có ảnh (tối đa 3) được Tubu duyệt trước khi hiện công khai. Lần mua này không cộng thêm Điểm Xanh.',
+      'Đánh giá có ảnh (tối đa 3) được Tubu duyệt rồi mới hiện. Lần mua này không cộng thêm Điểm Xanh.',
     );
     expect(greenCornerHint({ ...gc, rules: { ...rules, rewardPoints: 0 } })).not.toContain('Điểm Xanh');
     expect(greenCornerHint({ ...gc, rules: { ...rules, dailyCap: 0 } })).not.toContain('Điểm Xanh');
