@@ -205,12 +205,13 @@ describe('LlmClient — provider claude (AI tư vấn khách)', () => {
       await expect(new LlmClient(makeConfig()).complete(MSGS)).resolves.toBe('câu trả lời hơi dài');
     });
 
-    it('gateway đi trước Claude; gateway lỗi → Claude bắt tiếp', async () => {
-      fetchMock.mockResolvedValueOnce(ok({ error: 'circuit_open', message: 'x' }, 429)).mockResolvedValueOnce(reply('Claude đỡ'));
+    it('khoá gateway Antigravity còn trong .env, AI_ADVISOR_PROVIDER trống → gọi thẳng Claude, 0 lượt tới gateway', async () => {
+      fetchMock.mockResolvedValueOnce(reply('Claude trả lời'));
       const c = new LlmClient(makeConfig({ ANTIGRAVITY_GATEWAY_URL: 'http://gw', ANTIGRAVITY_GATEWAY_KEY: 'k' }));
-      await expect(c.complete(MSGS)).resolves.toBe('Claude đỡ');
-      expect((fetchMock.mock.calls[0] as [string])[0]).toBe('http://gw/v1/complete');
-      expect((fetchMock.mock.calls[1] as [string])[0]).toBe('https://api.anthropic.com/v1/messages');
+      expect(c.hasProvider('antigravity')).toBe(false);
+      await expect(c.complete(MSGS)).resolves.toBe('Claude trả lời');
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+      expect((fetchMock.mock.calls[0] as [string])[0]).toBe('https://api.anthropic.com/v1/messages');
     });
 
     it('chọn cứng AI_ADVISOR_PROVIDER=claude: chỉ Claude, lỗi thì không rơi sang Gemini dù có khoá', async () => {

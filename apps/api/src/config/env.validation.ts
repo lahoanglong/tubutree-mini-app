@@ -186,14 +186,14 @@ export const envSchema = z.object({
   GEMINI_API_KEY: z.string().default(''),
   GEMINI_BASE_URL: z.string().default(''),
   GEMINI_MODEL: z.string().default('gemini-3.5-flash'),
-  // AI tư vấn qua Antigravity gateway (cùng cách ChoDeli; xem docs/launch/deploy-rollback-runbook.md mục AI).
-  // Để trống URL hoặc KEY thì provider này không được dùng. Các số/cờ dưới đây đọc lỏng trong advisor-config.ts
+  // Gateway Antigravity (cùng cách ChoDeli; xem docs/launch/deploy-rollback-runbook.md mục AI): chỉ dùng khi AI_ADVISOR_PROVIDER=antigravity,
+  // kể cả khi URL và KEY đều có. Để trống URL hoặc KEY thì không dùng được. Các số/cờ dưới đây đọc lỏng trong advisor-config.ts
   // (rỗng hoặc sai kiểu → mặc định), nên khai báo là chuỗi để .env gõ nhầm không chặn khởi động.
   ANTIGRAVITY_GATEWAY_URL: z.string().default(''),
   ANTIGRAVITY_GATEWAY_KEY: z.string().default(''),
   ANTIGRAVITY_MODEL: z.string().default(''),
   ANTIGRAVITY_GATEWAY_TIMEOUT_MS: z.string().default(''),
-  // '' = tự chọn antigravity > claude > gemini > deepseek theo provider đã cấu hình; đặt rõ thì CHỈ dùng provider đó.
+  // '' = tự chọn claude > gemini > deepseek theo provider đã cấu hình (không bao giờ antigravity); đặt rõ thì CHỈ dùng provider đó.
   AI_ADVISOR_PROVIDER: z.enum(['', 'antigravity', 'claude', 'deepseek', 'gemini']).default(''),
   // Model Claude cho AI tư vấn khách; trống = claude-haiku-4-5-20251001 (rẻ, nhanh). Tách khỏi CLAUDE_API_MODEL của Story Studio để hai việc đổi model độc lập.
   AI_ADVISOR_CLAUDE_MODEL: z.string().default(''),
@@ -201,7 +201,7 @@ export const envSchema = z.object({
   AI_ADVISOR_ENABLED: z.string().default(''),
   AI_ADVISOR_GLOBAL_PER_MIN: z.string().default(''),
   AI_ADVISOR_MAX_CONCURRENT: z.string().default(''),
-  // Claude trực tiếp: Story Studio (admin soạn kịch bản, antigravity > Claude > deepseek/gemini) và AI tư vấn khách (provider `claude`, xem AI_ADVISOR_CLAUDE_MODEL).
+  // Claude trực tiếp: Story Studio (admin soạn kịch bản, Claude > deepseek/gemini) và AI tư vấn khách (provider `claude`, xem AI_ADVISOR_CLAUDE_MODEL).
   // Khoá chỉ đọc ở API, không bao giờ trả ra client. Để trống KEY thì cả hai bỏ bước Claude.
   ANTHROPIC_API_KEY: z.string().default(''),
   CLAUDE_API_MODEL: z.string().default(''),

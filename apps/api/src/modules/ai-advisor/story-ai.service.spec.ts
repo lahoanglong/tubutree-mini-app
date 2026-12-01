@@ -1,7 +1,9 @@
 import { ServiceUnavailableException } from '@nestjs/common';
 import type { AdvisorProvider } from './advisor-config';
 import type { AnthropicClient } from './anthropic.client';
-import { LlmUnavailableException, type LlmClient } from './llm.client';
+import type { ConfigService } from '@nestjs/config';
+import type { Env } from '../../config/env.validation';
+import { LlmClient, LlmUnavailableException } from './llm.client';
 import type { StoryDraftInput } from './story-draft';
 import { STORY_AI_BUDGET_MS, STORY_AI_GATEWAY_CAP_MS, STORY_AI_MAX_CONCURRENT, STORY_AI_MIN_SLICE_MS, STORY_AI_MSG, StoryAiService } from './story-ai.service';
 
@@ -40,7 +42,7 @@ function make(opts: { configured: AdvisorProvider[]; claude?: boolean; via?: (p:
 }
 
 describe('StoryAiService.draft', () => {
-  it('antigravity còn dùng được thì chỉ gọi antigravity, không tốn khoá Claude', async () => {
+  it('AI_ADVISOR_PROVIDER=antigravity (gateway dùng được) thì chỉ gọi antigravity, không tốn khoá Claude', async () => {
     const { svc, calls } = make({ configured: ['antigravity', 'deepseek'], claude: true });
     const out = await svc.draft(input);
     expect(out.provider).toBe('antigravity');
@@ -48,7 +50,7 @@ describe('StoryAiService.draft', () => {
     expect(out.config.scenes.map((s) => s.kind)).toEqual(['ingredient_assembly', 'hud_callouts']);
   });
 
-  it('antigravity lỗi thì sang Claude, rồi mới tới deepseek và gemini, đúng thứ tự', async () => {
+  it('gateway được chọn mà lỗi thì sang Claude, rồi mới tới deepseek và gemini, đúng thứ tự', async () => {
     const boom = async (p: readonly AdvisorProvider[]) => {
       if (p[0] === 'gemini') return GOOD;
       throw new LlmUnavailableException('timeout');
@@ -63,6 +65,20 @@ describe('StoryAiService.draft', () => {
     const { svc, calls } = make({ configured: ['deepseek'], claude: true });
     expect((await svc.draft(input)).provider).toBe('anthropic');
     expect(calls).toEqual(['anthropic']);
+  });
+
+  it('khoá gateway còn trong .env nhưng AI_ADVISOR_PROVIDER trống → bắt đầu từ Claude, 0 lượt tới gateway', async () => {
+    const env: Record<string, string> = { ANTIGRAVITY_GATEWAY_URL: 'http://gw:8097', ANTIGRAVITY_GATEWAY_KEY: 'gw-key-test', AI_ADVISOR_PROVIDER: '' };
+    const llm = new LlmClient({ get: (k: string) => env[k] } as unknown as ConfigService<Env, true>);
+    const fetchSpy = jest.spyOn(global, 'fetch').mockRejectedValue(new Error('không được gọi gateway'));
+    try {
+      const anthropic = { isConfigured: () => true, complete: jest.fn(async () => GOOD) } as unknown as AnthropicClient;
+      const out = await new StoryAiService(llm, anthropic).draft(input);
+      expect(out.provider).toBe('anthropic');
+      expect(fetchSpy).not.toHaveBeenCalled();
+    } finally {
+      fetchSpy.mockRestore();
+    }
   });
 
   it('provider trả JSON không dựng được kịch bản thì coi như lỗi và thử provider kế', async () => {

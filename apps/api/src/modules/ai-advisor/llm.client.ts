@@ -7,7 +7,7 @@ import {
   type AdvisorProvider,
   isAdvisorAvailable,
   positiveInt,
-  providerConfigured,
+  providerUsable,
   resolveProviderOrder,
 } from './advisor-config';
 import { AnthropicCallError, type AnthropicTurn, postAnthropicMessage } from './anthropic.client';
@@ -66,11 +66,12 @@ const DEFAULT_MAX_CONCURRENT = 3;
 const RATE_WINDOW_MS = 60_000;
 
 /**
- * Client LLM cho AI tư vấn (§6.14.3). Antigravity gateway (chính, cùng cách ChoDeli dùng) → Claude trực tiếp (Haiku) → Gemini → DeepSeek,
- * chỉ thử những provider đã cấu hình; AI_ADVISOR_PROVIDER chọn cứng một provider (xem advisor-config.ts).
+ * Client LLM cho AI tư vấn (§6.14.3). Claude trực tiếp (Haiku) → Gemini → DeepSeek, chỉ thử những provider đã cấu hình; AI_ADVISOR_PROVIDER
+ * chọn cứng một provider (xem advisor-config.ts). Gateway Antigravity (cùng cách ChoDeli dùng) chỉ chạy khi AI_ADVISOR_PROVIDER=antigravity.
  * Gate bằng cấu hình: tắt hoặc chưa có provider nào → isConfigured()=false để service tắt graceful.
  * Provider `claude` gọi Messages API bằng ANTHROPIC_API_KEY chung với Story Studio nhưng model riêng (AI_ADVISOR_CLAUDE_MODEL). Story Studio của admin
- * có thứ tự riêng (antigravity > Claude > deepseek/gemini) nên gọi `completeVia()` cho từng provider và tự ghép Claude của nó (AnthropicClient).
+ * có thứ tự riêng (Claude > deepseek/gemini, gateway đứng đầu chỉ khi được chọn rõ) nên gọi `completeVia()` cho từng provider và tự ghép Claude
+ * của nó (AnthropicClient).
  */
 @Injectable()
 export class LlmClient {
@@ -111,7 +112,7 @@ export class LlmClient {
     this.claudeKey = (get('ANTHROPIC_API_KEY') ?? '').trim();
     this.claudeModel = (get('AI_ADVISOR_CLAUDE_MODEL') ?? '').trim() || DEFAULT_CLAUDE_ADVISOR_MODEL;
     this.order = resolveProviderOrder(get);
-    this.configured = new Set(ADVISOR_PROVIDERS.filter((p) => providerConfigured(get, p)));
+    this.configured = new Set(ADVISOR_PROVIDERS.filter((p) => providerUsable(get, p)));
     this.available = isAdvisorAvailable(get);
     this.globalPerMin = positiveInt(get('AI_ADVISOR_GLOBAL_PER_MIN'), DEFAULT_GLOBAL_PER_MIN);
     this.maxConcurrent = positiveInt(get('AI_ADVISOR_MAX_CONCURRENT'), DEFAULT_MAX_CONCURRENT);
@@ -121,7 +122,10 @@ export class LlmClient {
     return this.available;
   }
 
-  /** Provider này đã đủ khoá để gọi (không xét công tắc AI tư vấn và AI_ADVISOR_PROVIDER, vốn chỉ điều khiển AI tư vấn khách). */
+  /**
+   * Provider này gọi được: đủ khoá, và gateway Antigravity chỉ khi AI_ADVISOR_PROVIDER=antigravity. Không xét công tắc AI tư vấn, và với
+   * claude/gemini/deepseek cũng không xét provider đã chọn cho AI tư vấn khách.
+   */
   hasProvider(p: AdvisorProvider): boolean {
     return this.configured.has(p);
   }

@@ -404,24 +404,39 @@ describe('evaluateEnv', () => {
   });
 
   describe('AI tư vấn', () => {
-    it('đủ URL và KEY → PASS', () => {
-      expect(status({}, 'env.ai_advisor')).toBe('PASS');
+    const noKeys = { ANTIGRAVITY_GATEWAY_URL: '', ANTIGRAVITY_GATEWAY_KEY: '', ANTHROPIC_API_KEY: '' };
+    it('khoá Anthropic + khoá gateway còn trong .env → PASS, dùng claude, ghi rõ gateway không dùng', () => {
+      const r = byId(evaluateEnv(envWith({})), 'env.ai_advisor');
+      expect(r.status).toBe('PASS');
+      expect(r.detail).toMatch(/^provider dùng: claude;/);
+      expect(r.detail).toContain('khoá gateway Antigravity có nhưng không dùng');
     });
-    it('thiếu một trong URL/KEY → WARN', () => {
-      expect(status({ ANTIGRAVITY_GATEWAY_KEY: '' }, 'env.ai_advisor')).toBe('WARN');
-      expect(status({ ANTIGRAVITY_GATEWAY_URL: '' }, 'env.ai_advisor')).toBe('WARN');
+    it('chỉ có khoá gateway, không chọn antigravity → WARN (gateway không tự chạy)', () => {
+      expect(status({ ANTHROPIC_API_KEY: '' }, 'env.ai_advisor')).toBe('WARN');
     });
-    it('chưa provider nào → WARN (Mini App ẩn lối vào)', () => {
-      expect(status({ ANTIGRAVITY_GATEWAY_URL: '', ANTIGRAVITY_GATEWAY_KEY: '' }, 'env.ai_advisor')).toBe('WARN');
+    it('AI_ADVISOR_PROVIDER=antigravity + đủ URL và KEY → PASS, chỉ antigravity', () => {
+      const r = byId(evaluateEnv(envWith({ AI_ADVISOR_PROVIDER: 'antigravity' })), 'env.ai_advisor');
+      expect(r.status).toBe('PASS');
+      expect(r.detail).toBe('provider dùng: antigravity');
+    });
+    it('chọn antigravity mà thiếu một trong URL/KEY → WARN; không chọn thì thiếu một cũng không cảnh báo', () => {
+      expect(status({ AI_ADVISOR_PROVIDER: 'antigravity', ANTIGRAVITY_GATEWAY_KEY: '' }, 'env.ai_advisor')).toBe('WARN');
+      expect(status({ AI_ADVISOR_PROVIDER: 'antigravity', ANTIGRAVITY_GATEWAY_URL: '' }, 'env.ai_advisor')).toBe('WARN');
+      expect(status({ ANTIGRAVITY_GATEWAY_KEY: '' }, 'env.ai_advisor')).toBe('PASS');
+    });
+    it('chưa provider nào → WARN (Mini App ẩn lối vào), gợi ý ANTHROPIC_API_KEY', () => {
+      const r = byId(evaluateEnv(envWith(noKeys)), 'env.ai_advisor');
+      expect(r.status).toBe('WARN');
+      expect(JSON.stringify(r)).toContain('ANTHROPIC_API_KEY');
     });
     it('tắt chủ ý bằng AI_ADVISOR_ENABLED=false → PASS dù chưa cấu hình', () => {
-      expect(status({ AI_ADVISOR_ENABLED: 'false', ANTIGRAVITY_GATEWAY_URL: '', ANTIGRAVITY_GATEWAY_KEY: '' }, 'env.ai_advisor')).toBe('PASS');
+      expect(status({ AI_ADVISOR_ENABLED: 'false', ...noKeys }, 'env.ai_advisor')).toBe('PASS');
     });
     it('AI_ADVISOR_PROVIDER chọn provider chưa đủ khoá → WARN', () => {
       expect(status({ AI_ADVISOR_PROVIDER: 'deepseek' }, 'env.ai_advisor')).toBe('WARN');
     });
     it('chỉ có ANTHROPIC_API_KEY (không gateway) → PASS và nêu claude', () => {
-      const r = byId(evaluateEnv(envWith({ ANTIGRAVITY_GATEWAY_URL: '', ANTIGRAVITY_GATEWAY_KEY: '', ANTHROPIC_API_KEY: 'a-key-test' })), 'env.ai_advisor');
+      const r = byId(evaluateEnv(envWith({ ...noKeys, ANTHROPIC_API_KEY: 'a-key-test' })), 'env.ai_advisor');
       expect(r.status).toBe('PASS');
       expect(JSON.stringify(r)).toContain('claude');
       expect(JSON.stringify(r)).not.toContain('a-key-test');
@@ -432,7 +447,7 @@ describe('evaluateEnv', () => {
       expect(r.detail).toContain('AI_ADVISOR_PROVIDER=claude');
     });
     it('AI_ADVISOR_PROVIDER=claude + có khoá → PASS, chỉ claude', () => {
-      const r = byId(evaluateEnv(envWith({ AI_ADVISOR_PROVIDER: 'claude', ANTHROPIC_API_KEY: 'a-key-test' })), 'env.ai_advisor');
+      const r = byId(evaluateEnv(envWith({ ...noKeys, AI_ADVISOR_PROVIDER: 'claude', ANTHROPIC_API_KEY: 'a-key-test' })), 'env.ai_advisor');
       expect(r.status).toBe('PASS');
       expect(r.detail).toBe('provider dùng: claude');
     });
