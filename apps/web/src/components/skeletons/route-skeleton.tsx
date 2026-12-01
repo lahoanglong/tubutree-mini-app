@@ -118,9 +118,12 @@ export function RouteSkeleton({ kind, standalone = false }: { kind?: SkeletonKin
   // Điểm Xanh và Vườn Xanh dựng trong khung trang (đã có PageHeader), nên khối chờ dạng khối như Mini, không có thanh tiêu đề.
   // `standalone` (loading.tsx, chưa có PageHeader) vẽ một dải cỡ PageHeader (đệm 12/16 + safe-top, một dòng title-lg, nền surface)
   // rồi cách mt-4, để lúc trang về khối không nhảy lên và dải trắng không hiện thêm.
+  // Trang con của Tài khoản (có `backHref`) cũng vậy: trang thật mở bằng PageHeader mang `data-page-bleed`. Khung chờ không có dải đó thì
+  // `body.with-back-btn` (nút lùi nổi, globals.css) bật đệm đỉnh 48px trong lúc chờ và tắt khi trang về: cả #main-content tụt rồi nhảy lên
+  // (CLS 0,1182 ở /tai-khoan/thong-bao khi trang về sau lúc khung trang đã hydrate, hay khi chuyển trang mà RSC chậm).
   const blockKind = resolved === 'loyalty' || resolved === 'game';
   const block = !standalone && blockKind;
-  if (standalone && blockKind) {
+  if (standalone && (blockKind || backHref)) {
     return (
       <div role="status" aria-busy="true" className="flex min-h-[80vh] flex-col md:gap-3 md:py-4">
         <span className="sr-only">Đang tải…</span>
