@@ -1,10 +1,13 @@
 // @vitest-environment jsdom
 import { render } from '@/test-utils/dom';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { RouteSkeleton, skeletonBackHref, skeletonKindFor } from './route-skeleton';
 
 const nav = vi.hoisted(() => ({ path: '/tai-khoan/diem-xanh' }));
 vi.mock('next/navigation', () => ({ usePathname: () => nav.path }));
+afterEach(() => {
+  nav.path = '/tai-khoan/diem-xanh';
+});
 
 describe('skeletonKindFor (R-76)', () => {
   it('chọn khung chờ theo trang đang mở, tiền tố dài nhất thắng', () => {
@@ -61,7 +64,6 @@ describe('RouteSkeleton: chỗ giữ tiêu đề (không nhảy bố cục)', ()
       expect(container.querySelector('[role="status"]')?.className).not.toMatch(/(^|\s)py-4/);
       expect(container.querySelector('.mt-4')).not.toBeNull();
     }
-    nav.path = '/tai-khoan/diem-xanh';
   });
 
   it('standalone ở chính /tai-khoan (trang gốc, không nút lùi, trang thật không có PageHeader): vẫn thanh tiêu đề 24 và py-4, không dải', () => {
@@ -70,7 +72,6 @@ describe('RouteSkeleton: chỗ giữ tiêu đề (không nhảy bố cục)', ()
     expect(container.querySelector('[data-page-bleed]')).toBeNull();
     expect(heights(container)[0]).toBe('24px');
     expect(container.querySelector('[role="status"]')?.className).toContain('py-4');
-    nav.path = '/tai-khoan/diem-xanh';
   });
 
   it('mặc định (AuthLoading trong khung trang, đã có PageHeader): bỏ thanh tiêu đề và py-4', () => {

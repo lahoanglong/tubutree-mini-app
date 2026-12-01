@@ -72,8 +72,9 @@ export default function LoyaltyPage() {
   // Chờ hộ chiếu về mới chèn dòng thì mọi khối bên dưới bị đẩy xuống một dòng.
   const showPassport = passportOn && !passportQ.isError;
   // Dòng "Điểm tạm tính" nằm trong thẻ hạng và phần lớn khách không có: giữ khung chờ tới khi /waste/me xong (hay lỗi), không chừa dòng trống
-  // cho mọi người rồi gỡ đi. Cấu hình chung cũng vậy: nó quyết định có dòng hộ chiếu và có hỏi /waste/me không.
-  const lateBlocksPending = configQ.isLoading || (wasteEnabled && wasteMeQ.isLoading);
+  // cho mọi người rồi gỡ đi. Cấu hình chung cũng vậy: nó quyết định có dòng hộ chiếu và có hỏi /waste/me không. Chỉ chờ lượt hỏi đầu:
+  // mạng chập chờn thì mỗi lượt có thể tới 20 giây, chờ cả lần thử lại thì trang trắng gần một phút; khi đó chấp nhận dòng chèn muộn.
+  const lateBlocksPending = (configQ.isLoading && configQ.failureCount === 0) || (wasteEnabled && wasteMeQ.isLoading);
   // Dòng Vườn Xanh chỉ gắn sau khi thẻ hạng về; hỏi trạng thái điểm danh ngay từ đây (cùng khoá, cùng tuỳ chọn với dòng) để hai thứ về cùng lúc,
   // dòng giữ chỗ ít phải đổi chữ.
   useQuery({ ...checkInQuery(coreHttp), enabled: authed && isWebRouteReady('/vuon-xanh'), staleTime: 60_000, retry: false });
@@ -123,7 +124,8 @@ export default function LoyaltyPage() {
       </LedgerShell>
     );
   }
-  if (loyaltyQ.isLoading || lateBlocksPending) {
+  // Thẻ hạng lỗi thì không còn gì để giữ chỗ: hiện lỗi và Thử lại ngay, không chờ các khối phụ.
+  if (loyaltyQ.isLoading || (lateBlocksPending && !loyaltyQ.isError)) {
     return (
       <LedgerShell title={TITLE} wide>
         <div className="space-y-3" aria-busy="true">

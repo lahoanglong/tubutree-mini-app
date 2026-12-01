@@ -46,9 +46,9 @@ function mockLoyalty(api: MockApi) {
 }
 
 /**
- * Điểm Xanh với các khối về SAU thẻ hạng (W81-07): trạng thái điểm danh, hộ chiếu xanh (cờ bật) và /waste/me có điểm tạm tính về lần lượt sau
- * 0,4 / 0,7 / 1 giây. Đo trên mã cũ ở 320px: dòng hộ chiếu chèn muộn đẩy trang 80px, dòng "Điểm tạm tính" 22px, tiêu đề Vườn Xanh từ một dòng
- * "Vườn Xanh" sang hai dòng "Hôm nay bạn chưa điểm danh" 22px (CLS 0,047; chữ lớn 0,038).
+ * Điểm Xanh với các khối về SAU thẻ hạng: trạng thái điểm danh, hộ chiếu xanh (cờ bật) và /waste/me có điểm tạm tính về lần lượt sau
+ * 0,4 / 0,7 / 1 giây. Ở 320px, mỗi khối chèn muộn đẩy trang: dòng hộ chiếu 80px, dòng "Điểm tạm tính" 22px, tiêu đề Vườn Xanh từ một dòng
+ * "Vườn Xanh" sang hai dòng "Hôm nay bạn chưa điểm danh" 22px (CLS cỡ 0,047; chữ lớn 0,038) nếu trang không giữ chỗ.
  */
 function mockLoyaltyLate(api: MockApi, released: Promise<void>) {
   mockLoyalty(api);
@@ -166,9 +166,9 @@ for (const r of ROUTES) {
 }
 
 /**
- * Chuyển trang phía client sang /tai-khoan/thong-bao khi tệp JS của trang về chậm (W81-07): khung chờ loading.tsx của Tài khoản phải có dải cỡ
+ * Chuyển trang phía client sang /tai-khoan/thong-bao khi tệp JS của trang về chậm: khung chờ loading.tsx của Tài khoản phải có dải cỡ
  * PageHeader mang `data-page-bleed`. Thiếu dải thì `body.with-back-btn` bật đệm đỉnh 48px trong lúc chờ, cả #main-content tụt rồi nhảy lên khi
- * trang về (CLS 0,1182 = 2 × 0,0591, đúng con số lượt B0 của W81-05 bắt được lúc máy chủ lạnh). Trang dựng sẵn (tĩnh) nên prefetch đã có đủ RSC;
+ * trang về (CLS 0,1182 = 2 × 0,0591). Trang dựng sẵn (tĩnh) nên prefetch đã có đủ RSC;
  * khung chờ chỉ hiện trong lúc tải tệp JS của trang, vì vậy giữ tệp đó tới sau cú bấm thì khung chờ luôn hiện. Bấm bằng script nên lần dịch
  * chuyển vẫn được tính (không có `hadRecentInput`).
  */

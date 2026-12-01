@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { act } from 'react';
+import { QueryClient } from '@tanstack/react-query';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { byText, click, flush, render, type Rendered } from '@/test-utils/dom';
 import { headingProblems, smallTouchTargets, unnamedControls } from '@/test-utils/a11y';
@@ -952,6 +953,22 @@ describe('/tai-khoan/diem-xanh — khối về sau thẻ hạng không chèn mu�
     await release();
     expect(hero(c)).not.toBeNull();
     expect(c.querySelector('[data-testid="eco-passport-entry"]')).not.toBeNull();
+  });
+
+  it('cấu hình chung lỗi lần đầu: không chờ lần thử lại (mỗi lần có thể tới 20 giây) mới vẽ trang', async () => {
+    state.fail.add('/config/public');
+    const r = render(<LoyaltyPage />, new QueryClient({ defaultOptions: { queries: { retry: 1, retryDelay: 60_000 } } }));
+    mounted.push(r);
+    await flush(8);
+    expect(hero(r.container)).not.toBeNull();
+  });
+
+  it('thẻ hạng tải lỗi khi cấu hình chung còn chờ: hiện lỗi và Thử lại ngay, không giữ khung chờ', async () => {
+    state.fail.add('/me/loyalty');
+    hold('/config/public');
+    const c = await mount();
+    expect(c.textContent).toContain('Máy chủ đang bận');
+    expect(byText(c, 'button', 'Thử lại')).not.toBeNull();
   });
 
   it('dòng Vườn Xanh luôn cao bằng chữ dài nhất (chưa/đã điểm danh): chữ giữ chỗ nằm trong ::before/::after, không vào chữ của trang; đổi trạng thái không đổi số dòng', async () => {
