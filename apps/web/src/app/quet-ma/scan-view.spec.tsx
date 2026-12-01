@@ -48,6 +48,8 @@ const mount = async () => {
 const input = (c: HTMLElement) => c.querySelector<HTMLInputElement>('input[type="text"]');
 const buttonByText = (c: ParentNode, text: string) => Array.from(c.querySelectorAll<HTMLButtonElement>('button')).find((b) => b.textContent?.includes(text)) ?? null;
 const submitBtn = (c: HTMLElement) => buttonByText(c, COPY.submit)!;
+/** Focus nằm trên (hoặc trong) khung chứa `el`, không rơi về body. */
+const focusHolds = (el: Element | null) => el !== null && document.activeElement !== document.body && document.activeElement?.contains(el) === true;
 const openManual = (c: HTMLElement) => click(c.querySelector('[data-testid="claim-manual-toggle"]'));
 const sheet = () => document.querySelector<HTMLElement>('[data-testid="phone-confirm-sheet"]');
 const last4Input = () => document.querySelector<HTMLInputElement>('[data-testid="phone-confirm-input"]');
@@ -721,6 +723,7 @@ describe('/quet-ma — khung quét camera trình duyệt (W44 U5, W46 camera tr�
     await waitFrames();
     await flush(3);
     expect(c.querySelector('[data-testid="claim-result"]')).not.toBeNull();
+    expect(focusHolds(c.querySelector('[data-testid="claim-result"]'))).toBe(true);
     const hidden = (el: Element | null) => el !== null && el.closest('[hidden]') !== null;
     expect(hidden(c.querySelector('[data-testid="claim-scanner"]'))).toBe(true);
     expect(hidden(c.querySelector('[data-testid="claim-manual-toggle"]'))).toBe(true);
@@ -732,6 +735,7 @@ describe('/quet-ma — khung quét camera trình duyệt (W44 U5, W46 camera tr�
     click(c.querySelector('[data-testid="scan-another"] button'));
     await flush(4);
     expect(hidden(c.querySelector('[data-testid="claim-scanner"]'))).toBe(false);
+    expect(focusHolds(c.querySelector('[data-testid="claim-scanner"]'))).toBe(true);
     expect(gum.mock.calls.length).toBe(opened + 1);
     expect(c.querySelector('.tubu-scanner__frame')?.hasAttribute('data-live')).toBe(true);
   });
@@ -749,6 +753,7 @@ describe('/quet-ma — khung quét camera trình duyệt (W44 U5, W46 camera tr�
     await submitForm(c);
     await flush(3);
     expect(c.querySelector('[data-testid="claim-result"]')).not.toBeNull();
+    expect(focusHolds(c.querySelector('[data-testid="claim-result"]'))).toBe(true);
     expect(stopTrack).toHaveBeenCalled();
     expect(c.querySelector('.tubu-scanner__frame')?.hasAttribute('data-live')).toBe(false);
   });

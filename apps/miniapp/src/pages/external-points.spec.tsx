@@ -81,6 +81,8 @@ const futureIso = () => new Date(Date.now() + 7 * 864e5).toISOString();
 
 const LOYALTY = { earnPct: 2, vndPerPoint: 50, vndPerPointRedeem: 1000, marketplaceEarnPct: 1, marketplaceClaimEnabled: true };
 const EMPTY_LIST = { data: [], meta: { page: 1, limit: 10, total: 0 }, searching: [] };
+/** Focus nằm trên (hoặc trong) khung chứa `el`, không rơi về body. */
+const focusHolds = (el: Element | null) => el !== null && document.activeElement !== document.body && document.activeElement?.contains(el) === true;
 
 function rejection(code: string) {
   return Object.assign(new Error('x'), { isHttpError: true, response: { status: 409, data: { code, message: 'máy chủ' } } });
@@ -183,6 +185,7 @@ describe('Trang Tích điểm đơn sàn', () => {
       expect(await screen.findByRole('button', { name: 'Quét mã trên nhãn' })).toBeTruthy();
       await submitWith({});
       await screen.findByTestId('post-scan-value');
+      expect(focusHolds(screen.getByTestId('claim-result'))).toBe(true);
       expect(screen.queryByRole('button', { name: 'Quét mã trên nhãn' })).toBeNull();
       expect(screen.queryByLabelText('Hoặc nhập mã vận đơn')).toBeNull();
       expect(screen.queryByRole('button', { name: 'Tích điểm' })).toBeNull();

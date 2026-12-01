@@ -255,11 +255,20 @@ export function ClaimForm({ initialCode, codeParamRejected, verifyHref }: { init
   const shopNow = result != null && (result.status === 'CLAIMED' || result.status === 'REVIEW');
   const ready = scanned !== null || normalizeClaimCode(code) !== null;
 
+  // Ẩn/hiện thẻ quét làm rơi focus (nút "Tích điểm" vừa bấm bị ẩn, nút "Quét đơn khác" bị gỡ): đưa focus tới kết quả, bấm quét tiếp thì về thẻ quét.
+  const scanCardRef = useRef<HTMLDivElement>(null);
+  const wasShopNow = useRef(false);
+  useEffect(() => {
+    if (shopNow) resultRef.current?.focus({ preventScroll: true });
+    else if (wasShopNow.current) scanCardRef.current?.focus();
+    wasShopNow.current = shopNow;
+  }, [shopNow]);
+
   return (
     <div className="mt-4">
       {/* Gửi mã xong (CLAIMED/REVIEW): màn kết quả chỉ còn một lối quét tiếp là "Quét đơn khác". Thẻ quét chỉ ẩn (camera tắt nhờ `paused`) để
           "Quét đơn khác" mở lại đúng khung đó qua `restartKey`. */}
-      <div hidden={shopNow}>
+      <div ref={scanCardRef} tabIndex={-1} hidden={shopNow} className="outline-none">
         <Card variant="raised" padding={16}>
           <form
             noValidate
@@ -333,8 +342,9 @@ export function ClaimForm({ initialCode, codeParamRejected, verifyHref }: { init
           </form>
         </Card>
       </div>
-      <div ref={resultRef} />
-      {result && <ResultCard result={result} />}
+      <div ref={resultRef} tabIndex={-1} className="outline-none">
+        {result && <ResultCard result={result} />}
+      </div>
       {shopNow && result && <PostScanOffer points={result.status === 'CLAIMED' ? result.points : null} />}
       {shopNow && <ShopNowButton />}
       {shopNow && <ScanAnotherLink onPress={scanAnother} />}

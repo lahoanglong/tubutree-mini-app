@@ -624,6 +624,10 @@ function ClaimForm({ fromCard, channel, initialCode, codeParamRejected }: { from
   const showOaInvite = oaState === 'ask' && result != null && (result.status === 'CLAIMED' || result.status === 'REVIEW');
   const showSupportOnReject = rejectedCode?.reject === 'ALREADY_CLAIMED' || rejectedCode?.reject === 'PHONE_MISMATCH';
   const shopNow = result != null && (result.status === 'CLAIMED' || result.status === 'REVIEW');
+  // Thẻ quét bị gỡ khi gửi xong (nút "Tích điểm" đang giữ focus mất theo): đưa focus tới kết quả. Bấm "Quét đơn khác" thì khung quét của Zalo nhận lượt.
+  useEffect(() => {
+    if (shopNow) resultRef.current?.focus({ preventScroll: true });
+  }, [shopNow]);
   // Mã từ QR hoặc mã gõ tay đã đúng dạng (cùng luật máy chủ) thì việc kế tiếp là Tích điểm: nút gửi thành nút chính.
   const ready = scanned !== null || normalizeClaimCode(code) !== null;
 
@@ -698,12 +702,13 @@ function ClaimForm({ fromCard, channel, initialCode, codeParamRejected }: { from
           </div>
         </Card>
       )}
-      <div ref={resultRef} />
-      {result && (
-        <ResultCard result={result}>
-          {result.status === 'CLAIMED_BY_OTHER' && <SupportButton maskedCode={result.maskedCode} />}
-        </ResultCard>
-      )}
+      <div ref={resultRef} tabIndex={-1} style={{ outline: 'none' }}>
+        {result && (
+          <ResultCard result={result}>
+            {result.status === 'CLAIMED_BY_OTHER' && <SupportButton maskedCode={result.maskedCode} />}
+          </ResultCard>
+        )}
+      </div>
       {shopNow && result && (
         <SilentBoundary>
           <Suspense fallback={null}>
