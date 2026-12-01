@@ -37,9 +37,7 @@ function navLabelsFromSource(): string[] {
 /** Phản hồi 4xx/5xx của /api/admin/* được chấp nhận khi mở tab. Mỗi dòng phải có lý do; để trống = mọi lỗi đều làm test đỏ. */
 const EXPECTED_ADMIN_ERRORS: { urlPart: string; status: number; reason: string }[] = [];
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
 function prismaClient(): any {
-  // eslint-disable-next-line @typescript-eslint/no-require-imports
   const { PrismaClient } = require(path.resolve(__dirname, '../../api/node_modules/@prisma/client'));
   return new PrismaClient({ datasources: { db: { url: dbUrl } } });
 }

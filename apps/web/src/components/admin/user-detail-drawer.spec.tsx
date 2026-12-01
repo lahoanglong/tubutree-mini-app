@@ -296,7 +296,7 @@ describe('UserDetailDrawer — Đổi rác (15.4)', () => {
   it('câu nhóm việc nhân viên không còn nhắc đổi vỏ chai', async () => {
     const body = await open({ ...DETAIL, user: { ...DETAIL.user, role: 'STAFF' } });
     const text = body.textContent ?? '';
-    expect(text).toContain('Không chọn nhóm nào: nhân viên chỉ dùng quầy thu ngân, tab Đổi rác (hàng đợi kho, quà chờ nhận) và chấm công.');
+    expect(text).toContain('Không chọn nhóm: chỉ dùng quầy thu ngân, Đổi rác, chấm công.');
     expect(text).not.toMatch(/đổi vỏ chai/i);
   });
 
@@ -458,6 +458,16 @@ describe('UserDetailDrawer — Cắt phiên (L1-04)', () => {
     const text = section(body, 'Khoá và phiên đăng nhập').textContent ?? '';
     expect(text).toContain('Cắt mọi phiên đăng nhập (2 phiên)');
     expect(text).toContain('Nghi lộ phiên');
+  });
+
+  it('lịch sử ghi dòng gộp tài khoản kèm lý do', async () => {
+    const body = await open({
+      ...DETAIL,
+      blockHistory: [{ id: 'e4', kind: 'ACCOUNT_MERGED', fromValue: '{}', toValue: '{}', reason: 'Gộp tài khoản Email này vào tài khoản Zalo z1.', actorId: 'a1', actorName: 'Admin', createdAt: '2026-12-01T03:00:00.000Z' }],
+    });
+    const text = section(body, 'Khoá và phiên đăng nhập').textContent ?? '';
+    expect(text).toContain('Admin gộp tài khoản');
+    expect(text).toContain('Gộp tài khoản Email này vào tài khoản Zalo z1.');
   });
 
   it.each([

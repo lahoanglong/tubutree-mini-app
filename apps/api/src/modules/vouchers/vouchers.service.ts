@@ -29,7 +29,8 @@ export type CronBatchResult = { skipped: 'RUNNING' | 'LOCKED' | 'ERROR' } | { gr
 @Injectable()
 export class VouchersService {
   private static readonly WELCOME_PAGE = 200;
-  private static readonly WELCOME_WINDOW_MS = 24 * 3600 * 1000;
+  /** Cửa sổ cron cấp voucher chào mừng tính từ lúc tạo tài khoản; admin gộp tài khoản dựa vào nó để không cấp hai lần. */
+  static readonly WELCOME_WINDOW_MS = 24 * 3600 * 1000;
   /** Trần an toàn: 200 × 25 = 5.000 user/giờ, đủ cho mọi chiến dịch thực tế. */
   private static readonly WELCOME_MAX_PAGES = 25;
   /** Kích thước lô keyset cho birthday/winback (quét đến hết, không có trần số trang). */

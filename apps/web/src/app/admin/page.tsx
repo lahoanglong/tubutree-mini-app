@@ -135,6 +135,7 @@ import { TabErrorBoundary } from '@/components/admin/tab-error-boundary';
 import { LoyaltyConfigCard } from '@/components/admin/loyalty-config-card';
 import { CustomerRefundsPendingBadge } from '@/components/admin/customer-refunds-badge';
 import { AccountDeletionPanel } from '@/components/admin/account-deletion-panel';
+import { AccountMergePanel } from '@/components/admin/account-merge-panel';
 import { useConfirm } from '@/components/admin/confirm-dialog';
 import { CouponList } from '@/components/admin/coupon-list';
 import { InvoiceFilterChips } from '@/components/admin/invoice-filter-chips';
@@ -942,6 +943,7 @@ export default function AdminPage() {
           {active === 'posCredits' && <PosCreditsTab />}
           {/* Mở từ thẻ "Yêu cầu xoá tài khoản": khối này đứng trên danh sách, vì danh sách tải sau sẽ đẩy nó ra khỏi màn hình. */}
           {active === 'users' && isAdmin && deletionSeed > 0 && <AccountDeletionPanel seed={deletionSeed} />}
+          {active === 'users' && <AccountMergePanel isAdmin={isAdmin} />}
           {active === 'users' && <UsersTab isAdmin={isAdmin} onOpenOrder={openOrderByCode} onOpenUserOrders={openUserOrders} />}
           {active === 'users' && isAdmin && deletionSeed === 0 && <AccountDeletionPanel seed={deletionSeed} />}
           {active === 'reviews' && <ReviewsTab />}

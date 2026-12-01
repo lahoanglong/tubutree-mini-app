@@ -711,7 +711,7 @@ describe('BankTransferPanel — thanh toán chuyển khoản sau khi đặt đơ
     click(byText(container, 'button', 'Tôi đã chuyển khoản'));
     await flush();
     expect(container.querySelector('[data-testid="bank-check-result"]')?.textContent).toBe(
-      'Giao dịch không thành công hoặc đã hoàn lại. Liên hệ Tubu để được hỗ trợ.',
+      'Giao dịch không thành công hoặc đã hoàn lại. Bạn liên hệ Tubu nhé.',
     );
   });
 
@@ -774,7 +774,7 @@ describe('BankTransferPanel — đổi sang COD (w23-02)', () => {
     expect(cta.textContent).toBe('Đổi sang trả tiền khi nhận (COD)');
     expect(cta.className).toMatch(/\bmin-h-11\b/);
     click(cta);
-    expect(document.body.textContent).toContain('Bạn trả 250.000đ cho shipper khi nhận hàng');
+    expect(document.body.textContent).toContain('Trả 250.000đ khi nhận hàng');
     await act(async () => sheetButton('Đổi sang COD')!.click());
     await flush();
     expect(run).toHaveBeenCalledTimes(1);

@@ -6,6 +6,7 @@ import { encodeFlowCookie, GOOGLE_STATE_COOKIE } from './google-oauth.service';
 import { REFRESH_COOKIE } from '../refresh-cookie';
 import { createValidationPipe } from '../../../common/validation-pipe';
 import { EmailOtpRequestDto, EmailOtpVerifyDto, GoogleCallbackDto } from './web-login.dto';
+import { EMAIL_OTP_BINDING_COOKIE, isEmailOtpBinding } from './email-otp.rules';
 
 const LOGIN: LoginResponse = { accessToken: 'at', refreshToken: 'rt-secret', user: { id: 'u1' } as LoginResponse['user'] };
 const FLOW = { state: 'state-abcdefghijklmnop', verifier: 'verifier-abcdefghijklmnopqrstuvwxyz0123456789', redirectUri: 'https://tubutree.com/dang-nhap/google' };
@@ -23,6 +24,7 @@ function makeRes() {
 }
 
 const req = (headers: Record<string, string> = {}, body: Record<string, unknown> = {}) => ({ headers, body, ip: '1.2.3.4' }) as unknown as Request;
+const WEB = { 'x-client': 'web' } as const;
 
 function setup(opts: { googleOn?: boolean; env?: Record<string, unknown> } = {}) {
   const auth = { loginWithVerifiedEmail: jest.fn().mockResolvedValue(LOGIN) };
@@ -39,12 +41,58 @@ function setup(opts: { googleOn?: boolean; env?: Record<string, unknown> } = {})
 }
 
 describe('POST /auth/email-otp/request + verify', () => {
-  it('request chuyển email + khoá IP đã gom cho service; kèm token Turnstile và IP thật của khách', async () => {
+  it('request chuyển email + khoá IP đã gom + cookie trình duyệt cho service; kèm token Turnstile và IP thật của khách', async () => {
     const { c, otp } = setup();
-    await c.requestEmailOtp({ email: 'a@x.com' }, req());
-    expect(otp.request).toHaveBeenCalledWith('a@x.com', '1.2.3.4', expect.any(Date), { token: undefined, remoteIp: '1.2.3.4' });
-    await c.requestEmailOtp({ email: 'a@x.com', captchaToken: 'cf-token' }, req());
-    expect(otp.request).toHaveBeenLastCalledWith('a@x.com', '1.2.3.4', expect.any(Date), { token: 'cf-token', remoteIp: '1.2.3.4' });
+    const first = makeRes();
+    await c.requestEmailOtp({ email: 'a@x.com' }, req(WEB), first.res);
+    const binding = first.cookies.find((k) => k.name === EMAIL_OTP_BINDING_COOKIE)!.value;
+    expect(otp.request).toHaveBeenCalledWith('a@x.com', '1.2.3.4', binding, expect.any(Date), { token: undefined, remoteIp: '1.2.3.4' });
+    await c.requestEmailOtp({ email: 'a@x.com', captchaToken: 'cf-token' }, req({ ...WEB, cookie: `${EMAIL_OTP_BINDING_COOKIE}=${binding}` }), makeRes().res);
+    expect(otp.request).toHaveBeenLastCalledWith('a@x.com', '1.2.3.4', binding, expect.any(Date), { token: 'cf-token', remoteIp: '1.2.3.4' });
+  });
+
+  it('W80-01: lần xin mã đầu cấp cookie gắn trình duyệt (HttpOnly, chỉ /api/auth, 1 ngày, ngẫu nhiên); lần sau dùng lại đúng cookie đó', async () => {
+    const { c } = setup();
+    const a = makeRes();
+    await c.requestEmailOtp({ email: 'a@x.com' }, req(WEB), a.res);
+    const ck = a.cookies.find((k) => k.name === EMAIL_OTP_BINDING_COOKIE)!;
+    expect(ck.opts).toMatchObject({ httpOnly: true, path: '/api/auth', maxAge: 24 * 60 * 60_000 });
+    expect(isEmailOtpBinding(ck.value)).toBe(true);
+    const b = makeRes();
+    await c.requestEmailOtp({ email: 'a@x.com' }, req({ ...WEB, cookie: `other=1; ${EMAIL_OTP_BINDING_COOKIE}=${ck.value}` }), b.res);
+    expect(b.cookies.find((k) => k.name === EMAIL_OTP_BINDING_COOKIE)!.value).toBe(ck.value);
+    const other = makeRes();
+    await c.requestEmailOtp({ email: 'a@x.com' }, req(WEB), other.res);
+    expect(other.cookies.find((k) => k.name === EMAIL_OTP_BINDING_COOKIE)!.value).not.toBe(ck.value);
+  });
+
+  it('W80-01: cookie trình duyệt sai định dạng thì cấp cookie mới, không dùng giá trị khách tự đặt', async () => {
+    const { c, otp } = setup();
+    const { res, cookies } = makeRes();
+    await c.requestEmailOtp({ email: 'a@x.com' }, req({ ...WEB, cookie: `${EMAIL_OTP_BINDING_COOKIE}=abc` }), res);
+    const minted = cookies.find((k) => k.name === EMAIL_OTP_BINDING_COOKIE)!.value;
+    expect(minted).not.toBe('abc');
+    expect(isEmailOtpBinding(minted)).toBe(true);
+    expect(otp.request.mock.calls[0][2]).toBe(minted);
+  });
+
+  it('W80-01: xin mã không có x-client: web → 400 EMAIL_OTP_WEB_ONLY, không gửi thư, không đặt cookie (mã chỉ nhập được ở trình duyệt đã xin)', async () => {
+    const { c, otp } = setup();
+    const { res, cookies } = makeRes();
+    const err = await c.requestEmailOtp({ email: 'a@x.com' }, req(), res).catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(BadRequestException);
+    expect(((err as HttpException).getResponse() as { code?: string }).code).toBe('EMAIL_OTP_WEB_ONLY');
+    expect(otp.request).not.toHaveBeenCalled();
+    expect(cookies).toHaveLength(0);
+  });
+
+  it('W80-01: verify chuyển cookie trình duyệt cho service; không x-client: web thì không đọc cookie', async () => {
+    const { c, otp } = setup();
+    const binding = 'B'.repeat(43);
+    await c.verifyEmailOtp({ email: 'a@x.com', code: '123456' }, req({ ...WEB, cookie: `${EMAIL_OTP_BINDING_COOKIE}=${binding}` }), makeRes().res);
+    expect(otp.verify).toHaveBeenLastCalledWith('a@x.com', '123456', binding);
+    await c.verifyEmailOtp({ email: 'a@x.com', code: '123456' }, req({ cookie: `${EMAIL_OTP_BINDING_COOKIE}=${binding}` }), makeRes().res);
+    expect(otp.verify).toHaveBeenLastCalledWith('a@x.com', '123456', undefined);
   });
 
   it('DTO: captchaToken tuỳ chọn, phải là chuỗi, chặn chuỗi quá dài', async () => {
@@ -60,7 +108,7 @@ describe('POST /auth/email-otp/request + verify', () => {
     const { c, auth, otp } = setup();
     const { res, cookies } = makeRes();
     const out = await c.verifyEmailOtp({ email: 'A@x.com', code: '123456', referralCode: 'REF1', firstTouch: { source: 'fb' } }, req({ 'x-client': 'web' }), res);
-    expect(otp.verify).toHaveBeenCalledWith('A@x.com', '123456');
+    expect(otp.verify).toHaveBeenCalledWith('A@x.com', '123456', undefined);
     expect(auth.loginWithVerifiedEmail).toHaveBeenCalledWith('a@x.com', { referralCode: 'REF1', firstTouch: { source: 'fb' } });
     expect(out.refreshToken).toBe('');
     expect(cookies.find((k) => k.name === REFRESH_COOKIE)).toMatchObject({ value: 'rt-secret', opts: expect.objectContaining({ httpOnly: true, path: '/api/auth' }) });

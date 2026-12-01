@@ -141,7 +141,7 @@ const MINE_B = { id: 'b', orderId: 'o2', rating: 3, comment: 'Lần này hơi kh
 const ELIG_NEW = { canReview: true, reason: null, rewardAvailable: true, purchaseCount: 1, reviewableOrders: [O1], myReviews: [] };
 const ELIG_REPEAT = { canReview: true, reason: null, rewardAvailable: false, purchaseCount: 2, reviewableOrders: [O2], myReviews: [REF_A] };
 const ELIG_ALL = { canReview: false, reason: 'ALL_REVIEWED', rewardAvailable: false, purchaseCount: 2, reviewableOrders: [], myReviews: [REF_B, REF_A] };
-const REWARD_ALREADY_GIVEN = 'Bạn đã nhận Điểm Xanh cho đánh giá đầu tiên của sản phẩm này, lần này không cộng thêm.';
+const REWARD_ALREADY_GIVEN = 'Đã cộng Điểm Xanh cho đánh giá đầu của món này, lần này không cộng nữa.';
 const EDIT_HINT = 'Chỉ đánh giá đầu tiên của mỗi sản phẩm được cộng Điểm Xanh.';
 
 let mounted: Rendered[] = [];

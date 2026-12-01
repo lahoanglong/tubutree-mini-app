@@ -135,7 +135,7 @@ test.describe('Web khổ điện thoại: giá Giờ vàng ở nút mua và bả
     await plus.click();
     await plus.click();
     await expect(buy).toHaveAccessibleName(`Mua ngay ${vnd(5 * standing)}`);
-    await expect(page.locator('[data-section="pdp-flash-limit"]')).toHaveText(`Giá Giờ vàng tối đa ${LIMIT} sản phẩm mỗi khách. Mua 5 thì cả dòng tính giá thường.`);
+    await expect(page.locator('[data-section="pdp-flash-limit"]')).toHaveText(`Giờ vàng tối đa ${LIMIT} sản phẩm mỗi khách. Mua 5 thì cả dòng tính giá thường.`);
   });
 
   test('bảng chọn phân loại: nhãn Giờ vàng + Tối đa 3/khách, nút ghi đúng số khi vượt, ô Số lượng không nhảy khi ghi chú hiện, chip hết hàng ghi "Tạm hết hàng"', async ({ page, api, request }) => {

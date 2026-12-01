@@ -20,7 +20,6 @@ const DB_THUMB = 'https://content.pancake.vn/2-26/lcp-db.jpg';
 async function withPrisma<T>(fn: (prisma: { product: { updateMany(args: unknown): Promise<unknown> } }) => Promise<T>): Promise<T | null> {
   const url = seedDatabaseUrl();
   if (!writableTempDb(url)) return null;
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const { PrismaClient } = require(path.resolve(__dirname, '../../api/node_modules/@prisma/client')) as { PrismaClient: new (o: unknown) => any };
   const prisma = new PrismaClient({ datasources: { db: { url } } });
   try {
@@ -78,6 +77,7 @@ test('LCP Trang chủ 375×812 không banner, không Giờ vàng: kệ Bán ch�
       await setDbThumbs(false);
       await regenerateHome(page.request);
     } catch (e) {
+      // eslint-disable-next-line no-unsafe-finally -- cố ý: lỗi dọn dẹp chỉ ném khi thân ca đã xanh, không che lỗi gốc
       if (bodyPassed) throw e;
     }
   }

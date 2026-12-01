@@ -8,8 +8,10 @@ import {
   EMAIL_OTP_MAX_WRONG,
   EMAIL_OTP_TTL_MS,
   emailIdentityHash,
+  emailOtpBindingHash,
   generateEmailOtp,
   hashEmailOtp,
+  isEmailOtpBinding,
   maskEmail,
   normalizeEmail,
 } from './email-otp.rules';
@@ -31,7 +33,11 @@ export const INVALID_EMAIL_MESSAGE = 'Email chưa đúng định dạng. Bạn k
 export const EMAIL_LOGIN_UNAVAILABLE_MESSAGE = 'Đăng nhập bằng Email đang tạm ngưng. Bạn thử lại sau ít phút nhé.';
 export const EMAIL_SEND_FAILED_MESSAGE = 'Chưa gửi được mã tới email này. Bạn kiểm tra lại địa chỉ hoặc thử lại sau ít phút nhé.';
 export const OTP_EXPIRED_MESSAGE = 'Mã đã hết hạn hoặc đã dùng. Bấm "Gửi lại mã" để nhận mã mới.';
-export const OTP_LOCKED_MESSAGE = `Bạn nhập sai quá ${EMAIL_OTP_MAX_WRONG} lần. Bấm "Gửi lại mã" để nhận mã mới.`;
+// Mã bị huỷ khi sai đủ lượt của mã, hoặc khi hộp thư đã bị nhập sai quá nhiều trong giờ (trần chung chống dò mã): câu không nêu số lần.
+export const OTP_LOCKED_MESSAGE = 'Mã này đã bị huỷ vì nhập sai nhiều lần. Bấm "Gửi lại mã" để nhận mã mới.';
+/** Lần nhập không kèm cookie của trình duyệt đã xin mã: trang cũ mở từ trước bản cập nhật, trình duyệt khác, hay cookie bị xoá. */
+export const OTP_OTHER_BROWSER_MESSAGE = 'Mã này không dùng được trên trang này. Bạn bấm "Gửi lại mã" để nhận mã mới nhé.';
+export const EMAIL_OTP_WEB_ONLY_MESSAGE = 'Đăng nhập bằng Email chỉ dùng trên trang web Tubu Tree. Bạn tải lại trang rồi thử lại nhé.';
 export const otpWrongMessage = (left: number) => `Mã chưa đúng. Bạn còn ${left} lần thử.`;
 
 function limitMessage(reason: EmailOtpLimit, retryAfterSec: number): string {
@@ -103,13 +109,24 @@ export class EmailOtpService {
     return new ServiceUnavailableException({ statusCode: 503, error: 'Service Unavailable', code: 'EMAIL_LOGIN_UNAVAILABLE', message: EMAIL_LOGIN_UNAVAILABLE_MESSAGE });
   }
 
-  async request(rawEmail: unknown, ipKey: string, now = new Date(), captcha: EmailOtpCaptcha = {}): Promise<EmailOtpRequestResult> {
+  private otherBrowser(): BadRequestException {
+    return new BadRequestException({ statusCode: 400, error: 'Bad Request', code: 'EMAIL_OTP_OTHER_BROWSER', message: OTP_OTHER_BROWSER_MESSAGE });
+  }
+
+  /**
+   * `binding`: cookie trình duyệt (controller tự cấp khi thiếu). Mã cất kèm băm của nó; chỉ lần nhập từ đúng trình duyệt này mới được so mã và
+   * mới bị đếm lượt sai (W80-01).
+   */
+  async request(rawEmail: unknown, ipKey: string, binding: string, now = new Date(), captcha: EmailOtpCaptcha = {}): Promise<EmailOtpRequestResult> {
     const email = this.emailOrThrow(rawEmail);
+    if (!isEmailOtpBinding(binding)) {
+      throw new BadRequestException({ statusCode: 400, error: 'Bad Request', code: 'EMAIL_OTP_WEB_ONLY', message: EMAIL_OTP_WEB_ONLY_MESSAGE });
+    }
     const store = this.store;
     if (!store || !this.mailer.configured()) throw this.unavailable();
     await this.checkCaptcha(captcha, now);
 
-    const slot = { id: emailIdentityHash(email), ip: ipKey, day: vnDateKey(now) };
+    const slot = { id: emailIdentityHash(email), ip: ipKey, day: vnDateKey(now), binding: emailOtpBindingHash(binding) };
     const code = generateEmailOtp();
     let started;
     try {
@@ -148,24 +165,29 @@ export class EmailOtpService {
     return { email, resendAfterSec: Math.round(started.cooldownMs / 1000), expiresInSec: Math.round(EMAIL_OTP_TTL_MS / 1000) };
   }
 
-  /** Mã đúng thì trả email đã chuẩn hoá (mã bị xoá ngay, dùng một lần); sai/hết hạn thì ném 400 kèm mã lỗi ổn định cho web. */
-  async verify(rawEmail: unknown, code: string): Promise<string> {
+  /**
+   * Mã đúng thì trả email đã chuẩn hoá (mã bị xoá ngay, dùng một lần); sai/hết hạn thì ném 400 kèm mã lỗi ổn định cho web. Không kèm đúng cookie
+   * của trình duyệt đã xin mã thì 400 EMAIL_OTP_OTHER_BROWSER: không so mã, không trừ lượt, không tính vào khoá hộp thư.
+   */
+  async verify(rawEmail: unknown, code: string, binding: string | undefined): Promise<string> {
     const email = this.emailOrThrow(rawEmail);
     const store = this.store;
     if (!store) throw this.unavailable();
+    if (!isEmailOtpBinding(binding)) throw this.otherBrowser();
     let res;
     try {
-      res = await store.verify(emailIdentityHash(email), hashEmailOtp(this.secret(), email, code));
+      res = await store.verify(emailIdentityHash(email), hashEmailOtp(this.secret(), email, code), emailOtpBindingHash(binding));
     } catch (err) {
       this.logger.error(`Kho mã email lỗi khi xác minh ${maskEmail(email)}: ${err instanceof Error ? err.message : err}`);
       throw this.unavailable();
     }
     if (res.kind === 'ok') return email;
+    if (res.kind === 'unbound') throw this.otherBrowser();
     if (res.kind === 'wrong') {
       throw new BadRequestException({ statusCode: 400, error: 'Bad Request', code: 'EMAIL_OTP_WRONG', message: otpWrongMessage(res.attemptsLeft), attemptsLeft: res.attemptsLeft });
     }
     if (res.kind === 'locked') {
-      this.logger.warn(`Mã đăng nhập email của ${maskEmail(email)} bị huỷ sau ${EMAIL_OTP_MAX_WRONG} lần sai`);
+      this.logger.warn(`Mã đăng nhập email của ${maskEmail(email)} bị huỷ vì nhập sai (đủ ${EMAIL_OTP_MAX_WRONG} lần của mã, hoặc hộp thư quá trần sai trong giờ)`);
       throw new BadRequestException({ statusCode: 400, error: 'Bad Request', code: 'EMAIL_OTP_LOCKED', message: OTP_LOCKED_MESSAGE });
     }
     throw new BadRequestException({ statusCode: 400, error: 'Bad Request', code: 'EMAIL_OTP_EXPIRED', message: OTP_EXPIRED_MESSAGE });

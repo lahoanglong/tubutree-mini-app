@@ -93,7 +93,7 @@ export function requestListPendingPoints(r: { status: string; estimatedPoints?: 
 
 /** W179-B: câu thông báo và nhãn nút duy nhất khi khách đã mở đủ trần yêu cầu đổi rác. */
 export function maxOpenNotice(max: number): string {
-  return `Bạn đang có ${(max + 0).toLocaleString('vi-VN')} yêu cầu đổi rác chưa xong. Hoàn tất hoặc huỷ bớt rồi tạo yêu cầu mới nhé.`;
+  return `Bạn đang có ${(max + 0).toLocaleString('vi-VN')} yêu cầu đổi rác chưa xong. Xong hoặc huỷ bớt rồi tạo mới nhé.`;
 }
 
 export const MAX_OPEN_VIEW_CTA = 'Xem yêu cầu đang mở';
@@ -211,7 +211,7 @@ export function warehouseOnlyPointsNote(names: readonly string[], warehouseAvail
 /** Dòng nhắc ở quầy với món cần xử lý riêng (pin): chỉ dùng lý do nhận thiếu có sẵn, không thêm lý do mới. */
 export const HAZARDOUS_DESK_NOTES = [
   'Cất riêng vào thùng kín, không lẫn rác khác',
-  'Pin phồng hoặc chảy nước thì không đếm, không giữ lại, trả khách; chọn lý do nhận thiếu "Hỏng"',
+  'Pin phồng, chảy nước: không đếm, không giữ, trả khách; lý do nhận thiếu chọn "Hỏng"',
 ] as const;
 
 /** Ngày theo giờ Việt Nam (UTC+7), dạng yyyy-mm-dd, cùng quy ước `capDayKey` của máy chủ. */
@@ -334,7 +334,7 @@ export const homePickupCopy = {
     cancelDoneRefundCash: (points: string | null, cash: string) =>
       points ? `Đã huỷ đơn thu gom, hoàn ${points} điểm và ${cash} về Ví` : `Đã huỷ đơn thu gom, hoàn ${cash} về Ví`,
     qrTitle: 'Chuyển khoản phí lấy rác',
-    qrHint: 'Đơn thu gom tự tạo sau khi kế toán xác nhận khoản này. Huỷ hoặc bưu tá không lấy được rác, phí hoàn về Ví Tubu.',
+    qrHint: 'Kế toán xác nhận xong thì đơn thu gom tự tạo. Huỷ hoặc bưu tá không lấy được rác: hoàn phí về Ví Tubu.',
     qrBankLabel: 'Ngân hàng',
     qrAccountLabel: 'Số tài khoản',
     qrHolderLabel: 'Chủ tài khoản',

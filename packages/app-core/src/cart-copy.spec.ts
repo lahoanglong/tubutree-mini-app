@@ -12,6 +12,6 @@ describe('cart-copy', () => {
     expect(CART_EMPTY).toEqual({ heading: 'Giỏ còn trống đấy', body: 'Khám phá sản phẩm Tubu chọn riêng cho bạn', cta: 'Khám phá ngay' });
   });
   it('điểm bị giữ', () => {
-    expect(heldPointsNote(1250)).toBe('1.250 điểm từ đơn còn trong hạn hoặc đang chờ xử lý đổi/trả chưa dùng được');
+    expect(heldPointsNote(1250)).toBe('1.250 điểm chưa dùng được: đơn còn trong hạn hoặc đang xử lý đổi/trả');
   });
 });

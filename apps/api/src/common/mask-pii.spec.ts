@@ -1,4 +1,4 @@
-import { maskPhone, maskPhoneEnds, maskPhoneOrNull, maskVnPhonesInText } from './mask-pii';
+import { maskPhone, maskPhoneEnds, maskPhoneLikeRuns, maskPhoneOrNull, maskVnPhonesInText } from './mask-pii';
 
 describe('mask-pii (R2-PLATFORM-10: không ghi SĐT nguyên văn vào log)', () => {
   it('SĐT giữ 3 số đầu + 3 số cuối', () => {
@@ -78,5 +78,73 @@ describe('maskVnPhonesInText: chỉ che SĐT VN, giữ mã đối soát của k�
     for (const keep of ['FT26270123456789', 'CK 12.500.000đ', '12500000', 'Mã GD FT26270001 · đơn TB-20261018-0007', 'đơn 900033', '84000000đ', 'TUBU20261018123', 'DLR1', 'TB-20261018-0007']) {
       expect(maskVnPhonesInText(keep)).toBe(keep);
     }
+  });
+});
+
+describe('maskVnPhonesInText: biến thể SĐT lọt phiếu soạn hàng và ghi chú kho (w81-01)', () => {
+  // [đầu vào, đầu ra]: chỉ còn 3 số cuối, ký tự cách và nhãn giữ nguyên.
+  const masked: Array<[string, string]> = [
+    ['sdt0912345678', 'sdt*******678'],
+    ['SDT0912345678', 'SDT*******678'],
+    ['sđt0912345678', 'sđt*******678'],
+    ['SĐT0912345678', 'SĐT*******678'],
+    ['Sđt0912.345.678', 'Sđt****.***.678'],
+    ['dt0912345678', 'dt*******678'],
+    ['đt84912345678', 'đt********678'],
+    ['tel0912345678', 'tel*******678'],
+    ['Zalo0912345678', 'Zalo*******678'],
+    ['hotline0912345678', 'hotline*******678'],
+    ['lh0912345678', 'lh*******678'],
+    ['gọi0912345678 trước khi giao', 'gọi*******678 trước khi giao'],
+    ['0912|345|678', '****|***|678'],
+    ['0912 | 345 | 678', '**** | *** | 678'],
+    ['chị Lan 0912|345678', 'chị Lan ****|***678'],
+    ['+84|912|345|678', '+**|***|***|678'],
+    ['0912\\345\\678', '****\\***\\678'],
+    ['0912·345·678', '****·***·678'],
+    ['0912•345•678', '****•***•678'],
+    ['sdt0912|345|678', 'sdt****|***|678'],
+    ['ĐTDĐ0912345678', 'ĐTDĐ*******678'],
+    ['dtdd0912345678', 'dtdd*******678'],
+    ['dd0912345678', 'dd*******678'],
+    ['số0912345678', 'số*******678'],
+    ['Số0912 345 678', 'Số**** *** 678'],
+    ['sodt0912345678', 'sodt*******678'],
+    ['sốđt0912345678', 'sốđt*******678'],
+  ];
+
+  it.each(masked)('che %j', (raw, out) => {
+    expect(maskVnPhonesInText(raw)).toBe(out);
+  });
+
+  // Mã đơn, mã vận đơn, số tiền, mã giao dịch: kế toán và kho còn phải đọc được.
+  const kept = [
+    'TB-20261018-0007',
+    'TUBU20261018123',
+    'đơn 900033',
+    'SPXVN0123456789',
+    'GHN0912345678',
+    'SO0912345678',
+    'VNLH0912345678',
+    'abcsdt0912345678',
+    'abcdd0912345678',
+    'xso0912345678',
+    'FT26270123456789',
+    '120.000đ|150.000đ',
+    '1.250.000đ | 990.000đ',
+    'Tổng 84.000.000đ',
+    'giao 08:30 - 09:30',
+    'đơn TB-20261018-0007 | TB-20261018-0008',
+    'sdt 901 234 567',
+  ];
+
+  it.each(kept)('giữ nguyên %j', (raw) => {
+    expect(maskVnPhonesInText(raw)).toBe(raw);
+  });
+});
+
+describe('maskPhoneLikeRuns: dấu "|" giữa các nhóm số cũng là ký tự cách (w81-01)', () => {
+  it('0912|345|678 chỉ còn 3 số cuối', () => {
+    expect(maskPhoneLikeRuns('0912|345|678')).toBe('****|***|678');
   });
 });

@@ -77,6 +77,9 @@ export ZALOPAY_APP_ID= ZALOPAY_KEY1= ZALOPAY_KEY2= ACCESSTRADE_TOKEN= ACCESSTRAD
 export OPS_ALERT_WEBHOOK_URL= OPS_ALERT_EMAIL_TO= SMTP_HOST= SMTP_USER= SMTP_PASS=
 export DEEPSEEK_API_KEY= GEMINI_API_KEY= ANTIGRAVITY_GATEWAY_URL= ANTIGRAVITY_GATEWAY_KEY=
 export AUTH_COOKIE_DOMAIN= AUTH_COOKIE_SAMESITE=lax ZALO_APP_ID= ZALO_OA_ID=
+# App ID giả (không bí mật, giống docker-build.yml) cho bản build web: thiếu nó thì nút Zalo không hiện và các spec Zalo trên web tự bỏ qua.
+# Không có trang Zalo thật nào nhận id này: spec chặn oauth.zaloapp.com bằng page.route, phía API ZALO_APP_ID vẫn rỗng.
+export NEXT_PUBLIC_ZALO_APP_ID=1111111111
 # Token bypass (API đòi ≥ 32 ký tự) cho fetch của máy chủ web: `next build`, SSR và lượt làm mới ISR đều đi từ một IP, không được chạm trần
 # 300 request/phút/route của khách (429 lúc build là trang ISR rỗng tới hết revalidate). Trình duyệt của test không gửi header này.
 export THROTTLE_BYPASS_TOKEN="gate-ssr-$(openssl rand -hex 24)"

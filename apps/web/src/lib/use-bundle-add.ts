@@ -11,6 +11,7 @@ import { ApiError } from './client-api';
 import { actionErrorText, isBusinessMessage } from './error-text';
 import { guestCartFlagNow } from './guest-cart/flag';
 import { addGuestLines, GUEST_CART_MAX_LINES } from './guest-cart/store';
+import { isGuestNow } from './guest-now';
 import { loginHref } from './return-to';
 import { serverRejectedState } from './server-rejected-state';
 import { settleWithin } from './settle-within';
@@ -77,6 +78,8 @@ export function useBundleAdd(staleKeys: readonly (readonly unknown[])[]) {
   const phase = useAuthPhase();
   const inflight = useRef(false);
   const [result, setResult] = useState<BundleAddResult | null>(null);
+  // Lượt của khách chờ cờ giỏ khách (tối đa GUEST_CART_FLAG_WAIT_MS): nút báo bận, không im lặng nuốt cú chạm thứ hai.
+  const [guestBusyId, setGuestBusyId] = useState<string | null>(null);
   const mutation = useMutation({
     mutationFn: (v: BundleAdd) => addAllToCart(v.lines.map(({ variationId, quantity }) => ({ variationId, quantity }))),
     onSuccess: (cart, v) => {
@@ -97,6 +100,7 @@ export function useBundleAdd(staleKeys: readonly (readonly unknown[])[]) {
   const addAsGuest = async (v: BundleAdd) => {
     let keepLock = false;
     setResult(null);
+    setGuestBusyId(v.id);
     try {
       const guestLines = v.lines.flatMap((l) => (l.slug ? [{ variationId: l.variationId, slug: l.slug, quantity: l.quantity }] : []));
       if (guestLines.length === v.lines.length && (await guestCartFlagNow(qc))) {
@@ -118,13 +122,14 @@ export function useBundleAdd(staleKeys: readonly (readonly unknown[])[]) {
       }
       router.push(loginHref(pathname));
     } finally {
+      setGuestBusyId(null);
       if (!keepLock) inflight.current = false;
     }
   };
   return {
     add: (v: BundleAdd) => {
       if (inflight.current || v.lines.length === 0) return;
-      if (phase === 'guest') {
+      if (isGuestNow(phase)) {
         inflight.current = true;
         void addAsGuest(v);
         return;
@@ -133,7 +138,7 @@ export function useBundleAdd(staleKeys: readonly (readonly unknown[])[]) {
       setResult(null);
       mutation.mutate(v);
     },
-    busyId: mutation.isPending ? mutation.variables?.id : undefined,
+    busyId: mutation.isPending ? mutation.variables?.id : (guestBusyId ?? undefined),
     /** Đọc khoá đồng bộ: đúng ngay trong cú bấm, khác `busyId` chỉ đúng sau lần vẽ kế. Để nơi có thêm đường thêm giỏ khác (dải Mua lại món quen) khoá chéo. */
     isBusy: () => inflight.current,
     result,

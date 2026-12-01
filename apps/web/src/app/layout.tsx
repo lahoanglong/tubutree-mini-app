@@ -25,9 +25,12 @@ export const viewport: Viewport = { width: 'device-width', initialScale: 1, view
 
 // Hai bản Inter dùng nhiều nhất (400 chữ thường, 600 nhãn và tiêu đề) tải trước để chữ không đổi phông giữa chừng; `new URL` ra đúng tệp mà
 // @font-face của design-tokens (globals.css) trỏ tới, nên không tải trùng. 500 và 700 vẫn tải khi cần.
+// Fraunces 600 (tiêu đề trang, PageHeader) cũng vậy: 'Fraunces Fallback' (globals.css) chỉ có ở máy có Georgia; Android và Linux rơi vào phông serif
+// rộng hơn, tiêu đề dài ở 375px xuống hai dòng rồi về một dòng khi Fraunces tải xong.
 const PRELOAD_FONTS = [
   new URL('../../../../packages/design-tokens/src/fonts/inter-400.woff2', import.meta.url),
   new URL('../../../../packages/design-tokens/src/fonts/inter-600.woff2', import.meta.url),
+  new URL('../../../../packages/design-tokens/src/fonts/fraunces-600.woff2', import.meta.url),
 ];
 
 const siteHost = (() => {

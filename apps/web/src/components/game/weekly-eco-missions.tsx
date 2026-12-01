@@ -121,7 +121,7 @@ export function WeeklyEcoMissions({ onGo, ...rhythm }: WeeklyEcoMissionsProps) {
         <span className="text-label tabular-nums text-stone-600">{weeklyEcoCopy.count(eco.doneCount, eco.total)}</span>
       </div>
       {!eco.allDone && (
-        <ul className={`m-0 grid list-none gap-2 p-0 ${eco.total === 2 ? 'grid-cols-2' : 'grid-cols-3'}`} data-count={eco.total}>
+        <ul className={`m-0 grid list-none gap-2 p-0 ${eco.total <= 2 ? 'grid-cols-2' : 'grid-cols-3'}`} data-count={eco.total}>
           {eco.missions.map((m) => (
             <Pill key={m.id} m={m} onGo={onGo} needsPhone={m.id === 'play' && eco.playNeedsPhone} />
           ))}

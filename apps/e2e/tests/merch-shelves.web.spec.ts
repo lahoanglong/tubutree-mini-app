@@ -137,11 +137,9 @@ test.describe('Admin — Xếp kệ (mock API)', () => {
 });
 
 /** Ghi vào DB tạm của web-gate (writableTempDb), không bao giờ vào DB dùng chung. Trả null khi DB không phải DB tạm. */
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
 async function withTempDb<T>(fn: (prisma: any) => Promise<T>): Promise<T | null> {
   const url = seedDatabaseUrl();
   if (!writableTempDb(url)) return null;
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const { PrismaClient } = require(path.resolve(__dirname, '../../api/node_modules/@prisma/client')) as { PrismaClient: new (o: unknown) => any };
   const prisma = new PrismaClient({ datasources: { db: { url } } });
   try {
@@ -151,7 +149,6 @@ async function withTempDb<T>(fn: (prisma: any) => Promise<T>): Promise<T | null>
   }
 }
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
 const setConfig = (prisma: any, key: string, value: unknown) => prisma.systemConfig.upsert({ where: { key }, create: { key, value, category: 'merch' }, update: { value } });
 
 dbTest.describe('Web khách — /ban-chay khi kệ Bán chạy chọn tay (DB tạm)', () => {

@@ -312,6 +312,39 @@ describe('/tai-khoan/diem-xanh — điểm danh chỉ ở Vườn Xanh: trang ch
     expect(checkInButtons(c)).toHaveLength(0);
   });
 
+  it('hỏi trạng thái điểm danh cùng lúc với thẻ hạng (không đợi thẻ hạng về mới hỏi); /vuon-xanh chưa có trên web thì không hỏi', async () => {
+    state.readyRoutes = new Set(['/vuon-xanh']);
+    state.pending.add('/me/loyalty');
+    await mount();
+    expect(state.calls.some((x) => x.path === '/me/daily-check-in')).toBe(true);
+    mounted.pop()!.unmount();
+    state.calls = [];
+    state.readyRoutes = new Set();
+    await mount();
+    expect(state.calls.some((x) => x.path === '/me/daily-check-in')).toBe(false);
+  });
+
+  it('trạng thái điểm danh về sau thẻ hạng: dòng Vườn Xanh giữ chỗ sẵn (mở được /vuon-xanh), về thì đổi chữ tại chỗ, không chèn dòng mới đẩy trang (CLS)', async () => {
+    state.readyRoutes = new Set(['/vuon-xanh']);
+    let release!: () => void;
+    state.holds.set('/me/daily-check-in', new Promise<void>((resolve) => { release = resolve; }));
+    const c = await mount();
+    const rows = () => c.querySelectorAll('[data-testid="offers-garden-row"]');
+    expect(rows()).toHaveLength(1);
+    const held = rows()[0]!;
+    expect(held.getAttribute('aria-label')).toBe('Vườn Xanh');
+    // Cùng dòng phụ một dòng như khi trạng thái đã về: hai bản cao bằng nhau.
+    expect(held.textContent).toContain('Mở Vườn Xanh');
+    click(held.querySelector('[role="button"]') as HTMLElement);
+    expect(state.push).toHaveBeenCalledWith('/vuon-xanh');
+    await act(async () => release());
+    await flush(8);
+    expect(rows()).toHaveLength(1);
+    expect(rows()[0]).toBe(held);
+    expect(held.getAttribute('aria-label')).toBe('Hôm nay bạn chưa điểm danh');
+    expect(checkInButtons(c)).toHaveLength(0);
+  });
+
   it('không còn thẻ 7 ô, luật điểm danh hay ô báo kết quả điểm danh', async () => {
     state.readyRoutes = new Set(['/vuon-xanh']);
     const c = await mount();
@@ -319,17 +352,21 @@ describe('/tai-khoan/diem-xanh — điểm danh chỉ ở Vườn Xanh: trang ch
     expect(c.querySelector('[data-testid="daily-check-in"]')).toBeNull();
   });
 
-  it('tải trạng thái lỗi hoặc /vuon-xanh chưa có trên web: không vẽ dòng, trang vẫn đủ', async () => {
+  it('tải trạng thái lỗi: giữ dòng "Vườn Xanh" chung (không gỡ dòng giữ chỗ làm trang nhảy), không báo đã/chưa; /vuon-xanh chưa có trên web: không vẽ dòng', async () => {
     state.readyRoutes = new Set(['/vuon-xanh']);
     state.fail.add('/me/daily-check-in');
     const failed = await mount();
     expect(strip(failed)).toBeNull();
+    const rows = failed.querySelectorAll('[data-testid="offers-garden-row"]');
+    expect(rows).toHaveLength(1);
+    expect(rows[0]!.getAttribute('aria-label')).toBe('Vườn Xanh');
+    expect(rows[0]!.textContent).toContain('Mở Vườn Xanh');
     expect(failed.textContent).toContain('Lịch sử Điểm Xanh');
     mounted.pop()!.unmount();
     state.fail = new Set();
     state.readyRoutes = new Set();
     const notReady = await mount();
-    expect(strip(notReady)).toBeNull();
+    expect(notReady.querySelector('[data-testid="offers-garden-row"]')).toBeNull();
   });
 });
 
@@ -481,7 +518,7 @@ describe('/tai-khoan/diem-xanh — thẻ thành viên số', () => {
   it('posCreditEnabled=false: không hứa tích điểm tại quầy', async () => {
     state.card = { ...state.card!, posCreditEnabled: false };
     await open();
-    expect(document.querySelector('[role="dialog"]')!.textContent).toContain('chỉ tích khi mua hàng online');
+    expect(document.querySelector('[role="dialog"]')!.textContent).toContain('chỉ tích khi mua online');
   });
 
   it('chép mã thành công: báo "Đã sao chép", nút đổi thành "Đã chép"', async () => {
@@ -573,7 +610,7 @@ describe('/tai-khoan/diem-xanh — tubu-w21-02: đổi điểm trước khi hế
     expect(frame.className).toContain('p-4');
     expect(frame.querySelector('img[alt="QR"], [data-qr-placeholder]')).not.toBeNull();
     expect(dialog.querySelector('[data-testid="member-card-offline-hint"]')?.textContent).toBe(
-      'Mất mạng ở quầy? Chụp màn hình thẻ này trước: mã không đổi nên vẫn quét được.',
+      'Mất mạng ở quầy? Chụp sẵn thẻ này, mã không đổi nên vẫn quét được.',
     );
   });
 

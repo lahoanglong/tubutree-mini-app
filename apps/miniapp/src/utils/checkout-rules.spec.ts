@@ -108,7 +108,7 @@ describe('checkoutPoints', () => {
       balance: 500,
       usable: 200,
       label: 'Dùng được 200/500 điểm',
-      lockNote: '300 điểm từ đơn còn trong hạn hoặc đang chờ xử lý đổi/trả chưa dùng được',
+      lockNote: '300 điểm chưa dùng được: đơn còn trong hạn hoặc đang xử lý đổi/trả',
       convertedNote: null,
       converted: 0,
     });
@@ -129,7 +129,7 @@ describe('checkoutPoints', () => {
     expect(checkoutPoints({ pointsBalance: 80, lockedPoints: 80, redeemablePoints: 0 }, 0)).toEqual({
       balance: 80,
       usable: 0,
-      label: '80 điểm từ đơn còn trong hạn hoặc đang chờ xử lý đổi/trả chưa dùng được',
+      label: '80 điểm chưa dùng được: đơn còn trong hạn hoặc đang xử lý đổi/trả',
       lockNote: null,
       convertedNote: null,
       converted: 0,
@@ -177,7 +177,7 @@ describe('checkoutPoints — điểm quy đổi không hết hạn (PD-3)', () =
     expect(r.balance).toBe(600);
     expect(r.usable).toBe(300);
     expect(r.label).toBe('Dùng được 300/600 điểm');
-    expect(r.lockNote).toBe('300 điểm từ đơn còn trong hạn hoặc đang chờ xử lý đổi/trả chưa dùng được');
+    expect(r.lockNote).toBe('300 điểm chưa dùng được: đơn còn trong hạn hoặc đang xử lý đổi/trả');
     expect(r.convertedNote).toBe('trong đó 100 điểm không hết hạn, trả tới 100% giá trị hàng');
   });
 
@@ -245,16 +245,16 @@ describe('checkoutPoints — số ≥ 1.000 có dấu phân cách nghìn (C-080)
   it('"Dùng được 48/65.000 điểm" thay vì "48/65000"', () => {
     const r = checkoutPoints({ pointsBalance: 65_000, lockedPoints: 64_952, redeemablePoints: 48 }, 0);
     expect(r.label).toBe('Dùng được 48/65.000 điểm');
-    expect(r.lockNote).toBe('64.952 điểm từ đơn còn trong hạn hoặc đang chờ xử lý đổi/trả chưa dùng được');
+    expect(r.lockNote).toBe('64.952 điểm chưa dùng được: đơn còn trong hạn hoặc đang xử lý đổi/trả');
   });
 
   it('"Bạn đang có 1.250 điểm"', () => {
     expect(checkoutPoints({ pointsBalance: 1250, lockedPoints: 0, redeemablePoints: 1250 }, 0).label).toBe('Bạn đang có 1.250 điểm');
   });
 
-  it('toàn bộ đang khoá: "12.000 điểm từ đơn còn trong hạn..."', () => {
+  it('toàn bộ đang khoá: "12.000 điểm chưa dùng được: ..."', () => {
     expect(checkoutPoints({ pointsBalance: 12_000, lockedPoints: 12_000, redeemablePoints: 0 }, 0).label).toBe(
-      '12.000 điểm từ đơn còn trong hạn hoặc đang chờ xử lý đổi/trả chưa dùng được',
+      '12.000 điểm chưa dùng được: đơn còn trong hạn hoặc đang xử lý đổi/trả',
     );
   });
 });

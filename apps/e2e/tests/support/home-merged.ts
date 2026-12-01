@@ -68,5 +68,5 @@ export function mockMergedHome(api: MockApi): void {
 }
 
 export function lonePersonalCalls(api: MockApi): string[] {
-  return MERGED_LONE_ENDPOINTS.flatMap((p) => api.callsTo('GET', p).map((c) => `GET ${p}`));
+  return MERGED_LONE_ENDPOINTS.flatMap((p) => api.callsTo('GET', p).map(() => `GET ${p}`));
 }

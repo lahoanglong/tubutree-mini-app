@@ -236,6 +236,13 @@ describe('/doi-rac trang vào (§4.1)', () => {
     expect(link(c, '/doi-rac/quy-dinh')?.textContent).toContain('Thể lệ chương trình');
   });
 
+  it('đang chờ /waste/me: khung chờ nằm trong vùng aria-busy để chân trang gọn ẩn tới khi dữ liệu về (footer CLS)', async () => {
+    state.me = new Promise(() => {});
+    const c = await mount();
+    expect(c.querySelector('[aria-busy="true"] [data-skeleton]')).not.toBeNull();
+    expect(c.querySelector('[aria-busy="true"]')!.closest('[role="status"]')).toBeNull();
+  });
+
   it('không có deskPoints → không có lối vào quầy', async () => {
     const c = await mount();
     expect(c.textContent).toContain('Điểm Xanh của bạn');

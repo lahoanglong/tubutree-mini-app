@@ -38,6 +38,7 @@ import { formatPoints } from '../../common/format-points';
 import { assertActiveStaff } from '../../common/staff-access';
 import { generateWasteCode } from '../waste-exchange/waste-codes';
 import { loadPointExpiryTxns, lotRecoverable, nextPointExpiry, orderLotKey } from './loyalty-expiry.service';
+import { resolveMergedUserId } from '../wallet/referral-reward';
 import { withMarketplaceNote } from './marketplace-points-note';
 
 /** Số dòng tối đa mỗi lần đọc lịch sử điểm (cũng là số dòng khi client cũ không gửi limit). */
@@ -1607,7 +1608,20 @@ export class LoyaltyService {
     if (phone) or.push({ phone, phoneVerifiedAt: { not: null } });
     if (codes.length > 0) or.push({ referralCode: { in: codes } });
 
-    const found = await this.prisma.user.findMany({ where: { OR: or }, take: 2, include: { tier: true } });
+    const rows = await this.prisma.user.findMany({ where: { OR: or }, take: 4, include: { tier: true } });
+    // Dòng đã gộp (phiên khách, tài khoản Email admin gộp vào tài khoản Zalo) giữ mã giới thiệu cũ in trên thẻ: điểm tại quầy
+    // phải về tài khoản đang dùng, và mã cũ + SĐT mới của cùng một người không phải hai thành viên.
+    const members = new Map<string, (typeof rows)[number]>();
+    for (const u of rows) {
+      if (!u.mergedIntoId) {
+        members.set(u.id, u);
+        continue;
+      }
+      const rootId = await resolveMergedUserId(this.prisma, u.id);
+      const root = rootId ? await this.prisma.user.findUnique({ where: { id: rootId }, include: { tier: true } }) : null;
+      if (root && !root.mergedIntoId) members.set(root.id, root);
+    }
+    const found = [...members.values()];
     if (found.length === 0) {
       throw new NotFoundException('Không tìm thấy thành viên với mã này.');
     }

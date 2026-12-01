@@ -4,7 +4,8 @@
 #
 # Dùng (từ gốc repo, máy dev chạy qua cổng RAM):
 #   /tmp/run-locked-gate.sh bash scripts/release/pre-submit-check.sh [--only b1,b2] [--skip b1,b2]
-# Các bước (theo thứ tự): typecheck mini-build mini-bundle mini-entry mini-lazy zalo-check preflight go-live jest-api race vitest pw-mini pw-mini-www pw-web pw-web-db
+# Các bước (theo thứ tự): typecheck e2e-lint mini-build mini-bundle mini-entry mini-lazy zalo-check preflight go-live jest-api race vitest pw-mini pw-mini-www pw-web
+#   footer-cls pw-web-db
 # Biến:
 #   PRE_SUBMIT_OUT                 thư mục log (mặc định /tmp/pre-submit-<sha 8 ký tự>)
 #   MINI_ENV_PRODUCTION            tệp .env.production của Mini (như gói ZMP); bỏ trống thì dùng apps/miniapp/.env.production nếu có. Tệp chép vào chỉ để
@@ -16,6 +17,7 @@
 #   PRE_SUBMIT_BASE                ref gốc cho wave-preflight (mặc định merge-base với origin/main)
 #   WEB_GATE                       script e2e web (mặc định apps/e2e/scripts/web-gate.sh)
 #   PW_WORKERS                     số worker Playwright (mặc định 2); PW web các spec đọc cờ ở máy chủ chạy lại riêng với 1 worker (bước pw-web-db)
+#   FOOTER_CLS_ROWS                số lượt đo CLS chân trang phải có trong log pw-web (mặc định 6 = 3 trang x 2 project web)
 #   RACE_PG_PORT / RACE_REDIS_PORT cổng Postgres/Redis tạm của bước race (mặc định 5638/6438)
 #   PRE_SUBMIT_MINI_PORT / PRE_SUBMIT_MINI_WWW_PORT cổng Vite dev / vite preview của hai bước Playwright Mini (mặc định 5613/5623). Không dùng cổng 3113
 #                                  mặc định: playwright.config.ts dùng lại máy chủ đang nghe ở đó, có thể là Vite của worktree khác.
@@ -71,6 +73,8 @@ typecheck() {
   (cd apps/e2e && npx tsc --noEmit -p tsconfig.json) && echo "tsc apps/e2e: 0 lỗi" && node "$LIB" typecheck "$OUT/typecheck-turbo.txt" "$TYPECHECK_TASKS"
 }
 step typecheck typecheck
+# Spec e2e không thuộc turbo typecheck/lint của app nào: lint riêng, cảnh báo cũng đỏ.
+step e2e-lint pnpm --filter @tubutree/e2e lint
 
 # --- Mini App: bản build như gói ZMP ------------------------------------------------------------------------------------------------------------
 # Chạy trong subshell của step(): trap EXIT chỉ dọn tệp bước này chép vào, kể cả khi bị Ctrl-C/kill giữa chừng. Tệp .env.production có sẵn (git bỏ qua,
@@ -158,6 +162,13 @@ step vitest vitest_all
 step pw-mini bash -c "cd apps/e2e && CI=1 E2E_SCOPE=miniapp E2E_MINIAPP_PORT=${PRE_SUBMIT_MINI_PORT:-5613} npx playwright test --project='Zalo Mini App' --workers=$PW_WORKERS --retries=0 --reporter=line --output='$OUT/pw-mini-results'"
 step pw-mini-www bash -c "cd apps/e2e && CI=1 E2E_MINI_WWW_PORT=${PRE_SUBMIT_MINI_WWW_PORT:-5623} npx playwright test -c playwright.mini-www.config.ts --workers=$PW_WORKERS --retries=0 --output='$OUT/pw-mini-www-results'"
 step pw-web bash "$WEB_GATE" --workers="$PW_WORKERS" --retries=0 --reporter=line --output="$OUT/pw-web-results"
+# Số CLS chân trang gọn (footer-cls.web.spec.ts chạy trong pw-web): in từng trang, đỏ khi thiếu lượt đo hay vượt trần của trang (`max=`). Chỉ đọc log khi pw-web chạy
+# ngay lần này: $OUT theo SHA nên `--only footer-cls` hay `--skip pw-web` sẽ đọc log của lần chạy trước, không đo cây hiện tại.
+if wanted pw-web; then
+  step footer-cls node "$LIB" footer-cls "$OUT/pw-web.txt" "${FOOTER_CLS_ROWS:-6}"
+else
+  record footer-cls "BỎ QUA" "(pw-web không chạy lần này, không đọc log cũ)"; NOT_RUN=$((NOT_RUN + 1))
+fi
 # Trang /don đọc cờ khách vãng lai ở máy chủ: các spec bật cờ thật trong DB tạm chỉ chạy khi một worker (support/guest-checkout-flag.ts).
 step pw-web-db bash "$WEB_GATE" tests/web-guest-checkout.web.spec.ts tests/pre-submit-order-code.web.spec.ts --project='Web Customer' --project='Web Customer Mobile' --workers=1 --retries=0 --reporter=line --output="$OUT/pw-web-db-results"
 

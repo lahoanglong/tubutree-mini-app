@@ -8,7 +8,7 @@ const mocks = vi.hoisted(() => ({
   coreGet: vi.fn(),
   addToCart: vi.fn(),
   notify: vi.fn(),
-  config: { loyalty: { vndPerPointRedeem: 1 } } as { loyalty?: { vndPerPointRedeem?: number } },
+  config: { loyalty: { vndPerPointRedeem: 1 } } as { loyalty?: { vndPerPointRedeem?: number; maxRedeemPct?: number } },
 }));
 
 vi.mock('../../services/core-http', () => ({ coreHttp: { get: mocks.coreGet } }));
@@ -68,6 +68,17 @@ describe('PostScanOffer (Mini App)', () => {
     mocks.config = { loyalty: { vndPerPointRedeem: 100 } };
     renderCard(598);
     expect(await screen.findByTestId('post-scan-value')).toHaveTextContent('≈ 59.800đ giảm cho lần mua sau');
+  });
+
+  it('trần dùng điểm 20% (w81-01): 2.000 điểm cần đơn từ 10.000đ mới dùng hết; trần 0 thì không hứa giảm', async () => {
+    mocks.config = { loyalty: { vndPerPointRedeem: 1, maxRedeemPct: 0.2 } };
+    const { unmount } = renderCard(2_000);
+    expect(await screen.findByTestId('post-scan-value')).toHaveTextContent('≈ 2.000đ giảm cho đơn từ 10.000đ');
+    unmount();
+    mocks.config = { loyalty: { vndPerPointRedeem: 1, maxRedeemPct: 0 } };
+    renderCard(2_000);
+    await screen.findByRole('button', { name: 'Thêm Túi Refill a 2L vào giỏ' });
+    expect(screen.queryByTestId('post-scan-value')).toBeNull();
   });
 
   it('thêm một chạm: đúng phân loại, số lượng 1; chạm đúp một lệnh; nút thành "Đã thêm" và khoá, báo thành công', async () => {

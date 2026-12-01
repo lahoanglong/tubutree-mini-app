@@ -67,6 +67,7 @@ import { couponRoiBatch, ZERO_COUPON_ROI } from './coupon-roi';
 import { NEW_CUSTOMER_SQL } from './admin-source-report';
 import { redactConfigRows, redactValueForKey, restoreRedactedSecrets } from './config-redaction';
 import { isDeadConfigKey } from '../system-config/dead-config-keys';
+import { ZALO_LINK_TESTER_IDS_KEY } from '../system-config/zalo-link-public';
 import { configPartnerKey, hasAdminConfigRule, validateAdminConfigValue } from './admin-config-rules';
 import {
   DEALER_PRICE_CSV_MAX_ROWS,
@@ -993,7 +994,7 @@ export class AdminService {
       this.prisma.userAdminEvent.findMany({
         where: {
           userId,
-          kind: { in: ['ROLE', 'STAFF_PERMISSIONS', 'BLOCK', 'UNBLOCK', 'WALLET_FORFEIT', 'COMMISSION_FORFEIT', 'AFFILIATE_REVOKE', 'ZALO_LINKED', 'ZALO_LINK_CONFLICT'] },
+          kind: { in: ['ROLE', 'STAFF_PERMISSIONS', 'BLOCK', 'UNBLOCK', 'WALLET_FORFEIT', 'COMMISSION_FORFEIT', 'AFFILIATE_REVOKE', 'ZALO_LINKED', 'ZALO_LINK_CONFLICT', 'ACCOUNT_MERGED'] },
         },
         orderBy: { createdAt: 'desc' },
         take: 100,
@@ -1048,7 +1049,7 @@ export class AdminService {
       points,
       roleHistory: events.filter((e) => e.kind === 'ROLE' || e.kind === 'STAFF_PERMISSIONS' || e.kind === 'AFFILIATE_REVOKE' || e.kind === 'COMMISSION_FORFEIT').map(withActor),
       blockHistory: [
-        ...events.filter((e) => ['BLOCK', 'UNBLOCK', 'WALLET_FORFEIT', 'ZALO_LINKED', 'ZALO_LINK_CONFLICT'].includes(e.kind)),
+        ...events.filter((e) => ['BLOCK', 'UNBLOCK', 'WALLET_FORFEIT', 'ZALO_LINKED', 'ZALO_LINK_CONFLICT', 'ACCOUNT_MERGED'].includes(e.kind)),
         ...sessionEvents,
       ]
         .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())
@@ -1963,9 +1964,26 @@ export class AdminService {
     const partnerKey = configPartnerKey(key);
     const partner = partnerKey ? await this.prisma.systemConfig.findUnique({ where: { key: partnerKey }, select: { value: true } }) : null;
     validateAdminConfigValue(key, restored, partner?.value);
+    if (key === ZALO_LINK_TESTER_IDS_KEY) await this.assertZaloTestersExist(restored as string[]);
     await this.config.set(key, restored, adminId);
     this.logger.warn(`Admin ${adminId} cập nhật cấu hình ${key}.`);
     return { ok: true, key, value: redactValueForKey(key, restored) };
+  }
+
+  /**
+   * Danh sách tester so với users.id. Admin dễ dán nhầm mã Zalo (cũng là chuỗi chữ số, qua được luật dạng mã), hoặc giữ mã tài khoản đã
+   * gộp/đã khoá (JwtStrategy từ chối, không bao giờ gọi /me): lưu thì "đã lưu" mà không ai thấy nút. Chặn lúc lưu và nêu đúng mã.
+   */
+  private async assertZaloTestersExist(ids: string[]) {
+    if (ids.length === 0) return;
+    const found = await this.prisma.user.findMany({ where: { id: { in: ids }, mergedIntoId: null, isBlocked: false }, select: { id: true } });
+    const known = new Set(found.map((u) => u.id));
+    const missing = ids.filter((id) => !known.has(id));
+    if (missing.length) {
+      throw new BadRequestException(
+        `"${ZALO_LINK_TESTER_IDS_KEY}": mã ${missing.join(', ')} không phải tài khoản đang dùng (không có, đã gộp hoặc đã khoá). Bỏ các mã này hoặc dán đúng mã tài khoản (users.id).`,
+      );
+    }
   }
 
   // ── Coupons ──

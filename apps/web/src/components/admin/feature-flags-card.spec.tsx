@@ -46,6 +46,14 @@ describe('FeatureFlagsCard', () => {
     }
   });
 
+  it('auth.zalo_link_public (w80-01): có công tắc, mặc định tắt khi chưa có dòng, khớp mặc định trong mã của API', () => {
+    const flag = FEATURE_FLAGS.find((f) => f.key === 'auth.zalo_link_public');
+    expect(flag).toBeDefined();
+    expect(flag!.fallback).toBe(false);
+    const { container } = setup([]);
+    expect(sw(container, flag!.label).getAttribute('aria-checked')).toBe('false');
+  });
+
   it('web.guest_checkout_enabled: có công tắc, mặc định tắt (khoá chưa có dòng), bật hỏi xác nhận rồi PUT đúng boolean true', async () => {
     const flag = FEATURE_FLAGS.find((f) => f.key === 'web.guest_checkout_enabled');
     expect(flag).toBeDefined();

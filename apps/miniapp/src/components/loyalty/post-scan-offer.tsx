@@ -29,7 +29,7 @@ export interface PostScanOfferProps {
 
 /**
  * Thẻ gợi ý sau khi gửi mã đơn sàn thành công (w55-01), chunk lười ở `/points/scan`: tối đa ba dòng, một dòng giá trị điểm ("≈ 398đ giảm cho lần mua sau", 1 Điểm Xanh = 1đ
- * theo `loyalty.vnd_per_point_redeem`) và tối đa hai gói Refill của trang Tiết kiệm với Refill, mỗi gói một nút "Thêm" một chạm (số lượng 1, không nguồn riêng: không mượn
+ * theo `loyalty.vnd_per_point_redeem`; có trần `loyalty.max_redeem_pct` thì nói thêm đơn tối thiểu để dùng hết, trần 0 thì không hứa giảm) và tối đa hai gói Refill của trang Tiết kiệm với Refill, mỗi gói một nút "Thêm" một chạm (số lượng 1, không nguồn riêng: không mượn
  * `repurchase_due` để khỏi lẫn số đo). Đơn sàn không có dòng sản phẩm nên không ghép theo món đã mua. Không có gì để nói (không điểm, không gói) thì không vẽ.
  * Nút chính và liên kết "Quét đơn khác" nằm ở trang, không ở thẻ. Cùng vai và số đo với `PostScanOffer` của web.
  */
@@ -39,7 +39,7 @@ export default function PostScanOffer({ points }: PostScanOfferProps) {
   const cfg = usePublicConfig();
   const landingQuery = refillLandingQuery(coreHttp);
   const q = useQuery(landingQuery);
-  const view = postScanView({ points, vndPerPointRedeem: cfg.loyalty?.vndPerPointRedeem, landing: q.data }, formatVnd);
+  const view = postScanView({ points, vndPerPointRedeem: cfg.loyalty?.vndPerPointRedeem, maxRedeemPct: cfg.loyalty?.maxRedeemPct, landing: q.data }, formatVnd);
   const [added, setAdded] = useState<ReadonlySet<string>>(() => new Set());
   const inflight = useRef(false);
 

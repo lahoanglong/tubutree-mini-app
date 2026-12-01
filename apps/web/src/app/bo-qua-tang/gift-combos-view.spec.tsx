@@ -112,7 +112,7 @@ describe('GiftCombosView (/bo-qua-tang)', () => {
     const c = await mount(landing());
     click(addAllButtons(c)[0]!);
     await flush();
-    expect(cues(c)[0]!.textContent).toBe('Chưa thêm được combo, giỏ của bạn không thay đổi. Bạn thử lại nhé.');
+    expect(cues(c)[0]!.textContent).toBe('Chưa thêm được combo, giỏ vẫn như cũ. Bạn thử lại nhé.');
     expect(cues(c)[0]!.querySelector('.text-danger-fg')).not.toBeNull();
   });
 

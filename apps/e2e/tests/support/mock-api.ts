@@ -433,6 +433,8 @@ export const test = base.extend<{ api: MockApi; visualCapture: void }>({
       });
       // Hồ sơ khách của ADMIN (ngăn kéo ở tab Đơn hàng, Người dùng, Chat CSKH) đọc hạn mức "Tặng thiện chí": mặc định chưa tặng lần nào hôm nay.
       api.fallback('GET', '/admin/users/:id/goodwill-credits', { perGrantMax: 200_000, dailyCap: 1_000_000, dailyUsed: 0, items: [] } satisfies GoodwillCreditList);
+      // Tab Người dùng (admin, CSKH) đọc danh sách ca "Zalo đã thuộc tài khoản khác" cần gộp: mặc định chưa có ca nào (khối không vẽ gì).
+      api.fallback('GET', '/admin/account-merge/cases', []);
       // Trang Admin của ADMIN đọc cả bảng cấu hình để biết mùa Noel (tab Noel, w58-02): mặc định chưa có dòng nào, tức mùa tắt.
       api.fallback('GET', '/admin/config', []);
       // Tab Phân tích (admin) có số liệu thì hỏi thêm cohort tháng và phễu theo ngày: mặc định chưa có dòng snapshot nào.
@@ -786,8 +788,8 @@ export function mockSession(api: MockApi, user: AuthUser): AuthUser {
   return user;
 }
 
-/** Cấu hình công khai của Mini App cộng cờ chỉ web đọc (tự mở Mini App trên web điện thoại, W42). */
-export type MockPublicConfig = PublicConfig & { mobileMiniappRedirectEnabled?: boolean };
+/** Cấu hình công khai của Mini App cộng cờ chỉ web đọc (tự mở Mini App trên web điện thoại W42, mời xác minh bằng Zalo W80-01). */
+export type MockPublicConfig = PublicConfig & { mobileMiniappRedirectEnabled?: boolean; zaloLinkPublic?: boolean };
 
 export function publicConfig(over: Partial<MockPublicConfig> = {}): MockPublicConfig {
   return {

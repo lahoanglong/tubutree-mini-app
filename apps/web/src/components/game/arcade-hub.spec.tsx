@@ -236,7 +236,7 @@ describe('ArcadeHub: huy hiệu khung giờ thưởng', () => {
     at('2026-11-15T01:30:00Z');
     await mountHub();
     expect(badge().dataset.active).toBe('SUONG_SOM');
-    expect(badge().textContent).toContain('Đang là Khung Giờ Sương Sớm: hôm nay bạn có thêm 1 lượt thưởng Game');
+    expect(badge().textContent).toContain('Đang là Khung Giờ Sương Sớm: hôm nay có thêm 1 lượt thưởng Game');
   });
 
   it('ngoài khung (10:00 giờ VN): báo khung kế là Mưa Rào Tối từ 20:00, không tô nổi', async () => {

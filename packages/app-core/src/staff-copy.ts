@@ -22,10 +22,10 @@ export function grantDoneText(
 export function grantPermissionsHint(existingNames: readonly string[] | null, pendingNames: readonly string[] | null = null): string {
   if (existingNames !== null) {
     const current = existingNames.length ? existingNames.join(', ') : 'chưa có nhóm nào';
-    return `Người này đã là nhân viên. Nhóm đang có: ${current}. Chọn nhóm: lưu sẽ thay bằng nhóm bạn chọn. Không chọn nhóm nào: giữ nguyên nhóm đang có.`;
+    return `Đã là nhân viên (nhóm: ${current}). Chọn nhóm: lưu sẽ thay bằng nhóm đã chọn. Không chọn: giữ nguyên.`;
   }
   if (pendingNames && pendingNames.length) {
-    return `Lời mời đang chờ với nhóm: ${pendingNames.join(', ')}. Chọn nhóm: lưu sẽ thay bằng nhóm bạn chọn. Không chọn nhóm nào: giữ nguyên nhóm của lời mời.`;
+    return `Lời mời đang chờ (nhóm: ${pendingNames.join(', ')}). Chọn nhóm: lưu sẽ thay bằng nhóm đã chọn. Không chọn: giữ nguyên.`;
   }
-  return 'Không chọn nhóm nào: chỉ dùng quầy thu ngân, Đổi rác và chấm công.';
+  return 'Không chọn nhóm: chỉ dùng quầy thu ngân, Đổi rác, chấm công.';
 }

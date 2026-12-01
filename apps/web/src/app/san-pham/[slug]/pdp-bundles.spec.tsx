@@ -349,6 +349,45 @@ describe('PdpBundles (web): Combo ưu đãi', () => {
     expect(c.querySelector('[data-testid="pdp-combos"] [role="status"]')!.textContent).toBe(fillCopy('guestCart.full', { n: GUEST_CART_MAX_LINES }));
   });
 
+  it('w81-01: khách chạm "Thêm cả combo" lúc cấu hình chưa về: nút báo đang bận trong lúc chờ (tối đa 1,5 giây), xong thì hết bận', async () => {
+    mocks.phase = 'guest';
+    let release!: (v: unknown) => void;
+    mocks.get.mockImplementation(() => new Promise((r) => (release = r)));
+    const c = await mount({ combos: ONE_COMBO, addons: [] });
+    const add = buttonText(c, /Thêm cả combo/)!;
+    click(add);
+    await flush();
+    expect(buttonText(c, /Thêm cả combo/)!.getAttribute('aria-busy')).toBe('true');
+    expect(mocks.push).not.toHaveBeenCalled();
+    release({ webGuestCartEnabled: true });
+    await flush();
+    expect(buttonText(c, /Thêm cả combo/)!.getAttribute('aria-busy')).toBeNull();
+    expect(readGuestCart()).toHaveLength(2);
+  });
+
+  it.each(['loading', 'unavailable'])('w81-01: pha %s, máy không có cờ phiên (không có phiên để khôi phục): đi lối khách, không gọi giỏ máy chủ (không 401)', async (phase) => {
+    mocks.phase = phase;
+    mocks.get.mockResolvedValue({ webGuestCartEnabled: true });
+    const c = await mount({ combos: ONE_COMBO, addons: [] });
+    click(buttonText(c, /Thêm cả combo/)!);
+    await flush();
+    expect(mocks.addAll).not.toHaveBeenCalled();
+    expect(readGuestCart()).toHaveLength(2);
+    expect(mocks.push).not.toHaveBeenCalled();
+  });
+
+  it.each(['loading', 'unavailable'])('w81-01: pha %s, máy còn cờ phiên (phiên đang khôi phục): gọi giỏ máy chủ như đã đăng nhập, không sang đăng nhập, không ghi giỏ khách', async (phase) => {
+    mocks.phase = phase;
+    localStorage.setItem('tubu_web_session', '1');
+    mocks.get.mockResolvedValue({ webGuestCartEnabled: true });
+    const c = await mount({ combos: ONE_COMBO, addons: [] });
+    click(buttonText(c, /Thêm cả combo/)!);
+    await flush();
+    expect(mocks.addAll).toHaveBeenCalledTimes(1);
+    expect(readGuestCart()).toHaveLength(0);
+    expect(mocks.push).not.toHaveBeenCalled();
+  });
+
   it('lỗi nghiệp vụ 4xx đọc thẳng lời máy chủ; lỗi khác dùng câu cố định (giỏ không đổi)', async () => {
     mocks.addAll.mockRejectedValueOnce(new ApiError('Sản phẩm Sản phẩm b đã hết hàng', 409));
     const c = await mount({ combos: ONE_COMBO, addons: [] });
@@ -358,7 +397,7 @@ describe('PdpBundles (web): Combo ưu đãi', () => {
     mocks.addAll.mockRejectedValueOnce(new Error('mạng'));
     click(buttonText(c, /Thêm cả combo/)!);
     await flush();
-    expect(c.querySelector('[role="status"]')!.textContent).toContain('giỏ của bạn không thay đổi');
+    expect(c.querySelector('[role="status"]')!.textContent).toContain('giỏ vẫn như cũ');
   });
 
   it('chỉ hai combo đầu được hiện', async () => {
@@ -612,7 +651,7 @@ describe('PdpBundles (web): khoá chạm đúp "Thêm cả combo" và "Thêm n m
     const c = await mount({ combos: ONE_COMBO, addons: [] });
     click(comboButtons(c)[0]!);
     await flush();
-    expect(c.querySelector('[data-testid="pdp-combos"] [role="status"]')!.textContent).toContain('giỏ của bạn không thay đổi');
+    expect(c.querySelector('[data-testid="pdp-combos"] [role="status"]')!.textContent).toContain('giỏ vẫn như cũ');
     click(comboButtons(c)[0]!);
     await flush();
     expect(c.querySelector('[data-testid="pdp-combos"] [role="status"]')!.textContent).toBe('Đã thêm cả combo vào giỏ');

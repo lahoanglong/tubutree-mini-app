@@ -131,7 +131,7 @@ describe('AffiliateFeaturedProducts', () => {
 
   it('ghi chú nói số tiền là ước tính theo giá hiển thị; không hiện ở trạng thái chờ, rỗng, lỗi', () => {
     const { rerender } = render(<AffiliateFeaturedProducts products={PRODUCTS} />);
-    expect(screen.getByText('Ước tính theo giá đang hiển thị, hoa hồng thật tính trên số tiền khách đã trả.')).toBeInTheDocument();
+    expect(screen.getByText('Ước tính theo giá hiện tại; hoa hồng thật tính trên tiền khách trả.')).toBeInTheDocument();
     for (const ui of [<AffiliateFeaturedProducts key="a" products={null} />, <AffiliateFeaturedProducts key="b" products={[]} />, <AffiliateFeaturedProducts key="c" products={null} error />]) {
       rerender(ui);
       expect(screen.queryByText(/Ước tính theo giá/)).toBeNull();

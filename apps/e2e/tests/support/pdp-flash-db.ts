@@ -40,7 +40,6 @@ export async function seedFlashPdp(request: APIRequestContext): Promise<FlashPdp
   }
   if (found.length < 2) return null;
   const [target, ...probes] = found as [(typeof found)[number], ...(typeof found)[number][]];
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const { PrismaClient } = require(path.resolve(__dirname, '../../../api/node_modules/@prisma/client')) as { PrismaClient: new (o: unknown) => any };
   const prisma = new PrismaClient({ datasources: { db: { url } } });
   try {
@@ -66,7 +65,6 @@ export async function seedFlashPdp(request: APIRequestContext): Promise<FlashPdp
 export async function removeFlashPdp(saleId: string): Promise<void> {
   const url = seedDatabaseUrl();
   if (!writableTempDb(url)) return;
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const { PrismaClient } = require(path.resolve(__dirname, '../../../api/node_modules/@prisma/client')) as { PrismaClient: new (o: unknown) => any };
   const prisma = new PrismaClient({ datasources: { db: { url } } });
   try {

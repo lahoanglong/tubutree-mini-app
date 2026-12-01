@@ -65,7 +65,7 @@ describe('expiringRedeemCta (tubu-w21-02) — đổi điểm trước khi hết 
 
 describe('memberCardOfflineHint (tubu-w21-02)', () => {
   it('quầy tích điểm được: dặn chụp màn hình để quét khi mất mạng', () => {
-    expect(memberCardOfflineHint({ posCreditEnabled: true })).toBe('Mất mạng ở quầy? Chụp màn hình thẻ này trước: mã không đổi nên vẫn quét được.');
+    expect(memberCardOfflineHint({ posCreditEnabled: true })).toBe('Mất mạng ở quầy? Chụp sẵn thẻ này, mã không đổi nên vẫn quét được.');
   });
 
   it('quầy chưa tích điểm hay chưa tải thẻ: không dặn', () => {
