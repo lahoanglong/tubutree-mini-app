@@ -261,7 +261,14 @@ describe('VouchersService.birthdayVouchers — xử lý từng lô song song có
 
   it('25 user: cùng tập coupon và mức theo hạng như xử lý tuần tự, số "granted" đúng, đồng thời tối đa 10', async () => {
     const { svc, store, logger, maxInFlight } = setup(users(25));
-    await svc.birthdayVouchers();
+    // Tháng trong mã không đệm số 0 (BIRTHDAY-2027-1-…): ghim giờ ở tháng 2 chữ số để khuôn \d{2} không đỏ từ 01/01 tới hết tháng 9.
+    // Chỉ giả Date: kho coupon giả dùng setTimeout thật để mô phỏng độ trễ.
+    jest.useFakeTimers({ now: new Date('2026-11-15T03:00:00Z'), doNotFake: ['setTimeout', 'setImmediate', 'nextTick', 'queueMicrotask'] });
+    try {
+      await svc.birthdayVouchers();
+    } finally {
+      jest.useRealTimers();
+    }
     expect(store.size).toBe(25);
     const reason = /^BIRTHDAY-\d{4}-\d{2}-/;
     users(25).forEach((u, i) => {

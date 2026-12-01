@@ -893,6 +893,13 @@ describe('AdminService.setUserRole', () => {
   });
 });
 
+// Hạn mã cố định 31/12/2026 07:00 (giờ VN) qua rồi thì createCoupon báo "đã qua" trước mọi kiểm khác: ghim giờ, chỉ giả Date.
+const pinCouponClock = () =>
+  jest.useFakeTimers({
+    now: new Date('2026-11-15T03:00:00.000Z'),
+    doNotFake: ['nextTick', 'queueMicrotask', 'setImmediate', 'clearImmediate', 'setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'],
+  });
+
 // Việc 9 (audit round 2): createCoupon() trước đây KHÔNG ghi scopeMeta → coupon scope TIER/
 // USER_GROUP tạo ra fail-closed ở MỌI user (isCouponEligible luôn false), KHÔNG AI DÙNG ĐƯỢC.
 // DTO (RequiredScopeMeta) đã bắt buộc đúng field trước khi tới service — test này chỉ xác nhận
@@ -905,6 +912,8 @@ describe('AdminService.createCoupon — ghi scopeMeta (Việc 9)', () => {
     startAt: '2026-01-01T00:00:00.000Z',
     endAt: '2026-12-31T00:00:00.000Z',
   };
+  beforeEach(pinCouponClock);
+  afterEach(() => jest.useRealTimers());
 
   it('scope=TIER + scopeMeta.tierId → ghi scopeMeta vào coupon.create', async () => {
     const create = jest.fn().mockResolvedValue({ id: 'c1' });
@@ -1085,6 +1094,8 @@ describe('AdminService coupons — xem, sửa, tắt mã (ADMINOPS-8)', () => {
     endAt: '2026-12-31T00:00:00.000Z',
     scope: 'PUBLIC' as const,
   };
+  beforeEach(pinCouponClock);
+  afterEach(() => jest.useRealTimers());
 
   it('createCoupon: ngày kết thúc trước/bằng ngày bắt đầu → 400, không ghi', async () => {
     const create = jest.fn();

@@ -68,9 +68,10 @@ const FLASH_ITEM = {
 };
 const OPEN_CODE = {
   code: 'NHAN10', title: null, type: 'AMOUNT', value: 10000, minOrder: null, maxDiscount: null,
-  startAt: '2026-10-01T00:00:00.000Z', endAt: '2026-12-31T00:00:00.000Z', newCustomerOnly: false, claimedCount: 0, usageLimit: null,
+  startAt: '2026-10-01T00:00:00.000Z', endAt: new Date(Date.now() + 30 * 86_400_000).toISOString(), newCustomerOnly: false, claimedCount: 0, usageLimit: null,
 };
-const COUPON = { code: 'WELCOME-U1', type: 'AMOUNT', value: 25000, minOrder: 150000, maxDiscount: null, endAt: '2026-12-01T00:00:00.000Z' };
+// Hạn tính từ giờ chạy: hạn cố định (mã ví 01/12/2026 07:00, mã Nhận 31/12/2026 07:00 giờ VN) qua rồi thì mã mất nút "Dùng ngay"/"Nhận".
+const COUPON = { code: 'WELCOME-U1', type: 'AMOUNT', value: 25000, minOrder: 150000, maxDiscount: null, endAt: new Date(Date.now() + 30 * 86_400_000).toISOString() };
 
 function renderPage() {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -411,15 +412,21 @@ describe('Trung tâm Ưu đãi (tab giữa thanh đáy, ba phân mục)', () => 
     });
 
     it('mã sắp hết hạn có chữ "Còn n ngày" tông cảnh báo; mã còn xa thì chữ "Dùng đến"', async () => {
-      const soon = new Date(Date.now() + 2 * 86_400_000).toISOString();
-      const far = new Date(Date.now() + 30 * 86_400_000).toISOString();
-      mocks.getCoupons.mockResolvedValue([{ ...COUPON, code: 'SOON', endAt: soon }, { ...COUPON, endAt: far }]);
-      renderPage();
-      const mine = await screen.findByRole('region', { name: 'Mã của tôi' });
-      const expiries = await within(mine).findAllByTestId('voucher-expiry');
-      expect(expiries.map((e) => e.textContent)).toEqual(['Còn 2 ngày', expect.stringMatching(/^Dùng đến \d{2}\/\d{2}$/)]);
-      expect(expiries[0]!.style.color).toBe('var(--color-status-warning-fg)');
-      expect(expiries[1]!.style.color).toBe('var(--color-text-tertiary)');
+      // Hạn 30 ngày nữa sang năm sau thì chữ thêm "/yyyy" (từ 02/12 mỗi năm): ghim đồng hồ giữa năm để "Dùng đến dd/mm" luôn cùng năm.
+      vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-11-20T03:00:00.000Z') });
+      try {
+        const soon = new Date(Date.now() + 2 * 86_400_000).toISOString();
+        const far = new Date(Date.now() + 30 * 86_400_000).toISOString();
+        mocks.getCoupons.mockResolvedValue([{ ...COUPON, code: 'SOON', endAt: soon }, { ...COUPON, endAt: far }]);
+        renderPage();
+        const mine = await screen.findByRole('region', { name: 'Mã của tôi' });
+        const expiries = await within(mine).findAllByTestId('voucher-expiry');
+        expect(expiries.map((e) => e.textContent)).toEqual(['Còn 2 ngày', expect.stringMatching(/^Dùng đến \d{2}\/\d{2}$/)]);
+        expect(expiries[0]!.style.color).toBe('var(--color-status-warning-fg)');
+        expect(expiries[1]!.style.color).toBe('var(--color-text-tertiary)');
+      } finally {
+        vi.useRealTimers();
+      }
     });
 
     it('chấm đỏ: cả ví đã hiện nên cả 4 mã sắp hết hạn vào danh sách đã xem', async () => {

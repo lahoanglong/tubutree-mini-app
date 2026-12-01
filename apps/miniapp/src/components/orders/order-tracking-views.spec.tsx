@@ -383,6 +383,13 @@ describe('OrderTrackingPill: chép mã khoá chạm đúp, báo tại chỗ, s�
 
 describe('OrderStatusHero', () => {
   const tone = { bg: 'var(--color-status-info-bg)', fg: 'var(--color-status-info-fg)' };
+  // Mốc "Đặt lúc" đọc năm theo giờ thật (khác năm thì thêm "/yyyy"): ghim đồng hồ ở NOW như dữ liệu đơn, kẻo từ 01/01/2027 chữ thành "12:00 03/11/2026".
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'], now: NOW });
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
 
   const parts = () => [...screen.getByTestId('status-hero').children];
 

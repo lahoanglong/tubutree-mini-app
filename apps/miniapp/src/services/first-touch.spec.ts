@@ -37,9 +37,11 @@ describe('loadFirstTouch — nguồn chạm đầu bền trên máy', () => {
   });
 
   it('đã có nguồn đã lưu → trả nguồn cũ, KHÔNG ghi đè dù lần mở này mang nguồn khác', async () => {
-    stored(JSON.stringify({ source: 'oa', at: '2026-10-01T00:00:00.000Z' }));
+    // Tuổi tính từ giờ chạy: mốc cố định 01/10/2026 quá hạn 90 ngày từ 30/12/2026 07:00 (giờ VN) thì bản lưu bị bỏ.
+    const at = daysAgo(30);
+    stored(JSON.stringify({ source: 'oa', at }));
     launchWith('?src=tiktok');
-    expect(await loadFirstTouch()).toEqual({ source: 'oa', at: '2026-10-01T00:00:00.000Z' });
+    expect(await loadFirstTouch()).toEqual({ source: 'oa', at });
     expect(mockedSet).not.toHaveBeenCalled();
   });
 

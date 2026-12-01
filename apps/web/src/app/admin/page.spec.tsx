@@ -2196,6 +2196,13 @@ describe('admin/page — tab Flash Sale: giờ Việt Nam khi tạo và sửa (Q
     if (realTz === undefined) delete process.env.TZ;
     else process.env.TZ = realTz;
   });
+  // Nút "Sửa đợt" chỉ có khi đợt chưa bắt đầu: ghim đồng hồ trước 20/10/2026 để đợt cố định 20/12 và đợt mới 20/10 luôn ở tương lai.
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-10-15T03:00:00.000Z') });
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
   it('tạo đợt: 08:00 trong ô là 08:00 giờ Việt Nam (01:00Z) dù máy admin đặt múi giờ nào; ô sửa đọc lại đúng giờ VN', async () => {
     const startAt = '2026-12-20T01:00:00.000Z';
     mocks.flashSales = [{ id: 'z1', title: 'Đợt VN', startAt, endAt: '2026-12-21T01:00:00.000Z', isActive: true, items: [] }];
