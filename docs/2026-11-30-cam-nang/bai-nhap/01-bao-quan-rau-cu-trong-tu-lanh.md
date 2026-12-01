@@ -17,16 +17,19 @@ faq:
   - q: "Bao lâu thì nên lau tủ lạnh một lần?"
     a: "Nhiều nhà lau kệ và ngăn rau mỗi một đến hai tuần, hoặc ngay khi có nước rau, nước thịt rơi vãi. Bạn chọn nhịp nào dễ giữ đều nhất cho gia đình mình."
   - q: "Rau củ có đốm mốc nhỏ thì cắt bỏ phần mốc rồi ăn tiếp được không?"
-    a: "Nên bỏ cả phần rau củ đó. Với rau mềm, ẩm, mốc có thể lan sâu hơn những gì mắt thấy. Nếu còn băn khoăn, bạn hỏi cơ quan y tế địa phương hoặc bác sĩ dinh dưỡng."
+    a: "Tuỳ loại. Rau lá và rau quả mềm, mọng nước như cà chua, dưa leo thì bỏ cả, vì mốc có thể lan sâu hơn mắt thấy. Củ quả cứng như cà rốt, bắp cải: Bộ Nông nghiệp Hoa Kỳ (USDA) hướng dẫn cắt bỏ phần mốc, lấn rộng ra ít nhất khoảng 2,5 cm. Còn phân vân thì bạn bỏ đi."
 sources:
-  - label: "Tổ chức Y tế Thế giới (WHO): Năm chìa khoá để có thực phẩm đúng cách, và khuyến nghị ăn rau, trái cây mỗi ngày"
-    url: "https://www.who.int/"
-  - label: "Cơ quan Quản lý Thực phẩm và Dược phẩm Hoa Kỳ (FDA): hướng dẫn nhiệt độ tủ lạnh"
-    url: "https://www.fda.gov/"
-  - label: "Cục An toàn thực phẩm, Bộ Y tế Việt Nam"
-    url: "https://vfa.gov.vn/"
+  - label: "Tổ chức Y tế Thế giới (WHO): Five keys to safer food (Năm chìa khoá thực phẩm), áp phích"
+    url: "https://www.who.int/publications/i/item/five-keys-to-safer-food---poster"
+  - label: "Tổ chức Y tế Thế giới (WHO): Healthy diet (Chế độ ăn lành mạnh), bản tin cập nhật 26/01/2026"
+    url: "https://www.who.int/news-room/fact-sheets/detail/healthy-diet"
+  - label: "Cơ quan Quản lý Thực phẩm và Dược phẩm Hoa Kỳ (FDA): Are You Storing Food Safely?"
+    url: "https://www.fda.gov/consumers/consumer-updates/are-you-storing-food-safely"
+  - label: "Bộ Nông nghiệp Hoa Kỳ (USDA FSIS): Molds on Food: Are They Dangerous?"
+    url: "https://www.fsis.usda.gov/food-safety/safe-food-handling-and-preparation/food-safety-basics/molds-food-are-they-dangerous"
 warnWords:
-  - "bác sĩ"
+  - "fda"
+  - "usda"
 coverIdea: "Ảnh chụp từ trên xuống: ngăn rau củ trong tủ lạnh nhà thật, có bó rau muống bọc khăn giấy, hộp cà rốt, một khăn lau và chai nước lau đa năng Fuwa3e đặt cạnh."
 ---
 
@@ -66,19 +69,19 @@ Thịt cá sống để trong hộp kín, đặt ngăn dưới cùng. Rau quả 
 
 ### 6. Đừng nhồi tủ quá đầy
 
-Hơi lạnh cần đường đi. Tủ nhét đầy thì chỗ lạnh chỗ không, rau dễ hư. WHO khuyên giữ thực phẩm cần làm lạnh ở dưới 5°C. Cơ quan quản lý thực phẩm của Hoa Kỳ nêu mức 4°C hoặc thấp hơn. Bạn có thể mua nhiệt kế tủ lạnh nhỏ để kiểm tra, khá rẻ và dễ dùng.
+Hơi lạnh cần đường đi. Tủ nhét đầy thì chỗ lạnh chỗ không, rau dễ hư. WHO khuyên cất đồ ăn chín và đồ dễ hỏng vào tủ lạnh sớm, và nên giữ ở dưới 5°C. Cơ quan quản lý thực phẩm của Hoa Kỳ (FDA) nêu mức 4°C hoặc thấp hơn. Bạn có thể mua nhiệt kế tủ lạnh nhỏ để kiểm tra, khá rẻ và dễ dùng.
 
 ### 7. Lau tủ lạnh theo nhịp
 
-Một chút nước rau hay nước thịt rơi xuống kệ cũng làm tủ ám mùi. Mỗi một đến hai tuần, bạn lấy đồ ra, lau kệ, ngăn rau và gioăng cửa.
+Một chút nước rau hay nước thịt rơi xuống kệ cũng làm tủ ám mùi. FDA khuyên lau tủ thường xuyên và lau ngay khi có đồ rơi vãi. Mỗi một đến hai tuần, bạn lấy đồ ra, lau kệ, ngăn rau và gioăng cửa.
 
 {{product:nuoc-lau-da-nang-fuwa3e-500ml-cbb309}}
 
-Nước lau đa năng Fuwa3e có nền enzyme lên men từ vỏ dứa, hương nhu nhẹ, dùng được cho mặt bếp, bàn ăn và tủ lạnh. Cách dùng: xịt lên khăn ẩm rồi lau. Vết dầu mỡ lâu ngày thì xịt nhiều hơn, chờ lâu hơn một chút.
+Nước lau đa năng Fuwa3e có nền enzyme lên men từ vỏ dứa, hương nhu nhẹ, dùng được cho mặt bếp, bàn ăn và tủ lạnh. Cách dùng: xịt lên bề mặt, chờ vài giây rồi lau bằng khăn ẩm. Vết dầu mỡ lâu ngày thì xịt nhiều hơn, chờ lâu hơn một chút.
 
 ### 8. Đồ cũ ăn trước, đồ mới xếp sau
 
-Xếp rau mới vào phía sau, rau cũ để phía trước cho dễ thấy. Bạn dán ngày mua lên hộp nếu hay quên. Thấy rau có mốc, nhớt hoặc mùi lạ thì bỏ đi, đừng tiếc.
+Xếp rau mới vào phía sau, rau cũ để phía trước cho dễ thấy. Bạn dán ngày mua lên hộp nếu hay quên. Thấy rau nhớt, có mùi lạ hoặc rau lá bị mốc thì bỏ đi, đừng tiếc.
 
 > **Mẹo nhỏ:** cuối tuần, bạn dành mười phút “dọn ngăn rau”. Món nào gần héo thì nấu canh hoặc xào ngay hôm đó.
 
@@ -92,11 +95,11 @@ Xếp rau mới vào phía sau, rau cũ để phía trước cho dễ thấy. B�
 
 ## Khi nào nên bỏ rau?
 
-Rau có mốc, nhớt, mùi lạ hoặc nát nhũn thì bạn nên bỏ. Đừng cố cứu cho đỡ phí, vì không đáng để mạo hiểm. Muốn đỡ phải bỏ rau, bạn mua ít hơn mỗi lần và ăn rau lá trước, củ quả bền hơn thì ăn sau.
+Rau lá, rau quả mềm có mốc, nhớt, mùi lạ hoặc nát nhũn thì bạn nên bỏ. Đừng cố cứu cho đỡ phí, vì không đáng để mạo hiểm. Củ cứng chỉ có đốm mốc nhỏ thì xem cách xử lý ở phần hỏi đáp bên dưới. Muốn đỡ phải bỏ rau, bạn mua ít hơn mỗi lần và ăn rau lá trước, củ quả bền hơn thì ăn sau.
 
 ## Trước khi nấu thì rửa kỹ
 
-Rau củ trái cây cần được rửa sạch trước khi ăn hoặc nấu. Nhiều nhà thích ngâm rau một lúc rồi rửa lại cho yên tâm.
+WHO nhắc rửa rau củ trái cây trước khi ăn, nhất là món ăn sống. Bước chính là rửa kỹ dưới vòi nước sạch. Nhiều nhà thích ngâm rau một lúc rồi rửa lại cho yên tâm.
 
 {{product:nuoc-ngam-rua-thuc-pham-fuwa3e-1l-809601}}
 
@@ -104,7 +107,7 @@ Nếu bạn dùng nước ngâm rửa thực phẩm Fuwa3e, hãy pha theo tỉ l
 
 ## Ăn đủ rau mỗi ngày
 
-WHO khuyến nghị người lớn ăn ít nhất khoảng 400 g rau và trái cây mỗi ngày, tương đương khoảng năm phần nhỏ. Cất rau đúng cách giúp rau còn tươi để bạn thật sự ăn hết, thay vì bỏ đi.
+WHO khuyến nghị người từ 10 tuổi trở lên ăn ít nhất 400 g rau và trái cây mỗi ngày. Cất rau đúng cách giúp rau còn tươi để bạn thật sự ăn hết, thay vì bỏ đi.
 
 Bạn có thể mua vừa đủ cho ba đến bốn ngày. Ngày đầu ăn rau lá mềm, những ngày sau ăn củ quả bền hơn như bí, cà rốt, su su. Xem thêm các món nhà bếp khác tại [trang sản phẩm Tubu Tree](https://tubutree.com/san-pham).
 

@@ -11,21 +11,25 @@ products:
   - dau-u-toc-po-lang-50ml-867391
 faq:
   - q: "Nên gội đầu mấy lần một tuần vào mùa hanh khô?"
-    a: "Tuỳ da đầu mỗi người, bạn chọn nhịp mà da đầu thấy dễ chịu: không bết, không căng. Có người gội cách ngày, có người gội mỗi ngày. Chưa có con số chung cho tất cả mọi người."
+    a: "Tuỳ da đầu mỗi người, bạn chọn nhịp mà da đầu thấy dễ chịu: không bết, không căng. Học viện Da liễu Hoa Kỳ (AAD) cho biết da đầu nhiều dầu có thể cần gội mỗi ngày, còn tóc khô, xoăn, dày thì gội thưa hơn. Chưa có con số chung cho tất cả mọi người."
   - q: "Ủ tóc bao lâu một lần?"
     a: "Bạn đọc hướng dẫn in trên bao bì sản phẩm đang dùng. Nhiều người ủ một lần mỗi tuần khi tóc khô xơ, nhưng tần suất phù hợp còn tuỳ loại tóc và loại sản phẩm."
   - q: "Sấy tóc có làm tóc khô thêm không?"
-    a: "Sấy nóng gần và lâu dễ làm tóc khô xơ. Bạn lau tóc cho bớt nước, sấy ở mức nhiệt thấp, giữ máy sấy cách tóc một quãng và di chuyển liên tục."
+    a: "Sấy nóng gần và lâu dễ làm tóc khô xơ. AAD khuyên để tóc tự khô khi có thể. Nếu cần sấy, bạn lau tóc cho bớt nước, sấy ở mức nhiệt thấp nhất, sấy càng ngắn càng tốt, giữ máy cách tóc một quãng và di chuyển liên tục."
   - q: "Da đầu đỏ, khó chịu, bong nhiều thì nên làm gì?"
     a: "Đó có thể là tình trạng cần được xem trực tiếp. Bạn nên đi khám da liễu để bác sĩ tư vấn thay vì tự đoán."
 sources:
-  - label: "Học viện Da liễu Hoa Kỳ (American Academy of Dermatology, AAD): lời khuyên chăm sóc tóc"
-    url: "https://www.aad.org/"
-  - label: "Viện Dinh dưỡng Quốc gia Việt Nam: ăn uống đa dạng"
-    url: "https://viendinhduong.vn/"
+  - label: "Học viện Da liễu Hoa Kỳ (AAD): Tips for healthy hair"
+    url: "https://www.aad.org/public/everyday-care/hair-scalp-care/hair/healthy-hair-tips"
+  - label: "Học viện Da liễu Hoa Kỳ (AAD): 10 hair care habits that can damage your hair"
+    url: "https://www.aad.org/public/everyday-care/hair-scalp-care/hair/habits-that-damage-hair"
+  - label: "Học viện Da liễu Hoa Kỳ (AAD): Dermatologists' top tips for relieving dry skin (tắm bằng nước ấm)"
+    url: "https://www.aad.org/public/everyday-care/skin-care-basics/dry/dermatologists-tips-relieve-dry-skin"
+  - label: "Bộ Y tế: 10 lời khuyên dinh dưỡng hợp lý đến năm 2030 (Quyết định 3594/QĐ-BYT ngày 29/11/2024), bài trên báo Đại biểu Nhân dân"
+    url: "https://daibieunhandan.vn/bo-y-te-dua-ra-10-loi-khuyen-dinh-duong-hop-ly-den-nam-2030-10353975.html"
 warnWords:
-  - "bác sĩ"
   - "viện"
+  - "bác sĩ"
 coverIdea: "Ảnh cận cảnh mái tóc dài đang được lau bằng khăn cotton mềm bên cửa sổ, trên bàn có chai dầu gội thảo dược Pơ Lang 300g và hũ dầu ủ tóc 50ml."
 ---
 
@@ -35,7 +39,7 @@ Bài này chia sẻ tám thói quen nhỏ. Không cần phép màu, chỉ cần 
 
 ## Vì sao tóc dễ khô xơ vào mùa hanh?
 
-Sợi tóc không tự bù ẩm như da, nên khi không khí khô, độ ẩm trong sợi tóc giảm nhanh. Thêm vào đó là gội nước nóng, sấy nóng, buộc chặt và chải mạnh. Mỗi thứ chỉ gây thêm chút khô, nhưng cộng lại thì tóc nhìn xơ hơn.
+Khi không khí khô, sợi tóc dễ mất ẩm hơn. Thêm vào đó là gội nước nóng, sấy nóng, buộc chặt và chải mạnh. Mỗi thứ chỉ gây thêm chút khô, nhưng cộng lại thì tóc nhìn xơ hơn.
 
 Tin vui là phần lớn những thứ này mình chỉnh được ngay trong thói quen hằng ngày.
 
@@ -43,11 +47,11 @@ Tin vui là phần lớn những thứ này mình chỉnh được ngay trong th
 
 ### 1. Gội bằng nước ấm vừa
 
-Nhiều hướng dẫn chăm tóc, trong đó có lời khuyên của AAD, khuyên tránh gội nước quá nóng. Bạn dùng nước ấm vừa, xả lần cuối bằng nước mát hơn một chút cho dễ chịu.
+Với da khô, Học viện Da liễu Hoa Kỳ (AAD) khuyên tắm nhanh bằng nước ấm. Da đầu cũng là da, nên khi gội bạn tránh nước quá nóng. Bạn dùng nước ấm vừa, xả lần cuối bằng nước mát hơn một chút cho dễ chịu.
 
 ### 2. Tập trung gội vào da đầu
 
-Lấy một lượng dầu gội vừa đủ, xoa nhẹ vào da đầu bằng đầu ngón tay. Bọt chảy xuống thân tóc là đủ để làm sạch phần tóc phía dưới. Bạn không cần chà xát mạnh lên cả sợi tóc.
+AAD khuyên xoa dầu gội vào da đầu thay vì chà dọc cả thân tóc. Lấy một lượng vừa đủ, xoa nhẹ bằng đầu ngón tay. Khi xả, bọt chảy xuống thân tóc là đủ để làm sạch phần tóc phía dưới.
 
 {{product:dau-goi-thao-duoc-po-lang-300g-77bb42}}
 
@@ -67,28 +71,28 @@ Dầu ủ tóc Pơ Lang 50ml có dung tích nhỏ, hợp để dùng thử hoặ
 
 ### 5. Lau tóc nhẹ nhàng
 
-Tóc ướt dễ gãy hơn tóc khô. Bạn dùng khăn cotton mềm thấm nước, không vắt xoắn tóc, không chà mạnh. Khăn mềm hơn thì tóc ít xù hơn.
+AAD lưu ý chà tóc bằng khăn có thể làm tóc hư tổn. Bạn quấn tóc trong khăn cotton mềm cho thấm nước, không vắt xoắn, không chà mạnh. Khăn mềm hơn thì tóc ít xù hơn.
 
 ### 6. Sấy ở mức nhiệt thấp
 
-Nếu cần sấy, bạn lau cho tóc bớt nước trước. Sau đó sấy ở mức nhiệt thấp, giữ máy cách tóc một quãng và di chuyển liên tục. Nhiều người để tóc khô dần trong phòng thoáng, rồi mới sấy phần chân tóc cho nhanh.
+AAD khuyên để tóc tự khô khi có thể. Nếu cần sấy, bạn lau cho tóc bớt nước trước, sấy ở mức nhiệt thấp nhất, giữ máy cách tóc một quãng và di chuyển liên tục. Nhiều người để tóc khô dần trong phòng thoáng, rồi mới sấy phần chân tóc cho nhanh.
 
-### 7. Chải từ ngọn lên
+### 7. Chải nhẹ bằng lược thưa
 
-Tóc còn ướt hoặc rối thì dùng lược thưa. Bạn chải từ ngọn trước, gỡ dần lên gốc. Chải từ gốc xuống ngọn khi tóc đang rối dễ làm tóc đứt.
+Tóc thẳng thì để khô bớt rồi mới chải. Bạn dùng lược thưa, chải từ ngọn trước, gỡ dần lên gốc. Giật mạnh khi tóc đang rối dễ làm tóc đứt.
 
 ### 8. Buộc lỏng, tỉa ngọn
 
-Dây buộc chặt kéo tóc liên tục dễ làm tóc yếu chỗ buộc. Bạn buộc lỏng, đổi chỗ buộc hằng ngày. Nếu ngọn tóc chẻ nhiều, bạn cắt tỉa vài phân cho gọn.
+AAD xếp kiểu buộc kéo chặt vào nhóm thói quen làm hại tóc. Bạn buộc lỏng, dùng dây buộc có bọc vải, đổi chỗ buộc hằng ngày. Nếu ngọn tóc chẻ nhiều, bạn cắt tỉa vài phân cho gọn.
 
 > **Mẹo nhỏ:** nếu đi ra ngoài gió lạnh, bạn có thể đội mũ hoặc quàng khăn mềm quanh cổ để tóc ít bị gió quật khô.
 
 ## Vài thói quen nên bỏ
 
-- **Gội nhiều lần liền trong một lần tắm.** Một lần là đủ với phần lớn mọi người.
+- **Gội nhiều lần liền trong một lần tắm.** Tóc không quá bẩn thì một lần thường là đủ.
 - **Dùng quá nhiều dầu gội.** Lượng vừa đủ là được, dùng nhiều chỉ khiến bạn phải xả lâu hơn.
 - **Ủ tóc quá lâu so với hướng dẫn.** Ủ lâu hơn không có nghĩa là tóc được chăm tốt hơn.
-- **Đi ngủ khi tóc còn ướt.** Tóc ướt dễ rối và dễ gãy khi trở mình. Bạn để tóc ráo hơn rồi hãy nằm.
+- **Đi ngủ khi tóc còn ướt.** Tóc ướt dễ rối khi trở mình, sáng ra khó chải. Bạn để tóc ráo hơn rồi hãy nằm.
 - **Chải mạnh khi tóc đang rối.** Bạn kiên nhẫn gỡ từng lọn.
 
 ## Tóc đã nhuộm hoặc uốn
@@ -105,7 +109,7 @@ Bạn chỉnh nhịp này theo loại tóc, thời tiết và cảm giác của 
 
 ## Ăn uống đa dạng cho cơ thể khoẻ
 
-Tóc là một phần của cơ thể. Một chế độ ăn đa dạng, có rau, trái cây, đạm, và uống đủ nước giúp cơ thể khoẻ nói chung. Viện Dinh dưỡng Quốc gia Việt Nam có nhiều tài liệu về bữa ăn cân đối cho mọi lứa tuổi. Bạn tham khảo để lên thực đơn cho gia đình.
+Tóc là một phần của cơ thể. Trong 10 lời khuyên dinh dưỡng hợp lý đến năm 2030, Bộ Y tế khuyên ăn đa dạng, đủ và cân đối mỗi ngày, ăn nhiều rau củ quả nhiều màu và uống đủ nước. Bạn tham khảo để lên thực đơn cho gia đình.
 
 Đây là kiến thức dinh dưỡng chung, không phải lời hứa về hiệu quả của bất kỳ sản phẩm chăm tóc nào.
 

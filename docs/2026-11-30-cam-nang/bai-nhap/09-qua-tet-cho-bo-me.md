@@ -19,13 +19,17 @@ faq:
   - q: "Nên tặng thực phẩm đóng gói thế nào cho đúng?"
     a: "Bạn đọc nhãn: ngày sản xuất, hạn dùng, thành phần, nơi sản xuất. Chọn món hạn dùng còn dài, bao bì nguyên vẹn, tránh hàng không rõ nguồn gốc."
 sources:
-  - label: "Cục An toàn thực phẩm, Bộ Y tế Việt Nam: lưu ý khi mua thực phẩm đóng gói"
-    url: "https://vfa.gov.vn/"
-  - label: "Viện Dinh dưỡng Quốc gia Việt Nam"
-    url: "https://viendinhduong.vn/"
+  - label: "Báo VnEconomy (10/02/2024): Bộ Y tế khuyến cáo các biện pháp phòng ngộ độc thực phẩm dịp Tết (ý kiến Cục An toàn thực phẩm)"
+    url: "https://vneconomy.vn/bo-y-te-khuyen-cao-cac-bien-phap-phong-ngo-doc-thuc-pham-dip-tet.htm"
+  - label: "Nghị định 43/2017/NĐ-CP về nhãn hàng hoá (sửa đổi bởi Nghị định 111/2021/NĐ-CP)"
+    url: "https://thuvienphapluat.vn/van-ban/thuong-mai/nghi-dinh-43-2017-nd-cp-nhan-hang-hoa-346310.aspx"
+  - label: "Thư viện Pháp luật: Tết 2027 vào ngày nào?"
+    url: "https://thuvienphapluat.vn/hoi-dap-phap-luat/tet-2027-vao-ngay-nao-tet-2027-nam-con-gi-138079418.html"
 warnWords:
   - "an toàn"
+  - "xuất xứ"
   - "bác sĩ"
+  - "viện"
 coverIdea: "Ảnh bàn gỗ ngày Tết: hộp thiếc bánh mầm hạt yến mạch BH.Nong, gói trà gạo lứt đậu đen, một nhành đào nhỏ và tấm thiệp viết tay, ánh sáng ấm."
 ---
 
@@ -50,7 +54,7 @@ Người lớn tuổi thường ngại những thứ phức tạp. Bạn nên ch
 
 ## Điều 3: Đọc nhãn và hạn dùng
 
-Với thực phẩm đóng gói, Cục An toàn thực phẩm của Bộ Y tế thường nhắc người tiêu dùng chú ý nhãn mác. Bạn xem ngày sản xuất, hạn dùng, thành phần và nơi sản xuất. Chọn bao bì nguyên vẹn, hạn dùng còn dài.
+Với thực phẩm đóng gói, Cục An toàn thực phẩm của Bộ Y tế thường nhắc người tiêu dùng chọn hàng có nhãn đầy đủ. Theo quy định về nhãn hàng hoá, nhãn thực phẩm phải ghi ngày sản xuất, hạn sử dụng, thành phần, xuất xứ và đơn vị chịu trách nhiệm. Bạn xem kỹ các dòng này, chọn bao bì nguyên vẹn, hạn dùng còn dài.
 
 Nếu bạn mua online, hãy mua ở nơi bán rõ ràng, có thông tin sản phẩm đầy đủ. Bạn cũng nên kiểm tra hộp khi nhận hàng.
 

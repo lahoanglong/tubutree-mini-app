@@ -11,19 +11,20 @@ products:
   - combo-son-duong-po-lang-1-thoi-co-mau-1-thoi-khong-mau-4de7da
 faq:
   - q: "Vì sao môi dễ khô hơn da mặt?"
-    a: "Da môi mỏng và không có tuyến tiết dầu như da mặt, nên mất ẩm nhanh hơn khi gặp gió lạnh, trời hanh hoặc máy sưởi."
+    a: "Da môi mỏng nên dễ mất ẩm khi gặp gió lạnh, trời hanh hoặc máy sưởi. Học viện Da liễu Hoa Kỳ (AAD) kể thêm nắng và thói quen liếm môi là những lý do hay gặp."
   - q: "Nên thoa son dưỡng lúc nào trong ngày?"
-    a: "Thoa trước khi ngủ, trước khi ra ngoài gió lạnh và sau khi ăn uống nếu thấy môi khô. Mỗi người có nhịp riêng, bạn thoa khi thấy môi cần."
+    a: "AAD khuyên thoa son dưỡng vài lần trong ngày và trước khi ngủ. Bạn thoa thêm trước khi ra ngoài gió lạnh và sau khi ăn uống nếu thấy môi khô."
   - q: "Có nên bóc lớp da khô trên môi không?"
     a: "Không nên. Bóc da dễ làm môi đau rát hơn. Bạn thoa son dưỡng đều đặn và để lớp da khô tự bong."
   - q: "Môi nứt chảy máu, sưng đau kéo dài thì làm thế nào?"
-    a: "Bạn nên đi khám để bác sĩ xem trực tiếp. Bài viết chỉ chia sẻ thói quen dưỡng môi hằng ngày."
+    a: "Bạn nên đi khám để bác sĩ xem trực tiếp. AAD cũng khuyên đi khám nếu môi không đỡ sau 2 đến 3 tuần chăm đều. Bài viết chỉ chia sẻ thói quen dưỡng môi hằng ngày."
 sources:
-  - label: "Học viện Da liễu Hoa Kỳ (AAD): lời khuyên chăm sóc môi"
-    url: "https://www.aad.org/"
-  - label: "Tổ chức Y tế Thế giới (WHO)"
-    url: "https://www.who.int/"
+  - label: "Học viện Da liễu Hoa Kỳ (AAD): 7 dermatologists' tips for healing dry, chapped lips"
+    url: "https://www.aad.org/public/everyday-care/skin-care-basics/dry/heal-dry-chapped-lips"
+  - label: "Tổ chức Y tế Thế giới (WHO): Healthy diet (Chế độ ăn lành mạnh), phần đường tự do"
+    url: "https://www.who.int/news-room/fact-sheets/detail/healthy-diet"
 warnWords:
+  - "viện"
   - "bác sĩ"
 coverIdea: "Ảnh cận cảnh một thỏi son dưỡng Pơ Lang A08 mở nắp cạnh tách trà ấm và chiếc khăn len màu be, ánh sáng cửa sổ ngày se lạnh."
 ---
@@ -34,7 +35,7 @@ Bài này chia sẻ sáu thói quen dưỡng môi đơn giản. Bạn làm đư�
 
 ## Vì sao môi dễ khô khi trời lạnh?
 
-Da môi mỏng hơn da mặt và không có tuyến tiết dầu như da mặt. Theo các lời khuyên về chăm sóc da của AAD, đây là lý do môi mất ẩm nhanh khi gặp gió lạnh và không khí khô.
+Da môi mỏng hơn da mặt nên dễ mất ẩm. Học viện Da liễu Hoa Kỳ (AAD) kể ra các lý do hay gặp: thời tiết lạnh, khô, nắng và thói quen liếm môi.
 
 Mùa lạnh thường có thêm vài thứ làm môi khô hơn:
 
@@ -42,7 +43,7 @@ Mùa lạnh thường có thêm vài thứ làm môi khô hơn:
 - Máy sưởi, máy lạnh làm không khí trong phòng khô.
 - Uống ít nước vì trời lạnh, ít thấy khát.
 - Thói quen liếm môi, vì nước bọt bay hơi nhanh và làm môi khô thêm.
-- Món ăn cay, mặn dính vào môi trong bữa ăn.
+- Son hoặc đồ dưỡng môi làm môi xót, rát mà vẫn dùng tiếp.
 
 ## Sáu thói quen dưỡng môi mỗi ngày
 
@@ -52,7 +53,7 @@ Bạn thoa một lớp mỏng vào buổi sáng, trước khi ra ngoài gió l�
 
 ### 2. Uống đủ nước trong ngày
 
-Trời lạnh, nhiều người ít thấy khát nên uống ít hơn. Bạn để sẵn bình nước hoặc tách trà ấm trên bàn làm việc để nhớ uống. Đồ uống ấm cũng làm bạn dễ chịu hơn khi trời lạnh.
+AAD cũng nhắc uống nhiều nước. Trời lạnh, nhiều người ít thấy khát nên uống ít hơn. Bạn để sẵn bình nước hoặc tách trà ấm trên bàn làm việc để nhớ uống. Đồ uống ấm cũng làm bạn dễ chịu hơn khi trời lạnh.
 
 ### 3. Không liếm môi, không bóc da khô
 
@@ -60,11 +61,11 @@ Liếm môi chỉ làm dịu một lát, rồi môi khô hơn. Bóc lớp da kh�
 
 ### 4. Giữ ẩm cho phòng
 
-Nếu phòng ngủ dùng máy lạnh hoặc máy sưởi, bạn có thể đặt một bát nước nhỏ hoặc dùng máy tạo ẩm. Không khí đỡ khô thì môi cũng đỡ khô.
+Nếu phòng ngủ dùng máy lạnh hoặc máy sưởi, AAD gợi ý dùng máy tạo ẩm, nhất là khi bạn hay thở bằng miệng lúc ngủ. Không khí đỡ khô thì môi cũng đỡ khô.
 
 ### 5. Che chắn khi ra ngoài
 
-Bạn đeo khẩu trang hoặc quàng khăn mềm quanh cổ, kéo lên che bớt phần dưới mặt. Gió lạnh bớt chạm vào môi.
+Bạn đeo khẩu trang hoặc quàng khăn mềm quanh cổ, kéo lên che bớt phần dưới mặt. Gió lạnh bớt chạm vào môi. Ra nắng, kể cả mùa đông, AAD khuyên dùng son dưỡng có chỉ số chống nắng SPF 30 trở lên.
 
 ### 6. Tẩy son nhẹ nhàng
 
@@ -77,7 +78,7 @@ Nếu bạn dùng son màu, hãy tẩy son nhẹ tay vào buổi tối, đừng 
 Bạn có thể nhìn vào ba điều khi chọn:
 
 - **Thành phần in trên bao bì:** bạn đọc kỹ, nhất là khi môi nhạy hoặc đang dùng nhiều sản phẩm.
-- **Mùi và vị:** mùi quá nồng làm một số người khó chịu.
+- **Mùi và vị:** khi môi đang khô rát, AAD khuyên chọn loại không mùi và ngưng ngay loại nào làm môi xót, rát.
 - **Màu:** son dưỡng không màu hợp dùng hằng ngày. Son dưỡng có màu hợp khi bạn muốn môi hồng nhẹ.
 
 {{product:son-duong-bo-tuoi-po-lang-a08-b6ae3f}}
@@ -110,11 +111,11 @@ Nếu bạn dùng đồ uống có đường, hãy nhớ giữ lượng đườn
 
 ## Kiên nhẫn một chút
 
-Môi không đổi ngay trong một ngày. Bạn giữ thói quen vài tuần rồi xem cảm giác của mình ra sao. Nếu môi vẫn khó chịu, bạn thử đổi sản phẩm khác hoặc đi khám.
+Môi không đổi ngay trong một ngày. Theo AAD, phần lớn mọi người thấy môi đỡ rõ sau 2 đến 3 tuần chăm đều. Bạn giữ thói quen rồi xem cảm giác của mình ra sao.
 
 ## Khi nào nên đi khám?
 
-Môi khô thông thường sẽ dễ chịu hơn khi bạn thay đổi vài thói quen. Nếu môi nứt chảy máu, sưng, đau rát hoặc kéo dài nhiều tuần, bạn nên đi khám để bác sĩ xem trực tiếp.
+Môi khô thông thường sẽ dễ chịu hơn khi bạn thay đổi vài thói quen. Nếu sau 2 đến 3 tuần môi vẫn không đỡ, hoặc môi nứt chảy máu, sưng, đau rát, bạn nên đi khám để bác sĩ xem trực tiếp.
 
 Bạn cũng có thể xem thêm các món chăm sóc khác của Pơ Lang tại [trang sản phẩm Tubu Tree](https://tubutree.com/san-pham).
 

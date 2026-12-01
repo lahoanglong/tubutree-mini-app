@@ -19,10 +19,14 @@ faq:
   - q: "Giá refill có thật sự rẻ hơn mua chai nhỏ?"
     a: "Theo giá niêm yết trên Tubu Tree ngày 30/11/2026, tính theo lít thì can 10L rẻ hơn chai nhỏ cùng dòng. Giá có thể thay đổi, bạn xem lại trên trang sản phẩm trước khi mua."
 sources:
-  - label: "Chương trình Môi trường Liên hợp quốc (UNEP): rác thải nhựa"
-    url: "https://www.unep.org/"
-  - label: "Bộ Tài nguyên và Môi trường: phân loại chất thải rắn sinh hoạt tại nguồn"
-    url: "https://monre.gov.vn/"
+  - label: "Chương trình Môi trường Liên hợp quốc (UNEP): Beat Plastic Pollution"
+    url: "https://www.unep.org/beatplasticpollution"
+  - label: "Luật Bảo vệ môi trường 2020 (Luật số 72/2020/QH14), Điều 75 khoản 1 và Điều 79 khoản 7"
+    url: "https://thuvienphapluat.vn/van-ban/Tai-nguyen-Moi-truong/Luat-so-72-2020-QH14-Bao-ve-moi-truong-431147.aspx"
+  - label: "Báo Pháp luật Việt Nam (28/11/2026): Luật Bảo vệ môi trường sửa đổi, đổi mới phương thức quản lý"
+    url: "https://baophapluat.vn/luat-bao-ve-moi-truong-sua-doi-doi-moi-phuong-thuc-quan-ly-thuc-day-chuyen-doi-xanh.html"
+  - label: "Hội Nhi khoa Hoa Kỳ (AAP), trang HealthyChildren.org: Poison Prevention & Treatment Tips for Parents"
+    url: "https://www.healthychildren.org/English/safety-prevention/all-around/pages/Poison-Prevention.aspx"
 warnWords: []
 coverIdea: "Ảnh bàn bếp ánh sáng ban ngày: can refill nước giặt Cam Fuwa3e 10L đặt cạnh chai nhỏ đã rửa sạch, một chiếc phễu nhựa trắng và một tờ nhãn viết tay dán lên chai."
 ---
@@ -33,7 +37,7 @@ Refill là cách làm gọn hơn: mua một can lớn, rót dần vào chai đã
 
 ## Vì sao nhiều nhà bắt đầu để ý rác nhựa?
 
-Theo Chương trình Môi trường Liên hợp quốc (UNEP), mỗi năm thế giới sản xuất hơn 400 triệu tấn nhựa. Một phần lớn trong số đó là đồ dùng ngắn ngày, nhanh chóng thành rác.
+Theo Chương trình Môi trường Liên hợp quốc (UNEP), mỗi năm thế giới làm ra khoảng 430 triệu tấn nhựa. Khoảng hai phần ba trong số đó là đồ dùng ngắn ngày, nhanh chóng thành rác.
 
 Một nhà không thay đổi được cả thế giới. Nhưng giảm vài vỏ chai mỗi tháng là việc nhỏ ai cũng làm được. Cộng lại qua một năm thì cũng đáng kể.
 
@@ -77,7 +81,7 @@ Bạn cần ngân sách mua một lần lớn hơn, nhưng dùng dần nhiều t
 - **Dùng phễu.** Rót chậm, không rót cao tay để khỏi bắn.
 - **Đặt can trên mặt phẳng ổn định.** Can 10L khá nặng, bạn nhờ người lớn rót nếu cần.
 - **Dán nhãn chai.** Bạn ghi tên sản phẩm và ngày rót lên chai, đặc biệt nếu nhà có nhiều chai giống nhau.
-- **Không trộn lẫn hai loại.** Mỗi chai chỉ rót đúng loại của nó.
+- **Không trộn lẫn hai loại.** Mỗi chai chỉ rót đúng loại của nó. Không rót vào chai nước uống hay hũ đựng đồ ăn.
 - **Đậy kín nắp can** sau khi rót, cất nơi khô thoáng, tránh nắng, xa tầm tay trẻ nhỏ.
 
 > **Mẹo nhỏ:** để một chiếc phễu cố định gần chỗ cất can. Lần sau bạn rót chưa đến một phút.
@@ -98,7 +102,7 @@ Mỗi cuối tháng, bạn nhìn qua can refill và các chai trong nhà. Chai n
 
 ## Phân loại rác tại nhà
 
-Giảm rác từ đầu là một việc. Việc còn lại là phân loại rác đúng cách. Theo Luật Bảo vệ môi trường 2020, rác thải sinh hoạt được phân loại tại nguồn, áp dụng từ năm 2025. Cách chia cụ thể do từng địa phương hướng dẫn, thường gồm ba nhóm: rác tái chế, rác thực phẩm và rác còn lại. Bạn xem hướng dẫn của phường hoặc xã nơi mình ở.
+Giảm rác từ đầu là một việc. Việc còn lại là phân loại rác đúng cách. Luật Bảo vệ môi trường 2020 yêu cầu hộ gia đình phân loại rác sinh hoạt tại nguồn, hạn chót là ngày 31/12/2024, theo ba nhóm: rác tái chế được, rác thực phẩm và rác còn lại. Luật sửa đổi Quốc hội vừa thông qua, có hiệu lực từ ngày 1/3/2027, giao tỉnh, thành phố quy định cách chia, tối thiểu hai nhóm, trong đó có nhóm rác tái chế được. Bạn xem hướng dẫn của phường hoặc xã nơi mình ở.
 
 Tubu Tree có mục [Đổi rác](https://tubutree.com/doi-rac), bạn xem thể lệ hiện hành trong mục này.
 

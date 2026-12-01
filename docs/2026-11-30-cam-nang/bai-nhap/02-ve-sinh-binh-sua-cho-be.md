@@ -12,18 +12,18 @@ faq:
   - q: "Nên rửa bình sữa ngay sau khi bé bú xong không?"
     a: "Nên. Sữa để lâu sẽ khô thành lớp cặn, khó rửa và dễ ám mùi. Nếu chưa rửa được ngay, mẹ tráng nhanh bằng nước sạch rồi rửa kỹ khi rảnh tay."
   - q: "Bao lâu thì nên đun sôi bình sữa một lần?"
-    a: "Nhiều mẹ làm mỗi ngày với bé nhỏ tuổi. Tần suất phù hợp tuỳ độ tuổi của bé, mẹ hỏi bác sĩ nhi hoặc nhân viên y tế đang theo dõi bé để có lời khuyên đúng với con."
+    a: "CDC Hoa Kỳ khuyên đun sôi đồ cho bé bú ít nhất mỗi ngày một lần nếu bé dưới 2 tháng tuổi, sinh non hoặc sức đề kháng yếu. Bé lớn hơn và khoẻ thì rửa kỹ sau mỗi lần dùng thường là đủ. Mẹ hỏi bác sĩ nhi hoặc nhân viên y tế đang theo dõi bé để có lời khuyên đúng với con."
   - q: "Núm ti bị ám mùi sữa thì làm sao?"
     a: "Mẹ rửa núm ti bằng bọt rửa bình sữa, dùng chổi nhỏ chà nhẹ phía trong, tráng thật sạch. Núm ti đã cũ, đổi màu, nứt hoặc dính thì mẹ thay mới."
   - q: "Sữa pha rồi bé bú không hết có để dành được không?"
-    a: "Theo hướng dẫn của WHO về sữa công thức, phần sữa pha xong mà bé chưa dùng trong khoảng 2 giờ thì nên bỏ đi. Mẹ đọc thêm hướng dẫn trên hộp sữa mình đang dùng."
+    a: "Không nên để dành. WHO hướng dẫn bỏ phần sữa pha không dùng hết trong vòng 2 giờ. CDC Hoa Kỳ còn khuyên đổ bỏ sữa còn thừa trong bình ngay sau cữ bú. Mẹ đọc thêm hướng dẫn trên hộp sữa mình đang dùng."
 sources:
-  - label: "Tổ chức Y tế Thế giới (WHO): Hướng dẫn pha, cất giữ sữa công thức dạng bột"
-    url: "https://www.who.int/"
-  - label: "Hội Nhi khoa Hoa Kỳ (AAP)"
-    url: "https://www.aap.org/"
-  - label: "Bộ Y tế Việt Nam"
-    url: "https://moh.gov.vn/"
+  - label: "Tổ chức Y tế Thế giới (WHO): Safe preparation, storage and handling of powdered infant formula: guidelines"
+    url: "https://www.who.int/publications/i/item/9789241595414"
+  - label: "CDC Hoa Kỳ: How to Clean, Sanitize, and Store Infant Feeding Items"
+    url: "https://www.cdc.gov/hygiene/about/clean-sanitize-store-infant-feeding-items.html"
+  - label: "CDC Hoa Kỳ: Infant Formula Preparation and Storage"
+    url: "https://www.cdc.gov/infant-toddler-nutrition/formula-feeding/preparation-and-storage.html"
 warnWords:
   - "vi khuẩn"
   - "bác sĩ"
@@ -44,9 +44,9 @@ Bé nhỏ lại bú trực tiếp qua núm ti. Vì thế các hướng dẫn v�
 
 1. **Tráng ngay sau khi bé bú xong.** Mẹ đổ bỏ sữa thừa, tráng nhanh bằng nước sạch. Làm bước này, cặn sữa chưa kịp khô.
 2. **Tháo rời mọi bộ phận.** Núm ti, vòng giữ núm, nắp, van (nếu có) đều tháo ra. Nhiều cặn nằm ngay ở khe nhỏ mà mẹ không nhìn thấy khi bình còn nguyên.
-3. **Rửa bằng bọt rửa bình sữa.** Lấy một lượng vừa đủ, dùng chổi rửa bình chà khắp lòng bình, đáy bình và cả phía trong núm ti. Chổi nên để riêng cho đồ của bé.
+3. **Rửa bằng bọt rửa bình sữa.** Lấy một lượng vừa đủ, dùng chổi rửa bình chà khắp lòng bình, đáy bình và cả phía trong núm ti. Chổi và chậu rửa nên để riêng cho đồ của bé, không rửa thẳng trong bồn rửa chén.
 4. **Tráng thật sạch.** Mẹ xả nhiều nước sạch cho hết bọt. Bọt dạng này dễ xả nên mẹ tráng nhanh hơn.
-5. **Đun sôi rồi để khô.** Cho các bộ phận vào nồi sạch, đun sôi vài phút theo hướng dẫn của nhà sản xuất bình. Sau đó để úp trên giá phơi sạch, khô hẳn mới lắp lại và cất.
+5. **Đun sôi rồi để khô.** CDC Hoa Kỳ hướng dẫn cho các bộ phận ngập nước trong nồi sạch, đun sôi 5 phút, nếu hãng bình không dặn khác. Gắp ra bằng kẹp sạch, để tự khô trên khăn sạch hoặc giá phơi sạch, không lau bằng khăn. Khô hẳn mới lắp lại và cất.
 
 > **Mẹo nhỏ:** rửa tay mẹ bằng xà phòng trước khi chạm vào bình đã làm sạch. Bước đơn giản này hay bị quên.
 
@@ -72,7 +72,7 @@ Bọt rửa bình sữa Pineboo thuộc dòng đồ dùng cho bé của Fuwa3e, 
 - Một chổi nhỏ để cọ núm ti và các khe.
 - Một nồi riêng để đun sôi đồ của bé.
 - Một cái kẹp gắp sạch để lấy đồ ra khỏi nồi.
-- Một giá phơi có chỗ úp cho ráo nước.
+- Một khăn sạch hoặc giá phơi sạch để úp cho ráo nước.
 
 Mẹ để các món này gọn trong một khay, ngay cạnh bồn rửa. Lúc cần là có ngay, không phải lục tìm.
 
@@ -85,9 +85,9 @@ Mẹ để các món này gọn trong một khay, ngay cạnh bồn rửa. Lúc 
 
 ## Sữa pha rồi nên dùng trong bao lâu?
 
-WHO hướng dẫn, sữa công thức pha xong mà bé chưa dùng trong khoảng 2 giờ thì nên bỏ đi, không đun lại để dành. Mẹ đọc thêm hướng dẫn trên hộp sữa nhà mình, vì mỗi loại sữa có thể dặn khác nhau.
+WHO hướng dẫn bỏ phần sữa công thức pha xong mà không dùng hết trong vòng 2 giờ, không cất lại để dành. CDC Hoa Kỳ dặn kỹ hơn: dùng trong 2 giờ sau khi pha và trong 1 giờ từ lúc bé bắt đầu bú. Chưa cho bé bú thì cất ngay vào tủ lạnh, dùng trong 24 giờ. Mẹ đọc thêm hướng dẫn trên hộp sữa nhà mình, vì mỗi loại sữa có thể dặn khác nhau.
 
-Với nước pha sữa bột, WHO có hướng dẫn riêng về nhiệt độ nước. Mẹ xem kỹ trên hộp sữa hoặc hỏi nhân viên y tế đang theo dõi bé.
+Với nước pha sữa bột, WHO hướng dẫn dùng nước đã đun sôi, để nguội bớt nhưng vẫn không dưới 70°C, rồi làm nguội bình sữa trước khi cho bé bú. Mẹ xem kỹ trên hộp sữa hoặc hỏi nhân viên y tế đang theo dõi bé.
 
 ## Khi đi ra ngoài cùng bé
 

@@ -19,12 +19,17 @@ faq:
   - q: "Bảo quản đường hoa dừa thế nào?"
     a: "Bạn đậy kín nắp, để nơi khô ráo, tránh nắng và hơi ẩm. Dùng thìa khô, sạch để múc."
 sources:
-  - label: "Tổ chức Y tế Thế giới (WHO): Hướng dẫn về lượng đường nạp vào cơ thể ở người lớn và trẻ em"
-    url: "https://www.who.int/"
-  - label: "Viện Dinh dưỡng Quốc gia Việt Nam"
-    url: "https://viendinhduong.vn/"
+  - label: "Tổ chức Y tế Thế giới (WHO): Guideline: Sugars intake for adults and children (2015)"
+    url: "https://www.who.int/publications/i/item/9789241549028"
+  - label: "Tổ chức Y tế Thế giới (WHO): WHO calls on countries to reduce sugars intake among adults and children (04/3/2015)"
+    url: "https://www.who.int/news/item/04-03-2015-who-calls-on-countries-to-reduce-sugars-intake-among-adults-and-children"
+  - label: "Tổ chức Y tế Thế giới (WHO): Healthy diet (Chế độ ăn lành mạnh), bản tin cập nhật 26/01/2026"
+    url: "https://www.who.int/news-room/fact-sheets/detail/healthy-diet"
+  - label: "Bộ Y tế: 10 lời khuyên dinh dưỡng hợp lý đến năm 2030 (Quyết định 3594/QĐ-BYT ngày 29/11/2024), bài trên báo Đại biểu Nhân dân"
+    url: "https://daibieunhandan.vn/bo-y-te-dua-ra-10-loi-khuyen-dinh-duong-hop-ly-den-nam-2030-10353975.html"
 warnWords:
-  - "%"
+  - "10%"
+  - "5%"
   - "bác sĩ"
 coverIdea: "Ảnh bàn gỗ gần cửa sổ: hũ thuỷ tinh đường hoa dừa Sokfarm 150g mở nắp, một muỗng gỗ đường nâu, ly trà ấm và đĩa bánh mì nướng chuối."
 ---
@@ -35,7 +40,7 @@ Bài này giải thích đường hoa dừa là gì, dùng thế nào, và vì s
 
 ## Đường hoa dừa là gì?
 
-Hoa của cây dừa khi cắt sẽ chảy ra một loại nhựa ngọt, gọi là mật hoa dừa. Người ta cô mật hoa dừa lại rồi làm thành đường hạt hoặc đường khối. Vì thế đường hoa dừa có màu nâu và thường có mùi thơm nhẹ.
+Người ta cắt cuống buồng hoa dừa khi hoa chưa nở, nhựa ngọt chảy ra gọi là mật hoa dừa. Mật này được cô lại rồi làm thành đường hạt hoặc đường khối. Vì thế đường hoa dừa có màu nâu và thường có mùi thơm nhẹ.
 
 Nhà sản xuất Sokfarm giới thiệu đường hoa dừa của họ để dùng thay đường trắng khi pha chế, làm bánh. Bạn có thể dùng cho nhiều món quen thuộc ở nhà.
 
@@ -63,7 +68,7 @@ Hũ thuỷ tinh 150g gọn, hợp để thử trước, đặt ngay cạnh ấm 
 
 Đây là điều nên nói thẳng. Đổi từ đường cát sang đường hoa dừa là đổi loại đường, chứ không có nghĩa bạn được dùng nhiều hơn.
 
-WHO có hướng dẫn về lượng đường nạp vào cơ thể. Nhóm này gọi là đường tự do, gồm đường thêm vào món ăn và đồ uống, đường trong mật ong, siro và nước ép trái cây. Hướng dẫn nêu rằng đường tự do nên chiếm dưới 10% tổng năng lượng ăn vào mỗi ngày. WHO cũng cho biết nếu giảm xuống dưới 5%, tức khoảng 25 gam hay sáu muỗng cà phê với người lớn có cân nặng bình thường, sẽ có thêm lợi ích cho sức khoẻ.
+WHO có hướng dẫn về lượng đường nạp vào cơ thể. Nhóm này gọi là đường tự do, gồm đường thêm vào món ăn và đồ uống, đường trong mật ong, siro và nước ép trái cây. Hướng dẫn nêu rằng đường tự do nên chiếm dưới 10% tổng năng lượng ăn vào mỗi ngày. Với người ăn khoảng 2.000 calo một ngày, mức này vào khoảng 50 gam, chừng 12 muỗng cà phê. WHO cũng cho biết nếu giảm xuống dưới 5%, khoảng 25 gam hay sáu muỗng cà phê mỗi ngày, sẽ có thêm lợi ích cho sức khoẻ. Bộ Y tế cũng khuyên hạn chế thực phẩm và đồ uống nhiều đường.
 
 Con số này tính cho cả ngày, gồm mọi nguồn đường: trà sữa, nước ngọt, bánh kẹo, và đường nêm nếm khi nấu. Vì thế, để giữ vừa phải, bạn có thể làm vài việc đơn giản:
 
