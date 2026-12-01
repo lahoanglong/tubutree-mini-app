@@ -42,7 +42,7 @@ export function seedCatalog(): SeedProduct[] {
   const text = readFileSync(path.resolve(__dirname, '../../../api/prisma/seed.ts'), 'utf8');
   const block = text.slice(text.indexOf('const PRODUCTS: SeedProduct[]'));
   const out: SeedProduct[] = [];
-  for (const seg of block.split(/\n  \{\n/).slice(1)) {
+  for (const seg of block.split(/\n {2}\{\n/).slice(1)) {
     const id = /id: '([^']+)'/.exec(seg)?.[1];
     const brand = /brand: '([^']+)'/.exec(seg)?.[1];
     const slug = /slug: '([^']+)'/.exec(seg)?.[1];

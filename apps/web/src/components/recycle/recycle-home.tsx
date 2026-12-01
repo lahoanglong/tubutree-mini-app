@@ -269,9 +269,12 @@ export function RecycleHome() {
   if (meQ.isPending) {
     return (
       <Shell>
-        <Skeleton height={140} rounded="rounded-card" />
-        <Skeleton height={80} rounded="rounded-card" />
-        <Skeleton height={80} rounded="rounded-card" />
+        {/* aria-busy: globals.css ẩn chân trang gọn khi trang còn khung chờ, để dữ liệu về không đẩy chân trang khỏi màn (CLS). */}
+        <div aria-busy="true" className="space-y-4">
+          <Skeleton height={140} rounded="rounded-card" />
+          <Skeleton height={80} rounded="rounded-card" />
+          <Skeleton height={80} rounded="rounded-card" />
+        </div>
       </Shell>
     );
   }

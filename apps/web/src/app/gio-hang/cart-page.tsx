@@ -51,7 +51,7 @@ import { PAGE_WIDE } from '@/lib/page-frame';
 import { cartStockNote, overStockTarget, qtyPickMax } from '@tubutree/app-core/commerce/stock-text';
 import { CartComboBlock } from '@/components/cart-combo-block';
 import { GiftNote, GiftTrialRow } from '@/components/checkout/gift-rows';
-import { ConfirmSheet } from '@/components/ui/confirm-sheet';
+import { ConfirmSheetLazy, preloadConfirmSheet } from '@/components/ui/confirm-sheet-lazy';
 import { useAutoDismiss } from '@/lib/use-auto-dismiss';
 import { useLockedMutation } from '@/components/game/use-locked-mutation';
 import { cartWritesInFlight, useCartWrite } from '@/lib/use-cart-write';
@@ -395,6 +395,8 @@ export default function CartPage() {
   });
   // Dải mua thêm ở đầu Giỏ có đang hiện không (`onShownChange`); gọi trước các `return` theo phiên đăng nhập.
   const [aovRailShown, setAovRailShown] = useState<boolean | null>(null);
+  const hasLines = (cartQ.data?.items.length ?? 0) > 0;
+  useEffect(() => (hasLines ? preloadConfirmSheet() : undefined), [hasLines]);
 
   if (phase === 'loading') {
     return (
@@ -996,7 +998,7 @@ export default function CartPage() {
         </p>
       )}
       {cart && cart.items.length > 0 && pendingRemove && (
-        <ConfirmSheet
+        <ConfirmSheetLazy
           open={confirmOpen}
           title={pendingRemove.notice.title}
           message={pendingRemove.notice.message}
@@ -1007,7 +1009,7 @@ export default function CartPage() {
         />
       )}
       {cart && cart.items.length > 0 && refillConfirm && (
-        <ConfirmSheet
+        <ConfirmSheetLazy
           open
           title={refillConfirm.title}
           message={refillConfirm.body}

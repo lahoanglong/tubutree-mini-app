@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { act } from 'react';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { byText, click, flush, render, typeInto, type Rendered } from '@/test-utils/dom';
 import { smallTouchTargets, unnamedControls } from '@/test-utils/a11y';
 
@@ -67,6 +67,11 @@ const mount = async (subtotal = 300000, shippingFee: number | null = null) => {
   return r.container;
 };
 const card = (box: HTMLElement, code: string) => box.querySelector<HTMLButtonElement>(`button[aria-label$="mã ${code}"]`)!.closest('li')!;
+
+// Lời ví trống là chunk dynamic(): nạp sẵn một lần (như trình duyệt đã có chunk), để ca ví trống không phụ thuộc thời gian dịch module khi máy bận.
+beforeAll(async () => {
+  await import('@/components/mini/empty-state');
+});
 
 beforeEach(() => {
   state.applied = [];

@@ -5,8 +5,6 @@ import { PrismaService } from '../../prisma/prisma.service';
 import { affiliateAccess } from './affiliate-access';
 import {
   buildLeaderboard,
-  countPurchases,
-  deliveredCommissionWhere,
   monthOf,
   optInOf,
   withOptIn,
@@ -14,6 +12,7 @@ import {
   type CtvLeaderboardView,
   type RankUser,
 } from './ctv-leaderboard';
+import { queryCandidates } from './ctv-leaderboard.sql';
 
 const NO_ACCESS = 'Bảng xếp hạng chỉ dành cho Cộng tác viên.';
 const REVOKED = 'Tài khoản đã bị thu hồi quyền CTV. Liên hệ CSKH nếu cần mở lại.';
@@ -37,25 +36,13 @@ export class CtvLeaderboardService {
   }
 
   /**
-   * Một lượt đọc hoa hồng giao trong tháng (chỉ mục [status, lockedAt]; vài nghìn dòng mỗi tháng) rồi một lượt đọc người dùng của các CTV đó.
-   * Gộp lần mua và xếp trong bộ nhớ (countPurchases); không cache để công tắc hiện tên và đơn vừa giao thấy ngay.
+   * Một câu SQL gộp hoa hồng giao trong tháng thành số lần mua của từng CTV (ctv-leaderboard.sql.ts, cùng luật với countPurchases), rồi một lượt
+   * đọc người dùng của các CTV đó và xếp trong bộ nhớ. Không cache để công tắc hiện tên và đơn vừa giao thấy ngay.
    */
   async get(userId: string, period: CtvLeaderboardPeriod, now: Date = new Date()): Promise<CtvLeaderboardView> {
     const viewer = await this.viewer(userId);
     const month = monthOf(period, now);
-    const commissions = await this.prisma.commission.findMany({
-      where: deliveredCommissionWhere(month),
-      select: { affiliateUserId: true, orderId: true, lockedAt: true, commissionableTotal: true, order: { select: { checkoutGroup: true } } },
-    });
-    const candidates = countPurchases(
-      commissions.map((c) => ({
-        affiliateUserId: c.affiliateUserId,
-        orderId: c.orderId,
-        checkoutGroup: c.order.checkoutGroup,
-        lockedAt: c.lockedAt,
-        commissionableTotal: c.commissionableTotal,
-      })),
-    );
+    const candidates = await queryCandidates(this.prisma, month);
     const users = candidates.length
       ? await this.prisma.user.findMany({ where: { id: { in: candidates.map((c) => c.userId) } }, select: USER_SELECT })
       : [];

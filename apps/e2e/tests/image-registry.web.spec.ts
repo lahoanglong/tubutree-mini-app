@@ -20,14 +20,12 @@ const SF_COVER_DRAFT = `${CLOUD}/reg-draft-${rand}.jpg`;
 const SF_COVER_TAKEN_DOWN = `${CLOUD}/reg-down-${rand}.jpg`;
 const SF_AVATAR_CLOUD_HTTP = `http://res.cloudinary.com/tubutree/image/upload/v1/reg-http-${rand}.jpg`;
 
-test('registrySql trên Postgres thật: Cloudinary của chiến dịch/gian hàng đang đăng có; Pancake, host lạ, http, base64, gian hàng nháp/bị gỡ không', // eslint-disable-next-line no-empty-pattern
+test('registrySql trên Postgres thật: Cloudinary của chiến dịch/gian hàng đang đăng có; Pancake, host lạ, http, base64, gian hàng nháp/bị gỡ không',
 async ({}, testInfo) => {
   test.skip(testInfo.project.name !== 'Web Customer', 'ghi DB chỉ ở một project');
   const url = seedDatabaseUrl();
   test.skip(!writableTempDb(url), 'DB không phải DB tạm');
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const { PrismaClient } = require(path.resolve(__dirname, '../../api/node_modules/@prisma/client')) as { PrismaClient: new (o: unknown) => any };
-  // eslint-disable-next-line @typescript-eslint/no-require-imports
   const { registrySql } = require(path.resolve(__dirname, '../../api/src/modules/catalog/image-registry-query')) as { registrySql: (hosts?: string[], cloud?: string, vis?: { eligibleRoles: string[]; requireApproval: boolean }) => unknown };
   const { publicStorefrontWhere } = require(path.resolve(__dirname, '../../api/src/modules/storefront/storefront-visibility')) as {
     publicStorefrontWhere: (o: { eligibleRoles: string[]; requireApproval: boolean }) => unknown;

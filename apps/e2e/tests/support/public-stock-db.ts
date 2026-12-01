@@ -18,11 +18,9 @@ export interface StockWorld {
   ids: { user: string; product: string; order: string; mid: string; low: string; over: string; virtual: string };
 }
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Prisma = any;
 
 function prismaFor(url: string): Prisma {
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const { PrismaClient } = require(path.resolve(__dirname, '../../../api/node_modules/@prisma/client')) as { PrismaClient: new (o: unknown) => any };
   return new PrismaClient({ datasources: { db: { url } } });
 }

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { act } from 'react';
 import { QueryClient } from '@tanstack/react-query';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { click, flush, render, type Rendered } from '@/test-utils/dom';
 import { ApiError, NetworkError } from '@/lib/client-api';
 
@@ -102,6 +102,11 @@ const hold = () => {
   deferred.push(d);
   return d.promise;
 };
+
+// Hộp xác nhận của giỏ là chunk dynamic(): nạp sẵn một lần (như trình duyệt đã có chunk), để ca mở hộp không phụ thuộc thời gian dịch module.
+beforeAll(async () => {
+  await import('@/components/ui/confirm-sheet');
+});
 
 beforeEach(() => {
   sessionStorage.clear();
