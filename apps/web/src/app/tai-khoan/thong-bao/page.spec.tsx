@@ -107,6 +107,26 @@ describe('/tai-khoan/thong-bao: khung trang', () => {
     expect(headingProblems(error.container)).toEqual([]);
   });
 
+  it('khung chờ phiên, khung chờ danh sách và danh sách nằm trong khối thân flow-root: lề trên mt-4 của con không gộp ra ngoài, khối không tụt 16px khi đổi khung (CLS)', async () => {
+    const body = (el: Element | null) => el?.parentElement?.className.split(/\s+/) ?? [];
+    mocks.auth.status = 'idle';
+    mocks.auth.initialized = false;
+    const restoring = await mount();
+    expect(body(restoring.container.querySelector('[role="status"][aria-busy="true"]'))).toContain('flow-root');
+
+    mocks.auth.status = 'authenticated';
+    mocks.auth.initialized = true;
+    mocks.get.mockReturnValue(new Promise(() => undefined));
+    const waiting = await mount();
+    const skeleton = waiting.container.querySelector('[aria-busy="true"]:not([role])');
+    expect(skeleton?.className).toContain('mt-4');
+    expect(body(skeleton)).toContain('flow-root');
+
+    mocks.get.mockResolvedValue([ORDER_UNREAD]);
+    const list = await mount();
+    expect(body(list.container.querySelector('ul'))).toContain('flow-root');
+  });
+
   it('đang khôi phục phiên: chưa gọi API (mở từ liên kết thông báo)', async () => {
     mocks.auth.status = 'idle';
     mocks.auth.initialized = false;

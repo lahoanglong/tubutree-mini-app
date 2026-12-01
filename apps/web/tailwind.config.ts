@@ -84,7 +84,8 @@ const config: Config = {
     extend: {
       colors: { ...legacyV1Colors, promo, ...statusColors },
       // Mảng cố định của preset không có 'Inter Fallback' mà globals.css khai ở --font-ui: `font-ui` (body) phải đọc biến để cùng chuỗi phông với tiêu đề, nếu không chữ nhảy khi phông tải xong.
-      fontFamily: { ui: ['var(--font-ui)'] },
+      // `font-display` (tiêu đề) cũng vậy: đọc --font-display để có 'Fraunces Fallback'.
+      fontFamily: { ui: ['var(--font-ui)'], display: ['var(--font-display)'] },
       // Chữ phụ của Mini App (--type-caption-*): 13px, không phải 12px của text-xs.
       fontSize: {
         caption: ['var(--type-caption-size)', { lineHeight: 'var(--type-caption-lh)' }],

@@ -17,23 +17,28 @@ import { OffersIconTile } from './offers-icon-tile';
  * `showGuest` (Ưu đãi): khách chưa đăng nhập, hay trạng thái điểm danh đang tải hoặc lỗi, vẫn thấy dòng "Vườn Xanh" cùng chiều cao (lối vào nổi
  * thay tab giữa cũ, W42), không làm trang nhảy khi trạng thái về. Không truyền thì như trước: chỉ vẽ khi đã có trạng thái.
  * Trang Điểm Xanh truyền `variant="raised"` để dòng cùng mặt thẻ với các khối khác, `className` để đặt dòng vào cột của lưới.
+ * `reserve` (Điểm Xanh, đã đăng nhập): chưa có trạng thái (đang tải hay lỗi) thì vẫn vẽ dòng "Vườn Xanh" / "Mở Vườn Xanh" cùng chiều cao với dòng
+ * thật. Dòng chèn muộn đẩy mọi khối bên dưới xuống 84px (CLS 0,0544), và dòng giữ chỗ mà gỡ đi khi lỗi thì kéo chúng lên chừng ấy.
  */
 export function OffersCheckInStrip({
   authed,
   onOpenGarden,
   showGuest = false,
+  reserve = false,
   variant = 'outline',
   className,
 }: {
   authed: boolean;
   onOpenGarden: () => void;
   showGuest?: boolean;
+  reserve?: boolean;
   variant?: 'outline' | 'raised';
   className?: string;
 }) {
   const q = useQuery({ ...checkInQuery(coreHttp), enabled: authed, staleTime: 60_000, retry: false });
   const status = authed ? q.data : undefined;
-  if (!status && !showGuest) return null;
+  const holding = reserve && authed && !status;
+  if (!status && !showGuest && !holding) return null;
   const title = status ? fillCopy(checkInView(status).canCheckIn ? 'offers.checkInTodo' : 'offers.checkInDone') : fillCopy('offers.gardenTitle');
   return (
     <section aria-label={title} data-testid="offers-garden-row" className={className}>
@@ -41,7 +46,7 @@ export function OffersCheckInStrip({
         <ListRow
           icon={<OffersIconTile icon={Sprout} />}
           title={title}
-          subtitle={fillCopy(status ? 'offers.openGarden' : 'offers.gardenSub')}
+          subtitle={fillCopy(status || holding ? 'offers.openGarden' : 'offers.gardenSub')}
           trailing="chevron"
           onPress={onOpenGarden}
           style={{ padding: 'var(--space-inset-card)' }}
