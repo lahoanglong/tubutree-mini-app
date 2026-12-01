@@ -22,7 +22,6 @@ import { REFILL_REMINDER_ENABLED_KEY, REFILL_REMINDER_ZNS_KEY } from '../notific
 import { REPURCHASE_DUE_CARD_ENABLED_KEY } from '../orders/repurchase-due.rules';
 import { MOBILE_MINIAPP_REDIRECT_KEY } from '../system-config/mobile-miniapp-redirect';
 import { ZALO_LINK_PUBLIC_KEY, ZALO_LINK_TESTER_ID, ZALO_LINK_TESTER_IDS_KEY, ZALO_LINK_TESTER_IDS_MAX } from '../system-config/zalo-link-public';
-import { ZALO_LINK_PUBLIC_KEY } from '../system-config/zalo-link-public';
 import { GOODWILL_OA_ENABLED_KEY } from '../loyalty/goodwill-oa-switch';
 import { SEASONAL_THEME_KEY, SEASONAL_THEMES } from '../system-config/seasonal-theme';
 import {
