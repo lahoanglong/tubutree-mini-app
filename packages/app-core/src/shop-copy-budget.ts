@@ -1033,6 +1033,8 @@ export const SHOP_COPY_MAX: Record<string, number | null> = {
   'groupBuy.shareCta': 8,
   'groupBuy.shareCtaLabel': null,
   'groupBuy.linkCopied': 32,
+  'groupBuy.openRow': 20,
+  'groupBuy.opening': 16,
   'settings.notifyGarden': 20,
   'settings.notifySocial': 20,
   'settings.snow': 20,

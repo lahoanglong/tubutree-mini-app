@@ -538,7 +538,11 @@ describe('PdpGroupBuyRow', () => {
     expect(container.firstElementChild!.className).toContain('max-md:bg-[var(--color-bg-surface)]');
     expect(byText(container, 'button', /Mở nhóm mua chung/)!.className).toContain('max-md:border-0');
     // D2: luôn "mã giảm giá", không "mã giảm" thiếu chữ "giá".
-    expect(byText(container, 'button', /Mở nhóm mua chung/)!.textContent).toContain('nhận mã giảm giá khi đủ người');
+    const row = byText(container, 'button', /Mở nhóm mua chung/)!;
+    expect(row.textContent).toContain('mã giảm giá');
+    // Tiêu đề ngắn, lợi ích chỉ nói một lần ở dòng phụ (W81-08).
+    expect(row.querySelector('span.block')!.textContent).toBe('Mở nhóm mua chung');
+    expect(row.textContent).not.toContain('khi đủ người');
   });
   it('đăng nhập: POST /group-buy {productId} rồi sang /mua-chung/<id>', async () => {
     mocks.http.post.mockResolvedValue({ id: 'g1' });
