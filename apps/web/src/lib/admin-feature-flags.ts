@@ -117,6 +117,15 @@ export const FEATURE_FLAGS: FeatureFlag[] = [
     offWarning: 'Web điện thoại không tự chuyển sang Zalo nữa, kể cả dải mời mở Zalo ở đầu trang. Web nhận thay đổi trong tối đa 1 giờ.',
   },
   {
+    key: 'auth.zalo_link_public',
+    label: 'Mời mọi khách Email xác minh bằng Zalo',
+    description:
+      'Khối Nhiệm vụ tuần trên web mời khách đăng nhập bằng Email bấm "Xác minh bằng Zalo" để nhận quà và Điểm Xanh từ game. Khi tắt, khối này ẩn ô "Chơi game xanh" với các khách đó; ô xác minh ở trang hồ sơ vẫn còn. Chỉ bật khi Zalo đã duyệt đăng nhập Zalo trên web: trước đó chỉ tài khoản thử nghiệm của Zalo xác minh được.',
+    fallback: false,
+    onWarning: 'Khách Email chưa xác minh thấy ô "Xác minh SĐT để nhận quà" trong Nhiệm vụ tuần. Nếu Zalo chưa duyệt, khách bấm vào sẽ gặp câu "đang chờ Zalo duyệt". Web nhận thay đổi trong tối đa 1 giờ.',
+    offWarning: 'Nhiệm vụ tuần ẩn ô "Chơi game xanh" với khách Email chưa xác minh. Ô xác minh ở trang hồ sơ vẫn còn. Điểm Xanh không đổi.',
+  },
+  {
     key: 'perf.rum_enabled',
     label: 'Đo tốc độ trên máy khách',
     description: 'Mini App và web gửi số đo tốc độ của từng lượt xem trang (thời gian hiện nội dung chính, độ nhảy bố cục, độ trễ khi bấm; Mini App thêm thời gian tới màn đầu bấm được), mỗi lượt một gói, theo tỉ lệ ở "perf.rum_sample_pct". Chỉ ghi mẫu trang và cỡ màn hình, không ghi đường dẫn thật hay mã khách. Kết quả ở thẻ Tốc độ trên máy khách (tab Vận hành).',

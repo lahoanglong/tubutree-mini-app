@@ -18,6 +18,8 @@ function mockEmailAccount(api: MockApi) {
     id: 'u-mail', fullName: 'Nguyễn Văn An', email: 'an@example.com', dob: null, avatarUrl: null, phone: null, phoneVerified: false,
     zaloId: state.zaloId, role: 'CUSTOMER', referralCode: 'AN123', onboarded: true, segments: [],
     pointsBalance: 0, pointsConvertedBalance: 0, walletBalance: 0,
+    // W80-01: tên Zalo lưu lúc gắn, chỉ có sau khi gắn.
+    linkedZalo: state.zaloId === ZALO_ID ? { name: 'An Zalo', avatarUrl: null } : null,
   });
   api.post('/auth/refresh', () => ({ accessToken: 'e2e-token', user: me() }));
   api.get('/me', () => me());
@@ -100,6 +102,12 @@ test.describe('W75-01: tài khoản Email xác minh bằng Zalo (web 375px)', ()
     await expect(page).toHaveURL(/\/tai-khoan\/ho-so#xac-minh-zalo$/, { timeout: 45_000 });
     await expect(page.getByTestId('zalo-verify-done')).toContainText('Đã xác minh bằng Zalo');
     await expect(page.getByTestId('zalo-verify-card')).toHaveCount(0);
+    // W80-01: hiện tên Zalo vừa gắn kèm "Không phải tôi?" tới kênh CSKH có sẵn (không nút gỡ).
+    const linked = page.getByTestId('zalo-linked');
+    await expect(linked).toContainText('An Zalo');
+    const notMe = linked.getByRole('link', { name: 'Không phải Zalo của tôi: nhắn CSKH để gỡ' });
+    await expect(notMe).toHaveAttribute('href', '/ho-tro/chat');
+    expect((await notMe.boundingBox())!.height).toBeGreaterThanOrEqual(44);
     await noSideScroll(page);
     await shot(page, 'w75-01-375-2-linked');
   });

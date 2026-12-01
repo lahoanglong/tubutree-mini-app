@@ -187,6 +187,40 @@ describe('AuthService.linkZaloToEmailAccount — tài khoản Email xác minh b�
     expect(row('u1').avatarUrl).toBe('https://zalo.example/lan.png');
   });
 
+  it('W80-01: gắn xong thì lưu tên và ảnh Zalo vừa gắn vào metadata.zaloLink (không gọi Zalo thêm lần nào, không cột mới), giữ các khoá metadata cũ', async () => {
+    const { svc, zalo, row } = setup([emailAccount({ fullName: 'Lan Nguyễn', metadata: { segments: ['mom'], onboardedAt: '2026-11-01T00:00:00.000Z' } })]);
+    await svc.linkZaloToEmailAccount('u1', 'zalo-code');
+    expect(zalo.getUserInfo).toHaveBeenCalledTimes(1);
+    expect(row('u1').metadata).toEqual({
+      segments: ['mom'],
+      onboardedAt: '2026-11-01T00:00:00.000Z',
+      zaloLink: { name: 'Lan Zalo', avatarUrl: 'https://zalo.example/lan.png', linkedAt: expect.any(String) },
+    });
+    expect(row('u1').fullName).toBe('Lan Nguyễn');
+  });
+
+  it('W80-01: tên Zalo rỗng hay quá dài, ảnh không phải https: lưu null hoặc cắt gọn, không lưu rác', async () => {
+    const { svc, zalo, row } = setup([emailAccount()]);
+    zalo.getUserInfo.mockResolvedValue({ zaloId: ZALO_ID, name: `  ${'A'.repeat(150)}  `, avatar: 'http://zalo.example/lan.png' });
+    await svc.linkZaloToEmailAccount('u1', 'zalo-code');
+    const link = (row('u1').metadata as { zaloLink: { name: string | null; avatarUrl: string | null } }).zaloLink;
+    expect(link.name).toBe('A'.repeat(100));
+    expect(link.avatarUrl).toBeNull();
+    const second = setup([emailAccount()]);
+    second.zalo.getUserInfo.mockResolvedValue({ zaloId: ZALO_ID, name: '   ', avatar: undefined });
+    await second.svc.linkZaloToEmailAccount('u1', 'zalo-code');
+    expect((second.row('u1').metadata as { zaloLink: unknown }).zaloLink).toMatchObject({ name: null, avatarUrl: null });
+  });
+
+  it('W80-01: Zalo thuộc tài khoản khác hay đã gắn sẵn: không ghi metadata.zaloLink', async () => {
+    const conflict = setup([emailAccount(), { zaloId: ZALO_ID }]);
+    await conflict.svc.linkZaloToEmailAccount('u1', 'zalo-code').catch(() => undefined);
+    expect(conflict.row('u1').metadata).toBeNull();
+    const already = setup([{ zaloId: ZALO_ID, metadata: null }]);
+    await already.svc.linkZaloToEmailAccount('u1', 'zalo-code');
+    expect(already.row('u1').metadata).toBeNull();
+  });
+
   it('Zalo ID đã thuộc tài khoản khác: 409 rõ ràng, không gộp, tài khoản Email giữ nguyên, sổ admin ở cả hai (một lần trong 24 giờ), không quà', async () => {
     const { svc, users, events, vouchers, row } = setup([emailAccount(), { zaloId: ZALO_ID, fullName: 'Lan Mini App' }]);
 

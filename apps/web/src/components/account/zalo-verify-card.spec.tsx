@@ -104,3 +104,64 @@ describe('ZaloVerifyCard: ô "Xác minh SĐT để nhận quà" ở trang hồ s
     expect(button(r)).toBeNull();
   });
 });
+
+describe('ZaloVerifyCard: Zalo đã gắn và "Không phải tôi?" (tubu-w80-01, máy dùng chung)', () => {
+  const LINKED_ME = { zaloId: '5544332211', phone: null, phoneVerified: false, linkedZalo: { name: 'Lan Zalo', avatarUrl: 'https://s120-ava-talk.zadn.vn/a.jpg' } } as Me;
+  const linked = (r: Rendered) => r.container.querySelector('[data-testid="zalo-linked"]') as HTMLElement | null;
+  const notMe = (r: Rendered) => r.container.querySelector('[data-testid="zalo-linked-not-me"]') as HTMLAnchorElement | null;
+
+  it('tài khoản đã gắn Zalo qua web: hiện tên và ảnh Zalo đã lưu; không còn nút xác minh', async () => {
+    const r = mount(LINKED_ME);
+    await flush();
+    expect(linked(r)!.textContent).toContain('Lan Zalo');
+    expect(linked(r)!.querySelector('img')!.getAttribute('src')).toBe('https://s120-ava-talk.zadn.vn/a.jpg');
+    expect(card(r)).toBeNull();
+    expect(button(r)).toBeNull();
+  });
+
+  it('"Không phải tôi?" chỉ là đường tới kênh CSKH có sẵn (/ho-tro/chat): không nút gỡ, không gọi API, không ghi gì', async () => {
+    const fetchSpy = vi.spyOn(globalThis, 'fetch');
+    const r = mount(LINKED_ME);
+    await flush();
+    const a = notMe(r)!;
+    expect(a.tagName).toBe('A');
+    expect(a.getAttribute('href')).toBe('/ho-tro/chat');
+    expect(a.textContent).toBe('Không phải tôi?');
+    expect(r.container.querySelectorAll('button')).toHaveLength(0);
+    a.addEventListener('click', (e) => e.preventDefault());
+    click(a);
+    await flush();
+    expect(fetchSpy).not.toHaveBeenCalled();
+    expect(mocks.auth.startZaloLink).not.toHaveBeenCalled();
+    fetchSpy.mockRestore();
+  });
+
+  it('chưa lưu ảnh: hiện chữ cái đầu của tên Zalo; chưa lưu tên: vẫn báo đã gắn Zalo và có "Không phải tôi?"', async () => {
+    const noAvatar = mount({ ...LINKED_ME, linkedZalo: { name: 'Lan Zalo', avatarUrl: null } } as Me);
+    await flush();
+    expect(linked(noAvatar)!.querySelector('img')).toBeNull();
+    expect(linked(noAvatar)!.querySelector('[data-testid="profile-avatar-initial"]')!.textContent).toBe('L');
+    const noName = mount({ ...LINKED_ME, linkedZalo: { name: null, avatarUrl: null } } as Me);
+    await flush();
+    expect(linked(noName)!.textContent).toContain('Zalo đã gắn với tài khoản này');
+    expect(notMe(noName)).not.toBeNull();
+  });
+
+  it('vừa gắn xong: báo thành công kèm tên Zalo vừa gắn khi hồ sơ mới đã về', async () => {
+    saveZaloLinkResult({ kind: 'linked' });
+    const r = mount(LINKED_ME);
+    await flush();
+    expect(r.container.querySelector('[data-testid="zalo-verify-done"]')?.textContent).toContain(zaloVerifyCopy.linked);
+    expect(linked(r)!.textContent).toContain('Lan Zalo');
+    expect(notMe(r)).not.toBeNull();
+  });
+
+  it('tài khoản Zalo gốc (không gắn qua web) hay hồ sơ API cũ chưa có trường: không hiện gì', async () => {
+    for (const me of [{ zaloId: '5544332211', phone: null, phoneVerified: false } as Me, { zaloId: '5544332211', phone: null, phoneVerified: false, linkedZalo: null } as Me]) {
+      const r = mount(me);
+      await flush();
+      expect(linked(r)).toBeNull();
+      expect(r.container.textContent).toBe('');
+    }
+  });
+});

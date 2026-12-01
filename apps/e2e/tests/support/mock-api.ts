@@ -770,8 +770,8 @@ export function mockSession(api: MockApi, user: AuthUser): AuthUser {
   return user;
 }
 
-/** Cấu hình công khai của Mini App cộng cờ chỉ web đọc (tự mở Mini App trên web điện thoại, W42). */
-export type MockPublicConfig = PublicConfig & { mobileMiniappRedirectEnabled?: boolean };
+/** Cấu hình công khai của Mini App cộng cờ chỉ web đọc (tự mở Mini App trên web điện thoại W42, mời xác minh bằng Zalo W80-01). */
+export type MockPublicConfig = PublicConfig & { mobileMiniappRedirectEnabled?: boolean; zaloLinkPublic?: boolean };
 
 export function publicConfig(over: Partial<MockPublicConfig> = {}): MockPublicConfig {
   return {

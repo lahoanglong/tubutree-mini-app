@@ -665,6 +665,30 @@ describe('UsersService.getMe: phoneVerified (W45)', () => {
   });
 });
 
+describe('UsersService.getMe: linkedZalo (W80-01, Zalo vừa gắn vào tài khoản Email)', () => {
+  const meOf = async (over: Record<string, unknown>) => {
+    const findUniqueOrThrow = jest.fn().mockResolvedValue({ ...fakeUser, ...over });
+    return new UsersService({ user: { findUniqueOrThrow } } as unknown as PrismaService).getMe('u1');
+  };
+  const LINK = { name: 'Lan Zalo', avatarUrl: 'https://s120-ava-talk.zadn.vn/a.jpg', linkedAt: '2026-12-01T01:00:00.000Z' };
+
+  it('tài khoản đã gắn Zalo qua web: trả tên và ảnh Zalo đã lưu lúc gắn', async () => {
+    expect((await meOf({ zaloId: '5544332211', metadata: { segments: [], zaloLink: LINK } })).linkedZalo).toEqual({ name: 'Lan Zalo', avatarUrl: 'https://s120-ava-talk.zadn.vn/a.jpg' });
+  });
+
+  it('không gắn qua web (tài khoản Zalo gốc, Email chưa gắn, khách guest_, dữ liệu hỏng): null', async () => {
+    expect((await meOf({ zaloId: '5544332211', metadata: { segments: [] } })).linkedZalo).toBeNull();
+    expect((await meOf({ zaloId: 'email_abc', metadata: { zaloLink: LINK } })).linkedZalo).toBeNull();
+    expect((await meOf({ zaloId: 'guest_abc', metadata: { zaloLink: LINK } })).linkedZalo).toBeNull();
+    expect((await meOf({ zaloId: '5544332211', metadata: { zaloLink: 'Lan' } })).linkedZalo).toBeNull();
+    expect((await meOf({ zaloId: '5544332211', metadata: null })).linkedZalo).toBeNull();
+  });
+
+  it('trường sai kiểu thành null, ảnh không phải https thành null', async () => {
+    expect((await meOf({ zaloId: '5544332211', metadata: { zaloLink: { name: 42, avatarUrl: 'javascript:alert(1)' } } })).linkedZalo).toEqual({ name: null, avatarUrl: null });
+  });
+});
+
 describe('UsersService.setContactPhone (W171 native web recycle)', () => {
   function buildContactPrisma(opts: {
     current?: Record<string, unknown> | null;

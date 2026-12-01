@@ -9,8 +9,8 @@ import { AuthThrottle, clientIp, throttleIpTracker, type AuthIdentity } from '..
 import { buildCorsPolicy, staticWebOrigins, type CorsPolicy } from '../../../common/cors';
 import { AuthService } from '../auth.service';
 import { cookieBase, deliverRefreshToken, readCookie, wantsCookieAuth } from '../refresh-cookie';
-import { EmailOtpService, type EmailOtpRequestResult } from './email-otp.service';
-import { normalizeEmail } from './email-otp.rules';
+import { EMAIL_OTP_WEB_ONLY_MESSAGE, EmailOtpService, type EmailOtpRequestResult } from './email-otp.service';
+import { EMAIL_OTP_BINDING_COOKIE, EMAIL_OTP_BINDING_TTL_MS, isEmailOtpBinding, newEmailOtpBinding, normalizeEmail } from './email-otp.rules';
 import {
   decodeFlowCookie,
   encodeFlowCookie,
@@ -29,10 +29,24 @@ function bodyField(req: Request, field: string): string | undefined {
   return typeof v === 'string' && v.length > 0 ? v : undefined;
 }
 
-// Đếm theo hộp thư (đã chuẩn hoá) chứ không theo IP: nhiều máy chung wifi/CGNAT không ăn chung suất; IP là trần nới rộng của AuthThrottle.
+/** Cookie gắn mã với trình duyệt: chỉ đọc khi web tự nhận bằng `x-client: web` (cùng lớp chống CSRF với cookie refresh). */
+function otpBindingOf(req: Request): string | undefined {
+  if (!wantsCookieAuth(req)) return undefined;
+  const v = readCookie(req, EMAIL_OTP_BINDING_COOKIE);
+  return isEmailOtpBinding(v) ? v : undefined;
+}
+
+/**
+ * Đếm theo hộp thư (đã chuẩn hoá) kèm cookie trình duyệt, chưa có cookie thì kèm IP: người lạ biết email của khách gửi dồn mã sai hay xin mã
+ * chỉ hết suất của chính họ, không làm khách bị 429 (W80-01). Nhiều máy chung wifi/CGNAT vẫn không ăn chung suất vì mỗi người một email.
+ * Trần theo hộp thư nằm ở kho mã (giãn cách gửi, trần mỗi giờ, 400 thư/ngày) và Turnstile; IP là trần nới rộng của AuthThrottle.
+ */
 const emailIdentity: AuthIdentity = (req) => {
   const raw = bodyField(req, 'email');
-  return raw ? (normalizeEmail(raw) ?? raw.trim().toLowerCase()) : undefined;
+  if (!raw) return undefined;
+  const email = normalizeEmail(raw) ?? raw.trim().toLowerCase();
+  const binding = otpBindingOf(req);
+  return binding ? `${email}|b:${binding}` : `${email}|ip:${throttleIpTracker(req)}`;
 };
 const googleIdentity: AuthIdentity = (req) => bodyField(req, 'state');
 
@@ -72,13 +86,21 @@ export class WebLoginController {
     return `${u.origin}${GOOGLE_CALLBACK_PATH}`;
   }
 
-  /** POST /api/auth/email-otp/request — gửi mã 6 số tới email. Không bao giờ trả mã trong thân. */
+  /**
+   * POST /api/auth/email-otp/request — gửi mã 6 số tới email. Không bao giờ trả mã trong thân. Mã gắn với trình duyệt xin mã qua cookie
+   * HttpOnly (W80-01, cấp mới khi chưa có), nên chỉ web (`x-client: web`) xin được: nơi khác không giữ được cookie thì mã gửi đi là mã chết.
+   */
   @Public()
   @AuthThrottle(emailIdentity)
   @Post('email-otp/request')
   @HttpCode(HttpStatus.OK)
-  requestEmailOtp(@Body() dto: EmailOtpRequestDto, @Req() req: Request): Promise<EmailOtpRequestResult> {
-    return this.otp.request(dto.email, throttleIpTracker(req), new Date(), { token: dto.captchaToken, remoteIp: clientIp(req) });
+  async requestEmailOtp(@Body() dto: EmailOtpRequestDto, @Req() req: Request, @Res({ passthrough: true }) res: Response): Promise<EmailOtpRequestResult> {
+    if (!wantsCookieAuth(req)) {
+      throw new BadRequestException({ statusCode: 400, error: 'Bad Request', code: 'EMAIL_OTP_WEB_ONLY', message: EMAIL_OTP_WEB_ONLY_MESSAGE });
+    }
+    const binding = otpBindingOf(req) ?? newEmailOtpBinding();
+    res.cookie(EMAIL_OTP_BINDING_COOKIE, binding, { ...cookieBase(), maxAge: EMAIL_OTP_BINDING_TTL_MS });
+    return this.otp.request(dto.email, throttleIpTracker(req), binding, new Date(), { token: dto.captchaToken, remoteIp: clientIp(req) });
   }
 
   /** POST /api/auth/email-otp/verify — mã đúng thì đăng nhập (tài khoản có sẵn theo email, hoặc tạo mới). */
@@ -87,7 +109,7 @@ export class WebLoginController {
   @Post('email-otp/verify')
   @HttpCode(HttpStatus.OK)
   async verifyEmailOtp(@Body() dto: EmailOtpVerifyDto, @Req() req: Request, @Res({ passthrough: true }) res: Response): Promise<LoginResponse> {
-    const email = await this.otp.verify(dto.email, dto.code);
+    const email = await this.otp.verify(dto.email, dto.code, otpBindingOf(req));
     const r = await this.auth.loginWithVerifiedEmail(email, { referralCode: dto.referralCode, firstTouch: dto.firstTouch });
     return deliverRefreshToken(req, res, r, this.refreshTtlDays());
   }

@@ -11,6 +11,7 @@ import { CreateAddressDto, NO_HTML, UpdateAddressDto } from './dto/address.dto';
 import { GeoService } from '../integrations/pancake/geo.service';
 import { assertDeliverableAddress } from '../integrations/pancake/address-geo';
 import { ORDER_ZALO_CONSENT_TEXT_VERSION } from '../integrations/mss/mss-order-event-types';
+import { linkedZaloOf } from '../../common/linked-zalo';
 
 const VN_CONTACT_MOBILE = /^0[35789]\d{8}$/;
 const PHONE_SEPARATORS = /[\s.()\-\u2010-\u2015\u2212]/g;
@@ -455,6 +456,8 @@ export class UsersService {
       cashbackPending: user.cashbackPending,
       onboarded: Boolean(meta?.onboardedAt),
       segments: meta?.segments ?? [],
+      // Zalo đã gắn qua web "Xác minh bằng Zalo" (tên, ảnh lưu lúc gắn); null với tài khoản Zalo gốc hay chưa gắn.
+      linkedZalo: linkedZaloOf(user.metadata, user.zaloId),
     };
   }
 }
