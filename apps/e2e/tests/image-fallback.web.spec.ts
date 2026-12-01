@@ -88,7 +88,6 @@ test.describe('ảnh đại diện gian hàng ở host lạ', () => {
     test.skip(testInfo.project.name !== 'Web Customer Mobile', 'ghi DB chỉ ở một project');
     const url = seedDatabaseUrl();
     test.skip(!writableTempDb(url), 'DB không phải DB tạm');
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const { PrismaClient } = require(path.resolve(__dirname, '../../api/node_modules/@prisma/client')) as { PrismaClient: new (o: unknown) => any };
     const prisma = new PrismaClient({ datasources: { db: { url } } });
     const slug = `fb-${rand}`;
@@ -120,7 +119,6 @@ plain.describe('/img trên API thật', () => {
     plain.skip(testInfo.project.name !== 'Web Customer', 'ghi DB chỉ ở một project');
     const url = seedDatabaseUrl();
     plain.skip(!writableTempDb(url), 'DB không phải DB tạm');
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const { PrismaClient } = require(path.resolve(__dirname, '../../api/node_modules/@prisma/client')) as { PrismaClient: new (o: unknown) => any };
     const prisma = new PrismaClient({ datasources: { db: { url } } });
     const reg = `https://content.pancake.vn/2-26/reg-${rand}.jpg`;

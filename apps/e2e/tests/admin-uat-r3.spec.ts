@@ -52,14 +52,11 @@ const FRAMES = [
   { w: 768, h: 1024, tz: 'Pacific/Auckland' },
 ] as const;
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
 function prismaClient(): any {
-  // eslint-disable-next-line @typescript-eslint/no-require-imports
   const { PrismaClient } = require(path.resolve(__dirname, '../../api/node_modules/@prisma/client'));
   return new PrismaClient({ datasources: { db: { url: dbUrl } } });
 }
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
 async function withDb(fn: (prisma: any) => Promise<any>): Promise<any> {
   const prisma = prismaClient();
   try {
@@ -160,7 +157,7 @@ async function gotoNav(page: Page, label: string): Promise<void> {
   await nav.getByRole('button', { name: new RegExp(`^${escapeRe(label)}\\s*(,|$)`) }).first().click();
 }
 
-interface ApiResult { status: number; json: any; text: string } // eslint-disable-line @typescript-eslint/no-explicit-any
+interface ApiResult { status: number; json: any; text: string }
 
 async function api(method: 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE', urlPath: string, body?: unknown): Promise<ApiResult> {
   const r = await fetch(`${API}${urlPath}`, {
@@ -174,7 +171,7 @@ async function api(method: 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE', urlPath:
   return { status: r.status, json, text };
 }
 
-async function apiJson(urlPath: string): Promise<any> { // eslint-disable-line @typescript-eslint/no-explicit-any
+async function apiJson(urlPath: string): Promise<any> {
   const r = await api('GET', urlPath);
   if (r.status >= 400) throw new Error(`${urlPath}: HTTP ${r.status}`);
   return r.json;
@@ -250,7 +247,7 @@ async function probe(page: Page): Promise<ProbeResult> {
       const m = re.exec(text);
       if (m) junk.push(`${label}: «${text.slice(Math.max(0, m.index - 25), m.index + 35).replace(/\s+/g, ' ')}»`);
     }
-    const rawNumbers = Array.from(text.matchAll(/(?<![\w.,/:#+\-])\d{4,}(?![\w.,/:])/g)).filter((m) => !/^0\d{8,10}$/.test(m[0])).map((m) => `${m[0]} «${text.slice(Math.max(0, m.index - 20), m.index + m[0].length + 14).replace(/\s+/g, ' ')}»`);
+    const rawNumbers = Array.from(text.matchAll(/(?<![\w.,/:#+-])\d{4,}(?![\w.,/:])/g)).filter((m) => !/^0\d{8,10}$/.test(m[0])).map((m) => `${m[0]} «${text.slice(Math.max(0, m.index - 20), m.index + m[0].length + 14).replace(/\s+/g, ' ')}»`);
     return { docOverflow: document.documentElement.scrollWidth - w, offenders, money, junk, rawNumbers: rawNumbers.slice(0, 12) };
   });
 }
@@ -390,7 +387,6 @@ async function ownPit(ym: string): Promise<{ rows: number; gross: number; tax: n
  * Gỡ mọi dòng của spec, chỉ theo tiền tố riêng (`W13 ` ở tên, `E2EW13` ở mã, `e2e-w13-` ở id), theo thứ tự khoá ngoại: bảng con của đơn trước đơn
  * (OrderItem, PaymentAttempt, GomdonAlert tự xoá theo đơn), rồi lệnh chi, biến thể, bậc đại lý, sản phẩm, cuối cùng người dùng.
  */
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
 async function purgeData(prisma: any, withUsers: boolean): Promise<void> {
   const flashIds: string[] = (await prisma.flashSale.findMany({ where: { title: { startsWith: 'W13 ' } }, select: { id: true } })).map((x: { id: string }) => x.id);
   if (flashIds.length) await prisma.flashSaleItem.deleteMany({ where: { flashSaleId: { in: flashIds } } });

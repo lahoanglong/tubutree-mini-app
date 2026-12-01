@@ -6,7 +6,7 @@ import type {
   MemberCardResponse,
 } from '../../miniapp/src/services/account-api';
 import type { RedeemRewardResultDTO, RewardCatalogDTO } from '@tubutree/shared-types';
-import { test, expect, makeUser, mockSession, reply, type MockApi } from './support/mock-api';
+import { test, expect, makeUser, mockSession, type MockApi } from './support/mock-api';
 import { flushEvents } from './support/events';
 import { SETUPS } from './support/tour-setups';
 

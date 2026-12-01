@@ -41,14 +41,11 @@ const INVISIBLE_MIX = '​﻿⁠​';
 
 test.use({ viewport: { width: 1440, height: 900 } });
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
 function prismaClient(): any {
-  // eslint-disable-next-line @typescript-eslint/no-require-imports
   const { PrismaClient } = require(path.resolve(__dirname, '../../api/node_modules/@prisma/client'));
   return new PrismaClient({ datasources: { db: { url: dbUrl } } });
 }
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
 async function withDb(fn: (prisma: any) => Promise<any>): Promise<any> {
   const prisma = prismaClient();
   try {
@@ -448,7 +445,7 @@ test.describe('Admin UAT 1440x900 với API và DB thật', () => {
     // Chỉ ký tự vô hình: API cắt hai đầu nên không được lưu thành lý do hiển thị ra rỗng cho khách.
     const invisible = await cancelWith(ORDERS.cancelInvisible.code, INVISIBLE_MIX);
     note('don-hang', `huỷ lý do chỉ ký tự vô hình: ô nhập giữ ${JSON.stringify(invisible.value)}, ghi chú lưu=${JSON.stringify(invisible.note)}`);
-    expect(invisible.note ?? '', 'huỷ lý do chỉ ký tự vô hình: không lưu ký tự vô hình làm lý do').not.toMatch(/[​-‏⁠-⁤﻿]/);
+    expect(invisible.note ?? '', 'huỷ lý do chỉ ký tự vô hình: không lưu ký tự vô hình làm lý do').not.toMatch(/[\u200b-\u200f\u2060-\u2064\ufeff]/);
     // 501 ký tự: ô chặn ở 300 (maxlength), phần dư bị cắt, không báo gì.
     const long = await cancelWith(ORDERS.cancelLong.code, 'Ơ'.repeat(501));
     note('don-hang', `huỷ lý do 501 ký tự: maxlength=${long.maxlength}, ô giữ ${long.value.length} ký tự, ghi chú lưu dài ${long.note?.length}`);

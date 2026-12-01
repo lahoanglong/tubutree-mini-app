@@ -134,7 +134,6 @@ mocked('thanh toán: dòng đồng ý mở tấm năm chính sách (Điều kho�
   await expect(consent).toHaveText('Đặt đơn nghĩa là bạn đồng ý Điều khoản & Chính sách');
   await consent.evaluate((el) => el.scrollIntoView({ block: 'center' }));
   const m = await consent.evaluate((el) => {
-    const cs = getComputedStyle(el);
     const r = el.getBoundingClientRect();
     // Nút có min-height 44px nên hộp nội dung cao hơn một dòng; đếm dòng chữ bằng Range, không bằng hộp nút.
     const range = document.createRange();

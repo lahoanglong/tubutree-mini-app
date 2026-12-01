@@ -207,7 +207,7 @@ async function shoot(page: Page, dir: string | undefined, name: string): Promise
 }
 
 /** Đếm từng lần chạm của khách (bấm, chạm vào ô để gõ); gõ chữ trong ô đang chọn không tính thêm. */
-function tapCounter(page: Page) {
+function tapCounter() {
   let taps = 0;
   return {
     get count() {
@@ -250,7 +250,7 @@ test.describe('Đặt hàng không đăng nhập trên web, cờ bật', () => {
     await page.setViewportSize(mobile ? { width: 390, height: 844 } : { width: 1440, height: 900 });
     mockShop(api, d!, true);
     const orders = mockGuestOrders(api, d!);
-    const tap = tapCounter(page);
+    const tap = tapCounter();
 
     await page.goto(`/san-pham/${d!.slug}`);
     const buy = mobile ? page.getByTestId('buy-now') : page.getByTestId('pdp-buy-now');
@@ -327,7 +327,7 @@ test.describe('Đặt hàng không đăng nhập trên web, cờ bật', () => {
     test.skip(unitOf(d!) * qty <= 500000, 'tồn kho không đủ để vượt trần COD');
     const orders = mockGuestOrders(api, d!, { codBlocked: true });
     await seedGuestCart(page, d!, qty);
-    const tap = tapCounter(page);
+    const tap = tapCounter();
 
     await page.goto('/thanh-toan');
     await expect(page.getByTestId('guest-checkout')).toBeVisible({ timeout: 15_000 });
@@ -369,7 +369,7 @@ test.describe('Đặt hàng không đăng nhập trên web, cờ bật', () => {
     await expect(page.getByTestId('guest-checkout')).toBeVisible({ timeout: 15_000 });
     const box = page.getByRole('checkbox', { name: /Nhận hành trình đơn hàng qua Zalo/ });
     await expect(box).toHaveCount(0);
-    await fillContactAndAddress(page, tapCounter(page));
+    await fillContactAndAddress(page, tapCounter());
     const row = page.locator('label').filter({ has: box });
     await expect(row).toContainText('Số nhận: 091•••5678');
     await expect(box).not.toBeChecked();
@@ -495,7 +495,7 @@ test.describe('Đặt hàng không đăng nhập trên web, cờ bật', () => {
     await page.goto('/thanh-toan');
     const form = page.getByTestId('guest-checkout');
     await expect(form).toBeVisible({ timeout: 15_000 });
-    await fillContactAndAddress(page, tapCounter(page));
+    await fillContactAndAddress(page, tapCounter());
     await form.getByLabel('Ghi chú cho đơn (không bắt buộc)').fill('Gọi trước khi giao');
     await expect.poll(() => page.evaluate((k) => sessionStorage.getItem(k), GUEST_DRAFT_KEY)).toContain('Gọi trước khi giao');
     expect(await page.evaluate((k) => localStorage.getItem(k), GUEST_DRAFT_KEY)).toBeNull();
@@ -539,7 +539,7 @@ test.describe('Đặt hàng không đăng nhập trên web, cờ bật', () => {
     // Trang theo dõi: đặt một đơn ở khổ điện thoại rồi đo trang /don ở từng khổ.
     await page.setViewportSize(SIZES[1]!);
     await page.goto('/thanh-toan');
-    await fillContactAndAddress(page, tapCounter(page));
+    await fillContactAndAddress(page, tapCounter());
     const place = visible(page, 'guest-place-order');
     await expect(place).toBeEnabled({ timeout: 15_000 });
     await setServerGuestCheckout(request, true);

@@ -23,7 +23,6 @@ async function retryOnDuplicate<T>(write: () => Promise<T>): Promise<T> {
 async function seedTourCampaign(): Promise<boolean> {
   const url = seedDatabaseUrl();
   if (!writableTempDb(url)) return false;
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const { PrismaClient } = require(path.resolve(__dirname, '../../../api/node_modules/@prisma/client')) as { PrismaClient: new (o: unknown) => any };
   const prisma = new PrismaClient({ datasources: { db: { url } } });
   try {

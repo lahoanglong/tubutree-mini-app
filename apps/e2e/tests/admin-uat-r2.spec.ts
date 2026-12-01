@@ -53,14 +53,11 @@ const FRAMES = [
   { w: 768, h: 1024, tz: 'Pacific/Auckland' },
 ] as const;
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
 function prismaClient(): any {
-  // eslint-disable-next-line @typescript-eslint/no-require-imports
   const { PrismaClient } = require(path.resolve(__dirname, '../../api/node_modules/@prisma/client'));
   return new PrismaClient({ datasources: { db: { url: dbUrl } } });
 }
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
 async function withDb(fn: (prisma: any) => Promise<any>): Promise<any> {
   const prisma = prismaClient();
   try {
@@ -191,7 +188,7 @@ async function adminGet(request: import('@playwright/test').APIRequestContext, u
   return request.get(`${API}${urlPath}`, { headers: { authorization: `Bearer ${adminToken()}` } });
 }
 
-async function apiJson(urlPath: string): Promise<any> { // eslint-disable-line @typescript-eslint/no-explicit-any
+async function apiJson(urlPath: string): Promise<any> {
   const r = await fetch(`${API}${urlPath}`, { headers: { authorization: `Bearer ${adminToken()}` } });
   if (!r.ok) throw new Error(`${urlPath}: HTTP ${r.status}`);
   return r.json();
@@ -302,7 +299,7 @@ async function probe(page: Page): Promise<ProbeResult> {
       const m = re.exec(text);
       if (m) junk.push(`${label}: «${text.slice(Math.max(0, m.index - 25), m.index + 35).replace(/\s+/g, ' ')}»`);
     }
-    const rawNumbers = Array.from(text.matchAll(/(?<![\w.,/:#+\-])\d{4,}(?![\w.,/:])/g)).filter((m) => !/^0\d{8,10}$/.test(m[0])).map((m) => `${m[0]} «${text.slice(Math.max(0, m.index - 20), m.index + m[0].length + 14).replace(/\s+/g, ' ')}»`);
+    const rawNumbers = Array.from(text.matchAll(/(?<![\w.,/:#+-])\d{4,}(?![\w.,/:])/g)).filter((m) => !/^0\d{8,10}$/.test(m[0])).map((m) => `${m[0]} «${text.slice(Math.max(0, m.index - 20), m.index + m[0].length + 14).replace(/\s+/g, ' ')}»`);
     return { docOverflow: document.documentElement.scrollWidth - w, offenders, money, junk, rawNumbers: rawNumbers.slice(0, 12) };
   });
 }
@@ -783,7 +780,7 @@ for (const frame of FRAMES) {
         expect(text).toMatch(/[Tt]ên/);
       }
       const listed = await (await adminGet(request, '/admin/categories')).json();
-      expect(listed.items.filter((c: { name: string }) => c.name.replace(/[\s​-‍﻿⁠]/g, '') === ''), 'không có danh mục tên rỗng').toEqual([]);
+      expect(listed.items.filter((c: { name: string }) => c.name.replace(/[\s\u200b-\u200d\ufeff\u2060]/g, '') === ''), 'không có danh mục tên rỗng').toEqual([]);
 
       await paste(nameBox, 'x'.repeat(80));
       expect(await nameBox.inputValue(), 'ô tên chặn ở 60 ký tự').toHaveLength(60);

@@ -3,7 +3,6 @@ import { test, expect, makeOrder, publicConfig, type MockApi, type MockContext }
 import { PURCHASED_PAGE } from './support/buy-flow-mocks';
 import { BINH_SUA, SHIPPING_CODE, XA_PHONG, catalogHandler, mockDiscovery, toCard } from './support/discovery-mocks';
 import { eventsNamed, flushEvents } from './support/events';
-import { expectChipHitArea44 } from './support/hit-area';
 import { HOME_SUGGEST, LOADING_GRID_OUTSIDE_SUGGEST } from './support/home-brands';
 
 /**

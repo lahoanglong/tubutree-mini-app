@@ -146,7 +146,6 @@ plain.describe('API thật: GET /products/:slug/reviews lọc trên mọi đánh
     if (process.env.GITHUB_ACTIONS === 'true') expect(writableTempDb(url), 'job CI phải ghi được DB tạm của nó').toBe(true);
     plain.skip(!writableTempDb(url), 'DB không phải DB tạm của web-gate hay CI: không ghi');
     // apps/e2e không phụ thuộc @prisma/client: nạp bản của apps/api (đã generate).
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const { PrismaClient } = require(path.resolve(__dirname, '../../api/node_modules/@prisma/client')) as { PrismaClient: new (o: unknown) => any };
     const prisma = new PrismaClient({ datasources: { db: { url } } });
     const tag = `${Date.now().toString(36)}${Math.floor(Math.random() * 1e6).toString(36)}`;
