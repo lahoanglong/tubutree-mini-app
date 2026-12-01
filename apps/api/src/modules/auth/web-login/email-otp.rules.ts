@@ -1,10 +1,25 @@
 import { createHash, createHmac, randomInt } from 'node:crypto';
 
-/** Mã 6 số, sống 10 phút, sai 5 lần thì huỷ; gửi lại sau 60 giây. */
+/** Mã 6 số, sống 10 phút, sai 5 lần thì huỷ; gửi lại sau ít nhất 60 giây (xem recipientCooldownMs). */
 export const EMAIL_OTP_LENGTH = 6;
 export const EMAIL_OTP_TTL_MS = 10 * 60_000;
 export const EMAIL_OTP_RESEND_COOLDOWN_MS = 60_000;
 export const EMAIL_OTP_MAX_WRONG = 5;
+
+/**
+ * Chờ gửi lại theo người nhận, dài dần theo số thư đã gửi tới hộp thư đó trong giờ: thư 1–2 chờ 60 giây, thư 3–4 chờ 3 phút, từ thư 5
+ * chờ 10 phút. Ai biết email của khách mà xin mã liên tục thì hộp thư không bị dội thư, và thư thứ 10 (trần giờ) rơi vào khoảng phút 58,
+ * nên khách chờ nhiều nhất 10 phút chứ không bị khoá gần một giờ. Thư mới nhất vẫn tới hộp thư của khách và dùng được.
+ */
+export const EMAIL_OTP_COOLDOWN_MID_AFTER = 2;
+export const EMAIL_OTP_COOLDOWN_MID_MS = 3 * 60_000;
+export const EMAIL_OTP_COOLDOWN_LONG_AFTER = 4;
+export const EMAIL_OTP_COOLDOWN_LONG_MS = 10 * 60_000;
+export function recipientCooldownMs(sentInHour: number): number {
+  if (sentInHour > EMAIL_OTP_COOLDOWN_LONG_AFTER) return EMAIL_OTP_COOLDOWN_LONG_MS;
+  if (sentInHour > EMAIL_OTP_COOLDOWN_MID_AFTER) return EMAIL_OTP_COOLDOWN_MID_MS;
+  return EMAIL_OTP_RESEND_COOLDOWN_MS;
+}
 /** Số lần đoán sai mỗi hộp thư trong một giờ, cộng dồn qua mọi mã: đủ thì không cấp mã mới tới hết giờ (xin mã mới không xoá được lượt sai). */
 export const EMAIL_OTP_WRONG_PER_HOUR = 10;
 

@@ -112,7 +112,7 @@ const CSS_HIT_CLASSES = (() => {
   // `weekly-eco.css` (w60-01): ô nhiệm vụ tuần của Vườn Xanh tự khai min-height 56px, width 100%.
   // `ecosystem-hub.css` (hàng Đổi rác lấy quà) và `pdp-video.css` (nút "Video" trên ảnh sản phẩm) w68-03.
   // `guides.css` (w76-01): dòng bài, ô chủ đề, câu hỏi thường gặp của Cẩm nang. `clips.css` (w76-02): nút phát/dừng, loa, chia sẻ, chú thích của màn lướt video.
-  const css = ['../../css/declutter.css', '../../css/weekly-eco.css', '../../css/ecosystem-hub.css', '../../css/pdp-video.css', '../../css/guides.css', '../../css/clips.css', '../game/mini/mini-arcade.css', '../game/mini/mini-game.css', '../../../../../packages/design-tokens/src/seasonal-christmas.css']
+  const css = ['../../css/declutter.css', '../../css/weekly-eco.css', '../../css/ecosystem-hub.css', '../../css/pdp-video.css', '../../css/guides.css', '../../css/clips.css', '../game/mini/mini-arcade.css', '../game/mini/mini-game.css', '../../../../../packages/design-tokens/src/seasonal-christmas.css', '../../../../../packages/design-tokens/src/seasonal-tet.css']
     .map((f) => readFileSync(resolve(__dirname, f), 'utf-8'))
     .join('\n')
     .replace(/\/\*[\s\S]*?\*\//g, '');
@@ -368,6 +368,14 @@ describe('vùng chạm DS v2 >= 44x44', () => {
 
   it('seasonal-christmas.css: nút "Trang trí" và 6 ô khay của Cây Thông Noel Tự Trang Trí (w57-02) tự khai vùng chạm >= 44px', () => {
     for (const c of ['tubu-xgd-open', 'tubu-xgd-slot']) expect(CSS_HIT_CLASSES.has(c), c).toBe(true);
+  });
+
+  it('seasonal-tet.css (w75-03): nút "Rung mai hái lộc"/"Mở lì xì" và hàng đếm ngày tới Tết tự khai vùng chạm >= 44px', () => {
+    for (const c of ['tubu-tet-cta', 'tubu-tet-season-row']) expect(CSS_HIT_CLASSES.has(c), c).toBe(true);
+  });
+
+  it('declutter.css: dòng "Giao tới …" đầu giỏ (w75-03) tự khai vùng chạm >= 44px', () => {
+    expect(CSS_HIT_CLASSES.has('tubu-ship-to')).toBe(true);
   });
 
   it('declutter.css: các lớp nút của w47-01 tự khai vùng chạm >= 44px (guard đọc đúng tệp CSS)', () => {

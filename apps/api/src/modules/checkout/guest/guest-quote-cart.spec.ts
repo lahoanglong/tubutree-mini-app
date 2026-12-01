@@ -36,7 +36,9 @@ const FULL_QUOTE = {
 
 function service(opts: { savedAddressId?: string | null } = {}) {
   const prisma = {
-    address: { findFirst: jest.fn().mockResolvedValue(opts.savedAddressId ? { id: opts.savedAddressId } : null) },
+    address: {
+      findFirst: jest.fn().mockResolvedValue(opts.savedAddressId ? { id: opts.savedAddressId, ward: 'Phường Cầu Giấy', province: 'Thành phố Hà Nội' } : null),
+    },
   };
   const checkout = {
     quote: jest.fn().mockResolvedValue(FULL_QUOTE),
@@ -61,13 +63,20 @@ describe('GuestCheckoutService.quote không kèm địa chỉ (giỏ /gio-hang)'
     const { svc, prisma, checkout, internals } = service({ savedAddressId: 'addr-last' });
     const q = await svc.quote(META, { lines: LINES } as GuestQuoteDto);
     expect(internals.syncCart).toHaveBeenCalledWith('u-guest', LINES);
-    expect(prisma.address.findFirst).toHaveBeenCalledWith({ where: { userId: 'u-guest', isDefault: true }, orderBy: { id: 'desc' }, select: { id: true } });
+    expect(prisma.address.findFirst).toHaveBeenCalledWith({
+      where: { userId: 'u-guest', isDefault: true },
+      orderBy: { id: 'desc' },
+      select: { id: true, ward: true, province: true },
+    });
     expect(internals.addressFor).not.toHaveBeenCalled();
     // Giỏ tự hỏi: lỗi không ghi vào phễu đặt đơn (`order_place_failed`) như một lần thanh toán hỏng.
     expect(checkout.quoteSilent).toHaveBeenCalledWith('u-guest', { addressId: 'addr-last' }, { ipHash: expect.any(String) });
     expect(checkout.quote).not.toHaveBeenCalled();
     expect(checkout.goodsQuote).not.toHaveBeenCalled();
     expect(q).toMatchObject({ subtotal: 300_000, comboDiscount: 30_000, greenBoxDiscount: 10_000, shippingFee: 0, total: 270_000 });
+    // Dòng "Giao tới …" của giỏ (tubu-w75-03): chỉ phường và tỉnh của đúng địa chỉ vừa tính phí, không tên, SĐT hay số nhà.
+    expect(q.shipTo).toEqual({ ward: 'Phường Cầu Giấy', province: 'Thành phố Hà Nội' });
+    expect(Object.keys(q.shipTo!)).toEqual(['ward', 'province']);
   });
 
   it('chưa từng nhập địa chỉ: chỉ tiền hàng, combo và Hộp Xanh (cùng khoá Giờ vàng theo IP), phí giao và tổng là null', async () => {
@@ -81,7 +90,7 @@ describe('GuestCheckoutService.quote không kèm địa chỉ (giỏ /gio-hang)'
     // Khách vãng lai: khoá Giờ vàng theo IP đã băm (không có SĐT khi chưa có địa chỉ), như lúc đặt đơn.
     expect(keys).toHaveLength(1);
     expect(keys[0].startsWith(FLASH_IP_KEY_PREFIX)).toBe(true);
-    expect(q).toEqual({ subtotal: 300_000, comboDiscount: 30_000, greenBoxDiscount: 10_000, shippingFee: null, total: null });
+    expect(q).toEqual({ subtotal: 300_000, comboDiscount: 30_000, greenBoxDiscount: 10_000, shippingFee: null, total: null, shipTo: null });
   });
 
   it('có địa chỉ (trang thanh toán): như trước, dùng địa chỉ vừa gửi, không đọc địa chỉ cũ', async () => {
@@ -91,6 +100,12 @@ describe('GuestCheckoutService.quote không kèm địa chỉ (giỏ /gio-hang)'
     expect(prisma.address.findFirst).not.toHaveBeenCalled();
     expect(checkout.quote).toHaveBeenCalledWith('u-guest', { addressId: 'addr-typed' }, { ipHash: expect.any(String) });
     expect(checkout.quoteSilent).not.toHaveBeenCalled();
+  });
+
+  it('trang thanh toán (có địa chỉ) không nhận thêm `shipTo`: chỉ giỏ cần dòng "Giao tới …"', async () => {
+    const { svc } = service({ savedAddressId: 'addr-last' });
+    const q = await svc.quote(META, { lines: LINES, address: ADDRESS } as GuestQuoteDto);
+    expect(q).not.toHaveProperty('shipTo');
   });
 });
 

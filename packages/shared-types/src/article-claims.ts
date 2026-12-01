@@ -12,7 +12,7 @@ import { MEDICAL_CLAIMS, NATURAL_CLAIMS, PROOF_CLAIMS, hasStandaloneTri, normali
  * Gói này vào bundle Mini (WebView cũ): không dùng lookbehind trong regex.
  */
 export const ARTICLE_BLOCK_CLAIMS =
-  /chữa|điều trị|trị (?:bệnh|mụn|nám|ho|cảm|viêm|sẹo)|khỏi hẳn|kháng khuẩn|diệt khuẩn|sát khuẩn|khử khuẩn|tiệt trùng|trị liệu|giảm đau|hạ sốt|thải độc|detox|tốt nhất|số 1|số một|hàng đầu|tuyệt đối|cam kết|gấp \d+ lần/i;
+  /chữa|điều trị|trị (?:bệnh|mụn|nám|ho|cảm|viêm|sẹo)|khỏi hẳn|kháng khuẩn|diệt khuẩn|sát khuẩn|khử khuẩn|tiệt trùng|trị liệu|giảm đau|hạ sốt|thải độc|giải độc|detox|tốt nhất|vượt trội|số 1|số một|hàng đầu|tuyệt đối|cam kết|gấp \d+ lần/i;
 
 /**
  * Bản không dấu của các cụm CHẶN, chỉ gồm cụm từ hai chữ trở lên và chỉ những cụm mà bản không dấu không trùng chữ thường gặp: "chua" đứng riêng là "sữa chua",
@@ -21,7 +21,7 @@ export const ARTICLE_BLOCK_CLAIMS =
  * (xem `stripAccents`), nên cũng bắt chữ gõ thiếu dấu một phần ("điều tri").
  */
 const UNACCENTED_BLOCK_CLAIMS =
-  /\b(?:dieu tri|tri (?:benh|mun|nam|ho|cam|viem|seo)|khoi han|khang khuan|diet khuan|sat khuan|khu khuan|tiet trung|tri lieu|ha sot|thai doc|tot nhat|hang dau|tuyet doi|cam ket)\b/i;
+  /\b(?:dieu tri|tri (?:benh|mun|nam|ho|cam|viem|seo)|khoi han|khang khuan|diet khuan|sat khuan|khu khuan|tiet trung|tri lieu|ha sot|thai doc|giai doc|tot nhat|vuot troi|hang dau|tuyet doi|cam ket)\b/i;
 
 /** "chữa bệnh/chữa trị" gõ thiếu dấu hoàn toàn. Chạy trên chữ GỐC chứ không phải chữ đã bỏ dấu: bỏ dấu thì "chưa bệnh nặng" cũng thành "chua benh". */
 const ASCII_CHUA_CLAIMS = /\bchua (?:benh|tri)\b/i;
@@ -66,7 +66,13 @@ const cutSentence = (s: string): string => (s.length > SENTENCE_MAX ? `${s.slice
 /** Bản có cờ `g` của regex dùng chung: `exec` ghi `lastIndex` lên chính regex, nên không bao giờ chạy `g` trên bản gốc. */
 const withGlobal = (re: RegExp): RegExp => new RegExp(re.source, re.flags.includes('g') ? re.flags : `${re.flags}g`);
 
-const WARN_PATTERNS = [MEDICAL_CLAIMS, PROOF_CLAIMS, NATURAL_CLAIMS];
+/**
+ * Công dụng sức khoẻ mà bộ chặn chữ sản phẩm chưa bắt ("tốt cho sức khỏe", "ngủ ngon", "không kích ứng"). Bài sức khoẻ vẫn cần nói tới các chủ đề này
+ * nên chỉ CẢNH BÁO (người duyệt xác nhận), không chặn; lời hứa ("cam kết") và thanh lọc kiểu thải độc ("giải độc") nằm ở `ARTICLE_BLOCK_CLAIMS`.
+ */
+const ARTICLE_HEALTH_CLAIMS = /sức khỏe|sức khoẻ|thanh lọc|kích ứng|ngủ ngon|tăng cường|bồi bổ|lão hóa|lão hoá|đường huyết|đẹp da|giảm cân|miễn dịch|đề kháng/i;
+
+const WARN_PATTERNS = [MEDICAL_CLAIMS, PROOF_CLAIMS, NATURAL_CLAIMS, ARTICLE_HEALTH_CLAIMS];
 
 function warnWords(sentence: string): string[] {
   const hits: { index: number; word: string }[] = [];

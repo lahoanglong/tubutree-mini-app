@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { articleClaimProblems, articleSlugFromTitle, articlePlainText, parseArticleHtml, safeArticleUrl, sanitizeArticleHtml, type ArticleNode } from '@tubutree/shared-types';
+import { articleClaimProblems, articleClaimReport, articleSlugFromTitle, articlePlainText, parseArticleHtml, safeArticleUrl, sanitizeArticleHtml, type ArticleNode } from '@tubutree/shared-types';
 
 const tags = (nodes: readonly ArticleNode[]): string[] => nodes.flatMap((n) => (n.type === 'el' ? [n.tag, ...tags(n.children)] : []));
 
@@ -70,6 +70,7 @@ describe('sanitizeArticleHtml (bài Cẩm nang)', () => {
 describe('safeArticleUrl', () => {
   it('nhận link an toàn, từ chối scheme lạ', () => {
     expect(safeArticleUrl('https://a.test/x')).toBe('https://a.test/x');
+    expect(sanitizeArticleHtml('<p><img src="http://img.test/a.jpg" alt="a"></p>')).not.toContain('http://img.test');
     expect(safeArticleUrl('/cam-nang/a')).toBe('/cam-nang/a');
     expect(safeArticleUrl('#muc-1')).toBe('#muc-1');
     expect(safeArticleUrl('tel:0984606774')).toBe('tel:0984606774');
@@ -98,6 +99,19 @@ describe('articlePlainText + articleClaimProblems', () => {
 
   it('chữ nhạy cảm mức cảnh báo ("bác sĩ", "an toàn") không bị chặn', () => {
     expect(articleClaimProblems({ title: 'Quà Tết', description: 'x', bodyHtml: '<p>Lau sạch bụi. Hãy hỏi bác sĩ trước khi dùng.</p>', coverAlt: 'An toàn cho bé' })).toEqual([]);
+  });
+
+  it('bài viết chặn lời hứa và "giải độc"; công dụng sức khoẻ chỉ cảnh báo', () => {
+    const input = {
+      title: 'Quà Tết',
+      description: 'Cam kết hoàn tiền.',
+      bodyHtml: '<p>Gói quà gọn. Trà giúp giải độc gan.</p><p>Tốt cho sức khỏe của cả nhà.</p><p>Giúp ngủ ngon hơn.</p><p>Không gây kích ứng da.</p>',
+    };
+    const problems = articleClaimProblems(input);
+    expect(problems.map((p) => p.field)).toEqual(['description', 'body']);
+    expect(problems[1]!.sentence).toBe('Trà giúp giải độc gan.');
+    expect(articleClaimReport(input).warn).toEqual(expect.arrayContaining(['sức khỏe', 'ngủ ngon', 'kích ứng']));
+    expect(articleClaimProblems({ title: 'Quà Tết cho bố mẹ', description: 'Gợi ý quà.', bodyHtml: '<p>Gói quà gọn, giao nhanh.</p>' })).toEqual([]);
   });
 });
 

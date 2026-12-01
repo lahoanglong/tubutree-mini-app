@@ -2389,6 +2389,31 @@ body:has([data-back-bar]):has([data-page-bleed]) {
 .tubu-addon-toggle[aria-expanded='true'] .tubu-addon-chevron { transform: rotate(180deg); }
 .tubu-addon-list[hidden] { display: none; }
 
+/* ── Dòng "Giao tới …" đầu giỏ (w75-03): địa chỉ dùng để tính phí giao, cả dòng là một lối cao 44px tới chỗ đổi địa chỉ. ── */
+.tubu-ship-to {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: var(--space-inline-sm);
+  width: 100%;
+  min-height: 44px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-text-secondary);
+  font: inherit;
+  font-size: var(--type-caption-size);
+  line-height: var(--type-caption-lh);
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+}
+.tubu-ship-to-icon { flex: none; color: var(--color-text-brand); }
+.tubu-ship-to-text { flex: 1 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--color-text-primary); }
+.tubu-ship-to-change { flex: none; display: inline-flex; align-items: center; font-weight: var(--type-label-weight); color: var(--color-text-brand); }
+.tubu-ship-to-wait { flex: 1 1 auto; max-width: 60%; height: var(--type-caption-size); border-radius: var(--radius-pill); background: var(--color-border-subtle); }
+
 /* ── Chân dính giỏ (w47-01): khối tổng là nút mở/gập phần "chi tiết tính tiền" ngay trên hàng mã. ── */
 .tubu-cart-total {
   box-sizing: border-box;

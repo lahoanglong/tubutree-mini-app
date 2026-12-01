@@ -44,6 +44,7 @@ import { GuestCartView } from './guest-cart-view';
 import { CART_EMPTY, CART_OUT_OF_STOCK } from '@tubutree/app-core/cart-copy';
 import { resetFlashSales } from '@/lib/use-flash-sales';
 import { PUBLIC_CONFIG_FALLBACK } from '@/lib/use-public-config';
+import { CHECKOUT_DRAFT_KEY, saveCheckoutDraft } from '@tubutree/app-core/commerce/checkout-draft';
 import { GUEST_CART_KEY } from '@/lib/guest-cart/store';
 import { GUEST_MERGE_NOTE_KEY } from '@/lib/guest-cart/after-login';
 import { GUEST_REORDER_NOTE_KEY } from '@/lib/guest-cart/reorder';
@@ -251,6 +252,21 @@ describe('/gio-hang — đã đăng nhập, lời báo gộp giỏ khách', () =
   beforeEach(() => {
     state.auth = { user: { id: 'u' }, status: 'authenticated', initialized: true };
     state.cart = cartOf([serverLine]);
+  });
+
+  it('dòng "Giao tới …" (tubu-w75-03): khách vừa chọn địa chỉ khác ở Thanh toán rồi về giỏ sửa: theo bản nháp Thanh toán sẽ mở lại, không xoá nháp', async () => {
+    saveCheckoutDraft(sessionStorage, 'u', { addressId: 'b', note: '' }, Date.now());
+    const qc = clientWith(true);
+    qc.setQueryData(['addresses'], [
+      { id: 'a', ward: 'Phường Hải Châu', province: 'Thành phố Đà Nẵng', isDefault: true },
+      { id: 'b', ward: 'Phường Bến Nghé', province: 'Thành phố Hồ Chí Minh', isDefault: false },
+    ]);
+    const c = await mount(qc, (el) => el.querySelector('[data-testid="cart-ship-to"]')?.getAttribute('data-state') === 'known');
+    const row = c.querySelector('a[data-testid="cart-ship-to"]')!;
+    expect(row.textContent).toContain('Giao tới Phường Bến Nghé, Thành phố Hồ Chí Minh');
+    expect(row.getAttribute('href')).toBe('/tai-khoan/dia-chi');
+    expect(sessionStorage.getItem(`${CHECKOUT_DRAFT_KEY}:u`)).not.toBeNull();
+    sessionStorage.removeItem(`${CHECKOUT_DRAFT_KEY}:u`);
   });
 
   it('có lời báo còn hạn: hiện một lần ở đầu giỏ (số món lỗi và số món bị giảm), rồi xoá khỏi bộ nhớ', async () => {
@@ -519,7 +535,7 @@ describe('/gio-hang — khách chưa đăng nhập, lời báo "Mua lại đơn 
 // PO A4 (30/11): đặt hàng không đăng nhập bật thì giỏ khách hỏi máy chủ (`POST /checkout/guest/quote` không kèm địa chỉ) khi giỏ đứng yên,
 // để giảm combo, Hộp Xanh, phí giao và tổng cùng số với /thanh-toan. Chưa có báo giá khớp giỏ hiện tại thì giữ cách tính trên máy.
 describe('GuestCartView — số tiền của máy chủ khi đặt hàng không đăng nhập bật', () => {
-  type Quote = { subtotal: number; comboDiscount: number; greenBoxDiscount?: number; shippingFee: number | null; total: number | null };
+  type Quote = { subtotal: number; comboDiscount: number; greenBoxDiscount?: number; shippingFee: number | null; total: number | null; shipTo?: { ward: string; province: string } | null };
   let quote: (lines: { variationId: string; quantity: number }[]) => Response;
   let quoteBodies: { lines: { variationId: string; quantity: number }[]; address?: unknown }[];
   let quoteDevices: (string | null)[];
@@ -595,6 +611,23 @@ describe('GuestCartView — số tiền của máy chủ khi đặt hàng không
     expect(summary(c)).toContain(`Tổng cộng${formatVnd(270_000)}`);
     expect(c.querySelector('[data-testid="cart-green-box-discount"]')).toBeNull();
     expect(text(c, 'cart-combo-discount')).toBe(`Giảm giá combo-${formatVnd(30_000)}`);
+  });
+
+  it('dòng "Giao tới …" (tubu-w75-03): phường, tỉnh của địa chỉ máy chủ vừa tính phí, chạm mở Thanh toán', async () => {
+    quote = reply({ subtotal: 300_000, comboDiscount: 0, shippingFee: 19_000, total: 319_000, shipTo: { ward: 'Phường Bến Thành', province: 'TP. Hồ Chí Minh' } });
+    putGuestLines([{ variationId: 'v1', slug: 'dau-goi', quantity: 2 }]);
+    const c = await mountOn((el) => el.querySelector('[data-testid="cart-ship-to"]')?.getAttribute('data-state') === 'known');
+    const row = c.querySelector('a[data-testid="cart-ship-to"]')!;
+    expect(row.getAttribute('href')).toBe('/thanh-toan');
+    expect(row.getAttribute('aria-label')).toBe('Giao tới Phường Bến Thành, TP. Hồ Chí Minh. Đổi địa chỉ giao hàng');
+    expect(row.textContent).toContain('Giao tới Phường Bến Thành, TP. Hồ Chí Minh');
+  });
+
+  it('dòng "Giao tới …": máy chưa có địa chỉ (shipTo null) thì mời chọn địa chỉ', async () => {
+    quote = reply({ subtotal: 300_000, comboDiscount: 0, shippingFee: null, total: null, shipTo: null });
+    putGuestLines([{ variationId: 'v1', slug: 'dau-goi', quantity: 2 }]);
+    const c2 = await mountOn((el) => el.querySelector('[data-testid="cart-ship-to"]')?.getAttribute('data-state') === 'pick');
+    expect(c2.querySelector('[data-testid="cart-ship-to"]')!.textContent).toBe('Chọn địa chỉ giao hàng');
   });
 
   it('bấm + liên tục: không hiện số của giỏ cũ lúc chờ, chỉ hỏi lại một lần khi giỏ đứng yên', async () => {

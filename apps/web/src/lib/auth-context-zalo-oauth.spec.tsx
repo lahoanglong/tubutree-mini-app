@@ -79,3 +79,79 @@ describe('startZaloLogin dùng App ID của Zalo App', () => {
     await expect(startLogin()).rejects.toThrow('thiếu NEXT_PUBLIC_ZALO_APP_ID');
   });
 });
+
+// W75-01: "Xác minh bằng Zalo" ghi id tài khoản đang đăng nhập, để trang nhận mã chỉ gắn Zalo vào đúng tài khoản đã bấm.
+async function startLink(sessionUser: { id: string } | null) {
+  vi.resetModules();
+  const api = await import('./client-api');
+  if (sessionUser) {
+    localStorage.setItem('tubu_web_session', '1');
+    vi.mocked(api.restoreSession).mockResolvedValue({ kind: 'ok', data: { accessToken: 't', user: sessionUser } });
+  }
+  const { AuthProvider, useAuth } = await import('./auth-context');
+  let link: (returnTo: string) => Promise<void> = async () => {};
+  function Grab() {
+    link = useAuth().startZaloLink;
+    return null;
+  }
+  const host = document.createElement('div');
+  document.body.appendChild(host);
+  const root: Root = createRoot(host);
+  await act(async () => {
+    root.render(
+      <QueryClientProvider client={new QueryClient()}>
+        <AuthProvider>
+          <Grab />
+        </AuthProvider>
+      </QueryClientProvider>,
+    );
+  });
+  let href = '';
+  const original = window.location;
+  Object.defineProperty(window, 'location', {
+    configurable: true,
+    value: {
+      origin: 'https://app.tubutree.com',
+      set href(v: string) {
+        href = v;
+      },
+    },
+  });
+  try {
+    await act(async () => {
+      await link('/tai-khoan/ho-so#xac-minh-zalo');
+    });
+  } finally {
+    Object.defineProperty(window, 'location', { configurable: true, value: original });
+    act(() => root.unmount());
+    host.remove();
+    localStorage.clear();
+  }
+  return href;
+}
+
+describe('startZaloLink (W75-01)', () => {
+  beforeEach(() => sessionStorage.clear());
+  afterEach(() => vi.unstubAllEnvs());
+
+  it('có phiên: nhớ nơi quay lại và id tài khoản đã bấm, rồi đi cùng vòng Zalo OAuth với đăng nhập', async () => {
+    vi.stubEnv('NEXT_PUBLIC_ZALO_APP_ID', APP_ID);
+    const href = await startLink({ id: 'u-mail' });
+    expect(new URL(href).searchParams.get('redirect_uri')).toBe('https://app.tubutree.com/dang-nhap/callback');
+    expect(sessionStorage.getItem('tubu_oauth_intent')).toBe('u-mail');
+    expect(sessionStorage.getItem('tubu_return_to')).toBe('/tai-khoan/ho-so#xac-minh-zalo');
+  });
+
+  it('không có phiên: báo đăng nhập lại, không ghi ý định gắn, không rời trang', async () => {
+    vi.stubEnv('NEXT_PUBLIC_ZALO_APP_ID', APP_ID);
+    await expect(startLink(null)).rejects.toThrow('Phiên đăng nhập Email đã hết');
+    expect(sessionStorage.getItem('tubu_oauth_intent')).toBeNull();
+  });
+
+  it('đăng nhập Zalo thường xoá ý định gắn còn sót', async () => {
+    vi.stubEnv('NEXT_PUBLIC_ZALO_APP_ID', APP_ID);
+    sessionStorage.setItem('tubu_oauth_intent', 'u-cu');
+    await startLogin();
+    expect(sessionStorage.getItem('tubu_oauth_intent')).toBeNull();
+  });
+});

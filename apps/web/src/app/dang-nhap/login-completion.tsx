@@ -19,7 +19,7 @@ export function loginFailure(message: string, detail?: unknown, transient = fals
 }
 
 /** Màn chờ "Đang đăng nhập…" hoặc màn lỗi, dùng chung cho trang nhận mã Zalo và Google. */
-export function LoginCompletionScreen({ failure }: { failure: LoginFailure | null }) {
+export function LoginCompletionScreen({ failure, pendingTitle }: { failure: LoginFailure | null; pendingTitle?: string }) {
   return (
     <main className="mx-auto flex min-h-[60vh] max-w-md flex-col items-center justify-center px-6 py-10 text-center">
       {failure ? (
@@ -49,7 +49,7 @@ export function LoginCompletionScreen({ failure }: { failure: LoginFailure | nul
             className="h-10 w-10 animate-spin rounded-full border-4 border-forest-200 border-t-forest-600"
           />
           <h1 className="mt-4 text-base font-normal text-stone-700">
-            Đang đăng nhập…
+            {pendingTitle ?? 'Đang đăng nhập…'}
           </h1>
         </>
       )}

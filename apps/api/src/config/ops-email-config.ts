@@ -46,8 +46,8 @@ export function parseEmailRecipients(raw: string): { valid: string[]; invalid: s
   return { valid, invalid };
 }
 
-/** `ops@x.com` hoặc `Tên hiển thị <ops@x.com>`; null nếu không đúng dạng nào. */
-function parseSender(raw: string): OpsEmailSender | null {
+/** `ops@x.com` hoặc `Tên hiển thị <ops@x.com>`; null nếu không đúng dạng nào. Dùng chung cho EMAIL_OTP_FROM của nhà gửi thư mã đăng nhập. */
+export function parseEmailSender(raw: string): OpsEmailSender | null {
   if (isEmail(raw)) return { address: raw };
   const m = /^(.*?)\s*<([^<>\s]+)>$/.exec(raw);
   const address = m?.[2];
@@ -100,7 +100,7 @@ function readSmtpSender(v: (k: OpsEmailKey) => string, report: (key: OpsEmailKey
   if (pass && !user) bad('SMTP_USER', 'SMTP_USER còn trống: đã đặt SMTP_PASS nhưng thiếu tài khoản.');
 
   const fromRaw = v('SMTP_FROM') || (isEmail(user) ? user : '');
-  const from = fromRaw ? parseSender(fromRaw) : null;
+  const from = fromRaw ? parseEmailSender(fromRaw) : null;
   if (!fromRaw) {
     bad('SMTP_FROM', 'SMTP_FROM còn trống và SMTP_USER không phải địa chỉ email để dùng thay: đặt địa chỉ gửi (vd alerts@tubutree.com).');
   } else if (!from) {

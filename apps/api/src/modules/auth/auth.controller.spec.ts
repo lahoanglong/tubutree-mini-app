@@ -4,6 +4,7 @@ import type { LoginResponse } from '@tubutree/shared-types';
 import { AuthController, GuestLoginDto } from './auth.controller';
 import { ZaloMiniAppLoginDto } from './dto/zalo-login.dto';
 import { ZaloOAuthDto } from './dto/zalo-oauth.dto';
+import { LinkZaloDto } from './dto/link-zalo.dto';
 import { createValidationPipe } from '../../common/validation-pipe';
 import { REFRESH_COOKIE } from './refresh-cookie';
 
@@ -36,6 +37,7 @@ describe('AuthController — giao refresh token theo client', () => {
     logout: jest.fn(),
     logoutAll: jest.fn(),
     ensurePhoneForCurrentUser: jest.fn(),
+    linkZaloToEmailAccount: jest.fn(),
     toAuthUser: jest.fn((u: { id: string }) => ({ id: u.id })),
   };
   const prisma = { user: { findUniqueOrThrow: jest.fn() }, brand: { findFirst: jest.fn() }, wastePointStaff: { findFirst: jest.fn() } };
@@ -188,6 +190,27 @@ describe('AuthController — giao refresh token theo client', () => {
       const out = await c.ensurePhone(jwtUser, { code: 'c', accessToken: 'at', phoneToken: 'pt' } as never, makeReq(), res);
       expect(auth.ensurePhoneForCurrentUser).toHaveBeenCalledWith('guest1', 'c', 'at', 'pt');
       expect(out.accessToken).toBe('at');
+    });
+  });
+
+  describe('linkZalo — W75-01: gắn Zalo vào đúng tài khoản của JWT, không cho client tự khai userId', () => {
+    it('gọi linkZaloToEmailAccount với user.sub + code/codeVerifier; web nhận refresh qua cookie, thân giữ cờ zaloLink', async () => {
+      auth.linkZaloToEmailAccount.mockResolvedValue({ ...LOGIN, zaloLink: 'LINKED' });
+      const { res, set } = makeRes();
+      const out = await c.linkZalo({ sub: 'email1', role: 'CUSTOMER' } as never, { code: 'c', codeVerifier: 'v' } as never, makeReq({ 'x-client': 'web' }), res);
+      expect(auth.linkZaloToEmailAccount).toHaveBeenCalledWith('email1', 'c', 'v');
+      expect(out.zaloLink).toBe('LINKED');
+      expect(out.accessToken).toBe('at');
+      expect(out.refreshToken).toBe('');
+      expect(set.map((x) => x.name)).toEqual([REFRESH_COOKIE]);
+    });
+
+    it('LinkZaloDto qua ValidationPipe: thiếu code → 400; code + codeVerifier → nhận', async () => {
+      const pipe = createValidationPipe();
+      const run = (value: unknown) => pipe.transform(value, { type: 'body', metatype: LinkZaloDto });
+      await expect(run({ codeVerifier: 'v' })).rejects.toBeInstanceOf(BadRequestException);
+      await expect(run({ code: '', codeVerifier: 'v' })).rejects.toBeInstanceOf(BadRequestException);
+      await expect(run({ code: 'c', codeVerifier: 'v' })).resolves.toMatchObject({ code: 'c', codeVerifier: 'v' });
     });
   });
 

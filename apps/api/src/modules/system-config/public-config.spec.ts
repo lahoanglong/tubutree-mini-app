@@ -226,7 +226,22 @@ describe('buildPublicConfig — lịch kho của ngày nhận dự kiến (tubu-
 });
 
 describe('buildPublicConfig — đăng nhập web không cần Zalo (Email, Google)', () => {
-  const KEYS = ['GOOGLE_CLIENT_ID', 'GOOGLE_CLIENT_SECRET', 'SMTP_HOST', 'SMTP_PORT', 'SMTP_SECURE', 'SMTP_USER', 'SMTP_PASS', 'SMTP_FROM'] as const;
+  const KEYS = [
+    'GOOGLE_CLIENT_ID',
+    'GOOGLE_CLIENT_SECRET',
+    'SMTP_HOST',
+    'SMTP_PORT',
+    'SMTP_SECURE',
+    'SMTP_USER',
+    'SMTP_PASS',
+    'SMTP_FROM',
+    'TURNSTILE_ENABLED',
+    'TURNSTILE_SITE_KEY',
+    'TURNSTILE_SECRET_KEY',
+    'EMAIL_OTP_PROVIDER',
+    'RESEND_API_KEY',
+    'EMAIL_OTP_FROM',
+  ] as const;
   let saved: Record<string, string | undefined>;
   beforeEach(() => {
     saved = Object.fromEntries(KEYS.map((k) => [k, process.env[k]]));
@@ -260,6 +275,25 @@ describe('buildPublicConfig — đăng nhập web không cần Zalo (Email, Goog
     const cfg = await build({});
     expect(cfg.emailLoginConfigured).toBe(true);
     expect(JSON.stringify(cfg)).not.toContain('app-pass-should-not-leak');
+  });
+
+  it('chỉ Resend (chưa SMTP) → emailLoginConfigured true, không lộ khoá Resend', async () => {
+    Object.assign(process.env, { EMAIL_OTP_PROVIDER: 'resend', RESEND_API_KEY: 're_should_not_leak', EMAIL_OTP_FROM: 'Tubu Tree <ma@mail.tubutree.com>' });
+    const cfg = await build({});
+    expect(cfg.emailLoginConfigured).toBe(true);
+    expect(JSON.stringify(cfg)).not.toContain('re_should_not_leak');
+  });
+
+  it('Turnstile: null khi tắt hay thiếu khoá; bật đủ thì trả khoá công khai, không bao giờ lộ khoá bí mật', async () => {
+    expect((await build({})).turnstileSiteKey).toBeNull();
+    Object.assign(process.env, { TURNSTILE_SITE_KEY: '0x4AAAAAAAsite', TURNSTILE_SECRET_KEY: '0x4AAAAAAAsecret-should-not-leak' });
+    expect((await build({})).turnstileSiteKey).toBeNull();
+    process.env.TURNSTILE_ENABLED = 'true';
+    const cfg = await build({});
+    expect(cfg.turnstileSiteKey).toBe('0x4AAAAAAAsite');
+    expect(JSON.stringify(cfg)).not.toContain('should-not-leak');
+    delete process.env.TURNSTILE_SECRET_KEY;
+    expect((await build({})).turnstileSiteKey).toBeNull();
   });
 });
 

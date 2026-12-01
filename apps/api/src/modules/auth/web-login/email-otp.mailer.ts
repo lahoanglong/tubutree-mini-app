@@ -1,19 +1,16 @@
-import { Inject, Injectable, Optional } from '@nestjs/common';
+import { Inject, Injectable, Logger, Optional } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import type { Env } from '../../../config/env.validation';
-import { OPS_EMAIL_KEYS, resolveSmtpSenderConfig, type SmtpSenderConfig } from '../../../config/ops-email-config';
-import {
-  AUTO_MAIL_HEADERS,
-  defaultMailTransportFactory,
-  OPS_MAIL_TRANSPORT,
-  withTimeout,
-  type MailTransport,
-  type MailTransportFactory,
-} from '../../ops/smtp-transport';
-import { EMAIL_OTP_TTL_MS } from './email-otp.rules';
+import { OPS_EMAIL_KEYS } from '../../../config/ops-email-config';
+import { defaultMailTransportFactory, OPS_MAIL_TRANSPORT, type MailTransportFactory } from '../../ops/smtp-transport';
+import { OTP_MAIL_ENV_KEYS, ResendOtpProvider, resolveOtpMailPlan, SmtpOtpProvider, type OtpMailPlan, type OtpMailProvider, type OtpMailProviderName } from './email-otp.providers';
+import { EMAIL_OTP_TTL_MS, maskEmail } from './email-otp.rules';
+import { defaultWebLoginFetch, WEB_LOGIN_FETCH, type WebLoginFetch } from './web-login-fetch';
 
 /** Thư mã đăng nhập phải tới nhanh hoặc báo lỗi nhanh: khách đang chờ trên màn nhập mã. */
 export const EMAIL_OTP_SEND_TIMEOUT_MS = 15_000;
+/** Nhà gửi chính khi còn nhà dự phòng phía sau: chờ ngắn hơn để tổng thời gian khách chờ không gấp đôi. */
+export const EMAIL_OTP_PRIMARY_TIMEOUT_MS = 8_000;
 
 export interface EmailOtpMessage {
   subject: string;
@@ -47,51 +44,72 @@ export function emailOtpMessage(code: string): EmailOtpMessage {
   return { subject, text, html };
 }
 
-/** Gửi thư mã đăng nhập qua cùng SMTP với email báo động vận hành (SMTP_*), không cần OPS_ALERT_EMAIL_TO. */
+/** Che mọi dãy 6 số: lời lỗi của nhà gửi có thể kèm nguyên thư bị từ chối, mã không bao giờ được vào log. */
+const hideCodes = (s: string) => s.replace(/\d{6}/g, '******');
+
+/**
+ * Gửi thư mã đăng nhập qua nhà gửi chọn bằng env (email-otp.providers.ts): mặc định SMTP chung với email báo động vận hành; `resend`
+ * thì Resend trước, lỗi thì SMTP. Không cần OPS_ALERT_EMAIL_TO.
+ */
 @Injectable()
 export class EmailOtpMailer {
+  private readonly logger = new Logger(EmailOtpMailer.name);
   private readonly factory: MailTransportFactory;
+  private readonly fetchImpl: WebLoginFetch;
+  /** Lý do cấu hình nhà gửi đã báo (mỗi lý do một lần mỗi tiến trình). */
+  private reportedProblem: string | null = null;
 
   constructor(
     private readonly config: ConfigService<Env, true>,
     @Optional() @Inject(OPS_MAIL_TRANSPORT) factory?: MailTransportFactory,
+    @Optional() @Inject(WEB_LOGIN_FETCH) fetchImpl?: WebLoginFetch,
   ) {
     this.factory = factory ?? defaultMailTransportFactory;
+    this.fetchImpl = fetchImpl ?? defaultWebLoginFetch;
   }
 
-  private resolve(): SmtpSenderConfig {
-    return resolveSmtpSenderConfig(Object.fromEntries(OPS_EMAIL_KEYS.map((k) => [k, this.config.get(k, { infer: true })])));
+  private plan(): OtpMailPlan {
+    const keys = [...OPS_EMAIL_KEYS, ...OTP_MAIL_ENV_KEYS];
+    const plan = resolveOtpMailPlan(Object.fromEntries(keys.map((k) => [k, this.config.get(k, { infer: true })])));
+    if (plan.problem && plan.problem !== this.reportedProblem) {
+      this.reportedProblem = plan.problem;
+      this.logger.warn(`Nhà gửi thư mã đăng nhập: ${plan.problem}; ${plan.order.length ? `dùng ${plan.order.join(' → ')}` : 'chưa gửi được thư'}`);
+    }
+    return plan;
+  }
+
+  private providers(plan: OtpMailPlan): OtpMailProvider[] {
+    return plan.order.map((name) => (name === 'resend' ? new ResendOtpProvider(plan.resend!.apiKey, plan.resend!.from, this.fetchImpl) : new SmtpOtpProvider(plan.smtp!, this.factory)));
   }
 
   configured(): boolean {
-    return this.resolve().state === 'ready';
+    return this.plan().order.length > 0;
   }
 
-  /** Ném lỗi khi chưa cấu hình hoặc gửi hỏng; người gọi quyết định trả gì cho khách. Lỗi không bao giờ chứa mã. */
+  /** Thứ tự nhà gửi đang dùng (nhà đầu là chính), cho log và kiểm tra. */
+  providerOrder(): OtpMailProviderName[] {
+    return this.plan().order;
+  }
+
+  /**
+   * Thử lần lượt từng nhà gửi; nhà trước lỗi thì gửi lại qua nhà sau (cùng một mã). Ném lỗi khi chưa cấu hình hoặc mọi nhà đều hỏng;
+   * người gọi quyết định trả gì cho khách. Lỗi không bao giờ chứa mã.
+   */
   async send(to: string, code: string): Promise<void> {
-    const cfg = this.resolve();
-    if (cfg.state !== 'ready') throw new Error(`SMTP chưa sẵn sàng (${cfg.state})`);
+    const list = this.providers(this.plan());
+    if (list.length === 0) throw new Error('Chưa có nhà gửi thư mã đăng nhập (SMTP hoặc Resend)');
     const msg = emailOtpMessage(code);
-    let transport: MailTransport | undefined;
-    try {
-      transport = this.factory(cfg.smtp);
-      await withTimeout(
-        transport.sendMail({
-          from: { name: cfg.from.name ?? 'Tubu Tree', address: cfg.from.address },
-          to: [to],
-          subject: msg.subject,
-          text: msg.text,
-          html: msg.html,
-          headers: { ...AUTO_MAIL_HEADERS },
-        }),
-        EMAIL_OTP_SEND_TIMEOUT_MS,
-      );
-    } finally {
+    const failures: string[] = [];
+    for (const [i, provider] of list.entries()) {
+      const timeoutMs = i < list.length - 1 ? EMAIL_OTP_PRIMARY_TIMEOUT_MS : EMAIL_OTP_SEND_TIMEOUT_MS;
       try {
-        transport?.close();
-      } catch {
-        /* đóng kết nối là dọn dẹp, không đổi kết quả gửi */
+        await provider.send({ to, ...msg }, timeoutMs);
+        if (failures.length > 0) this.logger.warn(`Thư mã tới ${maskEmail(to)} đã gửi qua ${provider.name} sau khi ${failures.join('; ')}`);
+        return;
+      } catch (err) {
+        failures.push(`${provider.name} lỗi: ${hideCodes(err instanceof Error ? err.message : String(err))}`);
       }
     }
+    throw new Error(failures.join('; '));
   }
 }

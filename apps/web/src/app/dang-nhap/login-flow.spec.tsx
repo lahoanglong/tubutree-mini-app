@@ -2,6 +2,8 @@
 import { act } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { byText, click, flush, render, typeInto, type Rendered } from '@/test-utils/dom';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { takeZaloLinkResult, zaloVerifyCopy } from '@/lib/zalo-link';
 import { ApiError, NetworkError } from '@/lib/client-api';
 import { ZALO_UNAVAILABLE_NOTICE } from '@/lib/login-errors';
 import { ui } from '@/lib/guest-ui';
@@ -13,9 +15,10 @@ const mocks = vi.hoisted(() => ({
     status: 'idle' as string,
     initialized: true,
     zaloLoginConfigured: true,
-    user: null,
+    user: null as { id: string } | null,
     startZaloLogin: vi.fn(),
     handleCallback: vi.fn(),
+    completeZaloLink: vi.fn(),
     startGoogleLogin: vi.fn(),
     completeGoogleLogin: vi.fn(),
     loginWithEmailOtp: vi.fn(),
@@ -58,6 +61,9 @@ beforeEach(() => {
   mocks.auth.zaloLoginConfigured = true;
   mocks.auth.startZaloLogin.mockReset().mockResolvedValue(undefined);
   mocks.auth.handleCallback.mockReset().mockResolvedValue(undefined);
+  mocks.auth.initialized = true;
+  mocks.auth.user = null;
+  mocks.auth.completeZaloLink.mockReset().mockResolvedValue('LINKED');
   mocks.auth.startGoogleLogin.mockReset();
   mocks.auth.completeGoogleLogin.mockReset().mockResolvedValue(undefined);
   mocks.auth.loginWithEmailOtp.mockReset().mockResolvedValue(undefined);
@@ -286,6 +292,102 @@ describe('/dang-nhap/callback', () => {
   });
 });
 
+describe('/dang-nhap/callback — lượt "Xác minh bằng Zalo" của tài khoản Email (W75-01)', () => {
+  const linkTurn = (search: Record<string, string>) => {
+    sessionStorage.setItem('tubu_oauth_intent', 'u-mail');
+    sessionStorage.setItem('tubu_return_to', '/tai-khoan/ho-so#xac-minh-zalo');
+    mocks.auth.status = 'authenticated';
+    mocks.auth.user = { id: 'u-mail' };
+    mocks.search = new URLSearchParams(search);
+  };
+
+  it('chờ phiên Email khôi phục xong mới gọi API gắn; xong thì về ô xác minh, mang lời báo "đã gắn"', async () => {
+    linkTurn({ code: 'abc', state: 's' });
+    mocks.auth.initialized = false;
+    const client = new QueryClient();
+    const r = render(<CallbackPage />, client);
+    mounted.push(r);
+    await flush();
+    expect(r.container.textContent).toContain(zaloVerifyCopy.working);
+    expect(mocks.auth.completeZaloLink).not.toHaveBeenCalled();
+    mocks.auth.initialized = true;
+    act(() => r.root.render(<QueryClientProvider client={client}><CallbackPage /></QueryClientProvider>));
+    await flush();
+    expect(mocks.auth.completeZaloLink).toHaveBeenCalledWith('abc', 's');
+    expect(mocks.auth.handleCallback).not.toHaveBeenCalled();
+    expect(mocks.replace).toHaveBeenCalledWith('/tai-khoan/ho-so#xac-minh-zalo');
+    expect(takeZaloLinkResult()).toEqual({ kind: 'linked' });
+    expect(sessionStorage.getItem('tubu_oauth_intent')).toBeNull();
+  });
+
+  it('không có nơi quay lại đã ghi: vẫn về ô xác minh ở trang hồ sơ', async () => {
+    linkTurn({ code: 'abc', state: 's' });
+    sessionStorage.removeItem('tubu_return_to');
+    mount(<CallbackPage />);
+    await flush();
+    expect(mocks.replace).toHaveBeenCalledWith('/tai-khoan/ho-so#xac-minh-zalo');
+  });
+
+  it('Zalo thuộc tài khoản khác (409): về hồ sơ kèm câu máy chủ, không hiện màn "Đăng nhập lại"', async () => {
+    linkTurn({ code: 'abc', state: 's' });
+    const msg = 'Tài khoản Zalo này đang dùng cho một tài khoản Tubu Tree khác.';
+    mocks.auth.completeZaloLink.mockRejectedValue(new ApiError(msg, 409, 'ZALO_LINKED_ELSEWHERE'));
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const { container } = mount(<CallbackPage />);
+    await flush();
+    expect(takeZaloLinkResult()).toEqual({ kind: 'conflict', message: msg });
+    expect(mocks.replace).toHaveBeenCalledWith('/tai-khoan/ho-so#xac-minh-zalo');
+    expect(byText(container, 'a', 'Đăng nhập lại')).toBeNull();
+  });
+
+  it.each([
+    ['khách bấm Từ chối trên Zalo', { error: 'access_denied', error_description: 'The user denied access' }, zaloVerifyCopy.denied],
+    ['Zalo chưa duyệt ứng dụng (-14029)', { error: '-14029', error_description: 'application is not approved' }, zaloVerifyCopy.notApproved],
+    ['Zalo không gửi mã', {}, zaloVerifyCopy.noCode],
+  ])('%s: không gọi API, về hồ sơ kèm câu tiếng Việt', async (_label, search, message) => {
+    linkTurn(search as Record<string, string>);
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    mount(<CallbackPage />);
+    await flush();
+    expect(mocks.auth.completeZaloLink).not.toHaveBeenCalled();
+    expect(mocks.auth.handleCallback).not.toHaveBeenCalled();
+    expect(takeZaloLinkResult()).toEqual({ kind: 'failed', message });
+    expect(mocks.replace).toHaveBeenCalledWith('/tai-khoan/ho-so#xac-minh-zalo');
+  });
+
+  it('phiên Email đã hết khi quay về: không đăng nhập bằng Zalo thay, sang trang đăng nhập rồi quay về ô xác minh, không để lại lời báo cũ', async () => {
+    linkTurn({ code: 'abc', state: 's' });
+    mocks.auth.status = 'idle';
+    mocks.auth.user = null;
+    mount(<CallbackPage />);
+    await flush();
+    expect(mocks.auth.completeZaloLink).not.toHaveBeenCalled();
+    expect(mocks.auth.handleCallback).not.toHaveBeenCalled();
+    expect(mocks.replace).toHaveBeenCalledWith('/dang-nhap?returnTo=%2Ftai-khoan%2Fho-so%23xac-minh-zalo');
+    expect(takeZaloLinkResult()).toBeNull();
+    expect(sessionStorage.getItem('tubu_oauth_intent')).toBeNull();
+  });
+
+  it('tab khác đã đổi sang tài khoản khác trong lúc mở Zalo: không gắn vào tài khoản đang mở, báo đổi tài khoản', async () => {
+    linkTurn({ code: 'abc', state: 's' });
+    mocks.auth.user = { id: 'u-khac' };
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    mount(<CallbackPage />);
+    await flush();
+    expect(mocks.auth.completeZaloLink).not.toHaveBeenCalled();
+    expect(takeZaloLinkResult()).toEqual({ kind: 'failed', message: zaloVerifyCopy.accountChanged });
+    expect(mocks.replace).toHaveBeenCalledWith('/tai-khoan/ho-so#xac-minh-zalo');
+  });
+
+  it('không có ý định gắn: lượt đăng nhập Zalo thường, không gọi API gắn', async () => {
+    mocks.search = new URLSearchParams({ code: 'abc', state: 's' });
+    mount(<CallbackPage />);
+    await flush();
+    expect(mocks.auth.handleCallback).toHaveBeenCalledWith('abc', 's');
+    expect(mocks.auth.completeZaloLink).not.toHaveBeenCalled();
+  });
+});
+
 // D7 việc 4: nút "Mở trên Zalo" (chỉ thêm giao diện, không đổi luồng đăng nhập).
 describe('/dang-nhap — Mở trên Zalo', () => {
   afterEach(() => vi.unstubAllEnvs());
@@ -398,7 +500,7 @@ describe('/dang-nhap — đăng nhập bằng mã gửi qua Email (w54-01)', () 
     const { container } = mount(<LoginPage />);
     await flush();
     await openCodeStep(container);
-    expect(mocks.apiFetch).toHaveBeenCalledWith('/auth/email-otp/request', { method: 'POST', body: { email: 'Khach@Gmail.com' }, auth: false });
+    expect(mocks.apiFetch).toHaveBeenCalledWith('/auth/email-otp/request', { method: 'POST', body: { email: 'Khach@Gmail.com' }, auth: false, timeoutMs: 35_000 });
     const input = codeInput(container)!;
     expect(input.getAttribute('inputmode')).toBe('numeric');
     expect(input.getAttribute('maxlength')).toBe('6');
@@ -631,5 +733,114 @@ describe('/dang-nhap/google', () => {
     await flush();
     expect(container.textContent).toContain('Phiên đăng nhập Google không hợp lệ');
     expect(byText(container, 'a', 'Đăng nhập lại')?.getAttribute('href')).toBe('/dang-nhap?returnTo=%2Fgio-hang');
+  });
+});
+
+describe('/dang-nhap — Email kèm Cloudflare Turnstile (w75-02)', () => {
+  type WidgetOpts = Record<string, unknown> & { callback: (t: string) => void; 'error-callback': () => void };
+  const emailInput = (c: HTMLElement) => c.querySelector<HTMLInputElement>('input[type="email"]');
+  const resendButton = (c: HTMLElement) => byText(c, 'button', /^Gửi lại mã/) as HTMLButtonElement;
+  const alertText = (c: HTMLElement) => c.querySelector('[role="alert"]')?.textContent ?? null;
+  const SENT = { email: 'khach@gmail.com', resendAfterSec: 60, expiresInSec: 600 };
+  let widgets: { el: HTMLElement; opts: WidgetOpts }[];
+  let outcomes: string[];
+  let api: { render: ReturnType<typeof vi.fn>; execute: ReturnType<typeof vi.fn>; reset: ReturnType<typeof vi.fn>; remove: ReturnType<typeof vi.fn> };
+
+  beforeEach(() => {
+    widgets = [];
+    outcomes = [];
+    let n = 0;
+    api = {
+      render: vi.fn((el: HTMLElement, opts: WidgetOpts) => {
+        widgets.push({ el, opts });
+        return 'w1';
+      }),
+      execute: vi.fn(() => {
+        const next = outcomes.shift() ?? `cf-token-${++n}`;
+        const o = widgets[0]!.opts;
+        setTimeout(() => (next === 'error' ? o['error-callback']() : o.callback(next)), 0);
+      }),
+      reset: vi.fn(),
+      remove: vi.fn(),
+    };
+    window.turnstile = api as never;
+  });
+  afterEach(() => {
+    delete window.turnstile;
+  });
+
+  async function sendEmail(c: HTMLElement) {
+    typeInto(emailInput(c), 'khach@gmail.com');
+    click(byText(c, 'button', 'Nhận mã qua Email'));
+    await flush(8);
+  }
+
+  it('máy chủ không bật (không có turnstileSiteKey): không dựng ô kiểm tra, không tải script Cloudflare, API không nhận token', async () => {
+    mocks.apiFetch.mockResolvedValue(SENT);
+    const { container } = mount(<LoginPage />);
+    await flush();
+    await sendEmail(container);
+    expect(api.render).not.toHaveBeenCalled();
+    expect(container.querySelector('[data-testid="turnstile-box"]')).toBeNull();
+    expect(document.querySelector('script[src*="challenges.cloudflare.com"]')).toBeNull();
+    expect(mocks.apiFetch).toHaveBeenCalledWith('/auth/email-otp/request', { method: 'POST', body: { email: 'khach@gmail.com' }, auth: false, timeoutMs: 35_000 });
+  });
+
+  it('có khoá: dựng một ô ẩn đúng khoá và hành động; mỗi lần gửi mã (cả "Gửi lại mã") kèm một token mới', async () => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'] });
+    try {
+      mocks.config.mockResolvedValue({ turnstileSiteKey: '0xSITE' });
+      mocks.apiFetch.mockResolvedValue(SENT);
+      const { container } = mount(<LoginPage />);
+      await flush();
+      expect(api.render).toHaveBeenCalledTimes(1);
+      expect(widgets[0]!.opts).toMatchObject({ sitekey: '0xSITE', action: 'email_otp', execution: 'execute', appearance: 'interaction-only' });
+      expect(container.contains(widgets[0]!.el)).toBe(true);
+      await sendEmail(container);
+      expect(mocks.apiFetch).toHaveBeenLastCalledWith('/auth/email-otp/request', { method: 'POST', body: { email: 'khach@gmail.com', captchaToken: 'cf-token-1' }, auth: false, timeoutMs: 35_000 });
+      expect(container.contains(widgets[0]!.el)).toBe(true);
+      act(() => vi.advanceTimersByTime(60_000));
+      click(resendButton(container));
+      await flush(8);
+      expect(mocks.apiFetch).toHaveBeenLastCalledWith('/auth/email-otp/request', { method: 'POST', body: { email: 'khach@gmail.com', captchaToken: 'cf-token-2' }, auth: false, timeoutMs: 35_000 });
+      expect(api.render).toHaveBeenCalledTimes(1);
+      expect(api.reset).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('Cloudflare báo lỗi: câu tiếng Việt dễ hiểu, không gọi API; bấm lại thì lấy token mới và gửi được', async () => {
+    mocks.config.mockResolvedValue({ turnstileSiteKey: '0xSITE' });
+    mocks.apiFetch.mockResolvedValue(SENT);
+    outcomes = ['error'];
+    const { container } = mount(<LoginPage />);
+    await flush();
+    await sendEmail(container);
+    // Chỉ đếm lệnh xin mã: hàng đợi analytics dùng chung apiFetch và tự gửi /events/web khi đủ lô, lúc nào tuỳ số test chạy trước.
+    const otpRequests = () => mocks.apiFetch.mock.calls.filter(([path]) => path === '/auth/email-otp/request');
+    expect(alertText(container)).toContain('Chưa kiểm tra được bạn không phải máy');
+    expect(otpRequests()).toHaveLength(0);
+    click(byText(container, 'button', 'Nhận mã qua Email'));
+    await flush(8);
+    expect(otpRequests()).toHaveLength(1);
+  });
+
+  it('API từ chối token (CAPTCHA_FAILED): hiện đúng câu của API, vẫn ở bước nhập email', async () => {
+    mocks.config.mockResolvedValue({ turnstileSiteKey: '0xSITE' });
+    mocks.apiFetch.mockRejectedValue(new ApiError('Chưa kiểm tra được bạn không phải máy. Bạn thử lại, hoặc đăng nhập bằng Zalo nhé.', 400, 'CAPTCHA_FAILED'));
+    const { container } = mount(<LoginPage />);
+    await flush();
+    await sendEmail(container);
+    expect(alertText(container)).toBe('Chưa kiểm tra được bạn không phải máy. Bạn thử lại, hoặc đăng nhập bằng Zalo nhé.');
+    expect(emailInput(container)).not.toBeNull();
+  });
+
+  it('máy chủ bắt chờ lâu (chờ tăng dần theo người nhận): nút gửi lại đếm theo phút', async () => {
+    mocks.apiFetch.mockResolvedValue({ ...SENT, resendAfterSec: 600 });
+    const { container } = mount(<LoginPage />);
+    await flush();
+    await sendEmail(container);
+    expect(resendButton(container).textContent).toBe('Gửi lại mã (10 phút)');
   });
 });

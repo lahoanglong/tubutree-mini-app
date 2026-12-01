@@ -20,12 +20,12 @@ describe('theme.seasonal', () => {
     for (const v of ['none', 'christmas', 'tet', 'CHRISTMAS', '', null, undefined, 1, true, { a: 1 }]) expect(normalizeSeasonalTheme(v)).toBe(apiNormalize(v));
   });
 
-  it('giá trị lạ hay API cũ không trả là none; chỉ christmas có giao diện Trang chủ (tet chưa có, không tải chunk)', () => {
+  it('giá trị lạ hay API cũ không trả là none; christmas và tet có giao diện Trang chủ, none không tải chunk', () => {
     expect(normalizeSeasonalTheme(undefined)).toBe('none');
     expect(normalizeSeasonalTheme('halloween')).toBe('none');
     expect(seasonHasHomeTheme('christmas')).toBe(true);
     expect(seasonHasHomeTheme('none')).toBe(false);
-    expect(seasonHasHomeTheme('tet')).toBe(false);
+    expect(seasonHasHomeTheme('tet')).toBe(true);
   });
 
   it('nhớ mùa lần trước để giữ chỗ; bộ nhớ bị chặn thì không vỡ', () => {

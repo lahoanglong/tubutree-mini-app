@@ -12,6 +12,8 @@ import { cartTotalLabel } from '@tubutree/app-core/commerce/cart-total';
 import { comboOnlyDiscount, greenBoxDiscountOf } from '@tubutree/app-core/commerce/green-box';
 import { aovUpsellGoal } from '@tubutree/app-core/cart/aov-upsell';
 import { CartUnlockSlot } from '@/components/cart/freeship-booster/cart-unlock-slot';
+import { CartShipTo } from '@/components/cart/cart-ship-to';
+import { cartShipToView } from '@tubutree/app-core/commerce/cart-ship-to';
 import { cartShippingView } from '@tubutree/app-core/api/shipping-estimate';
 import { useShippingEstimate } from '@/components/checkout/use-shipping-estimate';
 import { fillCopy } from '@tubutree/app-core/shop-copy';
@@ -66,7 +68,7 @@ export function GuestCartView({ empty, gridClassName }: { empty: ReactNode; grid
   // Đặt hàng không đăng nhập bật: hỏi máy chủ số tiền của đúng các dòng mua được (giảm combo, Hộp Xanh; phí giao và tổng khi thiết bị đã có địa chỉ)
   // để giỏ cùng số với /thanh-toan. Chưa có báo giá khớp giỏ hiện tại thì giữ cách tính trên máy.
   const buyLines = view.rows.filter((r) => r.state === 'ok').map((r) => ({ variationId: r.variationId, quantity: r.quantity }));
-  const sq = useGuestCartQuote(buyLines, guestCheckout && view.settled);
+  const { quote: sq, shipTo } = useGuestCartQuote(buyLines, guestCheckout && view.settled);
 
   // Cùng sự kiện với giỏ đã đăng nhập; khách chưa đăng nhập phân biệt bằng sự kiện không có tài khoản. Một lần mỗi lần mở giỏ, khi mọi dòng đã có giá.
   // Chờ hydrate: bản dựng sẵn cho khách hydrate ngay khối này với giỏ trống của máy chủ, giỏ thật (localStorage) chỉ có từ lượt vẽ sau.
@@ -107,6 +109,19 @@ export function GuestCartView({ empty, gridClassName }: { empty: ReactNode; grid
     <>
       <div className={gridClassName} data-testid="guest-cart">
         <div className="min-w-0">
+          {/* Địa chỉ tính phí là địa chỉ khách nhập gần nhất ở /thanh-toan trên máy này: đổi ở đó (giỏ báo giá lại khi quay về). */}
+          {/* Cấu hình chưa về: giữ chỗ 44px để dòng không chen vào đẩy danh sách khi cờ bật. Không còn dòng mua được (hết hàng, đã gỡ) thì không có
+              báo giá nào để chờ: mời chọn địa chỉ thay vì khung chờ mãi. */}
+          {(guestCheckout || cfg.isPending) && (
+            <CartShipTo
+              view={
+                guestCheckout
+                  ? cartShipToView({ pending: shipTo === undefined && (!view.settled || buyLines.length > 0), area: shipTo })
+                  : { state: 'loading' }
+              }
+              href="/thanh-toan"
+            />
+          )}
           {showFreeship && (
             <CartUnlockSlot testId="cart-freeship" className="mb-3" level={cartUnlockLevel(freeshipReached)}>
               <FreeShippingProgressBar base={freeshipBase} threshold={threshold} tubuOnly={view.hasMerchant} />

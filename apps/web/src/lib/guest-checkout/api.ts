@@ -101,6 +101,8 @@ export interface GuestCartQuote {
   greenBoxDiscount?: number;
   shippingFee: number | null;
   total: number | null;
+  /** Phường, tỉnh của địa chỉ vừa tính phí (dòng "Giao tới …" của giỏ); null khi thiết bị chưa có địa chỉ. API cũ không trả: undefined. */
+  shipTo?: { ward: string; province: string } | null;
 }
 
 export const guestCartQuote = (lines: readonly GuestLineInput[]) =>

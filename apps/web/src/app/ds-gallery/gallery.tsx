@@ -20,6 +20,9 @@ import { PdpHighlights } from '@/components/mini/pdp-highlights';
 import { PdpDetailRow } from '@/components/mini/pdp-detail-row';
 import { PointsToggleRow } from '@/components/mini/points-toggle-row';
 import { AdventGreenStrip, ChristmasHomeHero } from '@/components/home/season/christmas-home';
+import { TetHomeHero } from '@/components/home/season/tet-home';
+import { CartShipTo } from '@/components/cart/cart-ship-to';
+import { cartShipToView } from '@tubutree/app-core/commerce/cart-ship-to';
 import { OrderConsent } from '@/components/order-consent';
 import { pdpBuyModes } from '@tubutree/app-core/commerce/pdp-buy-modes';
 import { pdpHighlights } from '@tubutree/app-core/commerce/pdp-highlights';
@@ -558,6 +561,25 @@ export function DsGallery() {
               </div>
             </Variant>
           ))}
+        </Group>
+
+        <Group name="tet-home-hero">
+          {/* Thẻ thật theo phiên đang mở và giờ máy (tubu-w75-03): cây mai hái lộc, hàng đếm ngày tới Tết. */}
+          <Variant label="thẻ cây mai theo phiên hiện tại">
+            <TetHomeHero />
+          </Variant>
+        </Group>
+
+        <Group name="cart-ship-to">
+          <Variant label="có địa chỉ">
+            <CartShipTo view={cartShipToView({ pending: false, area: { ward: 'Phường Bến Nghé', province: 'Thành phố Hồ Chí Minh' } })} href="/tai-khoan/dia-chi" />
+          </Variant>
+          <Variant label="đang hỏi">
+            <CartShipTo view={cartShipToView({ pending: true, area: null })} href="/tai-khoan/dia-chi" />
+          </Variant>
+          <Variant label="chưa có địa chỉ">
+            <CartShipTo view={cartShipToView({ pending: false, area: null })} href="/tai-khoan/dia-chi" />
+          </Variant>
         </Group>
 
         <Group name="product-trust-strip">

@@ -244,15 +244,20 @@ function canAdminRecordLatePayment(o: PaymentFlagFacts, codSwitched = false) {
  * Nâng cấp lên tài khoản thật thì zaloId đổi hoặc có SĐT nên rời nhóm này. Không xoá, chỉ tách khỏi số "người dùng".
  */
 export const GUEST_USER_WHERE: Prisma.UserWhereInput = { role: 'CUSTOMER', phone: null, zaloId: { startsWith: 'guest_' } };
-// Bù đúng của GUEST_USER_WHERE; viết rõ từng nhánh vì NOT(... zaloId LIKE ...) trên zaloId NULL ra NULL và làm tài khoản đã ẩn danh biến mất.
+// Bù của GUEST_USER_WHERE trừ dòng đã gộp (không phải người riêng: dòng khách đã gộp, dòng bí danh đăng nhập Email của tài khoản đã gắn
+// Zalo); viết rõ từng nhánh vì NOT(... zaloId LIKE ...) trên zaloId NULL ra NULL và làm tài khoản đã ẩn danh biến mất.
 export const REAL_USER_WHERE: Prisma.UserWhereInput = {
+  mergedIntoId: null,
   OR: [{ role: { not: 'CUSTOMER' } }, { phone: { not: null } }, { zaloId: null }, { NOT: { zaloId: { startsWith: 'guest_' } } }],
 };
+
+/** Dòng bí danh giữ khoá đăng nhập Email của tài khoản đã gắn Zalo (W75-01): không phải người riêng, kể cả khi danh sách kèm khách. */
+const NOT_EMAIL_ALIAS_WHERE: Prisma.UserWhereInput = { OR: [{ mergedIntoId: null }, { NOT: { zaloId: { startsWith: 'email_' } } }] };
 
 /** Tập người dùng của danh sách và file xuất: mặc định chỉ tài khoản thật, `includeGuests` thêm phiên khách vãng lai. */
 export function adminUserListWhere(search?: string, includeGuests = false): Prisma.UserWhereInput | undefined {
   const searchWhere = adminUserSearchWhere(search);
-  if (includeGuests) return searchWhere;
+  if (includeGuests) return searchWhere ? { AND: [NOT_EMAIL_ALIAS_WHERE, searchWhere] } : NOT_EMAIL_ALIAS_WHERE;
   return searchWhere ? { AND: [REAL_USER_WHERE, searchWhere] } : REAL_USER_WHERE;
 }
 
@@ -982,7 +987,10 @@ export class AdminService {
       // STOREFRONT_PARTNER và SESSIONS_REVOKED lấy riêng: khách tự bấm "Đăng xuất mọi thiết bị" được nhiều lần, không để nó đẩy
       // dòng vai trò/khoá/huỷ hoa hồng ra khỏi 100 dòng.
       this.prisma.userAdminEvent.findMany({
-        where: { userId, kind: { in: ['ROLE', 'STAFF_PERMISSIONS', 'BLOCK', 'UNBLOCK', 'WALLET_FORFEIT', 'COMMISSION_FORFEIT', 'AFFILIATE_REVOKE'] } },
+        where: {
+          userId,
+          kind: { in: ['ROLE', 'STAFF_PERMISSIONS', 'BLOCK', 'UNBLOCK', 'WALLET_FORFEIT', 'COMMISSION_FORFEIT', 'AFFILIATE_REVOKE', 'ZALO_LINKED', 'ZALO_LINK_CONFLICT'] },
+        },
         orderBy: { createdAt: 'desc' },
         take: 100,
       }),
@@ -1035,7 +1043,10 @@ export class AdminService {
       wallet,
       points,
       roleHistory: events.filter((e) => e.kind === 'ROLE' || e.kind === 'STAFF_PERMISSIONS' || e.kind === 'AFFILIATE_REVOKE' || e.kind === 'COMMISSION_FORFEIT').map(withActor),
-      blockHistory: [...events.filter((e) => e.kind === 'BLOCK' || e.kind === 'UNBLOCK' || e.kind === 'WALLET_FORFEIT'), ...sessionEvents]
+      blockHistory: [
+        ...events.filter((e) => ['BLOCK', 'UNBLOCK', 'WALLET_FORFEIT', 'ZALO_LINKED', 'ZALO_LINK_CONFLICT'].includes(e.kind)),
+        ...sessionEvents,
+      ]
         .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())
         .map(withActor),
       partnerHistory: partnerEvents.map(withActor),

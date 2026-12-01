@@ -48,6 +48,11 @@ export const envSchema = z.object({
   // Redirect URI khai trong Google Cloud Console: <origin web>/dang-nhap/google (mỗi origin trong CORS_ORIGINS dùng đăng nhập).
   GOOGLE_CLIENT_ID: z.string().default(''),
   GOOGLE_CLIENT_SECRET: z.string().default(''),
+  // Cloudflare Turnstile trước khi gửi mã đăng nhập qua email (web; Mini App đăng nhập Zalo nên không đi đường này). Chỉ bật khi
+  // TURNSTILE_ENABLED=true VÀ có đủ hai khoá; thiếu khoá thì tắt (không chặn đăng nhập). Xem modules/auth/web-login/turnstile.ts.
+  TURNSTILE_ENABLED: z.string().default(''),
+  TURNSTILE_SITE_KEY: z.string().default(''),
+  TURNSTILE_SECRET_KEY: z.string().default(''),
   // CSKH quick-reply/auto-reply: token tĩnh verify webhook OA khi chưa bật chữ ký (thiếu ZALO_OA_SECRET_KEY hoặc ZALO_APP_ID);
   // bật chữ ký thì token bị bỏ qua (xem ZALO_OA_SECRET_KEY bên dưới).
   // Không bắt buộc ở production qua superRefine (tính năng optional, chưa đăng ký webhook thì
@@ -107,6 +112,11 @@ export const envSchema = z.object({
   SMTP_USER: z.string().default(''),
   SMTP_PASS: z.string().default(''),
   SMTP_FROM: z.string().default(''), // alerts@tubutree.com hoặc Tubu Tree <alerts@tubutree.com>
+  // Nhà gửi thư mã đăng nhập: rỗng/smtp = SMTP ở trên; resend = Resend (RESEND_API_KEY + EMAIL_OTP_FROM trên tên miền đã xác minh),
+  // Resend lỗi thì gửi lại qua SMTP. Chọn resend mà thiếu khoá thì dùng SMTP và ghi cảnh báo. Xem web-login/email-otp.providers.ts.
+  EMAIL_OTP_PROVIDER: z.string().default(''),
+  RESEND_API_KEY: z.string().default(''),
+  EMAIL_OTP_FROM: z.string().default(''), // Tubu Tree <ma@mail.tubutree.com>
   // Nhãn môi trường ở đầu tiêu đề email ("[Tubu Tree · staging]"); rỗng = dùng NODE_ENV. Staging chạy NODE_ENV=production
   // thì đặt nhãn này để email staging và prod không lẫn nhau.
   OPS_ALERT_ENV_LABEL: z

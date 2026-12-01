@@ -278,7 +278,11 @@ export const GROWTH_GROUPS: GrowthGroup[] = [
             label: 'Giáng Sinh (Noel Xanh)',
             hint: 'Cây thông rung quà ngay dưới thẻ thành viên (mở quà = điểm danh ngày, thay nút Điểm danh của thẻ), lịch quà 12 ngày 14/12–25/12, tuyết rơi khách tắt được, dây đèn dưới đầu trang; thẻ Bộ quà tặng đội nắp tuyết.',
           },
-          { value: 'tet', label: 'Tết', hint: 'Chưa có giao diện: Trang chủ vẽ như Mặc định.' },
+          {
+            value: 'tet',
+            label: 'Tết',
+            hint: 'Cây mai hái lộc ngay dưới thẻ thành viên (mở lì xì = điểm danh ngày, thay nút Điểm danh của thẻ), hàng đếm ngày tới Tết dẫn tới Bộ quà tặng, dây đèn lồng dưới đầu trang.',
+          },
         ],
       },
     ],

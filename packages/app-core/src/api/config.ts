@@ -103,6 +103,8 @@ export interface PublicConfig {
   emailLoginConfigured?: boolean;
   /** Đăng nhập web bằng Google (máy chủ có GOOGLE_CLIENT_ID + GOOGLE_CLIENT_SECRET). API cũ chưa trả → ẩn nút. */
   googleLoginConfigured?: boolean;
+  /** Khoá công khai Cloudflare Turnstile: web hiện ô kiểm tra chống spam trước khi gửi mã email. null/thiếu (API cũ) → không kiểm tra. */
+  turnstileSiteKey?: string | null;
   /**
    * Tin hành trình đơn qua Zalo đang chạy cho một phần khách (`mss.order_events_enabled`, MSS nhận sự kiện, tỉ lệ > 0). Chỉ khi true
    * client mới hỏi GET /config/order-zalo. Thiếu khi API cũ → tắt.

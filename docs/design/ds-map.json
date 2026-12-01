@@ -1249,6 +1249,22 @@
       ]
     },
     {
+      "name": "TetHomeHero",
+      "miniapp": "apps/miniapp/src/components/season/tet-home.tsx",
+      "web": "apps/web/src/components/home/season/tet-home.tsx",
+      "screens": [
+        "/"
+      ]
+    },
+    {
+      "name": "CartShipTo",
+      "miniapp": "apps/miniapp/src/components/cart/cart-ship-to.tsx",
+      "web": "apps/web/src/components/cart/cart-ship-to.tsx",
+      "screens": [
+        "/cart"
+      ]
+    },
+    {
       "name": "AdventGreenStrip",
       "miniapp": "apps/miniapp/src/components/season/christmas-home.tsx",
       "web": "apps/web/src/components/home/season/christmas-home.tsx",

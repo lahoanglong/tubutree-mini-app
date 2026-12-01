@@ -3,6 +3,8 @@ import { slotClock } from '../merch/flash-next-slot';
 import { fillCopy } from '../shop-copy';
 import { joinDetailParts, variationLabel } from '../variation-label';
 
+export { tabKeyTarget } from '../tab-keys';
+
 /** Số tab khung giờ tối đa: nhiều hơn thì dải tab phải cuộn ngang và khách không còn thấy khung kế. */
 const MAX_TABS = 5;
 /** Từ số món này trở lên mới hiện chip danh mục; ít hơn thì chip chỉ thêm một hàng để lọc ra vài món. */
@@ -64,16 +66,6 @@ export function slotAfterEnd(slots: readonly FlashSlot[], endedId: string, now: 
   const candidates = liveSlots(slots, now).filter((s) => s.id !== endedId);
   if (!ended) return initialSlotId(candidates, now);
   return candidates.find((s) => Date.parse(s.startAt) > Date.parse(ended.startAt))?.id ?? null;
-}
-
-/** Phím mũi tên và Home/End trên dải tab (APG tabs): trả chỉ số tab nhận tiêu điểm, null khi không phải phím của dải tab. */
-export function tabKeyTarget(key: string, index: number, count: number): number | null {
-  if (count <= 0) return null;
-  if (key === 'ArrowRight') return (index + 1) % count;
-  if (key === 'ArrowLeft') return (index - 1 + count) % count;
-  if (key === 'Home') return 0;
-  if (key === 'End') return count - 1;
-  return null;
 }
 
 interface CategoryNode {

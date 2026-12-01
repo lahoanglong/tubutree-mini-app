@@ -5,7 +5,7 @@ import type { Request, Response } from 'express';
 import type { LoginResponse } from '@tubutree/shared-types';
 import type { Env } from '../../../config/env.validation';
 import { Public } from '../../../common/decorators/public.decorator';
-import { AuthThrottle, throttleIpTracker, type AuthIdentity } from '../../../common/throttle/throttle.config';
+import { AuthThrottle, clientIp, throttleIpTracker, type AuthIdentity } from '../../../common/throttle/throttle.config';
 import { buildCorsPolicy, staticWebOrigins, type CorsPolicy } from '../../../common/cors';
 import { AuthService } from '../auth.service';
 import { cookieBase, deliverRefreshToken, readCookie, wantsCookieAuth } from '../refresh-cookie';
@@ -78,7 +78,7 @@ export class WebLoginController {
   @Post('email-otp/request')
   @HttpCode(HttpStatus.OK)
   requestEmailOtp(@Body() dto: EmailOtpRequestDto, @Req() req: Request): Promise<EmailOtpRequestResult> {
-    return this.otp.request(dto.email, throttleIpTracker(req));
+    return this.otp.request(dto.email, throttleIpTracker(req), new Date(), { token: dto.captchaToken, remoteIp: clientIp(req) });
   }
 
   /** POST /api/auth/email-otp/verify — mã đúng thì đăng nhập (tài khoản có sẵn theo email, hoặc tạo mới). */

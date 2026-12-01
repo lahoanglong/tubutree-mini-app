@@ -140,7 +140,8 @@ function decodeEntities(s: string): string {
 // eslint-disable-next-line no-control-regex
 const URL_STRIP = /[\u0000-\u0020\u007f-\u009f]/g;
 const SAFE_HREF = /^(?:https?:\/\/[^/\\]|mailto:|tel:|#)/i;
-const SAFE_SRC = /^https?:\/\/[^/\\]/i;
+// Ảnh http:// bị chặn trên trang https (mixed content) và làm og:image hỏng, nên ảnh chỉ nhận https.
+const SAFE_SRC = /^https:\/\/[^/\\]/i;
 
 /**
  * Link hoặc nguồn ảnh an toàn, hoặc null. Bỏ ký tự điều khiển và khoảng trắng trước khi xét scheme (trình duyệt bỏ chúng nên `java\nscript:` vẫn chạy).

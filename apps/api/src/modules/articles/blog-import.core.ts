@@ -159,11 +159,6 @@ export function importSkipReason(existing: { status: string; updatedById: string
   return null;
 }
 
-/** DB đích nằm trên máy này (localhost). DB khác (VPS, PROD) phải gõ lại đúng tên DB bằng --confirm-db mới được ghi. */
-export function isLocalDbHost(host: string): boolean {
-  return ['localhost', '127.0.0.1', '::1', '[::1]'].includes(host);
-}
-
 /** Id sản phẩm theo thứ tự slug, bỏ slug không có trong DB, tối đa 4. */
 export function pickProductIds(slugs: readonly string[], idBySlug: ReadonlyMap<string, string>): string[] {
   return slugs

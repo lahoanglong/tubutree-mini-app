@@ -93,7 +93,7 @@ Trên blog (mọi thay đổi đều khôi phục được, vì xoá chỉ vào 
   - [Quà Tết cho bố mẹ](https://blog.tubutree.com/2026/11/30/qua-tet-cho-bo-me/): sữa hạt và trà BH.Nong, bánh hộp thiếc, Sokfarm, Hector, bao lì xì. Bài không nêu công dụng sức khỏe, chỉ nêu điều ghi trên trang sản phẩm.
   - [Quà Tết cà phê](https://blog.tubutree.com/2026/11/30/qua-tet-ca-phe/): cà phê muối, trứng, sầu riêng.
 
-  Còn thiếu: ảnh tự chụp cho 5 bài, và xin Google quét 5 bài trong Search Console. Bài "ngâm rau củ ngày Tết" chưa viết, vì blog đã có 3 bài tự viết về ngâm rửa thực phẩm.
+  Đã gắn ảnh đại diện cho 5 bài, lấy từ ảnh sản phẩm của gian hàng. Ảnh nước lau bàn thờ đã cắt bỏ phần chữ quảng cáo trên ảnh gốc ("an toàn cho trẻ em và phụ nữ có thai", "khử khuẩn hiệu quả"). Ảnh gốc của Lau đa năng và 2 ảnh sau của sữa hạt BH.Nong cũng có chữ công dụng, nên không dùng. Đã xin Google quét 5 bài trong Search Console. Nên thay bằng ảnh tự chụp khi có. Bài "ngâm rau củ ngày Tết" chưa viết, vì blog đã có 3 bài tự viết về ngâm rửa thực phẩm.
 - Làm mới bài top "nước rửa chén an toàn cho da tay": thêm ảnh thật, cập nhật năm, thêm bảng so sánh có link mua.
 - Đã xong 30/11: cụm 29 bài "rửa chén cho máy" được gộp thành 3 bài viết mới:
   - [cách chọn](https://blog.tubutree.com/2021/06/22/nuoc-rua-chen-dung-cho-may-rua-chen/);

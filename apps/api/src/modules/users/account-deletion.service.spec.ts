@@ -152,7 +152,7 @@ describe('AccountDeletionService.anonymize — chat CSKH', () => {
     const del = (name: string) => jest.fn().mockImplementation(() => { order.push(name); return Promise.resolve({ count: 1 }); });
     const noop = jest.fn().mockResolvedValue({ count: 0 });
     const tx: any = {
-      user: { update: jest.fn() },
+      user: { update: jest.fn(), updateMany: noop },
       referralTouch: { updateMany: noop },
       address: { updateMany: noop },
       order: { updateMany: noop },
@@ -174,13 +174,15 @@ describe('AccountDeletionService.anonymize — chat CSKH', () => {
     expect(tx.supportConversation.delete).toHaveBeenCalledWith({ where: { id: 'c1' } });
     expect(order.indexOf('conversation')).toBe(3);
     expect(tx.supportRetiredCode.upsert).toHaveBeenCalledWith({ where: { code: 'K7Q2' }, create: { code: 'K7Q2' }, update: {} });
+    // W75-01: dòng bí danh giữ khoá đăng nhập Email của tài khoản đã gắn Zalo cũng nhả khoá, để hộp thư đăng ký lại được.
+    expect(tx.user.updateMany).toHaveBeenCalledWith({ where: { mergedIntoId: 'u1', zaloId: { startsWith: 'email_' } }, data: { zaloId: null } });
   });
 
   it('mã hội thoại bị xoá được giữ chỗ trong cùng giao dịch, trước khi xoá hội thoại', async () => {
     const order: string[] = [];
     const noop = jest.fn().mockResolvedValue({ count: 0 });
     const tx: any = {
-      user: { update: jest.fn() }, referralTouch: { updateMany: noop }, address: { updateMany: noop }, order: { updateMany: noop }, orderStaffNote: { deleteMany: noop },
+      user: { update: jest.fn(), updateMany: noop }, referralTouch: { updateMany: noop }, address: { updateMany: noop }, order: { updateMany: noop }, orderStaffNote: { deleteMany: noop },
       refreshToken: { updateMany: noop }, mssCartEvent: { findMany: jest.fn().mockResolvedValue([]), createMany: noop, deleteMany: noop }, dealerApplication: { updateMany: noop }, storefront: { updateMany: noop },
       $executeRaw: jest.fn().mockResolvedValue(0),
       supportConversation: { findUnique: jest.fn().mockResolvedValue({ id: 'c1', code: 'K7Q2' }), delete: jest.fn().mockImplementation(() => { order.push('conversation'); return Promise.resolve({}); }) },
@@ -194,7 +196,7 @@ describe('AccountDeletionService.anonymize — chat CSKH', () => {
   it('khách chưa từng chat: không có gì để xoá, không lỗi', async () => {
     const noop = jest.fn().mockResolvedValue({ count: 0 });
     const tx: any = {
-      user: { update: jest.fn() }, referralTouch: { updateMany: noop }, address: { updateMany: noop }, order: { updateMany: noop }, orderStaffNote: { deleteMany: noop },
+      user: { update: jest.fn(), updateMany: noop }, referralTouch: { updateMany: noop }, address: { updateMany: noop }, order: { updateMany: noop }, orderStaffNote: { deleteMany: noop },
       refreshToken: { updateMany: noop }, mssCartEvent: { findMany: jest.fn().mockResolvedValue([]), createMany: noop, deleteMany: noop }, dealerApplication: { updateMany: noop }, storefront: { updateMany: noop },
       $executeRaw: jest.fn().mockResolvedValue(0),
       supportConversation: { findUnique: jest.fn().mockResolvedValue(null), delete: jest.fn() },

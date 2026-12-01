@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { act, useState } from 'react';
+import { QueryClient } from '@tanstack/react-query';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { CatalogPage } from '@tubutree/app-core/api/catalog';
 import { click, render, type Rendered } from '@/test-utils/dom';
@@ -262,6 +263,22 @@ describe('FilterSheet (web)', () => {
     // Đủ thời gian để debounce 250ms (nếu có lỗi bật query lúc đóng) kịp chạy.
     await settle(400);
     expect(mocks.get).not.toHaveBeenCalled();
+  });
+
+  it('chưa mở lần nào → chưa dựng phần thân (không có truy vấn đếm); mở rồi đóng → phần thân ở lại (vẫn theo dõi truy vấn)', async () => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    mounted = render(<Host initialOpen={false} onApply={vi.fn()} />, client);
+    const toggle = () => click(mounted!.container.querySelector('[data-testid="toggle"]'));
+    const observers = () => client.getQueryCache().getAll().reduce((n, q) => n + q.getObserversCount(), 0);
+    await settle(50);
+    expect(client.getQueryCache().getAll()).toHaveLength(0);
+    toggle();
+    expect(document.querySelector('[role="dialog"]')).not.toBeNull();
+    await waitForLabel('Xem 7 sản phẩm');
+    expect(observers()).toBe(1);
+    toggle();
+    expect(document.querySelector('[role="dialog"]')).toBeNull();
+    expect(observers()).toBe(1);
   });
 
   it('danh sách thương hiệu dài nằm trong khung cuộn riêng (không đẩy nút áp dụng ra ngoài màn hình)', async () => {

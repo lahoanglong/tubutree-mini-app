@@ -6,9 +6,12 @@ import { useAuth } from '@/lib/auth-context';
 import { retryAfterSec, webLoginErrorMessage } from '@/lib/login-errors';
 import { ui } from '@/lib/guest-ui';
 import { Field } from '@/components/ui/field';
+import { TURNSTILE_FAILED, useTurnstile } from './use-turnstile';
 
 const OTP_LENGTH = 6;
 const DEFAULT_TTL_SEC = 600;
+// Máy chủ có thể mất tới ~30 giây (Cloudflare 5 s, Resend 8 s rồi SMTP dự phòng 15 s): chờ lâu hơn mức chung 20 s để khách không thấy "quá lâu" trong khi thư vẫn tới.
+const OTP_REQUEST_TIMEOUT_MS = 35_000;
 const EMAIL_SHAPE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const OTP_FAILURES = new Set(['EMAIL_OTP_WRONG', 'EMAIL_OTP_LOCKED', 'EMAIL_OTP_EXPIRED']);
 const OTP_FIELD = `${ui.field.replace('text-sm', 'text-lg')} text-center font-semibold tracking-[0.4em] tabular-nums`;
@@ -36,12 +39,20 @@ function useSecondsLeft(until: number): number {
   return until > now ? Math.ceil((until - now) / 1000) : 0;
 }
 
+/** "Gửi lại mã (45 giây)"; chờ dài (máy chủ tăng dần theo số thư đã gửi tới hộp thư) thì đếm theo phút. */
+function resendLabel(secondsLeft: number): string {
+  if (secondsLeft <= 0) return 'Gửi lại mã';
+  return secondsLeft > 90 ? `Gửi lại mã (${Math.ceil(secondsLeft / 60)} phút)` : `Gửi lại mã (${secondsLeft} giây)`;
+}
+
 /**
  * Đăng nhập bằng mã 6 số gửi qua email, hai bước: nhập email, rồi nhập mã (đủ 6 số là tự gửi). Nút "Gửi lại mã" chờ đúng
- * số giây máy chủ yêu cầu. Thành công thì phiên đăng nhập y như Zalo; trang cha lo chuyển hướng.
+ * số giây máy chủ yêu cầu. Thành công thì phiên đăng nhập y như Zalo; trang cha lo chuyển hướng. Máy chủ bật Turnstile
+ * (`captchaSiteKey`) thì mỗi lần gửi mã kèm một token Cloudflare; ô kiểm tra chỉ hiện khi Cloudflare cần khách bấm.
  */
-export function EmailLoginForm({ onStart, onLoggedIn }: { onStart: () => void; onLoggedIn: () => void }) {
+export function EmailLoginForm({ onStart, onLoggedIn, captchaSiteKey }: { onStart: () => void; onLoggedIn: () => void; captchaSiteKey?: string | null }) {
   const { loginWithEmailOtp } = useAuth();
+  const captcha = useTurnstile(captchaSiteKey);
   const [step, setStep] = useState<'email' | 'code'>('email');
   const [email, setEmail] = useState('');
   const [sentTo, setSentTo] = useState('');
@@ -75,8 +86,16 @@ export function EmailLoginForm({ onStart, onLoggedIn }: { onStart: () => void; o
 
   const sendCode = (target: string, resend: boolean) =>
     run(async () => {
+      let captchaToken: string | null;
       try {
-        const r = await apiFetch<OtpRequestReply>('/auth/email-otp/request', { method: 'POST', body: { email: target }, auth: false });
+        captchaToken = await captcha.getToken();
+      } catch (e) {
+        setError(e instanceof Error && e.message ? e.message : TURNSTILE_FAILED);
+        return false;
+      }
+      try {
+        const body = captchaToken ? { email: target, captchaToken } : { email: target };
+        const r = await apiFetch<OtpRequestReply>('/auth/email-otp/request', { method: 'POST', body, auth: false, timeoutMs: OTP_REQUEST_TIMEOUT_MS });
         setSentTo(r.email);
         setTtlMin(Math.max(1, Math.round(r.expiresInSec / 60)));
         setResendAt(Date.now() + r.resendAfterSec * 1000);
@@ -153,70 +172,79 @@ export function EmailLoginForm({ onStart, onLoggedIn }: { onStart: () => void; o
     </p>
   );
 
+  // Ô Turnstile nằm ngoài hai form để không bị dựng lại khi chuyển bước (nút "Gửi lại mã" cũng cần token).
+  const captchaBox = captcha.enabled ? <div ref={captcha.containerRef} data-testid="turnstile-box" className="mt-2 w-full empty:hidden" /> : null;
+
   if (step === 'email') {
     return (
-      <form onSubmit={onSubmitEmail} noValidate className="w-full text-left" data-testid="email-login">
-        <Field label="Email">
-          <input
-            type="email"
-            inputMode="email"
-            autoComplete="email"
-            autoCapitalize="none"
-            spellCheck={false}
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            placeholder="ban@gmail.com"
-            aria-invalid={error ? true : undefined}
-            className={error ? ui.fieldError : ui.field}
-          />
-        </Field>
-        <button type="submit" disabled={busy} className={`${ui.btnPrimary} mt-3 w-full`}>
-          {busy ? 'Đang gửi mã…' : 'Nhận mã qua Email'}
-        </button>
-        {errorLine}
-      </form>
+      <>
+        <form onSubmit={onSubmitEmail} noValidate className="w-full text-left" data-testid="email-login">
+          <Field label="Email">
+            <input
+              type="email"
+              inputMode="email"
+              autoComplete="email"
+              autoCapitalize="none"
+              spellCheck={false}
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              placeholder="ban@gmail.com"
+              aria-invalid={error ? true : undefined}
+              className={error ? ui.fieldError : ui.field}
+            />
+          </Field>
+          <button type="submit" disabled={busy} className={`${ui.btnPrimary} mt-3 w-full`}>
+            {busy ? 'Đang gửi mã…' : 'Nhận mã qua Email'}
+          </button>
+          {errorLine}
+        </form>
+        {captchaBox}
+      </>
     );
   }
 
   return (
-    <form onSubmit={onSubmitCode} noValidate className="w-full text-left" data-testid="email-login">
-      <p className="text-sm text-stone-700">
-        Mã {OTP_LENGTH} số đã gửi tới <span className="break-all font-semibold text-stone-900">{sentTo}</span>
-      </p>
-      <div className="mt-3">
-        <Field label="Mã đăng nhập">
-          <input
-            ref={codeRef}
-            type="text"
-            inputMode="numeric"
-            autoComplete="one-time-code"
-            pattern="[0-9]*"
-            maxLength={OTP_LENGTH}
-            value={code}
-            onChange={(e) => onCodeChange(e.target.value)}
-            aria-invalid={error ? true : undefined}
-            className={error ? OTP_FIELD_ERROR : OTP_FIELD}
-          />
-        </Field>
-      </div>
-      <button type="submit" disabled={busy} className={`${ui.btnPrimary} mt-3 w-full`}>
-        {busy ? 'Đang đăng nhập…' : 'Đăng nhập'}
-      </button>
-      {errorLine}
-      {notice && !error && (
-        <p role="status" className="mt-2 text-sm text-stone-700">
-          {notice}
+    <>
+      <form onSubmit={onSubmitCode} noValidate className="w-full text-left" data-testid="email-login">
+        <p className="text-sm text-stone-700">
+          Mã {OTP_LENGTH} số đã gửi tới <span className="break-all font-semibold text-stone-900">{sentTo}</span>
         </p>
-      )}
-      <div className="mt-1 flex items-center justify-between gap-2">
-        <button type="button" onClick={changeEmail} disabled={busy} className={`${ui.btnText} text-forest-700`}>
-          Đổi email
+        <div className="mt-3">
+          <Field label="Mã đăng nhập">
+            <input
+              ref={codeRef}
+              type="text"
+              inputMode="numeric"
+              autoComplete="one-time-code"
+              pattern="[0-9]*"
+              maxLength={OTP_LENGTH}
+              value={code}
+              onChange={(e) => onCodeChange(e.target.value)}
+              aria-invalid={error ? true : undefined}
+              className={error ? OTP_FIELD_ERROR : OTP_FIELD}
+            />
+          </Field>
+        </div>
+        <button type="submit" disabled={busy} className={`${ui.btnPrimary} mt-3 w-full`}>
+          {busy ? 'Đang đăng nhập…' : 'Đăng nhập'}
         </button>
-        <button type="button" onClick={() => void sendCode(sentTo, true)} disabled={busy || secondsLeft > 0} className={`${ui.btnText} text-forest-700 tabular-nums`}>
-          {secondsLeft > 0 ? `Gửi lại mã (${secondsLeft} giây)` : 'Gửi lại mã'}
-        </button>
-      </div>
-      <p className="text-xs text-stone-600">Mã có hạn {ttlMin} phút. Không thấy thư? Xem cả mục Thư rác.</p>
-    </form>
+        {errorLine}
+        {notice && !error && (
+          <p role="status" className="mt-2 text-sm text-stone-700">
+            {notice}
+          </p>
+        )}
+        <div className="mt-1 flex items-center justify-between gap-2">
+          <button type="button" onClick={changeEmail} disabled={busy} className={`${ui.btnText} text-forest-700`}>
+            Đổi email
+          </button>
+          <button type="button" onClick={() => void sendCode(sentTo, true)} disabled={busy || secondsLeft > 0} className={`${ui.btnText} text-forest-700 tabular-nums`}>
+            {resendLabel(secondsLeft)}
+          </button>
+        </div>
+        <p className="text-xs text-stone-600">Mã có hạn {ttlMin} phút. Không thấy thư? Xem cả mục Thư rác.</p>
+      </form>
+      {captchaBox}
+    </>
   );
 }

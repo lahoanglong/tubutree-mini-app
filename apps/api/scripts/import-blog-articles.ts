@@ -9,25 +9,25 @@
  * link giữa 5 bài thành `/cam-nang/<slug>`, link sản phẩm thành `/san-pham/<slug>`; đoạn "Mua chính hãng" cuối bài thành khối sản phẩm gắn kèm.
  * Bài còn câu bị bộ chặn tuyên bố bắt, hoặc còn chữ cảnh báo chưa ai xác nhận, thì lưu NHÁP để admin sửa hoặc tích xác nhận.
  *
- * Chạy với DATABASE_URL nào thì ghi vào DB đó: in DB đích trước khi chạy. DB không nằm trên máy này (VPS, PROD) thì phải thêm
- * `--confirm-db=<host:port/db>` đúng như dòng "DB đích" in ra, nếu không script dừng.
+ * Chạy với DATABASE_URL nào thì ghi vào DB đó: in DB đích trước khi chạy. Khi --apply luôn phải thêm `--confirm-db=<host:port/db>` đúng như
+ * dòng "DB đích" in ra, nếu không script dừng (trên VPS Postgres PROD cũng ở localhost, nên không miễn cho DB trên máy).
  *
  * Chạy lại: cập nhật bài cùng slug, NHƯNG bỏ qua bài admin đã sửa trên Web Admin và bài đang đăng mà bản blog sẽ thành nháp
  * (thêm `--overwrite` để ghi đè cả những bài đó).
  */
 import { PrismaClient } from '@prisma/client';
 import { claimProblemsMessage } from '../src/modules/articles/articles.service';
-import { TET_2027_POSTS, importSkipReason, importStatus, isLocalDbHost, metaDescriptionOf, pickProductIds, toArticle, type WpPost } from '../src/modules/articles/blog-import.core';
+import { TET_2027_POSTS, importSkipReason, importStatus, metaDescriptionOf, pickProductIds, toArticle, type WpPost } from '../src/modules/articles/blog-import.core';
 
 const BLOG = 'https://blog.tubutree.com';
 const prisma = new PrismaClient();
 
-function target(): { label: string; local: boolean } {
+function target(): { label: string } {
   try {
     const u = new URL(process.env.DATABASE_URL ?? '');
-    return { label: `${u.hostname}:${u.port || '5432'}${u.pathname}`, local: isLocalDbHost(u.hostname) };
+    return { label: `${u.hostname}:${u.port || '5432'}${u.pathname}` };
   } catch {
-    return { label: '(không đọc được DATABASE_URL)', local: false };
+    return { label: '(không đọc được DATABASE_URL)' };
   }
 }
 
@@ -44,8 +44,8 @@ async function main() {
   console.log(`\n=== CHUYỂN BÀI BLOG SANG CẨM NANG ${apply ? '(APPLY — sẽ ghi DB)' : '(DRY-RUN — chỉ xem)'} ===`);
   console.log(`DB đích: ${db.label}\n`);
   const confirmed = process.argv.find((a) => a.startsWith('--confirm-db='))?.slice('--confirm-db='.length);
-  if (apply && !db.local && confirmed !== db.label) {
-    console.error(`DB đích không nằm trên máy này. Kiểm lại đúng DB rồi chạy lại với --confirm-db=${db.label}`);
+  if (apply && confirmed !== db.label) {
+    console.error(`Kiểm lại đúng DB đích rồi chạy lại với --confirm-db=${db.label}`);
     process.exitCode = 2;
     return;
   }

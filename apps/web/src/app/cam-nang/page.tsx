@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { cache } from 'react';
 import { fillCopy } from '@tubutree/app-core/shop-copy';
 import { EmptyStateLink } from '@/components/articles/empty-state-link';
 import { TopicTiles } from '@/components/articles/topic-tiles';
@@ -15,19 +16,25 @@ import { loadOrEmpty } from './server-fetch';
 // Bài mới đăng hay vừa gỡ hiện ra sau tối đa 5 phút (cùng hạn cache công khai của API).
 export const revalidate = 300;
 
-export const metadata: Metadata = staticPageMetadata(GUIDE_SEO);
+/** Chưa có bài nào thì không cho Google lập chỉ mục trang rỗng (link "Cẩm nang" ở chân trang có từ trước khi nhập bài). */
+export async function generateMetadata(): Promise<Metadata> {
+  const first = await firstPage();
+  const base = staticPageMetadata(GUIDE_SEO);
+  return first.data.length > 0 ? base : { ...base, robots: { index: false, follow: true } };
+}
 
 const EMPTY: ArticlePage = { data: [], meta: { page: 1, limit: 12, total: 0 } };
 
 /** `GET /articles/topics` trả mảng; thân lạ (API đổi dạng) thì coi như chưa có chủ đề thay vì làm hỏng cả trang. */
 const topicList = (json: ArticleTopicSummary[]): ArticleTopicSummary[] => (Array.isArray(json) ? json : []);
 
+/** Trang 1 của danh sách, dùng chung cho `generateMetadata` và trang (một lần gọi API mỗi lượt dựng). */
+const firstPage = cache(
+  (): Promise<ArticlePage> => loadOrEmpty(() => fetchArticlePage(createServerHttp({ revalidate }), { page: 1, limit: GUIDE_PAGE_SIZE }), EMPTY),
+);
+
 export default async function GuideListPage() {
-  const http = createServerHttp({ revalidate });
-  const [first, topics] = await Promise.all([
-    loadOrEmpty(() => fetchArticlePage(http, { page: 1, limit: GUIDE_PAGE_SIZE }), EMPTY),
-    loadOrEmpty(() => fetchArticleTopics(http), []),
-  ]);
+  const [first, topics] = await Promise.all([firstPage(), loadOrEmpty(() => fetchArticleTopics(createServerHttp({ revalidate })), [])]);
   return (
     <main className={`${PAGE_WIDE} pb-10 md:pt-6`}>
       <PageHeader title={fillCopy('guide.title')} subtitle={fillCopy('guide.intro')} backHref="/" backLabel={fillCopy('campaign.backHome')} />
