@@ -357,7 +357,7 @@ function Count({ label, n }: { label: string; n: number }) {
 type Balances = NonNullable<AccountMergePreview['balances']>;
 
 const BALANCE_ROWS: { label: string; of: (b: AccountMergeBalances) => number; money?: boolean }[] = [
-  { label: 'Điểm Xanh', of: (b) => b.pointsBalance },
+  { label: 'Điểm Xanh lô thường', of: (b) => b.pointsBalance },
   { label: 'Điểm quy từ xu cũ', of: (b) => b.pointsConvertedBalance },
   { label: 'Điểm đơn sàn', of: (b) => b.pointsMarketplaceBalance },
   { label: 'Ví', of: (b) => b.walletBalance, money: true },
