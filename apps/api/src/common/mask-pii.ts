@@ -26,10 +26,10 @@ export function maskPhoneKeepLast3(phone: string | null | undefined): string {
 }
 
 /**
- * Dãy từ 8 chữ số trở lên, giữa hai chữ số liền nhau có tối đa 2 ký tự cách (khoảng trắng . , - _ /): SĐT hay số tài khoản
- * viết tách (`0912-345-678`, `0912,345,678`, `1903 1234 5678`). Kiểm trên chuỗi đã chuẩn hoá NFKC.
+ * Dãy từ 8 chữ số trở lên, giữa hai chữ số liền nhau có tối đa 2 ký tự cách (khoảng trắng . , - _ / |): SĐT hay số tài khoản
+ * viết tách (`0912-345-678`, `0912,345,678`, `0912|345|678`, `1903 1234 5678`). Kiểm trên chuỗi đã chuẩn hoá NFKC.
  */
-export const PHONE_LIKE_RUN = /\p{Nd}(?:[\s.,\-_/]{0,2}\p{Nd}){7,}/u;
+export const PHONE_LIKE_RUN = /\p{Nd}(?:[\s.,\-_/|]{0,2}\p{Nd}){7,}/u;
 
 const PHONE_LIKE_RUN_ALL = new RegExp(PHONE_LIKE_RUN.source, 'gu');
 
@@ -46,10 +46,24 @@ export function maskPhoneLikeRuns(text: string): string {
 }
 
 /**
- * SĐT Việt Nam viết trong chữ tự do: đầu 0 / 84 / +84 / 0084 rồi 8–10 chữ số, giữa các chữ số cho tối đa 3 ký tự cách . , - _ / ( ) và U+00AD (gạch mềm, NFKC không bỏ). Không che khi liền sau chữ hoặc chữ số (mã vận đơn `SPXVN0123456789`); `GHN 0912…` có dấu cách nên vẫn che. Không che số không đầu 0 (`901 234 567`): trùng số tiền. Mã số thuế 10 số đầu 0 bị che nhầm là chấp nhận được. Hẹp hơn
- * `maskPhoneLikeRuns` có chủ ý: màn kế toán phải còn đọc được mã giao dịch ngân hàng (FT26270…), số tiền và mã đơn để đối soát.
+ * Nhãn SĐT khách hay viết dính liền số (`sdt0912…`, `Zalo0912…`, `gọi0912…`). Nhãn phải đứng đầu từ: đuôi mã vận đơn hay mã hàng trùng nhãn
+ * (`VNLH0912…`) không được tính.
  */
-const VN_PHONE_IN_TEXT = /(?<![\p{L}\p{Nd}])(?:\+?84|0084|0)(?:[\s.,\-_/()­]{0,3}\p{Nd}){8,10}(?!\p{Nd})/gu;
+const PHONE_LABEL = String.raw`(?:s[dđ]t|[dđ]th?|tel|phone|mobile|hotline|zalo|lh|gọi|goi|call)`;
+
+/** Ký tự cách giữa các nhóm số: . , - _ / ( ) | \ · • và U+00AD (gạch mềm, NFKC không bỏ). */
+const VN_PHONE_SEP = String.raw`[\s.,\-_/()|\\\u00B7\u2022\u00AD]`;
+
+/**
+ * SĐT Việt Nam viết trong chữ tự do: đầu 0 / 84 / +84 / 0084 rồi 8–10 chữ số, giữa các chữ số cho tối đa 3 ký tự cách (VN_PHONE_SEP). Không che khi
+ * liền sau chữ hoặc chữ số (mã vận đơn `SPXVN0123456789`, `GHN0912…`), trừ khi phần chữ đó là nhãn SĐT (PHONE_LABEL); `GHN 0912…` có dấu cách nên vẫn
+ * che. Không che số không đầu 0 (`901 234 567`): trùng số tiền. Mã số thuế 10 số đầu 0 bị che nhầm là chấp nhận được. Hẹp hơn `maskPhoneLikeRuns`
+ * có chủ ý: màn kế toán phải còn đọc được mã giao dịch ngân hàng (FT26270…), số tiền và mã đơn để đối soát.
+ */
+const VN_PHONE_IN_TEXT = new RegExp(
+  String.raw`(?:(?<![\p{L}\p{Nd}])|(?<=(?<![\p{L}\p{Nd}])${PHONE_LABEL}))(?:\+?84|0084|0)(?:${VN_PHONE_SEP}{0,3}\p{Nd}){8,10}(?!\p{Nd})`,
+  'giu',
+);
 
 /** Che SĐT VN trong chữ tự do, giữ 3 chữ số cuối và ký tự cách. */
 export function maskVnPhonesInText(text: string): string {
