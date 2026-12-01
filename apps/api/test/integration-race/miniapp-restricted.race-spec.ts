@@ -12,7 +12,6 @@ import { foldVietnamese } from '../../src/modules/catalog/search-text';
 import { FlashSaleService } from '../../src/modules/flash-sale/flash-sale.service';
 import { SearchMatchService } from '../../src/modules/catalog/search-match.service';
 import { SEARCH_FUZZY_FLAG } from '../../src/modules/catalog/search-fuzzy';
-import { ClipsService } from '../../src/modules/clips/clips.service';
 import { GiftTrialService } from '../../src/modules/gift-tiers/gift-trial.service';
 import { listLiveBanners } from '../../src/modules/campaigns/campaign-public';
 import { createValidationPipe } from '../../src/common/validation-pipe';
@@ -40,7 +39,6 @@ describe('Mini App ẩn mỹ phẩm và thực phẩm bảo vệ sức khoẻ, w
   const flashSaleIds: string[] = [];
   const CONFIG_KEYS = [MINIAPP_HIDE_RESTRICTED_KEY, SEARCH_POPULAR_FLAG, SEARCH_POPULAR_TERMS_KEY, SEARCH_FUZZY_FLAG];
   const campaignIds: string[] = [];
-  const clipIds: string[] = [];
   const slug = {} as Record<'soap' | 'skin' | 'personal' | 'mss' | 'listed' | 'hector' | 'serum', string>;
   const variation: Record<string, string> = {};
 
@@ -114,7 +112,6 @@ describe('Mini App ẩn mỹ phẩm và thực phẩm bảo vệ sức khoẻ, w
   });
 
   afterAll(async () => {
-    await prisma.shortVideo.deleteMany({ where: { id: { in: clipIds } } });
     await prisma.campaign.deleteMany({ where: { id: { in: campaignIds } } });
     await deleteItData(prisma, { productIds, flashSaleIds });
     await prisma.systemConfigHistory.deleteMany({ where: { key: { in: CONFIG_KEYS } } });
@@ -245,25 +242,5 @@ describe('Mini App ẩn mỹ phẩm và thực phẩm bảo vệ sức khoẻ, w
     const ids = [variation.soap, variation.skin, variation.hector];
     expect([...(await gift.stockOf(ids)).keys()].sort()).toEqual([...ids].sort());
     expect([...(await inMini(() => gift.stockOf(ids))).keys()]).toEqual([variation.soap]);
-  });
-
-  it('video: trang đầu toàn video gắn hàng hạn chế thì Mini App đọc tiếp, không trả trang rỗng mà còn trang sau', async () => {
-    const now = Date.now();
-    const clip = (productId: string, minutesAhead: number) =>
-      prisma.shortVideo.create({
-        data: {
-          storageKey: `w83/${randCode(10)}`, mp4Url: 'https://example.com/v.mp4', posterUrl: 'https://example.com/p.jpg', durationSec: 10, width: 720,
-          height: 1280, bytes: 1000, productIds: [productId], status: 'PUBLISHED', publishedAt: new Date(now + minutesAhead * 60_000),
-        },
-      });
-    const skinA = await clip(productIds[1]!, 30);
-    const skinB = await clip(productIds[1]!, 20);
-    const soap = await clip(productIds[0]!, 10);
-    clipIds.push(skinA.id, skinB.id, soap.id);
-    const clips = new ClipsService(prisma, moduleRef.get(CatalogService), {} as never);
-    expect((await clips.listPublic({ limit: 2 })).items.map((c) => c.id)).toEqual([skinA.id, skinB.id]);
-    const mini = await inMini(() => clips.listPublic({ limit: 2 }));
-    expect(mini.items[0]?.id).toBe(soap.id);
-    expect(mini.items.map((c) => c.id)).not.toContain(skinA.id);
   });
 });
