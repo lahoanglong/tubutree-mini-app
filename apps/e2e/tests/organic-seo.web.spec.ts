@@ -180,8 +180,9 @@ test.describe('SEO organic (sitemap, robots, JSON-LD, FAQ)', () => {
   test('Trang chủ: khối Thương hiệu ở chân trang chỉ trỏ tới trang thương hiệu công khai (≤ 12, nhiều món trước), mỗi link trả 200', async ({ request, baseURL }) => {
     const html = await (await request.get(`${baseURL}/`)).text();
     const nav = html.match(/<nav aria-label="Thương hiệu"[^>]*>[\s\S]*?<\/nav>/)?.[0];
-    // Chân trang giữ danh sách 1 giờ (bộ nhớ đệm dữ liệu của Next), nên thương hiệu seed sau lần dựng đầu có thể chưa hiện: chỉ kiểm khi khối đã có.
-    test.skip(!nav, 'HTML chưa có khối Thương hiệu (DB e2e chưa có thương hiệu công khai lúc chân trang dựng)');
+    // Chân trang giữ danh sách 1 giờ: chỉ khi thương hiệu mẫu được seed TRƯỚC `next build` (web-gate.sh, job CI) thì thiếu khối mới là lỗi.
+    if (process.env.E2E_BRANDS_SEEDED_BEFORE_BUILD === '1') expect(nav, 'chân trang có khối Thương hiệu').toBeTruthy();
+    else test.skip(!nav, 'thương hiệu mẫu không được seed trước next build');
     const brands = await apiJson<{ brand: string; count: number; slug?: string | null }[]>(request, '/brands');
     const countBySlug = new Map(brands.filter((b) => b.slug && b.count > 0).map((b) => [b.slug!, b.count]));
     const slugs = [...nav!.matchAll(/<a [^>]*href="\/brand\/([^"]+)"/g)].map((m) => decodeURIComponent(m[1]!));

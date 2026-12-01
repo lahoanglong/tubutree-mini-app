@@ -18,7 +18,7 @@ vi.mock('@/lib/auth-context', () => ({ useAuth: () => mocks.auth }));
 vi.mock('@tanstack/react-query', async (orig) => ({ ...(await orig<object>()), useQuery: () => ({ data: mocks.cart }) }));
 vi.mock('@/lib/shop-client', () => ({ getCart: vi.fn() }));
 vi.mock('@/lib/cart-key', () => ({ useCartKey: () => ['cart'] }));
-vi.mock('@/lib/api', () => ({ getPublicSupport: async () => ({ hotline: '0984606774', email: 'a@b.vn', community: null }) }));
+vi.mock('@/lib/api', () => ({ getPublicSupport: async () => ({ hotline: '0984606774', email: 'a@b.vn', community: null }), getFooterBrands: async () => [] }));
 vi.mock('@/lib/route-map', async (orig) => ({ ...(await orig<object>()), isWebRouteReady: () => true }));
 
 import SiteHeader from './site-header';

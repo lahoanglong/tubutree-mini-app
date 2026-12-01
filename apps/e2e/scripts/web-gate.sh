@@ -103,6 +103,7 @@ export E2E_LOG_DIR="${E2E_LOG_DIR:-$E2E_DIR/server-logs}"
   # hiện và các spec đo DOM, CLS, cỡ HTML chạy trên chân trang khác PROD.
   npx tsx -e "require('../e2e/tests/support/a11y-db').seedShopScreens().then((ok) => { if (!ok) { console.error('seedShopScreens không ghi được DB tạm'); process.exit(1); } })"
 )
+export E2E_BRANDS_SEEDED_BEFORE_BUILD=1
 
 # API lên và trả dữ liệu TRƯỚC khi Playwright chạy `next build`: trang ISR lấy dữ liệu lúc build (/doi-rac đọc /config/public, /waste/warehouses,
 # /waste/catalogue), gặp lỗi mạng hay 429/5xx thì dựng bản rỗng và giữ tới hết revalidate 5 phút, test chạy trong khoảng đó thấy FAQ rỗng.
