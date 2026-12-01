@@ -114,6 +114,13 @@ describe('ctv-leaderboard: luật thuần', () => {
     });
   });
 
+  it('luật đơn khách chưa thu tiền đúng nguyên văn mà ctv-leaderboard.sql.ts đã chép thành SQL (đổi luật thì sửa cả câu SQL)', () => {
+    expect(GUEST_ORDER_AWAITING_PAYMENT_WHERE).toEqual({
+      guestPhone: { not: null },
+      NOT: { OR: [{ paymentStatus: 'PAID' }, { paymentMethod: 'COD', paymentStatus: 'UNPAID' }] },
+    });
+  });
+
   it('đếm theo lần mua: đơn tách theo nơi giao đếm một, lần mua dưới mức tối thiểu không đếm, lúc đạt là lần mua muộn nhất', () => {
     const row = (affiliateUserId: string, orderId: string, total: number, lockedAt: string, checkoutGroup: string | null = null): DeliveredCommissionRow => ({
       affiliateUserId,

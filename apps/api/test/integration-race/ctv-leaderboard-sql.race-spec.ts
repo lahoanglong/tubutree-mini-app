@@ -120,7 +120,7 @@ describe('CTV leaderboard SQL = countPurchases (real Postgres)', () => {
     const ids: Record<string, string> = {};
 
     beforeAll(async () => {
-      for (const k of ['split', 'splitLow', 'edge', 'nullGroup', 'collide', 'sharedA', 'sharedB', 'status', 'notDelivered', 'guest', 'bound', 'zero', 'tieA', 'tieB', 'lateLow', 'prevOnly', 'splitPartRet'])
+      for (const k of ['split', 'splitLow', 'edge', 'nullGroup', 'collide', 'sharedA', 'sharedB', 'status', 'notDelivered', 'guest', 'bound', 'zero', 'tieA', 'tieB', 'lateLow', 'prevOnly', 'splitPartRet', 'splitMonth'])
         ids[k] = await mkCtv();
 
       // Một lần mua tách 3 đơn (cùng checkoutGroup) 40k + 40k + 40k = 120k: đếm 1, lúc giao là phần cuối.
@@ -133,6 +133,10 @@ describe('CTV leaderboard SQL = countPurchases (real Postgres)', () => {
       // Tách 2 đơn mà một đơn đã bị trả (RETURNED): phần còn lại 60k dưới mức, lần mua rớt.
       await seed({ affiliate: ids.splitPartRet!, total: 60_000, lockedAt: d(3), order: { checkoutGroup: `${TAG}-g3` } });
       await seed({ affiliate: ids.splitPartRet!, total: 60_000, lockedAt: d(4), order: { checkoutGroup: `${TAG}-g3`, status: 'RETURNED' } });
+
+      // Cùng checkoutGroup mà một phần giao cuối tháng 4, một phần đầu tháng 5 (60k + 60k): lọc tháng trước khi gộp, không tháng nào đủ mức.
+      await seed({ affiliate: ids.splitMonth!, total: 60_000, lockedAt: at('2033-04-28T03:00:00Z'), order: { checkoutGroup: `${TAG}-gm` } });
+      await seed({ affiliate: ids.splitMonth!, total: 60_000, lockedAt: d(2), order: { checkoutGroup: `${TAG}-gm` } });
 
       // Đúng mức tối thiểu đếm; thiếu 1 đồng không đếm.
       await seed({ affiliate: ids.edge!, total: CTV_LEADERBOARD_MIN_ORDER, lockedAt: d(6) });
@@ -215,6 +219,7 @@ describe('CTV leaderboard SQL = countPurchases (real Postgres)', () => {
       expect(only('split')).toEqual({ userId: ids.split, deliveredOrders: 1, lastDeliveredAt: d(5) });
       expect(only('splitLow')).toBeUndefined();
       expect(only('splitPartRet')).toBeUndefined();
+      expect(only('splitMonth')).toBeUndefined();
       expect(only('edge')).toEqual({ userId: ids.edge, deliveredOrders: 1, lastDeliveredAt: d(6) });
       expect(only('nullGroup')).toEqual({ userId: ids.nullGroup, deliveredOrders: 2, lastDeliveredAt: d(9) });
       expect(only('collide')).toEqual({ userId: ids.collide, deliveredOrders: 1, lastDeliveredAt: d(8) });
@@ -238,6 +243,7 @@ describe('CTV leaderboard SQL = countPurchases (real Postgres)', () => {
       const got = await queryCandidates(prisma, prev);
       const bound = got.find((r) => r.userId === ids.bound);
       expect(bound).toEqual({ userId: ids.bound, deliveredOrders: 2, lastDeliveredAt: new Date(cur.start.getTime() - 1) });
+      expect(got.find((r) => r.userId === ids.splitMonth)).toBeUndefined();
       expect(got.find((r) => r.userId === ids.prevOnly)).toEqual({ userId: ids.prevOnly, deliveredOrders: 1, lastDeliveredAt: at('2033-04-12T03:00:00Z') });
     });
 

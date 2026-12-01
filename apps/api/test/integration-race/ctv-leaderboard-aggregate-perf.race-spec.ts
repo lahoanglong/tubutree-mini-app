@@ -11,6 +11,7 @@ import { createUser, deleteItData } from './helpers';
  * trên Postgres thật. Hai kịch bản: A) bảng chỉ có tháng này (planner quét tuần tự cả bảng); B) thêm lịch sử của các tháng trước để tháng này
  * chỉ còn vài phần trăm bảng, như PROD (planner dùng chỉ mục [status, lockedAt]). In bảng số và kế hoạch EXPLAIN ra stdout; kiểm hai bên ra
  * đúng cùng kết quả. Không đặt ngưỡng thời gian (máy chung, số đo dao động); chỉ đẳng thức kết quả là điều kiện đạt.
+ * Nạp 300.000 dòng nên chỉ chạy khi đặt RUN_PERF=1 (không chạy trong CI race của mọi PR); đẳng thức đã có ctv-leaderboard-sql.race-spec.ts.
  */
 const N_CTV = 2000;
 const N_COMMISSIONS = 30_000;
@@ -33,7 +34,7 @@ const median = (xs: number[]) => [...xs].sort((a, b) => a - b)[Math.floor(xs.len
 const byUser = (rows: readonly RankCandidate[]) => [...rows].sort((a, b) => (a.userId < b.userId ? -1 : 1));
 const out = (s: string) => process.stdout.write(`${s}\n`);
 
-describe('CTV leaderboard: gộp SQL so với đọc hết rồi gộp trong Node (real Postgres)', () => {
+(process.env.RUN_PERF ? describe : describe.skip)('CTV leaderboard: gộp SQL so với đọc hết rồi gộp trong Node (real Postgres)', () => {
   let prisma: PrismaService;
   let probe: PrismaClient<Prisma.PrismaClientOptions, 'query'>;
   let statements = 0;

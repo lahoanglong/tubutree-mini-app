@@ -34,7 +34,7 @@ export function candidatesSql(month: VnMonth, minOrder: number = CTV_LEADERBOARD
           AND NOT (o."paymentStatus" = 'PAID' OR (o."paymentMethod" = 'COD' AND o."paymentStatus" = 'UNPAID'))
         )
       GROUP BY c."affiliateUserId", COALESCE(o."checkoutGroup", c."orderId")
-      HAVING SUM(c."commissionableTotal") >= ${minOrder}::bigint
+      HAVING SUM(c."commissionableTotal") >= ${minOrder}::numeric
     )
     SELECT "userId", COUNT(*) AS "deliveredOrders", MAX("at") AS "lastDeliveredAt"
     FROM purchases

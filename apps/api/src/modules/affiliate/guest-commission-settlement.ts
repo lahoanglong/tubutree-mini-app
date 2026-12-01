@@ -13,6 +13,7 @@ import type { SystemConfigService } from '../system-config/system-config.service
  *    cron kế tiếp chốt.
  * Đơn đăng nhập (`guestPhone` null) giữ luật cũ. Chặn tự giới thiệu theo SĐT của đơn khách vẫn ở checkout (`guestReferrer`).
  */
+// ctv-leaderboard.sql.ts chép tay luật này thành SQL; ctv-leaderboard.spec.ts ghim nguyên văn để đổi ở đây là test đỏ.
 const GUEST_ORDER_PAID: Prisma.OrderWhereInput[] = [{ paymentStatus: 'PAID' }, { paymentMethod: 'COD', paymentStatus: 'UNPAID' }];
 
 /** Điều kiện đơn của dòng hoa hồng được chốt APPROVED (`approveDueCommissions`). */
