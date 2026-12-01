@@ -22,7 +22,7 @@ const ALLOWED: Record<string, string> = {
   'modules/loyalty/points-ledger.ts': 'helper ghi sổ + số dư theo lô',
   'modules/loyalty/points-reconcile.ts': 'đối soát số dư từng lô (chỉ đọc)',
   'modules/loyalty/points-lot-columns.ts': 'bảng lô → cột số dư',
-  'modules/auth/auth.service.ts': 'gộp phiên khách vào tài khoản Zalo',
+  'modules/auth/account-merge-core.ts': 'gộp phiên khách vào tài khoản Zalo, admin gộp tài khoản Email vào tài khoản Zalo',
   'modules/users/account-deletion.service.ts': 'xoá tài khoản',
 };
 
@@ -91,7 +91,7 @@ describe('chỉ các tệp đã duyệt mới ghi lô MARKETPLACE (W42)', () => 
       'modules/orders/order-reversal.service.ts',
       'modules/loyalty/points-ledger.ts',
       'modules/loyalty/loyalty-expiry.service.ts',
-      'modules/auth/auth.service.ts',
+      'modules/auth/account-merge-core.ts',
     ]) {
       expect(writers).toContain(f);
     }
