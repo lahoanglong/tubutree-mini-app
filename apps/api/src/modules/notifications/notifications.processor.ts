@@ -93,9 +93,9 @@ export class NotificationsProcessor extends WorkerHost {
 
 /** Tin trong app không dời theo giờ yên tĩnh ZNS. Chỉ bù tin trong app: tin đã lưu thì notify() dừng ở khoá, ZNS lỗi trước đó không gửi nốt. */
 async function retryInApp(notifications: NotificationsService, logger: Logger, job: Job<InAppRetryJobData>): Promise<void> {
-  const { userId, templateCode, data, dedupeKey, context } = job.data;
+  const { userId, templateCode, data, dedupeKey, context, inAppOnly } = job.data;
   try {
-    await notifications.notify(userId, templateCode, data, { dedupeKey });
+    await notifications.notify(userId, templateCode, data, { dedupeKey, ...(inAppOnly === true ? { inAppOnly: true } : {}) });
   } catch (err) {
     const attempts = job.opts.attempts ?? 1;
     if (job.attemptsMade + 1 >= attempts) {

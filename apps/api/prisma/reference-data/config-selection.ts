@@ -134,6 +134,7 @@ const STOREFRONT_CONFIG = 'src/modules/storefront/storefront-config.ts';
 const AFFILIATE_AUTO_TRANSFER = 'src/modules/affiliate/affiliate-auto-transfer-config.ts';
 const PANCAKE_CATEGORY_MAP = 'src/modules/integrations/pancake/pancake-sync.service.ts';
 const PANCAKE_PROCESSOR = 'src/modules/integrations/pancake/pancake.processor.ts';
+const PANCAKE_STAFF_NOTE = 'src/modules/integrations/pancake/pancake-staff-note.ts';
 const EXTERNAL_ORDER_CONFIG = 'src/modules/external-points/external-order.config.ts';
 const EXTERNAL_CLAIM_CONFIG = 'src/modules/external-points/external-claim.config.ts';
 const EARN_RATES = 'src/modules/loyalty/earn-rates.ts';
@@ -182,6 +183,7 @@ export const EXTRA_CONFIGS: readonly ExtraConfig[] = [
   { key: 'game.arcade_points_per_run', value: 1, category: 'game', description: 'Điểm Xanh (1 điểm = 1đ) cộng cho mỗi ván mini-game có thưởng, cùng lúc với 💧 (0 = không cộng điểm)', fallbackSource: { file: GAME_ARCADE_CONFIG, text: 'export const ARCADE_POINTS_PER_RUN_DEFAULT = 1;' } },
   { key: 'game.home_quiz_seeds', value: 20, category: 'game', description: '💧 thưởng một lần cho mỗi tài khoản khi làm xong thẻ chẩn đoán tổ ấm (0 = không tặng)', fallbackSource: { file: GAME_ARCADE_CONFIG, text: 'export const HOME_QUIZ_SEEDS_DEFAULT = 20;' } },
   { key: 'pancake.external_poll_enabled', value: false, category: 'pancake', description: 'Kéo dự phòng mỗi 10 phút: lấy đơn sàn đã cập nhật trong 2 giờ gần nhất khi webhook sàn rớt. Chỉ bật sau khi đã kiểm tham số startDateTime và order_sources trên Pancake thật', fallbackSource: { file: 'src/modules/external-points/external-claim-poll.service.ts', text: 'EXTERNAL_POLL_ENABLED_KEY, false' } },
+  { key: 'pancake.staff_note_enabled', value: false, category: 'pancake', description: 'Đưa ghi chú nội bộ cho kho (CSKH/Admin ghi ở chi tiết đơn) vào ô ghi chú của đơn Pancake, dạng "Ghi chú kho: …", SĐT đã che. Chỉ bật sau khi đã kiểm trên Pancake rằng ô ghi chú không in ra phiếu vận chuyển cho shipper/khách. false = Pancake không nhận ghi chú này', fallbackSource: { file: PANCAKE_STAFF_NOTE, text: 'PANCAKE_STAFF_NOTE_ENABLED_KEY, false)) === true' } },
 ];
 
 export type ConfigDecision = 'reference' | 'business' | 'excluded' | 'unclassified';

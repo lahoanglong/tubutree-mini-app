@@ -10,6 +10,12 @@ describe('notificationMeta', () => {
   it('XU_CONVERTED (báo xu đã thành Điểm Xanh) → nhóm Điểm Xanh', () => {
     expect(notificationMeta('XU_CONVERTED').title).toBe('Điểm Xanh');
   });
+  it('GOODWILL_* (quà thiện chí, w76-03) → nhóm "Quà tặng từ Tubu Tree", biểu tượng quà như tin voucher', () => {
+    for (const code of ['GOODWILL_POINTS_CREDITED', 'GOODWILL_WALLET_CREDITED']) {
+      expect(notificationMeta(code).title).toBe('Quà tặng từ Tubu Tree');
+      expect(notificationMeta(code).Icon).toBe(notificationMeta('BIRTHDAY_VOUCHER').Icon);
+    }
+  });
 
   it.each([
     ['REFERRAL_REWARD_PAID', 'Thưởng giới thiệu bạn bè'],

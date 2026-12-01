@@ -11,12 +11,49 @@ import { ZaloOaTokenService } from '../zns/zalo-oa-token.service';
  * lúc go-live — request body dưới đây theo cấu trúc `recipient.user_id` + `message.text` chuẩn
  * OA Send API tại thời điểm viết, có thể cần điều chỉnh khi đăng ký quyền gửi tin CSKH thật.
  */
+/** FOLLOWER / NOT_FOLLOWER: Zalo trả rõ. UNKNOWN: chưa cấu hình token, lỗi mạng, mã lỗi Zalo, hay thân lạ (vd không có `user_is_follower`). */
+export type ZaloOaFollowStatus = 'FOLLOWER' | 'NOT_FOLLOWER' | 'UNKNOWN';
+
 @Injectable()
 export class ZaloOaMessageClient {
   private readonly logger = new Logger(ZaloOaMessageClient.name);
   private readonly baseUrl = 'https://openapi.zalo.me/v3.0/oa/message/cs';
+  private readonly userDetailUrl = 'https://openapi.zalo.me/v3.0/oa/user/detail';
 
   constructor(private readonly tokens: ZaloOaTokenService) {}
+
+  /** Token OA đã có chưa (nơi gọi bỏ hẳn kênh OA và ghi lý do, thay vì gọi rồi nhận false). */
+  async isConfigured(): Promise<boolean> {
+    return Boolean(await this.tokens.getAccessToken());
+  }
+
+  /**
+   * Người dùng có đang quan tâm OA không, qua API thông tin người dùng của OA (chỉ đọc). Chỉ `user_is_follower === true` mới là FOLLOWER: thân
+   * không mang trường này (định dạng Zalo đổi, OA không có quyền đọc) thì UNKNOWN, nơi gọi coi như chưa quan tâm và không gửi.
+   * TODO go-live: đối chiếu tên trường với tài liệu Zalo OA API v3 khi có token thật.
+   */
+  async followerStatus(zaloUserId: string): Promise<ZaloOaFollowStatus> {
+    const accessToken = await this.tokens.getAccessToken();
+    if (!accessToken) return 'UNKNOWN';
+    try {
+      const res = await axios.get(this.userDetailUrl, {
+        params: { data: JSON.stringify({ user_id: zaloUserId }) },
+        headers: { access_token: accessToken },
+        timeout: 10000,
+      });
+      const body = (res?.data ?? {}) as { error?: unknown; message?: unknown; data?: { user_is_follower?: unknown } };
+      const code = typeof body.error === 'string' && body.error.trim() !== '' ? Number(body.error) : body.error;
+      if (code !== 0) {
+        this.logger.warn(`Zalo OA không đọc được trạng thái quan tâm: mã ${code ?? 'n/a'} — ${typeof body.message === 'string' && body.message ? body.message : 'không có thông điệp'}`);
+        return 'UNKNOWN';
+      }
+      const follower = body.data?.user_is_follower;
+      return follower === true ? 'FOLLOWER' : follower === false ? 'NOT_FOLLOWER' : 'UNKNOWN';
+    } catch (err) {
+      this.logger.warn(`Đọc trạng thái quan tâm Zalo OA thất bại: ${err instanceof Error ? err.message : String(err)}`);
+      return 'UNKNOWN';
+    }
+  }
 
   async sendText(zaloUserId: string, text: string): Promise<boolean> {
     const accessToken = await this.tokens.getAccessToken();

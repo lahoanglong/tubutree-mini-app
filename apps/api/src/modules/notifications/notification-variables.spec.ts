@@ -104,6 +104,7 @@ describe('Bảng biến khớp các chỗ gọi notify()', () => {
     'modules/external-points/external-claim-status.ts|code': { reason: 'notifySafe chuyển tiếp mã và dữ liệu của người gọi; chỗ gọi notifySafe được dò (NOTIFY_CALLS).' },
     'modules/feed/community-feed.service.ts|template': { reason: 'Hàm gửi báo tác giả nhận mã (thích/bình luận) và hàm tạo dữ liệu bất đồng bộ làm tham số; chỗ gọi truyền chuỗi và thunk.', codes: ['COMMUNITY_POST_LIKED', 'COMMUNITY_POST_COMMENTED'] },
     'modules/integrations/gomdon/gomdon-alert.service.ts|template': { reason: 'Tham số template của alert() (mặc định OPS_GOMDON_ALERT hoặc OPS_PANCAKE_ALERT), dữ liệu { order_code, message } ngay tại chỗ.', codes: ['OPS_GOMDON_ALERT', 'OPS_PANCAKE_ALERT'] },
+    'modules/loyalty/goodwill-notice.service.ts|notice.templateCode': { reason: 'Mã và dữ liệu do goodwillNotice() trả về; hai object { templateCode, data } trong hàm đó được dò theo dạng { templateCode, data }.' },
     'modules/merchant/merchant-fulfilment.service.ts|template': { reason: 'Hàm bọc notifyOwner chuyển tiếp mã và dữ liệu của người gọi; chỗ gọi notifyOwner được dò (NOTIFY_CALLS).' },
     'modules/notifications/notifications.service.ts|templateCode': { reason: 'notifySafe và notifyWithRetry (phương thức) chuyển tiếp mã và dữ liệu của người gọi xuống notify(); chỗ gọi hai hàm đó được dò (NOTIFY_CALLS).' },
     'modules/notifications/notifications.processor.ts|templateCode': { reason: 'Job inapp-retry gửi lại đúng mã và dữ liệu notifyWithRetry đã xếp hàng; chỗ gọi notifyWithRetry được dò (NOTIFY_CALLS).' },
