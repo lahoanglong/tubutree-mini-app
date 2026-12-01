@@ -61,6 +61,8 @@ export const BOOT_COPY = {
   'coupon.titlePercentMax': 'Giảm {pct}%, tối đa {max}',
   'coupon.minOrder': 'Đơn từ {min}',
   'coupon.expires': 'Dùng đến {date}',
+  // Hạn khác năm hiện tại (date có năm 2 số): nhãn ngắn để "<hạn> · Còn n lượt" vẫn một dòng ở đáy phiếu 375px.
+  'coupon.expiresYear': 'Hạn {date}',
   'coupon.expiresToday': 'Hết hạn hôm nay',
   'coupon.expiresInDays': 'Còn {n} ngày',
   'coupon.usesLeft': 'Còn {n} lượt',

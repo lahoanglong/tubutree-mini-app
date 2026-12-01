@@ -38,6 +38,7 @@ import { LOCK_REFRESH_WAIT_MS } from '../../utils/settle-within';
 
 // Hạn tính từ giờ chạy: hạn cố định 01/01/2027 07:00 (giờ VN) thành "Còn n ngày" từ 29/12/2026 và "Hết hạn" sau mốc đó, cả tấm đỏ.
 const END_AT = new Date(Date.now() + 40 * 86_400_000).toISOString();
+const EXPIRY_TEXT = /^(Dùng đến \d{2}\/\d{2}|Hạn \d{2}\/\d{2}\/\d{2})$/;
 const COUPONS = [
   { code: 'GIAM10', type: 'PERCENT', value: 10, minOrder: null, maxDiscount: 50_000, endAt: END_AT },
   { code: 'FREESHIP', type: 'FREESHIP', value: 20_000, minOrder: 500_000, maxDiscount: null, endAt: END_AT },
@@ -116,7 +117,8 @@ describe('VoucherSheet — hành vi (C-076 di cư DS v2: giữ nguyên hành vi)
     expect(screen.getByText(/^Đơn từ 500k/)).toBeInTheDocument();
     expect(screen.getByText('Mua thêm 400k để dùng')).toBeInTheDocument();
     expect(screen.getAllByText(expiryText(Date.parse(END_AT), serverNow()))).toHaveLength(2);
-    expect(expiryText(Date.parse(END_AT), serverNow())).toMatch(/^Dùng đến \d{2}\/\d{2}/);
+    // Hạn 40 ngày nữa: từ 22/11 rơi sang năm sau thì chữ là "Hạn dd/mm/yy" (expiryText), còn lại "Dùng đến dd/mm".
+    expect(expiryText(Date.parse(END_AT), serverNow())).toMatch(EXPIRY_TEXT);
   });
 
   it('hạn dùng không còn chữ "HSD"; mã không có hạn hoặc hạn hỏng không hiện dòng hạn, không "—" hay Invalid Date', async () => {
@@ -127,7 +129,7 @@ describe('VoucherSheet — hành vi (C-076 di cư DS v2: giữ nguyên hành vi)
     ]);
     const { container } = renderSheet();
     expect(await screen.findAllByRole('button', { name: /^Dùng mã/ })).toHaveLength(3);
-    expect(screen.getAllByText(/^Dùng đến /)).toHaveLength(1);
+    expect(screen.getAllByText(EXPIRY_TEXT)).toHaveLength(1);
     expect(container.ownerDocument.body.textContent).not.toMatch(/HSD|Không thời hạn|Invalid Date|—/);
   });
 

@@ -113,7 +113,7 @@ describe('CouponBox — thẻ voucher (R2-BUYERWEB-7)', () => {
     expect(t).toContain('WELCOME30');
     expect(t).toContain('Giảm 30%, tối đa 50k');
     expect(t).toContain('Đơn từ 200k');
-    expect(t).toContain('Dùng đến 01/01/2030');
+    expect(t).toContain('Hạn 01/01/30');
     expect(t).not.toContain('HSD');
   });
 
@@ -138,7 +138,7 @@ describe('CouponBox — thẻ voucher (R2-BUYERWEB-7)', () => {
     expect(card(box, 'SHIP0').textContent).toContain('Miễn phí giao hàng');
     expect(card(box, 'TIEN20').textContent).toContain('Giảm 20k');
     // Không hạn thì không có dòng hạn, không viết "Không thời hạn" hay "HSD".
-    expect(card(box, 'TIEN20').textContent).not.toMatch(/Dùng đến|HSD|Không thời hạn/);
+    expect(card(box, 'TIEN20').textContent).not.toMatch(/Dùng đến|Hạn \d|HSD|Không thời hạn/);
   });
 
   it('chưa đủ điều kiện: nói thẳng còn thiếu và khoá nút, ngay trên điện thoại (không chỉ ở tooltip)', async () => {

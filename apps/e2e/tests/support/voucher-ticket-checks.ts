@@ -7,6 +7,19 @@ import { expect, type Locator } from '@playwright/test';
 const DAY = 86_400_000;
 const inDays = (n: number) => new Date(Date.now() + n * DAY).toISOString();
 
+/**
+ * Mốc cuối năm (28/12/2026 10:00 giờ VN, w81-06): mã hạn từ 4 ngày trở lên rơi sang năm sau, nên chữ hạn có năm (`expiryText`) và hàng đáy
+ * "Dùng đến …· Còn 3 lượt · NHANLOCXANH2026" dài nhất. Spec ghim đồng hồ trang ở mốc này (`page.clock.setFixedTime`) và dời bộ phiếu theo.
+ */
+export const YEAR_END_NOW = Date.parse('2026-12-28T10:00:00+07:00');
+
+/** Dời mọi mốc (`startAt`, `endAt`) của bộ phiếu sao cho khoảng cách tới hạn tính từ `now` giữ như tính từ giờ thật. */
+export function ticketsAt<T extends { endAt: string; startAt?: string }>(list: readonly T[], now: number): T[] {
+  const shift = now - Date.now();
+  const move = (iso: string) => new Date(Date.parse(iso) + shift).toISOString();
+  return list.map((t) => ({ ...t, endAt: move(t.endAt), ...(t.startAt ? { startAt: move(t.startAt) } : {}) }));
+}
+
 // Nhãn dài nhất của bộ ("Giảm 99%, tối đa 99k") phải còn dư chỗ trong cột nội dung: với "tối đa 999k" nhãn chỉ vừa khít 159,5px trên Mac và gãy dòng trên Linux CI (phiếu 120px), nên bắt nhầm phông chứ không bắt lỗi giao diện.
 export const WALLET_TICKETS = [
   { code: 'NHANSHIP', title: 'Miễn phí giao hàng đơn từ 99.000đ', type: 'FREESHIP', value: 0, minOrder: 99_000, maxDiscount: null, endAt: inDays(2) },

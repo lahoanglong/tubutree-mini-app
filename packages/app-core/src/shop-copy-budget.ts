@@ -280,6 +280,7 @@ export const SHOP_COPY_MAX: Record<string, number | null> = {
   'coupon.scopeBrand': null,
   'coupon.scopeCount': 20,
   'coupon.expires': 16,
+  'coupon.expiresYear': 14,
   'coupon.expiresToday': 16,
   'coupon.expiresInDays': 16,
   'coupon.usesLeft': 16,
