@@ -31,6 +31,7 @@ import { DailyCheckInModule } from './modules/daily-check-in/daily-check-in.modu
 import { FeedModule } from './modules/feed/feed.module';
 import { AiAdvisorModule } from './modules/ai-advisor/ai-advisor.module';
 import { FaqModule } from './modules/faq/faq.module';
+import { ArticlesModule } from './modules/articles/articles.module';
 import { GroupBuyModule } from './modules/groupbuy/groupbuy.module';
 import { WasteExchangeModule } from './modules/waste-exchange/waste-exchange.module';
 import { ReviewsModule } from './modules/reviews/reviews.module';
@@ -103,6 +104,7 @@ import { throttlerRootModule } from './common/throttle/throttle.config';
     DailyCheckInModule,
     FeedModule,
     FaqModule,
+    ArticlesModule,
     AiAdvisorModule,
     GroupBuyModule,
     WasteExchangeModule,

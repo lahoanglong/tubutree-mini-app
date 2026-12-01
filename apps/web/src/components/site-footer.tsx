@@ -11,6 +11,8 @@ import { FooterProgramLinks } from '@/components/footer-program-links';
 import { guestCopy } from '@/lib/guest-checkout/copy';
 import { REFILL_LANDING_PATH, refillLandingCopy } from '@tubutree/app-core/refill/refill-landing';
 import { CHANNELS_PATH, channelsCopy } from '@tubutree/app-core/channels/official-channels';
+import { fillCopy } from '@tubutree/app-core/shop-copy';
+import { GUIDE_PATH } from '@/lib/articles';
 
 const LINK =
   'inline-flex min-h-11 min-w-11 items-center gap-2 text-sm font-medium text-forest-700 transition-colors hover:text-forest-800 hover:underline';
@@ -42,6 +44,7 @@ const DISCOVER_LINKS: DiscoverLink[] = [
   { to: '/mua-chung', label: 'Mua chung' },
   { to: '/cong-dong', label: 'Cộng đồng' },
   { to: '/cau-chuyen', label: 'Câu chuyện thương hiệu' },
+  { to: GUIDE_PATH, label: fillCopy('guide.title'), webOnly: true },
   { to: 'https://blog.tubutree.com', label: 'Blog', external: true },
   { to: '/gioi-thieu', label: 'Về Tubu Tree' },
   { to: CHANNELS_PATH, label: channelsCopy('title'), webOnly: true },
@@ -224,11 +227,11 @@ export default async function SiteFooter() {
             {channelsCopy('title')}
           </Link>
         </li>
+        {/* Bốn mục thì chữ xuống hai dòng ở 375px: bản gọn chỉ giữ Cẩm nang (bài mới viết ở đây), Blog cũ còn ở chân trang đầy đủ. */}
         <li className="min-w-11">
-          <a href="https://blog.tubutree.com" target="_blank" rel="noopener noreferrer" className={GRID_LINK}>
-            <span>Blog</span>
-            <ExternalLink className="h-3 w-3 flex-none" aria-hidden="true" />
-          </a>
+          <Link href={GUIDE_PATH} className={GRID_LINK}>
+            {fillCopy('guide.title')}
+          </Link>
         </li>
       </ul>
       <div className="border-t border-stone-100">

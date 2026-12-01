@@ -131,6 +131,9 @@ describe('middleware: slug dài vô lý không vào cache trang theo [slug]', ()
     }
     expect(notFoundOf(visit('tubutree.com', `/chien-dich/${'a'.repeat(81)}`))).toBe(true);
     expect(visit('tubutree.com', `/chien-dich/${'a'.repeat(80)}`).status).toBe(200);
+    expect(notFoundOf(visit('tubutree.com', `/cam-nang/${'a'.repeat(121)}`))).toBe(true);
+    expect(notFoundOf(visit('tubutree.com', '/cam-nang/ten%20la'))).toBe(true);
+    expect(visit('tubutree.com', `/cam-nang/${'a'.repeat(120)}`).status).toBe(200);
   });
 
   it('chinh-sach chỉ nhận đúng các slug pháp lý', () => {

@@ -105,7 +105,7 @@ describe('SiteFooter', () => {
     expect(compact).not.toContain('flex-wrap');
   });
 
-  it('chân trang gọn (điện thoại) cao năm hàng 44px: hotline+email một hàng, tra cứu đơn / kênh chính thức / Blog một hàng riêng, chính sách ba hàng; không link nào mất', async () => {
+  it('chân trang gọn (điện thoại) cao năm hàng 44px: hotline+email một hàng, tra cứu đơn / kênh chính thức / Cẩm nang một hàng riêng (Blog chỉ ở chân trang đầy đủ), chính sách ba hàng; không link nào mất', async () => {
     mocks.getPublicSupport.mockResolvedValue({ hotline: '0984 606 774', email: 'tubutree@gmail.com', guestOrderLookup: true });
     const compact = (await html()).match(/<footer[^>]*data-compact-footer[^>]*>[\s\S]*?<\/footer>/)?.[0] ?? '';
     const list = (label: string) => compact.match(new RegExp(`<ul aria-label="${label}"[^>]*>[\\s\\S]*?</ul>`))?.[0] ?? '';
@@ -117,11 +117,12 @@ describe('SiteFooter', () => {
     expect(more.match(/<a /g)).toHaveLength(3);
     expect(more).toContain('href="/don"');
     expect(more).toContain('href="/channels"');
-    expect(more).toContain('href="https://blog.tubutree.com"');
+    expect(more).toContain('href="/cam-nang"');
+    expect(more).not.toContain('blog.tubutree.com');
     for (const a of compact.match(/<a [^>]*>/g) ?? []) expect(a).toContain('min-h-11');
   });
 
-  it('cờ tra cứu đơn tắt: hàng lối phụ còn hai mục (kênh chính thức, Blog), chân trang vẫn không có link /don', async () => {
+  it('cờ tra cứu đơn tắt: hàng lối phụ còn hai mục (kênh chính thức, Cẩm nang), chân trang vẫn không có link /don', async () => {
     mocks.getPublicSupport.mockResolvedValue({ hotline: '0984 606 774', email: 'tubutree@gmail.com' });
     const compact = (await html()).match(/<footer[^>]*data-compact-footer[^>]*>[\s\S]*?<\/footer>/)?.[0] ?? '';
     const more = compact.match(/<ul aria-label="Liên kết khác"[^>]*>[\s\S]*?<\/ul>/)?.[0] ?? '';
@@ -263,11 +264,12 @@ describe('SiteFooter', () => {
     const out = await html();
     expect(out).toMatch(/<div class="[^"]*lg:grid-cols-5/);
     expect(out).toMatch(/<nav aria-label="Khám phá" class="lg:col-span-2"><h2[^>]*>Khám phá<\/h2><ul class="[^"]*grid-cols-2/);
-    for (const to of ['/vuon-xanh', '/doi-rac', '/kho-qua', '/ctv', '/dai-ly', '/hoc-vien', '/cau-chuyen', '/gioi-thieu', '/mua-chung', 'https://blog.tubutree.com']) {
+    for (const to of ['/vuon-xanh', '/doi-rac', '/kho-qua', '/ctv', '/dai-ly', '/hoc-vien', '/cau-chuyen', '/gioi-thieu', '/mua-chung', '/cam-nang', 'https://blog.tubutree.com']) {
       expect(out).toContain(`href="${to}"`);
     }
     const blogLinks = out.match(/<a [^>]*href="https:\/\/blog\.tubutree\.com"[^>]*>/g) ?? [];
-    expect(blogLinks).toHaveLength(2);
+    // Bản gọn (điện thoại) chỉ có Cẩm nang; Blog chỉ ở chân trang đầy đủ.
+    expect(blogLinks).toHaveLength(1);
     for (const a of blogLinks) {
       expect(a).toContain('target="_blank"');
       expect(a).toContain('rel="noopener noreferrer"');
