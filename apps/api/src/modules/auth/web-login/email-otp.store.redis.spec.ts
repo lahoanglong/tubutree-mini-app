@@ -100,6 +100,16 @@ suite('RedisEmailOtpStore (Redis thật)', () => {
     expect((await store.start({ ...s, codeHash: 'again' })).ok).toBe(true);
   });
 
+  it(`w81-06: trần ${EMAIL_OTP_HOURLY_PER_EMAIL} thư/giờ tính theo email, không theo trình duyệt: mỗi lần một cookie và IP khác vẫn bị chặn ở thư thứ ${EMAIL_OTP_HOURLY_PER_EMAIL + 1}`, async () => {
+    const s = slot();
+    const client = (await queue.client) as unknown as { del(...k: string[]): Promise<number> };
+    for (let i = 0; i < EMAIL_OTP_HOURLY_PER_EMAIL; i++) {
+      expect((await store.start({ ...s, ip: `ip-${i}-${s.ip}`, binding: `b${i}-${s.binding}`, codeHash: `h${i}` })).ok).toBe(true);
+      await client.del(`tubu:auth:eotp:cd:${s.id}`);
+    }
+    expect(await store.start({ ...s, ip: `ip-new-${s.ip}`, binding: `b-new-${s.binding}`, codeHash: 'x' })).toMatchObject({ ok: false, reason: 'email_hourly' });
+  });
+
   it(`lượt sai cộng dồn qua mã trên cùng trình duyệt: ${EMAIL_OTP_WRONG_PER_HOUR} lần sai trong giờ thì trình duyệt đó không xin được mã mới (email_hourly); trình duyệt khác vẫn xin được`, async () => {
     const s = slot();
     const client = (await queue.client) as unknown as { del(...k: string[]): Promise<number> };
