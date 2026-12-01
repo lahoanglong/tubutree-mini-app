@@ -70,7 +70,7 @@ const OPEN_CODE = {
   code: 'NHAN10', title: null, type: 'AMOUNT', value: 10000, minOrder: null, maxDiscount: null,
   startAt: '2026-10-01T00:00:00.000Z', endAt: '2026-12-31T00:00:00.000Z', newCustomerOnly: false, claimedCount: 0, usageLimit: null,
 };
-const COUPON = { code: 'WELCOME-U1', type: 'AMOUNT', value: 25000, minOrder: 150000, maxDiscount: null, endAt: '2026-12-01T00:00:00.000Z' };
+const COUPON = { code: 'WELCOME-U1', type: 'AMOUNT', value: 25000, minOrder: 150000, maxDiscount: null, endAt: '2099-12-31T00:00:00.000Z' };
 
 function renderPage() {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
