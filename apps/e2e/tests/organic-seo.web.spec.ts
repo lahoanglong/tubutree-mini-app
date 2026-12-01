@@ -177,6 +177,25 @@ test.describe('SEO organic (sitemap, robots, JSON-LD, FAQ)', () => {
     console.log(`HTML Trang chủ: ${body.length} B`);
   });
 
+  test('Trang chủ: khối Thương hiệu ở chân trang chỉ trỏ tới trang thương hiệu công khai (≤ 12, nhiều món trước), mỗi link trả 200', async ({ request, baseURL }) => {
+    const html = await (await request.get(`${baseURL}/`)).text();
+    const nav = html.match(/<nav aria-label="Thương hiệu"[^>]*>[\s\S]*?<\/nav>/)?.[0];
+    // Chân trang giữ danh sách 1 giờ (bộ nhớ đệm dữ liệu của Next), nên thương hiệu seed sau lần dựng đầu có thể chưa hiện: chỉ kiểm khi khối đã có.
+    test.skip(!nav, 'HTML chưa có khối Thương hiệu (DB e2e chưa có thương hiệu công khai lúc chân trang dựng)');
+    const brands = await apiJson<{ brand: string; count: number; slug?: string | null }[]>(request, '/brands');
+    const countBySlug = new Map(brands.filter((b) => b.slug && b.count > 0).map((b) => [b.slug!, b.count]));
+    const slugs = [...nav!.matchAll(/<a [^>]*href="\/brand\/([^"]+)"/g)].map((m) => decodeURIComponent(m[1]!));
+    expect(slugs.length).toBeGreaterThan(0);
+    expect(slugs.length).toBeLessThanOrEqual(12);
+    for (const slug of slugs) expect(countBySlug.has(slug), `/brand/${slug} có trong /api/brands`).toBe(true);
+    const counts = slugs.map((s) => countBySlug.get(s)!);
+    expect(counts).toEqual([...counts].sort((a, b) => b - a));
+    for (const slug of slugs) {
+      const page = await request.get(`${baseURL}/brand/${encodeURIComponent(slug)}`);
+      expect(page.status(), `/brand/${slug}`).toBe(200);
+    }
+  });
+
   test('/doi-rac: FAQPage đúng phần hiển thị trong HTML máy chủ, chỉ nêu cách giao đang mở và giờ kho thật', async ({ browser, request, baseURL }) => {
     // Dài hơn thời gian chờ khoá (160 giây) cộng phần đọc trang: ca admin giữ khoá tới 150 giây khi máy tải nặng.
     test.setTimeout(240_000);
