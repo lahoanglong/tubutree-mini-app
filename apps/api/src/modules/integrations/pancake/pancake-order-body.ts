@@ -152,7 +152,7 @@ const RECYCLING_NOTE_MAX = 500;
 export const CUSTOMER_PAYMENT_HINT_HIDDEN = '(đã ẩn nội dung thanh toán)';
 
 /** Mỗi ký tự → một ký tự thường không dấu, giữ nguyên độ dài: vị trí khớp trên bản gấp cũng là vị trí trên chuỗi gốc. */
-function foldKeepLength(s: string): string {
+export function foldKeepLength(s: string): string {
   let out = '';
   for (const ch of s) {
     const base = (ch === 'đ' || ch === 'Đ' ? 'd' : ch.normalize('NFD').charAt(0)).toLowerCase();

@@ -1,4 +1,4 @@
-import { PANCAKE_STAFF_NOTE_ENABLED_KEY, pancakeStaffNoteEnabled, pancakeStaffNoteSegment } from './pancake-staff-note';
+import { PANCAKE_STAFF_NOTE_ENABLED_KEY, pancakeStaffNoteEnabled, pancakeStaffNoteSegment, staffNoteCustomerOf } from './pancake-staff-note';
 import { enqueuePancakeStaffNote } from './pancake-queue';
 
 describe('pancakeStaffNoteSegment — đoạn "Ghi chú kho" của ghi chú Pancake', () => {
@@ -40,6 +40,59 @@ describe('pancakeStaffNoteSegment — đoạn "Ghi chú kho" của ghi chú Panc
 
   it.each([['rỗng', ''], ['toàn khoảng trắng', '   '], ['toàn xuống dòng', '\n\n\t'], ['null', null], ['undefined', undefined]])('%s → null', (_name, input) => {
     expect(pancakeStaffNoteSegment(input)).toBeNull();
+  });
+});
+
+describe('pancakeStaffNoteSegment — che tên, SĐT, địa chỉ của khách trên đơn (w81-06)', () => {
+  const customer = {
+    names: ['Trần Thị Lan', 'Nguyễn Văn Bình'],
+    phones: ['0912345678', '+84987654321'],
+    addresses: ['12 Lê Lợi'],
+  };
+
+  it('họ tên đầy đủ, tên gọi viết hoa, địa chỉ giao và SĐT (kể cả viết thiếu số 0 đầu) đều bị che', () => {
+    const seg = pancakeStaffNoteSegment('Giao cho Trần Thị Lan ở 12 Lê Lợi, gọi 912 345 678 hoặc anh Bình 987654321', customer);
+    expect(seg).toBe('Ghi chú kho: Giao cho T*** T*** L*** ở (địa chỉ khách), gọi *** *** 678 hoặc anh B*** ******321');
+    for (const leak of ['Trần', 'Lan', 'Bình', 'Lê Lợi', '912', '987']) expect(seg).not.toContain(leak);
+  });
+
+  it('không phân biệt dấu, hoa thường, dấu câu giữa các chữ khi so họ tên và địa chỉ', () => {
+    expect(pancakeStaffNoteSegment('giao tran thi lan, 12 le loi', customer)).toBe('Ghi chú kho: giao t*** t*** l***, (địa chỉ khách)');
+    expect(pancakeStaffNoteSegment('Khách TRẦN THỊ LAN - 12, Lê Lợi', customer)).toBe('Ghi chú kho: Khách T*** T*** L*** - (địa chỉ khách)');
+  });
+
+  it('tên gọi đứng riêng chỉ che khi viết hoa chữ đầu: "anh" thường là cách gọi, không phải tên', () => {
+    const anh = { names: ['Trần Minh Anh'], phones: [], addresses: [] };
+    expect(pancakeStaffNoteSegment('anh shipper gọi Anh trước', anh)).toBe('Ghi chú kho: anh shipper gọi A*** trước');
+  });
+
+  it('chỉ che cả từ: tên nằm trong từ khác giữ nguyên', () => {
+    expect(pancakeStaffNoteSegment('Tặng kèm cây Lantana', { names: ['Lan'], phones: [], addresses: [] })).toBe('Ghi chú kho: Tặng kèm cây Lantana');
+  });
+
+  it('tên, địa chỉ quá ngắn hay trống thì bỏ qua; phần trong ngoặc của tên không dùng để so', () => {
+    const weak = { names: ['A', '', null, 'Lan (Shop cây)'], phones: [null, ''], addresses: ['', '1', undefined] };
+    expect(pancakeStaffNoteSegment('Gói 1 hộp, Shop cây dặn gọi chị Lan', weak)).toBe('Ghi chú kho: Gói 1 hộp, Shop cây dặn gọi chị L***');
+  });
+
+  it('không truyền thông tin khách thì như trước: chỉ che SĐT', () => {
+    expect(pancakeStaffNoteSegment('Gọi chị Lan 0912345678')).toBe('Ghi chú kho: Gọi chị Lan *******678');
+  });
+});
+
+describe('staffNoteCustomerOf — lấy tên, SĐT, địa chỉ từ đơn để che (w81-06)', () => {
+  it('người nhận trên đơn và chủ tài khoản đặt hàng', () => {
+    const c = staffNoteCustomerOf({
+      shippingAddress: { recipient: 'Trần Thị Lan', phone: '0912345678', street: '12 Lê Lợi', ward: 'Phường Bến Thành' },
+      user: { fullName: 'Nguyễn Văn Bình', phone: '0987654321' },
+    });
+    expect(c).toEqual({ names: ['Trần Thị Lan', 'Nguyễn Văn Bình'], phones: ['0912345678', '0987654321'], addresses: ['12 Lê Lợi'] });
+  });
+
+  it('địa chỉ lạ kiểu hay thiếu: bỏ trường không phải chữ, không ném', () => {
+    expect(staffNoteCustomerOf({ shippingAddress: { recipient: 7, street: null }, user: null })).toEqual({ names: [], phones: [], addresses: [] });
+    expect(staffNoteCustomerOf(null)).toEqual({ names: [], phones: [], addresses: [] });
+    expect(staffNoteCustomerOf({ shippingAddress: 'chuỗi', user: undefined })).toEqual({ names: [], phones: [], addresses: [] });
   });
 });
 

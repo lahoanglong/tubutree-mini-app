@@ -1,5 +1,5 @@
-import { maskVnPhonesInText } from '../../../common/mask-pii';
-import { sanitizeCustomerText } from './pancake-order-body';
+import { maskKnownPhoneInText, maskVnPhonesInText } from '../../../common/mask-pii';
+import { foldKeepLength, sanitizeCustomerText } from './pancake-order-body';
 
 /**
  * Cờ đưa ghi chú nội bộ cho kho (order_staff_notes, CSKH/Admin ghi ở chi tiết đơn) vào ô ghi chú của đơn Pancake. Mặc định tắt: ô ghi chú
@@ -19,11 +19,93 @@ export async function pancakeStaffNoteEnabled(config: { get<T>(key: string, fall
   }
 }
 
+/** Tên, SĐT, địa chỉ của khách trên đơn (người nhận và chủ tài khoản đặt) cần che trong ghi chú kho trước khi sang Pancake. */
+export interface StaffNoteCustomer {
+  names: readonly (string | null | undefined)[];
+  phones: readonly (string | null | undefined)[];
+  /** Dòng số nhà, tên đường của địa chỉ giao. Phường/quận/tỉnh không che: một mình chúng không chỉ ra ai. */
+  addresses: readonly (string | null | undefined)[];
+}
+
+const textOf = (v: unknown): string | null => (typeof v === 'string' && v.trim() ? v.trim() : null);
+
+/** Lấy thông tin cần che từ đơn: `shippingAddress` (JSON snapshot lúc đặt) và tài khoản đặt hàng. Trường thiếu hay sai kiểu thì bỏ. */
+export function staffNoteCustomerOf(
+  order: { shippingAddress?: unknown; user?: { fullName?: string | null; phone?: string | null } | null } | null,
+): StaffNoteCustomer {
+  const snap = order?.shippingAddress && typeof order.shippingAddress === 'object' ? (order.shippingAddress as Record<string, unknown>) : {};
+  const pick = (...vs: unknown[]) => vs.map(textOf).filter((v): v is string => v !== null);
+  return {
+    names: pick(snap.recipient, order?.user?.fullName),
+    phones: pick(snap.phone, order?.user?.phone),
+    addresses: pick(snap.street),
+  };
+}
+
+const NOT_WORD = /[^\p{L}\p{M}\p{N}]+/u;
+const BRACKETED = /[([{][^)\]}]*[)\]}]/gu;
+const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+/** Một cụm (họ tên, địa chỉ) trong ghi chú: các từ đúng thứ tự, giữa hai từ là 1–3 ký tự không phải chữ/số (dấu cách, phẩy, gạch). */
+const phrasePattern = (words: readonly string[]) => words.map((w) => escapeRe(foldKeepLength(w))).join('[^\\p{L}\\p{M}\\p{N}]{1,3}');
+
 /**
- * Đoạn "Ghi chú kho: …" của ghi chú Pancake: SĐT trong chữ đã che như phiếu soạn hàng, rồi qua cùng bộ lọc với lời khách (một dòng, không
- * mạo được "Order code:" hay dấu hệ thống trong ngoặc vuông, không có chỉ dẫn thu tiền). Rỗng → null.
+ * Thay mọi chỗ khớp `pattern` bằng `mask(chữ gốc)`. So trên bản gấp không dấu, chữ thường (nên "tran thi lan" khớp "Trần Thị Lan"), chỉ khớp cả từ.
+ * `accept` lọc thêm theo chữ gốc.
  */
-export function pancakeStaffNoteSegment(note: string | null | undefined): string | null {
-  const clean = sanitizeCustomerText(note ? maskVnPhonesInText(note) : null, PANCAKE_STAFF_NOTE_MAX);
+function replaceFolded(note: string, pattern: string, mask: (orig: string) => string, accept: (orig: string) => boolean = () => true): string {
+  const re = new RegExp(`(?<![\\p{L}\\p{M}\\p{N}])(?:${pattern})(?![\\p{L}\\p{M}\\p{N}])`, 'gu');
+  let out = '';
+  let last = 0;
+  for (const m of foldKeepLength(note).matchAll(re)) {
+    const orig = note.slice(m.index, m.index + m[0].length);
+    if (!accept(orig)) continue;
+    out += note.slice(last, m.index) + mask(orig);
+    last = m.index + m[0].length;
+  }
+  return out + note.slice(last);
+}
+
+/** Mỗi từ của tên chỉ còn chữ cái đầu: "Trần Thị Lan" → "T*** T*** L***". */
+const maskNameWords = (orig: string) => orig.replace(/[\p{L}\p{M}]+/gu, (w) => `${[...w][0]}***`);
+const ADDRESS_HIDDEN = '(địa chỉ khách)';
+const startsUpper = (orig: string) => /^\p{Lu}/u.test(orig);
+
+/**
+ * Che tên, địa chỉ của khách trên đơn trong ghi chú kho. Địa chỉ trước (cụm dài nhất), rồi họ tên đầy đủ (không phân biệt hoa thường), rồi tên gọi
+ * (từ cuối của tên) chỉ khi viết hoa chữ đầu: "anh", "em", "hoa" viết thường thường là cách gọi hay chữ thường, không phải tên. Tên, địa chỉ dưới 2
+ * ký tự chữ/số thì bỏ qua (khớp nhầm quá nhiều). Chỉ che được thông tin có trên đơn: tên hay địa chỉ khác CSKH tự gõ thì không nhận ra.
+ */
+function maskCustomer(note: string, customer: StaffNoteCustomer): string {
+  let out = note.normalize('NFC');
+  const wordsOf = (v: string | null | undefined) =>
+    (v ?? '').normalize('NFC').replace(BRACKETED, ' ').split(NOT_WORD).filter(Boolean);
+  const long = (words: string[]) => words.join('').length >= 2;
+
+  for (const address of customer.addresses) {
+    const words = wordsOf(address);
+    if (long(words)) out = replaceFolded(out, phrasePattern(words), () => ADDRESS_HIDDEN);
+  }
+  const given = new Set<string>();
+  for (const name of customer.names) {
+    const words = wordsOf(name).filter((w) => !/\p{N}/u.test(w));
+    if (!long(words)) continue;
+    if (words.length > 1) out = replaceFolded(out, phrasePattern(words), maskNameWords);
+    const last = words[words.length - 1]!;
+    if ([...last].length >= 2) given.add(last);
+  }
+  for (const name of given) out = replaceFolded(out, phrasePattern([name]), maskNameWords, startsUpper);
+  return out;
+}
+
+/**
+ * Đoạn "Ghi chú kho: …" của ghi chú Pancake: tên, SĐT, địa chỉ của khách trên đơn (`customer`) đã che, mọi SĐT trong chữ đã che như phiếu soạn
+ * hàng, rồi qua cùng bộ lọc với lời khách (một dòng, không mạo được "Order code:" hay dấu hệ thống trong ngoặc vuông, không có chỉ dẫn thu tiền).
+ * Rỗng → null.
+ */
+export function pancakeStaffNoteSegment(note: string | null | undefined, customer?: StaffNoteCustomer): string | null {
+  if (!note) return null;
+  let masked = maskVnPhonesInText(customer ? maskCustomer(note, customer) : note);
+  for (const phone of customer?.phones ?? []) masked = maskKnownPhoneInText(masked, phone);
+  const clean = sanitizeCustomerText(masked, PANCAKE_STAFF_NOTE_MAX);
   return clean ? `Ghi chú kho: ${clean}` : null;
 }
