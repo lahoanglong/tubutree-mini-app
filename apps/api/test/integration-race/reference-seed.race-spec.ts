@@ -139,7 +139,7 @@ describe('seed-reference trên DB trống sau migrate deploy (real Postgres)', (
       const res = runCli(A);
 
       expect(res.status).toBe(0);
-      expect(res.stdout).toContain('[seed-reference] notification_templates: +30 mới');
+      expect(res.stdout).toContain('[seed-reference] notification_templates: +32 mới');
       expect(res.stdout).toContain(`chưa nạp: business_configs, membership_tiers, dealer_tiers, missions (thiếu --with-business-defaults`);
       expect(res.stdout).not.toContain('membership_tiers: +');
       await expectBaseReferencePresent(pa);
@@ -323,6 +323,7 @@ describe('seed-reference trên DB trống sau migrate deploy (real Postgres)', (
         'pancake.external_capture_enabled',
         'pancake.external_lookup_enabled',
         'pancake.external_poll_enabled',
+        'pancake.staff_note_enabled',
         'pancake.order_source_map',
         'loyalty.marketplace_claim_enabled',
         'loyalty.marketplace_earn_pct',

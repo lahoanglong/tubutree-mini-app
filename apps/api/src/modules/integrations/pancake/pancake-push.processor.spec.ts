@@ -14,6 +14,7 @@ function mk(overrides: Record<string, jest.Mock> = {}) {
     syncPayment: jest.fn().mockResolvedValue(undefined),
     cancelOnPancake: jest.fn().mockResolvedValue(undefined),
     syncCodSwitch: jest.fn().mockResolvedValue(undefined),
+    syncStaffNote: jest.fn().mockResolvedValue(undefined),
     ...overrides,
   };
   return { svc, proc: new PancakePushProcessor(svc as unknown as PancakeOrderService) };
@@ -118,5 +119,42 @@ describe('PancakePushProcessor — job cod-switch (khách đổi chuyển khoả
     const config = mk({ syncCodSwitch: jest.fn().mockRejectedValue(new PancakeApiError('Pancake trả 401', false, false, 401)) });
     await expect(config.proc.process(makeJob('o1', 0, 5, 'cod-switch'))).rejects.toBeInstanceOf(UnrecoverableError);
     expect(config.svc.markPushFailure).not.toHaveBeenCalled();
+  });
+});
+
+describe('PancakePushProcessor — job staff-note (ghi chú nội bộ cho kho)', () => {
+  it('gọi syncStaffNote(orderId, cờ lượt cuối) và KHÔNG rơi xuống pushOrder / handler khác', async () => {
+    const { svc, proc } = mk();
+    await proc.process(makeJob('o1', 0, 5, 'staff-note'));
+    await proc.process(makeJob('o2', 4, 5, 'staff-note'));
+    expect(svc.syncStaffNote.mock.calls).toEqual([
+      ['o1', false],
+      ['o2', true],
+    ]);
+    expect(svc.pushOrder).not.toHaveBeenCalled();
+    expect(svc.markPushFailure).not.toHaveBeenCalled();
+    expect(svc.syncPayment).not.toHaveBeenCalled();
+    expect(svc.cancelOnPancake).not.toHaveBeenCalled();
+    expect(svc.syncCodSwitch).not.toHaveBeenCalled();
+  });
+
+  it('lỗi tạm (5xx/429/mạng, hay ghi chú vừa đổi) → ném nguyên lỗi cho BullMQ thử lại, không ghi lỗi đẩy đơn', async () => {
+    for (const err of [new PancakeApiError('Pancake trả 503', true, false, 503), new PancakeApiError('Pancake trả 429', true, false, 429), new Error('ECONNRESET'), new Error('ghi chú kho vừa đổi')]) {
+      const { svc, proc } = mk({ syncStaffNote: jest.fn().mockRejectedValue(err) });
+      const failure = await proc.process(makeJob('o1', 0, 5, 'staff-note')).catch((e: unknown) => e);
+      expect(failure).toBe(err);
+      expect(failure).not.toBeInstanceOf(UnrecoverableError);
+      expect(svc.pushOrder).not.toHaveBeenCalled();
+      expect(svc.markPushFailure).not.toHaveBeenCalled();
+    }
+  });
+
+  it('khoá API sai (401/403) → UnrecoverableError, không thử lại, vẫn không đẩy đơn', async () => {
+    for (const status of [401, 403]) {
+      const { svc, proc } = mk({ syncStaffNote: jest.fn().mockRejectedValue(new PancakeApiError(`Pancake trả ${status}`, false, false, status)) });
+      await expect(proc.process(makeJob('o1', 0, 5, 'staff-note'))).rejects.toBeInstanceOf(UnrecoverableError);
+      expect(svc.pushOrder).not.toHaveBeenCalled();
+      expect(svc.markPushFailure).not.toHaveBeenCalled();
+    }
   });
 });

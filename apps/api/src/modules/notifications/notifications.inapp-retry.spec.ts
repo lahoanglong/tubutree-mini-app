@@ -115,3 +115,39 @@ describe('NotificationsProcessor: job inapp-retry cũ còn nằm trong hàng not
     expect(captureServerError).toHaveBeenCalledTimes(1);
   });
 });
+
+describe('inAppOnly đi theo đường thử lại (w76-03: tin quà thiện chí không bao giờ thành ZNS)', () => {
+  it('notifyWithRetry chuyển inAppOnly xuống notify, và vào job thử lại khi lỗi', async () => {
+    const { svc, notify, add } = setup();
+    notify.mockRejectedValueOnce(new Error('db down'));
+    await expect(svc.notifyWithRetry('u1', 'GOODWILL_WALLET_CREDITED', { amount: '50.000đ', order_note: '' }, { dedupeKey: 'goodwill:g1', inAppOnly: true }, 'goodwill=g1')).resolves.toBe('QUEUED');
+    expect(notify).toHaveBeenCalledWith('u1', 'GOODWILL_WALLET_CREDITED', { amount: '50.000đ', order_note: '' }, { dedupeKey: 'goodwill:g1', inAppOnly: true });
+    expect(add).toHaveBeenCalledWith(
+      INAPP_RETRY_JOB,
+      { userId: 'u1', templateCode: 'GOODWILL_WALLET_CREDITED', data: { amount: '50.000đ', order_note: '' }, dedupeKey: 'goodwill:g1', context: 'goodwill=g1', inAppOnly: true },
+      INAPP_RETRY_JOB_OPTIONS,
+    );
+  });
+
+  it('job thử lại mang inAppOnly: notify nhận inAppOnly; job cũ không mang trường này thì như trước', async () => {
+    const notify = jest.fn().mockResolvedValue(undefined);
+    const processor = new InAppRetryProcessor({ notify } as unknown as NotificationsService);
+    const base = { userId: 'u1', templateCode: 'GOODWILL_POINTS_CREDITED', data: { points: '1.000', order_note: '' }, dedupeKey: 'goodwill:g2' };
+    await processor.process({ name: INAPP_RETRY_JOB, data: { ...base, inAppOnly: true }, opts: { attempts: 6 }, attemptsMade: 0 } as unknown as Job<InAppRetryJobData>);
+    await processor.process({ name: INAPP_RETRY_JOB, data: base, opts: { attempts: 6 }, attemptsMade: 0 } as unknown as Job<InAppRetryJobData>);
+    expect(notify.mock.calls[0]![3]).toEqual({ dedupeKey: 'goodwill:g2', inAppOnly: true });
+    expect(notify.mock.calls[1]![3]).toEqual({ dedupeKey: 'goodwill:g2' });
+  });
+});
+
+describe('NotificationsService.renderBody: lời tin cho kênh ngoài app nơi gọi tự gửi (Zalo OA)', () => {
+  it('dựng như tin trong app; thiếu mẫu thì null (không gửi câu mặc định ra ngoài app)', async () => {
+    const findUnique = jest.fn(async ({ where }: { where: { code: string } }) =>
+      where.code === 'GOODWILL_WALLET_CREDITED' ? { code: where.code, channel: 'INAPP', zaloTemplateId: null, bodyTemplate: 'Tặng {{amount}} vào Ví Tubu{{order_note}}.' } : null,
+    );
+    const prisma = { notificationTemplate: { findUnique } } as unknown as PrismaService;
+    const svc = new NotificationsService(prisma, {} as ZnsClient, { recordBestEffort: jest.fn() } as unknown as AnalyticsEventsService);
+    await expect(svc.renderBody('GOODWILL_WALLET_CREDITED', { amount: '50.000đ', order_note: ' cho đơn TB1' })).resolves.toBe('Tặng 50.000đ vào Ví Tubu cho đơn TB1.');
+    await expect(svc.renderBody('GOODWILL_MISSING_X', {})).resolves.toBeNull();
+  });
+});

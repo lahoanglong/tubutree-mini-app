@@ -1,5 +1,5 @@
 import 'reflect-metadata';
-import { BadRequestException, ConflictException, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, Logger, NotFoundException } from '@nestjs/common';
 import { plainToInstance } from 'class-transformer';
 import { validateSync } from 'class-validator';
 import { ROLES_KEY } from '../../common/decorators/roles.decorator';
@@ -10,7 +10,9 @@ import { ORDER_STAFF_NOTE_AUDIT_ACTION, OrderStaffNoteService } from './order-st
 const T0 = new Date('2026-11-28T14:00:00.000Z');
 const T1 = new Date('2026-11-28T14:05:00.000Z');
 
-function setup(opts: { status?: string; txStatus?: string; current?: { note: string; updatedAt: Date; updatedById: string } | null; order?: null } = {}) {
+function setup(
+  opts: { status?: string; txStatus?: string; current?: { note: string; updatedAt: Date; updatedById: string } | null; order?: null; config?: unknown; queue?: unknown } = {},
+) {
   const tx = {
     $executeRaw: jest.fn().mockResolvedValue(1),
     $queryRaw: jest.fn().mockResolvedValue([{ status: opts.txStatus ?? opts.status ?? 'CONFIRMED' }]),
@@ -26,7 +28,7 @@ function setup(opts: { status?: string; txStatus?: string; current?: { note: str
     order: { findFirst: jest.fn().mockResolvedValue(opts.order === null ? null : { id: 'o1', code: 'TB1', status: opts.status ?? 'CONFIRMED' }) },
     $transaction: jest.fn((cb: (t: typeof tx) => unknown) => cb(tx)),
   };
-  return { svc: new OrderStaffNoteService(prisma as never), prisma, tx };
+  return { svc: new OrderStaffNoteService(prisma as never, opts.config as never, opts.queue as never), prisma, tx };
 }
 
 describe('OrderStaffNoteService — ghi chú nội bộ cho kho (w51-01)', () => {
@@ -96,6 +98,113 @@ describe('OrderStaffNoteService — ghi chú nội bộ cho kho (w51-01)', () =>
   it('không có đơn: 404', async () => {
     const { svc } = setup({ order: null });
     await expect(svc.save('cskh1', 'x', 'a', null)).rejects.toBeInstanceOf(NotFoundException);
+  });
+});
+
+describe('OrderStaffNoteService — đưa ghi chú kho sang Pancake (cờ pancake.staff_note_enabled)', () => {
+  const fakeQueue = () => ({ name: 'pancake-push', getJob: jest.fn().mockResolvedValue(null), add: jest.fn().mockResolvedValue({}) });
+  const fakeConfig = (value: unknown) => ({ get: jest.fn().mockResolvedValue(value) });
+
+  it('cờ bật + ghi chú đổi → xếp đúng một job staff-note của đơn, sau khi transaction đã commit', async () => {
+    const queue = fakeQueue();
+    const config = fakeConfig(true);
+    const { svc, prisma } = setup({ config, queue });
+    const r = await svc.save('cskh1', 'TB1', 'Gọi khách trước khi giao', null);
+    expect(r.changed).toBe(true);
+    expect(config.get).toHaveBeenCalledWith('pancake.staff_note_enabled', false);
+    expect(queue.add).toHaveBeenCalledTimes(1);
+    expect(queue.add).toHaveBeenCalledWith('staff-note', { orderId: 'o1' }, { jobId: 'staff-note-o1' });
+    expect(prisma.$transaction.mock.invocationCallOrder[0]).toBeLessThan(queue.add.mock.invocationCallOrder[0]!);
+  });
+
+  it('xoá ghi chú (chữ rỗng) cũng là đổi → xếp job để gỡ chữ cũ khỏi đơn Pancake', async () => {
+    const queue = fakeQueue();
+    const { svc } = setup({ current: { note: 'Cũ', updatedAt: T0, updatedById: 'a2' }, config: fakeConfig(true), queue });
+    const r = await svc.save('cskh1', 'o1', '', T0.toISOString());
+    expect(r).toMatchObject({ changed: true, staffNote: null });
+    expect(queue.add).toHaveBeenCalledWith('staff-note', { orderId: 'o1' }, { jobId: 'staff-note-o1' });
+  });
+
+  it('job staff-note cùng id đã xong (completed/failed) → gỡ rồi xếp lại, để lần lưu sau vẫn chạy', async () => {
+    const queue = fakeQueue();
+    const finished = { getState: jest.fn().mockResolvedValue('completed'), remove: jest.fn().mockResolvedValue(undefined) };
+    queue.getJob.mockResolvedValue(finished);
+    const { svc } = setup({ config: fakeConfig(true), queue });
+    await svc.save('cskh1', 'o1', 'Gói kỹ', null);
+    expect(queue.getJob).toHaveBeenCalledWith('staff-note-o1');
+    expect(finished.remove).toHaveBeenCalledTimes(1);
+    expect(queue.add).toHaveBeenCalledTimes(1);
+  });
+
+  it('ghi chú không đổi → không xếp job', async () => {
+    const queue = fakeQueue();
+    const { svc } = setup({ current: { note: 'Giữ nguyên', updatedAt: T0, updatedById: 'cskh1' }, config: fakeConfig(true), queue });
+    const r = await svc.save('cskh1', 'o1', 'Giữ nguyên', T0.toISOString());
+    expect(r.changed).toBe(false);
+    expect(queue.add).not.toHaveBeenCalled();
+  });
+
+  it('cờ tắt hoặc sai kiểu (chỉ đúng boolean true mới bật) → lưu bình thường, không xếp job', async () => {
+    for (const value of [false, 'true', 1, null, undefined]) {
+      const queue = fakeQueue();
+      const { svc } = setup({ config: fakeConfig(value), queue });
+      const r = await svc.save('cskh1', 'o1', 'Gói kỹ', null);
+      expect(r.changed).toBe(true);
+      expect(queue.add).not.toHaveBeenCalled();
+      expect(queue.getJob).not.toHaveBeenCalled();
+    }
+  });
+
+  it('không có dịch vụ cấu hình hoặc không có hàng đợi (khởi tạo trực tiếp) → chỉ lưu ghi chú, không ném', async () => {
+    const queue = fakeQueue();
+    const noConfig = setup({ queue });
+    await expect(noConfig.svc.save('cskh1', 'o1', 'Gói kỹ', null)).resolves.toMatchObject({ changed: true });
+    expect(queue.add).not.toHaveBeenCalled();
+
+    const config = fakeConfig(true);
+    const noQueue = setup({ config });
+    await expect(noQueue.svc.save('cskh1', 'o1', 'Gói kỹ', null)).resolves.toMatchObject({ changed: true });
+    expect(config.get).not.toHaveBeenCalled();
+
+    const none = setup();
+    await expect(none.svc.save('cskh1', 'o1', 'Gói kỹ', null)).resolves.toMatchObject({ changed: true });
+  });
+
+  it('đọc cờ lỗi → lưu bình thường, không xếp job', async () => {
+    const queue = fakeQueue();
+    const config = { get: jest.fn().mockRejectedValue(new Error('db down')) };
+    const { svc } = setup({ config, queue });
+    await expect(svc.save('cskh1', 'o1', 'Gói kỹ', null)).resolves.toMatchObject({ changed: true });
+    expect(queue.add).not.toHaveBeenCalled();
+  });
+
+  it('xếp job lỗi (Redis hỏng) → ghi log lỗi, lần lưu vẫn thành công và trả đúng kết quả', async () => {
+    const error = jest.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
+    try {
+      const queue = fakeQueue();
+      queue.add.mockRejectedValue(new Error('redis down'));
+      const { svc, tx } = setup({ config: fakeConfig(true), queue });
+      const r = await svc.save('cskh1', 'TB1', 'Gọi khách trước khi giao', null);
+      expect(r).toMatchObject({ orderId: 'o1', code: 'TB1', changed: true, staffNote: { note: 'Gọi khách trước khi giao' } });
+      expect(tx.orderStaffNote.upsert).toHaveBeenCalledTimes(1);
+      expect(error).toHaveBeenCalledTimes(1);
+      expect(error.mock.calls[0]![0]).toEqual(expect.stringContaining('TB1'));
+      expect(error.mock.calls[0]![0]).toEqual(expect.stringContaining('redis down'));
+    } finally {
+      error.mockRestore();
+    }
+  });
+
+  it('lưu bị từ chối (409 mốc cũ, 400 đơn đã đóng, 404) → không xếp job', async () => {
+    const stale = fakeQueue();
+    await expect(setup({ current: { note: 'Của người khác', updatedAt: T1, updatedById: 'a2' }, config: fakeConfig(true), queue: stale }).svc.save('cskh1', 'o1', 'Bản của tôi', T0.toISOString())).rejects.toBeInstanceOf(
+      ConflictException,
+    );
+    const closed = fakeQueue();
+    await expect(setup({ status: 'DELIVERED', config: fakeConfig(true), queue: closed }).svc.save('cskh1', 'o1', 'Muộn', null)).rejects.toBeInstanceOf(BadRequestException);
+    const missing = fakeQueue();
+    await expect(setup({ order: null, config: fakeConfig(true), queue: missing }).svc.save('cskh1', 'x', 'a', null)).rejects.toBeInstanceOf(NotFoundException);
+    for (const q of [stale, closed, missing]) expect(q.add).not.toHaveBeenCalled();
   });
 });
 

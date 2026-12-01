@@ -96,6 +96,8 @@ export interface PancakeBodyContext {
   recyclingNote?: string | null;
   /** Dòng quà hiện vật 0đ gắn kèm đơn (xem giftNoteSegment) — dựng riêng vì quà nằm ở bảng đổi quà, không ở dòng đơn. */
   giftNote?: string | null;
+  /** Đoạn "Ghi chú kho: …" (pancakeStaffNoteSegment), chỉ có khi cờ pancake.staff_note_enabled bật. */
+  staffNote?: string | null;
   isPancakeLine?: PancakeLinePredicate;
 }
 
@@ -278,8 +280,9 @@ export function pancakeOrderNote(
   paymentNote: string,
   customerNote?: string | null,
   giftNote?: string | null,
+  staffNote?: string | null,
 ): string {
-  return [`Order code: ${code}`, recyclingNote, giftNote, paymentNote, customerDeliveryNote(customerNote)].filter(Boolean).join(' | ');
+  return [`Order code: ${code}`, recyclingNote, giftNote, paymentNote, customerDeliveryNote(customerNote), staffNote].filter(Boolean).join(' | ');
 }
 
 /**
@@ -354,7 +357,7 @@ export function buildPancakeOrderBody(order: PancakePushOrder, ctx: PancakeBodyC
     transfer_money: prepaid,
     cod,
     custom_id: order.code,
-    note: pancakeOrderNote(order.code, ctx.recyclingNote, pancakePaymentNote(state, order.paymentMethod, amountDue, cod), order.note, ctx.giftNote),
+    note: pancakeOrderNote(order.code, ctx.recyclingNote, pancakePaymentNote(state, order.paymentMethod, amountDue, cod), order.note, ctx.giftNote, ctx.staffNote),
     extension: {
       external_order_id: order.code,
       invoice_request: inv

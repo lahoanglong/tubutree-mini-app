@@ -1,6 +1,12 @@
-import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, Injectable, Logger, NotFoundException, Optional } from '@nestjs/common';
+import { InjectQueue } from '@nestjs/bullmq';
+import type { Queue } from 'bullmq';
 import type { OrderStatus, Prisma } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
+import { QUEUE_PANCAKE_PUSH } from '../../jobs/queues';
+import { SystemConfigService } from '../system-config/system-config.service';
+import { enqueuePancakeStaffNote } from '../integrations/pancake/pancake-queue';
+import { pancakeStaffNoteEnabled } from '../integrations/pancake/pancake-staff-note';
 
 /** Độ dài tối đa của ghi chú nội bộ (DTO kiểm cùng số; ô nhập web dùng chung số này qua input-limits.table). */
 export const ORDER_STAFF_NOTE_MAX = 500;
@@ -41,17 +47,41 @@ const STATUS_CLOSED_TEXT: Partial<Record<OrderStatus, string>> = {
 
 /**
  * Ghi chú nội bộ CSKH/Admin gửi kho trên đơn còn mở. Không đụng `orders.note` (lời khách gõ lúc đặt, in lên phiếu và gửi Pancake),
- * không báo khách. Mỗi lần đổi chữ ghi một dòng admin_audit_logs trong cùng transaction.
+ * không báo khách. Mỗi lần đổi chữ ghi một dòng admin_audit_logs trong cùng transaction. Cờ pancake.staff_note_enabled bật thì sau khi lưu
+ * xếp job đưa ghi chú vào đơn Pancake (mặc định tắt).
  */
 @Injectable()
 export class OrderStaffNoteService {
-  constructor(private readonly prisma: PrismaService) {}
+  private readonly logger = new Logger(OrderStaffNoteService.name);
+
+  constructor(
+    private readonly prisma: PrismaService,
+    // Optional: test và nơi khởi tạo trực tiếp không có hàng đợi/cấu hình thì chỉ lưu ghi chú, như trước khi có cờ.
+    @Optional() private readonly config?: SystemConfigService,
+    @Optional() @InjectQueue(QUEUE_PANCAKE_PUSH) private readonly pancakeQueue?: Queue,
+  ) {}
 
   /**
    * `baseUpdatedAt`: mốc của ghi chú người sửa đang thấy (null = lúc mở chưa có ghi chú). Người khác vừa lưu chen giữa thì mốc lệch và
    * lệnh bị từ chối 409, để không ghi đè mất chữ của đồng nghiệp. Chữ rỗng là xoá ghi chú.
    */
   async save(actorId: string, idOrCode: string, note: string, baseUpdatedAt: string | null) {
+    const result = await this.saveNote(actorId, idOrCode, note, baseUpdatedAt);
+    if (result.changed) await this.queuePancakeNote(result.orderId, result.code);
+    return result;
+  }
+
+  /** Sau commit. Lỗi xếp hàng không làm hỏng lần lưu: ghi chú đã lưu và vẫn in trên phiếu soạn hàng; lần lưu sau xếp lại. */
+  private async queuePancakeNote(orderId: string, code: string): Promise<void> {
+    if (!this.pancakeQueue || !(await pancakeStaffNoteEnabled(this.config))) return;
+    try {
+      await enqueuePancakeStaffNote(this.pancakeQueue, orderId);
+    } catch (err) {
+      this.logger.error(`Không xếp được job gửi ghi chú kho đơn ${code} sang Pancake: ${err instanceof Error ? err.message : String(err)}`);
+    }
+  }
+
+  private async saveNote(actorId: string, idOrCode: string, note: string, baseUpdatedAt: string | null) {
     const order = await this.prisma.order.findFirst({ where: { OR: [{ id: idOrCode }, { code: idOrCode }] }, select: { id: true, code: true, status: true } });
     if (!order) throw new NotFoundException('Không tìm thấy đơn hàng.');
     if (!STAFF_NOTE_OPEN_STATUSES.includes(order.status)) {
