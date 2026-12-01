@@ -158,7 +158,7 @@ describe('overLimitNote', () => {
 
   it('vượt giới hạn mỗi khách: nêu giới hạn và số đang mua', () => {
     const line = variationLinePreview(variation, item({ perUserLimit: 3 }), 5);
-    expect(overLimitNote(line, 5)).toBe('Giá Giờ vàng tối đa 3 sản phẩm mỗi khách. Mua 5 thì cả dòng tính giá thường.');
+    expect(overLimitNote(line, 5)).toBe('Giờ vàng tối đa 3 sản phẩm mỗi khách. Mua 5 thì cả dòng tính giá thường.');
   });
 
   it('vượt số suất còn lại của đợt: câu riêng, không "Chỉ còn", viết hoa Giờ vàng', () => {
@@ -265,7 +265,7 @@ describe('overLimitNote với giỏ có sẵn', () => {
 
   it('giỏ rỗng vẫn ra câu cũ', () => {
     const line = variationLinePreview(variation, item({ perUserLimit: 3 }), 5, 0);
-    expect(overLimitNote(line, 5)).toBe('Giá Giờ vàng tối đa 3 sản phẩm mỗi khách. Mua 5 thì cả dòng tính giá thường.');
+    expect(overLimitNote(line, 5)).toBe('Giờ vàng tối đa 3 sản phẩm mỗi khách. Mua 5 thì cả dòng tính giá thường.');
   });
 
   it('vượt do số suất còn lại của đợt mà giỏ có sẵn: vẫn câu giỏ, không "Chỉ còn" và không "giờ vàng" viết thường', () => {
@@ -288,7 +288,7 @@ describe('overLimitNote với giỏ có sẵn', () => {
   it('giỏ đã vượt suất từ trước (5 > 3): nói dòng giỏ đang tính giá thường, không đổ cho phần thêm', () => {
     const line = variationLinePreview(variation, item({ perUserLimit: 3 }), 1, 5);
     const note = overLimitNote(line, 1);
-    expect(note).toBe('Giỏ đã có 5, quá 3 suất Giờ vàng nên cả dòng đang tính giá thường.');
+    expect(note).toBe('Giỏ có 5, quá 3 suất Giờ vàng nên cả dòng tính giá thường.');
     expect(note).not.toMatch(/Thêm 1/);
     // Chip và ô giá vẫn là giá Giờ vàng (giá một đơn vị), chỉ dòng giỏ mất giá.
     expect(line.pricing.isFlash).toBe(true);
@@ -298,7 +298,7 @@ describe('overLimitNote với giỏ có sẵn', () => {
 
   it('giỏ đã vượt suất còn lại của đợt: cùng câu, nêu số suất đang áp', () => {
     const line = variationLinePreview(variation, item({ quota: 10, soldCount: 8, perUserLimit: 5 }), 1, 4);
-    expect(overLimitNote(line, 1)).toBe('Giỏ đã có 4, quá 2 suất Giờ vàng nên cả dòng đang tính giá thường.');
+    expect(overLimitNote(line, 1)).toBe('Giỏ có 4, quá 2 suất Giờ vàng nên cả dòng tính giá thường.');
   });
 });
 
@@ -404,7 +404,7 @@ describe('variationLinePreview và overLimitNote với perUserLeft đọc từ s
   it('còn bằng giới hạn (chưa mua gì): nói theo giới hạn mỗi khách như trước', () => {
     const line = variationLinePreview(variation, item({ perUserLeft: 3 }), 4);
     expect(line).toMatchObject({ allowance: 3, allowanceBy: 'perUser' });
-    expect(overLimitNote(line, 4)).toBe('Giá Giờ vàng tối đa 3 sản phẩm mỗi khách. Mua 4 thì cả dòng tính giá thường.');
+    expect(overLimitNote(line, 4)).toBe('Giờ vàng tối đa 3 sản phẩm mỗi khách. Mua 4 thì cả dòng tính giá thường.');
   });
 
   it('suất còn lại của đợt (2) ít hơn perUserLeft (5): đợt chặn', () => {

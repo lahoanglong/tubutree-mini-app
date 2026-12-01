@@ -10,7 +10,7 @@ export const gameMoreCopy = {
   /** Nút vé giữ lửa khi chưa đủ nước: nói rõ thiếu để làm gì. */
   freezeShort: (missing: number) => `Giữ chuỗi (cần thêm ${drops(missing)})`,
   freezeHint: (dew: number | null) =>
-    `Vé giữ lửa giúp chuỗi không đứt khi bạn lỡ 1 ngày. Giọt sương sáng tặng ${dew == null ? '💧' : drops(dew)} mỗi ngày.`,
+    `Vé giữ lửa giữ chuỗi khi bạn lỡ 1 ngày. Giọt sương sáng tặng ${dew == null ? '💧' : drops(dew)} mỗi ngày.`,
   /** Thẻ câu đố có ba trạng thái khác nhau: đã làm xong, chưa có câu, tải lỗi. */
   quiz: {
     done: 'Bạn đã hoàn thành câu đố hôm nay 🎉',

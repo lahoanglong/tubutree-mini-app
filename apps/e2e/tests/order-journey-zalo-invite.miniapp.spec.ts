@@ -208,7 +208,7 @@ for (const width of [360, 393] as const) {
       mockProfile(api, { referralShareCardEnabled: true });
       await page.goto('/profile?section=referral');
       const progress = page.getByTestId('invite-progress');
-      await expect(progress).toHaveText('4 bạn đã nhận mã · 2 bạn đã mua đơn đầu · 1 bạn đã đủ điều kiện, bạn nhận 5.000 Điểm Xanh', { timeout: 15_000 });
+      await expect(progress).toHaveText('4 bạn nhận mã · 2 bạn mua đơn đầu · 1 bạn đủ điều kiện, bạn nhận 5.000 Điểm Xanh', { timeout: 15_000 });
       await expect(page.getByText(/^Đã mời thành công/)).toHaveCount(0);
       await noOverflow(page);
       await shot(page, `mini-${width}-profile-invite-after`);

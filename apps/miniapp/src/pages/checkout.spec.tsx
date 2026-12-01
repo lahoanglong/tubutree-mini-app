@@ -520,9 +520,9 @@ describe('CheckoutPage — Ví bị mờ phải nói lý do, số điểm có d�
     mocks.getLoyalty.mockResolvedValue({ pointsBalance: 65_000, lockedPoints: 64_952, redeemablePoints: 48 });
     renderPage();
     expect(await pointsSwitch('Dùng 48 Điểm Xanh (-48đ)')).not.toBeChecked();
-    expect(screen.queryByText(/^64\.952 điểm từ đơn còn trong hạn/)).toBeNull();
+    expect(screen.queryByText(/^64\.952 điểm chưa dùng được/)).toBeNull();
     const info = await openPointsInfo();
-    expect(within(info).getByText(/^64\.952 điểm từ đơn còn trong hạn/)).toHaveAttribute('data-points-note', 'lock');
+    expect(within(info).getByText(/^64\.952 điểm chưa dùng được/)).toHaveAttribute('data-points-note', 'lock');
   });
 
   it('bật dùng điểm: "Dùng 1.250 Điểm Xanh (-12.500đ)" theo số báo giá trừ', async () => {
@@ -958,7 +958,7 @@ describe('CheckoutPage — thiếu địa chỉ: nút Đặt hàng khoá có lý
     mocks.checkoutQuote.mockRejectedValue(new Error('Mạng lỗi'));
     renderPage();
     const bar = await screen.findByTestId('sticky-bar');
-    await waitFor(() => expect(within(bar).getByRole('status')).toHaveTextContent('Chưa tính được tổng tiền. Bấm Thử lại ở phần tóm tắt rồi đặt hàng.'));
+    await waitFor(() => expect(within(bar).getByRole('status')).toHaveTextContent('Chưa tính được tổng tiền. Bấm Thử lại ở phần tóm tắt nhé.'));
     expect(within(bar).getByRole('button')).toBeDisabled();
   });
 
@@ -2801,7 +2801,7 @@ describe('CheckoutPage — gửi lỗi mạng (hk)', () => {
     await placeOrderClick();
     const retry = await screen.findByText('Thử lại · 70.000đ');
     const status = screen.getAllByRole('status').find((el) => el.textContent?.includes('Chưa rõ đơn đã ghi nhận chưa'));
-    expect(status).toHaveTextContent('Chưa rõ đơn đã ghi nhận chưa. Bấm Thử lại để gửi lại, hệ thống không tạo đơn trùng.');
+    expect(status).toHaveTextContent('Chưa rõ đơn đã ghi nhận chưa. Bấm Thử lại, Tubu không tạo đơn trùng.');
     expect(screen.queryByText(/Đặt hàng · /)).not.toBeInTheDocument();
     await waitFor(() => expect(retry.closest('button')).not.toBeDisabled());
     fireEvent.click(retry);
@@ -2837,7 +2837,7 @@ describe('CheckoutPage — gửi lỗi mạng (hk)', () => {
     fireEvent.click(within(paymentBox()).getByRole('radio', { name: /Chuyển khoản ngân hàng/ }));
     expect(await screen.findByText('Đặt hàng · 70.000đ')).toBeInTheDocument();
     expect(screen.queryByText(/Thử lại · /)).not.toBeInTheDocument();
-    expect(screen.queryByText(/hệ thống không tạo đơn trùng/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Tubu không tạo đơn trùng/)).not.toBeInTheDocument();
     expect(screen.getByTestId('place-notice')).not.toHaveTextContent('Bấm Thử lại');
     fireEvent.click(screen.getByText('Đặt hàng · 70.000đ'));
     await waitFor(() => expect(mocks.openSnackbar).toHaveBeenCalledWith({ text: 'Đơn trước có thể đã được tạo. Kiểm tra mục Đơn hàng trước khi đặt lại.', type: 'error' }));
@@ -2864,7 +2864,7 @@ describe('CheckoutPage — gửi lỗi mạng (hk)', () => {
     await waitFor(() => expect(mocks.updateCartItem).toHaveBeenCalledWith('ci1', 1));
     const btn = await screen.findByText('Đặt hàng · 45.000đ');
     expect(screen.queryByText(/Thử lại · /)).not.toBeInTheDocument();
-    expect(screen.queryByText(/hệ thống không tạo đơn trùng/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Tubu không tạo đơn trùng/)).not.toBeInTheDocument();
     await waitFor(() => expect(btn.closest('button')).not.toBeDisabled());
     fireEvent.click(btn);
     await waitFor(() => expect(mocks.openSnackbar).toHaveBeenCalledWith({ text: 'Đơn trước có thể đã được tạo. Kiểm tra mục Đơn hàng trước khi đặt lại.', type: 'error' }));
@@ -4265,7 +4265,7 @@ describe('CheckoutPage — địa chỉ gọn, đổi trong 2 chạm, xem trư�
     expect(card).toHaveTextContent('Techcombank');
     expect(card).toHaveTextContent('CONG TY TUBU TREE');
     expect(card).toHaveTextContent('70.000');
-    expect(card).toHaveTextContent('Mã QR đúng số tiền và nội dung hiện ngay sau khi bạn bấm Đặt hàng.');
+    expect(card).toHaveTextContent('Mã QR đúng số tiền, nội dung hiện ngay khi bạn bấm Đặt hàng.');
     expect(document.querySelector('img[alt="VietQR"], img[src*="vietqr"], canvas')).toBeNull();
     expect(vi.mocked(trackEvent)).toHaveBeenCalledWith('transfer_preview_shown', 'miniapp', {});
   });

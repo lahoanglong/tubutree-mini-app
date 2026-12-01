@@ -30,26 +30,26 @@ describe('grantDoneText', () => {
 
 describe('grantPermissionsHint', () => {
   it('người chưa là nhân viên: nhắc chọn trống chỉ dùng quầy, Đổi rác, chấm công', () => {
-    expect(grantPermissionsHint(null)).toBe('Không chọn nhóm nào: chỉ dùng quầy thu ngân, Đổi rác và chấm công.');
+    expect(grantPermissionsHint(null)).toBe('Không chọn nhóm: chỉ dùng quầy thu ngân, Đổi rác, chấm công.');
   });
 
   it('người đã là nhân viên: nêu nhóm đang có, nói lưu sẽ thay và để trống thì giữ nguyên', () => {
     const text = grantPermissionsHint(['Kho', 'Kế toán']);
-    expect(text).toContain('Nhóm đang có: Kho, Kế toán');
-    expect(text).toContain('thay bằng nhóm bạn chọn');
-    expect(text).toContain('giữ nguyên nhóm đang có');
+    expect(text).toContain('Đã là nhân viên (nhóm: Kho, Kế toán)');
+    expect(text).toContain('thay bằng nhóm đã chọn');
+    expect(text).toContain('Không chọn: giữ nguyên');
     expect(text).not.toContain('chỉ dùng quầy');
   });
 
   it('nhân viên chưa có nhóm nào', () => {
-    expect(grantPermissionsHint([])).toContain('Nhóm đang có: chưa có nhóm nào');
+    expect(grantPermissionsHint([])).toContain('(nhóm: chưa có nhóm nào)');
   });
 
   it('SĐT trùng lời mời đang chờ có nhóm: nêu nhóm của lời mời, nói lưu sẽ thay và để trống thì giữ nhóm của lời mời', () => {
     const text = grantPermissionsHint(null, ['Kho', 'Kế toán']);
-    expect(text).toContain('Lời mời đang chờ với nhóm: Kho, Kế toán');
-    expect(text).toContain('thay bằng nhóm bạn chọn');
-    expect(text).toContain('giữ nguyên nhóm của lời mời');
+    expect(text).toContain('Lời mời đang chờ (nhóm: Kho, Kế toán)');
+    expect(text).toContain('thay bằng nhóm đã chọn');
+    expect(text).toContain('Không chọn: giữ nguyên');
     expect(text).not.toContain('chỉ dùng quầy');
   });
 
@@ -59,7 +59,7 @@ describe('grantPermissionsHint', () => {
   });
 
   it('đã là nhân viên thì ưu tiên nhóm đang có, không nói lời mời', () => {
-    expect(grantPermissionsHint(['Kho'], ['Kế toán'])).toContain('Nhóm đang có: Kho');
+    expect(grantPermissionsHint(['Kho'], ['Kế toán'])).toContain('(nhóm: Kho)');
     expect(grantPermissionsHint(['Kho'], ['Kế toán'])).not.toContain('Lời mời');
   });
 });

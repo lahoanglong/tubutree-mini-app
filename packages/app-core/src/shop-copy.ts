@@ -50,7 +50,7 @@ export const SHOP_COPY: Record<string, string> = {
   'flash.endedCta': 'Xem khung giờ tiếp theo',
   'flash.priceChangedBody': 'Vài món Giờ vàng vừa hết suất hoặc hết giờ. Bạn xem lại giỏ nhé.',
   'flash.overLimitError': 'Giá Giờ vàng chỉ áp cho {n} sản phẩm mỗi khách. Bạn giảm số lượng rồi đặt lại nhé.',
-  'flash.soldOutError': 'Suất Giờ vàng vừa hết, sản phẩm về giá thường. Bạn xem lại giỏ nhé.',
+  'flash.soldOutError': 'Suất Giờ vàng vừa hết, món về giá thường. Bạn xem lại giỏ nhé.',
   'flash.notifyStart': '{name} đang có giá Giờ vàng tới {time}.',
 
   'rank.tabsLabel': 'Danh mục bán chạy',
@@ -107,7 +107,7 @@ export const SHOP_COPY: Record<string, string> = {
   'ctv.featured.copyFail': 'Không chép được, hãy chép link thủ công.',
   'ctv.featured.copyAria': 'Chép link giới thiệu {name}',
   'ctv.featured.copiedAria': 'Đã chép link giới thiệu {name}',
-  'ctv.featured.note': 'Ước tính theo giá đang hiển thị, hoa hồng thật tính trên số tiền khách đã trả.',
+  'ctv.featured.note': 'Ước tính theo giá hiện tại; hoa hồng thật tính trên tiền khách trả.',
   'ctv.featured.empty': 'Chưa có sản phẩm nào có hoa hồng để chia sẻ.',
   'ctv.featured.error': 'Chưa tải được danh sách sản phẩm.',
   'ctv.featured.retry': 'Thử lại',
@@ -430,13 +430,13 @@ export const SHOP_COPY: Record<string, string> = {
   'guestCart.retry': 'Thử lại',
   'guestCart.removeAria': 'Xoá {name} khỏi giỏ hàng',
   // Trang giỏ sau khi đăng nhập: món chọn lúc chưa đăng nhập đã chuyển vào giỏ tài khoản, chỉ báo khi có món không chuyển đủ.
-  'guestCart.mergeFailed': '{n} món chọn trước khi đăng nhập không thêm được vì hết hàng hoặc ngừng bán.',
-  'guestCart.mergeReduced': '{n} món chọn trước khi đăng nhập đã giảm số lượng cho khớp số hàng còn.',
-  'guestCart.mergeKept': '{n} món chọn trước khi đăng nhập chưa chuyển được vào giỏ. Mở lại giỏ để thử lại.',
+  'guestCart.mergeFailed': '{n} món chọn lúc chưa đăng nhập không thêm được: hết hàng hoặc ngừng bán.',
+  'guestCart.mergeReduced': '{n} món chọn lúc chưa đăng nhập đã giảm theo số hàng còn.',
+  'guestCart.mergeKept': '{n} món chọn lúc chưa đăng nhập chưa vào giỏ. Mở lại giỏ để thử lại.',
   'guestCart.itemFallback': 'Sản phẩm trong giỏ',
   // Thanh toán (K2): Mini App và web cùng một nguồn chữ
   'checkout.addressNeeded': 'Chọn địa chỉ giao hàng để đặt hàng.',
-  'checkout.quoteFailed': 'Chưa tính được tổng tiền. Bấm Thử lại ở phần tóm tắt rồi đặt hàng.',
+  'checkout.quoteFailed': 'Chưa tính được tổng tiền. Bấm Thử lại ở phần tóm tắt nhé.',
   'checkout.addressFix': 'Sửa địa chỉ giao hàng rồi đặt hàng.',
   'checkout.totalPending': 'Chưa tính',
   'checkout.shipNeedsAddress': 'Nhập địa chỉ để tính phí',
@@ -444,7 +444,7 @@ export const SHOP_COPY: Record<string, string> = {
   'checkout.shipEstimateValue': '{fee} (ước tính)',
   'checkout.calculating': 'Đang tính…',
   'checkout.priceChangedHint': 'Giá ưu đãi đã thay đổi. Bạn cập nhật giá mới rồi đặt tiếp nhé.',
-  'checkout.priceChangedBody': 'Vài món Giờ vàng đã hết suất hoặc hết giờ nên giá đổi. Bạn cập nhật rồi đặt tiếp nhé.',
+  'checkout.priceChangedBody': 'Vài món Giờ vàng hết suất hoặc hết giờ nên đổi giá. Cập nhật rồi đặt nhé.',
   'checkout.priceAccept': 'Cập nhật giá mới',
   'checkout.priceViewCart': 'Xem lại giỏ hàng',
   'checkout.priceUpdated': 'Đã cập nhật giá. Tổng mới {price}.',
@@ -457,7 +457,7 @@ export const SHOP_COPY: Record<string, string> = {
   'checkout.selectionLostHeading': 'Món bạn chọn không còn trong giỏ',
   'checkout.selectionLostBody': 'Có thể bạn đã bỏ món đó ở nơi khác. Về giỏ để chọn lại nhé.',
   'checkout.retryWith': 'Thử lại · {price}',
-  'checkout.retryNote': 'Chưa rõ đơn đã ghi nhận chưa. Bấm Thử lại để gửi lại, hệ thống không tạo đơn trùng.',
+  'checkout.retryNote': 'Chưa rõ đơn đã ghi nhận chưa. Bấm Thử lại, Tubu không tạo đơn trùng.',
   'checkout.fixLinesHint': 'Sửa sản phẩm đang báo lỗi để đặt tiếp.',
   'checkout.taxCodeInvalid': 'Mã số thuế gồm 10 số (chi nhánh thêm -3 số) hoặc 12 số.',
   'checkout.moreLines': 'Xem thêm {n} sản phẩm',
@@ -488,7 +488,7 @@ export const SHOP_COPY: Record<string, string> = {
   'checkout.transferBank': 'Ngân hàng',
   'checkout.transferHolder': 'Chủ tài khoản',
   'checkout.transferAmount': 'Số tiền chuyển',
-  'checkout.transferNote': 'Mã QR đúng số tiền và nội dung hiện ngay sau khi bạn bấm Đặt hàng.',
+  'checkout.transferNote': 'Mã QR đúng số tiền, nội dung hiện ngay khi bạn bấm Đặt hàng.',
   // Một dòng dưới mỗi cách thanh toán: điều khách cần biết trước khi chọn (theo đúng xử lý của máy chủ: COD và Ví xác nhận ngay; chuyển khoản chờ tiền về,
   // qua webhook ngân hàng hoặc ops bấm tay, nên câu không hứa "tự" hay "ngay")
   'checkout.payCueCod': 'Không cần trả trước',
@@ -620,7 +620,7 @@ export const SHOP_COPY: Record<string, string> = {
   'search.clearFilters': 'Xoá tất cả',
   // Trang Bộ quà tặng & combo khởi đầu (web /bo-qua-tang, Mini App /gift-combos): số tiền đều do máy chủ trả.
   'giftCombos.title': 'Bộ quà tặng & combo khởi đầu',
-  'giftCombos.intro': 'Combo xanh chọn sẵn, giá cả bộ đã giảm. Thêm cả bộ vào giỏ một chạm.',
+  'giftCombos.intro': 'Combo xanh chọn sẵn, giá cả bộ đã giảm, thêm vào giỏ một chạm.',
   'giftCombos.metaDescription': 'Bộ quà tặng và combo khởi đầu sống xanh của Tubu Tree: giá cả bộ đã giảm, thêm vào giỏ một chạm, kèm Miễn phí giao hàng và quà dùng thử theo mốc đơn.',
   'giftCombos.freeship': 'Miễn phí giao hàng cho đơn từ {amount}',
   'giftCombos.gift': 'Tặng quà dùng thử 0đ cho đơn từ {amount}',
@@ -707,8 +707,8 @@ export const SHOP_COPY: Record<string, string> = {
   'invite.landing.title': 'Mời bạn sống xanh cùng Tubu Tree',
   'invite.landing.body': 'Một người bạn đã mời bạn ghé Tubu Tree.',
   'invite.landing.cta': 'Bắt đầu mua sắm',
-  'invite.progress': '{a} bạn đã nhận mã · {b} bạn đã mua đơn đầu · {c} bạn đã đủ điều kiện, bạn nhận {points} Điểm Xanh',
-  'invite.progressNoPoints': '{a} bạn đã nhận mã · {b} bạn đã mua đơn đầu',
+  'invite.progress': '{a} bạn nhận mã · {b} bạn mua đơn đầu · {c} bạn đủ điều kiện, bạn nhận {points} Điểm Xanh',
+  'invite.progressNoPoints': '{a} bạn nhận mã · {b} bạn mua đơn đầu',
   // Hộp Xanh ở giỏ và thanh toán (chữ chỉ có ở web nằm ở GREEN_BOX_WEB_COPY của commerce/green-box.ts). Bậc và % đọc từ máy chủ, không gõ cứng.
   'greenBox.name': 'Hộp Xanh',
   'greenBox.cartHint': 'Thêm {n} món nữa giảm {pct}% Hộp Xanh',
@@ -826,15 +826,15 @@ export const SHOP_COPY: Record<string, string> = {
   'arcade.hub.sub': 'Chơi vui, nhận Giọt nước vào Vườn',
   'arcade.dew.title': 'Hứng Sương Tinh Khiết',
   'arcade.dew.desc': 'Kéo chiếc lá hứng sương, né hoá chất. 40 giây.',
-  'arcade.dew.how': 'Kéo chiếc lá sang trái, phải để hứng sương. Né giọt hoá chất và bụi mịn kẻo mất tim.',
+  'arcade.dew.how': 'Kéo lá sang trái, phải để hứng sương. Né hoá chất, bụi mịn kẻo mất tim.',
   // Áo Noel (`theme.seasonal` = christmas): hộp quà đỏ là món 30 điểm sẵn có, gấp 3 bông tuyết 10 điểm; luật và điểm không đổi.
   'arcade.dew.xmasTitle': 'Hứng Bông Tuyết & Hộp Quà Xanh',
-  'arcade.dew.xmasHow': 'Kéo xe trượt hứng bông tuyết và hộp quà đỏ (x3 điểm). Né giọt hoá chất và bụi mịn kẻo mất tim.',
+  'arcade.dew.xmasHow': 'Kéo xe trượt hứng tuyết và quà đỏ (x3 điểm). Né hoá chất, bụi mịn kẻo mất tim.',
   'arcade.dew.keys': 'Bàn phím: mũi tên trái, phải để di chuyển chiếc lá.',
   'arcade.dew.aria': 'Hứng Sương Tinh Khiết: kéo hoặc dùng mũi tên trái, phải để di chuyển chiếc lá hứng sương',
   'arcade.rush.title': 'Phân Loại Vỏ Chai Thần Tốc',
   'arcade.rush.desc': 'Đưa từng món về đúng trạm. 45 giây.',
-  'arcade.rush.how': 'Vuốt hoặc chạm trạm: trái là Thu Hồi, phải là Châm Đầy, xuống là Ủ Phân. Chọn sai bị trừ 2 giây.',
+  'arcade.rush.how': 'Vuốt hoặc chạm trạm: trái Thu Hồi, phải Châm Đầy, xuống Ủ Phân. Sai trừ 2 giây.',
   'arcade.rush.keys': 'Bàn phím: mũi tên trái, phải, xuống để chọn trạm.',
   'arcade.rush.aria': 'Phân Loại Vỏ Chai Thần Tốc: chạm trạm hoặc dùng mũi tên trái, phải, xuống để chọn trạm cho món đang hiện',
   'arcade.station.return': 'Trạm Thu Hồi Đổi Quà TubuTree',
@@ -849,8 +849,8 @@ export const SHOP_COPY: Record<string, string> = {
   'arcade.window.SUONG_SOM': 'Khung Giờ Sương Sớm',
   'arcade.window.MUA_RAO': 'Mưa Rào Tối',
   'arcade.badge.label': '🌤️ Khung Giờ Sương Sớm (06:30–09:00) & 🌧️ Mưa Rào Tối (20:00–22:00): +1 lượt thưởng Game',
-  'arcade.badge.active.SUONG_SOM': 'Đang là Khung Giờ Sương Sớm: hôm nay bạn có thêm 1 lượt thưởng Game',
-  'arcade.badge.active.MUA_RAO': 'Đang là Mưa Rào Tối: hôm nay bạn có thêm 1 lượt thưởng Game',
+  'arcade.badge.active.SUONG_SOM': 'Đang là Khung Giờ Sương Sớm: hôm nay có thêm 1 lượt thưởng Game',
+  'arcade.badge.active.MUA_RAO': 'Đang là Mưa Rào Tối: hôm nay có thêm 1 lượt thưởng Game',
   'arcade.badge.next.SUONG_SOM': 'Khung tiếp theo: Khung Giờ Sương Sớm từ 06:30',
   'arcade.badge.next.MUA_RAO': 'Khung tiếp theo: Mưa Rào Tối từ 20:00',
   // Chữ vẽ trong canvas (HUD) và chữ chạm của lớp phủ.
@@ -884,7 +884,7 @@ export const SHOP_COPY: Record<string, string> = {
   'arcade.result.invalid': 'Điểm ván này chưa hợp lệ nên chưa được lưu.',
   // 409 mã ván đã dùng: có thể lần gửi trước đã ghi mà phản hồi bị mất, cũng có thể một ván khác ghi sau vượt mặt ván này. Không phải lỗi của khách và
   // không biết chắc ván này đã vào sổ hay chưa, nên không nói "chưa hợp lệ" mà cũng không nói "đã được ghi"; số mới đã được làm mới để khách tự xem.
-  'arcade.result.replayed': 'Ván này không ghi thêm được. Giọt nước và Điểm Xanh đã được làm mới.',
+  'arcade.result.replayed': 'Ván này không ghi thêm. Giọt nước và Điểm Xanh đã được làm mới.',
   'arcade.guest.login': 'Đăng nhập lưu kỷ lục & nhận ngay {n} Giọt nước vào Vườn',
   'arcade.guest.demo': 'Bạn đang chơi thử, kỷ lục lưu trên máy này',
   'arcade.pending.saved': 'Đã lưu ván vừa chơi: {n} điểm',
@@ -922,7 +922,7 @@ export const SHOP_COPY: Record<string, string> = {
   'restock.subscribed': 'Đã đăng ký báo hàng · Huỷ',
   'restock.subscribedToast': 'Có hàng Tubu sẽ báo bạn ở mục Thông báo.',
   'restock.cancelledToast': 'Đã huỷ báo hàng về.',
-  'restock.offline': 'Chưa kết nối được tới Tubu Tree nên chưa đăng ký được. Bạn kiểm tra mạng rồi bấm lại nhé.',
+  'restock.offline': 'Mất kết nối nên chưa đăng ký được. Bạn kiểm tra mạng rồi bấm lại nhé.',
   // Ô hết hàng của kệ "Mua lại món quen" ở Trang chủ: nút ở chỗ "+ Thêm" (ô rộng 128px), bấm lại để huỷ. Câu đọc mở đầu bằng đúng chữ trên nút
   // để khách điều khiển bằng giọng gọi được nút (WCAG 2.5.3).
   'quickReorder.notify': 'Báo khi có',
@@ -969,7 +969,7 @@ export const SHOP_COPY: Record<string, string> = {
   'loyalty.expiringCta': 'Đổi điểm ngay trước khi hết hạn →',
   'loyalty.expiringRedeemable': 'Điểm sắp hết hạn là điểm thường: đổi quà dùng được ngay {n} điểm',
   // Thẻ thành viên số (sheet mã QR): mã thành viên không đổi theo thời gian nên ảnh chụp màn hình quét được khi máy mất mạng ở quầy.
-  'loyalty.cardOfflineHint': 'Mất mạng ở quầy? Chụp màn hình thẻ này trước: mã không đổi nên vẫn quét được.',
+  'loyalty.cardOfflineHint': 'Mất mạng ở quầy? Chụp sẵn thẻ này, mã không đổi nên vẫn quét được.',
 };
 
 /** Thuật ngữ không được xuất hiện trong chữ hiển thị cho khách; `use` là chữ thay thế. Bảng gốc: ux-copy mục D2 và thiết kế §4 Q5. */

@@ -243,7 +243,7 @@ describe('ShopSection (web) combo', () => {
     const setData = vi.spyOn(qc, 'setQueryData');
     click(add(c));
     await flush();
-    expect(status(c)).toBe('Chưa thêm được combo, giỏ của bạn không thay đổi. Bạn thử lại nhé.');
+    expect(status(c)).toBe('Chưa thêm được combo, giỏ vẫn như cũ. Bạn thử lại nhé.');
     click(add(c));
     await flush();
     expect(mocks.addAll).toHaveBeenCalledTimes(2);

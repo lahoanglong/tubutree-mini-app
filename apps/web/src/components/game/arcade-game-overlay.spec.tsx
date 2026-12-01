@@ -123,7 +123,7 @@ describe('ArcadeGameOverlay: mở lớp phủ', () => {
 
   it('màn bắt đầu nêu cách chơi và phím mũi tên; bấm Chơi mới chạy ván và đưa focus vào canvas', async () => {
     await open();
-    expect(text()).toContain('Kéo chiếc lá sang trái, phải để hứng sương');
+    expect(text()).toContain('Kéo lá sang trái, phải để hứng sương');
     expect(text()).toContain('Bàn phím: mũi tên trái, phải để di chuyển chiếc lá.');
     await play();
     expect(m.ctl.start).toHaveBeenCalledTimes(1);

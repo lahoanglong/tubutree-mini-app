@@ -296,7 +296,7 @@ describe('UserDetailDrawer — Đổi rác (15.4)', () => {
   it('câu nhóm việc nhân viên không còn nhắc đổi vỏ chai', async () => {
     const body = await open({ ...DETAIL, user: { ...DETAIL.user, role: 'STAFF' } });
     const text = body.textContent ?? '';
-    expect(text).toContain('Không chọn nhóm nào: nhân viên chỉ dùng quầy thu ngân, tab Đổi rác (hàng đợi kho, quà chờ nhận) và chấm công.');
+    expect(text).toContain('Không chọn nhóm: chỉ dùng quầy thu ngân, Đổi rác, chấm công.');
     expect(text).not.toMatch(/đổi vỏ chai/i);
   });
 

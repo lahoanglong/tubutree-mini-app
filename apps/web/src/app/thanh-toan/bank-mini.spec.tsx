@@ -53,7 +53,7 @@ describe('/thanh-toan/chuyen-khoan — chữ như Mini App', () => {
     const c = await mount();
     expect(c.querySelectorAll('h1')).toHaveLength(1);
     expect(c.querySelector('h1')!.textContent).toBe('Quét QR để chuyển khoản');
-    expect(c.textContent).toContain('Lưu mã QR rồi mở app ngân hàng, chọn quét từ ảnh. Hoặc chép số tài khoản bên dưới.');
+    expect(c.textContent).toContain('Lưu mã QR, mở app ngân hàng quét từ ảnh, hoặc chép số tài khoản.');
     expect(c.textContent!.match(/Quét QR để chuyển khoản/g)).toHaveLength(1);
   });
 

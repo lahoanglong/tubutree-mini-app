@@ -36,7 +36,7 @@ test.describe('Zalo Mini App E2E - Đánh giá theo từng lần mua (R8)', () =
     isVisible: true,
   };
   const REWARD_ALREADY_GIVEN =
-    'Bạn đã nhận Điểm Xanh cho đánh giá đầu tiên của sản phẩm này, lần này không cộng thêm.';
+    'Đã cộng Điểm Xanh cho đánh giá đầu của món này, lần này không cộng nữa.';
 
   test.beforeEach(async ({ api }) => {
     mockPilotProduct(api);

@@ -437,7 +437,7 @@ describe('LoyaltyPage — tubu-w21-02: đổi điểm trước khi hết hạn, 
     expect(frame).toContainElement(screen.getByTestId('qr'));
     expect(frame.style.background).toBe('var(--stone-0)');
     expect(frame.style.padding).toBe('var(--space-inline-lg)');
-    expect(screen.getByTestId('member-card-offline-hint')).toHaveTextContent('Mất mạng ở quầy? Chụp màn hình thẻ này trước: mã không đổi nên vẫn quét được.');
+    expect(screen.getByTestId('member-card-offline-hint')).toHaveTextContent('Mất mạng ở quầy? Chụp sẵn thẻ này, mã không đổi nên vẫn quét được.');
   });
 
   it('quầy chưa tích điểm: không dặn chụp màn hình', async () => {
@@ -568,7 +568,7 @@ describe('LoyaltyPage — thẻ thành viên số', () => {
     await openCard();
     expect(await screen.findByTestId('qr')).toHaveAttribute('data-value', 'TUBU123');
     expect(screen.getByText('TUBU123')).toBeInTheDocument();
-    expect(screen.getByText(/Đây là mã thành viên của bạn/)).toBeInTheDocument();
+    expect(screen.getByText(/Mã thành viên của bạn/)).toBeInTheDocument();
     expect(screen.getByText(/Hạng Mầm Xanh · 1\.250 Điểm Xanh/)).toBeInTheDocument();
   });
 

@@ -337,7 +337,7 @@ describe('WalletPage — xu đã gộp vào Điểm Xanh, không còn đường 
   it('Ví 0đ và chưa có biến động: nói tiền vào Ví từ đâu, không lặp thêm khối Mẹo', async () => {
     stubLoaded({ ...WALLET, walletBalance: 0 }, { data: [], meta: { page: 1, limit: 20, total: 0 } });
     renderPage();
-    const note = await screen.findByText('Tiền hoàn đơn và hoa hồng CTV sẽ vào Ví Tubu. Ví dùng để trả đơn hàng.');
+    const note = await screen.findByText('Tiền hoàn đơn và hoa hồng CTV về Ví Tubu, dùng để trả đơn.');
     expect(note.textContent).not.toMatch(/rút|ngân hàng/i);
     expect(screen.queryByText(/Mẹo:/)).toBeNull();
   });
@@ -346,7 +346,7 @@ describe('WalletPage — xu đã gộp vào Điểm Xanh, không còn đường 
     stubLoaded({ ...WALLET, walletBalance: 0 });
     renderPage();
     expect(await screen.findByText(/Mẹo:/)).toBeInTheDocument();
-    expect(screen.queryByText(/sẽ vào Ví Tubu\. Ví dùng để trả đơn hàng/)).toBeNull();
+    expect(screen.queryByText(/về Ví Tubu, dùng để trả đơn/)).toBeNull();
   });
 
   it('mẹo dưới ví nói đúng việc Ví làm được: trả đơn, không nhắc rút ra ngân hàng', async () => {

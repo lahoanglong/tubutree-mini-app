@@ -5,7 +5,7 @@ vi.mock('../utils/haptic', () => ({ haptic: vi.fn() }));
 
 import { VariationSheet, type VariationOption } from './variation-sheet';
 
-const OVER_5 = 'Giá Giờ vàng tối đa 3 sản phẩm mỗi khách. Mua 5 thì cả dòng tính giá thường.';
+const OVER_5 = 'Giờ vàng tối đa 3 sản phẩm mỗi khách. Mua 5 thì cả dòng tính giá thường.';
 
 const variations: VariationOption[] = [
   { id: 'v1', sku: 'S1', name: 'Gói 80 tờ', retailPrice: 35_000, salePrice: null, stock: 245 },
@@ -153,7 +153,7 @@ describe('VariationSheet: giỏ đã có sẵn cùng phân loại (thêm giỏ c
   it('giỏ đã vượt suất từ trước (5 > 3): câu nói dòng giỏ đang tính giá thường, không đổ cho phần thêm; Thêm vào giỏ ghi 1 × giá thường', () => {
     const add = renderSheet({ mode: 'add', initialQty: 1, cartLines: [{ variationId: 'v1', quantity: 5 }] });
     expect(buyButton()).toHaveTextContent('Thêm vào giỏ · 35.000đ');
-    expect(screen.getByRole('status')).toHaveTextContent('Giỏ đã có 5, quá 3 suất Giờ vàng nên cả dòng đang tính giá thường.');
+    expect(screen.getByRole('status')).toHaveTextContent('Giỏ có 5, quá 3 suất Giờ vàng nên cả dòng tính giá thường.');
     add.unmount();
     renderSheet({ mode: 'buy', initialQty: 1, cartLines: [{ variationId: 'v1', quantity: 5 }] });
     expect(buyButton()).toHaveTextContent('Mua ngay · 210.000đ');
