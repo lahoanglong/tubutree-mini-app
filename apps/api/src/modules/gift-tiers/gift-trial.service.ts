@@ -5,6 +5,7 @@ import { PrismaService } from '../../prisma/prisma.service';
 import { publicImage } from '../../common/public-image';
 import { SystemConfigService } from '../system-config/system-config.service';
 import { SELLABLE_PANCAKE_VARIATION_WHERE } from '../cart/sellable';
+import { channelAnd } from '../catalog/miniapp-restricted';
 import {
   GIFT_CHOICE_NONE,
   giftTrialBase,
@@ -47,7 +48,8 @@ export class GiftTrialService {
   ): Promise<Map<string, GiftTrialStock>> {
     if (variationIds.length === 0) return new Map();
     const rows = await db.variation.findMany({
-      where: { id: { in: [...variationIds] }, ...GIFT_TRIAL_VARIATION_WHERE },
+      // Mini App đang ẩn nhóm hàng hạn chế thì không đưa quà thuộc nhóm đó (giỏ rơi về quà khác như khi quà hết).
+      where: channelAnd<Prisma.VariationWhereInput>({ id: { in: [...variationIds] }, ...GIFT_TRIAL_VARIATION_WHERE }, (p) => ({ product: p })),
       select: { id: true, name: true, stock: true, productId: true, product: { select: { name: true, slug: true, thumbnail: true } } },
     });
     return new Map(

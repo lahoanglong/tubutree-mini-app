@@ -7,7 +7,7 @@ import { publicProductThumb } from '../../common/public-image';
 import { withCoverImages } from './card-select';
 import { ingredientNames } from './ingredient-names';
 import { PUBLIC_PRODUCT_WHERE, isPublicProduct } from './public-product';
-import { RESTRICTION_FACTS_SELECT, channelProductWhere, isChannelVisible } from './miniapp-restricted';
+import { RESTRICTION_FACTS_SELECT, channelMssFactsSelect, channelProductWhere, isChannelVisible } from './miniapp-restricted';
 import { channelCacheKey } from '../../common/client-channel';
 import { VARIATION_ORDER_BY, sortVariationsByPrice } from './variation-order';
 import { isPartnerStore } from '../merchant/partner-store';
@@ -125,6 +125,7 @@ export class ProductCompareService {
       select: {
         ...ITEM_SELECT,
         ...RESTRICTION_FACTS_SELECT,
+        mssEnrichment: channelMssFactsSelect(),
         isActive: true,
         approvalStatus: true,
         forSegment: true,

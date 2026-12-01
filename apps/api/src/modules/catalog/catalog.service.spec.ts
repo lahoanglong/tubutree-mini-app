@@ -1295,15 +1295,16 @@ describe('CatalogService — tìm không dấu (dự án 4b)', () => {
     const cache = (svc as unknown as { matchCache: Map<string, { ids: string[]; expiresAt: number }> }).matchCache;
     for (let i = 0; i < 50; i++) await svc.list({ page: 1, limit: 20, q: `tu khoa ${i}` });
     expect(cache.size).toBe(50);
-    cache.get('tu khoa 5')!.expiresAt = Date.now() - 1;
+    // Khoá đệm có tiền tố kênh (`all` cho web): kết quả của Mini App đã bỏ nhóm hàng hạn chế nên đệm riêng.
+    cache.get('all:tu khoa 5')!.expiresAt = Date.now() - 1;
     await svc.list({ page: 1, limit: 20, q: 'tu khoa 5' });
     expect(cache.size).toBe(50);
-    expect(cache.has('tu khoa 0')).toBe(true);
-    expect([...cache.keys()].pop()).toBe('tu khoa 5');
+    expect(cache.has('all:tu khoa 0')).toBe(true);
+    expect([...cache.keys()].pop()).toBe('all:tu khoa 5');
     await svc.list({ page: 1, limit: 20, q: 'tu khoa moi' });
     expect(cache.size).toBe(50);
-    expect(cache.has('tu khoa 0')).toBe(false);
-    expect(cache.has('tu khoa 5')).toBe(true);
+    expect(cache.has('all:tu khoa 0')).toBe(false);
+    expect(cache.has('all:tu khoa 5')).toBe(true);
   });
 
   it('từ khoá chỉ đi vào SQL qua tham số ràng buộc, không nối chuỗi vào câu lệnh', async () => {

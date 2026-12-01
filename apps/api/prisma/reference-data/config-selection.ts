@@ -96,7 +96,7 @@ export const EXCLUDED_CONFIG_KEYS: Readonly<Record<string, string>> = {
   'retention.repurchase_due_card_enabled': 'cờ thẻ Mua lại hàng tiêu hao ở Tài khoản và giỏ trống: migration 20261125090000_w36_01_mss_cart_events đã tạo dòng bằng mặc định trong mã (false, ON CONFLICT DO NOTHING), nên nạp lại ở seed-reference là thừa; bật tắt ở thẻ Bật/tắt tính năng',
   'app.miniapp_base_url': 'như shipping.first_order_free_enabled (mặc định rỗng, không rơi về biến môi trường: link thiếu thì QR dùng đường dẫn tương đối)',
   'app.mobile_miniapp_redirect_enabled': 'cờ tự mở Zalo Mini App trên web điện thoại: migration 20261127100000_w42_01_marketplace_lot_phone_mask đã tạo dòng bằng mặc định trong mã (false, ON CONFLICT DO NOTHING), nên nạp lại ở seed-reference là thừa; bật tắt ở thẻ Bật/tắt tính năng sau khi thử máy thật',
-  'miniapp.hide_restricted_products': 'cờ ẩn Mỹ phẩm và thực phẩm bảo vệ sức khỏe trên Mini App khi chờ Zalo duyệt: mặc định trong mã là true (ẩn) nên thiếu dòng vẫn đúng, không cần migration; bật tắt ở thẻ Bật/tắt tính năng, lần ghi đầu tạo dòng',
+  'miniapp.hide_restricted_products': 'cờ ẩn Mỹ phẩm và thực phẩm bảo vệ sức khoẻ trên Mini App khi chờ Zalo duyệt: mặc định trong mã là true (ẩn) nên thiếu dòng vẫn đúng, không cần migration; bật tắt ở thẻ Bật/tắt tính năng, lần ghi đầu tạo dòng',
   'merchant.consignment_settle_from': 'mốc đối soát hàng giao hộ là quyết định của chủ shop: thiếu dòng thì go-live:check WARN (db.consignment_from) buộc đặt mốc; nạp ngày nào cũng làm WARN thành PASS mà chưa ai xác nhận, và nạp null chỉ đổi WARN sang thông báo "giá trị không hợp lệ". Chủ shop đặt ở Quản trị, Cấu hình (ghi được dù chưa có dòng nhờ luật ghi trong SystemConfigService.JSON_RULES), theo gợi ý của go-live:check',
 };
 

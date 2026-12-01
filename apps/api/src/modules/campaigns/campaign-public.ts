@@ -136,7 +136,8 @@ async function dropRestrictedBanners<R extends BannerRow>(prisma: BannerPrisma, 
   return targets
     .filter(({ r, t }) => {
       if (t.product && hiddenProductSlugs.has(t.product)) return false;
-      if (t.category && isMiniappRestrictedCategory(categoryIdBySlug.get(t.category) ?? '')) return false;
+      // Mini App mở `/browse?category=<linkValue>` theo id danh mục; banner cũ có thể ghi slug, nên xét cả hai.
+      if (t.category && (isMiniappRestrictedCategory(t.category) || isMiniappRestrictedCategory(categoryIdBySlug.get(t.category) ?? ''))) return false;
       if (t.categoryId && isMiniappRestrictedCategory(t.categoryId)) return false;
       if (t.brand && hiddenBrandSlugs.has(t.brand)) return false;
       return !emptiedCampaigns.has(r.id);

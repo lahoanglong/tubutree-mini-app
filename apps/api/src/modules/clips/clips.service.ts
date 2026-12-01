@@ -100,6 +100,8 @@ export function clipClaimMessage(problems: readonly { field: 'title' | 'caption'
 }
 
 /** Con trỏ phân trang: mốc đăng và id của video cuối trang, mã hoá một chuỗi để máy khách không đoán cấu trúc. */
+/** Số lượt đọc tối đa để Mini App lấp đủ một trang video sau khi bỏ video chỉ gắn hàng hạn chế. */
+const CLIP_FILL_ROUNDS = 4;
 const encodeCursor = (v: { publishedAt: Date | null; id: string }): string => Buffer.from(`${(v.publishedAt ?? new Date(0)).toISOString()}|${v.id}`).toString('base64url');
 function decodeCursor(cursor: string): { at: Date; id: string } {
   const [iso, id] = Buffer.from(cursor, 'base64url').toString('utf8').split('|');
@@ -146,13 +148,25 @@ export class ClipsService {
       if (!product) return { items: [], nextCursor: null };
       and.push({ productIds: { has: product.id } });
     }
-    if (q.cursor) {
-      const { at, id } = decodeCursor(q.cursor);
-      and.push({ OR: [{ publishedAt: { lt: at } }, { publishedAt: at, id: { lt: id } }] });
+    const after = (c: { at: Date; id: string }): Prisma.ShortVideoWhereInput => ({ OR: [{ publishedAt: { lt: c.at } }, { publishedAt: c.at, id: { lt: c.id } }] });
+    let cursor = q.cursor ? decodeCursor(q.cursor) : null;
+    const items: ClipCard[] = [];
+    // Mini App bỏ video chỉ gắn hàng hạn chế (`toCards`): đọc tiếp tới khi đủ trang, để danh sách không trả trang rỗng mà vẫn còn trang sau.
+    // Web chỉ đọc một lượt như trước.
+    for (let round = 1; ; round++) {
+      const need = limit - items.length;
+      const rows = await this.prisma.shortVideo.findMany({
+        where: { AND: cursor ? [...and, after(cursor)] : and },
+        orderBy: [{ publishedAt: 'desc' }, { id: 'desc' }],
+        take: need + 1,
+      });
+      const page = rows.slice(0, need);
+      items.push(...(await this.toCards(page)));
+      if (rows.length <= need) return { items, nextCursor: null };
+      const next = encodeCursor(page[page.length - 1]!);
+      if (items.length >= limit || !hidesRestrictedProducts() || round >= CLIP_FILL_ROUNDS) return { items, nextCursor: next };
+      cursor = decodeCursor(next);
     }
-    const rows = await this.prisma.shortVideo.findMany({ where: { AND: and }, orderBy: [{ publishedAt: 'desc' }, { id: 'desc' }], take: limit + 1 });
-    const page = rows.slice(0, limit);
-    return { items: await this.toCards(page), nextCursor: rows.length > limit ? encodeCursor(page[page.length - 1]!) : null };
   }
 
   /** Dải "Video mẹo" của Trang chủ: vài video đăng gần nhất. */

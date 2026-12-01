@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
 /**
- * API ẩn Mỹ phẩm và thực phẩm bảo vệ sức khỏe với request mang `X-Client-Platform: miniapp` (apps/api/src/common/client-channel.ts),
+ * API ẩn Mỹ phẩm và thực phẩm bảo vệ sức khoẻ với request mang `X-Client-Platform: miniapp` (apps/api/src/common/client-channel.ts),
  * để Mini App qua duyệt Zalo mà web vẫn bán đủ. Web chỉ được gửi `web` (hoặc không gửi): một chỗ gửi nhầm `miniapp` hay gửi giá trị
  * tính lúc chạy là web mất hàng mà không test nào khác bắt được.
  */

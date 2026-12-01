@@ -21,7 +21,7 @@ import { isStorefrontApproved, ownerStorefrontState, publicStorefrontWhere } fro
 import { assertCanPublish, isLostToTakeDown, PUBLISH_WHERE_NOT_TAKEN_DOWN, takenDownError } from './storefront-publish';
 import { contentChangedPatch } from './storefront-content-change';
 import { childrenByParent, expandCategoryScope } from '../catalog/category-scope';
-import { RESTRICTION_FACTS_SELECT, channelProductWhere, isChannelVisible } from '../catalog/miniapp-restricted';
+import { RESTRICTION_FACTS_SELECT, channelMssFactsSelect, channelProductWhere, isChannelVisible } from '../catalog/miniapp-restricted';
 
 // Chặn CTV tạo vô hạn bộ sưu tập/sản phẩm trong 1 gian hàng (không ai cần vượt số này để
 // bán hàng bình thường) — mirror MAX_WISHLIST_ITEMS ở wishlist.service.ts.
@@ -316,6 +316,7 @@ export class StorefrontService {
                     basePrice: true, salePrice: true, ratingAvg: true, reviewCount: true, isActive: true,
                     affiliateBlocked: true, soldExternal: true, soldApp: true, approvalStatus: true, storefrontId: true, createdAt: true,
                     ...RESTRICTION_FACTS_SELECT,
+                    mssEnrichment: channelMssFactsSelect(),
                     // Chỉ để tính inStock (audit A4-06: lưới gian hàng chưa từng biết SP hết hàng
                     // hay chưa, ProductTile giờ cần cờ này để hiện overlay "tạm hết hàng").
                     variations: { where: { isActive: true }, select: { id: true, sku: true, retailPrice: true, salePrice: true, stock: true } },

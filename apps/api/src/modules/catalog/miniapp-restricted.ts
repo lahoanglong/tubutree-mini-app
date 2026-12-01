@@ -2,7 +2,7 @@ import { Prisma } from '@prisma/client';
 import { hidesRestrictedProducts } from '../../common/client-channel';
 
 /**
- * Nhóm hàng Zalo xếp vào "ngành đặc thù" (Mỹ phẩm, thực phẩm bảo vệ sức khỏe): Mini App chỉ được bán khi nộp hồ sơ từng sản phẩm.
+ * Nhóm hàng Zalo xếp vào "ngành đặc thù" (Mỹ phẩm, thực phẩm bảo vệ sức khoẻ): Mini App chỉ được bán khi nộp hồ sơ từng sản phẩm.
  * Lần duyệt v39 bị trả vì nhóm này, nên Mini App tạm ẩn chúng tới khi có hồ sơ; web vẫn bán như cũ.
  *
  * Bật/tắt bằng cờ `miniapp.hide_restricted_products` (mặc định bật, admin tắt ở tab Cấu hình khi Zalo đã duyệt hồ sơ).
@@ -16,9 +16,9 @@ export const MINIAPP_RESTRICTED_CATEGORY_IDS: readonly string[] = [
   'cat-personal', // Chăm sóc cá nhân: dầu gội, sữa tắm, xịt thơm miệng
 ];
 
-/** Thương hiệu chỉ bán mỹ phẩm hoặc thực phẩm bảo vệ sức khỏe: sản phẩm mới của họ ẩn ngay cả khi chưa gán danh mục. */
+/** Thương hiệu chỉ bán mỹ phẩm hoặc thực phẩm bảo vệ sức khoẻ: sản phẩm mới của họ ẩn ngay cả khi chưa gán danh mục. */
 export const MINIAPP_RESTRICTED_BRANDS: readonly string[] = [
-  'Hector', // nước đông trùng hạ thảo có công dụng (collagen đẹp da, điều hòa đường huyết, tăng đề kháng)
+  'Hector', // nước đông trùng hạ thảo có công dụng (collagen đẹp da, điều hoà đường huyết, tăng đề kháng)
   'Pơ Lang', // mỹ phẩm
   'Visante', // mỹ phẩm
   'Anbinest', // yến sào
@@ -26,7 +26,7 @@ export const MINIAPP_RESTRICTED_BRANDS: readonly string[] = [
 
 /** Sản phẩm ẩn đích danh vì nằm ngoài hai danh mục trên (chưa gán danh mục, hoặc gán Cho bé / Tẩy rửa / Đồ uống). */
 export const MINIAPP_RESTRICTED_SLUGS: readonly string[] = [
-  // Hector: thực phẩm bảo vệ sức khỏe
+  // Hector: thực phẩm bảo vệ sức khoẻ
   'nuoc-nam-dong-trung-ha-thao-hector-basic-dang-tui-25ml-x-10-goi-34b72c',
   'nuoc-nam-dong-trung-ha-thao-hector-collagen-50ml-x-10-bo-sung-collagen-ho-tro-dep-da-93445f',
   'nuoc-dong-trung-ha-thao-hector-collagen-plus-dep-da-chong-lao-hoa-70ml-x-10-chai-d0c0e1',
@@ -85,6 +85,14 @@ export const RESTRICTION_FACTS_SELECT = {
   mssEnrichment: { select: { categoryIds: true } },
 } as const satisfies Prisma.ProductSelect;
 
+/**
+ * Quan hệ danh mục MSS cho select của một dòng sẽ kiểm bằng `isChannelVisible`: chỉ đọc khi kênh đang ẩn, web không tốn thêm lượt đọc.
+ * Không dùng cho dữ liệu đệm dùng chung giữa hai kênh (đệm theo web thì Mini App thiếu danh mục MSS): ở đó chọn `RESTRICTION_FACTS_SELECT`.
+ */
+export function channelMssFactsSelect(): typeof RESTRICTION_FACTS_SELECT.mssEnrichment | false {
+  return hidesRestrictedProducts() ? RESTRICTION_FACTS_SELECT.mssEnrichment : false;
+}
+
 export type RestrictionFacts = {
   slug?: string | null;
   brand?: string | null;
@@ -139,4 +147,9 @@ export function channelProductSql(alias: string): Prisma.Sql {
     OR ${t}."slug" = ANY(${[...MINIAPP_RESTRICTED_SLUGS]}::text[])
     OR EXISTS (SELECT 1 FROM "product_mss_enrichment" e WHERE e."productId" = ${t}."id" AND e."categoryIds" && ${[...MINIAPP_RESTRICTED_CATEGORY_IDS]}::text[])
   )`;
+}
+
+/** Như `channelProductSql` nhưng kèm sẵn `AND`, và rỗng hẳn ngoài kênh ẩn: câu SQL của web giữ nguyên từng chữ (có câu đi chỉ mục một phần). */
+export function andChannelProductSql(alias: string): Prisma.Sql {
+  return hidesRestrictedProducts() ? Prisma.sql`AND ${channelProductSql(alias)}` : Prisma.empty;
 }
