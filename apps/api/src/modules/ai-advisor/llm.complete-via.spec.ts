@@ -47,6 +47,14 @@ describe('LlmClient.completeVia', () => {
     await expect(c.complete(MSGS)).resolves.toBe('xong');
   });
 
+  it('AI_ADVISOR_PROVIDER trống: completeVia(antigravity) không gọi gateway dù đủ URL + KEY', async () => {
+    const c = new LlmClient(makeConfig({ AI_ADVISOR_PROVIDER: '', DEEPSEEK_API_KEY: 'd' }));
+    post.mockResolvedValue({ data: { choices: [{ message: { content: 'DS' } }] } });
+    await expect(c.completeVia(['antigravity'], MSGS)).rejects.toBeInstanceOf(LlmUnavailableException);
+    await expect(c.completeVia(['antigravity', 'deepseek'], MSGS)).resolves.toBe('DS');
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
   it('danh sách rỗng → LlmUnavailableException, không gọi mạng', async () => {
     await expect(new LlmClient(makeConfig()).completeVia([], MSGS)).rejects.toBeInstanceOf(LlmUnavailableException);
     expect(fetchMock).not.toHaveBeenCalled();
