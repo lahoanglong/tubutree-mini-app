@@ -1,5 +1,6 @@
 import 'reflect-metadata';
 import { ForbiddenException } from '@nestjs/common';
+import type { Prisma } from '@prisma/client';
 import { plainToInstance } from 'class-transformer';
 import { validateSync } from 'class-validator';
 import type { PrismaService } from '../../prisma/prisma.service';
@@ -225,7 +226,7 @@ describe('buildLeaderboard', () => {
 });
 
 describe('CtvLeaderboardService', () => {
-  function prismaWith(opts: { viewer: RankUser | null; commissions?: unknown[]; users?: RankUser[]; lockedMeta?: unknown; storefront?: unknown; commission?: unknown }) {
+  function prismaWith(opts: { viewer: RankUser | null; candidates?: { userId: string; deliveredOrders: bigint; lastDeliveredAt: Date }[]; users?: RankUser[]; lockedMeta?: unknown; storefront?: unknown; commission?: unknown }) {
     const update = jest.fn().mockResolvedValue({});
     const tx = {
       $queryRaw: jest.fn().mockResolvedValue(opts.lockedMeta === undefined ? [{ metadata: null }] : [{ metadata: opts.lockedMeta }]),
@@ -237,10 +238,8 @@ describe('CtvLeaderboardService', () => {
         findMany: jest.fn().mockResolvedValue(opts.users ?? []),
       },
       storefront: { findFirst: jest.fn().mockResolvedValue(opts.storefront ?? null) },
-      commission: {
-        findFirst: jest.fn().mockResolvedValue(opts.commission ?? null),
-        findMany: jest.fn().mockResolvedValue(opts.commissions ?? []),
-      },
+      commission: { findFirst: jest.fn().mockResolvedValue(opts.commission ?? null) },
+      $queryRaw: jest.fn().mockResolvedValue(opts.candidates ?? []),
       $transaction: jest.fn((fn: (t: typeof tx) => unknown) => fn(tx)),
     };
     return { prisma, tx, update, svc: new CtvLeaderboardService(prisma as unknown as PrismaService) };
@@ -253,26 +252,22 @@ describe('CtvLeaderboardService', () => {
     await expect(prismaWith({ viewer: null }).svc.setOptIn('x', true, NOW)).rejects.toBeInstanceOf(ForbiddenException);
   });
 
-  it('đọc một lượt hoa hồng với điều kiện đếm của tháng xem, gộp lần mua, rồi một lượt người dùng', async () => {
+  it('một câu SQL gộp lần mua theo tháng xem (chỉ tham số, không ghép chuỗi), rồi một lượt người dùng', async () => {
     const me = user('me');
-    const c = (affiliateUserId: string, orderId: string, checkoutGroup: string | null, day: number) => ({
-      affiliateUserId,
-      orderId,
-      lockedAt: at(`2026-11-${String(day).padStart(2, '0')}T00:00:00Z`),
-      commissionableTotal: 120_000,
-      order: { checkoutGroup },
-    });
     const { prisma, svc } = prismaWith({
       viewer: me,
-      commissions: [c('me', 'o1', 'o1', 3), c('me', 'o2', 'o1', 4), c('me', 'o3', null, 5), c('x', 'o4', null, 6), c('x', 'o5', null, 7), c('x', 'o6', null, 8)],
+      candidates: [
+        { userId: 'me', deliveredOrders: 2n, lastDeliveredAt: at('2026-11-05T00:00:00Z') },
+        { userId: 'x', deliveredOrders: 3n, lastDeliveredAt: at('2026-11-08T00:00:00Z') },
+      ],
       users: [me, user('x')],
     });
     const view = await svc.get('me', 'previous', NOW);
     const month = monthOf('previous', NOW);
-    expect(prisma.commission.findMany).toHaveBeenCalledWith({
-      where: deliveredCommissionWhere(month),
-      select: { affiliateUserId: true, orderId: true, lockedAt: true, commissionableTotal: true, order: { select: { checkoutGroup: true } } },
-    });
+    expect(prisma.$queryRaw).toHaveBeenCalledTimes(1);
+    const sql = prisma.$queryRaw.mock.calls[0][0] as Prisma.Sql;
+    expect(sql.values).toEqual([month.start.toISOString(), month.end.toISOString(), CTV_LEADERBOARD_MIN_ORDER]);
+    expect(sql.strings.join('?')).toContain('GROUP BY c."affiliateUserId", COALESCE(o."checkoutGroup", c."orderId")');
     expect(prisma.user.findMany.mock.calls[0][0].where).toEqual({ id: { in: ['me', 'x'] } });
     expect(view).toMatchObject({ period: 'previous', monthKey: '2026-11', totalRanked: 2, me: { rank: 2, deliveredOrders: 2, prizePoints: 200_000 } });
   });
