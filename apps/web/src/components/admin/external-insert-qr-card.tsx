@@ -171,7 +171,7 @@ export function ExternalInsertQrCard() {
               Tải PNG thẻ A6 sẵn in (300 DPI)
             </button>
             <button type="button" className={`${BTN_SECONDARY} w-full`} aria-busy={a6Busy === 'print' || undefined} disabled={busy} onClick={() => void printA6()}>
-              In / Lưu PDF thẻ A6 (10×15cm)
+              In / Lưu PDF thẻ A6 ({A6_CARD_MM.widthMm}×{A6_CARD_MM.heightMm} mm)
             </button>
             <div className="flex items-center gap-2 pt-1">
               <span className="text-xs text-stone-600">Chỉ mã QR</span>

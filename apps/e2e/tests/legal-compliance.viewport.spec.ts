@@ -70,7 +70,8 @@ async function expectFooterCompliant(page: Page, wide: boolean): Promise<void> {
   await expect(company).toContainText(/.+ · MST \d{10} · Cấp ngày \d{2}\/\d{2}\/\d{4} tại .+/);
   await expect(footer.locator('a[href^="tel:"]').first()).toBeVisible();
   await expect(footer.locator('a[href^="mailto:"]').first()).toBeVisible();
-  expect(await footer.innerText()).not.toMatch(/lorem|todo|\[[^\]]*\]|undefined|NaN/i);
+  // Ranh giới từ: không có \b thì /NaN/i khớp "nan" trong link "Cẩm nang".
+  expect(await footer.innerText()).not.toMatch(/\b(?:lorem|todo|undefined|NaN)\b|\[[^\]]*\]/i);
   // Chưa có đường dẫn xác nhận thật thì không được hiện huy hiệu (phạt 20–40 triệu đồng nếu gắn sai).
   await expect(footer.getByText('Đã thông báo Bộ Công Thương')).toHaveCount(0);
 }

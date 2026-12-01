@@ -6,11 +6,13 @@ import { LoyaltyExpiryService } from './loyalty-expiry.service';
 import { TierDropNoticeService } from './tier-drop-notice.service';
 import { GoodwillCreditController } from './goodwill-credit.controller';
 import { GoodwillCreditService } from './goodwill-credit.service';
+import { GoodwillNoticeService } from './goodwill-notice.service';
+import { ZaloOaMessageClient } from '../integrations/zalo-oa/zalo-oa-message.client';
 
 @Global()
 @Module({
   controllers: [LoyaltyController, GoodwillCreditController],
-  providers: [LoyaltyService, LoyaltyCron, LoyaltyExpiryService, TierDropNoticeService, GoodwillCreditService],
+  providers: [LoyaltyService, LoyaltyCron, LoyaltyExpiryService, TierDropNoticeService, GoodwillCreditService, GoodwillNoticeService, ZaloOaMessageClient],
   exports: [LoyaltyService],
 })
 export class LoyaltyModule {}

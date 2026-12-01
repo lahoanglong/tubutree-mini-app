@@ -23,6 +23,8 @@ export interface PageAudit {
   pageErrors: string[];
   failed: string[];
   bad: string[];
+  /** Chunk `/_next/static/` bị huỷ (ERR_ABORTED), chờ `recheckAbortedStatic` tải lại. */
+  abortedStatic?: string[];
   scrollWidth: number;
   clientWidth: number;
   emailForm: boolean;
@@ -68,6 +70,12 @@ export function pathOf(url: string): string;
 export function judgePage(audit: PageAudit, opts?: { needEmailForm?: boolean }): { ok: boolean; problems: string[] };
 export function summaryLines(opts: SmokeOptions, outcome: SmokeOutcome, when: string): string[];
 export function isCancelledPrefetch(url: string, errorText: string): boolean;
+export function isNextStatic(url: string): boolean;
+export function recheckAbortedStatic(
+  audit: PageAudit,
+  fetchGet: (url: string, accept: string) => Promise<FetchResult>,
+  seen?: Map<string, Promise<string | null>>,
+): Promise<void>;
 export function get(url: string, accept: string): Promise<FetchResult>;
 export function probeZmp(run?: (cmd: string, args: string[], opts: object) => { error?: unknown; status: number | null; stdout?: string | Buffer }): string;
 export function openBrowser(widths: number[]): Promise<SmokeBrowser>;

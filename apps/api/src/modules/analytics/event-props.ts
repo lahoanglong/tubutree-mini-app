@@ -32,6 +32,10 @@ const GREEN_CARD_SHARE_SURFACES = ['order', 'account'] as const;
 const REPURCHASE_DUE_SURFACES = ['account', 'cart_empty', 'refill_landing'] as const;
 // Thao tác Noel Xanh ở máy khách (tab Noel của Admin): mở khoá/treo/gỡ món trên cây thông, bấm chia sẻ thiệp, bật/tắt tuyết. Không có hằng này ở shared-types vì lý do trên.
 export const NOEL_ACTIONS = ['ornament_unlock', 'ornament_on', 'ornament_off', 'share_tap', 'snow_on', 'snow_off'] as const;
+// Mở quà mùa lễ (w76-02): mùa của giao diện theo mùa (Noel, Tết) và nơi mở. Chỉ ghi khi máy chủ đã nhận lần mở, nên tách được nhóm khách mở quà
+// khỏi khách chỉ điểm danh ở Vườn Xanh. Không có hằng này ở shared-types vì lý do trên; app-core/seasonal/gift-track.ts giữ bản trùng (spec so hai bên).
+export const GIFT_OPEN_SEASONS = ['christmas', 'tet'] as const;
+export const GIFT_OPEN_SURFACES = ['home'] as const;
 
 type Rule = (v: unknown) => boolean;
 
@@ -183,6 +187,7 @@ export const CLIENT_EVENT_RULES: Record<ClientEventName, EventRule> = {
   campaign_landing_view: { props: { campaignId: ID }, required: ['campaignId'] },
   // Noel Xanh (wave tubu-w58-02): thao tác và món (một trong sáu món cố định), không mang mã khách, mã mời hay nội dung thiệp.
   noel_action: { props: { action: oneOf(NOEL_ACTIONS), slot: oneOf(NOEL_ORNAMENT_SLOTS) }, required: ['action'] },
+  gift_open: { props: { season: oneOf(GIFT_OPEN_SEASONS), surface: oneOf(GIFT_OPEN_SURFACES) }, required: ['season', 'surface'] },
 };
 
 /**

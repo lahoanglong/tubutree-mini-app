@@ -57,6 +57,7 @@ import { Heading, Text } from '../components/ui/text';
 import { CtvOrderSheet } from '../components/affiliate/ctv-order-sheet';
 import { CtvShortcuts } from '../components/affiliate/ctv-shortcuts';
 import { MilestoneRewards } from '../components/affiliate/milestone-rewards';
+import { CtvLeaderboardPanel } from '../components/affiliate/ctv-leaderboard';
 import { progressPct, tierRewardLabel } from '../components/affiliate/milestone-copy';
 import { Handshake, BadgePercent, Link2, Landmark, TrendingUp, Receipt, Store, GraduationCap, Wallet, ChevronDown, ChevronRight, ChevronUp, QrCode as QrCodeIcon } from 'lucide-react';
 import { viAcademy, viCtvOrder, viCtvTerms } from '../i18n/vi-affiliate';
@@ -740,6 +741,8 @@ function Dashboard() {
 
         </>
       )}
+
+      {tab === 'rank' && <CtvLeaderboardPanel />}
 
       {tab === 'share' && (
         <>

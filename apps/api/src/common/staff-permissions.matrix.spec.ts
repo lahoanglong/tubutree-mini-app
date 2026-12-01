@@ -613,6 +613,10 @@ const NO_ROLES_ALLOWLIST: Record<string, string> = {
   'GET /affiliate/milestones': ctvOwnRows('getMilestones', 2037),
   'POST /affiliate/milestones/:id/claim':
     'nhận thưởng mốc của chính mình: AffiliateService.claimMilestone (affiliate.service.ts:2102) chặn tài khoản bị thu hồi và khách ngoài vai trò hưởng hoa hồng (assertNotRevoked trong giao dịch :2122), chỉ cấp khi doanh số đã chốt của người gọi đạt ngưỡng (:2123)',
+  'GET /affiliate/leaderboard':
+    'chỉ CTV còn quyền: CtvLeaderboardService.viewer (ctv-leaderboard.service.ts:31) ném 403 khi bị thu hồi (:34) hoặc affiliateAccess không cho (:35); chỉ đọc, tên người khác chỉ hiện khi họ tự bật, còn lại "CTV #…" từ HMAC khoá máy chủ; không đụng tiền',
+  'POST /affiliate/leaderboard/opt-in':
+    'bật/tắt hiện tên của chính mình: CtvLeaderboardService.setOptIn (ctv-leaderboard.service.ts:73) qua cùng cửa viewer (:31, 403 khi bị thu hồi hay không còn quyền CTV), khoá dòng users của người gọi (:77) rồi chỉ ghi metadata.ctvLeaderboard; không đụng tiền',
   'GET /brand/owner/me': BRAND_OWNER,
   'PATCH /brand/owner/me': BRAND_OWNER,
   'GET /brand/owner/me/catalog-health': BRAND_OWNER,

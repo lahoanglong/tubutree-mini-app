@@ -5,6 +5,11 @@ const GUEST_ZALO_PREFIX = 'guest_';
 /** zaloId của tài khoản đăng nhập web bằng email (`email_<băm hộp thư>`, EMAIL_LOGIN_ZALO_PREFIX ở auth/web-login/email-otp.rules.ts). */
 export const EMAIL_ZALO_PREFIX = 'email_';
 
+/** zaloId là id Zalo thật (đăng nhập Zalo), không phải id tự đặt của khách vãng lai hay tài khoản Email. Id `guest_<deviceId>` cũ là bí mật đăng nhập: đừng gửi ra ngoài. */
+export function isZaloAccountId(zaloId: string | null | undefined): zaloId is string {
+  return !!zaloId && !zaloId.startsWith(GUEST_ZALO_PREFIX) && !zaloId.startsWith(EMAIL_ZALO_PREFIX);
+}
+
 /**
  * "User thật" (Q-05, siết theo PO A3 và W71 30/11): zaloId của Zalo thật, hoặc có SĐT. Hai loại zaloId không phải Zalo:
  * - `guest_<deviceId>`: tạo vô hạn chỉ bằng deviceId mới. Có SĐT (từ phoneToken Zalo) thì là user thật.

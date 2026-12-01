@@ -1,0 +1,143 @@
+/* Tab "Xếp hạng" của trang CTV (tubu-w76-02, components/affiliate/ctv-leaderboard.tsx). Web vẽ cùng số đo bằng lớp Tailwind ở
+   apps/web/src/components/affiliate/ctv-leaderboard.tsx. Số đo chỉ bằng token, trừ kích thước công tắc và ô hạng. */
+
+.tubu-rank-card {
+  margin: 0 var(--space-inset-page) var(--space-inset-card);
+}
+.tubu-rank-stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-inset-card);
+}
+.tubu-rank-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-inline-sm);
+}
+.tubu-rank-title {
+  display: flex;
+  align-items: center;
+  gap: var(--space-inline-sm);
+  min-width: 0;
+}
+.tubu-rank-periods {
+  display: flex;
+  gap: var(--space-inline-sm);
+}
+.tubu-rank-me {
+  padding: 10px var(--space-inset-card);
+  border-radius: var(--radius-control);
+  background: var(--color-action-secondary-bg);
+  border: 1px solid var(--color-action-secondary-border);
+}
+.tubu-rank-text {
+  margin: 0;
+}
+.tubu-rank-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-stack-xs);
+}
+.tubu-rank-row {
+  position: relative;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 48px;
+  padding: 6px var(--space-inline-sm);
+  border-radius: var(--radius-control);
+  border: 1px solid transparent;
+}
+.tubu-rank-row[data-me] {
+  background: var(--color-action-secondary-bg);
+  border-color: var(--color-action-secondary-border);
+}
+.tubu-rank-no {
+  flex-shrink: 0;
+  width: 28px;
+  height: 28px;
+  border-radius: var(--radius-pill);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 700;
+  font-size: var(--type-body-sm-size);
+  font-variant-numeric: tabular-nums;
+  background: var(--color-bg-canvas);
+  color: var(--color-text-secondary);
+}
+.tubu-rank-no[data-podium] {
+  background: var(--color-action-primary-bg);
+  color: var(--color-action-primary-fg);
+}
+.tubu-rank-who {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.tubu-rank-name {
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tubu-rank-score {
+  flex-shrink: 0;
+  text-align: right;
+}
+.tubu-rank-skeleton {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-inline-sm);
+}
+
+/* Cả hàng là công tắc (vùng chạm ≥ 44px), như công tắc ở Cài đặt. */
+.tubu-rank-switch {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-inset-card);
+  min-height: 44px;
+  cursor: pointer;
+}
+.tubu-rank-switch[aria-disabled='true'] {
+  cursor: default;
+  opacity: 0.6;
+}
+.tubu-rank-track {
+  position: relative;
+  flex-shrink: 0;
+  width: 44px;
+  height: 26px;
+  border-radius: var(--radius-pill);
+  /* Tắt dùng border-strong: thanh trượt đạt 3:1 với nền thẻ (WCAG 1.4.11). */
+  background: var(--color-border-strong);
+  transition: background var(--motion-enter);
+}
+.tubu-rank-switch[aria-checked='true'] .tubu-rank-track {
+  background: var(--color-action-primary-bg);
+}
+.tubu-rank-thumb {
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 20px;
+  height: 20px;
+  border-radius: var(--radius-pill);
+  background: var(--color-bg-surface);
+  box-shadow: var(--elevation-1);
+  transition: left var(--motion-enter);
+}
+.tubu-rank-switch[aria-checked='true'] .tubu-rank-thumb {
+  left: 21px;
+}
+.tubu-rank-hint {
+  margin: var(--space-stack-xs) 0 0;
+}

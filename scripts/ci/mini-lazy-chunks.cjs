@@ -33,6 +33,7 @@ const LAZY_ONLY = [
   'christmas-home', // Noel Xanh ở Trang chủ (cây thông, lịch quà, tuyết, dây đèn): chỉ tải khi theme.seasonal = christmas (w57-01)
   'christmas-garden', // Cây Thông Noel Tự Trang Trí ở thẻ đầu Vườn Xanh: chỉ tải khi theme.seasonal = christmas (w57-02)
   'tet-home', // Tết Xanh ở Trang chủ (cây mai hái lộc, lì xì, dây đèn lồng): chỉ tải khi theme.seasonal = tet (w75-03)
+  'post-scan-offer', // thẻ mua lại sau khi tích điểm đơn sàn ở trang Tích điểm đơn sàn: lazy() trong pages/external-points.tsx (w55-01)
 ];
 
 /** Chunk mà trang con import tĩnh nhưng gói đầu không được kéo theo. */

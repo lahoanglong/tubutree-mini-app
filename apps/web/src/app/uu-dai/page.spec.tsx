@@ -98,7 +98,8 @@ const TIERS = [
   { id: 't2', name: 'Lộc Biếc', minPoints: 200, minSpending: 4_000_000, multiplier: 1.2 },
 ];
 const REWARDS = [1, 2, 3, 4, 5, 6, 7].map((day) => ({ day, points: day, claimed: day < 3, isToday: day === 3 }));
-const COUPON = { id: 'c1', code: 'WELCOME20', type: 'AMOUNT', value: 20000, minOrder: 150000, endAt: '2026-12-31T00:00:00.000Z' };
+// Hạn tính từ giờ chạy: hạn cố định (31/12/2026 07:00 giờ VN) qua rồi thì mã thành "Hết hạn" và mất nút "Dùng ngay".
+const COUPON = { id: 'c1', code: 'WELCOME20', type: 'AMOUNT', value: 20000, minOrder: 150000, endAt: new Date(Date.now() + 30 * 86_400_000).toISOString() };
 
 let mounted: Rendered[] = [];
 /** Mở trang ở URL `?search` (bỏ trống = Săn mã mặc định). */

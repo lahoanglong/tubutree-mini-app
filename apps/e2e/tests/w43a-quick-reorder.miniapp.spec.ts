@@ -2,6 +2,7 @@ import type { Locator, Page } from '@playwright/test';
 import type { PurchasedItem } from '../../miniapp/src/services/shop-api';
 import { test, expect, reply, type MockApi } from './support/mock-api';
 import { mockBuyFlowSession, mockHomeBestSellers, PURCHASED, THUMB } from './support/buy-flow-mocks';
+import { settledBox } from './support/settled-box';
 
 /**
  * W43A, Mini App: dải "Mua lại món quen" ở Trang chủ. API mock toàn bộ; khách cũ đã được nhớ là "returning" (khối chỉ có chỗ khi đó).
@@ -117,14 +118,14 @@ test.describe('Mini App 375px: dải Mua lại món quen, thao tác', () => {
 
     const skeleton = page.getByTestId('purchased-rail-loading');
     await expect(skeleton).toBeVisible({ timeout: 15_000 });
-    const skeletonBox = (await skeleton.boundingBox())!;
-    const belowBefore = (await page.locator('[data-home-block="shortcuts"]').boundingBox())!;
+    const skeletonBox = await settledBox(skeleton);
+    const belowBefore = await settledBox(page.locator('[data-home-block="shortcuts"]'));
     release();
 
     await expect(strip(page)).toBeVisible({ timeout: 15_000 });
     await expect(skeleton).toHaveCount(0);
-    const stripBox = (await strip(page).boundingBox())!;
-    const belowAfter = (await page.locator('[data-home-block="shortcuts"]').boundingBox())!;
+    const stripBox = await settledBox(strip(page));
+    const belowAfter = await settledBox(page.locator('[data-home-block="shortcuts"]'));
 
     // Số đo thật của dải, để báo lại cho người duyệt.
     console.log(`W43A strip height ${stripBox.height}px, skeleton ${skeletonBox.height}px`);

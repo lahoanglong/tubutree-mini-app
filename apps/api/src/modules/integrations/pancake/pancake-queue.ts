@@ -9,12 +9,14 @@ import { withQueueTimeout } from '../../../jobs/queue-timeout';
  *  - cancel: đơn huỷ ở Tubu → huỷ đơn Pancake (chưa bàn giao vận chuyển);
  *  - cod-switch: khách đổi đơn chuyển khoản chưa trả sang COD → sửa ghi chú/thẻ đơn Pancake từ "chờ chuyển khoản" sang "thu COD".
  *  - customer-edit: khách tự sửa địa chỉ/ghi chú → sửa địa chỉ giao, người nhận và ghi chú đơn Pancake, đọc lại để đối chiếu.
+ *  - staff-note: CSKH/Admin sửa ghi chú nội bộ cho kho (cờ pancake.staff_note_enabled) → PUT lại ghi chú đơn Pancake.
  */
 export const PANCAKE_JOB_PUSH = 'push';
 export const PANCAKE_JOB_PAYMENT = 'payment';
 export const PANCAKE_JOB_CANCEL = 'cancel';
 export const PANCAKE_JOB_COD_SWITCH = 'cod-switch';
 export const PANCAKE_JOB_CUSTOMER_EDIT = 'customer-edit';
+export const PANCAKE_JOB_STAFF_NOTE = 'staff-note';
 
 /** jobId KHÔNG được chứa ':' (BullMQ 5). */
 export const pancakePushJobId = (orderId: string) => orderId;
@@ -22,6 +24,7 @@ export const pancakePaymentJobId = (orderId: string) => `payment-${orderId}`;
 export const pancakeCancelJobId = (orderId: string) => `cancel-${orderId}`;
 export const pancakeCodSwitchJobId = (orderId: string) => `cod-switch-${orderId}`;
 export const pancakeCustomerEditJobId = (orderId: string) => `customer-edit-${orderId}`;
+export const pancakeStaffNoteJobId = (orderId: string) => `staff-note-${orderId}`;
 
 /**
  * Xoá job cùng jobId đã KẾT THÚC (completed/failed) rồi add lại: BullMQ giữ hash job đã xong (removeOnComplete /
@@ -61,6 +64,11 @@ export function enqueuePancakeCancel(queue: Queue, orderId: string): Promise<voi
 
 export function enqueuePancakeCodSwitch(queue: Queue, orderId: string): Promise<void> {
   return addPancakeJob(queue, PANCAKE_JOB_COD_SWITCH, orderId, pancakeCodSwitchJobId(orderId));
+}
+
+/** Job đang chạy mà BullMQ bỏ lần thêm trùng id: syncStaffNote đọc lại ghi chú sau PUT và tự chạy lại khi chữ đã đổi. */
+export function enqueuePancakeStaffNote(queue: Queue, orderId: string): Promise<void> {
+  return addPancakeJob(queue, PANCAKE_JOB_STAFF_NOTE, orderId, pancakeStaffNoteJobId(orderId));
 }
 
 /** Job nối tiếp chờ một nhịp để job đang chạy kịp xong lượt PUT của nó. */

@@ -11,6 +11,8 @@ import { firstProduct, type PdpProduct } from './support/pdp-product';
 const DESKTOP = { width: 1280, height: 800 };
 const PHONE = { width: 375, height: 812 };
 const DIALOG_W = 480;
+// Hạn mã tính từ giờ chạy: hạn cố định (vd 01/01/2027 07:00 giờ VN) qua rồi thì mã thành "Hết hạn", phiếu mất nút "Sao chép" và spec đỏ dù giao diện không đổi.
+const COUPON_END_AT = new Date(Date.now() + 60 * 86_400_000).toISOString();
 
 async function mockPdp(page: Page, api: MockApi, p: PdpProduct): Promise<void> {
   await page.addInitScript(() => {
@@ -33,8 +35,8 @@ async function mockPdp(page: Page, api: MockApi, p: PdpProduct): Promise<void> {
   api.get('/me/wishlist/ids', []);
   api.get('/affiliate/me', { isAffiliate: false });
   api.get('/me/coupons', [
-    { code: 'GIAM20', type: 'AMOUNT', value: 20000, minOrder: 100000, maxDiscount: null, endAt: '2027-01-01T00:00:00.000Z' },
-    { code: 'GIAM10', type: 'PERCENT', value: 10, minOrder: 100000, maxDiscount: 30000, endAt: '2027-01-01T00:00:00.000Z' },
+    { code: 'GIAM20', type: 'AMOUNT', value: 20000, minOrder: 100000, maxDiscount: null, endAt: COUPON_END_AT },
+    { code: 'GIAM10', type: 'PERCENT', value: 10, minOrder: 100000, maxDiscount: 30000, endAt: COUPON_END_AT },
   ]);
 }
 
@@ -223,7 +225,7 @@ test.describe('Web khách: sheet từ md là hộp thoại giữa màn', () => {
     test.skip(!p, 'DB e2e chưa có sản phẩm nào');
     await mockPdp(page, api, p!);
     const many = Array.from({ length: 15 }, (_, i) => ({
-      code: `DAI${String(i + 1).padStart(2, '0')}`, type: 'AMOUNT', value: 10000 + i * 1000, minOrder: 100000, maxDiscount: null, endAt: '2027-01-01T00:00:00.000Z',
+      code: `DAI${String(i + 1).padStart(2, '0')}`, type: 'AMOUNT', value: 10000 + i * 1000, minOrder: 100000, maxDiscount: null, endAt: COUPON_END_AT,
     }));
     api.get('/me/coupons', many);
     await page.setViewportSize(DESKTOP);

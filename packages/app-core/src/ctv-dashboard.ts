@@ -4,6 +4,7 @@ export const CTV_TABS = [
   { key: 'overview', label: 'Tổng quan' },
   { key: 'commission', label: 'Hoa hồng' },
   { key: 'share', label: 'Chia sẻ' },
+  { key: 'rank', label: 'Xếp hạng' },
 ] as const;
 export type CtvTabKey = (typeof CTV_TABS)[number]['key'];
 export const CTV_TAB_KEYS: readonly CtvTabKey[] = CTV_TABS.map((t) => t.key);

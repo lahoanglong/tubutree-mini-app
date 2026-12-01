@@ -1,5 +1,4 @@
 import { EMAIL_LOGIN_ZALO_PREFIX, emailLoginZaloId } from '../modules/auth/web-login/email-otp.rules';
-import type { Prisma } from '@prisma/client';
 import {
   EMAIL_ZALO_PREFIX,
   isRealUser,
@@ -10,6 +9,7 @@ import {
   type RealUserFacts,
   SIGNED_IN_USER_SQL,
 } from './real-user';
+import { evalUserWhere } from './user-where.fixtures';
 
 const VERIFIED = new Date('2026-11-01T00:00:00Z');
 const EMAIL = emailLoginZaloId('lan@example.com');
@@ -54,37 +54,13 @@ describe('isRealUser', () => {
   });
 });
 
-/** Diễn giải đúng phần Prisma where mà REAL_USER_WHERE dùng (OR/AND/NOT, null, not null, startsWith), theo ngữ nghĩa NULL của SQL. */
-function evalWhere(w: Prisma.UserWhereInput, row: Record<string, unknown>): boolean | null {
-  const parts: (boolean | null)[] = [];
-  for (const [key, cond] of Object.entries(w)) {
-    if (key === 'OR') {
-      const r = (cond as Prisma.UserWhereInput[]).map((c) => evalWhere(c, row));
-      parts.push(r.includes(true) ? true : r.includes(null) ? null : false);
-    } else if (key === 'AND') {
-      const r = (cond as Prisma.UserWhereInput[]).map((c) => evalWhere(c, row));
-      parts.push(r.includes(false) ? false : r.includes(null) ? null : true);
-    } else if (key === 'NOT') {
-      const r = evalWhere(cond as Prisma.UserWhereInput, row);
-      parts.push(r === null ? null : !r);
-    } else {
-      const v = row[key];
-      if (cond === null) parts.push(v == null);
-      else if (typeof cond === 'object' && cond && 'not' in cond && (cond as { not: unknown }).not === null) parts.push(v != null);
-      else if (typeof cond === 'object' && cond && 'startsWith' in cond) parts.push(v == null ? null : String(v).startsWith((cond as { startsWith: string }).startsWith));
-      else throw new Error(`evalWhere: điều kiện chưa hỗ trợ ở ${key}`);
-    }
-  }
-  return parts.includes(false) ? false : parts.includes(null) ? null : true;
-}
-
 describe('REAL_USER_WHERE khớp isRealUser trên mọi tổ hợp', () => {
   const zaloIds = [null, '123456789', 'guest_dev1', 'guest_dev1_merged_x', EMAIL];
   const phones = [null, '0912345678'];
   const verified = [null, VERIFIED];
   const rows: RealUserFacts[] = zaloIds.flatMap((zaloId) => phones.flatMap((phone) => verified.map((phoneVerifiedAt) => ({ zaloId, phone, phoneVerifiedAt }))));
   it.each(rows.map((r) => [JSON.stringify(r), r] as const))('%s', (_label, row) => {
-    expect(evalWhere(REAL_USER_WHERE, row) === true).toBe(isRealUser(row));
+    expect(evalUserWhere(REAL_USER_WHERE, row) === true).toBe(isRealUser(row));
   });
 });
 
