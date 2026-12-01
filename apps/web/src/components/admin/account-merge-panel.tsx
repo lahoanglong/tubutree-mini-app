@@ -16,6 +16,7 @@ import { actionErrorText, loadErrorText } from '@/lib/admin-error-text';
 import { ApiError } from '@/lib/client-api';
 import { formatDate, formatDateTime } from '@/lib/format-date';
 import { formatVnd } from '@/lib/shop-client';
+import { formatVnNumber } from '@tubutree/app-core/number-format';
 import { settleWithin } from '@/lib/settle-within';
 import { useToastedMessage, type AdminMsg } from './admin-toast';
 import { useConfirm } from './confirm-dialog';
@@ -42,7 +43,7 @@ const PROFILE_FIELD_LABELS: Record<string, string> = {
 // Khớp normalizeConfirm của API: bỏ dấu, cắt khoảng trắng, viết hoa; "gộp", "GỘP", "gop" đều qua.
 const isMergeWord = (text: string) => text.normalize('NFD').replace(/\p{M}/gu, '').trim().toUpperCase() === 'GOP';
 
-const num = (n: number) => n.toLocaleString('vi-VN');
+const num = formatVnNumber;
 
 /** Gộp tài khoản Email vào tài khoản Zalo cho ca "Zalo đã thuộc tài khoản khác". Không có ca nào (hoặc đang tải) thì không vẽ gì. */
 export function AccountMergePanel({ isAdmin }: { isAdmin: boolean }) {
@@ -230,7 +231,7 @@ function SideColumn({ title, s }: { title: string; s: AccountMergeSide }) {
           {s.orders.lastAt && ` (gần nhất ${formatDate(s.orders.lastAt)})`}
         </DlRow>
         <DlRow label="Điểm Xanh">
-          {num(points.standard)} · {num(points.converted)} quy từ xu · {num(points.marketplace)} đơn sàn
+          {num(points.standard)} · {num(points.converted)} quy từ xu cũ · {num(points.marketplace)} đơn sàn
         </DlRow>
         <DlRow label="Lô điểm còn hạn">
           {num(points.activeLots)}
@@ -357,7 +358,7 @@ type Balances = NonNullable<AccountMergePreview['balances']>;
 
 const BALANCE_ROWS: { label: string; of: (b: AccountMergeBalances) => number; money?: boolean }[] = [
   { label: 'Điểm Xanh', of: (b) => b.pointsBalance },
-  { label: 'Điểm quy từ xu', of: (b) => b.pointsConvertedBalance },
+  { label: 'Điểm quy từ xu cũ', of: (b) => b.pointsConvertedBalance },
   { label: 'Điểm đơn sàn', of: (b) => b.pointsMarketplaceBalance },
   { label: 'Ví', of: (b) => b.walletBalance, money: true },
   { label: 'Hoàn tiền chờ', of: (b) => b.cashbackPending, money: true },

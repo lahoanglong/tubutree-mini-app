@@ -2692,7 +2692,6 @@ export interface AccountMergeBalances {
   pointsMarketplaceBalance: number;
   walletBalance: number;
   cashbackPending: number;
-  coinsBalance: number;
 }
 export interface AccountMergeTableDiff {
   table: string;

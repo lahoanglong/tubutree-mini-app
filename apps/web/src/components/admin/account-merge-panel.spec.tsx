@@ -76,7 +76,7 @@ const CASE: ZaloConflictCase = {
   }),
 };
 
-const BAL = { pointsBalance: 1, pointsConvertedBalance: 2, pointsMarketplaceBalance: 3, walletBalance: 4000, cashbackPending: 500, coinsBalance: 0 };
+const BAL = { pointsBalance: 1, pointsConvertedBalance: 2, pointsMarketplaceBalance: 3, walletBalance: 4000, cashbackPending: 500 };
 const PLAN = '0123456789abcdef0123456789abcdef';
 
 const READY: AccountMergePreview = {
@@ -159,7 +159,7 @@ describe('AccountMergePanel: danh sách ca', () => {
     expect(email).toContain('Lan Email');
     expect(email).toContain('lan@example.com');
     expect(email).toContain('Đơn hàng: 3 (gần nhất 28/11/2026)');
-    expect(email).toContain('Điểm Xanh: 1.200 · 340 quy từ xu · 56 đơn sàn');
+    expect(email).toContain('Điểm Xanh: 1.200 · 340 quy từ xu cũ · 56 đơn sàn');
     expect(email).toContain('Lô điểm còn hạn: 4 (hạn gần nhất 15/01/2027)');
     expect(email).toContain('Ví: 150.000đ');
     expect(email).toContain('Voucher: 2 dùng được / 5');

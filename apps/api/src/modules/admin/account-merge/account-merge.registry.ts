@@ -117,6 +117,8 @@ export const KEPT_TABLES: readonly KeptTable[] = [
   kept('dealer_order_templates', 'Mẫu đơn đại lý'),
   kept('dealer_reward_claims', 'Thưởng đại lý'),
   kept('order_customer_refunds', 'Khoản hoàn tiền về ngân hàng'),
+  // Bảng chết C-108 (beta_testers, beta_feedbacks, bottle_returns) cố ý không có ở đây: không code nào được gọi tới chúng
+  // (schema-deprecated.spec), dòng cũ của nguồn nằm yên. Spec của sổ này liệt kê chúng riêng.
   kept('account_deletion_requests', 'Yêu cầu xoá tài khoản'),
   kept('group_buy_members', 'Mua chung'),
   kept('xu_points_conversions', 'Lần quy xu sang điểm'),
@@ -125,8 +127,6 @@ export const KEPT_TABLES: readonly KeptTable[] = [
   kept('community_profiles', 'Hồ sơ cộng đồng'),
   kept('community_contributions', 'Đóng góp cộng đồng'),
   kept('reputation_events', 'Điểm uy tín cộng đồng'),
-  kept('bottle_returns', 'Trả vỏ'),
-  kept('beta_testers', 'Người thử nghiệm'),
   kept('refill_reminders', 'Nhắc refill'),
   kept('restock_alerts', 'Báo có hàng'),
   kept('user_lesson_progress', 'Học viện'),
@@ -136,7 +136,6 @@ export const KEPT_TABLES: readonly KeptTable[] = [
   kept('game_daily_ledger', 'Sổ Vườn theo ngày'),
   kept('notification_proactive_counters', 'Bộ đếm tin chủ động'),
   kept('external_claim_attempts', 'Lượt thử tích điểm đơn sàn'),
-  kept('beta_feedbacks', 'Góp ý thử nghiệm', false),
   kept('feed_posts', 'Bài cộng đồng', false),
   kept('feed_reactions', 'Lượt thả tim', false),
   kept('feed_comments', 'Bình luận', false),

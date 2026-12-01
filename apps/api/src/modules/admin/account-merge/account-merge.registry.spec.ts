@@ -17,7 +17,10 @@ describe('sổ bảng gộp tài khoản', () => {
     const kept = KEPT_TABLES.map((k) => k.table);
     expect(moved.filter((t) => kept.includes(t))).toEqual([]);
     // cart_items không có userId (đi theo giỏ) và coupons giữ chủ trong scopeMeta: có ở MOVED_TABLES dù không nằm trong danh sách schema.
-    const listed = [...moved.filter((t) => t !== 'cart_items' && t !== 'coupons'), ...kept].sort();
+    // Bảng chết C-108: không code nào được gọi tới (schema-deprecated.spec), nên sổ không chuyển cũng không đếm.
+    const dead = ['beta_feedbacks', 'beta_testers', 'bottle_returns'];
+    expect([...moved, ...kept].filter((t) => dead.includes(t))).toEqual([]);
+    const listed = [...moved.filter((t) => t !== 'cart_items' && t !== 'coupons'), ...kept, ...dead].sort();
     expect(listed).toEqual(userTables);
   });
 
