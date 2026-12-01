@@ -115,7 +115,7 @@ export const FEATURE_FLAGS: FeatureFlag[] = [
       'Khối Nhiệm vụ tuần và trang hồ sơ trên web mời khách đăng nhập bằng Email bấm "Xác minh bằng Zalo" để nhận quà và Điểm Xanh từ game. Khi tắt, Nhiệm vụ tuần ẩn ô "Chơi game xanh" với các khách đó, và trang hồ sơ chỉ hiện nút Zalo cho tài khoản thử nghiệm (auth.zalo_link_tester_ids). Chỉ bật khi Zalo đã duyệt đăng nhập Zalo trên web.',
     fallback: false,
     onWarning: 'Khách Email chưa xác minh thấy ô "Xác minh SĐT để nhận quà" ở Nhiệm vụ tuần và trang hồ sơ. Nếu Zalo chưa duyệt, khách bấm vào sẽ gặp câu "đang chờ Zalo duyệt". Web nhận thay đổi trong tối đa 1 giờ.',
-    offWarning: 'Nhiệm vụ tuần ẩn ô "Chơi game xanh" với khách Email chưa xác minh. Trang hồ sơ chỉ hiện nút Zalo cho tài khoản thử nghiệm. Điểm Xanh không đổi.',
+    offWarning: 'Nhiệm vụ tuần ẩn ô "Chơi game xanh" với khách Email chưa xác minh. Trang hồ sơ chỉ hiện nút Zalo cho tài khoản thử nghiệm. Điểm Xanh không đổi. Web nhận thay đổi trong tối đa 1 giờ: trong lúc đó Nhiệm vụ tuần có thể còn trỏ tới trang hồ sơ đã ẩn nút.',
   },
   {
     key: 'perf.rum_enabled',

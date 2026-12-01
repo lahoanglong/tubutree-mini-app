@@ -67,6 +67,7 @@ import { couponRoiBatch, ZERO_COUPON_ROI } from './coupon-roi';
 import { NEW_CUSTOMER_SQL } from './admin-source-report';
 import { redactConfigRows, redactValueForKey, restoreRedactedSecrets } from './config-redaction';
 import { isDeadConfigKey } from '../system-config/dead-config-keys';
+import { ZALO_LINK_TESTER_IDS_KEY } from '../system-config/zalo-link-public';
 import { configPartnerKey, hasAdminConfigRule, validateAdminConfigValue } from './admin-config-rules';
 import {
   DEALER_PRICE_CSV_MAX_ROWS,
@@ -1959,9 +1960,24 @@ export class AdminService {
     const partnerKey = configPartnerKey(key);
     const partner = partnerKey ? await this.prisma.systemConfig.findUnique({ where: { key: partnerKey }, select: { value: true } }) : null;
     validateAdminConfigValue(key, restored, partner?.value);
+    if (key === ZALO_LINK_TESTER_IDS_KEY) await this.assertZaloTestersExist(restored as string[]);
     await this.config.set(key, restored, adminId);
     this.logger.warn(`Admin ${adminId} cập nhật cấu hình ${key}.`);
     return { ok: true, key, value: redactValueForKey(key, restored) };
+  }
+
+  /**
+   * Danh sách tester so với users.id. Admin dễ dán nhầm mã Zalo (cũng là chuỗi chữ số, qua được luật dạng mã): lưu thì "đã lưu" mà
+   * tester không bao giờ thấy nút. Chặn lúc lưu và nêu đúng mã lạ.
+   */
+  private async assertZaloTestersExist(ids: string[]) {
+    if (ids.length === 0) return;
+    const found = await this.prisma.user.findMany({ where: { id: { in: ids } }, select: { id: true } });
+    const known = new Set(found.map((u) => u.id));
+    const missing = ids.filter((id) => !known.has(id));
+    if (missing.length) {
+      throw new BadRequestException(`"${ZALO_LINK_TESTER_IDS_KEY}": không có tài khoản mang mã ${missing.join(', ')}. Dán mã tài khoản (users.id), không phải mã Zalo.`);
+    }
   }
 
   // ── Coupons ──
