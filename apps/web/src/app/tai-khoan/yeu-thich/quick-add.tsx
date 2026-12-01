@@ -77,7 +77,10 @@ export function useQuickAdd(
   const flash = useActiveFlashSales();
   const phase = useAuthPhase();
   const guestLines = useGuestCartLines();
-  const guest = phase === 'guest' ? opts.guest : undefined;
+  // Chưa rõ phiên (đang khôi phục, mất kết nối lúc khôi phục) cũng không gọi giỏ máy chủ: chưa có phiên thì máy chủ trả 401. Nơi bán cho khách đi lối
+  // đăng nhập cũ, không ghi giỏ trình duyệt (người này có thể đã đăng nhập) và không chờ cấu hình.
+  const guest = phase !== 'authenticated' ? opts.guest : undefined;
+  const guestCartAllowed = phase === 'guest';
   // Giỏ cho bảng chọn: thêm giỏ cộng dồn và máy chủ giá Giờ vàng trên cả dòng, nên nút phải biết số đã có (cùng khoá với giỏ ở thanh đầu và trang sản phẩm, thêm xong `setQueryData` cập nhật).
   const cartQ = useQuery({ queryKey: useCartKey(), queryFn: () => getCart(coreHttp, cartStorefrontSlug()), enabled: phase === 'authenticated' });
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -142,7 +145,7 @@ export function useQuickAdd(
     await run(async () => {
       setBusyId(product.id);
       // Cờ đọc lúc bấm (bản đã có sẵn, chưa có thì chờ ngắn) để Trang chủ không gọi cấu hình riêng cho nút này.
-      const guestOn = guest ? await guestCartFlagNow(qc) : false;
+      const guestOn = guest && guestCartAllowed ? await guestCartFlagNow(qc) : false;
       if (guest && !guestOn) {
         // Cờ giỏ khách tắt hay chưa về: lối cũ. Chi tiết không tải được thì khách tự chọn ở trang sản phẩm sau đăng nhập.
         const variations = await fetchProduct(coreHttp, product.slug).then((d) => d.variations, () => [] as VariationDetail[]);

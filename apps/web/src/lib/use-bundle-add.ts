@@ -77,6 +77,8 @@ export function useBundleAdd(staleKeys: readonly (readonly unknown[])[]) {
   const phase = useAuthPhase();
   const inflight = useRef(false);
   const [result, setResult] = useState<BundleAddResult | null>(null);
+  // Lượt của khách chờ cờ giỏ khách (tối đa GUEST_CART_FLAG_WAIT_MS): nút báo bận, không im lặng nuốt cú chạm thứ hai.
+  const [guestBusyId, setGuestBusyId] = useState<string | null>(null);
   const mutation = useMutation({
     mutationFn: (v: BundleAdd) => addAllToCart(v.lines.map(({ variationId, quantity }) => ({ variationId, quantity }))),
     onSuccess: (cart, v) => {
@@ -94,12 +96,13 @@ export function useBundleAdd(staleKeys: readonly (readonly unknown[])[]) {
   });
   // Khách chưa đăng nhập: cờ giỏ khách bật và mọi dòng có `slug` thì cả bộ vào giỏ trình duyệt; còn lại đi lối cũ (sang đăng nhập). Cờ đọc lúc bấm
   // (bản đã có sẵn, chưa có thì chờ ngắn) để khối không gọi cấu hình ngay khi vẽ.
-  const addAsGuest = async (v: BundleAdd) => {
+  const addAsGuest = async (v: BundleAdd, guestCartAllowed: boolean) => {
     let keepLock = false;
     setResult(null);
+    setGuestBusyId(v.id);
     try {
       const guestLines = v.lines.flatMap((l) => (l.slug ? [{ variationId: l.variationId, slug: l.slug, quantity: l.quantity }] : []));
-      if (guestLines.length === v.lines.length && (await guestCartFlagNow(qc))) {
+      if (guestCartAllowed && guestLines.length === v.lines.length && (await guestCartFlagNow(qc))) {
         const res = addGuestLines(guestLines);
         if (res.ok) {
           // Thêm vào giỏ trình duyệt là việc đồng bộ: giữ khoá ngắn để chạm đúp không cộng hai lần.
@@ -118,22 +121,24 @@ export function useBundleAdd(staleKeys: readonly (readonly unknown[])[]) {
       }
       router.push(loginHref(pathname));
     } finally {
+      setGuestBusyId(null);
       if (!keepLock) inflight.current = false;
     }
   };
   return {
     add: (v: BundleAdd) => {
       if (inflight.current || v.lines.length === 0) return;
-      if (phase === 'guest') {
+      // Chưa rõ phiên (đang khôi phục, mất kết nối lúc khôi phục): không gọi giỏ máy chủ (401) và không ghi giỏ trình duyệt, sang đăng nhập như trước.
+      if (phase !== 'authenticated') {
         inflight.current = true;
-        void addAsGuest(v);
+        void addAsGuest(v, phase === 'guest');
         return;
       }
       inflight.current = true;
       setResult(null);
       mutation.mutate(v);
     },
-    busyId: mutation.isPending ? mutation.variables?.id : undefined,
+    busyId: mutation.isPending ? mutation.variables?.id : (guestBusyId ?? undefined),
     /** Đọc khoá đồng bộ: đúng ngay trong cú bấm, khác `busyId` chỉ đúng sau lần vẽ kế. Để nơi có thêm đường thêm giỏ khác (dải Mua lại món quen) khoá chéo. */
     isBusy: () => inflight.current,
     result,
