@@ -255,82 +255,96 @@ export function ClaimForm({ initialCode, codeParamRejected, verifyHref }: { init
   const shopNow = result != null && (result.status === 'CLAIMED' || result.status === 'REVIEW');
   const ready = scanned !== null || normalizeClaimCode(code) !== null;
 
+  // Ẩn/hiện thẻ quét làm rơi focus (nút "Tích điểm" vừa bấm bị ẩn, nút "Quét đơn khác" bị gỡ): đưa focus tới kết quả, bấm quét tiếp thì về thẻ quét.
+  const scanCardRef = useRef<HTMLDivElement>(null);
+  const wasShopNow = useRef(false);
+  useEffect(() => {
+    if (shopNow) resultRef.current?.focus({ preventScroll: true });
+    else if (wasShopNow.current) scanCardRef.current?.focus();
+    wasShopNow.current = shopNow;
+  }, [shopNow]);
+
   return (
     <div className="mt-4">
-      <Card variant="raised" padding={16}>
-        <form
-          noValidate
-          aria-label={WEB.scanSheetTitle}
-          onSubmit={(e) => {
-            e.preventDefault();
-            sendTyped();
-          }}
-        >
-          <ClaimScanner
-            primary={!ready && !shopNow}
-            paused={confirm !== null || submit.isPending}
-            busy={submit.isPending && confirm === null}
-            autoStart={!initialCode && !codeParamRejected}
-            restartKey={restartKey}
-            manualOpen={manual}
-            onManual={() => setManual((m) => !m)}
-            onCode={onScanned}
-            onFail={(text) => setError({ text, verify: false })}
-          />
-          {manual && (
-            <div className="mt-3" data-testid="claim-manual">
-              <Field label={COPY.inputLabel}>
-                <input
-                  type="text"
-                  maxLength={CODE_MAX_LENGTH}
-                  placeholder={COPY.inputPlaceholder}
-                  value={code}
-                  onChange={(e) => {
-                    setCode(e.target.value);
-                    setScanned(null);
-                  }}
-                  autoCapitalize="characters"
-                  autoComplete="off"
-                  spellCheck={false}
-                  enterKeyHint="send"
-                  className={ui.field}
-                />
-              </Field>
-              <Text variant="caption" tone="tertiary" as="div" style={{ marginTop: 'var(--space-stack-xs)' }}>
-                {COPY.inputHelp}
+      {/* Gửi mã xong (CLAIMED/REVIEW): màn kết quả chỉ còn một lối quét tiếp là "Quét đơn khác". Thẻ quét chỉ ẩn (camera tắt nhờ `paused`) để
+          "Quét đơn khác" mở lại đúng khung đó qua `restartKey`. */}
+      <div ref={scanCardRef} tabIndex={-1} hidden={shopNow} className="outline-none">
+        <Card variant="raised" padding={16}>
+          <form
+            noValidate
+            aria-label={WEB.scanSheetTitle}
+            onSubmit={(e) => {
+              e.preventDefault();
+              sendTyped();
+            }}
+          >
+            <ClaimScanner
+              primary={!ready && !shopNow}
+              paused={confirm !== null || submit.isPending || shopNow}
+              busy={submit.isPending && confirm === null}
+              autoStart={!initialCode && !codeParamRejected}
+              restartKey={restartKey}
+              manualOpen={manual}
+              onManual={() => setManual((m) => !m)}
+              onCode={onScanned}
+              onFail={(text) => setError({ text, verify: false })}
+            />
+            {manual && (
+              <div className="mt-3" data-testid="claim-manual">
+                <Field label={COPY.inputLabel}>
+                  <input
+                    type="text"
+                    maxLength={CODE_MAX_LENGTH}
+                    placeholder={COPY.inputPlaceholder}
+                    value={code}
+                    onChange={(e) => {
+                      setCode(e.target.value);
+                      setScanned(null);
+                    }}
+                    autoCapitalize="characters"
+                    autoComplete="off"
+                    spellCheck={false}
+                    enterKeyHint="send"
+                    className={ui.field}
+                  />
+                </Field>
+                <Text variant="caption" tone="tertiary" as="div" style={{ marginTop: 'var(--space-stack-xs)' }}>
+                  {COPY.inputHelp}
+                </Text>
+              </div>
+            )}
+            {later && (
+              <Text variant="body-sm" tone="secondary" as="p" style={{ marginTop: 'var(--space-stack-xs)' }}>
+                <span role="status" data-testid="claim-later">
+                  {later}
+                </span>
               </Text>
-            </div>
-          )}
-          {later && (
-            <Text variant="body-sm" tone="secondary" as="p" style={{ marginTop: 'var(--space-stack-xs)' }}>
-              <span role="status" data-testid="claim-later">
-                {later}
-              </span>
-            </Text>
-          )}
-          {error && (
-            <div className="mt-2" data-testid="claim-error">
-              <Text variant="body-sm" tone="danger" as="div">
-                <span role="alert">{error.text}</span>
-              </Text>
-              {error.verify && (
-                <a href={verifyHref} className={`${ui.btnSecondary} mt-2 w-full`} data-testid="claim-verify-zalo">
-                  {WEB.phoneCta}
-                </a>
-              )}
-            </div>
-          )}
-          {manual && (
-            <div className="mt-3">
-              <Button type="submit" fullWidth size={ready ? 'lg' : undefined} variant={ready && !shopNow ? 'primary' : 'secondary'} loading={submit.isPending}>
-                {COPY.submit}
-              </Button>
-            </div>
-          )}
-        </form>
-      </Card>
-      <div ref={resultRef} />
-      {result && <ResultCard result={result} />}
+            )}
+            {error && (
+              <div className="mt-2" data-testid="claim-error">
+                <Text variant="body-sm" tone="danger" as="div">
+                  <span role="alert">{error.text}</span>
+                </Text>
+                {error.verify && (
+                  <a href={verifyHref} className={`${ui.btnSecondary} mt-2 w-full`} data-testid="claim-verify-zalo">
+                    {WEB.phoneCta}
+                  </a>
+                )}
+              </div>
+            )}
+            {manual && (
+              <div className="mt-3">
+                <Button type="submit" fullWidth size={ready ? 'lg' : undefined} variant={ready && !shopNow ? 'primary' : 'secondary'} loading={submit.isPending}>
+                  {COPY.submit}
+                </Button>
+              </div>
+            )}
+          </form>
+        </Card>
+      </div>
+      <div ref={resultRef} tabIndex={-1} className="outline-none">
+        {result && <ResultCard result={result} />}
+      </div>
       {shopNow && result && <PostScanOffer points={result.status === 'CLAIMED' ? result.points : null} />}
       {shopNow && <ShopNowButton />}
       {shopNow && <ScanAnotherLink onPress={scanAnother} />}

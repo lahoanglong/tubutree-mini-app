@@ -134,6 +134,9 @@ export const NOTIFICATION_DELIVERY: Readonly<Record<string, NotificationDelivery
   STOREFRONT_TAKEN_DOWN: T,
   STOREFRONT_REINSTATED: T,
   STOREFRONT_APPROVED: T,
+  // Quà thiện chí quản trị viên đã ghi sổ (Điểm Xanh / Ví): việc của chính khách, không phải tin kéo khách.
+  GOODWILL_POINTS_CREDITED: T,
+  GOODWILL_WALLET_CREDITED: T,
   // Vận hành (chỉ gửi tài khoản quản trị)
   OPS_GOMDON_ALERT: T,
   OPS_HEALTH_ALERT: T,

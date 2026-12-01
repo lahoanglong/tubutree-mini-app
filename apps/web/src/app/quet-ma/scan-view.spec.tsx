@@ -48,6 +48,8 @@ const mount = async () => {
 const input = (c: HTMLElement) => c.querySelector<HTMLInputElement>('input[type="text"]');
 const buttonByText = (c: ParentNode, text: string) => Array.from(c.querySelectorAll<HTMLButtonElement>('button')).find((b) => b.textContent?.includes(text)) ?? null;
 const submitBtn = (c: HTMLElement) => buttonByText(c, COPY.submit)!;
+/** Focus nằm trên (hoặc trong) khung chứa `el`, không rơi về body. */
+const focusHolds = (el: Element | null) => el !== null && document.activeElement !== document.body && document.activeElement?.contains(el) === true;
 const openManual = (c: HTMLElement) => click(c.querySelector('[data-testid="claim-manual-toggle"]'));
 const sheet = () => document.querySelector<HTMLElement>('[data-testid="phone-confirm-sheet"]');
 const last4Input = () => document.querySelector<HTMLInputElement>('[data-testid="phone-confirm-input"]');
@@ -712,6 +714,58 @@ describe('/quet-ma — khung quét camera trình duyệt (W44 U5, W46 camera tr�
     await flush(4);
     expect(mocks.post).toHaveBeenLastCalledWith('/me/external-points/claims', { code: 'SPXVN0123456789', via: 'scan', recipientPhoneLast4: '8326' });
     expect(c.querySelector('[data-testid="claim-result"]')).not.toBeNull();
+  });
+
+  it('w81-01: gửi xong một lối quét: khung camera và lối nhập tay ẩn, chỉ còn "Quét đơn khác"; bấm thì khung về lại và camera mở lại', async () => {
+    mocks.post.mockResolvedValue(claimed());
+    const c = await mount();
+    await startCamera(c);
+    await waitFrames();
+    await flush(3);
+    expect(c.querySelector('[data-testid="claim-result"]')).not.toBeNull();
+    expect(focusHolds(c.querySelector('[data-testid="claim-result"]'))).toBe(true);
+    const hidden = (el: Element | null) => el !== null && el.closest('[hidden]') !== null;
+    expect(hidden(c.querySelector('[data-testid="claim-scanner"]'))).toBe(true);
+    expect(hidden(c.querySelector('[data-testid="claim-manual-toggle"]'))).toBe(true);
+    const visibleScanButtons = Array.from(c.querySelectorAll('button')).filter((b) => !hidden(b) && /quét|camera|mã/i.test(b.textContent ?? ''));
+    expect(visibleScanButtons.map((b) => b.textContent)).toEqual([MARKETPLACE_SCAN_COPY.scanAnother]);
+    const gum = navigator.mediaDevices.getUserMedia as unknown as ReturnType<typeof vi.fn>;
+    const opened = gum.mock.calls.length;
+    scan.value = '';
+    click(c.querySelector('[data-testid="scan-another"] button'));
+    await flush(4);
+    expect(hidden(c.querySelector('[data-testid="claim-scanner"]'))).toBe(false);
+    expect(focusHolds(c.querySelector('[data-testid="claim-scanner"]'))).toBe(true);
+    expect(gum.mock.calls.length).toBe(opened + 1);
+    expect(c.querySelector('.tubu-scanner__frame')?.hasAttribute('data-live')).toBe(true);
+  });
+
+  it('w81-01: camera đang mở mà khách gõ tay và gửi xong: tắt camera (khung đã ẩn, không giữ đèn camera)', async () => {
+    Object.defineProperty(navigator, 'permissions', { configurable: true, value: { query: vi.fn(async () => ({ state: 'granted' })) } });
+    scan.value = '';
+    mocks.post.mockResolvedValue(claimed());
+    const c = await mount();
+    await flush(3);
+    expect(c.querySelector('.tubu-scanner__frame')?.hasAttribute('data-live')).toBe(true);
+    stopTrack.mockClear();
+    openManual(c);
+    typeInto(input(c), 'SPXVN123456789');
+    await submitForm(c);
+    await flush(3);
+    expect(c.querySelector('[data-testid="claim-result"]')).not.toBeNull();
+    expect(focusHolds(c.querySelector('[data-testid="claim-result"]'))).toBe(true);
+    expect(stopTrack).toHaveBeenCalled();
+    expect(c.querySelector('.tubu-scanner__frame')?.hasAttribute('data-live')).toBe(false);
+  });
+
+  it('w81-01: mã đã có người nhận: khung quét vẫn hiện để thử mã khác', async () => {
+    mocks.post.mockResolvedValue(claimed({ status: 'CLAIMED_BY_OTHER', points: null, expectedCreditAt: null }));
+    const c = await mount();
+    openManual(c);
+    typeInto(input(c), 'SPXVN123456789');
+    await submitForm(c);
+    expect(c.querySelector('[data-testid="claim-result"]')).not.toBeNull();
+    expect(c.querySelector('[data-testid="claim-scanner"]')?.closest('[hidden]')).toBeNull();
   });
 
   it('"Quét đơn khác" trong hộp 4 số: mở lại camera', async () => {

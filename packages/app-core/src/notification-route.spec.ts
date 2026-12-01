@@ -243,3 +243,17 @@ describe('W43: tin điểm đơn sàn đã cộng mời dùng điểm ngay', () 
     }
   });
 });
+
+describe('w76-03: quà thiện chí của quản trị viên', () => {
+  it.each([
+    ['GOODWILL_POINTS_CREDITED', 'Xem Điểm Xanh', '/loyalty'],
+    ['GOODWILL_WALLET_CREDITED', 'Xem Ví Tubu', '/wallet'],
+  ])('%s: tiêu đề "Quà tặng từ Tubu Tree", nút về đúng sổ nhận quà (%s), cả Mini App lẫn web', (code, label, to) => {
+    expect(notificationTitle(code)).toBe('Quà tặng từ Tubu Tree');
+    for (const platform of ['miniapp', 'web'] as const) {
+      expect(notificationAction(code, { points: '30.000', amount: '30.000đ', order_note: ' cho đơn TB1' }, { platform })).toEqual({ kind: 'link', label, to });
+      // Tin có mã đơn vẫn về sổ quà, không sang chi tiết đơn.
+      expect(notificationAction(code, { order_code: 'TB1' }, { platform })).toEqual({ kind: 'link', label, to });
+    }
+  });
+});

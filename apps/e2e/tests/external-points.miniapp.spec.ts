@@ -239,8 +239,8 @@ test.describe('Zalo Mini App E2E - Tích điểm đơn sàn', () => {
         await page.getByRole('button', { name: 'Tích điểm' }).click();
         const card = page.getByTestId('post-scan-offer');
         await expect(card).toBeVisible({ timeout: 15_000 });
-        // vnd_per_point_redeem = 1 trong mock: 1.250 điểm = 1.250đ.
-        await expect(page.getByTestId('post-scan-value')).toHaveText('≈ 1.250đ giảm cho lần mua sau');
+        // Mock: vnd_per_point_redeem = 1, max_redeem_pct = 0,2 → 1.250 điểm = 1.250đ, dùng hết với đơn từ 6.250đ (làm tròn lên 7.000đ).
+        await expect(page.getByTestId('post-scan-value')).toHaveText('≈ 1.250đ giảm cho đơn từ 7.000đ');
         const adds = card.getByRole('button', { name: /^Thêm / });
         await expect(adds).toHaveCount(2);
         for (const add of await adds.all()) expect((await add.boundingBox())!.height).toBeGreaterThanOrEqual(44);
@@ -251,6 +251,9 @@ test.describe('Zalo Mini App E2E - Tích điểm đơn sàn', () => {
         const another = page.getByTestId('scan-another').getByRole('button', { name: 'Quét đơn khác' });
         await expect(another).toBeVisible();
         expect((await another.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+        // w81-01: một lối quét tiếp trên màn kết quả, thẻ quét ẩn.
+        await expect(page.getByRole('button', { name: 'Quét mã trên nhãn' })).toHaveCount(0);
+        await expect(page.getByLabel('Hoặc nhập mã vận đơn')).toHaveCount(0);
         const order = await page.evaluate(() => {
           const y = (id: string) => document.querySelector(`[data-testid="${id}"]`)!.getBoundingClientRect().top;
           return [y('post-scan-offer'), y('scan-shop-now'), y('scan-another')];

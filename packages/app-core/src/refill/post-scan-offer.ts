@@ -10,6 +10,7 @@ import { refillLandingRows, type RefillLandingDTO } from './refill-landing';
 export const POST_SCAN_COPY = {
   region: 'Gợi ý sau khi tích điểm',
   value: '≈ {vnd}đ giảm cho lần mua sau',
+  valueMinOrder: '≈ {vnd}đ giảm cho đơn từ {min}đ',
   add: 'Thêm',
   added: 'Đã thêm',
   addAria: 'Thêm {name} vào giỏ',
@@ -21,6 +22,7 @@ export type PostScanCopyKey = keyof typeof POST_SCAN_COPY;
 export const POST_SCAN_COPY_MAX: Record<PostScanCopyKey, number | null> = {
   region: 30,
   value: 40,
+  valueMinOrder: 48,
   add: 6,
   added: 10,
   addAria: null,
@@ -41,6 +43,20 @@ export function postScanValueVnd(points: number | null | undefined, vndPerPointR
   return vnd > 0 ? vnd : null;
 }
 
+/**
+ * Tiền hàng tối thiểu (làm tròn lên nghìn) để dùng hết `vnd` dưới trần `loyalty.max_redeem_pct`: máy chủ chỉ cho điểm giảm tối đa chừng ấy phần tạm tính.
+ * null khi không có trần (≥ 1, thiếu, hỏng). Trần 0 (không dùng được điểm) do nơi gọi xử lý.
+ */
+export function postScanMinOrderVnd(vnd: number, maxRedeemPct?: number | null): number | null {
+  if (typeof maxRedeemPct !== 'number' || !Number.isFinite(maxRedeemPct) || maxRedeemPct <= 0 || maxRedeemPct >= 1) return null;
+  // Bớt sai số dấu phẩy động (700 / 0,07 = 10000,000000000002) trước khi làm tròn lên.
+  const goods = Math.ceil(vnd / maxRedeemPct - 1e-6);
+  let min = Math.ceil(goods / 1000) * 1000;
+  // Máy chủ tính trần bằng floor(tạm tính × trần) (combinedRedeemCap), mà 11.000 × 0,35 ra 3.849,99…: nâng tới mức máy chủ cho dùng đủ.
+  while (Math.floor(min * maxRedeemPct) < vnd) min += 1000;
+  return min;
+}
+
 /** Tối đa hai gói gợi ý: thẻ ba dòng (giá trị điểm + hai gói), không thêm dòng nào nữa. */
 export const POST_SCAN_OFFERS_MAX = 2;
 
@@ -55,7 +71,7 @@ export interface PostScanOfferView {
 }
 
 export interface PostScanView {
-  /** "≈ 1.990đ giảm cho lần mua sau"; null khi chưa có điểm. */
+  /** "≈ 1.990đ giảm cho lần mua sau", hay "≈ 2.000đ giảm cho đơn từ 10.000đ" khi có trần dùng điểm; null khi chưa có điểm hoặc trần 0. */
   valueText: string | null;
   offers: PostScanOfferView[];
 }
@@ -66,10 +82,12 @@ export interface PostScanView {
  * thì không có dòng gợi ý và thẻ vẫn đủ giá trị điểm + hai nút.
  */
 export function postScanView(
-  input: { points: number | null | undefined; vndPerPointRedeem?: number | null; landing: RefillLandingDTO | null | undefined },
+  input: { points: number | null | undefined; vndPerPointRedeem?: number | null; maxRedeemPct?: number | null; landing: RefillLandingDTO | null | undefined },
   formatPrice: (n: number) => string,
 ): PostScanView {
-  const vnd = postScanValueVnd(input.points, input.vndPerPointRedeem);
+  // Trần 0: admin tắt dùng điểm khi đặt đơn, nên không hứa khoản giảm nào.
+  const vnd = typeof input.maxRedeemPct === 'number' && input.maxRedeemPct <= 0 ? null : postScanValueVnd(input.points, input.vndPerPointRedeem);
+  const minOrder = vnd === null ? null : postScanMinOrderVnd(vnd, input.maxRedeemPct);
   const offers = refillLandingRows(input.landing)
     .slice(0, POST_SCAN_OFFERS_MAX)
     .map((row) => ({
@@ -79,5 +97,11 @@ export function postScanView(
       priceLabel: formatPrice(row.view.price),
       addAria: postScanCopy('addAria', { name: row.view.name }),
     }));
-  return { valueText: vnd === null ? null : postScanCopy('value', { vnd: formatVnNumber(vnd) }), offers };
+  const valueText =
+    vnd === null
+      ? null
+      : minOrder === null
+        ? postScanCopy('value', { vnd: formatVnNumber(vnd) })
+        : postScanCopy('valueMinOrder', { vnd: formatVnNumber(vnd), min: formatVnNumber(minOrder) });
+  return { valueText, offers };
 }

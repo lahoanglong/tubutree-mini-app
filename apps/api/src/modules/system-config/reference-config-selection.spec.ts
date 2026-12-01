@@ -204,6 +204,7 @@ const APPROVED_LOADED_KEYS = [
     'pancake.external_poll_enabled',
     'pancake.order_source_map',
     'pancake.staff_map',
+    'pancake.staff_note_enabled',
     'pancake.total_mismatch_check',
     'referral.min_order_amount',
     'referral.referrer_reward_points',

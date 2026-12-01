@@ -41,6 +41,14 @@ export const FEATURE_FLAGS: FeatureFlag[] = [
     onWarning: 'Hệ thống bắt đầu kéo đơn từ Pancake mỗi 10 phút. Điểm vẫn chỉ cộng sau khi đơn giao thành công và qua số ngày đối soát. Chỉ bật khi Pancake đã gửi đơn về Tubu thành công và bạn đã thử kéo thử thấy đúng đơn.',
   },
   {
+    key: 'pancake.staff_note_enabled',
+    label: 'Gửi ghi chú kho sang Pancake',
+    description: 'Ghi chú nội bộ CSKH ghi ở chi tiết đơn được thêm vào ô ghi chú của đơn Pancake, dạng "Ghi chú kho: …", số điện thoại đã che. Chỉ chạy khi đã cài khoá kết nối Pancake.',
+    fallback: false,
+    onWarning: 'Từ lần lưu ghi chú tiếp theo, ghi chú nội bộ hiện trên đơn Pancake. Chỉ bật khi đã kiểm ô ghi chú của Pancake không in ra phiếu giao cho shipper hay khách.',
+    offWarning: 'Ghi chú mới không lên Pancake nữa. Ghi chú đã gửi vẫn còn trên đơn Pancake tới lần cập nhật đơn sau.',
+  },
+  {
     key: 'loyalty.chat_order_points_enabled',
     label: 'Tích điểm cho đơn chốt qua chat hoặc điện thoại',
     description: 'Đơn nhân viên chốt trên Pancake được cộng Điểm Xanh cho khách sau khi giao thành công. Cần có SĐT khách và mã vận đơn.',

@@ -65,6 +65,8 @@ export interface InAppRetryJobData {
   data: Record<string, string>;
   dedupeKey: string;
   context?: string;
+  /** Lượt thử lại cũng không gửi ZNS (xem `inAppOnly` của notify). Job cũ xếp trước khi có trường này không mang nó. */
+  inAppOnly?: boolean;
 }
 
 export const INAPP_RETRY_JOB = 'inapp-retry';
@@ -296,23 +298,32 @@ export class NotificationsService {
    * xếp hàng lỗi: ghi log error và báo Sentry để không mất im lặng). `context` là nhãn ngắn kiểu `order=<mã>`.
    * Chỉ bảo đảm tin trong app: mẫu kênh ZNS mà bước ZNS lỗi sau khi tin trong app đã lưu thì lượt thử lại thấy khoá và dừng, ZNS không
    * gửi nốt (`retryZns` chỉ dành cho nơi gọi tự tuần tự hoá các lượt, ở đây nút admin và webhook chạy song song).
+   * `inAppOnly`: như ở notify, đi theo cả job thử lại.
    */
   async notifyWithRetry(
     userId: string,
     templateCode: string,
     data: Record<string, string>,
-    opts: { dedupeKey: string },
+    opts: { dedupeKey: string; inAppOnly?: boolean },
     context?: string,
   ): Promise<'SENT' | 'QUEUED' | 'LOST'> {
+    const inAppOnly = opts.inAppOnly === true;
     try {
-      await this.notify(userId, templateCode, data, { dedupeKey: opts.dedupeKey });
+      await this.notify(userId, templateCode, data, { dedupeKey: opts.dedupeKey, ...(inAppOnly ? { inAppOnly } : {}) });
       return 'SENT';
     } catch (err) {
       const what = `${templateCode} cho ${userId}${context ? ` (${context})` : ''}`;
       const reason = err instanceof Error ? err.message : String(err);
       const queue = this.inAppRetryQueue;
       if (queue) {
-        const job: InAppRetryJobData = { userId, templateCode, data, dedupeKey: opts.dedupeKey, ...(context ? { context } : {}) };
+        const job: InAppRetryJobData = {
+          userId,
+          templateCode,
+          data,
+          dedupeKey: opts.dedupeKey,
+          ...(context ? { context } : {}),
+          ...(inAppOnly ? { inAppOnly } : {}),
+        };
         try {
           await withQueueTimeout(queue.add(INAPP_RETRY_JOB, job, INAPP_RETRY_JOB_OPTIONS), `${QUEUE_NOTIFICATIONS_INAPP_RETRY} ${INAPP_RETRY_JOB}`);
           this.logger.warn(`Gửi tin ${what} lỗi (${reason}), đã xếp hàng thử lại.`);
@@ -856,6 +867,15 @@ export class NotificationsService {
       data: { status: 'READ' },
     });
     return { ok: true, count: result.count };
+  }
+
+  /**
+   * Thân tin của mẫu với dữ liệu này, dựng đúng như tin trong app (cùng bảng mẫu, cùng cache), cho kênh ngoài app mà nơi gọi tự gửi
+   * (tin Zalo OA). Thiếu mẫu thì null: nơi gọi bỏ kênh đó thay vì gửi câu mặc định chung chung ra ngoài app.
+   */
+  async renderBody(templateCode: string, data: Record<string, string>): Promise<string | null> {
+    const tpl = await getTemplateCached(this.prisma, templateCode);
+    return tpl ? this.render(tpl.bodyTemplate, data) : null;
   }
 
   private render(template: string, data: Record<string, string>): string {
