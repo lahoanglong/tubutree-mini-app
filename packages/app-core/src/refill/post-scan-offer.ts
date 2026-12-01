@@ -51,7 +51,10 @@ export function postScanMinOrderVnd(vnd: number, maxRedeemPct?: number | null): 
   if (typeof maxRedeemPct !== 'number' || !Number.isFinite(maxRedeemPct) || maxRedeemPct <= 0 || maxRedeemPct >= 1) return null;
   // Bớt sai số dấu phẩy động (700 / 0,07 = 10000,000000000002) trước khi làm tròn lên.
   const goods = Math.ceil(vnd / maxRedeemPct - 1e-6);
-  return Math.ceil(goods / 1000) * 1000;
+  let min = Math.ceil(goods / 1000) * 1000;
+  // Máy chủ tính trần bằng floor(tạm tính × trần) (combinedRedeemCap), mà 11.000 × 0,35 ra 3.849,99…: nâng tới mức máy chủ cho dùng đủ.
+  while (Math.floor(min * maxRedeemPct) < vnd) min += 1000;
+  return min;
 }
 
 /** Tối đa hai gói gợi ý: thẻ ba dòng (giá trị điểm + hai gói), không thêm dòng nào nữa. */

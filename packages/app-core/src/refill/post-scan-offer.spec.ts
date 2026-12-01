@@ -123,6 +123,14 @@ describe('trần dùng điểm loyalty.max_redeem_pct (w81-01)', () => {
     expect(postScanMinOrderVnd(300, 0.1)).toBe(3_000);
   });
 
+  it('đơn tối thiểu đủ cho máy chủ, vốn làm tròn xuống floor(tạm tính × trần): 11.000đ × 35% ra 3.849,99… nên 3.850đ cần đơn từ 12.000đ', () => {
+    expect(postScanMinOrderVnd(3_850, 0.35)).toBe(12_000);
+    expect(postScanMinOrderVnd(7_700, 0.35)).toBe(23_000);
+    for (const [vnd, pct] of [[3_850, 0.35], [7_700, 0.35], [1_234, 0.7], [999, 0.07], [20_001, 0.2]] as const) {
+      expect(Math.floor(postScanMinOrderVnd(vnd, pct)! * pct)).toBeGreaterThanOrEqual(vnd);
+    }
+  });
+
   it('không có trần (1 = 100%, thiếu, hỏng) thì không có đơn tối thiểu; trần 0 do nơi gọi xử lý', () => {
     for (const none of [1, 1.5, undefined, null, Number.NaN]) expect(postScanMinOrderVnd(2_000, none)).toBeNull();
   });
