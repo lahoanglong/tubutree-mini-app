@@ -15,6 +15,7 @@ const state = vi.hoisted(() => ({
   config: { waste: { enabled: true } } as Record<string, unknown>,
   wasteRequests: [] as unknown[],
   passport: null as Record<string, unknown> | null,
+  wasteMe: null as Record<string, unknown> | null,
   fail: new Set<string>(),
   pending: new Set<string>(),
   holds: new Map<string, Promise<unknown>>(),
@@ -53,6 +54,10 @@ vi.mock('@/lib/core-http', () => {
     '/me/loyalty/member-card': () => state.card,
     '/config/public': () => state.config,
     '/waste/requests': () => state.wasteRequests,
+    '/waste/me': () => {
+      if (!state.wasteMe) throw new Error('404');
+      return state.wasteMe;
+    },
     '/me/eco-passport': () => {
       if (!state.passport) throw new Error('404');
       return state.passport;
@@ -106,6 +111,7 @@ beforeEach(() => {
   state.config = { waste: { enabled: true } };
   state.wasteRequests = [];
   state.passport = null;
+  state.wasteMe = null;
   state.loyalty = {
     pointsBalance: 1681,
     pointsConvertedBalance: 119,
@@ -907,5 +913,84 @@ describe('/tai-khoan/diem-xanh — dòng Hộ chiếu Xanh (cờ eco.passport_en
     state.phase = 'guest';
     await mount();
     expect(state.calls.some((x) => x.path === '/me/eco-passport')).toBe(false);
+  });
+});
+
+describe('/tai-khoan/diem-xanh — khối về sau thẻ hạng không chèn muộn đẩy trang (W81-07)', () => {
+  const PASSPORT = { firstOrderAt: null, plasticAvoidedGrams: 0, refillPacks: 0, wasteReturned: { requests: 0, grams: 0, unitsWithoutWeight: 0 }, trees: { pledged: 0, planted: 0 }, co2Grams: null, monthly: [], stamps: [] };
+  const hold = (path: string) => {
+    let release!: () => void;
+    state.holds.set(path, new Promise<void>((resolve) => { release = resolve; }));
+    return async () => {
+      await act(async () => release());
+      await flush(8);
+    };
+  };
+  const pendingLine = (c: HTMLElement) => Array.from(c.querySelectorAll('p')).find((p) => p.textContent?.startsWith('Điểm tạm tính'));
+  const hero = (c: HTMLElement) => c.querySelector('[aria-label="Hạng thành viên"]');
+
+  it('hộ chiếu đang tải: dòng Hộ chiếu Xanh đã có chỗ (chữ cố định, mở được), về thì giữ nguyên dòng đó; lưới đã có hàng cho nó', async () => {
+    state.config = { waste: { enabled: true }, ecoPassportEnabled: true };
+    state.passport = PASSPORT;
+    const release = hold('/me/eco-passport');
+    const c = await mount();
+    const row = c.querySelector<HTMLAnchorElement>('[data-testid="eco-passport-entry"]');
+    expect(row?.getAttribute('href')).toBe('/tai-khoan/ho-chieu-xanh');
+    expect(row?.textContent).toContain('Hộ chiếu Xanh');
+    expect(row?.parentElement?.className).toContain('lg:grid-rows-[auto_auto_auto_auto_1fr]');
+    await release();
+    expect(c.querySelector('[data-testid="eco-passport-entry"]')).toBe(row);
+  });
+
+  it('cấu hình chung đang tải: chưa vẽ trang (khung chờ), để dòng hộ chiếu và dòng điểm tạm tính không chèn sau thẻ hạng', async () => {
+    state.config = { waste: { enabled: true }, ecoPassportEnabled: true };
+    state.passport = PASSPORT;
+    const release = hold('/config/public');
+    const c = await mount();
+    expect(c.querySelector('[aria-busy="true"] [data-skeleton]')).not.toBeNull();
+    expect(hero(c)).toBeNull();
+    await release();
+    expect(hero(c)).not.toBeNull();
+    expect(c.querySelector('[data-testid="eco-passport-entry"]')).not.toBeNull();
+  });
+
+  it('dòng Vườn Xanh luôn cao bằng chữ dài nhất (chưa/đã điểm danh): chữ giữ chỗ nằm trong ::before/::after, không vào chữ của trang; đổi trạng thái không đổi số dòng', async () => {
+    state.readyRoutes = new Set(['/vuon-xanh']);
+    const release = hold('/me/daily-check-in');
+    const c = await mount();
+    const titleBox = () => c.querySelector<HTMLElement>('[data-testid="offers-garden-row"] .tubu-full-length');
+    const held = titleBox();
+    expect(held?.getAttribute('data-ghost-a')).toBe('Hôm nay bạn chưa điểm danh');
+    expect(held?.getAttribute('data-ghost-b')).toBe('Hôm nay bạn đã điểm danh');
+    expect(held?.textContent).toBe('Vườn Xanh');
+    await release();
+    expect(titleBox()).toBe(held);
+    expect(held?.textContent).toBe('Hôm nay bạn chưa điểm danh');
+    expect(held?.getAttribute('data-ghost-a')).toBe('Hôm nay bạn chưa điểm danh');
+  });
+
+  it('đổi rác bật, /waste/me về sau /me/loyalty: khung chờ giữ tới khi biết điểm tạm tính, thẻ hạng hiện một lần đã có dòng đó', async () => {
+    state.wasteMe = { pendingPoints: 3000 };
+    const release = hold('/waste/me');
+    const c = await mount();
+    expect(c.querySelector('[aria-busy="true"] [data-skeleton]')).not.toBeNull();
+    expect(hero(c)).toBeNull();
+    await release();
+    expect(pendingLine(c)?.textContent).toBe('Điểm tạm tính 3.000 · chưa dùng được');
+  });
+
+  it('/waste/me lỗi hay đổi rác tắt: thẻ hạng hiện ngay, không có dòng điểm tạm tính, không kẹt khung chờ', async () => {
+    state.fail.add('/waste/me');
+    const failed = await mount();
+    expect(hero(failed)).not.toBeNull();
+    expect(pendingLine(failed)).toBeUndefined();
+    mounted.pop()!.unmount();
+    state.fail = new Set();
+    state.config = { waste: { enabled: false } };
+    state.calls = [];
+    state.pending.add('/waste/me');
+    const off = await mount();
+    expect(hero(off)).not.toBeNull();
+    expect(state.calls.some((x) => x.path === '/waste/me')).toBe(false);
   });
 });

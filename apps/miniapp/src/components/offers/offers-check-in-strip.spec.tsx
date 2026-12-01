@@ -100,3 +100,25 @@ describe('OffersCheckInStrip — dòng Vườn Xanh giữ chỗ (reserve, Điể
     expect(row()).toHaveTextContent('Tưới cây mỗi ngày, nhận quà thật');
   });
 });
+
+describe('OffersCheckInStrip — tiêu đề cao bằng câu dài nhất (reserve, W81-07)', () => {
+  it('reserve: hai câu chưa/đã điểm danh nằm ở data-ghost-* (::before/::after của member-polish.css), chữ thật đổi tại chỗ, không chữ ma nào vào DOM', async () => {
+    let resolve!: (v: typeof CHECK_IN) => void;
+    mocks.getDailyCheckInStatus.mockReset().mockReturnValue(new Promise((r) => { resolve = r; }));
+    renderStrip({ reserve: true });
+    const box = () => row()?.querySelector<HTMLElement>('.tubu-full-length') ?? null;
+    const held = box();
+    expect(held?.getAttribute('data-ghost-a')).toBe('Hôm nay bạn chưa điểm danh');
+    expect(held?.getAttribute('data-ghost-b')).toBe('Hôm nay bạn đã điểm danh');
+    expect(held?.textContent).toBe('Vườn Xanh');
+    await act(async () => resolve(CHECK_IN));
+    await waitFor(() => expect(box()?.textContent).toBe('Hôm nay bạn chưa điểm danh'));
+    expect(box()).toBe(held);
+  });
+
+  it('không reserve (Ưu đãi): tiêu đề là chữ thường, không có ô giữ chỗ', async () => {
+    renderStrip({ showGuest: true });
+    await waitFor(() => expect(row()?.getAttribute('aria-label')).toBe('Hôm nay bạn chưa điểm danh'));
+    expect(row()?.querySelector('.tubu-full-length')).toBeNull();
+  });
+});

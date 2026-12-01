@@ -68,6 +68,12 @@ export default function LoyaltyPage() {
   // Chỉ hỏi hộ chiếu khi /config/public báo `ecoPassportEnabled: true` (cùng cách `waste.enabled`): cờ tắt thì trang không phát thêm request 404.
   const passportOn = (configQ.data as { ecoPassportEnabled?: unknown } | undefined)?.ecoPassportEnabled === true;
   const passportQ = useQuery({ ...ecoPassportQuery(coreHttp), enabled: authed && passportOn });
+  // Chữ của dòng hộ chiếu cố định nên dòng hiện ngay khi cờ bật, kể cả lúc /me/eco-passport còn tải; chỉ gỡ khi API lỗi (cờ vừa tắt).
+  // Chờ hộ chiếu về mới chèn dòng thì mọi khối bên dưới bị đẩy xuống một dòng.
+  const showPassport = passportOn && !passportQ.isError;
+  // Dòng "Điểm tạm tính" nằm trong thẻ hạng và phần lớn khách không có: giữ khung chờ tới khi /waste/me xong (hay lỗi), không chừa dòng trống
+  // cho mọi người rồi gỡ đi. Cấu hình chung cũng vậy: nó quyết định có dòng hộ chiếu và có hỏi /waste/me không.
+  const lateBlocksPending = configQ.isLoading || (wasteEnabled && wasteMeQ.isLoading);
   // Dòng Vườn Xanh chỉ gắn sau khi thẻ hạng về; hỏi trạng thái điểm danh ngay từ đây (cùng khoá, cùng tuỳ chọn với dòng) để hai thứ về cùng lúc,
   // dòng giữ chỗ ít phải đổi chữ.
   useQuery({ ...checkInQuery(coreHttp), enabled: authed && isWebRouteReady('/vuon-xanh'), staleTime: 60_000, retry: false });
@@ -117,7 +123,7 @@ export default function LoyaltyPage() {
       </LedgerShell>
     );
   }
-  if (loyaltyQ.isLoading) {
+  if (loyaltyQ.isLoading || lateBlocksPending) {
     return (
       <LedgerShell title={TITLE} wide>
         <div className="space-y-3" aria-busy="true">
@@ -156,7 +162,7 @@ export default function LoyaltyPage() {
   return (
     <LedgerShell title={TITLE} wide>
       {/* Dòng Hộ chiếu Xanh là một hàng auto nữa ở cột trái: thêm hàng và cho cột phải trải thêm một hàng, để lịch sử vẫn nằm ở hàng 1fr cuối. */}
-      <div className={`grid gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] lg:items-start ${passportQ.isSuccess ? 'lg:grid-rows-[auto_auto_auto_auto_1fr]' : 'lg:grid-rows-[auto_auto_auto_1fr]'}`}>
+      <div className={`grid gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] lg:items-start ${showPassport ? 'lg:grid-rows-[auto_auto_auto_auto_1fr]' : 'lg:grid-rows-[auto_auto_auto_1fr]'}`}>
           <section aria-label="Hạng thành viên" className={`p-5 text-center tabular-nums lg:col-span-2 ${miniSurface}`} style={{ background: tierStyle.bg }}>
             <div className="tubu-tier-hero-medal">
               <TierMedallion rank={rank} size="lg" />
@@ -231,7 +237,7 @@ export default function LoyaltyPage() {
             </Link>
           )}
 
-          {passportQ.isSuccess && (
+          {showPassport && (
             <Link href="/tai-khoan/ho-chieu-xanh" data-testid="eco-passport-entry" className={`flex min-h-11 items-center gap-3 p-3 hover:bg-stone-50 lg:col-start-1 ${miniCard}`}>
               <OffersIconTile icon={Leaf} />
               <span className="min-w-0 flex-1">
@@ -243,7 +249,7 @@ export default function LoyaltyPage() {
           )}
 
           {/* Từ lg: cột trái 2/3 gồm dòng điểm danh, dòng Ưu đãi, lịch sử (xếp tự động nối nhau trong cột 1, nên thẻ nào vắng thì không để lại hàng/khoảng trống; hàng cuối 1fr nhận phần cao dư của cột phải); cột phụ 1/3 bên phải (cách kiếm và dùng, quyền lợi, các hạng) trải qua ba hàng đó; dưới lg thứ tự và khoảng cách như một cột. */}
-          <div className={`contents lg:col-start-2 lg:row-start-2 lg:flex lg:min-w-0 lg:flex-col lg:gap-4 ${passportQ.isSuccess ? 'lg:row-span-4' : 'lg:row-span-3'}`}>
+          <div className={`contents lg:col-start-2 lg:row-start-2 lg:flex lg:min-w-0 lg:flex-col lg:gap-4 ${showPassport ? 'lg:row-span-4' : 'lg:row-span-3'}`}>
           <LoyaltyRulesCard lines={ruleLines} />
 
           {perks.length > 0 && (
