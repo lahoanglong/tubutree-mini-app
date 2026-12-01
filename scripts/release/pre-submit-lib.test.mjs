@@ -50,6 +50,24 @@ test('footer CLS: vượt trần 0,1 hoặc chân trang hiện lúc chờ thì k
   assert.equal(shown.ok, false);
 });
 
+test('footer CLS: dòng có `max=` (trần riêng của trang) xét theo trần đó, không theo trần chung', () => {
+  const tight = [
+    'CLS /tai-khoan/diem-xanh = 0.0283 footerHiddenWhileLoading=true project=Web Customer max=0.03',
+    'CLS /tai-khoan/thong-bao = 0.0300 footerHiddenWhileLoading=true project=Web Customer Mobile max=0.03',
+    'CLS /doi-rac = 0.0400 footerHiddenWhileLoading=true project=Web Customer max=0.1',
+  ].join('\n');
+  const v = footerClsVerdict(tight, 3);
+  assert.equal(v.ok, false);
+  assert.deepEqual(v.rows.map((r) => [r.path, r.project, r.max]), [
+    ['/doi-rac', 'Web Customer', 0.1],
+    ['/tai-khoan/diem-xanh', 'Web Customer', 0.03],
+    ['/tai-khoan/thong-bao', 'Web Customer Mobile', 0.03],
+  ]);
+  assert.deepEqual(v.bad.map((r) => r.path), ['/tai-khoan/thong-bao']);
+  // Dòng cũ không có `max=` vẫn theo trần chung.
+  assert.equal(footerClsVerdict(LOG, 3).rows.every((r) => r.max === 0.1), true);
+});
+
 test('footer CLS: lệnh CLI in từng dòng số, thoát 1 khi chưa có log pw-web', () => {
   const dir = mkdtempSync(join(tmpdir(), 'pre-submit-lib-'));
   const file = join(dir, 'pw-web.txt');

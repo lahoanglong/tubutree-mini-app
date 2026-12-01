@@ -99,19 +99,22 @@ function checkTypecheck(file, expectedRaw) {
   return out(Number(m[1]) === expected && Number(m[2]) === expected, `typecheck ${m[1]}/${m[2]} task, chờ ${expected}`);
 }
 
-const CLS_LINE = /^CLS (\/\S*) = (\d+(?:\.\d+)?) footerHiddenWhileLoading=(true|false)(?: project=(.+?))?\s*$/;
+const CLS_LINE = /^CLS (\/\S*) = (\d+(?:\.\d+)?) footerHiddenWhileLoading=(true|false)(?: project=(.+?))?(?: max=(\d+(?:\.\d+)?))?\s*$/;
 // Reporter `line` của Playwright chèn mã xoá dòng (ESC[1A ESC[2K) trước mỗi lần test in ra stdout, kể cả khi không có terminal.
 const ANSI = new RegExp(`${String.fromCharCode(27)}\\[[0-9;]*[A-Za-z]`, 'g');
 
-/** Dòng `CLS <đường> = <số> footerHiddenWhileLoading=<bool> project=<tên>` do footer-cls.web.spec.ts in ra trong log Playwright; trùng (đường, project) thì lấy dòng sau. */
+/**
+ * Dòng `CLS <đường> = <số> footerHiddenWhileLoading=<bool> project=<tên> max=<trần>` do footer-cls.web.spec.ts in ra trong log Playwright; trùng
+ * (đường, project) thì lấy dòng sau. `max` là trần riêng của trang (chặt hơn trần chung ở trang đã giữ chỗ đủ); dòng không có thì dùng `max` truyền vào.
+ */
 export function footerClsVerdict(text, minRows, max = 0.1) {
   const rows = new Map();
   for (const line of text.split('\n')) {
     const m = CLS_LINE.exec(line.replace(ANSI, '').trim());
-    if (m) rows.set(`${m[1]}|${m[4] ?? ''}`, { path: m[1], cls: Number(m[2]), footerHidden: m[3] === 'true', project: m[4] ?? null });
+    if (m) rows.set(`${m[1]}|${m[4] ?? ''}`, { path: m[1], cls: Number(m[2]), footerHidden: m[3] === 'true', project: m[4] ?? null, max: m[5] ? Number(m[5]) : max });
   }
   const list = [...rows.values()].sort((a, b) => a.path.localeCompare(b.path) || String(a.project).localeCompare(String(b.project)));
-  const bad = list.filter((r) => !(r.cls < max) || !r.footerHidden);
+  const bad = list.filter((r) => !(r.cls < r.max) || !r.footerHidden);
   return { ok: list.length >= minRows && bad.length === 0, rows: list, bad, worst: list.reduce((w, r) => Math.max(w, r.cls), 0) };
 }
 
@@ -120,9 +123,9 @@ function checkFooterCls(file, minRaw) {
   if (!Number.isInteger(min) || min <= 0) return out(false, `số dòng chờ "${minRaw}" không phải số nguyên dương`);
   if (!fs.existsSync(file)) return out(false, `không thấy ${file}: bước pw-web chưa chạy`);
   const v = footerClsVerdict(fs.readFileSync(file, 'utf8'), min);
-  for (const r of v.rows) console.log(`  ${r.path} [${r.project ?? '?'}] CLS ${r.cls.toFixed(4)}, chân trang ẩn lúc chờ: ${r.footerHidden ? 'có' : 'KHÔNG'}`);
+  for (const r of v.rows) console.log(`  ${r.path} [${r.project ?? '?'}] CLS ${r.cls.toFixed(4)} (trần ${r.max}), chân trang ẩn lúc chờ: ${r.footerHidden ? 'có' : 'KHÔNG'}`);
   const why = v.rows.length < min ? `; chỉ ${v.rows.length}/${min} dòng (spec bị bỏ qua hay fixme?)` : v.bad.length ? `; vượt: ${v.bad.map((r) => `${r.path} [${r.project ?? '?'}]`).join(', ')}` : '';
-  return out(v.ok, `footer CLS ${v.rows.length} lượt đo, cao nhất ${v.worst.toFixed(4)} (trần 0,1)${why}`);
+  return out(v.ok, `footer CLS ${v.rows.length} lượt đo, cao nhất ${v.worst.toFixed(4)} (trần từng trang ở trên)${why}`);
 }
 
 const COMMANDS = { entry: checkEntry, zalo: checkZalo, 'go-live': checkGoLive, typecheck: checkTypecheck, 'footer-cls': checkFooterCls };

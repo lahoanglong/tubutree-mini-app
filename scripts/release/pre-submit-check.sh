@@ -162,7 +162,7 @@ step vitest vitest_all
 step pw-mini bash -c "cd apps/e2e && CI=1 E2E_SCOPE=miniapp E2E_MINIAPP_PORT=${PRE_SUBMIT_MINI_PORT:-5613} npx playwright test --project='Zalo Mini App' --workers=$PW_WORKERS --retries=0 --reporter=line --output='$OUT/pw-mini-results'"
 step pw-mini-www bash -c "cd apps/e2e && CI=1 E2E_MINI_WWW_PORT=${PRE_SUBMIT_MINI_WWW_PORT:-5623} npx playwright test -c playwright.mini-www.config.ts --workers=$PW_WORKERS --retries=0 --output='$OUT/pw-mini-www-results'"
 step pw-web bash "$WEB_GATE" --workers="$PW_WORKERS" --retries=0 --reporter=line --output="$OUT/pw-web-results"
-# Số CLS chân trang gọn (footer-cls.web.spec.ts chạy trong pw-web): in từng trang, đỏ khi thiếu lượt đo hay vượt 0,1. Chỉ đọc log khi pw-web chạy
+# Số CLS chân trang gọn (footer-cls.web.spec.ts chạy trong pw-web): in từng trang, đỏ khi thiếu lượt đo hay vượt trần của trang (`max=`). Chỉ đọc log khi pw-web chạy
 # ngay lần này: $OUT theo SHA nên `--only footer-cls` hay `--skip pw-web` sẽ đọc log của lần chạy trước, không đo cây hiện tại.
 if wanted pw-web; then
   step footer-cls node "$LIB" footer-cls "$OUT/pw-web.txt" "${FOOTER_CLS_ROWS:-6}"
