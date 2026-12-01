@@ -1,4 +1,4 @@
-import { act, render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { act, render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
@@ -305,13 +305,44 @@ describe('LoyaltyPage — điểm danh chỉ ở Vườn Xanh: trang chỉ có d
     expect(screen.queryByText(/không thì lịch 7 ngày bắt đầu lại/)).toBeNull();
   });
 
-  it('tải trạng thái điểm danh lỗi: không vẽ dòng, phần còn lại của trang vẫn đủ', async () => {
-    mocks.getDailyCheckInStatus.mockRejectedValue(new Error('boom'));
+  it('tải trạng thái điểm danh lỗi: giữ dòng "Vườn Xanh" chung (không gỡ dòng giữ chỗ làm trang nhảy), không báo đã/chưa; phần còn lại của trang vẫn đủ', async () => {
+    mocks.getDailyCheckInStatus.mockReset().mockRejectedValue(new Error('boom'));
     renderPage();
     await screen.findByText('Lịch sử Điểm Xanh');
     await waitFor(() => expect(mocks.getDailyCheckInStatus).toHaveBeenCalled());
+    const rows = screen.getAllByTestId('offers-garden-row');
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toHaveAttribute('aria-label', 'Vườn Xanh');
+    expect(rows[0]).toHaveTextContent('Mở Vườn Xanh');
     expect(screen.queryByText(/Hôm nay bạn (chưa|đã) điểm danh/)).toBeNull();
     expect(screen.getByText('Đổi quà & mã giảm giá')).toBeInTheDocument();
+  });
+
+  it('hỏi trạng thái điểm danh cùng lúc với thẻ hạng (không đợi thẻ hạng về mới hỏi)', async () => {
+    mocks.getLoyalty.mockReset().mockReturnValue(new Promise(() => {}));
+    renderPage();
+    await waitFor(() => expect(mocks.getDailyCheckInStatus).toHaveBeenCalledTimes(1));
+    expect(mocks.getLoyalty).toHaveBeenCalled();
+    expect(screen.queryByTestId('offers-garden-row')).toBeNull();
+  });
+
+  it('trạng thái điểm danh về sau thẻ hạng: dòng Vườn Xanh giữ chỗ sẵn (mở được Vườn Xanh), về thì đổi chữ tại chỗ, không chèn dòng mới đẩy trang', async () => {
+    let release!: (v: typeof CHECK_IN) => void;
+    mocks.getDailyCheckInStatus.mockReset().mockReturnValue(new Promise((resolve) => { release = resolve; }));
+    renderPage();
+    await screen.findByText('Lịch sử Điểm Xanh');
+    const rows = () => screen.getAllByTestId('offers-garden-row');
+    expect(rows()).toHaveLength(1);
+    const held = rows()[0]!;
+    expect(held).toHaveAttribute('aria-label', 'Vườn Xanh');
+    expect(held).toHaveTextContent('Mở Vườn Xanh');
+    fireEvent.click(within(held).getByRole('button'));
+    expect(mocks.navigate).toHaveBeenLastCalledWith('/game');
+    await act(async () => release(CHECK_IN));
+    await waitFor(() => expect(held).toHaveAttribute('aria-label', 'Hôm nay bạn chưa điểm danh'));
+    expect(rows()).toHaveLength(1);
+    expect(rows()[0]).toBe(held);
+    expect(checkInButtons()).toHaveLength(0);
   });
 });
 
