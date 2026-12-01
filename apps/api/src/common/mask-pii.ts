@@ -46,10 +46,10 @@ export function maskPhoneLikeRuns(text: string): string {
 }
 
 /**
- * Nhãn SĐT khách hay viết dính liền số (`sdt0912…`, `Zalo0912…`, `gọi0912…`). Nhãn phải đứng đầu từ: đuôi mã vận đơn hay mã hàng trùng nhãn
- * (`VNLH0912…`) không được tính.
+ * Nhãn SĐT khách hay viết dính liền số (`sdt0912…`, `ĐTDĐ0912…`, `số0912…`, `Zalo0912…`, `gọi0912…`). Nhãn phải đứng đầu từ: đuôi mã vận đơn hay mã
+ * hàng trùng nhãn (`VNLH0912…`) không được tính. `so` không dấu không là nhãn: trùng mã đơn bán `SO0912…`.
  */
-const PHONE_LABEL = String.raw`(?:s[dđ]t|[dđ]th?|tel|phone|mobile|hotline|zalo|lh|gọi|goi|call)`;
+const PHONE_LABEL = String.raw`(?:s[dđ]t|s[oố][dđ]t|số|[dđ]t[dđ][dđ]|[dđ][dđ]|[dđ]th?|tel|phone|mobile|hotline|zalo|lh|gọi|goi|call)`;
 
 /** Ký tự cách giữa các nhóm số: . , - _ / ( ) | \ · • và U+00AD (gạch mềm, NFKC không bỏ). */
 const VN_PHONE_SEP = String.raw`[\s.,\-_/()|\\\u00B7\u2022\u00AD]`;
