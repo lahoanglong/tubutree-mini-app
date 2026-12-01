@@ -12,6 +12,8 @@ export interface MeProfile {
   phoneVerified?: AuthUser['phoneVerified'];
   /** Mã Zalo của tài khoản: `guest_…` là khách Mini chưa cấp quyền, `email_…` là tài khoản đăng nhập web bằng Email (không phải Zalo). API cũ chưa trả thì vắng. */
   zaloId?: string | null;
+  /** Zalo đã gắn vào tài khoản Email qua web (tên, ảnh lưu lúc gắn, W80-01); null với tài khoản Zalo gốc hay chưa gắn. API cũ chưa trả thì vắng. */
+  linkedZalo?: { name: string | null; avatarUrl: string | null } | null;
   avatarUrl: string | null;
   dob: string | null;
   onboarded: boolean;

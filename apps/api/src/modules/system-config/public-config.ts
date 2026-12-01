@@ -24,6 +24,7 @@ import { REFILL_FIRST_ENABLED_KEY } from '../catalog/refill/refill-pairs';
 import { MSS_ORDER_CONSENT_PRECHECKED_KEY, TUBU_ZALO_PHONE_DEFAULT, TUBU_ZALO_PHONE_KEY, orderZaloGateOpen, tubuZaloPhoneOf, type OrderZaloGate } from './order-zalo-config';
 import { REFERRAL_VIRAL_ENABLED_KEY } from '../referral/viral-config';
 import { MOBILE_MINIAPP_REDIRECT_KEY } from './mobile-miniapp-redirect';
+import { ZALO_LINK_PUBLIC_KEY } from './zalo-link-public';
 import { emailLoginConfigured, googleLoginConfigured, turnstileSiteKey } from '../auth/web-login/web-login-config';
 import { SEASONAL_THEME_FALLBACK, SEASONAL_THEME_KEY, normalizeSeasonalTheme } from './seasonal-theme';
 
@@ -143,6 +144,7 @@ export async function buildPublicConfig(config: SystemConfigService, loadTiers: 
     referralViral,
     mobileMiniappRedirect,
     seasonalTheme,
+    zaloLinkPublic,
   ] = await Promise.all([
     config.get<number>('shipping.free_threshold', FREE_SHIP_THRESHOLD_DEFAULT),
     config.get<number>('subscribe.discount_pct', 0.12),
@@ -203,6 +205,7 @@ export async function buildPublicConfig(config: SystemConfigService, loadTiers: 
     config.get<unknown>(REFERRAL_VIRAL_ENABLED_KEY, false),
     config.get<unknown>(MOBILE_MINIAPP_REDIRECT_KEY, false),
     config.get<unknown>(SEASONAL_THEME_KEY, SEASONAL_THEME_FALLBACK),
+    config.get<unknown>(ZALO_LINK_PUBLIC_KEY, false),
   ]);
   const zaloGate = orderZaloGate?.();
   return {
@@ -315,6 +318,8 @@ export async function buildPublicConfig(config: SystemConfigService, loadTiers: 
     turnstileSiteKey: turnstileSiteKey(),
     // Giao diện mùa của Trang chủ ('none' | 'christmas' | 'tet'); giá trị lạ hay dòng chưa có là 'none'. App chỉ tải mã của mùa khi khác 'none'; API cũ không trả thì như 'none'.
     seasonalTheme: normalizeSeasonalTheme(seasonalTheme),
+    // "Xác minh bằng Zalo" mở cho mọi khách (Zalo đã duyệt đăng nhập web). Tắt hay API cũ không trả: Nhiệm vụ tuần không trỏ tài khoản Email tới ô xác minh.
+    zaloLinkPublic: zaloLinkPublic === true,
   };
 }
 

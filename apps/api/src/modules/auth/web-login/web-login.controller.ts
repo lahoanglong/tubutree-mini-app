@@ -9,8 +9,8 @@ import { AuthThrottle, clientIp, throttleIpTracker, type AuthIdentity } from '..
 import { buildCorsPolicy, staticWebOrigins, type CorsPolicy } from '../../../common/cors';
 import { AuthService } from '../auth.service';
 import { cookieBase, deliverRefreshToken, readCookie, wantsCookieAuth } from '../refresh-cookie';
-import { EmailOtpService, type EmailOtpRequestResult } from './email-otp.service';
-import { normalizeEmail } from './email-otp.rules';
+import { EMAIL_OTP_WEB_ONLY_MESSAGE, EmailOtpService, type EmailOtpRequestResult } from './email-otp.service';
+import { EMAIL_OTP_BINDING_COOKIE, EMAIL_OTP_BINDING_TTL_MS, isEmailOtpBinding, newEmailOtpBinding, normalizeEmail } from './email-otp.rules';
 import {
   decodeFlowCookie,
   encodeFlowCookie,
@@ -72,13 +72,28 @@ export class WebLoginController {
     return `${u.origin}${GOOGLE_CALLBACK_PATH}`;
   }
 
-  /** POST /api/auth/email-otp/request — gửi mã 6 số tới email. Không bao giờ trả mã trong thân. */
+  /** Cookie gắn mã với trình duyệt: chỉ đọc khi web tự nhận bằng `x-client: web` (cùng lớp chống CSRF với cookie refresh). */
+  private otpBinding(req: Request): string | undefined {
+    if (!wantsCookieAuth(req)) return undefined;
+    const v = readCookie(req, EMAIL_OTP_BINDING_COOKIE);
+    return isEmailOtpBinding(v) ? v : undefined;
+  }
+
+  /**
+   * POST /api/auth/email-otp/request — gửi mã 6 số tới email. Không bao giờ trả mã trong thân. Mã gắn với trình duyệt xin mã qua cookie
+   * HttpOnly (W80-01, cấp mới khi chưa có), nên chỉ web (`x-client: web`) xin được: nơi khác không giữ được cookie thì mã gửi đi là mã chết.
+   */
   @Public()
   @AuthThrottle(emailIdentity)
   @Post('email-otp/request')
   @HttpCode(HttpStatus.OK)
-  requestEmailOtp(@Body() dto: EmailOtpRequestDto, @Req() req: Request): Promise<EmailOtpRequestResult> {
-    return this.otp.request(dto.email, throttleIpTracker(req), new Date(), { token: dto.captchaToken, remoteIp: clientIp(req) });
+  async requestEmailOtp(@Body() dto: EmailOtpRequestDto, @Req() req: Request, @Res({ passthrough: true }) res: Response): Promise<EmailOtpRequestResult> {
+    if (!wantsCookieAuth(req)) {
+      throw new BadRequestException({ statusCode: 400, error: 'Bad Request', code: 'EMAIL_OTP_WEB_ONLY', message: EMAIL_OTP_WEB_ONLY_MESSAGE });
+    }
+    const binding = this.otpBinding(req) ?? newEmailOtpBinding();
+    res.cookie(EMAIL_OTP_BINDING_COOKIE, binding, { ...cookieBase(), maxAge: EMAIL_OTP_BINDING_TTL_MS });
+    return this.otp.request(dto.email, throttleIpTracker(req), binding, new Date(), { token: dto.captchaToken, remoteIp: clientIp(req) });
   }
 
   /** POST /api/auth/email-otp/verify — mã đúng thì đăng nhập (tài khoản có sẵn theo email, hoặc tạo mới). */
@@ -87,7 +102,7 @@ export class WebLoginController {
   @Post('email-otp/verify')
   @HttpCode(HttpStatus.OK)
   async verifyEmailOtp(@Body() dto: EmailOtpVerifyDto, @Req() req: Request, @Res({ passthrough: true }) res: Response): Promise<LoginResponse> {
-    const email = await this.otp.verify(dto.email, dto.code);
+    const email = await this.otp.verify(dto.email, dto.code, this.otpBinding(req));
     const r = await this.auth.loginWithVerifiedEmail(email, { referralCode: dto.referralCode, firstTouch: dto.firstTouch });
     return deliverRefreshToken(req, res, r, this.refreshTtlDays());
   }

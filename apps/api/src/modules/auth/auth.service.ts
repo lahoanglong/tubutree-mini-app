@@ -27,6 +27,7 @@ import { NotificationsService } from '../notifications/notifications.service';
 import { sendReferralNotices, type ReferralNotice } from '../wallet/referral-notify';
 import { FIRST_ORDER_REVOKE_PREFIX, revokeFirstOrderRewardOnMerge } from '../referral/first-order-reward';
 import { recordUserAdminEvent } from '../../common/user-admin-events';
+import { withLinkedZalo } from '../../common/linked-zalo';
 import { firstTouchColumns } from '../../common/attribution';
 import { VouchersService } from '../vouchers/vouchers.service';
 import { ExternalChatService } from '../external-points/external-chat.service';
@@ -1050,6 +1051,9 @@ export class AuthService {
           },
         });
         if (moved.count === 0) return null;
+        // Dòng đã bị UPDATE ở trên khoá tới hết giao dịch, nên đọc rồi gộp metadata ở đây không đè lần ghi metadata nào khác.
+        const locked = await tx.user.findUniqueOrThrow({ where: { id: current.id }, select: { metadata: true } });
+        await tx.user.update({ where: { id: current.id }, data: { metadata: withLinkedZalo(locked.metadata, info, new Date()) } });
         await tx.user.create({ data: { zaloId: emailKey, mergedIntoId: current.id, referralCode: await this.generateReferralCode() } });
         await recordUserAdminEvent(tx, { userId: current.id, kind: 'ZALO_LINKED', from: 'EMAIL', to: 'ZALO', reason: 'Khách tự xác minh bằng Zalo trên web' });
         return tx.user.findUniqueOrThrow({ where: { id: current.id } });
