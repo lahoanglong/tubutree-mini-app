@@ -55,7 +55,7 @@ import { switchedFromTransfer } from '../../orders/cod-switch';
 import { orderEditHistoryWhere, snapshotOf } from '../../orders/order-customer-edit';
 import { classifyPushError, isPushFailureSettled, keepsPriorKind, kindAfterFailure, PUSH_ERROR_KIND, PUSH_RETRY, storedErrorText, type PushErrorKind } from './pancake-push-error';
 import { withQueueTimeout } from '../../../jobs/queue-timeout';
-import { pancakeStaffNoteEnabled, pancakeStaffNoteSegment } from './pancake-staff-note';
+import { pancakeStaffNoteEnabled, pancakeStaffNoteSegment, staffNoteCustomerOf } from './pancake-staff-note';
 import {
   BULK_RETRY_BUDGET_MS,
   BULK_RETRY_WHERE,
@@ -1527,11 +1527,19 @@ export class PancakeOrderService {
     return giftNoteSegment(gifts);
   }
 
-  /** Đoạn "Ghi chú kho: …" khi cờ pancake.staff_note_enabled bật và đơn có ghi chú nội bộ; còn lại null (ghi chú Pancake như trước). */
+  /**
+   * Đoạn "Ghi chú kho: …" khi cờ pancake.staff_note_enabled bật và đơn có ghi chú nội bộ; còn lại null (ghi chú Pancake như trước). Tên, SĐT, địa
+   * chỉ của người nhận và chủ tài khoản đọc lại từ DB mỗi lần để che: followUpStaffNote so chữ dựng lại với chữ đã gửi.
+   */
   private async buildStaffNote(order: Pick<Order, 'id'>): Promise<string | null> {
     if (!(await pancakeStaffNoteEnabled(this.systemConfig))) return null;
     const row = await this.prisma.orderStaffNote.findUnique({ where: { orderId: order.id }, select: { note: true } });
-    return pancakeStaffNoteSegment(row?.note);
+    if (!row?.note) return null;
+    const owner = await this.prisma.order.findUnique({
+      where: { id: order.id },
+      select: { shippingAddress: true, user: { select: { fullName: true, phone: true } } },
+    });
+    return pancakeStaffNoteSegment(row.note, staffNoteCustomerOf(owner));
   }
 
   /**

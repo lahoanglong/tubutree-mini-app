@@ -160,6 +160,7 @@ const APPROVED_LOADED_KEYS = [
     'loyalty.checkin_points',
     'loyalty.earn_pct',
     'loyalty.external_pending_days',
+    'loyalty.goodwill_oa_enabled',
     'loyalty.marketplace_claim_daily_attempts',
     'loyalty.marketplace_claim_daily_max',
     'loyalty.marketplace_claim_enabled',

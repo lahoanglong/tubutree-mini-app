@@ -412,7 +412,7 @@ describe('Trung tâm Ưu đãi (tab giữa thanh đáy, ba phân mục)', () => 
     });
 
     it('mã sắp hết hạn có chữ "Còn n ngày" tông cảnh báo; mã còn xa thì chữ "Dùng đến"', async () => {
-      // Hạn 30 ngày nữa sang năm sau thì chữ thêm "/yyyy" (từ 02/12 mỗi năm): ghim đồng hồ giữa năm để "Dùng đến dd/mm" luôn cùng năm.
+      // Hạn 30 ngày nữa sang năm sau thì chữ thành "Hạn dd/mm/yy" (từ 02/12 mỗi năm): ghim đồng hồ giữa năm để "Dùng đến dd/mm" luôn cùng năm.
       vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-11-20T03:00:00.000Z') });
       try {
         const soon = new Date(Date.now() + 2 * 86_400_000).toISOString();

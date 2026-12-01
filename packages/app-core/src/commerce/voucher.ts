@@ -175,8 +175,10 @@ function vnDay(ms: number): number {
 }
 
 /**
- * Chữ hạn dùng: "Dùng đến 30/11", "Dùng đến 10/03/2027" (khác năm hiện tại), "Còn 2 ngày", "Hết hạn hôm nay"; hạn không đọc được (null) thì rỗng.
+ * Chữ hạn dùng: "Dùng đến 30/11", "Hạn 10/03/27" (khác năm hiện tại), "Còn 2 ngày", "Hết hạn hôm nay"; hạn không đọc được (null) thì rỗng.
  * Hạn đúng 00:00 giờ VN (mã hết hạn "đầu ngày 01/01") nghĩa là ngày dùng được cuối là hôm trước, nên ngày ghi và ngày đếm lùi một ngày: `endMs - 1`.
+ * Khác năm thì nhãn ngắn và năm 2 số: "Dùng đến 02/01/2027 · Còn 3 lượt · <mã dài>" gãy ba dòng ở đáy phiếu 375px (phiếu vượt khung 104px, đo:
+ * cần chữ hạn ≤ 111px, "Dùng đến 02/01/27 ·" vẫn 131px); "Hạn 02/01/27" giữ hai dòng như ngày thường.
  */
 export function expiryText(endMs: number | null, now: number): string {
   if (endMs === null) return '';
@@ -190,7 +192,8 @@ export function expiryText(endMs: number | null, now: number): string {
   const mm = String(d.getUTCMonth() + 1).padStart(2, '0');
   const year = d.getUTCFullYear();
   const sameYear = year === new Date(now + VN_OFFSET_MS).getUTCFullYear();
-  return fillBootCopy('coupon.expires', { date: sameYear ? `${dd}/${mm}` : `${dd}/${mm}/${year}` });
+  if (sameYear) return fillBootCopy('coupon.expires', { date: `${dd}/${mm}` });
+  return fillBootCopy('coupon.expiresYear', { date: `${dd}/${mm}/${String(year % 100).padStart(2, '0')}` });
 }
 
 /**

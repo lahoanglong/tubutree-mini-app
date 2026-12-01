@@ -57,6 +57,12 @@ function mockGarden(api: MockApi, claims: Claims = NO_CLAIMS, user: object = USE
   api.get('/game/season/leaderboard', []);
 }
 
+/**
+ * Giờ trang ghim ở giữa ngày, giữa tuần (thứ Tư 02/12/2026 10:00 giờ VN), đồng hồ vẫn chạy tiếp từ đó. Khoá ngày/tuần mà spec ghi
+ * vào máy hay đọc lại tính từ cùng mốc này, nên spec chạy qua nửa đêm hay qua ranh giới tuần (thứ Hai 00:00) không lệch ngày giữa Node và trang.
+ */
+const NOW = new Date('2026-12-02T10:00:00+07:00');
+
 const WIDTHS = [320, 360, 375] as const;
 
 test.describe('Nhiệm vụ tuần (web)', () => {
@@ -69,6 +75,7 @@ test.describe('Nhiệm vụ tuần (web)', () => {
       }
     });
     await page.context().addCookies([{ name: 'tubu_web_session', value: '1', domain: 'localhost', path: '/' }]);
+    await page.clock.setSystemTime(NOW);
   });
 
   for (const width of WIDTHS) {
@@ -115,7 +122,7 @@ test.describe('Nhiệm vụ tuần (web)', () => {
   });
 
   test('lượt quét hợp lệ trong tuần: ô Quét đơn sàn thành nhãn đã xong, không còn là nút', async ({ page, api }) => {
-    mockGarden(api, { data: [{ id: 'c1', kind: 'SCAN', createdAt: new Date().toISOString(), state: 'CREDITED' }], meta: { page: 1, limit: 10, total: 1 }, searching: [] });
+    mockGarden(api, { data: [{ id: 'c1', kind: 'SCAN', createdAt: NOW.toISOString(), state: 'CREDITED' }], meta: { page: 1, limit: 10, total: 1 }, searching: [] });
     await page.goto('/vuon-xanh');
 
     const scan = page.getByTestId('weekly-eco-scan');
@@ -161,7 +168,7 @@ test.describe('Nhiệm vụ tuần (web)', () => {
     await expect(page.getByTestId('weekly-eco-play')).toContainText('1/3', { timeout: 15_000 });
     expect(await page.evaluate(() => (window as unknown as { __sameDoc?: boolean }).__sameDoc === true), 'không tải lại trang').toBe(true);
     const stored = await page.evaluate((key) => window.localStorage.getItem(key), WEEKLY_ECO_STORAGE_KEY);
-    expect(JSON.parse(stored ?? '{}')).toEqual({ [vnDayKey(new Date())]: 1 });
+    expect(JSON.parse(stored ?? '{}')).toEqual({ [vnDayKey(NOW)]: 1 });
     await page.getByTestId('weekly-eco').screenshot({ path: testInfo.outputPath('weekly-eco-web-after-matcher-375.png') });
   });
 
@@ -191,7 +198,7 @@ test.describe('Nhiệm vụ tuần (web)', () => {
           sessionStorage.setItem('e2e-seeded', '1');
         }
       },
-      { runsKey: WEEKLY_ECO_STORAGE_KEY, today: vnDayKey(new Date()) },
+      { runsKey: WEEKLY_ECO_STORAGE_KEY, today: vnDayKey(NOW) },
     );
     await page.setViewportSize({ width: 375, height: 812 });
     await page.goto('/vuon-xanh');
@@ -225,13 +232,13 @@ test.describe('Nhiệm vụ tuần (web)', () => {
   });
 
   test('xong cả ba: khối co về một dòng với huy hiệu Xanh Tuần, không còn ô nào', async ({ page, api }, testInfo) => {
-    mockGarden(api, { data: [{ id: 'c1', kind: 'SCAN', createdAt: new Date().toISOString(), state: 'PENDING' }], meta: { page: 1, limit: 10, total: 1 }, searching: [] });
+    mockGarden(api, { data: [{ id: 'c1', kind: 'SCAN', createdAt: NOW.toISOString(), state: 'PENDING' }], meta: { page: 1, limit: 10, total: 1 }, searching: [] });
     await page.addInitScript(
       ({ runsKey, careKey, today, week }) => {
         window.localStorage.setItem(runsKey, JSON.stringify({ [today]: 3 }));
         window.localStorage.setItem(careKey, JSON.stringify({ week, best: 5 }));
       },
-      { runsKey: WEEKLY_ECO_STORAGE_KEY, careKey: `${WEEKLY_CARE_STORAGE_KEY}.${USER.id}`, today: vnDayKey(new Date()), week: vnWeekStartKey(new Date()) },
+      { runsKey: WEEKLY_ECO_STORAGE_KEY, careKey: `${WEEKLY_CARE_STORAGE_KEY}.${USER.id}`, today: vnDayKey(NOW), week: vnWeekStartKey(NOW) },
     );
     await page.setViewportSize({ width: 375, height: 812 });
     await page.goto('/vuon-xanh');

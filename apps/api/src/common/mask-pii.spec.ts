@@ -148,3 +148,105 @@ describe('maskPhoneLikeRuns: dấu "|" giữa các nhóm số cũng là ký tự
     expect(maskPhoneLikeRuns('0912|345|678')).toBe('****|***|678');
   });
 });
+
+describe('maskVnPhonesInText: ngày, bảng tiền và số dính tên người (w81-06)', () => {
+  // Che nhầm: ngày đủ năm kéo theo số tiền đứng sau thành "SĐT"; số 0 đứng riêng trước dấu "|" của bảng tiền.
+  const kept = [
+    'DT 01/12/2026 125.000',
+    'DT 01/12/2026 | CK 0 | 125.000',
+    'giao 01/12/2026 08:30',
+    'ngày 05.01.2027 1.250.000đ',
+    'hạn 31-12-2026 125.000',
+    '2026-12-01 1.250.000',
+    'CK 0 | 125.000 | 30.000',
+    'SL 0 | 12.500.000đ',
+    'TM 0 | CK 0 | 1.250.000đ',
+  ];
+
+  it.each(kept)('giữ nguyên %j', (raw) => {
+    expect(maskVnPhonesInText(raw)).toBe(raw);
+  });
+
+  // Lọt: SĐT viết dính sau tên người. Tên viết hoa chữ đầu ("Lan"), hoặc tên viết thường ngay sau cách gọi (chị, anh, cô, c, a...).
+  const masked: Array<[string, string]> = [
+    ['chị Lan0912345678', 'chị Lan*******678'],
+    ['anh Minh0912.345.678', 'anh Minh****.***.678'],
+    ['Gửi cô Hoa0912 345 678 giúp', 'Gửi cô Hoa**** *** 678 giúp'],
+    ['Nguyễn Thị Lan0912345678', 'Nguyễn Thị Lan*******678'],
+    ['anh Đức84912345678', 'anh Đức********678'],
+    ['c.Lan0912345678', 'c.Lan*******678'],
+    ['chị lan0912345678', 'chị lan*******678'],
+    ['a minh0912345678', 'a minh*******678'],
+    ['Cô Hoa+84912345678', 'Cô Hoa+********678'],
+    // SĐT viết giống đuôi ngày vẫn là SĐT: nhóm số liền trước chặn việc coi là ngày.
+    ['0989.12.12.12', '****.**.*2.12'],
+    ['0912.01.2026', '****.**.*026'],
+    // Số 0 có số liền sau, hoặc có số 0 khác trước dấu "|", vẫn là SĐT.
+    ['CK 0 | 0912345678', 'CK 0 | *******678'],
+  ];
+
+  it.each(masked)('che %j', (raw, out) => {
+    expect(maskVnPhonesInText(raw)).toBe(out);
+  });
+
+  // Chữ viết hoa toàn bộ hay chữ thường không có cách gọi đứng trước: không phân biệt được với mã vận đơn, mã đơn nên giữ như cũ.
+  it.each(['GHN0912345678', 'SPXVN84912345678', 'VNLH0912345678', 'SO0912345678', 'abcsdt0912345678', 'xso0912345678', 'LAN0912345678', 'lan0912345678', '1Lan0912345678'])(
+    'giữ nguyên %j',
+    (raw) => {
+      expect(maskVnPhonesInText(raw)).toBe(raw);
+    },
+  );
+});
+
+describe('maskVnPhonesInText: số 0 trước "|" chỉ là ô bảng tiền khi phần sau không phải một SĐT di động', () => {
+  it.each<[string, string]>([
+    ['0|912|345|679', '*|***|***|679'],
+    ['SĐT: 0| 912.345.678', 'SĐT: *| ***.***.678'],
+    ['sđt 0 | 912 345 678', 'sđt * | *** *** 678'],
+    ['CK 0 | 0912345678', 'CK 0 | *******678'],
+  ])('che %j', (raw, out) => {
+    expect(maskVnPhonesInText(raw)).toBe(out);
+  });
+
+  it.each(['CK 0 | 125.000 | 30.000', 'SL 0 | 12.500.000đ', 'CK 0 | 125.000 | 300.000 | 30.000'])('giữ nguyên %j', (raw) => {
+    expect(maskVnPhonesInText(raw)).toBe(raw);
+  });
+});
+
+describe('maskVnPhonesInText: cách gọi, người thân viết dính số', () => {
+  it.each<[string, string]>([
+    ['chồng0912345679', 'chồng*******679'],
+    ['anh0912345679', 'anh*******679'],
+    ['chị0912345679', 'chị*******679'],
+    ['gọi vợ0912.345.679', 'gọi vợ****.***.679'],
+    ['a0912345679', 'a*******679'],
+  ])('che %j', (raw, out) => {
+    expect(maskVnPhonesInText(raw)).toBe(out);
+  });
+});
+
+describe('maskVnPhonesInText strict (gửi ra hệ thống ngoài): chỉ giữ số dính chữ viết hoa toàn bộ từ 2 chữ cái', () => {
+  it.each<[string, string]>([
+    ['lan0912345678', 'lan*******678'],
+    ['1Lan0912345678', '1Lan*******678'],
+    ['abcsdt0912345678', 'abcsdt*******678'],
+  ])('che %j', (raw, out) => {
+    expect(maskVnPhonesInText(raw, { strict: true })).toBe(out);
+  });
+
+  it.each(['GHN0912345678', 'SPXVN84912345678', 'SO0912345678', 'DT 01/12/2026 125.000', 'CK 0 | 125.000 | 30.000'])('giữ nguyên %j', (raw) => {
+    expect(maskVnPhonesInText(raw, { strict: true })).toBe(raw);
+  });
+});
+
+describe('maskPhoneLikeRuns: ngày đủ năm không bị coi là số tài khoản (w81-06)', () => {
+  it.each(['DT 01/12/2026', 'DT 01/12/2026 125.000', 'ngày 2026-12-01', 'Hạn 05.01.2027'])('giữ nguyên %j', (raw) => {
+    expect(maskPhoneLikeRuns(raw)).toBe(raw);
+  });
+
+  it('dãy số dài vẫn che, kể cả khi đứng cạnh một ngày', () => {
+    expect(maskPhoneLikeRuns('STK 1903 1234 5678')).toBe('STK **** **** *678');
+    expect(maskPhoneLikeRuns('01/12/2026 STK 19031234567')).toBe('01/12/2026 STK ********567');
+    expect(maskPhoneLikeRuns('0912.01.2026')).toBe('****.**.*026');
+  });
+});

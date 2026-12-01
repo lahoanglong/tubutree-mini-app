@@ -207,6 +207,42 @@ describe('EmailOtpService.request', () => {
     for (const t of sentAt) expect(sentAt.filter((u) => u >= t && u < t + EMAIL_OTP_HOUR_MS).length).toBeLessThanOrEqual(EMAIL_OTP_HOURLY_PER_EMAIL);
   });
 
+  it(`w81-06: mỗi lần xin mã một trình duyệt (cookie) và một IP khác: hộp thư vẫn không nhận quá ${EMAIL_OTP_HOURLY_PER_EMAIL} thư trong một giờ`, async () => {
+    const { browser, clock, sent } = makeService();
+    const start = clock.now();
+    const sentAt: number[] = [];
+    const browsers = new Set<string>();
+    let n = 0;
+    while (clock.now() - start < 3 * EMAIL_OTP_HOUR_MS) {
+      const cookie = newEmailOtpBinding();
+      browsers.add(cookie);
+      try {
+        await browser(cookie).request('victim@x.com', `ip-${n++}`);
+        sentAt.push(clock.now());
+      } catch (e) {
+        if (!(e instanceof HttpException) || e.getStatus() !== 429) throw e;
+      }
+      clock.advance(10_000);
+    }
+    expect(browsers.size).toBe(n);
+    expect(sent.length).toBe(sentAt.length);
+    expect(sentAt.length).toBeGreaterThanOrEqual(25);
+    for (const t of sentAt) expect(sentAt.filter((u) => u >= t && u < t + EMAIL_OTP_HOUR_MS).length).toBeLessThanOrEqual(EMAIL_OTP_HOURLY_PER_EMAIL);
+  });
+
+  it('w81-06: giãn cách gửi lại cũng tính theo email: ngay sau mỗi thư, trình duyệt mới và IP mới vẫn nhận 429, không có thư thêm', async () => {
+    const { browser, clock, sent, mailer } = makeService();
+    for (let i = 0; i < EMAIL_OTP_HOURLY_PER_EMAIL; i++) {
+      const ok = await browser(newEmailOtpBinding()).request('victim@x.com', `ip-${i}`);
+      expect(sent).toHaveLength(i + 1);
+      const r = await rejection(browser(newEmailOtpBinding()).request('victim@x.com', `ip-other-${i}`));
+      expect(r.status).toBe(429);
+      expect(r.body.code).toBe('EMAIL_OTP_COOLDOWN');
+      expect(mailer.send).toHaveBeenCalledTimes(i + 1);
+      clock.advance(ok.resendAfterSec * 1000);
+    }
+  });
+
   it('Gmail đổi dấu chấm/+nhãn không né được trần theo email', async () => {
     const { svc } = makeService();
     await svc.request('ab@gmail.com', 'ip1');

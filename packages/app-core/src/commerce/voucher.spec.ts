@@ -105,13 +105,13 @@ describe('voucherView', () => {
     // Không tròn nửa đêm (00:00:00.500) thì vẫn là ngày của chính nó.
     expect(voucherView(coupon({ endAt: '2026-12-31T17:00:00.500Z' }), Date.parse('2026-12-30T10:00:00Z')).expiry).toBe('Còn 2 ngày');
   });
-  it('ghi năm khi ngày dùng cuối khác năm hiện tại (giờ VN), không ghi khi cùng năm', () => {
-    expect(voucherView(coupon({ endAt: '2027-03-10T10:00:00Z' }), NOW).expiry).toBe('Dùng đến 10/03/2027');
+  it('ghi năm 2 số khi ngày dùng cuối khác năm hiện tại (giờ VN), không ghi khi cùng năm: hàng đáy phiếu vẫn vừa hai dòng (w81-06)', () => {
+    expect(voucherView(coupon({ endAt: '2027-03-10T10:00:00Z' }), NOW).expiry).toBe('Hạn 10/03/27');
     expect(voucherView(coupon({ endAt: '2026-11-20T10:00:00Z' }), NOW).expiry).toBe('Dùng đến 20/11');
     // Máy đã sang 01/01/2027 giờ VN dù UTC còn 31/12: năm hiện tại là 2027.
     const now = Date.parse('2026-12-31T18:00:00Z');
     expect(voucherView(coupon({ endAt: '2027-02-10T10:00:00Z' }), now).expiry).toBe('Dùng đến 10/02');
-    expect(voucherView(coupon({ endAt: '2028-02-10T10:00:00Z' }), now).expiry).toBe('Dùng đến 10/02/2028');
+    expect(voucherView(coupon({ endAt: '2028-02-10T10:00:00Z' }), now).expiry).toBe('Hạn 10/02/28');
   });
   it('hạn không đọc được thì không đoán: còn dùng được, chữ hạn rỗng', () => {
     const v = voucherView(coupon({ endAt: 'không phải ngày' }), NOW);
