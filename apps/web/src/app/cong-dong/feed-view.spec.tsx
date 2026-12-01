@@ -360,7 +360,7 @@ describe('FeedView — xem trước công khai khi chưa đăng nhập (cờ com
     expect(byText(container, 'button', 'Đăng bài')).toBeNull();
     expect(searchInput(container)).toBeNull();
     expect(feedCalls()).toHaveLength(0);
-    expect(container.querySelector('a[href="/dang-nhap?returnTo=%2Fcong-dong"]')?.textContent).toBe('Đăng nhập với Zalo');
+    expect(container.querySelector('a[href="/dang-nhap?returnTo=%2Fcong-dong"]')?.textContent).toBe('Đăng nhập');
   });
 
   it('đang khôi phục phiên mà server đã nạp bài: giữ bản xem trước, không đổi sang khung chờ', async () => {

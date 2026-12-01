@@ -155,7 +155,7 @@ test.describe('Web khách: tài khoản', () => {
   test('sửa hồ sơ khi chưa đăng nhập: mời đăng nhập và quay lại đúng trang', async ({ page, api }) => {
     api.post('/auth/refresh', () => reply(401, { message: 'no session' }));
     await page.goto('/tai-khoan/ho-so');
-    const login = page.getByRole('link', { name: /Đăng nhập với Zalo/ });
+    const login = page.getByRole('link', { name: 'Đăng nhập', exact: true });
     await expect(login).toBeVisible();
     await expect(login).toHaveAttribute('href', `/dang-nhap?returnTo=${encodeURIComponent('/tai-khoan/ho-so')}`);
   });
@@ -245,7 +245,7 @@ test.describe('Web khách: tài khoản', () => {
   test('thông báo khi chưa đăng nhập: mời đăng nhập và quay lại đúng trang', async ({ page, api }) => {
     api.post('/auth/refresh', () => reply(401, { message: 'no session' }));
     await page.goto('/tai-khoan/thong-bao');
-    await expect(page.getByRole('link', { name: /Đăng nhập với Zalo/ })).toHaveAttribute('href', `/dang-nhap?returnTo=${encodeURIComponent('/tai-khoan/thong-bao')}`);
+    await expect(page.getByRole('link', { name: 'Đăng nhập', exact: true })).toHaveAttribute('href', `/dang-nhap?returnTo=${encodeURIComponent('/tai-khoan/thong-bao')}`);
   });
 
   test('giới thiệu: khách chưa đăng nhập xem FAQ, lọc nhóm, mở câu hỏi, liên hệ và link chính sách; không có Xoá tài khoản', async ({ page, api }) => {

@@ -545,7 +545,7 @@ test.describe('Web: yêu thích', () => {
   test('khách chưa đăng nhập: mời đăng nhập và không gọi /me/wishlist', async ({ page, api }) => {
     api.post('/auth/refresh', reply(401, { message: 'Chưa đăng nhập' }));
     await page.goto('/tai-khoan/yeu-thich');
-    await expect(page.getByRole('link', { name: 'Đăng nhập với Zalo' })).toHaveAttribute('href', '/dang-nhap?returnTo=%2Ftai-khoan%2Fyeu-thich');
+    await expect(page.getByRole('link', { name: 'Đăng nhập', exact: true })).toHaveAttribute('href', '/dang-nhap?returnTo=%2Ftai-khoan%2Fyeu-thich');
     expect(api.callsTo('GET', '/me/wishlist')).toHaveLength(0);
   });
 
