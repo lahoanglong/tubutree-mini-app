@@ -2559,3 +2559,118 @@ describe('PancakeOrderService.syncStaffNote — ghi chú nội bộ cho kho lên
     expect(off.put().note).not.toContain('Ghi chú kho');
   });
 });
+
+describe('PancakeOrderService — ghi chú kho không mất qua lệnh tạo đơn hay PUT của job khác (w81-01, cờ pancake.staff_note_enabled)', () => {
+  /** `notes`: chữ ghi chú lần lượt trả cho mỗi lần đọc chữ (dựng thân, rồi kiểm sau khi gửi); hết mảng thì giữ chữ cuối. */
+  function setupFollow(order: Record<string, unknown> = {}, opts: { enabled?: boolean; notes?: (string | null)[]; client?: Record<string, unknown> } = {}) {
+    const { enabled = true, notes = ['Gói kỹ'], client } = opts;
+    let reads = 0;
+    const staffNote = {
+      findUnique: jest.fn(async ({ select }: { select: Record<string, boolean> }) => {
+        if (select.updatedAt) return { updatedAt: new Date('2026-12-01T01:00:00.000Z') };
+        const note = notes[Math.min(reads++, notes.length - 1)] ?? null;
+        return note === null ? null : { note };
+      }),
+    };
+    const systemConfig = { get: jest.fn(async (key: string, fallback?: unknown) => (key === 'pancake.staff_note_enabled' ? enabled : fallback)) };
+    const db = fakeOrderDb([baseOrder(order)], { orderStaffNote: staffNote });
+    const c = fakeClient(client);
+    const queue = fakeQueue();
+    const svc = new PancakeOrderService(db.prisma as unknown as PrismaService, c as unknown as PancakeClient, queue as never, systemConfig as never);
+    const staffNoteJobs = () => queue.added.filter((j) => j.name === 'staff-note');
+    return { ...db, client: c, queue, svc, staffNote, staffNoteJobs };
+  }
+
+  it('CSKH lưu ghi chú trong lúc lệnh tạo đơn đang bay → tạo xong thì xếp job gửi ghi chú kho', async () => {
+    const t = setupFollow({ pancakeOrderId: null }, { notes: [null, 'Gói kỹ, hàng dễ vỡ'] });
+    await t.svc.pushOrder('o1');
+    expect((t.client.createOrder.mock.calls[0]![0] as { note: string }).note).not.toContain('Ghi chú kho');
+    expect(t.row().pancakeOrderId).toBe('pk-new');
+    expect(t.staffNoteJobs()).toEqual([{ name: 'staff-note', data: { orderId: 'o1' }, opts: { jobId: 'staff-note-o1' } }]);
+  });
+
+  it('ghi chú đổi chữ trong lúc tạo đơn → xếp job; chữ không đổi → không xếp', async () => {
+    const changed = setupFollow({ pancakeOrderId: null }, { notes: ['Gói kỹ', 'Gói kỹ, gọi trước'] });
+    await changed.svc.pushOrder('o1');
+    expect(changed.staffNoteJobs()).toHaveLength(1);
+
+    const same = setupFollow({ pancakeOrderId: null }, { notes: ['Gói kỹ'] });
+    await same.svc.pushOrder('o1');
+    expect(same.staffNoteJobs()).toEqual([]);
+  });
+
+  it('cờ tắt → không đọc bảng ghi chú, không xếp job ghi chú kho', async () => {
+    const t = setupFollow({ pancakeOrderId: null }, { enabled: false, notes: [null, 'Gói kỹ'] });
+    await t.svc.pushOrder('o1');
+    expect(t.staffNote.findUnique).not.toHaveBeenCalled();
+    expect(t.staffNoteJobs()).toEqual([]);
+  });
+
+  it('gắn lại đơn Pancake do lần thử trước tạo (không biết thân lúc đó) mà đơn có ghi chú kho → xếp job gửi ghi chú', async () => {
+    const prior = new Date(Date.now() - PancakeOrderService.SEND_SETTLE_MS - 60_000);
+    const t = setupFollow(
+      { pancakeOrderId: null, pancakePushClaimedAt: prior },
+      { notes: ['Gói kỹ'], client: { searchOrders: jest.fn().mockResolvedValue([{ id: 'pk-old', custom_id: 'TUBU1', status: 0 }]) } },
+    );
+    await t.svc.pushOrder('o1');
+    expect(t.client.createOrder).not.toHaveBeenCalled();
+    expect(t.row().pancakeOrderId).toBe('pk-old');
+    expect(t.staffNoteJobs()).toHaveLength(1);
+  });
+
+  it('gắn lại đơn cũ mà đơn không có ghi chú kho → không xếp', async () => {
+    const prior = new Date(Date.now() - PancakeOrderService.SEND_SETTLE_MS - 60_000);
+    const t = setupFollow(
+      { pancakeOrderId: null, pancakePushClaimedAt: prior },
+      { notes: [null], client: { searchOrders: jest.fn().mockResolvedValue([{ id: 'pk-old', custom_id: 'TUBU1', status: 0 }]) } },
+    );
+    await t.svc.pushOrder('o1');
+    expect(t.row().pancakeOrderId).toBe('pk-old');
+    expect(t.staffNoteJobs()).toEqual([]);
+  });
+
+  it('xếp job lỗi (Redis) → lệnh tạo đơn vẫn xong, chỉ ghi log', async () => {
+    const error = jest.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
+    try {
+      const t = setupFollow({ pancakeOrderId: null }, { notes: [null, 'Gói kỹ'] });
+      t.queue.add.mockImplementation(async (name: string) => {
+        if (name === 'staff-note') throw new Error('redis down');
+        return {};
+      });
+      await expect(t.svc.pushOrder('o1')).resolves.toBe('pk-new');
+      expect(error.mock.calls.map((c) => String(c[0])).some((m) => m.includes('ghi chú kho') && m.includes('redis down'))).toBe(true);
+    } finally {
+      error.mockRestore();
+    }
+  });
+
+  // Mỗi job PUT dựng thân (đọc ghi chú lần 1) rồi PUT; CSKH lưu chữ mới chen giữa thì PUT vừa rồi đè chữ cũ lên Pancake.
+  // Bốn cột đủ ở mọi dòng: jest-each thấy hàm nhận nhiều tham số hơn số cột thì coi tham số cuối là `done`.
+  const putPaths: Array<[string, Record<string, unknown>, (svc: PancakeOrderService) => Promise<void>, Record<string, unknown> | undefined]> = [
+    ['syncPayment', { pancakeOrderId: 'pk-1', paymentMethod: 'BANK_TRANSFER', paymentStatus: 'PAID' }, (svc) => svc.syncPayment('o1'), undefined],
+    ['syncCodSwitch', { pancakeOrderId: 'pk-1', paymentMethod: 'COD', paymentStatus: 'UNPAID' }, (svc) => svc.syncCodSwitch('o1'), undefined],
+    ['syncCustomerEdit', { pancakeOrderId: 'pk-1' }, (svc) => svc.syncCustomerEdit('o1'), { getOrder: jest.fn().mockResolvedValue({ id: 'pk-1', status: 0 }) }],
+    ['syncWaybillNote', { pancakeOrderId: 'pk-1', hasRecyclingPickup: true, gomdonPartnerCode: 'GD1' }, (svc) => svc.syncWaybillNote('o1'), undefined],
+  ];
+
+  it.each(putPaths)('%s: PUT mang chữ cũ trong khi ghi chú vừa đổi → xếp job gửi lại ghi chú kho', async (_name, order, run, client) => {
+    const t = setupFollow(order, { notes: ['Gói kỹ', 'Gói kỹ, gọi trước'], client });
+    await run(t.svc);
+    expect(t.client.updateOrder).toHaveBeenCalled();
+    expect(t.staffNoteJobs()).toHaveLength(1);
+  });
+
+  it.each(putPaths)('%s: ghi chú không đổi → không xếp thêm job', async (_name, order, run, client) => {
+    const t = setupFollow(order, { notes: ['Gói kỹ'], client });
+    await run(t.svc);
+    expect(t.client.updateOrder).toHaveBeenCalled();
+    expect(t.staffNoteJobs()).toEqual([]);
+  });
+
+  it.each(putPaths)('%s: cờ tắt → không đọc bảng ghi chú, không xếp job', async (_name, order, run, client) => {
+    const t = setupFollow(order, { enabled: false, notes: ['Gói kỹ', 'Khác'], client });
+    await run(t.svc);
+    expect(t.staffNote.findUnique).not.toHaveBeenCalled();
+    expect(t.staffNoteJobs()).toEqual([]);
+  });
+});
