@@ -156,6 +156,8 @@ export class LlmClient {
     if (providers.length === 0) throw new LlmUnavailableException('error');
     let reason: LlmFailureReason = 'error';
     for (const provider of providers) {
+      // Chặn ở đây chứ không chỉ ở bên gọi: khoá gateway còn sót trong .env không được thành đường gọi gateway khi chưa chọn rõ.
+      if (provider === 'antigravity' && !this.configured.has(provider)) continue;
       try {
         return await this.callProvider(provider, messages, opts);
       } catch (e) {

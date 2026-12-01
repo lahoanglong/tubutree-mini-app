@@ -108,7 +108,7 @@ export async function postAnthropicMessage(req: AnthropicRequest): Promise<Anthr
 }
 
 /**
- * Gọi trực tiếp Claude cho Story Studio của admin (bước giữa antigravity và deepseek/gemini). AI tư vấn khách có đường riêng qua `LlmClient` (provider `claude`, model Haiku).
+ * Gọi trực tiếp Claude cho Story Studio của admin (bước đầu, trước deepseek/gemini; gateway chỉ đứng trước khi AI_ADVISOR_PROVIDER=antigravity). AI tư vấn khách có đường riêng qua `LlmClient` (provider `claude`, model Haiku).
  * Khoá chỉ nằm ở đây và ở `LlmClient`: không bao giờ ghi vào log, vào thông điệp lỗi, hay trả ra client; lỗi chỉ mang mã HTTP và loại lỗi của Anthropic.
  */
 @Injectable()
