@@ -139,7 +139,7 @@ test.describe('Web /quet-ma: tích điểm đơn sàn trên web (W44)', () => {
       await page.getByRole('button', { name: 'Tích điểm', exact: true }).click();
       const card = page.getByTestId('post-scan-offer');
       await expect(card).toBeVisible({ timeout: 20_000 });
-      await expect(page.getByTestId('post-scan-value')).toHaveText('≈ 1.250đ giảm cho lần mua sau');
+      await expect(page.getByTestId('post-scan-value')).toHaveText('≈ 1.250đ giảm cho đơn từ 7.000đ');
       const adds = card.getByRole('button', { name: /^Thêm / });
       await expect(adds).toHaveCount(2);
       for (const add of await adds.all()) expect((await add.boundingBox())!.height).toBeGreaterThanOrEqual(44);
@@ -147,6 +147,9 @@ test.describe('Web /quet-ma: tích điểm đơn sàn trên web (W44)', () => {
       const another = page.getByTestId('scan-another').getByRole('button', { name: 'Quét đơn khác' });
       await expect(another).toBeVisible();
       expect((await another.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+      // w81-01: một lối quét tiếp trên màn kết quả, khung quét và lối nhập tay ẩn.
+      await expect(page.getByTestId('claim-scanner')).toBeHidden();
+      await expect(page.getByTestId('claim-manual-toggle')).toBeHidden();
       const order = await page.evaluate(() => {
         const y = (id: string) => document.querySelector(`[data-testid="${id}"]`)!.getBoundingClientRect().top;
         return [y('post-scan-offer'), y('scan-shop-now'), y('scan-another')];
@@ -158,6 +161,7 @@ test.describe('Web /quet-ma: tích điểm đơn sàn trên web (W44)', () => {
       await another.click();
       await expect(page.getByTestId('claim-result')).toHaveCount(0);
       await expect(page.getByTestId('scan-shop-now')).toHaveCount(0);
+      await expect(page.getByTestId('claim-scanner')).toBeVisible();
     });
   }
 

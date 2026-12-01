@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation';
 import { smartPush } from '@/lib/root-link-guard';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { fetchProducts, type ProductCard as ProductCardData } from '@tubutree/app-core/api/catalog';
+import { publicConfigQuery } from '@tubutree/app-core/queries/config';
 import { completeHomeQuiz, type HomeQuizResult } from '@tubutree/app-core/api/game';
 import { homeQuizQuestions, pickKitProducts, type HomeQuizAnswers } from '@tubutree/app-core/arcade/home-quiz';
 import { gameNewbieCopy } from '@tubutree/app-core/game-newbie';
@@ -14,6 +15,7 @@ import { guestQuickAddLogin, useQuickAdd } from '@/app/tai-khoan/yeu-thich/quick
 import { useAuthPhase } from '@/lib/auth-phase';
 import { coreHttp } from '@/lib/core-http';
 import { loadErrorText } from '@/lib/error-text';
+import { isGuestNow } from '@/lib/guest-now';
 import { ui } from '@/lib/guest-ui';
 import { loginHref } from '@/lib/return-to';
 import { Button, Heading, ProductCard, ProductTileSkeleton, Text } from '@/components/mini';
@@ -45,13 +47,18 @@ export interface HomeQuizSheetProps {
 export function HomeQuizSheet({ onClose, claimed, onClaimed }: HomeQuizSheetProps) {
   const router = useRouter();
   const qc = useQueryClient();
-  const authed = useAuthPhase() === 'authenticated';
+  const phase = useAuthPhase();
+  const authed = phase === 'authenticated';
   const questions = useMemo(() => homeQuizQuestions(), []);
   const [answers, setAnswers] = useState<Partial<HomeQuizAnswers>>({});
   const [stage, setStage] = useState(0);
   const done = stage >= questions.length;
   const guest = useMemo(() => ({ login: guestQuickAddLogin(router) }), [router]);
   const quick = useQuickAdd(undefined, HOME_QUIZ_KEY, { inlineNotice: true, guest });
+  // Khách: tải cờ giỏ khách ngay lúc mở sheet (khách còn trả lời ba câu), để chạm "+ Thêm vào giỏ" không phải chờ cấu hình tới 1,5 giây.
+  useEffect(() => {
+    if (isGuestNow(phase)) void qc.prefetchQuery({ ...publicConfigQuery(coreHttp), staleTime: 5 * 60_000 });
+  }, [phase, qc]);
 
   const products = useQuery({
     queryKey: HOME_QUIZ_KEY,

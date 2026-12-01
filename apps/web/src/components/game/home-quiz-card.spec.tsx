@@ -13,7 +13,7 @@ import { newTestClient } from '@/test-utils/render-hook';
 import { loginHref, takePendingAdd } from '@/lib/return-to';
 
 // Lớp mạng (apiFetch) là bản giả; core-http, query, quick-add và ProductCard là bản THẬT để sheet đi đúng đường thêm giỏ nhanh của web.
-const net = vi.hoisted(() => ({ apiFetch: vi.fn(), push: vi.fn(), phase: 'authenticated' as 'authenticated' | 'guest' }));
+const net = vi.hoisted(() => ({ apiFetch: vi.fn(), push: vi.fn(), phase: 'authenticated' as 'authenticated' | 'guest' | 'loading' | 'unavailable' }));
 vi.mock('@/lib/client-api', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/lib/client-api')>()), apiFetch: net.apiFetch }));
 vi.mock('@/lib/auth-phase', () => ({ useAuthPhase: () => net.phase, useAuthRestoring: () => false }));
 vi.mock('@/lib/auth-context', () => ({ useAuth: () => ({ user: { id: 'u1' }, status: net.phase, initialized: true }) }));
@@ -513,6 +513,55 @@ describe('HomeQuizCard: khách', () => {
     await flush(4);
     expect(takePendingAdd(['v-refill-0', 'v-refill-1'])).toBeNull();
     expect(net.push).toHaveBeenCalledWith(loginHref('/san-pham/refill'));
+  });
+});
+
+describe('HomeQuizCard: chưa rõ phiên (w81-01)', () => {
+  it.each(['loading', 'unavailable'] as const)('pha %s, máy không có cờ phiên (không có phiên để khôi phục): + Thêm vào giỏ đi lối khách, không gọi giỏ máy chủ (không 401)', async (phase) => {
+    net.phase = phase;
+    await reachResult();
+    const configBefore = callsTo('GET /config/public').length;
+    click(addButtons()[0]!);
+    await flush(4);
+    expect(callsTo('POST /cart/items')).toHaveLength(0);
+    expect(callsTo('GET /cart')).toHaveLength(0);
+    expect(callsTo('GET /config/public')).toHaveLength(configBefore);
+    expect(net.push).toHaveBeenCalledWith(loginHref('/san-pham/refill'));
+  });
+
+  it.each(['loading', 'unavailable'] as const)('pha %s, máy còn cờ phiên (khách quay lại, phiên đang khôi phục): + Thêm vào giỏ gọi giỏ máy chủ như đã đăng nhập, không sang đăng nhập', async (phase) => {
+    net.phase = phase;
+    localStorage.setItem('tubu_web_session', '1');
+    await reachResult();
+    click(addButtons()[0]!);
+    await flush(4);
+    expect(callsTo('POST /cart/items')).toHaveLength(1);
+    expect(net.push).not.toHaveBeenCalled();
+    expect(localStorage.getItem('tubu.guestCart.v1')).toBeNull();
+  });
+});
+
+describe('HomeQuizCard: khách, cấu hình giỏ khách tải sẵn (w81-01)', () => {
+  beforeEach(() => {
+    net.phase = 'guest';
+  });
+
+  it('mở sheet là tải cấu hình công khai một lần, nên + không phải chờ; đã đăng nhập thì không tải', async () => {
+    mounted = render(<HomeQuizCard />, qc);
+    await openSheet();
+    expect(callsTo('GET /config/public')).toHaveLength(1);
+    await answerAll();
+    click(addButtons()[0]!);
+    await flush(4);
+    expect(callsTo('GET /config/public')).toHaveLength(1);
+    expect(net.push).toHaveBeenCalledWith(loginHref('/san-pham/refill'));
+  });
+
+  it('đã đăng nhập: mở sheet không tải cấu hình công khai', async () => {
+    net.phase = 'authenticated';
+    mounted = render(<HomeQuizCard />, qc);
+    await openSheet();
+    expect(callsTo('GET /config/public')).toHaveLength(0);
   });
 });
 

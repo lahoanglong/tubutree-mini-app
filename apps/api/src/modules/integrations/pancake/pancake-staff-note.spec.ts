@@ -1,4 +1,5 @@
 import { PANCAKE_STAFF_NOTE_ENABLED_KEY, pancakeStaffNoteEnabled, pancakeStaffNoteSegment } from './pancake-staff-note';
+import { enqueuePancakeStaffNote } from './pancake-queue';
 
 describe('pancakeStaffNoteSegment — đoạn "Ghi chú kho" của ghi chú Pancake', () => {
   it('chữ thường → "Ghi chú kho: <chữ>"', () => {
@@ -72,5 +73,37 @@ describe('pancakeStaffNoteEnabled — cờ pancake.staff_note_enabled', () => {
         }),
       } as never),
     ).resolves.toBe(false);
+  });
+});
+
+describe('enqueuePancakeStaffNote — job ghi chú kho đang chạy thì không mất lần gửi lại (w81-01)', () => {
+  const queueWith = (state: string | null) => {
+    const job = state ? { getState: jest.fn().mockResolvedValue(state), remove: jest.fn().mockResolvedValue(undefined) } : null;
+    return { job, queue: { name: 'pancake-push', getJob: jest.fn().mockResolvedValue(job), add: jest.fn().mockResolvedValue({}) } };
+  };
+
+  it('chưa có job → thêm đúng id staff-note-<id>', async () => {
+    const { queue } = queueWith(null);
+    await enqueuePancakeStaffNote(queue as never, 'o1');
+    expect(queue.add).toHaveBeenCalledWith('staff-note', { orderId: 'o1' }, { jobId: 'staff-note-o1' });
+  });
+
+  it('job đang chạy (có thể đã PUT xong và qua bước đọc lại) → thêm job nối tiếp id riêng, hoãn một nhịp', async () => {
+    const { queue, job } = queueWith('active');
+    await enqueuePancakeStaffNote(queue as never, 'o1');
+    expect(job!.remove).not.toHaveBeenCalled();
+    expect(queue.add).toHaveBeenCalledWith('staff-note', { orderId: 'o1' }, { jobId: expect.stringMatching(/^staff-note-o1-\d+$/), delay: 5_000 });
+  });
+
+  it('job đã xong → gỡ rồi thêm lại đúng id; job đang chờ → để BullMQ tự bỏ lần thêm trùng', async () => {
+    const done = queueWith('completed');
+    await enqueuePancakeStaffNote(done.queue as never, 'o1');
+    expect(done.job!.remove).toHaveBeenCalledTimes(1);
+    expect(done.queue.add).toHaveBeenCalledWith('staff-note', { orderId: 'o1' }, { jobId: 'staff-note-o1' });
+
+    const waiting = queueWith('waiting');
+    await enqueuePancakeStaffNote(waiting.queue as never, 'o1');
+    expect(waiting.job!.remove).not.toHaveBeenCalled();
+    expect(waiting.queue.add).toHaveBeenCalledWith('staff-note', { orderId: 'o1' }, { jobId: 'staff-note-o1' });
   });
 });

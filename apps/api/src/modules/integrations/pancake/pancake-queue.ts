@@ -66,13 +66,17 @@ export function enqueuePancakeCodSwitch(queue: Queue, orderId: string): Promise<
   return addPancakeJob(queue, PANCAKE_JOB_COD_SWITCH, orderId, pancakeCodSwitchJobId(orderId));
 }
 
-/** Job đang chạy mà BullMQ bỏ lần thêm trùng id: syncStaffNote đọc lại ghi chú sau PUT và tự chạy lại khi chữ đã đổi. */
+/**
+ * Như enqueuePancakeCustomerEdit: job đang chạy có thể đã PUT và qua bước đọc lại mốc ghi chú, còn PUT chữ cũ của job khác (thanh toán, khách sửa)
+ * tới Pancake sau đó. BullMQ bỏ lần thêm trùng id nên phải xếp job nối tiếp id riêng.
+ */
 export function enqueuePancakeStaffNote(queue: Queue, orderId: string): Promise<void> {
-  return addPancakeJob(queue, PANCAKE_JOB_STAFF_NOTE, orderId, pancakeStaffNoteJobId(orderId));
+  const jobId = pancakeStaffNoteJobId(orderId);
+  return withQueueTimeout(addWithFollowUp(queue, PANCAKE_JOB_STAFF_NOTE, orderId, jobId), `${queue.name} ${jobId}`);
 }
 
 /** Job nối tiếp chờ một nhịp để job đang chạy kịp xong lượt PUT của nó. */
-const CUSTOMER_EDIT_FOLLOW_UP_DELAY_MS = 5_000;
+const FOLLOW_UP_DELAY_MS = 5_000;
 
 /**
  * Như addPancakeJob, thêm một ca: job sửa đang chạy (active) có thể đã qua bước so dấu vân tay với đơn Tubu mà BullMQ bỏ lần thêm trùng id, nên lần
@@ -80,22 +84,22 @@ const CUSTOMER_EDIT_FOLLOW_UP_DELAY_MS = 5_000;
  */
 export function enqueuePancakeCustomerEdit(queue: Queue, orderId: string): Promise<void> {
   const jobId = pancakeCustomerEditJobId(orderId);
-  return withQueueTimeout(addCustomerEditJob(queue, orderId, jobId), `${queue.name} ${jobId}`);
+  return withQueueTimeout(addWithFollowUp(queue, PANCAKE_JOB_CUSTOMER_EDIT, orderId, jobId), `${queue.name} ${jobId}`);
 }
 
-async function addCustomerEditJob(queue: Queue, orderId: string, jobId: string): Promise<void> {
+async function addWithFollowUp(queue: Queue, name: string, orderId: string, jobId: string): Promise<void> {
   try {
     const existing = await queue.getJob(jobId);
     const state = existing ? await existing.getState() : null;
     if (state === 'active') {
-      await queue.add(PANCAKE_JOB_CUSTOMER_EDIT, { orderId }, { jobId: `${jobId}-${Date.now()}`, delay: CUSTOMER_EDIT_FOLLOW_UP_DELAY_MS });
+      await queue.add(name, { orderId }, { jobId: `${jobId}-${Date.now()}`, delay: FOLLOW_UP_DELAY_MS });
       return;
     }
     if (existing && (state === 'completed' || state === 'failed')) await existing.remove();
   } catch {
     /* không đọc được trạng thái job → cứ add, BullMQ tự dedupe */
   }
-  await queue.add(PANCAKE_JOB_CUSTOMER_EDIT, { orderId }, { jobId });
+  await queue.add(name, { orderId }, { jobId });
 }
 
 /**
