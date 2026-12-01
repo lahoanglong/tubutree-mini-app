@@ -1967,16 +1967,18 @@ export class AdminService {
   }
 
   /**
-   * Danh sách tester so với users.id. Admin dễ dán nhầm mã Zalo (cũng là chuỗi chữ số, qua được luật dạng mã): lưu thì "đã lưu" mà
-   * tester không bao giờ thấy nút. Chặn lúc lưu và nêu đúng mã lạ.
+   * Danh sách tester so với users.id. Admin dễ dán nhầm mã Zalo (cũng là chuỗi chữ số, qua được luật dạng mã), hoặc giữ mã tài khoản đã
+   * gộp/đã khoá (JwtStrategy từ chối, không bao giờ gọi /me): lưu thì "đã lưu" mà không ai thấy nút. Chặn lúc lưu và nêu đúng mã.
    */
   private async assertZaloTestersExist(ids: string[]) {
     if (ids.length === 0) return;
-    const found = await this.prisma.user.findMany({ where: { id: { in: ids } }, select: { id: true } });
+    const found = await this.prisma.user.findMany({ where: { id: { in: ids }, mergedIntoId: null, isBlocked: false }, select: { id: true } });
     const known = new Set(found.map((u) => u.id));
     const missing = ids.filter((id) => !known.has(id));
     if (missing.length) {
-      throw new BadRequestException(`"${ZALO_LINK_TESTER_IDS_KEY}": không có tài khoản mang mã ${missing.join(', ')}. Dán mã tài khoản (users.id), không phải mã Zalo.`);
+      throw new BadRequestException(
+        `"${ZALO_LINK_TESTER_IDS_KEY}": mã ${missing.join(', ')} không phải tài khoản đang dùng (không có, đã gộp hoặc đã khoá). Bỏ các mã này hoặc dán đúng mã tài khoản (users.id).`,
+      );
     }
   }
 
