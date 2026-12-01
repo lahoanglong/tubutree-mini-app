@@ -16,6 +16,7 @@ const mocks = vi.hoisted(() => ({
   haptic: vi.fn(),
   now: 0,
   go: vi.fn(),
+  track: vi.fn(),
 }));
 vi.mock('../../lib/smart-nav', () => ({ useSmartNavigate: () => mocks.go }));
 vi.mock('../../store/auth', () => ({ useAuthStore: (sel: (s: { status: string }) => unknown) => sel({ status: mocks.authStatus }) }));
@@ -30,6 +31,7 @@ vi.mock('../../hooks/use-check-in', () => ({
 }));
 vi.mock('../../hooks/use-login-notice', () => ({ useLoginWithNotice: () => mocks.login }));
 vi.mock('../../utils/haptic', () => ({ haptic: mocks.haptic }));
+vi.mock('../../services/analytics', () => ({ trackEvent: mocks.track }));
 vi.mock('../../utils/server-clock', () => ({ serverNow: () => mocks.now }));
 
 import { SHAKE_MS } from '@tubutree/app-core/seasonal/christmas-hero';
@@ -61,6 +63,7 @@ beforeEach(() => {
   mocks.statusError = false;
   mocks.pending = false;
   mocks.checkIn.mockReset();
+  mocks.track.mockReset();
   mocks.login.mockClear();
   mocks.now = vn('2026-12-16T10:00:00');
   localStorage.clear();
@@ -96,7 +99,8 @@ describe('ChristmasHomeHero: rung cây → hộp quà rơi → mở quà = đi�
 
     // Máy chủ báo nhận đủ: hộp mở, không còn nút, đếm tới quà mới.
     mocks.status = { ...OPEN_STATUS, checkedInToday: true, todayPoints: 0, todayWater: 0 };
-    act(() => (mocks.checkIn.mock.calls[0]![0] as (ok: boolean) => void)(true));
+    act(() => (mocks.checkIn.mock.calls[0]![0] as (ok: boolean, opened: boolean) => void)(true, true));
+    expect(mocks.track).toHaveBeenCalledWith('gift_open', 'miniapp', { season: 'christmas', surface: 'home' });
     rerender(<ChristmasHomeHero snowOn onToggleSnow={() => {}} />);
     expect(screen.queryByTestId('christmas-cta')).toBeNull();
     expect(screen.getByText('Đã mở quà hôm nay')).toBeInTheDocument();
@@ -110,12 +114,22 @@ describe('ChristmasHomeHero: rung cây → hộp quà rơi → mở quà = đi�
     expect(mocks.checkIn).toHaveBeenCalledTimes(1);
   });
 
+  it('quà hôm nay đã nhận từ trước (máy khác, trạng thái trên máy còn cũ): hộp vẫn mở nhưng không ghi gift_open; lỗi cũng không ghi', () => {
+    render(<ChristmasHomeHero snowOn={false} />);
+    fireEvent.click(cta());
+    act(() => void vi.advanceTimersByTime(SHAKE_MS));
+    fireEvent.click(cta());
+    act(() => (mocks.checkIn.mock.calls[0]![0] as (ok: boolean, opened: boolean) => void)(true, false));
+    act(() => (mocks.checkIn.mock.calls[0]![0] as (ok: boolean, opened: boolean) => void)(false, false));
+    expect(mocks.track.mock.calls.filter((c) => c[0] === 'gift_open')).toEqual([]);
+  });
+
   it('mở quà lỗi hay chỉ nhận một phần: hộp đóng lại, "Mở quà" bấm lại được', () => {
     render(<ChristmasHomeHero snowOn={false} />);
     fireEvent.click(cta());
     act(() => void vi.advanceTimersByTime(SHAKE_MS));
     fireEvent.click(cta());
-    act(() => (mocks.checkIn.mock.calls[0]![0] as (ok: boolean) => void)(false));
+    act(() => (mocks.checkIn.mock.calls[0]![0] as (ok: boolean, opened: boolean) => void)(false, false));
     expect(cta()).toHaveTextContent('Mở quà');
     expect(cta()).not.toHaveAttribute('aria-busy');
     fireEvent.click(cta());
@@ -129,7 +143,7 @@ describe('ChristmasHomeHero: rung cây → hộp quà rơi → mở quà = đi�
     act(() => void vi.advanceTimersByTime(SHAKE_MS));
     fireEvent.click(cta());
     mocks.now = vn('2026-12-17T00:00:05');
-    act(() => (mocks.checkIn.mock.calls[0]![0] as (ok: boolean) => void)(true));
+    act(() => (mocks.checkIn.mock.calls[0]![0] as (ok: boolean, opened: boolean) => void)(true, true));
     expect(cta()).toHaveTextContent('Rung cây nhận quà');
   });
 

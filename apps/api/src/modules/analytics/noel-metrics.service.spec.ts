@@ -249,6 +249,19 @@ describe('NoelMetricsService — ghép số liệu', () => {
   });
 });
 
+describe('NoelMetricsService — nhóm làm Noel của D+1 (w76-02)', () => {
+  it('nhóm Noel lấy từ sự kiện noel_action và gift_open; điểm danh chỉ còn tính là có mặt', async () => {
+    const { prisma, seen } = fakePrisma();
+    await new NoelMetricsService(prisma, fakeConfig()).getSnapshot(7, NOW);
+    const q = seen.find((s) => s.sql.includes('WITH ev AS'))!;
+    expect(q.values).toContainEqual(['app_opened', 'screen_viewed', 'noel_action', 'gift_open']);
+    expect(q.values).toContainEqual(['noel_action', 'gift_open']);
+    const noelCte = q.sql.slice(q.sql.indexOf('noel AS ('), q.sql.indexOf('SELECT (n.uid IS NOT NULL)'));
+    expect(noelCte).toContain('WHERE is_noel');
+    expect(noelCte).not.toContain('ci');
+  });
+});
+
 describe('NoelMetricsService — cache', () => {
   it('trong 60 giây dùng lại kết quả cùng `days`, khác `days` tính riêng, quá hạn tính lại', async () => {
     const { prisma, tx } = fakePrisma();

@@ -57,6 +57,7 @@ import { useHydrated } from '@/lib/use-hydrated';
 import { LoadMore } from '@/components/affiliate/load-more';
 import { CtvShortcuts, type CtvShortcut } from '@/components/affiliate/ctv-shortcuts';
 import { MilestoneRewards } from '@/components/affiliate/milestone-rewards';
+import { CtvLeaderboardPanel } from '@/components/affiliate/ctv-leaderboard';
 import { TierCard } from '@/components/affiliate/tier-card';
 import {
   COMMISSION_META,
@@ -624,6 +625,8 @@ function Dashboard() {
 
           </>
         )}
+
+        {tab === 'rank' && <CtvLeaderboardPanel />}
 
         {tab === 'share' && (
           <>

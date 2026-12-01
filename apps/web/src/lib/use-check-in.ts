@@ -54,11 +54,12 @@ export function useCheckIn(enabled: boolean) {
     },
   });
   // `onDone(true)` khi đã nhận đủ phần hôm nay (thẻ cây thông Noel mở hộp quà theo kết quả này, không đoán qua `pending`).
-  const checkIn = (onDone?: (ok: boolean) => void) => {
+  // `opened` = lần gọi này mới nhận quà (không phải `alreadyDone` vì đã nhận từ trước ở máy hay trang khác): sự kiện `gift_open` chỉ ghi khi true.
+  const checkIn = (onDone?: (ok: boolean, opened: boolean) => void) => {
     if (busy.current) return;
     busy.current = true;
     setMessage(null);
-    mut.mutate(undefined, onDone && { onSuccess: (res) => onDone(res.pending.length === 0), onError: () => onDone(false) });
+    mut.mutate(undefined, onDone && { onSuccess: (res) => onDone(res.pending.length === 0, !res.alreadyDone), onError: () => onDone(false, false) });
   };
   const view = statusQ.data ? checkInView(statusQ.data) : null;
   return { status: statusQ.data, statusQ, view, pending: mut.isPending, checkIn, message };

@@ -12,6 +12,7 @@ import { adventTileClock, adventView, msUntilNextVnDay, vnDayKeyOf, type AdventV
 import { BURST_FLAKES, GIFT_ART, GIFT_VIEWBOX, TREE_ART, TREE_VIEWBOX, XMAS_ICONS } from '@tubutree/app-core/seasonal/christmas-art';
 import { christmasCopy as c } from '@tubutree/app-core/seasonal/christmas-copy';
 import { adventLeadLine, christmasHeroView, giftPreview, heroSeasonRow, readSnowOff, settleOpening, SHAKE_MS, shouldClaim, type GiftPhase, writeSnowOff } from '@tubutree/app-core/seasonal/christmas-hero';
+import { giftOpenProps } from '@tubutree/app-core/seasonal/gift-track';
 import { snowActionProps } from '@tubutree/app-core/seasonal/xmas-track';
 import { liveRoute } from '@tubutree/app-core/merch/route-fallback';
 import { serverNow } from '@tubutree/app-core/server-clock';
@@ -125,7 +126,12 @@ export function ChristmasHomeHero({ snowOn, onToggleSnow }: { snowOn: boolean; o
     setGift(giftPreview(status));
     setPhase('opening');
     // Máy chủ trả lời sau 00:00 giờ VN: "opened" đổi nhịp đồng hồ thẻ (useNow đọc lại giờ ngay), hiệu ứng sang ngày đưa thẻ về đầu.
-    checkIn((ok) => setPhase(settleOpening({ pending: false, claimedToday: ok, failed: !ok }) ?? 'dropped'));
+    checkIn((ok, opened) => {
+      // Chỉ ghi khi lần bấm này mở quà và máy chủ đã nhận đủ phần hôm nay: tách nhóm khách mở quà ở cây thông khỏi khách điểm danh ở Vườn Xanh
+      // (tab Noel của Admin). Đã nhận từ trước ở máy khác (trạng thái trên máy còn cũ) thì không ghi.
+      if (ok && opened) trackWebEvent('gift_open', giftOpenProps('christmas'));
+      setPhase(settleOpening({ pending: false, claimedToday: ok, failed: !ok }) ?? 'dropped');
+    });
   };
 
   // Phiên đang khôi phục: "Mở quà" chưa biết là khách hay thành viên nên nút báo bận thay vì bấm không phản hồi.

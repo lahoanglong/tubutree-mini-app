@@ -214,7 +214,7 @@ describe('NoelMetricsService (real Postgres)', () => {
   });
 
   it('quay lại D+1 (20/5/2027, 7 ngày): nhóm làm Noel và nhóm không; ngày tính theo giờ VN kể cả sát nửa đêm; ẩn danh và ngày chưa đủ ngày kế tiếp không tính', async () => {
-    const [r1, r2, r3, r4, r5, r6, r7] = [await mkUser(), await mkUser(), await mkUser(), await mkUser(), await mkUser(), await mkUser(), await mkUser()];
+    const [r1, r2, r3, r4, r5, r6, r7, r8] = [await mkUser(), await mkUser(), await mkUser(), await mkUser(), await mkUser(), await mkUser(), await mkUser(), await mkUser()];
     const sv = (userId: string | null, at: string, extra: { anonymousId?: string } = {}) => ev('screen_viewed', at, userId, { route: '/' }, extra);
     // Hôm nay 20/5/2027 10:00 VN. Nhóm là các ngày 12..18/5; ngày kế tiếp của 18/5 là 19/5, đã đủ 24 giờ.
     await sv(r1.id, '2027-05-15T03:00:00Z'); // 15/5 VN
@@ -222,7 +222,9 @@ describe('NoelMetricsService (real Postgres)', () => {
     await sv(r2.id, '2027-05-15T03:00:00Z'); // 15/5, không có 16/5
     await ev('noel_action', '2027-05-15T03:00:00Z', r3.id, { action: 'snow_off' }); // làm Noel 15/5
     await sv(r3.id, '2027-05-16T03:00:00Z'); // quay lại 16/5
-    await checkIn(r4.id, '2027-05-15', 1); // nhận quà 15/5, không quay lại
+    await checkIn(r4.id, '2027-05-15', 1); // mở quà ở cây thông 15/5 (điểm danh + gift_open), không quay lại
+    await ev('gift_open', '2027-05-15T03:00:00Z', r4.id, { season: 'christmas', surface: 'home' });
+    await checkIn(r8.id, '2027-05-15', 1); // chỉ điểm danh (Vườn Xanh), không quay lại: không còn tính là làm Noel
     await sv(r5.id, '2027-05-18T03:00:00Z'); // 18/5 (ngày cuối của nhóm)
     await sv(r5.id, '2027-05-19T03:00:00Z'); // 19/5 là ngày kế tiếp: quay lại
     await sv(r6.id, '2027-05-15T16:59:59.999Z'); // 23:59:59 ngày 15/5 VN
@@ -233,9 +235,9 @@ describe('NoelMetricsService (real Postgres)', () => {
     const out = await svc().getSnapshot(7, new Date('2027-05-20T03:00:00Z'));
     expect(out.retention.cohortFromDayKey).toBe('2027-05-12');
     expect(out.retention.cohortToDayKey).toBe('2027-05-18');
-    // Làm Noel: r3 (15/5, quay lại 16/5) và r4 (15/5, không).
+    // Làm Noel: r3 (thao tác 15/5, quay lại 16/5) và r4 (mở quà 15/5, không).
     expect(out.retention.noel).toEqual({ userDays: 2, returned: 1, ratePct: 50 });
-    // Không làm Noel: r1 15/5 ✓ và 16/5 ✗; r2 15/5 ✗; r3 16/5 ✗; r5 18/5 ✓; r6 15/5 ✓ và 16/5 ✗ (7 cặp, 3 quay lại).
-    expect(out.retention.other).toEqual({ userDays: 7, returned: 3, ratePct: 42.9 });
+    // Không làm Noel: r1 15/5 ✓ và 16/5 ✗; r2 15/5 ✗; r3 16/5 ✗; r5 18/5 ✓; r6 15/5 ✓ và 16/5 ✗; r8 15/5 ✗ (8 cặp, 3 quay lại).
+    expect(out.retention.other).toEqual({ userDays: 8, returned: 3, ratePct: 37.5 });
   });
 });
