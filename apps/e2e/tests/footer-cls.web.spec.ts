@@ -42,7 +42,7 @@ const ROUTES: Route[] = [
     },
   },
   {
-    name: 'doi-rac', fixme: 'recycle-home.tsx (vùng waste của phiên db): khung chờ <main> chưa có aria-busy, chờ db thêm; bỏ fixme khi xong', path: '/doi-rac', hold: '/waste/me',
+    name: 'doi-rac', path: '/doi-rac', hold: '/waste/me',
     mock: (api) => {
       api.get('/waste/me', wasteMe);
       api.get('/waste/requests', []);
@@ -92,7 +92,8 @@ for (const r of ROUTES) {
     await page.waitForTimeout(800);
     const cls = await page.evaluate(() => (window as unknown as { __cls: number }).__cls);
     test.info().annotations.push({ type: 'CLS', description: `${cls.toFixed(4)} footerHiddenWhileLoading=${footerHidden}` });
-    console.log(`CLS ${r.path} = ${cls.toFixed(4)} footerHiddenWhileLoading=${footerHidden}`);
+    // scripts/release/pre-submit-lib.mjs (bước footer-cls) đọc đúng dạng dòng này.
+    console.log(`CLS ${r.path} = ${cls.toFixed(4)} footerHiddenWhileLoading=${footerHidden} project=${test.info().project.name}`);
     expect(footerHidden).toBe(true);
     expect(cls).toBeLessThan(CLS_MAX);
   });
