@@ -58,6 +58,15 @@ describe('validateAdminConfigValue', () => {
     }
   });
 
+  it('cờ auth.zalo_link_public (w80-01): ghi được khi chưa có dòng DB, chỉ nhận boolean (web đọc đúng true)', () => {
+    expect(hasAdminConfigRule('auth.zalo_link_public')).toBe(true);
+    ok('auth.zalo_link_public', true);
+    ok('auth.zalo_link_public', false);
+    bad('auth.zalo_link_public', 'true');
+    bad('auth.zalo_link_public', 1);
+    bad('auth.zalo_link_public', null);
+  });
+
   it('trần POS: số nguyên dương trong biên', () => {
     ok('loyalty.pos_max_order_total', 5_000_000);
     bad('loyalty.pos_max_order_total', 0);

@@ -16,14 +16,19 @@ import {
   EMAIL_OTP_WRONG_PER_HOUR,
   emailIdentityHash,
   emailLoginZaloId,
+  emailOtpBindingHash,
+  EMAIL_OTP_MAILBOX_WRONG_PER_HOUR,
   generateEmailOtp,
   hashEmailOtp,
   maskEmail,
+  newEmailOtpBinding,
   normalizeEmail,
   recipientCooldownMs,
 } from './email-otp.rules';
 
 const SECRET = 'access-secret-for-tests';
+const OWNER_BROWSER = newEmailOtpBinding();
+const ATTACKER_BROWSER = newEmailOtpBinding();
 
 function makeService(opts: { store?: EmailOtpStore | null; configured?: boolean; sendFails?: boolean; turnstile?: TurnstileOutcome | (() => TurnstileOutcome) } = {}) {
   let now = Date.parse('2026-11-28T03:00:00Z');
@@ -47,9 +52,15 @@ function makeService(opts: { store?: EmailOtpStore | null; configured?: boolean;
   const turnstile = outcome
     ? ({ verify: jest.fn(async () => (typeof outcome === 'function' ? outcome() : outcome)) } as unknown as TurnstileVerifier)
     : undefined;
-  const svc = new EmailOtpService(config, mailer, store, turnstile);
+  const raw = new EmailOtpService(config, mailer, store, turnstile);
+  // Mỗi "trình duyệt" là một cookie gắn mã (W80-01). Phần lớn ca chỉ có một trình duyệt của chủ hộp thư.
+  const browser = (binding: string | undefined) => ({
+    request: (email: unknown, ip: string, now?: Date, captcha?: Parameters<EmailOtpService['request']>[4]) => raw.request(email, ip, binding as string, now, captcha),
+    verify: (email: unknown, code: string) => raw.verify(email, code, binding),
+  });
+  const svc = browser(OWNER_BROWSER);
   const lastCode = () => sent[sent.length - 1]!.code;
-  return { svc, sent, mailer, clock, lastCode, store, turnstile };
+  return { svc, browser, sent, mailer, clock, lastCode, store, turnstile };
 }
 
 async function rejection(p: Promise<unknown>): Promise<{ status: number; body: Record<string, unknown> }> {
@@ -321,23 +332,6 @@ describe('EmailOtpService.verify', () => {
     warn.mockRestore();
   });
 
-  it(`xin mã mới không xoá lượt sai: ${EMAIL_OTP_WRONG_PER_HOUR} lần sai trong giờ (qua nhiều mã) thì không cấp mã mới tới hết giờ`, async () => {
-    const warn = jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
-    const { svc, clock, lastCode } = makeService();
-    const burn = async () => {
-      await svc.request('a@x.com', 'ip1');
-      const wrong = lastCode() === '000000' ? '111111' : '000000';
-      for (let i = 0; i < EMAIL_OTP_MAX_WRONG; i++) await rejection(svc.verify('a@x.com', wrong));
-      clock.advance(61_000);
-    };
-    for (let k = 0; k < EMAIL_OTP_WRONG_PER_HOUR / EMAIL_OTP_MAX_WRONG; k++) await burn();
-    const r = await rejection(svc.request('a@x.com', 'ip2'));
-    expect(r.body.code).toBe('EMAIL_OTP_RATE_LIMITED');
-    clock.advance(EMAIL_OTP_HOUR_MS);
-    await expect(svc.request('a@x.com', 'ip2')).resolves.toBeTruthy();
-    warn.mockRestore();
-  });
-
   it('mã hết hạn sau 10 phút', async () => {
     const { svc, clock, lastCode } = makeService();
     await svc.request('a@x.com', 'ip1');
@@ -369,6 +363,132 @@ describe('EmailOtpService.verify', () => {
     expect(arg.id).toBe(emailIdentityHash('a@x.com'));
     expect(JSON.stringify(arg)).not.toContain('a@x.com');
     expect(arg.day).toBe('2026-11-29');
+    // Kho chỉ giữ băm của cookie trình duyệt, không giữ giá trị cookie.
+    expect(arg.binding).toBe(emailOtpBindingHash(OWNER_BROWSER));
+    expect(JSON.stringify(arg)).not.toContain(OWNER_BROWSER);
+  });
+});
+
+describe('EmailOtpService — mã gắn với trình duyệt đã xin mã (W80-01, chống khoá hộp thư bằng cách cố nhập sai)', () => {
+  const wrongOf = (code: string) => (code === '000000' ? '111111' : '000000');
+
+  it('kẻ không có cookie của trình duyệt đã xin mã: nhập sai bao nhiêu lần cũng bị từ chối mà không tính; chủ hộp thư vẫn dùng được mã', async () => {
+    const { svc, browser, lastCode } = makeService();
+    await svc.request('victim@x.com', 'ip-owner');
+    const code = lastCode();
+    for (const b of [ATTACKER_BROWSER, undefined, '', 'cookie-gia']) {
+      for (let i = 0; i < 2 * EMAIL_OTP_WRONG_PER_HOUR; i++) {
+        const r = await rejection(browser(b).verify('victim@x.com', wrongOf(code)));
+        expect(r.status).toBe(400);
+        expect(r.body.code).toBe('EMAIL_OTP_OTHER_BROWSER');
+      }
+    }
+    // Mã đúng gõ từ trình duyệt khác cũng không được thử: không có đường dò mã nào không bị đếm.
+    expect((await rejection(browser(ATTACKER_BROWSER).verify('victim@x.com', code))).body.code).toBe('EMAIL_OTP_OTHER_BROWSER');
+    // Không lần nào ở trên trừ lượt của mã: chủ hộp thư sai một lần vẫn còn đủ 4 lần.
+    expect((await rejection(svc.verify('victim@x.com', wrongOf(code)))).body).toMatchObject({ code: 'EMAIL_OTP_WRONG', attemptsLeft: EMAIL_OTP_MAX_WRONG - 1 });
+    await expect(svc.verify('victim@x.com', code)).resolves.toBe('victim@x.com');
+  });
+
+  it(`kẻ tự xin mã rồi nhập sai ${EMAIL_OTP_WRONG_PER_HOUR} lần (qua 2 mã): chỉ trình duyệt của kẻ đó bị chặn xin mã mới; chủ hộp thư vẫn xin được mã và đăng nhập`, async () => {
+    const warn = jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+    const { svc, browser, clock, lastCode } = makeService();
+    const attacker = browser(ATTACKER_BROWSER);
+    for (let k = 0; k < EMAIL_OTP_WRONG_PER_HOUR / EMAIL_OTP_MAX_WRONG; k++) {
+      await attacker.request('victim@x.com', 'ip-attacker');
+      const wrong = wrongOf(lastCode());
+      for (let i = 0; i < EMAIL_OTP_MAX_WRONG; i++) await rejection(attacker.verify('victim@x.com', wrong));
+      clock.advance(61_000);
+    }
+    clock.advance(EMAIL_OTP_COOLDOWN_LONG_MS);
+    expect((await rejection(attacker.request('victim@x.com', 'ip-attacker'))).body.code).toBe('EMAIL_OTP_RATE_LIMITED');
+    await expect(svc.request('victim@x.com', 'ip-owner')).resolves.toBeTruthy();
+    await expect(svc.verify('victim@x.com', lastCode())).resolves.toBe('victim@x.com');
+    warn.mockRestore();
+  });
+
+  it(`chủ hộp thư nhập sai ${EMAIL_OTP_WRONG_PER_HOUR} lần trên chính trình duyệt của mình (qua nhiều mã) thì vẫn bị chặn xin mã mới tới hết giờ`, async () => {
+    const warn = jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+    const { svc, clock, lastCode } = makeService();
+    for (let k = 0; k < EMAIL_OTP_WRONG_PER_HOUR / EMAIL_OTP_MAX_WRONG; k++) {
+      await svc.request('a@x.com', 'ip1');
+      const wrong = wrongOf(lastCode());
+      for (let i = 0; i < EMAIL_OTP_MAX_WRONG; i++) await rejection(svc.verify('a@x.com', wrong));
+      clock.advance(61_000);
+    }
+    clock.advance(EMAIL_OTP_COOLDOWN_LONG_MS);
+    const r = await rejection(svc.request('a@x.com', 'ip2'));
+    expect(r.body.code).toBe('EMAIL_OTP_RATE_LIMITED');
+    clock.advance(EMAIL_OTP_HOUR_MS);
+    await expect(svc.request('a@x.com', 'ip2')).resolves.toBeTruthy();
+    warn.mockRestore();
+  });
+
+  it('trang cũ không gửi cookie (hay mã cấp trước bản cập nhật): một câu rõ ràng mời bấm "Gửi lại mã"; mã mới xin lại thì dùng được', async () => {
+    const { svc, browser, clock, lastCode } = makeService();
+    await svc.request('a@x.com', 'ip1');
+    const r = await rejection(browser(undefined).verify('a@x.com', lastCode()));
+    expect(r.body.code).toBe('EMAIL_OTP_OTHER_BROWSER');
+    expect(String(r.body.message)).toContain('Gửi lại mã');
+    expect(r.body.attemptsLeft).toBeUndefined();
+    clock.advance(61_000);
+    await svc.request('a@x.com', 'ip1');
+    await expect(svc.verify('a@x.com', lastCode())).resolves.toBe('a@x.com');
+  });
+
+  it(`chống dò mã khi kẻ đổi cookie liên tục: sau ${EMAIL_OTP_MAILBOX_WRONG_PER_HOUR} lần sai trong giờ ở một hộp thư, mỗi mã mới chỉ còn 1 lần thử; chủ hộp thư gõ đúng mã vẫn vào`, async () => {
+    const warn = jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+    const { svc, browser, clock, lastCode } = makeService();
+    let guesses = 0;
+    const freshAttacker = () => browser(newEmailOtpBinding());
+    for (let k = 0; k < 2; k++) {
+      const a = freshAttacker();
+      await a.request('victim@x.com', 'ip-attacker');
+      const wrong = wrongOf(lastCode());
+      for (let i = 0; i < EMAIL_OTP_MAX_WRONG; i++) {
+        await rejection(a.verify('victim@x.com', wrong));
+        guesses++;
+      }
+      clock.advance(EMAIL_OTP_COOLDOWN_LONG_MS);
+    }
+    expect(guesses).toBe(EMAIL_OTP_MAILBOX_WRONG_PER_HOUR);
+    const a3 = freshAttacker();
+    await a3.request('victim@x.com', 'ip-attacker');
+    const burnt = await rejection(a3.verify('victim@x.com', wrongOf(lastCode())));
+    expect(burnt.body.code).toBe('EMAIL_OTP_LOCKED');
+    clock.advance(EMAIL_OTP_COOLDOWN_LONG_MS);
+    await svc.request('victim@x.com', 'ip-owner');
+    const own = lastCode();
+    expect((await rejection(svc.verify('victim@x.com', wrongOf(own)))).body.code).toBe('EMAIL_OTP_LOCKED');
+    clock.advance(EMAIL_OTP_COOLDOWN_LONG_MS);
+    await svc.request('victim@x.com', 'ip-owner');
+    await expect(svc.verify('victim@x.com', lastCode())).resolves.toBe('victim@x.com');
+    warn.mockRestore();
+  });
+
+  it('số lần còn lại tính cả trần chung của hộp thư: hộp thư đã có 8 lần sai trong giờ thì mã mới của chủ báo còn 2 lần, rồi 1, rồi huỷ', async () => {
+    const warn = jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+    const { svc, browser, clock, lastCode } = makeService();
+    for (const tries of [EMAIL_OTP_MAX_WRONG, 3]) {
+      const a = browser(newEmailOtpBinding());
+      await a.request('victim@x.com', 'ip-attacker');
+      for (let i = 0; i < tries; i++) await rejection(a.verify('victim@x.com', wrongOf(lastCode())));
+      clock.advance(61_000);
+    }
+    await svc.request('victim@x.com', 'ip-owner');
+    const own = wrongOf(lastCode());
+    const first = await rejection(svc.verify('victim@x.com', own));
+    const second = await rejection(svc.verify('victim@x.com', own));
+    const third = await rejection(svc.verify('victim@x.com', own));
+    expect([first.body.attemptsLeft, second.body.attemptsLeft, third.body.code]).toEqual([2, 1, 'EMAIL_OTP_LOCKED']);
+    warn.mockRestore();
+  });
+
+  it('cookie trình duyệt sai định dạng lúc xin mã → không cất mã, không gửi thư (máy chủ luôn tự cấp cookie hợp lệ)', async () => {
+    const { browser, sent } = makeService();
+    const r = await rejection(browser('x').request('a@x.com', 'ip1'));
+    expect(r.status).toBe(400);
+    expect(sent).toHaveLength(0);
   });
 });
 

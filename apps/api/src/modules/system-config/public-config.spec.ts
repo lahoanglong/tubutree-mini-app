@@ -317,3 +317,12 @@ describe('buildPublicConfig — giao diện theo mùa (tubu-w57-01, theme.season
     expect(restOn).toEqual(restOff);
   });
 });
+
+describe('buildPublicConfig — zaloLinkPublic (tubu-w80-01, auth.zalo_link_public)', () => {
+  it('chưa có dòng: false (Zalo chưa duyệt đăng nhập web, Nhiệm vụ tuần không trỏ tới "Xác minh bằng Zalo"); chỉ boolean true thật mới bật', async () => {
+    expect((await build({})).zaloLinkPublic).toBe(false);
+    expect((await build({ 'auth.zalo_link_public': true })).zaloLinkPublic).toBe(true);
+    expect((await build({ 'auth.zalo_link_public': 'true' })).zaloLinkPublic).toBe(false);
+    expect((await build({ 'auth.zalo_link_public': 1 })).zaloLinkPublic).toBe(false);
+  });
+});

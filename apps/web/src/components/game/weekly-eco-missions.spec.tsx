@@ -12,12 +12,15 @@ const mocks = vi.hoisted(() => ({
   claimCalls: 0,
   me: null as unknown,
   meFails: false,
+  zaloLinkPublic: undefined as boolean | undefined,
 }));
 const PHONE_ME = { id: 'u1', phone: '0912345678', zaloId: null, email: null };
 vi.mock('@/lib/auth-context', () => ({ useAuth: () => ({ user: { id: 'u1' } }) }));
 vi.mock('@/lib/auth-phase', () => ({ useAuthPhase: () => 'authenticated' }));
 vi.mock('@/lib/core-http', () => ({ coreHttp: {} }));
-vi.mock('@/lib/use-public-config', () => ({ usePublicConfig: () => ({ isLoaded: mocks.cfgLoaded, isPending: !mocks.cfgLoaded, loyalty: { marketplaceClaimEnabled: mocks.scanOn } }) }));
+vi.mock('@/lib/use-public-config', () => ({
+  usePublicConfig: () => ({ isLoaded: mocks.cfgLoaded, isPending: !mocks.cfgLoaded, loyalty: { marketplaceClaimEnabled: mocks.scanOn }, zaloLinkPublic: mocks.zaloLinkPublic }),
+}));
 vi.mock('@tubutree/app-core/queries/game', () => ({
   gameArcadeStatusQuery: () => ({ queryKey: ['game', 'arcade'], queryFn: async () => ({ ...(mocks.arcade as object) }) }),
 }));
@@ -68,6 +71,7 @@ beforeEach(() => {
   mocks.claimCalls = 0;
   mocks.me = PHONE_ME;
   mocks.meFails = false;
+  mocks.zaloLinkPublic = undefined;
   mocks.claims = { data: [], meta: { page: 1, limit: 10, total: 0 }, searching: [] };
   mocks.arcade = { games: { dew_catcher: { bestScore: 0, plays: 0, used: 0, cap: 3 }, refill_rush: { bestScore: 0, plays: 0, used: 0, cap: 3 } } };
 });
@@ -212,7 +216,8 @@ describe('WeeklyEcoMissions (web)', () => {
     expect(pill(sunday.r, 'care')!.getAttribute('data-done')).toBe('true');
   });
 
-  it('tài khoản chỉ có Email: ô Chơi game xanh không tính ván trên máy, mời "Xác minh SĐT để nhận quà" bằng link tới ô xác minh ở hồ sơ; ô khác vẫn là nút', async () => {
+  it('cờ auth.zalo_link_public bật: tài khoản chỉ có Email, ô Chơi game xanh không tính ván trên máy, mời "Xác minh SĐT để nhận quà" bằng link tới ô xác minh ở hồ sơ; ô khác vẫn là nút', async () => {
+    mocks.zaloLinkPublic = true;
     mocks.me = { id: 'u1', phone: null, zaloId: 'email_3f9a0c1d2e', email: 'khach@example.com' };
     recordWeeklyRun(window.localStorage, new Date('2026-11-24T05:00:00Z'));
     recordWeeklyRun(window.localStorage, new Date('2026-11-24T06:00:00Z'));
@@ -240,13 +245,79 @@ describe('WeeklyEcoMissions (web)', () => {
     ['có SĐT', PHONE_ME, '2/3'],
     ['Zalo tạm guest_', { id: 'u1', phone: null, zaloId: 'guest_abc', email: null }, 'Xác minh SĐT để nhận quà'],
     ['API cũ chưa trả zaloId', { id: 'u1', phone: null, email: null }, '2/3'],
-  ])('tài khoản %s: ô Chơi game xanh hiện %s', async (_label, me, expected) => {
+  ])('cờ bật, tài khoản %s: ô Chơi game xanh hiện %s', async (_label, me, expected) => {
+    mocks.zaloLinkPublic = true;
     mocks.me = me;
     recordWeeklyRun(window.localStorage, new Date('2026-11-24T05:00:00Z'));
     recordWeeklyRun(window.localStorage, new Date('2026-11-24T06:00:00Z'));
     const { r } = renderStrip();
     await flush();
     expect(pill(r, 'play')!.textContent).toContain(expected);
+  });
+
+  describe('cờ auth.zalo_link_public tắt (mặc định: Zalo chưa duyệt đăng nhập web, -14029) — tubu-w80-01', () => {
+    const EMAIL_ME = { id: 'u1', phone: null, zaloId: 'email_3f9a0c1d2e', email: 'khach@example.com' };
+    const EMAIL_TYPED_PHONE_ME = { id: 'u1', phone: '0912345678', phoneVerified: false, zaloId: 'email_3f9a0c1d2e', email: 'khach@example.com' };
+
+    it.each([
+      ['chỉ có Email', EMAIL_ME],
+      ['Email đã tự gõ SĐT (chưa xác minh)', EMAIL_TYPED_PHONE_ME],
+      ['Zalo tạm guest_', { id: 'u1', phone: null, zaloId: 'guest_abc', email: null }],
+    ])('tài khoản %s: ẩn ô Chơi game xanh, không link nào tới "Xác minh bằng Zalo"; đếm trên 2 ô còn lại', async (_label, me) => {
+      for (const flag of [undefined, false]) {
+        mocks.zaloLinkPublic = flag;
+        mocks.me = me;
+        recordWeeklyRun(window.localStorage, new Date('2026-11-24T05:00:00Z'));
+        const { r, onGo } = renderStrip();
+        await flush();
+        expect(pill(r, 'play')).toBeNull();
+        expect(r.container.querySelector('a[href*="xac-minh-zalo"]')).toBeNull();
+        expect(r.container.textContent).not.toContain('Xác minh SĐT để nhận quà');
+        expect(r.container.querySelector('[role="group"]')!.getAttribute('aria-label')).toBe('Nhiệm vụ tuần này, đã xong 0 trên 2');
+        expect(head(r).textContent).toBe('Nhiệm vụ tuần0/2');
+        expect(r.container.querySelector('ul')!.className).toContain('grid-cols-2');
+        click(pill(r, 'scan'));
+        expect(onGo).toHaveBeenCalledWith('scan');
+        r.unmount();
+        mounted = mounted.filter((m) => m !== r);
+        window.localStorage.clear();
+      }
+    });
+
+    it('tắt cả quét đơn sàn: chỉ còn ô Chăm cây, đếm 0/1, ô vẫn chung cỡ với lưới hai ô', async () => {
+      mocks.scanOn = false;
+      mocks.me = EMAIL_ME;
+      const { r } = renderStrip();
+      await flush();
+      expect(pill(r, 'play')).toBeNull();
+      expect(pill(r, 'care')).not.toBeNull();
+      expect(head(r).textContent).toBe('Nhiệm vụ tuần0/1');
+      expect(r.container.querySelector('ul')!.className).toContain('grid-cols-2');
+    });
+
+    it('xong quét đơn sàn và chăm cây: mở huy hiệu như mọi nhiệm vụ đang hiện đã xong (huy hiệu không kèm điểm)', async () => {
+      mocks.me = EMAIL_ME;
+      vi.setSystemTime(FRI);
+      mocks.claims = { data: [{ id: 'c1', kind: 'SCAN', createdAt: '2026-11-24T02:00:00Z', state: 'PENDING' }], meta: { page: 1, limit: 10, total: 1 }, searching: [] };
+      const { r } = renderStrip({ streakDays: 5, lastCheckInAt: '2026-11-27T08:00:00+07:00', activeToday: true });
+      await flush();
+      expect(r.container.querySelector('[data-testid="weekly-eco"]')!.getAttribute('data-all-done')).toBe('true');
+      expect(head(r).textContent).toBe('Huy hiệu Xanh Tuần2/2');
+    });
+
+    it('tài khoản thật (có SĐT, Zalo thật) không đổi gì: vẫn ba ô, ô Chơi game xanh đếm ván như trước', async () => {
+      for (const me of [PHONE_ME, { id: 'u1', phone: null, zaloId: '7812345678', email: null }]) {
+        mocks.me = me;
+        recordWeeklyRun(window.localStorage, new Date('2026-11-24T05:00:00Z'));
+        const { r } = renderStrip();
+        await flush();
+        expect(pill(r, 'play')!.textContent).toContain('1/3');
+        expect(head(r).textContent).toBe('Nhiệm vụ tuần0/3');
+        r.unmount();
+        mounted = mounted.filter((m) => m !== r);
+        window.localStorage.clear();
+      }
+    });
   });
 
   it('tải hồ sơ lỗi: không đoán là chỉ Email, vẫn đếm ván trên máy như trước', async () => {
