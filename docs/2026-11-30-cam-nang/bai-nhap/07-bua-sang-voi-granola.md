@@ -15,20 +15,19 @@ faq:
   - q: "Nhà có người dị ứng hạt thì sao?"
     a: "Bạn đọc kỹ nhãn thành phần trước khi mua. Granola và sữa hạt thường chứa các loại hạt. Người từng phản ứng với hạt nên hỏi bác sĩ trước khi dùng."
   - q: "Trẻ nhỏ ăn granola được không?"
-    a: "Hạt nguyên có thể gây hóc với trẻ còn nhỏ. Hội Nhi khoa Hoa Kỳ khuyến cáo không cho trẻ nhỏ ăn hạt nguyên. Bạn nên hỏi bác sĩ nhi trước khi cho bé thử."
+    a: "Hạt nguyên có thể gây hóc với trẻ còn nhỏ. Hội Nhi khoa Hoa Kỳ (AAP) khuyên chưa cho trẻ ăn hạt nguyên cho đến khoảng 4 tuổi trở lên, tuỳ sự phát triển của từng bé. Bạn nên hỏi bác sĩ nhi trước khi cho bé thử."
   - q: "Granola mở ra rồi giữ thế nào cho giòn?"
     a: "Bạn đậy kín nắp lon sau mỗi lần dùng, để nơi khô ráo, tránh nắng. Dùng muỗng khô để múc."
 sources:
-  - label: "Tổ chức Y tế Thế giới (WHO): khuyến nghị ăn rau, trái cây mỗi ngày"
-    url: "https://www.who.int/"
-  - label: "Viện Dinh dưỡng Quốc gia Việt Nam: bữa ăn cân đối"
-    url: "https://viendinhduong.vn/"
-  - label: "Hội Nhi khoa Hoa Kỳ (AAP): phòng tránh hóc ở trẻ nhỏ"
-    url: "https://www.aap.org/"
+  - label: "Tổ chức Y tế Thế giới (WHO): Healthy diet (Chế độ ăn lành mạnh), bản tin cập nhật 26/01/2026"
+    url: "https://www.who.int/news-room/fact-sheets/detail/healthy-diet"
+  - label: "Bộ Y tế: 10 lời khuyên dinh dưỡng hợp lý đến năm 2030 (Quyết định 3594/QĐ-BYT ngày 29/11/2024), bài trên báo Đại biểu Nhân dân"
+    url: "https://daibieunhandan.vn/bo-y-te-dua-ra-10-loi-khuyen-dinh-duong-hop-ly-den-nam-2030-10353975.html"
+  - label: "Hội Nhi khoa Hoa Kỳ (AAP), trang HealthyChildren.org: Choking Prevention for Babies & Children"
+    url: "https://www.healthychildren.org/English/health-issues/injuries-emergencies/Pages/Choking-Prevention.aspx"
 warnWords:
-  - "dị ứng"
   - "bác sĩ"
-  - "viện"
+  - "dị ứng"
 coverIdea: "Ảnh bát sứ trắng đựng granola trái cây sấy, sữa chua và lát chuối, đặt cạnh lon granola BH.Nong 450g và lon sữa hạt gạo lứt nảy mầm 400g trên bàn bếp buổi sáng."
 ---
 
@@ -38,9 +37,9 @@ Bạn có thể giữ một lon granola trong tủ bếp để làm bữa sáng 
 
 ## Một bữa sáng đủ nhóm là gì?
 
-Viện Dinh dưỡng Quốc gia Việt Nam có nhiều tài liệu về bữa ăn cân đối. Ý chung là mỗi bữa nên có đủ các nhóm: tinh bột, đạm, rau hoặc trái cây, và chất béo vừa đủ. Bữa sáng không cần cầu kỳ, chỉ cần bạn đỡ phải ăn vặt lung tung đến trưa.
+Trong 10 lời khuyên dinh dưỡng hợp lý đến năm 2030, Bộ Y tế khuyên ăn đa dạng, đủ và cân đối, ăn đủ ba bữa, không bỏ bữa. Một bữa sáng gọn có thể gồm tinh bột, đạm, rau hoặc trái cây, và chất béo vừa đủ. Bữa sáng không cần cầu kỳ, chỉ cần bạn đỡ phải ăn vặt lung tung đến trưa.
 
-WHO cũng khuyến nghị người lớn ăn ít nhất khoảng 400 g rau và trái cây mỗi ngày. Một phần trái cây vào buổi sáng giúp bạn bắt đầu ngày mới với phần đầu tiên.
+WHO cũng khuyến nghị người từ 10 tuổi trở lên ăn ít nhất 400 g rau và trái cây mỗi ngày. Một phần trái cây vào buổi sáng giúp bạn bắt đầu ngày mới với phần đầu tiên.
 
 ## Granola và sữa hạt là gì?
 
@@ -88,11 +87,11 @@ Granola có nhiều hạt, trái cây sấy và có thể có đường. Vì th�
 
 - **Múc bằng muỗng nhỏ** và ăn kèm sữa chua, trái cây tươi cho bữa đầy đặn hơn.
 - **Đọc nhãn thành phần và khẩu phần** trên bao bì.
-- **Uống nước** trong ngày, đừng chỉ uống nước ngọt.
+- **Uống đủ nước** trong ngày, hạn chế nước ngọt có đường, như Bộ Y tế khuyên.
 
 ## Lưu ý cho nhà có trẻ nhỏ và người nhạy với hạt
 
-Granola, sữa hạt thường chứa các loại hạt. Người từng phản ứng với hạt cần đọc kỹ nhãn và hỏi bác sĩ trước khi dùng. Với trẻ nhỏ, hạt nguyên có thể gây hóc. Hội Nhi khoa Hoa Kỳ khuyến cáo không cho trẻ nhỏ ăn hạt nguyên. Nếu muốn cho bé thử, bạn hỏi bác sĩ nhi trước.
+Granola, sữa hạt thường chứa các loại hạt. Người từng phản ứng với hạt cần đọc kỹ nhãn và hỏi bác sĩ trước khi dùng. Với trẻ nhỏ, hạt nguyên có thể gây hóc. Hội Nhi khoa Hoa Kỳ khuyên chưa cho trẻ ăn hạt nguyên cho đến khoảng 4 tuổi trở lên, tuỳ sự phát triển của từng bé. Nếu muốn cho bé thử, bạn hỏi bác sĩ nhi trước.
 
 ## Granola ăn lúc nào cũng được
 

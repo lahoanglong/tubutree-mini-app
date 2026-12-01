@@ -19,12 +19,10 @@ faq:
   - q: "Mùi sả chanh có hợp với nhà có trẻ nhỏ không?"
     a: "Mỗi bé nhạy mùi khác nhau. Mẹ thử trước ở một góc nhỏ, mở cửa cho thoáng và xem phản ứng của bé. Nếu bé có biểu hiện khó chịu, mẹ ngừng dùng và hỏi ý kiến bác sĩ nhi."
 sources:
-  - label: "Tổ chức Y tế Thế giới (WHO): vệ sinh trong nhà và nuôi dạy trẻ nhỏ"
-    url: "https://www.who.int/"
-  - label: "Hội Nhi khoa Hoa Kỳ (AAP): chăm sóc và an toàn cho trẻ nhỏ"
-    url: "https://www.aap.org/"
-  - label: "Quỹ Nhi đồng Liên hợp quốc (UNICEF)"
-    url: "https://www.unicef.org/"
+  - label: "Hội Nhi khoa Hoa Kỳ (AAP), trang HealthyChildren.org: Poison Prevention & Treatment Tips for Parents"
+    url: "https://www.healthychildren.org/English/safety-prevention/all-around/pages/Poison-Prevention.aspx"
+  - label: "CDC Hoa Kỳ: About Handwashing (thời điểm rửa tay)"
+    url: "https://www.cdc.gov/clean-hands/about/index.html"
 warnWords:
   - "bác sĩ"
 coverIdea: "Ảnh góc phòng khách buổi sáng: thảm chơi của bé, vài món đồ chơi gỗ, cây lau sàn dựa tường, chai nước lau sàn sả chanh Fuwa3e 1L đặt trên ghế thấp."
@@ -36,7 +34,7 @@ Cách gọn nhất là dọn theo vùng: vùng nào bé chạm nhiều thì dọ
 
 ## Vì sao nhà có trẻ nhỏ cần dọn khác đi?
 
-Trẻ ở tuổi bò, tuổi khám phá hay chạm vào mọi thứ rồi đưa tay vào miệng. Các tổ chức nhi khoa như AAP và các hướng dẫn chăm sóc trẻ nhỏ của UNICEF, WHO đều nhắc đến việc giữ nơi bé sinh hoạt gọn sạch và rửa tay cho bé thường xuyên.
+Trẻ ở tuổi bò, tuổi khám phá hay chạm vào mọi thứ rồi đưa tay vào miệng. Vì thế chỗ bé chơi cần gọn sạch, tay bé cần được rửa thường xuyên, và đồ tẩy rửa phải cất thật kỹ.
 
 Nghĩa là không cần dọn kiểu tổng vệ sinh mỗi ngày. Mẹ chỉ cần để mắt đến vài chỗ trọng điểm.
 
@@ -67,7 +65,7 @@ Mặt bàn ăn dặm, bàn thấp bé tựa vào, ghế ăn của bé: đây là
 
 {{product:nuoc-lau-da-nang-fuwa3e-500ml-cbb309}}
 
-Nước lau đa năng Fuwa3e dùng được cho mặt bếp, bàn ăn, tủ lạnh và đồ chơi của bé. Mẹ xịt lên khăn, chờ vài giây rồi lau bằng khăn ẩm. Với đồ chơi bé ngậm, mẹ lau thêm một lượt bằng khăn ẩm sạch cho yên tâm.
+Nước lau đa năng Fuwa3e dùng được cho mặt bếp, bàn ăn, tủ lạnh và đồ chơi của bé. Mẹ xịt lên bề mặt, chờ vài giây rồi lau bằng khăn ẩm. Với đồ chơi bé ngậm, mẹ lau thêm một lượt bằng khăn ẩm sạch cho yên tâm.
 
 ### 4. Nhà tắm và bồn cầu
 
@@ -99,7 +97,8 @@ Khi bé lớn hơn một chút, mẹ có thể rủ bé bỏ đồ chơi vào r�
 
 ## Vài lưu ý khi dùng đồ tẩy rửa trong nhà có bé
 
-- Mẹ để chai nước lau cao, ngoài tầm tay bé.
+- Hội Nhi khoa Hoa Kỳ (AAP) khuyên giữ đồ tẩy rửa trong chai gốc, cất trong tủ có khoá, ngoài tầm mắt và tầm tay bé.
+- Không rót đồ tẩy rửa vào chai nước uống hay hộp đựng thức ăn.
 - Pha đúng tỉ lệ in trên chai. Pha đặc hơn không làm nhà sạch hơn mà chỉ khó xả.
 - Mẹ mở cửa cho nhà thoáng khi lau.
 - Không trộn hai loại sản phẩm với nhau.

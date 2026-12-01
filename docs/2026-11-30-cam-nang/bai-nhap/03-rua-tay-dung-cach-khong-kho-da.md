@@ -13,19 +13,24 @@ faq:
   - q: "Rửa tay bao lâu mới đủ?"
     a: "WHO hướng dẫn cả quy trình rửa tay bằng xà phòng và nước kéo dài khoảng 40 đến 60 giây, tính từ lúc làm ướt tay đến lúc lau khô. CDC khuyến nghị chà xà phòng ít nhất 20 giây."
   - q: "Rửa tay bằng nước ấm hay nước lạnh đều được?"
-    a: "Cả hai đều được. Điều quan trọng là xoa xà phòng đủ lâu và tráng sạch. Nước nóng quá dễ làm da tay khô nên bạn dùng nước ấm vừa hoặc nước mát."
+    a: "Cả hai đều được. CDC Hoa Kỳ hướng dẫn rửa dưới vòi nước sạch, ấm hay lạnh đều được. Điều quan trọng là xoa xà phòng đủ lâu và tráng sạch. Nước nóng quá dễ làm da tay khô nên bạn dùng nước ấm vừa hoặc nước mát."
   - q: "Da tay khô thì nên thoa kem lúc nào?"
-    a: "Sau khi rửa tay và lau khô là lúc da còn mềm, bạn thoa một lớp mỏng. Buổi tối trước khi ngủ cũng là lúc hợp để thoa kỹ hơn."
+    a: "Học viện Da liễu Hoa Kỳ (AAD) gợi ý thoa kem dưỡng tay sau mỗi lần rửa tay, khi da vừa được thấm khô. Buổi tối trước khi ngủ cũng là lúc hợp để thoa kỹ hơn."
   - q: "Da tay đỏ rát, nứt nhiều kéo dài thì làm sao?"
     a: "Bạn nên đi khám để bác sĩ da liễu xem trực tiếp. Bài viết này chỉ chia sẻ thói quen hằng ngày, không thay việc thăm khám."
 sources:
-  - label: "Tổ chức Y tế Thế giới (WHO): Hướng dẫn vệ sinh tay"
-    url: "https://www.who.int/"
-  - label: "Bộ Y tế Việt Nam: hướng dẫn rửa tay 6 bước"
-    url: "https://moh.gov.vn/"
-  - label: "CDC Hoa Kỳ: khi nào cần rửa tay"
-    url: "https://www.cdc.gov/"
+  - label: "Tổ chức Y tế Thế giới (WHO): Hand Hygiene: Why, How & When? (2009), mục rửa tay bằng xà phòng và nước"
+    url: "https://www.afro.who.int/sites/default/files/2017-06/Hand_Hygiene_Why_How_and_When_Brochure.pdf"
+  - label: "Bộ Y tế: Quyết định 3916/QĐ-BYT ngày 28/8/2017, Hướng dẫn thực hành vệ sinh tay (quy trình rửa tay thường quy 6 bước)"
+    url: "https://english.luatvietnam.vn/decision-no-3916-qd-byt-dated-august-28-2017-of-the-ministry-of-health-on-approval-for-guidelines-on-infection-control-in-health-care-facilities-117798-doc1.html"
+  - label: "CDC Hoa Kỳ: About Handwashing (thời điểm và cách rửa tay)"
+    url: "https://www.cdc.gov/clean-hands/about/index.html"
+  - label: "CDC Hoa Kỳ: Global Handwashing Day"
+    url: "https://www.cdc.gov/clean-hands/globalhandwashingday/index.html"
+  - label: "Học viện Da liễu Hoa Kỳ (AAD): Dermatologists' top tips for relieving dry skin"
+    url: "https://www.aad.org/public/everyday-care/skin-care-basics/dry/dermatologists-tips-relieve-dry-skin"
 warnWords:
+  - "viện"
   - "bác sĩ"
 coverIdea: "Ảnh bàn tay đang xoa bọt xà phòng dưới vòi nước, bên cạnh chai bọt rửa tay Fuwa3e 300ml và một khăn lau tay sạch trên bồn rửa gọn gàng."
 ---
@@ -36,20 +41,20 @@ Vì thế nhiều người thấy tay khô, căng, nhất là khi trời lạnh.
 
 ## Lúc nào nên rửa tay?
 
-Các hướng dẫn của WHO và CDC có chung nhiều thời điểm quen thuộc:
+CDC Hoa Kỳ liệt kê nhiều thời điểm quen thuộc:
 
-- Trước khi nấu ăn và trước khi ăn.
+- Trước, trong và sau khi nấu ăn, trước khi ăn.
 - Sau khi đi vệ sinh.
 - Sau khi ho, hắt hơi, xì mũi.
-- Sau khi chạm vào rác, thú cưng.
-- Sau khi thay tã hoặc chăm bé.
+- Sau khi chạm vào rác, thú cưng, thức ăn của thú cưng.
+- Sau khi thay tã hoặc giúp bé đi vệ sinh.
 - Khi tay nhìn thấy bẩn.
 
 Bạn không cần rửa đến mức hơi tay đỏ lên. Chỉ cần rửa đúng lúc, đúng cách là đủ.
 
 ## Rửa tay 6 bước
 
-Bộ Y tế Việt Nam phổ biến cách rửa tay sáu bước. Bạn có thể nhớ theo thứ tự dưới đây.
+Bộ Y tế Việt Nam có quy trình rửa tay thường quy sáu bước. Bạn có thể nhớ theo thứ tự dưới đây.
 
 1. **Làm ướt tay, lấy xà phòng**, chà hai lòng bàn tay vào nhau cho ra bọt.
 2. **Chà lòng bàn tay này lên mu bàn tay kia**, rồi đổi bên.
@@ -64,13 +69,13 @@ Theo WHO, cả quy trình, tính từ lúc làm ướt tay đến lúc lau khô,
 
 ## Giữ da tay mềm khi rửa nhiều lần
 
-Da tay khô thường đến từ ba thứ: nước quá nóng, xà phòng chưa tráng kỹ, và lau tay không đủ khô. Bạn có thể thử các cách sau.
+Rửa tay nhiều lần, ngâm tay trong nước lâu hay dùng nước quá nóng đều dễ làm da tay khô hơn. Học viện Da liễu Hoa Kỳ (AAD) có vài gợi ý, bạn có thể thử.
 
 - **Dùng nước ấm vừa hoặc nước mát.** Nước nóng làm da mất ẩm nhanh hơn.
 - **Tráng thật sạch.** Xà phòng còn sót lại trên da dễ làm da căng.
 - **Lau khô nhẹ nhàng.** Dùng khăn sạch, thấm nhẹ chứ không chà mạnh.
 - **Thoa kem dưỡng ngay sau khi rửa.** Một lớp mỏng là đủ. Buổi tối thoa kỹ hơn.
-- **Mang găng khi làm việc nhà lâu.** Tay ít ngâm nước và hoá chất tẩy rửa thì ít khô hơn. Găng cao su nên lót thêm một lớp găng vải mỏng nếu bạn đổ mồ hôi tay nhiều.
+- **Mang găng khi rửa chén, làm việc nhà lâu.** Tay ít ngâm nước và hoá chất tẩy rửa thì ít khô hơn. Găng cao su nên lót thêm một lớp găng vải mỏng nếu bạn đổ mồ hôi tay nhiều.
 
 Bạn cũng có thể để sẵn chai nước rửa tay ở nơi hay dùng: bếp, nhà tắm, bàn làm việc, để nhớ rửa tay đúng lúc.
 
@@ -110,7 +115,7 @@ Bạn thử vài tối để xem cách nào hợp với tay mình.
 
 Trẻ nhỏ học nhanh nhất bằng cách bắt chước. Bạn rửa tay cùng con, cho con tự bấm bọt, cùng đếm đến hai mươi. Dần dần con thành thói quen.
 
-Ngày 15 tháng 10 hằng năm là Ngày Rửa tay toàn cầu. Đây là dịp nhiều trường học và gia đình cùng nhắc nhau rửa tay bằng xà phòng.
+Ngày 15 tháng 10 hằng năm là Ngày Thế giới rửa tay với xà phòng. Đây là dịp nhiều trường học và gia đình cùng nhắc nhau rửa tay bằng xà phòng.
 
 ## Khi nào nên hỏi ý kiến bác sĩ?
 
