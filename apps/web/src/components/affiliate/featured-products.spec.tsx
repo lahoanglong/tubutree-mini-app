@@ -123,7 +123,7 @@ describe('AffiliateFeaturedProducts (web)', () => {
   });
 
   it('ghi chú nói số tiền là ước tính theo giá hiển thị; không hiện ở trạng thái chờ, rỗng, lỗi', () => {
-    const note = 'Ước tính theo giá đang hiển thị, hoa hồng thật tính trên số tiền khách đã trả.';
+    const note = 'Ước tính theo giá hiện tại; hoa hồng thật tính trên tiền khách trả.';
     expect(mount(<AffiliateFeaturedProducts products={PRODUCTS} />).container.textContent).toContain(note);
     for (const ui of [<AffiliateFeaturedProducts key="a" products={null} />, <AffiliateFeaturedProducts key="b" products={[]} />, <AffiliateFeaturedProducts key="c" products={null} error />]) {
       expect(mount(ui).container.textContent).not.toContain(note);

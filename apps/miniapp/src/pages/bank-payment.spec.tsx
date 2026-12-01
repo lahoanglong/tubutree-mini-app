@@ -117,7 +117,7 @@ describe('Thanh toán chuyển khoản: không dùng emoji làm icon (C-113)', (
     fireEvent.click(await screen.findByRole('button', { name: /Tôi đã chuyển khoản/ }));
     await waitFor(() => expect(mocks.openSnackbar).toHaveBeenCalledTimes(1));
     expect(mocks.openSnackbar).toHaveBeenCalledWith({
-      text: 'Giao dịch không thành công hoặc đã hoàn lại. Liên hệ Tubu để được hỗ trợ.',
+      text: 'Giao dịch không thành công hoặc đã hoàn lại. Bạn liên hệ Tubu nhé.',
       type: 'error',
       position: 'top',
     });
@@ -167,7 +167,7 @@ describe('Thanh toán chuyển khoản: header chừa chỗ cho nút Quay lại 
 
   it('tiêu đề và dòng hướng dẫn nằm chung khối đã chừa 48px bên trái, không chạy dưới nút Quay lại', async () => {
     renderPage();
-    const hint = await screen.findByText('Lưu mã QR rồi mở app ngân hàng, chọn quét từ ảnh. Hoặc chép số tài khoản bên dưới.');
+    const hint = await screen.findByText('Lưu mã QR, mở app ngân hàng quét từ ảnh, hoặc chép số tài khoản.');
     const block = hint.parentElement as HTMLElement;
     expect(block.contains(screen.getByRole('heading', { level: 1 }))).toBe(true);
     expect(block.style.paddingLeft).toBe('48px');
@@ -820,7 +820,7 @@ describe('Thanh toán chuyển khoản: đổi sang trả tiền khi nhận (COD
     const cta = await screen.findByRole('button', { name: CTA });
     expect(Number.parseInt(cta.style.minHeight, 10)).toBeGreaterThanOrEqual(44);
     fireEvent.click(cta);
-    expect(await screen.findByText(/Bạn trả 120\.000/)).toBeInTheDocument();
+    expect(await screen.findByText(/Trả 120\.000/)).toBeInTheDocument();
     expect(cod.post).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button', { name: 'Đổi sang COD' }));
     await waitFor(() => expect(mocks.navigate).toHaveBeenCalledWith('/order/TT001', { replace: true }));

@@ -461,7 +461,7 @@ function StaffPermissionsForm({ userId, current }: { userId: string; current: St
   };
   return (
     <Section title="Nhóm việc nhân viên">
-      <p className="text-xs text-stone-500">Không chọn nhóm nào: nhân viên chỉ dùng quầy thu ngân, tab Đổi rác (hàng đợi kho, quà chờ nhận) và chấm công.</p>
+      <p className="text-xs text-stone-500">Không chọn nhóm: chỉ dùng quầy thu ngân, Đổi rác, chấm công.</p>
       <div className="mt-2 space-y-1">
         {(Object.keys(STAFF_PERMISSION_LABELS) as StaffPermission[]).map((p) => (
           <label key={p} className="flex min-h-[44px] items-center gap-2 sm:min-h-[32px]">

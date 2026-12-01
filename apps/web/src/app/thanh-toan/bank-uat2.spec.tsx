@@ -200,6 +200,6 @@ describe('nút Kiểm tra gặp 401/403 (9dcc431b, 9968242c, 4ee6b81d)', () => {
   it('từ chối hẳn (404) ở lần bấm tay: hiện lý do máy chủ thay vì mất mạng', async () => {
     const c = await check(err(404, 'Không tìm thấy đơn.'));
     expect(c.textContent).toContain('Không tìm thấy đơn.');
-    expect(c.textContent).not.toMatch(/Không kết nối được tới Tubu Tree/);
+    expect(c.textContent).not.toMatch(/Chưa kết nối được Tubu Tree/);
   });
 });

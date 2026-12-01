@@ -1245,7 +1245,7 @@ describe('AddToCart — tiền nút mua theo luật máy chủ khi vượt giớ
     itemId: 'f2', variationId: 'v2', productSlug: 'dau-goi', flashPrice: 240000, retailPrice: 300000,
     salePrice: null, soldCount: 1, quota: 10, perUserLimit: 3, endAt: '2099-10-14T16:00:00.000Z',
   };
-  const OVER_4 = 'Giá Giờ vàng tối đa 3 sản phẩm mỗi khách. Mua 4 thì cả dòng tính giá thường.';
+  const OVER_4 = 'Giờ vàng tối đa 3 sản phẩm mỗi khách. Mua 4 thì cả dòng tính giá thường.';
   const plus = (c: HTMLElement) => c.querySelector('[data-section="pdp-quantity"] button[aria-label="Tăng số lượng"]');
   const stickyBuy = (c: HTMLElement) => c.querySelector('button[aria-label^="Mua ngay"]') as HTMLButtonElement;
 

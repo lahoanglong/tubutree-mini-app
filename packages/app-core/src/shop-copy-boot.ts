@@ -20,7 +20,7 @@ export const BOOT_COPY = {
   'flash.almostGone': 'Sắp hết',
   'flash.soldOut': 'Đã bán hết',
   // Dòng ghi chú ở bảng chọn phân loại và dưới ô Số lượng khi số mua vượt giới hạn: máy chủ tính CẢ dòng giá thường (flash-line-price.ts).
-  'flash.sheetOverLimit': 'Giá Giờ vàng tối đa {n} sản phẩm mỗi khách. Mua {qty} thì cả dòng tính giá thường.',
+  'flash.sheetOverLimit': 'Giờ vàng tối đa {n} sản phẩm mỗi khách. Mua {qty} thì cả dòng tính giá thường.',
   // Cùng ghi chú khi giới hạn là số suất còn lại của đợt (ít hơn giới hạn mỗi khách), không phải giới hạn của riêng khách.
   'flash.sheetOverQuota': 'Giờ vàng còn {n} suất. Mua {qty} thì cả dòng tính giá thường.',
   // Giỏ đã có sẵn phân loại này: thêm giỏ cộng dồn và máy chủ giá cả dòng (n + qty = total), nên nói theo giỏ, không nêu nguyên nhân chặn.
@@ -29,7 +29,7 @@ export const BOOT_COPY = {
   'flash.sheetSpent': 'Bạn không còn suất Giờ vàng của sản phẩm này nên tính giá thường.',
   'flash.sheetOverLeft': 'Bạn còn {n} suất Giờ vàng. Mua {qty} thì cả dòng tính giá thường.',
   // Giỏ đã vượt suất từ trước (n > allowance): dòng giỏ đang tính giá thường rồi, phần thêm không phải nguyên nhân mất giá.
-  'flash.sheetOverInCartAlready': 'Giỏ đã có {n}, quá {allowance} suất Giờ vàng nên cả dòng đang tính giá thường.',
+  'flash.sheetOverInCartAlready': 'Giỏ có {n}, quá {allowance} suất Giờ vàng nên cả dòng tính giá thường.',
   // "Mua ngay" thanh toán cả dòng giỏ của phân loại (số có sẵn + số thêm), nên nói trước khi bấm khi giỏ đã có sẵn mà chưa mất giá.
   'flash.sheetBuyMerge': 'Mua ngay sẽ thanh toán cả {total} sản phẩm trong giỏ.',
   'flash.remind': 'Nhắc tôi',
@@ -110,7 +110,7 @@ export const BOOT_COPY = {
   'shop.sortPrice': 'Giá ⇅',
   'shop.sortPriceSpoken': 'Giá, đổi chiều sắp xếp',
   'shop.comboAdded': 'Đã thêm cả combo vào giỏ',
-  'shop.comboError': 'Chưa thêm được combo, giỏ của bạn không thay đổi. Bạn thử lại nhé.',
+  'shop.comboError': 'Chưa thêm được combo, giỏ vẫn như cũ. Bạn thử lại nhé.',
   // Lời mời kèm thẻ chia sẻ Zalo (W146B). Số tiền lấy từ cấu hình công khai (`newCustomer.welcomeVoucher`), thiếu thì nói chung, không hứa con số.
   'share.offer': 'Tubu Tree tặng khách mới mã {amount} cho đơn đầu từ {min}',
   'share.offerNoMin': 'Tubu Tree tặng khách mới mã {amount} cho đơn đầu',

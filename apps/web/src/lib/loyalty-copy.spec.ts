@@ -82,7 +82,7 @@ describe('checkInView', () => {
 describe('memberCardHint', () => {
   it('chỉ hứa tích điểm tại quầy khi backend bật', () => {
     expect(memberCardHint({ posCreditEnabled: true })).toContain('Đưa mã QR này cho thu ngân');
-    expect(memberCardHint({ posCreditEnabled: false })).toContain('chỉ tích khi mua hàng online');
+    expect(memberCardHint({ posCreditEnabled: false })).toContain('chỉ tích khi mua online');
   });
 });
 

@@ -21,6 +21,7 @@ import { SEARCH_FUZZY_FLAG } from '../catalog/search-fuzzy';
 import { REFILL_REMINDER_ENABLED_KEY, REFILL_REMINDER_ZNS_KEY } from '../notifications/refill-reminder.rules';
 import { REPURCHASE_DUE_CARD_ENABLED_KEY } from '../orders/repurchase-due.rules';
 import { MOBILE_MINIAPP_REDIRECT_KEY } from '../system-config/mobile-miniapp-redirect';
+import { ZALO_LINK_PUBLIC_KEY, ZALO_LINK_TESTER_ID, ZALO_LINK_TESTER_IDS_KEY, ZALO_LINK_TESTER_IDS_MAX } from '../system-config/zalo-link-public';
 import { SEASONAL_THEME_KEY, SEASONAL_THEMES } from '../system-config/seasonal-theme';
 import {
   REFERRAL_FIRST_ORDER_MIN_KEY,
@@ -69,6 +70,13 @@ function assertPopularTerms(key: string, v: unknown) {
       throw fail(key, 'mỗi cụm 2–40 ký tự, không có @ hay dãy từ 6 chữ số.');
     }
   }
+}
+
+/** Mã sai dạng thì máy chủ không mở nút Zalo cho ai mà admin vẫn thấy "đã lưu": chặn lúc lưu. */
+function assertZaloTesterIds(key: string, v: unknown) {
+  if (!Array.isArray(v) || v.length > ZALO_LINK_TESTER_IDS_MAX) throw fail(key, `phải là danh sách tối đa ${ZALO_LINK_TESTER_IDS_MAX} mã tài khoản.`);
+  if (v.some((id) => typeof id !== 'string' || !ZALO_LINK_TESTER_ID.test(id))) throw fail(key, 'mỗi mã tài khoản dài 1–64 ký tự, chỉ gồm chữ, số, _ và -.');
+  if (new Set(v).size !== v.length) throw fail(key, 'có mã tài khoản bị lặp.');
 }
 
 function assertIntInRange(key: string, v: unknown, min: number, max: number, unit: string) {
@@ -260,6 +268,10 @@ const RULES: Record<string, (key: string, v: unknown) => void> = {
   [REFERRAL_VIRAL_ENABLED_KEY]: assertBoolean,
   // Web đọc đúng boolean true (public-config.ts); chuỗi "true" sẽ lặng lẽ thành tắt nên chặn ngay lúc lưu.
   [MOBILE_MINIAPP_REDIRECT_KEY]: assertBoolean,
+  // Web đọc đúng boolean true (public-config.ts). Chưa có dòng DB (mặc định trong mã là tắt): luật ở đây cho admin bật được khi Zalo đã duyệt.
+  [ZALO_LINK_PUBLIC_KEY]: assertBoolean,
+  // Chưa có dòng DB (mặc định trong mã là []): luật ở đây cho admin thêm tài khoản thử nghiệm khi cờ trên còn tắt.
+  [ZALO_LINK_TESTER_IDS_KEY]: assertZaloTesterIds,
   [SEASONAL_THEME_KEY]: assertSeasonalTheme,
   [REFERRAL_FIRST_ORDER_POINTS_KEY]: (k, v) => assertIntInRange(k, v, 0, REFERRAL_FIRST_ORDER_POINTS_MAX, 'Điểm Xanh'),
   [REFERRAL_FIRST_ORDER_MIN_KEY]: (k, v) => assertIntInRange(k, v, 0, REFERRAL_FIRST_ORDER_MIN_MAX, 'đ'),

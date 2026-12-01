@@ -1,6 +1,6 @@
 import { vnDayKey, vnWeekStartKey } from '../../../packages/app-core/src/game-week-rhythm';
 import { WEEKLY_CARE_STORAGE_KEY, WEEKLY_ECO_STORAGE_KEY } from '../../../packages/app-core/src/game-weekly-eco';
-import { expect, test, type MockApi } from './support/mock-api';
+import { expect, publicConfig, test, type MockApi } from './support/mock-api';
 import { mockExternalPoints } from './support/external-points-mocks';
 import { mockMiniGames } from './support/game-mini-mocks';
 import { mockMatcherOn, playMatcher } from './support/matcher-mocks';
@@ -21,10 +21,20 @@ const NO_CLAIMS: Claims = { data: [], meta: { page: 1, limit: 10, total: 0 }, se
 /** Tài khoản đăng nhập web bằng Email: zaloId `email_<băm>`, chưa có SĐT. "Chơi game xanh" không tính tới khi thêm SĐT. */
 const EMAIL_USER = { ...USER, id: 'u-weco-mail', phone: null, zaloId: 'email_3f9a0c1d2e', email: 'an@example.com' };
 
-function mockGarden(api: MockApi, claims: Claims = NO_CLAIMS, user: object = USER) {
+function mockGarden(api: MockApi, claims: Claims = NO_CLAIMS, user: object = USER, opts: { zaloLinkPublic?: boolean } = {}) {
   api.post('/auth/refresh', () => ({ accessToken: 'e2e-token', user }));
   api.get('/me', () => user);
   mockExternalPoints(api, { enabled: true, claims: claims as never });
+  // Cờ auth.zalo_link_public (tubu-w80-01): mặc định tắt như PROD lúc Zalo chưa duyệt đăng nhập web.
+  if (opts.zaloLinkPublic !== undefined) {
+    api.get(
+      '/config/public',
+      publicConfig({
+        loyalty: { earnPct: 2, marketplaceEarnPct: 1, marketplaceClaimEnabled: true, vndPerPoint: 50, vndPerPointRedeem: 1, maxRedeemPct: 0.2 },
+        zaloLinkPublic: opts.zaloLinkPublic,
+      }),
+    );
+  }
   api.get('/game/profile', {
     totalSeeds: 1250, streakDays: 0, treeStage: 1, treeHealth: 'HEALTHY', streakFreezes: 1, lastDewAt: null, lastCheckInAt: null,
     ecoImpact: { progress: 600, target: 1000, treeType: 'Cây Sưa', treesPlanted: 2 }, streakFreezeCost: 80, treePointsPrice: 20000, spinCostPoints: 10,
@@ -155,8 +165,23 @@ test.describe('Nhiệm vụ tuần (web)', () => {
     await page.getByTestId('weekly-eco').screenshot({ path: testInfo.outputPath('weekly-eco-web-after-matcher-375.png') });
   });
 
-  test('tài khoản Email chưa có SĐT: ô Chơi game xanh mời "Xác minh SĐT để nhận quà" (link ô xác minh ở hồ sơ, >= 44px), ván trên máy không tính, ván Chọn Chuẩn Xanh không ghi', async ({ page, api }, testInfo) => {
+  test('tài khoản Email, cờ tắt (mặc định, Zalo chưa duyệt): ẩn ô Chơi game xanh, không link "Xác minh bằng Zalo"; hai ô còn lại >= 44px, không tràn ngang', async ({ page, api }, testInfo) => {
     mockGarden(api, NO_CLAIMS, EMAIL_USER);
+    await page.setViewportSize({ width: 375, height: 812 });
+    await page.goto('/vuon-xanh');
+    await expect(page.getByRole('group', { name: 'Nhiệm vụ tuần này, đã xong 0 trên 2' })).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByTestId('weekly-eco-play')).toHaveCount(0);
+    await expect(page.getByTestId('weekly-eco').locator('a[href*="xac-minh-zalo"]')).toHaveCount(0);
+    for (const id of ['scan', 'care']) {
+      const box = await page.getByTestId(`weekly-eco-${id}`).boundingBox();
+      expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
+    }
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    await page.getByTestId('weekly-eco').screenshot({ path: testInfo.outputPath('weekly-eco-web-email-flag-off-375.png') });
+  });
+
+  test('tài khoản Email chưa có SĐT, cờ bật: ô Chơi game xanh mời "Xác minh SĐT để nhận quà" (link ô xác minh ở hồ sơ, >= 44px), ván trên máy không tính, ván Chọn Chuẩn Xanh không ghi', async ({ page, api }, testInfo) => {
+    mockGarden(api, NO_CLAIMS, EMAIL_USER, { zaloLinkPublic: true });
     mockMiniGames(api);
     mockMatcherOn(api);
     await page.addInitScript(

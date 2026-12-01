@@ -4,6 +4,7 @@ import { UsersService, normalizeVnContactPhone } from './users.service';
 import { eligibilityOf } from '../waste-exchange/core/waste-access.service';
 import type { PrismaService } from '../../prisma/prisma.service';
 import type { NotificationsService } from '../notifications/notifications.service';
+import type { SystemConfigService } from '../system-config/system-config.service';
 
 function prismaWithUpdate(updateSpy: jest.Mock, updateManySpy: jest.Mock = jest.fn().mockResolvedValue({ count: 1 })) {
   return { user: { update: updateSpy, updateMany: updateManySpy } } as unknown as PrismaService;
@@ -662,6 +663,79 @@ describe('UsersService.getMe: phoneVerified (W45)', () => {
   it('SĐT liên hệ tự gõ trên Web (phoneVerifiedAt null) hoặc chưa có SĐT: phoneVerified false', async () => {
     expect(await meOf({ phone: '0912345678', phoneVerifiedAt: null })).toMatchObject({ phoneVerified: false });
     expect(await meOf({ phone: null, phoneVerifiedAt: null })).toMatchObject({ phone: null, phoneVerified: false });
+  });
+});
+
+describe('UsersService.getMe: linkedZalo (W80-01, Zalo vừa gắn vào tài khoản Email)', () => {
+  const meOf = async (over: Record<string, unknown>) => {
+    const findUniqueOrThrow = jest.fn().mockResolvedValue({ ...fakeUser, ...over });
+    return new UsersService({ user: { findUniqueOrThrow } } as unknown as PrismaService).getMe('u1');
+  };
+  const LINK = { name: 'Lan Zalo', avatarUrl: 'https://s120-ava-talk.zadn.vn/a.jpg', linkedAt: '2026-12-01T01:00:00.000Z' };
+
+  it('tài khoản đã gắn Zalo qua web: trả tên và ảnh Zalo đã lưu lúc gắn', async () => {
+    expect((await meOf({ zaloId: '5544332211', metadata: { segments: [], zaloLink: LINK } })).linkedZalo).toEqual({ name: 'Lan Zalo', avatarUrl: 'https://s120-ava-talk.zadn.vn/a.jpg' });
+  });
+
+  it('không gắn qua web (tài khoản Zalo gốc, Email chưa gắn, khách guest_, dữ liệu hỏng): null', async () => {
+    expect((await meOf({ zaloId: '5544332211', metadata: { segments: [] } })).linkedZalo).toBeNull();
+    expect((await meOf({ zaloId: 'email_abc', metadata: { zaloLink: LINK } })).linkedZalo).toBeNull();
+    expect((await meOf({ zaloId: 'guest_abc', metadata: { zaloLink: LINK } })).linkedZalo).toBeNull();
+    expect((await meOf({ zaloId: '5544332211', metadata: { zaloLink: 'Lan' } })).linkedZalo).toBeNull();
+    expect((await meOf({ zaloId: '5544332211', metadata: null })).linkedZalo).toBeNull();
+  });
+
+  it('trường sai kiểu thành null, ảnh không phải https thành null', async () => {
+    expect((await meOf({ zaloId: '5544332211', metadata: { zaloLink: { name: 42, avatarUrl: 'javascript:alert(1)' } } })).linkedZalo).toEqual({ name: null, avatarUrl: null });
+  });
+});
+
+describe('UsersService /me: zaloLinkOpen (W81-03, nút "Xác minh bằng Zalo" chỉ cho tester khi cờ công khai tắt)', () => {
+  const TESTER = 'cmh8x2k9p0001qz7l3v5a1b2c';
+  const configOf = (stored: Record<string, unknown>) =>
+    ({ get: jest.fn(async (key: string, fallback?: unknown) => (key in stored ? stored[key] : fallback)) }) as unknown as SystemConfigService;
+  const meOf = async (userId: string, stored: Record<string, unknown> | null) => {
+    const findUniqueOrThrow = jest.fn().mockResolvedValue({ ...fakeUser, id: userId, zaloId: 'email_abc' });
+    const prisma = { user: { findUniqueOrThrow } } as unknown as PrismaService;
+    return new UsersService(prisma, undefined, undefined, stored ? configOf(stored) : undefined).getMe(userId);
+  };
+
+  it('cờ tắt, chưa có danh sách (mặc định trên PROD): không ai thấy nút', async () => {
+    expect((await meOf(TESTER, {})).zaloLinkOpen).toBe(false);
+  });
+
+  it('cờ tắt: chỉ mã tài khoản có trong auth.zalo_link_tester_ids thấy nút', async () => {
+    const stored = { 'auth.zalo_link_tester_ids': [TESTER] };
+    expect((await meOf(TESTER, stored)).zaloLinkOpen).toBe(true);
+    expect((await meOf('cmh8x2k9p0002zz7l3v5a1b2c', stored)).zaloLinkOpen).toBe(false);
+  });
+
+  it('cờ auth.zalo_link_public = true: mọi tài khoản thấy nút; chỉ boolean true thật mới bật', async () => {
+    expect((await meOf('u-any', { 'auth.zalo_link_public': true })).zaloLinkOpen).toBe(true);
+    expect((await meOf('u-any', { 'auth.zalo_link_public': 'true' })).zaloLinkOpen).toBe(false);
+  });
+
+  it('danh sách hỏng (không phải mảng, phần tử không phải chuỗi) không mở cho ai ngoài mã khớp đúng', async () => {
+    expect((await meOf(TESTER, { 'auth.zalo_link_tester_ids': TESTER })).zaloLinkOpen).toBe(false);
+    expect((await meOf(TESTER, { 'auth.zalo_link_tester_ids': { [TESTER]: true } })).zaloLinkOpen).toBe(false);
+    expect((await meOf(TESTER, { 'auth.zalo_link_tester_ids': [42, null, TESTER] })).zaloLinkOpen).toBe(true);
+    expect((await meOf('42', { 'auth.zalo_link_tester_ids': [42] })).zaloLinkOpen).toBe(false);
+  });
+
+  it('không có SystemConfigService (dựng service trong test cũ): đóng', async () => {
+    expect((await meOf(TESTER, null)).zaloLinkOpen).toBe(false);
+  });
+
+  it('PATCH /me và PATCH /me/contact-phone trả cùng trường (web ghi thẳng kết quả vào cache hồ sơ, không được làm nút chớp tắt)', async () => {
+    const config = configOf({ 'auth.zalo_link_tester_ids': [TESTER] });
+    const update = jest.fn().mockResolvedValue({ ...fakeUser, id: TESTER, zaloId: 'email_abc' });
+    const patched = await new UsersService(prismaWithUpdate(update), undefined, undefined, config).updateMe(TESTER, { fullName: 'B' });
+    expect(patched.zaloLinkOpen).toBe(true);
+
+    const current = { ...fakeUser, id: TESTER, zaloId: 'email_abc', phone: '0912345678', phoneVerifiedAt: null };
+    const prisma = { user: { findUnique: jest.fn().mockResolvedValue(current) } } as unknown as PrismaService;
+    const same = await new UsersService(prisma, undefined, undefined, config).setContactPhone(TESTER, '0912345678');
+    expect(same.zaloLinkOpen).toBe(true);
   });
 });
 

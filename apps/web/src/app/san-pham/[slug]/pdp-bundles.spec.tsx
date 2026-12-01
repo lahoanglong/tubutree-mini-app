@@ -358,7 +358,7 @@ describe('PdpBundles (web): Combo ưu đãi', () => {
     mocks.addAll.mockRejectedValueOnce(new Error('mạng'));
     click(buttonText(c, /Thêm cả combo/)!);
     await flush();
-    expect(c.querySelector('[role="status"]')!.textContent).toContain('giỏ của bạn không thay đổi');
+    expect(c.querySelector('[role="status"]')!.textContent).toContain('giỏ vẫn như cũ');
   });
 
   it('chỉ hai combo đầu được hiện', async () => {
@@ -612,7 +612,7 @@ describe('PdpBundles (web): khoá chạm đúp "Thêm cả combo" và "Thêm n m
     const c = await mount({ combos: ONE_COMBO, addons: [] });
     click(comboButtons(c)[0]!);
     await flush();
-    expect(c.querySelector('[data-testid="pdp-combos"] [role="status"]')!.textContent).toContain('giỏ của bạn không thay đổi');
+    expect(c.querySelector('[data-testid="pdp-combos"] [role="status"]')!.textContent).toContain('giỏ vẫn như cũ');
     click(comboButtons(c)[0]!);
     await flush();
     expect(c.querySelector('[data-testid="pdp-combos"] [role="status"]')!.textContent).toBe('Đã thêm cả combo vào giỏ');

@@ -562,6 +562,20 @@ describe('/dang-nhap — đăng nhập bằng mã gửi qua Email (w54-01)', () 
     expect((byText(container, 'button', 'Đăng nhập') as HTMLButtonElement).disabled).toBe(false);
   });
 
+  it('W80-01: mã không dùng được trên trang này (trang cũ, trình duyệt khác — 400 EMAIL_OTP_OTHER_BROWSER): một câu mời gửi lại mã, xoá ô, vẫn ở bước nhập mã', async () => {
+    mocks.apiFetch.mockResolvedValue(SENT);
+    const message = 'Mã này không dùng được trên trang này. Bạn bấm "Gửi lại mã" để nhận mã mới nhé.';
+    mocks.auth.loginWithEmailOtp.mockRejectedValue(new ApiError(message, 400, 'EMAIL_OTP_OTHER_BROWSER'));
+    const { container } = mount(<LoginPage />);
+    await flush();
+    await openCodeStep(container);
+    typeInto(codeInput(container), '123456');
+    await flush();
+    expect(alertText(container)).toBe(message);
+    expect(codeInput(container)!.value).toBe('');
+    expect(resendButton(container)).not.toBeNull();
+  });
+
   it('email vừa xin mã chưa tới một phút (429 EMAIL_OTP_COOLDOWN): sang bước nhập mã, đếm theo retryAfterSec của máy chủ, không báo lỗi', async () => {
     mocks.apiFetch.mockRejectedValue(new ApiError('Bạn chờ 42 giây rồi xin mã mới nhé.', 429, 'EMAIL_OTP_COOLDOWN', { retryAfterSec: 42 }));
     const { container } = mount(<LoginPage />);

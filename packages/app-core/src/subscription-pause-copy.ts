@@ -20,11 +20,11 @@ export const SUBSCRIPTION_PAUSED_GENERIC = 'Đang tạm dừng';
 
 const COPY: Record<SubscriptionPauseReason, SubscriptionPauseView> = {
   customer: { title: 'Bạn đã tạm dừng gói này', hint: 'Bấm Tiếp tục khi muốn Tubu giao lại.' },
-  inactive_product: { title: 'Sản phẩm đã ngừng bán', hint: 'Gói không giao được nữa. Bạn có thể huỷ gói và chọn sản phẩm khác.' },
+  inactive_product: { title: 'Sản phẩm đã ngừng bán', hint: 'Gói không giao được nữa. Bạn huỷ gói rồi chọn món khác nhé.' },
   invalid_address: { title: 'Địa chỉ giao hàng không còn dùng được', hint: 'Bấm Sửa để chọn lại địa chỉ, rồi bấm Tiếp tục.' },
   partner_goods: { title: 'Sản phẩm không đặt định kỳ được nữa', hint: 'Sản phẩm thuộc gian hàng đối tác nên không có giảm giá định kỳ. Bạn có thể huỷ gói.' },
-  insufficient_wallet: { title: 'Ví Tubu chưa đủ tiền cho kỳ này', hint: 'Đợi Ví Tubu đủ số dư hoặc bấm Sửa để đổi cách thanh toán, rồi bấm Tiếp tục.' },
-  cod_limit: { title: 'Đơn kỳ vượt hạn mức thanh toán khi nhận hàng', hint: 'Bấm Sửa để giảm số lượng hoặc đổi sang Ví Tubu/chuyển khoản, rồi bấm Tiếp tục.' },
+  insufficient_wallet: { title: 'Ví Tubu chưa đủ tiền cho kỳ này', hint: 'Chờ Ví Tubu đủ tiền, hoặc bấm Sửa đổi cách thanh toán, rồi bấm Tiếp tục.' },
+  cod_limit: { title: 'Đơn kỳ vượt hạn mức thanh toán khi nhận hàng', hint: 'Bấm Sửa giảm số lượng hoặc đổi sang Ví/chuyển khoản, rồi bấm Tiếp tục.' },
 };
 
 const isKnown = (reason: string): reason is SubscriptionPauseReason => Object.prototype.hasOwnProperty.call(COPY, reason);

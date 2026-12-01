@@ -1,4 +1,4 @@
-import { createHash, createHmac, randomInt } from 'node:crypto';
+import { createHash, createHmac, randomBytes, randomInt } from 'node:crypto';
 
 /** Mã 6 số, sống 10 phút, sai 5 lần thì huỷ; gửi lại sau ít nhất 60 giây (xem recipientCooldownMs). */
 export const EMAIL_OTP_LENGTH = 6;
@@ -20,8 +20,39 @@ export function recipientCooldownMs(sentInHour: number): number {
   if (sentInHour > EMAIL_OTP_COOLDOWN_MID_AFTER) return EMAIL_OTP_COOLDOWN_MID_MS;
   return EMAIL_OTP_RESEND_COOLDOWN_MS;
 }
-/** Số lần đoán sai mỗi hộp thư trong một giờ, cộng dồn qua mọi mã: đủ thì không cấp mã mới tới hết giờ (xin mã mới không xoá được lượt sai). */
+/**
+ * Số lần đoán sai mỗi hộp thư trên MỘT trình duyệt trong một giờ, cộng dồn qua mọi mã: đủ thì trình duyệt đó không xin được mã mới tới hết giờ
+ * (xin mã mới không xoá được lượt sai). Đếm theo trình duyệt (cookie gắn mã, W80-01) để kẻ biết email người khác tự xin mã rồi cố nhập sai
+ * chỉ khoá chính trình duyệt của kẻ đó, không khoá chủ hộp thư.
+ */
 export const EMAIL_OTP_WRONG_PER_HOUR = 10;
+/**
+ * Trần chung chống dò mã: tổng lần sai của một hộp thư trong giờ, mọi trình duyệt. Quá trần thì mỗi lần sai huỷ luôn mã đang chờ, nên kẻ đổi
+ * cookie liên tục chỉ được thêm 1 lần đoán cho mỗi mã mới (mã mới vẫn bị trần thư theo email và thời gian chờ gửi lại). Trần này không chặn
+ * xin mã: chủ hộp thư gõ đúng mã trong thư vẫn vào.
+ */
+export const EMAIL_OTP_MAILBOX_WRONG_PER_HOUR = 10;
+
+/**
+ * Cookie gắn mã với trình duyệt đã xin mã (W80-01): máy chủ tự cấp ở lần xin mã đầu (32 byte ngẫu nhiên, HttpOnly, chỉ gửi kèm /api/auth),
+ * kho mã chỉ giữ băm của nó. Lần nhập mã không kèm đúng cookie của lần xin mã thì bị từ chối mà không so mã, không trừ lượt.
+ */
+export const EMAIL_OTP_BINDING_COOKIE = 'tubu_eotp';
+export const EMAIL_OTP_BINDING_TTL_MS = 24 * 60 * 60_000;
+const BINDING_RE = /^[A-Za-z0-9_-]{43}$/;
+
+export function newEmailOtpBinding(): string {
+  return randomBytes(32).toString('base64url');
+}
+
+export function isEmailOtpBinding(v: unknown): v is string {
+  return typeof v === 'string' && BINDING_RE.test(v);
+}
+
+/** Băm cookie trình duyệt trước khi cất hay ghép vào khoá Redis: Redis lộ cũng không lấy được cookie để giả trình duyệt của khách. */
+export function emailOtpBindingHash(binding: string): string {
+  return createHash('sha256').update(`email-otp-binding:v1:${binding}`).digest('hex');
+}
 
 /**
  * Trần gửi thư trong Redis (bền qua khởi động lại, chung mọi replica). Theo email là trần chặt; theo IP nới rộng hơn vì nhiều máy

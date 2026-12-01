@@ -7,6 +7,7 @@ import {
   EMAIL_OTP_HOUR_MS,
   EMAIL_OTP_HOURLY_PER_EMAIL,
   EMAIL_OTP_HOURLY_PER_IP,
+  EMAIL_OTP_MAILBOX_WRONG_PER_HOUR,
   EMAIL_OTP_MAX_WRONG,
   EMAIL_OTP_COOLDOWN_LONG_AFTER,
   EMAIL_OTP_COOLDOWN_LONG_MS,
@@ -21,7 +22,8 @@ import {
 export type EmailOtpLimit = 'cooldown' | 'email_hourly' | 'ip_hourly' | 'ip_daily' | 'daily_cap';
 /** `cooldownMs`: thời gian chờ trước lần gửi kế tới hộp thư này (dài dần theo số thư trong giờ, xem recipientCooldownMs). */
 export type EmailOtpStartResult = { ok: true; cooldownMs: number } | { ok: false; reason: EmailOtpLimit; retryAfterMs: number };
-export type EmailOtpVerifyResult = { kind: 'ok' } | { kind: 'wrong'; attemptsLeft: number } | { kind: 'locked' } | { kind: 'missing' };
+/** `unbound`: lần nhập không đến từ trình duyệt đã xin mã này (hoặc mã cấp trước khi có cookie gắn mã): không so mã, không đếm gì. */
+export type EmailOtpVerifyResult = { kind: 'ok' } | { kind: 'wrong'; attemptsLeft: number } | { kind: 'locked' } | { kind: 'missing' } | { kind: 'unbound' };
 
 export interface EmailOtpStartInput {
   /** emailIdentityHash của hộp thư. */
@@ -30,6 +32,8 @@ export interface EmailOtpStartInput {
   ip: string;
   /** Ngày theo giờ máy chủ (YYYY-MM-DD) cho trần thư mỗi ngày. */
   day: string;
+  /** emailOtpBindingHash của cookie trình duyệt xin mã: mã chỉ nhập được từ trình duyệt này, lượt sai đếm theo trình duyệt này. */
+  binding: string;
   codeHash: string;
 }
 
@@ -38,28 +42,34 @@ export interface EmailOtpStartInput {
  * một lần) và lần đoán sai thứ 5 xoá mã ngay trong cùng lệnh.
  */
 export interface EmailOtpStore {
-  /** Kiểm trần (chờ gửi lại, lượt sai trong giờ, theo email, theo IP, theo ngày) rồi mới cất mã mới thay mã cũ; vượt trần thì không đổi gì. */
+  /** Kiểm trần (chờ gửi lại, lượt sai trong giờ của trình duyệt này, theo email, theo IP, theo ngày) rồi mới cất mã mới thay mã cũ; vượt trần thì không đổi gì. */
   start(input: EmailOtpStartInput): Promise<EmailOtpStartResult>;
   /** Gửi thư thất bại: xoá mã và thời gian chờ, trả lại lượt đếm để khách bấm gửi lại được ngay. */
   cancel(input: Omit<EmailOtpStartInput, 'codeHash'>): Promise<void>;
-  verify(id: string, codeHash: string): Promise<EmailOtpVerifyResult>;
+  /** `binding`: băm cookie trình duyệt gửi kèm lần nhập (chuỗi rỗng khi không có); khác trình duyệt đã xin mã thì `unbound`. */
+  verify(id: string, codeHash: string, binding: string): Promise<EmailOtpVerifyResult>;
 }
 
 export const EMAIL_OTP_STORE = Symbol('EMAIL_OTP_STORE');
 
 const PREFIX = 'tubu:auth:eotp';
-const wrongKey = (id: string) => `${PREFIX}:wh:${id}`;
+const codeKey = (id: string) => `${PREFIX}:c:${id}`;
+/** Lượt sai trong giờ của hộp thư, mọi trình duyệt (trần chung chống dò mã, không chặn xin mã). */
+const mailboxWrongKey = (id: string) => `${PREFIX}:wh:${id}`;
+/** Lượt sai trong giờ của hộp thư trên một trình duyệt (đủ thì trình duyệt đó không xin được mã mới). */
+const browserWrongKey = (id: string, binding: string) => `${PREFIX}:wb:${id}:${binding}`;
 const keys = (i: Omit<EmailOtpStartInput, 'codeHash'>) => [
-  `${PREFIX}:c:${i.id}`,
+  codeKey(i.id),
   `${PREFIX}:cd:${i.id}`,
   `${PREFIX}:he:${i.id}`,
   `${PREFIX}:hi:${i.ip}`,
   `${PREFIX}:d:${i.day}`,
   `${PREFIX}:di:${i.day}:${i.ip}`,
-  wrongKey(i.id),
+  browserWrongKey(i.id, i.binding),
 ];
 
-// KEYS: mã, chờ gửi lại, đếm giờ theo email, đếm giờ theo IP, đếm ngày, đếm ngày theo IP, lượt sai trong giờ theo email.
+// KEYS: mã, chờ gửi lại, đếm giờ theo email, đếm giờ theo IP, đếm ngày, đếm ngày theo IP, lượt sai trong giờ của hộp thư trên trình duyệt xin mã.
+// ARGV[15]: băm cookie trình duyệt, cất cùng mã để lần nhập từ trình duyệt khác bị từ chối.
 // Bộ đếm thiếu hạn (PTTL -1) được đặt lại hạn để không kẹt mãi. Chờ gửi lại dài dần theo số thư tới hộp thư này trong giờ
 // (ARGV[3] cơ bản, ARGV[11..14] ngưỡng/độ dài bậc giữa và bậc dài), cùng luật với recipientCooldownMs.
 const START_LUA = `
@@ -93,7 +103,7 @@ bump(KEYS[4], ARGV[4])
 bump(KEYS[5], ARGV[5])
 bump(KEYS[6], ARGV[5])
 redis.call('DEL', KEYS[1])
-redis.call('HSET', KEYS[1], 'h', ARGV[1], 'n', '0')
+redis.call('HSET', KEYS[1], 'h', ARGV[1], 'n', '0', 'b', ARGV[15])
 redis.call('PEXPIRE', KEYS[1], ARGV[2])
 local sent = tonumber(redis.call('GET', KEYS[3]) or '0')
 local cdms = tonumber(ARGV[3])
@@ -112,24 +122,37 @@ end
 return 1
 `;
 
-// KEYS: mã, lượt sai trong giờ theo email. ARGV: băm khách gửi, số lần sai tối đa của một mã, hạn bộ đếm giờ.
-// Đúng thì xoá (dùng một lần); sai thì cộng cả hai bộ đếm, sai lần thứ max của mã thì xoá (khoá mã này).
+// KEYS: mã, lượt sai trong giờ của hộp thư (mọi trình duyệt), lượt sai trong giờ của hộp thư trên trình duyệt này.
+// ARGV: băm mã khách gửi, số lần sai tối đa của một mã, hạn bộ đếm giờ, băm cookie trình duyệt, trần chung của hộp thư.
+// Khác trình duyệt đã xin mã (hay mã cũ chưa gắn trình duyệt) thì trả 'unbound' TRƯỚC khi so mã: không có lần đoán nào không bị đếm.
+// Đúng thì xoá (dùng một lần); sai thì cộng hai bộ đếm và lượt của mã; huỷ mã khi sai đủ số lần của mã, hoặc khi hộp thư đã quá trần chung.
+// Số lần còn lại là số nhỏ hơn giữa lượt còn của mã và lượt còn tới khi quá trần chung.
 const VERIFY_LUA = `
 local h = redis.call('HGET', KEYS[1], 'h')
 if not h then return {'missing', 0} end
+local b = redis.call('HGET', KEYS[1], 'b')
+if (not b) or b == '' or b ~= ARGV[4] then return {'unbound', 0} end
 if h == ARGV[1] then
   redis.call('DEL', KEYS[1])
   return {'ok', 0}
 end
-local w = redis.call('INCR', KEYS[2])
-if w == 1 or redis.call('PTTL', KEYS[2]) < 0 then redis.call('PEXPIRE', KEYS[2], ARGV[3]) end
+local function bump(key)
+  local n = redis.call('INCR', key)
+  if n == 1 or redis.call('PTTL', key) < 0 then redis.call('PEXPIRE', key, ARGV[3]) end
+  return n
+end
+local w = bump(KEYS[2])
+bump(KEYS[3])
 local n = redis.call('HINCRBY', KEYS[1], 'n', 1)
 local max = tonumber(ARGV[2])
-if n >= max then
+local cap = tonumber(ARGV[5])
+if n >= max or w > cap then
   redis.call('DEL', KEYS[1])
   return {'locked', 0}
 end
-return {'wrong', max - n}
+local left = max - n
+if cap - w + 1 < left then left = cap - w + 1 end
+return {'wrong', left}
 `;
 
 /** Phần ioredis cần ở đây; client của BullMQ chuyển tiếp lệnh sang ioredis nhưng không khai báo kiểu cho EVAL. */
@@ -173,6 +196,7 @@ export class RedisEmailOtpStore implements EmailOtpStore {
         EMAIL_OTP_COOLDOWN_MID_MS,
         EMAIL_OTP_COOLDOWN_LONG_AFTER,
         EMAIL_OTP_COOLDOWN_LONG_MS,
+        input.binding,
       ]),
     );
     if (kind === 'ok') return { ok: true, cooldownMs: ms };
@@ -184,9 +208,17 @@ export class RedisEmailOtpStore implements EmailOtpStore {
     await this.run('cancel', CANCEL_LUA, keys(input), []);
   }
 
-  async verify(id: string, codeHash: string): Promise<EmailOtpVerifyResult> {
-    const [kind, n] = pair(await this.run('verify', VERIFY_LUA, [`${PREFIX}:c:${id}`, wrongKey(id)], [codeHash, EMAIL_OTP_MAX_WRONG, EMAIL_OTP_HOUR_MS]));
-    if (kind === 'ok' || kind === 'locked' || kind === 'missing') return { kind };
+  async verify(id: string, codeHash: string, binding: string): Promise<EmailOtpVerifyResult> {
+    const [kind, n] = pair(
+      await this.run('verify', VERIFY_LUA, [codeKey(id), mailboxWrongKey(id), browserWrongKey(id, binding)], [
+        codeHash,
+        EMAIL_OTP_MAX_WRONG,
+        EMAIL_OTP_HOUR_MS,
+        binding,
+        EMAIL_OTP_MAILBOX_WRONG_PER_HOUR,
+      ]),
+    );
+    if (kind === 'ok' || kind === 'locked' || kind === 'missing' || kind === 'unbound') return { kind };
     if (kind === 'wrong') return { kind, attemptsLeft: n };
     throw new Error(`Redis trả kết quả lạ (email OTP verify): ${kind}`);
   }
@@ -197,7 +229,7 @@ export class RedisEmailOtpStore implements EmailOtpStore {
  * JS đơn luồng nên mỗi hàm chạy trọn không xen kẽ, giữ được tính nguyên tử như Lua.
  */
 export class MemoryEmailOtpStore implements EmailOtpStore {
-  private readonly values = new Map<string, { v: string; n: number; until: number }>();
+  private readonly values = new Map<string, { v: string; n: number; until: number; b?: string }>();
 
   constructor(private readonly now: () => number = () => Date.now()) {}
 
@@ -226,10 +258,10 @@ export class MemoryEmailOtpStore implements EmailOtpStore {
   }
 
   async start(input: EmailOtpStartInput): Promise<EmailOtpStartResult> {
-    const [c, cd, he, hi, d, di, wh] = keys(input) as [string, string, string, string, string, string, string];
+    const [c, cd, he, hi, d, di, wb] = keys(input) as [string, string, string, string, string, string, string];
     const wait = this.ttl(cd);
     if (wait > 0) return { ok: false, reason: 'cooldown', retryAfterMs: wait };
-    if (this.count(wh) >= EMAIL_OTP_WRONG_PER_HOUR) return { ok: false, reason: 'email_hourly', retryAfterMs: this.ttl(wh) };
+    if (this.count(wb) >= EMAIL_OTP_WRONG_PER_HOUR) return { ok: false, reason: 'email_hourly', retryAfterMs: this.ttl(wb) };
     if (this.count(he) >= EMAIL_OTP_HOURLY_PER_EMAIL) return { ok: false, reason: 'email_hourly', retryAfterMs: this.ttl(he) };
     if (this.count(hi) >= EMAIL_OTP_HOURLY_PER_IP) return { ok: false, reason: 'ip_hourly', retryAfterMs: this.ttl(hi) };
     if (this.count(di) >= EMAIL_OTP_DAILY_PER_IP) return { ok: false, reason: 'ip_daily', retryAfterMs: this.ttl(di) };
@@ -238,7 +270,7 @@ export class MemoryEmailOtpStore implements EmailOtpStore {
     this.bump(hi, EMAIL_OTP_HOUR_MS);
     this.bump(d, EMAIL_OTP_DAY_MS);
     this.bump(di, EMAIL_OTP_DAY_MS);
-    this.values.set(c, { v: input.codeHash, n: 0, until: this.now() + EMAIL_OTP_TTL_MS });
+    this.values.set(c, { v: input.codeHash, n: 0, until: this.now() + EMAIL_OTP_TTL_MS, b: input.binding });
     const cooldownMs = recipientCooldownMs(this.count(he));
     this.values.set(cd, { v: '1', n: 0, until: this.now() + cooldownMs });
     return { ok: true, cooldownMs };
@@ -254,20 +286,23 @@ export class MemoryEmailOtpStore implements EmailOtpStore {
     }
   }
 
-  async verify(id: string, codeHash: string): Promise<EmailOtpVerifyResult> {
-    const key = `${PREFIX}:c:${id}`;
+  async verify(id: string, codeHash: string, binding: string): Promise<EmailOtpVerifyResult> {
+    const key = codeKey(id);
     const e = this.live(key);
     if (!e) return { kind: 'missing' };
+    if (!e.b || e.b !== binding) return { kind: 'unbound' };
     if (e.v === codeHash) {
       this.values.delete(key);
       return { kind: 'ok' };
     }
-    this.bump(wrongKey(id), EMAIL_OTP_HOUR_MS);
+    this.bump(mailboxWrongKey(id), EMAIL_OTP_HOUR_MS);
+    this.bump(browserWrongKey(id, binding), EMAIL_OTP_HOUR_MS);
+    const w = this.count(mailboxWrongKey(id));
     e.n += 1;
-    if (e.n >= EMAIL_OTP_MAX_WRONG) {
+    if (e.n >= EMAIL_OTP_MAX_WRONG || w > EMAIL_OTP_MAILBOX_WRONG_PER_HOUR) {
       this.values.delete(key);
       return { kind: 'locked' };
     }
-    return { kind: 'wrong', attemptsLeft: EMAIL_OTP_MAX_WRONG - e.n };
+    return { kind: 'wrong', attemptsLeft: Math.min(EMAIL_OTP_MAX_WRONG - e.n, EMAIL_OTP_MAILBOX_WRONG_PER_HOUR - w + 1) };
   }
 }

@@ -43,7 +43,7 @@ export const profileCopy = {
 };
 
 export const walletCopy = {
-  empty: 'Tiền hoàn đơn và hoa hồng CTV sẽ vào Ví Tubu. Ví dùng để trả đơn hàng.',
+  empty: 'Tiền hoàn đơn và hoa hồng CTV về Ví Tubu, dùng để trả đơn.',
 };
 
 /** Học viện chỉ mở cho CTV, đại lý, nhân viên, quản trị (API 403 với khách thường), nên khách thường không thấy lối vào. */

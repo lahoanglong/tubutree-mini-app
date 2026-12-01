@@ -51,7 +51,7 @@ export const homeCopy = {
     label: 'Giới thiệu Tubu Tree',
     eyebrow: 'Tubu Tree',
     title: 'Sản phẩm Việt từ nhiều vùng đất, giao đến nhà bạn',
-    body: 'Tìm hiểu thương hiệu và vùng đất của nguyên liệu, rồi chọn món bạn cần.',
+    body: 'Xem thương hiệu, vùng nguyên liệu rồi chọn món bạn cần.',
     ctaShop: 'Khám phá sản phẩm',
     ctaStory: 'Xem hành trình nguyên liệu',
   },
@@ -114,7 +114,7 @@ export const homeCopy = {
     statWallet: 'Ví Tubu',
     referralMilestone: (remaining: number, bonus: string) => `Mời thêm ${remaining} bạn để nhận ${bonus}`,
     guestTitle: 'Liên kết Zalo để giữ điểm và nhận quà',
-    guestBody: 'Bạn đang dùng tài khoản khách. Liên kết Zalo để giữ điểm, đơn hàng và nhận quà.',
+    guestBody: 'Tài khoản khách: liên kết Zalo để giữ điểm, đơn hàng và nhận quà.',
     guestCta: 'Liên kết Zalo',
   },
 } as const;
