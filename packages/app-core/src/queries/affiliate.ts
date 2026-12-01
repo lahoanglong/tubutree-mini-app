@@ -5,6 +5,7 @@ import {
   getAffiliateLinks,
   getAffiliateMe,
   getCommissions,
+  getCtvLeaderboard,
   getCtvMilestones,
   getCtvTiers,
   getMyPayouts,
@@ -12,6 +13,7 @@ import {
   getStorefrontAnalytics,
   getTaxStatement,
   quoteCtvOrder,
+  type CtvLeaderboardPeriod,
   type CtvOrderItemInput,
 } from '../api/affiliate';
 import { AFFILIATE_PAGE_SIZE } from '../affiliate-page';
@@ -56,6 +58,10 @@ export const affiliateCtvTiersQuery = (http: HttpClient) => ({
 export const affiliateMilestonesQuery = (http: HttpClient) => ({
   queryKey: ['affiliate-milestones'] as const,
   queryFn: () => getCtvMilestones(http),
+});
+export const ctvLeaderboardQuery = (http: HttpClient, period: CtvLeaderboardPeriod) => ({
+  queryKey: ['affiliate-leaderboard', period] as const,
+  queryFn: () => getCtvLeaderboard(http, period),
 });
 export const contentKitQuery = (http: HttpClient, productSlug: string) => ({
   queryKey: ['content-kit', productSlug] as const,

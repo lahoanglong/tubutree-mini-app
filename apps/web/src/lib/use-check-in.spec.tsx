@@ -164,3 +164,18 @@ describe('useCheckIn (web): khoá giữ tới khi trạng thái mới về', () 
     });
   });
 });
+
+describe('useCheckIn (web): báo kết quả cho thẻ cây thông Noel', () => {
+  it.each([
+    ['lần này mới nhận', RESULT, [true, true]],
+    ['đã nhận từ trước ở máy khác', { ...RESULT, alreadyDone: true }, [true, false]],
+  ])('%s → onDone%j', async (_label, res, want) => {
+    mocks.post.mockResolvedValue(res);
+    const h = await mountLoaded();
+    const onDone = vi.fn();
+    await act(async () => {
+      h.result.current.checkIn(onDone);
+    });
+    await waitFor(() => expect(onDone).toHaveBeenCalledWith(...want));
+  });
+});

@@ -207,10 +207,10 @@ describe('NoelMetricsTab', () => {
   it('quay lại D+1: hai nhóm, chênh lệch có dấu, không cảnh báo mẫu nhỏ khi đủ mẫu, có câu không chứng minh nguyên nhân', async () => {
     const { container } = await mountWith(busyNoelMetrics());
     const r = section(container, 'Quay lại hôm sau (D+1)');
-    expect(r.textContent).toContain('Có điểm danh hoặc thao tác Noel');
+    expect(r.textContent).toContain('Có mở quà hoặc thao tác Noel');
     expect(r.textContent).toContain('60%');
     expect(r.textContent).toContain('60/100 lượt khách-ngày quay lại hôm sau');
-    expect(r.textContent).toContain('Không điểm danh, không thao tác Noel');
+    expect(r.textContent).toContain('Không mở quà, không thao tác Noel');
     expect(r.textContent).toContain('120/400 lượt khách-ngày quay lại hôm sau');
     expect(r.textContent).toContain('Chênh lệch: +30 điểm phần trăm.');
     expect(r.textContent).not.toContain('Mẫu còn nhỏ');

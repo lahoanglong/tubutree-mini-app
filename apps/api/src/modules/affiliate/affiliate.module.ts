@@ -10,6 +10,8 @@ import { CommissionAdminController } from './commission-admin.controller';
 import { CommissionAdminService } from './commission-admin.service';
 import { AffiliateLinkLedgerController } from './affiliate-link-ledger.controller';
 import { AffiliateLinkLedgerService } from './affiliate-link-ledger.service';
+import { CtvLeaderboardController } from './ctv-leaderboard.controller';
+import { CtvLeaderboardService } from './ctv-leaderboard.service';
 
 @Global()
 @Module({
@@ -17,8 +19,8 @@ import { AffiliateLinkLedgerService } from './affiliate-link-ledger.service';
   // FlashSaleModule → FlashSaleService: đơn CTV lên hộ tính giờ vàng như khách tự đặt.
   // ImageRegistryModule → ImageRegistryStale: đăng ký CTV làm gian hàng CTV có sẵn hiện lại.
   imports: [PancakeModule, WalletModule, FlashSaleModule, ImageRegistryModule],
-  controllers: [AffiliateController, PayoutAdminController, CommissionAdminController, AffiliateLinkLedgerController],
-  providers: [AffiliateService, CommissionAdminService, AffiliateLinkLedgerService],
+  controllers: [AffiliateController, PayoutAdminController, CommissionAdminController, AffiliateLinkLedgerController, CtvLeaderboardController],
+  providers: [AffiliateService, CommissionAdminService, AffiliateLinkLedgerService, CtvLeaderboardService],
   exports: [AffiliateService],
 })
 export class AffiliateModule {}

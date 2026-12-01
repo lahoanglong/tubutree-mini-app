@@ -32,8 +32,10 @@ const FEATURED_GAMES: ReadonlyArray<{ game: string; kind: 'arcade' | 'mini' }> =
   { game: 'eco_merge', kind: 'mini' },
   { game: 'green_conveyor', kind: 'mini' },
 ];
-/** Sự kiện coi là "có mặt trong app" khi tính quay lại D+1: Mini App mở app, web đổi trang, hoặc thao tác Noel. Điểm danh được nối thêm từ `loyalty_check_ins`. */
-const ACTIVITY_EVENTS = ['app_opened', 'screen_viewed', 'noel_action'];
+/** Sự kiện coi là "có mặt trong app" khi tính quay lại D+1: Mini App mở app, web đổi trang, thao tác Noel hoặc mở quà. Điểm danh được nối thêm từ `loyalty_check_ins`. */
+const ACTIVITY_EVENTS = ['app_opened', 'screen_viewed', 'noel_action', 'gift_open'];
+/** Sự kiện xếp khách-ngày vào nhóm "làm Noel": thao tác với cây, tuyết, thiệp, hoặc mở quà ở cây thông Trang chủ (`gift_open`, có từ w76-02). */
+const NOEL_EVENTS = ['noel_action', 'gift_open'];
 
 type Count = number | bigint | null;
 type Db = Pick<Prisma.TransactionClient, '$queryRaw'>;
@@ -174,16 +176,17 @@ export async function queryEconomy(db: Db, fromKey: string, toKey: string, since
 }
 
 /**
- * Quay lại D+1 của cặp (khách, ngày) đã đăng nhập: "làm Noel" là nhận quà (điểm danh) hoặc có `noel_action` ngày đó; nhóm còn lại là khách có mặt
- * trong app ngày đó mà không làm Noel. "Quay lại" là có mặt (mở app, đổi trang, thao tác Noel hoặc điểm danh) vào ngày kế tiếp, cùng một luật cho hai nhóm.
- * Một lượt đọc `analytics_events` cho cả hoạt động lẫn thao tác Noel. Ngày tính theo giờ VN bằng cộng 7 giờ vào mốc UTC đã lưu.
+ * Quay lại D+1 của cặp (khách, ngày) đã đăng nhập: "làm Noel" là có `noel_action` hoặc `gift_open` ngày đó. Điểm danh không còn tính là làm Noel vì
+ * điểm danh ở Vườn Xanh và trước khi bật mùa cũng ghi cùng bảng; ngày trước khi có `gift_open` nên nhóm Noel chỉ gồm khách có thao tác. Nhóm còn lại là
+ * khách có mặt trong app ngày đó mà không làm Noel. "Quay lại" là có mặt (mở app, đổi trang, thao tác Noel, mở quà hoặc điểm danh) vào ngày kế tiếp,
+ * cùng một luật cho hai nhóm. Một lượt đọc `analytics_events` cho cả hoạt động lẫn sự kiện Noel. Ngày tính theo giờ VN bằng cộng 7 giờ vào mốc UTC đã lưu.
  */
 export async function queryRetention(db: Db, w: NoelWindow) {
   return db.$queryRaw<RetentionRow[]>`
     WITH ev AS (
       SELECT e."userId" AS uid,
              ((e."occurredAt" + interval '7 hours')::date) AS d,
-             (e."eventName" = 'noel_action') AS is_noel
+             (e."eventName" = ANY(${NOEL_EVENTS}::text[])) AS is_noel
         FROM "analytics_events" e
        WHERE e."eventName" = ANY(${ACTIVITY_EVENTS}::text[])
          AND e."userId" IS NOT NULL
@@ -200,9 +203,7 @@ export async function queryRetention(db: Db, w: NoelWindow) {
       SELECT uid, d FROM ci
     ),
     noel AS (
-      SELECT uid, d FROM ev WHERE is_noel
-      UNION
-      SELECT uid, d FROM ci
+      SELECT DISTINCT uid, d FROM ev WHERE is_noel
     )
     SELECT (n.uid IS NOT NULL) AS did_noel,
            count(*) AS user_days,
