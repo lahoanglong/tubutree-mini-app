@@ -30,6 +30,7 @@ sources:
 warnWords:
   - "10%"
   - "5%"
+  - "sức khoẻ"
   - "bác sĩ"
 coverIdea: "Ảnh bàn gỗ gần cửa sổ: hũ thuỷ tinh đường hoa dừa Sokfarm 150g mở nắp, một muỗng gỗ đường nâu, ly trà ấm và đĩa bánh mì nướng chuối."
 ---

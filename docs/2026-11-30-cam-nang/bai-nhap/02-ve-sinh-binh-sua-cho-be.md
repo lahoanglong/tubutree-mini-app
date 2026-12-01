@@ -26,6 +26,7 @@ sources:
     url: "https://www.cdc.gov/infant-toddler-nutrition/formula-feeding/preparation-and-storage.html"
 warnWords:
   - "vi khuẩn"
+  - "đề kháng"
   - "bác sĩ"
 coverIdea: "Ảnh cận cảnh bình sữa đã tháo rời (bình, núm ti, nắp) úp trên giá phơi sạch sẽ cạnh chai bọt rửa bình sữa Pineboo 500ml, ánh sáng cửa sổ buổi sáng."
 ---
