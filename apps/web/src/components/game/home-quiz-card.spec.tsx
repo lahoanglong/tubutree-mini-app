@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { act } from 'react';
 import { QueryClient } from '@tanstack/react-query';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { PageResponse, ProductCard } from '@tubutree/app-core/api/catalog';
 import { homeQuizQuestions, pickKitProducts, type HomeQuizAnswers } from '@tubutree/app-core/arcade/home-quiz';
 import { gameArcadeStatusQuery } from '@tubutree/app-core/queries/game';
@@ -72,9 +72,14 @@ const callsTo = (key: string) => net.apiFetch.mock.calls.filter(([p, o]) => `${(
 const kitNames = () => Array.from(document.querySelectorAll('[data-testid="home-quiz-kit"] li a')).map((a) => a.textContent?.trim()).filter((t) => t && !t.startsWith('+'));
 const addButtons = () => buttons().filter((b) => b.textContent === '+ Thêm vào giỏ');
 
-// Sheet nạp bằng next/dynamic: lần mở đầu của cả file phải chờ module về, nên đợi đến khi hộp thoại có mặt thay vì đếm số lượt.
+// Sheet nạp bằng next/dynamic. Lần nạp đầu phải biên dịch cả cây module của sheet: máy bận (chạy song song nhiều tệp) thì lâu hơn 60 lượt chờ,
+// hộp thoại chưa có và bước sau ném "click: không thấy phần tử". Nạp trước một lần cho cả tệp; lượt mở sau đó chỉ còn vài nhịp promise.
+beforeAll(async () => {
+  await import('./home-quiz-sheet');
+});
 async function until(cond: () => unknown, tries = 60) {
   for (let i = 0; i < tries && !cond(); i++) await flush(1);
+  if (!cond()) throw new Error(`until: chưa đạt sau ${tries} lượt`);
 }
 async function openSheet() {
   click(byLabel('Bắt đầu'));
