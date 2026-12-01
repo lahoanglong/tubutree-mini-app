@@ -344,14 +344,23 @@ describe('SystemConfigController.publicConfig — aiAdvisorEnabled (công tắc 
   it('chưa cấu hình provider nào → false (miniapp ẩn lối vào)', async () => {
     expect(await flag()).toBe(false);
   });
-  it('đủ gateway URL + KEY → true', async () => {
+  it('có ANTHROPIC_API_KEY → true', async () => {
+    process.env.ANTHROPIC_API_KEY = 'a';
+    expect(await flag()).toBe(true);
+  });
+  it('chỉ có gateway URL + KEY, không chọn antigravity → false', async () => {
     process.env.ANTIGRAVITY_GATEWAY_URL = 'http://gw:8097';
     process.env.ANTIGRAVITY_GATEWAY_KEY = 'k';
+    expect(await flag()).toBe(false);
+  });
+  it('gateway URL + KEY và AI_ADVISOR_PROVIDER=antigravity → true', async () => {
+    process.env.ANTIGRAVITY_GATEWAY_URL = 'http://gw:8097';
+    process.env.ANTIGRAVITY_GATEWAY_KEY = 'k';
+    process.env.AI_ADVISOR_PROVIDER = 'antigravity';
     expect(await flag()).toBe(true);
   });
   it('công tắc AI_ADVISOR_ENABLED=false → false dù đủ khoá', async () => {
-    process.env.ANTIGRAVITY_GATEWAY_URL = 'http://gw:8097';
-    process.env.ANTIGRAVITY_GATEWAY_KEY = 'k';
+    process.env.ANTHROPIC_API_KEY = 'a';
     process.env.AI_ADVISOR_ENABLED = 'false';
     expect(await flag()).toBe(false);
   });

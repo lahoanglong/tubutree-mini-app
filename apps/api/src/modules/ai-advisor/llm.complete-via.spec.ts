@@ -15,6 +15,8 @@ function makeConfig(over: Record<string, string> = {}) {
     GEMINI_MODEL: 'gemini-x',
     ANTIGRAVITY_GATEWAY_URL: 'http://gw:8097',
     ANTIGRAVITY_GATEWAY_KEY: 'gw-key-test',
+    // Gateway chỉ chạy khi chọn rõ.
+    AI_ADVISOR_PROVIDER: 'antigravity',
     ...over,
   };
   return { get: (k: string) => base[k] } as unknown as ConfigService<Env, true>;

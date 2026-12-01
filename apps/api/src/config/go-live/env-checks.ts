@@ -1,5 +1,5 @@
 import { envSchema } from '../env.validation';
-import { type AdvisorProvider, isAdvisorEnabled, providerConfigured, resolveProviderOrder } from '../../modules/ai-advisor/advisor-config';
+import { type AdvisorProvider, antigravityForced, isAdvisorEnabled, providerConfigured, resolveProviderOrder } from '../../modules/ai-advisor/advisor-config';
 import { resolveOpsEmailConfig } from '../ops-email-config';
 import { MIN_WEBHOOK_SECRET_LENGTH } from '../webhook-secrets';
 import { describeSecret, envValue, looksLikePlaceholder } from './secrets';
@@ -427,15 +427,16 @@ function aiChecks(env: Env): CheckResult[] {
     return [pass(G_AI, 'env.ai_advisor', title, 'AI_ADVISOR_ENABLED đang tắt: Mini App ẩn lối vào AI')];
   }
   const half = ['ANTIGRAVITY_GATEWAY_URL', 'ANTIGRAVITY_GATEWAY_KEY'].filter((k) => !get(k));
-  if (half.length === 1) {
+  if (antigravityForced(get) && half.length === 1) {
     return [warn(G_AI, 'env.ai_advisor', title, `thiếu ${half[0]}`, 'Đặt đủ ANTIGRAVITY_GATEWAY_URL và ANTIGRAVITY_GATEWAY_KEY hoặc xoá cả hai; thiếu một thì gateway không được dùng.')];
   }
   if (resolveProviderOrder(get).length === 0) {
     const picked = get('AI_ADVISOR_PROVIDER');
     const why = picked && !providerConfigured(get, picked as AdvisorProvider) ? `AI_ADVISOR_PROVIDER=${picked} nhưng provider đó chưa đủ khoá` : 'chưa có provider nào';
-    return [warn(G_AI, 'env.ai_advisor', title, `${why}: Mini App sẽ ẩn lối vào AI`, 'Chủ ý chưa bật AI thì bỏ qua. Muốn bật: đặt ANTIGRAVITY_GATEWAY_URL và ANTIGRAVITY_GATEWAY_KEY (runbook mục AI), hoặc ANTHROPIC_API_KEY để dùng Claude trực tiếp; chạy thử 20 câu hỏi thật rồi mới mở.')];
+    return [warn(G_AI, 'env.ai_advisor', title, `${why}: Mini App sẽ ẩn lối vào AI`, 'Chủ ý chưa bật AI thì bỏ qua. Muốn bật: đặt ANTHROPIC_API_KEY để dùng Claude API trực tiếp (gateway Antigravity chỉ chạy khi AI_ADVISOR_PROVIDER=antigravity); chạy thử 20 câu hỏi thật rồi mới mở.')];
   }
-  return [pass(G_AI, 'env.ai_advisor', title, `provider dùng: ${resolveProviderOrder(get).join(' > ')}`)];
+  const idleGateway = !antigravityForced(get) && half.length === 0 ? '; khoá gateway Antigravity có nhưng không dùng (chỉ dùng khi AI_ADVISOR_PROVIDER=antigravity)' : '';
+  return [pass(G_AI, 'env.ai_advisor', title, `provider dùng: ${resolveProviderOrder(get).join(' > ')}${idleGateway}`)];
 }
 
 function opsChecks(env: Env): CheckResult[] {

@@ -1,11 +1,15 @@
-import { isAdvisorAvailable, isAdvisorEnabled, positiveInt, providerConfigured, resolveProviderOrder } from './advisor-config';
+import { antigravityForced, isAdvisorAvailable, isAdvisorEnabled, positiveInt, providerConfigured, providerUsable, resolveProviderOrder } from './advisor-config';
 
 const env = (o: Record<string, string>) => (k: string) => o[k];
 const GW = { ANTIGRAVITY_GATEWAY_URL: 'http://gw', ANTIGRAVITY_GATEWAY_KEY: 'k' };
 
 describe('advisor-config', () => {
-  it('tự chọn: antigravity > claude > gemini > deepseek theo cái đã cấu hình', () => {
-    expect(resolveProviderOrder(env({ ...GW, ANTHROPIC_API_KEY: 'a', DEEPSEEK_API_KEY: 'd', GEMINI_API_KEY: 'g' }))).toEqual(['antigravity', 'claude', 'gemini', 'deepseek']);
+  it('tự chọn: claude > gemini > deepseek theo cái đã cấu hình; khoá gateway Antigravity còn sót không làm nó được chọn', () => {
+    expect(resolveProviderOrder(env({ ...GW, ANTHROPIC_API_KEY: 'a', DEEPSEEK_API_KEY: 'd', GEMINI_API_KEY: 'g' }))).toEqual(['claude', 'gemini', 'deepseek']);
+    expect(resolveProviderOrder(env({ ...GW }))).toEqual([]);
+    expect(isAdvisorAvailable(env({ ...GW }))).toBe(false);
+    expect(providerUsable(env({ ...GW }), 'antigravity')).toBe(false);
+    expect(providerConfigured(env({ ...GW }), 'antigravity')).toBe(true);
     expect(resolveProviderOrder(env({ ANTHROPIC_API_KEY: 'a', DEEPSEEK_API_KEY: 'd', GEMINI_API_KEY: 'g' }))).toEqual(['claude', 'gemini', 'deepseek']);
     expect(resolveProviderOrder(env({ DEEPSEEK_API_KEY: 'd', GEMINI_API_KEY: 'g' }))).toEqual(['gemini', 'deepseek']);
     expect(resolveProviderOrder(env({ GEMINI_API_KEY: 'g' }))).toEqual(['gemini']);
@@ -21,8 +25,8 @@ describe('advisor-config', () => {
     expect(isAdvisorAvailable(env({ ANTHROPIC_API_KEY: 'a', AI_ADVISOR_ENABLED: 'false' }))).toBe(false);
   });
   it('URL không có KEY (hoặc ngược lại) → antigravity không được dùng', () => {
-    expect(resolveProviderOrder(env({ ANTIGRAVITY_GATEWAY_URL: 'http://gw' }))).toEqual([]);
-    expect(resolveProviderOrder(env({ ANTIGRAVITY_GATEWAY_KEY: 'k' }))).toEqual([]);
+    expect(resolveProviderOrder(env({ ANTIGRAVITY_GATEWAY_URL: 'http://gw', AI_ADVISOR_PROVIDER: 'antigravity' }))).toEqual([]);
+    expect(resolveProviderOrder(env({ ANTIGRAVITY_GATEWAY_KEY: 'k', AI_ADVISOR_PROVIDER: 'antigravity' }))).toEqual([]);
   });
   it('selector rõ ràng → chỉ provider đó', () => {
     expect(resolveProviderOrder(env({ ...GW, DEEPSEEK_API_KEY: 'd', AI_ADVISOR_PROVIDER: 'deepseek' }))).toEqual(['deepseek']);
@@ -40,9 +44,18 @@ describe('advisor-config', () => {
     expect(isAdvisorEnabled(env({ AI_ADVISOR_ENABLED: v }))).toBe(false);
     expect(isAdvisorAvailable(env({ ...GW, AI_ADVISOR_ENABLED: v }))).toBe(false);
   });
+  it('chỉ AI_ADVISOR_PROVIDER=antigravity mới dùng gateway, và khi đó chỉ gateway', () => {
+    const forced = env({ ...GW, ANTHROPIC_API_KEY: 'a', AI_ADVISOR_PROVIDER: 'antigravity' });
+    expect(antigravityForced(forced)).toBe(true);
+    expect(providerUsable(forced, 'antigravity')).toBe(true);
+    expect(resolveProviderOrder(forced)).toEqual(['antigravity']);
+    expect(resolveProviderOrder(env({ ANTHROPIC_API_KEY: 'a', AI_ADVISOR_PROVIDER: 'antigravity' }))).toEqual([]);
+    expect(antigravityForced(env({ ...GW, AI_ADVISOR_PROVIDER: ' Antigravity ' }))).toBe(true);
+    expect(antigravityForced(env({ ...GW }))).toBe(false);
+  });
   it('để trống hoặc true → bật', () => {
     expect(isAdvisorEnabled(env({}))).toBe(true);
-    expect(isAdvisorAvailable(env({ ...GW, AI_ADVISOR_ENABLED: 'true' }))).toBe(true);
+    expect(isAdvisorAvailable(env({ ANTHROPIC_API_KEY: 'a', AI_ADVISOR_ENABLED: 'true' }))).toBe(true);
   });
   it('positiveInt: rỗng, âm, chữ → mặc định', () => {
     expect(positiveInt('', 7)).toBe(7);
