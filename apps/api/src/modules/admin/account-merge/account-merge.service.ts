@@ -489,6 +489,15 @@ export class AccountMergeService {
     if (groupBuys > 0) add('OPEN_GROUP_BUY', 'Tài khoản Email đang trong một nhóm mua chung chưa xong. Chờ nhóm kết thúc rồi gộp.');
     const refunds = await tx.orderCustomerRefund.count({ where: { userId: sid, status: { in: ['PENDING', 'PROCESSING', 'UNVERIFIED'] } } });
     if (refunds > 0) add('PENDING_REFUND', 'Tài khoản Email còn khoản hoàn tiền về ngân hàng chưa xong. Xử lý xong rồi gộp.');
+    // Gộp xong, đơn của tài khoản Email thuộc chính CTV đã giới thiệu nó; reverseCommissionsForOrder bỏ qua đơn tự giới thiệu,
+    // nên huỷ/trả đơn đó không còn thu hồi hoa hồng (hoa hồng chờ mãi, hoặc đã vào Ví cho đơn bị trả).
+    const selfCommissions = await tx.commission.count({ where: { affiliateUserId: tid, status: { not: 'REJECTED' }, order: { userId: sid } } });
+    if (selfCommissions > 0) {
+      add(
+        'TARGET_COMMISSION_ON_SOURCE_ORDER',
+        'Tài khoản Zalo là CTV và có hoa hồng trên đơn của tài khoản Email. Gộp xong thì huỷ hay trả đơn đó sẽ không thu hồi được hoa hồng. Cần xử lý tay.',
+      );
+    }
     const drift = await findPointsLotDrift(tx, [sid, tid]);
     if (drift.length > 0) add('POINTS_DRIFT', 'Số dư Điểm Xanh đang lệch sổ ở một trong hai tài khoản. Đối soát điểm trước khi gộp.');
 

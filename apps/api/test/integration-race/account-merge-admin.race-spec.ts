@@ -309,6 +309,36 @@ describe('Admin gộp tài khoản Email vào tài khoản Zalo (real Postgres)'
     expect(p.blockers.map((b) => b.code)).toContain('SOURCE_SELLER');
   });
 
+  // Sau gộp, đơn của tài khoản Email thuộc chính CTV giới thiệu nó; reverseCommissionsForOrder bỏ qua đơn tự giới thiệu, nên huỷ/trả
+  // đơn đó không còn thu hồi hoa hồng.
+  it.each([
+    ['PENDING', true],
+    ['PAID', true],
+    ['REJECTED', false],
+  ] as const)('tài khoản Zalo là CTV, có hoa hồng %s trên đơn của tài khoản Email: chặn = %s', async (status, blocked) => {
+    const c = await conflictCase();
+    await prisma.user.update({ where: { id: c.targetId }, data: { role: 'AFFILIATE' } });
+    const order = await createOrder(prisma, { userId: c.sourceId, referrerUserId: c.targetId });
+    await prisma.commission.create({
+      data: { affiliateUserId: c.targetId, orderId: order.id, orderTotal: order.total, commissionableTotal: order.total, rate: 10, amount: 10_000, status },
+    });
+    const before = await fingerprint(c.sourceId, c.targetId);
+
+    const p = await merges.preview(c.sourceId, c.targetId);
+
+    if (!blocked) {
+      expect(p.blockers.map((b) => b.code)).not.toContain('TARGET_COMMISSION_ON_SOURCE_ORDER');
+      return;
+    }
+    expect(p.status).toBe('BLOCKED');
+    expect(p.blockers.map((b) => b.code)).toEqual(['TARGET_COMMISSION_ON_SOURCE_ORDER']);
+    const err = await merges
+      .merge(adminId, { sourceId: c.sourceId, targetId: c.targetId, planHash: 'a'.repeat(32), confirm: 'GOP' })
+      .catch((e) => e);
+    expect(codeOf(err)).toBe('ACCOUNT_MERGE_BLOCKED');
+    expect(await fingerprint(c.sourceId, c.targetId)).toBe(before);
+  });
+
   it.each([
     ['tài khoản Email được tài khoản Zalo giới thiệu', 'SOURCE_BY_TARGET'],
     ['tài khoản Zalo được tài khoản Email giới thiệu', 'TARGET_BY_SOURCE'],
