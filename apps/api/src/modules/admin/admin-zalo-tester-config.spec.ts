@@ -4,15 +4,25 @@ import { SystemConfigService } from '../system-config/system-config.service';
 import { ZALO_LINK_TESTER_IDS_KEY } from '../system-config/zalo-link-public';
 import type { PrismaService } from '../../prisma/prisma.service';
 
-/** PUT /admin/config → AdminService.setConfig → SystemConfigService.set thật; DB chưa có dòng của khoá, bảng users có `userIds`. */
-function mk(userIds: string[]) {
+type Row = { id: string; mergedIntoId?: string | null; isBlocked?: boolean };
+type Where = { id: { in: string[] }; mergedIntoId?: null; isBlocked?: boolean };
+
+/** PUT /admin/config → AdminService.setConfig → SystemConfigService.set thật; DB chưa có dòng của khoá, bảng users có `users`. */
+function mk(users: (string | Row)[]) {
+  const rows: Row[] = users.map((u) => (typeof u === 'string' ? { id: u } : u));
   const tx = {
     systemConfig: { findUnique: jest.fn().mockResolvedValue(null), upsert: jest.fn().mockResolvedValue({}), createMany: jest.fn().mockResolvedValue({ count: 1 }) },
     systemConfigHistory: { create: jest.fn().mockResolvedValue({}) },
     $queryRaw: jest.fn().mockResolvedValue([]),
   };
-  const findMany = jest.fn().mockImplementation(({ where }: { where: { id: { in: string[] } } }) =>
-    Promise.resolve(userIds.filter((id) => where.id.in.includes(id)).map((id) => ({ id }))),
+  const findMany = jest.fn().mockImplementation(({ where }: { where: Where }) =>
+    Promise.resolve(
+      rows
+        .filter((r) => where.id.in.includes(r.id))
+        .filter((r) => !('mergedIntoId' in where) || (r.mergedIntoId ?? null) === where.mergedIntoId)
+        .filter((r) => !('isBlocked' in where) || (r.isBlocked ?? false) === where.isBlocked)
+        .map((r) => ({ id: r.id })),
+    ),
   );
   const prisma = {
     systemConfig: { findUnique: jest.fn().mockResolvedValue(null) },
@@ -56,5 +66,18 @@ describe('auth.zalo_link_tester_ids chỉ nhận mã tài khoản có thật (tu
     await expect(save).rejects.toThrow(/7812345678/);
     await expect(save).rejects.not.toThrow(/cmh8x2k9p0001qz7l3v5a1b2c/);
     expect(tx.systemConfig.upsert).not.toHaveBeenCalled();
+  });
+
+  it('tài khoản đã gộp hoặc đã khoá (JwtStrategy từ chối, không bao giờ gọi /me): 400 nêu đúng mã, không ghi', async () => {
+    const live = 'cmh8x2k9p0001qz7l3v5a1b2c';
+    const merged = { id: 'cmh8x2k9p0003qz7l3v5a1b2e', mergedIntoId: live };
+    const blocked = { id: 'cmh8x2k9p0004qz7l3v5a1b2f', isBlocked: true };
+    for (const gone of [merged, blocked]) {
+      const { admin, tx } = mk([live, gone]);
+      const save = admin.setConfig('admin-1', ZALO_LINK_TESTER_IDS_KEY, [live, gone.id]);
+      await expect(save).rejects.toBeInstanceOf(BadRequestException);
+      await expect(save).rejects.toThrow(new RegExp(gone.id));
+      expect(tx.systemConfig.upsert).not.toHaveBeenCalled();
+    }
   });
 });
