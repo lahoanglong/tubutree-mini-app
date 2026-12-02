@@ -43,9 +43,10 @@ function isClientModule(source: string): boolean {
 function valueImports(source: string): string[] {
   const out: string[] = [];
   for (const m of source.matchAll(/^\s*(import|export)\s+(type\s+)?([^'";]*?\s+from\s+)?['"]([^'"]+)['"]/gm)) {
-    if (m[2]) continue;
+    const spec = m[4];
+    if (m[2] || !spec) continue;
     if (m[1] === 'export' && !m[3]) continue;
-    out.push(m[4]);
+    out.push(spec);
   }
   return out;
 }
