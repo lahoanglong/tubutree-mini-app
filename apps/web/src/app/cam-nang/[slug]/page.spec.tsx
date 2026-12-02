@@ -254,3 +254,104 @@ describe('/cam-nang/[slug] — người viết, chủ đề, FAQ, nguồn, thẻ
   });
 });
 
+
+describe('/cam-nang/[slug] — 5 bài Tết: JSON-LD, canonical và link combo Tết', () => {
+  const TET_SLUGS = ['qua-tet-ca-phe', 'qua-tet-cho-bo-me', 'giat-chan-man-cuoi-nam', 'don-nha-don-tet-lich-don-tung-phong', 'cach-lau-ban-tho-ngay-tet'];
+  const article = (slug: string) => ({ ...ARTICLE, slug, title: `Bài ${slug}`, topic: null });
+  const item = (slug: string, inStock = true) => ({ productId: `id-${slug}`, variationId: `v-${slug}`, maxQty: 1, addonPrice: null, inStock, product: { ...card(1), id: `id-${slug}`, slug, name: `Món ${slug}` } });
+  const combo = (id: string, title: string, pct: number, items: ReturnType<typeof item>[]) => ({ id, kind: 'BUNDLE_PCT', title, pct, endAt: '2099-01-01T00:00:00Z', anchorProductId: null, items });
+  const AN_KHANG = combo('c1', 'Combo Tết An Khang', 10, [item('an-1'), item('an-2')]);
+  const SUM_VAY = combo('c2', 'Combo Tết Sum Vầy', 5, [item('sum-1', false), item('sum-2')]);
+  const XANH = combo('c3', 'Combo bếp xanh', 10, [item('xanh-1'), item('xanh-2')]);
+  const landing = (...combos: unknown[]) => ({ combos, freeshipThreshold: 199_000, giftTrialMinOrder: null });
+
+  const serve = (slug: string, gift: unknown) =>
+    mocks.get.mockImplementation(async (path: string) => {
+      if (path === `/articles/${slug}`) return article(slug);
+      if (path === '/bundles/gift-landing') {
+        if (gift instanceof Error) throw gift;
+        return gift;
+      }
+      throw new mocks.FakeNotFound(path);
+    });
+  const htmlFor = async (slug: string) => {
+    const el = (await GuideArticlePage({ params: Promise.resolve({ slug }) })) as ReactElement;
+    const box = document.createElement('div');
+    box.innerHTML = renderToStaticMarkup(<QueryClientProvider client={new QueryClient()}>{el}</QueryClientProvider>);
+    return box;
+  };
+  const ldNodes = (box: HTMLElement) => [...box.querySelectorAll('script[type="application/ld+json"]')].map((n) => JSON.parse(n.textContent!));
+
+  it.each(TET_SLUGS)('%s: canonical tự trỏ; JSON-LD ở HTML máy chủ gồm đúng Article và BreadcrumbList Trang chủ › Cẩm nang › bài', async (slug) => {
+    serve(slug, landing(AN_KHANG));
+    const meta = await generateMetadata({ params: Promise.resolve({ slug }) });
+    expect(meta.alternates).toEqual({ canonical: `/cam-nang/${slug}` });
+    expect((meta.openGraph as Record<string, unknown>).url).toBe(`/cam-nang/${slug}`);
+    const box = await htmlFor(slug);
+    const lds = ldNodes(box).filter((n) => n['@graph']);
+    expect(lds).toHaveLength(1);
+    const [art, crumbs] = lds[0]['@graph'];
+    expect(art['@type']).toBe('Article');
+    expect(art.mainEntityOfPage).toMatch(new RegExp(`/cam-nang/${slug}$`));
+    expect(art.headline).toBe(`Bài ${slug}`);
+    expect(crumbs['@type']).toBe('BreadcrumbList');
+    expect(crumbs.itemListElement.map((c: { name: string }) => c.name)).toEqual(['Trang chủ', 'Cẩm nang', `Bài ${slug}`]);
+    expect(crumbs.itemListElement.map((c: { position: number }) => c.position)).toEqual([1, 2, 3]);
+  });
+
+  it('combo Tết đang bán: khối có tiêu đề h2, link từng combo tới món còn hàng, mức giảm, một lối sang /bo-qua-tang; combo không phải Tết bị bỏ', async () => {
+    serve('qua-tet-ca-phe', landing(XANH, AN_KHANG, SUM_VAY));
+    const box = await htmlFor('qua-tet-ca-phe');
+    const sec = box.querySelector('[data-testid="article-tet-combos"]')!;
+    expect(sec.querySelector('h2')!.textContent).toBe('Combo Tết đang bán');
+    const rows = [...sec.querySelectorAll('ul > li')].map((li) => ({ text: li.textContent, href: li.querySelector('a')!.getAttribute('href') }));
+    expect(rows).toEqual([
+      { text: 'Combo Tết An KhangGiảm 10%', href: '/san-pham/an-1' },
+      { text: 'Combo Tết Sum VầyGiảm 5%', href: '/san-pham/sum-2' },
+    ]);
+    expect(sec.textContent).not.toContain('Combo bếp xanh');
+    const all = [...sec.querySelectorAll('a')].filter((a) => a.getAttribute('href') === '/bo-qua-tang');
+    expect(all).toHaveLength(1);
+    expect(all[0]!.textContent).toBe('Xem bộ quà tặng');
+    expect(mocks.get).toHaveBeenCalledWith('/bundles/gift-landing', { anonymous: true });
+  });
+
+  it('khối combo đứng sau sản phẩm gắn kèm và trước bài khác; JSON-LD vẫn chỉ một @graph (khối combo không khai thêm)', async () => {
+    serve('qua-tet-ca-phe', landing(AN_KHANG));
+    const box = await htmlFor('qua-tet-ca-phe');
+    const marks = ['article-products', 'article-tet-combos', 'article-related'].map((id) => box.querySelector(`[data-testid="${id}"]`)!);
+    expect(marks.every(Boolean)).toBe(true);
+    for (let i = 1; i < marks.length; i++) expect(marks[i - 1]!.compareDocumentPosition(marks[i]!) & Node.DOCUMENT_POSITION_FOLLOWING, `khối ${i}`).toBeTruthy();
+    expect(ldNodes(box).filter((n) => n['@graph'])).toHaveLength(1);
+  });
+
+  it('không có combo Tết nào đang bán (trạng thái PROD hiện nay: 3 combo còn tắt): không vẽ gì, kể cả lối sang /bo-qua-tang', async () => {
+    for (const gift of [landing(), landing(XANH)]) {
+      serve('qua-tet-ca-phe', gift);
+      const box = await htmlFor('qua-tet-ca-phe');
+      expect(box.querySelector('[data-testid="article-tet-combos"]')).toBeNull();
+      expect(box.querySelector('a[href="/bo-qua-tang"]')).toBeNull();
+      expect(box.querySelector('h1')!.textContent).toBe('Bài qua-tet-ca-phe');
+    }
+  });
+
+  it('tải combo lỗi (API 503, hay dữ liệu hỏng): bài vẫn dựng đủ, không có khối combo', async () => {
+    for (const gift of [new Error('503'), { combos: 'hỏng' }]) {
+      serve('qua-tet-cho-bo-me', gift);
+      const box = await htmlFor('qua-tet-cho-bo-me');
+      expect(box.querySelector('[data-testid="article-tet-combos"]')).toBeNull();
+      expect(box.querySelector('[data-testid="article-body"]')).not.toBeNull();
+      expect(box.querySelector('[data-testid="article-products"]')).not.toBeNull();
+      expect(ldNodes(box).some((n) => n['@graph'])).toBe(true);
+    }
+  });
+
+  it('bài không phải bài Tết: không gọi trang Bộ quà tặng, không có khối combo, JSON-LD và canonical như cũ', async () => {
+    serve('meo-giat-do', landing(AN_KHANG));
+    const box = await htmlFor('meo-giat-do');
+    expect(mocks.get.mock.calls.some(([p]) => p === '/bundles/gift-landing')).toBe(false);
+    expect(box.querySelector('[data-testid="article-tet-combos"]')).toBeNull();
+    expect(ldNodes(box).filter((n) => n['@graph'])).toHaveLength(1);
+    expect((await generateMetadata({ params: Promise.resolve({ slug: 'meo-giat-do' }) })).alternates).toEqual({ canonical: '/cam-nang/meo-giat-do' });
+  });
+});

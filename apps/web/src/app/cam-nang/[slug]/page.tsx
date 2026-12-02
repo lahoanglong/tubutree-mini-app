@@ -11,10 +11,12 @@ import { ArticleFaq } from '@/components/articles/article-faq';
 import { ArticleImage } from '@/components/articles/article-image';
 import { ArticleViewTracker } from '@/components/articles/article-view-tracker';
 import { ArticleSources } from '@/components/articles/article-sources';
+import { ArticleTetCombos } from '@/components/articles/article-tet-combos';
 import { ListingBreadcrumb } from '@/components/layouts/listing-layout';
 import { ProductGrid, SectionHeader } from '@/components/mini';
 import { JsonLd } from '@/components/seo/json-ld';
 import { PageHeader } from '@/components/ui/page-header';
+import { loadTetComboLinks } from '@/lib/article-tet-combos';
 import { articleCover, articleCrumbs, articleJsonLd, articleMetadata, fetchArticle, GUIDE_PATH, topicPath, type ArticleDetail } from '@/lib/articles';
 import { ApiNotFoundError, createServerHttp } from '@/lib/core-http-server';
 import { formatDate } from '@/lib/format-date';
@@ -93,7 +95,8 @@ export default async function GuideArticlePage({ params }: { params: Promise<{ s
   const { slug } = await params;
   const a = await loadArticle(slug);
   if (!a) notFound();
-  const slotProducts = await loadSlotProducts(a);
+  // Hai lần tải độc lập (thẻ sản phẩm giữa bài, link combo Tết) chạy song song: khối combo chỉ có ở bài Tết và không bao giờ ném.
+  const [slotProducts, tetCombos] = await Promise.all([loadSlotProducts(a), loadTetComboLinks(createServerHttp({ revalidate }), a.slug)]);
   const cover = articleCover(a);
   const shopTitle = fillCopy('guide.shopTitle');
   const relatedTitle = fillCopy('guide.relatedTitle');
@@ -140,6 +143,8 @@ export default async function GuideArticlePage({ params }: { params: Promise<{ s
           </Link>
         )}
       </section>
+
+      <ArticleTetCombos links={tetCombos} />
 
       {a.related.length > 0 && (
         <section aria-label={relatedTitle} className="mt-8" data-testid="article-related">
