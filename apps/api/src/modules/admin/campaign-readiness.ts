@@ -15,7 +15,7 @@ import {
   resolveProviderOrder,
   type EnvGetter,
 } from '../ai-advisor/advisor-config';
-import { DEFAULT_CLAUDE_ADVISOR_MODEL } from '../ai-advisor/llm.client';
+import { DEFAULT_ANTIGRAVITY_MODEL, DEFAULT_CLAUDE_ADVISOR_MODEL } from '../ai-advisor/llm.client';
 import { normalizeCouponCode } from '../coupons/coupons.service';
 import type { PriceHygieneReport } from '../catalog/price-hygiene';
 import type { CampaignComboTemplate, CampaignCouponTemplate } from '../bundles/campaign-1212-tet';
@@ -110,7 +110,7 @@ export function priceAnomalyReadiness(
 
 const trimmed = (get: EnvGetter, key: string): string => (get(key) ?? '').trim();
 
-/** Cùng cách LlmClient chọn tên model; provider khác Claude chỉ có tên khi .env đặt (hoặc mặc định của env.validation), không bịa tên mặc định ở đây. */
+/** Cùng cách LlmClient chọn tên model: Claude và gateway có mặc định trong LlmClient; Gemini, DeepSeek chỉ có tên khi .env đặt. */
 export function advisorModelName(get: EnvGetter, provider: AdvisorProviderName): string | null {
   if (provider === 'claude')
     return trimmed(get, 'AI_ADVISOR_CLAUDE_MODEL') || DEFAULT_CLAUDE_ADVISOR_MODEL;
@@ -120,7 +120,7 @@ export function advisorModelName(get: EnvGetter, provider: AdvisorProviderName):
       : provider === 'deepseek'
         ? 'DEEPSEEK_MODEL'
         : 'ANTIGRAVITY_MODEL';
-  return trimmed(get, key) || null;
+  return trimmed(get, key) || (provider === 'antigravity' ? DEFAULT_ANTIGRAVITY_MODEL : null);
 }
 
 /**

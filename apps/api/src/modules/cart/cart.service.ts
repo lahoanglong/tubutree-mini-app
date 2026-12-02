@@ -28,7 +28,6 @@ import { isPartnerOwnedVariation } from './partner-goods';
 import {
   COUPON_ZERO_DISCOUNT_REASON,
   couponFlashExcludedNotice,
-  couponMissingSentenceOf,
   couponNotAppliedNotice,
   couponShortfallOf,
   couponRejectReason,
@@ -742,18 +741,16 @@ export class CartService {
         await this.prisma.cart.upsert({ where: { userId }, update: { couponCode: normalized }, create: { userId, couponCode: normalized } });
         return this.priceCart(userId, slug);
       }
-      // Lỗi áp mã đến thẳng khách (không qua giỏ nên app không nối "Mua thêm …"): nói luôn số tiền còn thiếu.
-      const missing = couponMissingSentenceOf(err);
       if (err instanceof CouponMinOrderError && (await this.meetsMinOrderWithFlash(normalized, userId, cart, hasCombo))) {
-        const reason = hasCombo
-          ? couponNotAppliedNotice(couponRejectReason(err, cart.items), cart.items.some((l) => l.isFlash), true)
-          : couponRejectedWithFlash(err.message, err.base);
-        throw new BadRequestException(missing ? `${reason} ${missing}` : reason);
+        if (hasCombo) {
+          const hasFlash = cart.items.some((l) => l.isFlash);
+          throw new BadRequestException(couponNotAppliedNotice(couponRejectReason(err, cart.items), hasFlash, true));
+        }
+        throw new BadRequestException(couponRejectedWithFlash(err.message, err.base));
       }
       if (err instanceof BadRequestException) {
         const reason = couponRejectReason(err, cart.items);
         if (reason !== err.message) throw new BadRequestException(reason);
-        if (missing) throw new BadRequestException(`${err.message} ${missing}`);
       }
       throw err;
     }

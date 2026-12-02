@@ -900,7 +900,7 @@ describe('CartService guard tồn kho', () => {
         .mockResolvedValueOnce({ discount: 25000, freeship: false });
       const prisma = flashCart(null);
       await expect(new CartService(prisma, { validateAndCompute } as any, config, flashSvc, analytics, combo).applyCoupon('u1', 'XANH10')).rejects.toThrow(
-        'Đơn tối thiểu 250.000đ để dùng mã này. Hàng Giờ vàng không được tính vào điều kiện của mã, phần được tính là 165.000đ. Bạn mua thêm 85.000đ nữa là dùng được.',
+        'Đơn tối thiểu 250.000đ để dùng mã này. Hàng Giờ vàng không được tính vào điều kiện của mã, phần được tính là 165.000đ.',
       );
       expect(validateAndCompute).toHaveBeenLastCalledWith('XANH10', 'u1', 303000, [
         { productId: 'p1', total: 138000 },
@@ -918,12 +918,12 @@ describe('CartService guard tồn kho', () => {
       }
     });
 
-    it('applyCoupon: chưa đủ đơn tối thiểu cả khi tính hàng giờ vàng → không nhắc giờ vàng, nói số còn thiếu trên phần hàng đã xét', async () => {
+    it('applyCoupon: chưa đủ đơn tối thiểu cả khi tính hàng giờ vàng → giữ nguyên lỗi, không nhắc giờ vàng', async () => {
       const validateAndCompute = jest.fn().mockRejectedValue(new CouponMinOrderError(400000, 165000));
       const err = await new CartService(flashCart(null), { validateAndCompute } as any, config, flashSvc, analytics, combo)
         .applyCoupon('u1', 'XANH10')
         .catch((e: Error) => e);
-      expect((err as Error).message).toBe('Đơn tối thiểu 400.000đ để dùng mã này. Bạn mua thêm 235.000đ nữa là dùng được.');
+      expect((err as Error).message).toBe('Đơn tối thiểu 400.000đ để dùng mã này.');
     });
 
     describe('mã mua chung gắn sản phẩm (GBUY) khi giỏ có hàng giờ vàng', () => {
@@ -954,11 +954,11 @@ describe('CartService guard tồn kho', () => {
           user: { findUnique: jest.fn().mockResolvedValue({ id: 'u1', tierId: null, phone: '0912345678', zaloId: 'z1' }) },
         } as unknown as PrismaService);
 
-      it('sản phẩm của mã không có giá giờ vàng, hàng khác đang giờ vàng → không nhắc giờ vàng, số còn thiếu tính riêng trên sản phẩm của mã', async () => {
+      it('sản phẩm của mã không có giá giờ vàng, hàng khác đang giờ vàng → lỗi đơn tối thiểu nguyên văn, không nêu số tiền mâu thuẫn', async () => {
         const prisma = cartOf([line('vF', 'pF', 2, 90000), line('vG', 'pG', 1, 165000), line('vX', 'pX', 1, 100000)]);
         const fs = { resolveEffective: jest.fn().mockResolvedValue(new Map([['vF', { flashPrice: 69000, itemId: 'fi1', endAt: new Date(), soldCount: 1, quota: 10 }]])) } as any;
         const err = await new CartService(prisma, realCoupons(), config, fs, analytics, combo).applyCoupon('u1', 'GBUY1').catch((e: Error) => e);
-        expect((err as Error).message).toBe('Đơn tối thiểu 200.000đ để dùng mã này. Bạn mua thêm 35.000đ sản phẩm của mã này nữa là dùng được.');
+        expect((err as Error).message).toBe('Đơn tối thiểu 200.000đ để dùng mã này.');
         expect(prisma.cart.update).not.toHaveBeenCalled();
       });
 
@@ -984,17 +984,9 @@ describe('CartService guard tồn kho', () => {
         const fs = { resolveEffective: jest.fn().mockResolvedValue(new Map([['vG1', { flashPrice: 69000, itemId: 'fi1', endAt: new Date(), soldCount: 1, quota: 10 }]])) } as any;
         const err = await new CartService(prisma, realCoupons(), config, fs, analytics, combo).applyCoupon('u1', 'GBUY1').catch((e: Error) => e);
         expect((err as Error).message).toBe(
-          'Đơn tối thiểu 200.000đ để dùng mã này. Hàng Giờ vàng không được tính vào điều kiện của mã, phần được tính là 100.000đ. Bạn mua thêm 100.000đ sản phẩm của mã này nữa là dùng được.',
+          'Đơn tối thiểu 200.000đ để dùng mã này. Hàng Giờ vàng không được tính vào điều kiện của mã, phần được tính là 100.000đ.',
         );
       });
-    });
-
-    it('applyCoupon chưa đủ đơn tối thiểu, giỏ không có hàng giờ vàng: lỗi nói đơn tối thiểu và đúng số tiền còn thiếu', async () => {
-      const couponsSvc = { validateAndCompute: jest.fn().mockRejectedValue(new CouponMinOrderError(250000, 198000)) } as any;
-      const noFlash = { resolveEffective: jest.fn().mockResolvedValue(new Map()) } as any;
-      const err = await new CartService(flashCart(null), couponsSvc, config, noFlash, analytics, combo).applyCoupon('u1', 'XANH10').catch((e: Error) => e);
-      expect(err).toBeInstanceOf(BadRequestException);
-      expect((err as Error).message).toBe('Đơn tối thiểu 250.000đ để dùng mã này. Bạn mua thêm 52.000đ nữa là dùng được.');
     });
 
     it('applyCoupon bị từ chối khi giỏ không có hàng giờ vàng: giữ nguyên lỗi', async () => {

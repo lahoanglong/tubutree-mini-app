@@ -4,7 +4,7 @@ import { PrismaService } from '../../prisma/prisma.service';
 import { OWN_COUPON_MSG, isCouponEligible, isOwnStaffCoupon, requiresRealUser } from './coupon-scope';
 import { isRealUser, REAL_USER_REQUIRED_MSG } from '../../common/real-user';
 import { assertFirstOrderInTx, hasPriorOrder } from '../../common/first-order';
-import { formatVnDate } from '../../common/vn-time';
+import { formatVnDate, formatVnDateTime } from '../../common/vn-time';
 
 export const NEW_CUSTOMER_ONLY_MSG = 'Mã này chỉ dành cho khách đặt đơn đầu tiên tại Tubu Tree.';
 
@@ -82,7 +82,9 @@ function scopeOwnershipError(coupon: { scope?: string | null }): BadRequestExcep
 // Tách hai lý do: khách gặp mã chưa đến ngày dùng thì cần biết ngày bắt đầu, không phải câu "hết hạn" khiến họ bỏ mã.
 function assertCouponWindow(coupon: Coupon, now: Date): void {
   if (now < coupon.startAt) {
-    throw new BadRequestException(`Mã giảm giá chưa dùng được, bắt đầu từ ngày ${formatVnDate(coupon.startAt)}.`);
+    // Mã mở trong ngày hôm nay mà chỉ ghi ngày thì khách tưởng mã lỗi: ghi cả giờ.
+    const when = formatVnDate(coupon.startAt) === formatVnDate(now) ? `lúc ${formatVnDateTime(coupon.startAt)}` : `từ ngày ${formatVnDate(coupon.startAt)}`;
+    throw new BadRequestException(`Mã giảm giá chưa dùng được, bắt đầu ${when}.`);
   }
   if (now > coupon.endAt) {
     throw new BadRequestException(`Mã giảm giá đã hết hạn vào ngày ${formatVnDate(coupon.endAt)}.`);

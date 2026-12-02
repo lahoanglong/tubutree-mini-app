@@ -51,7 +51,7 @@ class LlmCallError extends Error {
 }
 
 const GATEWAY_TASK = 'tubutree';
-const DEFAULT_ANTIGRAVITY_MODEL = 'gemini-3.8-flash-high';
+export const DEFAULT_ANTIGRAVITY_MODEL = 'gemini-3.8-flash-high';
 // Sonnet 5.5 ở `effort: low`: câu tư vấn 2-4 câu trả về trong khoảng 3 giây (đo 02/12/2026), hiểu tiếng Việt và luật nội dung tốt hơn Haiku 4.5.
 // Đổi bằng AI_ADVISOR_CLAUDE_MODEL (vd `claude-haiku-5-5` cho việc soạn hàng loạt cần rẻ), độc lập với CLAUDE_API_MODEL của Story Studio.
 export const DEFAULT_CLAUDE_ADVISOR_MODEL = 'claude-sonnet-5-5';

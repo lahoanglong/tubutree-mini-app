@@ -65,6 +65,11 @@ describe('CouponsService.validateAndCompute: câu báo lỗi cho khách', () => 
     expect(await messageOf(svc.validateAndCompute('SALE', 'u1', 100000))).toBe('Mã giảm giá chưa dùng được, bắt đầu từ ngày 05/12/2026.');
   });
 
+  it('mở trong ngày hôm nay → nêu cả giờ bắt đầu, không chỉ ngày', async () => {
+    const svc = svcFor(coupon({ startAt: new Date('2026-12-02T20:00:00+07:00') }));
+    expect(await messageOf(svc.validateAndCompute('SALE', 'u1', 100000))).toBe('Mã giảm giá chưa dùng được, bắt đầu lúc 20:00 02/12/2026.');
+  });
+
   it('đã hết hạn → nêu ngày hết hạn (giờ VN)', async () => {
     const svc = svcFor(coupon({ startAt: new Date('2026-11-01T00:00:00+07:00'), endAt: new Date('2026-11-30T23:59:59+07:00') }));
     expect(await messageOf(svc.validateAndCompute('SALE', 'u1', 100000))).toBe('Mã giảm giá đã hết hạn vào ngày 30/11/2026.');

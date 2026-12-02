@@ -210,6 +210,8 @@ describe('aiReadiness', () => {
         env({ AI_ADVISOR_PROVIDER: 'antigravity', ANTIGRAVITY_GATEWAY_URL: 'https://gw.example' }),
       ),
     ).toMatchObject({ providerInUse: null, keyConfigured: false, gatewayInUse: false });
+    const { ANTIGRAVITY_MODEL: _unset, ...noModel } = gateway;
+    expect(aiReadiness(env({ AI_ADVISOR_PROVIDER: 'antigravity', ...noModel })).model).toBe('gemini-3.8-flash-high');
     const idle = aiReadiness(env({ ...gateway, ANTHROPIC_API_KEY: 'k' }));
     expect(idle).toMatchObject({ providerInUse: 'claude', gatewayInUse: false });
   });
