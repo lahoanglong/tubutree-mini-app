@@ -461,8 +461,9 @@ test.describe('Web /quet-ma: sai 4 số cuối không tạo dòng "Đang kiểm 
       await expect(footer).toBeVisible();
       const box = await footer.boundingBox();
       // Chân trang gọn: máy tính không thành bức tường chữ. Điện thoại theo chân trang Bộ Công Thương của W62 (7 link chính sách 2 cột + dòng pháp lý,
-      // đo ~346px ở 360/375), không còn ngân sách 300px của bản 5 link W59.
-      expect(box!.height).toBeLessThanOrEqual(width >= 768 ? 460 : 360);
+      // đo ~346px ở 360/375), không còn ngân sách 300px của bản 5 link W59. Máy tính 460px + 45px cho đúng một hàng "Thương hiệu" (W83-01: link 44px
+      // + viền 1px; web-gate seed thương hiệu nên hàng có mặt): đo 502,5px ở project Pixel 7 khổ 1280, tức 457,5px không kể hàng đó.
+      expect(box!.height).toBeLessThanOrEqual(width >= 768 ? 505 : 360);
       if (SHOTS) await footer.screenshot({ path: `${SHOTS}/web${width}-w59-footer.png` });
     });
   }
