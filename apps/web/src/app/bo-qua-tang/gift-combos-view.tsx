@@ -5,14 +5,15 @@ import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import dynamic from 'next/dynamic';
 import { useRouter } from 'next/navigation';
-import { Gift, Truck } from 'lucide-react';
+import { Gift, Sparkles, Truck } from 'lucide-react';
 import type { GiftLanding } from '@tubutree/app-core/api/bundle';
+import { giftAiCopy } from '@tubutree/app-core/commerce/gift-ai-combo';
 import { comboAddedCue, giftCombosCallouts, giftCombosViews, type CueCart, type GiftCombosCallout } from '@tubutree/app-core/commerce/gift-combos';
 import { bundleKeys, giftLandingQuery } from '@tubutree/app-core/queries/bundle';
 import { serverNow } from '@tubutree/app-core/server-clock';
 import { fillCopy } from '@tubutree/app-core/shop-copy';
 import { EmptyState } from '@/components/empty-state';
-import { Card, ComboCard, Skeleton, Text } from '@/components/mini';
+import { Card, ComboCard, Icon, ListRow, Skeleton, Text } from '@/components/mini';
 import { RefillLandingEntry } from '@/components/refill/refill-landing-entry';
 import { ErrorState } from '@/components/ui/error-state';
 import { PageHeader } from '@/components/ui/page-header';
@@ -20,12 +21,14 @@ import { coreHttp } from '@/lib/core-http';
 import { loadErrorText } from '@/lib/error-text';
 import { comboBundleLines, useBundleAdd } from '@/lib/use-bundle-add';
 import { useHydrated } from '@/lib/use-hydrated';
-import { usePublicConfig } from '@/lib/use-public-config';
+import { useAiAdvisorEnabled, usePublicConfig } from '@/lib/use-public-config';
 
 const GRID = 'grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3 md:gap-4';
 const CALLOUT_ICON = { freeship: Truck, gift: Gift } as const;
 // Noel Xanh (`theme.seasonal` = christmas): thẻ combo đội nắp tuyết, góc ruy băng, nút có ánh sáng chạy; kiểu nạp lười, mùa khác không tải.
 const ChristmasStyles = dynamic(() => import('@/components/home/season/christmas-styles'), { ssr: false });
+// AI lắp combo quà Tết: tấm chọn chỉ tải khi khách chạm lối vào lần đầu, không dựng ở máy chủ.
+const GiftAiSheet = dynamic(() => import('@/components/gift/gift-ai-sheet'), { ssr: false });
 
 /** Hai mốc kèm đơn (Miễn phí giao hàng, quà dùng thử 0đ): chỉ là thông tin, không nút. Cùng `GiftCombosCallouts` của Mini App. */
 function GiftCombosCallouts({ items }: { items: readonly GiftCombosCallout[] }) {
@@ -63,6 +66,10 @@ export default function GiftCombosView({ initial, initialFetchedAt }: { initial?
   const router = useRouter();
   const title = fillCopy('giftCombos.title');
   const xmas = usePublicConfig().seasonalTheme === 'christmas';
+  const aiEnabled = useAiAdvisorEnabled();
+  // `aiOpened` giữ tấm đã nạp sau lần mở đầu để lần đóng chạy hết hiệu ứng trượt và lần mở sau không tải lại.
+  const [aiOpen, setAiOpen] = useState(false);
+  const [aiOpened, setAiOpened] = useState(false);
   const now = hydrated ? serverNow() : (initialFetchedAt ?? serverNow());
   // Trước hydrate `now` là giờ máy chủ dựng HTML (cùng mốc lọc hạn với JSON-LD của page.tsx) nên hai lượt vẽ đầu khớp nhau; sau hydrate là giờ thật.
   const views = giftCombosViews(q.data, now);
@@ -80,6 +87,23 @@ export default function GiftCombosView({ initial, initialFetchedAt }: { initial?
       <div style={{ marginTop: 'var(--space-stack-sm)' }}>
         <GiftCombosCallouts items={callouts} />
       </div>
+      {aiEnabled && (
+        <div data-testid="gift-ai-entry" style={{ marginTop: 'var(--space-stack-sm)' }}>
+          <Card variant="outline" padding={0}>
+            <ListRow
+              icon={<Icon icon={Sparkles} tone="brand" />}
+              title={giftAiCopy('entryTitle')}
+              subtitle={giftAiCopy('entrySub')}
+              trailing="chevron"
+              onPress={() => {
+                setAiOpened(true);
+                setAiOpen(true);
+              }}
+            />
+          </Card>
+        </div>
+      )}
+      {aiOpened && <GiftAiSheet open={aiOpen} onClose={() => setAiOpen(false)} />}
       <div role="status" data-testid="gift-combos-status" className={orphan ? 'mt-3 text-sm' : 'sr-only'}>
         {orphan && <p className={orphan.ok ? 'text-success-fg' : 'text-danger-fg'}>{orphan.text}</p>}
       </div>

@@ -1,17 +1,20 @@
 import { lazy, Suspense, useState, type CSSProperties } from 'react';
 import { Page, useNavigate } from 'zmp-ui';
 import { useQuery } from '@tanstack/react-query';
-import { Gift, Truck } from 'lucide-react';
+import { Gift, Sparkles, Truck } from 'lucide-react';
+import { giftAiCopy } from '@tubutree/app-core/commerce/gift-ai-combo';
 import { comboAddedCue, giftCombosCallouts, giftCombosViews, type CueCart, type GiftCombosCallout } from '@tubutree/app-core/commerce/gift-combos';
 import { giftLandingQuery } from '@tubutree/app-core/queries/bundle';
 import { serverNow } from '@tubutree/app-core/server-clock';
 import { fillCopy } from '@tubutree/app-core/shop-copy';
 import { useBundleAdd } from '../components/product/use-bundle-add';
-import { usePublicConfig } from '../hooks/use-public-config';
+import { useAiAdvisorEnabled, usePublicConfig } from '../hooks/use-public-config';
 import { RefillLandingEntry } from '../components/refill/refill-landing-entry';
 import { Card } from '../components/ui/card';
 import { ComboCard } from '../components/ui/combo-card';
 import { EmptyState, ErrorState } from '../components/ui/empty-state';
+import { Icon } from '../components/ui/icon';
+import { ListRow } from '../components/ui/list-row';
 import { PageHeader } from '../components/ui/page-header';
 import { Skeleton } from '../components/ui/skeleton';
 import { SR_ONLY } from '../components/ui/sr-only';
@@ -26,6 +29,8 @@ const LIST: CSSProperties = { display: 'flex', flexDirection: 'column', gap: 'va
 const CALLOUT_ICON = { freeship: Truck, gift: Gift } as const;
 // Noel Xanh (`theme.seasonal` = christmas): thẻ combo đội nắp tuyết, góc ruy băng, nút có ánh sáng chạy; kiểu nạp lười, mùa khác không tải.
 const ChristmasStyles = lazy(() => import('../components/season/christmas-styles'));
+// AI lắp combo quà Tết: tấm chọn chỉ tải khi khách chạm lối vào lần đầu (chunk lười `gift-ai-sheet`).
+const GiftAiSheet = lazy(() => import('../components/gift/gift-ai-sheet'));
 
 /** Hai mốc kèm đơn (Miễn phí giao hàng, quà dùng thử 0đ): chỉ là thông tin, không nút. Cùng `GiftCombosCallouts` của web. */
 function GiftCombosCallouts({ items }: { items: readonly GiftCombosCallout[] }) {
@@ -61,6 +66,10 @@ export default function GiftCombosPage() {
   const { add, busyId } = useBundleAdd();
   const xmas = usePublicConfig().seasonalTheme === 'christmas';
   const [cue, setCue] = useState<{ id: string; text: string } | null>(null);
+  const aiEnabled = useAiAdvisorEnabled();
+  // `aiOpened` giữ tấm đã nạp sau lần mở đầu để lần đóng chạy hết hiệu ứng trượt và lần mở sau không tải lại.
+  const [aiOpen, setAiOpen] = useState(false);
+  const [aiOpened, setAiOpened] = useState(false);
   const views = giftCombosViews(q.data, serverNow());
   const callouts = giftCombosCallouts(q.data);
 
@@ -79,6 +88,27 @@ export default function GiftCombosPage() {
         <div style={{ marginTop: 'var(--space-stack-sm)' }}>
           <GiftCombosCallouts items={callouts} />
         </div>
+        {aiEnabled && (
+          <div data-testid="gift-ai-entry" style={{ marginTop: 'var(--space-stack-sm)' }}>
+            <Card variant="outline" padding={0}>
+              <ListRow
+                icon={<Icon icon={Sparkles} tone="brand" />}
+                title={giftAiCopy('entryTitle')}
+                subtitle={giftAiCopy('entrySub')}
+                trailing="chevron"
+                onPress={() => {
+                  setAiOpened(true);
+                  setAiOpen(true);
+                }}
+              />
+            </Card>
+          </div>
+        )}
+        {aiOpened && (
+          <Suspense fallback={null}>
+            <GiftAiSheet open={aiOpen} onClose={() => setAiOpen(false)} />
+          </Suspense>
+        )}
         <div style={{ marginTop: 'var(--space-stack-md)' }}>
           {q.isLoading ? (
             <div style={LIST} aria-hidden="true">

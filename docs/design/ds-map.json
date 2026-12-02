@@ -1257,6 +1257,15 @@
       ]
     },
     {
+      "name": "GiftAiSheet",
+      "miniapp": "apps/miniapp/src/components/gift/gift-ai-sheet.tsx",
+      "web": "apps/web/src/components/gift/gift-ai-sheet.tsx",
+      "props": "GiftAiSheetProps",
+      "screens": [
+        "/gift-combos"
+      ]
+    },
+    {
       "name": "CartShipTo",
       "miniapp": "apps/miniapp/src/components/cart/cart-ship-to.tsx",
       "web": "apps/web/src/components/cart/cart-ship-to.tsx",

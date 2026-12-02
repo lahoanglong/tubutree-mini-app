@@ -21,6 +21,7 @@ import { PdpDetailRow } from '@/components/mini/pdp-detail-row';
 import { PointsToggleRow } from '@/components/mini/points-toggle-row';
 import { AdventGreenStrip, ChristmasHomeHero } from '@/components/home/season/christmas-home';
 import { TetHomeHero } from '@/components/home/season/tet-home';
+import { GiftAiSheet } from '@/components/gift/gift-ai-sheet';
 import { CartShipTo } from '@/components/cart/cart-ship-to';
 import { cartShipToView } from '@tubutree/app-core/commerce/cart-ship-to';
 import { OrderConsent } from '@/components/order-consent';
@@ -129,6 +130,19 @@ function RulesSheetDemo({ full }: { full: boolean }) {
         items={GALLERY_WASTE_ITEMS}
         rulesHref="/ds-gallery"
       />
+    </>
+  );
+}
+
+/** Tấm thật: chọn đủ người nhận và ngân sách thì gọi `POST /bundles/ai-gift-combo` của API đang chạy. */
+function GiftAiSheetDemo() {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <Button variant="secondary" onPress={() => setOpen(true)}>
+        Mở tấm AI lắp combo
+      </Button>
+      <GiftAiSheet open={open} onClose={() => setOpen(false)} />
     </>
   );
 }
@@ -563,6 +577,11 @@ export function DsGallery() {
           ))}
         </Group>
 
+        <Group name="gift-ai-sheet">
+          <Variant label="tấm chọn người nhận và ngân sách (gọi API thật)">
+            <GiftAiSheetDemo />
+          </Variant>
+        </Group>
         <Group name="tet-home-hero">
           {/* Thẻ thật theo phiên đang mở và giờ máy (tubu-w75-03): cây mai hái lộc, hàng đếm ngày tới Tết. */}
           <Variant label="thẻ cây mai theo phiên hiện tại">
