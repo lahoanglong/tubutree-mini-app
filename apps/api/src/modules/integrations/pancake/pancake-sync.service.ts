@@ -491,11 +491,16 @@ export class PancakeSyncService implements OnModuleInit {
 
   private variationPrices(
     v: PancakeVariationDTO,
-    prev: { retailPrice: number; pancakeHold: string | null } | null,
+    prev: { retailPrice: number; salePrice?: number | null; pancakeHold: string | null } | null,
   ): { prices: { retailPrice?: number; salePrice?: number | null }; noPrice: boolean } {
     const retail = positivePrice(v.retail_price);
     if (retail !== null) {
       const sale = positivePrice(v.sale_price);
+      // Nếu Pancake không gửi trường `sale_price` (undefined) mà biến thể đã có giá gạch ngang (retailPrice > salePrice === retail),
+      // giữ nguyên cặp giá gốc gạch ngang & giá bán lẻ thực tế để không bị lượt đồng bộ 15 phút xoá mất hiệu ứng giảm giá.
+      if (v.sale_price === undefined && prev && prev.salePrice != null && prev.salePrice === retail && prev.retailPrice > retail) {
+        return { prices: { retailPrice: prev.retailPrice, salePrice: prev.salePrice }, noPrice: false };
+      }
       if (sale !== null && sale >= retail) {
         this.warnSaleNotBelowRetail(v.id, sale, retail);
         return { prices: { retailPrice: retail, salePrice: null }, noPrice: false };
@@ -558,10 +563,15 @@ export class PancakeSyncService implements OnModuleInit {
     // "hàng chưa đổi từ lúc đọc" (xem `mediaPatch`), kẻo ảnh admin vừa lưu xen giữa bị đè bằng bản gộp tính từ ảnh đọc trước đó. `pancakeImages`
     // chỉ đồng bộ Pancake ghi nên đi thẳng. `videos` admin cũng sửa (link YouTube) nên hàng đã có ghi bằng lệnh có điều kiện "cột vẫn như lúc đọc".
     const mediaPatch = { images: merged.images, thumbnail: mergedThumb };
+    const incomingBase = positivePrice(sellable[0]?.retail_price) ?? existing?.basePrice ?? 0;
+    const preservedBase =
+      existing && existing.salePrice != null && existing.salePrice === incomingBase && existing.basePrice > incomingBase
+        ? existing.basePrice
+        : incomingBase;
     const baseData = {
       name,
       pancakeImages: imagesReported ? imgs : (existing?.pancakeImages ?? []),
-      basePrice: positivePrice(sellable[0]?.retail_price) ?? existing?.basePrice ?? 0,
+      basePrice: preservedBase,
     };
     // Chưa biến thể nào có giá (và sản phẩm chưa từng bán có giá) → chưa mở bán, kẻo hiện "0đ" ngoài danh mục.
     // Sản phẩm đang bán mà Pancake tạm trả thiếu giá thì giữ bán theo giá cũ như biến thể (variationPrices).
