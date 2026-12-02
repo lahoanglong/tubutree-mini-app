@@ -2,7 +2,7 @@ import { lazy, Suspense, useState, type CSSProperties } from 'react';
 import { Page, useNavigate } from 'zmp-ui';
 import { useQuery } from '@tanstack/react-query';
 import { Gift, Sparkles, Truck } from 'lucide-react';
-import { giftAiCopy } from '@tubutree/app-core/commerce/gift-ai-combo';
+import { GIFT_AI_ENTRY_COPY } from '@tubutree/app-core/commerce/gift-ai-entry';
 import { comboAddedCue, giftCombosCallouts, giftCombosViews, type CueCart, type GiftCombosCallout } from '@tubutree/app-core/commerce/gift-combos';
 import { giftLandingQuery } from '@tubutree/app-core/queries/bundle';
 import { serverNow } from '@tubutree/app-core/server-clock';
@@ -93,8 +93,8 @@ export default function GiftCombosPage() {
             <Card variant="outline" padding={0}>
               <ListRow
                 icon={<Icon icon={Sparkles} tone="brand" />}
-                title={giftAiCopy('entryTitle')}
-                subtitle={giftAiCopy('entrySub')}
+                title={GIFT_AI_ENTRY_COPY.title}
+                subtitle={GIFT_AI_ENTRY_COPY.sub}
                 trailing="chevron"
                 onPress={() => {
                   setAiOpened(true);

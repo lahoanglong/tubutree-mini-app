@@ -60,8 +60,6 @@ export const giftAiComboQuery = (http: HttpClient, recipient: GiftAiRecipient, b
 });
 
 export const GIFT_AI_COPY = {
-  entryTitle: 'AI lắp combo quà Tết',
-  entrySub: 'Chọn người nhận và ngân sách, AI lắp từ hàng còn trong kho',
   sheetTitle: 'AI lắp combo quà Tết',
   recipientLabel: 'Tặng ai?',
   budgetLabel: 'Ngân sách',
@@ -84,8 +82,6 @@ export type GiftAiCopyKey = keyof typeof GIFT_AI_COPY;
 
 /** Số ký tự tối đa khi điền giá trị xấu nhất (mã 20 ký tự, số tiền "1.250.000đ"). Chip ngân sách cả ba vừa một hàng ở khổ 375. */
 export const GIFT_AI_COPY_MAX: Record<GiftAiCopyKey, number> = {
-  entryTitle: 28,
-  entrySub: 64,
   sheetTitle: 28,
   recipientLabel: 16,
   budgetLabel: 16,

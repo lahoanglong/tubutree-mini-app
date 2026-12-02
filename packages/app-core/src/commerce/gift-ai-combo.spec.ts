@@ -14,6 +14,7 @@ import {
   type GiftAiComboDTO,
   type GiftAiCopyKey,
 } from './gift-ai-combo';
+import { GIFT_AI_ENTRY_COPY, GIFT_AI_ENTRY_COPY_MAX } from './gift-ai-entry';
 
 const NOW = Date.parse('2026-12-02T10:00:00Z');
 
@@ -83,6 +84,15 @@ describe('GIFT_AI_COPY', () => {
       for (const { pattern, use } of FORBIDDEN_TERMS) expect(text, `${key}: dùng "${use}"`).not.toMatch(pattern);
       expect(claimsIn(text), key).toEqual([]);
       expect(text.length, key).toBeLessThanOrEqual(GIFT_AI_COPY_MAX[key]);
+    }
+  });
+
+  it('chữ dòng lối vào (mô-đun riêng của trang) cũng không thuật ngữ cấm, không tuyên bố, không vượt ngân sách', () => {
+    for (const key of Object.keys(GIFT_AI_ENTRY_COPY) as (keyof typeof GIFT_AI_ENTRY_COPY)[]) {
+      const text = GIFT_AI_ENTRY_COPY[key];
+      for (const { pattern, use } of FORBIDDEN_TERMS) expect(text, `${key}: dùng "${use}"`).not.toMatch(pattern);
+      expect(claimsIn(text), key).toEqual([]);
+      expect(text.length, key).toBeLessThanOrEqual(GIFT_AI_ENTRY_COPY_MAX[key]);
     }
   });
 });
