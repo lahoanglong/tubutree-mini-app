@@ -15,6 +15,8 @@ function makeConfig(over: Record<string, string> = {}) {
     GEMINI_MODEL: 'gemini-x',
     ANTIGRAVITY_GATEWAY_URL: 'http://gw:8097',
     ANTIGRAVITY_GATEWAY_KEY: 'gw-key-test',
+    // Gateway chỉ chạy khi chọn rõ.
+    AI_ADVISOR_PROVIDER: 'antigravity',
     ...over,
   };
   return { get: (k: string) => base[k] } as unknown as ConfigService<Env, true>;
@@ -43,6 +45,14 @@ describe('LlmClient.completeVia', () => {
     expect(results).toEqual(['xong', 'xong', 'xong']);
     // Trần của AI tư vấn vẫn còn nguyên cho khách: lượt khách đầu tiên không bị 'busy'.
     await expect(c.complete(MSGS)).resolves.toBe('xong');
+  });
+
+  it('AI_ADVISOR_PROVIDER trống: completeVia(antigravity) không gọi gateway dù đủ URL + KEY', async () => {
+    const c = new LlmClient(makeConfig({ AI_ADVISOR_PROVIDER: '', DEEPSEEK_API_KEY: 'd' }));
+    post.mockResolvedValue({ data: { choices: [{ message: { content: 'DS' } }] } });
+    await expect(c.completeVia(['antigravity'], MSGS)).rejects.toBeInstanceOf(LlmUnavailableException);
+    await expect(c.completeVia(['antigravity', 'deepseek'], MSGS)).resolves.toBe('DS');
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 
   it('danh sách rỗng → LlmUnavailableException, không gọi mạng', async () => {

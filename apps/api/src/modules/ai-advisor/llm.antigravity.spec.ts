@@ -13,6 +13,8 @@ function makeConfig(over: Record<string, string> = {}) {
     GEMINI_MODEL: 'gemini-x',
     ANTIGRAVITY_GATEWAY_URL: 'http://gw:8097/',
     ANTIGRAVITY_GATEWAY_KEY: 'gw-key-test',
+    // Gateway chỉ chạy khi chọn rõ; ca tự chọn đặt lại AI_ADVISOR_PROVIDER: ''.
+    AI_ADVISOR_PROVIDER: 'antigravity',
     ...over,
   };
   return { get: (k: string) => base[k] } as unknown as ConfigService<Env, true>;
@@ -45,19 +47,27 @@ describe('LlmClient chọn provider', () => {
   it('chỉ có gateway URL không có KEY → chưa cấu hình', () => {
     expect(new LlmClient(makeConfig({ ANTIGRAVITY_GATEWAY_KEY: '' })).isConfigured()).toBe(false);
   });
-  it('đủ URL + KEY, không đặt selector → cấu hình và gọi antigravity trước deepseek', async () => {
-    fetchMock.mockResolvedValue(jsonRes(200, { result: ' ok ' }));
-    const c = new LlmClient(makeConfig({ DEEPSEEK_API_KEY: 'd' }));
+  it('đủ URL + KEY nhưng không chọn antigravity → không gọi gateway, dùng provider tự chọn; chỉ có gateway thì chưa cấu hình', async () => {
+    const c = new LlmClient(makeConfig({ AI_ADVISOR_PROVIDER: '', DEEPSEEK_API_KEY: 'd' }));
     const ds = jest.spyOn(c as never as { callDeepSeek: () => Promise<string> }, 'callDeepSeek').mockResolvedValue('DS');
     expect(c.isConfigured()).toBe(true);
-    expect(await c.complete(MSGS)).toBe('ok');
-    expect(ds).not.toHaveBeenCalled();
+    expect(c.hasProvider('antigravity')).toBe(false);
+    expect(await c.complete(MSGS)).toBe('DS');
+    expect(ds).toHaveBeenCalledTimes(1);
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(new LlmClient(makeConfig({ AI_ADVISOR_PROVIDER: '' })).isConfigured()).toBe(false);
   });
-  it('gateway lỗi → rơi sang deepseek khi để tự chọn', async () => {
+  it('AI_ADVISOR_PROVIDER=antigravity → chỉ gateway; gateway lỗi thì không rơi sang deepseek', async () => {
+    fetchMock.mockResolvedValue(jsonRes(200, { result: ' ok ' }));
+    const ok = new LlmClient(makeConfig({ DEEPSEEK_API_KEY: 'd' }));
+    expect(ok.hasProvider('antigravity')).toBe(true);
+    expect(await ok.complete(MSGS)).toBe('ok');
+
     fetchMock.mockResolvedValue(jsonRes(500, { error: 'agy_error' }));
     const c = new LlmClient(makeConfig({ DEEPSEEK_API_KEY: 'd' }));
-    jest.spyOn(c as never as { callDeepSeek: () => Promise<string> }, 'callDeepSeek').mockResolvedValue('DS');
-    expect(await c.complete(MSGS)).toBe('DS');
+    const ds = jest.spyOn(c as never as { callDeepSeek: () => Promise<string> }, 'callDeepSeek').mockResolvedValue('DS');
+    await expect(c.complete(MSGS)).rejects.toBeInstanceOf(LlmUnavailableException);
+    expect(ds).not.toHaveBeenCalled();
   });
   it('AI_ADVISOR_PROVIDER=deepseek → không gọi gateway dù có URL+KEY', async () => {
     const c = new LlmClient(makeConfig({ AI_ADVISOR_PROVIDER: 'deepseek', DEEPSEEK_API_KEY: 'd' }));

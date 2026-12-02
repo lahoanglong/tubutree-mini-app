@@ -16,7 +16,7 @@ export interface StoryDraftResult extends StoryDraft {
 export const STORY_AI_BUDGET_MS = 55_000;
 /** Còn dưới mức này thì không mở thêm provider: một lượt gọi AI không thể xong trong chừng đó. */
 export const STORY_AI_MIN_SLICE_MS = 8_000;
-/** Antigravity là đường miễn phí và thường nhanh; chậm hơn mức này thì nhường phần ngân sách còn lại cho Claude. */
+/** Gateway Antigravity (chỉ khi AI_ADVISOR_PROVIDER=antigravity) chậm hơn mức này thì nhường phần ngân sách còn lại cho Claude. */
 export const STORY_AI_GATEWAY_CAP_MS = 20_000;
 /** Số lượt soạn chạy cùng lúc. Mỗi lượt giữ một kết nối tới nhà cung cấp 20-50 giây và tốn tiền, nên chỉ cho hai. */
 export const STORY_AI_MAX_CONCURRENT = 2;
@@ -28,7 +28,8 @@ export const STORY_AI_MSG = {
 } as const;
 
 /**
- * AI soạn kịch bản câu chuyện cho Story Studio. Thứ tự: antigravity (miễn phí) > Claude trực tiếp > deepseek > gemini, chỉ thử provider đã cấu hình.
+ * AI soạn kịch bản câu chuyện cho Story Studio. Thứ tự: Claude trực tiếp > deepseek > gemini, chỉ thử provider đã cấu hình. Gateway Antigravity
+ * chỉ đứng đầu khi AI_ADVISOR_PROVIDER=antigravity (`LlmClient.hasProvider`); khoá gateway còn sót trong .env không làm nó được gọi.
  * Provider lỗi, hết giờ, hay trả JSON không dựng được kịch bản thì sang provider kế. Không ghi gì vào DB: kết quả chỉ là bản nháp để admin xem trước và bấm Lưu.
  * Có cổng đồng thời riêng, không dùng chung trần của AI tư vấn khách: soạn kịch bản chậm và đắt, không được chiếm chỗ của khách đang hỏi.
  * Log chỉ mang tên provider và loại lỗi, không bao giờ mang prompt, câu trả lời của model hay khoá.
