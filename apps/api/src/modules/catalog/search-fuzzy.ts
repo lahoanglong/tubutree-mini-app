@@ -1,5 +1,6 @@
 import { Prisma } from '@prisma/client';
 import { foldVietnamese } from './search-text';
+import { andChannelProductSql } from './miniapp-restricted';
 
 /** Cờ bước "chịu gõ sai" (từ đồng nghĩa + gần đúng). Tắt thì `/products` và `/search/suggest` giữ đúng id và thứ tự như trước. */
 export const SEARCH_FUZZY_FLAG = 'catalog.search_fuzzy_enabled';
@@ -41,6 +42,7 @@ export function fuzzyMatchSql(folded: string): Prisma.Sql {
     SELECT p.id, p.name FROM products p
     WHERE p."isActive" = true
       AND p."approvalStatus" = 'APPROVED'
+      ${andChannelProductSql('p')}
       AND ${folded} <% p."nameSearch"
     ORDER BY word_similarity(${folded}, p."nameSearch") DESC,
       p."isFeatured" DESC, (p."soldExternal" + p."soldApp") DESC, p.id ASC

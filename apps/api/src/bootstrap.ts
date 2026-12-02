@@ -6,6 +6,9 @@ import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import helmet from 'helmet';
 import { bodyParserErrorHandler, createBodyParsers, createPancakeWebhookTokenGuard, cspReportBodyParsers, eventsBodyParser, privateNoStoreForAuthenticated, requestInputGuard } from './common/body-limits';
 import { buildCorsPolicy, cookieAuthOriginGuard, FALLBACK_WEB_ORIGINS } from './common/cors';
+import { clientChannelMiddleware } from './common/client-channel';
+import { MINIAPP_HIDE_RESTRICTED_KEY } from './modules/catalog/miniapp-restricted';
+import { SystemConfigService } from './modules/system-config/system-config.service';
 import { CronLeaderService } from './common/cron-leader/cron-leader.service';
 import { SentryExceptionFilter } from './common/filters/sentry-exception.filter';
 import { PrismaExceptionFilter } from './common/filters/prisma-exception.filter';
@@ -115,6 +118,8 @@ async function createApp(rootModule: Type<unknown>, opts: BootstrapOptions): Pro
   // Trần theo nhóm route (mặc định 256kb; ảnh base64/CSV 10mb; webhook sự kiện nhỏ 64kb, Pancake 10mb), rồi duyệt khoá/phần tử/NUL trước ValidationPipe.
   app.use(...createBodyParsers(process.env.JWT_ACCESS_SECRET ?? '', Number(process.env.JWT_REFRESH_TTL_DAYS) || 30), bodyParserErrorHandler, requestInputGuard);
   app.use(privateNoStoreForAuthenticated);
+  // Đặt sau các parser: parser chạy tiếp chuỗi từ callback sự kiện luồng, ngữ cảnh kênh gắn trước đó có thể rơi mất.
+  app.use(clientChannelMiddleware(() => app.get(SystemConfigService).get<unknown>(MINIAPP_HIDE_RESTRICTED_KEY, true).then((v) => v !== false)));
   app.use(helmet());
   app.setGlobalPrefix('api');
   app.useGlobalPipes(createValidationPipe());

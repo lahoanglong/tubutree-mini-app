@@ -1,6 +1,9 @@
 import type { Campaign, CampaignAudience, CampaignLinkType, CampaignPlacement, Prisma } from '@prisma/client';
 import type { PrismaService } from '../../prisma/prisma.service';
 import { publicImage } from '../../common/public-image';
+import { hidesRestrictedProducts } from '../../common/client-channel';
+import { PUBLIC_PRODUCT_WHERE } from '../catalog/public-product';
+import { MINIAPP_RESTRICTED_BRANDS, MINIAPP_RESTRICTED_PRODUCT_WHERE, channelProductWhere, isMiniappRestrictedCategory } from '../catalog/miniapp-restricted';
 
 // Lấy dư số slide tối đa của carousel (5): app-core còn lọc đối tượng/lịch lần nữa trên máy khách nên cần chừa chỗ.
 export const BANNER_FETCH_LIMIT = 10;
@@ -58,8 +61,10 @@ export function compareBannerOrder(a: { id: string; sortOrder: number; startAt: 
   return a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
 }
 
+type BannerPrisma = Pick<PrismaService, 'campaign'> & Partial<Pick<PrismaService, 'product' | 'category' | 'brand' | 'campaignProduct'>>;
+
 export async function listLiveBanners(
-  prisma: Pick<PrismaService, 'campaign'>,
+  prisma: BannerPrisma,
   placement: CampaignPlacement,
   opts: { now?: Date; audience?: 'NEW' | 'RETURNING' } = {},
 ): Promise<CampaignBannerDTO[]> {
@@ -69,7 +74,75 @@ export async function listLiveBanners(
     take: BANNER_FETCH_LIMIT,
     select: { id: true, slug: true, title: true, image: true, linkType: true, linkValue: true, audience: true, startAt: true, endAt: true },
   });
-  return rows.map(toBannerDTO).filter((b): b is CampaignBannerDTO => b !== null);
+  const shown = hidesRestrictedProducts() ? await dropRestrictedBanners(prisma, rows) : rows;
+  return shown.map(toBannerDTO).filter((b): b is CampaignBannerDTO => b !== null);
+}
+
+/** Đích của một banner, đọc từ `linkType` + `linkValue` (đường nội bộ Mini App: `/product/<slug>`, `/brand/<slug>`, `/browse?category=<id>`). */
+function bannerTarget(r: Pick<BannerRow, 'linkType' | 'linkValue'>): { product?: string; category?: string; categoryId?: string; brand?: string } {
+  const v = r.linkValue?.trim() ?? '';
+  if (!v) return {};
+  if (r.linkType === 'PRODUCT') return { product: v };
+  if (r.linkType === 'CATEGORY') return { category: v };
+  if (r.linkType !== 'URL_INTERNAL') return {};
+  const product = /^\/product\/([^/?#]+)/.exec(v)?.[1];
+  const brand = /^\/brand\/([^/?#]+)/.exec(v)?.[1];
+  const categoryId = /[?&]category=([^&#]+)/.exec(v)?.[1];
+  const dec = (x: string | undefined) => (x === undefined ? undefined : safeDecode(x));
+  return { product: dec(product), brand: dec(brand), categoryId: dec(categoryId) };
+}
+
+function safeDecode(x: string): string {
+  try {
+    return decodeURIComponent(x);
+  } catch {
+    return x;
+  }
+}
+
+/**
+ * Mini App đang ẩn nhóm hàng hạn chế (catalog/miniapp-restricted.ts): bỏ banner dẫn tới sản phẩm, danh mục, thương hiệu của nhóm đó, và banner trang
+ * chiến dịch có sản phẩm mà không còn món nào khách Mini App thấy được (ảnh banner thường chụp chính món hàng).
+ */
+async function dropRestrictedBanners<R extends BannerRow>(prisma: BannerPrisma, rows: R[]): Promise<R[]> {
+  if (rows.length === 0 || !prisma.product || !prisma.category || !prisma.brand || !prisma.campaignProduct) return rows;
+  const { product: products, category: categories, brand: brands, campaignProduct } = prisma;
+  const targets = rows.map((r) => ({ r, t: bannerTarget(r) }));
+  const productSlugs = [...new Set(targets.flatMap(({ t }) => (t.product ? [t.product] : [])))];
+  const categorySlugs = [...new Set(targets.flatMap(({ t }) => (t.category ? [t.category] : [])))];
+  const brandSlugs = [...new Set(targets.flatMap(({ t }) => (t.brand ? [t.brand] : [])))];
+  const campaignIds = rows.filter((r) => r.linkType === 'CAMPAIGN_PAGE').map((r) => r.id);
+  const restrictedBrandNames = new Set(MINIAPP_RESTRICTED_BRANDS.map((b) => b.toLowerCase()));
+  const [hiddenProducts, cats, brandRows, campaignCounts] = await Promise.all([
+    productSlugs.length > 0
+      ? products.findMany({ where: { AND: [{ slug: { in: productSlugs } }, MINIAPP_RESTRICTED_PRODUCT_WHERE] }, select: { slug: true } })
+      : Promise.resolve([] as { slug: string }[]),
+    categorySlugs.length > 0 ? categories.findMany({ where: { slug: { in: categorySlugs } }, select: { id: true, slug: true } }) : Promise.resolve([] as { id: string; slug: string }[]),
+    brandSlugs.length > 0 ? brands.findMany({ where: { slug: { in: brandSlugs } }, select: { slug: true, name: true } }) : Promise.resolve([] as { slug: string; name: string }[]),
+    Promise.all(
+      campaignIds.map(async (id) => {
+        const [all, visible] = await Promise.all([
+          campaignProduct.count({ where: { campaignId: id, product: PUBLIC_PRODUCT_WHERE } }),
+          campaignProduct.count({ where: { campaignId: id, product: channelProductWhere(PUBLIC_PRODUCT_WHERE) } }),
+        ]);
+        return [id, all > 0 && visible === 0] as const;
+      }),
+    ),
+  ]);
+  const hiddenProductSlugs = new Set(hiddenProducts.map((p) => p.slug));
+  const categoryIdBySlug = new Map(cats.map((c) => [c.slug, c.id]));
+  const hiddenBrandSlugs = new Set(brandRows.filter((b) => restrictedBrandNames.has(b.name.toLowerCase())).map((b) => b.slug));
+  const emptiedCampaigns = new Set(campaignCounts.filter(([, emptied]) => emptied).map(([id]) => id));
+  return targets
+    .filter(({ r, t }) => {
+      if (t.product && hiddenProductSlugs.has(t.product)) return false;
+      // Mini App mở `/browse?category=<linkValue>` theo id danh mục; banner cũ có thể ghi slug, nên xét cả hai.
+      if (t.category && (isMiniappRestrictedCategory(t.category) || isMiniappRestrictedCategory(categoryIdBySlug.get(t.category) ?? ''))) return false;
+      if (t.categoryId && isMiniappRestrictedCategory(t.categoryId)) return false;
+      if (t.brand && hiddenBrandSlugs.has(t.brand)) return false;
+      return !emptiedCampaigns.has(r.id);
+    })
+    .map(({ r }) => r);
 }
 
 /** Trần số slug cho sitemap: chiến dịch đang chạy cùng lúc chỉ vài chục, trần này chỉ để bảo vệ máy chủ (cùng mức 500 với sản phẩm và gian hàng của sitemap). */

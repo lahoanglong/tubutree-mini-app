@@ -7,6 +7,8 @@ import { publicProductThumb } from '../../common/public-image';
 import { withCoverImages } from './card-select';
 import { ingredientNames } from './ingredient-names';
 import { PUBLIC_PRODUCT_WHERE, isPublicProduct } from './public-product';
+import { RESTRICTION_FACTS_SELECT, channelMssFactsSelect, channelProductWhere, isChannelVisible } from './miniapp-restricted';
+import { channelCacheKey } from '../../common/client-channel';
 import { VARIATION_ORDER_BY, sortVariationsByPrice } from './variation-order';
 import { isPartnerStore } from '../merchant/partner-store';
 import { merchantStoreUnavailableReason } from '../checkout/checkout-split';
@@ -96,12 +98,14 @@ export class ProductCompareService {
   async compare(slug: string): Promise<ProductCompare> {
     // Kiểm cờ trước đệm: tắt cờ thì 404 ngay cả với slug đã nằm trong đệm.
     if ((await this.config.get<unknown>(PDP_COMPARE_ENABLED_KEY, false)) !== true) throw new NotFoundException('Không tìm thấy.');
-    const hit = this.cache.get(slug);
+    // Khoá theo kênh: bảng của Mini App đang ẩn nhóm hàng hạn chế không chứa món của nhóm đó.
+    const key = `${channelCacheKey()}:${slug}`;
+    const hit = this.cache.get(key);
     if (hit && hit.expiresAt > Date.now()) return this.withEco(hit.value, hit.variations);
     const { value, variations } = await this.build(slug);
-    this.cache.delete(slug);
+    this.cache.delete(key);
     if (this.cache.size >= CACHE_MAX_KEYS) this.cache.delete(this.cache.keys().next().value as string);
-    this.cache.set(slug, { value, variations, expiresAt: Date.now() + CACHE_TTL_MS });
+    this.cache.set(key, { value, variations, expiresAt: Date.now() + CACHE_TTL_MS });
     return this.withEco(value, variations);
   }
 
@@ -120,13 +124,15 @@ export class ProductCompareService {
       where: { slug },
       select: {
         ...ITEM_SELECT,
+        ...RESTRICTION_FACTS_SELECT,
+        mssEnrichment: channelMssFactsSelect(),
         isActive: true,
         approvalStatus: true,
         forSegment: true,
         variations: { where: { isActive: true }, orderBy: VARIATION_ORDER_BY, select: VARIATION_SELECT },
       },
     });
-    if (!product || !isPublicProduct(product)) throw new NotFoundException('Không tìm thấy sản phẩm.');
+    if (!product || !isPublicProduct(product) || !isChannelVisible(product)) throw new NotFoundException('Không tìm thấy sản phẩm.');
 
     const variation = compareVariation(product.variations);
     const current: Picked = { row: product, variation, price: variation ? priceOf(variation) : (product.salePrice ?? product.basePrice) };
@@ -167,12 +173,12 @@ export class ProductCompareService {
     const group = nameGroup(product.name, product.brand);
     if (group === '' || product.forSegment.length === 0) return [];
     const rows = await this.prisma.product.findMany({
-      where: {
+      where: channelProductWhere({
         ...PUBLIC_PRODUCT_WHERE,
         id: { not: product.id },
         forSegment: { hasSome: product.forSegment },
         variations: { some: { isActive: true, stock: { gt: 0 } } },
-      },
+      }),
       select: {
         ...ITEM_SELECT,
         soldApp: true,

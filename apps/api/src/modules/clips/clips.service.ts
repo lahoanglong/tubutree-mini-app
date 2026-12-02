@@ -4,6 +4,8 @@ import { articleClaimTexts } from '@tubutree/shared-types';
 import { PrismaService } from '../../prisma/prisma.service';
 import { CatalogService } from '../catalog/catalog.service';
 import { isPublicProduct, PUBLIC_PRODUCT_WHERE } from '../catalog/public-product';
+import { MINIAPP_RESTRICTED_PRODUCT_WHERE, channelProductWhere } from '../catalog/miniapp-restricted';
+import { hidesRestrictedProducts } from '../../common/client-channel';
 import { newClipId } from './clip-id';
 import {
   CLIP_LIST_MAX,
@@ -98,6 +100,8 @@ export function clipClaimMessage(problems: readonly { field: 'title' | 'caption'
 }
 
 /** Con trỏ phân trang: mốc đăng và id của video cuối trang, mã hoá một chuỗi để máy khách không đoán cấu trúc. */
+/** Số lượt đọc tối đa để Mini App lấp đủ một trang video sau khi bỏ video chỉ gắn hàng hạn chế. */
+const CLIP_FILL_ROUNDS = 4;
 const encodeCursor = (v: { publishedAt: Date | null; id: string }): string => Buffer.from(`${(v.publishedAt ?? new Date(0)).toISOString()}|${v.id}`).toString('base64url');
 function decodeCursor(cursor: string): { at: Date; id: string } {
   const [iso, id] = Buffer.from(cursor, 'base64url').toString('utf8').split('|');
@@ -140,17 +144,29 @@ export class ClipsService {
     const and: Prisma.ShortVideoWhereInput[] = [this.publicWhere(new Date())];
     if (q.topic) and.push({ topic: { slug: q.topic } });
     if (q.product) {
-      const product = await this.prisma.product.findFirst({ where: { slug: q.product, ...PUBLIC_PRODUCT_WHERE }, select: { id: true } });
+      const product = await this.prisma.product.findFirst({ where: channelProductWhere({ slug: q.product, ...PUBLIC_PRODUCT_WHERE }), select: { id: true } });
       if (!product) return { items: [], nextCursor: null };
       and.push({ productIds: { has: product.id } });
     }
-    if (q.cursor) {
-      const { at, id } = decodeCursor(q.cursor);
-      and.push({ OR: [{ publishedAt: { lt: at } }, { publishedAt: at, id: { lt: id } }] });
+    const after = (c: { at: Date; id: string }): Prisma.ShortVideoWhereInput => ({ OR: [{ publishedAt: { lt: c.at } }, { publishedAt: c.at, id: { lt: c.id } }] });
+    let cursor = q.cursor ? decodeCursor(q.cursor) : null;
+    const items: ClipCard[] = [];
+    // Mini App bỏ video chỉ gắn hàng hạn chế (`toCards`): đọc tiếp tới khi đủ trang, để danh sách không trả trang rỗng mà vẫn còn trang sau.
+    // Web chỉ đọc một lượt như trước.
+    for (let round = 1; ; round++) {
+      const need = limit - items.length;
+      const rows = await this.prisma.shortVideo.findMany({
+        where: { AND: cursor ? [...and, after(cursor)] : and },
+        orderBy: [{ publishedAt: 'desc' }, { id: 'desc' }],
+        take: need + 1,
+      });
+      const page = rows.slice(0, need);
+      items.push(...(await this.toCards(page)));
+      if (rows.length <= need) return { items, nextCursor: null };
+      const next = encodeCursor(page[page.length - 1]!);
+      if (items.length >= limit || !hidesRestrictedProducts() || round >= CLIP_FILL_ROUNDS) return { items, nextCursor: next };
+      cursor = decodeCursor(next);
     }
-    const rows = await this.prisma.shortVideo.findMany({ where: { AND: and }, orderBy: [{ publishedAt: 'desc' }, { id: 'desc' }], take: limit + 1 });
-    const page = rows.slice(0, limit);
-    return { items: await this.toCards(page), nextCursor: rows.length > limit ? encodeCursor(page[page.length - 1]!) : null };
   }
 
   /** Dải "Video mẹo" của Trang chủ: vài video đăng gần nhất. */
@@ -172,8 +188,9 @@ export class ClipsService {
 
   async getPublic(id: string): Promise<ClipCard> {
     const row = await this.prisma.shortVideo.findFirst({ where: { id, ...this.publicWhere(new Date()) } });
-    if (!row) throw new NotFoundException('Không tìm thấy video');
-    return (await this.toCards([row]))[0]!;
+    const card = row ? (await this.toCards([row]))[0] : undefined;
+    if (!card) throw new NotFoundException('Không tìm thấy video');
+    return card;
   }
 
   // ---------- Quản trị ----------
@@ -389,8 +406,23 @@ export class ClipsService {
     return wanted;
   }
 
+  /**
+   * Mini App đang ẩn nhóm hàng hạn chế: bỏ video chỉ gắn sản phẩm của nhóm đó (video quay chính món hàng). Video gắn thêm món khác hay chỉ gắn bài
+   * Cẩm nang vẫn hiện, thẻ sản phẩm của nó đã qua lọc kênh ở `cardsByIds`.
+   */
+  private async channelRows<R extends Pick<ShortVideo, 'productIds'>>(rows: readonly R[]): Promise<R[]> {
+    if (!hidesRestrictedProducts()) return [...rows];
+    const ids = [...new Set(rows.flatMap((r) => r.productIds))];
+    if (ids.length === 0) return [...rows];
+    const restricted = new Set(
+      (await this.prisma.product.findMany({ where: { AND: [{ id: { in: ids } }, MINIAPP_RESTRICTED_PRODUCT_WHERE] }, select: { id: true } })).map((p) => p.id),
+    );
+    return rows.filter((r) => r.productIds.length === 0 || r.productIds.some((id) => !restricted.has(id)));
+  }
+
   /** Thẻ công khai: chỉ sản phẩm đang bán, theo thứ tự đã gắn. Một lần tra catalog cho cả trang. */
-  private async toCards(rows: readonly ShortVideo[]): Promise<ClipCard[]> {
+  private async toCards(all: readonly ShortVideo[]): Promise<ClipCard[]> {
+    const rows = await this.channelRows(all);
     const ids = [...new Set(rows.flatMap((r) => r.productIds.slice(0, CLIP_PRODUCTS_MAX)))];
     const byId = new Map((await this.catalog.cardsByIds(ids)).map((c) => [c.id, c]));
     return rows.map((r) => ({

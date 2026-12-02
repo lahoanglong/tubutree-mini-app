@@ -23,6 +23,15 @@ import { SearchMatchService } from './search-match.service';
 import { exactMatch, type TextMatch } from './search-fuzzy';
 import { CRON_TZ } from '../../common/cron-tz';
 import { PUBLIC_PRODUCT_WHERE, isPublicProduct } from './public-product';
+import {
+  RESTRICTION_FACTS_SELECT,
+  andChannelProductSql,
+  channelMssFactsSelect,
+  channelProductWhere,
+  isChannelVisible,
+  isMiniappRestrictedCategory,
+} from './miniapp-restricted';
+import { channelCacheKey } from '../../common/client-channel';
 import { loadRefillPairTable, refillPairProductIds } from './refill/refill-pair-table';
 import { cardPriceEpoch } from './card-price-signal';
 import { rankCacheKey } from './rank-cache-key';
@@ -115,6 +124,7 @@ export function textMatchSql(raw: string): Prisma.Sql {
     SELECT p.id FROM products p
     WHERE p."isActive" = true
       AND p."approvalStatus" = 'APPROVED'
+      ${andChannelProductSql('p')}
       AND ((${Prisma.join(terms, ' AND ')}) OR p.tags @> ARRAY[${tag}]::text[])
     ORDER BY (p."nameSearch" LIKE ${likePrefixPattern(raw)} ESCAPE '!') DESC,
       (p."nameSearch" LIKE ${likeContainsPattern(raw)} ESCAPE '!') DESC,
@@ -143,7 +153,7 @@ function standingOf(p: { id: string; basePrice: number; salePrice: number | null
 }
 
 /** Sản phẩm chưa có nhãn thật: `brand` đang lưu và nhãn suy từ tên (null khi tên không nói rõ một nhãn). */
-type GenericBrandEntry = { id: string; brand: string; inferred: string | null };
+type GenericBrandEntry = { id: string; brand: string; inferred: string | null; slug: string; categoryIds: string[]; mssEnrichment: { categoryIds: string[] } | null };
 
 /**
  * Điều kiện cột `products.brand` cho một nhãn. Nhãn còn chính tả cũ trong DB ("Sokfram" của "Sokfarm") khớp mọi cách ghi, không phân biệt hoa thường,
@@ -198,10 +208,11 @@ export class CatalogService {
   //   `invalidateCategoryCache()` (chỉ instance nhận lệnh). Tăng TTL ở đây mà không có invalidate sẽ làm vấn đề rõ hơn.
   // Khi scale → chuyển sang Redis (đã có trong compose), hoặc emit event từ sync job
   // để gọi invalidate trên TẤT CẢ instance.
-  private brandsCache: { value: unknown; expiresAt: number } | null = null;
+  // Khoá theo kênh (`channelCacheKey`): Mini App đang ẩn nhóm hàng hạn chế có số đếm riêng.
+  private readonly brandsCache = new Map<string, { value: unknown; expiresAt: number }>();
   // Sản phẩm công khai chưa có nhãn thật ("Tubu Tree"/rỗng) kèm nhãn suy từ tên (xem catalog-brand.ts ở shared-types). Cùng hạn chế per-instance như brandsCache.
   private genericBrandCache: { value: GenericBrandEntry[]; expiresAt: number } | null = null;
-  private categoriesCache: { tree: CategoryNode[]; flat: CategoryWithCount[]; expiresAt: number; enriched: boolean } | null = null;
+  private readonly categoriesCache = new Map<string, { tree: CategoryNode[]; flat: CategoryWithCount[]; expiresAt: number; enriched: boolean }>();
   // Id con theo id cha, cho lọc `?category=<cha>` gồm cả con. Cùng hạn chế per-instance như categoriesCache.
   private categoryChildrenCache: { value: Map<string, string[]>; expiresAt: number } | null = null;
   private readonly TTL_MS = 60_000;
@@ -735,7 +746,7 @@ export class CatalogService {
     if (query.hasRefill) and.push({ id: { in: await this.refillPairIds() } });
     if (query.onSale) and.push({ id: { in: await this.onSaleIds() } });
     if (and.length > 0) where.AND = and;
-    return where;
+    return channelProductWhere(where);
   }
 
   private refillIds: { ids: string[]; expiresAt: number } | null = null;
@@ -833,8 +844,13 @@ export class CatalogService {
   private readonly MATCH_TTL_MS = 60_000;
   private readonly MATCH_MAX_KEYS = 50;
 
+  /** Kết quả khớp của Mini App đã bỏ nhóm hàng hạn chế (`textMatchSql`), nên đệm riêng theo kênh. */
+  private matchKey(raw: string): string {
+    return `${channelCacheKey()}:${raw.toLowerCase()}`;
+  }
+
   private recallMatch(raw: string): TextMatch | undefined {
-    const hit = this.matchCache.get(raw.toLowerCase());
+    const hit = this.matchCache.get(this.matchKey(raw));
     return hit && hit.expiresAt > Date.now() ? hit.match : undefined;
   }
 
@@ -847,7 +863,7 @@ export class CatalogService {
     const exact = await this.exactIds(raw);
     const match = this.searchMatch ? await this.searchMatch.refine(raw, exact, (q) => this.exactIds(q)) : exactMatch(exact);
     if (remember) {
-      const key = raw.toLowerCase();
+      const key = this.matchKey(raw);
       // Xoá trước khi ghi: Map giữ vị trí cũ của khoá có sẵn, nên khoá vừa làm mới sẽ bị coi là cũ nhất và bỏ đầu tiên.
       this.matchCache.delete(key);
       if (this.matchCache.size >= this.MATCH_MAX_KEYS) this.matchCache.delete(this.matchCache.keys().next().value as string);
@@ -883,7 +899,7 @@ export class CatalogService {
   async listBrandProducts(slug: string, query: BrandProductsQuery) {
     const brand = await this.prisma.brand.findFirst({ where: { slug, isPublished: true }, select: { id: true } });
     if (!brand) throw new NotFoundException('Thương hiệu không tồn tại hoặc chưa đăng.');
-    return this.listPage({ ...PUBLIC_PRODUCT_WHERE, brandId: brand.id }, query);
+    return this.listPage(channelProductWhere({ ...PUBLIC_PRODUCT_WHERE, brandId: brand.id }), query);
   }
 
   /**
@@ -898,6 +914,8 @@ export class CatalogService {
         variations: { where: { isActive: true }, orderBy: VARIATION_ORDER_BY, select: this.publicVariationSelect },
         // Chỉ slug + cờ công khai của nhãn (không kéo cả bản ghi Brand: có ownerUserId): để tên nhãn ở PDP dẫn sang /brand/:slug.
         brandRef: { select: { slug: true, isPublished: true } },
+        // Danh mục MSS chỉ để kiểm nhóm hàng Mini App ẩn, bỏ khỏi phản hồi ngay dưới.
+        mssEnrichment: channelMssFactsSelect(),
         // take:20 — trang chi tiết không phân trang review; sản phẩm nhiều review sẽ load hết
         // nếu không giới hạn. FE cần xem thêm thì gọi endpoint /products/:slug/reviews riêng.
         reviews: {
@@ -922,10 +940,11 @@ export class CatalogService {
     });
     // P0 A2-03=A5-06=A6-04: SP chưa duyệt (PENDING_REVIEW) hoặc bị từ chối (REJECTED, kể cả từng
     // APPROVED rồi bị duyệt lại thành từ chối) không được lộ qua PDP công khai.
-    if (!product || !isPublicProduct(product)) {
+    // Mini App đang ẩn nhóm hàng hạn chế: liên kết cũ hay chia sẻ tới sản phẩm đó trả 404 như sản phẩm đã gỡ, web vẫn 200.
+    if (!product || !isPublicProduct(product) || !isChannelVisible(product)) {
       throw new NotFoundException('Không tìm thấy sản phẩm.');
     }
-    const { brandRef, storefront, ...tubuProduct } = product;
+    const { brandRef, storefront, mssEnrichment: _restrictionFacts, ...tubuProduct } = product;
     const enrichment = opts.enrichment ?? (await this.publishedEnrichment(product.id));
     const publicProduct = enrichment ? mergeEnrichment(tubuProduct, enrichment) : tubuProduct;
     // Nhãn chưa công khai thì /brand/:slug trả 404: không đưa slug ra để FE không dựng liên kết chết.
@@ -972,7 +991,7 @@ export class CatalogService {
   async related(slug: string) {
     const product = await this.prisma.product.findUnique({ where: { slug }, select: { id: true, brand: true } });
     if (!product) throw new NotFoundException('Không tìm thấy sản phẩm.');
-    const where: Prisma.ProductWhereInput = { ...PUBLIC_PRODUCT_WHERE, ...brandColumnWhere(product.brand), id: { not: product.id } };
+    const where = channelProductWhere({ ...PUBLIC_PRODUCT_WHERE, ...brandColumnWhere(product.brand), id: { not: product.id } });
     const siblings = await this.prisma.product.findMany({ where, select: { id: true, soldApp: true, soldExternal: true } });
     const ids = siblings
       .sort((x, y) => y.soldApp + y.soldExternal - (x.soldApp + x.soldExternal) || (x.id < y.id ? -1 : x.id > y.id ? 1 : 0))
@@ -1022,7 +1041,7 @@ export class CatalogService {
     }
     if (ids.length === 0) return [];
     const products = await this.prisma.product.findMany({
-      where: { id: { in: ids }, ...PUBLIC_PRODUCT_WHERE },
+      where: channelProductWhere({ id: { in: ids }, ...PUBLIC_PRODUCT_WHERE }),
       select: CARD_PRODUCT_SELECT,
     });
     const byId = new Map(products.map((p) => [p.id, p]));
@@ -1033,7 +1052,7 @@ export class CatalogService {
   async cardsByIds(ids: readonly string[]) {
     if (ids.length === 0) return [];
     const products = await this.prisma.product.findMany({
-      where: { id: { in: [...ids] }, ...PUBLIC_PRODUCT_WHERE },
+      where: channelProductWhere({ id: { in: [...ids] }, ...PUBLIC_PRODUCT_WHERE }),
       select: CARD_PRODUCT_SELECT,
     });
     const byId = new Map(products.map((p) => [p.id, p]));
@@ -1087,7 +1106,7 @@ export class CatalogService {
       const or: Prisma.ProductWhereInput[] = [];
       if (categorySet.length > 0) or.push({ categoryIds: { hasSome: categorySet } });
       if (followedBrandIds.length > 0) or.push({ brandId: { in: followedBrandIds } });
-      const where: Prisma.ProductWhereInput = { ...PUBLIC_PRODUCT_WHERE, OR: or };
+      const where = channelProductWhere({ ...PUBLIC_PRODUCT_WHERE, OR: or });
       items = await this.prisma.product.findMany({
         where,
         // take:200 — trước đây không giới hạn nên load HẾT sản phẩm khớp rồi mới sort+cắt 10
@@ -1099,7 +1118,7 @@ export class CatalogService {
 
     if (items.length === 0) {
       items = await this.prisma.product.findMany({
-        where: { ...PUBLIC_PRODUCT_WHERE, isFeatured: true },
+        where: channelProductWhere({ ...PUBLIC_PRODUCT_WHERE, isFeatured: true }),
         take: 200,
         select: RANK_SELECT,
       });
@@ -1121,7 +1140,7 @@ export class CatalogService {
       : sorted.slice(0, TAKE);
     if (picked.length === 0) return [];
     const rows = await this.prisma.product.findMany({
-      where: { ...PUBLIC_PRODUCT_WHERE, id: { in: picked.map((p) => p.id) } },
+      where: channelProductWhere({ ...PUBLIC_PRODUCT_WHERE, id: { in: picked.map((p) => p.id) } }),
       select: CARD_PRODUCT_SELECT,
     });
     const byId = new Map(rows.map((r) => [r.id, r]));
@@ -1129,12 +1148,14 @@ export class CatalogService {
   }
 
   async brands() {
-    if (this.brandsCache && this.brandsCache.expiresAt > Date.now()) {
-      return this.brandsCache.value;
+    const cacheKey = channelCacheKey();
+    const cached = this.brandsCache.get(cacheKey);
+    if (cached && cached.expiresAt > Date.now()) {
+      return cached.value;
     }
     const rows = await this.prisma.product.groupBy({
       by: ['brand'],
-      where: PUBLIC_PRODUCT_WHERE,
+      where: channelProductWhere(PUBLIC_PRODUCT_WHERE),
       _count: { _all: true },
     });
     const counts = await this.countByEffectiveBrand(rows);
@@ -1155,7 +1176,7 @@ export class CatalogService {
       if (tagline) taglineByName.set(canonical, tagline);
     }
     const value = [...counts].map(([brand, count]) => ({ brand, count, slug: slugByName.get(brand) ?? null, tagline: taglineByName.get(brand) ?? null }));
-    this.brandsCache = { value, expiresAt: Date.now() + this.TTL_MS };
+    this.brandsCache.set(cacheKey, { value, expiresAt: Date.now() + this.TTL_MS });
     return value;
   }
 
@@ -1170,7 +1191,7 @@ export class CatalogService {
     for (const r of rows) if (!isGenericCatalogBrand(r.brand)) add(canonicalCatalogBrand(r.brand), r._count._all);
     if (genericRows.length > 0) {
       const generic = new Set(genericRows.map((r) => r.brand));
-      for (const e of await this.genericBrandIndex()) if (generic.has(e.brand)) add(e.inferred ?? e.brand, 1);
+      for (const e of await this.genericBrandIndex()) if (generic.has(e.brand) && isChannelVisible(e)) add(e.inferred ?? e.brand, 1);
     }
     return counts;
   }
@@ -1179,10 +1200,17 @@ export class CatalogService {
     if (this.genericBrandCache && this.genericBrandCache.expiresAt > Date.now()) return this.genericBrandCache.value;
     const rows = await this.prisma.product.findMany({
       where: { ...PUBLIC_PRODUCT_WHERE, brand: { in: [...GENERIC_CATALOG_BRANDS] } },
-      select: { id: true, name: true, slug: true, brand: true },
+      select: { id: true, name: true, ...RESTRICTION_FACTS_SELECT },
       orderBy: { id: 'asc' },
     });
-    const value = rows.map((r) => ({ id: r.id, brand: r.brand, inferred: inferCatalogBrandFromTitle(r.name, r.slug, r.brand) }));
+    const value = rows.map((r) => ({
+      id: r.id,
+      brand: r.brand,
+      inferred: inferCatalogBrandFromTitle(r.name, r.slug, r.brand),
+      slug: r.slug,
+      categoryIds: r.categoryIds,
+      mssEnrichment: r.mssEnrichment,
+    }));
     this.genericBrandCache = { value, expiresAt: Date.now() + this.TTL_MS };
     return value;
   }
@@ -1217,7 +1245,7 @@ export class CatalogService {
 
   /** Admin đổi cây danh mục: `/categories`, `?flat=1` và phạm vi lọc theo cha đọc lại ngay thay vì chờ hết 60 giây. */
   invalidateCategoryCache(): void {
-    this.categoriesCache = null;
+    this.categoriesCache.clear();
     this.categoryChildrenCache = null;
     // Thứ tự đã nhớ của `?category=` (danh sách mặc định, Bán chạy) vừa lệch với danh mục mới gán.
     this.rankCache.clear();
@@ -1245,23 +1273,28 @@ export class CatalogService {
 
   private async loadCategories() {
     const enriched = await this.enrichmentOn();
-    if (this.categoriesCache && this.categoriesCache.expiresAt > Date.now() && this.categoriesCache.enriched === enriched) {
-      return this.categoriesCache;
+    const cacheKey = channelCacheKey();
+    const cached = this.categoriesCache.get(cacheKey);
+    if (cached && cached.expiresAt > Date.now() && cached.enriched === enriched) {
+      return cached;
     }
-    const [rows, products] = await Promise.all([
+    const productWhere = channelProductWhere(PUBLIC_PRODUCT_WHERE);
+    const [allRows, products] = await Promise.all([
       this.prisma.category.findMany({ orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }] }),
       enriched
         ? this.prisma.product
             .findMany({
-              where: PUBLIC_PRODUCT_WHERE,
+              where: productWhere,
               select: { categoryIds: true, mssEnrichment: { select: { state: true, categoryOverride: true, categoryIds: true } } },
             })
             .then((ps) => ps.map((p) => ({ categoryIds: effectiveCategoryIds(p) })))
         : this.prisma.product.findMany({
-            where: PUBLIC_PRODUCT_WHERE,
+            where: productWhere,
             select: { categoryIds: true },
           }),
     ]);
+    // Mini App đang ẩn nhóm hàng hạn chế: bỏ luôn danh mục của nhóm đó khỏi cây và danh sách phẳng, không chỉ đếm về 0.
+    const rows = cacheKey === 'mini' ? allRows.filter((c) => !isMiniappRestrictedCategory(c.id)) : allRows;
     const parentOf = new Map(rows.map((c) => [c.id, c.parentId]));
     const counts = new Map<string, number>();
     for (const p of products) {
@@ -1281,8 +1314,9 @@ export class CatalogService {
       if (parent) parent.children.push(node);
       else tree.push(node);
     }
-    this.categoriesCache = { tree, flat, expiresAt: Date.now() + this.TTL_MS, enriched };
-    return this.categoriesCache;
+    const entry = { tree, flat, expiresAt: Date.now() + this.TTL_MS, enriched };
+    this.categoriesCache.set(cacheKey, entry);
+    return entry;
   }
 
   async suggest(q: string) {
@@ -1302,7 +1336,7 @@ export class CatalogService {
     // Theo thứ tự liên quan của textMatchSql: lấy 8 id đầu rồi xếp lại đúng thứ tự đó (findMany không giữ thứ tự của `in`).
     const top = text.ids ? text.ids.slice(0, 8) : undefined;
     const found = await this.prisma.product.findMany({
-      where: { ...PUBLIC_PRODUCT_WHERE, AND: [top ? { id: { in: top } } : text.where] },
+      where: channelProductWhere({ ...PUBLIC_PRODUCT_WHERE, AND: [top ? { id: { in: top } } : text.where] }),
       take: 8,
       select: {
         id: true, slug: true, name: true, thumbnail: true, basePrice: true, salePrice: true,

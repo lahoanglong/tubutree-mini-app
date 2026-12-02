@@ -13,6 +13,7 @@ import { PrismaService } from '../../prisma/prisma.service';
 import { MssOrderEventRecorder } from '../integrations/mss/mss-order-event.recorder';
 import { WASTE_OPEN_STATUSES } from '../waste-exchange/waste.constants';
 import { CatalogService } from './catalog.service';
+import { channelCacheKey } from '../../common/client-channel';
 import { vnDateSeed } from './catalog-seed';
 import type { ProductQuery } from './dto/product-query.dto';
 
@@ -54,10 +55,18 @@ const newSlot = <T>(): Slot<T> => ({ value: null, inflight: null });
 @Injectable()
 export class HomeService {
   private readonly logger = new Logger(HomeService.name);
-  private staticSlot = newSlot<HomeStatic>();
+  // Một slot mỗi kênh (`channelCacheKey`): Mini App đang ẩn nhóm hàng hạn chế không được nhận bản dựng cho web, kể cả lượt dựng đang bay.
+  private readonly staticSlots = new Map<string, Slot<HomeStatic>>();
   // Tăng mỗi lần làm mới tay: lượt dựng đang bay lúc đó không được ghi bản cũ trở lại slot.
   private epoch = 0;
-  private flashSlot = newSlot<Block<HomePublic['flashActive']>>();
+  private readonly flashSlots = new Map<string, Slot<Block<HomePublic['flashActive']>>>();
+
+  private slotOf<T>(slots: Map<string, Slot<T>>): Slot<T> {
+    const key = channelCacheKey();
+    let slot = slots.get(key);
+    if (!slot) slots.set(key, (slot = newSlot<T>()));
+    return slot;
+  }
   // Dựng tay thay vì inject: BundlesModule import CatalogModule (cardsByIds), nên CatalogModule không import ngược lại (như banner dùng `listLiveBanners(prisma)`).
   private readonly bundles: BundlesService;
 
@@ -103,8 +112,8 @@ export class HomeService {
    */
   async getPublic(now: number = Date.now()): Promise<HomePublic> {
     const [stat, flashActive] = await Promise.all([
-      this.cached(this.staticSlot, now, PUBLIC_TTL_MS, () => this.buildStatic()),
-      this.cached(this.flashSlot, now, FLASH_TTL_MS, () => this.block('flashActive', () => this.flashSale.listActive())),
+      this.cached(this.slotOf(this.staticSlots), now, PUBLIC_TTL_MS, () => this.buildStatic()),
+      this.cached(this.slotOf(this.flashSlots), now, FLASH_TTL_MS, () => this.block('flashActive', () => this.flashSale.listActive())),
     ]);
     return { ...stat, flashActive: this.withServerNow(flashActive, now) };
   }
@@ -119,8 +128,7 @@ export class HomeService {
   /** Bỏ phần tĩnh đã nhớ (danh mục, nhãn...) để lần gọi kế tiếp dựng lại; admin đổi cây danh mục gọi hàm này. */
   invalidateStatic(): void {
     this.epoch++;
-    this.staticSlot.value = null;
-    this.staticSlot.inflight = null;
+    this.staticSlots.clear();
   }
 
   private async cached<T>(slot: Slot<T>, now: number, ttlMs: number, build: () => Promise<T>): Promise<T> {

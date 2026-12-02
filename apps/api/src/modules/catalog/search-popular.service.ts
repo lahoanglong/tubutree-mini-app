@@ -4,6 +4,8 @@ import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
 import { SystemConfigService } from '../system-config/system-config.service';
 import { foldVietnamese } from './search-text';
+import { andChannelProductSql, channelProductSql } from './miniapp-restricted';
+import { channelCacheKey, hidesRestrictedProducts } from '../../common/client-channel';
 
 export const SEARCH_POPULAR_FLAG = 'catalog.search_popular_enabled';
 export const SEARCH_POPULAR_TERMS_KEY = 'catalog.search_popular_terms';
@@ -76,6 +78,7 @@ export function popularSql(since: Date, limit = POPULAR_MAX): Prisma.Sql {
       SELECT 1 FROM products p
       WHERE p."isActive" = true
         AND p."approvalStatus" = 'APPROVED'
+        ${andChannelProductSql('p')}
         AND NOT EXISTS (
           SELECT 1 FROM unnest(string_to_array(g.k, ' ')) AS w(t)
           WHERE w.t <> '' AND strpos(p."nameSearch", w.t) = 0
@@ -88,7 +91,8 @@ export function popularSql(since: Date, limit = POPULAR_MAX): Prisma.Sql {
 @Injectable()
 export class SearchPopularService {
   private readonly logger = new Logger(SearchPopularService.name);
-  private cache: { terms: string[]; expiresAt: number } | null = null;
+  // Khoá theo kênh: Mini App đang ẩn nhóm hàng hạn chế chỉ nhận cụm có món nó thấy được.
+  private readonly cache = new Map<string, { terms: string[]; expiresAt: number }>();
 
   constructor(
     private readonly prisma: PrismaService,
@@ -99,10 +103,37 @@ export class SearchPopularService {
   async popular(): Promise<{ terms: string[] }> {
     if (!(await this.flag())) return { terms: [] };
     const now = Date.now();
-    if (this.cache && this.cache.expiresAt > now) return { terms: this.cache.terms };
-    const terms = mergePopular(await this.fromData(now), await this.fallback());
-    this.cache = { terms, expiresAt: now + CACHE_TTL_MS };
+    const key = channelCacheKey();
+    const hit = this.cache.get(key);
+    if (hit && hit.expiresAt > now) return { terms: hit.terms };
+    const merged = mergePopular(await this.fromData(now), await this.fallback());
+    const terms = hidesRestrictedProducts() ? await this.channelVisibleTerms(merged) : merged;
+    this.cache.set(key, { terms, expiresAt: now + CACHE_TTL_MS });
     return { terms };
+  }
+
+  /** Cụm dự phòng do admin nhập không qua lọc "có món đang bán" của `popularSql`: Mini App đang ẩn nhóm hàng hạn chế thì giữ cụm còn món nó thấy được. */
+  private async channelVisibleTerms(terms: string[]): Promise<string[]> {
+    if (terms.length === 0) return terms;
+    try {
+      const rows = await this.prisma.$queryRaw<{ t: string }[]>(Prisma.sql`
+        SELECT x.t FROM unnest(${terms}::text[]) AS x(t)
+        WHERE EXISTS (
+          SELECT 1 FROM products p
+          WHERE p."isActive" = true
+            AND p."approvalStatus" = 'APPROVED'
+            AND ${channelProductSql('p')}
+            AND NOT EXISTS (
+              SELECT 1 FROM unnest(string_to_array(vn_search_fold(x.t), ' ')) AS w(t)
+              WHERE w.t <> '' AND strpos(p."nameSearch", w.t) = 0
+            )
+        )`);
+      const kept = new Set(rows.map((r) => r.t));
+      return terms.filter((t) => kept.has(t));
+    } catch (err) {
+      this.logger.warn(`Không lọc được từ khoá phổ biến theo kênh: ${err instanceof Error ? err.message : String(err)}`);
+      return [];
+    }
   }
 
   private async flag(): Promise<boolean> {

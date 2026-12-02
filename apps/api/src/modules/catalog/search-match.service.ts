@@ -3,6 +3,8 @@ import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
 import { SystemConfigService } from '../system-config/system-config.service';
 import { PUBLIC_PRODUCT_WHERE } from './public-product';
+import { channelProductWhere } from './miniapp-restricted';
+import { channelCacheKey } from '../../common/client-channel';
 import { foldVietnamese } from './search-text';
 import {
   SEARCH_FUZZY_FLAG,
@@ -44,7 +46,8 @@ export interface SearchSynonymRow {
 export class SearchMatchService {
   private readonly logger = new Logger(SearchMatchService.name);
   private synonymCache: { rows: { term: string; canonical: string }[]; expiresAt: number } | null = null;
-  private vocabCache: { vocab: Vocabulary; expiresAt: number } | null = null;
+  // Theo kênh: từ vựng của Mini App không có tên hàng hạn chế, để "Có phải bạn muốn tìm" không gợi ra chúng.
+  private readonly vocabCache = new Map<string, { vocab: Vocabulary; expiresAt: number }>();
 
   constructor(
     private readonly prisma: PrismaService,
@@ -88,9 +91,10 @@ export class SearchMatchService {
 
   /** Cấu hình phiên chỉ sống trong transaction đọc này (SET LOCAL), không đổi kết nối dùng chung. */
   private fuzzy(folded: string): Promise<{ id: string; name: string }[]> {
+    const sql = fuzzyMatchSql(folded);
     return this.prisma.$transaction(async (tx) => {
       await tx.$queryRaw(fuzzySessionSql());
-      return tx.$queryRaw<{ id: string; name: string }[]>(fuzzyMatchSql(folded));
+      return tx.$queryRaw<{ id: string; name: string }[]>(sql);
     });
   }
 
@@ -104,10 +108,12 @@ export class SearchMatchService {
 
   private async vocabulary(): Promise<Vocabulary> {
     const now = Date.now();
-    if (this.vocabCache && this.vocabCache.expiresAt > now) return this.vocabCache.vocab;
-    const rows = await this.prisma.product.findMany({ where: PUBLIC_PRODUCT_WHERE, select: { name: true } });
+    const key = channelCacheKey();
+    const hit = this.vocabCache.get(key);
+    if (hit && hit.expiresAt > now) return hit.vocab;
+    const rows = await this.prisma.product.findMany({ where: channelProductWhere(PUBLIC_PRODUCT_WHERE), select: { name: true } });
     const vocab = buildVocabulary(rows.map((r) => r.name));
-    this.vocabCache = { vocab, expiresAt: now + VOCAB_TTL_MS };
+    this.vocabCache.set(key, { vocab, expiresAt: now + VOCAB_TTL_MS });
     return vocab;
   }
 
