@@ -23,6 +23,8 @@
     "reconcile:wallet": "tsx scripts/reconcile-wallet.ts",
     "wp-image:sync": "tsx scripts/wp-image-sync.ts",
     "blog:import-articles": "tsx scripts/import-blog-articles.ts",
+    "price:audit": "tsx scripts/audit-price-hygiene.ts",
+    "campaign:1212-tet": "tsx scripts/setup-campaign-1212-tet.ts",
     "clips:import": "tsx scripts/import-shorts.ts",
     "go-live:check": "tsx scripts/go-live-check.ts"
   },
