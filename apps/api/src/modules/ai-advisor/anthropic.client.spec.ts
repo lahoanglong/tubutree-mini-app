@@ -48,6 +48,17 @@ describe('AnthropicClient', () => {
     expect(body).not.toHaveProperty('thinking');
   });
 
+  it('jsonSchema đi vào output_config.format với model đời mới; model cũ (Haiku 4.5) không nhận format lẫn effort', async () => {
+    const schema = { type: 'object', additionalProperties: false, required: ['a'], properties: { a: { type: 'string' } } };
+    const fetchMock = jest.fn(async () => ok({ content: [{ type: 'text', text: '{"a":"x"}' }], stop_reason: 'end_turn' }));
+    global.fetch = fetchMock as never;
+    await client().complete('s', 'u', 10, 1000, { jsonSchema: schema });
+    await client({ ANTHROPIC_API_KEY: KEY, CLAUDE_API_MODEL: 'claude-haiku-4-5' }).complete('s', 'u', 10, 1000, { jsonSchema: schema });
+    const bodies = fetchMock.mock.calls.map((c) => JSON.parse((c as unknown as [string, RequestInit])[1].body as string) as Record<string, unknown>);
+    expect(bodies[0]!.output_config).toEqual({ effort: 'low', format: { type: 'json_schema', schema } });
+    expect(bodies[1]).not.toHaveProperty('output_config');
+  });
+
   it('stop_reason khác end_turn (max_tokens cụt JSON, refusal) là lỗi, dù có chữ', async () => {
     for (const stop of ['max_tokens', 'refusal']) {
       global.fetch = jest.fn(async () => ok({ content: [{ type: 'text', text: '{"steps":[' }], stop_reason: stop })) as never;

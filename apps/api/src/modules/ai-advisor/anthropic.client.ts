@@ -164,9 +164,11 @@ export class AnthropicClient {
   /**
    * Sonnet 5.5 từ chối (400) mọi `temperature`, `top_p`, `top_k` khác mặc định nên không gửi các tham số đó. Suy nghĩ thích ứng
    * mặc định bật và tính vào `max_tokens`; `effort: low` giữ phần suy nghĩ ngắn cho việc soạn JSON ngắn này (chỉ gửi khi model nhận, xem `acceptsEffort`).
+   * `jsonSchema` bật structured outputs, cũng chỉ với model đời mới; model cũ vẫn được dặn JSON trong prompt và người gọi tự kiểm.
    */
-  async complete(system: string, user: string, maxTokens: number, timeoutMs: number = DEFAULT_TIMEOUT_MS): Promise<string> {
+  async complete(system: string, user: string, maxTokens: number, timeoutMs: number = DEFAULT_TIMEOUT_MS, opts: { jsonSchema?: Record<string, unknown> } = {}): Promise<string> {
     if (!this.isConfigured()) throw new Error('Claude chưa cấu hình khoá.');
+    const modern = acceptsEffort(this.model);
     try {
       const { text, stopReason } = await postAnthropicMessage({
         key: this.key,
@@ -175,7 +177,8 @@ export class AnthropicClient {
         messages: [{ role: 'user', content: user }],
         maxTokens,
         timeoutMs,
-        lowEffort: acceptsEffort(this.model),
+        lowEffort: modern,
+        ...(opts.jsonSchema && modern ? { jsonSchema: opts.jsonSchema } : {}),
       });
       // max_tokens: JSON cụt giữa chừng; refusal: model từ chối. Cả hai đều không phải bản nháp dùng được.
       if (stopReason !== undefined && stopReason !== 'end_turn') throw new Error(`Claude dừng sớm: ${stopReason.slice(0, 30)}`);

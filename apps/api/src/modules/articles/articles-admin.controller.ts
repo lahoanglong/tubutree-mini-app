@@ -4,7 +4,7 @@ import { Roles } from '../../common/decorators/roles.decorator';
 import { AllowStaff } from '../../common/staff-permissions';
 import { ArticleAiService } from './article-ai.service';
 import { ArticlesService } from './articles.service';
-import { ArticleAiDraftDto, ArticleClaimsCheckDto, CreateArticleDto, PublishArticleDto, UpdateArticleDto } from './dto/article.dto';
+import { ArticleAiDraftDto, ArticleClaimsCheckDto, ArticleSeoDraftDto, CreateArticleDto, PublishArticleDto, UpdateArticleDto } from './dto/article.dto';
 
 /**
  * Soạn bài "Cẩm nang" (/admin/cam-nang). ADMIN và STAFF nhóm MARKETING soạn, lưu nháp và gửi duyệt; chỉ ADMIN đăng và gỡ.
@@ -34,6 +34,12 @@ export class ArticlesAdminController {
   @Post('ai-draft')
   aiDraft(@Body() dto: ArticleAiDraftDto) {
     return this.ai.draft(dto);
+  }
+
+  /** AI soạn bài SEO theo từ khoá: lưu ngay một bài nháp (DRAFT, không đăng) rồi trả bài đó để mở ra sửa. */
+  @Post('ai-seo-draft')
+  aiSeoDraft(@Body() dto: ArticleSeoDraftDto, @CurrentUser('sub') adminId: string) {
+    return this.ai.seoDraft(dto, adminId);
   }
 
   @Get(':id')

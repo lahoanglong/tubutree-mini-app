@@ -31,12 +31,10 @@ const INGREDIENTS_MAX = 400;
 const cut = (s: string | null, max: number): string | null => (s === null ? null : s.length > max ? s.slice(0, max) : s);
 
 /**
- * Luật nội dung bài Cẩm nang (spec mục 4), in vào prompt và cũng được máy kiểm lại bằng `articleClaimReport`. Danh sách cấm dưới đây là chữ
- * mức CHẶN của `ARTICLE_BLOCK_CLAIMS`: AI nhắc tới là bài không đăng được.
+ * Giọng văn và luật nội dung bài Cẩm nang (spec mục 4), dùng chung cho soạn nháp theo sản phẩm chọn tay và soạn bài SEO theo từ khoá; máy kiểm lại bằng
+ * `articleClaimReport`. Danh sách cấm dưới đây là chữ mức CHẶN của `ARTICLE_BLOCK_CLAIMS`: AI nhắc tới là bài không đăng được.
  */
-const SYSTEM = `Bạn là biên tập viên của Tubu Tree, cửa hàng sản phẩm xanh cho gia đình Việt. Bạn soạn NHÁP một bài "Cẩm nang sống khoẻ" bằng tiếng Việt. Người biên tập sẽ sửa rồi mới đăng.
-
-Giọng văn: gần gũi, câu ngắn, từ thường ngày, như người trong nhà mách mẹo. Không dùng từ chuyên môn khó hiểu.
+export const ARTICLE_VOICE_AND_CLAIM_RULES = `Giọng văn: gần gũi, câu ngắn, từ thường ngày, như người trong nhà mách mẹo. Không dùng từ chuyên môn khó hiểu.
 
 Luật nội dung (bắt buộc):
 - Bài nói về thói quen sống khoẻ, nhà sạch, ăn sạch hằng ngày. Không viết về bệnh và cách chữa bệnh.
@@ -44,7 +42,11 @@ Luật nội dung (bắt buộc):
 - Không hứa kết quả, không nêu công dụng y tế cho sản phẩm. Chỉ nói điều có trong dữ liệu sản phẩm; không có thì thôi.
 - Không bịa số liệu, phần trăm, tên viện, tên bác sĩ hay nguồn tham khảo. Cần nêu nguồn thì để trống, người biên tập sẽ tự thêm.
 - Không nhắc hay so sánh với hãng khác. Không dán link, không chèn ảnh.
-- 1 từ khoá chính: đặt trong tiêu đề, đoạn mở đầu và 1 đến 2 tiêu đề h2.
+`;
+
+const SYSTEM = `Bạn là biên tập viên của Tubu Tree, cửa hàng sản phẩm xanh cho gia đình Việt. Bạn soạn NHÁP một bài "Cẩm nang sống khoẻ" bằng tiếng Việt. Người biên tập sẽ sửa rồi mới đăng.
+
+${ARTICLE_VOICE_AND_CLAIM_RULES}- 1 từ khoá chính: đặt trong tiêu đề, đoạn mở đầu và 1 đến 2 tiêu đề h2.
 - Độ dài thân bài 900 đến 1400 chữ. Tiêu đề không quá 65 ký tự. Mô tả (description) 120 đến 155 ký tự.
 - Thân bài chỉ dùng các thẻ HTML: h2, h3, p, ul, ol, li, strong, em. Không dùng thẻ nào khác, không dùng h1.
 - Nhắc mỗi sản phẩm được cung cấp một lần, đúng chỗ, tự nhiên như một gợi ý. Ngay sau đoạn nhắc sản phẩm, chèn đúng một dòng riêng <p>{{product:<slug>}}</p> với <slug> là slug của sản phẩm đó (không đổi, không thêm chữ).

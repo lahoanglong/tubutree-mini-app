@@ -14,6 +14,7 @@ const mocks = vi.hoisted(() => ({
   publish: vi.fn(),
   unpublish: vi.fn(),
   aiDraft: vi.fn(),
+  aiSeo: vi.fn(),
   topics: vi.fn(),
   createTopic: vi.fn(),
   updateTopic: vi.fn(),
@@ -30,6 +31,7 @@ vi.mock('./articles-api', async (orig) => ({
   publishArticle: mocks.publish,
   unpublishArticle: mocks.unpublish,
   aiDraftArticle: mocks.aiDraft,
+  aiSeoDraftArticle: mocks.aiSeo,
   listAdminTopics: mocks.topics,
   createTopic: mocks.createTopic,
   updateTopic: mocks.updateTopic,
@@ -113,6 +115,12 @@ beforeEach(() => {
     bodyHtml: '<p>Bài do AI soạn.</p>',
     faq: [{ q: 'Có cần thoa lại không?', a: 'Có, sau 2 giờ.' }],
     slug: 'chon-kem-chong-nang-cho-be',
+    claims: { block: [], warn: [] },
+    legacyOverlap: [],
+  });
+  mocks.aiSeo.mockReset().mockResolvedValue({
+    article: full('s1', 'DRAFT', { title: 'Cách rửa bình sữa cho bé', focusKeyword: 'rửa bình sữa', coverImage: null }),
+    outline: ['Rửa ngay sau cữ bú', 'Phơi khô'],
     claims: { block: [], warn: [] },
     legacyOverlap: [],
   });
@@ -576,5 +584,37 @@ describe('ArticleEditor: vùng báo chữ và duyệt đăng', () => {
     await flush(6);
     expect(mocks.bySlugs).toHaveBeenCalledWith(expect.anything(), ['kem-chong-nang']);
     expect(c.querySelector('[data-testid="preview"]')!.textContent).toContain('|kem-chong-nang');
+  });
+});
+
+describe('ArticlesCard: AI soạn bài SEO', () => {
+  it('chỉ cần từ khoá; chủ đề chỉ liệt kê chủ đề đang bật, mặc định để AI tự chọn; xong thì mở bài nháp vừa lưu kèm dàn ý', async () => {
+    const c = await mount('STAFF');
+    const panel = c.querySelector<HTMLElement>('[data-testid="seo-draft-panel"]')!;
+    expect(btn(panel, 'AI soạn bài SEO')!.disabled).toBe(true);
+    const topic = labelled(panel, 'Chủ đề') as HTMLSelectElement;
+    await flush(2);
+    expect(Array.from(topic.options).map((o) => o.textContent)).toEqual(['AI tự chọn', 'Mẹ và bé']);
+    typeInto(labelled(panel, 'Từ khoá chính'), '  rửa bình sữa ');
+    click(btn(panel, 'AI soạn bài SEO'));
+    await flush(8);
+    expect(mocks.aiSeo).toHaveBeenCalledWith({ focusKeyword: 'rửa bình sữa', topicId: null });
+    expect(mocks.create).not.toHaveBeenCalled();
+    expect((labelled(c, 'Tiêu đề') as HTMLInputElement).value).toBe('Cách rửa bình sữa cho bé');
+    expect(c.textContent).toContain('AI đã soạn và lưu thành bản nháp, chưa đăng. Dàn ý: Rửa ngay sau cữ bú · Phơi khô.');
+  });
+
+  it('chọn chủ đề thì gửi kèm; AI lỗi thì báo ngay dưới hàng và vẫn ở danh sách', async () => {
+    mocks.aiSeo.mockRejectedValue(new ApiError('AI đang soạn bài khác, thử lại sau ít phút', 503));
+    const c = await mount();
+    const panel = c.querySelector<HTMLElement>('[data-testid="seo-draft-panel"]')!;
+    typeInto(labelled(panel, 'Từ khoá chính'), 'kem chống nắng');
+    selectValue(labelled(panel, 'Chủ đề'), 't1');
+    click(btn(panel, 'AI soạn bài SEO'));
+    await flush(8);
+    expect(mocks.aiSeo).toHaveBeenCalledWith({ focusKeyword: 'kem chống nắng', topicId: 't1' });
+    expect(panel.querySelector('[role="alert"]')!.textContent).toContain('AI đang soạn bài khác');
+    expect(c.querySelector('[aria-label="Danh sách bài"]')).not.toBeNull();
+    expect(unlabeledFields(panel)).toEqual([]);
   });
 });
