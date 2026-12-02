@@ -713,7 +713,7 @@ describe('CouponsService.previewMany', () => {
     const prisma = { coupon: { findMany }, user: { findUnique }, couponRedemption: { groupBy } } as unknown as PrismaService;
     const out = await new CouponsService(prisma).previewMany(['x1', ' X2 ', 'GONE'], 'u1', 100000);
     expect([...out.keys()]).toEqual(['X1', 'X2', 'GONE']);
-    expect((out.get('GONE') as Error).message).toBe('Mã giảm giá không tồn tại.');
+    expect((out.get('GONE') as Error).message).toBe('Mã giảm giá không tồn tại. Bạn kiểm tra lại mã rồi thử lại nhé.');
     expect(findMany).toHaveBeenCalledTimes(1);
     expect(findMany.mock.calls[0][0]).toEqual({ where: { code: { in: ['X1', 'X2', 'GONE'] } } });
     expect(findUnique).toHaveBeenCalledTimes(1);

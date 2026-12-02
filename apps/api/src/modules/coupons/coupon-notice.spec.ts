@@ -82,6 +82,6 @@ describe('couponShortfallOf: số tiền còn thiếu để đạt đơn tối t
 
   it('lý do khác đơn tối thiểu: không có số', () => {
     expect(couponShortfallOf(new CouponProductScopeError(['p1']))).toBeUndefined();
-    expect(couponShortfallOf(new BadRequestException('Mã giảm giá đã hết hạn hoặc chưa hiệu lực.'))).toBeUndefined();
+    expect(couponShortfallOf(new BadRequestException('Mã giảm giá đã hết hạn vào ngày 31/12/2026.'))).toBeUndefined();
   });
 });

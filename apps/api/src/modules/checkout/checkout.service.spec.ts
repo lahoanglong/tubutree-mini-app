@@ -1891,6 +1891,16 @@ describe('CheckoutService — chặn đơn sai giá / sai tổng / sai địa gi
       );
     });
 
+    it('mã còn trong giỏ nhưng thiếu đơn tối thiểu lúc đặt → lời báo kèm số tiền còn thiếu (tính trên phần hàng máy chủ xét)', async () => {
+      const b = build({
+        cartData: { ...CART, couponCode: 'XANH10' },
+        validateAndCompute: jest.fn().mockRejectedValue(new CouponMinOrderError(150000, 90000)),
+      });
+      expect(await totalChanged(b, 60)).toBe(
+        'Tổng tiền đơn vừa thay đổi từ 60đ thành 100đ. Mã chưa được áp dụng cho đơn này: Đơn tối thiểu 150.000đ để dùng mã này. Bạn mua thêm 60.000đ nữa là dùng được. Bạn xem lại trước khi đặt nhé.',
+      );
+    });
+
     it('không liên quan mã → câu trung tính nêu cả ưu đãi, không khẳng định riêng giá hoặc phí giao', async () => {
       expect(await totalChanged(build(), 60)).toBe(
         'Tổng tiền đơn vừa thay đổi từ 60đ thành 100đ do giá, phí giao hoặc ưu đãi vừa thay đổi. Bạn xem lại trước khi đặt nhé.',

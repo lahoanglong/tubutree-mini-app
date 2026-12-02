@@ -27,7 +27,9 @@ describe('classifyOrderError', () => {
   });
   it('message lỗi hết lượt coupon (chứa "giá" trong "giảm giá") → VALIDATION, KHÔNG phải PRICE_CHANGED', () => {
     expect(classifyOrderError('Mã giảm giá đã hết lượt sử dụng.')).toBe('VALIDATION');
-    expect(classifyOrderError('Mã giảm giá đã hết hạn hoặc chưa hiệu lực.')).toBe('VALIDATION');
+    expect(classifyOrderError('Mã giảm giá đã hết hạn vào ngày 31/12/2026.')).toBe('VALIDATION');
+    expect(classifyOrderError('Mã giảm giá chưa dùng được, bắt đầu từ ngày 05/12/2026.')).toBe('VALIDATION');
+    expect(classifyOrderError('Đơn tối thiểu 200.000đ để dùng mã này. Bạn mua thêm 52.000đ nữa là dùng được.')).toBe('VALIDATION');
   });
   it('message "Điểm Xanh" viết hoa chữ Đ (message thật từ checkout.service.ts) → BALANCE', () => {
     expect(

@@ -268,7 +268,7 @@ describe('yieldGreenBoxToCoupon: Hộp Xanh nhường mã mà nó làm hụt đ�
 
   it('mã hỏng vì lý do khác (hết hạn, hết lượt): giữ Hộp Xanh, không xét lại', async () => {
     const validate = jest.fn(async () => {
-      throw new BadRequestException('Mã giảm giá đã hết hạn hoặc chưa hiệu lực.');
+      throw new BadRequestException('Mã giảm giá đã hết hạn vào ngày 31/12/2026.');
     });
     await expect(yieldGreenBoxToCoupon(withBox, withoutBox, validate)).resolves.toBe(withBox);
     expect(validate).toHaveBeenCalledTimes(1);

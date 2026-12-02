@@ -64,6 +64,21 @@ export function couponShortfallOf(err: BadRequestException): number | undefined 
 }
 
 /**
+ * Câu nói thẳng số tiền còn thiếu, nối sau lý do "Đơn tối thiểu …" khi áp mã bị từ chối ngay (lỗi áp mã và lỗi đặt đơn không có "Mua thêm …" của app nối
+ * sau như lời báo ở giỏ). `shortfall` tính trên đúng phần hàng máy chủ xét; mã gắn sản phẩm (`scoped`) phải mua thêm đúng các sản phẩm đó.
+ */
+export function couponMissingSentence(shortfall: number, scoped = false): string {
+  return `Bạn mua thêm ${vnd(shortfall)}${scoped ? ' sản phẩm của mã này' : ''} nữa là dùng được.`;
+}
+
+/** Như `couponMissingSentence` từ chính lỗi đơn tối thiểu; undefined khi lỗi khác hoặc đã đủ mức. */
+export function couponMissingSentenceOf(err: unknown): string | undefined {
+  if (!(err instanceof CouponMinOrderError)) return undefined;
+  const shortfall = Math.max(0, err.minOrder - err.base);
+  return shortfall > 0 ? couponMissingSentence(shortfall, err.scoped) : undefined;
+}
+
+/**
  * Câu lý do mã bị từ chối để báo khách: mã gắn sản phẩm mà sản phẩm đó có trong giỏ nhưng chỉ ở giá giờ vàng (dòng giờ vàng bị
  * loại khỏi phần xét mã) thì nói đúng là đang giờ vàng, không nói "giỏ chưa có sản phẩm đó". Lỗi khác giữ nguyên thông điệp.
  */

@@ -4,6 +4,7 @@ import { PrismaService } from '../../prisma/prisma.service';
 import { OWN_COUPON_MSG, isCouponEligible, isOwnStaffCoupon, requiresRealUser } from './coupon-scope';
 import { isRealUser, REAL_USER_REQUIRED_MSG } from '../../common/real-user';
 import { assertFirstOrderInTx, hasPriorOrder } from '../../common/first-order';
+import { formatVnDate } from '../../common/vn-time';
 
 export const NEW_CUSTOMER_ONLY_MSG = 'Mã này chỉ dành cho khách đặt đơn đầu tiên tại Tubu Tree.';
 
@@ -68,7 +69,7 @@ export function couponProductIds(applyTo: unknown): string[] | null {
  * của cả ví (`previewMany`) đi qua cùng các bước này, chỉ khác cách đọc dữ liệu (từng mã hay gộp một lần cho cả ví).
  */
 function assertCouponLive(coupon: Coupon | null): asserts coupon is Coupon {
-  if (!coupon) throw new BadRequestException('Mã giảm giá không tồn tại.');
+  if (!coupon) throw new BadRequestException('Mã giảm giá không tồn tại. Bạn kiểm tra lại mã rồi thử lại nhé.');
   if (coupon.isActive === false) throw new BadRequestException('Mã giảm giá đã ngừng áp dụng.');
 }
 
@@ -78,9 +79,13 @@ function scopeOwnershipError(coupon: { scope?: string | null }): BadRequestExcep
   );
 }
 
+// Tách hai lý do: khách gặp mã chưa đến ngày dùng thì cần biết ngày bắt đầu, không phải câu "hết hạn" khiến họ bỏ mã.
 function assertCouponWindow(coupon: Coupon, now: Date): void {
-  if (now < coupon.startAt || now > coupon.endAt) {
-    throw new BadRequestException('Mã giảm giá đã hết hạn hoặc chưa hiệu lực.');
+  if (now < coupon.startAt) {
+    throw new BadRequestException(`Mã giảm giá chưa dùng được, bắt đầu từ ngày ${formatVnDate(coupon.startAt)}.`);
+  }
+  if (now > coupon.endAt) {
+    throw new BadRequestException(`Mã giảm giá đã hết hạn vào ngày ${formatVnDate(coupon.endAt)}.`);
   }
 }
 

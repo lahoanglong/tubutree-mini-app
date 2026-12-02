@@ -274,7 +274,7 @@ describe('CouponClaimService.claim — chen với admin đổi mã', () => {
       );
       if (claim.status === 'fulfilled') {
         is('nhận được thì đúng một dòng', owners(), ['u1']);
-        await expect(coupons.validateAndCompute(CODE, 'u1', 200_000)).rejects.toThrow('Mã giảm giá đã hết hạn hoặc chưa hiệu lực.');
+        await expect(coupons.validateAndCompute(CODE, 'u1', 200_000)).rejects.toThrow(/^Mã giảm giá đã hết hạn vào ngày \d{2}\/\d{2}\/\d{4}\.$/);
         seen.add('nhận');
       } else {
         expectRefused(claim, EXPIRED);
@@ -384,7 +384,7 @@ describe('CouponClaimService.claimHiddenForCart — race', () => {
   it('mã đã nhận rồi thì gõ ở giỏ không ném lỗi dù mã vừa hết hạn hoặc khách đã dùng hết lượt: giỏ tự báo đúng lý do của nó', async () => {
     const expired = setup({ coupon: { usageLimit: 1, endAt: past(), startAt: new Date(Date.now() - 2 * 864e5) }, claimedBy: ['u1'] });
     await expect(expired.claims.claimHiddenForCart('u1', CODE)).resolves.toBeUndefined();
-    await expect(expired.coupons.validateAndCompute(CODE, 'u1', 200_000)).rejects.toThrow('Mã giảm giá đã hết hạn hoặc chưa hiệu lực.');
+    await expect(expired.coupons.validateAndCompute(CODE, 'u1', 200_000)).rejects.toThrow(/^Mã giảm giá đã hết hạn vào ngày \d{2}\/\d{2}\/\d{4}\.$/);
 
     const used = setup({ coupon: { usageLimit: 1 }, claimedBy: ['u1'] });
     used.db.seed('couponRedemption', [{ couponId: 'c1', userId: 'u1', orderId: 'o0' }]);

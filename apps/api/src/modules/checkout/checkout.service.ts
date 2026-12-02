@@ -102,6 +102,7 @@ import {
   couponFlashExcludedNotice,
   couponFreeshipThresholdReason,
   couponFreeshipTubuPartReason,
+  couponMissingSentence,
   couponNotAppliedNotice,
   couponRejectReason,
   couponShortfallOf,
@@ -593,7 +594,10 @@ export class CheckoutService {
       throw totalChangedError(
         totalChangedMessage(dto.expectedTotal, computed.total, {
           removed: cart.couponRemoved ?? null,
-          notAppliedNotice: cart.couponCode && !computed.couponApplied ? computed.couponNotice : null,
+          notAppliedNotice:
+            cart.couponCode && !computed.couponApplied && computed.couponNotice
+              ? (computed.couponShortfall ? `${computed.couponNotice} ${couponMissingSentence(computed.couponShortfall)}` : computed.couponNotice)
+              : null,
         }),
       );
     }
