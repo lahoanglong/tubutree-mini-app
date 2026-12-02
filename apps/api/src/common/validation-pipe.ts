@@ -52,6 +52,7 @@ export const FIELD_LABELS: Record<string, string> = {
   note: 'Ghi chú',
   fullName: 'Họ tên',
   recipient: 'Người nhận',
+  budget: 'Ngân sách',
   phone: 'Số điện thoại',
   email: 'Email',
   street: 'Địa chỉ',

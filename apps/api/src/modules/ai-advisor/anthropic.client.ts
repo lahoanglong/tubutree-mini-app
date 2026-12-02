@@ -50,6 +50,11 @@ export interface AnthropicRequest {
   timeoutMs: number;
   /** `output_config.effort: low` chỉ model đời mới nhận (Sonnet 5.5); Haiku 4.5 trả 400, nên chỉ bật khi người gọi chắc chắn (`acceptsEffort`). */
   lowEffort?: boolean;
+  /**
+   * Ép câu trả lời theo JSON Schema (`output_config.format`, structured outputs): chữ trả về luôn là JSON đúng dạng, người gọi vẫn kiểm giá trị.
+   * Schema phải có `additionalProperties: false` và `required` ở mọi object.
+   */
+  jsonSchema?: Record<string, unknown>;
 }
 
 export interface AnthropicReply {
@@ -96,7 +101,7 @@ export async function postAnthropicMessage(req: AnthropicRequest): Promise<Anthr
       body: JSON.stringify({
         model: req.model,
         max_tokens: req.maxTokens,
-        ...(req.lowEffort ? { output_config: { effort: 'low' } } : {}),
+        ...outputConfig(req),
         ...(fallback ? { fallbacks: 'default' } : {}),
         ...(req.system ? { system: req.system } : {}),
         messages: req.messages,
@@ -127,6 +132,14 @@ export async function postAnthropicMessage(req: AnthropicRequest): Promise<Anthr
   } finally {
     clearTimeout(timer);
   }
+}
+
+function outputConfig(req: Pick<AnthropicRequest, 'lowEffort' | 'jsonSchema'>): { output_config?: Record<string, unknown> } {
+  const config: Record<string, unknown> = {
+    ...(req.lowEffort ? { effort: 'low' } : {}),
+    ...(req.jsonSchema ? { format: { type: 'json_schema', schema: req.jsonSchema } } : {}),
+  };
+  return Object.keys(config).length > 0 ? { output_config: config } : {};
 }
 
 /**

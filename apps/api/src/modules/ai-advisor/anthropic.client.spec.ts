@@ -1,5 +1,5 @@
 import { ConfigService } from '@nestjs/config';
-import { acceptsEffort, acceptsRefusalFallback, AnthropicClient, AnthropicTruncatedError } from './anthropic.client';
+import { acceptsEffort, acceptsRefusalFallback, AnthropicClient, AnthropicTruncatedError, postAnthropicMessage } from './anthropic.client';
 
 const KEY = 'test-key-0123456789-secret';
 
@@ -181,6 +181,23 @@ describe('acceptsEffort / acceptsRefusalFallback', () => {
       const body = JSON.parse(old.body as string) as Record<string, unknown>;
       expect(body).not.toHaveProperty('fallbacks');
       expect(body).not.toHaveProperty('output_config');
+    } finally {
+      global.fetch = realFetch;
+    }
+  });
+
+  it('jsonSchema đi vào output_config.format cùng effort; không có thì không gửi format', async () => {
+    const fetchMock = jest.fn(async () => ok({ content: [{ type: 'text', text: '{}' }], stop_reason: 'end_turn' }));
+    const realFetch = global.fetch;
+    global.fetch = fetchMock as never;
+    try {
+      const schema = { type: 'object', additionalProperties: false, required: [], properties: {} };
+      await postAnthropicMessage({ key: KEY, model: 'claude-sonnet-5-5', system: 's', messages: [{ role: 'user', content: 'u' }], maxTokens: 10, timeoutMs: 1000, lowEffort: true, jsonSchema: schema });
+      const first = JSON.parse((fetchMock.mock.calls[0] as unknown as [string, RequestInit])[1].body as string) as Record<string, unknown>;
+      expect(first.output_config).toEqual({ effort: 'low', format: { type: 'json_schema', schema } });
+      await postAnthropicMessage({ key: KEY, model: 'claude-haiku-4-5-20251001', system: 's', messages: [{ role: 'user', content: 'u' }], maxTokens: 10, timeoutMs: 1000, jsonSchema: schema });
+      const second = JSON.parse((fetchMock.mock.calls[1] as unknown as [string, RequestInit])[1].body as string) as Record<string, unknown>;
+      expect(second.output_config).toEqual({ format: { type: 'json_schema', schema } });
     } finally {
       global.fetch = realFetch;
     }

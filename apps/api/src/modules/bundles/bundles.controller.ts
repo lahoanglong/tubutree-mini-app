@@ -1,12 +1,18 @@
-import { Controller, DefaultValuePipe, Get, Param, ParseIntPipe, Query } from '@nestjs/common';
+import { Body, Controller, DefaultValuePipe, Get, HttpCode, Param, ParseIntPipe, Post, Query } from '@nestjs/common';
+import { Throttle } from '@nestjs/throttler';
 import { Public } from '../../common/decorators/public.decorator';
 import { PublicCache } from '../../common/decorators/public-cache.decorator';
 import { BundlesService, HOME_COMBOS_DEFAULT } from './bundles.service';
+import { GiftAiComboDto } from './dto/bundle.dto';
+import { GiftAiComboService } from './gift-ai-combo.service';
 
 /** Combo và mua kèm: công khai, không phụ thuộc người gọi nên cache chung. Giá thật vẫn tính lại ở giỏ/báo giá/đặt đơn. */
 @Controller()
 export class BundlesController {
-  constructor(private readonly bundles: BundlesService) {}
+  constructor(
+    private readonly bundles: BundlesService,
+    private readonly giftAi: GiftAiComboService,
+  ) {}
 
   @Public()
   @PublicCache('CATALOG')
@@ -28,6 +34,18 @@ export class BundlesController {
   @Get('bundles/gift-landing')
   giftLanding() {
     return this.bundles.giftLanding();
+  }
+
+  /**
+   * AI lắp combo quà Tết 1 chạm (trang Bộ quà tặng). Công khai, không cache chung: kết quả theo kênh (Mini App lọc nhóm hàng hạn chế) và giá/tồn lúc gọi.
+   * POST vì mỗi lượt có thể gọi Claude; trần theo IP chặn bấm dồn, máy chủ còn bộ đệm 15 phút theo (kênh, người nhận, ngân sách).
+   */
+  @Public()
+  @Post('bundles/ai-gift-combo')
+  @HttpCode(200)
+  @Throttle({ default: { ttl: 60_000, limit: 12 } })
+  aiGiftCombo(@Body() dto: GiftAiComboDto) {
+    return this.giftAi.suggest(dto.recipient, dto.budget);
   }
 
   /** Trang ghép Hộp Xanh: món đủ điều kiện nhóm theo danh mục, kèm bảng bậc. Cờ tắt trả `enabled: false`. */

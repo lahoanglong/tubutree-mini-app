@@ -5,7 +5,8 @@ import { BundlesController } from './bundles.controller';
 
 describe('BundlesController', () => {
   const svc = { forProduct: jest.fn().mockResolvedValue({ combos: [], addons: [] }), homeCombos: jest.fn().mockResolvedValue([]), giftLanding: jest.fn().mockResolvedValue({ combos: [], freeshipThreshold: 199_000, giftTrialMinOrder: null }) };
-  const ctrl = new BundlesController(svc as never);
+  const giftAi = { suggest: jest.fn().mockResolvedValue({ combos: [], source: 'pick' }) };
+  const ctrl = new BundlesController(svc as never, giftAi as never);
 
   it('các route đều công khai và cache chung CATALOG', () => {
     for (const name of ['forProduct', 'homeCombos', 'giftLanding'] as const) {
@@ -31,5 +32,14 @@ describe('BundlesController', () => {
     expect(svc.forProduct).toHaveBeenCalledWith('sp-a');
     await ctrl.homeCombos(3);
     expect(svc.homeCombos).toHaveBeenCalledWith(3);
+  });
+
+  it('AI lắp combo quà: POST bundles/ai-gift-combo công khai, KHÔNG cache chung (kết quả theo kênh và giá lúc gọi), chuyển thẳng người nhận + ngân sách', async () => {
+    const fn = BundlesController.prototype.aiGiftCombo;
+    expect(Reflect.getMetadata('path', fn)).toBe('bundles/ai-gift-combo');
+    expect(Reflect.getMetadata(IS_PUBLIC_KEY, fn)).toBe(true);
+    expect(Reflect.getMetadata(PUBLIC_CACHE_POLICY_KEY, fn)).toBeUndefined();
+    await expect(ctrl.aiGiftCombo({ recipient: 'partner', budget: '500k-1m' })).resolves.toEqual({ combos: [], source: 'pick' });
+    expect(giftAi.suggest).toHaveBeenCalledWith('partner', '500k-1m');
   });
 });
