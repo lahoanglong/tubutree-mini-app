@@ -16,7 +16,7 @@ import {
   rankByKeyword,
   type ArticleSeoCandidate,
 } from './article-seo-prompt';
-import { ArticlesService } from './articles.service';
+import { ArticlesService, RESERVED_SLUGS } from './articles.service';
 
 /** Bài 900–1400 chữ cộng phần suy nghĩ của model nằm trong `max_tokens`: chừa dư để JSON không bị cụt. */
 export const ARTICLE_AI_MAX_TOKENS = 4500;
@@ -205,10 +205,11 @@ export class ArticleAiService {
     return rankByKeyword(candidates, focusKeyword).slice(0, ARTICLE_SEO_POOL_MAX);
   }
 
-  /** Slug chưa bài nào dùng: thêm "-2", "-3"... khi trùng, vẫn trong `ARTICLE_SLUG_MAX`. */
+  /** Slug chưa bài nào dùng và không trùng đường dành riêng: thêm "-2", "-3"... khi trùng, vẫn trong `ARTICLE_SLUG_MAX`. Lưu trượt vì slug là đã mất lượt gọi AI. */
   private async freeSlug(base: string): Promise<string> {
     const head = base.slice(0, ARTICLE_SLUG_MAX - 4).replace(/-+$/, '') || SLUG_FALLBACK;
     const taken = new Set((await this.prisma.article.findMany({ where: { slug: { startsWith: head } }, select: { slug: true } })).map((a) => a.slug));
+    RESERVED_SLUGS.forEach((s) => taken.add(s));
     if (!taken.has(base)) return base;
     for (let n = 2; ; n += 1) {
       const slug = `${head}-${n}`;

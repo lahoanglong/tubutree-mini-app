@@ -43,7 +43,8 @@ export interface GiftAiComboReply {
   source: 'ai' | 'pick';
 }
 
-// Công khai, không theo người: `anonymous` để khách đã đăng nhập không phải chờ làm mới phiên. Mini App vẫn gắn `X-Client-Platform` nên máy chủ lọc theo kênh.
+// Công khai, không theo người: trên web `anonymous` gửi không kèm phiên nên khỏi chờ làm mới phiên. Mini App bỏ qua cờ này (POST vẫn chờ phiên đang làm mới,
+// tối đa 15 giây; thêm đường vào danh sách bỏ chờ sẽ đổi gói đầu) và luôn gắn `X-Client-Platform`, nên máy chủ lọc theo kênh.
 export const postGiftAiCombo = (http: HttpClient, recipient: GiftAiRecipient, budget: GiftAiBudget) =>
   http.post<GiftAiComboReply>('/bundles/ai-gift-combo', { recipient, budget }, { anonymous: true });
 

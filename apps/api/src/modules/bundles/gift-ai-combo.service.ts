@@ -10,6 +10,9 @@ import { CatalogService } from '../catalog/catalog.service';
 import { channelProductWhere } from '../catalog/miniapp-restricted';
 import { PUBLIC_PRODUCT_WHERE } from '../catalog/public-product';
 import { LEGACY_FAKE_PANCAKE_PREFIX } from '../integrations/pancake/pancake-fulfilment';
+import { applyQuantityTiers, effectiveQuantityTiers, loadDefaultQuantityTiers } from '../pricing/quantity-tiers';
+import { ComboService, goodsAfterComboOf } from '../storefront/combo.service';
+import { SystemConfigService } from '../system-config/system-config.service';
 import { loadFlashFootprint } from './bundle-read';
 import {
   bestGiftCoupon,
@@ -30,6 +33,8 @@ import {
 } from './gift-ai-combo';
 
 type CardOf = Awaited<ReturnType<CatalogService['cardsByIds']>>[number];
+type QuantityTiers = ReturnType<typeof effectiveQuantityTiers>;
+type GiftRun = { plans: GiftComboPlan[]; source: 'ai' | 'pick' };
 
 export interface GiftAiComboItemDTO {
   productId: string;
@@ -47,7 +52,10 @@ export interface GiftAiComboDTO {
   items: GiftAiComboItemDTO[];
   /** Tổng giá lẻ (giá x số lượng), cùng số giỏ tính khi thêm cả combo. */
   total: number;
-  /** Mã công khai giảm nhiều nhất cho tổng này; giỏ và bước thanh toán vẫn kiểm lại điều kiện của khách. */
+  /**
+   * Mã công khai giảm nhiều nhất, tính như giỏ: trên tiền hàng sau combo toàn sàn và "Mua nhiều giảm sâu" (không phải `total`), để mã có đơn tối thiểu
+   * không bị giỏ từ chối. Giỏ và bước thanh toán vẫn kiểm lại điều kiện của khách.
+   */
   coupon: { code: string; discount: number } | null;
 }
 
@@ -83,9 +91,9 @@ export class GiftAiComboService {
   private readonly key: string;
   private readonly model: string;
   private readonly enabled: boolean;
-  private readonly plans = new Map<string, { plans: GiftComboPlan[]; source: 'ai' | 'pick'; expiresAt: number }>();
-  private readonly inflight = new Map<string, Promise<{ plans: GiftComboPlan[]; source: 'ai' | 'pick' }>>();
-  private readonly pools = new Map<string, { rows: GiftCandidate[]; cards: Map<string, CardOf>; expiresAt: number }>();
+  private readonly plans = new Map<string, GiftRun & { expiresAt: number }>();
+  private readonly inflight = new Map<string, Promise<GiftRun>>();
+  private readonly pools = new Map<string, { rows: GiftCandidate[]; cards: Map<string, CardOf>; tiers: Map<string, QuantityTiers>; expiresAt: number }>();
   private coupons: { rows: GiftCouponOption[]; expiresAt: number } | null = null;
   private callWindowStart = 0;
   private callCount = 0;
@@ -94,6 +102,8 @@ export class GiftAiComboService {
     private readonly prisma: PrismaService,
     private readonly catalog: CatalogService,
     config: ConfigService<Env, true>,
+    private readonly combo: ComboService,
+    private readonly systemConfig: SystemConfigService,
   ) {
     const get = (k: string) => config.get(k as keyof Env, { infer: true }) as string | undefined;
     this.key = (get('ANTHROPIC_API_KEY') ?? '').trim();
@@ -103,38 +113,64 @@ export class GiftAiComboService {
 
   async suggest(recipient: GiftRecipient, budget: GiftBudget, now: number = Date.now()): Promise<GiftAiComboReply> {
     const channel = channelCacheKey();
-    const { rows, cards } = await this.pool(channel, now);
+    const { rows, cards, tiers } = await this.pool(channel, now);
     const byVariation = new Map(rows.map((c) => [c.variationId, c]));
     const cacheKey = `${channel}:${recipient}:${budget}`;
 
+    const fits = (p: GiftComboPlan) => comboFits(p.lines, byVariation, budget);
+
+    // Bộ đệm còn hạn và mọi combo vẫn hợp kho hiện tại thì dùng; một combo hết hợp (hết hàng, đổi giá) thì lắp lại cho khách có đủ 1–2 combo.
+    // Kết quả rỗng cũng được giữ (hạn ngắn): kho ít món thì mỗi lần bấm không gọi lại Claude và ăn hết trần mỗi giờ.
     const cached = this.plans.get(cacheKey);
-    const stillFit = cached && cached.expiresAt > now ? cached.plans.filter((p) => comboFits(p.lines, byVariation, budget)) : [];
-    let plans: GiftComboPlan[];
-    let source: 'ai' | 'pick';
-    if (cached && stillFit.length > 0) {
-      plans = stillFit;
-      source = cached.source;
+    const live = cached && cached.expiresAt > now ? cached : null;
+    let run: GiftRun;
+    if (live && live.plans.every(fits)) {
+      run = live;
     } else {
-      let run = this.inflight.get(cacheKey);
-      if (!run) {
-        run = this.generate(rows, recipient, budget).finally(() => this.inflight.delete(cacheKey));
-        this.inflight.set(cacheKey, run);
+      let pending = this.inflight.get(cacheKey);
+      if (!pending) {
+        pending = this.generate(rows, recipient, budget).finally(() => this.inflight.delete(cacheKey));
+        this.inflight.set(cacheKey, pending);
+        const fresh = await pending;
+        this.plans.set(cacheKey, { ...fresh, expiresAt: now + (fresh.source === 'ai' && fresh.plans.length > 0 ? GIFT_AI_CACHE_TTL_MS : GIFT_PICK_CACHE_TTL_MS) });
       }
-      ({ plans, source } = await run);
-      if (plans.length > 0) this.plans.set(cacheKey, { plans, source, expiresAt: now + (source === 'ai' ? GIFT_AI_CACHE_TTL_MS : GIFT_PICK_CACHE_TTL_MS) });
+      run = await pending;
     }
+    // Lượt chờ chung một lần gọi Claude có thể nhận plan dựng trên kho cũ hơn kho của chính nó: kiểm lại tồn và ngân sách.
+    const plans = run.plans.filter(fits);
+    const source = run.source;
 
     const coupons = await this.publicCoupons(now);
-    const combos = plans.flatMap((plan, i) => {
+    const combos: GiftAiComboDTO[] = [];
+    for (const [i, plan] of plans.entries()) {
       const items = plan.lines.flatMap((l) => {
         const product = cards.get(l.productId);
         return product ? [{ productId: l.productId, variationId: l.variationId, quantity: l.quantity, product }] : [];
       });
       const total = comboTotal(plan.lines, (v) => byVariation.get(v)?.price);
-      if (items.length !== plan.lines.length || total === null) return [];
-      return [{ id: `${recipient}-${budget}-${i + 1}`, title: plan.title, reason: plan.reason, items, total, coupon: bestGiftCoupon(coupons, total) }];
-    });
+      if (items.length !== plan.lines.length || total === null) continue;
+      const base = coupons.length > 0 ? await this.couponBase(plan, byVariation, tiers) : null;
+      combos.push({ id: `${recipient}-${budget}-${i + 1}`, title: plan.title, reason: plan.reason, items, total, coupon: base === null ? null : bestGiftCoupon(coupons, base) });
+    }
     return { combos, source };
+  }
+
+  /**
+   * Tiền hàng giỏ dùng để tính mã khi khách thêm cả combo (giỏ trống): trừ combo toàn sàn và "Mua nhiều giảm sâu", cùng hàm với `CartService.couponBaseAfterCombo`.
+   * Hộp Xanh tự nhường cho mã nên không trừ. Lỗi đọc combo thì null (không gợi ý mã) thay vì hứa một mã giỏ có thể từ chối.
+   */
+  private async couponBase(plan: GiftComboPlan, byVariation: ReadonlyMap<string, GiftCandidate>, tiers: ReadonlyMap<string, QuantityTiers>): Promise<number | null> {
+    const lines = plan.lines.map((l) => {
+      const unitPrice = byVariation.get(l.variationId)!.price;
+      return { variationId: l.variationId, productId: l.productId, quantity: l.quantity, unitPrice, total: unitPrice * l.quantity, isFlash: false, quantityTiers: tiers.get(l.productId) ?? [] };
+    });
+    try {
+      const match = await this.combo.computeWithGroups(null, lines.map(({ variationId, productId, total, quantity }) => ({ variationId, productId, total, quantity })));
+      return goodsAfterComboOf(lines, applyQuantityTiers(match, lines).combo).goodsAfterCombo;
+    } catch (e) {
+      this.logger.warn(`Combo quà AI: không tính được tiền tính mã (${e instanceof Error ? e.name : 'lỗi'}).`);
+      return null;
+    }
   }
 
   private async generate(rows: readonly GiftCandidate[], recipient: GiftRecipient, budget: GiftBudget): Promise<{ plans: GiftComboPlan[]; source: 'ai' | 'pick' }> {
@@ -188,7 +224,7 @@ export class GiftAiComboService {
   }
 
   /** Kho ứng viên của kênh, bán chạy 30 ngày trước. Thẻ giữ kèm để dựng DTO mà không đọc lại catalog. */
-  private async pool(channel: string, now: number): Promise<{ rows: GiftCandidate[]; cards: Map<string, CardOf> }> {
+  private async pool(channel: string, now: number): Promise<{ rows: GiftCandidate[]; cards: Map<string, CardOf>; tiers: Map<string, QuantityTiers> }> {
     const hit = this.pools.get(channel);
     if (hit && hit.expiresAt > now) return hit;
     const products = await this.prisma.product.findMany({
@@ -198,7 +234,7 @@ export class GiftAiComboService {
         storefrontId: null,
         variations: { some: { isActive: true, stock: { gt: 0 }, retailPrice: { gt: 0 }, pancakeId: { not: null }, NOT: { pancakeId: { startsWith: LEGACY_FAKE_PANCAKE_PREFIX } } } },
       }),
-      select: { id: true, categoryIds: true, shortDesc: true },
+      select: { id: true, categoryIds: true, shortDesc: true, quantityTiers: true },
       orderBy: [{ soldApp30d: 'desc' }, { id: 'asc' }],
       take: POOL_SCAN_MAX,
     });
@@ -239,7 +275,9 @@ export class GiftAiComboService {
         shortDesc: m.shortDesc ?? null,
       });
     }
-    const entry = { rows, cards, expiresAt: now + GIFT_POOL_TTL_MS };
+    const defaults = products.some((p) => p.quantityTiers == null) ? await loadDefaultQuantityTiers(this.systemConfig) : [];
+    const tiers = new Map(products.map((p) => [p.id, effectiveQuantityTiers({ quantityTiers: p.quantityTiers, fulfilment: 'TUBU', storefrontId: null }, defaults)]));
+    const entry = { rows, cards, tiers, expiresAt: now + GIFT_POOL_TTL_MS };
     this.pools.set(channel, entry);
     return entry;
   }

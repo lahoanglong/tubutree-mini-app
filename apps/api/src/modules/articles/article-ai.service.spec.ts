@@ -242,6 +242,12 @@ describe('ArticleAiService.seoDraft', () => {
     expect(r.claims).toEqual(expect.objectContaining({ block: [] }));
   });
 
+  it('tiêu đề ra đúng slug dành riêng (vd "chu-de") thì lưu "chu-de-2", không báo lỗi sau khi đã gọi AI', async () => {
+    const { svc, articles } = seoSetup({ reply: JSON.stringify({ ...SEO_REPLY, title: 'Chủ đề' }) });
+    await svc.seoDraft({ focusKeyword: 'rửa bình' }, 'admin-1');
+    expect(articles.create).toHaveBeenCalledWith(expect.objectContaining({ slug: 'chu-de-2' }), 'admin-1');
+  });
+
   it('chủ đề chọn sẵn: phải có thật (không có thì 400, không gọi model); có thì dùng đúng chủ đề đó', async () => {
     const missing = seoSetup();
     await expect(missing.svc.seoDraft({ focusKeyword: 'rửa bình', topicId: 't-x' }, 'admin-1')).rejects.toBeInstanceOf(BadRequestException);

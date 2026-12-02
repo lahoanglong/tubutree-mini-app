@@ -45,8 +45,16 @@ function setup(env: Record<string, string> = { ANTHROPIC_API_KEY: 'k-test' }) {
   };
   const catalog = { cardsByIds: jest.fn().mockImplementation((ids: string[]) => Promise.resolve(CARDS.filter((c) => ids.includes(c.id)))) };
   const config = { get: (k: string) => env[k] };
-  return { prisma, catalog, svc: new GiftAiComboService(prisma as never, catalog as never, config as never) };
+  const combo = { computeWithGroups: jest.fn().mockResolvedValue({ total: 0, perLine: {}, groups: [] }) };
+  const systemConfig = { get: jest.fn().mockResolvedValue([]) };
+  return { prisma, catalog, combo, svc: new GiftAiComboService(prisma as never, catalog as never, config as never, combo as never, systemConfig as never) };
 }
+
+const tick = async (n = 6) => {
+  for (let i = 0; i < n; i += 1) await new Promise<void>((res) => setImmediate(res));
+};
+const onlyStock = (keep: (id: string) => boolean, stock = 20) =>
+  ({ where }: { where: { id: { in: string[] } } }) => Promise.resolve(where.id.in.filter(keep).map((id) => ({ id, stock })));
 
 const fetchMock = jest.fn();
 const claudeSays = (combos: unknown) =>
@@ -136,6 +144,72 @@ describe('GiftAiComboService', () => {
     expect(webWhere).toMatchObject({ fulfilment: 'TUBU', storefrontId: null });
     // Kênh web không dùng lại combo đã lắp cho Mini App (khoá đệm khác nhau).
     expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it('mã gợi ý tính như giỏ: trên tiền sau "Mua nhiều giảm sâu" và combo toàn sàn, nên mã có đơn tối thiểu sát tổng không được hứa', async () => {
+    const { svc, prisma, combo } = setup();
+    prisma.product.findMany.mockResolvedValue(PRODUCTS.map((p) => (p.id === 'giat' ? { ...p, quantityTiers: [{ minQty: 2, discountPct: 10 }] } : { ...p, quantityTiers: [] })));
+    prisma.coupon.findMany.mockResolvedValue([
+      { code: 'TET60', type: 'AMOUNT', value: 60_000, minOrder: 580_000, maxDiscount: null, applyTo: null, usageLimit: null, usedCount: 0 },
+      { code: 'WELCOME30', type: 'AMOUNT', value: 30_000, minOrder: 199_000, maxDiscount: null, applyTo: null, usageLimit: null, usedCount: 0 },
+    ]);
+    fetchMock.mockReturnValueOnce(claudeSays([{ title: 'Combo nhà sạch', reason: 'Gọn nhà đón Tết.', items: [{ code: 'm3', qty: 1 }, { code: 'm4', qty: 2 }] }]));
+    const out = await svc.suggest('family', '500k-1m', 1_000);
+    expect(out.combos[0]!.total).toBe(588_000);
+    // 588.000 - 10% của 378.000 (giặt x2) = 550.200 < 580.000: TET60 không áp được ở giỏ.
+    expect(out.combos[0]!.coupon).toEqual({ code: 'WELCOME30', discount: 30_000 });
+    expect(combo.computeWithGroups).toHaveBeenCalledWith(null, [
+      { variationId: 'v-hat', productId: 'hat', total: 210_000, quantity: 1 },
+      { variationId: 'v-giat', productId: 'giat', total: 378_000, quantity: 2 },
+    ]);
+  });
+
+  it('không đọc được combo toàn sàn thì không gợi ý mã (không hứa mã giỏ có thể từ chối)', async () => {
+    const { svc, combo } = setup();
+    combo.computeWithGroups.mockRejectedValue(new Error('db'));
+    fetchMock.mockReturnValueOnce(claudeSays([{ title: 'Combo A', reason: 'Ấm áp.', items: [{ code: 'm1', qty: 1 }, { code: 'm2', qty: 1 }] }]));
+    const out = await svc.suggest('partner', '500k-1m', 1_000);
+    expect(out.combos[0]!.coupon).toBeNull();
+  });
+
+  it('kết quả rỗng cũng giữ trong bộ đệm: kho không lắp nổi mức này thì lần bấm sau không gọi lại Claude', async () => {
+    const { svc, prisma } = setup();
+    prisma.variation.findMany.mockImplementation(onlyStock(() => true, 1));
+    fetchMock.mockReturnValue(claudeSays([{ title: 'Combo nhỏ', reason: 'x', items: [{ code: 'm1', qty: 1 }, { code: 'm2', qty: 1 }] }]));
+    expect((await svc.suggest('partner', 'over1m', 1_000)).combos).toEqual([]);
+    expect((await svc.suggest('partner', 'over1m', 2_000)).combos).toEqual([]);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('bộ đệm có 2 combo mà 1 combo hết hợp kho thì lắp lại, không để khách chỉ thấy 1 combo tới hết 15 phút', async () => {
+    const { svc, prisma } = setup();
+    fetchMock.mockReturnValue(
+      claudeSays([
+        { title: 'Combo A', reason: 'a', items: [{ code: 'm1', qty: 1 }, { code: 'm2', qty: 1 }] },
+        { title: 'Combo B', reason: 'b', items: [{ code: 'm3', qty: 1 }, { code: 'm4', qty: 2 }] },
+      ]),
+    );
+    expect((await svc.suggest('family', '500k-1m', 1_000)).combos).toHaveLength(2);
+    prisma.variation.findMany.mockImplementation(onlyStock((id) => id !== 'v-giat'));
+    await svc.suggest('family', '500k-1m', 60_000);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it('lượt chờ chung một lần gọi Claude kiểm lại combo theo kho của chính nó', async () => {
+    const { svc, prisma } = setup();
+    let release!: (v: unknown) => void;
+    fetchMock.mockReturnValueOnce(new Promise((res) => (release = res)));
+    const first = svc.suggest('partner', '500k-1m', 1_000);
+    await tick();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    prisma.variation.findMany.mockImplementation(onlyStock((id) => id !== 'v-mat'));
+    const second = svc.suggest('partner', '500k-1m', 40_000);
+    await tick();
+    release({ ok: true, status: 200, json: () => Promise.resolve({ content: [{ type: 'text', text: JSON.stringify({ combos: [{ title: 'Combo A', reason: 'a', items: [{ code: 'm1', qty: 1 }, { code: 'm2', qty: 1 }] }] }) }], stop_reason: 'end_turn' }) });
+    const [a, b] = await Promise.all([first, second]);
+    expect(a.combos).toHaveLength(1);
+    expect(b.combos).toEqual([]);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
   it('món đang Giờ vàng không vào kho ứng viên (giá thẻ khác giá giỏ)', async () => {
