@@ -35,10 +35,12 @@ import { PancakeReconcileController } from './pancake-reconcile/pancake-reconcil
 import { AccountingExportController } from './accounting-export/accounting-export.controller';
 import { OrderStaffNoteController } from './order-staff-note.controller';
 import { OrderStaffNoteService } from './order-staff-note.service';
+import { CampaignReadinessController } from './campaign-readiness.controller';
+import { CampaignReadinessService } from './campaign-readiness.service';
 
 @Module({
   imports: [ImageRegistryModule, CatalogModule, OrdersModule, StaffModule, GomdonModule, MerchantModule],
-  controllers: [AdminController, AdminUsersController, AccountMergeController, AdminEngagementController, AdminGameSeasonController, AdminGameQuizController, AdminGameMiniController, AdminCouponBatchController, AdminReportsController, GoLiveController, BulkOpsController, PancakeReconcileController, AccountingExportController, OrderStaffNoteController],
-  providers: [AdminService, UserBlockService, AccountMergeService, AdminEngagementService, AdminGameSeasonService, GameQuizService, GameMiniAdminService, GameMiniContentService, AdminCouponBatchService, AdminReportsService, GoLiveCockpitService, GoLivePilotService, OrderBulkStatusService, OrderStaffNoteService],
+  controllers: [AdminController, AdminUsersController, AccountMergeController, AdminEngagementController, AdminGameSeasonController, AdminGameQuizController, AdminGameMiniController, AdminCouponBatchController, AdminReportsController, GoLiveController, BulkOpsController, PancakeReconcileController, AccountingExportController, OrderStaffNoteController, CampaignReadinessController],
+  providers: [AdminService, UserBlockService, AccountMergeService, AdminEngagementService, AdminGameSeasonService, GameQuizService, GameMiniAdminService, GameMiniContentService, AdminCouponBatchService, AdminReportsService, GoLiveCockpitService, GoLivePilotService, OrderBulkStatusService, OrderStaffNoteService, CampaignReadinessService],
 })
 export class AdminModule {}

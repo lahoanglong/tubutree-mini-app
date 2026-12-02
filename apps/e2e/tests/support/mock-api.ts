@@ -1,7 +1,7 @@
 import { test as base, expect, type Request, type Route } from '@playwright/test';
 import { waitForHydrationAfterGoto } from './hydrate';
 import { captureByPathname, installVisualMode, recordTourUnmocked } from './visual';
-import type { AuthUser, ExternalClaimFunnel, GoodwillCreditList, LoginResponse, OrderDTO, WasteMeDTO } from '@tubutree/shared-types';
+import type { AuthUser, CampaignReadinessDto, ExternalClaimFunnel, GoodwillCreditList, LoginResponse, OrderDTO, WasteMeDTO } from '@tubutree/shared-types';
 import type { MeProfile, NewCustomerOffer } from '../../../miniapp/src/services/account-api';
 import type { CartSummary, PublicConfig } from '../../../miniapp/src/services/shop-api';
 
@@ -419,6 +419,21 @@ export const test = base.extend<{ api: MockApi; visualCapture: void }>({
         lowStock: { threshold: 5, count: 0, outOfStock: 0, items: [] },
         ctvPayouts: { approvedAmount: 0, approvedCtvs: 0, holdingAmount: 0, pendingAmount: 0, withdrawingAmount: 0, autoWalletTransfer: true },
       });
+      // Tab Tổng quan chỉ số (admin) đọc thẻ "Sẵn sàng chiến dịch và AI" mỗi lần mở: mặc định chưa tạo mã/combo nào, không có giá lỗi, chưa có khoá AI.
+      api.fallback('GET', '/admin/campaign-readiness', {
+        generatedAt: '2026-12-02T03:00:00.000Z',
+        coupons: [
+          { code: 'TUBU1212', title: 'Mừng 12.12: giảm 50.000đ đơn từ 499.000đ', status: 'missing', startAt: '2026-12-09T17:00:00.000Z', endAt: '2026-12-12T16:59:59.000Z', usedCount: null, usageLimit: null },
+          { code: 'XANH1212', title: 'Mừng 12.12: giảm 12% đơn từ 299.000đ', status: 'missing', startAt: '2026-12-09T17:00:00.000Z', endAt: '2026-12-12T16:59:59.000Z', usedCount: null, usageLimit: null },
+        ],
+        combos: [
+          { title: 'Combo Tết An Khang', pct: 10, status: 'missing', startAt: null, endAt: null },
+          { title: 'Combo Tết Sum Vầy', pct: 5, status: 'missing', startAt: null, endAt: null },
+          { title: 'Combo Tết Đủ Đầy', pct: 10, status: 'missing', startAt: null, endAt: null },
+        ],
+        priceAnomalies: { thresholdVnd: 1000, scanned: 0, flagged: 0, lowPrice: 0, invalidDiscount: 0, customerFacing: 0, publicProductsLowBasePrice: 0 },
+        ai: { enabled: true, selectedProvider: null, providerInUse: null, providerOrder: [], model: null, keyConfigured: false, gatewayInUse: false, available: false },
+      } satisfies CampaignReadinessDto);
       // Tab "Kế hoạch nhập hàng" ở /admin/doi-soat-kho?tab=nhap-hang đọc bảng đề xuất mỗi lần mở: mặc định chưa có biến thể nào cần nhập.
       api.fallback('GET', '/admin/restock-planner', {
         generatedAt: '2026-11-24T01:00:00.000Z',

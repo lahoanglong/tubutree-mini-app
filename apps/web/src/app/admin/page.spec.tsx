@@ -707,6 +707,29 @@ describe('admin/page — tab Tổng quan', () => {
     expect(container.querySelector('table')!.closest('[role="region"]')!.className).toContain('hidden sm:block');
   });
 
+  it('W89-01 — thẻ "Sẵn sàng chiến dịch và AI" nằm ở tab Tổng quan, chỉ GET, và nút "Mở Combo" mở tab Combo', async () => {
+    const api = mockFetch({
+      '/admin/campaign-readiness': {
+        body: {
+          generatedAt: '2026-12-02T03:00:00.000Z',
+          coupons: [{ code: 'TUBU1212', title: 't', status: 'inactive', startAt: '2026-12-09T17:00:00.000Z', endAt: '2026-12-12T16:59:59.000Z', usedCount: 0, usageLimit: 300 }],
+          combos: [{ title: 'Combo Tết An Khang', pct: 10, status: 'inactive', startAt: '2026-12-01T00:00:00.000Z', endAt: '2027-02-05T16:45:00.000Z' }],
+          priceAnomalies: { thresholdVnd: 1000, scanned: 10, flagged: 0, lowPrice: 0, invalidDiscount: 0, customerFacing: 0, publicProductsLowBasePrice: 0 },
+          ai: { enabled: true, selectedProvider: null, providerInUse: 'claude', providerOrder: ['claude'], model: 'claude-sonnet-5-5', keyConfigured: true, gatewayInUse: false, available: true },
+        },
+      },
+    });
+    vi.stubGlobal('fetch', vi.fn(api.fn));
+    const { container } = await mount();
+    await waitFor(() => (container.textContent ?? '').includes('TUBU1212'));
+    expect(container.textContent).toContain('Sẵn sàng chiến dịch và AI');
+    expect(container.textContent).toContain('Đang dùng claude · model claude-sonnet-5-5');
+    expect(api.calls.filter((c) => c.url.includes('/admin/campaign-readiness')).every((c) => (c.init?.method ?? 'GET') === 'GET')).toBe(true);
+    click([...container.querySelectorAll('button')].find((b) => b.textContent === 'Mở Combo')!);
+    await flush();
+    expect(window.location.search).toBe('?tab=bundles');
+  });
+
   it('bảng đơn gần đây: mã đơn và mốc giờ không bị xuống dòng giữa chừng, bảng cuộn trong khung riêng', async () => {
     const { container } = await mount();
     const rows = container.querySelectorAll('table tbody tr');
