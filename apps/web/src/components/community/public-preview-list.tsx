@@ -17,7 +17,7 @@ export function PublicPreviewList({ posts }: { posts: FeedPreviewItem[] }) {
     <div>
       <p className="text-sm text-stone-700">Vài bài mới trong cộng đồng. Đăng nhập để đọc tiếp, thích và bình luận.</p>
       <Link href={loginHref('/cong-dong')} className={`${ui.btnPrimary} mt-3 w-full`}>
-        Đăng nhập với Zalo
+        Đăng nhập
       </Link>
       <div className="mt-3 grid gap-3 md:grid-cols-2">
         {posts.map((post) => {

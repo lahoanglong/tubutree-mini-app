@@ -992,6 +992,9 @@ export const SHOP_COPY: Record<string, string> = {
   'groupBuy.shareCtaLabel': 'Chia sẻ nhóm mua chung {name}',
   // Web: trình duyệt không có hộp chia sẻ (Firefox/Chrome máy tính) thì link mời được chép, báo bằng thông báo nổi cạnh đáy màn hình.
   'groupBuy.linkCopied': 'Đã sao chép link mời mua chung',
+  // Dải "Mở nhóm mua chung" ở trang sản phẩm: tiêu đề chỉ nói việc, lợi ích nằm ở dòng phụ (groupBuyPitch) để hai dòng không lặp ý.
+  'groupBuy.openRow': 'Mở nhóm mua chung',
+  'groupBuy.opening': 'Đang mở nhóm…',
   // Cài đặt thông báo: hai công tắc tách từ công tắc gộp cũ. Đổi chữ ở đây thì đổi cả NOTIFY_PREFS_TEXT_VERSION (api/account.ts).
   'settings.notifyGarden': 'Nhắc Vườn Xanh',
   'settings.notifySocial': 'Tương tác bài viết',

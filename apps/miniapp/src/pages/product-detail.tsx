@@ -1278,7 +1278,7 @@ export default function ProductDetailPage() {
             </Box>
             <Box style={{ flex: 1 }}>
               <Text variant="body-sm" tone="brand" as="div" style={{ fontWeight: 600 }}>
-                {groupBuyMutation.isPending ? 'Đang mở nhóm…' : 'Mở nhóm mua chung — nhận mã giảm giá khi đủ người'}
+                {fillCopy(groupBuyMutation.isPending ? 'groupBuy.opening' : 'groupBuy.openRow')}
               </Text>
               <Text variant="caption" tone="tertiary" as="div">
                 {groupBuyPitch(config.groupBuy)}

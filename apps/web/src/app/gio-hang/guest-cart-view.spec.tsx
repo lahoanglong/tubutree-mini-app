@@ -234,7 +234,7 @@ describe('/gio-hang — khách chưa đăng nhập, cờ giỏ khách tắt', ()
     expect(c.textContent).toContain('Đăng nhập để xem giỏ hàng của bạn.');
     expect(c.querySelector('[data-testid="guest-cart"]')).toBeNull();
     expect(c.querySelector('[data-testid="cart-line"]')).toBeNull();
-    expect(c.querySelector('a[href="/dang-nhap?returnTo=%2Fgio-hang"]')!.textContent).toBe('Đăng nhập với Zalo');
+    expect(c.querySelector('a[href="/dang-nhap?returnTo=%2Fgio-hang"]')!.textContent).toBe('Đăng nhập');
     expect(calls.some((u) => u.pathname.endsWith('/products/dau-goi'))).toBe(false);
     expect(localStorage.getItem(GUEST_CART_KEY)).toBe(before);
   });

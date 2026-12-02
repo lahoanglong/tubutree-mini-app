@@ -134,7 +134,9 @@ describe('ProductDetailPage — ai giao hàng (D4, R2-BUYERMINI-1)', () => {
     const subscribe = screen.getByRole('button', { name: /^Định kỳ/ });
     expect(subscribe.className).toContain('tubu-buy-mode');
     expect(subscribe.getAttribute('aria-pressed')).toBe('false');
-    expect(screen.getByText(/Mở nhóm mua chung — nhận mã giảm giá khi đủ người/)).toBeInTheDocument();
+    // Tiêu đề nói việc cần làm, lợi ích chỉ nói một lần ở dòng phụ.
+    expect(screen.getByText('Mở nhóm mua chung')).toBeInTheDocument();
+    expect(screen.queryByText(/khi đủ người/)).toBeNull();
     expect(screen.queryByText(/tự giao/)).toBeNull();
   });
 

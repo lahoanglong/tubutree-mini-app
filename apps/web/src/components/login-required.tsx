@@ -24,7 +24,7 @@ export function LoginRequired({ message, returnTo }: { message: string; returnTo
       </div>
       <p className="mx-auto mt-4 max-w-sm text-stone-700">{message}</p>
       <Link href={loginHref(returnTo)} className={`${ui.btnPrimary} mt-4`}>
-        Đăng nhập với Zalo
+        Đăng nhập
       </Link>
       <p className="mx-auto mt-3 max-w-sm text-xs text-stone-600">Đăng nhập xong bạn sẽ quay lại đúng trang này.</p>
     </div>

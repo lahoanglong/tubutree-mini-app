@@ -146,7 +146,6 @@ const RECYCLE: PageCase[] = [
 ];
 // Nhãn nút đăng nhập hợp lệ: chung của LoginRequired, trang giới thiệu quyền lợi cho khách và trang Đổi rác.
 const LOGIN_LABELS = [
-  'Đăng nhập với Zalo',
   'Đăng nhập để đổi rác',
   'Đăng nhập để đổi',
   'Đăng nhập để đăng ký Đại lý',
