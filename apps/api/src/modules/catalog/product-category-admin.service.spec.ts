@@ -128,6 +128,33 @@ describe('ProductCategoryAdminService.listProducts', () => {
     expect(whereOf(prisma)).toContain('"brand":{"contains":"tubu","mode":"insensitive"}');
   });
 
+  it('mỗi dòng mang lỗi giá của phân loại đang bán (huy hiệu cảnh báo), không trả mảng phân loại', async () => {
+    const { svc, prisma } = make();
+    const row = (id: string, variations: { retailPrice: number; salePrice: number | null }[]) => ({
+      id,
+      name: id,
+      thumbnail: null,
+      brand: '',
+      pancakeId: null,
+      isActive: true,
+      categoryIds: [],
+      variations,
+    });
+    prisma.product.findMany.mockResolvedValueOnce([
+      row('a', [{ retailPrice: 880, salePrice: null }]),
+      row('b', [{ retailPrice: 100_000, salePrice: 130_000 }]),
+      row('c', [{ retailPrice: 15_000, salePrice: null }]),
+    ]);
+    const out = await svc.listProducts({ take: 50 });
+    expect(out.items.map((i) => [i.id, i.priceIssue])).toEqual([
+      ['a', 'low_price'],
+      ['b', 'invalid_discount'],
+      ['c', null],
+    ]);
+    expect(out.items[0]).not.toHaveProperty('variations');
+    expect(prisma.product.findMany.mock.calls[0][0].select.variations).toEqual({ where: { isActive: true }, select: { retailPrice: true, salePrice: true } });
+  });
+
   it('onSale chỉ lấy sản phẩm đang bán thật (bật và đã duyệt), cùng điều kiện với hộp việc', async () => {
     const { svc, prisma } = make();
     await svc.listProducts({ uncategorized: true, onSale: true, take: 50 });

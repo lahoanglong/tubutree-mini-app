@@ -17,6 +17,8 @@ export interface CatalogAuditVariationDto {
   name: string;
   stock: number;
   retailPrice: number;
+  /** Giá đang bán khi có giảm giá; null là bán theo `retailPrice`. API cũ chưa trả thì thiếu. */
+  salePrice?: number | null;
   isActive: boolean;
 }
 

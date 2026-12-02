@@ -56,6 +56,11 @@ describe('buildPancakeFixCsv', () => {
     expect(lines(out)).toEqual([HEADER, 'pk-v1,BAD,Chai 100ml,invalid_retail_price,10,-1']);
   });
 
+  it('giá 880đ và giảm giá sai đều có dòng để ops sửa trong Pancake', () => {
+    const out = csv([P([V({ id: 'a', sku: 'LOW', retailPrice: 880 }), V({ id: 'b', sku: 'DISC', retailPrice: 100000, salePrice: 130000 })])]);
+    expect(lines(out)).toEqual([HEADER, 'pk-v1,LOW,Chai 100ml,invalid_retail_price,10,880', 'pk-v1,DISC,Chai 100ml,invalid_discount,10,100000']);
+  });
+
   it('một biến thể nhiều lỗi: mã nối bằng "|" theo thứ tự nặng đến nhẹ', () => {
     const out = csv([P([V({ sku: 'X', name: '', stock: 999999, retailPrice: 0 })])]);
     expect(lines(out)[1]).toBe('pk-v1,X,Sản phẩm A,invalid_retail_price|placeholder_stock|unnamed_variation,999999,0');

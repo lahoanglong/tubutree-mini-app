@@ -3,7 +3,7 @@ import { vnDayKey } from '../waste-copy';
 import { CATALOG_ISSUE_KINDS, isUnnamedVariation, type AuditProduct, type CatalogAuditResult, type CatalogIssueKind } from './catalog-quality-audit';
 
 /**
- * CSV để ops sửa biến thể trong Pancake: mỗi dòng một biến thể dính lỗi cấp biến thể (giá sai, tồn giả, chưa đặt tên), kể cả biến thể và sản phẩm đang ẩn.
+ * CSV để ops sửa biến thể trong Pancake: mỗi dòng một biến thể dính lỗi cấp biến thể (giá sai, giảm giá sai, tồn giả, chưa đặt tên), kể cả biến thể và sản phẩm đang ẩn.
  * Module thuần; web tự tải file. Chuỗi bắt đầu bằng BOM UTF-8 để Excel đọc đúng tiếng Việt, nên nơi tải file KHÔNG được thêm BOM lần nữa.
  */
 export const PANCAKE_FIX_CSV_HEADERS = ['pancakeId', 'sku', 'name', 'issueCodes', 'currentStock', 'retailPrice'] as const;
@@ -11,7 +11,7 @@ export const PANCAKE_FIX_CSV_HEADERS = ['pancakeId', 'sku', 'name', 'issueCodes'
 const BOM = '﻿';
 
 const VARIATION_KINDS: readonly CatalogIssueKind[] = CATALOG_ISSUE_KINDS.filter(
-  (k) => k === 'invalid_retail_price' || k === 'placeholder_stock' || k === 'unnamed_variation',
+  (k) => k === 'invalid_retail_price' || k === 'invalid_discount' || k === 'placeholder_stock' || k === 'unnamed_variation',
 );
 
 /** Ký tự mở đầu khiến Excel/Google Sheets coi ô là công thức. */

@@ -97,7 +97,7 @@ describe('CatalogQualityTab', () => {
     expect(body.parentElement!.hidden).toBe(false);
   });
 
-  it('bấm kiểm tra: MỘT lời gọi admin thay cho đọc từng sản phẩm, hiện số đếm, 6 chip loại lỗi + chip Thiếu thành phần và badge tình trạng mô tả', async () => {
+  it('bấm kiểm tra: MỘT lời gọi admin thay cho đọc từng sản phẩm, hiện số đếm, 7 chip loại lỗi + chip Thiếu thành phần và badge tình trạng mô tả', async () => {
     const m = mockFetch(routes());
     vi.stubGlobal('fetch', m.fn);
     const r = mount(<CatalogQualityTab />);
@@ -111,7 +111,8 @@ describe('CatalogQualityTab', () => {
       'Tất cả (5)',
       'Ảnh lệch tên (1)',
       'Thiếu ảnh (1)',
-      'Giá bằng 0 hoặc sai (1)',
+      'Giá 0đ hoặc quá thấp (1)',
+      'Giảm giá sai (0)',
       'Tồn kho giả (1)',
       'Biến thể chưa đặt tên (1)',
       'Trống mô tả (2)',
@@ -373,7 +374,7 @@ describe('CatalogQualityTab', () => {
     const r = mount(<CatalogQualityTab />);
     await flush(10);
     const sections = Array.from(r.container.querySelectorAll('section'));
-    expect(sections.map((s) => s.querySelector('h2')?.textContent)).toEqual(['Kiểm tra chất lượng CatalogThu gọn', 'SKU Pancake báo giá 0đ', 'AI tư vấn khách']);
+    expect(sections.map((s) => s.querySelector('h2')?.textContent)).toEqual(['Kiểm tra chất lượng CatalogThu gọn', 'SKU Pancake báo giá 0đ hoặc quá thấp', 'AI tư vấn khách']);
     expect(sections[2]!.textContent).toContain('Sản phẩm A');
     expect(m.calls.filter((c) => c.url.includes('/admin/ai-advisor/stats'))).toHaveLength(1);
     expect(m.calls.filter((c) => c.url.includes('/admin/catalog-quality/pancake-zero-price'))).toHaveLength(1);

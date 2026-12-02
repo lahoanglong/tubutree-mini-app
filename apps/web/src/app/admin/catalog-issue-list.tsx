@@ -8,6 +8,7 @@ export const ISSUE_TONE: Record<CatalogIssueKind, Tone> = {
   known_media_mismatch: 'danger',
   missing_thumbnail: 'warning',
   invalid_retail_price: 'danger',
+  invalid_discount: 'warning',
   placeholder_stock: 'warning',
   unnamed_variation: 'warning',
   empty_native_description: 'neutral',

@@ -17,10 +17,10 @@ const mount = () => {
 };
 
 const URL_PART = '/admin/catalog-quality/pancake-zero-price';
-const KEPT = { pancakeId: 'v1', sku: 'LAU-SAN-QUE-500', productName: 'Lau sàn quế 500ml', kind: 'PRICE_KEPT', keptPrice: 89_000 };
+const KEPT = { pancakeId: 'v1', sku: 'LAU-SAN-QUE-500', productName: 'Lau sàn quế 500ml', kind: 'PRICE_KEPT', keptPrice: 89_000, reportedPrice: 880 };
 const NEWONE = { pancakeId: 'v2', sku: 'SKU-MOI-0D', productName: 'Sản phẩm mới chưa có giá', kind: 'NEW_AT_ZERO', keptPrice: null };
 const body = (over: object = {}) => ({ scope: 'FULL', updatedAt: '2026-11-13T01:00:00.000Z', count: 2, keptCount: 1, newCount: 1, skus: [KEPT, NEWONE], truncated: false, ...over });
-const rows = (r: Rendered) => Array.from(r.container.querySelectorAll('ul[aria-label="SKU Pancake báo giá 0đ"] > li'));
+const rows = (r: Rendered) => Array.from(r.container.querySelectorAll('ul[aria-label="SKU Pancake báo giá lỗi"] > li'));
 
 describe('PancakeZeroPriceCard (W131)', () => {
   it('hiện số đếm theo loại và từng SKU: tên, mã SKU, nhãn loại; giá cửa hàng chỉ khi đã giữ giá cũ', async () => {
@@ -30,15 +30,17 @@ describe('PancakeZeroPriceCard (W131)', () => {
     await flush(10);
     expect(m.calls.filter((c) => c.url.includes(URL_PART))).toHaveLength(1);
     const text = r.container.textContent!;
-    expect(text).toContain('SKU Pancake báo giá 0đ');
-    expect(text).toContain('2 SKU đang báo giá 0đ: 1 đã giữ giá cũ trên cửa hàng, 1 chưa có giá nên chưa mở bán');
+    expect(text).toContain('SKU Pancake báo giá 0đ hoặc quá thấp');
+    expect(text).toContain('2 SKU đang báo giá 0đ hoặc từ 1.000đ trở xuống: 1 đã giữ giá cũ trên cửa hàng, 1 chưa có giá nên chưa mở bán');
     const [kept, fresh] = rows(r);
     expect(kept!.textContent).toContain('Lau sàn quế 500ml');
     expect(kept!.textContent).toContain('Mã SKU: LAU-SAN-QUE-500');
     expect(kept!.textContent).toContain('Đã giữ giá cũ');
     expect(kept!.textContent).toMatch(/Giá cửa hàng: 89\.000/);
     expect(fresh!.textContent).toContain('Chưa mở bán');
+    expect(kept!.textContent).toMatch(/Pancake báo: 880/);
     expect(fresh!.textContent).not.toContain('Giá cửa hàng');
+    expect(fresh!.textContent).not.toContain('Pancake báo');
     expect(text).toContain('Cập nhật 08:00 13/11/2026');
   });
 
@@ -67,7 +69,7 @@ describe('PancakeZeroPriceCard (W131)', () => {
     vi.stubGlobal('fetch', mockFetch({ [URL_PART]: { body: body({ count: 0, keptCount: 0, newCount: 0, skus: [] }) } }).fn);
     const r = mount();
     await flush(10);
-    expect(r.container.textContent).toContain('Không có SKU nào đang báo giá 0đ trên Pancake.');
+    expect(r.container.textContent).toContain('Không có SKU nào đang báo giá 0đ hoặc quá thấp trên Pancake.');
     expect(r.container.querySelector('ul')).toBeNull();
   });
 
@@ -92,7 +94,7 @@ describe('PancakeZeroPriceCard (W131)', () => {
     vi.stubGlobal('fetch', m.fn);
     const r = mount();
     await flush(20);
-    expect(r.container.querySelector('[role="alert"]')?.textContent).toContain('Không tải được danh sách SKU giá 0đ');
+    expect(r.container.querySelector('[role="alert"]')?.textContent).toContain('Không tải được danh sách SKU giá lỗi');
     fail = false;
     click(byText(r.container, 'button', 'Thử lại'));
     await flush(20);

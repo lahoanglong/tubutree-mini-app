@@ -13,7 +13,7 @@ const KIND_LABEL: Record<PancakeZeroPriceKind, string> = {
 };
 
 /**
- * SKU mà Pancake POS đang báo giá 0đ. Đồng bộ không bao giờ ghi 0đ ra cửa hàng: biến thể đang bán giữ giá cũ, biến thể mới
+ * SKU mà Pancake POS đang báo giá 0đ hoặc từ 1.000đ trở xuống (như 880đ sót từ sàn). Đồng bộ không bao giờ ghi giá này ra cửa hàng: biến thể đang bán giữ giá cũ, biến thể mới
  * chưa có giá thì chưa mở bán. Thẻ này chỉ để quản trị viên biết SKU nào cần sửa giá ở Pancake.
  */
 export function PancakeZeroPriceCard() {
@@ -25,28 +25,28 @@ export function PancakeZeroPriceCard() {
   return (
     <section aria-labelledby="pancake-zero-price-title" className="rounded-card border border-stone-200 bg-stone-0 p-3">
       <h2 id="pancake-zero-price-title" className="m-0 font-display text-lg font-semibold text-stone-900">
-        SKU Pancake báo giá 0đ
+        SKU Pancake báo giá 0đ hoặc quá thấp
       </h2>
       <div className="mt-3 space-y-3" aria-busy={q.isFetching || undefined}>
         {q.isLoading ? (
-          <ListSkeleton label="Đang tải danh sách SKU giá 0đ" rows={2} className="h-12" />
+          <ListSkeleton label="Đang tải danh sách SKU giá lỗi" rows={2} className="h-12" />
         ) : q.isError || !d ? (
           <LoadError onRetry={() => void q.refetch()} retrying={q.isFetching}>
-            {`Không tải được danh sách SKU giá 0đ. ${loadErrorText(q.error)}`}
+            {`Không tải được danh sách SKU giá lỗi. ${loadErrorText(q.error)}`}
           </LoadError>
         ) : neverRecorded ? (
           <p className="max-w-2xl text-sm text-stone-600">Chưa có lượt đồng bộ Pancake nào ghi nhận danh sách này. Danh sách sẽ hiện sau lượt đồng bộ kế tiếp.</p>
         ) : d.count === 0 ? (
           <p role="status" className="max-w-2xl text-sm text-stone-600">
-            Không có SKU nào đang báo giá 0đ trên Pancake.
+            Không có SKU nào đang báo giá 0đ hoặc quá thấp trên Pancake.
           </p>
         ) : (
           <>
             <p role="status" className="max-w-2xl text-sm text-stone-700">
-              <span className="tabular-nums">{d.count}</span> SKU đang báo giá 0đ: <span className="tabular-nums">{d.keptCount}</span> đã giữ giá cũ trên cửa hàng,{' '}
-              <span className="tabular-nums">{d.newCount}</span> chưa có giá nên chưa mở bán. Sửa giá trong Pancake POS rồi chờ đồng bộ; Tubu không ghi giá 0đ ra cửa hàng.
+              <span className="tabular-nums">{d.count}</span> SKU đang báo giá 0đ hoặc từ 1.000đ trở xuống: <span className="tabular-nums">{d.keptCount}</span> đã giữ giá cũ trên cửa hàng,{' '}
+              <span className="tabular-nums">{d.newCount}</span> chưa có giá nên chưa mở bán. Sửa giá trong Pancake POS rồi chờ đồng bộ; Tubu không ghi giá này ra cửa hàng.
             </p>
-            <ul aria-label="SKU Pancake báo giá 0đ" className="divide-y divide-stone-200 rounded-control border border-stone-200">
+            <ul aria-label="SKU Pancake báo giá lỗi" className="divide-y divide-stone-200 rounded-control border border-stone-200">
               {d.skus.map((s) => (
                 <li key={s.pancakeId} className="flex flex-col gap-1 px-3 py-2 text-sm text-stone-800 sm:flex-row sm:items-start sm:justify-between sm:gap-3">
                   <div className="min-w-0">
@@ -55,6 +55,7 @@ export function PancakeZeroPriceCard() {
                   </div>
                   <div className="shrink-0 text-xs text-stone-600 sm:text-right">
                     <div>{KIND_LABEL[s.kind]}</div>
+                    {!!s.reportedPrice && <div className="tabular-nums">Pancake báo: {formatVnd(s.reportedPrice)}</div>}
                     {s.keptPrice !== null && <div className="tabular-nums">Giá cửa hàng: {formatVnd(s.keptPrice)}</div>}
                   </div>
                 </li>

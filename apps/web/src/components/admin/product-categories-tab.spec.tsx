@@ -15,7 +15,7 @@ afterEach(() => {
 const PAGE: CategoryProductsPage = {
   items: [
     { id: 'p1', name: 'Nước rửa chén', thumbnail: null, brand: 'Tubu Tree', pancakeId: 'pk1', isActive: true, categoryIds: [] },
-    { id: 'p2', name: 'Xà phòng', thumbnail: null, brand: 'Tubu Tree', pancakeId: 'pk2', isActive: true, categoryIds: ['c1'] },
+    { id: 'p2', name: 'Xà phòng', thumbnail: null, brand: 'Tubu Tree', pancakeId: 'pk2', isActive: true, categoryIds: ['c1'], priceIssue: 'low_price' },
   ],
   total: 2,
   nextCursor: null,
@@ -95,6 +95,15 @@ describe('ProductCategoriesTab (gán danh mục hàng loạt)', () => {
     const filtered = m.calls.filter((c) => c.url.includes('/admin/product-categories/products')).at(-1)!;
     expect(filtered.url).toContain('uncategorized=1');
     expect(filtered.url).toContain('onSale=1');
+  });
+
+  it('sản phẩm có phân loại giá lỗi (0đ, 880đ) mang huy hiệu "Có phân loại giá lỗi"; sản phẩm sạch thì không', async () => {
+    const { container } = setup();
+    await flush();
+    const row = (name: string) => container.querySelector(`input[aria-label="Chọn ${name}"]`)!.closest('li')!;
+    expect(row('Xà phòng').textContent).toContain('Có phân loại giá lỗi');
+    expect(row('Nước rửa chén').textContent).not.toContain('giá lỗi');
+    expect(row('Nước rửa chén').textContent).not.toContain('Giảm giá sai');
   });
 
   it('chip "Chưa ghép Refill (n)" (tubu-w9-03): bật lên thì danh sách chai chờ ghép thay cho danh sách gán danh mục, tắt thì trở lại', async () => {

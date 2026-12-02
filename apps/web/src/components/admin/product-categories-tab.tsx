@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from 'react';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import type { PriceAnomaly } from '@tubutree/shared-types';
 import {
   ASSIGN_MAX,
   assignCategory,
@@ -23,6 +24,8 @@ import { useDebounced } from './search-picker';
 import { useToastedMessage } from './admin-toast';
 import { BTN_SECONDARY, BTN_XS_DANGER, BTN_XS_PRIMARY, BTN_XS_SECONDARY, FIELD_XS, ListSkeleton, Notice, ToneBadge, chipClass } from './ui';
 import { actionErrorText } from '@/lib/admin-error-text';
+
+const PRICE_ISSUE_BADGE: Record<PriceAnomaly, string> = { low_price: 'Có phân loại giá lỗi', invalid_discount: 'Giảm giá sai' };
 
 const LIST_KEY = ['admin-category-products'] as const;
 const OPTIONS_KEY = ['admin-category-options'] as const;
@@ -267,6 +270,9 @@ export function ProductCategoriesTab({
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="break-words text-sm font-medium text-stone-900">{p.name}</span>
                     {!p.isActive && <ToneBadge tone="neutral">Đang tắt</ToneBadge>}
+                    {p.priceIssue && (
+                      <ToneBadge tone={p.priceIssue === 'low_price' ? 'danger' : 'warning'}>{PRICE_ISSUE_BADGE[p.priceIssue]}</ToneBadge>
+                    )}
                     <button type="button" onClick={() => setEditing(p.id)} aria-label={`Sửa ${p.name}`} className={`${BTN_XS_SECONDARY} ml-auto`}>
                       Sửa
                     </button>

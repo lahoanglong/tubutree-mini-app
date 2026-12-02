@@ -1,6 +1,6 @@
 'use client';
 
-import type { ProductStoryConfig } from '@tubutree/shared-types';
+import type { PriceAnomaly, ProductStoryConfig } from '@tubutree/shared-types';
 import { apiFetch } from './client-api';
 
 export interface CategoryProduct {
@@ -11,6 +11,8 @@ export interface CategoryProduct {
   pancakeId: string | null;
   isActive: boolean;
   categoryIds: string[];
+  /** Lỗi giá của phân loại đang bán; phân loại lỗi giá bị ẩn khỏi khách. API cũ chưa trả thì thiếu. */
+  priceIssue?: PriceAnomaly | null;
 }
 export interface CategoryProductsPage {
   items: CategoryProduct[];

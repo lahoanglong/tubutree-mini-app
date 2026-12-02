@@ -21,7 +21,7 @@ import { findProductCopyFallback } from './product-copy-fallback';
 const bare = (u: string) => u.split(/[?#]/)[0];
 const asProducts = (over: (r: (typeof ALL)[number]) => Partial<AuditProduct> = () => ({})): AuditProduct[] =>
   ALL.map((r) => ({ slug: r.slug, name: r.name, thumbnail: r.thumbnail, inStock: r.inStock, ...over(r) }));
-const ZERO_KINDS = { known_media_mismatch: 0, missing_thumbnail: 0, invalid_retail_price: 0, placeholder_stock: 0, unnamed_variation: 0, empty_native_description: 0 };
+const ZERO_KINDS = { known_media_mismatch: 0, missing_thumbnail: 0, invalid_retail_price: 0, invalid_discount: 0, placeholder_stock: 0, unnamed_variation: 0, empty_native_description: 0 };
 const kindsOf = (result: ReturnType<typeof auditCatalogProducts>, slug: string) => result.rows.find((r) => r.slug === slug)?.issues.map((i) => i.kind) ?? [];
 
 describe('auditCatalogProducts trên ảnh chụp catalog PROD 12/11/2026 (111 SKU)', () => {
@@ -161,6 +161,7 @@ describe('auditCatalogProducts: sắp xếp và số đếm', () => {
       'known_media_mismatch',
       'missing_thumbnail',
       'invalid_retail_price',
+      'invalid_discount',
       'placeholder_stock',
       'unnamed_variation',
       'empty_native_description',
@@ -217,8 +218,29 @@ describe('auditCatalogProducts: lỗi cấp biến thể', () => {
     expect(variationKinds([V({ retailPrice })])).toEqual(['invalid_retail_price']);
   });
 
-  it('giá nhỏ nhất hợp lệ (1) không bị báo', () => {
-    expect(variationKinds([V({ retailPrice: 1 })])).toEqual([]);
+  it('giá sót từ sàn (880đ, đúng 1.000đ) bị báo; 1.001đ và 15.000đ thì không', () => {
+    expect(variationKinds([V({ retailPrice: 880 })])).toEqual(['invalid_retail_price']);
+    expect(variationKinds([V({ retailPrice: 1_000 })])).toEqual(['invalid_retail_price']);
+    expect(variationKinds([V({ retailPrice: 1_001 })])).toEqual([]);
+    expect(variationKinds([V({ retailPrice: 15_000 })])).toEqual([]);
+  });
+
+  it('giá đang bán 880đ trên giá gốc thật bị báo giá thấp, câu chỉ đúng giá đang bán', () => {
+    const r = auditCatalogProducts([PV([V({ sku: 'S1', retailPrice: 120_000, salePrice: 880 })])]);
+    const issue = r.rows[0]!.issues.find((i) => i.kind === 'invalid_retail_price')!;
+    expect(issue.detail).toContain('S1 (giá đang bán 880)');
+  });
+
+  it('giá đang bán bằng hoặc cao hơn giá gốc bị báo giảm giá sai; giảm thật thì không', () => {
+    expect(variationKinds([V({ retailPrice: 100_000, salePrice: 130_000 })])).toEqual(['invalid_discount']);
+    expect(variationKinds([V({ retailPrice: 100_000, salePrice: 100_000 })])).toEqual(['invalid_discount']);
+    expect(variationKinds([V({ retailPrice: 100_000, salePrice: 90_000 })])).toEqual([]);
+    expect(variationKinds([V({ retailPrice: 100_000, salePrice: null })])).toEqual([]);
+    const r = auditCatalogProducts([PV([V({ id: 'v9', sku: 'S9', retailPrice: 100_000, salePrice: 130_000 })])]);
+    const issue = r.rows[0]!.issues.find((i) => i.kind === 'invalid_discount')!;
+    expect(issue.detail).toContain('S9 (gốc 100.000, đang bán 130.000)');
+    expect(issue.variationIds).toEqual(['v9']);
+    expect(r.summary.byKind.invalid_discount).toBe(1);
   });
 
   it('tồn kho giả: đúng 100000 bị báo, 99999 thì không', () => {

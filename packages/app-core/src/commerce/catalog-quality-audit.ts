@@ -1,15 +1,16 @@
 import { formatVnNumber } from '../number-format';
 import { baseSlug, isBlankHtmlText } from './catalog-text';
-import type { CatalogAuditProductDto } from '@tubutree/shared-types';
+import { PRICE_ANOMALY_MAX_VND, isSanePrice, variationPriceAnomalies, type CatalogAuditProductDto } from '@tubutree/shared-types';
 
 /**
  * Kiểm tra chất lượng catalog (Admin): module thuần, không gọi mạng. Nhận danh sách sản phẩm đã đọc, trả số đếm và các dòng lỗi để ops sửa ngay trên Pancake.
  *
- * Sáu loại lỗi, xếp từ nặng đến nhẹ theo mức khách thấy:
+ * Bảy loại lỗi, xếp từ nặng đến nhẹ theo mức khách thấy:
  * - `known_media_mismatch`: ảnh đang gắn lệch với tên SKU. Danh sách ở `KNOWN_MEDIA_MISMATCHES` do người xem ảnh bao bì lập tay (không suy ra tự động), mỗi mục ghi
  *   địa chỉ ảnh Pancake đang sai. Ops đổi ảnh thì địa chỉ đổi và cảnh báo tự hết; không cần sửa mã.
  * - `missing_thumbnail`: PROD chưa có ảnh đại diện.
- * - `invalid_retail_price`, `placeholder_stock`, `unnamed_variation`: lỗi cấp biến thể. Chỉ xét khi sản phẩm có `variations` (danh sách công khai của Mini không trả biến thể,
+ * - `invalid_retail_price` (giá gốc hoặc giá đang bán từ `PRICE_ANOMALY_MAX_VND` trở xuống, như 0đ hay 880đ sót từ sàn), `invalid_discount` (giá đang bán
+ *   bằng hoặc cao hơn giá gốc), `placeholder_stock`, `unnamed_variation`: lỗi cấp biến thể. Chỉ xét khi sản phẩm có `variations` (danh sách công khai của Mini không trả biến thể,
  *   thiếu thì bỏ qua để khỏi báo oan). Xét cả biến thể đang ẩn và sản phẩm đang ẩn: SKU ẩn giá 0 vẫn làm đồng bộ Pancake cảnh báo mỗi 15 phút.
  * - `empty_native_description`: mô tả gốc trong DB trống, trang sản phẩm đang dựa vào chữ dự phòng (`product-copy-fallback.ts`) hoặc để trống.
  *   Chỉ xét khi đã đọc được mô tả (`description !== undefined`): chưa đọc được thì không báo, tránh báo oan.
@@ -18,6 +19,7 @@ export type CatalogIssueKind =
   | 'known_media_mismatch'
   | 'missing_thumbnail'
   | 'invalid_retail_price'
+  | 'invalid_discount'
   | 'placeholder_stock'
   | 'unnamed_variation'
   | 'empty_native_description';
@@ -27,6 +29,7 @@ export const CATALOG_ISSUE_KINDS: readonly CatalogIssueKind[] = [
   'known_media_mismatch',
   'missing_thumbnail',
   'invalid_retail_price',
+  'invalid_discount',
   'placeholder_stock',
   'unnamed_variation',
   'empty_native_description',
@@ -35,7 +38,8 @@ export const CATALOG_ISSUE_KINDS: readonly CatalogIssueKind[] = [
 export const CATALOG_ISSUE_LABELS: Record<CatalogIssueKind, string> = {
   known_media_mismatch: 'Ảnh lệch tên',
   missing_thumbnail: 'Thiếu ảnh',
-  invalid_retail_price: 'Giá bằng 0 hoặc sai',
+  invalid_retail_price: 'Giá 0đ hoặc quá thấp',
+  invalid_discount: 'Giảm giá sai',
   placeholder_stock: 'Tồn kho giả',
   unnamed_variation: 'Biến thể chưa đặt tên',
   empty_native_description: 'Trống mô tả',
@@ -67,6 +71,8 @@ export interface AuditVariation {
   name: string;
   stock: number;
   retailPrice: number;
+  /** Giá đang bán khi có giảm giá. Thiếu hoặc null là không giảm. */
+  salePrice?: number | null;
   isActive: boolean;
 }
 
@@ -177,12 +183,15 @@ function skuList(labels: readonly string[]): string {
   return labels.length > MAX_SKUS_SHOWN ? `${shown} và ${labels.length - MAX_SKUS_SHOWN} SKU khác` : shown;
 }
 
-const isInvalidPrice = (v: AuditVariation): boolean => typeof v.retailPrice !== 'number' || !Number.isFinite(v.retailPrice) || v.retailPrice <= 0;
+const isInvalidPrice = (v: AuditVariation): boolean => variationPriceAnomalies(v).includes('low_price');
+const isInvalidDiscount = (v: AuditVariation): boolean => variationPriceAnomalies(v).includes('invalid_discount');
 const isPlaceholderStock = (v: AuditVariation): boolean => v.stock >= PLACEHOLDER_STOCK_MIN;
 /** Dùng chung với CSV sửa Pancake để cột `name` rơi về tên sản phẩm đúng ở những biến thể bị báo chưa đặt tên. */
 export const isUnnamedVariation = (v: Pick<AuditVariation, 'name'>): boolean => typeof v.name !== 'string' || v.name.trim() === '' || v.name.includes(BROKEN_VARIATION_NAME);
 
 const priceText = (n: number): string => (typeof n === 'number' && Number.isFinite(n) ? formatVnNumber(n) : 'không phải số');
+const lowPriceText = (v: AuditVariation): string =>
+  isSanePrice(v.retailPrice) && v.salePrice != null ? `giá đang bán ${priceText(v.salePrice)}` : `giá ${priceText(v.retailPrice)}`;
 
 function variationIssues(variations: readonly AuditVariation[]): CatalogIssue[] {
   const out: CatalogIssue[] = [];
@@ -190,8 +199,16 @@ function variationIssues(variations: readonly AuditVariation[]): CatalogIssue[] 
   if (badPrice.length > 0) {
     out.push({
       kind: 'invalid_retail_price',
-      detail: `Giá bán bằng 0 hoặc sai ở ${skuList(badPrice.map((v) => `${skuLabel(v)} (giá ${priceText(v.retailPrice)})`))}. Sửa giá bán của SKU trong Pancake; SKU đang ẩn mà giá 0 vẫn làm đồng bộ báo cảnh báo mỗi 15 phút.`,
+      detail: `Giá 0đ, từ ${formatVnNumber(PRICE_ANOMALY_MAX_VND)}đ trở xuống hoặc sai ở ${skuList(badPrice.map((v) => `${skuLabel(v)} (${lowPriceText(v)})`))}. Khách không thấy và không mua được phân loại này. Sửa giá trong Pancake; SKU đang ẩn mà giá 0 vẫn làm đồng bộ báo cảnh báo mỗi 15 phút.`,
       variationIds: badPrice.map((v) => v.id),
+    });
+  }
+  const badDiscount = variations.filter(isInvalidDiscount);
+  if (badDiscount.length > 0) {
+    out.push({
+      kind: 'invalid_discount',
+      detail: `Giá đang bán bằng hoặc cao hơn giá gốc ở ${skuList(badDiscount.map((v) => `${skuLabel(v)} (gốc ${priceText(v.retailPrice)}, đang bán ${priceText(v.salePrice ?? Number.NaN)})`))}. Sửa hoặc bỏ giá khuyến mãi trong Pancake.`,
+      variationIds: badDiscount.map((v) => v.id),
     });
   }
   const fakeStock = variations.filter(isPlaceholderStock);
@@ -248,6 +265,7 @@ export function auditCatalogProducts(products: readonly AuditProduct[], opts: Ca
     known_media_mismatch: 0,
     missing_thumbnail: 0,
     invalid_retail_price: 0,
+    invalid_discount: 0,
     placeholder_stock: 0,
     unnamed_variation: 0,
     empty_native_description: 0,
@@ -285,7 +303,7 @@ export function auditCatalogProducts(products: readonly AuditProduct[], opts: Ca
   };
 }
 
-/** Kiểm trực tiếp dữ liệu máy chủ trả cho web (`GET /admin/catalog-quality/audit`): mô tả là chuỗi gốc của DB, có biến thể nên xét đủ sáu loại lỗi. */
+/** Kiểm trực tiếp dữ liệu máy chủ trả cho web (`GET /admin/catalog-quality/audit`): mô tả là chuỗi gốc của DB, có biến thể nên xét đủ bảy loại lỗi. */
 export function auditProductDtos(products: readonly CatalogAuditProductDto[], opts: CatalogAuditOptions = {}): CatalogAuditResult {
   return auditCatalogProducts(
     products.map((p) => ({

@@ -52,7 +52,7 @@ export class CatalogAuditService {
         storyConfig: true,
         variations: {
           orderBy: VARIATION_ORDER_BY,
-          select: { id: true, pancakeId: true, sku: true, name: true, stock: true, retailPrice: true, isActive: true },
+          select: { id: true, pancakeId: true, sku: true, name: true, stock: true, retailPrice: true, salePrice: true, isActive: true },
         },
       },
     });

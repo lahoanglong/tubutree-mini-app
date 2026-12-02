@@ -5,6 +5,7 @@ import { decodeListCursor, encodeListCursor } from '../affiliate/commission-admi
 import { CatalogService } from './catalog.service';
 import { CATEGORY_MSG, CATEGORY_TREE_LOCK } from './category-tree';
 import { HomeService } from './home.service';
+import { productPriceIssue } from './price-hygiene';
 import { PRODUCT_CATEGORIES_MAX } from './product-admin.service';
 import { PUBLIC_PRODUCT_WHERE } from './public-product';
 import { escapePrismaLike, foldVietnamese } from './search-text';
@@ -63,14 +64,23 @@ export class ProductCategoryAdminService {
         where,
         orderBy: [{ name: 'asc' }, { id: 'asc' }],
         take: opts.take + 1,
-        select: { id: true, name: true, thumbnail: true, brand: true, pancakeId: true, isActive: true, categoryIds: true },
+        select: {
+          id: true,
+          name: true,
+          thumbnail: true,
+          brand: true,
+          pancakeId: true,
+          isActive: true,
+          categoryIds: true,
+          variations: { where: { isActive: true }, select: { retailPrice: true, salePrice: true } },
+        },
       }),
       // Tổng theo bộ lọc, không tính con trỏ trang.
       this.prisma.product.count({ where: { AND: and } }),
     ]);
     const page = rows.slice(0, opts.take);
     return {
-      items: page,
+      items: page.map(({ variations, ...p }) => ({ ...p, priceIssue: productPriceIssue(variations) })),
       total,
       nextCursor: rows.length > opts.take && page.length ? encodeListCursor(page[page.length - 1]!) : null,
     };

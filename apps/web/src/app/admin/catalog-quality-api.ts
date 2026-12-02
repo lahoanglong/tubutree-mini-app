@@ -133,7 +133,7 @@ export interface PancakeZeroPriceDto {
   count: number;
   keptCount: number;
   newCount: number;
-  skus: Array<{ pancakeId: string; sku: string; productName: string; kind: PancakeZeroPriceKind; keptPrice: number | null }>;
+  skus: Array<{ pancakeId: string; sku: string; productName: string; kind: PancakeZeroPriceKind; keptPrice: number | null; reportedPrice?: number }>;
   truncated: boolean;
 }
 
