@@ -195,7 +195,7 @@ export const envSchema = z.object({
   ANTIGRAVITY_GATEWAY_TIMEOUT_MS: z.string().default(''),
   // '' = tự chọn claude > gemini > deepseek theo provider đã cấu hình (không bao giờ antigravity); đặt rõ thì CHỈ dùng provider đó.
   AI_ADVISOR_PROVIDER: z.enum(['', 'antigravity', 'claude', 'deepseek', 'gemini']).default(''),
-  // Model Claude cho AI tư vấn khách; trống = claude-haiku-4-5-20251001 (rẻ, nhanh). Tách khỏi CLAUDE_API_MODEL của Story Studio để hai việc đổi model độc lập.
+  // Model Claude cho AI tư vấn khách, AI lắp combo quà và AI soạn mô tả hàng loạt; trống = claude-sonnet-5-5. Tách khỏi CLAUDE_API_MODEL của Story Studio để hai việc đổi model độc lập.
   AI_ADVISOR_CLAUDE_MODEL: z.string().default(''),
   // Công tắc tắt khẩn cấp: 0/false/off/no tắt AI (Mini App ẩn lối vào nhờ aiAdvisorEnabled ở /config/public).
   AI_ADVISOR_ENABLED: z.string().default(''),

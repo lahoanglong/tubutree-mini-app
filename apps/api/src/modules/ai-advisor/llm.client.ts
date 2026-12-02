@@ -10,7 +10,7 @@ import {
   providerUsable,
   resolveProviderOrder,
 } from './advisor-config';
-import { AnthropicCallError, type AnthropicTurn, postAnthropicMessage } from './anthropic.client';
+import { acceptsEffort, AnthropicCallError, type AnthropicTurn, postAnthropicMessage } from './anthropic.client';
 import { buildGatewayPrompt } from './gateway-prompt';
 
 export interface ChatMessage {
@@ -52,9 +52,11 @@ class LlmCallError extends Error {
 
 const GATEWAY_TASK = 'tubutree';
 const DEFAULT_ANTIGRAVITY_MODEL = 'gemini-3.8-flash-high';
-// Haiku: rẻ và nhanh cho câu tư vấn 2-4 câu; đổi bằng AI_ADVISOR_CLAUDE_MODEL, độc lập với CLAUDE_API_MODEL của Story Studio.
-export const DEFAULT_CLAUDE_ADVISOR_MODEL = 'claude-haiku-4-5-20251001';
-const DEFAULT_CLAUDE_MAX_TOKENS = 800;
+// Sonnet 5.5 ở `effort: low`: câu tư vấn 2-4 câu trả về trong khoảng 3 giây (đo 02/12/2026), hiểu tiếng Việt và luật nội dung tốt hơn Haiku 4.5.
+// Đổi bằng AI_ADVISOR_CLAUDE_MODEL (vd `claude-haiku-5-5` cho việc soạn hàng loạt cần rẻ), độc lập với CLAUDE_API_MODEL của Story Studio.
+export const DEFAULT_CLAUDE_ADVISOR_MODEL = 'claude-sonnet-5-5';
+// Suy nghĩ thích ứng của model đời 5 tính vào `max_tokens`: chừa chỗ để câu trả lời không bị cắt mất.
+const DEFAULT_CLAUDE_MAX_TOKENS = 1200;
 // Mini App bỏ chờ sau 15 giây: Claude chậm hơn mức này thì khách đã thấy lỗi chung, câu xin lỗi và provider dự phòng không tới được họ.
 const DEFAULT_CLAUDE_TIMEOUT_MS = 12_000;
 // Phải dài hơn timeout nội bộ của agy trong gateway (60s theo ChoDeli) thì mới nhận được JSON {error:"timeout"}
@@ -66,7 +68,7 @@ const DEFAULT_MAX_CONCURRENT = 3;
 const RATE_WINDOW_MS = 60_000;
 
 /**
- * Client LLM cho AI tư vấn (§6.14.3). Claude trực tiếp (Haiku) → Gemini → DeepSeek, chỉ thử những provider đã cấu hình; AI_ADVISOR_PROVIDER
+ * Client LLM cho AI tư vấn (§6.14.3). Claude trực tiếp (Sonnet 5.5) → Gemini → DeepSeek, chỉ thử những provider đã cấu hình; AI_ADVISOR_PROVIDER
  * chọn cứng một provider (xem advisor-config.ts). Gateway Antigravity (cùng cách ChoDeli dùng) chỉ chạy khi AI_ADVISOR_PROVIDER=antigravity.
  * Gate bằng cấu hình: tắt hoặc chưa có provider nào → isConfigured()=false để service tắt graceful.
  * Provider `claude` gọi Messages API bằng ANTHROPIC_API_KEY chung với Story Studio nhưng model riêng (AI_ADVISOR_CLAUDE_MODEL). Story Studio của admin
@@ -236,7 +238,8 @@ export class LlmClient {
 
   /**
    * Messages API: `system` là tham số riêng, `messages` phải bắt đầu bằng lượt user (lịch sử cắt 6 lượt gần nhất có thể mở đầu bằng lượt trợ lý) và
-   * các lượt cùng vai liền nhau được gộp. Không gửi temperature/effort: model do admin đổi qua AI_ADVISOR_CLAUDE_MODEL có thể từ chối giá trị khác mặc định.
+   * các lượt cùng vai liền nhau được gộp. Không gửi temperature (Sonnet 5.5 trả 400); `effort: low` chỉ gửi khi model nhận (`acceptsEffort`), vì admin có thể đổi
+   * AI_ADVISOR_CLAUDE_MODEL về Haiku 4.5 vốn trả 400 với trường đó.
    * `max_tokens` cắt giữa chừng vẫn là câu trả lời dùng được (như các provider chat khác); `refusal` thì để provider kế đảm nhận.
    */
   private async callClaude(messages: ChatMessage[], opts: CompleteViaOptions): Promise<string> {
@@ -256,6 +259,7 @@ export class LlmClient {
         messages: turns,
         maxTokens: opts.maxTokens ?? DEFAULT_CLAUDE_MAX_TOKENS,
         timeoutMs: opts.timeoutMs ?? DEFAULT_CLAUDE_TIMEOUT_MS,
+        lowEffort: acceptsEffort(this.claudeModel),
       });
       if (stopReason === 'refusal') throw new LlmCallError('Claude từ chối trả lời.', 'error');
       return text;

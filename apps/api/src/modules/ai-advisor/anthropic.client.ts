@@ -6,6 +6,20 @@ const ANTHROPIC_URL = 'https://api.anthropic.com/v1/messages';
 const ANTHROPIC_VERSION = '2023-06-01';
 const DEFAULT_MODEL = 'claude-sonnet-5-5';
 const DEFAULT_TIMEOUT_MS = 50_000;
+export const REFUSAL_FALLBACK_BETA = 'server-side-fallback-2026-07-01';
+
+/** Model đời 5 (Sonnet, Opus, Haiku 5.x, Fable, Mythos) nhận `output_config.effort`; Haiku 4.5 và đời cũ trả 400 nếu gửi. */
+export function acceptsEffort(model: string): boolean {
+  return /^claude-(sonnet|opus|haiku|fable|mythos)-5(-|$)/.test(model);
+}
+
+/**
+ * Model nhận `fallbacks: "default"` (beta `server-side-fallback-2026-07-01`): khi bộ lọc an toàn từ chối một câu vô hại, API tự chạy lại trên model dự phòng
+ * trong cùng lượt gọi thay vì trả `refusal`. Haiku không có dự phòng phía máy chủ.
+ */
+export function acceptsRefusalFallback(model: string): boolean {
+  return /^claude-(sonnet-5-5|opus-5-5|opus-5|fable-5(-\d+)?)$/.test(model);
+}
 
 export interface AnthropicTurn {
   role: 'user' | 'assistant';
@@ -34,7 +48,7 @@ export interface AnthropicRequest {
   messages: AnthropicRequestTurn[];
   maxTokens: number;
   timeoutMs: number;
-  /** `output_config.effort: low` chỉ model đời mới nhận (Sonnet 5.5); Haiku 4.5 trả 400, nên chỉ bật khi người gọi chắc chắn. */
+  /** `output_config.effort: low` chỉ model đời mới nhận (Sonnet 5.5); Haiku 4.5 trả 400, nên chỉ bật khi người gọi chắc chắn (`acceptsEffort`). */
   lowEffort?: boolean;
 }
 
@@ -64,18 +78,26 @@ export class AnthropicTruncatedError extends Error {
 /**
  * Một lượt gọi Messages API, dùng chung cho Story Studio (`AnthropicClient`) và AI tư vấn khách (`LlmClient`, provider `claude`).
  * Khoá chỉ đi vào header; không bao giờ vào thông điệp lỗi hay log. 429 và 529 (quá tải) là `busy`, hết hạn là `timeout`.
+ * Model có dự phòng phía máy chủ (`acceptsRefusalFallback`) luôn được gửi kèm `fallbacks: "default"`; câu trả lời có thêm khối `fallback` thì chỉ khối `text` được đọc.
  */
 export async function postAnthropicMessage(req: AnthropicRequest): Promise<AnthropicReply> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), req.timeoutMs);
+  const fallback = acceptsRefusalFallback(req.model);
   try {
     const res = await fetch(ANTHROPIC_URL, {
       method: 'POST',
-      headers: { 'content-type': 'application/json', 'x-api-key': req.key, 'anthropic-version': ANTHROPIC_VERSION },
+      headers: {
+        'content-type': 'application/json',
+        'x-api-key': req.key,
+        'anthropic-version': ANTHROPIC_VERSION,
+        ...(fallback ? { 'anthropic-beta': REFUSAL_FALLBACK_BETA } : {}),
+      },
       body: JSON.stringify({
         model: req.model,
         max_tokens: req.maxTokens,
         ...(req.lowEffort ? { output_config: { effort: 'low' } } : {}),
+        ...(fallback ? { fallbacks: 'default' } : {}),
         ...(req.system ? { system: req.system } : {}),
         messages: req.messages,
       }),
@@ -108,7 +130,7 @@ export async function postAnthropicMessage(req: AnthropicRequest): Promise<Anthr
 }
 
 /**
- * Gọi trực tiếp Claude cho Story Studio của admin (bước đầu, trước deepseek/gemini; gateway chỉ đứng trước khi AI_ADVISOR_PROVIDER=antigravity). AI tư vấn khách có đường riêng qua `LlmClient` (provider `claude`, model Haiku).
+ * Gọi trực tiếp Claude cho Story Studio của admin (bước đầu, trước deepseek/gemini; gateway chỉ đứng trước khi AI_ADVISOR_PROVIDER=antigravity). AI tư vấn khách có đường riêng qua `LlmClient` (provider `claude`, model riêng AI_ADVISOR_CLAUDE_MODEL).
  * Khoá chỉ nằm ở đây và ở `LlmClient`: không bao giờ ghi vào log, vào thông điệp lỗi, hay trả ra client; lỗi chỉ mang mã HTTP và loại lỗi của Anthropic.
  */
 @Injectable()
@@ -128,7 +150,7 @@ export class AnthropicClient {
 
   /**
    * Sonnet 5.5 từ chối (400) mọi `temperature`, `top_p`, `top_k` khác mặc định nên không gửi các tham số đó. Suy nghĩ thích ứng
-   * mặc định bật và tính vào `max_tokens`; `effort: low` giữ phần suy nghĩ ngắn cho việc soạn JSON ngắn này.
+   * mặc định bật và tính vào `max_tokens`; `effort: low` giữ phần suy nghĩ ngắn cho việc soạn JSON ngắn này (chỉ gửi khi model nhận, xem `acceptsEffort`).
    */
   async complete(system: string, user: string, maxTokens: number, timeoutMs: number = DEFAULT_TIMEOUT_MS): Promise<string> {
     if (!this.isConfigured()) throw new Error('Claude chưa cấu hình khoá.');
@@ -140,7 +162,7 @@ export class AnthropicClient {
         messages: [{ role: 'user', content: user }],
         maxTokens,
         timeoutMs,
-        lowEffort: true,
+        lowEffort: acceptsEffort(this.model),
       });
       // max_tokens: JSON cụt giữa chừng; refusal: model từ chối. Cả hai đều không phải bản nháp dùng được.
       if (stopReason !== undefined && stopReason !== 'end_turn') throw new Error(`Claude dừng sớm: ${stopReason.slice(0, 30)}`);
@@ -174,7 +196,7 @@ export class AnthropicClient {
         ],
         maxTokens,
         timeoutMs,
-        lowEffort: true,
+        lowEffort: acceptsEffort(this.model),
       });
       if (stopReason === 'max_tokens') throw new AnthropicTruncatedError();
       if (stopReason !== undefined && stopReason !== 'end_turn') throw new Error(`Claude dừng sớm: ${stopReason.slice(0, 30)}`);

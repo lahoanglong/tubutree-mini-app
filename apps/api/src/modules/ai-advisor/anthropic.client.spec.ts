@@ -1,5 +1,5 @@
 import { ConfigService } from '@nestjs/config';
-import { AnthropicClient, AnthropicTruncatedError } from './anthropic.client';
+import { acceptsEffort, acceptsRefusalFallback, AnthropicClient, AnthropicTruncatedError } from './anthropic.client';
 
 const KEY = 'test-key-0123456789-secret';
 
@@ -155,5 +155,34 @@ describe('AnthropicClient.completeWithImage', () => {
     const refused = await client().completeWithImage('s', 'u', image, 10).catch((e: unknown) => e);
     expect(refused).not.toBeInstanceOf(AnthropicTruncatedError);
     expect((refused as Error).message).toBe('Claude dừng sớm: refusal');
+  });
+});
+
+describe('acceptsEffort / acceptsRefusalFallback', () => {
+  it('effort chỉ gửi cho model đời 5; dự phòng phía máy chủ chỉ cho Sonnet 5.5, Opus 5/5.5, Fable 5.x', () => {
+    for (const m of ['claude-sonnet-5-5', 'claude-sonnet-5', 'claude-opus-5-5', 'claude-haiku-5-5', 'claude-fable-5-2']) expect(acceptsEffort(m)).toBe(true);
+    for (const m of ['claude-haiku-4-5-20251001', 'claude-haiku-4-5', 'claude-sonnet-4-6', 'claude-opus-4-8', 'claude-sonnet-50', '']) expect(acceptsEffort(m)).toBe(false);
+    for (const m of ['claude-sonnet-5-5', 'claude-opus-5-5', 'claude-opus-5', 'claude-fable-5', 'claude-fable-5-2']) expect(acceptsRefusalFallback(m)).toBe(true);
+    for (const m of ['claude-sonnet-5', 'claude-haiku-5-5', 'claude-haiku-4-5-20251001', 'claude-opus-4-8', 'claude-sonnet-5-5-x']) expect(acceptsRefusalFallback(m)).toBe(false);
+  });
+
+  it('Story Studio trên Sonnet 5.5 gửi kèm fallbacks "default" và header beta; CLAUDE_API_MODEL Haiku 4.5 thì không gửi effort lẫn dự phòng', async () => {
+    const fetchMock = jest.fn(async () => ok({ content: [{ type: 'fallback' }, { type: 'text', text: 'x' }], stop_reason: 'end_turn' }));
+    const realFetch = global.fetch;
+    global.fetch = fetchMock as never;
+    try {
+      await expect(client().complete('s', 'u', 10)).resolves.toBe('x');
+      const [, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
+      expect((init.headers as Record<string, string>)['anthropic-beta']).toBe('server-side-fallback-2026-07-01');
+      expect(JSON.parse(init.body as string)).toMatchObject({ fallbacks: 'default', output_config: { effort: 'low' } });
+      await client({ ANTHROPIC_API_KEY: KEY, CLAUDE_API_MODEL: 'claude-haiku-4-5-20251001' }).complete('s', 'u', 10);
+      const [, old] = fetchMock.mock.calls[1] as unknown as [string, RequestInit];
+      expect(old.headers as Record<string, string>).not.toHaveProperty('anthropic-beta');
+      const body = JSON.parse(old.body as string) as Record<string, unknown>;
+      expect(body).not.toHaveProperty('fallbacks');
+      expect(body).not.toHaveProperty('output_config');
+    } finally {
+      global.fetch = realFetch;
+    }
   });
 });

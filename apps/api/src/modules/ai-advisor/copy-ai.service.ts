@@ -1,7 +1,7 @@
 import { Injectable, Logger, ServiceUnavailableException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import type { Env } from '../../config/env.validation';
-import { AnthropicCallError, postAnthropicMessage } from './anthropic.client';
+import { acceptsEffort, AnthropicCallError, postAnthropicMessage } from './anthropic.client';
 import { buildCopyMessages, COPY_AI_MAX_TOKENS, composeCopyDraft, COPY_REASON, parseCopyReply, type CopyAiReply, type CopyDraftInput, type CopyDraftOutcome } from './copy-draft';
 import { DEFAULT_CLAUDE_ADVISOR_MODEL } from './llm.client';
 
@@ -12,7 +12,7 @@ import { DEFAULT_CLAUDE_ADVISOR_MODEL } from './llm.client';
 export const COPY_AI_BUDGET_MS = 50_000;
 /** Mỗi lượt gọi tối đa chừng này; một lượt treo không được nuốt hết ngân sách của các sản phẩm còn lại. */
 export const COPY_AI_CALL_CAP_MS = 20_000;
-/** Còn dưới mức này thì không mở lượt mới: Haiku không thể trả JSON trong chừng đó. */
+/** Còn dưới mức này thì không mở lượt mới: model không kịp trả JSON trong chừng đó. */
 export const COPY_AI_MIN_SLICE_MS = 5_000;
 export const COPY_AI_PARALLEL = 3;
 /** Số lô chạy cùng lúc. Một lô giữ tới 3 kết nối 20-50 giây và tốn tiền, nên chỉ cho một. */
@@ -21,8 +21,8 @@ export const COPY_AI_MAX_CONCURRENT = 1;
 export const COPY_AI_MSG = { busy: 'Đang soạn mô tả cho một lô khác. Thử lại sau ít phút.' } as const;
 
 /**
- * AI soạn mô tả, mô tả ngắn và thành phần cho bàn làm việc chất lượng catalog (admin). Gọi Claude Haiku qua cùng ANTHROPIC_API_KEY với AI tư vấn khách,
- * model đổi bằng AI_ADVISOR_CLAUDE_MODEL. Không ghi DB: kết quả chỉ là bản nháp để admin xem rồi duyệt.
+ * AI soạn mô tả, mô tả ngắn và thành phần cho bàn làm việc chất lượng catalog (admin). Gọi Claude qua cùng ANTHROPIC_API_KEY và cùng model với AI tư vấn khách
+ * (AI_ADVISOR_CLAUDE_MODEL, mặc định Sonnet 5.5; đặt `claude-haiku-5-5` nếu muốn soạn hàng loạt rẻ hơn). Không ghi DB: kết quả chỉ là bản nháp để admin xem rồi duyệt.
  * Chưa có khoá, 429/529, hết giờ, lỗi hay JSON hỏng đều rơi về chữ dự phòng đã duyệt (xem `composeCopyDraft`), không làm hỏng cả lô.
  * Log chỉ mang loại lỗi, không bao giờ mang prompt, lời model hay khoá.
  */
@@ -79,7 +79,7 @@ export class CopyAiService {
   private async ask(input: CopyDraftInput, timeoutMs: number): Promise<{ reply: CopyAiReply | null; reason: string }> {
     const { system, user } = buildCopyMessages(input);
     try {
-      // Không gửi `output_config.effort`: Haiku 4.5 trả 400. Không gửi temperature/top_p: model do admin đổi qua AI_ADVISOR_CLAUDE_MODEL có thể từ chối.
+      // `effort: low` chỉ khi model nhận (Haiku 4.5 trả 400). Không gửi temperature/top_p: Sonnet 5.5 từ chối giá trị khác mặc định.
       const { text, stopReason } = await postAnthropicMessage({
         key: this.key,
         model: this.model,
@@ -87,6 +87,7 @@ export class CopyAiService {
         messages: [{ role: 'user', content: user }],
         maxTokens: COPY_AI_MAX_TOKENS,
         timeoutMs,
+        lowEffort: acceptsEffort(this.model),
       });
       // max_tokens: JSON cụt giữa chừng; refusal: model từ chối. Cả hai đều không phải bản nháp dùng được.
       if (stopReason !== undefined && stopReason !== 'end_turn') {
