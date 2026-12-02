@@ -53,6 +53,12 @@ export const TOUR: Record<string, Omit<TourEntry, 'key'>> = {
   '/group-buy/:id': { name: 'Chi tiết nhóm mua chung', miniapp: '/group-buy/g1', web: '/mua-chung/g1', role: 'CUSTOMER' },
   '/brand/:slug': { name: 'Thương hiệu', miniapp: '/brand/visante', web: '/brand/visante', role: 'CUSTOMER' },
   '/campaign/:slug': { name: 'Chiến dịch', miniapp: `/campaign/${CAMPAIGN_SLUG}`, web: `/chien-dich/${CAMPAIGN_SLUG}`, role: 'CUSTOMER' },
+  // Cẩm nang và video (PR 358): chủ đề lấy từ migration 20261201010000 (luôn có); bài và video dùng mã không có nên màn là trang "không tìm thấy".
+  '/guides': { name: 'Cẩm nang', miniapp: '/guides', web: '/cam-nang', role: 'CUSTOMER' },
+  '/guides/topic/:slug': { name: 'Chủ đề Cẩm nang', miniapp: '/guides/topic/me-va-be', web: '/cam-nang/chu-de/me-va-be', role: 'CUSTOMER' },
+  '/guides/:slug': { name: 'Bài Cẩm nang', miniapp: '/guides/tour-bai-mau', web: '/cam-nang/tour-bai-mau', role: 'CUSTOMER' },
+  '/clips': { name: 'Video Cẩm nang', miniapp: '/clips', web: '/cam-nang/video', role: 'CUSTOMER' },
+  '/clips/:id': { name: 'Một video Cẩm nang', miniapp: '/clips/tour-clip-mau', web: '/cam-nang/video/tour-clip-mau', role: 'CUSTOMER' },
   '/brand-story': { name: 'Câu chuyện thương hiệu', miniapp: '/brand-story', web: '/cau-chuyen', role: 'CUSTOMER' },
   '/cart': { name: 'Giỏ hàng', miniapp: '/cart', web: '/gio-hang', role: 'CUSTOMER' },
   '/checkout': { name: 'Thanh toán', miniapp: '/checkout', web: '/thanh-toan', role: 'CUSTOMER' },
