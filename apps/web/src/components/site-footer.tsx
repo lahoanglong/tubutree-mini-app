@@ -1,7 +1,7 @@
 import Image from 'next/image';
 import Link from 'next/link';
 import { BadgeCheck, ExternalLink, Mail, Phone } from 'lucide-react';
-import { getPublicSupport, type SupportContact } from '@/lib/api';
+import { getFooterBrands, getPublicSupport, type SupportContact } from '@/lib/api';
 import { formatPhoneDisplay } from '@/lib/phone-display';
 import tubuLogo from '@/assets/tubu-logo.png';
 import { FOOTER_POLICY_LINKS, footerCompanyLine, isBctNoticeUrl } from '@/lib/legal';
@@ -13,6 +13,7 @@ import { REFILL_LANDING_PATH, refillLandingCopy } from '@tubutree/app-core/refil
 import { CHANNELS_PATH, channelsCopy } from '@tubutree/app-core/channels/official-channels';
 import { fillCopy } from '@tubutree/app-core/shop-copy';
 import { GUIDE_PATH } from '@/lib/articles';
+import { footerBrandHref, pickFooterBrands } from '@/lib/footer-brands';
 
 const LINK =
   'inline-flex min-h-11 min-w-11 items-center gap-2 text-sm font-medium text-forest-700 transition-colors hover:text-forest-800 hover:underline';
@@ -124,7 +125,8 @@ function PolicyNav({ label, cols }: { label: string; cols: string }) {
 
 /** Chân trang web khách: liên hệ hỗ trợ lấy từ cấu hình công khai (admin đổi được). */
 export default async function SiteFooter() {
-  const { hotline, email, community, company, guestOrderLookup, refillLanding } = await getPublicSupport();
+  const [{ hotline, email, community, company, guestOrderLookup, refillLanding }, brands] = await Promise.all([getPublicSupport(), getFooterBrands()]);
+  const brandLinks = pickFooterBrands(brands);
   const discover = refillLanding ? DISCOVER_LINKS : DISCOVER_LINKS.filter((l) => l.to !== REFILL_LANDING_PATH.web);
   // `tel:` chỉ nhận chữ số và dấu +, bỏ khoảng trắng/dấu chấm cho số hiển thị "0984 606 774".
   const tel = hotline.replace(/[^\d+]/g, '');
@@ -185,6 +187,19 @@ export default async function SiteFooter() {
           </ul>
         </div>
       </div>
+
+      {/* Link thật tới trang thương hiệu trong HTML máy chủ cho máy tìm kiếm. Chân trang gọn ở điện thoại không thêm hàng này (giữ năm hàng);
+          khối này vẫn nằm trong HTML ở mọi khổ màn. Một hàng link phẳng, không bọc ul/li, để mỗi thương hiệu chỉ thêm một nút DOM. */}
+      {brandLinks.length > 0 && (
+        <nav aria-label={fillCopy('browse.brands')} className={`${PAGE_WIDE} flex flex-wrap items-center gap-x-4 border-t border-stone-200`}>
+          <h2 className="mr-2 text-sm font-semibold text-stone-900">{fillCopy('browse.brands')}</h2>
+          {brandLinks.map((b) => (
+            <Link key={b.slug} href={footerBrandHref(b.slug)} prefetch={false} className={SMALL_LINK}>
+              {b.name}
+            </Link>
+          ))}
+        </nav>
+      )}
 
       <div className={`${PAGE_WIDE} border-t border-stone-200 pb-3`}>
         <PolicyNav label="Chính sách" cols="grid-cols-4 lg:grid-cols-7" />

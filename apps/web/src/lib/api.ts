@@ -242,6 +242,21 @@ export async function getBrands(): Promise<BrandCount[]> {
 }
 
 /**
+ * Danh sách thương hiệu cho chân trang. Chân trang nằm trên mọi trang nên API chậm hay hỏng chỉ làm mất khối link, không làm sập trang.
+ * Làm mới 3600 giây, bằng `getPublicSupport`, để không trang nào bị kéo ngắn chu kỳ ISR vì chân trang.
+ */
+export async function getFooterBrands(): Promise<BrandCount[]> {
+  try {
+    const res = await fetch(`${BASE}/brands`, serverInit({ revalidate: 3600 }));
+    if (!res.ok) return [];
+    const json: unknown = await res.json();
+    return Array.isArray(json) ? (json as BrandCount[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+/**
  * Ảnh do chính API phục vụ (ảnh gian hàng base64) về JSON dưới dạng đường dẫn tương đối API. Ghép với gốc API CÔNG KHAI cho
  * thẻ img và thẻ chia sẻ (không dùng API_BASE_URL: giá trị đó có thể là địa chỉ nội bộ giữa các container mà trình duyệt không tới được).
  */

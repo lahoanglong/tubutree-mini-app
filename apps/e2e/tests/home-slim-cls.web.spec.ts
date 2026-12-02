@@ -5,6 +5,7 @@ import { observeCls, readClsTotal } from './support/cls-observer';
 import { solidPng } from './support/noise-png';
 import { seedTourPublicData } from './support/tour-db';
 import { mockTourWorld, tourOrder, tourUser, ORDER_SHIPPING } from './support/tour-world';
+import { FOOTER_BRAND_MAX } from '../../web/src/lib/footer-brands';
 
 /**
  * Trang chủ web gọn: thẻ sản phẩm đầu tiên nằm trong khung nhìn đầu, CLS ≤ 0,1 cho khách vãng lai (bộ nhớ trống) và khách có phiên mà máy chưa nhớ gì
@@ -127,7 +128,10 @@ for (const who of ['guest', 'session'] as const) {
 
       const cls = await readClsTotal(page);
       const m = await homeMetrics(page);
-      const line = `HOME_SLIM ${who} ${size.width}x${size.height} cls=${cls.cls.toFixed(4)} firstCard=${m.firstCardTop ?? 'none'} visibleBottom=${m.visibleBottom} dom=${m.dom} height=${m.heightViewports}vh overflowX=${m.overflowX}`;
+      // DB e2e chỉ có vài thương hiệu công khai; PROD có thể đủ FOOTER_BRAND_MAX. Chặn trên số nút khi hàng Thương hiệu ở chân trang đầy (nav + h2 + mỗi link một nút).
+      const brandNodes = await page.locator('nav[aria-label="Thương hiệu"], nav[aria-label="Thương hiệu"] *').count();
+      const domFullBrands = m.dom - brandNodes + 2 + FOOTER_BRAND_MAX;
+      const line = `HOME_SLIM ${who} ${size.width}x${size.height} cls=${cls.cls.toFixed(4)} firstCard=${m.firstCardTop ?? 'none'} visibleBottom=${m.visibleBottom} dom=${m.dom} dom12brands=${domFullBrands} height=${m.heightViewports}vh overflowX=${m.overflowX}`;
       console.log(line);
       if (cls.sources.length) console.log(cls.sources.slice(0, 6).map((s) => `  shift ${s}`).join('\n'));
       testInfo.annotations.push({ type: 'HOME_SLIM', description: line });
@@ -140,6 +144,7 @@ for (const who of ['guest', 'session'] as const) {
       expect(m.firstCardTop!, 'thẻ sản phẩm đầu tiên lộ trong khung nhìn đầu').toBeLessThanOrEqual(m.visibleBottom - CARD_VISIBLE_MIN);
       if (size.width < 768) {
         expect(m.dom, 'số nút DOM').toBeLessThanOrEqual(DOM_MAX);
+        expect(domFullBrands, `số nút DOM khi chân trang có đủ ${FOOTER_BRAND_MAX} thương hiệu`).toBeLessThanOrEqual(DOM_MAX);
         expect(m.heightViewports, 'chiều dài trang (khung nhìn)').toBeLessThanOrEqual(HEIGHT_MAX_VIEWPORTS);
       }
     });

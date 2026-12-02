@@ -1,12 +1,13 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 
-const mocks = vi.hoisted(() => ({ getPublicSupport: vi.fn(), wasteVisible: true, role: 'AFFILIATE' as string | undefined }));
+const mocks = vi.hoisted(() => ({ getPublicSupport: vi.fn(), getFooterBrands: vi.fn(async (): Promise<unknown[]> => []), wasteVisible: true, role: 'AFFILIATE' as string | undefined }));
 vi.mock('@/lib/use-waste-visible', () => ({ useWasteVisible: () => mocks.wasteVisible }));
 vi.mock('@/lib/auth-context', () => ({ useAuth: () => ({ user: mocks.role ? { id: 'u1', role: mocks.role } : null }) }));
 vi.mock('@/lib/api', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/api')>()),
   getPublicSupport: mocks.getPublicSupport,
+  getFooterBrands: mocks.getFooterBrands,
 }));
 
 import SiteFooter from './site-footer';
@@ -329,5 +330,46 @@ describe('SiteFooter', () => {
     mocks.role = 'STAFF';
     expect(await html()).toContain('href="/hoc-vien"');
     mocks.role = 'AFFILIATE';
+  });
+  describe('khối Thương hiệu (link nội bộ tới /brand/<slug> cho máy tìm kiếm)', () => {
+    const SUPPORT = { hotline: '0984 606 774', email: 'tubutree@gmail.com' };
+    const brandNav = (out: string) => out.match(/<nav aria-label="Thương hiệu"[^>]*>[\s\S]*?<\/nav>/)?.[0] ?? '';
+
+    it('chỉ thương hiệu có trang công khai, nhiều món đứng trước, link thật trong HTML máy chủ, vùng chạm 44px, không nạp trước', async () => {
+      mocks.getPublicSupport.mockResolvedValue(SUPPORT);
+      mocks.getFooterBrands.mockResolvedValueOnce([
+        { brand: 'Visante', count: 4, slug: 'visante' },
+        { brand: 'Chưa công khai', count: 30, slug: null },
+        { brand: 'Pineboo', count: 9, slug: 'pineboo' },
+        { brand: 'Hết hàng', count: 0, slug: 'het-hang' },
+      ]);
+      const out = await html();
+      const nav = brandNav(out);
+      expect(nav).toMatch(/^<nav aria-label="Thương hiệu" class="[^"]*flex-wrap[^"]*"><h2[^>]*>Thương hiệu<\/h2>/);
+      expect([...nav.matchAll(/<a [^>]*href="([^"]+)"[^>]*>([^<]+)<\/a>/g)].map((m) => [m[2], m[1]])).toEqual([
+        ['Pineboo', '/brand/pineboo'],
+        ['Visante', '/brand/visante'],
+      ]);
+      for (const a of nav.match(/<a [^>]*>/g) ?? []) expect(a).toContain('min-h-11');
+      expect(out).not.toContain('/brand/het-hang');
+    });
+
+    it('chỉ ở chân trang đầy đủ: chân trang gọn điện thoại vẫn năm hàng, không có link thương hiệu', async () => {
+      mocks.getPublicSupport.mockResolvedValue(SUPPORT);
+      mocks.getFooterBrands.mockResolvedValueOnce([{ brand: 'Pineboo', count: 9, slug: 'pineboo' }]);
+      const out = await html();
+      const compact = out.match(/<footer[^>]*data-compact-footer[^>]*>[\s\S]*?<\/footer>/)?.[0] ?? '';
+      expect(out.match(/href="\/brand\/pineboo"/g)).toHaveLength(1);
+      expect(compact).not.toContain('/brand/');
+    });
+
+    it('API chưa có thương hiệu công khai (hoặc lỗi, getFooterBrands trả rỗng): không có khối rỗng, phần còn lại của chân trang giữ nguyên', async () => {
+      mocks.getPublicSupport.mockResolvedValue(SUPPORT);
+      mocks.getFooterBrands.mockResolvedValueOnce([]);
+      const out = await html();
+      expect(brandNav(out)).toBe('');
+      expect(out).toContain('href="tel:0984606774"');
+      expect(out).toMatch(/<nav aria-label="Chính sách">/);
+    });
   });
 });

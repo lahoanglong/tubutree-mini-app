@@ -6,7 +6,8 @@
  *   pnpm --filter @tubutree/api blog:import-articles -- --apply  # GHI: tạo hoặc cập nhật theo slug
  *
  * Script chỉ GET công khai từ blog (REST `wp/v2/posts/<id>` + trang bài để đọc mô tả Rank Math). Giữ slug, tiêu đề, mô tả, ảnh đại diện;
- * link giữa 5 bài thành `/cam-nang/<slug>`, link sản phẩm thành `/san-pham/<slug>`; đoạn "Mua chính hãng" cuối bài thành khối sản phẩm gắn kèm.
+ * link sang bài sẽ đọc được trên web thành `/cam-nang/<slug>` (bài thành nháp thì giữ link blog), link sản phẩm thành `/san-pham/<slug>` (sản phẩm
+ * không có trong DB thì bỏ link, giữ chữ); đoạn "Mua chính hãng" cuối bài thành khối sản phẩm gắn kèm.
  * Bài còn câu bị bộ chặn tuyên bố bắt, hoặc còn chữ cảnh báo chưa ai xác nhận, thì lưu NHÁP để admin sửa hoặc tích xác nhận.
  *
  * Chạy với DATABASE_URL nào thì ghi vào DB đó: in DB đích trước khi chạy. Khi --apply luôn phải thêm `--confirm-db=<host:port/db>` đúng như
@@ -17,7 +18,7 @@
  */
 import { PrismaClient } from '@prisma/client';
 import { claimProblemsMessage } from '../src/modules/articles/articles.service';
-import { TET_2027_POSTS, importSkipReason, importStatus, metaDescriptionOf, pickProductIds, toArticle, type WpPost } from '../src/modules/articles/blog-import.core';
+import { TET_2027_POSTS, metaDescriptionOf, pickProductIds, planImport, unlinkProducts, type WpPost } from '../src/modules/articles/blog-import.core';
 
 const BLOG = 'https://blog.tubutree.com';
 const prisma = new PrismaClient();
@@ -50,33 +51,46 @@ async function main() {
     return;
   }
 
-  const migrated = new Set(TET_2027_POSTS.map((p) => p.slug));
   let failed = 0;
+  const fetched: { post: WpPost; description: string | null }[] = [];
   for (const { id, slug } of TET_2027_POSTS) {
     try {
       const post = (await (await get(`${BLOG}/wp-json/wp/v2/posts/${id}?_embed=wp:featuredmedia`)).json()) as WpPost;
       if (post.slug !== slug || post.status !== 'publish') throw new Error(`bài ${id} là "${post.slug}" (${post.status}), cần "${slug}" đã đăng`);
-      const description = metaDescriptionOf(await (await get(post.link)).text());
-      const a = toArticle(post, description, migrated);
-      const products = await prisma.product.findMany({ where: { slug: { in: a.productSlugs } }, select: { id: true, slug: true } });
-      const productIds = pickProductIds(a.productSlugs, new Map(products.map((p) => [p.slug, p.id])));
-      const missing = a.productSlugs.filter((s) => !products.some((p) => p.slug === s));
-      const status = importStatus(a);
+      fetched.push({ post, description: metaDescriptionOf(await (await get(post.link)).text()) });
+    } catch (err) {
+      failed += 1;
+      console.log(`• ${slug}: THẤT BẠI — ${err instanceof Error ? err.message : String(err)}`);
+    }
+  }
+
+  const rows = await prisma.article.findMany({
+    where: { slug: { in: TET_2027_POSTS.map((p) => p.slug) } },
+    select: { slug: true, status: true, updatedById: true, publishedAt: true },
+  });
+  const existing = new Map(rows.map((r) => [r.slug, r]));
+  const plan = planImport(fetched, existing, overwrite);
+  console.log(`Bài đọc được trên web sau lượt này (link giữa các bài chỉ trỏ tới những bài này): ${[...plan.live].join(', ') || '(chưa có)'}\n`);
+
+  for (const { article: a0, status, skip } of plan.items) {
+    try {
+      const products = await prisma.product.findMany({ where: { slug: { in: a0.productSlugs } }, select: { id: true, slug: true } });
+      const productIds = pickProductIds(a0.productSlugs, new Map(products.map((p) => [p.slug, p.id])));
+      const missing = a0.productSlugs.filter((s) => !products.some((p) => p.slug === s));
+      const a = { ...a0, bodyHtml: unlinkProducts(a0.bodyHtml, new Set(missing)) };
 
       console.log(`• ${a.slug} → ${status}`);
       console.log(`    Tiêu đề: ${a.title}`);
-      console.log(`    Mô tả (${description ? 'Rank Math' : 'đoạn trích'}): ${a.description}`);
+      console.log(`    Mô tả: ${a.description}`);
       console.log(`    Ảnh: ${a.coverImage ?? '(không có)'}`);
-      console.log(`    Thân bài: ${a.bodyHtml.length} ký tự; link Cẩm nang: ${(a.bodyHtml.match(/href="\/cam-nang\//g) ?? []).length}`);
-      console.log(`    Sản phẩm: ${productIds.length} gắn kèm${missing.length ? `; không có trong DB: ${missing.join(', ')}` : ''}`);
+      console.log(`    Thân bài: ${a.bodyHtml.length} ký tự; link Cẩm nang: ${(a.bodyHtml.match(/href="\/cam-nang\//g) ?? []).length}; link sản phẩm: ${(a.bodyHtml.match(/href="\/san-pham\//g) ?? []).length}`);
+      console.log(`    Sản phẩm: ${productIds.length} gắn kèm${missing.length ? `; không có trong DB (bỏ link trong bài): ${missing.join(', ')}` : ''}`);
       if (a.problems.length) console.log(`    ${claimProblemsMessage(a.problems)}`);
       if (a.warn.length) console.log(`    Chữ cần ADMIN xác nhận trên Web Admin (nên lưu NHÁP): ${a.warn.join(', ')}`);
-
-      const existing = await prisma.article.findUnique({ where: { slug: a.slug }, select: { status: true, updatedById: true, publishedAt: true } });
-      const skip = overwrite ? null : importSkipReason(existing, status);
       if (skip) console.log(`    BỎ QUA: ${skip} (thêm --overwrite để ghi đè)`);
 
       if (apply && !skip) {
+        const prior = existing.get(a.slug);
         const data = {
           title: a.title,
           description: a.description,
@@ -85,7 +99,7 @@ async function main() {
           bodyHtml: a.bodyHtml,
           productIds,
           status,
-          publishedAt: status === 'PUBLISHED' ? (existing?.publishedAt ?? a.publishedAt) : null,
+          publishedAt: status === 'PUBLISHED' ? (prior?.publishedAt ?? a.publishedAt) : null,
           contentUpdatedAt: a.contentUpdatedAt,
           updatedById: null,
         } as const;
@@ -94,7 +108,7 @@ async function main() {
       }
     } catch (err) {
       failed += 1;
-      console.log(`• ${slug}: THẤT BẠI — ${err instanceof Error ? err.message : String(err)}`);
+      console.log(`• ${a0.slug}: THẤT BẠI — ${err instanceof Error ? err.message : String(err)}`);
     }
   }
 
