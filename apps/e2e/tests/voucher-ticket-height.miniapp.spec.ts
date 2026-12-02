@@ -1,7 +1,17 @@
 import { test, expect } from './support/mock-api';
 import { mockDiscovery, mockHomeEngagement } from './support/discovery-mocks';
 import { mockCollectable, mockCouponHistory, mockWallet } from './support/voucher-mocks';
-import { COLLECT_TICKETS as COLLECT, LONG_NAME, WALLET_TICKETS as WALLET, expectButtonsStable, expectCompactTickets, expectNameVisibleWhole, expectNarrowTickets } from './support/voucher-ticket-checks';
+import {
+  COLLECT_TICKETS as COLLECT,
+  LONG_NAME,
+  WALLET_TICKETS as WALLET,
+  YEAR_END_NOW,
+  expectButtonsStable,
+  expectCompactTickets,
+  expectNameVisibleWhole,
+  expectNarrowTickets,
+  ticketsAt,
+} from './support/voucher-ticket-checks';
 
 /**
  * Zalo Mini App E2E — chiều cao phiếu mã giảm giá ở 375px (hub Ưu đãi: Mã của tôi `?tab=wallet`, kho mã mở cả `?codes=all`) (F10d, lỗi P1 #18; G1; M3): thiết kế ~88px, nhãn một dòng, điều kiện một hàng, tên admin hàng riêng dưới nhãn (trước điều kiện),
@@ -67,3 +77,40 @@ test.describe('Phiếu mã giảm giá ở 320px', () => {
     await expectNarrowTickets(page.getByRole('region', { name: 'Nhận mã', exact: true }));
   });
 });
+
+// w81-06: từ 27/12 hạn rơi sang năm sau, chữ hạn có năm. Hàng đáy vẫn tối đa hai dòng, phiếu vẫn trong khung như ngày thường.
+for (const width of [375, 320] as const) {
+  test.describe(`Phiếu mã giảm giá cuối năm ở ${width}px (hạn sang năm sau)`, () => {
+    test.use({ viewport: { width, height: 812 } });
+
+    test.beforeEach(async ({ page, api }) => {
+      await page.clock.setFixedTime(YEAR_END_NOW);
+      mockDiscovery(api, { returning: true });
+      mockHomeEngagement(api);
+      mockCollectable(api, ticketsAt(COLLECT, YEAR_END_NOW) as never);
+      mockWallet(api, ticketsAt(WALLET, YEAR_END_NOW) as never);
+      mockCouponHistory(api);
+    });
+
+    if (width === 375) {
+      test('Mã của tôi: phiếu trong khung 88 đến 104px dù chữ hạn có năm', async ({ page }) => {
+        await page.goto('/offers?tab=wallet');
+        await expectCompactTickets(page.getByRole('tabpanel', { name: 'Mã của tôi' }).getByRole('group'), WALLET.length);
+      });
+
+      test('Nhận mã: phiếu có tên, mã dài và "Còn 3 lượt" vẫn trong khung 104px dù chữ hạn có năm', async ({ page }) => {
+        await page.goto('/offers?codes=all');
+        const panel = page.getByRole('region', { name: 'Nhận mã', exact: true });
+        // Ca thử phải thật sự có chữ hạn kèm năm (NHANLOCXANH2026 hạn 02/01 năm sau), không thì spec xanh mà không thử gì.
+        await expect(panel.getByTestId('voucher-foot').filter({ hasText: /\d{2}\/\d{2}\/\d{2,4}/ }).first()).toBeVisible({ timeout: 15_000 });
+        await expectCompactTickets(panel.getByRole('group'), COLLECT.length);
+      });
+    } else {
+      test('Nhận mã: mã dài không bị cắt, tên không quá hai dòng, nút trong phiếu dù chữ hạn có năm', async ({ page }) => {
+        await page.goto('/offers?codes=all');
+        await expectNarrowTickets(page.getByRole('region', { name: 'Nhận mã', exact: true }));
+      });
+    }
+  });
+}
+

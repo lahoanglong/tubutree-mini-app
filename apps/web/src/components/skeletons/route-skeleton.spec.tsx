@@ -1,9 +1,13 @@
 // @vitest-environment jsdom
 import { render } from '@/test-utils/dom';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { RouteSkeleton, skeletonBackHref, skeletonKindFor } from './route-skeleton';
 
-vi.mock('next/navigation', () => ({ usePathname: () => '/tai-khoan/diem-xanh' }));
+const nav = vi.hoisted(() => ({ path: '/tai-khoan/diem-xanh' }));
+vi.mock('next/navigation', () => ({ usePathname: () => nav.path }));
+afterEach(() => {
+  nav.path = '/tai-khoan/diem-xanh';
+});
 
 describe('skeletonKindFor (R-76)', () => {
   it('chọn khung chờ theo trang đang mở, tiền tố dài nhất thắng', () => {
@@ -50,8 +54,22 @@ describe('RouteSkeleton: chỗ giữ tiêu đề (không nhảy bố cục)', ()
     }
   });
 
-  it('standalone kiểu khác (hub, list): vẫn thanh tiêu đề 24 và py-4', () => {
-    const { container } = render(<RouteSkeleton kind="list" standalone />);
+  it('standalone ở trang con Tài khoản (thông báo, đơn hàng…, có nút lùi nổi): cũng có dải cỡ PageHeader mang data-page-bleed, để đệm 48px của body.with-back-btn không bật lên trong lúc chờ rồi tắt khi trang về (#main-content tụt 44–48px, CLS 0,1182)', () => {
+    for (const [path, kind] of [['/tai-khoan/thong-bao', 'list'], ['/tai-khoan/vi-tubu', 'balance'], ['/tai-khoan/ho-so', 'form']] as const) {
+      nav.path = path;
+      const { container } = render(<RouteSkeleton kind={kind} standalone />);
+      const band = container.querySelector('[data-page-bleed]') as HTMLElement;
+      expect(band.className).toContain('max-md:pt-[calc(12px+var(--safe-top))]');
+      expect(band.className).toContain('md:hidden');
+      expect(container.querySelector('[role="status"]')?.className).not.toMatch(/(^|\s)py-4/);
+      expect(container.querySelector('.mt-4')).not.toBeNull();
+    }
+  });
+
+  it('standalone ở chính /tai-khoan (trang gốc, không nút lùi, trang thật không có PageHeader): vẫn thanh tiêu đề 24 và py-4, không dải', () => {
+    nav.path = '/tai-khoan';
+    const { container } = render(<RouteSkeleton kind="hub" standalone />);
+    expect(container.querySelector('[data-page-bleed]')).toBeNull();
     expect(heights(container)[0]).toBe('24px');
     expect(container.querySelector('[role="status"]')?.className).toContain('py-4');
   });

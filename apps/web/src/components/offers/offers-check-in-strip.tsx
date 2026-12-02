@@ -18,7 +18,8 @@ import { OffersIconTile } from './offers-icon-tile';
  * thay tab giữa cũ, W42), không làm trang nhảy khi trạng thái về. Không truyền thì như trước: chỉ vẽ khi đã có trạng thái.
  * Trang Điểm Xanh truyền `variant="raised"` để dòng cùng mặt thẻ với các khối khác, `className` để đặt dòng vào cột của lưới.
  * `reserve` (Điểm Xanh, đã đăng nhập): chưa có trạng thái (đang tải hay lỗi) thì vẫn vẽ dòng "Vườn Xanh" / "Mở Vườn Xanh" cùng chiều cao với dòng
- * thật. Dòng chèn muộn đẩy mọi khối bên dưới xuống 84px (CLS 0,0544), và dòng giữ chỗ mà gỡ đi khi lỗi thì kéo chúng lên chừng ấy.
+ * thật. Dòng chèn muộn đẩy mọi khối bên dưới xuống 84px (CLS 0,0544), và dòng giữ chỗ mà gỡ đi khi lỗi thì kéo chúng lên chừng ấy. Tiêu đề
+ * luôn cao bằng câu dài nhất: ở 320px hay chữ lớn "Hôm nay bạn chưa điểm danh" hai dòng, chỗ giữ "Vườn Xanh" một dòng thì vẫn nhảy 22px.
  */
 export function OffersCheckInStrip({
   authed,
@@ -40,12 +41,20 @@ export function OffersCheckInStrip({
   const holding = reserve && authed && !status;
   if (!status && !showGuest && !holding) return null;
   const title = status ? fillCopy(checkInView(status).canCheckIn ? 'offers.checkInTodo' : 'offers.checkInDone') : fillCopy('offers.gardenTitle');
+  // `reserve`: ô tiêu đề luôn cao bằng câu dài nhất (member-polish.css `.tubu-full-length`), nên đổi chữ khi trạng thái về không đổi số dòng.
+  const titleNode = reserve ? (
+    <span className="tubu-full-length" data-ghost-a={fillCopy('offers.checkInTodo')} data-ghost-b={fillCopy('offers.checkInDone')}>
+      <span>{title}</span>
+    </span>
+  ) : (
+    title
+  );
   return (
     <section aria-label={title} data-testid="offers-garden-row" className={className}>
       <Card variant={variant} padding={0} style={{ overflow: 'hidden' }}>
         <ListRow
           icon={<OffersIconTile icon={Sprout} />}
-          title={title}
+          title={titleNode}
           subtitle={fillCopy(status || holding ? 'offers.openGarden' : 'offers.gardenSub')}
           trailing="chevron"
           onPress={onOpenGarden}

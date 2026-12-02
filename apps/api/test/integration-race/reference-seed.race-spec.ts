@@ -343,6 +343,7 @@ describe('seed-reference trên DB trống sau migrate deploy (real Postgres)', (
         'loyalty.chat_unclaimed_hold_days',
         'loyalty.chat_phone_verified_max_days',
         'loyalty.chat_order_creator_monthly_points',
+        'loyalty.goodwill_oa_enabled',
         'pancake.staff_map',
         'staff.grant_invite_ttl_days',
         'game.arcade_enabled',

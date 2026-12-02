@@ -2419,6 +2419,17 @@ describe('PancakeOrderService.syncStaffNote — ghi chú nội bộ cho kho lên
     }
   });
 
+  it('ghi chú kho nêu tên, SĐT, địa chỉ của người nhận và chủ tài khoản → lên Pancake đã che (w81-06)', async () => {
+    const t = setupNote(
+      { user: { fullName: 'Trần Thị Bình', phone: '0911222333' } },
+      { note: 'Giao Nguyễn Văn A ở 1 Lê Lợi, gọi 900 000 001; người đặt Trần Thị Bình 911222333' },
+    );
+    await t.svc.syncStaffNote('o1');
+    const note = t.put().note;
+    expect(note).toContain('| Ghi chú kho: Giao N*** V*** A*** ở (địa chỉ khách), gọi *** *** 001; người đặt T*** T*** B*** ******333');
+    for (const leak of ['Nguyễn', 'Lê Lợi', '900 000', 'Bình', '911222']) expect(note.split('Ghi chú kho:')[1]).not.toContain(leak);
+  });
+
   it('ghi chú đã bị xoá → vẫn PUT, thân dựng lại không còn đoạn "Ghi chú kho" (gỡ chữ cũ khỏi Pancake)', async () => {
     const t = setupNote({}, { note: null, updatedAts: [null] });
     await t.svc.syncStaffNote('o1');

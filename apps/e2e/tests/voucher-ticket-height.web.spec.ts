@@ -1,7 +1,17 @@
 import { expect, test } from './support/mock-api';
 import { checkInStatus } from './support/discovery-mocks';
 import { mockCollectable, mockCollectableMine, mockCouponHistory, mockWallet } from './support/voucher-mocks';
-import { COLLECT_TICKETS, LONG_NAME, WALLET_TICKETS, expectButtonsStable, expectCompactTickets, expectNameVisibleWhole, expectNarrowTickets } from './support/voucher-ticket-checks';
+import {
+  COLLECT_TICKETS,
+  LONG_NAME,
+  WALLET_TICKETS,
+  YEAR_END_NOW,
+  expectButtonsStable,
+  expectCompactTickets,
+  expectNameVisibleWhole,
+  expectNarrowTickets,
+  ticketsAt,
+} from './support/voucher-ticket-checks';
 
 /**
  * Web khổ 375px, mã giảm giá trong Ưu đãi (Mã của tôi `/uu-dai?tab=wallet`, kho mã mở cả `/uu-dai?codes=all`): phiếu cao đúng như Mini App (voucher-ticket-height.miniapp.spec.ts, cùng bộ mock): 88px phiếu trơn, 98px phiếu có tên ngắn, 138px phiếu tên 40 ký tự có hàng đáy gãy;
@@ -93,3 +103,51 @@ test.describe('Web khổ 320px: phiếu mã giảm giá như Mini App', () => {
     await expectNarrowTickets(page.getByRole('region', { name: 'Nhận mã', exact: true }));
   });
 });
+
+// w81-06: từ 27/12 hạn rơi sang năm sau, chữ hạn có năm. Hàng đáy vẫn tối đa hai dòng, phiếu vẫn trong khung như ngày thường.
+for (const width of [375, 320] as const) {
+  test.describe(`Web khổ ${width}px: phiếu mã giảm giá cuối năm (hạn sang năm sau)`, () => {
+    test.use({ viewport: { width, height: 812 } });
+
+    test.beforeEach(async ({ page, api }) => {
+      await page.clock.setFixedTime(YEAR_END_NOW);
+      await page.addInitScript(() => {
+        try {
+          localStorage.setItem('tubu_web_session', '1');
+        } catch {
+          // không có localStorage: spec vẫn chạy, chỉ không có phiên khôi phục
+        }
+      });
+      api.post('/auth/refresh', () => ({ accessToken: 'e2e-token', user }));
+      api.get('/me', () => user);
+      mockCollectable(api, ticketsAt(COLLECT_TICKETS, YEAR_END_NOW) as never);
+      mockCollectableMine(api, { claimed: [], newCustomerOnly: [] });
+      mockWallet(api, ticketsAt(WALLET_TICKETS, YEAR_END_NOW) as never);
+      mockCouponHistory(api);
+      api.get('/flash-sales/active', []);
+      api.get('/me/daily-check-in', checkInStatus(false));
+      api.allowUnmocked('GET /affiliate/me', 'GET /me/wishlist/ids', 'GET /cart', 'POST /events', 'GET /notifications/unread-count');
+    });
+
+    if (width === 375) {
+      test('Mã của tôi: phiếu trong khung 88 đến 104px dù chữ hạn có năm', async ({ page }) => {
+        await page.goto('/uu-dai?tab=wallet');
+        await expectCompactTickets(page.getByRole('tabpanel', { name: 'Mã của tôi' }).getByRole('group'), WALLET_TICKETS.length);
+      });
+
+      test('Nhận mã: phiếu có tên, mã dài và "Còn 3 lượt" vẫn trong khung 104px dù chữ hạn có năm', async ({ page }) => {
+        await page.goto('/uu-dai?codes=all');
+        const panel = page.getByRole('region', { name: 'Nhận mã', exact: true });
+        // Ca thử phải thật sự có chữ hạn kèm năm (NHANLOCXANH2026 hạn 02/01 năm sau), không thì spec xanh mà không thử gì.
+        await expect(panel.getByTestId('voucher-foot').filter({ hasText: /\d{2}\/\d{2}\/\d{2,4}/ }).first()).toBeVisible({ timeout: 15_000 });
+        await expectCompactTickets(panel.getByRole('group'), COLLECT_TICKETS.length);
+      });
+    } else {
+      test('Nhận mã: mã dài không bị cắt, tên không quá hai dòng, nút trong phiếu dù chữ hạn có năm', async ({ page }) => {
+        await page.goto('/uu-dai?codes=all');
+        await expectNarrowTickets(page.getByRole('region', { name: 'Nhận mã', exact: true }));
+      });
+    }
+  });
+}
+

@@ -2,7 +2,7 @@ import { Logger } from '@nestjs/common';
 import type { PrismaService } from '../../prisma/prisma.service';
 import type { NotificationsService } from '../notifications/notifications.service';
 import type { ZaloOaMessageClient, ZaloOaFollowStatus } from '../integrations/zalo-oa/zalo-oa-message.client';
-import { GOODWILL_OA_CHANNEL, GoodwillNoticeService, OA_CS_WINDOW_MS, goodwillNotice, type GoodwillNoticeInput } from './goodwill-notice.service';
+import { GOODWILL_OA_CHANNEL, GOODWILL_OA_ENABLED_KEY, GoodwillNoticeService, OA_CS_WINDOW_MS, goodwillNotice, type GoodwillNoticeInput } from './goodwill-notice.service';
 
 jest.mock('../../config/sentry', () => ({ captureServerError: jest.fn() }));
 
@@ -16,6 +16,8 @@ interface Opts {
   sent?: boolean;
   inbound?: { zaloUserId: string } | null;
   alreadyClaimed?: boolean;
+  /** Giá trị khoá loyalty.goodwill_oa_enabled; `'none'` = không có dịch vụ cấu hình, `'throws'` = đọc lỗi. Không đặt = chưa có dòng DB. */
+  oaEnabled?: unknown;
 }
 
 function setup(o: Opts = {}) {
@@ -41,8 +43,19 @@ function setup(o: Opts = {}) {
     followerStatus: jest.fn().mockResolvedValue(o.follow ?? 'FOLLOWER'),
     sendText: jest.fn().mockResolvedValue(o.sent ?? true),
   };
-  const svc = new GoodwillNoticeService(prisma as unknown as PrismaService, notifications as unknown as NotificationsService, oa as unknown as ZaloOaMessageClient);
-  return { svc, prisma, tx, notifications, oa };
+  const config = {
+    get: jest.fn(async (key: string, fallback?: unknown) => {
+      if (o.oaEnabled === 'throws') throw new Error('config down');
+      return key === GOODWILL_OA_ENABLED_KEY && 'oaEnabled' in o ? o.oaEnabled : fallback;
+    }),
+  };
+  const svc = new GoodwillNoticeService(
+    prisma as unknown as PrismaService,
+    notifications as unknown as NotificationsService,
+    oa as unknown as ZaloOaMessageClient,
+    (o.oaEnabled === 'none' ? undefined : config) as never,
+  );
+  return { svc, prisma, tx, notifications, oa, config };
 }
 
 const POINTS: GoodwillNoticeInput = { grantId: 'g1', userId: 'u1', kind: 'POINTS', amount: 30_000, orderCode: 'TB123' };
@@ -154,5 +167,36 @@ describe('GoodwillNoticeService.sendOa (w76-03)', () => {
     prisma.user.findUnique.mockRejectedValue(new Error('db down'));
     await expect(svc.sendOa(POINTS)).resolves.toBe('FAILED');
     expect(Logger.prototype.error).toHaveBeenCalledWith(expect.stringContaining('Tin Zalo OA báo tặng thiện chí g1 lỗi: db down'));
+  });
+});
+
+describe('GoodwillNoticeService.sendOa — công tắc loyalty.goodwill_oa_enabled (w81-06)', () => {
+  it('khoá là loyalty.goodwill_oa_enabled, mặc định bật: chưa có dòng DB thì gửi như trước', async () => {
+    const t = setup();
+    await expect(t.svc.sendOa(POINTS)).resolves.toBe('SENT');
+    expect(GOODWILL_OA_ENABLED_KEY).toBe('loyalty.goodwill_oa_enabled');
+    expect(t.config.get).toHaveBeenCalledWith('loyalty.goodwill_oa_enabled', true);
+    expect(t.oa.sendText).toHaveBeenCalledTimes(1);
+  });
+
+  it('đúng boolean false: không hỏi Zalo, không tìm tin OA, ghi log SKIPPED oa_disabled; tin trong app vẫn gửi', async () => {
+    const t = setup({ oaEnabled: false });
+    await expect(t.svc.sendOa(POINTS)).resolves.toBe('SKIPPED_DISABLED');
+    expect(t.oa.isConfigured).not.toHaveBeenCalled();
+    expect(t.oa.followerStatus).not.toHaveBeenCalled();
+    expect(t.oa.sendText).not.toHaveBeenCalled();
+    expect(t.prisma.oaInboundMessage.findFirst).not.toHaveBeenCalled();
+    expect(t.prisma.notificationLog.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({ userId: 'u1', channel: GOODWILL_OA_CHANNEL, status: 'SKIPPED', error: 'oa_disabled' }),
+    });
+    await expect(t.svc.sendInApp(POINTS)).resolves.toBe('SENT');
+  });
+
+  it('giá trị khác false (true, chuỗi, số, null), không có dịch vụ cấu hình hay đọc cấu hình lỗi: giữ hành vi hôm nay, vẫn gửi', async () => {
+    for (const v of [true, 'false', 0, null, 'none', 'throws']) {
+      const t = setup({ oaEnabled: v });
+      await expect(t.svc.sendOa(POINTS)).resolves.toBe('SENT');
+      expect(t.oa.sendText).toHaveBeenCalledTimes(1);
+    }
   });
 });

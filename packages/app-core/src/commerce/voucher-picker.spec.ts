@@ -245,7 +245,7 @@ describe('pickerRows: nhãn nút, lý do, mức giảm', () => {
   it('chữ hạn của phiếu dùng expiryText (có năm khi khác năm, lùi một ngày khi hạn đúng 00:00 VN)', () => {
     const rows = pickerRows([c('NYE', { endAt: '2026-12-31T17:00:00Z' }), c('FAR', { endAt: '2027-03-10T10:00:00Z' })], ctx());
     expect(byCode(rows, 'NYE').view.expiry).toBe('Dùng đến 31/12');
-    expect(byCode(rows, 'FAR').view.expiry).toBe('Dùng đến 10/03/2027');
+    expect(byCode(rows, 'FAR').view.expiry).toBe('Hạn 10/03/27');
   });
 });
 

@@ -33,6 +33,7 @@ import {
   MARKETPLACE_CLAIM_ENABLED_KEY,
 } from '../external-points/external-claim.config';
 import { PANCAKE_STAFF_NOTE_ENABLED_KEY } from '../integrations/pancake/pancake-staff-note';
+import { GOODWILL_OA_ENABLED_KEY } from '../loyalty/goodwill-oa-switch';
 import { CHAT_ORDER_EARN_PCT_KEY, CHAT_ORDER_POINTS_ENABLED_KEY, CHAT_ORDER_REQUIRE_CARRIER_KEY, PANCAKE_STAFF_MAP_KEY, staffMapProblem } from '../external-points/external-chat.config';
 
 const DISPLAY_NAME_MAX = 100;
@@ -368,6 +369,8 @@ export class SystemConfigService {
     [EXTERNAL_POLL_ENABLED_KEY]: (value) => (typeof value === 'boolean' ? null : 'phải là true hoặc false'),
     // Ghi chú kho lên Pancake: chuỗi "false" là truthy ở chỗ đọc lỏng nên chỉ nhận đúng boolean.
     [PANCAKE_STAFF_NOTE_ENABLED_KEY]: (value) => (typeof value === 'boolean' ? null : 'phải là true hoặc false'),
+    // Tin Zalo OA báo khách khi tặng thiện chí: chuỗi "false" là truthy ở chỗ đọc lỏng nên chỉ nhận đúng boolean.
+    [GOODWILL_OA_ENABLED_KEY]: (value) => (typeof value === 'boolean' ? null : 'phải là true hoặc false'),
     // Mốc bắt đầu tích điểm đơn sàn: để trống (null) = chỉ áp tuổi đơn tối đa; có giá trị thì phải là ngày hợp lệ.
     [EXTERNAL_SINCE_KEY]: (value) =>
       value === null || value === '' || (typeof value === 'string' && /^\d{4}-\d{2}-\d{2}/.test(value) && !Number.isNaN(Date.parse(value))) ? null : 'phải là ngày dạng YYYY-MM-DD hoặc để trống',
