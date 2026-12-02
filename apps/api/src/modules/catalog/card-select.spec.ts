@@ -37,7 +37,11 @@ describe('CARD_SELECT / CARD_PRODUCT_SELECT', () => {
     for (const col of HEAVY) expect(CARD_SELECT).not.toHaveProperty(col);
     for (const col of HEAVY) expect(CARD_PRODUCT_SELECT.variations.select).not.toHaveProperty(col);
     expect(CARD_PRODUCT_SELECT.variations.select).toEqual({ id: true, sku: true, retailPrice: true, salePrice: true, stock: true });
-    expect(CARD_PRODUCT_SELECT.variations.where).toEqual({ isActive: true });
+    expect(CARD_PRODUCT_SELECT.variations.where).toEqual({
+      isActive: true,
+      retailPrice: { gt: 1000 },
+      OR: [{ salePrice: null }, { salePrice: { gt: 1000 } }],
+    });
   });
 });
 

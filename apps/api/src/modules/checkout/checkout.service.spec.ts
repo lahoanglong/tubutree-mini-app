@@ -1935,6 +1935,18 @@ describe('CheckoutService — chặn đơn sai giá / sai tổng / sai địa gi
     expect(orderCreate).not.toHaveBeenCalled();
   });
 
+  it('W88: dòng giỏ giá thường 880đ (giá lỗi sót từ sàn) → không báo giá, không đặt được', async () => {
+    const cartData = {
+      ...CART,
+      items: [{ ...CART.items[0], productName: 'Nước lau sàn 1L', unitPrice: 880, listUnitPrice: 880, isFlash: false, total: 880 }],
+      subtotal: 880,
+    };
+    const { svc, orderCreate } = build({ cartData });
+    await expect(svc.quote('u1', { addressId: 'addr1' })).rejects.toThrow('"Nước lau sàn 1L" đang được cập nhật giá');
+    await expect(svc.placeOrder('u1', { addressId: 'addr1', paymentMethod: 'COD' } as never)).rejects.toThrow(BadRequestException);
+    expect(orderCreate).not.toHaveBeenCalled();
+  });
+
   it('PANCAKE-16: địa chỉ mã cũ "00" → báo giá và đặt đơn đều 400 ADDRESS_OUTDATED', async () => {
     const { svc, prisma, orderCreate } = build();
     (prisma.address.findUnique as jest.Mock).mockResolvedValue({ ...ADDRESS, provinceCode: '00', districtCode: '00', wardCode: '00' });

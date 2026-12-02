@@ -23,6 +23,7 @@ import { SearchMatchService } from './search-match.service';
 import { exactMatch, type TextMatch } from './search-fuzzy';
 import { CRON_TZ } from '../../common/cron-tz';
 import { PUBLIC_PRODUCT_WHERE, isPublicProduct } from './public-product';
+import { PUBLIC_VARIATION_WHERE } from './price-hygiene';
 import {
   RESTRICTION_FACTS_SELECT,
   andChannelProductSql,
@@ -654,7 +655,7 @@ export class CatalogService {
     let ranked = (await this.prisma.product.findMany({
       where,
       ...(orderBy ? { orderBy } : {}),
-      select: priced ? { ...select, basePrice: true, salePrice: true, variations: { where: { isActive: true }, select: CARD_VARIATION_SELECT } } : select,
+      select: priced ? { ...select, basePrice: true, salePrice: true, variations: { where: PUBLIC_VARIATION_WHERE, select: CARD_VARIATION_SELECT } } : select,
     })) as unknown as Priced[];
     // Tầng trưng bày (`merch-rank.ts`) cần biết hàng có ảnh: hỏi DB riêng thay vì chọn cột ảnh nặng của cả catalog.
     if (merch) ranked = await withImageFlags(this.prisma, ranked);
@@ -742,7 +743,7 @@ export class CatalogService {
     if (text?.ids) relevance?.push(text.ids);
     if (text?.match && textOut) textOut.match = text.match;
     // Cùng quy tắc với `inStock` của thẻ (toCard): có phân loại đang bán còn tồn.
-    if (inStock) where.variations = { some: { isActive: true, stock: { gt: 0 } } };
+    if (inStock) where.variations = { some: { ...PUBLIC_VARIATION_WHERE, stock: { gt: 0 } } };
     // ratingAvg mặc định 0 → SP chưa có đánh giá không lọt "Từ 4★" (đúng ý bộ lọc).
     if (minRating != null) where.ratingAvg = { gte: minRating };
     if (query.hasRefill) and.push({ id: { in: await this.refillPairIds() } });
@@ -823,7 +824,7 @@ export class CatalogService {
     const [rows, offers, running, upcoming] = await Promise.all([
       this.prisma.product.findMany({
         where: { ...PUBLIC_PRODUCT_WHERE },
-        select: { id: true, basePrice: true, salePrice: true, variations: { where: { isActive: true }, select: CARD_VARIATION_SELECT } },
+        select: { id: true, basePrice: true, salePrice: true, variations: { where: PUBLIC_VARIATION_WHERE, select: CARD_VARIATION_SELECT } },
       }),
       this.activeFlashOffers(now),
       this.prisma.flashSale.aggregate({ where: { isActive: true, startAt: { lte: now }, endAt: { gt: now } }, _min: { endAt: true } }),
@@ -913,7 +914,7 @@ export class CatalogService {
       where: { slug },
       select: {
         ...this.publicProductScalars,
-        variations: { where: { isActive: true }, orderBy: VARIATION_ORDER_BY, select: this.publicVariationSelect },
+        variations: { where: PUBLIC_VARIATION_WHERE, orderBy: VARIATION_ORDER_BY, select: this.publicVariationSelect },
         // Chỉ slug + cờ công khai của nhãn (không kéo cả bản ghi Brand: có ownerUserId): để tên nhãn ở PDP dẫn sang /brand/:slug.
         brandRef: { select: { slug: true, isPublished: true } },
         // Danh mục MSS chỉ để kiểm nhóm hàng Mini App ẩn, bỏ khỏi phản hồi ngay dưới.
@@ -1345,7 +1346,7 @@ export class CatalogService {
       take: 8,
       select: {
         id: true, slug: true, name: true, thumbnail: true, basePrice: true, salePrice: true,
-        variations: { where: { isActive: true }, select: { id: true, sku: true, retailPrice: true, salePrice: true, stock: true } },
+        variations: { where: PUBLIC_VARIATION_WHERE, select: { id: true, sku: true, retailPrice: true, salePrice: true, stock: true } },
       },
     });
     const rank = new Map((top ?? []).map((id, i) => [id, i]));

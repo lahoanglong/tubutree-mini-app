@@ -10,6 +10,7 @@ import { isPublicProduct, PUBLIC_PRODUCT_WHERE } from '../catalog/public-product
 import { RESTRICTION_FACTS_SELECT, channelMssFactsSelect, channelProductWhere, isChannelVisible } from '../catalog/miniapp-restricted';
 import { formatVnDate } from '../../common/vn-time';
 import { publicImage } from '../../common/public-image';
+import { PUBLIC_VARIATION_WHERE } from '../catalog/price-hygiene';
 
 /** Số nhóm hết hạn xử lý mỗi lần quét (15 phút/lần): chặn một đợt tồn đọng làm cron chạy quá lâu; phần dư để lần quét sau. */
 const EXPIRE_BATCH = 200;
@@ -104,7 +105,7 @@ export class GroupBuyService {
       this.config.get<number>('groupbuy.window_hours', 48),
     ]);
     const variations = await this.prisma.variation.findMany({
-      where: { productId, isActive: true },
+      where: { productId, ...PUBLIC_VARIATION_WHERE },
       select: { id: true, sku: true, retailPrice: true, salePrice: true, stock: true },
     });
     // Giá gốc theo phân loại đại diện như thẻ sản phẩm: cột Product chỉ là giá của phân loại đầu Pancake trả về.
@@ -412,7 +413,7 @@ export class GroupBuyService {
     if (groups.length === 0) return out;
     const rows = await this.prisma.variation
       .findMany({
-        where: { productId: { in: [...new Set(groups.map((g) => g.productId))] }, isActive: true },
+        where: { productId: { in: [...new Set(groups.map((g) => g.productId))] }, ...PUBLIC_VARIATION_WHERE },
         select: { id: true, sku: true, productId: true, retailPrice: true, salePrice: true, stock: true },
       })
       .catch((e: unknown) => {
@@ -466,7 +467,7 @@ export class GroupBuyService {
     if (group.basePrice <= 0 || flatDiscount <= 0) return { pct: 0, maxDiscount: flatDiscount, minOrder: group.unitPrice };
     const pct = Math.round((flatDiscount / group.basePrice) * 100);
     const variations = await this.prisma.variation.findMany({
-      where: { productId: group.productId, isActive: true },
+      where: { productId: group.productId, ...PUBLIC_VARIATION_WHERE },
       select: { retailPrice: true, salePrice: true },
     });
     const dearest = Math.max(group.basePrice, ...variations.map(sellingPrice));

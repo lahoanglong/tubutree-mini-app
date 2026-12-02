@@ -8,6 +8,7 @@ import { MINI_GAMES, type MiniContentRow } from './games';
 import { kitchenSwapReady } from './games/kitchen-swap';
 import { ARCADE_CONTENT_ID, arcadeRow } from './games/arcade';
 import type { MiniPickCtx } from './games/game-def';
+import { PUBLIC_VARIATION_WHERE } from '../../catalog/price-hygiene';
 
 /** Câu `game_quizzes` đi qua bộ chuyển mang id có tiền tố này, để không đụng id của `game_content_items`. */
 export const LEGACY_QUIZ_PREFIX = 'gq:';
@@ -65,7 +66,7 @@ export class GameMiniContentService {
         thumbnail: true,
         basePrice: true,
         salePrice: true,
-        variations: { where: { isActive: true }, select: { stock: true, retailPrice: true, salePrice: true } },
+        variations: { where: PUBLIC_VARIATION_WHERE, select: { stock: true, retailPrice: true, salePrice: true } },
       },
     });
     const cards = new Map<string, MiniProductCard>();

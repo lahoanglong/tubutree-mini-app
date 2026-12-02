@@ -87,6 +87,7 @@ import {
 } from './checkout-pickup';
 import { lockVariationsInIdOrder, reserveVariationStock } from '../catalog/variation-stock';
 import { assertVariationsSellable, productDiscontinuedError, SELLABLE_PANCAKE_VARIATION_WHERE } from '../cart/sellable';
+import { unpricedCheckoutLine } from '../catalog/price-hygiene';
 import { GiftTrialService } from '../gift-tiers/gift-trial.service';
 import { giftTrialUnavailableError, resolveGiftTrial } from '../gift-tiers/gift-trial';
 import { AnalyticsEventsService } from '../analytics/analytics-events.service';
@@ -1370,7 +1371,7 @@ export class CheckoutService {
     if (droppedSelected.length > 0) throw productDiscontinuedError(droppedSelected[0]!.productName);
     const items = subset ? fullCart.items.filter((l) => itemIds!.includes(l.id)) : fullCart.items;
     // Lưới an toàn cho giá 0đ/âm (dữ liệu đồng bộ lỗi, nhập tay nhầm) — không bao giờ bán hàng miễn phí.
-    const unpriced = items.find((l) => !(l.unitPrice > 0));
+    const unpriced = items.find((l) => unpricedCheckoutLine(l));
     if (unpriced) {
       this.logger.error(`Chặn đặt đơn: biến thể ${unpriced.variationId} có đơn giá ${unpriced.unitPrice}.`);
       throw new BadRequestException(

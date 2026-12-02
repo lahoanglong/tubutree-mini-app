@@ -1,4 +1,4 @@
-import { assertVariationsSellable, NOT_TUBU_FULFILLED, PRODUCT_DISCONTINUED, SELLABLE_PANCAKE_VARIATION_WHERE } from './sellable';
+import { assertVariationsSellable, isSellableVariation, NOT_TUBU_FULFILLED, PRODUCT_DISCONTINUED, SELLABLE_PANCAKE_VARIATION_WHERE } from './sellable';
 
 function tx(pancakeOk: string[], sellableOk: string[]) {
   return {
@@ -44,5 +44,21 @@ describe('assertVariationsSellable — kênh chỉ đẩy Pancake (D4)', () => {
 
   it('giỏ/checkout (không pancakeOnly) không đổi: hàng đối tác bán được là qua', async () => {
     await expect(assertVariationsSellable(tx([], ['v-tubu', 'v-shop']) as never, lines)).resolves.toBeUndefined();
+  });
+});
+
+describe('isSellableVariation: giá lỗi (W88)', () => {
+  const v = (over: Record<string, unknown> = {}) => ({ isActive: true, product: { isActive: true, approvalStatus: 'APPROVED' }, ...over });
+
+  it('phân loại giá 0đ, 880đ hoặc giá đang bán 880đ là không bán được, nên giỏ xếp vào "ngừng bán" thay vì hỏng cả giỏ', () => {
+    expect(isSellableVariation(v({ retailPrice: 0, salePrice: null }))).toBe(false);
+    expect(isSellableVariation(v({ retailPrice: 880, salePrice: null }))).toBe(false);
+    expect(isSellableVariation(v({ retailPrice: 120_000, salePrice: 880 }))).toBe(false);
+  });
+
+  it('giá thường 15.000đ bán được; nơi gọi không đọc giá thì chỉ xét trạng thái như trước', () => {
+    expect(isSellableVariation(v({ retailPrice: 15_000, salePrice: null }))).toBe(true);
+    expect(isSellableVariation(v())).toBe(true);
+    expect(isSellableVariation(v({ isActive: false, retailPrice: 15_000 }))).toBe(false);
   });
 });

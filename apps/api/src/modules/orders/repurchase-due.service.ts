@@ -17,6 +17,7 @@ import {
   scanAnchorFrom,
   type RepurchaseCandidateLine,
 } from './repurchase-due.rules';
+import { SANE_PRICE_VARIATION_WHERE } from '../catalog/price-hygiene';
 
 /** Đơn sàn đã trả, đang trả, huỷ hay xoá: khách không giữ hàng nên không là mốc mua. */
 const DEAD_EXTERNAL_ORDER_STATUSES: ExternalOrderStatus[] = ['RETURNING', 'RETURNED', 'CANCELLED', 'DELETED'];
@@ -75,6 +76,7 @@ type OfferVariation = Prisma.VariationGetPayload<{ select: typeof OFFER_SELECT }
 
 /** Bán được, còn hàng, hàng Tubu (không phải gian hàng đối tác). */
 const OFFERABLE_WHERE = {
+  ...SANE_PRICE_VARIATION_WHERE,
   isActive: true,
   stock: { gt: 0 },
   product: { isActive: true, approvalStatus: 'APPROVED', storefrontId: null },

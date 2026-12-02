@@ -12,6 +12,7 @@ import { NOT_PILOT_CLEANED_SQL } from '../admin/admin-revenue';
 import { RESTOCK_ALERT_ENABLED_KEY } from '../restock-alerts/restock-alerts.service';
 import { SystemConfigService } from '../system-config/system-config.service';
 import { andChannelProductSql } from '../catalog/miniapp-restricted';
+import { SANE_PRICE_VARIATION_WHERE } from '../catalog/price-hygiene';
 
 export interface PurchasedItem {
   variationId: string;
@@ -135,7 +136,7 @@ export class PurchasedItemsService {
     if (page.length === 0) return { items: [], nextCursor: null, restockAlertsEnabled };
 
     const variations = await this.prisma.variation.findMany({
-      where: { id: { in: page.map((r) => r.variationId) } },
+      where: { id: { in: page.map((r) => r.variationId) }, ...SANE_PRICE_VARIATION_WHERE },
       select: {
         id: true,
         name: true,

@@ -3,6 +3,7 @@ import { CatalogService } from './catalog.service';
 import type { PrismaService } from '../../prisma/prisma.service';
 import { Prisma } from '@prisma/client';
 import { LIKE_ESCAPE } from './search-text';
+import { PUBLIC_VARIATION_WHERE } from './price-hygiene';
 import { CARD_PRODUCT_SELECT } from './card-select';
 import { HAS_IMAGE_WHERE, MERCH_RANK_SELECT } from './merch-rank';
 import { toPublicProductDetail } from './catalog-public';
@@ -915,7 +916,7 @@ describe('CatalogService.list — bộ lọc dự án 4b', () => {
   it('inStock → còn ít nhất 1 phân loại ĐANG BÁN có tồn > 0 (cùng quy tắc với inStock của thẻ)', async () => {
     const { svc, findMany } = setup();
     await svc.list({ page: 1, limit: 20, inStock: true });
-    expect(argsOf(findMany).where.variations).toEqual({ some: { isActive: true, stock: { gt: 0 } } });
+    expect(argsOf(findMany).where.variations).toEqual({ some: { ...PUBLIC_VARIATION_WHERE, stock: { gt: 0 } } });
   });
 
   it('inStock=false → không lọc tồn kho', async () => {
@@ -1379,7 +1380,7 @@ describe('CatalogService — tìm không dấu (dự án 4b)', () => {
       take: 8,
       select: {
         id: true, slug: true, name: true, thumbnail: true, basePrice: true, salePrice: true,
-        variations: { where: { isActive: true }, select: { id: true, sku: true, retailPrice: true, salePrice: true, stock: true } },
+        variations: { where: PUBLIC_VARIATION_WHERE, select: { id: true, sku: true, retailPrice: true, salePrice: true, stock: true } },
       },
     });
     await expect(svc.suggest('  ')).resolves.toEqual([]);
@@ -1483,7 +1484,7 @@ describe('CatalogService.list — best_seller (dự án 4b)', () => {
   it('giữ bộ lọc ở cả hai bước (vd brand + inStock); không dùng $transaction/count', async () => {
     const { svc, findMany, $transaction } = setup([card('b')]);
     await svc.list({ page: 1, limit: 1, sort: 'best_seller', brand: 'Tubu', inStock: true });
-    const where = { isActive: true, approvalStatus: 'APPROVED', brand: 'Tubu', variations: { some: { isActive: true, stock: { gt: 0 } } } };
+    const where = { isActive: true, approvalStatus: 'APPROVED', brand: 'Tubu', variations: { some: { ...PUBLIC_VARIATION_WHERE, stock: { gt: 0 } } } };
     expect(findMany.mock.calls[0][0].where).toEqual(where);
     expect(findMany.mock.calls[1][0].where.AND[0]).toEqual(where);
     expect($transaction).not.toHaveBeenCalled();
@@ -1671,7 +1672,7 @@ describe('CatalogService.list — sắp theo giá đang bán (U1-B01)', () => {
   it('giữ bộ lọc ở bước xếp hạng (brand + inStock)', async () => {
     const { svc, findMany } = setup();
     await svc.list({ page: 1, limit: 3, sort: 'price_asc', brand: 'Tubu', inStock: true });
-    const where = { isActive: true, approvalStatus: 'APPROVED', brand: 'Tubu', variations: { some: { isActive: true, stock: { gt: 0 } } } };
+    const where = { isActive: true, approvalStatus: 'APPROVED', brand: 'Tubu', variations: { some: { ...PUBLIC_VARIATION_WHERE, stock: { gt: 0 } } } };
     expect(findMany.mock.calls[0]?.[0].where).toEqual(where);
   });
 });

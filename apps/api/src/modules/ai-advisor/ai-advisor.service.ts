@@ -12,6 +12,7 @@ import { cardPrices } from '../catalog/variation-order';
 import { PUBLIC_PRODUCT_WHERE } from '../catalog/public-product';
 import { channelProductWhere } from '../catalog/miniapp-restricted';
 import { publicImage } from '../../common/public-image';
+import { PUBLIC_VARIATION_WHERE } from '../catalog/price-hygiene';
 
 export interface ProductSuggestion {
   id: string;
@@ -188,7 +189,7 @@ export class AiAdvisorService {
       take: SUGGEST_CANDIDATES,
       orderBy: [{ isFeatured: 'desc' }, { ratingAvg: 'desc' }],
       select: { id: true, name: true, slug: true, brand: true, shortDesc: true, thumbnail: true, basePrice: true, salePrice: true, description: true, ingredients: true,
-        variations: { where: { isActive: true }, select: { id: true, sku: true, name: true, retailPrice: true, salePrice: true, stock: true } },
+        variations: { where: PUBLIC_VARIATION_WHERE, select: { id: true, sku: true, name: true, retailPrice: true, salePrice: true, stock: true } },
       },
     });
     return rankProducts(tokens, candidates, MAX_SUGGESTIONS).map(({ variations, description, ingredients, ...p }) => ({

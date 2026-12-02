@@ -17,7 +17,7 @@ import {
   ValidateNested,
 } from 'class-validator';
 import { Transform, Type } from 'class-transformer';
-import { OrderStatus } from '@tubutree/shared-types';
+import { OrderStatus, PRICE_ANOMALY_MAX_VND } from '@tubutree/shared-types';
 import { Roles } from '../../common/decorators/roles.decorator';
 import { MERCHANT_PORTAL_ROLES } from './merchant-config';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
@@ -39,9 +39,9 @@ const MAX_PRICE = 100_000_000;
 const MAX_STOCK = 100_000;
 /** Phí giao một kiện tối đa đối tác tự đặt. */
 const MAX_SHIPPING_FEE = 500_000;
-/** Giá bán thấp nhất của sản phẩm đối tác — cùng mức với ô giá ở form web. */
-export const MIN_MERCHANT_PRICE = 1_000;
-const MIN_PRICE_MESSAGE = 'Giá bán tối thiểu 1.000đ.';
+/** Giá bán thấp nhất của sản phẩm đối tác — cùng mức với ô giá ở form web. Từ 1.000đ trở xuống là giá lỗi (`PRICE_ANOMALY_MAX_VND`): khách không thấy, không đặt được. */
+export const MIN_MERCHANT_PRICE = PRICE_ANOMALY_MAX_VND + 1;
+const MIN_PRICE_MESSAGE = 'Giá bán phải trên 1.000đ.';
 /** Link vận đơn đối tác hay dán thiếu "https://" (ghn.vn/...): tự thêm; chuỗi rỗng coi như không nhập. */
 export const withHttps = ({ value }: { value: unknown }) => {
   if (typeof value !== 'string') return value;

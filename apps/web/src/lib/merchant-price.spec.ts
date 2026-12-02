@@ -30,21 +30,22 @@ describe('merchantPriceError', () => {
     expect(merchantPriceError(null)).toBe('Nhập giá bằng số đồng, ví dụ 120.000 hoặc 120000.');
   });
 
-  it('dưới 1.000đ và trên 100.000.000đ → báo trần, khớp API', () => {
-    expect(MERCHANT_PRICE_MIN).toBe(1000);
+  it('từ 1.000đ trở xuống và trên 100.000.000đ → báo trần, khớp API', () => {
+    expect(MERCHANT_PRICE_MIN).toBe(1001);
     expect(MERCHANT_PRICE_MAX).toBe(100_000_000);
-    expect(merchantPriceError(999)).toBe('Giá bán tối thiểu 1.000đ.');
-    expect(merchantPriceError(0)).toBe('Giá bán tối thiểu 1.000đ.');
+    expect(merchantPriceError(999)).toBe('Giá bán phải trên 1.000đ.');
+    expect(merchantPriceError(0)).toBe('Giá bán phải trên 1.000đ.');
     expect(merchantPriceError(100_000_001)).toBe('Giá bán tối đa 100.000.000đ.');
   });
 
   it('đúng trần thì không lỗi', () => {
-    expect(merchantPriceError(1000)).toBeNull();
+    expect(merchantPriceError(1001)).toBeNull();
+    expect(merchantPriceError(1000)).toBe('Giá bán phải trên 1.000đ.');
     expect(merchantPriceError(120_000)).toBeNull();
     expect(merchantPriceError(100_000_000)).toBeNull();
   });
 
-  it('"5" gõ thiếu ngăn nghìn vẫn báo dưới 1.000đ chứ không lưu 5đ', () => {
-    expect(merchantPriceError(parseMerchantPrice('5'))).toBe('Giá bán tối thiểu 1.000đ.');
+  it('"5" gõ thiếu ngăn nghìn vẫn báo giá quá thấp chứ không lưu 5đ', () => {
+    expect(merchantPriceError(parseMerchantPrice('5'))).toBe('Giá bán phải trên 1.000đ.');
   });
 });

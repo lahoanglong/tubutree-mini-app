@@ -6,6 +6,7 @@ import { CatalogService } from '../catalog.service';
 import { PUBLIC_PRODUCT_WHERE } from '../public-product';
 import { VARIATION_ORDER_BY, cardPriceWithFlash } from '../variation-order';
 import { FREESHIP_BOOSTER_ENABLED_KEY, rankFreeshipUpsell, type FreeshipUpsellRow } from './freeship-upsell';
+import { PUBLIC_VARIATION_WHERE } from '../price-hygiene';
 
 /** Kho ứng viên (mọi món Tubu giao còn hàng kèm giá thẻ) đọc lại sau chừng này: mỗi lần mở giỏ chỉ lọc trong bộ nhớ, không quét lại catalog. */
 export const FREESHIP_UPSELL_POOL_TTL_MS = 30_000;
@@ -67,7 +68,7 @@ export class FreeshipUpsellService {
           soldApp30d: true,
           soldApp: true,
           soldExternal: true,
-          variations: { where: { isActive: true }, orderBy: VARIATION_ORDER_BY, select: CARD_VARIATION_SELECT },
+          variations: { where: PUBLIC_VARIATION_WHERE, orderBy: VARIATION_ORDER_BY, select: CARD_VARIATION_SELECT },
         },
       }),
       this.catalog.activeFlashOffers(),

@@ -1,5 +1,6 @@
 import { BadRequestException } from '@nestjs/common';
 import type { Prisma } from '@prisma/client';
+import { variationPriceAnomalies } from '@tubutree/shared-types';
 import { LEGACY_FAKE_PANCAKE_PREFIX } from '../integrations/pancake/pancake-fulfilment';
 
 /**
@@ -19,11 +20,15 @@ export const PRODUCT_DISCONTINUED = 'PRODUCT_DISCONTINUED';
 
 export interface SellableShape {
   isActive: boolean;
+  /** Có giá thì phân loại mang giá lỗi (0đ, 880đ sót từ sàn) cũng là không bán được: giỏ xếp dòng đó vào "ngừng bán" thay vì làm hỏng cả giỏ. */
+  retailPrice?: number;
+  salePrice?: number | null;
   product: { isActive: boolean; approvalStatus: string };
 }
 
 export function isSellableVariation(v: SellableShape): boolean {
-  return v.isActive && v.product.isActive && v.product.approvalStatus === 'APPROVED';
+  if (!(v.isActive && v.product.isActive && v.product.approvalStatus === 'APPROVED')) return false;
+  return v.retailPrice === undefined || !variationPriceAnomalies({ retailPrice: v.retailPrice, salePrice: v.salePrice }).includes('low_price');
 }
 
 export function productDiscontinuedError(productName?: string | null): BadRequestException {

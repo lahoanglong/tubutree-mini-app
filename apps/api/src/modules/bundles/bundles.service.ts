@@ -14,6 +14,7 @@ import { loadGiftTrialSettings } from '../gift-tiers/gift-trial';
 import { GIFT_TRIAL_VARIATION_WHERE } from '../gift-tiers/gift-trial.service';
 import { FREE_SHIP_THRESHOLD_DEFAULT } from '../pricing/pricing.service';
 import { loadStaffCouponCaps } from '../admin/coupon-input-rules';
+import { PUBLIC_VARIATION_WHERE } from '../catalog/price-hygiene';
 
 export const PDP_COMBO_MAX = 2;
 export const PDP_ADDON_MAX = 3;
@@ -290,7 +291,7 @@ export class BundlesService {
       this.catalog.cardsByIds(productIds),
       pinnedIds.length > 0
         ? (this.prisma.variation.findMany({
-            where: { id: { in: pinnedIds }, isActive: true },
+            where: { id: { in: pinnedIds }, ...PUBLIC_VARIATION_WHERE },
             select: { id: true, productId: true, retailPrice: true, salePrice: true, stock: true },
           }) as Promise<PinnedVariation[]>)
         : Promise.resolve([] as PinnedVariation[]),

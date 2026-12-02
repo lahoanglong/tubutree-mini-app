@@ -94,7 +94,7 @@ describe('W131: Pancake báo 0đ không được xoá giá đang bán, và phả
     const r = await run([product('p1', [variation('v1', { retail_price: 0 })])]);
     expect(r.call!.create).toMatchObject({ retailPrice: 0, isActive: false, pancakeHold: 'NO_PRICE' });
     expect(r.zero).toMatchObject({ scope: 'FULL', count: 1, keptCount: 0, newCount: 1 });
-    expect(r.zero!.skus[0]).toEqual({ pancakeId: 'v1', sku: 'S-v1', productName: 'Lau sàn quế 500ml', kind: 'NEW_AT_ZERO', keptPrice: null });
+    expect(r.zero!.skus[0]).toEqual({ pancakeId: 'v1', sku: 'S-v1', productName: 'Lau sàn quế 500ml', kind: 'NEW_AT_ZERO', keptPrice: null, reportedPrice: 0 });
     expect(loggedZeroEvents()).toEqual([expect.objectContaining({ count: 1, newCount: 1, skus: [expect.objectContaining({ sku: 'S-v1', kind: 'NEW_AT_ZERO' })] })]);
     expect(r.catalog).toEqual({ count: 1, failed: 0, skipped: 0, zeroPriceAnomalies: 1 });
   });
@@ -361,5 +361,51 @@ describe('W156: biến thể/sản phẩm REMOVED mà Pancake trả lại với 
     await svc.syncProducts();
     const data = (m.raw.product.update.mock.calls[0]?.[0] as { data: Record<string, unknown> }).data;
     expect(data).toMatchObject({ isActive: true, pancakeHold: null, basePrice: 95_000 });
+  });
+});
+
+describe('W88: giá từ 1.000đ trở xuống (880đ sót từ sàn) là giá lỗi, không đè giá đang bán', () => {
+  it('SKU đang bán 89.000đ mà Pancake báo 880đ: GIỮ 89.000đ, vẫn bán, ghi PRICE_KEPT kèm giá Pancake báo', async () => {
+    const r = await run([product('p1', [variation('v1', { retail_price: 880 })])], { prevByVariation: { v1: sellingAt(89_000) } });
+    expect(r.call!.update).not.toHaveProperty('retailPrice');
+    expect(r.call!.update).not.toHaveProperty('isActive');
+    expect(r.zero!.skus[0]).toMatchObject({ sku: 'S-v1', kind: 'PRICE_KEPT', keptPrice: 89_000, reportedPrice: 880 });
+  });
+
+  it('SKU mới báo 880đ: tạo ở NO_PRICE, ngừng bán, không ghi 880đ, ghi NEW_AT_ZERO', async () => {
+    const r = await run([product('p1', [variation('v1', { retail_price: '880' })])]);
+    expect(r.call!.create).toMatchObject({ retailPrice: 0, isActive: false, pancakeHold: 'NO_PRICE' });
+    expect(r.zero!.skus[0]).toMatchObject({ kind: 'NEW_AT_ZERO', keptPrice: null, reportedPrice: 880 });
+  });
+
+  it('đúng 1.000đ cũng là giá lỗi; 1.001đ là giá thật', async () => {
+    const low = await run([product('p1', [variation('v1', { retail_price: 1_000 })])]);
+    expect(low.call!.create).toMatchObject({ isActive: false, pancakeHold: 'NO_PRICE' });
+    const ok = await run([product('p1', [variation('v1', { retail_price: 1_001 })])]);
+    expect(ok.call!.create).toMatchObject({ retailPrice: 1_001 });
+    expect(ok.zero?.count ?? 0).toBe(0);
+  });
+
+  it('giá thường 15.000đ ghi bình thường, không vào danh sách giá lỗi', async () => {
+    const r = await run([product('p1', [variation('v1', { retail_price: 15_000 })])], { prevByVariation: { v1: sellingAt(14_000) } });
+    expect(r.call!.update).toMatchObject({ retailPrice: 15_000, salePrice: null });
+    expect(r.zero?.count ?? 0).toBe(0);
+  });
+
+  it('giá khuyến mãi 880đ trên giá gốc 120.000đ: bỏ giá khuyến mãi, bán theo giá gốc, không ghi 880đ', async () => {
+    const r = await run([product('p1', [variation('v1', { retail_price: 120_000, sale_price: 880 })])], { prevByVariation: { v1: sellingAt(120_000) } });
+    expect(r.call!.update).toMatchObject({ retailPrice: 120_000, salePrice: null });
+  });
+
+  it('giá khuyến mãi 880đ khi đang có giá khuyến mãi cũ hợp lệ: GIỮ giá khuyến mãi cũ, giá khách trả không nhảy lên giá gốc', async () => {
+    const r = await run([product('p1', [variation('v1', { retail_price: 50_000, sale_price: 880 })])], { prevByVariation: { v1: sellingAt(50_000, { salePrice: 45_000 }) } });
+    expect(r.call!.update).toMatchObject({ retailPrice: 50_000, salePrice: 45_000 });
+    const gt = await run([product('p1', [variation('v1', { retail_price: 40_000, sale_price: 880 })])], { prevByVariation: { v1: sellingAt(50_000, { salePrice: 45_000 }) } });
+    expect(gt.call!.update).toMatchObject({ retailPrice: 40_000, salePrice: null });
+  });
+
+  it('giá khuyến mãi cao hơn giá gốc vẫn bị bỏ như trước', async () => {
+    const r = await run([product('p1', [variation('v1', { retail_price: 100_000, sale_price: 130_000 })])], { prevByVariation: { v1: sellingAt(100_000) } });
+    expect(r.call!.update).toMatchObject({ retailPrice: 100_000, salePrice: null });
   });
 });

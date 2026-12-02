@@ -6,6 +6,7 @@ import { StorefrontService } from './storefront.service';
 import type { PrismaService } from '../../prisma/prisma.service';
 import type { SystemConfigService } from '../system-config/system-config.service';
 import type { AffiliateService } from '../affiliate/affiliate.service';
+import { PUBLIC_VARIATION_WHERE } from '../catalog/price-hygiene';
 
 const config = {
   get: async <T>(k: string, fb?: T): Promise<T> => (k === 'storefront.require_approval' ? false : fb) as T,
@@ -1053,7 +1054,7 @@ describe('StorefrontService.getPublicBySlug', () => {
     // Chỉ tính variation đang bán (isActive) — variation ngừng bán còn tồn kho không làm SP "còn hàng".
     const arg = (prisma.storefront.findFirst as jest.Mock).mock.calls[0][0];
     expect(arg.include.collections.include.items.include.product.select.variations)
-      .toEqual({ where: { isActive: true }, select: { id: true, sku: true, retailPrice: true, salePrice: true, stock: true } });
+      .toEqual({ where: PUBLIC_VARIATION_WHERE, select: { id: true, sku: true, retailPrice: true, salePrice: true, stock: true } });
   });
 
   it('thẻ SP gian hàng có createdAt dạng ISO để thẻ hiện nhãn Mới như ở danh mục (select thêm cột, không thêm truy vấn)', async () => {

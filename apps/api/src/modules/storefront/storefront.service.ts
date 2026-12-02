@@ -22,6 +22,7 @@ import { assertCanPublish, isLostToTakeDown, PUBLISH_WHERE_NOT_TAKEN_DOWN, taken
 import { contentChangedPatch } from './storefront-content-change';
 import { childrenByParent, expandCategoryScope } from '../catalog/category-scope';
 import { RESTRICTION_FACTS_SELECT, channelMssFactsSelect, channelProductWhere, isChannelVisible } from '../catalog/miniapp-restricted';
+import { PUBLIC_VARIATION_WHERE } from '../catalog/price-hygiene';
 
 // Chặn CTV tạo vô hạn bộ sưu tập/sản phẩm trong 1 gian hàng (không ai cần vượt số này để
 // bán hàng bình thường) — mirror MAX_WISHLIST_ITEMS ở wishlist.service.ts.
@@ -143,7 +144,7 @@ export class StorefrontService {
                     isActive: true,
                     affiliateBlocked: true,
                     approvalStatus: true,
-                    variations: { where: { isActive: true }, select: { id: true, sku: true, retailPrice: true, salePrice: true, stock: true } },
+                    variations: { where: PUBLIC_VARIATION_WHERE, select: { id: true, sku: true, retailPrice: true, salePrice: true, stock: true } },
                   },
                 },
               },
@@ -285,7 +286,7 @@ export class StorefrontService {
         basePrice: true, salePrice: true, ratingAvg: true, reviewCount: true, storefrontId: true,
         // CHỈ tính maxAffiliateRate trên variation đang bán (isActive) — variation ngừng bán
         // không được tính vào, tránh hiện %HH cao hơn thực tế CTV có thể đạt được.
-        variations: { where: { isActive: true }, select: { affiliateRate: true, id: true, sku: true, retailPrice: true, salePrice: true, stock: true } },
+        variations: { where: PUBLIC_VARIATION_WHERE, select: { affiliateRate: true, id: true, sku: true, retailPrice: true, salePrice: true, stock: true } },
       },
     });
     const defaultPct = await loadDefaultRate(this.config);
@@ -319,7 +320,7 @@ export class StorefrontService {
                     mssEnrichment: channelMssFactsSelect(),
                     // Chỉ để tính inStock (audit A4-06: lưới gian hàng chưa từng biết SP hết hàng
                     // hay chưa, ProductTile giờ cần cờ này để hiện overlay "tạm hết hàng").
-                    variations: { where: { isActive: true }, select: { id: true, sku: true, retailPrice: true, salePrice: true, stock: true } },
+                    variations: { where: PUBLIC_VARIATION_WHERE, select: { id: true, sku: true, retailPrice: true, salePrice: true, stock: true } },
                   },
                 },
               },

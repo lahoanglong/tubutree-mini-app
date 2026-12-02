@@ -13,6 +13,7 @@ import { RefillPairsService } from '../catalog/refill/refill-pairs.service';
 import { refillPairProductIds } from '../catalog/refill/refill-pair-table';
 import { isStorefrontImageValue } from '../../common/uploaded-image';
 import { brandCatalogHealth, type BrandCatalogHealthView } from './brand-catalog-health';
+import { PUBLIC_VARIATION_WHERE } from '../catalog/price-hygiene';
 
 /** Trần slug Refill của một nhãn trả về trang thương hiệu: trang "Tiết kiệm với Refill" có tối đa 60 cặp (120 sản phẩm), dư cho mọi nhãn. */
 const BRAND_REFILL_SLUGS_MAX = 200;
@@ -131,7 +132,7 @@ export class BrandService {
         take: 30,
         // variations chỉ để tính inStock (audit A4-06 — lưới trang nhãn chưa từng biết SP hết
         // hàng hay chưa); ProductTile cần cờ này để hiện overlay "tạm hết hàng".
-        select: { id: true, name: true, slug: true, thumbnail: true, basePrice: true, salePrice: true, ratingAvg: true, reviewCount: true, soldExternal: true, soldApp: true, createdAt: true, variations: { where: { isActive: true }, select: { id: true, sku: true, retailPrice: true, salePrice: true, stock: true } } },
+        select: { id: true, name: true, slug: true, thumbnail: true, basePrice: true, salePrice: true, ratingAvg: true, reviewCount: true, soldExternal: true, soldApp: true, createdAt: true, variations: { where: PUBLIC_VARIATION_WHERE, select: { id: true, sku: true, retailPrice: true, salePrice: true, stock: true } } },
       }),
       this.prisma.product.count({ where: productWhere }),
       this.prisma.dealerReward.findMany({

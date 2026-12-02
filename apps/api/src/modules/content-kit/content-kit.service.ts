@@ -4,6 +4,7 @@ import { SystemConfigService } from '../system-config/system-config.service';
 import { CARD_VARIATION_SELECT } from '../catalog/card-select';
 import { cardPrices, VARIATION_ORDER_BY } from '../catalog/variation-order';
 import { fallbackKitCopy } from './content-kit-fallback-notice';
+import { PUBLIC_VARIATION_WHERE } from '../catalog/price-hygiene';
 
 /** Giá đang bán của thẻ sản phẩm (`cardPrices`): giá giảm khi có và thấp hơn giá gốc; giá lỗi thì 0. */
 function sellingPrice(base: number | null | undefined, sale: number | null | undefined): number {
@@ -50,7 +51,7 @@ export class ContentKitService {
         brand: true,
         brandRef: { select: { name: true } },
         // Pancake ghi giá bán vào phân loại chứ không vào Product.salePrice: ảnh và câu mẫu ghi đúng giá thẻ/trang chi tiết.
-        variations: { where: { isActive: true }, orderBy: VARIATION_ORDER_BY, select: CARD_VARIATION_SELECT },
+        variations: { where: PUBLIC_VARIATION_WHERE, orderBy: VARIATION_ORDER_BY, select: CARD_VARIATION_SELECT },
       },
     });
     // Nhất quán với storefront/brand: SP ngừng bán hoặc bị chặn affiliate thì KHÔNG được tạo

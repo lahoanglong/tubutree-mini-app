@@ -37,6 +37,7 @@ import {
   type MatcherQuestion,
 } from './matcher.rules';
 import type { MatcherContentResponse, MatcherItemView, MatcherResultResponse } from './matcher.types';
+import { PUBLIC_VARIATION_WHERE } from '../../../catalog/price-hygiene';
 
 /** Nội dung đang bật đọc lại sau chừng này (admin bật/tắt mục thì khách thấy trong tối đa 10 phút). */
 export const MATCHER_CACHE_MS = 10 * 60_000;
@@ -184,7 +185,7 @@ export class MatcherService {
         basePrice: true,
         salePrice: true,
         variations: {
-          where: { isActive: SELLABLE_VARIATION_WHERE.isActive },
+          where: PUBLIC_VARIATION_WHERE,
           orderBy: VARIATION_ORDER_BY,
           select: { id: true, sku: true, name: true, retailPrice: true, salePrice: true, stock: true },
         },

@@ -1,4 +1,5 @@
 import type { PrismaClient } from '@prisma/client';
+import { PRICE_ANOMALY_MAX_VND } from '@tubutree/shared-types';
 import { payloadPrice } from './pancake-payload';
 
 /** Hàng ops_health_states giữ danh sách SKU đang bị Pancake báo giá 0đ (màn "Kiểm tra catalog" của admin đọc). */
@@ -22,6 +23,8 @@ export interface ZeroPriceAnomaly {
   kind: ZeroPriceKind;
   /** Giá dương Tubu đang giữ (PRICE_KEPT); null với NEW_AT_ZERO. */
   keptPrice: number | null;
+  /** Giá Pancake báo (0 hoặc từ 1.000đ trở xuống, ví dụ 880). Hàng lưu trước khi có trường này không có. */
+  reportedPrice?: number;
 }
 
 export interface ZeroPriceSummary {
@@ -57,18 +60,25 @@ export const isGiftMarked = (v: { is_gift?: unknown }): boolean => v.is_gift ===
  */
 const isZeroText = (v: unknown): boolean => typeof v === 'string' && /^0+(?:[.,]0+)?$/.test(v.trim());
 
+/** Giá Pancake báo cho biến thể nếu đó là giá lỗi: 0 tường minh hoặc số dương từ `PRICE_ANOMALY_MAX_VND` trở xuống; còn lại null. */
+export function reportedLowPrice(retail: unknown): number | null {
+  if (isZeroText(retail)) return 0;
+  const n = payloadPrice(retail);
+  return n !== null && n >= 0 && n <= PRICE_ANOMALY_MAX_VND ? n : null;
+}
+
 /**
- * Biến thể này có phải "Pancake báo giá 0đ" cần admin biết không. Chỉ số 0 tường minh (0, "0", "0.00", "0.000") — ô thiếu, chữ rác hay số âm
+ * Biến thể này có phải "Pancake báo giá lỗi" (0đ hoặc từ 1.000đ trở xuống, như 880đ sót từ sàn) cần admin biết không. Chỉ số tường minh (0, "0", "0.00", "880") — ô thiếu, chữ rác hay số âm
  * là "không biết giá" và đã có cảnh báo riêng. Bỏ qua: biến thể Pancake đã xoá, quà tặng có cờ mà Tubu chưa bán theo giá dương
  * (đang bán giá dương mà POS báo quà 0đ là chỗ cửa hàng lệch với POS nên vẫn báo), và biến thể admin tắt tay (không hiện ngoài cửa hàng
  * nên 0đ không gây hại).
  */
 export function classifyZeroPrice(i: ZeroPriceInput): ZeroPriceKind | null {
-  if (payloadPrice(i.retail) !== 0 && !isZeroText(i.retail)) return null;
+  if (reportedLowPrice(i.retail) === null) return null;
   if (i.removed) return null;
   // Đang bán = có giá dương VÀ không bị đồng bộ giữ (pancakeHold rỗng). Biến thể giữ REMOVED hoặc NO_PRICE có thể còn giá cũ trong DB nhưng đang ngừng bán
   // và không được mở lại theo giá đó, nên báo như SKU mới ở 0đ, không phải "đã giữ giá cũ".
-  const sellingAtPositive = !!i.prev && i.prev.retailPrice > 0 && i.prev.pancakeHold == null;
+  const sellingAtPositive = !!i.prev && i.prev.retailPrice > PRICE_ANOMALY_MAX_VND && i.prev.pancakeHold == null;
   if (i.gift && !sellingAtPositive) return null;
   if (i.prev && !i.prev.isActive && i.prev.pancakeHold == null) return null;
   return sellingAtPositive ? 'PRICE_KEPT' : 'NEW_AT_ZERO';
@@ -120,11 +130,11 @@ export function zeroPriceLogLine(s: ZeroPriceSummary): string {
     count: s.count,
     keptCount: s.keptCount,
     newCount: s.newCount,
-    skus: shown.map((a) => ({ sku: a.sku, pancakeId: a.pancakeId, kind: a.kind, keptPrice: a.keptPrice })),
+    skus: shown.map((a) => ({ sku: a.sku, pancakeId: a.pancakeId, kind: a.kind, keptPrice: a.keptPrice, reportedPrice: a.reportedPrice })),
     ...(s.count > shown.length ? { more: s.count - shown.length } : {}),
   };
   return (
-    `Pancake báo giá 0đ ở ${s.count} biến thể (${s.keptCount} đã giữ giá cũ, ${s.newCount} chưa có giá nên chưa mở bán) — ` +
+    `Pancake báo giá 0đ hoặc từ ${PRICE_ANOMALY_MAX_VND}đ trở xuống ở ${s.count} biến thể (${s.keptCount} đã giữ giá cũ, ${s.newCount} chưa có giá nên chưa mở bán) — ` +
     `sửa giá trên Pancake POS. ${JSON.stringify(payload)}`
   );
 }

@@ -63,7 +63,7 @@ test.describe('Đối tác: ô giá nhận dấu chấm ngăn nghìn', () => {
   }
 
   for (const [typed, message] of [
-    ['5', 'Giá bán tối thiểu 1.000đ.'],
+    ['5', 'Giá bán phải trên 1.000đ.'],
     ['12.5', 'Nhập giá bằng số đồng, ví dụ 120.000 hoặc 120000.'],
     ['100.000.001', 'Giá bán tối đa 100.000.000đ.'],
   ] as const) {

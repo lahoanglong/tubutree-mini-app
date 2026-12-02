@@ -1,4 +1,5 @@
 import type { Prisma } from '@prisma/client';
+import { PUBLIC_VARIATION_WHERE } from './price-hygiene';
 import { VARIATION_ORDER_BY } from './variation-order';
 
 export const CARD_VARIATION_SELECT = { id: true, sku: true, retailPrice: true, salePrice: true, stock: true } satisfies Prisma.VariationSelect;
@@ -28,7 +29,7 @@ export const CARD_SELECT = {
 /** Thẻ kèm phân loại đang bán (không có `dealerPrices` và cột nội bộ) theo thứ tự giá để chọn phân loại đại diện. */
 export const CARD_PRODUCT_SELECT = {
   ...CARD_SELECT,
-  variations: { where: { isActive: true }, orderBy: VARIATION_ORDER_BY, select: CARD_VARIATION_SELECT },
+  variations: { where: PUBLIC_VARIATION_WHERE, orderBy: VARIATION_ORDER_BY, select: CARD_VARIATION_SELECT },
 } satisfies Prisma.ProductSelect;
 
 /**

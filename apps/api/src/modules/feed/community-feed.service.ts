@@ -28,6 +28,7 @@ import { publicAuthorName, PUBLIC_PREVIEW_DEFAULT, PUBLIC_PREVIEW_KEY, PUBLIC_PR
 import { containsBannedContent, DEFAULT_BANNED_KEYWORDS, parseBannedKeywords } from './content-filter';
 import { cardPrices } from '../catalog/variation-order';
 import { DEFAULT_UNANSWERED_ALERT_HOURS, listUnansweredQuestions, UNANSWERED_ALERT_HOURS_KEY, unansweredCutoff } from './community-unanswered';
+import { PUBLIC_VARIATION_WHERE } from '../catalog/price-hygiene';
 
 const DEFAULT_REP_THRESHOLDS = [0, 50, 200, 500];
 const LEVEL_NAMES: Record<number, string> = {
@@ -127,7 +128,7 @@ const FEED_INCLUDE = {
       product: {
         select: {
           name: true, thumbnail: true, salePrice: true, basePrice: true, ...RESTRICTION_FACTS_SELECT,
-          variations: { where: { isActive: true }, select: { id: true, sku: true, retailPrice: true, salePrice: true, stock: true } },
+          variations: { where: PUBLIC_VARIATION_WHERE, select: { id: true, sku: true, retailPrice: true, salePrice: true, stock: true } },
         },
       },
     },

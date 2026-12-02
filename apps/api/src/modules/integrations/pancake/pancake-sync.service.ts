@@ -1,6 +1,6 @@
 import { ConflictException, Inject, Injectable, Logger, Optional, ServiceUnavailableException, type OnModuleInit } from '@nestjs/common';
 import type { Prisma, Product } from '@prisma/client';
-import { GENERIC_CATALOG_BRAND, GENERIC_CATALOG_BRANDS, effectiveCatalogBrand, inferCatalogBrandFromTitle, isBlankHtmlText } from '@tubutree/shared-types';
+import { GENERIC_CATALOG_BRAND, GENERIC_CATALOG_BRANDS, PRICE_ANOMALY_MAX_VND, effectiveCatalogBrand, inferCatalogBrandFromTitle, isBlankHtmlText } from '@tubutree/shared-types';
 import { Cron } from '@nestjs/schedule';
 import { recordCatalogRun, type CatalogRunResult } from '../../ops/ops-state';
 import { PrismaService } from '../../../prisma/prisma.service';
@@ -35,6 +35,7 @@ import {
   classifyZeroPrice,
   isGiftMarked,
   recordZeroPrice,
+  reportedLowPrice,
   summarizeZeroPrice,
   zeroPriceLogLine,
   type ZeroPriceSummary,
@@ -79,6 +80,12 @@ const INT4_MAX = 2_147_483_647;
 const positivePrice = (x: unknown): number | null => {
   const n = payloadPrice(x);
   return n !== null && n > 0 && n <= INT4_MAX ? n : null;
+};
+
+/** Giá bán thật: đọc được và lớn hơn `PRICE_ANOMALY_MAX_VND`. Giá 1.000đ trở xuống (0đ, 880đ sót từ sàn) coi như Pancake không gửi giá. */
+const sanePrice = (x: unknown): number | null => {
+  const n = positivePrice(x);
+  return n !== null && n > PRICE_ANOMALY_MAX_VND ? n : null;
 };
 
 const isRecord = (x: unknown): x is Record<string, unknown> => typeof x === 'object' && x !== null && !Array.isArray(x);
@@ -489,17 +496,36 @@ export class PancakeSyncService implements OnModuleInit {
     );
   }
 
+  private readonly warnedLowSale = new Set<string>();
+
+  private warnLowSale(variationId: string, sale: number, retail: number, kept: number | null): void {
+    const key = `${variationId}|${retail}|${sale}|${kept}`;
+    if (this.warnedLowSale.has(key)) return;
+    if (this.warnedLowSale.size >= 5000) this.warnedLowSale.clear();
+    this.warnedLowSale.add(key);
+    const action = kept !== null ? `giữ giá khuyến mãi cũ ${kept}` : `bỏ giá khuyến mãi, bán theo giá gốc ${retail}`;
+    this.logger.warn(
+      `Biến thể Pancake ${variationId} có sale_price ${sale} (từ ${PRICE_ANOMALY_MAX_VND}đ trở xuống, giá lỗi) — ${action}. Sửa giá khuyến mãi trên Pancake.`,
+    );
+  }
+
   private variationPrices(
     v: PancakeVariationDTO,
     prev: { retailPrice: number; salePrice?: number | null; pancakeHold: string | null } | null,
   ): { prices: { retailPrice?: number; salePrice?: number | null }; noPrice: boolean } {
-    const retail = positivePrice(v.retail_price);
+    const retail = sanePrice(v.retail_price);
     if (retail !== null) {
       const sale = positivePrice(v.sale_price);
       // Nếu Pancake không gửi trường `sale_price` (undefined) mà biến thể đã có giá gạch ngang (retailPrice > salePrice === retail),
       // giữ nguyên cặp giá gốc gạch ngang & giá bán lẻ thực tế để không bị lượt đồng bộ 15 phút xoá mất hiệu ứng giảm giá.
       if (v.sale_price === undefined && prev && prev.salePrice != null && prev.salePrice === retail && prev.retailPrice > retail) {
         return { prices: { retailPrice: prev.retailPrice, salePrice: prev.salePrice }, noPrice: false };
+      }
+      if (sale !== null && sale <= PRICE_ANOMALY_MAX_VND) {
+        // Giá khuyến mãi cũ còn hợp lệ với giá gốc mới thì giữ, để giá khách trả không nhảy lên giá gốc chỉ vì một giá lỗi từ sàn.
+        const kept = prev?.salePrice != null && prev.salePrice > PRICE_ANOMALY_MAX_VND && prev.salePrice < retail ? prev.salePrice : null;
+        this.warnLowSale(v.id, sale, retail, kept);
+        return { prices: { retailPrice: retail, salePrice: kept }, noPrice: false };
       }
       if (sale !== null && sale >= retail) {
         this.warnSaleNotBelowRetail(v.id, sale, retail);
@@ -511,10 +537,10 @@ export class PancakeSyncService implements OnModuleInit {
     // giá Pancake đang báo: không được dùng nó để mở bán lại. Chuyển sang NO_PRICE và chỉ mở khi Pancake gửi giá dương.
     const wasRemoved = prev?.pancakeHold === PANCAKE_HOLD.REMOVED;
     this.logger.warn(
-      `Biến thể Pancake ${v.id} thiếu/không hợp lệ retail_price (${JSON.stringify(v.retail_price) ?? 'undefined'}) — ` +
-        (prev && prev.retailPrice > 0 && prev.pancakeHold == null ? `giữ giá cũ ${prev.retailPrice}.` : 'không mở bán tới khi có giá.'),
+      `Biến thể Pancake ${v.id} thiếu, không hợp lệ hoặc từ ${PRICE_ANOMALY_MAX_VND}đ trở xuống retail_price (${JSON.stringify(v.retail_price) ?? 'undefined'}) — ` +
+        (prev && prev.retailPrice > PRICE_ANOMALY_MAX_VND && prev.pancakeHold == null ? `giữ giá cũ ${prev.retailPrice}.` : 'không mở bán tới khi có giá.'),
     );
-    return { prices: {}, noPrice: !prev || prev.retailPrice <= 0 || prev.pancakeHold === PANCAKE_HOLD.NO_PRICE || wasRemoved };
+    return { prices: {}, noPrice: !prev || prev.retailPrice <= PRICE_ANOMALY_MAX_VND || prev.pancakeHold === PANCAKE_HOLD.NO_PRICE || wasRemoved };
   }
 
   /** `false` = bỏ qua vì thiếu mã/tên đọc được (dữ liệu hỏng của Pancake), không ghi gì. */
@@ -558,12 +584,12 @@ export class PancakeSyncService implements OnModuleInit {
     const keepDescription = keepExistingDescription(existing?.description, incomingDescription, name, existing?.name);
     if (keepDescription) this.logger.debug(`Giữ mô tả đã có của sản phẩm Pancake ${pancakeId}: mô tả TubuTree đã đạt chuẩn giàu từ 80 ký tự, hoặc chữ Pancake gửi tới ngắn hơn 40 ký tự / chỉ chép tên sản phẩm.`);
     const description = keepDescription ? null : incomingDescription;
-    const sellable = variations.filter((v) => !payloadRemoved(v.is_removed) && positivePrice(v.retail_price) !== null);
+    const sellable = variations.filter((v) => !payloadRemoved(v.is_removed) && sanePrice(v.retail_price) !== null);
     // `images` và `thumbnail` là hai cột admin cũng sửa tay: với hàng đã có chúng KHÔNG đi cùng lệnh update dưới đây mà ghi bằng lệnh có điều kiện
     // "hàng chưa đổi từ lúc đọc" (xem `mediaPatch`), kẻo ảnh admin vừa lưu xen giữa bị đè bằng bản gộp tính từ ảnh đọc trước đó. `pancakeImages`
     // chỉ đồng bộ Pancake ghi nên đi thẳng. `videos` admin cũng sửa (link YouTube) nên hàng đã có ghi bằng lệnh có điều kiện "cột vẫn như lúc đọc".
     const mediaPatch = { images: merged.images, thumbnail: mergedThumb };
-    const incomingBase = positivePrice(sellable[0]?.retail_price) ?? existing?.basePrice ?? 0;
+    const incomingBase = sanePrice(sellable[0]?.retail_price) ?? existing?.basePrice ?? 0;
     const preservedBase =
       existing && existing.salePrice != null && existing.salePrice === incomingBase && existing.basePrice > incomingBase
         ? existing.basePrice
@@ -577,7 +603,7 @@ export class PancakeSyncService implements OnModuleInit {
     // Sản phẩm đang bán mà Pancake tạm trả thiếu giá thì giữ bán theo giá cũ như biến thể (variationPrices).
     const priced = sellable.length > 0;
     // Sản phẩm đang bị giữ REMOVED không tính là "đã từng bán": giá cũ của nó không đủ để mở bán lại khi Pancake trả về mà chưa biến thể nào có giá.
-    const soldBefore = !!existing && existing.basePrice > 0 && existing.pancakeHold !== PANCAKE_HOLD.NO_PRICE && existing.pancakeHold !== PANCAKE_HOLD.REMOVED;
+    const soldBefore = !!existing && existing.basePrice > PRICE_ANOMALY_MAX_VND && existing.pancakeHold !== PANCAKE_HOLD.NO_PRICE && existing.pancakeHold !== PANCAKE_HOLD.REMOVED;
     const productHold = this.holdPatch(
       existing,
       payloadRemoved(p.is_removed) ? PANCAKE_HOLD.REMOVED : !priced && !soldBefore ? PANCAKE_HOLD.NO_PRICE : null,
@@ -737,7 +763,10 @@ export class PancakeSyncService implements OnModuleInit {
     const sku = typeof v.sku === 'string' ? (v.sku.trim() ? v.sku : vid) : (payloadText(v.sku) ?? vid);
     if (opts.zero) {
       const kind = classifyZeroPrice({ retail: v.retail_price, removed, gift: isGiftMarked(v), prev });
-      opts.zero.note(vid, kind && { pancakeId: vid, sku, productName, kind, keptPrice: kind === 'PRICE_KEPT' ? (prev?.retailPrice ?? null) : null });
+      opts.zero.note(
+        vid,
+        kind && { pancakeId: vid, sku, productName, kind, keptPrice: kind === 'PRICE_KEPT' ? (prev?.retailPrice ?? null) : null, reportedPrice: reportedLowPrice(v.retail_price) ?? 0 },
+      );
     }
     // Cột `weight` là Int: chuỗi làm Prisma ném và hỏng cả sản phẩm; số lẻ bỏ phần lẻ (đúng giá trị Prisma vẫn ghi trước đây); âm/rác là không biết.
     const weight = payloadNonNegInt(v.weight, { trunc: true });

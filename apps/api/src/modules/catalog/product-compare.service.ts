@@ -14,6 +14,7 @@ import { isPartnerStore } from '../merchant/partner-store';
 import { merchantStoreUnavailableReason } from '../checkout/checkout-split';
 import { formatSize, measureOf, nameGroup, unitPriceOf, type Measure, type UnitPrice } from './product-compare.unit';
 import { EcoFactsReader } from '../eco-impact/eco-facts.reader';
+import { PUBLIC_VARIATION_WHERE } from './price-hygiene';
 
 export const PDP_COMPARE_ENABLED_KEY = 'catalog.pdp_compare_enabled';
 
@@ -129,7 +130,7 @@ export class ProductCompareService {
         isActive: true,
         approvalStatus: true,
         forSegment: true,
-        variations: { where: { isActive: true }, orderBy: VARIATION_ORDER_BY, select: VARIATION_SELECT },
+        variations: { where: PUBLIC_VARIATION_WHERE, orderBy: VARIATION_ORDER_BY, select: VARIATION_SELECT },
       },
     });
     if (!product || !isPublicProduct(product) || !isChannelVisible(product)) throw new NotFoundException('Không tìm thấy sản phẩm.');
@@ -184,7 +185,7 @@ export class ProductCompareService {
         soldApp: true,
         soldExternal: true,
         fulfilment: true,
-        variations: { where: { isActive: true, stock: { gt: 0 } }, orderBy: VARIATION_ORDER_BY, select: VARIATION_SELECT },
+        variations: { where: { ...PUBLIC_VARIATION_WHERE, stock: { gt: 0 } }, orderBy: VARIATION_ORDER_BY, select: VARIATION_SELECT },
         storefront: { select: { type: true, isPartner: true, ordersPausedAt: true, owner: { select: { role: true, isBlocked: true } } } },
       },
     });

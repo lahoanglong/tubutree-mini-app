@@ -3,6 +3,7 @@ import { Prisma } from '@prisma/client';
 import { BrandService, slugifyVi } from './brand.service';
 import type { SystemConfigService } from '../system-config/system-config.service';
 import type { RefillPairsService } from '../catalog/refill/refill-pairs.service';
+import { PUBLIC_VARIATION_WHERE } from '../catalog/price-hygiene';
 
 const brandConfig = { get: async <T>(_k: string, fb?: T): Promise<T> => fb as T } as unknown as SystemConfigService;
 /** Bảng cặp Refill rỗng: các ca không xét cờ `hasRefillProducts` của trang thương hiệu. */
@@ -156,7 +157,7 @@ describe('BrandService.getPublicBySlug', () => {
     expect(JSON.stringify(out)).not.toContain('variations');
     // Chỉ tính variation đang bán: variation ngừng bán còn tồn kho KHÔNG được làm SP "còn hàng".
     expect(prisma.product.findMany).toHaveBeenCalledWith(expect.objectContaining({
-      select: expect.objectContaining({ variations: { where: { isActive: true }, select: { id: true, sku: true, retailPrice: true, salePrice: true, stock: true } } }),
+      select: expect.objectContaining({ variations: { where: PUBLIC_VARIATION_WHERE, select: { id: true, sku: true, retailPrice: true, salePrice: true, stock: true } } }),
     }));
   });
 

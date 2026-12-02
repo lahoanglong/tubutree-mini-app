@@ -74,7 +74,7 @@ const prod = (id: string, name = 'Tinh dầu') => ({
   id,
   name,
   variations: [
-    { id: `v-${id}`, sku: 's', retail_price: 1000, remain_quantity: 5, fields: { size: '10ml' }, images: [`https://img/${id}.jpg`] },
+    { id: `v-${id}`, sku: 's', retail_price: 100_000, remain_quantity: 5, fields: { size: '10ml' }, images: [`https://img/${id}.jpg`] },
   ],
 });
 
@@ -158,14 +158,14 @@ describe('PancakeSyncService.syncProducts', () => {
     const prisma = makePrisma({
       product: {
         findUnique: jest.fn().mockImplementation(async ({ where }) =>
-          where.pancakeId === 'a' ? { id: 'existing', slug: 'cu', brand: 'Tubu Tree', basePrice: 1000, isActive: true, pancakeHold: null } : null,
+          where.pancakeId === 'a' ? { id: 'existing', slug: 'cu', brand: 'Tubu Tree', basePrice: 100_000, isActive: true, pancakeHold: null } : null,
         ),
         update: jest.fn().mockResolvedValue({ id: 'existing', name: 'Tinh dầu' }),
         findMany: jest.fn().mockResolvedValue([{ id: 'gone-p', pancakeId: 'gone' }]),
       },
       variation: {
         findUnique: jest.fn().mockImplementation(async ({ where }) =>
-          where.pancakeId === 'v-a' ? { retailPrice: 1200, salePrice: null, isActive: true, pancakeHold: null } : null,
+          where.pancakeId === 'v-a' ? { retailPrice: 120_000, salePrice: null, isActive: true, pancakeHold: null } : null,
         ),
         findMany: jest.fn().mockResolvedValue([{ id: 'gone-v', pancakeId: 'v-gone' }]),
       },
@@ -201,19 +201,19 @@ describe('PancakeSyncService.syncProducts', () => {
       },
       variation: {
         upsert: jest.fn().mockResolvedValue({}),
-        findUnique: jest.fn().mockResolvedValue({ retailPrice: 2000, salePrice: null }), // giá cũ 2000 > mới 1000
+        findUnique: jest.fn().mockResolvedValue({ retailPrice: 200_000, salePrice: null }), // giá cũ 200.000 > mới 100.000
       },
       wishlist: { findMany: jest.fn().mockResolvedValue([]) },
     });
     await new PancakeSyncService(prisma, makeClient([[prod('a')]]), lifecycle).syncProducts();
-    expect(notifyPriceDrop).toHaveBeenCalledWith('existing', 'Tinh dầu', { oldPrice: 2000, newPrice: 1000 });
+    expect(notifyPriceDrop).toHaveBeenCalledWith('existing', 'Tinh dầu', { oldPrice: 200_000, newPrice: 100_000 });
   });
 
   it('nhiều biến thể cùng giảm → báo mức giảm theo % sâu nhất, kèm giá cũ/mới của biến thể đó (ENGAGE-18)', async () => {
     const findUnique = jest
       .fn()
-      .mockResolvedValueOnce({ retailPrice: 1100, salePrice: null }) // 1100 → 1000: ~9%
-      .mockResolvedValueOnce({ retailPrice: 2000, salePrice: null }); // 2000 → 1000: 50%
+      .mockResolvedValueOnce({ retailPrice: 110_000, salePrice: null }) // 110.000 → 100.000: ~9%
+      .mockResolvedValueOnce({ retailPrice: 200_000, salePrice: null }); // 200.000 → 100.000: 50%
     const prisma = makePrisma({
       product: {
         findUnique: jest.fn().mockResolvedValue({ id: 'existing', slug: 's', brand: 'b' }),
@@ -227,12 +227,12 @@ describe('PancakeSyncService.syncProducts', () => {
       id: 'a',
       name: 'Tinh dầu',
       variations: [
-        { id: 'v1', sku: 's1', retail_price: 1000, remain_quantity: 5, fields: {}, images: [] },
-        { id: 'v2', sku: 's2', retail_price: 1000, remain_quantity: 5, fields: {}, images: [] },
+        { id: 'v1', sku: 's1', retail_price: 100_000, remain_quantity: 5, fields: {}, images: [] },
+        { id: 'v2', sku: 's2', retail_price: 100_000, remain_quantity: 5, fields: {}, images: [] },
       ],
     };
     await new PancakeSyncService(prisma, makeClient([[p2]]), lifecycle).syncProducts();
-    expect(notifyPriceDrop).toHaveBeenCalledWith('existing', 'Tinh dầu', { oldPrice: 2000, newPrice: 1000 });
+    expect(notifyPriceDrop).toHaveBeenCalledWith('existing', 'Tinh dầu', { oldPrice: 200_000, newPrice: 100_000 });
   });
 
   it('giá KHÔNG giảm (tăng/bằng) → không báo', async () => {
@@ -244,7 +244,7 @@ describe('PancakeSyncService.syncProducts', () => {
       },
       variation: {
         upsert: jest.fn().mockResolvedValue({}),
-        findUnique: jest.fn().mockResolvedValue({ retailPrice: 500, salePrice: null }), // giá cũ 500 < mới 1000
+        findUnique: jest.fn().mockResolvedValue({ retailPrice: 50_000, salePrice: null }), // giá cũ 50.000 < mới 100.000
       },
       wishlist: { findMany: jest.fn().mockResolvedValue([]) },
     });
@@ -298,7 +298,7 @@ describe('PancakeSyncService — tồn kho không còn ghi đè tuyệt đối',
     );
     const call = (prisma.variation.upsert as jest.Mock).mock.calls[0][0];
     expect(call.update).not.toHaveProperty('stock');
-    expect(call.update).toMatchObject({ retailPrice: 1000 }); // giá vẫn đồng bộ
+    expect(call.update).toMatchObject({ retailPrice: 100_000 }); // giá vẫn đồng bộ
   });
 
   it('variation MỚI lấy tồn kho ban đầu và ghi luôn mốc pancakeStock', async () => {
@@ -322,7 +322,7 @@ describe('PancakeSyncService — tồn kho không còn ghi đè tuyệt đối',
 
   it('remain_quantity vắng mặt → KHÔNG đụng tồn kho (trước đây ?? 0 xoá sạch tồn)', async () => {
     const prisma = existingProduct();
-    const noStock = { ...prod('a'), variations: [{ id: 'v-a', sku: 's', retail_price: 1000, fields: {} }] };
+    const noStock = { ...prod('a'), variations: [{ id: 'v-a', sku: 's', retail_price: 100_000, fields: {} }] };
     await new PancakeSyncService(prisma, makeClient([[noStock]]), lifecycle).syncProducts();
     expect(rawSql(prisma)).toHaveLength(0);
   });
@@ -412,7 +412,7 @@ const writtenData = (prisma: PrismaService): Record<string, unknown> => {
   const [only] = cas;
   return only ? { ...data, description: only.data.description } : data;
 };
-const variation =(id: string, over: Record<string, unknown> = {}) => ({ id, sku: id, retail_price: 1000, fields: {}, ...over });
+const variation =(id: string, over: Record<string, unknown> = {}) => ({ id, sku: id, retail_price: 100_000, fields: {}, ...over });
 const product = (id: string, variations: unknown[], over: Record<string, unknown> = {}) => ({ id, name: 'Nước rửa chén', variations, ...over });
 
 describe('PANCAKE-11: hàng bị xoá khỏi Pancake thì ngừng bán trên Tubu', () => {
@@ -548,7 +548,7 @@ describe('PANCAKE-11: hàng bị xoá khỏi Pancake thì ngừng bán trên Tub
       await new PancakeSyncService(prisma, makeClient([[product('a', [v])]]), lifecycle).syncProducts('2026-10-13T00:00:00.000Z');
       return mk(prisma).variation.upsert.mock.calls[0][0];
     };
-    const active = { retailPrice: 1000, salePrice: null, isActive: true, pancakeHold: null };
+    const active = { retailPrice: 100_000, salePrice: null, isActive: true, pancakeHold: null };
     expect((await run(active, variation('v-a', { is_removed: true }))).update).toMatchObject({ isActive: false, pancakeHold: 'REMOVED' });
     expect((await run(null, variation('v-a', { is_removed: true }))).create).toMatchObject({ isActive: false, pancakeHold: 'REMOVED' });
 
@@ -633,7 +633,7 @@ describe('PANCAKE-12: biến thể thiếu giá không bao giờ thành hàng 0�
   });
 
   it('mô tả và ảnh admin đã nhập không bị xoá khi Pancake để trống; Pancake có nội dung thật thì ghi đè', async () => {
-    const mine = { id: 'prod-d', pancakeId: 'd', basePrice: 1000, isActive: true, pancakeHold: null, forSegment: ['x'], categoryIds: ['c'], images: ['https://mine/a.jpg'], thumbnail: 'https://mine/a.jpg', description: 'Mô tả của chủ shop' };
+    const mine = { id: 'prod-d', pancakeId: 'd', basePrice: 100_000, isActive: true, pancakeHold: null, forSegment: ['x'], categoryIds: ['c'], images: ['https://mine/a.jpg'], thumbnail: 'https://mine/a.jpg', description: 'Mô tả của chủ shop' };
     const empty = makePrisma({ product: { findUnique: jest.fn().mockResolvedValue(mine) } });
     const noImg = product('d', [variation('v-d', { images: [] })]);
     await new PancakeSyncService(empty, makeClient([[{ ...noImg, description: '   ' }]]), lifecycle).syncProducts('2026-10-13T00:00:00.000Z');
@@ -850,7 +850,7 @@ describe('PancakeSyncService — ảnh mới vào danh sách ảnh được đ�
     id,
     name: 'Tinh dầu',
     images: [url],
-    variations: [{ id: `v-${id}`, sku: 's', retail_price: 1000, remain_quantity: 5, fields: {}, images: [] }],
+    variations: [{ id: `v-${id}`, sku: 's', retail_price: 100_000, remain_quantity: 5, fields: {}, images: [] }],
   });
   const stale = () => ({ markStale: jest.fn() });
   const existingWith = (images: string[], thumbnail: string | null) =>
@@ -886,7 +886,7 @@ describe('PancakeSyncService — ảnh mới vào danh sách ảnh được đ�
   it('Pancake không trả ảnh (giữ ảnh cũ) → không đánh dấu', async () => {
     const s = stale();
     const url = 'https://content.pancake.vn/same.jpg';
-    const noImg = { id: 'a', name: 'Tinh dầu', variations: [{ id: 'v', sku: 's', retail_price: 1000, remain_quantity: 5, fields: {}, images: [] }] };
+    const noImg = { id: 'a', name: 'Tinh dầu', variations: [{ id: 'v', sku: 's', retail_price: 100_000, remain_quantity: 5, fields: {}, images: [] }] };
     await new PancakeSyncService(existingWith([url], url), makeClient([[noImg]]), lifecycle, undefined, undefined, s as never).syncProducts();
     expect(s.markStale).not.toHaveBeenCalled();
   });
@@ -931,7 +931,7 @@ describe('PancakeSyncService + ImageResizeService — tích hợp (R-182)', () =
     const started = new Promise<void>((r) => (updateStarted = r));
     const prisma = makePrisma({
       product: {
-        findUnique: jest.fn().mockResolvedValue({ id: 'e', slug: 's', brand: 'b', images: ['https://content.pancake.vn/old.jpg'], thumbnail: 'https://content.pancake.vn/old.jpg', categoryIds: ['c'], forSegment: ['x'], basePrice: 1000, pancakeHold: null, isActive: true, description: 'd' }),
+        findUnique: jest.fn().mockResolvedValue({ id: 'e', slug: 's', brand: 'b', images: ['https://content.pancake.vn/old.jpg'], thumbnail: 'https://content.pancake.vn/old.jpg', categoryIds: ['c'], forSegment: ['x'], basePrice: 100_000, pancakeHold: null, isActive: true, description: 'd' }),
         // Ảnh ghi bằng lệnh có điều kiện (đầu giao dịch): giữ nó chưa chốt để một /img xen vào đúng lúc đó.
         updateMany: jest.fn().mockImplementation(async ({ data }) => {
           if (!('images' in data)) return { count: 0 };
@@ -965,7 +965,7 @@ describe('PancakeSyncService + ImageResizeService — tích hợp (R-182)', () =
 
 describe('PancakeSyncService — tên và phân loại biến thể từ payload Pancake', () => {
   const PANCAKE_FIELDS = [{ id: 'ecbe456a-1111-4222-8333-444455556666', name: 'PHÂN LOẠI', value: '1 chai', keyValue: '1 CHAI' }];
-  const ACTIVE_PREV = { retailPrice: 1000, salePrice: null, isActive: true, pancakeHold: null };
+  const ACTIVE_PREV = { retailPrice: 100_000, salePrice: null, isActive: true, pancakeHold: null };
 
   const run = async (v: Record<string, unknown>, prev: Record<string, unknown> | null = null) => {
     const prisma = makePrisma({ variation: { findUnique: jest.fn().mockResolvedValue(prev) } });
@@ -1139,7 +1139,7 @@ describe('PancakeSyncService — payload thiếu trường hoặc kiểu lạ (W
     });
 
     it('description là object: không ném, mô tả cũ được giữ (bản ghi cập nhật không mang khoá description)', async () => {
-      const prisma = makePrisma({ product: { findUnique: jest.fn().mockResolvedValue({ id: 'p', pancakeId: 'a', description: 'Mô tả cũ', basePrice: 1000, forSegment: ['eco'], images: [], categoryIds: [] }) } });
+      const prisma = makePrisma({ product: { findUnique: jest.fn().mockResolvedValue({ id: 'p', pancakeId: 'a', description: 'Mô tả cũ', basePrice: 100_000, forSegment: ['eco'], images: [], categoryIds: [] }) } });
       const { n } = await sync([product('a', [variation('v-a')], { description: { vi: 'x' } })], prisma);
       expect(n).toBe(1);
       expect(mk(prisma).product.update.mock.calls[0][0].data).not.toHaveProperty('description');
@@ -1173,7 +1173,7 @@ describe('PancakeSyncService — payload thiếu trường hoặc kiểu lạ (W
 
   describe('trường kiểu lạ của biến thể', () => {
     it.each([[undefined], [null], [''], [{ a: 1 }], [['x']], [true]])('id=%j: bỏ qua biến thể, không upsert theo mã rác; biến thể hợp lệ cạnh nó vẫn ghi', async (id) => {
-      const { n, prisma } = await sync([product('a', [{ id, sku: 's', retail_price: 1000 }, variation('v-ok')])]);
+      const { n, prisma } = await sync([product('a', [{ id, sku: 's', retail_price: 100_000 }, variation('v-ok')])]);
       expect(n).toBe(1);
       expect(upserts(prisma).map((u) => u.where.pancakeId)).toEqual(['v-ok']);
     });
@@ -1184,18 +1184,18 @@ describe('PancakeSyncService — payload thiếu trường hoặc kiểu lạ (W
     });
 
     it.each([['ABC '], [' ABC'], ['abc-1'], ['null']])('sku chuỗi có chữ %j: ghi nguyên văn, không cắt khoảng trắng (khoá duy nhất so khớp theo giá trị Pancake gửi)', async (sku) => {
-      const { prisma } = await sync([product('a', [{ id: 'v-a', sku, retail_price: 1000 }])]);
+      const { prisma } = await sync([product('a', [{ id: 'v-a', sku, retail_price: 100_000 }])]);
       expect(firstUpsert(prisma).create.sku).toBe(sku);
       expect(firstUpsert(prisma).update.sku).toBe(sku);
     });
 
     it('sku là số: đổi thành chuỗi', async () => {
-      const { prisma } = await sync([product('a', [{ id: 'v-a', sku: 8934567, retail_price: 1000 }])]);
+      const { prisma } = await sync([product('a', [{ id: 'v-a', sku: 8934567, retail_price: 100_000 }])]);
       expect(firstUpsert(prisma).create.sku).toBe('8934567');
     });
 
     it.each([[''], ['   '], [{ a: 1 }], [null], [undefined]])('sku=%j: lấy mã biến thể làm sku, không ghi chuỗi rỗng/object (sku là khoá duy nhất)', async (sku) => {
-      const { prisma } = await sync([product('a', [{ id: 'v-a', sku, retail_price: 1000 }])]);
+      const { prisma } = await sync([product('a', [{ id: 'v-a', sku, retail_price: 100_000 }])]);
       expect(firstUpsert(prisma).create.sku).toBe('v-a');
       expect(firstUpsert(prisma).update.sku).toBe('v-a');
     });
@@ -1362,7 +1362,7 @@ describe('PancakeSyncService — chữ catalog admin đã duyệt không bị đ
   const approved = {
     id: 'prod-w126',
     pancakeId: 'w126',
-    basePrice: 1000,
+    basePrice: 100_000,
     isActive: true,
     pancakeHold: null,
     forSegment: ['x'],

@@ -26,10 +26,12 @@ describe('DTO sản phẩm đối tác (R2-MERCHANT-10)', () => {
     expect(await message(UpdateMerchantProductDto, { name: '  ' })).toContain('Tên sản phẩm không được để trống');
   });
 
-  it('giá dưới 1.000đ (kể cả 0đ) → 400, ở cả tạo và sửa', async () => {
-    expect(await message(CreateMerchantProductDto, { ...OK, basePrice: 0 })).toContain('Giá bán tối thiểu 1.000đ');
-    expect(await message(CreateMerchantProductDto, { ...OK, salePrice: 500 })).toContain('Giá bán tối thiểu 1.000đ');
-    expect(await message(UpdateMerchantProductDto, { basePrice: 999 })).toContain('Giá bán tối thiểu 1.000đ');
+  it('giá từ 1.000đ trở xuống (kể cả 0đ) → 400, ở cả tạo và sửa: cùng ngưỡng giá lỗi mà cửa hàng ẩn và giỏ chặn', async () => {
+    expect(await message(CreateMerchantProductDto, { ...OK, basePrice: 0 })).toContain('Giá bán phải trên 1.000đ');
+    expect(await message(CreateMerchantProductDto, { ...OK, salePrice: 500 })).toContain('Giá bán phải trên 1.000đ');
+    expect(await message(UpdateMerchantProductDto, { basePrice: 999 })).toContain('Giá bán phải trên 1.000đ');
+    expect(await message(UpdateMerchantProductDto, { basePrice: 1000 })).toContain('Giá bán phải trên 1.000đ');
+    await expect(run(UpdateMerchantProductDto, { basePrice: 1001 })).resolves.toMatchObject({ basePrice: 1001 });
   });
 
   it('tên/mô tả được cắt khoảng trắng hai đầu', async () => {
