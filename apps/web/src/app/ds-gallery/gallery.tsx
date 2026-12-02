@@ -32,7 +32,7 @@ import { GardenHero } from '@/components/game/garden-hero';
 import { SoundToggle } from '@/components/game/sound-toggle';
 import { TierMedallion } from '@/components/loyalty/tier-medallion';
 import { WasteRulesSheet, WasteStepStrip } from '@/components/recycle/waste-steps';
-import { BannerCarousel, CartVoucherHintStrip, ComboCard, Countdown, FlashSoldBar, Heading, FreeShippingProgressBar, FreeshipAddonRail, FrequentlyBoughtTogether, ProductStoryShowcase, ProductTrustStrip, QuickReorderStrip, Section, SectionHeader, SortBar, StoryReelStrip, Text, VoucherPicker, VoucherTicket } from '@/components/mini';
+import { BannerCarousel, CartVoucherHintStrip, ComboCard, Countdown, FlashSoldBar, Heading, FreeShippingProgressBar, FreeshipAddonRail, FrequentlyBoughtTogether, ProductStoryShowcase, ProductTrustStrip, QuantityTierStrip, QuickReorderStrip, Section, SectionHeader, SortBar, StoryReelStrip, Text, VoucherPicker, VoucherTicket } from '@/components/mini';
 
 const GALLERY_REEL_ITEMS = [
   { slug: 'rau-muong', name: 'Rau muống', thumbnail: null, seen: false },
@@ -588,6 +588,21 @@ export function DsGallery() {
           </Variant>
           <Variant label="đổi trả tắt: hai trụ cột + xem chính sách vận chuyển">
             <ProductTrustStrip view={productTrustStrip({ fulfillerKind: 'TUBU', returnWindowDays: 0 })} />
+          </Variant>
+        </Group>
+
+        <Group name="quantity-tier-strip">
+          <Variant label="PDP: chưa đạt bậc nào (SL 1)">
+            <QuantityTierStrip tiers={[{ minQty: 2, discountPct: 5 }, { minQty: 3, discountPct: 10 }]} currentQty={1} unitPrice={100_000} onSelectQty={noop} />
+          </Variant>
+          <Variant label="PDP: đang đạt bậc 2 (SL 2)">
+            <QuantityTierStrip tiers={[{ minQty: 2, discountPct: 5 }, { minQty: 3, discountPct: 10 }]} currentQty={2} unitPrice={100_000} onSelectQty={noop} />
+          </Variant>
+          <Variant label="Giỏ hàng gọn (compact): nhắc thêm 1 để giảm 5%">
+            <QuantityTierStrip tiers={[{ minQty: 2, discountPct: 5 }, { minQty: 3, discountPct: 10 }]} currentQty={1} unitPrice={100_000} compact onSelectQty={noop} />
+          </Variant>
+          <Variant label="Giỏ hàng gọn (compact): đã đạt bậc cao nhất">
+            <QuantityTierStrip tiers={[{ minQty: 2, discountPct: 5 }, { minQty: 3, discountPct: 10 }]} currentQty={3} unitPrice={100_000} compact />
           </Variant>
         </Group>
 

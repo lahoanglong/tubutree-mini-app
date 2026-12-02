@@ -7,7 +7,7 @@ import { PublicCache } from '../../common/decorators/public-cache.decorator';
 import { Roles } from '../../common/decorators/roles.decorator';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { ReviewsService } from './reviews.service';
-import { CreateReviewDto, PublicReviewsQuery } from './dto/review.dto';
+import { CreateReviewDto, ImportExternalReviewsDto, PublicReviewsQuery } from './dto/review.dto';
 
 class VisibilityDto {
   @IsBoolean() isVisible!: boolean;
@@ -90,6 +90,16 @@ export class ReviewsController {
   @Post('reviews/:id/approve')
   approve(@Param('id') id: string, @Body() dto: ApproveDto) {
     return this.reviews.approve(id, dto.mediaKey);
+  }
+
+  /**
+   * Admin nhập đánh giá từ gian hàng chính hãng trên Shopee/Lazada/TikTok Shop/Tiki: nhập lại cùng mã là cập nhật, không tạo trùng.
+   * Trả số tạo mới, số cập nhật và các dòng bỏ qua kèm lý do.
+   */
+  @Roles('ADMIN')
+  @Post('admin/reviews/import-external')
+  importExternal(@Body() dto: ImportExternalReviewsDto) {
+    return this.reviews.importExternal(dto.items);
   }
 
   /** Dải "Khách hàng sống xanh cùng TubuTree" ở Trang chủ: đánh giá ảnh đã duyệt. Cờ tắt thì `enabled: false`. */

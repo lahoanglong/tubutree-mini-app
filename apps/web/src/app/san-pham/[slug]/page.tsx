@@ -40,7 +40,7 @@ import { SITE_URL } from '@/lib/site';
 import { ProductReviews, ProductReviewsFallback } from './product-reviews';
 import { RecordRecentlyViewed } from './record-recently-viewed';
 import { ProductViewTracker } from './product-view-tracker';
-import { PdpChatButton, PdpContentKitRow, PdpCoupons, PdpFlashBar, PdpFreeship, PdpGroupBuyRow, PdpLowStock, PdpPointsEarn, PdpShippingRow, PdpSold } from './pdp-extras';
+import { PdpChatButton, PdpContentKitRow, PdpCoupons, PdpFlashBar, PdpFreeship, PdpGroupBuyRow, PdpLowStock, PdpPointsEarn, PdpQuantityTiers, PdpShippingRow, PdpSold } from './pdp-extras';
 import { PdpBuyModeStrip } from './pdp-buy-mode-strip';
 import { PdpHighlightsBlock } from './pdp-highlights-block';
 import { PdpAddOns, PdpAddOnScope } from './pdp-addons';
@@ -292,6 +292,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
                 {soldText && <PdpSold text={soldText} product={product} slot="price" />}
                 <PdpUnitPrice product={product} initialConfig={publicConfig} />
               </div>
+              <PdpQuantityTiers product={product} />
               <PdpPointsEarn product={product} initialConfig={publicConfig} />
               {/* Gian hàng tạm nghỉ thì khối mua không dựng ("Tạm thời chưa mua được"), nên không nhắc chốt sớm. */}
               {!unavailableText && <PdpLowStock slug={product.slug} variations={product.variations} />}

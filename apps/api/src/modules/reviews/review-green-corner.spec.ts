@@ -25,6 +25,7 @@ function makePrisma(over: Record<string, unknown> = {}) {
     order: { findMany: jest.fn().mockResolvedValue([{ id: 'o1', code: 'TB-1', deliveredAt: new Date('2026-11-10T03:00:00Z') }]) },
     orderItem: { findFirst: jest.fn().mockResolvedValue({ id: 'li1' }), findMany: jest.fn().mockResolvedValue([]) },
     review: {
+      findFirst: jest.fn().mockResolvedValue(null),
       findUnique: jest.fn().mockResolvedValue(null),
       findMany: jest.fn().mockResolvedValue([]),
       create: jest.fn(async ({ data }: { data: Record<string, unknown> }) => ({ id: 'r1', images: [], imageVersions: [], ...data })),
@@ -162,7 +163,7 @@ describe('ReviewsService.create khi Góc Sống Xanh bật', () => {
 
   it('sửa đánh giá đã hiện và đổi ảnh → về hàng chờ; không gửi ecoTags thì giữ thẻ cũ; không cộng điểm', async () => {
     const prisma = makePrisma();
-    prisma.review.findUnique.mockResolvedValue({ id: 'r1', images: [IMG], videoUrl: null, isVisible: true, awaitingApproval: false, pointsEarned: 100 });
+    prisma.review.findFirst.mockResolvedValue({ id: 'r1', images: [IMG], videoUrl: null, isVisible: true, awaitingApproval: false, pointsEarned: 100 });
     prisma.$queryRaw.mockResolvedValue([
       { imageVersions: reviewImageVersions([IMG]), videoUrl: null, isVisible: true, awaitingApproval: false, approvedAt: new Date() },
     ]);
@@ -175,7 +176,7 @@ describe('ReviewsService.create khi Góc Sống Xanh bật', () => {
 
   it('sửa đọc trạng thái duyệt dưới khoá dòng: admin vừa ẩn (dù lúc mở form còn chờ) thì bỏ hết ảnh cũng không hiện lại', async () => {
     const prisma = makePrisma();
-    prisma.review.findUnique.mockResolvedValue({ id: 'r1', images: [IMG], videoUrl: null, isVisible: false, awaitingApproval: true, pointsEarned: 0 });
+    prisma.review.findFirst.mockResolvedValue({ id: 'r1', images: [IMG], videoUrl: null, isVisible: false, awaitingApproval: true, pointsEarned: 0 });
     prisma.$queryRaw.mockResolvedValue([
       { imageVersions: reviewImageVersions([IMG]), videoUrl: null, isVisible: false, awaitingApproval: false, approvedAt: null },
     ]);

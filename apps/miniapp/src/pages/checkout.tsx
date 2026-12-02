@@ -22,6 +22,7 @@ import { GiftRows, GiftTrialRow } from '../components/checkout/gift-rows';
 import { useShippingEstimate } from '../components/checkout/use-shipping-estimate';
 import { cartShippingView } from '@tubutree/app-core/api/shipping-estimate';
 import { comboOnlyDiscount, greenBoxDiscountOf } from '@tubutree/app-core/commerce/green-box';
+import { quantityTierDiscountOf } from '@tubutree/app-core/commerce/quantity-tier';
 import { PickupSection, WaivedShippingValue } from '../components/checkout/pickup-section';
 import { PICKUP_OPTIONS_KEY, useCheckoutPickup } from '../components/checkout/use-checkout-pickup';
 import { OrderSuccess } from '../components/checkout/order-success';
@@ -818,6 +819,7 @@ export default function CheckoutPage() {
   // Hộp Xanh nằm trong `comboDiscount` (giỏ và báo giá): hiện thành dòng riêng, tổng không đổi.
   const comboSrc = quote.data ?? (wholeCart ? cart.data : null);
   const shownGreenBox = greenBoxDiscountOf(comboSrc);
+  const shownQtyTier = quantityTierDiscountOf(comboSrc);
   const shownComboOnly = comboOnlyDiscount(comboSrc);
   // Lý do nút Đặt hàng đang khoá do thiếu địa chỉ hoặc báo giá lỗi: nói ngay trên nút (cùng câu với web).
   const addressOutdated = getErrorCode(quote.error) === 'ADDRESS_OUTDATED';
@@ -1382,6 +1384,7 @@ export default function CheckoutPage() {
             )}
             {shownComboOnly > 0 && <KeyValueRow label="Ưu đãi combo" value={`-${formatVnd(shownComboOnly)}`} tone="success" />}
             <GreenBoxRow amount={shownGreenBox} />
+            {shownQtyTier > 0 && <KeyValueRow label={fillCopy('qtyTier.rowLabel')} value={`-${formatVnd(shownQtyTier)}`} tone="success" />}
             {(quote.data.tierDiscount ?? 0) > 0 && (
               <KeyValueRow label="Ưu đãi hạng thành viên" value={`-${formatVnd(quote.data.tierDiscount ?? 0)}`} tone="success" />
             )}
@@ -1419,6 +1422,7 @@ export default function CheckoutPage() {
             <KeyValueRow dataDs="checkout-summary-row" label={vi.cart.subtotal} value={formatVnd(previewSubtotal)} />
             {shownComboOnly > 0 && <KeyValueRow label="Giảm giá combo" value={`-${formatVnd(shownComboOnly)}`} tone="success" />}
             <GreenBoxRow amount={shownGreenBox} />
+            {shownQtyTier > 0 && <KeyValueRow label={fillCopy('qtyTier.rowLabel')} value={`-${formatVnd(shownQtyTier)}`} tone="success" />}
             {previewDiscount > 0 && (
               <KeyValueRow label={vi.cart.discount} value={`-${formatVnd(previewDiscount)}`} tone="success" />
             )}

@@ -660,6 +660,11 @@ export class AdminService {
           awaitingApproval: true,
           approvedAt: true,
           photoRewardPoints: true,
+          source: true,
+          sourceShopName: true,
+          externalAuthorName: true,
+          variantLabel: true,
+          externalReviewedAt: true,
           user: { select: { id: true, fullName: true, phone: true } },
           product: { select: { id: true, name: true, slug: true } },
         },
@@ -667,8 +672,10 @@ export class AdminService {
       this.prisma.review.count({ where }),
     ]);
     // Ảnh base64 nặng tới ~700 nghìn ký tự/ảnh nên không nhúng trong JSON: trả đường dẫn để trình duyệt tải từng ảnh.
-    const data = items.map(({ imageVersions, ...r }) => ({
+    const data = items.map(({ imageVersions, user, ...r }) => ({
       ...r,
+      // Đánh giá nhập từ sàn không có khách: màn duyệt đọc `user.fullName`/`user.phone` nên trả người viết phía sàn ở cùng chỗ (id rỗng).
+      user: user ?? { id: '', fullName: `${r.externalAuthorName?.trim() || 'Khách hàng'} (${r.sourceShopName ?? r.source})`, phone: null },
       mediaKey: reviewMediaKey(imageVersions, r.videoUrl),
       images: imageVersions.map((entry, i) => (r.isVisible ? reviewImageRefFromVersion(r.id, i, entry) : reviewAdminImageRefFromVersion(r.id, i, entry))),
     }));

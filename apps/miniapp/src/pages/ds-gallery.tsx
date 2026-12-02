@@ -24,6 +24,7 @@ import { pdpRefillOffer } from '@tubutree/app-core/refill/refill-saving';
 import { FrequentlyBoughtTogether } from '../components/ui/frequently-bought-together';
 import { QuickReorderStrip } from '../components/ui/quick-reorder-strip';
 import { ProductTrustStrip } from '../components/ui/product-trust-strip';
+import { QuantityTierStrip } from '../components/ui/quantity-tier-strip';
 import { productTrustStrip } from '@tubutree/app-core/commerce/product-trust-strip';
 import { frequentlyBoughtSummary, type FbtLine } from '@tubutree/app-core/commerce/frequently-bought';
 import type { QuickReorderItem } from '@tubutree/app-core/commerce/quick-reorder';
@@ -576,6 +577,21 @@ export default function DsGalleryPage() {
           </Variant>
           <Variant label="đổi trả tắt: hai trụ cột + xem chính sách vận chuyển">
             <ProductTrustStrip view={productTrustStrip({ fulfillerKind: 'TUBU', returnWindowDays: 0 })} onOpenPolicy={() => undefined} />
+          </Variant>
+        </Group>
+
+        <Group name="quantity-tier-strip">
+          <Variant label="PDP: chưa đạt bậc nào (SL 1)">
+            <QuantityTierStrip tiers={[{ minQty: 2, discountPct: 5 }, { minQty: 3, discountPct: 10 }]} currentQty={1} unitPrice={100_000} onSelectQty={noop} />
+          </Variant>
+          <Variant label="PDP: đang đạt bậc 2 (SL 2)">
+            <QuantityTierStrip tiers={[{ minQty: 2, discountPct: 5 }, { minQty: 3, discountPct: 10 }]} currentQty={2} unitPrice={100_000} onSelectQty={noop} />
+          </Variant>
+          <Variant label="Giỏ hàng gọn (compact): nhắc thêm 1 để giảm 5%">
+            <QuantityTierStrip tiers={[{ minQty: 2, discountPct: 5 }, { minQty: 3, discountPct: 10 }]} currentQty={1} unitPrice={100_000} compact onSelectQty={noop} />
+          </Variant>
+          <Variant label="Giỏ hàng gọn (compact): đã đạt bậc cao nhất">
+            <QuantityTierStrip tiers={[{ minQty: 2, discountPct: 5 }, { minQty: 3, discountPct: 10 }]} currentQty={3} unitPrice={100_000} compact />
           </Variant>
         </Group>
 

@@ -2,6 +2,23 @@ import type { GreenCornerResponse } from '@tubutree/shared-types';
 import type { HttpClient } from '../http';
 import { reviewFilterQuery, type ReviewFilterKey } from '../commerce/review-filter';
 
+export type ReviewSource = 'APP' | 'SHOPEE' | 'LAZADA' | 'TIKTOK' | 'TIKI';
+
+export interface ReviewMediaGalleryItem {
+  reviewId: string;
+  url: string;
+  rating: number;
+  authorName: string;
+  source: ReviewSource;
+}
+
+export interface ReviewSourceCounts {
+  all: number;
+  withPhoto: number;
+  marketplace: number;
+  app: number;
+}
+
 export interface ReviewItem {
   id: string;
   rating: number;
@@ -13,6 +30,16 @@ export interface ReviewItem {
   verifiedPurchase?: boolean;
   /** Khoá thẻ cảm nhận Góc Sống Xanh (`review.eco.<khoá>`); thiếu khi API cũ. */
   ecoTags?: string[];
+  /** Nguồn đánh giá (APP hoặc sàn TMĐT); thiếu khi API cũ → coi như APP. */
+  source?: ReviewSource;
+  /** Tên gian hàng chính hãng trên sàn (khi nhập từ sàn). */
+  sourceShopName?: string | null;
+  /** Tên người mua hiển thị phía sàn. */
+  externalAuthorName?: string | null;
+  /** Phân loại khách đã mua trên sàn (vd "Hương sả chanh, 500ml"). */
+  variantLabel?: string | null;
+  /** Thời điểm khách viết trên sàn (ISO). */
+  externalReviewedAt?: string | null;
 }
 export interface ReviewSummary {
   average: number;
@@ -21,6 +48,10 @@ export interface ReviewSummary {
   /** Số đánh giá có ảnh đang hiện (số trên chip "Có ảnh"); thiếu khi API cũ. */
   photoCount?: number;
   distribution?: Record<string, number>;
+  /** Số lượng theo nguồn (all, withPhoto, marketplace, app); thiếu khi API cũ. */
+  sourceCounts?: ReviewSourceCounts;
+  /** Dải ảnh khách đã mua (tối đa 12 ảnh gần nhất); thiếu khi API cũ. */
+  mediaGallery?: ReviewMediaGalleryItem[];
   items: ReviewItem[];
   /** Còn trang sau thì gửi lại kèm cùng chip để lấy tiếp; null là hết. Thiếu khi API cũ (chưa phân trang). */
   nextCursor?: string | null;

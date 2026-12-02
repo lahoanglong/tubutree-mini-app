@@ -1,4 +1,4 @@
-import type { ProductStoryConfig } from '@tubutree/shared-types';
+import type { ProductStoryConfig, QuantityTier } from '@tubutree/shared-types';
 import type { HttpClient } from '../http';
 import { errorStatus } from './error-status';
 
@@ -72,6 +72,8 @@ export interface ProductDetail {
   ingredients?: { name: string; percentage?: string; benefit?: string }[] | null;
   /** Cấu hình dải câu chuyện sản phẩm (admin đặt); thiếu hoặc API cũ → dùng preset hoặc tự sinh từ thành phần. */
   storyConfig?: ProductStoryConfig | null;
+  /** Bậc "Mua nhiều giảm sâu" hiệu lực của sản phẩm (rỗng = không áp); thiếu khi API cũ. */
+  quantityTiers?: QuantityTier[];
   sold?: number;
   variations: VariationDetail[];
   /** Ai giao (D4): gian hàng tự giao có phí giao/ngưỡng miễn phí riêng. API cũ chưa trả → coi như Tubu giao. */

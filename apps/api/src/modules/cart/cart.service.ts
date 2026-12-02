@@ -1,6 +1,7 @@
 import { BadRequestException, Injectable, NotFoundException, Optional } from '@nestjs/common';
 import type { Prisma } from '@prisma/client';
-import { cartLineStock, strikePrice } from '@tubutree/shared-types';
+import { cartLineStock, strikePrice, type QuantityTier } from '@tubutree/shared-types';
+import { applyQuantityTiers, effectiveQuantityTiers, loadDefaultQuantityTiers } from '../pricing/quantity-tiers';
 import { PrismaService } from '../../prisma/prisma.service';
 import { CouponMinOrderError, CouponsService, normalizeCouponCode, type CouponUserFacts } from '../coupons/coupons.service';
 import { CouponClaimService } from '../coupons/coupon-claim.service';
@@ -76,6 +77,7 @@ const CART_ITEM_SELECT = {
           thumbnail: true,
           fulfilment: true,
           storefrontId: true,
+          quantityTiers: true,
           storefront: {
             select: {
               title: true,
@@ -245,12 +247,17 @@ export class CartService {
       userId,
       flashLimitKeys,
     );
-    const lines = (selection ? sellable.filter((it) => selection.has(it.id)) : sellable).map((it) => {
+    const selectedSellable = selection ? sellable.filter((it) => selection.has(it.id)) : sellable;
+    const defaultQuantityTiers = selectedSellable.some((it) => it.variation.product.quantityTiers == null)
+      ? await loadDefaultQuantityTiers(this.config)
+      : [];
+    const rawLines = selectedSellable.map((it) => {
       const { unitPrice, flash, flashLimitNotice } = priceFlashLine(
         it.variation.salePrice ?? it.variation.retailPrice,
         it.quantity,
         flashMap.get(it.variationId),
       );
+      const quantityTiers = effectiveQuantityTiers(it.variation.product, defaultQuantityTiers);
       return {
         id: it.id,
         variationId: it.variationId,
@@ -277,16 +284,23 @@ export class CartService {
         fulfiller: fulfillerOf(it.variation),
         // Hàng của gian hàng đối tác: checkout không cho trả bằng Điểm Xanh (partner-goods.ts).
         partnerOwned: isPartnerOwnedVariation(it.variation),
+        ...(quantityTiers.length > 0 ? { quantityTiers } : {}),
       };
     });
-    const subtotal = lines.reduce((s, l) => s + l.total, 0);
-    // Coupon base LOẠI flash item (giá flash là giá cuối, không stack coupon) và TRỪ combo → giảm hiển thị khớp checkout.
-    const { combo, greenBox, goodsAfterCombo: couponBase, couponLines } = await this.couponBaseAfterCombo(lines, userId, await storefrontSlug, {
+    const subtotal = rawLines.reduce((s, l) => s + l.total, 0);
+    // Coupon base LOẠI flash item (giá flash là giá cuối, không stack coupon) và TRỪ combo (+ mua nhiều giảm sâu + Hộp Xanh) → giảm hiển thị khớp checkout.
+    const { combo, greenBox, quantityTier, goodsAfterCombo: couponBase, couponLines } = await this.couponBaseAfterCombo(rawLines, userId, await storefrontSlug, {
       code: cart.couponCode,
       userFacts,
     });
-    // Lời báo mã chỉ nhắc combo khi có combo thật: `combo.total` gồm cả Hộp Xanh.
-    const hasCombo = combo.total - (greenBox?.total ?? 0) > 0;
+    const lines = rawLines.map((l) =>
+      l.quantityTiers && l.quantityTiers.length > 0
+        ? { ...l, quantityTierLineDiscount: quantityTier.perLine[l.variationId] ?? 0 }
+        : l,
+    );
+    const hasQuantityTiers = lines.some((l) => (l.quantityTiers?.length ?? 0) > 0);
+    // Lời báo mã chỉ nhắc combo khi có combo thật: `combo.total` gồm cả Hộp Xanh và Mua nhiều giảm sâu.
+    const hasCombo = combo.total - (greenBox?.total ?? 0) - quantityTier.total > 0;
 
     let discount = 0;
     let freeship = false;
@@ -398,6 +412,8 @@ export class CartService {
       comboGroups: comboGroupsOf(combo.groups, lines),
       // Cờ commerce.green_box_enabled tắt thì không có hai trường này (giỏ giống hệt trước). Bật: `comboDiscount` đã gồm `greenBoxDiscount`.
       ...(greenBox ? { greenBoxDiscount: greenBox.total, greenBox: greenBoxSummary(greenBox) } : {}),
+      // Mua nhiều giảm sâu (W85): nằm TRONG `comboDiscount` (cùng đường tiền với combo/Hộp Xanh). Không dòng nào có bậc: bỏ khoá.
+      ...(hasQuantityTiers ? { quantityTierDiscount: quantityTier.total } : {}),
       discount,
       // Mã bị kẹp ở trần gộp voucher + Điểm Xanh: câu nói vì sao mã giảm ít hơn mệnh giá; không kẹp thì không có trường này.
       ...(couponCapNoteText ? { couponCapNote: couponCapNoteText as string } : {}),
@@ -417,12 +433,14 @@ export class CartService {
     lines: {
       variationId: string;
       productId: string;
+      unitPrice: number;
       total: number;
       quantity: number;
       isFlash: boolean;
       stock: number;
       fulfiller: { kind: string };
       partnerOwned: boolean;
+      quantityTiers?: readonly QuantityTier[];
     }[],
     userId: string,
     storefrontSlug: string | undefined,
@@ -435,12 +453,13 @@ export class CartService {
       nonFlash.map((l) => ({ variationId: l.variationId, productId: l.productId, total: l.total, quantity: l.quantity })),
       userId,
     );
-    // Hộp Xanh đi sau combo trên chính các dòng không flash, cùng hàm với báo giá/đặt đơn (checkout.service `couponBase`).
-    const { combo, greenBox } = applyGreenBox(match, nonFlash.map(greenBoxLineOf), await loadGreenBoxSettings(this.config), comboKeyIds(match.groups));
-    const withBox = { combo, greenBox, ...goodsAfterComboOf(nonFlash, combo) };
+    const { combo: withQtyTier, quantityTier } = applyQuantityTiers(match, nonFlash);
+    // Hộp Xanh đi sau combo và Mua nhiều giảm sâu trên chính các dòng không flash, cùng hàm với báo giá/đặt đơn (checkout.service `couponBase`).
+    const { combo, greenBox } = applyGreenBox(withQtyTier, nonFlash.map(greenBoxLineOf), await loadGreenBoxSettings(this.config), comboKeyIds(match.groups));
+    const withBox = { combo, greenBox, quantityTier, ...goodsAfterComboOf(nonFlash, combo) };
     const code = coupon?.code;
     if (!greenBox?.total || !code) return withBox;
-    return yieldGreenBoxToCoupon(withBox, { combo: match, greenBox: null, ...goodsAfterComboOf(nonFlash, match) }, (b) =>
+    return yieldGreenBoxToCoupon(withBox, { combo: withQtyTier, greenBox: null, quantityTier, ...goodsAfterComboOf(nonFlash, withQtyTier) }, (b) =>
       this.coupons.validateAndCompute(code, userId, b.goodsAfterCombo, b.couponLines, coupon.userFacts),
     );
   }

@@ -124,6 +124,7 @@ import { FlashPriceBar } from '../components/product/flash-price-bar';
 import { hasLiveBundles, PdpBundles } from '../components/product/pdp-bundles';
 import { PdpFbt, useFbtCartProductIds } from '../components/product/pdp-fbt';
 import { ProductTrustStrip } from '../components/ui/product-trust-strip';
+import { QuantityTierStrip } from '../components/ui/quantity-tier-strip';
 import { VariationChip } from '../components/product/variation-chip';
 import { useBundlesWait, useProductBundles } from '../components/product/use-product-bundles';
 import { PdpOffersSheet } from '../components/product/pdp-offers-sheet';
@@ -1006,6 +1007,20 @@ export default function ProductDetailPage() {
               </Text>
             )}
           </Box>
+        )}
+
+        {p.quantityTiers && p.quantityTiers.length > 0 && (
+          <QuantityTierStrip
+            tiers={p.quantityTiers}
+            currentQty={quantity}
+            unitPrice={price}
+            maxQty={selected?.stock}
+            isFlash={priceView.isFlash}
+            onSelectQty={(n) => {
+              haptic('light');
+              setQuantity(selected?.stock ? Math.min(n, selected.stock) : n);
+            }}
+          />
         )}
 
         {units && <UnitPriceLine text={units.line} />}

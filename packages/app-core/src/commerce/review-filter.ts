@@ -4,6 +4,7 @@
  * từng báo "không có đánh giá khớp" dù có. Hai app chỉ vẽ.
  */
 import type { ReviewFilterKey } from './review-query';
+import { fillCopy } from '../shop-copy';
 
 // Loại chip và chuỗi query ở review-query.ts: services/shop-api.ts của Mini (gói đầu) chỉ cần hai thứ đó để gọi API đánh giá.
 export { reviewFilterQuery, type ReviewFilterKey } from './review-query';
@@ -38,10 +39,14 @@ export function reviewFilterChips(summary: ReviewCountSource | undefined, select
   ];
   const videos = tally(summary?.videoCount, (r) => Boolean(r.videoUrl)) ?? 0;
   if (videos > 0 || selected === 'video') chips.push({ key: 'video', label: 'Có video', count: videos });
+  const marketplace = tally(summary?.sourceCounts?.marketplace, (r) => Boolean(r.source && r.source !== 'APP')) ?? 0;
+  if (marketplace > 0 || selected === 'marketplace') {
+    chips.push({ key: 'marketplace', label: fillCopy('review.filterMarketplace'), count: marketplace });
+  }
   return chips;
 }
 
-type ReviewCountItem = { rating: number; videoUrl: string | null };
+type ReviewCountItem = { rating: number; videoUrl: string | null; source?: string };
 
 /** Phần của `GET /products/:slug/reviews` dùng để ghi số trên chip; API cũ có thể thiếu bất kỳ trường nào. */
 export interface ReviewCountSource {
@@ -49,10 +54,11 @@ export interface ReviewCountSource {
   distribution?: Record<string, number>;
   videoCount?: number;
   photoCount?: number;
+  sourceCounts?: { all: number; withPhoto: number; marketplace: number; app: number };
   items?: readonly ReviewCountItem[];
 }
 
-type ReviewLike = { id: string; rating: number; images: readonly string[]; videoUrl: string | null };
+type ReviewLike = { id: string; rating: number; images: readonly string[]; videoUrl: string | null; source?: string };
 
 /** Chạy lại trên kết quả máy chủ đã lọc (không đổi gì); giữ đúng chip khi API cũ bỏ qua tham số lọc và trả cả danh sách. */
 export function filterReviews<T extends ReviewLike>(items: readonly T[], key: ReviewFilterKey): T[] {
@@ -60,8 +66,19 @@ export function filterReviews<T extends ReviewLike>(items: readonly T[], key: Re
     if (key === 'all') return true;
     if (key === 'photo') return r.images.length > 0;
     if (key === 'video') return Boolean(r.videoUrl);
+    if (key === 'marketplace') return Boolean(r.source && r.source !== 'APP');
     return r.rating === key;
   });
+}
+
+/**
+ * Huy hiệu nguồn sàn TMĐT cho đánh giá nhập từ sàn (null với đánh giá viết trong app).
+ * Hiển thị tên gian hàng chính hãng nếu có ("Đã mua trên sàn · Tubu Tree Official"), ngược lại "Đã mua trên sàn TMĐT".
+ */
+export function reviewSourceBadge(r: { source?: string; sourceShopName?: string | null }): string | null {
+  if (!r.source || r.source === 'APP') return null;
+  const shop = r.sourceShopName?.trim();
+  return shop ? fillCopy('review.sourceShop', { shop }) : fillCopy('review.sourceGeneric');
 }
 
 /**

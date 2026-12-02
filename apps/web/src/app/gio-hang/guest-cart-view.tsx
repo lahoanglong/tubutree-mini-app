@@ -10,6 +10,7 @@ import { cartStockNote } from '@tubutree/app-core/commerce/stock-text';
 import { cartUnlockLevel, freeshipProgress } from '@tubutree/app-core/commerce/freeship-progress';
 import { cartTotalLabel } from '@tubutree/app-core/commerce/cart-total';
 import { comboOnlyDiscount, greenBoxDiscountOf } from '@tubutree/app-core/commerce/green-box';
+import { quantityTierDiscountOf } from '@tubutree/app-core/commerce/quantity-tier';
 import { aovUpsellGoal } from '@tubutree/app-core/cart/aov-upsell';
 import { CartUnlockSlot } from '@/components/cart/freeship-booster/cart-unlock-slot';
 import { CartShipTo } from '@/components/cart/cart-ship-to';
@@ -92,10 +93,11 @@ export function GuestCartView({ empty, gridClassName }: { empty: ReactNode; grid
   // Dải 2 món mua thêm như giỏ tài khoản, chỉ mốc Miễn phí giao hàng: giỏ khách chưa có khối quà dùng thử nên đạt mốc là hết dải.
   const aovGoal = showFreeship && freeship && threshold !== null ? aovUpsellGoal({ base: freeshipBase, freeship: { ...freeship, threshold }, giftTrial: null, tubuOnly: view.hasMerchant }) : null;
   const goods = sq?.subtotal ?? view.subtotal;
-  // `comboDiscount` của máy chủ đã gồm Hộp Xanh: tách dòng để hiện, cộng lại để tính.
+  // `comboDiscount` của máy chủ đã gồm Hộp Xanh và Mua nhiều giảm sâu: tách dòng để hiện, cộng lại để tính.
   const comboOnly = comboOnlyDiscount(sq);
   const greenBoxOff = greenBoxDiscountOf(sq);
-  const off = comboOnly + greenBoxOff + Math.max(0, sq?.discount ?? 0);
+  const qtyTierOff = quantityTierDiscountOf(sq);
+  const off = comboOnly + greenBoxOff + qtyTierOff + Math.max(0, sq?.discount ?? 0);
   const goodsNet = Math.max(0, goods - off);
   // Thiết bị đã có địa chỉ: phí và tổng đúng như trang thanh toán (cùng nhãn). Chưa có: ước tính phí theo mức chung như trước.
   const ship =
@@ -143,6 +145,7 @@ export function GuestCartView({ empty, gridClassName }: { empty: ReactNode; grid
               </div>
               {comboOnly > 0 && <SummaryOff testId="cart-combo-discount" label="Giảm giá combo" amount={comboOnly} />}
               {greenBoxOff > 0 && <SummaryOff testId="cart-green-box-discount" label={fillCopy('greenBox.name')} amount={greenBoxOff} />}
+              {qtyTierOff > 0 && <SummaryOff testId="cart-qty-tier-discount" label={fillCopy('qtyTier.rowLabel')} amount={qtyTierOff} />}
               {ship && (
                 <div data-testid="cart-ship-estimate" className="mt-1 flex justify-between text-sm">
                   <span className="text-[var(--color-text-secondary)]">{ship.feeLabel}</span>

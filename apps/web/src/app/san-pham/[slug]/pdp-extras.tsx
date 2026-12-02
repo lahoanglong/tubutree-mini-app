@@ -23,6 +23,8 @@ import { GameNoticeBar, useGameNotice } from '@/components/game/game-notice';
 import { useLockedMutation } from '@/components/game/use-locked-mutation';
 import { Icon } from '@/components/mini/icon';
 import { ProductTrustStrip } from '@/components/mini/product-trust-strip';
+import { QuantityTierStrip } from '@/components/mini/quantity-tier-strip';
+import type { QuantityTier } from '@tubutree/app-core/commerce/quantity-tier';
 import { ListRow } from '@/components/mini/list-row';
 import { VoucherTicket } from '@/components/mini/voucher-ticket';
 import { usePdpSelection } from '@/components/pdp-selection';
@@ -178,6 +180,36 @@ export function useTrustView(fulfillerKind: string | undefined, initialConfig?: 
 
 export function PdpTrustStrip({ fulfillerKind, initialConfig }: { fulfillerKind: string | undefined; initialConfig?: PublicConfig }) {
   return <ProductTrustStrip view={useTrustView(fulfillerKind, initialConfig)} />;
+}
+
+/** Dải bậc "Mua nhiều giảm sâu" ngay dưới giá sản phẩm (W85); bấm bậc đặt số lượng dùng chung với khối mua. */
+export function PdpQuantityTiers({
+  product,
+}: {
+  product: {
+    slug: string;
+    basePrice: number;
+    salePrice?: number | null;
+    quantityTiers?: readonly QuantityTier[];
+    variations: { id: string; retailPrice: number; salePrice?: number | null; stock: number }[];
+  };
+}) {
+  const tiers = product.quantityTiers;
+  const sel = usePdpSelection();
+  const { flash, now } = useRunningFlash();
+  if (!tiers || tiers.length === 0) return null;
+  const selected = product.variations.find((v) => v.id === sel?.selectedId) ?? product.variations[0];
+  const pricing = selected ? variationPricing(selected, flash) : cardPricing(product, flash, now);
+  return (
+    <QuantityTierStrip
+      tiers={tiers}
+      currentQty={sel?.quantity ?? 1}
+      unitPrice={pricing.price}
+      maxQty={selected ? qtyPickMax(selected.stock) : undefined}
+      isFlash={pricing.isFlash}
+      onSelectQty={sel ? (n) => sel.setQuantity(selected ? Math.min(n, qtyPickMax(selected.stock)) : n) : undefined}
+    />
+  );
 }
 
 /**

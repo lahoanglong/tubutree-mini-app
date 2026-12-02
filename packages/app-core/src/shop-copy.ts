@@ -1022,6 +1022,23 @@ export const SHOP_COPY: Record<string, string> = {
   'loyalty.expiringRedeemable': 'Điểm sắp hết hạn là điểm thường: đổi quà dùng được ngay {n} điểm',
   // Thẻ thành viên số (sheet mã QR): mã thành viên không đổi theo thời gian nên ảnh chụp màn hình quét được khi máy mất mạng ở quầy.
   'loyalty.cardOfflineHint': 'Mất mạng ở quầy? Chụp sẵn thẻ này, mã không đổi nên vẫn quét được.',
+  // Đánh giá có nguồn sàn TMĐT & dải ảnh từ khách đã mua (W85).
+  'review.galleryTitle': 'Ảnh từ khách đã mua',
+  'review.galleryOpenAria': 'Xem ảnh đánh giá của {author}',
+  'review.filterMarketplace': 'Từ sàn TMĐT',
+  'review.sourceShop': 'Đã mua trên sàn · {shop}',
+  'review.sourceGeneric': 'Đã mua trên sàn TMĐT',
+  'review.variantLabel': 'Phân loại: {variant}',
+  // Mua nhiều giảm sâu: bậc giảm theo số lượng ở PDP, giỏ và thanh toán (W85).
+  'qtyTier.title': 'Mua nhiều giảm sâu',
+  'qtyTier.pill': 'Mua từ {n} giảm {pct}%',
+  'qtyTier.pillAria': 'Chọn số lượng {n} để giảm {pct}%',
+  'qtyTier.activeSave': 'Đang giảm {pct}% · Tiết kiệm {save}',
+  'qtyTier.cartNudge': 'Thêm {n} giảm {pct}%',
+  'qtyTier.cartUpgrade': 'Đã giảm {pct}% · Thêm {n} giảm {next}%',
+  'qtyTier.cartApplied': 'Đã giảm {pct}% mua nhiều',
+  'qtyTier.cartNudgeAria': 'Tăng số lượng lên {n} để giảm {pct}%',
+  'qtyTier.rowLabel': 'Mua nhiều giảm sâu',
 };
 
 /** Thuật ngữ không được xuất hiện trong chữ hiển thị cho khách; `use` là chữ thay thế. Bảng gốc: ux-copy mục D2 và thiết kế §4 Q5. */
