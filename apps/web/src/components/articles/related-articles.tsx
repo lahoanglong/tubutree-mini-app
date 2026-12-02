@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { fillCopy } from '@tubutree/app-core/shop-copy';
-import { SectionHeader } from '@/components/mini';
+import { SectionHeader } from '@/components/mini/section-header';
 import { articleCover, articlePath, type ArticleSummary } from '@/lib/articles';
 import { ArticleImage } from './article-image';
 
