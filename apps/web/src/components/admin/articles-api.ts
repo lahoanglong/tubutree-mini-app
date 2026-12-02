@@ -89,6 +89,20 @@ export interface ArticleAiDraftInput {
   productIds: string[];
 }
 
+/** "AI soạn bài SEO": máy chủ lưu luôn một bài nháp (chưa đăng) và trả bài đó, kèm dàn ý (đúng các tiêu đề h2 trong bài) và báo cáo chữ. */
+export interface ArticleSeoDraft {
+  article: AdminArticle;
+  outline: string[];
+  claims: { block: ArticleClaimProblem[]; warn: string[] };
+  legacyOverlap: string[];
+}
+
+/** Chỉ từ khoá và chủ đề (null là để AI tự xếp): máy chủ tự lấy hàng đang bán còn hàng. */
+export interface ArticleSeoDraftInput {
+  focusKeyword: string;
+  topicId: string | null;
+}
+
 /** Một chủ đề ở `GET /admin/article-topics`: kèm chủ đề đang tắt; `articleCount` chỉ đếm bài đã đăng. */
 export interface AdminArticleTopic {
   id: string;
@@ -137,6 +151,7 @@ export const publishArticle = (id: string, warnAck: string[] = [], expectedUpdat
   apiFetch<AdminArticle>(`${BASE}/${encodeURIComponent(id)}/publish`, { method: 'POST', body: { warnAck, ...(expectedUpdatedAt ? { expectedUpdatedAt } : {}) } });
 export const unpublishArticle = (id: string) => apiFetch<AdminArticle>(`${BASE}/${encodeURIComponent(id)}/unpublish`, { method: 'POST' });
 export const aiDraftArticle = (body: ArticleAiDraftInput) => apiFetch<ArticleAiDraft>(`${BASE}/ai-draft`, { method: 'POST', body, timeoutMs: AI_DRAFT_TIMEOUT_MS });
+export const aiSeoDraftArticle = (body: ArticleSeoDraftInput) => apiFetch<ArticleSeoDraft>(`${BASE}/ai-seo-draft`, { method: 'POST', body, timeoutMs: AI_DRAFT_TIMEOUT_MS });
 
 export const listAdminTopics = () => apiFetch<AdminArticleTopic[]>(TOPICS);
 export const createTopic = (body: ArticleTopicSave) => apiFetch<AdminArticleTopic>(TOPICS, { method: 'POST', body });

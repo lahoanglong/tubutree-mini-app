@@ -29,7 +29,7 @@ import {
  * Slug trùng đường dẫn con của API công khai (`GET /articles/public-slugs`, `/topics`, `/for-product`) hoặc thư mục tĩnh của trang web
  * (`/cam-nang/video`, `/cam-nang/chu-de`) thì bài không mở được: route tĩnh thắng route `[slug]`.
  */
-const RESERVED_SLUGS = new Set(['public-slugs', 'topics', 'for-product', 'video', 'chu-de']);
+export const RESERVED_SLUGS: ReadonlySet<string> = new Set(['public-slugs', 'topics', 'for-product', 'video', 'chu-de']);
 /** Sitemap đọc hết slug một lần; trần để một request không quét bảng vô hạn. */
 const SITEMAP_MAX = 5000;
 export const RELATED_ARTICLES = 3;

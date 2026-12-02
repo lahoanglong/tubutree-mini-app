@@ -67,7 +67,7 @@ describe('CopyAiService.draftBatch', () => {
     expect(out[1]).toMatchObject({ id: 'p2', failed: expect.stringContaining(COPY_REASON.notConfigured) });
   });
 
-  it('AI trả bản dùng được: source ai; gọi Haiku mặc định, khoá chỉ trong header, không gửi effort/temperature', async () => {
+  it('AI trả bản dùng được: source ai; gọi Sonnet 5.5 mặc định ở effort low, khoá chỉ trong header, không gửi temperature', async () => {
     fetchMock.mockResolvedValue(reply(GOOD));
     const out = await new CopyAiService(makeConfig()).draftBatch([product(1)]);
     expect(drafts(out)[0]).toMatchObject({ id: 'p1', source: 'ai', shortDesc: 'Son dưỡng bơ tươi dạng thỏi.', ingredients: ['Bơ tươi'], warnings: [] });
@@ -77,13 +77,13 @@ describe('CopyAiService.draftBatch', () => {
     expect((init.headers as Record<string, string>)['x-api-key']).toBe(KEY);
     expect(init.body as string).not.toContain(KEY);
     const body = sentBody();
-    expect(body.model).toBe('claude-haiku-4-5-20251001');
+    expect(body.model).toBe('claude-sonnet-5-5');
     expect(body.max_tokens).toBe(COPY_AI_MAX_TOKENS);
-    expect(body).not.toHaveProperty('output_config');
+    expect(body.output_config).toEqual({ effort: 'low' });
     expect(body).not.toHaveProperty('temperature');
     expect(String(body.system)).toContain('Không bịa thành phần');
     expect(JSON.stringify(body.messages)).toContain('<du_lieu>');
-    expect(post.mock.calls[0]![0].lowEffort).toBeUndefined();
+    expect(post.mock.calls[0]![0].lowEffort).toBe(true);
   });
 
   it('đổi model bằng AI_ADVISOR_CLAUDE_MODEL', async () => {

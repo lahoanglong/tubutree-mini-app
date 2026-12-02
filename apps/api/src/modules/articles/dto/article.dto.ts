@@ -96,6 +96,12 @@ export class ArticleAiDraftDto {
   @IsArray() @ArrayMinSize(1) @ArrayMaxSize(2) @IsString({ each: true }) @IsNotEmpty({ each: true }) @MaxLength(40, { each: true }) productIds!: string[];
 }
 
+/** AI soạn bài SEO: chỉ từ khoá và chủ đề (tuỳ chọn); máy chủ tự lấy hàng đang bán còn hàng, không nhận danh sách sản phẩm từ máy khách. */
+export class ArticleSeoDraftDto {
+  @Trim() @IsString() @IsNotEmpty() @MaxLength(120) focusKeyword!: string;
+  @IsOptional() @IsString() @MaxLength(40) topicId?: string | null;
+}
+
 export class ArticleListQuery extends PaginationQuery {
   @IsOptional() @Trim() @IsString() @MaxLength(80) topic?: string;
 }

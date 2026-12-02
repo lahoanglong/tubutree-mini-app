@@ -39,7 +39,7 @@ export const COPY_DESCRIPTION_MAX = 800;
 /** Đủ một nhãn INCI mỹ phẩm (PƠ LANG, Fuwa3e, Visante thường 12–20 tên); trang sản phẩm chỉ mở sẵn vài dòng đầu nên danh sách dài không làm dày màn. */
 export const COPY_INGREDIENTS_MAX = 20;
 export const COPY_INGREDIENT_NAME_MAX = 80;
-/** Haiku không suy nghĩ thích ứng: mô tả 800 ký tự tiếng Việt cộng tối đa COPY_INGREDIENTS_MAX tên INCI (khoảng 1,1 nghìn token) còn dư; trần cao hơn chỉ kéo dài lúc model lan man. */
+/** Mô tả 800 ký tự tiếng Việt cộng tối đa COPY_INGREDIENTS_MAX tên INCI cộng phần suy nghĩ ở `effort: low` (Sonnet 5.5 đo 02/12/2026: ~720 token, 6 giây) còn dư; trần cao hơn chỉ kéo dài lúc model lan man. */
 export const COPY_AI_MAX_TOKENS = 2000;
 
 /** Lý do chữ dự phòng thay bản AI, ghi vào `warnings` cho admin đọc. */

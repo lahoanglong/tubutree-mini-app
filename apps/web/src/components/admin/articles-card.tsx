@@ -33,6 +33,7 @@ import { ArticleTopicsCard } from './article-topics-card';
 import { cleanFaq, cleanSources, FaqEditor, faqIncomplete, SourcesEditor, sourcesIncomplete } from './article-list-editors';
 import {
   aiDraftArticle,
+  aiSeoDraftArticle,
   ARTICLES_KEY,
   BYLINE_DEFAULT,
   createArticle,
@@ -48,6 +49,7 @@ import {
   updateArticle,
   type AdminArticle,
   type ArticleInput,
+  type ArticleSeoDraft,
   type ArticleStatus,
 } from './articles-api';
 
@@ -96,9 +98,15 @@ const isStaleConflict = (e: unknown): boolean => e instanceof ApiError && e.stat
 export function ArticlesCard({ role }: { role: Role }) {
   const [tab, setTab] = useState<'articles' | 'topics'>('articles');
   const [editing, setEditing] = useState<string | null>(null);
+  const [notice, setNotice] = useState<AdminMsg | null>(null);
   const list = useQuery({ queryKey: ARTICLES_KEY, queryFn: listAdminArticles });
+  const open = (id: string | null, msg: AdminMsg | null = null) => {
+    setNotice(msg);
+    setEditing(id);
+  };
 
-  if (editing) return <ArticleEditor key={editing} id={editing === 'new' ? null : editing} role={role} onClose={() => setEditing(null)} onCreated={(id) => setEditing(id)} />;
+  if (editing)
+    return <ArticleEditor key={editing} id={editing === 'new' ? null : editing} role={role} notice={notice} onClose={() => open(null)} onCreated={(id) => open(id)} />;
 
   return (
     <div className="flex flex-col gap-3">
@@ -121,10 +129,11 @@ export function ArticlesCard({ role }: { role: Role }) {
         <section aria-label="Danh sách bài" className="rounded-card border border-stone-200 bg-stone-0 p-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 className="text-sm font-semibold text-stone-900">Bài viết</h2>
-            <button type="button" className={BTN_PRIMARY} onClick={() => setEditing('new')}>
+            <button type="button" className={BTN_PRIMARY} onClick={() => open('new')}>
               Viết bài mới
             </button>
           </div>
+          <SeoDraftPanel onDone={(r) => open(r.article.id, { ok: true, text: seoDoneText(r) })} />
           <div className="mt-3">
             {list.isPending ? (
               <ListSkeleton label="Đang tải danh sách bài" />
@@ -144,7 +153,7 @@ export function ArticlesCard({ role }: { role: Role }) {
                       </p>
                     </div>
                     <ToneBadge tone={STATUS_BADGE[a.status].tone}>{STATUS_BADGE[a.status].label}</ToneBadge>
-                    <button type="button" className={BTN_XS_SECONDARY} onClick={() => setEditing(a.id)}>
+                    <button type="button" className={BTN_XS_SECONDARY} onClick={() => open(a.id)}>
                       Sửa
                     </button>
                     {a.status === 'PUBLISHED' && (
@@ -158,6 +167,71 @@ export function ArticlesCard({ role }: { role: Role }) {
             )}
           </div>
         </section>
+      )}
+    </div>
+  );
+}
+
+const seoDoneText = (r: ArticleSeoDraft): string =>
+  `AI đã soạn và lưu thành bản nháp, chưa đăng.${r.outline.length > 0 ? ` Dàn ý: ${r.outline.join(' · ')}.` : ''} Đọc lại, thêm ảnh bìa, sửa rồi gửi duyệt.`;
+
+/**
+ * "AI soạn bài SEO" ở đầu danh sách bài: chỉ cần từ khoá (chủ đề tuỳ chọn). Máy chủ cho AI chọn hàng đang bán còn hàng, viết bài có thẻ sản phẩm và câu hỏi
+ * thường gặp rồi lưu thành bản nháp; xong thì mở bài đó để sửa. Một nút, một việc; lỗi hiện ngay dưới hàng.
+ */
+function SeoDraftPanel({ onDone }: { onDone: (r: ArticleSeoDraft) => void }) {
+  const qc = useQueryClient();
+  const topics = useQuery({ queryKey: TOPICS_KEY, queryFn: listAdminTopics });
+  const [keyword, setKeyword] = useState('');
+  const [topicId, setTopicId] = useState('');
+  const [error, setError] = useState<string | null>(null);
+  const run = useMutation({
+    mutationFn: () => aiSeoDraftArticle({ focusKeyword: keyword.trim(), topicId: topicId || null }),
+    onSuccess: (r) => {
+      qc.setQueryData([...ARTICLES_KEY, r.article.id], r.article);
+      void qc.invalidateQueries({ queryKey: ARTICLES_KEY, exact: true });
+      onDone(r);
+    },
+    onError: (e) => setError(actionErrorText(e)),
+  });
+  const activeTopics = (topics.data ?? []).filter((t) => t.isActive);
+
+  return (
+    <div className="mt-3 rounded-control border border-stone-200 p-3" data-testid="seo-draft-panel">
+      <p className="text-xs font-medium text-stone-700">AI soạn bài SEO</p>
+      <p className="mt-0.5 text-xs text-stone-500">
+        Gõ từ khoá khách hay tìm. AI chọn hàng đang bán còn hàng, viết bài kèm câu hỏi thường gặp và lưu thành bản nháp (chưa đăng). Mất tới 1 phút.
+      </p>
+      <div className="mt-2 grid gap-2 md:grid-cols-[2fr_1fr_auto] md:items-end">
+        <Field label="Từ khoá chính">
+          <input className={INPUT_CLASS} value={keyword} maxLength={120} disabled={run.isPending} onChange={(e) => setKeyword(e.target.value)} placeholder="vd: cách rửa bình sữa cho bé" />
+        </Field>
+        <Field label="Chủ đề (không bắt buộc)">
+          <select className={INPUT_CLASS} value={topicId} disabled={run.isPending} onChange={(e) => setTopicId(e.target.value)}>
+            <option value="">AI tự chọn</option>
+            {activeTopics.map((t) => (
+              <option key={t.id} value={t.id}>
+                {t.name}
+              </option>
+            ))}
+          </select>
+        </Field>
+        <button
+          type="button"
+          className={BTN_SECONDARY}
+          disabled={keyword.trim() === '' || run.isPending}
+          onClick={() => {
+            setError(null);
+            run.mutate();
+          }}
+        >
+          {run.isPending ? 'AI đang soạn… (tới 1 phút)' : 'AI soạn bài SEO'}
+        </button>
+      </div>
+      {error && (
+        <p role="alert" className="mt-1 text-xs text-danger-fg">
+          {error}
+        </p>
       )}
     </div>
   );
@@ -180,7 +254,20 @@ const toInput = (a: AdminArticle): ArticleInput => ({
   expertTitle: a.expertTitle,
 });
 
-function ArticleEditor({ id, role, onClose, onCreated }: { id: string | null; role: Role; onClose: () => void; onCreated: (id: string) => void }) {
+function ArticleEditor({
+  id,
+  role,
+  notice = null,
+  onClose,
+  onCreated,
+}: {
+  id: string | null;
+  role: Role;
+  /** Lời báo mở sẵn khi vào form (vd "AI đã soạn và lưu bản nháp"). */
+  notice?: AdminMsg | null;
+  onClose: () => void;
+  onCreated: (id: string) => void;
+}) {
   const qc = useQueryClient();
   const { confirm, dialog } = useConfirm();
   const current = useQuery({ queryKey: [...ARTICLES_KEY, id], queryFn: () => getAdminArticle(id!), enabled: id !== null });
@@ -190,7 +277,7 @@ function ArticleEditor({ id, role, onClose, onCreated }: { id: string | null; ro
   const [ack, setAck] = useState<ReadonlySet<string>>(new Set());
   const [slugTouched, setSlugTouched] = useState(id !== null);
   const [preview, setPreview] = useState(false);
-  const [msg, setMsg] = useState<AdminMsg | null>(null);
+  const [msg, setMsg] = useState<AdminMsg | null>(notice);
   const shown = useToastedMessage(msg);
   // `updatedAt` bản mà form đang dựa vào: đặt lúc nạp bài và sau mỗi lần máy chủ trả bài về. Gửi kèm khi lưu và đăng để bài bị sửa ở nơi khác thì máy chủ báo 409.
   const [version, setVersion] = useState<string | null>(null);

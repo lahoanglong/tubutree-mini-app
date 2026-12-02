@@ -3,6 +3,7 @@ import { ArrayMaxSize, ArrayMinSize, IsArray, IsBoolean, IsDateString, IsIn, IsI
 import { OptionalNotNull } from '../../../common/decorators/optional-not-null.decorator';
 import { Trim } from '../../../common/decorators/trim.decorator';
 import { ADDON_MAX_ITEMS, BUNDLE_MAX_QTY, BUNDLE_PCT_MAX_PRODUCTS } from '../bundle-admin-rules';
+import { GIFT_BUDGETS, GIFT_RECIPIENTS, type GiftBudget, type GiftRecipient } from '../gift-ai-combo';
 
 export const BUNDLE_KINDS = ['BUNDLE_PCT', 'ADDON'] as const;
 export const BUNDLE_STATUSES = ['live', 'scheduled', 'ended', 'off'] as const;
@@ -44,4 +45,10 @@ export class UpdateBundleDto {
 
 export class AdminBundleListQuery {
   @IsOptional() @IsIn([...BUNDLE_STATUSES]) status?: (typeof BUNDLE_STATUSES)[number];
+}
+
+/** "AI lắp combo quà Tết": người nhận và mức ngân sách, chỉ nhận giá trị trong danh sách (khách không gửi được chữ tự do vào prompt). */
+export class GiftAiComboDto {
+  @IsIn([...GIFT_RECIPIENTS]) recipient!: GiftRecipient;
+  @IsIn([...GIFT_BUDGETS]) budget!: GiftBudget;
 }

@@ -54,7 +54,7 @@ describe('LlmClient — provider claude (AI tư vấn khách)', () => {
     expect(new LlmClient(makeConfig({ ANTHROPIC_API_KEY: '  ' })).isConfigured()).toBe(false);
   });
 
-  it('gọi Messages API với claude-haiku-4-5-20251001, khoá ở header, system tách khỏi messages', async () => {
+  it('gọi Messages API với claude-sonnet-5-5 (effort low, dự phòng khi bị từ chối), khoá ở header, system tách khỏi messages', async () => {
     fetchMock.mockResolvedValueOnce(reply('  Chào bạn 🌿  '));
     await expect(new LlmClient(makeConfig()).complete(MSGS)).resolves.toBe('Chào bạn 🌿');
     const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
@@ -62,9 +62,12 @@ describe('LlmClient — provider claude (AI tư vấn khách)', () => {
     expect(init.method).toBe('POST');
     expect((init.headers as Record<string, string>)['x-api-key']).toBe(KEY);
     expect((init.headers as Record<string, string>)['anthropic-version']).toBe('2023-06-01');
+    expect((init.headers as Record<string, string>)['anthropic-beta']).toBe('server-side-fallback-2026-07-01');
     expect(sentBody()).toEqual({
-      model: 'claude-haiku-4-5-20251001',
-      max_tokens: 800,
+      model: 'claude-sonnet-5-5',
+      max_tokens: 1200,
+      output_config: { effort: 'low' },
+      fallbacks: 'default',
       system: 'LỜI HỆ THỐNG',
       messages: [
         { role: 'user', content: 'câu 1' },
@@ -76,19 +79,25 @@ describe('LlmClient — provider claude (AI tư vấn khách)', () => {
     expect(post).not.toHaveBeenCalled();
   });
 
-  it('không gửi temperature/effort (đổi AI_ADVISOR_CLAUDE_MODEL sang model đời mới không bị 400)', async () => {
-    fetchMock.mockResolvedValueOnce(reply('x'));
+  it('không gửi temperature/thinking; đổi về Haiku 4.5 thì bỏ cả effort lẫn dự phòng (model đó trả 400)', async () => {
+    fetchMock.mockResolvedValue(reply('x'));
     await new LlmClient(makeConfig()).complete(MSGS);
-    const body = sentBody();
-    for (const k of ['temperature', 'top_p', 'top_k', 'output_config', 'thinking']) expect(body).not.toHaveProperty(k);
+    for (const k of ['temperature', 'top_p', 'top_k', 'thinking']) expect(sentBody(0)).not.toHaveProperty(k);
+    await new LlmClient(makeConfig({ AI_ADVISOR_CLAUDE_MODEL: 'claude-haiku-4-5-20251001' })).complete(MSGS);
+    const old = sentBody(1);
+    for (const k of ['temperature', 'top_p', 'top_k', 'output_config', 'thinking', 'fallbacks']) expect(old).not.toHaveProperty(k);
+    expect((fetchMock.mock.calls[1] as [string, RequestInit])[1].headers as Record<string, string>).not.toHaveProperty('anthropic-beta');
+    await new LlmClient(makeConfig({ AI_ADVISOR_CLAUDE_MODEL: 'claude-haiku-5-5' })).complete(MSGS);
+    expect(sentBody(2)).toMatchObject({ output_config: { effort: 'low' } });
+    expect(sentBody(2)).not.toHaveProperty('fallbacks');
   });
 
-  it('AI_ADVISOR_CLAUDE_MODEL đặt thì dùng, để trống thì Haiku; CLAUDE_API_MODEL của Story Studio không ảnh hưởng', async () => {
+  it('AI_ADVISOR_CLAUDE_MODEL đặt thì dùng, để trống thì Sonnet 5.5; CLAUDE_API_MODEL của Story Studio không ảnh hưởng', async () => {
     fetchMock.mockResolvedValue(reply('x'));
-    await new LlmClient(makeConfig({ AI_ADVISOR_CLAUDE_MODEL: 'claude-sonnet-5-5', CLAUDE_API_MODEL: 'claude-opus-5-5' })).complete(MSGS);
-    expect(sentBody(0).model).toBe('claude-sonnet-5-5');
+    await new LlmClient(makeConfig({ AI_ADVISOR_CLAUDE_MODEL: 'claude-haiku-5-5', CLAUDE_API_MODEL: 'claude-opus-5-5' })).complete(MSGS);
+    expect(sentBody(0).model).toBe('claude-haiku-5-5');
     await new LlmClient(makeConfig({ AI_ADVISOR_CLAUDE_MODEL: '  ', CLAUDE_API_MODEL: 'claude-opus-5-5' })).complete(MSGS);
-    expect(sentBody(1).model).toBe('claude-haiku-4-5-20251001');
+    expect(sentBody(1).model).toBe('claude-sonnet-5-5');
   });
 
   it('lịch sử bắt đầu bằng lượt trợ lý bị bỏ, các lượt liền nhau cùng vai được gộp (API đòi lượt đầu là user)', async () => {
