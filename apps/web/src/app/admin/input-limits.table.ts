@@ -14,6 +14,7 @@ export const INPUT_LIMITS: Record<string, { dto: string; max: number; stricter?:
   "components/admin/articles-card.tsx::form.coverAlt ?? ''": { dto: "apps/api/src/modules/articles/dto/article.dto.ts:CreateArticleDto.coverAlt", max: 200 },
   "components/admin/articles-card.tsx::form.bodyHtml": { dto: "apps/api/src/modules/articles/dto/article.dto.ts:CreateArticleDto.bodyHtml", max: 200000 },
   "components/admin/articles-card.tsx::form.focusKeyword ?? ''": { dto: "apps/api/src/modules/articles/dto/article.dto.ts:CreateArticleDto.focusKeyword", max: 120 },
+  "components/admin/articles-card.tsx::keyword": { dto: "apps/api/src/modules/articles/dto/article.dto.ts:ArticleSeoDraftDto.focusKeyword", max: 120 },
   "components/admin/articles-card.tsx::form.bylineName": { dto: "apps/api/src/modules/articles/dto/article.dto.ts:CreateArticleDto.bylineName", max: 80 },
   "components/admin/articles-card.tsx::form.expertName ?? ''": { dto: "apps/api/src/modules/articles/dto/article.dto.ts:CreateArticleDto.expertName", max: 80 },
   "components/admin/articles-card.tsx::form.expertTitle ?? ''": { dto: "apps/api/src/modules/articles/dto/article.dto.ts:CreateArticleDto.expertTitle", max: 120 },
