@@ -47,7 +47,7 @@ function setup(opts: { campaign?: unknown; productIds?: string[]; cards?: { id: 
     },
   };
   const catalog = { cardsByIds: jest.fn().mockResolvedValue(opts.cards ?? []) };
-  return { svc: new CampaignsService(prisma as never, catalog as never), prisma, catalog };
+  return { svc: new CampaignsService(prisma as never, catalog as never, { get: jest.fn() } as never), prisma, catalog };
 }
 
 describe('CampaignsService.listPublic', () => {

@@ -58,6 +58,7 @@ vi.mock('@/lib/api', async (importOriginal) => ({
 vi.mock('@/lib/core-http-server', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/lib/core-http-server')>();
   const get = async (p: string) => {
+    if (p === '/campaigns/tet-landing') return { enabled: false, countdownTo: null, coupon: null };
     if (p === '/campaigns/public-slugs') return [{ slug: CAMPAIGN.slug, updatedAt: '2026-11-01T00:00:00.000Z' }];
     if (p === `/campaigns/${CAMPAIGN.slug}`) return CAMPAIGN;
     if (p === '/articles/public-slugs') return [{ slug: ARTICLE.slug, updatedAt: ARTICLE.updatedAt }];

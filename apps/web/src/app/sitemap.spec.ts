@@ -360,3 +360,31 @@ describe('sitemap trang chiến dịch (/chien-dich/[slug])', () => {
     await expect(sitemap()).rejects.toThrow('không sẵn sàng');
   });
 });
+
+describe('sitemap trang landing Tết (/tet, cờ mặc định tắt)', () => {
+  const tetEntries = (out: Awaited<ReturnType<typeof sitemap>>) => out.filter((e) => e.url.endsWith('/tet'));
+  const answer = (tet: unknown) =>
+    http.get.mockImplementation(async (p: string) => (p === '/campaigns/tet-landing' ? tet : []));
+
+  it('cờ bật: nộp đúng một URL /tet', async () => {
+    answer({ enabled: true, countdownTo: '2026-12-12T16:59:59.000Z', coupon: null });
+    expect(tetEntries(await sitemap())).toEqual([{ url: 'https://app.tubutree.com/tet', changeFrequency: 'daily', priority: 0.8 }]);
+  });
+
+  it('cờ tắt hoặc thân lạ: không có URL /tet', async () => {
+    for (const tet of [{ enabled: false, countdownTo: null, coupon: null }, { enabled: 'true' }, [], null]) {
+      answer(tet);
+      expect(tetEntries(await sitemap())).toEqual([]);
+    }
+  });
+
+  it('API bản cũ chưa có endpoint (404): sitemap vẫn dựng, không có /tet', async () => {
+    http.get.mockImplementation(async (p: string) => {
+      if (p === '/campaigns/tet-landing') throw new ApiNotFoundError(p);
+      return [];
+    });
+    const out = await sitemap();
+    expect(tetEntries(out)).toEqual([]);
+    expect(out[0]!.url).toBe('https://app.tubutree.com/');
+  });
+});

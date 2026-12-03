@@ -58,7 +58,8 @@ function GiftCombosCallouts({ items }: { items: readonly GiftCombosCallout[] }) 
  * Kết quả hiện ngay dưới thẻ vừa bấm (web không có thông báo nổi): "Đã thêm…" kèm câu còn thiếu bao nhiêu tới Miễn phí giao hàng, rồi quà dùng thử 0đ,
  * đọc từ giỏ máy chủ trả về. HTML máy chủ (ISR 5 phút) vẽ sẵn; lượt hydrate đầu lọc hạn theo đúng giờ dựng HTML, sau đó theo giờ máy chủ hiện tại.
  */
-export default function GiftCombosView({ initial, initialFetchedAt }: { initial?: GiftLanding; initialFetchedAt?: number }) {
+/** `bare`: trang khác (như /tet) tự đặt tiêu đề và lời dẫn; khối chỉ vẽ phần combo. */
+export default function GiftCombosView({ initial, initialFetchedAt, bare = false }: { initial?: GiftLanding; initialFetchedAt?: number; bare?: boolean }) {
   const q = useQuery({ ...giftLandingQuery(coreHttp), ...(initial ? { initialData: initial, initialDataUpdatedAt: initialFetchedAt } : {}) });
   const hydrated = useHydrated();
   const { add, busyId, result } = useBundleAdd([bundleKeys.giftLanding]);
@@ -80,10 +81,12 @@ export default function GiftCombosView({ initial, initialFetchedAt }: { initial?
   return (
     <>
       {xmas && <ChristmasStyles />}
-      <PageHeader title={title} backHref="/" />
-      <Text variant="body-sm" tone="secondary" as="p" style={{ marginTop: 'var(--space-stack-sm)' }}>
-        {fillCopy('giftCombos.intro')}
-      </Text>
+      {!bare && <PageHeader title={title} backHref="/" />}
+      {!bare && (
+        <Text variant="body-sm" tone="secondary" as="p" style={{ marginTop: 'var(--space-stack-sm)' }}>
+          {fillCopy('giftCombos.intro')}
+        </Text>
+      )}
       <div style={{ marginTop: 'var(--space-stack-sm)' }}>
         <GiftCombosCallouts items={callouts} />
       </div>
