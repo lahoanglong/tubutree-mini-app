@@ -250,7 +250,7 @@ describe('NewCustomerGift — khối "Quà khách mới" ở Trang chủ (D2-07b
     expect(await screen.findByText('Số điện thoại này đã gắn với tài khoản Zalo khác.')).toBeInTheDocument();
     mocks.ensurePhone.mockResolvedValueOnce(null);
     await userEvent.click(screen.getByRole('button', { name: 'Nhận quà bằng Zalo' }));
-    expect(await screen.findByText(/Bạn chưa cho dùng số điện thoại nên chưa nhận được mã/)).toBeInTheDocument();
+    expect(await screen.findByText(/Tubu chưa có số điện thoại nên chưa gửi được mã/)).toBeInTheDocument();
   });
 
   it('khách từ chối hộp xin số điện thoại: câu nói rõ vì sao chưa nhận mã, và Zalo chỉ được hỏi lại khi khách bấm lại (không tự hỏi lại)', async () => {

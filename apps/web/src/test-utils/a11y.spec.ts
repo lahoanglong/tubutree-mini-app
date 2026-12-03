@@ -33,6 +33,15 @@ describe('smallTouchTargets', () => {
   it('tubu-hit-44-square vẽ vùng chạm vuông 44px nên đủ một mình', () => {
     expect(check('<button class="tubu-hit-44-square h-9 w-9">+</button>')).toEqual([]);
   });
+
+  it('mặc định bỏ qua liên kết (chữ liên kết trong đoạn văn); { links: true } quét cả a[href] theo cùng luật 44px', () => {
+    const root = document.createElement('div');
+    root.innerHTML = '<a href="/a" class="min-h-11">đủ</a><a href="/b" class="h-9">thiếu</a><a href="/c" style="min-height:44px">đủ</a><a name="neo">không phải liên kết</a>';
+    expect(smallTouchTargets(root)).toEqual([]);
+    const small = smallTouchTargets(root, { links: true });
+    expect(small).toHaveLength(1);
+    expect(small[0]).toContain('/b');
+  });
 });
 
 describe('iconOnlyControlProblems', () => {

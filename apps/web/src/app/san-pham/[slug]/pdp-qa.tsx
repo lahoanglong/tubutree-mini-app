@@ -17,8 +17,8 @@ const BODY_SM = 'text-[length:var(--type-body-sm-size)] leading-[var(--type-body
 const CAPTION = 'text-[length:var(--type-caption-size)] leading-[var(--type-caption-lh)]';
 
 /**
- * "Hỏi đáp" ở trang sản phẩm: tối đa 3 câu hỏi đã có trả lời (dựng từ bài Hỏi đáp của Cộng đồng có gắn món này), mỗi câu một tiêu đề mở bài đầy đủ
- * và MỘT câu trả lời (cắt 2 dòng bằng CSS, chữ đủ vẫn nằm trong HTML). Thành phần máy chủ, không thêm JS; không hiện tên người hỏi hay người trả lời,
+ * "Hỏi đáp" ở trang sản phẩm: tối đa 3 câu hỏi đã có trả lời (dựng từ bài Hỏi đáp của Cộng đồng có gắn món này), mỗi câu là MỘT liên kết mở bài đầy đủ (cả hàng bấm được như Mini App: tiêu đề, nhãn, câu trả lời
+ * cắt 2 dòng bằng CSS, chữ đủ vẫn nằm trong HTML). Thành phần máy chủ, không thêm JS; không hiện tên người hỏi hay người trả lời,
  * chỉ nhãn "Chuyên gia Tubu" khi nhân viên trả lời. Cờ tắt, API bản cũ hay chưa câu nào có trả lời thì không vẽ gì (khối rỗng là khối thừa).
  * Một hành động chính duy nhất: "Đặt câu hỏi".
  */
@@ -43,17 +43,17 @@ export function PdpQa({ data, productSlug, productName }: { data: ProductQuestio
       </div>
       <ul role="list" className="m-0 list-none p-0">
         {items.map((q) => (
-          <li key={q.id} data-testid="pdp-qa-item" className="flex flex-col items-start gap-1 border-t border-[var(--color-border-subtle)] py-3 first:border-t-0 first:pt-0">
-            <Link href={`/cong-dong/${encodeURIComponent(q.id)}`} className="inline-flex min-h-11 max-w-full items-center">
+          <li key={q.id} data-testid="pdp-qa-item" className="border-t border-[var(--color-border-subtle)] first:border-t-0 first:[&>a]:pt-0">
+            <Link href={`/cong-dong/${encodeURIComponent(q.id)}`} className="flex min-h-11 w-full flex-col items-start gap-1 py-3">
               <span className={`${BODY_SM} line-clamp-2 font-semibold text-[color:var(--color-text-primary)]`}>{q.title}</span>
+              {q.answer.badge === 'EXPERT' && (
+                <Badge tone="brand" size="sm">
+                  {PDP_QA_COPY.expert}
+                </Badge>
+              )}
+              <p className={`${CAPTION} m-0 line-clamp-2 text-[color:var(--color-text-secondary)]`}>{q.answer.body}</p>
+              {q.answerCount > 1 && <span className={`${CAPTION} text-[color:var(--color-text-tertiary)]`}>{PDP_QA_COPY.answers(q.answerCount)}</span>}
             </Link>
-            {q.answer.badge === 'EXPERT' && (
-              <Badge tone="brand" size="sm">
-                {PDP_QA_COPY.expert}
-              </Badge>
-            )}
-            <p className={`${CAPTION} m-0 line-clamp-2 text-[color:var(--color-text-secondary)]`}>{q.answer.body}</p>
-            {q.answerCount > 1 && <span className={`${CAPTION} text-[color:var(--color-text-tertiary)]`}>{PDP_QA_COPY.answers(q.answerCount)}</span>}
           </li>
         ))}
       </ul>

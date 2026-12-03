@@ -2,7 +2,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import type { ProductQuestionItem, ProductQuestions } from '@tubutree/app-core/api/product-questions';
 import { render, type Rendered } from '@/test-utils/dom';
-import { headingLevels, unnamedControls } from '@/test-utils/a11y';
+import { headingLevels, smallTouchTargets, unnamedControls } from '@/test-utils/a11y';
 import { PdpQa } from './pdp-qa';
 
 // "Hỏi đáp" ở trang sản phẩm: ẩn hẳn khi cờ tắt hay chưa câu nào có trả lời; hiện tối đa 3 câu (tiêu đề mở bài, một câu trả lời, nhãn Chuyên gia,
@@ -38,14 +38,27 @@ describe('PdpQa', () => {
     }
   });
 
-  it('hiện đúng 3 câu dù API đưa nhiều hơn; mỗi tiêu đề là link tới bài và có một câu trả lời', () => {
+  it('hiện đúng 3 câu dù API đưa nhiều hơn; mỗi câu là MỘT link tới bài bao cả tiêu đề lẫn câu trả lời', () => {
     const c = mount(data([item(1), item(2), item(3), item(4), item(5)]));
     const rows = Array.from(c.querySelectorAll('[data-testid="pdp-qa-item"]'));
     expect(rows).toHaveLength(3);
-    expect(rows.map((r) => r.querySelector('a')?.textContent)).toEqual(['Câu hỏi số 1?', 'Câu hỏi số 2?', 'Câu hỏi số 3?']);
+    expect(rows.map((r) => r.querySelectorAll('a').length)).toEqual([1, 1, 1]);
     expect(rows.map((r) => r.querySelector('a')?.getAttribute('href'))).toEqual(['/cong-dong/post-1', '/cong-dong/post-2', '/cong-dong/post-3']);
+    rows.forEach((r, i) => {
+      const a = r.querySelector('a')!;
+      expect(a.textContent).toContain(`Câu hỏi số ${i + 1}?`);
+      expect(a.textContent).toContain(`Trả lời số ${i + 1}.`);
+      expect(a.querySelector('a, button, input, select, textarea, [role="button"]')).toBeNull();
+    });
     expect(rows.map((r) => r.querySelector('p')?.textContent)).toEqual(['Trả lời số 1.', 'Trả lời số 2.', 'Trả lời số 3.']);
     expect(c.textContent).not.toContain('Câu hỏi số 4');
+  });
+
+  it('nhãn Chuyên gia và "N câu trả lời" nằm trong cùng link của câu (chạm đâu trong hàng cũng mở bài)', () => {
+    const c = mount(data([item(1, { answerCount: 3, answer: { body: 'Dạ được ạ.', badge: 'EXPERT', createdAt: '2026-11-20T04:00:00.000Z' } })]));
+    const a = c.querySelector('[data-testid="pdp-qa-item"] a')!;
+    expect(a.textContent).toContain('Chuyên gia Tubu');
+    expect(a.textContent).toContain('3 câu trả lời');
   });
 
   it('tiêu đề khối là "Hỏi đáp" (một h2) và id bài được mã hoá trong link', () => {
@@ -104,6 +117,7 @@ describe('PdpQa', () => {
     const links = Array.from(c.querySelectorAll('a'));
     expect(links).toHaveLength(4);
     expect(links.filter((a) => !/\bmin-h-11\b/.test(a.className)).map((a) => a.textContent)).toEqual([]);
+    expect(smallTouchTargets(c, { links: true })).toEqual([]);
     expect(links.filter((a) => !a.textContent?.trim()).length).toBe(0);
     expect(unnamedControls(c)).toEqual([]);
     expect(headingLevels(c)).toEqual([2]);

@@ -136,11 +136,11 @@ const hasHit44 = (el: HTMLElement) =>
  * Nút/ô nhập chưa khai vùng chạm 44px (`min-h-11`/`h-11`, `tubu-hit-44-square` vẽ vùng chạm vuông 44px bằng ::after, hoặc `tubu-hit-44` kèm
  * chiều rộng tối thiểu 44px như Chip: ::after của `tubu-hit-44` chỉ giãn theo chiều dọc). jsdom không dàn trang nên kiểm theo lớp Tailwind
  * và style nội tuyến; radio/checkbox bỏ qua vì nhãn bao quanh mới là vùng chạm, liên kết trong đoạn văn bỏ qua (ngoại lệ inline của WCAG 2.5.8).
+ * `{ links: true }` quét thêm mọi `a[href]` của gốc: chỉ dùng cho khối mà liên kết là vùng bấm chính (hàng danh sách, nút dạng liên kết), không dùng cho gốc có chữ liên kết trong đoạn văn.
  */
-export function smallTouchTargets(root: ParentNode): string[] {
-  return Array.from(
-    root.querySelectorAll<HTMLElement>('button, input:not([type="radio"]):not([type="checkbox"]):not([type="hidden"]), select, textarea'),
-  )
+export function smallTouchTargets(root: ParentNode, options: { links?: boolean } = {}): string[] {
+  const selector = `button, input:not([type="radio"]):not([type="checkbox"]):not([type="hidden"]), select, textarea${options.links ? ', a[href]' : ''}`;
+  return Array.from(root.querySelectorAll<HTMLElement>(selector))
     // Ô ẩn khỏi người dùng (vd `<input type="file">` chỉ mở bằng nút khác) không phải vùng chạm.
     .filter((el) => !el.hidden && el.getAttribute('aria-hidden') !== 'true')
     .filter((el) => !/\b(?:min-h-11|h-11)\b/.test(el.className) && !px44(el.style.minHeight) && !hasHit44(el))
