@@ -562,6 +562,22 @@ describe('/dang-nhap — đăng nhập bằng mã gửi qua Email (w54-01)', () 
     expect((byText(container, 'button', 'Đăng nhập') as HTMLButtonElement).disabled).toBe(false);
   });
 
+  it('W130: ô mã gắn lỗi và dòng "mã đã gửi tới" bằng aria-describedby (trỏ tới phần tử có thật); chưa lỗi thì chỉ gắn dòng "đã gửi tới"', async () => {
+    mocks.apiFetch.mockResolvedValue(SENT);
+    mocks.auth.loginWithEmailOtp.mockRejectedValue(new ApiError('Mã chưa đúng. Bạn còn 4 lần thử.', 400, 'EMAIL_OTP_WRONG', { attemptsLeft: 4 }));
+    const { container } = mount(<LoginPage />);
+    await flush();
+    await openCodeStep(container);
+    const ids = (el: HTMLElement | null) => (el?.getAttribute('aria-describedby') ?? '').split(/\s+/).filter(Boolean);
+    expect(ids(codeInput(container))).toEqual(['email-login-sent']);
+    expect(container.querySelector('#email-login-sent')?.textContent).toContain('đã gửi tới');
+    typeInto(codeInput(container), '000000');
+    await flush();
+    expect(ids(codeInput(container))).toEqual(['email-login-sent', 'email-login-error']);
+    expect(container.querySelector('#email-login-error')?.textContent).toBe('Mã chưa đúng. Bạn còn 4 lần thử.');
+    expect(container.querySelector('#email-login-error')?.getAttribute('role')).toBe('alert');
+  });
+
   it('W80-01: mã không dùng được trên trang này (trang cũ, trình duyệt khác — 400 EMAIL_OTP_OTHER_BROWSER): một câu mời gửi lại mã, xoá ô, vẫn ở bước nhập mã', async () => {
     mocks.apiFetch.mockResolvedValue(SENT);
     const message = 'Mã này không dùng được trên trang này. Bạn bấm "Gửi lại mã" để nhận mã mới nhé.';
@@ -602,6 +618,9 @@ describe('/dang-nhap — đăng nhập bằng mã gửi qua Email (w54-01)', () 
     expect(mocks.apiFetch).not.toHaveBeenCalled();
     expect(alertText(container)).toContain('chưa đúng định dạng');
     expect(emailInput(container)!.getAttribute('aria-invalid')).toBe('true');
+    // W130: lỗi gắn vào ô email để màn hình đọc đọc lại lý do khi focus về ô
+    expect(emailInput(container)!.getAttribute('aria-describedby')).toBe('email-login-error');
+    expect(container.querySelector('#email-login-error')?.textContent).toContain('chưa đúng định dạng');
   });
 
   it('"Đổi email" quay lại bước 1, giữ email đã gõ (ô email tự cắt khoảng trắng hai đầu)', async () => {
