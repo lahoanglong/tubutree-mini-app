@@ -1,5 +1,5 @@
 import { PRICE_ANOMALY_MAX_VND, isSanePrice, variationPriceAnomalies } from '@tubutree/shared-types';
-import { PUBLIC_VARIATION_WHERE, SANE_PRICE_VARIATION_WHERE, priceHygieneReport, productPriceIssue, unpricedCheckoutLine, type PriceHygieneRow } from './price-hygiene';
+import { PUBLIC_VARIATION_WHERE, SANE_PRICE_VARIATION_WHERE, priceHygieneCsv, priceHygieneReport, productPriceIssue, unpricedCheckoutLine, type PriceHygieneRow } from './price-hygiene';
 
 describe('variationPriceAnomalies (luật chung API, admin, kiểm tra catalog)', () => {
   it.each([
@@ -85,5 +85,43 @@ describe('priceHygieneReport (script kiểm chỉ đọc)', () => {
       ['DRAFT', false, ['low_price']],
       ['HIDDEN0', false, ['low_price']],
     ]);
+  });
+});
+
+describe('SANE_PRICE_VARIATION_WHERE khớp luật variationPriceAnomalies (đường giữ giá lành)', () => {
+  // Bộ chọn Prisma chạy trong DB; ở đây đánh giá lại đúng điều kiện trong bộ nhớ để hai luật không lệch nhau.
+  const matches = (v: { retailPrice: number; salePrice: number | null }) => {
+    const w = SANE_PRICE_VARIATION_WHERE;
+    const okRetail = v.retailPrice > w.retailPrice.gt;
+    const okSale = w.OR.some((c) => ('salePrice' in c && c.salePrice === null ? v.salePrice === null : v.salePrice !== null && v.salePrice > (c.salePrice as { gt: number }).gt));
+    return okRetail && okSale;
+  };
+  it.each([
+    [0, null], [880, null], [1_000, null], [1_001, null], [120_000, 880], [120_000, 1_000], [120_000, 1_001], [120_000, 99_000],
+    [100_000, 100_000], [100_000, 130_000],
+  ])('giá %s / bán %s: được thấy khi và chỉ khi không dính low_price', (retailPrice, salePrice) => {
+    expect(matches({ retailPrice, salePrice })).toBe(!variationPriceAnomalies({ retailPrice, salePrice }).includes('low_price'));
+  });
+});
+
+describe('priceHygieneCsv (tệp sửa giá gửi Pancake)', () => {
+  const finding = (o: Partial<ReturnType<typeof priceHygieneReport>['findings'][number]> = {}) => ({
+    sku: 'SKU1', pancakeId: 'pk-1', productName: 'Sữa tắm', productSlug: 'sua-tam', retailPrice: 880, salePrice: null,
+    anomalies: ['low_price' as const], customerFacing: true, ...o,
+  });
+  it('có dòng tiêu đề, cột giá mới để TRỐNG (chủ quyết giá), BOM UTF-8 cho Excel', () => {
+    const csv = priceHygieneCsv([finding()]);
+    const lines = csv.replace(/^\uFEFF/, '').split('\r\n');
+    expect(csv.startsWith('\uFEFF')).toBe(true);
+    expect(lines[0]).toBe('pancake_id,sku,san_pham,slug,gia_goc_hien_tai,gia_ban_hien_tai,loi,dang_ban,gia_goc_moi,gia_ban_moi');
+    expect(lines[1]).toBe('pk-1,SKU1,Sữa tắm,sua-tam,880,,low_price,co,,');
+  });
+  it('bọc dấu phẩy/ngoặc kép và vô hiệu ô bắt đầu bằng = + - @', () => {
+    const csv = priceHygieneCsv([finding({ productName: 'Nước "xịt", loại 1', sku: '=CMD()', pancakeId: null, customerFacing: false, anomalies: ['low_price', 'invalid_discount'] })]);
+    const row = csv.replace(/^\uFEFF/, '').split('\r\n')[1];
+    expect(row).toBe(`,'=CMD(),"Nước ""xịt"", loại 1",sua-tam,880,,low_price|invalid_discount,khong,,`);
+  });
+  it('không có lỗi thì chỉ còn dòng tiêu đề', () => {
+    expect(priceHygieneCsv([]).replace(/^\uFEFF/, '').split('\r\n')).toHaveLength(1);
   });
 });
