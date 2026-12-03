@@ -39,7 +39,7 @@ import { pointsOfferText } from '@tubutree/app-core/points-offer';
 import { normalizeTaxCode } from '@tubutree/app-core/commerce/tax-code';
 import { validateInvoiceFields, type InvoiceField } from '@tubutree/app-core/commerce/checkout-form';
 import { checkoutPlaceHint, checkoutTotalText, markTransferOrderPlaced, paymentMethodCue, rememberRecentAddress } from '@tubutree/app-core/commerce/checkout-display';
-import { draftAddressId, saveCheckoutDraft, takeCheckoutDraft, type CheckoutDraft } from '@tubutree/app-core/commerce/checkout-draft';
+import { draftAddressId, resolveCheckoutAddressId, saveCheckoutDraft, takeCheckoutDraft, type CheckoutDraft } from '@tubutree/app-core/commerce/checkout-draft';
 import { fillCopy } from '@tubutree/app-core/shop-copy';
 import { shippingRowView } from '@tubutree/app-core/checkout-pickup-view';
 import { visibleGifts } from '@tubutree/app-core/checkout-pickup-state';
@@ -227,12 +227,9 @@ export default function CheckoutPage() {
   }, [userId]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
-    if (addrQ.data && addressId === null) {
-      const def = addrQ.data.find((a) => a.isDefault) ?? addrQ.data[0];
-      const restored = draftAddressId(draftRef.current, addrQ.data);
-      if (restored) setAddressId(restored);
-      else if (def) setAddressId(def.id);
-    }
+    if (!addrQ.data) return;
+    const next = resolveCheckoutAddressId(addrQ.data, addressId, draftRef.current);
+    if (next) setAddressId(next);
   }, [addrQ.data, addressId]);
   // Số nhận hàng của địa chỉ đang chọn: ô Zalo dùng nó khi tài khoản chưa có số, và hiện công tắc người nhận khi nó khác số tài khoản.
   const zalo = useOrderZaloConsent(addrQ.data?.find((a) => a.id === addressId) ?? null);

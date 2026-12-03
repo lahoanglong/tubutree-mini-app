@@ -169,6 +169,20 @@ describe('OrdersPage (tab gốc)', () => {
     expect(screen.queryByRole('button', { name: 'Xem thêm' })).toBeNull();
   });
 
+  it('W93: tải trang kế lỗi → báo "Không tải thêm được đơn hàng", giữ các đơn đã có, nút vẫn bấm lại được', async () => {
+    mocks.fetchOrders
+      .mockResolvedValueOnce({ data: [ORDER], meta: { page: 1, limit: 20, total: 21 } })
+      .mockRejectedValueOnce(new Error('network'))
+      .mockResolvedValueOnce({ data: [{ ...ORDER, id: 'o2', code: 'TUBU-778' }], meta: { page: 2, limit: 20, total: 21 } });
+    renderPage();
+    fireEvent.click(await screen.findByRole('button', { name: 'Xem thêm' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Không tải thêm được đơn hàng');
+    expect(screen.getByRole('button', { name: `Đơn ${ORDER.code}` })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Xem thêm' }));
+    expect(await screen.findByRole('button', { name: 'Đơn TUBU-778' })).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
   it('phân trang theo con trỏ: trang 2 gửi nextCursor; đơn lặp giữa hai trang chỉ hiện một lần', async () => {
     mocks.fetchOrders
       .mockResolvedValueOnce({ data: [ORDER], meta: { page: 1, limit: 20, total: 22, nextCursor: 'cur-1' } })

@@ -6,6 +6,7 @@ import { fetchOrders } from '../services/shop-api';
 import { getLoadErrorMessage } from '../services/api';
 import { getNewCustomerOffer } from '../services/account-api';
 import { normalizeOrderSearchInput } from '@tubutree/app-core/phone-input';
+import { loadMoreFailed } from '@tubutree/app-core/client-copy';
 import { withReviewFocus } from '@tubutree/app-core/order-review-cta';
 import { useAuthStore } from '../store/auth';
 import { AuthGate } from '../components/ui/auth-gate';
@@ -19,6 +20,7 @@ import { PageHeader } from '../components/ui/page-header';
 import { SegmentedTabs } from '../components/ui/segmented-tabs';
 import { SearchField } from '../components/ui/search-field';
 import { Button } from '../components/ui/button';
+import { Text } from '../components/ui/text';
 import { LineItemSkeleton } from '../components/ui/skeleton';
 import { EmptyState, ErrorState } from '../components/ui/empty-state';
 import { OrderCard } from '../components/orders/order-card';
@@ -224,6 +226,13 @@ export default function OrdersPage() {
                 />
               ))}
             </div>
+            {orders.isFetchNextPageError && (
+              <div role="alert" style={{ textAlign: 'center' }}>
+                <Text variant="body-sm" tone="danger">
+                  {loadMoreFailed('đơn hàng')}
+                </Text>
+              </div>
+            )}
             {orders.hasNextPage && (
               <div style={{ display: 'flex', justifyContent: 'center', paddingBottom: 16 }}>
                 <Button
