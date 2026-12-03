@@ -444,6 +444,12 @@ describe('BrowsePage — SEO', () => {
     const brandP2 = await generateMetadata({ searchParams: sp({ brand: 'Tubu', page: '2' }) });
     expect(brandP2.alternates).toEqual({ canonical: '/san-pham?brand=Tubu&page=2' });
     expect(brandP2.robots).toBeUndefined();
+    // Nhãn đã công khai (có slug): trang 1 canonical về /brand/<slug>; nhãn chưa có slug giữ canonical tự khai.
+    const brandP1 = await generateMetadata({ searchParams: sp({ brand: 'Tubu' }) });
+    expect(brandP1.alternates).toEqual({ canonical: '/brand/tubu-xanh' });
+    expect(brandP1.robots).toBeUndefined();
+    const brandNoSlug = await generateMetadata({ searchParams: sp({ brand: 'A&B' }) });
+    expect(brandNoSlug.alternates).toEqual({ canonical: '/san-pham?brand=A%26B' });
     const brand = await generateMetadata({ searchParams: sp({ brand: 'Tubu' }) });
     expect(brand.title).toBe('Sản phẩm Tubu');
     expect(brand.robots).toBeUndefined();
