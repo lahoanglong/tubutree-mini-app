@@ -98,6 +98,7 @@ import {
   PENDING_MERCHANT_PRODUCT_WHERE,
 } from '../merchant/merchant-product-review';
 import { startOfVnDay } from '../../common/vn-time';
+import { loadCampaignOps } from './campaign-ops';
 import { loadCommandCenter } from './command-center';
 import { maskPhone, maskPhoneKeepLast3, maskVnPhonesInText } from '../../common/mask-pii';
 import { staffNoteViews } from './order-staff-note.service';
@@ -1236,6 +1237,11 @@ export class AdminService {
   /** Thẻ điều phối ở trang "Hôm nay": tiền của đơn hôm nay theo cách trả, hàng kho sắp hết, hoa hồng CTV chưa chi (command-center.ts). */
   getCommandCenter(now = new Date()) {
     return loadCommandCenter(this.prisma, this.config, now);
+  }
+
+  /** Thẻ "Vận hành 12.12" (chỉ đọc): đơn theo giờ hôm nay, tồn món của combo còn hạn, mã giảm giá sắp hết lượt (campaign-ops.ts). */
+  getCampaignOps(now = new Date()) {
+    return loadCampaignOps(this.prisma, now);
   }
 
   /** Đơn có SĐT người nhận khớp đúng số (index orders_shippingAddress_phone_idx trên đúng biểu thức này). */

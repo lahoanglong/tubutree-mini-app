@@ -1,0 +1,135 @@
+// @vitest-environment jsdom
+import { describe, it, expect, vi, afterEach } from 'vitest';
+import { CampaignOpsCard, hourlySummary, visibleHours } from './campaign-ops-card';
+import { click, flush, mockFetch, render, type Rendered } from '@/test-utils/dom';
+import type { CampaignOpsSummary } from '@/lib/admin-client';
+
+let mounted: Rendered[] = [];
+afterEach(() => {
+  mounted.forEach((m) => m.unmount());
+  mounted = [];
+  vi.unstubAllGlobals();
+});
+
+const hourly = Array.from({ length: 24 }, (_, hour) => ({ hour, orders: 0, amount: 0 }));
+hourly[9] = { hour: 9, orders: 3, amount: 600_000 };
+hourly[11] = { hour: 11, orders: 8, amount: 1_900_000 };
+hourly[12] = { hour: 12, orders: 2, amount: 300_000 };
+
+const SUMMARY: CampaignOpsSummary = {
+  generatedAt: '2026-12-12T03:00:00.000Z',
+  hourly,
+  hourlyTotal: { orders: 13, amount: 2_800_000 },
+  peakHour: 11,
+  combos: {
+    total: 3,
+    items: [
+      { id: 'b1', title: 'Combo Tết Sum Vầy', isActive: false, endAt: '2027-02-05T16:45:00.000Z', sellable: 3, lowItems: [{ sku: 'ND-1', productName: 'Nước rửa chén', variationName: '500ml', stock: 3 }, { sku: 'LB-1', productName: 'Lau bàn', variationName: null, stock: 0 }] },
+      { id: 'b2', title: 'Combo Tết An Khang', isActive: true, endAt: '2027-02-05T16:45:00.000Z', sellable: 40, lowItems: [] },
+    ],
+  },
+  coupons: {
+    monitored: 6,
+    warnings: [
+      { code: 'XANH1212', used: 500, limit: 500, remaining: 0, pctUsed: 100, endAt: '2026-12-12T16:59:59.000Z', level: 'out' },
+      { code: 'TUBU1212', used: 285, limit: 300, remaining: 15, pctUsed: 95, endAt: '2026-12-12T16:59:59.000Z', level: 'critical' },
+    ],
+  },
+  lowStockThreshold: 5,
+};
+
+const stub = (body: unknown, status = 200) => {
+  const api = mockFetch({ '/admin/dashboard/campaign-ops': { status, body } });
+  vi.stubGlobal('fetch', vi.fn(api.fn));
+  return api;
+};
+const mount = async () => {
+  const r = render(<CampaignOpsCard />);
+  mounted.push(r);
+  await flush();
+  return r.container;
+};
+const group = (c: HTMLElement, label: string) => c.querySelector(`[role="group"][aria-label="${label}"]`)!;
+
+describe('hourlySummary / visibleHours', () => {
+  it('tóm tắt có tổng đơn, tiền, giờ cao điểm; chưa có đơn thì nói thẳng', () => {
+    expect(hourlySummary(SUMMARY)).toBe('13 đơn · 2.800.000đ · cao điểm 11h (8 đơn)');
+    expect(hourlySummary({ hourlyTotal: { orders: 0, amount: 0 }, peakHour: null, hourly })).toBe('Chưa có đơn hợp lệ hôm nay.');
+  });
+  it('chỉ giữ khoảng giờ từ đơn đầu tới đơn cuối', () => {
+    const v = visibleHours(hourly);
+    expect(v[0]!.hour).toBe(9);
+    expect(v[v.length - 1]!.hour).toBe(12);
+    expect(v).toHaveLength(4);
+    expect(visibleHours(hourly.map((h) => ({ ...h, orders: 0 })))).toEqual([]);
+  });
+});
+
+describe('CampaignOpsCard (thẻ "Vận hành 12.12")', () => {
+  it('ba dòng tóm tắt, mặc định đóng; không có nút hành động nào ngoài các dòng mở/đóng', async () => {
+    stub(SUMMARY);
+    const c = await mount();
+    expect(c.querySelector('h3')!.textContent).toBe('Vận hành 12.12');
+    expect(group(c, 'Đơn theo giờ').textContent).toContain('13 đơn');
+    expect(group(c, 'Tồn kho combo').textContent).toContain('3 combo còn hạn');
+    expect(group(c, 'Tồn kho combo').textContent).toContain('1 có món còn từ 5 trở xuống');
+    expect(group(c, 'Mã giảm giá sắp hết lượt').textContent).toContain('2 mã đã dùng từ 80% lượt');
+    expect(c.querySelectorAll('ul')).toHaveLength(0);
+    const buttons = [...c.querySelectorAll('button')];
+    expect(buttons).toHaveLength(3);
+    buttons.forEach((b) => expect(b.hasAttribute('aria-expanded')).toBe(true));
+  });
+
+  it('mở đơn theo giờ: liệt kê giờ có đơn, kèm ghi chú loại đơn nào không tính', async () => {
+    stub(SUMMARY);
+    const c = await mount();
+    click(group(c, 'Đơn theo giờ').querySelector('button')!);
+    await flush();
+    const items = [...group(c, 'Đơn theo giờ').querySelectorAll('li')].map((li) => li.textContent);
+    expect(items[0]).toContain('09h');
+    expect(items[0]).toContain('3 đơn');
+    expect(items.some((t) => t!.includes('11h') && t!.includes('8 đơn') && t!.includes('1.900.000'))).toBe(true);
+    expect(items[items.length - 1]).toContain('Không tính đơn thử, huỷ');
+  });
+
+  it('mở combo: số bộ bán được, "đang tắt", món sắp hết (hết hàng tô đỏ)', async () => {
+    stub(SUMMARY);
+    const c = await mount();
+    click(group(c, 'Tồn kho combo').querySelector('button')!);
+    await flush();
+    const t = group(c, 'Tồn kho combo').textContent!;
+    expect(t).toContain('Combo Tết Sum Vầy');
+    expect(t).toContain('(đang tắt)');
+    expect(t).toContain('bán được 3 bộ');
+    expect(t).toContain('Nước rửa chén · 500ml');
+    expect(t).toContain('còn 3');
+    expect(t).toContain('hết hàng');
+    expect(t).toContain('bán được 40 bộ');
+  });
+
+  it('mở mã giảm giá: lượt đã dùng / tối đa và mức cảnh báo', async () => {
+    stub(SUMMARY);
+    const c = await mount();
+    click(group(c, 'Mã giảm giá sắp hết lượt').querySelector('button')!);
+    await flush();
+    const t = group(c, 'Mã giảm giá sắp hết lượt').textContent!;
+    expect(t).toContain('XANH1212');
+    expect(t).toContain('500/500 lượt · hết lượt');
+    expect(t).toContain('285/300 lượt · gần hết lượt');
+  });
+
+  it('trống: nói rõ không có combo, không có mã gần hết (kèm số mã đang theo dõi)', async () => {
+    stub({ ...SUMMARY, hourlyTotal: { orders: 0, amount: 0 }, peakHour: null, combos: { total: 0, items: [] }, coupons: { monitored: 4, warnings: [] } });
+    const c = await mount();
+    expect(group(c, 'Đơn theo giờ').textContent).toContain('Chưa có đơn hợp lệ hôm nay.');
+    expect(group(c, 'Tồn kho combo').textContent).toContain('Chưa có combo còn hạn.');
+    expect(group(c, 'Mã giảm giá sắp hết lượt').textContent).toContain('Không mã nào dùng quá 80% lượt (4 mã có giới hạn lượt).');
+    expect(c.querySelectorAll('button')).toHaveLength(1);
+  });
+
+  it('lỗi tải: chỉ thẻ này báo lỗi, có nút thử lại', async () => {
+    stub({ message: 'x' }, 500);
+    const c = await mount();
+    expect(c.textContent).toContain('Không tải được thẻ vận hành 12.12.');
+  });
+});

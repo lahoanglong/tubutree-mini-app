@@ -116,6 +116,7 @@ const EXPECTED: Record<string, Access> = {
   'POST /admin/customer-refunds/:id/release': [KE_TOAN],
   'POST /admin/customer-refunds/:id/verify': [KE_TOAN],
   'GET /admin/dashboard/command-center': ADMIN_ONLY,
+  'GET /admin/dashboard/campaign-ops': ADMIN_ONLY,
   'GET /admin/dashboard/stats': ADMIN_ONLY,
   'GET /admin/dashboard/today': ADMIN_ONLY,
   'GET /admin/dealer-applications': ADMIN_ONLY,

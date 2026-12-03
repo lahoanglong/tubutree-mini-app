@@ -568,6 +568,23 @@ export interface CommandCenterSummary {
   ctvPayouts: { approvedAmount: number; approvedCtvs: number; holdingAmount: number; pendingAmount: number; withdrawingAmount: number; autoWalletTransfer: boolean };
 }
 export const getCommandCenter = () => apiFetch<CommandCenterSummary>('/admin/dashboard/command-center');
+/**
+ * Thẻ "Vận hành 12.12" (chỉ ADMIN, chỉ đọc, `GET /admin/dashboard/campaign-ops`): đơn hôm nay theo giờ (24 dòng, giờ VN), tồn món của combo còn hạn
+ * và mã giảm giá đã dùng từ 80% lượt trở lên.
+ */
+export interface CampaignOpsSummary {
+  generatedAt: string;
+  hourly: { hour: number; orders: number; amount: number }[];
+  hourlyTotal: { orders: number; amount: number };
+  peakHour: number | null;
+  combos: {
+    total: number;
+    items: { id: string; title: string; isActive: boolean; endAt: string; sellable: number | null; lowItems: { sku: string; productName: string; variationName: string | null; stock: number }[] }[];
+  };
+  coupons: { monitored: number; warnings: { code: string; used: number; limit: number; remaining: number; pctUsed: number; endAt: string; level: 'warn' | 'critical' | 'out' }[] };
+  lowStockThreshold: number;
+}
+export const getCampaignOps = () => apiFetch<CampaignOpsSummary>('/admin/dashboard/campaign-ops');
 export const getDashboardStats = () =>
   apiFetch<DashboardStats>('/admin/dashboard/stats');
 /** attention = hàng đợi "Cần xử lý thu gom"; all = mọi đơn có chọn thu gom tái chế. */

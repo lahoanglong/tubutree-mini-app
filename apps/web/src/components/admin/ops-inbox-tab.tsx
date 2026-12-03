@@ -10,6 +10,7 @@ import { formatDateTime } from '@/lib/format-date';
 import { seedDealerClaimFilter, seedPayoutFilter } from './inbox-filter-seeds';
 import { failingCronJobs } from './ops-health-crons';
 import { useOpsInbox } from './use-ops-inbox';
+import { CampaignOpsCard } from './campaign-ops-card';
 import { CommandCenterCard } from './command-center-card';
 import { LoadError } from './ui';
 
@@ -156,6 +157,7 @@ export function OpsInboxTab({ onOpen: openTab, onOpenStat, onOpenHealth, isAdmin
       {isAdmin && onOpenHealth && <HealthNotice onOpen={onOpenHealth} />}
       {isAdmin && <TodayStats onOpenStat={onOpenStat} />}
       {isAdmin && <CommandCenterCard />}
+      {isAdmin && <CampaignOpsCard />}
       <h3 className="text-sm font-semibold text-stone-900">Việc đang chờ{open.length > 0 ? ` (${open.length})` : ''}</h3>
       {open.length === 0 && (
         <p className="flex items-center gap-2 rounded-card border border-success-fg bg-success-bg px-4 py-3 text-sm text-success-fg">

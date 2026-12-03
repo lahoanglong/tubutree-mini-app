@@ -404,6 +404,16 @@ export const test = base.extend<{ api: MockApi; visualCapture: void }>({
       // Ô KPI đầu tab Đơn hàng (admin) đọc số đếm vận hành ở mọi lần mở tab; spec kiểm ô KPI tự mock số khác 0.
       api.fallback('GET', '/admin/orders/ops-counts', { guestWeb: 0, guestWebUnmerged: 0, bankTransferPending: 0, bankTransferOverdue: 0, overdueCancelled: 0, ttlHours: 24 });
       // Trang Hôm nay của ADMIN đọc thẻ "Điều phối hôm nay" ở mọi lần mở /admin; mặc định chưa có đơn, hàng sắp hết hay hoa hồng chờ chi.
+      // Thẻ "Vận hành 12.12" cùng trang: mặc định chưa có đơn, combo hay mã gần hết lượt.
+      api.fallback('GET', '/admin/dashboard/campaign-ops', {
+        generatedAt: '2026-11-24T01:00:00.000Z',
+        hourly: Array.from({ length: 24 }, (_, hour) => ({ hour, orders: 0, amount: 0 })),
+        hourlyTotal: { orders: 0, amount: 0 },
+        peakHour: null,
+        combos: { total: 0, items: [] },
+        coupons: { monitored: 0, warnings: [] },
+        lowStockThreshold: 5,
+      });
       api.fallback('GET', '/admin/dashboard/command-center', {
         generatedAt: '2026-11-24T01:00:00.000Z',
         ordersToday: {

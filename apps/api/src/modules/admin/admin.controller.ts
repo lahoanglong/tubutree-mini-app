@@ -534,6 +534,12 @@ export class AdminController {
     return this.admin.getCommandCenter();
   }
 
+  /** Thẻ "Vận hành 12.12" (chỉ đọc): đơn hôm nay theo giờ, tồn các món combo còn hạn, mã giảm giá sắp hết lượt. */
+  @Get('dashboard/campaign-ops')
+  dashboardCampaignOps() {
+    return this.admin.getCampaignOps();
+  }
+
   @Get('dealer-applications')
   dealerApps(@Query() q: DealerAppsQuery) {
     return this.admin.listDealerApplications(q.status, q.page, q.limit, q.order);
