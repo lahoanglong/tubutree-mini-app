@@ -7,14 +7,14 @@ import { COUPON_PER_PERSON_CODE } from './coupon-abuse';
 
 const ADDR = { recipient: 'A', phone: '0912345678', street: '12 ngõ 34 Cầu Giấy', ward: 'Dịch Vọng', district: 'Cầu Giấy', province: 'Hà Nội' };
 
-function setup(opts: { mode?: unknown; perUserLimit?: number; priors?: { userId: string; orderId: string; addr: Record<string, unknown>; status?: string }[]; configFails?: boolean } = {}) {
+function setup(opts: { mode?: unknown; perUserLimit?: number; priors?: { userId: string; orderId: string; addr: Record<string, unknown> }[]; configFails?: boolean } = {}) {
   const priors = opts.priors ?? [];
   const prisma = {
     coupon: { findUnique: jest.fn().mockResolvedValue({ id: 'c1', perUserLimit: opts.perUserLimit ?? 1 }) },
     couponRedemption: { findMany: jest.fn().mockResolvedValue(priors.map((p) => ({ userId: p.userId, orderId: p.orderId }))) },
     order: {
-      findMany: jest.fn().mockImplementation(async ({ where }: { where: { id: { in: string[] }; status: { notIn: string[] } } }) =>
-        priors.filter((p) => where.id.in.includes(p.orderId) && !where.status.notIn.includes(p.status ?? 'DELIVERED')).map((p) => ({ id: p.orderId, shippingAddress: p.addr })),
+      findMany: jest.fn().mockImplementation(async ({ where }: { where: { id: { in: string[] } } }) =>
+        priors.filter((p) => where.id.in.includes(p.orderId)).map((p) => ({ id: p.orderId, shippingAddress: p.addr })),
       ),
     },
   };
@@ -68,18 +68,26 @@ describe('CouponAbuseGuard.enforce', () => {
     expect(analytics.recordBestEffort.mock.calls[0]![0].props.mode).toBe('report');
   });
 
-  it('không trùng (khác SĐT và địa chỉ), đơn của người dùng mã đã huỷ/hoàn, mã không giới hạn theo người: không ghi, không chặn', async () => {
+  it('không trùng (khác SĐT và địa chỉ), mã không giới hạn theo người: không ghi, không chặn', async () => {
     const other = { recipient: 'B', phone: '0987654321', street: '99 Lê Lợi', ward: 'Bến Nghé', district: 'Quận 1', province: 'Hồ Chí Minh' };
     for (const setupOpts of [
       { mode: 'block', priors: [{ userId: 'u2', orderId: 'o2', addr: other }] },
-      { mode: 'block', priors: [{ ...sameRow, status: 'CANCELLED' }] },
-      { mode: 'block', priors: [{ ...sameRow, status: 'RETURNED' }] },
       { mode: 'block', perUserLimit: 0, priors: [sameRow] },
     ]) {
       const { guard, analytics } = setup(setupOpts);
       await expect(guard.enforce(input)).resolves.toBeUndefined();
       expect(analytics.recordBestEffort).not.toHaveBeenCalled();
     }
+  });
+
+  it('block: chỉ trùng địa chỉ (khác SĐT) thì chỉ báo cáo, KHÔNG chặn; trùng SĐT khác địa chỉ thì chặn', async () => {
+    const otherPhone = { ...ADDR, phone: '0987654321' };
+    const a = setup({ mode: 'block', priors: [{ ...sameRow, addr: otherPhone }] });
+    await expect(a.guard.enforce(input)).resolves.toBeUndefined();
+    expect(a.analytics.recordBestEffort.mock.calls[0]![0].props).toMatchObject({ matchedOn: 'address', blocked: false });
+    const otherAddr = { ...ADDR, street: '77 Phố Huế', ward: 'Ngô Thì Nhậm', district: 'Hai Bà Trưng' };
+    const b = setup({ mode: 'block', priors: [{ ...sameRow, addr: otherAddr }] });
+    await expect(b.guard.enforce(input)).rejects.toBeInstanceOf(BadRequestException);
   });
 
   it('lỗi đọc dữ liệu ở chế độ block không làm hỏng đơn (nuốt, không chặn)', async () => {

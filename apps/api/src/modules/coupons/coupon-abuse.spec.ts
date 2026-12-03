@@ -57,9 +57,10 @@ describe('matchPriorRedemptions', () => {
     expect(matchPriorRedemptions(me, [prior('u2', addr({ phone: '0987654321', street: '99 Lê Lợi', ward: 'Bến Nghé', district: 'Quận 1', province: 'Hồ Chí Minh' }))], 1)).toBeNull();
   });
 
-  it('mã cho N lần: cần đủ N tài khoản khác trùng mới coi là lạm dụng; mỗi tài khoản đếm một lần', () => {
+  it('mã cho N lần: cần đủ N LƯỢT dùng của tài khoản khác trùng dấu (một tài khoản dùng đủ N lần cũng tính); danh sách tài khoản không lặp', () => {
     const p = [prior('u2', addr()), prior('u2', addr()), prior('u3', addr())];
-    expect(matchPriorRedemptions(me, p.slice(0, 2), 2)).toBeNull();
+    expect(matchPriorRedemptions(me, p.slice(0, 1), 2)).toBeNull();
+    expect(matchPriorRedemptions(me, p.slice(0, 2), 2)?.otherUsers).toEqual(['u2']);
     expect(matchPriorRedemptions(me, p, 2)?.otherUsers).toEqual(['u2', 'u3']);
   });
 

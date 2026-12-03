@@ -65,7 +65,7 @@ export class CouponAbuseGuard {
     });
     if (redemptions.length === 0) return null;
     const orders = await this.prisma.order.findMany({
-      where: { id: { in: redemptions.map((r) => r.orderId!) }, status: { notIn: ['CANCELLED', 'RETURNED'] } },
+      where: { id: { in: redemptions.map((r) => r.orderId!) } },
       select: { id: true, shippingAddress: true },
     });
     const addressByOrder = new Map(orders.map((o) => [o.id, o.shippingAddress]));
@@ -86,6 +86,8 @@ export class CouponAbuseGuard {
     }
     if (!match) return;
     const marks = marksOf(input.shippingAddress);
+    // Chỉ chặn khi trùng SĐT: địa chỉ trùng một mình có thể là cùng thôn/toà nhà (không có số nhà), chỉ báo cáo.
+    const blocked = mode === 'block' && match.matchedOn !== 'address';
     await this.analytics.recordBestEffort({
       eventName: COUPON_ABUSE_EVENT,
       userId: input.userId,
@@ -97,11 +99,11 @@ export class CouponAbuseGuard {
         priorUserIds: match.otherUsers.slice(0, COUPON_ABUSE_PRIOR_USERS_IN_EVENT),
         phoneMark: markDigest('phone', marks.phone),
         addressMark: markDigest('address', marks.address),
-        blocked: mode === 'block',
+        blocked,
         mode,
       },
     });
-    if (mode === 'block') {
+    if (blocked) {
       throw new BadRequestException({ statusCode: 400, error: 'Bad Request', code: COUPON_PER_PERSON_CODE, message: COUPON_PER_PERSON_MESSAGE });
     }
   }

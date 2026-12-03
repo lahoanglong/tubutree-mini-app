@@ -86,21 +86,25 @@ export interface AbuseMatch {
 }
 
 /**
- * So người đặt với các lượt dùng mã của TÀI KHOẢN KHÁC. Trùng khi cùng SĐT hoặc cùng địa chỉ. Mã `perUserLimit` N: chỉ tính là lạm dụng khi số tài khoản khác
- * trùng dấu đạt N (mã một lần: một tài khoản khác là đủ); `perUserLimit` ≤ 0 (không giới hạn) thì không có gì để lạm dụng.
+ * So người đặt với các lượt dùng mã của TÀI KHOẢN KHÁC. Trùng khi cùng SĐT hoặc cùng địa chỉ. Mã `perUserLimit` N: chỉ tính là lạm dụng khi số LƯỢT dùng của tài khoản khác
+ * trùng dấu đạt N (mã một lần: một lượt là đủ; mã 2 lần: tài khoản khác đã dùng 2 lượt thì lượt của người này là lượt thứ 3 của cùng một người); `perUserLimit` ≤ 0 (không giới hạn) thì không có gì để lạm dụng.
  */
 export function matchPriorRedemptions(current: { userId: string; marks: PersonMarks }, priors: readonly PriorRedemption[], perUserLimit: number): AbuseMatch | null {
   if (!(perUserLimit > 0)) return null;
   if (!current.marks.phone && !current.marks.address) return null;
   const byPhone = new Set<string>();
   const byAddress = new Set<string>();
+  let uses = 0;
   for (const p of priors) {
     if (p.userId === current.userId) continue;
-    if (current.marks.phone && p.marks.phone === current.marks.phone) byPhone.add(p.userId);
-    if (current.marks.address && p.marks.address === current.marks.address) byAddress.add(p.userId);
+    const phoneHit = !!current.marks.phone && p.marks.phone === current.marks.phone;
+    const addressHit = !!current.marks.address && p.marks.address === current.marks.address;
+    if (phoneHit) byPhone.add(p.userId);
+    if (addressHit) byAddress.add(p.userId);
+    if (phoneHit || addressHit) uses += 1;
   }
   const users = [...new Set([...byPhone, ...byAddress])];
-  if (users.length < perUserLimit) return null;
+  if (uses < perUserLimit) return null;
   return { matchedOn: byPhone.size > 0 && byAddress.size > 0 ? 'both' : byPhone.size > 0 ? 'phone' : 'address', otherUsers: users };
 }
 

@@ -21,7 +21,7 @@ export function CouponAbuseCard() {
         {r.blocked > 0 ? `, đã chặn ${r.blocked}` : ''}
       </summary>
       <p className="mt-2 text-xs text-stone-600">
-        Cùng SĐT hoặc cùng địa chỉ giao với tài khoản khác đã dùng mã. Có thể là người trong một nhà, nên chỉ cảnh báo, chưa chặn.
+        Cùng SĐT hoặc cùng địa chỉ giao với tài khoản khác đã dùng mã. Có thể là người trong một nhà. Chỉ trùng SĐT mới bị chặn (khi bật chặn), trùng địa chỉ một mình chỉ cảnh báo.
         {r.truncated ? ' Số liệu đã chạm trần đọc nên thấp hơn thực tế.' : ''}
       </p>
       <ul className="mt-2 space-y-1">
