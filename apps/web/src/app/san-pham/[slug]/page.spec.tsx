@@ -12,6 +12,8 @@ const api = vi.hoisted(() => ({
   related: [] as unknown,
   together: [] as unknown,
   guides: [] as unknown,
+  questions: null as unknown,
+  questionPaths: [] as string[],
   bundles: { combos: [], addons: [] } as unknown,
   serverFails: false,
   auth: { status: 'idle', initialized: true, sessionUnavailable: false, user: null } as Record<string, unknown>,
@@ -66,6 +68,11 @@ vi.mock('@/lib/core-http-server', () => ({
         return api.compare;
       }
       if (path.startsWith('/articles/for-product/')) return api.guides;
+      if (/\/questions(\?|$)/.test(path)) {
+        api.questionPaths.push(path);
+        if (api.questions === null) throw new Error('404');
+        return api.questions;
+      }
       return path.endsWith('/related') ? api.related : api.together;
     },
   }),
@@ -151,6 +158,8 @@ beforeEach(() => {
   api.related = [];
   api.together = [];
   api.guides = [];
+  api.questions = { enabled: false, total: 0, items: [] };
+  api.questionPaths = [];
   api.bundles = { combos: [], addons: [] };
   api.serverFails = false;
   api.auth = { status: 'idle', initialized: true, sessionUnavailable: false, user: null };
@@ -423,6 +432,81 @@ describe('/san-pham/[slug] — khối "Cẩm nang liên quan"', () => {
     const c = await mount();
     expect(c.querySelector('[data-pdp-block="guides"]')).toBeNull();
     expect(c.querySelector('h1')!.textContent).toBe('Dầu gội bồ kết');
+  });
+});
+
+describe('/san-pham/[slug] — Hỏi đáp (cờ catalog.qa_enabled)', () => {
+  const qa = (n: number, over: Record<string, unknown> = {}) => ({
+    id: `hd-${n}`,
+    title: `Câu hỏi ${n}: dùng cho bé được không?`,
+    body: `Nội dung ${n}`,
+    createdAt: '2026-11-20T03:00:00.000Z',
+    answerCount: 1,
+    answer: { body: `Được ạ, trả lời ${n}.`, badge: null, createdAt: '2026-11-20T04:00:00.000Z' },
+    ...over,
+  });
+  const ldBlocks = (c: HTMLElement) => Array.from(c.querySelectorAll('script[type="application/ld+json"]')).map((s) => JSON.parse(s.textContent!));
+  const faqPages = (c: HTMLElement) => ldBlocks(c).filter((b) => b['@type'] === 'FAQPage');
+
+  it('cờ tắt (API trả enabled:false): không có khối, không thêm JSON-LD, ô lưới chứa nó rỗng để tự ẩn', async () => {
+    const c = await mount();
+    expect(api.questionPaths).toEqual(['/products/dau-goi-bo-ket/questions?limit=3']);
+    expect(c.querySelector('[data-section="pdp-qa"]')).toBeNull();
+    expect(c.textContent).not.toContain('Đặt câu hỏi');
+    expect(ldBlocks(c).map((b) => b['@type'])).not.toContain('FAQPage');
+    const cell = [...c.querySelectorAll('[data-testid="pdp-below-cols"] > div')].find((el) => el.className.includes('empty:hidden') && el.innerHTML === '');
+    expect(cell).toBeDefined();
+  });
+
+  it('có câu hỏi đã trả lời: khối "Hỏi đáp" đứng giữa Đánh giá và So sánh như Mini App, trước dải cam kết, không chen vào khối mua', async () => {
+    api.compare = COMPARE;
+    api.questions = { enabled: true, total: 2, items: [qa(1, { answer: { body: 'Dạ được ạ.', badge: 'EXPERT', createdAt: '2026-11-20T04:00:00.000Z' } }), qa(2, { answerCount: 3 })] };
+    const c = await mount();
+    await flush(6);
+    const block = c.querySelector('[data-pdp-block="qa"]')!;
+    expect(block).not.toBeNull();
+    expect(c.querySelectorAll('[data-pdp-block="qa"]')).toHaveLength(1);
+    expect(block.querySelectorAll('[data-testid="pdp-qa-item"]')).toHaveLength(2);
+    expect(block.textContent).toContain('Chuyên gia Tubu');
+    expect(block.textContent).toContain('3 câu trả lời');
+    const blocks = Array.from(c.querySelectorAll('[data-pdp-block]')).map((el) => el.getAttribute('data-pdp-block'));
+    expect(blocks.slice(blocks.indexOf('reviews'), blocks.indexOf('promises') + 1)).toEqual(['reviews', 'qa', 'compare', 'promises']);
+    expect(blocks).toEqual(PDP_BLOCK_ORDER.filter((b) => blocks.includes(b)));
+    expect(c.querySelector('[data-pdp-block="variations"]')!.contains(block)).toBe(false);
+  });
+
+  it('"Đặt câu hỏi" mang slug và tên món sang Cộng đồng; mỗi câu hỏi là link tới bài', async () => {
+    api.questions = { enabled: true, total: 1, items: [qa(1)] };
+    const c = await mount();
+    const links = Array.from(c.querySelectorAll<HTMLAnchorElement>('[data-section="pdp-qa"] a')).map((a) => a.getAttribute('href'));
+    expect(links).toHaveLength(2);
+    expect(links).toContain('/cong-dong/hd-1');
+    expect(links).toContain(`/cong-dong?hoi=dau-goi-bo-ket&hoiTen=${encodeURIComponent('Dầu gội bồ kết')}`);
+  });
+
+  it('JSON-LD: một FAQPage RIÊNG chỉ gồm các câu đang hiện trong HTML, tách khỏi FAQPage viết sẵn của trang', async () => {
+    api.questions = { enabled: true, total: 2, items: [qa(1), qa(2)] };
+    api.product = { ...PRODUCT, description: '<h3>Dầu gội bồ kết có thành phần gì?</h3><p>Bồ kết và gừng.</p>' };
+    const c = await mount();
+    const faqs = faqPages(c);
+    expect(faqs).toHaveLength(2);
+    expect(faqs[0].mainEntity.map((q: { name: string }) => q.name)).toEqual(['Dầu gội bồ kết có thành phần gì?']);
+    const asked = faqs[1].mainEntity as { name: string; acceptedAnswer: { text: string } }[];
+    expect(asked.map((q) => q.name)).toEqual(['Câu hỏi 1: dùng cho bé được không?', 'Câu hỏi 2: dùng cho bé được không?']);
+    expect(asked.map((q) => q.acceptedAnswer.text)).toEqual(['Được ạ, trả lời 1.', 'Được ạ, trả lời 2.']);
+    const html = c.querySelector('[data-section="pdp-qa"]')!.textContent!;
+    for (const q of asked) {
+      expect(html).toContain(q.name);
+      expect(html).toContain(q.acceptedAnswer.text);
+    }
+  });
+
+  it('tải lỗi (API bản cũ chưa có endpoint, 404 hay 5xx): trang vẫn dựng đủ, chỉ thiếu khối và JSON-LD của nó', async () => {
+    api.questions = null;
+    const c = await mount();
+    expect(c.querySelector('[data-section="pdp-qa"]')).toBeNull();
+    expect(c.querySelector('h1')!.textContent).toBe('Dầu gội bồ kết');
+    expect(faqPages(c)).toHaveLength(0);
   });
 });
 
@@ -971,6 +1055,11 @@ describe('/san-pham/[slug] — bố cục máy tính và khối mới (P8)', () 
     };
     api.bundles = BUNDLES_FOR_ORDER;
     api.compare = COMPARE;
+    api.questions = {
+      enabled: true,
+      total: 1,
+      items: [{ id: 'hd-1', title: 'Dùng cho bé được không?', body: 'Nội dung', createdAt: '2026-11-20T03:00:00.000Z', answerCount: 1, answer: { body: 'Được ạ.', badge: null, createdAt: '2026-11-20T04:00:00.000Z' } }],
+    };
     api.related = [{ id: 'r1', slug: 'sp-1', brand: 'Xanh Việt', name: 'Gợi ý 1', thumbnail: null, basePrice: 90000, salePrice: null, isFeatured: false, inStock: true }];
     api.refillPairs = { p1: REFILL_PAIR };
     const c = await mount();

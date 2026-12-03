@@ -57,6 +57,7 @@ export function PostComposer({
   onPosted,
   eventId,
   eventTitle,
+  initialProduct,
 }: {
   open: boolean;
   onClose: () => void;
@@ -64,6 +65,8 @@ export function PostComposer({
   onPosted: (message: string) => void;
   eventId?: string;
   eventTitle?: string;
+  /** Món gắn sẵn (từ nút "Đặt câu hỏi" ở trang sản phẩm). Chỉ đọc lúc dựng: đổi món thì phía trên đặt `key` mới. */
+  initialProduct?: ProductSuggestion;
 }) {
   const defaultKind: ComposeKind = eventId ? 'SHOWCASE' : 'QUESTION';
   const [kind, setKind] = useState<ComposeKind>(defaultKind);
@@ -71,7 +74,7 @@ export function PostComposer({
   const [title, setTitle] = useState('');
   const [body, setBody] = useState('');
   const [images, setImages] = useState<string[]>([]);
-  const [products, setProducts] = useState<ProductSuggestion[]>([]);
+  const [products, setProducts] = useState<ProductSuggestion[]>(initialProduct ? [initialProduct] : []);
   const [tagsRaw, setTagsRaw] = useState('');
   // Đăng lúc ảnh còn đang lên sẽ đăng bài thiếu ảnh.
   const { busy: imagesBusy, onBusyChange } = useUploadBusy();
@@ -84,7 +87,7 @@ export function PostComposer({
     setTitle('');
     setBody('');
     setImages([]);
-    setProducts([]);
+    setProducts(initialProduct ? [initialProduct] : []);
     setTagsRaw('');
   };
 

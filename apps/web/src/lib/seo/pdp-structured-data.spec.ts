@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { ProductDetail } from '../api';
 import type { FlashItem } from '../flash-price';
+import type { ProductQuestions } from '@tubutree/app-core/api/product-questions';
 import { jsonLdScript } from '../product-seo';
 import { pdpCategoryCrumbs, pdpCrumbs, pdpJsonLd, vnDateOf } from './pdp-structured-data';
 
@@ -186,6 +187,65 @@ describe('pdpJsonLd — FAQPage', () => {
   it('chỉ có hỏi–đáp của khối "Hỏi nhanh" (mô tả không có câu hỏi): vẫn có FAQPage', () => {
     const faq = byType(pdpJsonLd({ product: BASE, url: URL, now: NOW, faq: [{ q: 'Dầu gội bồ kết có bản Refill không?', a: 'Có: Túi Refill 1L.' }] }), 'FAQPage')!;
     expect(faq.mainEntity).toEqual([{ '@type': 'Question', name: 'Dầu gội bồ kết có bản Refill không?', acceptedAnswer: { '@type': 'Answer', text: 'Có: Túi Refill 1L.' } }]);
+  });
+});
+
+describe('pdpJsonLd — FAQPage của khối "Hỏi đáp" (khách hỏi)', () => {
+  const qa = (id: string, title: string, answer: string, over: Partial<ProductQuestions['items'][number]> = {}): ProductQuestions['items'][number] => ({
+    id, title, body: title, createdAt: '2026-11-20T03:00:00.000Z', answerCount: 1, answer: { body: answer, badge: null, createdAt: '2026-11-20T04:00:00.000Z' }, ...over,
+  });
+  const QUESTIONS: ProductQuestions = {
+    enabled: true,
+    total: 2,
+    items: [qa('q1', 'Dùng được cho bình sữa không?', 'Được, xả lại nước sạch là xong.', { answer: { body: 'Được, xả lại nước sạch là xong.', badge: 'EXPERT', createdAt: '2026-11-20T04:00:00.000Z' } }), qa('q2', 'Một chai dùng được bao lâu?', 'Khoảng một tháng cho gia đình ba người.', { answerCount: 3 })],
+  };
+  const faqs = (list: Record<string, unknown>[]) => list.filter((b) => b['@type'] === 'FAQPage') as Record<string, any>[];
+
+  it('thêm MỘT FAQPage riêng: mỗi câu Question + acceptedAnswer đúng chữ khối đang vẽ, không kèm tên người hỏi hay trả lời', () => {
+    const list = pdpJsonLd({ product: BASE, url: URL, now: NOW, questions: QUESTIONS });
+    expect(list.map((b) => b['@type'])).toEqual(['Product', 'BreadcrumbList', 'FAQPage']);
+    expect(faqs(list)[0]).toEqual({
+      '@context': 'https://schema.org',
+      '@type': 'FAQPage',
+      mainEntity: [
+        { '@type': 'Question', name: 'Dùng được cho bình sữa không?', acceptedAnswer: { '@type': 'Answer', text: 'Được, xả lại nước sạch là xong.' } },
+        { '@type': 'Question', name: 'Một chai dùng được bao lâu?', acceptedAnswer: { '@type': 'Answer', text: 'Khoảng một tháng cho gia đình ba người.' } },
+      ],
+    });
+    expect(JSON.stringify(list)).not.toMatch(/author|Chuyên gia/);
+  });
+
+  it('đứng cạnh FAQPage viết sẵn của trang chứ không trộn vào: hai khối, câu của khách đứng sau', () => {
+    const p = { ...BASE, description: '<h3>Dầu gội bồ kết có thành phần gì?</h3><p>Bồ kết, gừng và bưởi.</p>' };
+    const list = faqs(pdpJsonLd({ product: p, url: URL, now: NOW, questions: QUESTIONS }));
+    expect(list).toHaveLength(2);
+    expect(list[0]!.mainEntity.map((q: { name: string }) => q.name)).toEqual(['Dầu gội bồ kết có thành phần gì?']);
+    expect(list[1]!.mainEntity.map((q: { name: string }) => q.name)).toEqual(['Dùng được cho bình sữa không?', 'Một chai dùng được bao lâu?']);
+  });
+
+  it('chỉ khai các câu khối vẽ: tối đa 3, bỏ câu thiếu tiêu đề hoặc thiếu chữ trả lời', () => {
+    const many: ProductQuestions = {
+      enabled: true,
+      total: 6,
+      items: [qa('a', 'Câu A?', 'Trả lời A.'), qa('b', '  ', 'Trả lời B.'), qa('c', 'Câu C?', '   '), qa('d', 'Câu D?', 'Trả lời D.'), qa('e', 'Câu E?', 'Trả lời E.'), qa('f', 'Câu F?', 'Trả lời F.')],
+    };
+    const names = faqs(pdpJsonLd({ product: BASE, url: URL, now: NOW, questions: many }))[0]!.mainEntity.map((q: { name: string }) => q.name);
+    expect(names).toEqual(['Câu A?', 'Câu D?', 'Câu E?']);
+  });
+
+  it('cờ tắt, không có câu nào, API bản cũ hay lỗi (undefined): không có FAQPage', () => {
+    for (const questions of [{ enabled: false, total: 0, items: [] }, { enabled: true, total: 0, items: [] }, undefined, { items: QUESTIONS.items } as unknown as ProductQuestions]) {
+      expect(faqs(pdpJsonLd({ product: BASE, url: URL, now: NOW, questions })), JSON.stringify(questions)).toHaveLength(0);
+    }
+  });
+
+  it('chữ có "<" hay </script> vẫn an toàn khi nhúng', () => {
+    const risky: ProductQuestions = { enabled: true, total: 1, items: [qa('x', 'Giá < 100k </script>?', 'Có <b>.')] };
+    const ld = faqs(pdpJsonLd({ product: BASE, url: URL, now: NOW, questions: risky }))[0]!;
+    const out = jsonLdScript(ld);
+    expect(out).not.toContain('<');
+    expect(JSON.parse(out)).toEqual(ld);
+    expect(ld.mainEntity[0].name).toBe('Giá < 100k </script>?');
   });
 });
 

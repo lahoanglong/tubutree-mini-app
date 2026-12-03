@@ -6,6 +6,7 @@ import { AlertCircle, ChevronRight, MapPin } from 'lucide-react';
 import { fillCopy } from '@tubutree/app-core/shop-copy';
 import { fetchArticlesForProduct } from '@tubutree/app-core/api/articles';
 import { fetchProductBundles } from '@tubutree/app-core/api/bundle';
+import { fetchProductQuestions } from '@tubutree/app-core/api/product-questions';
 import { fetchBoughtTogether, fetchCatalog, fetchCategories, fetchRelated } from '@tubutree/app-core/api/catalog';
 import { pdpCategoryLinks, pdpCategoryTrail, pdpGeneratedFaq, pdpRefillLink } from '@tubutree/app-core/commerce/pdp-link-hub';
 import { pdpDescriptionLead } from '@tubutree/app-core/commerce/pdp-highlights';
@@ -54,6 +55,7 @@ import { PdpLinkHub } from './pdp-link-hub';
 import { PdpDescription, PdpIngredients, PdpPromises, PdpRating, PdpRefillLandingLink } from './pdp-sections';
 import { PdpStory } from './pdp-story';
 import { PdpOriginGuide } from './pdp-origin-guide';
+import { PdpQa } from './pdp-qa';
 import { pdpOriginView } from '@tubutree/app-core/commerce/pdp-origin';
 import BackLink from '@/components/back-link';
 import { ShopTopBar } from '@/components/mini/shop-top-bar';
@@ -104,7 +106,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
   if (!product) notFound();
   const http = createServerHttp();
   const bundlesFetchedAt = Date.now();
-  const [related, boughtTogether, bundles, flashAll, publicConfig, compare, refillPairs, sameCategory, guides] = await Promise.all([
+  const [related, boughtTogether, bundles, flashAll, publicConfig, compare, refillPairs, sameCategory, guides, questions] = await Promise.all([
     orUndefined(fetchRelated(http, product.slug)),
     orUndefined(fetchBoughtTogether(http, product.slug)),
     orUndefined(fetchProductBundles(http, product.slug)),
@@ -127,6 +129,8 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
     ),
     // "Cẩm nang liên quan" (tối đa 3 bài đã đăng gắn sản phẩm này): khối phụ, lỗi hay API bản cũ chưa có endpoint thì bỏ khối, trang vẫn dựng.
     orUndefined(fetchArticlesForProduct(http, product.slug)),
+    // "Hỏi đáp" (tối đa 3 câu hỏi đã có trả lời, cờ catalog.qa_enabled): cờ tắt thì máy chủ trả rỗng; lỗi hay API bản cũ thì bỏ khối.
+    orUndefined(fetchProductQuestions(http, product.slug)),
   ]);
   // Hết giờ rồi thì không đưa vào HTML: lần tải ngay sau đó sẽ không còn, thanh Giờ vàng biến mất và trang nhảy.
   const generatedAt = Date.now();
@@ -415,6 +419,10 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
                   <ProductReviews slug={product.slug} />
                 </Suspense>
               </div>
+              {/* Như Mini App: Hỏi đáp đứng giữa Đánh giá và So sánh. Từ lg ô này chiếm cả hàng; lưới xếp dày nên So sánh vẫn lấp ô trống cạnh Đánh giá. */}
+              <div className="min-w-0 empty:hidden lg:col-span-2">
+                <PdpQa data={questions} productSlug={product.slug} productName={product.name} />
+              </div>
               {hasCompare && (
                 <div className="min-w-0">
                   <PdpCompare data={compare} />
@@ -450,7 +458,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
       </PdpSelectionProvider>
       </FlashSalesSeed>
 
-      {pdpJsonLd({ product, url: productUrl, policy: productPolicy, flash, now: generatedAt, faq: linkFaq, categoryTrail }).map((ld, i) => (
+      {pdpJsonLd({ product, url: productUrl, policy: productPolicy, flash, now: generatedAt, faq: linkFaq, categoryTrail, questions }).map((ld, i) => (
         <script key={i} type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdScript(ld) }} />
       ))}
     </main>

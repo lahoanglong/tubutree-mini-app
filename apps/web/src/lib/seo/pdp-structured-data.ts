@@ -1,10 +1,12 @@
 import { canonicalBrandName } from '@tubutree/app-core/brand-origins';
+import type { ProductQuestions } from '@tubutree/app-core/api/product-questions';
 import { fillCopy } from '@tubutree/app-core/shop-copy';
 import type { ProductDetail } from '../api';
 import { runningFlash, variationPricing, type FlashItem } from '../flash-price';
 import { browseText } from '../browse-text';
 import { browseBreadcrumb, browseCanonicalPath } from '../home-seo';
 import { faqPageJsonLd } from '../page-seo';
+import { shownProductQuestions } from '../pdp-qa';
 import { breadcrumbJsonLd, productJsonLd, type ApprovedSeo, type Crumb, type ProductPolicySeo } from '../product-seo';
 import { productFaqItems } from './product-faq';
 
@@ -47,16 +49,19 @@ interface PdpJsonLdInput {
   faq?: readonly { q: string; a: string }[];
   /** Vệt danh mục của sản phẩm (gốc → lá, `pdpCategoryTrail`): có thì thêm BreadcrumbList thứ hai theo danh mục. */
   categoryTrail?: readonly { id: string; name: string }[];
+  /** Hỏi đáp của khối "Hỏi đáp" (`GET /products/:slug/questions`): chỉ các câu khối đang vẽ (`shownProductQuestions`) được khai. */
+  questions?: ProductQuestions;
 }
 
 const questionKey = (q: string) => q.replace(/\s+/g, ' ').trim().toLowerCase();
 
 /**
  * Các khối JSON-LD của trang sản phẩm, mỗi khối một thẻ `<script>`: Product (giá như khách thấy ở lần vẽ đầu, gồm Giờ vàng nếu đang chạy),
- * BreadcrumbList theo nhãn (vệt hiển thị đầu trang) và theo danh mục khi có, và MỘT FAQPage gộp hỏi–đáp mô tả viết sẵn với hỏi–đáp của khối
- * "Hỏi nhanh" (câu trùng giữ câu của mô tả). AggregateRating chỉ có khi API báo ít nhất một đánh giá hiển thị (xem `productJsonLd`).
+ * BreadcrumbList theo nhãn (vệt hiển thị đầu trang) và theo danh mục khi có, và một FAQPage của trang gộp hỏi–đáp mô tả viết sẵn với hỏi–đáp của khối
+ * "Hỏi nhanh" (câu trùng giữ câu của mô tả). Khối "Hỏi đáp" của khách có FAQPage riêng (câu hỏi và câu trả lời hiện ở khối đó, không trộn vào FAQPage
+ * viết sẵn của trang). AggregateRating chỉ có khi API báo ít nhất một đánh giá hiển thị (xem `productJsonLd`).
  */
-export function pdpJsonLd({ product, url, policy, flash, now, faq, categoryTrail }: PdpJsonLdInput): Record<string, unknown>[] {
+export function pdpJsonLd({ product, url, policy, flash, now, faq, categoryTrail, questions }: PdpJsonLdInput): Record<string, unknown>[] {
   const running = runningFlash(flash ?? [], now);
   const priceOf = (v: ProductDetail['variations'][number]) => {
     const r = variationPricing(v, running);
@@ -74,5 +79,7 @@ export function pdpJsonLd({ product, url, policy, flash, now, faq, categoryTrail
     items.push({ q: f.q, a: f.a });
   }
   if (items.length > 0) blocks.push(faqPageJsonLd(items));
+  const asked = shownProductQuestions(questions);
+  if (asked.length > 0) blocks.push(faqPageJsonLd(asked.map((i) => ({ q: i.title, a: i.answer.body }))));
   return blocks;
 }

@@ -362,6 +362,11 @@ export const SHOP_COPY: Record<string, string> = {
   'addon.cartLine': 'Ưu đãi mua kèm',
   'addon.lost': 'Đã bỏ giá mua kèm vì {name} không còn trong giỏ',
   'pdp.boughtTogether': 'Khách thường mua cùng',
+  // Khối Hỏi đáp (cờ catalog.qa_enabled): câu hỏi cộng đồng gắn món, đã có trả lời.
+  'pdp.qa.title': 'Hỏi đáp',
+  'pdp.qa.expert': 'Chuyên gia Tubu',
+  'pdp.qa.ask': 'Đặt câu hỏi',
+  'pdp.qa.answers': '{n} câu trả lời',
   // PDP và giỏ (P8)
   'pdp.offers': 'Ưu đãi',
   'pdp.shipping': 'Vận chuyển',

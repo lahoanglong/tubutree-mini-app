@@ -13,6 +13,7 @@ const mocks = vi.hoisted(() => ({
   fetchForYou: vi.fn(),
   fetchPurchasedItems: vi.fn(),
   fetchCompare: vi.fn(),
+  fetchQuestions: vi.fn(),
   addToCart: vi.fn(),
   fetchRefillPair: vi.fn(),
   authStatus: 'authenticated',
@@ -36,6 +37,10 @@ vi.mock('../services/shop-api', () => ({
   fetchActiveFlashSales: vi.fn().mockResolvedValue([]),
   getCart: vi.fn().mockResolvedValue({ items: [], itemCount: 0 }),
   addToCart: mocks.addToCart,
+}));
+vi.mock('@tubutree/app-core/api/product-questions', async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
+  productQuestionsQuery: (_http: unknown, slug: string) => ({ queryKey: ['product-questions', slug, 3], queryFn: () => mocks.fetchQuestions(slug) }),
 }));
 vi.mock('@tubutree/app-core/api/product-compare', () => ({ fetchProductCompare: (_http: unknown, slug: string) => mocks.fetchCompare(slug) }));
 vi.mock('@tubutree/app-core/refill/refill-saving', async (importOriginal) => ({
@@ -103,6 +108,12 @@ const COMPARE = {
   ],
 };
 
+const QA = {
+  enabled: true,
+  total: 1,
+  items: [{ id: 'q1', title: 'Dùng được cho da nhạy cảm không?', body: 'Mình da nhạy cảm', createdAt: '2026-12-01T03:00:00.000Z', answerCount: 1, answer: { body: 'Dùng được, thử một chấm nhỏ trước.', badge: null, createdAt: '2026-12-01T04:00:00.000Z' } }],
+};
+
 function renderPdp() {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
@@ -129,6 +140,7 @@ describe('ProductDetailPage — sắp xếp thông tin trang sản phẩm (tubu-
     mocks.fetchForYou.mockResolvedValue([card('f1'), card('f2')]);
     mocks.fetchPurchasedItems.mockResolvedValue({ items: [purchased()], nextCursor: null });
     mocks.fetchCompare.mockResolvedValue(COMPARE);
+    mocks.fetchQuestions.mockResolvedValue(QA);
     mocks.addToCart.mockResolvedValue({ items: [], itemCount: 1 });
     mocks.fetchRefillPair.mockResolvedValue({});
     mocks.refillFirst = false;
@@ -202,12 +214,14 @@ describe('ProductDetailPage — sắp xếp thông tin trang sản phẩm (tubu-
     mocks.fetchProduct.mockResolvedValue(product({ ingredients: null, storyConfig: null, shortDesc: null, certifications: [] }));
     mocks.fetchBoughtTogether.mockResolvedValue([]);
     mocks.fetchCompare.mockRejectedValue(Object.assign(new Error('Not Found'), { status: 404 }));
+    mocks.fetchQuestions.mockResolvedValue({ enabled: false, total: 0, items: [] });
     renderPdp();
     await screen.findByRole('heading', { level: 1, name: 'Xà phòng sả chanh' });
     await waitFor(() => expect(block('suggestions')).not.toBeNull());
     await waitFor(() => expect(mocks.fetchCompare).toHaveBeenCalled());
+    await waitFor(() => expect(mocks.fetchQuestions).toHaveBeenCalledWith('xa-phong'));
     const keys = blockKeys();
-    for (const gone of ['rebuy', 'benefits', 'ingredients', 'story', 'addons', 'compare']) expect(keys, gone).not.toContain(gone);
+    for (const gone of ['rebuy', 'benefits', 'ingredients', 'story', 'addons', 'compare', 'qa']) expect(keys, gone).not.toContain(gone);
     expect(keys).toEqual(PDP_BLOCK_ORDER.filter((k) => keys.includes(k)));
     expect(new Set(keys).size).toBe(keys.length);
   });

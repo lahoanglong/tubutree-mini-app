@@ -20,6 +20,7 @@ export const PDP_BLOCK_ORDER = [
   'story', // chỉ khi sản phẩm có câu chuyện riêng được bật
   'addons', // MỘT khối mua kèm: combo thật > FBT > khách thường mua cùng
   'reviews',
+  'qa', // Hỏi đáp (cờ catalog.qa_enabled): chỉ có trong DOM khi có câu hỏi đã trả lời
   'compare',
   'promises', // dải niềm tin + chính sách + chat + mua chung + nội dung CTV
   'suggestions', // cùng thương hiệu, gợi ý
