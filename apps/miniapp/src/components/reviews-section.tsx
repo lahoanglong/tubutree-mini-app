@@ -20,7 +20,11 @@ import { useAuthStore } from '../store/auth';
 import { formatRating } from '@tubutree/app-core/commerce/card-meta';
 import { pickQuickReviews } from '@tubutree/app-core/commerce/pdp-view';
 import {
+  REVIEW_SORT_OPTIONS,
   REVIEW_STEP,
+  asReviewSort,
+  isDefaultReviewView,
+  isSameReviewMoreView,
   reviewFilterChips,
   reviewHasMore,
   reviewListKey,
@@ -30,6 +34,7 @@ import {
   reviewMoreStep,
   reviewSourceBadge,
   type ReviewFilterKey,
+  type ReviewSortKey,
 } from '@tubutree/app-core/commerce/review-filter';
 import '../css/review-gallery.css';
 import { fillCopy } from '@tubutree/app-core/shop-copy';
@@ -173,22 +178,26 @@ export function ReviewsSection({
   // thì form lấy nội dung của đánh giá đó. null = chưa gõ gì: form lấy đánh giá hiện có (sửa) hoặc form trống (viết mới).
   const [edited, setEdited] = useState<{ key: string; draft: ReviewDraft } | null>(null);
   const [filter, setFilter] = useState<ReviewFilterKey>('all');
+  // Thứ tự dòng (W162): mặc định mới nhất như cũ. Đổi thứ tự cũng hỏi máy chủ (thứ tự theo sao không lọc được trên 100 dòng mới nhất).
+  const [sort, setSort] = useState<ReviewSortKey>('newest');
+  const defaultView = isDefaultReviewView(filter, sort);
   const [visible, setVisible] = useState(openCount ?? REVIEW_STEP);
   const qc = useQueryClient();
   const reviewsQ = useQuery({ queryKey: reviewListKey(slug, 'all'), queryFn: () => fetchReviews(slug) });
   // Chip lọc hỏi máy chủ: danh sách đầy đủ chỉ có 100 đánh giá mới nhất, lọc trên đó báo "không có đánh giá khớp" sai.
-  const filteredQ = useQuery({ queryKey: reviewListKey(slug, filter), queryFn: () => fetchReviews(slug, filter), enabled: filter !== 'all' });
+  const filteredQ = useQuery({ queryKey: reviewListKey(slug, filter, sort), queryFn: () => (sort === 'newest' ? fetchReviews(slug, filter) : fetchReviews(slug, filter, undefined, sort)), enabled: !defaultView });
   // Trang sau trang đầu (mỗi trang 100 dòng) chỉ tải khi khách bấm "Xem thêm đánh giá" hết dòng đã tải; đổi chip thì bỏ hết.
   const [moreOn, setMoreOn] = useState(false);
-  const firstNext = (filter === 'all' ? reviewsQ.data : filteredQ.data)?.nextCursor ?? null;
+  const firstNext = (defaultView ? reviewsQ.data : filteredQ.data)?.nextCursor ?? null;
   const moreQ = useInfiniteQuery({
-    queryKey: reviewMoreKey(slug, filter, firstNext ?? ''),
-    queryFn: ({ pageParam }) => fetchReviews(slug, filter, pageParam),
+    queryKey: reviewMoreKey(slug, filter, firstNext ?? '', sort),
+    // Mặc định gọi y như trước khi có sắp xếp (không truyền tham số thứ tự).
+    queryFn: ({ pageParam }) => (sort === 'newest' ? fetchReviews(slug, filter, pageParam) : fetchReviews(slug, filter, pageParam, sort)),
     initialPageParam: firstNext ?? '',
     getNextPageParam: (last) => last.nextCursor ?? undefined,
     enabled: moreOn && firstNext !== null,
     // Trang đầu tải lại mà đổi dòng cuối (vừa có đánh giá mới) thì khoá đổi: giữ các trang đang hiện của cùng chip tới khi bản mới về.
-    placeholderData: (prev, prevQuery) => (prevQuery?.queryKey[3] === filter ? prev : undefined),
+    placeholderData: (prev, prevQuery) => (isSameReviewMoreView(prevQuery?.queryKey, filter, sort) ? prev : undefined),
   });
   // Chỉ hỏi khi đã đăng nhập: khách chưa đăng nhập không có nút viết.
   const eligQ = useQuery({
@@ -258,9 +267,10 @@ export function ReviewsSection({
     reviewsQ,
     filteredQ,
     moreOn ? { pages: moreQ.data?.pages, isFetching: moreQ.isFetching, isError: moreQ.isError } : undefined,
+    sort,
   );
   // Đánh giá mở sẵn chỉ chọn từ trang đầu: trang sau tải thêm không được đổi các dòng đã đứng đầu.
-  const lead = openCount !== undefined && filter === 'all' ? pickQuickReviews(data?.items ?? [], openCount) : [];
+  const lead = openCount !== undefined && defaultView ? pickQuickReviews(data?.items ?? [], openCount) : [];
   const leadIds = new Set(lead.map((r) => r.id));
   const filtered = lead.length > 0 ? [...lead, ...list.items.filter((r) => !leadIds.has(r.id))] : list.items;
   const gallery = data?.mediaGallery ?? [];
@@ -438,6 +448,27 @@ export function ReviewsSection({
               </Chip>
             ))}
           </div>
+          {/* Ô "Sắp xếp" (W162): một ô chọn gọn dưới hàng chip, không thêm hàng chip nào. Đổi thứ tự về trang đầu của thứ tự đó, giữ chip lọc đang chọn. */}
+          <label className="tubu-review-sort">
+            <span>Sắp xếp</span>
+            <select
+              aria-label="Sắp xếp đánh giá"
+              value={sort}
+              onChange={(e) => {
+                haptic('light');
+                setSort(asReviewSort(e.target.value));
+                setVisible(REVIEW_STEP);
+                setMoreOn(false);
+                qc.removeQueries({ queryKey: reviewMorePrefix(slug) });
+              }}
+            >
+              {REVIEW_SORT_OPTIONS.map((o) => (
+                <option key={o.key} value={o.key}>
+                  {o.label}
+                </option>
+              ))}
+            </select>
+          </label>
 
           {list.status === 'loading' ? (
             <ListSkeleton />

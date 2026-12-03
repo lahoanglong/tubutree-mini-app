@@ -1514,3 +1514,55 @@ describe('ReviewsService: imageVersions do trigger DB giữ, mã ứng dụng kh
     expect(data).not.toHaveProperty('imageVersions');
   });
 });
+
+describe('ReviewsService.listByProduct: sắp xếp (W162)', () => {
+  const VISIBLE = { productId: 'p1', isVisible: true };
+  const at = (i: number) => new Date(Date.UTC(2026, 10, 1) - i * 60_000);
+  const row = (i: number, rating = 5) => ({ id: `r${i}`, rating, comment: null, imageVersions: [], videoUrl: null, createdAt: at(i), user: { fullName: 'An', avatarUrl: null } });
+
+  it('không gửi sort: đúng thứ tự và con trỏ cũ (mới nhất trước)', async () => {
+    const prisma = listPrisma(Array.from({ length: 101 }, (_, i) => row(i)), [{ rating: 5, n: 101 }]);
+    const r = await new ReviewsService(prisma, analytics, loyalty).listByProduct('tinh-dau');
+    expect(prisma.review.findMany.mock.calls[0]![0].orderBy).toEqual([{ createdAt: 'desc' }, { id: 'desc' }]);
+    expect(r.nextCursor).toBe(encodeKeysetCursor({ createdAt: at(99), id: 'r99' }));
+    const same = await new ReviewsService(listPrisma(Array.from({ length: 101 }, (_, i) => row(i))), analytics, loyalty).listByProduct('tinh-dau', { sort: 'newest' });
+    expect(same.nextCursor).toBe(r.nextCursor);
+  });
+
+  it('theo sao: orderBy có sao trước, con trỏ mang sao và tên thứ tự, gửi lại thì điều kiện sau con trỏ theo sao', async () => {
+    const prisma = listPrisma(Array.from({ length: 101 }, (_, i) => row(i, 5 - Math.floor(i / 30))), [{ rating: 5, n: 101 }]);
+    const r = await new ReviewsService(prisma, analytics, loyalty).listByProduct('tinh-dau', { sort: 'rating_desc' });
+    expect(prisma.review.findMany.mock.calls[0]![0].orderBy).toEqual([{ rating: 'desc' }, { createdAt: 'desc' }, { id: 'desc' }]);
+    const last = r.items.at(-1)!;
+    expect(last.id).toBe('r99');
+    const next = listPrisma([]);
+    await new ReviewsService(next, analytics, loyalty).listByProduct('tinh-dau', { sort: 'rating_desc', rating: undefined, cursor: r.nextCursor! });
+    const where = next.review.findMany.mock.calls[0]![0].where;
+    expect(where.AND[0]).toEqual(VISIBLE);
+    expect(where.AND[1].OR[0]).toEqual({ rating: { lt: 2 } });
+  });
+
+  it('sort chỉ đổi thứ tự dòng: thống kê, phân bố, số ảnh/video và dải ảnh dùng đúng điều kiện cũ (AggregateRating không đổi)', async () => {
+    const a = listPrisma([row(1, 5), row(2, 1)], [{ rating: 5, n: 10 }, { rating: 1, n: 5 }], 3);
+    const b = listPrisma([row(2, 1), row(1, 5)], [{ rating: 5, n: 10 }, { rating: 1, n: 5 }], 3);
+    const ra = await new ReviewsService(a, analytics, loyalty).listByProduct('tinh-dau');
+    const rb = await new ReviewsService(b, analytics, loyalty).listByProduct('tinh-dau', { sort: 'rating_asc' });
+    expect({ average: rb.average, count: rb.count, distribution: rb.distribution, videoCount: rb.videoCount, photoCount: rb.photoCount }).toEqual({ average: ra.average, count: ra.count, distribution: ra.distribution, videoCount: ra.videoCount, photoCount: ra.photoCount });
+    expect(b.review.groupBy).toHaveBeenCalledWith({ by: ['rating'], where: VISIBLE, _count: { _all: true } });
+    expect(b.review.count).toHaveBeenCalledWith({ where: { ...VISIBLE, videoUrl: { not: null } } });
+  });
+
+  it('sort gộp được với lọc sao/ảnh/video: điều kiện lọc giữ nguyên, chỉ thêm thứ tự', async () => {
+    const prisma = listPrisma([]);
+    await new ReviewsService(prisma, analytics, loyalty).listByProduct('tinh-dau', { rating: 4, media: 'photo', sort: 'rating_asc' });
+    expect(prisma.review.findMany).toHaveBeenCalledWith(expect.objectContaining({ where: { ...VISIBLE, rating: 4, imageVersions: { isEmpty: false } }, orderBy: [{ rating: 'asc' }, { createdAt: 'desc' }, { id: 'desc' }] }));
+  });
+
+  it('con trỏ của thứ tự khác → 400 trước khi tìm sản phẩm', async () => {
+    const prisma = listPrisma([]);
+    const cursor = encodeKeysetCursor({ createdAt: at(1), id: 'r1' });
+    await expect(new ReviewsService(prisma, analytics, loyalty).listByProduct('tinh-dau', { sort: 'rating_desc', cursor })).rejects.toThrow('Con trỏ trang không hợp lệ');
+    expect(prisma.review.findMany).not.toHaveBeenCalled();
+  });
+});
+

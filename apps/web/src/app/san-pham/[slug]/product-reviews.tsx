@@ -20,7 +20,11 @@ import { mini } from '@/components/order-mobile/mobile-ui';
 import { formatRating } from '@tubutree/app-core/commerce/card-meta';
 import { pickQuickReviews } from '@tubutree/app-core/commerce/pdp-view';
 import {
+  REVIEW_SORT_OPTIONS,
   REVIEW_STEP,
+  asReviewSort,
+  isDefaultReviewView,
+  isSameReviewMoreView,
   reviewFilterChips,
   reviewHasMore,
   reviewListKey,
@@ -30,6 +34,7 @@ import {
   reviewMoreStep,
   reviewSourceBadge,
   type ReviewFilterKey,
+  type ReviewSortKey,
 } from '@tubutree/app-core/commerce/review-filter';
 import { fillCopy } from '@tubutree/app-core/shop-copy';
 import {
@@ -163,22 +168,26 @@ export function ProductReviews({ slug }: { slug: string }) {
   const [target, setTarget] = useState<FormTarget | null>(null);
   const [visible, setVisible] = useState(REVIEW_STEP);
   const [filter, setFilter] = useState<ReviewFilterKey>('all');
+  // Thứ tự dòng (W162): mặc định mới nhất như cũ. Đổi thứ tự cũng hỏi máy chủ (thứ tự theo sao không lọc được trên 100 dòng mới nhất).
+  const [sort, setSort] = useState<ReviewSortKey>('newest');
+  const defaultView = isDefaultReviewView(filter, sort);
   // Danh sách đầy đủ (các trang sau) chỉ mở khi khách bấm "Xem thêm đánh giá" hoặc một chip; trước đó chỉ có 2 đánh giá chọn sẵn.
   const [expanded, setExpanded] = useState(false);
   const qc = useQueryClient();
   // Chip lọc hỏi máy chủ: danh sách đầy đủ chỉ có 100 đánh giá mới nhất, lọc trên đó báo "không có đánh giá khớp" sai.
-  const filteredQ = useQuery({ queryKey: reviewListKey(slug, filter), queryFn: () => fetchProductReviews(slug, filter), enabled: filter !== 'all' });
+  const filteredQ = useQuery({ queryKey: reviewListKey(slug, filter, sort), queryFn: () => (sort === 'newest' ? fetchProductReviews(slug, filter) : fetchProductReviews(slug, filter, undefined, sort)), enabled: !defaultView });
   // Trang sau trang đầu (mỗi trang 100 dòng) chỉ tải khi khách bấm "Xem thêm đánh giá" hết dòng đã tải; đổi chip thì bỏ hết.
   const [moreOn, setMoreOn] = useState(false);
-  const firstNext = (filter === 'all' ? listQ.data : filteredQ.data)?.nextCursor ?? null;
+  const firstNext = (defaultView ? listQ.data : filteredQ.data)?.nextCursor ?? null;
   const moreQ = useInfiniteQuery({
-    queryKey: reviewMoreKey(slug, filter, firstNext ?? ''),
-    queryFn: ({ pageParam }) => fetchProductReviews(slug, filter, pageParam),
+    queryKey: reviewMoreKey(slug, filter, firstNext ?? '', sort),
+    // Mặc định gọi y như trước khi có sắp xếp (không truyền tham số thứ tự).
+    queryFn: ({ pageParam }) => (sort === 'newest' ? fetchProductReviews(slug, filter, pageParam) : fetchProductReviews(slug, filter, pageParam, sort)),
     initialPageParam: firstNext ?? '',
     getNextPageParam: (last) => last.nextCursor ?? undefined,
     enabled: moreOn && firstNext !== null,
     // Trang đầu tải lại mà đổi dòng cuối (vừa có đánh giá mới) thì khoá đổi: giữ các trang đang hiện của cùng chip tới khi bản mới về.
-    placeholderData: (prev, prevQuery) => (prevQuery?.queryKey[3] === filter ? prev : undefined),
+    placeholderData: (prev, prevQuery) => (isSameReviewMoreView(prevQuery?.queryKey, filter, sort) ? prev : undefined),
   });
   const [notice, setNotice] = useState<string | null>(null);
   // Đánh giá hoặc dải ảnh đang xem toàn màn hình và vị trí tệp.
@@ -232,6 +241,7 @@ export function ProductReviews({ slug }: { slug: string }) {
     listQ,
     filteredQ,
     moreOn ? { pages: moreQ.data?.pages, isFetching: moreQ.isFetching, isError: moreQ.isError } : undefined,
+    sort,
   );
   const items = list.items;
   const picked = data ? pickQuickReviews(data.items ?? []) : [];
@@ -526,6 +536,28 @@ export function ProductReviews({ slug }: { slug: string }) {
               </Chip>
             ))}
           </div>
+          {/* Ô "Sắp xếp" (W162): một ô chọn gọn dưới hàng chip, như Mini App. Đổi thứ tự mở danh sách đầy đủ ở 5 dòng đầu của thứ tự đó, giữ chip lọc đang chọn. */}
+          <label className="tubu-review-sort">
+            <span>Sắp xếp</span>
+            <select
+              aria-label="Sắp xếp đánh giá"
+              className="min-h-11"
+              value={sort}
+              onChange={(e) => {
+                setExpanded(true);
+                setSort(asReviewSort(e.target.value));
+                setVisible(REVIEW_STEP);
+                setMoreOn(false);
+                qc.removeQueries({ queryKey: reviewMorePrefix(slug) });
+              }}
+            >
+              {REVIEW_SORT_OPTIONS.map((o) => (
+                <option key={o.key} value={o.key}>
+                  {o.label}
+                </option>
+              ))}
+            </select>
+          </label>
 
           {!expanded ? (
             <>

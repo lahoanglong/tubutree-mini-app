@@ -21,6 +21,10 @@ const mocks = vi.hoisted(() => ({
   /** Máy chủ giả có thứ tự (thay `list`/`pages`) cho ca nhiều trang. */
   serve: null as null | ((filter: number | string, cursor?: string) => unknown),
   listCalls: [] as unknown[],
+  /** Lời gọi có `sort` (W162): chỉ ghi khi khác mặc định, để `listCalls` của các ca cũ không đổi. */
+  sortCalls: [] as { filter: number | string; cursor: string | null; sort: string }[],
+  /** Trả lời của máy chủ giả cho `sort` (khoá `<sort>` hoặc `<sort>@<cursor>`); thiếu thì sắp `list` theo sao. */
+  sorted: {} as Record<string, unknown>,
   elig: null as unknown,
   mine: {} as Record<string, unknown>,
   myCalls: [] as string[],
@@ -66,7 +70,17 @@ vi.mock('@/components/evidence-upload', () => ({
 }));
 vi.mock('@/lib/reviews-client', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/reviews-client')>()),
-  fetchProductReviews: async (_slug: string, filter: number | string = 'all', cursor?: string) => {
+  fetchProductReviews: async (_slug: string, filter: number | string = 'all', cursor?: string, sort?: string) => {
+    if (sort && sort !== 'newest') {
+      mocks.sortCalls.push({ filter, cursor: cursor ?? null, sort });
+      const own = mocks.sorted[cursor ? `${sort}@${cursor}` : sort];
+      if (own) return own;
+      const all = mocks.list as { items: { rating: number; images: string[]; videoUrl: string | null }[] };
+      const items = all.items
+        .filter((r) => filter === 'all' || (filter === 'photo' ? r.images.length > 0 : filter === 'video' ? Boolean(r.videoUrl) : r.rating === filter))
+        .sort((a, b) => (sort === 'rating_desc' ? b.rating - a.rating : a.rating - b.rating));
+      return { ...all, items };
+    }
     if (mocks.serve) {
       mocks.listCalls.push(cursor ? `${filter}@${cursor}` : filter);
       const out = await mocks.serve(filter, cursor);
@@ -189,6 +203,8 @@ beforeEach(() => {
   mocks.pages = {};
   mocks.serve = null;
   mocks.listCalls = [];
+  mocks.sortCalls = [];
+  mocks.sorted = {};
   mocks.elig = structuredClone(ELIG_REPEAT);
   mocks.mine = { a: structuredClone(MINE_A), b: structuredClone(MINE_B) };
   mocks.myCalls = [];
@@ -1620,3 +1636,88 @@ describe('ProductReviews (web): video đang tải thì form không gửi, không
     expect((button(c, 'Huỷ') as HTMLButtonElement).disabled).toBe(false);
   });
 });
+
+// W162: ô "Sắp xếp" dưới hàng chip. Mặc định giữ nguyên thứ tự và lời gọi cũ; đổi thứ tự hỏi máy chủ (không sắp lại ở máy khách, vì thứ tự theo sao
+// không thể suy ra từ 100 dòng mới nhất) và gộp được với chip lọc.
+describe('ProductReviews (web) — sắp xếp đánh giá (W162)', () => {
+  const sortSelect = (c: HTMLElement) => c.querySelector<HTMLSelectElement>('select[aria-label="Sắp xếp đánh giá"]')!;
+  const choose = async (c: HTMLElement, value: string) => {
+    const sel = sortSelect(c);
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value')!.set!.call(sel, value);
+      sel.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+    await flush(8);
+  };
+  const order = (c: HTMLElement) => [...c.querySelectorAll('li')].map((li) => li.textContent ?? '').filter((t) => /Nhận xét/.test(t)).map((t) => /Nhận xét (\w)/.exec(t)![1]);
+
+  it('ô có đủ 3 lựa chọn, mặc định "Mới nhất"; chưa đổi thì không gửi `sort` và lời gọi giữ nguyên như trước', async () => {
+    const c = await mount();
+    const sel = sortSelect(c);
+    expect([...sel.options].map((o) => [o.value, o.textContent])).toEqual([
+      ['newest', 'Mới nhất'],
+      ['rating_desc', 'Sao cao nhất'],
+      ['rating_asc', 'Sao thấp nhất'],
+    ]);
+    expect(sel.value).toBe('newest');
+    expect(mocks.listCalls).toEqual(['all']);
+    expect(mocks.sortCalls).toEqual([]);
+  });
+
+  it('chọn "Sao cao nhất": hỏi máy chủ với sort=rating_desc và vẽ đúng thứ tự máy chủ trả; "Sao thấp nhất" đảo lại', async () => {
+    const c = await mount();
+    expect(order(c)).toEqual(['a', 'b', 'c']);
+    await choose(c, 'rating_asc');
+    expect(mocks.sortCalls.at(-1)).toEqual({ filter: 'all', cursor: null, sort: 'rating_asc' });
+    expect(order(c)).toEqual(['c', 'a', 'b']);
+    await choose(c, 'rating_desc');
+    expect(mocks.sortCalls.at(-1)).toEqual({ filter: 'all', cursor: null, sort: 'rating_desc' });
+    expect(order(c)).toEqual(['a', 'b', 'c']);
+  });
+
+  it('thống kê (điểm, số đánh giá, phân bố, số trên chip) không đổi theo thứ tự', async () => {
+    const c = await mount();
+    const before = c.textContent!.match(/4[,.]3|3 đánh giá/g);
+    await choose(c, 'rating_asc');
+    expect(c.textContent!.match(/4[,.]3|3 đánh giá/g)).toEqual(before);
+    expect(button(c, /5 sao/)?.textContent).toContain('2');
+  });
+
+  it('gộp với chip lọc: chip 5 sao + Sao thấp nhất gửi cả hai; đổi chip giữ thứ tự đã chọn', async () => {
+    const c = await mount();
+    await choose(c, 'rating_asc');
+    await pick(c, '5 sao');
+    expect(mocks.sortCalls.at(-1)).toEqual({ filter: 5, cursor: null, sort: 'rating_asc' });
+    expect(sortSelect(c).value).toBe('rating_asc');
+    await pick(c, 'Có ảnh');
+    expect(mocks.sortCalls.at(-1)).toEqual({ filter: 'photo', cursor: null, sort: 'rating_asc' });
+  });
+
+  it('về lại "Mới nhất" (và Tất cả): quay về danh sách mặc định, không gửi sort', async () => {
+    const c = await mount();
+    await choose(c, 'rating_desc');
+    const calls = mocks.sortCalls.length;
+    await choose(c, 'newest');
+    expect(mocks.sortCalls).toHaveLength(calls);
+    expect(order(c)).toEqual(['a', 'b', 'c']);
+  });
+
+  it('trang sau của thứ tự theo sao mang đúng con trỏ và sort', async () => {
+    mocks.list = { ...LIST, count: 123, distribution: { '5': 120, '3': 3 }, items: Array.from({ length: 100 }, (_, i) => review(`n${i}`, 5)), nextCursor: 'c-n99' };
+    mocks.sorted = {
+      rating_desc: { ...(mocks.list as object), items: Array.from({ length: 100 }, (_, i) => review(`s${i}`, 5)), nextCursor: 'cur-s99' },
+      'rating_desc@cur-s99': { ...(mocks.list as object), items: [review('t0', 3)], nextCursor: null },
+    };
+    const c = await mount();
+    await choose(c, 'rating_desc');
+    for (let i = 0; i < 25; i++) {
+      const more = button(c, 'Xem thêm đánh giá');
+      if (!more) break;
+      click(more);
+      await flush(6);
+    }
+    expect(mocks.sortCalls.map((x) => [x.cursor, x.sort])).toContainEqual(['cur-s99', 'rating_desc']);
+    expect(mocks.sortCalls.every((x) => x.sort === 'rating_desc')).toBe(true);
+  });
+});
+

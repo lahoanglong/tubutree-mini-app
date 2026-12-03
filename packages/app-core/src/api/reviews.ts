@@ -1,6 +1,6 @@
 import type { GreenCornerResponse } from '@tubutree/shared-types';
 import type { HttpClient } from '../http';
-import { reviewFilterQuery, type ReviewFilterKey } from '../commerce/review-filter';
+import { reviewFilterQuery, type ReviewFilterKey, type ReviewSortKey } from '../commerce/review-filter';
 
 export type ReviewSource = 'APP' | 'SHOPEE' | 'LAZADA' | 'TIKTOK' | 'TIKI';
 
@@ -56,8 +56,8 @@ export interface ReviewSummary {
   /** Còn trang sau thì gửi lại kèm cùng chip để lấy tiếp; null là hết. Thiếu khi API cũ (chưa phân trang). */
   nextCursor?: string | null;
 }
-export const fetchReviews = (http: HttpClient, slug: string, filter: ReviewFilterKey = 'all', cursor?: string | null) =>
-  http.get<ReviewSummary>(`/products/${slug}/reviews${reviewFilterQuery(filter, cursor)}`);
+export const fetchReviews = (http: HttpClient, slug: string, filter: ReviewFilterKey = 'all', cursor?: string | null, sort?: ReviewSortKey) =>
+  http.get<ReviewSummary>(`/products/${slug}/reviews${reviewFilterQuery(filter, cursor, sort)}`);
 
 /** Một đánh giá khách đã viết cho sản phẩm, gắn với lần mua (đơn) của nó — để gắn nút sửa đúng dòng. */
 export interface MyReviewRef {

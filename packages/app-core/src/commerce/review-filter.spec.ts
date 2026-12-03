@@ -1,7 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import {
+  REVIEW_SORT_OPTIONS,
   REVIEW_STEP,
+  asReviewSort,
   filterReviews,
+  isDefaultReviewView,
+  isSameReviewMoreView,
   reviewFilterChips,
   reviewFilterQuery,
   reviewHasMore,
@@ -289,3 +293,68 @@ describe('phân trang: trang đầu + các trang tải thêm', () => {
     expect(reviewSourceBadge({ source: 'TIKTOK', sourceShopName: null })).toBe('Đã mua trên sàn TMĐT');
   });
 });
+
+describe('sắp xếp đánh giá (W162)', () => {
+  it('lựa chọn theo thứ tự hiện, mặc định đầu tiên; giá trị lạ về mặc định', () => {
+    expect(REVIEW_SORT_OPTIONS.map((o) => [o.key, o.label])).toEqual([
+      ['newest', 'Mới nhất'],
+      ['rating_desc', 'Sao cao nhất'],
+      ['rating_asc', 'Sao thấp nhất'],
+    ]);
+    expect(['rating_desc', 'rating_asc', 'newest', 'oldest', '', null, 3, undefined].map(asReviewSort)).toEqual(['rating_desc', 'rating_asc', 'newest', 'newest', 'newest', 'newest', 'newest', 'newest']);
+  });
+
+  it('URL: mặc định không đổi một byte (không có sort); thứ tự khác thêm sort, gộp với chip và con trỏ', () => {
+    expect(reviewFilterQuery('all')).toBe('');
+    expect(reviewFilterQuery('all', null, 'newest')).toBe('');
+    expect(reviewFilterQuery(5, 'c1', 'newest')).toBe('?rating=5&cursor=c1');
+    expect(reviewFilterQuery('all', null, 'rating_desc')).toBe('?sort=rating_desc');
+    expect(reviewFilterQuery(1, null, 'rating_asc')).toBe('?rating=1&sort=rating_asc');
+    expect(reviewFilterQuery('photo', 'a b', 'rating_desc')).toBe('?media=photo&sort=rating_desc&cursor=a%20b');
+    expect(reviewFilterQuery('all', null, 'bậy' as never)).toBe('');
+  });
+
+  it('chỉ "Tất cả + Mới nhất" là danh sách mặc định (dùng chung dữ liệu thống kê); chip hay thứ tự khác hỏi máy chủ riêng', () => {
+    expect(isDefaultReviewView('all')).toBe(true);
+    expect(isDefaultReviewView('all', 'newest')).toBe(true);
+    expect(isDefaultReviewView('all', 'rating_desc')).toBe(false);
+    expect(isDefaultReviewView(5, 'newest')).toBe(false);
+    expect(isDefaultReviewView('photo', 'rating_asc')).toBe(false);
+  });
+
+  it('khoá cache: mặc định giữ khoá cũ (khớp dải Đánh giá nhanh và làm mới sau khi viết); thứ tự khác thêm hậu tố, vẫn dưới [reviews, slug]', () => {
+    expect(reviewListKey('a', 'all')).toEqual(['reviews', 'a']);
+    expect(reviewListKey('a', 'all', 'newest')).toEqual(['reviews', 'a']);
+    expect(reviewListKey('a', 3, 'newest')).toEqual(['reviews', 'a', 3]);
+    expect(reviewListKey('a', 'all', 'rating_desc')).toEqual(['reviews', 'a', 'sort', 'rating_desc']);
+    expect(reviewListKey('a', 3, 'rating_asc')).toEqual(['reviews', 'a', 3, 'sort', 'rating_asc']);
+    expect(reviewMoreKey('a', 3, 'c1')).toEqual([...reviewMorePrefix('a'), 3, 'c1']);
+    expect(reviewMoreKey('a', 3, 'c1', 'rating_desc')).toEqual([...reviewMorePrefix('a'), 3, 'c1', 'rating_desc']);
+    const keys = [reviewListKey('a', 'all', 'rating_desc'), reviewMoreKey('a', 3, 'c1', 'rating_asc')];
+    for (const k of keys) expect(k.slice(0, 2)).toEqual(['reviews', 'a']);
+  });
+
+  it('trang giữ chỗ chỉ giữ cho cùng chip VÀ cùng thứ tự (đổi một trong hai thì bỏ)', () => {
+    expect(isSameReviewMoreView(reviewMoreKey('a', 3, 'c1'), 3)).toBe(true);
+    expect(isSameReviewMoreView(reviewMoreKey('a', 3, 'c2'), 3)).toBe(true);
+    expect(isSameReviewMoreView(reviewMoreKey('a', 3, 'c1'), 4)).toBe(false);
+    expect(isSameReviewMoreView(reviewMoreKey('a', 3, 'c1', 'rating_desc'), 3, 'rating_desc')).toBe(true);
+    expect(isSameReviewMoreView(reviewMoreKey('a', 3, 'c1', 'rating_desc'), 3)).toBe(false);
+    expect(isSameReviewMoreView(reviewMoreKey('a', 3, 'c1'), 3, 'rating_asc')).toBe(false);
+    expect(isSameReviewMoreView(undefined, 'all')).toBe(false);
+  });
+
+  it('reviewListView: "Tất cả" đổi thứ tự lấy kết quả của máy chủ theo thứ tự (không dùng danh sách mặc định); mặc định như cũ', () => {
+    const all = { data: { items: [r('a', 5), r('b', 1)], nextCursor: null }, isPending: false, isError: false };
+    const sorted = { data: { items: [r('b', 1), r('a', 5)], nextCursor: 'c' }, isPending: false, isError: false };
+    const pending = { data: undefined, isPending: true, isError: false };
+    expect(reviewListView('all', all, sorted).items.map((x) => x.id)).toEqual(['a', 'b']);
+    expect(reviewListView('all', all, sorted, undefined, 'newest').items.map((x) => x.id)).toEqual(['a', 'b']);
+    const v = reviewListView('all', all, sorted, undefined, 'rating_asc');
+    expect(v.items.map((x) => x.id)).toEqual(['b', 'a']);
+    expect(v.hasMore).toBe(true);
+    // Chưa có kết quả của thứ tự mới: báo đang tải, không hiện tạm danh sách mặc định.
+    expect(reviewListView('all', all, pending, undefined, 'rating_desc').status).toBe('loading');
+  });
+});
+
