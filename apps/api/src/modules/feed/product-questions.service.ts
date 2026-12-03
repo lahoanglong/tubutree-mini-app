@@ -4,15 +4,18 @@ import { SystemConfigService } from '../system-config/system-config.service';
 import { PUBLIC_PRODUCT_WHERE } from '../catalog/public-product';
 import { channelProductWhere } from '../catalog/miniapp-restricted';
 import { authorBadge, type AuthorBadge } from './author-badge';
+import { DEFAULT_BANNED_KEYWORDS, containsBannedContent, parseBannedKeywords } from './content-filter';
+import { PUBLIC_PREVIEW_DEFAULT, PUBLIC_PREVIEW_KEY, publicSnippet, publicTitle, redactContact } from './community-public-preview';
 
 /** Cờ bật khối "Hỏi đáp" ở trang sản phẩm. Tắt (mặc định): API trả rỗng, web và Mini không vẽ gì. */
 export const QA_ENABLED_KEY = 'catalog.qa_enabled';
 export const QA_DEFAULT_ITEMS = 3;
 export const QA_MAX_ITEMS = 5;
-const QUESTION_SNIPPET_MAX = 240;
 const ANSWER_MAX = 400;
-/** Số bình luận đọc mỗi câu hỏi để chọn câu trả lời hiển thị; đủ cho luật "hay nhất, rồi nhân viên, rồi đầu tiên". */
+/** Số bình luận đọc mỗi câu hỏi để chọn câu trả lời hiển thị. */
 const COMMENTS_READ = 20;
+/** Vai trò được tính là người trả lời chính thức của Tubu (nhãn Chuyên gia). */
+const STAFF_ROLES = ['STAFF', 'ADMIN'] as const;
 
 export interface ProductQuestionAnswer {
   body: string;
@@ -38,36 +41,39 @@ export interface ProductQuestions {
 
 interface CommentRow {
   id: string;
+  userId: string;
   body: string;
   createdAt: Date;
   user: { role: string };
 }
 interface QuestionRow {
   id: string;
+  userId: string;
   title: string | null;
   body: string;
   createdAt: Date;
   bestCommentId: string | null;
   comments: CommentRow[];
+  _count?: { comments: number };
 }
 
 const collapse = (s: string) => s.replace(/\s+/g, ' ').trim();
 const clip = (s: string, max: number) => (s.length > max ? `${s.slice(0, max).trimEnd()}…` : s);
 
-/** Nội dung câu hỏi gọn một dòng cho khối trang sản phẩm. */
-export function questionSnippet(body: string): string {
-  return clip(collapse(body), QUESTION_SNIPPET_MAX);
-}
-
 /**
- * Câu trả lời hiển thị cho một câu hỏi: câu người hỏi chọn "hay nhất" nếu còn, rồi câu đầu tiên của nhân viên (nhãn Chuyên gia), rồi câu đầu tiên.
- * Không trả danh tính tác giả, chỉ nhãn Chuyên gia suy từ vai trò.
+ * Câu trả lời hiển thị cho một câu hỏi. Chỉ hai loại được lên trang bán hàng: câu người hỏi chọn "hay nhất" và câu của nhân viên Tubu
+ * (nhãn Chuyên gia). Bình luận của người lạ không tự thành câu trả lời (bình luận không qua duyệt, khách vãng lai cũng viết được), câu do
+ * chính người hỏi viết không tính, và câu dính từ cấm/link lạ bị bỏ. Không trả danh tính tác giả; số điện thoại/email bị che.
  */
-export function pickAnswer(q: Pick<QuestionRow, 'bestCommentId' | 'comments'>): ProductQuestionAnswer | null {
-  const best = q.bestCommentId ? q.comments.find((c) => c.id === q.bestCommentId) : undefined;
-  const chosen = best ?? q.comments.find((c) => authorBadge(c.user.role) === 'EXPERT') ?? q.comments[0];
+export function pickAnswer(
+  q: Pick<QuestionRow, 'userId' | 'bestCommentId' | 'comments'>,
+  banned: readonly string[] = DEFAULT_BANNED_KEYWORDS,
+): ProductQuestionAnswer | null {
+  const usable = q.comments.filter((c) => c.userId !== q.userId && !containsBannedContent(c.body, banned));
+  const best = q.bestCommentId ? usable.find((c) => c.id === q.bestCommentId) : undefined;
+  const chosen = best ?? usable.find((c) => authorBadge(c.user.role) === 'EXPERT');
   if (!chosen) return null;
-  return { body: clip(collapse(chosen.body), ANSWER_MAX), badge: authorBadge(chosen.user.role), createdAt: chosen.createdAt };
+  return { body: clip(redactContact(collapse(chosen.body)), ANSWER_MAX), badge: authorBadge(chosen.user.role), createdAt: chosen.createdAt };
 }
 
 const clampLimit = (n: number | undefined): number => {
@@ -77,8 +83,9 @@ const clampLimit = (n: number | undefined): number => {
 
 /**
  * Hỏi đáp trên trang sản phẩm, dựng trên bảng tin cộng đồng (không bảng mới): câu hỏi là bài loại QUESTION gắn sản phẩm (PostProductTag),
- * trả lời là bình luận, "hay nhất" là bestCommentId. Chỉ đọc. Chỉ hiện câu hỏi đã đăng VÀ đã có trả lời: bài chờ duyệt (người mới, từ cấm,
- * link lạ) và câu chưa ai trả lời không lộ ra trang sản phẩm.
+ * trả lời là bình luận, "hay nhất" là bestCommentId. Chỉ đọc. Chỉ hiện câu hỏi đã đăng VÀ có câu trả lời đủ điều kiện (xem `pickAnswer`): bài chờ
+ * duyệt (người mới, từ cấm, link lạ), câu chưa ai trả lời và bình luận của tài khoản bị khoá không lộ ra trang sản phẩm. Cộng đồng đang tắt xem
+ * trước công khai (`community.public_preview`) thì khối cũng tắt, vì câu trả lời vốn chỉ đọc được sau đăng nhập.
  */
 @Injectable()
 export class ProductQuestionsService {
@@ -88,7 +95,9 @@ export class ProductQuestionsService {
   ) {}
 
   async forProduct(slug: string, limit?: number): Promise<ProductQuestions> {
-    if (!(await this.config.get<boolean>(QA_ENABLED_KEY, false))) return { enabled: false, total: 0, items: [] };
+    const off: ProductQuestions = { enabled: false, total: 0, items: [] };
+    if (!(await this.config.get<boolean>(QA_ENABLED_KEY, false))) return off;
+    if ((await this.config.get<boolean>(PUBLIC_PREVIEW_KEY, PUBLIC_PREVIEW_DEFAULT)) !== true) return off;
     const product = await this.prisma.product.findFirst({
       where: channelProductWhere({ slug, ...PUBLIC_PRODUCT_WHERE }),
       select: { id: true },
@@ -98,8 +107,12 @@ export class ProductQuestionsService {
       kind: 'QUESTION' as const,
       status: 'PUBLISHED' as const,
       productTags: { some: { productId: product.id } },
-      comments: { some: { isRemoved: false } },
+      OR: [
+        { bestCommentId: { not: null } },
+        { comments: { some: { isRemoved: false, user: { role: { in: [...STAFF_ROLES] }, isBlocked: false } } } },
+      ],
     };
+    const banned = parseBannedKeywords(await this.config.get<unknown>('community.banned_keywords', DEFAULT_BANNED_KEYWORDS));
     const [rows, total] = await Promise.all([
       this.prisma.feedPost.findMany({
         where,
@@ -107,15 +120,17 @@ export class ProductQuestionsService {
         take: clampLimit(limit),
         select: {
           id: true,
+          userId: true,
           title: true,
           body: true,
           createdAt: true,
           bestCommentId: true,
+          _count: { select: { comments: { where: { isRemoved: false } } } },
           comments: {
-            where: { isRemoved: false },
+            where: { isRemoved: false, user: { isBlocked: false } },
             orderBy: { createdAt: 'asc' },
             take: COMMENTS_READ,
-            select: { id: true, body: true, createdAt: true, user: { select: { role: true } } },
+            select: { id: true, userId: true, body: true, createdAt: true, user: { select: { role: true } } },
           },
         },
       }),
@@ -123,14 +138,15 @@ export class ProductQuestionsService {
     ]);
     const items: ProductQuestionItem[] = [];
     for (const r of rows as QuestionRow[]) {
-      const answer = pickAnswer(r);
+      const answer = pickAnswer(r, banned);
       if (!answer) continue;
+      const snippet = publicSnippet(r.body);
       items.push({
         id: r.id,
-        title: collapse(r.title ?? '') || questionSnippet(r.body),
-        body: questionSnippet(r.body),
+        title: publicTitle(r.title) ?? snippet,
+        body: snippet,
         createdAt: r.createdAt,
-        answerCount: r.comments.length,
+        answerCount: r._count?.comments ?? r.comments.length,
         answer,
       });
     }

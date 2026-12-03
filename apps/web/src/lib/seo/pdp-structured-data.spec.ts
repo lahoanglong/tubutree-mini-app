@@ -190,18 +190,19 @@ describe('pdpJsonLd — FAQPage', () => {
   });
 });
 
-describe('pdpJsonLd — FAQPage của khối "Hỏi đáp" (khách hỏi)', () => {
-  const qa = (id: string, title: string, answer: string, over: Partial<ProductQuestions['items'][number]> = {}): ProductQuestions['items'][number] => ({
-    id, title, body: title, createdAt: '2026-11-20T03:00:00.000Z', answerCount: 1, answer: { body: answer, badge: null, createdAt: '2026-11-20T04:00:00.000Z' }, ...over,
+describe('pdpJsonLd — khối "Hỏi đáp" vào FAQPage chỉ bằng câu trả lời của nhân viên Tubu', () => {
+  const qa = (id: string, title: string, answer: string, badge: 'EXPERT' | null = 'EXPERT'): ProductQuestions['items'][number] => ({
+    id, title, body: title, createdAt: '2026-11-20T03:00:00.000Z', answerCount: 1, answer: { body: answer, badge, createdAt: '2026-11-20T04:00:00.000Z' },
   });
   const QUESTIONS: ProductQuestions = {
     enabled: true,
-    total: 2,
-    items: [qa('q1', 'Dùng được cho bình sữa không?', 'Được, xả lại nước sạch là xong.', { answer: { body: 'Được, xả lại nước sạch là xong.', badge: 'EXPERT', createdAt: '2026-11-20T04:00:00.000Z' } }), qa('q2', 'Một chai dùng được bao lâu?', 'Khoảng một tháng cho gia đình ba người.', { answerCount: 3 })],
+    total: 3,
+    items: [qa('q1', 'Dùng được cho bình sữa không?', 'Được, xả lại nước sạch là xong.'), qa('q2', 'Một chai dùng được bao lâu?', 'Khoảng một tháng cho gia đình ba người.', null), qa('q3', 'Có bản Refill không?', 'Có túi Refill 1L.')],
   };
   const faqs = (list: Record<string, unknown>[]) => list.filter((b) => b['@type'] === 'FAQPage') as Record<string, any>[];
+  const names = (f: Record<string, any>) => f.mainEntity.map((q: { name: string }) => q.name);
 
-  it('thêm MỘT FAQPage riêng: mỗi câu Question + acceptedAnswer đúng chữ khối đang vẽ, không kèm tên người hỏi hay trả lời', () => {
+  it('chỉ MỘT FAQPage; câu trả lời của khách thường (không nhãn) không được khai, không kèm tên người', () => {
     const list = pdpJsonLd({ product: BASE, url: URL, now: NOW, questions: QUESTIONS });
     expect(list.map((b) => b['@type'])).toEqual(['Product', 'BreadcrumbList', 'FAQPage']);
     expect(faqs(list)[0]).toEqual({
@@ -209,18 +210,18 @@ describe('pdpJsonLd — FAQPage của khối "Hỏi đáp" (khách hỏi)', () =
       '@type': 'FAQPage',
       mainEntity: [
         { '@type': 'Question', name: 'Dùng được cho bình sữa không?', acceptedAnswer: { '@type': 'Answer', text: 'Được, xả lại nước sạch là xong.' } },
-        { '@type': 'Question', name: 'Một chai dùng được bao lâu?', acceptedAnswer: { '@type': 'Answer', text: 'Khoảng một tháng cho gia đình ba người.' } },
+        { '@type': 'Question', name: 'Có bản Refill không?', acceptedAnswer: { '@type': 'Answer', text: 'Có túi Refill 1L.' } },
       ],
     });
-    expect(JSON.stringify(list)).not.toMatch(/author|Chuyên gia/);
+    expect(JSON.stringify(list)).not.toMatch(/author|Chuyên gia|một tháng/);
   });
 
-  it('đứng cạnh FAQPage viết sẵn của trang chứ không trộn vào: hai khối, câu của khách đứng sau', () => {
-    const p = { ...BASE, description: '<h3>Dầu gội bồ kết có thành phần gì?</h3><p>Bồ kết, gừng và bưởi.</p>' };
+  it('gộp vào FAQPage viết sẵn của trang (một khối), câu của nhân viên đứng sau, câu trùng giữ câu của trang', () => {
+    const p = { ...BASE, description: '<h3>Dầu gội bồ kết có thành phần gì?</h3><p>Bồ kết, gừng và bưởi.</p><h3>Có bản Refill không?</h3><p>Có, túi 500ml.</p>' };
     const list = faqs(pdpJsonLd({ product: p, url: URL, now: NOW, questions: QUESTIONS }));
-    expect(list).toHaveLength(2);
-    expect(list[0]!.mainEntity.map((q: { name: string }) => q.name)).toEqual(['Dầu gội bồ kết có thành phần gì?']);
-    expect(list[1]!.mainEntity.map((q: { name: string }) => q.name)).toEqual(['Dùng được cho bình sữa không?', 'Một chai dùng được bao lâu?']);
+    expect(list).toHaveLength(1);
+    expect(names(list[0]!)).toEqual(['Dầu gội bồ kết có thành phần gì?', 'Có bản Refill không?', 'Dùng được cho bình sữa không?']);
+    expect(list[0]!.mainEntity[1].acceptedAnswer.text).toBe('Có, túi 500ml.');
   });
 
   it('chỉ khai các câu khối vẽ: tối đa 3, bỏ câu thiếu tiêu đề hoặc thiếu chữ trả lời', () => {
@@ -229,12 +230,12 @@ describe('pdpJsonLd — FAQPage của khối "Hỏi đáp" (khách hỏi)', () =
       total: 6,
       items: [qa('a', 'Câu A?', 'Trả lời A.'), qa('b', '  ', 'Trả lời B.'), qa('c', 'Câu C?', '   '), qa('d', 'Câu D?', 'Trả lời D.'), qa('e', 'Câu E?', 'Trả lời E.'), qa('f', 'Câu F?', 'Trả lời F.')],
     };
-    const names = faqs(pdpJsonLd({ product: BASE, url: URL, now: NOW, questions: many }))[0]!.mainEntity.map((q: { name: string }) => q.name);
-    expect(names).toEqual(['Câu A?', 'Câu D?', 'Câu E?']);
+    expect(names(faqs(pdpJsonLd({ product: BASE, url: URL, now: NOW, questions: many }))[0]!)).toEqual(['Câu A?', 'Câu D?', 'Câu E?']);
   });
 
-  it('cờ tắt, không có câu nào, API bản cũ hay lỗi (undefined): không có FAQPage', () => {
-    for (const questions of [{ enabled: false, total: 0, items: [] }, { enabled: true, total: 0, items: [] }, undefined, { items: QUESTIONS.items } as unknown as ProductQuestions]) {
+  it('cờ tắt, không có câu nào, chỉ có câu của khách, API bản cũ hay lỗi (undefined): không có FAQPage', () => {
+    const onlyGuests: ProductQuestions = { enabled: true, total: 1, items: [qa('g', 'Câu của khách?', 'Khách trả lời.', null)] };
+    for (const questions of [{ enabled: false, total: 0, items: [] }, { enabled: true, total: 0, items: [] }, onlyGuests, undefined, { items: QUESTIONS.items } as unknown as ProductQuestions]) {
       expect(faqs(pdpJsonLd({ product: BASE, url: URL, now: NOW, questions })), JSON.stringify(questions)).toHaveLength(0);
     }
   });

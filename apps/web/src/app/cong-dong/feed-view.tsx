@@ -349,10 +349,14 @@ export function FeedView({ initialPreview, initialConfig }: { initialPreview?: F
         key={askProduct?.slug ?? 'free'}
         initialProduct={askProduct}
         open={composing}
-        onClose={() => setComposing(false)}
+        onClose={() => {
+          setComposing(false);
+          setAskProduct(undefined);
+        }}
         categories={cats.data ?? []}
         onPosted={(message) => {
           setComposing(false);
+          setAskProduct(undefined);
           setNotice(message);
           void feed.refetch();
         }}

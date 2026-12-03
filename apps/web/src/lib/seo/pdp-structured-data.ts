@@ -58,8 +58,7 @@ const questionKey = (q: string) => q.replace(/\s+/g, ' ').trim().toLowerCase();
 /**
  * Các khối JSON-LD của trang sản phẩm, mỗi khối một thẻ `<script>`: Product (giá như khách thấy ở lần vẽ đầu, gồm Giờ vàng nếu đang chạy),
  * BreadcrumbList theo nhãn (vệt hiển thị đầu trang) và theo danh mục khi có, và một FAQPage của trang gộp hỏi–đáp mô tả viết sẵn với hỏi–đáp của khối
- * "Hỏi nhanh" (câu trùng giữ câu của mô tả). Khối "Hỏi đáp" của khách có FAQPage riêng (câu hỏi và câu trả lời hiện ở khối đó, không trộn vào FAQPage
- * viết sẵn của trang). AggregateRating chỉ có khi API báo ít nhất một đánh giá hiển thị (xem `productJsonLd`).
+ * "Hỏi nhanh" (câu trùng giữ câu của mô tả), cộng các câu của khối "Hỏi đáp" mà nhân viên Tubu đã trả lời (câu trả lời của khách thường không khai). AggregateRating chỉ có khi API báo ít nhất một đánh giá hiển thị (xem `productJsonLd`).
  */
 export function pdpJsonLd({ product, url, policy, flash, now, faq, categoryTrail, questions }: PdpJsonLdInput): Record<string, unknown>[] {
   const running = runningFlash(flash ?? [], now);
@@ -78,8 +77,13 @@ export function pdpJsonLd({ product, url, policy, flash, now, faq, categoryTrail
     seen.add(key);
     items.push({ q: f.q, a: f.a });
   }
+  // Chỉ câu trả lời của nhân viên Tubu: câu của khách thường không có người duyệt, và hướng dẫn của Google không cho đánh dấu FAQ bằng nội dung người dùng gửi.
+  for (const i of shownProductQuestions(questions)) {
+    const key = questionKey(i.title);
+    if (i.answer.badge !== 'EXPERT' || seen.has(key)) continue;
+    seen.add(key);
+    items.push({ q: i.title, a: i.answer.body });
+  }
   if (items.length > 0) blocks.push(faqPageJsonLd(items));
-  const asked = shownProductQuestions(questions);
-  if (asked.length > 0) blocks.push(faqPageJsonLd(asked.map((i) => ({ q: i.title, a: i.answer.body }))));
   return blocks;
 }

@@ -484,21 +484,19 @@ describe('/san-pham/[slug] — Hỏi đáp (cờ catalog.qa_enabled)', () => {
     expect(links).toContain(`/cong-dong?hoi=dau-goi-bo-ket&hoiTen=${encodeURIComponent('Dầu gội bồ kết')}`);
   });
 
-  it('JSON-LD: một FAQPage RIÊNG chỉ gồm các câu đang hiện trong HTML, tách khỏi FAQPage viết sẵn của trang', async () => {
-    api.questions = { enabled: true, total: 2, items: [qa(1), qa(2)] };
+  it('JSON-LD: một FAQPage duy nhất, thêm vào đó chỉ các câu đang hiện mà nhân viên Tubu đã trả lời (câu trả lời của khách không khai)', async () => {
+    api.questions = { enabled: true, total: 2, items: [qa(1, { answer: { body: 'Dạ được ạ.', badge: 'EXPERT', createdAt: '2026-11-20T04:00:00.000Z' } }), qa(2)] };
     api.product = { ...PRODUCT, description: '<h3>Dầu gội bồ kết có thành phần gì?</h3><p>Bồ kết và gừng.</p>' };
     const c = await mount();
     const faqs = faqPages(c);
-    expect(faqs).toHaveLength(2);
-    expect(faqs[0].mainEntity.map((q: { name: string }) => q.name)).toEqual(['Dầu gội bồ kết có thành phần gì?']);
-    const asked = faqs[1].mainEntity as { name: string; acceptedAnswer: { text: string } }[];
-    expect(asked.map((q) => q.name)).toEqual(['Câu hỏi 1: dùng cho bé được không?', 'Câu hỏi 2: dùng cho bé được không?']);
-    expect(asked.map((q) => q.acceptedAnswer.text)).toEqual(['Được ạ, trả lời 1.', 'Được ạ, trả lời 2.']);
+    expect(faqs).toHaveLength(1);
+    const entries = faqs[0].mainEntity as { name: string; acceptedAnswer: { text: string } }[];
+    expect(entries.map((q) => q.name)).toEqual(['Dầu gội bồ kết có thành phần gì?', 'Câu hỏi 1: dùng cho bé được không?']);
+    expect(entries[1]!.acceptedAnswer.text).toBe('Dạ được ạ.');
     const html = c.querySelector('[data-section="pdp-qa"]')!.textContent!;
-    for (const q of asked) {
-      expect(html).toContain(q.name);
-      expect(html).toContain(q.acceptedAnswer.text);
-    }
+    expect(html).toContain('Câu hỏi 1: dùng cho bé được không?');
+    expect(html).toContain('Dạ được ạ.');
+    expect(JSON.stringify(faqs)).not.toContain('Câu hỏi 2');
   });
 
   it('tải lỗi (API bản cũ chưa có endpoint, 404 hay 5xx): trang vẫn dựng đủ, chỉ thiếu khối và JSON-LD của nó', async () => {
