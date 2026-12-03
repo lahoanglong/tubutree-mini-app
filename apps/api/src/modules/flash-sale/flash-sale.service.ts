@@ -953,7 +953,7 @@ export class FlashSaleService {
           const v = byId.get(it.variationId);
           if (!v) throw new BadRequestException('Biến thể không tồn tại.');
           // Bản xem trước đã loại hàng ẩn, hàng đối tác và phân loại tắt, nhưng đồng bộ Pancake hay admin có thể tắt/ẩn giữa lúc xem trước và lúc ghi: kiểm lại dưới khoá.
-          const stillSold = v.isActive && v.product.isActive && v.product.approvalStatus === 'APPROVED' && v.product.storefrontId === null && v.product.fulfilment === 'TUBU';
+          const stillSold = isSellableVariation(v) && v.product.storefrontId === null && v.product.fulfilment === 'TUBU';
           if (!stillSold) throw new BadRequestException(`Phân loại không còn bán (đã tắt, sản phẩm bị ẩn, chưa duyệt hoặc của đối tác) (phân loại ${it.variationId}). Xem trước lại rồi áp dụng.`);
           const problem = await this.itemProblem(v, it.flashPrice, it.quota);
           if (problem) throw new BadRequestException(`${problem} (phân loại ${it.variationId}). Xem trước lại rồi áp dụng.`);

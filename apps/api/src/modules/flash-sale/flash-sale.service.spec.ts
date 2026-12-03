@@ -1502,6 +1502,7 @@ describe('FlashSaleService.createSaleWithItems (ghi cả đợt một giao dịc
 
   it.each([
     ['phân loại vừa bị tắt', { isActive: false }],
+    ['giá niêm yết vừa thành giá lỗi (0đ) dù còn giá khuyến mãi', { retailPrice: 0, salePrice: 80_000 }],
     ['sản phẩm vừa bị ẩn', { product: { isActive: false, approvalStatus: 'APPROVED', storefrontId: null, fulfilment: 'TUBU' } }],
     ['sản phẩm chưa/không còn được duyệt', { product: { isActive: true, approvalStatus: 'PENDING_REVIEW', storefrontId: null, fulfilment: 'TUBU' } }],
     ['sản phẩm vừa chuyển sang gian hàng đối tác', { product: { isActive: true, approvalStatus: 'APPROVED', storefrontId: 'st1', fulfilment: 'TUBU' } }],

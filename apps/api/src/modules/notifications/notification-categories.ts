@@ -53,8 +53,10 @@ export interface NotificationPrefs {
 }
 
 /** Không có user (hoặc thiếu cột) thì coi như không đồng ý nhận tin tiếp thị. */
-export function isAllowedByPrefs(templateCode: string, user: Partial<NotificationPrefs> | null): boolean {
+export function isAllowedByPrefs(templateCode: string, user: (Partial<NotificationPrefs> & { isBlocked?: boolean }) | null): boolean {
   const category = notificationCategory(templateCode);
+  // Tài khoản bị khoá (cũng là cách xoá tài khoản ẩn danh) không nhận tin tiếp thị hay nhắc Vườn Xanh; tin giao dịch (đơn, hoàn tiền) vẫn đi.
+  if (category !== 'TRANSACTIONAL' && user?.isBlocked === true) return false;
   if (category === 'PROMO') return user?.notifyPromo === true;
   if (category === 'GARDEN') return (SOCIAL_CODES.has(templateCode) ? (user?.notifySocial ?? user?.notifyGarden) : user?.notifyGarden) === true;
   return true;
