@@ -170,8 +170,8 @@ describe('commissionStatusNote', () => {
     expect(commissionStatusNote({ status: 'PAID' }, fmt)).toBeNull();
     expect(commissionStatusNote({ status: 'PAID', paidAt: 'sai' }, fmt)).toBeNull();
   });
-  it('REJECTED nói rõ vì sao không có hoa hồng', () => {
-    expect(commissionStatusNote({ status: 'REJECTED' }, fmt)).toBe('Đơn bị huỷ hoặc trả hàng nên không tính hoa hồng');
+  it('REJECTED nói trung tính, không đoán nguyên nhân (đơn huỷ/trả hay thu hồi quyền CTV)', () => {
+    expect(commissionStatusNote({ status: 'REJECTED' }, fmt)).toBe('Khoản này không được tính hoa hồng. Cần biết lý do, nhắn hỗ trợ');
   });
   it('PENDING không có dòng', () => {
     expect(commissionStatusNote({ status: 'PENDING' }, fmt)).toBeNull();
