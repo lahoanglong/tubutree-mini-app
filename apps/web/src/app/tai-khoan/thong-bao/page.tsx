@@ -4,13 +4,15 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { loadMoreFailed } from '@tubutree/app-core/client-copy';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useInfiniteQuery, useQueryClient, type InfiniteData } from '@tanstack/react-query';
+import { useInfiniteQuery, useQuery, useQueryClient, type InfiniteData } from '@tanstack/react-query';
 import { Loader2 } from 'lucide-react';
 import { markAllNotificationsRead, markNotificationRead, type NotificationCursor, type NotificationDTO } from '@tubutree/app-core/api/account';
 import { ME_SUMMARY_KEY } from '@tubutree/app-core/api/me-summary';
 import { fetchPurchasedItems } from '@tubutree/app-core/api/orders';
 import { nextNotificationCursor, notificationsInfiniteQuery } from '@tubutree/app-core/queries/account';
+import { reviewReminderQuery } from '@tubutree/app-core/review-reminder';
 import { notificationAction, notificationMeta, relativeTime } from '@/components/account/notification-view';
+import { ReviewReminderCardView } from '@/components/account/review-reminder-card';
 import { useLockedMutation } from '@/components/game/use-locked-mutation';
 import { AuthLoading, LoginRequired, SessionUnavailable } from '@/components/login-required';
 import { ErrorState } from '@/components/ui/error-state';
@@ -73,6 +75,9 @@ export default function NotificationsPage() {
     getNextPageParam: (lastPage) => nextNotificationCursor(lastPage),
     enabled: phase === 'authenticated',
   });
+  // Thẻ "Đánh giá món đã mua" (cờ reviews.reminder_card_enabled): cờ tắt, API cũ hay lỗi mạng thì không có thẻ, không ảnh hưởng danh sách.
+  const reminderQ = useQuery({ ...reviewReminderQuery(coreHttp), enabled: phase === 'authenticated' });
+  const reminderCard = reminderQ.data ? <ReviewReminderCardView card={reminderQ.data} /> : null;
   // `isFetchingNextPage` chỉ đúng sau lần vẽ kế: hai cú bấm cùng khung hình vẫn gọi hai lần (lần sau huỷ lần trước rồi nạp lại). Khoá nhả khi trang mới về.
   const loadMore = usePressLock(() => (notifQ.isFetchingNextPage ? undefined : notifQ.fetchNextPage()));
   const list = notifQ.data?.pages.flat();
@@ -229,7 +234,12 @@ export default function NotificationsPage() {
     );
   }
   if (!list || list.length === 0) {
-    return shell(<MiniEmptyState art="leaf" heading="Chưa có thông báo nào" body="Cập nhật đơn hàng và ưu đãi sẽ hiện ở đây." />);
+    return shell(
+      <>
+        {reminderCard}
+        <MiniEmptyState art="leaf" heading="Chưa có thông báo nào" body="Cập nhật đơn hàng và ưu đãi sẽ hiện ở đây." />
+      </>,
+    );
   }
 
   return shell(
@@ -249,6 +259,7 @@ export default function NotificationsPage() {
           </p>
         )}
       </div>
+      {reminderCard}
       <ul ref={listRef} tabIndex={-1} className="mt-4 grid gap-2 tabular-nums outline-none">
         {list.map((n) => {
           const m = notificationMeta(n.templateCode);

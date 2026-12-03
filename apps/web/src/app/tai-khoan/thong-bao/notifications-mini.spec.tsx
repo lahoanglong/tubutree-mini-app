@@ -79,4 +79,27 @@ describe('thông báo như Mini App (điện thoại)', () => {
     const tile = container.querySelector('li button span')!;
     expect(tile.className).toContain('max-md:bg-[var(--color-bg-subtle)]');
   });
+
+  it('thẻ "Đánh giá món đã mua" (W146): API trả thẻ thì nằm trên danh sách và mỗi món là liên kết tới form đánh giá; cờ tắt hoặc API cũ thì không có thẻ', async () => {
+    const CARD = {
+      orderId: 'o1',
+      orderCode: 'TB2345',
+      deliveredAt: '2026-12-01T03:00:00.000Z',
+      items: [{ productId: 'p1', slug: 'nuoc-rua-chen', name: 'Nước rửa chén', variationName: '500ml', thumbnail: null }],
+      more: 0,
+    };
+    mocks.get.mockImplementation((path: string) => (path === '/me/review-reminder' ? Promise.resolve({ card: CARD }) : Promise.resolve([ORDER_UNREAD, POINTS_READ])));
+    const on = await mount();
+    const card = on.container.querySelector('[data-testid="review-reminder"]')!;
+    expect(card).not.toBeNull();
+    expect(card.querySelector('a')!.getAttribute('href')).toBe('/san-pham/nuoc-rua-chen?danh-gia=o1#danh-gia');
+    expect(card.compareDocumentPosition(on.container.querySelector('ul')!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    on.unmount();
+    mounted = [];
+
+    mocks.get.mockImplementation((path: string) => (path === '/me/review-reminder' ? Promise.resolve({ card: null }) : Promise.resolve([ORDER_UNREAD, POINTS_READ])));
+    const off = await mount();
+    expect(off.container.querySelector('[data-testid="review-reminder"]')).toBeNull();
+    expect(off.container.textContent).toContain('Đơn TT001 đã được xác nhận');
+  });
 });

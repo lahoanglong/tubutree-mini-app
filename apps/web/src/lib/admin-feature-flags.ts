@@ -266,6 +266,14 @@ export const FEATURE_FLAGS: FeatureFlag[] = [
     offWarning: 'Dải gợi ý về lại món lấy từ kệ Bán chạy nhất như trước (trong vòng khoảng 5 phút). Không dữ liệu nào bị xoá.',
   },
   {
+    key: 'reviews.reminder_card_enabled',
+    label: 'Thẻ nhắc "Đánh giá món đã mua" trong hộp thông báo',
+    description: 'Hộp thông báo (Mini App và web) hiện một thẻ ở đầu danh sách khi có đơn đã giao đủ 3 ngày (không quá 14 ngày) mà khách còn món chưa đánh giá: nêu tối đa 3 món, chạm một món là mở đúng form đánh giá của món đó. Chỉ tính tại chỗ khi khách mở hộp thông báo, KHÔNG gửi Zalo, email hay SMS.',
+    fallback: false,
+    onWarning: 'Khách có đơn đã giao đủ 3 ngày sẽ thấy thẻ nhắc đánh giá ở hộp thông báo. Không có tin nào gửi ra ngoài app.',
+    offWarning: 'Thẻ nhắc biến mất khỏi hộp thông báo. Tin mời đánh giá gửi theo giờ (REVIEW_REQUEST) không bị ảnh hưởng.',
+  },
+  {
     key: 'notify.proactive_cap_enabled',
     label: 'Trần tin nhắc chủ động mỗi khách',
     description: 'Tin nhắc qua Zalo (ZNS) như nhắc giỏ, mua lại, điểm sắp hết hạn, nhắc chuỗi, hàng về, khuyến mãi: tối đa 1 tin mỗi ngày và 4 tin mỗi tuần cho mỗi khách. Tin đơn hàng, thanh toán, đổi trả, đổi rác không bao giờ bị chặn. Tin trong app vẫn đủ.',
