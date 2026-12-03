@@ -20,7 +20,7 @@ export function remainingUntil(endsAtMs: number, nowMs: number): Remaining | nul
 
 /**
  * Đếm ngược tới `endsAt`. Lượt vẽ đầu dùng `initialNowMs` (giờ máy chủ lúc dựng HTML) để khớp lượt hydrate; sau đó chạy theo giờ máy mỗi giây.
- * Qua mốc thì hiện dòng "đã kết thúc" thay vì số âm.
+ * Qua mốc thì ẩn khối (không bao giờ ra số âm).
  */
 export function TetCountdown({ endsAt, initialNowMs }: { endsAt: string; initialNowMs: number }) {
   const endsAtMs = Date.parse(endsAt);
@@ -31,13 +31,8 @@ export function TetCountdown({ endsAt, initialNowMs }: { endsAt: string; initial
     return () => window.clearInterval(id);
   }, []);
   const left = remainingUntil(endsAtMs, now);
-  if (!left) {
-    return (
-      <p data-testid="tet-countdown-ended" className="text-sm font-medium text-stone-700">
-        {TET_COPY.countdownEnded}
-      </p>
-    );
-  }
+  // Qua mốc thì ẩn cả khối (không để dòng "đã kết thúc" nằm mãi trên trang): mốc do admin đặt, trang vẫn còn combo và mã.
+  if (!left) return null;
   const cells: [keyof Remaining, number][] = [['d', left.d], ['h', left.h], ['m', left.m], ['s', left.s]];
   return (
     <div data-testid="tet-countdown">

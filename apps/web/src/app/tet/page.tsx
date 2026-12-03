@@ -3,6 +3,7 @@ import { notFound } from 'next/navigation';
 import { fetchGiftLanding, type GiftLanding } from '@tubutree/app-core/api/bundle';
 import { fetchTetLanding, type TetLanding } from '@tubutree/app-core/api/campaign';
 import { giftCombosProducts, giftCombosViews } from '@tubutree/app-core/commerce/gift-combos';
+import { ApiUnavailableError } from '@/lib/api';
 import { ApiNotFoundError, createServerHttp } from '@/lib/core-http-server';
 import { PAGE_WIDE } from '@/lib/page-frame';
 import { jsonLdScript } from '@/lib/product-seo';
@@ -26,6 +27,8 @@ async function loadTet(): Promise<TetLanding | null> {
     return t.enabled ? t : null;
   } catch (e) {
     if (e instanceof ApiNotFoundError) return null;
+    // `next build` thường chạy khi API chưa lên: dựng như đang tắt (404) rồi ISR 5 phút thay bản đúng, thay vì làm hỏng cả build.
+    if (e instanceof ApiUnavailableError && process.env.NEXT_PHASE === 'phase-production-build') return null;
     throw e;
   }
 }

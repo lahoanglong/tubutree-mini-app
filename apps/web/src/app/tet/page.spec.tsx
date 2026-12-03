@@ -19,6 +19,7 @@ vi.mock('../bo-qua-tang/gift-combos-view', () => ({
   },
 }));
 
+import { ApiUnavailableError } from '@/lib/api';
 import { ApiNotFoundError } from '@/lib/core-http-server';
 import { TET_COPY } from '@/lib/tet-landing-copy';
 import TetPage, { generateMetadata, revalidate } from './page';
@@ -57,9 +58,17 @@ describe('/tet khi cờ tắt', () => {
     expect(mocks.get).not.toHaveBeenCalledWith('/bundles/gift-landing');
   });
 
+  it('lúc next build API chưa lên: dựng như đang tắt, không làm hỏng build', async () => {
+    vi.stubEnv('NEXT_PHASE', 'phase-production-build');
+    api(new ApiUnavailableError('/campaigns/tet-landing', null));
+    await expect(TetPage()).rejects.toThrow('NEXT_NOT_FOUND');
+    expect(await generateMetadata()).toEqual({ robots: { index: false, follow: false } });
+    vi.unstubAllEnvs();
+  });
+
   it('lỗi tạm của API được ném lên để Next giữ bản cũ, không lưu 404', async () => {
-    api(new Error('503'));
-    await expect(TetPage()).rejects.toThrow('503');
+    api(new ApiUnavailableError('/campaigns/tet-landing', 503));
+    await expect(TetPage()).rejects.toThrow(ApiUnavailableError);
   });
 });
 

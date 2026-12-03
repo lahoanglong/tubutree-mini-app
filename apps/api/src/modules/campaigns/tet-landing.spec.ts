@@ -60,6 +60,8 @@ describe('readTetLanding', () => {
     ['hết lượt', { usageLimit: 300, usedCount: 300 }],
     ['không công khai (mã ẩn/cá nhân)', { scope: 'CLAIM' }],
     ['mã dành riêng khách mới', { newCustomerOnly: true }],
+    ['mã thuộc lô in thẻ', { batch: 'the-in-1' }],
+    ['mã chỉ áp cho vài sản phẩm', { applyTo: { productIds: ['p1'] } }],
   ])('mã %s: không lên banner', async (_n, patch) => {
     const { config, prisma } = make({ [TET_LANDING_ENABLED_KEY]: true, [TET_LANDING_COUPON_KEY]: 'TUBU1212' }, { ...live, ...patch });
     expect((await readTetLanding(config as never, prisma as never, NOW)).coupon).toBeNull();

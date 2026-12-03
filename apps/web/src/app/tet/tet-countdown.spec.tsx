@@ -37,7 +37,7 @@ describe('TetCountdown', () => {
     return root;
   };
 
-  it('chạy theo giờ máy mỗi giây và dừng ở dòng "đã kết thúc" khi qua mốc', () => {
+  it('chạy theo giờ máy mỗi giây và ẩn cả khối khi qua mốc', () => {
     vi.setSystemTime(END - 2000);
     const root = mount('2026-12-12T16:59:59.000Z', END - 2000);
     expect(host.querySelector('[data-testid="tet-countdown"]')?.textContent).toContain('02giây');
@@ -45,14 +45,14 @@ describe('TetCountdown', () => {
     expect(host.querySelector('[data-testid="tet-countdown"]')?.textContent).toContain('01giây');
     act(() => vi.advanceTimersByTime(1500));
     expect(host.querySelector('[data-testid="tet-countdown"]')).toBeNull();
-    expect(host.querySelector('[data-testid="tet-countdown-ended"]')?.textContent).toBe('Ưu đãi 12.12 đã kết thúc');
+    expect(host.textContent).toBe('');
     act(() => root.unmount());
   });
 
-  it('mốc đã qua ngay từ đầu: chỉ có dòng đã kết thúc', () => {
+  it('mốc đã qua ngay từ đầu: không vẽ gì', () => {
     vi.setSystemTime(END + 5000);
     const root = mount('2026-12-12T16:59:59.000Z', END + 5000);
-    expect(host.querySelector('[data-testid="tet-countdown-ended"]')).not.toBeNull();
+    expect(host.textContent).toBe('');
     act(() => root.unmount());
   });
 });

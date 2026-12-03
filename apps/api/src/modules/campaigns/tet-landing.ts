@@ -48,13 +48,16 @@ export async function readTetLanding(config: Pick<SystemConfigService, 'get'>, p
   if (!TET_COUPON_CODE.test(code)) return { enabled: true, countdownTo, coupon: null };
   const c = await prisma.coupon.findUnique({
     where: { code },
-    select: { code: true, type: true, value: true, maxDiscount: true, minOrder: true, startAt: true, endAt: true, usageLimit: true, usedCount: true, isActive: true, scope: true, newCustomerOnly: true },
+    select: { code: true, type: true, value: true, maxDiscount: true, minOrder: true, startAt: true, endAt: true, usageLimit: true, usedCount: true, isActive: true, scope: true, newCustomerOnly: true, batch: true, applyTo: true },
   });
   const showable =
     !!c &&
     c.isActive &&
     c.scope === 'PUBLIC' &&
     !c.newCustomerOnly &&
+    // Mã in thẻ (lô) và mã chỉ áp cho vài sản phẩm không lên banner toàn trang: banner sẽ hứa nhiều hơn mã cho.
+    c.batch == null &&
+    c.applyTo == null &&
     c.startAt <= now &&
     c.endAt >= now &&
     (c.usageLimit === null || c.usedCount < c.usageLimit);
