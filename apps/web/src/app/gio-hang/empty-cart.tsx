@@ -2,6 +2,7 @@
 
 import { useRouter } from 'next/navigation';
 import { CART_EMPTY } from '@tubutree/app-core/cart-copy';
+import { RecentlyViewedRail } from '@/components/catalog/recently-viewed-rail';
 import { SuggestedRail } from '@/components/catalog/suggested-rail';
 import { EmptyState } from '@/components/mini/empty-state';
 import { MatcherEntryLink } from '@/components/game/matcher/matcher-entry-link';
@@ -27,6 +28,8 @@ export default function EmptyCart() {
       <div className="flex justify-center px-4">
         <MatcherEntryLink from="empty_cart" />
       </div>
+      {/* Kiểu sàn: giỏ trống thì nhắc lại món khách vừa xem (chỉ có khi máy có lịch sử xem), trước kệ gợi ý chung. */}
+      <RecentlyViewedRail />
       <SuggestedRail priorityCount={2} />
     </div>
   );

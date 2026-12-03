@@ -21,6 +21,7 @@ const mocks = vi.hoisted(() => ({
   getCouponPreviews: vi.fn(),
   applyCoupon: vi.fn(),
   getCoupons: vi.fn().mockResolvedValue([]),
+  addWishlist: vi.fn(),
   shipEstimate: vi.fn((_base: number | null): { estimate: unknown; stale: boolean } => ({ estimate: undefined, stale: false })),
 }));
 vi.mock('zmp-ui', async (importOriginal) => ({
@@ -47,6 +48,8 @@ vi.mock('../services/account-api', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   getCoupons: mocks.getCoupons,
 }));
+vi.mock('../services/wishlist-api', () => ({ addWishlist: mocks.addWishlist, removeWishlist: vi.fn(), getWishlist: vi.fn(), getWishlistIds: vi.fn() }));
+vi.mock('../components/catalog/recently-viewed-rail', () => ({ RecentlyViewedRail: () => <div data-testid="recent-rail" /> }));
 vi.mock('../components/wishlist-heart', () => ({ WishlistHeart: () => null }));
 vi.mock('../store/auth', () => {
   const state = { status: 'authenticated' };
@@ -140,6 +143,23 @@ describe('CartPage — SP đã ngừng bán (C-007)', () => {
     renderPage();
     expect(await screen.findByText('1 sản phẩm đã ngừng bán')).toBeInTheDocument();
     expect(screen.getByText('Giỏ còn trống đấy')).toBeInTheDocument();
+  });
+
+  it('tubu-w105: giỏ trống có dải "Đã xem gần đây" trước kệ gợi ý; giỏ có hàng thì không có', async () => {
+    mocks.fetchProducts.mockResolvedValue({
+      data: [{ id: 'g1', slug: 'g1', brand: 'Tubu', name: 'Gợi ý một', thumbnail: null, basePrice: 90_000, salePrice: null, isFeatured: false, inStock: true }],
+      meta: { page: 1, limit: 4, total: 1 },
+    });
+    mocks.getCart.mockResolvedValue(summary({ items: [], subtotal: 0, itemCount: 0 }));
+    const empty = renderPage();
+    const rail = await screen.findByTestId('recent-rail');
+    const suggested = await screen.findByRole('heading', { level: 2, name: 'Có thể bạn thích' });
+    expect(rail.compareDocumentPosition(suggested) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    empty.unmount();
+    mocks.getCart.mockResolvedValue(summary({}));
+    renderPage();
+    await screen.findByText('Xà bông thảo mộc');
+    expect(screen.queryByTestId('recent-rail')).toBeNull();
   });
 
   it('giỏ trống: dưới lời mời mua sắm có kệ "Có thể bạn thích"; giỏ có hàng thì không có', async () => {
@@ -2175,6 +2195,50 @@ describe('CartPage: khoá chạm đúp và đua khi đổi giỏ, Thử lại t�
     expect(mocks.addToCart).toHaveBeenCalledTimes(1);
     expect(mocks.addToCart).toHaveBeenCalledWith('v-ok', 1);
     await act(async () => add.resolve(summary({})));
+  });
+
+  describe('Lưu yêu thích ở thanh Hoàn tác (tubu-w105)', () => {
+    const withProduct = () => summary({ items: [{ ...OK_LINE, productId: 'p-ok' }] });
+
+    it('bấm thì lưu đúng sản phẩm, đóng thanh Hoàn tác, báo đã lưu; không thêm lại món vào giỏ', async () => {
+      mocks.getCart.mockResolvedValue(withProduct());
+      mocks.removeCartItem.mockResolvedValue(EMPTY);
+      mocks.addWishlist.mockReset().mockResolvedValue({ ok: true });
+      mocks.addToCart.mockClear();
+      mocks.openSnackbar.mockClear();
+      renderPage();
+      fireEvent.click(await screen.findByRole('button', { name: 'Xoá Xà bông thảo mộc' }));
+      const save = await screen.findByRole('button', { name: 'Lưu yêu thích' });
+      await act(async () => {
+        fireEvent.click(save);
+        fireEvent.click(save);
+      });
+      expect(mocks.addWishlist).toHaveBeenCalledTimes(1);
+      expect(mocks.addWishlist).toHaveBeenCalledWith('p-ok');
+      await waitFor(() => expect(mocks.openSnackbar).toHaveBeenCalledWith({ text: 'Đã lưu vào yêu thích', type: 'success' }));
+      expect(screen.queryByRole('button', { name: 'Hoàn tác' })).toBeNull();
+      expect(mocks.addToCart).not.toHaveBeenCalled();
+    });
+
+    it('lưu không được: báo lỗi', async () => {
+      mocks.getCart.mockResolvedValue(withProduct());
+      mocks.removeCartItem.mockResolvedValue(EMPTY);
+      mocks.addWishlist.mockReset().mockRejectedValue(Object.assign(new Error('x'), { status: 500 }));
+      mocks.openSnackbar.mockClear();
+      renderPage();
+      fireEvent.click(await screen.findByRole('button', { name: 'Xoá Xà bông thảo mộc' }));
+      const save = await screen.findByRole('button', { name: 'Lưu yêu thích' });
+      await act(async () => fireEvent.click(save));
+      await waitFor(() => expect(mocks.openSnackbar).toHaveBeenCalledWith({ text: 'Chưa lưu được. Bạn thử lại nhé.', type: 'error' }));
+    });
+
+    it('dòng không có mã sản phẩm (API cũ): không có nút, vẫn có Hoàn tác', async () => {
+      mocks.removeCartItem.mockResolvedValue(EMPTY);
+      renderPage();
+      fireEvent.click(await screen.findByRole('button', { name: 'Xoá Xà bông thảo mộc' }));
+      expect(await screen.findByRole('button', { name: 'Hoàn tác' })).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Lưu yêu thích' })).toBeNull();
+    });
   });
 
   it('Hoàn tác xong thì nhả khoá: xoá rồi Hoàn tác lần nữa vẫn thêm lại được', async () => {
