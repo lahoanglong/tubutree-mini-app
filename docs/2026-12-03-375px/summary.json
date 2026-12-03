@@ -1,0 +1,38 @@
+{
+  "miniapp_before": {
+    "screens": 70,
+    "overflowX": 0,
+    "offscreen": 0,
+    "clipped": 0,
+    "tiny": 0,
+    "tap": 3,
+    "ell": 2
+  },
+  "miniapp_after": {
+    "screens": 70,
+    "overflowX": 0,
+    "offscreen": 0,
+    "clipped": 0,
+    "tiny": 0,
+    "tap": 0,
+    "ell": 2
+  },
+  "web_before": {
+    "screens": 14,
+    "overflowX": 0,
+    "offscreen": 0,
+    "clipped": 0,
+    "tiny": 0,
+    "tap": 0,
+    "ell": 3
+  },
+  "web_after": {
+    "screens": 15,
+    "overflowX": 0,
+    "offscreen": 0,
+    "clipped": 0,
+    "tiny": 0,
+    "tap": 0,
+    "ell": 2
+  }
+}

@@ -49,7 +49,7 @@ function RefillDealsFaq() {
               type="button"
               aria-expanded={expanded}
               aria-controls={`refill-faq-${i}`}
-              className="tubu-press tubu-hit-44"
+              className="tubu-press tubu-hit-44 tubu-min-44"
               style={FAQ_BUTTON}
               onClick={() => {
                 haptic('light');
