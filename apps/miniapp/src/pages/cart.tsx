@@ -519,9 +519,10 @@ export default function CartPage() {
   // Mỗi nơi giao thành một đơn riêng khi đặt (D4): chia giỏ theo nơi giao để khách thấy trước.
   const groups = groupByFulfiller(summary.items);
   const withHeaders = showFulfillerHeaders(groups);
-  const hasMerchant = groups.some((g) => g.fulfiller.kind === 'MERCHANT');
   // Món đang chọn (không nằm trong deselected). Toàn-chọn → checkout gửi itemIds=undefined (toàn giỏ).
   const selectedItems = summary.items.filter((l) => !deselected.has(l.id));
+  // "Chỉ phần Tubu giao" theo phần ĐANG CHỌN (như web): món gian hàng tự giao đã bỏ chọn không làm tiến độ miễn phí giao tính lại theo kiện Tubu.
+  const hasMerchant = groupByFulfiller(selectedItems).some((g) => g.fulfiller.kind === 'MERCHANT');
   const allSelected = selectedItems.length === summary.items.length;
   // Số tiền lấy từ giỏ (cả giỏ) hay từ giá phần chọn của máy chủ: chọn cả giỏ mà có nút bỏ món hết thì vẫn là phần chọn (`pricingLines`).
   const pricingAll = pricingLines.length === summary.items.length;

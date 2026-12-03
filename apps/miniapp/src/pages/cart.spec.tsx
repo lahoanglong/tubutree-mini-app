@@ -585,6 +585,15 @@ describe('CartPage — chia theo nơi giao (D4)', () => {
     expect(screen.getByText('Mua thêm 150.000đ để được Miễn phí giao hàng cho phần hàng Tubu Tree giao 🚚')).toBeInTheDocument();
   });
 
+  it('bỏ chọn món gian hàng tự giao: tiến độ miễn phí giao tính trên phần đang chọn như web, không còn nói "phần hàng Tubu Tree giao" (tubu-w137)', async () => {
+    mocks.getCart.mockResolvedValue(summary({ items: [HONEY, { ...OK_LINE, fulfiller: TUBU }], subtotal: 200_000, freeship: true }));
+    renderPage();
+    await screen.findByText('Mật ong rừng');
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Chọn Mật ong rừng' }));
+    expect(await screen.findByText(/Mua thêm .* để được Miễn phí giao hàng 🚚/)).toBeInTheDocument();
+    expect(screen.queryByText(/cho phần hàng Tubu Tree giao/)).toBeNull();
+  });
+
   it('chỉ có hàng gian hàng tự giao: không mời mua thêm để được miễn phí giao hàng', async () => {
     mocks.getCart.mockResolvedValue(summary({ items: [HONEY], subtotal: 150_000 }));
     renderPage();
