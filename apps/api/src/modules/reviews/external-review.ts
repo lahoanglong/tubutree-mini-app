@@ -69,3 +69,12 @@ export function externalReviewKey(source: ExternalReviewSource, externalReviewId
   const id = externalReviewId.trim();
   return id.startsWith(`${source}:`) ? id : `${source}:${id}`;
 }
+
+/**
+ * Phân loại hiển thị cạnh đánh giá. `variantLabel` nhập từ sàn thường là DANH SÁCH mọi lựa chọn của tin (nối bằng "|"), không phải thứ khách
+ * đã mua: ghi "Phân loại: Cam|Bạc Hà|Lau sàn…" cạnh một đánh giá là sai. Chỉ khi nhãn là MỘT lựa chọn mới hiện.
+ */
+export function buyerVariantLabel(variantLabel: string | null | undefined): string | null {
+  const v = variantLabel?.trim();
+  return v && !v.includes('|') ? v : null;
+}

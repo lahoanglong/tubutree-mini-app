@@ -17,7 +17,8 @@ import { channelProductWhere } from '../catalog/miniapp-restricted';
 import { GREEN_CORNER_MAX_ITEMS, GREEN_CORNER_MAX_PHOTOS, normalizeEcoTags, type GreenCornerResponse } from '@tubutree/shared-types';
 // Import giá trị (không `import type`): Nest đọc kiểu tham số constructor lúc chạy để tiêm SystemConfigService.
 import { SystemConfigService } from '../system-config/system-config.service';
-import { externalReviewKey } from './external-review';
+import { buyerVariantLabel, externalReviewKey } from './external-review';
+import { assessReviewProductMatch } from './review-product-match';
 import {
   clipComment,
   photoRewardCapLockKey,
@@ -642,7 +643,7 @@ export class ReviewsService {
         source: r.source,
         sourceShopName: r.sourceShopName,
         externalAuthorName: r.externalAuthorName,
-        variantLabel: r.variantLabel,
+        variantLabel: buyerVariantLabel(r.variantLabel),
         externalReviewedAt: r.externalReviewedAt,
       })),
       nextCursor: hasMore ? encodeKeysetCursor(page[page.length - 1]!) : null,
@@ -899,7 +900,7 @@ export class ReviewsService {
     const productOfSlug = new Map(products.map((p) => [p.slug, p.id]));
     const productOfSku = new Map(variations.map((v) => [v.sku, v.productId]));
 
-    const rows: { key: string; productId: string; item: ImportExternalReviewItemDto; reviewedAt: Date | null }[] = [];
+    const rows: { key: string; productId: string; item: ImportExternalReviewItemDto; reviewedAt: Date | null; index: number }[] = [];
     const seen = new Set<string>();
     items.forEach((item, index) => {
       const key = externalReviewKey(item.source, item.externalReviewId);
@@ -914,8 +915,32 @@ export class ReviewsService {
       seen.add(key);
       // Mốc tương lai (giờ máy lệch, nhập tay sai) không được đẩy đánh giá lên đầu danh sách mãi.
       const at = item.externalReviewedAt ? new Date(item.externalReviewedAt) : null;
-      rows.push({ key, productId: (bySlug ?? bySku)!, item, reviewedAt: at && at.getTime() < now.getTime() ? at : at ? now : null });
+      rows.push({ key, productId: (bySlug ?? bySku)!, item, reviewedAt: at && at.getTime() < now.getTime() ? at : at ? now : null, index });
     });
+    // Tin sàn gộp nhiều loại hàng: không biết ảnh thuộc sản phẩm nào. Bỏ qua trừ khi admin xác nhận đã đối chiếu (confirmProductMatch).
+    const named = await this.prisma.product.findMany({
+      where: { id: { in: [...new Set(rows.map((r) => r.productId))] } },
+      select: { id: true, name: true, variations: { select: { name: true } } },
+    });
+    const productInfo = new Map(named.filter((p) => typeof p.name === 'string').map((p) => [p.id, p]));
+    const accepted = rows.filter((row) => {
+      const info = productInfo.get(row.productId);
+      if (!info || row.item.confirmProductMatch === true) return true;
+      const match = assessReviewProductMatch({ productName: info.name, variationNames: (info.variations ?? []).map((v) => v.name), variantLabel: row.item.variantLabel });
+      if (match.level === 'ok') return true;
+      const why =
+        match.level === 'multi'
+          ? 'Tin trên sàn gộp nhiều loại hàng'
+          : 'Tin trên sàn có cả hương/loại khác của sản phẩm này';
+      skipped.push({
+        index: row.index,
+        externalReviewId: row.item.externalReviewId,
+        reason: `${why} (${match.foreignOptions.slice(0, 4).join(', ')}): ảnh có thể không phải của "${info.name}". Đối chiếu rồi gửi lại với confirmProductMatch=true, hoặc gắn đúng sản phẩm.`,
+      });
+      return false;
+    });
+    rows.length = 0;
+    rows.push(...accepted);
     if (rows.length === 0) return { created: 0, updated: 0, skipped, productsRecomputed: 0 };
 
     return this.prisma.$transaction(
