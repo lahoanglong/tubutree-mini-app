@@ -14,6 +14,8 @@ import { ExportOrdersQuery } from './admin.controller';
 import { orderItemCsvChunks } from './admin-order-items-export';
 import { streamCsv } from './admin-export';
 import { AdminReportsService } from './admin-reports.service';
+import { SystemConfigService } from '../system-config/system-config.service';
+import { CART_ABANDON_DEFAULT_MAX_HOURS, CART_ABANDON_DEFAULT_MIN_HOURS, CART_ABANDON_MAX_HOURS_KEY, CART_ABANDON_MIN_HOURS_KEY } from '../lifecycle/remarketing.service';
 import { IsCalendarDate } from '../../common/calendar-date';
 import { EXPORT_MAX_DAYS, resolveReportRange } from './report-range';
 import { paymentDiscountCsvChunks, payoutCsvChunks, payoutExportWhere, pitCsvChunks, refundCsvChunks, refundExportWhere } from './admin-finance-export';
@@ -56,6 +58,7 @@ export class AdminReportsController {
     private readonly prisma: PrismaService,
     private readonly admin: AdminService,
     private readonly reports: AdminReportsService,
+    private readonly config: SystemConfigService,
   ) {}
 
   /** Doanh thu theo ngày × kênh trong khoảng ngày (tối đa 366 ngày) và các số KPI của khoảng đó. */
@@ -70,6 +73,15 @@ export class AdminReportsController {
   @Get('sources')
   sources(@Query() q: SourceReportQuery) {
     return this.reports.sourceReport(q);
+  }
+
+  /** Tỉ lệ bỏ giỏ (chỉ đọc, chỉ số đếm không dữ liệu cá nhân): phễu giỏ → thanh toán → đơn, bước bỏ thanh toán, hiệu quả lượt nhắc. Tối đa 180 ngày, mặc định 30. */
+  @AllowStaff('MARKETING')
+  @Get('cart-abandonment')
+  async cartAbandonment(@Query() q: ReportRangeQuery) {
+    const minHours = await this.config.get<number>(CART_ABANDON_MIN_HOURS_KEY, CART_ABANDON_DEFAULT_MIN_HOURS);
+    const maxHours = await this.config.get<number>(CART_ABANDON_MAX_HOURS_KEY, CART_ABANDON_DEFAULT_MAX_HOURS);
+    return this.reports.cartAbandonmentReport(q, { minHours, maxHours });
   }
 
   /** CSV theo dòng hàng của đúng tập đơn mà `GET /admin/orders/export` xuất với cùng bộ lọc. */
