@@ -303,6 +303,7 @@ export const FEATURE_FLAGS: FeatureFlag[] = [
     description: 'Mỗi ngày lúc 9h30, khách đã đăng nhập có mã ẩn đã nhận vào ví (thẻ in, link, gõ mã) hết hạn trong 48 giờ tới mà chưa dùng sẽ thấy một tin "Voucher … sắp hết hạn" trong hộp thông báo, đúng một tin cho mỗi mã. Mã đã tắt, hết lượt dùng chung hoặc khách đã dùng thì không nhắc. KHÔNG gửi Zalo, email hay SMS; khách tắt nhóm tin khuyến mãi thì không nhận.',
     fallback: false,
     onWarning: 'Từ lượt chạy 9h30 kế tiếp, khách có mã đã lưu sắp hết hạn sẽ nhận tin trong app (mỗi mã một tin). Không có tin nào gửi ra ngoài app.',
+    offWarning: 'Cron vẫn chạy nhưng không đọc và không gửi gì. Tin đã gửi giữ nguyên trong hộp thông báo của khách.',
   },
   {
     key: 'brands.follow_digest_enabled',

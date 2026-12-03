@@ -36,7 +36,7 @@ export class ReviewReminderService {
     const window = { gte: oldest, lte: due };
     const orders = await this.prisma.order.findMany({
       where: { userId, ...REVIEWABLE_ORDER, OR: [{ deliveredAt: window }, { deliveredAt: null, updatedAt: window }] },
-      orderBy: [{ deliveredAt: 'desc' }, { updatedAt: 'desc' }],
+      orderBy: [{ deliveredAt: { sort: 'desc', nulls: 'last' } }, { updatedAt: 'desc' }],
       take: ORDER_SCAN,
       select: {
         id: true,

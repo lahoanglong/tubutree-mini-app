@@ -220,3 +220,10 @@ describe('withProductCopyFallback: giá trị `ingredients` lạ không làm l�
     expect(out.ingredients).toEqual(['Nước', 'Sả chanh']);
   });
 });
+
+describe('withProductCopyFallback: thành phần có tên không phải chuỗi (W173)', () => {
+  it('name là số/object: bỏ dòng đó, không ném lỗi', () => {
+    const slug = 'lau-noi-that-o-to-fuwa3e-300ml';
+    expect(() => withProductCopyFallback({ slug, description: 'Mô tả đủ dài của chủ hàng.', ingredients: [{ name: 5 }, { name: {} }, { name: 'Nước' }] as never })).not.toThrow();
+  });
+});

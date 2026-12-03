@@ -1,6 +1,6 @@
 import { BadRequestException, Injectable, NotFoundException, Optional } from '@nestjs/common';
 import type { Prisma } from '@prisma/client';
-import { cartLineStock, strikePrice, type QuantityTier } from '@tubutree/shared-types';
+import { CART_WAITING_ENABLED_KEY, cartLineStock, strikePrice, type QuantityTier } from '@tubutree/shared-types';
 import { applyQuantityTiers, effectiveQuantityTiers, loadDefaultQuantityTiers } from '../pricing/quantity-tiers';
 import { PrismaService } from '../../prisma/prisma.service';
 import { CouponMinOrderError, CouponsService, normalizeCouponCode, type CouponUserFacts } from '../coupons/coupons.service';
@@ -710,6 +710,9 @@ export class CartService {
    * khoản xoá giữa chừng (P2025) thì bỏ qua: không còn giỏ để đánh dấu.
    */
   private async touchCart(db: Pick<Prisma.TransactionClient, 'cart'>, cartId: string): Promise<void> {
+    // Chỉ khi chủ bật thẻ "giỏ đang chờ": chạm giỏ làm nhắc giỏ bỏ quên có thể gửi lại sau mỗi lần khách thêm món (tin trong app không có trần tần suất),
+    // nên cờ tắt thì giữ hành vi cũ (giỏ chỉ nhắc một lần).
+    if ((await this.config.get<boolean>(CART_WAITING_ENABLED_KEY, false)) !== true) return;
     try {
       await db.cart.update({ where: { id: cartId }, data: { updatedAt: new Date() } });
     } catch (err) {
