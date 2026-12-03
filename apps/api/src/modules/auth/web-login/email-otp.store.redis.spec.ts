@@ -24,6 +24,14 @@ suite('RedisEmailOtpStore (Redis thật)', () => {
     await queue.close();
   });
 
+  it('W118b: mã xin trước lúc đổi khoá (băm cũ) vẫn xác minh được qua đối số legacy; băm sai thì tính lượt sai như thường', async () => {
+    const s = slot();
+    await store.start({ ...s, codeHash: 'old-key-hash' });
+    expect(await store.verify(s.id, 'new-key-hash-of-wrong-code', s.binding, 'wrong-too')).toMatchObject({ kind: 'wrong' });
+    expect(await store.verify(s.id, 'new-key-hash', s.binding, 'old-key-hash')).toEqual({ kind: 'ok' });
+    expect(await store.verify(s.id, 'new-key-hash', s.binding, 'old-key-hash')).toEqual({ kind: 'missing' });
+  });
+
   it('cấp mã, đúng thì xoá (dùng lại → missing)', async () => {
     const s = slot();
     expect(await store.start({ ...s, codeHash: 'h1' })).toEqual({ ok: true, cooldownMs: 60_000 });

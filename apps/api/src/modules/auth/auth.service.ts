@@ -2,6 +2,7 @@ import { ConflictException, Injectable, Logger, Optional, ServiceUnavailableExce
 import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
+import { deriveKey } from '../../common/crypto/derived-key';
 import type { AuthUser, JwtPayload, LoginResponse } from '@tubutree/shared-types';
 import { Prisma, type User } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
@@ -949,12 +950,21 @@ export class AuthService {
       expiresIn: this.config.get('JWT_ACCESS_TTL', { infer: true }),
     });
 
-    const refreshToken = randomBytes(48).toString('base64url');
+    // Token con của một lần XOAY được dẫn xuất từ token cha (HKDF, khoá phía máy chủ) thay vì ngẫu nhiên: nhiều tab hay một lượt gửi lại trong khoảng ân hạn
+    // cùng đổi token cha nhận về CÙNG một token con, nên một token bị lộ trong 30 giây không tách ra được chuỗi phiên thứ hai sống song song (W118b).
+    // Đăng nhập mới (không có token cha) vẫn ngẫu nhiên.
+    const refreshToken = parentTokenId ? this.childRefreshToken(parentTokenId) : randomBytes(48).toString('base64url');
     const refreshTtlDays = this.config.get('JWT_REFRESH_TTL_DAYS', { infer: true });
     const expiresAt = new Date(Date.now() + refreshTtlDays * 24 * 60 * 60 * 1000);
-    await this.prisma.refreshToken.create({
-      data: { userId: user.id, tokenHash: this.hashToken(refreshToken), expiresAt, parentId: parentTokenId ?? null, createdAt: new Date() },
-    });
+    try {
+      await this.prisma.refreshToken.create({
+        data: { userId: user.id, tokenHash: this.hashToken(refreshToken), expiresAt, parentId: parentTokenId ?? null, createdAt: new Date() },
+      });
+    } catch (err) {
+      // Token con của cha này đã có (lượt đổi trước trong ân hạn, hoặc hai lượt song song): trả đúng token đó. Trạng thái phiên (cắt phiên, logout) do
+      // `rotateInto` kiểm lại ngay sau đây trên token cha, nên không cấp lại cho phiên đã chết.
+      if (!(parentTokenId && err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2002')) throw err;
+    }
 
     return { accessToken, refreshToken, user: this.toAuthUser(user) };
   }
@@ -984,6 +994,12 @@ export class AuthService {
       pointsMarketplaceBalance: user.pointsMarketplaceBalance,
       walletBalance: user.walletBalance,
     };
+  }
+
+  /** Token con xác định theo token cha: HKDF từ JWT_REFRESH_SECRET (dự phòng JWT_ACCESS_SECRET), mục đích riêng, 48 byte như token ngẫu nhiên. */
+  private childRefreshToken(parentTokenId: string): string {
+    const root = this.config.get('JWT_REFRESH_SECRET', { infer: true }) || this.config.get('JWT_ACCESS_SECRET', { infer: true });
+    return deriveKey(root, `refresh-child:v1|${parentTokenId}`, 48).toString('base64url');
   }
 
   private hashToken(token: string): string {

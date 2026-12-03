@@ -121,6 +121,53 @@ describe('AuthService.refresh (rotation atomic)', () => {
     expect(updateMany).not.toHaveBeenCalled();
   });
 
+  describe('W118b: token con của lần xoay xác định theo token cha (idempotent trong ân hạn)', () => {
+    const graceRow = (id = 't1') => ({ id, userId: 'u1', revokedAt: new Date(Date.now() - 5_000), rotatedAt: new Date(Date.now() - 5_000), expiresAt: new Date(Date.now() + 1e6), user: USER });
+    const p2002 = () => new Prisma.PrismaClientKnownRequestError('Unique constraint failed', { code: 'P2002', clientVersion: '6.0.0' });
+
+    it('cùng token cha đổi hai lần (lần hai: dòng con đã tồn tại → P2002) nhận CÙNG token con; access token vẫn cấp mới', async () => {
+      const { svc, prisma, create } = makeService();
+      (prisma.refreshToken.findUnique as jest.Mock).mockResolvedValue(graceRow());
+      const first = await svc.refresh('tok');
+      create.mockRejectedValueOnce(p2002());
+      const second = await svc.refresh('tok');
+      expect(second.refreshToken).toBe(first.refreshToken);
+      expect(first.refreshToken).not.toBe('tok');
+      expect(first.refreshToken).toMatch(/^[A-Za-z0-9_-]{64}$/); // 48 byte base64url
+      expect(second.accessToken).toBe('access-jwt');
+    });
+
+    it('token con khác nhau cho token cha khác nhau, và không đoán được từ token cha (không chứa nó)', async () => {
+      const a = makeService();
+      (a.prisma.refreshToken.findUnique as jest.Mock).mockResolvedValue(graceRow('t1'));
+      const b = makeService();
+      (b.prisma.refreshToken.findUnique as jest.Mock).mockResolvedValue(graceRow('t2'));
+      const [ra, rb] = [await a.svc.refresh('tok'), await b.svc.refresh('tok')];
+      expect(ra.refreshToken).not.toBe(rb.refreshToken);
+    });
+
+    it('lỗi tạo dòng khác P2002 (DB hỏng) vẫn ném ra, không nuốt', async () => {
+      const { svc, prisma, create } = makeService();
+      (prisma.refreshToken.findUnique as jest.Mock).mockResolvedValue(graceRow());
+      create.mockRejectedValueOnce(new Error('connection lost'));
+      await expect(svc.refresh('tok')).rejects.toThrow('connection lost');
+    });
+
+    it('đăng nhập mới (không có token cha) vẫn sinh token NGẪU NHIÊN, mỗi lần một token', async () => {
+      const a = makeService();
+      const b = makeService();
+      const t1 = await (a.svc as unknown as { issueTokens(u: unknown): Promise<{ refreshToken: string }> }).issueTokens(USER);
+      const t2 = await (b.svc as unknown as { issueTokens(u: unknown): Promise<{ refreshToken: string }> }).issueTokens(USER);
+      expect(t1.refreshToken).not.toBe(t2.refreshToken);
+    });
+
+    it('P2002 ở đăng nhập mới (không có cha) không bị nuốt', async () => {
+      const { svc, create } = makeService();
+      create.mockRejectedValueOnce(p2002());
+      await expect((svc as unknown as { issueTokens(u: unknown): Promise<unknown> }).issueTokens(USER)).rejects.toBeInstanceOf(Prisma.PrismaClientKnownRequestError);
+    });
+  });
+
   // P1-2 (docs/2026-09-08-review-progress.md): token đã xoay bị dùng lại SAU ân hạn là dấu hiệu bị lấy
   // cắp — thu hồi CẢ CHUỖI (mọi refresh token còn active), không chỉ token bị replay.
   it('token đã xoay bị dùng lại sau ân hạn → thu hồi TOÀN BỘ phiên của user, "đã được sử dụng"', async () => {

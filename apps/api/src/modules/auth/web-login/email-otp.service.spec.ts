@@ -342,6 +342,37 @@ describe('EmailOtpService.request', () => {
   });
 });
 
+describe('EmailOtpService — khoá HMAC dẫn xuất riêng (W118b)', () => {
+  it('mã mới băm bằng khoá dẫn xuất (HKDF), không phải JWT_ACCESS_SECRET trần', async () => {
+    const store = new MemoryEmailOtpStore(() => Date.now());
+    const { svc, lastCode } = makeService({ store });
+    await svc.request('khach@gmail.com', 'ip1');
+    const code = lastCode();
+    const entries = (store as unknown as { values: Map<string, { v: string; b?: string }> }).values;
+    const stored = [...entries.values()].find((e) => typeof e.b === 'string')!.v; // ô chứa mã (có băm trình duyệt), không phải bộ đếm
+    expect(stored).not.toBe(hashEmailOtp(SECRET, 'khach@gmail.com', code)); // không còn băm bằng khoá gốc
+    expect(stored).toMatch(/^[0-9a-f]{64}$/);
+    await expect(svc.verify('khach@gmail.com', code)).resolves.toBe('khach@gmail.com');
+  });
+
+  it('mã đã xin TRƯỚC lúc đổi khoá (băm bằng khoá gốc, sống tối đa 10 phút) vẫn xác minh được, không đốt lượt thử của khách giữa chừng', async () => {
+    const store = new MemoryEmailOtpStore(() => Date.now());
+    const { svc } = makeService({ store });
+    const email = 'khach@gmail.com';
+    await store.start({ id: emailIdentityHash(email), ip: 'ip1', day: '2026-12-03', binding: emailOtpBindingHash(OWNER_BROWSER), codeHash: hashEmailOtp(SECRET, email, '123456') });
+    await expect(svc.verify(email, '123456')).resolves.toBe(email);
+  });
+
+  it('mã cũ sai vẫn tính là sai (không vì có đường khoá cũ mà nhận mã bất kỳ)', async () => {
+    const store = new MemoryEmailOtpStore(() => Date.now());
+    const { svc } = makeService({ store });
+    const email = 'khach@gmail.com';
+    await store.start({ id: emailIdentityHash(email), ip: 'ip1', day: '2026-12-03', binding: emailOtpBindingHash(OWNER_BROWSER), codeHash: hashEmailOtp(SECRET, email, '123456') });
+    const r = await rejection(svc.verify(email, '654321'));
+    expect(r.body.code).toBe('EMAIL_OTP_WRONG');
+  });
+});
+
 describe('EmailOtpService — địa chỉ +nhãn không mở được hộp thư gốc (W118b)', () => {
   it('mã gửi tới alice+x@corp.vn KHÔNG dùng được để xác minh alice@corp.vn (và ngược lại): mã gắn với đúng địa chỉ nhận thư', async () => {
     const { svc, sent } = makeService();
