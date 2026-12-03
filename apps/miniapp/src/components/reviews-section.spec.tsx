@@ -1860,3 +1860,93 @@ describe('ReviewsSection: máy chủ từ chối thì tải lại can-review và
     await waitFor(() => expect(sendButton()).not.toHaveAttribute('aria-busy'));
   });
 });
+
+// W162: ô "Sắp xếp" dưới hàng chip. Mặc định giữ nguyên thứ tự và lời gọi cũ; đổi thứ tự hỏi máy chủ (không sắp lại ở máy khách) và gộp được với chip lọc.
+describe('ReviewsSection — sắp xếp đánh giá (W162)', () => {
+  const sortSelect = () => screen.getByLabelText('Sắp xếp đánh giá') as HTMLSelectElement;
+  const choose = async (value: string) => {
+    fireEvent.change(sortSelect(), { target: { value } });
+    await act(async () => undefined);
+  };
+  /** Máy chủ giả: sắp `DATA.items` theo `sort` (thiếu = mặc định), lọc theo chip sao. */
+  const serve = (_slug: string, filter: number | string = 'all', _cursor?: string | null, sort?: string) => {
+    const items = DATA.items
+      .filter((r) => filter === 'all' || (typeof filter === 'number' ? r.rating === filter : filter === 'photo' ? r.images.length > 0 : true))
+      .sort((a, b) => (sort === 'rating_desc' ? b.rating - a.rating : sort === 'rating_asc' ? a.rating - b.rating : 0));
+    return Promise.resolve({ ...DATA, items });
+  };
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mocks.auth = { status: 'authenticated' };
+    mocks.canReview.mockResolvedValue(ELIG_NEW);
+    mocks.fetchReviews.mockImplementation(serve);
+  });
+
+  it('ô có đủ 3 lựa chọn, mặc định "Mới nhất"; chưa đổi thì lời gọi giữ y như trước (không có tham số thứ tự)', async () => {
+    renderSection();
+    await screen.findByRole('heading', { level: 2, name: 'Đánh giá (3)' });
+    expect([...sortSelect().options].map((o) => [o.value, o.textContent])).toEqual([
+      ['newest', 'Mới nhất'],
+      ['rating_desc', 'Sao cao nhất'],
+      ['rating_asc', 'Sao thấp nhất'],
+    ]);
+    expect(sortSelect().value).toBe('newest');
+    expect(mocks.fetchReviews.mock.calls).toEqual([['nuoc-rua-chen']]);
+  });
+
+  it('chọn "Sao thấp nhất" rồi "Sao cao nhất": hỏi máy chủ với đúng sort, giữ chip, không đếm lại thống kê', async () => {
+    renderSection();
+    await screen.findByRole('heading', { level: 2, name: 'Đánh giá (3)' });
+    await choose('rating_asc');
+    await waitFor(() => expect(mocks.fetchReviews).toHaveBeenCalledWith('nuoc-rua-chen', 'all', undefined, 'rating_asc'));
+    expect(sortSelect().value).toBe('rating_asc');
+    await choose('rating_desc');
+    await waitFor(() => expect(mocks.fetchReviews).toHaveBeenCalledWith('nuoc-rua-chen', 'all', undefined, 'rating_desc'));
+    expect(screen.getByRole('heading', { level: 2, name: 'Đánh giá (3)' })).toBeInTheDocument();
+  });
+
+  it('gộp với chip lọc: chip "3 sao" sau khi chọn thứ tự gửi cả hai; chọn thứ tự khi đang lọc giữ chip', async () => {
+    renderSection();
+    await screen.findByRole('heading', { level: 2, name: 'Đánh giá (3)' });
+    await choose('rating_asc');
+    fireEvent.click(screen.getByRole('button', { name: /^3 sao\(/ }));
+    await waitFor(() => expect(mocks.fetchReviews).toHaveBeenCalledWith('nuoc-rua-chen', 3, undefined, 'rating_asc'));
+    expect(screen.getByRole('button', { name: /^3 sao\(/ })).toHaveAttribute('aria-pressed', 'true');
+    await choose('rating_desc');
+    await waitFor(() => expect(mocks.fetchReviews).toHaveBeenCalledWith('nuoc-rua-chen', 3, undefined, 'rating_desc'));
+  });
+
+  it('về lại "Mới nhất": dùng lại danh sách mặc định, không gọi máy chủ với sort', async () => {
+    renderSection();
+    await screen.findByRole('heading', { level: 2, name: 'Đánh giá (3)' });
+    await choose('rating_desc');
+    await waitFor(() => expect(mocks.fetchReviews).toHaveBeenCalledWith('nuoc-rua-chen', 'all', undefined, 'rating_desc'));
+    const calls = mocks.fetchReviews.mock.calls.length;
+    await choose('newest');
+    expect(mocks.fetchReviews.mock.calls.length).toBe(calls);
+    expect(sortSelect().value).toBe('newest');
+  });
+
+  it('trang sau của thứ tự theo sao mang đúng con trỏ và sort', async () => {
+    const page1 = { ...DATA, count: 123, items: Array.from({ length: 100 }, (_, i) => review(`s${i}`, 5)), nextCursor: 'cur-s99' };
+    const page2 = { ...DATA, count: 123, items: [review('t0', 3)], nextCursor: null };
+    mocks.fetchReviews.mockImplementation((_slug: string, _f: unknown, cursor?: string | null, sort?: string) =>
+      Promise.resolve(sort === 'rating_desc' ? (cursor === 'cur-s99' ? page2 : page1) : { ...DATA, count: 123, items: DATA.items, nextCursor: 'c0' }),
+    );
+    renderSection();
+    await screen.findByRole('heading', { level: 2, name: /Đánh giá/ });
+    await choose('rating_desc');
+    await waitFor(() => expect(mocks.fetchReviews).toHaveBeenCalledWith('nuoc-rua-chen', 'all', undefined, 'rating_desc'));
+    for (let i = 0; i < 25; i++) {
+      const more = screen.queryByRole('button', { name: 'Xem thêm đánh giá' });
+      if (!more) break;
+      fireEvent.click(more);
+      await act(async () => undefined);
+    }
+    expect(mocks.fetchReviews).toHaveBeenCalledWith('nuoc-rua-chen', 'all', 'cur-s99', 'rating_desc');
+    const withSort = mocks.fetchReviews.mock.calls.filter((c) => c[3] !== undefined);
+    expect(withSort.every((c) => c[3] === 'rating_desc')).toBe(true);
+  });
+});
+
