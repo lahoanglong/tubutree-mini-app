@@ -72,7 +72,7 @@ test.describe('Zalo Mini App E2E — thẻ Mua lại hàng tiêu hao (w36-01)', 
   test('Giỏ trống 375px: thẻ hiện dưới khối rỗng; × ẩn thẻ, mở lại Giỏ vẫn ẩn', async ({ page, api }) => {
     setup(api, 'u-rd-cart');
     await page.goto('/cart');
-    await expect(page.getByText('Giỏ còn trống đấy')).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByText('Giỏ hàng đang trống')).toBeVisible({ timeout: 15_000 });
     await expect(card(page)).toBeVisible({ timeout: 15_000 });
     await fitsScreen(page);
     await shot(page, 'cart-empty');
@@ -80,7 +80,7 @@ test.describe('Zalo Mini App E2E — thẻ Mua lại hàng tiêu hao (w36-01)', 
     await card(page).getByRole('button', { name: 'Ẩn gợi ý này' }).click();
     await expect(card(page)).toHaveCount(0);
     await page.reload();
-    await expect(page.getByText('Giỏ còn trống đấy')).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByText('Giỏ hàng đang trống')).toBeVisible({ timeout: 15_000 });
     await expect.poll(() => api.callsTo('GET', '/me/repurchase-due').length).toBeGreaterThan(1);
     await page.waitForTimeout(500);
     await expect(card(page)).toHaveCount(0);

@@ -1449,7 +1449,7 @@ describe('CouponBox — dạng bảng trượt (điện thoại, trong thanh dí
     click(box.querySelector('button[aria-haspopup="dialog"]'));
     await flush(6);
     expect(dialog().textContent).toContain('Mã giảm giá của bạn');
-    expect(dialog().querySelector('[data-testid="error-message"]')!.textContent).toMatch(/^Không thể tải danh sách mã giảm giá: /);
+    expect(dialog().querySelector('[data-testid="error-message"]')!.textContent).toMatch(/^Chưa tải được danh sách mã giảm giá\./);
     expect(dialog().textContent).not.toContain('Bạn chưa có mã giảm giá trong ví');
     state.couponsError = null;
     state.coupons = [c('WELCOME30')];
@@ -1585,7 +1585,7 @@ describe('CouponBox — panel tại chỗ (từ md): ví tải, lỗi, trống g
     await open(box);
     await flush(6);
     expect(panel(box).textContent).toContain('Mã giảm giá của bạn');
-    expect(panel(box).querySelector('[data-testid="error-message"]')!.textContent).toMatch(/^Không thể tải danh sách mã giảm giá: /);
+    expect(panel(box).querySelector('[data-testid="error-message"]')!.textContent).toMatch(/^Chưa tải được danh sách mã giảm giá\./);
     expect(panel(box).textContent).not.toContain('Bạn chưa có mã giảm giá trong ví');
     state.couponsError = null;
     state.coupons = [c('WELCOME30')];

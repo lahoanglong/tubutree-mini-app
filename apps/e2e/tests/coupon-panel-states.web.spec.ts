@@ -105,7 +105,7 @@ for (const size of SIZES) {
       const panel = await openPanel(page, api, 'error', wallet, size);
       const retry = panel.getByRole('button', { name: 'Thử lại' });
       await expect(retry).toBeVisible({ timeout: 20_000 });
-      await expect(panel.getByText(/Không thể tải danh sách mã giảm giá/)).toBeVisible();
+      await expect(panel.getByText(/Chưa tải được danh sách mã giảm giá/)).toBeVisible();
       await expect(panel.getByText(EMPTY_TITLE)).toHaveCount(0);
       await expectBodyFits(page, panel, size);
       expect(await contrastInPanel(page)).toEqual([]);

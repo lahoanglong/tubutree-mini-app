@@ -23,7 +23,7 @@ describe('oauthErrorMessage — lỗi Zalo trả về qua ?error=', () => {
 
 describe('loginFailureMessage — lỗi khi đổi mã lấy phiên', () => {
   it('lỗi mạng giữ câu tiếng Việt của NetworkError, không phải "Failed to fetch"', () => {
-    expect(loginFailureMessage(new NetworkError(false))).toBe('Mất kết nối. Kiểm tra mạng rồi thử lại.');
+    expect(loginFailureMessage(new NetworkError(false))).toBe('Mất kết nối. Kiểm tra mạng rồi thử lại nhé.');
     expect(loginFailureMessage(new NetworkError(true))).toContain('quá lâu');
   });
 

@@ -605,7 +605,7 @@ describe('ArcadeGameOverlay: khách chơi thử', () => {
       const view = mountOverlay({ gameId });
       await playToEnd(run);
       expect(arcadeWaterFor(gameId, run.score)).toBe(water);
-      expect(screen.getByRole('button', { name: `Đăng nhập lưu kỷ lục & nhận ngay ${water} Giọt nước vào Vườn` })).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: `Đăng nhập để lưu kỷ lục và nhận ngay ${water} Giọt nước vào Vườn` })).toBeInTheDocument();
       view.unmount();
     }
   });
@@ -626,7 +626,7 @@ describe('ArcadeGameOverlay: khách chơi thử', () => {
   it('bấm nút đăng nhập mở đăng nhập; đăng nhập xong ngay trên bảng điểm thì ván tự được gửi đúng một lần', async () => {
     const { rerender, qc } = mountOverlay();
     await playToEnd(dewRun(130));
-    fireEvent.click(screen.getByRole('button', { name: /^Đăng nhập lưu kỷ lục/ }));
+    fireEvent.click(screen.getByRole('button', { name: /^Đăng nhập để lưu kỷ lục/ }));
     expect(mocks.login).toHaveBeenCalledTimes(1);
     expect(mocks.submit).not.toHaveBeenCalled();
     mocks.phase = 'authenticated';
@@ -636,7 +636,7 @@ describe('ArcadeGameOverlay: khách chơi thử', () => {
     expect(mocks.submit).toHaveBeenCalledTimes(1);
     expect(mocks.submit).toHaveBeenCalledWith({ gameId: 'dew_catcher', score: 130, durationMs: 40_000, runId: RUN_ID });
     expect(mocks.start).toHaveBeenCalledTimes(1);
-    expect(screen.queryByRole('button', { name: /^Đăng nhập lưu kỷ lục/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /^Đăng nhập để lưu kỷ lục/ })).toBeNull();
     again();
     expect(mocks.submit).toHaveBeenCalledTimes(1);
   });
@@ -667,7 +667,7 @@ describe('ArcadeGameOverlay: tài khoản khách theo thiết bị (guest_)', ()
     expect(mocks.submit).not.toHaveBeenCalled();
     expect(window.localStorage.getItem('tubu.arcade.best.dew_catcher')).toBe('900');
     expect(within(panel).getByText(fillCopy('arcade.newBest'))).toBeInTheDocument();
-    fireEvent.click(within(panel).getByRole('button', { name: 'Đăng nhập lưu kỷ lục & nhận ngay 10 Giọt nước vào Vườn' }));
+    fireEvent.click(within(panel).getByRole('button', { name: 'Đăng nhập để lưu kỷ lục và nhận ngay 10 Giọt nước vào Vườn' }));
     expect(mocks.login).toHaveBeenCalledTimes(1);
     expect(within(panel).queryByText(fillCopy('arcade.result.notReal'))).toBeNull();
   });

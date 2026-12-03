@@ -142,7 +142,7 @@ describe('CartPage — SP đã ngừng bán (C-007)', () => {
     mocks.getCart.mockResolvedValue(summary({ items: [], subtotal: 0, itemCount: 0, unavailableItems: [GONE] }));
     renderPage();
     expect(await screen.findByText('1 sản phẩm đã ngừng bán')).toBeInTheDocument();
-    expect(screen.getByText('Giỏ còn trống đấy')).toBeInTheDocument();
+    expect(screen.getByText('Giỏ hàng đang trống')).toBeInTheDocument();
   });
 
   it('tubu-w105: giỏ trống có dải "Đã xem gần đây" trước kệ gợi ý; giỏ có hàng thì không có', async () => {
@@ -169,7 +169,7 @@ describe('CartPage — SP đã ngừng bán (C-007)', () => {
     });
     mocks.getCart.mockResolvedValue(summary({ items: [], subtotal: 0, itemCount: 0 }));
     const empty = renderPage();
-    expect(await screen.findByText('Giỏ còn trống đấy')).toBeInTheDocument();
+    expect(await screen.findByText('Giỏ hàng đang trống')).toBeInTheDocument();
     expect(await screen.findByRole('heading', { level: 2, name: 'Có thể bạn thích' })).toBeInTheDocument();
     expect(screen.getByText('Gợi ý một')).toBeInTheDocument();
     empty.unmount();
@@ -233,7 +233,7 @@ describe('CartPage — vượt tồn kho (BUYERMINI-18) và suất giờ vàng (
     expect(await screen.findByText('Chỉ còn 1 sản phẩm')).toBeInTheDocument();
     const btn = screen.getByRole('button', { name: 'Thanh toán (3)' });
     expect(btn).toBeDisabled();
-    expect(screen.getByText('Giảm số lượng sản phẩm vượt tồn kho để thanh toán.')).toBeInTheDocument();
+    expect(screen.getByText('Có sản phẩm vượt số hàng còn. Bạn giảm số lượng để thanh toán nhé.')).toBeInTheDocument();
     fireEvent.click(btn);
     expect(mocks.navigate).not.toHaveBeenCalledWith('/checkout', expect.anything());
   });
@@ -354,9 +354,9 @@ describe('CartPage — vượt tồn kho (BUYERMINI-18) và suất giờ vàng (
       renderPage();
       await screen.findByText('Cobote bột giặt');
       expect(screen.getByText('"Cobote bột giặt" đã hết hàng. Bỏ chọn hoặc xoá sản phẩm này để thanh toán.')).toBeInTheDocument();
-      expect(screen.queryByText('Giảm số lượng sản phẩm vượt tồn kho để thanh toán.')).toBeNull();
+      expect(screen.queryByText('Có sản phẩm vượt số hàng còn. Bạn giảm số lượng để thanh toán nhé.')).toBeNull();
       expect(screen.getByRole('button', { name: 'Thanh toán (2)' })).toBeDisabled();
-      expect(screen.queryByRole('button', { name: 'Bỏ món hết & thanh toán tiếp' })).toBeNull();
+      expect(screen.queryByRole('button', { name: 'Bỏ món hết hàng và thanh toán' })).toBeNull();
     });
 
     it('tubu-w26-01: dòng hết hàng cạnh dòng mua được: nút chính một chạm thay nút khoá, nói món hết được giữ lại trong giỏ', async () => {
@@ -366,7 +366,7 @@ describe('CartPage — vượt tồn kho (BUYERMINI-18) và suất giờ vàng (
       expect(screen.getByTestId('cart-sold-out-note')).toHaveTextContent('"Cobote bột giặt" đã hết hàng, được giữ lại trong giỏ.');
       expect(screen.queryByText(/Bỏ chọn hoặc xoá/)).toBeNull();
       expect(screen.queryByRole('button', { name: /^Thanh toán/ })).toBeNull();
-      expect(screen.getByRole('button', { name: 'Bỏ món hết & thanh toán tiếp' })).toBeEnabled();
+      expect(screen.getByRole('button', { name: 'Bỏ món hết hàng và thanh toán' })).toBeEnabled();
       // Nhãn dài: tổng nằm trong phần trên, nút chiếm trọn hàng dưới (không bị rút gọn "…").
       expect(screen.getByTestId('cart-total-row')).toHaveTextContent('75.000đ');
     });
@@ -394,7 +394,7 @@ describe('CartPage — vượt tồn kho (BUYERMINI-18) và suất giờ vàng (
         mocks.getCart.mockResolvedValue(whole());
         mocks.getCartSelection.mockReturnValue(new Promise(() => undefined));
         renderPage();
-        await screen.findByRole('button', { name: 'Bỏ món hết & thanh toán tiếp' });
+        await screen.findByRole('button', { name: 'Bỏ món hết hàng và thanh toán' });
         await waitFor(() => expect(mocks.getCartSelection).toHaveBeenCalledWith(['ci-buy']), { timeout: 2_000 });
         expect(screen.getByTestId('cart-total-row')).toHaveTextContent('75.000đ');
         expect(screen.queryByText('-20.000đ')).toBeNull();
@@ -406,7 +406,7 @@ describe('CartPage — vượt tồn kho (BUYERMINI-18) và suất giờ vàng (
         mocks.getCart.mockResolvedValue(whole());
         mocks.getCartSelection.mockResolvedValue(keepPriced());
         renderPage();
-        await screen.findByRole('button', { name: 'Bỏ món hết & thanh toán tiếp' });
+        await screen.findByRole('button', { name: 'Bỏ món hết hàng và thanh toán' });
         const last = mocks.voucherProps[mocks.voucherProps.length - 1]!;
         expect(last.previewParams).toEqual({ storefrontSlug: undefined, itemIds: ['ci-buy'] });
         expect(last.previewKey).toBe('ci-buy:1:75000');
@@ -452,7 +452,7 @@ describe('CartPage — vượt tồn kho (BUYERMINI-18) và suất giờ vàng (
     it('tubu-w26-01: bấm nút một chạm: bỏ chọn dòng hết (không xoá), sang Thanh toán chỉ với phần còn lại, dấu cart_subset', async () => {
       mocks.getCart.mockResolvedValue(summary({ items: [OOS, BUYABLE], subtotal: 233_000, itemCount: 3 }));
       renderPage();
-      fireEvent.click(await screen.findByRole('button', { name: 'Bỏ món hết & thanh toán tiếp' }));
+      fireEvent.click(await screen.findByRole('button', { name: 'Bỏ món hết hàng và thanh toán' }));
       expect(mocks.navigate).toHaveBeenLastCalledWith('/checkout', { state: { itemIds: ['ci-buy'] } });
       expect(setCheckoutEntry).toHaveBeenLastCalledWith('cart_subset');
       expect(mocks.removeCartItem).not.toHaveBeenCalled();
@@ -468,7 +468,7 @@ describe('CartPage — vượt tồn kho (BUYERMINI-18) và suất giờ vàng (
       renderPage();
       fireEvent.click(await screen.findByRole('button', { name: 'Xoá Xà bông thảo mộc' }));
       await waitFor(() => expect(mocks.removeCartItem).toHaveBeenCalledTimes(1));
-      fireEvent.click(screen.getByRole('button', { name: 'Bỏ món hết & thanh toán tiếp' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Bỏ món hết hàng và thanh toán' }));
       expect(mocks.navigate).not.toHaveBeenCalledWith('/checkout', expect.anything());
       const after = summary({ items: [OOS, BUYABLE], subtotal: 233_000, itemCount: 3 });
       mocks.getCart.mockResolvedValue(after);
@@ -477,7 +477,7 @@ describe('CartPage — vượt tồn kho (BUYERMINI-18) và suất giờ vàng (
       await act(async () => {
         await new Promise((r) => setTimeout(r, 50));
       });
-      fireEvent.click(screen.getByRole('button', { name: 'Bỏ món hết & thanh toán tiếp' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Bỏ món hết hàng và thanh toán' }));
       expect(mocks.navigate).toHaveBeenLastCalledWith('/checkout', { state: { itemIds: ['ci-buy'] } });
     });
 
@@ -486,7 +486,7 @@ describe('CartPage — vượt tồn kho (BUYERMINI-18) và suất giờ vàng (
       mocks.getCart.mockResolvedValue(summary({ items: [OOS, OVER], subtotal: 608_000, itemCount: 8 }));
       renderPage();
       await screen.findByText('Cobote bột giặt');
-      expect(screen.queryByRole('button', { name: 'Bỏ món hết & thanh toán tiếp' })).toBeNull();
+      expect(screen.queryByRole('button', { name: 'Bỏ món hết hàng và thanh toán' })).toBeNull();
       expect(screen.getByRole('button', { name: 'Thanh toán (8)' })).toBeDisabled();
     });
 
@@ -505,7 +505,7 @@ describe('CartPage — vượt tồn kho (BUYERMINI-18) và suất giờ vàng (
     renderPage();
     const btn = await screen.findByRole('button', { name: 'Thanh toán (1)' });
     expect(btn).not.toBeDisabled();
-    expect(screen.queryByText('Giảm số lượng sản phẩm vượt tồn kho để thanh toán.')).toBeNull();
+    expect(screen.queryByText('Có sản phẩm vượt số hàng còn. Bạn giảm số lượng để thanh toán nhé.')).toBeNull();
   });
 
   it('dòng vượt suất giờ vàng → hiện lý do tính giá thường do máy chủ trả', async () => {
@@ -536,7 +536,7 @@ describe('CartPage — quay lại app sau một lúc vắng (tubu-w26-01)', () =
     }
   };
 
-  it('vắng từ 30 giây: đọc lại giỏ, món vừa hết hàng hiện ngay nút "Bỏ món hết & thanh toán tiếp"', async () => {
+  it('vắng từ 30 giây: đọc lại giỏ, món vừa hết hàng hiện ngay nút "Bỏ món hết hàng và thanh toán"', async () => {
     const A = { ...OK_LINE, id: 'ci-a', productName: 'Cobote bột giặt', stock: 5 };
     const B = { ...OK_LINE, id: 'ci-b', productName: 'Cà phê hoà tan', stock: 5 };
     mocks.getCart.mockResolvedValue(summary({ items: [A, B], itemCount: 2 }));
@@ -546,7 +546,7 @@ describe('CartPage — quay lại app sau một lúc vắng (tubu-w26-01)', () =
     mocks.getCart.mockResolvedValue(summary({ items: [{ ...A, stock: 0 }, B], itemCount: 2 }));
     await returnAfter(31_000);
     expect(mocks.getCart).toHaveBeenCalledTimes(2);
-    expect(await screen.findByRole('button', { name: 'Bỏ món hết & thanh toán tiếp' })).toBeEnabled();
+    expect(await screen.findByRole('button', { name: 'Bỏ món hết hàng và thanh toán' })).toBeEnabled();
   });
 
   it('vắng chưa tới 30 giây: không gọi lại máy chủ', async () => {

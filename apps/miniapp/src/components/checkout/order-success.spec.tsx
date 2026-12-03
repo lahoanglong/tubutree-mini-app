@@ -171,7 +171,7 @@ describe('OrderSuccess (DS v2, spec 4a.5)', () => {
     renderSuccess();
     fireEvent.click(screen.getByRole('button', { name: 'Sao chép mã đơn TUBU-COD-12345' }));
     await waitFor(() =>
-      expect(mocks.openSnackbar).toHaveBeenCalledWith(expect.objectContaining({ text: 'Không sao chép được — mã đơn: TUBU-COD-12345', type: 'info' })),
+      expect(mocks.openSnackbar).toHaveBeenCalledWith(expect.objectContaining({ text: 'Không sao chép được. Mã đơn: TUBU-COD-12345', type: 'info' })),
     );
     expect(mocks.openSnackbar).not.toHaveBeenCalledWith(expect.objectContaining({ text: 'Đã sao chép mã đơn' }));
   });

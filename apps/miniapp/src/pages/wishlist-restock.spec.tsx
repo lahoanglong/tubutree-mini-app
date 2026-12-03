@@ -119,7 +119,7 @@ describe('Yêu thích Mini: báo hàng về trên thẻ hết hàng (w24-03)', (
     await waitFor(() => expect(bell('Dầu gội')).toHaveAttribute('aria-pressed', 'true'));
     expect(within(card('c')).getByTestId('note')).toHaveTextContent('Đang chờ hàng về');
     expect(chip('Chờ hàng về')!.textContent).toBe('Chờ hàng về(1)');
-    expect(mocks.snackbar).toHaveBeenLastCalledWith(expect.objectContaining({ text: 'Có hàng Tubu sẽ báo bạn ở mục Thông báo.', type: 'success' }));
+    expect(mocks.snackbar).toHaveBeenLastCalledWith(expect.objectContaining({ text: 'Khi có hàng, Tubu sẽ báo bạn ở mục Thông báo.', type: 'success' }));
   });
 
   it('chạm chuông làm cũ danh sách đã mua: ô "Báo khi có" của kệ Mua lại ở Trang chủ không giữ trạng thái cũ', async () => {

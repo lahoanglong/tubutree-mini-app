@@ -389,7 +389,7 @@ export interface AddressPasteHost<G extends PasteGeo> {
   communes: (provinceCode: string) => Promise<readonly GeoOption[]>;
   setForm: (form: Record<PasteTextField, string>) => void;
   setGeo: (update: (g: G) => G) => void;
-  /** Báo "Đã điền từ nội dung dán — kiểm lại Phường" (vùng aria-live). */
+  /** Báo "Đã điền từ nội dung bạn dán. Bạn kiểm lại Phường/Xã nhé." (vùng aria-live). */
   announce: () => void;
 }
 

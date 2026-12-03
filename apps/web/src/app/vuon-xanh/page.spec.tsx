@@ -485,7 +485,7 @@ describe('Vườn Xanh: điểm danh, sương, vé giữ lửa, hồi sinh chu�
     click(btn(c, 'Hồi sinh (150💧)'));
     await flush(6);
     expect(postsOf('/game/streak/repair')).toHaveLength(1);
-    expect(document.body.textContent).toContain('Đã hồi sinh chuỗi! 🌿');
+    expect(document.body.textContent).toContain('Đã hồi sinh chuỗi 🌿');
   });
 
   it('cây héo/chết hiện đúng cảnh báo; khoẻ thì không có', async () => {
@@ -609,7 +609,7 @@ describe('Vườn Xanh: nhiệm vụ', () => {
     });
     await flush(8);
     expect(postsOf('/game/missions/REVIEW_3/claim')).toHaveLength(1);
-    expect(document.body.textContent).toContain('Đã nhận +30 Điểm Xanh! 🌿');
+    expect(document.body.textContent).toContain('Đã nhận +30 Điểm Xanh 🌿');
   });
 
   it('không có nhiệm vụ: "Chưa có nhiệm vụ."', async () => {

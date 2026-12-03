@@ -203,7 +203,7 @@ test.describe('Web khách: Vườn Xanh', () => {
     expect(api.callsTo('POST', '/game/quiz/q1/answer')[0]!.body).toEqual({ choice: 0 });
     await page.getByRole('tab', { name: 'Chăm vườn' }).click();
     await page.getByRole('button', { name: 'Nhận thưởng' }).click();
-    await expect(page.getByText('Đã nhận +30 Điểm Xanh! 🌿')).toBeVisible();
+    await expect(page.getByText('Đã nhận +30 Điểm Xanh 🌿')).toBeVisible();
     expect(api.callsTo('POST', '/game/missions/REVIEW_3/claim')).toHaveLength(1);
   });
 

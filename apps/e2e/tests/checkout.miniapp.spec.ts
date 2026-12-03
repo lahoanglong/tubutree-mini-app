@@ -85,7 +85,7 @@ test.describe('Zalo Mini App E2E - Luồng Thanh toán & Đặt hàng (Checkout 
     api.get('/cart', { items: [], couponCode: null, subtotal: 0, discount: 0, freeship: false, freeshipThreshold: 200_000, itemCount: 0, unavailableItems: [] });
     await page.goto('/checkout');
 
-    await expect(page.getByText('Giỏ còn trống đấy')).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByText('Giỏ hàng đang trống')).toBeVisible({ timeout: 15_000 });
     await page.waitForTimeout(500);
     expect(api.callsTo('POST', '/checkout/quote')).toHaveLength(0);
   });

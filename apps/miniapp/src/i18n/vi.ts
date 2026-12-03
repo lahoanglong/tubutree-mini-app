@@ -129,7 +129,7 @@ export const vi = {
     overStockBlocked: CART_OVER_STOCK_BLOCKED,
     outOfStockBlocked: cartOutOfStockBlocked,
     discontinuedHeading: (n: number) => `${n} sản phẩm đã ngừng bán`,
-    discontinuedBody: 'Không thể đặt các sản phẩm này nên đã được tách khỏi đơn của bạn.',
+    discontinuedBody: 'Không thể đặt các sản phẩm này nên đã được tách khỏi giỏ của bạn.',
     discontinuedRemove: 'Xoá',
     buttonLabel: 'Giỏ hàng',
     buttonLabelWithCount: (n: number) => `Giỏ hàng, ${n} sản phẩm`,
@@ -197,7 +197,7 @@ export const vi = {
     resultList: 'Danh sách sản phẩm',
     activeFilters: 'Đang lọc',
     removeFilter: (label: string) => `Bỏ lọc ${label}`,
-    filtersIgnored: 'Bộ lọc nâng cao chưa dùng được lúc này — đang hiện mọi kết quả.',
+    filtersIgnored: 'Bộ lọc nâng cao chưa dùng được lúc này. Tubu đang hiện mọi kết quả.',
     inStockChip: 'Còn hàng',
     rating4Chip: 'Từ 4★',
     price: {

@@ -106,9 +106,9 @@ describe('AffiliateFeaturedProducts (web)', () => {
     const { container } = mount(<AffiliateFeaturedProducts products={PRODUCTS} />);
     click(buttonIn(rows(container)[1]!));
     await flush();
-    expect(rows(container)[1]!.textContent).toContain('Không chép được, hãy chép link thủ công.');
+    expect(rows(container)[1]!.textContent).toContain('Không chép được. Bạn chép link thủ công nhé.');
     expect(rows(container)[0]!.textContent).not.toContain('Không chép được');
-    expect(container.querySelector('[aria-live="polite"]')?.textContent).toBe('Không chép được, hãy chép link thủ công.');
+    expect(container.querySelector('[aria-live="polite"]')?.textContent).toBe('Không chép được. Bạn chép link thủ công nhé.');
     expect(container.querySelector('button[aria-label^="Đã chép link"]')).toBeNull();
   });
 

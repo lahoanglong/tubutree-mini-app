@@ -117,7 +117,7 @@ describe('/hoc-vien/[courseId] — chi tiết khoá học', () => {
     await flush(6);
     expect(mocks.post).toHaveBeenCalledTimes(1);
     expect(mocks.post.mock.calls[0]![0]).toBe('/academy/lessons/l1/complete');
-    expect(container.querySelector('[role="status"]')?.textContent).toContain('Đã đánh dấu hoàn thành bài học!');
+    expect(container.querySelector('[role="status"]')?.textContent).toContain('Đã đánh dấu hoàn thành bài học 🎉');
     expect(calls(mocks.get, '/academy/courses/c1')).toBe(2);
   });
 
@@ -289,7 +289,7 @@ describe('/hoc-vien/[courseId] — khoá đồng bộ chống đánh dấu đúp
     gate.release();
     await flush(6);
     expect(buttons(container, 'Đã học xong')).toHaveLength(2);
-    expect(container.querySelector('[role="status"]')?.textContent).toContain('Đã đánh dấu hoàn thành bài học!');
+    expect(container.querySelector('[role="status"]')?.textContent).toContain('Đã đánh dấu hoàn thành bài học 🎉');
   });
 
   it('khoá học tải lại xong, bài vừa học thành "Đã học xong": nút đang giữ focus không bị disabled thật (aria-disabled), bấm lại không gọi API', async () => {
@@ -329,7 +329,7 @@ describe('/hoc-vien/[courseId] — khoá đồng bộ chống đánh dấu đúp
     click(first);
     await flush(6);
     expect(mocks.post).toHaveBeenCalledTimes(2);
-    expect(container.querySelector('[role="status"]')?.textContent).toContain('Đã đánh dấu hoàn thành bài học!');
+    expect(container.querySelector('[role="status"]')?.textContent).toContain('Đã đánh dấu hoàn thành bài học 🎉');
     expect(shownAlerts(container)).toEqual([]);
   });
 
@@ -342,7 +342,7 @@ describe('/hoc-vien/[courseId] — khoá đồng bộ chống đánh dấu đúp
     click(todo(container)[0]!);
     await flush(6);
     expect(container.querySelector('[role="status"]')).toBe(status);
-    expect(status.textContent).toContain('Đã đánh dấu hoàn thành bài học!');
+    expect(status.textContent).toContain('Đã đánh dấu hoàn thành bài học 🎉');
     mocks.post.mockRejectedValue(new Error('Hết phiên'));
     click(todo(container)[0]!);
     await flush(6);

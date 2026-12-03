@@ -184,7 +184,7 @@ describe('PdpCoupons (dòng "Ưu đãi ›" mở hộp thoại mã)', () => {
     await flush();
     expect(writeText).toHaveBeenCalledWith('ALL');
     const toast = () => document.body.querySelector<HTMLElement>('[aria-hidden="true"][class*="bg-"]:not([data-sheet-backdrop])');
-    expect(toast()!.textContent).toBe('Đã chép mã ALL — mã đã có sẵn trong ví, chọn ở bước thanh toán');
+    expect(toast()!.textContent).toBe('Đã sao chép mã ALL. Mã có sẵn trong ví, bạn chọn ở bước thanh toán nhé.');
     expect(dialog()!.contains(toast())).toBe(false);
     // BottomSheet của design system có z-index 1000: thông báo phải nằm trên nó, không thì bị lớp nền che mất.
     expect(toast()!.parentElement!.className).toContain('z-[1100]');
@@ -192,7 +192,7 @@ describe('PdpCoupons (dòng "Ưu đãi ›" mở hộp thoại mã)', () => {
     writeText.mockRejectedValue(new Error('denied'));
     click(copy());
     await flush();
-    expect(toast()!.textContent).toBe('Mã của bạn: ALL — chọn ở bước thanh toán');
+    expect(toast()!.textContent).toBe('Mã của bạn: ALL. Bạn chọn mã ở bước thanh toán nhé.');
     // Không chép được là thông tin, không phải thành công: kiểu "info" như snackbar của Mini App, không nền xanh thành công.
     expect(toast()!.className).toContain('bg-info-bg');
     expect(toast()!.className).not.toContain('bg-forest-800');
@@ -213,13 +213,13 @@ describe('PdpCoupons (dòng "Ưu đãi ›" mở hộp thoại mã)', () => {
     click(Array.from(dialog()!.querySelectorAll('button')).find((b) => b.textContent === 'Sao chép') ?? null);
     await flush();
     expect(dialog()!.querySelector('[data-testid="pdp-coupon-live"]')).toBe(live);
-    expect(live.textContent).toBe('Đã chép mã ALL — mã đã có sẵn trong ví, chọn ở bước thanh toán');
+    expect(live.textContent).toBe('Đã sao chép mã ALL. Mã có sẵn trong ví, bạn chọn ở bước thanh toán nhé.');
     // Chỉ một vùng role=status trong cả trang: thông báo nổi bên ngoài hộp thoại chỉ để nhìn.
     expect(document.body.querySelectorAll('[role="status"], [role="alert"]')).toHaveLength(1);
     writeText.mockRejectedValue(new Error('denied'));
     click(Array.from(dialog()!.querySelectorAll('button')).find((b) => b.textContent === 'Sao chép') ?? null);
     await flush();
-    expect(live.textContent).toBe('Mã của bạn: ALL — chọn ở bước thanh toán');
+    expect(live.textContent).toBe('Mã của bạn: ALL. Bạn chọn mã ở bước thanh toán nhé.');
   });
   it('chép cùng một mã hai lần liền (trong 4 giây): vùng đọc nhận nút chữ mới mỗi lần, trình đọc màn hình nghe lại', async () => {
     mocks.http.get.mockResolvedValue([coupon('ALL')]);
@@ -232,7 +232,7 @@ describe('PdpCoupons (dòng "Ưu đãi ›" mở hộp thoại mã)', () => {
     const observer = new MutationObserver((records) => added.push(records.reduce((n, r) => n + r.addedNodes.length, 0)));
     observer.observe(live, { childList: true, subtree: true, characterData: true });
     const copy = () => click(Array.from(dialog()!.querySelectorAll('button')).find((b) => b.textContent === 'Sao chép') ?? null);
-    const text = 'Đã chép mã ALL — mã đã có sẵn trong ví, chọn ở bước thanh toán';
+    const text = 'Đã sao chép mã ALL. Mã có sẵn trong ví, bạn chọn ở bước thanh toán nhé.';
     copy();
     await flush();
     expect(live.textContent).toBe(text);

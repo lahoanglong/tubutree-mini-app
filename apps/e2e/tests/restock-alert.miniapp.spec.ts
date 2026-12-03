@@ -85,7 +85,7 @@ test.describe('Mini App 360px: Báo tôi khi có hàng', () => {
     const cancel = stickyBar(page).getByRole('button', { name: 'Đã đăng ký báo hàng · Huỷ' });
     await expect(cancel).toBeVisible();
     await expect(cancel).toHaveAttribute('aria-pressed', 'true');
-    await expect(page.getByText('Có hàng Tubu sẽ báo bạn ở mục Thông báo.')).toBeVisible();
+    await expect(page.getByText('Khi có hàng, Tubu sẽ báo bạn ở mục Thông báo.')).toBeVisible();
     if (SHOTS) await page.screenshot({ path: `${SHOTS}/mini-360-pdp-out-subscribed.png`, animations: 'disabled' });
 
     const unsub = api.waitForCall('DELETE', '/me/restock-alerts/:variationId');

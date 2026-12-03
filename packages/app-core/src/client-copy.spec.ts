@@ -19,7 +19,7 @@ describe('client-copy: chữ dùng chung hai app', () => {
 
   it('lỗi chung: nói chuyện gì xảy ra và khách làm gì tiếp', () => {
     expect(copy.ERROR_GENERIC).toBe('Đã có lỗi xảy ra. Bạn thử lại nhé.');
-    expect(copy.ERROR_NETWORK).toBe('Mất kết nối. Kiểm tra mạng rồi thử lại.');
+    expect(copy.ERROR_NETWORK).toBe('Mất kết nối. Kiểm tra mạng rồi thử lại nhé.');
     expect(copy.AVATAR_READ_FAILED).toBe('Không tải được ảnh. Thử lại sau ít phút.');
     expect(copy.loadMoreFailed('thông báo')).toBe('Không tải thêm được thông báo. Bạn thử lại nhé.');
   });
@@ -45,7 +45,7 @@ describe('client-copy: chữ dùng chung hai app', () => {
     expect(copy.STOREFRONT_TEMPLATE_HINT).toBe('Chọn danh mục giống hàng của bạn. Tubu thêm sẵn 8 sản phẩm nổi bật, sửa sau được.');
     expect(copy.STOREFRONT_TEMPLATE_BUSY).toBe('Đang dựng…');
     expect(copy.ABOUT_MISSION).toBe('Tubu Tree tin rằng mỗi lựa chọn tiêu dùng nhỏ đều là một hạt mầm cho thiên nhiên. Tubu kết nối bạn với những thương hiệu Việt tử tế — minh bạch nguồn gốc, lành cho da, nhẹ với đất.');
-    expect(copy.CASHBACK_REDIRECT).toBe('Đã ghi nhận hoàn tiền! Đang chuyển hướng sang sàn…');
+    expect(copy.CASHBACK_REDIRECT).toBe('Đã ghi nhận hoàn tiền. Đang chuyển sang sàn…');
   });
 
   it('chủ thương hiệu: tiêu đề và huy hiệu dùng "Thương hiệu"', () => {

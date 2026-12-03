@@ -190,15 +190,15 @@ describe('/gio-hang — khách chưa đăng nhập, cờ giỏ khách bật', ()
     putGuestLines([{ variationId: 'v1', slug: 'dau-goi', quantity: 1 }]);
     const c = await mount(clientWith(true), (el) => !!el.querySelector('[data-testid="cart-line"][data-state="ok"]'));
     click(c.querySelector('button[aria-label="Xoá Dầu gội bồ kết khỏi giỏ hàng"]'));
-    for (let i = 0; i < 100 && !c.textContent?.includes('Giỏ còn trống đấy'); i++) await flush(1);
+    for (let i = 0; i < 100 && !c.textContent?.includes('Giỏ hàng đang trống'); i++) await flush(1);
     expect(localStorage.getItem(GUEST_CART_KEY)).toBeNull();
     expect(c.querySelector('[data-testid="guest-cart"]')).toBeNull();
-    expect(c.textContent).toContain('Giỏ còn trống đấy');
+    expect(c.textContent).toContain('Giỏ hàng đang trống');
   });
 
   it('giỏ khách trống: hiện giỏ trống, không có tường đăng nhập, không phát login_wall_shown', async () => {
-    const c = await mount(clientWith(true), (el) => !!el.textContent?.includes('Giỏ còn trống đấy'));
-    expect(c.textContent).toContain('Giỏ còn trống đấy');
+    const c = await mount(clientWith(true), (el) => !!el.textContent?.includes('Giỏ hàng đang trống'));
+    expect(c.textContent).toContain('Giỏ hàng đang trống');
     expect(c.querySelector('[data-testid="guest-cart"]')).toBeNull();
     expect(c.textContent).not.toContain('Đăng nhập để xem giỏ hàng của bạn.');
     expect(named('cart_viewed')).toEqual([['cart_viewed', { itemCount: 0, subtotalBucket: subtotalBucket(0) }]]);

@@ -39,7 +39,7 @@ export const viSubscriptions = {
   payShort: { COD: 'COD', WALLET: 'Ví Tubu', BANK_TRANSFER: 'Chuyển khoản' },
   payWalletBalance: (balance: string) => `Ví Tubu (${balance})`,
   payHint: {
-    COD: 'Trả tiền mặt cho shipper mỗi lần giao.',
+    COD: 'Trả tiền mặt cho người giao hàng mỗi lần giao.',
     WALLET: 'Tự trừ Ví Tubu mỗi kỳ. Ví thiếu tiền thì gói tạm dừng và Tubu báo bạn.',
     BANK_TRANSFER: 'Mỗi kỳ Tubu tạo đơn chờ chuyển khoản, quá hạn chưa chuyển thì đơn tự huỷ.',
   },

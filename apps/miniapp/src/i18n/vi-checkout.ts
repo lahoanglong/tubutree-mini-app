@@ -40,7 +40,7 @@ export const viSuccess = {
   /** Nhãn đọc của nút chép (icon-only): kèm mã để trình đọc màn hình báo đúng mã nào sẽ được chép. */
   copyCodeLabel: (codes: string) => `Sao chép mã đơn ${codes}`,
   copied: 'Đã sao chép mã đơn',
-  copyFailed: (code: string) => `Không sao chép được — mã đơn: ${code}`,
+  copyFailed: (code: string) => `Không sao chép được. Mã đơn: ${code}`,
   total: 'Tổng thanh toán',
   pointsLabel: 'Điểm Xanh sẽ nhận',
   pointsValueWhen: (n: number) => `+${formatNumber(n)} điểm, về khi đơn giao xong`,

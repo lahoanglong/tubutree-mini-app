@@ -62,8 +62,8 @@ interface PageCase {
 
 const PAGES: PageCase[] = [
   { name: 'Đơn hàng', load: () => import('./orders'), forbidden: [/Bạn chưa có đơn nào/, /Không có đơn nào ở mục này/] },
-  { name: 'Giỏ hàng', load: () => import('./cart'), forbidden: [/Giỏ còn trống đấy/] },
-  { name: 'Thanh toán', load: () => import('./checkout'), forbidden: [/Giỏ còn trống đấy/] },
+  { name: 'Giỏ hàng', load: () => import('./cart'), forbidden: [/Giỏ hàng đang trống/] },
+  { name: 'Thanh toán', load: () => import('./checkout'), forbidden: [/Giỏ hàng đang trống/] },
   { name: 'Thông báo', load: () => import('./notifications'), forbidden: [/Chưa có thông báo nào/] },
   { name: 'Yêu thích', load: () => import('./wishlist'), forbidden: [/Chưa có sản phẩm yêu thích/] },
   { name: 'Đổi rác', load: () => import('./recycle'), forbidden: [/Chương trình đang tạm dừng/, /Đăng nhập Zalo và chia sẻ số điện thoại để đổi rác/] },

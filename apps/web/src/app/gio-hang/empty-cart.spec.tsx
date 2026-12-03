@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { click, flush, render, type Rendered } from '@/test-utils/dom';
 
-// Giỏ trống ở khổ điện thoại phải như Mini App (apps/miniapp/src/pages/cart.tsx): minh hoạ + "Giỏ còn trống đấy" + nút
+// Giỏ trống ở khổ điện thoại phải như Mini App (apps/miniapp/src/pages/cart.tsx): minh hoạ + "Giỏ hàng đang trống" + nút
 // "Khám phá ngay", rồi kệ "Có thể bạn thích" để khách có chỗ đi tiếp.
 
 const m = vi.hoisted(() => ({ push: vi.fn() }));
@@ -54,7 +54,7 @@ const mount = async () => {
   const r = render(<CartPage />);
   mounted.push(r);
   // EmptyCart là chunk tải lười: đợi tới khi nó hiện (bản vitest dịch lần đầu chậm hơn vài lượt).
-  for (let i = 0; i < 100 && !r.container.textContent?.includes('Giỏ còn trống đấy'); i++) await flush(1);
+  for (let i = 0; i < 100 && !r.container.textContent?.includes('Giỏ hàng đang trống'); i++) await flush(1);
   await flush(6);
   return r.container;
 };
@@ -65,13 +65,12 @@ afterEach(() => {
 });
 
 describe('/gio-hang — giỏ trống như Mini App', () => {
-  it('chữ và nút như Mini App: "Giỏ còn trống đấy", mô tả, nút "Khám phá ngay"', async () => {
+  it('chữ và nút như Mini App: "Giỏ hàng đang trống", mô tả, nút "Khám phá ngay"', async () => {
     const c = await mount();
-    expect(c.textContent).toContain('Giỏ còn trống đấy');
+    expect(c.textContent).toContain('Giỏ hàng đang trống');
     expect(c.textContent).toContain('Khám phá sản phẩm Tubu chọn riêng cho bạn');
     const cta = Array.from(c.querySelectorAll('button')).find((b) => b.textContent === 'Khám phá ngay');
     expect(cta).toBeTruthy();
-    expect(c.textContent).not.toContain('Giỏ hàng đang trống');
   });
 
   it('bấm "Khám phá ngay" sang /san-pham', async () => {
@@ -123,12 +122,12 @@ describe('/gio-hang — giỏ trống như Mini App', () => {
     rail = [product('a', { inStock: false })];
     let c = await mount();
     expect(c.querySelector('section[aria-label="Có thể bạn thích"]')).toBeNull();
-    expect(c.textContent).toContain('Giỏ còn trống đấy');
+    expect(c.textContent).toContain('Giỏ hàng đang trống');
     mounted.forEach((x) => x.unmount());
     mounted = [];
     railFails = true;
     c = await mount();
     expect(c.querySelector('section[aria-label="Có thể bạn thích"]')).toBeNull();
-    expect(c.textContent).toContain('Giỏ còn trống đấy');
+    expect(c.textContent).toContain('Giỏ hàng đang trống');
   });
 });

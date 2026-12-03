@@ -133,7 +133,7 @@ describe('AddToCart — Báo tôi khi có hàng', () => {
     expect(mocks.subscribeRestock).toHaveBeenCalledWith(expect.anything(), 'v1');
     expect(restockButton(container)!.textContent).toBe('Đã đăng ký báo hàng · Huỷ');
     expect(restockButton(container)!.getAttribute('aria-pressed')).toBe('true');
-    expect(container.textContent).toContain('Có hàng Tubu sẽ báo bạn ở mục Thông báo.');
+    expect(container.textContent).toContain('Khi có hàng, Tubu sẽ báo bạn ở mục Thông báo.');
     mocks.fetchRestockStatus.mockResolvedValue({ enabled: true, variationIds: [] });
     click(restockButton(container));
     await flush();

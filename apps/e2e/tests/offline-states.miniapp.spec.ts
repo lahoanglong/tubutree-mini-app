@@ -7,11 +7,11 @@ import { test, expect, makeUser, makeOrder, mockSession } from './support/mock-a
  * khi có mạng lại. Chạy ở khung 390px của project "Zalo Mini App" (iPhone 12).
  */
 
-const SESSION_LOST = 'Mất kết nối. Kiểm tra mạng rồi thử lại.';
+const SESSION_LOST = 'Mất kết nối. Kiểm tra mạng rồi thử lại nhé.';
 
 const PAGES: { name: string; path: string; forbidden: RegExp }[] = [
   { name: 'Đơn hàng', path: '/orders', forbidden: /Bạn chưa có đơn nào|Không có đơn nào ở mục này/ },
-  { name: 'Giỏ hàng', path: '/cart', forbidden: /Giỏ còn trống đấy/ },
+  { name: 'Giỏ hàng', path: '/cart', forbidden: /Giỏ hàng đang trống/ },
   { name: 'Thông báo', path: '/notifications', forbidden: /Chưa có thông báo nào/ },
   { name: 'Yêu thích', path: '/wishlist', forbidden: /Chưa có sản phẩm yêu thích/ },
   { name: 'Đổi rác', path: '/recycle', forbidden: /Chương trình đang tạm dừng|Đăng nhập Zalo và chia sẻ số điện thoại để đổi rác/ },

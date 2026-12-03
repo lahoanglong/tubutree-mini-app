@@ -215,7 +215,7 @@ export default function CartPage() {
   const [deselected, setDeselected] = useState<Set<string>>(() => new Set());
   // Chọn một phần giỏ (còn ít nhất một dòng): hỏi máy chủ giá của đúng phần đó, cùng nhịp debounce với xem trước mã. Chọn cả giỏ
   // dùng thẳng giỏ trong bộ nhớ, không hỏi thêm. Khoá nằm dưới ['cart', gian hàng] nên làm mới giỏ cũng làm mới giá phần chọn.
-  // Nút chính đang là "Bỏ món hết & thanh toán tiếp": giá là của phần còn lại (`cartPricingLines`), kể cả khi đang chọn cả giỏ (như Mini App).
+  // Nút chính đang là "Bỏ món hết hàng và thanh toán": giá là của phần còn lại (`cartPricingLines`), kể cả khi đang chọn cả giỏ (như Mini App).
   const pricingLines = cartPricingLines((cartQ.data?.items ?? []).filter((it) => !deselected.has(it.id)));
   // Mã đang áp nằm trong dấu vân tay: áp/bỏ mã đổi giá phần chọn dù id, số lượng, thành tiền không đổi.
   const subsetSig =
@@ -800,7 +800,7 @@ export default function CartPage() {
           className="mb-3 rounded-card border border-warning-fg bg-warning-bg px-4 py-3 text-sm text-warning-fg"
         >
           <p className="font-semibold">{cart.unavailableItems!.length} sản phẩm đã ngừng bán</p>
-          <p className="mt-0.5">Không thể đặt các sản phẩm này nên đã được tách khỏi đơn của bạn.</p>
+          <p className="mt-0.5">Không thể đặt các sản phẩm này nên đã được tách khỏi giỏ của bạn.</p>
           <ul className="mt-2 space-y-1">
             {cart.unavailableItems!.map((it) => (
               <li key={it.id} className="flex items-center justify-between gap-2">

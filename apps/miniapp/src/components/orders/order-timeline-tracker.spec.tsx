@@ -84,7 +84,7 @@ describe('OrderTimelineTracker', () => {
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: 'Sao chép thông tin đơn' }));
     });
-    expect(screen.getByText('Không sao chép được, hãy chép thủ công.')).toBeInTheDocument();
+    expect(screen.getByText('Không sao chép được. Bạn chép thủ công nhé.')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Đã sao chép' })).toBeNull();
   });
 

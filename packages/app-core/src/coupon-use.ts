@@ -7,7 +7,7 @@ export const couponUseCopy = {
   copy: 'Sao chép',
   copyAria: (code: string) => `Sao chép mã ${code}`,
   copied: 'Đã sao chép mã',
-  copyFailed: 'Không sao chép được, hãy đọc mã khi thanh toán',
+  copyFailed: 'Không sao chép được. Bạn nhập mã này ở bước thanh toán nhé.',
   use: 'Dùng ngay',
   useAria: (code: string) => `Dùng mã ${code} ngay`,
   /** Mã đã chọn sẵn ở giỏ nhưng chưa dùng được cho giỏ này (đơn tối thiểu, phạm vi sản phẩm): nói lý do của máy chủ, không im lặng. */

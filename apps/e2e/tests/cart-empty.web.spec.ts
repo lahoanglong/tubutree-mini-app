@@ -39,7 +39,7 @@ test('giỏ trống ở 375px: kệ gợi ý sát lề 16px như Mini App', asyn
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.setViewportSize({ width: 375, height: 812 });
   await page.goto('/gio-hang');
-  await expect(page.getByText('Giỏ còn trống đấy')).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByText('Giỏ hàng đang trống')).toBeVisible({ timeout: 30_000 });
   const rail = page.getByRole('region', { name: 'Có thể bạn thích' });
   await expect(rail).toBeVisible({ timeout: 30_000 });
 
@@ -51,9 +51,9 @@ test('giỏ trống ở 375px: kệ gợi ý sát lề 16px như Mini App', asyn
   const heading = await box(rail.getByRole('heading', { name: 'Có thể bạn thích' }));
   expect(heading.x).toBeCloseTo(16, 0);
   expect(heading.y).toBeCloseTo(391.9, 0);
-  expect((await box(page.getByText('Giỏ còn trống đấy'))).y).toBeCloseTo(205.9, 0);
+  expect((await box(page.getByText('Giỏ hàng đang trống'))).y).toBeCloseTo(205.9, 0);
   expect((await box(page.getByRole('button', { name: 'Khám phá ngay' }))).y).toBeCloseTo(287.9, 0);
-  const art = await box(page.getByText('Giỏ còn trống đấy').locator('xpath=..').locator('svg').first());
+  const art = await box(page.getByText('Giỏ hàng đang trống').locator('xpath=..').locator('svg').first());
   expect(art.y).toBeCloseTo(93.9, 0);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(375);
 });

@@ -706,7 +706,7 @@ describe('OrderDetailPage — tự huỷ tới trước khi bàn giao vận chuy
       manualHandling: true,
     });
     renderPage();
-    expect(await screen.findByText('Tubu đang xử lý đơn này, liên hệ CSKH nếu cần hỗ trợ.')).toBeInTheDocument();
+    expect(await screen.findByText('Tubu đang xử lý đơn này, liên hệ Tubu nếu cần hỗ trợ.')).toBeInTheDocument();
     expect(screen.queryByText(/quá hạn đơn sẽ tự huỷ/)).toBeNull();
     expect(screen.queryByText(/Thanh toán trước/)).toBeNull();
     expect(screen.queryByRole('button', { name: 'Huỷ đơn' })).toBeNull();

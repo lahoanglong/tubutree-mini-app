@@ -233,7 +233,7 @@ export default function CartPage() {
   const phase = useAuthPhase();
 
   const cartKeyNow = useCartKey();
-  // Khách quay lại app (visibilitychange) sau một lúc vắng: đọc lại giỏ để tồn kho và giá Giờ vàng là số mới, nút "Bỏ món hết & thanh toán tiếp"
+  // Khách quay lại app (visibilitychange) sau một lúc vắng: đọc lại giỏ để tồn kho và giá Giờ vàng là số mới, nút "Bỏ món hết hàng và thanh toán"
   // hiện ngay thay vì để khách bấm Thanh toán rồi mới gặp dòng hết hàng. Không đọc khi lệnh sửa giỏ hay mutation khác (quà 0đ) đang bay (cùng luật với web,
   // `cartRefetchOnReturn`). Giỏ đang lỗi thì giữ luật chung của query-client.ts (chỉ đọc lại khi lỗi tạm).
   const cart = useQuery({
@@ -321,7 +321,7 @@ export default function CartPage() {
 
   // Chọn một phần giỏ (còn ít nhất một dòng): hỏi máy chủ giá của đúng phần đó, cùng nhịp debounce với xem trước mã của VoucherSheet.
   // Chọn cả giỏ dùng thẳng giỏ trong bộ nhớ, không hỏi thêm. Khoá nằm dưới ['cart', gian hàng] nên làm mới giỏ cũng làm mới giá này.
-  // Nút chính đang là "Bỏ món hết & thanh toán tiếp": giá là của phần còn lại (`cartPricingLines`), kể cả khi đang chọn cả giỏ.
+  // Nút chính đang là "Bỏ món hết hàng và thanh toán": giá là của phần còn lại (`cartPricingLines`), kể cả khi đang chọn cả giỏ.
   const pricingLines = cartPricingLines((cart.data?.items ?? []).filter((l) => !deselected.has(l.id)));
   // Mã đang áp nằm trong dấu vân tay: áp/bỏ mã đổi giá phần chọn dù id, số lượng, thành tiền không đổi.
   const subsetSig =
@@ -1396,7 +1396,7 @@ function StickySummary({
   overStock: boolean;
   /** Tên các dòng đang chọn mà tồn bằng 0: nói rõ dòng nào cần bỏ chọn hoặc xoá. */
   outOfStockNames: string[];
-  /** Có thì nút chính là "Bỏ món hết & thanh toán tiếp" (một chạm) thay cho nút Thanh toán bị khoá. */
+  /** Có thì nút chính là "Bỏ món hết hàng và thanh toán" (một chạm) thay cho nút Thanh toán bị khoá. */
   recovery: SoldOutRecovery | null;
   onCheckout: () => void;
   /** Các dòng mua được đang chọn: "Tiết kiệm" = giá gạch của chúng + giảm combo đang hiện (chỉ hiển thị, tiền thật do máy chủ tính). */

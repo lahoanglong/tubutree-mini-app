@@ -227,7 +227,7 @@ describe('client-api — mạng yếu / mất mạng (BUYERWEB-12)', () => {
     const err = await apiFetch('/cart').catch((e: unknown) => e);
     expect(err).toBeInstanceOf(NetworkError);
     expect(err).not.toBeInstanceOf(ApiError);
-    expect((err as Error).message).toBe('Mất kết nối. Kiểm tra mạng rồi thử lại.');
+    expect((err as Error).message).toBe('Mất kết nối. Kiểm tra mạng rồi thử lại nhé.');
     expect((err as NetworkError).timedOut).toBe(false);
   });
 

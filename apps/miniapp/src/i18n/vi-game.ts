@@ -6,7 +6,7 @@ export const viGame = {
     title: (n: number) => `Bạn vừa mất chuỗi ${formatNumber(n)} ngày`,
     body: 'Hồi sinh ngay để giữ lại thành tích trước khi hết hạn.',
     cta: (cost: number) => `Hồi sinh (${formatDrops(cost)})`,
-    ok: 'Đã hồi sinh chuỗi! 🌿',
+    ok: 'Đã hồi sinh chuỗi 🌿',
   },
   seasonPass: {
     title: 'Chặng Mùa',
@@ -21,10 +21,10 @@ export const viGame = {
     premiumHint: 'Cần có gói định kỳ đã giao ít nhất một đơn để mở phần thưởng Cao cấp.',
     reward: (r: { type: 'SEEDS' | 'POINTS'; amount: number }) =>
       r.type === 'SEEDS' ? formatDrops(r.amount) : formatPoints(r.amount),
-    claimOk: 'Đã nhận thưởng chặng mùa! 🎉',
+    claimOk: 'Đã nhận thưởng chặng mùa 🎉',
   },
   missions: {
     claim: 'Nhận thưởng',
-    claimOk: (points: number) => `Đã nhận +${formatNumber(points)} Điểm Xanh! 🌿`,
+    claimOk: (points: number) => `Đã nhận +${formatNumber(points)} Điểm Xanh 🌿`,
   },
 } as const;

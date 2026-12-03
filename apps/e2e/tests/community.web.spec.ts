@@ -225,7 +225,7 @@ test.describe('Web khách: cộng đồng', () => {
     const sent = api.waitForCall('POST', '/academy/lessons/l1/complete');
     await page.getByRole('button', { name: 'Đánh dấu đã học' }).first().click();
     await sent;
-    await expect(page.getByRole('status')).toContainText('Đã đánh dấu hoàn thành bài học!');
+    await expect(page.getByRole('status')).toContainText('Đã đánh dấu hoàn thành bài học 🎉');
   });
 
   test('học viện khi chưa đăng nhập: mời đăng nhập và quay lại đúng khoá', async ({ page, api }) => {

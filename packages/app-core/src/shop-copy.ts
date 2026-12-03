@@ -91,7 +91,7 @@ export const SHOP_COPY: Record<string, string> = {
   // Nút chép thông tin đơn và đoạn tóm tắt khách dán vào Zalo
   'order.copy.button': 'Sao chép thông tin đơn',
   'order.copy.done': 'Đã sao chép',
-  'order.copy.fail': 'Không sao chép được, hãy chép thủ công.',
+  'order.copy.fail': 'Không sao chép được. Bạn chép thủ công nhé.',
   'order.share.title': 'Đơn hàng Tubu Tree {code}',
   'order.share.item': '{name} × {qty}',
   'order.share.more': 'và {n} sản phẩm khác',
@@ -104,7 +104,7 @@ export const SHOP_COPY: Record<string, string> = {
   'ctv.featured.perOrder': 'Dự kiến tới {amount} mỗi đơn',
   'ctv.featured.copy': 'Chép link',
   'ctv.featured.copied': 'Đã chép link',
-  'ctv.featured.copyFail': 'Không chép được, hãy chép link thủ công.',
+  'ctv.featured.copyFail': 'Không chép được. Bạn chép link thủ công nhé.',
   'ctv.featured.copyAria': 'Chép link giới thiệu {name}',
   'ctv.featured.copiedAria': 'Đã chép link giới thiệu {name}',
   'ctv.featured.note': 'Ước tính theo giá hiện tại; hoa hồng thật tính trên tiền khách trả.',
@@ -128,7 +128,7 @@ export const SHOP_COPY: Record<string, string> = {
   'poster.send': 'Gửi ảnh',
   'poster.cardHeading': 'Ảnh giới thiệu sản phẩm',
   'order.sentence.payWait': 'Đơn đang chờ bạn thanh toán.',
-  'order.sentence.payManual': 'Tubu đang xử lý đơn này, liên hệ CSKH nếu cần hỗ trợ.',
+  'order.sentence.payManual': 'Tubu đang xử lý đơn này, liên hệ Tubu nếu cần hỗ trợ.',
   'order.sentence.payOverdue': 'Đơn đã quá hạn thanh toán và sắp tự huỷ.',
   'order.sentence.confirmed': 'Tubu đã nhận đơn và đang chuẩn bị hàng.',
   'order.sentence.packed': 'Hàng đã đóng gói, chờ giao cho đơn vị vận chuyển.',
@@ -304,7 +304,7 @@ export const SHOP_COPY: Record<string, string> = {
   'coupon.rowInvite': 'Chọn hoặc nhập mã',
   'coupon.pickApply': 'Áp dụng',
   'coupon.pickLoading': 'Đang tải danh sách mã',
-  'coupon.pickLoadError': 'Không thể tải danh sách mã giảm giá: {reason}',
+  'coupon.pickLoadError': 'Chưa tải được danh sách mã giảm giá. Bạn thử lại nhé.',
   'coupon.pickEmptyTitle': 'Bạn chưa có mã giảm giá trong ví',
   'coupon.pickEmptyBody': 'Nhập mã giảm giá ở trên để áp dụng.',
   'coupon.pickUse': 'Dùng',
@@ -323,8 +323,8 @@ export const SHOP_COPY: Record<string, string> = {
   'coupon.minOrderBase': 'Đơn tối thiểu {min} không tính hàng Giờ vàng và phần giảm combo',
   'coupon.zeroDiscountPdp': 'Không giảm cho sản phẩm Giờ vàng này',
   'coupon.scopeOnly': 'Chỉ áp cho {names}',
-  'coupon.copiedToast': 'Đã chép mã {code} — mã đã có sẵn trong ví, chọn ở bước thanh toán',
-  'coupon.copyShowToast': 'Mã của bạn: {code} — chọn ở bước thanh toán',
+  'coupon.copiedToast': 'Đã sao chép mã {code}. Mã có sẵn trong ví, bạn chọn ở bước thanh toán nhé.',
+  'coupon.copyShowToast': 'Mã của bạn: {code}. Bạn chọn mã ở bước thanh toán nhé.',
 
   // Ưu đãi khi chưa đăng nhập: mỗi khối cần tài khoản một thẻ mời, một nhãn nút chung ở hai app
   'login.cta': 'Đăng nhập',
@@ -469,7 +469,7 @@ export const SHOP_COPY: Record<string, string> = {
   'cart.shipToPick': 'Chọn địa chỉ giao hàng',
   'cart.shipToAria': 'Giao tới {area}. Đổi địa chỉ giao hàng',
   // Món đang chọn hết hàng trong lúc khách vắng (cart/sold-out-recovery.ts): nút chính bỏ chọn món hết rồi sang Thanh toán, món hết vẫn ở giỏ.
-  'cart.dropSoldOutCta': 'Bỏ món hết & thanh toán tiếp',
+  'cart.dropSoldOutCta': 'Bỏ món hết hàng và thanh toán',
   'cart.dropSoldOutNote': '{names} đã hết hàng, được giữ lại trong giỏ.',
   // Giỏ khách trên web (cờ web.guest_cart_enabled): một nút chính, không mã giảm giá, không điểm (cần tài khoản).
   'guestCart.loginCta': 'Đăng nhập để đặt hàng',
@@ -507,7 +507,7 @@ export const SHOP_COPY: Record<string, string> = {
   'checkout.selectionLostHeading': 'Món bạn chọn không còn trong giỏ',
   'checkout.selectionLostBody': 'Có thể bạn đã bỏ món đó ở nơi khác. Về giỏ để chọn lại nhé.',
   'checkout.retryWith': 'Thử lại · {price}',
-  'checkout.retryNote': 'Chưa rõ đơn đã ghi nhận chưa. Bấm Thử lại, Tubu không tạo đơn trùng.',
+  'checkout.retryNote': 'Chưa rõ đơn đã ghi nhận chưa. Bấm Thử lại, Tubu sẽ không tạo đơn trùng.',
   'checkout.fixLinesHint': 'Sửa sản phẩm đang báo lỗi để đặt tiếp.',
   'checkout.taxCodeInvalid': 'Mã số thuế gồm 10 số (chi nhánh thêm -3 số) hoặc 12 số.',
   'checkout.moreLines': 'Xem thêm {n} sản phẩm',
@@ -617,7 +617,7 @@ export const SHOP_COPY: Record<string, string> = {
   'checkout.gift.verifyPhone': 'Xác minh ngay',
   'checkout.useZaloPhone': 'Dùng số Zalo của tôi',
   // Form địa chỉ (Mini App + web): đọc qua aria-live và hiện dưới ô Phường/Xã sau khi dán một khối địa chỉ (address-paste.ts).
-  'checkout.addressPasteFilled': 'Đã điền từ nội dung dán — kiểm lại Phường',
+  'checkout.addressPasteFilled': 'Đã điền từ nội dung bạn dán. Bạn kiểm lại Phường/Xã nhé.',
   'cart.giftNote': '🎁 Quà đổi điểm sẽ tự thêm ở bước thanh toán · 0đ',
   'coupon.autoApplied': 'Tubu đã tự áp mã tốt nhất',
   // Giỏ gom món của combo (K5): đầu nhóm, nhắc chọn đủ món, hộp báo trước khi bỏ món làm bộ mất giảm. Nút xác nhận không ghi "Xoá" để khỏi lặp nhãn thùng rác.
@@ -926,16 +926,16 @@ export const SHOP_COPY: Record<string, string> = {
   'arcade.result.used': 'Đã dùng {n}/{m} lượt thưởng hôm nay',
   'arcade.result.window': 'Nhờ khung giờ thưởng, hôm nay bạn có thêm 1 lượt',
   'arcade.result.capped': 'Hết lượt thưởng hôm nay, bạn vẫn phá kỷ lục được 🌿',
-  'arcade.result.tooFast': 'Bạn chơi liên tiếp quá nhanh nên ván này chưa tính thưởng',
+  'arcade.result.tooFast': 'Ván này chưa tính thưởng vì hai ván cách nhau quá gần. Bạn chơi lại sau ít phút nhé.',
   'arcade.result.disabled': 'Phần thưởng mini game đang tạm nghỉ, kỷ lục của bạn vẫn được lưu',
   'arcade.result.notReal': 'Liên kết Zalo để các ván sau nhận Giọt nước',
   'arcade.result.error': 'Chưa lưu được ván này. Bạn thử lại nhé.',
   'arcade.result.lowScore': 'Ván này chưa đủ điểm để nhận thưởng. Chơi thêm một ván nhé 🌿',
-  'arcade.result.invalid': 'Điểm ván này chưa hợp lệ nên chưa được lưu.',
+  'arcade.result.invalid': 'Chưa lưu được điểm ván này vì ván chưa hợp lệ. Bạn chơi lại một ván nhé.',
   // 409 mã ván đã dùng: có thể lần gửi trước đã ghi mà phản hồi bị mất, cũng có thể một ván khác ghi sau vượt mặt ván này. Không phải lỗi của khách và
   // không biết chắc ván này đã vào sổ hay chưa, nên không nói "chưa hợp lệ" mà cũng không nói "đã được ghi"; số mới đã được làm mới để khách tự xem.
   'arcade.result.replayed': 'Ván này không ghi thêm. Giọt nước và Điểm Xanh đã được làm mới.',
-  'arcade.guest.login': 'Đăng nhập lưu kỷ lục & nhận ngay {n} Giọt nước vào Vườn',
+  'arcade.guest.login': 'Đăng nhập để lưu kỷ lục và nhận ngay {n} Giọt nước vào Vườn',
   'arcade.guest.demo': 'Bạn đang chơi thử, kỷ lục lưu trên máy này',
   'arcade.pending.saved': 'Đã lưu ván vừa chơi: {n} điểm',
   // Chẩn đoán tổ ấm (W164): thẻ ở Trang chủ, sheet ba câu, kết quả. Câu hỏi ghép khoá `homeQuiz.<id>.title` và `homeQuiz.<id>.<đáp án>` (xem `arcade/home-quiz.ts`).
@@ -970,7 +970,7 @@ export const SHOP_COPY: Record<string, string> = {
   // Báo hàng về: nút chính của thanh mua khi phân loại đang chọn hết hàng (cờ catalog.restock_alert_enabled). Đã đăng ký thì bấm lại là huỷ.
   'restock.notifyMe': 'Báo tôi khi có hàng',
   'restock.subscribed': 'Đã đăng ký báo hàng · Huỷ',
-  'restock.subscribedToast': 'Có hàng Tubu sẽ báo bạn ở mục Thông báo.',
+  'restock.subscribedToast': 'Khi có hàng, Tubu sẽ báo bạn ở mục Thông báo.',
   'restock.cancelledToast': 'Đã huỷ báo hàng về.',
   'restock.offline': 'Mất kết nối nên chưa đăng ký được. Bạn kiểm tra mạng rồi bấm lại nhé.',
   // Ô hết hàng của kệ "Mua lại món quen" ở Trang chủ: nút ở chỗ "+ Thêm" (ô rộng 128px), bấm lại để huỷ. Câu đọc mở đầu bằng đúng chữ trên nút

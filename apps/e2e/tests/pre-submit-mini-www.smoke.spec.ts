@@ -88,7 +88,7 @@ test.describe('Trước gửi duyệt: khói bản build Mini (www)', () => {
       const scripts = trackScripts(page);
       signedIn(api, `u-ps-${route.slice(1)}`);
       await page.goto(miniPath(route));
-      if (route === '/cart') await expect(page.getByText('Giỏ còn trống đấy')).toBeVisible({ timeout: 20_000 });
+      if (route === '/cart') await expect(page.getByText('Giỏ hàng đang trống')).toBeVisible({ timeout: 20_000 });
       await expect(card(page)).toBeVisible({ timeout: 20_000 });
       await expect(card(page)).toContainText('Châm lại bằng Túi Refill nước rửa chén Fuwa3e 1L');
       expect(scripts.filter((s) => CHUNK('repurchase-due-card').test(s.name))).toHaveLength(1);
