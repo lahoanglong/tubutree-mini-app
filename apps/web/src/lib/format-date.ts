@@ -3,7 +3,7 @@
  * Tự ghép thay vì dùng các hàm toLocale*String của Date: chúng không đệm số 0 ("1/9/2026"), kèm giây, đổi dáng theo
  * phiên bản ICU của trình duyệt/Node và theo múi giờ máy khách. Việt Nam là UTC+7 quanh năm (không có
  * giờ mùa hè) nên cộng cố định 7 giờ rồi đọc bằng getUTC* là đủ, không cần Intl.
- * Mini App có bản riêng (apps/miniapp/src/utils/format.ts) theo giờ máy; hai app không dùng chung mã.
+ * Mini App có bản riêng (apps/miniapp/src/utils/format.ts), cũng cộng cố định 7 giờ nên cùng một thời điểm ra cùng một ngày; hai app không dùng chung mã.
  */
 const VN_OFFSET_MS = 7 * 60 * 60 * 1000;
 

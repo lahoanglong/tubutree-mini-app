@@ -1,5 +1,6 @@
 import type { LoyaltyRates } from '@tubutree/app-core/api/loyalty';
 import { decimalVi, pointsToSpend } from '@tubutree/app-core/loyalty-copy';
+import { expiringPointsNote as coreExpiringPointsNote } from '@tubutree/app-core/points-lots';
 import { formatCount } from './checkout-points';
 import { formatDate } from './format-date';
 import { formatVnd } from './format-vnd';
@@ -34,9 +35,6 @@ export function tierThresholdLabel(tier: { minPoints: number; minSpending?: numb
   return `từ ${moneyShort(spend)} mua hàng trong 12 tháng`;
 }
 
-const DAY_MS = 864e5;
-const URGENT_WITHIN_DAYS = 30;
-
 /**
  * "70 Điểm Xanh sẽ hết hạn ngày 20/10/2026": lô điểm thường hết hạn gần nhất để khách dùng trước. Trong 30 ngày
  * tới thêm "(còn N ngày)" và `urgent` để trang tô màu cảnh báo. Thiếu dữ liệu/ngày hỏng/0 điểm → null.
@@ -45,13 +43,7 @@ export function expiringPointsNote(
   expiring: { amount: number; expiresAt: string } | null | undefined,
   now: Date = new Date(),
 ): { text: string; urgent: boolean } | null {
-  if (!expiring || !(expiring.amount > 0)) return null;
-  const at = new Date(expiring.expiresAt);
-  if (Number.isNaN(at.getTime())) return null;
-  const daysLeft = Math.max(0, Math.ceil((at.getTime() - now.getTime()) / DAY_MS));
-  const urgent = daysLeft <= URGENT_WITHIN_DAYS;
-  const base = `${formatCount(expiring.amount)} Điểm Xanh sẽ hết hạn ngày ${formatDate(at)}`;
-  return { text: urgent ? `${base} (còn ${daysLeft} ngày)` : base, urgent };
+  return coreExpiringPointsNote(expiring, { count: formatCount, date: formatDate }, now);
 }
 
 /** Chính sách hạn điểm thường theo cấu hình; API cũ chưa trả số tháng → null (không tự bịa con số). */

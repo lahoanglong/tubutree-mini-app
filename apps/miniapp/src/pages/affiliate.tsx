@@ -23,8 +23,6 @@ import {
   type AffiliateLink,
   type AffiliatePayout,
   type Commission,
-  type CommissionStatus,
-  type PayoutStatus,
 } from '../services/affiliate-api';
 import { getErrorMessage, getLoadErrorMessage, isStaleStateError, isTargetGoneError } from '../services/api';
 import { settleWithin } from '../utils/settle-within';
@@ -67,6 +65,7 @@ import { miniAppLink } from '../utils/miniapp-link';
 import { pickerProducts } from '../services/storefront-api';
 import { AffiliateFeaturedProducts } from '../components/affiliate/featured-products';
 import { featuredAffiliateProducts } from '@tubutree/app-core/commerce/affiliate-share';
+import { COMMISSION_META, PAYOUT_META, PAYOUT_METHOD, WITHDRAWING_META } from '@tubutree/app-core/commerce/ctv-status-copy';
 import { affiliateLinkCaption, affiliateLinkPath, affiliateLinkPoster, affiliateLinkTitle, commissionStatusNote, LINK_BUILDER_COPY, payoutDateNote, LINK_POSTER_COPY } from '@tubutree/app-core/commerce/affiliate-deep-link';
 import { ctvShareMetrics } from '@tubutree/app-core/commerce/ctv-share-card';
 import { welcomeOfferOf } from '@tubutree/app-core/commerce/share-offer';
@@ -94,30 +93,6 @@ const HERO_GRADIENT = 'linear-gradient(135deg, var(--color-action-primary-bg), v
 const BLOCK_GAP = { margin: '0 16px 12px' } as const;
 const BOLD = { fontWeight: 600 } as const;
 
-// Thẻ tổng "Đang chờ" gộp cả PENDING lẫn LOCKED (BE aggregate status IN [PENDING, LOCKED]).
-// Nhãn của hai dòng đó PHẢI cùng tiền tố "Đang chờ" thì CTV mới cộng lại khớp được với thẻ —
-// trước đây một khoản tiền có ba tên gọi: "Chờ duyệt" (thẻ), "Chờ (đơn chưa giao)", "Đang giữ".
-const COMMISSION_META: Record<CommissionStatus, { label: string; tone: BadgeTone }> = {
-  PENDING: { label: 'Đang chờ · đơn chưa giao', tone: 'promo' },
-  LOCKED: { label: 'Đang chờ · đang giữ', tone: 'info' },
-  APPROVED: { label: 'Có thể chuyển vào Ví', tone: 'success' },
-  PAID: { label: 'Đã trả', tone: 'neutral' },
-  REJECTED: { label: 'Từ chối', tone: 'danger' },
-};
-// Chỉ còn cho lệnh rút ngân hàng cũ (trước khi bỏ rút) chưa chuyển tiền.
-const WITHDRAWING_META = { label: 'Lệnh rút cũ đang xử lý', tone: 'info' as BadgeTone };
-
-const PAYOUT_META: Record<PayoutStatus, { label: string; tone: BadgeTone }> = {
-  REQUESTED: { label: 'Chờ duyệt', tone: 'promo' },
-  APPROVED: { label: 'Đã duyệt · chờ chuyển', tone: 'info' },
-  PAID: { label: 'Đã chuyển', tone: 'success' },
-  REJECTED: { label: 'Bị từ chối', tone: 'danger' },
-};
-const PAYOUT_METHOD: Record<AffiliatePayout['method'], string> = {
-  BANK: 'Về ngân hàng',
-  WALLET_BALANCE: 'Về Ví Tubu',
-  ZALOPAY: 'Về ZaloPay',
-};
 
 /** Dự phòng khi API cũ chưa trả `withdrawTaxPreview`: chỉ xét riêng lần chuyển này, không biết các lần chuyển trước trong tháng. */
 function payoutTax(gross: number, pit: { pct: number; threshold: number } | undefined): number {
