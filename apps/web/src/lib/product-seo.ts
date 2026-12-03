@@ -193,11 +193,13 @@ const SANE_SHARE_PRICE_MIN = 1_001;
 
 /**
  * Mô tả cho thẻ chia sẻ (og:description, twitter): mở bằng dòng giá ("Giá 150.000đ." hoặc "Giá từ 90.000đ." khi nhiều phân loại giá khác nhau) để
- * khách thấy giá ngay trong tin Zalo/Facebook, rồi tới mô tả. Giá là giá niêm yết đang bán của phân loại (`salePrice ?? retailPrice`), không tính Giờ vàng
+ * khách thấy giá ngay trong tin Zalo/Facebook, rồi tới mô tả. Giá là giá niêm yết đang bán của phân loại còn hàng (`salePrice ?? retailPrice`), không tính Giờ vàng
  * (trang dựng tĩnh 5 phút, không biết đợt). Không có giá hợp lệ thì chỉ trả mô tả. Mô tả meta của <head> giữ nguyên (đã chỉnh cho SEO).
  */
-export function shareCardDescription(p: { variations: readonly Pick<VariationDetail, 'retailPrice' | 'salePrice'>[] }, description: string): string {
-  const prices = p.variations.map((v) => v.salePrice ?? v.retailPrice).filter((n) => Number.isFinite(n) && n >= SANE_SHARE_PRICE_MIN);
+export function shareCardDescription(p: { variations: readonly Pick<VariationDetail, 'retailPrice' | 'salePrice' | 'stock'>[] }, description: string): string {
+  // Giá khách mua được ngay: chỉ phân loại còn hàng; hết cả thì lùi về mọi phân loại (thẻ vẫn có giá thay vì trống).
+  const buyable = p.variations.filter((v) => v.stock > 0);
+  const prices = (buyable.length > 0 ? buyable : p.variations).map((v) => v.salePrice ?? v.retailPrice).filter((n) => Number.isFinite(n) && n >= SANE_SHARE_PRICE_MIN);
   if (prices.length === 0) return description;
   const low = Math.min(...prices);
   const high = Math.max(...prices);

@@ -446,6 +446,11 @@ describe('shareCardDescription (tubu-w119): thẻ chia sẻ Zalo/Facebook hiện
     expect(shareCardDescription({ variations: [v('a', 0), v('b', 880)] }, 'Mô tả.')).toBe('Mô tả.');
     expect(shareCardDescription({ variations: [] }, 'Mô tả.')).toBe('Mô tả.');
   });
+  it('chỉ tính phân loại còn hàng (giá thấp nhất mà khách mua được); hết cả thì lùi về mọi phân loại', () => {
+    const out = (stock: number) => ({ ...v('x', 90000), stock });
+    expect(shareCardDescription({ variations: [out(0), { ...v('b', 250000), stock: 5 }] }, 'Mô tả.')).toBe('Giá 250.000đ. Mô tả.');
+    expect(shareCardDescription({ variations: [out(0), { ...v('b', 250000), stock: 0 }] }, 'Mô tả.')).toBe('Giá từ 90.000đ. Mô tả.');
+  });
   it('dài thì cắt ở ranh giới từ trong 200 ký tự, dòng giá luôn còn nguyên', () => {
     const out = shareCardDescription({ variations: [v('a', 150000)] }, 'từ '.repeat(120));
     expect(out.startsWith('Giá 150.000đ. từ')).toBe(true);

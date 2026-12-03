@@ -15,7 +15,7 @@ type Note = { text: string; error: boolean } | null;
  * Khách đã đăng nhập thì link kèm mã giới thiệu của chính họ (?ref=), cùng cách Mini App chia sẻ; khách chưa đăng nhập
  * chia sẻ link thường để không đứng tên mã của người khác. Lời kèm theo mở bằng ưu đãi khách mới (mã chào mừng thật, hoặc câu không số).
  */
-export default function ShareButton({ title, path, description, pdpSlug }: { title: string; path: string; description?: string | null; pdpSlug?: string }) {
+export default function ShareButton({ title, path, description, pdpSlug, copiedNote = 'Đã sao chép liên kết sản phẩm.' }: { title: string; path: string; description?: string | null; pdpSlug?: string; /** Lời báo khi phải sao chép link thay cho hộp chia sẻ; trang không phải sản phẩm tự đặt (vd Bộ quà tặng). */ copiedNote?: string }) {
   const { user } = useAuth();
   const offer = useWelcomeOffer();
   const [note, setNote] = useState<Note>(null);
@@ -35,7 +35,7 @@ export default function ShareButton({ title, path, description, pdpSlug }: { tit
     }
     try {
       await navigator.clipboard.writeText(url);
-      setNote({ text: 'Đã sao chép liên kết sản phẩm.', error: false });
+      setNote({ text: copiedNote, error: false });
     } catch {
       setNote({ text: 'Không sao chép được. Bạn chép liên kết trên thanh địa chỉ nhé.', error: true });
     }

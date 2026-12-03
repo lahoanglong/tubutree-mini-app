@@ -85,7 +85,7 @@ export default function GiftCombosView({ initial, initialFetchedAt }: { initial?
         title={title}
         backHref="/"
         // Chia sẻ combo kiểu sàn: link /bo-qua-tang kèm mã giới thiệu của người chia sẻ (ShareButton), thẻ chia sẻ mang tên và lời mời của trang.
-        actions={<ShareButton title={title} path="/bo-qua-tang" description={fillCopy('giftCombos.metaDescription')} />}
+        actions={<ShareButton title={title} path="/bo-qua-tang" description={fillCopy('giftCombos.metaDescription')} copiedNote="Đã sao chép liên kết Bộ quà tặng." />}
       />
       <Text variant="body-sm" tone="secondary" as="p" style={{ marginTop: 'var(--space-stack-sm)' }}>
         {fillCopy('giftCombos.intro')}
