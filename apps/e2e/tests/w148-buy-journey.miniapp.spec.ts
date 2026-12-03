@@ -24,7 +24,9 @@ async function browseAndAdd(page: Page, api: MockApi): Promise<void> {
   // Danh mục: chọn "Tẩy rửa sinh học" → danh sách chỉ còn sản phẩm của danh mục đó.
   await page.goto('/browse');
   const cats = page.getByRole('region', { name: 'Danh mục', exact: true });
-  await expect(cats.getByRole('button', { name: 'Tẩy rửa sinh học' })).toBeVisible({ timeout: 15_000 });
+  // Máy tải cao: hub dựng bốn phân khúc mặc định trước, danh mục thật hiện khi /categories về (chờ lời gọi rồi mới chờ nút).
+  await expect.poll(() => api.callsTo('GET', '/categories').length, { timeout: 30_000 }).toBeGreaterThan(0);
+  await expect(cats.getByRole('button', { name: 'Tẩy rửa sinh học' })).toBeVisible({ timeout: 30_000 });
   await cats.getByRole('button', { name: 'Tẩy rửa sinh học' }).click();
   await expect.poll(() => api.callsTo('GET', '/products').some((c) => c.query.get('category') === 'cat-cleaning'), { timeout: 15_000 }).toBe(true);
   await expect(page.getByText(NRC.name).first()).toBeVisible({ timeout: 15_000 });
