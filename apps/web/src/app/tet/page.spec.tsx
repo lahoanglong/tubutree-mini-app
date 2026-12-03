@@ -1,0 +1,102 @@
+// @vitest-environment jsdom
+import { renderToStaticMarkup } from 'react-dom/server';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+const mocks = vi.hoisted(() => ({ get: vi.fn(), view: vi.fn() }));
+vi.mock('next/navigation', () => ({
+  notFound: () => {
+    throw new Error('NEXT_NOT_FOUND');
+  },
+}));
+vi.mock('@/lib/core-http-server', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/core-http-server')>()),
+  createServerHttp: () => ({ get: mocks.get }),
+}));
+vi.mock('../bo-qua-tang/gift-combos-view', () => ({
+  default: (props: unknown) => {
+    mocks.view(props);
+    return <div data-testid="gift-combos-view" />;
+  },
+}));
+
+import { ApiNotFoundError } from '@/lib/core-http-server';
+import { TET_COPY } from '@/lib/tet-landing-copy';
+import TetPage, { generateMetadata, revalidate } from './page';
+
+const ON = {
+  enabled: true,
+  countdownTo: '2099-12-12T16:59:59.000Z',
+  coupon: { code: 'TUBU1212', type: 'AMOUNT', value: 50_000, minOrder: 499_000, maxDiscount: null, endAt: '2099-12-12T16:59:59.000Z' },
+};
+const LANDING = { combos: [], freeshipThreshold: 199000, giftTrialMinOrder: 299000 };
+
+function api(tet: unknown | Error) {
+  mocks.get.mockImplementation(async (path: string) => {
+    if (path === '/campaigns/tet-landing') {
+      if (tet instanceof Error) throw tet;
+      return tet;
+    }
+    if (path === '/bundles/gift-landing') return LANDING;
+    throw new Error(`đường dẫn lạ ${path}`);
+  });
+}
+
+beforeEach(() => {
+  mocks.view.mockReset();
+  mocks.get.mockReset();
+});
+
+describe('/tet khi cờ tắt', () => {
+  it.each([
+    ['cờ tắt', { enabled: false, countdownTo: null, coupon: null }],
+    ['API bản cũ chưa có endpoint', new ApiNotFoundError('/campaigns/tet-landing')],
+  ])('%s: trang 404 và metadata noindex', async (_n, tet) => {
+    api(tet);
+    await expect(TetPage()).rejects.toThrow('NEXT_NOT_FOUND');
+    expect(await generateMetadata()).toEqual({ robots: { index: false, follow: false } });
+    expect(mocks.get).not.toHaveBeenCalledWith('/bundles/gift-landing');
+  });
+
+  it('lỗi tạm của API được ném lên để Next giữ bản cũ, không lưu 404', async () => {
+    api(new Error('503'));
+    await expect(TetPage()).rejects.toThrow('503');
+  });
+});
+
+describe('/tet khi cờ bật', () => {
+  it('metadata lập chỉ mục với canonical /tet, chữ lấy từ file chữ nháp; ISR 5 phút', async () => {
+    api(ON);
+    const m = await generateMetadata();
+    expect(m.title).toBe(TET_COPY.metaTitle);
+    expect(m.alternates?.canonical).toBe('/tet');
+    expect(m.robots).toBeUndefined();
+    expect(revalidate).toBe(300);
+  });
+
+  it('một h1, đếm ngược, banner mã và khối combo (không tiêu đề thứ hai của khối combo)', async () => {
+    api(ON);
+    const html = renderToStaticMarkup(await TetPage());
+    expect(html.match(/<h1/g)).toHaveLength(1);
+    expect(html).toContain(TET_COPY.h1);
+    expect(html).toContain('data-testid="tet-countdown"');
+    expect(html).toContain('TUBU1212');
+    expect(html).toContain('data-testid="gift-combos-view"');
+    expect(mocks.view.mock.calls[0]![0]).toMatchObject({ bare: true });
+  });
+
+  it('không có mã hay mốc thì không vẽ banner và đếm ngược, combo vẫn có', async () => {
+    api({ enabled: true, countdownTo: null, coupon: null });
+    const html = renderToStaticMarkup(await TetPage());
+    expect(html).not.toContain('data-testid="tet-coupon"');
+    expect(html).not.toContain('data-testid="tet-countdown"');
+    expect(html).toContain('data-testid="gift-combos-view"');
+  });
+
+  it('khai CollectionPage JSON-LD với breadcrumb Trang chủ › Quà Tết', async () => {
+    api(ON);
+    const html = renderToStaticMarkup(await TetPage());
+    const m = html.match(/<script type="application\/ld\+json">(.*?)<\/script>/);
+    expect(m).not.toBeNull();
+    expect(m![1]).toContain(TET_COPY.breadcrumb);
+  });
+});

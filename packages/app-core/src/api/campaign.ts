@@ -50,3 +50,15 @@ export const fetchCampaignProducts = (http: HttpClient, slug: string, q: { page?
     query: { ...(q.page ? { page: q.page } : {}), ...(q.limit ? { limit: q.limit } : {}) },
     anonymous: true,
   });
+
+/** Trang landing Tết `/tet` (`GET /campaigns/tet-landing`): cờ tắt thì chỉ `enabled: false`, không có ngày hay mã. Chỉ web đọc. */
+export interface TetLanding {
+  enabled: boolean;
+  /** Mốc kết thúc đếm ngược (ISO). */
+  countdownTo: string | null;
+  /** Mã công khai đang hiệu lực để lên banner; null = không banner. */
+  coupon: CampaignCouponDTO | null;
+}
+
+// wave-preflight-ignore mock-api-fallback: chỉ web gọi, và chỉ ở máy chủ dựng trang /tet và sitemap (không có lời gọi phía trình duyệt, không có trong Mini App)
+export const fetchTetLanding = (http: HttpClient) => http.get<TetLanding>('/campaigns/tet-landing', { anonymous: true });
