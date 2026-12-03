@@ -77,7 +77,7 @@ export const homeCopy = {
     linking: 'Đang liên kết…',
     failed: 'Chưa liên kết được Zalo. Bạn thử lại sau nhé.',
     /** Khách bấm "Từ chối" ở hộp xin số điện thoại của Zalo: không phải lỗi, nói rõ vì sao chưa nhận được mã và khi nào hỏi lại. */
-    declined: 'Bạn chưa cho dùng số điện thoại nên chưa nhận được mã. Khi cần, bạn bấm "Nhận quà" để Zalo hỏi lại nhé.',
+    declined: 'Tubu chưa có số điện thoại nên chưa gửi được mã. Khi cần, bạn bấm "Nhận quà" để Zalo hỏi lại nhé.',
   },
   earn: {
     title: 'Kiếm tiền cùng Tubu',
