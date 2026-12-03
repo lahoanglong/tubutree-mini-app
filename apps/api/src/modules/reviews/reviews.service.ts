@@ -17,7 +17,8 @@ import { channelProductWhere } from '../catalog/miniapp-restricted';
 import { GREEN_CORNER_MAX_ITEMS, GREEN_CORNER_MAX_PHOTOS, normalizeEcoTags, type GreenCornerResponse } from '@tubutree/shared-types';
 // Import giá trị (không `import type`): Nest đọc kiểu tham số constructor lúc chạy để tiêm SystemConfigService.
 import { SystemConfigService } from '../system-config/system-config.service';
-import { externalReviewKey } from './external-review';
+import { buyerVariantLabel, externalReviewKey } from './external-review';
+import { assessReviewProductMatch } from './review-product-match';
 import {
   clipComment,
   photoRewardCapLockKey,
@@ -642,7 +643,7 @@ export class ReviewsService {
         source: r.source,
         sourceShopName: r.sourceShopName,
         externalAuthorName: r.externalAuthorName,
-        variantLabel: r.variantLabel,
+        variantLabel: buyerVariantLabel(r.variantLabel),
         externalReviewedAt: r.externalReviewedAt,
       })),
       nextCursor: hasMore ? encodeKeysetCursor(page[page.length - 1]!) : null,
@@ -898,6 +899,12 @@ export class ReviewsService {
     ]);
     const productOfSlug = new Map(products.map((p) => [p.slug, p.id]));
     const productOfSku = new Map(variations.map((v) => [v.sku, v.productId]));
+    // Tên và phân loại của các sản phẩm được nhắc tới: để chặn tin sàn gộp nhiều loại hàng (không biết ảnh thuộc sản phẩm nào).
+    const named = await this.prisma.product.findMany({
+      where: { id: { in: [...new Set([...productOfSlug.values(), ...productOfSku.values()])] } },
+      select: { id: true, name: true, variations: { select: { name: true } } },
+    });
+    const productInfo = new Map(named.filter((p) => typeof p.name === 'string').map((p) => [p.id, p]));
 
     const rows: { key: string; productId: string; item: ImportExternalReviewItemDto; reviewedAt: Date | null }[] = [];
     const seen = new Set<string>();
@@ -910,11 +917,23 @@ export class ReviewsService {
       if (item.productSlug && !bySlug) return skip(`Không có sản phẩm "${item.productSlug}".`);
       if (item.sku && !bySku) return skip(`Không có phân loại mã SKU "${item.sku}".`);
       if (bySlug && bySku && bySlug !== bySku) return skip('productSlug và sku thuộc hai sản phẩm khác nhau.');
+      // Kiểm khớp TRƯỚC kiểm trùng: bản bị chặn không được "chiếm" mã, bản trùng có confirmProductMatch=true phía sau vẫn nhập được.
+      const productId = (bySlug ?? bySku)!;
+      const info = productInfo.get(productId);
+      if (info && item.confirmProductMatch !== true) {
+        const match = assessReviewProductMatch({ productName: info.name, variationNames: (info.variations ?? []).map((v) => v.name), variantLabel: item.variantLabel });
+        if (match.level !== 'ok') {
+          const why = match.level === 'multi' ? 'Tin trên sàn gộp nhiều loại hàng' : 'Tin trên sàn có cả hương/loại khác của sản phẩm này';
+          return skip(
+            `${why} (${match.foreignOptions.slice(0, 4).join(', ')}): ảnh có thể không phải của "${info.name}". Đối chiếu ảnh với sản phẩm rồi gửi lại với confirmProductMatch=true, hoặc bỏ variantLabel.`,
+          );
+        }
+      }
       if (seen.has(key)) return skip('Trùng mã đánh giá với một dòng trước trong cùng lần nhập.');
       seen.add(key);
       // Mốc tương lai (giờ máy lệch, nhập tay sai) không được đẩy đánh giá lên đầu danh sách mãi.
       const at = item.externalReviewedAt ? new Date(item.externalReviewedAt) : null;
-      rows.push({ key, productId: (bySlug ?? bySku)!, item, reviewedAt: at && at.getTime() < now.getTime() ? at : at ? now : null });
+      rows.push({ key, productId, item, reviewedAt: at && at.getTime() < now.getTime() ? at : at ? now : null });
     });
     if (rows.length === 0) return { created: 0, updated: 0, skipped, productsRecomputed: 0 };
 

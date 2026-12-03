@@ -1,4 +1,4 @@
-import { externalReviewKey, isExternalReviewImageUrl } from './external-review';
+import { buyerVariantLabel, externalReviewKey, isExternalReviewImageUrl } from './external-review';
 import { ReviewsService } from './reviews.service';
 import type { PrismaService } from '../../prisma/prisma.service';
 import type { AnalyticsEventsService } from '../analytics/analytics-events.service';
@@ -193,5 +193,87 @@ describe('ReviewsService.importExternal & listByProduct (W85)', () => {
       variantLabel: 'Chai 500ml',
       externalReviewedAt: now,
     });
+  });
+});
+
+describe('buyerVariantLabel (W104)', () => {
+  it('danh sách lựa chọn của tin sàn (có "|") không phải phân loại khách mua → null', () => {
+    expect(buyerVariantLabel('Cam,500ml|Bạc Hà,100ml')).toBeNull();
+    expect(buyerVariantLabel('Hộp 300g|Hộp 150g (10 gói)')).toBeNull();
+  });
+  it('một lựa chọn duy nhất giữ nguyên (đã cắt khoảng trắng); trống → null', () => {
+    expect(buyerVariantLabel(' Hương cam,500ml ')).toBe('Hương cam,500ml');
+    expect(buyerVariantLabel('500ml')).toBe('500ml');
+    expect(buyerVariantLabel('  ')).toBeNull();
+    expect(buyerVariantLabel(null)).toBeNull();
+  });
+});
+
+describe('ReviewsService.importExternal: chặn gắn ảnh/đánh giá vào sản phẩm không chắc đúng (W104)', () => {
+  const item = (id: string, variantLabel: string, extra: Record<string, unknown> = {}) => ({
+    productSlug: 'nuoc-lau-san',
+    source: 'SHOPEE' as const,
+    sourceShopName: 'Tubu Tree Official',
+    externalReviewId: id,
+    externalAuthorName: 'n***1',
+    rating: 5,
+    comment: 'ổn',
+    images: ['https://down-vn.img.susercontent.com/file/1.webp'],
+    variantLabel,
+    ...extra,
+  });
+  const make = () => {
+    const created: { externalReviewId: string }[] = [];
+    const prisma = {
+      product: {
+        findMany: jest.fn().mockResolvedValue([{ id: 'p1', slug: 'nuoc-lau-san', name: 'Nước lau sàn Sả chanh Fuwa3e 100ml', variations: [{ name: '100ml' }] }]),
+        update: jest.fn().mockResolvedValue({}),
+      },
+      variation: { findMany: jest.fn().mockResolvedValue([]) },
+      review: {
+        findMany: jest.fn().mockResolvedValue([]),
+        create: jest.fn().mockImplementation(async ({ data }: { data: { externalReviewId: string } }) => {
+          created.push(data);
+          return {};
+        }),
+        groupBy: jest.fn().mockResolvedValue([]),
+      },
+      $transaction: jest.fn(),
+    };
+    prisma.$transaction.mockImplementation(async (cb: (tx: typeof prisma) => unknown) => cb(prisma));
+    return { svc: new ReviewsService(prisma as unknown as PrismaService, analytics, loyalty), created };
+  };
+
+  it('tin gộp nhiều loại hàng hoặc khác hương/loại bị bỏ qua kèm lý do; tin đúng sản phẩm được nhập', async () => {
+    const { svc, created } = make();
+    const r = await svc.importExternal([
+      item('a', 'Ngâm Rửa Thực Phẩm|Vệ Sinh Bồn Cầu|Giặt Cam'),
+      item('b', 'Hương quế 1L|Hương sả chanh 1L'),
+      item('c', '100ml|1L'),
+      item('d', ''),
+    ]);
+    expect(created.map((c) => c.externalReviewId)).toEqual(['SHOPEE:c', 'SHOPEE:d']);
+    expect(r.created).toBe(2);
+    expect(r.skipped.map((s) => s.externalReviewId)).toEqual(['a', 'b']);
+    expect(r.skipped[0]!.reason).toMatch(/nhiều loại hàng/);
+    expect(r.skipped[0]!.reason).toMatch(/confirmProductMatch/);
+    expect(r.skipped[0]!.reason).not.toMatch(/gắn đúng sản phẩm/);
+    expect(r.skipped[1]!.reason).toMatch(/hương\/loại khác/);
+  });
+
+  it('confirmProductMatch=true (admin đã đối chiếu ảnh với sản phẩm) thì nhập dù tin gộp', async () => {
+    const { svc, created } = make();
+    const r = await svc.importExternal([item('a', 'Ngâm Rửa Thực Phẩm|Vệ Sinh Bồn Cầu|Giặt Cam', { confirmProductMatch: true })]);
+    expect(r.created).toBe(1);
+    expect(r.skipped).toEqual([]);
+    expect(created).toHaveLength(1);
+  });
+
+  it('bản trùng mã có confirmProductMatch=true vẫn được nhập dù bản đầu bị chặn; skipped giữ thứ tự dòng', async () => {
+    const { svc, created } = make();
+    const multi = 'Ngâm Rửa Thực Phẩm|Vệ Sinh Bồn Cầu|Giặt Cam';
+    const r = await svc.importExternal([item('x', multi), item('y', multi), item('x', multi, { confirmProductMatch: true })]);
+    expect(created.map((c) => c.externalReviewId)).toEqual(['SHOPEE:x']);
+    expect(r.skipped.map((s) => s.index)).toEqual([0, 1]);
   });
 });

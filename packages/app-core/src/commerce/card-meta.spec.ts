@@ -29,7 +29,7 @@ describe('formatSoldShort — kiểu Shopee (cùng bảng ca với formatSold c�
     expect(formatSoldShort(1000)).toBe('Đã bán 1k+');
     expect(formatSoldShort(1200)).toBe('Đã bán 1,2k+');
     expect(formatSoldShort(1234)).toBe('Đã bán 1,2k+');
-    expect(formatSoldShort(999_999)).toBe('Đã bán 1tr+');
+    expect(formatSoldShort(999_999)).toBe('Đã bán 999,9k+');
   });
   it('từ 1 triệu rút gọn tr+', () => {
     expect(formatSoldShort(1_000_000)).toBe('Đã bán 1tr+');
@@ -68,17 +68,26 @@ describe('cardMetaLine', () => {
   });
 });
 
-describe('soldCountText: ngưỡng làm tròn', () => {
-  it('không in 1000k+ hay 1000tr+', () => {
+describe('soldCountText: làm tròn xuống, dấu "+" không bao giờ nói quá số thật', () => {
+  it('1.960 là "1,9k+" (không phải 2k+), 1.999 là "1,9k+", 2.000 là "2k+"', () => {
+    expect(soldCountText(1_960)).toBe('1,9k+');
+    expect(soldCountText(1_999)).toBe('1,9k+');
+    expect(soldCountText(2_000)).toBe('2k+');
+    expect(soldCountText(1_250)).toBe('1,2k+');
+  });
+  it('không in 1000k+ hay 1000tr+: sát mốc triệu/tỷ vẫn ở đơn vị nhỏ hơn, đủ mốc mới đổi đơn vị', () => {
     expect(soldCountText(999_949)).toBe('999,9k+');
-    expect(soldCountText(999_950)).toBe('1tr+');
-    expect(soldCountText(999_999)).toBe('1tr+');
+    expect(soldCountText(999_999)).toBe('999,9k+');
     expect(soldCountText(1_000_000)).toBe('1tr+');
-    expect(soldCountText(999_949_999)).toBe('999,9tr+');
-    expect(soldCountText(999_950_000)).toBe('1 tỷ+');
+    expect(soldCountText(1_990_000)).toBe('1,9tr+');
+    expect(soldCountText(999_999_999)).toBe('999,9tr+');
     expect(soldCountText(1e9)).toBe('1 tỷ+');
   });
+  it('chưa tới 1.000 thì giữ nguyên số', () => {
+    expect(soldCountText(999)).toBe('999');
+  });
 });
+
 
 describe('cardMetaSpoken', () => {
   it('đọc sao và lượt bán thành chữ, làm tròn xuống theo đơn vị đang hiện', () => {

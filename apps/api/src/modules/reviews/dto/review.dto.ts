@@ -92,6 +92,11 @@ export class ImportExternalReviewItemDto {
   @IsExternalReviewImageUrl({ each: true })
   images?: string[];
   @IsOptional() @Trim() @IsString() @MaxLength(160) variantLabel?: string;
+  /**
+   * Admin đã đối chiếu ảnh/đánh giá này với đúng sản phẩm. Mặc định tin sàn gộp nhiều loại hàng (xem review-product-match) bị bỏ qua vì không
+   * biết ảnh thuộc sản phẩm nào.
+   */
+  @IsOptional() @IsBoolean() confirmProductMatch?: boolean;
   /** Lúc khách viết trên sàn (ISO 8601). Không gửi = lúc nhập. */
   @IsOptional() @IsISO8601({ strict: true }) externalReviewedAt?: string;
 }
