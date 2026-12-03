@@ -19,7 +19,7 @@ describe('BADGE_RULES null userId', () => {
 describe('BadgesService.award', () => {
   it('một huy hiệu lỗi không chặn các huy hiệu còn lại', async () => {
     const { service, prisma } = makeService(async (i) => {
-      if (i === 6) throw new Error('23502 null userId');
+      if (i === BADGE_IDS.indexOf('PHOTO_REVIEW')) throw new Error('23502 null userId');
       return 1;
     });
     const added = await service.award(null);
