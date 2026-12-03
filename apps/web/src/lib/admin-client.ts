@@ -582,6 +582,8 @@ export interface CampaignOpsSummary {
     items: { id: string; title: string; isActive: boolean; endAt: string; sellable: number | null; lowItems: { sku: string; productName: string; variationName: string | null; stock: number }[] }[];
   };
   coupons: { monitored: number; warnings: { code: string; used: number; limit: number; remaining: number; pctUsed: number; endAt: string; level: 'warn' | 'critical' | 'out' }[] };
+  /** API bản cũ chưa trả trường này: thẻ bỏ phần đơn chờ quá hạn thay vì báo "không có". */
+  stuckOrders?: { thresholdMinutes: number; total: number; items: { code: string; total: number; paymentMethod: string; ageMinutes: number }[] };
   lowStockThreshold: number;
 }
 export const getCampaignOps = () => apiFetch<CampaignOpsSummary>('/admin/dashboard/campaign-ops');

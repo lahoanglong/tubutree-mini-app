@@ -412,6 +412,7 @@ export const test = base.extend<{ api: MockApi; visualCapture: void }>({
         peakHour: null,
         combos: { total: 0, items: [] },
         coupons: { monitored: 0, warnings: [] },
+        stuckOrders: { thresholdMinutes: 120, total: 0, items: [] },
         lowStockThreshold: 5,
       });
       api.fallback('GET', '/admin/dashboard/command-center', {
