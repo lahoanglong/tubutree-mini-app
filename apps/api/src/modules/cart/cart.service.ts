@@ -512,6 +512,7 @@ export class CartService {
     // với thay đổi giỏ hàng, không dùng recordBestEffort (best-effort ngoài tx sẽ ghi sự kiện dù
     // upsert rollback nếu có lỗi hạ tầng giữa chừng).
     await this.prisma.$transaction(async (tx) => {
+      await this.touchCart(tx, cartId);
       await tx.cartItem.upsert({
         where: { cartId_variationId: { cartId, variationId: dto.variationId } },
         update: { quantity: { increment: dto.quantity } },
@@ -589,6 +590,7 @@ export class CartService {
     // Hai lượt mua lại song song của cùng khách khoá các dòng giỏ theo thứ tự upsert: cùng thứ tự variationId thì chỉ chờ nhau, không khoá chéo (deadlock).
     const byVariation = [...accepted].sort((a, b) => (a.line.variationId < b.line.variationId ? -1 : a.line.variationId > b.line.variationId ? 1 : 0));
     await this.prisma.$transaction(async (tx) => {
+      await this.touchCart(tx, cartId);
       for (const { line, quantity } of byVariation) {
         await tx.cartItem.upsert({
           where: { cartId_variationId: { cartId, variationId: line.variationId } },
@@ -653,6 +655,7 @@ export class CartService {
           }
         }
         const byVariation = [...merged].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
+        await this.touchCart(tx, cartId);
         for (const [variationId, quantity] of byVariation) {
           await tx.cartItem.upsert({
             where: { cartId_variationId: { cartId, variationId } },
@@ -681,6 +684,7 @@ export class CartService {
       include: { variation: true },
     });
     if (!item || item.cartId !== cartId) throw new NotFoundException('Không tìm thấy mục giỏ hàng.');
+    await this.touchCart(this.prisma, cartId);
     if (quantity === 0) {
       await this.prisma.cartItem.delete({ where: { id: itemId } });
     } else {
@@ -694,8 +698,18 @@ export class CartService {
 
   async removeItem(userId: string, itemId: string, storefrontSlug?: string) {
     const cartId = await this.ensureCart(userId);
+    await this.touchCart(this.prisma, cartId);
     await this.prisma.cartItem.deleteMany({ where: { id: itemId, cartId } });
     return this.getCart(userId, storefrontSlug);
+  }
+
+  /**
+   * Đẩy `carts.updatedAt` lên giờ hiện tại: `@updatedAt` chỉ chạy khi ghi chính dòng `carts`, còn thêm/đổi/xoá món chỉ ghi `cart_items`, nên không có
+   * lần chạm này thì "lần cuối đổi giỏ" (thẻ giỏ đang chờ, nhắc giỏ bỏ quên) đứng yên dù khách vừa sửa giỏ. Gọi TRƯỚC khi ghi dòng giỏ: cùng thứ tự khoá
+   * (giỏ rồi tới dòng) với lệnh đặt đơn (khoá giỏ rồi xoá dòng), nên không có vòng chờ nhau giữa hai bên.
+   */
+  private async touchCart(db: Pick<Prisma.TransactionClient, 'cart'>, cartId: string): Promise<void> {
+    await db.cart.update({ where: { id: cartId }, data: { updatedAt: new Date() } });
   }
 
   /** Xoá nhiều dòng (dùng sau khi đặt đơn checkout TẬP CON — chỉ dọn món đã mua, giữ phần còn lại). */

@@ -51,7 +51,7 @@ const combo = {
 describe('CartService guard tồn kho', () => {
   it('addItem: chặn sản phẩm không khả dụng (inactive/không tồn tại)', async () => {
     const prisma = {
-      cart: { upsert: jest.fn().mockResolvedValue({ id: 'c1' }) },
+      cart: { update: jest.fn().mockResolvedValue({}), upsert: jest.fn().mockResolvedValue({ id: 'c1' }) },
       variation: { findUnique: jest.fn().mockResolvedValue(null) },
     } as unknown as PrismaService;
     const svc = new CartService(prisma, coupons, config, flash, analytics, combo);
@@ -64,7 +64,7 @@ describe('CartService guard tồn kho', () => {
   // variation.isActive — phải kiểm cả product.approvalStatus.
   it('addItem: chặn SP đối tác CHƯA DUYỆT/BỊ TỪ CHỐI dù đã có sẵn variationId (approvalStatus)', async () => {
     const prisma = {
-      cart: { upsert: jest.fn().mockResolvedValue({ id: 'c1' }) },
+      cart: { update: jest.fn().mockResolvedValue({}), upsert: jest.fn().mockResolvedValue({ id: 'c1' }) },
       variation: {
         findUnique: jest.fn().mockResolvedValue({ id: 'v1', isActive: true, stock: 3, product: { isActive: true, approvalStatus: 'PENDING_REVIEW' } }),
       },
@@ -72,7 +72,7 @@ describe('CartService guard tồn kho', () => {
     const svc = new CartService(prisma, coupons, config, flash, analytics, combo);
     await expect(svc.addItem('u1', { variationId: 'v1', quantity: 1 })).rejects.toThrow('không khả dụng');
     const rejected = {
-      cart: { upsert: jest.fn().mockResolvedValue({ id: 'c1' }) },
+      cart: { update: jest.fn().mockResolvedValue({}), upsert: jest.fn().mockResolvedValue({ id: 'c1' }) },
       variation: {
         findUnique: jest.fn().mockResolvedValue({ id: 'v1', isActive: true, stock: 3, product: { isActive: true, approvalStatus: 'REJECTED' } }),
       },
@@ -84,7 +84,7 @@ describe('CartService guard tồn kho', () => {
 
   it('addItem: chặn SP cha đã ngừng bán (Product.isActive=false) dù variation còn active (C-007)', async () => {
     const prisma = {
-      cart: { upsert: jest.fn().mockResolvedValue({ id: 'c1' }) },
+      cart: { update: jest.fn().mockResolvedValue({}), upsert: jest.fn().mockResolvedValue({ id: 'c1' }) },
       variation: {
         findUnique: jest.fn().mockResolvedValue({ id: 'v1', isActive: true, stock: 3, product: { isActive: false, approvalStatus: 'APPROVED' } }),
       },
@@ -110,7 +110,7 @@ describe('CartService guard tồn kho', () => {
     const build = (variation: unknown) => {
       const upsert = jest.fn();
       const prisma = {
-        cart: { upsert: jest.fn().mockResolvedValue({ id: 'c1' }) },
+        cart: { update: jest.fn().mockResolvedValue({}), upsert: jest.fn().mockResolvedValue({ id: 'c1' }) },
         variation: { findUnique: jest.fn().mockResolvedValue(variation) },
         cartItem: { findUnique: jest.fn().mockResolvedValue(null), upsert },
         $transaction: jest.fn(),
@@ -199,7 +199,7 @@ describe('CartService guard tồn kho', () => {
       ],
     };
     const prisma = {
-      cart: { upsert: jest.fn().mockResolvedValue({ id: 'c1' }), findUnique: jest.fn().mockResolvedValue(row) },
+      cart: { update: jest.fn().mockResolvedValue({}), upsert: jest.fn().mockResolvedValue({ id: 'c1' }), findUnique: jest.fn().mockResolvedValue(row) },
       user: { findUnique: jest.fn().mockResolvedValue({ phone: '0900000001', zaloId: 'z1' }) },
       order: { findFirst: jest.fn().mockResolvedValue(null) },
       membershipTier: { findUnique: jest.fn().mockResolvedValue({ discountPct: 0.05 }) },
@@ -230,7 +230,7 @@ describe('CartService guard tồn kho', () => {
     } as unknown as SystemConfigService;
     const cartRow = (orders: number) => ({ id: 'c1', couponCode: null, items: [], user: { tierId: null, phone: '0912345678', zaloId: 'z1', _count: { orders } } });
     const prisma = {
-      cart: { upsert: jest.fn(), findUnique: jest.fn().mockResolvedValue(cartRow(0)) },
+      cart: { update: jest.fn().mockResolvedValue({}), upsert: jest.fn(), findUnique: jest.fn().mockResolvedValue(cartRow(0)) },
       membershipTier: { findUnique: jest.fn() },
       user: { findUnique: jest.fn() },
       order: { findFirst: jest.fn() },
@@ -246,7 +246,7 @@ describe('CartService guard tồn kho', () => {
   it('getCart: khách chưa có giỏ → giỏ rỗng, GET không tạo giỏ (R-82)', async () => {
     const offConfig = { get: async <T>(_k: string, fb?: T): Promise<T> => fb as T } as unknown as SystemConfigService;
     const prisma = {
-      cart: { upsert: jest.fn(), create: jest.fn(), findUnique: jest.fn().mockResolvedValue(null) },
+      cart: { update: jest.fn().mockResolvedValue({}), upsert: jest.fn(), create: jest.fn(), findUnique: jest.fn().mockResolvedValue(null) },
       user: { findUnique: jest.fn().mockResolvedValue({ tierId: null, phone: null, zaloId: null }) },
       membershipTier: { findUnique: jest.fn() },
     } as unknown as PrismaService;
@@ -264,7 +264,7 @@ describe('CartService guard tồn kho', () => {
     } as unknown as SystemConfigService;
     const cartRow = (tierId: string | null) => ({ id: 'c1', couponCode: null, items: [], user: { tierId } });
     const prisma = {
-      cart: { upsert: jest.fn().mockResolvedValue({ id: 'c1' }), findUnique: jest.fn().mockResolvedValue(cartRow('LOC_BIEC')) },
+      cart: { update: jest.fn().mockResolvedValue({}), upsert: jest.fn().mockResolvedValue({ id: 'c1' }), findUnique: jest.fn().mockResolvedValue(cartRow('LOC_BIEC')) },
       membershipTier: { findUnique: jest.fn().mockResolvedValue(null) },
     } as unknown as PrismaService;
     const svc = new CartService(prisma, coupons, tierConfig, flash, analytics, combo);
@@ -281,7 +281,7 @@ describe('CartService guard tồn kho', () => {
     };
     const cfg = { get: async <T>(k: string, fb?: T): Promise<T> => (k in values ? values[k] : fb) as T } as unknown as SystemConfigService;
     const prisma = {
-      cart: { upsert: jest.fn().mockResolvedValue({ id: 'c1' }), findUnique: jest.fn().mockResolvedValue({ id: 'c1', couponCode: null, items: [], user: { tierId: null, phone: '0912345678', zaloId: 'z1' } }) },
+      cart: { update: jest.fn().mockResolvedValue({}), upsert: jest.fn().mockResolvedValue({ id: 'c1' }), findUnique: jest.fn().mockResolvedValue({ id: 'c1', couponCode: null, items: [], user: { tierId: null, phone: '0912345678', zaloId: 'z1' } }) },
       membershipTier: { findUnique: jest.fn().mockResolvedValue(null) },
       user: { findUnique: jest.fn().mockResolvedValue({ phone: '0912345678', zaloId: 'z1' }) },
       order: { findFirst: jest.fn().mockResolvedValue(null) },
@@ -297,7 +297,7 @@ describe('CartService guard tồn kho', () => {
 
   it('addItem: chặn khi tổng số lượng vượt tồn kho', async () => {
     const prisma = {
-      cart: { upsert: jest.fn().mockResolvedValue({ id: 'c1' }) },
+      cart: { update: jest.fn().mockResolvedValue({}), upsert: jest.fn().mockResolvedValue({ id: 'c1' }) },
       variation: {
         findUnique: jest.fn().mockResolvedValue({ id: 'v1', isActive: true, stock: 3, product: { isActive: true, approvalStatus: 'APPROVED' } }),
       },
@@ -320,7 +320,7 @@ describe('CartService guard tồn kho', () => {
     const txUpsert = jest.fn().mockResolvedValue({});
     // tx là object HOÀN TOÀN RIÊNG BIỆT với `prisma` top-level bên dưới — chứng minh addItem()
     // thật sự dùng transaction client (không lén gọi thẳng this.prisma.cartItem.upsert).
-    const tx = { cartItem: { upsert: txUpsert } };
+    const tx = { cart: { update: jest.fn().mockResolvedValue({}) }, cartItem: { upsert: txUpsert } };
     const transactionSpy = jest.fn().mockImplementation((fn: (tx: unknown) => unknown) => fn(tx));
     const prisma = {
       cart: {
@@ -420,7 +420,7 @@ describe('CartService guard tồn kho', () => {
       record: jest.fn().mockResolvedValue(undefined),
       recordBestEffort: jest.fn(),
     } as unknown as AnalyticsEventsService;
-    const tx = { cartItem: { upsert: jest.fn().mockResolvedValue({}) } };
+    const tx = { cart: { update: jest.fn().mockResolvedValue({}) }, cartItem: { upsert: jest.fn().mockResolvedValue({}) } };
     const prisma = {
       cart: {
         upsert: jest.fn().mockResolvedValue({ id: 'c1' }),
@@ -446,7 +446,7 @@ describe('CartService guard tồn kho', () => {
 
   it('updateItem: chặn set quantity vượt tồn kho', async () => {
     const prisma = {
-      cart: { upsert: jest.fn().mockResolvedValue({ id: 'c1' }) },
+      cart: { update: jest.fn().mockResolvedValue({}), upsert: jest.fn().mockResolvedValue({ id: 'c1' }) },
       cartItem: {
         findUnique: jest.fn().mockResolvedValue({ id: 'it1', cartId: 'c1', variation: { stock: 5 } }),
         update: jest.fn(),
@@ -459,7 +459,7 @@ describe('CartService guard tồn kho', () => {
 
   it('updateItem: chặn thao tác mục giỏ của cart khác', async () => {
     const prisma = {
-      cart: { upsert: jest.fn().mockResolvedValue({ id: 'c1' }) },
+      cart: { update: jest.fn().mockResolvedValue({}), upsert: jest.fn().mockResolvedValue({ id: 'c1' }) },
       cartItem: { findUnique: jest.fn().mockResolvedValue({ id: 'it1', cartId: 'OTHER', variation: { stock: 5 } }) },
     } as unknown as PrismaService;
     const svc = new CartService(prisma, coupons, config, flash, analytics, combo);
@@ -473,6 +473,7 @@ describe('CartService guard tồn kho', () => {
     const upd = jest.fn();
     const prisma = {
       cart: {
+        update: jest.fn().mockResolvedValue({}),
         upsert: jest.fn().mockResolvedValue({ id: 'c1' }),
         findUnique: jest.fn().mockResolvedValue({ id: 'c1', items: [], couponCode: null }),
       },
@@ -486,6 +487,59 @@ describe('CartService guard tồn kho', () => {
     await svc.updateItem('u1', 'it1', 0);
     expect(del).toHaveBeenCalledWith({ where: { id: 'it1' } });
     expect(upd).not.toHaveBeenCalled();
+  });
+
+  describe('đổi giỏ đẩy carts.updatedAt (thẻ giỏ đang chờ, nhắc giỏ bỏ quên đếm từ lần đổi cuối)', () => {
+    const touchedAt = (update: jest.Mock) => (update.mock.calls[0]![0] as { where: { id: string }; data: { updatedAt: Date } });
+
+    it('addItem: chạm giỏ TRONG transaction và TRƯỚC khi ghi dòng (cùng thứ tự khoá với đặt đơn: giỏ rồi dòng, không vòng chờ nhau)', async () => {
+      const order: string[] = [];
+      const cartUpdate = jest.fn().mockImplementation(async () => void order.push('touch'));
+      const txUpsert = jest.fn().mockImplementation(async () => void order.push('upsert'));
+      const tx = { cart: { update: cartUpdate }, cartItem: { upsert: txUpsert } };
+      const prisma = {
+        cart: { upsert: jest.fn().mockResolvedValue({ id: 'c1' }), findUnique: jest.fn().mockResolvedValue({ id: 'c1', items: [], couponCode: null }) },
+        variation: { findUnique: jest.fn().mockResolvedValue({ id: 'v1', isActive: true, stock: 10, product: { isActive: true, approvalStatus: 'APPROVED' } }) },
+        cartItem: { findUnique: jest.fn().mockResolvedValue(null), upsert: jest.fn() },
+        $transaction: jest.fn().mockImplementation((fn: (t: unknown) => unknown) => fn(tx)),
+      } as unknown as PrismaService;
+      const before = Date.now();
+      await new CartService(prisma, coupons, config, flash, { record: jest.fn(), recordBestEffort: jest.fn() } as unknown as AnalyticsEventsService, combo).addItem('u1', { variationId: 'v1', quantity: 1 });
+      expect(order).toEqual(['touch', 'upsert']);
+      const call = touchedAt(cartUpdate);
+      expect(call.where).toEqual({ id: 'c1' });
+      expect(call.data.updatedAt.getTime()).toBeGreaterThanOrEqual(before);
+    });
+
+    it.each([
+      ['updateItem đổi số lượng', async (svc: CartService) => svc.updateItem('u1', 'it1', 2)],
+      ['updateItem về 0 (xoá dòng)', async (svc: CartService) => svc.updateItem('u1', 'it1', 0)],
+      ['removeItem', async (svc: CartService) => svc.removeItem('u1', 'it1')],
+    ])('%s: chạm giỏ TRƯỚC khi ghi dòng giỏ', async (_name, run) => {
+      const order: string[] = [];
+      const cartUpdate = jest.fn().mockImplementation(async () => void order.push('touch'));
+      const write = (label: string) => jest.fn().mockImplementation(async () => void order.push(label));
+      const prisma = {
+        cart: { update: cartUpdate, upsert: jest.fn().mockResolvedValue({ id: 'c1' }), findUnique: jest.fn().mockResolvedValue({ id: 'c1', items: [], couponCode: null }) },
+        cartItem: {
+          findUnique: jest.fn().mockResolvedValue({ id: 'it1', cartId: 'c1', variation: { stock: 5 } }),
+          delete: write('delete'),
+          update: write('update'),
+          deleteMany: write('deleteMany'),
+        },
+      } as unknown as PrismaService;
+      await run(new CartService(prisma, coupons, config, flash, analytics, combo));
+      expect(order).toHaveLength(2);
+      expect(order[0]).toBe('touch');
+      expect(touchedAt(cartUpdate).where).toEqual({ id: 'c1' });
+    });
+
+    it('dọn giỏ sau đặt đơn (removeItems) KHÔNG chạm giỏ: giỏ đã được dọn, không có gì để nhắc', async () => {
+      const cartUpdate = jest.fn();
+      const tx = { cart: { findUnique: jest.fn().mockResolvedValue({ id: 'c1' }), update: cartUpdate }, cartItem: { deleteMany: jest.fn() } };
+      await new CartService({} as PrismaService, coupons, config, flash, analytics, combo).removeItems('u1', ['i1'], tx as never);
+      expect(cartUpdate).not.toHaveBeenCalled();
+    });
   });
 
   it('line flash dùng flashPrice + coupon base loại flash item', async () => {
@@ -669,7 +723,7 @@ describe('CartService guard tồn kho', () => {
   describe('Smart Stock: câu lỗi và payload giỏ không lộ tồn thật', () => {
     const svcWithStock = (stock: number, inCartQty: number) => {
       const prisma = {
-        cart: { upsert: jest.fn().mockResolvedValue({ id: 'c1' }) },
+        cart: { update: jest.fn().mockResolvedValue({}), upsert: jest.fn().mockResolvedValue({ id: 'c1' }) },
         variation: { findUnique: jest.fn().mockResolvedValue({ id: 'v1', isActive: true, stock, product: { isActive: true, approvalStatus: 'APPROVED' } }) },
         cartItem: { findUnique: jest.fn().mockResolvedValue({ id: 'it1', cartId: 'c1', quantity: inCartQty, variation: { stock } }), upsert: jest.fn(), update: jest.fn() },
       } as unknown as PrismaService;
@@ -719,7 +773,7 @@ describe('CartService guard tồn kho', () => {
         variation: { isActive: true, productId: `p-${id}`, salePrice: null, retailPrice: 50000, stock, name: id, product: { name: `SP ${id}`, slug: id, thumbnail: null, isActive: true, approvalStatus: 'APPROVED' } },
       });
       const prisma = {
-        cart: { upsert: jest.fn().mockResolvedValue({ id: 'c1' }), findUnique: jest.fn().mockResolvedValue({ id: 'c1', couponCode: null, items: [
+        cart: { update: jest.fn().mockResolvedValue({}), upsert: jest.fn().mockResolvedValue({ id: 'c1' }), findUnique: jest.fn().mockResolvedValue({ id: 'c1', couponCode: null, items: [
           row('virtual', 99_999_988), row('plenty', 100_000), row('normal', 40), row('low', 7, 3), row('over', 25, 30), row('big', 5000, 150), row('out', 0, 2),
         ] }) },
       } as unknown as PrismaService;
@@ -743,7 +797,7 @@ describe('CartService guard tồn kho', () => {
     });
     const cartOf = (items: unknown[], flashMap = new Map()) => {
       const prisma = {
-        cart: { upsert: jest.fn().mockResolvedValue({ id: 'c1' }), findUnique: jest.fn().mockResolvedValue({ id: 'c1', couponCode: null, items }) },
+        cart: { update: jest.fn().mockResolvedValue({}), upsert: jest.fn().mockResolvedValue({ id: 'c1' }), findUnique: jest.fn().mockResolvedValue({ id: 'c1', couponCode: null, items }) },
       } as unknown as PrismaService;
       const flashSvc = { resolveEffective: jest.fn().mockResolvedValue(flashMap) } as unknown as FlashSaleService;
       return new CartService(prisma, coupons, config, flashSvc, analytics, combo).getCart('u1');
@@ -1192,7 +1246,7 @@ describe('CartService guard tồn kho', () => {
       const row = { id: 'c1', couponCode: null, user: { tierId: null, phone: null, zaloId: 'z1', _count: { orders: 0 } } };
       const findUnique = jest.fn(() => new Promise((resolve) => (releaseCart = () => resolve(row))));
       const itemsFindMany = jest.fn().mockResolvedValue([]);
-      const prisma = { cart: { findUnique }, cartItem: { findMany: itemsFindMany }, membershipTier: { findUnique: jest.fn().mockResolvedValue(null) } } as any;
+      const prisma = { cart: { update: jest.fn().mockResolvedValue({}), findUnique }, cartItem: { findMany: itemsFindMany }, membershipTier: { findUnique: jest.fn().mockResolvedValue(null) } } as any;
       const pending = new CartService(prisma, coupons, config, flash, analytics, combo).getCart('u1', null);
       await new Promise((r) => setImmediate(r));
       expect(itemsFindMany).toHaveBeenCalledTimes(1);
@@ -1333,10 +1387,10 @@ describe('CartService.addItems (D9-05: mua lại cả đơn một lượt)', () 
 
   function setup(variations: ReturnType<typeof sellable>[], inCart: { variationId: string; quantity: number }[] = []) {
     const txUpsert = jest.fn().mockResolvedValue({});
-    const tx = { cartItem: { upsert: txUpsert } };
+    const tx = { cart: { update: jest.fn().mockResolvedValue({}) }, cartItem: { upsert: txUpsert } };
     const transaction = jest.fn().mockImplementation((fn: (t: unknown) => unknown) => fn(tx));
     const prisma = {
-      cart: { upsert: jest.fn().mockResolvedValue({ id: 'c1' }) },
+      cart: { update: jest.fn().mockResolvedValue({}), upsert: jest.fn().mockResolvedValue({ id: 'c1' }) },
       variation: { findMany: jest.fn().mockResolvedValue(variations) },
       cartItem: { findMany: jest.fn().mockResolvedValue(inCart), upsert: jest.fn() },
       $transaction: transaction,
@@ -1500,11 +1554,12 @@ describe('CartService.addItemsBatch (thêm nhiều món một transaction: hỏn
     const tx = {
       $queryRaw: jest.fn().mockResolvedValue([{ id: 'c1' }]),
       variation: { findMany: jest.fn().mockResolvedValue(variations) },
+      cart: { update: jest.fn().mockResolvedValue({}) },
       cartItem: { findMany: jest.fn().mockResolvedValue(inCart), upsert: txUpsert },
     };
     const transaction = jest.fn().mockImplementation((fn: (t: unknown) => unknown) => fn(tx));
     const cartUpsert = jest.fn().mockResolvedValue({ id: 'c1' });
-    const prisma = { cart: { upsert: cartUpsert }, $transaction: transaction } as unknown as PrismaService;
+    const prisma = { cart: { update: jest.fn().mockResolvedValue({}), upsert: cartUpsert }, $transaction: transaction } as unknown as PrismaService;
     const analyticsSpy = { record: jest.fn(), recordMany: jest.fn().mockResolvedValue(undefined) } as unknown as AnalyticsEventsService;
     const svc = new CartService(prisma, coupons, config, flash, analyticsSpy, combo);
     const cartView = { items: [], itemCount: 0 };
@@ -1694,7 +1749,7 @@ describe('CartService.getCart: combo toàn sàn (bundle)', () => {
   const build = (result: { total: number; perLine: Record<string, number> }) => {
     const computeWithGroups = jest.fn().mockResolvedValue({ groups: [], ...result });
     const prisma = {
-      cart: { upsert: jest.fn().mockResolvedValue({ id: 'c1' }), findUnique: jest.fn().mockResolvedValue(row) },
+      cart: { update: jest.fn().mockResolvedValue({}), upsert: jest.fn().mockResolvedValue({ id: 'c1' }), findUnique: jest.fn().mockResolvedValue(row) },
       order: { findFirst: jest.fn().mockResolvedValue(null) },
       membershipTier: { findUnique: jest.fn().mockResolvedValue(null) },
     } as unknown as PrismaService;
@@ -1720,7 +1775,7 @@ describe('CartService: comboGroups, các combo đã khớp của giỏ (K5)', ()
   const comboWith = (match: unknown) => ({ computeWithGroups: jest.fn().mockResolvedValue(match), computeForStorefront: jest.fn() }) as unknown as ComboService;
   const cartOf = (comboSvc: ComboService, ids = [1, 2, 3], selection?: string[]) => {
     const prisma = {
-      cart: { upsert: jest.fn().mockResolvedValue({ id: 'c1' }), findUnique: jest.fn().mockResolvedValue({ id: 'c1', couponCode: null, items: ids.map(dbLine) }) },
+      cart: { update: jest.fn().mockResolvedValue({}), upsert: jest.fn().mockResolvedValue({ id: 'c1' }), findUnique: jest.fn().mockResolvedValue({ id: 'c1', couponCode: null, items: ids.map(dbLine) }) },
     } as unknown as PrismaService;
     const svc = new CartService(prisma, coupons, config, flash, analytics, comboSvc);
     return selection ? svc.getCartSelection('u1', undefined, selection) : svc.getCart('u1');
@@ -1797,7 +1852,7 @@ describe('CartService: Hộp Xanh (commerce.green_box_enabled)', () => {
     }) as unknown as SystemConfigService;
   const build = (on: boolean, items: ReturnType<typeof dbLine>[], match: unknown = { total: 0, perLine: {}, groups: [] }) => {
     const prisma = {
-      cart: { upsert: jest.fn().mockResolvedValue({ id: 'c1' }), findUnique: jest.fn().mockResolvedValue({ id: 'c1', couponCode: null, items }) },
+      cart: { update: jest.fn().mockResolvedValue({}), upsert: jest.fn().mockResolvedValue({ id: 'c1' }), findUnique: jest.fn().mockResolvedValue({ id: 'c1', couponCode: null, items }) },
     } as unknown as PrismaService;
     const comboSvc = { computeWithGroups: jest.fn().mockResolvedValue(match), computeForStorefront: jest.fn() } as unknown as ComboService;
     return new CartService(prisma, coupons, cfg(on), flash, analytics, comboSvc);
