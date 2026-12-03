@@ -1,7 +1,7 @@
 import { Prisma } from '@prisma/client';
 import { BADGE_IDS } from '@tubutree/shared-types';
 import { BadgesService } from './badges.service';
-import { BADGE_RULES } from './badges';
+import { BADGE_RULES, grantBadgeSql } from './badges';
 
 function makeService(exec: (call: number) => Promise<number>) {
   let n = 0;
@@ -13,6 +13,14 @@ function makeService(exec: (call: number) => Promise<number>) {
 describe('BADGE_RULES null userId', () => {
   it('PHOTO_REVIEW bỏ đánh giá nhập từ sàn (userId null)', () => {
     expect(BADGE_RULES.PHOTO_REVIEW(Prisma.empty).sql).toContain('v."userId" IS NOT NULL');
+  });
+});
+
+describe('grantBadgeSql: chốt chặn null chung cho cả 8 huy hiệu', () => {
+  it.each(BADGE_IDS)('%s: lớp ngoài lọc userId null, kể cả khi rule bên trong sót', (badge) => {
+    const sql = grantBadgeSql(badge, null, new Date('2026-12-03T00:00:00Z')).sql;
+    expect(sql).toContain('WHERE q."userId" IS NOT NULL');
+    expect(sql.lastIndexOf('WHERE q."userId" IS NOT NULL')).toBeGreaterThan(sql.indexOf(') q'));
   });
 });
 
