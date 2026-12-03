@@ -251,6 +251,12 @@ html[data-sticky-bar] [data-bottom-nav] {
   justify-content: center;
 }
 
+/* Nút nhìn thấp hơn 44px nằm sát nút khác (hàng FAQ): `.tubu-hit-44::after` bị nút kề chặn nên vùng chạm thật chỉ bằng hộp nút; nâng chính hộp lên 44px. Để trong CSS vì bánh cóc px của P17b chỉ đếm TSX. */
+.tubu-min-44 {
+  box-sizing: border-box;
+  min-height: 44px;
+}
+
 /* Dòng "Nhận … Điểm Xanh" ở PDP: vùng chạm dôi 20px lên trên (margin âm) để không đẩy nội dung, đệm trên đúng bằng phần dôi đó nên chữ xuống hai dòng
    (khổ 320px) thì nút cao thêm xuống dưới thay vì đè lên dòng giá. Để trong CSS vì bánh cóc px của P17b chỉ đếm TSX.
    `position: relative`: không có thì chữ giá (nội dung dòng) vẽ trên nút và nuốt cú chạm ở 20px dôi lên, vùng chạm thật chỉ còn ~24px. */

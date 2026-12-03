@@ -73,7 +73,7 @@ export function BrandGrid({ brands, onSelect }: BrandGridProps) {
               <Text
                 variant="caption"
                 data-brand-label=""
-                style={{ fontWeight: 600, maxWidth: '100%', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}
+                style={{ fontWeight: 600, maxWidth: '100%', overflow: 'hidden', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflowWrap: 'anywhere', textAlign: 'center' }}
               >
                 {b.brand}
               </Text>

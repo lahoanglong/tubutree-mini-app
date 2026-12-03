@@ -46,12 +46,13 @@ describe('BrandGrid', () => {
     expect(screen.getAllByTestId('initials-avatar')).toHaveLength(3);
   });
 
-  it('ô cao tối thiểu 44px; tên dài cắt một dòng', () => {
+  it('ô cao tối thiểu 44px; tên dài xuống tối đa hai dòng (không cắt cụt như "Le Platea…")', () => {
     render(<BrandGrid brands={[{ brand: 'Một thương hiệu có cái tên rất là dài', count: 9 }, ...brands(3)]} onSelect={vi.fn()} />);
     for (const b of screen.getAllByRole('button')) expect(parseFloat(b.style.minHeight)).toBeGreaterThanOrEqual(44);
     const label = screen.getByRole('button', { name: /Một thương hiệu/ }).querySelector('[data-brand-label]') as HTMLElement;
-    expect(label.style.whiteSpace).toBe('nowrap');
-    expect(label.style.textOverflow).toBe('ellipsis');
+    expect(label.style.display).toBe('-webkit-box');
+    expect(label.style.webkitLineClamp || label.style.getPropertyValue('-webkit-line-clamp')).toBe('2');
+    expect(label.style.whiteSpace).not.toBe('nowrap');
   });
 
   describe('W47: ẩn khi cửa hàng không có lựa chọn thương hiệu (dưới hai nhãn thật khác "Tubu Tree")', () => {

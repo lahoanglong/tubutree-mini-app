@@ -70,12 +70,13 @@ describe('BrandGrid', () => {
     expect(c.querySelectorAll('[data-testid="initials-avatar"]')).toHaveLength(3);
   });
 
-  it('ô cao tối thiểu 44px; tên dài cắt một dòng', () => {
+  it('ô cao tối thiểu 44px; tên dài xuống tối đa hai dòng (không cắt cụt như "Le Platea…")', () => {
     const { c } = mount([{ brand: 'Một thương hiệu có cái tên rất là dài', count: 9 }, ...brands(3)]);
     for (const b of c.querySelectorAll<HTMLElement>('a')) expect(parseFloat(b.style.minHeight)).toBeGreaterThanOrEqual(44);
     const label = c.querySelector<HTMLElement>('[data-brand-label]')!;
-    expect(label.style.whiteSpace).toBe('nowrap');
-    expect(label.style.textOverflow).toBe('ellipsis');
+    expect(label.style.display).toBe('-webkit-box');
+    expect(label.style.webkitLineClamp || label.style.getPropertyValue('-webkit-line-clamp')).toBe('2');
+    expect(label.style.whiteSpace).not.toBe('nowrap');
   });
 
   it('4 cột ở điện thoại như Mini, một hàng 12 ô ở lg', () => {
