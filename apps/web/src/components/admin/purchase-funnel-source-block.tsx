@@ -27,8 +27,8 @@ const SOURCE_LABELS: Record<string, string> = {
 };
 export const sourceLabel = (key: string): string => SOURCE_LABELS[key] ?? key;
 
-// wave-preflight-ignore mock-api-fallback: màn quản trị (ADMIN), không có trong Mini App và không nằm trong bộ e2e khách
 export const getFunnelBySource = (win: LaunchWatchWindow, by: FunnelSourceDimension) =>
+  // wave-preflight-ignore mock-api-fallback: màn quản trị (ADMIN), không có trong Mini App và không nằm trong bộ e2e khách
   apiFetch<PurchaseFunnelBySourceDTO>(`/admin/analytics/funnel-by-source?window=${win}&by=${by}`);
 
 /** % phiên có đơn trên tổng phiên của kênh; null khi kênh chưa có phiên. */
