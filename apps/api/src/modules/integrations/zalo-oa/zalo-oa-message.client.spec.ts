@@ -43,6 +43,14 @@ describe('ZaloOaMessageClient.sendText', () => {
     expect(cut.endsWith('…')).toBe(true);
   });
 
+  it('tin bị cắt không bẻ đôi emoji ở ranh giới', async () => {
+    post.mockResolvedValue({ data: { error: 0 } });
+    await makeClient().sendText('u1', `${'a'.repeat(ZALO_OA_CS_TEXT_MAX - 2)}😀${'x'.repeat(10)}`);
+    const cut = post.mock.calls[0][1].message.text as string;
+    expect(cut).toBe(`${'a'.repeat(ZALO_OA_CS_TEXT_MAX - 2)}…`);
+    expect(cut.length).toBeLessThanOrEqual(ZALO_OA_CS_TEXT_MAX);
+  });
+
   it('HTTP 200 nhưng body { error: -230 } → false và log mã lẫn lời của Zalo', async () => {
     post.mockResolvedValue({ data: { error: -230, message: 'User has not interacted in 48h' } });
     expect(await makeClient().sendText('u1', 'Chào bạn')).toBe(false);

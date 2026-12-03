@@ -15,6 +15,15 @@ import { ZaloOaTokenService } from '../zns/zalo-oa-token.service';
 /** Giới hạn độ dài tin văn bản CSKH (nguồn thứ cấp: tài liệu SDK bên thứ ba; chưa xác nhận ở tài liệu Zalo). Vượt thì cắt, không để Zalo từ chối cả tin. */
 export const ZALO_OA_CS_TEXT_MAX = 2000;
 
+/** Cắt theo ký tự Unicode (không bẻ đôi emoji/cặp thay thế); tin vừa giới hạn giữ nguyên. */
+function capCsText(text: string): string {
+  if (text.length <= ZALO_OA_CS_TEXT_MAX) return text;
+  let cut = text.slice(0, ZALO_OA_CS_TEXT_MAX - 1);
+  const last = cut.charCodeAt(cut.length - 1);
+  if (last >= 0xd800 && last <= 0xdbff) cut = cut.slice(0, -1);
+  return `${cut}…`;
+}
+
 export type ZaloOaFollowStatus = 'FOLLOWER' | 'NOT_FOLLOWER' | 'UNKNOWN';
 
 @Injectable()
@@ -67,7 +76,7 @@ export class ZaloOaMessageClient {
     try {
       const res = await axios.post(
         this.baseUrl,
-        { recipient: { user_id: zaloUserId }, message: { text: text.length > ZALO_OA_CS_TEXT_MAX ? `${text.slice(0, ZALO_OA_CS_TEXT_MAX - 1)}…` : text } },
+        { recipient: { user_id: zaloUserId }, message: { text: capCsText(text) } },
         { headers: { access_token: accessToken }, timeout: 10000 },
       );
       // Zalo trả HTTP 200 kèm lỗi nghiệp vụ trong body (hết cửa sổ 48h, token hết hạn...): chỉ `error === 0` là đã gửi.

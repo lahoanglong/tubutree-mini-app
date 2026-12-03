@@ -12,4 +12,4 @@ Client: `apps/api/src/modules/integrations/zalo-oa/zalo-oa-message.client.ts`. C
 | 5 | Quyền gửi tin CSKH | OA cần quyền gửi tin tư vấn | Kiểm ở trang quản trị ứng dụng Zalo |
 
 ## Cách an toàn khi hợp đồng lệch
-Client không ném lỗi: lỗi mạng, `error !== 0` hay thiếu token đều trả `false`/`UNKNOWN`, nơi gọi bỏ kênh OA và ghi lý do. Lệch hợp đồng nên chỉ làm tin không đi, không làm hỏng đơn hàng.
+Lỗi mạng, `error !== 0` hay thiếu token đều trả `false`/`UNKNOWN`, nơi gọi bỏ kênh OA và ghi lý do. Ngoại lệ: lỗi DB khi đọc token (`getAccessToken`) vẫn ném ra; bộ xử lý bắt và đánh dấu FAILED, thông báo thiện chí giữ PENDING (thà bỏ một tin còn hơn gửi hai). Lệch hợp đồng nên chỉ làm tin không đi, không làm hỏng đơn hàng.
