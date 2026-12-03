@@ -980,7 +980,7 @@ export const NOTIFICATION_TEMPLATES = [
   { id: 'nt-comm-post-commented', code: 'COMMUNITY_POST_COMMENTED', channel: 'INAPP', bodyTemplate: '{{author}} vừa bình luận bài viết "{{title}}" của bạn.', createOnly: true },
   { id: 'nt-comm-post-hidden', code: 'COMMUNITY_POST_HIDDEN', channel: 'INAPP', bodyTemplate: 'Bài viết "{{title}}" của bạn đã được ẩn khỏi cộng đồng vì {{reason}}. Cần hỗ trợ, bạn nhắn Zalo OA Tubu Tree nhé.', createOnly: true },
   { id: 'nt-cart-abandon', code: 'CART_ABANDONED', channel: 'INAPP', bodyTemplate: '🛒 Bạn còn {{item_count}} món trong giỏ (có {{product}})! Hoàn tất đơn ngay trước khi hết hàng nhé.' },
-  { id: 'nt-voucher-expiring', code: 'VOUCHER_EXPIRING', channel: 'INAPP', bodyTemplate: '⏰ Mã giảm giá {{code}} của bạn sắp hết hạn ({{expires}}). Bạn dùng sớm nhé.' },
+  { id: 'nt-voucher-expiring', code: 'VOUCHER_EXPIRING', channel: 'INAPP', bodyTemplate: '⏰ Voucher {{code}} của bạn sắp hết hạn ({{expires}}). Dùng ngay kẻo lỡ nhé!' },
   { id: 'nt-flash-starting', code: 'FLASH_STARTING', channel: 'INAPP', bodyTemplate: '⚡ Giờ vàng {{product}} đã bắt đầu! Vào săn ưu đãi ngay trước khi hết suất nhé.' },
   // Báo hàng về (cờ catalog.restock_alert_enabled): khách tự bấm "Báo tôi khi có hàng" nên không thuộc nhóm khuyến mãi; vẫn là tin chủ động (chịu trần tin ngoài app).
   { id: 'nt-restock', code: 'RESTOCK_AVAILABLE', channel: 'INAPP', bodyTemplate: 'Hàng về rồi: {{product}} đã có hàng trở lại. Đặt sớm kẻo hết nhé 🌿' },
