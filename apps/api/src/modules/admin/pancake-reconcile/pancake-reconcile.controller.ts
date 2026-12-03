@@ -28,6 +28,8 @@ import { PancakeCatalogDiffService } from './pancake-catalog-diff.service';
 
 /** Số lần xuất CSV đối soát mỗi phút cho một người (đếm theo tài khoản đăng nhập). */
 export const RECONCILE_EXPORT_PER_MINUTE = 6;
+/** Bảng Pancake ↔ web đọc từ bộ nhớ đệm nên mỗi lần bấm chip không tốn một lượt Pancake: cho nhiều hơn CSV. */
+export const CATALOG_DIFF_PER_MINUTE = 20;
 
 export class PancakeReconcileQuery {
   /** Báo lệch khi |tồn cửa hàng − tồn tính từ Pancake| lớn hơn số này. Màn chọn từ vài mốc có sẵn. */
@@ -60,6 +62,11 @@ export class CatalogDiffQuery {
   @Min(0, { message: 'Ngưỡng lệch không được âm.' })
   @Max(RECONCILE_DRIFT_MAX, { message: `Ngưỡng lệch tối đa ${RECONCILE_DRIFT_MAX}.` })
   minDrift?: number;
+
+  /** `1` = đọc lại Pancake thay vì dùng bộ nhớ đệm 5 phút (API vẫn giới hạn mỗi 30 giây một lần). */
+  @IsOptional()
+  @IsIn(['1'], { message: 'fresh chỉ nhận 1.' })
+  fresh?: string;
 
   /** Chỉ lấy các dòng mang cờ này (bảng: các dòng hiện; CSV: file chỉ có loại này). Số đếm luôn tính trên mọi dòng lệch. */
   @IsOptional()
@@ -123,10 +130,10 @@ export class PancakeReconcileController {
    * Đối soát Pancake ↔ web theo giá, bán/ẩn, có/không có và tồn, đọc danh mục Pancake trực tiếp (không ghi DB, không đổi gì ở Pancake; kết quả giữ 5 phút).
    * Chỉ ADMIN: gọi Pancake thật và lộ giá. Trần riêng theo người bấm vì mỗi lần đọc là cả danh mục.
    */
-  @Throttle({ default: { ttl: 60_000, limit: RECONCILE_EXPORT_PER_MINUTE } })
+  @Throttle({ default: { ttl: 60_000, limit: CATALOG_DIFF_PER_MINUTE } })
   @Get('catalog-diff')
   async catalogReport(@Query() q: CatalogDiffQuery): Promise<CatalogDiffReport> {
-    return this.requireCatalogDiff().report(q.minDrift ?? CATALOG_DIFF_DRIFT_DEFAULT, q.flag);
+    return this.requireCatalogDiff().report(q.minDrift ?? CATALOG_DIFF_DRIFT_DEFAULT, q.flag, new Date(), q.fresh === '1');
   }
 
   /** File CSV của MỌI dòng lệch (lọc theo `flag` nếu có), cùng nguồn với bảng. Mỗi lần xuất ghi nhật ký xuất file. */

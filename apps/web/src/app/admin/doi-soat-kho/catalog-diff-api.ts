@@ -34,9 +34,15 @@ export interface CatalogDiffReport {
   truncated: boolean;
 }
 
-const params = (flag: CatalogDiffFlag | null) => (flag ? `?flag=${flag}` : '');
+const params = (flag: CatalogDiffFlag | null, fresh = false) => {
+  const sp = new URLSearchParams();
+  if (flag) sp.set('flag', flag);
+  if (fresh) sp.set('fresh', '1');
+  const qs = sp.toString();
+  return qs ? `?${qs}` : '';
+};
 
-export const getCatalogDiff = (flag: CatalogDiffFlag | null) => apiFetch<CatalogDiffReport>(`/admin/pancake-reconcile/catalog-diff${params(flag)}`);
+export const getCatalogDiff = (flag: CatalogDiffFlag | null, fresh = false) => apiFetch<CatalogDiffReport>(`/admin/pancake-reconcile/catalog-diff${params(flag, fresh)}`);
 
 /** CSV (BOM UTF-8) của MỌI dòng lệch (lọc theo `flag` nếu có), kèm cột "Cách xử lý". */
 export const downloadCatalogDiffCsv = (flag: CatalogDiffFlag | null) =>

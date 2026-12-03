@@ -1,5 +1,5 @@
 import { PRICE_ANOMALY_MAX_VND } from '@tubutree/shared-types';
-import { payloadId, payloadRemoved } from '../../integrations/pancake/pancake-payload';
+import { payloadId, payloadQuantity, payloadRemoved } from '../../integrations/pancake/pancake-payload';
 import { isRecord, positivePrice, sanePrice, variationsOf } from '../../integrations/pancake/pancake-sync.service';
 import type { PancakeProductDTO } from '../../integrations/pancake/pancake.types';
 
@@ -51,7 +51,7 @@ export function seenVariationsOf(products: readonly unknown[]): PancakeSeenVaria
         hidden: v.is_hidden === true,
         retail,
         sale,
-        remain: typeof v.remain_quantity === 'number' && Number.isFinite(v.remain_quantity) ? v.remain_quantity : null,
+        remain: payloadQuantity(v.remain_quantity),
       });
     }
   }
@@ -67,6 +67,7 @@ export const CATALOG_DIFF_WEB_SELECT = {
   salePrice: true,
   stock: true,
   reservedStock: true,
+  pancakeStock: true,
   isActive: true,
   pancakeHold: true,
   product: { select: { id: true, name: true, isActive: true } },
@@ -81,6 +82,8 @@ export interface WebVariationForDiff {
   salePrice: number | null;
   stock: number;
   reservedStock: number;
+  /** Số Pancake ở lần đồng bộ gần nhất (null = chưa đồng bộ). */
+  pancakeStock?: number | null;
   isActive: boolean;
   pancakeHold: string | null;
   product: { id: string; name: string; isActive: boolean };
@@ -129,14 +132,20 @@ export function diffCatalog(pancake: readonly PancakeSeenVariation[], web: reado
     } else if (p.removed) {
       if (sold) flags.push('REMOVED_ON_PANCAKE');
     } else {
-      if (!v.isActive) flags.push('OFF_ON_WEB');
+      // Biến thể bị đồng bộ giữ vì thiếu giá (quà 0đ...) thì Pancake cũng không có giá bán: không phải "Pancake còn bán".
+      if (!v.isActive && p.retail !== null) flags.push('OFF_ON_WEB');
       if (sold) {
         if (p.retail !== null) {
+          // Pancake không gửi giá KM mà web đang giữ cặp gạch ngang (giá KM web = giá lẻ Pancake, giá lẻ web cao hơn): đồng bộ cố ý giữ, không phải lệch.
+          const keptStrike = p.sale === undefined && v.salePrice !== null && v.salePrice === p.retail && v.retailPrice > p.retail;
           const salePancake = p.sale === undefined ? effectiveWebSale(v) : p.sale;
-          if (v.retailPrice !== p.retail || effectiveWebSale(v) !== salePancake) flags.push('PRICE_DIFF');
+          if (!keptStrike && (v.retailPrice !== p.retail || effectiveWebSale(v) !== salePancake)) flags.push('PRICE_DIFF');
         }
         if (p.remain !== null) {
-          expected = Math.max(0, p.remain - v.reservedStock);
+          // Cùng công thức applyPancakeStock: số Pancake giảm bao nhiêu thì nhả bấy nhiêu giữ chỗ (đơn đã đẩy Pancake mà web chưa đồng bộ không phải lệch).
+          const released = v.pancakeStock != null ? Math.max(0, v.pancakeStock - p.remain) : 0;
+          const reserved = v.pancakeStock != null ? Math.max(0, v.reservedStock - released) : v.reservedStock;
+          expected = Math.max(0, p.remain - reserved);
           drift = v.stock - expected;
           if (Math.abs(drift) > minDrift) flags.push('STOCK_DIFF');
         }

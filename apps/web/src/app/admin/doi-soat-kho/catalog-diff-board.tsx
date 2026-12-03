@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { keepPreviousData, useMutation, useQuery } from '@tanstack/react-query';
 import { Download } from 'lucide-react';
 import { BTN_SECONDARY, ListSkeleton, LoadError, Notice, ToneBadge, chipClass } from '@/components/admin/ui';
@@ -58,7 +58,15 @@ function PriceLine({ r }: { r: CatalogDiffRow }) {
  */
 export function CatalogDiffBoard() {
   const [flag, setFlag] = useState<CatalogDiffFlag | null>(null);
-  const q = useQuery({ queryKey: ['admin-pancake-catalog-diff', flag], queryFn: () => getCatalogDiff(flag), placeholderData: keepPreviousData, staleTime: 60_000, retry: false });
+  // "Đọc lại" đặt cờ rồi tải lại: lượt đó hỏi Pancake thật (API vẫn chặn quá một lần mỗi 30 giây), các lượt khác (đổi chip) đọc bộ nhớ đệm của API.
+  const fresh = useRef(false);
+  const q = useQuery({
+    queryKey: ['admin-pancake-catalog-diff', flag],
+    queryFn: () => {
+      const f = fresh.current;
+      fresh.current = false;
+      return getCatalogDiff(flag, f);
+    }, placeholderData: keepPreviousData, staleTime: 60_000, retry: false });
   const csv = useMutation({ mutationFn: () => downloadCatalogDiffCsv(flag) });
   const report = q.data;
   const hidden = report ? (flag ? report.counts[flag] : report.counts.withIssues) - report.rows.length : 0;
@@ -69,7 +77,11 @@ export function CatalogDiffBoard() {
           <Download className="h-4 w-4" aria-hidden="true" />
           {csv.isPending ? 'Đang tạo file…' : 'Tải CSV'}
         </button>
-        <button type="button" onClick={() => void q.refetch()} disabled={q.isFetching} className={`${BTN_SECONDARY} min-h-[44px]`}>
+        <button type="button" onClick={() => {
+            fresh.current = true;
+            void q.refetch();
+          }}
+          disabled={q.isFetching} className={`${BTN_SECONDARY} min-h-[44px]`}>
           {q.isFetching ? 'Đang đọc Pancake…' : 'Đọc lại'}
         </button>
       </div>
@@ -79,7 +91,7 @@ export function CatalogDiffBoard() {
       {report && (
         <>
           <p className="text-sm text-stone-700" data-catalog-summary>
-            Pancake có {report.pancakeVariations} biến thể, web đã gắn {report.webLinked} biến thể hàng kho Tubu; {report.counts.withIssues} dòng cần xem. Đọc lúc {formatDateTime(report.generatedAt)}.
+            Pancake có {report.pancakeVariations} biến thể, web đã gắn {report.webLinked} biến thể hàng kho Tubu; {report.counts.withIssues} dòng cần xem. Pancake đọc lúc {formatDateTime(report.generatedAt)} (giữ tối đa 5 phút, bấm «Đọc lại» để đọc mới).
           </p>
           <div className="flex flex-wrap gap-2" role="group" aria-label="Lọc theo loại lệch">
             <button type="button" aria-pressed={flag === null} onClick={() => setFlag(null)} className={chipClass(flag === null)}>

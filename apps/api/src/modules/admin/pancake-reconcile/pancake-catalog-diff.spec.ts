@@ -53,6 +53,17 @@ describe('diffCatalog', () => {
     const r = diffCatalog([pan({ remain: 20 })], [web({ stock: 10 })])[0]!;
     expect(r).toMatchObject({ expectedStock: 20, drift: -10 });
   });
+  it('tồn: đơn đã đẩy Pancake mà web chưa đồng bộ (Pancake giảm bằng phần giữ chỗ) không phải lệch', () => {
+    expect(flagsOf([pan({ remain: 10 })], [web({ stock: 10, reservedStock: 3, pancakeStock: 13 })])).toEqual([]);
+    expect(flagsOf([pan({ remain: 10 })], [web({ stock: 10, reservedStock: 3, pancakeStock: null })])).toEqual(['S1:STOCK_DIFF']);
+  });
+  it('cặp giá gạch ngang đồng bộ cố ý giữ (Pancake không gửi giá KM) không phải lệch giá', () => {
+    expect(flagsOf([pan({ retail: 120_000, sale: undefined })], [web({ retailPrice: 150_000, salePrice: 120_000 })])).toEqual([]);
+    expect(flagsOf([pan({ retail: 120_000, sale: null })], [web({ retailPrice: 150_000, salePrice: 120_000 })])).toEqual(['S1:PRICE_DIFF']);
+  });
+  it('web tắt vì đồng bộ giữ thiếu giá (Pancake không có giá dùng được): không báo "Pancake còn bán"', () => {
+    expect(flagsOf([pan({ retail: null })], [web({ isActive: false, pancakeHold: 'NO_PRICE' })])).toEqual([]);
+  });
   it('ẩn StoreCake: chỉ ghi chú nhẹ nhất, đi kèm cờ khác thì cờ nặng đứng trước', () => {
     expect(flagsOf([pan({ hidden: true })], [web()])).toEqual(['S1:HIDDEN_ON_PANCAKE']);
     expect(flagsOf([pan({ hidden: true, retail: 5_000 })], [web()])).toEqual(['S1:PRICE_DIFF,HIDDEN_ON_PANCAKE']);
@@ -120,7 +131,7 @@ describe('PancakeCatalogDiffService', () => {
     expect(prisma.variation.findMany).toHaveBeenCalledWith(expect.objectContaining({ where: { pancakeId: { not: null }, product: { fulfilment: 'TUBU' } } }));
   });
   it('giữ kết quả 5 phút, dùng chung một lần đọc khi bấm cùng lúc; hết hạn thì đọc lại', async () => {
-    const fetchProducts = jest.fn().mockResolvedValue({ data: [] });
+    const fetchProducts = jest.fn().mockResolvedValue(page(1, ['a']));
     const { svc } = mk(fetchProducts);
     const t = new Date('2026-12-04T00:00:00Z');
     await Promise.all([svc.report(2, undefined, t), svc.report(2, undefined, t)]);
@@ -138,8 +149,38 @@ describe('PancakeCatalogDiffService', () => {
     const endless = mk(jest.fn().mockImplementation(async () => ({ data: [{ id: 'P', name: 'x', variations: [] }] })));
     await expect(endless.svc.report(2)).rejects.toThrow(`quá ${CATALOG_DIFF_MAX_PAGES} trang`);
   });
+  it('đọc dở: báo thiếu trang so với total_pages; trang bị đọc trùng không đủ số sản phẩm thì báo lỗi; danh mục rỗng thì báo lỗi', async () => {
+    const pages = mk(jest.fn().mockResolvedValueOnce(page(3, ['a'])).mockResolvedValueOnce({ data: [] }));
+    await expect(pages.svc.report(2)).rejects.toThrow('3 trang nhưng chỉ đọc được 1');
+    const dup = mk(jest.fn().mockResolvedValueOnce(page(2, ['a'], { total_entries: 2 })).mockResolvedValueOnce(page(2, ['a'], { total_entries: 2 })));
+    await expect(dup.svc.report(2)).rejects.toThrow('2 sản phẩm nhưng chỉ đọc được 1');
+    const empty = mk(jest.fn().mockResolvedValue({ data: [], total_entries: 0 }));
+    await expect(empty.svc.report(2)).rejects.toThrow('danh mục rỗng');
+  });
+  it('quá nửa món web đang bán "không thấy trên Pancake": nghi đọc thiếu, không trả báo cáo', async () => {
+    const webRows = ['1', '2', '3'].map((n) => web({ id: n, sku: n, pancakeId: `m${n}` }));
+    const { svc } = mk(jest.fn().mockResolvedValue(page(1, ['x'])), webRows);
+    await expect(svc.report(2)).rejects.toThrow('nghi đọc thiếu');
+  });
+  it('báo cáo ghi giờ đọc Pancake thật (không phải giờ bấm); "đọc lại" bỏ qua đệm nhưng không quá 1 lần/30 giây', async () => {
+    const f = jest.fn().mockResolvedValue({ data: [] });
+    const f2 = jest.fn().mockResolvedValue(page(1, ['a']));
+    const { svc } = mk(f2);
+    const t = new Date('2026-12-04T00:00:00Z');
+    const first = await svc.report(2, undefined, t);
+    expect(first.generatedAt).toBe(t.toISOString());
+    const later = await svc.report(2, undefined, new Date(t.getTime() + 60_000));
+    expect(later.generatedAt).toBe(t.toISOString());
+    expect(f2).toHaveBeenCalledTimes(1);
+    await svc.report(2, undefined, new Date(t.getTime() + 10_000), true);
+    expect(f2).toHaveBeenCalledTimes(1);
+    const fresh = await svc.report(2, undefined, new Date(t.getTime() + 60_000), true);
+    expect(f2).toHaveBeenCalledTimes(2);
+    expect(fresh.generatedAt).toBe(new Date(t.getTime() + 60_000).toISOString());
+    void f;
+  });
   it('lần lỗi không làm hỏng lần sau (không giữ kết quả lỗi)', async () => {
-    const f = jest.fn().mockRejectedValueOnce(new Error('x')).mockResolvedValue({ data: [] });
+    const f = jest.fn().mockRejectedValueOnce(new Error('x')).mockResolvedValue(page(1, ['a']));
     const { svc } = mk(f);
     await expect(svc.report(2)).rejects.toThrow('x');
     await expect(svc.report(2)).resolves.toBeDefined();
