@@ -1,4 +1,5 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
+import { deriveKey } from '../../../common/crypto/derived-key';
 import { GUEST_TRACKING_KEY_RE } from './dto/guest-checkout.dto';
 
 /**
@@ -17,14 +18,23 @@ const MAC_BYTES = 27;
 /** Chỉ dùng khi không có bí mật (máy dev, test). Production luôn có JWT_ACCESS_SECRET. */
 const DEV_SECRET = 'dev-only-guest-track-link-secret';
 
+/** Khoá ký hiện hành: dẫn xuất HKDF từ bí mật gốc theo mục đích (W118b), không dùng thẳng bí mật gốc. */
 function signingKey(secret: string | undefined): Buffer {
+  return deriveKey(secret || DEV_SECRET, 'guest-track-link:v2');
+}
+
+/**
+ * Khoá ký cũ (HMAC của bí mật gốc với nhãn). Link đã gửi cho khách (tra đơn 24 giờ, tin Zalo đặt đơn tới 60 ngày) ký bằng khoá này nên vẫn phải mở được
+ * tới hết hạn; chỉ dùng để KIỂM, không bao giờ để ký. Bỏ đường kiểm này sau khi bản W118b đã chạy trên PROD quá 60 ngày.
+ */
+function legacySigningKey(secret: string | undefined): Buffer {
   return createHmac('sha256', secret || DEV_SECRET)
     .update('guest-track-link|v1')
     .digest();
 }
 
-function macOf(secret: string | undefined, code: string, expSec: number, tokenHash: string): Buffer {
-  return createHmac('sha256', signingKey(secret)).update(`${code}|${expSec}|${tokenHash}`).digest().subarray(0, MAC_BYTES);
+function macOf(key: Buffer, code: string, expSec: number, tokenHash: string): Buffer {
+  return createHmac('sha256', key).update(`${code}|${expSec}|${tokenHash}`).digest().subarray(0, MAC_BYTES);
 }
 
 /**
@@ -42,7 +52,7 @@ export function signGuestLookupKey(
   const buf = Buffer.alloc(MAC_OFFSET + MAC_BYTES);
   buf[0] = VERSION;
   buf.writeUInt32BE(expSec, 1);
-  macOf(secret, code, expSec, tokenHash).copy(buf, MAC_OFFSET);
+  macOf(signingKey(secret), code, expSec, tokenHash).copy(buf, MAC_OFFSET);
   return { key: buf.toString('base64url'), expiresAt: new Date(expSec * 1000) };
 }
 
@@ -58,8 +68,11 @@ export function verifyGuestLookupKey(
   const buf = Buffer.from(key, 'base64url');
   if (buf.length !== MAC_OFFSET + MAC_BYTES || buf[0] !== VERSION) return false;
   const expSec = buf.readUInt32BE(1);
-  const signed = timingSafeEqual(buf.subarray(MAC_OFFSET), macOf(secret, code, expSec, tokenHash));
-  return signed && expSec * 1000 > now;
+  const mac = buf.subarray(MAC_OFFSET);
+  // Tính cả hai chữ ký rồi mới gộp: thời gian không phụ thuộc việc khoá nào khớp.
+  const current = timingSafeEqual(mac, macOf(signingKey(secret), code, expSec, tokenHash));
+  const legacy = timingSafeEqual(mac, macOf(legacySigningKey(secret), code, expSec, tokenHash));
+  return (current || legacy) && expSec * 1000 > now;
 }
 
 /**

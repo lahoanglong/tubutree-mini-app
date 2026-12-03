@@ -47,7 +47,8 @@ export interface EmailOtpStore {
   /** Gửi thư thất bại: xoá mã và thời gian chờ, trả lại lượt đếm để khách bấm gửi lại được ngay. */
   cancel(input: Omit<EmailOtpStartInput, 'codeHash'>): Promise<void>;
   /** `binding`: băm cookie trình duyệt gửi kèm lần nhập (chuỗi rỗng khi không có); khác trình duyệt đã xin mã thì `unbound`. */
-  verify(id: string, codeHash: string, binding: string): Promise<EmailOtpVerifyResult>;
+  /** `legacyCodeHash`: băm của cùng mã theo khoá cũ (mã xin trước lúc đổi khoá); khớp một trong hai thì đúng. Bỏ đi sau khi mọi mã cũ đã hết hạn (10 phút). */
+  verify(id: string, codeHash: string, binding: string, legacyCodeHash?: string): Promise<EmailOtpVerifyResult>;
 }
 
 export const EMAIL_OTP_STORE = Symbol('EMAIL_OTP_STORE');
@@ -123,7 +124,7 @@ return 1
 `;
 
 // KEYS: mã, lượt sai trong giờ của hộp thư (mọi trình duyệt), lượt sai trong giờ của hộp thư trên trình duyệt này.
-// ARGV: băm mã khách gửi, số lần sai tối đa của một mã, hạn bộ đếm giờ, băm cookie trình duyệt, trần chung của hộp thư.
+// ARGV: băm mã khách gửi, số lần sai tối đa của một mã, hạn bộ đếm giờ, băm cookie trình duyệt, trần chung của hộp thư, băm theo khoá cũ ('' nếu không có).
 // Khác trình duyệt đã xin mã (hay mã cũ chưa gắn trình duyệt) thì trả 'unbound' TRƯỚC khi so mã: không có lần đoán nào không bị đếm.
 // Đúng thì xoá (dùng một lần); sai thì cộng hai bộ đếm và lượt của mã; huỷ mã khi sai đủ số lần của mã, hoặc khi hộp thư đã quá trần chung.
 // Số lần còn lại là số nhỏ hơn giữa lượt còn của mã và lượt còn tới khi quá trần chung.
@@ -132,7 +133,7 @@ local h = redis.call('HGET', KEYS[1], 'h')
 if not h then return {'missing', 0} end
 local b = redis.call('HGET', KEYS[1], 'b')
 if (not b) or b == '' or b ~= ARGV[4] then return {'unbound', 0} end
-if h == ARGV[1] then
+if h == ARGV[1] or (ARGV[6] ~= '' and h == ARGV[6]) then
   redis.call('DEL', KEYS[1])
   return {'ok', 0}
 end
@@ -208,7 +209,7 @@ export class RedisEmailOtpStore implements EmailOtpStore {
     await this.run('cancel', CANCEL_LUA, keys(input), []);
   }
 
-  async verify(id: string, codeHash: string, binding: string): Promise<EmailOtpVerifyResult> {
+  async verify(id: string, codeHash: string, binding: string, legacyCodeHash = ''): Promise<EmailOtpVerifyResult> {
     const [kind, n] = pair(
       await this.run('verify', VERIFY_LUA, [codeKey(id), mailboxWrongKey(id), browserWrongKey(id, binding)], [
         codeHash,
@@ -216,6 +217,7 @@ export class RedisEmailOtpStore implements EmailOtpStore {
         EMAIL_OTP_HOUR_MS,
         binding,
         EMAIL_OTP_MAILBOX_WRONG_PER_HOUR,
+        legacyCodeHash,
       ]),
     );
     if (kind === 'ok' || kind === 'locked' || kind === 'missing' || kind === 'unbound') return { kind };
@@ -286,12 +288,12 @@ export class MemoryEmailOtpStore implements EmailOtpStore {
     }
   }
 
-  async verify(id: string, codeHash: string, binding: string): Promise<EmailOtpVerifyResult> {
+  async verify(id: string, codeHash: string, binding: string, legacyCodeHash = ''): Promise<EmailOtpVerifyResult> {
     const key = codeKey(id);
     const e = this.live(key);
     if (!e) return { kind: 'missing' };
     if (!e.b || e.b !== binding) return { kind: 'unbound' };
-    if (e.v === codeHash) {
+    if (e.v === codeHash || (legacyCodeHash !== '' && e.v === legacyCodeHash)) {
       this.values.delete(key);
       return { kind: 'ok' };
     }

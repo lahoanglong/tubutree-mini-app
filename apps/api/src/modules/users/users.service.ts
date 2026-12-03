@@ -12,6 +12,7 @@ import { GeoService } from '../integrations/pancake/geo.service';
 import { assertDeliverableAddress } from '../integrations/pancake/address-geo';
 import { ORDER_ZALO_CONSENT_TEXT_VERSION } from '../integrations/mss/mss-order-event-types';
 import { linkedZaloOf } from '../../common/linked-zalo';
+import { ContactPhoneProbeGuard } from './contact-phone-probe';
 import { SystemConfigService } from '../system-config/system-config.service';
 import { ZALO_LINK_PUBLIC_KEY, ZALO_LINK_TESTER_IDS_KEY, zaloLinkOpenFor } from '../system-config/zalo-link-public';
 
@@ -74,6 +75,7 @@ async function lockAddressBook(tx: Prisma.TransactionClient, userId: string) {
 @Injectable()
 export class UsersService {
   private readonly logger = new Logger(UsersService.name);
+  private readonly contactPhoneProbe = new ContactPhoneProbeGuard();
 
   constructor(
     private readonly prisma: PrismaService,
@@ -168,6 +170,8 @@ export class UsersService {
     if (!normalized) {
       throw new BadRequestException(INVALID_CONTACT_PHONE_MESSAGE);
     }
+    // Hết lượt bị 409 trong ngày thì không tra DB nữa: câu 409 là chỗ lộ "SĐT này đã có tài khoản / là nhân sự".
+    this.contactPhoneProbe.assertAllowed(userId);
 
     const current = await this.prisma.user.findUnique({
       where: { id: userId },
@@ -191,6 +195,7 @@ export class UsersService {
           tx.roleGrant.findFirst({ where: { phone: normalized, revokedAt: null }, select: { id: true } }),
         ]);
         if ((owner && owner.id !== userId) || grant) {
+          this.contactPhoneProbe.recordConflict(userId);
           throw new ConflictException(CONTACT_PHONE_TAKEN_MESSAGE);
         }
 
@@ -221,6 +226,7 @@ export class UsersService {
       return this.present(updated);
     } catch (err) {
       if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2002') {
+        this.contactPhoneProbe.recordConflict(userId);
         throw new ConflictException(CONTACT_PHONE_TAKEN_MESSAGE);
       }
       throw err;

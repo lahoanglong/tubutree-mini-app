@@ -84,11 +84,11 @@ export function normalizeEmail(raw: unknown): string | null {
 const GMAIL_DOMAINS = new Set(['gmail.com', 'googlemail.com']);
 
 /**
- * Danh tính đăng nhập của một hộp thư: bỏ phần `+nhãn` ở mọi nhà cung cấp (Gmail, Outlook, iCloud… đều giao a+x@ về a@), Gmail bỏ
- * thêm dấu chấm (a.b@gmail.com và ab@gmail.com là một hộp thư). Để một hộp thư không tự tạo vô hạn tài khoản (mỗi tài khoản mới nhận
- * quà chào mừng).
+ * Danh tính hộp thư theo luật CŨ (trước W118b): bỏ phần `+nhãn` ở MỌI tên miền, Gmail bỏ thêm dấu chấm. Chỉ còn dùng để tìm tài khoản đã tạo từ trước
+ * (`legacyEmailLoginZaloId`): `+nhãn` chỉ là bí danh ở những nhà cung cấp có hỗ trợ, ở nơi khác (hộp thư công ty, catch-all) `a+x@` và `a@` là hai hộp
+ * thư khác nhau mà luật cũ gộp thành một, nên người nhận thư ở `a+x@` đăng nhập vào tài khoản của `a@`.
  */
-export function canonicalEmail(email: string): string {
+export function legacyCanonicalEmail(email: string): string {
   const at = email.lastIndexOf('@');
   const domain = email.slice(at + 1);
   const local = email.slice(0, at);
@@ -97,9 +97,30 @@ export function canonicalEmail(email: string): string {
   return `${base}@${domain}`;
 }
 
+/**
+ * Danh tính đăng nhập của một hộp thư. Chỉ Gmail/Googlemail được bỏ `+nhãn` và dấu chấm (Google ghi rõ cả hai đều giao về cùng một hộp thư); mọi tên
+ * miền khác giữ nguyên địa chỉ: Microsoft không xác nhận `+` cho Outlook/Hotmail/Live (tài liệu cho tài khoản cá nhân nói không dùng được để đăng nhập,
+ * nguồn khác nói chỉ nhận thư), còn hộp thư công ty tuỳ máy chủ nên không đoán. Sai theo hướng này chỉ làm một người có thêm một tài khoản, không để
+ * ai đăng nhập vào hộp thư của người khác. Dùng cho khoá trần gửi mã, ô chứa mã và băm mã: thư đi tới đúng địa chỉ khách gõ nên mã chỉ có giá trị cho
+ * địa chỉ đó.
+ */
+export function canonicalEmail(email: string): string {
+  const at = email.lastIndexOf('@');
+  const domain = email.slice(at + 1);
+  if (!GMAIL_DOMAINS.has(domain)) return email;
+  const local = email.slice(0, at);
+  const base = local.split('+')[0] || local;
+  return `${base.replace(/\./g, '')}@gmail.com`;
+}
+
 /** Khoá băm của hộp thư: dùng cho khoá Redis và cột zaloId, để log/Redis/màn admin không chứa email thô. */
 export function emailIdentityHash(email: string): string {
   return createHash('sha256').update(`email-login:${canonicalEmail(email)}`).digest('hex');
+}
+
+/** Băm theo luật cũ (xem `legacyCanonicalEmail`): đúng bằng `zaloId` của tài khoản đã tạo trước W118b. */
+export function legacyEmailIdentityHash(email: string): string {
+  return createHash('sha256').update(`email-login:${legacyCanonicalEmail(email)}`).digest('hex');
 }
 
 /**
@@ -108,8 +129,36 @@ export function emailIdentityHash(email: string): string {
  * Cột zaloId là @unique nên hai lần xác minh đồng thời cùng email không tạo được hai tài khoản.
  */
 export const EMAIL_LOGIN_ZALO_PREFIX = 'email_';
+
+/** zaloId theo luật cũ (`legacyCanonicalEmail`): đúng bằng zaloId của mọi tài khoản email đã tạo trước W118b. */
+export function legacyEmailLoginZaloId(email: string): string {
+  return `${EMAIL_LOGIN_ZALO_PREFIX}${legacyEmailIdentityHash(email)}`;
+}
+
+/** zaloId tách riêng cho hộp thư mà luật cũ gộp nhầm (địa chỉ `+nhãn` ở tên miền không phải Gmail, hoặc hộp thư thật bị tài khoản bí danh chiếm chỗ). */
+export function separateEmailLoginZaloId(email: string): string {
+  return `${EMAIL_LOGIN_ZALO_PREFIX}${createHash('sha256').update(`email-login:v2:${canonicalEmail(email)}`).digest('hex')}`;
+}
+
+/** Luật mới và luật cũ cho cùng một danh tính (mọi địa chỉ thường và mọi địa chỉ Gmail): giữ đúng zaloId cũ, không ai đổi tài khoản. */
+export const emailIdentityUnchanged = (email: string): boolean => legacyCanonicalEmail(email) === canonicalEmail(email);
+
+/**
+ * zaloId chính của một hộp thư: giữ nguyên zaloId cũ khi hai luật đồng ý, tách riêng khi luật cũ đã gộp nhầm `a+x@` vào `a@`.
+ * Cách tìm tài khoản đã có (kể cả tài khoản cũ tạo bằng địa chỉ `+nhãn`) nằm ở AuthService.userForVerifiedEmail.
+ */
 export function emailLoginZaloId(email: string): string {
-  return `${EMAIL_LOGIN_ZALO_PREFIX}${emailIdentityHash(email)}`;
+  return emailIdentityUnchanged(email) ? legacyEmailLoginZaloId(email) : separateEmailLoginZaloId(email);
+}
+
+/**
+ * `ownerEmail` (cột user.email của tài khoản đang giữ zaloId cũ của `email`) là một địa chỉ `+nhãn` của cùng hộp thư gốc theo luật cũ nhưng là địa chỉ
+ * khác theo luật mới: tài khoản đó do chủ địa chỉ bí danh tạo ra, người gõ `email` không phải chủ của nó.
+ */
+export function isForeignAliasOwner(ownerEmail: string | null | undefined, email: string): boolean {
+  if (!ownerEmail) return false;
+  const o = ownerEmail.trim().toLowerCase();
+  return o !== email && legacyCanonicalEmail(o) === legacyCanonicalEmail(email) && canonicalEmail(o) !== canonicalEmail(email);
 }
 
 /** Mã 6 số ngẫu nhiên mật mã (randomInt dùng CSPRNG, không lệch phân phối). */

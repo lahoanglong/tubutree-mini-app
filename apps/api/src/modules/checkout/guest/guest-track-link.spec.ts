@@ -1,5 +1,5 @@
 import 'reflect-metadata';
-import { randomBytes } from 'node:crypto';
+import { createHmac, randomBytes } from 'node:crypto';
 import { plainToInstance } from 'class-transformer';
 import { validateSync } from 'class-validator';
 import type { Request } from 'express';
@@ -38,6 +38,37 @@ describe('khoá theo dõi tạm của tra cứu đơn (guest-track-link)', () =>
     expect(verifyGuestLookupKey(key, 'TUBU2026112212346', HASH, SECRET, NOW)).toBe(false);
     expect(verifyGuestLookupKey(key, CODE, 'b'.repeat(64), SECRET, NOW)).toBe(false);
     expect(verifyGuestLookupKey(key, CODE, HASH, 'other-secret', NOW)).toBe(false);
+  });
+
+  describe('W118b: khoá ký dẫn xuất (HKDF), link đã phát hành theo khoá cũ vẫn mở được', () => {
+    /** Dựng đúng khoá cũ (trước W118b) để chứng minh link đã gửi cho khách không chết. */
+    const legacyKey = (code: string, hash: string, secret: string, now: number, ttlMs: number) => {
+      const expSec = Math.floor((now + ttlMs) / 1000);
+      const key = createHmac('sha256', createHmac('sha256', secret).update('guest-track-link|v1').digest());
+      const mac = key.update(`${code}|${expSec}|${hash}`).digest().subarray(0, 27);
+      const buf = Buffer.alloc(32);
+      buf[0] = 0x01;
+      buf.writeUInt32BE(expSec, 1);
+      mac.copy(buf, 5);
+      return buf.toString('base64url');
+    };
+
+    it('khoá ký mới KHÁC khoá cũ (không còn ký bằng khoá gốc), và vẫn mở đúng đơn', () => {
+      const now = Date.now();
+      const { key } = signGuestLookupKey(CODE, HASH, SECRET, now);
+      expect(key).not.toBe(legacyKey(CODE, HASH, SECRET, now, GUEST_LOOKUP_LINK_TTL_MS));
+      expect(verifyGuestLookupKey(key, CODE, HASH, SECRET, now)).toBe(true);
+    });
+
+    it('link ký bằng khoá cũ (đã gửi trong tin Zalo/đã cấp lúc tra cứu) vẫn mở được tới hết hạn, và vẫn chết khi hết hạn / sai mã / sai băm / sai bí mật', () => {
+      const now = Date.now();
+      const old = legacyKey(CODE, HASH, SECRET, now, 60 * 24 * 3_600_000);
+      expect(verifyGuestLookupKey(old, CODE, HASH, SECRET, now + 1000)).toBe(true);
+      expect(verifyGuestLookupKey(old, CODE, HASH, SECRET, now + 61 * 24 * 3_600_000)).toBe(false);
+      expect(verifyGuestLookupKey(old, 'TUBU2026112299999', HASH, SECRET, now)).toBe(false);
+      expect(verifyGuestLookupKey(old, CODE, 'b'.repeat(64), SECRET, now)).toBe(false);
+      expect(verifyGuestLookupKey(old, CODE, HASH, 'other-secret', now)).toBe(false);
+    });
   });
 
   it('sửa hạn trong khoá (kéo dài) thì chữ ký không còn khớp', () => {

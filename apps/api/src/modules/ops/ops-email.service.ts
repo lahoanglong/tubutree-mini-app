@@ -1,4 +1,5 @@
 import { createHmac } from 'node:crypto';
+import { deriveKey } from '../../common/crypto/derived-key';
 import { Inject, Injectable, Logger, Optional } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { PrismaService } from '../../prisma/prisma.service';
@@ -254,7 +255,8 @@ export class OpsEmailService {
    * biết cấu hình đã đổi chưa. HMAC khoá bằng JWT_ACCESS_SECRET: mật khẩu không thể dò ngược từ giá trị lưu trong DB.
    */
   private fingerprint(cfg: Ready): string {
-    const key = String(this.config.get('JWT_ACCESS_SECRET', { infer: true }) ?? '');
+    // Khoá dẫn xuất riêng (HKDF), không dùng thẳng khoá ký JWT. Đổi khoá làm dấu vân tay đổi một lần: lần so kế tiếp coi như cấu hình đổi và thử gửi lại.
+    const key = deriveKey(String(this.config.get('JWT_ACCESS_SECRET', { infer: true }) ?? ''), 'ops-email-fingerprint:v1');
     return createHmac('sha256', key).update(JSON.stringify([cfg.smtp, cfg.from, cfg.recipients])).digest('hex').slice(0, 32);
   }
 

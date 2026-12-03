@@ -2,6 +2,7 @@ import { ConflictException, Injectable, Logger, Optional, ServiceUnavailableExce
 import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
+import { deriveKey } from '../../common/crypto/derived-key';
 import type { AuthUser, JwtPayload, LoginResponse } from '@tubutree/shared-types';
 import { Prisma, type User } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
@@ -30,7 +31,7 @@ import { VouchersService } from '../vouchers/vouchers.service';
 import { ExternalChatService } from '../external-points/external-chat.service';
 import { activeGrantWhere } from '../staff/rbac/active-grant';
 import { guestZaloId, isHashedGuestKey, legacyGuestZaloId } from './device-id';
-import { emailLoginZaloId } from './web-login/email-otp.rules';
+import { emailIdentityUnchanged, emailLoginZaloId, isForeignAliasOwner, legacyEmailLoginZaloId, separateEmailLoginZaloId } from './web-login/email-otp.rules';
 
 import {
   GUEST_MERGE_LOCK_KEY,
@@ -714,12 +715,27 @@ export class AuthService {
     email: string,
     opts: { name?: string; avatarUrl?: string; referralCode?: string; firstTouch?: unknown },
   ): Promise<User> {
-    const key = emailLoginZaloId(email);
-    let own = await this.prisma.user.findUnique({ where: { zaloId: key } });
-    // Dòng đã gộp không còn là danh tính (issueTokens chặn): vào tài khoản đích của nó.
-    if (own?.mergedIntoId) {
-      const rootId = await resolveMergedUserId(this.prisma, own.id);
-      own = rootId ? ((await this.prisma.user.findUnique({ where: { id: rootId } })) ?? own) : own;
+    // Dòng giữ zaloId có thể là dòng bí danh (gắn Zalo: zaloId email_ ở lại dòng đã gộp, cột email null); danh tính thật và cột email nằm ở dòng gốc, nên
+    // mọi so sánh hộp thư dưới đây dùng dòng gốc, và kết quả đi thẳng vào dòng gốc (issueTokens chặn dòng đã gộp).
+    const resolveRoot = async (u: User | null): Promise<User | null> => {
+      if (!u?.mergedIntoId) return u;
+      const rootId = await resolveMergedUserId(this.prisma, u.id);
+      return rootId ? ((await this.prisma.user.findUnique({ where: { id: rootId } })) ?? u) : u;
+    };
+    let key = emailLoginZaloId(email);
+    let own = await resolveRoot(await this.prisma.user.findUnique({ where: { zaloId: key } }));
+    if (emailIdentityUnchanged(email)) {
+      // Luật cũ gộp `a+x@` vào `a@` ở tên miền không phải Gmail: zaloId của `a@` có thể do chủ địa chỉ `a+x@` chiếm. Chủ `a@` thật không được vào
+      // tài khoản đó, nên đi tiếp bằng zaloId tách riêng (cột `user.email` chỉ là nhận diện người tạo, không phải bằng chứng đăng nhập nào khác).
+      if (own && isForeignAliasOwner(own.email, email)) {
+        key = separateEmailLoginZaloId(email);
+        own = await resolveRoot(await this.prisma.user.findUnique({ where: { zaloId: key } }));
+      }
+    } else if (!own) {
+      // Địa chỉ `+nhãn` ở tên miền không phải Gmail: tài khoản tạo từ trước bằng đúng địa chỉ này nằm ở zaloId theo luật cũ; vẫn vào lại tài khoản đó.
+      // Chỉ nhận khi cột email của dòng gốc đúng là địa chỉ này, để địa chỉ `a+x@` không mở được tài khoản của `a@`.
+      const old = await resolveRoot(await this.prisma.user.findUnique({ where: { zaloId: legacyEmailLoginZaloId(email) } }));
+      if (old && old.email?.trim().toLowerCase() === email) own = old;
     }
     if (own) return this.fillEmailProfile(own, opts);
 
@@ -936,12 +952,22 @@ export class AuthService {
       expiresIn: this.config.get('JWT_ACCESS_TTL', { infer: true }),
     });
 
-    const refreshToken = randomBytes(48).toString('base64url');
+    // Token con của một lần XOAY được dẫn xuất từ token cha (HKDF, khoá phía máy chủ) thay vì ngẫu nhiên: nhiều tab hay một lượt gửi lại trong khoảng ân hạn
+    // cùng đổi token cha nhận về CÙNG một token con, nên một token bị lộ trong 30 giây không tách ra được chuỗi phiên thứ hai sống song song (W118b).
+    // Đăng nhập mới (không có token cha) vẫn ngẫu nhiên.
+    let refreshToken = parentTokenId ? this.childRefreshToken(parentTokenId) : randomBytes(48).toString('base64url');
     const refreshTtlDays = this.config.get('JWT_REFRESH_TTL_DAYS', { infer: true });
     const expiresAt = new Date(Date.now() + refreshTtlDays * 24 * 60 * 60 * 1000);
-    await this.prisma.refreshToken.create({
-      data: { userId: user.id, tokenHash: this.hashToken(refreshToken), expiresAt, parentId: parentTokenId ?? null, createdAt: new Date() },
-    });
+    try {
+      await this.prisma.refreshToken.create({
+        data: { userId: user.id, tokenHash: this.hashToken(refreshToken), expiresAt, parentId: parentTokenId ?? null, createdAt: new Date() },
+      });
+    } catch (err) {
+      // Token con của cha này đã có (lượt đổi trước trong ân hạn, hoặc hai lượt song song): trả đúng token đó. Trạng thái phiên (cắt phiên, logout) do
+      // `rotateInto` kiểm lại ngay sau đây trên token cha, nên không cấp lại cho phiên đã chết.
+      if (!(parentTokenId && err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2002')) throw err;
+      refreshToken = await this.liveDescendantToken(refreshToken);
+    }
 
     return { accessToken, refreshToken, user: this.toAuthUser(user) };
   }
@@ -971,6 +997,31 @@ export class AuthService {
       pointsMarketplaceBalance: user.pointsMarketplaceBalance,
       walletBalance: user.walletBalance,
     };
+  }
+
+  /**
+   * Token con đã tồn tại (P2002): nếu nó đã được xoay tiếp (tab khác đổi nó rồi) thì trả token còn sống ở cuối chuỗi xác định, không trả token đã xoay
+   * (khách nhận token đã xoay sẽ bị coi là dùng lại token khi quá ân hạn). Token con bị thu hồi mà không do xoay (logout, cắt phiên) thì 401.
+   */
+  private async liveDescendantToken(token: string): Promise<string> {
+    let current = token;
+    for (let hop = 0; hop < 10; hop++) {
+      const row = await this.prisma.refreshToken.findUnique({ where: { tokenHash: this.hashToken(current) }, select: { id: true, revokedAt: true, rotatedAt: true } });
+      if (!row) return current;
+      if (row.rotatedAt) {
+        current = this.childRefreshToken(row.id);
+        continue;
+      }
+      if (row.revokedAt) throw new UnauthorizedException('Refresh token không hợp lệ hoặc đã hết hạn.');
+      return current;
+    }
+    return current;
+  }
+
+  /** Token con xác định theo token cha: HKDF từ JWT_REFRESH_SECRET (dự phòng JWT_ACCESS_SECRET), mục đích riêng, 48 byte như token ngẫu nhiên. */
+  private childRefreshToken(parentTokenId: string): string {
+    const root = this.config.get('JWT_REFRESH_SECRET', { infer: true }) || this.config.get('JWT_ACCESS_SECRET', { infer: true });
+    return deriveKey(root, `refresh-child:v1|${parentTokenId}`, 48).toString('base64url');
   }
 
   private hashToken(token: string): string {

@@ -46,6 +46,14 @@ export function hasValidBypass(req: Request): boolean {
 
 const isBypass = (ctx: ExecutionContext): boolean => hasValidBypass(ctx.switchToHttp().getRequest<Request>());
 
+/**
+ * Route đăng nhập/refresh/OTP (gắn @AuthThrottle) không bao giờ được miễn trần bằng `x-throttle-bypass`: mọi lượt gọi các route này đến từ
+ * trình duyệt/Mini App của khách chứ không phải SSR của web, nên token SSR lộ ra cũng không gỡ được trần chống dò mã và dò phiên.
+ * Route tra đơn khách (@LookupThrottle) không thuộc nhóm này và giữ cách bỏ qua như trước.
+ */
+const AUTH_NO_BYPASS = 'tubu:auth-no-bypass';
+const isBypassForRoute = (ctx: ExecutionContext): boolean => isBypass(ctx) && Reflect.getMetadata(AUTH_NO_BYPASS, ctx.getHandler()) !== true;
+
 const AUTH_IP_THROTTLE = 'tubu:auth-ip-throttle';
 const LOOKUP_PHONE_THROTTLE = 'tubu:lookup-phone-throttle';
 const STAFF_LOOKUP_THROTTLE = 'tubu:staff-lookup-throttle';
@@ -90,13 +98,13 @@ export function throttleIpTracker(req: Request): string {
 
 export const throttlerOptions: ThrottlerModuleOptions = {
   throttlers: [
-    { name: 'default', ttl: THROTTLE_TTL_MS, limit: THROTTLE_DEFAULT_LIMIT, skipIf: isBypass },
+    { name: 'default', ttl: THROTTLE_TTL_MS, limit: THROTTLE_DEFAULT_LIMIT, skipIf: isBypassForRoute },
     {
       name: 'ssr',
       ttl: THROTTLE_TTL_MS,
       limit: SSR_LIMIT,
       getTracker: () => 'ssr:bypass',
-      skipIf: (ctx: ExecutionContext) => !isBypass(ctx),
+      skipIf: (ctx: ExecutionContext) => !isBypassForRoute(ctx),
     },
     {
       // Chỉ route gắn @StaffLookupThrottle và chỉ khi người gọi là nhân viên (STAFF): ADMIN và các vai trò khác không bị trần này.
@@ -112,7 +120,7 @@ export const throttlerOptions: ThrottlerModuleOptions = {
       ttl: THROTTLE_TTL_MS,
       limit: AUTH_IP_LIMIT,
       getTracker: (req) => `ip:${throttleIpTracker(req as unknown as Request)}`,
-      skipIf: (ctx: ExecutionContext) => isBypass(ctx) || Reflect.getMetadata(AUTH_IP_THROTTLE, ctx.getHandler()) !== true,
+      skipIf: (ctx: ExecutionContext) => isBypassForRoute(ctx) || Reflect.getMetadata(AUTH_IP_THROTTLE, ctx.getHandler()) !== true,
     },
     {
       // ttl/limit thật nằm ở decorator LookupThrottle của từng route. Không gửi header `X-RateLimit-*-lookupPhone`: số lượt còn lại đếm theo SĐT khách gõ,
@@ -150,7 +158,7 @@ export function StaffLookupThrottle(limit: number = STAFF_LOOKUP_LIMIT) {
  * Request không có định danh (sai định dạng, sẽ bị ValidationPipe trả 400) rơi về đếm theo IP.
  */
 export function AuthThrottle(identify: AuthIdentity) {
-  return identityThrottle('auth', identify, AUTH_IDENTITY_LIMIT, AUTH_IP_LIMIT);
+  return applyDecorators(SetMetadata(AUTH_NO_BYPASS, true), identityThrottle('auth', identify, AUTH_IDENTITY_LIMIT, AUTH_IP_LIMIT));
 }
 
 /** Trần thứ hai của route tra cứu: định danh khác (SĐT) đếm riêng, chung mọi giá trị của định danh chính và mọi IP. */

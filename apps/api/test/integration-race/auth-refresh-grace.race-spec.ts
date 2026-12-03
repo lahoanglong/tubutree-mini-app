@@ -52,26 +52,62 @@ describe('AuthService.refresh — ân hạn khi refresh đồng thời (real Pos
     return { login, userId: login.user.id };
   }
 
-  it('3 refresh song song cùng một token → cả 3 thành công, mọi token mới đều refresh tiếp được', async () => {
+  it('3 refresh song song cùng một token → cả 3 thành công và nhận CÙNG MỘT token con (W118b), token đó refresh tiếp được; DB chỉ có đúng một dòng con', async () => {
     const { login, userId } = await guestSession();
     const results = await Promise.allSettled([1, 2, 3].map(() => auth.refresh(login.refreshToken)));
     const s = summarize(results);
     expect(s.errors).toEqual([]);
     expect(s.fulfilled).toHaveLength(3);
     const next = s.fulfilled.map((r) => r.value.refreshToken);
-    expect(new Set(next).size).toBe(3);
-    for (const t of next) {
-      await expect(auth.refresh(t)).resolves.toMatchObject({ user: { id: userId } });
-    }
+    expect(new Set(next).size).toBe(1);
+    expect(next[0]).not.toBe(login.refreshToken);
+    const parent = await prisma.refreshToken.findFirstOrThrow({ where: { userId, parentId: null } });
+    expect(await prisma.refreshToken.count({ where: { parentId: parent.id } })).toBe(1);
+    await expect(auth.refresh(next[0]!)).resolves.toMatchObject({ user: { id: userId } });
   });
 
-  it('gửi lại token vừa xoay (mất phản hồi) → cấp cặp mới, token của lần xoay trước vẫn sống', async () => {
-    const { login } = await guestSession();
+  it('gửi lại token vừa xoay (mất phản hồi) → nhận lại CÙNG token con (không sinh chuỗi mới); access token vẫn mới', async () => {
+    const { login, userId } = await guestSession();
     const first = await auth.refresh(login.refreshToken);
     const retry = await auth.refresh(login.refreshToken);
-    expect(retry.refreshToken).not.toBe(first.refreshToken);
+    expect(retry.refreshToken).toBe(first.refreshToken);
+    const parent = await prisma.refreshToken.findFirstOrThrow({ where: { userId, parentId: null } });
+    expect(await prisma.refreshToken.count({ where: { parentId: parent.id } })).toBe(1);
     await expect(auth.refresh(first.refreshToken)).resolves.toBeTruthy();
     await expect(auth.refresh(retry.refreshToken)).resolves.toBeTruthy();
+  });
+
+  it('W118b: kẻ trộm dùng token cha trong ân hạn nhận đúng token con của nạn nhân (không tách chuỗi thứ hai); khi con bị dùng lại sau ân hạn thì cả chuỗi bị thu hồi', async () => {
+    const { login, userId } = await guestSession();
+    const victim = await auth.refresh(login.refreshToken);
+    const thief = await auth.refresh(login.refreshToken);
+    expect(thief.refreshToken).toBe(victim.refreshToken);
+    // nạn nhân xoay tiếp từ token con; sau ân hạn, kẻ trộm dùng lại token con cũ → reuse bị phát hiện
+    const grand = await auth.refresh(victim.refreshToken);
+    const old = new Date(Date.now() - 60_000);
+    await prisma.refreshToken.updateMany({ where: { userId, rotatedAt: { not: null } }, data: { rotatedAt: old, revokedAt: old } });
+    await expect(auth.refresh(thief.refreshToken)).rejects.toThrow('đã được sử dụng');
+    await expect(auth.refresh(grand.refreshToken)).rejects.toThrow('không hợp lệ');
+    expect(await prisma.refreshToken.count({ where: { userId, revokedAt: null } })).toBe(0);
+  });
+
+  it('W118b: cha gửi MUỘN trong ân hạn khi con đã xoay tiếp ra cháu → nhận đúng token cháu còn sống (không phải token con đã xoay), không bị thu hồi cả chuỗi', async () => {
+    const { login, userId } = await guestSession();
+    const child = await auth.refresh(login.refreshToken);
+    const grand = await auth.refresh(child.refreshToken);
+    const late = await auth.refresh(login.refreshToken);
+    expect(late.refreshToken).toBe(grand.refreshToken);
+    expect(late.refreshToken).not.toBe(child.refreshToken);
+    await expect(auth.refresh(late.refreshToken)).resolves.toMatchObject({ user: { id: userId } });
+    expect(await prisma.refreshToken.count({ where: { userId, revokedAt: null } })).toBeGreaterThan(0);
+  });
+
+  it('W118b: logout rồi gửi lại token cha trong ân hạn → 401, không nhận được token con đã bị thu hồi', async () => {
+    const { login } = await guestSession();
+    const child = await auth.refresh(login.refreshToken);
+    await auth.logout(child.refreshToken);
+    await expect(auth.refresh(login.refreshToken)).rejects.toThrow('không hợp lệ');
+    await expect(auth.refresh(child.refreshToken)).rejects.toThrow('không hợp lệ');
   });
 
   it('dùng lại token đã xoay SAU ân hạn → thu hồi mọi phiên của user, kể cả token mới nhất', async () => {
@@ -121,7 +157,8 @@ describe('AuthService.refresh — ân hạn khi refresh đồng thời (real Pos
   it('L1-03: logout khi token cha còn ân hạn → cha không đổi được nữa, con (do tab khác đổi) bị thu hồi', async () => {
     const { login } = await guestSession();
     const child = await auth.refresh(login.refreshToken);
-    const sibling = await auth.refresh(login.refreshToken);
+    const sibling = await auth.refresh(login.refreshToken); // W118b: cùng token con với `child`
+    expect(sibling.refreshToken).toBe(child.refreshToken);
     await auth.logout(child.refreshToken);
     await expect(auth.refresh(login.refreshToken)).rejects.toThrow('không hợp lệ');
     await expect(auth.refresh(sibling.refreshToken)).rejects.toThrow('không hợp lệ');

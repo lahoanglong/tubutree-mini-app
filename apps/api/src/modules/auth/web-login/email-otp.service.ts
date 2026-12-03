@@ -2,6 +2,7 @@ import { BadRequestException, HttpException, HttpStatus, Inject, Injectable, Log
 import { ConfigService } from '@nestjs/config';
 import type { Env } from '../../../config/env.validation';
 import { vnDateKey } from '../../../common/vn-time';
+import { deriveKeyHex } from '../../../common/crypto/derived-key';
 import { EmailOtpMailer } from './email-otp.mailer';
 import {
   EMAIL_OTP_DAILY_TOTAL,
@@ -95,7 +96,16 @@ export class EmailOtpService {
     }
   }
 
+  /** Khoá HMAC của mã đăng nhập: dẫn xuất riêng (HKDF) từ JWT_ACCESS_SECRET, không dùng thẳng khoá ký JWT. */
   private secret(): string {
+    return deriveKeyHex(this.config.get('JWT_ACCESS_SECRET', { infer: true }), 'email-otp-code:v1');
+  }
+
+  /**
+   * Khoá cũ (JWT_ACCESS_SECRET trần): chỉ để nhận mã đã xin trước khi đổi khoá, sống tối đa EMAIL_OTP_TTL_MS (10 phút) trong Redis.
+   * Xoá hàm này và đối số `legacy` ở `verify` khi bản này đã chạy hơn 10 phút trên PROD.
+   */
+  private legacySecret(): string {
     return this.config.get('JWT_ACCESS_SECRET', { infer: true });
   }
 
@@ -176,7 +186,7 @@ export class EmailOtpService {
     if (!isEmailOtpBinding(binding)) throw this.otherBrowser();
     let res;
     try {
-      res = await store.verify(emailIdentityHash(email), hashEmailOtp(this.secret(), email, code), emailOtpBindingHash(binding));
+      res = await store.verify(emailIdentityHash(email), hashEmailOtp(this.secret(), email, code), emailOtpBindingHash(binding), hashEmailOtp(this.legacySecret(), email, code));
     } catch (err) {
       this.logger.error(`Kho mã email lỗi khi xác minh ${maskEmail(email)}: ${err instanceof Error ? err.message : err}`);
       throw this.unavailable();
