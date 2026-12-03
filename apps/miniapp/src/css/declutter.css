@@ -465,3 +465,12 @@ button.tubu-cart-total { cursor: pointer; }
   cursor: pointer;
 }
 .tubu-consent-list li:last-child .tubu-consent-item { border-bottom: 0; }
+
+/* Dòng tiến độ lên hạng ở thẻ đầu trang Cá nhân: một dòng luôn được giữ chỗ để dữ liệu về không làm tiêu đề nhảy. */
+.tubu-tier-progress-slot {
+  margin-top: 4px;
+  min-height: 18px;
+  font-size: var(--type-caption-size);
+  opacity: 0.9;
+}
+

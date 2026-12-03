@@ -49,6 +49,7 @@ import { haptic } from '../utils/haptic';
 import { pointsSummary } from '../utils/points-lots';
 import { miniAppLink } from '../utils/miniapp-link';
 import { SilentBoundary } from '../components/route-shell';
+import '../css/declutter.css';
 
 const PAGE_TITLE = 'Cá nhân';
 
@@ -335,7 +336,7 @@ export default function ProfilePage() {
             </div>
             {!tierFailed && (
               // Chỗ một dòng luôn được giữ (hạng cao nhất cũng có câu) để dữ liệu về không làm tiêu đề nhảy.
-              <div data-testid="tier-progress-line" style={{ marginTop: 4, minHeight: 18, fontSize: 'var(--type-caption-size)', opacity: 0.9 }}>
+              <div data-testid="tier-progress-line" className="tubu-tier-progress-slot">
                 {loyaltyQ.data ? (tierAccountLine(loyaltyQ.data) ?? 'Bạn đang ở hạng cao nhất') : null}
               </div>
             )}

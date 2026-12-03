@@ -452,7 +452,7 @@ function DesktopSuccess({ order, etaLabel, split, codes, grandTotal, pointsEarne
           </p>
         )}
         {tierLine && (
-          <p className="text-caption text-stone-600" data-testid="order-tier-line">
+          <p className="text-caption text-[color:var(--color-text-secondary)]" data-testid="order-tier-line">
             {tierLine}
           </p>
         )}
