@@ -235,7 +235,7 @@ describe('NewCustomerGift — khối "Quà khách mới" ở Trang chủ (D2-07b
     renderGift();
     const region = await expanded();
     expect(region).toHaveTextContent('Mã giảm giá chào mừng 25.000đ');
-    expect(region).toHaveTextContent('Liên kết Zalo để nhận mã và giữ điểm');
+    expect(region).toHaveTextContent('Liên kết Zalo để nhận mã và giữ điểm. Zalo sẽ hỏi bạn có cho dùng số điện thoại không, bạn có thể từ chối.');
     expect(mocks.getNewCustomerOffer).not.toHaveBeenCalled();
     await userEvent.click(screen.getByRole('button', { name: 'Nhận quà bằng Zalo' }));
     expect(mocks.ensurePhone).toHaveBeenCalled();
@@ -250,7 +250,22 @@ describe('NewCustomerGift — khối "Quà khách mới" ở Trang chủ (D2-07b
     expect(await screen.findByText('Số điện thoại này đã gắn với tài khoản Zalo khác.')).toBeInTheDocument();
     mocks.ensurePhone.mockResolvedValueOnce(null);
     await userEvent.click(screen.getByRole('button', { name: 'Nhận quà bằng Zalo' }));
-    expect(await screen.findByText('Chưa liên kết được Zalo. Bạn thử lại sau nhé.')).toBeInTheDocument();
+    expect(await screen.findByText(/Bạn chưa cho dùng số điện thoại nên chưa nhận được mã/)).toBeInTheDocument();
+  });
+
+  it('khách từ chối hộp xin số điện thoại: câu nói rõ vì sao chưa nhận mã, và Zalo chỉ được hỏi lại khi khách bấm lại (không tự hỏi lại)', async () => {
+    mocks.guest = true;
+    mocks.ensurePhone.mockResolvedValue(null);
+    renderGift();
+    await section();
+    expect(mocks.ensurePhone).not.toHaveBeenCalled(); // mở Trang chủ không xin gì
+    await userEvent.click(screen.getByRole('button', { name: 'Nhận quà bằng Zalo' }));
+    expect(await screen.findByText(/bấm "Nhận quà" để Zalo hỏi lại/)).toBeInTheDocument();
+    expect(mocks.ensurePhone).toHaveBeenCalledTimes(1);
+    await new Promise((r) => setTimeout(r, 50));
+    expect(mocks.ensurePhone).toHaveBeenCalledTimes(1); // không tự lặp
+    await userEvent.click(screen.getByRole('button', { name: 'Nhận quà bằng Zalo' }));
+    expect(mocks.ensurePhone).toHaveBeenCalledTimes(2); // chỉ hỏi lại khi khách bấm
   });
 
   it('tài khoản khách đã có đơn: không hứa quà chào mừng (khối ẩn hẳn)', async () => {

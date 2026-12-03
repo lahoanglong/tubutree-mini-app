@@ -124,7 +124,8 @@ export function NewCustomerGift({ fallback }: NewCustomerGiftProps) {
     setLinking('busy');
     try {
       const phone = await ensurePhoneOrThrow();
-      setLinkFailure(homeCopy.guestGift.failed);
+      // null = khách bấm từ chối ở hộp xin số điện thoại của Zalo (không phải lỗi máy chủ): nói rõ lý do và cách nhận lại, không hỏi lại tự động.
+      setLinkFailure(homeCopy.guestGift.declined);
       setLinking(phone ? 'idle' : 'failed');
     } catch (err) {
       setLinkFailure(getErrorMessage(err));

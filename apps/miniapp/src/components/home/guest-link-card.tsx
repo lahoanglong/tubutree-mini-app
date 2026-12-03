@@ -33,8 +33,8 @@ export function GuestLinkCard({ title, body, cta }: { title: string; body: strin
         return;
       }
       const phone = await ensurePhoneOrThrow();
-      // null = khách từ chối sheet số điện thoại: không phải lỗi của máy chủ nên giữ câu chung.
-      setFailure(homeCopy.guestGift.failed);
+      // null = khách từ chối sheet số điện thoại: không phải lỗi của máy chủ, nói rõ lý do chưa liên kết và bấm lại mới hỏi lại.
+      setFailure(homeCopy.guestGift.declined);
       setState(phone ? 'idle' : 'failed');
     } catch (err) {
       setFailure(getErrorMessage(err));
