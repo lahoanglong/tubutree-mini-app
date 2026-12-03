@@ -8,6 +8,14 @@ import { BadgesService } from './badges.service';
  * trên DB TẠM đã `prisma migrate deploy` (vd docker run --rm --tmpfs postgres:16-alpine). Không bao giờ trỏ vào PROD: spec ghi và xoá dữ liệu.
  */
 const url = process.env.BADGES_DB_URL;
+// Spec TRUNCATE reviews/game_profiles/user_badges: chỉ chạy trên Postgres cục bộ và không phải DB dev/PROD tên `tubutree`.
+if (url) {
+  const u = new URL(url);
+  const loopback = ['localhost', '127.0.0.1', '[::1]'].includes(u.hostname);
+  if (!loopback || u.pathname === '/tubutree') {
+    throw new Error('badges.db.spec: BADGES_DB_URL phải là DB tạm trên máy này (không phải DB `tubutree`).');
+  }
+}
 const suite = url ? describe : describe.skip;
 
 suite('BadgesService.grantNightly trên Postgres thật', () => {

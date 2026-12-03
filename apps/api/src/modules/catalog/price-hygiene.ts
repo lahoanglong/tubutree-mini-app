@@ -94,8 +94,8 @@ const CSV_HEADER = ['pancake_id', 'sku', 'san_pham', 'slug', 'gia_goc_hien_tai',
 
 function csvCell(v: string | number | null): string {
   let s = v === null ? '' : String(v);
-  // Ô bắt đầu bằng = + - @ bị Excel hiểu là công thức: thêm dấu nháy đơn đầu ô.
-  if (/^[=+\-@]/.test(s)) s = `'${s}`;
+  // Ô bắt đầu bằng = + - @ hoặc TAB/CR bị Excel hiểu là công thức: thêm dấu nháy đơn đầu ô.
+  if (/^[=+\-@\t\r]/.test(s)) s = `'${s}`;
   return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
 }
 

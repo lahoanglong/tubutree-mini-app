@@ -121,6 +121,10 @@ describe('priceHygieneCsv (tệp sửa giá gửi Pancake)', () => {
     const row = csv.replace(/^\uFEFF/, '').split('\r\n')[1];
     expect(row).toBe(`,'=CMD(),"Nước ""xịt"", loại 1",sua-tam,880,,low_price|invalid_discount,khong,,`);
   });
+  it('vô hiệu ô bắt đầu bằng TAB', () => {
+    const csv = priceHygieneCsv([finding({ sku: '\t=1+1', pancakeId: null, customerFacing: false, anomalies: ['low_price'] })]);
+    expect(csv).toContain("'\t=1+1");
+  });
   it('không có lỗi thì chỉ còn dòng tiêu đề', () => {
     expect(priceHygieneCsv([]).replace(/^\uFEFF/, '').split('\r\n')).toHaveLength(1);
   });
