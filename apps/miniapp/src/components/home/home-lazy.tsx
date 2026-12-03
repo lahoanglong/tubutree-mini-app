@@ -100,6 +100,8 @@ export const HomePurchasedRail = (p: PurchasedRailProps) => (
 );
 /** Dải "Đã xem gần đây" dưới kệ Mua lại. Chunk chưa về thì không giữ chỗ: dải chỉ có khi máy có lịch sử xem và nằm trong khối chỉ khách cũ thấy. */
 export const HomeRecentlyViewedRail = () => <Block>{(m) => <m.RecentlyViewedRail />}</Block>;
+/** Khối 12.12: chunk chưa về thì không giữ chỗ (khối nằm dưới màn đầu, ngay trên lưới Gợi ý, và chỉ có khi chủ bật cờ). */
+export const HomeSale1212 = (p: ComponentProps<Below['Sale1212Block']>) => <Block>{(m) => <m.Sale1212Block {...p} />}</Block>;
 export const HomeBestSellerRail = (p: ComponentProps<typeof BestSellerRail>) => <BestSellerRail {...p} />;
 /**
  * Thẻ chen của lưới Gợi ý (W47): dải "Khách hàng sống xanh" là dải bằng chứng xã hội duy nhất của Trang chủ, đứng đó mỗi ngày khi Góc Sống Xanh bật và đủ

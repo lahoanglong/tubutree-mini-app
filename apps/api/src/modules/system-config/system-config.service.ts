@@ -19,6 +19,7 @@ import { WASTE_JSON_RULES, WASTE_RANGES } from '../waste-exchange/waste-config.k
 import { MSS_CONFIG_RANGES, MSS_JSON_RULES } from '../integrations/mss/mss-flag-keys';
 import { TET_LANDING_RULES } from '../campaigns/tet-landing';
 import { COUPON_ABUSE_RULES } from '../coupons/coupon-abuse';
+import { SALE_1212_RULES } from '../campaigns/sale-1212';
 import { GIFT_TRIAL_ENABLED_KEY, GIFT_TRIAL_MIN_ORDER_KEY, GIFT_TRIAL_OPTIONS_KEY, giftTrialOptionsProblem } from '../gift-tiers/gift-trial';
 import { CHAT_ENABLED_KEY, CHAT_GROUP_KEY, CHAT_HOURS_KEY, CHAT_OFF_HOURS_TEXT_KEY, CHAT_RETENTION_KEY, chatGroupIdProblem, chatHoursProblem, offHoursTextProblem } from '../support-chat/support-chat.config';
 import { CATALOG_LAUNCH_DATE_KEY, catalogLaunchDateProblem } from '../catalog/catalog-launch-date';
@@ -504,6 +505,7 @@ export class SystemConfigService {
     ...MSS_JSON_RULES,
     ...TET_LANDING_RULES,
     ...COUPON_ABUSE_RULES,
+    ...SALE_1212_RULES,
   };
 
   /** Khoá có luật ghi riêng (biên số hoặc luật JSON): hệ thống biết khoá này, dù DB chưa có dòng. */

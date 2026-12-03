@@ -133,6 +133,7 @@ export interface ExtraConfig extends ConfigSeed {
 const TET_LANDING = 'src/modules/campaigns/tet-landing.ts';
 const REMARKETING = 'src/modules/lifecycle/remarketing.service.ts';
 const COUPON_ABUSE = 'src/modules/coupons/coupon-abuse.ts';
+const SALE_1212 = 'src/modules/campaigns/sale-1212.ts';
 const FEED = 'src/modules/feed/community-feed.service.ts';
 const PUBLIC_CONFIG = 'src/modules/system-config/public-config.ts';
 const COMMISSION_RATE = 'src/modules/affiliate/commission-rate-csv.ts';
@@ -158,6 +159,10 @@ export const EXTRA_CONFIGS: readonly ExtraConfig[] = [
   { key: 'campaign.tet_landing_enabled', value: false, category: 'campaign', description: 'Bật trang landing Tết /tet trên web (khối combo Tết, đếm ngược, banner mã giảm giá). Tắt thì /tet trả 404 và không có trong sitemap. Chỉ bật sau khi chủ duyệt chữ mùa.', fallbackSource: { file: TET_LANDING, text: 'config.get<unknown>(TET_LANDING_ENABLED_KEY, false)' } },
   { key: 'campaign.tet_landing_countdown_to', value: '2026-12-12T16:59:59.000Z', category: 'campaign', description: 'Mốc đếm ngược trên /tet, dạng ISO (UTC). Mặc định 23:59:59 ngày 12/12/2026 giờ Việt Nam. Qua mốc thì khối đếm ngược ẩn.', fallbackSource: { file: TET_LANDING, text: "export const TET_DEFAULT_COUNTDOWN_TO = '2026-12-12T16:59:59.000Z';" } },
   { key: 'campaign.tet_landing_coupon_code', value: '', category: 'campaign', description: 'Mã giảm giá hiện ở banner /tet (để trống = không banner). Chỉ hiện khi mã đang hiệu lực, còn lượt và thuộc loại công khai; mã tắt, hết hạn hay hết lượt tự ẩn.', fallbackSource: { file: TET_LANDING, text: "config.get<unknown>(TET_LANDING_COUPON_KEY, '')" } },
+  // Khối 12.12 Trang chủ web + Mini (tubu-w140): mặc định TẮT, chữ chờ chủ duyệt; quá hạn tự ẩn.
+  { key: 'campaign.sale1212_home_enabled', value: false, category: 'campaign', description: 'Bật khối 12.12 ở Trang chủ web và Mini App (đếm ngược, mã đang chạy, combo nổi bật). Tắt thì Trang chủ không đổi gì và không gọi thêm request. Chỉ bật sau khi chủ duyệt chữ.', fallbackSource: { file: SALE_1212, text: 'config.get<unknown>(SALE_1212_ENABLED_KEY, false)' } },
+  { key: 'campaign.sale1212_home_ends_at', value: '2026-12-12T16:59:59.000Z', category: 'campaign', description: 'Hạn của khối 12.12 ở Trang chủ, dạng ISO (UTC). Mặc định 23:59:59 ngày 12/12/2026 giờ Việt Nam. Qua hạn khối tự ẩn, không cần tắt tay.', fallbackSource: { file: SALE_1212, text: 'config.get<unknown>(SALE_1212_ENDS_KEY, TET_DEFAULT_COUNTDOWN_TO)' } },
+  { key: 'campaign.sale1212_home_coupon_code', value: '', category: 'campaign', description: 'Mã giảm giá hiện ở khối 12.12 (để trống = không hiện mã). Chỉ hiện khi mã đang hiệu lực, còn lượt và thuộc loại công khai; mã tắt, hết hạn hay hết lượt tự ẩn.', fallbackSource: { file: SALE_1212, text: "config.get<unknown>(SALE_1212_COUPON_KEY, '')" } },
   { key: 'community.rep_post', value: 5, category: 'community', description: 'Điểm uy tín cộng cho người có bài cộng đồng được đăng', fallbackSource: { file: FEED, text: "get<number>('community.rep_post', 5)" } },
   { key: 'community.rep_answer', value: 2, category: 'community', description: 'Điểm uy tín cộng cho người trả lời bài của người khác', fallbackSource: { file: FEED, text: "get<number>('community.rep_answer', 2)" } },
   { key: 'community.rep_best', value: 10, category: 'community', description: 'Điểm uy tín cộng cho câu trả lời được chọn hay nhất (lần chọn đầu)', fallbackSource: { file: FEED, text: "get<number>('community.rep_best', 10)" } },

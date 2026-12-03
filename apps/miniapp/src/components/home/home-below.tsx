@@ -10,6 +10,8 @@ export { HomeStories } from './home-stories';
 export { PurchasedRail } from '../reorder/purchased-rail';
 // "Đã xem gần đây" ngay dưới Mua lại, cùng khối `purchased` (khách cũ đã đăng nhập): dùng lại dải của Danh mục, dữ liệu chỉ ở máy khách, không thêm sự kiện theo dõi.
 export { RecentlyViewedRail } from '../catalog/recently-viewed-rail';
+// Khối 12.12 (tubu-w140): chỉ dựng khi cờ công khai `sale1212Enabled` bật, nên cờ tắt thì không ai tải mã của nó.
+export { Sale1212Block } from './sale-1212-block';
 // Chỗ gắn khối mùa lễ (Noel Xanh): chỉ đọc cấu hình, mã của mùa ở chunk riêng tải khi `theme.seasonal` bật.
 export { HomeSeasonSlot } from './home-season-slot';
 

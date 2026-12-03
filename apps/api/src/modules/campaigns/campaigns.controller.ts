@@ -4,6 +4,7 @@ import { PublicCache } from '../../common/decorators/public-cache.decorator';
 import { PaginationQuery } from '../../common/pagination';
 import { CampaignsService } from './campaigns.service';
 import { type TetLandingDTO } from './tet-landing';
+import { type Sale1212DTO } from './sale-1212';
 import { CampaignListQuery } from './dto/campaign-query.dto';
 
 /** Banner và trang chiến dịch: công khai, không phụ thuộc người gọi nên cache chung (lọc loại khách làm ở máy khách, trừ khi hỏi `audience`). */
@@ -24,6 +25,14 @@ export class CampaignsController {
   @Get('tet-landing')
   tetLanding(): Promise<TetLandingDTO> {
     return this.campaigns.tetLanding();
+  }
+
+  /** Khối 12.12 Trang chủ (tubu-w140): cờ + hạn + mã banner; tắt hoặc quá hạn thì chỉ `enabled: false`. Khai trước `:slug`. */
+  @Public()
+  @PublicCache('CATALOG')
+  @Get('sale-1212')
+  sale1212(): Promise<Sale1212DTO> {
+    return this.campaigns.sale1212();
   }
 
   /** Slug + ngày sửa cho sitemap web. Phải khai trước `:slug`: Express khớp route theo thứ tự khai. */
