@@ -15,6 +15,7 @@ vi.mock('@/lib/core-http', () => ({ coreHttp: { get: mocks.get } }));
 import { ApiError } from '@/lib/client-api';
 import { EMPTY_SEARCH_STATE, type FilterDraft, type SearchState } from '@/lib/search-state';
 import { FilterSheet, applyLabel } from './filter-sheet';
+import type { FacetOption } from '@tubutree/app-core/browse/facet-filters';
 
 const BRANDS = [{ brand: 'Tubu', count: 28 }, { brand: 'Mộc An', count: 2 }];
 const raw = (total: number) => ({ data: [], meta: { page: 1, limit: 1, total } });
@@ -22,17 +23,17 @@ const catalogPage = (total: number, filtersIgnored = false): CatalogPage => ({ .
 
 let mounted: Rendered | null = null;
 
-function Host({ initialOpen = true, state = EMPTY_SEARCH_STATE, brands = BRANDS, onApply, refillOn }: { initialOpen?: boolean; state?: SearchState; brands?: typeof BRANDS; onApply: (d: FilterDraft) => void; refillOn?: boolean }) {
+function Host({ initialOpen = true, state = EMPTY_SEARCH_STATE, brands = BRANDS, onApply, refillOn, facets }: { initialOpen?: boolean; state?: SearchState; brands?: typeof BRANDS; onApply: (d: FilterDraft) => void; refillOn?: boolean; facets?: FacetOption[] }) {
   const [open, setOpen] = useState(initialOpen);
   return (
     <>
       <button type="button" data-testid="toggle" onClick={() => setOpen((o) => !o)}>bật tắt</button>
-      <FilterSheet open={open} onClose={() => setOpen(false)} state={state} brands={brands} onApply={onApply} refillOn={refillOn} />
+      <FilterSheet open={open} onClose={() => setOpen(false)} state={state} brands={brands} onApply={onApply} refillOn={refillOn} facets={facets} />
     </>
   );
 }
 
-function mount(props: { initialOpen?: boolean; state?: SearchState; brands?: typeof BRANDS; refillOn?: boolean } = {}) {
+function mount(props: { initialOpen?: boolean; state?: SearchState; brands?: typeof BRANDS; refillOn?: boolean; facets?: FacetOption[] } = {}) {
   const onApply = vi.fn();
   mounted = render(<Host {...props} onApply={onApply} />);
   return { onApply, toggle: () => click(mounted!.container.querySelector('[data-testid="toggle"]')) };
@@ -331,5 +332,40 @@ describe('FilterSheet (web) — "Đang ưu đãi" và "Có bản Refill" (w21-01
     expect(query).not.toHaveProperty('hasRefill');
     click(applyBtn());
     expect(p.onApply).toHaveBeenCalledWith(expect.objectContaining({ onSale: undefined, hasRefill: undefined }));
+  });
+
+  it('W131: nhóm "Công dụng" và "Mùi hương" chỉ hiện khoá còn sản phẩm; chọn nhiều khoá, đếm gửi use/scent, áp dụng trả nháp', async () => {
+    const facets: FacetOption[] = [
+      { kind: 'use', key: 'giat', label: 'Giặt giũ', count: 12 },
+      { kind: 'use', key: 'rua-tay', label: 'Rửa tay', count: 10 },
+      { kind: 'use', key: 'toc', label: 'Chăm sóc tóc', count: 0 },
+      { kind: 'scent', key: 'cam', label: 'Cam', count: 8 },
+    ];
+    const p = mount({ facets });
+    await waitForLabel('Xem 7 sản phẩm');
+    expect(btn('Chăm sóc tóc')).toBeNull();
+    expect(document.body.querySelector('[role="group"][aria-label="Công dụng"]')).not.toBeNull();
+    expect(document.body.querySelector('[role="group"][aria-label="Mùi hương"]')).not.toBeNull();
+    click(must('Giặt giũ'));
+    click(must('Rửa tay'));
+    click(must('Cam'));
+    expect(pressed('Giặt giũ')).toBe('true');
+    mocks.get.mockResolvedValue(raw(5));
+    await waitForLabel('Xem 5 sản phẩm');
+    expect(mocks.get).toHaveBeenLastCalledWith('/products', { query: expect.objectContaining({ use: 'giat,rua-tay', scent: 'cam' }) });
+    click(applyBtn());
+    expect(p.onApply).toHaveBeenCalledWith(expect.objectContaining({ use: ['giat', 'rua-tay'], scent: ['cam'] }));
+    click(must('Giặt giũ'));
+    expect(pressed('Giặt giũ')).toBe('false');
+  });
+
+  it('W131: chưa có danh sách khoá (API cũ, đang tải) thì không có hai nhóm; khoá đang chọn từ link vẫn hiện để bỏ chọn', async () => {
+    mount();
+    await waitForLabel('Xem 7 sản phẩm');
+    expect(document.body.querySelector('[role="group"][aria-label="Công dụng"]')).toBeNull();
+    mounted!.unmount();
+    mount({ state: { ...EMPTY_SEARCH_STATE, use: ['giat'] }, facets: [{ kind: 'use', key: 'rua-tay', label: 'Rửa tay', count: 3 }] });
+    await waitForLabel('Xem 7 sản phẩm');
+    expect(pressed('Giặt giũ')).toBe('true');
   });
 });

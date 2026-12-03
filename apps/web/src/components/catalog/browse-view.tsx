@@ -13,7 +13,7 @@ import { softBreakLongWords } from '@tubutree/app-core/browse/soft-break';
 import { scrollDeltaToListTop } from '@tubutree/app-core/browse/scroll';
 import { browseSortOptions, sortForTab, sortTab, type SortTab } from '@tubutree/app-core/browse/sort';
 import { nearCategories, zeroResultBlocks, type SearchCorrection, type ZeroResultBlock } from '@tubutree/app-core/browse/search-ux';
-import { brandsQuery, browseQuery, categoriesQuery } from '@tubutree/app-core/queries/catalog';
+import { brandsQuery, browseQuery, categoriesQuery, productFacetsQuery } from '@tubutree/app-core/queries/catalog';
 import { fillCopy } from '@tubutree/app-core/shop-copy';
 import { browseText } from '@/lib/browse-text';
 import { categoryEntries, segmentLabel, type CategoryEntry } from '@/lib/browse-categories';
@@ -194,6 +194,8 @@ export default function BrowseView({ initial = null, brands: initialBrands, cate
   }, [focusSearch, consumeFocus]);
 
   const brandsQ = useQuery({ ...brandsQuery(coreHttp), staleTime: 60_000, ...(initialBrands ? { initialData: initialBrands } : {}) });
+  // "Công dụng" / "Mùi hương" còn sản phẩm: chưa có (API cũ, đang tải) thì Bộ lọc không mời hai nhóm.
+  const facetsQ = useQuery({ ...productFacetsQuery(coreHttp), staleTime: 60_000 });
   const categoriesQ = useQuery({
     ...categoriesQuery(coreHttp),
     staleTime: 60_000,
@@ -321,7 +323,7 @@ export default function BrowseView({ initial = null, brands: initialBrands, cate
   };
   const applyFilters = (d: FilterDraft) => {
     setFiltersOpen(false);
-    updateList({ brands: d.brands, minPrice: d.minPrice, maxPrice: d.maxPrice, inStock: d.inStock, minRating: d.minRating, onSale: d.onSale, hasRefill: d.hasRefill });
+    updateList({ brands: d.brands, minPrice: d.minPrice, maxPrice: d.maxPrice, inStock: d.inStock, minRating: d.minRating, onSale: d.onSale, hasRefill: d.hasRefill, use: d.use, scent: d.scent });
   };
 
   const root = isBrowseRoot(state);
@@ -468,6 +470,7 @@ export default function BrowseView({ initial = null, brands: initialBrands, cate
               tree={categoriesQ.data}
               brands={brandsQ.data ?? []}
               refillOn={refillOn}
+              facets={facetsQ.data}
               onPickCategory={pickCategory}
               onClearCategory={() => {
                 leaveSearchField();
@@ -671,7 +674,7 @@ export default function BrowseView({ initial = null, brands: initialBrands, cate
         )}
       </ListingLayout>
 
-      <FilterSheet open={filtersOpen} onClose={() => setFiltersOpen(false)} state={state} brands={brandsQ.data ?? []} onApply={applyFilters} refillOn={refillOn} />
+      <FilterSheet open={filtersOpen} onClose={() => setFiltersOpen(false)} state={state} brands={brandsQ.data ?? []} onApply={applyFilters} refillOn={refillOn} facets={facetsQ.data} />
     </div>
   );
 }

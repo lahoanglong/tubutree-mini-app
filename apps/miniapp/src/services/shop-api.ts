@@ -500,6 +500,9 @@ export interface CatalogQuery {
   /** "Đang ưu đãi" (thẻ đang gạch giá) và "Có bản Refill" (chai có gói Refill, và chính gói đó); API trước w21-01 không biết. */
   onSale?: boolean;
   hasRefill?: boolean;
+  /** "Công dụng" và "Mùi hương": khoá cách nhau dấu phẩy (`PRODUCT_FACETS`); API trước W131 không biết. */
+  use?: string;
+  scent?: string;
   /** Ngày VN dạng YYYYMMDD: xoay thứ tự mặc định trong ngày (Gợi ý hôm nay). */
   seed?: string;
 }
@@ -509,7 +512,7 @@ export interface CatalogPage extends PageResponse<ProductCard> {
 }
 
 /** Tham số mà API trước 4b không biết — ValidationPipe `forbidNonWhitelisted` trả 400 nếu gửi. */
-const EXTENDED_CATALOG_PARAMS = ['minPrice', 'maxPrice', 'inStock', 'minRating', 'seed', 'onSale', 'hasRefill'] as const;
+const EXTENDED_CATALOG_PARAMS = ['minPrice', 'maxPrice', 'inStock', 'minRating', 'seed', 'onSale', 'hasRefill', 'use', 'scent'] as const;
 
 /** Chỉ gửi tham số có giá trị — API cũ không bị 400 vì những bộ lọc khách không dùng. */
 export function catalogParams(query: CatalogQuery): Record<string, string | number> {
@@ -526,6 +529,8 @@ export function catalogParams(query: CatalogQuery): Record<string, string | numb
   if (query.minRating != null) params.minRating = query.minRating;
   if (query.onSale) params.onSale = 'true';
   if (query.hasRefill) params.hasRefill = 'true';
+  if (query.use) params.use = query.use;
+  if (query.scent) params.scent = query.scent;
   if (query.seed) params.seed = query.seed;
   return params;
 }
@@ -560,6 +565,12 @@ export interface CategoryDTO {
   /** Cây danh mục (API từ P3a); API cũ trả danh sách phẳng nên thiếu. */
   children?: CategoryDTO[];
 }
+/** Lựa chọn "Công dụng" và "Mùi hương" đang có sản phẩm (`GET /products/facets`); API cũ không có đường này: lỗi nào cũng là danh sách rỗng (Bộ lọc chỉ không mời hai nhóm). */
+export const fetchProductFacets = (): Promise<{ kind: 'use' | 'scent'; key: string; label: string; count: number }[]> =>
+  api
+    .get<{ facets?: { kind: 'use' | 'scent'; key: string; label: string; count: number }[] }>('/products/facets')
+    .then((r) => r.data.facets ?? [])
+    .catch(() => []);
 export const fetchCategories = async () =>
   (await takePublicBlock('categories')) ?? api.get<CategoryDTO[]>('/categories').then((r) => r.data);
 

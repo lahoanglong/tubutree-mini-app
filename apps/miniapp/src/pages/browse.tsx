@@ -8,7 +8,7 @@ import { scrollDeltaToListTop } from '@tubutree/app-core/browse/scroll';
 import { browseSortOptions, sortForTab, sortTab, type SortTab } from '@tubutree/app-core/browse/sort';
 import { nearCategories, type SearchCorrection } from '@tubutree/app-core/browse/search-ux';
 import { fillCopy } from '@tubutree/app-core/shop-copy';
-import { fetchActiveFlashSales, fetchBrands, fetchCatalog, type CatalogPage, type ProductCard, type ProductSuggestion } from '../services/shop-api';
+import { fetchActiveFlashSales, fetchBrands, fetchCatalog, fetchProductFacets, type CatalogPage, type ProductCard, type ProductSuggestion } from '../services/shop-api';
 import { getLoadErrorMessage } from '../services/api';
 import { trackFilterApplied, trackSearchPerformed, trackSearchResultClicked } from '../services/discovery-events';
 import { trackEvent } from '../services/analytics';
@@ -155,6 +155,8 @@ export default function BrowsePage() {
 
   // Brand/category đổi chậm (sync Pancake ~15p/lần) → cache 60s.
   const brands = useQuery({ queryKey: ['brands'], queryFn: fetchBrands, staleTime: 60_000 });
+  // "Công dụng" / "Mùi hương" còn sản phẩm: chưa có (API cũ, đang tải) thì Bộ lọc không mời hai nhóm.
+  const facets = useQuery({ queryKey: ['product-facets'], queryFn: fetchProductFacets, staleTime: 60_000 });
   const categories = useCategories();
   // Chỉ gợi ý khi khách đang gõ: vào thẳng /browse?q=… (link, Back) không được bắn request gợi ý.
   const suggest = useSuggest(editing ? draft : '');
@@ -268,7 +270,7 @@ export default function BrowsePage() {
   const applyFilters = (d: FilterDraft) => {
     for (const t of changedFilterTypes(state, d)) trackFilterApplied(t);
     setFiltersOpen(false);
-    updateList({ brands: d.brands, minPrice: d.minPrice, maxPrice: d.maxPrice, inStock: d.inStock, minRating: d.minRating, onSale: d.onSale, hasRefill: d.hasRefill });
+    updateList({ brands: d.brands, minPrice: d.minPrice, maxPrice: d.maxPrice, inStock: d.inStock, minRating: d.minRating, onSale: d.onSale, hasRefill: d.hasRefill, use: d.use, scent: d.scent });
   };
 
   const hub = hubState;
@@ -526,7 +528,7 @@ export default function BrowsePage() {
         </>
       )}
 
-      <FilterSheet open={filtersOpen} onClose={() => setFiltersOpen(false)} state={state} brands={brands.data ?? []} onApply={applyFilters} refillOn={refillOn} />
+      <FilterSheet open={filtersOpen} onClose={() => setFiltersOpen(false)} state={state} brands={brands.data ?? []} onApply={applyFilters} refillOn={refillOn} facets={facets.data} />
     </Page>
   );
 }

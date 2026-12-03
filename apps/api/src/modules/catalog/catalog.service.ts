@@ -6,8 +6,7 @@ import {
   INFERRABLE_CATALOG_BRANDS,
   inferCatalogBrandFromTitle,
   isGenericCatalogBrand,
-  PRODUCT_SLUGS_LIST_MAX,
-} from '@tubutree/shared-types';
+  PRODUCT_SLUGS_LIST_MAX, PRODUCT_FACETS, parseFacetList, productFacetKeys, type ProductFacetKeys, type ProductFacetKind } from '@tubutree/shared-types';
 import { BadRequestException, Injectable, Logger, NotFoundException, Optional } from '@nestjs/common';
 import { Cron } from '@nestjs/schedule';
 import { Prisma, type Category } from '@prisma/client';
@@ -750,8 +749,48 @@ export class CatalogService {
     if (minRating != null) where.ratingAvg = { gte: minRating };
     if (query.hasRefill) and.push({ id: { in: await this.refillPairIds() } });
     if (query.onSale) and.push({ id: { in: await this.onSaleIds() } });
+    // "Công dụng" / "Mùi hương" suy từ tên (shared-types `PRODUCT_FACETS`): nhiều khoá trong một nhóm là "hoặc", hai nhóm là "và".
+    for (const kind of ['use', 'scent'] as const) {
+      const keys = parseFacetList(kind, query[kind]);
+      if (keys.length > 0) and.push({ id: { in: await this.facetIds(kind, keys) } });
+    }
     if (and.length > 0) where.AND = and;
     return channelProductWhere(where);
+  }
+
+  private readonly facetIndexes = new Map<string, { index: Map<string, ProductFacetKeys>; expiresAt: number }>();
+  private readonly FACET_TTL_MS = 60_000;
+
+  /** Công dụng và mùi hương của từng sản phẩm công khai TRONG KÊNH đang gọi (Mini App ẩn nhóm hàng hạn chế), nhớ 60 giây theo kênh. */
+  private async facetIndex(): Promise<Map<string, ProductFacetKeys>> {
+    const key = channelCacheKey();
+    const hit = this.facetIndexes.get(key);
+    if (hit && hit.expiresAt > Date.now()) return hit.index;
+    const rows = await this.prisma.product.findMany({
+      where: channelProductWhere({ ...PUBLIC_PRODUCT_WHERE }),
+      select: { id: true, name: true, variations: { where: PUBLIC_VARIATION_WHERE, select: { name: true } } },
+    });
+    const index = new Map(rows.map((p) => [p.id, productFacetKeys([p.name, ...p.variations.map((v) => v.name)].join(' '))]));
+    this.facetIndexes.set(key, { index, expiresAt: Date.now() + this.FACET_TTL_MS });
+    return index;
+  }
+
+  private async facetIds(kind: ProductFacetKind, keys: readonly string[]): Promise<string[]> {
+    const wanted = new Set(keys);
+    return [...(await this.facetIndex())].filter(([, f]) => f[kind].some((k) => wanted.has(k))).map(([id]) => id);
+  }
+
+  /** Các lựa chọn "Công dụng" và "Mùi hương" đang có sản phẩm (đếm theo kênh): ô lọc chỉ mời những khoá không dẫn tới danh sách rỗng. */
+  async facets(): Promise<{ facets: { kind: ProductFacetKind; key: string; label: string; count: number }[] }> {
+    const index = await this.facetIndex();
+    const counts = new Map<string, number>();
+    for (const f of index.values()) for (const kind of ['use', 'scent'] as const) for (const k of f[kind]) counts.set(`${kind}:${k}`, (counts.get(`${kind}:${k}`) ?? 0) + 1);
+    return {
+      facets: PRODUCT_FACETS.flatMap((f) => {
+        const count = counts.get(`${f.kind}:${f.key}`) ?? 0;
+        return count > 0 ? [{ kind: f.kind, key: f.key, label: f.label, count }] : [];
+      }),
+    };
   }
 
   private refillIds: { ids: string[]; expiresAt: number } | null = null;

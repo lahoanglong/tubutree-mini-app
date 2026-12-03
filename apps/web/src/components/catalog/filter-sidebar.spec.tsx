@@ -6,18 +6,19 @@ import type { CategoryNode } from '@tubutree/app-core/browse/category-tree';
 import type { CategoryEntry } from '@/lib/browse-categories';
 import { EMPTY_SEARCH_STATE } from '@/lib/search-state';
 import { FilterSidebar } from './filter-sidebar';
+import type { FacetOption } from '@tubutree/app-core/browse/facet-filters';
 
 const ENTRIES: CategoryEntry[] = [
   { kind: 'category', key: 'c-be', label: 'Cho bé', icon: Baby },
   { kind: 'segment', key: 'eco', label: 'Sống xanh', icon: Baby },
 ];
 
-function setup(state = EMPTY_SEARCH_STATE) {
+function setup(state = EMPTY_SEARCH_STATE, facets?: FacetOption[]) {
   const onPickCategory = vi.fn();
   const onClearCategory = vi.fn();
   const onPatch = vi.fn();
   const r = render(
-    <FilterSidebar state={state} entries={ENTRIES} brands={[{ brand: 'Visante', count: 3 }, { brand: 'Hector', count: 2 }]} onPickCategory={onPickCategory} onClearCategory={onClearCategory} onPatch={onPatch} />,
+    <FilterSidebar state={state} entries={ENTRIES} brands={[{ brand: 'Visante', count: 3 }, { brand: 'Hector', count: 2 }]} facets={facets} onPickCategory={onPickCategory} onClearCategory={onClearCategory} onPatch={onPatch} />,
   );
   return { c: r.container, onPickCategory, onClearCategory, onPatch };
 }
@@ -151,5 +152,32 @@ describe('FilterSidebar — cây danh mục và thương hiệu', () => {
     const { c } = mount({ ...EMPTY_SEARCH_STATE, brands: ['Nhãn 9'] }, BRANDS);
     expect(brandLabels(c)).toEqual([...BRANDS.slice(0, 6).map((b) => b.brand), 'Nhãn 9']);
     expect(mount(EMPTY_SEARCH_STATE, BRANDS.slice(0, 6)).c.textContent).not.toContain('Thêm');
+  });
+});
+
+describe('FilterSidebar — Công dụng và Mùi hương (W131)', () => {
+  const FACETS: FacetOption[] = [
+    { kind: 'use', key: 'giat', label: 'Giặt giũ', count: 12 },
+    { kind: 'use', key: 'rua-tay', label: 'Rửa tay', count: 10 },
+    { kind: 'use', key: 'toc', label: 'Chăm sóc tóc', count: 0 },
+    { kind: 'scent', key: 'cam', label: 'Cam', count: 8 },
+  ];
+
+  it('chỉ mời khoá còn sản phẩm; chọn một khoá gửi onPatch với danh sách mới, bỏ chọn thì gỡ khoá đó', () => {
+    const { c, onPatch } = setup(EMPTY_SEARCH_STATE, FACETS);
+    expect(c.textContent).toContain('Công dụng');
+    expect(c.textContent).toContain('Mùi hương');
+    expect(c.textContent).not.toContain('Chăm sóc tóc');
+    click(byText(c, 'label', 'Giặt giũ'));
+    expect(onPatch).toHaveBeenLastCalledWith(expect.objectContaining({ use: ['giat'] }));
+    const { c: c2, onPatch: p2 } = setup({ ...EMPTY_SEARCH_STATE, use: ['giat', 'rua-tay'] }, FACETS);
+    click(byText(c2, 'label', 'Giặt giũ'));
+    expect(p2).toHaveBeenLastCalledWith(expect.objectContaining({ use: ['rua-tay'] }));
+  });
+
+  it('chưa có danh sách khoá (API cũ, đang tải): không có hai nhóm', () => {
+    const { c } = setup();
+    expect(c.textContent).not.toContain('Công dụng');
+    expect(c.textContent).not.toContain('Mùi hương');
   });
 });

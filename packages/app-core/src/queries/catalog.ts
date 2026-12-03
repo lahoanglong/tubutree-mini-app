@@ -6,6 +6,7 @@ import {
   fetchCategories,
   fetchForYou,
   fetchProduct,
+  fetchProductFacets,
   fetchProducts,
   fetchProductsBySlugs,
   fetchRelated,
@@ -29,6 +30,7 @@ export const boughtTogetherQuery = (http: HttpClient, slug: string) => ({
   queryFn: () => fetchBoughtTogether(http, slug),
 });
 export const brandsQuery = (http: HttpClient) => ({ queryKey: ['brands'] as const, queryFn: () => fetchBrands(http) });
+export const productFacetsQuery = (http: HttpClient) => ({ queryKey: ['product-facets'] as const, queryFn: () => fetchProductFacets(http) });
 export const categoriesQuery = (http: HttpClient) => ({ queryKey: ['categories'] as const, queryFn: () => fetchCategories(http) });
 export const forYouQuery = (http: HttpClient) => ({ queryKey: ['for-you'] as const, queryFn: () => fetchForYou(http) });
 /** Ô gợi ý tìm kiếm chung; ô chọn sản phẩm của cộng đồng và của CTV dùng khoá riêng (`suggest`, `ctv-suggest`) cùng queryFn này. */

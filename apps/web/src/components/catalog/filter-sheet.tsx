@@ -5,6 +5,7 @@ import { useQuery } from '@tanstack/react-query';
 import type { CatalogPage } from '@tubutree/app-core/api/catalog';
 import { catalogCountQuery } from '@tubutree/app-core/queries/catalog';
 import { offeredIntentFilters } from '@tubutree/app-core/browse/intent-filters';
+import { FACET_GROUP_LABEL, offeredFacets, toggleFacet, type FacetOption } from '@tubutree/app-core/browse/facet-filters';
 import { hasBrandChoice } from '@tubutree/app-core/merch/brand-showcase';
 import { browseText } from '@/lib/browse-text';
 import { coreHttp } from '@/lib/core-http';
@@ -48,9 +49,11 @@ interface FilterSheetProps {
   brands: { brand: string; count: number }[];
   onApply: (draft: FilterDraft) => void;
   refillOn?: boolean;
+  /** Lựa chọn "Công dụng" và "Mùi hương" còn sản phẩm (`GET /products/facets`); chưa có thì Bộ lọc không mời hai nhóm. */
+  facets?: FacetOption[];
 }
 
-function FilterSheetBody({ open, onClose, state, brands, onApply, refillOn = false }: FilterSheetProps) {
+function FilterSheetBody({ open, onClose, state, brands, onApply, refillOn = false, facets }: FilterSheetProps) {
   const [draft, setDraft] = useState<FilterDraft>(() => draftFromState(state));
   const appliedDraft = useRef<FilterDraft | null>(null);
   const [wasOpen, setWasOpen] = useState(open);
@@ -139,6 +142,19 @@ function FilterSheetBody({ open, onClose, state, brands, onApply, refillOn = fal
           {browseText.filter.rating4}
         </Chip>
       </FilterGroup>
+      {(['use', 'scent'] as const).map((kind) => {
+        const options = offeredFacets(facets, state)[kind];
+        if (options.length === 0) return null;
+        return (
+          <FilterGroup key={kind} title={FACET_GROUP_LABEL[kind]}>
+            {options.map((o) => (
+              <Chip key={o.key} selected={(draft[kind] ?? []).includes(o.key)} onPress={() => setDraft((d) => ({ ...d, ...toggleFacet(d, kind, o.key) }))}>
+                {o.label}
+              </Chip>
+            ))}
+          </FilterGroup>
+        );
+      })}
       {/* Chỉ một nhãn thật (hay chỉ "Tubu Tree") thì không có gì để chọn: ẩn cả nhóm (W47, `hasBrandChoice`). */}
       {hasBrandChoice(brands) && (
         <FilterGroup title={browseText.filter.brand} scroll>

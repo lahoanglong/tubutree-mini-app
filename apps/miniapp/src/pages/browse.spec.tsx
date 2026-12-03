@@ -5,7 +5,7 @@ import type { ReactNode } from 'react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
-  navigate: vi.fn(), fetchCatalog: vi.fn(), fetchBrands: vi.fn(), fetchCategories: vi.fn(), suggestProductsMeta: vi.fn(), coreGet: vi.fn(), fetchProducts: vi.fn(),
+  navigate: vi.fn(), fetchCatalog: vi.fn(), fetchBrands: vi.fn(), fetchProductFacets: vi.fn(), fetchCategories: vi.fn(), suggestProductsMeta: vi.fn(), coreGet: vi.fn(), fetchProducts: vi.fn(),
   routerNavigate: undefined as undefined | ((to: string) => void),
   trackFilterApplied: vi.fn(), trackSearchPerformed: vi.fn(), trackSearchResultClicked: vi.fn(), trackEvent: vi.fn(),
   getPublicConfig: vi.fn((): Promise<unknown> => Promise.reject(new Error('không có cấu hình'))),
@@ -18,7 +18,7 @@ vi.mock('zmp-ui', async (importOriginal) => ({
 }));
 vi.mock('../services/shop-api', () => ({
   fetchProducts: mocks.fetchProducts,
-  fetchCatalog: mocks.fetchCatalog, fetchBrands: mocks.fetchBrands, fetchCategories: mocks.fetchCategories,
+  fetchCatalog: mocks.fetchCatalog, fetchBrands: mocks.fetchBrands, fetchProductFacets: mocks.fetchProductFacets, fetchCategories: mocks.fetchCategories,
   suggestProductsMeta: mocks.suggestProductsMeta, fetchActiveFlashSales: vi.fn().mockResolvedValue([]), getCart: vi.fn(), getPublicConfig: mocks.getPublicConfig,
   fetchProductsBySlugs: vi.fn().mockResolvedValue([{ id: 'id-old-1', slug: 'old-1', brand: 'Tubu', name: 'Sản phẩm xem trước', thumbnail: null, basePrice: 45000, salePrice: null, isFeatured: false, inStock: true }]),
 }));
@@ -111,6 +111,7 @@ describe('BrowsePage (DS v2, spec 5b.2)', () => {
     mocks.auth = { status: 'idle', user: null };
     mocks.fetchCatalog.mockResolvedValue(pageOf([card('p1', 'Nước rửa chén'), card('p2', 'Xà phòng')]));
     mocks.fetchBrands.mockResolvedValue([{ brand: 'Tubu', count: 2 }]);
+    mocks.fetchProductFacets.mockResolvedValue([]);
     mocks.fetchCategories.mockResolvedValue([]);
     mocks.suggestProductsMeta.mockResolvedValue({ items: [], corrected: false, didYouMean: null });
     mocks.coreGet.mockResolvedValue({ data: [], meta: { page: 1, limit: 10, total: 0 } });

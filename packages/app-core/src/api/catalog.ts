@@ -113,6 +113,9 @@ export interface CatalogQuery {
   onSale?: boolean;
   /** "Có bản Refill": chai có gói Refill và chính gói đó. API trước w21-01 không biết tham số này. */
   hasRefill?: boolean;
+  /** "Công dụng" và "Mùi hương": khoá cách nhau dấu phẩy (`PRODUCT_FACETS`). API trước W131 không biết hai tham số này. */
+  use?: string;
+  scent?: string;
   /** Ngày VN `YYYYMMDD` (`vnDateSeed`): xoay thứ tự mặc định ổn định trong ngày cho Gợi ý hôm nay. API cũ không biết tham số này. */
   seed?: string;
 }
@@ -215,6 +218,15 @@ export interface BrandCount {
   tagline?: string | null;
 }
 export const fetchBrands = (http: HttpClient) => http.get<BrandCount[]>('/brands');
+/**
+ * Các lựa chọn "Công dụng" và "Mùi hương" đang có sản phẩm (`GET /products/facets`). API trước W131 không có đường này (đi vào `products/:slug`
+ * và trả 404): lỗi nào cũng thành danh sách rỗng, Bộ lọc chỉ không mời hai nhóm, không hỏng.
+ */
+export const fetchProductFacets = (http: HttpClient): Promise<{ kind: 'use' | 'scent'; key: string; label: string; count: number }[]> =>
+  http
+    .get<{ facets?: { kind: 'use' | 'scent'; key: string; label: string; count: number }[] }>('/products/facets')
+    .then((r) => r.facets ?? [])
+    .catch(() => []);
 export const fetchRelated = (http: HttpClient, slug: string) => http.get<ProductCard[]>(`/products/${slug}/related`);
 /**
  * Feed "Dành cho bạn" — gợi ý cá nhân hoá (cần đăng nhập). `seed` (ngày VN) xoay thứ tự trong ngày; API cũ từ chối tham số lạ bằng 400
@@ -259,7 +271,7 @@ export const suggestProductsMeta = (http: HttpClient, q: string) =>
 export const fetchCategories = (http: HttpClient) => http.get<CategoryDTO[]>('/categories');
 
 /** Tham số mà API trước 4b không biết — ValidationPipe `forbidNonWhitelisted` trả 400 nếu gửi. */
-const EXTENDED_CATALOG_PARAMS = ['minPrice', 'maxPrice', 'inStock', 'minRating', 'seed', 'onSale', 'hasRefill'] as const;
+const EXTENDED_CATALOG_PARAMS = ['minPrice', 'maxPrice', 'inStock', 'minRating', 'seed', 'onSale', 'hasRefill', 'use', 'scent'] as const;
 
 /** Chỉ gửi tham số có giá trị — API cũ không bị 400 vì những bộ lọc khách không dùng. */
 export function catalogParams(query: CatalogQuery): Record<string, string | number> {
@@ -276,6 +288,8 @@ export function catalogParams(query: CatalogQuery): Record<string, string | numb
   if (query.minRating != null) params.minRating = query.minRating;
   if (query.onSale) params.onSale = 'true';
   if (query.hasRefill) params.hasRefill = 'true';
+  if (query.use) params.use = query.use;
+  if (query.scent) params.scent = query.scent;
   if (query.seed) params.seed = query.seed;
   return params;
 }
