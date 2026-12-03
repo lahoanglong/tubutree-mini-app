@@ -632,6 +632,15 @@ describe('/san-pham/[slug] — SEO (BUYERWEB-16)', () => {
     expect((m.twitter as { card: string }).card).toBe('summary_large_image');
   });
 
+  it('robots: còn phân loại bán được thì lập chỉ mục (không khai robots); hết phân loại thì noindex,follow và canonical vẫn là đường dẫn trơn', async () => {
+    api.product = PRODUCT;
+    expect((await generateMetadata({ params: Promise.resolve({ slug: 'x' }) })).robots).toBeUndefined();
+    api.product = { ...PRODUCT, variations: [] };
+    const m = await generateMetadata({ params: Promise.resolve({ slug: 'dau-goi-bo-ket' }) });
+    expect(m.robots).toEqual({ index: false, follow: true });
+    expect(m.alternates?.canonical).toBe('/san-pham/dau-goi-bo-ket');
+  });
+
   it('không có ảnh: og:image và twitter dùng ảnh mặc định của site (thẻ chia sẻ không trống)', async () => {
     api.product = { ...PRODUCT, images: [], thumbnail: null };
     const m = await generateMetadata({ params: Promise.resolve({ slug: 'x' }) });

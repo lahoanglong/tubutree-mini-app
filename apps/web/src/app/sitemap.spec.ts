@@ -264,6 +264,16 @@ describe('sitemap', () => {
     expect(mocks.getProducts.mock.calls.map(([p]) => p.page)).toEqual(['1', '2']);
   });
 
+  it('món không còn phân loại bán được (thẻ thiếu repVariationId) không vào sitemap vì trang của nó noindex', async () => {
+    mocks.getProducts.mockResolvedValueOnce([{ slug: 'ban-duoc', repVariationId: 'v1' }, { slug: 'het-phan-loai' }, { slug: 'ban-duoc-2', repVariationId: 'v2' }]);
+    expect(productUrls(await sitemap()).map((e) => e.url)).toEqual(['https://app.tubutree.com/san-pham/ban-duoc', 'https://app.tubutree.com/san-pham/ban-duoc-2']);
+  });
+
+  it('API bản cũ không trả repVariationId ở dòng nào: giữ nguyên mọi sản phẩm, không đoán', async () => {
+    mocks.getProducts.mockResolvedValueOnce(products(1, 3));
+    expect(productUrls(await sitemap())).toHaveLength(3);
+  });
+
   it('dừng ở trần số trang dù API vẫn trả trang đầy', async () => {
     mocks.getProducts.mockImplementation(async ({ page }: { page: string }) => products((Number(page) - 1) * 100, 100));
     const out = await sitemap();
