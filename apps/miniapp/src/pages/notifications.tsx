@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef } from 'react';
 import { loadMoreFailed } from '@tubutree/app-core/client-copy';
 import { Page, useNavigate } from 'zmp-ui';
-import { useInfiniteQuery, useQueryClient, type InfiniteData } from '@tanstack/react-query';
+import { useInfiniteQuery, useQuery, useQueryClient, type InfiniteData } from '@tanstack/react-query';
 import { ME_SUMMARY_KEY } from '@tubutree/app-core/api/me-summary';
 import {
   CheckCircle2, Truck, PackageCheck, Receipt, FileText, Coins,
@@ -23,6 +23,9 @@ import {
   NOTIFICATION_GROUP_TABS,
 } from '@tubutree/app-core/notification-route';
 import { nextNotificationCursor, notificationsInfiniteQuery } from '@tubutree/app-core/queries/account';
+import { reviewReminderQuery } from '@tubutree/app-core/review-reminder';
+import { ReviewReminderCardView } from '../components/notifications/review-reminder-card';
+import { CART_WAITING_COPY, cartWaitingQuery } from '@tubutree/app-core/cart-waiting';
 import { coreHttp } from '../services/core-http';
 import type { NotificationCursor } from '@tubutree/app-core/api/account';
 import { getErrorMessage, getLoadErrorMessage, isStaleStateError } from '../services/api';
@@ -42,6 +45,7 @@ import { fetchPurchasedItems } from '../services/shop-api';
 import { trackReorderReminderCta } from '../services/buy-flow-events';
 import { formatDate, formatDateTime } from '../utils/format';
 import { Button as DsButton } from '../components/ui/button';
+import { Box } from '../components/ui/box';
 import { Card } from '../components/ui/card';
 import { Chip } from '../components/ui/chip';
 import { Icon } from '../components/ui/icon';
@@ -160,6 +164,25 @@ export default function NotificationsPage() {
     enabled: phase === 'authenticated',
   });
   const list = notifQ.data?.pages.flat();
+  // Thẻ "Đánh giá món đã mua" (cờ reviews.reminder_card_enabled): cờ tắt, API cũ hay lỗi mạng thì không có thẻ, không ảnh hưởng danh sách.
+  const reminderQ = useQuery({ ...reviewReminderQuery(coreHttp), enabled: phase === 'authenticated' });
+  // Thẻ "Giỏ hàng đang chờ bạn" (cờ cart.waiting_card_enabled): cờ tắt, API cũ hay lỗi mạng thì không có thẻ, không ảnh hưởng danh sách.
+  const cartWaitingQ = useQuery({ ...cartWaitingQuery(coreHttp), enabled: phase === 'authenticated' });
+  const cartWaitingCard = cartWaitingQ.data ? (
+    <section aria-label={CART_WAITING_COPY.title} data-testid="cart-waiting">
+      <Card variant="outline">
+        <Text variant="body-sm" as="div" style={{ fontWeight: 600 }}>
+          {CART_WAITING_COPY.title}
+        </Text>
+        <Text variant="body-sm" tone="secondary" as="div">
+          {CART_WAITING_COPY.sub(cartWaitingQ.data)}
+        </Text>
+        <DsButton variant="secondary" onPress={() => navigate('/cart')}>
+          {CART_WAITING_COPY.cta}
+        </DsButton>
+      </Card>
+    </section>
+  ) : null;
   // Đếm chưa đọc của cả hộp thư (tin chưa đọc có thể nằm ngoài các trang đã nạp), cùng nguồn /me/summary với chuông, Cá nhân và thanh đáy.
   // staleTime 0: summary Trang chủ vừa tải (mặc định tươi 10 giây) có thể chưa có tin mới mà danh sách ở đây đã có.
   const summaryUnread = useMeSummary({ enabled: phase === 'authenticated', select: (s) => s.unreadNotifications, staleTime: 0 }).data;
@@ -377,6 +400,8 @@ export default function NotificationsPage() {
           <ErrorState message={getLoadErrorMessage(notifQ.error)} onRetry={() => notifQ.refetch()} />
         ) : list && list.length > 0 ? (
           <div className="tubu-nums" style={{ padding: 16, display: 'flex', flexDirection: 'column', gap: 8 }}>
+            {reminderQ.data && <ReviewReminderCardView card={reminderQ.data} navigate={navigate} />}
+            {cartWaitingCard}
             <div role="group" aria-label="Lọc thông báo theo nhóm" data-notification-groups style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 'var(--space-inline-sm)' }}>
               {NOTIFICATION_GROUP_TABS.map((t) => (
                 <Chip key={t.key} selected={group === t.key} onPress={() => setGroup(t.key)}>
@@ -466,11 +491,19 @@ export default function NotificationsPage() {
             )}
           </div>
         ) : (
-          <EmptyState
-            art="leaf"
-            heading="Chưa có thông báo nào"
-            body="Cập nhật đơn hàng và ưu đãi sẽ hiện ở đây."
-          />
+          <>
+            {reminderQ.data && (
+              <Box p={4}>
+                <ReviewReminderCardView card={reminderQ.data} navigate={navigate} />
+              </Box>
+            )}
+            {cartWaitingCard && <Box p={4}>{cartWaitingCard}</Box>}
+            <EmptyState
+              art="leaf"
+              heading="Chưa có thông báo nào"
+              body="Cập nhật đơn hàng và ưu đãi sẽ hiện ở đây."
+            />
+          </>
         )}
       </AuthGate>
 

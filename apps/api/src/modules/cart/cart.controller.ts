@@ -2,6 +2,7 @@ import { BadRequestException, Body, Controller, Delete, Get, Optional, Param, Pa
 import { Throttle } from '@nestjs/throttler';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { CartService } from './cart.service';
+import { CartWaitingService } from './cart-waiting.service';
 import { toPublicCart, type LineFulfiller } from '../checkout/checkout-split';
 import { WasteGiftAttachService } from '../waste-exchange/catalog/waste-gift-attach.service';
 import { GIFT_TRIAL_DISABLED_MESSAGE, GiftTrialService } from '../gift-tiers/gift-trial.service';
@@ -13,6 +14,7 @@ export class CartController {
     private readonly cart: CartService,
     private readonly gifts: WasteGiftAttachService,
     @Optional() private readonly giftTrial?: GiftTrialService,
+    @Optional() private readonly waiting?: CartWaitingService,
   ) {}
 
   /**
@@ -25,6 +27,12 @@ export class CartController {
     const giftTrial = (await this.giftTrial?.summaryFor(userId, cart.items)) ?? null;
     // Cờ commerce.gift_trial_enabled tắt (hoặc không còn quà nào còn hàng) thì không có `giftTrial`: giỏ giống hệt trước.
     return { ...toPublicCart(cart), pendingGiftRedemptions, ...(giftTrial ? { giftTrial } : {}) };
+  }
+
+  /** Thẻ "Giỏ hàng đang chờ bạn" ở hộp thông báo (cờ `cart.waiting_card_enabled`): tính tại chỗ, không gửi tin ra ngoài. Cờ tắt → `{ card: null }`. */
+  @Get('waiting')
+  cartWaiting(@CurrentUser('sub') userId: string) {
+    return this.waiting?.forUser(userId) ?? { card: null };
   }
 
   @Get()

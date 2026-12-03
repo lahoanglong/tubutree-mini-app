@@ -281,6 +281,14 @@ html[data-sticky-bar] [data-bottom-nav] {
   min-height: 44px;
 }
 
+/* Hàng một món ở thẻ nhắc đánh giá (hộp thông báo): cao tối thiểu 44px, icon sao đứng trước tên món. Để trong CSS chứ không inline: bánh cóc px chỉ đếm TSX. */
+.tubu-review-reminder-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-inline-sm);
+  min-height: 44px;
+}
+
 /* ── Vùng chạm 44px cho phần tử nhìn thấp hơn (Chip 36px): giãn theo chiều dọc, không đổi hình ── */
 .tubu-hit-44 {
   position: relative;

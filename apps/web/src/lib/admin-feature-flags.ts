@@ -274,6 +274,22 @@ export const FEATURE_FLAGS: FeatureFlag[] = [
     offWarning: 'Ô gói quà ẩn khỏi thanh toán. Đơn đã đặt kèm gói quà vẫn giữ dòng "Gói quà" trong ghi chú để kho gói.',
   },
   {
+    key: 'reviews.reminder_card_enabled',
+    label: 'Thẻ nhắc "Đánh giá món đã mua" trong hộp thông báo',
+    description: 'Hộp thông báo (Mini App và web) hiện một thẻ ở đầu danh sách khi có đơn đã giao đủ 3 ngày (không quá 14 ngày) mà khách còn món chưa đánh giá: nêu tối đa 3 món, chạm một món là mở đúng form đánh giá của món đó. Chỉ tính tại chỗ khi khách mở hộp thông báo, KHÔNG gửi Zalo, email hay SMS.',
+    fallback: false,
+    onWarning: 'Khách có đơn đã giao đủ 3 ngày sẽ thấy thẻ nhắc đánh giá ở hộp thông báo. Không có tin nào gửi ra ngoài app.',
+    offWarning: 'Thẻ nhắc biến mất khỏi hộp thông báo. Tin mời đánh giá gửi theo giờ (REVIEW_REQUEST) không bị ảnh hưởng.',
+  },
+  {
+    key: 'cart.waiting_card_enabled',
+    label: 'Thẻ "Giỏ hàng đang chờ bạn" trong hộp thông báo',
+    description: 'Hộp thông báo (Mini App và web) hiện một thẻ ở đầu danh sách khi giỏ của khách còn món, không đổi từ 2 giờ và chưa quá 14 ngày: nêu số món, tên vài món và nút "Xem giỏ". Giỏ lưu theo tài khoản nên món thêm ở web hay Mini App đều hiện. Chỉ tính tại chỗ khi khách mở hộp thông báo, KHÔNG gửi Zalo, email hay SMS (tin nhắc ngoài app là việc của cờ remarketing).',
+    fallback: false,
+    onWarning: 'Khách có giỏ bỏ quên từ 2 giờ sẽ thấy thẻ nhắc ở hộp thông báo. Không có tin nào gửi ra ngoài app.',
+    offWarning: 'Thẻ nhắc biến mất khỏi hộp thông báo. Tin nhắc giỏ bỏ quên gửi ra ngoài (remarketing) không bị ảnh hưởng.',
+  },
+  {
     key: 'coupons.claim_expiry_notice_enabled',
     label: 'Nhắc mã đã lưu sắp hết hạn (trong app)',
     description: 'Mỗi ngày lúc 9h30, khách đã đăng nhập có mã ẩn đã nhận vào ví (thẻ in, link, gõ mã) hết hạn trong 48 giờ tới mà chưa dùng sẽ thấy một tin "Voucher … sắp hết hạn" trong hộp thông báo, đúng một tin cho mỗi mã. Mã đã tắt, hết lượt dùng chung hoặc khách đã dùng thì không nhắc. KHÔNG gửi Zalo, email hay SMS; khách tắt nhóm tin khuyến mãi thì không nhận.',

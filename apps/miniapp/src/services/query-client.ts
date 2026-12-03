@@ -89,6 +89,8 @@ export function createQueryClient(): QueryClient {
   });
   // Danh sách sản phẩm đổi chậm (đồng bộ Pancake ~15 phút): quay lại trong 60 giây thì dùng lại, không gọi lại cả sort=best_seller.
   for (const key of CATALOG_KEYS) client.setQueryDefaults(key, { staleTime: CATALOG_STALE_MS });
+  // Giỏ lưu theo tài khoản và dùng chung với web: thêm món ở web rồi quay lại Mini App phải thấy giỏ mới (mặc định chỉ refetch khi đang lỗi). Chỉ gọi lại khi đã cũ (10 giây).
+  client.setQueryDefaults(['cart'], { refetchOnWindowFocus: true });
   activeClient = client;
   return client;
 }

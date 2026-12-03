@@ -82,6 +82,8 @@ export function createQueryClient(): QueryClient {
   // Danh mục sản phẩm đổi chậm (đồng bộ Pancake ~15 phút): quay lại trong 60 giây thì dùng lại, không gọi mạng.
   client.setQueryDefaults(['products'], { staleTime: CATALOG_STALE_MS });
   client.setQueryDefaults(['storefront-categories'], { staleTime: CATALOG_STALE_MS });
+  // Giỏ lưu theo tài khoản và dùng chung với Mini App: thêm món ở app rồi quay lại tab web đang mở phải thấy giỏ mới. Chỉ khi dữ liệu đã cũ (staleTime) mới gọi lại.
+  client.setQueryDefaults(['cart'], { refetchOnWindowFocus: true });
   // Cấu hình công khai (/config/public) có nhiều trang cùng đọc; trang nào không tự đặt staleTime thì mount lại là gọi thêm một lần.
   client.setQueryDefaults(['public-config'], { staleTime: PUBLIC_CONFIG_STALE_MS });
   return client;

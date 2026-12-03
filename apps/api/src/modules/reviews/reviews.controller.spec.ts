@@ -6,6 +6,7 @@ import { PUBLIC_CACHE_POLICY_KEY } from '../../common/decorators/public-cache.de
 import { IS_PUBLIC_KEY } from '../../common/decorators/public.decorator';
 import { ReviewsController } from './reviews.controller';
 import { ReviewsService } from './reviews.service';
+import { ReviewReminderService } from './review-reminder.service';
 
 describe('ReviewsController — danh sách đánh giá công khai (L3-13)', () => {
   it('GET products/:slug/reviews công khai, cache USER_CONTENT (đánh giá mới duyệt hiện chậm tối đa 60 giây ở CDN)', () => {
@@ -32,7 +33,10 @@ describe('GET /products/:slug/reviews: tham số lọc rating, media qua HTTP', 
   beforeAll(async () => {
     const moduleRef = await Test.createTestingModule({
       controllers: [ReviewsController],
-      providers: [{ provide: ReviewsService, useValue: { listByProduct } }],
+      providers: [
+        { provide: ReviewsService, useValue: { listByProduct } },
+        { provide: ReviewReminderService, useValue: { forUser: jest.fn() } },
+      ],
     }).compile();
     app = moduleRef.createNestApplication({ logger: false });
     app.useGlobalPipes(createValidationPipe());
