@@ -49,7 +49,15 @@ export class BadgesService {
   /** Cấp mọi huy hiệu đã đạt cho một khách (`userId`) hoặc mọi khách (null). Trả số dòng mới theo huy hiệu. */
   async award(userId: string | null, now: Date = new Date()): Promise<Record<BadgeId, number>> {
     const added = {} as Record<BadgeId, number>;
-    for (const badge of BADGE_IDS) added[badge] = await this.prisma.$executeRaw(grantBadgeSql(badge, userId, now));
+    for (const badge of BADGE_IDS) {
+      // Một huy hiệu lỗi (dữ liệu bẩn) không được chặn 7 huy hiệu còn lại.
+      try {
+        added[badge] = await this.prisma.$executeRaw(grantBadgeSql(badge, userId, now));
+      } catch (err) {
+        added[badge] = 0;
+        this.logger.error(`Cấp huy hiệu ${badge} lỗi: ${err instanceof Error ? err.message : err}`);
+      }
+    }
     return added;
   }
 
