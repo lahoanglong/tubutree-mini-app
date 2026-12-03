@@ -1,0 +1,30 @@
+diff --git a/apps/api/prisma/migrations/20261204120000_tubu_w166_wishlist_price_at_save/migration.sql b/apps/api/prisma/migrations/20261204120000_tubu_w166_wishlist_price_at_save/migration.sql
+new file mode 100644
+index 000000000..ae763054a
+--- /dev/null
++++ b/apps/api/prisma/migrations/20261204120000_tubu_w166_wishlist_price_at_save/migration.sql
+@@ -0,0 +1,3 @@
++-- W166: giá lúc lưu yêu thích. Một cột null, không mặc định, không backfill: dòng cũ để NULL (không điền ngược bằng giá hôm nay vì nhãn
++-- "giảm từ khi bạn lưu" sẽ nói sai). Máy chủ tự tính lúc thêm dòng mới (giá niêm yết đang bán thấp nhất của phân loại còn bán, không tính Giờ vàng).
++ALTER TABLE "wishlists" ADD COLUMN IF NOT EXISTS "priceAtSave" INTEGER;
+diff --git a/apps/api/prisma/schema.prisma b/apps/api/prisma/schema.prisma
+index 3897c72f2..f6448333c 100644
+--- a/apps/api/prisma/schema.prisma
++++ b/apps/api/prisma/schema.prisma
+@@ -3648,10 +3648,12 @@ model SystemConfigHistory {
+ }
+ 
+ model Wishlist {
+-  id        String   @id @default(cuid())
+-  userId    String
+-  productId String
+-  createdAt DateTime @default(now())
++  id          String   @id @default(cuid())
++  userId      String
++  productId   String
++  createdAt   DateTime @default(now())
++  /// Giá niêm yết đang bán thấp nhất (min(salePrice ?? retailPrice) của phân loại còn bán, giá hợp lệ, không tính Giờ vàng) lúc khách lưu, để hiện "giảm X% từ khi bạn lưu". NULL ở dòng lưu trước cột này và không điền ngược.
++  priceAtSave Int?
+ 
+   @@unique([userId, productId])
+   @@index([userId])
