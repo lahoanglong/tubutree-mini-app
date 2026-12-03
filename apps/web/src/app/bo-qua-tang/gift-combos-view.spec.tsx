@@ -9,7 +9,8 @@ import { smallTouchTargets, unnamedControls } from '@/test-utils/a11y';
 
 // Trang Bộ quà tặng & combo khởi đầu (web): combo thật với giá tính từ giá món, hai mốc đọc từ máy chủ, thêm cả combo một chạm, trạng thái trống.
 
-const mocks = vi.hoisted(() => ({ get: vi.fn(), addAll: vi.fn(), push: vi.fn(), phase: 'authenticated' as string }));
+const mocks = vi.hoisted(() => ({ get: vi.fn(), addAll: vi.fn(), push: vi.fn(), phase: 'authenticated' as string, referralCode: 'CTV123' as string | null }));
+vi.mock('@/lib/auth-context', () => ({ useAuth: () => ({ user: mocks.referralCode ? { id: 'u1', referralCode: mocks.referralCode } : null, status: 'authenticated', initialized: true }) }));
 vi.mock('@/lib/core-http', () => ({ coreHttp: { get: mocks.get } }));
 vi.mock('@/lib/shop-combo', () => ({ addAllToCart: mocks.addAll }));
 vi.mock('@/lib/auth-phase', () => ({ useAuthPhase: () => mocks.phase }));
@@ -53,6 +54,37 @@ beforeEach(() => {
 afterEach(() => {
   mounted.forEach((m) => m.unmount());
   mounted = [];
+});
+
+describe('GiftCombosView (/bo-qua-tang): chia sẻ (tubu-w119)', () => {
+  const shareBtn = (c: HTMLElement) => Array.from(c.querySelectorAll('button')).find((b) => b.textContent?.includes('Chia sẻ'))!;
+  afterEach(() => {
+    Object.defineProperty(navigator, 'share', { value: undefined, configurable: true });
+    mocks.referralCode = 'CTV123';
+  });
+
+  it('nút Chia sẻ ở đầu trang: hộp chia sẻ nhận tên trang và link /bo-qua-tang kèm mã giới thiệu của người chia sẻ', async () => {
+    const share = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, 'share', { value: share, configurable: true });
+    const c = await mount(landing());
+    click(shareBtn(c));
+    await flush(4);
+    expect(share).toHaveBeenCalledTimes(1);
+    const arg = share.mock.calls[0]![0] as { title: string; url: string; text: string };
+    expect(arg.title).toBe('Bộ quà tặng & combo khởi đầu');
+    expect(arg.url).toBe(`${window.location.origin}/bo-qua-tang?ref=CTV123`);
+    expect(arg.text.length).toBeGreaterThan(0);
+  });
+
+  it('chưa đăng nhập: link thường, không mang mã nào', async () => {
+    mocks.referralCode = null;
+    const share = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, 'share', { value: share, configurable: true });
+    const c = await mount(landing());
+    click(shareBtn(c));
+    await flush(4);
+    expect((share.mock.calls[0]![0] as { url: string }).url).toBe(`${window.location.origin}/bo-qua-tang`);
+  });
 });
 
 describe('GiftCombosView (/bo-qua-tang)', () => {

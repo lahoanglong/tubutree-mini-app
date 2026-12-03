@@ -47,6 +47,8 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
     description,
     alternates,
     openGraph: { ...ogBase, url: path, title: withBrand(title), description, images: c.image ? [c.image] : ogBase.images },
+    // Thẻ lớn khi chia sẻ link chiến dịch (Zalo/Facebook/X đọc twitter:card khi thiếu og): cùng ảnh với og:image.
+    twitter: { card: 'summary_large_image', title: withBrand(title), description, images: c.image ? [c.image] : ogBase.images.map((i) => i.url) },
   };
 }
 

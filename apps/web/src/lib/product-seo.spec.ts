@@ -457,3 +457,30 @@ describe('W91 — metaTitle bị cắt giữa câu và mô tả lặp tên (bao-
     expect(productMetaDescription({ name: 'Xịt tràm 150ml', brand: 'Tubu Tree', shortDesc: 'Xịt tràm 150ml.', description: '', partnerOwned: true })).toBe('Xịt tràm 150ml.');
   });
 });
+
+describe('shareCardDescription (tubu-w119): thẻ chia sẻ Zalo/Facebook hiện giá', () => {
+  const v = (id: string, retail: number, sale: number | null = null) => ({ id, sku: id, name: id, retailPrice: retail, salePrice: sale, stock: 3 });
+  it('một phân loại: "Giá X"; dùng giá đang bán (sale) khi có', () => {
+    expect(shareCardDescription({ variations: [v('a', 200000, 150000)] }, 'Sạch dịu nhẹ.')).toBe('Giá 150.000đ. Sạch dịu nhẹ.');
+    expect(shareCardDescription({ variations: [v('a', 200000)] }, 'Sạch dịu nhẹ.')).toBe('Giá 200.000đ. Sạch dịu nhẹ.');
+  });
+  it('nhiều phân loại: "Giá từ <thấp nhất>", bằng nhau thì "Giá"', () => {
+    expect(shareCardDescription({ variations: [v('a', 90000), v('b', 250000, 120000)] }, 'Mô tả.')).toBe('Giá từ 90.000đ. Mô tả.');
+    expect(shareCardDescription({ variations: [v('a', 90000), v('b', 90000)] }, 'Mô tả.')).toBe('Giá 90.000đ. Mô tả.');
+  });
+  it('giá lỗi (0đ, ≤ 1.000đ) không lên thẻ: bỏ phân loại đó; không còn giá nào thì chỉ có mô tả', () => {
+    expect(shareCardDescription({ variations: [v('a', 880), v('b', 120000)] }, 'Mô tả.')).toBe('Giá 120.000đ. Mô tả.');
+    expect(shareCardDescription({ variations: [v('a', 0), v('b', 880)] }, 'Mô tả.')).toBe('Mô tả.');
+    expect(shareCardDescription({ variations: [] }, 'Mô tả.')).toBe('Mô tả.');
+  });
+  it('chỉ tính phân loại còn hàng (giá thấp nhất mà khách mua được); hết cả thì lùi về mọi phân loại', () => {
+    const out = (stock: number) => ({ ...v('x', 90000), stock });
+    expect(shareCardDescription({ variations: [out(0), { ...v('b', 250000), stock: 5 }] }, 'Mô tả.')).toBe('Giá 250.000đ. Mô tả.');
+    expect(shareCardDescription({ variations: [out(0), { ...v('b', 250000), stock: 0 }] }, 'Mô tả.')).toBe('Giá từ 90.000đ. Mô tả.');
+  });
+  it('dài thì cắt ở ranh giới từ trong 200 ký tự, dòng giá luôn còn nguyên', () => {
+    const out = shareCardDescription({ variations: [v('a', 150000)] }, 'từ '.repeat(120));
+    expect(out.startsWith('Giá 150.000đ. từ')).toBe(true);
+    expect(out.length).toBeLessThanOrEqual(200);
+  });
+});

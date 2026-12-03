@@ -1,13 +1,15 @@
-import { lazy, Suspense, useState, type CSSProperties } from 'react';
+import { lazy, Suspense, useRef, useState, type CSSProperties } from 'react';
 import { Page, useNavigate } from 'zmp-ui';
 import { useQuery } from '@tanstack/react-query';
-import { Gift, Sparkles, Truck } from 'lucide-react';
+import { Gift, Share2, Sparkles, Truck } from 'lucide-react';
 import { GIFT_AI_ENTRY_COPY } from '@tubutree/app-core/commerce/gift-ai-entry';
 import { comboAddedCue, giftCombosCallouts, giftCombosViews, type CueCart, type GiftCombosCallout } from '@tubutree/app-core/commerce/gift-combos';
+import { shareDescription, welcomeOfferOf } from '@tubutree/app-core/commerce/share-offer';
 import { giftLandingQuery } from '@tubutree/app-core/queries/bundle';
 import { serverNow } from '@tubutree/app-core/server-clock';
 import { fillCopy } from '@tubutree/app-core/shop-copy';
 import { useBundleAdd } from '../components/product/use-bundle-add';
+import { useShareWithFallback } from '../components/share-sheet';
 import { useAiAdvisorEnabled, usePublicConfig } from '../hooks/use-public-config';
 import { RefillLandingEntry } from '../components/refill/refill-landing-entry';
 import { Card } from '../components/ui/card';
@@ -21,11 +23,16 @@ import { SR_ONLY } from '../components/ui/sr-only';
 import { Text } from '../components/ui/text';
 import { useSmartNavigate } from '../lib/smart-nav';
 import { getLoadErrorMessage } from '../services/api';
+import { useAuthStore } from '../store/auth';
+import { haptic } from '../utils/haptic';
+import { miniAppLink } from '../utils/miniapp-link';
+import { withReferral } from '../utils/share-link';
 import { coreHttp } from '../services/core-http';
 
 const PAGE_STYLE: CSSProperties = { background: 'var(--color-bg-canvas)', paddingBottom: 'var(--space-stack-xl)' };
 const BODY: CSSProperties = { padding: '0 var(--space-inset-page)' };
 const LIST: CSSProperties = { display: 'flex', flexDirection: 'column', gap: 'var(--space-inline-md)', fontVariantNumeric: 'tabular-nums' };
+const SHARE_BUTTON: CSSProperties = { background: 'none', border: 'none', cursor: 'pointer', flexShrink: 0 };
 const CALLOUT_ICON = { freeship: Truck, gift: Gift } as const;
 // Noel Xanh (`theme.seasonal` = christmas): thẻ combo đội nắp tuyết, góc ruy băng, nút có ánh sáng chạy; kiểu nạp lười, mùa khác không tải.
 const ChristmasStyles = lazy(() => import('../components/season/christmas-styles'));
@@ -66,6 +73,30 @@ export default function GiftCombosPage() {
   const { add, busyId } = useBundleAdd();
   const xmas = usePublicConfig().seasonalTheme === 'christmas';
   const [cue, setCue] = useState<{ id: string; text: string } | null>(null);
+  const config = usePublicConfig();
+  const shareWithFallback = useShareWithFallback();
+  const referralCode = useAuthStore((st) => st.user?.referralCode);
+  const sharing = useRef(false);
+  // Chia sẻ trang Bộ quà tặng kiểu sàn: thẻ Zalo mang tên, lời mời (ưu đãi khách mới thật) và ảnh món đầu; link mở thẳng /gift-combos, kèm mã giới thiệu của người chia sẻ nếu có.
+  const handleShare = async () => {
+    if (sharing.current) return;
+    sharing.current = true;
+    try {
+      haptic('light');
+      const path = withReferral('/gift-combos', referralCode);
+      await shareWithFallback(
+        {
+          title: fillCopy('giftCombos.title'),
+          description: shareDescription(fillCopy('giftCombos.metaDescription'), welcomeOfferOf(config)),
+          thumbnail: q.data?.combos?.[0]?.items?.[0]?.product?.thumbnail ?? undefined,
+          path,
+        },
+        withReferral(miniAppLink('/gift-combos'), referralCode),
+      );
+    } finally {
+      sharing.current = false;
+    }
+  };
   const aiEnabled = useAiAdvisorEnabled();
   // `aiOpened` giữ tấm đã nạp sau lần mở đầu để lần đóng chạy hết hiệu ứng trượt và lần mở sau không tải lại.
   const [aiOpen, setAiOpen] = useState(false);
@@ -80,7 +111,14 @@ export default function GiftCombosPage() {
           <ChristmasStyles />
         </Suspense>
       )}
-      <PageHeader title={fillCopy('giftCombos.title')} />
+      <PageHeader
+        title={fillCopy('giftCombos.title')}
+        actions={
+          <button type="button" aria-label="Chia sẻ Bộ quà tặng" onClick={handleShare} className="tubu-press touch-target" style={SHARE_BUTTON}>
+            <Share2 size={20} color="var(--color-text-brand)" strokeWidth={2} aria-hidden="true" />
+          </button>
+        }
+      />
       <div style={BODY}>
         <Text variant="body-sm" tone="secondary" as="p">
           {fillCopy('giftCombos.intro')}

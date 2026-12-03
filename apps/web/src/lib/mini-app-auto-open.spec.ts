@@ -18,6 +18,7 @@ import {
   SMARTBAR_HIDDEN_CHILD_PREFIXES,
   isMobileUserAgent,
   isPrimaryWebHost,
+  MINIAPP_KEEP_PARAMS,
   miniAppBarBootScript,
   miniAppDeepLink,
   searchWithoutStay,
@@ -223,6 +224,11 @@ describe('miniAppDeepLink', () => {
 
   it('chỉ mang theo tham số nguồn/giới thiệu, bỏ tham số lạ và stay', () => {
     expect(miniAppDeepLink('/', '?ref=A1&utm_source=fb&token=x&stay=web&q=abc')).toBe(`${HOME}/?ref=A1&utm_source=fb`);
+  });
+
+  it('giữ slug gian hàng CTV (s) cùng mã giới thiệu: Mini App đọc cả hai khi mở (app.tsx), mất s là mất ghi công gian hàng', () => {
+    expect(miniAppDeepLink('/san-pham/x', '?s=gian-hang-an&ref=A1&stay=web')).toBe(`${HOME}/product/x?ref=A1&s=gian-hang-an`);
+    expect(MINIAPP_KEEP_PARAMS).toContain('s');
   });
 });
 
