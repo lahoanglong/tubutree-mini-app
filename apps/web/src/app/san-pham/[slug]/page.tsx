@@ -225,7 +225,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
         inStock={!unavailableText && product.variations.some((v) => v.stock > 0)}
       />
       <FlashSalesSeed items={flash} now={generatedAt}>
-      <PdpSelectionProvider initialId={initialVariation?.id ?? ''}>
+      <PdpSelectionProvider initialId={initialVariation?.id ?? ''} variations={product.variations.map((v) => ({ id: v.id, stock: v.stock }))}>
       <PdpAddOnScope hasBundles={hasBundles} productId={product.id} slug={product.slug} initialBoughtTogether={boughtTogether} {...fbtHost}>
         {/*
           Thứ tự khối theo `PDP_BLOCK_ORDER` (app-core, chung với Mini App), mỗi gốc khối có `data-pdp-block`; khối không có dữ liệu thì không có phần tử.
@@ -280,7 +280,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
                 </div>
                 <div className="flex flex-none items-center">
                   <WishlistHeart productId={product.id} pdpSlug={product.slug} />
-                  <ShareButton title={product.name} path={`/san-pham/${encodeURIComponent(product.slug)}`} description={shortDesc} pdpSlug={product.slug} />
+                  <ShareButton title={product.name} path={`/san-pham/${encodeURIComponent(product.slug)}`} description={shortDesc} pdpSlug={product.slug} multiVariation={product.variations.length > 1} />
                 </div>
               </div>
               <h1 className="font-display text-2xl font-semibold text-stone-900 max-md:font-[family-name:var(--font-ui)] max-md:text-lg max-md:leading-[1.44] sm:text-3xl max-md:sm:text-lg">{product.name}</h1>

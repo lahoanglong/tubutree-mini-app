@@ -30,6 +30,7 @@ import { useAuthStore } from '../store/auth';
 import { useShareWithFallback } from '../components/share-sheet';
 import { miniAppLink } from '../utils/miniapp-link';
 import { withReferral } from '../utils/share-link';
+import { sharedVariationOf, withShareVariation } from '@tubutree/app-core/commerce/share-variation';
 import { ReviewsSection, Stars } from '../components/reviews-section';
 import { WishlistHeart } from '../components/wishlist-heart';
 import { SubscribeSheet } from '../components/subscribe-sheet';
@@ -327,7 +328,10 @@ export default function ProductDetailPage() {
   // Memo theo (selectedId + danh sách variation) — tránh tạo ref mới mỗi render gây effect chạy dư.
   if (product.data && !flashQ.isPending && autoPick.current?.slug !== slug) {
     const flashNow = runningFlash(flashQ.data);
+    // Link chia sẻ có `?v=<phân loại>` (người gửi đang xem loại đó): chọn sẵn nếu còn hàng, trước cả lối Giờ vàng/ghim; không thì như mọi lối vào khác.
+    const sharedId = variations.length > 1 ? sharedVariationOf(location.search, variations) : null;
     const entry =
+      variations.find((v) => v.id === sharedId) ??
       variations.find((v) => v.id === navState?.variationId && v.stock > 0 && variationPricing(v, flashNow).isFlash) ??
       variations.find((v) => v.id === navState?.pinnedVariationId && v.stock > 0);
     autoPick.current = { slug: slug ?? '', id: (entry ?? defaultVariationFor({ slug: product.data.slug }, variations, flashNow, serverNow()))?.id ?? null };
@@ -757,14 +761,16 @@ export default function ProductDetailPage() {
     try {
       haptic('light');
       const code = user?.referralCode;
+      // Món có từ 2 phân loại: link mang phân loại đang chọn để người nhận mở đúng loại.
+      const sharedVariation = variations.length > 1 ? selected?.id : null;
       await shareWithFallback(
         {
           title: p.name,
           description: shareDescription(shortPlain ?? vi.home.tagline, welcomeOfferOf(config)),
           thumbnail: p.thumbnail ?? undefined,
-          path: withReferral(`/product/${p.slug}`, code),
+          path: withShareVariation(withReferral(`/product/${p.slug}`, code), sharedVariation),
         },
-        withReferral(miniAppLink(`/product/${p.slug}`), code),
+        withShareVariation(withReferral(miniAppLink(`/product/${p.slug}`), code), sharedVariation),
       );
     } finally {
       sharing.current = false;
