@@ -12,6 +12,13 @@ function seededCodes(): string[] {
   return [...seed.matchAll(/\{\s*id:\s*'nt-[^']*',\s*code:\s*'([A-Z0-9_]+)'/g)].map((m) => m[1]!);
 }
 
+function seededBody(code: string): string {
+  const seed = readFileSync(fileURLToPath(new URL('../../../apps/api/prisma/seed.ts', import.meta.url)), 'utf8');
+  const m = new RegExp(`code:\\s*'${code}',\\s*channel:\\s*'[A-Z]+',\\s*bodyTemplate:\\s*'((?:[^'\\\\]|\\\\.)*)'`).exec(seed);
+  expect(m, `mẫu ${code} trong seed`).not.toBeNull();
+  return m![1]!;
+}
+
 // Tin chỉ gửi cho admin/vận hành: không phải "tin của khách", tiêu đề riêng được kiểm ở ca khác.
 const NOT_FOR_CUSTOMERS = (code: string) => code.startsWith('OPS_') || ['ACCOUNT_DELETION_REQUESTED', 'DEALER_CREDIT_PAYMENT_REPORTED', 'DEALER_REWARD_CLAIM_NEW'].includes(code);
 
@@ -281,6 +288,14 @@ describe('notificationGroup (tubu-w135)', () => {
 
 describe('BRAND_FOLLOW_DIGEST (W165): bản tin nhãn đã theo dõi', () => {
   const payload = (data: Record<string, string>) => ({ data });
+  it('nội dung hiển thị không mở đầu bằng đúng chữ tiêu đề (Mini và web đã hiện tiêu đề ở mỗi hàng, trình đọc màn hình sẽ đọc lặp)', () => {
+    const rendered = seededBody('BRAND_FOLLOW_DIGEST').replace(/\{\{summary\}\}/g, 'Visante có 2 món mới và 1 món đang giảm giá');
+    const title = notificationTitle('BRAND_FOLLOW_DIGEST');
+    expect(title).toBe('Thương hiệu bạn theo dõi');
+    expect(rendered).toBe('Visante có 2 món mới và 1 món đang giảm giá. Xem ngay nhé 💚');
+    expect(rendered.replace(/^[^\p{L}\p{N}]+/u, '').toLowerCase().startsWith(title.toLowerCase())).toBe(false);
+  });
+
   it('một nhãn (có brand_slug): nút "Xem thương hiệu" tới trang thương hiệu ở cả Mini và web, slug được mã hoá', () => {
     for (const ctx of [mini, web]) {
       const a = notificationAction('BRAND_FOLLOW_DIGEST', payload({ brand_slug: 'ten nhãn/lạ' }).data, ctx) as NotificationAction & { kind: 'link' };
