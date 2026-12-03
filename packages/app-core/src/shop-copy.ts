@@ -639,6 +639,13 @@ export const SHOP_COPY: Record<string, string> = {
 
   // Bộ thành phần section-kit (SectionHeader, SortBar, ComboCard)
   'sort.groupLabel': 'Sắp xếp',
+  // Ô "Sắp xếp" và nhóm chip lọc của khối Đánh giá (web và Mini dùng chung).
+  'review.sort.label': 'Sắp xếp',
+  'review.sort.aria': 'Sắp xếp đánh giá',
+  'review.sort.newest': 'Mới nhất',
+  'review.sort.ratingDesc': 'Sao cao nhất',
+  'review.sort.ratingAsc': 'Sao thấp nhất',
+  'review.filterGroup': 'Lọc đánh giá',
   'sort.filter': 'Lọc',
   'sort.filterCount': 'Lọc ({n})',
   'sort.filterSpoken': 'Lọc, {n} bộ lọc đang bật',

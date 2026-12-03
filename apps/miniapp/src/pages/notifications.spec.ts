@@ -139,7 +139,7 @@ describe('notificationAction — nút theo loại tin, không dò nội dung (C-
   it.each([
     ['GAME_TREE_THIRSTY', '/game'],
     ['CART_ABANDONED', '/cart'],
-    ['VOUCHER_EXPIRING', '/loyalty'],
+    ['VOUCHER_EXPIRING', '/offers?tab=wallet'],
     ['BIRTHDAY_VOUCHER', '/loyalty'],
     ['POINTS_EXPIRING', '/loyalty'],
     ['XU_CONVERTED', '/loyalty'],

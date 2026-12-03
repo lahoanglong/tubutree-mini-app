@@ -11,9 +11,9 @@ export { DEFAULT_REVIEW_SORT, REVIEW_SORT_KEYS, reviewFilterQuery, type ReviewFi
 
 /** Lựa chọn ở ô "Sắp xếp" dưới hàng chip lọc, theo thứ tự hiện; hai app chỉ vẽ. */
 export const REVIEW_SORT_OPTIONS: readonly { key: ReviewSortKey; label: string }[] = [
-  { key: 'newest', label: 'Mới nhất' },
-  { key: 'rating_desc', label: 'Sao cao nhất' },
-  { key: 'rating_asc', label: 'Sao thấp nhất' },
+  { key: 'newest', label: fillCopy('review.sort.newest') },
+  { key: 'rating_desc', label: fillCopy('review.sort.ratingDesc') },
+  { key: 'rating_asc', label: fillCopy('review.sort.ratingAsc') },
 ];
 
 /** Giá trị lạ (từ bản lưu cũ, từ URL) về mặc định. */

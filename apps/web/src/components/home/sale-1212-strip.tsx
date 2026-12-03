@@ -1,35 +1,17 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { comboView } from '@tubutree/app-core/commerce/bundle-combo';
 import { homeCombosQuery } from '@tubutree/app-core/queries/bundle';
 import { coreHttp } from '@/lib/core-http';
+import { Countdown } from '@/components/mini/countdown';
 import { HomeCombos } from './home-combos';
 import { couponLabel } from '@tubutree/app-core/commerce/voucher';
-import { SALE_1212_COPY, remainingUntil, type Remaining, type Sale1212View } from '@tubutree/app-core/sale-1212-view';
+import { SALE_1212_COPY, type Sale1212View } from '@tubutree/app-core/sale-1212-view';
 import { formatDate } from '@/lib/format-date';
 import { formatVnd } from '@/lib/format-vnd';
 import { ui } from '@/lib/guest-ui';
-
-const pad = (n: number) => String(n).padStart(2, '0');
-
-/** Đếm ngược một dòng ("2 ngày 03:12:45"); qua hạn thì không vẽ gì (khối cha cũng tự ẩn). */
-function Countdown({ endsAtMs }: { endsAtMs: number }) {
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    const id = window.setInterval(() => setNow(Date.now()), 1000);
-    return () => window.clearInterval(id);
-  }, []);
-  const left: Remaining | null = remainingUntil(endsAtMs, now);
-  if (!left) return null;
-  const text = `${left.d > 0 ? `${left.d} ${SALE_1212_COPY.units.d} ` : ''}${pad(left.h)}:${pad(left.m)}:${pad(left.s)}`;
-  return (
-    <p className="text-sm tabular-nums text-[color:var(--color-text-secondary)]" data-testid="sale1212-countdown">
-      {SALE_1212_COPY.countdownLead} <span className="font-semibold text-[color:var(--color-text-brand)]">{text}</span>
-    </p>
-  );
-}
 
 /**
  * Dải 12.12 của Trang chủ web (bản Mini: `apps/miniapp/src/components/home/sale-1212-strip.tsx`): tiêu đề, đếm ngược một dòng và mã đang chạy với MỘT nút
@@ -50,7 +32,9 @@ export function Sale1212Strip({ view }: { view: Sale1212View }) {
   return (
     <section data-testid="sale1212" aria-label={SALE_1212_COPY.title} className="rounded-card border border-[var(--color-action-secondary-border)] bg-[var(--color-action-secondary-bg)] p-3">
       <h2 className="font-display text-lg font-semibold text-[color:var(--color-text-brand)]">{SALE_1212_COPY.title}</h2>
-      <Countdown endsAtMs={view.endsAtMs} />
+      <p className="text-sm" data-testid="sale1212-countdown">
+        <Countdown endAt={new Date(view.endsAtMs).toISOString()} mode="text" tone="green" />
+      </p>
       {coupon && (
         <div className="mt-2 flex flex-wrap items-center justify-between gap-2" data-testid="sale1212-coupon">
           <div className="min-w-0">
@@ -67,8 +51,8 @@ export function Sale1212Strip({ view }: { view: Sale1212View }) {
           </button>
         </div>
       )}
-      <p role="status" className="text-xs text-danger-fg">
-        {copy === 'failed' ? SALE_1212_COPY.couponCopyFail : ''}
+      <p role="status" className={copy === 'failed' ? 'text-xs text-danger-fg' : 'sr-only'}>
+        {copy === 'failed' ? SALE_1212_COPY.couponCopyFail : copy === 'copied' ? SALE_1212_COPY.couponCopied : ''}
       </p>
     </section>
   );

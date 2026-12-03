@@ -12,6 +12,8 @@ const mocks = vi.hoisted(() => ({
   fetchFlash: vi.fn(),
   unreadCount: vi.fn(),
   coreGet: vi.fn(),
+  publicConfig: vi.fn(),
+  sale1212: vi.fn(),
   auth: { status: 'authenticated' as 'authenticated' | 'guest' | 'loading' | 'error', user: { id: 'u1' } as { id: string } | null },
   onRefresh: undefined as undefined | (() => Promise<unknown> | void),
   restore: vi.fn(),
@@ -33,6 +35,7 @@ vi.mock('../services/shop-api', () => ({
   fetchActiveFlashSales: mocks.fetchFlash,
   fetchUpcomingFlashSales: vi.fn().mockResolvedValue([]),
   getCart: vi.fn(),
+  getPublicConfig: () => mocks.publicConfig(),
 }));
 // Chuông chỉ đếm: một lời gọi /me/summary (chung với thanh đáy), không tải danh sách tin (/me/notifications).
 vi.mock('../services/core-http', () => ({
@@ -47,6 +50,7 @@ vi.mock('../services/core-http', () => ({
         }));
       }
       if (path === '/campaigns' || path === '/bundles/combos') return Promise.resolve([]);
+      if (path === '/campaigns/sale-1212') return mocks.sale1212();
       return Promise.reject(new Error(`không mock ${path}`));
     },
   },
@@ -139,6 +143,8 @@ describe('HomePage (phương án A, 9 khối)', () => {
     mocks.unreadCount.mockResolvedValue({ count: 0 });
     mocks.fetchPurchasedItems.mockResolvedValue({ items: [], nextCursor: null });
     mocks.fetchFlash.mockResolvedValue([]);
+    mocks.publicConfig.mockRejectedValue(new Error('chưa có cấu hình'));
+    mocks.sale1212.mockRejectedValue(new Error('chưa có chiến dịch'));
   });
 
   it('khách mới: thẻ Quà khách mới thay thẻ thành viên, có kệ Bán chạy nhất, không có Mua lại', async () => {
@@ -500,6 +506,56 @@ describe('HomePage (phương án A, 9 khối)', () => {
       await screen.findByRole('region', { name: 'Bán chạy nhất' });
       expect(blockOrder()).toEqual(NEW);
       expect(localStorage.getItem(HOME_KIND_KEY)).toBe(before);
+    });
+  });
+
+  // W140: khối 12.12 một mình (cờ bật, không có ô khuyến mãi nào khác) tự mang vỏ khối; không có gì để vẽ thì không có vỏ (vỏ rỗng vẫn mang lề).
+  describe('Khối 12.12 (tubu-w140)', () => {
+    const ENDS = () => new Date(Date.now() + 3 * 86_400_000).toISOString();
+    const flagOn = () => mocks.publicConfig.mockResolvedValue({ freeshipThreshold: 199_000, sale1212Enabled: true });
+
+    it('cờ bật nhưng API lỗi: không có phần tử data-home-block="sale1212" (kể cả lề), thứ tự khối như khi cờ tắt', async () => {
+      flagOn();
+      renderHome();
+      await waitFor(() => expect(mocks.sale1212).toHaveBeenCalled());
+      await screen.findByRole('region', { name: 'Bán chạy nhất' });
+      await act(async () => undefined);
+      expect(block('sale1212')).toBeNull();
+      expect(document.querySelector('[data-testid="sale1212"]')).toBeNull();
+      await waitFor(() => expect(blockOrder()).toEqual(NEW));
+    });
+
+    it.each([
+      ['máy chủ báo tắt', () => ({ enabled: false, endsAt: null, coupon: null })],
+      ['đã quá hạn', () => ({ enabled: true, endsAt: new Date(Date.now() - 60_000).toISOString(), coupon: null })],
+    ])('cờ bật nhưng %s: không vỏ khối', async (_name, answer) => {
+      flagOn();
+      mocks.sale1212.mockResolvedValue(answer());
+      renderHome();
+      await waitFor(() => expect(mocks.sale1212).toHaveBeenCalled());
+      await screen.findByRole('region', { name: 'Bán chạy nhất' });
+      await act(async () => undefined);
+      expect(block('sale1212')).toBeNull();
+      await waitFor(() => expect(blockOrder()).toEqual(NEW));
+    });
+
+    it('cờ bật, có dữ liệu, không ô khuyến mãi khác: vỏ "sale1212" đứng ở đúng chỗ ô khuyến mãi, mang lề khối và chứa khối 12.12', async () => {
+      flagOn();
+      mocks.sale1212.mockResolvedValue({ enabled: true, endsAt: ENDS(), coupon: null });
+      renderHome();
+      const strip = await screen.findByTestId('sale1212');
+      const shell = block('sale1212');
+      expect(shell).not.toBeNull();
+      expect(shell.contains(strip)).toBe(true);
+      expect(shell.style.marginTop).toBe('var(--space-block)');
+      expect(document.querySelectorAll('[data-home-block="sale1212"]')).toHaveLength(1);
+    });
+
+    it('cờ tắt: không gọi /campaigns/sale-1212 và không có vỏ', async () => {
+      renderHome();
+      await screen.findByRole('region', { name: 'Bán chạy nhất' });
+      expect(mocks.sale1212).not.toHaveBeenCalled();
+      expect(block('sale1212')).toBeNull();
     });
   });
 });

@@ -175,10 +175,14 @@ export default function HomePage() {
     context: <HomeContextStrip variant={contextVariant} restoring={restoring} sessionFailed={sessionFailed} todo={todoData} onRetrySession={() => void restore()} />,
     // Ô khuyến mãi: banner và combo tự ẩn khi không có dữ liệu, Giờ vàng chỉ vẽ khi `promo` chọn nó; không được chọn gì thì vỏ khối không có mặt.
     promo: sale1212On ? (
-      <div style={{ display: 'grid', gap: 'var(--space-stack-sm)' }}>
-        <HomeSale1212 combosShownAbove={shelves.promo === 'combos'} />
-        {promoBody}
-      </div>
+      shelves.promo === null ? (
+        <HomeSale1212 combosShownAbove={false} shell={BLOCK_GAP} />
+      ) : (
+        <div style={{ display: 'grid', gap: 'var(--space-stack-sm)' }}>
+          <HomeSale1212 combosShownAbove={shelves.promo === 'combos'} />
+          {promoBody}
+        </div>
+      )
     ) : (
       promoBody
     ),
@@ -236,8 +240,8 @@ export default function HomePage() {
       <HomeBlockErrorSuppressed.Provider value={pageDown}>
         <HomeQuickAddProvider>
           {homeRenderOrder(kind, settling).map((id) => {
-            // Không có gì để khuyến mãi thì không vẽ vỏ khối: vỏ rỗng vẫn mang lề `BLOCK_GAP`.
-            if (id === 'promo' && shelves.promo === null && !sale1212On) return null;
+            // Không có gì để khuyến mãi thì không vẽ vỏ khối: vỏ rỗng vẫn mang lề `BLOCK_GAP`. Khối 12.12 một mình (cờ bật, không ô khuyến mãi khác) tự mang vỏ khi có dữ liệu để vẽ.
+            if (id === 'promo' && shelves.promo === null) return sale1212On ? <Fragment key={id}>{blocks.promo}</Fragment> : null;
             // Tên khối ghi lại biến thể đang vẽ (giữ tên cũ của ba khối đã gộp để số đo trước và sau so được với nhau).
             const name = id === 'context' ? homeContextBlockName(contextVariant) : id === 'promo' ? (shelves.promo ?? 'sale1212') : id;
             return (

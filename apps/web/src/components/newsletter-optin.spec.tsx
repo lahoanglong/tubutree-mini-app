@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { byText, click, flush, render, type Rendered } from '@/test-utils/dom';
 import { newTestClient } from '@/test-utils/render-hook';
+import { smallTouchTargets, unnamedControls } from '@/test-utils/a11y';
 
 const mocks = vi.hoisted(() => ({ phase: 'authenticated' as string, get: vi.fn(), patch: vi.fn() }));
 vi.mock('@/lib/auth-phase', () => ({ useAuthPhase: () => mocks.phase }));
@@ -64,6 +65,65 @@ describe('NewsletterOptIn (tubu-w142)', () => {
     expect(mocks.patch).toHaveBeenCalledWith('/me/notifications/prefs', { notifyPromo: false, source: 'footer_signup', textVersion: 'newsletter-v1-2026-12-04' });
     expect(r.container.querySelector('[role="status"]')!.textContent).toContain('Đã huỷ');
     expect(byText(r.container, 'button', 'Đăng ký nhận tin')).not.toBeNull();
+  });
+
+  const count = (r: Rendered, text: string) => (r.container.textContent ?? '').split(text).length - 1;
+
+  it('vừa đăng ký xong: câu "Bạn đang nhận tin..." xuất hiện đúng MỘT lần và chính là vùng role="status"', async () => {
+    const r = await mount();
+    click(byText(r.container, 'button', 'Đăng ký nhận tin') as HTMLElement);
+    await flush(6);
+    expect(count(r, 'Bạn đang nhận tin ưu đãi từ Tubu Tree.')).toBe(1);
+    expect(r.container.querySelector('[role="status"]')!.textContent).toBe('Bạn đang nhận tin ưu đãi từ Tubu Tree.');
+  });
+
+  it('đã đăng ký sẵn (mở lại ô): vẫn đúng một câu "đang nhận tin", không báo gì thêm', async () => {
+    mocks.get.mockResolvedValue(consent({ confirmedAt: '2026-12-01T00:00:00Z', source: 'footer_signup' }));
+    const r = await mount();
+    expect(count(r, 'Bạn đang nhận tin ưu đãi từ Tubu Tree.')).toBe(1);
+  });
+
+  it('nút bấm bị gỡ sau khi lưu: focus về vùng thông báo (không rơi về <body>), cả khi đăng ký lẫn khi huỷ', async () => {
+    const r = await mount();
+    const status = () => r.container.querySelector<HTMLElement>('[role="status"]')!;
+    const subscribe = byText(r.container, 'button', 'Đăng ký nhận tin') as HTMLElement;
+    subscribe.focus();
+    expect(document.activeElement).toBe(subscribe);
+    click(subscribe);
+    await flush(6);
+    expect(byText(r.container, 'button', 'Huỷ nhận tin')).not.toBeNull();
+    expect(document.activeElement).toBe(status());
+    expect(status().getAttribute('tabindex')).toBe('-1');
+    const cancel = byText(r.container, 'button', 'Huỷ nhận tin') as HTMLElement;
+    cancel.focus();
+    click(cancel);
+    await flush(6);
+    expect(byText(r.container, 'button', 'Đăng ký nhận tin')).not.toBeNull();
+    expect(document.activeElement).toBe(status());
+    expect(status().textContent).toContain('Đã huỷ');
+  });
+
+  it('lưu lỗi: không giật focus khỏi nút đang bấm', async () => {
+    mocks.patch.mockRejectedValue(new Error('boom'));
+    const r = await mount();
+    const subscribe = byText(r.container, 'button', 'Đăng ký nhận tin') as HTMLElement;
+    subscribe.focus();
+    click(subscribe);
+    await flush(6);
+    expect(document.activeElement).toBe(subscribe);
+  });
+
+  it('truy cập: nút có tên, vùng chạm 44px, vùng thông báo role="status" luôn có mặt ở cả hai trạng thái', async () => {
+    const invite = await mount();
+    expect(invite.container.querySelector('section')!.getAttribute('aria-label')).toBe('Nhận tin ưu đãi từ Tubu Tree');
+    expect(invite.container.querySelector('[role="status"]')).not.toBeNull();
+    expect(unnamedControls(invite.container)).toEqual([]);
+    expect(smallTouchTargets(invite.container)).toEqual([]);
+    click(byText(invite.container, 'button', 'Đăng ký nhận tin') as HTMLElement);
+    await flush(6);
+    expect(invite.container.querySelector('[role="status"]')).not.toBeNull();
+    expect(unnamedControls(invite.container)).toEqual([]);
+    expect(smallTouchTargets(invite.container)).toEqual([]);
   });
 
   it('"Không nhận tin" ở trạng thái mời: ghi tắt ngay một chạm', async () => {

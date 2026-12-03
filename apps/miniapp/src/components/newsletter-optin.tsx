@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { saveNotifyPrefs } from '@tubutree/app-core/api/account';
 import { NEWSLETTER_CONSENT_TEXT_VERSION, NEWSLETTER_COPY, newsletterState, type NewsletterPlace } from '@tubutree/app-core/newsletter-consent';
@@ -21,16 +21,26 @@ export default function NewsletterOptIn({ place = 'post_order' }: { place?: News
   const q = useQuery({ ...promoConsentQuery(coreHttp), enabled: authed, staleTime: 60_000, retry: false });
   const [note, setNote] = useState<'subscribed' | 'unsubscribed' | 'error' | null>(null);
   const [policyOpen, setPolicyOpen] = useState(false);
+  // Bấm đăng ký/huỷ làm nút đang focus bị gỡ khỏi cây: đưa focus về vùng thông báo (cũng là nơi đọc kết quả) thay vì để rơi về <body>.
+  const statusRef = useRef<HTMLDivElement>(null);
+  const focusStatus = useRef(false);
   const save = useMutation({
     mutationFn: (on: boolean) => saveNotifyPrefs(coreHttp, { notifyPromo: on }, place, NEWSLETTER_CONSENT_TEXT_VERSION),
     onSuccess: (_res, on) => {
       qc.setQueryData(PROMO_CONSENT_KEY, { promo: on, confirmedAt: new Date().toISOString(), source: place, textVersion: NEWSLETTER_CONSENT_TEXT_VERSION });
+      focusStatus.current = true;
       setNote(on ? 'subscribed' : 'unsubscribed');
     },
     onError: () => setNote('error'),
   });
   const state = newsletterState(authed, q.data);
+  useEffect(() => {
+    if (!focusStatus.current) return;
+    focusStatus.current = false;
+    statusRef.current?.focus();
+  }, [state, note]);
   if (state === 'guest' || state === 'unknown') return null;
+  const statusText = note === 'error' ? NEWSLETTER_COPY.error : state === 'on' ? NEWSLETTER_COPY.subscribed : note === 'unsubscribed' ? NEWSLETTER_COPY.unsubscribed : '';
   const busy = save.isPending;
   const press = (on: boolean) => {
     if (busy) return;
@@ -43,11 +53,16 @@ export default function NewsletterOptIn({ place = 'post_order' }: { place?: News
         <Text variant="body-sm" as="div" style={{ fontWeight: 600 }}>
           {NEWSLETTER_COPY.title}
         </Text>
+        {/* Một nguồn cho câu kết quả: khi đang nhận tin, câu "Bạn đang nhận tin..." chính là vùng thông báo (không lặp ở dòng khác). */}
+        <div ref={statusRef} tabIndex={-1} role="status" style={{ outline: 'none' }}>
+          {statusText && (
+            <Text variant="caption" tone={note === 'error' ? 'danger' : 'secondary'}>
+              {statusText}
+            </Text>
+          )}
+        </div>
         {state === 'on' ? (
           <>
-            <Text variant="caption" tone="secondary" as="div">
-              {NEWSLETTER_COPY.subscribed}
-            </Text>
             <DsButton variant="ghost" loading={busy} onPress={() => press(false)}>
               {NEWSLETTER_COPY.unsubscribe}
             </DsButton>
@@ -70,13 +85,6 @@ export default function NewsletterOptIn({ place = 'post_order' }: { place?: News
             )}
           </>
         )}
-        <div role="status">
-          {note && (
-            <Text variant="caption" tone={note === 'error' ? 'danger' : 'secondary'}>
-              {note === 'subscribed' ? NEWSLETTER_COPY.subscribed : note === 'unsubscribed' ? NEWSLETTER_COPY.unsubscribed : NEWSLETTER_COPY.error}
-            </Text>
-          )}
-        </div>
       </section>
       <PolicySheet slug={policyOpen ? 'bao-mat' : null} onClose={() => setPolicyOpen(false)} />
     </Card>
