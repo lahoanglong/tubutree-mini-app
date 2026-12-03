@@ -1916,15 +1916,46 @@ export interface AdminReview {
   photoRewardPoints?: number;
   /** Dấu ảnh/video của dòng (máy chủ dựng): gửi lại nguyên văn khi Duyệt hay Hiện lại để ảnh khách vừa đổi không được duyệt mù. */
   mediaKey?: string;
+  /** Dấu của từng ảnh (cùng thứ tự `images`): gửi lại khi gỡ ảnh để không gỡ nhầm ảnh vừa đổi. Thiếu khi API cũ (ẩn nút gỡ). */
+  imageKeys?: string[];
+  /** Mức nghi ngờ ảnh gắn sai sản phẩm (suy từ chữ của tin, không nhìn ảnh) và các lựa chọn của tin không liên quan tới sản phẩm. Thiếu khi API cũ. */
+  match?: { level: ReviewMatchLevel; foreignOptions: string[] };
+  /** Ảnh đã gỡ chưa khôi phục. `preview` chỉ có với ảnh là link https. */
+  removedImages?: RemovedReviewImage[];
   user: { id: string; fullName: string | null; phone: string | null };
   product: { id: string; name: string; slug: string };
 }
-export const listAdminReviews = (page = 1, visibility?: ReviewVisibilityFilter, rating?: number, limit = 20) => {
+export type ReviewMatchLevel = 'ok' | 'sibling' | 'multi';
+export type ReviewMatchFilter = 'suspect' | 'multi' | 'sibling';
+export interface RemovedReviewImage {
+  auditId: string;
+  at: string;
+  reason: string | null;
+  preview: string | null;
+}
+export interface ReviewListFilters {
+  visibility?: ReviewVisibilityFilter;
+  rating?: number;
+  match?: ReviewMatchFilter;
+  /** Chỉ đánh giá còn ảnh đã gỡ chưa khôi phục. */
+  removed?: boolean;
+}
+export const listAdminReviews = (page = 1, visibility?: ReviewVisibilityFilter, rating?: number, limit = 20, extra: Pick<ReviewListFilters, 'match' | 'removed'> = {}) => {
   const params = new URLSearchParams({ page: String(page), limit: String(limit) });
   if (visibility) params.set('visibility', visibility);
   if (rating) params.set('rating', String(rating));
+  if (extra.match) params.set('match', extra.match);
+  if (extra.removed) params.set('removed', '1');
   return apiFetch<Page<AdminReview>>(`/admin/reviews?${params.toString()}`);
 };
+/** Gỡ MỘT ảnh khỏi đánh giá (giữ chữ, sao, ảnh khác); ảnh được lưu trong sổ để khôi phục. `key` là `imageKeys[index]` của dòng đang xem. Chỉ ADMIN. */
+export const removeReviewImage = (id: string, index: number, key: string, reason?: string) =>
+  apiFetch<{ ok: true; auditId: string; remaining: number }>(`/admin/reviews/${encodeURIComponent(id)}/images/remove`, {
+    method: 'POST',
+    body: reason?.trim() ? { index, key, reason: reason.trim() } : { index, key },
+  });
+export const restoreReviewImage = (id: string, auditId: string) =>
+  apiFetch<{ ok: true; images: number }>(`/admin/reviews/${encodeURIComponent(id)}/images/restore`, { method: 'POST', body: { auditId } });
 /** Route của module reviews (không nằm dưới /admin): BE tự tính lại điểm sao của sản phẩm sau khi ẩn/hiện. */
 export const setReviewVisibility = (id: string, isVisible: boolean, mediaKey?: string) =>
   apiFetch<{ ok: boolean; isVisible: boolean }>(`/reviews/${id}/visibility`, {

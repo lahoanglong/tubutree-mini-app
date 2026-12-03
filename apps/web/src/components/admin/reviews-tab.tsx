@@ -7,9 +7,13 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   approveReview,
   listAdminReviews,
+  removeReviewImage,
+  restoreReviewImage,
   setReviewVisibility,
   type AdminReview,
   type ApproveReviewResult,
+  type ReviewListFilters,
+  type ReviewMatchLevel,
   type ReviewVisibilityFilter,
 } from '@/lib/admin-client';
 import { ecoTagLine } from '@tubutree/app-core/commerce/green-corner';
@@ -29,6 +33,19 @@ const VISIBILITY_CHIPS: { k: ReviewVisibilityFilter | ''; label: string }[] = [
   { k: 'visible', label: 'Đang hiện' },
   { k: 'hidden', label: 'Đã ẩn' },
 ];
+
+/** Lọc theo ảnh: nghi gắn sai sản phẩm (phân loại bằng chữ, không nhìn ảnh) và còn ảnh đã gỡ chưa khôi phục. */
+const PHOTO_CHIPS: { k: string; label: string; filter: Pick<ReviewListFilters, 'match' | 'removed'> }[] = [
+  { k: '', label: 'Mọi ảnh', filter: {} },
+  { k: 'suspect', label: 'Ảnh nghi sai', filter: { match: 'suspect' } },
+  { k: 'multi', label: 'Tin gộp nhiều loại', filter: { match: 'multi' } },
+  { k: 'removed', label: 'Có ảnh đã gỡ', filter: { removed: true } },
+];
+
+const MATCH_TEXT: Record<Exclude<ReviewMatchLevel, 'ok'>, string> = {
+  multi: 'Ảnh nghi sai: tin gộp nhiều loại hàng',
+  sibling: 'Ảnh có thể của sản phẩm cùng dòng (khác hương/loại)',
+};
 
 const SKIP_TEXT: Record<NonNullable<ApproveReviewResult['rewardSkipped']>, string> = {
   NOT_ENROLLED: 'đánh giá này không đi qua hàng chờ nên không cộng điểm (chỉ được đưa lên dải Trang chủ)',
@@ -54,10 +71,12 @@ export function ReviewsTab() {
   const [page, setPage] = useState(1);
   const [visibility, setVisibility] = useState<ReviewVisibilityFilter | ''>('');
   const [rating, setRating] = useState(0);
+  const [photo, setPhoto] = useState('');
   const [notice, setNotice] = useState<string | null>(null);
+  const photoFilter = PHOTO_CHIPS.find((c) => c.k === photo)?.filter ?? {};
   const q = useQuery({
-    queryKey: ['admin-reviews', page, visibility, rating],
-    queryFn: () => listAdminReviews(page, visibility || undefined, rating || undefined, PAGE_SIZE),
+    queryKey: ['admin-reviews', page, visibility, rating, photo],
+    queryFn: () => listAdminReviews(page, visibility || undefined, rating || undefined, PAGE_SIZE, photoFilter),
   });
   // Ẩn/hiện đánh giá cuối của một trang làm danh sách co lại (lọc "Đang hiện"/"Đã ẩn" thì dòng rời khỏi danh sách): trang đang xem rỗng mà các trang trước còn đánh giá.
   // Về trang cuối còn dữ liệu thay vì báo "không có đánh giá nào" trong khi bộ đếm ghi còn đánh giá.
@@ -114,6 +133,23 @@ export function ReviewsTab() {
           ))}
         </select>
       </div>
+      <div role="tablist" aria-label="Lọc đánh giá theo ảnh" className="flex flex-wrap gap-2">
+        {PHOTO_CHIPS.map((c) => (
+          <button
+            key={c.k || 'all'}
+            type="button"
+            role="tab"
+            aria-selected={photo === c.k}
+            onClick={() => {
+              setPage(1);
+              setPhoto(c.k);
+            }}
+            className={chipClass(photo === c.k)}
+          >
+            {c.label}
+          </button>
+        ))}
+      </div>
 
       {q.isError && (
         <LoadError onRetry={() => void q.refetch()} retrying={q.isFetching}>
@@ -144,7 +180,7 @@ export function ReviewStars({ rating }: { rating: number }) {
 
 function ReviewRow({ review: r, onNotice }: { review: AdminReview; onNotice: (text: string | null) => void }) {
   const qc = useQueryClient();
-  const { confirm, dialog } = useConfirm();
+  const { confirm, ask, dialog } = useConfirm();
   const inFlight = useRef(false);
   const who = r.user.fullName?.trim() || r.user.phone || 'Khách';
   const mut = useMutation({
@@ -166,8 +202,56 @@ function ReviewRow({ review: r, onNotice }: { review: AdminReview; onNotice: (te
       inFlight.current = false;
     },
   });
-  const busy = mut.isPending || approve.isPending;
+  const removeImg = useMutation({
+    mutationFn: ({ index, key, reason }: { index: number; key: string; reason: string }) => removeReviewImage(r.id, index, key, reason),
+    onMutate: () => onNotice(null),
+    onSuccess: () => {
+      onNotice('Đã gỡ ảnh khỏi đánh giá. Cần thì bấm Khôi phục ở mục "Ảnh đã gỡ".');
+      return qc.invalidateQueries({ queryKey: ['admin-reviews'] });
+    },
+    // 409 = ảnh vừa đổi: tải lại ngay để dấu ảnh trên màn hình là dấu mới, không bấm lại mãi cùng một dấu cũ.
+    onError: () => void qc.invalidateQueries({ queryKey: ['admin-reviews'] }),
+    onSettled: () => {
+      inFlight.current = false;
+    },
+  });
+  const restoreImg = useMutation({
+    mutationFn: (auditId: string) => restoreReviewImage(r.id, auditId),
+    onMutate: () => onNotice(null),
+    onSuccess: () => {
+      onNotice('Đã khôi phục ảnh.');
+      return qc.invalidateQueries({ queryKey: ['admin-reviews'] });
+    },
+    onError: () => void qc.invalidateQueries({ queryKey: ['admin-reviews'] }),
+    onSettled: () => {
+      inFlight.current = false;
+    },
+  });
+  const busy = mut.isPending || approve.isPending || removeImg.isPending || restoreImg.isPending;
   const pending = r.awaitingApproval === true;
+  const removed = r.removedImages ?? [];
+  const canRemoveImage = (r.imageKeys?.length ?? 0) === r.images.length;
+  const runRemove = async (index: number) => {
+    if (inFlight.current || busy) return;
+    const key = r.imageKeys?.[index];
+    if (key === undefined) return;
+    const reason = await ask({
+      title: 'Gỡ ảnh khỏi đánh giá',
+      message: `Gỡ ảnh ${index + 1} của đánh giá ${r.rating} sao cho “${r.product.name}”?\n\nChữ, số sao và các ảnh khác giữ nguyên. Ảnh được lưu lại, khôi phục được bất cứ lúc nào ở mục "Ảnh đã gỡ".`,
+      confirmLabel: 'Gỡ ảnh',
+      cancelLabel: 'Giữ ảnh',
+      tone: 'danger',
+      input: { label: 'Lý do (không bắt buộc)', placeholder: 'Ví dụ: ảnh của sản phẩm khác', maxLength: 200 },
+    });
+    if (reason === null || inFlight.current || busy) return;
+    inFlight.current = true;
+    removeImg.mutate({ index, key, reason });
+  };
+  const runRestore = async (auditId: string) => {
+    if (inFlight.current || busy) return;
+    inFlight.current = true;
+    restoreImg.mutate(auditId);
+  };
   // Đánh giá ảnh đang hiện mà chưa có mốc duyệt (viết trước khi có Góc Sống Xanh): admin chọn đưa lên dải Trang chủ, không cộng điểm.
   const canFeature = r.isVisible && !pending && !r.approvedAt && r.images.length > 0;
   const runApprove = async () => {
@@ -241,12 +325,32 @@ function ReviewRow({ review: r, onNotice }: { review: AdminReview; onNotice: (te
       </div>
       {r.comment && <p className="mt-2 whitespace-pre-wrap break-words text-stone-800">{r.comment}</p>}
       {ecoTagLine(r.ecoTags) && <p className="mt-1 text-xs font-medium text-forest-700">{ecoTagLine(r.ecoTags)}</p>}
+      {r.match && r.match.level !== 'ok' && images.length > 0 && (
+        <p data-testid="review-match-note" className="mt-2 rounded-control bg-warning-bg px-2 py-1 text-xs text-warning-fg">
+          {MATCH_TEXT[r.match.level]}
+          {r.match.foreignOptions.length > 0 && <span className="block text-stone-700">Tin trên sàn còn có: {r.match.foreignOptions.join(', ')}</span>}
+        </p>
+      )}
       {(images.length > 0 || video) && (
-        <div className="mt-2 flex flex-wrap items-center gap-2">
+        <div className="mt-2 flex flex-wrap items-start gap-2">
           {images.map((img, i) => {
+            const removeBtn = canRemoveImage && (
+              <button
+                type="button"
+                onClick={() => void runRemove(i)}
+                disabled={busy}
+                aria-label={`Gỡ ảnh ${i + 1}`}
+                className="mt-1 min-h-[44px] w-16 rounded-control border border-danger-fg text-xs font-medium text-danger-fg hover:bg-danger-bg disabled:opacity-50 sm:min-h-[32px]"
+              >
+                Gỡ ảnh
+              </button>
+            );
             if ('admin' in img) {
               return (
-                <AdminImage key={i} src={img.admin} alt={`Ảnh đánh giá ${i + 1}`} className="h-16 w-16 rounded-control border border-stone-200 object-cover" />
+                <div key={i} className="flex flex-col items-center">
+                  <AdminImage src={img.admin} alt={`Ảnh đánh giá ${i + 1}`} className="h-16 w-16 rounded-control border border-stone-200 object-cover" />
+                  {removeBtn}
+                </div>
               );
             }
             const thumb = (
@@ -259,12 +363,17 @@ function ReviewRow({ review: r, onNotice }: { review: AdminReview; onNotice: (te
                 className="h-16 w-16 rounded-control border border-stone-200 object-cover"
               />
             );
-            return img.href ? (
-              <a key={i} href={img.href} target="_blank" rel="noopener noreferrer" title="Mở ảnh lớn ở tab mới">
-                {thumb}
-              </a>
-            ) : (
-              <span key={i}>{thumb}</span>
+            return (
+              <div key={i} className="flex flex-col items-center">
+                {img.href ? (
+                  <a href={img.href} target="_blank" rel="noopener noreferrer" title="Mở ảnh lớn ở tab mới">
+                    {thumb}
+                  </a>
+                ) : (
+                  <span>{thumb}</span>
+                )}
+                {removeBtn}
+              </div>
             );
           })}
           {video && (
@@ -272,6 +381,36 @@ function ReviewRow({ review: r, onNotice }: { review: AdminReview; onNotice: (te
               Xem video
             </a>
           )}
+        </div>
+      )}
+      {removed.length > 0 && (
+        <div data-testid="review-removed" className="mt-2 rounded-control border border-stone-200 bg-stone-50 p-2">
+          <p className="text-xs font-medium text-stone-700">Ảnh đã gỡ ({removed.length})</p>
+          <ul className="mt-1 space-y-1">
+            {removed.map((x) => (
+              <li key={x.auditId} className="flex flex-wrap items-center gap-2 text-xs text-stone-600">
+                {x.preview ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={x.preview} alt="Ảnh đã gỡ" referrerPolicy="no-referrer" onError={hideBrokenImage} className="h-10 w-10 rounded-control border border-stone-200 object-cover" />
+                ) : (
+                  <span className="rounded-control border border-stone-200 px-2 py-1">Ảnh tải lên</span>
+                )}
+                <span className="min-w-0 flex-1">
+                  {formatDateTime(x.at)}
+                  {x.reason ? ` · ${x.reason}` : ''}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => void runRestore(x.auditId)}
+                  disabled={busy}
+                  aria-label={`Khôi phục ảnh gỡ lúc ${formatDateTime(x.at)}`}
+                  className="min-h-[44px] rounded-control border border-forest-600 px-3 text-xs font-medium text-forest-700 hover:bg-forest-50 disabled:opacity-50 sm:min-h-[32px]"
+                >
+                  Khôi phục
+                </button>
+              </li>
+            ))}
+          </ul>
         </div>
       )}
       <div className="mt-3 flex flex-wrap items-center gap-2">
@@ -303,6 +442,16 @@ function ReviewRow({ review: r, onNotice }: { review: AdminReview; onNotice: (te
         {approve.isError && (
           <span role="alert" className="text-xs text-danger-fg">
             {actionErrorText(approve.error) || 'Không duyệt được đánh giá.'}
+          </span>
+        )}
+        {removeImg.isError && (
+          <span role="alert" className="text-xs text-danger-fg">
+            {actionErrorText(removeImg.error) || 'Không gỡ được ảnh.'}
+          </span>
+        )}
+        {restoreImg.isError && (
+          <span role="alert" className="text-xs text-danger-fg">
+            {actionErrorText(restoreImg.error) || 'Không khôi phục được ảnh.'}
           </span>
         )}
       </div>

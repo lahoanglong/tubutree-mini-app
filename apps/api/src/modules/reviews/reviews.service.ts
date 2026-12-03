@@ -19,6 +19,7 @@ import { GREEN_CORNER_MAX_ITEMS, GREEN_CORNER_MAX_PHOTOS, normalizeEcoTags, type
 import { SystemConfigService } from '../system-config/system-config.service';
 import { buyerVariantLabel, externalReviewKey } from './external-review';
 import { assessReviewProductMatch } from './review-product-match';
+import { removedImageUrls } from './review-removed-images';
 import {
   clipComment,
   photoRewardCapLockKey,
@@ -687,7 +688,7 @@ export class ReviewsService {
   }
 
   /** Byte của ảnh base64 thứ `index` trong một đánh giá đang hiện (đích của `reviewImageRef`). */
-  async getImage(reviewId: string, index: number): Promise<{ mime: string; data: Buffer }> {
+  async getImage(reviewId: string, index: number, version?: string): Promise<{ mime: string; data: Buffer }> {
     // Chỉ đọc đúng phần tử cần (mảng Postgres đánh số từ 1) thay vì đưa cả mảng ảnh về Node.
     const safeIndex = Number.isInteger(index) && index >= 0 && index < 1000 ? index : -1;
     const rows =
@@ -696,6 +697,9 @@ export class ReviewsService {
         : await this.prisma.$queryRaw<{ isVisible: boolean; image: string | null }[]>`
             SELECT "isVisible", "images"[${safeIndex + 1}::int] AS "image" FROM "reviews" WHERE "id" = ${reviewId}`;
     const image = rows[0]?.isVisible ? rows[0].image : undefined;
+    // `?v=` là dấu của ảnh lúc dựng đường dẫn: ảnh ở vị trí này đã đổi (admin gỡ ảnh phía trước làm các ảnh sau dồn lên, hoặc khách sửa) thì 404,
+    // không phát ảnh khác dưới đường dẫn cũ để trình duyệt giữ cache một năm.
+    if (image && version !== undefined && reviewImageVersions([image])[0] !== version) throw new NotFoundException('Không tìm thấy ảnh.');
     const decoded = decodeServedImage(image);
     if (!decoded) throw new NotFoundException('Không tìm thấy ảnh.');
     return decoded;
@@ -944,6 +948,8 @@ export class ReviewsService {
           select: { id: true, externalReviewId: true, productId: true },
         });
         const byKey = new Map(existing.map((e) => [e.externalReviewId, e]));
+        // Ảnh admin đã gỡ (chưa khôi phục) không quay lại khi nhập lại cùng đánh giá.
+        const removed = await removedImageUrls(tx, existing.map((e) => e.id));
         const touched = new Set<string>();
         let created = 0;
         let updated = 0;
@@ -963,7 +969,9 @@ export class ReviewsService {
           touched.add(productId);
           if (old) {
             touched.add(old.productId);
-            await tx.review.update({ where: { id: old.id }, data: { ...content, ...(reviewedAt ? { createdAt: reviewedAt } : {}) } });
+            const gone = removed.get(old.id);
+            const images = gone ? content.images.filter((u) => !gone.has(u)) : content.images;
+            await tx.review.update({ where: { id: old.id }, data: { ...content, images, ...(reviewedAt ? { createdAt: reviewedAt } : {}) } });
             updated++;
           } else {
             await tx.review.create({
