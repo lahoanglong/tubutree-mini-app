@@ -35,8 +35,8 @@ const order = (over: Partial<OrderDTO> = {}): OrderDTO =>
   }) as OrderDTO;
 
 let mounted: Rendered[] = [];
-const mount = (o: OrderDTO, etaLabel: string | null = null, continueHref = '/') => {
-  const r = render(<OrderSuccess order={o} etaLabel={etaLabel} continueHref={continueHref} />);
+const mount = (o: OrderDTO, etaLabel: string | null = null, continueHref = '/', tierOverview?: React.ComponentProps<typeof OrderSuccess>['tierOverview']) => {
+  const r = render(<OrderSuccess order={o} etaLabel={etaLabel} continueHref={continueHref} tierOverview={tierOverview} />);
   mounted.push(r);
   return r.container.querySelector<HTMLElement>('[data-testid="order-success-mobile"]')!;
 };
@@ -99,6 +99,30 @@ describe('OrderSuccess khổ điện thoại', () => {
   it('COD: nhắc chuẩn bị tiền mặt; chuyển khoản thì không', () => {
     expect(mount(order({ paymentMethod: 'COD' })).textContent).toContain('Chuẩn bị tiền mặt khi nhận hàng');
     expect(mount(order()).textContent).not.toContain('Chuẩn bị tiền mặt');
+  });
+
+  const NEXT = { id: 'loc', name: 'Lộc Biếc', minPoints: 30_000, minSpending: 1_500_000, pointsToGo: 30_000, spendingToGo: 900_000 };
+
+  it('W121: có tổng quan hạng kế thì nói đơn này đưa khách tới gần hạng kế bao nhiêu khi giao xong (cả khổ điện thoại lẫn máy tính)', () => {
+    mount(order({ total: 400_000 }), null, '/', { nextTier: NEXT });
+    const lines = document.querySelectorAll('[data-testid="order-tier-line"]');
+    expect(lines).toHaveLength(2);
+    for (const l of lines) expect(l.textContent).toBe('Giao xong đơn này, bạn còn 500.000đ mua hàng để lên hạng Lộc Biếc');
+  });
+
+  it('W121: đơn đủ lấp phần còn thiếu thì nói sẽ lên hạng; không có tổng quan, hạng cao nhất hoặc đơn trả bằng XU thì không có dòng', () => {
+    const tierLines = () => document.querySelectorAll('[data-testid="order-tier-line"]').length;
+    expect(mount(order({ total: 900_000 }), null, '/', { nextTier: NEXT }).textContent).toContain('Giao xong đơn này, bạn lên hạng Lộc Biếc');
+    for (const [o, overview] of [
+      [order({ total: 400_000 }), undefined],
+      [order({ total: 400_000 }), { nextTier: null }],
+      [order({ total: 400_000, paymentMethod: 'XU' }), { nextTier: NEXT }],
+    ] as const) {
+      mounted.forEach((m) => m.unmount());
+      mounted = [];
+      mount(o, null, '/', overview);
+      expect(tierLines()).toBe(0);
+    }
   });
 
   it('Điểm Xanh sẽ nhận chỉ khi pointsEarned > 0', () => {

@@ -44,8 +44,12 @@ import { TierMedallion } from '../components/loyalty/tier-medallion';
 import { tierMedalAt, tierNextLine } from '@tubutree/app-core/loyalty-medal';
 import { convertedPointsNote, expiringPointsNote, marketplacePointsNote, pointExpiryPolicyNote, pointsSummary } from '../utils/points-lots';
 import { tierPerkLabel } from '@tubutree/app-core/number-format';
+import { tierPerksOf } from '@tubutree/app-core/tier-progress';
 
 /** Lề của các thẻ khối dưới thẻ hạng (dòng điểm danh, dòng sang Ưu đãi, mục gập luật). */
+// Hàng quyền lợi (dấu tích + chữ) dùng chung cho quyền lợi hạng hiện tại, hạng kế và thẻ tóm tắt.
+const PERK_COL = { display: 'flex', flexDirection: 'column', gap: 8 } as const;
+const PERK_ROW = { display: 'flex', alignItems: 'center', gap: 8 } as const;
 const BLOCK_INSET: CSSProperties = { margin: '0 var(--space-gutter) var(--space-inset-card)' };
 const HINT_STACK: CSSProperties = { display: 'flex', flexDirection: 'column', gap: 'var(--space-stack-xs)' };
 // Trắng cố định (`--stone-0`, không phải `--color-bg-surface` đổi theo theme) + lề trắng 16px quanh lề 1 module của ảnh QR: đủ "vùng yên tĩnh" cho máy quét ở quầy.
@@ -100,6 +104,7 @@ export default function LoyaltyPage() {
   // Progress lên hạng kế: tính TỪ SÀN ĐIỂM hạng hiện tại → ngưỡng hạng kế (không phải từ 0), theo
   // điểm XÉT HẠNG (điểm danh / tích tại quầy không tính) — xem tierProgressPercent.
   const next = data?.nextTier;
+  const nextPerks = tierPerksOf(next?.perks);
   const rates = data?.rates;
   const curMin = data?.tiers.find((t) => t.id === data.tier?.id)?.minPoints ?? 0;
   const progress = data ? tierProgressPercent(data) : 0;
@@ -291,9 +296,23 @@ export default function LoyaltyPage() {
           {/* Quyền lợi hạng */}
           {perks.length > 0 && (
             <Section title="Quyền lợi của bạn">
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+              <div style={PERK_COL}>
                 {perks.map((p, i) => (
-                  <div key={i} style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                  <div key={i} style={PERK_ROW}>
+                    <Icon icon={Check} size="sm" tone="brand" />
+                    <Text variant="body-sm">{tierPerkLabel(p)}</Text>
+                  </div>
+                ))}
+              </div>
+            </Section>
+          )}
+
+          {/* Quyền lợi hạng kế: khách thấy lên hạng được thêm gì (chỉ đọc bảng hạng, không đổi mức). */}
+          {next && nextPerks.length > 0 && (
+            <Section title={`Lên hạng ${next.name} bạn được`}>
+              <div data-testid="next-tier-perks" style={PERK_COL}>
+                {nextPerks.map((p, i) => (
+                  <div key={i} style={PERK_ROW}>
                     <Icon icon={Check} size="sm" tone="brand" />
                     <Text variant="body-sm">{tierPerkLabel(p)}</Text>
                   </div>
@@ -512,7 +531,7 @@ export default function LoyaltyPage() {
             {perks.length > 0 && (
               <div style={{ textAlign: 'left', marginTop: 14, display: 'flex', flexDirection: 'column', gap: 6 }}>
                 {perks.slice(0, 4).map((p, i) => (
-                  <div key={i} style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                  <div key={i} style={PERK_ROW}>
                     <Icon icon={Check} size="sm" tone="brand" />
                     <Text variant="body-sm">{tierPerkLabel(p)}</Text>
                   </div>

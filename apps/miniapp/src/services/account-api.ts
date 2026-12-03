@@ -57,8 +57,10 @@ export interface LoyaltyOverview {
     pointsToGo: number;
     /** Số tiền mua còn thiếu để lên hạng này; null khi hạng không có mốc chi tiêu. Optional: API cũ chưa trả. */
     spendingToGo?: number | null;
+    /** Quyền lợi của hạng kế (chuỗi). Optional: API cũ chưa trả. */
+    perks?: unknown;
   } | null;
-  tiers: { id: string; name: string; minPoints: number; minSpending?: number | null; multiplier: number }[];
+  tiers: { id: string; name: string; minPoints: number; minSpending?: number | null; multiplier: number; perks?: unknown }[];
   /** Quy tắc tích/đổi điểm từ cấu hình để giải thích trên màn Điểm Xanh. Optional: API cũ chưa trả. */
   rates?: LoyaltyRates;
 }

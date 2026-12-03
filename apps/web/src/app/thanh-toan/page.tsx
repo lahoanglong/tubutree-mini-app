@@ -1,5 +1,7 @@
 'use client';
 
+import { loyaltyQuery } from '@tubutree/app-core/queries/loyalty';
+import { coreHttp } from '@/lib/core-http';
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import Link from 'next/link';
 import dynamic from 'next/dynamic';
@@ -192,6 +194,8 @@ export default function CheckoutPage() {
   // Số dư Ví Tubu lấy từ máy chủ (không từ ảnh chụp lúc đăng nhập): khách vừa được hoàn tiền về ví hoặc vừa tiêu ví
   // ở Mini App sẽ thấy đúng số, thay vì chọn được rồi bị từ chối "số dư không đủ".
   const meQ = useQuery({ queryKey: ['me'], queryFn: getMe, enabled: phase === 'authenticated' });
+  // Tổng quan hạng (cùng khoá với Cá nhân và Điểm Xanh): màn đặt xong nói đơn này đưa khách tới gần hạng kế bao nhiêu.
+  const tierQ = useQuery({ ...loyaltyQuery(coreHttp), enabled: phase === 'authenticated' });
   const walletBalance = meQ.data?.walletBalance ?? user?.walletBalance ?? 0;
   const configQ = useQuery({ queryKey: ['public-config'], queryFn: getPublicConfig, staleTime: 5 * 60_000 });
   const serverGuestConfig = useServerGuestConfig();
@@ -715,6 +719,7 @@ export default function CheckoutPage() {
           order={placed}
           etaLabel={checkoutEtaLabel(shippingEta, placedOrderKinds(placed), undefined, schedule, addressProvince)}
           continueHref={continueHref}
+          tierOverview={tierQ.data}
         />
       </Shell>
     );

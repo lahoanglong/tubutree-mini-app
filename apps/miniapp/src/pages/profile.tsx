@@ -5,6 +5,7 @@ import { useQuery } from '@tanstack/react-query';
 import {
   Bell, Heart, MapPin, MessageCircle, Leaf, GraduationCap, Users, Store, Settings, Info, ChevronDown, ChevronRight, Sparkles, BookOpen, ShieldCheck, CalendarClock, Wallet, CreditCard, Package, Truck, PackageCheck, Recycle, Gift, Ticket, CircleHelp, type LucideIcon,
 } from 'lucide-react';
+import { tierAccountLine } from '@tubutree/app-core/tier-progress';
 import { orderRowLabel, profileCopy } from '@tubutree/app-core/account-copy';
 import { STAT_VALUE_LINE_HEIGHT, STAT_VALUE_LOOKS, statValueFits, statValueStart } from '@tubutree/app-core/account-stat';
 import { homeCopy } from '@tubutree/app-core/home-copy';
@@ -48,6 +49,7 @@ import { haptic } from '../utils/haptic';
 import { pointsSummary } from '../utils/points-lots';
 import { miniAppLink } from '../utils/miniapp-link';
 import { SilentBoundary } from '../components/route-shell';
+import '../css/declutter.css';
 
 const PAGE_TITLE = 'Cá nhân';
 
@@ -332,6 +334,12 @@ export default function ProfilePage() {
                 <span aria-hidden="true" style={{ display: 'inline-block', width: TIER_SLOT_WIDTH, height: 24, borderRadius: 'var(--radius-pill)', background: 'color-mix(in srgb, var(--color-text-inverse) 28%, transparent)' }} />
               ) : null}
             </div>
+            {!tierFailed && (
+              // Chỗ một dòng luôn được giữ (hạng cao nhất cũng có câu) để dữ liệu về không làm tiêu đề nhảy.
+              <div data-testid="tier-progress-line" className="tubu-tier-progress-slot">
+                {loyaltyQ.data ? (tierAccountLine(loyaltyQ.data) ?? 'Bạn đang ở hạng cao nhất') : null}
+              </div>
+            )}
           </div>
         </div>
         {tierFailed && (

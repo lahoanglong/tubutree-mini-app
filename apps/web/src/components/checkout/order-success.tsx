@@ -1,6 +1,8 @@
 'use client';
 
 // Nguồn: apps/miniapp/src/components/checkout/order-success.tsx (chữ ở i18n/vi-checkout.ts, viSuccess).
+import type { LoyaltyOverview } from '@tubutree/app-core/api/loyalty';
+import { tierAfterOrderLine } from '@tubutree/app-core/tier-progress';
 import { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -129,8 +131,20 @@ function summarize(order: OrderDTO) {
  * Màn "Đặt hàng thành công" sau khi đặt. Dưới md vẽ như OrderSuccess của Mini App; từ md giữ màn máy tính,
  * thêm cùng các dòng thông tin (tiền mặt, điểm, Giao dự kiến). `etaLabel` null khi cấu hình công khai chưa tải hoặc thiếu `shippingEta`.
  */
-export function OrderSuccess({ order, etaLabel, continueHref }: { order: OrderDTO; etaLabel: string | null; continueHref: string }) {
+export function OrderSuccess({
+  order,
+  etaLabel,
+  continueHref,
+  tierOverview,
+}: {
+  order: OrderDTO;
+  etaLabel: string | null;
+  continueHref: string;
+  /** Tổng quan hạng đã tải ở màn thanh toán: có thì nói đơn này đưa khách tới gần hạng kế bao nhiêu (tính khi giao xong). */
+  tierOverview?: Pick<LoyaltyOverview, 'nextTier'> | null;
+}) {
   const { split, codes, grandTotal, pointsEarned } = summarize(order);
+  const tierLine = tierAfterOrderLine(tierOverview, grandTotal, order.paymentMethod);
   const candidate = useSubscribeCandidate(order);
   const [subscribeOpen, setSubscribeOpen] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
@@ -151,11 +165,11 @@ export function OrderSuccess({ order, etaLabel, continueHref }: { order: OrderDT
   return (
     <>
       <MobileSuccess
-        order={order} etaLabel={etaLabel} split={split} codes={codes} grandTotal={grandTotal} pointsEarned={pointsEarned}
+        order={order} etaLabel={etaLabel} split={split} codes={codes} grandTotal={grandTotal} pointsEarned={pointsEarned} tierLine={tierLine}
         continueHref={continueHref} subscribe={subscribe} friend={friend} invite={invite}
       />
       <DesktopSuccess
-        order={order} etaLabel={etaLabel} split={split} codes={codes} grandTotal={grandTotal} pointsEarned={pointsEarned}
+        order={order} etaLabel={etaLabel} split={split} codes={codes} grandTotal={grandTotal} pointsEarned={pointsEarned} tierLine={tierLine}
         continueHref={continueHref} subscribe={subscribe} friend={friend} invite={invite}
       />
       {candidate && (
@@ -178,6 +192,8 @@ interface View {
   codes: string[];
   grandTotal: number;
   pointsEarned: number;
+  /** Dòng "giao xong đơn này … lên hạng …"; null khi không chắc (xem tierAfterOrderLine). */
+  tierLine: string | null;
   continueHref: string;
   subscribe: React.ReactNode;
   /** Lời mời kết bạn Zalo (liên kết phụ, chỉ khi cờ bật và đơn có đồng ý); đặt sau các nút để không tranh vai nút chính. */
@@ -267,7 +283,7 @@ function NextStepsCompact() {
  * Khổ điện thoại (375×812): trạng thái đơn, thẻ mã đơn + tiền, rồi ngay hai nút "Theo dõi đơn" / "Tiếp tục mua sắm" để nút chính luôn trong
  * màn đầu, kể cả đơn tách nhiều nơi giao. Danh sách đơn tách, 3 bước tiếp theo và nhóm gợi ý phụ (kết bạn Zalo, Đặt định kỳ, mời bạn) nằm dưới.
  */
-function MobileSuccess({ order, etaLabel, split, codes, grandTotal, pointsEarned, continueHref, subscribe, friend, invite }: View) {
+function MobileSuccess({ order, etaLabel, split, codes, grandTotal, pointsEarned, tierLine, continueHref, subscribe, friend, invite }: View) {
   const router = useRouter();
   const codesText = codes.join(', ');
   const { copyNote, copyCode } = useCopyCodes(codesText);
@@ -313,6 +329,11 @@ function MobileSuccess({ order, etaLabel, split, codes, grandTotal, pointsEarned
           )}
           {pointsEarned > 0 && (
             <KeyValueRow label={t.pointsLabel} value={t.pointsValueWhen(pointsEarned)} tone="success" style={NUMS} />
+          )}
+          {tierLine && (
+            <Text variant="caption" tone="secondary" as="div" data-testid="order-tier-line">
+              {tierLine}
+            </Text>
           )}
           {etaLabel && <KeyValueRow label={t.etaLabel} value={etaLabel} style={NUMS} />}
         </div>
@@ -375,7 +396,7 @@ function MobileSuccess({ order, etaLabel, split, codes, grandTotal, pointsEarned
   );
 }
 
-function DesktopSuccess({ order, etaLabel, split, codes, grandTotal, pointsEarned, continueHref, subscribe, friend, invite }: View) {
+function DesktopSuccess({ order, etaLabel, split, codes, grandTotal, pointsEarned, tierLine, continueHref, subscribe, friend, invite }: View) {
   const codesText = codes.join(', ');
   const { copyNote, copyCode } = useCopyCodes(codesText);
   return (
@@ -428,6 +449,11 @@ function DesktopSuccess({ order, etaLabel, split, codes, grandTotal, pointsEarne
         {pointsEarned > 0 && (
           <p className="text-success-fg" style={NUMS}>
             {t.pointsLabel}: {t.pointsValueWhen(pointsEarned)}
+          </p>
+        )}
+        {tierLine && (
+          <p className="text-caption text-[color:var(--color-text-secondary)]" data-testid="order-tier-line">
+            {tierLine}
           </p>
         )}
         {etaLabel && <p>{t.etaLabel}: <span className="font-semibold text-stone-900">{etaLabel}</span></p>}

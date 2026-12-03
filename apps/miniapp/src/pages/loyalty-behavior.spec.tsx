@@ -151,6 +151,21 @@ describe('LoyaltyPage — thẻ hạng', () => {
     expect(document.body.textContent).toContain('Vườn Xanh');
   });
 
+  it('W121: hạng kế có quyền lợi thì hiện khối "Lên hạng … bạn được" với từng quyền lợi; hạng cao nhất hoặc API cũ thì không có khối', async () => {
+    mocks.getLoyalty.mockResolvedValue({ ...LOYALTY, nextTier: { id: 't2', name: 'Lộc Biếc', minPoints: 2_500, pointsToGo: 1_250, perks: ['Tích Điểm Xanh x1.2', 'Miễn phí giao hàng đơn từ 99k', 7] } });
+    const { container } = renderPage();
+    await screen.findByText('Lên hạng Lộc Biếc bạn được');
+    const box = container.querySelector('[data-testid="next-tier-perks"]')!;
+    expect(box.textContent).toContain('Miễn phí giao hàng đơn từ 99k');
+    expect(box.children).toHaveLength(2);
+  });
+
+  it('W121: API cũ chưa trả quyền lợi hạng kế: không có khối quyền lợi hạng kế', async () => {
+    const { container } = renderPage();
+    await screen.findByText(/Còn .* để lên hạng|lên hạng/i);
+    expect(container.querySelector('[data-testid="next-tier-perks"]')).toBeNull();
+  });
+
   it('hạng cao nhất: không có thanh tiến độ, hiện lời chúc', async () => {
     mocks.getLoyalty.mockResolvedValue({ ...LOYALTY, nextTier: null });
     const { container } = renderPage();

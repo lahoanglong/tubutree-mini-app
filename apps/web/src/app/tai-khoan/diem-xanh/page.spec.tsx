@@ -167,6 +167,20 @@ describe('/tai-khoan/diem-xanh — thẻ hạng', () => {
     expect(bar.getAttribute('aria-valuenow')).toBe('38');
   });
 
+  it('W121: hạng kế có quyền lợi thì hiện khối "Lên hạng … bạn được" với từng quyền lợi; không có thì không có khối', async () => {
+    state.loyalty = { ...state.loyalty!, nextTier: { id: 't2', name: 'Lộc Biếc', minPoints: 200, minSpending: 1_500_000, pointsToGo: 120, spendingToGo: 900_000, perks: ['Tích Điểm Xanh x1.2', 'Miễn phí giao hàng đơn từ 99k', 7] } };
+    const c = await mount();
+    const box = c.querySelector('[data-testid="next-tier-perks"]')!;
+    expect(box.querySelectorAll('li')).toHaveLength(2);
+    expect(box.textContent).toContain('Miễn phí giao hàng đơn từ 99k');
+    expect(c.textContent).toContain('Lên hạng Lộc Biếc bạn được');
+  });
+
+  it('W121: hạng kế chưa có dữ liệu quyền lợi (API cũ) hoặc đã ở hạng cao nhất: không có khối quyền lợi hạng kế', async () => {
+    const c1 = await mount();
+    expect(c1.querySelector('[data-testid="next-tier-perks"]')).toBeNull();
+  });
+
   it('hạng cao nhất: không có thanh tiến độ, hiện lời chúc', async () => {
     state.loyalty = { ...state.loyalty!, tier: { id: 't3', name: 'Đại Thụ', multiplier: 1.5, perks: [] }, nextTier: null };
     const c = await mount();

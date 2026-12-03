@@ -833,6 +833,8 @@ export class LoyaltyService {
             minSpending: next.minSpending ?? null,
             pointsToGo: Math.max(0, next.minPoints - tierPoints),
             spendingToGo: next.minSpending != null ? Math.max(0, next.minSpending - spent12m) : null,
+            /** Quyền lợi của hạng kế (đọc từ bảng hạng, không đổi mức quyền lợi): khách thấy lên hạng được gì. */
+            perks: next.perks,
           }
         : null,
       tiers: tiers.map((t) => ({
@@ -841,6 +843,7 @@ export class LoyaltyService {
         minPoints: t.minPoints,
         minSpending: t.minSpending ?? null,
         multiplier: Number(t.pointMultiplier),
+        perks: t.perks,
       })),
     };
   }
