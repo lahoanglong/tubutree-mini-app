@@ -72,6 +72,23 @@ describe('pickAnswer (câu trả lời được lên trang bán hàng)', () => {
     expect(pickAnswer(post('q', [dirty, clean]))).toMatchObject({ body: 'Dùng được cho bình sữa ạ.' });
   });
 
+  it('câu hỏi sửa SAU khi câu trả lời được viết: không ghép lên trang (trả lời cho câu hỏi khác); sửa TRƯỚC thì vẫn lên', () => {
+    const answer = c('1', 'STAFF', 10, 'Được, an toàn ạ.');
+    expect(pickAnswer(post('q', [answer], { editedAt: at(20) }))).toBeNull();
+    expect(pickAnswer(post('q', [answer], { editedAt: at(5) }))).toMatchObject({ body: 'Được, an toàn ạ.' });
+    expect(pickAnswer(post('q', [answer], { editedAt: null }))).toMatchObject({ badge: 'EXPERT' });
+    const best = c('2', 'USER', 10, 'Dùng tốt.');
+    expect(pickAnswer(post('q', [best], { bestCommentId: '2', editedAt: at(20) }))).toBeNull();
+  });
+
+  it('câu "hay nhất" của khách mang tên miền trần hoặc link nhóm Zalo bị loại; câu nhân viên vẫn lên', () => {
+    for (const body of ['Rẻ hơn 30% ở shopabc.vn', 'Vào nhóm zalo.me/g/abcd nhé', 'xem shop-xyz.com']) {
+      expect({ body, answer: pickAnswer(post('q', [c('1', 'USER', 1, body)], { bestCommentId: '1' })) }).toEqual({ body, answer: null });
+    }
+    expect(pickAnswer(post('q', [c('1', 'USER', 1, 'Dùng tốt, mình dùng 2 tháng.')], { bestCommentId: '1' }))).toMatchObject({ badge: null });
+    expect(pickAnswer(post('q', [c('1', 'STAFF', 1, 'Xem thêm ở tubutree.com ạ.')]))).toMatchObject({ badge: 'EXPERT' });
+  });
+
   it('che số điện thoại và email trong câu trả lời, cắt dài 400 ký tự, không lộ tác giả', () => {
     const a = pickAnswer(post('q', [c('1', 'STAFF', 1, 'Gọi 0987 654 321 hoặc mail lan@tubu.vn nhé')]))!;
     expect(a.body).not.toMatch(/0987|lan@tubu/);
@@ -120,6 +137,14 @@ describe('ProductQuestionsService.forProduct', () => {
       { bestCommentId: { not: null } },
       { comments: { some: { isRemoved: false, user: { role: { in: ['STAFF', 'ADMIN'] }, isBlocked: false } } } },
     ]);
+    expect(count).toHaveBeenCalledWith({ where });
+  });
+
+  it('người hỏi bị khoá thì câu hỏi không lên trang', async () => {
+    const { svc, findMany, count } = setup({ enabled: true, posts: [] });
+    await svc.forProduct('x', 3);
+    const where = firstCall<{ where: Record<string, unknown> }>(findMany).where;
+    expect(where.user).toEqual({ isBlocked: false });
     expect(count).toHaveBeenCalledWith({ where });
   });
 

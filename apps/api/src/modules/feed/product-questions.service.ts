@@ -52,10 +52,15 @@ interface QuestionRow {
   title: string | null;
   body: string;
   createdAt: Date;
+  editedAt?: Date | null;
   bestCommentId: string | null;
   comments: CommentRow[];
   _count?: { comments: number };
 }
+
+/** Tên miền trần hay link nhóm Zalo: bộ lọc từ cấm chỉ bắt link có `http(s)://`, nên câu của khách phải qua thêm luật này. */
+const BARE_LINK = /\b[\p{L}\p{N}-]+\.(?:vn|com|net|org|me|shop|xyz|info|biz|store|online|site|top|club|vip|app|link)\b|zalo\.me/iu;
+const hasBareLink = (text: string) => BARE_LINK.test(text);
 
 const collapse = (s: string) => s.replace(/\s+/g, ' ').trim();
 const clip = (s: string, max: number) => (s.length > max ? `${s.slice(0, max).trimEnd()}…` : s);
@@ -66,12 +71,17 @@ const clip = (s: string, max: number) => (s.length > max ? `${s.slice(0, max).tr
  * chính người hỏi viết không tính, và câu dính từ cấm/link lạ bị bỏ. Không trả danh tính tác giả; số điện thoại/email bị che.
  */
 export function pickAnswer(
-  q: Pick<QuestionRow, 'userId' | 'bestCommentId' | 'comments'>,
+  q: Pick<QuestionRow, 'userId' | 'bestCommentId' | 'comments' | 'editedAt'>,
   banned: readonly string[] = DEFAULT_BANNED_KEYWORDS,
 ): ProductQuestionAnswer | null {
   const usable = q.comments.filter((c) => c.userId !== q.userId && !containsBannedContent(c.body, banned));
-  const best = q.bestCommentId ? usable.find((c) => c.id === q.bestCommentId) : undefined;
-  const chosen = best ?? usable.find((c) => authorBadge(c.user.role) === 'EXPERT');
+  // Câu hỏi sửa SAU khi câu trả lời được viết thì câu trả lời đang trả lời một câu hỏi khác: không ghép lên trang bán hàng dưới nhãn Chuyên gia.
+  const stillMatches = (c: CommentRow) => !q.editedAt || q.editedAt <= c.createdAt;
+  // Câu "hay nhất" do người hỏi chọn có thể do tài khoản của chính họ viết: câu của khách thường không được mang tên miền/link nhóm lên trang món.
+  const best = q.bestCommentId
+    ? usable.find((c) => c.id === q.bestCommentId && stillMatches(c) && (authorBadge(c.user.role) === 'EXPERT' || !hasBareLink(c.body)))
+    : undefined;
+  const chosen = best ?? usable.find((c) => authorBadge(c.user.role) === 'EXPERT' && stillMatches(c));
   if (!chosen) return null;
   return { body: clip(redactContact(collapse(chosen.body)), ANSWER_MAX), badge: authorBadge(chosen.user.role), createdAt: chosen.createdAt };
 }
@@ -106,6 +116,7 @@ export class ProductQuestionsService {
     const where = {
       kind: 'QUESTION' as const,
       status: 'PUBLISHED' as const,
+      user: { isBlocked: false },
       productTags: { some: { productId: product.id } },
       OR: [
         { bestCommentId: { not: null } },
@@ -124,6 +135,7 @@ export class ProductQuestionsService {
           title: true,
           body: true,
           createdAt: true,
+          editedAt: true,
           bestCommentId: true,
           _count: { select: { comments: { where: { isRemoved: false } } } },
           comments: {
