@@ -96,9 +96,11 @@ S.checkout = async (c) => {
       const add = await x.req('POST', '/cart/items', { token: t, body: { variationId: pick(vars), quantity: 1 + rnd(2) }, label: 'POST /cart/items' });
       if (add.status >= 300) return;
       await x.req('POST', '/checkout/quote', { token: t, body: { addressId }, label: 'POST /checkout/quote' });
-      await x.req('POST', '/checkout/place-order', {
+      const placed = await x.req('POST', '/checkout/place-order', {
         token: t, body: { addressId, paymentMethod: 'COD' }, headers: { 'Idempotency-Key': crypto.randomUUID() }, label: 'POST /checkout/place-order (COD)',
       });
+      // Lý do bị từ chối (400 được coi là "đã lường trước" nên không vào errSamples): in vài mẫu đầu để không đo nhầm luồng không đặt được đơn.
+      if (placed.status >= 300 && (S.checkout.rejects = (S.checkout.rejects || 0) + 1) <= 3) console.log('  place-order bị từ chối:', placed.status, placed.text.slice(0, 200));
     },
   };
 };

@@ -927,7 +927,7 @@ export class AffiliateService {
     const failed = outcomes.findIndex((o) => o !== 'OK');
     if (failed < 0) return;
     if (outcomes[failed] === 'OVER_LIMIT') throw await this.flashSale.overLimitError(tx, flash[failed]!.flashSaleItemId);
-    this.logger.error(`consumeQuotas hết suất cho đơn hộ ${code}, flashSaleItemId=${flash[failed]!.flashSaleItemId}`);
+    this.logger.warn(`consumeQuotas hết suất cho đơn hộ ${code}, flashSaleItemId=${flash[failed]!.flashSaleItemId}`);
     throw priceChanged(flash[failed]!.productName);
   }
 
