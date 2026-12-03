@@ -213,6 +213,7 @@ const APPROVED_LOADED_KEYS = [
     'referral.min_order_amount',
     'referral.referrer_reward_points',
     'referral.window_days',
+    'remarketing.cart_abandon_enabled',
     'remarketing.cart_abandon_max_hours',
     'remarketing.cart_abandon_min_hours',
     'remarketing.voucher_expiry_days',

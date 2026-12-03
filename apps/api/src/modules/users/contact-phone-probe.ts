@@ -12,7 +12,7 @@ export const PROBE_WINDOW_MS = 24 * 60 * 60_000;
 /** Trần số tài khoản được nhớ: quá thì bỏ các mục đã hết hạn rồi bỏ mục cũ nhất. */
 const MAX_TRACKED = 10_000;
 
-export const CONTACT_PHONE_PROBE_MESSAGE = 'Bạn đã thử quá nhiều số điện thoại hôm nay. Vui lòng thử lại vào ngày mai hoặc liên hệ CSKH Tubu Tree.';
+export const CONTACT_PHONE_PROBE_MESSAGE = 'Bạn đã thử quá nhiều số điện thoại hôm nay. Hãy thử lại vào ngày mai hoặc liên hệ CSKH Tubu Tree.';
 
 export class ContactPhoneProbeGuard {
   private readonly hits = new Map<string, { count: number; resetAt: number }>();

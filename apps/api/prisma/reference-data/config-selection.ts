@@ -131,6 +131,7 @@ export interface ExtraConfig extends ConfigSeed {
 }
 
 const TET_LANDING = 'src/modules/campaigns/tet-landing.ts';
+const REMARKETING = 'src/modules/lifecycle/remarketing.service.ts';
 const FEED = 'src/modules/feed/community-feed.service.ts';
 const PUBLIC_CONFIG = 'src/modules/system-config/public-config.ts';
 const COMMISSION_RATE = 'src/modules/affiliate/commission-rate-csv.ts';
@@ -149,6 +150,8 @@ const GOODWILL_NOTICE = 'src/modules/loyalty/goodwill-notice.service.ts';
 const GAME_ARCADE_CONFIG = 'src/modules/game/game-arcade.constants.ts';
 
 export const EXTRA_CONFIGS: readonly ExtraConfig[] = [
+  // Công tắc tắt khẩn cấp nhắc giỏ bỏ dở (tubu-w109-01): mặc định BẬT, đúng hành vi cũ; chủ tắt ở tab Cấu hình khi cần.
+  { key: 'remarketing.cart_abandon_enabled', value: true, category: 'remarketing', description: 'Bật nhắc giỏ hàng bỏ dở (công tắc tắt khẩn cấp). Tắt thì cron nhắc giỏ không gửi gì; báo cáo bỏ giỏ vẫn đọc được.', fallbackSource: { file: REMARKETING, text: 'config.get<unknown>(CART_ABANDON_ENABLED_KEY, true)' } },
   // Trang landing Tết /tet (tubu-w99): mặc định TẮT, chữ mùa chờ chủ duyệt; khoá chưa bật thì /tet trả 404 và không vào sitemap.
   { key: 'campaign.tet_landing_enabled', value: false, category: 'campaign', description: 'Bật trang landing Tết /tet trên web (khối combo Tết, đếm ngược, banner mã giảm giá). Tắt thì /tet trả 404 và không có trong sitemap. Chỉ bật sau khi chủ duyệt chữ mùa.', fallbackSource: { file: TET_LANDING, text: 'config.get<unknown>(TET_LANDING_ENABLED_KEY, false)' } },
   { key: 'campaign.tet_landing_countdown_to', value: '2026-12-12T16:59:59.000Z', category: 'campaign', description: 'Mốc đếm ngược trên /tet, dạng ISO (UTC). Mặc định 23:59:59 ngày 12/12/2026 giờ Việt Nam. Qua mốc thì khối đếm ngược ẩn.', fallbackSource: { file: TET_LANDING, text: "export const TET_DEFAULT_COUNTDOWN_TO = '2026-12-12T16:59:59.000Z';" } },

@@ -1,5 +1,6 @@
 import type { ProductDetail, VariationDetail } from './api';
 import { SITE_URL } from './site';
+import { formatVnd } from './format-vnd';
 
 const MAX_GALLERY = 12;
 const JSON_LD_DESCRIPTION_MAX = 500;
@@ -221,7 +222,7 @@ export function shareCardDescription(p: { variations: readonly Pick<VariationDet
   if (prices.length === 0) return description;
   const low = Math.min(...prices);
   const high = Math.max(...prices);
-  const fmt = (n: number) => `${n.toLocaleString('vi-VN')}đ`;
+  const fmt = (n: number) => formatVnd(n);
   const lead = `${low === high ? 'Giá' : 'Giá từ'} ${fmt(low)}.`;
   return trimAtWord(`${lead} ${description}`, SHARE_CARD_MAX);
 }
