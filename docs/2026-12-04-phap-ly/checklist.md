@@ -38,7 +38,7 @@ Mọi dòng "Điều x" trong bảng là chỗ để luật sư đối chiếu, 
 
 | # | Yêu cầu | Hiện trạng | Việc cần làm | Ai |
 |---|---|---|---|---|
-| B1 | Đủ lối vào: hướng dẫn mua hàng, thanh toán, vận chuyển, đổi trả, kiểm hàng, bảo mật, điều khoản | Đạt. Chân trang có Đổi trả, Kiểm hàng (neo), Điều khoản và các trang khác (`legal-core.ts` `LEGAL_FOOTER_LINKS`); 5 trang `/chinh-sach/*` | Không | |
+| B1 | Đủ lối vào: hướng dẫn mua hàng, thanh toán, vận chuyển, đổi trả, kiểm hàng, bảo mật, điều khoản | Đạt. Chân trang có Đổi trả, Kiểm hàng (neo), Điều khoản và các trang khác (`legal-core.ts` `FOOTER_POLICY_LINKS`); 5 trang `/chinh-sach/*` | Không | |
 | B2 | Bảo mật: dẫn đúng luật hiện hành | LỆCH. Bản mặc định trên main (`legal-core.ts:349`) còn dẫn NĐ 52/2013, 85/2021, 13/2023. `legal.ts:124` dẫn NĐ 13/2023 | Gộp W106 + W107. Bản đã LƯU ở Quản trị (`legal.bao-mat`) ghi đè bản mặc định nên chủ phải sửa tay ở đó. Lệnh kiểm: tìm "52/2013" trong bản đã lưu phải ra 0 | Chủ + T1 gộp |
 | B3 | Điều khoản: giá đã gồm hay chưa gồm thuế/chi phí (NĐ 248 Điều 8.1) | LỆCH. `legal-core.ts:340` và `legal.ts:38` ghi "Giá đã gồm thuế (nếu có)", câu mập mờ | Chủ trả lời sự thật: giá niêm yết đã gồm VAT chưa. W107 đã thay bằng câu trung tính, nhưng nên có câu chắc chắn sau khi chủ trả lời. Câu mẫu: xem mục "Chữ đề xuất" bên dưới | Chủ |
 | B4 | Cơ chế khiếu nại, thời hạn xử lý (NĐ 248 Điều 7, chưa xác minh số Điều) | Thiếu trên main. W107 thêm mục Khiếu nại nhưng thời hạn là chỗ `[CHỦ ĐIỀN]` | Chủ chọn thời hạn (số ngày) rồi điền | Chủ |
@@ -65,7 +65,7 @@ Mọi dòng "Điều x" trong bảng là chỗ để luật sư đối chiếu, 
 |---|---|---|---|---|
 | D1 | Giá niêm yết ghi rõ gồm hay chưa gồm thuế/phí (NĐ 248 Điều 8.1) | Chưa có câu rõ ở giao diện. Không tìm thấy chữ "đã gồm VAT" ở trang sản phẩm, giỏ, thanh toán (chỉ ở điều khoản mặc định, mập mờ) | Chủ trả lời VAT. Sau đó đề xuất thêm một dòng ngắn dưới tổng tiền ở thanh toán và trong điều khoản. Đây là thay đổi chữ trên giao diện nên cần PO duyệt, W149 không làm | Chủ + PO |
 | D2 | Phí vận chuyển hiện trước khi bấm đặt | Đạt theo điều khoản mặc định ("hiện trước khi bạn bấm đặt hàng") và thanh toán có dòng phí | Kiểm bằng mắt trên PROD một đơn thử | T1 |
-| D3 | Tổng tiền phải trả hiện rõ ở bước thanh toán | Đạt (nút đặt hàng mang tổng; `placeLabel`) | Không | |
+| D3 | Tổng tiền phải trả hiện rõ ở bước thanh toán | Đạt (nút đặt hàng ghi tổng, `thanh-toan/page.tsx` `placeLabel` dùng `quote.total`) | Không | |
 | D4 | Hoá đơn điện tử | Có luồng yêu cầu ở thanh toán. Việc phát hành hoá đơn nằm ngoài code | Chủ xác nhận quy trình xuất hoá đơn với kế toán | Chủ |
 | D5 | Giá khuyến mãi, Giờ vàng, giá gạch có thật | Giá gạch lấy từ giá niêm yết hiện hành; có chặn giá ≤ 1.000đ ở khách (W88-01) | Luật sư kiểm quy định quảng cáo khuyến mại: thời gian áp dụng, giá gốc trước khuyến mại. Chưa xác minh | Luật sư |
 
@@ -74,7 +74,7 @@ Mọi dòng "Điều x" trong bảng là chỗ để luật sư đối chiếu, 
 | # | Yêu cầu | Hiện trạng | Việc cần làm | Ai |
 |---|---|---|---|---|
 | E1 | Thông tin sản phẩm đúng (xuất xứ, thành phần, hạn dùng) | Có khối xuất xứ ở trang sản phẩm (`pdp-origin-guide.tsx`). Việc đúng sai phụ thuộc dữ liệu nhập | Quy trình duyệt mô tả hàng loạt (đợt 12/12) đã có; không tự khẳng định công dụng y tế | PO |
-| E2 | Đánh giá khách hàng không bịa, phân biệt nguồn | Đạt. Đánh giá nhập từ sàn có nhãn "Từ sàn", dữ liệu có cấu trúc chỉ dùng đánh giá trong app | Không | |
+| E2 | Đánh giá khách hàng không bịa, phân biệt nguồn | Đạt. Đánh giá nhập từ sàn có nhãn "Từ sàn" (`shop-copy.ts`), dữ liệu có cấu trúc chỉ dùng đánh giá trong app (`product-seo.ts`) | Không | |
 | E3 | Nhãn "chính hãng" | Câu "Hàng chính hãng tại Tubu Tree" nằm trong mô tả meta của mọi sản phẩm | Luật sư kiểm: cam kết chính hãng cần có hồ sơ nguồn gốc nhập hàng đỡ lưng. Chủ xác nhận có chứng từ | Chủ |
 
 ## F. Việc theo thứ tự đề xuất
