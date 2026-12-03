@@ -22,6 +22,7 @@ import { AdvisorStatsCard } from './advisor-stats-card';
 import { CatalogCategoryBulk } from './catalog-category-bulk';
 import { CatalogCopyReview, type CurrentCopy } from './catalog-copy-review';
 import { Count, FilterChip } from './catalog-filter-chip';
+import { CatalogContentGaps } from './catalog-content-gaps';
 import { CatalogIngredientsFill } from './catalog-ingredients-fill';
 import { CatalogIssueList } from './catalog-issue-list';
 import { CatalogSeoBulk } from './catalog-seo-bulk';
@@ -256,6 +257,7 @@ export function CatalogQualityTab() {
                     )}
                   </span>
                 </div>
+                <CatalogContentGaps products={data.products} />
                 <CatalogIngredientsFill products={missingIngredients} total={activeProducts.length} onSaved={() => run()} />
                 <CatalogSeoBulk />
                 <CatalogCopyReview

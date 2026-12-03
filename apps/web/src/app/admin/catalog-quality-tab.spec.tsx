@@ -119,7 +119,8 @@ describe('CatalogQualityTab', () => {
       'Thiếu thành phần (0)',
     ]);
     expect(t).toContain('Mô tả trên 6 sản phẩm: Đã có mô tả gốc DB: 4 · Đang dùng bản dự phòng: 1 · Chưa có mô tả: 1');
-    expect(t).not.toContain('Sản phẩm ổn');
+    // Sản phẩm không có lỗi kiểm tra không nằm trong danh sách lỗi (thẻ "Nội dung còn thiếu" riêng có thể nhắc nó vì thiếu quy cách/hướng dẫn dùng).
+    expect(listItems(r).some((li) => li.textContent?.includes('Sản phẩm ổn'))).toBe(false);
     expect(listItems(r)).toHaveLength(5);
     const row = (name: string) => listItems(r).find((li) => li.textContent?.includes(name))!;
     expect(row('Son dưỡng gấc tươi').textContent).toContain('Đang dùng bản dự phòng');
