@@ -19,7 +19,7 @@ const slotItem = (over: Record<string, unknown> = {}) => ({
   id: 'fi1', variationId: 'v1', flashPrice: 80_000, quota: 10, soldCount: 3, perUserLimit: 5, sortOrder: 0,
   variation: {
     productId: 'p1', name: '500g', retailPrice: 100_000, salePrice: null, stock: 50,
-    product: { slug: 'a', name: 'A', thumbnail: null, categoryIds: ['c1'], _count: { variations: 1 } },
+    product: { slug: 'a', name: 'A', thumbnail: null, categoryIds: ['c1'] },
   },
   ...over,
 });
@@ -81,9 +81,10 @@ describe('FlashSaleService.listSlots', () => {
 });
 
 describe('FlashSaleService.listSlotItems', () => {
-  const run = (rows: unknown, now = NOW) => {
+  const run = (rows: unknown, now = NOW, variationCounts: { productId: string; _count: { _all: number } }[] = []) => {
     const findFirst = jest.fn().mockResolvedValue(rows);
-    return { findFirst, call: () => svcWith({ flashSale: { findFirst } }).listSlotItems('s1', now) };
+    const groupBy = jest.fn().mockResolvedValue(variationCounts);
+    return { findFirst, groupBy, call: () => svcWith({ flashSale: { findFirst }, variation: { groupBy } }).listSlotItems('s1', now) };
   };
 
   it('tìm đợt đang bật theo id, lấy món theo SLOT_ITEM_ORDER_BY và chỉ biến thể bán được', async () => {
@@ -112,10 +113,9 @@ describe('FlashSaleService.listSlotItems', () => {
   });
 
   it('thẻ món có đủ trường: tên phân loại chỉ khi sản phẩm nhiều phân loại, categoryIds, perUserLimit, giá', async () => {
-    const multi = slotItem({
-      variation: { ...slotItem().variation, product: { ...slotItem().variation.product, _count: { variations: 3 } } },
-    });
-    const res = await run(sale({ items: [multi] })).call();
+    const { call, groupBy } = run(sale(), NOW, [{ productId: 'p1', _count: { _all: 3 } }]);
+    const res = await call();
+    expect(groupBy).toHaveBeenCalledWith({ by: ['productId'], where: { productId: { in: ['p1'] }, isActive: true }, _count: { _all: true } });
     expect(res.items[0]).toEqual({
       itemId: 'fi1', variationId: 'v1', variationName: '500g', productId: 'p1', productSlug: 'a', productName: 'A', thumbnail: null,
       categoryIds: ['c1'], flashPrice: 80_000, retailPrice: 100_000, salePrice: null, soldCount: 3, quota: 10, soldOut: false, perUserLimit: 5,
@@ -158,19 +158,19 @@ describe('FlashSaleService.listActive mở rộng', () => {
   const row = (over: Record<string, unknown> = {}) => ({
     id: 'fi1', flashSaleId: 's1', variationId: 'v1', flashPrice: 80_000, quota: 10, soldCount: 3, perUserLimit: 5,
     flashSale: { endAt: at('2026-11-01T07:00:00Z'), startAt: at('2026-11-01T05:00:00Z'), title: 'Khung 12:00' },
-    variation: { productId: 'p1', name: 'M', retailPrice: 100_000, salePrice: null, product: { slug: 'a', name: 'A', thumbnail: null, _count: { variations: 1 } } },
+    variation: { productId: 'p1', name: 'M', retailPrice: 100_000, salePrice: null, product: { slug: 'a', name: 'A', thumbnail: null } },
     ...over,
   });
 
   it('mỗi dòng có saleId, title, startAt, perUserLimit', async () => {
-    const prisma = { flashSaleItem: { findMany: jest.fn().mockResolvedValue([row()]) } };
+    const prisma = { flashSaleItem: { findMany: jest.fn().mockResolvedValue([row()]) }, variation: { groupBy: jest.fn().mockResolvedValue([]) } };
     const [first] = await svcWith(prisma).listActive(NOW);
     expect(first).toMatchObject({ saleId: 's1', title: 'Khung 12:00', startAt: at('2026-11-01T05:00:00Z'), perUserLimit: 5 });
   });
 
   it('limit cắt sau khi đã loại món hết suất; không truyền limit thì giữ đủ', async () => {
     const rows = [row({ id: 'a' }), row({ id: 'b', soldCount: 10 }), row({ id: 'c' }), row({ id: 'd' })];
-    const prisma = { flashSaleItem: { findMany: jest.fn().mockResolvedValue(rows) } };
+    const prisma = { flashSaleItem: { findMany: jest.fn().mockResolvedValue(rows) }, variation: { groupBy: jest.fn().mockResolvedValue([]) } };
     expect((await svcWith(prisma).listActive(NOW, 2)).map((i) => i.itemId)).toEqual(['a', 'c']);
     expect((await svcWith(prisma).listActive(NOW)).map((i) => i.itemId)).toEqual(['a', 'c', 'd']);
   });
