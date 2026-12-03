@@ -111,7 +111,7 @@ export class BrandFollowDigestService {
         FROM brand_follows bf
         WHERE bf."brandId" = ANY(${brandIds}::text[])
           -- Chỉ tài khoản đã đăng nhập thật (có chuông trong app); tài khoản guest_ không thấy tin.
-          AND EXISTS (SELECT 1 FROM users u WHERE u.id = bf."userId" AND ${SIGNED_IN_USER_SQL})
+          AND EXISTS (SELECT 1 FROM users u WHERE u.id = bf."userId" AND ${SIGNED_IN_USER_SQL} AND u."isBlocked" = false AND u."mergedIntoId" IS NULL)
           AND bf."userId" > ${cursor}
         GROUP BY bf."userId"
         ORDER BY bf."userId"

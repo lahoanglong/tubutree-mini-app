@@ -267,7 +267,11 @@ function readIngredients(v: ProductCopyInput['ingredients']): CopyIngredient[] {
       .filter(Boolean)
       .map((name) => ({ name }));
   }
-  return (v ?? []).filter((i) => !blankText(i?.name));
+  // Cột `ingredients` là Json?: giá trị lạ (object, số) không được làm cả trang sản phẩm lỗi; chuỗi trơn trong mảng tính là tên thành phần.
+  if (!Array.isArray(v)) return [];
+  return (v as unknown[])
+    .map((i) => (typeof i === 'string' ? { name: i } : (i as CopyIngredient | null)))
+    .filter((i): i is CopyIngredient => !!i && !blankText(i.name));
 }
 
 /**

@@ -208,3 +208,15 @@ describe('resolveProductCopyFallback / withProductCopyFallback', () => {
     expect(out.ingredients!.length).toBeGreaterThan(0);
   });
 });
+
+describe('withProductCopyFallback: giá trị `ingredients` lạ không làm lỗi (W173)', () => {
+  const slug = 'lau-noi-that-o-to-fuwa3e-300ml';
+  it('object hoặc số thay vì mảng: coi như trống, không ném lỗi', () => {
+    expect(() => withProductCopyFallback({ slug, description: 'Mô tả đủ dài của chủ hàng.', ingredients: {} as never })).not.toThrow();
+    expect(() => withProductCopyFallback({ slug, description: 'Mô tả đủ dài của chủ hàng.', ingredients: 5 as never })).not.toThrow();
+  });
+  it('mảng chuỗi trơn: tính là thành phần của DB, không bị chữ dự phòng đè', () => {
+    const out = withProductCopyFallback({ slug, description: 'Mô tả đủ dài của chủ hàng.', ingredients: ['Nước', 'Sả chanh'] as never });
+    expect(out.ingredients).toEqual(['Nước', 'Sả chanh']);
+  });
+});
