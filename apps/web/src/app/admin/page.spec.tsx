@@ -3668,6 +3668,31 @@ describe('admin/page — Đơn hàng: xuất CSV đầy đủ, lọc ngày, gian
     expect(container.textContent).toContain('mọi đơn khớp bộ lọc, không chỉ trang đang xem');
   });
 
+  it('khung giờ trong ngày (tubu-w127): ô giờ chỉ hiện khi có ngày, gửi YYYY-MM-DDTHH:mm xuống danh sách và CSV, đổi ngày nhanh thì xoá giờ', async () => {
+    window.history.replaceState(null, '', '/admin?tab=orders');
+    const { container } = await mount();
+    expect(container.querySelector('input[aria-label="Từ giờ"]')).toBeNull();
+    typeInto(container.querySelector('input[aria-label="Từ ngày"]'), '12122026');
+    typeInto(container.querySelector('input[aria-label="Đến ngày"]'), '12122026');
+    await flush();
+    typeInto(container.querySelector('input[aria-label="Từ giờ"]'), '20:00');
+    typeInto(container.querySelector('input[aria-label="Đến giờ"]'), '22:30');
+    await flush();
+    expect(mocks.listOrders).toHaveBeenLastCalledWith(1, undefined, undefined, undefined, 20, undefined, undefined, '2026-12-12T20:00', '2026-12-12T22:30', {});
+    click([...container.querySelectorAll('button')].find((b) => b.textContent?.includes('Xuất CSV'))!);
+    await flush();
+    expect(mocks.downloadOrders).toHaveBeenLastCalledWith(expect.objectContaining({ from: '2026-12-12T20:00', to: '2026-12-12T22:30' }));
+    // Giờ bắt đầu sau giờ kết thúc trong cùng ngày: báo lỗi, khoá xuất.
+    typeInto(container.querySelector('input[aria-label="Từ giờ"]'), '23:00');
+    await flush();
+    expect(container.textContent).toContain('Ngày bắt đầu phải trước ngày kết thúc.');
+    // Bỏ lọc ngày xoá luôn giờ.
+    click([...container.querySelectorAll('button')].find((b) => b.textContent === 'Bỏ lọc ngày')!);
+    await flush();
+    expect(container.querySelector('input[aria-label="Từ giờ"]')).toBeNull();
+    expect(mocks.listOrders).toHaveBeenLastCalledWith(1, undefined, undefined, undefined, 20, undefined, undefined, undefined, undefined, {});
+  });
+
   it('bộ lọc loại đơn / thanh toán / thứ tự gửi xuống danh sách và file CSV (CSV không nhận thứ tự)', async () => {
     window.history.replaceState(null, '', '/admin?tab=orders');
     const { container } = await mount();

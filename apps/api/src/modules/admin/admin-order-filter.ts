@@ -208,7 +208,7 @@ export interface AdminOrderFilter {
   userId?: string;
   /** Id gian hàng được ghi công (Order.storefrontId); web gửi slug, AdminService.adminOrderWhere đổi sang id. */
   storefrontId?: string | { in: string[] };
-  /** Khoảng ngày đặt theo giờ VN, 'YYYY-MM-DD', tính cả hai đầu. */
+  /** Khoảng đặt theo giờ VN, 'YYYY-MM-DD' hoặc 'YYYY-MM-DDTHH:mm', tính cả hai đầu. */
   from?: string;
   to?: string;
   /**
@@ -351,13 +351,27 @@ export function recyclingAttentionWhere(): Prisma.OrderWhereInput {
 
 const VN_OFFSET_MS = 7 * 3_600_000;
 const vnDayStart = (key: string) => new Date(Date.parse(`${key}T00:00:00.000Z`) - VN_OFFSET_MS);
+const MINUTE_MS = 60_000;
 
-/** [from 00:00, to+1 00:00) giờ VN; thiếu một đầu thì để mở. */
+/** Mốc "YYYY-MM-DD" (cả ngày) hoặc "YYYY-MM-DDTHH:mm" (một phút) giờ VN → [đầu, cuối) tính bằng ms UTC. */
+function vnBoundMs(bound: string): { start: number; end: number } {
+  const [day, time] = bound.split('T');
+  const dayStart = vnDayStart(day!).getTime();
+  if (!time) return { start: dayStart, end: dayStart + 24 * 3_600_000 };
+  const [h, m] = time.split(':').map(Number);
+  const start = dayStart + (h! * 60 + m!) * MINUTE_MS;
+  return { start, end: start + MINUTE_MS };
+}
+
+/**
+ * Khoảng đặt đơn giờ VN. Mỗi đầu là ngày ("YYYY-MM-DD": từ 00:00, hết 24:00 của ngày đó) hoặc ngày kèm giờ ("YYYY-MM-DDTHH:mm": từ đầu phút đó,
+ * hết cuối phút đó), nên "12/12 từ 20:00 đến 22:00" lấy trọn phút 22:00. Thiếu một đầu thì để mở.
+ */
 export function vnDayRange(from?: string, to?: string): Prisma.DateTimeFilter | undefined {
   if (!from && !to) return undefined;
   return {
-    ...(from ? { gte: vnDayStart(from) } : {}),
-    ...(to ? { lt: new Date(vnDayStart(to).getTime() + 24 * 3_600_000) } : {}),
+    ...(from ? { gte: new Date(vnBoundMs(from).start) } : {}),
+    ...(to ? { lt: new Date(vnBoundMs(to).end) } : {}),
   };
 }
 

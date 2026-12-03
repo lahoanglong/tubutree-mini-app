@@ -38,7 +38,7 @@ import { AdminService, DEALER_APPLICATION_IMAGE_COLUMNS } from './admin.service'
 import type { DealerApplicationImageField } from './admin.service';
 import { streamCsv } from './admin-export';
 import { assertStaffUserListQuery } from './admin-users-staff-limits';
-import { IsCalendarDate } from '../../common/calendar-date';
+import { IsCalendarDate, IsCalendarDateOrMinute } from '../../common/calendar-date';
 import { vnDateKey } from '../../common/vn-time';
 import { CatalogService } from '../catalog/catalog.service';
 import {
@@ -344,8 +344,8 @@ export class ListOrdersQuery extends PaginationQuery {
   /** attention = "Cần xử lý Pancake"; unsynced = đơn còn trong kho chưa lên Pancake (lỗi / quá hạn). */
   @IsOptional() @IsIn([...PANCAKE_FILTERS]) pancake?: PancakeFilter;
   /** Khoảng ngày đặt (giờ VN, tính cả hai đầu). */
-  @IsOptional() @IsCalendarDate() from?: string;
-  @IsOptional() @IsCalendarDate() to?: string;
+  @IsOptional() @IsCalendarDateOrMinute() from?: string;
+  @IsOptional() @IsCalendarDateOrMinute() to?: string;
   /** Loại đơn: lẻ / CTV / đại lý / CTV lên hộ / gian hàng (xem ORDER_KINDS). */
   @IsOptional() @IsIn([...ORDER_KINDS]) kind?: OrderKind;
   @IsOptional() @IsIn([...ORDER_PAYMENT_STATUSES]) payment?: OrderPaymentFilter;
@@ -371,8 +371,8 @@ export class ExportOrdersQuery {
   @IsOptional() @IsIn(['attention', 'all']) recycling?: RecyclingFilter;
   @IsOptional() @IsIn(['pending', 'issued', 'all']) invoice?: InvoiceFilter;
   @IsOptional() @IsIn([...PANCAKE_FILTERS]) pancake?: PancakeFilter;
-  @IsOptional() @IsCalendarDate() from?: string;
-  @IsOptional() @IsCalendarDate() to?: string;
+  @IsOptional() @IsCalendarDateOrMinute() from?: string;
+  @IsOptional() @IsCalendarDateOrMinute() to?: string;
   @IsOptional() @IsIn([...ORDER_KINDS]) kind?: OrderKind;
   @IsOptional() @IsIn([...ORDER_PAYMENT_STATUSES]) payment?: OrderPaymentFilter;
   @IsOptional() @IsIn([...ORDER_LIST_PLATFORMS]) platform?: OrderListPlatform;
@@ -391,8 +391,8 @@ export class OrderStatusCountsQuery {
   @IsOptional() @IsIn(['attention', 'all']) recycling?: RecyclingFilter;
   @IsOptional() @IsIn(['pending', 'issued', 'all']) invoice?: InvoiceFilter;
   @IsOptional() @IsIn([...PANCAKE_FILTERS]) pancake?: PancakeFilter;
-  @IsOptional() @IsCalendarDate() from?: string;
-  @IsOptional() @IsCalendarDate() to?: string;
+  @IsOptional() @IsCalendarDateOrMinute() from?: string;
+  @IsOptional() @IsCalendarDateOrMinute() to?: string;
   @IsOptional() @IsIn([...ORDER_KINDS]) kind?: OrderKind;
   @IsOptional() @IsIn([...ORDER_PAYMENT_STATUSES]) payment?: OrderPaymentFilter;
   @IsOptional() @IsIn([...ORDER_LIST_PLATFORMS]) platform?: OrderListPlatform;
