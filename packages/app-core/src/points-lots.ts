@@ -90,3 +90,25 @@ export function usableShopPoints(
   const standardUsable = Math.min(lots.standard, Math.max(0, ov.redeemablePoints ?? lots.standard - (ov.lockedPoints ?? 0)));
   return standardUsable + lots.converted + lots.marketplace;
 }
+
+const DAY_MS = 864e5;
+const URGENT_WITHIN_DAYS = 30;
+
+/**
+ * "70 Điểm Xanh sẽ hết hạn ngày 20/10/2026": lô điểm thường hết hạn gần nhất để khách dùng trước. Trong 30 ngày
+ * tới thêm "(còn N ngày)" và `urgent` để trang tô màu cảnh báo. Thiếu dữ liệu/ngày hỏng/0 điểm → null.
+ * `fmt` là cách in số và ngày của từng app (web giờ VN cố định, Mini theo `utils/format`).
+ */
+export function expiringPointsNote(
+  expiring: { amount: number; expiresAt: string } | null | undefined,
+  fmt: { count: (n: number) => string; date: (d: Date) => string },
+  now: Date = new Date(),
+): { text: string; urgent: boolean } | null {
+  if (!expiring || !(expiring.amount > 0)) return null;
+  const at = new Date(expiring.expiresAt);
+  if (Number.isNaN(at.getTime())) return null;
+  const daysLeft = Math.max(0, Math.ceil((at.getTime() - now.getTime()) / DAY_MS));
+  const urgent = daysLeft <= URGENT_WITHIN_DAYS;
+  const base = `${fmt.count(expiring.amount)} Điểm Xanh sẽ hết hạn ngày ${fmt.date(at)}`;
+  return { text: urgent ? `${base} (còn ${daysLeft} ngày)` : base, urgent };
+}

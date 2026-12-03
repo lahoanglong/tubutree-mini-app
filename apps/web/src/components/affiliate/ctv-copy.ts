@@ -1,5 +1,3 @@
-import type { AffiliatePayout, CommissionStatus, PayoutStatus } from '@tubutree/app-core/api/affiliate';
-import type { BadgeTone } from '@/components/ui/badge';
 
 /** Máy chủ lưu `version` cùng thời điểm đồng ý: đổi chữ điều khoản thì đổi version, và giữ khớp `vi.ctvTerms` của Mini App. */
 export const CTV_TERMS = {
@@ -15,28 +13,7 @@ export const CTV_TERMS = {
   mustAgree: 'Chọn ô đồng ý điều khoản để đăng ký',
 } as const;
 
-// Thẻ tổng "Đang chờ" gộp cả PENDING lẫn LOCKED nên hai nhãn phải cùng tiền tố "Đang chờ" thì CTV mới cộng lại khớp thẻ.
-export const COMMISSION_META: Record<CommissionStatus, { label: string; tone: BadgeTone }> = {
-  PENDING: { label: 'Đang chờ · đơn chưa giao', tone: 'promo' },
-  LOCKED: { label: 'Đang chờ · đang giữ', tone: 'info' },
-  APPROVED: { label: 'Có thể chuyển vào Ví', tone: 'success' },
-  PAID: { label: 'Đã trả', tone: 'neutral' },
-  REJECTED: { label: 'Từ chối', tone: 'danger' },
-};
-// Chỉ còn cho lệnh rút ngân hàng cũ (trước khi bỏ rút) chưa chuyển tiền.
-export const WITHDRAWING_META: { label: string; tone: BadgeTone } = { label: 'Lệnh rút cũ đang xử lý', tone: 'info' };
-
-export const PAYOUT_META: Record<PayoutStatus, { label: string; tone: BadgeTone }> = {
-  REQUESTED: { label: 'Chờ duyệt', tone: 'promo' },
-  APPROVED: { label: 'Đã duyệt · chờ chuyển', tone: 'info' },
-  PAID: { label: 'Đã chuyển', tone: 'success' },
-  REJECTED: { label: 'Bị từ chối', tone: 'danger' },
-};
-export const PAYOUT_METHOD: Record<AffiliatePayout['method'], string> = {
-  BANK: 'Về ngân hàng',
-  WALLET_BALANCE: 'Về Ví Tubu',
-  ZALOPAY: 'Về ZaloPay',
-};
+export { COMMISSION_META, PAYOUT_META, PAYOUT_METHOD, WITHDRAWING_META } from '@tubutree/app-core/commerce/ctv-status-copy';
 
 /** Trạng thái đơn hiện cạnh dòng hoa hồng: chữ của Mini App ("Giao thành công"), khác nhãn "Đã giao" của danh sách đơn. */
 export const COMMISSION_ORDER_STATUS: Record<string, string> = {

@@ -13,10 +13,9 @@ describe('chữ CTV giữ khớp Mini App', () => {
     for (const item of [...CTV_TERMS.items, CTV_TERMS.agree, CTV_TERMS.mustAgree]) expect(miniappVi).toContain(`'${item}'`);
   });
 
-  it('nhãn trạng thái hoa hồng và lệnh rút trùng COMMISSION_META/PAYOUT_META của Mini App', () => {
-    for (const m of [...Object.values(COMMISSION_META), WITHDRAWING_META, ...Object.values(PAYOUT_META)]) {
-      expect(miniappPage).toContain(`label: '${m.label}'`);
-    }
+  it('Mini App dùng chung bảng nhãn trạng thái ở app-core, không giữ bản riêng', () => {
+    expect(miniappPage).toContain("from '@tubutree/app-core/commerce/ctv-status-copy'");
+    expect(miniappPage).not.toMatch(/const (COMMISSION_META|PAYOUT_META|WITHDRAWING_META|PAYOUT_METHOD)\b/);
   });
 
   it('thẻ Đang chờ gộp PENDING và LOCKED nên hai nhãn cùng tiền tố "Đang chờ"', () => {

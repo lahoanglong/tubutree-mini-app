@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { checkoutMarketplacePoints, convertedPointsNote, gardenPoints, lockedPointsLabel, marketplaceExcludedNote, marketplacePointsNote, pointsSummary, usableShopPoints } from './points-lots';
+import { checkoutMarketplacePoints, convertedPointsNote, expiringPointsNote, gardenPoints, lockedPointsLabel, marketplaceExcludedNote, marketplacePointsNote, pointsSummary, usableShopPoints } from './points-lots';
 
 describe('pointsSummary / convertedPointsNote / lockedPointsLabel (R-163: một luật cho web và Mini)', () => {
   it('tổng = lô thường + lô quy đổi', () => {
@@ -93,5 +93,21 @@ describe('usableShopPoints (W44: nút "Dùng {n} Điểm Xanh đang có" của w
   it('số rác hay khoá vượt số dư: không âm', () => {
     expect(usableShopPoints({ pointsBalance: 100, lockedPoints: 500 })).toBe(0);
     expect(usableShopPoints({ pointsBalance: Number.NaN, pointsMarketplaceBalance: -5 })).toBe(0);
+  });
+});
+
+describe('expiringPointsNote (một luật cho web và Mini)', () => {
+  const fmt = { count: (n: number) => `#${n}`, date: (d: Date) => d.toISOString().slice(0, 10) };
+  const now = new Date('2026-10-01T00:00:00Z');
+  it('xa hạn: chỉ nêu ngày, không urgent', () => {
+    expect(expiringPointsNote({ amount: 1000, expiresAt: '2027-01-01T00:00:00Z' }, fmt, now)).toEqual({ text: '#1000 Điểm Xanh sẽ hết hạn ngày 2027-01-01', urgent: false });
+  });
+  it('trong 30 ngày: kèm số ngày còn lại và urgent', () => {
+    expect(expiringPointsNote({ amount: 70, expiresAt: '2026-10-29T00:00:00Z' }, fmt, now)).toEqual({ text: '#70 Điểm Xanh sẽ hết hạn ngày 2026-10-29 (còn 28 ngày)', urgent: true });
+  });
+  it('thiếu dữ liệu, 0 điểm, ngày hỏng → null', () => {
+    expect(expiringPointsNote(null, fmt, now)).toBeNull();
+    expect(expiringPointsNote({ amount: 0, expiresAt: '2026-10-29T00:00:00Z' }, fmt, now)).toBeNull();
+    expect(expiringPointsNote({ amount: 5, expiresAt: 'xx' }, fmt, now)).toBeNull();
   });
 });
