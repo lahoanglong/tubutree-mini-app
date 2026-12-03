@@ -32,6 +32,8 @@ import { GoLivePilotService } from './golive/golive-pilot.service';
 import { BulkOpsController } from './bulk-ops/bulk-ops.controller';
 import { OrderBulkStatusService } from './bulk-ops/order-bulk-status.service';
 import { PancakeReconcileController } from './pancake-reconcile/pancake-reconcile.controller';
+import { PancakeCatalogDiffService } from './pancake-reconcile/pancake-catalog-diff.service';
+import { PancakeSyncHooksModule } from '../integrations/pancake/pancake-sync-hooks.module';
 import { AccountingExportController } from './accounting-export/accounting-export.controller';
 import { OrderStaffNoteController } from './order-staff-note.controller';
 import { ReviewImageModerationController } from './review-image-moderation.controller';
@@ -41,8 +43,8 @@ import { CampaignReadinessController } from './campaign-readiness.controller';
 import { CampaignReadinessService } from './campaign-readiness.service';
 
 @Module({
-  imports: [ImageRegistryModule, CatalogModule, OrdersModule, StaffModule, GomdonModule, MerchantModule],
+  imports: [ImageRegistryModule, CatalogModule, OrdersModule, StaffModule, GomdonModule, MerchantModule, PancakeSyncHooksModule],
   controllers: [AdminController, AdminUsersController, AccountMergeController, AdminEngagementController, AdminGameSeasonController, AdminGameQuizController, AdminGameMiniController, AdminCouponBatchController, AdminReportsController, GoLiveController, BulkOpsController, PancakeReconcileController, AccountingExportController, OrderStaffNoteController, CampaignReadinessController, ReviewImageModerationController],
-  providers: [AdminService, UserBlockService, AccountMergeService, AdminEngagementService, AdminGameSeasonService, GameQuizService, GameMiniAdminService, GameMiniContentService, AdminCouponBatchService, AdminReportsService, GoLiveCockpitService, GoLivePilotService, OrderBulkStatusService, OrderStaffNoteService, CampaignReadinessService, ReviewImageModerationService],
+  providers: [PancakeCatalogDiffService, AdminService, UserBlockService, AccountMergeService, AdminEngagementService, AdminGameSeasonService, GameQuizService, GameMiniAdminService, GameMiniContentService, AdminCouponBatchService, AdminReportsService, GoLiveCockpitService, GoLivePilotService, OrderBulkStatusService, OrderStaffNoteService, CampaignReadinessService, ReviewImageModerationService],
 })
 export class AdminModule {}

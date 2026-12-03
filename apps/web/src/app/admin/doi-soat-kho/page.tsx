@@ -6,11 +6,13 @@ import { useQuery } from '@tanstack/react-query';
 import { LoadError, chipClass } from '@/components/admin/ui';
 import { getOpsAccess } from '@/lib/admin-client';
 import { useAuth } from '@/lib/auth-context';
+import { CATALOG_DIFF_TAB } from './catalog-diff-api';
+import { CatalogDiffBoard } from './catalog-diff-board';
 import { ReconcileBoard } from './reconcile-board';
 import { RESTOCK_PLAN_TAB } from './restock-plan-api';
 import { RestockPlanner } from './restock-planner';
 
-type StockTab = 'reconcile' | 'plan';
+type StockTab = 'reconcile' | 'plan' | 'catalog';
 
 const TABS: { key: StockTab; label: string; title: string; intro: string }[] = [
   {
@@ -18,6 +20,12 @@ const TABS: { key: StockTab; label: string; title: string; intro: string }[] = [
     label: 'Đối soát tồn',
     title: 'Đối soát tồn Pancake',
     intro: 'Biến thể hàng kho Tubu đang bán có tồn cửa hàng lệch Pancake, tồn âm, hoặc chưa gắn Pancake.',
+  },
+  {
+    key: 'catalog',
+    label: 'Pancake ↔ web',
+    title: 'Đối soát Pancake ↔ web',
+    intro: 'Món lệch giá, lệch tồn, bán/ẩn khác nhau hoặc thiếu một bên giữa Pancake và web. Đọc trực tiếp từ Pancake, chỉ đọc, không sửa gì.',
   },
   {
     key: 'plan',
@@ -28,7 +36,8 @@ const TABS: { key: StockTab; label: string; title: string; intro: string }[] = [
 ];
 
 function readTab(): StockTab {
-  return new URLSearchParams(window.location.search).get('tab') === RESTOCK_PLAN_TAB ? 'plan' : 'reconcile';
+  const tab = new URLSearchParams(window.location.search).get('tab');
+  return tab === RESTOCK_PLAN_TAB ? 'plan' : tab === CATALOG_DIFF_TAB ? 'catalog' : 'reconcile';
 }
 
 /**
@@ -50,8 +59,9 @@ export default function StockReconcilePage() {
   const selectTab = (next: StockTab) => {
     if (next === tab) return;
     const path = window.location.pathname;
-    if (next === 'plan') reconcileSearch.current = window.location.search;
-    window.history.replaceState(window.history.state, '', next === 'plan' ? `${path}?tab=${RESTOCK_PLAN_TAB}` : `${path}${reconcileSearch.current}`);
+    if (tab === 'reconcile') reconcileSearch.current = window.location.search;
+    const search = next === 'plan' ? `?tab=${RESTOCK_PLAN_TAB}` : next === 'catalog' ? `?tab=${CATALOG_DIFF_TAB}` : reconcileSearch.current;
+    window.history.replaceState(window.history.state, '', `${path}${search}`);
     setTab(next);
   };
 
@@ -77,7 +87,10 @@ export default function StockReconcilePage() {
   if (!isAdmin && !isKho) return <Center>Chỉ quản trị viên và nhân viên kho xem được trang đối soát tồn.</Center>;
 
   if (tab === null) return <Center>Đang tải…</Center>;
-  const current = TABS.find((t) => t.key === tab)!;
+  // Bảng Pancake ↔ web gọi Pancake thật và lộ giá nên API chỉ nhận ADMIN: nhân viên KHO không thấy tab và đường dẫn trực tiếp rơi về đối soát tồn.
+  const tabs = isAdmin ? TABS : TABS.filter((t) => t.key !== 'catalog');
+  const current = tabs.find((t) => t.key === tab) ?? tabs[0]!;
+  const active = current.key;
   return (
     <main id="admin-main" className="mx-auto w-full max-w-2xl px-4 py-6 text-stone-900 md:max-w-5xl">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -87,14 +100,14 @@ export default function StockReconcilePage() {
         </Link>
       </div>
       <div className="mt-2 flex flex-wrap gap-2" role="group" aria-label="Chọn bảng kho" data-stock-tabs>
-        {TABS.map((t) => (
-          <button key={t.key} type="button" aria-pressed={tab === t.key} onClick={() => selectTab(t.key)} className={chipClass(tab === t.key)}>
+        {tabs.map((t) => (
+          <button key={t.key} type="button" aria-pressed={active === t.key} onClick={() => selectTab(t.key)} className={chipClass(active === t.key)}>
             {t.label}
           </button>
         ))}
       </div>
       <p className="mt-2 text-sm text-stone-600">{current.intro}</p>
-      <div className="mt-4">{tab === 'plan' ? <RestockPlanner /> : <ReconcileBoard canEdit={isAdmin} />}</div>
+      <div className="mt-4">{active === 'plan' ? <RestockPlanner /> : active === 'catalog' ? <CatalogDiffBoard /> : <ReconcileBoard canEdit={isAdmin} />}</div>
     </main>
   );
 }
