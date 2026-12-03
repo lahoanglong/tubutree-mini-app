@@ -49,11 +49,11 @@ afterEach(() => {
 });
 
 describe('/thanh-toan — giỏ trống (R3-UI-2)', () => {
-  it('báo "Giỏ còn trống đấy" như Mini App kèm nút "Khám phá ngay" về trang sản phẩm, không dựng form thanh toán, không gọi báo giá', async () => {
+  it('báo "Giỏ hàng đang trống" như Mini App kèm nút "Khám phá ngay" về trang sản phẩm, không dựng form thanh toán, không gọi báo giá', async () => {
     const r = render(<CheckoutPage />);
     mounted.push(r);
     await flush(8);
-    expect(r.container.textContent).toContain('Giỏ còn trống đấy');
+    expect(r.container.textContent).toContain('Giỏ hàng đang trống');
     expect(r.container.textContent).toContain('Khám phá sản phẩm Tubu chọn riêng cho bạn');
     const back = [...r.container.querySelectorAll('button')].find((b) => b.textContent === 'Khám phá ngay');
     back!.click();
@@ -74,7 +74,7 @@ describe('/thanh-toan — giỏ trống (R3-UI-2)', () => {
     expect(m.quote).not.toHaveBeenCalled();
     release();
     await flush(8);
-    expect(r.container.textContent).toContain('Giỏ còn trống đấy');
+    expect(r.container.textContent).toContain('Giỏ hàng đang trống');
     expect(m.quote).not.toHaveBeenCalled();
   });
 
@@ -103,7 +103,7 @@ describe('/thanh-toan — giỏ trống (R3-UI-2)', () => {
     mounted.push(r);
     await flush(8);
     expect(r.container.textContent).toContain('Phương thức thanh toán');
-    expect(r.container.textContent).not.toContain('Giỏ còn trống đấy');
+    expect(r.container.textContent).not.toContain('Giỏ hàng đang trống');
     expect(m.quote).toHaveBeenCalled();
   });
 });

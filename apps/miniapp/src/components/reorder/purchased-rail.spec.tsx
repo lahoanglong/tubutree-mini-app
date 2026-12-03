@@ -843,7 +843,7 @@ describe('Kệ Mua lại ở Trang chủ: đơn trong 90 ngày và "Báo khi có
     await waitFor(() => expect(within(strip).getByTestId('quick-reorder-notify')).toHaveAttribute('aria-pressed', 'true'));
     expect(within(strip).getByTestId('quick-reorder-notify')).toHaveTextContent('Đang chờ hàng');
     expect(mocks.subscribeRestock).toHaveBeenCalledWith('v1');
-    await waitFor(() => expect(mocks.openSnackbar).toHaveBeenCalledWith(expect.objectContaining({ text: 'Có hàng Tubu sẽ báo bạn ở mục Thông báo.' })));
+    await waitFor(() => expect(mocks.openSnackbar).toHaveBeenCalledWith(expect.objectContaining({ text: 'Khi có hàng, Tubu sẽ báo bạn ở mục Thông báo.' })));
     await waitFor(() => expect(within(strip).getByTestId('quick-reorder-notify')).not.toHaveAttribute('aria-busy', 'true'));
     fireEvent.click(within(strip).getByTestId('quick-reorder-notify'));
     await waitFor(() => expect(mocks.unsubscribeRestock).toHaveBeenCalledWith('v1'));

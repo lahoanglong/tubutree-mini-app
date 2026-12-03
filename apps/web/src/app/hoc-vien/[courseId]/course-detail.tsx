@@ -101,7 +101,7 @@ function Detail({ courseId }: { courseId: string }) {
       </div>
       {/* Vùng live luôn có trong DOM (trống thì sr-only, không chiếm khoảng cách): chèn vùng live cùng lúc với chữ thì nhiều trình đọc không đọc. */}
       <div role="status" className={complete.isSuccess ? 'rounded-control bg-forest-50 px-3 py-2 text-sm text-forest-800' : 'sr-only'}>
-        {complete.isSuccess && 'Đã đánh dấu hoàn thành bài học! 🎉'}
+        {complete.isSuccess && 'Đã đánh dấu hoàn thành bài học 🎉'}
       </div>
       <div role="alert" className={complete.isError ? `rounded-control bg-danger-bg px-3 py-2 ${ui.error}` : 'sr-only'}>
         {complete.isError && errorText(complete.error)}

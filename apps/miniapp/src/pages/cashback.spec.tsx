@@ -149,7 +149,7 @@ describe('CashbackPage — chọn sàn và nhận hoàn tiền', () => {
     await waitFor(() => expect(mocks.createCashbackClick).toHaveBeenCalledWith('m1'));
     await waitFor(() => expect(mocks.openAffiliateLink).toHaveBeenCalledWith('https://aff.example/abc'));
     expect(mocks.openSnackbar).toHaveBeenCalledWith({
-      text: 'Đã ghi nhận hoàn tiền! Đang chuyển hướng sang sàn…',
+      text: 'Đã ghi nhận hoàn tiền. Đang chuyển sang sàn…',
       type: 'success',
     });
   });
@@ -547,7 +547,7 @@ describe('CashbackPage — phản hồi muộn của lệnh cũ không đóng t�
     await act(async () => send.resolve({ deeplink: 'https://aff.example/abc' }));
     await waitFor(() => expect(mocks.openAffiliateLink).toHaveBeenCalledWith('https://aff.example/abc'));
     await settle();
-    expect(mocks.openSnackbar).toHaveBeenCalledWith({ text: 'Đã ghi nhận hoàn tiền! Đang chuyển hướng sang sàn…', type: 'success' });
+    expect(mocks.openSnackbar).toHaveBeenCalledWith({ text: 'Đã ghi nhận hoàn tiền. Đang chuyển sang sàn…', type: 'success' });
     expect(sheetOpen()).toBe(true);
     expect(screen.getByRole('heading', { name: 'Shopee' })).toBeInTheDocument();
   });

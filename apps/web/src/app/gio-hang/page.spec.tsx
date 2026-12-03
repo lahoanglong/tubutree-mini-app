@@ -209,14 +209,14 @@ describe('/gio-hang — dòng hết hàng / chạm trần tồn kho (BUYERWEB-10
     const pay = Array.from(container.querySelectorAll('button')).find((b) => b.textContent?.startsWith('Thanh toán'))!;
     expect(pay.disabled).toBe(true);
     expect(container.textContent).toContain('"Xà phòng" đã hết hàng. Bỏ chọn hoặc xoá sản phẩm này để thanh toán.');
-    expect(container.textContent).not.toContain('Bỏ món hết & thanh toán tiếp');
+    expect(container.textContent).not.toContain('Bỏ món hết hàng và thanh toán');
   });
 
   it('tubu-w26-01: dòng hết hàng cạnh dòng mua được: nút một chạm thay nút khoá, bấm thì bỏ chọn dòng hết (không xoá), nhớ phần còn lại và sang /thanh-toan', async () => {
     state.cart = cartOf([line({}), line({ id: 'i2', stock: 0, productName: 'Xà phòng' }), line({ id: 'i3', productName: 'Nước rửa chén' })]);
     const { container } = await mount();
     expect(container.querySelector('a[href="/thanh-toan"]')).toBeNull();
-    const ctas = Array.from(container.querySelectorAll('button')).filter((b) => b.textContent === 'Bỏ món hết & thanh toán tiếp');
+    const ctas = Array.from(container.querySelectorAll('button')).filter((b) => b.textContent === 'Bỏ món hết hàng và thanh toán');
     // Khung tóm tắt (lg) và thanh dính (dưới lg): CSS chọn một, cả hai đều bấm được.
     expect(ctas.length).toBeGreaterThan(0);
     for (const b of ctas) expect(b.disabled).toBe(false);
@@ -238,7 +238,7 @@ describe('/gio-hang — dòng hết hàng / chạm trần tồn kho (BUYERWEB-10
     state.cart = cartOf([line({}), line({ id: 'i2', stock: 0, productName: 'Xà phòng' }), line({ id: 'i3', productName: 'Nước rửa chén' })]);
     try {
       const { container } = await mount();
-      const cta = () => Array.from(container.querySelectorAll('button')).find((b) => b.textContent === 'Bỏ món hết & thanh toán tiếp')!;
+      const cta = () => Array.from(container.querySelectorAll('button')).find((b) => b.textContent === 'Bỏ món hết hàng và thanh toán')!;
       click(button(container, 'Tăng số lượng Nước rửa chén'));
       await flush();
       expect(state.updates).toEqual([{ id: 'i3', q: 3 }]);
@@ -261,7 +261,7 @@ describe('/gio-hang — dòng hết hàng / chạm trần tồn kho (BUYERWEB-10
     state.cart = cartOf([line({ quantity: 5, stock: 2 }), line({ id: 'i2', stock: 0, productName: 'Xà phòng' })]);
     const { container } = await mount();
     expect(container.querySelector('a[href="/thanh-toan"]')).toBeNull();
-    expect(container.textContent).not.toContain('Bỏ món hết & thanh toán tiếp');
+    expect(container.textContent).not.toContain('Bỏ món hết hàng và thanh toán');
     const pay = Array.from(container.querySelectorAll('button')).find((b) => b.textContent?.startsWith('Thanh toán'))!;
     expect(pay.disabled).toBe(true);
   });
@@ -291,14 +291,14 @@ describe('/gio-hang — quay lại tab sau một lúc vắng (tubu-w26-01)', () 
     }
   };
 
-  it('vắng từ 30 giây: đọc lại giỏ, món vừa hết hàng hiện ngay nút "Bỏ món hết & thanh toán tiếp"', async () => {
+  it('vắng từ 30 giây: đọc lại giỏ, món vừa hết hàng hiện ngay nút "Bỏ món hết hàng và thanh toán"', async () => {
     const { container } = await mount();
     const before = state.cartCalls;
     expect(container.querySelector('a[href="/thanh-toan"]')).not.toBeNull();
     state.cart = cartOf([line({}), line({ id: 'i2', productName: 'Xà phòng', stock: 0 })]);
     await returnAfter(31_000);
     expect(state.cartCalls).toBe(before + 1);
-    expect(Array.from(container.querySelectorAll('button')).some((b) => b.textContent === 'Bỏ món hết & thanh toán tiếp')).toBe(true);
+    expect(Array.from(container.querySelectorAll('button')).some((b) => b.textContent === 'Bỏ món hết hàng và thanh toán')).toBe(true);
   });
 
   it('vắng chưa tới 30 giây (đổi cửa sổ qua lại): không gọi lại máy chủ', async () => {

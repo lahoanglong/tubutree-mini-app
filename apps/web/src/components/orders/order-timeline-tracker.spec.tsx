@@ -92,7 +92,7 @@ describe('OrderTimelineTracker (web)', () => {
     const { container } = mount(<OrderTimelineTracker steps={buildOrderTimelineSteps('SHIPPING', STAMPS)} now={NOW} shareText="x" />);
     click(container.querySelector('button'));
     await flush();
-    expect(container.textContent).toContain('Không sao chép được, hãy chép thủ công.');
+    expect(container.textContent).toContain('Không sao chép được. Bạn chép thủ công nhé.');
     expect(container.querySelector('button')?.textContent).toBe('Sao chép thông tin đơn');
   });
 

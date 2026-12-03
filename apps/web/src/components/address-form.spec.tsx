@@ -552,7 +552,7 @@ describe('AddressForm — ô SĐT nhận chữ dán từ Zalo', () => {
 
 // Khách dán cả khối "tên, SĐT, địa chỉ" chép từ Zalo vào một ô: tách ra từng ô, tự chọn tỉnh và phường khi khớp đúng một mục, không tự lưu.
 describe('AddressForm — dán cả khối địa chỉ', () => {
-  const NOTE = 'Đã điền từ nội dung dán — kiểm lại Phường';
+  const NOTE = 'Đã điền từ nội dung bạn dán. Bạn kiểm lại Phường/Xã nhé.';
   const BLOCK = 'Nguyễn Văn An\n0912 345 678\n123 Lê Lợi, P. Bến Thành, TP.HCM';
   const pasteText = (el: Element, text: string) => {
     const ev = new Event('paste', { bubbles: true, cancelable: true });

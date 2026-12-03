@@ -225,7 +225,7 @@ describe('/gio-hang — thanh dính đáy', () => {
     state.cart = cartOf([line({}), line({ id: 'i2', stock: 0, productName: 'Xà phòng' })]);
     const c = await mount();
     const btn = payButton(c);
-    expect(btn.textContent).toBe('Bỏ món hết & thanh toán tiếp');
+    expect(btn.textContent).toBe('Bỏ món hết hàng và thanh toán');
     expect(btn.disabled).toBe(false);
     expect(btn.className).toContain('flex-[1_0_100%]');
     const hint = bar(c)!.querySelector<HTMLElement>('[role="status"]')!;

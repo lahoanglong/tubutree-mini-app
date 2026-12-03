@@ -101,7 +101,7 @@ describe('/tai-khoan/yeu-thich — báo hàng về trên thẻ hết hàng (w24-
     expect(bell(c, 'Dầu gội')!.getAttribute('aria-pressed')).toBe('true');
     expect(waitingBadges(c)).toBe(1);
     expect(chip(c, 'Chờ hàng về')!.textContent).toBe('Chờ hàng về(1)');
-    expect(c.textContent).toContain('Có hàng Tubu sẽ báo bạn ở mục Thông báo.');
+    expect(c.textContent).toContain('Khi có hàng, Tubu sẽ báo bạn ở mục Thông báo.');
   });
 
   it('chip "Chờ hàng về" lọc đúng thẻ mang nhãn; huỷ món cuối thì chip mất và trang về Tất cả', async () => {

@@ -113,9 +113,9 @@ describe('AffiliateFeaturedProducts', () => {
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: 'Chép link giới thiệu Ly tre' }));
     });
-    expect(within(row(1)).getByText('Không chép được, hãy chép link thủ công.')).toBeInTheDocument();
-    expect(within(row(0)).queryByText('Không chép được, hãy chép link thủ công.')).toBeNull();
-    expect(liveRegion()).toHaveTextContent('Không chép được, hãy chép link thủ công.');
+    expect(within(row(1)).getByText('Không chép được. Bạn chép link thủ công nhé.')).toBeInTheDocument();
+    expect(within(row(0)).queryByText('Không chép được. Bạn chép link thủ công nhé.')).toBeNull();
+    expect(liveRegion()).toHaveTextContent('Không chép được. Bạn chép link thủ công nhé.');
     expect(screen.queryByRole('button', { name: /^Đã chép link/ })).toBeNull();
   });
 

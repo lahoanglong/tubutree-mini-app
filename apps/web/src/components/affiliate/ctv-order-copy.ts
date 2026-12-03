@@ -33,7 +33,7 @@ export const CTV_ORDER_COPY = {
   requiredField: REQUIRED_FIELD,
   checking: 'Mạng chậm nên chưa nhận được kết quả. Đang kiểm tra đơn…',
   unconfirmed:
-    'Mạng yếu, chưa rõ đơn đã tạo chưa. Bấm “Gửi lại đơn”, Tubu không tạo đơn trùng.',
+    'Mạng yếu, chưa rõ đơn đã tạo chưa. Bấm “Gửi lại đơn”, Tubu sẽ không tạo đơn trùng.',
   unconfirmedChanged:
     'Đơn lúc nãy có thể đã tạo. Lần này là đơn mới, xem danh sách đơn để tránh trùng.',
   resend: 'Gửi lại đơn',

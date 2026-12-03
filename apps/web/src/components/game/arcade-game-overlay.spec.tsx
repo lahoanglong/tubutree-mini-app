@@ -345,7 +345,7 @@ describe('ArcadeGameOverlay: khách (chưa đăng nhập)', () => {
     await play();
     await finish(dewRun(score));
     const link = Array.from(dialog()!.querySelectorAll('a')).find((a) => a.textContent?.includes('Đăng nhập'))!;
-    expect(link.textContent).toBe(`Đăng nhập lưu kỷ lục & nhận ngay ${water} Giọt nước vào Vườn`);
+    expect(link.textContent).toBe(`Đăng nhập để lưu kỷ lục và nhận ngay ${water} Giọt nước vào Vườn`);
     expect(link.getAttribute('href')).toBe('/dang-nhap?returnTo=%2Fvuon-xanh');
     expect(m.post).not.toHaveBeenCalled();
   });
@@ -445,7 +445,7 @@ describe('ArcadeGameOverlay: đã đăng nhập, lưu kết quả', () => {
   });
 
   it.each([
-    ['TOO_FAST', 'Bạn chơi liên tiếp quá nhanh nên ván này chưa tính thưởng'],
+    ['TOO_FAST', 'Ván này chưa tính thưởng vì hai ván cách nhau quá gần. Bạn chơi lại sau ít phút nhé.'],
     ['DISABLED', 'Phần thưởng mini game đang tạm nghỉ, kỷ lục của bạn vẫn được lưu'],
     ['NOT_REAL_USER', 'Liên kết Zalo để các ván sau nhận Giọt nước'],
   ] as const)('lý do %s: câu ngắn trung tính', async (reason, expected) => {
@@ -874,7 +874,7 @@ describe('ArcadeGameOverlay: khách bấm Đăng nhập thì ván được nhớ
     await play();
     await finish(dewRun(520));
     const link = loginLink();
-    expect(link.textContent).toBe('Đăng nhập lưu kỷ lục & nhận ngay 8 Giọt nước vào Vườn');
+    expect(link.textContent).toBe('Đăng nhập để lưu kỷ lục và nhận ngay 8 Giọt nước vào Vườn');
     expect(link.getAttribute('href')).toBe('/dang-nhap?returnTo=%2Fvuon-xanh');
     link.addEventListener('click', (e) => e.preventDefault());
     expect(() => click(link)).not.toThrow();

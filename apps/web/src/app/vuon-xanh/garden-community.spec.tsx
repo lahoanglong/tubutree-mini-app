@@ -492,7 +492,7 @@ describe('Vườn Xanh: Chặng Mùa theo SEASON_PASS_ENABLED', () => {
     await flush(8);
     expect(postsOf('/game/season-pass/claim')).toHaveLength(1);
     expect(postsOf('/game/season-pass/claim')[0]!.body).toEqual({ tier: 0, track: 'free' });
-    expect(document.body.textContent).toContain('Đã nhận thưởng chặng mùa! 🎉');
+    expect(document.body.textContent).toContain('Đã nhận thưởng chặng mùa 🎉');
     expect(getsOf('/game/season-pass').length).toBeGreaterThan(1);
   });
 

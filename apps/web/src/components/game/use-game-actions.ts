@@ -154,7 +154,7 @@ export function useGameActions({
   const repairM = useLockedMutation({
     mutationFn: () => repairStreak(coreHttp),
     onSuccess: () => {
-      notify('Đã hồi sinh chuỗi! 🌿', 'success');
+      notify('Đã hồi sinh chuỗi 🌿', 'success');
       return settleWithin(queryClient.invalidateQueries({ queryKey: ['game', 'profile'] }));
     },
     onError: onRejectedOnce,
@@ -228,7 +228,7 @@ export function useGameActions({
     {
       mutationFn: ({ tier, track }: { tier: number; track: 'free' | 'premium' }) => claimSeasonPass(coreHttp, tier, track),
       onSuccess: () => {
-        notify('Đã nhận thưởng chặng mùa! 🎉', 'success');
+        notify('Đã nhận thưởng chặng mùa 🎉', 'success');
         return settleWithin(
           Promise.all([
             queryClient.invalidateQueries({ queryKey: ['game', 'seasonPass'] }),
@@ -246,7 +246,7 @@ export function useGameActions({
     {
       mutationFn: (code: string) => claimMission(coreHttp, code),
       onSuccess: (r) => {
-        notify(`Đã nhận +${formatNumber(r.rewardPoints)} Điểm Xanh! 🌿`, 'success');
+        notify(`Đã nhận +${formatNumber(r.rewardPoints)} Điểm Xanh 🌿`, 'success');
         return settleWithin(
           Promise.all([
             queryClient.invalidateQueries({ queryKey: ['game', 'missions'] }),

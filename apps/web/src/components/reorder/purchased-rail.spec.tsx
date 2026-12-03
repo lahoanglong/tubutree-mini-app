@@ -400,7 +400,7 @@ describe('PurchasedRail — Trang chủ (Q6)', () => {
       await act(async () => release());
       await flush(8);
       expect(notifyBtn(c).textContent).toBe('Đang chờ hàng');
-      expect(document.body.textContent).toContain('Có hàng Tubu sẽ báo bạn ở mục Thông báo.');
+      expect(document.body.textContent).toContain('Khi có hàng, Tubu sẽ báo bạn ở mục Thông báo.');
       mocks.del.mockResolvedValue({ variationId: 'v1', subscribed: false });
       click(notifyBtn(c));
       await flush(4);

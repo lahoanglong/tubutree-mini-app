@@ -162,7 +162,7 @@ describe('OrderSuccess khổ điện thoại', () => {
     copyText.mockResolvedValueOnce(false);
     click(m.querySelector('button[aria-label="Sao chép mã đơn TB-9"]'));
     await flush();
-    expect(m.textContent).toContain('Không sao chép được — mã đơn: TB-9');
+    expect(m.textContent).toContain('Không sao chép được. Mã đơn: TB-9');
     expect(byText(m, 'button', 'Sao chép mã đơn')).toBeNull();
   });
 
@@ -314,7 +314,7 @@ describe('OrderSuccess từ md giữ màn máy tính, thêm các dòng thông ti
     copyText.mockResolvedValueOnce(false);
     click(d.querySelector('button[aria-label="Sao chép mã đơn TB-9"]'));
     await flush();
-    expect(d.querySelector('[role="status"]')?.textContent).toBe('Không sao chép được — mã đơn: TB-9');
+    expect(d.querySelector('[role="status"]')?.textContent).toBe('Không sao chép được. Mã đơn: TB-9');
   });
 
   it('đơn tách: nút sao chép chép đủ mọi mã, nhãn liệt kê đủ mã, danh sách đơn vẫn còn (W52A)', async () => {

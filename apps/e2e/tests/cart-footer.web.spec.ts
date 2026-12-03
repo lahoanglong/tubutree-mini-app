@@ -87,7 +87,7 @@ test.describe('Web khách: chân dính giỏ ở 375px', () => {
 
   test('giỏ 8 dòng có dòng hết hàng: cuộn hết thì chân trang nằm trên chân dính (không bị che)', async ({ page, api }) => {
     await openCart(page, api, { lines: 8, reached: true, outOfStock: true });
-    // Phần còn lại mua được nên chân dính hiện nút một chạm "Bỏ món hết & thanh toán tiếp" kèm lời báo, không khoá nút (w26-01).
+    // Phần còn lại mua được nên chân dính hiện nút một chạm "Bỏ món hết hàng và thanh toán" kèm lời báo, không khoá nút (w26-01).
     const recovery = soldOutRecovery(footerCart({ lines: 8, reached: true, outOfStock: true }).items)!;
     await expect(bar(page).getByRole('button', { name: recovery.cta })).toBeEnabled();
     await expect(bar(page).getByText(recovery.note)).toBeVisible();

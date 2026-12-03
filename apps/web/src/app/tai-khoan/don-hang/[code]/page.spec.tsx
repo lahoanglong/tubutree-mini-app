@@ -267,7 +267,7 @@ describe('/tai-khoan/don-hang/[code] — chi tiết đơn và thanh toán lại'
   it('R5-SYNC-1: chờ chuyển khoản mà hàng đã bàn giao (Tubu xử lý tay) — câu trung tính, không QR, không hạn "tự huỷ", không nút huỷ', async () => {
     mocks.order = { ...ORDER, paymentDeadline: '2026-10-02T03:00:00Z', canCancel: false, manualHandling: true };
     const { container } = await mount();
-    expect(container.textContent).toContain('Tubu đang xử lý đơn này, liên hệ CSKH nếu cần hỗ trợ.');
+    expect(container.textContent).toContain('Tubu đang xử lý đơn này, liên hệ Tubu nếu cần hỗ trợ.');
     expect(mocks.qr.calls).toBe(0);
     expect(container.textContent).not.toContain('quá hạn đơn sẽ tự huỷ');
     expect(container.textContent).not.toContain('Thanh toán trước');

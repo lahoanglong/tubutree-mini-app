@@ -13,7 +13,7 @@ export const PAY_LABEL: Record<SubscriptionPaymentMethod, string> = {
 };
 export const PAY_SHORT: Record<SubscriptionPaymentMethod, string> = { COD: 'COD', WALLET: 'Ví Tubu', BANK_TRANSFER: 'Chuyển khoản' };
 const PAY_HINT: Record<SubscriptionPaymentMethod, string> = {
-  COD: 'Trả tiền mặt cho shipper mỗi lần giao.',
+  COD: 'Trả tiền mặt cho người giao hàng mỗi lần giao.',
   WALLET: 'Tự trừ Ví Tubu mỗi kỳ. Ví thiếu tiền thì gói tạm dừng và Tubu báo bạn.',
   BANK_TRANSFER: 'Mỗi kỳ Tubu tạo đơn chờ chuyển khoản, quá hạn chưa chuyển thì đơn tự huỷ.',
 };

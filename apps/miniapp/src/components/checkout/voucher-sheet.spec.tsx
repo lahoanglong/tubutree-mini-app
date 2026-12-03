@@ -391,7 +391,7 @@ describe('VoucherSheet — hành vi (C-076 di cư DS v2: giữ nguyên hành vi)
   it('tải lỗi → hiện lý do và "Thử lại" tải lại được', async () => {
     mocks.getCoupons.mockRejectedValueOnce(new Error('Mạng lỗi')).mockResolvedValue(COUPONS);
     renderSheet();
-    expect(await screen.findByText(/Không thể tải danh sách mã giảm giá/)).toBeInTheDocument();
+    expect(await screen.findByText(/Chưa tải được danh sách mã giảm giá/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Thử lại' }));
     expect(await screen.findByText('GIAM10')).toBeInTheDocument();
   });

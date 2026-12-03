@@ -141,7 +141,7 @@ describe('/thanh-toan — gửi lỗi mạng giữ nguyên đơn (hk)', () => {
     expect(retry).toBeTruthy();
     expect(retry.disabled).toBe(false);
     expect(byText(r.container, 'button', 'Đặt hàng · ')).toBeNull();
-    expect(r.container.textContent).toContain('Chưa rõ đơn đã ghi nhận chưa. Bấm Thử lại, Tubu không tạo đơn trùng.');
+    expect(r.container.textContent).toContain('Chưa rõ đơn đã ghi nhận chưa. Bấm Thử lại, Tubu sẽ không tạo đơn trùng.');
     click(retry);
     await flush(8);
     expect(m.placeOrder).toHaveBeenCalledTimes(2);

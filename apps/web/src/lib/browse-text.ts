@@ -43,7 +43,7 @@ export const browseText = {
   resultCount: (n: number) => `${formatNumber(n)} sản phẩm`,
   activeFilters: 'Đang lọc',
   removeFilter: (label: string) => `Bỏ lọc ${label}`,
-  filtersIgnored: 'Bộ lọc nâng cao chưa dùng được lúc này — đang hiện mọi kết quả.',
+  filtersIgnored: 'Bộ lọc nâng cao chưa dùng được lúc này. Tubu đang hiện mọi kết quả.',
   inStockChip: 'Còn hàng',
   rating4Chip: 'Từ 4★',
   price: {

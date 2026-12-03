@@ -60,6 +60,6 @@ export function checkInView(s: CheckInStatusResponse): { canCheckIn: boolean; bu
 /** Lời nhắc dưới QR thẻ thành viên: chỉ hứa tích điểm tại quầy khi backend thật sự bật. */
 export function memberCardHint(card: Pick<MemberCardResponse, 'posCreditEnabled'>): string {
   return card.posCreditEnabled
-    ? 'Đưa mã QR này cho thu ngân ở cửa hàng Tubu để tích Điểm Xanh.'
+    ? 'Đưa mã QR này cho thu ngân tại quầy Tubu để tích Điểm Xanh.'
     : 'Mã thành viên của bạn. Hiện Điểm Xanh chỉ tích khi mua online.';
 }

@@ -4,7 +4,7 @@
  */
 
 export { ERROR_GENERIC } from './error-generic';
-export const ERROR_NETWORK = 'Mất kết nối. Kiểm tra mạng rồi thử lại.';
+export const ERROR_NETWORK = 'Mất kết nối. Kiểm tra mạng rồi thử lại nhé.';
 export const AVATAR_READ_FAILED = 'Không tải được ảnh. Thử lại sau ít phút.';
 export const loadMoreFailed = (what: string): string => `Không tải thêm được ${what}. Bạn thử lại nhé.`;
 
@@ -40,7 +40,7 @@ export const DEALER_PAY_AMOUNT_LABEL = 'Số tiền đã chuyển';
 
 export const ABOUT_MISSION =
   'Tubu Tree tin rằng mỗi lựa chọn tiêu dùng nhỏ đều là một hạt mầm cho thiên nhiên. Tubu kết nối bạn với những thương hiệu Việt tử tế — minh bạch nguồn gốc, lành cho da, nhẹ với đất.';
-export const CASHBACK_REDIRECT = 'Đã ghi nhận hoàn tiền! Đang chuyển hướng sang sàn…';
+export const CASHBACK_REDIRECT = 'Đã ghi nhận hoàn tiền. Đang chuyển sang sàn…';
 
 export const BRAND_OWNER_TITLE = 'Quản lý thương hiệu';
 export const BRAND_BADGE = 'Thương hiệu trên Tubu Tree';

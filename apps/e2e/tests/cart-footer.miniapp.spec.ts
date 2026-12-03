@@ -74,7 +74,7 @@ test.describe('Giỏ Mini App: chân dính gọn', () => {
     test(`giỏ 8 dòng có dòng hết hàng (--safe-bottom ${safe}px): cuộn hết thì dòng cuối nằm trên chân dính, chân cao đúng cộng vùng an toàn`, async ({ page, api }) => {
       mockFooterCart(api, { lines: 8, reached: true, outOfStock: true });
       await setSafeBottom(page, safe);
-      // Phần còn lại mua được nên nút chính là "Bỏ món hết & thanh toán tiếp" kèm lời báo, không khoá (w26-01).
+      // Phần còn lại mua được nên nút chính là "Bỏ món hết hàng và thanh toán" kèm lời báo, không khoá (w26-01).
       const recovery = soldOutRecovery(footerCart({ lines: 8, reached: true, outOfStock: true }).items)!;
       await openCart(page, recovery.cta);
       await expect(bar(page).getByRole('status')).toContainText(recovery.note);

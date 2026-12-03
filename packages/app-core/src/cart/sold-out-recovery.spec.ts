@@ -14,7 +14,7 @@ describe('soldOutRecovery', () => {
     expect(r).toEqual({
       soldOutIds: ['b'],
       keepIds: ['a', 'c'],
-      cta: 'Bỏ món hết & thanh toán tiếp',
+      cta: 'Bỏ món hết hàng và thanh toán',
       note: '"Dầu gội" đã hết hàng, được giữ lại trong giỏ.',
     });
   });

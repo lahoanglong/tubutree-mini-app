@@ -2817,7 +2817,7 @@ describe('CheckoutPage — gửi lỗi mạng (hk)', () => {
     await placeOrderClick();
     const retry = await screen.findByText('Thử lại · 70.000đ');
     const status = screen.getAllByRole('status').find((el) => el.textContent?.includes('Chưa rõ đơn đã ghi nhận chưa'));
-    expect(status).toHaveTextContent('Chưa rõ đơn đã ghi nhận chưa. Bấm Thử lại, Tubu không tạo đơn trùng.');
+    expect(status).toHaveTextContent('Chưa rõ đơn đã ghi nhận chưa. Bấm Thử lại, Tubu sẽ không tạo đơn trùng.');
     expect(screen.queryByText(/Đặt hàng · /)).not.toBeInTheDocument();
     await waitFor(() => expect(retry.closest('button')).not.toBeDisabled());
     fireEvent.click(retry);
