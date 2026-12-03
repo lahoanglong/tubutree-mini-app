@@ -23,6 +23,7 @@ import { usePressLock } from '@/lib/use-press-lock';
 import { coreHttp } from '@/lib/core-http';
 import { ui } from '@/lib/guest-ui';
 import { isWebRouteReady } from '@/lib/route-map';
+import { communityReturnTo } from '@/lib/pdp-qa';
 import { miniBleed, miniBtnSecondary } from '@/components/loyalty/mini-surface';
 import { FeedShell } from './feed-shell';
 import { loadErrorText } from '@/lib/error-text';
@@ -145,13 +146,15 @@ export function FeedView({ initialPreview, initialConfig }: { initialPreview?: F
   const loadMore = usePressLock(() => (feed.isFetchingNextPage ? undefined : feed.fetchNextPage()));
   const posts = feed.data?.pages.flatMap((p) => p.posts) ?? [];
   const filtering = Boolean(dq || unanswered || tag);
+  // Khách bấm "Đặt câu hỏi" ở trang sản phẩm đi qua cổng đăng nhập: mang theo món để khung soạn mở lại sau khi đăng nhập.
+  const returnTo = communityReturnTo(params.get('hoi'), params.get('hoiTen'));
 
   if (phase === 'loading') {
     // Bản xem trước đã có trong HTML: giữ nguyên tới khi phiên khôi phục xong, đổi sang khung chờ thì bố cục nhảy.
     if (initialPreview && initialPreview.length > 0) {
       return (
         <FeedShell subtitle>
-          <PublicPreviewList posts={initialPreview} />
+          <PublicPreviewList posts={initialPreview} returnTo={returnTo} />
         </FeedShell>
       );
     }
@@ -182,7 +185,7 @@ export function FeedView({ initialPreview, initialConfig }: { initialPreview?: F
     if (previewOn && preview.data && preview.data.posts.length > 0) {
       return (
         <FeedShell subtitle>
-          <PublicPreviewList posts={preview.data.posts} />
+          <PublicPreviewList posts={preview.data.posts} returnTo={returnTo} />
         </FeedShell>
       );
     }
@@ -199,7 +202,7 @@ export function FeedView({ initialPreview, initialConfig }: { initialPreview?: F
             Cùng hỏi đáp mẹo chăm sóc nhà cửa an toàn cho trẻ nhỏ, khoe cây vừa thu hoạch tại Vườn Xanh và chia sẻ hành trình phân loại vỏ chai nhận Điểm Xanh.
           </p>
         </section>
-        <LoginRequired message="Đăng nhập để xem cộng đồng" returnTo="/cong-dong" />
+        <LoginRequired message="Đăng nhập để xem cộng đồng" returnTo={returnTo} />
       </FeedShell>
     );
   }

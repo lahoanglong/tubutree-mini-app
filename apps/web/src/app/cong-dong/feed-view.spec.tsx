@@ -663,6 +663,49 @@ describe('FeedView — mở khung soạn có sẵn món từ trang sản phẩm 
     expect(container.textContent).toContain('Đăng nhập để xem cộng đồng');
   });
 
+  it('chưa đăng nhập: cổng đăng nhập mang theo ?hoi và ?hoiTen (mã hoá đúng) để đăng nhập xong khung soạn mở với món đã gắn', async () => {
+    mocks.auth.status = 'idle';
+    mocks.search = `hoi=nuoc-rua-chen&hoiTen=${encodeURIComponent('Nước rửa chén')}`;
+    const { container } = await mount();
+    const login = container.querySelector<HTMLAnchorElement>('a[href^="/dang-nhap"]')!;
+    const back = new URL(login.getAttribute('href')!, 'https://x.test').searchParams.get('returnTo')!;
+    expect(back).toBe(`/cong-dong?hoi=nuoc-rua-chen&hoiTen=${encodeURIComponent('Nước rửa chén')}`);
+    const url = new URL(back, 'https://x.test');
+    expect(url.pathname).toBe('/cong-dong');
+    expect(url.searchParams.get('hoi')).toBe('nuoc-rua-chen');
+    expect(url.searchParams.get('hoiTen')).toBe('Nước rửa chén');
+  });
+
+  it('chưa đăng nhập, chỉ có ?hoi: returnTo giữ món (khung soạn lấy slug làm tên)', async () => {
+    mocks.auth.status = 'idle';
+    mocks.search = 'hoi=nuoc-rua-chen';
+    const { container } = await mount();
+    expect(container.querySelector('a[href="/dang-nhap?returnTo=%2Fcong-dong%3Fhoi%3Dnuoc-rua-chen"]')).not.toBeNull();
+  });
+
+  it('chưa đăng nhập, tên món quá dài: bớt tên, vẫn giữ món (đăng nhập không mất luôn nơi quay lại)', async () => {
+    mocks.auth.status = 'idle';
+    mocks.search = `hoi=nuoc-rua-chen&hoiTen=${encodeURIComponent('Nước rửa chén Bồ kết hữu cơ '.repeat(8))}`;
+    const { container } = await mount();
+    expect(container.querySelector('a[href="/dang-nhap?returnTo=%2Fcong-dong%3Fhoi%3Dnuoc-rua-chen"]')).not.toBeNull();
+  });
+
+  it('chưa đăng nhập, không có ?hoi: returnTo vẫn là /cong-dong như cũ', async () => {
+    mocks.auth.status = 'idle';
+    mocks.search = 'tag=t1&tagName=Rau';
+    const { container } = await mount();
+    expect(container.querySelector('a[href="/dang-nhap?returnTo=%2Fcong-dong"]')).not.toBeNull();
+  });
+
+  it('xem trước công khai cho khách: nút đăng nhập cũng mang theo món vừa hỏi', async () => {
+    mocks.auth.status = 'idle';
+    config = { communityPublicPreview: true };
+    mocks.search = `hoi=nuoc-rua-chen&hoiTen=${encodeURIComponent('Nước rửa chén')}`;
+    const { container } = await mount({ initialPreview: [PREVIEW('p1')] });
+    const href = container.querySelector<HTMLAnchorElement>('a[href^="/dang-nhap"]')!.getAttribute('href')!;
+    expect(new URL(href, 'https://x.test').searchParams.get('returnTo')).toBe(`/cong-dong?hoi=nuoc-rua-chen&hoiTen=${encodeURIComponent('Nước rửa chén')}`);
+  });
+
   it('đang khôi phục phiên: chưa mở khung, chưa gỡ URL (chưa biết là khách hay thành viên)', async () => {
     mocks.auth.status = 'idle';
     mocks.auth.initialized = false;

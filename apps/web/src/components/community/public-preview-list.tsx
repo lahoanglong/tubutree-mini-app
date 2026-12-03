@@ -10,13 +10,13 @@ import { hideBrokenImage } from '@tubutree/app-core/image-fallback';
 
 /**
  * Bài xem trước cho khách chưa đăng nhập: chỉ đọc, không có nút thích/bình luận/mở bài (các thao tác đó cần đăng nhập),
- * nên thẻ không tương tác; lối duy nhất đi tiếp là nút đăng nhập ở đầu danh sách. Là client component chỉ vì `onError` của ảnh; vẫn dựng sẵn ở máy chủ nên bài có trong HTML. Trang cha truyền mỗi `posts` (JSON thuần), spec `use-client-boundary` giữ điều đó.
+ * nên thẻ không tương tác; lối duy nhất đi tiếp là nút đăng nhập ở đầu danh sách. Là client component chỉ vì `onError` của ảnh; vẫn dựng sẵn ở máy chủ nên bài có trong HTML. Trang cha truyền `posts` (JSON thuần) và `returnTo` (chuỗi, tuỳ chọn), spec `use-client-boundary` giữ điều đó.
  */
-export function PublicPreviewList({ posts }: { posts: FeedPreviewItem[] }) {
+export function PublicPreviewList({ posts, returnTo = '/cong-dong' }: { posts: FeedPreviewItem[]; returnTo?: string }) {
   return (
     <div>
       <p className="text-sm text-stone-700">Vài bài mới trong cộng đồng. Đăng nhập để đọc tiếp, thích và bình luận.</p>
-      <Link href={loginHref('/cong-dong')} className={`${ui.btnPrimary} mt-3 w-full`}>
+      <Link href={loginHref(returnTo)} className={`${ui.btnPrimary} mt-3 w-full`}>
         Đăng nhập
       </Link>
       <div className="mt-3 grid gap-3 md:grid-cols-2">
