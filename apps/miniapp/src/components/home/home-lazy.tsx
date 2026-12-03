@@ -98,6 +98,8 @@ type PurchasedRailProps = ComponentProps<Below['PurchasedRail']>;
 export const HomePurchasedRail = (p: PurchasedRailProps) => (
   <Block fallback={<PurchasedRailWait restoring={p.restoring} />}>{(m) => <m.PurchasedRail {...p} />}</Block>
 );
+/** Dải "Đã xem gần đây" dưới kệ Mua lại. Chunk chưa về thì không giữ chỗ: dải chỉ có khi máy có lịch sử xem và nằm trong khối chỉ khách cũ thấy. */
+export const HomeRecentlyViewedRail = () => <Block>{(m) => <m.RecentlyViewedRail />}</Block>;
 export const HomeBestSellerRail = (p: ComponentProps<typeof BestSellerRail>) => <BestSellerRail {...p} />;
 /**
  * Thẻ chen của lưới Gợi ý (W47): dải "Khách hàng sống xanh" là dải bằng chứng xã hội duy nhất của Trang chủ, đứng đó mỗi ngày khi Góc Sống Xanh bật và đủ

@@ -61,6 +61,8 @@ vi.mock('../components/reorder/purchased-rail', () => ({
   PURCHASED_RAIL_LIMIT: 10,
   PurchasedRail: ({ excludeVariations }: { excludeVariations?: ReadonlySet<string> }) => <section aria-label="Mua lại" data-excluded={[...(excludeVariations ?? [])].sort().join(',')} />,
 }));
+// Dải "Đã xem gần đây" có test riêng (catalog/recently-viewed-rail.spec): ở đây chỉ kiểm nó đứng trong khối Mua lại của khách cũ.
+vi.mock('../components/catalog/recently-viewed-rail', () => ({ RecentlyViewedRail: () => <section aria-label="Đã xem gần đây" /> }));
 vi.mock('../components/home/member-card', () => ({
   MemberCard: () => <section aria-label="Thẻ thành viên" />,
   MemberCardSkeleton: () => <div data-testid="member-card-loading" />,
@@ -165,6 +167,15 @@ describe('HomePage (phương án A, 9 khối)', () => {
     await waitFor(() => expect(blockOrder()).toEqual(RETURNING));
     expect(RETURNING).toEqual(['search', 'member', 'categories', 'bestSellers', 'purchased', 'shortcuts', 'stories', 'suggest']);
     expect(screen.getByRole('region', { name: 'Thẻ thành viên' })).toBeInTheDocument();
+    expect(blockOrder().length).toBeLessThanOrEqual(HOME_MAX_BLOCKS);
+  });
+
+  it('khách cũ: "Đã xem gần đây" nằm TRONG khối Mua lại (không thêm khối); khách mới không có', async () => {
+    mocks.fetchPurchasedItems.mockResolvedValue({ items: [{ variationId: 'v1', slug: 'da-mua' }], nextCursor: null });
+    renderHome();
+    await waitFor(() => expect(blockOrder()).toEqual(RETURNING));
+    const recent = await screen.findByRole('region', { name: 'Đã xem gần đây' });
+    expect(block('purchased')!.contains(recent)).toBe(true);
     expect(blockOrder().length).toBeLessThanOrEqual(HOME_MAX_BLOCKS);
   });
 

@@ -62,6 +62,7 @@ vi.mock('../components/home/home-below', async () => {
     HomeScrollRestoration: () => null,
     HomeSeasonSlot: () => null,
     PurchasedRail: () => <div data-testid="purchased-rail-real" />,
+    RecentlyViewedRail: () => null,
   };
 });
 

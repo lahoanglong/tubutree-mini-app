@@ -24,6 +24,7 @@ import { browseHref, EMPTY_SEARCH_STATE } from '@/lib/search-state';
 import { HomeBanner } from '@/components/campaign/home-banner';
 import { useHomeBanners } from '@/components/campaign/use-home-banners';
 import { HubLayout } from '@/components/layouts/hub-layout';
+import { RecentlyViewedRail } from '@/components/catalog/recently-viewed-rail';
 import { PURCHASED_RAIL_LIMIT, PurchasedRail } from '@/components/reorder/purchased-rail';
 import { usePurchasedItems } from '@/components/reorder/use-purchased-items';
 import { BEST_SELLER_LEAD_PRIORITY, BestSellerRail } from './best-seller-rail';
@@ -180,7 +181,13 @@ function HomeViewBody({ initial }: { initial: HomeInitial }) {
           <HomeStories initialBestSellers={initial.bestSellers} />
         </DeferUntilNear>
       ),
-    purchased: <PurchasedRail source="home_rail" restoring={restoring} excludeVariations={shelves.flashVariationIds} />,
+    // "Đã xem gần đây" nằm trong CÙNG khối với Mua lại (khối đếm trong trần `HOME_MAX_BLOCKS`, không thêm khối); `reserve` giữ chỗ theo `data-has-recent` của script ở <head> như trang Danh mục.
+    purchased: (
+      <>
+        <PurchasedRail source="home_rail" restoring={restoring} excludeVariations={shelves.flashVariationIds} />
+        <RecentlyViewedRail reserve />
+      </>
+    ),
     categories: (
       <CategoryRow
         entries={entries}
