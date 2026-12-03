@@ -527,3 +527,13 @@ describe('FOOTER_POLICY_LINKS và neo tiêu đề chính sách (Bộ Công Thư�
     expect(legalHeadingIds(['1. Giới thiệu', '3. Đặt hàng và thanh toán', 'Kiểm hàng khi nhận', 'Lại đặt hàng', 'Chính sách KIỂM HÀNG'])).toEqual([undefined, 'dat-hang', 'kiem-hang', undefined, undefined]);
   });
 });
+
+describe('mô tả meta trang chính sách', () => {
+  it('đủ dài để Google không tự dựng lại (>= 100 ký tự) và không quá 160', () => {
+    for (const slug of LEGAL_SLUGS) {
+      const len = LEGAL_PAGES[slug].description.length;
+      expect(len, slug).toBeGreaterThanOrEqual(100);
+      expect(len, slug).toBeLessThanOrEqual(160);
+    }
+  });
+});

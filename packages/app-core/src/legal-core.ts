@@ -8,27 +8,27 @@ export const LEGAL_PAGES: Record<LegalSlug, { title: string; footerLabel: string
   'dieu-khoan': {
     title: 'Điều khoản sử dụng',
     footerLabel: 'Điều khoản',
-    description: 'Điều khoản khi mua hàng và sử dụng tài khoản trên Tubu Tree.',
+    description: 'Điều khoản sử dụng của Tubu Tree: quyền và trách nhiệm của khách khi đặt hàng, dùng tài khoản, nhận ưu đãi và liên hệ hỗ trợ.',
   },
   'bao-mat': {
     title: 'Chính sách bảo mật',
     footerLabel: 'Bảo mật',
-    description: 'Tubu Tree thu thập, dùng và bảo vệ thông tin cá nhân của bạn như thế nào.',
+    description: 'Tubu Tree thu thập những thông tin nào, dùng vào việc gì, lưu giữ ra sao và bạn có thể xem, sửa hoặc xoá dữ liệu cá nhân của mình thế nào.',
   },
   'doi-tra': {
     title: 'Chính sách đổi trả',
     footerLabel: 'Đổi trả',
-    description: 'Điều kiện và cách đổi, trả hàng, hoàn tiền khi mua trên Tubu Tree.',
+    description: 'Điều kiện, thời hạn và cách đổi, trả hàng, nhận hoàn tiền khi mua trên Tubu Tree. Xem trước khi đặt hàng để biết trường hợp nào được đổi trả.',
   },
   'van-chuyen': {
     title: 'Chính sách vận chuyển',
     footerLabel: 'Vận chuyển',
-    description: 'Phí, thời gian và cách nhận hàng khi mua trên Tubu Tree.',
+    description: 'Phí giao hàng, thời gian dự kiến, khu vực giao và cách nhận hàng khi mua trên Tubu Tree. Xem trước khi đặt hàng để chọn cách nhận phù hợp.',
   },
   'thanh-toan': {
     title: 'Chính sách và hình thức thanh toán',
     footerLabel: 'Thanh toán',
-    description: 'Các hình thức thanh toán, hoàn tiền và bảo mật giao dịch khi mua trên Tubu Tree.',
+    description: 'Các hình thức thanh toán khi mua trên Tubu Tree, cách hoàn tiền và cách Tubu Tree giữ an toàn cho giao dịch của bạn.',
   },
 };
 
