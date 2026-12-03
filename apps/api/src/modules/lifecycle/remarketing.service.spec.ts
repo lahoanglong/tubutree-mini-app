@@ -51,10 +51,10 @@ describe('RemarketingService.sendCartAbandonReminders', () => {
     jest.useRealTimers();
   });
 
-  it('chỉ lấy giỏ của tài khoản đã đăng nhập (cả tài khoản Email): giỏ tài khoản guest_ không vào tập nhắc', async () => {
+  it('chỉ lấy giỏ của tài khoản đã đăng nhập (cả tài khoản Email) và chưa bị khoá: giỏ tài khoản guest_ hay tài khoản bị khoá không vào tập nhắc', async () => {
     const { svc, findMany } = setupCart([]);
     await svc.sendCartAbandonReminders();
-    expect(findMany.mock.calls[0][0].where.user).toEqual(SIGNED_IN_USER_WHERE);
+    expect(findMany.mock.calls[0][0].where.user).toEqual({ AND: [SIGNED_IN_USER_WHERE, { isBlocked: false }] });
   });
 
   it('giỏ trong khung giờ (min..max), chưa từng nhắc → notify + claim atomic', async () => {

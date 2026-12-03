@@ -1439,7 +1439,11 @@ describe('FlashSaleService.itemProblem / assertWindow / clashingVariationIds (W1
 
 describe('FlashSaleService.createSaleWithItems (ghi cả đợt một giao dịch, sửa hàng loạt)', () => {
   const soon = () => ({ title: 'Mừng 12.12', startAt: new Date(Date.now() + 3_600_000).toISOString(), endAt: new Date(Date.now() + 3 * 3_600_000).toISOString() });
-  const VAR = (id: string, over: Record<string, unknown> = {}) => ({ id, salePrice: null, retailPrice: 100_000, stock: 50, ...over });
+  const VAR = (id: string, over: Record<string, unknown> = {}) => ({
+    id, salePrice: null, retailPrice: 100_000, stock: 50, isActive: true,
+    product: { isActive: true, approvalStatus: 'APPROVED', storefrontId: null, fulfilment: 'TUBU' },
+    ...over,
+  });
 
   function setup(opts: { variations?: ReturnType<typeof VAR>[]; clash?: boolean; cfg?: Record<string, unknown> } = {}) {
     const calls: string[] = [];
@@ -1494,6 +1498,22 @@ describe('FlashSaleService.createSaleWithItems (ghi cả đợt một giao dịc
       { flashSaleId: 'sale-1', variationId: 'v1', flashPrice: 80_000, quota: 10, perUserLimit: 7 },
       { flashSaleId: 'sale-1', variationId: 'v2', flashPrice: 70_000, quota: 5, perUserLimit: 2 },
     ]);
+  });
+
+  it.each([
+    ['phân loại vừa bị tắt', { isActive: false }],
+    ['giá niêm yết vừa thành giá lỗi (0đ) dù còn giá khuyến mãi', { retailPrice: 0, salePrice: 80_000 }],
+    ['sản phẩm vừa bị ẩn', { product: { isActive: false, approvalStatus: 'APPROVED', storefrontId: null, fulfilment: 'TUBU' } }],
+    ['sản phẩm chưa/không còn được duyệt', { product: { isActive: true, approvalStatus: 'PENDING_REVIEW', storefrontId: null, fulfilment: 'TUBU' } }],
+    ['sản phẩm vừa chuyển sang gian hàng đối tác', { product: { isActive: true, approvalStatus: 'APPROVED', storefrontId: 'st1', fulfilment: 'TUBU' } }],
+    ['sản phẩm do đối tác tự giao', { product: { isActive: true, approvalStatus: 'APPROVED', storefrontId: null, fulfilment: 'MERCHANT' } }],
+  ])('đọc lại dưới khoá: %s → từ chối cả đợt, không tạo đợt, không báo giá đổi', async (_why, over) => {
+    const { svc, tx } = setup({ variations: [VAR('v1', over)] });
+    const before = cardPriceEpoch();
+    await expect(svc.createSaleWithItems('adm', soon(), [{ variationId: 'v1', flashPrice: 80_000, quota: 10 }])).rejects.toThrow('không còn bán');
+    expect(tx.flashSale.create).not.toHaveBeenCalled();
+    expect(tx.flashSaleItem.createMany).not.toHaveBeenCalled();
+    expect(cardPriceEpoch()).toBe(before);
   });
 
   it('báo giá thẻ đổi đúng một lần sau khi commit', async () => {

@@ -943,12 +943,18 @@ export class FlashSaleService {
         // Giá và tồn đọc SAU khi giữ khoá và khoá chia sẻ các phân loại tới lúc commit: đồng bộ Pancake đổi giá giữa lúc đọc và lúc ghi (kể cả lúc đang đợi
         // khoá) sẽ phải chờ, không để giá flash đã xem trước rơi vào mức giảm quá trần trên giá mới.
         await tx.$queryRaw`SELECT "id" FROM "variations" WHERE "id" IN (${Prisma.join(ids)}) FOR SHARE`;
-        const variations = await tx.variation.findMany({ where: { id: { in: ids } }, select: { id: true, salePrice: true, retailPrice: true, stock: true } });
+        const variations = await tx.variation.findMany({
+          where: { id: { in: ids } },
+          select: { id: true, salePrice: true, retailPrice: true, stock: true, isActive: true, product: { select: { isActive: true, approvalStatus: true, storefrontId: true, fulfilment: true } } },
+        });
         const byId = new Map(variations.map((v) => [v.id, v]));
         const effective: { variationId: string; flashPrice: number; quota: number; perUserLimit: number }[] = [];
         for (const it of items) {
           const v = byId.get(it.variationId);
           if (!v) throw new BadRequestException('Biến thể không tồn tại.');
+          // Bản xem trước đã loại hàng ẩn, hàng đối tác và phân loại tắt, nhưng đồng bộ Pancake hay admin có thể tắt/ẩn giữa lúc xem trước và lúc ghi: kiểm lại dưới khoá.
+          const stillSold = isSellableVariation(v) && v.product.storefrontId === null && v.product.fulfilment === 'TUBU';
+          if (!stillSold) throw new BadRequestException(`Phân loại không còn bán (đã tắt, sản phẩm bị ẩn, chưa duyệt hoặc của đối tác) (phân loại ${it.variationId}). Xem trước lại rồi áp dụng.`);
           const problem = await this.itemProblem(v, it.flashPrice, it.quota);
           if (problem) throw new BadRequestException(`${problem} (phân loại ${it.variationId}). Xem trước lại rồi áp dụng.`);
           effective.push({ variationId: it.variationId, flashPrice: it.flashPrice, quota: it.quota, perUserLimit: it.perUserLimit ?? defaultLimit });

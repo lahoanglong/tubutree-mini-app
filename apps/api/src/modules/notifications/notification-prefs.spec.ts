@@ -116,6 +116,25 @@ describe('NotificationsService.notify tôn trọng tuỳ chọn của khách (C-
     expect(sendTemplate).toHaveBeenCalledTimes(1);
   });
 
+  it('tài khoản bị khoá (hay đã xoá ẩn danh) → không nhận tin khuyến mãi dù công tắc còn bật, cũng không nhận nhắc Vườn; tin đơn hàng vẫn đi', async () => {
+    const blocked = { ...optedOut, notifyPromo: true, notifyGarden: true, notifySocial: true, isBlocked: true };
+    const a = setup(blocked);
+    await a.svc.notify('u1', 'VOUCHER_EXPIRING', { code: 'X', expires: '12/12' });
+    await a.svc.notify('u1', 'CART_ABANDONED', {});
+    await a.svc.notify('u1', 'GAME_TREE_THIRSTY', {});
+    expect(a.create).not.toHaveBeenCalled();
+    expect(a.sendTemplate).not.toHaveBeenCalled();
+    const b = setup(blocked);
+    await b.svc.notify('u1', 'ORDER_CONFIRMED', { order_code: 'T1' });
+    expect(b.create).toHaveBeenCalledTimes(2);
+  });
+
+  it('tài khoản chưa bị khoá và công tắc bật → vẫn nhận (isBlocked=false không chặn)', async () => {
+    const { svc, create } = setup({ ...optedOut, notifyPromo: true, isBlocked: false });
+    await svc.notify('u1', 'VOUCHER_EXPIRING', { code: 'X', expires: '12/12' });
+    expect(create).toHaveBeenCalled();
+  });
+
   it('đã tắt khuyến mãi nhưng tự bấm "Nhắc tôi" giờ vàng → vẫn nhận nhắc', async () => {
     const { svc, create } = setup(optedOut);
     await svc.notify('u1', 'FLASH_STARTING', { product: 'A' });

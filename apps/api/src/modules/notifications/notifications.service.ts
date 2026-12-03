@@ -227,7 +227,7 @@ export class NotificationsService {
     }
     const tpl = await getTemplateCached(this.prisma, templateCode);
     // Chỉ các cột dưới đây được dùng: số điện thoại cho ZNS và ba cờ nhóm tin của isAllowedByPrefs.
-    const user = await this.prisma.user.findUnique({ where: { id: userId }, select: { phone: true, notifyPromo: true, notifyGarden: true, notifySocial: true } });
+    const user = await this.prisma.user.findUnique({ where: { id: userId }, select: { phone: true, isBlocked: true, notifyPromo: true, notifyGarden: true, notifySocial: true } });
     if (!isAllowedByPrefs(templateCode, user)) {
       this.logger.debug(`Bỏ qua ${templateCode} cho ${userId}: khách đã tắt nhóm tin này.`);
       return;
@@ -286,7 +286,7 @@ export class NotificationsService {
    */
   async sendHeldZns(userId: string, templateCode: string, data: Record<string, string>, znsTemplateId: string, dedupeKey: string): Promise<HeldZnsOutcome> {
     if (await this.prisma.notificationLog.findFirst({ where: this.dedupeWhere(userId, dedupeKey, null, 'ZNS'), select: { id: true } })) return 'DUPLICATE';
-    const user = await this.prisma.user.findUnique({ where: { id: userId }, select: { phone: true, notifyPromo: true, notifyGarden: true, notifySocial: true } });
+    const user = await this.prisma.user.findUnique({ where: { id: userId }, select: { phone: true, isBlocked: true, notifyPromo: true, notifyGarden: true, notifySocial: true } });
     if (!user?.phone) return 'NO_PHONE';
     if (!isAllowedByPrefs(templateCode, user)) return 'PREFS';
     await this.dispatchZns(userId, templateCode, user.phone, znsTemplateId, data, dedupeKey, null);

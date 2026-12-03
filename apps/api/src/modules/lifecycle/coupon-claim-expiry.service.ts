@@ -4,7 +4,7 @@ import { PrismaService } from '../../prisma/prisma.service';
 import { SystemConfigService } from '../system-config/system-config.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { CRON_TZ } from '../../common/cron-tz';
-import { SIGNED_IN_USER_SQL } from '../../common/real-user';
+import { SIGNED_IN_ACTIVE_USER_SQL } from '../../common/real-user';
 import { formatVnDate } from '../../common/vn-time';
 import { markCronSkipped, TrackCron } from '../../common/cron-run/track-cron';
 import { runExclusive } from '../../common/cron-leader/run-exclusive';
@@ -96,7 +96,7 @@ export class CouponClaimExpiryService {
           -- Khách đã dùng mã (dù một lần) thì không nhắc.
           AND NOT EXISTS (SELECT 1 FROM coupon_redemptions r WHERE r."couponId" = cc."couponId" AND r."userId" = cc."userId")
           -- Chỉ tài khoản đã đăng nhập thật (có chuông trong app); tài khoản guest_ không thấy tin.
-          AND EXISTS (SELECT 1 FROM users u WHERE u.id = cc."userId" AND ${SIGNED_IN_USER_SQL})
+          AND EXISTS (SELECT 1 FROM users u WHERE u.id = cc."userId" AND ${SIGNED_IN_ACTIVE_USER_SQL})
           AND cc.id > ${cursor}
         ORDER BY cc.id
         LIMIT ${CouponClaimExpiryService.PAGE}`;
