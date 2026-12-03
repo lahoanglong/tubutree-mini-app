@@ -181,7 +181,8 @@ export function pointsCapState(
       ? { disabled: true, capNote: voucherNote ?? 'Đơn này chưa dùng được Điểm Xanh', partnerNote: null }
       : { disabled: false, capNote: null, partnerNote: null };
   }
-  if (partnerNote) return { disabled: false, capNote: voucherNote ?? `Đơn này dùng tối đa ${groupThousands(max)} Điểm Xanh`, partnerNote };
+  // Giỏ có hàng đối tác: chỉ nói trần khi trần thật sự cắt số điểm dùng được (hoặc voucher đã dùng một phần trần); không thì dòng "tối đa N" chỉ lặp lại số vừa hiện.
+  if (partnerNote) return { disabled: false, capNote: voucherNote ?? (max < usable ? `Đơn này dùng tối đa ${groupThousands(max)} Điểm Xanh` : null), partnerNote };
   if (max < usable) {
     return { disabled: false, capNote: voucherNote ?? `Đơn này dùng tối đa ${groupThousands(max)} Điểm Xanh, tính theo giá trị hàng của đơn`, partnerNote: null };
   }

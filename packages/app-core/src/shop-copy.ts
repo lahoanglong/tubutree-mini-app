@@ -317,7 +317,7 @@ export const SHOP_COPY: Record<string, string> = {
   'coupon.pickShortAria': 'Chưa đủ điều kiện dùng mã {code}',
   'coupon.pickBlockedAria': 'Không áp dụng mã {code}',
   'coupon.saveOrder': 'Giảm {amount} cho đơn này',
-  'coupon.saveOrderCapped': 'Giảm {amount} (mã ghi {from}, trần giảm chung)',
+  'coupon.saveOrderCapped': 'Giảm {amount}: mã và Điểm Xanh có chung một trần (mã cho đơn này {from})',
   'coupon.saveShip': 'Miễn phí giao hàng {amount} cho đơn này',
   'coupon.shipAlreadyFree': 'Đơn này đã miễn phí giao hàng',
   'coupon.minOrderBase': 'Đơn tối thiểu {min} không tính hàng Giờ vàng và phần giảm combo',

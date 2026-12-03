@@ -401,3 +401,14 @@ describe('R-163: luật dời sang app-core không đổi đầu ra của Mini',
     expect(p.convertedNote).toBe(conv > 0 ? `trong đó ${formatNumber(conv)} điểm không hết hạn, trả tới 100% giá trị hàng` : null);
   });
 });
+
+describe('pointsCapState: giỏ có hàng đối tác (W120)', () => {
+  it('trần không cắt số điểm dùng được (tối đa >= dùng được): không có dòng trần, vẫn giữ câu đối tác', () => {
+    expect(pointsCapState({ pointsMax: 300, pointsPartnerNote: 'Chỉ hàng Tubu' }, 300)).toEqual({ disabled: false, capNote: null, partnerNote: 'Chỉ hàng Tubu' });
+  });
+  it('trần cắt (tối đa < dùng được): có dòng trần; voucher đã dùng một phần trần thì dùng câu của máy chủ', () => {
+    expect(pointsCapState({ pointsMax: 12, pointsPartnerNote: 'Chỉ hàng Tubu' }, 300).capNote).toBe('Đơn này dùng tối đa 12 Điểm Xanh');
+    expect(pointsCapState({ pointsMax: 300, pointsPartnerNote: 'Chỉ hàng Tubu', pointsCapNote: 'Voucher đã dùng một phần trần' }, 300).capNote).toBe('Voucher đã dùng một phần trần');
+  });
+});
+

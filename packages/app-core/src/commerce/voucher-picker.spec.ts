@@ -341,7 +341,8 @@ describe('pickerRows (W120): mã bị kẹp trần chung và mã đang chọn nh
     const saving = byCode(rows, 'BIG100').saving!;
     expect(saving).toContain('40.000đ');
     expect(saving).toContain('100.000đ');
-    expect(saving).toMatch(/trần/);
+    expect(saving).toMatch(/chung một trần/);
+    expect(saving).not.toMatch(/mã ghi/);
   });
 
   it('không bị cắt (cappedFrom thiếu hoặc không lớn hơn discount): câu cũ, không nhắc trần', () => {
@@ -366,5 +367,16 @@ describe('pickerRows (W120): mã bị kẹp trần chung và mã đang chọn nh
     expect(byCode(rows, 'OK').reason).toBeNull();
     expect(byCode(rows, 'OK').saving).toBe('Giảm 20.000đ cho đơn này');
   });
-});
 
+  it('mã đang chọn bị máy chủ từ chối vì đơn tối thiểu (tạm tính đã đủ do dòng Giờ vàng): nói "Mua thêm …" theo số còn thiếu của máy chủ, không nhắc lại câu đơn tối thiểu', () => {
+    const rows = pickerRows(
+      [c('MIN199', { minOrder: 199_000 })],
+      ctx({ subtotal: 250_000, currentCode: 'min199', previews: previewMap(preview('MIN199', { eligible: false, reason: 'Đơn tối thiểu 199.000đ để dùng mã này.', shortfall: 49_000 })) }),
+    );
+    const row = byCode(rows, 'MIN199');
+    expect(row.group).toBe('applied');
+    expect(row.action).toBe('remove');
+    expect(row.reason).toContain('49');
+    expect(row.reason).not.toMatch(/Đơn tối thiểu 199\.000đ để dùng mã này/);
+  });
+});
