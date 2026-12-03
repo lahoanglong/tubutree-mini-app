@@ -54,6 +54,10 @@ import { cartStockNote, overStockTarget, qtyPickMax } from '@tubutree/app-core/c
 import { CartComboBlock } from '@/components/cart-combo-block';
 import { GiftNote, GiftTrialRow } from '@/components/checkout/gift-rows';
 import { ConfirmSheetLazy, preloadConfirmSheet } from '@/components/ui/confirm-sheet-lazy';
+import { CART_SAVE_COPY, canSaveRemovedLine, saveRemovedLine } from '@tubutree/app-core/commerce/cart-save';
+import { addWishlist } from '@tubutree/app-core/api/wishlist';
+import { wishlistIdsQuery } from '@tubutree/app-core/queries/wishlist';
+import { coreHttp } from '@/lib/core-http';
 import { useAutoDismiss } from '@/lib/use-auto-dismiss';
 import { useLockedMutation } from '@/components/game/use-locked-mutation';
 import { cartWritesInFlight, useCartWrite } from '@/lib/use-cart-write';
@@ -77,6 +81,9 @@ import { useGuestCartLines } from '@/lib/guest-cart/use-guest-cart';
 // Sau khi xoá một dòng, khách có chừng này để hoàn tác (thêm lại đúng phân loại và số lượng).
 // 10 giây: người dùng bàn phím/đọc màn hình cần đủ thời gian tới nút "Hoàn tác" (WCAG 2.2.1); đồng hồ còn dừng khi trỏ/focus đang ở trên thanh.
 const UNDO_WINDOW_MS = 10_000;
+// Thanh nổi dưới giỏ (Hoàn tác và báo kết quả Lưu yêu thích) và nút của nó dùng chung một dãy lớp.
+const TOAST_BAR = 'fixed inset-x-3 z-30 mx-auto flex max-w-md items-center rounded-control bg-stone-900 px-4 text-sm text-stone-0';
+const TOAST_ACTION = 'min-h-11 px-2 font-bold text-forest-200';
 
 // Ô −/+ của dòng giỏ: từ md nút trần 44px trong khung viền chung; ở điện thoại là hai ô vuông 36px có viền tách rời như QuantitySelector size sm của
 // Mini App, vùng chạm vẫn 44x44 nhờ .tubu-hit-44-square (giãn 4px mỗi phía, nằm trong khe 8px nên không chồng nút bên cạnh). Ô 44px làm bộ đếm
@@ -256,6 +263,9 @@ export default function CartPage() {
   });
   const [removedLine, setRemovedLine] = useState<CartLine | null>(null);
   const [undoError, setUndoError] = useState<string | null>(null);
+  // Kết quả "Lưu yêu thích" của món vừa bỏ (thanh nhỏ tự đóng): null = không có thanh.
+  const [saveNote, setSaveNote] = useState<'saved' | 'failed' | null>(null);
+  const savingWish = useRef(false);
   // Lỗi nhớ theo từng dòng: `mutation.error` chỉ giữ lệnh sau cùng nên lệnh của dòng A lỗi sau khi dòng B đã chạy sẽ mất lời báo.
   const [lineErrors, setLineErrors] = useState<ReadonlyMap<string, unknown>>(() => new Map());
   const cartWrite = useCartWrite();
@@ -312,6 +322,7 @@ export default function CartPage() {
     if (pendingGone) setConfirmOpen(false);
   }, [pendingGone]);
   const undoRef = useRef<HTMLButtonElement>(null);
+  const saveHold = useAutoDismiss(!!saveNote, 3000, () => setSaveNote(null), saveNote);
   const undoHold = useAutoDismiss(!!removedLine, UNDO_WINDOW_MS, () => setRemovedLine(null), removedLine);
   // Dòng vừa xoá bị gỡ khỏi cây kéo theo nút Xoá đang giữ focus: chuyển focus sang "Hoàn tác" để bàn phím không rơi về đầu trang.
   // Chỉ khi nút Xoá đang có vòng lấy nét (người dùng bàn phím): chuột/cảm ứng không bị giữ đồng hồ vì một focus họ không thấy.
@@ -372,6 +383,25 @@ export default function CartPage() {
       })
       .finally(() => {
         undoing.current = false;
+      });
+  };
+
+  // Bỏ món khỏi giỏ nhưng giữ lại để mua sau (yêu thích của tài khoản). Chỉ đóng thanh Hoàn tác: giỏ đã bỏ món rồi, không đổi giỏ.
+  const saveRemoved = () => {
+    if (!removedLine || savingWish.current) return;
+    savingWish.current = true;
+    const line = removedLine;
+    setRemovedLine(null);
+    void saveRemovedLine((id) => addWishlist(coreHttp, id), line)
+      .then((ok) => {
+        setSaveNote(ok ? 'saved' : 'failed');
+        if (ok) {
+          void queryClient.invalidateQueries({ queryKey: ['wishlist'] });
+          void queryClient.invalidateQueries({ queryKey: wishlistIdsQuery(coreHttp).queryKey });
+        }
+      })
+      .finally(() => {
+        savingWish.current = false;
       });
   };
 
@@ -562,7 +592,7 @@ export default function CartPage() {
   const undoBar = refill.receipt
     ? { text: fillCopy('refill.swapped'), onUndo: refill.undo, hold: refill.hold }
     : removedLine
-      ? { text: 'Đã bỏ khỏi giỏ', onUndo: undoRemove, hold: undoHold }
+      ? { text: 'Đã bỏ khỏi giỏ', onUndo: undoRemove, hold: undoHold, onSave: canSaveRemovedLine(removedLine, phase === 'authenticated') ? saveRemoved : null }
       : null;
 
   // Một dòng giỏ; dòng của bộ combo và dòng lẻ vẽ cùng một hàm.
@@ -1048,14 +1078,29 @@ export default function CartPage() {
             data-surface="inverse"
             data-testid={refill.receipt ? 'refill-undo' : undefined}
             {...undoBar.hold}
-            className={`fixed inset-x-3 z-30 mx-auto flex max-w-md items-center justify-between rounded-control bg-stone-900 px-4 py-2 text-sm text-stone-0 ${
-              showBar ? 'bottom-[calc(var(--sticky-bar-h,8rem)+0.5rem)] lg:bottom-6' : 'bottom-6'
-            }`}
+            className={`${TOAST_BAR} justify-between py-2 ${showBar ? 'bottom-[calc(var(--sticky-bar-h,8rem)+0.5rem)] lg:bottom-6' : 'bottom-6'}`}
           >
             <span>{undoBar.text}</span>
-            <button ref={undoRef} type="button" onClick={undoBar.onUndo} className="min-h-11 px-2 font-bold text-forest-200">
-              Hoàn tác
-            </button>
+            <span className="flex shrink-0 items-center">
+              {undoBar.onSave && (
+                <button type="button" data-testid="cart-save-wishlist" onClick={undoBar.onSave} className={TOAST_ACTION}>
+                  {CART_SAVE_COPY.action}
+                </button>
+              )}
+              <button ref={undoRef} type="button" onClick={undoBar.onUndo} className={TOAST_ACTION}>
+                Hoàn tác
+              </button>
+            </span>
+          </div>
+        )}
+        {!undoBar && saveNote && (
+          <div
+            data-surface="inverse"
+            data-testid="cart-save-note"
+            {...saveHold}
+            className={`${TOAST_BAR} py-3 ${showBar ? 'bottom-[calc(var(--sticky-bar-h,8rem)+0.5rem)] lg:bottom-6' : 'bottom-6'}`}
+          >
+            {saveNote === 'saved' ? CART_SAVE_COPY.saved : CART_SAVE_COPY.failed}
           </div>
         )}
       </div>

@@ -58,6 +58,8 @@ import { StorefrontContextBar } from '../components/storefront-context-bar';
 import { VoucherSheet } from '../components/checkout/voucher-sheet';
 import { couponHintShort } from '@tubutree/app-core/coupon-use';
 import { couponCapNoteText, couponNoticeText, heldCouponNotice } from '@tubutree/app-core/coupon-min-order';
+import { CART_SAVE_COPY, canSaveRemovedLine, saveRemovedLine } from '@tubutree/app-core/commerce/cart-save';
+import { addWishlist } from '../services/wishlist-api';
 import { CouponRemovedNotice } from '../components/checkout/coupon-removed-notice';
 import { useRemovedCoupon } from '../hooks/use-removed-coupon';
 import { useStorefrontContext } from '../store/storefront-context';
@@ -450,6 +452,28 @@ export default function CartPage() {
       });
   };
 
+  // Bỏ món khỏi giỏ nhưng giữ lại để mua sau (yêu thích của tài khoản). Chỉ đóng thanh Hoàn tác: giỏ đã bỏ món rồi, không đổi giỏ.
+  const savingWish = useRef(false);
+  const handleSaveRemoved = () => {
+    if (!removed || savingWish.current) return;
+    savingWish.current = true;
+    haptic('light');
+    const line = removed;
+    setRemoved(null);
+    if (undoTimer.current) clearTimeout(undoTimer.current);
+    void saveRemovedLine(addWishlist, line)
+      .then((ok) => {
+        notify({ text: ok ? CART_SAVE_COPY.saved : CART_SAVE_COPY.failed, type: ok ? 'success' : 'error' });
+        if (ok) {
+          void queryClient.invalidateQueries({ queryKey: ['wishlist'] });
+          void queryClient.invalidateQueries({ queryKey: ['wishlist-ids'] });
+        }
+      })
+      .finally(() => {
+        savingWish.current = false;
+      });
+  };
+
   // Dải mua thêm ở đầu Giỏ có đang hiện không (`onShownChange`); gọi trước các `return` theo phiên đăng nhập.
   const [aovRailShown, setAovRailShown] = useState<boolean | null>(null);
 
@@ -546,7 +570,7 @@ export default function CartPage() {
   });
   const refillConfirm = refill.confirm && refillConfirmText(refill.confirm);
   const swapSlugs = new Set(summary.items.filter((l) => refillViews.has(l.id)).map((l) => l.slug));
-  const undoBar = refill.receipt ? { text: fillCopy('refill.swapped'), onUndo: refill.undo } : removed ? { text: vi.cart.removed, onUndo: handleUndo } : null;
+  const undoBar = refill.receipt ? { text: fillCopy('refill.swapped'), onUndo: refill.undo } : removed ? { text: vi.cart.removed, onUndo: handleUndo, onSave: canSaveRemovedLine(removed, phase === 'authenticated') ? handleSaveRemoved : null } : null;
   // Máy chủ từ chối đặt đơn khi số lượng vượt tồn: chặn ngay ở giỏ thay vì để khách điền xong mới báo lỗi.
   const overStockSelected = selectedItems.some((l) => l.quantity > l.stock);
   // Món đang chọn hết hàng trong lúc khách vắng mà phần còn lại mua được: nút chính bỏ chọn món hết rồi đi Thanh toán, không khoá cả giỏ.
@@ -772,10 +796,17 @@ export default function CartPage() {
           <Text variant="body-sm" tone="inverse" as="div" style={{ lineHeight: 18 / 14 }}>
             {undoBar.text}
           </Text>
-          <div role="button" {...rowKeyboardProps()} onClick={undoBar.onUndo} className="tubu-hit-44" style={{ padding: '8px 6px', display: 'inline-block' }}>
-            <Text as="div" variant="body-sm" style={{ lineHeight: 18 / 14, fontWeight: 500, color: 'var(--forest-200)' }}>
-              {vi.common.undo}
-            </Text>
+          <div style={{ display: 'flex', alignItems: 'center', flexShrink: 0 }}>
+            {[
+              ...('onSave' in undoBar && undoBar.onSave ? [{ key: 'save', label: CART_SAVE_COPY.action, onPress: undoBar.onSave }] : []),
+              { key: 'undo', label: vi.common.undo, onPress: undoBar.onUndo },
+            ].map((a) => (
+              <div key={a.key} role="button" data-testid={a.key === 'save' ? 'cart-save-wishlist' : undefined} {...rowKeyboardProps()} onClick={a.onPress} className="tubu-hit-44" style={{ padding: '8px 6px', display: 'inline-block' }}>
+                <Text as="div" variant="body-sm" style={{ lineHeight: 18 / 14, fontWeight: 500, color: 'var(--forest-200)' }}>
+                  {a.label}
+                </Text>
+              </div>
+            ))}
           </div>
         </Box>
       )}
