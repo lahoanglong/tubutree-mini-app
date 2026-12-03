@@ -7,6 +7,7 @@ import { PublicCache } from '../../common/decorators/public-cache.decorator';
 import { Roles } from '../../common/decorators/roles.decorator';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { ReviewsService } from './reviews.service';
+import { ReviewReminderService } from './review-reminder.service';
 import { CreateReviewDto, ImportExternalReviewsDto, PublicReviewsQuery } from './dto/review.dto';
 
 class VisibilityDto {
@@ -22,7 +23,10 @@ class ApproveDto {
 
 @Controller()
 export class ReviewsController {
-  constructor(private readonly reviews: ReviewsService) {}
+  constructor(
+    private readonly reviews: ReviewsService,
+    private readonly reminder: ReviewReminderService,
+  ) {}
 
   @Post('products/:slug/reviews')
   create(
@@ -31,6 +35,12 @@ export class ReviewsController {
     @Body() dto: CreateReviewDto,
   ) {
     return this.reviews.create(userId, slug, dto);
+  }
+
+  /** Thẻ "Đánh giá món đã mua" ở hộp thông báo (cờ `reviews.reminder_card_enabled`): tính tại chỗ, không gửi tin ra ngoài. Cờ tắt → `{ card: null }`. */
+  @Get('me/review-reminder')
+  reviewReminder(@CurrentUser('sub') userId: string) {
+    return this.reminder.forUser(userId);
   }
 
   /** FE hỏi trước khi mở ô soạn đánh giá (cần đăng nhập — không @Public). */

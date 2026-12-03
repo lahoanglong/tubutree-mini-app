@@ -16,6 +16,7 @@ const mocks = vi.hoisted(() => ({
   getSubscriptions: vi.fn(),
   fetchPurchasedItems: vi.fn(),
   authStatus: 'authenticated' as string,
+  reminder: null as unknown,
 }));
 vi.mock('zmp-ui', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
@@ -29,6 +30,7 @@ vi.mock('../services/core-http', () => ({
     get: (path: string, opts?: { query?: Record<string, unknown> }) => {
       mocks.paths.push(path);
       if (path === '/me/notifications') return mocks.getNotifications(opts?.query);
+      if (path === '/me/review-reminder') return mocks.reminder === null ? Promise.reject(new Error('API cũ')) : Promise.resolve(mocks.reminder);
       if (path === '/me/summary') return mocks.getSummary() ?? Promise.reject(new Error('chưa mock summary'));
       return Promise.reject(new Error(`không mock ${path}`));
     },
@@ -1181,3 +1183,54 @@ describe('W108A: máy chủ từ chối lệnh đọc thì tải lại danh sác
     expect(mocks.markAllNotificationsRead).toHaveBeenCalledTimes(2);
   });
 });
+
+describe('Trang Thông báo: thẻ "Đánh giá món đã mua" (W146, cờ reviews.reminder_card_enabled)', () => {
+  const CARD = {
+    orderId: 'o1',
+    orderCode: 'TB2345',
+    deliveredAt: '2026-12-01T03:00:00.000Z',
+    items: [{ productId: 'p1', slug: 'nuoc-rua-chen', name: 'Nước rửa chén', variationName: '500ml', thumbnail: null }],
+    more: 0,
+  };
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mocks.authStatus = 'authenticated';
+    mocks.reminder = null;
+    mocks.getNotifications.mockResolvedValue([ORDER_UNREAD, POINTS_READ]);
+  });
+  afterEach(() => {
+    mocks.reminder = null;
+  });
+
+  it('API trả thẻ: thẻ nằm trên danh sách tin; chạm món mở đúng trang sản phẩm kèm reviewOrderId', async () => {
+    mocks.reminder = { card: CARD };
+    renderPage();
+    const card = await screen.findByTestId('review-reminder');
+    expect(card).toHaveTextContent('Đánh giá món đã mua');
+    const firstNotif = await screen.findByText('Đơn TT001 đã được xác nhận');
+    expect(card.compareDocumentPosition(firstNotif) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    fireEvent.click(screen.getByLabelText('Viết đánh giá Nước rửa chén'));
+    expect(mocks.navigate).toHaveBeenCalledWith('/product/nuoc-rua-chen', { state: { reviewOrderId: 'o1' } });
+  });
+
+  it('cờ tắt (card null) hoặc API cũ lỗi: không có thẻ, danh sách vẫn hiện bình thường', async () => {
+    mocks.reminder = { card: null };
+    const off = renderPage();
+    await screen.findByText('Đơn TT001 đã được xác nhận');
+    expect(screen.queryByTestId('review-reminder')).toBeNull();
+    off.unmount();
+    mocks.reminder = null;
+    renderPage();
+    await screen.findByText('Đơn TT001 đã được xác nhận');
+    expect(screen.queryByTestId('review-reminder')).toBeNull();
+  });
+
+  it('hộp thông báo trống mà có đơn cần nhắc: thẻ vẫn hiện cùng màn trống', async () => {
+    mocks.reminder = { card: CARD };
+    mocks.getNotifications.mockResolvedValue([]);
+    renderPage();
+    await screen.findByText('Chưa có thông báo nào');
+    expect(await screen.findByTestId('review-reminder')).toBeInTheDocument();
+  });
+});
+
