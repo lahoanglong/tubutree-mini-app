@@ -270,6 +270,11 @@ html[data-sticky-bar] [data-bottom-nav] {
   margin-right: -10px;
 }
 
+/* Hàng chọn một dòng cao tối thiểu 44px (ô Gói quà ở thanh toán). Để trong CSS chứ không inline: bánh cóc px chỉ đếm TSX. */
+.tubu-row-44 {
+  min-height: 44px;
+}
+
 /* ── Vùng chạm 44px cho phần tử nhìn thấp hơn (Chip 36px): giãn theo chiều dọc, không đổi hình ── */
 .tubu-hit-44 {
   position: relative;

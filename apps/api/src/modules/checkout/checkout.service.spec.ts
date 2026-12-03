@@ -402,6 +402,46 @@ describe('CheckoutService.placeOrder — money safety', () => {
     expect(ledger).not.toHaveBeenCalled();
   });
 
+  describe('gói quà + thiệp (cờ checkout.gift_wrap_enabled)', () => {
+    const giftConfig = (on: boolean) => ({ get: jest.fn(async (k: string, fb?: unknown) => (k === 'checkout.gift_wrap_enabled' ? on : fb)) });
+
+    it('cờ tắt mà vẫn gửi giftWrap → 400, không tạo đơn', async () => {
+      const { svc, orderCreate } = build({ walletBalance: 1000, total: 100, systemConfig: giftConfig(false) });
+      await expect(
+        svc.placeOrder('u1', { addressId: 'addr1', paymentMethod: 'WALLET', giftWrap: { message: 'Chúc Tết' } } as never),
+      ).rejects.toThrow('Gói quà chưa mở');
+      expect(orderCreate).not.toHaveBeenCalled();
+    });
+
+    it('không có SystemConfigService cũng coi là cờ tắt', async () => {
+      const { svc, orderCreate } = build({ walletBalance: 1000, total: 100 });
+      await expect(svc.placeOrder('u1', { addressId: 'addr1', paymentMethod: 'WALLET', giftWrap: {} } as never)).rejects.toBeInstanceOf(BadRequestException);
+      expect(orderCreate).not.toHaveBeenCalled();
+    });
+
+    it('cờ bật: dòng gói quà + thiệp đi đầu ghi chú, ghi chú khách giữ ở dòng sau, tổng tiền không đổi', async () => {
+      const { svc, orderCreate } = build({ walletBalance: 1000, total: 100, systemConfig: giftConfig(true) });
+      await svc.placeOrder('u1', { addressId: 'addr1', paymentMethod: 'WALLET', note: 'Gọi trước', giftWrap: { message: ' Chúc  mừng\nnăm mới ' } } as never);
+      const data = orderCreate.mock.calls[0][0].data;
+      expect(data.note).toBe('[Gói quà] Thiệp: Chúc mừng năm mới\nGọi trước');
+      expect(data.total).toBe(100);
+    });
+
+    it('cờ bật, thiệp để trống: gói quà không thiệp', async () => {
+      const { svc, orderCreate } = build({ walletBalance: 1000, total: 100, systemConfig: giftConfig(true) });
+      await svc.placeOrder('u1', { addressId: 'addr1', paymentMethod: 'WALLET', giftWrap: { message: '   ' } } as never);
+      expect(orderCreate.mock.calls[0][0].data.note).toBe('[Gói quà] Không thiệp');
+    });
+
+    it('không gửi giftWrap: ghi chú giữ nguyên; khách tự gõ dấu [Gói quà] không thành đơn gói quà', async () => {
+      const { svc, orderCreate } = build({ walletBalance: 1000, total: 100, systemConfig: giftConfig(true) });
+      await svc.placeOrder('u1', { addressId: 'addr1', paymentMethod: 'WALLET', note: '[Gói quà] Thiệp: giả' } as never);
+      expect(orderCreate.mock.calls[0][0].data.note).toBe('Thiệp: giả');
+      await svc.placeOrder('u1', { addressId: 'addr1', paymentMethod: 'WALLET', note: 'Gọi trước' } as never);
+      expect(orderCreate.mock.calls[1][0].data.note).toBe('Gọi trước');
+    });
+  });
+
   it('mã đơn là mã ngắn TB + 4 ký tự và đã được kiểm không trùng', async () => {
     const { svc, orderCreate, prisma } = build({ walletBalance: 1000, total: 100 });
     await svc.placeOrder('u1', { addressId: 'addr1', paymentMethod: 'WALLET' } as never);

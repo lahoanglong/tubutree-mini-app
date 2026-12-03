@@ -31,7 +31,7 @@ const mocks = vi.hoisted(() => ({
   getCheckoutPickupOptions: vi.fn(),
   coreGet: vi.fn(),
   getBankQr: vi.fn(),
-  publicConfig: { isLoaded: true, waste: { enabled: true, dropoff: true, mailin: true, pickup: false }, orderZaloEnabled: false as boolean },
+  publicConfig: { isLoaded: true, waste: { enabled: true, dropoff: true, mailin: true, pickup: false }, orderZaloEnabled: false as boolean, giftWrapEnabled: false as boolean },
   user: { id: 'u1', fullName: 'Long', phone: '0900000000' as string | null, walletBalance: 0, pointsBalance: 0, pointsConvertedBalance: 0 },
   sfCtx: { slug: null as string | null, referralCode: null as string | null, kind: 'ctv' as 'ctv' | 'brand', referralEligible: null as boolean | null, linkCode: null as string | null },
 }));
@@ -4375,5 +4375,68 @@ describe('CheckoutPage — giữ địa chỉ và ghi chú qua một lần sang 
     const cod = within(paymentBox()).getByRole('radio', { name: /Thanh toán khi nhận hàng/ });
     await waitFor(() => expect(cod).toHaveAccessibleDescription(reason));
     expect(paymentBox()).not.toHaveTextContent(fillCopy('checkout.payCueCod'));
+  });
+});
+
+describe('CheckoutPage — gói quà + thiệp (W139, cờ checkout.gift_wrap_enabled)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    sessionStorage.clear();
+    localStorage.clear();
+    mocks.publicConfig.giftWrapEnabled = false;
+    mocks.sfCtx.slug = null;
+    mocks.sfCtx.referralCode = null;
+    mocks.sfCtx.referralEligible = null;
+    mocks.sfCtx.linkCode = null;
+    mocks.user.phone = '0900000000';
+    mocks.getCouponPreviews.mockResolvedValue([]);
+    mocks.getAddresses.mockResolvedValue([ADDRESS]);
+    mocks.getCart.mockResolvedValue(CART);
+    mocks.checkoutQuote.mockResolvedValue(QUOTE);
+    mocks.placeOrder.mockResolvedValue({ id: 'o1', code: 'TT001' });
+    mocks.ensurePhone.mockResolvedValue('0900000000');
+    mocks.getWallet.mockResolvedValue({ walletBalance: 0 });
+    mocks.getLoyalty.mockResolvedValue({ pointsBalance: 0 });
+  });
+  afterEach(() => {
+    mocks.publicConfig.giftWrapEnabled = false;
+  });
+
+  it('cờ tắt: không có ô gói quà, thân đơn không có giftWrap', async () => {
+    renderPage();
+    await screen.findByText('Ghi chú cho Tubu', { exact: false }).catch(() => undefined);
+    expect(screen.queryByText('Gói quà + thiệp lời chúc')).toBeNull();
+    const body = await placeOrderClick();
+    expect('giftWrap' in body).toBe(false);
+  });
+
+  it('cờ bật, không chạm ô: ô hiện (nói miễn phí), chưa có ô lời chúc, thân đơn không có giftWrap', async () => {
+    mocks.publicConfig.giftWrapEnabled = true;
+    renderPage();
+    expect(await screen.findByText('Gói quà + thiệp lời chúc')).toBeInTheDocument();
+    expect(screen.getByText(/Miễn phí\. Tubu gói quà/)).toBeInTheDocument();
+    expect(screen.queryByLabelText('Lời chúc trên thiệp (không bắt buộc)')).toBeNull();
+    const body = await placeOrderClick();
+    expect('giftWrap' in body).toBe(false);
+  });
+
+  it('tick + lời chúc: thân đơn mang giftWrap.message đã cắt khoảng trắng, ghi chú thường vẫn riêng', async () => {
+    mocks.publicConfig.giftWrapEnabled = true;
+    renderPage();
+    fireEvent.click(await screen.findByText('Gói quà + thiệp lời chúc'));
+    const card = await screen.findByLabelText('Lời chúc trên thiệp (không bắt buộc)');
+    expect(card).toHaveAttribute('maxlength', '200');
+    fireEvent.change(card, { target: { value: '  Chúc cả nhà năm mới  ' } });
+    const body = await placeOrderClick();
+    expect(body.giftWrap).toEqual({ message: 'Chúc cả nhà năm mới' });
+    expect('note' in body && body.note).toBeFalsy();
+  });
+
+  it('tick, để trống lời chúc: gói quà không thiệp (giftWrap rỗng)', async () => {
+    mocks.publicConfig.giftWrapEnabled = true;
+    renderPage();
+    const row = await screen.findByText('Gói quà + thiệp lời chúc');
+    fireEvent.click(row);
+    expect((await placeOrderClick()).giftWrap).toEqual({});
   });
 });

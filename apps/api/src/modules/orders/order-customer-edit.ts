@@ -1,5 +1,6 @@
 import type { Order, Prisma } from '@prisma/client';
 import type { OrderEditAddressInput, OrderEditRefusalReason, ShippingAddressSnapshot } from '@tubutree/shared-types';
+import { composeGiftNote, parseGiftNote } from '@tubutree/shared-types';
 import { isNewGeoCode } from '../integrations/pancake/geo-code';
 import { composeSubscriptionNote, subscriptionCustomerPart } from '../subscriptions/subscription-note';
 import { cancelHandover } from './order-transition';
@@ -153,6 +154,8 @@ export function addressEditable(snapshot: Pick<ShippingAddressSnapshot, 'provinc
  *
  * Đơn định kỳ: ghi chú lưu là dấu của hệ thống (kho đọc) nối phần của khách. Khách chỉ thấy và sửa phần của mình (chi tiết đơn trả
  * `customerFacingNote`), nên so và ghi trên phần đó rồi ghép lại dấu: khách xoá trắng thì còn đúng dấu.
+ * Đơn gói quà + thiệp: dòng đầu `[Gói quà] …` là lựa chọn lúc đặt cho kho đọc. Khách chỉ sửa phần ghi chú sau dòng đó: so và ghi trên phần đó rồi ghép
+ * lại đúng dòng gói quà đang lưu, nên không sửa/xoá được dòng gói quà (kể cả khi dán lại hay xoá trắng cả ô ghi chú).
  */
 export function planCustomerEdit(
   current: { shippingAddress: Prisma.JsonValue; note: string | null; notifyRecipientZalo: boolean; source: string | null },
@@ -191,7 +194,9 @@ export function planCustomerEdit(
   const addressChanged = changed.length > 0;
   const subscription = current.source === 'subscription';
   // Đơn định kỳ: bỏ dấu ở đầu cả hai phía (khách dán lại nguyên ghi chú có dấu thì vẫn là không đổi).
-  const customerNote = subscription ? subscriptionCustomerPart : noteOf;
+  const gift = subscription ? null : parseGiftNote(current.note);
+  const giftOrder = gift?.giftWrap === true;
+  const customerNote = subscription ? subscriptionCustomerPart : giftOrder ? (n: string | null | undefined) => noteOf(parseGiftNote(n).note) : noteOf;
   const oldNote = customerNote(current.note);
   const newNote = input.note === undefined ? oldNote : customerNote(input.note);
   const noteChanged = newNote !== oldNote;
@@ -201,7 +206,11 @@ export function planCustomerEdit(
     kind: 'WRITE',
     shippingAddress: next,
     // Đơn định kỳ không đổi ghi chú: giữ nguyên chữ đang lưu (kể cả ghi chú cũ không mở đầu bằng dấu).
-    note: subscription ? (noteChanged ? composeSubscriptionNote(newNote) : current.note) : newNote,
+    note: subscription
+      ? noteChanged ? composeSubscriptionNote(newNote) : current.note
+      : giftOrder
+        ? noteChanged ? (composeGiftNote({ message: gift!.message }, newNote) ?? null) : current.note
+        : newNote,
     disableRecipientZalo: phoneChanged && current.notifyRecipientZalo,
     changed,
     addressChanged,

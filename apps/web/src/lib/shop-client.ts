@@ -237,6 +237,8 @@ export interface OrderDTO {
 
 /** GET /config/public — chỉ những giá trị vốn đã hiển thị công khai (xem system-config.controller.ts). */
 export interface PublicConfig {
+  /** Cờ `checkout.gift_wrap_enabled`: ô "Gói quà + thiệp lời chúc" ở thanh toán (miễn phí). Thiếu khi API cũ → không có ô. */
+  giftWrapEnabled?: boolean;
   freeshipThreshold?: number;
   /** Số ngày được đổi/trả kể từ khi nhận hàng; API cũ chưa trả thì dùng 7 như Mini App. */
   returnWindowDays?: number;

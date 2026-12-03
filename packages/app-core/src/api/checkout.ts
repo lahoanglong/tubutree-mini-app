@@ -172,6 +172,8 @@ export interface PlaceOrderBody {
   /** Tổng khách đang thấy (từ báo giá): lúc đặt mà tổng cao hơn thì BE trả TOTAL_CHANGED. */
   expectedTotal?: number;
   note?: string;
+  /** Gói quà + thiệp (cờ `checkout.gift_wrap_enabled`): `message` trống = gói quà không thiệp. Vắng = không gói quà. */
+  giftWrap?: { message?: string };
   invoiceRequest?: InvoiceRequest;
   referralCode?: string;
   /** `?l=` của link CTV khách mở: máy chủ chỉ lưu khi link thuộc đúng người giới thiệu của đơn. */

@@ -85,8 +85,8 @@ describe('hàng role=radio/checkbox ở trang thanh toán có bàn phím', () =>
 
   // Hàng đổi rác kèm đơn đã sang components/checkout/pickup-section.tsx dùng <button> thật và Checkbox có nhãn nên không cần rowKeyboardProps.
   // Dòng Điểm Xanh đã sang components/checkout/points-toggle-row.tsx: công tắc thật có tên (label bọc), không còn hàng role=checkbox tự làm.
-  it('tìm thấy cả 2 hàng tự làm (phương thức thanh toán, hoá đơn VAT)', () => {
-    expect(rows).toHaveLength(2);
+  it('tìm thấy cả 3 hàng tự làm (phương thức thanh toán, hoá đơn VAT, gói quà + thiệp)', () => {
+    expect(rows).toHaveLength(3);
   });
 
   it.each(rows.map((r, i) => [i, r.role, r.tag] as const))('hàng #%i (%s) gắn rowKeyboardProps', (_i, _role, tag) => {

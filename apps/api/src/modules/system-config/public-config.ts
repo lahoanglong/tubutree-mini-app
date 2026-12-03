@@ -16,6 +16,7 @@ import { readCompanyIdentity } from './company-config';
 import { CATALOG_LAUNCH_DATE_KEY, publicCatalogLaunchDate } from '../catalog/catalog-launch-date';
 import { readGreenCornerConfig } from '../reviews/review-green-corner';
 import { GREEN_CORNER_MAX_PHOTOS } from '@tubutree/shared-types';
+import { GIFT_WRAP_ENABLED_KEY } from '@tubutree/shared-types';
 import { FREESHIP_BOOSTER_ENABLED_KEY } from '../catalog/upsell/freeship-upsell';
 import { RETURN_PACKAGING_NUDGE_KEY } from '../waste-exchange/customer/waste-return-packaging';
 import { WEB_GUEST_CHECKOUT_ENABLED_KEY } from '../checkout/guest/guest-checkout.config';
@@ -131,6 +132,7 @@ export async function buildPublicConfig(config: SystemConfigService, loadTiers: 
     referralShareCard,
     greenCorner,
     freeshipBooster,
+    giftWrap,
     flashGreenHour,
     returnPackagingNudge,
     webGuestCheckout,
@@ -191,6 +193,7 @@ export async function buildPublicConfig(config: SystemConfigService, loadTiers: 
     config.get<unknown>(REFERRAL_SHARE_CARD_KEY, false),
     readGreenCornerConfig(config),
     config.get<unknown>(FREESHIP_BOOSTER_ENABLED_KEY, false),
+    config.get<unknown>(GIFT_WRAP_ENABLED_KEY, false),
     config.get<unknown>(FLASH_GREEN_HOUR_KEY, false),
     config.get<unknown>(RETURN_PACKAGING_NUDGE_KEY, false),
     config.get<unknown>(WEB_GUEST_CHECKOUT_ENABLED_KEY, false),
@@ -288,6 +291,8 @@ export async function buildPublicConfig(config: SystemConfigService, loadTiers: 
     referralShareCardEnabled: referralShareCard === true,
     // Dải "Thêm 1 món nhỏ để đủ Miễn phí giao hàng" ở đầu giỏ đọc `GET /upsell/freeship`; tắt hoặc API cũ thì hai app giữ dải lấy từ kệ Bán chạy nhất.
     freeshipBoosterEnabled: freeshipBooster === true,
+    // Ô "Gói quà + thiệp" ở bước thanh toán (miễn phí, lưu vào ghi chú đơn); tắt hoặc API cũ thì không có ô.
+    giftWrapEnabled: giftWrap === true,
     // Thẻ đổi rác kèm đơn điền sẵn bao bì của đơn đã giao (`pickup-options.suggestion`, `GET /waste/return-packaging`); tắt hay API cũ thì thẻ như trước.
     returnPackagingNudgeEnabled: returnPackagingNudge === true,
     // Đặt hàng không cần đăng nhập trên web (checkout/guest). Chỉ boolean true mới bật; API cũ không trả thì trang thanh toán bắt đăng nhập như cũ.

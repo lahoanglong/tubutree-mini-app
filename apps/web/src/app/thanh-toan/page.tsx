@@ -98,7 +98,8 @@ import { isOutcomeUnknown } from '@/lib/checkout-waste';
 import BackLink from '@/components/back-link';
 import { BackAwareLink } from '@/components/back-aware-link';
 import { pushOrBack } from '@/lib/nav-depth';
-import { miniRadio, miniRadioGutter, mini } from '@/components/order-mobile/mobile-ui';
+import { CheckMark, miniCheckbox, miniCheckboxGutter, miniCheckboxWrap, miniRadio, miniRadioGutter, mini } from '@/components/order-mobile/mobile-ui';
+import { GIFT_WRAP_COPY, giftWrapBody } from '@tubutree/app-core/gift-wrap-copy';
 import { PageHeader } from '@/components/ui/page-header';
 import { EmptyState } from '@/components/mini/empty-state';
 import { CART_EMPTY } from '@tubutree/app-core/cart-copy';
@@ -150,6 +151,8 @@ export default function CheckoutPage() {
   const [addressId, setAddressId] = useState<string | null>(null);
   const [payment, setPayment] = useState('COD');
   const [note, setNote] = useState('');
+  const [giftWrap, setGiftWrap] = useState(false);
+  const [giftMessage, setGiftMessage] = useState('');
   const [wantInvoice, setWantInvoice] = useState(false);
   const [invoice, setInvoice] = useState(EMPTY_INVOICE);
   // Mã giới thiệu khách tự nhập ở đây (đã được server xác nhận) khác mã đến từ link gian hàng (sfCtx).
@@ -196,6 +199,8 @@ export default function CheckoutPage() {
   const configQ = useQuery({ queryKey: ['public-config'], queryFn: getPublicConfig, staleTime: 5 * 60_000 });
   const serverGuestConfig = useServerGuestConfig();
   const shippingEta = configQ.data?.shippingEta;
+  // Cờ `checkout.gift_wrap_enabled`: tắt hoặc API cũ thì không có ô và không gửi giftWrap (máy chủ từ chối giftWrap khi cờ tắt).
+  const giftWrapOpen = configQ.data?.giftWrapEnabled === true;
 
   // Mua một phần giỏ: giỏ ghi nhớ các dòng đã chọn ở sessionStorage (tải lại trang thanh toán không được âm thầm
   // chuyển sang tính tiền cả giỏ). Chỉ đối chiếu với giỏ thật khi đã tải xong để không xoá nhầm lựa chọn.
@@ -423,6 +428,7 @@ export default function CheckoutPage() {
         addressId: addressId!,
         paymentMethod: paymentToSend,
         ...(note.trim() ? { note: note.trim() } : {}),
+        ...(giftWrapOpen ? giftWrapBody(giftWrap, giftMessage) : {}),
         ...(itemIds ? { itemIds } : {}),
         ...pickup.fields,
         ...(wantInvoice
@@ -1039,6 +1045,41 @@ export default function CheckoutPage() {
             <p id="order-note-count" className="mt-1 text-caption text-[color:var(--color-text-secondary)] max-md:sr-only">
               {note.length}/{ORDER_NOTE_MAX} ký tự
             </p>
+            {giftWrapOpen && (
+              <div data-gift-wrap className="mt-2">
+                <label className="flex min-h-11 cursor-pointer flex-row-reverse items-center justify-between gap-3 text-sm font-semibold text-[color:var(--color-text-primary)] md:flex-row md:justify-start">
+                  <span className={`${miniCheckboxWrap} ${miniCheckboxGutter}`}>
+                    <input
+                      type="checkbox"
+                      checked={giftWrap}
+                      onChange={chosen((e: React.ChangeEvent<HTMLInputElement>) => setGiftWrap(e.target.checked))}
+                      disabled={place.isPending}
+                      className={miniCheckbox}
+                    />
+                    <CheckMark />
+                  </span>
+                  <span>
+                    {GIFT_WRAP_COPY.toggle}
+                    <span className="block text-caption font-normal text-[color:var(--color-text-secondary)]">{GIFT_WRAP_COPY.hint}</span>
+                  </span>
+                </label>
+                {giftWrap && (
+                  <label className="mt-1 block">
+                    <span className="sr-only text-field-label">{GIFT_WRAP_COPY.messageLabel}</span>
+                    <textarea
+                      value={giftMessage}
+                      onChange={chosen((e: React.ChangeEvent<HTMLTextAreaElement>) => setGiftMessage(e.target.value))}
+                      maxLength={GIFT_WRAP_COPY.max}
+                      rows={2}
+                      placeholder={GIFT_WRAP_COPY.messagePlaceholder}
+                      aria-label={GIFT_WRAP_COPY.messageLabel}
+                      disabled={place.isPending}
+                      className={`${NOTE_FIELD} mt-1 h-12 resize-none py-2 md:h-auto md:resize-y`}
+                    />
+                  </label>
+                )}
+              </div>
+            )}
           </section>
 
           <div data-mini-block="referral" className="max-md:order-4 max-md:mt-2">

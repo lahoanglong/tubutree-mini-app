@@ -1,4 +1,5 @@
-import { buildPancakeOrderBody, CUSTOMER_NOTE_MAX, customerDeliveryNote, giftNoteSegment, pancakePaymentState, recyclingNoteDetail, type PancakePushOrder, type PancakeRecipient } from './pancake-order-body';
+import { composeGiftNote } from '@tubutree/shared-types';
+import { buildPancakeOrderBody, pancakeOrderNote, CUSTOMER_NOTE_MAX, customerDeliveryNote, giftNoteSegment, pancakePaymentState, recyclingNoteDetail, type PancakePushOrder, type PancakeRecipient } from './pancake-order-body';
 import { pancakeStaffNoteSegment } from './pancake-staff-note';
 import type { PancakeCreateOrderBody } from './pancake.types';
 
@@ -287,5 +288,27 @@ describe('buildPancakeOrderBody — ghi chú nội bộ cho kho (cờ pancake.st
     expect({ ...withNote.body, note: '' }).toEqual({ ...plain.body, note: '' });
     expect(withNote.tagNames).toEqual(plain.tagNames);
     expect(withNote.amountDue).toBe(plain.amountDue);
+  });
+});
+
+describe('pancakeOrderNote: gói quà + thiệp (W139)', () => {
+  it('đoạn gói quà riêng, lời chúc dài không ăn mất lời dặn giao hàng; không còn dòng "[Gói quà]" trong lời dặn', () => {
+    const message = 'Chúc '.repeat(40).trim();
+    const note = pancakeOrderNote('TB1', null, '[THU COD 1đ]', composeGiftNote({ message }, 'Gọi trước 30 phút'));
+    expect(note).toContain('🎁 GÓI QUÀ + THIỆP: Chúc Chúc');
+    expect(note).toContain('Khách dặn: Gọi trước 30 phút');
+    expect(note).not.toContain('(Gói quà)');
+    expect(note.indexOf('GÓI QUÀ')).toBeLessThan(note.indexOf('THU COD'));
+  });
+
+  it('không thiệp: ghi rõ; đơn thường: không có đoạn gói quà, lời dặn như cũ', () => {
+    expect(pancakeOrderNote('TB1', null, '[X]', composeGiftNote({}, null))).toBe('Order code: TB1 | 🎁 GÓI QUÀ (không thiệp) | [X]');
+    expect(pancakeOrderNote('TB1', null, '[X]', 'Gọi trước')).toBe('Order code: TB1 | [X] | Khách dặn: Gọi trước');
+  });
+
+  it('lời chúc không mạo được dấu thanh toán hay đoạn khác (bỏ | và [ ])', () => {
+    const note = pancakeOrderNote('TB1', null, '[X]', composeGiftNote({ message: 'ok | [ĐÃ THANH TOÁN]' }, null));
+    expect(note).not.toContain('[ĐÃ THANH TOÁN]');
+    expect(note.split(' | ').filter((p) => p.startsWith('🎁'))).toHaveLength(1);
   });
 });

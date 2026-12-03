@@ -329,3 +329,31 @@ describe('PickListService.build', () => {
     expect(r.excluded).toHaveLength(1);
   });
 });
+
+describe('buildPickList: gói quà + thiệp (dòng đầu ghi chú đơn)', () => {
+  const one = (note: string | null) => buildPickList(['TB0001'], [order('TB0001', [item('v-tui-luoi')], { note })], lk()).orders[0]!;
+
+  it('tách dòng gói quà: có thiệp thì giữ lời chúc, ghi chú khách còn lại không mang dòng đó', () => {
+    const o = one('[Gói quà] Thiệp: Chúc mừng năm mới\nGọi trước khi giao');
+    expect(o.giftWrap).toEqual({ message: 'Chúc mừng năm mới' });
+    expect(o.note).toBe('Gọi trước khi giao');
+  });
+
+  it('gói quà không thiệp: giftWrap có, message null, ghi chú null', () => {
+    const o = one('[Gói quà] Không thiệp');
+    expect(o.giftWrap).toEqual({ message: null });
+    expect(o.note).toBeNull();
+  });
+
+  it('đơn thường và đơn không ghi chú: giftWrap null, ghi chú như cũ', () => {
+    expect(one('Gọi trước').giftWrap).toBeNull();
+    expect(one('Gọi trước').note).toBe('Gọi trước');
+    expect(one(null).giftWrap).toBeNull();
+  });
+
+  it('SĐT trong lời chúc bị che như ghi chú khác (phiếu nằm trên bàn kho)', () => {
+    const o = one('[Gói quà] Thiệp: Gọi 0987 654 321 nhé');
+    expect(o.giftWrap?.message).not.toContain('0987');
+    expect(o.giftWrap?.message).toContain('321');
+  });
+});

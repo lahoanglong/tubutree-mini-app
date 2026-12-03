@@ -93,6 +93,24 @@ describe('PickListSheet', () => {
     return { m, onClose };
   }
 
+  it('đơn có gói quà: khung riêng ghi lời chúc trên thiệp; gói quà không thiệp ghi rõ; đơn thường và API cũ (vắng giftWrap) không có khung', async () => {
+    const withGift = {
+      ...PICK,
+      orders: [
+        { ...PICK.orders[0]!, giftWrap: { message: 'Chúc cả nhà năm mới' } },
+        { ...PICK.orders[1]!, giftWrap: { message: null } },
+      ],
+    };
+    await open(['id-1', 'id-2'], { '/admin/orders/pick-list': { body: withGift } });
+    const boxes = [...sheet()!.querySelectorAll<HTMLElement>('[data-pick-gift-wrap]')].map((b) => b.textContent);
+    expect(boxes).toEqual(['Gói quà + thiệp: "Chúc cả nhà năm mới"', 'Gói quà, không kèm thiệp']);
+  });
+
+  it('đơn không gói quà không có khung gói quà', async () => {
+    await open(['id-1', 'id-2']);
+    expect(sheet()!.querySelector('[data-pick-gift-wrap]')).toBeNull();
+  });
+
   it('gọi API với đúng mã đơn, in Phần 1 gộp biến thể (quà 0đ dòng riêng) và Phần 2 từng đơn với SĐT đã che, số thu COD', async () => {
     const { m } = await open(['id-1', 'id-2', 'id-3']);
     expect(pickCalls(m)).toHaveLength(1);

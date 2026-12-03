@@ -1,5 +1,6 @@
 import { maskPhoneOrNull, maskVnPhonesInText } from '../../common/mask-pii';
 import { GIFT_NAME_MAX, pancakePaymentState, sanitizeCustomerText, type PancakePaymentState } from '../integrations/pancake/pancake-order-body';
+import { parseGiftNote } from '@tubutree/shared-types';
 import { orderStatusLabelVi } from './order-transition';
 
 /** Trần một lượt in: 200 mã đơn vẫn nằm gọn trong giới hạn dòng yêu cầu 8 KB của Apache (mã đơn cuid ~25 ký tự). */
@@ -78,6 +79,8 @@ export interface PickOrder {
   phoneMasked: string | null;
   address: string;
   note: string | null;
+  /** Gói quà + thiệp (dòng đầu ghi chú đơn, cờ `checkout.gift_wrap_enabled`); null = đơn không gói quà. `note` đã bỏ dòng này. */
+  giftWrap: { message: string | null } | null;
   /** Ghi chú nội bộ CSKH/Admin cho kho, che SĐT như ghi chú khách: phiếu in nằm trên bàn kho. */
   staffNote: string | null;
   hasRecyclingPickup: boolean;
@@ -227,7 +230,9 @@ export function buildPickList(ids: readonly string[], found: readonly PickSource
     }
 
     const addr = addressOf(o.shippingAddress);
-    const note = sanitizeCustomerText(o.note);
+    const parsedNote = parseGiftNote(o.note);
+    const note = sanitizeCustomerText(parsedNote.note);
+    const giftMessage = parsedNote.giftWrap ? staffNoteLine(parsedNote.message) : null;
     const staffNote = staffNoteLine(o.staffNote?.note);
     orders.push({
       id: o.id,
@@ -240,6 +245,7 @@ export function buildPickList(ids: readonly string[], found: readonly PickSource
       phoneMasked: maskPhoneOrNull(addr.phone),
       address: addr.line,
       note: note ? maskVnPhonesInText(note) : null,
+      giftWrap: parsedNote.giftWrap ? { message: giftMessage ? maskVnPhonesInText(giftMessage) : null } : null,
       staffNote: staffNote ? maskVnPhonesInText(staffNote) : null,
       hasRecyclingPickup: o.hasRecyclingPickup,
       items,
