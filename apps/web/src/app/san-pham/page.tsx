@@ -46,7 +46,7 @@ function browseBrandOf(params: URLSearchParams): string | undefined {
  * Metadata của một trạng thái danh mục từ tham số + danh sách nhãn/danh mục đã tải. Trang và `generateMetadata` dùng chung để JSON-LD
  * (CollectionPage) mang đúng tiêu đề, mô tả, canonical của thẻ meta. Null khi trạng thái cần một danh sách mà danh sách đó không có (API lỗi).
  */
-function browseMetaFor(params: URLSearchParams, brands: { brand: string }[] | undefined, categories: CategoryTree | undefined): Metadata | null {
+function browseMetaFor(params: URLSearchParams, brands: { brand: string; slug?: string | null }[] | undefined, categories: CategoryTree | undefined): Metadata | null {
   if (browseNoindex(params)) return { robots: { index: false, follow: true } };
   const categoryId = params.get('category') ?? undefined;
   if (categoryId) {
@@ -59,8 +59,13 @@ function browseMetaFor(params: URLSearchParams, brands: { brand: string }[] | un
   // Link cũ `?brand=Sokfram` dùng metadata và canonical của "Sokfarm", không bị noindex vì tên không có trong /brands.
   const brand = browseBrandOf(params);
   if (brand && !brands) return null;
-  const brandKnown = brand ? brands!.some((b) => b.brand === brand) : true;
-  return browseMetadata({ brand, page: parsePage(params.get('page')) }, brandKnown);
+  const brandEntry = brand ? brands!.find((b) => b.brand === brand) : undefined;
+  const page = parsePage(params.get('page'));
+  const meta = browseMetadata({ brand, page }, brand ? !!brandEntry : true);
+  // Trang 1 của nhãn đã công khai (có slug) trùng nội dung với /brand/<slug>: canonical về trang nhãn để không chia tín hiệu. Từ trang 2 trở đi
+  // trang nhãn không phân trang nên /san-pham?brand=X&page=N vẫn tự khai canonical.
+  if (brandEntry?.slug && page <= 1 && meta.alternates?.canonical) meta.alternates = { canonical: `/brand/${encodeURIComponent(brandEntry.slug)}` };
+  return meta;
 }
 
 export async function generateMetadata({ searchParams }: { searchParams: BrowseSearchParams }): Promise<Metadata> {
