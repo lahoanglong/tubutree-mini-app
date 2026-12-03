@@ -439,7 +439,7 @@ export class GuestCheckoutService {
       this.prisma.orderItem.findMany({ where: { orderId: order.id }, orderBy: { id: 'asc' } }),
       order.checkoutGroup
         ? this.prisma.order.findMany({
-            where: { checkoutGroup: order.checkoutGroup, userId: order.userId, guestTokenHash: order.guestTokenHash },
+            where: { checkoutGroup: order.checkoutGroup, userId: order.userId, guestTokenHash: order.guestTokenHash, code: { not: order.code } },
             orderBy: { code: 'asc' },
             select: { code: true, status: true, total: true },
           })

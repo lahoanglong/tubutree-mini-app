@@ -31,6 +31,7 @@ vi.mock('@/lib/use-public-config', () => ({ usePublicConfig: () => ({ tubuZaloPh
 import GuestOrderPage from './page';
 import metadataLayout, { metadata } from './layout';
 import { GUEST_CART_KEY } from '@/lib/guest-cart/store';
+import { rememberGuestOrder } from '@/lib/guest-checkout/keys';
 import { GUEST_REORDER_NOTE_KEY } from '@/lib/guest-cart/reorder';
 
 const ORDER = {
@@ -363,14 +364,24 @@ describe('giao hàng trên trang theo dõi: ngày dự kiến, vận đơn, đơ
     expect(text(await mount(), 'guest-order-waybill')).toBeNull();
   });
 
-  it('đơn tách nhiều đơn: liệt kê các đơn còn lại, mỗi dòng mở thẳng bằng khoá theo dõi chung', async () => {
-    m.track.mockResolvedValue({ ...ORDER, siblings: [{ code: 'TB778', status: 'SHIPPING', total: 90_000 }] });
+  it('đơn tách nhiều đơn: link thẳng bằng khoá đã lưu của đơn đó; chưa có khoá thì về trang tra cứu với mã điền sẵn', async () => {
+    const SAVED = 'S'.repeat(43);
+    rememberGuestOrder(['TB778'], SAVED);
+    m.track.mockResolvedValue({
+      ...ORDER,
+      siblings: [
+        { code: 'TB778', status: 'SHIPPING', total: 90_000 },
+        { code: 'TB779', status: 'CONFIRMED', total: 50_000 },
+      ],
+    });
     const r = await mount();
     const sec = r.container.querySelector('[data-testid="guest-order-siblings"]')!;
     expect(sec).not.toBeNull();
-    const a = sec.querySelector('a')!;
-    expect(a.textContent).toBe('TB778');
-    expect(a.getAttribute('href')).toBe(`/don/TB778#k=${KEY}`);
+    const links = [...sec.querySelectorAll('a')].map((a) => [a.textContent, a.getAttribute('href')]);
+    expect(links).toEqual([
+      ['TB778', `/don/TB778#k=${SAVED}`],
+      ['TB779', '/don?ma=TB779'],
+    ]);
     expect(sec.textContent).toContain('Đang giao');
     expect(sec.textContent).toContain('90.000đ');
   });

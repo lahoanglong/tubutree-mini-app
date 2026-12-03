@@ -119,6 +119,10 @@ export default function GuestOrderPage() {
     }));
     // Ngày giao dự kiến: chỉ khi máy chủ nói đơn đủ điều kiện (đơn Tubu giao, không xử lý tay, không món đặt trước); API cũ không trả thì không hiện.
     const etaLabel = o.etaEligible === true ? orderDeliveryEtaLabel(cfg.shippingEta, { status: o.status, createdAt: o.createdAt }) : null;
+    const siblingHref = (sib: string) => {
+      const saved = savedGuestOrderKey(sib);
+      return saved ? guestTrackHref(sib, saved) : `/don?ma=${encodeURIComponent(sib)}`;
+    };
     const awaitingTransfer = o.paymentMethod === 'BANK_TRANSFER' && o.status === 'PENDING_PAYMENT' && o.paymentStatus !== 'PAID';
     // Mua lại vào giỏ khách: chỉ khi chưa đăng nhập (đã đăng nhập thì Mua lại nằm ở Đơn của tôi) và giỏ khách đang bật.
     const canReorder = (o.status === 'DELIVERED' || o.status === 'CANCELLED') && phase === 'guest' && guestCart.enabled;
@@ -196,7 +200,7 @@ export default function GuestOrderPage() {
           {o.shippingCode && <Row label={guestCopy('waybill')} value={<span data-testid="guest-order-waybill" className="tabular-nums">{o.shippingCode}</span>} />}
         </section>
 
-        {key && (o.siblings?.length ?? 0) > 0 && (
+        {(o.siblings?.length ?? 0) > 0 && (
           <section data-testid="guest-order-siblings" className={`p-4 ${ui.card} ${mini.band}`} aria-labelledby="guest-order-siblings-title">
             <h2 id="guest-order-siblings-title" className={`${ui.sectionTitle} ${mini.sectionLabel}`}>
               {guestCopy('siblingsTitle')}
@@ -206,8 +210,9 @@ export default function GuestOrderPage() {
               {o.siblings.map((sb) => (
                 <li key={sb.code} className="flex flex-wrap items-center justify-between gap-2">
                   <span>
-                    {/* Các đơn cùng lần đặt dùng chung một khoá theo dõi nên link mở thẳng được. */}
-                    <Link href={guestTrackHref(sb.code, key)} className="inline-flex min-h-11 items-center font-semibold tabular-nums text-forest-700 underline">
+                    {/* Khoá theo dõi trình duyệt tạo lúc đặt mở được mọi đơn cùng lần đặt; khoá ký từ tra cứu mã + SĐT hay từ tin Zalo chỉ mở đúng một đơn.
+                        Nên chỉ link thẳng khi trình duyệt này còn giữ khoá của đơn đó, không thì mời tra lại bằng mã + SĐT (mã điền sẵn). */}
+                    <Link href={siblingHref(sb.code)} className="inline-flex min-h-11 items-center font-semibold tabular-nums text-forest-700 underline">
                       {sb.code}
                     </Link>{' '}
                     · {orderStatusLabel(sb.status)}
