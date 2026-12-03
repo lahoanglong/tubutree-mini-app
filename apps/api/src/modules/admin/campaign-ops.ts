@@ -94,7 +94,7 @@ export async function loadCampaignOps(db: Db, now: Date = new Date()): Promise<C
   const stuckSince = new Date(now.getTime() - STUCK_WINDOW_DAYS * 86_400_000);
   const [hourRows, bundles, coupons, stuckRows] = await Promise.all([
     db.$queryRaw<{ hour: number; n: number; amount: bigint | null }[]>`
-      SELECT EXTRACT(HOUR FROM o."createdAt" + make_interval(hours => ${VN_OFFSET_HOURS}))::int AS hour,
+      SELECT EXTRACT(HOUR FROM o."createdAt" + make_interval(hours => ${VN_OFFSET_HOURS}::int))::int AS hour,
              COUNT(*)::int AS n, COALESCE(SUM(o.total), 0)::bigint AS amount
         FROM orders o
        WHERE o."createdAt" >= ${dayStart} AND o."createdAt" < ${dayEnd}
