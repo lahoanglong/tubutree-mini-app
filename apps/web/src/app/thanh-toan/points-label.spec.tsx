@@ -49,7 +49,13 @@ const NOTE = 'Điểm Xanh chỉ dùng cho hàng của Tubu, không dùng cho h�
 
 // Hàng Điểm Xanh một dòng (w47-01): câu "Dùng N Điểm Xanh (-Xđ)" + nút ⓘ + công tắc; lưu ý (trần, đối tác, quy đổi, đang giữ, đơn sàn) nằm trong tấm ⓘ.
 const row = (r: Rendered) => r.container.querySelector<HTMLElement>('[data-testid="checkout-points"]')!;
-const rowText = (r: Rendered) => row(r).querySelector('.tubu-points-row-text')!.textContent ?? '';
+// Câu một dòng của hàng điểm (không gồm chữ phụ lý do trần, vẽ ngay dưới: xem `capReason`).
+const rowText = (r: Rendered) => {
+  const el = row(r).querySelector('.tubu-points-row-text')!.cloneNode(true) as HTMLElement;
+  el.querySelectorAll('[data-points-reason]').forEach((n) => n.remove());
+  return el.textContent ?? '';
+};
+const capReason = (r: Rendered) => row(r).querySelector('[data-points-reason="cap"]')?.textContent ?? null;
 const toggle = (r: Rendered) => row(r).querySelector<HTMLInputElement>('input[role="switch"]');
 async function infoText(r: Rendered): Promise<string> {
   click(row(r).querySelector('button[aria-label="Cách dùng Điểm Xanh"]'));
@@ -65,7 +71,7 @@ describe('/thanh-toan — nhãn dùng Điểm Xanh', () => {
     mounted.push(r);
     await flush(8);
     expect(rowText(r)).toBe('Dùng 500 Điểm Xanh (-500đ)');
-    expect(toggle(r)!.getAttribute('aria-labelledby')).toBe(row(r).querySelector('.tubu-points-row-text')!.id);
+    expect(toggle(r)!.getAttribute('aria-labelledby')).toBe(row(r).querySelector('.tubu-points-row-text [id]')!.id);
 
     click(toggle(r));
     await flush(8);
@@ -80,7 +86,8 @@ describe('/thanh-toan — nhãn dùng Điểm Xanh', () => {
     mounted.push(r);
     await flush(8);
     expect(rowText(r)).toBe('Dùng 20 Điểm Xanh (-20đ)');
-    expect(await infoText(r)).toContain('Đơn này dùng tối đa 20 Điểm Xanh, tính theo giá trị hàng của đơn');
+    expect(capReason(r)).toBe('Đơn này dùng tối đa 20 Điểm Xanh, tính theo giá trị hàng của đơn');
+    expect(await infoText(r)).not.toContain('Đơn này dùng tối đa');
   });
 
   it('R4-BUYER-2: trần của đơn không thấp hơn số dư dùng được → không thêm dòng trần', async () => {
@@ -99,7 +106,8 @@ describe('/thanh-toan — nhãn dùng Điểm Xanh', () => {
     mounted.push(r);
     await flush(8);
     const info = await infoText(r);
-    expect(info).toContain('Đơn này dùng tối đa 12 Điểm Xanh');
+    expect(capReason(r)).toContain('Đơn này dùng tối đa 12 Điểm Xanh');
+    expect(info).not.toContain('Đơn này dùng tối đa 12 Điểm Xanh');
     expect(info).toContain(NOTE);
     expect(toggle(r)!.disabled).toBe(false);
     click(toggle(r));
@@ -220,7 +228,7 @@ describe('/thanh-toan — nhãn dùng Điểm Xanh', () => {
       mounted.push(r);
       await flush(8);
       const info = await infoText(r);
-      expect(info).toContain('Đơn này dùng tối đa 50 Điểm Xanh');
+      expect(capReason(r)).toContain('Đơn này dùng tối đa 50 Điểm Xanh');
       expect(info).toContain('trong đó 300 điểm không hết hạn');
       expect(info).not.toContain('trả tới 100% giá trị hàng');
     });

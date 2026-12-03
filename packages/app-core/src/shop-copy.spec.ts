@@ -25,6 +25,7 @@ const WORST: Record<string, string> = {
   min: '999k',
   max: '999k',
   amount: '999.999đ',
+  from: '999.999đ',
   date: '31/12',
   avg: '5,0',
   i: '9',

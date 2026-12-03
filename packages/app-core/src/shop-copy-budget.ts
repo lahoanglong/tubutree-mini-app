@@ -369,6 +369,7 @@ export const SHOP_COPY_MAX: Record<string, number | null> = {
   'coupon.pickShortAria': null,
   'coupon.pickBlockedAria': null,
   'coupon.saveOrder': 26,
+  'coupon.saveOrderCapped': 80,
   'coupon.saveShip': 42,
   'coupon.shipAlreadyFree': 30,
   'coupon.minOrderBase': 70,

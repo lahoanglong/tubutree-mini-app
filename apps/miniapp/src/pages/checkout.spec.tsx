@@ -1626,8 +1626,10 @@ describe('CheckoutPage — Điểm Xanh chỉ dùng cho hàng Tubu (Q8 S7)', () 
     mocks.checkoutQuote.mockResolvedValue({ ...QUOTE, pointsBalance: 300, redeemablePoints: 300, pointsMax: 12, pointsPartnerNote: NOTE });
     renderPage();
     const toggle = await pointsSwitch('Dùng 12 Điểm Xanh (-12đ)');
+    // Lý do trần nằm ngay dưới dòng điểm (W120), không giấu sau nút ⓘ; tấm ⓘ không lặp lại.
+    expect(within(screen.getByTestId('checkout-points')).getByText('Đơn này dùng tối đa 12 Điểm Xanh')).toHaveAttribute('data-points-reason', 'cap');
     const info = await openPointsInfo();
-    expect(within(info).getByText('Đơn này dùng tối đa 12 Điểm Xanh')).toHaveAttribute('data-points-note', 'cap');
+    expect(within(info).queryByText('Đơn này dùng tối đa 12 Điểm Xanh')).toBeNull();
     expect(within(info).getByText(NOTE)).toHaveAttribute('data-points-note', 'partner');
     expect(toggle).not.toBeDisabled();
     fireEvent.click(toggle);
@@ -1647,7 +1649,7 @@ describe('CheckoutPage — Điểm Xanh chỉ dùng cho hàng Tubu (Q8 S7)', () 
     }));
     renderPage();
     const toggle = await pointsSwitch('Dùng 42 Điểm Xanh (-42đ)');
-    expect(within(await openPointsInfo()).getByText('Đơn này dùng tối đa 42 Điểm Xanh, tính theo giá trị hàng của đơn')).toBeInTheDocument();
+    expect(within(screen.getByTestId('checkout-points')).getByText('Đơn này dùng tối đa 42 Điểm Xanh, tính theo giá trị hàng của đơn')).toBeInTheDocument();
     fireEvent.click(toggle);
     expect(await pointsSwitch('Dùng 42 Điểm Xanh (-42.000đ)')).toBeChecked();
   });
@@ -1657,8 +1659,8 @@ describe('CheckoutPage — Điểm Xanh chỉ dùng cho hàng Tubu (Q8 S7)', () 
     mocks.checkoutQuote.mockResolvedValue({ ...QUOTE, pointsBalance: 1_000, redeemablePoints: 0, pointsMax: 42, pointsPartnerNote: null });
     renderPage();
     await pointsSwitch('Dùng 42 Điểm Xanh (-42đ)');
+    expect(within(screen.getByTestId('checkout-points')).getByText('Đơn này dùng tối đa 42 Điểm Xanh, tính theo giá trị hàng của đơn')).toBeInTheDocument();
     const info = await openPointsInfo();
-    expect(within(info).getByText('Đơn này dùng tối đa 42 Điểm Xanh, tính theo giá trị hàng của đơn')).toBeInTheDocument();
     expect(within(info).getByText('trong đó 1.000 điểm không hết hạn')).toBeInTheDocument();
     expect(screen.queryByText(/trả tới 100%/)).toBeNull();
   });

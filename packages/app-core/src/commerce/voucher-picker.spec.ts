@@ -334,3 +334,49 @@ describe('offerAmount: tiền hàng của món đang xem cho mã', () => {
     expect(rows[0]!.reason).toBe('Mua thêm 199k để dùng');
   });
 });
+
+describe('pickerRows (W120): mã bị kẹp trần chung và mã đang chọn nhưng không dùng được', () => {
+  it('mã bị trần giảm gộp (voucher + Điểm Xanh) cắt: nói số được giảm thật VÀ mức ghi trên phiếu, không để khách tưởng app tính sai', () => {
+    const rows = pickerRows([c('BIG100', { value: 100_000 })], ctx({ previews: previewMap(preview('BIG100', { discount: 40_000, cappedFrom: 100_000 })) }));
+    const saving = byCode(rows, 'BIG100').saving!;
+    expect(saving).toContain('40.000đ');
+    expect(saving).toContain('100.000đ');
+    expect(saving).toMatch(/chung một trần/);
+    expect(saving).not.toMatch(/mã ghi/);
+  });
+
+  it('không bị cắt (cappedFrom thiếu hoặc không lớn hơn discount): câu cũ, không nhắc trần', () => {
+    for (const over of [{}, { cappedFrom: 30_000 }, { cappedFrom: 0 }]) {
+      const rows = pickerRows([c('A')], ctx({ previews: previewMap(preview('A', { discount: 30_000, ...over })) }));
+      expect(byCode(rows, 'A').saving).toBe('Giảm 30.000đ cho đơn này');
+    }
+  });
+
+  it('mã đang chọn mà xem trước nói không dùng được: hàng vẫn có nút Bỏ chọn và nói đúng lý do của máy chủ', () => {
+    const reason = 'Mã này chỉ áp cho khách mới.';
+    const rows = pickerRows([c('HELD')], ctx({ currentCode: 'held', previews: previewMap(preview('HELD', { eligible: false, reason })) }));
+    const row = byCode(rows, 'HELD');
+    expect(row.group).toBe('applied');
+    expect(row.action).toBe('remove');
+    expect(row.reason).toBe(reason);
+    expect(row.saving).toBeNull();
+  });
+
+  it('mã đang chọn và dùng được: không có lý do', () => {
+    const rows = pickerRows([c('OK')], ctx({ currentCode: 'ok', previews: previewMap(preview('OK', { discount: 20_000 })) }));
+    expect(byCode(rows, 'OK').reason).toBeNull();
+    expect(byCode(rows, 'OK').saving).toBe('Giảm 20.000đ cho đơn này');
+  });
+
+  it('mã đang chọn bị máy chủ từ chối vì đơn tối thiểu (tạm tính đã đủ do dòng Giờ vàng): nói "Mua thêm …" theo số còn thiếu của máy chủ, không nhắc lại câu đơn tối thiểu', () => {
+    const rows = pickerRows(
+      [c('MIN199', { minOrder: 199_000 })],
+      ctx({ subtotal: 250_000, currentCode: 'min199', previews: previewMap(preview('MIN199', { eligible: false, reason: 'Đơn tối thiểu 199.000đ để dùng mã này.', shortfall: 49_000 })) }),
+    );
+    const row = byCode(rows, 'MIN199');
+    expect(row.group).toBe('applied');
+    expect(row.action).toBe('remove');
+    expect(row.reason).toContain('49');
+    expect(row.reason).not.toMatch(/Đơn tối thiểu 199\.000đ để dùng mã này/);
+  });
+});

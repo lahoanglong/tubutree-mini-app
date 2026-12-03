@@ -60,6 +60,8 @@ const needMore = (missing: number): string => fillCopy('coupon.needMore', { x: v
 
 function savingText(p: CouponPreviewDTO | undefined): string | null {
   if (!p) return null;
+  // Trần giảm chung (voucher + Điểm Xanh) cắt mã: nói cả số được giảm thật và mức ghi trên phiếu, để khách không tưởng app tính sai.
+  if (p.discount > 0 && p.cappedFrom != null && p.cappedFrom > p.discount) return fillCopy('coupon.saveOrderCapped', { amount: vnd(p.discount), from: vnd(p.cappedFrom) });
   if (p.discount > 0) return fillCopy('coupon.saveOrder', { amount: vnd(p.discount) });
   if ((p.freeshipSaving ?? 0) > 0) return fillCopy('coupon.saveShip', { amount: vnd(p.freeshipSaving!) });
   return null;
@@ -93,25 +95,30 @@ export function pickerRows<T extends CouponDTO>(coupons: readonly T[], ctx: Pick
     let reason: string | null = null;
     let scopeAsReason = false;
     let minInReason = false;
+    // Xem trước của máy chủ nói mã chưa giảm được: lý do đã chuẩn hoá (câu đơn tối thiểu đổi thành "Mua thêm …" theo số còn thiếu của máy chủ). Mã đang
+    // chọn cũng đi đường này: hàng vẫn là `applied` (có nút "Bỏ chọn") nhưng nói đúng lý do, không chỉ lời báo cấp trang.
+    const blockedByServer = preview !== undefined && !preview.eligible;
     if (applied) group = 'applied';
     else if (preview?.eligible) group = 'usable';
-    else if (preview) {
+    if (blockedByServer) {
       // Máy chủ kiểm khách mới, sản phẩm, lượt dùng, hạn trước đơn tối thiểu. Câu đơn tối thiểu của nó tính trên hàng không Giờ vàng, sau combo,
       // nên số "mua thêm" tự trừ từ `subtotal` sẽ thấp hơn số thật: giữ nguyên câu của máy chủ, không tự đếm.
-      const serverReason = preview.reason?.trim() || null;
+      const serverReason = preview!.reason?.trim() || null;
       reason = serverReason;
       const serverMin = serverReason !== null && MIN_ORDER_SENTENCE.test(serverReason);
-      group = serverMin || (serverReason === null && missing > 0) ? 'short' : 'blocked';
+      if (!applied) group = serverMin || (serverReason === null && missing > 0) ? 'short' : 'blocked';
       // Tạm tính trên màn đã đạt ngưỡng mà máy chủ vẫn đòi: máy chủ loại dòng Giờ vàng và trừ phần giảm combo trước khi so đơn tối thiểu, nên
       // nhắc lại câu "Đơn tối thiểu …" chỉ khiến khách thấy đã đủ mà bị chặn; nói đúng phần không được tính.
       // Máy chủ gửi kèm số còn thiếu (đã tính trên đúng phần hàng nó xét): nói "Mua thêm …" theo số đó thay vì câu đơn tối thiểu, kể cả khi tạm tính đã đủ.
-      if (serverMin && preview.shortfall != null && preview.shortfall > 0) {
-        reason = needMore(preview.shortfall);
+      if (serverMin && preview!.shortfall != null && preview!.shortfall > 0) {
+        reason = needMore(preview!.shortfall);
         minInReason = true;
       } else if (serverMin && coupon.minOrder != null && coupon.minOrder > 0 && ctx.subtotal >= coupon.minOrder) {
         reason = fillCopy('coupon.minOrderBase', { min: vndShort(coupon.minOrder) });
         minInReason = true;
       }
+    } else if (applied || preview) {
+      // Mã đang chọn luôn là `applied` (khách phải gỡ được), hoặc xem trước nói mã dùng được: không dùng phép đoán phía máy.
     } else if (scope && ctx.productIds && !scope.some((x) => ctx.productIds!.includes(x.id))) {
       group = 'blocked';
       reason = scopeText;
