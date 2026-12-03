@@ -3,6 +3,7 @@ import { PrismaService } from '../../prisma/prisma.service';
 import { SystemConfigService } from '../system-config/system-config.service';
 import { AnalyticsEventsService } from '../analytics/analytics-events.service';
 import {
+  COUPON_ABUSE_DEFAULT_MODE,
   COUPON_ABUSE_MODE_KEY,
   COUPON_ABUSE_PRIOR_USERS_IN_EVENT,
   COUPON_ABUSE_SCAN_LIMIT,
@@ -45,7 +46,7 @@ export class CouponAbuseGuard {
 
   async mode(): Promise<CouponAbuseMode> {
     try {
-      return couponAbuseModeOf(await this.config.get<unknown>(COUPON_ABUSE_MODE_KEY, undefined));
+      return couponAbuseModeOf(await this.config.get<unknown>(COUPON_ABUSE_MODE_KEY, COUPON_ABUSE_DEFAULT_MODE));
     } catch {
       return couponAbuseModeOf(undefined);
     }
