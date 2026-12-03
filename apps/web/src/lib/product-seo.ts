@@ -123,13 +123,20 @@ function dropRepeatedBrand(title: string, brand: string | null | undefined): str
   return head !== title && containsWord(head, b) ? head : title;
 }
 
+// Từ cuối cho thấy `metaTitle` trong DB bị cắt giữa câu ("… 500ml – Cho", "… x 10 bổ", "… 400g gồm"): dùng tiêu đề dựng từ tên thay vì để Google hiện câu cụt.
+const DANGLING_LAST_WORD = /(?:^|[\s–—-])(?:cho|bổ|gồm|và|với|của|từ|để|giúp|có|là|x)$/iu;
+const isCutOffTitle = (t: string | null | undefined): boolean => {
+  const v = t?.trim();
+  return !!v && (/[\s–—-]$/.test(v) || DANGLING_LAST_WORD.test(v.normalize('NFC')));
+};
+
 /**
  * Tiêu đề trang sản phẩm (chưa gồm hậu tố "— Tubu Tree" của template gốc). Có `metaTitle` đã duyệt thì dùng giá trị đó (bỏ đuôi tên nhãn lặp lại,
  * cắt an toàn nếu vượt trần); không thì dựng từ tên + nhãn, không lặp tên nhãn khi tên đã có hoặc nhãn là Tubu Tree. Hàng Tubu Tree tự bán thì
  * nối " chính hãng" khi còn chỗ và tiêu đề chưa có chữ đó.
  */
 export function productTitle(p: Pick<ProductDetail, 'name' | 'brand'> & Partial<SellerInfo> & ApprovedSeo): string {
-  const approved = p.metaTitle?.trim();
+  const approved = isCutOffTitle(p.metaTitle) ? undefined : p.metaTitle?.trim();
   const brand = p.brand?.trim();
   let core: string;
   if (approved) {
@@ -171,11 +178,22 @@ function withShopSentence(text: string, max: number, promise: boolean): string {
 
 type DescribedProduct = Pick<ProductDetail, 'name' | 'brand' | 'shortDesc' | 'description'> & Partial<SellerInfo> & ApprovedSeo;
 
+/**
+ * Mô tả soạn tự động mở bằng đúng tên sản phẩm rồi nhắc lại tên ở câu sau ("Nước giặt cho bé Pineboo 2,1L. Nước giặt sinh học cho bé Pineboo…"):
+ * bỏ câu đầu khi phần còn lại đủ nội dung (>= 40 ký tự). Mô tả chỉ có tên thì giữ nguyên.
+ */
+function dropNameEcho(text: string, name: string): string {
+  const m = /^(.+?[.!?])\s+(\S[\s\S]*)$/u.exec(text);
+  if (!m) return text;
+  const norm = (x: string) => x.normalize('NFC').toLowerCase().replace(/[\s.!?:;,]+$/u, '').trim();
+  return norm(m[1]!) === norm(name) && m[2]!.length >= 40 ? m[2]! : text;
+}
+
 /** Mô tả gốc và trần độ dài của nó: `metaDesc` đã duyệt, rồi mô tả ngắn, rồi mô tả đầy đủ (chuỗi rỗng từ Pancake không rơi xuống `??`), cuối cùng dựng từ tên + nhãn. */
 function baseDescription(p: DescribedProduct): [text: string, max: number] {
   const approved = p.metaDesc?.trim();
   if (approved) return [trimAtWord(approved, META_DESC_APPROVED_MAX), META_DESC_APPROVED_MAX];
-  const own = plainText(p.shortDesc) || plainText(p.description);
+  const own = dropNameEcho(plainText(p.shortDesc) || plainText(p.description), p.name);
   if (own) return [trimAtWord(own), META_DESCRIPTION_MAX];
   const brand = p.brand?.trim();
   return [isOwnBrand(brand) ? `${p.name} — sản phẩm thiên nhiên.` : `${p.name} — ${brand}.`, META_DESCRIPTION_MAX];

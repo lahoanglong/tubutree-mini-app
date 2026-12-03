@@ -430,3 +430,24 @@ describe('breadcrumbJsonLd (S5)', () => {
     });
   });
 });
+
+describe('W91 — metaTitle bị cắt giữa câu và mô tả lặp tên (bao-cao SEO §3 mục 2, 3)', () => {
+  const NAME = 'Dầu gội bồ kết Xanh Việt 500ml';
+  it('metaTitle kết thúc bằng từ nối dở dang ("– Cho", "bổ", "gồm") thì bỏ, dùng tiêu đề dựng từ tên', () => {
+    for (const cut of ['Dầu gội bồ kết Giảm Gãy Rụng 500ml – Cho', 'Viên uống 50ml x 10 bổ', 'Combo 400g gồm', 'Dầu gội Xanh Việt và', 'Dầu gội Xanh Việt -']) {
+      expect(productTitle({ name: NAME, brand: 'Tubu Tree', metaTitle: cut, partnerOwned: true }), cut).toBe(NAME);
+    }
+  });
+  it('metaTitle trọn câu vẫn được giữ nguyên', () => {
+    expect(productTitle({ name: NAME, brand: 'Tubu Tree', metaTitle: 'Dầu gội bồ kết 500ml cho tóc yếu', partnerOwned: true })).toBe('Dầu gội bồ kết 500ml cho tóc yếu');
+  });
+  it('mô tả mở đầu bằng đúng tên sản phẩm rồi lặp lại tên ở câu sau thì bỏ câu đầu', () => {
+    const shortDesc = 'Nước giặt cho bé Pineboo 2,1L. Nước giặt sinh học cho bé Pineboo giặt sạch vết sữa, mềm vải, không để lại mùi hoá chất gắt.';
+    const out = productMetaDescription({ name: 'Nước giặt cho bé Pineboo 2,1L', brand: 'Pineboo', shortDesc, description: '', partnerOwned: true });
+    expect(out.startsWith('Nước giặt sinh học cho bé Pineboo giặt sạch')).toBe(true);
+    expect(out).not.toContain('2,1L. Nước giặt');
+  });
+  it('mô tả chỉ có tên (không còn gì sau câu đầu) giữ nguyên', () => {
+    expect(productMetaDescription({ name: 'Xịt tràm 150ml', brand: 'Tubu Tree', shortDesc: 'Xịt tràm 150ml.', description: '', partnerOwned: true })).toBe('Xịt tràm 150ml.');
+  });
+});
