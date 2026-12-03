@@ -490,7 +490,15 @@ describe('CartService guard tồn kho', () => {
   });
 
   describe('đổi giỏ đẩy carts.updatedAt (thẻ giỏ đang chờ, nhắc giỏ bỏ quên đếm từ lần đổi cuối)', () => {
+    const configWaitingOn = { get: async <T>(k: string, fb?: T): Promise<T> => (k === 'cart.waiting_card_enabled' ? true : k === 'shipping.first_order_free_enabled' ? false : fb) as T } as unknown as SystemConfigService;
     const touchedAt = (update: jest.Mock) => (update.mock.calls[0]![0] as { where: { id: string }; data: { updatedAt: Date } });
+
+    it('cờ cart.waiting_card_enabled tắt (mặc định): chạm giỏ không làm gì, không ghi carts.updatedAt (giữ nhắc giỏ bỏ quên như trước)', async () => {
+      const cartUpdate = jest.fn();
+      const svc = new CartService({} as PrismaService, coupons, config, flash, analytics, combo);
+      await expect((svc as unknown as { touchCart: (db: unknown, id: string) => Promise<void> }).touchCart({ cart: { update: cartUpdate } }, 'c1')).resolves.toBeUndefined();
+      expect(cartUpdate).not.toHaveBeenCalled();
+    });
 
     it('addItem: chạm giỏ TRONG transaction và TRƯỚC khi ghi dòng (cùng thứ tự khoá với đặt đơn: giỏ rồi dòng, không vòng chờ nhau)', async () => {
       const order: string[] = [];
@@ -504,7 +512,7 @@ describe('CartService guard tồn kho', () => {
         $transaction: jest.fn().mockImplementation((fn: (t: unknown) => unknown) => fn(tx)),
       } as unknown as PrismaService;
       const before = Date.now();
-      await new CartService(prisma, coupons, config, flash, { record: jest.fn(), recordBestEffort: jest.fn() } as unknown as AnalyticsEventsService, combo).addItem('u1', { variationId: 'v1', quantity: 1 });
+      await new CartService(prisma, coupons, configWaitingOn, flash, { record: jest.fn(), recordBestEffort: jest.fn() } as unknown as AnalyticsEventsService, combo).addItem('u1', { variationId: 'v1', quantity: 1 });
       expect(order).toEqual(['touch', 'upsert']);
       const call = touchedAt(cartUpdate);
       expect(call.where).toEqual({ id: 'c1' });
@@ -524,7 +532,7 @@ describe('CartService guard tồn kho', () => {
           deleteMany: write('deleteMany'),
         },
       } as unknown as PrismaService;
-      return { svc: new CartService(prisma, coupons, config, flash, analytics, combo), order, cartUpdate };
+      return { svc: new CartService(prisma, coupons, configWaitingOn, flash, analytics, combo), order, cartUpdate };
     }
 
     it('updateItem TĂNG số lượng: ghi dòng rồi chạm giỏ (giỏ không mở khoá nào khi chạm)', async () => {
@@ -561,7 +569,7 @@ describe('CartService guard tồn kho', () => {
     it('dọn giỏ sau đặt đơn (removeItems) KHÔNG chạm giỏ: giỏ đã được dọn, không có gì để nhắc', async () => {
       const cartUpdate = jest.fn();
       const tx = { cart: { findUnique: jest.fn().mockResolvedValue({ id: 'c1' }), update: cartUpdate }, cartItem: { deleteMany: jest.fn() } };
-      await new CartService({} as PrismaService, coupons, config, flash, analytics, combo).removeItems('u1', ['i1'], tx as never);
+      await new CartService({} as PrismaService, coupons, configWaitingOn, flash, analytics, combo).removeItems('u1', ['i1'], tx as never);
       expect(cartUpdate).not.toHaveBeenCalled();
     });
   });

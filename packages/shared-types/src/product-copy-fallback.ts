@@ -271,7 +271,7 @@ function readIngredients(v: ProductCopyInput['ingredients']): CopyIngredient[] {
   if (!Array.isArray(v)) return [];
   return (v as unknown[])
     .map((i) => (typeof i === 'string' ? { name: i } : (i as CopyIngredient | null)))
-    .filter((i): i is CopyIngredient => !!i && !blankText(i.name));
+    .filter((i): i is CopyIngredient => !!i && typeof i.name === 'string' && !blankText(i.name));
 }
 
 /**
