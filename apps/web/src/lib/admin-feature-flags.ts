@@ -274,6 +274,14 @@ export const FEATURE_FLAGS: FeatureFlag[] = [
     offWarning: 'Ô gói quà ẩn khỏi thanh toán. Đơn đã đặt kèm gói quà vẫn giữ dòng "Gói quà" trong ghi chú để kho gói.',
   },
   {
+    key: 'brands.follow_digest_enabled',
+    label: 'Bản tin nhãn khách theo dõi (trong app)',
+    description: 'Mỗi ngày lúc 10h15, khách đã đăng nhập đang theo dõi nhãn nhận tối đa MỘT tin trong hộp thông báo gom món mới (tạo trong 3 ngày) và món đang giảm giá (từ 10%) của các nhãn đó, ví dụ "Visante có 2 món mới và 1 món đang giảm giá". Chỉ món đang bán, còn hàng, giá thật, của nhãn đã xuất bản; món đã nêu trong 7 ngày không nêu lại. KHÔNG gửi Zalo, email hay SMS; khách tắt nhóm tin khuyến mãi thì không nhận. Lưu ý: "đang giảm giá" là tình trạng hiện tại, hệ thống không lưu lịch sử giá nên không nói "vừa giảm".',
+    fallback: false,
+    onWarning: 'Từ lượt chạy 10h15 kế tiếp, khách theo dõi nhãn có món mới hoặc đang giảm giá sẽ nhận một tin trong app mỗi ngày (tối đa). Lần đầu có thể nêu cả món đã giảm giá từ trước. Không có tin nào gửi ra ngoài app. Cần đã chạy seed-reference để có mẫu tin BRAND_FOLLOW_DIGEST.',
+    offWarning: 'Cron vẫn chạy nhưng không đọc và không gửi gì. Tin đã gửi giữ nguyên trong hộp thông báo của khách.',
+  },
+  {
     key: 'notify.proactive_cap_enabled',
     label: 'Trần tin nhắc chủ động mỗi khách',
     description: 'Tin nhắc qua Zalo (ZNS) như nhắc giỏ, mua lại, điểm sắp hết hạn, nhắc chuỗi, hàng về, khuyến mãi: tối đa 1 tin mỗi ngày và 4 tin mỗi tuần cho mỗi khách. Tin đơn hàng, thanh toán, đổi trả, đổi rác không bao giờ bị chặn. Tin trong app vẫn đủ.',

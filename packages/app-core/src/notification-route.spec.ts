@@ -39,6 +39,7 @@ describe('notificationTitle', () => {
     ['GAME_TREE_THIRSTY', 'Vườn Xanh'],
     ['CART_ABANDONED', 'Giỏ hàng của bạn'],
     ['PRICE_DROP_ALERT', 'Giảm giá'],
+    ['BRAND_FOLLOW_DIGEST', 'Thương hiệu bạn theo dõi'],
     ['GROUP_BUY_SUCCESS', 'Mua chung'],
     ['GROUP_BUY_FAILED', 'Mua chung'],
     ['REVIEW_REQUEST', 'Mời đánh giá'],
@@ -262,7 +263,7 @@ describe('notificationGroup (tubu-w135)', () => {
   it.each([
     ['ORDER_CONFIRMED', 'orders'], ['ORDER_SHIPPING', 'orders'], ['ORDER_DELIVERED', 'orders'], ['RETURN_APPROVED', 'orders'], ['REFUND_PAID', 'orders'],
     ['INVOICE_ISSUED', 'orders'], ['SUBSCRIPTION_RENEWED', 'orders'], ['GROUP_BUY_FILLED', 'orders'], ['MERCHANT_ORDER_CANCELLED_BY_SELLER', 'orders'],
-    ['BIRTHDAY_VOUCHER', 'promo'], ['WELCOME_VOUCHER', 'promo'], ['FLASH_SALE_START', 'promo'], ['PRICE_DROP_ALERT', 'promo'], ['RESTOCK_AVAILABLE', 'promo'],
+    ['BIRTHDAY_VOUCHER', 'promo'], ['WELCOME_VOUCHER', 'promo'], ['FLASH_SALE_START', 'promo'], ['PRICE_DROP_ALERT', 'promo'], ['BRAND_FOLLOW_DIGEST', 'promo'], ['RESTOCK_AVAILABLE', 'promo'],
     ['CART_ABANDONED', 'promo'], ['REORDER_REMINDER', 'promo'],
     ['POINTS_EXPIRING', 'points'], ['XU_CONVERTED', 'points'], ['EXTERNAL_POINTS_CREDITED', 'points'], ['TIER_UPGRADED', 'points'], ['REFERRAL_REWARD_PAID', 'points'],
     ['COMMISSION_APPROVED', 'points'], ['CASHBACK_CREDITED', 'points'], ['GOODWILL_GIFT', 'points'],
@@ -277,3 +278,20 @@ describe('notificationGroup (tubu-w135)', () => {
     expect(NOTIFICATION_GROUP_TABS.every((t) => t.label.length > 0)).toBe(true);
   });
 });
+
+describe('BRAND_FOLLOW_DIGEST (W165): bản tin nhãn đã theo dõi', () => {
+  const payload = (data: Record<string, string>) => ({ data });
+  it('một nhãn (có brand_slug): nút "Xem thương hiệu" tới trang thương hiệu ở cả Mini và web, slug được mã hoá', () => {
+    for (const ctx of [mini, web]) {
+      const a = notificationAction('BRAND_FOLLOW_DIGEST', payload({ brand_slug: 'ten nhãn/lạ' }).data, ctx) as NotificationAction & { kind: 'link' };
+      expect(a).toMatchObject({ kind: 'link', label: 'Xem thương hiệu' });
+      expect(a.to).toBe('/brand/ten%20nh%C3%A3n%2Fl%E1%BA%A1');
+    }
+  });
+
+  it('nhiều nhãn (không có brand_slug): về Trang chủ, không chọn thay khách', () => {
+    const a = notificationAction('BRAND_FOLLOW_DIGEST', {}, mini) as NotificationAction & { kind: 'link' };
+    expect(a).toMatchObject({ kind: 'link', label: 'Xem Trang chủ', to: '/' });
+  });
+});
+

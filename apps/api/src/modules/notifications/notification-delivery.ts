@@ -166,6 +166,8 @@ export const NOTIFICATION_DELIVERY: Readonly<Record<string, NotificationDelivery
   WINBACK_VOUCHER: P('promo'),
   SECOND_ORDER_VOUCHER: P('promo'),
   PRICE_DROP_ALERT: P('promo'),
+  // Bản tin nhãn đã theo dõi: tin chủ động nhóm khuyến mãi, chỉ trong app (nơi gọi đặt inAppOnly).
+  BRAND_FOLLOW_DIGEST: P('promo'),
   STOREFRONT_TRENDING_PRODUCTS: P('promo'),
   REVIEW_REQUEST: P('promo'),
   COMMUNITY_POST_LIKED: P('social'),

@@ -71,6 +71,7 @@ export function notificationTitle(code: string): string {
   // Trong app mục này tên là "Giờ vàng"; gọi "Flash Sale" khiến khách tìm mục không tồn tại.
   if (code.startsWith('FLASH')) return 'Giờ vàng';
   if (code === 'PRICE_DROP_ALERT') return 'Giảm giá';
+  if (code === 'BRAND_FOLLOW_DIGEST') return 'Thương hiệu bạn theo dõi';
   if (code === 'RESTOCK_AVAILABLE') return 'Hàng về';
   if (code === 'CART_ABANDONED') return 'Giỏ hàng của bạn';
   if (code.startsWith('GAME_')) return 'Vườn Xanh';
@@ -178,6 +179,11 @@ export function notificationAction(
   if (templateCode === 'PRICE_DROP_ALERT') {
     return { kind: 'link', label: 'Xem sản phẩm', to: productSlug ? `/product/${enc(productSlug)}` : '/wishlist' };
   }
+  if (templateCode === 'BRAND_FOLLOW_DIGEST') {
+    // Một thương hiệu thì tới trang thương hiệu; nhiều thương hiệu (không có brand_slug) về Trang chủ, không chọn thay khách.
+    const brandSlug = d.brand_slug;
+    return { kind: 'link', label: brandSlug ? 'Xem thương hiệu' : 'Xem Trang chủ', to: brandSlug ? `/brand/${enc(brandSlug)}` : '/' };
+  }
   if (templateCode === 'RESTOCK_AVAILABLE' && productSlug) {
     return { kind: 'link', label: 'Xem sản phẩm', to: `/product/${enc(productSlug)}` };
   }
@@ -236,7 +242,7 @@ export function notificationGroup(code: string): NotificationGroup {
     return 'orders';
   }
   if (
-    code.startsWith('BIRTHDAY') || code.startsWith('VOUCHER') || code.endsWith('_VOUCHER') || code.startsWith('FLASH') || code === 'PRICE_DROP_ALERT' ||
+    code.startsWith('BIRTHDAY') || code.startsWith('VOUCHER') || code.endsWith('_VOUCHER') || code.startsWith('FLASH') || code === 'PRICE_DROP_ALERT' || code === 'BRAND_FOLLOW_DIGEST' ||
     code === 'RESTOCK_AVAILABLE' || code === 'CART_ABANDONED' || code.startsWith('REORDER_REMINDER')
   ) {
     return 'promo';
