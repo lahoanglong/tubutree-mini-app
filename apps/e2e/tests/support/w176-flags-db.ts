@@ -17,6 +17,9 @@ export const W176_FLAGS: readonly { key: string; value: boolean | string; catego
   { key: 'coupon.abuse_guard_mode', value: 'report', category: 'coupon' },
   { key: 'catalog.search_fuzzy_enabled', value: true, category: 'catalog' },
   { key: 'catalog.search_popular_enabled', value: true, category: 'catalog' },
+  { key: 'reviews.reminder_card_enabled', value: true, category: 'reviews' },
+  { key: 'cart.waiting_card_enabled', value: true, category: 'cart' },
+  { key: 'brands.follow_digest_enabled', value: true, category: 'brands' },
 ];
 
 export async function seedW176FlagsOn(): Promise<boolean> {

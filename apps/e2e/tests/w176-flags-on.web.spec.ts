@@ -26,6 +26,9 @@ const FLAGS_ON = [
   'remarketing.cart_abandon_enabled',
   'catalog.search_fuzzy_enabled',
   'catalog.search_popular_enabled',
+  'reviews.reminder_card_enabled',
+  'cart.waiting_card_enabled',
+  'brands.follow_digest_enabled',
 ] as const;
 
 type Row = Record<string, unknown>;
@@ -271,6 +274,23 @@ test.describe('W176: bật cờ mới rồi chạy luồng mua (API thật)', ()
       if (addr2.body?.id) await call(request, token2, 'delete', `/me/addresses/${addr2.body.id}`).catch(() => undefined);
       await prisma!.coupon.deleteMany({ where: { code: 'W176ONCE' } }).catch(() => undefined);
     }
+  });
+
+  test('7. cờ của release #5 (thẻ nhắc đánh giá, thẻ giỏ đang chờ, bản tin thương hiệu): bật thì đường thẻ trả 200 đúng dạng, tắt thì card=null', async ({ request }) => {
+    await fillCart(request, 220_000, null);
+    for (const [path, key] of [['/cart/waiting', 'cart.waiting_card_enabled'], ['/me/review-reminder', 'reviews.reminder_card_enabled']] as const) {
+      expect((await setFlag(request, key, true)).status, key).toBeLessThan(300);
+      const on = await call<{ card?: unknown }>(request, TOKEN, 'get', path);
+      expect(on.status, `${path} khi bật`).toBe(200);
+      expect(on.body, `${path} có trường card`).toHaveProperty('card');
+      expect((await setFlag(request, key, false)).status).toBeLessThan(300);
+      const off = await call<{ card: unknown }>(request, TOKEN, 'get', path);
+      expect(off.status, `${path} khi tắt`).toBe(200);
+      expect(off.body.card, `${path} tắt thì không có thẻ`).toBeNull();
+      expect((await setFlag(request, key, true)).status).toBeLessThan(300);
+    }
+    expect((await setFlag(request, 'brands.follow_digest_enabled', 'true')).status, 'chuỗi "true" bị chặn').toBe(400);
+    await clearCart(request);
   });
 
   test('6. tắt hết cờ: Trang chủ và đặt đơn chạy y như trước, API không trả khối 12.12', async ({ request }) => {

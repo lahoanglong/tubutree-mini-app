@@ -65,6 +65,14 @@ describe('CouponClaimExpiryService: nhắc mã đã lưu sắp hết hạn (ch�
     expect(values).toContainEqual(soon);
   });
 
+  it('W176: không chọn tài khoản đã gộp hay đã tắt tin khuyến mãi (notify() sẽ bỏ qua, dòng chiếm mãi chỗ trong trần 2.000)', async () => {
+    const { svc, queryRaw } = setup({ flag: true });
+    await svc.processPages(NOW);
+    const sql = sqlOf(queryRaw);
+    expect(sql).toContain('u."mergedIntoId" IS NULL');
+    expect(sql).toContain('u."notifyPromo" = true');
+  });
+
   it('mỗi dòng một tin VOUCHER_EXPIRING trong app: nội dung mã + ngày hết hạn VN, khử trùng theo (khách, mã), inAppOnly (không ZNS)', async () => {
     const { svc, notify } = setup({ flag: true, pages: [[row(1), row(2)]] });
     await expect(svc.sendClaimExpiryNotices()).resolves.toEqual({ due: 2, sent: 2 });
