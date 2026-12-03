@@ -17,6 +17,7 @@ const mocks = vi.hoisted(() => ({
   fetchPurchasedItems: vi.fn(),
   authStatus: 'authenticated' as string,
   reminder: null as unknown,
+  cartWaiting: null as unknown,
 }));
 vi.mock('zmp-ui', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
@@ -31,6 +32,7 @@ vi.mock('../services/core-http', () => ({
       mocks.paths.push(path);
       if (path === '/me/notifications') return mocks.getNotifications(opts?.query);
       if (path === '/me/review-reminder') return mocks.reminder === null ? Promise.reject(new Error('API cũ')) : Promise.resolve(mocks.reminder);
+      if (path === '/cart/waiting') return mocks.cartWaiting === null ? Promise.reject(new Error('API cũ')) : Promise.resolve(mocks.cartWaiting);
       if (path === '/me/summary') return mocks.getSummary() ?? Promise.reject(new Error('chưa mock summary'));
       return Promise.reject(new Error(`không mock ${path}`));
     },
@@ -1234,3 +1236,47 @@ describe('Trang Thông báo: thẻ "Đánh giá món đã mua" (W146, cờ revie
   });
 });
 
+describe('Trang Thông báo: thẻ "Giỏ hàng đang chờ bạn" (W152, cờ cart.waiting_card_enabled)', () => {
+  const CARD = { itemCount: 3, names: ['Dầu gội', 'Nước rửa chén'], since: '2026-12-03T03:00:00.000Z' };
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mocks.authStatus = 'authenticated';
+    mocks.cartWaiting = null;
+    mocks.getNotifications.mockResolvedValue([ORDER_UNREAD, POINTS_READ]);
+  });
+  afterEach(() => {
+    mocks.cartWaiting = null;
+  });
+
+  it('API trả thẻ: thẻ nêu số món và tên, nằm trên danh sách tin; "Xem giỏ hàng" mở /cart', async () => {
+    mocks.cartWaiting = { card: CARD };
+    renderPage();
+    const card = await screen.findByTestId('cart-waiting');
+    expect(card).toHaveTextContent('Giỏ hàng đang chờ bạn');
+    expect(card).toHaveTextContent('Giỏ còn 3 món: Dầu gội, Nước rửa chén và 1 món khác.');
+    const firstNotif = await screen.findByText('Đơn TT001 đã được xác nhận');
+    expect(card.compareDocumentPosition(firstNotif) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    fireEvent.click(within(card).getByText('Xem giỏ hàng'));
+    expect(mocks.navigate).toHaveBeenCalledWith('/cart');
+  });
+
+  it('cờ tắt (card null) hoặc API cũ lỗi: không có thẻ, danh sách vẫn hiện bình thường', async () => {
+    mocks.cartWaiting = { card: null };
+    const off = renderPage();
+    await screen.findByText('Đơn TT001 đã được xác nhận');
+    expect(screen.queryByTestId('cart-waiting')).toBeNull();
+    off.unmount();
+    mocks.cartWaiting = null;
+    renderPage();
+    await screen.findByText('Đơn TT001 đã được xác nhận');
+    expect(screen.queryByTestId('cart-waiting')).toBeNull();
+  });
+
+  it('hộp thông báo trống mà giỏ đang chờ: thẻ vẫn hiện cùng màn trống', async () => {
+    mocks.cartWaiting = { card: CARD };
+    mocks.getNotifications.mockResolvedValue([]);
+    renderPage();
+    await screen.findByText('Chưa có thông báo nào');
+    expect(await screen.findByTestId('cart-waiting')).toBeInTheDocument();
+  });
+});

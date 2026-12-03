@@ -47,6 +47,19 @@ describe('createQueryClient (R-80)', () => {
   });
 });
 
+describe('createQueryClient — giỏ đồng bộ khi quay lại tab (W152)', () => {
+  it('khoá giỏ (kể cả giỏ theo gian hàng và giỏ chọn một phần) tải lại khi cửa sổ lấy lại focus; khoá khác vẫn không', () => {
+    const client = createQueryClient();
+    const focus = (queryKey: readonly unknown[]) => client.defaultQueryOptions({ queryKey }).refetchOnWindowFocus;
+    expect(focus(['cart', null])).toBe(true);
+    expect(focus(['cart', 'ctv'])).toBe(true);
+    expect(focus(['cart', null, 'selection', 'sig'])).toBe(true);
+    expect(focus(['cart-waiting'])).toBe(false);
+    expect(focus(['products', 'home-featured'])).toBe(false);
+    expect(focus(['orders'])).toBe(false);
+  });
+});
+
 describe('mutation thành công làm cũ mọi khoá admin (R-149)', () => {
   it('khoá admin-* đang tươi bị đánh dấu cũ sau một mutation, khoá khác giữ nguyên', async () => {
     const client = createQueryClient();

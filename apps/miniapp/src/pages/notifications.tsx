@@ -25,6 +25,7 @@ import {
 import { nextNotificationCursor, notificationsInfiniteQuery } from '@tubutree/app-core/queries/account';
 import { reviewReminderQuery } from '@tubutree/app-core/review-reminder';
 import { ReviewReminderCardView } from '../components/notifications/review-reminder-card';
+import { CART_WAITING_COPY, cartWaitingQuery } from '@tubutree/app-core/cart-waiting';
 import { coreHttp } from '../services/core-http';
 import type { NotificationCursor } from '@tubutree/app-core/api/account';
 import { getErrorMessage, getLoadErrorMessage, isStaleStateError } from '../services/api';
@@ -165,6 +166,23 @@ export default function NotificationsPage() {
   const list = notifQ.data?.pages.flat();
   // Thẻ "Đánh giá món đã mua" (cờ reviews.reminder_card_enabled): cờ tắt, API cũ hay lỗi mạng thì không có thẻ, không ảnh hưởng danh sách.
   const reminderQ = useQuery({ ...reviewReminderQuery(coreHttp), enabled: phase === 'authenticated' });
+  // Thẻ "Giỏ hàng đang chờ bạn" (cờ cart.waiting_card_enabled): cờ tắt, API cũ hay lỗi mạng thì không có thẻ, không ảnh hưởng danh sách.
+  const cartWaitingQ = useQuery({ ...cartWaitingQuery(coreHttp), enabled: phase === 'authenticated' });
+  const cartWaitingCard = cartWaitingQ.data ? (
+    <section aria-label={CART_WAITING_COPY.title} data-testid="cart-waiting">
+      <Card variant="outline">
+        <Text variant="body-sm" as="div" style={{ fontWeight: 600 }}>
+          {CART_WAITING_COPY.title}
+        </Text>
+        <Text variant="body-sm" tone="secondary" as="div">
+          {CART_WAITING_COPY.sub(cartWaitingQ.data)}
+        </Text>
+        <DsButton variant="secondary" onPress={() => navigate('/cart')}>
+          {CART_WAITING_COPY.cta}
+        </DsButton>
+      </Card>
+    </section>
+  ) : null;
   // Đếm chưa đọc của cả hộp thư (tin chưa đọc có thể nằm ngoài các trang đã nạp), cùng nguồn /me/summary với chuông, Cá nhân và thanh đáy.
   // staleTime 0: summary Trang chủ vừa tải (mặc định tươi 10 giây) có thể chưa có tin mới mà danh sách ở đây đã có.
   const summaryUnread = useMeSummary({ enabled: phase === 'authenticated', select: (s) => s.unreadNotifications, staleTime: 0 }).data;
@@ -383,6 +401,7 @@ export default function NotificationsPage() {
         ) : list && list.length > 0 ? (
           <div className="tubu-nums" style={{ padding: 16, display: 'flex', flexDirection: 'column', gap: 8 }}>
             {reminderQ.data && <ReviewReminderCardView card={reminderQ.data} navigate={navigate} />}
+            {cartWaitingCard}
             <div role="group" aria-label="Lọc thông báo theo nhóm" data-notification-groups style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 'var(--space-inline-sm)' }}>
               {NOTIFICATION_GROUP_TABS.map((t) => (
                 <Chip key={t.key} selected={group === t.key} onPress={() => setGroup(t.key)}>
@@ -478,6 +497,7 @@ export default function NotificationsPage() {
                 <ReviewReminderCardView card={reminderQ.data} navigate={navigate} />
               </Box>
             )}
+            {cartWaitingCard && <Box p={4}>{cartWaitingCard}</Box>}
             <EmptyState
               art="leaf"
               heading="Chưa có thông báo nào"

@@ -12,6 +12,7 @@ import { ME_SUMMARY_KEY } from '@tubutree/app-core/api/me-summary';
 import { fetchPurchasedItems } from '@tubutree/app-core/api/orders';
 import { nextNotificationCursor, notificationsInfiniteQuery } from '@tubutree/app-core/queries/account';
 import { reviewReminderQuery } from '@tubutree/app-core/review-reminder';
+import { CART_WAITING_COPY, cartWaitingQuery } from '@tubutree/app-core/cart-waiting';
 import { notificationAction, notificationMeta, relativeTime } from '@/components/account/notification-view';
 import { ReviewReminderCardView } from '@/components/account/review-reminder-card';
 import { useLockedMutation } from '@/components/game/use-locked-mutation';
@@ -81,6 +82,17 @@ export default function NotificationsPage() {
   // Thẻ "Đánh giá món đã mua" (cờ reviews.reminder_card_enabled): cờ tắt, API cũ hay lỗi mạng thì không có thẻ, không ảnh hưởng danh sách.
   const reminderQ = useQuery({ ...reviewReminderQuery(coreHttp), enabled: phase === 'authenticated' });
   const reminderCard = reminderQ.data ? <ReviewReminderCardView card={reminderQ.data} /> : null;
+  // Thẻ "Giỏ hàng đang chờ bạn" (cờ cart.waiting_card_enabled): cờ tắt, API cũ hay lỗi mạng thì không có thẻ, không ảnh hưởng danh sách.
+  const cartWaitingQ = useQuery({ ...cartWaitingQuery(coreHttp), enabled: phase === 'authenticated' });
+  const cartWaitingCard = cartWaitingQ.data ? (
+    <section aria-label={CART_WAITING_COPY.title} data-testid="cart-waiting" className="mt-4 rounded-card border border-forest-200 bg-forest-50 p-3 shadow-card">
+      <h2 className="text-sm font-semibold text-stone-900">{CART_WAITING_COPY.title}</h2>
+      <p className="mt-0.5 text-sm text-[color:var(--color-text-secondary)]">{CART_WAITING_COPY.sub(cartWaitingQ.data)}</p>
+      <Link href="/gio-hang" className="flex min-h-11 items-center text-sm font-semibold text-[color:var(--color-text-brand)]">
+        {CART_WAITING_COPY.cta}
+      </Link>
+    </section>
+  ) : null;
   // `isFetchingNextPage` chỉ đúng sau lần vẽ kế: hai cú bấm cùng khung hình vẫn gọi hai lần (lần sau huỷ lần trước rồi nạp lại). Khoá nhả khi trang mới về.
   const loadMore = usePressLock(() => (notifQ.isFetchingNextPage ? undefined : notifQ.fetchNextPage()));
   const list = notifQ.data?.pages.flat();
@@ -265,6 +277,7 @@ export default function NotificationsPage() {
     return shell(
       <>
         {reminderCard}
+        {cartWaitingCard}
         <MiniEmptyState art="leaf" heading="Chưa có thông báo nào" body="Cập nhật đơn hàng và ưu đãi sẽ hiện ở đây." />
       </>,
     );
@@ -318,6 +331,7 @@ export default function NotificationsPage() {
           Chưa có thông báo nào trong nhóm này{notifQ.hasNextPage ? ' trong các tin đã tải. Bấm «Xem thêm» để tìm tin cũ hơn' : ''}.
         </p>
       )}
+      {cartWaitingCard}
       <ul ref={listRef} tabIndex={-1} className="mt-4 grid gap-2 tabular-nums outline-none">
         {shown.map((n) => {
           const m = notificationMeta(n.templateCode);

@@ -218,3 +218,16 @@ describe('createQueryClient — làm mới số đếm /me/summary', () => {
     expect(stale(client)).toBe(true);
   });
 });
+
+describe('createQueryClient — giỏ đồng bộ khi quay lại app (W152)', () => {
+  it('khoá giỏ luôn tải lại khi quay lại app (nếu đã cũ), kể cả đang có dữ liệu tốt; khoá khác chỉ tải lại khi đang lỗi tạm', () => {
+    const client = createQueryClient();
+    const focus = (queryKey: readonly unknown[]) => client.defaultQueryOptions({ queryKey }).refetchOnWindowFocus;
+    expect(focus(['cart', null])).toBe(true);
+    expect(focus(['cart', 'ctv'])).toBe(true);
+    expect(focus(['cart', null, 'selection', 'sig'])).toBe(true);
+    expect(typeof focus(['orders'])).toBe('function');
+    expect(typeof focus(['cart-waiting'])).toBe('function');
+  });
+});
+
