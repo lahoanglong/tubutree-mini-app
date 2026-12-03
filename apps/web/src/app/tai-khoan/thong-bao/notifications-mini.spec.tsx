@@ -123,4 +123,22 @@ describe('hộp thông báo: nhóm, xoá tin đã đọc, xoá một tin (tubu-w
     expect(dialog()).toBeNull();
     expect(byText(container, 'button', 'Đơn TT001')).toBeNull();
   });
+
+  it('thẻ "Giỏ hàng đang chờ bạn" (W152): API trả thẻ thì nằm trên danh sách, nêu số món/tên và nút tới giỏ; cờ tắt hoặc API cũ thì không có thẻ', async () => {
+    const CARD = { itemCount: 3, names: ['Dầu gội', 'Nước rửa chén'], since: '2026-12-03T03:00:00.000Z' };
+    mocks.get.mockImplementation((path: string) => (path === '/cart/waiting' ? Promise.resolve({ card: CARD }) : Promise.resolve([ORDER_UNREAD, POINTS_READ])));
+    const on = await mount();
+    const card = on.container.querySelector('[data-testid="cart-waiting"]')!;
+    expect(card).not.toBeNull();
+    expect(card.textContent).toContain('Giỏ còn 3 món: Dầu gội, Nước rửa chén và 1 món khác.');
+    expect(card.querySelector('a')!.getAttribute('href')).toBe('/gio-hang');
+    expect(card.compareDocumentPosition(on.container.querySelector('ul')!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    on.unmount();
+    mounted = [];
+
+    mocks.get.mockImplementation((path: string) => (path === '/cart/waiting' ? Promise.resolve({ card: null }) : Promise.resolve([ORDER_UNREAD, POINTS_READ])));
+    const off = await mount();
+    expect(off.container.querySelector('[data-testid="cart-waiting"]')).toBeNull();
+    expect(off.container.textContent).toContain('Đơn TT001 đã được xác nhận');
+  });
 });

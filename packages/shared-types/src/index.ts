@@ -36,6 +36,7 @@ export * from './review-green-corner';
 export * from './freeship-upsell';
 export * from './admin-growth';
 export * from './gift-trial';
+export * from './cart-waiting';
 export * from './gift-wrap';
 export * from './guest-order';
 export * from './order-code';

@@ -274,6 +274,14 @@ export const FEATURE_FLAGS: FeatureFlag[] = [
     offWarning: 'Ô gói quà ẩn khỏi thanh toán. Đơn đã đặt kèm gói quà vẫn giữ dòng "Gói quà" trong ghi chú để kho gói.',
   },
   {
+    key: 'cart.waiting_card_enabled',
+    label: 'Thẻ "Giỏ hàng đang chờ bạn" trong hộp thông báo',
+    description: 'Hộp thông báo (Mini App và web) hiện một thẻ ở đầu danh sách khi giỏ của khách còn món, không đổi từ 2 giờ và chưa quá 14 ngày: nêu số món, tên vài món và nút "Xem giỏ". Giỏ lưu theo tài khoản nên món thêm ở web hay Mini App đều hiện. Chỉ tính tại chỗ khi khách mở hộp thông báo, KHÔNG gửi Zalo, email hay SMS (tin nhắc ngoài app là việc của cờ remarketing).',
+    fallback: false,
+    onWarning: 'Khách có giỏ bỏ quên từ 2 giờ sẽ thấy thẻ nhắc ở hộp thông báo. Không có tin nào gửi ra ngoài app.',
+    offWarning: 'Thẻ nhắc biến mất khỏi hộp thông báo. Tin nhắc giỏ bỏ quên gửi ra ngoài (remarketing) không bị ảnh hưởng.',
+  },
+  {
     key: 'notify.proactive_cap_enabled',
     label: 'Trần tin nhắc chủ động mỗi khách',
     description: 'Tin nhắc qua Zalo (ZNS) như nhắc giỏ, mua lại, điểm sắp hết hạn, nhắc chuỗi, hàng về, khuyến mãi: tối đa 1 tin mỗi ngày và 4 tin mỗi tuần cho mỗi khách. Tin đơn hàng, thanh toán, đổi trả, đổi rác không bao giờ bị chặn. Tin trong app vẫn đủ.',
