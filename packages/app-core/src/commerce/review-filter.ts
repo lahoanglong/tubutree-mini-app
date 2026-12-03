@@ -3,11 +3,24 @@
  * (`reviewFilterQuery`), mỗi trang 100 dòng kèm `nextCursor`; lọc ở client chỉ thấy 100 dòng mới nhất nên sản phẩm nhiều đánh giá
  * từng báo "không có đánh giá khớp" dù có. Hai app chỉ vẽ.
  */
-import type { ReviewFilterKey } from './review-query';
+import { DEFAULT_REVIEW_SORT, type ReviewFilterKey, type ReviewSortKey } from './review-query';
 import { fillCopy } from '../shop-copy';
 
 // Loại chip và chuỗi query ở review-query.ts: services/shop-api.ts của Mini (gói đầu) chỉ cần hai thứ đó để gọi API đánh giá.
-export { reviewFilterQuery, type ReviewFilterKey } from './review-query';
+export { DEFAULT_REVIEW_SORT, REVIEW_SORT_KEYS, reviewFilterQuery, type ReviewFilterKey, type ReviewSortKey } from './review-query';
+
+/** Lựa chọn ở ô "Sắp xếp" dưới hàng chip lọc, theo thứ tự hiện; hai app chỉ vẽ. */
+export const REVIEW_SORT_OPTIONS: readonly { key: ReviewSortKey; label: string }[] = [
+  { key: 'newest', label: 'Mới nhất' },
+  { key: 'rating_desc', label: 'Sao cao nhất' },
+  { key: 'rating_asc', label: 'Sao thấp nhất' },
+];
+
+/** Giá trị lạ (từ bản lưu cũ, từ URL) về mặc định. */
+export const asReviewSort = (v: unknown): ReviewSortKey => (v === 'rating_desc' || v === 'rating_asc' ? v : DEFAULT_REVIEW_SORT);
+
+/** Danh sách mặc định (Tất cả, mới nhất): dùng chung dữ liệu với dải Đánh giá nhanh và phần thống kê; mọi chip lọc hay thứ tự khác hỏi máy chủ riêng. */
+export const isDefaultReviewView = (key: ReviewFilterKey, sort: ReviewSortKey = DEFAULT_REVIEW_SORT): boolean => key === 'all' && sort === DEFAULT_REVIEW_SORT;
 
 export interface ReviewFilterChip {
   key: ReviewFilterKey;
@@ -86,8 +99,9 @@ export function reviewSourceBadge(r: { source?: string; sourceShopName?: string 
  * sau nên làm mới `['reviews', slug]` sau khi viết, sửa đánh giá cũng làm mới mọi chip. Hàm tải của hai app gửi `cache: 'no-cache'`:
  * API đặt `max-age=30`, không có cờ đó trình duyệt trả lại bản cũ trong 30 giây và đánh giá vừa viết chưa hiện.
  */
-export function reviewListKey(slug: string, key: ReviewFilterKey): readonly unknown[] {
-  return key === 'all' ? ['reviews', slug] : ['reviews', slug, key];
+export function reviewListKey(slug: string, key: ReviewFilterKey, sort: ReviewSortKey = DEFAULT_REVIEW_SORT): readonly unknown[] {
+  const base = key === 'all' ? ['reviews', slug] : ['reviews', slug, key];
+  return sort === DEFAULT_REVIEW_SORT ? base : [...base, 'sort', sort];
 }
 
 /** Gốc khoá của mọi trang sau trang đầu; đổi chip thì bỏ hết để quay về trang đầu. */
@@ -100,8 +114,13 @@ export function reviewMorePrefix(slug: string): readonly unknown[] {
  * mà đổi dòng cuối (có đánh giá mới) thì các trang sau tải lại từ đúng chỗ nối, không sót dòng nằm giữa hai trang.
  * Vẫn dưới `['reviews', slug]` nên làm mới sau khi viết đánh giá cũng làm mới chúng.
  */
-export function reviewMoreKey(slug: string, key: ReviewFilterKey, after: string): readonly unknown[] {
-  return [...reviewMorePrefix(slug), key, after];
+export function reviewMoreKey(slug: string, key: ReviewFilterKey, after: string, sort: ReviewSortKey = DEFAULT_REVIEW_SORT): readonly unknown[] {
+  return sort === DEFAULT_REVIEW_SORT ? [...reviewMorePrefix(slug), key, after] : [...reviewMorePrefix(slug), key, after, sort];
+}
+
+/** Khoá các trang sau của CÙNG chip và CÙNG thứ tự (để `placeholderData` chỉ giữ trang cũ khi đổi `after`, không giữ khi đổi chip hay thứ tự). */
+export function isSameReviewMoreView(queryKey: readonly unknown[] | undefined, key: ReviewFilterKey, sort: ReviewSortKey = DEFAULT_REVIEW_SORT): boolean {
+  return queryKey?.[3] === key && (queryKey?.[5] ?? DEFAULT_REVIEW_SORT) === sort;
 }
 
 /** Một trang của `GET /products/:slug/reviews`: `nextCursor` null hoặc thiếu (API cũ) là hết. */
@@ -142,8 +161,9 @@ export function reviewListView<T extends ReviewLike>(
   all: ReviewListSource<T>,
   filtered: ReviewListSource<T>,
   more?: ReviewMoreSource<T>,
+  sort: ReviewSortKey = DEFAULT_REVIEW_SORT,
 ): ReviewListView<T> {
-  const src = key === 'all' ? all : filtered;
+  const src = isDefaultReviewView(key, sort) ? all : filtered;
   if (!src.data) return { status: src.isError ? 'error' : 'loading', items: [], hasMore: false, more: 'idle' };
   const pages = [src.data, ...(more?.pages ?? [])];
   const seen = new Set<string>();

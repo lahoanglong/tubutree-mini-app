@@ -20,6 +20,7 @@ import { REVIEW_ECO_TAG_MAX, REVIEW_ECO_TAGS } from '@tubutree/shared-types';
 import { IsUploadedImage, IsUploadedMediaUrl, PUBLIC_CONTENT_IMAGE } from '../../../common/uploaded-image';
 import { Trim } from '../../../common/decorators/trim.decorator';
 import { KeysetCursorField } from '../../../common/keyset-cursor';
+import { REVIEW_SORTS, type ReviewSort } from '../review-sort';
 import { toQueryBool } from '../../../common/query-bool';
 import {
   EXTERNAL_REVIEW_IMPORT_MAX,
@@ -67,6 +68,8 @@ export class PublicReviewsQuery {
   @IsOptional() @Transform(toQueryBool) @IsBoolean() hasVideo?: boolean;
   /** Chỉ đánh giá của một nguồn (xem REVIEW_SOURCE_FILTERS). Không gửi = mọi nguồn, như trước. */
   @IsOptional() @IsIn(REVIEW_SOURCE_FILTERS) source?: ReviewSourceFilter;
+  /** Thứ tự dòng: mặc định `newest` (mới nhất trước, như trước khi có tham số). Theo sao thì phá hoà bằng mới nhất; không đổi số liệu tổng. Con trỏ phải cùng `sort` với trang trước. */
+  @IsOptional() @IsIn(REVIEW_SORTS) sort?: ReviewSort;
   /** `nextCursor` của trang trước (cùng bộ lọc). Không gửi là trang đầu, như trước khi có phân trang. */
   @KeysetCursorField() cursor?: string;
 }

@@ -7,10 +7,11 @@ import { AnalyticsEventsService } from '../analytics/analytics-events.service';
 import { LoyaltyService } from '../loyalty/loyalty.service';
 import { isUploadedImage, isUploadedMediaUrl, PUBLIC_CONTENT_IMAGE } from '../../common/uploaded-image';
 import { decodeServedImage } from '../../common/served-image';
+import { reviewAfter, reviewCursorFor, reviewOrderBy } from './review-sort';
 import { isAppReview, returnedProductsByOrder, REVIEWABLE_ORDER, reviewRewardLockKey } from './review-eligibility';
 import { reviewReturnReason, takeBackReviewReward } from './review-reward-reversal';
 import { publicDisplayName } from '../../common/mask-name';
-import { decodeKeysetCursor, encodeKeysetCursor, KEYSET_ORDER, keysetAfter } from '../../common/keyset-cursor';
+import { KEYSET_ORDER } from '../../common/keyset-cursor';
 import { endOfVnDay, startOfVnDay } from '../../common/vn-time';
 import { PUBLIC_PRODUCT_WHERE } from '../catalog/public-product';
 import { channelProductWhere } from '../catalog/miniapp-restricted';
@@ -565,7 +566,8 @@ export class ReviewsService {
    * MEDIA_GALLERY_LIMIT ảnh mới nhất), cùng tính trên mọi đánh giá đang hiện như thống kê, không theo bộ lọc.
    */
   async listByProduct(slug: string, filter: PublicReviewsQuery = {}) {
-    const cursor = filter.cursor ? decodeKeysetCursor(filter.cursor) : null;
+    // Con trỏ kiểm theo đúng thứ tự `sort` (mặc định = thứ tự cũ); con trỏ của thứ tự khác hay sai khuôn thì 400.
+    const after = filter.cursor ? reviewAfter(filter.sort, filter.cursor) : null;
     const product = await this.prisma.product.findUnique({ where: { slug }, select: { id: true } });
     if (!product) throw new NotFoundException('Không tìm thấy sản phẩm.');
     const where = { productId: product.id, isVisible: true };
@@ -579,9 +581,9 @@ export class ReviewsService {
     };
     const [reviews, byRating, videoCount, photoCount, bySource, galleryRows] = await Promise.all([
       this.prisma.review.findMany({
-        where: cursor ? { AND: [listWhere, keysetAfter(cursor)] } : listWhere,
-        // id phá hoà khi nhiều đánh giá cùng mili giây: trang sau không lặp, không sót dòng.
-        orderBy: KEYSET_ORDER,
+        where: after ? { AND: [listWhere, after] } : listWhere,
+        // id phá hoà khi nhiều đánh giá cùng mili giây: trang sau không lặp, không sót dòng. `sort` chỉ đổi thứ tự dòng, không đổi số liệu tổng bên dưới.
+        orderBy: reviewOrderBy(filter.sort),
         // Không chọn `images`: base64 tới ~700 nghìn ký tự/ảnh, phải giải nén TOAST cả trăm dòng cho mỗi lượt xem trang.
         select: { ...PUBLIC_REVIEW_SELECT, comment: true, videoUrl: true, createdAt: true, ecoTags: true, sourceShopName: true, variantLabel: true, externalReviewedAt: true },
         take: LIST_LIMIT + 1,
@@ -647,7 +649,7 @@ export class ReviewsService {
         variantLabel: buyerVariantLabel(r.variantLabel),
         externalReviewedAt: r.externalReviewedAt,
       })),
-      nextCursor: hasMore ? encodeKeysetCursor(page[page.length - 1]!) : null,
+      nextCursor: hasMore ? reviewCursorFor(filter.sort, page[page.length - 1]!) : null,
     };
   }
 
