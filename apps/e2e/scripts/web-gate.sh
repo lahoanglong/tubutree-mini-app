@@ -102,6 +102,10 @@ export E2E_LOG_DIR="${E2E_LOG_DIR:-$E2E_DIR/server-logs}"
   # Thương hiệu công khai phải có TRƯỚC `next build`: chân trang giữ danh sách thương hiệu 1 giờ, seed giữa lượt thì hàng "Thương hiệu" không bao giờ
   # hiện và các spec đo DOM, CLS, cỡ HTML chạy trên chân trang khác PROD.
   npx tsx -e "require('../e2e/tests/support/a11y-db').seedShopScreens().then((ok) => { if (!ok) { console.error('seedShopScreens không ghi được DB tạm'); process.exit(1); } })"
+  # W176: E2E_W176_FLAGS_ON=1 bật mọi cờ mới của đêm 03–04/12 (và mã TUBU1212) trước khi API chạy và web dựng; mặc định không làm gì.
+  if [[ "${E2E_W176_FLAGS_ON:-}" == "1" ]]; then
+    npx tsx -e "require('../e2e/tests/support/w176-flags-db').seedW176FlagsOn().then((ok) => { if (!ok) { console.error('seedW176FlagsOn không ghi được DB tạm'); process.exit(1); } })"
+  fi
 )
 export E2E_BRANDS_SEEDED_BEFORE_BUILD=1
 
