@@ -155,6 +155,7 @@ export const FIELD_LABELS: Record<string, string> = {
   externalReviewId: 'Mã đánh giá trên sàn',
   externalReviewedAt: 'Thời điểm đánh giá trên sàn',
   explanation: 'Giải thích',
+  confirmProductMatch: 'Xác nhận ảnh đúng sản phẩm',
   faqs: 'Câu hỏi thường gặp',
   flashPrice: 'Giá giờ vàng',
   freeShipFrom: 'Miễn phí vận chuyển từ',
