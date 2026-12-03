@@ -2,18 +2,21 @@ import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import {
   PURCHASE_FUNNEL_STEPS,
+  type FunnelSourceDimension,
+  type PurchaseFunnelBySourceDTO,
   type PurchaseFunnelDTO,
   type PurchaseFunnelRow,
   type PurchaseFunnelStep,
   type PurchaseFunnelWindowDTO,
 } from '@tubutree/shared-types';
 import { PrismaService } from '../../prisma/prisma.service';
+import { countFunnelBySource } from './purchase-funnel-source';
 import { VITAL_EVENT_NAMES } from './vitals/vitals-rules';
 
 const HOUR_MS = 3_600_000;
 const DAY_MS = 24 * HOUR_MS;
-const WINDOWS = ['h72', 'd7', 'd30'] as const;
-type Window = (typeof WINDOWS)[number];
+export const WINDOWS = ['h72', 'd7', 'd30'] as const;
+export type Window = (typeof WINDOWS)[number];
 const WINDOW_MS: Record<Window, number> = { h72: 72 * HOUR_MS, d7: 7 * DAY_MS, d30: 30 * DAY_MS };
 
 /** Cùng mức của bảng Theo dõi 72h: ADMIN bấm Làm mới liên tục không dồn truy vấn quét `analytics_events` vào DB. */
@@ -131,6 +134,7 @@ export async function countPurchaseFunnel(
 @Injectable()
 export class PurchaseFunnelService {
   private cache: { at: number; value: Promise<PurchaseFunnelDTO> } | null = null;
+  private readonly sourceCache = new Map<string, { at: number; value: Promise<PurchaseFunnelBySourceDTO> }>();
 
   constructor(private readonly prisma: PrismaService) {}
 
@@ -142,6 +146,26 @@ export class PurchaseFunnelService {
     this.cache = entry;
     value.catch(() => {
       if (this.cache === entry) this.cache = null;
+    });
+    return value;
+  }
+
+  /** Phễu chia theo kênh vào (nguồn hoặc chiến dịch) của MỘT cửa sổ; đệm 60 giây riêng cho từng cặp cửa sổ + cách chia. */
+  getBySource(window: Window, dimension: FunnelSourceDimension, now: Date = new Date()): Promise<PurchaseFunnelBySourceDTO> {
+    const key = `${window}:${dimension}`;
+    const hit = this.sourceCache.get(key);
+    const age = hit ? now.getTime() - hit.at : -1;
+    if (hit && age >= 0 && age < CACHE_TTL_MS) return hit.value;
+    const value = countFunnelBySource(this.prisma, new Date(now.getTime() - WINDOW_MS[window]), now, dimension).then((r) => ({
+      generatedAt: now.toISOString(),
+      window,
+      dimension,
+      ...r,
+    }));
+    const entry = { at: now.getTime(), value };
+    this.sourceCache.set(key, entry);
+    value.catch(() => {
+      if (this.sourceCache.get(key) === entry) this.sourceCache.delete(key);
     });
     return value;
   }
