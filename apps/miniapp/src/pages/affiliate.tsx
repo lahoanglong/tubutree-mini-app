@@ -40,7 +40,7 @@ import { useAuthStore } from '../store/auth';
 import { newIdempotencyKey } from '../utils/idempotency';
 import { PERSONAL_TAX_ID_PATTERN } from '../utils/tax-id';
 import { viOrderStatus } from '../i18n/vi-orders';
-import { Badge, type BadgeTone } from '../components/ui/badge';
+import { Badge } from '../components/ui/badge';
 import { BottomSheet, SheetLayer } from '../components/ui/bottom-sheet';
 import { Button } from '../components/ui/button';
 import { Card } from '../components/ui/card';
