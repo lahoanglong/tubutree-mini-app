@@ -1,3 +1,4 @@
+import { articleLinksToProduct, productLinkNeedle } from './article-product-links';
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import type { Article, Prisma } from '@prisma/client';
 import {
@@ -275,17 +276,24 @@ export class ArticlesService {
     };
   }
 
-  /** Khối "Cẩm nang liên quan" của trang sản phẩm: tối đa 3 bài đã đăng gắn sản phẩm này. Sản phẩm không công khai thì không có gì để hiện. */
+  /**
+   * Khối "Cẩm nang liên quan" của trang sản phẩm: tối đa 3 bài ĐÃ ĐĂNG (nháp không bao giờ lọt). Bài gắn rõ sản phẩm này (`productIds`) đứng trước; kế đó là bài
+   * chỉ nhắc sản phẩm bằng liên kết `/san-pham/<slug>` trong thân bài (dò thô bằng LIKE rồi kiểm lại đúng ranh giới slug). Mỗi nhóm mới nhất trước.
+   * Sản phẩm không công khai thì không có gì để hiện.
+   */
   async relatedForProduct(productSlug: string): Promise<ArticleListItem[]> {
     const product = await this.prisma.product.findFirst({ where: channelProductWhere({ slug: productSlug, ...PUBLIC_PRODUCT_WHERE }), select: { id: true } });
     if (!product) return [];
     const rows = await this.prisma.article.findMany({
-      where: { status: 'PUBLISHED', productIds: { has: product.id } },
+      where: { status: 'PUBLISHED', OR: [{ productIds: { has: product.id } }, { bodyHtml: { contains: productLinkNeedle(productSlug) } }] },
       orderBy: [{ publishedAt: 'desc' }, { id: 'desc' }],
-      take: RELATED_ARTICLES,
-      select: LIST_SELECT,
+      // Lấy dư: một số dòng chỉ khớp LIKE thô (slug dài hơn cùng tiền tố) sẽ bị loại ở bước kiểm lại.
+      take: RELATED_ARTICLES * 4,
+      select: { ...LIST_SELECT, productIds: true, bodyHtml: true },
     });
-    return rows.map(toListItem);
+    const attached = rows.filter((r) => r.productIds.includes(product.id));
+    const mentioned = rows.filter((r) => !r.productIds.includes(product.id) && articleLinksToProduct(r.bodyHtml, productSlug));
+    return [...attached, ...mentioned].slice(0, RELATED_ARTICLES).map(toListItem);
   }
 
   adminList() {
