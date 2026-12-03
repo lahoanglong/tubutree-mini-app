@@ -1,7 +1,7 @@
 jest.mock('axios');
 import axios from 'axios';
 import { Logger } from '@nestjs/common';
-import { ZaloOaMessageClient } from './zalo-oa-message.client';
+import { ZALO_OA_CS_TEXT_MAX, ZaloOaMessageClient } from './zalo-oa-message.client';
 import type { ZaloOaTokenService } from '../zns/zalo-oa-token.service';
 
 const post = axios.post as jest.Mock;
@@ -24,6 +24,23 @@ describe('ZaloOaMessageClient.sendText', () => {
     post.mockResolvedValue({ data: { error: 0, message: 'Success' } });
     expect(await makeClient().sendText('u1', 'Chào bạn')).toBe(true);
     expect(post.mock.calls[0][1]).toEqual({ recipient: { user_id: 'u1' }, message: { text: 'Chào bạn' } });
+  });
+
+  it('khoá hợp đồng gọi: POST v3.0/oa/message/cs, token ở header access_token, hạn 10 giây', async () => {
+    post.mockResolvedValue({ data: { error: 0 } });
+    await makeClient('tok-1').sendText('u1', 'xin chào');
+    expect(post.mock.calls[0][0]).toBe('https://openapi.zalo.me/v3.0/oa/message/cs');
+    expect(post.mock.calls[0][2]).toEqual({ headers: { access_token: 'tok-1' }, timeout: 10000 });
+  });
+
+  it('tin dài hơn giới hạn bị cắt ở đúng giới hạn (kèm dấu …), tin vừa giới hạn giữ nguyên', async () => {
+    post.mockResolvedValue({ data: { error: 0 } });
+    await makeClient().sendText('u1', 'a'.repeat(ZALO_OA_CS_TEXT_MAX));
+    expect(post.mock.calls[0][1].message.text).toHaveLength(ZALO_OA_CS_TEXT_MAX);
+    await makeClient().sendText('u1', 'b'.repeat(ZALO_OA_CS_TEXT_MAX + 500));
+    const cut = post.mock.calls[1][1].message.text as string;
+    expect(cut).toHaveLength(ZALO_OA_CS_TEXT_MAX);
+    expect(cut.endsWith('…')).toBe(true);
   });
 
   it('HTTP 200 nhưng body { error: -230 } → false và log mã lẫn lời của Zalo', async () => {

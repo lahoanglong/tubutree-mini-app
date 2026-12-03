@@ -7,11 +7,14 @@ import { ZaloOaTokenService } from '../zns/zalo-oa-token.service';
  * tin nhắn văn bản tự do, chỉ gửi được trong cửa sổ 48h kể từ tương tác cuối của user
  * (§ docs/2026-07-05-retention-ctv-conversion-research.md). Dùng cho CSKH quick-reply/auto-reply.
  *
- * TODO xác nhận lại endpoint/format request chính xác với tài liệu chính thức Zalo OA (Send API)
- * lúc go-live — request body dưới đây theo cấu trúc `recipient.user_id` + `message.text` chuẩn
- * OA Send API tại thời điểm viết, có thể cần điều chỉnh khi đăng ký quyền gửi tin CSKH thật.
+ * Hợp đồng gọi (endpoint, header `access_token`, thân `recipient.user_id` + `message.text`, trả `error: 0`) chưa đối chiếu với tài liệu
+ * chính thức (trang tài liệu Zalo dựng bằng JS, máy không đọc được) và chưa thử với token thật: các bước chủ làm khi go-live nằm ở
+ * docs/launch/zalo-oa-cs-golive-checklist.md. Không thêm số mã lỗi Zalo ở đây khi chưa thấy tài liệu.
  */
 /** FOLLOWER / NOT_FOLLOWER: Zalo trả rõ. UNKNOWN: chưa cấu hình token, lỗi mạng, mã lỗi Zalo, hay thân lạ (vd không có `user_is_follower`). */
+/** Giới hạn độ dài tin văn bản CSKH (nguồn thứ cấp: tài liệu SDK bên thứ ba; chưa xác nhận ở tài liệu Zalo). Vượt thì cắt, không để Zalo từ chối cả tin. */
+export const ZALO_OA_CS_TEXT_MAX = 2000;
+
 export type ZaloOaFollowStatus = 'FOLLOWER' | 'NOT_FOLLOWER' | 'UNKNOWN';
 
 @Injectable()
@@ -30,7 +33,7 @@ export class ZaloOaMessageClient {
   /**
    * Người dùng có đang quan tâm OA không, qua API thông tin người dùng của OA (chỉ đọc). Chỉ `user_is_follower === true` mới là FOLLOWER: thân
    * không mang trường này (định dạng Zalo đổi, OA không có quyền đọc) thì UNKNOWN, nơi gọi coi như chưa quan tâm và không gửi.
-   * TODO go-live: đối chiếu tên trường với tài liệu Zalo OA API v3 khi có token thật.
+   * Tên trường `user_is_follower` chờ đối chiếu với token thật (docs/launch/zalo-oa-cs-golive-checklist.md, bước 3).
    */
   async followerStatus(zaloUserId: string): Promise<ZaloOaFollowStatus> {
     const accessToken = await this.tokens.getAccessToken();
@@ -64,7 +67,7 @@ export class ZaloOaMessageClient {
     try {
       const res = await axios.post(
         this.baseUrl,
-        { recipient: { user_id: zaloUserId }, message: { text } },
+        { recipient: { user_id: zaloUserId }, message: { text: text.length > ZALO_OA_CS_TEXT_MAX ? `${text.slice(0, ZALO_OA_CS_TEXT_MAX - 1)}…` : text } },
         { headers: { access_token: accessToken }, timeout: 10000 },
       );
       // Zalo trả HTTP 200 kèm lỗi nghiệp vụ trong body (hết cửa sổ 48h, token hết hạn...): chỉ `error === 0` là đã gửi.
