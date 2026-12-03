@@ -36,7 +36,7 @@ export interface BulkLine {
   /** Lý do bỏ qua dòng này (null = sẽ được áp dụng). */
   skip: string | null;
   /** Giá trị máy chủ dùng khi ghi, theo loại thao tác. */
-  write: { isActive?: boolean; tagsBefore?: string[]; tagsAfter?: string[]; flashPrice?: number; quota?: number } | null;
+  write: { isActive?: boolean; tagsBefore?: string[]; tagsAfter?: string[]; flashPrice?: number; quota?: number; perUserLimit?: number } | null;
 }
 
 export interface BulkPlan {

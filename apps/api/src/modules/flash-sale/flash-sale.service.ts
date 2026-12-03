@@ -917,6 +917,55 @@ export class FlashSaleService {
   }
 
   /**
+   * Tạo đợt kèm toàn bộ món trong MỘT giao dịch (sửa hàng loạt của admin): đợt, mọi dòng và việc `inTx` (ghi audit) cùng commit hoặc cùng huỷ.
+   * Khác gọi `createSale` rồi `addItem` từng dòng: (1) hai admin áp cùng lúc không để lại đợt rỗng đang bật, vì khoá `flash.item_clash` được giữ rồi
+   * kiểm trùng khung giờ lại ngay trong giao dịch, bên sau thấy dòng của bên trước và bị từ chối cả đợt; (2) số truy vấn không tăng theo số dòng
+   * (không còn vòng lặp từng `addItem` quá giới hạn 20 giây của web); (3) không còn trạng thái đợt dở dang. Luật từng dòng GIỐNG `addItem`
+   * (`itemProblem` trên giá đang bán đọc lại lúc ghi, trùng khung giờ dưới khoá). Một dòng sai thì từ chối cả đợt (400 kèm tên dòng đầu tiên): kế hoạch
+   * vừa xem trước hợp lệ, nên dòng sai nghĩa là dữ liệu đã đổi, admin xem trước lại. Chỉ quản trị viên gọi (không có trần nhân viên).
+   */
+  async createSaleWithItems(
+    adminId: string,
+    dto: { title: string; startAt: string; endAt: string },
+    items: readonly { variationId: string; flashPrice: number; quota: number; perUserLimit?: number }[],
+    inTx?: (tx: Prisma.TransactionClient, sale: { id: string }, effective: { variationId: string; flashPrice: number; quota: number; perUserLimit: number }[]) => Promise<void>,
+  ) {
+    const startAt = new Date(dto.startAt);
+    const endAt = new Date(dto.endAt);
+    assertSaleWindow(startAt, endAt, await this.maxSaleDays());
+    if (items.length === 0) throw new BadRequestException('Không có dòng nào để đưa vào đợt.');
+    const ids = [...new Set(items.map((it) => it.variationId))];
+    if (ids.length !== items.length) throw new BadRequestException('Một phân loại xuất hiện hai lần trong đợt.');
+    const defaultLimit = await this.config.get<number>('flashsale.default_per_user_limit', 5);
+    const write = this.prisma.$transaction(
+      async (tx) => {
+        await this.lockItemClash(tx);
+        // Giá và tồn đọc SAU khi giữ khoá và khoá chia sẻ các phân loại tới lúc commit: đồng bộ Pancake đổi giá giữa lúc đọc và lúc ghi (kể cả lúc đang đợi
+        // khoá) sẽ phải chờ, không để giá flash đã xem trước rơi vào mức giảm quá trần trên giá mới.
+        await tx.$queryRaw`SELECT "id" FROM "variations" WHERE "id" IN (${Prisma.join(ids)}) FOR SHARE`;
+        const variations = await tx.variation.findMany({ where: { id: { in: ids } }, select: { id: true, salePrice: true, retailPrice: true, stock: true } });
+        const byId = new Map(variations.map((v) => [v.id, v]));
+        const effective: { variationId: string; flashPrice: number; quota: number; perUserLimit: number }[] = [];
+        for (const it of items) {
+          const v = byId.get(it.variationId);
+          if (!v) throw new BadRequestException('Biến thể không tồn tại.');
+          const problem = await this.itemProblem(v, it.flashPrice, it.quota);
+          if (problem) throw new BadRequestException(`${problem} (phân loại ${it.variationId}). Xem trước lại rồi áp dụng.`);
+          effective.push({ variationId: it.variationId, flashPrice: it.flashPrice, quota: it.quota, perUserLimit: it.perUserLimit ?? defaultLimit });
+        }
+        const sale = await tx.flashSale.create({ data: { title: dto.title, startAt, endAt, createdBy: adminId } });
+        // Dưới khoá: dòng của đợt bên kia vừa commit đã thấy được. Ném BadRequest làm huỷ cả đợt vừa tạo.
+        await this.assertNoItemClash(tx, sale.id, ids, startAt, endAt);
+        await tx.flashSaleItem.createMany({ data: effective.map((e) => ({ flashSaleId: sale.id, variationId: e.variationId, flashPrice: e.flashPrice, quota: e.quota, perUserLimit: e.perUserLimit })) });
+        if (inTx) await inTx(tx, sale, effective);
+        return sale;
+      },
+      { timeout: 15_000 },
+    );
+    return this.afterPriceWrite(write);
+  }
+
+  /**
    * Trần mỗi đơn của nhân viên (coupon.staff_max_amount_vnd) áp cho CẢ ĐƠN, không cho từng dòng: một khách mua đủ mọi sản
    * phẩm flash của các đợt cùng người tạo đang chạy cùng lúc, mỗi sản phẩm đủ số suất mỗi khách, được giảm bằng tổng của
    * (giá gốc − giá flash) × suất mỗi khách. Tính cả dòng quản trị viên thêm vào đợt của nhân viên vì chưa lưu được người thêm
