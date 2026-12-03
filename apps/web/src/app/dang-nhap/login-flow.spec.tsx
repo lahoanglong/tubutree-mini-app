@@ -647,6 +647,15 @@ describe('/dang-nhap?zalo_unavailable=1 (Zalo trả -14029)', () => {
     expect(byText(container, 'a', 'Mở trên Zalo')).toBeNull();
     expect(container.querySelector('input[type="email"]')).not.toBeNull();
   });
+
+  it('không hứa mã chào mừng "khi đăng nhập Zalo" khi trang vừa báo Zalo chưa dùng được', async () => {
+    mocks.search = new URLSearchParams({ zalo_unavailable: '1' });
+    mocks.config.mockResolvedValue({ newCustomer: { welcomeVoucher: { amount: 70000, minOrder: 199000 } } });
+    const { container } = mount(<LoginPage />);
+    await flush();
+    expect(container.querySelector('[data-testid="zalo-unavailable"]')).not.toBeNull();
+    expect(container.querySelector('[data-testid="login-benefit"]')).toBeNull();
+  });
 });
 
 describe('/dang-nhap — Google chỉ hiện khi API có khoá', () => {

@@ -31,7 +31,7 @@ import { SITE_URL } from '@/lib/site';
 import { pickerQuery } from '@tubutree/app-core/queries/storefront';
 import { fillCopy } from '@tubutree/app-core/shop-copy';
 import { featuredAffiliateProducts } from '@tubutree/app-core/commerce/affiliate-share';
-import { affiliateLinkCaption, affiliateLinkPath, affiliateLinkPoster, affiliateLinkTitle, commissionUnlockNote, LINK_BUILDER_COPY, LINK_POSTER_COPY } from '@tubutree/app-core/commerce/affiliate-deep-link';
+import { affiliateLinkCaption, affiliateLinkPath, affiliateLinkPoster, affiliateLinkTitle, commissionStatusNote, LINK_BUILDER_COPY, payoutDateNote, LINK_POSTER_COPY } from '@tubutree/app-core/commerce/affiliate-deep-link';
 import { ctvShareMetrics } from '@tubutree/app-core/commerce/ctv-share-card';
 import { welcomeOfferOf } from '@tubutree/app-core/commerce/share-offer';
 import { ReferralShareCard } from '@/components/affiliate/referral-share-card';
@@ -311,6 +311,7 @@ function MiniStat({ label, value }: { label: string; value: string }) {
 
 function PayoutRow({ p }: { p: AffiliatePayout }) {
   const m = PAYOUT_META[p.status];
+  const dateNote = payoutDateNote(p, formatDate);
   return (
     <li className="border-b border-stone-200 py-2">
       <div className="flex items-center justify-between gap-2">
@@ -334,6 +335,7 @@ function PayoutRow({ p }: { p: AffiliatePayout }) {
           Lý do: {p.rejectionReason ?? 'không ghi lý do'}. Hoa hồng đã trở lại mục Có thể chuyển vào Ví.
         </div>
       )}
+      {dateNote && <div className="text-xs text-stone-600">{dateNote}</div>}
       {p.bankRef && <div className="text-xs text-stone-600">Mã giao dịch: {p.bankRef}</div>}
     </li>
   );
@@ -341,7 +343,7 @@ function PayoutRow({ p }: { p: AffiliatePayout }) {
 
 function CommissionRow({ c }: { c: Commission }) {
   const m = c.withdrawing ? WITHDRAWING_META : COMMISSION_META[c.status];
-  const unlock = commissionUnlockNote(c, formatDate);
+  const unlock = commissionStatusNote(c, formatDate);
   return (
     <li className="flex items-center justify-between gap-2 border-b border-stone-200 py-2">
       <div className="min-w-0">

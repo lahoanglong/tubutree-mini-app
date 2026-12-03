@@ -67,7 +67,7 @@ import { miniAppLink } from '../utils/miniapp-link';
 import { pickerProducts } from '../services/storefront-api';
 import { AffiliateFeaturedProducts } from '../components/affiliate/featured-products';
 import { featuredAffiliateProducts } from '@tubutree/app-core/commerce/affiliate-share';
-import { affiliateLinkCaption, affiliateLinkPath, affiliateLinkPoster, affiliateLinkTitle, commissionUnlockNote, LINK_BUILDER_COPY, LINK_POSTER_COPY } from '@tubutree/app-core/commerce/affiliate-deep-link';
+import { affiliateLinkCaption, affiliateLinkPath, affiliateLinkPoster, affiliateLinkTitle, commissionStatusNote, LINK_BUILDER_COPY, payoutDateNote, LINK_POSTER_COPY } from '@tubutree/app-core/commerce/affiliate-deep-link';
 import { ctvShareMetrics } from '@tubutree/app-core/commerce/ctv-share-card';
 import { welcomeOfferOf } from '@tubutree/app-core/commerce/share-offer';
 import { ReferralShareCard } from '../components/affiliate/referral-share-card';
@@ -899,9 +899,9 @@ function Dashboard() {
                         {viOrderStatus[c.orderStatus] ?? c.orderStatus}
                       </Text>
                     )}
-                    {commissionUnlockNote(c, formatDate) && (
+                    {commissionStatusNote(c, formatDate) && (
                       <Text variant="caption" tone="tertiary" as="div">
-                        {commissionUnlockNote(c, formatDate)}
+                        {commissionStatusNote(c, formatDate)}
                       </Text>
                     )}
                   </div>
@@ -1287,6 +1287,7 @@ function TransferForm({
 
 function PayoutRow({ p }: { p: AffiliatePayout }) {
   const m = PAYOUT_META[p.status];
+  const dateNote = payoutDateNote(p, formatDate);
   return (
     <div style={{ padding: '8px 0', borderBottom: '1px solid var(--color-border-subtle)' }}>
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
@@ -1310,6 +1311,11 @@ function PayoutRow({ p }: { p: AffiliatePayout }) {
       {p.status === 'REJECTED' && (
         <Text variant="caption" tone="danger" as="div">
           Lý do: {p.rejectionReason ?? 'không ghi lý do'}. Hoa hồng đã trở lại mục Có thể chuyển vào Ví.
+        </Text>
+      )}
+      {dateNote && (
+        <Text variant="caption" tone="tertiary" as="div">
+          {dateNote}
         </Text>
       )}
       {p.bankRef && (

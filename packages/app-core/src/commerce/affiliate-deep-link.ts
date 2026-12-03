@@ -200,6 +200,31 @@ export function commissionUnlockNote(c: { status: string; unlockEstimateAt?: str
   return `Dự kiến chốt từ ${formatDate(c.unlockEstimateAt)} nếu không có đổi/trả`;
 }
 
+const validDate = (iso?: string | null): iso is string => !!iso && !Number.isNaN(Date.parse(iso));
+
+/**
+ * Dòng phụ của một khoản hoa hồng theo trạng thái: LOCKED giữ ngày chốt dự kiến; APPROVED/PAID nêu ngày thật (API đã trả `approvedAt`/`paidAt`);
+ * REJECTED nêu nguyên nhân (đơn huỷ hoặc trả hàng). Thiếu ngày (API cũ) thì không in dòng.
+ */
+export function commissionStatusNote(
+  c: { status: string; unlockEstimateAt?: string | null; awaitingPayment?: boolean; approvedAt?: string | null; paidAt?: string | null },
+  formatDate: (iso: string) => string,
+): string | null {
+  if (c.status === 'LOCKED') return commissionUnlockNote(c, formatDate);
+  if (c.status === 'APPROVED' && validDate(c.approvedAt)) return `Đã chốt ngày ${formatDate(c.approvedAt)}`;
+  if (c.status === 'PAID' && validDate(c.paidAt)) return `Đã trả ngày ${formatDate(c.paidAt)}`;
+  if (c.status === 'REJECTED') return 'Khoản này không được tính hoa hồng. Cần biết lý do, nhắn hỗ trợ';
+  return null;
+}
+
+/** Dòng ngày của lệnh chuyển hoa hồng: ngày duyệt, ngày chuyển hoặc ngày từ chối. Lệnh mới gửi (REQUESTED) đã có ngày gửi ở dòng trên. */
+export function payoutDateNote(p: { status: string; reviewedAt: string | null; paidAt: string | null }, formatDate: (iso: string) => string): string | null {
+  if (p.status === 'PAID' && validDate(p.paidAt)) return `Đã chuyển ngày ${formatDate(p.paidAt)}`;
+  if (p.status === 'APPROVED' && validDate(p.reviewedAt)) return `Đã duyệt ngày ${formatDate(p.reviewedAt)}`;
+  if (p.status === 'REJECTED' && validDate(p.reviewedAt)) return `Từ chối ngày ${formatDate(p.reviewedAt)}`;
+  return null;
+}
+
 /** Một lựa chọn danh mục trong bộ tạo link. */
 export interface LinkCategoryOption {
   id: string;
