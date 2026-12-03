@@ -163,7 +163,7 @@ describe('ProductBulkService — TAGS', () => {
     const plan = await svc.preview({ kind: 'TAGS', productIds: ['p1', 'p2'], add: ['12.12', 'BÁN CHẠY'] });
     const by = Object.fromEntries(plan.lines.map((l) => [l.productId, l]));
     expect(by.p1!.write).toEqual({ tagsBefore: ['bán chạy'], tagsAfter: ['bán chạy', '12.12'] });
-    expect(by.p2!.write).toEqual({ tagsBefore: [], tagsAfter: ['12.12', 'BÁN CHẠY'] });
+    expect(by.p2!.write).toEqual({ tagsBefore: [], tagsAfter: ['12.12', 'bán chạy'] }); // nhãn lưu chữ thường (tìm kiếm so chữ thường)
     expect(by.p2!.before).toBe('(không có nhãn)');
   });
 

@@ -47,10 +47,13 @@ export interface BulkPlan {
   planHash: string;
 }
 
-/** Nhãn: bỏ khoảng trắng thừa, tối đa BULK_TAG_MAX_LEN ký tự, chỉ chữ/số/dấu cách/`. - _ / :` (nhãn chiến dịch như "12.12", "Tết 2027"). Sai trả null. */
+/**
+ * Nhãn: bỏ khoảng trắng thừa, tối đa BULK_TAG_MAX_LEN ký tự, chỉ chữ/số/dấu cách/`. - _ / :` (nhãn chiến dịch như "12.12", "tết 2027"). Sai trả null.
+ * Lưu bằng chữ thường: tìm kiếm của cửa hàng so nhãn bằng `tags @> ARRAY[chữ thường]`, nên nhãn có chữ hoa gắn hàng loạt sẽ không bao giờ khớp.
+ */
 export function normalizeTag(raw: unknown): string | null {
   if (typeof raw !== 'string') return null;
-  const t = raw.normalize('NFC').replace(/\s+/g, ' ').trim();
+  const t = raw.normalize('NFC').replace(/\s+/g, ' ').trim().toLocaleLowerCase('vi');
   if (t.length === 0 || t.length > BULK_TAG_MAX_LEN) return null;
   if (!/^[\p{L}\p{N} .\-_/:]+$/u.test(t)) return null;
   return t;
