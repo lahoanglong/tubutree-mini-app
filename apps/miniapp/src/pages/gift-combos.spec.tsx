@@ -6,7 +6,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 // Trang Bộ quà tặng & combo khởi đầu (Mini App): cùng dữ liệu và luật với web /bo-qua-tang.
 
-const mocks = vi.hoisted(() => ({ navigate: vi.fn(), coreGet: vi.fn(), addAll: vi.fn(), notify: vi.fn() }));
+const mocks = vi.hoisted(() => ({ navigate: vi.fn(), coreGet: vi.fn(), addAll: vi.fn(), notify: vi.fn(), share: vi.fn(), referralCode: 'CTV123' as string | null }));
 vi.mock('zmp-ui', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   Page: ({ children }: { children: ReactNode }) => <div className="zaui-page">{children}</div>,
@@ -16,6 +16,11 @@ vi.mock('../services/core-http', () => ({ coreHttp: { get: mocks.coreGet } }));
 vi.mock('../services/cart-batch', () => ({ addAllToCart: mocks.addAll }));
 vi.mock('../hooks/use-notify', () => ({ useNotify: () => ({ notify: mocks.notify }) }));
 vi.mock('../utils/haptic', () => ({ haptic: vi.fn() }));
+vi.mock('../components/share-sheet', () => ({ useShareWithFallback: () => mocks.share }));
+vi.mock('../store/auth', () => {
+  const state = () => ({ status: 'authenticated', user: mocks.referralCode ? { referralCode: mocks.referralCode } : { referralCode: null } });
+  return { useAuthStore: (sel?: (s: ReturnType<typeof state>) => unknown) => (sel ? sel(state()) : state()) };
+});
 
 import GiftCombosPage from './gift-combos';
 
@@ -50,6 +55,34 @@ beforeEach(() => {
     throw new Error(`đường dẫn lạ ${path}`);
   });
   mocks.addAll.mockResolvedValue({});
+});
+
+describe('GiftCombosPage (Mini App): chia sẻ thẻ Zalo kèm mã giới thiệu (tubu-w119)', () => {
+  it('nút chia sẻ ở đầu trang: thẻ có tên, lời mời, ảnh món đầu; link /gift-combos kèm mã của người chia sẻ, chép dự phòng là link zalo.me đủ mã', async () => {
+    const c1 = combo('c1', ['a', 120_000], ['b', 85_000]);
+    c1.items[0]!.product = { ...c1.items[0]!.product, thumbnail: 'https://img.test/a.jpg' } as never;
+    landing = { ...landing, combos: [c1] };
+    renderPage();
+    await screen.findByTestId('gift-combos-list');
+    fireEvent.click(screen.getByRole('button', { name: 'Chia sẻ Bộ quà tặng' }));
+    await waitFor(() => expect(mocks.share).toHaveBeenCalledTimes(1));
+    const [params, fallback] = mocks.share.mock.calls[0]!;
+    expect(params).toMatchObject({ title: 'Bộ quà tặng & combo khởi đầu', thumbnail: 'https://img.test/a.jpg', path: '/gift-combos?ref=CTV123' });
+    expect(String(params.description).length).toBeGreaterThan(0);
+    expect(fallback).toMatch(/^https:\/\/zalo\.me\/s\/\d+\/gift-combos\?ref=CTV123$/);
+  });
+
+  it('khách chưa có mã: link thường, không đứng tên mã nào; bấm đúp chỉ chia sẻ một lần', async () => {
+    mocks.referralCode = null;
+    renderPage();
+    const btn = await screen.findByRole('button', { name: 'Chia sẻ Bộ quà tặng' });
+    fireEvent.click(btn);
+    fireEvent.click(btn);
+    await waitFor(() => expect(mocks.share).toHaveBeenCalled());
+    expect(mocks.share).toHaveBeenCalledTimes(1);
+    expect(mocks.share.mock.calls[0]![0].path).toBe('/gift-combos');
+    mocks.referralCode = 'CTV123';
+  });
 });
 
 describe('GiftCombosPage (Mini App)', () => {

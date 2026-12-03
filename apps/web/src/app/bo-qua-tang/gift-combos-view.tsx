@@ -16,6 +16,7 @@ import { EmptyState } from '@/components/empty-state';
 import { Card, ComboCard, Icon, ListRow, Skeleton, Text } from '@/components/mini';
 import { RefillLandingEntry } from '@/components/refill/refill-landing-entry';
 import { ErrorState } from '@/components/ui/error-state';
+import ShareButton from '@/components/share-button';
 import { PageHeader } from '@/components/ui/page-header';
 import { coreHttp } from '@/lib/core-http';
 import { loadErrorText } from '@/lib/error-text';
@@ -80,7 +81,12 @@ export default function GiftCombosView({ initial, initialFetchedAt }: { initial?
   return (
     <>
       {xmas && <ChristmasStyles />}
-      <PageHeader title={title} backHref="/" />
+      <PageHeader
+        title={title}
+        backHref="/"
+        // Chia sẻ combo kiểu sàn: link /bo-qua-tang kèm mã giới thiệu của người chia sẻ (ShareButton), thẻ chia sẻ mang tên và lời mời của trang.
+        actions={<ShareButton title={title} path="/bo-qua-tang" description={fillCopy('giftCombos.metaDescription')} />}
+      />
       <Text variant="body-sm" tone="secondary" as="p" style={{ marginTop: 'var(--space-stack-sm)' }}>
         {fillCopy('giftCombos.intro')}
       </Text>

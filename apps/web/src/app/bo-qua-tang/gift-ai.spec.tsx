@@ -10,6 +10,7 @@ const mocks = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn(), addAll: vi.fn(), 
 vi.mock('@/lib/core-http', () => ({ coreHttp: { get: mocks.get, post: mocks.post } }));
 vi.mock('@/lib/shop-combo', () => ({ addAllToCart: mocks.addAll }));
 vi.mock('@/lib/auth-phase', () => ({ useAuthPhase: () => mocks.phase }));
+vi.mock('@/lib/auth-context', () => ({ useAuth: () => ({ user: null, status: 'guest', initialized: true }) }));
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: mocks.push }), usePathname: () => '/bo-qua-tang' }));
 vi.mock('@/lib/use-public-config', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),

@@ -187,6 +187,25 @@ export function productMetaDescription(p: DescribedProduct): string {
   return withShopSentence(text, max, tubuSells(p));
 }
 
+const SHARE_CARD_MAX = 200;
+/** Giá từ 1.000đ trở xuống là giá lỗi sót từ đồng bộ (cùng ngưỡng `PRICE_ANOMALY_MAX_VND` của API): không lên thẻ chia sẻ. */
+const SANE_SHARE_PRICE_MIN = 1_001;
+
+/**
+ * Mô tả cho thẻ chia sẻ (og:description, twitter): mở bằng dòng giá ("Giá 150.000đ." hoặc "Giá từ 90.000đ." khi nhiều phân loại giá khác nhau) để
+ * khách thấy giá ngay trong tin Zalo/Facebook, rồi tới mô tả. Giá là giá niêm yết đang bán của phân loại (`salePrice ?? retailPrice`), không tính Giờ vàng
+ * (trang dựng tĩnh 5 phút, không biết đợt). Không có giá hợp lệ thì chỉ trả mô tả. Mô tả meta của <head> giữ nguyên (đã chỉnh cho SEO).
+ */
+export function shareCardDescription(p: { variations: readonly Pick<VariationDetail, 'retailPrice' | 'salePrice'>[] }, description: string): string {
+  const prices = p.variations.map((v) => v.salePrice ?? v.retailPrice).filter((n) => Number.isFinite(n) && n >= SANE_SHARE_PRICE_MIN);
+  if (prices.length === 0) return description;
+  const low = Math.min(...prices);
+  const high = Math.max(...prices);
+  const fmt = (n: number) => `${n.toLocaleString('vi-VN')}đ`;
+  const lead = `${low === high ? 'Giá' : 'Giá từ'} ${fmt(low)}.`;
+  return trimAtWord(`${lead} ${description}`, SHARE_CARD_MAX);
+}
+
 /** Tình trạng bán cho JSON-LD: gian hàng tạm nghỉ → hết hàng, đã ngừng bán → Discontinued, còn lại theo tồn kho. */
 export function productAvailability(p: Pick<ProductDetail, 'variations' | 'fulfiller'>): string {
   const f = p.fulfiller;

@@ -82,8 +82,8 @@ export const EXCLUDED_PREFIXES: readonly string[] = [
   '/checkout/return',
 ];
 
-/** Tham số được chuyển sang Mini App (nguồn, giới thiệu, thẻ, tab); mọi tham số khác bị bỏ để không mang dữ liệu lạ sang Zalo. */
-export const MINIAPP_KEEP_PARAMS: readonly string[] = ['ref', 'src', 'card', 'l', 'tab', 'utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'utm_term'];
+/** Tham số được chuyển sang Mini App (nguồn, giới thiệu, slug gian hàng CTV `s`, thẻ, tab); mọi tham số khác bị bỏ để không mang dữ liệu lạ sang Zalo. */
+export const MINIAPP_KEEP_PARAMS: readonly string[] = ['ref', 's', 'src', 'card', 'l', 'tab', 'utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'utm_term'];
 
 const PRIMARY_HOSTS = new Set(['tubutree.com', 'www.tubutree.com']);
 /** Máy dev và bộ kiểm e2e chạy trên localhost; không có trên PROD. */

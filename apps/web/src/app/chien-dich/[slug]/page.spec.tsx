@@ -177,6 +177,8 @@ describe('/chien-dich/[slug] — trang chiến dịch (server)', () => {
     expect(meta.title).toBe('Giữa Thu');
     expect(meta.description).toBe('Giảm sâu mùa trăng');
     expect((meta.openGraph as { images: string[] }).images).toEqual(['https://img.test/giua-thu.jpg']);
+    // tubu-w119: thẻ lớn cho link chia sẻ, cùng ảnh với og:image.
+    expect(meta.twitter).toMatchObject({ card: 'summary_large_image', images: ['https://img.test/giua-thu.jpg'] });
     mocks.get.mockRejectedValue(new FakeNotFound('/campaigns/giua-thu'));
     expect((await generateMetadata({ params })).title).toBe('Chương trình');
   });

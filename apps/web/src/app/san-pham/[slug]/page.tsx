@@ -33,7 +33,7 @@ import { refillEntryLink } from '@/lib/refill-entry';
 import { defaultVariationFor, runningFlash } from '@/lib/flash-price';
 import { FlashSalesSeed } from '@/lib/use-flash-sales';
 import { isRetailOnly } from '@/lib/pdp-logic';
-import { galleryImages, jsonLdScript, plainText, productMetaDescription, productTitle } from '@/lib/product-seo';
+import { galleryImages, jsonLdScript, plainText, productMetaDescription, productTitle, shareCardDescription } from '@/lib/product-seo';
 import { pdpJsonLd } from '@/lib/seo/pdp-structured-data';
 import { ogBase, withBrand } from '@/lib/og';
 import { SITE_URL } from '@/lib/site';
@@ -80,13 +80,15 @@ export async function generateMetadata({
   const description = productMetaDescription(product);
   const path = `/san-pham/${encodeURIComponent(product.slug)}`;
   const images = galleryImages(product).slice(0, 4);
+  // Thẻ chia sẻ (Zalo, Facebook) mở bằng giá; <meta description> của trang giữ bản SEO.
+  const cardDescription = shareCardDescription(product, description);
   return {
     title,
     description,
     // Canonical không kèm ?ref=/utm: link CTV chia sẻ là cùng một trang, không được tính là bản trùng.
     alternates: { canonical: path },
-    openGraph: { ...ogBase, url: path, title: withBrand(title), description, images: images.length > 0 ? images : ogBase.images },
-    twitter: { card: 'summary_large_image', title: withBrand(title), description, images: images.length > 0 ? images : ogBase.images.map((i) => i.url) },
+    openGraph: { ...ogBase, url: path, title: withBrand(title), description: cardDescription, images: images.length > 0 ? images : ogBase.images },
+    twitter: { card: 'summary_large_image', title: withBrand(title), description: cardDescription, images: images.length > 0 ? images : ogBase.images.map((i) => i.url) },
   };
 }
 
