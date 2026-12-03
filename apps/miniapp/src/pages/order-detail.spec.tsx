@@ -1353,6 +1353,25 @@ describe('OrderDetailPage — ngày giao dự kiến, ảnh món, ghi chú (R-9,
     await screen.findByText('TT001');
     expect(screen.queryByText('Ghi chú')).toBeNull();
   });
+
+  it('đơn gói quà: MỘT dòng chỉ đọc "Gói quà + thiệp: lời chúc", không hiện dòng lưu trữ [Gói quà]; ghi chú thường vẫn hiện riêng', async () => {
+    mocks.fetchOrder.mockResolvedValue({ ...ORDER, note: '[Gói quà] Thiệp: Chúc cả nhà năm mới\nGọi trước khi giao' });
+    renderPage();
+    const line = await screen.findByTestId('order-gift-wrap');
+    expect(line).toHaveTextContent('Gói quà + thiệp: Chúc cả nhà năm mới');
+    expect(screen.getAllByTestId('order-gift-wrap')).toHaveLength(1);
+    expect(screen.getByText('Gọi trước khi giao')).toBeInTheDocument();
+    expect(document.body.textContent).not.toContain('[Gói quà]');
+    expect(document.body.textContent).not.toContain('Thiệp:');
+  });
+
+  it('đơn gói quà không thiệp và không ghi chú thường: chỉ một dòng "Gói quà, không kèm thiệp" dưới tiêu đề Ghi chú', async () => {
+    mocks.fetchOrder.mockResolvedValue({ ...ORDER, note: '[Gói quà] Không thiệp' });
+    renderPage();
+    expect(await screen.findByTestId('order-gift-wrap')).toHaveTextContent('Gói quà, không kèm thiệp');
+    expect(screen.getByText('Ghi chú')).toBeInTheDocument();
+    expect(document.body.textContent).not.toContain('[Gói quà]');
+  });
 });
 
 describe('OrderDetailPage: tài khoản hoàn tiền mặc định của tấm huỷ nạp mỗi lần mở một lần, không ghi đè chữ đã gõ (W118A)', () => {

@@ -97,6 +97,9 @@ export const SHOP_COPY: Record<string, string> = {
   'order.share.more': 'và {n} sản phẩm khác',
   'order.share.total': 'Tổng tiền: {amount}',
   'order.share.track': 'Theo dõi đơn: {url}',
+  // Dòng chỉ đọc ở khối Ghi chú của chi tiết đơn (web + Mini): lựa chọn gói quà lúc đặt (`orderGiftWrap`), không sửa được ở tấm sửa đơn.
+  'order.giftWrapCard': 'Gói quà + thiệp: {message}',
+  'order.giftWrapNoCard': 'Gói quà, không kèm thiệp',
   // Khối "Sản phẩm hoa hồng nổi bật" của CTV và lời giới thiệu kèm link (commerce/affiliate-share.ts)
   'ctv.featured.title': 'Sản phẩm hoa hồng nổi bật',
   'ctv.featured.eyebrow': 'Chia sẻ nhanh',

@@ -861,6 +861,30 @@ describe('/tai-khoan/don-hang/[code] — ngày giao dự kiến, ảnh món, ghi
     expect(container.textContent).toContain('Gọi trước khi giao');
   });
 
+  it('đơn gói quà: MỘT dòng chỉ đọc "Gói quà + thiệp: lời chúc" dưới tiêu đề Ghi chú, không hiện dòng lưu trữ [Gói quà]; ghi chú thường vẫn hiện', async () => {
+    mocks.order = shipping({ note: '[Gói quà] Thiệp: Chúc cả nhà năm mới\nGọi trước khi giao' });
+    const { container } = await mount();
+    const lines = container.querySelectorAll('[data-testid="order-gift-wrap"]');
+    expect(lines).toHaveLength(1);
+    expect(lines[0]!.textContent).toBe('Gói quà + thiệp: Chúc cả nhà năm mới');
+    expect(lines[0]!.closest('section')!.querySelector('h2')!.textContent).toBe('Ghi chú');
+    expect(container.textContent).toContain('Gọi trước khi giao');
+    expect(container.textContent).not.toContain('[Gói quà]');
+    expect(container.textContent).not.toContain('Thiệp:');
+  });
+
+  it('đơn gói quà không thiệp, không ghi chú thường: một dòng "Gói quà, không kèm thiệp"; đơn thường không có dòng này', async () => {
+    mocks.order = shipping({ note: '[Gói quà] Không thiệp' });
+    const first = await mount();
+    expect(first.container.querySelector('[data-testid="order-gift-wrap"]')!.textContent).toBe('Gói quà, không kèm thiệp');
+    expect(first.container.textContent).not.toContain('[Gói quà]');
+    mounted.forEach((m) => m.unmount());
+    mounted = [];
+    mocks.order = shipping({ note: 'Gọi trước khi giao' });
+    const second = await mount();
+    expect(second.container.querySelector('[data-testid="order-gift-wrap"]')).toBeNull();
+  });
+
   const orderOf = (el: Element) => Number(/(?:^|\s)order-\[?(\d+)\]?(?:\s|$)/.exec(el.className)?.[1] ?? 0);
   const blockOrder = (root: Element, heading: string) => {
     const h = Array.from(root.querySelectorAll('h2')).find((e) => e.textContent?.trim() === heading)!;
@@ -980,6 +1004,22 @@ describe('/tai-khoan/don-hang/[code] — khách tự sửa địa chỉ và ghi 
     await flush(4);
     expect(container.querySelector('[data-testid="order-edit-sheet-stub"]')).not.toBeNull();
     expect(editSheet.props).toMatchObject({ code: 'TB-9', note: 'Gọi trước', split: false, address: expect.objectContaining({ recipient: 'Nguyễn An' }) });
+  });
+
+  it('đơn gói quà: tấm sửa nhận ghi chú thường (không dòng [Gói quà]); chỉ có gói quà thì ghi chú null', async () => {
+    mocks.order = { ...editable(), note: '[Gói quà] Thiệp: Chúc mừng\nGọi trước' };
+    const first = await mount();
+    act(() => openLinks(first.container)[0]!.click());
+    await flush(4);
+    expect(editSheet.props).toMatchObject({ note: 'Gọi trước' });
+    mounted.forEach((m) => m.unmount());
+    mounted = [];
+    editSheet.props = null;
+    mocks.order = { ...editable(), note: '[Gói quà] Thiệp: Chúc mừng' };
+    const second = await mount();
+    act(() => openLinks(second.container)[0]!.click());
+    await flush(4);
+    expect(editSheet.props).toMatchObject({ note: null });
   });
 
   it('lưu xong: đóng tấm, báo "Đã cập nhật đơn" kèm lượt còn, tải lại đơn', async () => {

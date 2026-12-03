@@ -143,6 +143,8 @@ export const SHOP_COPY_MAX: Record<string, number | null> = {
   'order.share.more': 24,
   'order.share.total': 24,
   'order.share.track': null,
+  'order.giftWrapCard': null,
+  'order.giftWrapNoCard': 24,
   'ctv.featured.title': 28,
   'ctv.featured.eyebrow': 16,
   'ctv.featured.rate': 20,

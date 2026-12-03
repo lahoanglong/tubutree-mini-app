@@ -21,6 +21,7 @@ vi.mock('../../utils/haptic', () => ({ haptic: vi.fn() }));
 
 import { HttpError } from '../../services/http';
 import OrderEditSheet from './order-edit-sheet';
+import { customerOrderNote } from '@tubutree/app-core/api/orders';
 
 const ADDRESS = {
   recipient: 'Nguyễn An',
@@ -114,6 +115,25 @@ describe('OrderEditSheet (Mini)', () => {
     t.save();
     expect((await screen.findByTestId('order-edit-error')).textContent).toBe('Bạn chưa đổi gì.');
     expect(mocks.patch).not.toHaveBeenCalled();
+  });
+
+  it('đơn gói quà: ô ghi chú chỉ chứa ghi chú thường, tấm không có dòng gói quà; sửa ghi chú chỉ gửi phần ghi chú', async () => {
+    const note = customerOrderNote({ source: 'checkout', note: '[Gói quà] Thiệp: Chúc cả nhà năm mới\nGọi trước' });
+    const t = setup({ note });
+    expect(t.field('Ghi chú cho đơn').value).toBe('Gọi trước');
+    expect(t.sheet().textContent).not.toContain('Gói quà');
+    expect(t.sheet().textContent).not.toContain('Thiệp');
+    t.save();
+    expect((await screen.findByTestId('order-edit-error')).textContent).toBe('Bạn chưa đổi gì.');
+    fireEvent.change(t.field('Ghi chú cho đơn'), { target: { value: 'Giao sau 17h' } });
+    t.save();
+    await waitFor(() => expect(t.onClose).toHaveBeenCalled());
+    expect(mocks.patch).toHaveBeenCalledWith('/orders/TT001/delivery', { note: 'Giao sau 17h' });
+  });
+
+  it('đơn chỉ có gói quà (không ghi chú thường): ô ghi chú trống', () => {
+    const t = setup({ note: customerOrderNote({ source: 'checkout', note: '[Gói quà] Thiệp: Chúc mừng' }) });
+    expect(t.field('Ghi chú cho đơn').value).toBe('');
   });
 
   it('chạm Lưu hai lần liền: chỉ một lần gửi (một lượt sửa)', async () => {

@@ -1113,6 +1113,23 @@ describe('CheckoutPage — hàng chọn không chứa phần tử focus được
     expect(findNestedInteractive(container).map(describeNested)).toEqual([]);
   });
 
+  it('hàng gói quà + thiệp (cờ bật): cũng là điều khiển duy nhất của hàng, mở ô lời chúc rồi vẫn không có phần tử focus lồng nhau', async () => {
+    mocks.publicConfig.giftWrapEnabled = true;
+    try {
+      const { container } = renderPage();
+      const row = await screen.findByRole('checkbox', { name: /Gói quà \+ thiệp lời chúc/ });
+      expect(row.hasAttribute('data-gift-wrap')).toBe(false);
+      expect(row.closest('[data-gift-wrap]')).not.toBeNull();
+      expect(findNestedInteractive(container).map(describeNested)).toEqual([]);
+      fireEvent.click(row);
+      expect(await screen.findByLabelText('Lời chúc trên thiệp (không bắt buộc)')).toBeInTheDocument();
+      expect(row).toHaveAttribute('aria-checked', 'true');
+      expect(findNestedInteractive(container).map(describeNested)).toEqual([]);
+    } finally {
+      mocks.publicConfig.giftWrapEnabled = false;
+    }
+  });
+
   it('bấm chấm chọn bên trong hàng vẫn chọn đúng một lần (click nổi lên hàng cha, không bắn đôi)', async () => {
     renderPage();
     const box = await waitFor(() => paymentBox());

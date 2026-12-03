@@ -1,4 +1,4 @@
-import type { CodSwitchResultDTO, OrderDTO, OrderItemDTO } from '@tubutree/shared-types';
+import { parseGiftNote, type CodSwitchResultDTO, type OrderDTO, type OrderItemDTO } from '@tubutree/shared-types';
 import type { CancelReasonBody } from '../cancel-reasons';
 import type { HttpClient } from '../http';
 import type { PageResponse } from './catalog';
@@ -66,10 +66,22 @@ export const SUBSCRIPTION_ORDER_NOTE = 'Đơn đặt định kỳ (Subscribe & S
 
 export const isSubscriptionOrder = (o: { source?: string | null }): boolean => o.source === 'subscription';
 
-/** Ghi chú của khách để hiện ở chi tiết đơn: null khi trống hoặc chỉ là ghi chú cố định của đơn định kỳ. */
+/**
+ * Ghi chú của khách để hiện ở chi tiết đơn và điền sẵn ở tấm sửa đơn: null khi trống, chỉ là ghi chú cố định của đơn định kỳ, hoặc chỉ có dòng gói quà.
+ * Dòng đầu `[Gói quà] …` là lựa chọn lúc đặt, không sửa được ở tấm sửa (máy chủ chỉ nhận phần ghi chú sau nó): không đưa vào đây.
+ */
 export function customerOrderNote(o: { note?: string | null; source?: string | null }): string | null {
   if (!o.note) return null;
-  return isSubscriptionOrder(o) && o.note === SUBSCRIPTION_ORDER_NOTE ? null : o.note;
+  if (isSubscriptionOrder(o)) return o.note === SUBSCRIPTION_ORDER_NOTE ? null : o.note;
+  const gift = parseGiftNote(o.note);
+  return gift.giftWrap ? gift.note : o.note;
+}
+
+/** Gói quà + thiệp của đơn (dòng đầu ghi chú, ghép ở checkout); null khi đơn không gói quà. `message` null là gói quà không thiệp. Đơn định kỳ không có. */
+export function orderGiftWrap(o: { note?: string | null; source?: string | null }): { message: string | null } | null {
+  if (!o.note || isSubscriptionOrder(o)) return null;
+  const gift = parseGiftNote(o.note);
+  return gift.giftWrap ? { message: gift.message } : null;
 }
 export type OrderView = Omit<OrderDTO, 'items'> & {
   items: OrderItemView[];

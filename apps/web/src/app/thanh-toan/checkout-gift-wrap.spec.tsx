@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { byText, click, flush, render, type Rendered } from '@/test-utils/dom';
+import { smallTouchTargets, unnamedControls } from '@/test-utils/a11y';
 
 // W139: ô "Gói quà + thiệp lời chúc" ở khối Ghi chú (cờ checkout.gift_wrap_enabled, miễn phí): cờ tắt không có ô và không gửi giftWrap.
 
@@ -131,6 +132,17 @@ describe('/thanh-toan — ô gói quà + thiệp', () => {
     expect(body.giftWrap).toEqual({ message: 'Chúc cả nhà năm mới' });
     expect('note' in body).toBe(false);
     expect(c.textContent).toContain('330.000');
+  });
+
+  it('ô gói quà mở ra: mọi điều khiển có tên truy cập, ô lời chúc đạt vùng chạm 44px', async () => {
+    mocks.config = { ...mocks.config, giftWrapEnabled: true };
+    const c = await mount();
+    click(giftBox(c)!);
+    await flush(2);
+    const box = c.querySelector<HTMLElement>('[data-gift-wrap]')!;
+    expect(box.querySelector('textarea')).not.toBeNull();
+    expect(unnamedControls(box)).toEqual([]);
+    expect(smallTouchTargets(box)).toEqual([]);
   });
 
   it('tick, để trống lời chúc: gói quà không thiệp (giftWrap rỗng)', async () => {

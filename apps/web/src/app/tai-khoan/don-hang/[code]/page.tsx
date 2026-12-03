@@ -6,7 +6,7 @@ import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
 import { Leaf, Star } from 'lucide-react';
 import { useIsFetching, useQuery, useQueryClient } from '@tanstack/react-query';
-import { customerOrderNote, isSubscriptionOrder, openProductSlug, type OrderView } from '@tubutree/app-core/api/orders';
+import { customerOrderNote, isSubscriptionOrder, openProductSlug, orderGiftWrap, type OrderView } from '@tubutree/app-core/api/orders';
 import { canEditOrder } from '@tubutree/app-core/api/order-edit';
 import { ORDER_EDIT_COPY, orderEditLinkAria, orderEditSaved, orderEditsLeftText } from '@tubutree/app-core/order-edit-copy';
 import { publicConfigQuery } from '@tubutree/app-core/queries/config';
@@ -298,6 +298,7 @@ export default function OrderDetailPage() {
   // Đơn không có hành trình 5 bước (huỷ/hoàn) mới in mốc hãng riêng; lịch sử toàn dòng rác thì không dựng khung trống.
   const historyEvents = trackView ? [] : shippingEvents(o.shippingHistory);
   const payNote = plan.primary === 'pay' && deadlineLeft ? fillCopy('order.action.payLeft', { t: deadlineLeft }) : null;
+  const giftWrap = orderGiftWrap(o);
   // Đơn đã huỷ hay đã hoàn không còn gì để theo dõi (PO A3): không có liên kết tra cứu dù kho đã gắn link; mã vẫn chép được ở viên trong thẻ Vận chuyển.
   const tracking = o.status === 'CANCELLED' || o.status === 'RETURNED' ? null : safeHttpUrl(o.trackingLink);
   const showPayPanel = !isPhone && (canPayNow(o) || (qrShown && canPayNow(o, 0)) || paidNotice);
@@ -533,10 +534,15 @@ export default function OrderDetailPage() {
             <OrderInvoice order={o} />
             <OrderWasteLink order={o} />
           </div>
-      {customerOrderNote(o) ? (
+      {customerOrderNote(o) || giftWrap ? (
         <section className={`mt-4 p-4 order-9 max-md:mt-2 ${ui.card} ${mini.band}`}>
           <h2 className={`${ui.sectionTitle} ${mini.sectionLabel}`}>Ghi chú</h2>
-          <p className="mt-2 whitespace-pre-line text-sm text-stone-700">{customerOrderNote(o)}</p>
+          {giftWrap && (
+            <p data-testid="order-gift-wrap" className="mt-2 break-words text-sm text-stone-700">
+              {giftWrap.message ? fillCopy('order.giftWrapCard', { message: giftWrap.message }) : fillCopy('order.giftWrapNoCard')}
+            </p>
+          )}
+          {customerOrderNote(o) && <p className="mt-2 whitespace-pre-line text-sm text-stone-700">{customerOrderNote(o)}</p>}
         </section>
       ) : (
         // Ghi chú cố định của hệ thống không phải lời khách viết: thay bằng nhãn.
