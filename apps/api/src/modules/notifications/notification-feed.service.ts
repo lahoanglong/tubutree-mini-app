@@ -4,8 +4,11 @@ import { PrismaService } from '../../prisma/prisma.service';
 /** Số tin mỗi lần gọi khi client không nói; cũng là trần, khớp `listForUser` cũ để client cũ nhận đúng 50 tin. */
 export const NOTIFICATION_PAGE_MAX = 50;
 
+/** Trạng thái tin khách đã xoá khỏi hộp thư: giữ dòng (chống nhắc lặp theo mẫu/khoá chống trùng cần nó) nhưng không hiện, không đếm, không đánh dấu lại. */
+export const NOTIFICATION_DISMISSED = 'DISMISSED';
+
 /** Tin trong app chưa đọc của chính khách; một nguồn cho đếm chưa đọc ở GET /me/notifications/unread-count và GET /me/summary. */
-export const unreadInappWhere = (userId: string) => ({ userId, channel: 'INAPP', status: { not: 'READ' } });
+export const unreadInappWhere = (userId: string) => ({ userId, channel: 'INAPP', status: { notIn: ['READ', NOTIFICATION_DISMISSED] } });
 
 export interface NotificationFeedQuery {
   /** `sentAt` (ISO) của tin cuối trang trước: chỉ lấy tin cũ hơn mốc này. */
@@ -33,7 +36,7 @@ export class NotificationFeedService {
       ? { OR: [{ sentAt: { lt: before } }, { sentAt: before, id: { lt: q.beforeId } }] }
       : { sentAt: { lt: before } };
     return this.prisma.notificationLog.findMany({
-      where: { userId, channel: 'INAPP', ...cursor },
+      where: { userId, channel: 'INAPP', status: { not: NOTIFICATION_DISMISSED }, ...cursor },
       orderBy: [{ sentAt: 'desc' }, { id: 'desc' }],
       take,
     });

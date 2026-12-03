@@ -6,7 +6,8 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useInfiniteQuery, useQueryClient, type InfiniteData } from '@tanstack/react-query';
 import { Loader2 } from 'lucide-react';
-import { markAllNotificationsRead, markNotificationRead, type NotificationCursor, type NotificationDTO } from '@tubutree/app-core/api/account';
+import { clearReadNotifications, deleteNotification, markAllNotificationsRead, markNotificationRead, type NotificationCursor, type NotificationDTO } from '@tubutree/app-core/api/account';
+import { NOTIFICATION_GROUP_TABS, notificationGroup } from '@tubutree/app-core/notification-route';
 import { ME_SUMMARY_KEY } from '@tubutree/app-core/api/me-summary';
 import { fetchPurchasedItems } from '@tubutree/app-core/api/orders';
 import { nextNotificationCursor, notificationsInfiniteQuery } from '@tubutree/app-core/queries/account';
@@ -46,6 +47,8 @@ export default function NotificationsPage() {
   const qc = useQueryClient();
   const router = useRouter();
   const [selected, setSelected] = useState<NotificationDTO | null>(null);
+  // Nhóm đang lọc (Đơn hàng, Ưu đãi, Điểm & thưởng): lọc trên các tin đã nạp, không thêm lời gọi máy chủ.
+  const [group, setGroup] = useState<(typeof NOTIFICATION_GROUP_TABS)[number]['key']>('all');
   // State ổn định (không dựng target trong JSX): ReorderSheet khởi tạo lại lựa chọn theo danh tính của target.
   const [reorderTarget, setReorderTarget] = useState<ReorderTarget | null>(null);
   const [reminderBusy, setReminderBusy] = useState(false);
@@ -124,6 +127,31 @@ export default function NotificationsPage() {
       refetchIfListBusy();
     },
     onError: (err) => setReadAllError((prev) => ({ message: actionErrorText(err), count: (prev?.count ?? 0) + 1 })),
+    onSettled: (_res, err) => settleRead(err !== null),
+  });
+  // Xoá tin (ẩn mềm ở máy chủ): bỏ khỏi cache ngay khi máy chủ xác nhận; tin chưa đọc bị xoá làm đổi số chưa đọc nên làm mới /me/summary.
+  const removeFromCache = (drop: (n: NotificationDTO) => boolean) =>
+    qc.setQueryData<InfiniteData<NotificationDTO[], NotificationCursor | undefined>>(notificationsInfiniteQuery(coreHttp).queryKey, (old) =>
+      old && { ...old, pages: old.pages.map((p) => p.filter((n) => !drop(n))) },
+    );
+  const deleteMut = useLockedMutation(
+    {
+      mutationFn: (id: string) => deleteNotification(coreHttp, id),
+      onSuccess: (_res, id) => {
+        removeFromCache((n) => n.id === id);
+        setSelected((cur) => (cur?.id === id ? null : cur));
+        refetchIfListBusy();
+      },
+      onSettled: (_res, err) => settleRead(err !== null),
+    },
+    (id) => id,
+  );
+  const clearReadMut = useLockedMutation({
+    mutationFn: () => clearReadNotifications(coreHttp),
+    onSuccess: () => {
+      removeFromCache((n) => n.status === 'READ');
+      refetchIfListBusy();
+    },
     onSettled: (_res, err) => settleRead(err !== null),
   });
   const unreadCount = summaryUnread ?? list?.filter((n) => n.status !== 'READ').length ?? 0;
@@ -232,6 +260,7 @@ export default function NotificationsPage() {
     return shell(<MiniEmptyState art="leaf" heading="Chưa có thông báo nào" body="Cập nhật đơn hàng và ưu đãi sẽ hiện ở đây." />);
   }
 
+  const shown = group === 'all' ? list : list.filter((n) => notificationGroup(n.templateCode) === group);
   return shell(
     <>
       <div
@@ -249,8 +278,37 @@ export default function NotificationsPage() {
           </p>
         )}
       </div>
+      <div className="mt-3 flex flex-wrap items-center gap-2" role="group" aria-label="Lọc thông báo theo nhóm" data-notification-groups>
+        {NOTIFICATION_GROUP_TABS.map((t) => (
+          <button
+            key={t.key}
+            type="button"
+            aria-pressed={group === t.key}
+            onClick={() => setGroup(t.key)}
+            className={`min-h-11 rounded-full border px-3 text-sm font-medium transition ${group === t.key ? 'border-forest-600 bg-forest-600 text-stone-0' : 'border-stone-300 bg-stone-0 text-stone-700'}`}
+          >
+            {t.label}
+          </button>
+        ))}
+        {list.some((n) => n.status === 'READ') && (
+          <button
+            type="button"
+            aria-busy={clearReadMut.isPending || undefined}
+            aria-disabled={clearReadMut.isPending || undefined}
+            onClick={() => clearReadMut.mutate()}
+            className={`${ui.btnText} ml-auto text-stone-600`}
+          >
+            Xoá tin đã đọc
+          </button>
+        )}
+      </div>
+      {shown.length === 0 && (
+        <p role="status" className="mt-4 rounded-card border border-stone-200 bg-stone-0 px-3 py-6 text-center text-sm text-stone-600" data-notification-group-empty>
+          Chưa có thông báo nào trong nhóm này{notifQ.hasNextPage ? ' trong các tin đã tải. Bấm «Xem thêm» để tìm tin cũ hơn' : ''}.
+        </p>
+      )}
       <ul ref={listRef} tabIndex={-1} className="mt-4 grid gap-2 tabular-nums outline-none">
-        {list.map((n) => {
+        {shown.map((n) => {
           const m = notificationMeta(n.templateCode);
           const unread = n.status !== 'READ';
           return (
@@ -292,14 +350,23 @@ export default function NotificationsPage() {
       )}
 
       <Sheet open={selected !== null} onClose={() => setSelected(null)} title="Chi tiết thông báo">
-        {selected && <Detail n={selected} busy={reminderBusy} onNavigate={() => setSelected(null)} onReorder={(to) => void openReorderReminder(selected, to)} />}
+        {selected && (
+          <Detail
+            n={selected}
+            busy={reminderBusy}
+            deleting={deleteMut.isPending}
+            onDelete={() => deleteMut.mutate(selected.id)}
+            onNavigate={() => setSelected(null)}
+            onReorder={(to) => void openReorderReminder(selected, to)}
+          />
+        )}
       </Sheet>
       <ReorderSheet target={reorderTarget} source="notification" onDone={setAddedNotice} onClose={() => setReorderTarget(null)} />
     </>,
   );
 }
 
-function Detail({ n, busy, onNavigate, onReorder }: { n: NotificationDTO; busy: boolean; onNavigate: () => void; onReorder: (fallbackTo: string) => void }) {
+function Detail({ n, busy, deleting, onDelete, onNavigate, onReorder }: { n: NotificationDTO; busy: boolean; deleting: boolean; onDelete: () => void; onNavigate: () => void; onReorder: (fallbackTo: string) => void }) {
   const m = notificationMeta(n.templateCode);
   const action = notificationAction(n.templateCode, n.payload.data);
   return (
@@ -328,6 +395,9 @@ function Detail({ n, busy, onNavigate, onReorder }: { n: NotificationDTO; busy: 
           {action.label}
         </Link>
       )}
+      <button type="button" aria-busy={deleting || undefined} aria-disabled={deleting || undefined} onClick={onDelete} className={`${ui.btnText} self-center text-danger-fg`}>
+        Xoá thông báo này
+      </button>
     </div>
   );
 }

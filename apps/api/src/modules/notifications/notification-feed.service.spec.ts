@@ -12,7 +12,7 @@ interface Row {
 type Where = {
   userId?: string;
   channel?: string;
-  status?: { not: string };
+  status?: { not?: string; notIn?: string[] };
   sentAt?: { lt: Date };
   OR?: { sentAt: { lt: Date } | Date; id?: { lt: string } }[];
 };
@@ -25,6 +25,7 @@ function fakePrisma(rows: Row[]) {
     if (w.userId !== undefined && r.userId !== w.userId) return false;
     if (w.channel !== undefined && r.channel !== w.channel) return false;
     if (w.status?.not !== undefined && r.status === w.status.not) return false;
+    if (w.status?.notIn && w.status.notIn.includes(r.status)) return false;
     if (w.sentAt && !(r.sentAt < w.sentAt.lt)) return false;
     if (w.OR && !w.OR.some((c) => {
       if (c.sentAt instanceof Date) return sameTime(r.sentAt, c.sentAt) && (c.id?.lt === undefined || r.id < c.id.lt);
@@ -121,7 +122,7 @@ describe('NotificationFeedService.unreadCount', () => {
     const unread = rows.filter((r) => r.userId === 'u1' && r.channel === 'INAPP' && r.status !== 'READ').length;
     expect(unread).toBeGreaterThan(50);
     await expect(new NotificationFeedService(prisma).unreadCount('u1')).resolves.toEqual({ count: unread });
-    expect(count).toHaveBeenCalledWith({ where: { userId: 'u1', channel: 'INAPP', status: { not: 'READ' } } });
+    expect(count).toHaveBeenCalledWith({ where: { userId: 'u1', channel: 'INAPP', status: { notIn: ['READ', 'DISMISSED'] } } });
   });
 });
 
@@ -132,6 +133,16 @@ describe('E7 email xác nhận đơn (kênh EMAIL) không vào hộp tin trong a
     const { prisma } = fakePrisma([email('e-sent', 'SENT'), email('e-pending', 'PENDING'), email('e-skip', 'SKIPPED'), inapp]);
     const svc = new NotificationFeedService(prisma);
     expect(((await svc.list('u1', {})) as Row[]).map((r) => r.id)).toEqual(['n1']);
+    expect(await svc.unreadCount('u1')).toEqual({ count: 1 });
+  });
+});
+
+describe('tin đã xoá (DISMISSED) không hiện và không đếm (tubu-w135)', () => {
+  it('danh sách bỏ tin đã xoá, số chưa đọc không đếm chúng', async () => {
+    const mk = (id: string, status: string): Row => ({ id, userId: 'u1', channel: 'INAPP', status, sentAt: at('2026-10-01T00:00:00.000Z') });
+    const { prisma } = fakePrisma([mk('a', 'SENT'), mk('b', 'DISMISSED'), mk('c', 'READ')]);
+    const svc = new NotificationFeedService(prisma);
+    expect(((await svc.list('u1', {})) as Row[]).map((r) => r.id).sort()).toEqual(['a', 'c']);
     expect(await svc.unreadCount('u1')).toEqual({ count: 1 });
   });
 });

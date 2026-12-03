@@ -306,6 +306,10 @@ export const markNotificationRead = (id: string) =>
   api.post<{ ok: boolean }>(`/me/notifications/${id}/read`).then((r) => r.data);
 export const markAllNotificationsRead = () =>
   api.post<{ ok: boolean; count: number }>('/me/notifications/read-all').then((r) => r.data);
+/** Xoá MỘT tin khỏi hộp thư (ẩn mềm ở máy chủ). */
+export const deleteNotification = (id: string) => api.delete<{ ok: boolean }>(`/me/notifications/${id}`).then((r) => r.data);
+/** "Xoá tin đã đọc": chỉ tin đã đọc, tin chưa đọc giữ nguyên. */
+export const clearReadNotifications = () => api.post<{ ok: boolean; count: number }>('/me/notifications/clear-read').then((r) => r.data);
 
 // Addresses (bổ sung update/delete cho address book)
 export const updateAddress = (id: string, data: Partial<Omit<AddressDTO, 'id'>>) =>

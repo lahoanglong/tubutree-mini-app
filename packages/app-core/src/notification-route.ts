@@ -210,3 +210,43 @@ export function notificationAction(
   if (templateCode.startsWith('GROUP_BUY')) return { kind: 'link', label: 'Xem mua chung', to: '/group-buy' };
   return null;
 }
+
+/** Nhóm lọc trong hộp thông báo (tubu-w135). `other` chỉ hiện ở "Tất cả", không có chip riêng. */
+export type NotificationGroup = 'orders' | 'promo' | 'points' | 'other';
+
+export const NOTIFICATION_GROUP_TABS: readonly { key: 'all' | Exclude<NotificationGroup, 'other'>; label: string }[] = [
+  { key: 'all', label: 'Tất cả' },
+  { key: 'orders', label: 'Đơn hàng' },
+  { key: 'promo', label: 'Ưu đãi' },
+  { key: 'points', label: 'Điểm & thưởng' },
+];
+
+/**
+ * Nhóm của tin theo templateCode, dùng chung Mini App và web. Đơn: đơn, đổi/trả, hoàn tiền, hoá đơn, gian hàng đối tác, đơn định kỳ, mua chung.
+ * Ưu đãi: mã giảm, sinh nhật, Giờ vàng, giảm giá, hàng về, nhắc giỏ và nhắc mua lại. Điểm & thưởng: Điểm Xanh, hạng, thưởng giới thiệu, hoa hồng, hoàn tiền thưởng,
+ * quà tặng. Mã lạ và tin còn lại (trả lời CSKH, Vườn Xanh, cộng đồng, vận hành...) là `other`.
+ */
+export function notificationGroup(code: string): NotificationGroup {
+  if (code.startsWith('OPS_')) return 'other';
+  if (code === MERCHANT_TO_BUYER) return 'orders';
+  if (
+    code.startsWith('ORDER') || code.startsWith('RETURN_') || code.startsWith('REFUND_') || code.startsWith('INVOICE') ||
+    code.startsWith('SUBSCRIPTION_') || code.startsWith('GROUP_BUY_')
+  ) {
+    return 'orders';
+  }
+  if (
+    code.startsWith('BIRTHDAY') || code.startsWith('VOUCHER') || code.endsWith('_VOUCHER') || code.startsWith('FLASH') || code === 'PRICE_DROP_ALERT' ||
+    code === 'RESTOCK_AVAILABLE' || code === 'CART_ABANDONED' || code.startsWith('REORDER_REMINDER')
+  ) {
+    return 'promo';
+  }
+  if (
+    code.startsWith('POINTS') || code === 'XU_CONVERTED' || code.startsWith('EXTERNAL_POINTS_') || code.startsWith('CHAT_ORDER_POINTS_') ||
+    code === 'TIER_DROP_NOTICE' || code === 'TIER_UPGRADED' || code.startsWith('REFERRAL_') || code.startsWith('COMMISSION') || code.startsWith('CASHBACK') ||
+    code.startsWith('GOODWILL_')
+  ) {
+    return 'points';
+  }
+  return 'other';
+}
