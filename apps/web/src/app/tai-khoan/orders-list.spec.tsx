@@ -324,6 +324,23 @@ describe('danh sách đơn — nút Mua lại', () => {
     expect(byText(c, 'button', 'Mua lại')).not.toBeNull();
   });
 
+  it('"Đánh giá (n SP)" chỉ ở đơn đã giao còn món chờ đánh giá: mở chi tiết đơn kèm ?review=1, đủ vùng chạm, đứng cùng hàng với Xem chi tiết và Mua lại (tubu-w134)', async () => {
+    state.orders = [
+      { ...orderOf('TB-1', 'DELIVERED'), pendingReviewCount: 2 },
+      { ...orderOf('TB-2', 'DELIVERED'), pendingReviewCount: 0 },
+      { ...orderOf('TB-3', 'CANCELLED'), pendingReviewCount: 3 },
+      orderOf('TB-4', 'DELIVERED'),
+    ];
+    const c = await mount();
+    const links = Array.from(c.querySelectorAll<HTMLAnchorElement>('a[data-testid="order-review"]'));
+    expect(links.map((a) => a.getAttribute('aria-label'))).toEqual(['Đánh giá (2 SP) của đơn TB-1']);
+    expect(links[0]!.textContent).toBe('Đánh giá (2 SP)');
+    expect(links[0]!.getAttribute('href')).toMatch(/TB-1\?review=1$/);
+    expect(links[0]!.parentElement).toBe(c.querySelector('a[aria-label="Xem chi tiết đơn TB-1"]')!.parentElement);
+    expect(unnamedControls(c)).toEqual([]);
+    expect(smallTouchTargets(c)).toEqual([]);
+  });
+
   it('nút có tên, đủ vùng chạm 44px, đứng cạnh liên kết "Xem chi tiết" của cùng thẻ', async () => {
     state.orders = [orderOf('TB-1', 'DELIVERED')];
     const c = await mount();
