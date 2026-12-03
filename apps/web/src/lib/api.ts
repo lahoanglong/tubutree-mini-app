@@ -119,6 +119,8 @@ export interface ProductDetail {
   variations: VariationDetail[];
   ratingAvg?: number;
   reviewCount?: number;
+  /** Điểm của đánh giá khách viết trong app (không tính đánh giá nhập từ sàn): nguồn duy nhất của JSON-LD AggregateRating. API cũ không trả → không khai. */
+  appRating?: { average: number; count: number };
   /** Số đã bán; API cũ chưa trả. */
   sold?: number;
   /** Thành phần (niềm tin cho khách ngại hoá chất); null/thiếu thì không hiện mục. */

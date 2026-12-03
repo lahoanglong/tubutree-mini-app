@@ -183,6 +183,7 @@ describe('CatalogService + nội dung MSS', () => {
         ]),
       },
       productMssEnrichment: { findUnique: enrichFindUnique, findMany: enrichFindMany },
+      review: { aggregate: jest.fn().mockResolvedValue({ _avg: { rating: null }, _count: { _all: 0 } }) },
     } as unknown as PrismaService;
     return { prisma, enrichFindUnique, enrichFindMany };
   }
