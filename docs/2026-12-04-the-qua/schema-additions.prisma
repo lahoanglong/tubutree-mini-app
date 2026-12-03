@@ -1,0 +1,78 @@
+// ───────────────────────── W168 (THIẾT KẾ, chưa duyệt): Phiếu quà tặng điện tử đóng vòng (chỉ dùng mua hàng Tubu Tree)
+enum GiftCardStatus {
+  PENDING_PAYMENT // đã tạo, chờ xác nhận tiền; chưa dùng được
+  ACTIVE // đã thu tiền, dùng được khi còn số dư và chưa hết hạn
+  EXHAUSTED // số dư về 0 sau khi dùng
+  EXPIRED // quá hạn: số dư còn lại hết hiệu lực theo điều kiện đã công bố
+  VOID // huỷ trước khi dùng (hoàn tiền người mua theo quy tắc) hoặc admin thu hồi
+}
+
+enum GiftCardTxType {
+  ISSUE // phát hành: +mệnh giá khi tiền đã về
+  REDEEM // dùng thanh toán đơn: -số tiền
+  REFUND // đơn dùng phiếu bị huỷ/trả: +phần phiếu đã trừ (không bao giờ ra tiền mặt)
+  EXPIRE // hết hạn: -số dư còn lại (ghi sổ để đối soát)
+  VOID // thu hồi/huỷ: -số dư còn lại
+  ADJUST // admin điều chỉnh tay, có lý do
+}
+
+/// Phiếu quà tặng: tiền khách đã trả TRƯỚC cho hàng của Tubu Tree. Không phải Ví Tubu: không vào số dư ví, không rút, không đổi ra tiền mặt.
+/// `balance` luôn bằng SUM(delta) của sổ `gift_card_transactions` (bất biến, đối soát bằng cron). Mã chỉ lưu băm; không có khoá ngoại tới users
+/// để giữ nguyên sổ khi tài khoản bị ẩn danh (giữ chứng từ kế toán).
+model GiftCard {
+  id            String         @id @default(cuid())
+  codeHash      String         @unique // SHA-256 của mã đã chuẩn hoá; không lưu mã gốc
+  codeLast4     String // 4 ký tự cuối để hiện/đối chiếu, không đủ để dựng lại mã
+  initialAmount Int // VND, mệnh giá lúc phát hành
+  balance       Int // VND còn lại
+  status        GiftCardStatus @default(PENDING_PAYMENT)
+  purchaserId   String
+  purchaseRef   String?        @unique // mã tham chiếu thanh toán của lần mua (mã đơn mua phiếu / nội dung chuyển khoản)
+  recipientId   String? // gắn khi người nhận nhận phiếu vào tài khoản
+  recipientName String?
+  message       String? // lời nhắn của người tặng (đã làm sạch)
+  issuedAt      DateTime?
+  expiresAt     DateTime?
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+
+  transactions GiftCardTransaction[]
+  uses         OrderGiftCardUse[]
+
+  @@index([purchaserId, createdAt])
+  @@index([recipientId])
+  @@index([status, expiresAt])
+  @@map("gift_cards")
+}
+
+model GiftCardTransaction {
+  id           String         @id @default(cuid())
+  cardId       String
+  card         GiftCard       @relation(fields: [cardId], references: [id])
+  delta        Int // VND có dấu
+  balanceAfter Int
+  type         GiftCardTxType
+  refType      String? // ORDER | PURCHASE | ADMIN | CRON
+  refId        String? // chống ghi trùng cùng (phiếu, loại, tham chiếu); NULL chỉ cho ADJUST tay
+  reason       String?
+  createdAt    DateTime       @default(now())
+
+  @@unique([cardId, type, refId])
+  @@index([cardId, createdAt])
+  @@map("gift_card_transactions")
+}
+
+/// Phần của một đơn đã trả bằng phiếu (để hoàn lại ĐÚNG phiếu khi đơn bị huỷ/trả, không hoàn bằng tiền mặt).
+model OrderGiftCardUse {
+  id             String   @id @default(cuid())
+  orderId        String
+  cardId         String
+  card           GiftCard @relation(fields: [cardId], references: [id])
+  amount         Int // VND đã trừ vào đơn
+  refundedAmount Int      @default(0) // VND đã hoàn lại phiếu
+  createdAt      DateTime @default(now())
+
+  @@unique([orderId, cardId])
+  @@index([cardId])
+  @@map("order_gift_card_uses")
+}
