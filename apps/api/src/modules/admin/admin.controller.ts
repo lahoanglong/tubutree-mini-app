@@ -436,6 +436,10 @@ export class ListReviewsQuery extends PaginationQuery {
   // pending = đánh giá có ảnh/video đang chờ duyệt (Góc Sống Xanh); hidden = admin đã ẩn (không gồm đánh giá đang chờ).
   @IsOptional() @IsIn(['visible', 'hidden', 'pending']) visibility?: 'visible' | 'hidden' | 'pending';
   @IsOptional() @Type(() => Number) @IsInt() @Min(1) @Max(5) rating?: number;
+  /** Đánh giá sàn có ảnh nghi gắn sai sản phẩm (suy từ chữ, không nhìn ảnh): suspect = multi + sibling. */
+  @IsOptional() @IsIn(['suspect', 'multi', 'sibling']) match?: 'suspect' | 'multi' | 'sibling';
+  /** `1` = chỉ đánh giá còn ảnh đã gỡ chưa khôi phục. */
+  @IsOptional() @IsIn(['1']) removed?: '1';
 }
 
 /**
@@ -584,7 +588,7 @@ export class AdminController {
   /** Đánh giá cho admin duyệt (kể cả đã ẩn); ẩn/hiện qua POST /reviews/:id/visibility. */
   @Get('reviews')
   reviews(@Query() q: ListReviewsQuery) {
-    return this.admin.listReviews(q.page, q.limit, q.visibility, q.rating);
+    return this.admin.listReviews(q.page, q.limit, q.visibility, q.rating, q.match, q.removed === '1');
   }
 
   /** Ảnh base64 của đánh giá (kể cả đã ẩn): danh sách trả đường dẫn này thay vì nhúng nguyên văn. */
