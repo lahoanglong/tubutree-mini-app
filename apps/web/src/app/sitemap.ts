@@ -188,6 +188,14 @@ function lastModified(iso: string | null | undefined, now = Date.now()): Date | 
   return Number.isFinite(t) && t <= now + 24 * 3_600_000 ? at : undefined;
 }
 
+/**
+ * Món không còn phân loại nào khách được thấy (đã tắt hết hoặc giá lỗi) thì trang sản phẩm tự noindex (xem generateMetadata): không nộp URL đó.
+ * API trả `repVariationId` cho thẻ có phân loại đại diện; trang nào không dòng nào có trường này là API bản cũ nên giữ nguyên, không đoán.
+ */
+function sellableCards<T extends { repVariationId?: string }>(cards: readonly T[]): readonly T[] {
+  return cards.some((c) => c.repVariationId) ? cards.filter((c) => c.repVariationId) : cards;
+}
+
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const base: MetadataRoute.Sitemap = [
     { url: `${SITE_URL}/`, changeFrequency: 'daily', priority: 1 },
@@ -241,7 +249,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   // thì Next giữ sitemap đầy đủ lần trước. Lúc build API chưa chạy đã được getProducts/getStorefrontList xử lý.
   for (let page = 1; page <= MAX_PRODUCT_PAGES; page++) {
     const products = await getProducts({ limit: String(PRODUCTS_PER_PAGE), page: String(page) });
-    for (const p of products) {
+    for (const p of sellableCards(products)) {
       base.push({ url: `${SITE_URL}/san-pham/${p.slug}`, changeFrequency: 'weekly', priority: 0.7 });
     }
     if (products.length < PRODUCTS_PER_PAGE) break;

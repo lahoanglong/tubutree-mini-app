@@ -87,6 +87,8 @@ export async function generateMetadata({
     description,
     // Canonical không kèm ?ref=/utm: link CTV chia sẻ là cùng một trang, không được tính là bản trùng.
     alternates: { canonical: path },
+    // Không còn phân loại nào khách mua được: trang không có gì để bán, đừng giữ trong chỉ mục (sitemap cũng bỏ URL này).
+    ...(product.variations.length === 0 ? { robots: { index: false, follow: true } } : {}),
     openGraph: { ...ogBase, url: path, title: withBrand(title), description: cardDescription, images: images.length > 0 ? images : ogBase.images },
     twitter: { card: 'summary_large_image', title: withBrand(title), description: cardDescription, images: images.length > 0 ? images : ogBase.images.map((i) => i.url) },
   };
