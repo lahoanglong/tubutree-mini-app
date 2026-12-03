@@ -20,7 +20,9 @@ const P2: P = { ...P1, id: 'p2', name: 'Nước giặt', isActive: false, tags: 
 function setup(products: P[], over: { flash?: Record<string, jest.Mock>; updateCount?: number } = {}) {
   const updateMany = jest.fn().mockResolvedValue({ count: over.updateCount ?? 1 });
   const auditCreate = jest.fn().mockResolvedValue({});
-  const tx = { product: { updateMany }, adminAuditLog: { create: auditCreate } };
+  // Trong giao dịch VISIBILITY đọc lại sản phẩm (hold/duyệt có thể đổi sau lúc xem trước): trả đúng bản đang có trong danh sách, kèm số phân loại đang bán.
+  const findUnique = jest.fn(async ({ where }: { where: { id: string } }) => products.find((p) => p.id === where.id) ?? null);
+  const tx = { product: { updateMany, findUnique }, adminAuditLog: { create: auditCreate } };
   const prisma = {
     product: { findMany: jest.fn(async ({ where }: { where: { id: { in: string[] } } }) => products.filter((p) => where.id.in.includes(p.id))) },
     adminAuditLog: { create: auditCreate },
@@ -30,11 +32,15 @@ function setup(products: P[], over: { flash?: Record<string, jest.Mock>; updateC
     assertWindow: jest.fn().mockResolvedValue(undefined),
     clashingVariationIds: jest.fn().mockResolvedValue(new Set<string>()),
     itemProblem: jest.fn().mockResolvedValue(null),
-    createSale: jest.fn().mockResolvedValue({ id: 'sale-1' }),
-    addItem: jest.fn().mockResolvedValue({}),
+    // Ghi đợt = một giao dịch (đợt + mọi dòng + audit): mô phỏng đúng hợp đồng, gọi `inTx` với giao dịch giả rồi trả đợt.
+    createSaleWithItems: jest.fn(async (_admin: string, _dto: unknown, items: { variationId: string; flashPrice: number; quota: number; perUserLimit?: number }[], inTx?: (t: typeof tx, s: { id: string }, e: unknown[]) => Promise<void>) => {
+      const sale = { id: 'sale-1' };
+      if (inTx) await inTx(tx, sale, items.map((i) => ({ ...i, perUserLimit: i.perUserLimit ?? 5 })));
+      return sale;
+    }),
     ...over.flash,
   };
-  return { svc: new ProductBulkService(prisma as never, flash as never), prisma, flash, updateMany, auditCreate };
+  return { svc: new ProductBulkService(prisma as never, flash as never), prisma, flash, updateMany, auditCreate, findUnique };
 }
 
 describe('ProductBulkService — chọn sản phẩm', () => {
@@ -87,7 +93,7 @@ describe('ProductBulkService — VISIBILITY', () => {
     expect(updateMany).not.toHaveBeenCalled();
     const res = await svc.apply('admin-1', op, plan.planHash);
     expect(res).toEqual({ kind: 'VISIBILITY', applied: 1, skipped: 1 });
-    expect(updateMany).toHaveBeenCalledWith({ where: { id: 'p2', isActive: false }, data: { isActive: true } });
+    expect(updateMany).toHaveBeenCalledWith({ where: { id: 'p2', isActive: false, storefrontId: null, pancakeHold: null, approvalStatus: 'APPROVED' }, data: { isActive: true } });
     expect(prisma.$transaction).toHaveBeenCalledTimes(1);
     expect(auditCreate).toHaveBeenCalledTimes(1);
     const data = auditCreate.mock.calls[0]![0].data;
@@ -102,6 +108,42 @@ describe('ProductBulkService — VISIBILITY', () => {
     const plan = await svc.preview(op);
     await expect(svc.apply('a', op, plan.planHash)).rejects.toThrow('vừa được sửa ở nơi khác');
     expect(auditCreate).not.toHaveBeenCalled();
+  });
+
+  it('Pancake giữ sản phẩm lại SAU lúc xem trước (hash vẫn khớp): giao dịch đọc lại, 409, không ghi, không audit', async () => {
+    const live = { ...P2 };
+    const { svc, updateMany, auditCreate, findUnique } = setup([live]);
+    const op: ProductBulkOp = { kind: 'VISIBILITY', productIds: ['p2'], isActive: true };
+    const plan = await svc.preview(op);
+    // Giữa xem trước và ghi: sản phẩm bị giữ; kế hoạch dựng lại trong apply() vẫn thấy chưa giữ vì ta đổi sau khi apply() đọc xong.
+    findUnique.mockResolvedValueOnce({ ...live, pancakeHold: 'REMOVED' });
+    await expect(svc.apply('a', op, plan.planHash)).rejects.toThrow('Pancake giữ lại');
+    expect(updateMany).not.toHaveBeenCalled();
+    expect(auditCreate).not.toHaveBeenCalled();
+  });
+
+  it('chưa duyệt / hết phân loại / thành hàng đối tác sau lúc xem trước: cũng bị từ chối trong giao dịch; sản phẩm biến mất → 409', async () => {
+    for (const patch of [{ approvalStatus: 'PENDING_REVIEW' }, { _count: { variations: 0 } }, { storefrontId: 'st1' }]) {
+      const { svc, updateMany, findUnique } = setup([P2]);
+      const op: ProductBulkOp = { kind: 'VISIBILITY', productIds: ['p2'], isActive: true };
+      const plan = await svc.preview(op);
+      findUnique.mockResolvedValueOnce({ ...P2, ...patch });
+      await expect(svc.apply('a', op, plan.planHash)).rejects.toBeInstanceOf(ConflictException);
+      expect(updateMany).not.toHaveBeenCalled();
+    }
+    const gone = setup([P2]);
+    const op: ProductBulkOp = { kind: 'VISIBILITY', productIds: ['p2'], isActive: true };
+    const plan = await gone.svc.preview(op);
+    gone.findUnique.mockResolvedValueOnce(null);
+    await expect(gone.svc.apply('a', op, plan.planHash)).rejects.toThrow('không còn nữa');
+  });
+
+  it('điều kiện ghi mang đúng trường vừa đọc trong giao dịch (hold/duyệt/gian hàng): đổi giữa đọc và ghi thì ghi trả 0 → 409', async () => {
+    const { svc, updateMany } = setup([P2]);
+    const op: ProductBulkOp = { kind: 'VISIBILITY', productIds: ['p2'], isActive: true };
+    const plan = await svc.preview(op);
+    await svc.apply('a', op, plan.planHash);
+    expect(updateMany.mock.calls[0]![0].where).toEqual({ id: 'p2', isActive: false, storefrontId: null, pancakeHold: null, approvalStatus: 'APPROVED' });
   });
 
   it('không có dòng nào áp dụng được → 400', async () => {
@@ -171,8 +213,7 @@ describe('ProductBulkService — FLASH (giá khuyến mãi theo khung giờ)', (
     const [v1, v2] = plan.lines;
     expect(v1).toMatchObject({ variationId: 'v1', before: '100.000đ', after: '80.000đ · 10 suất', skip: null, write: { flashPrice: 80_000, quota: 10 } });
     expect(v2).toMatchObject({ variationId: 'v2', before: '150.000đ', write: { flashPrice: 120_000, quota: 4 } }); // 150.000 × 0,8, tồn 4
-    expect(flash.createSale).not.toHaveBeenCalled();
-    expect(flash.addItem).not.toHaveBeenCalled();
+    expect(flash.createSaleWithItems).not.toHaveBeenCalled();
     expect(flash.assertWindow).toHaveBeenCalledWith(new Date(START), new Date(END));
   });
 
@@ -222,31 +263,85 @@ describe('ProductBulkService — FLASH (giá khuyến mãi theo khung giờ)', (
     if (msg) await expect(svc.preview(base(over as Partial<ProductBulkOp>))).rejects.toThrow(msg);
   });
 
-  it('áp dụng: dựng MỘT đợt rồi thêm từng dòng bằng addItem (luật đầy đủ chạy lại), không phải nhân viên; ghi audit với lỗi từng dòng', async () => {
-    const addItem = jest.fn().mockImplementationOnce(async () => ({})).mockImplementationOnce(async () => {
-      throw new BadRequestException('Sản phẩm đã có trong đợt flash khác.');
-    });
-    const { svc, flash, auditCreate } = setup([P1], { flash: { addItem } });
+  it('áp dụng: MỘT lời gọi ghi cả đợt (đợt + mọi dòng + audit cùng giao dịch), không addItem từng dòng; audit khớp đúng cái đã ghi', async () => {
+    const { svc, flash, auditCreate } = setup([P1]);
     const op = base();
     const plan = await svc.preview(op);
     await expect(svc.apply('adm', op, 'sai')).rejects.toBeInstanceOf(ConflictException);
-    expect(flash.createSale).not.toHaveBeenCalled();
+    expect(flash.createSaleWithItems).not.toHaveBeenCalled();
     const res = await svc.apply('adm', op, plan.planHash);
-    expect(flash.createSale).toHaveBeenCalledWith('adm', { title: 'Mừng 12.12', startAt: START, endAt: END });
-    expect(addItem).toHaveBeenNthCalledWith(1, 'sale-1', { variationId: 'v1', flashPrice: 80_000, quota: 10 }, { id: 'adm', staff: false });
-    expect(res).toMatchObject({ kind: 'FLASH', applied: 1, saleId: 'sale-1', failed: [{ variationId: 'v2', message: 'Sản phẩm đã có trong đợt flash khác.' }] });
+    expect(flash.createSaleWithItems).toHaveBeenCalledTimes(1);
+    expect(flash.createSaleWithItems.mock.calls[0]!.slice(0, 3)).toEqual([
+      'adm',
+      { title: 'Mừng 12.12', startAt: START, endAt: END },
+      [
+        { variationId: 'v1', flashPrice: 80_000, quota: 10 },
+        { variationId: 'v2', flashPrice: 120_000, quota: 4 },
+      ],
+    ]);
+    expect(res).toEqual({ kind: 'FLASH', applied: 2, skipped: 0, saleId: 'sale-1', failed: [] });
     const data = auditCreate.mock.calls[0]![0].data;
     expect(data).toMatchObject({ actorId: 'adm', action: 'PRODUCT_BULK_FLASH', targetIds: ['p1'] });
-    expect(data.payload).toMatchObject({ saleId: 'sale-1', failed: [{ variationId: 'v2' }] });
-    expect(data.payload.lines).toHaveLength(1);
+    expect(data.payload).toMatchObject({ saleId: 'sale-1', failed: [] });
+    expect(data.payload.lines).toHaveLength(2);
   });
 
-  it('không có dòng nào hợp lệ → 400 và KHÔNG tạo đợt rỗng', async () => {
-    const { svc, flash } = setup([{ ...P1, variations: [{ id: 'v1', name: 'a', retailPrice: 100_000, salePrice: null, stock: 0, isActive: true }] }]);
+  it('suất mỗi khách (perUserLimit) được ÁP THẬT: vào kế hoạch/hash, vào dòng ghi, và audit ghi đúng giá trị; để trống thì audit ghi mặc định thực dùng', async () => {
+    const { svc, flash, auditCreate } = setup([P1]);
+    const without = base();
+    const withLimit = base({ perUserLimit: 2 });
+    const planWithout = await svc.preview(without);
+    const planWith = await svc.preview(withLimit);
+    expect(planWith.planHash).not.toBe(planWithout.planHash);
+    expect(planWith.lines[0]).toMatchObject({ after: '80.000đ · 10 suất · tối đa 2/khách', write: { flashPrice: 80_000, quota: 10, perUserLimit: 2 } });
+    expect(planWithout.lines[0]!.after).toBe('80.000đ · 10 suất');
+    await svc.apply('adm', withLimit, planWith.planHash);
+    expect(flash.createSaleWithItems.mock.calls[0]![2]).toEqual([
+      { variationId: 'v1', flashPrice: 80_000, quota: 10, perUserLimit: 2 },
+      { variationId: 'v2', flashPrice: 120_000, quota: 4, perUserLimit: 2 },
+    ]);
+    let payload = auditCreate.mock.calls[0]![0].data.payload;
+    expect(payload.op.perUserLimit).toBe(2);
+    expect(payload.lines.map((l: { perUserLimit: number }) => l.perUserLimit)).toEqual([2, 2]);
+    auditCreate.mockClear();
+    await svc.apply('adm', without, planWithout.planHash);
+    payload = auditCreate.mock.calls[0]![0].data.payload;
+    expect(payload.op.perUserLimit).toBeNull();
+    expect(payload.lines.map((l: { perUserLimit: number }) => l.perUserLimit)).toEqual([5, 5]); // mặc định cấu hình thực dùng, không để audit nói dối
+  });
+
+  it.each([[0], [1001], [1.5], [-3]])('perUserLimit không hợp lệ (%s) → 400 rõ ràng, không im lặng bỏ qua', async (perUserLimit) => {
+    const { svc } = setup([P1]);
+    await expect(svc.preview(base({ perUserLimit }))).rejects.toThrow('Số suất mỗi khách');
+  });
+
+  it('hai tab áp cùng lúc: bên sau bị từ chối cả đợt (trùng khung giờ dưới khoá), KHÔNG audit và KHÔNG đợt rỗng nào được tạo', async () => {
+    const clash = jest.fn().mockRejectedValue(new BadRequestException('Sản phẩm đã có trong đợt flash khác.'));
+    const { svc, auditCreate } = setup([P1], { flash: { createSaleWithItems: clash } });
     const op = base();
     const plan = await svc.preview(op);
-    await expect(svc.apply('a', op, plan.planHash)).rejects.toThrow('Không có dòng nào');
-    expect(flash.createSale).not.toHaveBeenCalled();
+    await expect(svc.apply('adm', op, plan.planHash)).rejects.toThrow('đã có trong đợt flash khác');
+    expect(auditCreate).not.toHaveBeenCalled();
+  });
+
+  it('apply lớn (100 sản phẩm × 5 phân loại = 500 dòng): vẫn MỘT lời gọi ghi và số truy vấn của dịch vụ không tăng theo số dòng', async () => {
+    const many: P[] = Array.from({ length: 100 }, (_, n) => ({
+      ...P1,
+      id: `pm${n}`,
+      name: `SP ${n}`,
+      variations: Array.from({ length: 5 }, (_, k) => ({ id: `vm${n}-${k}`, name: `L${k}`, retailPrice: 100_000, salePrice: null, stock: 50, isActive: true })),
+    }));
+    const { svc, prisma, flash } = setup(many);
+    const op = base({ productIds: many.map((p) => p.id) });
+    const plan = await svc.preview(op);
+    expect(plan.counts.apply).toBe(500);
+    const reads = (prisma.product.findMany as jest.Mock).mock.calls.length;
+    await svc.apply('adm', op, plan.planHash);
+    expect(flash.createSaleWithItems).toHaveBeenCalledTimes(1);
+    expect(flash.createSaleWithItems.mock.calls[0]![2]).toHaveLength(500);
+    // apply() dựng lại kế hoạch đúng một lần (1 lần đọc sản phẩm) rồi một giao dịch ghi: không có vòng lặp theo dòng.
+    expect((prisma.product.findMany as jest.Mock).mock.calls.length - reads).toBe(1);
+    expect(prisma.$transaction).not.toHaveBeenCalled();
   });
 
   it('không sửa giá gốc: không có lệnh ghi nào lên bảng product/variation trong FLASH', async () => {
