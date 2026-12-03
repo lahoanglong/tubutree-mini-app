@@ -3,11 +3,12 @@
 import { LineItemSkeleton } from '@/components/ui/skeleton';
 import { loadMoreFailed } from '@tubutree/app-core/client-copy';
 import { orderCopy } from '@tubutree/app-core/account-copy';
+import { orderReviewCta, withReviewFocus } from '@tubutree/app-core/order-review-cta';
 import { normalizeOrderSearchInput } from '@tubutree/app-core/phone-input';
 import { useState } from 'react';
 import Link from 'next/link';
 import { useInfiniteQuery } from '@tanstack/react-query';
-import { Search } from 'lucide-react';
+import { Search, Star } from 'lucide-react';
 import { FIRST_PAGE, nextPageParam, uniqueByKey } from '@/lib/keyset-paging';
 import type { OrderView } from '@tubutree/app-core/api/orders';
 import { fetchOrdersPage, formatVnd, type OrderDTO } from '@/lib/shop-client';
@@ -195,6 +196,21 @@ export function OrdersSection() {
                   <Link href={orderDetailHref(o.code)} aria-label={`Xem chi tiết đơn ${o.code}`} className={`${ui.btnText} -ml-2 text-forest-700`}>
                     Xem chi tiết
                   </Link>
+                  {/* Như thẻ đơn của Mini App: đơn đã nhận còn món chờ đánh giá có lối "Đánh giá (n SP)" ngay ở danh sách (mở chi tiết đơn, cuộn tới món đầu tiên còn chờ). */}
+                  {(() => {
+                    const review = orderReviewCta(o);
+                    return review ? (
+                      <Link
+                        href={withReviewFocus(orderDetailHref(o.code))}
+                        aria-label={review.ariaLabel}
+                        data-testid="order-review"
+                        className={`${ui.btnText} inline-flex items-center gap-1 text-forest-700`}
+                      >
+                        <Star className="h-4 w-4" aria-hidden="true" />
+                        {review.label}
+                      </Link>
+                    ) : null;
+                  })()}
                   {/* Như thẻ đơn của Mini App: đơn đã xong mua lại ngay ở danh sách, sheet chọn dòng + số lượng rồi sang giỏ như ở chi tiết đơn. */}
                   {isReorderable(o.status) && (
                     <button
