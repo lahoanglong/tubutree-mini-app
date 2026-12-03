@@ -22,6 +22,7 @@ export interface ProductQuestionItem {
 /** `GET /products/:slug/questions`. Cờ `catalog.qa_enabled` tắt thì `enabled: false` và không có câu nào. */
 export interface ProductQuestions {
   enabled: boolean;
+  /** Số câu đang hiện (= `items.length`). */
   total: number;
   items: ProductQuestionItem[];
 }

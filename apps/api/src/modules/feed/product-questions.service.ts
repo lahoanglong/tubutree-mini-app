@@ -34,7 +34,7 @@ export interface ProductQuestionItem {
 
 export interface ProductQuestions {
   enabled: boolean;
-  /** Tổng số câu hỏi đã có trả lời của món này (kể cả phần không liệt kê). */
+  /** Số câu đang hiện (= `items.length`): đếm riêng ở DB sẽ tính cả câu bị `pickAnswer` loại nên lệch với số câu khách thấy. */
   total: number;
   items: ProductQuestionItem[];
 }
@@ -124,30 +124,27 @@ export class ProductQuestionsService {
       ],
     };
     const banned = parseBannedKeywords(await this.config.get<unknown>('community.banned_keywords', DEFAULT_BANNED_KEYWORDS));
-    const [rows, total] = await Promise.all([
-      this.prisma.feedPost.findMany({
-        where,
-        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
-        take: clampLimit(limit),
-        select: {
-          id: true,
-          userId: true,
-          title: true,
-          body: true,
-          createdAt: true,
-          editedAt: true,
-          bestCommentId: true,
-          _count: { select: { comments: { where: { isRemoved: false } } } },
-          comments: {
-            where: { isRemoved: false, user: { isBlocked: false } },
-            orderBy: { createdAt: 'asc' },
-            take: COMMENTS_READ,
-            select: { id: true, userId: true, body: true, createdAt: true, user: { select: { role: true } } },
-          },
+    const rows = await this.prisma.feedPost.findMany({
+      where,
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+      take: clampLimit(limit),
+      select: {
+        id: true,
+        userId: true,
+        title: true,
+        body: true,
+        createdAt: true,
+        editedAt: true,
+        bestCommentId: true,
+        _count: { select: { comments: { where: { isRemoved: false } } } },
+        comments: {
+          where: { isRemoved: false, user: { isBlocked: false } },
+          orderBy: { createdAt: 'asc' },
+          take: COMMENTS_READ,
+          select: { id: true, userId: true, body: true, createdAt: true, user: { select: { role: true } } },
         },
-      }),
-      this.prisma.feedPost.count({ where }),
-    ]);
+      },
+    });
     const items: ProductQuestionItem[] = [];
     for (const r of rows as QuestionRow[]) {
       const answer = pickAnswer(r, banned);
@@ -162,6 +159,6 @@ export class ProductQuestionsService {
         answer,
       });
     }
-    return { enabled: true, total, items };
+    return { enabled: true, total: items.length, items };
   }
 }
