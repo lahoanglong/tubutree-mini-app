@@ -15,6 +15,7 @@ describe('AdminReportsController', () => {
   const ACCESS: Record<string, string[]> = {
     revenue: ['KE_TOAN'],
     sources: ['MARKETING'],
+    cartAbandonment: ['MARKETING'],
     exportOrderItems: ['KE_TOAN'],
     exportTax: ['KE_TOAN'],
     exportPayouts: ['KE_TOAN'],
@@ -63,7 +64,7 @@ describe('AdminReportsController', () => {
   it('CSV dòng hàng dùng đúng bộ lọc đơn của file CSV đơn (cùng tập đơn)', async () => {
     const adminOrderWhere = jest.fn().mockResolvedValue({ status: 'DELIVERED' });
     const orderFind = jest.fn().mockResolvedValue([]);
-    const ctrl = new AdminReportsController({ order: { findMany: orderFind } } as never, { adminOrderWhere } as never, {} as never);
+    const ctrl = new AdminReportsController({ order: { findMany: orderFind } } as never, { adminOrderWhere } as never, {} as never, {} as never);
     const out = new PassThrough();
     const res = Object.assign(out, { setHeader: jest.fn() }) as unknown as Response;
     let body = '';
@@ -77,7 +78,7 @@ describe('AdminReportsController', () => {
 
   it('CSV dòng hàng: nhân viên (kế toán) chỉ tìm SĐT khi gõ đủ số, như file CSV đơn che SĐT (D2-04)', async () => {
     const adminOrderWhere = jest.fn().mockResolvedValue({});
-    const ctrl = new AdminReportsController({ order: { findMany: jest.fn().mockResolvedValue([]) } } as never, { adminOrderWhere } as never, {} as never);
+    const ctrl = new AdminReportsController({ order: { findMany: jest.fn().mockResolvedValue([]) } } as never, { adminOrderWhere } as never, {} as never, {} as never);
     const out = new PassThrough();
     const res = Object.assign(out, { setHeader: jest.fn() }) as unknown as Response;
     out.resume();
@@ -95,7 +96,7 @@ describe('AdminReportsController', () => {
       $queryRaw: empty,
     };
     const admin = { adminOrderWhere: jest.fn().mockResolvedValue({}), recordExport };
-    const ctrl = new AdminReportsController(prisma as never, admin as never, {} as never);
+    const ctrl = new AdminReportsController(prisma as never, admin as never, {} as never, {} as never);
     const mkRes = () => {
       const out = new PassThrough();
       out.resume();
@@ -117,21 +118,21 @@ describe('AdminReportsController', () => {
 
   it('GET revenue chuyển khoảng ngày cho báo cáo', async () => {
     const revenueReport = jest.fn().mockResolvedValue({ ok: true });
-    const ctrl = new AdminReportsController({} as never, {} as never, { revenueReport } as never);
+    const ctrl = new AdminReportsController({} as never, {} as never, { revenueReport } as never, {} as never);
     await expect(ctrl.revenue({ from: '2026-10-01', to: '2026-10-07' })).resolves.toEqual({ ok: true });
     expect(revenueReport).toHaveBeenCalledWith({ from: '2026-10-01', to: '2026-10-07' });
   });
 
   it('GET sources chuyển khoảng ngày cho báo cáo nguồn', async () => {
     const sourceReport = jest.fn().mockResolvedValue({ rows: [] });
-    const ctrl = new AdminReportsController({} as never, {} as never, { sourceReport } as never);
+    const ctrl = new AdminReportsController({} as never, {} as never, { sourceReport } as never, {} as never);
     await expect(ctrl.sources({ from: '2026-10-01' })).resolves.toEqual({ rows: [] });
     expect(sourceReport).toHaveBeenCalledWith({ from: '2026-10-01' });
   });
 
   it('GET sources chuyển chiều chiến dịch cho báo cáo nguồn', async () => {
     const sourceReport = jest.fn().mockResolvedValue({ rows: [] });
-    const ctrl = new AdminReportsController({} as never, {} as never, { sourceReport } as never);
+    const ctrl = new AdminReportsController({} as never, {} as never, { sourceReport } as never, {} as never);
     await ctrl.sources({ from: '2026-10-01', by: 'campaign' });
     expect(sourceReport).toHaveBeenCalledWith({ from: '2026-10-01', by: 'campaign' });
   });
@@ -161,7 +162,7 @@ describe('AdminReportsController', () => {
 
     it('thuế TNCN: khoảng ngày giờ VN thành [start, end), tên file có khoảng ngày, mở đầu BOM', async () => {
       const queryRaw = jest.fn().mockResolvedValue([]);
-      const ctrl = new AdminReportsController({ $queryRaw: queryRaw } as never, {} as never, {} as never);
+      const ctrl = new AdminReportsController({ $queryRaw: queryRaw } as never, {} as never, {} as never, {} as never);
       const s = stream();
       await ctrl.exportTax({ from: '2026-10-01', to: '2026-10-31' }, s.res);
       expect(s.headers['Content-Disposition']).toBe('attachment; filename="thue-tncn-ctv-2026-10-01-2026-10-31.csv"');
@@ -173,7 +174,7 @@ describe('AdminReportsController', () => {
     it('rút tiền và hoàn tiền: truyền bộ lọc xuống truy vấn', async () => {
       const payoutFind = jest.fn().mockResolvedValue([]);
       const refundFind = jest.fn().mockResolvedValue([]);
-      const ctrl = new AdminReportsController({ payout: { findMany: payoutFind }, orderCustomerRefund: { findMany: refundFind } } as never, {} as never, {} as never);
+      const ctrl = new AdminReportsController({ payout: { findMany: payoutFind }, orderCustomerRefund: { findMany: refundFind } } as never, {} as never, {} as never, {} as never);
       await ctrl.exportPayouts({ from: '2026-10-01', to: '2026-10-31', status: 'PAID' }, stream().res);
       expect(payoutFind.mock.calls[0]![0].where).toEqual({ requestedAt: { gte: new Date('2026-09-30T17:00:00Z'), lt: new Date('2026-10-31T17:00:00Z') }, status: 'PAID' });
       await ctrl.exportRefunds({ from: '2026-10-01', to: '2026-10-31', status: 'OPEN', kind: 'RETURN' }, stream().res, { sub: 'a1', role: 'ADMIN' } as never);
@@ -186,7 +187,7 @@ describe('AdminReportsController', () => {
         phone: '0911222333', bankName: 'MB', bankAccountNo: '0099887766', bankAccountName: 'A', createdAt: new Date(), completedAt: null, bankRef: null, adminNote: null,
       };
       const csv = async (viewer: object) => {
-        const ctrl = new AdminReportsController({ orderCustomerRefund: { findMany: jest.fn().mockResolvedValue([row]) } } as never, {} as never, {} as never);
+        const ctrl = new AdminReportsController({ orderCustomerRefund: { findMany: jest.fn().mockResolvedValue([row]) } } as never, {} as never, {} as never, {} as never);
         const s = stream();
         await ctrl.exportRefunds({ from: '2026-10-01', to: '2026-10-31' }, s.res, viewer as never);
         return s.body();
@@ -200,7 +201,7 @@ describe('AdminReportsController', () => {
     });
 
     it('khoảng ngày quá 366 ngày bị từ chối trước khi ghi byte nào', async () => {
-      const ctrl = new AdminReportsController({} as never, {} as never, {} as never);
+      const ctrl = new AdminReportsController({} as never, {} as never, {} as never, {} as never);
       const s = stream();
       await expect(ctrl.exportTax({ from: '2025-01-01', to: '2026-10-31' }, s.res)).rejects.toThrow(/tối đa 366 ngày/);
       expect(await s.body()).toBe('');
@@ -219,5 +220,15 @@ describe('AdminReportsController', () => {
       expect(validateSync(plainToInstance(RefundExportQuery, { from: '2026-10-01', status: 'OPEN', kind: 'CANCEL' }), { whitelist: true, forbidNonWhitelisted: true })).toEqual([]);
       expect(validateSync(plainToInstance(PayoutExportQuery, { status: 'REJECTED' }), { whitelist: true, forbidNonWhitelisted: true })).toEqual([]);
     });
+  });
+});
+
+describe('AdminReportsController.cartAbandonment (W109)', () => {
+  it('đọc khung giờ nhắc từ cấu hình (mặc định 6–72 giờ) và chuyển cho báo cáo; không ghi gì', async () => {
+    const report = jest.fn().mockResolvedValue({ ok: true });
+    const get = jest.fn().mockImplementation(async (_k: string, d: number) => d);
+    const ctrl = new AdminReportsController({} as never, {} as never, { cartAbandonmentReport: report } as never, { get } as never);
+    await expect(ctrl.cartAbandonment({ from: '2026-12-01', to: '2026-12-03' })).resolves.toEqual({ ok: true });
+    expect(report).toHaveBeenCalledWith({ from: '2026-12-01', to: '2026-12-03' }, { minHours: 6, maxHours: 72 });
   });
 });

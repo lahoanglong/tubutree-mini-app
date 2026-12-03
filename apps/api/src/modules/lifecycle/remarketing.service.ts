@@ -14,6 +14,8 @@ import { MssCartEventRecorder } from '../integrations/mss/mss-cart-event.recorde
 /** Khung giờ nhắc giỏ bỏ quên — admin-config-rules so chéo hai khoá này (và mặc định) lúc ghi. */
 export const CART_ABANDON_MIN_HOURS_KEY = 'remarketing.cart_abandon_min_hours';
 export const CART_ABANDON_MAX_HOURS_KEY = 'remarketing.cart_abandon_max_hours';
+/** Công tắc tắt khẩn cấp cả cron nhắc giỏ bỏ dở (tin trong app, ZNS và sự kiện MSS). Mặc định bật: giữ hành vi từ trước khi có cờ. */
+export const CART_ABANDON_ENABLED_KEY = 'remarketing.cart_abandon_enabled';
 export const CART_ABANDON_DEFAULT_MIN_HOURS = 6;
 export const CART_ABANDON_DEFAULT_MAX_HOURS = 72;
 /** Bộ ghi sự kiện giỏ MSS treo (DB chậm, dò /health MSS) quá chừng này thì lô nhắc đi tiếp, không chờ. */
@@ -52,6 +54,8 @@ export class RemarketingService {
   @TrackCron()
   async sendCartAbandonReminders(): Promise<void> {
     try {
+      // Chỉ boolean true mới chạy: chuỗi "false" (nhập tay) là truthy ở chỗ đọc lỏng nên không được coi là bật.
+      if ((await this.config.get<unknown>(CART_ABANDON_ENABLED_KEY, true)) !== true) return;
       const minH = await this.config.get<number>(CART_ABANDON_MIN_HOURS_KEY, CART_ABANDON_DEFAULT_MIN_HOURS);
       const maxH = await this.config.get<number>(CART_ABANDON_MAX_HOURS_KEY, CART_ABANDON_DEFAULT_MAX_HOURS);
       if (!(maxH > minH)) {

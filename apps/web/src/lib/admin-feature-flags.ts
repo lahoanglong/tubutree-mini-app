@@ -229,6 +229,15 @@ export const FEATURE_FLAGS: FeatureFlag[] = [
     offWarning: 'Hàng chip biến mất khỏi ô tìm trong vòng khoảng 1 giờ (bộ đệm). Không dữ liệu nào bị xoá.',
   },
   {
+    key: 'remarketing.cart_abandon_enabled',
+    label: 'Nhắc giỏ hàng bỏ dở',
+    description:
+      'Mỗi giờ hệ thống nhắc khách đã đăng nhập còn món trong giỏ sau remarketing.cart_abandon_min_hours giờ (mặc định 6) và không quá remarketing.cart_abandon_max_hours giờ (mặc định 72), mỗi lần bỏ dở một lần. Chỉ gửi cho khách còn bật "Khuyến mãi & mã giảm giá"; nhắc qua Zalo còn cần khách đã đồng ý nhận tin Zalo và cờ mss.cart_abandoned_zalo_enabled.',
+    fallback: true,
+    onWarning: 'Khách còn món trong giỏ nhận tin nhắc trong app (và Zalo nếu đủ điều kiện) theo khung giờ trên, từ lượt chạy kế tiếp (mỗi giờ).',
+    offWarning: 'Ngừng mọi tin nhắc giỏ bỏ dở từ lượt chạy kế tiếp (tin trong app, ZNS và sự kiện nhắc Zalo qua MSS). Giỏ khách không bị đổi; bật lại thì giỏ còn trong khung giờ sẽ được nhắc.',
+  },
+  {
     key: 'reviews.green_corner_enabled',
     label: 'Góc Sống Xanh: đánh giá ảnh có duyệt',
     description:

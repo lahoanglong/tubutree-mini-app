@@ -6,12 +6,16 @@ import { orderPlatformLabel, orderSourceLabel } from './order-channel';
 import { resolveReportRange } from './report-range';
 import { CAMPAIGN_PREFIX, NEW_CUSTOMER_SQL, NO_CAMPAIGN, SOURCE_REPORT_MAX_SOURCES, SOURCE_REPORT_WINDOW_DAYS, foldSourceRows, type SourceRow } from './admin-source-report';
 import { vnDateKey } from '../../common/vn-time';
+import { CART_FUNNEL_EVENTS, REMINDER_CONVERSION_HOURS, foldCartAbandonment } from './cart-abandonment-report';
 
 /** Báo cáo theo ngày × kênh là một nhóm nhỏ mỗi ngày; một năm là đủ cho kế toán và vẫn bị chặn trên. */
 export const REVENUE_REPORT_MAX_DAYS = 366;
 
 /** Bảng nguồn × tuần nối khách với đơn của họ, nặng hơn báo cáo doanh thu nên giới hạn hẹp hơn. */
 export const SOURCE_REPORT_MAX_DAYS = 180;
+
+/** Phễu giỏ hàng chỉ đọc bảng sự kiện, một năm là trần hợp lý. */
+export const CART_ABANDONMENT_MAX_DAYS = 180;
 
 const UNKNOWN = 'unknown';
 
@@ -88,6 +92,68 @@ export class AdminReportsService {
       byDay: folded.byDay.map((d) => ({ ...d, label: channelLabel(d.channel) })),
       byChannel: folded.byChannel.map((c) => ({ ...c, label: channelLabel(c.key) })),
       byPlatform: folded.byPlatform.map((p) => ({ ...p, label: platformLabel(p.key) })),
+    };
+  }
+
+  /**
+   * Tỉ lệ bỏ giỏ cho admin (chỉ đọc): phễu thêm giỏ → vào thanh toán → đặt đơn theo người trong khoảng ngày, bước khách bỏ thanh toán, hiệu quả lượt nhắc
+   * giỏ bỏ dở, và số giỏ đang nằm trong khung chờ nhắc. Không trả dữ liệu cá nhân (chỉ số đếm).
+   */
+  async cartAbandonmentReport(
+    q: { from?: string; to?: string },
+    cfg: { minHours: number; maxHours: number },
+    now = new Date(),
+  ) {
+    const range = resolveReportRange(q.from, q.to, { maxDays: CART_ABANDONMENT_MAX_DAYS, now });
+    const events = Prisma.join([...CART_FUNNEL_EVENTS]);
+    const [funnel, notOrdered, steps, reminders, open] = await Promise.all([
+      this.prisma.$queryRaw<{ eventName: string; actors: number; events: number }[]>(Prisma.sql`
+        SELECT "eventName", COUNT(DISTINCT COALESCE("userId", "anonymousId"))::int AS actors, COUNT(*)::int AS events
+        FROM analytics_events
+        WHERE "eventName" IN (${events}) AND "occurredAt" >= ${range.start} AND "occurredAt" < ${range.end}
+        GROUP BY "eventName"`),
+      this.prisma.$queryRaw<{ n: number }[]>(Prisma.sql`
+        SELECT COUNT(*)::int AS n FROM (
+          SELECT DISTINCT COALESCE("userId", "anonymousId") AS actor FROM analytics_events
+          WHERE "eventName" = 'add_to_cart' AND "occurredAt" >= ${range.start} AND "occurredAt" < ${range.end}
+            AND COALESCE("userId", "anonymousId") IS NOT NULL
+        ) a
+        WHERE NOT EXISTS (
+          SELECT 1 FROM analytics_events p
+          WHERE p."eventName" = 'order_placed' AND p."occurredAt" >= ${range.start} AND p."occurredAt" < ${range.end}
+            AND COALESCE(p."userId", p."anonymousId") = a.actor
+        )`),
+      this.prisma.$queryRaw<{ step: string | null; events: number }[]>(Prisma.sql`
+        SELECT props->>'lastStep' AS step, COUNT(*)::int AS events FROM analytics_events
+        WHERE "eventName" = 'checkout_abandoned' AND "occurredAt" >= ${range.start} AND "occurredAt" < ${range.end}
+        GROUP BY 1`),
+      this.prisma.$queryRaw<{ reminded: number; ordered: number }[]>(Prisma.sql`
+        SELECT COUNT(*)::int AS reminded,
+               COUNT(*) FILTER (WHERE EXISTS (
+                 SELECT 1 FROM orders o
+                 WHERE o."userId" = c."userId" AND ${GMV_ORDER_SQL}
+                   AND o."createdAt" >= c."abandonRemindedAt"
+                   AND o."createdAt" < c."abandonRemindedAt" + ${Prisma.raw(`interval '${REMINDER_CONVERSION_HOURS} hours'`)}
+               ))::int AS ordered
+        FROM carts c
+        WHERE c."abandonRemindedAt" >= ${range.start} AND c."abandonRemindedAt" < ${range.end}`),
+      this.prisma.cart.count({
+        where: {
+          updatedAt: { lte: new Date(now.getTime() - cfg.minHours * 3_600_000), gte: new Date(now.getTime() - cfg.maxHours * 3_600_000) },
+          items: { some: {} },
+        },
+      }),
+    ]);
+    return {
+      range: { from: range.from, to: range.to, days: range.days },
+      ...foldCartAbandonment({
+        funnel,
+        addedNotOrderedActors: notOrdered[0]?.n ?? 0,
+        abandonedSteps: steps,
+        reminded: reminders[0]?.reminded ?? 0,
+        orderedAfterReminder: reminders[0]?.ordered ?? 0,
+        openCartsInWindow: open,
+      }),
     };
   }
 

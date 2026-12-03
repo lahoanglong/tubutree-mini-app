@@ -204,6 +204,35 @@ function setupCartWithMss(rows: unknown[], record: jest.Mock) {
   return { svc, updateMany, notify };
 }
 
+describe('RemarketingService.sendCartAbandonReminders: công tắc tắt khẩn cấp (W109)', () => {
+  afterEach(() => jest.useRealTimers());
+  const run = async (values: Record<string, unknown>) => {
+    jest.useFakeTimers().setSystemTime(new Date('2026-07-05T00:00:00Z'));
+    const findMany = jest.fn().mockResolvedValue([cartRow()]);
+    const updateMany = jest.fn().mockResolvedValue({ count: 1 });
+    const notify = jest.fn().mockResolvedValue(undefined);
+    const prisma = { cart: { findMany, updateMany, fields: CART_FIELDS } } as unknown as PrismaService;
+    await new RemarketingService(prisma, makeConfig(values), { notify } as unknown as NotificationsService).sendCartAbandonReminders();
+    return { findMany, updateMany, notify };
+  };
+
+  it('remarketing.cart_abandon_enabled=false: không đọc giỏ, không claim, không gửi gì (kể cả sự kiện MSS)', async () => {
+    const r = await run({ 'remarketing.cart_abandon_enabled': false });
+    expect(r.findMany).not.toHaveBeenCalled();
+    expect(r.updateMany).not.toHaveBeenCalled();
+    expect(r.notify).not.toHaveBeenCalled();
+  });
+
+  it('không đặt cờ (mặc định bật, giữ hành vi hiện tại) hoặc true: vẫn nhắc', async () => {
+    expect((await run({})).notify).toHaveBeenCalledTimes(1);
+    expect((await run({ 'remarketing.cart_abandon_enabled': true })).notify).toHaveBeenCalledTimes(1);
+  });
+
+  it('giá trị lạ (chuỗi "false") không được coi là bật: chỉ boolean true mới chạy', async () => {
+    expect((await run({ 'remarketing.cart_abandon_enabled': 'false' })).notify).not.toHaveBeenCalled();
+  });
+});
+
 describe('RemarketingService.sendCartAbandonReminders + MSS (w36-01)', () => {
   beforeEach(() => {
     jest.useFakeTimers().setSystemTime(new Date('2026-07-05T00:00:00Z'));
