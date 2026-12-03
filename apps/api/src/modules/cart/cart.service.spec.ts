@@ -511,27 +511,51 @@ describe('CartService guard tồn kho', () => {
       expect(call.data.updatedAt.getTime()).toBeGreaterThanOrEqual(before);
     });
 
-    it.each([
-      ['updateItem đổi số lượng', async (svc: CartService) => svc.updateItem('u1', 'it1', 2)],
-      ['updateItem về 0 (xoá dòng)', async (svc: CartService) => svc.updateItem('u1', 'it1', 0)],
-      ['removeItem', async (svc: CartService) => svc.removeItem('u1', 'it1')],
-    ])('%s: chạm giỏ TRƯỚC khi ghi dòng giỏ', async (_name, run) => {
+    function cartWith(itemQty: number, over: { touch?: jest.Mock } = {}) {
       const order: string[] = [];
-      const cartUpdate = jest.fn().mockImplementation(async () => void order.push('touch'));
+      const cartUpdate = over.touch ?? jest.fn().mockImplementation(async () => void order.push('touch'));
       const write = (label: string) => jest.fn().mockImplementation(async () => void order.push(label));
       const prisma = {
         cart: { update: cartUpdate, upsert: jest.fn().mockResolvedValue({ id: 'c1' }), findUnique: jest.fn().mockResolvedValue({ id: 'c1', items: [], couponCode: null }) },
         cartItem: {
-          findUnique: jest.fn().mockResolvedValue({ id: 'it1', cartId: 'c1', variation: { stock: 5 } }),
+          findUnique: jest.fn().mockResolvedValue({ id: 'it1', cartId: 'c1', quantity: itemQty, variation: { stock: 5 } }),
           delete: write('delete'),
           update: write('update'),
           deleteMany: write('deleteMany'),
         },
       } as unknown as PrismaService;
-      await run(new CartService(prisma, coupons, config, flash, analytics, combo));
-      expect(order).toHaveLength(2);
-      expect(order[0]).toBe('touch');
+      return { svc: new CartService(prisma, coupons, config, flash, analytics, combo), order, cartUpdate };
+    }
+
+    it('updateItem TĂNG số lượng: ghi dòng rồi chạm giỏ (giỏ không mở khoá nào khi chạm)', async () => {
+      const { svc, order, cartUpdate } = cartWith(1);
+      await svc.updateItem('u1', 'it1', 3);
+      expect(order).toEqual(['update', 'touch']);
       expect(touchedAt(cartUpdate).where).toEqual({ id: 'c1' });
+    });
+
+    it.each([
+      ['updateItem GIẢM số lượng', async (svc: CartService) => svc.updateItem('u1', 'it1', 1), ['update']],
+      ['updateItem về số lượng cũ', async (svc: CartService) => svc.updateItem('u1', 'it1', 2), ['update']],
+      ['updateItem về 0 (xoá dòng)', async (svc: CartService) => svc.updateItem('u1', 'it1', 0), ['delete']],
+      ['removeItem', async (svc: CartService) => svc.removeItem('u1', 'it1'), ['deleteMany']],
+    ])('%s: là dọn giỏ, KHÔNG chạm giỏ (không mở lại vòng nhắc giỏ bỏ quên)', async (_name, run, expected) => {
+      const { svc, order } = cartWith(2);
+      await run(svc);
+      expect(order).toEqual(expected);
+    });
+
+    it('updateItem vượt tồn → 400, không ghi dòng, không chạm giỏ', async () => {
+      const { svc, order } = cartWith(1);
+      await expect(svc.updateItem('u1', 'it1', 50)).rejects.toThrow();
+      expect(order).toEqual([]);
+    });
+
+    it('giỏ vừa bị gộp tài khoản xoá (P2025 khi chạm): bỏ qua, không trả 500; lỗi khác vẫn ném', async () => {
+      const gone = cartWith(1, { touch: jest.fn().mockRejectedValue(Object.assign(new Error('x'), { code: 'P2025' })) });
+      await expect(gone.svc.updateItem('u1', 'it1', 3)).resolves.toBeDefined();
+      const broken = cartWith(1, { touch: jest.fn().mockRejectedValue(new Error('db down')) });
+      await expect(broken.svc.updateItem('u1', 'it1', 3)).rejects.toThrow('db down');
     });
 
     it('dọn giỏ sau đặt đơn (removeItems) KHÔNG chạm giỏ: giỏ đã được dọn, không có gì để nhắc', async () => {
