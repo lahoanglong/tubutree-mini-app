@@ -1546,6 +1546,11 @@ function OrdersTab({
   const [invoice, setInvoice] = useState<InvoiceFilter | ''>(initialInvoice ?? '');
   const [from, setFrom] = useState(initialFrom ?? '');
   const [to, setTo] = useState(initialTo ?? '');
+  // Khung giờ trong ngày (giờ VN) cho đợt cao điểm: chỉ có nghĩa khi đã chọn ngày; gửi lên máy chủ dạng YYYY-MM-DDTHH:mm.
+  const [fromTime, setFromTime] = useState('');
+  const [toTime, setToTime] = useState('');
+  const fromQ = from && fromTime ? `${from}T${fromTime}` : from;
+  const toQ = to && toTime ? `${to}T${toTime}` : to;
   const [extra, setExtra] = useState<OrderListExtra>(initialExtra ?? {});
   const [userLabel, setUserLabel] = useState(initialUserLabel ?? '');
   const [referrerPick, setReferrerPick] = useState<{ id: string; label: string } | null>(null);
@@ -1565,12 +1570,12 @@ function OrdersTab({
     if (narrow || !expandedId) return;
     detailRowRef.current?.scrollIntoView?.({ block: 'nearest' });
   }, [expandedId, narrow]);
-  const badRange = !!from && !!to && from > to;
+  const badRange = !!fromQ && !!toQ && (fromQ.length > 10 ? fromQ : `${fromQ}T00:00`) > (toQ.length > 10 ? toQ : `${toQ}T23:59`);
   const bulkTargets: BulkStatusTarget[] = [...(isAdmin || canWarehouse ? (['PACKED'] as const) : []), ...(isAdmin || canCancel ? (['CANCELLED'] as const) : [])];
-  const bulk = useOrderBulkSelection(JSON.stringify([page, status, search, recycling, invoice, pancake, from, to, extra]));
+  const bulk = useOrderBulkSelection(JSON.stringify([page, status, search, recycling, invoice, pancake, fromQ, toQ, extra]));
 
   const q = useQuery({
-    queryKey: ['admin-orders', page, status, search, recycling, invoice, pancake, from, to, extra],
+    queryKey: ['admin-orders', page, status, search, recycling, invoice, pancake, fromQ, toQ, extra],
     queryFn: () =>
       listOrders(
         page,
@@ -1580,25 +1585,25 @@ function OrdersTab({
         20,
         invoice || undefined,
         pancake || undefined,
-        from || undefined,
-        to || undefined,
+        fromQ || undefined,
+        toQ || undefined,
         extra,
       ),
     enabled: !badRange,
   });
   // Số trên chip: cùng bộ lọc với danh sách trừ trạng thái. Khoá nằm dưới 'admin-orders' để mọi thao tác làm mới danh sách làm mới luôn số.
   const countsQ = useQuery({
-    queryKey: ['admin-orders', 'status-counts', search, recycling, invoice, pancake, from, to, orderExtraFilters(extra)],
+    queryKey: ['admin-orders', 'status-counts', search, recycling, invoice, pancake, fromQ, toQ, orderExtraFilters(extra)],
     queryFn: () =>
-      getOrderStatusCounts({ search: search || undefined, recycling: recycling || undefined, invoice: invoice || undefined, pancake: pancake || undefined, from: from || undefined, to: to || undefined, ...orderExtraFilters(extra) }),
+      getOrderStatusCounts({ search: search || undefined, recycling: recycling || undefined, invoice: invoice || undefined, pancake: pancake || undefined, from: fromQ || undefined, to: toQ || undefined, ...orderExtraFilters(extra) }),
     enabled: !badRange,
   });
   // Ô KPI đầu tab: cùng bộ lọc danh sách; ô vãng lai đếm theo trạng thái đang chọn, hai ô chuyển khoản tự bỏ trạng thái/hàng đợi
   // (API lo). Khoá dưới 'admin-orders' để làm mới cùng danh sách.
   const opsCountsQ = useQuery({
-    queryKey: ['admin-orders', 'ops-counts', status, search, recycling, invoice, pancake, from, to, orderExtraFilters(extra)],
+    queryKey: ['admin-orders', 'ops-counts', status, search, recycling, invoice, pancake, fromQ, toQ, orderExtraFilters(extra)],
     queryFn: () =>
-      getOrderOpsCounts({ status: status || undefined, search: search || undefined, recycling: recycling || undefined, invoice: invoice || undefined, pancake: pancake || undefined, from: from || undefined, to: to || undefined, ...orderExtraFilters(extra) }),
+      getOrderOpsCounts({ status: status || undefined, search: search || undefined, recycling: recycling || undefined, invoice: invoice || undefined, pancake: pancake || undefined, from: fromQ || undefined, to: toQ || undefined, ...orderExtraFilters(extra) }),
     enabled: !badRange,
   });
   // Chưa có dữ liệu (đang tải, lỗi, khoảng ngày sai) thì không có số: in "(0)" sẽ bị đọc nhầm thành hết đơn.
@@ -1613,8 +1618,8 @@ function OrdersTab({
         recycling: recycling || undefined,
         invoice: invoice || undefined,
         pancake: pancake || undefined,
-        from: from || undefined,
-        to: to || undefined,
+        from: fromQ || undefined,
+        to: toQ || undefined,
         ...orderExtraFilters(extra),
       });
       setExportMsg({ ok: true, text: `Đã tải ${r.filename} — mọi đơn khớp bộ lọc, không chỉ trang đang xem.` });
@@ -1659,6 +1664,8 @@ function OrdersTab({
   const setRange = (f: string, t: string) => {
     setFrom(f);
     setTo(t);
+    setFromTime('');
+    setToTime('');
     setPage(1);
   };
 
@@ -1690,6 +1697,18 @@ function OrdersTab({
           className={`${FIELD_CLASS} ${TOUCH_H}`}
         />
       </label>
+      {(from || to) && (
+        <>
+          <label className="flex items-center gap-1.5">
+            Từ giờ
+            <input type="time" aria-label="Từ giờ" value={fromTime} disabled={!from} onChange={(e) => { setFromTime(e.target.value); setPage(1); }} className={`${FIELD_CLASS} ${TOUCH_H}`} />
+          </label>
+          <label className="flex items-center gap-1.5">
+            đến giờ
+            <input type="time" aria-label="Đến giờ" value={toTime} disabled={!to} onChange={(e) => { setToTime(e.target.value); setPage(1); }} className={`${FIELD_CLASS} ${TOUCH_H}`} />
+          </label>
+        </>
+      )}
       <span className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Chọn nhanh khoảng ngày">
         {datePresets().map((d) => (
           <button key={d.key} type="button" aria-pressed={from === d.from && to === d.to} onClick={() => setRange(d.from, d.to)} className={chipClass(from === d.from && to === d.to)}>
@@ -1776,6 +1795,8 @@ function OrdersTab({
     setInvoice('');
     setFrom('');
     setTo('');
+    setFromTime('');
+    setToTime('');
     setSearchInput(next.search ?? '');
     setSearch(next.search ?? '');
     setExtra(next.userId ? { userId: next.userId, order: 'desc' } : {});
@@ -2018,7 +2039,7 @@ function OrdersTab({
           {/* Đang chọn đơn thì thanh dưới có nút in các đơn đã chọn: chỉ một nút in hiện ra mỗi lúc. */}
           {bulkTargets.includes('PACKED') && bulk.size === 0 && (
             <PickListFilterButton
-              filter={{ status: status || undefined, search: search || undefined, recycling: recycling || undefined, invoice: invoice || undefined, pancake: pancake || undefined, from: from || undefined, to: to || undefined, extra }}
+              filter={{ status: status || undefined, search: search || undefined, recycling: recycling || undefined, invoice: invoice || undefined, pancake: pancake || undefined, from: fromQ || undefined, to: toQ || undefined, extra }}
               total={q.data?.meta.total}
               disabled={badRange}
             />

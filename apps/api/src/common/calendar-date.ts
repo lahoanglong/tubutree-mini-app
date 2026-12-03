@@ -22,3 +22,23 @@ export function IsCalendarDate(options?: ValidationOptions) {
     });
   };
 }
+
+/** "YYYY-MM-DD" hoặc "YYYY-MM-DDTHH:mm" (giờ VN, 00:00 đến 23:59): mốc của bộ lọc đơn, cho phép lọc theo khung giờ trong ngày. */
+export function isCalendarDateOrMinute(value: unknown): boolean {
+  if (typeof value !== 'string') return false;
+  if (isCalendarDate(value)) return true;
+  const m = /^(\d{4}-\d{2}-\d{2})T([01]\d|2[0-3]):([0-5]\d)$/.exec(value);
+  return !!m && isCalendarDate(m[1]);
+}
+
+export function IsCalendarDateOrMinute(options?: ValidationOptions) {
+  return (object: object, propertyName: string) => {
+    registerDecorator({
+      name: 'isCalendarDateOrMinute',
+      target: object.constructor,
+      propertyName,
+      options: { message: `${propertyName} phải là ngày có thật dạng YYYY-MM-DD, hoặc YYYY-MM-DDTHH:mm (giờ VN).`, ...options },
+      validator: { validate: isCalendarDateOrMinute },
+    });
+  };
+}
