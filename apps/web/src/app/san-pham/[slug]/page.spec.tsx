@@ -91,7 +91,7 @@ const PRODUCT = {
   description: '<p>Thành phần</p><ul><li>Bồ kết</li><li>Gừng</li></ul>', images: ['https://cdn/a.jpg', 'https://cdn/b.jpg', 'https://cdn/c.jpg'],
   thumbnail: 'https://cdn/a.jpg', basePrice: 200000, salePrice: 150000, certifications: ['Hữu cơ'],
   variations: [{ id: 'v1', sku: 'DG-250', name: '250ml', retailPrice: 200000, salePrice: 150000, stock: 5 }],
-  ratingAvg: 4.5, reviewCount: 8,
+  ratingAvg: 4.5, reviewCount: 8, appRating: { average: 4.5, count: 8 },
 };
 
 /** Chọn một nút của dải chọn cách mua (w47-01): chỉ chế độ đang chọn có dòng chi tiết (thẻ gói Refill, nút Đặt định kỳ). */
@@ -601,6 +601,13 @@ describe('/san-pham/[slug] — SEO (BUYERWEB-16)', () => {
     expect(ld.image).toEqual(['https://cdn/a.jpg', 'https://cdn/b.jpg', 'https://cdn/c.jpg']);
     expect(ld.offers).toMatchObject({ priceCurrency: 'VND', price: 150000, availability: 'https://schema.org/InStock' });
     expect(ld.aggregateRating).toEqual({ '@type': 'AggregateRating', ratingValue: 4.5, reviewCount: 8, bestRating: 5, worstRating: 1 });
+  });
+
+  it('sản phẩm chỉ có đánh giá nhập từ sàn (appRating trống): trang vẫn có điểm nhưng JSON-LD không khai AggregateRating', async () => {
+    api.product = { ...PRODUCT, ratingAvg: 5, reviewCount: 10, appRating: { average: 0, count: 0 } };
+    const c = await mount();
+    const ld = JSON.parse(c.querySelector('script[type="application/ld+json"]')!.textContent ?? '');
+    expect(ld).not.toHaveProperty('aggregateRating');
   });
 
   it('JSON-LD không thể bị phá bằng tên sản phẩm chứa </script>', async () => {

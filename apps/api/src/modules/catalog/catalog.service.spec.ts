@@ -9,6 +9,9 @@ import { HAS_IMAGE_WHERE, MERCH_RANK_SELECT } from './merch-rank';
 import { toPublicProductDetail } from './catalog-public';
 import { markCardPricesChanged } from './card-price-signal';
 
+// getBySlug đếm riêng đánh giá trong app (appRating, nguồn duy nhất của JSON-LD AggregateRating): mặc định chưa có.
+const NO_APP_REVIEWS = { aggregate: jest.fn().mockResolvedValue({ _avg: { rating: null }, _count: { _all: 0 } }) };
+
 /** Câu xếp hạng chọn vài cột nhỏ; câu lấy thẻ chọn CARD_PRODUCT_SELECT (có `variations`). */
 // Câu xếp hạng chỉ đọc cột nhỏ (kể cả cột tầng trưng bày); câu lấy thẻ của trang đọc đủ thẻ, có `slug`.
 const isRank = (args: { select?: unknown }) => Boolean(args.select) && !('slug' in (args.select as object));
@@ -51,7 +54,7 @@ describe('CatalogService.boughtTogether (§6.12 thường mua kèm)', () => {
   }
 
   it('sản phẩm không tồn tại → NotFound', async () => {
-    const prisma = { product: { findUnique: jest.fn().mockResolvedValue(null) } } as unknown as PrismaService;
+    const prisma = { review: NO_APP_REVIEWS, product: { findUnique: jest.fn().mockResolvedValue(null) } } as unknown as PrismaService;
     await expect(new CatalogService(prisma).boughtTogether('x')).rejects.toBeInstanceOf(NotFoundException);
   });
 
@@ -66,7 +69,7 @@ describe('CatalogService.boughtTogether (§6.12 thường mua kèm)', () => {
 
     it('hai lần xem cùng sản phẩm trong TTL chỉ quét order_items một lần; danh sách card vẫn đọc tươi', async () => {
       const prisma = {
-        product: { findUnique: jest.fn().mockResolvedValue({ id: 'p1', slug: 'tinh-dau' }), findMany: jest.fn().mockResolvedValue([card('p2')]) },
+        review: NO_APP_REVIEWS, product: { findUnique: jest.fn().mockResolvedValue({ id: 'p1', slug: 'tinh-dau' }), findMany: jest.fn().mockResolvedValue([card('p2')]) },
         $queryRaw: jest.fn().mockResolvedValue([{ productId: 'p2' }]),
       } as unknown as PrismaService;
       const svc = new CatalogService(prisma);
@@ -79,7 +82,7 @@ describe('CatalogService.boughtTogether (§6.12 thường mua kèm)', () => {
     it('hết TTL thì quét lại', async () => {
       const now = jest.spyOn(Date, 'now').mockReturnValue(1_000_000);
       const prisma = {
-        product: { findUnique: jest.fn().mockResolvedValue({ id: 'p1', slug: 'tinh-dau' }), findMany: jest.fn().mockResolvedValue([]) },
+        review: NO_APP_REVIEWS, product: { findUnique: jest.fn().mockResolvedValue({ id: 'p1', slug: 'tinh-dau' }), findMany: jest.fn().mockResolvedValue([]) },
         $queryRaw: jest.fn().mockResolvedValue([]),
       } as unknown as PrismaService;
       const svc = new CatalogService(prisma);
@@ -91,7 +94,7 @@ describe('CatalogService.boughtTogether (§6.12 thường mua kèm)', () => {
 
     it('cache đầy mà khoá đang làm mới chính là khoá hết hạn → không xoá nhầm khoá còn hạn của sản phẩm khác', async () => {
       const prisma = {
-        product: { findUnique: jest.fn().mockResolvedValue({ id: 'target' }), findMany: jest.fn().mockResolvedValue([]) },
+        review: NO_APP_REVIEWS, product: { findUnique: jest.fn().mockResolvedValue({ id: 'target' }), findMany: jest.fn().mockResolvedValue([]) },
         $queryRaw: jest.fn().mockResolvedValue([]),
       } as unknown as PrismaService;
       const svc = new CatalogService(prisma);
@@ -113,7 +116,7 @@ describe('CatalogService.boughtTogether (§6.12 thường mua kèm)', () => {
     it('sản phẩm khác nhau không dùng chung kết quả; bộ nhớ có trần', async () => {
       let id = 0;
       const prisma = {
-        product: { findUnique: jest.fn().mockImplementation(async () => ({ id: `p${++id}` })), findMany: jest.fn().mockResolvedValue([]) },
+        review: NO_APP_REVIEWS, product: { findUnique: jest.fn().mockImplementation(async () => ({ id: `p${++id}` })), findMany: jest.fn().mockResolvedValue([]) },
         $queryRaw: jest.fn().mockResolvedValue([]),
       } as unknown as PrismaService;
       const svc = new CatalogService(prisma);
@@ -171,21 +174,21 @@ describe('CatalogService.getBySlug — chỉ hiện SP APPROVED (P0 A2-03=A5-06=
 
   it('PENDING_REVIEW (chưa duyệt) → NotFound dù isActive=true', async () => {
     const prisma = {
-      product: { findUnique: jest.fn().mockResolvedValue(product('PENDING_REVIEW')) },
+      review: NO_APP_REVIEWS, product: { findUnique: jest.fn().mockResolvedValue(product('PENDING_REVIEW')) },
     } as unknown as PrismaService;
     await expect(new CatalogService(prisma).getBySlug('tinh-dau')).rejects.toBeInstanceOf(NotFoundException);
   });
 
   it('REJECTED (kể cả từng APPROVED rồi bị từ chối lại) → NotFound', async () => {
     const prisma = {
-      product: { findUnique: jest.fn().mockResolvedValue(product('REJECTED')) },
+      review: NO_APP_REVIEWS, product: { findUnique: jest.fn().mockResolvedValue(product('REJECTED')) },
     } as unknown as PrismaService;
     await expect(new CatalogService(prisma).getBySlug('tinh-dau')).rejects.toBeInstanceOf(NotFoundException);
   });
 
   it('APPROVED → trả về sản phẩm bình thường', async () => {
     const prisma = {
-      product: { findUnique: jest.fn().mockResolvedValue(product('APPROVED')) },
+      review: NO_APP_REVIEWS, product: { findUnique: jest.fn().mockResolvedValue(product('APPROVED')) },
     } as unknown as PrismaService;
     const r = await new CatalogService(prisma).getBySlug('tinh-dau');
     expect(r.id).toBe('p1');
@@ -194,7 +197,7 @@ describe('CatalogService.getBySlug — chỉ hiện SP APPROVED (P0 A2-03=A5-06=
   it('tồn ảo của hàng không quản kho (Pancake 99.999.988) bị kẹp ở 100.000, tồn thật trên 20 là 99, tồn thấp giữ nguyên số (W31)', async () => {
     const variation = (id: string, stock: number) => ({ id, sku: id, name: id, attributes: {}, retailPrice: 50000, salePrice: null, stock, weight: null });
     const prisma = {
-      product: { findUnique: jest.fn().mockResolvedValue({ ...product('APPROVED'), variations: [variation('a', 99_999_988), variation('b', 100_000), variation('c', 12), variation('d', 523)] }) },
+      review: NO_APP_REVIEWS, product: { findUnique: jest.fn().mockResolvedValue({ ...product('APPROVED'), variations: [variation('a', 99_999_988), variation('b', 100_000), variation('c', 12), variation('d', 523)] }) },
     } as unknown as PrismaService;
     const r = await new CatalogService(prisma).getBySlug('tinh-dau');
     expect(r.variations.map((v) => v.stock).sort((x, y) => x - y)).toEqual([12, 99, 100_000, 100_000]);
@@ -206,9 +209,9 @@ describe('CatalogService.getBySlug — chỉ hiện SP APPROVED (P0 A2-03=A5-06=
 describe('CatalogService.getBySlug — cờ hàng của gian hàng đối tác (Q8 S2)', () => {
   it('partnerOwned = sản phẩm thuộc gian hàng (tự giao hoặc Tubu giao hộ) — PDP ẩn đặt định kỳ/mua chung', async () => {
     const row = (storefrontId: string | null) => ({ id: 'p1', slug: 'mat-ong', isActive: true, approvalStatus: 'APPROVED', soldExternal: 0, soldApp: 0, fulfilment: 'TUBU', storefrontId, variations: [] });
-    const partner = { product: { findUnique: jest.fn().mockResolvedValue(row('sf-doi-tac')) } } as unknown as PrismaService;
+    const partner = { review: NO_APP_REVIEWS, product: { findUnique: jest.fn().mockResolvedValue(row('sf-doi-tac')) } } as unknown as PrismaService;
     expect((await new CatalogService(partner).getBySlug('mat-ong')).partnerOwned).toBe(true);
-    const tubu = { product: { findUnique: jest.fn().mockResolvedValue(row(null)) } } as unknown as PrismaService;
+    const tubu = { review: NO_APP_REVIEWS, product: { findUnique: jest.fn().mockResolvedValue(row(null)) } } as unknown as PrismaService;
     expect((await new CatalogService(tubu).getBySlug('mat-ong')).partnerOwned).toBe(false);
   });
 });
@@ -218,7 +221,7 @@ describe('CatalogService.getBySlug — cờ hàng của gian hàng đối tác (
 describe('CatalogService.getBySlug — PDP không nhúng ảnh đánh giá (R2-ENGAGE-3)', () => {
   it('select đánh giá nhúng không chứa images', async () => {
     const findUnique = jest.fn().mockResolvedValue(null);
-    const prisma = { product: { findUnique } } as unknown as PrismaService;
+    const prisma = { review: NO_APP_REVIEWS, product: { findUnique } } as unknown as PrismaService;
     await expect(new CatalogService(prisma).getBySlug('x')).rejects.toBeInstanceOf(NotFoundException);
     const arg = findUnique.mock.calls[0]![0] as { select: { reviews: { select: Record<string, unknown> } } };
     expect(arg.select.reviews.select).not.toHaveProperty('images');
@@ -238,7 +241,7 @@ describe('CatalogService.getBySlug — không lộ ID nội bộ Pancake (C-036)
       variations: [{ id: 'v1', sku: 'S1' }],
       reviews: [],
     });
-    const prisma = { product: { findUnique } } as unknown as PrismaService;
+    const prisma = { review: NO_APP_REVIEWS, product: { findUnique } } as unknown as PrismaService;
     const r = await new CatalogService(prisma).getBySlug('tinh-dau');
     expect((findUnique.mock.calls[0]![0] as { select: object }).select).not.toHaveProperty('pancakeId');
     expect(JSON.stringify(r)).not.toContain('pancakeId');
@@ -248,7 +251,7 @@ describe('CatalogService.getBySlug — không lộ ID nội bộ Pancake (C-036)
 
   it('select biến thể công khai không chọn pancakeId', async () => {
     const findUnique = jest.fn().mockResolvedValue(null);
-    const prisma = { product: { findUnique } } as unknown as PrismaService;
+    const prisma = { review: NO_APP_REVIEWS, product: { findUnique } } as unknown as PrismaService;
     await expect(new CatalogService(prisma).getBySlug('x')).rejects.toBeInstanceOf(NotFoundException);
     const arg = findUnique.mock.calls[0]![0] as { select: { variations: { select: object } } };
     expect(arg.select.variations.select).not.toHaveProperty('pancakeId');
@@ -263,7 +266,7 @@ describe('CatalogService.related — cùng nhãn, xếp theo đã bán', () => {
   function setup(rows = ranking) {
     // DB trả lộn xộn: kết quả sau phải theo đúng thứ tự xếp hạng, không theo thứ tự DB.
     const findMany = jest.fn().mockResolvedValueOnce([...rows].reverse()).mockImplementationOnce(async (arg: { where: { AND: [unknown, { id: { in: string[] } }] } }) => arg.where.AND[1].id.in.map((id) => card(id)).reverse());
-    const prisma = { product: { findUnique: jest.fn().mockResolvedValue({ id: 'self', brand: 'b' }), findMany } } as unknown as PrismaService;
+    const prisma = { review: NO_APP_REVIEWS, product: { findUnique: jest.fn().mockResolvedValue({ id: 'self', brand: 'b' }), findMany } } as unknown as PrismaService;
     return { svc: new CatalogService(prisma), findMany };
   }
 
@@ -285,7 +288,7 @@ describe('CatalogService.related — cùng nhãn, xếp theo đã bán', () => {
     const { svc, findMany } = setup([]);
     expect(await svc.related('tinh-dau')).toEqual([]);
     expect(findMany).toHaveBeenCalledTimes(1);
-    const prisma = { product: { findUnique: jest.fn().mockResolvedValue(null) } } as unknown as PrismaService;
+    const prisma = { review: NO_APP_REVIEWS, product: { findUnique: jest.fn().mockResolvedValue(null) } } as unknown as PrismaService;
     await expect(new CatalogService(prisma).related('x')).rejects.toBeInstanceOf(NotFoundException);
   });
 });
@@ -366,7 +369,7 @@ describe('CatalogService.getBySlug — liên kết sang trang nhãn hàng (BUYER
 
   it('nhãn đã công khai → trả brandSlug, không lộ cả bản ghi brandRef', async () => {
     const findUnique = jest.fn().mockResolvedValue(row({ slug: 'hector', isPublished: true }));
-    const r = await new CatalogService({ product: { findUnique } } as unknown as PrismaService).getBySlug('tinh-dau');
+    const r = await new CatalogService({ review: NO_APP_REVIEWS, product: { findUnique } } as unknown as PrismaService).getBySlug('tinh-dau');
     expect(r.brandSlug).toBe('hector');
     expect(r).not.toHaveProperty('brandRef');
     const arg = findUnique.mock.calls[0]![0] as { select: { brandRef: { select: object } } };
@@ -375,9 +378,9 @@ describe('CatalogService.getBySlug — liên kết sang trang nhãn hàng (BUYER
 
   it('nhãn chưa công khai (trang /brand/:slug sẽ 404) hoặc sản phẩm không gắn nhãn → brandSlug null', async () => {
     const hidden = jest.fn().mockResolvedValue(row({ slug: 'hector', isPublished: false }));
-    expect((await new CatalogService({ product: { findUnique: hidden } } as unknown as PrismaService).getBySlug('x')).brandSlug).toBeNull();
+    expect((await new CatalogService({ review: NO_APP_REVIEWS, product: { findUnique: hidden } } as unknown as PrismaService).getBySlug('x')).brandSlug).toBeNull();
     const none = jest.fn().mockResolvedValue(row(null));
-    expect((await new CatalogService({ product: { findUnique: none } } as unknown as PrismaService).getBySlug('x')).brandSlug).toBeNull();
+    expect((await new CatalogService({ review: NO_APP_REVIEWS, product: { findUnique: none } } as unknown as PrismaService).getBySlug('x')).brandSlug).toBeNull();
   });
 });
 
@@ -1877,7 +1880,7 @@ describe('CatalogService.getBySlug — ai giao hàng (D4, R2-BUYERMINI-1)', () =
   };
 
   it('hàng Tubu giao → fulfiller TUBU, không lộ đối tượng storefront', async () => {
-    const prisma = { product: { findUnique: jest.fn().mockResolvedValue({ ...base, fulfilment: 'TUBU', storefront: null }) } } as unknown as PrismaService;
+    const prisma = { review: NO_APP_REVIEWS, product: { findUnique: jest.fn().mockResolvedValue({ ...base, fulfilment: 'TUBU', storefront: null }) } } as unknown as PrismaService;
     const r = await new CatalogService(prisma, config as never).getBySlug('xa-phong');
     expect(r.fulfiller).toEqual({ kind: 'TUBU', name: 'Tubu Tree', shippingFee: null, freeShipFrom: null });
     expect(r).not.toHaveProperty('storefront');
@@ -1885,14 +1888,14 @@ describe('CatalogService.getBySlug — ai giao hàng (D4, R2-BUYERMINI-1)', () =
 
   it('hàng gian hàng tự giao → tên gian hàng, phí giao và ngưỡng miễn phí của gian hàng', async () => {
     const storefront = { ...OPEN_STORE, title: 'Xà phòng Cô Lan', shippingFee: 22_000, freeShipFrom: 300_000 };
-    const prisma = { product: { findUnique: jest.fn().mockResolvedValue({ ...base, fulfilment: 'MERCHANT', storefront }) } } as unknown as PrismaService;
+    const prisma = { review: NO_APP_REVIEWS, product: { findUnique: jest.fn().mockResolvedValue({ ...base, fulfilment: 'MERCHANT', storefront }) } } as unknown as PrismaService;
     const r = await new CatalogService(prisma, config as never).getBySlug('xa-phong');
     expect(r.fulfiller).toEqual({ kind: 'MERCHANT', name: 'Xà phòng Cô Lan', shippingFee: 22_000, freeShipFrom: 300_000 });
   });
 
   it('gian hàng chưa đặt phí giao → phí mặc định merchant.default_shipping_fee', async () => {
     const storefront = { ...OPEN_STORE, title: 'Shop A', shippingFee: null, freeShipFrom: null };
-    const prisma = { product: { findUnique: jest.fn().mockResolvedValue({ ...base, fulfilment: 'MERCHANT', storefront }) } } as unknown as PrismaService;
+    const prisma = { review: NO_APP_REVIEWS, product: { findUnique: jest.fn().mockResolvedValue({ ...base, fulfilment: 'MERCHANT', storefront }) } } as unknown as PrismaService;
     const r = await new CatalogService(prisma, config as never).getBySlug('xa-phong');
     expect(r.fulfiller).toEqual({ kind: 'MERCHANT', name: 'Shop A', shippingFee: 27_000, freeShipFrom: null });
   });
@@ -1900,7 +1903,7 @@ describe('CatalogService.getBySlug — ai giao hàng (D4, R2-BUYERMINI-1)', () =
   // R3-MERCHANT-3: trang sản phẩm nói thẳng khi gian hàng không nhận đơn, thay vì để khách thêm vào giỏ rồi mới bị chặn.
   it('R3-MERCHANT-3: gian hàng tạm nghỉ → fulfiller UNAVAILABLE lý do STORE_PAUSED, kèm tên gian hàng', async () => {
     const storefront = { ...OPEN_STORE, title: 'Shop A', ordersPausedAt: new Date() };
-    const prisma = { product: { findUnique: jest.fn().mockResolvedValue({ ...base, fulfilment: 'MERCHANT', storefront }) } } as unknown as PrismaService;
+    const prisma = { review: NO_APP_REVIEWS, product: { findUnique: jest.fn().mockResolvedValue({ ...base, fulfilment: 'MERCHANT', storefront }) } } as unknown as PrismaService;
     const r = await new CatalogService(prisma, config as never).getBySlug('xa-phong');
     expect(r.fulfiller).toEqual({ kind: 'UNAVAILABLE', reason: 'STORE_PAUSED', name: 'Shop A', shippingFee: null, freeShipFrom: null });
     expect(JSON.stringify(r)).not.toContain('isBlocked');
@@ -1912,14 +1915,14 @@ describe('CatalogService.getBySlug — ai giao hàng (D4, R2-BUYERMINI-1)', () =
     ['gian hàng mất chủ', null],
   ])('R3-MERCHANT-3: %s → UNAVAILABLE lý do STORE_CLOSED', async (_label, owner) => {
     const storefront = { ...OPEN_STORE, title: 'Shop B', owner };
-    const prisma = { product: { findUnique: jest.fn().mockResolvedValue({ ...base, fulfilment: 'MERCHANT', storefront }) } } as unknown as PrismaService;
+    const prisma = { review: NO_APP_REVIEWS, product: { findUnique: jest.fn().mockResolvedValue({ ...base, fulfilment: 'MERCHANT', storefront }) } } as unknown as PrismaService;
     const r = await new CatalogService(prisma, config as never).getBySlug('xa-phong');
     expect(r.fulfiller).toEqual({ kind: 'UNAVAILABLE', reason: 'STORE_CLOSED', name: 'Shop B', shippingFee: null, freeShipFrom: null });
   });
 
   it('R3-MERCHANT-4: lý do từ chối bản sửa là lời nhắn riêng cho đối tác, không lộ ra PDP công khai', async () => {
     const findUnique = jest.fn().mockResolvedValue({ ...base, fulfilment: 'TUBU', storefront: null });
-    const prisma = { product: { findUnique } } as unknown as PrismaService;
+    const prisma = { review: NO_APP_REVIEWS, product: { findUnique } } as unknown as PrismaService;
     const r = await new CatalogService(prisma, config as never).getBySlug('xa-phong');
     expect((findUnique.mock.calls[0]![0] as { select: object }).select).not.toHaveProperty('rejectReason');
     expect(r).not.toHaveProperty('rejectReason');
@@ -1927,7 +1930,7 @@ describe('CatalogService.getBySlug — ai giao hàng (D4, R2-BUYERMINI-1)', () =
 
   it('R3-MERCHANT-3: PDP lấy thêm trạng thái tạm nghỉ và chủ gian hàng từ DB', async () => {
     const findUnique = jest.fn().mockResolvedValue({ ...base, fulfilment: 'TUBU', storefront: null });
-    await new CatalogService({ product: { findUnique } } as unknown as PrismaService, config as never).getBySlug('xa-phong');
+    await new CatalogService({ review: NO_APP_REVIEWS, product: { findUnique } } as unknown as PrismaService, config as never).getBySlug('xa-phong');
     expect(findUnique.mock.calls[0][0].select.storefront.select).toMatchObject({
       ordersPausedAt: true,
       owner: { select: { role: true, isBlocked: true } },
@@ -2107,7 +2110,7 @@ describe('CatalogService — JSON công khai không nhúng ảnh base64', () => 
 
   it('trang chi tiết: images và thumbnail không chứa base64, link thường giữ nguyên', async () => {
     const prisma = {
-      product: { findUnique: jest.fn().mockResolvedValue({ ...row(), isActive: true, approvalStatus: 'APPROVED', fulfilment: 'TUBU', storefrontId: null, variations: [] }) },
+      review: NO_APP_REVIEWS, product: { findUnique: jest.fn().mockResolvedValue({ ...row(), isActive: true, approvalStatus: 'APPROVED', fulfilment: 'TUBU', storefrontId: null, variations: [] }) },
     } as unknown as PrismaService;
     const r = await new CatalogService(prisma).getBySlug('a');
     expect(JSON.stringify(r)).not.toContain('data:image');
@@ -2128,7 +2131,7 @@ describe('CatalogService — giá thẻ lấy từ phân loại đại diện (d
 
   it('related(): thẻ ghi giá của phân loại mặc định trang chi tiết, không phải cột Product', async () => {
     const prisma = {
-      product: { findUnique: jest.fn().mockResolvedValue({ id: 'p0', brand: 'b' }), findMany: jest.fn().mockResolvedValue([pancake]) },
+      review: NO_APP_REVIEWS, product: { findUnique: jest.fn().mockResolvedValue({ id: 'p0', brand: 'b' }), findMany: jest.fn().mockResolvedValue([pancake]) },
     } as unknown as PrismaService;
     const [c] = await new CatalogService(prisma).related('x');
     expect(c).toMatchObject({ basePrice: 180_000, salePrice: 159_000 });
@@ -2392,7 +2395,7 @@ describe('CatalogService.cardsByIds (trang chiến dịch)', () => {
 describe('CatalogService.getBySlug — select tường minh (L3-01)', () => {
   it('chọn đúng các cột scalar của Product trừ cột nội bộ không ra công khai; không dùng include', async () => {
     const findUnique = jest.fn().mockResolvedValue(null);
-    const prisma = { product: { findUnique } } as unknown as PrismaService;
+    const prisma = { review: NO_APP_REVIEWS, product: { findUnique } } as unknown as PrismaService;
     await expect(new CatalogService(prisma).getBySlug('x')).rejects.toBeInstanceOf(NotFoundException);
     const arg = findUnique.mock.calls[0]![0] as { include?: unknown; select: Record<string, unknown> };
     expect(arg.include).toBeUndefined();
@@ -2409,7 +2412,7 @@ describe('CatalogService.getBySlug — select tường minh (L3-01)', () => {
       id: 'p1', slug: 'tinh-dau', isActive: true, approvalStatus: 'APPROVED', soldExternal: 1, soldApp: 2, fulfilment: 'TUBU', storefrontId: null,
       images: ['https://cdn/x.jpg', png], thumbnail: null, variations: [], brandRef: null, storefront: null, reviews: [],
     };
-    const prisma = { product: { findUnique: jest.fn().mockResolvedValue(row) } } as unknown as PrismaService;
+    const prisma = { review: NO_APP_REVIEWS, product: { findUnique: jest.fn().mockResolvedValue(row) } } as unknown as PrismaService;
     const r = await new CatalogService(prisma).getBySlug('tinh-dau');
     expect(r.images[0]).toBe('https://cdn/x.jpg');
     expect(r.images[1]).toMatch(/^\/public-image\/product\/p1\/1\?v=[0-9a-f]{16}$/);
@@ -2424,7 +2427,7 @@ describe('CatalogService.getBySlug — select tường minh (L3-01)', () => {
       variations: [{ id: 'v1', sku: 's', name: '10ml', attributes: {}, retailPrice: 1000, salePrice: null, stock: 3, weight: null, imageUrl: 'https://cdn/x.jpg' }],
       brandRef: null, storefront: null, reviews: [],
     });
-    const prisma = { product: { findUnique } } as unknown as PrismaService;
+    const prisma = { review: NO_APP_REVIEWS, product: { findUnique } } as unknown as PrismaService;
     const r = (await new CatalogService(prisma).getBySlug('tinh-dau')) as Record<string, unknown> & { variations: { imageUrl: string }[] };
     const select = (findUnique.mock.calls[0]![0] as { select: { videos: boolean; pancakeImages?: boolean; variations: { select: Record<string, boolean> } } }).select;
     expect(select.videos).toBe(true);
@@ -2569,5 +2572,21 @@ describe('CatalogService — bước chịu gõ sai (SearchMatchService)', () =>
     expect(withMeta).toMatchObject({ corrected: true, didYouMean: 'nước giặt' });
     expect(Array.isArray(withMeta.items)).toBe(true);
     await expect(svc.suggestWithMeta('a')).resolves.toEqual({ items: [], corrected: false, didYouMean: null });
+  });
+});
+
+describe('CatalogService.getBySlug — appRating chỉ từ đánh giá trong app (W104)', () => {
+  const product = { id: 'p1', slug: 'tinh-dau', isActive: true, approvalStatus: 'APPROVED', soldExternal: 0, soldApp: 0, variations: [] };
+  it('đếm đúng đánh giá đang hiện có source APP, làm tròn 1 chữ số; đánh giá sàn không vào', async () => {
+    const aggregate = jest.fn().mockResolvedValue({ _avg: { rating: 4.666 }, _count: { _all: 3 } });
+    const prisma = { product: { findUnique: jest.fn().mockResolvedValue(product) }, review: { aggregate } } as unknown as PrismaService;
+    const r = await new CatalogService(prisma).getBySlug('tinh-dau');
+    expect(r.appRating).toEqual({ average: 4.7, count: 3 });
+    expect(aggregate).toHaveBeenCalledWith(expect.objectContaining({ where: { productId: 'p1', isVisible: true, source: 'APP' } }));
+  });
+  it('chưa có đánh giá trong app (chỉ có đánh giá sàn) → count 0, average 0', async () => {
+    const aggregate = jest.fn().mockResolvedValue({ _avg: { rating: null }, _count: { _all: 0 } });
+    const prisma = { product: { findUnique: jest.fn().mockResolvedValue(product) }, review: { aggregate } } as unknown as PrismaService;
+    expect((await new CatalogService(prisma).getBySlug('tinh-dau')).appRating).toEqual({ average: 0, count: 0 });
   });
 });

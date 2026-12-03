@@ -81,10 +81,11 @@ describe('pdpJsonLd — Product', () => {
     expect(product.offers.offers.map((o: { availability: string }) => o.availability)).toEqual(['https://schema.org/Discontinued', 'https://schema.org/Discontinued']);
   });
 
-  it('AggregateRating chỉ khi có đánh giá thật (reviewCount > 0); reviewCount 0 thì không khai, dù ratingAvg có số', () => {
-    expect(byType(blocks({ ...BASE, ratingAvg: 4.8, reviewCount: 0 }), 'Product')).not.toHaveProperty('aggregateRating');
-    expect(byType(blocks({ ...BASE, ratingAvg: undefined, reviewCount: undefined }), 'Product')).not.toHaveProperty('aggregateRating');
-    expect(byType(blocks({ ...BASE, ratingAvg: 4.5, reviewCount: 3 }), 'Product')!.aggregateRating).toEqual({
+  it('AggregateRating chỉ khi có đánh giá trong app (appRating.count > 0); đánh giá sàn (ratingAvg/reviewCount) không đủ', () => {
+    expect(byType(blocks({ ...BASE, ratingAvg: 4.8, reviewCount: 9 }), 'Product')).not.toHaveProperty('aggregateRating');
+    expect(byType(blocks({ ...BASE, appRating: { average: 4.8, count: 0 } }), 'Product')).not.toHaveProperty('aggregateRating');
+    expect(byType(blocks({ ...BASE, appRating: undefined }), 'Product')).not.toHaveProperty('aggregateRating');
+    expect(byType(blocks({ ...BASE, appRating: { average: 4.5, count: 3 } }), 'Product')!.aggregateRating).toEqual({
       '@type': 'AggregateRating', ratingValue: 4.5, reviewCount: 3, bestRating: 5, worstRating: 1,
     });
   });

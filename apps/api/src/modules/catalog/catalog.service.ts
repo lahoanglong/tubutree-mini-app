@@ -956,6 +956,13 @@ export class CatalogService {
     const brandSlug = brandRef?.isPublished ? brandRef.slug : null;
     // Cờ `eco.product_badges_enabled` tắt: null, trang sản phẩm không có khoá `ecoFacts` (như trước cờ).
     const ecoFacts = this.eco ? await this.eco.productFacts(product.id) : null;
+    // Điểm cho Google (JSON-LD AggregateRating): chỉ đánh giá khách viết trong app. Đánh giá nhập từ sàn vẫn hiện trên trang (nhãn "Từ sàn") nhưng
+    // hướng dẫn dữ liệu có cấu trúc của Google không cho khai đánh giá lấy từ trang khác làm sao của trang này.
+    const appAgg = await this.prisma.review.aggregate({
+      where: { productId: product.id, isVisible: true, source: 'APP' },
+      _avg: { rating: true },
+      _count: { _all: true },
+    });
     const defaultQuantityTiers = product.quantityTiers == null ? await loadDefaultQuantityTiers(this.config) : [];
     const quantityTiers = effectiveQuantityTiers(product, defaultQuantityTiers);
     return {
@@ -968,6 +975,7 @@ export class CatalogService {
       variations: sortVariationsByPrice(publicProduct.variations).map((v) => ({ ...v, stock: exposedStock(v.stock) })),
       brandSlug,
       sold: product.soldExternal + product.soldApp,
+      appRating: { average: Math.round((appAgg._avg.rating ?? 0) * 10) / 10, count: appAgg._count._all },
       fulfiller: await this.fulfillerOf(product.fulfilment, storefront),
       // Hàng của gian hàng đối tác chỉ bán giá lẻ: trang chi tiết ẩn đặt định kỳ và mua chung (partner-goods.ts).
       partnerOwned: isPartnerOwnedProduct(product),
