@@ -1,3 +1,4 @@
+import { parseGiftNote } from '@tubutree/shared-types';
 /**
  * Ghi chú của đơn đặt định kỳ. Cron tạo đơn ghi dấu `SUBSCRIPTION_ORDER_NOTE`; kho/Pancake đọc dấu này, và app-core (cùng tên hằng) dựa vào đúng
  * chữ này để hiện nhãn "Đơn định kỳ" thay cho chữ tiếng Anh. Khi khách tự sửa ghi chú, phần của khách nối sau dấu nên dấu không bao giờ mất.
@@ -34,6 +35,11 @@ export function composeSubscriptionNote(customer: string | null | undefined): st
  * (`customerOrderNote` của app-core nhận ra dấu và không hiện như "Ghi chú").
  */
 export function customerFacingNote(o: { note: string | null; source?: string | null }): string | null {
+  // Đơn gói quà + thiệp: dòng `[Gói quà] …` là lựa chọn cho kho, không phải lời khách; chỉ trả phần ghi chú sau dòng đó (vòng điền sẵn → sửa → gửi không mang dòng gói quà theo, và ghi chú sửa vẫn nằm trong trần 500 ký tự).
+  if (o.source !== 'subscription' && o.note) {
+    const gift = parseGiftNote(o.note);
+    if (gift.giftWrap) return gift.note;
+  }
   if (o.source !== 'subscription' || !o.note) return o.note;
   return subscriptionCustomerPart(o.note) ?? SUBSCRIPTION_ORDER_NOTE;
 }

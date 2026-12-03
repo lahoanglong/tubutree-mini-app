@@ -336,4 +336,9 @@ describe('planCustomerEdit — đơn gói quà + thiệp giữ dòng gói quà t
     expect(planCustomerEdit(noCard, { note: 'Gọi trước' })).toMatchObject({ note: '[Gói quà] Không thiệp\nGọi trước' });
     expect(planCustomerEdit({ ...current, note: 'Cũ' }, { note: 'Mới' })).toMatchObject({ note: 'Mới' });
   });
+
+  it('đơn thường: khách gõ dấu [Gói quà] vào ghi chú sửa không tạo được dòng gói quà (dấu bị bỏ)', () => {
+    expect(planCustomerEdit(current, { note: '[Gói quà] Thiệp: GIẢ' })).toMatchObject({ kind: 'WRITE', note: 'Thiệp: GIẢ' });
+    expect(planCustomerEdit(current, { note: '[Gói quà] [Gói quà]' })).toMatchObject({ kind: 'WRITE', note: null });
+  });
 });

@@ -2178,6 +2178,24 @@ describe('CheckoutService — tách đơn theo nơi giao (D4)', () => {
     return b;
   }
 
+  describe('gói quà + thiệp (W139) trong đơn tách', () => {
+    const giftConfig = { get: jest.fn(async (k: string, fb?: unknown) => (k === 'checkout.gift_wrap_enabled' ? true : fb)) };
+
+    it('chỉ đơn Tubu mang dòng gói quà; đơn của gian hàng đối tác chỉ có ghi chú thường của khách', async () => {
+      const { svc, orderCreate } = buildSplit({ systemConfig: giftConfig });
+      await svc.placeOrder('u1', { addressId: 'addr1', paymentMethod: 'COD', note: 'Gọi trước', giftWrap: { message: 'Chúc Tết' } } as never, 'idem-g1');
+      const [tubu, shop] = orderCreate.mock.calls.map((c) => c[0].data);
+      expect(tubu.note).toBe('[Gói quà] Thiệp: Chúc Tết\nGọi trước');
+      expect(shop.note).toBe('Gọi trước');
+    });
+
+    it('giỏ toàn hàng đối tác mà vẫn xin gói quà → 400, không tạo đơn', async () => {
+      const { svc, orderCreate } = buildSplit({ systemConfig: giftConfig, cartData: ONLY_SHOP });
+      await expect(svc.placeOrder('u1', { addressId: 'addr1', paymentMethod: 'COD', giftWrap: {} } as never, 'idem-g2')).rejects.toThrow('Gói quà chỉ áp dụng cho hàng Tubu giao');
+      expect(orderCreate).not.toHaveBeenCalled();
+    });
+  });
+
   it('hàng Tubu + hàng đối tác → 2 đơn: Tubu trước, cùng checkoutGroup, phí giao từng kiện, giảm giá chia theo tỉ lệ', async () => {
     const { svc, orderCreate, coupons } = buildSplit();
     await svc.placeOrder('u1', { addressId: 'addr1', paymentMethod: 'COD' } as never, 'idem-1');

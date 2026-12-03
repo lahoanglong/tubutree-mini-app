@@ -1,7 +1,7 @@
 import 'reflect-metadata';
 import { plainToInstance } from 'class-transformer';
 import { validate } from 'class-validator';
-import { GIFT_WRAP_MESSAGE_MAX, composeGiftNote, parseGiftNote, sanitizeGiftMessage } from '@tubutree/shared-types';
+import { GIFT_WRAP_MESSAGE_MAX, composeGiftNote, parseGiftNote, plainOrderNote, sanitizeGiftMessage } from '@tubutree/shared-types';
 import { PlaceOrderDto } from './dto/checkout.dto';
 
 describe('gói quà + thiệp: ghép và tách dòng ghi chú (shared-types)', () => {
@@ -28,6 +28,16 @@ describe('gói quà + thiệp: ghép và tách dòng ghi chú (shared-types)', (
   it('khách gõ dấu [Gói quà] vào ghi chú không tạo được đơn gói quà: dấu bị bỏ', () => {
     expect(composeGiftNote(undefined, '[Gói quà] Thiệp: giả')).toBe('Thiệp: giả');
     expect(parseGiftNote(composeGiftNote({ message: 'Thật' }, '[Gói quà] Thiệp: giả'))).toEqual({ giftWrap: true, message: 'Thật', note: 'Thiệp: giả' });
+  });
+});
+
+describe('plainOrderNote (đường ghi ghi chú không qua ô gói quà)', () => {
+  it('bỏ dấu [Gói quà] ở đầu, giữ phần còn lại; rỗng thì null', () => {
+    expect(plainOrderNote('[Gói quà] Thiệp: giả')).toBe('Thiệp: giả');
+    expect(plainOrderNote(' Gọi trước ')).toBe('Gọi trước');
+    expect(plainOrderNote('[Gói quà]')).toBeNull();
+    expect(plainOrderNote(undefined)).toBeNull();
+    expect(parseGiftNote(plainOrderNote('[Gói quà] Thiệp: giả')).giftWrap).toBe(false);
   });
 });
 
