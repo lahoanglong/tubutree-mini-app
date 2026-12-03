@@ -133,6 +133,11 @@ describe('shop-api — buy-flow 4b', () => {
   const PAGE = { data: [], meta: { page: 1, limit: 30, total: 0 } };
   const badRequest = () => Object.assign(new Error('400'), { isHttpError: true, response: { status: 400 } });
 
+  it('catalogParams (W131): use/scent là tham số mở rộng, chỉ gửi khi có', () => {
+    expect(catalogParams({ page: 1, limit: 20, use: 'giat,rua-tay', scent: 'cam' })).toEqual({ page: 1, limit: 20, use: 'giat,rua-tay', scent: 'cam' });
+    expect(catalogParams({ page: 1, limit: 20 })).toEqual({ page: 1, limit: 20 });
+  });
+
   it('catalogParams: chỉ gửi tham số có giá trị; q được trim; inStock=true; không gửi inStock=false', () => {
     expect(catalogParams({ page: 1, limit: 30 })).toEqual({ page: 1, limit: 30 });
     expect(catalogParams({ page: 2, limit: 30, q: '  nước ', sort: 'best_seller', brand: 'Tubu', category: 'cat-a', segment: 'eco', minPrice: 0, maxPrice: 200000, inStock: true, minRating: 4 })).toEqual({

@@ -7,6 +7,10 @@ import {
   INTENT_FILTER_PARAM_KEYS, changedIntentFilters, intentFilterChips, intentFilterCount, intentFilterQuery, parseIntentFilters, writeIntentFilters,
   type IntentFilterState,
 } from '@tubutree/app-core/browse/intent-filters';
+import {
+  FACET_FILTER_PARAM_KEYS, changedFacetFilters, facetFilterChips, facetFilterCount, facetFilterQuery, parseFacetFilters, writeFacetFilters,
+  type FacetFilterState,
+} from '@tubutree/app-core/browse/facet-filters';
 import { vi } from '../i18n/vi';
 import { formatVndShort } from './format';
 
@@ -18,7 +22,7 @@ export const PAGE_LIMIT = BROWSE_PAGE_LIMIT;
  * giữ nguyên. Tham số: q, sort, category, segment, brand (phẩy), minPrice, maxPrice, inStock=1, onSale=1, hasRefill=1, rating.
  * `onSale`/`hasRefill` ("Đang ưu đãi", "Có bản Refill") là `IntentFilterState` của app-core, chung với web.
  */
-export interface SearchState extends IntentFilterState {
+export interface SearchState extends IntentFilterState, FacetFilterState {
   q: string;
   sort?: CatalogSort;
   category?: string;
@@ -33,7 +37,7 @@ export interface SearchState extends IntentFilterState {
 }
 
 /** Phần trạng thái mà FilterSheet chỉnh (nháp tới khi bấm "Xem n sản phẩm"). */
-export interface FilterDraft extends IntentFilterState {
+export interface FilterDraft extends IntentFilterState, FacetFilterState {
   brands: string[];
   minPrice?: number;
   maxPrice?: number;
@@ -52,11 +56,11 @@ export const EMPTY_SEARCH_STATE: SearchState = { q: '', brands: [], inStock: fal
 /** "Xoá tìm kiếm & bộ lọc" — giữ cách sắp xếp khách đã chọn. */
 export const CLEAR_SEARCH_PATCH: Partial<SearchState> = {
   q: '', category: undefined, segment: undefined, brands: [], minPrice: undefined, maxPrice: undefined, inStock: false, minRating: undefined,
-  onSale: undefined, hasRefill: undefined,
+  onSale: undefined, hasRefill: undefined, use: undefined, scent: undefined,
 };
 
 /** Nút "Đặt lại" của Bộ lọc: mọi bộ lọc về tắt. Các khoá có mặt với giá trị rỗng để ghi đè cả trạng thái đang có khi trộn. */
-export const EMPTY_FILTER_DRAFT: FilterDraft = { brands: [], minPrice: undefined, maxPrice: undefined, inStock: false, minRating: undefined, onSale: undefined, hasRefill: undefined };
+export const EMPTY_FILTER_DRAFT: FilterDraft = { brands: [], minPrice: undefined, maxPrice: undefined, inStock: false, minRating: undefined, onSale: undefined, hasRefill: undefined, use: undefined, scent: undefined };
 
 export const CATALOG_SORTS: readonly CatalogSort[] = ['best_seller', 'newest', 'price_asc', 'price_desc'];
 
@@ -76,7 +80,7 @@ export const MAX_QUERY_LENGTH = QUERY_LIMIT;
  * Các khoá URL mà `parseSearchState`/`serializeSearchState` sở hữu. Mọi khoá khác (utm, ref…) là
  * "tham số lạ": `useSearchState` giữ nguyên khi ghi lại URL (trừ `focus`, tham số dùng một lần).
  */
-export const SEARCH_PARAM_KEYS: readonly string[] = ['q', 'category', 'segment', 'brand', 'minPrice', 'maxPrice', 'inStock', ...INTENT_FILTER_PARAM_KEYS, 'rating', 'sort', 'all'];
+export const SEARCH_PARAM_KEYS: readonly string[] = ['q', 'category', 'segment', 'brand', 'minPrice', 'maxPrice', 'inStock', ...INTENT_FILTER_PARAM_KEYS, ...FACET_FILTER_PARAM_KEYS, 'rating', 'sort', 'all'];
 
 function intParam(v: string | null): number | undefined {
   if (v == null || v.trim() === '') return undefined;
@@ -97,6 +101,7 @@ export function parseSearchState(params: URLSearchParams): SearchState {
     ...orderedPriceBounds(intParam(params.get('minPrice')), intParam(params.get('maxPrice'))),
     inStock: params.get('inStock') === '1',
     ...parseIntentFilters(params),
+    ...parseFacetFilters(params),
     minRating: rating != null && rating >= 1 && rating <= 5 ? rating : undefined,
     all: params.get('all') === '1' ? true : undefined,
   };
@@ -114,6 +119,7 @@ export function serializeSearchState(s: SearchState): URLSearchParams {
   if (s.maxPrice != null) p.set('maxPrice', String(s.maxPrice));
   if (s.inStock) p.set('inStock', '1');
   writeIntentFilters(s, p);
+  writeFacetFilters(s, p);
   if (s.minRating != null) p.set('rating', String(s.minRating));
   if (s.sort) p.set('sort', s.sort);
   // `all` chỉ có nghĩa khi không còn gì khác đưa trang vào chế độ danh sách: một trạng thái một URL.
@@ -135,22 +141,24 @@ export function toCatalogQuery(s: SearchState, page: number, limit: number): Cat
     inStock: s.inStock || undefined,
     minRating: s.minRating,
     ...intentFilterQuery(s),
+    ...facetFilterQuery(s),
   };
 }
 
 /** Khoá `onSale`/`hasRefill` luôn có mặt (rỗng khi tắt): trộn nháp lên trạng thái (`{ ...state, ...draft }`) phải tắt được bộ lọc đang bật. */
 export function draftFromState(s: SearchState): FilterDraft {
-  return { brands: [...s.brands], minPrice: s.minPrice, maxPrice: s.maxPrice, inStock: s.inStock, minRating: s.minRating, onSale: s.onSale || undefined, hasRefill: s.hasRefill || undefined };
+  return { brands: [...s.brands], minPrice: s.minPrice, maxPrice: s.maxPrice, inStock: s.inStock, minRating: s.minRating, onSale: s.onSale || undefined, hasRefill: s.hasRefill || undefined, use: s.use?.length ? [...s.use] : undefined, scent: s.scent?.length ? [...s.scent] : undefined };
 }
 
 /** Số LOẠI bộ lọc đang bật (badge nút "Bộ lọc"). */
-export function activeFilterCount(s: Pick<SearchState, 'brands' | 'minPrice' | 'maxPrice' | 'inStock' | 'minRating' | 'onSale' | 'hasRefill'>): number {
+export function activeFilterCount(s: Pick<SearchState, 'brands' | 'minPrice' | 'maxPrice' | 'inStock' | 'minRating' | 'onSale' | 'hasRefill' | 'use' | 'scent'>): number {
   return (
     (s.minPrice != null || s.maxPrice != null ? 1 : 0) +
     (s.inStock ? 1 : 0) +
     (s.brands.length > 0 ? 1 : 0) +
     (s.minRating != null ? 1 : 0) +
-    intentFilterCount(s)
+    intentFilterCount(s) +
+    facetFilterCount(s)
   );
 }
 
@@ -181,6 +189,7 @@ export function changedFilterTypes(before: SearchState, after: FilterDraft): Fil
   if (!sameSet(before.brands, after.brands)) types.push('brand');
   if (before.minRating !== after.minRating) types.push('rating');
   for (const f of changedIntentFilters(before, after)) types.push(f.event);
+  types.push(...changedFacetFilters(before, after));
   return types;
 }
 
@@ -219,6 +228,7 @@ export function activeFilterChips(
   }
   if (s.inStock) chips.push({ key: 'inStock', label: vi.browse.inStockChip, patch: { inStock: false } });
   chips.push(...intentFilterChips(s));
+  chips.push(...facetFilterChips(s));
   if (s.minRating != null) chips.push({ key: 'rating', label: vi.browse.rating4Chip, patch: { minRating: undefined } });
   return chips;
 }

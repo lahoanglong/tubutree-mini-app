@@ -28,6 +28,14 @@ export class CatalogController {
     return this.catalog.list(query);
   }
 
+  // Đặt TRƯỚC ':slug' để không bị route param nuốt mất "facets".
+  @Public()
+  @PublicCache('CATALOG')
+  @Get('products/facets')
+  facets() {
+    return this.catalog.facets();
+  }
+
   // Cần đăng nhập — gợi ý cá nhân hoá theo lịch sử mua + nhãn theo dõi (Feed "Dành cho bạn").
   // Đặt TRƯỚC ':slug' để không bị route param nuốt mất "for-you".
   @Get('products/for-you')

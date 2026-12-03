@@ -225,3 +225,45 @@ describe('"Đang ưu đãi" và "Có bản Refill" (w21-01, chung tham số vớ
     expect({ ...ON, ...CLEAR_SEARCH_PATCH }).toEqual(expect.objectContaining({ onSale: undefined, hasRefill: undefined }));
   });
 });
+
+describe('"Công dụng" và "Mùi hương" (W131, chung tham số với Mini App và web)', () => {
+  it('parse: khoá lạ bị bỏ, thứ tự khai báo; serialize cho một URL duy nhất; vòng tròn không đổi', () => {
+    const s = parse('use=rua-tay,giat,xyz&scent=cam&q=nước');
+    expect(s.use).toEqual(['giat', 'rua-tay']);
+    expect(s.scent).toEqual(['cam']);
+    expect(serializeSearchState(s).toString()).toBe('q=n%C6%B0%E1%BB%9Bc&use=giat%2Crua-tay&scent=cam');
+    expect(parse(serializeSearchState(s).toString())).toEqual(s);
+    expect(parse('use=&scent=xyz').use).toBeUndefined();
+  });
+
+  it('toCatalogQuery gửi use/scent là chuỗi khoá nối dấu phẩy, vắng thì không gửi', () => {
+    expect(toCatalogQuery(parse('use=giat,rua-tay&scent=cam'), 1, 20)).toMatchObject({ use: 'giat,rua-tay', scent: 'cam' });
+    const none = toCatalogQuery(parse(''), 1, 20);
+    expect(none).not.toHaveProperty('use');
+    expect(none).not.toHaveProperty('scent');
+  });
+
+  it('chỉ một khoá use cũng đưa trang vào chế độ danh sách; badge Bộ lọc đếm theo nhóm; chip gỡ đúng khoá', () => {
+    const s = parse('use=giat,rua-tay&scent=cam');
+    expect(isBrowseHub(s)).toBe(false);
+    expect(isBrowseRoot(s)).toBe(false);
+    expect(activeFilterCount(s)).toBe(2);
+    const chips = activeFilterChips(s, {});
+    expect(chips.map((c) => c.label)).toEqual(['Giặt giũ', 'Rửa tay', 'Cam']);
+    expect({ ...s, ...chips[0]!.patch }.use).toEqual(['rua-tay']);
+    expect({ ...s, ...chips[2]!.patch }.scent).toEqual([]);
+  });
+
+  it('nháp: draftFromState chép use/scent; changedFilterTypes báo use/scent đã đổi; Đặt lại và Xoá tất cả tắt được', () => {
+    const s = parse('use=giat&scent=cam');
+    expect(draftFromState(s)).toMatchObject({ use: ['giat'], scent: ['cam'] });
+    expect(changedFilterTypes(s, { ...draftFromState(s), use: ['giat', 'rua-tay'] })).toEqual(['use']);
+    expect(changedFilterTypes(s, { ...draftFromState(s), scent: undefined })).toEqual(['scent']);
+    expect({ ...s, ...EMPTY_FILTER_DRAFT }.use).toBeUndefined();
+    expect({ ...s, ...CLEAR_SEARCH_PATCH }.scent).toBeUndefined();
+  });
+
+  it('use và scent nằm trong khoá URL của Browse (không bị coi là tham số lạ)', () => {
+    expect(SEARCH_PARAM_KEYS).toEqual(expect.arrayContaining(['use', 'scent']));
+  });
+});

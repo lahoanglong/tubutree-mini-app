@@ -1,6 +1,7 @@
 import { useRef, useState, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { offeredIntentFilters } from '@tubutree/app-core/browse/intent-filters';
+import { FACET_GROUP_LABEL, offeredFacets, toggleFacet, type FacetOption } from '@tubutree/app-core/browse/facet-filters';
 import { hasBrandChoice } from '@tubutree/app-core/merch/brand-showcase';
 import { fetchCatalog, type CatalogPage } from '../../services/shop-api';
 import { vi } from '../../i18n/vi';
@@ -32,6 +33,8 @@ export interface FilterSheetProps {
   onApply: (draft: FilterDraft) => void;
   /** Cờ `catalog.refill_first_enabled`: tắt thì không mời "Có bản Refill" (link đang mang sẵn bộ lọc đó vẫn hiện để bỏ chọn). */
   refillOn?: boolean;
+  /** Lựa chọn "Công dụng" và "Mùi hương" còn sản phẩm (`GET /products/facets`); chưa có thì Bộ lọc không mời hai nhóm. */
+  facets?: FacetOption[];
 }
 
 /**
@@ -42,7 +45,7 @@ export interface FilterSheetProps {
  * Sự kiện `filter_applied` do trang Browse bắn trong `onApply` (nó có `state` trước khi đổi);
  * sheet chỉ bảo đảm `onApply` được gọi đúng MỘT lần cho mỗi nháp (chạm đúp không gửi hai lần).
  */
-export function FilterSheet({ open, onClose, state, brands, onApply, refillOn = false }: FilterSheetProps) {
+export function FilterSheet({ open, onClose, state, brands, onApply, refillOn = false, facets }: FilterSheetProps) {
   const [draft, setDraft] = useState<FilterDraft>(() => draftFromState(state));
   // Chống chạm đúp ĐỒNG BỘ: cùng một nháp (cùng tham chiếu) chỉ áp dụng một lần; sửa nháp → tham chiếu mới.
   const appliedDraft = useRef<FilterDraft | null>(null);
@@ -140,6 +143,19 @@ export function FilterSheet({ open, onClose, state, brands, onApply, refillOn = 
           {vi.browse.filter.rating4}
         </Chip>
       </FilterGroup>
+      {(['use', 'scent'] as const).map((kind) => {
+        const options = offeredFacets(facets, state)[kind];
+        if (options.length === 0) return null;
+        return (
+          <FilterGroup key={kind} title={FACET_GROUP_LABEL[kind]}>
+            {options.map((o) => (
+              <Chip key={o.key} selected={(draft[kind] ?? []).includes(o.key)} onPress={() => setDraft((d) => ({ ...d, ...toggleFacet(d, kind, o.key) }))}>
+                {o.label}
+              </Chip>
+            ))}
+          </FilterGroup>
+        );
+      })}
       {/* Chỉ một nhãn thật (hay chỉ "Tubu Tree") thì không có gì để chọn: ẩn cả nhóm (W47, `hasBrandChoice`). */}
       {hasBrandChoice(brands) && (
         <FilterGroup title={vi.browse.filter.brand} scrollMaxHeight="30vh">

@@ -4,6 +4,7 @@ import { useState, type ReactNode } from 'react';
 import { LayoutGrid } from 'lucide-react';
 import { categoryTrail, type CategoryNode } from '@tubutree/app-core/browse/category-tree';
 import { offeredIntentFilters } from '@tubutree/app-core/browse/intent-filters';
+import { FACET_GROUP_LABEL, offeredFacets, toggleFacet, type FacetOption } from '@tubutree/app-core/browse/facet-filters';
 import { browseText } from '@/lib/browse-text';
 import type { CategoryEntry } from '@/lib/browse-categories';
 import { EMPTY_FILTER_DRAFT, MIN_RATING_OPTION, PRICE_RANGES, activeFilterCount, priceRangeLabel, type SearchState } from '@/lib/search-state';
@@ -30,6 +31,7 @@ export function FilterSidebar({
   onClearCategory,
   onPatch,
   refillOn = false,
+  facets,
 }: {
   state: SearchState;
   entries: CategoryEntry[];
@@ -41,6 +43,8 @@ export function FilterSidebar({
   onPatch: (patch: Partial<SearchState>) => void;
   /** Cờ `catalog.refill_first_enabled`: tắt thì không mời "Có bản Refill" (trừ khi đang chọn sẵn). */
   refillOn?: boolean;
+  /** Lựa chọn "Công dụng" và "Mùi hương" còn sản phẩm; chưa có thì cột không mời hai nhóm. */
+  facets?: FacetOption[];
 }) {
   const hasCategory = Boolean(state.category || state.segment);
   const toggleBrand = (b: string) =>
@@ -102,6 +106,20 @@ export function FilterSidebar({
           {browseText.filter.rating4}
         </Check>
       </Group>
+
+      {(['use', 'scent'] as const).map((kind) => {
+        const options = offeredFacets(facets, state)[kind];
+        if (options.length === 0) return null;
+        return (
+          <Group key={kind} title={FACET_GROUP_LABEL[kind]}>
+            {options.map((o) => (
+              <Check key={o.key} checked={(state[kind] ?? []).includes(o.key)} onChange={() => onPatch(toggleFacet(state, kind, o.key))}>
+                {o.label}
+              </Check>
+            ))}
+          </Group>
+        );
+      })}
 
       {/* Chỉ một nhãn thật (hay chỉ "Tubu Tree") thì không có gì để chọn: ẩn cả nhóm như bộ lọc điện thoại (W47, `hasBrandChoice`). */}
       {hasBrandChoice(brands) && (

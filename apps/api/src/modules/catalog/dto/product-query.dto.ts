@@ -52,6 +52,14 @@ export class ProductQuery extends PaginationQuery {
   @IsOptional() @Transform(toQueryBool) @IsBoolean()
   onSale?: boolean;
 
+  /** "Công dụng": khoá cách nhau dấu phẩy (xem `PRODUCT_FACETS`); khoá lạ bị bỏ qua. Nhiều khoá là "hoặc". */
+  @IsOptional() @IsString() @MaxLength(200)
+  use?: string;
+
+  /** "Mùi hương": như `use`. Hai nhóm `use` và `scent` với nhau là "và". */
+  @IsOptional() @IsString() @MaxLength(200)
+  scent?: string;
+
   /** Ngày VN `YYYYMMDD`: xoay thứ tự mặc định (không `sort`, không `q`) ổn định trong ngày. Bỏ qua khi khách đã chọn cách sắp. */
   @IsOptional() @IsString() @Matches(SEED_PATTERN)
   seed?: string;

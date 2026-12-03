@@ -18,6 +18,9 @@ export interface BrowseModeInput {
   /** "Đang ưu đãi", "Có bản Refill" (`intent-filters`). */
   onSale?: boolean;
   hasRefill?: boolean;
+  /** "Công dụng", "Mùi hương" (`facet-filters`). */
+  use?: string[];
+  scent?: string[];
 }
 
 export type BrowseMode = 'hub' | 'list';
@@ -40,6 +43,8 @@ export function browseMode(s: BrowseModeInput): BrowseMode {
     s.inStock ||
     s.minRating !== undefined ||
     s.onSale === true ||
-    s.hasRefill === true;
+    s.hasRefill === true ||
+    (s.use?.length ?? 0) > 0 ||
+    (s.scent?.length ?? 0) > 0;
   return filtered ? 'list' : 'hub';
 }

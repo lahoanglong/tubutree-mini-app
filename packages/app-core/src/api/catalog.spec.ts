@@ -8,6 +8,7 @@ import {
   fetchCategories,
   fetchForYou,
   fetchProduct,
+  fetchProductFacets,
   fetchProducts,
   fetchProductsBySlugs,
   fetchRelated,
@@ -237,5 +238,29 @@ describe('gợi ý tìm kiếm kèm meta (`?meta=1`)', () => {
     expect(suggestCorrection({ corrected: true, didYouMean: '  ' })).toBeNull();
     expect(suggestCorrection({ corrected: true, didYouMean: null })).toBeNull();
     expect(suggestCorrection(undefined)).toBeNull();
+  });
+});
+
+describe('catalog — Công dụng / Mùi hương (W131)', () => {
+  it('catalogParams gửi use/scent khi có, bỏ khi trống', () => {
+    expect(catalogParams({ page: 1, limit: 20, use: 'giat,rua-tay', scent: 'cam' })).toMatchObject({ use: 'giat,rua-tay', scent: 'cam' });
+    const bare = catalogParams({ page: 1, limit: 20 });
+    expect(bare).not.toHaveProperty('use');
+    expect(bare).not.toHaveProperty('scent');
+  });
+
+  it('fetchProductFacets đọc /products/facets; lỗi hoặc thiếu trường thì trả danh sách rỗng', async () => {
+    const facets = [{ kind: 'use', key: 'giat', label: 'Giặt giũ', count: 3 }];
+    const ok = fakeHttp(() => ({ facets }));
+    expect(await fetchProductFacets(ok.http)).toEqual(facets);
+    expect(ok.calls[0]?.path).toBe('/products/facets');
+    expect(await fetchProductFacets(fakeHttp(() => ({})).http)).toEqual([]);
+    expect(
+      await fetchProductFacets(
+        fakeHttp(() => {
+          throw new Error('404');
+        }).http,
+      ),
+    ).toEqual([]);
   });
 });

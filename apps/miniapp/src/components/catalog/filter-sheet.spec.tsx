@@ -7,16 +7,17 @@ vi.mock('../../services/shop-api', () => ({ fetchCatalog: mocks.fetchCatalog }))
 
 import { EMPTY_SEARCH_STATE, type SearchState } from '../../utils/search-state';
 import { FilterSheet, applyLabel } from './filter-sheet';
+import type { FacetOption } from '@tubutree/app-core/browse/facet-filters';
 
 const BRANDS = [{ brand: 'Tubu', count: 28 }, { brand: 'Mộc An', count: 2 }];
 const page = (total: number, filtersIgnored = false) => ({ data: [], meta: { page: 1, limit: 1, total }, filtersIgnored });
 
-function renderSheet(props: { open: boolean; state?: SearchState; onApply?: () => void; onClose?: () => void; refillOn?: boolean }) {
+function renderSheet(props: { open: boolean; state?: SearchState; onApply?: () => void; onClose?: () => void; refillOn?: boolean; facets?: FacetOption[] }) {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const all = { state: EMPTY_SEARCH_STATE, onApply: vi.fn(), onClose: vi.fn(), brands: BRANDS, ...props };
   const ui = (p: typeof all) => (
     <QueryClientProvider client={qc}>
-      <FilterSheet open={p.open} onClose={p.onClose} state={p.state} brands={p.brands} onApply={p.onApply} refillOn={p.refillOn} />
+      <FilterSheet open={p.open} onClose={p.onClose} state={p.state} brands={p.brands} onApply={p.onApply} refillOn={p.refillOn} facets={p.facets} />
     </QueryClientProvider>
   );
   const r = render(ui(all));
@@ -263,5 +264,35 @@ describe('FilterSheet — "Đang ưu đãi" và "Có bản Refill" (w21-01)', ()
     expect(last).not.toHaveProperty('onSale');
     expect(last).not.toHaveProperty('hasRefill');
     expect(p.onApply).toHaveBeenCalledWith(expect.objectContaining({ onSale: undefined, hasRefill: undefined }));
+  });
+
+  it('W131: nhóm "Công dụng" và "Mùi hương" chỉ hiện khoá còn sản phẩm; chọn nhiều khoá, đếm gửi use/scent, áp dụng trả nháp', async () => {
+    const facets: FacetOption[] = [
+      { kind: 'use', key: 'giat', label: 'Giặt giũ', count: 12 },
+      { kind: 'use', key: 'rua-tay', label: 'Rửa tay', count: 10 },
+      { kind: 'use', key: 'toc', label: 'Chăm sóc tóc', count: 0 },
+      { kind: 'scent', key: 'cam', label: 'Cam', count: 8 },
+    ];
+    const p = renderSheet({ open: true, facets });
+    fireEvent.click(await screen.findByRole('button', { name: 'Giặt giũ' }));
+    expect(screen.queryByRole('button', { name: 'Chăm sóc tóc' })).toBeNull();
+    expect(screen.getByRole('group', { name: 'Công dụng' })).toBeInTheDocument();
+    expect(screen.getByRole('group', { name: 'Mùi hương' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Rửa tay' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Cam' }));
+    expect(screen.getByRole('button', { name: 'Giặt giũ' })).toHaveAttribute('aria-pressed', 'true');
+    mocks.fetchCatalog.mockResolvedValue(page(5));
+    const apply = await screen.findByRole('button', { name: 'Xem 5 sản phẩm' }, { timeout: 2000 });
+    expect(mocks.fetchCatalog).toHaveBeenLastCalledWith(expect.objectContaining({ page: 1, limit: 1, use: 'giat,rua-tay', scent: 'cam' }));
+    fireEvent.click(apply);
+    expect(p.onApply).toHaveBeenCalledWith(expect.objectContaining({ use: ['giat', 'rua-tay'], scent: ['cam'] }));
+  });
+
+  it('W131: chưa có danh sách khoá (API cũ, đang tải) thì không có hai nhóm; khoá đang chọn từ link vẫn hiện để bỏ chọn', async () => {
+    renderSheet({ open: true });
+    await screen.findByRole('button', { name: 'Chỉ hiện còn hàng' });
+    expect(screen.queryByRole('group', { name: 'Công dụng' })).toBeNull();
+    renderSheet({ open: true, state: { ...EMPTY_SEARCH_STATE, use: ['giat'] }, facets: [{ kind: 'use', key: 'rua-tay', label: 'Rửa tay', count: 3 }] });
+    expect((await screen.findAllByRole('button', { name: 'Giặt giũ' })).some((b) => b.getAttribute('aria-pressed') === 'true')).toBe(true);
   });
 });
