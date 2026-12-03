@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CHECKOUT_DRAFT_KEY, CHECKOUT_DRAFT_TTL_MS, draftAddressId, peekCheckoutDraft, saveCheckoutDraft, takeCheckoutDraft, type DraftStorageLike } from './checkout-draft';
+import { resolveCheckoutAddressId, CHECKOUT_DRAFT_KEY, CHECKOUT_DRAFT_TTL_MS, draftAddressId, peekCheckoutDraft, saveCheckoutDraft, takeCheckoutDraft, type DraftStorageLike } from './checkout-draft';
 
 function memory(): DraftStorageLike & { map: Map<string, string> } {
   const map = new Map<string, string>();
@@ -102,5 +102,28 @@ describe('checkout-draft — giữ lựa chọn thanh toán qua một lần sang
     expect(draftAddressId({ addressId: 'gone', note: '' }, book)).toBeNull();
     expect(draftAddressId({ addressId: null, note: '' }, book)).toBeNull();
     expect(draftAddressId(null, book)).toBeNull();
+  });
+});
+
+describe('resolveCheckoutAddressId (W93)', () => {
+  const A = { id: 'a1', isDefault: false };
+  const B = { id: 'a2', isDefault: true };
+  it('địa chỉ đang chọn còn trong sổ → giữ nguyên (null)', () => {
+    expect(resolveCheckoutAddressId([A, B], 'a1', null)).toBeNull();
+  });
+  it('chưa chọn → địa chỉ mặc định; không có mặc định → địa chỉ đầu', () => {
+    expect(resolveCheckoutAddressId([A, B], null, null)).toBe('a2');
+    expect(resolveCheckoutAddressId([A, { id: 'a3' }], null, null)).toBe('a1');
+  });
+  it('địa chỉ đang chọn đã bị xoá → chọn lại mặc định (không kẹt id chết)', () => {
+    expect(resolveCheckoutAddressId([A, B], 'gone', null)).toBe('a2');
+  });
+  it('bản nháp còn địa chỉ trong sổ thì ưu tiên nó; nháp trỏ địa chỉ đã xoá thì dùng mặc định', () => {
+    expect(resolveCheckoutAddressId([A, B], null, { addressId: 'a1' } as never)).toBe('a1');
+    expect(resolveCheckoutAddressId([A, B], null, { addressId: 'dead' } as never)).toBe('a2');
+  });
+  it('sổ rỗng → null', () => {
+    expect(resolveCheckoutAddressId([], 'gone', null)).toBeNull();
+    expect(resolveCheckoutAddressId([], null, null)).toBeNull();
   });
 });

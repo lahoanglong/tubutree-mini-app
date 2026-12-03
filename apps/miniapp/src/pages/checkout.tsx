@@ -59,6 +59,7 @@ import { trackRecycleStep } from '../services/recycle-funnel';
 import { checkoutEtaLabel, etaSchedule } from '@tubutree/app-core/shipping-eta';
 import { createOrderKeyRing } from '../utils/idempotency';
 import { settleWithin } from '../utils/settle-within';
+import { loadSavedInvoice, saveInvoice } from '../utils/saved-invoice';
 import { rememberActiveOrder } from '@tubutree/app-core/home-todo-rows';
 import { browserStorage } from '../utils/browser-storage';
 import {
@@ -156,15 +157,7 @@ export default function CheckoutPage() {
   const [submitting, setSubmitting] = useState(false);
   // Hoá đơn VAT (spec §6.3) — nhớ thông tin cho lần sau (localStorage).
   const [wantInvoice, setWantInvoice] = useState(false);
-  const [invoice, setInvoice] = useState(() => {
-    try {
-      const raw = localStorage.getItem('tubu_invoice');
-      if (raw) return JSON.parse(raw) as { taxCode: string; companyName: string; address: string; email: string };
-    } catch {
-      /* ignore */
-    }
-    return { taxCode: '', companyName: '', address: '', email: '' };
-  });
+  const [invoice, setInvoice] = useState(loadSavedInvoice);
   // Một key cho một nội dung đơn trong phiên checkout: bấm lại sau lỗi mạng/quá thời gian là gửi lại cùng đơn (AD-004).
   const orderKeys = useRef(createOrderKeyRing());
   // Lần đặt trước chưa rõ kết quả (mạng rớt/5xx): server có thể đã tạo đơn, mà ví/điểm/báo giá/giỏ nạp lại làm body đổi và sinh key
@@ -506,13 +499,7 @@ export default function CheckoutPage() {
       setMaybePlaced(false);
       haptic('heavy');
       // Nhớ thông tin hoá đơn cho lần đặt sau (đỡ nhập lại).
-      if (wantInvoice) {
-        try {
-          localStorage.setItem('tubu_invoice', JSON.stringify(invoice));
-        } catch {
-          /* ignore */
-        }
-      }
+      if (wantInvoice) saveInvoice(invoice);
       void queryClient.invalidateQueries({ queryKey: ['cart'] });
       void queryClient.invalidateQueries({ queryKey: ['orders'] });
       rememberActiveOrder(browserStorage(), user?.id);

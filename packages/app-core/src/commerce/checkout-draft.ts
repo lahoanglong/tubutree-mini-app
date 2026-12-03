@@ -95,3 +95,18 @@ export function draftAddressId(draft: CheckoutDraft | null | undefined, addresse
   const id = draft?.addressId;
   return id && addresses.some((a) => a.id === id) ? id : null;
 }
+
+/**
+ * Địa chỉ cần chọn cho màn thanh toán, hoặc null khi giữ nguyên lựa chọn hiện tại. Chưa chọn gì, hoặc địa chỉ đang chọn đã bị xoá
+ * ở nơi khác (tab khác, trang địa chỉ) thì chọn lại: địa chỉ của bản nháp còn trong sổ, không thì địa chỉ mặc định, không thì địa chỉ đầu.
+ * Sổ rỗng thì null (màn tự hiện ô nhập địa chỉ).
+ */
+export function resolveCheckoutAddressId(
+  addresses: readonly { id: string; isDefault?: boolean }[],
+  currentId: string | null,
+  draft: CheckoutDraft | null | undefined,
+): string | null {
+  if (currentId !== null && addresses.some((a) => a.id === currentId)) return null;
+  const fallback = addresses.find((a) => a.isDefault) ?? addresses[0];
+  return draftAddressId(draft, addresses) ?? fallback?.id ?? null;
+}
