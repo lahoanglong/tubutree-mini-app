@@ -3,17 +3,30 @@ import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { Public } from '../../common/decorators/public.decorator';
 import { PublicCache } from '../../common/decorators/public-cache.decorator';
 import { BrandService } from './brand.service';
+import { getBrandReviews } from './brand-reviews';
+import { PrismaService } from '../../prisma/prisma.service';
 import { BrandSalesQueryDto, PromotionDto, UpdateOwnedBrandDto, UpdatePromotionDto } from './dto/brand.dto';
 
 @Controller('brand')
 export class BrandController {
-  constructor(private readonly svc: BrandService) {}
+  constructor(
+    private readonly svc: BrandService,
+    private readonly prisma: PrismaService,
+  ) {}
 
   @Public()
   @PublicCache('CATALOG')
   @Get('public/:slug')
   publicView(@Param('slug') slug: string) {
     return this.svc.getPublicBySlug(slug);
+  }
+
+  /** Đánh giá của nhãn (tubu-w141): điểm trung bình, số đánh giá, phân bổ sao và vài đánh giá mới nhất có lời nhận xét; chỉ dữ liệu thật của sản phẩm công khai của nhãn. */
+  @Public()
+  @PublicCache('CATALOG')
+  @Get('public/:slug/reviews')
+  publicReviews(@Param('slug') slug: string) {
+    return getBrandReviews(this.prisma, slug);
   }
 
   // Cần đăng nhập: chỉ AFFILIATE nhận %HH; khách thường eligible=false.

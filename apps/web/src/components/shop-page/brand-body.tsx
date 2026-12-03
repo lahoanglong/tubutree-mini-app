@@ -10,6 +10,7 @@ import { shopStats } from '@tubutree/app-core/commerce/shop-stats';
 import { serverNow } from '@tubutree/app-core/server-clock';
 import { fillCopy } from '@tubutree/app-core/shop-copy';
 import { BrandActions, BrandDealerBlock } from '@/app/brand/[slug]/brand-actions';
+import { BrandReviews } from './brand-reviews';
 import type { BrandDetail, ProductCard as ProductCardData } from '@/lib/api';
 import { copyText } from '@/lib/copy-text';
 import { fallBackToOriginal, sizedImage } from '@/lib/image-src';
@@ -205,6 +206,8 @@ export function BrandBody({ brand: b, mapOriginId, originFallback = null, refill
                   {featured.length === 0 && productCount === 0 && (
                     <EmptyState art="basket" heading={fillCopy('shop.emptyProducts')} ctaLabel="Xem sản phẩm trên Tubu Tree" onCta={() => router.push('/')} />
                   )}
+
+                  <BrandReviews slug={b.slug} brandName={b.name} />
 
                   <BrandDealerBlock rewards={b.dealerRewards} />
                 </div>
