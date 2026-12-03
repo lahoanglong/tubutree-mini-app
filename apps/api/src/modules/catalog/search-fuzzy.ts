@@ -162,13 +162,21 @@ export function correctPhrase(folded: string, vocab: Vocabulary): { folded: stri
   return changed ? { folded: keys.join(' '), display: shown.join(' ') } : null;
 }
 
-/** Từ đồng nghĩa đang bật (đã gấp dấu): cụm `term` nằm trọn trong từ khoá (theo ranh giới từ) thì thay bằng `canonical`. Cụm dài khớp trước. */
-export function synonymQuery(folded: string, synonyms: readonly { term: string; canonical: string }[]): string | null {
+/**
+ * Từ đồng nghĩa đang bật (đã gấp dấu): cụm `term` nằm trọn trong từ khoá (theo ranh giới từ) thì thay bằng `canonical`. Cụm dài khớp trước.
+ * `query` giữ phần còn lại của từ khoá ("rua rau cu" → "ngam rua thuc pham cu"); `canonical` chỉ là cụm thay thế, dùng khi `query` không ra món
+ * nào vì chữ thừa ("cu") không có trong tên hàng.
+ */
+export function synonymMatch(folded: string, synonyms: readonly { term: string; canonical: string }[]): { query: string; canonical: string } | null {
   const padded = ` ${folded} `;
   const hit = [...synonyms].sort((a, b) => b.term.length - a.term.length).find((s) => s.term && padded.includes(` ${s.term} `));
   if (!hit) return null;
-  const next = padded.replace(` ${hit.term} `, ` ${hit.canonical} `).trim();
-  return next === folded ? null : next;
+  const query = padded.replace(` ${hit.term} `, ` ${hit.canonical} `).trim();
+  return query === folded ? null : { query, canonical: hit.canonical };
+}
+
+export function synonymQuery(folded: string, synonyms: readonly { term: string; canonical: string }[]): string | null {
+  return synonymMatch(folded, synonyms)?.query ?? null;
 }
 
 export function clipDidYouMean(s: string): string {

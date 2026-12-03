@@ -9,6 +9,7 @@ import {
   editDistance,
   fuzzyMatchSql,
   shouldTryFuzzy,
+  synonymMatch,
   synonymQuery,
 } from './search-fuzzy';
 
@@ -85,5 +86,21 @@ describe('search-fuzzy: helper thuần', () => {
     const long = clipDidYouMean('a'.repeat(100));
     expect(long.length).toBe(DID_YOU_MEAN_MAX);
     expect(long.endsWith('…')).toBe(true);
+  });
+});
+
+describe('synonymMatch (tubu-w101): chữ thừa quanh cụm đồng nghĩa', () => {
+  const syn = [{ term: 'rua rau', canonical: 'ngam rua thuc pham' }, { term: 'rua', canonical: 'rua tay' }];
+  it('trả cả cụm đã thay (giữ chữ thừa) và riêng cụm thay thế; cụm dài khớp trước', () => {
+    expect(synonymMatch('rua rau cu', syn)).toEqual({ query: 'ngam rua thuc pham cu', canonical: 'ngam rua thuc pham' });
+    expect(synonymMatch('rua rau', syn)).toEqual({ query: 'ngam rua thuc pham', canonical: 'ngam rua thuc pham' });
+  });
+  it('không khớp theo ranh giới từ ("rauma" không chứa "rau"), hay thay ra đúng cụm cũ thì null', () => {
+    expect(synonymMatch('rauma', syn)).toBeNull();
+    expect(synonymMatch('nuoc', syn)).toBeNull();
+    expect(synonymMatch('a', [{ term: 'a', canonical: 'a' }])).toBeNull();
+  });
+  it('synonymQuery giữ nguyên hành vi cũ', () => {
+    expect(synonymQuery('rua rau cu', syn)).toBe('ngam rua thuc pham cu');
   });
 });
