@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import BrandReviews from '../components/brand-reviews';
 import { Page, useParams, useNavigate } from 'zmp-ui';
 import { useNotify } from '../hooks/use-notify';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -323,6 +324,8 @@ export default function BrandViewPage() {
                 </div>
               </div>
             )}
+
+            <BrandReviews slug={b.slug} brandName={b.name} />
 
             {b.dealerRewards.length > 0 && (
               <div style={{ marginTop: 16 }}>

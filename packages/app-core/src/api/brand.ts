@@ -85,3 +85,21 @@ export interface FollowState {
 export const getBrandFollowState = (http: HttpClient, slug: string) => http.get<FollowState>(`/brand/${slug}/follow-state`);
 export const followBrand = (http: HttpClient, slug: string) => http.post<FollowState>(`/brand/${slug}/follow`);
 export const unfollowBrand = (http: HttpClient, slug: string) => http.delete<FollowState>(`/brand/${slug}/follow`);
+
+/** Đánh giá của nhãn (`GET /brand/public/:slug/reviews`, tubu-w141): chỉ dữ liệu thật của sản phẩm công khai của nhãn. API cũ chưa có thì 404 và khối ẩn. */
+export interface BrandReviews {
+  average: number;
+  count: number;
+  distribution: Record<1 | 2 | 3 | 4 | 5, number>;
+  items: {
+    id: string;
+    rating: number;
+    comment: string;
+    author: string;
+    images: string[];
+    createdAt: string;
+    product: { name: string; slug: string };
+  }[];
+}
+// wave-preflight-ignore mock-api-fallback: khối đánh giá của nhãn tự ẩn khi lỗi hay 404 (API cũ), nên spec Playwright không mock vẫn xanh
+export const getBrandReviews = (http: HttpClient, slug: string) => http.get<BrandReviews>(`/brand/public/${slug}/reviews`, { anonymous: true });
