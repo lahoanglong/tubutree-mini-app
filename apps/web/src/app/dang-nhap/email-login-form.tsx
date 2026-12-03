@@ -8,6 +8,9 @@ import { ui } from '@/lib/guest-ui';
 import { Field } from '@/components/ui/field';
 import { TURNSTILE_FAILED, useTurnstile } from './use-turnstile';
 
+/** Gắn lỗi và dòng "mã đã gửi tới" vào ô nhập (aria-describedby): đọc màn hình đọc lại lý do khi focus về ô, không chỉ lúc lỗi vừa hiện (role=alert). */
+const ERROR_ID = 'email-login-error';
+const SENT_ID = 'email-login-sent';
 const OTP_LENGTH = 6;
 const DEFAULT_TTL_SEC = 600;
 // Máy chủ có thể mất tới ~30 giây (Cloudflare 5 s, Resend 8 s rồi SMTP dự phòng 15 s): chờ lâu hơn mức chung 20 s để khách không thấy "quá lâu" trong khi thư vẫn tới.
@@ -167,7 +170,7 @@ export function EmailLoginForm({ onStart, onLoggedIn, captchaSiteKey }: { onStar
   };
 
   const errorLine = error && (
-    <p role="alert" className={`mt-2 ${ui.error}`}>
+    <p id={ERROR_ID} role="alert" className={`mt-2 ${ui.error}`}>
       {error}
     </p>
   );
@@ -190,6 +193,7 @@ export function EmailLoginForm({ onStart, onLoggedIn, captchaSiteKey }: { onStar
               onChange={(e) => setEmail(e.target.value)}
               placeholder="ban@gmail.com"
               aria-invalid={error ? true : undefined}
+              aria-describedby={error ? ERROR_ID : undefined}
               className={error ? ui.fieldError : ui.field}
             />
           </Field>
@@ -206,7 +210,7 @@ export function EmailLoginForm({ onStart, onLoggedIn, captchaSiteKey }: { onStar
   return (
     <>
       <form onSubmit={onSubmitCode} noValidate className="w-full text-left" data-testid="email-login">
-        <p className="text-sm text-stone-700">
+        <p id={SENT_ID} className="text-sm text-stone-700">
           Mã {OTP_LENGTH} số đã gửi tới <span className="break-all font-semibold text-stone-900">{sentTo}</span>
         </p>
         <div className="mt-3">
@@ -221,6 +225,7 @@ export function EmailLoginForm({ onStart, onLoggedIn, captchaSiteKey }: { onStar
               value={code}
               onChange={(e) => onCodeChange(e.target.value)}
               aria-invalid={error ? true : undefined}
+              aria-describedby={error ? `${SENT_ID} ${ERROR_ID}` : SENT_ID}
               className={error ? OTP_FIELD_ERROR : OTP_FIELD}
             />
           </Field>
