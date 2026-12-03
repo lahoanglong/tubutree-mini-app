@@ -39,13 +39,22 @@ export function PointsToggleRow({ text, usable, checked, onToggle, notes, rate }
   const [info, setInfo] = useState(false);
   const textId = useId();
   // Đơn khoá điểm: lý do (hàng đối tác, trần của đơn) nằm ngay dưới chữ, không giấu sau nút ⓘ; tấm ⓘ không lặp lại câu đó.
-  const reason = usable ? null : (notes.find((n) => n.key === 'partner') ?? notes.find((n) => n.key === 'cap') ?? null);
+  // Dùng được mà bị trần chung cắt (voucher + Điểm Xanh): số tiền ở dòng chữ nhỏ hơn số điểm khách có, nên lý do cũng nằm ngay dưới chữ, không giấu sau nút ⓘ.
+  const reason = usable ? (notes.find((n) => n.key === 'cap') ?? null) : (notes.find((n) => n.key === 'partner') ?? notes.find((n) => n.key === 'cap') ?? null);
   const sheetNotes = reason ? notes.filter((n) => n !== reason) : notes;
   return (
     <div data-testid="checkout-points" className="tubu-points-row">
-      <p id={textId} className="tubu-points-row-text">
+      <p id={usable ? undefined : textId} className="tubu-points-row-text">
         {usable ? (
-          text
+          <>
+            {/* Tên đọc của công tắc là riêng câu "Dùng N Điểm Xanh (-Xđ)": chữ phụ về trần không lẫn vào tên. */}
+            <span id={textId}>{text}</span>
+            {reason && (
+              <span className="tubu-points-row-sub" data-points-reason={reason.key}>
+                {reason.text}
+              </span>
+            )}
+          </>
         ) : (
           <>
             {fillCopy('checkout.pointsTitle')}

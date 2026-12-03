@@ -60,6 +60,8 @@ const needMore = (missing: number): string => fillCopy('coupon.needMore', { x: v
 
 function savingText(p: CouponPreviewDTO | undefined): string | null {
   if (!p) return null;
+  // Trần giảm chung (voucher + Điểm Xanh) cắt mã: nói cả số được giảm thật và mức ghi trên phiếu, để khách không tưởng app tính sai.
+  if (p.discount > 0 && p.cappedFrom != null && p.cappedFrom > p.discount) return fillCopy('coupon.saveOrderCapped', { amount: vnd(p.discount), from: vnd(p.cappedFrom) });
   if (p.discount > 0) return fillCopy('coupon.saveOrder', { amount: vnd(p.discount) });
   if ((p.freeshipSaving ?? 0) > 0) return fillCopy('coupon.saveShip', { amount: vnd(p.freeshipSaving!) });
   return null;
@@ -93,7 +95,11 @@ export function pickerRows<T extends CouponDTO>(coupons: readonly T[], ctx: Pick
     let reason: string | null = null;
     let scopeAsReason = false;
     let minInReason = false;
-    if (applied) group = 'applied';
+    if (applied) {
+      group = 'applied';
+      // Mã đang chọn mà máy chủ nói chưa giảm được: hàng giữ nút "Bỏ chọn" và nói đúng câu của máy chủ (không chỉ lời báo cấp trang).
+      if (preview && !preview.eligible) reason = preview.reason?.trim() || null;
+    }
     else if (preview?.eligible) group = 'usable';
     else if (preview) {
       // Máy chủ kiểm khách mới, sản phẩm, lượt dùng, hạn trước đơn tối thiểu. Câu đơn tối thiểu của nó tính trên hàng không Giờ vàng, sau combo,

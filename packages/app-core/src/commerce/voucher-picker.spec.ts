@@ -334,3 +334,37 @@ describe('offerAmount: tiền hàng của món đang xem cho mã', () => {
     expect(rows[0]!.reason).toBe('Mua thêm 199k để dùng');
   });
 });
+
+describe('pickerRows (W120): mã bị kẹp trần chung và mã đang chọn nhưng không dùng được', () => {
+  it('mã bị trần giảm gộp (voucher + Điểm Xanh) cắt: nói số được giảm thật VÀ mức ghi trên phiếu, không để khách tưởng app tính sai', () => {
+    const rows = pickerRows([c('BIG100', { value: 100_000 })], ctx({ previews: previewMap(preview('BIG100', { discount: 40_000, cappedFrom: 100_000 })) }));
+    const saving = byCode(rows, 'BIG100').saving!;
+    expect(saving).toContain('40.000đ');
+    expect(saving).toContain('100.000đ');
+    expect(saving).toMatch(/trần/);
+  });
+
+  it('không bị cắt (cappedFrom thiếu hoặc không lớn hơn discount): câu cũ, không nhắc trần', () => {
+    for (const over of [{}, { cappedFrom: 30_000 }, { cappedFrom: 0 }]) {
+      const rows = pickerRows([c('A')], ctx({ previews: previewMap(preview('A', { discount: 30_000, ...over })) }));
+      expect(byCode(rows, 'A').saving).toBe('Giảm 30.000đ cho đơn này');
+    }
+  });
+
+  it('mã đang chọn mà xem trước nói không dùng được: hàng vẫn có nút Bỏ chọn và nói đúng lý do của máy chủ', () => {
+    const reason = 'Mã này chỉ áp cho khách mới.';
+    const rows = pickerRows([c('HELD')], ctx({ currentCode: 'held', previews: previewMap(preview('HELD', { eligible: false, reason })) }));
+    const row = byCode(rows, 'HELD');
+    expect(row.group).toBe('applied');
+    expect(row.action).toBe('remove');
+    expect(row.reason).toBe(reason);
+    expect(row.saving).toBeNull();
+  });
+
+  it('mã đang chọn và dùng được: không có lý do', () => {
+    const rows = pickerRows([c('OK')], ctx({ currentCode: 'ok', previews: previewMap(preview('OK', { discount: 20_000 })) }));
+    expect(byCode(rows, 'OK').reason).toBeNull();
+    expect(byCode(rows, 'OK').saving).toBe('Giảm 20.000đ cho đơn này');
+  });
+});
+
