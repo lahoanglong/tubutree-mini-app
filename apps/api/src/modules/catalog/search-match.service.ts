@@ -15,7 +15,7 @@ import {
   fuzzyMatchSql,
   fuzzySessionSql,
   shouldTryFuzzy,
-  synonymQuery,
+  synonymMatch,
   type TextMatch,
   type Vocabulary,
 } from './search-fuzzy';
@@ -76,8 +76,13 @@ export class SearchMatchService {
 
   private async refineOn(folded: string, exactIds: string[], exact: (q: string) => Promise<string[]>): Promise<TextMatch> {
     let ids = exactIds;
-    const alt = synonymQuery(folded, await this.synonyms());
-    if (alt) ids = union(ids, await exact(alt));
+    const syn = synonymMatch(folded, await this.synonyms());
+    if (syn) {
+      let alt = await exact(syn.query);
+      // Chữ thừa quanh cụm đồng nghĩa ("rua rau cu") làm cả cụm không khớp tên nào: thử lại chỉ với cụm thay thế.
+      if (alt.length === 0 && syn.canonical !== syn.query) alt = await exact(syn.canonical);
+      ids = union(ids, alt);
+    }
     if (!shouldTryFuzzy(folded, ids.length)) return exactMatch(ids);
 
     const fix = correctPhrase(folded, await this.vocabulary());
