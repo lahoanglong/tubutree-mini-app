@@ -8,7 +8,7 @@ import { CRON_TZ } from '../../common/cron-tz';
 import { formatVnDate } from '../../common/vn-time';
 import { SELLABLE_VARIATION_WHERE } from '../cart/sellable';
 import { TrackCron } from '../../common/cron-run/track-cron';
-import { SIGNED_IN_USER_WHERE } from '../../common/real-user';
+import { SIGNED_IN_ACTIVE_USER_WHERE } from '../../common/real-user';
 import { MssCartEventRecorder } from '../integrations/mss/mss-cart-event.recorder';
 
 /** Khung giờ nhắc giỏ bỏ quên — admin-config-rules so chéo hai khoá này (và mặc định) lúc ghi. */
@@ -72,7 +72,7 @@ export class RemarketingService {
           // Giỏ chỉ còn hàng ngừng bán: nhắc thì khách mở giỏ chỉ thấy "đã ngừng bán".
           items: { some: { variation: SELLABLE_VARIATION_WHERE } },
           // Chỉ nhắc tài khoản đã đăng nhập (cả tài khoản Email: có chuông trên web): giỏ của tài khoản guest_ (Mini chưa có SĐT, bản sao giỏ của đơn web không đăng nhập) không có kênh nhận tin.
-          user: SIGNED_IN_USER_WHERE,
+          user: SIGNED_IN_ACTIVE_USER_WHERE,
           // Lọc giỏ đã nhắc ngay trong truy vấn: lọc sau `take` thì 200 giỏ đã nhắc (còn nằm trong cửa sổ ~66 giờ vì claim đặt updatedAt) chiếm hết lô.
           OR: [{ abandonRemindedAt: null }, { abandonRemindedAt: { lt: this.prisma.cart.fields.updatedAt } }],
         },

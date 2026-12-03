@@ -7,7 +7,10 @@ import {
   REAL_USER_SQL,
   REAL_USER_WHERE,
   type RealUserFacts,
+  SIGNED_IN_ACTIVE_USER_SQL,
+  SIGNED_IN_ACTIVE_USER_WHERE,
   SIGNED_IN_USER_SQL,
+  SIGNED_IN_USER_WHERE,
 } from './real-user';
 import { evalUserWhere } from './user-where.fixtures';
 
@@ -86,5 +89,18 @@ describe('REAL_USER_REQUIRED_MSG', () => {
   it('còn cụm "đăng nhập Zalo" mà client cũ so khớp, và không còn "Vui lòng"', () => {
     expect(REAL_USER_REQUIRED_MSG).toMatch(/đăng nhập Zalo/i);
     expect(REAL_USER_REQUIRED_MSG).not.toMatch(/vui lòng/i);
+  });
+});
+
+describe('SIGNED_IN_ACTIVE_USER_* (nơi gửi tin/nhắc cho khách: đăng nhập thật VÀ chưa bị khoá)', () => {
+  it('bản SQL = luật đăng nhập thật + `isBlocked = false`; bản Prisma = AND của SIGNED_IN_USER_WHERE và isBlocked:false', () => {
+    expect(SIGNED_IN_ACTIVE_USER_SQL.sql).toContain(SIGNED_IN_USER_SQL.sql);
+    expect(SIGNED_IN_ACTIVE_USER_SQL.sql).toContain('u."isBlocked" = false');
+    expect(SIGNED_IN_ACTIVE_USER_WHERE).toEqual({ AND: [SIGNED_IN_USER_WHERE, { isBlocked: false }] });
+  });
+
+  it('SIGNED_IN_USER_SQL KHÔNG xét isBlocked: community-feed dùng `NOT SIGNED_IN_USER_SQL` để nhận ra khách vãng lai, người bị khoá không được rơi vào nhóm đó', () => {
+    expect(SIGNED_IN_USER_SQL.sql).not.toContain('isBlocked');
+    expect(JSON.stringify(SIGNED_IN_USER_WHERE)).not.toContain('isBlocked');
   });
 });

@@ -5,7 +5,7 @@ import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
 import { SystemConfigService } from '../system-config/system-config.service';
 import { CRON_TZ } from '../../common/cron-tz';
-import { SIGNED_IN_USER_SQL } from '../../common/real-user';
+import { SIGNED_IN_ACTIVE_USER_SQL } from '../../common/real-user';
 import { markCronSkipped, TrackCron } from '../../common/cron-run/track-cron';
 import { runExclusive } from '../../common/cron-leader/run-exclusive';
 import { loadRefillPairTable } from '../catalog/refill/refill-pair-table';
@@ -123,7 +123,7 @@ export class RefillReminderService {
            AND o."deliveredAt" IS NOT NULL AND o."deliveredAt" <= ${w.dueBefore} AND o."deliveredAt" > ${w.oldest}
            ${cursor}
            -- Chỉ tài khoản đã đăng nhập (cả tài khoản Email): tài khoản guest_ không có chuông thông báo để nhận tin.
-           AND EXISTS (SELECT 1 FROM users u WHERE u.id = o."userId" AND ${SIGNED_IN_USER_SQL})
+           AND EXISTS (SELECT 1 FROM users u WHERE u.id = o."userId" AND ${SIGNED_IN_ACTIVE_USER_SQL})
            AND NOT EXISTS (SELECT 1 FROM refill_reminders rr WHERE rr."orderId" = o.id)
            -- Khách vừa nhận tin trong 7 ngày (kể cả ở lô trước của lượt này): đơn chờ ngoài truy vấn, không chiếm chỗ của lô.
            AND NOT EXISTS (

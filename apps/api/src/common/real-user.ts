@@ -66,6 +66,14 @@ export const SIGNED_IN_USER_WHERE: Prisma.UserWhereInput = {
 /** Bản SQL của SIGNED_IN_USER_WHERE, bảng users phải có alias `u`. */
 export const SIGNED_IN_USER_SQL = Prisma.sql`(u.phone IS NOT NULL OR (u."zaloId" IS NOT NULL AND left(u."zaloId", 6) <> 'guest_'))`;
 
+/**
+ * Tài khoản đăng nhập thật VÀ chưa bị khoá: dùng cho nơi GỬI tin/nhắc cho khách (cron nhắc, mời đánh giá, remarketing). Admin khoá tài khoản chỉ đặt
+ * `isBlocked` (xoá tài khoản ẩn danh cũng chỉ đặt cờ này), nên SIGNED_IN_USER_* một mình vẫn cho qua người đã bị khoá. Không đổi SIGNED_IN_USER_*:
+ * `community-feed.service` dùng `NOT SIGNED_IN_USER_SQL` để nhận ra khách vãng lai, người bị khoá không phải khách vãng lai.
+ */
+export const SIGNED_IN_ACTIVE_USER_SQL = Prisma.sql`(${SIGNED_IN_USER_SQL} AND u."isBlocked" = false)`;
+export const SIGNED_IN_ACTIVE_USER_WHERE: Prisma.UserWhereInput = { AND: [SIGNED_IN_USER_WHERE, { isBlocked: false }] };
+
 export function isSignedInUser(u: { phone?: string | null; zaloId?: string | null } | null | undefined): boolean {
   if (!u) return false;
   if (u.phone) return true;
