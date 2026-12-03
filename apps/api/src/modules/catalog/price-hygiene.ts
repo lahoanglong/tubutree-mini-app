@@ -89,3 +89,23 @@ export function priceHygieneReport(rows: readonly PriceHygieneRow[]): PriceHygie
   );
   return { scanned: rows.length, flagged: findings.length, customerFacing: findings.filter((f) => f.customerFacing).length, byKind, findings };
 }
+
+const CSV_HEADER = ['pancake_id', 'sku', 'san_pham', 'slug', 'gia_goc_hien_tai', 'gia_ban_hien_tai', 'loi', 'dang_ban', 'gia_goc_moi', 'gia_ban_moi'];
+
+function csvCell(v: string | number | null): string {
+  let s = v === null ? '' : String(v);
+  // Ô bắt đầu bằng = + - @ bị Excel hiểu là công thức: thêm dấu nháy đơn đầu ô.
+  if (/^[=+\-@]/.test(s)) s = `'${s}`;
+  return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+}
+
+/**
+ * Tệp CSV (UTF-8 có BOM, xuống dòng CRLF) liệt kê phân loại giá lỗi để người có quyền sửa giá trên Pancake. Hai cột `gia_*_moi` để trống:
+ * giá do chủ quyết, script không tự đề xuất hay ghi số nào.
+ */
+export function priceHygieneCsv(findings: readonly PriceHygieneFinding[]): string {
+  const rows = findings.map((f) =>
+    [f.pancakeId, f.sku, f.productName, f.productSlug, f.retailPrice, f.salePrice, f.anomalies.join('|'), f.customerFacing ? 'co' : 'khong', '', ''].map(csvCell).join(','),
+  );
+  return `\uFEFF${[CSV_HEADER.join(','), ...rows].join('\r\n')}`;
+}

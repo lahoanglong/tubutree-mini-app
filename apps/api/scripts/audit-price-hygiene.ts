@@ -4,12 +4,13 @@
  *
  *   pnpm --filter @tubutree/api price:audit             # tóm tắt + 30 dòng đầu
  *   pnpm --filter @tubutree/api price:audit -- --json   # toàn bộ dạng JSON
+ *   pnpm --filter @tubutree/api price:audit -- --csv     # CSV sửa giá cho Pancake ra stdout (cột giá mới để trống, chủ quyết giá)
  *
  * Đọc PROD thì phải được chủ đồng ý trước.
  */
 import { PrismaClient } from '@prisma/client';
 import { PRICE_ANOMALY_MAX_VND } from '@tubutree/shared-types';
-import { priceHygieneReport } from '../src/modules/catalog/price-hygiene';
+import { priceHygieneCsv, priceHygieneReport } from '../src/modules/catalog/price-hygiene';
 import { PUBLIC_PRODUCT_WHERE } from '../src/modules/catalog/public-product';
 
 const SHOWN = 30;
@@ -39,6 +40,10 @@ async function main() {
   });
   const lowBase = await prisma.product.count({ where: { ...PUBLIC_PRODUCT_WHERE, basePrice: { lte: PRICE_ANOMALY_MAX_VND } } });
   const report = priceHygieneReport(rows);
+  if (process.argv.includes('--csv')) {
+    process.stdout.write(priceHygieneCsv(report.findings));
+    return;
+  }
   if (process.argv.includes('--json')) {
     console.log(JSON.stringify({ db: target(), publicProductsLowBasePrice: lowBase, ...report }, null, 2));
     return;
