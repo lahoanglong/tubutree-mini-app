@@ -779,6 +779,33 @@ describe('UsersService.setContactPhone (W171 native web recycle)', () => {
     };
   }
 
+  it('dò SĐT: sau 3 lần 409 (SĐT đã có người dùng hoặc có lời mời quyền) lượt kế tiếp bị 429 và KHÔNG tra DB nữa; SĐT khác cũng bị chặn; tài khoản khác không bị ảnh hưởng', async () => {
+    const { svc, prisma } = buildContactPrisma({ owner: { id: 'someone-else' } });
+    for (const p of ['0912345671', '0912345672', '0912345673']) await expect(svc.setContactPhone('u1', p)).rejects.toBeInstanceOf(ConflictException);
+    const findUnique = (prisma as unknown as { user: { findUnique: jest.Mock } }).user.findUnique;
+    findUnique.mockClear();
+    await expect(svc.setContactPhone('u1', '0912345674')).rejects.toMatchObject({ status: 429 });
+    expect(findUnique).not.toHaveBeenCalled();
+    // người dùng khác (cùng service) vẫn dùng được
+    await expect(svc.setContactPhone('u2', '0912345675')).rejects.toBeInstanceOf(ConflictException);
+  });
+
+  it('dò SĐT: lượt hợp lệ (SĐT chưa ai dùng) không bị tính, và 2 lần gõ nhầm số người khác vẫn lưu được số đúng sau đó', async () => {
+    const { svc, prisma } = buildContactPrisma({ owner: { id: 'someone-else' } });
+    await expect(svc.setContactPhone('u1', '0912345671')).rejects.toBeInstanceOf(ConflictException);
+    await expect(svc.setContactPhone('u1', '0912345672')).rejects.toBeInstanceOf(ConflictException);
+    const findUnique = (prisma as unknown as { user: { findUnique: jest.Mock } }).user.findUnique;
+    findUnique.mockImplementation(async ({ where }: { where: { id?: string; phone?: string } }) => (where.phone ? null : { ...fakeUser, id: 'u1', zaloId: 'zalo_web_123', phone: null, phoneVerifiedAt: null }));
+    const res = await svc.setContactPhone('u1', '0912345678');
+    expect(res).toBeDefined();
+  });
+
+  it('P2002 (hai request đồng thời cùng SĐT) cũng được tính vào lượt dò', async () => {
+    const { svc } = buildContactPrisma({ throwP2002: true });
+    for (let i = 0; i < 3; i++) await expect(svc.setContactPhone('u1', `091234567${i}`)).rejects.toBeInstanceOf(ConflictException);
+    await expect(svc.setContactPhone('u1', '0912345679')).rejects.toMatchObject({ status: 429 });
+  });
+
   it('chuẩn hoá +84 / khoảng trắng / gạch ngang về 0xxxxxxxxx, giữ phoneVerifiedAt=null và mở khoá WasteAccessService.eligibilityOf === OK', async () => {
     expect(normalizeVnContactPhone('+84 912-345-678')).toBe('0912345678');
     expect(normalizeVnContactPhone('0084.388.111.222')).toBe('0388111222');

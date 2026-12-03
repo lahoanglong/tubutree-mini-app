@@ -105,6 +105,16 @@ describe('bootstrap — khởi động API (R5-SYNC-2)', () => {
     expect(server.headersTimeout).toBe(HTTP_HEADERS_TIMEOUT_MS);
   });
 
+  it('không lộ X-Powered-By, kể cả ở phản hồi preflight và 404 đi trước helmet', async () => {
+    const app = await bootstrap(rootModule(leaseTable().prisma(), { n: 0 }), { port: 0, exit: jest.fn(), logger: false });
+    opened.push(app!);
+    const { port } = app!.getHttpServer().address() as AddressInfo;
+    const preflight = await fetch(`http://127.0.0.1:${port}/api/auth/refresh`, { method: 'OPTIONS', headers: { Origin: 'https://app.tubutree.com', 'Access-Control-Request-Method': 'POST' } });
+    expect(preflight.headers.get('x-powered-by')).toBeNull();
+    const plain = await fetch(`http://127.0.0.1:${port}/`);
+    expect(plain.headers.get('x-powered-by')).toBeNull();
+  });
+
   it('CORS expose Content-Disposition để web (khác origin) đọc được tên file CSV (QTDON-04)', async () => {
     const app = await bootstrap(rootModule(leaseTable().prisma(), { n: 0 }), { port: 0, exit: jest.fn(), logger: false });
     opened.push(app!);

@@ -94,6 +94,8 @@ async function createApp(rootModule: Type<unknown>, opts: BootstrapOptions): Pro
   const app = await NestFactory.create<NestExpressApplication>(rootModule, {
     logger: opts.logger ?? new CronAwareLogger(),
   });
+  // Tắt X-Powered-By ngay từ đầu: helmet() đứng sau cùng nên preflight, 403 chặn origin và 413 do parser trả sớm vẫn lộ "Express".
+  app.disable('x-powered-by');
   // CORS phải đứng đầu chuỗi middleware: option `cors` của NestFactory chỉ gắn lúc listen, sau các app.use bên dưới,
   // nên 413/400 do parser/guard trả sẽ thiếu Access-Control-Allow-Origin và trình duyệt chỉ thấy lỗi mạng.
   // Retry-After và Content-Disposition không thuộc nhóm header CORS-safelisted: không expose thì webview miniapp
