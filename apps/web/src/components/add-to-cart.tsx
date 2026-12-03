@@ -242,9 +242,17 @@ export default function AddToCart({
     const pinnedEntry = pinned ? variations.find((v) => v.id === pinned && v.stock > 0) : undefined;
     return entry ?? pinnedEntry ?? defaultVariationFor({ slug }, variations, flash);
   };
+  // Link chia sẻ `?v=` chọn sẵn theo tồn ISR; tồn thật về mà phân loại đó vừa hết hàng thì bỏ lựa chọn từ link (như Mini, chọn theo tồn tươi), để luật mặc định chọn lại.
+  const dropOutOfStockLinkPick = () => {
+    const link = shared?.sharedPick;
+    if (!stockQ.data || !link?.current || link.current !== selectedId || (variations.find((v) => v.id === selectedId)?.stock ?? 0) > 0) return;
+    link.current = null;
+    userPicked.current = false;
+  };
   useEffect(() => {
     if (!flashLoaded || autoPicked.current) return;
     autoPicked.current = true;
+    dropOutOfStockLinkPick();
     if (userPicked.current) return;
     const target = autoTarget();
     if (target && target.id !== selectedId) setSelectedId(target.id);
@@ -254,7 +262,9 @@ export default function AddToCart({
   // Tồn kho thật vừa về (bản ISR tối đa 5 phút tuổi): khách chưa tự chọn thì chọn lại theo luật mặc định trên tồn kho thật, để phân loại
   // rẻ nhất vừa có hàng lại không bị bỏ qua và hết hàng thật rồi thì chuyển sang phân loại còn hàng. Chờ Giờ vàng về trước (nó chốt cùng luật).
   useEffect(() => {
-    if (userPicked.current || !stockQ.data || !flashLoaded) return;
+    if (!stockQ.data || !flashLoaded) return;
+    dropOutOfStockLinkPick();
+    if (userPicked.current) return;
     const target = autoTarget();
     if (target && target.id !== selectedId) setSelectedId(target.id);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- chỉ chạy khi tồn kho thật vừa về

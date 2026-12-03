@@ -1,38 +1,22 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type CSSProperties } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { comboView } from '@tubutree/app-core/commerce/bundle-combo';
 import { couponLabel } from '@tubutree/app-core/commerce/voucher';
 import { sale1212Query } from '@tubutree/app-core/queries/campaign';
 import { bundleKeys } from '@tubutree/app-core/queries/bundle';
-import { SALE_1212_COPY, remainingUntil, sale1212View } from '@tubutree/app-core/sale-1212-view';
+import { SALE_1212_COPY, sale1212View } from '@tubutree/app-core/sale-1212-view';
 import { coreHttp } from '../../services/core-http';
 import { getHomeCombos } from '../../services/bundle-api';
 import { copyText } from '../../utils/clipboard';
 import { formatDate, formatVnd } from '../../utils/format';
 import { Button as DsButton } from '../ui/button';
+import { Countdown } from '../ui/countdown';
+import { SR_ONLY } from '../ui/sr-only';
 import { Heading, Text } from '../ui/text';
 import { HomeCombos } from './home-combos';
 
-const pad = (n: number) => String(n).padStart(2, '0');
-
 /** Số combo nổi bật dưới dải 12.12. */
 export const SALE_1212_COMBO_MAX = 2;
-
-function Countdown({ endsAtMs }: { endsAtMs: number }) {
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    const id = window.setInterval(() => setNow(Date.now()), 1000);
-    return () => window.clearInterval(id);
-  }, []);
-  const left = remainingUntil(endsAtMs, now);
-  if (!left) return null;
-  const text = `${left.d > 0 ? `${left.d} ${SALE_1212_COPY.units.d} ` : ''}${pad(left.h)}:${pad(left.m)}:${pad(left.s)}`;
-  return (
-    <Text variant="body-sm" tone="secondary" as="div" className="tubu-nums" data-testid="sale1212-countdown">
-      {SALE_1212_COPY.countdownLead} <span style={{ fontWeight: 600, color: 'var(--color-text-brand)' }}>{text}</span>
-    </Text>
-  );
-}
 
 /** Combo nổi bật: cùng query combo của Trang chủ (cùng khoá, dùng lại bộ nhớ đệm, không thêm request), vẽ bằng kệ combo sẵn có. `skip`: ô khuyến mãi đã là kệ combo. */
 function FeaturedCombos({ skip }: { skip: boolean }) {
@@ -44,10 +28,11 @@ function FeaturedCombos({ skip }: { skip: boolean }) {
 }
 
 /**
- * Khối 12.12 của Trang chủ Mini App (bản web: `apps/web/src/components/home/sale-1212-strip.tsx`), nằm trong vỏ khối `promo`, chunk dưới màn đầu. Chỉ được dựng khi
+ * Khối 12.12 của Trang chủ Mini App (bản web: `apps/web/src/components/home/sale-1212-strip.tsx`), chunk dưới màn đầu. Chỉ được dựng khi
  * cờ công khai `sale1212Enabled` bật; tự ẩn khi máy chủ báo tắt, API lỗi hay đã quá hạn (giờ máy).
+ * `shell`: không có ô khuyến mãi nào khác thì khối tự mang vỏ `data-home-block="sale1212"` (cha không biết trước khi dữ liệu về), nên khi không có gì để vẽ thì cả vỏ và lề của nó cũng không có.
  */
-export function Sale1212Block({ combosShownAbove }: { combosShownAbove: boolean }) {
+export function Sale1212Block({ combosShownAbove, shell }: { combosShownAbove: boolean; shell?: CSSProperties }) {
   const q = useQuery({ ...sale1212Query(coreHttp), staleTime: 60_000, retry: false });
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
@@ -62,7 +47,7 @@ export function Sale1212Block({ combosShownAbove }: { combosShownAbove: boolean 
     if (!coupon) return;
     setCopy((await copyText(coupon.code)) ? 'copied' : 'failed');
   };
-  return (
+  const body = (
     <div style={{ display: 'grid', gap: 'var(--space-stack-sm)' }} data-testid="sale1212-block">
       <section
         data-testid="sale1212"
@@ -72,7 +57,9 @@ export function Sale1212Block({ combosShownAbove }: { combosShownAbove: boolean 
         <Heading variant="title-md" as="h2">
           {SALE_1212_COPY.title}
         </Heading>
-        <Countdown endsAtMs={view.endsAtMs} />
+        <Text variant="body-sm" as="div" data-testid="sale1212-countdown">
+          <Countdown endAt={new Date(view.endsAtMs).toISOString()} mode="text" tone="green" />
+        </Text>
         {coupon && (
           <div data-testid="sale1212-coupon" style={{ marginTop: 'var(--space-stack-xs)', display: 'grid', gap: 'var(--space-stack-xs)' }}>
             <Text variant="body-sm" as="div">
@@ -91,11 +78,19 @@ export function Sale1212Block({ combosShownAbove }: { combosShownAbove: boolean 
                   {SALE_1212_COPY.couponCopyFail}
                 </Text>
               )}
+              {copy === 'copied' && <span style={SR_ONLY}>{SALE_1212_COPY.couponCopied}</span>}
             </div>
           </div>
         )}
       </section>
       <FeaturedCombos skip={combosShownAbove} />
     </div>
+  );
+  return shell ? (
+    <div data-home-block="sale1212" style={shell}>
+      {body}
+    </div>
+  ) : (
+    body
   );
 }

@@ -5,7 +5,8 @@ import { renderToString } from 'react-dom/server';
 import { focusManager, QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { reviewListKey } from '@tubutree/app-core/commerce/review-filter';
 import { byText, click, flush, render, typeInto, type Rendered } from '@/test-utils/dom';
-import { smallTouchTargets, unnamedControls } from '@/test-utils/a11y';
+import { accessibleName, smallTouchTargets, unnamedControls } from '@/test-utils/a11y';
+import { fillCopy } from '@tubutree/app-core/shop-copy';
 
 // R8: mỗi lần mua (đơn) một đánh giá. Web theo đúng luật của Mini App: nút đầu mục viết cho đơn còn viết được, đánh
 // giá đã có sửa ở đúng dòng của nó, chỉ đánh giá đầu tiên của sản phẩm được hứa Điểm Xanh.
@@ -1700,6 +1701,20 @@ describe('ProductReviews (web) — sắp xếp đánh giá (W162)', () => {
     await choose(c, 'newest');
     expect(mocks.sortCalls).toHaveLength(calls);
     expect(order(c)).toEqual(['a', 'b', 'c']);
+  });
+
+  it('truy cập: nhóm chip lọc có tên "Lọc đánh giá", ô Sắp xếp có nhãn và tên đọc từ shop-copy, mọi điều khiển có tên và vùng chạm 44px', async () => {
+    const c = await mount();
+    const group = c.querySelector<HTMLElement>('[role="group"]')!;
+    expect(group.getAttribute('aria-label')).toBe(fillCopy('review.filterGroup'));
+    expect(group.getAttribute('aria-label')).toBe('Lọc đánh giá');
+    expect(group.querySelectorAll('button').length).toBeGreaterThan(1);
+    const sel = sortSelect(c);
+    expect(sel.getAttribute('aria-label')).toBe(fillCopy('review.sort.aria'));
+    expect(sel.closest('label')!.querySelector('span')!.textContent).toBe(fillCopy('review.sort.label'));
+    expect(accessibleName(sel)).toBe('Sắp xếp đánh giá');
+    expect(unnamedControls(c)).toEqual([]);
+    expect(smallTouchTargets(c)).toEqual([]);
   });
 
   it('trang sau của thứ tự theo sao mang đúng con trỏ và sort', async () => {

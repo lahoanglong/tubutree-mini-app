@@ -1,7 +1,11 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider, focusManager } from '@tanstack/react-query';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type * as ZmpUi from 'zmp-ui';
+import { fillCopy } from '@tubutree/app-core/shop-copy';
+import { describeNested, findNestedInteractive } from './ui/nested-interactive';
 
 const mocks = vi.hoisted(() => ({
   fetchReviews: vi.fn(),
@@ -1881,6 +1885,21 @@ describe('ReviewsSection — sắp xếp đánh giá (W162)', () => {
     mocks.auth = { status: 'authenticated' };
     mocks.canReview.mockResolvedValue(ELIG_NEW);
     mocks.fetchReviews.mockImplementation(serve);
+  });
+
+  it('truy cập: nhóm chip lọc có tên "Lọc đánh giá", ô Sắp xếp có nhãn và tên đọc từ shop-copy, không lồng phần tử tương tác, vùng chạm 44px', async () => {
+    const { container } = renderSection();
+    await screen.findByRole('heading', { level: 2, name: 'Đánh giá (3)' });
+    const group = screen.getByRole('group', { name: 'Lọc đánh giá' });
+    expect(group).toHaveAttribute('aria-label', fillCopy('review.filterGroup'));
+    const chips = within(group).getAllByRole('button');
+    expect(chips.length).toBeGreaterThan(1);
+    chips.forEach((chip) => expect(chip.className).toMatch(/\btubu-hit-44\b/));
+    expect(sortSelect()).toHaveAccessibleName(fillCopy('review.sort.aria'));
+    expect(sortSelect().closest('label')!.querySelector('span')).toHaveTextContent(fillCopy('review.sort.label'));
+    const css = readFileSync(resolve(__dirname, '../css/review-gallery.css'), 'utf-8');
+    expect(Number(/\.tubu-review-sort select\s*\{[^}]*min-height:\s*(\d+)px/.exec(css)?.[1])).toBeGreaterThanOrEqual(44);
+    expect(findNestedInteractive(container).map(describeNested)).toEqual([]);
   });
 
   it('ô có đủ 3 lựa chọn, mặc định "Mới nhất"; chưa đổi thì lời gọi giữ y như trước (không có tham số thứ tự)', async () => {

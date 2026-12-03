@@ -428,7 +428,7 @@ export function ReviewsSection({
 
           {/* Filter chips */}
           {/* Hàng dưới cách hàng trên 12px: chip nhìn cao ~33px, vùng chạm 44px giãn ~5,5px mỗi phía; cách dưới 11px thì vùng chạm hai hàng chồng nhau. */}
-          <div style={{ display: 'flex', gap: 'var(--space-inset-card) var(--space-inline-sm)', marginTop: 12, flexWrap: 'wrap' }}>
+          <div role="group" aria-label={fillCopy('review.filterGroup')} style={{ display: 'flex', gap: 'var(--space-inset-card) var(--space-inline-sm)', marginTop: 12, flexWrap: 'wrap' }}>
             {chips.map((f) => (
               <Chip
                 key={String(f.key)}
@@ -450,9 +450,9 @@ export function ReviewsSection({
           </div>
           {/* Ô "Sắp xếp" (W162): một ô chọn gọn dưới hàng chip, không thêm hàng chip nào. Đổi thứ tự về trang đầu của thứ tự đó, giữ chip lọc đang chọn. */}
           <label className="tubu-review-sort">
-            <span>Sắp xếp</span>
+            <span>{fillCopy('review.sort.label')}</span>
             <select
-              aria-label="Sắp xếp đánh giá"
+              aria-label={fillCopy('review.sort.aria')}
               value={sort}
               onChange={(e) => {
                 haptic('light');

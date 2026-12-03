@@ -516,7 +516,7 @@ export function ProductReviews({ slug }: { slug: string }) {
 
           {/* Hàng chip lọc như Mini App, có cả lúc thu gọn: đổi bộ lọc thì mở danh sách đầy đủ ở 5 dòng đầu của chip đó. */}
           {/* Hàng dưới cách hàng trên 12px (gap-y-3): chip nhìn cao ~33px, vùng chạm 44px giãn ~5,5px mỗi phía; khoảng 8px làm vùng chạm hai hàng chồng nhau. */}
-          <div ref={listTop} tabIndex={-1} aria-label="Lọc đánh giá" role="group" className="mt-3 flex flex-wrap gap-x-2 gap-y-3 outline-none">
+          <div ref={listTop} tabIndex={-1} aria-label={fillCopy('review.filterGroup')} role="group" className="mt-3 flex flex-wrap gap-x-2 gap-y-3 outline-none">
             {chips.map((f) => (
               <Chip
                 key={String(f.key)}
@@ -538,9 +538,9 @@ export function ProductReviews({ slug }: { slug: string }) {
           </div>
           {/* Ô "Sắp xếp" (W162): một ô chọn gọn dưới hàng chip, như Mini App. Đổi thứ tự mở danh sách đầy đủ ở 5 dòng đầu của thứ tự đó, giữ chip lọc đang chọn. */}
           <label className="tubu-review-sort">
-            <span>Sắp xếp</span>
+            <span>{fillCopy('review.sort.label')}</span>
             <select
-              aria-label="Sắp xếp đánh giá"
+              aria-label={fillCopy('review.sort.aria')}
               className="min-h-11"
               value={sort}
               onChange={(e) => {

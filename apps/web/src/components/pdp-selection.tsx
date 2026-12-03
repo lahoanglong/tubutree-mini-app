@@ -10,6 +10,8 @@ interface PdpSelection {
   setQuantity: Dispatch<SetStateAction<number>>;
   /** Khách đã tự chọn phân loại (chip, bảng chọn, vòng cung câu chuyện): tồn kho và Giờ vàng về muộn không được đổi phân loại dưới tay họ. */
   userPicked: MutableRefObject<boolean>;
+  /** Phân loại do link chia sẻ `?v=` chọn sẵn theo tồn của trang ISR (null khi không có link): khối mua bỏ lựa chọn này nếu tồn kho thật cho thấy nó vừa hết hàng. */
+  sharedPick: MutableRefObject<string | null>;
   /** Khối mua báo có mua được phân loại đang chọn không (còn hàng, gian hàng không tạm nghỉ). null khi khối mua chưa báo. */
   buyable: boolean | null;
   setBuyable: (v: boolean) => void;
@@ -26,17 +28,19 @@ export function PdpSelectionProvider({ initialId, variations, children }: { init
   const [quantity, setQuantity] = useState(1);
   const [buyable, setBuyable] = useState<boolean | null>(null);
   const userPicked = useRef(false);
+  const sharedPick = useRef<string | null>(null);
   useEffect(() => {
     if (!variations || variations.length < 2 || userPicked.current) return;
     const shared = sharedVariationOf(window.location.search, variations);
     if (!shared) return;
     // Link chia sẻ là lựa chọn có chủ ý: tồn kho/Giờ vàng về muộn không được đổi lại phân loại này (cùng luật với khách tự chọn).
     userPicked.current = true;
+    sharedPick.current = shared;
     setSelectedId(shared);
     // Chỉ chạy một lần lúc mở trang: đổi danh sách phân loại sau đó không kéo khách về phân loại của link.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-  const value = useMemo(() => ({ selectedId, setSelectedId, quantity, setQuantity, userPicked, buyable, setBuyable }), [selectedId, quantity, buyable]);
+  const value = useMemo(() => ({ selectedId, setSelectedId, quantity, setQuantity, userPicked, sharedPick, buyable, setBuyable }), [selectedId, quantity, buyable]);
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
 

@@ -682,6 +682,60 @@ describe('AddToCart — chip phân loại hai dòng như Mini App', () => {
   });
 });
 
+// N1: trang ISR chọn sẵn `?v=` theo tồn cũ; tồn thật về mà phân loại đó vừa hết hàng thì bỏ lựa chọn từ link (Mini chọn theo tồn tươi).
+describe('AddToCart — link chia sẻ ?v= và tồn kho thật', () => {
+  let shared: ReturnType<typeof usePdpSelection> = null;
+  const Probe = () => {
+    shared = usePdpSelection();
+    return null;
+  };
+  const openedFrom = (search: string) => window.history.replaceState(null, '', `/san-pham/dau-goi${search}`);
+  const mountWithLink = () => {
+    const r = render(
+      <PdpSelectionProvider initialId="v1" variations={VARIATIONS.map((v) => ({ id: v.id, stock: v.stock }))}>
+        <AddToCart slug="dau-goi" variations={VARIATIONS} />
+        <Probe />
+      </PdpSelectionProvider>,
+    );
+    mounted.push(r);
+    return r;
+  };
+  afterEach(() => openedFrom(''));
+
+  it('tồn thật còn hàng: giữ phân loại của link', async () => {
+    openedFrom('?v=v2');
+    mocks.getProductStock.mockResolvedValue({ v1: 5, v2: 9 });
+    const { container } = mountWithLink();
+    await flush();
+    expect(shared!.selectedId).toBe('v2');
+    expect(container.querySelector('button[aria-pressed="true"]')!.textContent).toContain('500ml');
+  });
+
+  it('tồn thật cho thấy phân loại của link vừa hết hàng: về phân loại mặc định còn hàng, nút mua mua được', async () => {
+    openedFrom('?v=v2');
+    mocks.getProductStock.mockResolvedValue({ v1: 5, v2: 0 });
+    const { container } = mountWithLink();
+    await flush();
+    expect(shared!.selectedId).toBe('v1');
+    expect(shared!.sharedPick.current).toBeNull();
+    expect(container.querySelector('button[aria-pressed="true"]')!.textContent).toContain('250ml');
+    expect(shared!.buyable).toBe(true);
+  });
+
+  it('khách tự chọn phân loại khác trước khi tồn thật về: không bị đổi lại', async () => {
+    openedFrom('?v=v2');
+    let release: (v: unknown) => void = () => {};
+    mocks.getProductStock.mockImplementation(() => new Promise((r) => (release = r)));
+    const { container } = mountWithLink();
+    await flush();
+    click(byText(container, 'button', /250ml/));
+    release({ v1: 5, v2: 0 });
+    await flush();
+    expect(shared!.selectedId).toBe('v1');
+    expect(container.querySelector('button[aria-pressed="true"]')!.textContent).toContain('250ml');
+  });
+});
+
 describe('AddToCart — giá Giờ vàng khớp giỏ và đơn (R4-BUYER-4)', () => {
   const FLASH_V2 = {
     itemId: 'f2', variationId: 'v2', productSlug: 'dau-goi', flashPrice: 200000, retailPrice: 300000,

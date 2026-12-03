@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { saveNotifyPrefs } from '@tubutree/app-core/api/account';
 import { NEWSLETTER_CONSENT_TEXT_VERSION, NEWSLETTER_COPY, newsletterState, type NewsletterPlace } from '@tubutree/app-core/newsletter-consent';
 import { PROMO_CONSENT_KEY, promoConsentQuery } from '@tubutree/app-core/queries/account';
@@ -21,15 +21,24 @@ export function NewsletterOptIn({ place, className = '' }: { place: NewsletterPl
   const qc = useQueryClient();
   const q = useQuery({ ...promoConsentQuery(coreHttp), enabled: authed, staleTime: 60_000, retry: false });
   const [note, setNote] = useState<'subscribed' | 'unsubscribed' | 'error' | null>(null);
+  // Bấm đăng ký/huỷ làm nút đang focus bị gỡ khỏi cây: đưa focus về vùng thông báo (cũng là nơi đọc kết quả) thay vì để rơi về <body>.
+  const statusRef = useRef<HTMLParagraphElement>(null);
+  const focusStatus = useRef(false);
   const save = useMutation({
     mutationFn: (on: boolean) => saveNotifyPrefs(coreHttp, { notifyPromo: on }, place, NEWSLETTER_CONSENT_TEXT_VERSION),
     onSuccess: (_res, on) => {
       qc.setQueryData(PROMO_CONSENT_KEY, { promo: on, confirmedAt: new Date().toISOString(), source: place, textVersion: NEWSLETTER_CONSENT_TEXT_VERSION });
+      focusStatus.current = true;
       setNote(on ? 'subscribed' : 'unsubscribed');
     },
     onError: () => setNote('error'),
   });
   const state = newsletterState(authed, q.data);
+  useEffect(() => {
+    if (!focusStatus.current) return;
+    focusStatus.current = false;
+    statusRef.current?.focus();
+  }, [state, note]);
   // Chưa biết (đang tải, lỗi, hay phiên chưa khôi phục): không vẽ gì, không hứa điều chưa biết.
   if (phase === 'loading' || state === 'unknown') return null;
   if (state === 'guest') {
@@ -43,6 +52,7 @@ export function NewsletterOptIn({ place, className = '' }: { place: NewsletterPl
       </div>
     );
   }
+  const statusText = note === 'error' ? NEWSLETTER_COPY.error : state === 'on' ? NEWSLETTER_COPY.subscribed : note === 'unsubscribed' ? NEWSLETTER_COPY.unsubscribed : '';
   const busy = save.isPending;
   const press = (on: boolean) => {
     if (busy) return;
@@ -52,9 +62,17 @@ export function NewsletterOptIn({ place, className = '' }: { place: NewsletterPl
   return (
     <section aria-label={NEWSLETTER_COPY.title} className={className} data-testid="newsletter" data-state={state}>
       <p className="text-sm font-semibold text-stone-900">{NEWSLETTER_COPY.title}</p>
+      {/* Một nguồn cho câu kết quả: khi đang nhận tin, câu "Bạn đang nhận tin..." chính là vùng thông báo (không lặp ở dòng khác). */}
+      <p
+        ref={statusRef}
+        tabIndex={-1}
+        role="status"
+        className={`text-xs outline-none ${statusText ? 'mt-1' : ''} ${note === 'error' ? 'text-danger-fg' : 'text-[color:var(--color-text-secondary)]'}`}
+      >
+        {statusText}
+      </p>
       {state === 'on' ? (
         <>
-          <p className="mt-1 text-xs text-[color:var(--color-text-secondary)]">{NEWSLETTER_COPY.subscribed}</p>
           <button type="button" aria-busy={busy || undefined} aria-disabled={busy || undefined} onClick={() => press(false)} className={`${ui.btnText} -ml-2 text-[color:var(--color-text-secondary)]`}>
             {NEWSLETTER_COPY.unsubscribe}
           </button>
@@ -86,9 +104,6 @@ export function NewsletterOptIn({ place, className = '' }: { place: NewsletterPl
           </div>
         </>
       )}
-      <p role="status" className={`text-xs ${note === 'error' ? 'text-danger-fg' : 'text-[color:var(--color-text-secondary)]'}`}>
-        {note === 'subscribed' ? NEWSLETTER_COPY.subscribed : note === 'unsubscribed' ? NEWSLETTER_COPY.unsubscribed : note === 'error' ? NEWSLETTER_COPY.error : ''}
-      </p>
     </section>
   );
 }

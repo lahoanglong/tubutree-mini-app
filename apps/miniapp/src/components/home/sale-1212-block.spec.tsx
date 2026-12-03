@@ -8,16 +8,17 @@ vi.mock('../../services/bundle-api', () => ({ getHomeCombos: () => mocks.getHome
 vi.mock('../../utils/clipboard', () => ({ copyText: (...a: unknown[]) => mocks.copyText(...a) }));
 vi.mock('./home-combos', () => ({ HomeCombos: ({ views }: { views: unknown[] }) => <section aria-label="Kệ combo" data-count={views.length} /> }));
 
+import { describeNested, findNestedInteractive } from '../ui/nested-interactive';
 import { Sale1212Block } from './sale-1212-block';
 
 const ENDS = () => new Date(Date.now() + 3 * 86_400_000).toISOString();
 const coupon = () => ({ code: 'TUBU1212', type: 'AMOUNT', value: 50_000, minOrder: 499_000, maxDiscount: null, endAt: ENDS() });
 
-function renderBlock(combosShownAbove = false) {
+function renderBlock(combosShownAbove = false, shell?: { marginTop: string }) {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={qc}>
-      <Sale1212Block combosShownAbove={combosShownAbove} />
+      <Sale1212Block combosShownAbove={combosShownAbove} shell={shell} />
     </QueryClientProvider>,
   );
 }
@@ -100,5 +101,76 @@ describe('Sale1212Block — khối 12.12 Mini (tubu-w140)', () => {
     await screen.findByTestId('sale1212');
     // comboView bỏ combo không đủ món: kệ chỉ hiện khi thật sự có ≥ 2 combo hợp lệ.
     expect(mocks.getHomeCombos).toHaveBeenCalled();
+  });
+
+  it('đếm ngược là role="timer": tên đọc theo phút (không có giây), chữ nhìn thấy ẩn khỏi trình đọc', async () => {
+    mocks.coreGet.mockResolvedValue({ enabled: true, endsAt: new Date(Date.now() + 2 * 86_400_000 + 5 * 3_600_000 + 30_000).toISOString(), coupon: null });
+    renderBlock();
+    const timer = await screen.findByRole('timer');
+    expect(timer).toHaveAccessibleName('Kết thúc sau 2 ngày 5 giờ');
+    expect(screen.getByTestId('sale1212-countdown')).toContainElement(timer);
+    expect(timer.textContent).not.toMatch(/giây|\d{2}:\d{2}:\d{2}/);
+    expect(timer.querySelector('[aria-hidden="true"]')).not.toBeNull();
+  });
+
+  it('"Đã sao chép" được thông báo trong vùng role="status" luôn có mặt; lỗi cũng vào đúng vùng đó', async () => {
+    mocks.coreGet.mockResolvedValue({ enabled: true, endsAt: ENDS(), coupon: coupon() });
+    renderBlock();
+    const copyButton = await screen.findByRole('button', { name: 'Sao chép mã' });
+    const status = screen.getByRole('status');
+    expect(status).toBeEmptyDOMElement();
+    fireEvent.click(copyButton);
+    await waitFor(() => expect(status).toHaveTextContent('Đã sao chép'));
+    expect(screen.getByRole('status')).toBe(status);
+    mocks.copyText.mockResolvedValue(false);
+    fireEvent.click(screen.getByRole('button', { name: 'Đã sao chép' }));
+    await waitFor(() => expect(status).toHaveTextContent(/Không sao chép được/));
+    expect(status).not.toHaveTextContent('Đã sao chép');
+  });
+
+  it('vỏ khối (shell): có dữ liệu thì tự mang data-home-block="sale1212" và lề; không có gì để vẽ (tắt, quá hạn, API lỗi) thì không có vỏ', async () => {
+    mocks.coreGet.mockResolvedValue({ enabled: true, endsAt: ENDS(), coupon: null });
+    const shown = renderBlock(false, { marginTop: 'var(--space-block)' });
+    const shell = await waitFor(() => {
+      const el = shown.container.querySelector<HTMLElement>('[data-home-block="sale1212"]');
+      expect(el).not.toBeNull();
+      return el!;
+    });
+    expect(shell.style.marginTop).toBe('var(--space-block)');
+    expect(shell).toContainElement(screen.getByTestId('sale1212'));
+    shown.unmount();
+    for (const answer of [{ enabled: false, endsAt: null, coupon: null }, { enabled: true, endsAt: new Date(Date.now() - 1000).toISOString(), coupon: null }, new Error('boom')]) {
+      mocks.coreGet.mockReset();
+      if (answer instanceof Error) mocks.coreGet.mockRejectedValue(answer);
+      else mocks.coreGet.mockResolvedValue(answer);
+      const { container, unmount } = renderBlock(false, { marginTop: 'var(--space-block)' });
+      await waitFor(() => expect(mocks.coreGet).toHaveBeenCalled());
+      await act(async () => undefined);
+      expect(container.querySelector('[data-home-block="sale1212"]')).toBeNull();
+      expect(container).toBeEmptyDOMElement();
+      unmount();
+    }
+  });
+
+  it('không truyền shell (cha đã có vỏ của ô khuyến mãi): không tự thêm vỏ', async () => {
+    mocks.coreGet.mockResolvedValue({ enabled: true, endsAt: ENDS(), coupon: null });
+    const { container } = renderBlock();
+    await screen.findByTestId('sale1212');
+    expect(container.querySelector('[data-home-block]')).toBeNull();
+  });
+
+  it('truy cập: vùng có tên và heading h2, mọi nút có tên và cao 44px, không lồng phần tử tương tác', async () => {
+    mocks.coreGet.mockResolvedValue({ enabled: true, endsAt: ENDS(), coupon: coupon() });
+    const { container } = renderBlock();
+    await screen.findByRole('button', { name: 'Sao chép mã' });
+    expect(screen.getByRole('region', { name: '12.12 Siêu ưu đãi' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 2, name: '12.12 Siêu ưu đãi' })).toBeInTheDocument();
+    const buttons = screen.getAllByRole('button');
+    expect(buttons.length).toBeGreaterThan(0);
+    buttons.forEach((b) => {
+      expect(b).toHaveAccessibleName();
+      expect(parseFloat(b.style.minHeight)).toBeGreaterThanOrEqual(44);
+    });
+    expect(findNestedInteractive(container).map(describeNested)).toEqual([]);
   });
 });
