@@ -9,7 +9,9 @@ import {
   affiliateLinkTitle,
   AFFILIATE_LINK_TARGETS,
   COMMISSION_AWAITING_PAYMENT_NOTE,
+  commissionStatusNote,
   commissionUnlockNote,
+  payoutDateNote,
   ctvFunnel,
   LINK_BUILDER_COPY,
   LINK_POSTER_COPY,
@@ -153,6 +155,39 @@ describe('commissionUnlockNote', () => {
     expect(COMMISSION_AWAITING_PAYMENT_NOTE.length).toBeLessThanOrEqual(40);
     expect(commissionUnlockNote({ status: 'PENDING', awaitingPayment: true }, fmt)).toBeNull();
     expect(commissionUnlockNote({ status: 'LOCKED', unlockEstimateAt: '2026-12-04T03:00:00.000Z', awaitingPayment: false }, fmt)).toBe('Dự kiến chốt từ 2026-12-04 nếu không có đổi/trả');
+  });
+});
+
+describe('commissionStatusNote', () => {
+  const fmt = (iso: string) => iso.slice(0, 10);
+  it('LOCKED giữ nguyên dòng ngày chốt dự kiến', () => {
+    expect(commissionStatusNote({ status: 'LOCKED', unlockEstimateAt: '2026-12-04T03:00:00.000Z' }, fmt)).toBe('Dự kiến chốt từ 2026-12-04 nếu không có đổi/trả');
+  });
+  it('APPROVED và PAID có ngày khi API trả; thiếu ngày thì không in', () => {
+    expect(commissionStatusNote({ status: 'APPROVED', approvedAt: '2026-12-01T01:00:00.000Z' }, fmt)).toBe('Đã chốt ngày 2026-12-01');
+    expect(commissionStatusNote({ status: 'PAID', paidAt: '2026-12-02T01:00:00.000Z' }, fmt)).toBe('Đã trả ngày 2026-12-02');
+    expect(commissionStatusNote({ status: 'APPROVED', approvedAt: null }, fmt)).toBeNull();
+    expect(commissionStatusNote({ status: 'PAID' }, fmt)).toBeNull();
+    expect(commissionStatusNote({ status: 'PAID', paidAt: 'sai' }, fmt)).toBeNull();
+  });
+  it('REJECTED nói rõ vì sao không có hoa hồng', () => {
+    expect(commissionStatusNote({ status: 'REJECTED' }, fmt)).toBe('Đơn bị huỷ hoặc trả hàng nên không tính hoa hồng');
+  });
+  it('PENDING không có dòng', () => {
+    expect(commissionStatusNote({ status: 'PENDING' }, fmt)).toBeNull();
+  });
+});
+
+describe('payoutDateNote', () => {
+  const fmt = (iso: string) => iso.slice(0, 10);
+  it('mỗi trạng thái nêu ngày đúng mốc của nó', () => {
+    expect(payoutDateNote({ status: 'PAID', paidAt: '2026-12-02T01:00:00.000Z', reviewedAt: '2026-12-01T01:00:00.000Z' }, fmt)).toBe('Đã chuyển ngày 2026-12-02');
+    expect(payoutDateNote({ status: 'APPROVED', reviewedAt: '2026-12-01T01:00:00.000Z', paidAt: null }, fmt)).toBe('Đã duyệt ngày 2026-12-01');
+    expect(payoutDateNote({ status: 'REJECTED', reviewedAt: '2026-12-01T01:00:00.000Z', paidAt: null }, fmt)).toBe('Từ chối ngày 2026-12-01');
+  });
+  it('REQUESTED hoặc thiếu ngày thì không có dòng', () => {
+    expect(payoutDateNote({ status: 'REQUESTED', reviewedAt: null, paidAt: null }, fmt)).toBeNull();
+    expect(payoutDateNote({ status: 'PAID', reviewedAt: null, paidAt: null }, fmt)).toBeNull();
   });
 });
 

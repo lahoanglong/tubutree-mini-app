@@ -110,6 +110,9 @@ export interface Commission {
   amount: number;
   status: CommissionStatus;
   createdAt: string;
+  /** Ngày chốt (APPROVED trở đi) và ngày trả (PAID); null khi chưa tới mốc, thiếu khi API cũ. */
+  approvedAt?: string | null;
+  paidAt?: string | null;
   orderCode?: string | null;
   orderStatus?: string | null;
   /** APPROVED nhưng đã nằm trong một lệnh rút ngân hàng chưa chuyển tiền. */

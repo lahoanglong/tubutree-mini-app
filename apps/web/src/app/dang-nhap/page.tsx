@@ -57,7 +57,7 @@ function LoginInner() {
   const welcome = cfg?.newCustomer?.welcomeVoucher;
   // Mã chào mừng chỉ cấp cho tài khoản Zalo (hoặc có SĐT); tài khoản Email mới không nhận (isRealUser), nên lời hứa phải nêu điều kiện.
   const benefit =
-    welcome && welcome.amount > 0
+    welcome && welcome.amount > 0 && !zaloPending
       ? `${homeText.newGift.title} khi đăng nhập Zalo: ${homeText.newGift.voucherAmount(formatVnd(welcome.amount))}${welcome.minOrder > 0 ? `, ${homeText.newGift.voucherMinOrder(formatVnd(welcome.minOrder)).toLowerCase()}` : ''}.`
       : null;
   const miniAppUrl = miniAppLink(returnTo);
