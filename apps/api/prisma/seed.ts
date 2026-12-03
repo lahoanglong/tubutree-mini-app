@@ -905,8 +905,8 @@ export const NOTIFICATION_TEMPLATES = [
   { id: 'nt-order-underpaid', code: 'ORDER_UNDERPAID', channel: 'INAPP', bodyTemplate: 'Tubu đã nhận {{paid}} cho đơn {{order_code}}, còn thiếu {{missing}} (tổng {{total}}). Bạn chuyển thêm phần còn thiếu với nội dung {{order_code}} nhé. Nếu đơn bị huỷ, Tubu sẽ hoàn lại số tiền đã nhận.', createOnly: true },
   { id: 'nt-cashback-paid', code: 'CASHBACK_PAID', channel: 'INAPP', bodyTemplate: 'Hoàn tiền {{amount}}đ từ mua sắm sàn ngoài đã vào Ví Tubu 🌿' },
   { id: 'nt-reorder', code: 'REORDER_REMINDER', channel: 'INAPP', bodyTemplate: '{{product}} của bạn dự kiến sắp hết. Đặt lại ngay để không gián đoạn nhé! 🛒' },
-  // Bản tin nhãn đã theo dõi (cờ brands.follow_digest_enabled): một tin mỗi ngày gom món mới và món đang giảm giá của các nhãn khách theo dõi; chỉ trong app.
-  { id: 'nt-brand-digest', code: 'BRAND_FOLLOW_DIGEST', channel: 'INAPP', bodyTemplate: '🌿 Thương hiệu bạn theo dõi: {{summary}}. Xem ngay nhé 💚' },
+  // Bản tin nhãn đã theo dõi (cờ brands.follow_digest_enabled): một tin mỗi ngày gom món mới và món đang giảm giá của các nhãn khách theo dõi; chỉ trong app. Nội dung không lặp tiêu đề "Thương hiệu bạn theo dõi" mà app đã hiện ở mỗi hàng tin (trình đọc màn hình đọc lặp).
+  { id: 'nt-brand-digest', code: 'BRAND_FOLLOW_DIGEST', channel: 'INAPP', bodyTemplate: '{{summary}}. Xem ngay nhé 💚' },
   { id: 'nt-pricedrop', code: 'PRICE_DROP_ALERT', channel: 'INAPP', bodyTemplate: '{{product}} bạn yêu thích đang giảm giá{{price_note}}! Xem ngay 💚' },
   { id: 'nt-sub-order', code: 'SUBSCRIPTION_ORDER', channel: 'INAPP', bodyTemplate: 'Đơn định kỳ {{order_code}} đã được tạo tự động. Cảm ơn bạn đã đồng hành 🌿' },
   // Mọi nhánh tạm dừng (SP ngừng bán, địa chỉ hỏng, Ví Tubu không đủ — C-015) đều truyền {{reason}}. Prod nhận lời này
