@@ -153,7 +153,7 @@ describe('ReviewMediaLightbox (Mini)', () => {
 
   it('lớp phủ nằm trên thanh back của Zalo (z-index 500, như chi tiết thông báo); × đứng đầu thanh, chừa góc phải cho capsule', () => {
     render(<Host />);
-    const css = readFileSync(resolve(__dirname, '../css/tokens.css'), 'utf8');
+    const css = readFileSync(resolve(__dirname, '../css/review-lightbox.css'), 'utf8');
     expect(/\.review-lightbox \{[^}]*\}/.exec(css)?.[0]).toMatch(/z-index: 500;/);
     expect(/\.review-lightbox__bar \{[^}]*\}/.exec(css)?.[0]).toMatch(/justify-content: flex-start;/);
     const bar = box().querySelector('.review-lightbox__bar')!;
@@ -187,7 +187,7 @@ describe('ReviewMediaLightbox (Mini)', () => {
       expect(b.getAttribute('aria-label') ?? b.textContent).toBeTruthy();
       expect(b.className).toMatch(/review-lightbox__(btn|add)\b/);
     }
-    const css = readFileSync(resolve(__dirname, '../css/tokens.css'), 'utf8');
+    const css = readFileSync(resolve(__dirname, '../css/review-lightbox.css'), 'utf8');
     for (const cls of ['btn', 'add']) {
       const rule = new RegExp(`\\.review-lightbox__${cls} \\{[^}]*\\}`).exec(css)?.[0] ?? '';
       expect(rule, `.review-lightbox__${cls}`).toMatch(cls === 'btn' ? /width: 44px;[\s\S]*height: 44px;/ : /min-height: 44px;/);
@@ -203,7 +203,7 @@ describe('ReviewMediaLightbox (Mini)', () => {
   it('khung hộp thoại nhận focus được (tabIndex -1) và không vẽ viền focus', () => {
     render(<Host />);
     expect(box().getAttribute('tabindex')).toBe('-1');
-    const css = readFileSync(resolve(__dirname, '../css/tokens.css'), 'utf8');
+    const css = readFileSync(resolve(__dirname, '../css/review-lightbox.css'), 'utf8');
     expect(/\.review-lightbox \{[^}]*\}/.exec(css)?.[0]).toMatch(/outline: none;/);
   });
 

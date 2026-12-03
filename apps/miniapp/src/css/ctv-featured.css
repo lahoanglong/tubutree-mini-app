@@ -1,0 +1,45 @@
+/* ── Khối "Sản phẩm hoa hồng nổi bật" của CTV: mỗi dòng gồm thông tin và nút chép link; hẹp thì nút xuống dưới thông tin, rộng thì cùng hàng. Bản web ở components/mini/mini.css. ── */
+.ctv-featured {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.ctv-featured__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-stack-sm) var(--space-stack-md);
+  padding: var(--space-stack-sm) 0;
+  border-bottom: 1px solid var(--color-border-subtle);
+}
+.ctv-featured__row:last-child {
+  border-bottom: 0;
+}
+.ctv-featured__info {
+  display: flex;
+  flex: 1 1 11rem;
+  min-width: 0;
+  flex-direction: column;
+  gap: var(--space-stack-xs);
+}
+.ctv-featured__name {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+.ctv-featured__meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-stack-xs) var(--space-stack-sm);
+}
+.ctv-featured__action {
+  display: flex;
+  flex: 0 0 auto;
+  flex-wrap: wrap;
+  gap: var(--space-stack-xs);
+}

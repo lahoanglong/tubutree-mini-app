@@ -11,6 +11,7 @@
     "dev": "turbo run dev",
     "lint": "turbo run lint",
     "lint:vars": "node scripts/check-undefined-css-vars.mjs",
+    "perf:mini": "node scripts/perf/measure-mini.mjs",
     "lint:parity": "node scripts/check-platform-parity.mjs && node scripts/check-ds-parity.mjs && node scripts/uiux/ds-ratchet.mjs",
     "check:zalo-review": "node scripts/zalo-review/check-submission.mjs",
     "typecheck": "turbo run typecheck",

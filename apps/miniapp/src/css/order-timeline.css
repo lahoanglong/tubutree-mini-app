@@ -1,0 +1,117 @@
+/* ── Thanh tiến trình đơn 4 bước (OrderTimelineTracker): chấm 24px nối bằng vạch 2px; bước hiện tại có viền sáng nhẹ nhấp nhô, giảm chuyển động thì viền đứng yên.
+   Bản web giữ cùng quy tắc ở components/mini/mini.css. ── */
+.order-timeline {
+  display: flex;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.order-timeline__step {
+  position: relative;
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-stack-xs);
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+.order-timeline__step::before {
+  content: '';
+  position: absolute;
+  top: 11px;
+  right: 50%;
+  width: 100%;
+  height: 2px;
+  background: var(--color-border-default);
+}
+.order-timeline__step:first-child::before {
+  display: none;
+}
+.order-timeline__step[data-state='completed']::before,
+.order-timeline__step[data-state='current']::before {
+  background: var(--color-action-primary-bg);
+}
+.order-timeline__step[data-state='cancelled']::before {
+  background: var(--color-status-danger-fg);
+}
+.order-timeline__dot {
+  position: relative;
+  z-index: 1;
+  box-sizing: border-box;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  border: 2px solid var(--color-border-default);
+  background: var(--color-bg-surface);
+}
+.order-timeline__step[data-state='completed'] .order-timeline__dot {
+  border-color: var(--color-action-primary-bg);
+  background: var(--color-action-primary-bg);
+}
+.order-timeline__step[data-state='current'] .order-timeline__dot {
+  border-color: var(--color-action-primary-bg);
+  box-shadow: 0 0 0 4px var(--color-action-secondary-bg);
+}
+.order-timeline__step[data-state='current'] .order-timeline__dot::after {
+  content: '';
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--color-action-primary-bg);
+}
+.order-timeline__step[data-state='cancelled'] .order-timeline__dot {
+  border-color: var(--color-status-danger-fg);
+  background: var(--color-status-danger-fg);
+}
+/* Bản dọc ở chi tiết đơn (cờ orders.timeline_v2_enabled): chấm bên trái, vạch nối chạy từ đáy chấm xuống bước sau và mang màu theo bước phía trên
+   (đã xong thì bước sau đã tới). */
+.order-timeline--journey {
+  flex-direction: column;
+  gap: var(--space-stack-md);
+}
+.order-timeline--journey .order-timeline__step {
+  flex-direction: row;
+  align-items: flex-start;
+  gap: var(--space-inline-md);
+  text-align: left;
+}
+.order-timeline--journey .order-timeline__step::before {
+  display: block;
+  top: 24px;
+  bottom: calc(-1 * var(--space-stack-md));
+  left: 11px;
+  right: auto;
+  width: 2px;
+  height: auto;
+}
+.order-timeline--journey .order-timeline__step:last-child::before {
+  display: none;
+}
+.order-timeline--journey .order-timeline__step[data-state='current']::before {
+  background: var(--color-border-default);
+}
+.order-timeline__body {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-stack-xs);
+}
+@keyframes order-step-glow {
+  0%,
+  100% {
+    box-shadow: 0 0 0 4px var(--color-action-secondary-bg);
+  }
+  50% {
+    box-shadow: 0 0 0 7px var(--color-action-secondary-bg);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .order-timeline__step[data-state='current'] .order-timeline__dot {
+    animation: order-step-glow 1800ms ease-in-out infinite;
+  }
+}
