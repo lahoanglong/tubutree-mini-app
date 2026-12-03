@@ -27,9 +27,36 @@ describe('ReviewReminderCardView (Mini, hộp thông báo)', () => {
   it('chạm một món → mở trang sản phẩm đó mang reviewOrderId của đơn (cùng đường với chi tiết đơn), một lần', () => {
     const navigate = vi.fn();
     render(<ReviewReminderCardView card={CARD} navigate={navigate} />);
-    fireEvent.click(screen.getByLabelText('Viết đánh giá Dầu gội'));
+    fireEvent.click(screen.getByLabelText('Dầu gội, viết đánh giá'));
     expect(navigate).toHaveBeenCalledTimes(1);
     expect(navigate).toHaveBeenCalledWith('/product/dau-goi', { state: { reviewOrderId: 'o1' } });
+  });
+
+  it('tiêu đề thẻ là heading cấp 2; hàng chỉ chuyển trang là role="link" (không phải button), có tên đọc bắt đầu bằng chữ nhìn thấy (WCAG 2.5.3)', () => {
+    render(<ReviewReminderCardView card={{ ...CARD, more: 2 }} navigate={vi.fn()} />);
+    expect(screen.getByRole('heading', { level: 2, name: 'Đánh giá món đã mua' })).toBeInTheDocument();
+    expect(screen.queryAllByRole('button')).toEqual([]);
+    const links = screen.getAllByRole('link');
+    expect(links).toHaveLength(3);
+    for (const l of links.filter((x) => x.hasAttribute('data-review-item'))) {
+      const visible = (l.textContent ?? '').replace(/\s+/g, ' ').trim();
+      expect(l.getAttribute('aria-label')!.startsWith(visible)).toBe(true);
+    }
+    expect(screen.getByRole('link', { name: 'Nước rửa chén · 500ml, viết đánh giá' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'và 2 món khác trong đơn' })).toBeInTheDocument();
+  });
+
+  it('bàn phím: Enter trên hàng chuyển trang, Space không kích hoạt (để trình duyệt cuộn trang)', () => {
+    const navigate = vi.fn();
+    render(<ReviewReminderCardView card={{ ...CARD, more: 2 }} navigate={navigate} />);
+    const link = screen.getByRole('link', { name: 'Dầu gội, viết đánh giá' });
+    expect(link).toHaveAttribute('tabindex', '0');
+    fireEvent.keyDown(link, { key: ' ' });
+    expect(navigate).not.toHaveBeenCalled();
+    fireEvent.keyDown(link, { key: 'Enter' });
+    expect(navigate).toHaveBeenCalledWith('/product/dau-goi', { state: { reviewOrderId: 'o1' } });
+    fireEvent.keyDown(screen.getByRole('link', { name: 'và 2 món khác trong đơn' }), { key: 'Enter' });
+    expect(navigate).toHaveBeenLastCalledWith('/order/TB2345?review=1');
   });
 
   it('có món gộp: tổng gồm cả phần gộp; "và N món khác" mở chi tiết đơn ?review=1', () => {

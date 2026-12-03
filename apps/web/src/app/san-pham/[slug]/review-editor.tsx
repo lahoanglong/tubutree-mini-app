@@ -9,6 +9,7 @@ import { orderAgeDays } from '@/components/analytics/funnel';
 import { ui } from '@/lib/guest-ui';
 import { Chip } from '@/components/mini/chip';
 import { fillCopy } from '@tubutree/app-core/shop-copy';
+import { REVIEW_REMINDER_KEY } from '@tubutree/app-core/review-reminder';
 import { REVIEW_COMMENT_MAX, reviewFormIssue, type ReviewFormIssue } from '@tubutree/app-core/commerce/review-form';
 import { isImeEnter, isSubmitShortcut } from '@tubutree/app-core/keyboard';
 import { IMAGES_UPLOADING, MAX_PUBLIC_DATA_URL_LENGTH } from '@/lib/image-compress';
@@ -193,6 +194,7 @@ function ReviewForm({
       void qc.invalidateQueries({ queryKey: ['reviews', slug] });
       void qc.invalidateQueries({ queryKey: ['can-review', slug] });
       void qc.invalidateQueries({ queryKey: ['order'] });
+      void qc.invalidateQueries({ queryKey: REVIEW_REMINDER_KEY });
       // Đánh giá đầu tiên của sản phẩm cộng Điểm Xanh: trang Điểm Xanh, ví và Thanh toán đọc số dư từ ['loyalty'].
       void qc.invalidateQueries({ queryKey: ['loyalty'] });
       const age = isEdit ? null : orderAgeDays(deliveredAt);

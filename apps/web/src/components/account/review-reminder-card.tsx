@@ -21,12 +21,12 @@ export function ReviewReminderCardView({ card }: { card: ReviewReminderCard }) {
           <li key={it.productId}>
             <Link
               href={reviewHref(it.slug, card.orderId)}
-              aria-label={REVIEW_REMINDER_COPY.cta(it.name)}
+              aria-label={REVIEW_REMINDER_COPY.cta(it.name, it.variationName)}
               data-review-item={it.productId}
               className="flex min-h-11 items-center gap-2 text-sm font-semibold text-[color:var(--color-text-brand)]"
             >
               <Star className="h-4 w-4 shrink-0" aria-hidden="true" />
-              <span className="min-w-0 flex-1 truncate">
+              <span className="line-clamp-2 min-w-0 flex-1 break-words">
                 {it.name}
                 {it.variationName ? <span className="font-normal text-stone-600"> · {it.variationName}</span> : null}
               </span>

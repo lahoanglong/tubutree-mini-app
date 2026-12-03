@@ -38,6 +38,7 @@ import {
 } from '@tubutree/app-core/commerce/review-filter';
 import '../css/review-gallery.css';
 import { fillCopy } from '@tubutree/app-core/shop-copy';
+import { REVIEW_REMINDER_KEY } from '@tubutree/app-core/review-reminder';
 import { ratingFromKey, reviewFormIssue, type ReviewFormField } from '@tubutree/app-core/commerce/review-form';
 import { isImeEnter, isSubmitShortcut } from '@tubutree/app-core/keyboard';
 import {
@@ -739,6 +740,7 @@ function WriteReview({
       void qc.invalidateQueries({ queryKey: ['can-review', slug] });
       void qc.invalidateQueries({ queryKey: ['my-review', res.id] });
       void qc.invalidateQueries({ queryKey: ['order'] });
+      void qc.invalidateQueries({ queryKey: REVIEW_REMINDER_KEY });
       void qc.invalidateQueries({ queryKey: ['loyalty'] });
       onDone();
     },

@@ -40,4 +40,11 @@ describe('review-reminder (thẻ nhắc đánh giá trong hộp thông báo)', (
     expect(REVIEW_REMINDER_COPY.sub(3, 'TB2345')).toBe('3 món của đơn TB2345 chưa có đánh giá. Chạm một món để viết.');
     expect(REVIEW_REMINDER_COPY.more(2)).toBe('và 2 món khác trong đơn');
   });
+
+  it('tên đọc của dòng một món bắt đầu bằng chữ nhìn thấy `Tên món · Biến thể` (WCAG 2.5.3), biến thể rỗng thì chỉ tên món', () => {
+    expect(REVIEW_REMINDER_COPY.cta('Nước rửa chén', '500ml')).toBe('Nước rửa chén · 500ml, viết đánh giá');
+    expect(REVIEW_REMINDER_COPY.cta('Dầu gội', '')).toBe('Dầu gội, viết đánh giá');
+    expect(REVIEW_REMINDER_COPY.cta('Dầu gội', null)).toBe('Dầu gội, viết đánh giá');
+    expect(REVIEW_REMINDER_COPY.cta('Dầu gội')).toBe('Dầu gội, viết đánh giá');
+  });
 });
