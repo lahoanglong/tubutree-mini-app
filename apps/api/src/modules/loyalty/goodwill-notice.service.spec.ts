@@ -102,8 +102,8 @@ describe('GoodwillNoticeService.sendOa (w76-03)', () => {
     expect(await svc.sendOa(POINTS)).toBe('SENT');
     const where = prisma.oaInboundMessage.findFirst.mock.calls[0][0].where;
     expect(where.rawPayload).toEqual({ path: ['user_id_by_app'], equals: 'app-1' });
-    expect(before - (where.createdAt.gte as Date).getTime()).toBeGreaterThanOrEqual(OA_CS_WINDOW_MS);
-    expect(before - (where.createdAt.gte as Date).getTime()).toBeLessThan(OA_CS_WINDOW_MS + 5_000);
+    expect(before - (where.createdAt.gte as Date).getTime()).toBeLessThanOrEqual(OA_CS_WINDOW_MS);
+    expect(before - (where.createdAt.gte as Date).getTime()).toBeGreaterThan(OA_CS_WINDOW_MS - 5_000);
     expect(notifications.renderBody).toHaveBeenCalledWith('GOODWILL_POINTS_CREDITED', POINTS_DATA);
     expect(oa.followerStatus).toHaveBeenCalledWith('oa-77');
     expect(oa.sendText).toHaveBeenCalledWith('oa-77', BODY);
