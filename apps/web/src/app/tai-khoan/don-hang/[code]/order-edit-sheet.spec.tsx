@@ -2,6 +2,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { chooseGeo, click, flush, mockFetch, render, typeInto, type Rendered } from '@/test-utils/dom';
 import { smallTouchTargets } from '@/test-utils/a11y';
+import { customerOrderNote } from '@tubutree/app-core/api/orders';
 import OrderEditSheet, { type OrderEditOutcome } from './order-edit-sheet';
 
 const ADDRESS = {
@@ -102,6 +103,26 @@ describe('OrderEditSheet (web)', () => {
     click(t.save());
     await flush();
     expect(JSON.parse(String(t.patches()[0]!.init?.body))).toEqual({ note: null });
+  });
+
+  it('đơn gói quà: ô ghi chú chỉ chứa ghi chú thường, tấm không có dòng gói quà; sửa ghi chú chỉ gửi phần ghi chú', async () => {
+    const note = customerOrderNote({ source: 'checkout', note: '[Gói quà] Thiệp: Chúc cả nhà năm mới\nGọi trước' });
+    const t = await setup({ note });
+    expect(t.input('Ghi chú cho đơn')!.value).toBe('Gọi trước');
+    expect(t.sheet().textContent).not.toContain('Gói quà');
+    expect(t.sheet().textContent).not.toContain('Thiệp');
+    click(t.save());
+    await flush();
+    expect(t.patches()).toHaveLength(0);
+    typeInto(t.input('Ghi chú cho đơn'), 'Giao sau 17h');
+    click(t.save());
+    await flush();
+    expect(JSON.parse(String(t.patches()[0]!.init?.body))).toEqual({ note: 'Giao sau 17h' });
+  });
+
+  it('đơn chỉ có gói quà (không ghi chú thường): ô ghi chú trống', async () => {
+    const t = await setup({ note: customerOrderNote({ source: 'checkout', note: '[Gói quà] Thiệp: Chúc mừng' }) });
+    expect(t.input('Ghi chú cho đơn')!.value).toBe('');
   });
 
   it('không đổi gì: báo tại chỗ, không gọi máy chủ', async () => {

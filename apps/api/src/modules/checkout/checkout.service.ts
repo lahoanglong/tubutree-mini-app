@@ -13,6 +13,7 @@ import {
   GIFT_WRAP_ENABLED_KEY,
   RECYCLE_PICKUP,
   composeGiftNote,
+  plainOrderNote,
   type CheckoutPickupQuote,
   type CouponPreviewDTO,
   type CouponPreviewsResponse,
@@ -586,6 +587,9 @@ export class CheckoutService {
       !!guest,
       guest ? guest.ipHash : buyerIpHash,
     );
+    if (dto.giftWrap && !computed.shipments.some((s) => s.fulfiller.kind === 'TUBU')) {
+      throw new BadRequestException('Gói quà chỉ áp dụng cho hàng Tubu giao. Bạn bỏ gói quà để đặt đơn nhé.');
+    }
     if (cart.items.length === 0) {
       const recent = await this.recentlyPlacedOrder(userId, dto);
       if (recent) return recent;
@@ -786,7 +790,8 @@ export class CheckoutService {
                 couponCode: isPrimary && computed.couponApplied ? cart.couponCode : null,
                 invoiceRequest: dto.invoiceRequest ? (dto.invoiceRequest as object) : undefined,
                 invoiceStatus: dto.invoiceRequest ? 'REQUESTED' : 'NOT_REQUESTED',
-                note: orderNote,
+                // Gói quà chỉ do Tubu gói: đơn con của gian hàng đối tác không mang dòng gói quà (đối tác không được dặn gói và không nên đọc lời chúc riêng).
+                note: shipment === tubuShipment ? orderNote : plainOrderNote(dto.note) ?? undefined,
                 hasRecyclingPickup: withPickup,
                 recyclingNote: withPickup ? buildPickupRecyclingNote(pickup, returnWeightGrams) : null,
                 recyclingWeightGrams: withPickup ? returnWeightGrams : null,

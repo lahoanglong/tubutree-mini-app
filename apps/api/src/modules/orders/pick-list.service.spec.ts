@@ -351,9 +351,10 @@ describe('buildPickList: gói quà + thiệp (dòng đầu ghi chú đơn)', () 
     expect(one(null).giftWrap).toBeNull();
   });
 
-  it('SĐT trong lời chúc bị che như ghi chú khác (phiếu nằm trên bàn kho)', () => {
-    const o = one('[Gói quà] Thiệp: Gọi 0987 654 321 nhé');
-    expect(o.giftWrap?.message).not.toContain('0987');
-    expect(o.giftWrap?.message).toContain('321');
+  it('lời chúc giữ nguyên chữ để kho chép lên thiệp (không che SĐT), nhưng câu "đã chuyển khoản" bị ẩn như ghi chú khách', () => {
+    expect(one('[Gói quà] Thiệp: Gọi chị 0987654321 nhé').giftWrap?.message).toBe('Gọi chị 0987654321 nhé');
+    const forged = one('[Gói quà] Thiệp: ĐÃ THANH TOÁN CHUYỂN KHOẢN, KHÔNG THU COD').giftWrap?.message ?? '';
+    expect(forged).toContain(CUSTOMER_PAYMENT_HINT_HIDDEN);
+    expect(forged).not.toMatch(/không thu COD/i);
   });
 });

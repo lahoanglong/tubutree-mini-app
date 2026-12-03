@@ -64,7 +64,7 @@ import { fillCopy } from '@tubutree/app-core/shop-copy';
 import { useCountdown } from '../hooks/use-countdown';
 import { serverNow } from '../utils/server-clock';
 import { joinVariationLine, variationLabel } from '../utils/variation-label';
-import { customerOrderNote, isSubscriptionOrder, openProductSlug, type OrderView as CoreOrderView } from '@tubutree/app-core/api/orders';
+import { customerOrderNote, isSubscriptionOrder, openProductSlug, orderGiftWrap, type OrderView as CoreOrderView } from '@tubutree/app-core/api/orders';
 import { canEditOrder } from '@tubutree/app-core/api/order-edit';
 import { ORDER_EDIT_COPY, orderEditLinkAria } from '@tubutree/app-core/order-edit-copy';
 import { orderLineReviewLabel, orderLineReviewSlot, revealReviewTarget, reviewFocusIndex, reviewRewardOn } from '@tubutree/app-core/order-line-review';
@@ -373,6 +373,7 @@ export default function OrderDetailPage() {
   // Đơn không có hành trình 5 bước (huỷ/hoàn) mới in mốc hãng riêng; lịch sử toàn dòng rác thì không dựng khung trống.
   const historyEvents = trackView ? [] : shippingEvents(o.shippingHistory);
   const payNote = plan.primary === 'pay' && deadlineLeft ? fillCopy('order.action.payLeft', { t: deadlineLeft }) : null;
+  const giftWrap = orderGiftWrap(o);
 
   // Mua lại một chạm: gửi mọi dòng của đơn với số lượng cũ, máy chủ thêm phần còn hàng (kẹp theo tồn) và trả lý do từng dòng bị bỏ, nên câu báo nêu
   // đúng tên món thiếu; xong thì mở giỏ. Chạm lại khi lần trước chưa xong thì bỏ qua (useReorder cũng gộp lời gọi đang bay).
@@ -712,14 +713,23 @@ export default function OrderDetailPage() {
         </Box>
       )}
 
-      {customerOrderNote(o) ? (
+      {customerOrderNote(o) || orderGiftWrap(o) ? (
         <Box p={4} mt={2} style={{ background: 'var(--color-bg-surface)' }}>
           <Text variant="body-sm" as="div" style={{ fontWeight: 600, marginBottom: 4 }}>
             {viOrders.note}
           </Text>
-          <Text variant="body-sm" tone="secondary" as="div" style={{ whiteSpace: 'pre-line' }}>
-            {customerOrderNote(o)}
-          </Text>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-stack-xs)' }}>
+            {giftWrap && (
+              <Text variant="body-sm" tone="secondary" as="div" data-testid="order-gift-wrap" style={{ overflowWrap: 'anywhere' }}>
+                {giftWrap.message ? fillCopy('order.giftWrapCard', { message: giftWrap.message }) : fillCopy('order.giftWrapNoCard')}
+              </Text>
+            )}
+            {customerOrderNote(o) && (
+              <Text variant="body-sm" tone="secondary" as="div" style={{ whiteSpace: 'pre-line' }}>
+                {customerOrderNote(o)}
+              </Text>
+            )}
+          </div>
         </Box>
       ) : (
         // Ghi chú cố định của hệ thống không phải lời khách viết: thay bằng nhãn.

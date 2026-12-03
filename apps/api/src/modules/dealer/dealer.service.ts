@@ -49,6 +49,7 @@ import {
   settlePayment,
 } from '@tubutree/shared-types';
 import { DEALER_APPLICATION_LIST_SELECT } from './dealer-application-select';
+import { plainOrderNote } from '@tubutree/shared-types';
 import { nextTierOf, tierView, vnMonthBounds } from './dealer-tier-progress';
 import {
   aggregateReorderLines,
@@ -426,7 +427,7 @@ export class DealerService {
               paymentMethod: 'BANK_TRANSFER',
               paymentStatus: 'UNPAID',
               shippingAddress: { ...shippingAddress },
-              note: dto.note,
+              note: plainOrderNote(dto.note) ?? undefined,
               // Đi cùng đơn sang Pancake (pancake-order-body đọc invoiceRequest) và vào hàng chờ xuất hoá đơn của admin.
               ...(dto.invoiceRequest
                 ? { invoiceRequest: { ...dto.invoiceRequest }, invoiceStatus: 'REQUESTED' as const }

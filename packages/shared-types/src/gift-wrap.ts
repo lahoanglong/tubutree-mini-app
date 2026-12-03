@@ -31,6 +31,11 @@ export function sanitizeGiftMessage(raw: string | null | undefined): string {
   return Array.from(line).slice(0, GIFT_WRAP_MESSAGE_MAX).join('').trim();
 }
 
+/** Ghi chú của khách khi ghi xuống đơn KHÔNG qua ô gói quà (sửa đơn, CTV/đại lý đặt hộ): bỏ dấu `[Gói quà]` ở đầu để khách không mạo được đơn gói quà. */
+export function plainOrderNote(note: string | null | undefined): string | null {
+  return composeGiftNote(undefined, note) ?? null;
+}
+
 /** Ghi chú đơn sau khi gắn dòng gói quà. `giftWrap` vắng thì trả nguyên `note`. */
 export function composeGiftNote(giftWrap: GiftWrapInput | null | undefined, note: string | null | undefined): string | undefined {
   // Khách tự gõ dấu gói quà ở đầu ghi chú không được thành đơn gói quà giả.

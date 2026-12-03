@@ -1,6 +1,6 @@
 import { maskPhoneOrNull, maskVnPhonesInText } from '../../common/mask-pii';
 import { GIFT_NAME_MAX, pancakePaymentState, sanitizeCustomerText, type PancakePaymentState } from '../integrations/pancake/pancake-order-body';
-import { parseGiftNote } from '@tubutree/shared-types';
+import { GIFT_WRAP_MESSAGE_MAX, parseGiftNote } from '@tubutree/shared-types';
 import { orderStatusLabelVi } from './order-transition';
 
 /** Trần một lượt in: 200 mã đơn vẫn nằm gọn trong giới hạn dòng yêu cầu 8 KB của Apache (mã đơn cuid ~25 ký tự). */
@@ -232,7 +232,8 @@ export function buildPickList(ids: readonly string[], found: readonly PickSource
     const addr = addressOf(o.shippingAddress);
     const parsedNote = parseGiftNote(o.note);
     const note = sanitizeCustomerText(parsedNote.note);
-    const giftMessage = parsedNote.giftWrap ? staffNoteLine(parsedNote.message) : null;
+    // Lời chúc đi qua bộ lọc câu "đã chuyển khoản" như ghi chú khách (không mạo tình trạng tiền cạnh ô thu COD); không che SĐT vì kho chép nguyên chữ lên thiệp.
+    const giftMessage = parsedNote.giftWrap ? sanitizeCustomerText(parsedNote.message, GIFT_WRAP_MESSAGE_MAX + 20) : null;
     const staffNote = staffNoteLine(o.staffNote?.note);
     orders.push({
       id: o.id,
@@ -245,7 +246,7 @@ export function buildPickList(ids: readonly string[], found: readonly PickSource
       phoneMasked: maskPhoneOrNull(addr.phone),
       address: addr.line,
       note: note ? maskVnPhonesInText(note) : null,
-      giftWrap: parsedNote.giftWrap ? { message: giftMessage ? maskVnPhonesInText(giftMessage) : null } : null,
+      giftWrap: parsedNote.giftWrap ? { message: giftMessage } : null,
       staffNote: staffNote ? maskVnPhonesInText(staffNote) : null,
       hasRecyclingPickup: o.hasRecyclingPickup,
       items,

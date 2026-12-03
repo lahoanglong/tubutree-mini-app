@@ -1,6 +1,6 @@
 import type { Order, Prisma } from '@prisma/client';
 import type { OrderEditAddressInput, OrderEditRefusalReason, ShippingAddressSnapshot } from '@tubutree/shared-types';
-import { composeGiftNote, parseGiftNote } from '@tubutree/shared-types';
+import { composeGiftNote, parseGiftNote, plainOrderNote } from '@tubutree/shared-types';
 import { isNewGeoCode } from '../integrations/pancake/geo-code';
 import { composeSubscriptionNote, subscriptionCustomerPart } from '../subscriptions/subscription-note';
 import { cancelHandover } from './order-transition';
@@ -210,7 +210,7 @@ export function planCustomerEdit(
       ? noteChanged ? composeSubscriptionNote(newNote) : current.note
       : giftOrder
         ? noteChanged ? (composeGiftNote({ message: gift!.message }, newNote) ?? null) : current.note
-        : newNote,
+        : plainOrderNote(newNote),
     disableRecipientZalo: phoneChanged && current.notifyRecipientZalo,
     changed,
     addressChanged,

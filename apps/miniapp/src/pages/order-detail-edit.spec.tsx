@@ -136,4 +136,19 @@ describe('Chi tiết đơn Mini: lối "Sửa" địa chỉ và ghi chú', () =>
     (mocks.sheetProps!.onClose as () => void)();
     await waitFor(() => expect(screen.queryByTestId('order-edit-sheet-stub')).toBeNull());
   });
+
+  it('đơn gói quà: tấm sửa nhận ghi chú thường (không dòng [Gói quà]); chỉ có gói quà thì ghi chú null', async () => {
+    mocks.fetchOrder.mockResolvedValue({ ...ORDER, canEdit: true, note: '[Gói quà] Thiệp: Chúc mừng\nGọi trước' });
+    const first = renderPage();
+    fireEvent.click((await screen.findAllByTestId('order-edit-open'))[0]!);
+    await waitFor(() => expect(screen.getByTestId('order-edit-sheet-stub')).toBeTruthy());
+    expect(mocks.sheetProps).toMatchObject({ note: 'Gọi trước' });
+    first.unmount();
+    mocks.sheetProps = null;
+    mocks.fetchOrder.mockResolvedValue({ ...ORDER, canEdit: true, note: '[Gói quà] Thiệp: Chúc mừng' });
+    renderPage();
+    fireEvent.click((await screen.findAllByTestId('order-edit-open'))[0]!);
+    await waitFor(() => expect(screen.getByTestId('order-edit-sheet-stub')).toBeTruthy());
+    expect(mocks.sheetProps).toMatchObject({ note: null });
+  });
 });

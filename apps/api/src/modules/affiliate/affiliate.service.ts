@@ -87,6 +87,7 @@ import { creditLinkForCommission, debitLinkForRejectedCommission } from './affil
 import { commissionHoldDays, GUEST_ORDER_AWAITING_PAYMENT_WHERE, guestOrderAwaitingPayment, SETTLEABLE_ORDER_WHERE } from './guest-commission-settlement';
 import { affiliateAccess, canPlaceOrderForCustomer, canRegisterAsAffiliate } from './affiliate-access';
 import { markCronSkipped, TrackCron } from '../../common/cron-run/track-cron';
+import { plainOrderNote } from '@tubutree/shared-types';
 import { runExclusive } from '../../common/cron-leader/run-exclusive';
 import { SessionStateService } from '../auth/session-state.service';
 export { CTV_MONTHLY_MILESTONES, type CtvMilestone } from './ctv-milestones';
@@ -1035,7 +1036,7 @@ export class AffiliateService {
             // thì quyết định "tính doanh số cho khách nhận hàng qua endCustomerKey" lặng lẽ không
             // có hiệu lực / gộp sai người.
             endCustomerKey: customerPhone,
-            note: dto.note,
+            note: plainOrderNote(dto.note) ?? undefined,
             idempotencyKey: key ?? null,
             items: {
               create: lines.map((l) => ({

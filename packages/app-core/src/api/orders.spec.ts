@@ -4,6 +4,7 @@ import {
   cancelOrder,
   chooseRefundDestination,
   customerOrderNote,
+  orderGiftWrap,
   estimateReturn,
   fetchMyRefunds,
   fetchMyReturns,
@@ -154,5 +155,31 @@ describe('customerOrderNote — ghi chú cố định của đơn định kỳ k
   it('không ghi chú → null', () => {
     expect(customerOrderNote({ note: null })).toBeNull();
     expect(customerOrderNote({})).toBeNull();
+  });
+});
+
+describe('customerOrderNote + orderGiftWrap — dòng gói quà tách khỏi ghi chú của khách', () => {
+  const GIFT = '[Gói quà] Thiệp: Chúc cả nhà năm mới';
+  it('đơn gói quà có ghi chú thường: ghi chú chỉ gồm phần sau dòng gói quà (không dòng lưu trữ)', () => {
+    expect(customerOrderNote({ source: 'checkout', note: `${GIFT}\nGọi trước khi giao` })).toBe('Gọi trước khi giao');
+    expect(orderGiftWrap({ source: 'checkout', note: `${GIFT}\nGọi trước khi giao` })).toEqual({ message: 'Chúc cả nhà năm mới' });
+  });
+  it('đơn gói quà không ghi chú thường: không có ghi chú, vẫn có gói quà', () => {
+    expect(customerOrderNote({ source: 'checkout', note: GIFT })).toBeNull();
+    expect(orderGiftWrap({ source: 'checkout', note: GIFT })).toEqual({ message: 'Chúc cả nhà năm mới' });
+  });
+  it('gói quà không thiệp: message null', () => {
+    expect(customerOrderNote({ note: '[Gói quà] Không thiệp\nGiao giờ hành chính' })).toBe('Giao giờ hành chính');
+    expect(orderGiftWrap({ note: '[Gói quà] Không thiệp' })).toEqual({ message: null });
+  });
+  it('đơn thường và đơn không ghi chú: giữ nguyên, không có gói quà', () => {
+    expect(customerOrderNote({ source: 'checkout', note: 'Giao giờ hành chính' })).toBe('Giao giờ hành chính');
+    expect(orderGiftWrap({ source: 'checkout', note: 'Giao giờ hành chính' })).toBeNull();
+    expect(orderGiftWrap({ note: null })).toBeNull();
+    expect(orderGiftWrap({})).toBeNull();
+  });
+  it('đơn định kỳ không đọc dấu gói quà (máy chủ cũng không)', () => {
+    expect(orderGiftWrap({ source: 'subscription', note: GIFT })).toBeNull();
+    expect(customerOrderNote({ source: 'subscription', note: GIFT })).toBe(GIFT);
   });
 });

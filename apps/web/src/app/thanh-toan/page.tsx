@@ -1081,7 +1081,7 @@ export default function CheckoutPage() {
                       placeholder={GIFT_WRAP_COPY.messagePlaceholder}
                       aria-label={GIFT_WRAP_COPY.messageLabel}
                       disabled={place.isPending}
-                      className={`${NOTE_FIELD} mt-1 h-12 resize-none py-2 md:h-auto md:resize-y`}
+                      className={`${NOTE_FIELD} mt-1 min-h-11 h-12 resize-none py-2 md:h-auto md:resize-y`}
                     />
                   </label>
                 )}

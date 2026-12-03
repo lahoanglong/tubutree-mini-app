@@ -39,3 +39,11 @@ describe('subscription-note', () => {
     expect(customerFacingNote({ source: null, note: ' a ' })).toBe(' a ');
   });
 });
+
+describe('customerFacingNote — đơn gói quà + thiệp (W139)', () => {
+  it('chỉ trả phần ghi chú của khách, không mang dòng gói quà; không ghi chú thì null', () => {
+    expect(customerFacingNote({ note: '[Gói quà] Thiệp: Chúc Tết\nGọi trước' })).toBe('Gọi trước');
+    expect(customerFacingNote({ note: '[Gói quà] Không thiệp' })).toBeNull();
+    expect(customerFacingNote({ note: 'Gọi trước' })).toBe('Gọi trước');
+  });
+});
