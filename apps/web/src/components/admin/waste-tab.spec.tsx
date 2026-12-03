@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { byText, click, flush, mockFetch, render, selectValue, typeInto, type Rendered } from '@/test-utils/dom';
+import { byText, click, flush, mockFetch, render, selectValue, type Rendered } from '@/test-utils/dom';
 import { expectNoBannedCopy, wasteMetrics, wasteOverview } from '@/test-utils/fixtures/waste-admin';
 import type { WasteOverviewDTO } from '@tubutree/shared-types';
 import { WasteTab } from './waste-tab';

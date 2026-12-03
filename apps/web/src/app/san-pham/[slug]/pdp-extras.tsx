@@ -34,7 +34,6 @@ import { useAuth } from '@/lib/auth-context';
 import { useAuthPhase } from '@/lib/auth-phase';
 import { useCartKey } from '@/lib/cart-key';
 import { coreHttp } from '@/lib/core-http';
-import { formatVnd } from '@/lib/format-vnd';
 import { soldPercent } from '@/lib/flash-display';
 import { cardPricing, variationPricing } from '@/lib/flash-price';
 import { pointsEarnPreview, pointsEarnText } from '@/lib/points-earn';

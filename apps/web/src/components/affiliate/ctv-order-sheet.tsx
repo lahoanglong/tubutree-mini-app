@@ -57,7 +57,6 @@ export const RECHECK_DELAY_MS = 1_500;
 const SUGGEST_DEBOUNCE_MS = 300;
 const QUOTE_DEBOUNCE_MS = 300;
 
-const errText = loadErrorText;
 const actErrText = actionErrorText;
 const errCode = (e: unknown) => (e instanceof ApiError ? e.code : null);
 /** Không có phản hồi hoặc 5xx: máy chủ có thể đã ghi đơn, nên gửi lại phải dùng đúng Idempotency-Key cũ; 4xx là đã từ chối. */

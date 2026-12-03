@@ -1,8 +1,6 @@
 // @vitest-environment jsdom
-import { act, useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flush, render, type Rendered } from '@/test-utils/dom';
-import { headingProblems, smallTouchTargets, unnamedControls } from '@/test-utils/a11y';
 
 // mv-order: chi tiết đơn giống Mini App (order-detail.tsx). Gốc: C-025 (A1-014): web khách chưa có trang chi tiết đơn — QR chuyển khoản chỉ hiện một lần ngay sau khi đặt,
 // mất tab là khách không trả được tiền. Trang này mở lại được từ "Đơn hàng của tôi" và dựng lại QR cho đơn
@@ -43,7 +41,6 @@ vi.mock('@/lib/shop-client', async (importOriginal) => ({
   },
 }));
 
-import { ApiError } from '@/lib/client-api';
 import OrderDetailPage from './page';
 
 const ORDER = {

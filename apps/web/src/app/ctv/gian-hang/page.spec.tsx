@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act } from 'react';
 import { QueryClient, onlineManager } from '@tanstack/react-query';
-import { click, flush, render, typeInto, selectValue, type Rendered } from '@/test-utils/dom';
+import { click, flush, render, typeInto, type Rendered } from '@/test-utils/dom';
 
 type Call = { method: string; path: string; body?: unknown; query?: unknown };
 

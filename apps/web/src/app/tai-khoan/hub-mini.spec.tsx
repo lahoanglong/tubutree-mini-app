@@ -1,8 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { act } from 'react';
-import { byText, click, flush, render, type Rendered } from '@/test-utils/dom';
-import { headingProblems, smallTouchTargets, unnamedControls } from '@/test-utils/a11y';
+import { flush, render, type Rendered } from '@/test-utils/dom';
 
 // mv-order: hub tài khoản giống Mini App ở điện thoại. Gốc: chép ý profile-hub.spec.tsx, profile-brand-owner.spec.tsx và profile.spec.ts (Mini App): thẻ danh tính, hai số dư,
 // hàng bốn trạng thái đơn, một thẻ danh sách dòng.

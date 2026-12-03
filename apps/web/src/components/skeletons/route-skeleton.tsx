@@ -1,7 +1,7 @@
 'use client';
 
 import { usePathname } from 'next/navigation';
-import { LineItemSkeleton, ProductGridSkeleton, Skeleton } from '@/components/ui/skeleton';
+import { LineItemSkeleton, Skeleton } from '@/components/ui/skeleton';
 
 export type SkeletonKind = 'hub' | 'balance' | 'form' | 'list' | 'loyalty' | 'game';
 

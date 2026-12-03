@@ -1,7 +1,6 @@
 import Link from 'next/link';
 import { ChevronRight, type LucideIcon } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
-import { ui } from '@/lib/guest-ui';
 import { miniOutline } from '@/components/loyalty/mini-surface';
 
 export function GameLinkRow({ icon: Icon, title, hint, badge, href }: { icon: LucideIcon; title: string; hint: string; badge?: string; href: string }) {

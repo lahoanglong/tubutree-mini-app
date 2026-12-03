@@ -4,7 +4,6 @@ import { act } from 'react';
 import { QueryClient } from '@tanstack/react-query';
 import AdminPage from './page';
 import { answerAsk, answerConfirm, click, confirmDialog, flush, render, selectValue, typeInto, type Rendered } from '@/test-utils/dom';
-import { captureUnhandledRejections } from '@/test-utils/unhandled';
 
 // W96B (G3): khoá chạm đúp, hạn 4 giây và tải lại khi máy chủ từ chối (400/404/409) cho các lệnh ghi quyền/tiền của trang Quản trị:
 // cấp vai trò, khoá/mở khoá tài khoản, duyệt/từ chối hồ sơ đại lý, tạo mã giảm giá, nhãn hàng. Mọi cú gọi API giả có thể giữ lại bằng một cổng.

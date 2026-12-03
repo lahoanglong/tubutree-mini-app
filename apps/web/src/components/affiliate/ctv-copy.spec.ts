@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { COMMISSION_META, CTV_TERMS, PAYOUT_META, WITHDRAWING_META } from './ctv-copy';
+import { COMMISSION_META, CTV_TERMS } from './ctv-copy';
 
 const miniappVi = readFileSync(fileURLToPath(new URL('../../../../miniapp/src/i18n/vi-affiliate.ts', import.meta.url)), 'utf8');
 const miniappPage = readFileSync(fileURLToPath(new URL('../../../../miniapp/src/pages/affiliate.tsx', import.meta.url)), 'utf8');

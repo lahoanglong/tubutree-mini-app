@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { MATCHER_CONTENT_KEY, MATCHER_PENDING_KEY, encodeMatcherPending, type MatcherContent, type MatcherResult } from '@tubutree/app-core/game-mini/matcher';
+import { MATCHER_CONTENT_KEY, MATCHER_PENDING_KEY, type MatcherContent, type MatcherResult } from '@tubutree/app-core/game-mini/matcher';
 import { matcherCopy } from '@tubutree/app-core/game-mini/matcher-copy';
 import { gameWebCopy } from '@tubutree/app-core/game-mini/web-copy';
 import { QueryClient } from '@tanstack/react-query';

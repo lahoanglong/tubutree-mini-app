@@ -21,11 +21,9 @@ import {
   ShieldCheck,
   Clock,
   Trash2,
-  Pencil,
   Leaf,
   MapPin,
-  Wallet,
-} from 'lucide-react';
+  Wallet } from 'lucide-react';
 import { useAuth } from '@/lib/auth-context';
 import { formatVnd } from '@/lib/shop-client';
 import {

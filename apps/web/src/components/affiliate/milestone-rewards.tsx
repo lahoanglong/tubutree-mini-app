@@ -17,7 +17,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/mini/button';
 import { ProgressBar } from '@/components/ui/progress-bar';
 import { formatPoints, milestoneStatusText, monthLabel, revenueRuleText } from './milestone-copy';
-import { actionErrorText, loadErrorText } from '@/lib/error-text';
+import { actionErrorText } from '@/lib/error-text';
 
 interface ClaimTarget {
   id: string;
@@ -33,7 +33,6 @@ interface ClaimFailure {
   message: string;
 }
 
-const errText = loadErrorText;
 const actErrText = actionErrorText;
 
 const toTargets = (items: CtvMilestoneItem[], month: string): ClaimTarget[] =>

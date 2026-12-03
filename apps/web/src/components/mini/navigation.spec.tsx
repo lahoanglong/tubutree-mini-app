@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { act, useState } from 'react';
+import { act } from 'react';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { click, typeInto } from '@/test-utils/dom';

@@ -1,9 +1,8 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act } from 'react';
-import { byText, click, flush, render, typeInto, type Rendered } from '@/test-utils/dom';
+import { byText, click, flush, render, type Rendered } from '@/test-utils/dom';
 import { headingProblems, smallTouchTargets, unlabeledFields, unnamedControls } from '@/test-utils/a11y';
-import { ApiError, NetworkError } from '@/lib/client-api';
 
 type Call = { method: string; path: string; body?: unknown; query?: Record<string, unknown>; headers?: Record<string, string> };
 

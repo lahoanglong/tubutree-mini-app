@@ -3,7 +3,6 @@
 // Nguồn: apps/miniapp/src/components/ui/product-card.tsx
 import { useContext, type ReactNode } from 'react';
 import { pickCardFlash, productCardView, type CardVariant } from '@tubutree/app-core/commerce/product-card-view';
-import { serverNow } from '@tubutree/app-core/server-clock';
 import { WishlistHeart } from '@/components/catalog/wishlist-heart';
 import type { FlashItem } from '@/lib/flash-price';
 import { productHref } from '@/lib/product-href';

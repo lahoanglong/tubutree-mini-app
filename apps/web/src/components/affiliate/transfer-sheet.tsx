@@ -15,8 +15,7 @@ import { ui } from '@/lib/guest-ui';
 import { newIdempotencyKey } from '@/lib/idempotency-key';
 import { Sheet } from '@/components/ui/sheet';
 import { Field } from '@/components/ui/field';
-import { actionErrorText, loadErrorText } from '@/lib/error-text';
-const errText = loadErrorText;
+import { actionErrorText } from '@/lib/error-text';
 const actErrText = actionErrorText;
 
 export interface TransferSheetProps {

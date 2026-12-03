@@ -140,13 +140,12 @@ function StripTile({ label, value }: { label: string; value: string }) {
 }
 
 function MonthStrip({ data }: { data: WasteOverviewDTO }) {
-  const { current: cur, previous: prev } = data;
+  const { current: cur } = data;
   const [month, setMonth] = useState(data.month);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const created = sumMethods(cur);
   const net = cur.pointsIssued - cur.pointsReversed;
-  const prevNet = prev.pointsIssued - prev.pointsReversed;
   const download = async () => {
     setBusy(true);
     setErr(null);

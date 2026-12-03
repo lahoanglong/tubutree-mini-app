@@ -31,19 +31,16 @@ import {
   buyerOrderStatusLabel,
   discountRows,
   orderPaymentStatusLabel,
-  bankPaymentHref,
   orderDetailHref,
   orderPointsNote,
   orderStamp,
   orderStatusLabel,
-  safeHttpUrl,
-} from '@/lib/order-view';
+  safeHttpUrl } from '@/lib/order-view';
 import { ui } from '@/lib/guest-ui';
 import { reviewHref } from '@/lib/reviews-client';
 import { canPayNow } from '@/components/orders/order-rules';
 import { AuthLoading, LoginRequired, SessionUnavailable } from '@/components/login-required';
 import { BankTransferPanel, type BankPanelState } from '../../../thanh-toan/bank-transfer-panel';
-import { formatDateTime } from '@/lib/format-date';
 import { formatCount } from '@/lib/checkout-points';
 import { SupportContact } from '@/components/support-contact';
 import { shippingEventLabel } from '@/lib/shipping-events';
