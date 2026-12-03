@@ -441,7 +441,7 @@ describe('unreadCount / markRead', () => {
         await svc.markRead('u1', arg);
         expect(prisma.notificationLog.updateMany).toHaveBeenCalledTimes(1);
         expect(prisma.notificationLog.updateMany).toHaveBeenCalledWith({
-          where: { userId: 'u1', channel: 'INAPP', templateCode: 'SUPPORT_CHAT_REPLY', status: { not: 'READ' }, sentAt: { lte: expect.any(Date) } },
+          where: { userId: 'u1', channel: 'INAPP', templateCode: 'SUPPORT_CHAT_REPLY', status: { notIn: ['READ', 'DISMISSED'] }, sentAt: { lte: expect.any(Date) } },
           data: { status: 'READ' },
         });
       }

@@ -10,12 +10,18 @@ type Row = { id: string; userId: string; channel: string; status: string };
 
 function setup(rows: Row[]) {
   const updateMany = jest.fn().mockImplementation(async ({ where, data }: { where: Record<string, unknown>; data: { status: string } }) => {
-    const notRead = (where.status as { not?: string } | undefined)?.not;
+    const st = where.status as { not?: string; notIn?: string[] } | string | undefined;
+    const notRead = typeof st === 'object' ? st.not : undefined;
+    const notIn = typeof st === 'object' ? (st.notIn ?? []) : [];
+    const only = typeof st === 'string' ? st : undefined;
     let count = 0;
     for (const r of rows) {
       if (r.userId !== where.userId) continue;
       if (where.channel && r.channel !== where.channel) continue;
       if (notRead && r.status === notRead) continue;
+      if (notIn.includes(r.status)) continue;
+      if (only && r.status !== only) continue;
+      if (where.id && r.id !== where.id) continue;
       r.status = data.status;
       count++;
     }
@@ -51,7 +57,7 @@ describe('NotificationsService.markAllRead (R6-BUYER-5)', () => {
     const { svc, updateMany } = setup(rows());
     await svc.markAllRead('u2');
     expect(updateMany).toHaveBeenCalledWith({
-      where: { userId: 'u2', channel: 'INAPP', status: { not: 'READ' } },
+      where: { userId: 'u2', channel: 'INAPP', status: { notIn: ['READ', 'DISMISSED'] } },
       data: { status: 'READ' },
     });
   });
@@ -65,5 +71,46 @@ describe('NotificationsController read-all', () => {
     expect(Reflect.getMetadata('path', NotificationsController.prototype.markAllRead)).toBe('read-all');
     void ctrl.markAllRead('u1');
     expect(markAllRead).toHaveBeenCalledWith('u1');
+  });
+});
+
+describe('NotificationsService.dismiss / dismissRead (tubu-w135)', () => {
+  const rows = (): Row[] => [
+    { id: 'a', userId: 'u1', channel: 'INAPP', status: 'SENT' },
+    { id: 'b', userId: 'u1', channel: 'INAPP', status: 'READ' },
+    { id: 'c', userId: 'u1', channel: 'ZNS', status: 'READ' },
+    { id: 'd', userId: 'u2', channel: 'INAPP', status: 'READ' },
+  ];
+
+  it('xoá một tin của chính khách: ẩn mềm sang DISMISSED, gọi lại ok=false', async () => {
+    const data = rows();
+    const { svc } = setup(data);
+    await expect(svc.dismiss('u1', 'a')).resolves.toEqual({ ok: true });
+    expect(data[0]!.status).toBe('DISMISSED');
+    await expect(svc.dismiss('u1', 'a')).resolves.toEqual({ ok: false });
+  });
+
+  it('không xoá được tin của khách khác hay tin kênh khác (ZNS): ok=false, không đổi gì', async () => {
+    const data = rows();
+    const { svc } = setup(data);
+    await expect(svc.dismiss('u1', 'd')).resolves.toEqual({ ok: false });
+    await expect(svc.dismiss('u1', 'c')).resolves.toEqual({ ok: false });
+    expect(data.map((r) => r.status)).toEqual(['SENT', 'READ', 'READ', 'READ']);
+  });
+
+  it('"Xoá tin đã đọc" chỉ chạm tin INAPP đã đọc của chính khách, KHÔNG chạm tin chưa đọc', async () => {
+    const data = rows();
+    const { svc } = setup(data);
+    await expect(svc.dismissRead('u1')).resolves.toEqual({ ok: true, count: 1 });
+    expect(data.map((r) => r.status)).toEqual(['SENT', 'DISMISSED', 'READ', 'READ']);
+  });
+
+  it('tin đã xoá không bị "Đọc tất cả" hay markRead đánh dấu lại (không sống lại)', async () => {
+    const data = rows();
+    data[0]!.status = 'DISMISSED';
+    const { svc } = setup(data);
+    await expect(svc.markAllRead('u1')).resolves.toEqual({ ok: true, count: 0 });
+    await expect(svc.markRead('u1', 'a')).resolves.toEqual({ ok: false });
+    expect(data[0]!.status).toBe('DISMISSED');
   });
 });

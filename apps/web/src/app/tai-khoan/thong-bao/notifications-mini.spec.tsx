@@ -13,12 +13,13 @@ const mocks = vi.hoisted(() => ({
   auth: { user: { id: 'u1' } as Record<string, unknown> | null, status: 'authenticated' as string, initialized: true, sessionUnavailable: false, retrySession: vi.fn() },
   get: vi.fn(),
   post: vi.fn(),
+  del: vi.fn(),
   push: vi.fn(),
 }));
 vi.mock('@/lib/auth-context', () => ({ useAuth: () => mocks.auth }));
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: mocks.push }) }));
 vi.mock('@/lib/cart-key', () => ({ cartStorefrontSlug: () => null, useCartKey: () => ['cart', null] }));
-vi.mock('@/lib/core-http', () => ({ coreHttp: { get: mocks.get, post: mocks.post } }));
+vi.mock('@/lib/core-http', () => ({ coreHttp: { get: mocks.get, post: mocks.post, delete: mocks.del } }));
 
 import NotificationsPage from './page';
 
@@ -63,6 +64,7 @@ beforeEach(() => {
   mocks.get.mockReset().mockResolvedValue([ORDER_UNREAD, POINTS_READ]);
   mocks.post.mockReset().mockResolvedValue({ ok: true, count: 1 });
   mocks.push.mockReset();
+  mocks.del.mockReset().mockResolvedValue({ ok: true });
 });
 afterEach(() => {
   mounted.forEach((m) => m.unmount());
@@ -78,5 +80,47 @@ describe('thông báo như Mini App (điện thoại)', () => {
     expect(readAll.className).toContain('max-md:text-[color:var(--color-text-brand)]');
     const tile = container.querySelector('li button span')!;
     expect(tile.className).toContain('max-md:bg-[var(--color-bg-subtle)]');
+  });
+});
+
+describe('hộp thông báo: nhóm, xoá tin đã đọc, xoá một tin (tubu-w135)', () => {
+  const chip = (c: HTMLElement, label: string) =>
+    Array.from(c.querySelectorAll<HTMLButtonElement>('[data-notification-groups] button')).find((b) => b.textContent === label)!;
+
+  it('chip nhóm lọc trên các tin đã tải; nhóm trống có câu riêng; đủ vùng chạm và có tên', async () => {
+    const { container } = await mount();
+    expect(chip(container, 'Tất cả').getAttribute('aria-pressed')).toBe('true');
+    click(chip(container, 'Điểm & thưởng'));
+    await flush(2);
+    expect(byText(container, 'button', 'Đơn TT001')).toBeNull();
+    expect(byText(container, 'button', '50 điểm Xanh')).not.toBeNull();
+    click(chip(container, 'Ưu đãi'));
+    await flush(2);
+    expect(container.querySelector('[data-notification-group-empty]')?.textContent).toContain('Chưa có thông báo nào trong nhóm này');
+    click(chip(container, 'Tất cả'));
+    await flush(2);
+    expect(byText(container, 'button', 'Đơn TT001')).not.toBeNull();
+    expect(unnamedControls(container)).toEqual([]);
+    expect(smallTouchTargets(container)).toEqual([]);
+  });
+
+  it('"Xoá tin đã đọc": gọi /clear-read một lần, tin đã đọc biến mất, tin chưa đọc còn, nút ẩn', async () => {
+    const { container } = await mount();
+    click(byText(container, 'button', 'Xoá tin đã đọc') as HTMLElement);
+    await flush(6);
+    expect(mocks.post).toHaveBeenCalledWith('/me/notifications/clear-read');
+    expect(byText(container, 'button', '50 điểm Xanh')).toBeNull();
+    expect(byText(container, 'button', 'Đơn TT001')).not.toBeNull();
+    expect(byText(container, 'button', 'Xoá tin đã đọc')).toBeNull();
+  });
+
+  it('xoá một tin từ chi tiết: gọi DELETE đúng id, đóng chi tiết, tin rời danh sách', async () => {
+    const { container } = await mount();
+    const d = await openRow(container, 'Đơn TT001');
+    click(byText(d, 'button', 'Xoá thông báo này') as HTMLElement);
+    await flush(6);
+    expect(mocks.del).toHaveBeenCalledWith('/me/notifications/n1');
+    expect(dialog()).toBeNull();
+    expect(byText(container, 'button', 'Đơn TT001')).toBeNull();
   });
 });

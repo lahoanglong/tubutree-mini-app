@@ -17,6 +17,7 @@ import { withQueueTimeout } from '../../jobs/queue-timeout';
 import { isSignedInUser } from '../../common/real-user';
 import { startOfVnDay, vnDateKey } from '../../common/vn-time';
 import { isWithinHours } from './chat-hours';
+import { NOTIFICATION_DISMISSED } from '../notifications/notification-feed.service';
 import { issueConversationCode } from './conversation-code';
 import { CHAT_ENABLED_KEY, CHAT_HOURS_KEY, CHAT_OFF_HOURS_TEXT_KEY, DEFAULT_CHAT_HOURS, DEFAULT_OFF_HOURS_TEXT } from './support-chat.config';
 
@@ -243,7 +244,7 @@ export class SupportChatService {
     // sau `now` (tin mới tới trong lúc này) giữ nguyên. Phụ, nên lỗi ở đây không làm hỏng việc đã đánh dấu đọc ở trên.
     await this.prisma.notificationLog
       .updateMany({
-        where: { userId, channel: 'INAPP', templateCode: 'SUPPORT_CHAT_REPLY', status: { not: 'READ' }, sentAt: { lte: now } },
+        where: { userId, channel: 'INAPP', templateCode: 'SUPPORT_CHAT_REPLY', status: { notIn: ['READ', NOTIFICATION_DISMISSED] }, sentAt: { lte: now } },
         data: { status: 'READ' },
       })
       .catch((err: unknown) => this.logger.warn(`Không đánh dấu đã đọc chuông trả lời CSKH của ${userId}: ${err instanceof Error ? err.message : err}`));

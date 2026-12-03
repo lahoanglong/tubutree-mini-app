@@ -11,6 +11,7 @@ import { AnalyticsEventsService } from '../analytics/analytics-events.service';
 import { SystemConfigService } from '../system-config/system-config.service';
 import { startOfNextVnMonth, startOfVnMonth, VN_OFFSET_MS } from '../../common/vn-time';
 import { getTemplateCached } from './notification-template-cache';
+import { NOTIFICATION_DISMISSED } from './notification-feed.service';
 import { isAllowedByPrefs, type NotificationPrefs } from './notification-categories';
 import { MARKETING_TEMPLATE_CODES } from './notification-templates-admin.service';
 import { captureServerError } from '../../config/sentry';
@@ -854,7 +855,7 @@ export class NotificationsService {
     // updateMany match 0 dòng (id không tồn tại, hoặc thuộc user khác) trước đây vẫn trả
     // {ok:true} — dùng count thật của updateMany để phản ánh đúng có match hay không.
     const result = await this.prisma.notificationLog.updateMany({
-      where: { id, userId },
+      where: { id, userId, status: { not: NOTIFICATION_DISMISSED } },
       data: { status: 'READ' },
     });
     return { ok: result.count > 0 };
@@ -863,8 +864,26 @@ export class NotificationsService {
   /** Chỉ chạm tin INAPP chưa đọc của chính khách; gọi lại khi không còn tin chưa đọc trả count 0. */
   async markAllRead(userId: string): Promise<{ ok: true; count: number }> {
     const result = await this.prisma.notificationLog.updateMany({
-      where: { userId, channel: 'INAPP', status: { not: 'READ' } },
+      where: { userId, channel: 'INAPP', status: { notIn: ['READ', NOTIFICATION_DISMISSED] } },
       data: { status: 'READ' },
+    });
+    return { ok: true, count: result.count };
+  }
+
+  /** Xoá MỘT tin khỏi hộp thư của chính khách (ẩn mềm, xem NOTIFICATION_DISMISSED). Tin của khách khác, kênh khác hay không tồn tại: ok=false. Gọi lại: ok=false, không lỗi. */
+  async dismiss(userId: string, id: string): Promise<{ ok: boolean }> {
+    const result = await this.prisma.notificationLog.updateMany({
+      where: { id, userId, channel: 'INAPP', status: { not: NOTIFICATION_DISMISSED } },
+      data: { status: NOTIFICATION_DISMISSED },
+    });
+    return { ok: result.count > 0 };
+  }
+
+  /** "Xoá tin đã đọc": chỉ tin INAPP ĐÃ ĐỌC của chính khách; tin chưa đọc không bao giờ bị xoá ở đây. */
+  async dismissRead(userId: string): Promise<{ ok: true; count: number }> {
+    const result = await this.prisma.notificationLog.updateMany({
+      where: { userId, channel: 'INAPP', status: 'READ' },
+      data: { status: NOTIFICATION_DISMISSED },
     });
     return { ok: true, count: result.count };
   }

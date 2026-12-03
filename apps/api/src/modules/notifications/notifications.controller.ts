@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, Patch, Post, Query } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Param, Patch, Post, Query } from '@nestjs/common';
 import { IsBoolean, IsIn, Matches } from 'class-validator';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { NOTIFY_CONSENT_SOURCES, NotificationsService, type NotifyConsentSource } from './notifications.service';
@@ -47,6 +47,17 @@ export class NotificationsController {
   @Post('read-all')
   markAllRead(@CurrentUser('sub') userId: string) {
     return this.notifications.markAllRead(userId);
+  }
+
+  /** Xoá các tin đã đọc (ẩn mềm). Đoạn tĩnh nên đứng trước `:id`. */
+  @Post('clear-read')
+  clearRead(@CurrentUser('sub') userId: string) {
+    return this.notifications.dismissRead(userId);
+  }
+
+  @Delete(':id')
+  dismiss(@CurrentUser('sub') userId: string, @Param('id') id: string) {
+    return this.notifications.dismiss(userId, id);
   }
 
   @Post(':id/read')

@@ -65,6 +65,10 @@ export const getNotificationsPage = (http: HttpClient, params: NotificationPageP
   http.get<NotificationDTO[]>('/me/notifications', { query: { ...params } });
 export const markNotificationRead = (http: HttpClient, id: string) => http.post<{ ok: boolean }>(`/me/notifications/${id}/read`);
 export const markAllNotificationsRead = (http: HttpClient) => http.post<{ ok: boolean; count: number }>('/me/notifications/read-all');
+/** Xoá MỘT tin khỏi hộp thư (ẩn mềm ở máy chủ). `ok: false` = tin không còn hoặc không phải của khách. */
+export const deleteNotification = (http: HttpClient, id: string) => http.delete<{ ok: boolean }>(`/me/notifications/${id}`);
+/** "Xoá tin đã đọc": chỉ tin đã đọc, tin chưa đọc giữ nguyên. */
+export const clearReadNotifications = (http: HttpClient) => http.post<{ ok: boolean; count: number }>('/me/notifications/clear-read');
 
 export interface NotifyPrefs {
   notifyPromo: boolean;

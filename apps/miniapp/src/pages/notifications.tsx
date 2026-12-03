@@ -10,6 +10,8 @@ import {
 import {
   markNotificationRead,
   markAllNotificationsRead,
+  deleteNotification,
+  clearReadNotifications,
   type NotificationDTO,
 } from '../services/account-api';
 import {
@@ -17,6 +19,8 @@ import {
   notificationNote as coreNote,
   notificationOrderLink,
   notificationTitle,
+  notificationGroup,
+  NOTIFICATION_GROUP_TABS,
 } from '@tubutree/app-core/notification-route';
 import { nextNotificationCursor, notificationsInfiniteQuery } from '@tubutree/app-core/queries/account';
 import { coreHttp } from '../services/core-http';
@@ -39,6 +43,7 @@ import { trackReorderReminderCta } from '../services/buy-flow-events';
 import { formatDate, formatDateTime } from '../utils/format';
 import { Button as DsButton } from '../components/ui/button';
 import { Card } from '../components/ui/card';
+import { Chip } from '../components/ui/chip';
 import { Icon } from '../components/ui/icon';
 import { IconButton } from '../components/ui/icon-button';
 import { PageHeader } from '../components/ui/page-header';
@@ -128,6 +133,8 @@ function relativeTime(iso: string): string {
 export default function NotificationsPage() {
   const navigate = useNavigate();
   const qc = useQueryClient();
+  // Nhóm đang lọc (Đơn hàng, Ưu đãi, Điểm & thưởng): lọc trên các tin đã nạp, không thêm lời gọi máy chủ.
+  const [group, setGroup] = useState<(typeof NOTIFICATION_GROUP_TABS)[number]['key']>('all');
   const [selectedNotif, setSelectedNotif] = useState<NotificationDTO | null>(null);
   const [reorderTarget, setReorderTarget] = useState<ReorderTarget | null>(null);
   const [reminderBusy, setReminderBusy] = useState(false);
@@ -217,6 +224,36 @@ export default function NotificationsPage() {
     haptic('light');
     readAllMut.mutate();
   };
+  // Xoá tin (ẩn mềm ở máy chủ): bỏ khỏi cache khi máy chủ xác nhận; tin chưa đọc bị xoá làm đổi số chưa đọc nên làm mới /me/summary.
+  const removeFromCache = (drop: (n: NotificationDTO) => boolean) =>
+    qc.setQueryData<InfiniteData<NotificationDTO[], NotificationCursor | undefined>>(notificationsInfiniteQuery(coreHttp).queryKey, (old) =>
+      old && { ...old, pages: old.pages.map((p) => p.filter((n) => !drop(n))) },
+    );
+  const deleteMut = useLockedMutation(
+    {
+      mutationFn: (id: string) => deleteNotification(id),
+      onSuccess: (_res, id) => {
+        removeFromCache((n) => n.id === id);
+        refetchIfListBusy();
+        if (selectedIdRef.current === id) {
+          if (window.history.state?.notifDetail) window.history.back();
+          else setSelectedNotif(null);
+        }
+      },
+      onError: refreshAfterRejection,
+      onSettled: (_res, err) => settleRead(err),
+    },
+    (id) => id,
+  );
+  const clearReadMut = useLockedMutation({
+    mutationFn: () => clearReadNotifications(),
+    onSuccess: () => {
+      removeFromCache((n) => n.status === 'READ');
+      refetchIfListBusy();
+    },
+    onError: refreshAfterRejection,
+    onSettled: (_res, err) => settleRead(err),
+  });
   const unreadCount = summaryUnread ?? list?.filter((n) => n.status !== 'READ').length ?? 0;
 
   // Sync với popstate (nút back cứng / vuốt back của Zalo) để đóng detail overlay khi back
@@ -282,6 +319,8 @@ export default function NotificationsPage() {
     }
   };
 
+  const shown = list ? (group === 'all' ? list : list.filter((n) => notificationGroup(n.templateCode) === group)) : [];
+
   const onTap = (n: NotificationDTO) => {
     void trackEvent('notification_opened', 'miniapp', { notificationId: n.id, templateCode: n.templateCode });
     haptic('light');
@@ -338,7 +377,26 @@ export default function NotificationsPage() {
           <ErrorState message={getLoadErrorMessage(notifQ.error)} onRetry={() => notifQ.refetch()} />
         ) : list && list.length > 0 ? (
           <div className="tubu-nums" style={{ padding: 16, display: 'flex', flexDirection: 'column', gap: 8 }}>
-            {list.map((n) => {
+            <div role="group" aria-label="Lọc thông báo theo nhóm" data-notification-groups style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 'var(--space-inline-sm)' }}>
+              {NOTIFICATION_GROUP_TABS.map((t) => (
+                <Chip key={t.key} selected={group === t.key} onPress={() => setGroup(t.key)}>
+                  {t.label}
+                </Chip>
+              ))}
+              {list.some((n) => n.status === 'READ') && (
+                <DsButton variant="ghost" loading={clearReadMut.isPending} onPress={() => clearReadMut.mutate()} style={{ marginLeft: 'auto' }}>
+                  Xoá tin đã đọc
+                </DsButton>
+              )}
+            </div>
+            {shown.length === 0 && (
+              <div role="status" data-notification-group-empty>
+                <Text variant="body-sm" tone="secondary" as="div" style={{ textAlign: 'center', padding: 'var(--space-stack-lg) var(--space-gutter)' }}>
+                  Chưa có thông báo nào trong nhóm này{notifQ.hasNextPage ? ' trong các tin đã tải. Bấm «Xem thêm» để tìm tin cũ hơn' : ''}.
+                </Text>
+              </div>
+            )}
+            {shown.map((n) => {
               const m = notificationMeta(n.templateCode);
               const unread = n.status !== 'READ';
               return (
@@ -513,6 +571,17 @@ export default function NotificationsPage() {
                         {action.label}
                       </DsButton>
                     )}
+                    <DsButton
+                      variant="ghost"
+                      fullWidth
+                      loading={deleteMut.isPending}
+                      onPress={() => {
+                        haptic('light');
+                        deleteMut.mutate(selectedNotif.id);
+                      }}
+                    >
+                      Xoá thông báo này
+                    </DsButton>
                   </div>
                 </Card>
               );

@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { notificationAction, notificationNote, notificationOrderLink, notificationTitle, type NotificationAction } from './notification-route';
+import { NOTIFICATION_GROUP_TABS, notificationAction, notificationGroup, notificationNote, notificationOrderLink, notificationTitle, type NotificationAction } from './notification-route';
 
 const mini = { platform: 'miniapp' as const };
 const web = { platform: 'web' as const };
@@ -255,5 +255,25 @@ describe('w76-03: quà thiện chí của quản trị viên', () => {
       // Tin có mã đơn vẫn về sổ quà, không sang chi tiết đơn.
       expect(notificationAction(code, { order_code: 'TB1' }, { platform })).toEqual({ kind: 'link', label, to });
     }
+  });
+});
+
+describe('notificationGroup (tubu-w135)', () => {
+  it.each([
+    ['ORDER_CONFIRMED', 'orders'], ['ORDER_SHIPPING', 'orders'], ['ORDER_DELIVERED', 'orders'], ['RETURN_APPROVED', 'orders'], ['REFUND_PAID', 'orders'],
+    ['INVOICE_ISSUED', 'orders'], ['SUBSCRIPTION_RENEWED', 'orders'], ['GROUP_BUY_FILLED', 'orders'], ['MERCHANT_ORDER_CANCELLED_BY_SELLER', 'orders'],
+    ['BIRTHDAY_VOUCHER', 'promo'], ['WELCOME_VOUCHER', 'promo'], ['FLASH_SALE_START', 'promo'], ['PRICE_DROP_ALERT', 'promo'], ['RESTOCK_AVAILABLE', 'promo'],
+    ['CART_ABANDONED', 'promo'], ['REORDER_REMINDER', 'promo'],
+    ['POINTS_EXPIRING', 'points'], ['XU_CONVERTED', 'points'], ['EXTERNAL_POINTS_CREDITED', 'points'], ['TIER_UPGRADED', 'points'], ['REFERRAL_REWARD_PAID', 'points'],
+    ['COMMISSION_APPROVED', 'points'], ['CASHBACK_CREDITED', 'points'], ['GOODWILL_GIFT', 'points'],
+    ['SUPPORT_CHAT_REPLY', 'other'], ['GAME_WATER_REMINDER', 'other'], ['COMMUNITY_REPLY', 'other'], ['MERCHANT_NEW_ORDER', 'other'], ['OPS_CRON_FAILED', 'other'],
+    ['MA_LA', 'other'], ['', 'other'],
+  ])('%s → %s', (code, group) => {
+    expect(notificationGroup(code)).toBe(group);
+  });
+
+  it('mọi nhóm của chip đều có nhãn tiếng Việt và "Tất cả" đứng đầu', () => {
+    expect(NOTIFICATION_GROUP_TABS.map((t) => t.key)).toEqual(['all', 'orders', 'promo', 'points']);
+    expect(NOTIFICATION_GROUP_TABS.every((t) => t.label.length > 0)).toBe(true);
   });
 });

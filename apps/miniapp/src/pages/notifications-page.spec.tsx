@@ -10,6 +10,8 @@ const mocks = vi.hoisted(() => ({
   paths: [] as string[],
   markNotificationRead: vi.fn(),
   markAllNotificationsRead: vi.fn(),
+  deleteNotification: vi.fn(),
+  clearReadNotifications: vi.fn(),
   trackEvent: vi.fn(),
   getSubscriptions: vi.fn(),
   fetchPurchasedItems: vi.fn(),
@@ -35,6 +37,8 @@ vi.mock('../services/core-http', () => ({
 vi.mock('../services/account-api', () => ({
   markNotificationRead: mocks.markNotificationRead,
   markAllNotificationsRead: mocks.markAllNotificationsRead,
+  deleteNotification: mocks.deleteNotification,
+  clearReadNotifications: mocks.clearReadNotifications,
 }));
 vi.mock('../services/subscriptions-api', () => ({ getSubscriptions: mocks.getSubscriptions }));
 const flags = vi.hoisted(() => ({ subscriptions: true }));
@@ -194,6 +198,39 @@ describe('Trang Thông báo: chi tiết thông báo', () => {
     await waitFor(() => expect(mocks.markNotificationRead).toHaveBeenCalledWith('n3'));
     expect(mocks.navigate).toHaveBeenCalledWith('/chat');
     expect(screen.queryByRole('dialog', { name: 'Chi tiết thông báo' })).toBeNull();
+  });
+
+  it('chip nhóm lọc trên các tin đã tải: Đơn hàng chỉ còn tin đơn, Điểm & thưởng chỉ còn tin điểm, nhóm trống có câu riêng (tubu-w135)', async () => {
+    renderPage();
+    await screen.findByRole('button', { name: /Đơn TT001 đã được xác nhận/ });
+    const chips = within(screen.getByRole('group', { name: 'Lọc thông báo theo nhóm' }));
+    fireEvent.click(chips.getByRole('button', { name: 'Điểm & thưởng' }));
+    expect(screen.queryByRole('button', { name: /Đơn TT001/ })).toBeNull();
+    expect(screen.getByRole('button', { name: /50 điểm Xanh/ })).toBeInTheDocument();
+    fireEvent.click(chips.getByRole('button', { name: 'Ưu đãi' }));
+    expect(screen.getByText(/Chưa có thông báo nào trong nhóm này/)).toBeInTheDocument();
+    fireEvent.click(chips.getByRole('button', { name: 'Tất cả' }));
+    expect(screen.getAllByRole('button', { name: /Đơn TT001|50 điểm Xanh/ })).toHaveLength(2);
+  });
+
+  it('"Xoá tin đã đọc": gọi máy chủ một lần, chỉ tin đã đọc biến mất, tin chưa đọc còn (tubu-w135)', async () => {
+    mocks.clearReadNotifications.mockResolvedValue({ ok: true, count: 1 });
+    renderPage();
+    await screen.findByRole('button', { name: /Đơn TT001/ });
+    fireEvent.click(screen.getByRole('button', { name: 'Xoá tin đã đọc' }));
+    await waitFor(() => expect(screen.queryByRole('button', { name: /50 điểm Xanh/ })).toBeNull());
+    expect(mocks.clearReadNotifications).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole('button', { name: /Đơn TT001/ })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Xoá tin đã đọc' })).toBeNull();
+  });
+
+  it('xoá một tin từ màn chi tiết: gọi máy chủ với đúng id, tin rời danh sách (tubu-w135)', async () => {
+    mocks.deleteNotification.mockResolvedValue({ ok: true });
+    renderPage();
+    const dialog = await openRow('Đơn TT001 đã được xác nhận');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Xoá thông báo này' }));
+    await waitFor(() => expect(mocks.deleteNotification).toHaveBeenCalledWith('n1'));
+    await waitFor(() => expect(screen.queryByRole('button', { name: /Đơn TT001 đã được xác nhận/ })).toBeNull());
   });
 
   it('chạm tin đã đọc: không gọi đánh dấu đã đọc', async () => {
