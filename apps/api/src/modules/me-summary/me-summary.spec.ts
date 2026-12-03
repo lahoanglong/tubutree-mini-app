@@ -42,7 +42,7 @@ const SUBS: SubRow[] = [
   { userId: 'u2', status: 'ACTIVE' },
 ];
 
-type Where = { userId?: string; status?: string | { in?: string[]; not?: string }; channel?: string };
+type Where = { userId?: string; status?: string | { in?: string[]; not?: string; notIn?: string[] }; channel?: string };
 const matches = (r: { userId: string; status: string; channel?: string }, w: Where) => {
   if (w.userId !== undefined && r.userId !== w.userId) return false;
   if (w.channel !== undefined && r.channel !== w.channel) return false;
@@ -50,6 +50,7 @@ const matches = (r: { userId: string; status: string; channel?: string }, w: Whe
   if (s === undefined) return true;
   if (typeof s === 'string') return r.status === s;
   if (s.in) return s.in.includes(r.status);
+  if (s.notIn) return !s.notIn.includes(r.status);
   if (s.not !== undefined) return r.status !== s.not;
   return true;
 };
