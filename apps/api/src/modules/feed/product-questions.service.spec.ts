@@ -24,13 +24,12 @@ const post = (id: string, comments: Cmt[], over: Record<string, unknown> = {}) =
 
 function setup(opts: { enabled?: boolean; publicPreview?: boolean; product?: unknown; posts?: unknown[]; total?: number } = {}) {
   const findMany = jest.fn(async () => opts.posts ?? []);
-  const count = jest.fn(async () => opts.total ?? (opts.posts ?? []).length);
   const product = 'product' in opts ? opts.product : { id: 'p1' };
   const findFirst = jest.fn(async () => product);
-  const prisma = { product: { findFirst }, feedPost: { findMany, count } };
+  const prisma = { product: { findFirst }, feedPost: { findMany } };
   const values: Record<string, unknown> = { [QA_ENABLED_KEY]: opts.enabled ?? false, 'community.public_preview': opts.publicPreview ?? true };
   const config = { get: jest.fn(async (k: string, d: unknown) => (k in values ? values[k] : d)) };
-  return { svc: new ProductQuestionsService(prisma as never, config as never), findMany, count, findFirst, config };
+  return { svc: new ProductQuestionsService(prisma as never, config as never), findMany, findFirst, config };
 }
 const firstCall = <T,>(m: jest.Mock): T => (m.mock.calls[0] as unknown as [T])[0];
 
@@ -100,12 +99,11 @@ describe('pickAnswer (câu trả lời được lên trang bán hàng)', () => {
 
 describe('ProductQuestionsService.forProduct', () => {
   it('cờ tắt (mặc định): trả rỗng, không đụng sản phẩm hay bài viết', async () => {
-    const { svc, findMany, count, findFirst, config } = setup({ enabled: false });
+    const { svc, findMany, findFirst, config } = setup({ enabled: false });
     expect(await svc.forProduct('nuoc-rua-chen', 3)).toEqual({ enabled: false, total: 0, items: [] });
     expect(config.get).toHaveBeenCalledWith(QA_ENABLED_KEY, false);
     expect(findFirst).not.toHaveBeenCalled();
     expect(findMany).not.toHaveBeenCalled();
-    expect(count).not.toHaveBeenCalled();
   });
 
   it('mặc định tắt khi chưa đặt cờ', async () => {
@@ -129,7 +127,7 @@ describe('ProductQuestionsService.forProduct', () => {
   });
 
   it('điều kiện bài: đã đăng, loại QUESTION, gắn đúng món, và có câu hay nhất hoặc câu của nhân viên chưa bị khoá/gỡ', async () => {
-    const { svc, findMany, count } = setup({ enabled: true, posts: [] });
+    const { svc, findMany } = setup({ enabled: true, posts: [] });
     await svc.forProduct('nuoc-rua-chen', 3);
     const where = firstCall<{ where: Record<string, unknown> }>(findMany).where;
     expect(where).toMatchObject({ kind: 'QUESTION', status: 'PUBLISHED', productTags: { some: { productId: 'p1' } } });
@@ -137,15 +135,13 @@ describe('ProductQuestionsService.forProduct', () => {
       { bestCommentId: { not: null } },
       { comments: { some: { isRemoved: false, user: { role: { in: ['STAFF', 'ADMIN'] }, isBlocked: false } } } },
     ]);
-    expect(count).toHaveBeenCalledWith({ where });
   });
 
   it('người hỏi bị khoá thì câu hỏi không lên trang', async () => {
-    const { svc, findMany, count } = setup({ enabled: true, posts: [] });
+    const { svc, findMany } = setup({ enabled: true, posts: [] });
     await svc.forProduct('x', 3);
     const where = firstCall<{ where: Record<string, unknown> }>(findMany).where;
     expect(where.user).toEqual({ isBlocked: false });
-    expect(count).toHaveBeenCalledWith({ where });
   });
 
   it('bình luận đọc ra đã loại bình luận bị gỡ và của tài khoản bị khoá; đếm số trả lời theo bình luận chưa gỡ', async () => {
@@ -163,11 +159,10 @@ describe('ProductQuestionsService.forProduct', () => {
         post('q1', [c('1', 'STAFF', 1), c('2', 'USER', 2)], { title: 'Ship Q7 được không? sđt 0912 345 678', body: 'Mail em: an@gmail.com', _count: { comments: 35 } }),
         post('q2', [c('3', 'USER', 3)], { bestCommentId: '3' }),
       ],
-      total: 7,
     });
     const r = await svc.forProduct('nuoc-rua-chen', 3);
     expect(r.enabled).toBe(true);
-    expect(r.total).toBe(7);
+    expect(r.total).toBe(2); // = số câu đang hiện, không phải số bài đếm ở DB
     expect(r.items.map((i) => [i.id, i.answerCount, i.answer.badge])).toEqual([['q1', 35, 'EXPERT'], ['q2', 1, null]]);
     const json = JSON.stringify(r);
     expect(json).not.toMatch(/0912|an@gmail|fullName|phone|asker|u-1/);
@@ -192,6 +187,6 @@ describe('ProductQuestionsService.forProduct', () => {
     const { svc } = setup({ enabled: true, posts: [post('q1', [c('1', 'STAFF', 1)])] });
     const prismaKeys = (svc as unknown as { prisma: { feedPost: object } }).prisma.feedPost;
     await svc.forProduct('x', 3);
-    expect(Object.keys(prismaKeys).sort()).toEqual(['count', 'findMany']);
+    expect(Object.keys(prismaKeys).sort()).toEqual(['findMany']);
   });
 });
