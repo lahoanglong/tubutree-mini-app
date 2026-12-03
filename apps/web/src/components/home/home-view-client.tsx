@@ -33,6 +33,8 @@ import { GreenCornerStrip } from './green-corner-strip';
 import { HomeContextStrip, useHomeContextVariant } from './context-strip';
 import { HomeQuickAddProvider } from './home-quick-add';
 import { HomeCombos } from './home-combos';
+import { Sale1212Block } from './sale-1212-strip';
+import { useSale1212 } from './use-sale-1212';
 import { FlashSale } from './flash-sale';
 import { refreshHomeQueries } from './home-blocks';
 import { HomeBlockErrorSuppressed } from './home-block-error';
@@ -145,13 +147,10 @@ function HomeViewBody({ initial }: { initial: HomeInitial }) {
   // (mạng chậm) lẫn khi đã biết là khách cũ (Mua lại chen ngay trên lưới Gợi ý, xem `homeKeptOrder`), để nội dung đã vẽ không biến mất hay bị đẩy xuống.
   const order = startedNew ? homeKeptOrder(kind) : homeRenderOrder(kind, settling);
   const promo = shelves.promo;
+  // Khối 12.12 (cờ tắt mặc định: null, không request): đứng TRONG vỏ khối `promo`, không thêm khối; combo nổi bật là kệ combo sẵn có (không vẽ trùng khi ô khuyến mãi đã là combo).
+  const sale = useSale1212(initial.publicConfig);
 
-  const blocks: Record<HomeRenderBlock, ReactNode> = {
-    settling: <HomeSettlingSkeleton categoryCells={categories.data ? entries.length + 1 : undefined} />,
-    search: <HomeHeader unreadCount={unreadCount} />,
-    context: <HomeContextStrip variant={variant} kind={kind} unavailable={unavailable} onRetry={() => void retrySession()} todo={todo} initialConfig={initial.publicConfig} />,
-    // Không có ô khuyến mãi nào thì không vẽ vỏ khối (xem `wrap`); banner không chiếm hết 12 cột từ lg để ảnh 5:2 không cao quá màn.
-    promo:
+  const promoBody: ReactNode =
       promo === 'flash' ? (
         <FlashSale
           items={shelves.flash}
@@ -169,7 +168,21 @@ function HomeViewBody({ initial }: { initial: HomeInitial }) {
         </div>
       ) : promo === 'combos' ? (
         <HomeCombos views={shelves.combos} />
-      ) : null,
+      ) : null;
+
+  const blocks: Record<HomeRenderBlock, ReactNode> = {
+    settling: <HomeSettlingSkeleton categoryCells={categories.data ? entries.length + 1 : undefined} />,
+    search: <HomeHeader unreadCount={unreadCount} />,
+    context: <HomeContextStrip variant={variant} kind={kind} unavailable={unavailable} onRetry={() => void retrySession()} todo={todo} initialConfig={initial.publicConfig} />,
+    // Không có ô khuyến mãi nào thì không vẽ vỏ khối (xem `wrap`); banner không chiếm hết 12 cột từ lg để ảnh 5:2 không cao quá màn.
+    promo: sale ? (
+      <div className="grid gap-3">
+        <Sale1212Block view={sale} combosShownAbove={promo === 'combos'} />
+        {promoBody}
+      </div>
+    ) : (
+      promoBody
+    ),
     shortcuts: <ShortcutGrid initialConfig={initial.publicConfig} flashLive={flashLive} />,
     stories:
       initial.bestSellers && reelItems(initial.bestSellers.data).length === 0 ? (
@@ -220,8 +233,8 @@ function HomeViewBody({ initial }: { initial: HomeInitial }) {
 
   // Tên ghi ở `data-home-block` của dải ngữ cảnh và ô khuyến mãi là biến thể đang hiện (giữ tên cũ của các khối đã gộp để số đo trước và sau so được với nhau).
   const wrap = (id: HomeRenderBlock) => {
-    if (id === 'promo' && promo === null) return null;
-    const name = id === 'context' ? homeContextBlockName(variant) : id === 'promo' ? promo! : id;
+    if (id === 'promo' && promo === null && !sale) return null;
+    const name = id === 'context' ? homeContextBlockName(variant) : id === 'promo' ? (promo ?? 'sale1212') : id;
     const style = id === 'search' || id === 'settling' ? undefined : id === 'context' ? CONTEXT_BLOCK : BLOCK_GAP;
     return (
       <div key={id} data-home-block={name} className={id === 'search' ? STICKY_SEARCH : undefined} style={style}>

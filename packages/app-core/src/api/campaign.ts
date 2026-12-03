@@ -62,3 +62,12 @@ export interface TetLanding {
 
 // wave-preflight-ignore mock-api-fallback: chỉ web gọi, và chỉ ở máy chủ dựng trang /tet và sitemap (không có lời gọi phía trình duyệt, không có trong Mini App)
 export const fetchTetLanding = (http: HttpClient) => http.get<TetLanding>('/campaigns/tet-landing', { anonymous: true });
+
+/** Khối 12.12 Trang chủ (`GET /campaigns/sale-1212`, tubu-w140): tắt hoặc quá hạn thì chỉ `enabled: false`. Chỉ gọi khi `PublicConfig.sale1212Enabled`. */
+export interface Sale1212 {
+  enabled: boolean;
+  /** Hạn của khối (ISO); null khi tắt hay quá hạn. */
+  endsAt: string | null;
+  coupon: TetLanding['coupon'];
+}
+export const fetchSale1212 = (http: HttpClient) => http.get<Sale1212>('/campaigns/sale-1212', { anonymous: true });

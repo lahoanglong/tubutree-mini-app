@@ -15,6 +15,7 @@ import {
   HomeBestSellerRail,
   HomeInterleave,
   HomePurchasedRail,
+  HomeSale1212,
   HomeSeason,
   HomeStories,
   HomeSuggestFeed,
@@ -78,6 +79,8 @@ export default function HomePage() {
   const authed = useAuthStore((s) => s.status === 'authenticated');
   const restoring = useAuthStore((s) => s.status === 'loading');
   const sessionFailed = useAuthStore((s) => s.status === 'error');
+  // Khối 12.12 (cờ tắt mặc định): cờ nằm trong cấu hình công khai đã có sẵn, nên tắt thì không thêm request và khối không dựng; bật thì mã của nó ở chunk dưới màn đầu.
+  const sale1212On = usePublicConfig().sale1212Enabled === true;
   const userId = useAuthStore((s) => s.user?.id);
   // Voucher sinh nhật, nhắc giỏ, hoa hồng duyệt đều nằm trong Thông báo nên chuông phải báo. Đếm cả hộp thư (không dừng ở 50 tin đầu), chung
   // query với Cá nhân và thanh đáy (/me/summary), và không tải danh sách tin chỉ để đếm.
@@ -148,12 +151,8 @@ export default function HomePage() {
 
   const bestSellerQuery = shelves.bestSellerQuery;
   // Chỉ phụ thuộc giá trị cần dựng khối (không phải đối tượng query hay shelves, đổi danh tính mỗi lần vẽ): khối không đổi thì giữ nguyên element để React bỏ qua.
-  const blocks = useMemo<Record<HomeRenderBlock, ReactNode>>(() => ({
-    settling: <HomeSettlingSkeleton categoryCells={categorySkeletonCells(categories.placeholderCount)} />,
-    search: <HomeHeader unreadCount={unreadCount} />,
-    context: <HomeContextStrip variant={contextVariant} restoring={restoring} sessionFailed={sessionFailed} todo={todoData} onRetrySession={() => void restore()} />,
-    // Ô khuyến mãi: banner và combo tự ẩn khi không có dữ liệu, Giờ vàng chỉ vẽ khi `promo` chọn nó; không được chọn gì thì vỏ khối không có mặt.
-    promo:
+  const promoBody: ReactNode = useMemo(
+    () =>
       shelves.promo === 'flash' ? (
         <FlashSaleBlock
           items={shelves.flash}
@@ -167,6 +166,21 @@ export default function HomePage() {
       ) : shelves.promo === 'combos' ? (
         <HomeCombos views={shelves.combos} />
       ) : null,
+    [shelves.promo, shelves.combos, shelves.flash, shelves.onFlashEnd, flashQuery.isLoading, flashQuery.error, flashQuery.refetch, kind],
+  );
+  const blocks = useMemo<Record<HomeRenderBlock, ReactNode>>(() => ({
+    settling: <HomeSettlingSkeleton categoryCells={categorySkeletonCells(categories.placeholderCount)} />,
+    search: <HomeHeader unreadCount={unreadCount} />,
+    context: <HomeContextStrip variant={contextVariant} restoring={restoring} sessionFailed={sessionFailed} todo={todoData} onRetrySession={() => void restore()} />,
+    // Ô khuyến mãi: banner và combo tự ẩn khi không có dữ liệu, Giờ vàng chỉ vẽ khi `promo` chọn nó; không được chọn gì thì vỏ khối không có mặt.
+    promo: sale1212On ? (
+      <div style={{ display: 'grid', gap: 'var(--space-stack-sm)' }}>
+        <HomeSale1212 combosShownAbove={shelves.promo === 'combos'} />
+        {promoBody}
+      </div>
+    ) : (
+      promoBody
+    ),
     shortcuts: <ShortcutGrid flashLive={flashLive} />,
     // Đủ video đã đăng thì "Video mẹo"; không thì dải Story, tự tải Bán chạy nhất (cùng khoá với kệ Bán chạy nhất) và tự ẩn khi lỗi hoặc dưới 3 món; khi chờ giữ khung cao đúng khối thật.
     stories: <HomeStories />,
@@ -201,7 +215,7 @@ export default function HomePage() {
     }), [
     kind, sessionFailed, restoring, restore, unreadCount, navigate, contextVariant, todoData, flashLive, interleave,
     categories.entries, categories.isLoading, categories.placeholderCount,
-    shelves.promo, shelves.combos, shelves.flash, shelves.flashVariationIds, shelves.onFlashEnd, shelves.bestSellers, shelves.bestSellerRanks, shelves.bestSellerBasis, shelves.seen,
+    sale1212On, promoBody, shelves.promo, shelves.combos, shelves.flash, shelves.flashVariationIds, shelves.onFlashEnd, shelves.bestSellers, shelves.bestSellerRanks, shelves.bestSellerBasis, shelves.seen,
     flashQuery.isLoading, flashQuery.error, flashQuery.refetch, bestSellerQuery.isLoading, bestSellerQuery.error, bestSellerQuery.refetch,
   ]);
 
@@ -216,9 +230,9 @@ export default function HomePage() {
         <HomeQuickAddProvider>
           {homeRenderOrder(kind, settling).map((id) => {
             // Không có gì để khuyến mãi thì không vẽ vỏ khối: vỏ rỗng vẫn mang lề `BLOCK_GAP`.
-            if (id === 'promo' && shelves.promo === null) return null;
+            if (id === 'promo' && shelves.promo === null && !sale1212On) return null;
             // Tên khối ghi lại biến thể đang vẽ (giữ tên cũ của ba khối đã gộp để số đo trước và sau so được với nhau).
-            const name = id === 'context' ? homeContextBlockName(contextVariant) : id === 'promo' ? shelves.promo : id;
+            const name = id === 'context' ? homeContextBlockName(contextVariant) : id === 'promo' ? (shelves.promo ?? 'sale1212') : id;
             return (
               <Fragment key={id}>
                 <div data-home-block={name} style={shellStyle(id)}>

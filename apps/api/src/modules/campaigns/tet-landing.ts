@@ -43,9 +43,17 @@ export async function readTetLanding(config: Pick<SystemConfigService, 'get'>, p
   // Đúng boolean true: chuỗi "true" hay số 1 lặng lẽ thành tắt (cùng quy ước các cờ web khác), admin-config-rules chặn lưu sai kiểu.
   if ((await config.get<unknown>(TET_LANDING_ENABLED_KEY, false)) !== true) return OFF;
   const countdownTo = tetCountdownOf(await config.get<unknown>(TET_LANDING_COUNTDOWN_KEY, null));
-  const rawCode = await config.get<unknown>(TET_LANDING_COUPON_KEY, '');
+  const coupon = await findBannerCoupon(prisma, await config.get<unknown>(TET_LANDING_COUPON_KEY, ''), now);
+  return { enabled: true, countdownTo, coupon };
+}
+
+/**
+ * Mã giảm giá được phép lên banner toàn trang (dùng chung /tet và khối 12.12 Trang chủ). Mã sai dạng, không tồn tại hay không đủ điều kiện hiện là null
+ * (không banner): banner không được hứa nhiều hơn mã cho.
+ */
+export async function findBannerCoupon(prisma: Pick<PrismaService, 'coupon'>, rawCode: unknown, now: Date): Promise<TetLandingCoupon | null> {
   const code = typeof rawCode === 'string' ? rawCode.trim().toUpperCase() : '';
-  if (!TET_COUPON_CODE.test(code)) return { enabled: true, countdownTo, coupon: null };
+  if (!TET_COUPON_CODE.test(code)) return null;
   const c = await prisma.coupon.findUnique({
     where: { code },
     select: { code: true, type: true, value: true, maxDiscount: true, minOrder: true, startAt: true, endAt: true, usageLimit: true, usedCount: true, isActive: true, scope: true, newCustomerOnly: true, batch: true, applyTo: true },
@@ -61,8 +69,8 @@ export async function readTetLanding(config: Pick<SystemConfigService, 'get'>, p
     c.startAt <= now &&
     c.endAt >= now &&
     (c.usageLimit === null || c.usedCount < c.usageLimit);
-  if (!c || !showable) return { enabled: true, countdownTo, coupon: null };
-  return { enabled: true, countdownTo, coupon: { code: c.code, type: c.type, value: c.value, maxDiscount: c.maxDiscount, minOrder: c.minOrder, endAt: c.endAt.toISOString() } };
+  if (!c || !showable) return null;
+  return { code: c.code, type: c.type, value: c.value, maxDiscount: c.maxDiscount, minOrder: c.minOrder, endAt: c.endAt.toISOString() };
 }
 
 /** Luật ghi của ba khoá (SystemConfigService.JSON_RULES): máy chủ đọc đúng boolean true, mốc phải là ngày đọc được, mã rỗng = không banner. */

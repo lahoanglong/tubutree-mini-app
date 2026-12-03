@@ -8,6 +8,8 @@ export { HomeQuiz } from './home-quiz';
 export { HomeStories } from './home-stories';
 // Kệ Mua lại (dải "Mua lại món quen", dòng một món, nút "Báo khi có") chỉ vẽ cho khách cũ đã đăng nhập: khách mới và khách chưa đăng nhập không tải mã của nó.
 export { PurchasedRail } from '../reorder/purchased-rail';
+// Khối 12.12 (tubu-w140): chỉ dựng khi cờ công khai `sale1212Enabled` bật, nên cờ tắt thì không ai tải mã của nó.
+export { Sale1212Block } from './sale-1212-block';
 // Chỗ gắn khối mùa lễ (Noel Xanh): chỉ đọc cấu hình, mã của mùa ở chunk riêng tải khi `theme.seasonal` bật.
 export { HomeSeasonSlot } from './home-season-slot';
 

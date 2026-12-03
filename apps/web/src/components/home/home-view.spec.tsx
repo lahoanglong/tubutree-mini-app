@@ -120,6 +120,59 @@ describe('HomeView — thứ tự khối (9 khối, một lưới gợi ý)', ()
     expect(region(c, 'Mua lại')).not.toBeNull();
   });
 
+  describe('Khối 12.12 (tubu-w140)', () => {
+    const ENDS = new Date(Date.now() + 3 * 86_400_000).toISOString();
+    const coupon = { code: 'TUBU1212', type: 'AMOUNT', value: 50_000, minOrder: 499_000, maxDiscount: null, endAt: ENDS };
+    const enable = (data: unknown) => {
+      routes['/config/public'] = () => ({ ...CONFIG, sale1212Enabled: true });
+      routes['/campaigns/sale-1212'] = () => data;
+    };
+
+    it('cờ tắt (mặc định): không có khối, không gọi /campaigns/sale-1212, thứ tự khối không đổi', async () => {
+      const c = await mount();
+      expect(c.querySelector('[data-testid="sale1212"]')).toBeNull();
+      expect(blockOrder(c)).toEqual(named(homeBlockOrder('new'), 'welcome'));
+      expect(calls('/campaigns/sale-1212')).toHaveLength(0);
+    });
+
+    it('cờ bật: dải trong vỏ khối promo (không thêm khối), có đếm ngược và mã đang chạy với nút Sao chép', async () => {
+      enable({ enabled: true, endsAt: ENDS, coupon });
+      const c = await mount();
+      const strip = c.querySelector<HTMLElement>('[data-testid="sale1212"]')!;
+      expect(strip).not.toBeNull();
+      expect(block(c, 'sale1212').contains(strip)).toBe(true);
+      expect(strip.textContent).toContain('12.12 Siêu ưu đãi');
+      expect(strip.querySelector('[data-testid="sale1212-countdown"]')!.textContent).toContain('Kết thúc sau');
+      expect(strip.textContent).toContain('TUBU1212');
+      expect(strip.textContent).toContain('Sao chép mã');
+      expect(blockOrder(c).length).toBeLessThanOrEqual(9);
+      expect(calls('/campaigns/sale-1212')).toHaveLength(1);
+    });
+
+    it('cờ bật nhưng máy chủ báo tắt hoặc đã quá hạn: không vẽ gì, vỏ khối cũng không có', async () => {
+      enable({ enabled: false, endsAt: null, coupon: null });
+      const c = await mount();
+      expect(c.querySelector('[data-testid="sale1212"]')).toBeNull();
+      expect(block(c, 'sale1212')).toBeNull();
+    });
+
+    it('hạn đã qua theo giờ máy (HTML/dữ liệu cũ): tự ẩn dù máy chủ còn báo bật', async () => {
+      enable({ enabled: true, endsAt: new Date(Date.now() - 60_000).toISOString(), coupon });
+      const c = await mount();
+      expect(c.querySelector('[data-testid="sale1212"]')).toBeNull();
+    });
+
+    it('API lỗi khi bật: không vẽ khối, trang vẫn dựng bình thường', async () => {
+      routes['/config/public'] = () => ({ ...CONFIG, sale1212Enabled: true });
+      routes['/campaigns/sale-1212'] = () => {
+        throw new Error('boom');
+      };
+      const c = await mount();
+      expect(c.querySelector('[data-testid="sale1212"]')).toBeNull();
+      expect(region(c, 'Bán chạy nhất')).not.toBeNull();
+    });
+  });
+
   it('Mua lại bỏ phân loại đang Giờ vàng mà kệ không vẽ thẻ riêng (phân loại thứ hai của cùng sản phẩm), vẫn giữ món khác (H3 #2)', async () => {
     const flashItem = (slug: string, variationId: string) => ({
       itemId: `i-${variationId}`, variationId, productSlug: slug, productName: `Giờ vàng ${slug}`, thumbnail: null,

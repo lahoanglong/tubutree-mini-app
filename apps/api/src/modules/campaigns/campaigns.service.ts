@@ -6,6 +6,7 @@ import { PrismaService } from '../../prisma/prisma.service';
 import { CatalogService } from '../catalog/catalog.service';
 import { SystemConfigService } from '../system-config/system-config.service';
 import { readTetLanding, type TetLandingDTO } from './tet-landing';
+import { readSale1212, type Sale1212DTO } from './sale-1212';
 import { PUBLIC_PRODUCT_WHERE } from '../catalog/public-product';
 import { channelProductWhere } from '../catalog/miniapp-restricted';
 import { listLiveBanners, listPublicCampaignSlugs, liveWhere, type CampaignBannerDTO, type CampaignSlugDTO } from './campaign-public';
@@ -66,6 +67,10 @@ export class CampaignsService {
 
   tetLanding(): Promise<TetLandingDTO> {
     return readTetLanding(this.config, this.prisma);
+  }
+
+  sale1212(): Promise<Sale1212DTO> {
+    return readSale1212(this.config, this.prisma);
   }
 
   listPublic(placement: CampaignPlacement, audience?: 'NEW' | 'RETURNING'): Promise<CampaignBannerDTO[]> {

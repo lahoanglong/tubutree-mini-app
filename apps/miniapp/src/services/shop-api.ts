@@ -374,6 +374,8 @@ export interface PublicConfig {
   referralViralEnabled?: boolean;
   /** Khoá `theme.seasonal`: cùng nghĩa với `PublicConfig.seasonalTheme` ở app-core. Thiếu khi API cũ → như 'none'. */
   seasonalTheme?: string;
+  /** Cờ khối 12.12 Trang chủ: cùng nghĩa với `PublicConfig.sale1212Enabled` ở app-core. Thiếu khi API cũ → như tắt. */
+  sale1212Enabled?: boolean;
 }
 export const getPublicConfig = async () =>
   (await takePublicBlock('publicConfig')) ?? api.get<PublicConfig>('/config/public').then((r) => r.data);

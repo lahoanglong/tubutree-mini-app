@@ -129,6 +129,8 @@ export interface PublicConfig {
    * Thiếu khi API cũ → như 'none' (không tải mã của mùa nào).
    */
   seasonalTheme?: string;
+  /** Cờ `campaign.sale1212_home_enabled`: Trang chủ mới gọi `/campaigns/sale-1212` và vẽ khối 12.12. Thiếu khi API cũ → như tắt. */
+  sale1212Enabled?: boolean;
 }
 
 export const getPublicConfig = (http: HttpClient) => http.get<PublicConfig>('/config/public');
