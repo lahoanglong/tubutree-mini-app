@@ -824,6 +824,43 @@ export class FlashSaleService {
    *  - quota không vượt tồn kho.
    *  - variation chưa nằm trong đợt flash khác trùng khung giờ.
    */
+  /**
+   * Lỗi của một dòng giá flash theo đúng luật của `addItem` (giá phải thấp hơn giá đang bán, mức giảm tối thiểu và tối đa theo cấu hình, số lượng không
+   * vượt tồn kho); null = hợp lệ. Dùng chung cho ghi thật và cho xem trước hàng loạt để hai bên không lệch luật.
+   */
+  async itemProblem(variation: { salePrice: number | null; retailPrice: number; stock: number }, flashPrice: number, quota: number): Promise<string | null> {
+    const standing = variation.salePrice ?? variation.retailPrice;
+    if (flashPrice >= standing) return 'Giá flash phải thấp hơn giá đang bán.';
+    const minPct = await this.config.get<number>('flashsale.min_discount_pct', 0);
+    if (minPct > 0 && flashPrice > standing * (1 - minPct)) return `Mức giảm phải ≥ ${Math.round(minPct * 100)}%.`;
+    const maxPct = await this.config.get<number>(FLASH_MAX_DISCOUNT_KEY, FLASH_MAX_DISCOUNT_DEFAULT);
+    const floor = Math.ceil(standing * (1 - maxPct) - 1e-6);
+    if (maxPct < 1 && flashPrice < floor) {
+      return (
+        `Giá flash ${vnd(flashPrice)} giảm quá ${Math.round(maxPct * 100)}% so với giá đang bán ${vnd(standing)} — ` +
+        `giá flash thấp nhất là ${vnd(floor)}. Kiểm tra lại số 0; muốn bán sâu hơn thì nâng "${FLASH_MAX_DISCOUNT_KEY}" ở trang Cấu hình.`
+      );
+    }
+    if (quota > variation.stock) return `Số lượng bán vượt tồn kho của biến thể (còn ${variation.stock}).`;
+    return null;
+  }
+
+  /** Khung giờ đợt flash theo luật của `createSale` (đọc được, đúng thứ tự, không quá dài, chưa kết thúc); ném BadRequest nếu sai. */
+  async assertWindow(startAt: Date, endAt: Date): Promise<void> {
+    assertSaleWindow(startAt, endAt, await this.maxSaleDays());
+  }
+
+  /** Biến thể đã nằm trong một đợt flash khác TRÙNG khung giờ (đọc không khoá, chỉ để xem trước; ghi thật vẫn kiểm lại dưới khoá). */
+  async clashingVariationIds(variationIds: readonly string[], startAt: Date, endAt: Date): Promise<Set<string>> {
+    if (variationIds.length === 0) return new Set();
+    const from = new Date(Math.max(startAt.getTime(), Date.now()));
+    const rows = await this.prisma.flashSaleItem.findMany({
+      where: { variationId: { in: [...variationIds] }, flashSale: { startAt: { lt: endAt }, endAt: { gt: from } } },
+      select: { variationId: true },
+    });
+    return new Set(rows.map((r) => r.variationId));
+  }
+
   async addItem(
     saleId: string,
     dto: { variationId: string; flashPrice: number; quota: number; perUserLimit?: number; sortOrder?: number },
@@ -835,20 +872,8 @@ export class FlashSaleService {
     const variation = await this.prisma.variation.findUnique({ where: { id: dto.variationId } });
     if (!variation) throw new BadRequestException('Biến thể không tồn tại.');
     const standing = variation.salePrice ?? variation.retailPrice;
-    if (dto.flashPrice >= standing) throw new BadRequestException('Giá flash phải thấp hơn giá đang bán.');
-    const minPct = await this.config.get<number>('flashsale.min_discount_pct', 0);
-    if (minPct > 0 && dto.flashPrice > standing * (1 - minPct)) {
-      throw new BadRequestException(`Mức giảm phải ≥ ${Math.round(minPct * 100)}%.`);
-    }
-    const maxPct = await this.config.get<number>(FLASH_MAX_DISCOUNT_KEY, FLASH_MAX_DISCOUNT_DEFAULT);
-    const floor = Math.ceil(standing * (1 - maxPct) - 1e-6);
-    if (maxPct < 1 && dto.flashPrice < floor) {
-      throw new BadRequestException(
-        `Giá flash ${vnd(dto.flashPrice)} giảm quá ${Math.round(maxPct * 100)}% so với giá đang bán ${vnd(standing)} — ` +
-          `giá flash thấp nhất là ${vnd(floor)}. Kiểm tra lại số 0; muốn bán sâu hơn thì nâng "${FLASH_MAX_DISCOUNT_KEY}" ở trang Cấu hình.`,
-      );
-    }
-    if (dto.quota > variation.stock) throw new BadRequestException(`Số lượng bán vượt tồn kho của biến thể (còn ${variation.stock}).`);
+    const problem = await this.itemProblem(variation, dto.flashPrice, dto.quota);
+    if (problem) throw new BadRequestException(problem);
     const perUserLimit = dto.perUserLimit ?? (await this.config.get<number>('flashsale.default_per_user_limit', 5));
     const data = {
       flashSaleId: saleId,

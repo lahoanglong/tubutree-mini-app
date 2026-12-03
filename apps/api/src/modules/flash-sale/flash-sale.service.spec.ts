@@ -1396,3 +1396,43 @@ describe('FlashSaleService.notifyWishlistOfStartedSales', () => {
     expect(notifyDrop).toHaveBeenCalledTimes(2);
   });
 });
+
+describe('FlashSaleService.itemProblem / assertWindow / clashingVariationIds (W138: luật dùng chung với sửa hàng loạt)', () => {
+  const cfg = (values: Record<string, number>) => ({ get: async <T>(k: string, fb?: T): Promise<T> => (k in values ? (values[k] as unknown as T) : (fb as T)) }) as unknown as SystemConfigService;
+  const mk = (prisma: object = {}, values: Record<string, number> = {}) => new FlashSaleService(prisma as PrismaService, cfg(values), notifications, lifecycle);
+  const V = { salePrice: null, retailPrice: 100_000, stock: 10 };
+
+  it('hợp lệ → null; giá không thấp hơn giá đang bán → lỗi (ưu tiên giá khuyến mãi)', async () => {
+    const s = mk();
+    expect(await s.itemProblem(V, 80_000, 5)).toBeNull();
+    expect(await s.itemProblem(V, 100_000, 5)).toBe('Giá flash phải thấp hơn giá đang bán.');
+    expect(await s.itemProblem({ ...V, salePrice: 90_000 }, 95_000, 5)).toBe('Giá flash phải thấp hơn giá đang bán.');
+  });
+
+  it('mức giảm tối thiểu, mức giảm tối đa (chốt chặn gõ nhầm) và tồn kho theo cấu hình', async () => {
+    expect(await mk({}, { 'flashsale.min_discount_pct': 0.2 }).itemProblem(V, 90_000, 5)).toBe('Mức giảm phải ≥ 20%.');
+    expect(await mk({}, { 'flashsale.min_discount_pct': 0.2 }).itemProblem(V, 80_000, 5)).toBeNull();
+    expect(await mk().itemProblem(V, 5_000, 5)).toContain('giảm quá 90%');
+    expect(await mk().itemProblem(V, 80_000, 11)).toBe('Số lượng bán vượt tồn kho của biến thể (còn 10).');
+  });
+
+  it('assertWindow dùng luật của createSale: sai thứ tự, quá dài, đã kết thúc → BadRequest', async () => {
+    const s = mk();
+    const future = Date.now() + 86_400_000;
+    await expect(s.assertWindow(new Date(future + 1000), new Date(future))).rejects.toThrow('phải trước');
+    await expect(s.assertWindow(new Date(future), new Date(future + 40 * 86_400_000))).rejects.toThrow('dài tối đa');
+    await expect(s.assertWindow(new Date(Date.now() - 7_200_000), new Date(Date.now() - 3_600_000))).rejects.toThrow('ở tương lai');
+    await expect(s.assertWindow(new Date(future), new Date(future + 3_600_000))).resolves.toBeUndefined();
+  });
+
+  it('clashingVariationIds: chỉ đợt trùng khung giờ (từ bây giờ nếu đợt đã bắt đầu), rỗng thì không truy vấn', async () => {
+    const findMany = jest.fn().mockResolvedValue([{ variationId: 'v2' }]);
+    const s = mk({ flashSaleItem: { findMany } });
+    expect([...(await s.clashingVariationIds([], new Date(), new Date()))]).toEqual([]);
+    expect(findMany).not.toHaveBeenCalled();
+    const start = new Date(Date.now() + 3_600_000);
+    const end = new Date(Date.now() + 7_200_000);
+    expect([...(await s.clashingVariationIds(['v1', 'v2'], start, end))]).toEqual(['v2']);
+    expect(findMany).toHaveBeenCalledWith({ where: { variationId: { in: ['v1', 'v2'] }, flashSale: { startAt: { lt: end }, endAt: { gt: start } } }, select: { variationId: true } });
+  });
+});
