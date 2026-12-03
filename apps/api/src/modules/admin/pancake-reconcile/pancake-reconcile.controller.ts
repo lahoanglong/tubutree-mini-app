@@ -1,4 +1,4 @@
-import { Controller, Get, Optional, Query, Res } from '@nestjs/common';
+import { Controller, Get, Optional, Query, Res, ServiceUnavailableException } from '@nestjs/common';
 import { Throttle } from '@nestjs/throttler';
 import { Transform, Type } from 'class-transformer';
 import { IsIn, IsInt, IsOptional, IsString, Max, MaxLength, Min } from 'class-validator';
@@ -22,6 +22,9 @@ import {
   type ReconcileReport,
 } from './pancake-reconcile';
 import { reconcileCsvChunks } from './pancake-reconcile-csv';
+import { CATALOG_DIFF_DRIFT_DEFAULT, CATALOG_DIFF_FLAGS, type CatalogDiffFlag, type CatalogDiffReport } from './pancake-catalog-diff';
+import { catalogDiffCsvChunks } from './pancake-catalog-diff-csv';
+import { PancakeCatalogDiffService } from './pancake-catalog-diff.service';
 
 /** Số lần xuất CSV đối soát mỗi phút cho một người (đếm theo tài khoản đăng nhập). */
 export const RECONCILE_EXPORT_PER_MINUTE = 6;
@@ -50,6 +53,20 @@ export class PancakeReconcileExportQuery extends PancakeReconcileQuery {
   flag?: ReconcileFlag;
 }
 
+export class CatalogDiffQuery {
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt({ message: 'Ngưỡng lệch phải là số nguyên.' })
+  @Min(0, { message: 'Ngưỡng lệch không được âm.' })
+  @Max(RECONCILE_DRIFT_MAX, { message: `Ngưỡng lệch tối đa ${RECONCILE_DRIFT_MAX}.` })
+  minDrift?: number;
+
+  /** Chỉ lấy các dòng mang cờ này (bảng: các dòng hiện; CSV: file chỉ có loại này). Số đếm luôn tính trên mọi dòng lệch. */
+  @IsOptional()
+  @IsIn(CATALOG_DIFF_FLAGS, { message: 'Loại lệch không hợp lệ.' })
+  flag?: CatalogDiffFlag;
+}
+
 /** "HH:mm dd/MM/yyyy" giờ VN → "yyyyMMdd-HHmm" cho tên file. */
 export function reconcileFileStamp(now: Date): string {
   const [hm = '', dmy = ''] = formatVnDateTime(now).split(' ');
@@ -67,6 +84,7 @@ export class PancakeReconcileController {
   constructor(
     private readonly prisma: PrismaService,
     @Optional() private readonly admin?: AdminService,
+    @Optional() private readonly catalogDiff?: PancakeCatalogDiffService,
   ) {}
 
   /** Biến thể đang bán của hàng kho Tubu giao (gồm hàng đối tác "Tubu giao hộ"). Hàng đối tác tự giao không có trên Pancake. */
@@ -99,5 +117,32 @@ export class PancakeReconcileController {
     await streamCsv(res, `doi-soat-ton-pancake-${reconcileFileStamp(new Date())}.csv`, reconcileCsvChunks(rows), (n) =>
       this.admin?.recordExport(actorId ?? '', 'pancake-reconcile/export', { minDrift, q: q.q, flag: q.flag }, n),
     );
+  }
+
+  /**
+   * Đối soát Pancake ↔ web theo giá, bán/ẩn, có/không có và tồn, đọc danh mục Pancake trực tiếp (không ghi DB, không đổi gì ở Pancake; kết quả giữ 5 phút).
+   * Chỉ ADMIN: gọi Pancake thật và lộ giá. Trần riêng theo người bấm vì mỗi lần đọc là cả danh mục.
+   */
+  @Throttle({ default: { ttl: 60_000, limit: RECONCILE_EXPORT_PER_MINUTE } })
+  @Get('catalog-diff')
+  async catalogReport(@Query() q: CatalogDiffQuery): Promise<CatalogDiffReport> {
+    return this.requireCatalogDiff().report(q.minDrift ?? CATALOG_DIFF_DRIFT_DEFAULT, q.flag);
+  }
+
+  /** File CSV của MỌI dòng lệch (lọc theo `flag` nếu có), cùng nguồn với bảng. Mỗi lần xuất ghi nhật ký xuất file. */
+  @Throttle({ default: { ttl: 60_000, limit: RECONCILE_EXPORT_PER_MINUTE } })
+  @Get('catalog-diff/export')
+  async catalogExport(@Query() q: CatalogDiffQuery, @Res() res: Response, @CurrentUser('sub') actorId?: string) {
+    const minDrift = q.minDrift ?? CATALOG_DIFF_DRIFT_DEFAULT;
+    const { rows } = await this.requireCatalogDiff().rows(minDrift);
+    const picked = q.flag ? rows.filter((r) => r.flags.includes(q.flag!)) : rows;
+    await streamCsv(res, `doi-soat-pancake-web-${reconcileFileStamp(new Date())}.csv`, catalogDiffCsvChunks(picked), (n) =>
+      this.admin?.recordExport(actorId ?? '', 'pancake-reconcile/catalog-diff', { minDrift, flag: q.flag }, n),
+    );
+  }
+
+  private requireCatalogDiff(): PancakeCatalogDiffService {
+    if (!this.catalogDiff) throw new ServiceUnavailableException('Đối soát Pancake chưa sẵn sàng.');
+    return this.catalogDiff;
   }
 }

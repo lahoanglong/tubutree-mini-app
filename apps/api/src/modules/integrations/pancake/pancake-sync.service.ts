@@ -77,25 +77,25 @@ const INT4_MAX = 2_147_483_647;
  * Giá bán đọc được: số nguyên, chuỗi số kiểu máy ("269000.000") hoặc chuỗi ngăn nghìn kiểu Việt Nam ("120.000") từ 1 tới trần cột Int;
  * còn lại null — "không biết giá", không phải 0đ.
  */
-const positivePrice = (x: unknown): number | null => {
+export const positivePrice = (x: unknown): number | null => {
   const n = payloadPrice(x);
   return n !== null && n > 0 && n <= INT4_MAX ? n : null;
 };
 
 /** Giá bán thật: đọc được và lớn hơn `PRICE_ANOMALY_MAX_VND`. Giá 1.000đ trở xuống (0đ, 880đ sót từ sàn) coi như Pancake không gửi giá. */
-const sanePrice = (x: unknown): number | null => {
+export const sanePrice = (x: unknown): number | null => {
   const n = positivePrice(x);
   return n !== null && n > PRICE_ANOMALY_MAX_VND ? n : null;
 };
 
-const isRecord = (x: unknown): x is Record<string, unknown> => typeof x === 'object' && x !== null && !Array.isArray(x);
+export const isRecord = (x: unknown): x is Record<string, unknown> => typeof x === 'object' && x !== null && !Array.isArray(x);
 
 /** Danh sách sản phẩm của một trang: mảng đầu tiên trong `data`/`products` (client đã bảo đảm ít nhất một trong hai là mảng). */
-const pageProducts = (res: PancakeProductsResponse): unknown[] =>
+export const pageProducts = (res: PancakeProductsResponse): unknown[] =>
   Array.isArray(res.data) ? res.data : Array.isArray(res.products) ? res.products : [];
 
 /** Biến thể của sản phẩm: chỉ các phần tử là object; `variations` không phải mảng thì không có biến thể nào. */
-const variationsOf = (p: PancakeProductDTO): PancakeVariationDTO[] =>
+export const variationsOf = (p: PancakeProductDTO): PancakeVariationDTO[] =>
   Array.isArray(p.variations) ? (p.variations as unknown[]).filter(isRecord).map((v) => v as unknown as PancakeVariationDTO) : [];
 
 interface SweepSeen {
