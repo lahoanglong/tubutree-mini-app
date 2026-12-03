@@ -12,6 +12,15 @@ type Ops = CampaignOpsSummary;
 const stockText = (n: number) => (n <= 0 ? 'hết hàng' : `còn ${n}`);
 const hourLabel = (h: number) => `${String(h).padStart(2, '0')}h`;
 
+/** Tuổi đơn dạng "5 giờ 10 phút" / "2 giờ" / "45 phút": dễ đọc hơn số phút thô khi đơn nằm cả buổi. */
+export function ageText(minutes: number): string {
+  const m = Math.max(0, Math.floor(minutes));
+  const h = Math.floor(m / 60);
+  const r = m % 60;
+  if (h === 0) return `${r} phút`;
+  return r === 0 ? `${h} giờ` : `${h} giờ ${r} phút`;
+}
+
 /** Dòng tóm tắt ngày: tổng đơn, tiền và giờ cao điểm; chưa có đơn thì nói thẳng. */
 export function hourlySummary(o: Pick<Ops, 'hourlyTotal' | 'peakHour' | 'hourly'>): string {
   if (o.hourlyTotal.orders === 0 || o.peakHour === null) return 'Chưa có đơn hợp lệ hôm nay.';
@@ -33,20 +42,20 @@ export function visibleHours(hourly: Ops['hourly']): Ops['hourly'] {
 const LEVEL_TEXT = { warn: 'sắp hết lượt', critical: 'gần hết lượt', out: 'hết lượt' } as const;
 
 /**
- * Thẻ "Vận hành 12.12" ở trang Hôm nay (chỉ ADMIN, chỉ xem): đơn theo giờ, tồn món combo còn hạn, mã giảm giá sắp hết lượt.
+ * Thẻ "Vận hành 12.12" ở trang Hôm nay (chỉ ADMIN, chỉ xem): đơn theo giờ, tồn món combo còn hạn, mã giảm giá sắp hết lượt, đơn chờ đóng gói quá hạn.
  * Mỗi phần chỉ là một dòng tóm tắt, bấm mới mở chi tiết (không nhồi thêm nút). Việc xử lý nằm ở Voucher, Combo, Kho như cũ.
  * Lỗi tải chỉ thẻ này báo, không kéo sập trang.
  */
 export function CampaignOpsCard() {
   const q = useQuery({ queryKey: ['admin-campaign-ops'], queryFn: getCampaignOps, refetchInterval: 60_000 });
-  const [open, setOpen] = useState<null | 'hours' | 'combos' | 'coupons'>(null);
+  const [open, setOpen] = useState<null | 'hours' | 'combos' | 'coupons' | 'stuck'>(null);
   if (q.isLoading) return <div aria-busy="true" aria-label="Đang tải thẻ vận hành 12.12" className="h-28 animate-pulse rounded-card bg-stone-100" />;
   if (q.isError || !q.data) return <LoadError onRetry={() => void q.refetch()} retrying={q.isFetching}>Không tải được thẻ vận hành 12.12.</LoadError>;
   const d = q.data;
   const hours = visibleHours(d.hourly);
   const peakOrders = Math.max(1, ...hours.map((h) => h.orders));
   const lowCombos = d.combos.items.filter((c) => c.lowItems.length > 0);
-  const toggle = (k: 'hours' | 'combos' | 'coupons') => setOpen((cur) => (cur === k ? null : k));
+  const toggle = (k: 'hours' | 'combos' | 'coupons' | 'stuck') => setOpen((cur) => (cur === k ? null : k));
   const rowBtn = 'flex min-h-[44px] w-full items-center gap-2 text-left text-sm sm:min-h-[32px]';
   const chev = (k: string) => <ChevronRight aria-hidden="true" className={`h-4 w-4 shrink-0 text-stone-500 transition-transform ${open === k ? 'rotate-90' : ''}`} />;
   return (
@@ -144,6 +153,36 @@ export function CampaignOpsCard() {
           </>
         )}
       </div>
+      {d.stuckOrders && (
+        <div className="px-3 py-1" role="group" aria-label="Đơn chờ xử lý quá hạn">
+          {d.stuckOrders.total === 0 ? (
+            <p className="py-2 text-sm text-stone-700">Không có đơn nào chờ đóng gói quá {ageText(d.stuckOrders.thresholdMinutes)}.</p>
+          ) : (
+            <>
+              <button type="button" aria-expanded={open === 'stuck'} onClick={() => toggle('stuck')} className={rowBtn}>
+                {chev('stuck')}
+                <span className="min-w-0 flex-1 text-stone-900">
+                  <span className="font-semibold text-danger-fg">{d.stuckOrders.total}</span> đơn chờ đóng gói quá {ageText(d.stuckOrders.thresholdMinutes)}
+                </span>
+              </button>
+              {open === 'stuck' && (
+                <ul className="mb-1 space-y-1 pl-6 text-xs text-stone-700">
+                  {d.stuckOrders.items.map((o) => (
+                    <li key={o.code} className="flex items-baseline justify-between gap-2">
+                      <span className="min-w-0 truncate font-medium text-stone-900">{o.code}</span>
+                      <span className="shrink-0 tabular-nums text-stone-600">
+                        {ageText(o.ageMinutes)} · {formatVnd(o.total)}
+                      </span>
+                    </li>
+                  ))}
+                  {d.stuckOrders.total > d.stuckOrders.items.length && <li className="text-stone-500">và {d.stuckOrders.total - d.stuckOrders.items.length} đơn khác</li>}
+                  <li className="text-stone-500">Đơn đã xác nhận của kho Tubu trong 7 ngày gần nhất, tính từ lúc đặt hoặc lúc thanh toán. Xử lý ở tab Đơn hàng.</li>
+                </ul>
+              )}
+            </>
+          )}
+        </div>
+      )}
     </section>
   );
 }

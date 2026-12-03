@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { CampaignOpsCard, hourlySummary, visibleHours } from './campaign-ops-card';
+import { ageText, CampaignOpsCard, hourlySummary, visibleHours } from './campaign-ops-card';
 import { click, flush, mockFetch, render, type Rendered } from '@/test-utils/dom';
 import type { CampaignOpsSummary } from '@/lib/admin-client';
 
@@ -35,6 +35,14 @@ const SUMMARY: CampaignOpsSummary = {
       { code: 'TUBU1212', used: 285, limit: 300, remaining: 15, pctUsed: 95, endAt: '2026-12-12T16:59:59.000Z', level: 'critical' },
     ],
   },
+  stuckOrders: {
+    thresholdMinutes: 120,
+    total: 12,
+    items: [
+      { code: 'TB0101', total: 250_000, paymentMethod: 'COD', ageMinutes: 410 },
+      { code: 'TB0102', total: 90_000, paymentMethod: 'BANK_TRANSFER', ageMinutes: 125 },
+    ],
+  },
   lowStockThreshold: 5,
 };
 
@@ -66,7 +74,7 @@ describe('hourlySummary / visibleHours', () => {
 });
 
 describe('CampaignOpsCard (thẻ "Vận hành 12.12")', () => {
-  it('ba dòng tóm tắt, mặc định đóng; không có nút hành động nào ngoài các dòng mở/đóng', async () => {
+  it('bốn dòng tóm tắt, mặc định đóng; không có nút hành động nào ngoài các dòng mở/đóng', async () => {
     stub(SUMMARY);
     const c = await mount();
     expect(c.querySelector('h3')!.textContent).toBe('Vận hành 12.12');
@@ -76,7 +84,7 @@ describe('CampaignOpsCard (thẻ "Vận hành 12.12")', () => {
     expect(group(c, 'Mã giảm giá sắp hết lượt').textContent).toContain('2 mã đã dùng từ 80% lượt');
     expect(c.querySelectorAll('ul')).toHaveLength(0);
     const buttons = [...c.querySelectorAll('button')];
-    expect(buttons).toHaveLength(3);
+    expect(buttons).toHaveLength(4);
     buttons.forEach((b) => expect(b.hasAttribute('aria-expanded')).toBe(true));
   });
 
@@ -119,7 +127,7 @@ describe('CampaignOpsCard (thẻ "Vận hành 12.12")', () => {
   });
 
   it('trống: nói rõ không có combo, không có mã gần hết (kèm số mã đang theo dõi)', async () => {
-    stub({ ...SUMMARY, hourlyTotal: { orders: 0, amount: 0 }, peakHour: null, combos: { total: 0, items: [] }, coupons: { monitored: 4, warnings: [] } });
+    stub({ ...SUMMARY, hourlyTotal: { orders: 0, amount: 0 }, peakHour: null, combos: { total: 0, items: [] }, coupons: { monitored: 4, warnings: [] }, stuckOrders: { thresholdMinutes: 120, total: 0, items: [] } });
     const c = await mount();
     expect(group(c, 'Đơn theo giờ').textContent).toContain('Chưa có đơn hợp lệ hôm nay.');
     expect(group(c, 'Tồn kho combo').textContent).toContain('Chưa có combo còn hạn.');
@@ -131,5 +139,43 @@ describe('CampaignOpsCard (thẻ "Vận hành 12.12")', () => {
     stub({ message: 'x' }, 500);
     const c = await mount();
     expect(c.textContent).toContain('Không tải được thẻ vận hành 12.12.');
+  });
+});
+
+describe('đơn chờ xử lý quá hạn', () => {
+  it('ageText: phút, giờ tròn, giờ + phút', () => {
+    expect(ageText(45)).toBe('45 phút');
+    expect(ageText(120)).toBe('2 giờ');
+    expect(ageText(410)).toBe('6 giờ 50 phút');
+    expect(ageText(-3)).toBe('0 phút');
+  });
+
+  it('dòng tóm tắt nêu số đơn và ngưỡng; bấm mới mở danh sách cũ nhất, kèm "và N đơn khác"', async () => {
+    stub(SUMMARY);
+    const c = await mount();
+    const g = group(c, 'Đơn chờ xử lý quá hạn');
+    expect(g.textContent).toContain('12 đơn chờ đóng gói quá 2 giờ');
+    expect(g.textContent).not.toContain('TB0101');
+    click(g.querySelector('button')!);
+    await flush();
+    expect(g.textContent).toContain('TB0101');
+    expect(g.textContent).toContain('6 giờ 50 phút · 250.000đ');
+    expect(g.textContent).toContain('và 10 đơn khác');
+  });
+
+  it('không có đơn quá hạn: một câu, không nút', async () => {
+    stub({ ...SUMMARY, stuckOrders: { thresholdMinutes: 120, total: 0, items: [] } });
+    const c = await mount();
+    const g = group(c, 'Đơn chờ xử lý quá hạn');
+    expect(g.textContent).toContain('Không có đơn nào chờ đóng gói quá 2 giờ');
+    expect(g.querySelector('button')).toBeNull();
+  });
+
+  it('API bản cũ không trả stuckOrders: bỏ phần này, không nói "không có đơn"', async () => {
+    const { stuckOrders: _drop, ...old } = SUMMARY;
+    stub(old);
+    const c = await mount();
+    expect(c.querySelector('[role="group"][aria-label="Đơn chờ xử lý quá hạn"]')).toBeNull();
+    expect(c.textContent).toContain('Vận hành 12.12');
   });
 });

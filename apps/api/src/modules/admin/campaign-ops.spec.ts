@@ -1,4 +1,5 @@
-import { CAMPAIGN_OPS_LIST_MAX, couponLevel, loadCampaignOps } from './campaign-ops';
+import { NOT_PILOT_CLEANED_SQL } from './admin-revenue';
+import { CAMPAIGN_OPS_LIST_MAX, CAMPAIGN_OPS_STUCK_MINUTES, couponLevel, loadCampaignOps } from './campaign-ops';
 
 const NOW = new Date('2026-12-12T03:00:00Z'); // 10:00 giờ VN
 
@@ -6,9 +7,11 @@ interface Fixtures {
   hours?: { hour: number; n: number; amount: bigint | null }[];
   bundles?: unknown[];
   coupons?: { code: string; usedCount: number; usageLimit: number | null; endAt: Date }[];
+  stuck?: { code: string; total: number; method: string; at: Date; n: number }[];
 }
 function fakeDb(f: Fixtures) {
-  const queryRaw = jest.fn(async () => f.hours ?? []);
+  // Hai truy vấn thô: đơn theo giờ và đơn chờ quá hạn; phân biệt bằng nội dung SQL.
+  const queryRaw = jest.fn(async (strings: TemplateStringsArray) => (strings.join('?').includes("'CONFIRMED'") ? f.stuck ?? [] : f.hours ?? []));
   const bundleFind = jest.fn(async () => f.bundles ?? []);
   const couponFind = jest.fn(async () => f.coupons ?? []);
   return { db: { $queryRaw: queryRaw, bundle: { findMany: bundleFind }, coupon: { findMany: couponFind } } as never, queryRaw, bundleFind, couponFind };
@@ -128,8 +131,48 @@ describe('loadCampaignOps (thẻ Vận hành 12.12, chỉ đọc)', () => {
   it('không ghi gì: chỉ dùng $queryRaw, bundle.findMany, coupon.findMany', async () => {
     const f = fakeDb({});
     await loadCampaignOps(f.db, NOW);
-    expect(f.queryRaw).toHaveBeenCalledTimes(1);
+    expect(f.queryRaw).toHaveBeenCalledTimes(2);
     expect(f.bundleFind).toHaveBeenCalledTimes(1);
     expect(f.couponFind).toHaveBeenCalledTimes(1);
+  });
+
+  it('đơn chờ xử lý quá hạn: đếm tổng từ cột n của dòng đầu, liệt kê đơn cũ nhất trước, nêu ngưỡng', async () => {
+    const { db } = fakeDb({
+      stuck: [
+        { code: 'TB0101', total: 250_000, method: 'COD', at: new Date(NOW.getTime() - 410 * 60_000), n: 3 },
+        { code: 'TB0102', total: 90_000, method: 'BANK_TRANSFER', at: new Date(NOW.getTime() - 150 * 60_000), n: 3 },
+        { code: 'TB0103', total: 120_000, method: 'COD', at: new Date(NOW.getTime() - 121 * 60_000), n: 3 },
+      ],
+    });
+    const r = await loadCampaignOps(db, NOW);
+    expect(r.stuckOrders.thresholdMinutes).toBe(CAMPAIGN_OPS_STUCK_MINUTES);
+    expect(r.stuckOrders.total).toBe(3);
+    expect(r.stuckOrders.items.map((o) => [o.code, o.ageMinutes, o.total, o.paymentMethod])).toEqual([
+      ['TB0101', 410, 250_000, 'COD'],
+      ['TB0102', 150, 90_000, 'BANK_TRANSFER'],
+      ['TB0103', 121, 120_000, 'COD'],
+    ]);
+  });
+
+  it('không có đơn quá hạn: total 0, danh sách rỗng', async () => {
+    const { db } = fakeDb({});
+    const r = await loadCampaignOps(db, NOW);
+    expect(r.stuckOrders).toEqual({ thresholdMinutes: CAMPAIGN_OPS_STUCK_MINUTES, total: 0, items: [] });
+  });
+
+  it('truy vấn đơn quá hạn: chỉ đơn CONFIRMED kho Tubu, bỏ đơn thử, mốc 2 giờ tính từ lúc đặt hoặc lúc thanh toán (muộn hơn), cửa sổ 7 ngày, giới hạn dòng', async () => {
+    const { db, queryRaw } = fakeDb({});
+    await loadCampaignOps(db, NOW);
+    const call = queryRaw.mock.calls.map((c) => c as unknown as [TemplateStringsArray, ...unknown[]]).find((c) => c[0].join('?').includes("'CONFIRMED'"))!;
+    const sql = call[0].join('?');
+    expect(sql).toContain("o.status = 'CONFIRMED'");
+    expect(sql).toContain("o.fulfiller = 'TUBU'");
+    expect(sql).toContain('GREATEST(o."createdAt", o."paidAt")');
+    expect(sql).not.toMatch(/\b(UPDATE|INSERT|DELETE)\b/i);
+    const values = call.slice(1);
+    expect(values).toContainEqual(new Date('2026-12-12T01:00:00Z')); // 2 giờ trước 03:00Z
+    expect(values).toContainEqual(new Date('2026-12-05T03:00:00Z')); // 7 ngày trước
+    expect(values).toContain(CAMPAIGN_OPS_LIST_MAX);
+    expect(values).toContain(NOT_PILOT_CLEANED_SQL);
   });
 });

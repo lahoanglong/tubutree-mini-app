@@ -9,6 +9,10 @@ export const CAMPAIGN_OPS_COUPON_WARN_PCT = 80;
 export const CAMPAIGN_OPS_COUPON_CRITICAL_PCT = 95;
 /** Số combo, số mã liệt kê tối đa trên thẻ: phần còn lại chỉ đếm. */
 export const CAMPAIGN_OPS_LIST_MAX = 10;
+/** Đơn đã xác nhận mà kho chưa đóng gói quá từng này phút thì vào danh sách "chờ xử lý quá hạn". */
+export const CAMPAIGN_OPS_STUCK_MINUTES = 120;
+/** Chỉ xét đơn trong từng này ngày gần nhất: đơn tồn từ lâu là chuyện dọn sổ, không phải việc của ngày chạy chiến dịch. */
+const STUCK_WINDOW_DAYS = 7;
 const VN_OFFSET_HOURS = 7;
 
 export interface CampaignOpsHour {
@@ -46,6 +50,14 @@ export interface CampaignOpsCoupon {
   level: 'warn' | 'critical' | 'out';
 }
 
+export interface CampaignOpsStuckOrder {
+  code: string;
+  total: number;
+  paymentMethod: string;
+  /** Số phút kể từ lúc đặt, hoặc lúc thanh toán nếu muộn hơn (đơn chuyển khoản được xác nhận sau khi tiền về). */
+  ageMinutes: number;
+}
+
 export interface CampaignOps {
   generatedAt: string;
   /** Đơn hôm nay (giờ VN) theo giờ đặt, bỏ đơn thử Giờ G, đơn huỷ/hoàn/lỗi thanh toán. Đủ 24 dòng. */
@@ -54,6 +66,8 @@ export interface CampaignOps {
   peakHour: number | null;
   combos: { total: number; items: CampaignOpsCombo[] };
   coupons: { monitored: number; warnings: CampaignOpsCoupon[] };
+  /** Đơn CONFIRMED của kho Tubu chưa được đóng gói sau `thresholdMinutes`; `total` đếm đủ, `items` chỉ các đơn cũ nhất. */
+  stuckOrders: { thresholdMinutes: number; total: number; items: CampaignOpsStuckOrder[] };
   lowStockThreshold: number;
 }
 
@@ -70,13 +84,15 @@ export function couponLevel(used: number, limit: number): CampaignOpsCoupon['lev
 }
 
 /**
- * Thẻ "Vận hành 12.12" (chỉ đọc, chỉ ADMIN): đơn theo giờ hôm nay, tồn kho các món của combo còn hạn, mã giảm giá sắp hết lượt.
+ * Thẻ "Vận hành 12.12" (chỉ đọc, chỉ ADMIN): đơn theo giờ hôm nay, tồn kho các món của combo còn hạn, mã giảm giá sắp hết lượt, đơn chờ đóng gói quá 2 giờ.
  * Không ghi gì. Giờ lấy từ `createdAt + 7 giờ` (cột lưu UTC) nên không phụ thuộc múi giờ của phiên DB.
  */
 export async function loadCampaignOps(db: Db, now: Date = new Date()): Promise<CampaignOps> {
   const dayStart = startOfVnDay(now);
   const dayEnd = new Date(dayStart.getTime() + 86_400_000);
-  const [hourRows, bundles, coupons] = await Promise.all([
+  const stuckBefore = new Date(now.getTime() - CAMPAIGN_OPS_STUCK_MINUTES * 60_000);
+  const stuckSince = new Date(now.getTime() - STUCK_WINDOW_DAYS * 86_400_000);
+  const [hourRows, bundles, coupons, stuckRows] = await Promise.all([
     db.$queryRaw<{ hour: number; n: number; amount: bigint | null }[]>`
       SELECT EXTRACT(HOUR FROM o."createdAt" + make_interval(hours => ${VN_OFFSET_HOURS}))::int AS hour,
              COUNT(*)::int AS n, COALESCE(SUM(o.total), 0)::bigint AS amount
@@ -115,6 +131,17 @@ export async function loadCampaignOps(db: Db, now: Date = new Date()): Promise<C
       select: { code: true, usedCount: true, usageLimit: true, endAt: true },
       take: 500,
     }),
+    db.$queryRaw<{ code: string; total: number; method: string; at: Date; n: number }[]>`
+      SELECT o.code, o.total, o."paymentMethod"::text AS method,
+             GREATEST(o."createdAt", o."paidAt") AS at,
+             COUNT(*) OVER ()::int AS n
+        FROM orders o
+       WHERE o.status = 'CONFIRMED' AND o.fulfiller = 'TUBU'
+         AND GREATEST(o."createdAt", o."paidAt") < ${stuckBefore}
+         AND GREATEST(o."createdAt", o."paidAt") >= ${stuckSince}
+         AND (${NOT_PILOT_CLEANED_SQL})
+       ORDER BY GREATEST(o."createdAt", o."paidAt") ASC
+       LIMIT ${CAMPAIGN_OPS_LIST_MAX}`,
   ]);
 
   const hourly: CampaignOpsHour[] = Array.from({ length: 24 }, (_, hour) => ({ hour, orders: 0, amount: 0 }));
@@ -176,6 +203,11 @@ export async function loadCampaignOps(db: Db, now: Date = new Date()): Promise<C
     peakHour: peak ? peak.hour : null,
     combos: { total: ordered.length, items: ordered.slice(0, CAMPAIGN_OPS_LIST_MAX) },
     coupons: { monitored: coupons.length, warnings: warnings.slice(0, CAMPAIGN_OPS_LIST_MAX) },
+    stuckOrders: {
+      thresholdMinutes: CAMPAIGN_OPS_STUCK_MINUTES,
+      total: stuckRows[0]?.n ?? 0,
+      items: stuckRows.map((r) => ({ code: r.code, total: r.total, paymentMethod: r.method, ageMinutes: Math.max(0, Math.floor((now.getTime() - r.at.getTime()) / 60_000)) })),
+    },
     lowStockThreshold: COMMAND_CENTER_LOW_STOCK_MAX,
   };
 }
