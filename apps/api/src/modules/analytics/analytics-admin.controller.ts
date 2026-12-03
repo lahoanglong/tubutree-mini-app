@@ -1,11 +1,11 @@
 import { Controller, Get, Query } from '@nestjs/common';
-import type { CohortRepeatRowDTO, FunnelDailyDTO } from '@tubutree/shared-types';
+import { FUNNEL_SOURCE_DIMENSIONS, type CohortRepeatRowDTO, type FunnelDailyDTO, type FunnelSourceDimension } from '@tubutree/shared-types';
 import { Roles } from '../../common/decorators/roles.decorator';
 import { PrismaService } from '../../prisma/prisma.service';
 import { COHORT_LOOKBACK_MONTHS } from './analytics-aggregation.service';
 import { cohortRowView, funnelDailySince, funnelDailyView } from './analytics-snapshot-view';
 import { LaunchWatchService } from './launch-watch.service';
-import { PurchaseFunnelService } from './purchase-funnel.service';
+import { PurchaseFunnelService, WINDOWS, type Window } from './purchase-funnel.service';
 
 @Roles('ADMIN')
 @Controller('admin/analytics')
@@ -26,6 +26,17 @@ export class AnalyticsAdminController {
   @Get('purchase-funnel')
   purchaseFunnelSnapshot() {
     return this.purchaseFunnel.getSnapshot();
+  }
+
+  /**
+   * Phễu mua chia theo kênh vào (`by=source` nguồn chạm đầu | `by=campaign` chiến dịch) cho một cửa sổ (`window=h72|d7|d30`). Chỉ đọc,
+   * chỉ số đếm; tham số lạ rơi về `d7` và `source` thay vì trả 400 (thẻ admin luôn có số để xem).
+   */
+  @Get('funnel-by-source')
+  purchaseFunnelBySource(@Query('window') window?: string, @Query('by') by?: string) {
+    const w: Window = (WINDOWS as readonly string[]).includes(window ?? '') ? (window as Window) : 'd7';
+    const d: FunnelSourceDimension = (FUNNEL_SOURCE_DIMENSIONS as readonly string[]).includes(by ?? '') ? (by as FunnelSourceDimension) : 'source';
+    return this.purchaseFunnel.getBySource(w, d);
   }
 
   @Get('retention-daily')

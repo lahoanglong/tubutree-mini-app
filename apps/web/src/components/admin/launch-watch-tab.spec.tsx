@@ -78,13 +78,16 @@ const purchase = (scale: number) => ({
   sessions: { web: 12 * scale, miniapp: 8 * scale, total: 20 * scale },
 });
 const funnelDto: PurchaseFunnelDTO = { generatedAt: '2026-11-16T07:05:00.000Z', windows: { h72: purchase(1), d7: purchase(10), d30: purchase(100) } };
-const FUNNEL_ROUTE = { '/admin/analytics/purchase-funnel': { body: funnelDto } };
+const sourceDto = { generatedAt: '2026-11-16T07:05:00.000Z', window: 'h72', dimension: 'source', rows: [], other: null };
+const FUNNEL_ROUTE = { '/admin/analytics/purchase-funnel': { body: funnelDto }, '/admin/analytics/funnel-by-source': { body: sourceDto } };
 /** Bảng Phễu mua gọi API riêng: trả số mẫu cho nó, mọi URL khác đi qua `fn` của ca kiểm. */
 const withFunnel = (fn: (url: string, init?: RequestInit) => Promise<Response>) =>
   vi.fn(async (url: string, init?: RequestInit) =>
-    url.includes('/admin/analytics/purchase-funnel')
-      ? new Response(JSON.stringify(funnelDto), { status: 200, headers: { 'Content-Type': 'application/json' } })
-      : fn(url, init),
+    url.includes('/admin/analytics/funnel-by-source')
+      ? new Response(JSON.stringify(sourceDto), { status: 200, headers: { 'Content-Type': 'application/json' } })
+      : url.includes('/admin/analytics/purchase-funnel')
+        ? new Response(JSON.stringify(funnelDto), { status: 200, headers: { 'Content-Type': 'application/json' } })
+        : fn(url, init),
   );
 const lwCalls = (calls: { url: string }[]) => calls.filter((c) => c.url.includes('/admin/analytics/launch-watch'));
 
@@ -344,7 +347,7 @@ describe('LaunchWatchTab', () => {
       const d = dto({ webhookRejects: { thresholdPerHour: 10, sources: [rejected('pancake', 52, 1234, true), quiet('gomdon')] } });
       const { container } = await mountWith(d);
       expect(banner(container)!.querySelectorAll('button, a, input')).toHaveLength(0);
-      expect(container.querySelectorAll('button')).toHaveLength(4); // 3 khoảng thời gian + Làm mới, như khi không cảnh báo
+      expect(container.querySelectorAll('button')).toHaveLength(6); // 3 khoảng thời gian + Làm mới + 2 nút chia kênh của phễu mua, như khi không cảnh báo
     });
 
     it('Gomdon vượt ngưỡng: tên nguồn Gomdon và gợi ý kiểm secret hoặc khoá HMAC', async () => {

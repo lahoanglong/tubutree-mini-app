@@ -279,6 +279,31 @@ export interface PurchaseFunnelDTO {
   windows: Record<'h72' | 'd7' | 'd30', PurchaseFunnelWindowDTO>;
 }
 
+/** Cách chia phễu theo kênh vào: `source` = nguồn chạm đầu của phiên (`entrySource`), `campaign` = chiến dịch của phiên. */
+export const FUNNEL_SOURCE_DIMENSIONS = ['source', 'campaign'] as const;
+export type FunnelSourceDimension = (typeof FUNNEL_SOURCE_DIMENSIONS)[number];
+
+/** Nhóm phiên không có nguồn/chiến dịch nào được ghi (vào thẳng, bản app cũ, DNT). */
+export const FUNNEL_UNKNOWN_KEY = '(không rõ)';
+/** Dòng gộp các nguồn ngoài top. */
+export const FUNNEL_OTHER_KEY = '(nguồn khác)';
+
+/** Một kênh vào: số phiên và số phiên qua từng bước (cùng định nghĩa bước với `PurchaseFunnelRow`). Chỉ số đếm, không định danh. */
+export interface PurchaseFunnelSourceRowDTO {
+  key: string;
+  sessions: number;
+  steps: Record<PurchaseFunnelStep, number>;
+}
+
+export interface PurchaseFunnelBySourceDTO {
+  generatedAt: string;
+  window: 'h72' | 'd7' | 'd30';
+  dimension: FunnelSourceDimension;
+  /** Nhiều phiên nhất trước; tối đa `limit` dòng, phần còn lại gộp ở `other`. */
+  rows: PurchaseFunnelSourceRowDTO[];
+  other: PurchaseFunnelSourceRowDTO | null;
+}
+
 /**
  * Phễu mua của MỘT ngày giờ VN, chốt lúc 03:00 hôm sau vào `funnel_daily_snapshot` (cùng cách đếm theo phiên của `PurchaseFunnelDTO`). Bảng
  * snapshot giữ lại số này khi job dọn dữ liệu đã xoá `analytics_events` thô của ngày đó.
