@@ -28,9 +28,9 @@ vi.mock('next/navigation', () => ({
 vi.mock('./use-debounced', () => ({ useDebounced: <T,>(v: T) => v }));
 vi.mock('@/components/community/use-debounced', () => ({ useDebounced: <T,>(v: T) => v }));
 vi.mock('@/components/community/post-composer', () => ({
-  PostComposer: ({ open, onPosted }: { open: boolean; onPosted: (m: string) => void }) =>
+  PostComposer: ({ open, onPosted, initialProduct }: { open: boolean; onPosted: (m: string) => void; initialProduct?: unknown }) =>
     open ? (
-      <div data-testid="composer">
+      <div data-testid="composer" data-product={initialProduct ? JSON.stringify(initialProduct) : ''}>
         <button type="button" onClick={() => onPosted('Đã đăng bài 🌿')}>
           stub-dang-xong
         </button>
@@ -616,5 +616,67 @@ describe('FeedView — nút bận giữ focus, vùng báo luôn có trong DOM', 
     expect(container.querySelector('[role="status"]')).toBe(status);
     expect(status.textContent).toContain('Đã đăng bài 🌿');
     expect(status.className).not.toContain('sr-only');
+  });
+});
+
+describe('FeedView — mở khung soạn có sẵn món từ trang sản phẩm (?hoi=<slug>&hoiTen=<tên>)', () => {
+  const composer = () => document.body.querySelector<HTMLElement>('[data-testid="composer"]');
+  const product = () => JSON.parse(composer()!.getAttribute('data-product') || 'null');
+
+  it('đã đăng nhập: mở khung soạn một lần, gắn đúng món, gỡ hai tham số khỏi URL', async () => {
+    mocks.search = `hoi=nuoc-rua-chen&hoiTen=${encodeURIComponent('Nước rửa chén')}`;
+    await mount();
+    expect(composer()).not.toBeNull();
+    expect(product()).toEqual({ slug: 'nuoc-rua-chen', name: 'Nước rửa chén', thumbnail: null, basePrice: 0, salePrice: null });
+    expect(mocks.replace).toHaveBeenCalledTimes(1);
+    expect(mocks.replace).toHaveBeenCalledWith('/cong-dong');
+  });
+
+  it('chỉ một lần: đóng khung rồi (URL giả lập vẫn còn tham số) khung không tự mở lại và không gỡ URL lần nữa', async () => {
+    mocks.search = 'hoi=nuoc-rua-chen&hoiTen=Nước';
+    await mount();
+    expect(composer()).not.toBeNull();
+    click(byText(document.body, 'button', 'stub-dang-xong'));
+    await flush(6);
+    expect(composer()).toBeNull();
+    expect(mocks.replace).toHaveBeenCalledTimes(1);
+  });
+
+  it('giữ nguyên các tham số khác khi gỡ', async () => {
+    mocks.search = 'hoi=a&hoiTen=A&tag=t1&tagName=Rau';
+    await mount();
+    expect(mocks.replace).toHaveBeenCalledWith('/cong-dong?tag=t1&tagName=Rau');
+  });
+
+  it('thiếu hoiTen: lấy slug làm tên để khung vẫn gắn được món', async () => {
+    mocks.search = 'hoi=nuoc-rua-chen';
+    await mount();
+    expect(product()).toMatchObject({ slug: 'nuoc-rua-chen', name: 'nuoc-rua-chen' });
+  });
+
+  it('chưa đăng nhập: không mở khung, không gỡ URL, vẫn là cổng đăng nhập', async () => {
+    mocks.auth.status = 'idle';
+    mocks.search = 'hoi=nuoc-rua-chen&hoiTen=Nước';
+    const { container } = await mount();
+    expect(composer()).toBeNull();
+    expect(mocks.replace).not.toHaveBeenCalled();
+    expect(container.textContent).toContain('Đăng nhập để xem cộng đồng');
+  });
+
+  it('đang khôi phục phiên: chưa mở khung, chưa gỡ URL (chưa biết là khách hay thành viên)', async () => {
+    mocks.auth.status = 'idle';
+    mocks.auth.initialized = false;
+    mocks.search = 'hoi=nuoc-rua-chen&hoiTen=Nước';
+    await mount();
+    expect(composer()).toBeNull();
+    expect(mocks.replace).not.toHaveBeenCalled();
+  });
+
+  it('không có ?hoi: khung chỉ mở bằng nút Đăng và không gắn món', async () => {
+    const { container } = await mount();
+    expect(composer()).toBeNull();
+    expect(mocks.replace).not.toHaveBeenCalled();
+    click(postButton(container));
+    expect(composer()!.getAttribute('data-product')).toBe('');
   });
 });

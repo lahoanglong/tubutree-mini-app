@@ -1,12 +1,13 @@
 'use client';
 
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { HelpCircle, Hash, Plus, Search, X, type LucideIcon } from 'lucide-react';
 import type { FeedPreviewItem, FeedSort } from '@tubutree/app-core/api/feed';
 import type { PublicConfig } from '@tubutree/app-core/api/config';
+import type { ProductSuggestion } from '@tubutree/app-core/api/catalog';
 import { POST_CARD_SKELETON_COUNT } from '@tubutree/app-core/community-skeleton';
 import { feedCategoriesQuery, feedListQuery, feedPublicPreviewQuery } from '@tubutree/app-core/queries/feed';
 import { publicConfigQuery } from '@tubutree/app-core/queries/config';
@@ -80,6 +81,7 @@ export function FeedView({ initialPreview, initialConfig }: { initialPreview?: F
   const [category, setCategory] = useState<string | undefined>(undefined);
   const [sort, setSort] = useState<FeedSort>('new');
   const [composing, setComposing] = useState(false);
+  const [askProduct, setAskProduct] = useState<ProductSuggestion | undefined>(undefined);
   const [notice, setNotice] = useState<string | null>(params.get('deleted') === '1' ? 'Đã xoá bài' : null);
   const [q, setQ] = useState('');
   const [searchOpen, setSearchOpen] = useState(false);
@@ -96,6 +98,24 @@ export function FeedView({ initialPreview, initialConfig }: { initialPreview?: F
     const rest = sp.toString();
     router.replace(rest ? `/cong-dong?${rest}` : '/cong-dong');
   }, [params, router]);
+
+  // "Đặt câu hỏi" ở trang sản phẩm vào đây với ?hoi=<slug>&hoiTen=<tên>: mở khung soạn đã gắn sẵn món, một lần cho mỗi món, rồi gỡ hai tham số khỏi URL.
+  // Khách chưa đăng nhập không mở gì (giữ cổng đăng nhập); đang khôi phục phiên thì chờ, vì chưa biết là khách hay thành viên.
+  const askedSlug = useRef<string | null>(null);
+  useEffect(() => {
+    const slug = params.get('hoi')?.trim().slice(0, 200);
+    if (!slug || !authed || askedSlug.current === slug) return;
+    askedSlug.current = slug;
+    const sp = new URLSearchParams(params.toString());
+    const name = sp.get('hoiTen')?.trim().slice(0, 160) || slug;
+    sp.delete('hoi');
+    sp.delete('hoiTen');
+    setAskProduct({ slug, name, thumbnail: null, basePrice: 0, salePrice: null });
+    setNotice(null);
+    setComposing(true);
+    const rest = sp.toString();
+    router.replace(rest ? `/cong-dong?${rest}` : '/cong-dong');
+  }, [authed, params, router]);
 
   // Bấm hashtag ở thẻ bài đổi URL khi trang đã mở: đồng bộ lại bộ lọc theo URL.
   useEffect(() => {
@@ -326,11 +346,17 @@ export function FeedView({ initialPreview, initialConfig }: { initialPreview?: F
       )}
 
       <PostComposer
+        key={askProduct?.slug ?? 'free'}
+        initialProduct={askProduct}
         open={composing}
-        onClose={() => setComposing(false)}
+        onClose={() => {
+          setComposing(false);
+          setAskProduct(undefined);
+        }}
         categories={cats.data ?? []}
         onPosted={(message) => {
           setComposing(false);
+          setAskProduct(undefined);
           setNotice(message);
           void feed.refetch();
         }}

@@ -130,6 +130,7 @@ import { useBundlesWait, useProductBundles } from '../components/product/use-pro
 import { PdpOffersSheet } from '../components/product/pdp-offers-sheet';
 import { PdpFeed } from '../components/product/pdp-feed';
 import { PdpCompare } from '../components/product/pdp-compare';
+import { PdpQa } from '../components/product/pdp-qa';
 import { PdpRebuyRow } from '../components/product/pdp-rebuy';
 import { PdpRefillOffer } from '../components/product/pdp-refill-offer';
 import { refillFirstOn } from '@tubutree/app-core/refill/refill-api';
@@ -1243,6 +1244,8 @@ export default function ProductDetailPage() {
           />
         </div>
       )}
+
+      {slug && <PdpQa slug={slug} />}
 
       {slug && <PdpCompare slug={slug} />}
 

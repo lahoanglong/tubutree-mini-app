@@ -24,7 +24,7 @@ export function publicAuthorName(fullName: string | null | undefined): string {
   return publicDisplayName(fullName, ANONYMOUS_AUTHOR);
 }
 
-function redactContact(text: string): string {
+export function redactContact(text: string): string {
   return text.replace(EMAIL, '…').replace(PHONE, '…').replace(/\s+/g, ' ').trim();
 }
 

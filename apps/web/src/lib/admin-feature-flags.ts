@@ -205,6 +205,14 @@ export const FEATURE_FLAGS: FeatureFlag[] = [
     offWarning: 'Nút về lại "Tạm hết hàng" màu xám và không gửi tin hàng về nữa. Đăng ký khách đã bấm vẫn được giữ, bật lại thì gửi tiếp.',
   },
   {
+    key: 'catalog.qa_enabled',
+    label: 'Khối "Hỏi đáp" trên trang sản phẩm',
+    description: 'Trang sản phẩm hiện tối đa 3 câu hỏi cộng đồng đã gắn món và đã có người trả lời, kèm nút "Đặt câu hỏi" mở khung soạn bài đã chọn sẵn món. Câu hỏi chờ duyệt hay chưa có trả lời không hiện.',
+    fallback: false,
+    onWarning: 'Khách thấy khối Hỏi đáp ở trang sản phẩm (Mini App và web) khi món có câu hỏi đã trả lời, và nút Đặt câu hỏi. Có người trực trả lời trong mục Cộng đồng trước khi bật. Câu trả lời của nhân viên hiện nhãn Chuyên gia Tubu.',
+    offWarning: 'Khối Hỏi đáp và nút Đặt câu hỏi biến khỏi trang sản phẩm. Câu hỏi đã đăng vẫn nằm trong Cộng đồng.',
+  },
+  {
     key: 'catalog.pancake_ignore_zero_stock',
     label: 'Giữ tồn Tubu khi Pancake báo 0',
     description: 'Pancake báo tồn 0 cho một phân loại mà Tubu còn hàng thì Tubu giữ nguyên số tồn đang có, chỉ ghi số 0 của Pancake để màn đối chiếu tồn thấy chỗ lệch. Áp cho đồng bộ 15 phút, nút đồng bộ ghi đè tồn kho, webhook tồn kho của Pancake và tồn MSS đẩy sang. Pancake báo số lớn hơn 0 thì Tubu lấy số đó trừ phần đơn app đang giữ như thường; đơn app vẫn trừ tồn Tubu.',

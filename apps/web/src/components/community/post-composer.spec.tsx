@@ -28,10 +28,13 @@ vi.mock('./image-upload', () => ({
   ),
 }));
 vi.mock('./product-picker', () => ({
-  ProductPicker: ({ onChange }: { onChange: (v: unknown[]) => void }) => (
-    <button type="button" onClick={() => onChange([{ slug: 'nuoc-rua-chen', name: 'Nước rửa chén', thumbnail: null, basePrice: 89_000 }])}>
-      stub-gan-san-pham
-    </button>
+  ProductPicker: ({ value, onChange }: { value: { slug: string }[]; onChange: (v: unknown[]) => void }) => (
+    <>
+      <button type="button" onClick={() => onChange([{ slug: 'nuoc-rua-chen', name: 'Nước rửa chén', thumbnail: null, basePrice: 89_000 }])}>
+        stub-gan-san-pham
+      </button>
+      <output data-testid="picked">{value.map((p) => p.slug).join(',')}</output>
+    </>
   ),
 }));
 
@@ -100,6 +103,50 @@ describe('PostComposer', () => {
       eventId: undefined,
     });
     expect(onPosted).toHaveBeenCalledWith('Đã đăng bài 🌿');
+  });
+
+  describe('initialProduct (nút "Đặt câu hỏi" ở trang sản phẩm)', () => {
+    const BO_KET = { slug: 'dau-goi-bo-ket', name: 'Dầu gội bồ kết', thumbnail: null, basePrice: 0, salePrice: null };
+    const picked = () => dlg().querySelector('[data-testid="picked"]')!.textContent;
+
+    it('mở sẵn ở loại Hỏi đáp với món đã gắn; đăng câu hỏi gửi đúng productSlugs', async () => {
+      mount({ initialProduct: BO_KET });
+      expect(picked()).toBe('dau-goi-bo-ket');
+      expect(chip('Hỏi đáp').getAttribute('aria-pressed')).toBe('true');
+      typeInto(titleInput(), 'Dùng được cho da nhạy cảm không?');
+      typeInto(bodyInput(), 'Con mình 2 tuổi.');
+      click(submitBtn());
+      await flush();
+      expect(mocks.post).toHaveBeenCalledWith('/feed', expect.objectContaining({ kind: 'QUESTION', title: 'Dùng được cho da nhạy cảm không?', productSlugs: ['dau-goi-bo-ket'] }));
+    });
+
+    it('không có prop: không gắn món nào', async () => {
+      mount();
+      expect(picked()).toBe('');
+      typeInto(titleInput(), 'T');
+      typeInto(bodyInput(), 'N');
+      click(submitBtn());
+      await flush();
+      expect(mocks.post.mock.calls[0]![1].productSlugs).toEqual([]);
+    });
+
+    it('đăng xong, reset giữ lại món (nội dung khác thì xoá sạch)', async () => {
+      mount({ initialProduct: BO_KET });
+      typeInto(titleInput(), 'T');
+      typeInto(bodyInput(), 'N');
+      click(submitBtn());
+      await flush();
+      expect(onPosted).toHaveBeenCalledTimes(1);
+      expect(titleInput()!.value).toBe('');
+      expect(bodyInput().value).toBe('');
+      expect(picked()).toBe('dau-goi-bo-ket');
+    });
+
+    it('khách vẫn đổi được món: chọn món khác thay chip đã gắn', async () => {
+      mount({ initialProduct: BO_KET });
+      click(byText(dlg(), 'button', 'stub-gan-san-pham'));
+      expect(picked()).toBe('nuoc-rua-chen');
+    });
   });
 
   it('tối đa 5 thẻ', async () => {
