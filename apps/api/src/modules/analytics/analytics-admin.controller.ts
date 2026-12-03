@@ -6,6 +6,7 @@ import { COHORT_LOOKBACK_MONTHS } from './analytics-aggregation.service';
 import { cohortRowView, funnelDailySince, funnelDailyView } from './analytics-snapshot-view';
 import { LaunchWatchService } from './launch-watch.service';
 import { PurchaseFunnelService } from './purchase-funnel.service';
+import { couponAbuseReport } from './coupon-abuse-report';
 
 @Roles('ADMIN')
 @Controller('admin/analytics')
@@ -26,6 +27,12 @@ export class AnalyticsAdminController {
   @Get('purchase-funnel')
   purchaseFunnelSnapshot() {
     return this.purchaseFunnel.getSnapshot();
+  }
+
+  /** Báo cáo nghi một người dùng mã nhiều tài khoản (tubu-w125): chỉ đọc, từ sự kiện `coupon_abuse_flag` máy chủ ghi. Có mã người dùng nội bộ, không có SĐT/địa chỉ. */
+  @Get('coupon-abuse')
+  couponAbuse(@Query('days') days?: string) {
+    return couponAbuseReport(this.prisma, days);
   }
 
   @Get('retention-daily')

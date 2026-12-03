@@ -21,6 +21,7 @@ import { PrismaService } from '../../prisma/prisma.service';
 import { generateUniqueOrderCode } from '../../common/order-code';
 import { CartService } from '../cart/cart.service';
 import { CouponMinOrderError, CouponsService } from '../coupons/coupons.service';
+import { CouponAbuseGuard } from '../coupons/coupon-abuse.service';
 import {
   FIRST_ORDER_FREESHIP_TAKEN_MSG,
   firstOrderFreeShipFrom,
@@ -337,6 +338,8 @@ export class CheckoutService {
     @Optional() private readonly giftTrial?: GiftTrialService,
     // Optional: thiếu (spec dựng tay) thì ngăn chọn món không kèm gợi ý bao bì, như khi cờ tắt.
     @Optional() private readonly returnPackaging?: WasteReturnPackagingService,
+    // Optional: spec dựng tay không truyền thì không kiểm dùng mã nhiều tài khoản (như chế độ off).
+    @Optional() private readonly couponAbuse?: CouponAbuseGuard,
   ) {}
 
   /** Ghi công của lần mua (người giới thiệu, gian hàng) — dùng chung với giỏ, xem attribution.ts. */
@@ -579,6 +582,12 @@ export class CheckoutService {
       const recent = await this.recentlyPlacedOrder(userId, dto);
       if (recent) return recent;
       throw new BadRequestException('Chưa chọn sản phẩm để thanh toán.');
+    }
+
+    // Mã "mỗi khách N lần" mà một người mở nhiều tài khoản cùng SĐT/địa chỉ (tubu-w125): chế độ report ghi báo cáo, block từ chối kèm lời nhắn bỏ mã.
+    // Khách vãng lai không dùng được mã giảm giá nên không qua bước này.
+    if (this.couponAbuse && !guest && cart.couponCode && computed.couponApplied) {
+      await this.couponAbuse.enforce({ code: cart.couponCode, userId, shippingAddress: this.addressSnapshot(address), platform });
     }
 
     // PD-3 (spec 2.3): đơn 0đ (Điểm Xanh/mã giảm giá phủ hết hàng, freeship) không có gì để thu.

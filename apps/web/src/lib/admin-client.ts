@@ -1850,6 +1850,20 @@ export const getRetentionDaily = (days = 30) =>
 /** Bảng theo dõi sau launch (chỉ ADMIN): phễu Đổi rác, chống gian lận, đơn thứ hai; API giữ kết quả 60 giây. */
 export const getLaunchWatch = () => apiFetch<LaunchWatchDTO>('/admin/analytics/launch-watch');
 
+export interface CouponAbuseReportDTO {
+  days: number;
+  total: number;
+  truncated: boolean;
+  blocked: number;
+  accounts: number;
+  byCoupon: { couponCode: string; flags: number; blocked: number }[];
+  byMatch: { phone: number; address: number; both: number };
+  recent: { at: string; couponCode: string; matchedOn: string; otherAccounts: number; blocked: boolean; userId: string | null; priorUserIds: string[] }[];
+}
+
+/** Báo cáo nghi một người dùng mã bằng nhiều tài khoản (chỉ ADMIN, chỉ đọc). */
+export const getCouponAbuseReport = (days = 14) => apiFetch<CouponAbuseReportDTO>(`/admin/analytics/coupon-abuse?days=${days}`);
+
 /** Số liệu Noel Xanh cho tab Noel (chỉ ADMIN, 1/7/14 ngày giờ VN); API giữ kết quả 60 giây. */
 export const getNoelMetrics = (days: NoelWindowDays) => apiFetch<NoelMetricsDTO>(`/admin/analytics/noel?days=${days}`);
 
