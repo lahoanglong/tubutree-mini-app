@@ -3,7 +3,7 @@ import { flashPriceFor, normalizeTag, planHashOf, tagKey, type BulkLine } from '
 describe('normalizeTag', () => {
   it('gọn khoảng trắng, giữ chữ có dấu, số và . - _ / :', () => {
     expect(normalizeTag('  12.12  ')).toBe('12.12');
-    expect(normalizeTag('Tết   2027')).toBe('Tết 2027');
+    expect(normalizeTag('Tết   2027')).toBe('tết 2027'); // chữ thường: tìm kiếm so `tags @> ARRAY[chữ thường]`
     expect(normalizeTag('sale-12/12_a:b')).toBe('sale-12/12_a:b');
   });
   it.each([['', 'rỗng'], ['   ', 'toàn trắng'], ['a'.repeat(31), 'dài quá 30'], ['<b>x</b>', 'có thẻ'], ['a;b', 'dấu chấm phẩy'], ['x\ny', 'xuống dòng được gộp thành dấu cách nên hợp lệ'], [5, 'không phải chuỗi']])('%j → %s', (v, why) => {

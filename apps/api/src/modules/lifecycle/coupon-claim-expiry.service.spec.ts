@@ -96,6 +96,17 @@ describe('CouponClaimExpiryService: nhắc mã đã lưu sắp hết hạn (ch�
     expect(notify).toHaveBeenCalledTimes(202);
   });
 
+  it('truy vấn bỏ các cặp ĐÃ được nhắc (notification_logs theo dedupeKey), để lượt sau không đọc lại 2.000 dòng đầu và dòng thứ 2.001 trở đi tới lượt', async () => {
+    const { svc, queryRaw } = setup({ flag: true, pages: [[row(1)]] });
+    await svc.processPages(NOW);
+    const sql = (queryRaw.mock.calls[0] as unknown as [TemplateStringsArray])[0].join('?');
+    expect(sql).toContain('NOT EXISTS');
+    expect(sql).toContain('FROM notification_logs n');
+    expect(sql).toContain(`n."userId" = cc."userId"`);
+    expect(sql).toContain("n.channel = 'INAPP'");
+    expect(sql).toContain(`n.payload->>'dedupeKey' = 'coupon-claim-expiring:' || cc."couponId"`);
+  });
+
   it('trần số trang mỗi lượt (10 × 200): phần dư để lượt sau, không chạy vô hạn', async () => {
     const full = Array.from({ length: 200 }, (_, i) => row(i));
     const { svc, queryRaw } = setup({ flag: true, pages: Array.from({ length: 20 }, () => full) });

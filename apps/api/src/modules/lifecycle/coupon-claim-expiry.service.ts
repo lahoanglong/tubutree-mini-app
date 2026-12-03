@@ -97,6 +97,11 @@ export class CouponClaimExpiryService {
           AND NOT EXISTS (SELECT 1 FROM coupon_redemptions r WHERE r."couponId" = cc."couponId" AND r."userId" = cc."userId")
           -- Chỉ tài khoản đã đăng nhập thật (có chuông trong app); tài khoản guest_ không thấy tin.
           AND EXISTS (SELECT 1 FROM users u WHERE u.id = cc."userId" AND ${SIGNED_IN_USER_SQL})
+          -- Cặp đã được nhắc (dedupeKey của tin trong app) thì bỏ khỏi truy vấn, nếu không mỗi lượt cron đọc lại đúng 2.000 dòng đầu và dòng thứ 2.001 trở đi không bao giờ tới lượt.
+          AND NOT EXISTS (
+            SELECT 1 FROM notification_logs n
+            WHERE n."userId" = cc."userId" AND n.channel = 'INAPP' AND n.payload->>'dedupeKey' = 'coupon-claim-expiring:' || cc."couponId"
+          )
           AND cc.id > ${cursor}
         ORDER BY cc.id
         LIMIT ${CouponClaimExpiryService.PAGE}`;
