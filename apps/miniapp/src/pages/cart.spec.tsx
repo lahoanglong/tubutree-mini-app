@@ -49,6 +49,7 @@ vi.mock('../services/account-api', async (importOriginal) => ({
   getCoupons: mocks.getCoupons,
 }));
 vi.mock('../services/wishlist-api', () => ({ addWishlist: mocks.addWishlist, removeWishlist: vi.fn(), getWishlist: vi.fn(), getWishlistIds: vi.fn() }));
+vi.mock('../components/catalog/recently-viewed-rail', () => ({ RecentlyViewedRail: () => <div data-testid="recent-rail" /> }));
 vi.mock('../components/wishlist-heart', () => ({ WishlistHeart: () => null }));
 vi.mock('../store/auth', () => {
   const state = { status: 'authenticated' };
@@ -142,6 +143,23 @@ describe('CartPage — SP đã ngừng bán (C-007)', () => {
     renderPage();
     expect(await screen.findByText('1 sản phẩm đã ngừng bán')).toBeInTheDocument();
     expect(screen.getByText('Giỏ còn trống đấy')).toBeInTheDocument();
+  });
+
+  it('tubu-w105: giỏ trống có dải "Đã xem gần đây" trước kệ gợi ý; giỏ có hàng thì không có', async () => {
+    mocks.fetchProducts.mockResolvedValue({
+      data: [{ id: 'g1', slug: 'g1', brand: 'Tubu', name: 'Gợi ý một', thumbnail: null, basePrice: 90_000, salePrice: null, isFeatured: false, inStock: true }],
+      meta: { page: 1, limit: 4, total: 1 },
+    });
+    mocks.getCart.mockResolvedValue(summary({ items: [], subtotal: 0, itemCount: 0 }));
+    const empty = renderPage();
+    const rail = await screen.findByTestId('recent-rail');
+    const suggested = await screen.findByRole('heading', { level: 2, name: 'Có thể bạn thích' });
+    expect(rail.compareDocumentPosition(suggested) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    empty.unmount();
+    mocks.getCart.mockResolvedValue(summary({}));
+    renderPage();
+    await screen.findByText('Xà bông thảo mộc');
+    expect(screen.queryByTestId('recent-rail')).toBeNull();
   });
 
   it('giỏ trống: dưới lời mời mua sắm có kệ "Có thể bạn thích"; giỏ có hàng thì không có', async () => {

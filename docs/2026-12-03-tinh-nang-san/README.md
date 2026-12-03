@@ -20,7 +20,7 @@ Mục tiêu của chủ: những gì khách quen trên sàn thì Mini App và we
 | 12 | Báo giảm giá / có hàng lại | Một phần: giảm giá món yêu thích tự báo; có hàng lại đăng ký từng món, sau cờ `catalog.restock_alert_enabled`; món chỉ xem thì không báo | `lifecycle.service.ts notifyWishlistPriceDrop` |
 | 13 | Đánh giá có ảnh nhận điểm | Có, sau cờ `reviews.green_corner_enabled` | `review-green-corner.ts` |
 | 14 | Giới thiệu bạn | Có (thưởng đơn đầu sau cờ `growth.referral_viral_enabled`, mặc định tắt) | `referral-reward.ts`, `InviteShareCard` |
-| 15 | Đã xem gần đây | Có ở hub duyệt, không có ở Trang chủ | `recently-viewed-rail.tsx` |
+| 15 | Đã xem gần đây | Có ở hub duyệt và (từ wave này) ở giỏ trống; không có ở Trang chủ | `recently-viewed-rail.tsx` |
 | 16 | "Đã bán", sao trên thẻ | Có | `card-meta.ts` |
 | 17 | Hỏi đáp trên sản phẩm (Q&A) | THIẾU | không có model; chỉ FAQ tĩnh |
 | 18 | Chia sẻ, chia sẻ kiếm tiền | Có | `share-button.tsx`, CTV |
@@ -39,6 +39,8 @@ Kết luận: nền tảng đã gần đủ so với sàn; khoảng trống lớ
 
 **"Lưu yêu thích" ở thanh Hoàn tác của Giỏ.** Khách bỏ một món khỏi giỏ: thanh "Đã bỏ khỏi giỏ" giờ có thêm nút "Lưu yêu thích" cạnh "Hoàn tác". Bấm thì món vào danh sách yêu thích của tài khoản (API yêu thích sẵn có; đã có sẵn trong danh sách vẫn là đã lưu), thanh Hoàn tác đóng, báo "Đã lưu vào yêu thích". Chỉ hiện khi đã đăng nhập và dòng giỏ có mã sản phẩm. Không đổi giỏ, tiền, điểm hay mã giảm giá. Vì sao chọn: bỏ món khỏi giỏ là lúc khách dễ bỏ luôn món đó; yêu thích còn kéo theo thông báo giảm giá và chip "Đang giảm" có sẵn, nên một chạm giữ khách lại. Không thêm hàng hay nút mới vào dòng giỏ (luật chống nhồi ở 375px), chỉ thêm nút vào thanh nổi tạm thời.
 Mã: `packages/app-core/src/commerce/cart-save.ts` (+ spec), `apps/web/src/app/gio-hang/cart-page.tsx` (+ `cart-save-wishlist.spec.tsx`), `apps/miniapp/src/pages/cart.tsx` (+ ca trong `cart.spec.tsx`).
+
+**"Đã xem gần đây" ở giỏ trống.** Giỏ trống (web + Mini) hiện dải "Đã xem gần đây" (thành phần sẵn có `RecentlyViewedRail`) phía trên kệ "Có thể bạn thích", chỉ khi máy có lịch sử xem; chưa xem gì thì không có khối nào, không giữ chỗ. Mã: `apps/web/src/app/gio-hang/empty-cart.tsx`, `apps/miniapp/src/pages/cart.tsx` (+ test hai app).
 
 Đã cân nhắc và KHÔNG làm (lý do):
 - Thanh tiến độ freeship ở trang sản phẩm: đã có câu chữ, thêm thanh là lặp.

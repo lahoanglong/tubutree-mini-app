@@ -47,6 +47,7 @@ import { QuantityTierStrip } from '../components/ui/quantity-tier-strip';
 import { quantityTierDiscountOf } from '@tubutree/app-core/commerce/quantity-tier';
 import { LineItemSkeleton } from '../components/ui/skeleton';
 import { EmptyState, ErrorState } from '../components/ui/empty-state';
+import { RecentlyViewedRail } from '../components/catalog/recently-viewed-rail';
 import { SuggestedRail } from '../components/catalog/suggested-rail';
 import { formatVnd } from '../utils/format';
 import { clampPercent } from '../utils/flash-display';
@@ -629,6 +630,8 @@ export default function CartPage() {
               <RepurchaseDueCard surface="cart_empty" />
             </Suspense>
           </SilentBoundary>
+          {/* Kiểu sàn: giỏ trống thì nhắc lại món khách vừa xem (chỉ có khi máy có lịch sử xem), trước kệ gợi ý chung. */}
+          <RecentlyViewedRail />
           <SuggestedRail listSource="cart_empty" />
         </>
       ) : (
