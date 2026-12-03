@@ -107,7 +107,7 @@ describe('notificationAction: nút theo loại tin, không dò nội dung', () =
   it.each([
     ['GAME_TREE_THIRSTY', '/w/game'],
     ['CART_ABANDONED', '/w/cart'],
-    ['VOUCHER_EXPIRING', '/w/loyalty'],
+    ['VOUCHER_EXPIRING', '/w/offers?tab=wallet'],
     ['BIRTHDAY_VOUCHER', '/w/loyalty'],
     ['POINTS_EXPIRING', '/w/loyalty'],
     ['XU_CONVERTED', '/w/loyalty'],

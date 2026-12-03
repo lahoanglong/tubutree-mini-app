@@ -187,6 +187,8 @@ export function notificationAction(
   }
   if (templateCode.startsWith('GAME_')) return { kind: 'link', label: 'Đến Vườn Xanh', to: '/game' };
   if (templateCode === 'CART_ABANDONED') return { kind: 'link', label: 'Xem giỏ hàng', to: '/cart' };
+  // Mã ẩn khách đã lưu nằm ở tab "Mã của tôi" của Ưu đãi, không ở trang Điểm Xanh: bấm "Xem mã giảm giá" phải tới đúng nơi thấy mã sắp hết hạn.
+  if (templateCode === 'VOUCHER_EXPIRING') return { kind: 'link', label: 'Xem mã giảm giá', to: '/offers?tab=wallet' };
   if (templateCode.endsWith('_VOUCHER') || templateCode.startsWith('VOUCHER')) {
     return { kind: 'link', label: 'Xem mã giảm giá', to: '/loyalty' };
   }
