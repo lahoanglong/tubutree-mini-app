@@ -1,0 +1,62 @@
+--- a/apps/api/prisma/schema.prisma
++++ b/apps/api/prisma/schema.prisma
+@@ -341,6 +341,7 @@
+   gardenPlots            GardenPlot[]
+   feedPosts              FeedPost[]
+   feedReactions          FeedReaction[]
++  reviewHelpfulVotes     ReviewHelpful[]
+   feedComments           FeedComment[]
+   groupBuysStarted       GroupBuy[]              @relation("GroupBuysStarted")
+   groupBuyMemberships    GroupBuyMember[]
+@@ -3427,6 +3428,7 @@
+   userId        String?
+   // Giữ RESTRICT như khi userId bắt buộc: xoá user còn đánh giá vẫn bị chặn (ẩn danh hoá giữ dòng user), không âm thầm thành đánh giá mồ côi.
+   user          User?    @relation(fields: [userId], references: [id], onDelete: Restrict, onUpdate: Cascade)
++  helpfulVotes  ReviewHelpful[]
+   productId     String
+   product       Product  @relation(fields: [productId], references: [id])
+   /// Null với đánh giá nhập từ sàn (source khác APP).
+@@ -3453,6 +3455,15 @@
+   photoQueuedAt     DateTime?
+   // Điểm thưởng Góc Sống Xanh đã cộng lúc duyệt (đã gộp trong pointsEarned để xoá/trả hàng thu hồi như thưởng cũ). Sổ: REVIEW_PHOTO:<id dòng đơn>.
+   photoRewardPoints Int       @default(0)
++
++  // Trả lời của shop (một câu trả lời cho mỗi đánh giá, sửa/xoá được): chữ hiển thị công khai dưới đánh giá. NULL = chưa trả lời.
++  shopReplyText String? @db.Text
++  // Lần ghi gần nhất của câu trả lời (tạo hoặc sửa); luôn cùng NULL/không NULL với shopReplyText (CHECK).
++  shopReplyAt   DateTime?
++  // Người viết trả lời (ADMIN hoặc chủ gian hàng/nhãn của sản phẩm), chỉ để truy vết. Không khoá ngoại: xoá/ẩn danh tài khoản không được kéo theo câu trả lời.
++  shopReplyById String?
++  // Số lượt "Hữu ích" (denormalized từ review_helpful, chỉ cập nhật cùng giao dịch với dòng lượt bấm). CHECK >= 0.
++  helpfulCount  Int       @default(0)
+ 
+   source             ReviewSource @default(APP)
+   /// Tên gian hàng trên sàn (vd "Tubu Tree Official"); chỉ có ở đánh giá nhập từ sàn.
+@@ -3477,9 +3488,27 @@
+   @@index([productId, isVisible, rating, createdAt(sort: Desc)])
+   // Chip "Từ sàn TMĐT"/"Trong app" ở PDP: WHERE productId AND isVisible AND source ORDER BY createdAt DESC.
+   @@index([productId, isVisible, source, createdAt(sort: Desc)])
++  // Xếp "Hữu ích nhất" ở PDP: WHERE productId AND isVisible ORDER BY helpfulCount DESC, createdAt DESC, id DESC.
++  @@index([productId, isVisible, helpfulCount(sort: Desc), createdAt(sort: Desc)])
+   @@map("reviews")
+ }
+ 
++/// Lượt "Hữu ích" của khách cho một đánh giá (mỗi khách một lượt, bấm lại là bỏ). Khách tự bấm đánh giá của mình do service chặn, không phải DB.
++model ReviewHelpful {
++  id        String   @id @default(cuid())
++  reviewId  String
++  review    Review   @relation(fields: [reviewId], references: [id], onDelete: Cascade)
++  userId    String
++  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
++  createdAt DateTime @default(now())
++
++  // Cũng phục vụ "khách này đã bấm những đánh giá nào trong trang" (reviewId IN (...) AND userId).
++  @@unique([reviewId, userId])
++  // Dọn theo khách (xoá/gộp tài khoản) không quét cả bảng.
++  @@index([userId])
++  @@map("review_helpful")
++}
++
+ // ============================================================
+ // 4.10 Notification
+ // ============================================================
