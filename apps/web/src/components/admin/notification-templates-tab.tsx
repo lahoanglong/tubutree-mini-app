@@ -14,6 +14,7 @@ import type { Tone } from '@/lib/recycling';
 import { formatDateTime } from '@/lib/format-date';
 import { actionErrorText } from '@/lib/admin-error-text';
 import { copyText } from '@/lib/copy-text';
+import { NotificationPreviewPanel } from './notification-preview-panel';
 
 const DELIVERY: Record<NotificationDelivery, { tone: Tone; label: string }> = {
   ZNS: { tone: 'success', label: 'Gửi ZNS + trong app' },
@@ -81,6 +82,7 @@ export function NotificationTemplatesTab({ canEditAll = true }: { canEditAll?: b
         {missing > 0 && `${missing} mẫu kênh ZNS chưa có mã mẫu nên đang chỉ gửi trong app. `}
         Đăng ký mẫu ZNS trên Zalo (Zalo duyệt trong 7–14 ngày), duyệt xong thì nhập mã mẫu ở đây. Chưa đăng ký được thì nhờ người quản trị kỹ thuật.
       </Notice>
+      <NotificationPreviewPanel />
       {!canEditAll && (
         <Notice tone="info">
           Mẫu đơn hàng, tiền, đối tác chỉ quản trị viên sửa. Đổi kênh gửi hay mã mẫu ZNS (tính phí mỗi tin) nhờ quản trị viên.

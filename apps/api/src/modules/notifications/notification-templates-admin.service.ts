@@ -7,6 +7,9 @@ import { TIER_DROP_NOTICE_CODE, TIER_DROP_ZNS_TEMPLATE_KEY } from '../loyalty/ti
 import { SystemConfigService } from '../system-config/system-config.service';
 import type { UpdateNotificationTemplateDto } from './dto/update-notification-template.dto';
 import { templateVariableProblem, variablesOf, type TemplateVariable } from './notification-variables';
+import { buildTemplatePreview, textProblems, toReport, type CustomerMessagePreview, type PreviewReport } from './notification-preview';
+import { buildOrderConfirmEmail } from './order-email/order-confirm-email';
+import { emailOtpMessage } from '../auth/web-login/email-otp.mailer';
 
 /**
  * Kênh gửi thật của một template, theo đúng điều kiện ở NotificationsService.notify(): ZNS chỉ gửi
@@ -85,6 +88,33 @@ export class NotificationTemplatesAdminService {
     @Optional() private readonly env?: ConfigService,
     @Optional() private readonly config?: SystemConfigService,
   ) {}
+
+  /**
+   * Xem trước MỌI tin gửi khách bằng dữ liệu GIẢ, chỉ đọc: mẫu Zalo/trong app lấy từ bảng NotificationTemplate (dựng bằng giá trị mẫu của từng biến, cả bản
+   * "câu ghi chú để trống"), cộng các thư do mã dựng (xác nhận đơn, mã đăng nhập). Mỗi mục kèm danh sách vấn đề: biến mã không điền, chữ lỗi, dấu câu, thiếu dấu, quá dài.
+   * Không gửi gì, không ghi gì, không đọc dữ liệu khách.
+   */
+  async previewAll(): Promise<PreviewReport> {
+    const rows = await this.prisma.notificationTemplate.findMany({ orderBy: { code: 'asc' } });
+    const items: CustomerMessagePreview[] = rows.map((r) => ({ kind: 'template', subject: null, ...buildTemplatePreview(r.code, r.channel, r.bodyTemplate) }));
+    const base = {
+      code: 'TB20261204001',
+      items: [{ name: 'Nước rửa chén Lá Sả 500ml', variant: null, quantity: 2, gift: false }, { name: 'Túi vải Tubu', variant: null, quantity: 1, gift: true }],
+      totalVnd: 350_000,
+      link: 'https://app.tubutree.com/don/TB20261204001',
+      zaloPhone: '0900000000',
+    };
+    for (const [label, input] of [
+      ['ORDER_CONFIRM_EMAIL (đơn COD vừa đặt)', { ...base, eventType: 'order.created' as const, paymentMethod: 'COD', paid: false }],
+      ['ORDER_CONFIRM_EMAIL (đã nhận đủ tiền)', { ...base, eventType: 'order.payment_confirmed' as const, paymentMethod: 'BANK_TRANSFER', paid: true }],
+    ] as const) {
+      const mail = buildOrderConfirmEmail(input);
+      items.push({ kind: 'email', code: label, channel: 'EMAIL', subject: mail.subject, text: mail.text, textWithoutNotes: null, problems: [...textProblems(mail.subject, 'Tiêu đề'), ...textProblems(mail.text, 'Nội dung')] });
+    }
+    const otp = emailOtpMessage('123456');
+    items.push({ kind: 'email', code: 'EMAIL_OTP (mã đăng nhập)', channel: 'EMAIL', subject: otp.subject, text: otp.text, textWithoutNotes: null, problems: [...textProblems(otp.subject, 'Tiêu đề'), ...textProblems(otp.text, 'Nội dung')] });
+    return toReport(items);
+  }
 
   async list(now: Date = new Date()): Promise<AdminNotificationTemplate[]> {
     const since = new Date(now.getTime() - 30 * 86_400_000);

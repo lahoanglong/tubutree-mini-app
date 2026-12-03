@@ -1370,6 +1370,21 @@ export function templateVariableProblem(variables: { key: string }[] | null | un
   return '';
 }
 export const listNotificationTemplates = () => apiFetch<AdminNotificationTemplate[]>('/admin/notification-templates');
+/** Bản xem trước một tin gửi khách bằng dữ liệu giả (GET /admin/notification-templates/preview, chỉ đọc). */
+export interface NotificationPreviewItem {
+  kind: 'template' | 'email';
+  code: string;
+  channel: string;
+  subject: string | null;
+  text: string;
+  textWithoutNotes: string | null;
+  problems: string[];
+}
+export interface NotificationPreviewReport {
+  items: NotificationPreviewItem[];
+  summary: { total: number; withProblems: number };
+}
+export const getNotificationPreview = () => apiFetch<NotificationPreviewReport>('/admin/notification-templates/preview');
 export const updateNotificationTemplate = (
   code: string,
   body: Partial<{ channel: 'INAPP' | 'ZNS'; zaloTemplateId: string | null; bodyTemplate: string }>,

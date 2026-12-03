@@ -314,3 +314,53 @@ describe('NotificationTemplatesAdminService.list — nhắc hạ hạng gửi ZN
     expect((await build(key).list())[0]!.delivery).toBe('INAPP');
   });
 });
+
+describe('NotificationTemplatesAdminService.previewAll (W133: xem trước mọi tin gửi khách, chỉ đọc)', () => {
+  const mk = (rows: { id: string; code: string; channel: string; zaloTemplateId: string | null; bodyTemplate: string }[]) => {
+    const findMany = jest.fn().mockResolvedValue(rows);
+    const prisma = { notificationTemplate: { findMany } } as unknown as PrismaService;
+    return { svc: new NotificationTemplatesAdminService(prisma), findMany };
+  };
+
+  it('dựng chữ bằng giá trị giả cho từng mẫu trong bảng, kèm thư xác nhận đơn (2 bản) và thư mã đăng nhập', async () => {
+    const { svc } = mk([
+      { id: 'a', code: 'ORDER_CONFIRMED', channel: 'ZNS', zaloTemplateId: null, bodyTemplate: 'Đơn {{order_code}} đã được xác nhận.{{payment_note}} Cảm ơn bạn đã mua sắm tại Tubu Tree 🌿' },
+    ]);
+    const r = await svc.previewAll();
+    const tpl = r.items.find((i) => i.kind === 'template')!;
+    expect(tpl.text).toContain('Đơn TB20261204001 đã được xác nhận. Tubu Tree đã nhận đủ thanh toán.');
+    expect(tpl.problems).toEqual([]);
+    const emails = r.items.filter((i) => i.kind === 'email');
+    expect(emails.map((e) => e.code)).toEqual(['ORDER_CONFIRM_EMAIL (đơn COD vừa đặt)', 'ORDER_CONFIRM_EMAIL (đã nhận đủ tiền)', 'EMAIL_OTP (mã đăng nhập)']);
+    expect(emails[0]!.subject).toBe('Tubu Tree xác nhận đơn TB20261204001');
+    expect(emails[2]!.subject).toContain('123456');
+    expect(r.summary).toEqual({ total: 4, withProblems: r.items.filter((i) => i.problems.length > 0).length });
+  });
+
+  it('mẫu admin gõ sai (biến không điền được, ngoặc đơn) được gắn vấn đề và đếm vào tổng', async () => {
+    const { svc } = mk([
+      { id: 'b', code: 'ORDER_SHIPPING', channel: 'ZNS', zaloTemplateId: '1', bodyTemplate: 'Đơn {{order_code}} đang giao, mã {{code}} và {amount}' },
+      { id: 'c', code: 'ORDER_DELIVERED', channel: 'INAPP', zaloTemplateId: null, bodyTemplate: 'Đơn {{order_code}} đã giao.' },
+    ]);
+    const r = await svc.previewAll();
+    const bad = r.items.find((i) => i.code === 'ORDER_SHIPPING')!;
+    expect(bad.problems.length).toBeGreaterThan(0);
+    expect(r.items.find((i) => i.code === 'ORDER_DELIVERED')!.problems).toEqual([]);
+    expect(r.summary.withProblems).toBeGreaterThanOrEqual(1);
+  });
+
+  it('chỉ đọc: Prisma giả chỉ có notificationTemplate.findMany (mọi lệnh ghi hay đọc bảng khác sẽ ném lỗi), gọi đúng một lần', async () => {
+    const { svc, findMany } = mk([]);
+    await expect(svc.previewAll()).resolves.toBeDefined();
+    expect(findMany).toHaveBeenCalledTimes(1);
+    expect(findMany).toHaveBeenCalledWith({ orderBy: { code: 'asc' } });
+  });
+
+  it('thư dựng bằng mã không có dữ liệu khách thật: SĐT Zalo mẫu và mã đơn mẫu', async () => {
+    const { svc } = mk([]);
+    const r = await svc.previewAll();
+    const mail = r.items.find((i) => i.code.startsWith('ORDER_CONFIRM_EMAIL'))!;
+    expect(mail.text).toContain('TB20261204001');
+    expect(mail.text).not.toMatch(/@/);
+  });
+});
