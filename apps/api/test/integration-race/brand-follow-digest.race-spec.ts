@@ -159,4 +159,41 @@ describe('BrandFollowDigestService trên Postgres thật', () => {
     await svc.processAll(new Date());
     expect(sent()).toEqual({ [recent.id]: [p2.id], [stale.id]: [p1.id, p2.id].sort() });
   });
+
+  it('"đang giảm giá" theo phân loại ĐẠI DIỆN của thẻ (giá đang bán thấp nhất còn hàng): giảm chỉ ở phân loại đắt hơn, không phải đại diện, thì không nêu', async () => {
+    const b = await brand();
+    // Thẻ hiện 100.000đ không gạch giá; 3,8L giảm 15% nhưng khách không thấy ở thẻ/trang mặc định.
+    await product(b.id, { variations: [{ retail: 100_000, stock: 5 }, { retail: 400_000, sale: 340_000, stock: 5 }] });
+    const rep = await product(b.id, { variations: [{ retail: 100_000, sale: 80_000, stock: 5 }, { retail: 400_000, stock: 5 }] });
+    const u = await follower(b.id);
+    await svc.processAll(new Date());
+    expect(sent()).toEqual({ [u.id]: [rep.id] });
+  });
+
+  it('chỉ món mới hoặc đang giảm vào danh sách: điều kiện nằm trong SQL nên món giảm giá lâu năm không bị món mới đẩy ra', async () => {
+    const b = await brand();
+    for (let i = 0; i < 3; i++) await product(b.id, { createdDaysAgo: 1 });
+    const old = await product(b.id, { createdDaysAgo: 400, variations: [{ retail: 100_000, sale: 60_000, stock: 5 }] });
+    await product(b.id, { createdDaysAgo: 400 }); // cũ và không giảm: không vào danh sách
+    const u = await follower(b.id);
+    await svc.processAll(new Date());
+    expect(sent()[u.id]).toHaveLength(4);
+    expect(sent()[u.id]).toContain(old.id);
+  });
+
+  it('Mini App đang ẩn thương hiệu/danh mục hạn chế (cờ mặc định bật): món Visante và món gán danh mục Mỹ phẩm không vào bản tin; thương hiệu thường vẫn có', async () => {
+    const b = await brand();
+    const vis = await prisma.product.create({
+      data: { pancakeId: `w165-vis-${tag}`, brand: 'Visante', brandId: b.id, slug: `w165-vis-${tag.toLowerCase()}`, name: 'SP Visante', description: 'IT', basePrice: 100_000, isActive: true, approvalStatus: 'APPROVED', thumbnail: 'https://img.test/x.jpg' },
+    });
+    productIds.push(vis.id);
+    await prisma.variation.create({ data: { pancakeId: `w165-visv-${tag}`, productId: vis.id, sku: `W165-VIS-${tag}`, name: 'Mặc định', attributes: {}, retailPrice: 100_000, stock: 5, isActive: true } });
+    const skin = await product(b.id, { createdDaysAgo: 1 });
+    await prisma.product.update({ where: { id: skin.id }, data: { categoryIds: ['cat-skincare'] } });
+    const ok = await product(b.id, { createdDaysAgo: 1 });
+    const u = await follower(b.id);
+    await svc.processAll(new Date());
+    expect(sent()).toEqual({ [u.id]: [ok.id] });
+  });
 });
+

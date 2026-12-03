@@ -38,6 +38,10 @@ interface Opts {
   logs?: { userId: string; payload: unknown }[];
   notify?: jest.Mock;
   lease?: boolean;
+  /** Mặc định cờ ẩn hàng hạn chế của Mini App bật (như PROD); đặt false để tắt. */
+  hideRestricted?: boolean;
+  /** Dữ kiện hạn chế (slug, brand, categoryIds) của các món, theo id. */
+  facts?: { id: string; slug?: string; brand?: string; categoryIds?: string[]; mssEnrichment?: { categoryIds: string[] } | null }[];
 }
 function setup(o: Opts = {}) {
   (runExclusive as jest.Mock).mockImplementation(holdsLease(o.lease ?? true));
@@ -49,11 +53,17 @@ function setup(o: Opts = {}) {
     return [];
   });
   const logFind = jest.fn(async (..._args: unknown[]) => o.logs ?? []);
-  const prisma = { $queryRaw: queryRaw, notificationLog: { findMany: logFind } } as unknown as PrismaService;
-  const config = { get: jest.fn(async (_k: string, fb?: unknown) => (o.flag === undefined ? fb : o.flag)) };
+  const productFind = jest.fn(async (..._args: unknown[]) => (o.facts ?? []).map((f) => ({ slug: 'x', brand: 'Khác', categoryIds: [], mssEnrichment: null, ...f })));
+  const prisma = { $queryRaw: queryRaw, notificationLog: { findMany: logFind }, product: { findMany: productFind } } as unknown as PrismaService;
+  const config = {
+    get: jest.fn(async (k: string, fb?: unknown) => {
+      if (k === 'miniapp.hide_restricted_products') return o.hideRestricted ?? true;
+      return o.flag === undefined ? fb : o.flag;
+    }),
+  };
   const notify = o.notify ?? jest.fn().mockResolvedValue(undefined);
   const svc = new BrandFollowDigestService(prisma, config as unknown as SystemConfigService, { notify } as unknown as NotificationsService);
-  return { svc, queryRaw, notify, config, logFind };
+  return { svc, queryRaw, notify, config, logFind, productFind };
 }
 const sqlOf = (queryRaw: jest.Mock, needle: string) => queryRaw.mock.calls.map((c) => (c[0] as readonly string[]).join('?')).find((t) => t.includes(needle))!;
 
@@ -77,6 +87,10 @@ describe('BrandFollowDigestService: bản tin nhãn đã theo dõi (chỉ trong 
     expect(products).toContain("p.\"approvalStatus\"::text = 'APPROVED'");
     expect(products).toContain('p."isActive" = true');
     expect(products).toContain('v.stock > 0');
+    // Mức giảm tính trên phân loại ĐẠI DIỆN của thẻ (giá đang bán thấp nhất còn hàng, hoà thì sku rồi id); điều kiện "mới hoặc giảm" nằm trong SQL.
+    expect(products).toContain('JOIN LATERAL');
+    expect(products).toContain('ORDER BY COALESCE(v."salePrice", v."retailPrice") ASC, v.sku ASC, v.id ASC');
+    expect(products).toContain('p."createdAt" >=');
     expect(products).toContain('EXISTS (SELECT 1 FROM brand_follows bf WHERE bf."brandId" = p."brandId")');
     const followers = sqlOf(queryRaw, 'GROUP BY bf');
     expect(followers).toContain('EXISTS (SELECT 1 FROM users u WHERE u.id = bf."userId" AND');
@@ -84,7 +98,7 @@ describe('BrandFollowDigestService: bản tin nhãn đã theo dõi (chỉ trong 
 
   it('không có món nào để nêu: không đọc người theo dõi, không gửi', async () => {
     const { svc, queryRaw, notify } = setup({ flag: true, candidates: [] });
-    await expect(svc.processAll(NOW)).resolves.toEqual({ users: 0, sent: 0 });
+    await expect(svc.processAll(NOW)).resolves.toEqual({ users: 0, notified: 0 });
     expect(queryRaw).toHaveBeenCalledTimes(1);
     expect(notify).not.toHaveBeenCalled();
   });
@@ -95,7 +109,7 @@ describe('BrandFollowDigestService: bản tin nhãn đã theo dõi (chỉ trong 
       candidates: [fresh('p1'), fresh('p2'), onSale('p3'), cand('p4', 'A')],
       followerPages: [[{ userId: 'u1', brandIds: ['brandA'] }]],
     });
-    await expect(svc.processAll(NOW)).resolves.toEqual({ users: 1, sent: 1 });
+    await expect(svc.processAll(NOW)).resolves.toEqual({ users: 1, notified: 1 });
     expect(notify).toHaveBeenCalledTimes(1);
     expect(notify).toHaveBeenCalledWith(
       'u1',
@@ -175,7 +189,7 @@ describe('BrandFollowDigestService: bản tin nhãn đã theo dõi (chỉ trong 
       followerPages: [[{ userId: 'u1', brandIds: ['brandA'] }]],
       logs: [{ userId: 'u1', payload: null }, { userId: 'u1', payload: { data: { product_ids: 5 } } }, { userId: 'u1', payload: 'x' }],
     });
-    await expect(svc.processAll(NOW)).resolves.toEqual({ users: 1, sent: 1 });
+    await expect(svc.processAll(NOW)).resolves.toEqual({ users: 1, notified: 1 });
     expect(notify).toHaveBeenCalledTimes(1);
   });
 
@@ -187,20 +201,22 @@ describe('BrandFollowDigestService: bản tin nhãn đã theo dõi (chỉ trong 
       followerPages: [[{ userId: 'u1', brandIds: ['brandA'] }, { userId: 'u2', brandIds: ['brandA'] }, { userId: 'u3', brandIds: ['brandA'] }]],
       notify,
     });
-    await expect(svc.processAll(NOW)).resolves.toEqual({ users: 3, sent: 2 });
+    await expect(svc.processAll(NOW)).resolves.toEqual({ users: 3, notified: 2 });
     expect(notify).toHaveBeenCalledTimes(3);
   });
 
-  it('phân trang người theo dõi theo userId: đủ 200 thì lấy tiếp với con trỏ là userId cuối; trần 10 trang', async () => {
+  it('phân trang người theo dõi theo userId: đủ 200 thì lấy tiếp với con trỏ là userId cuối; trần 100 trang', async () => {
     const page = (from: number) => Array.from({ length: 200 }, (_, i) => ({ userId: `u${String(from + i).padStart(5, '0')}`, brandIds: ['brandA'] }));
     const two = setup({ flag: true, candidates: [fresh('p1')], followerPages: [page(0), [{ userId: 'u99999', brandIds: ['brandA'] }]] });
-    await expect(two.svc.processAll(NOW)).resolves.toEqual({ users: 201, sent: 201 });
+    await expect(two.svc.processAll(NOW)).resolves.toEqual({ users: 201, notified: 201 });
     const followerCalls = two.queryRaw.mock.calls.filter((c) => (c[0] as readonly string[]).join('?').includes('GROUP BY bf'));
     expect(followerCalls).toHaveLength(2);
     expect(followerCalls[1]!.slice(1)).toContain('u00199');
-    const many = setup({ flag: true, candidates: [fresh('p1')], followerPages: Array.from({ length: 20 }, (_, k) => page(k * 200)) });
+    // Trần 100 trang × 200 = 20.000 khách; chạm trần thì dừng (và ghi cảnh báo), không chạy vô hạn.
+    const many = setup({ flag: true, candidates: [fresh('p1')], followerPages: Array.from({ length: 120 }, (_, k) => page(k * 200)) });
     const res = await many.svc.processAll(NOW);
-    expect(res.users).toBe(2000);
+    expect(res.users).toBe(20_000);
+    expect(many.queryRaw.mock.calls.filter((c) => (c[0] as readonly string[]).join('?').includes('GROUP BY bf'))).toHaveLength(100);
   });
 
   it('chạy chồng trong cùng tiến trình: lượt sau báo RUNNING; không giữ được khoá lượt chạy: LOCKED; lỗi DB không ném ra ngoài cron: ERROR', async () => {
@@ -211,7 +227,7 @@ describe('BrandFollowDigestService: bản tin nhãn đã theo dõi (chỉ trong 
     await new Promise((r) => setImmediate(r));
     await expect(slow.svc.sendDigests()).resolves.toEqual({ skipped: 'RUNNING' });
     release();
-    await expect(first).resolves.toEqual({ users: 1, sent: 1 });
+    await expect(first).resolves.toEqual({ users: 1, notified: 1 });
 
     const locked = setup({ flag: true, lease: false, candidates: [fresh('p1')] });
     await expect(locked.svc.sendDigests()).resolves.toEqual({ skipped: 'LOCKED' });
@@ -221,4 +237,50 @@ describe('BrandFollowDigestService: bản tin nhãn đã theo dõi (chỉ trong 
     broken.queryRaw.mockRejectedValueOnce(new Error('mất kết nối'));
     await expect(broken.svc.sendDigests()).resolves.toEqual({ skipped: 'ERROR' });
   });
+
+  it('Mini App đang ẩn nhóm hạn chế (cờ mặc định bật): bỏ món thuộc thương hiệu/danh mục/slug bị ẩn; thương hiệu Visante không có tin nào (trang của nó 404 ở Mini)', async () => {
+    const { svc, notify, productFind } = setup({
+      flag: true,
+      candidates: [fresh('visante-1'), fresh('skin-1'), fresh('mss-1'), fresh('slug-1'), fresh('ok-1')],
+      facts: [
+        { id: 'visante-1', brand: 'visante' },
+        { id: 'skin-1', categoryIds: ['cat-skincare'] },
+        { id: 'mss-1', mssEnrichment: { categoryIds: ['cat-personal'] } },
+        { id: 'slug-1', slug: 'dau-goi-fuselab-hoa-cam-50g-04e0e6' },
+        { id: 'ok-1' },
+      ],
+      followerPages: [[{ userId: 'u1', brandIds: ['brandA'] }]],
+    });
+    await svc.processAll(NOW);
+    expect(productFind).toHaveBeenCalledTimes(1);
+    expect(notify).toHaveBeenCalledTimes(1);
+    expect((notify.mock.calls[0]![2] as Record<string, string>).product_ids).toBe('ok-1');
+
+    const onlyRestricted = setup({ flag: true, candidates: [fresh('v1')], facts: [{ id: 'v1', brand: 'Visante' }], followerPages: [[{ userId: 'u1', brandIds: ['brandA'] }]] });
+    await expect(onlyRestricted.svc.processAll(NOW)).resolves.toEqual({ users: 0, notified: 0 });
+    expect(onlyRestricted.notify).not.toHaveBeenCalled();
+  });
+
+  it('cờ ẩn hàng hạn chế của Mini App tắt (Zalo đã duyệt hồ sơ): không lọc, không đọc dữ kiện hạn chế', async () => {
+    const { svc, notify, productFind } = setup({ flag: true, hideRestricted: false, candidates: [fresh('v1')], facts: [{ id: 'v1', brand: 'Visante' }], followerPages: [[{ userId: 'u1', brandIds: ['brandA'] }]] });
+    await svc.processAll(NOW);
+    expect(productFind).not.toHaveBeenCalled();
+    expect((notify.mock.calls[0]![2] as Record<string, string>).product_ids).toBe('v1');
+  });
+
+  it('hơn 30 món chưa nêu: lời tin chỉ đếm 30 món được ghi vào product_ids; ngày sau 15 món còn lại được nêu nốt, không lặp món đã nêu', async () => {
+    const items = Array.from({ length: 45 }, (_, i) => onSale(`s${String(i).padStart(2, '0')}`));
+    const day1 = setup({ flag: true, candidates: items, followerPages: [[{ userId: 'u1', brandIds: ['brandA'] }]] });
+    await day1.svc.processAll(NOW);
+    const d1 = day1.notify.mock.calls[0]![2] as Record<string, string>;
+    expect(d1.summary).toBe('Visante có 30 món đang giảm giá');
+    const saved = d1.product_ids!.split(',');
+    expect(saved).toHaveLength(30);
+    const day2 = setup({ flag: true, candidates: items, followerPages: [[{ userId: 'u1', brandIds: ['brandA'] }]], logs: [{ userId: 'u1', payload: { data: { product_ids: d1.product_ids! } } }] });
+    await day2.svc.processAll(new Date(NOW.getTime() + DAY));
+    const d2 = day2.notify.mock.calls[0]![2] as Record<string, string>;
+    expect(d2.summary).toBe('Visante có 15 món đang giảm giá');
+    expect(d2.product_ids!.split(',').filter((id) => saved.includes(id))).toEqual([]);
+  });
 });
+
