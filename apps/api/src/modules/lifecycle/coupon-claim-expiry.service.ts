@@ -1,0 +1,124 @@
+import { Injectable, Logger } from '@nestjs/common';
+import { Cron } from '@nestjs/schedule';
+import { PrismaService } from '../../prisma/prisma.service';
+import { SystemConfigService } from '../system-config/system-config.service';
+import { NotificationsService } from '../notifications/notifications.service';
+import { CRON_TZ } from '../../common/cron-tz';
+import { SIGNED_IN_USER_SQL } from '../../common/real-user';
+import { formatVnDate } from '../../common/vn-time';
+import { markCronSkipped, TrackCron } from '../../common/cron-run/track-cron';
+import { runExclusive } from '../../common/cron-leader/run-exclusive';
+
+/** Cờ bật nhắc mã đã lưu sắp hết hạn (tin trong app, KHÔNG gửi ZNS/email/SMS). Mặc định TẮT. */
+export const COUPON_CLAIM_EXPIRY_ENABLED_KEY = 'coupons.claim_expiry_notice_enabled';
+/** Mã còn chừng này giờ nữa là hết hạn thì nhắc. */
+export const COUPON_CLAIM_EXPIRY_WINDOW_HOURS = 48;
+/** Khoá khử trùng của một mã với một khách: tin chỉ một lần cho mỗi cặp (khách, mã), kể cả khi cron chạy lại hay chạy hai nơi. */
+export const couponClaimExpiryDedupeKey = (couponId: string): string => `coupon-claim-expiring:${couponId}`;
+
+export type CouponClaimExpiryResult = { skipped: 'RUNNING' | 'LOCKED' | 'DISABLED' | 'ERROR' } | { due: number; sent: number };
+
+interface DueClaim {
+  id: string;
+  couponId: string;
+  userId: string;
+  code: string;
+  endAt: Date;
+}
+
+/**
+ * Nhắc mã đã lưu sắp hết hạn, CHỈ trong app. Mỗi ngày một lượt (9h30 giờ VN): với mỗi dòng ví `coupon_claims` (mã ẩn khách đã nhận bằng thẻ in/link/gõ mã,
+ * scope CLAIM) mà mã còn hiệu lực (đang bật, đã tới ngày dùng, còn lượt dùng chung), hết hạn trong 48 giờ tới và khách CHƯA dùng (không có
+ * `coupon_redemptions` của cặp này), gửi một tin `VOUCHER_EXPIRING` trong app. Khử trùng bằng `dedupeKey` của thông báo (`coupon-claim-expiring:<mã>` cho
+ * từng khách): mỗi cặp một tin duy nhất, cron chạy lại sau lỗi thì nhắc nốt chỗ còn thiếu mà không nhắc lần hai. `inAppOnly`: không bao giờ gửi ZNS kể
+ * cả khi mẫu gắn mã ZNS. Khách đã tắt nhóm tin khuyến mãi thì `notify` tự bỏ qua. Chỉ tài khoản đã đăng nhập thật (không phải khách guest).
+ * Cờ tắt thì không đọc gì và không gửi gì.
+ */
+@Injectable()
+export class CouponClaimExpiryService {
+  private static readonly PAGE = 200;
+  /** 200 × 10 = 2.000 dòng/lượt; phần dư lượt sau lấy tiếp (mã còn hạn trong cửa sổ 48 giờ và chưa được nhắc). */
+  private static readonly MAX_PAGES = 10;
+  private static readonly LOCK_KEY = 'cron:lifecycle.coupon_claim_expiry';
+
+  private readonly logger = new Logger(CouponClaimExpiryService.name);
+  private running = false;
+
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly config: SystemConfigService,
+    private readonly notifications: NotificationsService,
+  ) {}
+
+  @Cron('30 9 * * *', { timeZone: CRON_TZ })
+  @TrackCron()
+  async sendClaimExpiryNotices(): Promise<CouponClaimExpiryResult> {
+    if (this.running) {
+      markCronSkipped('RUNNING');
+      return { skipped: 'RUNNING' };
+    }
+    this.running = true;
+    try {
+      if ((await this.config.get<boolean>(COUPON_CLAIM_EXPIRY_ENABLED_KEY, false)) !== true) {
+        markCronSkipped('DISABLED');
+        return { skipped: 'DISABLED' };
+      }
+      const run = await runExclusive(this.prisma, CouponClaimExpiryService.LOCK_KEY, () => this.processPages(new Date()));
+      if (!run.acquired) {
+        markCronSkipped('LOCKED');
+        return { skipped: 'LOCKED' };
+      }
+      return run.value;
+    } catch (err) {
+      this.logger.error(`sendClaimExpiryNotices lỗi: ${err instanceof Error ? err.message : err}`);
+      return { skipped: 'ERROR' };
+    } finally {
+      this.running = false;
+    }
+  }
+
+  async processPages(now: Date): Promise<{ due: number; sent: number }> {
+    const soon = new Date(now.getTime() + COUPON_CLAIM_EXPIRY_WINDOW_HOURS * 36e5);
+    let due = 0;
+    let sent = 0;
+    let cursor = '';
+    for (let page = 0; page < CouponClaimExpiryService.MAX_PAGES; page++) {
+      const rows = await this.prisma.$queryRaw<DueClaim[]>`
+        SELECT cc.id, cc."couponId", cc."userId", c.code, c."endAt"
+        FROM coupon_claims cc
+        JOIN coupons c ON c.id = cc."couponId"
+        WHERE c.scope::text = 'CLAIM'
+          -- Mã admin đã tắt, chưa tới ngày dùng hay hết lượt dùng chung thì checkout từ chối: nhắc "dùng ngay" sẽ sai.
+          AND c."isActive" = true
+          AND c."startAt" <= ${now}
+          AND c."endAt" >= ${now} AND c."endAt" <= ${soon}
+          AND (c."usageLimit" IS NULL OR c."usedCount" < c."usageLimit")
+          -- Khách đã dùng mã (dù một lần) thì không nhắc.
+          AND NOT EXISTS (SELECT 1 FROM coupon_redemptions r WHERE r."couponId" = cc."couponId" AND r."userId" = cc."userId")
+          -- Chỉ tài khoản đã đăng nhập thật (có chuông trong app); tài khoản guest_ không thấy tin.
+          AND EXISTS (SELECT 1 FROM users u WHERE u.id = cc."userId" AND ${SIGNED_IN_USER_SQL})
+          AND cc.id > ${cursor}
+        ORDER BY cc.id
+        LIMIT ${CouponClaimExpiryService.PAGE}`;
+      for (const row of rows) {
+        due++;
+        try {
+          await this.notifications.notify(
+            row.userId,
+            'VOUCHER_EXPIRING',
+            { code: row.code, expires: formatVnDate(row.endAt) },
+            { dedupeKey: couponClaimExpiryDedupeKey(row.couponId), inAppOnly: true },
+          );
+          sent++;
+        } catch (err) {
+          // Một dòng lỗi không dừng cả lô; không đánh dấu gì nên lượt sau thử lại đúng dòng này.
+          this.logger.error(`Nhắc mã sắp hết hạn lỗi (claim=${row.id}): ${err instanceof Error ? err.message : err}`);
+        }
+      }
+      if (rows.length < CouponClaimExpiryService.PAGE) break;
+      cursor = rows[rows.length - 1]!.id;
+    }
+    if (due) this.logger.log(`Nhắc mã đã lưu sắp hết hạn: ${sent}/${due} dòng.`);
+    return { due, sent };
+  }
+}
