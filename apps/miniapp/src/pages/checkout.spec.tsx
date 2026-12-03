@@ -4452,3 +4452,46 @@ describe('CheckoutPage — gói quà + thiệp (W139, cờ checkout.gift_wrap_en
     expect((await placeOrderClick()).giftWrap).toEqual({});
   });
 });
+
+describe('CheckoutPage — đặt đơn xong làm mới thẻ "Giỏ hàng đang chờ bạn" (W152)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    sessionStorage.clear();
+    localStorage.clear();
+    mocks.getCouponPreviews.mockResolvedValue([]);
+    mocks.getAddresses.mockResolvedValue([ADDRESS]);
+    mocks.getCart.mockResolvedValue(CART);
+    mocks.checkoutQuote.mockResolvedValue(QUOTE);
+    mocks.ensurePhone.mockResolvedValue('0900000000');
+    mocks.getWallet.mockResolvedValue({ walletBalance: 0 });
+    mocks.getLoyalty.mockResolvedValue({ pointsBalance: 0 });
+  });
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('đơn thành công làm mới khoá cart-waiting, đơn lỗi thì không', async () => {
+    const spy = vi.spyOn(QueryClient.prototype, 'invalidateQueries');
+    const keysOf = () => spy.mock.calls.map((c) => (c[0] as { queryKey: unknown[] }).queryKey[0]);
+
+    mocks.placeOrder.mockRejectedValueOnce(new HttpError('Bad Request', 'ERR_BAD_REQUEST', { status: 400, data: { statusCode: 400, message: 'Hết hàng' } }));
+    const failed = renderPage();
+    await placeOrderClick();
+    await waitFor(() => expect(mocks.openSnackbar).toHaveBeenCalled());
+    expect(keysOf()).not.toContain('cart-waiting');
+    failed.unmount();
+
+    vi.clearAllMocks();
+    spy.mockClear();
+    mocks.getAddresses.mockResolvedValue([ADDRESS]);
+    mocks.getCart.mockResolvedValue(CART);
+    mocks.checkoutQuote.mockResolvedValue(QUOTE);
+    mocks.getWallet.mockResolvedValue({ walletBalance: 0 });
+    mocks.getLoyalty.mockResolvedValue({ pointsBalance: 0 });
+    mocks.ensurePhone.mockResolvedValue('0900000000');
+    mocks.placeOrder.mockResolvedValue({ id: 'o1', code: 'TT001' });
+    renderPage();
+    await placeOrderClick();
+    await waitFor(() => expect(keysOf()).toContain('cart-waiting'));
+  });
+});

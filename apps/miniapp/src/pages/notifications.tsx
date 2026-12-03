@@ -50,6 +50,7 @@ import { Icon } from '../components/ui/icon';
 import { IconButton } from '../components/ui/icon-button';
 import { PageHeader } from '../components/ui/page-header';
 import { rowKeyboardProps } from '../components/ui/row-keyboard';
+import { SectionTitle } from '../components/ui/section-title';
 import { Heading, Text } from '../components/ui/text';
 import { ReorderSheet } from '../components/reorder/reorder-sheet';
 import { itemReorderTarget, type ReorderTarget } from '../components/reorder/reorder-types';
@@ -167,9 +168,7 @@ export default function NotificationsPage() {
   const cartWaitingCard = cartWaitingQ.data ? (
     <section aria-label={CART_WAITING_COPY.title} data-testid="cart-waiting">
       <Card variant="outline">
-        <Text variant="body-sm" as="div" style={{ fontWeight: 600 }}>
-          {CART_WAITING_COPY.title}
-        </Text>
+        <SectionTitle>{CART_WAITING_COPY.title}</SectionTitle>
         <Text variant="body-sm" tone="secondary" as="div">
           {CART_WAITING_COPY.sub(cartWaitingQ.data)}
         </Text>
@@ -396,7 +395,6 @@ export default function NotificationsPage() {
           <ErrorState message={getLoadErrorMessage(notifQ.error)} onRetry={() => notifQ.refetch()} />
         ) : list && list.length > 0 ? (
           <div className="tubu-nums" style={{ padding: 16, display: 'flex', flexDirection: 'column', gap: 8 }}>
-            {cartWaitingCard}
             <div role="group" aria-label="Lọc thông báo theo nhóm" data-notification-groups style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 'var(--space-inline-sm)' }}>
               {NOTIFICATION_GROUP_TABS.map((t) => (
                 <Chip key={t.key} selected={group === t.key} onPress={() => setGroup(t.key)}>
@@ -416,6 +414,7 @@ export default function NotificationsPage() {
                 </Text>
               </div>
             )}
+            {cartWaitingCard}
             {shown.map((n) => {
               const m = notificationMeta(n.templateCode);
               const unread = n.status !== 'READ';

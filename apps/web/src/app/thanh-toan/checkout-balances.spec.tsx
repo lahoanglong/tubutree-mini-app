@@ -51,7 +51,7 @@ afterEach(() => {
 });
 
 describe('/thanh-toan — đặt đơn xong làm mới số dư', () => {
-  it('đơn thành công làm mới me, wallet, wallet-txn và points-txn', async () => {
+  it('đơn thành công làm mới me, wallet, wallet-txn, points-txn và thẻ giỏ đang chờ (cart-waiting)', async () => {
     m.placeOrder.mockResolvedValue(ORDER);
     const spy = invalidated();
     const r = render(<CheckoutPage />);
@@ -61,7 +61,7 @@ describe('/thanh-toan — đặt đơn xong làm mới số dư', () => {
     click([...r.container.querySelectorAll('button')].find((b) => /^Đặt hàng/.test(b.textContent ?? ''))!);
     await flush(8);
     const keys = spy.mock.calls.map((c) => (c[0] as { queryKey: unknown[] }).queryKey[0]);
-    expect(keys).toEqual(expect.arrayContaining(['me', 'wallet', 'wallet-txn', 'points-txn']));
+    expect(keys).toEqual(expect.arrayContaining(['me', 'wallet', 'wallet-txn', 'points-txn', 'cart-waiting']));
   });
 
   it('đơn lỗi thì không làm mới số dư', async () => {
@@ -76,5 +76,6 @@ describe('/thanh-toan — đặt đơn xong làm mới số dư', () => {
     const keys = spy.mock.calls.map((c) => (c[0] as { queryKey: unknown[] }).queryKey[0]);
     expect(keys).not.toContain('wallet');
     expect(keys).not.toContain('points-txn');
+    expect(keys).not.toContain('cart-waiting');
   });
 });

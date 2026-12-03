@@ -41,6 +41,7 @@ import { giftTrialPlaceField, isGiftTrialError } from '@tubutree/app-core/commer
 import { clearContentTouch, contentSourceField } from '@tubutree/app-core/content/content-touch';
 import { checkoutPlaceHint, checkoutTotalText, markTransferOrderPlaced, paymentMethodCue, rememberRecentAddress } from '@tubutree/app-core/commerce/checkout-display';
 import { draftAddressId, saveCheckoutDraft, takeCheckoutDraft, type CheckoutDraft } from '@tubutree/app-core/commerce/checkout-draft';
+import { CART_WAITING_KEY } from '@tubutree/app-core/cart-waiting';
 import { fillCopy } from '@tubutree/app-core/shop-copy';
 import { shippingRowView } from '@tubutree/app-core/checkout-pickup-view';
 import { visibleGifts } from '@tubutree/app-core/checkout-pickup-state';
@@ -507,6 +508,7 @@ export default function CheckoutPage() {
       // Nhớ thông tin hoá đơn cho lần đặt sau (đỡ nhập lại).
       if (wantInvoice) saveInvoice(invoice);
       void queryClient.invalidateQueries({ queryKey: ['cart'] });
+      void queryClient.invalidateQueries({ queryKey: CART_WAITING_KEY });
       void queryClient.invalidateQueries({ queryKey: ['orders'] });
       rememberActiveOrder(browserStorage(), user?.id);
       if (pickup.applied) {

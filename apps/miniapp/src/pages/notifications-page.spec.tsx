@@ -1196,7 +1196,7 @@ describe('Trang Thông báo: thẻ "Giỏ hàng đang chờ bạn" (W152, cờ c
     mocks.cartWaiting = null;
   });
 
-  it('API trả thẻ: thẻ nêu số món và tên, nằm trên danh sách tin; "Xem giỏ hàng" mở /cart', async () => {
+  it('API trả thẻ: thẻ nêu số món và tên, nằm sau thanh lọc nhóm và trên danh sách tin, tên thẻ là heading cấp 2; "Xem giỏ hàng" mở /cart', async () => {
     mocks.cartWaiting = { card: CARD };
     renderPage();
     const card = await screen.findByTestId('cart-waiting');
@@ -1204,6 +1204,9 @@ describe('Trang Thông báo: thẻ "Giỏ hàng đang chờ bạn" (W152, cờ c
     expect(card).toHaveTextContent('Giỏ còn 3 món: Dầu gội, Nước rửa chén và 1 món khác.');
     const firstNotif = await screen.findByText('Đơn TT001 đã được xác nhận');
     expect(card.compareDocumentPosition(firstNotif) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    const chips = document.querySelector('[data-notification-groups]')!;
+    expect(chips.compareDocumentPosition(card) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(within(card).getByRole('heading', { level: 2, name: 'Giỏ hàng đang chờ bạn' })).toBeInTheDocument();
     fireEvent.click(within(card).getByText('Xem giỏ hàng'));
     expect(mocks.navigate).toHaveBeenCalledWith('/cart');
   });
