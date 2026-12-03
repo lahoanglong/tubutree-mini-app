@@ -1447,6 +1447,15 @@ describe('FlashSaleService.createSaleWithItems (ghi cả đợt một giao dịc
       $executeRaw: jest.fn(async () => {
         calls.push('lock');
       }),
+      // Khoá chia sẻ các phân loại (FOR SHARE) rồi đọc giá/tồn TRONG giao dịch, sau khoá.
+      $queryRaw: jest.fn(async () => {
+        calls.push('share-variations');
+        return [];
+      }),
+      variation: { findMany: jest.fn(async ({ where }: { where: { id: { in: string[] } } }) => {
+        calls.push('read-variations');
+        return (opts.variations ?? where.id.in.map((id) => VAR(id))).filter((v) => where.id.in.includes(v.id));
+      }) },
       flashSale: {
         create: jest.fn(async ({ data }: { data: Record<string, unknown> }) => {
           calls.push('sale');
@@ -1465,7 +1474,6 @@ describe('FlashSaleService.createSaleWithItems (ghi cả đợt một giao dịc
       },
     };
     const prisma = {
-      variation: { findMany: jest.fn(async ({ where }: { where: { id: { in: string[] } } }) => (opts.variations ?? where.id.in.map((id) => VAR(id))).filter((v) => where.id.in.includes(v.id))) },
       $transaction: jest.fn(async (cb: (t: typeof tx) => unknown) => cb(tx)),
     } as unknown as PrismaService;
     const cfg = { get: async <T>(k: string, fb?: T): Promise<T> => ((opts.cfg ?? {})[k] ?? fb) as T } as unknown as SystemConfigService;
@@ -1479,7 +1487,7 @@ describe('FlashSaleService.createSaleWithItems (ghi cả đợt một giao dịc
       { variationId: 'v2', flashPrice: 70_000, quota: 5, perUserLimit: 2 },
     ]);
     expect(sale.id).toBe('sale-1');
-    expect(calls).toEqual(['lock', 'sale', 'clash-check', 'items']);
+    expect(calls).toEqual(['lock', 'share-variations', 'read-variations', 'sale', 'clash-check', 'items']);
     expect(tx.flashSale.create.mock.calls[0]![0].data).toMatchObject({ title: 'Mừng 12.12', createdBy: 'adm' });
     const rows = (tx.flashSaleItem.createMany.mock.calls[0] as unknown as [{ data: Record<string, unknown>[] }])[0].data;
     expect(rows).toEqual([
@@ -1503,23 +1511,29 @@ describe('FlashSaleService.createSaleWithItems (ghi cả đợt một giao dịc
     expect(cardPriceEpoch()).toBe(before);
   });
 
-  it('luật từng dòng giống addItem, chạy lại trên giá đang bán đọc lúc ghi: giá flash không thấp hơn giá bán / vượt tồn kho → 400 trước khi mở giao dịch', async () => {
+  it('luật từng dòng giống addItem, chạy lại trên giá/tồn đọc TRONG giao dịch sau khoá: giá flash không thấp hơn giá bán, vượt tồn kho, hay giảm quá trần trên giá mới → 400, không tạo đợt', async () => {
     const a = setup({ variations: [VAR('v1', { retailPrice: 80_000 })] });
     await expect(a.svc.createSaleWithItems('adm', soon(), [{ variationId: 'v1', flashPrice: 80_000, quota: 1 }])).rejects.toThrow('thấp hơn giá đang bán');
-    expect(a.prisma.$transaction).not.toHaveBeenCalled();
+    expect(a.tx.flashSale.create).not.toHaveBeenCalled();
     const b = setup({ variations: [VAR('v1', { stock: 3 })] });
     await expect(b.svc.createSaleWithItems('adm', soon(), [{ variationId: 'v1', flashPrice: 50_000, quota: 4 }])).rejects.toThrow('vượt tồn kho');
-    expect(b.prisma.$transaction).not.toHaveBeenCalled();
+    expect(b.tx.flashSale.create).not.toHaveBeenCalled();
+    // Pancake vừa đẩy giá lên 400.000đ trong lúc đợi khoá: 80.000đ (kế hoạch giảm 20% trên 100.000đ) nay là giảm 80%, quá trần 90%? dùng trần cấu hình 50%.
+    const c = setup({ variations: [VAR('v1', { retailPrice: 400_000 })], cfg: { 'flashsale.max_discount_pct': 0.5 } });
+    await expect(c.svc.createSaleWithItems('adm', soon(), [{ variationId: 'v1', flashPrice: 80_000, quota: 1 }])).rejects.toThrow('giảm quá 50%');
+    expect(c.tx.flashSaleItem.createMany).not.toHaveBeenCalled();
   });
 
-  it('đầu vào sai: không có dòng, trùng phân loại, phân loại không tồn tại, khung giờ sai → 400, không giao dịch', async () => {
+  it('đầu vào sai: không có dòng, trùng phân loại, khung giờ sai → 400, không mở giao dịch; phân loại không tồn tại → 400, không tạo đợt', async () => {
     const s = setup({ variations: [VAR('v1')] });
     await expect(s.svc.createSaleWithItems('adm', soon(), [])).rejects.toThrow('Không có dòng nào');
     await expect(s.svc.createSaleWithItems('adm', soon(), [{ variationId: 'v1', flashPrice: 1, quota: 1 }, { variationId: 'v1', flashPrice: 1, quota: 1 }])).rejects.toThrow('hai lần');
+    expect(s.prisma.$transaction).not.toHaveBeenCalled();
     await expect(s.svc.createSaleWithItems('adm', soon(), [{ variationId: 'zz', flashPrice: 1, quota: 1 }])).rejects.toThrow('không tồn tại');
+    expect(s.tx.flashSale.create).not.toHaveBeenCalled();
     const bad = { title: 'x', startAt: new Date(Date.now() + 3 * 3_600_000).toISOString(), endAt: new Date(Date.now() + 3_600_000).toISOString() };
     await expect(s.svc.createSaleWithItems('adm', bad, [{ variationId: 'v1', flashPrice: 80_000, quota: 1 }])).rejects.toBeDefined();
-    expect(s.prisma.$transaction).not.toHaveBeenCalled();
+    expect(s.tx.flashSale.create).not.toHaveBeenCalled();
   });
 
   it('việc trong giao dịch (audit) ném lỗi → cả đợt quay lại, lỗi lan ra, không báo giá đổi; nhận đúng giá trị thực ghi (suất mỗi khách)', async () => {
@@ -1540,7 +1554,8 @@ describe('FlashSaleService.createSaleWithItems (ghi cả đợt một giao dịc
     const ids = Array.from({ length: 500 }, (_, i) => `v${i}`);
     const { svc, prisma, tx } = setup();
     await svc.createSaleWithItems('adm', soon(), ids.map((variationId) => ({ variationId, flashPrice: 80_000, quota: 10 })));
-    expect((prisma.variation.findMany as jest.Mock).mock.calls).toHaveLength(1);
+    expect(tx.variation.findMany.mock.calls).toHaveLength(1);
+    expect(tx.$queryRaw).toHaveBeenCalledTimes(1);
     expect(prisma.$transaction).toHaveBeenCalledTimes(1);
     expect(tx.flashSaleItem.createMany).toHaveBeenCalledTimes(1);
     expect(tx.flashSaleItem.findFirst).toHaveBeenCalledTimes(1);

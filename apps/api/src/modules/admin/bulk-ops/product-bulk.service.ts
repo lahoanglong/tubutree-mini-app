@@ -74,7 +74,15 @@ export class ProductBulkService {
           const blocked = activeChangeProblem(cur, cur._count.variations, w.isActive!);
           if (blocked) throw new ConflictException(`Sản phẩm "${l.productName}" vừa đổi: ${blocked.message} Xem trước lại rồi áp dụng.`);
           const res = await tx.product.updateMany({
-            where: { id: l.productId, isActive: !w.isActive, storefrontId: cur.storefrontId, pancakeHold: cur.pancakeHold, approvalStatus: cur.approvalStatus },
+            where: {
+              id: l.productId,
+              isActive: !w.isActive,
+              storefrontId: cur.storefrontId,
+              pancakeHold: cur.pancakeHold,
+              approvalStatus: cur.approvalStatus,
+              // Bật hiện: Pancake có thể vừa tắt phân loại đang bán cuối cùng giữa lúc đọc và lúc ghi (sản phẩm lên kệ mà không mua được).
+              ...(w.isActive ? { variations: { some: { isActive: true } } } : {}),
+            },
             data: { isActive: w.isActive },
           });
           if (res.count === 0) throw new ConflictException(`Sản phẩm "${l.productName}" vừa được sửa ở nơi khác. Xem trước lại rồi áp dụng.`);

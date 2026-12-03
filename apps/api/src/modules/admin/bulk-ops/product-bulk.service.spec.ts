@@ -93,7 +93,7 @@ describe('ProductBulkService — VISIBILITY', () => {
     expect(updateMany).not.toHaveBeenCalled();
     const res = await svc.apply('admin-1', op, plan.planHash);
     expect(res).toEqual({ kind: 'VISIBILITY', applied: 1, skipped: 1 });
-    expect(updateMany).toHaveBeenCalledWith({ where: { id: 'p2', isActive: false, storefrontId: null, pancakeHold: null, approvalStatus: 'APPROVED' }, data: { isActive: true } });
+    expect(updateMany).toHaveBeenCalledWith({ where: { id: 'p2', isActive: false, storefrontId: null, pancakeHold: null, approvalStatus: 'APPROVED', variations: { some: { isActive: true } } }, data: { isActive: true } });
     expect(prisma.$transaction).toHaveBeenCalledTimes(1);
     expect(auditCreate).toHaveBeenCalledTimes(1);
     const data = auditCreate.mock.calls[0]![0].data;
@@ -138,12 +138,15 @@ describe('ProductBulkService — VISIBILITY', () => {
     await expect(gone.svc.apply('a', op, plan.planHash)).rejects.toThrow('không còn nữa');
   });
 
-  it('điều kiện ghi mang đúng trường vừa đọc trong giao dịch (hold/duyệt/gian hàng): đổi giữa đọc và ghi thì ghi trả 0 → 409', async () => {
-    const { svc, updateMany } = setup([P2]);
-    const op: ProductBulkOp = { kind: 'VISIBILITY', productIds: ['p2'], isActive: true };
-    const plan = await svc.preview(op);
-    await svc.apply('a', op, plan.planHash);
-    expect(updateMany.mock.calls[0]![0].where).toEqual({ id: 'p2', isActive: false, storefrontId: null, pancakeHold: null, approvalStatus: 'APPROVED' });
+  it('điều kiện ghi mang đúng trường vừa đọc trong giao dịch (hold/duyệt/gian hàng); bật hiện còn đòi có phân loại đang bán, ẩn thì không', async () => {
+    const show = setup([P2]);
+    const showOp: ProductBulkOp = { kind: 'VISIBILITY', productIds: ['p2'], isActive: true };
+    await show.svc.apply('a', showOp, (await show.svc.preview(showOp)).planHash);
+    expect(show.updateMany.mock.calls[0]![0].where).toEqual({ id: 'p2', isActive: false, storefrontId: null, pancakeHold: null, approvalStatus: 'APPROVED', variations: { some: { isActive: true } } });
+    const hide = setup([P1]);
+    const hideOp: ProductBulkOp = { kind: 'VISIBILITY', productIds: ['p1'], isActive: false };
+    await hide.svc.apply('a', hideOp, (await hide.svc.preview(hideOp)).planHash);
+    expect(hide.updateMany.mock.calls[0]![0].where).toEqual({ id: 'p1', isActive: true, storefrontId: null, pancakeHold: null, approvalStatus: 'APPROVED' });
   });
 
   it('không có dòng nào áp dụng được → 400', async () => {
