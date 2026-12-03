@@ -10,6 +10,7 @@ import { Button } from '../ui/button';
 import { Skeleton } from '../ui/skeleton';
 import { SR_ONLY } from '../ui/sr-only';
 import { Heading, Text } from '../ui/text';
+import '../../css/ctv-featured.css';
 
 export interface AffiliateFeaturedProductsProps {
   /** Danh sách đã xếp sẵn (`featuredAffiliateProducts`); null khi đang tải. */

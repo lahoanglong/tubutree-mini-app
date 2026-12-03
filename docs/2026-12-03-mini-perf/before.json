@@ -1,0 +1,27 @@
+{
+  "entry": "index.pk9Wdsq.module.js",
+  "totalRaw": 2391877,
+  "jsFiles": 220,
+  "entryRaw": 269498,
+  "entryGzip": 98969,
+  "startupChunks": [
+    "index.pk9Wdsq.module.js",
+    "vendor-react.CA3Tj6G.module.js",
+    "vendor-state.DXps5Mp.module.js",
+    "vendor-zmp-sdk.uKFPMGO.module.js"
+  ],
+  "startupJsRaw": 545095,
+  "startupJsGzip": 185504,
+  "startupCssGzip": 11989,
+  "startupCssRaw": 56354,
+  "pages": {
+    "home-below": 17126,
+    "browse": 29894,
+    "product-detail": 110351,
+    "cart": 45906,
+    "checkout": 55627,
+    "profile": 22503,
+    "order-detail": 61152,
+    "game": 80867
+  }
+}

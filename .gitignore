@@ -72,3 +72,4 @@ scripts/uiux/.probe/
 # khối hoàn tác.
 .demo-cleanup-*
 docs/2026-10-31-shop-redesign/screens/
+.perf/

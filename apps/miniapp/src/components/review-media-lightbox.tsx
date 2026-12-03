@@ -4,6 +4,7 @@ import { Check, ChevronLeft, ChevronRight, ShoppingCart, Star, X } from 'lucide-
 import { lightboxCounter, lightboxStep, swipeDirection, type ReviewMediaItem } from '@tubutree/app-core/commerce/review-media';
 import { fillCopy } from '@tubutree/app-core/shop-copy';
 import { hideBrokenImage } from '@tubutree/app-core/image-fallback';
+import '../css/review-lightbox.css';
 
 export interface ReviewMediaLightboxProps {
   open: boolean;

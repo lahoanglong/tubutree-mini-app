@@ -66,7 +66,7 @@ function Bubble({ item }: { item: ChatItem }) {
         }}
       >
         {item.imageUrl && (
-          <img src={item.imageUrl} alt="Ảnh đã gửi" style={{ display: 'block', maxWidth: '100%', borderRadius: 'var(--radius-control)', marginBottom: item.body ? 6 : 0 }} onError={hideBrokenImage} />
+          <img src={item.imageUrl} alt="Ảnh đã gửi" loading="lazy" decoding="async" style={{ display: 'block', maxWidth: '100%', borderRadius: 'var(--radius-control)', marginBottom: item.body ? 6 : 0 }} onError={hideBrokenImage} />
         )}
         {item.body && <Text variant="body-md" tone="primary" style={{ color: 'inherit' }}>{item.body}</Text>}
       </div>

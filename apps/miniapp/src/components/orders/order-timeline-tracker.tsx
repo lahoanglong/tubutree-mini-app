@@ -9,6 +9,7 @@ import { Icon } from '../ui/icon';
 import { SR_ONLY } from '../ui/sr-only';
 import { Text } from '../ui/text';
 import { TrackEventsList } from './track-events-list';
+import '../../css/order-timeline.css';
 
 type JourneyExtras = Partial<Pick<OrderJourneyStep, 'eta' | 'events' | 'notice' | 'stale'>>;
 

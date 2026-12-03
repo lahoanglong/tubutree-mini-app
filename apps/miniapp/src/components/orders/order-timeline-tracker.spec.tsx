@@ -142,7 +142,7 @@ describe('OrderTimelineTracker layout="journey" (cờ orders.timeline_v2_enabled
 });
 
 describe('thanh tiến trình: CSS', () => {
-  const css = readFileSync(resolve(__dirname, '../../css/tokens.css'), 'utf8');
+  const css = readFileSync(resolve(__dirname, '../../css/order-timeline.css'), 'utf8');
 
   it('nhấp nhô chỉ nằm trong media no-preference; giảm chuyển động thì viền sáng đứng yên', () => {
     const at = css.indexOf('animation: order-step-glow');
