@@ -14,7 +14,7 @@ const prisma = new PrismaClient();
 
 async function main() {
   const rows = await prisma.review.findMany({
-    where: { source: { not: 'APP' } },
+    where: { source: { not: 'APP' }, isVisible: true },
     select: {
       id: true,
       images: true,

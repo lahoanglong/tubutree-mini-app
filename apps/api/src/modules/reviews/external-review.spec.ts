@@ -256,6 +256,8 @@ describe('ReviewsService.importExternal: chặn gắn ảnh/đánh giá vào s�
     expect(r.created).toBe(2);
     expect(r.skipped.map((s) => s.externalReviewId)).toEqual(['a', 'b']);
     expect(r.skipped[0]!.reason).toMatch(/nhiều loại hàng/);
+    expect(r.skipped[0]!.reason).toMatch(/confirmProductMatch/);
+    expect(r.skipped[0]!.reason).not.toMatch(/gắn đúng sản phẩm/);
     expect(r.skipped[1]!.reason).toMatch(/hương\/loại khác/);
   });
 
@@ -265,5 +267,13 @@ describe('ReviewsService.importExternal: chặn gắn ảnh/đánh giá vào s�
     expect(r.created).toBe(1);
     expect(r.skipped).toEqual([]);
     expect(created).toHaveLength(1);
+  });
+
+  it('bản trùng mã có confirmProductMatch=true vẫn được nhập dù bản đầu bị chặn; skipped giữ thứ tự dòng', async () => {
+    const { svc, created } = make();
+    const multi = 'Ngâm Rửa Thực Phẩm|Vệ Sinh Bồn Cầu|Giặt Cam';
+    const r = await svc.importExternal([item('x', multi), item('y', multi), item('x', multi, { confirmProductMatch: true })]);
+    expect(created.map((c) => c.externalReviewId)).toEqual(['SHOPEE:x']);
+    expect(r.skipped.map((s) => s.index)).toEqual([0, 1]);
   });
 });

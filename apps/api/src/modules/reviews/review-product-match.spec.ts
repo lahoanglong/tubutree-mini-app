@@ -44,4 +44,21 @@ describe('assessReviewProductMatch (W104: ảnh review gắn nhầm sản phẩm
   it('chữ hoa/thường và dấu không ảnh hưởng', () => {
     expect(P('NƯỚC LAU SÀN SẢ CHANH FUWA3E 100ML', 'vệ sinh bồn cầu|ve sinh bon cau').level).toBe('multi');
   });
+
+  it('tin ghi đủ tên sản phẩm khác (rửa chén, lau sàn) vẫn là multi dù trùng chữ "Nước", "Fuwa3e", "Cam"', () => {
+    expect(P('Nước giặt hương Cam Fuwa3e 500ml', 'Nước rửa chén Fuwa3e hương Cam|Nước giặt Fuwa3e hương Cam').level).toBe('multi');
+    expect(P('Nước giặt hương Cam Fuwa3e 500ml', 'Nước lau sàn Fuwa3e hương Cam').level).toBe('multi');
+  });
+
+  it('chữ thường ngày trùng chữ loại hàng khi bỏ dấu (thơm lâu, bốn chai, cầu vồng) không bị coi là loại hàng khác', () => {
+    expect(P('Nước giặt hương Cam Fuwa3e 500ml', 'Thơm lâu 500ml').level).not.toBe('multi');
+    expect(P('Nước giặt hương Cam Fuwa3e 500ml', 'Combo bốn chai').level).toBe('ok');
+    expect(P('Nước giặt hương Cam Fuwa3e 500ml', 'Cầu vồng').level).not.toBe('multi');
+  });
+
+  it('số lượng, quà, hạn dùng, tên nhãn viết tắt không làm tin đúng sản phẩm thành sibling', () => {
+    for (const label of ['Combo x2', 'Cam x2', '500ml x3', 'Mua 1', '1 thùng (24 chai)', 'Cam 500ml (date 2027)', 'Fuwa Cam 500ml', 'Chai 500ml + túi refill 500ml']) {
+      expect(P('Nước giặt hương Cam Fuwa3e 500ml', label).level).toBe('ok');
+    }
+  });
 });
