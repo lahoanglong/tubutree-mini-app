@@ -89,7 +89,7 @@ export default defineConfig(({ command, mode }) => {
       // không hỗ trợ modulepreload (WebKit trước iOS 17) thì hàm preload của Vite tự dùng rel="preload" as="script", phụ thuộc vẫn tải song song.
       modulePreload: { polyfill: false, resolveDependencies: trim.resolveDependencies },
       minify: 'terser',
-      terserOptions: { ecma: 2020, module: true, compress: { passes: 3 }, format: { comments: false } },
+      terserOptions: { ecma: 2020, module: true, compress: { passes: 8, keep_fargs: false, unsafe_arrows: true, unsafe_methods: true, hoist_props: true }, format: { comments: false } },
       rollupOptions: {
         treeshake: { moduleSideEffects: (id) => !PURE_LAZY_MODULES.test(id) },
         output: {
