@@ -10,6 +10,7 @@ import type { ConfigSeed } from '../../src/modules/system-config/config-seed';
  * reference-config-selection.spec.ts đỏ để buộc người thêm khoá quyết định nạp hay loại.
  */
 export const REFERENCE_CONFIG_PREFIXES: readonly string[] = [
+  'campaign',
   'loyalty',
   'voucher',
   'coupon',
@@ -129,6 +130,7 @@ export interface ExtraConfig extends ConfigSeed {
   fallbackSource: { file: string; text: string };
 }
 
+const TET_LANDING = 'src/modules/campaigns/tet-landing.ts';
 const FEED = 'src/modules/feed/community-feed.service.ts';
 const PUBLIC_CONFIG = 'src/modules/system-config/public-config.ts';
 const COMMISSION_RATE = 'src/modules/affiliate/commission-rate-csv.ts';
@@ -147,6 +149,10 @@ const GOODWILL_NOTICE = 'src/modules/loyalty/goodwill-notice.service.ts';
 const GAME_ARCADE_CONFIG = 'src/modules/game/game-arcade.constants.ts';
 
 export const EXTRA_CONFIGS: readonly ExtraConfig[] = [
+  // Trang landing Tết /tet (tubu-w99): mặc định TẮT, chữ mùa chờ chủ duyệt; khoá chưa bật thì /tet trả 404 và không vào sitemap.
+  { key: 'campaign.tet_landing_enabled', value: false, category: 'campaign', description: 'Bật trang landing Tết /tet trên web (khối combo Tết, đếm ngược, banner mã giảm giá). Tắt thì /tet trả 404 và không có trong sitemap. Chỉ bật sau khi chủ duyệt chữ mùa.', fallbackSource: { file: TET_LANDING, text: 'config.get<unknown>(TET_LANDING_ENABLED_KEY, false)' } },
+  { key: 'campaign.tet_landing_countdown_to', value: '2026-12-12T16:59:59.000Z', category: 'campaign', description: 'Mốc đếm ngược trên /tet, dạng ISO (UTC). Mặc định 23:59:59 ngày 12/12/2026 giờ Việt Nam. Qua mốc thì khối đếm ngược ẩn.', fallbackSource: { file: TET_LANDING, text: "export const TET_DEFAULT_COUNTDOWN_TO = '2026-12-12T16:59:59.000Z';" } },
+  { key: 'campaign.tet_landing_coupon_code', value: '', category: 'campaign', description: 'Mã giảm giá hiện ở banner /tet (để trống = không banner). Chỉ hiện khi mã đang hiệu lực, còn lượt và thuộc loại công khai; mã tắt, hết hạn hay hết lượt tự ẩn.', fallbackSource: { file: TET_LANDING, text: "config.get<unknown>(TET_LANDING_COUPON_KEY, '')" } },
   { key: 'community.rep_post', value: 5, category: 'community', description: 'Điểm uy tín cộng cho người có bài cộng đồng được đăng', fallbackSource: { file: FEED, text: "get<number>('community.rep_post', 5)" } },
   { key: 'community.rep_answer', value: 2, category: 'community', description: 'Điểm uy tín cộng cho người trả lời bài của người khác', fallbackSource: { file: FEED, text: "get<number>('community.rep_answer', 2)" } },
   { key: 'community.rep_best', value: 10, category: 'community', description: 'Điểm uy tín cộng cho câu trả lời được chọn hay nhất (lần chọn đầu)', fallbackSource: { file: FEED, text: "get<number>('community.rep_best', 10)" } },

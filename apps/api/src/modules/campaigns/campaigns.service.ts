@@ -4,6 +4,8 @@ import { paginated } from '../../common/pagination';
 import { publicImage } from '../../common/public-image';
 import { PrismaService } from '../../prisma/prisma.service';
 import { CatalogService } from '../catalog/catalog.service';
+import { SystemConfigService } from '../system-config/system-config.service';
+import { readTetLanding, type TetLandingDTO } from './tet-landing';
 import { PUBLIC_PRODUCT_WHERE } from '../catalog/public-product';
 import { channelProductWhere } from '../catalog/miniapp-restricted';
 import { listLiveBanners, listPublicCampaignSlugs, liveWhere, type CampaignBannerDTO, type CampaignSlugDTO } from './campaign-public';
@@ -59,7 +61,12 @@ export class CampaignsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly catalog: CatalogService,
+    private readonly config: SystemConfigService,
   ) {}
+
+  tetLanding(): Promise<TetLandingDTO> {
+    return readTetLanding(this.config, this.prisma);
+  }
 
   listPublic(placement: CampaignPlacement, audience?: 'NEW' | 'RETURNING'): Promise<CampaignBannerDTO[]> {
     return listLiveBanners(this.prisma, placement, { ...(audience ? { audience } : {}) });

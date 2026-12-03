@@ -3,6 +3,7 @@ import { Public } from '../../common/decorators/public.decorator';
 import { PublicCache } from '../../common/decorators/public-cache.decorator';
 import { PaginationQuery } from '../../common/pagination';
 import { CampaignsService } from './campaigns.service';
+import { type TetLandingDTO } from './tet-landing';
 import { CampaignListQuery } from './dto/campaign-query.dto';
 
 /** Banner và trang chiến dịch: công khai, không phụ thuộc người gọi nên cache chung (lọc loại khách làm ở máy khách, trừ khi hỏi `audience`). */
@@ -15,6 +16,14 @@ export class CampaignsController {
   @Get()
   list(@Query() q: CampaignListQuery) {
     return this.campaigns.listPublic(q.placement, q.audience);
+  }
+
+  /** Cờ + mốc đếm ngược + mã banner của trang `/tet` (tắt thì không lộ gì). Khai trước `:slug`. */
+  @Public()
+  @PublicCache('CATALOG')
+  @Get('tet-landing')
+  tetLanding(): Promise<TetLandingDTO> {
+    return this.campaigns.tetLanding();
   }
 
   /** Slug + ngày sửa cho sitemap web. Phải khai trước `:slug`: Express khớp route theo thứ tự khai. */
