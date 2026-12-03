@@ -223,8 +223,8 @@ describe('formatSold — kiểu Shopee', () => {
     expect(formatSold(1234)).toBe('Đã bán 1,2k+');
   });
 
-  it('biên 999.999 → "1tr+" (không in "1000k+")', () => {
-    expect(formatSold(999_999)).toBe('Đã bán 1tr+');
+  it('biên 999.999 → "999,9k+" (làm tròn xuống: không in "1000k+" và không nói quá "1tr+")', () => {
+    expect(formatSold(999_999)).toBe('Đã bán 999,9k+');
   });
 
   it('≥ 1 triệu → rút gọn "tr+"', () => {

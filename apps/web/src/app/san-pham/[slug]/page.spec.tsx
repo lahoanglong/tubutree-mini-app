@@ -810,7 +810,7 @@ describe('/san-pham/[slug] — đủ chức năng như Mini App', () => {
     const c = await mount();
     expect(c.querySelector('button[aria-label="Thêm yêu thích"]')).not.toBeNull();
     expect(c.querySelector('[data-testid="pdp-rating"]')!.textContent).toContain('4,5 · 8 đánh giá');
-    expect(c.textContent).toContain('Đã bán 1,3k+');
+    expect(c.textContent).toContain('Đã bán 1,2k+');
   });
 
   it('hàng Tubu: có nút "Định kỳ" trong dải chọn cách mua (bấm thì có dòng Đặt định kỳ) và Mở nhóm mua chung', async () => {
