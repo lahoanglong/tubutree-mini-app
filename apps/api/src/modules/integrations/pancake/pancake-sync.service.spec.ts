@@ -1662,3 +1662,132 @@ describe('PancakeSyncService — chữ catalog admin đã duyệt không bị đ
     expect(data).not.toHaveProperty('ingredients');
   });
 });
+
+// tubu-w136: bảng ca biên giá cho đợt 12.12. Mỗi dòng là MỘT hợp đồng: Pancake gửi gì, DB đã có gì, thì khách thấy giá nào. Dòng đỏ nghĩa là lượt đồng bộ 15 phút
+// sắp bán sai giá (0đ, 880đ, giá vô lý, giá khuyến mãi đảo) hoặc xoá hiệu ứng giảm giá đang chạy.
+describe('đồng bộ giá Pancake: bảng ca biên giá (tubu-w136)', () => {
+  const run = async (prev: unknown, v: Record<string, unknown>) => {
+    const prisma = makePrisma({ variation: { findUnique: jest.fn().mockResolvedValue(prev) } });
+    const warn = jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+    try {
+      await new PancakeSyncService(prisma, makeClient([[product('a', [v])]]), lifecycle).syncProducts('2026-10-13T00:00:00.000Z');
+    } finally {
+      warn.mockRestore();
+    }
+    return mk(prisma).variation.upsert.mock.calls[0][0] as { create: Record<string, unknown>; update: Record<string, unknown> };
+  };
+  const INT4_OVER = 2_147_483_648;
+  const NO_PRICE = { retailPrice: 0, isActive: false, pancakeHold: 'NO_PRICE' };
+
+  describe('biến thể MỚI (chưa có trong DB)', () => {
+    it.each<[string, Record<string, unknown>, Record<string, unknown>]>([
+      ['giá bình thường, không giá khuyến mãi', { retail_price: 100_000 }, { retailPrice: 100_000, salePrice: null }],
+      ['giá chuỗi ngăn nghìn "1.200.000"', { retail_price: '1.200.000' }, { retailPrice: 1_200_000, salePrice: null }],
+      ['giá đúng ngưỡng lỗi 1.000đ: coi như không có giá, ngừng bán', { retail_price: 1_000 }, NO_PRICE],
+      ['giá 880đ (sót từ sàn): ngừng bán', { retail_price: 880 }, NO_PRICE],
+      ['giá 1.001đ (vừa qua ngưỡng): nhận', { retail_price: 1_001 }, { retailPrice: 1_001, salePrice: null }],
+      ['giá 0đ: ngừng bán, không bao giờ hiện 0đ', { retail_price: 0 }, NO_PRICE],
+      ['giá vô lý lớn hơn cột Int: ngừng bán', { retail_price: INT4_OVER }, NO_PRICE],
+      ['giá âm: ngừng bán', { retail_price: -50_000 }, NO_PRICE],
+      ['không có retail_price: ngừng bán', { retail_price: undefined }, NO_PRICE],
+      ['khuyến mãi 1.000đ (giá lỗi): bỏ khuyến mãi, bán giá gốc', { retail_price: 100_000, sale_price: 1_000 }, { retailPrice: 100_000, salePrice: null }],
+      ['khuyến mãi 1.001đ thấp hơn giá gốc: nhận', { retail_price: 100_000, sale_price: 1_001 }, { retailPrice: 100_000, salePrice: 1_001 }],
+      ['khuyến mãi hợp lệ', { retail_price: 100_000, sale_price: 79_000 }, { retailPrice: 100_000, salePrice: 79_000 }],
+      ['khuyến mãi bằng giá gốc: bỏ', { retail_price: 100_000, sale_price: 100_000 }, { retailPrice: 100_000, salePrice: null }],
+      ['khuyến mãi cao hơn giá gốc (đảo giá): bỏ', { retail_price: 100_000, sale_price: 150_000 }, { retailPrice: 100_000, salePrice: null }],
+      ['khuyến mãi 0 hoặc âm: bỏ', { retail_price: 100_000, sale_price: 0 }, { retailPrice: 100_000, salePrice: null }],
+      ['khuyến mãi vô lý lớn hơn cột Int: bỏ', { retail_price: 100_000, sale_price: INT4_OVER }, { retailPrice: 100_000, salePrice: null }],
+      ['ẩn trên StoreCake (is_hidden): vẫn bán đúng giá, không bị giữ', { retail_price: 100_000, is_hidden: true }, { retailPrice: 100_000, salePrice: null }],
+    ])('%s', async (_label, v, expected) => {
+      const { create } = await run(null, variation('v-a', v));
+      expect(create).toMatchObject(expected);
+      if (expected === NO_PRICE) expect(create.isActive).toBe(false);
+      else expect(create.pancakeHold ?? null).toBeNull();
+    });
+  });
+
+  describe('biến thể ĐÃ có giá (đang bán 125.000đ, khuyến mãi 99.000đ)', () => {
+    const prev = { retailPrice: 125_000, salePrice: 99_000, isActive: true, pancakeHold: null };
+    // `kept` = trường KHÔNG được xuất hiện trong lệnh ghi (giữ nguyên giá cũ).
+    it.each<[string, Record<string, unknown>, Record<string, unknown>, string[]]>([
+      ['giá mới hợp lệ, khuyến mãi mới hợp lệ', { retail_price: 130_000, sale_price: 110_000 }, { retailPrice: 130_000, salePrice: 110_000 }, []],
+      ['Pancake bỏ khuyến mãi (sale_price = 0): về giá gốc', { retail_price: 130_000, sale_price: 0 }, { retailPrice: 130_000, salePrice: null }, []],
+      ['giá gốc 1.000đ (lỗi): giữ giá cũ, vẫn bán', { retail_price: 1_000 }, {}, ['retailPrice', 'salePrice', 'isActive']],
+      ['giá gốc 0đ: giữ giá cũ, vẫn bán', { retail_price: 0 }, {}, ['retailPrice', 'salePrice', 'isActive']],
+      ['giá vô lý lớn hơn cột Int: giữ giá cũ, vẫn bán', { retail_price: INT4_OVER }, {}, ['retailPrice', 'salePrice', 'isActive']],
+      ['giá gốc vắng: giữ giá cũ, vẫn bán', { retail_price: undefined }, {}, ['retailPrice', 'salePrice', 'isActive']],
+      ['khuyến mãi 880đ (lỗi), khuyến mãi cũ còn hợp lệ: giữ khuyến mãi cũ, không nhảy lên giá gốc', { retail_price: 130_000, sale_price: 880 }, { retailPrice: 130_000, salePrice: 99_000 }, []],
+      ['khuyến mãi 880đ nhưng giá gốc mới hạ xuống dưới khuyến mãi cũ: bỏ khuyến mãi, không giữ giá cao hơn gốc', { retail_price: 90_000, sale_price: 880 }, { retailPrice: 90_000, salePrice: null }, []],
+      ['khuyến mãi đảo (cao hơn giá gốc): bỏ khuyến mãi', { retail_price: 100_000, sale_price: 150_000 }, { retailPrice: 100_000, salePrice: null }, []],
+      ['ẩn trên StoreCake (is_hidden): giá vẫn cập nhật, vẫn bán', { retail_price: 130_000, is_hidden: true }, { retailPrice: 130_000 }, ['isActive']],
+    ])('%s', async (_label, v, expected, kept) => {
+      const { update } = await run(prev, variation('v-a', v));
+      expect(update).toMatchObject(expected);
+      for (const k of kept) expect(update).not.toHaveProperty(k);
+    });
+
+    it('cặp giá gạch ngang web giữ (giá KM web = giá Pancake, giá gốc web cao hơn) khi Pancake không gửi sale_price: không bị xoá hiệu ứng giảm', async () => {
+      const strike = { retailPrice: 150_000, salePrice: 120_000, isActive: true, pancakeHold: null };
+      const { update } = await run(strike, variation('v-a', { retail_price: 120_000 }));
+      expect(update).toMatchObject({ retailPrice: 150_000, salePrice: 120_000 });
+    });
+
+    it('cùng cặp nhưng Pancake có gửi sale_price (null/0): theo Pancake, bỏ gạch ngang', async () => {
+      const strike = { retailPrice: 150_000, salePrice: 120_000, isActive: true, pancakeHold: null };
+      const { update } = await run(strike, variation('v-a', { retail_price: 120_000, sale_price: 0 }));
+      expect(update).toMatchObject({ retailPrice: 120_000, salePrice: null });
+    });
+  });
+
+  describe('biến thể đang bị đồng bộ giữ / do người tắt', () => {
+    it('đang giữ NO_PRICE mà Pancake vẫn không có giá dùng được (880đ): giữ nguyên, không mở bán', async () => {
+      const held = { retailPrice: 0, salePrice: null, isActive: false, pancakeHold: 'NO_PRICE' };
+      const { update } = await run(held, variation('v-a', { retail_price: 880 }));
+      expect(update).not.toHaveProperty('isActive');
+      expect(update.pancakeHold ?? 'NO_PRICE').toBe('NO_PRICE');
+    });
+
+    it('đang giữ REMOVED, Pancake quay lại với giá 880đ (lỗi): không mở bán bằng giá cũ', async () => {
+      const removed = { retailPrice: 125_000, salePrice: null, isActive: false, pancakeHold: 'REMOVED' };
+      const { update } = await run(removed, variation('v-a', { retail_price: 880 }));
+      expect(update).not.toMatchObject({ isActive: true });
+    });
+
+    it('đang giữ NO_PRICE, Pancake có giá thật: mở bán đúng giá đó', async () => {
+      const held = { retailPrice: 0, salePrice: null, isActive: false, pancakeHold: 'NO_PRICE' };
+      const { update } = await run(held, variation('v-a', { retail_price: 45_000 }));
+      expect(update).toMatchObject({ retailPrice: 45_000, isActive: true, pancakeHold: null });
+    });
+
+    it('admin tự tắt (isActive=false, không có pancakeHold): đồng bộ cập nhật giá nhưng KHÔNG tự bật lại', async () => {
+      const adminOff = { retailPrice: 125_000, salePrice: null, isActive: false, pancakeHold: null };
+      const { update } = await run(adminOff, variation('v-a', { retail_price: 130_000 }));
+      expect(update).toMatchObject({ retailPrice: 130_000 });
+      expect(update).not.toHaveProperty('isActive');
+    });
+  });
+
+  describe('biến thể MỚI trong sản phẩm đã có', () => {
+    it('sản phẩm đang bán thêm một biến thể mới có giá: biến thể mở bán, giá cơ sở sản phẩm không bị kéo về 0', async () => {
+      const prisma = makePrisma({
+        product: { findUnique: jest.fn().mockResolvedValue({ id: 'p-a', pancakeId: 'a', basePrice: 100_000, isActive: true, pancakeHold: null, forSegment: ['x'], images: [] }) },
+      });
+      const p = product('a', [variation('v-old', { retail_price: 100_000 }), variation('v-new', { retail_price: 180_000 })]);
+      await new PancakeSyncService(prisma, makeClient([[p]]), lifecycle).syncProducts('2026-10-13T00:00:00.000Z');
+      const calls = mk(prisma).variation.upsert.mock.calls.map(([a]) => a as { create: Record<string, unknown> });
+      expect(calls.find((c) => c.create.pancakeId === 'v-new')!.create).toMatchObject({ retailPrice: 180_000 });
+      expect(mk(prisma).product.update.mock.calls[0][0].data.basePrice).toBeGreaterThan(0);
+    });
+
+    it('biến thể mới không giá cạnh biến thể có giá: chỉ biến thể đó ngừng bán, sản phẩm vẫn bán', async () => {
+      const prisma = makePrisma({
+        product: { findUnique: jest.fn().mockResolvedValue({ id: 'p-a', pancakeId: 'a', basePrice: 100_000, isActive: true, pancakeHold: null, forSegment: ['x'], images: [] }) },
+      });
+      const p = product('a', [variation('v-old', { retail_price: 100_000 }), variation('v-new', { retail_price: 880 })]);
+      await new PancakeSyncService(prisma, makeClient([[p]]), lifecycle).syncProducts('2026-10-13T00:00:00.000Z');
+      const calls = mk(prisma).variation.upsert.mock.calls.map(([a]) => a as { create: Record<string, unknown> });
+      expect(calls.find((c) => c.create.pancakeId === 'v-new')!.create).toMatchObject(NO_PRICE);
+      expect(mk(prisma).product.update.mock.calls[0][0].data).not.toMatchObject({ isActive: false });
+    });
+  });
+});
