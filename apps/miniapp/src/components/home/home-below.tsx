@@ -8,6 +8,8 @@ export { HomeQuiz } from './home-quiz';
 export { HomeStories } from './home-stories';
 // Kệ Mua lại (dải "Mua lại món quen", dòng một món, nút "Báo khi có") chỉ vẽ cho khách cũ đã đăng nhập: khách mới và khách chưa đăng nhập không tải mã của nó.
 export { PurchasedRail } from '../reorder/purchased-rail';
+// "Đã xem gần đây" ngay dưới Mua lại, cùng khối `purchased` (khách cũ đã đăng nhập): dùng lại dải của Danh mục, dữ liệu chỉ ở máy khách, không thêm sự kiện theo dõi.
+export { RecentlyViewedRail } from '../catalog/recently-viewed-rail';
 // Chỗ gắn khối mùa lễ (Noel Xanh): chỉ đọc cấu hình, mã của mùa ở chunk riêng tải khi `theme.seasonal` bật.
 export { HomeSeasonSlot } from './home-season-slot';
 

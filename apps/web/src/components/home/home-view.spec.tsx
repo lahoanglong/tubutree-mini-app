@@ -120,6 +120,40 @@ describe('HomeView — thứ tự khối (9 khối, một lưới gợi ý)', ()
     expect(region(c, 'Mua lại')).not.toBeNull();
   });
 
+  describe('Đã xem gần đây trên Trang chủ (tubu-w132)', () => {
+    const seen = { slug: 'sp-1', name: 'Món đã xem', thumbnail: null, viewedAt: 1_700_000_000_000 };
+    const live = { id: 'p1', slug: 'sp-1', brand: 'Tubu', name: 'Món đã xem', thumbnail: null, basePrice: 50_000, salePrice: null, isFeatured: false, inStock: true };
+    const withSeen = () => {
+      localStorage.setItem('tubu_recently_viewed', JSON.stringify([seen]));
+      const base = routes['/products']!;
+      routes['/products'] = (q) => (q?.slugs ? { data: [live], meta: { page: 1, limit: 1, total: 1 } } : base(q));
+    };
+
+    it('khách cũ có lịch sử xem: dải nằm TRONG khối Mua lại (không thêm khối, thứ tự khối không đổi)', async () => {
+      routes['/me/purchased-items'] = () => ({ items: [{ variationId: 'v1', productId: 'p1', slug: 's', productName: 'Nước rửa chén', variationName: '', brand: 'Tubu', thumbnail: null, price: 1000, salePrice: null, stock: 3, inStock: true, timesBought: 1, lastPurchasedAt: RECENT_PURCHASE }], nextCursor: null });
+      withSeen();
+      const c = await mount();
+      expect(blockOrder(c)).toEqual(named(homeBlockOrder('returning'), 'member'));
+      const purchased = block(c, 'purchased');
+      expect(purchased.querySelector('section[aria-label="Đã xem gần đây"]')).not.toBeNull();
+      expect(purchased.textContent).toContain('Món đã xem');
+    });
+
+    it('khách cũ chưa xem gì: không có dải, không gọi /products theo slug', async () => {
+      routes['/me/purchased-items'] = () => ({ items: [{ variationId: 'v1', productId: 'p1', slug: 's', productName: 'Nước rửa chén', variationName: '', brand: 'Tubu', thumbnail: null, price: 1000, salePrice: null, stock: 3, inStock: true, timesBought: 1, lastPurchasedAt: RECENT_PURCHASE }], nextCursor: null });
+      const c = await mount();
+      expect(region(c, 'Đã xem gần đây')).toBeNull();
+      expect(calls('/products').some(([, o]) => (o as { query?: { slugs?: string } } | undefined)?.query?.slugs)).toBe(false);
+    });
+
+    it('khách mới (chưa mua gì) dù máy có lịch sử xem: không có dải trên Trang chủ', async () => {
+      withSeen();
+      const c = await mount();
+      expect(blockOrder(c)).toEqual(named(homeBlockOrder('new'), 'welcome'));
+      expect(region(c, 'Đã xem gần đây')).toBeNull();
+    });
+  });
+
   it('Mua lại bỏ phân loại đang Giờ vàng mà kệ không vẽ thẻ riêng (phân loại thứ hai của cùng sản phẩm), vẫn giữ món khác (H3 #2)', async () => {
     const flashItem = (slug: string, variationId: string) => ({
       itemId: `i-${variationId}`, variationId, productSlug: slug, productName: `Giờ vàng ${slug}`, thumbnail: null,
