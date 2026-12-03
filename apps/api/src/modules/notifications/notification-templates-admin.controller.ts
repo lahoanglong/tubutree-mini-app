@@ -16,6 +16,12 @@ export class NotificationTemplatesAdminController {
     return this.templates.list();
   }
 
+  /** Xem trước mọi tin gửi khách bằng dữ liệu giả (chỉ đọc), kèm vấn đề tìm thấy. */
+  @Get('preview')
+  preview() {
+    return this.templates.previewAll();
+  }
+
   @Patch(':code')
   update(
     @CurrentUser('sub') actorId: string,
