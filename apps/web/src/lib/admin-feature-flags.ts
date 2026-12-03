@@ -266,6 +266,14 @@ export const FEATURE_FLAGS: FeatureFlag[] = [
     offWarning: 'Dải gợi ý về lại món lấy từ kệ Bán chạy nhất như trước (trong vòng khoảng 5 phút). Không dữ liệu nào bị xoá.',
   },
   {
+    key: 'checkout.gift_wrap_enabled',
+    label: 'Gói quà + thiệp lời chúc ở thanh toán',
+    description: 'Thanh toán (Mini App và web) có một ô "Gói quà + thiệp lời chúc": khách tick, gõ tối đa 200 ký tự lời chúc (hoặc để trống để gói quà không thiệp). Miễn phí, không đổi tổng tiền. Lựa chọn nằm ở dòng đầu ghi chú đơn và in kèm phiếu soạn hàng.',
+    fallback: false,
+    onWarning: 'Khách thấy ô gói quà ở thanh toán và kho phải gói quà + viết thiệp theo dòng "Gói quà" trên phiếu soạn hàng. Miễn phí nên cần đủ người và vật liệu gói trước khi bật.',
+    offWarning: 'Ô gói quà ẩn khỏi thanh toán. Đơn đã đặt kèm gói quà vẫn giữ dòng "Gói quà" trong ghi chú để kho gói.',
+  },
+  {
     key: 'notify.proactive_cap_enabled',
     label: 'Trần tin nhắc chủ động mỗi khách',
     description: 'Tin nhắc qua Zalo (ZNS) như nhắc giỏ, mua lại, điểm sắp hết hạn, nhắc chuỗi, hàng về, khuyến mãi: tối đa 1 tin mỗi ngày và 4 tin mỗi tuần cho mỗi khách. Tin đơn hàng, thanh toán, đổi trả, đổi rác không bao giờ bị chặn. Tin trong app vẫn đủ.',

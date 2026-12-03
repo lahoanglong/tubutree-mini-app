@@ -10,7 +10,9 @@ import {
 } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import {
+  GIFT_WRAP_ENABLED_KEY,
   RECYCLE_PICKUP,
+  composeGiftNote,
   type CheckoutPickupQuote,
   type CouponPreviewDTO,
   type CouponPreviewsResponse,
@@ -545,6 +547,12 @@ export class CheckoutService {
       throw new BadRequestException('Phương thức thanh toán này đã ngừng. Bạn chọn phương thức khác nhé.');
     }
 
+    // Gói quà + thiệp: cờ tắt mà vẫn gửi thì từ chối (khách sẽ tin đơn có gói quà). Dòng gói quà đi đầu ghi chú đơn, không đổi tổng tiền.
+    if (dto.giftWrap && (!this.config || (await this.config.get<boolean>(GIFT_WRAP_ENABLED_KEY, false)) !== true)) {
+      throw new BadRequestException('Gói quà chưa mở. Bạn đặt đơn không kèm gói quà nhé.');
+    }
+    const orderNote = composeGiftNote(dto.giftWrap, dto.note);
+
     // Thu kèm rác chỉ nhận khi cổng đang mở (waste.enabled + lane_pickup + Gomdon đã cấu hình) — client gửi wasteRequestId hoặc
     // inlinePickup khi tính năng tắt không được hứa thu gom mà không ai đi thu.
     if (wantsPickup && !(await this.pickupGateOpen())) {
@@ -778,7 +786,7 @@ export class CheckoutService {
                 couponCode: isPrimary && computed.couponApplied ? cart.couponCode : null,
                 invoiceRequest: dto.invoiceRequest ? (dto.invoiceRequest as object) : undefined,
                 invoiceStatus: dto.invoiceRequest ? 'REQUESTED' : 'NOT_REQUESTED',
-                note: dto.note,
+                note: orderNote,
                 hasRecyclingPickup: withPickup,
                 recyclingNote: withPickup ? buildPickupRecyclingNote(pickup, returnWeightGrams) : null,
                 recyclingWeightGrams: withPickup ? returnWeightGrams : null,

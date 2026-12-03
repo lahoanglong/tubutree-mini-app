@@ -1,3 +1,4 @@
+import { GIFT_WRAP_MESSAGE_MAX, parseGiftNote } from '@tubutree/shared-types';
 import { isNewGeoCode } from './geo-code';
 import { isPrepaidMethod } from '../../orders/order-transition';
 import type { PancakeCreateOrderBody, PancakeCreateOrderItem } from './pancake.types';
@@ -282,7 +283,18 @@ export function pancakeOrderNote(
   giftNote?: string | null,
   staffNote?: string | null,
 ): string {
-  return [`Order code: ${code}`, recyclingNote, giftNote, paymentNote, customerDeliveryNote(customerNote), staffNote].filter(Boolean).join(' | ');
+  // Dòng gói quà + thiệp (đầu ghi chú đơn) là việc của kho, nên có đoạn riêng với trần riêng; không để lời chúc dài ăn mất 200 ký tự lời dặn giao hàng.
+  const parsed = parseGiftNote(customerNote);
+  return [`Order code: ${code}`, recyclingNote, giftNote, giftWrapSegment(parsed), paymentNote, customerDeliveryNote(parsed.giftWrap ? parsed.note : customerNote), staffNote]
+    .filter(Boolean)
+    .join(' | ');
+}
+
+/** Đoạn "GÓI QUÀ" của ghi chú Pancake; null khi đơn không gói quà. Cùng bộ lọc với lời dặn khách (không mạo dấu thanh toán, bỏ `|` và `[`). */
+export function giftWrapSegment(parsed: ReturnType<typeof parseGiftNote>): string | null {
+  if (!parsed.giftWrap) return null;
+  const message = sanitizeCustomerText(parsed.message, GIFT_WRAP_MESSAGE_MAX + 20);
+  return message ? `🎁 GÓI QUÀ + THIỆP: ${message}` : '🎁 GÓI QUÀ (không thiệp)';
 }
 
 /**

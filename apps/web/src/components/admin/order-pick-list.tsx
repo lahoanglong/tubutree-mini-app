@@ -99,6 +99,11 @@ function OrderSlip({ o, index, count }: { o: PickOrder; index: number; count: nu
         {o.phoneMasked && <span className="ml-2">{o.phoneMasked}</span>}
       </div>
       <div className="break-words text-stone-700">{o.address || 'Đơn chưa ghi địa chỉ giao hàng.'}</div>
+      {o.giftWrap && (
+        <div data-pick-gift-wrap className="mt-1 break-words rounded-control border border-stone-900 px-2 py-1 font-semibold text-stone-900">
+          {o.giftWrap.message ? `Gói quà + thiệp: "${o.giftWrap.message}"` : 'Gói quà, không kèm thiệp'}
+        </div>
+      )}
       {o.note && <div className="mt-1 break-words italic text-stone-700">Ghi chú khách: {o.note}</div>}
       {o.staffNote && (
         <div data-pick-staff-note className="mt-1 break-words font-semibold text-stone-900">

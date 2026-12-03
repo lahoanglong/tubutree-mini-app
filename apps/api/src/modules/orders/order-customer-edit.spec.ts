@@ -308,3 +308,32 @@ describe('countCustomerEdits', () => {
     });
   });
 });
+
+describe('planCustomerEdit — đơn gói quà + thiệp giữ dòng gói quà trong ghi chú (W139)', () => {
+  const gift = { ...current, note: '[Gói quà] Thiệp: Chúc năm mới\nGọi trước' };
+
+  it('khách sửa phần ghi chú: dòng gói quà ở lại nguyên, phần của khách được thay', () => {
+    expect(planCustomerEdit(gift, { note: 'Giao giờ HC' })).toMatchObject({
+      kind: 'WRITE',
+      note: '[Gói quà] Thiệp: Chúc năm mới\nGiao giờ HC',
+      changed: ['ghi chú'],
+    });
+  });
+
+  it('khách xoá trắng hay dán lại cả ghi chú có dòng gói quà: không bao giờ mất dòng gói quà; gửi lại y nguyên là không đổi', () => {
+    expect(planCustomerEdit(gift, { note: '' })).toMatchObject({ kind: 'WRITE', note: '[Gói quà] Thiệp: Chúc năm mới' });
+    expect(planCustomerEdit(gift, { note: '[Gói quà] Thiệp: Chúc năm mới\nGọi trước' })).toEqual({ kind: 'NOOP' });
+    expect(planCustomerEdit(gift, { note: 'Gọi trước' })).toEqual({ kind: 'NOOP' });
+  });
+
+  it('khách sửa chữ trên dòng gói quà: bị bỏ qua, lời chúc đã đặt không đổi', () => {
+    expect(planCustomerEdit(gift, { note: '[Gói quà] Thiệp: Sửa lại\nGọi trước' })).toEqual({ kind: 'NOOP' });
+    expect(planCustomerEdit(gift, { note: '[Gói quà] Thiệp: Sửa lại\nGọi sau' })).toMatchObject({ note: '[Gói quà] Thiệp: Chúc năm mới\nGọi sau' });
+  });
+
+  it('gói quà không thiệp giữ dạng "Không thiệp"; đơn thường không bị ảnh hưởng', () => {
+    const noCard = { ...current, note: '[Gói quà] Không thiệp' };
+    expect(planCustomerEdit(noCard, { note: 'Gọi trước' })).toMatchObject({ note: '[Gói quà] Không thiệp\nGọi trước' });
+    expect(planCustomerEdit({ ...current, note: 'Cũ' }, { note: 'Mới' })).toMatchObject({ note: 'Mới' });
+  });
+});

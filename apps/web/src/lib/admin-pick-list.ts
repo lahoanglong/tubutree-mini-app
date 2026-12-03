@@ -36,6 +36,8 @@ export interface PickOrder {
   phoneMasked: string | null;
   address: string;
   note: string | null;
+  /** Gói quà + thiệp khách chọn (`message` null = không thiệp); null/vắng = đơn không gói quà (API cũ cũng vắng). */
+  giftWrap?: { message: string | null } | null;
   /** Ghi chú nội bộ CSKH/Admin cho kho (SĐT đã che). */
   staffNote: string | null;
   hasRecyclingPickup: boolean;

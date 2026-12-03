@@ -55,6 +55,7 @@ import { EmptyState, ErrorState } from '../components/ui/empty-state';
 import { useLockedMutation } from '../components/game/use-locked-mutation';
 import { formatVnd } from '../utils/format';
 import { usePublicConfig } from '../hooks/use-public-config';
+import { GIFT_WRAP_COPY, giftWrapBody } from '@tubutree/app-core/gift-wrap-copy';
 import { trackRecycleStep } from '../services/recycle-funnel';
 import { checkoutEtaLabel, etaSchedule } from '@tubutree/app-core/shipping-eta';
 import { createOrderKeyRing } from '../utils/idempotency';
@@ -138,7 +139,11 @@ export default function CheckoutPage() {
   const [payment, setPayment] = useState('COD');
   const [usePoints, setUsePoints] = useState(false);
   const [note, setNote] = useState('');
+  const [giftWrap, setGiftWrap] = useState(false);
+  const [giftMessage, setGiftMessage] = useState('');
   const publicConfig = usePublicConfig();
+  // Cờ `checkout.gift_wrap_enabled`: tắt hoặc API cũ thì không có ô và không gửi giftWrap (máy chủ từ chối giftWrap khi cờ tắt).
+  const giftWrapOpen = publicConfig.isLoaded && publicConfig.giftWrapEnabled === true;
   const [voucherSheetOpen, setVoucherSheetOpen] = useState(false);
   // Mã từ link chỉ khoá ô nhập khi máy chủ đã xác nhận là mã CTV; mã khách thường (nút chia sẻ sản phẩm) bị máy chủ bỏ qua nên
   // không được hiện như "đang mua qua link giới thiệu". Chưa biết (null) vẫn gửi kèm đơn để máy chủ tự quyết: lỗi mạng lúc chạm không được làm CTV mất công.
@@ -455,6 +460,7 @@ export default function CheckoutPage() {
         // Tổng khách đang thấy: giá/phí đổi giữa lúc báo giá và lúc bấm đặt thì BE trả TOTAL_CHANGED thay vì thu số mới.
         ...(quote.data ? { expectedTotal: quote.data.total } : {}),
         note: note.trim() || undefined,
+        ...(giftWrapOpen ? giftWrapBody(giftWrap, giftMessage) : {}),
         ...pickup.fields,
         invoiceRequest: wantInvoice
           ? {
@@ -1238,6 +1244,48 @@ export default function CheckoutPage() {
           bumpChoice();
           setNote(e.target.value);
         }} />
+        {giftWrapOpen && (
+          <Box mt={2} data-gift-wrap>
+            <Box
+              role="checkbox"
+              {...rowKeyboardProps()}
+              aria-checked={giftWrap}
+              className="tubu-press tubu-row-44"
+              onClick={() => {
+                haptic('light');
+                bumpChoice();
+                setGiftWrap((v) => !v);
+              }}
+              flex
+              alignItems="center"
+              justifyContent="space-between"
+            >
+              <div>
+                <Text variant="body-sm" as="div" style={{ lineHeight: 18 / 14, fontWeight: 500 }}>
+                  {GIFT_WRAP_COPY.toggle}
+                </Text>
+                <Text variant="caption" as="div" style={{ color: 'var(--color-text-secondary)' }}>
+                  {GIFT_WRAP_COPY.hint}
+                </Text>
+              </div>
+              <Checkbox checked={giftWrap} onChange={() => {}} />
+            </Box>
+            {giftWrap && (
+              <Box mt={2}>
+                <Input
+                  aria-label={GIFT_WRAP_COPY.messageLabel}
+                  placeholder={GIFT_WRAP_COPY.messagePlaceholder}
+                  maxLength={GIFT_WRAP_COPY.max}
+                  value={giftMessage}
+                  onChange={(e) => {
+                    bumpChoice();
+                    setGiftMessage(e.target.value);
+                  }}
+                />
+              </Box>
+            )}
+          </Box>
+        )}
       </Box>
 
       {/* ── Hoá đơn VAT (spec §6.3) ── */}

@@ -1,6 +1,6 @@
 import { Transform, Type } from 'class-transformer';
 import { Allow, ArrayMaxSize, ArrayMinSize, IsArray, IsBoolean, IsEmail, IsInt, IsNotEmpty, IsObject, IsOptional, IsString, Matches, Max, MaxLength, Min, ValidateNested } from 'class-validator';
-import { PaymentMethod } from '@tubutree/shared-types';
+import { GIFT_WRAP_MESSAGE_MAX, PaymentMethod } from '@tubutree/shared-types';
 import { IsIn } from 'class-validator';
 import { Trim } from '../../../common/decorators/trim.decorator';
 import { splitIds } from '../../cart/dto/cart.dto';
@@ -86,6 +86,11 @@ export class CouponPreviewDto {
 // cho đơn cũ.
 const CHECKOUT_PAYMENT_METHODS = ['COD', 'BANK_TRANSFER', 'WALLET', 'ZALOPAY'] as const;
 
+/** Gói quà + thiệp (cờ `checkout.gift_wrap_enabled`): vắng = không gói quà; `message` trống = gói quà không thiệp. Miễn phí, không đổi tổng tiền. */
+export class GiftWrapDto {
+  @IsOptional() @IsString() @MaxLength(GIFT_WRAP_MESSAGE_MAX) message?: string;
+}
+
 export class PlaceOrderDto extends CheckoutPickupFieldsDto {
   @IsString() addressId!: string;
 
@@ -108,6 +113,9 @@ export class PlaceOrderDto extends CheckoutPickupFieldsDto {
   @IsOptional() @IsInt() @Min(0) expectedTotal?: number;
 
   @IsOptional() @Trim() @IsString() @MaxLength(500) note?: string;
+
+  /** Gói quà + thiệp lời chúc. Cờ tắt mà vẫn gửi thì 400 (khách không được tin là đơn có gói quà). */
+  @IsOptional() @ValidateNested() @Type(() => GiftWrapDto) giftWrap?: GiftWrapDto;
 
   /**
    * Quà tặng dùng thử 0đ khách thấy ở màn thanh toán (id biến thể quà), hoặc `null` = khách không nhận quà. Thiếu trường (app cũ) thì máy chủ
