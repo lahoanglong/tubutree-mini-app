@@ -104,6 +104,8 @@ const RELATED_LIMIT = 8;
 const RECOMPUTE_SOLD_BATCH = 500;
 /** Cửa sổ của `soldApp30d` ("Bán chạy nhất"), tính theo ngày giao. */
 const SOLD_WINDOW_DAYS = 30;
+/** Món chỉ vào khối "Thường mua kèm" khi có ít nhất ngần này đơn (không huỷ, hoàn, lỗi thanh toán) mua chung với món đang xem: một đơn lẻ không phải xu hướng. */
+export const BOUGHT_TOGETHER_MIN_ORDERS = 2;
 
 /** Gợi ý khi gõ: từ khoá (đã gấp dấu) ngắn hơn thế khớp gần như mọi SP và trigram không lọc được. */
 export const SUGGEST_MIN_CHARS = 2;
@@ -1028,14 +1030,16 @@ export class CatalogService {
           JOIN variations v ON v.id = oi."variationId"
           JOIN orders o ON o.id = oi."orderId"
           WHERE v."productId" = ${product.id} AND o."createdAt" >= ${since} AND oi."isGift" = false
+            AND o.status NOT IN ('CANCELLED', 'RETURNED') AND o."paymentStatus" NOT IN ('REFUNDED', 'FAILED')
         )
-        SELECT v2."productId" AS "productId", COUNT(*) AS cnt
+        SELECT v2."productId" AS "productId", COUNT(DISTINCT oi2."orderId") AS cnt
         FROM order_items oi2
         JOIN variations v2 ON v2.id = oi2."variationId"
         WHERE oi2."orderId" IN (SELECT "orderId" FROM target_orders)
           AND oi2."isGift" = false
           AND v2."productId" <> ${product.id}
         GROUP BY v2."productId"
+        HAVING COUNT(DISTINCT oi2."orderId") >= ${BOUGHT_TOGETHER_MIN_ORDERS}
         ORDER BY cnt DESC
         LIMIT 6`;
       ids = rows.map((r) => r.productId);
