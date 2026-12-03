@@ -161,6 +161,7 @@ async function hitMany(base: string, n: number, make: (i: number) => Call): Prom
 }
 
 const count429 = (codes: number[]) => codes.filter((c) => c === 429).length;
+const ssrCallProbe = (ip: string) => () => ({ path: '/probe/public', ip, headers: { 'x-throttle-bypass': BYPASS } });
 
 describe('AppThrottlerGuard (Q-22)', () => {
   let app: INestApplication;
@@ -315,6 +316,48 @@ describe('AppThrottlerGuard (Q-22)', () => {
       ({ app, base } = await bootApp(''));
       const codes = await hitMany(base, DEFAULT_LIMIT + 2, ssrCall('10.0.0.7', { 'x-throttle-bypass': '' }));
       expect(count429(codes)).toBe(2);
+    });
+  });
+
+  describe('W118b: x-throttle-bypass KHÔNG miễn trần của route đăng nhập/refresh (token SSR lộ cũng không gỡ được trần chống dò)', () => {
+    const guest = (deviceId: string, ip: string, headers: Record<string, string> = {}): Call => ({ path: '/auth/guest', method: 'POST', ip, headers, body: { deviceId } });
+    const refresh = (token: string, ip: string, headers: Record<string, string> = {}): Call => ({ path: '/auth/refresh', method: 'POST', ip, headers, body: { refreshToken: token } });
+
+    it('trần theo định danh (10/phút) vẫn chặn khi gửi kèm đúng token bypass', async () => {
+      const codes = await hitMany(base, 14, () => guest('d_bypass-same-device-0001', '203.0.113.60', { 'x-throttle-bypass': BYPASS }));
+      expect(count429(codes)).toBe(4);
+    });
+
+    it('trần theo IP (30/phút) vẫn chặn khi mỗi lượt một thiết bị khác nhau và có token bypass', async () => {
+      const codes = await hitMany(base, 36, (i) => guest(`d_bypass-device-${String(i).padStart(4, '0')}`, '203.0.113.61', { 'x-throttle-bypass': BYPASS }));
+      expect(count429(codes)).toBe(6);
+    });
+
+    it('refresh cũng vậy: cùng một token refresh quá 10 lượt/phút bị 429 dù có bypass', async () => {
+      const codes = await hitMany(base, 13, () => refresh('r'.repeat(40), '203.0.113.62', { 'x-throttle-bypass': BYPASS }));
+      expect(count429(codes)).toBe(3);
+    });
+
+    it('lượt đăng nhập mang bypass không ăn vào bộ đếm riêng `ssr` (token lộ không dùng đăng nhập để làm cạn trần SSR của web)', async () => {
+      await hitMany(base, 20, (i) => guest(`d_bypass-ssr-${String(i).padStart(4, '0')}`, '203.0.113.63', { 'x-throttle-bypass': BYPASS }));
+      const codes = await hitMany(base, SSR_LIMIT, ssrCallProbe('10.2.0.1'));
+      expect(count429(codes)).toBe(0);
+    }, 60_000);
+
+    it('route không phải đăng nhập vẫn chỉ đổi sang trần ssr như trước (không thay đổi hành vi SSR)', async () => {
+      const codes = await hitMany(base, DEFAULT_LIMIT + 50, ssrCallProbe('10.2.0.2'));
+      expect(count429(codes)).toBe(0);
+    });
+
+    it('tra đơn khách (@LookupThrottle) không bị ảnh hưởng: bypass vẫn miễn trần mã/IP như cũ', async () => {
+      const codes = await hitMany(base, 8, (i) => ({
+        path: '/probe/lookup-tight',
+        method: 'POST',
+        ip: '203.0.113.64',
+        headers: { 'x-throttle-bypass': BYPASS },
+        body: { code: 'MA-1', phone: `09000000${i}` },
+      }));
+      expect(count429(codes)).toBe(0);
     });
   });
 

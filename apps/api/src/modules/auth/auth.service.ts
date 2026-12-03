@@ -30,7 +30,7 @@ import { VouchersService } from '../vouchers/vouchers.service';
 import { ExternalChatService } from '../external-points/external-chat.service';
 import { activeGrantWhere } from '../staff/rbac/active-grant';
 import { guestZaloId, isHashedGuestKey, legacyGuestZaloId } from './device-id';
-import { emailLoginZaloId } from './web-login/email-otp.rules';
+import { emailIdentityUnchanged, emailLoginZaloId, isForeignAliasOwner, legacyEmailLoginZaloId, separateEmailLoginZaloId } from './web-login/email-otp.rules';
 
 import {
   GUEST_MERGE_LOCK_KEY,
@@ -714,8 +714,21 @@ export class AuthService {
     email: string,
     opts: { name?: string; avatarUrl?: string; referralCode?: string; firstTouch?: unknown },
   ): Promise<User> {
-    const key = emailLoginZaloId(email);
+    let key = emailLoginZaloId(email);
     let own = await this.prisma.user.findUnique({ where: { zaloId: key } });
+    if (emailIdentityUnchanged(email)) {
+      // Luật cũ gộp `a+x@` vào `a@` ở tên miền không phải Gmail: zaloId của `a@` có thể do chủ địa chỉ `a+x@` chiếm. Chủ `a@` thật không được vào
+      // tài khoản đó, nên đi tiếp bằng zaloId tách riêng (cột `user.email` chỉ là nhận diện người tạo, không phải bằng chứng đăng nhập nào khác).
+      if (own && isForeignAliasOwner(own.email, email)) {
+        key = separateEmailLoginZaloId(email);
+        own = await this.prisma.user.findUnique({ where: { zaloId: key } });
+      }
+    } else if (!own) {
+      // Địa chỉ `+nhãn` ở tên miền không phải Gmail: tài khoản tạo từ trước bằng đúng địa chỉ này nằm ở zaloId theo luật cũ; vẫn vào lại tài khoản đó.
+      // Chỉ nhận khi cột email của nó đúng là địa chỉ này, để địa chỉ `a+x@` không mở được tài khoản của `a@`.
+      const old = await this.prisma.user.findUnique({ where: { zaloId: legacyEmailLoginZaloId(email) } });
+      if (old && old.email?.trim().toLowerCase() === email) own = old;
+    }
     // Dòng đã gộp không còn là danh tính (issueTokens chặn): vào tài khoản đích của nó.
     if (own?.mergedIntoId) {
       const rootId = await resolveMergedUserId(this.prisma, own.id);

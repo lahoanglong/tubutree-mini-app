@@ -20,6 +20,7 @@ import {
   EMAIL_OTP_MAILBOX_WRONG_PER_HOUR,
   generateEmailOtp,
   hashEmailOtp,
+  legacyEmailLoginZaloId,
   maskEmail,
   newEmailOtpBinding,
   normalizeEmail,
@@ -81,14 +82,23 @@ describe('email-otp.rules', () => {
     }
   });
 
-  it('+nhãn là cùng một hộp thư ở mọi nhà cung cấp; Gmail bỏ thêm dấu chấm; một danh tính cho mỗi hộp thư', () => {
+  it('chỉ Gmail/Googlemail bỏ +nhãn và dấu chấm; mọi tên miền khác giữ nguyên địa chỉ (W118b)', () => {
     expect(canonicalEmail('a.b+shop@gmail.com')).toBe('ab@gmail.com');
     expect(canonicalEmail('ab@googlemail.com')).toBe('ab@gmail.com');
-    expect(canonicalEmail('a.b+x@outlook.com')).toBe('a.b@outlook.com');
+    expect(canonicalEmail('a.b+x@outlook.com')).toBe('a.b+x@outlook.com');
+    expect(canonicalEmail('an+1@icloud.com')).toBe('an+1@icloud.com');
+    expect(canonicalEmail('alice+x@corp.vn')).toBe('alice+x@corp.vn');
     expect(canonicalEmail('a.b@yahoo.com')).toBe('a.b@yahoo.com');
     expect(canonicalEmail('+only@x.com')).toBe('+only@x.com');
-    expect(emailLoginZaloId('an+1@icloud.com')).toBe(emailLoginZaloId('an+2@icloud.com'));
+    // địa chỉ `+nhãn` ở tên miền ngoài Gmail là một hộp thư riêng: danh tính, ô mã, băm mã đều tách khỏi địa chỉ gốc
+    expect(emailLoginZaloId('an+1@icloud.com')).not.toBe(emailLoginZaloId('an+2@icloud.com'));
+    expect(emailLoginZaloId('alice+x@corp.vn')).not.toBe(emailLoginZaloId('alice@corp.vn'));
+    expect(emailIdentityHash('alice+x@corp.vn')).not.toBe(emailIdentityHash('alice@corp.vn'));
+    expect(hashEmailOtp(SECRET, 'alice+x@corp.vn', '123456')).not.toBe(hashEmailOtp(SECRET, 'alice@corp.vn', '123456'));
+    // Gmail: một danh tính, đúng zaloId cũ (không ai đổi tài khoản)
     expect(emailLoginZaloId('a.b+shop@gmail.com')).toBe(emailLoginZaloId('ab@gmail.com'));
+    expect(emailLoginZaloId('ab@gmail.com')).toBe(legacyEmailLoginZaloId('ab@gmail.com'));
+    expect(emailLoginZaloId('alice@corp.vn')).toBe(legacyEmailLoginZaloId('alice@corp.vn')); // địa chỉ thường: zaloId không đổi
     expect(emailLoginZaloId('ab@gmail.com')).toMatch(/^email_[0-9a-f]{64}$/);
     expect(emailLoginZaloId('ab@gmail.com')).not.toContain('ab@');
   });
@@ -329,6 +339,31 @@ describe('EmailOtpService.request', () => {
       for (const call of s.mock.calls) expect(JSON.stringify(call)).not.toContain(code);
       s.mockRestore();
     }
+  });
+});
+
+describe('EmailOtpService — địa chỉ +nhãn không mở được hộp thư gốc (W118b)', () => {
+  it('mã gửi tới alice+x@corp.vn KHÔNG dùng được để xác minh alice@corp.vn (và ngược lại): mã gắn với đúng địa chỉ nhận thư', async () => {
+    const { svc, sent } = makeService();
+    await svc.request('alice+x@corp.vn', 'ip1');
+    expect(sent[0]!.to).toBe('alice+x@corp.vn');
+    const code = sent[0]!.code;
+    // kẻ chỉ nhận được thư ở địa chỉ bí danh không đăng nhập được vào hộp thư gốc
+    const wrong = await rejection(svc.verify('alice@corp.vn', code));
+    expect(wrong.status).toBe(400);
+    expect(wrong.body.code).not.toBe(undefined);
+    await expect(svc.verify('alice+x@corp.vn', code)).resolves.toBe('alice+x@corp.vn');
+  });
+
+  it('hai địa chỉ +nhãn ở tên miền ngoài Gmail có ô mã và trần gửi riêng; Gmail vẫn dùng chung ô mã giữa các biến thể', async () => {
+    const { svc, sent } = makeService();
+    await svc.request('alice@corp.vn', 'ip1');
+    await svc.request('alice+x@corp.vn', 'ip1'); // không đụng cooldown của alice@
+    expect(sent.map((m) => m.to)).toEqual(['alice@corp.vn', 'alice+x@corp.vn']);
+    const g = makeService();
+    await g.svc.request('a.b@gmail.com', 'ip2');
+    const r = await rejection(g.svc.request('ab+shop@gmail.com', 'ip2'));
+    expect(r.status).toBe(429); // cùng một hộp thư Gmail: chung cooldown
   });
 });
 

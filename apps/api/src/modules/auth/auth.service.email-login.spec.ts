@@ -7,7 +7,7 @@ import type { PrismaService } from '../../prisma/prisma.service';
 import type { ZaloService } from './zalo.service';
 import type { RbacService } from '../staff/rbac/rbac.service';
 import type { VouchersService } from '../vouchers/vouchers.service';
-import { emailLoginZaloId } from './web-login/email-otp.rules';
+import { emailLoginZaloId, legacyEmailLoginZaloId, separateEmailLoginZaloId } from './web-login/email-otp.rules';
 import { isRealUser } from '../../common/real-user';
 
 const configValues: Record<string, unknown> = { JWT_ACCESS_SECRET: 'access-secret', JWT_ACCESS_TTL: '15m', JWT_REFRESH_TTL_DAYS: 30 };
@@ -54,6 +54,54 @@ describe('AuthService.loginWithVerifiedEmail', () => {
     expect(res.user.id).toBe('email-u');
     expect(user.create).not.toHaveBeenCalled();
     expect(vouchers.grantWelcomeNow).not.toHaveBeenCalled();
+  });
+
+  describe('W118b: +nhãn ở tên miền ngoài Gmail là hộp thư riêng', () => {
+    const byZalo = (rows: Record<string, unknown>) => jest.fn().mockImplementation(async ({ where }: { where: { zaloId?: string } }) => (where.zaloId ? (rows[where.zaloId] ?? null) : null));
+
+    it('chủ alice+x@corp.vn KHÔNG vào được tài khoản của alice@corp.vn: tạo tài khoản riêng với zaloId tách riêng', async () => {
+      const alice = { id: 'alice-u', role: 'CUSTOMER', zaloId: legacyEmailLoginZaloId('alice@corp.vn'), email: 'alice@corp.vn', isBlocked: false, mergedIntoId: null };
+      const { svc, user } = setup({ findUnique: byZalo({ [alice.zaloId]: alice }) });
+      const res = await svc.loginWithVerifiedEmail('alice+x@corp.vn');
+      expect(res.user.id).toBe('new-u');
+      expect(user.create).toHaveBeenCalledTimes(1);
+      expect(user.create.mock.calls[0][0].data.zaloId).toBe(separateEmailLoginZaloId('alice+x@corp.vn'));
+      expect(user.create.mock.calls[0][0].data.zaloId).not.toBe(alice.zaloId);
+    });
+
+    it('tài khoản cũ tạo bằng đúng địa chỉ alice+x@corp.vn (zaloId theo luật cũ, cột email đúng địa chỉ đó) vẫn vào lại được: không ai mất tài khoản', async () => {
+      const old = { id: 'old-u', role: 'CUSTOMER', zaloId: legacyEmailLoginZaloId('alice+x@corp.vn'), email: 'alice+x@corp.vn', isBlocked: false, mergedIntoId: null };
+      const { svc, user } = setup({ findUnique: byZalo({ [old.zaloId]: old }) });
+      const res = await svc.loginWithVerifiedEmail('alice+x@corp.vn');
+      expect(res.user.id).toBe('old-u');
+      expect(user.create).not.toHaveBeenCalled();
+    });
+
+    it('…nhưng khi tài khoản cũ đó giữ zaloId của alice@corp.vn, chủ alice@ thật không bị cho vào: nhận tài khoản riêng, còn alice+x@ vẫn vào tài khoản cũ', async () => {
+      const aliasMade = { id: 'alias-u', role: 'CUSTOMER', zaloId: legacyEmailLoginZaloId('alice@corp.vn'), email: 'alice+x@corp.vn', isBlocked: false, mergedIntoId: null };
+      const rows = { [aliasMade.zaloId]: aliasMade };
+      const a = setup({ findUnique: byZalo(rows) });
+      const real = await a.svc.loginWithVerifiedEmail('alice@corp.vn');
+      expect(real.user.id).toBe('new-u');
+      expect(a.user.create.mock.calls[0][0].data.zaloId).toBe(separateEmailLoginZaloId('alice@corp.vn'));
+      const b = setup({ findUnique: byZalo(rows) });
+      expect((await b.svc.loginWithVerifiedEmail('alice+x@corp.vn')).user.id).toBe('alias-u');
+    });
+
+    it('tài khoản thường (chủ alice@corp.vn) và Gmail không đổi: vẫn tìm bằng zaloId cũ, không tạo thêm', async () => {
+      const alice = { id: 'alice-u', role: 'CUSTOMER', zaloId: legacyEmailLoginZaloId('alice@corp.vn'), email: 'alice@corp.vn', isBlocked: false, mergedIntoId: null };
+      const g = { id: 'g-u', role: 'CUSTOMER', zaloId: legacyEmailLoginZaloId('ab@gmail.com'), email: 'a.b@gmail.com', isBlocked: false, mergedIntoId: null };
+      const { svc, user } = setup({ findUnique: byZalo({ [alice.zaloId]: alice, [g.zaloId]: g }) });
+      expect((await svc.loginWithVerifiedEmail('alice@corp.vn')).user.id).toBe('alice-u');
+      expect((await svc.loginWithVerifiedEmail('ab+tag@gmail.com')).user.id).toBe('g-u');
+      expect(user.create).not.toHaveBeenCalled();
+    });
+
+    it('chủ Gmail đã đổi cột email trong hồ sơ thành địa chỉ khác vẫn vào được tài khoản của mình (cột email không là chìa khoá đăng nhập)', async () => {
+      const g = { id: 'g-u', role: 'CUSTOMER', zaloId: legacyEmailLoginZaloId('ab@gmail.com'), email: 'khac@yahoo.com', isBlocked: false, mergedIntoId: null };
+      const { svc } = setup({ findUnique: byZalo({ [g.zaloId]: g }) });
+      expect((await svc.loginWithVerifiedEmail('ab@gmail.com')).user.id).toBe('g-u');
+    });
   });
 
   it('không ghép theo email trong hồ sơ tài khoản Zalo (ô đó không xác minh, gõ email người khác được): luôn là tài khoản email riêng', async () => {
