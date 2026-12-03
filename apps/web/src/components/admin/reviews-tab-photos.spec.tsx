@@ -105,7 +105,7 @@ describe('ReviewsTab: gỡ từng ảnh (W111)', () => {
   });
 
   it('máy chủ trả 409 (ảnh vừa đổi): báo lỗi, không báo thành công', async () => {
-    server(() => [row()], () => ({ status: 409, body: { message: 'Ảnh vừa được đổi. Hãy tải lại danh sách rồi thử lại.' } }));
+    const calls = server(() => [row()], () => ({ status: 409, body: { message: 'Ảnh vừa được đổi. Hãy tải lại danh sách rồi thử lại.' } }));
     const c = await mount();
     click(c.querySelector('button[aria-label="Gỡ ảnh 1"]'));
     await flush();
@@ -113,6 +113,8 @@ describe('ReviewsTab: gỡ từng ảnh (W111)', () => {
     await flush(6);
     expect(c.querySelector('[role="alert"]')!.textContent).toContain('Ảnh vừa được đổi');
     expect(c.textContent).not.toContain('Đã gỡ ảnh khỏi đánh giá');
+    // sau lỗi danh sách được tải lại (lấy dấu ảnh mới)
+    expect(calls.filter((x) => x.init?.method !== 'POST').length).toBeGreaterThanOrEqual(2);
   });
 });
 

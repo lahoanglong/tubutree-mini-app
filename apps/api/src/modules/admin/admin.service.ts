@@ -99,7 +99,7 @@ import {
 } from '../merchant/merchant-product-review';
 import { startOfVnDay } from '../../common/vn-time';
 import { loadCommandCenter } from './command-center';
-import { activeRemovals, matchOf, suspectReviewIds, type ReviewMatchFilter } from './review-image-moderation';
+import { activeRemovals, matchOf, reviewIdsWithRemovals, suspectReviewIds, type ReviewMatchFilter } from './review-image-moderation';
 import { maskPhone, maskPhoneKeepLast3, maskVnPhonesInText } from '../../common/mask-pii';
 import { staffNoteViews } from './order-staff-note.service';
 import { isStaffOwnOrder } from '../../common/staff-own-order';
@@ -637,7 +637,7 @@ export class AdminService {
     let idFilter: string[] | null = null;
     if (match) idFilter = await suspectReviewIds(this.prisma, match);
     if (removedOnly) {
-      const ids = [...(await activeRemovals(this.prisma)).keys()];
+      const ids = await reviewIdsWithRemovals(this.prisma);
       idFilter = idFilter ? idFilter.filter((id) => ids.includes(id)) : ids;
     }
     const where: Prisma.ReviewWhereInput = {

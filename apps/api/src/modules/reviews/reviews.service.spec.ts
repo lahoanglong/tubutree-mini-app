@@ -979,6 +979,15 @@ describe('ReviewsService.getImage', () => {
     await expect(svc(row).service.getImage('r1', index as number)).rejects.toBeInstanceOf(NotFoundException);
   });
 
+  it('?v= khớp dấu của ảnh hiện tại thì phát ảnh; lệch (ảnh dồn vị trí sau khi admin gỡ ảnh phía trước) thì 404, không phát ảnh khác dưới URL cũ', async () => {
+    const image = `data:image/png;base64,${PNG_B64}`;
+    const version = reviewImageVersions([image])[0]!;
+    expect((await svc({ isVisible: true, image }).service.getImage('r1', 0, version)).mime).toBe('image/png');
+    await expect(svc({ isVisible: true, image }).service.getImage('r1', 0, 'deadbeef00')).rejects.toBeInstanceOf(NotFoundException);
+    // không có ?v= (đường dẫn cũ): hành vi như trước
+    expect((await svc({ isVisible: true, image }).service.getImage('r1', 0)).mime).toBe('image/png');
+  });
+
   it.each([-1, 1.5, Number.NaN, 5_000_000_000])('chỉ số không hợp lệ %s → NotFound, không chạy truy vấn', async (index) => {
     const { service, queryRaw } = svc({ isVisible: true, image: `data:image/png;base64,${PNG_B64}` });
     await expect(service.getImage('r1', index)).rejects.toBeInstanceOf(NotFoundException);

@@ -7,6 +7,7 @@ import {
   REVIEW_IMAGE_RESTORE_ACTION,
   ReviewImageModerationService,
   activeRemovals,
+  reviewIdsWithRemovals,
   suspectReviewIds,
 } from './review-image-moderation';
 
@@ -14,6 +15,7 @@ interface Row {
   images: string[];
   imageVersions: string[];
   productId: string;
+  source?: string;
 }
 interface AuditRow {
   id: string;
@@ -53,7 +55,7 @@ function fake(row: Row | null, audits: AuditRow[] = []) {
 }
 
 const URLS = ['https://img/a.jpg', 'https://img/b.jpg', 'https://img/c.jpg'];
-const row = (): Row => ({ images: [...URLS], imageVersions: [...URLS], productId: 'p1' });
+const row = (): Row => ({ images: [...URLS], imageVersions: [...URLS], productId: 'p1', source: 'SHOPEE' });
 
 describe('ReviewImageModerationService.remove', () => {
   it('gỡ đúng MỘT ảnh theo vị trí + dấu, giữ các ảnh khác, ghi sổ kèm nguyên ảnh để hoàn tác', async () => {
@@ -160,34 +162,76 @@ describe('ReviewImageModerationService.restore', () => {
     const { svc } = fake(null);
     await expect(svc.restore('a', 'gone', 'a1')).rejects.toBeInstanceOf(NotFoundException);
   });
+
+  it('đánh giá của khách trong app đã đủ 5 ảnh (khách sửa sau khi gỡ) thì không khôi phục thêm, không vượt trần', async () => {
+    const five = ['c', 'd', 'e', 'f', 'g'].map((x) => `https://img/${x}.jpg`);
+    const { svc, state } = fake({ images: [URLS[0]!, URLS[1]!], imageVersions: [URLS[0]!, URLS[1]!], productId: 'p1', source: 'APP' });
+    const { auditId } = await svc.remove('a', 'r1', 1, URLS[1]!);
+    state.row!.images = five;
+    await expect(svc.restore('a', 'r1', auditId)).rejects.toThrow('đã đủ 5 ảnh');
+    expect(state.row!.images).toEqual(five);
+  });
+
+  it('đánh giá nhập từ sàn không bị trần 5 ảnh', async () => {
+    const five = ['c', 'd', 'e', 'f', 'g'].map((x) => `https://img/${x}.jpg`);
+    const { svc, state } = fake(row());
+    const { auditId } = await svc.remove('a', 'r1', 1, URLS[1]!);
+    state.row!.images = [...five, 'https://img/h.jpg'];
+    await svc.restore('a', 'r1', auditId);
+    expect(state.row!.images).toHaveLength(7);
+  });
 });
 
-describe('activeRemovals', () => {
+describe('activeRemovals / reviewIdsWithRemovals (đọc bằng SQL, không kéo ảnh base64 về)', () => {
   const at = new Date('2026-12-03T10:00:00Z');
-  const rm = (id: string, reviewId: string, image: string, reason: string | null = null): AuditRow => ({ id, action: REVIEW_IMAGE_REMOVE_ACTION, targetIds: [reviewId], payload: { reviewId, image, index: 0, reason }, createdAt: at });
-  const rs = (id: string, reviewId: string, of: string): AuditRow => ({ id, action: REVIEW_IMAGE_RESTORE_ACTION, targetIds: [reviewId], payload: { reviewId, restoresAuditId: of }, createdAt: at });
-  const db = (rows: AuditRow[]) => ({ adminAuditLog: { findMany: jest.fn().mockResolvedValue(rows) } }) as never;
+  const db = (rows: unknown[]) => {
+    const q = jest.fn().mockResolvedValue(rows);
+    return { db: { $queryRaw: q } as never, q };
+  };
+  const sqlOf = (q: jest.Mock, n = 0) => (q.mock.calls[n] as unknown as [{ strings?: readonly string[] } | TemplateStringsArray])[0];
+  const text = (q: jest.Mock) => {
+    const call = q.mock.calls[0] as unknown as [TemplateStringsArray, ...unknown[]];
+    return [call[0].join('?'), ...call.slice(1).map((v) => (v && typeof v === 'object' && 'strings' in v ? (v as { strings: string[] }).strings.join('?') : ''))].join(' ');
+  };
 
-  it('chỉ trả ảnh đã gỡ mà CHƯA khôi phục; thumbnail chỉ cho link https, ảnh base64 thì null', async () => {
-    const m = await activeRemovals(db([rm('a1', 'r1', 'https://img/a.jpg', 'sai'), rm('a2', 'r1', 'https://img/b.jpg'), rs('a3', 'r1', 'a2'), rm('a4', 'r2', 'data:image/png;base64,AAAA'), rm('a5', 'r3', 'http://img/insecure.jpg')]));
-    expect([...m.keys()].sort()).toEqual(['r1', 'r2', 'r3']);
+  it('gom theo đánh giá; thumbnail chỉ cho link https; lý do null giữ null', async () => {
+    const { db: d } = db([
+      { id: 'a1', at, reviewId: 'r1', reason: 'sai', preview: 'https://img/a.jpg' },
+      { id: 'a4', at, reviewId: 'r2', reason: null, preview: null },
+      { id: 'a5', at, reviewId: 'r3', reason: null, preview: 'http://img/insecure.jpg' },
+    ]);
+    const m = await activeRemovals(d, ['r1', 'r2', 'r3']);
     expect(m.get('r1')).toEqual([{ auditId: 'a1', at: at.toISOString(), reason: 'sai', preview: 'https://img/a.jpg' }]);
     expect(m.get('r2')![0]!.preview).toBeNull();
-    expect(m.get('r3')![0]!.preview).toBeNull();
+    expect(m.get('r3')![0]!.preview).toBeNull(); // không https thì bỏ, dù SQL đã lọc
   });
 
-  it('dòng sổ hỏng (thiếu ảnh/vị trí) bị bỏ qua, không văng lỗi', async () => {
-    const bad: AuditRow = { id: 'b1', action: REVIEW_IMAGE_REMOVE_ACTION, targetIds: ['r9'], payload: { reviewId: 'r9' }, createdAt: at };
-    expect((await activeRemovals(db([bad]))).size).toBe(0);
-  });
-
-  it('truyền danh sách id thì chỉ đọc sổ của các id đó (chỉ mục GIN), không truyền thì đọc hết', async () => {
-    const findMany = jest.fn().mockResolvedValue([]);
-    const d = { adminAuditLog: { findMany } } as never;
+  it('SQL chỉ chọn id/lý do/link https (không chọn payload nguyên), loại dòng đã khôi phục, giới hạn theo id và có LIMIT', async () => {
+    const { db: d, q } = db([]);
     await activeRemovals(d, ['r1', 'r2']);
-    await activeRemovals(d);
-    expect(findMany.mock.calls[0]![0].where).toEqual({ action: { in: [REVIEW_IMAGE_REMOVE_ACTION, REVIEW_IMAGE_RESTORE_ACTION] }, targetIds: { hasSome: ['r1', 'r2'] } });
-    expect(findMany.mock.calls[1]![0].where).toEqual({ action: { in: [REVIEW_IMAGE_REMOVE_ACTION, REVIEW_IMAGE_RESTORE_ACTION] } });
+    const sql = text(q);
+    expect(sql).toContain("a.\"payload\"->>'reviewId'");
+    expect(sql).toContain("LIKE 'https://%'");
+    expect(sql).not.toMatch(/SELECT\s+a\."payload"\s/);
+    expect(sql).toContain('NOT EXISTS');
+    expect(sql).toContain('restoresAuditId');
+    expect(sql).toContain('&&');
+    expect(sql).toContain('LIMIT');
+  });
+
+  it('không có id thì không đọc sổ', async () => {
+    const { db: d, q } = db([]);
+    expect((await activeRemovals(d, [])).size).toBe(0);
+    expect(q).not.toHaveBeenCalled();
+    void sqlOf;
+  });
+
+  it('reviewIdsWithRemovals: trả id đánh giá còn ảnh đã gỡ chưa khôi phục (DISTINCT, loại đã khôi phục)', async () => {
+    const { db: d, q } = db([{ reviewId: 'r1' }, { reviewId: 'r7' }]);
+    expect(await reviewIdsWithRemovals(d)).toEqual(['r1', 'r7']);
+    const sql = text(q);
+    expect(sql).toContain('DISTINCT');
+    expect(sql).toContain('NOT EXISTS');
   });
 });
 
@@ -210,6 +254,7 @@ describe('suspectReviewIds', () => {
     await suspectReviewIds({ review: { findMany } } as never, 'suspect');
     expect(findMany.mock.calls[0]![0].where).toEqual({ source: { not: 'APP' }, variantLabel: { not: null }, NOT: { images: { isEmpty: true } } });
     expect(findMany.mock.calls[0]![0].take).toBeLessThanOrEqual(3000);
+    expect(findMany.mock.calls[0]![0].orderBy).toEqual({ id: 'desc' }); // quá trần thì rơi đợt cũ nhất, không phải đợt mới nhất
   });
 });
 

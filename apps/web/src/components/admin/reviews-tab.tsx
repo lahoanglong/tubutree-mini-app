@@ -209,6 +209,8 @@ function ReviewRow({ review: r, onNotice }: { review: AdminReview; onNotice: (te
       onNotice('Đã gỡ ảnh khỏi đánh giá. Cần thì bấm Khôi phục ở mục "Ảnh đã gỡ".');
       return qc.invalidateQueries({ queryKey: ['admin-reviews'] });
     },
+    // 409 = ảnh vừa đổi: tải lại ngay để dấu ảnh trên màn hình là dấu mới, không bấm lại mãi cùng một dấu cũ.
+    onError: () => void qc.invalidateQueries({ queryKey: ['admin-reviews'] }),
     onSettled: () => {
       inFlight.current = false;
     },
@@ -220,6 +222,7 @@ function ReviewRow({ review: r, onNotice }: { review: AdminReview; onNotice: (te
       onNotice('Đã khôi phục ảnh.');
       return qc.invalidateQueries({ queryKey: ['admin-reviews'] });
     },
+    onError: () => void qc.invalidateQueries({ queryKey: ['admin-reviews'] }),
     onSettled: () => {
       inFlight.current = false;
     },

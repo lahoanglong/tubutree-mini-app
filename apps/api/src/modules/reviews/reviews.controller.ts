@@ -56,9 +56,10 @@ export class ReviewsController {
   async image(
     @Param('id') id: string,
     @Param('index', ParseIntPipe) index: number,
+    @Query('v') version: string | undefined,
     @Res({ passthrough: true }) res: Response,
   ) {
-    const { mime, data } = await this.reviews.getImage(id, index);
+    const { mime, data } = await this.reviews.getImage(id, index, typeof version === 'string' ? version : undefined);
     res.set({
       'Cache-Control': 'public, max-age=31536000, immutable',
       'Cross-Origin-Resource-Policy': 'cross-origin',

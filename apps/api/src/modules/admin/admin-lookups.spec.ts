@@ -278,7 +278,7 @@ describe('AdminService.listReviews — duyệt đánh giá', () => {
   it('mặc định mới nhất trước; lọc ẩn/hiện + số sao; count dùng cùng where; trả kèm khách + sản phẩm', async () => {
     const findMany = jest.fn().mockResolvedValue([ROW]);
     const count = jest.fn().mockResolvedValue(1);
-    const svc = mkAdmin({ review: { findMany, count }, adminAuditLog: { findMany: jest.fn().mockResolvedValue([]) }, $transaction: tx });
+    const svc = mkAdmin({ review: { findMany, count }, $queryRaw: jest.fn().mockResolvedValue([]), $transaction: tx });
     const out = await svc.listReviews(1, 20, 'hidden', 1);
     const args = findMany.mock.calls[0]![0];
     // "Đã ẩn" là admin ẩn: đánh giá đang chờ duyệt (cũng chưa hiện) nằm ở chip "Chờ duyệt" riêng.
@@ -306,42 +306,37 @@ describe('AdminService.listReviews — gỡ từng ảnh (W111)', () => {
     createdAt: new Date('2026-10-01T00:00:00Z'), user: null, source: 'SHOPEE', externalAuthorName: 'a***b', sourceShopName: 'Tubu', variantLabel: null,
     product: { id: 'p1', name: 'Nước giặt Bạc hà 100ml', slug: 'giat', variations: [{ name: '100ml' }] }, ...over,
   });
-  const audit = (id: string, action: string, reviewId: string, payload: Record<string, unknown>) => ({ id, action, targetIds: [reviewId], payload, createdAt: new Date('2026-12-03T10:00:00Z') });
 
   it('trả imageKeys (dấu từng ảnh), mức nghi ngờ và ảnh đã gỡ chưa khôi phục của từng đánh giá', async () => {
     const findMany = jest.fn().mockResolvedValue([row('r1', { variantLabel: 'Nước lau sàn Sả chanh|Vệ sinh bồn cầu' }), row('r2')]);
-    const auditFind = jest.fn().mockResolvedValue([
-      audit('a1', 'REVIEW_IMAGE_REMOVE', 'r1', { reviewId: 'r1', image: 'https://img/x.jpg', index: 0, reason: 'sai' }),
-      audit('a2', 'REVIEW_IMAGE_REMOVE', 'r2', { reviewId: 'r2', image: 'https://img/y.jpg', index: 0 }),
-      audit('a3', 'REVIEW_IMAGE_RESTORE', 'r2', { reviewId: 'r2', restoresAuditId: 'a2' }),
-    ]);
-    const out = await mkAdmin({ review: { findMany, count: jest.fn().mockResolvedValue(2) }, adminAuditLog: { findMany: auditFind }, $transaction: tx }).listReviews(1, 20);
+    const auditRaw = jest.fn().mockResolvedValue([{ id: 'a1', at: new Date('2026-12-03T10:00:00Z'), reviewId: 'r1', reason: 'sai', preview: 'https://img/x.jpg' }]);
+    const out = await mkAdmin({ review: { findMany, count: jest.fn().mockResolvedValue(2) }, $queryRaw: auditRaw, $transaction: tx }).listReviews(1, 20);
     const [r1, r2] = out.data as unknown as { imageKeys: string[]; match: { level: string; foreignOptions: string[] }; removedImages: { auditId: string; preview: string | null; reason: string | null }[]; product: Record<string, unknown> }[];
     expect(r1!.imageKeys).toEqual(['https://img/a.jpg', 'abcdef0123']);
     expect(r1!.match.level).toBe('multi');
     expect(r1!.match.foreignOptions).toContain('Vệ sinh bồn cầu');
     expect(r1!.removedImages).toEqual([{ auditId: 'a1', at: '2026-12-03T10:00:00.000Z', reason: 'sai', preview: 'https://img/x.jpg' }]);
     expect(r2!.match.level).toBe('ok');
-    expect(r2!.removedImages).toEqual([]); // đã khôi phục
+    expect(r2!.removedImages).toEqual([]); // SQL đã loại dòng đã khôi phục
     expect(r1!.product).toEqual({ id: 'p1', name: 'Nước giặt Bạc hà 100ml', slug: 'giat' }); // không lộ danh sách phân loại
-    expect(auditFind.mock.calls[0]![0].where.targetIds).toEqual({ hasSome: ['r1', 'r2'] });
+    expect(auditRaw.mock.calls[0]![1]).toBeDefined(); // chỉ đọc sổ của các id trên trang
   });
 
   it('đánh giá trong app không bao giờ bị đánh dấu nghi ngờ', async () => {
     const findMany = jest.fn().mockResolvedValue([row('r1', { source: 'APP', variantLabel: 'Nước lau sàn|Bồn cầu' })]);
-    const out = await mkAdmin({ review: { findMany, count: jest.fn().mockResolvedValue(1) }, adminAuditLog: { findMany: jest.fn().mockResolvedValue([]) }, $transaction: tx }).listReviews(1, 20);
+    const out = await mkAdmin({ review: { findMany, count: jest.fn().mockResolvedValue(1) }, $queryRaw: jest.fn().mockResolvedValue([]), $transaction: tx }).listReviews(1, 20);
     expect((out.data[0] as unknown as { match: { level: string } }).match.level).toBe('ok');
   });
 
   it('lọc match: where có id IN danh sách nghi ngờ; lọc removed: id IN các đánh giá còn ảnh đã gỡ; dùng cả hai thì giao nhau', async () => {
     const findMany = jest.fn().mockResolvedValue([]);
-    const auditFind = jest.fn().mockResolvedValue([audit('a1', 'REVIEW_IMAGE_REMOVE', 'r2', { reviewId: 'r2', image: 'https://img/x.jpg', index: 0 })]);
+    const auditRaw = jest.fn().mockResolvedValue([{ reviewId: 'r2' }]);
     const suspectRows = [
       { id: 'r1', source: 'SHOPEE', variantLabel: 'Vệ sinh bồn cầu', product: { name: 'Nước giặt Bạc hà 100ml', variations: [] } },
       { id: 'r2', source: 'SHOPEE', variantLabel: 'Vệ sinh bồn cầu', product: { name: 'Nước giặt Bạc hà 100ml', variations: [] } },
     ];
     const reviewFind = jest.fn().mockImplementation(async (args: { where: { source?: unknown } }) => (args.where.source ? suspectRows : []));
-    const db = { review: { findMany: async (a: never) => ((a as { select: { imageVersions?: boolean } }).select?.imageVersions ? findMany(a) : reviewFind(a)), count: jest.fn().mockResolvedValue(0) }, adminAuditLog: { findMany: auditFind }, $transaction: tx };
+    const db = { review: { findMany: async (a: never) => ((a as { select: { imageVersions?: boolean } }).select?.imageVersions ? findMany(a) : reviewFind(a)), count: jest.fn().mockResolvedValue(0) }, $queryRaw: auditRaw, $transaction: tx };
     const svc = mkAdmin(db);
     await svc.listReviews(1, 20, undefined, undefined, 'suspect');
     expect(findMany.mock.calls[0]![0].where).toEqual({ id: { in: ['r1', 'r2'] } });
@@ -361,7 +356,7 @@ describe('AdminService.listReviews — ảnh không nhúng base64 (L3-03)', () =
 
   it('chọn imageVersions, không chọn images', async () => {
     const findMany = jest.fn().mockResolvedValue([]);
-    await mkAdmin({ review: { findMany, count: jest.fn().mockResolvedValue(0) }, adminAuditLog: { findMany: jest.fn().mockResolvedValue([]) }, $transaction: tx }).listReviews(1, 20);
+    await mkAdmin({ review: { findMany, count: jest.fn().mockResolvedValue(0) }, $queryRaw: jest.fn().mockResolvedValue([]), $transaction: tx }).listReviews(1, 20);
     const select = findMany.mock.calls[0]![0].select;
     expect(select).toMatchObject({ imageVersions: true });
     expect(select).not.toHaveProperty('images');
@@ -369,7 +364,7 @@ describe('AdminService.listReviews — ảnh không nhúng base64 (L3-03)', () =
 
   it('đánh giá đang hiện: ảnh base64 thành đường dẫn công khai /reviews/:id/images/:i, ảnh https giữ nguyên, không còn data:image', async () => {
     const findMany = jest.fn().mockResolvedValue([row({ imageVersions: ['0123456789', 'https://cdn/x.jpg'] })]);
-    const out = await mkAdmin({ review: { findMany, count: jest.fn().mockResolvedValue(1) }, adminAuditLog: { findMany: jest.fn().mockResolvedValue([]) }, $transaction: tx }).listReviews(1, 20);
+    const out = await mkAdmin({ review: { findMany, count: jest.fn().mockResolvedValue(1) }, $queryRaw: jest.fn().mockResolvedValue([]), $transaction: tx }).listReviews(1, 20);
     expect(out.data[0]!.images).toEqual(['/reviews/r1/images/0?v=0123456789', 'https://cdn/x.jpg']);
     expect(out.data[0]).not.toHaveProperty('imageVersions');
     expect(JSON.stringify(out)).not.toContain('data:image');
@@ -377,7 +372,7 @@ describe('AdminService.listReviews — ảnh không nhúng base64 (L3-03)', () =
 
   it('đánh giá đã ẩn: ảnh base64 đi qua đường dẫn của admin (đường dẫn công khai không phát ảnh của đánh giá ẩn)', async () => {
     const findMany = jest.fn().mockResolvedValue([row({ isVisible: false, imageVersions: ['0123456789', 'https://cdn/x.jpg'] })]);
-    const out = await mkAdmin({ review: { findMany, count: jest.fn().mockResolvedValue(1) }, adminAuditLog: { findMany: jest.fn().mockResolvedValue([]) }, $transaction: tx }).listReviews(1, 20, 'hidden');
+    const out = await mkAdmin({ review: { findMany, count: jest.fn().mockResolvedValue(1) }, $queryRaw: jest.fn().mockResolvedValue([]), $transaction: tx }).listReviews(1, 20, 'hidden');
     expect(out.data[0]!.images).toEqual(['/admin/reviews/r1/images/0?v=0123456789', 'https://cdn/x.jpg']);
   });
 });

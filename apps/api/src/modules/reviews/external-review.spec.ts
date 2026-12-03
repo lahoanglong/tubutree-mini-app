@@ -66,6 +66,7 @@ describe('ReviewsService.importExternal & listByProduct (W85)', () => {
           return [...byP.entries()].map(([productId, g]) => ({ productId, _avg: { rating: g.sum / g.n }, _count: { _all: g.n } }));
         }),
       },
+      $queryRaw: jest.fn().mockResolvedValue([]),
       $transaction: jest.fn(),
     };
     prisma.$transaction.mockImplementation(async (cb: (tx: typeof prisma) => unknown) => cb(prisma));
@@ -193,5 +194,57 @@ describe('ReviewsService.importExternal & listByProduct (W85)', () => {
       variantLabel: 'Chai 500ml',
       externalReviewedAt: now,
     });
+  });
+});
+
+describe('ReviewsService.importExternal: ảnh admin đã gỡ không quay lại (W111)', () => {
+  const A = 'https://down-vn.img.susercontent.com/a.jpg';
+  const B = 'https://down-vn.img.susercontent.com/b.jpg';
+  function setup(removedRows: { reviewId: string; image: string }[]) {
+    const updates: { id: string; images: string[] }[] = [];
+    const prisma = {
+      product: { findMany: jest.fn().mockResolvedValue([{ id: 'p1', slug: 'sp' }]), update: jest.fn().mockResolvedValue({}) },
+      variation: { findMany: jest.fn().mockResolvedValue([]) },
+      review: {
+        findMany: jest.fn().mockResolvedValue([{ id: 'r1', externalReviewId: 'SHOPEE:sp-1', productId: 'p1' }]),
+        create: jest.fn(),
+        update: jest.fn().mockImplementation(async ({ where, data }: { where: { id: string }; data: { images: string[] } }) => {
+          updates.push({ id: where.id, images: data.images });
+          return {};
+        }),
+        groupBy: jest.fn().mockResolvedValue([]),
+      },
+      $queryRaw: jest.fn().mockResolvedValue(removedRows),
+      $transaction: jest.fn(),
+    };
+    prisma.$transaction.mockImplementation(async (cb: (tx: typeof prisma) => unknown) => cb(prisma));
+    const svc = new ReviewsService(prisma as unknown as PrismaService, { track: jest.fn() } as never, {} as never);
+    return { svc, updates, prisma };
+  }
+  const item = { productSlug: 'sp', source: 'SHOPEE' as const, sourceShopName: 'Tubu', externalReviewId: 'sp-1', externalAuthorName: 'a***b', rating: 5, comment: 'ok', images: [A, B], variantLabel: null, externalReviewedAt: '2026-10-01T10:00:00.000Z' };
+
+  it('nhập lại đánh giá đã có: ảnh đã gỡ (chưa khôi phục) bị loại, ảnh còn lại giữ nguyên thứ tự', async () => {
+    const { svc, updates } = setup([{ reviewId: 'r1', image: B }]);
+    await svc.importExternal([item] as never);
+    expect(updates).toEqual([{ id: 'r1', images: [A] }]);
+  });
+
+  it('không có ảnh nào bị gỡ thì cập nhật như cũ; ảnh đã gỡ của đánh giá khác không ảnh hưởng', async () => {
+    const none = setup([]);
+    await none.svc.importExternal([item] as never);
+    expect(none.updates).toEqual([{ id: 'r1', images: [A, B] }]);
+    const other = setup([{ reviewId: 'r-other', image: B }]);
+    await other.svc.importExternal([item] as never);
+    expect(other.updates).toEqual([{ id: 'r1', images: [A, B] }]);
+  });
+
+  it('ảnh đã gỡ đọc bằng SQL chỉ lấy link http, loại dòng đã khôi phục', async () => {
+    const { svc, prisma } = setup([]);
+    await svc.importExternal([item] as never);
+    const call = prisma.$queryRaw.mock.calls[0] as unknown as [TemplateStringsArray, ...unknown[]];
+    const sql = call[0].join('?');
+    expect(sql).toContain("LIKE 'http%'");
+    expect(sql).toContain('NOT EXISTS');
+    expect(sql).toContain('restoresAuditId');
   });
 });
