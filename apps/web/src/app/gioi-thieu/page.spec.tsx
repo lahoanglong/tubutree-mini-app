@@ -403,3 +403,29 @@ describe('/gioi-thieu: tài khoản', () => {
     expect(byText(container, 'button', 'Đăng xuất')).toBeNull();
   });
 });
+
+describe('/gioi-thieu: thông tin doanh nghiệp (W108)', () => {
+  it('dưới khối chính sách có dòng đơn vị vận hành từ cấu hình công khai; chưa nhập thì dùng thông tin Tubu Tree, không hiện huy hiệu', async () => {
+    setup();
+    const { container } = await mount();
+    const box = container.querySelector('[data-testid="about-company"]')!;
+    expect(box.textContent).toContain('CÔNG TY TNHH TUBU TREE');
+    expect(box.textContent).toContain('MST 0319585995');
+    expect(container.querySelector('[data-testid="about-bct-badge"]')).toBeNull();
+  });
+
+  it('có người đại diện và link thông báo hợp lệ thì hiện người đại diện và huy hiệu dẫn tới link đó; link lạ thì không hiện huy hiệu', async () => {
+    const okCfg = { support: SUPPORT, company: { legalName: 'Công ty ABC', taxCode: '0100000001', address: '1 Đường X', representative: 'Nguyễn Văn A', bctNoticeUrl: 'https://online.gov.vn/xac-nhan/123' } };
+    setup({ config: okCfg });
+    mocks.serverGet.mockImplementation(async (path: string) => (path === '/faqs' ? FAQS : okCfg));
+    const ok = await mount();
+    expect(ok.container.querySelector('[data-testid="about-company"]')!.textContent).toContain('Người đại diện: Nguyễn Văn A');
+    expect(ok.container.querySelector('[data-testid="about-bct-badge"]')!.getAttribute('href')).toBe('https://online.gov.vn/xac-nhan/123');
+    ok.unmount();
+    const badCfg = { support: SUPPORT, company: { legalName: 'Công ty ABC', taxCode: '0100000001', bctNoticeUrl: 'https://evil.example/online.gov.vn' } };
+    setup({ config: badCfg });
+    mocks.serverGet.mockImplementation(async (path: string) => (path === '/faqs' ? FAQS : badCfg));
+    const bad = await mount();
+    expect(bad.container.querySelector('[data-testid="about-bct-badge"]')).toBeNull();
+  });
+});

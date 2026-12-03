@@ -91,6 +91,10 @@ Còn lại, cần quyết định của chủ hoặc ghi PROD (session không t�
 - Điều 16: rà mục chấm dứt dịch vụ.
 - Điều 5: rà đủ 8 nhóm.
 
+## 6b. Tờ khai Mẫu 01 điền sẵn (W108)
+
+Quản trị, Cấu hình, thẻ "Thông tin cửa hàng & chính sách", nút "Tải tờ khai thông báo (Mẫu 01)" tải tệp `to-khai-thong-bao-mau-01.md`. Tệp điền sẵn từ các ô đã LƯU (`company.*`, hotline, email, địa chỉ website, link 5 chính sách). Ô chưa có dữ liệu thật ghi `[CHƯA CÓ: ...]` (chủ tên miền, logo, hosting, người vận hành, ngành hàng, ngày nộp, và người đại diện nếu chưa nhập): chủ tự điền, không có gì bị bịa. Danh sách ô lấy từ bản đọc Mẫu 01 qua trang trung gian: đối chiếu với tờ khai trên Cổng dịch vụ công quốc gia trước khi nộp. Trang Về Tubu Tree (web) nay có dòng đơn vị vận hành và huy hiệu (khi có link hợp lệ), cùng chữ với Mini App.
+
 ## 7. Checklist chụp ảnh lưu hồ sơ (trước khi nộp)
 
 - [ ] Chân trang web, khổ máy tính và điện thoại (có đủ tên DN, MST, địa chỉ, hotline, email, người đại diện).
