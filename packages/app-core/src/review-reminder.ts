@@ -12,7 +12,8 @@ export const REVIEW_REMINDER_COPY = {
   /** Dòng phụ: số món chưa đánh giá của đơn (cả món không nêu tên). */
   sub: (total: number, code: string): string => `${total} món của đơn ${code} chưa có đánh giá. Chạm một món để viết.`,
   more: (n: number): string => `và ${n} món khác trong đơn`,
-  cta: (name: string): string => `Viết đánh giá ${name}`,
+  /** Tên đọc của dòng một món: bắt đầu bằng đúng chữ nhìn thấy `Tên món · Biến thể` (WCAG 2.5.3), rồi nói việc chạm làm. */
+  cta: (name: string, variation?: string | null): string => `${name}${variation ? ` · ${variation}` : ''}, viết đánh giá`,
 } as const;
 
 /** Số món chưa đánh giá của đơn trên thẻ (món nêu tên cộng phần gộp). */

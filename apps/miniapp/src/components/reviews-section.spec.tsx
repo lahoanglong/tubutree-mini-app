@@ -600,6 +600,24 @@ describe('ReviewsSection (C-076 di cư DS v2: giữ nguyên hành vi)', () => {
     await waitFor(() => expect(mocks.openSnackbar).toHaveBeenCalledWith({ text: 'Cảm ơn đánh giá của bạn! Đã cộng 5 Điểm Xanh', type: 'success' }));
   });
 
+  it('gửi xong làm mới thẻ nhắc đánh giá trong hộp thông báo (khoá review-reminder), gửi lỗi thì không', async () => {
+    const spy = vi.spyOn(QueryClient.prototype, 'invalidateQueries');
+    const keysOf = () => spy.mock.calls.map((c) => JSON.stringify((c[0] as { queryKey: unknown[] }).queryKey));
+    mocks.createReview.mockRejectedValueOnce(new Error('Không gửi được'));
+    renderSection();
+    fireEvent.click(await screen.findByRole('button', { name: 'Viết đánh giá' }));
+    const group = await screen.findByRole('radiogroup', { name: 'Số sao' });
+    fireEvent.click(within(group).getByRole('radio', { name: '4 sao' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Gửi đánh giá' }));
+    await waitFor(() => expect(mocks.createReview).toHaveBeenCalledTimes(1));
+    await screen.findByRole('alert');
+    expect(keysOf()).not.toContain(JSON.stringify(['review-reminder']));
+    mocks.createReview.mockResolvedValueOnce({ updated: false, pointsEarned: 0 });
+    fireEvent.click(screen.getByRole('button', { name: 'Gửi đánh giá' }));
+    await waitFor(() => expect(keysOf()).toContain(JSON.stringify(['review-reminder'])));
+    spy.mockRestore();
+  });
+
   it('form viết đánh giá: sao chưa chọn không dùng stone-200 và ô nhận xét có tên truy cập (D8-7, D8-9)', async () => {
     renderSection();
     fireEvent.click(await screen.findByRole('button', { name: 'Viết đánh giá' }));

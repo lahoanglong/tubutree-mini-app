@@ -1172,7 +1172,7 @@ describe('Trang Thông báo: thẻ "Đánh giá món đã mua" (W146, cờ revie
     expect(card).toHaveTextContent('Đánh giá món đã mua');
     const firstNotif = await screen.findByText('Đơn TT001 đã được xác nhận');
     expect(card.compareDocumentPosition(firstNotif) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    fireEvent.click(screen.getByLabelText('Viết đánh giá Nước rửa chén'));
+    fireEvent.click(screen.getByLabelText('Nước rửa chén · 500ml, viết đánh giá'));
     expect(mocks.navigate).toHaveBeenCalledWith('/product/nuoc-rua-chen', { state: { reviewOrderId: 'o1' } });
   });
 

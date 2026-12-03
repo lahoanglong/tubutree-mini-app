@@ -3,7 +3,8 @@ import type { ReviewReminderCard } from '@tubutree/shared-types';
 import { REVIEW_REMINDER_COPY, reviewReminderTotal } from '@tubutree/app-core/review-reminder';
 import { Card } from '../ui/card';
 import { Icon } from '../ui/icon';
-import { rowKeyboardProps } from '../ui/row-keyboard';
+import { linkKeyboardProps } from '../ui/row-keyboard';
+import { SectionTitle } from '../ui/section-title';
 import { Text } from '../ui/text';
 import { haptic } from '../../utils/haptic';
 
@@ -17,18 +18,16 @@ export function ReviewReminderCardView({ card, navigate }: { card: ReviewReminde
   return (
     <section aria-label={REVIEW_REMINDER_COPY.title} data-testid="review-reminder">
       <Card variant="outline">
-        <Text variant="body-sm" as="div" style={{ fontWeight: 600 }}>
-          {REVIEW_REMINDER_COPY.title}
-        </Text>
+        <SectionTitle>{REVIEW_REMINDER_COPY.title}</SectionTitle>
         <Text variant="body-sm" tone="secondary" as="div">
           {REVIEW_REMINDER_COPY.sub(reviewReminderTotal(card), card.orderCode)}
         </Text>
         {card.items.map((it) => (
           <div
             key={it.productId}
-            role="button"
-            {...rowKeyboardProps()}
-            aria-label={REVIEW_REMINDER_COPY.cta(it.name)}
+            role="link"
+            {...linkKeyboardProps()}
+            aria-label={REVIEW_REMINDER_COPY.cta(it.name, it.variationName)}
             data-review-item={it.productId}
             className="tubu-press tubu-review-reminder-row"
             onClick={() => {
@@ -45,8 +44,8 @@ export function ReviewReminderCardView({ card, navigate }: { card: ReviewReminde
         ))}
         {card.more > 0 && (
           <div
-            role="button"
-            {...rowKeyboardProps()}
+            role="link"
+            {...linkKeyboardProps()}
             data-review-more
             className="tubu-press tubu-review-reminder-row"
             onClick={() => {

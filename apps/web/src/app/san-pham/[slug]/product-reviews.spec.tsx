@@ -1183,7 +1183,7 @@ describe('ProductReviews (web) — form đánh giá dùng được bằng bàn p
     expect(submit.textContent).toBe('Gửi đánh giá');
   });
 
-  it('gửi xong làm mới số dư Điểm Xanh (khoá [\'loyalty\']) như Mini App: đánh giá có thưởng điểm không để trang Điểm Xanh cũ', async () => {
+  it('gửi xong làm mới số dư Điểm Xanh (khoá [\'loyalty\']) như Mini App và thẻ nhắc đánh giá trong hộp thông báo (khoá [\'review-reminder\']): không để số dư hay thẻ cũ', async () => {
     mocks.elig = structuredClone(ELIG_NEW);
     mocks.saveResult = { id: 'a', updated: false, pointsEarned: 15 };
     const qc = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
@@ -1200,6 +1200,7 @@ describe('ProductReviews (web) — form đánh giá dùng được bằng bàn p
     const keys = invalidate.mock.calls.map(([f]) => JSON.stringify(f?.queryKey));
     expect(keys).toContain(JSON.stringify(['loyalty']));
     expect(keys).toContain(JSON.stringify(['reviews', 'nuoc-rua-chen']));
+    expect(keys).toContain(JSON.stringify(['review-reminder']));
   });
 
   it('lỗi máy chủ: câu lỗi role=alert được focus để trình đọc đọc ngay; sửa xong gửi lại được', async () => {
