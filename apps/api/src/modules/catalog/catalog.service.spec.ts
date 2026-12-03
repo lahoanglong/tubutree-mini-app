@@ -1,5 +1,5 @@
 import { BadRequestException, Logger, NotFoundException } from '@nestjs/common';
-import { CatalogService } from './catalog.service';
+import { BOUGHT_TOGETHER_MIN_ORDERS, CatalogService } from './catalog.service';
 import type { PrismaService } from '../../prisma/prisma.service';
 import { Prisma } from '@prisma/client';
 import { LIKE_ESCAPE } from './search-text';
@@ -121,6 +121,21 @@ describe('CatalogService.boughtTogether (§6.12 thường mua kèm)', () => {
       expect(prisma.$queryRaw).toHaveBeenCalledTimes(700);
       expect((svc as unknown as { boughtTogetherCache: Map<string, unknown> }).boughtTogetherCache.size).toBeLessThanOrEqual(500);
     });
+  });
+
+  it('truy vấn chỉ đếm đơn còn hiệu lực (bỏ huỷ/hoàn/lỗi thanh toán), đếm theo số ĐƠN khác nhau và đòi tối thiểu BOUGHT_TOGETHER_MIN_ORDERS đơn', async () => {
+    const queryRaw = jest.fn().mockResolvedValue([]);
+    const prisma = { product: { findUnique: jest.fn().mockResolvedValue({ id: 'p1' }), findMany: jest.fn().mockResolvedValue([]) }, $queryRaw: queryRaw } as unknown as PrismaService;
+    await new CatalogService(prisma).boughtTogether('tinh-dau');
+    const call = queryRaw.mock.calls[0] as unknown as [TemplateStringsArray, ...unknown[]];
+    const sql = call[0].join('?');
+    expect(sql).toContain("o.status NOT IN ('CANCELLED', 'RETURNED')");
+    expect(sql).toContain(`o."paymentStatus" NOT IN ('REFUNDED', 'FAILED')`);
+    expect(sql).toContain('COUNT(DISTINCT oi2."orderId")');
+    expect(sql).toContain('HAVING COUNT(DISTINCT oi2."orderId") >= ?');
+    expect(call.slice(1)).toContain(BOUGHT_TOGETHER_MIN_ORDERS);
+    expect(BOUGHT_TOGETHER_MIN_ORDERS).toBe(2);
+    expect(sql).toContain('oi2."isGift" = false');
   });
 
   it('không có đơn co-occurrence → trả rỗng (FE fallback related)', async () => {
