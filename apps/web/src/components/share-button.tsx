@@ -3,6 +3,8 @@
 import { useState } from 'react';
 import { Share2 } from 'lucide-react';
 import { shareDescription } from '@tubutree/app-core/commerce/share-offer';
+import { withShareVariation } from '@tubutree/app-core/commerce/share-variation';
+import { usePdpSelection } from '@/components/pdp-selection';
 import { useAuth } from '@/lib/auth-context';
 import { usePressLock } from '@/lib/use-press-lock';
 import { useWelcomeOffer } from '@/lib/use-welcome-offer';
@@ -15,15 +17,18 @@ type Note = { text: string; error: boolean } | null;
  * Khách đã đăng nhập thì link kèm mã giới thiệu của chính họ (?ref=), cùng cách Mini App chia sẻ; khách chưa đăng nhập
  * chia sẻ link thường để không đứng tên mã của người khác. Lời kèm theo mở bằng ưu đãi khách mới (mã chào mừng thật, hoặc câu không số).
  */
-export default function ShareButton({ title, path, description, pdpSlug, copiedNote = 'Đã sao chép liên kết sản phẩm.' }: { title: string; path: string; description?: string | null; pdpSlug?: string; /** Lời báo khi phải sao chép link thay cho hộp chia sẻ; trang không phải sản phẩm tự đặt (vd Bộ quà tặng). */ copiedNote?: string }) {
+export default function ShareButton({ title, path, description, pdpSlug, multiVariation = false, copiedNote = 'Đã sao chép liên kết sản phẩm.' }: { title: string; path: string; description?: string | null; pdpSlug?: string; /** Món có từ 2 phân loại: link chia sẻ kèm phân loại đang chọn. */ multiVariation?: boolean; /** Lời báo khi phải sao chép link thay cho hộp chia sẻ; trang không phải sản phẩm tự đặt (vd Bộ quà tặng). */ copiedNote?: string }) {
   const { user } = useAuth();
   const offer = useWelcomeOffer();
+  // Trang sản phẩm có từ 2 phân loại: link mang phân loại đang chọn (`?v=`) để người nhận mở đúng loại. Ngoài trang sản phẩm không có lựa chọn nào.
+  const selection = usePdpSelection();
+  const sharedVariation = pdpSlug && selection && multiVariation ? selection.selectedId : null;
   const [note, setNote] = useState<Note>(null);
 
   const onShare = async () => {
     if (pdpSlug) trackPdpAction('share', pdpSlug);
     const ref = user?.referralCode;
-    const url = `${window.location.origin}${path}${ref ? `?ref=${encodeURIComponent(ref)}` : ''}`;
+    const url = `${window.location.origin}${withShareVariation(`${path}${ref ? `?ref=${encodeURIComponent(ref)}` : ''}`, sharedVariation)}`;
     if (typeof navigator.share === 'function') {
       try {
         await navigator.share({ title, text: shareDescription(description, offer), url });

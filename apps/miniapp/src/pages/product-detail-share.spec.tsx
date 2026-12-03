@@ -188,3 +188,69 @@ describe('ProductDetailPage nút Chia sẻ khoá chạm đúp (W79A)', () => {
     }
   });
 });
+
+describe('ProductDetailPage chia sẻ mở đúng biến thể (W150)', () => {
+  const TWO = [
+    { id: 'v1', sku: 'S1', name: '500ml', attributes: {}, retailPrice: 100000, salePrice: null, stock: 5 },
+    { id: 'v2', sku: 'S2', name: '1 lít', attributes: {}, retailPrice: 150000, salePrice: null, stock: 4 },
+  ];
+  const renderAt = (url: string) => {
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    return render(
+      <QueryClientProvider client={qc}>
+        <MemoryRouter initialEntries={[url]} future={FUTURE}>
+          <Routes>
+            <Route path="/product/:slug" element={<ProductDetailPage />} />
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+  };
+  const share = async () => {
+    fireEvent.click(await screen.findByRole('button', { name: viText.product.share }));
+    return mocks.shareWithFallback.mock.calls[0]! as [{ path: string }, string];
+  };
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mocks.user = undefined;
+    mocks.cfg = { data: undefined };
+    mocks.fetchProduct.mockResolvedValue({
+      id: 'id-a', slug: 'a', brand: 'Tubu', name: 'Sản phẩm a', shortDesc: 'Mô tả ngắn', description: 'Mô tả',
+      images: ['https://img/1.jpg'], thumbnail: 'https://img/thumb.jpg', basePrice: 100000, salePrice: null,
+      certifications: [], ingredients: null, sold: 0,
+      variations: TWO,
+    });
+  });
+
+  it('món có 2 phân loại: link chia sẻ mang phân loại đang chọn (mặc định rẻ nhất còn hàng), cả đường Zalo lẫn liên kết dán tay', async () => {
+    renderAt('/product/a');
+    const [params, text] = await share();
+    expect(params.path).toBe('/product/a?v=v1');
+    expect(text).toBe(miniAppLink('/product/a?v=v1'));
+  });
+
+  it('mở link ?v= của phân loại còn hàng: chọn sẵn phân loại đó và chia sẻ lại giữ đúng phân loại; ref đứng trước v', async () => {
+    mocks.user = { referralCode: 'ABCD1234' };
+    renderAt('/product/a?v=v2');
+    const [params, text] = await share();
+    expect(params.path).toBe('/product/a?ref=ABCD1234&v=v2');
+    expect(text).toBe(miniAppLink('/product/a?ref=ABCD1234&v=v2'));
+  });
+
+  it('?v= của phân loại hết hàng hoặc không có thật: dùng phân loại mặc định như mọi lối vào khác', async () => {
+    mocks.fetchProduct.mockResolvedValue({
+      id: 'id-a', slug: 'a', brand: 'Tubu', name: 'Sản phẩm a', shortDesc: 'Mô tả ngắn', description: 'Mô tả',
+      images: ['https://img/1.jpg'], thumbnail: 'https://img/thumb.jpg', basePrice: 100000, salePrice: null,
+      certifications: [], ingredients: null, sold: 0,
+      variations: [TWO[0], { ...TWO[1], stock: 0 }],
+    });
+    const soldOut = renderAt('/product/a?v=v2');
+    expect((await share())[0].path).toBe('/product/a?v=v1');
+    soldOut.unmount();
+    vi.clearAllMocks();
+    renderAt('/product/a?v=khong-co');
+    expect((await share())[0].path).toBe('/product/a?v=v1');
+  });
+});
+
