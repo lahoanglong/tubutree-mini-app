@@ -7,12 +7,12 @@ import type { Sale1212 } from './api/campaign';
 export const SALE_1212_COPY = {
   title: '12.12 Siêu ưu đãi',
   countdownLead: 'Kết thúc sau',
-  couponLead: 'Mã đang chạy',
+  couponLead: 'Mã giảm giá đang dùng được',
   couponMinOrder: (amount: string) => `Cho đơn từ ${amount}`,
   couponValidUntil: (date: string) => `Dùng đến hết ngày ${date}`,
   couponCopy: 'Sao chép mã',
   couponCopied: 'Đã sao chép',
-  couponCopyFail: 'Không sao chép được, bạn chọn mã rồi chép tay nhé.',
+  couponCopyFail: 'Không sao chép được. Bạn chọn mã rồi chép thủ công nhé.',
   units: { d: 'ngày', h: 'giờ', m: 'phút', s: 'giây' },
 } as const;
 
