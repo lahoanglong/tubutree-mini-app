@@ -1,0 +1,46 @@
+import { flashPriceFor, normalizeTag, planHashOf, tagKey, type BulkLine } from './product-bulk';
+
+describe('normalizeTag', () => {
+  it('gọn khoảng trắng, giữ chữ có dấu, số và . - _ / :', () => {
+    expect(normalizeTag('  12.12  ')).toBe('12.12');
+    expect(normalizeTag('Tết   2027')).toBe('Tết 2027');
+    expect(normalizeTag('sale-12/12_a:b')).toBe('sale-12/12_a:b');
+  });
+  it.each([['', 'rỗng'], ['   ', 'toàn trắng'], ['a'.repeat(31), 'dài quá 30'], ['<b>x</b>', 'có thẻ'], ['a;b', 'dấu chấm phẩy'], ['x\ny', 'xuống dòng được gộp thành dấu cách nên hợp lệ'], [5, 'không phải chuỗi']])('%j → %s', (v, why) => {
+    const out = normalizeTag(v as never);
+    if (why.includes('hợp lệ')) expect(out).toBe('x y');
+    else expect(out).toBeNull();
+  });
+  it('tagKey không phân biệt hoa thường', () => {
+    expect(tagKey('Tết 2027')).toBe(tagKey('TẾT 2027'));
+  });
+});
+
+describe('flashPriceFor', () => {
+  it('giảm đúng % rồi làm tròn 1.000đ (giá từ 20.000đ) hoặc 100đ (thấp hơn)', () => {
+    expect(flashPriceFor(100_000, 20)).toBe(80_000);
+    expect(flashPriceFor(129_000, 15)).toBe(110_000); // 109.650 → 110.000
+    expect(flashPriceFor(15_900, 10)).toBe(14_300); // 14.310 → 14.300
+  });
+  it('không bao giờ bằng hoặc cao hơn giá đang bán, kể cả mức giảm rất nhỏ', () => {
+    for (const standing of [1_500, 15_000, 19_999, 20_000, 55_000, 99_999, 1_234_567]) {
+      for (const pct of [1, 2, 5, 10, 50, 90]) expect(flashPriceFor(standing, pct)).toBeLessThan(standing);
+    }
+  });
+});
+
+describe('planHashOf', () => {
+  const line = (over: Partial<BulkLine> = {}): BulkLine => ({ productId: 'p1', productName: 'A', variationId: 'v1', variationName: 'x', before: '1', after: '2', skip: null, write: { flashPrice: 1000, quota: 3 }, ...over });
+  it('ổn định với cùng đầu vào, đổi khi dòng, lý do bỏ qua hoặc thao tác đổi', () => {
+    const a = planHashOf('FLASH', { x: 1 }, [line()]);
+    expect(planHashOf('FLASH', { x: 1 }, [line()])).toBe(a);
+    expect(planHashOf('FLASH', { x: 2 }, [line()])).not.toBe(a);
+    expect(planHashOf('FLASH', { x: 1 }, [line({ write: { flashPrice: 2000, quota: 3 } })])).not.toBe(a);
+    expect(planHashOf('FLASH', { x: 1 }, [line({ skip: 'hết hàng', write: null })])).not.toBe(a);
+    expect(planHashOf('TAGS', { x: 1 }, [line()])).not.toBe(a);
+  });
+  it('chỉ phụ thuộc phần quyết định việc ghi: chữ trước/sau để hiển thị đổi không làm đổi chữ ký', () => {
+    const a = planHashOf('FLASH', {}, [line()]);
+    expect(planHashOf('FLASH', {}, [line({ before: 'khác', after: 'khác nữa', productName: 'B' })])).toBe(a);
+  });
+});

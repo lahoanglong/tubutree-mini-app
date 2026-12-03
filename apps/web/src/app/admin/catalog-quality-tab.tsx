@@ -20,6 +20,7 @@ import { loadErrorText } from '@/lib/admin-error-text';
 import { BTN_SECONDARY, LoadError, Notice } from '@/components/admin/ui';
 import { AdvisorStatsCard } from './advisor-stats-card';
 import { CatalogCategoryBulk } from './catalog-category-bulk';
+import { CatalogBulkEdit } from './catalog-bulk-edit';
 import { CatalogCopyReview, type CurrentCopy } from './catalog-copy-review';
 import { Count, FilterChip } from './catalog-filter-chip';
 import { CatalogContentGaps } from './catalog-content-gaps';
@@ -279,6 +280,7 @@ export function CatalogQualityTab() {
         </div>
       </section>
       <CatalogCategoryBulk />
+      <CatalogBulkEdit />
       <PancakeZeroPriceCard />
       <AdvisorStatsCard />
     </div>

@@ -65,6 +65,29 @@ export const isPancakeManaged = (p: { pancakeId: string | null }) => p.pancakeId
  * ảnh, mô tả, mô tả ngắn, ẩn/hiện, nổi bật, danh mục. Tên, giá, tồn kho KHÔNG sửa ở đây: sản phẩm Pancake bị đồng bộ ghi đè lần sau, còn
  * sản phẩm của đối tác có luồng duyệt riêng (bản sửa chờ duyệt) mà sửa chen vào sẽ phá luồng đó.
  */
+/**
+ * Có được đổi `isActive` của sản phẩm sang `want` không (luật của ProductAdminService.update, dùng chung với xem trước sửa hàng loạt): null = được.
+ * `sellable` là số biến thể đang bán, chỉ cần khi bật lên.
+ */
+export function activeChangeProblem(
+  cur: { storefrontId: string | null; pancakeHold: string | null; approvalStatus: string },
+  sellable: number,
+  want: boolean,
+): { kind: 'bad' | 'conflict'; message: string } | null {
+  // Hàng đối tác bật/tắt theo luồng của gian hàng (duyệt lại, gỡ/gắn liên kết Pancake): bật ở đây bỏ qua luồng đó và có thể
+  // mở bán sản phẩm không còn biến thể nào, tắt ở đây thì gian hàng thấy trạng thái lệch với bản duyệt.
+  if (cur.storefrontId !== null) return { kind: 'bad', message: 'Hàng của đối tác bật hoặc tắt qua gian hàng và luồng duyệt, không đổi ở đây.' };
+  if (!want) return null;
+  if (cur.pancakeHold !== null) {
+    return { kind: 'conflict', message: 'Sản phẩm đang bị Pancake giữ lại (đã xoá khỏi Pancake hoặc chưa có giá), chưa bán lại được. Sửa ở Pancake rồi đợi đồng bộ.' };
+  }
+  if (cur.approvalStatus !== 'APPROVED') return { kind: 'bad', message: 'Sản phẩm chưa được duyệt nên chưa bật bán được.' };
+  if (sellable === 0) {
+    return { kind: 'bad', message: 'Sản phẩm không còn biến thể nào đang bán (có thể đã chuyển sang gian hàng đối tác), bật lên khách cũng không mua được.' };
+  }
+  return null;
+}
+
 @Injectable()
 export class ProductAdminService {
   private readonly logger = new Logger(ProductAdminService.name);
@@ -142,21 +165,11 @@ export class ProductAdminService {
     if (patch.isActive !== undefined && patch.isActive !== current.isActive) {
       // Hàng đối tác bật/tắt theo luồng của gian hàng (duyệt lại, gỡ/gắn liên kết Pancake): bật ở đây bỏ qua luồng đó và có thể
       // mở bán sản phẩm không còn biến thể nào, tắt ở đây thì gian hàng thấy trạng thái lệch với bản duyệt.
-      if (current.storefrontId !== null) {
-        throw new BadRequestException('Hàng của đối tác bật hoặc tắt qua gian hàng và luồng duyệt, không đổi ở đây.');
-      }
-      if (patch.isActive) {
-        if (current.pancakeHold !== null) {
-          throw new ConflictException('Sản phẩm đang bị Pancake giữ lại (đã xoá khỏi Pancake hoặc chưa có giá), chưa bán lại được. Sửa ở Pancake rồi đợi đồng bộ.');
-        }
-        if (current.approvalStatus !== 'APPROVED') {
-          throw new BadRequestException('Sản phẩm chưa được duyệt nên chưa bật bán được.');
-        }
-        const sellable = await this.prisma.variation.count({ where: { productId: id, isActive: true } });
-        if (sellable === 0) {
-          throw new BadRequestException('Sản phẩm không còn biến thể nào đang bán (có thể đã chuyển sang gian hàng đối tác), bật lên khách cũng không mua được.');
-        }
-      }
+      const sellable = patch.isActive && current.storefrontId === null && current.pancakeHold === null && current.approvalStatus === 'APPROVED'
+        ? await this.prisma.variation.count({ where: { productId: id, isActive: true } })
+        : 0;
+      const blocked = activeChangeProblem(current, sellable, patch.isActive);
+      if (blocked) throw blocked.kind === 'conflict' ? new ConflictException(blocked.message) : new BadRequestException(blocked.message);
       data.isActive = patch.isActive;
     }
     // Đồng bộ Pancake cũng ghi cột `videos` (phần tệp mp4) bằng lệnh có điều kiện: ghi ở đây cũng chỉ khi cột còn đúng bản vừa đọc,

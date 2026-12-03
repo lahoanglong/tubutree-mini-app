@@ -6,7 +6,7 @@ import { ROLES_KEY } from '../../common/decorators/roles.decorator';
 import { CATEGORY_MSG } from './category-tree';
 import { ProductAdminController, UpdateProductDto } from './product-admin.controller';
 import { createValidationPipe } from '../../common/validation-pipe';
-import { ProductAdminService } from './product-admin.service';
+import { activeChangeProblem, ProductAdminService } from './product-admin.service';
 
 const PNG = 'data:image/png;base64,iVBORw0KGgo=';
 const row = (over: Record<string, unknown> = {}) => ({
@@ -440,5 +440,20 @@ describe('ProductAdminService — video YouTube', () => {
     const tooMany = validateSync(plainToInstance(UpdateProductDto, { youtubeVideos: Array(13).fill(YT) }));
     expect(JSON.stringify(tooMany)).toContain('Tối đa 6 video YouTube');
     expect(validateSync(plainToInstance(UpdateProductDto, { youtubeVideos: 'x' })).length).toBeGreaterThan(0);
+  });
+});
+
+describe('activeChangeProblem (W138: luật bật/tắt dùng chung với sửa hàng loạt)', () => {
+  const ok = { storefrontId: null, pancakeHold: null, approvalStatus: 'APPROVED' };
+  it('tắt sản phẩm của mình luôn được; hàng đối tác không đổi ở đây (cả bật lẫn tắt)', () => {
+    expect(activeChangeProblem(ok, 0, false)).toBeNull();
+    expect(activeChangeProblem({ ...ok, storefrontId: 's' }, 3, false)?.message).toContain('Hàng của đối tác');
+    expect(activeChangeProblem({ ...ok, storefrontId: 's' }, 3, true)?.kind).toBe('bad');
+  });
+  it('bật: Pancake giữ → conflict; chưa duyệt, không còn biến thể → bad; đủ điều kiện → null', () => {
+    expect(activeChangeProblem({ ...ok, pancakeHold: 'REMOVED' }, 3, true)?.kind).toBe('conflict');
+    expect(activeChangeProblem({ ...ok, approvalStatus: 'PENDING_REVIEW' }, 3, true)?.message).toContain('chưa được duyệt');
+    expect(activeChangeProblem(ok, 0, true)?.message).toContain('không còn biến thể');
+    expect(activeChangeProblem(ok, 2, true)).toBeNull();
   });
 });

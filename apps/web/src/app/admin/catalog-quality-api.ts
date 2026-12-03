@@ -154,3 +154,42 @@ export function downloadCsvText(csv: string, filename: string): void {
   // Thu hồi chậm một nhịp: một số trình duyệt bắt đầu tải sau lệnh click, thu hồi ngay sẽ được tệp rỗng.
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
+
+// ── Sửa sản phẩm hàng loạt (W138): xem trước rồi áp dụng đúng kế hoạch đã xem ──
+export type BulkKind = 'VISIBILITY' | 'TAGS' | 'FLASH';
+export interface BulkOp {
+  kind: BulkKind;
+  productIds: string[];
+  isActive?: boolean;
+  add?: string[];
+  remove?: string[];
+  title?: string;
+  startAt?: string;
+  endAt?: string;
+  discountPct?: number;
+  quota?: number;
+}
+export interface BulkPlanLine {
+  productId: string;
+  productName: string;
+  variationId: string | null;
+  variationName: string | null;
+  before: string;
+  after: string;
+  skip: string | null;
+}
+export interface BulkPlan {
+  kind: BulkKind;
+  lines: BulkPlanLine[];
+  counts: { total: number; apply: number; skipped: number };
+  planHash: string;
+}
+export interface BulkApplyResult {
+  kind: BulkKind;
+  applied: number;
+  skipped: number;
+  saleId?: string;
+  failed?: { variationId: string; message: string }[];
+}
+export const postBulkPreview = (op: BulkOp) => apiFetch<BulkPlan>('/admin/catalog-products/bulk/preview', { method: 'POST', body: op });
+export const postBulkApply = (op: BulkOp, planHash: string) => apiFetch<BulkApplyResult>('/admin/catalog-products/bulk/apply', { method: 'POST', body: { ...op, planHash } });
