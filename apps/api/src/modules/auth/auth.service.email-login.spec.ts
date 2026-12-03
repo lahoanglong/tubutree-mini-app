@@ -88,6 +88,29 @@ describe('AuthService.loginWithVerifiedEmail', () => {
       expect((await b.svc.loginWithVerifiedEmail('alice+x@corp.vn')).user.id).toBe('alias-u');
     });
 
+    describe('dòng bí danh do "gắn Zalo" để lại (mergedIntoId, cột email null): so hộp thư theo dòng GỐC', () => {
+      const root = { id: 'root-u', role: 'CUSTOMER', zaloId: 'zalo-8812345', email: 'alice+x@corp.vn', isBlocked: false, mergedIntoId: null, metadata: null };
+      const stub = (zaloKey: string) => ({ id: 'stub-u', role: 'CUSTOMER', zaloId: zaloKey, email: null, isBlocked: false, mergedIntoId: 'root-u', metadata: null });
+      const lookup = (rows: Record<string, unknown>) =>
+        jest.fn().mockImplementation(async ({ where }: { where: { zaloId?: string; id?: string } }) => (where.zaloId ? rows[where.zaloId] ?? null : where.id === 'root-u' ? root : where.id === 'stub-u' ? stub('x') : null));
+
+      it('chủ alice@corp.vn KHÔNG vào được tài khoản gốc của alice+x@ qua dòng bí danh: nhận tài khoản riêng', async () => {
+        const s1 = stub(legacyEmailLoginZaloId('alice@corp.vn'));
+        const { svc, user } = setup({ findUnique: lookup({ [s1.zaloId]: s1 }) });
+        const res = await svc.loginWithVerifiedEmail('alice@corp.vn');
+        expect(res.user.id).toBe('new-u');
+        expect(user.create.mock.calls[0][0].data.zaloId).toBe(separateEmailLoginZaloId('alice@corp.vn'));
+      });
+
+      it('chủ alice+x@corp.vn (đã gắn Zalo) vẫn vào lại đúng tài khoản gốc bằng email, không bị tạo tài khoản rỗng', async () => {
+        const s1 = stub(legacyEmailLoginZaloId('alice+x@corp.vn'));
+        const { svc, user } = setup({ findUnique: lookup({ [s1.zaloId]: s1 }) });
+        const res = await svc.loginWithVerifiedEmail('alice+x@corp.vn');
+        expect(res.user.id).toBe('root-u');
+        expect(user.create).not.toHaveBeenCalled();
+      });
+    });
+
     it('tài khoản thường (chủ alice@corp.vn) và Gmail không đổi: vẫn tìm bằng zaloId cũ, không tạo thêm', async () => {
       const alice = { id: 'alice-u', role: 'CUSTOMER', zaloId: legacyEmailLoginZaloId('alice@corp.vn'), email: 'alice@corp.vn', isBlocked: false, mergedIntoId: null };
       const g = { id: 'g-u', role: 'CUSTOMER', zaloId: legacyEmailLoginZaloId('ab@gmail.com'), email: 'a.b@gmail.com', isBlocked: false, mergedIntoId: null };

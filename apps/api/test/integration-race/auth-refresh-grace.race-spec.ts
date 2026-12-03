@@ -91,6 +91,17 @@ describe('AuthService.refresh — ân hạn khi refresh đồng thời (real Pos
     expect(await prisma.refreshToken.count({ where: { userId, revokedAt: null } })).toBe(0);
   });
 
+  it('W118b: cha gửi MUỘN trong ân hạn khi con đã xoay tiếp ra cháu → nhận đúng token cháu còn sống (không phải token con đã xoay), không bị thu hồi cả chuỗi', async () => {
+    const { login, userId } = await guestSession();
+    const child = await auth.refresh(login.refreshToken);
+    const grand = await auth.refresh(child.refreshToken);
+    const late = await auth.refresh(login.refreshToken);
+    expect(late.refreshToken).toBe(grand.refreshToken);
+    expect(late.refreshToken).not.toBe(child.refreshToken);
+    await expect(auth.refresh(late.refreshToken)).resolves.toMatchObject({ user: { id: userId } });
+    expect(await prisma.refreshToken.count({ where: { userId, revokedAt: null } })).toBeGreaterThan(0);
+  });
+
   it('W118b: logout rồi gửi lại token cha trong ân hạn → 401, không nhận được token con đã bị thu hồi', async () => {
     const { login } = await guestSession();
     const child = await auth.refresh(login.refreshToken);

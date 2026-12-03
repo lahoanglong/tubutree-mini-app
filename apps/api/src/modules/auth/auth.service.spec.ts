@@ -129,6 +129,10 @@ describe('AuthService.refresh (rotation atomic)', () => {
       const { svc, prisma, create } = makeService();
       (prisma.refreshToken.findUnique as jest.Mock).mockResolvedValue(graceRow());
       const first = await svc.refresh('tok');
+      const hash = (t: string) => createHash('sha256').update(t).digest('hex');
+      (prisma.refreshToken.findUnique as jest.Mock).mockImplementation(async ({ where }: { where: { tokenHash?: string } }) =>
+        where.tokenHash === hash(first.refreshToken) ? { id: 'c-id', revokedAt: null, rotatedAt: null } : graceRow(),
+      );
       create.mockRejectedValueOnce(p2002());
       const second = await svc.refresh('tok');
       expect(second.refreshToken).toBe(first.refreshToken);
@@ -137,13 +141,52 @@ describe('AuthService.refresh (rotation atomic)', () => {
       expect(second.accessToken).toBe('access-jwt');
     });
 
-    it('token con khác nhau cho token cha khác nhau, và không đoán được từ token cha (không chứa nó)', async () => {
-      const a = makeService();
-      (a.prisma.refreshToken.findUnique as jest.Mock).mockResolvedValue(graceRow('t1'));
-      const b = makeService();
-      (b.prisma.refreshToken.findUnique as jest.Mock).mockResolvedValue(graceRow('t2'));
-      const [ra, rb] = [await a.svc.refresh('tok'), await b.svc.refresh('tok')];
-      expect(ra.refreshToken).not.toBe(rb.refreshToken);
+    it('token con khác nhau cho token cha khác nhau; đổi bí mật gốc thì ra token khác (không đoán được nếu không có JWT_REFRESH_SECRET); không chứa token cha', async () => {
+      const mk = async (parentId: string, refreshSecret?: string) => {
+        const saved = configValues.JWT_REFRESH_SECRET;
+        if (refreshSecret) configValues.JWT_REFRESH_SECRET = refreshSecret;
+        try {
+          const { svc, prisma } = makeService();
+          (prisma.refreshToken.findUnique as jest.Mock).mockResolvedValue(graceRow(parentId));
+          return (await svc.refresh('tok-parent-plain')).refreshToken;
+        } finally {
+          configValues.JWT_REFRESH_SECRET = saved;
+        }
+      };
+      const base = await mk('t1', 'refresh-secret-aaaaaaaaaaaaaaaa');
+      expect(await mk('t2', 'refresh-secret-aaaaaaaaaaaaaaaa')).not.toBe(base);
+      expect(await mk('t1', 'refresh-secret-bbbbbbbbbbbbbbbb')).not.toBe(base);
+      expect(await mk('t1', 'refresh-secret-aaaaaaaaaaaaaaaa')).toBe(base);
+      expect(base).not.toContain('tok-parent-plain');
+      expect(base).not.toContain('t1');
+    });
+
+    it('P2002 mà token con đã được XOAY tiếp (cha gửi muộn trong ân hạn): trả token còn sống ở cuối chuỗi, không trả token con đã xoay', async () => {
+      const { svc, prisma, create } = makeService();
+      const childOf = (id: string) => (svc as unknown as { childRefreshToken(i: string): string }).childRefreshToken(id);
+      const hash = (t: string) => createHash('sha256').update(t).digest('hex');
+      const c = childOf('t1'); // token con của cha t1
+      const gToken = childOf('c-id'); // token cháu (con của dòng C có id c-id)
+      (prisma.refreshToken.findUnique as jest.Mock).mockImplementation(async ({ where }: { where: { tokenHash?: string; id?: string } }) => {
+        if (where.tokenHash === hash(c)) return { id: 'c-id', revokedAt: new Date(), rotatedAt: new Date() }; // C đã xoay ra G
+        if (where.tokenHash === hash(gToken)) return { id: 'g-id', revokedAt: null, rotatedAt: null }; // G còn sống
+        return graceRow(); // dòng cha t1 (đọc ở đầu refresh và kiểm sau)
+      });
+      create.mockRejectedValueOnce(p2002());
+      const r = await svc.refresh('tok');
+      expect(r.refreshToken).toBe(gToken);
+      expect(r.refreshToken).not.toBe(c);
+    });
+
+    it('P2002 mà token con bị thu hồi KHÔNG do xoay (logout / cắt phiên) → 401, không trả token chết', async () => {
+      const { svc, prisma, create } = makeService();
+      const c = (svc as unknown as { childRefreshToken(i: string): string }).childRefreshToken('t1');
+      const hash = (t: string) => createHash('sha256').update(t).digest('hex');
+      (prisma.refreshToken.findUnique as jest.Mock).mockImplementation(async ({ where }: { where: { tokenHash?: string } }) =>
+        where.tokenHash === hash(c) ? { id: 'c-id', revokedAt: new Date(), rotatedAt: null } : graceRow(),
+      );
+      create.mockRejectedValueOnce(p2002());
+      await expect(svc.refresh('tok')).rejects.toBeInstanceOf(UnauthorizedException);
     });
 
     it('lỗi tạo dòng khác P2002 (DB hỏng) vẫn ném ra, không nuốt', async () => {
