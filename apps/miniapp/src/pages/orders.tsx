@@ -227,7 +227,7 @@ export default function OrdersPage() {
               ))}
             </div>
             {orders.isFetchNextPageError && (
-              <div role="alert" style={{ textAlign: 'center', paddingBottom: 8 }}>
+              <div role="alert" style={{ textAlign: 'center' }}>
                 <Text variant="body-sm" tone="danger">
                   {loadMoreFailed('đơn hàng')}
                 </Text>
