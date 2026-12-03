@@ -6,6 +6,7 @@ import { useParams, useRouter } from 'next/navigation';
 import { Check, Copy } from 'lucide-react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { COD_SWITCH_DONE } from '@tubutree/app-core/bank-payment-copy';
+import { orderDeliveryEtaLabel } from '@tubutree/app-core/shipping-eta';
 import { fillCopy } from '@tubutree/app-core/shop-copy';
 import { CodSwitchAction } from '@/components/orders/cod-switch-action';
 import { GuestReorderNoteBox } from '@/components/orders/guest-reorder-note';
@@ -16,6 +17,7 @@ import { AuthLoading } from '@/components/login-required';
 import { PageHeader } from '@/components/ui/page-header';
 import { mini } from '@/components/order-mobile/mobile-ui';
 import { useAuthPhase } from '@/lib/auth-phase';
+import { usePublicConfig } from '@/lib/use-public-config';
 import { ApiError } from '@/lib/client-api';
 import { copyText } from '@/lib/copy-text';
 import { actionErrorText } from '@/lib/error-text';
@@ -66,6 +68,7 @@ export default function GuestOrderPage() {
   const phase = useAuthPhase();
   const claimed = useGuestOrderClaim(phase === 'authenticated');
   const guestCart = useGuestCartFlag();
+  const cfg = usePublicConfig();
   const qc = useQueryClient();
   const [codSwitched, setCodSwitched] = useState(false);
   const q = useQuery({
@@ -114,6 +117,8 @@ export default function GuestOrderPage() {
       total: it.total,
       thumbnail: null,
     }));
+    // Ngày giao dự kiến: chỉ khi máy chủ nói đơn đủ điều kiện (đơn Tubu giao, không xử lý tay, không món đặt trước); API cũ không trả thì không hiện.
+    const etaLabel = o.etaEligible === true ? orderDeliveryEtaLabel(cfg.shippingEta, { status: o.status, createdAt: o.createdAt }) : null;
     const awaitingTransfer = o.paymentMethod === 'BANK_TRANSFER' && o.status === 'PENDING_PAYMENT' && o.paymentStatus !== 'PAID';
     // Mua lại vào giỏ khách: chỉ khi chưa đăng nhập (đã đăng nhập thì Mua lại nằm ở Đơn của tôi) và giỏ khách đang bật.
     const canReorder = (o.status === 'DELIVERED' || o.status === 'CANCELLED') && phase === 'guest' && guestCart.enabled;
@@ -186,7 +191,33 @@ export default function GuestOrderPage() {
         <section className={`p-4 ${ui.card} ${mini.band}`} aria-label="Giao hàng">
           <Row label={guestCopy('receiver')} value={<span data-testid="guest-order-phone">{o.phoneMasked}</span>} />
           <Row label={guestCopy('area')} value={[o.area.ward, o.area.province].filter(Boolean).join(', ')} />
+          {etaLabel && <Row label={guestCopy('eta')} value={<span data-testid="guest-order-eta">{etaLabel}</span>} />}
+          {o.shippingPartner && <Row label={guestCopy('carrier')} value={o.shippingPartner} />}
+          {o.shippingCode && <Row label={guestCopy('waybill')} value={<span data-testid="guest-order-waybill" className="tabular-nums">{o.shippingCode}</span>} />}
         </section>
+
+        {key && (o.siblings?.length ?? 0) > 0 && (
+          <section data-testid="guest-order-siblings" className={`p-4 ${ui.card} ${mini.band}`} aria-labelledby="guest-order-siblings-title">
+            <h2 id="guest-order-siblings-title" className={`${ui.sectionTitle} ${mini.sectionLabel}`}>
+              {guestCopy('siblingsTitle')}
+            </h2>
+            <p className="mt-1 text-sm text-[color:var(--color-text-secondary)]">{guestCopy('siblingsNote')}</p>
+            <ul className="mt-1 space-y-1 text-sm">
+              {o.siblings.map((sb) => (
+                <li key={sb.code} className="flex flex-wrap items-center justify-between gap-2">
+                  <span>
+                    {/* Các đơn cùng lần đặt dùng chung một khoá theo dõi nên link mở thẳng được. */}
+                    <Link href={guestTrackHref(sb.code, key)} className="inline-flex min-h-11 items-center font-semibold tabular-nums text-forest-700 underline">
+                      {sb.code}
+                    </Link>{' '}
+                    · {orderStatusLabel(sb.status)}
+                  </span>
+                  <span className="font-semibold tabular-nums text-stone-900">{formatVnd(sb.total)}</span>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
 
         <section className={`p-4 ${ui.card} ${mini.band} space-y-3`}>
           <CopyTrackLink code={o.code} trackingKey={key} />
