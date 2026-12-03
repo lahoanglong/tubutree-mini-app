@@ -86,10 +86,10 @@ describe('legalSummary — bản tóm tắt Mini App khi chưa có nội dung đ
     expect(legalSummary('van-chuyen', { ...VARS, shippingFlatFee: 0 }, DEFAULT_LEGAL_SUPPORT, WEB)).toContain('Chưa đạt mức này cũng không mất phí vận chuyển');
   });
 
-  it('thanh toán nêu COD, VietQR, Ví Tubu; bảo mật nêu căn cứ Nghị định 52/2013', () => {
+  it('thanh toán nêu COD, VietQR, Ví Tubu; bảo mật nêu căn cứ Nghị định 248/2026', () => {
     const pay = legalSummary('thanh-toan', VARS, DEFAULT_LEGAL_SUPPORT, WEB);
     for (const s of ['Thanh toán khi nhận hàng (COD)', 'VietQR', 'Ví Tubu', 'không lưu số thẻ']) expect(pay).toContain(s);
-    expect(legalSummary('bao-mat', VARS, DEFAULT_LEGAL_SUPPORT, WEB)).toContain('52/2013/NĐ-CP');
+    expect(legalSummary('bao-mat', VARS, DEFAULT_LEGAL_SUPPORT, WEB)).toContain('248/2026/NĐ-CP');
   });
 
   it('bảo mật: đủ loại thông tin, mục đích và bên nhận như bản đầy đủ (không nói "chỉ dùng để" thiếu mục)', () => {

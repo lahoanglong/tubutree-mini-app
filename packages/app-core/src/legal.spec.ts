@@ -424,10 +424,12 @@ describe('legal — thời gian giao theo lịch kho đang chạy (w11-02)', () 
 });
 
 describe('legal — căn cứ bảo vệ thông tin cá nhân trong TMĐT (w11-02)', () => {
-  it('bản nháp chính sách bảo mật nêu Nghị định 52/2013/NĐ-CP và 85/2021/NĐ-CP', () => {
+  it('bản nháp chính sách bảo mật nêu Luật TMĐT 122/2025/QH15 và Nghị định 248/2026/NĐ-CP, không dẫn NĐ 52/2013, 85/2021 đã hết hiệu lực', () => {
     const text = defaultLegalContent('bao-mat', VARS, SUPPORT);
-    expect(text).toContain('Nghị định 52/2013/NĐ-CP');
-    expect(text).toContain('Nghị định 85/2021/NĐ-CP');
+    expect(text).toContain('Luật Thương mại điện tử 2025 (số 122/2025/QH15)');
+    expect(text).toContain('Nghị định 248/2026/NĐ-CP');
+    expect(text).not.toContain('52/2013');
+    expect(text).not.toContain('85/2021');
   });
 });
 

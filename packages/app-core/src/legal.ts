@@ -82,7 +82,7 @@ Mọi thắc mắc về điều khoản này, vui lòng liên hệ hotline ${sup
 function baoMat(vars: LegalVars, support: LegalSupport): string {
   return `## 1. Phạm vi
 
-Chính sách này giải thích cách ${companyName(vars)} ("Tubu Tree") thu thập, sử dụng, chia sẻ và bảo vệ thông tin cá nhân của bạn khi dùng website và mini app Zalo của Tubu Tree. Chính sách được xây dựng theo quy định về bảo vệ thông tin cá nhân trong thương mại điện tử tại Nghị định 52/2013/NĐ-CP, Nghị định 85/2021/NĐ-CP và các văn bản sửa đổi, bổ sung, thay thế, cùng pháp luật về bảo vệ dữ liệu cá nhân.
+Chính sách này giải thích cách ${companyName(vars)} ("Tubu Tree") thu thập, sử dụng, chia sẻ và bảo vệ thông tin cá nhân của bạn khi dùng website và mini app Zalo của Tubu Tree. Chính sách được xây dựng theo quy định về bảo vệ thông tin cá nhân trong thương mại điện tử tại Luật Thương mại điện tử 2025 (số 122/2025/QH15), Nghị định 248/2026/NĐ-CP và các văn bản sửa đổi, bổ sung, thay thế, cùng pháp luật về bảo vệ dữ liệu cá nhân.
 
 ${operator(support, vars)}
 

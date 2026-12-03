@@ -2,7 +2,7 @@ Hiệu lực từ ngày 31/10/2026.
 
 ## 1. Chính sách này nói về điều gì
 
-Chính sách này giải thích Tubu Tree thu thập, dùng, chia sẻ và bảo vệ thông tin cá nhân của bạn như thế nào khi bạn dùng website app.tubutree.com và Mini App Zalo "Tubu Tree". Chúng tôi xử lý thông tin cá nhân theo pháp luật Việt Nam, gồm Luật Bảo vệ dữ liệu cá nhân 2025 (số 91/2025/QH15) và Nghị định 356/2025/NĐ-CP hướng dẫn luật này, cùng các quy định về bảo vệ thông tin cá nhân trong thương mại điện tử tại Nghị định 52/2013/NĐ-CP, Nghị định 85/2021/NĐ-CP và các văn bản sửa đổi, bổ sung, thay thế.
+Chính sách này giải thích Tubu Tree thu thập, dùng, chia sẻ và bảo vệ thông tin cá nhân của bạn như thế nào khi bạn dùng website app.tubutree.com và Mini App Zalo "Tubu Tree". Chúng tôi xử lý thông tin cá nhân theo pháp luật Việt Nam, gồm Luật Bảo vệ dữ liệu cá nhân 2025 (số 91/2025/QH15) và Nghị định 356/2025/NĐ-CP hướng dẫn luật này, cùng các quy định về bảo vệ thông tin cá nhân trong thương mại điện tử tại Luật Thương mại điện tử 2025 (số 122/2025/QH15), Nghị định 248/2026/NĐ-CP và các văn bản sửa đổi, bổ sung, thay thế.
 
 Đơn vị quyết định mục đích và cách xử lý thông tin:
 

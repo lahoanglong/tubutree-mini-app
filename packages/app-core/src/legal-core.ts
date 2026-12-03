@@ -346,7 +346,7 @@ Tubu Tree do ${legalCompanyName(vars)} vận hành. Khi dùng website, mini app 
 Giao hàng theo [Chính sách vận chuyển](/chinh-sach/van-chuyen), đổi trả theo [Chính sách đổi trả](/chinh-sach/doi-tra), thông tin cá nhân theo [Chính sách bảo mật](/chinh-sach/bao-mat). Điều khoản tuân theo pháp luật Việt Nam.`,
     'bao-mat': `## 1. Phạm vi
 
-${legalCompanyName(vars)} thu thập, sử dụng và bảo vệ thông tin cá nhân của bạn theo Nghị định 52/2013/NĐ-CP, Nghị định 85/2021/NĐ-CP và Nghị định 13/2023/NĐ-CP.
+${legalCompanyName(vars)} thu thập, sử dụng và bảo vệ thông tin cá nhân của bạn theo Luật Thương mại điện tử 2025 (số 122/2025/QH15), Nghị định 248/2026/NĐ-CP và Nghị định 13/2023/NĐ-CP.
 
 ## 2. Thông tin và mục đích
 
