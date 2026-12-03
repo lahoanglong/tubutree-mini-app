@@ -68,10 +68,14 @@ export function badgeUserFilter(badge: BadgeId, userId: string | null): Prisma.S
   return Prisma.sql`AND ${Prisma.raw(`${BADGE_ALIAS[badge]}."userId"`)} = ${userId}`;
 }
 
-/** Câu cấp một huy hiệu: chèn mọi khách đạt mà chưa có dòng; chạy lại không đổi gì (khoá chính userId + badge). */
+/**
+ * Câu cấp một huy hiệu: chèn mọi khách đạt mà chưa có dòng; chạy lại không đổi gì (khoá chính userId + badge). `userId IS NOT NULL` ở lớp ngoài là chốt
+ * chặn chung: bảng gốc có cột userId cho phép null (đánh giá nhập từ sàn) thì dòng đó không bao giờ làm câu INSERT vỡ cột bắt buộc của user_badges.
+ */
 export function grantBadgeSql(badge: BadgeId, userId: string | null, now: Date): Prisma.Sql {
   return Prisma.sql`
     INSERT INTO user_badges ("userId", badge, "earnedAt")
     SELECT q."userId", ${badge}, ${now} FROM (${BADGE_RULES[badge](badgeUserFilter(badge, userId))}) q
+     WHERE q."userId" IS NOT NULL
     ON CONFLICT DO NOTHING`;
 }

@@ -66,5 +66,6 @@ export function grantAlbumBadgeSql(badge: AlbumBadgeId, userId: string | null, n
   return Prisma.sql`
     INSERT INTO user_badges ("userId", badge, "earnedAt")
     SELECT q."userId", ${badge}, ${now} FROM (${ALBUM_BADGE_RULES[badge](albumUserFilter(userId))}) q
+     WHERE q."userId" IS NOT NULL
     ON CONFLICT DO NOTHING`;
 }
