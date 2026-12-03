@@ -32,6 +32,8 @@ const MAX_SUBSCRIBE_CHECKS = 3;
 
 // Lời mời bạn (cờ growth.referral_viral_enabled): chunk riêng, chỉ nạp khi cờ bật.
 const OrderInviteNudge = lazy(() => import('../referral/order-invite-nudge'));
+// Ô đăng ký nhận tin ưu đãi (tubu-w142): chỉ khách đã đăng nhập thấy, nên mã của nó không vào gói đầu của trang.
+const NewsletterOptIn = lazy(() => import('../newsletter-optin'));
 
 export interface SubscribeCandidate {
   variationId: string;
@@ -272,6 +274,9 @@ export function OrderSuccess({
             <OrderInviteNudge />
           </Suspense>
         )}
+        <Suspense fallback={null}>
+          <NewsletterOptIn place="post_order" />
+        </Suspense>
       </section>
 
       {candidate && (

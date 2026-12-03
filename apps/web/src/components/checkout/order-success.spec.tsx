@@ -27,6 +27,8 @@ const copyText = vi.hoisted(() => vi.fn());
 vi.mock('@/lib/copy-text', () => ({ copyText }));
 
 import { OrderSuccess } from './order-success';
+// Ô đăng ký nhận tin (tubu-w142) cần phiên đăng nhập và QueryClient; spec này không dựng chúng và có spec riêng (newsletter-optin.spec).
+vi.mock('@/components/newsletter-optin', () => ({ NewsletterOptIn: () => null }));
 
 const order = (over: Partial<OrderDTO> = {}): OrderDTO =>
   ({

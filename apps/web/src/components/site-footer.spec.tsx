@@ -11,6 +11,8 @@ vi.mock('@/lib/api', async (importOriginal) => ({
 }));
 
 import SiteFooter from './site-footer';
+// Ô đăng ký nhận tin (tubu-w142) cần phiên đăng nhập và QueryClient; spec này không dựng chúng và có spec riêng (newsletter-optin.spec).
+vi.mock('@/components/newsletter-optin', () => ({ NewsletterOptIn: () => null }));
 
 async function html() {
   return renderToStaticMarkup(await SiteFooter());

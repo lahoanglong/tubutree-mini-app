@@ -15,6 +15,8 @@ vi.mock('@/lib/auth-context', () => ({ useAuth: () => ({ user: null }) }));
 import SiteFooter from './site-footer';
 import { StickyActionBar } from './sticky-action-bar';
 import { StickyActionBar as MiniStickyActionBar } from './mini/sticky-action-bar';
+// Ô đăng ký nhận tin (tubu-w142) cần phiên đăng nhập và QueryClient; spec này không dựng chúng và có spec riêng (newsletter-optin.spec).
+vi.mock('@/components/newsletter-optin', () => ({ NewsletterOptIn: () => null }));
 
 const src = (rel: string) => readFileSync(join(__dirname, '..', rel), 'utf8');
 

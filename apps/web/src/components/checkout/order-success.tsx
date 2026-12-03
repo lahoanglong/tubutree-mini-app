@@ -21,6 +21,7 @@ import { usePublicConfig } from '@/lib/use-public-config';
 import { showOrderZaloFriend } from '@tubutree/app-core/order-zalo';
 import { referralViralOn } from '@tubutree/app-core/referral/viral-flag';
 import { OrderInviteNudge } from '@/components/referral/order-invite-nudge';
+import { NewsletterOptIn } from '@/components/newsletter-optin';
 import { OrderZaloFriend, useOrderZaloFriendKnown } from './order-zalo';
 import { SubscribeSheet } from '@/app/san-pham/[slug]/subscribe-sheet';
 import type { ProductDetail } from '@/lib/api';
@@ -391,6 +392,7 @@ function MobileSuccess({ order, etaLabel, split, codes, grandTotal, pointsEarned
         {friend}
         {subscribe}
         {invite}
+        <NewsletterOptIn place="post_order" className={`${ui.card} p-3`} />
       </section>
     </div>
   );
@@ -476,6 +478,7 @@ function DesktopSuccess({ order, etaLabel, split, codes, grandTotal, pointsEarne
       <div className="mx-auto mt-6 flex max-w-md flex-col gap-2 text-left">
         {subscribe}
         {invite}
+        <NewsletterOptIn place="post_order" className={`${ui.card} p-3`} />
       </div>
     </div>
   );

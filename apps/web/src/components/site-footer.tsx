@@ -14,6 +14,7 @@ import { CHANNELS_PATH, channelsCopy } from '@tubutree/app-core/channels/officia
 import { fillCopy } from '@tubutree/app-core/shop-copy';
 import { GUIDE_PATH } from '@/lib/articles';
 import { footerBrandHref, pickFooterBrands } from '@/lib/footer-brands';
+import { NewsletterOptIn } from '@/components/newsletter-optin';
 
 const LINK =
   'inline-flex min-h-11 min-w-11 items-center gap-2 text-sm font-medium text-forest-700 transition-colors hover:text-forest-800 hover:underline';
@@ -157,6 +158,8 @@ export default async function SiteFooter() {
               </ul>
             </nav>
           )}
+          {/* Chỉ chân trang máy tính (bản điện thoại gọn không thêm hàng): đăng ký nhận tin có đồng ý rõ ràng, huỷ một chạm. */}
+          <NewsletterOptIn place="footer_signup" className="mt-2 max-w-xs" />
         </div>
 
         <LinkColumn title="Khám phá" links={discover} />

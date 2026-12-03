@@ -27,6 +27,8 @@ import BackLink from './back-link';
 import BackButton from './mini/back-button';
 import { PageHeader } from './ui/page-header';
 import { HomeHeader } from './home/home-header';
+// Ô đăng ký nhận tin (tubu-w142) cần phiên đăng nhập và QueryClient; spec này không dựng chúng và có spec riêng (newsletter-optin.spec).
+vi.mock('@/components/newsletter-optin', () => ({ NewsletterOptIn: () => null }));
 
 let mounted: Rendered[] = [];
 const mount = (ui: React.ReactElement) => {

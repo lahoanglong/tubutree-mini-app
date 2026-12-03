@@ -1,5 +1,5 @@
 import type { HttpClient } from '../http';
-import { getMe, getNotifications, getNotificationsPage, type NotificationCursor, type NotificationDTO } from '../api/account';
+import { fetchPromoConsent, getMe, getNotifications, getNotificationsPage, type NotificationCursor, type NotificationDTO } from '../api/account';
 
 export const meQuery = (http: HttpClient) => ({ queryKey: ['me'] as const, queryFn: () => getMe(http) });
 export const notificationsQuery = (http: HttpClient) => ({ queryKey: ['notifications'] as const, queryFn: () => getNotifications(http) });
@@ -22,3 +22,7 @@ export const notificationsInfiniteQuery = (http: HttpClient) => ({
   queryFn: ({ pageParam }: { pageParam: NotificationCursor | undefined }) =>
     getNotificationsPage(http, { ...pageParam, limit: NOTIFICATIONS_PAGE_SIZE }),
 });
+
+/** Bằng chứng đồng ý nhận tin ưu đãi của chính khách (ô "Đăng ký nhận tin"). Chỉ gọi khi đã đăng nhập. */
+export const PROMO_CONSENT_KEY = ['promo-consent'] as const;
+export const promoConsentQuery = (http: HttpClient) => ({ queryKey: PROMO_CONSENT_KEY, queryFn: () => fetchPromoConsent(http) });
