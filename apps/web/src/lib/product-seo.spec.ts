@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { SITE_URL } from './site';
 import type { ProductDetail } from './api';
-import { brandMetaDescription, breadcrumbJsonLd, galleryImages, jsonLdScript, plainText, productAvailability, productJsonLd, productMetaDescription, productTitle, trimAtWord } from './product-seo';
+import { brandMetaDescription, shareCardDescription, breadcrumbJsonLd, galleryImages, jsonLdScript, plainText, productAvailability, productJsonLd, productMetaDescription, productTitle, trimAtWord } from './product-seo';
 
 const BASE: ProductDetail = {
   id: 'p1', slug: 'dau-goi', brand: 'Xanh Việt', name: 'Dầu gội bồ kết', shortDesc: 'Sạch dịu nhẹ', description: 'Mô tả dài.',
