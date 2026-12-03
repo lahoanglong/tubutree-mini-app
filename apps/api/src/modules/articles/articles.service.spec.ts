@@ -160,10 +160,32 @@ describe('ArticlesService.relatedForProduct', () => {
     prisma.article.findMany.mockResolvedValue([row({ status: 'PUBLISHED', publishedAt: NOW })]);
     const list = await svc.relatedForProduct('nuoc-rua-chen');
     expect(prisma.article.findMany).toHaveBeenCalledWith(
-      expect.objectContaining({ where: { status: 'PUBLISHED', productIds: { has: 'p1' } }, orderBy: [{ publishedAt: 'desc' }, { id: 'desc' }], take: 3 }),
+      expect.objectContaining({
+        where: { status: 'PUBLISHED', OR: [{ productIds: { has: 'p1' } }, { bodyHtml: { contains: '/san-pham/nuoc-rua-chen' } }] },
+        orderBy: [{ publishedAt: 'desc' }, { id: 'desc' }],
+      }),
     );
     expect(list).toHaveLength(1);
     expect(list[0]).toMatchObject({ slug: 'qua-tet-cho-bo-me', topic: { slug: 'me-va-be' } });
+  });
+
+  it('bài gắn rõ đứng trước bài chỉ nhắc bằng liên kết; slug dài hơn cùng tiền tố bị loại; trần 3; không lộ thân bài hay productIds', async () => {
+    const { prisma, svc } = setup();
+    prisma.product.findFirst.mockResolvedValue({ id: 'p1' });
+    const mention = (slug: string, href: string, at: number) => ({ ...row({ status: 'PUBLISHED', publishedAt: new Date(NOW.getTime() - at) }), slug, productIds: [], bodyHtml: `<p><a href="${href}">x</a></p>` });
+    prisma.article.findMany.mockResolvedValue([
+      mention('nhac-moi', '/san-pham/nuoc-rua-chen', 1),
+      { ...row({ status: 'PUBLISHED', publishedAt: new Date(NOW.getTime() - 5) }), slug: 'gan-ro', productIds: ['p1'], bodyHtml: '<p>khong link</p>' },
+      mention('slug-dai', '/san-pham/nuoc-rua-chen-fuwa3e', 2),
+      mention('nhac-cu', '/san-pham/nuoc-rua-chen?ref=A', 3),
+      mention('nhac-cu-hon', '/san-pham/nuoc-rua-chen', 4),
+    ]);
+    const list = await svc.relatedForProduct('nuoc-rua-chen');
+    expect(list.map((a) => a.slug)).toEqual(['gan-ro', 'nhac-moi', 'nhac-cu']);
+    for (const a of list) {
+      expect(a).not.toHaveProperty('bodyHtml');
+      expect(a).not.toHaveProperty('productIds');
+    }
   });
 });
 
