@@ -64,7 +64,27 @@ export class ProductBulkService {
       for (const l of todo) {
         const w = l.write!;
         if (op.kind === 'VISIBILITY') {
-          const res = await tx.product.updateMany({ where: { id: l.productId, isActive: !w.isActive }, data: { isActive: w.isActive } });
+          // Xem trước đọc ngoài giao dịch: Pancake có thể vừa giữ sản phẩm lại (`pancakeHold`), hay luồng duyệt vừa đổi, sau lúc dựng kế hoạch. Đọc lại
+          // trong giao dịch, xét lại cùng luật với nút từng sản phẩm, và đưa đúng các trường vừa đọc vào điều kiện ghi để không lọt giữa đọc và ghi.
+          const cur = await tx.product.findUnique({
+            where: { id: l.productId },
+            select: { storefrontId: true, pancakeHold: true, approvalStatus: true, _count: { select: { variations: { where: { isActive: true } } } } },
+          });
+          if (!cur) throw new ConflictException(`Sản phẩm "${l.productName}" không còn nữa. Xem trước lại rồi áp dụng.`);
+          const blocked = activeChangeProblem(cur, cur._count.variations, w.isActive!);
+          if (blocked) throw new ConflictException(`Sản phẩm "${l.productName}" vừa đổi: ${blocked.message} Xem trước lại rồi áp dụng.`);
+          const res = await tx.product.updateMany({
+            where: {
+              id: l.productId,
+              isActive: !w.isActive,
+              storefrontId: cur.storefrontId,
+              pancakeHold: cur.pancakeHold,
+              approvalStatus: cur.approvalStatus,
+              // Bật hiện: Pancake có thể vừa tắt phân loại đang bán cuối cùng giữa lúc đọc và lúc ghi (sản phẩm lên kệ mà không mua được).
+              ...(w.isActive ? { variations: { some: { isActive: true } } } : {}),
+            },
+            data: { isActive: w.isActive },
+          });
           if (res.count === 0) throw new ConflictException(`Sản phẩm "${l.productName}" vừa được sửa ở nơi khác. Xem trước lại rồi áp dụng.`);
         } else {
           const res = await tx.product.updateMany({ where: { id: l.productId, tags: { equals: w.tagsBefore! } }, data: { tags: w.tagsAfter! } });
@@ -138,7 +158,7 @@ export class ProductBulkService {
   }
 
   // ───────────────────────── FLASH (giá khuyến mãi theo khung giờ)
-  private flashParams(op: ProductBulkOp): { title: string; start: Date; end: Date; pct: number; quota: number } {
+  private flashParams(op: ProductBulkOp): { title: string; start: Date; end: Date; pct: number; quota: number; perUserLimit: number | undefined } {
     const title = (op.title ?? '').trim();
     if (title.length < 3 || title.length > 120) throw new BadRequestException('Tên đợt Giờ vàng dài từ 3 tới 120 ký tự.');
     const pct = op.discountPct;
@@ -146,13 +166,18 @@ export class ProductBulkService {
       throw new BadRequestException(`Mức giảm phải là số nguyên từ ${BULK_FLASH_DISCOUNT_MIN} tới ${BULK_FLASH_DISCOUNT_MAX}%.`);
     }
     if (!Number.isInteger(op.quota) || op.quota! < 1) throw new BadRequestException('Số suất mỗi phân loại phải từ 1 trở lên.');
+    // Suất mỗi khách: để trống = mặc định của cấu hình (flashsale.default_per_user_limit); có giá trị thì ÁP THẬT cho mọi dòng của đợt (trước đây nhận rồi bỏ qua).
+    const perUserLimit = op.perUserLimit;
+    if (perUserLimit !== undefined && (!Number.isInteger(perUserLimit) || perUserLimit < 1 || perUserLimit > 1000)) {
+      throw new BadRequestException('Số suất mỗi khách phải là số nguyên từ 1 tới 1000.');
+    }
     const start = new Date(op.startAt ?? '');
     const end = new Date(op.endAt ?? '');
-    return { title, start, end, pct: pct!, quota: op.quota! };
+    return { title, start, end, pct: pct!, quota: op.quota!, perUserLimit };
   }
 
   private async planFlash(ids: string[], op: ProductBulkOp): Promise<BulkLine[]> {
-    const { start, end, pct, quota } = this.flashParams(op);
+    const { start, end, pct, quota, perUserLimit } = this.flashParams(op);
     await this.flash.assertWindow(start, end);
     const rows = await this.prisma.product.findMany({
       where: { id: { in: ids } },
@@ -200,7 +225,7 @@ export class ProductBulkService {
         }
         const flashPrice = flashPriceFor(standing, pct);
         const q = Math.min(quota, v.stock);
-        const after = `${vnd(flashPrice)} · ${q} suất`;
+        const after = `${vnd(flashPrice)} · ${q} suất${perUserLimit !== undefined ? ` · tối đa ${perUserLimit}/khách` : ''}`;
         if (v.stock < 1) {
           lines.push(this.line(id, p.name, v, before, after, 'Hết hàng.', null));
           continue;
@@ -210,42 +235,53 @@ export class ProductBulkService {
           continue;
         }
         const problem = await this.flash.itemProblem(v, flashPrice, q);
-        lines.push(this.line(id, p.name, v, before, after, problem, problem ? null : { flashPrice, quota: q }));
+        lines.push(this.line(id, p.name, v, before, after, problem, problem ? null : { flashPrice, quota: q, ...(perUserLimit !== undefined ? { perUserLimit } : {}) }));
       }
     }
     return lines;
   }
 
+  /**
+   * Ghi đợt Giờ vàng: một giao dịch dưới khoá `flash.item_clash` (`createSaleWithItems`) gồm đợt, mọi dòng và AdminAuditLog, nên
+   * (1) hai tab áp cùng lúc: bên sau thấy dòng của bên trước và bị từ chối cả đợt, không để lại đợt rỗng đang bật;
+   * (2) số truy vấn không tăng theo số dòng (trước đây addItem từng dòng, 400+ dòng quá 20 giây của web trong khi máy chủ vẫn ghi);
+   * (3) audit ghi đúng thứ thực sự đã ghi (suất mỗi khách thực dùng, kể cả mặc định cấu hình). Một dòng sai ở lúc ghi thì cả đợt bị từ chối.
+   */
   private async applyFlash(adminId: string, op: ProductBulkOp, plan: BulkPlan, todo: BulkLine[]) {
-    const { title } = this.flashParams(op);
-    const sale = await this.flash.createSale(adminId, { title, startAt: new Date(op.startAt!).toISOString(), endAt: new Date(op.endAt!).toISOString() });
-    const failed: { variationId: string; message: string }[] = [];
-    const added: BulkLine[] = [];
-    for (const l of todo) {
-      try {
-        await this.flash.addItem(sale.id, { variationId: l.variationId!, flashPrice: l.write!.flashPrice!, quota: l.write!.quota! }, { id: adminId, staff: false });
-        added.push(l);
-      } catch (err) {
-        failed.push({ variationId: l.variationId!, message: err instanceof Error ? err.message : String(err) });
-      }
-    }
-    await this.prisma.adminAuditLog.create({
-      data: {
-        actorId: adminId,
-        action: `${PRODUCT_BULK_AUDIT_PREFIX}FLASH`,
-        targetType: 'PRODUCT',
-        targetIds: [...new Set(added.map((l) => l.productId))],
-        payload: {
-          planHash: plan.planHash,
-          saleId: sale.id,
-          op: this.opForAudit(op),
-          lines: added.map((l) => ({ productId: l.productId, variationId: l.variationId, name: `${l.productName}${l.variationName ? ` · ${l.variationName}` : ''}`, before: l.before, after: l.after })),
-          failed,
-        } as unknown as Prisma.InputJsonValue,
+    const { title, perUserLimit } = this.flashParams(op);
+    const items = todo.map((l) => ({ variationId: l.variationId!, flashPrice: l.write!.flashPrice!, quota: l.write!.quota!, ...(perUserLimit !== undefined ? { perUserLimit } : {}) }));
+    const sale = await this.flash.createSaleWithItems(
+      adminId,
+      { title, startAt: new Date(op.startAt!).toISOString(), endAt: new Date(op.endAt!).toISOString() },
+      items,
+      async (tx, created, effective) => {
+        const limitOf = new Map(effective.map((e) => [e.variationId, e.perUserLimit]));
+        await tx.adminAuditLog.create({
+          data: {
+            actorId: adminId,
+            action: `${PRODUCT_BULK_AUDIT_PREFIX}FLASH`,
+            targetType: 'PRODUCT',
+            targetIds: [...new Set(todo.map((l) => l.productId))],
+            payload: {
+              planHash: plan.planHash,
+              saleId: created.id,
+              op: { ...this.opForAudit(op), perUserLimit: perUserLimit ?? null },
+              lines: todo.map((l) => ({
+                productId: l.productId,
+                variationId: l.variationId,
+                name: `${l.productName}${l.variationName ? ` · ${l.variationName}` : ''}`,
+                before: l.before,
+                after: l.after,
+                perUserLimit: limitOf.get(l.variationId!),
+              })),
+              failed: [],
+            } as unknown as Prisma.InputJsonValue,
+          },
+        });
       },
-    });
-    this.logger.warn(`Admin ${adminId} tạo đợt Giờ vàng hàng loạt ${sale.id}: ${added.length} dòng, ${failed.length} lỗi`);
-    return { kind: 'FLASH', applied: added.length, skipped: plan.counts.skipped, saleId: sale.id, failed };
+    );
+    this.logger.warn(`Admin ${adminId} tạo đợt Giờ vàng hàng loạt ${sale.id}: ${todo.length} dòng`);
+    return { kind: 'FLASH', applied: todo.length, skipped: plan.counts.skipped, saleId: sale.id, failed: [] as { variationId: string; message: string }[] };
   }
 
   private line(productId: string, productName: string, v: { id: string; name: string } | null, before: string, after: string, skip: string | null, write: BulkLine['write']): BulkLine {
