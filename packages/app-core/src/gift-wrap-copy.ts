@@ -6,7 +6,7 @@ import { GIFT_WRAP_MESSAGE_MAX } from '@tubutree/shared-types';
  */
 export const GIFT_WRAP_COPY = {
   toggle: 'Gói quà + thiệp lời chúc',
-  hint: 'Miễn phí. Tubu gói quà và kèm thiệp ghi lời chúc, cho hàng Tubu giao.',
+  hint: 'Miễn phí. Tubu gói quà và kèm thiệp ghi lời chúc của bạn.',
   messageLabel: 'Lời chúc trên thiệp (không bắt buộc)',
   messagePlaceholder: 'Ví dụ: Chúc cả nhà năm mới an khang.',
   max: GIFT_WRAP_MESSAGE_MAX,
