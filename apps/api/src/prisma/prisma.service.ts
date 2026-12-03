@@ -12,7 +12,17 @@ export const PRISMA_TRANSACTION_OPTIONS = { maxWait: 5_000, timeout: 5_000 } as 
 export class PrismaService extends PrismaClient implements OnModuleInit, OnModuleDestroy {
   constructor() {
     const url = buildDatasourceUrl(process.env.DATABASE_URL, process.env.DB_SESSION_OPTIONS);
-    super({ transactionOptions: { ...PRISMA_TRANSACTION_OPTIONS }, ...(url ? { datasources: { db: { url } } } : {}) });
+    super({
+      transactionOptions: { ...PRISMA_TRANSACTION_OPTIONS },
+      ...(url ? { datasources: { db: { url } } } : {}),
+      // Chỉ để đo tải trên máy dev (scripts/loadtest): bật bằng PRISMA_QUERY_LOG=1, mặc định tắt nên PROD không đổi.
+      ...(process.env.PRISMA_QUERY_LOG === '1' ? { log: [{ emit: 'event' as const, level: 'query' as const }] } : {}),
+    });
+    if (process.env.PRISMA_QUERY_LOG === '1') {
+      (this as unknown as { $on: (e: 'query', cb: (q: { query: string; duration: number }) => void) => void }).$on('query', (q) => {
+        console.log(`prisma:query ${q.duration}ms ${q.query.replace(/\s+/g, ' ').slice(0, 160)}`);
+      });
+    }
   }
 
   async onModuleInit(): Promise<void> {

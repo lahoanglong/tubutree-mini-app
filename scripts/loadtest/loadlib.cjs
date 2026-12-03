@@ -2,6 +2,7 @@
 // ghi độ trễ từng request theo nhãn, tính p50/p95/p99, RPS, lỗi%. Chỉ dùng cho API cổng 3301 (DB tubutree_perf).
 const { execSync } = require('child_process');
 
+const THINK_MS = Number(process.env.THINK_MS || 0);
 const BASE = process.env.PERF_BASE || 'http://127.0.0.1:3301/api';
 if (!/(localhost|127.0.0.1):3301/.test(BASE)) throw new Error('TỪ CHỐI: loadtest chỉ được chạy với API cổng 3301, không phải ' + BASE);
 
@@ -123,6 +124,8 @@ async function runStage({ sameIp = false, name, concurrency, seconds, iterations
       }
       flows.push(performance.now() - f0);
       i++;
+      // THINK_MS: khách thật dừng giữa các lượt; không có thì mỗi VU tự đập vào trần throttle 300/phút/route của chính nó.
+      if (THINK_MS > 0) await new Promise((r) => setTimeout(r, THINK_MS));
     }
   }
 
