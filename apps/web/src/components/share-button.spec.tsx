@@ -8,6 +8,7 @@ vi.mock('@/lib/auth-context', () => ({ useAuth: () => mocks.auth }));
 vi.mock('@/lib/use-welcome-offer', () => ({ useWelcomeOffer: () => mocks.offer }));
 
 import ShareButton from './share-button';
+import { PdpSelectionProvider, usePdpSelection } from './pdp-selection';
 
 let mounted: Rendered[] = [];
 const mount = () => {
@@ -141,3 +142,76 @@ describe('ShareButton: khoá chạm đúp (W79B, Mini ↔ web)', () => {
     expect(share).toHaveBeenCalledTimes(2);
   });
 });
+
+describe('ShareButton + PdpSelectionProvider: link mở đúng biến thể (W150)', () => {
+  const VARS = [
+    { id: 'v1', stock: 5 },
+    { id: 'v2', stock: 3 },
+  ];
+  const mountInProduct = (opts: { initial?: string; multi?: boolean; variations?: typeof VARS } = {}) => {
+    const r = render(
+      <PdpSelectionProvider initialId={opts.initial ?? 'v2'} variations={opts.variations ?? VARS}>
+        <Probe />
+        <ShareButton title="Dầu gội bồ kết" path="/san-pham/dau-goi" pdpSlug="dau-goi" multiVariation={opts.multi ?? true} />
+      </PdpSelectionProvider>,
+    );
+    mounted.push(r);
+    return r;
+  };
+  function Probe() {
+    return <output data-selected>{usePdpSelection()?.selectedId}</output>;
+  }
+  const shareUrl = async (r: Rendered) => {
+    const share = vi.fn().mockResolvedValue(undefined);
+    setNav({ share });
+    click(byText(r.container, 'button', 'Chia sẻ'));
+    await flush();
+    return (share.mock.calls[0]![0] as { url: string }).url;
+  };
+  afterEach(() => window.history.replaceState(null, '', '/'));
+
+  it('món có nhiều phân loại: link mang phân loại đang chọn; khách đăng nhập thì ref trước, v sau', async () => {
+    expect(await shareUrl(mountInProduct())).toBe(`${window.location.origin}/san-pham/dau-goi?v=v2`);
+    mounted.forEach((m) => m.unmount());
+    mounted = [];
+    mocks.auth = { user: { referralCode: 'AN1' } };
+    expect(await shareUrl(mountInProduct({ initial: 'v1' }))).toBe(`${window.location.origin}/san-pham/dau-goi?ref=AN1&v=v1`);
+  });
+
+  it('món một phân loại (multiVariation tắt) hoặc ngoài trang sản phẩm: link không có v', async () => {
+    expect(await shareUrl(mountInProduct({ multi: false }))).toBe(`${window.location.origin}/san-pham/dau-goi`);
+    mounted.forEach((m) => m.unmount());
+    mounted = [];
+    const outside = mount();
+    expect(await shareUrl(outside)).toBe(`${window.location.origin}/san-pham/dau-goi`);
+  });
+
+  it('mở link có ?v= hợp lệ và còn hàng: chọn sẵn phân loại đó; hết hàng, không có thật hoặc món một loại: giữ lựa chọn mặc định', async () => {
+    window.history.replaceState(null, '', '/san-pham/dau-goi?v=v1');
+    const ok = mountInProduct({ initial: 'v2' });
+    await flush();
+    expect(ok.container.querySelector('[data-selected]')?.textContent).toBe('v1');
+    ok.unmount();
+    mounted = [];
+
+    window.history.replaceState(null, '', '/san-pham/dau-goi?v=v1');
+    const soldOut = mountInProduct({ initial: 'v2', variations: [{ id: 'v1', stock: 0 }, { id: 'v2', stock: 3 }] });
+    await flush();
+    expect(soldOut.container.querySelector('[data-selected]')?.textContent).toBe('v2');
+    soldOut.unmount();
+    mounted = [];
+
+    window.history.replaceState(null, '', '/san-pham/dau-goi?v=zzz');
+    const unknown = mountInProduct({ initial: 'v2' });
+    await flush();
+    expect(unknown.container.querySelector('[data-selected]')?.textContent).toBe('v2');
+    unknown.unmount();
+    mounted = [];
+
+    window.history.replaceState(null, '', '/san-pham/dau-goi?v=v1');
+    const single = mountInProduct({ initial: 'v2', variations: [{ id: 'v2', stock: 3 }] });
+    await flush();
+    expect(single.container.querySelector('[data-selected]')?.textContent).toBe('v2');
+  });
+});
+
