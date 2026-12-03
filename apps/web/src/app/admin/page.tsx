@@ -138,6 +138,7 @@ import { AccountDeletionPanel } from '@/components/admin/account-deletion-panel'
 import { AccountMergePanel } from '@/components/admin/account-merge-panel';
 import { useConfirm } from '@/components/admin/confirm-dialog';
 import { CouponList } from '@/components/admin/coupon-list';
+import { CouponAbuseCard } from '@/components/admin/coupon-abuse-card';
 import { InvoiceFilterChips } from '@/components/admin/invoice-filter-chips';
 import { VnDateInput, VnDateTimeInput, datePresets } from '@/components/admin/vn-date-input';
 import { OrderExtraFilters } from '@/components/admin/order-extra-filters';
@@ -3195,6 +3196,7 @@ function CouponsTab({ onOpenConfig }: { onOpenConfig?: () => void } = {}) {
       {msg && <p role={msgIsError ? 'alert' : 'status'} className={`text-sm ${msgIsError ? 'text-danger-fg' : 'text-success-fg'}`}>{msg}</p>}
     </div>
     )}
+    {view === 'list' && <CouponAbuseCard />}
     {view === 'list' && <CouponList />}
     </div>
   );

@@ -44,6 +44,7 @@ const EXPECTED: Record<string, Access> = {
   'POST /admin/affiliate-links/recompute': ADMIN_ONLY,
   'POST /admin/account-deletion-requests/:id/process': ADMIN_ONLY,
   'GET /admin/analytics/cohort-repeat': ADMIN_ONLY,
+  'GET /admin/analytics/coupon-abuse': ADMIN_ONLY,
   'GET /admin/analytics/funnel-daily': ADMIN_ONLY,
   'GET /admin/analytics/funnel-by-source': ADMIN_ONLY,
   'GET /admin/analytics/launch-watch': ADMIN_ONLY,

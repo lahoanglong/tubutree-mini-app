@@ -82,6 +82,7 @@ const APPROVED_LOADED_KEYS = [
     'company.legal_name',
     'company.representative',
     'company.tax_code',
+    'coupon.abuse_guard_mode',
     'coupon.staff_daily_budget_vnd',
     'coupon.staff_max_amount_vnd',
     'coupon.staff_max_percent',

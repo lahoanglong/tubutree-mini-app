@@ -921,6 +921,46 @@ describe('CheckoutService.placeOrder — stock atomic (B5)', () => {
     }
   });
 
+  describe('chống lạm dụng mã nhiều tài khoản (tubu-w125)', () => {
+    const withCoupon = async (enforce: jest.Mock | undefined, run: (b: ReturnType<typeof build>) => Promise<void>) => {
+      (CART as { couponCode: string | null }).couponCode = 'SALE10';
+      try {
+        const b = build({ stockCount: 1, validateAndCompute: jest.fn().mockResolvedValue({ discount: 10000, freeship: false }) });
+        if (enforce) (b.svc as unknown as { couponAbuse: unknown }).couponAbuse = { enforce };
+        await run(b);
+      } finally {
+        (CART as { couponCode: string | null }).couponCode = null;
+      }
+    };
+
+    it('mã áp được: gọi enforce với mã, người dùng, địa chỉ giao và nền tảng, TRƯỚC khi tạo đơn', async () => {
+      const enforce = jest.fn().mockResolvedValue(undefined);
+      await withCoupon(enforce, async ({ svc, orderCreate }) => {
+        await svc.placeOrder('u1', { addressId: 'addr1', paymentMethod: 'COD' } as never);
+        expect(enforce).toHaveBeenCalledTimes(1);
+        expect(enforce.mock.calls[0]![0]).toMatchObject({ code: 'SALE10', userId: 'u1' });
+        expect(enforce.mock.invocationCallOrder[0]!).toBeLessThan(orderCreate.mock.invocationCallOrder[0]!);
+      });
+    });
+
+    it('enforce từ chối (chế độ block): đơn KHÔNG được tạo và mã không bị tiêu', async () => {
+      const enforce = jest.fn().mockRejectedValue(new Error('COUPON_PER_PERSON'));
+      await withCoupon(enforce, async ({ svc, orderCreate, coupons }) => {
+        await expect(svc.placeOrder('u1', { addressId: 'addr1', paymentMethod: 'COD' } as never)).rejects.toThrow('COUPON_PER_PERSON');
+        expect(orderCreate).not.toHaveBeenCalled();
+        expect(coupons.redeem).not.toHaveBeenCalled();
+      });
+    });
+
+    it('không có mã trong giỏ: không gọi enforce', async () => {
+      const enforce = jest.fn().mockResolvedValue(undefined);
+      const { svc } = build({ stockCount: 1 });
+      (svc as unknown as { couponAbuse: unknown }).couponAbuse = { enforce };
+      await svc.placeOrder('u1', { addressId: 'addr1', paymentMethod: 'COD' } as never);
+      expect(enforce).not.toHaveBeenCalled();
+    });
+  });
+
   it('race 2 placeOrder đồng thời chỉ 1 thắng (lần 1 count=1, lần 2 count=0)', async () => {
     const executeRaw = jest
       .fn()

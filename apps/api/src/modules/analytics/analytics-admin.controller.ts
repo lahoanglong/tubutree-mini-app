@@ -6,6 +6,7 @@ import { COHORT_LOOKBACK_MONTHS } from './analytics-aggregation.service';
 import { cohortRowView, funnelDailySince, funnelDailyView } from './analytics-snapshot-view';
 import { LaunchWatchService } from './launch-watch.service';
 import { PurchaseFunnelService, WINDOWS, type Window } from './purchase-funnel.service';
+import { couponAbuseReport } from './coupon-abuse-report';
 
 @Roles('ADMIN')
 @Controller('admin/analytics')
@@ -37,6 +38,12 @@ export class AnalyticsAdminController {
     const w: Window = (WINDOWS as readonly string[]).includes(window ?? '') ? (window as Window) : 'd7';
     const d: FunnelSourceDimension = (FUNNEL_SOURCE_DIMENSIONS as readonly string[]).includes(by ?? '') ? (by as FunnelSourceDimension) : 'source';
     return this.purchaseFunnel.getBySource(w, d);
+  }
+
+  /** Báo cáo nghi một người dùng mã nhiều tài khoản (tubu-w125): chỉ đọc, từ sự kiện `coupon_abuse_flag` máy chủ ghi. Có mã người dùng nội bộ, không có SĐT/địa chỉ. */
+  @Get('coupon-abuse')
+  couponAbuse(@Query('days') days?: string) {
+    return couponAbuseReport(this.prisma, days);
   }
 
   @Get('retention-daily')
