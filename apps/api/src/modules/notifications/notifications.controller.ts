@@ -34,6 +34,12 @@ export class NotificationsController {
     return this.feed.unreadCount(userId);
   }
 
+  /** Bằng chứng đồng ý nhận tin ưu đãi của chính khách (ô "Đăng ký nhận tin"). Khai trước `:id`. */
+  @Get('promo-consent')
+  promoConsent(@CurrentUser('sub') userId: string) {
+    return this.notifications.promoConsent(userId);
+  }
+
   @Get('prefs')
   getPrefs(@CurrentUser('sub') userId: string) {
     return this.notifications.getPrefs(userId);

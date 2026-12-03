@@ -625,6 +625,7 @@ export const test = base.extend<{ api: MockApi; visualCapture: void }>({
       // Cá nhân, Trang chủ, thanh đáy và chuông web đọc mọi số đếm từ MỘT lời gọi /me/summary. Mock gộp này dựng từ các mock lẻ mà spec
       // đã khai (số đơn theo tab, đơn đang xử lý, tin chưa đọc, gói định kỳ), nên spec chỉ cần mô tả dữ liệu như trước; mặc định không có gì.
       api.fallback('GET', '/me/notifications/unread-count', { count: 0 });
+      api.fallback('GET', '/me/notifications/promo-consent', { promo: true, confirmedAt: null, source: null, textVersion: null });
       api.fallback('GET', '/me/summary', async () => {
         const counts = ((await api.peek('GET', '/orders/status-counts')) ?? ZERO_ORDER_COUNTS) as typeof ZERO_ORDER_COUNTS;
         const active = ((await api.peek('GET', '/orders/active-count')) as { count?: number } | undefined)?.count ?? 0;

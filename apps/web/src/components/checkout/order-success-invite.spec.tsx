@@ -17,6 +17,8 @@ vi.mock('next/link', () => ({
 }));
 
 import { OrderSuccess } from './order-success';
+// Ô đăng ký nhận tin (tubu-w142) cần phiên đăng nhập và QueryClient; spec này không dựng chúng và có spec riêng (newsletter-optin.spec).
+vi.mock('@/components/newsletter-optin', () => ({ NewsletterOptIn: () => null }));
 
 const ORDER = {
   id: 'o1', code: 'TB-9', status: 'CONFIRMED', subtotal: 100000, discount: 0, shippingFee: 30000, total: 130000, pointsEarned: 0,

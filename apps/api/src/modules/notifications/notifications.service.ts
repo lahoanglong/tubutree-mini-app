@@ -28,7 +28,8 @@ import {
 } from './notification-proactive-cap';
 
 /** Nguồn của một lần khách đổi công tắc nhận tin (cột `notify*Source`). */
-export const NOTIFY_CONSENT_SOURCES = ['settings', 'onboarding', 'unsubscribe_link'] as const;
+/** `footer_signup` / `post_order`: ô "Đăng ký nhận tin ưu đãi" ở chân trang web và sau đặt đơn (tubu-w142), khách bấm nút đăng ký có câu đồng ý rõ ràng. */
+export const NOTIFY_CONSENT_SOURCES = ['settings', 'onboarding', 'unsubscribe_link', 'footer_signup', 'post_order'] as const;
 export type NotifyConsentSource = (typeof NOTIFY_CONSENT_SOURCES)[number];
 /** Câu chữ của client chưa gửi phiên bản: hai công tắc "Khuyến mãi & mã giảm giá" và "Nhắc nhở Vườn Xanh & tương tác bài viết". */
 export const NOTIFY_PREFS_LEGACY_TEXT_VERSION = 'notify-prefs-v1';
@@ -809,6 +810,19 @@ export class NotificationsService {
         await new Promise((resolve) => setTimeout(resolve, delays[attempt]));
       }
     }
+  }
+
+  /**
+   * Bằng chứng đồng ý nhận tin ưu đãi của chính khách, cho ô "Đăng ký nhận tin" (tubu-w142). `promo` là công tắc `notifyPromo` (mặc định true từ trước khi có
+   * bằng chứng); `confirmedAt` null nghĩa là khách CHƯA từng bấm đồng ý hay tắt kể từ khi có cột: ô mời khách xác nhận rõ ràng thay vì coi mặc định là đồng ý.
+   * Chỉ đọc; không lộ nơi hay phiên bản của công tắc khác.
+   */
+  async promoConsent(userId: string): Promise<{ promo: boolean; confirmedAt: string | null; source: string | null; textVersion: string | null }> {
+    const u = await this.prisma.user.findUniqueOrThrow({
+      where: { id: userId },
+      select: { notifyPromo: true, notifyPromoAt: true, notifyPromoSource: true, notifyPromoTextVersion: true },
+    });
+    return { promo: u.notifyPromo, confirmedAt: u.notifyPromoAt ? u.notifyPromoAt.toISOString() : null, source: u.notifyPromoSource, textVersion: u.notifyPromoTextVersion };
   }
 
   async getPrefs(userId: string): Promise<NotificationPrefs> {

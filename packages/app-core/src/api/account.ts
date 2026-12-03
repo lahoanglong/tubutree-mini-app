@@ -85,7 +85,7 @@ export const NOTIFY_PREFS_TEXT_VERSION = 'notify-prefs-v2-2026-11-17';
 /** Câu chữ trước khi tách công tắc ("Nhắc nhở Vườn Xanh & tương tác bài viết"): dùng khi đẩy lựa chọn cũ lưu trên máy lên máy chủ. */
 export const NOTIFY_PREFS_LEGACY_TEXT_VERSION = 'notify-prefs-v1';
 
-export type NotifyConsentSource = 'settings' | 'onboarding' | 'unsubscribe_link';
+export type NotifyConsentSource = 'settings' | 'onboarding' | 'unsubscribe_link' | 'footer_signup' | 'post_order';
 
 export const fetchNotifyPrefs = (http: HttpClient) => http.get<NotifyPrefs>('/me/notifications/prefs');
 /** Mỗi lần đổi công tắc gửi kèm nguồn và phiên bản câu chữ (mặc định: trang Cài đặt, bản hiện tại). */
@@ -95,6 +95,15 @@ export const saveNotifyPrefs = (
   source: NotifyConsentSource = 'settings',
   textVersion: string = NOTIFY_PREFS_TEXT_VERSION,
 ) => http.patch<NotifyPrefs>('/me/notifications/prefs', { ...patch, source, textVersion });
+
+/** Bằng chứng đồng ý nhận tin ưu đãi của chính khách (`GET /me/notifications/promo-consent`): `confirmedAt` null = chưa từng bấm đồng ý hay tắt. */
+export interface PromoConsent {
+  promo: boolean;
+  confirmedAt: string | null;
+  source: string | null;
+  textVersion: string | null;
+}
+export const fetchPromoConsent = (http: HttpClient) => http.get<PromoConsent>('/me/notifications/promo-consent');
 
 export const updateAddress = (http: HttpClient, id: string, data: Partial<Omit<AddressDTO, 'id'>>) =>
   http.patch<AddressDTO>(`/me/addresses/${id}`, data);
