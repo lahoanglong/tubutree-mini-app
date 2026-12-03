@@ -1565,7 +1565,8 @@ export default function CheckoutPage() {
         visible={voucherSheetOpen}
         onClose={() => setVoucherSheetOpen(false)}
         currentCode={cart.data?.couponCode}
-        subtotal={quote.data?.subtotal ?? cart.data?.subtotal ?? 0}
+        // Điều kiện tối thiểu của mã tính trên các món ĐANG MUA ("Mua ngay", chọn món), không phải cả giỏ: báo giá chưa về thì tổng các món đang mua như `previewSubtotal` của web.
+        subtotal={quote.data?.subtotal ?? checkoutItems.reduce((sum, it) => sum + it.total, 0)}
         shippingFee={quote.data?.shippingFee}
         productIds={cartProductIds(checkoutItems)}
         previewParams={checkoutItems.length > 0 ? { ...(addressId ? { addressId } : {}), storefrontSlug: ctvSlug, itemIds } : undefined}

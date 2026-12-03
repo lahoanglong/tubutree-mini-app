@@ -869,6 +869,16 @@ describe('CheckoutPage — tóm tắt tạm khi chưa có địa chỉ: các dò
     expect(last.previewParams).not.toHaveProperty('addressId');
   });
 
+  it('danh sách mã: điều kiện tối thiểu tính trên các món ĐANG MUA, không phải cả giỏ, khi báo giá chưa về (tubu-w137)', async () => {
+    mocks.locState = { itemIds: ['ci1'] };
+    mocks.getCart.mockResolvedValue(TWO);
+    renderPage();
+    await screen.findByText('Nhập địa chỉ để tính phí');
+    const last = mocks.voucherProps[mocks.voucherProps.length - 1]!;
+    expect(last.subtotal).toBe(50_000);
+    expect(last.subtotal).not.toBe(TWO.subtotal);
+  });
+
   it('mua một phần giỏ: không trừ combo cấp giỏ (máy chủ tính lại phần chọn)', async () => {
     mocks.locState = { itemIds: ['ci1'] };
     mocks.getCart.mockResolvedValue(TWO);

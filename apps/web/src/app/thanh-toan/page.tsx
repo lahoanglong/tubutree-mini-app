@@ -70,7 +70,7 @@ import { actionErrorText, loadErrorText } from '@/lib/error-text';
 import { serverRejectedState } from '@/lib/server-rejected-state';
 import { settleWithin } from '@/lib/settle-within';
 import { useLockedMutation } from '@/components/game/use-locked-mutation';
-import { CouponBox, COUPON_MUTATION_KEY, forgetAutoCoupon, couponPreviewKey } from '@/components/coupon-box';
+import { CouponBox, COUPON_MUTATION_KEY, forgetAutoCoupon, couponPreviewKey, couponProductIds } from '@/components/coupon-box';
 import { AuthLoading, LoginRequired, SessionUnavailable } from '@/components/login-required';
 import { useGuestOrderClaim } from '@/lib/guest-checkout/claim';
 import { guestCheckoutOn, welcomeAmountOf } from '@/lib/guest-checkout/flag';
@@ -1173,6 +1173,8 @@ export default function CheckoutPage() {
                 currentCode={cart.couponCode}
                 appliedDiscount={quote?.discount ?? 0}
                 subtotal={previewSubtotal}
+                // Mã giới hạn theo sản phẩm: danh sách chỉ coi là dùng được khi giỏ ĐANG MUA có sản phẩm đó (như `productIds` của VoucherSheet ở Mini), kể cả lúc báo giá chưa về.
+                productIds={couponProductIds(checkoutItems)}
                 shippingFee={quote?.shippingFee ?? null}
                 notice={couponNoticeText({ ...(quote ?? cart), couponCode: cart.couponCode }, formatVnd)}
                 removedNotice={removedCoupon.notice}
