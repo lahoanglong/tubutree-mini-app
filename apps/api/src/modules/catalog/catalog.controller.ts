@@ -1,4 +1,5 @@
 import { Controller, Get, Inject, Param, Query } from '@nestjs/common';
+import { withProductCopyFallback } from '@tubutree/shared-types';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { Public } from '../../common/decorators/public.decorator';
 import { PublicCache } from '../../common/decorators/public-cache.decorator';
@@ -47,7 +48,8 @@ export class CatalogController {
   @PublicCache('CATALOG')
   @Get('products/:slug')
   async detail(@Param('slug') slug: string) {
-    return toPublicProductDetail(await this.catalog.getBySlug(slug));
+    // Chữ dự phòng (mô tả/thành phần cho slug trong bảng) gắn ở máy chủ: Mini App không còn mang bảng 14 KB này trong gói (giá trị trong DB vẫn thắng).
+    return withProductCopyFallback(toPublicProductDetail(await this.catalog.getBySlug(slug)) as Parameters<typeof withProductCopyFallback>[0]) as ReturnType<typeof toPublicProductDetail>;
   }
 
   @Public()

@@ -59,3 +59,27 @@ describe('CatalogController.compare (GET /products/:slug/compare)', () => {
     expect(productCompare.compare).toHaveBeenCalledWith('a');
   });
 });
+
+describe('CatalogController.detail — chữ dự phòng gắn ở máy chủ (W173)', () => {
+  const SLUG = 'lau-noi-that-o-to-fuwa3e-300ml';
+  const build = (product: Record<string, unknown>) => {
+    const catalog = { getBySlug: jest.fn().mockResolvedValue(product) };
+    return new CatalogController(catalog as unknown as CatalogService);
+  };
+  const base = { id: 'p1', slug: SLUG, name: 'Lau nội thất ô tô', variations: [], reviews: [], quantityTiers: [] };
+
+  it('mô tả trống: bù mô tả dự phòng của slug trong bảng', async () => {
+    const out = (await build({ ...base, description: '', ingredients: [] }).detail(SLUG)) as unknown as { description: string };
+    expect(out.description.length).toBeGreaterThanOrEqual(80);
+  });
+
+  it('mô tả có chữ trong DB thì giữ nguyên, không bị đè', async () => {
+    const out = (await build({ ...base, description: 'Mô tả của chủ hàng.', ingredients: [{ name: 'Nước' }] }).detail(SLUG)) as unknown as { description: string };
+    expect(out.description).toBe('Mô tả của chủ hàng.');
+  });
+
+  it('slug ngoài bảng: không bù gì', async () => {
+    const out = (await build({ ...base, slug: 'san-pham-la', description: '', ingredients: [] }).detail('san-pham-la')) as unknown as { description: string };
+    expect(out.description).toBe('');
+  });
+});
