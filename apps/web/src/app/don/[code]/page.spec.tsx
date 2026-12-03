@@ -14,6 +14,7 @@ const m = vi.hoisted(() => ({
   cartOn: true,
   status: 'idle' as string,
   user: null as null | Record<string, unknown>,
+  eta: null as null | { minDays: number; maxDays: number },
 }));
 
 vi.mock('next/navigation', () => ({ useParams: () => ({ code: 'TB777' }), useRouter: () => ({ push: m.push, replace: vi.fn() }), usePathname: () => '/don/TB777' }));
@@ -25,11 +26,12 @@ vi.mock('@/lib/guest-checkout/api', () => ({
   guestReorder: (...a: unknown[]) => m.reorder(...a),
 }));
 vi.mock('@/lib/guest-cart/flag', () => ({ useGuestCartFlag: () => ({ enabled: m.cartOn, pending: false }) }));
-vi.mock('@/lib/use-public-config', () => ({ usePublicConfig: () => ({ tubuZaloPhone: '0899149229', isLoaded: true, isPending: false }) }));
+vi.mock('@/lib/use-public-config', () => ({ usePublicConfig: () => ({ tubuZaloPhone: '0899149229', shippingEta: m.eta, isLoaded: true, isPending: false }) }));
 
 import GuestOrderPage from './page';
 import metadataLayout, { metadata } from './layout';
 import { GUEST_CART_KEY } from '@/lib/guest-cart/store';
+import { rememberGuestOrder } from '@/lib/guest-checkout/keys';
 import { GUEST_REORDER_NOTE_KEY } from '@/lib/guest-cart/reorder';
 
 const ORDER = {
@@ -71,6 +73,7 @@ beforeEach(() => {
   m.claim.mockReset().mockResolvedValue({ claimed: 1 });
   m.status = 'idle';
   m.user = null;
+  m.eta = null;
 });
 afterEach(() => {
   mounted.forEach((x) => x.unmount());
@@ -328,5 +331,62 @@ describe('/don/[code] "Mua lại đơn này" vào giỏ khách', () => {
     const r3 = await mount();
     expect(r3.container.querySelector('[data-testid="guest-reorder"]')).toBeNull();
     expect(m.reorder).not.toHaveBeenCalled();
+  });
+});
+
+describe('giao hàng trên trang theo dõi: ngày dự kiến, vận đơn, đơn cùng lần đặt (tubu-w100)', () => {
+  const text = (r: Rendered, id: string) => r.container.querySelector(`[data-testid="${id}"]`)?.textContent ?? null;
+
+  it('ngày giao dự kiến chỉ hiện khi máy chủ báo đủ điều kiện và đã cấu hình khoảng ngày', async () => {
+    m.eta = { minDays: 1, maxDays: 3 };
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-11-18T05:00:00.000Z'));
+    m.track.mockResolvedValue({ ...ORDER, etaEligible: true });
+    const on = await mount();
+    expect(text(on, 'guest-order-eta')).toBe('19/11 – 21/11');
+    m.track.mockResolvedValue({ ...ORDER, etaEligible: false });
+    expect(text(await mount(), 'guest-order-eta')).toBeNull();
+    m.track.mockResolvedValue(ORDER); // API cũ: không có trường
+    expect(text(await mount(), 'guest-order-eta')).toBeNull();
+    m.eta = null; // chủ shop chưa cấu hình
+    m.track.mockResolvedValue({ ...ORDER, etaEligible: true });
+    expect(text(await mount(), 'guest-order-eta')).toBeNull();
+    vi.useRealTimers();
+  });
+
+  it('hãng và mã vận đơn hiện khi máy chủ trả; không có thì không có dòng', async () => {
+    m.track.mockResolvedValue({ ...ORDER, status: 'SHIPPING', shippingPartner: 'GHN', shippingCode: 'GHN123456' });
+    const r = await mount();
+    expect(text(r, 'guest-order-waybill')).toBe('GHN123456');
+    expect(r.container.textContent).toContain('Hãng vận chuyển');
+    expect(r.container.textContent).toContain('GHN');
+    m.track.mockResolvedValue({ ...ORDER, shippingPartner: null, shippingCode: null });
+    expect(text(await mount(), 'guest-order-waybill')).toBeNull();
+  });
+
+  it('đơn tách nhiều đơn: link thẳng bằng khoá đã lưu của đơn đó; chưa có khoá thì về trang tra cứu với mã điền sẵn', async () => {
+    const SAVED = 'S'.repeat(43);
+    rememberGuestOrder(['TB778'], SAVED);
+    m.track.mockResolvedValue({
+      ...ORDER,
+      siblings: [
+        { code: 'TB778', status: 'SHIPPING', total: 90_000 },
+        { code: 'TB779', status: 'CONFIRMED', total: 50_000 },
+      ],
+    });
+    const r = await mount();
+    const sec = r.container.querySelector('[data-testid="guest-order-siblings"]')!;
+    expect(sec).not.toBeNull();
+    const links = [...sec.querySelectorAll('a')].map((a) => [a.textContent, a.getAttribute('href')]);
+    expect(links).toEqual([
+      ['TB778', `/don/TB778#k=${SAVED}`],
+      ['TB779', '/don?ma=TB779'],
+    ]);
+    expect(sec.textContent).toContain('Đang giao');
+    expect(sec.textContent).toContain('90.000đ');
+  });
+
+  it('đơn một mình: không có khối đơn cùng lần đặt', async () => {
+    expect(text(await mount(), 'guest-order-siblings')).toBeNull();
   });
 });

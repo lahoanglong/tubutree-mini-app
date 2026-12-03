@@ -87,12 +87,15 @@ const TRACK_FIELDS = [
   'createdAt',
   'deliveredAt',
   'discount',
+  'etaEligible',
   'expiresAt',
   'items',
   'paymentMethod',
   'paymentStatus',
   'phoneMasked',
+  'shippingCode',
   'shippingFee',
+  'shippingPartner',
   'siblings',
   'status',
   'statusTimes',
@@ -115,6 +118,8 @@ describe('bản xem đơn khách (/don) không lộ dữ liệu cá nhân', () =
     expect(Object.keys(view).sort()).toEqual(TRACK_FIELDS);
     expect(view.siblings).toEqual([SIBLING_ROW]);
     expect(prisma.order.findMany).toHaveBeenCalledWith(expect.objectContaining({ select: { code: true, status: true, total: true } }));
+    // Đơn đang xem không tự liệt kê mình trong "các đơn cùng lần đặt".
+    expect(prisma.order.findMany).toHaveBeenCalledWith(expect.objectContaining({ where: expect.objectContaining({ code: { not: ORDER.code } }) }));
     expect(Object.keys(view.items[0]!).sort()).toEqual(['isGift', 'productName', 'quantity', 'total', 'unitPrice', 'variationName']);
     expect(view.phoneMasked).toBe('091****678');
     expect(view.area).toEqual({ ward: 'Trung Hoà', province: 'Hà Nội' });

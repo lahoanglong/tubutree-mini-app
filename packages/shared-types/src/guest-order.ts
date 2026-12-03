@@ -39,6 +39,11 @@ export interface GuestOrderTrackDTO {
    * tới khách như bạn bè. API cũ không trả = không hiện.
    */
   zaloFriendCard?: boolean;
+  /** Được hiện ngày giao dự kiến (đơn Tubu giao, không xử lý tay, không món đặt trước). API cũ không trả = không hiện. */
+  etaEligible?: boolean;
+  /** Hãng vận chuyển và mã vận đơn, chỉ khi đơn đã bàn giao (đang giao, đã giao). API cũ không trả. */
+  shippingPartner?: string | null;
+  shippingCode?: string | null;
 }
 
 /**
