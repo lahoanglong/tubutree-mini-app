@@ -44,6 +44,7 @@ import { TierMedallion } from '../components/loyalty/tier-medallion';
 import { tierMedalAt, tierNextLine } from '@tubutree/app-core/loyalty-medal';
 import { convertedPointsNote, expiringPointsNote, marketplacePointsNote, pointExpiryPolicyNote, pointsSummary } from '../utils/points-lots';
 import { tierPerkLabel } from '@tubutree/app-core/number-format';
+import { tierPerksOf } from '@tubutree/app-core/tier-progress';
 
 /** Lề của các thẻ khối dưới thẻ hạng (dòng điểm danh, dòng sang Ưu đãi, mục gập luật). */
 const BLOCK_INSET: CSSProperties = { margin: '0 var(--space-gutter) var(--space-inset-card)' };
@@ -100,6 +101,7 @@ export default function LoyaltyPage() {
   // Progress lên hạng kế: tính TỪ SÀN ĐIỂM hạng hiện tại → ngưỡng hạng kế (không phải từ 0), theo
   // điểm XÉT HẠNG (điểm danh / tích tại quầy không tính) — xem tierProgressPercent.
   const next = data?.nextTier;
+  const nextPerks = tierPerksOf(next?.perks);
   const rates = data?.rates;
   const curMin = data?.tiers.find((t) => t.id === data.tier?.id)?.minPoints ?? 0;
   const progress = data ? tierProgressPercent(data) : 0;
@@ -293,6 +295,20 @@ export default function LoyaltyPage() {
             <Section title="Quyền lợi của bạn">
               <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
                 {perks.map((p, i) => (
+                  <div key={i} style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                    <Icon icon={Check} size="sm" tone="brand" />
+                    <Text variant="body-sm">{tierPerkLabel(p)}</Text>
+                  </div>
+                ))}
+              </div>
+            </Section>
+          )}
+
+          {/* Quyền lợi hạng kế: khách thấy lên hạng được thêm gì (chỉ đọc bảng hạng, không đổi mức). */}
+          {next && nextPerks.length > 0 && (
+            <Section title={`Lên hạng ${next.name} bạn được`}>
+              <div data-testid="next-tier-perks" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                {nextPerks.map((p, i) => (
                   <div key={i} style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                     <Icon icon={Check} size="sm" tone="brand" />
                     <Text variant="body-sm">{tierPerkLabel(p)}</Text>

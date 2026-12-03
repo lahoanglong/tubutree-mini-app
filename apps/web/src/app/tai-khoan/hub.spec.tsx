@@ -146,6 +146,23 @@ describe('hub /tai-khoan — thẻ danh tính và mã giới thiệu', () => {
     expect(c.querySelector('[data-testid="profile-chat-dot"]')).toBeNull();
   });
 
+  it('W121: thẻ danh tính có dòng tiến độ lên hạng kế (số của máy chủ); hạng cao nhất có câu riêng; lỗi tải hạng thì không có dòng', async () => {
+    mocks.routes['/me/loyalty'] = () => ({
+      tier: { name: 'Hạt Giống' },
+      pointsBalance: 1800,
+      pointsConvertedBalance: 0,
+      nextTier: { id: 'loc', name: 'Lộc Biếc', minPoints: 30_000, minSpending: 1_500_000, pointsToGo: 30_000, spendingToGo: 900_000 },
+    });
+    const c = await mount();
+    expect(identityCard(c).querySelector('[data-testid="tier-progress-line"]')!.textContent).toBe('Còn 900.000đ mua hàng để lên hạng Lộc Biếc');
+  });
+
+  it('W121: hạng cao nhất (nextTier null): dòng ghi "Bạn đang ở hạng cao nhất"', async () => {
+    mocks.routes['/me/loyalty'] = () => ({ tier: { name: 'Cổ Thụ' }, pointsBalance: 1800, pointsConvertedBalance: 0, nextTier: null });
+    const c = await mount();
+    expect(identityCard(c).querySelector('[data-testid="tier-progress-line"]')!.textContent).toBe('Bạn đang ở hạng cao nhất');
+  });
+
   it('chưa tải được hạng: không đoán hạng "Mầm Xanh", báo lỗi và có "Thử lại"; khách chưa có tên: "Khách Tubu"', async () => {
     mocks.routes['/me/loyalty'] = () => {
       throw new Error('offline');
@@ -155,6 +172,7 @@ describe('hub /tai-khoan — thẻ danh tính và mã giới thiệu', () => {
     const c = await mount();
     expect(identityCard(c).textContent).not.toContain('Mầm Xanh');
     expect(identityCard(c).textContent).toContain('Khách Tubu');
+    expect(identityCard(c).querySelector('[data-testid="tier-progress-line"]')).toBeNull();
     expect(c.textContent).toContain('Chưa tải được hạng và điểm');
     expect(Array.from(c.querySelectorAll('button')).some((b) => b.textContent === 'Thử lại')).toBe(true);
   });

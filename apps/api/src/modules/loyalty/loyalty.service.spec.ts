@@ -1192,6 +1192,26 @@ describe('LoyaltyService.recalcTier (chọn hạng cao nhất đạt được)',
     expect(ov.nextTier).toMatchObject({ id: 'loc', minSpending: 1_500_000, spendingToGo: 900_000 });
   });
 
+  it('getOverview (W121): quyền lợi của hạng kế và của từng hạng đi kèm bảng hạng (chỉ đọc, không đổi mức)', async () => {
+    const prisma = {
+      user: { findUniqueOrThrow: jest.fn().mockResolvedValue({ id: 'u1', pointsBalance: 0, tierId: null, tier: null }) },
+      membershipTier: {
+        findMany: jest.fn().mockResolvedValue([
+          { id: 'mam', name: 'Mầm Xanh', sortOrder: 0, minPoints: 0, minSpending: null, pointMultiplier: 1, perks: ['Tích Điểm Xanh x1'] },
+          { id: 'loc', name: 'Lộc Biếc', sortOrder: 1, minPoints: 30_000, minSpending: 1_500_000, pointMultiplier: 1.2, perks: ['Tích Điểm Xanh x1.2', 'Miễn phí giao hàng đơn từ 99k'] },
+        ]),
+      },
+      order: { aggregate: jest.fn().mockResolvedValue({ _sum: { total: 600_000 } }), findMany: jest.fn().mockResolvedValue([]) },
+      returnRequest: { findMany: jest.fn().mockResolvedValue([]) },
+      externalPointsClaim: { findMany: jest.fn().mockResolvedValue([]) },
+      pointsTransaction: fakeLedger([]),
+      $queryRaw: jest.fn().mockResolvedValue([]),
+    } as unknown as PrismaService;
+    const ov = await new LoyaltyService(prisma, makeConfig()).getOverview('u1');
+    expect(ov.nextTier?.perks).toEqual(['Tích Điểm Xanh x1.2', 'Miễn phí giao hàng đơn từ 99k']);
+    expect(ov.tiers.map((t) => t.perks)).toEqual([['Tích Điểm Xanh x1'], ['Tích Điểm Xanh x1.2', 'Miễn phí giao hàng đơn từ 99k']]);
+  });
+
   describe('getOverview: hạn giữ hạng (tierGraceUntil)', () => {
     const GRACE_TIERS = [
       { id: 'mam', name: 'Mầm Xanh', sortOrder: 0, minPoints: 0, minSpending: null, pointMultiplier: 1 },

@@ -667,6 +667,7 @@ export default function CheckoutPage() {
           order={placed}
           onTrack={() => navigate(`/order/${placed.code}`, { replace: true })}
           onContinue={() => navigate('/', { replace: true })}
+          tierOverview={loyaltyQ.data}
         />
       </Page>
     );

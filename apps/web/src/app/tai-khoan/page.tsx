@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { useQuery } from '@tanstack/react-query';
 import { ChevronDown, ChevronRight, CreditCard, Leaf, Package, PackageCheck, Truck, type LucideIcon } from 'lucide-react';
+import { tierAccountLine } from '@tubutree/app-core/tier-progress';
 import { orderRowLabel, profileCopy } from '@tubutree/app-core/account-copy';
 import { STAT_VALUE_LINE_HEIGHT, STAT_VALUE_LOOKS, statValueFits, statValueStart } from '@tubutree/app-core/account-stat';
 import { inviteBody, inviteLandingOn, inviteProgressLine, inviteShareLink } from '@tubutree/app-core/commerce/invite-card';
@@ -306,6 +307,12 @@ function AccountContent() {
                   <span aria-hidden="true" className="inline-block h-6 w-[76px] rounded-full" style={{ background: 'color-mix(in srgb, var(--color-text-inverse) 28%, transparent)' }} />
                 ) : null}
               </span>
+              {!tierFailed && (
+                // Chỗ một dòng luôn được giữ (hạng cao nhất cũng có câu) để dữ liệu về không làm tiêu đề nhảy.
+                <span data-testid="tier-progress-line" className="mt-1 block min-h-[1.125rem] text-caption opacity-90">
+                  {loyaltyQ.data ? (tierAccountLine(loyaltyQ.data) ?? 'Bạn đang ở hạng cao nhất') : null}
+                </span>
+              )}
             </span>
           </div>
           {tierFailed && (

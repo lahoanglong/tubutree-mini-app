@@ -47,6 +47,7 @@ import { LedgerShell, SignedAmount } from '../ledger-shell';
 import { loadErrorText } from '@/lib/error-text';
 import { tierGraceLine, tierRank } from '@tubutree/app-core/loyalty-tier-copy';
 import { tierPerkLabel } from '@tubutree/app-core/number-format';
+import { tierPerksOf } from '@tubutree/app-core/tier-progress';
 import { tierMedalAt, tierNextLine } from '@tubutree/app-core/loyalty-medal';
 import { TierMedallion } from '@/components/loyalty/tier-medallion';
 
@@ -149,6 +150,7 @@ export default function LoyaltyPage() {
   const graceLine = tierGraceLine(data.tierGrace, tierName, { money: moneyShort, points: formatCount, date: formatDate });
   const perks = Array.isArray(data.tier?.perks) ? (data.tier.perks as string[]) : [];
   const next = data.nextTier;
+  const nextPerks = tierPerksOf(next?.perks);
   const rates = data.rates;
   const progress = tierProgressPercent(data);
   const lots = pointsSummary(data);
@@ -258,6 +260,19 @@ export default function LoyaltyPage() {
             <Section title="Quyền lợi của bạn">
               <ul className="space-y-2">
                 {perks.map((p) => (
+                  <li key={p} className="flex items-center gap-2 text-sm text-stone-800">
+                    <Check className="h-4 w-4 shrink-0 text-forest-600" aria-hidden="true" />
+                    {tierPerkLabel(p)}
+                  </li>
+                ))}
+              </ul>
+            </Section>
+          )}
+
+          {next && nextPerks.length > 0 && (
+            <Section title={`Lên hạng ${next.name} bạn được`}>
+              <ul className="space-y-2" data-testid="next-tier-perks">
+                {nextPerks.map((p) => (
                   <li key={p} className="flex items-center gap-2 text-sm text-stone-800">
                     <Check className="h-4 w-4 shrink-0 text-forest-600" aria-hidden="true" />
                     {tierPerkLabel(p)}

@@ -1011,6 +1011,23 @@ describe('Cá nhân: chạm đúp cùng nhịp không gọi lặp (W78A)', () =>
     await waitFor(() => expect(mocks.orderCounts.mock.calls.length).toBe(before + 2));
   });
 
+  it('W121: dòng tiến độ lên hạng kế ở thẻ đầu (số của máy chủ); hạng cao nhất có câu riêng', async () => {
+    vi.mocked(getLoyalty).mockResolvedValueOnce({
+      pointsBalance: 120,
+      pointsConvertedBalance: 30,
+      tier: { name: 'Mầm Xanh' },
+      nextTier: { id: 'loc', name: 'Lộc Biếc', minPoints: 30_000, minSpending: 1_500_000, pointsToGo: 30_000, spendingToGo: 900_000 },
+    } as never);
+    renderPage();
+    expect(await screen.findByText('Còn 900.000đ mua hàng để lên hạng Lộc Biếc')).toBeInTheDocument();
+  });
+
+  it('W121: hạng cao nhất (nextTier null): "Bạn đang ở hạng cao nhất"', async () => {
+    vi.mocked(getLoyalty).mockResolvedValueOnce({ pointsBalance: 120, pointsConvertedBalance: 30, tier: { name: 'Cổ Thụ' }, nextTier: null } as never);
+    renderPage();
+    expect(await screen.findByText('Bạn đang ở hạng cao nhất')).toBeInTheDocument();
+  });
+
   it('chạm đúp cùng nhịp vào Thử lại ở dòng hạng và điểm: tải lại hạng và số đếm đúng một lần', async () => {
     vi.mocked(getLoyalty).mockRejectedValueOnce(new Error('boom'));
     renderPage();

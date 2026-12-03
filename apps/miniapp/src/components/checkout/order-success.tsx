@@ -1,3 +1,5 @@
+import { tierAfterOrderLine } from '@tubutree/app-core/tier-progress';
+import type { LoyaltyOverview } from '../../services/account-api';
 import { lazy, Suspense, useState } from 'react';
 import { useNavigate } from 'zmp-ui';
 import { useQueries } from '@tanstack/react-query';
@@ -117,10 +119,13 @@ export function OrderSuccess({
   order,
   onTrack,
   onContinue,
+  tierOverview,
 }: {
   order: PlacedOrder;
   onTrack: () => void;
   onContinue: () => void;
+  /** Tổng quan hạng đã tải ở màn thanh toán: có thì nói đơn này đưa khách tới gần hạng kế bao nhiêu (tính khi giao xong). */
+  tierOverview?: Pick<LoyaltyOverview, 'nextTier'> | null;
 }) {
   const navigate = useNavigate();
   const { notify } = useNotify();
@@ -157,6 +162,7 @@ export function OrderSuccess({
   const pointsEarned = split && split.every((o) => o.pointsEarned != null)
     ? split.reduce((sum, o) => sum + (o.pointsEarned ?? 0), 0)
     : order.pointsEarned;
+  const tierLine = tierAfterOrderLine(tierOverview, grandTotal, order.paymentMethod);
 
   return (
     <div data-testid="order-success" className="tubu-order-success">
@@ -199,6 +205,11 @@ export function OrderSuccess({
           )}
           {pointsEarned > 0 && (
             <KeyValueRow label={viSuccess.pointsLabel} value={viSuccess.pointsValueWhen(pointsEarned)} tone="success" />
+          )}
+          {tierLine && (
+            <Text variant="caption" tone="secondary" as="div" data-testid="order-tier-line">
+              {tierLine}
+            </Text>
           )}
           {eta && <KeyValueRow label={viSuccess.etaLabel} value={eta} />}
         </div>

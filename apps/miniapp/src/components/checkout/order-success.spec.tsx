@@ -38,7 +38,7 @@ function renderSuccess(props: Partial<Parameters<typeof OrderSuccess>[0]> = {}) 
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const utils = render(
     <QueryClientProvider client={qc}>
-      <OrderSuccess order={props.order ?? ORDER} onTrack={props.onTrack ?? vi.fn()} onContinue={props.onContinue ?? vi.fn()} />
+      <OrderSuccess order={props.order ?? ORDER} onTrack={props.onTrack ?? vi.fn()} onContinue={props.onContinue ?? vi.fn()} tierOverview={props.tierOverview} />
     </QueryClientProvider>,
   );
   return { ...utils, qc };
@@ -61,6 +61,21 @@ describe('OrderSuccess (DS v2, spec 4a.5)', () => {
     for (const s of ['Xác nhận đơn', 'Đóng gói', 'Giao hàng']) expect(screen.getByText(s)).toBeInTheDocument();
     expect(container.textContent).not.toMatch(/[\u{1F300}-\u{1FAFF}]/u);
     expect(container.querySelector('.tubu-leaf')).toBeNull();
+  });
+
+  it('W121: có tổng quan hạng kế thì nói đơn này đưa khách tới gần hạng kế bao nhiêu khi giao xong; đủ lấp thì nói lên hạng; không có/XU thì không có dòng', () => {
+    const NEXT = { id: 'loc', name: 'Lộc Biếc', minPoints: 30_000, minSpending: 1_500_000, pointsToGo: 30_000, spendingToGo: 900_000 };
+    const a = renderSuccess({ tierOverview: { nextTier: NEXT } });
+    expect(screen.getByTestId('order-tier-line')).toHaveTextContent('Giao xong đơn này, bạn còn 751.000đ mua hàng để lên hạng Lộc Biếc');
+    a.unmount();
+    const b = renderSuccess({ tierOverview: { nextTier: { ...NEXT, spendingToGo: 100_000 } } });
+    expect(screen.getByTestId('order-tier-line')).toHaveTextContent('Giao xong đơn này, bạn lên hạng Lộc Biếc');
+    b.unmount();
+    const c = renderSuccess({});
+    expect(screen.queryByTestId('order-tier-line')).toBeNull();
+    c.unmount();
+    renderSuccess({ order: { ...ORDER, paymentMethod: 'XU' } as unknown as OrderDTO, tierOverview: { nextTier: NEXT } });
+    expect(screen.queryByTestId('order-tier-line')).toBeNull();
   });
 
   it('sao chép mã đơn', async () => {
