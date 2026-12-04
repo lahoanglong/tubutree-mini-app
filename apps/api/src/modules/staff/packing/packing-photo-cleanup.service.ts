@@ -112,7 +112,7 @@ export class PackingPhotoCleanupService {
       const field = kind === 'pending' ? 'pendingFound' : 'expiredFound';
       const failedIds: string[] = [];
       for (let batch = 0; batch < PACKING_CLEANUP_MAX_BATCHES; batch++) {
-        // Xoá là không khôi phục được: công tắc và số ngày giữ đọc lại trước MỖI lô (lô đầu dùng giá trị vừa đọc), để chủ tắt/đổi giữa lúc đang chạy thì dừng ngay.
+        // Xoá là không khôi phục được: công tắc và số ngày giữ đọc lại trước MỖI lô (lô đầu dùng giá trị vừa đọc), để chủ đổi giữa lúc đang chạy thì có hiệu lực ngay (công tắc còn được đọc lại trước từng dòng).
         const live = batch === 0 && kind === 'pending' ? first : await this.readSettings();
         if (!live.purge) return stats;
         const w = this.wheres(now, live.days);
@@ -126,6 +126,8 @@ export class PackingPhotoCleanupService {
         });
         stats[field] += rows.length;
         for (const row of rows) {
+          // Xoá không khôi phục được: chủ tắt công tắc giữa lô thì dừng ngay ở dòng kế tiếp, không xoá nốt phần còn lại của lô.
+          if ((await this.config.get<unknown>(PACKING_PHOTOS_PURGE_KEY, false)) !== true) return stats;
           try {
             await this.storage.delete(row.objectKey);
           } catch (err) {

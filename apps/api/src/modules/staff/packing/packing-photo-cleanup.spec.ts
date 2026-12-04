@@ -121,6 +121,24 @@ describe('PackingPhotoCleanupService (TB-88 hạn lưu)', () => {
     expect(left.size).toBeGreaterThanOrEqual(PACKING_CLEANUP_BATCH * 2);
   });
 
+  it('công tắc TẮT ngay giữa một lô: các dòng còn lại của lô đó cũng không bị xoá', async () => {
+    const rows = Array.from({ length: 10 }, (_, i) => ({ id: `e${i}`, objectKey: `packing/2026/08/e${i}.jpg` }));
+    const { svc, packingPhoto, del, config } = setup({ flags: { [PACKING_PHOTOS_PURGE_KEY]: true }, pending: [], expired: rows });
+    packingPhoto.findMany.mockImplementation(async (a: { where: { status: string } }) => (a.where.status === 'PENDING' ? [] : rows));
+    let n = 0;
+    packingPhoto.deleteMany.mockImplementation(async () => {
+      n++;
+      return { count: 1 };
+    });
+    config.get.mockImplementation(async (k: string, d: unknown) => {
+      if (k === PACKING_PHOTOS_PURGE_KEY) return n < 3;
+      return k === PACKING_PHOTOS_ENABLED_KEY ? true : d;
+    });
+    const st = await svc.runOnce(NOW);
+    expect(st.deleted).toBe(3);
+    expect(del).toHaveBeenCalledTimes(3);
+  });
+
   it('số ngày giữ được tăng giữa lúc đang chạy: lô kế tiếp dùng mốc cắt mới', async () => {
     const all = Array.from({ length: PACKING_CLEANUP_BATCH + 5 }, (_, i) => ({ id: `e${i}`, objectKey: `packing/2026/08/e${i}.jpg` }));
     const { svc, packingPhoto, config } = setup({ flags: { [PACKING_PHOTOS_PURGE_KEY]: true }, pending: [], expired: all });
