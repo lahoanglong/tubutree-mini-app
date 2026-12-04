@@ -30,7 +30,7 @@ const NEED_LABEL: Record<Need, string> = {
 };
 
 /** Có dạng số công bố / ATTP: "Số công bố", "tự công bố", "ATTP", "CBMP", "SCB", hay số hiệu dạng 123/2024/... */
-const DISCLOSURE = /(?<!(?:chưa|không|chờ)\s)(?:số\s*)?công bố|tự công bố|\battp\b|vệ sinh an toàn thực phẩm|\bcbmp\b|\bscb\b|\d+\/\d{4}\/[A-ZĐ]+/iu;
+const DISCLOSURE = /(?<!(?:chưa|không|chờ)\s+(?:có\s+|được\s+|tự\s+)?(?:số\s+)?)(?:số\s*)?công bố|(?<!(?:chưa|không)\s+(?:có\s+|được\s+)?)tự công bố|(?<!(?:chưa|không)\s+(?:có\s+|được\s+)?(?:giấy\s+)?)\battp\b|vệ sinh an toàn thực phẩm|\bcbmp\b|\bscb\b|\d+\/\d{4}\/[A-ZĐ]+/iu;
 
 export interface SkuRow {
   productId: string;

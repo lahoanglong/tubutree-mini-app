@@ -538,5 +538,11 @@ describe('cờ seo.hide_genuine_claim (TB-39): bật thì thẻ meta không có 
     // "không chính hãng" là cảnh báo hàng giả, không phải lời hứa: giữ nguyên.
     expect(productMetaDescription({ ...BASE, metaDesc: 'Cảnh giác hàng không chính hãng khi mua ở nơi lạ, chỉ mua tại cửa hàng uy tín của nhãn để chắc chắn về nguồn gốc và chất lượng.' }, HIDE)).toContain('không chính hãng');
   });
+
+  it('bật: "không  chính hãng" (hai dấu cách), "không phải chính hãng" giữ nguyên; dấu gạch treo ở cuối được bỏ', () => {
+    expect(productTitle({ name: 'x', brand: 'Pineboo', metaTitle: 'Nước giặt không  chính hãng' }, HIDE)).toMatch(/không\s+chính hãng/);
+    expect(productTitle({ name: 'x', brand: 'Pineboo', metaTitle: 'Nước giặt không phải chính hãng' }, HIDE)).toContain('không phải chính hãng');
+    expect(productTitle({ name: 'x', brand: 'Tubu Tree', metaTitle: 'Dầu gội bồ kết — chính hãng' }, HIDE)).toBe('Dầu gội bồ kết');
+  });
 });
 

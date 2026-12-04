@@ -33,6 +33,7 @@ describe('báo cáo SKU: số công bố / ATTP (TB-39)', () => {
   it('"chưa công bố" / "không công bố" không tính là có số công bố', () => {
     expect(auditProducts([p({ shortDesc: 'Sản phẩm chưa công bố tại Sở Y tế.' })])[0]!.hasDisclosure).toBe(false);
     expect(auditProducts([p({ certifications: ['không công bố'] })])[0]!.hasDisclosure).toBe(false);
+    for (const t of ['chưa có số công bố', 'chưa tự công bố', 'chưa được công bố', 'không có giấy ATTP']) expect(auditProducts([p({ certifications: [t] })])[0]!.hasDisclosure).toBe(false);
   });
 
   it('nhận dấu hiệu nằm trong mô tả ngắn', () => {

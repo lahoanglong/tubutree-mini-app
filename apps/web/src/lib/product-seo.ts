@@ -96,7 +96,7 @@ export interface SeoClaimOptions {
 /** Bỏ mọi chữ "chính hãng" (và dạng không dấu) kèm khoảng trắng đứng trước, rồi gọn lại khoảng trắng và dấu câu bị hở. "Hàng chính hãng tại X" → "Hàng tại X". */
 function stripGenuine(text: string): string {
   // "không chính hãng" (cảnh báo hàng giả) không phải lời hứa nên giữ nguyên. Chữ không có lời hứa thì trả đúng bản gốc, không chỉnh gì khác.
-  const claim = /\s*(?<!không\s)(?:chính\s+hãng|chinh\s+hang)/giu;
+  const claim = /\s*(?<!(?:không|khong)\s+(?:phải\s+)?)(?:chính\s+hãng|chinh\s+hang)/giu;
   const nfc = text.normalize('NFC');
   if (!claim.test(nfc)) return text;
   return nfc
@@ -105,6 +105,7 @@ function stripGenuine(text: string): string {
     .replace(/\s+([,.;:!?…])/g, '$1')
     .replace(/[ \t]{2,}/g, ' ')
     .replace(/^[\s,.;:—–-]+/, '')
+    .replace(/[\s,;:—–-]+$/, '')
     .trim();
 }
 /**
