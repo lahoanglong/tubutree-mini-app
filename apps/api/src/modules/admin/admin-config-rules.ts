@@ -1,4 +1,5 @@
 import { BadRequestException } from '@nestjs/common';
+import { PACKING_PHOTOS_ENABLED_KEY } from '../system-config/packing-photos';
 import { MAX_TTL_HOURS, MIN_TTL_HOURS, PENDING_PAYMENT_TTL_KEY } from '../orders/pending-payment-expiry.cron';
 import { deadConfigKeyReason } from '../system-config/dead-config-keys';
 import {
@@ -324,6 +325,7 @@ const RULES: Record<string, (key: string, v: unknown) => void> = {
   'catalog.restock_alert_enabled': assertBoolean,
   'catalog.qa_enabled': assertBoolean,
   'catalog.pancake_ignore_zero_stock': assertBoolean,
+  [PACKING_PHOTOS_ENABLED_KEY]: assertBoolean,
   [SEARCH_FUZZY_FLAG]: assertBoolean,
   [SEARCH_POPULAR_FLAG]: assertBoolean,
   [SEARCH_POPULAR_TERMS_KEY]: assertPopularTerms,
