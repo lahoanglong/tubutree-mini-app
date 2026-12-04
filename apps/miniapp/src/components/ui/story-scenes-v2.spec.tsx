@@ -28,8 +28,8 @@ describe('wantsStoryV2: cổng', () => {
 });
 
 describe('StoryScenesV2 (Mini App)', () => {
-  it('vẽ số liệu, thương hiệu, quy trình, cách dùng bằng chữ; số liệu đã hiện ở Điểm nổi bật (4 loại đầu) bị bỏ', () => {
-    const { container } = mount(ALL);
+  it('vẽ số liệu, thương hiệu, quy trình, cách dùng bằng chữ; số liệu loại đã hiện ở Điểm nổi bật bị bỏ', () => {
+    const { container } = mount(ALL, { shownEcoKinds: ['CERTIFICATION'] });
     const t = container.textContent ?? '';
     for (const s of ['Vùng nguyên liệu A', 'Câu chuyện nhãn', 'Đà Lạt', 'Ép lạnh', 'Ép ở nhiệt độ phòng.', 'Đóng gói', 'Lắc đều']) expect(t, s).toContain(s);
     expect(t).not.toContain('Giấy ABC');

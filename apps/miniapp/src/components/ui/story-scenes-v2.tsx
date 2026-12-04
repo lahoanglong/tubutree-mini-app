@@ -8,7 +8,7 @@ import '../../css/story-v2.css';
 /**
  * Cảnh câu chuyện v2 ở trang chi tiết Mini App (cờ product_story.v2_enabled). Chunk tải lười: trang chỉ tải khi `wantsStoryV2` (story-v2-gate.ts) đúng, nên cờ tắt thì
  * gói đầu và trang y như cũ. Dùng chung `resolveStoryV2` với web: chỉ số liệu đã duyệt, bỏ loại đã hiện ở Điểm nổi bật, không có ghi chú quyền dùng. Webview Zalo không mở
- * link ngoài nên nguồn chỉ ghi tên miền bằng chữ (như khối Điểm nổi bật). Cảnh v1 trong cấu hình v2 do ProductStoryShowcase vẽ, không vẽ ở đây.
+ * link ngoài nên nguồn chỉ ghi tên miền bằng chữ (như khối Điểm nổi bật). Cảnh v1 trong cấu hình v2 không vào view v2 và không vẽ ở đây.
  */
 
 export interface StoryScenesV2Props {
@@ -16,6 +16,8 @@ export interface StoryScenesV2Props {
   ecoFacts: unknown;
   brand: StoryBrandInput | null | undefined;
   variationId: string | null | undefined;
+  /** Loại số liệu khối Điểm nổi bật đang vẽ thật (`pdpShownEcoKinds`/hàng `pdpHighlights`). */
+  shownEcoKinds?: readonly string[];
 }
 
 const source = (url: string): string | null => {
@@ -96,8 +98,8 @@ function renderScene(sc: StorySceneV2View, i: number): React.ReactNode {
   }
 }
 
-export function StoryScenesV2({ config, ecoFacts, brand, variationId }: StoryScenesV2Props) {
-  const view = useMemo(() => resolveStoryV2({ config, ecoFacts, brand, variationId, flagOn: true, skipShownInHighlights: true }), [config, ecoFacts, brand, variationId]);
+export function StoryScenesV2({ config, ecoFacts, brand, variationId, shownEcoKinds }: StoryScenesV2Props) {
+  const view = useMemo(() => resolveStoryV2({ config, ecoFacts, brand, variationId, flagOn: true, shownEcoKinds }), [config, ecoFacts, brand, variationId, shownEcoKinds]);
   const blocks = view?.scenes.map(renderScene).filter(Boolean) ?? [];
   if (blocks.length === 0) return null;
   return (

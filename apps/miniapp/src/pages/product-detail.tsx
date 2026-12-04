@@ -1215,7 +1215,7 @@ export default function ProductDetailPage() {
       {wantsStoryV2(config.storyV2Enabled, p.storyConfig) && (
         <div data-pdp-block="story-v2">
           <Suspense fallback={null}>
-            <StoryScenesV2 config={p.storyConfig} ecoFacts={(p as { ecoFacts?: unknown }).ecoFacts} brand={null} variationId={selected?.id} />
+            <StoryScenesV2 config={p.storyConfig} ecoFacts={(p as { ecoFacts?: unknown }).ecoFacts} brand={null} variationId={selected?.id} shownEcoKinds={highlights.flatMap((r) => (r.kind === 'eco' ? [r.ecoKind] : []))} />
           </Suspense>
         </div>
       )}
