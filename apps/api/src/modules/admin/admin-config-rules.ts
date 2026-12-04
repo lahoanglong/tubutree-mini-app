@@ -285,6 +285,7 @@ const RULES: Record<string, (key: string, v: unknown) => void> = {
   'reviews.shop_reply_enabled': assertBoolean,
   'reviews.upload_signed_enabled': assertBoolean,
   'reviews.upload_signed_required': assertBoolean,
+  'legal.bct_badge_image_enabled': assertBoolean,
   'admin.review_funnel_enabled': assertBoolean,
   // Chưa có dòng seed: API mặc định bật (ẩn) khi khoá chưa có; công tắc ở tab Cấu hình tạo dòng ở lần lưu đầu.
   'miniapp.hide_restricted_products': assertBoolean,
