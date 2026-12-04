@@ -122,4 +122,44 @@ describe('WasteItemStep — diện mạo Mini App ở điện thoại', () => {
     expect(media.querySelector('[data-item-icon="package"]')).not.toBeNull();
     expect(card(c, 'Thùng carton').querySelector('p')!.className).toContain('max-md:text-[length:var(--type-caption-size)]');
   });
+
+  describe('chọn sơ sơ (TB-67, cờ waste.simple_pick_enabled)', () => {
+    const tick = (c: HTMLElement, name: string) => card(c, name).querySelector<HTMLInputElement>('input[type="checkbox"]');
+
+    it('cờ tắt (mặc định): không có ô tick, DOM thẻ món y như trước', () => {
+      const off = mount();
+      const base = off.c.innerHTML;
+      expect(off.c.querySelector('input[type="checkbox"]')).toBeNull();
+      const explicit = mount({ simplePick: false });
+      expect(explicit.c.innerHTML).toBe(base);
+    });
+    it('cờ bật: tick món chưa chọn khai sẵn MỘT nhóm (unitsPerPoint), bỏ tick về 0', () => {
+      const { c, onChange } = mount({ simplePick: true });
+      click(tick(c, 'Vỏ hộp sữa'));
+      expect(onChange).toHaveBeenLastCalledWith('item-milk', 5);
+      mounted.pop()!.unmount();
+      const on = mount({ simplePick: true, lines: { 'item-milk': 15 } });
+      expect(tick(on.c, 'Vỏ hộp sữa')!.checked).toBe(true);
+      click(tick(on.c, 'Vỏ hộp sữa'));
+      expect(on.onChange).toHaveBeenLastCalledWith('item-milk', 0);
+    });
+    it('số mặc định kẹp theo trần tháng còn lại; hết trần thì ô tick khoá', () => {
+      const clamped = mount({ simplePick: true, items: [{ ...ITEM_MILK, monthRemainingQty: 3 }] });
+      click(tick(clamped.c, 'Vỏ hộp sữa'));
+      expect(clamped.onChange).toHaveBeenLastCalledWith('item-milk', 3);
+      const none = mount({ simplePick: true, items: [{ ...ITEM_MILK, monthRemainingQty: 0 }] });
+      expect(tick(none.c, 'Vỏ hộp sữa')!.disabled).toBe(true);
+    });
+    it('món sắp nhận không có ô tick; ô tick có tên cho trình đọc màn hình và vùng chạm đủ lớn', () => {
+      const { c } = mount({ simplePick: true });
+      expect(tick(c, 'Pin đã dùng')).toBeNull();
+      expect(tick(c, 'Vỏ hộp sữa')!.closest('label')!.className).toContain('min-h-11');
+      expect(unnamedControls(c)).toEqual([]);
+    });
+    it('bộ đếm vẫn có để chỉnh lại sau khi tick', () => {
+      const { c } = mount({ simplePick: true, lines: { 'item-milk': 5 } });
+      expect(btn(card(c, 'Vỏ hộp sữa'), 'Tăng')).not.toBeNull();
+    });
+  });
 });
+

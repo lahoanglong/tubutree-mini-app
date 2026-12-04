@@ -893,3 +893,85 @@ describe('khoá Tạo yêu cầu (cùng một act)', () => {
     expect(c.querySelector('main')?.className).toContain('tabular-nums');
   });
 });
+
+describe('chọn sơ sơ (TB-67, cờ waste.simple_pick_enabled)', () => {
+  const simpleOn = () => {
+    state.config = { ...state.config, wasteSimplePickEnabled: true };
+  };
+  const thresholds = { mailinMinPoints: 15_000, pickupMinPoints: 3_000, maxOpenRequests: 2 };
+
+  it('bước 1: cờ bật có ô "Chọn nhanh" và dòng tối thiểu theo me.thresholds; cờ tắt thì không có cả hai', async () => {
+    state.me = makeWasteMe({ laneFlags: { dropoff: true, mailin: true, pickup: true }, thresholds });
+    const off = await mount();
+    expect(off.querySelector('input[type="checkbox"]')).toBeNull();
+    expect(off.querySelector('[data-testid="simple-pick-min"]')).toBeNull();
+    mounted.pop()!.unmount();
+    simpleOn();
+    const on = await mount();
+    expect(on.querySelectorAll('[data-item] input[type="checkbox"]').length).toBeGreaterThan(0);
+    const min = on.querySelector('[data-testid="simple-pick-min"]')!;
+    expect(min.textContent).toContain('Gửi kho: tối thiểu 15.000 điểm');
+    expect(min.textContent).toContain('Thu kèm đơn hoặc thu tận nhà: tối thiểu 3.000 điểm');
+    expect(min.textContent).toContain('Mang tới điểm nhận: không có mức tối thiểu');
+  });
+  it('tick khai sẵn một nhóm; preview gửi đúng body như khi tự bấm bộ đếm', async () => {
+    simpleOn();
+    const c = await mount();
+    click(card(c, 'Vỏ hộp sữa').querySelector<HTMLInputElement>('input[type="checkbox"]'));
+    await flush(10);
+    expect(qtyOf(c, 'Vỏ hộp sữa')).toBe('5');
+    expect(previewCalls().at(-1)).toEqual({ lines: [{ itemId: 'item-milk', declaredQty: 5 }] });
+  });
+  it('body tạo yêu cầu GIỐNG HỆT khi cờ tắt và khi cờ bật (cùng món, cùng cách giao)', async () => {
+    const run = async (flag: boolean) => {
+      state.calls = [];
+      window.sessionStorage.clear();
+      state.config = { isLoaded: true, waste: { enabled: true, dropoff: true, mailin: true, pickup: true }, ...(flag ? { wasteSimplePickEnabled: true } : {}) };
+      atStep2(PICKED);
+      const c = await mount();
+      click(check(c, CONSENT));
+      await flush(3);
+      click(barButton(c, 'Tạo yêu cầu'));
+      await flush(10);
+      mounted.pop()!.unmount();
+      return { create: createCalls().map((x) => x.body), preview: previewCalls() };
+    };
+    const off = await run(false);
+    const on = await run(true);
+    expect(on.create).toHaveLength(1);
+    expect(on.create).toEqual(off.create);
+    expect(on.preview).toEqual(off.preview);
+  });
+  describe('cách giao chọn sẵn (chỉ miễn phí, chỉ khi là cách duy nhất)', () => {
+    const only = (lanes: { dropoff: boolean; mailin: boolean; pickup: boolean }) => {
+      state.config = { ...state.config, waste: { enabled: true, ...lanes } };
+      state.me = makeWasteMe({ laneFlags: lanes });
+      state.points = [];
+      atStep2(DRAFT);
+    };
+    const checkedMethods = (c: HTMLElement) => Array.from(c.querySelectorAll('[role="radio"][aria-checked="true"]')).map((r) => r.getAttribute('data-method'));
+    it('cờ bật + chỉ còn Mang tới điểm nhận: chọn sẵn; cờ tắt: không', async () => {
+      only({ dropoff: true, mailin: false, pickup: false });
+      expect(checkedMethods(await mount())).toEqual([]);
+      mounted.pop()!.unmount();
+      simpleOn();
+      atStep2(DRAFT);
+      expect(checkedMethods(await mount())).toEqual(['DROP_OFF']);
+    });
+    it('cờ bật + chỉ còn Gửi kho (có phí): KHÔNG chọn sẵn', async () => {
+      simpleOn();
+      only({ dropoff: false, mailin: true, pickup: false });
+      const c = await mount();
+      expect(methods(c)).toEqual(['MAIL_IN']);
+      expect(checkedMethods(c)).toEqual([]);
+    });
+    it('cờ bật + còn nhiều cách: không chọn thay khách, không bao giờ Gửi kho hay Thu tận nhà', async () => {
+      simpleOn();
+      only({ dropoff: true, mailin: true, pickup: true });
+      const c = await mount();
+      expect(checkedMethods(c)).not.toContain('MAIL_IN');
+      expect(checkedMethods(c)).not.toContain('HOME_PICKUP');
+    });
+  });
+});
+

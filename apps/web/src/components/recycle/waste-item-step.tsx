@@ -9,6 +9,7 @@ import { ProgressBar } from '@/components/ui/progress-bar';
 import { QuantitySelector } from '@/components/ui/quantity-selector';
 import { ui } from '@/lib/guest-ui';
 import { QUICK_QTY_STEPS, wasteRulesSheetCopy } from '@tubutree/app-core/waste-copy';
+import { simplePickDefaultQty } from '@tubutree/app-core/waste-simple-pick';
 import { WasteItemThumb } from './waste-item-thumb';
 import { WasteRulesSheet } from './waste-steps';
 import { UNCAPPED_QTY_MAX, groupProgressText, itemRuleNotes, monthRemainingText, ruleText } from './recycle-labels';
@@ -24,6 +25,8 @@ interface WasteItemStepProps {
   allowance?: Readonly<Record<string, number>>;
   /** Sai khi sửa một yêu cầu không tạo hôm nay: máy chủ tính trần ngày theo ngày của yêu cầu nên khách không áp trần ngày. */
   dayCap?: boolean;
+  /** Cờ `waste.simple_pick_enabled` (TB-67): thêm ô tick "chọn nhanh" khai sẵn một nhóm đổi điểm. Tắt: thẻ món y như trước. */
+  simplePick?: boolean;
 }
 
 /**
@@ -31,7 +34,7 @@ interface WasteItemStepProps {
  * nằm trong một sheet "ⓘ Thể lệ" ở đầu danh sách. Dòng trạng thái (còn bao nhiêu trong tháng, trần hôm nay) vẫn ở thẻ vì nó giải thích bộ đếm bị chặn.
  * Món sắp nhận mờ đi và không có bộ đếm.
  */
-export function WasteItemStep({ items, lines, onChange, allowance, dayCap = true }: WasteItemStepProps) {
+export function WasteItemStep({ items, lines, onChange, allowance, dayCap = true, simplePick = false }: WasteItemStepProps) {
   const sorted = useMemo(() => items.filter((i) => i.status !== 'HIDDEN').sort((a, b) => a.sortOrder - b.sortOrder), [items]);
   const notes = useMemo(() => itemRuleNotes(sorted), [sorted]);
   const [rulesOpen, setRulesOpen] = useState(false);
@@ -73,6 +76,14 @@ export function WasteItemStep({ items, lines, onChange, allowance, dayCap = true
               {dayLine && item.status === 'ACTIVE' && <p className="text-xs text-warning-fg max-md:text-[length:var(--type-caption-size)] max-md:leading-[var(--type-caption-lh)]">{dayLine}</p>}
               {item.status === 'ACTIVE' && (
                 <div className="mt-1 flex flex-col gap-2">
+                  {simplePick && (
+                    <SimpleTick
+                      item={item}
+                      checked={qty > 0}
+                      defaultQty={simplePickDefaultQty(item, allowance?.[item.id] ?? 0, UNCAPPED_QTY_MAX, dayCap)}
+                      onChange={(n) => onChange(item.id, n)}
+                    />
+                  )}
                   <div>
                     <QuantitySelector
                       size="sm"
@@ -93,5 +104,16 @@ export function WasteItemStep({ items, lines, onChange, allowance, dayCap = true
         );
       })}
     </div>
+  );
+}
+
+/** Ô tick "chọn nhanh": khai sẵn một nhóm đổi điểm (kẹp theo trần còn lại), bỏ tick về 0. Số vẫn chỉnh được ở bộ đếm ngay dưới. */
+function SimpleTick({ item, checked, defaultQty, onChange }: { item: WasteMeItemDTO; checked: boolean; defaultQty: number; onChange: (qty: number) => void }) {
+  const disabled = !checked && defaultQty === 0;
+  return (
+    <label className={`flex min-h-11 items-center gap-2 text-sm ${disabled ? 'text-stone-500' : 'text-stone-900'}`}>
+      <input type="checkbox" className="h-5 w-5 accent-forest-600" checked={checked} disabled={disabled} onChange={(e) => onChange(e.target.checked ? defaultQty : 0)} />
+      <span>{defaultQty > 0 ? `Chọn nhanh ${defaultQty} ${item.unitLabel}` : 'Chọn nhanh (hết chỗ trong tháng)'}</span>
+    </label>
   );
 }
