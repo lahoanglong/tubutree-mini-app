@@ -3,7 +3,7 @@ import { z } from 'zod';
 /** Id of a Chodeli product: becomes part of a unique SKU, so only plain id characters pass. */
 export const CHODELI_ID = /^[A-Za-z0-9_-]{1,64}$/;
 
-const INVISIBLE = /[​-‍⁠﻿]/g;
+const INVISIBLE = /[\u200B-\u200D\u2060\uFEFF]/g;
 /** NFC, no zero-width characters, trimmed: the form a stored name must have for a re-plan to see "no change". */
 export const cleanText = (s: string): string => s.replace(INVISIBLE, '').normalize('NFC').trim();
 

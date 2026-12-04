@@ -325,7 +325,7 @@ describe('planChodeliSync', () => {
 
     it('zero-width characters and composed/decomposed accents do not make a name differ forever', () => {
       const ex = [existingOf('a', { name: 'Rau muống' })];
-      expect(plan(feed(item('a', { name: 'Rau mu​ống' })), ex).update).toEqual([]);
+      expect(plan(feed(item('a', { name: 'Rau mu\u200Bống' })), ex).update).toEqual([]);
       expect(plan(feed(item('a', { name: 'Rau muống'.normalize('NFD') })), [existingOf('a', { name: 'Rau muống' })]).update).toEqual([]);
     });
   });
