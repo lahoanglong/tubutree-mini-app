@@ -24,7 +24,7 @@ Chỉ đọc trang công khai. Chưa sửa gì trên web, Mini App, sàn hay m�
 2. **27 món không có ảnh nào, 50 món chỉ có 1 ảnh, 0 món có video.** Kênh YouTube đã có 1.156 video, nhiều video khớp sản phẩm (tệp 04).
 3. **Web chưa có combo và bộ quà nào.** Trang `/bo-qua-tang` đang trống. Lazada Fuwa3e Vietnam đã có "Bộ quà Tết Fuwa3e" 288.000đ, "Mua 2 tặng quà", combo 3 chai.
 4. **Giá web cao hơn Lazada ở 5 chỗ chắc chắn** (xịt khử mùi ô tô, lau bàn thờ, nước giặt 500ml, 2 can ngâm 3,8L, 3 chai lau đa năng 500ml) và 3 chỗ cần chủ kiểm. Còn lại web rẻ hơn hoặc ngang. Chi tiết ở tệp 02 mục B.
-5. **Giá Visante trên web thấp bất thường** (dầu xả 500ml 68.000đ trên web, Lazada 286.160đ). Có thể Lazada bán combo, có thể web nhập sai. Chủ kiểm trước khi chạy khuyến mãi.
+5. **Giá Visante trên web thấp bất thường** (dầu xả 500ml 68.000đ trên web, Lazada 286.160đ). Có thể Lazada bán combo, có thể web nhập sai. Chủ kiểm trước khi chạy khuyến mãi. (Kiểm 01/12: không nhập sai. Web hiện giá chai nhỏ nhất, xem việc số 4.)
 6. **Web 0 đánh giá, 0 lượt bán hiển thị** ở cả 117 món.
 7. **Shopee (đã rà trưa 30/11, tệp 07): web đắt hơn Shopee ở khoảng 30 món**, nhiều hơn so với Lazada. Lau sàn 500ml web 65.000, Shopee 45.190. Ngâm 3,8L web 245.000, gian Shopee Tubu Tree 219.400. Shopee có 28 món web chưa có (tinh dầu treo xe, 7 combo, Fuse Lab 500g, bánh gạo lứt hạnh nhân, giấm mật hoa dừa…). Gian Fuwa3e chưa đăng ký món nào cho 12.12; 1.12 đóng đăng ký đêm nay.
 
@@ -34,8 +34,8 @@ Chỉ đọc trang công khai. Chưa sửa gì trên web, Mini App, sàn hay m�
 |---|---|---|
 | 1 | Có thêm món vào Shopee 1.12 Tiệc Sale Mở Màn không (tệp 07 mục 5) | Trước 24:00 30/11 |
 | 2 | Kiểm các giá lỗi 0đ, 880đ, 1.812đ… trên Shopee (tệp 07 mục 6) | 01/12 |
-| 3 | Hạ giá web chỗ đang đắt hơn sàn (tệp 02 mục B, tệp 07 mục 2): **đã hạ 17 món Fuwa3e và Pineboo tối 30/11** trong Pancake (tệp 05 mục 6 "Kết quả chỉnh giá"), giá sàn không đổi. Còn chờ chủ: hàng đối tác đắt hơn sàn, một giá chung cho 2 gian Shopee | Hàng đối tác: trước 05/12 |
-| 4 | Kiểm giá Visante trên web (Shopee và Lazada đều cao gấp 3–4 lần) | Trước 05/12 |
+| 3 | Hạ giá web chỗ đang đắt hơn sàn (tệp 02 mục B, tệp 07 mục 2): **đã hạ 17 món Fuwa3e và Pineboo tối 30/11** trong Pancake (tệp 05 mục 6 "Kết quả chỉnh giá"), giá sàn không đổi. **Sáng 01/12 hạ tiếp 37 mẫu của 22 món đối tác** (Pơ Lang, Visante, Sokfarm, cà phê, BH.Nong) theo giá Shopee cùng cỡ (tệp 05 mục 6 "Kết quả chỉnh giá hàng đối tác"). Còn chờ chủ: một giá chung cho 2 gian Shopee, báo đối tác giá mới | Xong |
+| 4 | ~~Kiểm giá Visante trên web~~: **không nhập sai**. Web hiện giá chai nhỏ nhất, bảng cũ đã so chai nhỏ với chai 500ml trên sàn. Đã chỉnh Visante bằng Shopee từng cỡ sáng 01/12 | Xong |
 | 5 | ~~Duyệt đợt 1 mô tả mới (10 dòng Fuwa3e chủ lực, tệp 03)~~: **đã đăng tối 30/11** (41 món Fuwa3e, câu mở + mô tả, bỏ hết chỗ [kiểm]; tệp 03 "Kết quả đăng đợt 1"). Còn 2 món 0 ảnh: lau sàn sả chanh 500ml, Refill rửa tay Bọt 10L. **Đợt 2 cũng đã đăng tối 30/11** (23 món Pineboo, ô tô, Pơ Lang; tệp 03 "Kết quả đăng đợt 2"). Chủ xem bao bì 4 món ít thông tin: dầu bơ tươi, dầu ủ tóc, mặt nạ ngủ, dầu gội-xả quả bơ. **Đợt 3 cũng đã đăng tối 30/11** (51 món đối tác: Sokfarm, BH.Nong, cà phê, Hector, Visante, Fuselab 50g; tệp 03 "Kết quả đăng đợt 3"). Còn chờ chủ: đổi tên Hector, Visante cho ngắn và bỏ chữ hứa hẹn. **Đợt 4 xong tối 30/11**: món Shopee đã có mô tả từ đợt A/B, thêm 2 món cuối (làm bóng 500ml, xịt thơm hương Xuân). Cả 135 món đang hiện trên web đều có mô tả mới. Xịt thơm hương Xuân chờ ảnh và chữ bao bì | Xong |
 | 6 | Đăng ký Shopee 12.12 Siêu Sale Sinh Nhật (hạn khoảng 08/12) | Trước 08/12 |
 | 7 | Duyệt 3 combo quà Tết cho web (tệp 05 mục 2) | Trước 08/12 |
