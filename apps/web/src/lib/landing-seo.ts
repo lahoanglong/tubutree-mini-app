@@ -33,7 +33,7 @@ export const LANDING_SEO = {
   rewards: {
     path: '/kho-qua',
     title: 'Kho quà Điểm Xanh',
-    description: 'Kho quà Điểm Xanh của Tubu Tree: dùng điểm tích lũy từ đơn hàng và hoạt động xanh để đổi mã giảm giá và quà tặng.',
+    description: 'Kho quà Điểm Xanh của Tubu Tree: dùng điểm tích luỹ từ đơn hàng và hoạt động xanh để đổi mã giảm giá và quà tặng.',
   },
   advisor: {
     path: '/tu-van',

@@ -83,7 +83,7 @@ export const SAMPLE_VALUES: Readonly<Record<string, string>> = {
   step: 'đóng gói',
   store: 'Gian hàng Mộc Xanh',
   streak: '5',
-  summary: 'tóm tắt mẫu',
+  summary: 'Visante và Hector có 2 món mới và 1 món đang giảm giá',
   tax: '5.000đ',
   tax_note: ' (đã khấu trừ thuế TNCN 5.000đ)',
   taken_note: '100 Điểm Xanh thưởng mốc đã được thu lại',

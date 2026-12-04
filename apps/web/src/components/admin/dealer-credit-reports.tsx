@@ -82,7 +82,7 @@ function ReportRow({ report: r, onDone }: { report: DealerCreditReport; onDone: 
       title: 'Không thấy tiền',
       message: `Đại lý ${who} báo đã chuyển ${formatVnd(r.amount)}. Ghi vì sao không thấy tiền (vd chưa có trên sao kê ngày nào) để người sau còn đối chiếu. Sổ công nợ không đổi.`,
       confirmLabel: 'Đánh dấu không thấy tiền',
-      input: { label: 'Lý do', placeholder: 'vd chưa thấy trên sao kê VCB đến 16h', maxLength: 500, required: true },
+      input: { label: 'Lý do', placeholder: 'vd chưa thấy trên sao kê VCB đến 16 giờ', maxLength: 500, required: true },
     });
     if (reason) dismiss.mutate(reason);
   };

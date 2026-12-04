@@ -1510,7 +1510,7 @@ describe('cổng đối tác — tab Quản lý sản phẩm', () => {
     expect(row.textContent).toContain('vẫn bán nội dung cũ');
   });
 
-  it('Đăng sản phẩm mới: lỗi từ API hiện thông báo danger và hộp thoại vẫn mở; Hủy đóng hộp thoại', async () => {
+  it('Đăng sản phẩm mới: lỗi từ API hiện thông báo danger và hộp thoại vẫn mở; Huỷ đóng hộp thoại', async () => {
     mocks.createProduct = vi.fn(async () => {
       throw new Error('Giá không hợp lệ');
     });
@@ -1527,7 +1527,7 @@ describe('cổng đối tác — tab Quản lý sản phẩm', () => {
     const err = overlay.querySelector('[role="alert"]')!;
     expect(err.textContent).toContain('Giá không hợp lệ');
     expect(err.className).toContain('text-danger-fg');
-    click(byText(overlay, 'button', 'Hủy'));
+    click(byText(overlay, 'button', 'Huỷ'));
     expect(root.querySelector('.fixed.inset-0')).toBeNull();
   });
 
@@ -1649,7 +1649,7 @@ describe('cổng đối tác — tab Quản lý sản phẩm', () => {
       await act(async () => release({}));
       await flush(4);
       expect(root.textContent).toContain(SENT_NOTICE);
-      click(byText(root, 'button', 'Hủy'));
+      click(byText(root, 'button', 'Huỷ'));
       await flush();
       expect(root.querySelector('.fixed.inset-0')).toBeNull();
       expect(root.textContent).not.toContain(SENT_NOTICE);
@@ -1803,7 +1803,7 @@ describe('cổng đối tác — tab Quản lý sản phẩm', () => {
         expect(overlay.querySelector('[role="alert"]')!.textContent).not.toContain(OUTCOME_UNKNOWN);
         expect(mocks.getProducts.mock.calls.length).toBe(reads);
         expect(submitButton().getAttribute('aria-busy')).toBeNull();
-        click(byText(overlay, 'button', 'Hủy'));
+        click(byText(overlay, 'button', 'Huỷ'));
         await flush();
         ui?.unmount();
         ui = undefined;
