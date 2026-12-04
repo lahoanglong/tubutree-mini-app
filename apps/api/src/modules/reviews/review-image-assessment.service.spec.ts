@@ -1,0 +1,97 @@
+import { BadRequestException, NotFoundException } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
+import { ReviewImageAssessmentService, REVIEW_AI_IMAGE_SUGGEST_ENABLED_KEY } from './review-image-assessment.service';
+import type { PrismaService } from '../../prisma/prisma.service';
+import type { SystemConfigService } from '../system-config/system-config.service';
+
+function setup(o: { flag?: unknown; review?: { imageVersions: string[] } | null; rows?: unknown[] } = {}) {
+  const queryRaw = jest.fn(async (..._a: unknown[]) => o.rows ?? [{ id: 'a1' }]);
+  const findUnique = jest.fn(async () => (o.review === undefined ? { imageVersions: ['k1', 'k2'] } : o.review));
+  const prisma = { review: { findUnique }, $queryRaw: queryRaw, reviewImageAssessment: { findMany: jest.fn(async () => []) } } as unknown as PrismaService;
+  const config = { get: jest.fn(async (k: string, fb?: unknown) => (k === REVIEW_AI_IMAGE_SUGGEST_ENABLED_KEY ? ('flag' in o ? o.flag : true) : fb)) } as unknown as SystemConfigService;
+  const sqlText = () => ((queryRaw.mock.calls[0]![0] as Prisma.Sql).strings ?? []).join('?');
+  return { svc: new ReviewImageAssessmentService(prisma, config), queryRaw, findUnique, sqlText };
+}
+const AI = { reviewId: 'r1', imageKey: 'k1', verdict: 'NEEDS_REVIEW' as const, reason: 'Ảnh mờ', model: 'claude-x' };
+
+describe('ReviewImageAssessmentService: cờ reviews.ai_image_suggest_enabled', () => {
+  it('tắt, thiếu hay không phải boolean true: 404, không đụng DB', async () => {
+    for (const flag of [false, undefined, 'true', 1, null]) {
+      const m = setup({ flag });
+      await expect(m.svc.recordAi(AI)).rejects.toThrow(NotFoundException);
+      await expect(m.svc.decide('admin1', 'r1', 'k1', 'APPROVED')).rejects.toThrow(NotFoundException);
+      expect(m.findUnique).not.toHaveBeenCalled();
+      expect(m.queryRaw).not.toHaveBeenCalled();
+    }
+  });
+  it('khoá cờ đúng tên spec', () => {
+    expect(REVIEW_AI_IMAGE_SUGGEST_ENABLED_KEY).toBe('reviews.ai_image_suggest_enabled');
+  });
+});
+
+describe('recordAi: không bao giờ đè quyết định của người', () => {
+  it('một câu SQL nguyên tử: ON CONFLICT (reviewId, imageKey) DO UPDATE ... WHERE decision IS NULL', async () => {
+    const m = setup();
+    await m.svc.recordAi(AI);
+    const sql = m.sqlText();
+    expect(sql).toMatch(/INSERT INTO review_image_assessments/);
+    expect(sql).toMatch(/ON CONFLICT \("reviewId", "imageKey"\) DO UPDATE/);
+    expect(sql).toMatch(/WHERE review_image_assessments\."decision" IS NULL/);
+    expect(sql).not.toMatch(/SET[^]*"decision"\s*=/);
+    expect(sql).not.toMatch(/SET[^]*"decidedBy"\s*=/);
+  });
+  it('trả "written" khi ghi được, "kept_human_decision" khi dòng đã có quyết định (câu SQL không trả dòng nào)', async () => {
+    expect(await setup({ rows: [{ id: 'a1' }] }).svc.recordAi(AI)).toBe('written');
+    expect(await setup({ rows: [] }).svc.recordAi(AI)).toBe('kept_human_decision');
+  });
+  it('ảnh không thuộc đánh giá, đánh giá không có, verdict lạ, khoá rỗng hay quá dài: từ chối trước khi ghi', async () => {
+    await expect(setup().svc.recordAi({ ...AI, imageKey: 'khong-co' })).rejects.toThrow(BadRequestException);
+    await expect(setup({ review: null }).svc.recordAi(AI)).rejects.toThrow(NotFoundException);
+    await expect(setup().svc.recordAi({ ...AI, verdict: 'HACK' as never })).rejects.toThrow(BadRequestException);
+    await expect(setup().svc.recordAi({ ...AI, imageKey: '' })).rejects.toThrow(BadRequestException);
+    await expect(setup().svc.recordAi({ ...AI, imageKey: 'x'.repeat(501) })).rejects.toThrow(BadRequestException);
+    const m = setup();
+    await expect(m.svc.recordAi({ ...AI, imageKey: 'khong-co' })).rejects.toThrow();
+    expect(m.queryRaw).not.toHaveBeenCalled();
+  });
+  it('lý do được làm sạch: bỏ <>, ký tự điều khiển, cắt 300; tên model cắt 80', async () => {
+    const m = setup();
+    await m.svc.recordAi({ ...AI, reason: `<b>mờ</b>${String.fromCharCode(0)} ${'x'.repeat(400)}`, model: 'm'.repeat(200) });
+    const call = m.queryRaw.mock.calls[0]!;
+    const values = (call[0] as Prisma.Sql).values as unknown[];
+    const reason = values.find((v) => typeof v === 'string' && v.includes('mờ')) as string;
+    expect(reason).not.toMatch(/[<>]/);
+    expect(reason.includes(String.fromCharCode(0))).toBe(false);
+    expect(reason.length).toBeLessThanOrEqual(300);
+    expect(values.some((v) => typeof v === 'string' && v.length === 80)).toBe(true);
+  });
+});
+
+describe('decide: quyết định của người luôn thắng và được ghi lại ai quyết', () => {
+  it('upsert ghi decision, decidedBy, decidedAt; người quyết lại thì được ghi đè', async () => {
+    const m = setup();
+    await m.svc.decide('admin1', 'r1', 'k1', 'REJECTED');
+    const sql = m.sqlText();
+    expect(sql).toMatch(/ON CONFLICT \("reviewId", "imageKey"\) DO UPDATE/);
+    expect(sql).toMatch(/"decision" = EXCLUDED\."decision"/);
+    expect(sql).toMatch(/"decidedBy" = EXCLUDED\."decidedBy"/);
+    expect(sql).not.toMatch(/WHERE review_image_assessments/);
+    const values = (m.queryRaw.mock.calls[0]![0] as Prisma.Sql).values as unknown[];
+    expect(values).toContain('admin1');
+    expect(values).toContain('REJECTED');
+  });
+  it('decision lạ hay thiếu người quyết: từ chối', async () => {
+    await expect(setup().svc.decide('admin1', 'r1', 'k1', 'MAYBE' as never)).rejects.toThrow(BadRequestException);
+    await expect(setup().svc.decide('', 'r1', 'k1', 'APPROVED')).rejects.toThrow(BadRequestException);
+  });
+});
+
+describe('đường đọc công khai không đổi', () => {
+  it('reviews.service.ts và controller công khai không nhắc tới bảng mới', async () => {
+    const { readFileSync } = await import('node:fs');
+    for (const f of ['reviews.service.ts', 'reviews.controller.ts']) {
+      const src = readFileSync(`${__dirname}/${f}`, 'utf8');
+      expect(`${f}: ${/imageAssessments|reviewImageAssessment|review_image_assessments/i.test(src)}`).toBe(`${f}: false`);
+    }
+  });
+});
