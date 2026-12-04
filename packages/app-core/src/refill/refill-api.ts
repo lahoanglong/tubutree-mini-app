@@ -45,5 +45,14 @@ const flag = (cfg: object | null | undefined, key: string): boolean => !!cfg && 
 /** Cờ `catalog.refill_first_enabled` trong cấu hình công khai; API cũ không trả thì tắt (app không gọi endpoint cặp). */
 export const refillFirstOn = (cfg: object | null | undefined): boolean => flag(cfg, 'refillFirstEnabled');
 
+/** Cờ `catalog.refill_variant_ui_enabled` (chip Refill chung hàng chọn Loại); API cũ không trả thì tắt. Chip còn cần cặp, nên chỉ có tác dụng khi `refillFirstOn` cũng bật. */
+export const refillVariantUiOn = (cfg: object | null | undefined): boolean => flag(cfg, 'refillVariantUiEnabled');
+
+/** Cờ `waste.collect_guide_enabled` (hướng dẫn thu gom ở Đổi rác); API cũ không trả thì tắt. */
+export const wasteCollectGuideOn = (cfg: object | null | undefined): boolean => flag(cfg, 'wasteCollectGuideEnabled');
+
+/** Cờ `waste.simple_pick_enabled` (chọn món Đổi rác gọn); API cũ không trả thì tắt. */
+export const wasteSimplePickOn = (cfg: object | null | undefined): boolean => flag(cfg, 'wasteSimplePickEnabled');
+
 /** Cờ `waste.repeat_request_enabled`; API cũ không trả thì tắt. */
 export const wasteRepeatOn = (cfg: object | null | undefined): boolean => flag(cfg, 'wasteRepeatRequestEnabled');
