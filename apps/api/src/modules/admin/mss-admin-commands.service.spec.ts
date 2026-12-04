@@ -45,9 +45,10 @@ function setup(opts: { actors?: unknown; flag?: unknown; user?: Record<string, u
   };
   const actors = opts.actors === undefined ? ['tubu-u1'] : opts.actors;
   const config = { get: jest.fn(async (key: string, fb: unknown) => (key === 'mss.admin_commands_enabled' ? (opts.flag === undefined ? true : opts.flag) : key === 'mss.admin_command_actors' ? actors : fb)) };
-  const admin = { changeOrderStatus: jest.fn().mockResolvedValue({ order: { id: 'o1', status: 'PACKED' }, changed: true }) };
-  const admin2 = { confirmOrderPayment: jest.fn().mockResolvedValue({ ok: true, alreadyPaid: false, latePayment: false }) };
-  Object.assign(admin, admin2);
+  const admin = {
+    changeOrderStatus: jest.fn().mockResolvedValue({ order: { id: 'o1', status: 'PACKED' }, changed: true }),
+    confirmOrderPayment: jest.fn().mockResolvedValue({ ok: true, alreadyPaid: false, latePayment: false }),
+  };
   const notes = { save: jest.fn().mockResolvedValue({ changed: true, staffNote: { updatedAt: '2026-12-05T02:00:00.000Z' } }) };
   const svc = new MssAdminCommandsService(prisma as never, config as never, admin as never, notes as never);
   return { svc, prisma, config, admin, notes, rows };
