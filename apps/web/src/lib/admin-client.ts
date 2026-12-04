@@ -2010,6 +2010,8 @@ export interface AdminReview {
   match?: { level: ReviewMatchLevel; foreignOptions: string[] };
   /** Ảnh đã gỡ chưa khôi phục. `preview` chỉ có với ảnh là link https. */
   removedImages?: RemovedReviewImage[];
+  /** Nhãn AI theo vị trí ảnh (cờ reviews.ai_image_suggest_enabled). Khoá chỉ có khi cờ bật; thiếu = không có tính năng này. */
+  aiImages?: ReviewAiImageLabel[];
   /** Nguồn đánh giá (APP hoặc sàn); đánh giá sàn không trả lời được. Thiếu khi API cũ → coi như APP. */
   source?: string;
   /** Câu trả lời của shop và số lượt Hữu ích (W208). Thiếu khi API cũ. */
@@ -2019,6 +2021,13 @@ export interface AdminReview {
   user: { id: string; fullName: string | null; phone: string | null };
   product: { id: string; name: string; slug: string };
 }
+export interface ReviewAiImageLabel {
+  index: number;
+  aiVerdict: 'SUITABLE' | 'NEEDS_REVIEW' | 'UNSUITABLE' | null;
+  aiReason: string | null;
+  decision: 'APPROVED' | 'REJECTED' | null;
+}
+export type ReviewAiFilter = 'unsuitable' | 'needs_review' | 'any';
 export type ReviewMatchLevel = 'ok' | 'sibling' | 'multi';
 export type ReviewMatchFilter = 'suspect' | 'multi' | 'sibling';
 export interface RemovedReviewImage {
@@ -2031,16 +2040,19 @@ export interface ReviewListFilters {
   visibility?: ReviewVisibilityFilter;
   rating?: number;
   match?: ReviewMatchFilter;
+  /** Nhãn AI của ảnh (cờ tắt thì máy chủ bỏ qua). Cùng `match` thì gộp, không trùng dòng. */
+  ai?: ReviewAiFilter;
   /** Chỉ đánh giá còn ảnh đã gỡ chưa khôi phục. */
   removed?: boolean;
   /** Chỉ đánh giá trong app đang hiện mà shop chưa trả lời (W208). */
   unanswered?: boolean;
 }
-export const listAdminReviews = (page = 1, visibility?: ReviewVisibilityFilter, rating?: number, limit = 20, extra: Pick<ReviewListFilters, 'match' | 'removed' | 'unanswered'> = {}) => {
+export const listAdminReviews = (page = 1, visibility?: ReviewVisibilityFilter, rating?: number, limit = 20, extra: Pick<ReviewListFilters, 'match' | 'ai' | 'removed' | 'unanswered'> = {}) => {
   const params = new URLSearchParams({ page: String(page), limit: String(limit) });
   if (visibility) params.set('visibility', visibility);
   if (rating) params.set('rating', String(rating));
   if (extra.match) params.set('match', extra.match);
+  if (extra.ai) params.set('ai', extra.ai);
   if (extra.removed) params.set('removed', '1');
   if (extra.unanswered) params.set('reply', 'none');
   return apiFetch<Page<AdminReview> & { bulkReplyEnabled?: boolean }>(`/admin/reviews?${params.toString()}`);
@@ -2051,6 +2063,9 @@ export const removeReviewImage = (id: string, index: number, key: string, reason
     method: 'POST',
     body: reason?.trim() ? { index, key, reason: reason.trim() } : { index, key },
   });
+/** Giữ ảnh (xác nhận dùng được) sau nhãn AI; ghi quyết định APPROVED kèm người bấm. `key` là `imageKeys[index]`. Chỉ ADMIN. */
+export const keepReviewImage = (id: string, index: number, key: string) =>
+  apiFetch<{ ok: true }>(`/admin/reviews/${encodeURIComponent(id)}/images/keep`, { method: 'POST', body: { index, key } });
 export const restoreReviewImage = (id: string, auditId: string) =>
   apiFetch<{ ok: true; images: number }>(`/admin/reviews/${encodeURIComponent(id)}/images/restore`, { method: 'POST', body: { auditId } });
 /** Một đánh giá nhập từ sàn (cùng hình với ImportExternalReviewItemDto của API). `confirmProductMatch` chỉ gửi sau khi admin đã đối chiếu ảnh. */

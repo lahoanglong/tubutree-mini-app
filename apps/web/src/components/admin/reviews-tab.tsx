@@ -8,6 +8,7 @@ import {
   approveReview,
   listAdminReviews,
   removeReviewImage,
+  keepReviewImage,
   restoreReviewImage,
   setReviewVisibility,
   type AdminReview,
@@ -39,12 +40,18 @@ const VISIBILITY_CHIPS: { k: ReviewVisibilityFilter | ''; label: string }[] = [
 ];
 
 /** Lọc theo ảnh: nghi gắn sai sản phẩm (phân loại bằng chữ, không nhìn ảnh) và còn ảnh đã gỡ chưa khôi phục. */
-const PHOTO_CHIPS: { k: string; label: string; filter: Pick<ReviewListFilters, 'match' | 'removed'> }[] = [
+const PHOTO_CHIPS: { k: string; label: string; filter: Pick<ReviewListFilters, 'match' | 'removed' | 'ai'> }[] = [
   { k: '', label: 'Mọi ảnh', filter: {} },
   { k: 'suspect', label: 'Ảnh nghi sai', filter: { match: 'suspect' } },
   { k: 'multi', label: 'Tin gộp nhiều loại', filter: { match: 'multi' } },
   { k: 'removed', label: 'Có ảnh đã gỡ', filter: { removed: true } },
 ];
+/** Chỉ hiện khi máy chủ trả nhãn AI (cờ bật): một hàng chờ gộp nghi ngờ bằng chữ và nhãn AI. */
+const AI_CHIPS: { k: string; label: string; filter: Pick<ReviewListFilters, 'match' | 'ai'> }[] = [
+  { k: 'ai_any', label: 'Nghi sai (chữ + AI)', filter: { match: 'suspect', ai: 'any' } },
+  { k: 'ai_bad', label: 'AI: không phù hợp', filter: { ai: 'unsuitable' } },
+];
+const AI_VERDICT_TEXT = { SUITABLE: 'AI thấy phù hợp', NEEDS_REVIEW: 'AI nghi ngờ', UNSUITABLE: 'AI thấy không phù hợp' } as const;
 
 const MATCH_TEXT: Record<Exclude<ReviewMatchLevel, 'ok'>, string> = {
   multi: 'Ảnh nghi sai: tin gộp nhiều loại hàng',
@@ -86,13 +93,15 @@ export function ReviewsTab() {
   // Trả lời hàng loạt (W225): các dòng đã chọn của trang đang xem; đổi bộ lọc hay trang thì bỏ chọn (không giữ lựa chọn của danh sách đã khác).
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
   useEffect(() => setSelected(new Set()), [page, visibility, rating, photo, unanswered]);
-  const photoFilter = PHOTO_CHIPS.find((c) => c.k === photo)?.filter ?? {};
+  const photoFilter = [...PHOTO_CHIPS, ...AI_CHIPS].find((c) => c.k === photo)?.filter ?? {};
   const q = useQuery({
     queryKey: ['admin-reviews', page, visibility, rating, photo, unanswered],
     queryFn: () => listAdminReviews(page, visibility || undefined, rating || undefined, PAGE_SIZE, { ...photoFilter, ...(unanswered ? { unanswered: true } : {}) }),
   });
   // Ẩn/hiện đánh giá cuối của một trang làm danh sách co lại (lọc "Đang hiện"/"Đã ẩn" thì dòng rời khỏi danh sách): trang đang xem rỗng mà các trang trước còn đánh giá.
   // Về trang cuối còn dữ liệu thay vì báo "không có đánh giá nào" trong khi bộ đếm ghi còn đánh giá.
+  // Cờ gợi ý ảnh bằng AI bật khi máy chủ trả khoá `aiImages`; đang đứng ở chip AI thì giữ chip dù trang rỗng.
+  const aiOn = AI_CHIPS.some((c) => c.k === photo) || !!q.data?.data.some((r) => r.aiImages !== undefined);
   const lastPage = q.data ? Math.max(1, Math.ceil(q.data.meta.total / q.data.meta.limit)) : 1;
   // Ô chọn và thanh trả lời hàng loạt chỉ khi đang lọc "Chưa trả lời" và máy chủ báo cờ hàng loạt bật.
   const bulk = unanswered && q.data?.bulkReplyEnabled === true;
@@ -162,7 +171,7 @@ export function ReviewsTab() {
         </select>
       </div>
       <div role="tablist" aria-label="Lọc đánh giá theo ảnh" className="flex flex-wrap gap-2">
-        {PHOTO_CHIPS.map((c) => (
+        {[...PHOTO_CHIPS, ...(aiOn ? AI_CHIPS : [])].map((c) => (
           <button
             key={c.k || 'all'}
             type="button"
@@ -256,6 +265,18 @@ function ReviewRow({ review: r, onNotice, selection }: { review: AdminReview; on
       inFlight.current = false;
     },
   });
+  const keepImg = useMutation({
+    mutationFn: ({ index, key }: { index: number; key: string }) => keepReviewImage(r.id, index, key),
+    onMutate: () => onNotice(null),
+    onSuccess: () => {
+      onNotice('Đã giữ ảnh. Ảnh này không còn trong hàng chờ nghi ngờ của AI.');
+      return qc.invalidateQueries({ queryKey: ['admin-reviews'] });
+    },
+    onError: () => void qc.invalidateQueries({ queryKey: ['admin-reviews'] }),
+    onSettled: () => {
+      inFlight.current = false;
+    },
+  });
   const restoreImg = useMutation({
     mutationFn: (auditId: string) => restoreReviewImage(r.id, auditId),
     onMutate: () => onNotice(null),
@@ -268,7 +289,16 @@ function ReviewRow({ review: r, onNotice, selection }: { review: AdminReview; on
       inFlight.current = false;
     },
   });
-  const busy = mut.isPending || approve.isPending || removeImg.isPending || restoreImg.isPending;
+  const busy = mut.isPending || approve.isPending || removeImg.isPending || restoreImg.isPending || keepImg.isPending;
+  const aiLabels = r.aiImages ?? [];
+  const aiLabelOf = (i: number) => aiLabels.find((l) => l.index === i);
+  const runKeep = (index: number) => {
+    if (inFlight.current || busy) return;
+    const key = r.imageKeys?.[index];
+    if (key === undefined) return;
+    inFlight.current = true;
+    keepImg.mutate({ index, key });
+  };
   const pending = r.awaitingApproval === true;
   const reapproveNote = r.images.length > 0 ? REAPPROVE_NOTE_IMAGE : r.videoUrl != null ? REAPPROVE_NOTE_VIDEO : null;
   const queuedNotApproved = r.photoQueuedAt != null && !r.approvedAt && reapproveNote !== null;
@@ -381,9 +411,31 @@ function ReviewRow({ review: r, onNotice, selection }: { review: AdminReview; on
           {r.match.foreignOptions.length > 0 && <span className="block text-stone-700">Tin trên sàn còn có: {r.match.foreignOptions.join(', ')}</span>}
         </p>
       )}
+      {aiLabels.some((l) => l.aiVerdict !== null || l.decision !== null) && (
+        <ul data-testid="review-ai-note" className="mt-2 space-y-1 rounded-control bg-warning-bg px-2 py-1 text-xs text-warning-fg">
+          {aiLabels.map((l) => (
+            <li key={l.index} className="break-words">
+              Ảnh {l.index + 1}: {l.decision === 'APPROVED' ? 'Đã giữ ảnh' : l.decision === 'REJECTED' ? 'Đã từ chối ảnh' : l.aiVerdict ? AI_VERDICT_TEXT[l.aiVerdict] : ''}
+              {l.decision === null && l.aiReason ? ` — ${l.aiReason}` : ''}
+            </li>
+          ))}
+        </ul>
+      )}
       {(images.length > 0 || video) && (
         <div className="mt-2 flex flex-wrap items-start gap-2">
           {images.map((img, i) => {
+            const ai = aiLabelOf(i);
+            const keepBtn = canRemoveImage && ai && ai.decision === null && ai.aiVerdict !== null && ai.aiVerdict !== 'SUITABLE' && (
+              <button
+                type="button"
+                onClick={() => runKeep(i)}
+                disabled={busy}
+                aria-label={`Giữ ảnh ${i + 1}`}
+                className="mt-1 min-h-[44px] w-16 rounded-control border border-forest-700 text-xs font-medium text-forest-700 hover:bg-stone-50 disabled:opacity-50 sm:min-h-[32px]"
+              >
+                Giữ ảnh
+              </button>
+            );
             const removeBtn = canRemoveImage && (
               <button
                 type="button"
@@ -399,6 +451,7 @@ function ReviewRow({ review: r, onNotice, selection }: { review: AdminReview; on
               return (
                 <div key={i} className="flex flex-col items-center">
                   <AdminImage src={img.admin} alt={`Ảnh đánh giá ${i + 1}`} className="h-16 w-16 rounded-control border border-stone-200 object-cover" />
+                  {keepBtn}
                   {removeBtn}
                 </div>
               );
@@ -422,6 +475,7 @@ function ReviewRow({ review: r, onNotice, selection }: { review: AdminReview; on
                 ) : (
                   <span>{thumb}</span>
                 )}
+                {keepBtn}
                 {removeBtn}
               </div>
             );
@@ -454,7 +508,7 @@ function ReviewRow({ review: r, onNotice, selection }: { review: AdminReview; on
                   onClick={() => void runRestore(x.auditId)}
                   disabled={busy}
                   aria-label={`Khôi phục ảnh gỡ lúc ${formatDateTime(x.at)}`}
-                  className="min-h-[44px] rounded-control border border-forest-600 px-3 text-xs font-medium text-forest-700 hover:bg-forest-50 disabled:opacity-50 sm:min-h-[32px]"
+                  className="min-h-[44px] rounded-control border border-forest-600 px-3 text-xs font-medium text-forest-700 hover:bg-stone-50 disabled:opacity-50 sm:min-h-[32px]"
                 >
                   Khôi phục
                 </button>
@@ -480,7 +534,7 @@ function ReviewRow({ review: r, onNotice, selection }: { review: AdminReview; on
           onClick={toggle}
           disabled={busy}
           className={`min-h-[44px] rounded-control border px-3 text-sm font-medium disabled:opacity-50 sm:min-h-[32px] ${
-            r.isVisible ? 'border-danger-fg text-danger-fg hover:bg-danger-bg' : 'border-forest-600 text-forest-700 hover:bg-forest-50'
+            r.isVisible ? 'border-danger-fg text-danger-fg hover:bg-danger-bg' : 'border-forest-600 text-forest-700 hover:bg-stone-50'
           }`}
         >
           {mut.isPending ? 'Đang lưu…' : r.isVisible || pending ? 'Ẩn đánh giá' : 'Hiện lại'}
