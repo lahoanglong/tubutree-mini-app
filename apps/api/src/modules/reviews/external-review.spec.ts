@@ -39,6 +39,7 @@ describe('ReviewsService.importExternal & listByProduct (W85)', () => {
       variation: {
         findMany: jest.fn().mockResolvedValue([{ sku: 'SKU-2', productId: 'p2' }]),
       },
+      reviewHelpful: { deleteMany: jest.fn().mockResolvedValue({ count: 0 }) },
       review: {
         findMany: jest.fn().mockImplementation(async ({ where }: { where: { externalReviewId?: { in: string[] } } }) => {
           const keys = where.externalReviewId?.in ?? [];
@@ -126,6 +127,9 @@ describe('ReviewsService.importExternal & listByProduct (W85)', () => {
     ]);
     expect(second).toEqual({ created: 0, updated: 1, skipped: [], productsRecomputed: 1, verifiedBuyers: 0 });
     expect(prisma.product.update).toHaveBeenLastCalledWith({ where: { id: 'p1' }, data: { ratingAvg: 4, reviewCount: 1 } });
+    // Sao đổi khi nhập lại (W208, review release #7): lượt "Hữu ích" của bản cũ bị xoá và đếm về 0.
+    expect(prisma.reviewHelpful.deleteMany).toHaveBeenCalledTimes(1);
+    expect(prisma.review.update).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ helpfulCount: 0 }) }));
   });
 
   it('listByProduct: lọc source=MARKETPLACE, trả sourceCounts, mediaGallery (tối đa 12 ảnh) và trường nguồn sàn', async () => {

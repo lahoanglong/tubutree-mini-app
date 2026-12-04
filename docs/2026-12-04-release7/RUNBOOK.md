@@ -1,6 +1,6 @@
 # Release #7: deploy có migration (W208 + W209 + W210)
 
-Nhánh `wave/w215r7-release`, gốc `fb969b838` (= release #5 trên PROD). **4 migration, chỉ cộng thêm.** Bản này bổ sung cho runbook chính [docs/launch/deploy-rollback-runbook.md](../launch/deploy-rollback-runbook.md) (mục 0.4 gõ đầu cửa sổ SSH, mục 5 trình tự, mục 7 quay lại): ở đây chỉ ghi phần RIÊNG của release #7. Mọi cờ tính năng mới TẮT mặc định: deploy xong khách không thấy gì khác cho tới khi chủ bật cờ.
+Nhánh `wave/w219r7-on-r6` (= `wave/w215r7-release` + release #6 tip `496f301a9`, W219; nhánh `wave/w215r7-release` là bản gốc từ `fb969b838` KHÔNG có #6). Dùng nhánh `w219` khi release #6 đã LIVE: HEAD VPS lúc đó là SHA của #6 (hoặc SHA gộp của #6 do T2 deploy), không phải `fb969b838`. **4 migration, chỉ cộng thêm.** Bản này bổ sung cho runbook chính [docs/launch/deploy-rollback-runbook.md](../launch/deploy-rollback-runbook.md) (mục 0.4 gõ đầu cửa sổ SSH, mục 5 trình tự, mục 7 quay lại): ở đây chỉ ghi phần RIÊNG của release #7. Mọi cờ tính năng mới TẮT mặc định: deploy xong khách không thấy gì khác cho tới khi chủ bật cờ.
 
 | Migration (theo thứ tự áp) | Việc |
 |---|---|
@@ -19,11 +19,11 @@ Mã thời điểm: W208 đã đổi tên từ `…120000` sang `…120200` đ�
 
 ## Việc phải có trước ngày deploy
 1. **Chủ cho phép đọc PROD (chỉ đếm)** để biết cỡ bảng và lên cửa sổ: `select count(*) from reviews; select count(*) from wishlists; select count(*) from subscriptions;` (không đọc nội dung khách).
-2. **Kiểm HEAD VPS đúng `fb969b838`** (từng có phiên khác deploy ngoài quy trình): `git -C /opt/tubutree rev-parse --short HEAD` và `docker image ls` tag đang chạy. Khác thì DỪNG, hỏi.
+2. **Kiểm HEAD VPS đúng SHA release #6 đã deploy** (nhánh `w219`; với nhánh gốc `w215` là `fb969b838`) (từng có phiên khác deploy ngoài quy trình): `git -C /opt/tubutree rev-parse --short HEAD` và `docker image ls` tag đang chạy. Khác thì DỪNG, hỏi.
 3. **Release #6 và #7**: #7 dựng từ `fb969b838`. Nếu #6 lên PROD trước, phải rebase/merge #7 lên #6 và chạy lại gate + kiểm thứ tự migration (4 migration #7 phải sau mọi migration của #6; #6 không có migration). Xung đột đã biết: `reviews.service.ts` (W198/W200 cùng sửa `listByProduct`/`create`).
 4. **Backup đầy đủ trước khi áp**: `pg_dump -Fc` (mục 1.2 / bước 6 của runbook chính) + ghi số dòng `reviews`, `wishlists`, `subscriptions` + tag image đang chạy (bước 2) để quay lại.
-5. Biến môi trường: **không có biến mới** cho #7.
-6. Mini App: bản #7 thêm ~+4,8 KB so baseline (entry +228 B, tổng +4.776 B; còn 9.154 B tới trần 2350 KiB). Nếu gộp cùng #6 (W198 +1,1 KB…) chạy lại `node scripts/perf/measure-mini.mjs` trước khi dựng ZMP.
+5. Biến môi trường: **#7 không thêm biến mới**. (Release #6 có 3 biến TUỲ CHỌN cho ảnh/video đánh giá có chữ ký: `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET`, `REVIEW_UPLOAD_SECRET`; thiếu thì cờ `reviews.upload_signed_*` không có tác dụng: không liên quan tới migration #7.)
+6. Mini App: #7 xếp trên #6 (nhánh `w219`): entry 271.885 B, tổng 2.398.708 B, **còn 7.692 B tới trần 2350 KiB** (#7 thêm +228 B entry, +4.772 B tổng so với #6). Baseline `scripts/release/mini-entry-baseline.json` đo bằng `measure-mini.mjs` (URL API `.invalid`, lệch ~4 B so với gói phát hành): trước khi dựng ZMP đo lại trên bản build có `.env.production` (`UPDATE_MINI_ENTRY_BASELINE=1`), nếu không bước `mini-entry` của `pre-submit-check.sh` có thể báo lệch vài byte.
 
 ## Trình tự ngày D (theo mục 5 của runbook chính, kèm phần riêng)
 Các bước build, `go-live:check` bằng image mới, ghi image cũ, **dừng API cũ trước khi migrate** làm đúng như runbook chính. Lý do riêng của #7: chỉ mục mới trên `reviews` tạo KHÔNG `CONCURRENTLY`, giữ khoá chặn ghi `reviews` lúc dựng; bảng nhỏ chỉ vài giây, nhưng nếu API còn chạy mà có giao dịch dài thì lệnh có thể xếp hàng và chặn các lượt ghi đánh giá đứng sau.

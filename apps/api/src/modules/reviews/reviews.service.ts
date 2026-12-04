@@ -1037,7 +1037,7 @@ export class ReviewsService {
       async (tx) => {
         const existing = await tx.review.findMany({
           where: { externalReviewId: { in: rows.map((r) => r.key) } },
-          select: { id: true, externalReviewId: true, productId: true },
+          select: { id: true, externalReviewId: true, productId: true, rating: true, comment: true },
         });
         const byKey = new Map(existing.map((e) => [e.externalReviewId, e]));
         // Ảnh admin đã gỡ (chưa khôi phục) không quay lại khi nhập lại cùng đánh giá.
@@ -1067,7 +1067,13 @@ export class ReviewsService {
             touched.add(old.productId);
             const gone = removed.get(old.id);
             const images = gone ? content.images.filter((u) => !gone.has(u)) : content.images;
-            await tx.review.update({ where: { id: old.id }, data: { ...content, images, ...(hasSn ? { isVerified: bought } : {}), ...(reviewedAt ? { createdAt: reviewedAt } : {}) } });
+            // Nhập lại mà sao hoặc chữ đổi thì lượt "Hữu ích" của bản cũ không còn đúng (cùng luật với khách tự sửa ở updateOwn): xoá lượt, đếm về 0.
+            const contentChanged = typeof old.rating === 'number' && (old.rating !== content.rating || (old.comment ?? '').trim() !== (content.comment ?? '').trim());
+            if (contentChanged) await tx.reviewHelpful.deleteMany({ where: { reviewId: old.id } });
+            await tx.review.update({
+              where: { id: old.id },
+              data: { ...content, images, ...(contentChanged ? { helpfulCount: 0 } : {}), ...(hasSn ? { isVerified: bought } : {}), ...(reviewedAt ? { createdAt: reviewedAt } : {}) },
+            });
             updated++;
           } else {
             await tx.review.create({
