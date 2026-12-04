@@ -15,6 +15,9 @@ interface PdpSelection {
   /** Khối mua báo có mua được phân loại đang chọn không (còn hàng, gian hàng không tạm nghỉ). null khi khối mua chưa báo. */
   buyable: boolean | null;
   setBuyable: (v: boolean) => void;
+  /** Chip "Túi/Can Refill" đang chọn (W301/R2): giá gói đang hiển thị, null khi đang chọn phân loại của chai. Giá đầu trang đọc số này; các khối chỉ nói về chai (bậc Mua nhiều, tồn, giá đơn vị, Điểm Xanh) ẩn khi có. */
+  refillPrice: number | null;
+  setRefillPrice: (v: number | null) => void;
 }
 
 const Ctx = createContext<PdpSelection | null>(null);
@@ -27,6 +30,7 @@ export function PdpSelectionProvider({ initialId, variations, children }: { init
   const [selectedId, setSelectedId] = useState(initialId);
   const [quantity, setQuantity] = useState(1);
   const [buyable, setBuyable] = useState<boolean | null>(null);
+  const [refillPrice, setRefillPrice] = useState<number | null>(null);
   const userPicked = useRef(false);
   const sharedPick = useRef<string | null>(null);
   useEffect(() => {
@@ -40,7 +44,10 @@ export function PdpSelectionProvider({ initialId, variations, children }: { init
     // Chỉ chạy một lần lúc mở trang: đổi danh sách phân loại sau đó không kéo khách về phân loại của link.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-  const value = useMemo(() => ({ selectedId, setSelectedId, quantity, setQuantity, userPicked, sharedPick, buyable, setBuyable }), [selectedId, quantity, buyable]);
+  const value = useMemo(
+    () => ({ selectedId, setSelectedId, quantity, setQuantity, userPicked, sharedPick, buyable, setBuyable, refillPrice, setRefillPrice }),
+    [selectedId, quantity, buyable, refillPrice],
+  );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
 

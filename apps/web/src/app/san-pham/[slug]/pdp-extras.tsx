@@ -96,6 +96,7 @@ function tierEarnFor(phase: string, tierId: string | null | undefined, loyalty: 
 
 /** Dòng "Nhận … Điểm Xanh" dưới giá, như `PointsEarnLine` của Mini App: giá phân loại đang chọn × số lượng. */
 export function PdpPointsEarn({ product, initialConfig }: { product: PointsEarnProduct; initialConfig?: PublicConfig }) {
+  const selection = usePdpSelection();
   const amount = usePdpAmount(product);
   const phase = useAuthPhase();
   const config = usePublicConfig(initialConfig);
@@ -104,7 +105,8 @@ export function PdpPointsEarn({ product, initialConfig }: { product: PointsEarnP
   const preview = pointsEarnPreview(amount, config.loyalty, tier?.multiplier ?? null);
   const [open, setOpen] = useState(false);
   const everOpen = useEverOpen(open);
-  if (preview === null) return null;
+  // Chip Refill đang chọn: Điểm Xanh tính theo giá chai ở đây, không nêu cho gói (giỏ và đơn vẫn tính đúng điểm của gói).
+  if (preview === null || selection?.refillPrice != null) return null;
   const text = preview === 'generic' ? pointsEarnText.generic : pointsEarnText.line(preview.points);
   const boost = pointsBoostOf(config.isLoaded ? config.loyalty : undefined);
   const popup = pointsEarnPopup({
@@ -198,6 +200,8 @@ export function PdpQuantityTiers({
   const sel = usePdpSelection();
   const { flash, now } = useRunningFlash();
   if (!tiers || tiers.length === 0) return null;
+  // Chip Refill đang chọn: bậc Mua nhiều là của chai, không áp cho gói (sản phẩm khác).
+  if (sel?.refillPrice != null) return null;
   const selected = product.variations.find((v) => v.id === sel?.selectedId) ?? product.variations[0];
   const pricing = selected ? variationPricing(selected, flash) : cardPricing(product, flash, now);
   return (
@@ -312,10 +316,12 @@ export function PdpCoupons({ productId, product, divider = true }: { productId: 
 export function PdpFlashBar({ product }: { product: { variations: { id: string; retailPrice: number; salePrice?: number | null }[] } }) {
   const { flash } = useRunningFlash();
   useFlashListExpiry(flash);
-  const selectedId = usePdpSelection()?.selectedId;
+  const selection = usePdpSelection();
+  const selectedId = selection?.selectedId;
   const item = flash.find((f) => f.variationId === selectedId);
   const selected = product.variations.find((v) => v.id === selectedId);
-  if (!item || !selected) return null;
+  // Chip Refill đang chọn: Giờ vàng của chai không áp cho gói.
+  if (!item || !selected || selection?.refillPrice != null) return null;
   const pricing = variationPricing(selected, flash);
   if (!pricing.isFlash) return null;
   return (
@@ -364,7 +370,8 @@ export function PdpLowStock({ slug, variations }: { slug: string; variations: { 
   const stockQ = useProductStock(slug);
   const selected = variations.find((v) => v.id === sel?.selectedId);
   const stock = selected ? (stockQ.data?.[selected.id] ?? selected.stock) : 0;
-  if (stock <= 0) return null;
+  // Chip Refill đang chọn: tồn của chai không nói về gói.
+  if (stock <= 0 || sel?.refillPrice != null) return null;
   const low = stock <= LOW_STOCK_NOTICE;
   return (
     <p data-testid={low ? 'pdp-low-stock' : 'pdp-stock-label'} className={`mt-1 text-xs md:hidden ${low ? 'font-medium text-warning-fg' : 'text-[var(--color-text-secondary)]'}`}>

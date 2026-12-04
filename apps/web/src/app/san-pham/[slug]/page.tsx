@@ -12,6 +12,7 @@ import { pdpCategoryLinks, pdpCategoryTrail, pdpGeneratedFaq, pdpRefillLink } fr
 import { pdpDescriptionLead } from '@tubutree/app-core/commerce/pdp-highlights';
 import { fetchProductCompare } from '@tubutree/app-core/api/product-compare';
 import { fetchRefillPair, pdpRefillOffer } from '@tubutree/app-core/refill/refill-saving';
+import { refillFirstOn, refillVariantUiOn } from '@tubutree/app-core/refill/refill-api';
 import { addonRows, comboView } from '@tubutree/app-core/commerce/bundle-view';
 import { pdpHasVideo } from '@tubutree/app-core/commerce/pdp-media';
 import { parseRichText } from '@tubutree/app-core/rich-text';
@@ -157,6 +158,10 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
   const refillPair = refillPairs?.[product.id];
   const packFlashPrice = refillPair ? runningFlash(flash ?? [], generatedAt).find((f) => f.variationId === refillPair.variationId)?.flashPrice : undefined;
   const refillOffer = pdpRefillOffer({ name: product.name, price: product.salePrice ?? product.basePrice }, refillPair, { flash: hasFlash, packFlashPrice });
+  // Chip "Túi/Can Refill" chung hàng chọn Loại (W301/R2): cần cả cờ cặp `catalog.refill_first_enabled` và cờ `catalog.refill_variant_ui_enabled`. Chỉ lớp hiển thị: gói vẫn là sản phẩm riêng
+  // (URL riêng, giỏ và đơn như cũ); khối mua tự so tiết kiệm theo phân loại đang chọn. Gói hết hàng hoặc gian hàng tạm nghỉ thì không chip.
+  const refillAsChip = refillFirstOn(publicConfig) && refillVariantUiOn(publicConfig);
+  const chipPair = refillAsChip && !unavailableText && refillPair?.inStock ? refillPair : null;
   const soldText = formatSold(product.sold);
   const fromStore = product.fulfiller?.kind === 'MERCHANT' || product.fulfiller?.kind === 'UNAVAILABLE';
   // Đổi trả và vận chuyển khai cho hàng Tubu Tree giao; hàng của gian hàng đối tác có phí và hạn riêng nên không khai thay họ.
@@ -206,6 +211,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
         initialConfig={publicConfig}
         refill={shownRefill}
         retailOnly={retailOnly}
+        refillAsChip={refillAsChip}
         refillExtra={shownRefill ? <PdpRefillLandingLink entry={refillEntryLink()} /> : null}
       />
     </div>
@@ -324,6 +330,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
                     pdpSlug={product.slug}
                     productId={product.id}
                     initialConfig={publicConfig}
+                    refillPair={chipPair}
                     beforeActions={subscribeBlock}
                   />
                 </div>
