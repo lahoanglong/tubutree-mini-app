@@ -446,27 +446,31 @@ describe('RemarketingService.sendCartAbandonReminders: trần 24 giờ và câu 
   function setup(rows: unknown[], flags: Record<string, unknown>, recentNotice: boolean) {
     const findMany = jest.fn().mockResolvedValue(rows);
     const updateMany = jest.fn().mockResolvedValue({ count: 1 });
-    const logFind = jest.fn().mockResolvedValue(recentNotice ? { id: 'log1' } : null);
-    const prisma = { cart: { findMany, updateMany, fields: CART_FIELDS }, notificationLog: { findFirst: logFind } } as unknown as PrismaService;
+    const logFind = jest.fn().mockResolvedValue(recentNotice ? [{ userId: 'u1' }] : []);
+    const prisma = { cart: { findMany, updateMany, fields: CART_FIELDS }, notificationLog: { findMany: logFind } } as unknown as PrismaService;
     const notify = jest.fn().mockResolvedValue(undefined);
     const svc = new RemarketingService(prisma, makeConfig(flags), { notify } as unknown as NotificationsService);
-    return { svc, notify, updateMany, logFind };
+    return { svc, notify, updateMany, logFind, findMany };
   }
 
   it('cờ tắt (mặc định): không đọc nhật ký tin, vẫn nhắc, câu thúc giục luôn có', async () => {
-    const { svc, notify, logFind } = setup([row([500])], {}, true);
+    const { svc, notify, logFind, findMany } = setup([row([500])], {}, true);
     await svc.sendCartAbandonReminders();
     expect(logFind).not.toHaveBeenCalled();
+    expect(findMany.mock.calls[0]![0].where).not.toHaveProperty('userId');
     expect(notify).toHaveBeenCalledTimes(1);
     expect(notify.mock.calls[0]![2]).toMatchObject({ urgency: CART_ABANDON_URGENCY_TEXT });
   });
 
-  it('trần 24 giờ BẬT, khách đã nhận tin trong 24 giờ: bỏ qua TRƯỚC khi claim (giỏ vẫn đủ điều kiện lượt sau)', async () => {
-    const { svc, notify, updateMany, logFind } = setup([row([500])], { 'remarketing.cart_abandon_daily_cap_enabled': true }, true);
+  it('trần 24 giờ BẬT, khách đã nhận tin trong 24 giờ: loại ngay trong truy vấn giỏ (không claim, không chiếm lô 200), giỏ vẫn đủ điều kiện lượt sau', async () => {
+    const { svc, updateMany, logFind, findMany } = setup([], { 'remarketing.cart_abandon_daily_cap_enabled': true }, true);
     await svc.sendCartAbandonReminders();
-    expect(notify).not.toHaveBeenCalled();
+    expect(findMany.mock.calls[0]![0].where.userId).toEqual({ notIn: ['u1'] });
+    expect(logFind.mock.calls[0]![0]).toMatchObject({
+      where: { templateCode: 'CART_ABANDONED', channel: 'INAPP', sentAt: { gte: new Date('2026-07-04T00:00:00Z') } },
+      distinct: ['userId'],
+    });
     expect(updateMany).not.toHaveBeenCalled();
-    expect(logFind.mock.calls[0]![0].where).toMatchObject({ userId: 'u1', templateCode: 'CART_ABANDONED', channel: 'INAPP', sentAt: { gte: new Date('2026-07-04T00:00:00Z') } });
   });
 
   it('trần 24 giờ BẬT, chưa có tin nào trong 24 giờ: nhắc bình thường', async () => {

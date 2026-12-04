@@ -1260,14 +1260,17 @@ export class FlashSaleService {
       orderBy: { id: 'asc' },
     });
     if (rows.length === 0) return false;
-    const ids = rows.map((x) => x.id);
-    const claimed = await this.prisma.flashSaleReminder.updateMany({ where: { id: { in: ids }, notifiedAt: null }, data: { notifiedAt: now } });
+    const claimed = await this.prisma.flashSaleReminder.updateMany({ where: { id: { in: rows.map((x) => x.id) }, notifiedAt: null }, data: { notifiedAt: now } });
     if (claimed.count === 0) return false;
-    const names = rows.map((x) => ({ name: x.item.variation.product.name, slug: x.item.variation.product.slug }));
-    // Nếu chỉ một phần nhóm claim được (lượt khác đã báo phần kia) thì đếm theo số dòng vừa claim.
-    const used = claimed.count < names.length ? names.slice(0, claimed.count) : names;
+    // Dòng THỰC SỰ vừa claim (lượt khác có thể đã báo một phần): tên trong tin và phần trả cờ khi lỗi đều theo đúng tập này.
+    const mine = claimed.count === rows.length ? rows : await this.prisma.flashSaleReminder.findMany({
+      where: { id: { in: rows.map((x) => x.id) }, notifiedAt: now },
+      include: { item: { include: { variation: { include: { product: { select: { name: true, slug: true } } } } } } },
+      orderBy: { id: 'asc' },
+    });
+    const ids = mine.map((x) => x.id);
     try {
-      await this.notifications.notify(userId, 'FLASH_STARTING', flashStartingData(used));
+      await this.notifications.notify(userId, 'FLASH_STARTING', flashStartingData(mine.map((x) => ({ name: x.item.variation.product.name, slug: x.item.variation.product.slug }))));
       return true;
     } catch (err) {
       this.logger.error(`Nhắc giờ vàng gộp lỗi (user=${userId}, ${ids.length} nhắc): ${err instanceof Error ? err.message : err}`);

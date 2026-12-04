@@ -275,7 +275,7 @@ export const FEATURE_FLAGS: FeatureFlag[] = [
     key: 'remarketing.cart_abandon_low_stock_wording_enabled',
     label: 'Giỏ bỏ dở: chỉ nói "hết hàng" khi sắp hết',
     description:
-      'Câu "Hoàn tất đơn ngay trước khi hết hàng nhé" chỉ có trong tin khi có món trong giỏ còn tồn từ remarketing.cart_abandon_low_stock_threshold trở xuống (mặc định 10). Chỉ có tác dụng khi mẫu tin CART_ABANDONED có biến {{urgency}} ở cuối (mẫu mới có sẵn; mẫu cũ đã lưu ở trang mẫu tin phải thêm biến này).',
+      'Câu "Hoàn tất đơn ngay trước khi hết hàng nhé" chỉ có trong tin khi có món trong giỏ còn tồn từ remarketing.cart_abandon_low_stock_threshold trở xuống (mặc định 10). Chỉ có tác dụng khi mẫu tin CART_ABANDONED ở trang mẫu tin có biến {{urgency}}: mẫu hiện tại KHÔNG có sẵn, phải sửa mẫu, XOÁ câu cố định "Hoàn tất đơn ngay trước khi hết hàng nhé." và đặt {{urgency}} vào chỗ đó (để cả câu cố định lẫn biến thì giỏ sắp hết hàng nhận câu hai lần).',
     fallback: false,
     onWarning: 'Tin nhắc giỏ bỏ dở bỏ câu thúc giục khi các món còn nhiều hàng, nếu mẫu tin đã có {{urgency}}.',
     offWarning: 'Câu "trước khi hết hàng" luôn có trong tin, như trước.',

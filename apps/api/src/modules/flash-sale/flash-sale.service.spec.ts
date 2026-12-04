@@ -1619,9 +1619,11 @@ describe('FlashSaleService.notifyStartedFlashSales: gộp theo (khách, khung) s
   const groupConfig = { get: async <T>(k: string, fb?: T): Promise<T> => (k === 'notify.flash_starting_group_enabled' ? true : fb) as T } as unknown as SystemConfigService;
 
   function setup(rows: ReturnType<typeof row>[], cfg: SystemConfigService) {
-    const findMany = jest.fn(async (args: { where: { userId?: string; id?: { gt: string } } }) => {
-      if (args.where.userId) return rows.filter((r) => r.userId === args.where.userId && r.notifiedAt === null);
-      const after = args.where.id?.gt;
+    const findMany = jest.fn(async (args: { where: { userId?: string; id?: { gt: string } | { in: string[] }; notifiedAt?: unknown; item?: { flashSaleId: string } } }) => {
+      if (args.where.userId) return rows.filter((r) => r.userId === args.where.userId && r.item.flashSaleId === args.where.item?.flashSaleId && r.notifiedAt === null);
+      const w = args.where.id;
+      if (w && 'in' in w) return rows.filter((r) => w.in.includes(r.id));
+      const after = (w as { gt: string } | undefined)?.gt;
       return rows.filter((r) => !after || r.id > after);
     });
     const updateMany = jest.fn().mockImplementation(async (args: { where: { id?: string | { in: string[] } } }) => ({ count: typeof args.where.id === 'string' ? 1 : (args.where.id?.in.length ?? 0) }));
@@ -1653,6 +1655,31 @@ describe('FlashSaleService.notifyStartedFlashSales: gộp theo (khách, khung) s
     expect(notify).toHaveBeenCalledWith('u1', 'FLASH_STARTING', { product: 'Dầu gội A', product_slug: 'dau-goi-a' });
     expect(notify).toHaveBeenCalledWith('u2', 'FLASH_STARTING', { product: 'Sữa tắm B' });
     expect(notify.mock.calls.filter((c) => c[0] === 'u3')).toHaveLength(2);
+    expect(notify).toHaveBeenCalledWith('u3', 'FLASH_STARTING', { product: 'Kem C' });
+    expect(notify).toHaveBeenCalledWith('u3', 'FLASH_STARTING', { product: 'Mặt nạ D' });
+  });
+
+  it('cờ bật: truy vấn gom nhóm khoá theo khách, đúng khung (flashSaleId), chưa báo và chỉ món còn bán', async () => {
+    const { svc, findMany } = setup(three, groupConfig);
+    await svc.notifyStartedFlashSales(now);
+    const grouped = findMany.mock.calls.map((c) => c[0]).find((a) => a.where.userId);
+    expect(grouped?.where).toMatchObject({ userId: 'u1', notifiedAt: null, item: { flashSaleId: 's12' } });
+  });
+
+  it('cờ bật, lượt khác đã báo một phần nhóm: tin nêu đúng các món vừa claim, lỗi gửi chỉ trả cờ đúng các dòng đó', async () => {
+    const { svc, notify, updateMany } = setup(three, groupConfig);
+    // r1 đã bị lượt khác claim: lượt này claim r2, r3 (count 2); đọc lại theo notifiedAt = now chỉ thấy r2, r3.
+    updateMany.mockImplementation(async (args: { where: { id?: { in: string[] } | string } }) => ({ count: typeof args.where.id === 'object' && args.where.id.in.length === 3 ? 2 : 0 }));
+    const findManyMock = (svc as unknown as { prisma: { flashSaleReminder: { findMany: jest.Mock } } }).prisma.flashSaleReminder.findMany;
+    const base = findManyMock.getMockImplementation()!;
+    findManyMock.mockImplementation(async (args: { where: { notifiedAt?: unknown; id?: { in: string[] } } }) => {
+      if (args.where.notifiedAt === now) return three.filter((r) => r.id !== 'r1');
+      return base(args as never);
+    });
+    notify.mockRejectedValueOnce(new Error('ZNS timeout'));
+    await svc.notifyStartedFlashSales(now);
+    expect(notify).toHaveBeenCalledWith('u1', 'FLASH_STARTING', { product: 'Sữa tắm B và 1 món khác', product_slug: 'sua-tam-b' });
+    expect(updateMany).toHaveBeenCalledWith({ where: { id: { in: ['r2', 'r3'] }, notifiedAt: now }, data: { notifiedAt: null } });
   });
 
   it('cờ bật, gửi lỗi: trả cờ cả nhóm về null để lượt sau thử lại', async () => {

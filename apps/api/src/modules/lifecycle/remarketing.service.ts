@@ -23,7 +23,7 @@ export const CART_ABANDON_LOW_STOCK_WORDING_ENABLED_KEY = 'remarketing.cart_aban
 export const CART_ABANDON_LOW_STOCK_THRESHOLD_KEY = 'remarketing.cart_abandon_low_stock_threshold';
 export const CART_ABANDON_DEFAULT_LOW_STOCK_THRESHOLD = 10;
 const CART_ABANDON_DAILY_CAP_MS = 24 * 3600e3;
-/** Câu cuối của mẫu CART_ABANDONED qua biến `urgency` (mẫu mặc định trong seed ghép `{{urgency}}`): cờ tắt thì luôn là câu này, như trước. */
+/** Câu cuối của mẫu CART_ABANDONED qua biến `urgency` (mẫu mặc định trong seed KHÔNG có biến này: admin sửa mẫu, thay câu cố định bằng `{{urgency}}`): cờ tắt thì luôn là câu này, như trước. */
 export const CART_ABANDON_URGENCY_TEXT = ' Hoàn tất đơn ngay trước khi hết hàng nhé.';
 export const CART_ABANDON_DEFAULT_MIN_HOURS = 6;
 export const CART_ABANDON_DEFAULT_MAX_HOURS = 72;
@@ -49,12 +49,13 @@ export class RemarketingService {
     @Optional() private readonly mssCart?: MssCartEventRecorder,
   ) {}
 
-  private async hasRecentCartAbandonNotice(userId: string, nowMs: number): Promise<boolean> {
-    const row = await this.prisma.notificationLog.findFirst({
-      where: { userId, templateCode: 'CART_ABANDONED', channel: 'INAPP', sentAt: { gte: new Date(nowMs - CART_ABANDON_DAILY_CAP_MS) } },
-      select: { id: true },
+  private async recentCartAbandonUserIds(nowMs: number): Promise<string[]> {
+    const rows = await this.prisma.notificationLog.findMany({
+      where: { templateCode: 'CART_ABANDONED', channel: 'INAPP', sentAt: { gte: new Date(nowMs - CART_ABANDON_DAILY_CAP_MS) } },
+      select: { userId: true },
+      distinct: ['userId'],
     });
-    return row !== null;
+    return rows.map((r) => r.userId);
   }
 
   /**
@@ -87,8 +88,12 @@ export class RemarketingService {
       const thresholdRaw = lowStockWording ? await this.config.get<unknown>(CART_ABANDON_LOW_STOCK_THRESHOLD_KEY, CART_ABANDON_DEFAULT_LOW_STOCK_THRESHOLD) : null;
       const lowStockThreshold = typeof thresholdRaw === 'number' && Number.isInteger(thresholdRaw) && thresholdRaw >= 1 ? thresholdRaw : CART_ABANDON_DEFAULT_LOW_STOCK_THRESHOLD;
       const now = Date.now();
+      // Trần 24 giờ lọc NGAY TRONG truy vấn giỏ (không claim, giỏ vẫn đủ điều kiện ở lượt sau khi tin trước quá 24 giờ): lọc sau `take` thì
+      // 200 giỏ bị trần giữ lại chiếm hết lô và giỏ mới không bao giờ được nhắc.
+      const capped = dailyCap ? await this.recentCartAbandonUserIds(now) : [];
       const carts = await this.prisma.cart.findMany({
         where: {
+          ...(capped.length > 0 ? { userId: { notIn: capped } } : {}),
           updatedAt: { lte: new Date(now - minH * 3600e3), gte: new Date(now - maxH * 3600e3) },
           // Giỏ chỉ còn hàng ngừng bán: nhắc thì khách mở giỏ chỉ thấy "đã ngừng bán".
           items: { some: { variation: SELLABLE_VARIATION_WHERE } },
@@ -107,9 +112,6 @@ export class RemarketingService {
         if (!cart.items.length) continue;
         // Đã nhắc cho lần bỏ quên hiện tại (nhắc sau lần cập nhật giỏ cuối) → bỏ qua.
         if (cart.abandonRemindedAt && cart.abandonRemindedAt >= cart.updatedAt) continue;
-
-        // Trần 24 giờ kiểm TRƯỚC khi claim: giỏ bị bỏ qua vẫn đủ điều kiện, lượt giờ sau (khi tin trước đã quá 24 giờ) sẽ nhắc.
-        if (dailyCap && (await this.hasRecentCartAbandonNotice(cart.userId, now))) continue;
 
         // Atomic guard chống double-send khi cron chạy chồng: chỉ set nếu vẫn
         // chưa nhắc cho updatedAt này (count 0 nghĩa là instance khác đã nhắc).
