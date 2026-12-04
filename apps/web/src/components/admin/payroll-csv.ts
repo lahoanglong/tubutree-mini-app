@@ -17,7 +17,7 @@ const csvPhone = (p: string | null) => (p && /^\+?\d+$/.test(p) ? `"=""${p}"""` 
 const STATUS: Record<PayrollStatus, string> = { OPEN: 'Đang tính', FINALIZED: 'Đã chốt', PAID: 'Đã trả' };
 const hm = (min: number) => `${Math.floor(min / 60)}h${String(min % 60).padStart(2, '0')}`;
 
-const HEADERS = ['Nhân viên', 'Số điện thoại', 'Tháng', 'Tổng giờ', 'Đơn giá (VNĐ/giờ)', 'Lương gộp (VNĐ)', 'Tiền phạt (VNĐ)', 'Thực nhận (VNĐ)', 'Trạng thái'];
+const HEADERS = ['Nhân viên', 'Số điện thoại', 'Tháng', 'Tổng giờ', 'Đơn giá (VNĐ/giờ)', 'Lương gộp (VNĐ)', 'Thưởng (VNĐ)', 'Tiền phạt (VNĐ)', 'Thực nhận (VNĐ)', 'Trạng thái'];
 
 export function payrollCsv(rows: AdminPayrollRow[]): string {
   const lines = rows.map((r) =>
@@ -28,6 +28,7 @@ export function payrollCsv(rows: AdminPayrollRow[]): string {
       hm(r.month.totalMinutes),
       csvField(r.profile?.hourlyRate ?? 0),
       csvField(r.month.gross),
+      csvField(r.month.totalBonus ?? 0),
       csvField(r.month.totalFines),
       csvField(r.month.net),
       STATUS[r.month.status],

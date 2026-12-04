@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { ChevronDown, Landmark } from 'lucide-react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { updateBank, type BankInput, type PayrollDay, type PayrollStatus, type StaffProfile } from '@tubutree/app-core/api/payroll';
+import { updateBank, type BankInput, type PayrollAdjustmentItem, type PayrollDay, type PayrollStatus, type StaffProfile } from '@tubutree/app-core/api/payroll';
 import type { SessionHistory } from '@tubutree/app-core/api/attendance';
 import { myAttendanceHistoryQuery } from '@tubutree/app-core/queries/attendance';
 import { myPayrollQuery } from '@tubutree/app-core/queries/payroll';
@@ -47,6 +47,7 @@ const STATUS_LABEL: Record<PayrollStatus, string> = {
 // Chỉ phần tài khoản nhận lương mà form nạp sẵn.
 type BankFields = Pick<StaffProfile, 'bankBin' | 'bankAccountNo' | 'bankAccountName' | 'qrImageUrl'>;
 
+const dayBonus = (items?: PayrollAdjustmentItem[]) => (items ?? []).reduce((sum, a) => (a.kind === 'BONUS' ? sum + a.amount : sum), 0);
 const fmtH = (min: number) => `${Math.floor(min / 60)}h${String(min % 60).padStart(2, '0')}`;
 
 /** Bảng lương theo tháng của nhân viên: thực nhận, chi tiết theo tuần/ngày/phiên chấm công, tài khoản nhận lương. */
@@ -69,6 +70,14 @@ export function PayrollHub() {
     for (const s of histQ.data ?? []) (map[vnDateKey(new Date(s.checkinAt))] ??= []).push(s);
     return map;
   }, [histQ.data]);
+
+  // Khoản thưởng/phạt của chính mình theo ngày (máy chủ chỉ trả khoản của người đang đăng nhập). API cũ chưa trả → rỗng.
+  const adjByDay = useMemo(() => {
+    const map: Record<string, PayrollAdjustmentItem[]> = {};
+    for (const a of payQ.data?.adjustments ?? []) (map[a.workDate] ??= []).push(a);
+    return map;
+  }, [payQ.data?.adjustments]);
+  const totalBonus = (payQ.data?.adjustments ?? []).reduce((sum, a) => (a.kind === 'BONUS' ? sum + a.amount : sum), 0);
 
   const weeks = useMemo(() => {
     const byWeek: Record<string, PayrollDay[]> = {};
@@ -171,6 +180,7 @@ export function PayrollHub() {
               <span>Giờ công: {fmtH(m.totalMinutes)}</span>
               <span>Đơn giá: {formatVnd(payQ.data?.profile?.hourlyRate ?? 0)}/h</span>
               <span>Lương gộp: {formatVnd(m.gross)}</span>
+              {totalBonus > 0 && <span>Thưởng: +{formatVnd(totalBonus)}</span>}
               <span>Phạt: {formatVnd(m.totalFines)}</span>
             </div>
             <div className="mt-2">
@@ -228,12 +238,18 @@ export function PayrollHub() {
                     </span>
                     <span className="text-right">
                       <span className="block text-sm font-bold tabular-nums text-stone-900">{formatVnd(d.net)}</span>
+                      {dayBonus(adjByDay[key]) > 0 && <span className="block text-xs tabular-nums text-forest-700">+{formatVnd(dayBonus(adjByDay[key]))} thưởng</span>}
                       {d.fines > 0 && <span className="block text-xs tabular-nums text-danger-fg">−{formatVnd(d.fines)} phạt</span>}
                     </span>
                   </button>
                   {isOpen && (
                     <div className="pb-1.5 pl-6">
                       {sess.length === 0 && <p className="text-xs text-stone-600">Không có phiên chấm công.</p>}
+                      {(adjByDay[key] ?? []).map((a) => (
+                        <p key={a.id} className={`text-xs tabular-nums ${a.kind === 'BONUS' ? 'text-forest-700' : 'text-danger-fg'}`}>
+                          {a.kind === 'BONUS' ? 'Thưởng' : 'Phạt'}: {a.kind === 'BONUS' ? '+' : '−'}{formatVnd(a.amount)} · {a.reason}
+                        </p>
+                      ))}
                       {sess.map((s) => (
                         <p key={s.id} className="text-xs text-stone-700">
                           {isoToVnHHMM(s.checkinAt)} → {s.checkoutAt ? isoToVnHHMM(s.checkoutAt) : 'đang mở'}

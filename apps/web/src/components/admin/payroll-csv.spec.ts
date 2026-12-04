@@ -35,13 +35,22 @@ describe('payrollCsv', () => {
     const csv = payrollCsv([row()]);
     const lines = csv.split('\r\n');
     expect(lines).toHaveLength(2);
-    expect(lines[0]).toBe('Nhân viên,Số điện thoại,Tháng,Tổng giờ,Đơn giá (VNĐ/giờ),Lương gộp (VNĐ),Tiền phạt (VNĐ),Thực nhận (VNĐ),Trạng thái');
-    expect(lines[1]).toBe('Nguyễn An,"=""0912345678""",10/2026,2h05,40000,500000,20000,480000,Đã chốt');
+    expect(lines[0]).toBe('Nhân viên,Số điện thoại,Tháng,Tổng giờ,Đơn giá (VNĐ/giờ),Lương gộp (VNĐ),Thưởng (VNĐ),Tiền phạt (VNĐ),Thực nhận (VNĐ),Trạng thái');
+    expect(lines[1]).toBe('Nguyễn An,"=""0912345678""",10/2026,2h05,40000,500000,0,20000,480000,Đã chốt');
   });
 
   it('thiếu tên thì dùng SĐT, thiếu hồ sơ thì đơn giá 0', () => {
     const r = row({ fullName: null });
     r.profile = null;
-    expect(payrollCsv([r]).split('\r\n')[1]).toBe('0912345678,"=""0912345678""",10/2026,2h05,0,500000,20000,480000,Đã chốt');
+    expect(payrollCsv([r]).split('\r\n')[1]).toBe('0912345678,"=""0912345678""",10/2026,2h05,0,500000,0,20000,480000,Đã chốt');
+  });
+
+  it('tách cột thưởng và phạt: gộp + thưởng − phạt = thực nhận, thực nhận không đổi', () => {
+    const r = row({}, { gross: 500_000, totalBonus: 30_000, totalFines: 20_000, net: 510_000 });
+    const cells = payrollCsv([r]).split('\r\n')[1]!.split(',');
+    const [gross, bonus, fines, net] = [5, 6, 7, 8].map((i) => Number(cells[i]));
+    expect(bonus).toBe(30_000);
+    expect(fines).toBe(20_000);
+    expect(gross! + bonus! - fines!).toBe(net);
   });
 });
