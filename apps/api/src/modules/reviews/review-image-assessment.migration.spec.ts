@@ -7,7 +7,7 @@ const statements = SQL.replace(/--[^\n]*/g, '').split(';').map((s) => s.trim()).
 describe('migration 20261205030000_tubu_w355_review_image_assessments: chỉ thêm', () => {
   it('chỉ có CREATE TYPE, CREATE TABLE, CREATE INDEX và một ALTER TABLE ADD CONSTRAINT FK trên bảng mới', () => {
     for (const s of statements) {
-      expect(/^(CREATE TYPE|CREATE TABLE|CREATE (UNIQUE )?INDEX|ALTER TABLE "review_image_assessments" ADD CONSTRAINT)/.test(`${s}`)).toBe(true);
+      expect(/^(SET LOCAL lock_timeout = '5s'|CREATE TYPE|CREATE TABLE|CREATE (UNIQUE )?INDEX|ALTER TABLE "review_image_assessments" ADD CONSTRAINT)/.test(`${s}`)).toBe(true);
     }
   });
   it('không có câu phá hay đổi dữ liệu cũ và không đụng bảng cũ (chỉ tham chiếu reviews qua khoá ngoại)', () => {
@@ -22,5 +22,8 @@ describe('migration 20261205030000_tubu_w355_review_image_assessments: chỉ th�
     expect(SQL).toContain('REFERENCES "reviews"("id")');
     expect(SQL).toContain('"review_image_assessments_decision_chk"');
     expect(/"decidedBy"[^,]*REFERENCES/.test(SQL)).toBe(false);
+  });
+  it('câu đầu tiên đặt lock_timeout 5 giây (khoá ngoại lên reviews phải hỏng sớm thay vì xếp hàng sau ghi đang chạy)', () => {
+    expect(statements[0]).toBe("SET LOCAL lock_timeout = '5s'");
   });
 });

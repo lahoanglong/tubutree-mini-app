@@ -1,3 +1,5 @@
+SET LOCAL lock_timeout = '5s';
+
 -- CreateEnum
 CREATE TYPE "ReviewImageAiVerdict" AS ENUM ('SUITABLE', 'NEEDS_REVIEW', 'UNSUITABLE');
 
