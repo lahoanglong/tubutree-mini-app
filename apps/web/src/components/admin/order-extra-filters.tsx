@@ -39,19 +39,22 @@ export function OrderExtraFilters({
   onChange,
   userLabel,
   referrerLabel,
+  flashOrders,
 }: {
   value: OrderListExtra;
   /** `referrerLabel` đi kèm khi vừa chọn một CTV: cha giữ để ô CTV vẫn hiện tên khi component gắn lại (ngăn kéo điện thoại). */
   onChange: (v: OrderListExtra, referrerLabel?: string) => void;
   userLabel?: string;
   referrerLabel?: string;
+  /** Số đơn Giờ vàng theo bộ lọc đang chọn. null/undefined = cờ tắt hay API cũ: không có ô lọc Giờ vàng (trừ khi đang lọc, để còn bỏ được). */
+  flashOrders?: number | null;
 }) {
   const [storeInput, setStoreInput] = useState(value.storefront ?? '');
   // Ô gõ chỉ là bản nháp: theo giá trị đang áp mỗi khi cha đổi nó (bỏ lọc, "Xem tất cả đơn" từ hồ sơ khách).
   useEffect(() => setStoreInput(value.storefront ?? ''), [value.storefront]);
   const picked: PickedItem | null = value.referrerUserId ? { id: value.referrerUserId, label: referrerLabel || 'CTV đang lọc' } : null;
   const set = <K extends keyof OrderListExtra>(key: K, v: OrderListExtra[K] | '') => onChange(v ? { ...value, [key]: v } : without(value, key));
-  const hasFilter = !!(value.kind || value.payment || value.platform || value.queue || value.paymentUnlinked || value.guest || value.referrerUserId || value.userId || value.storefront);
+  const hasFilter = !!(value.kind || value.payment || value.platform || value.queue || value.paymentUnlinked || value.guest || value.referrerUserId || value.userId || value.storefront || value.flash);
   const kindHint = ORDER_KIND_OPTIONS.find((o) => o.k === value.kind)?.hint;
 
   const submitStore = (e: React.FormEvent) => {
@@ -101,6 +104,17 @@ export function OrderExtraFilters({
             </option>
           ))}
         </select>
+        {(flashOrders != null || value.flash) && (
+          <select
+            aria-label="Lọc đơn Giờ vàng"
+            value={value.flash ?? ''}
+            onChange={(e) => set('flash', e.target.value as 'only' | '')}
+            className={`${FIELD_CLASS} ${TOUCH_H}`}
+          >
+            <option value="">Mọi đơn</option>
+            <option value="only">{flashOrders != null ? `Chỉ đơn Giờ vàng (${flashOrders})` : 'Chỉ đơn Giờ vàng'}</option>
+          </select>
+        )}
         <select
           aria-label="Thứ tự sắp xếp theo ngày đặt"
           value={value.order ?? 'desc'}
@@ -133,6 +147,7 @@ export function OrderExtraFilters({
           Đang xem đơn {value.paymentUnlinked === 'closed' ? 'đã huỷ/trả' : 'còn mở'} mà Pancake báo đã thanh toán nhưng chưa gắn đúng đơn Pancake. Bấm Xoá bộ lọc để xem tất cả.
         </p>
       )}
+      {value.flash && <p className="text-xs text-stone-500">Đang xem đơn có món Giờ vàng. Muốn soạn trước, chọn "Cũ nhất trước" và đặt khoảng ngày/giờ đúng khung Giờ vàng. Bấm Xoá bộ lọc để xem tất cả.</p>}
       {value.userId && <p className="text-xs text-stone-500">Đang xem đơn của {userLabel || 'một khách'}. Bấm Xoá bộ lọc để xem tất cả.</p>}
       {kindHint && <p className="text-xs text-stone-500">{kindHint}</p>}
       <div className="flex flex-wrap items-start gap-3">

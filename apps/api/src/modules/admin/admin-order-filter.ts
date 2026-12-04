@@ -188,7 +188,16 @@ export const PAYMENT_UNLINKED_CLOSED_WHERE = {
 export const PAYMENT_UNLINKED_FILTERS = ['open', 'closed'] as const;
 export type PaymentUnlinkedFilter = (typeof PAYMENT_UNLINKED_FILTERS)[number];
 
+/** Cờ bật bộ lọc "Đơn Giờ vàng" ở tab Đơn hàng (mặc định tắt): tắt thì tham số `flash` bị bỏ qua và số đếm không trả. */
+export const ORDERS_FLASH_FILTER_KEY = 'admin.orders_flash_filter_enabled';
+export const ORDER_FLASH_FILTERS = ['only'] as const;
+export type OrderFlashFilter = (typeof ORDER_FLASH_FILTERS)[number];
+/** Đơn có ít nhất một dòng mua theo suất Giờ vàng (OrderItem.flashSaleItemId được checkout ghi lúc đặt). */
+export const FLASH_ORDER_WHERE: Prisma.OrderWhereInput = { items: { some: { flashSaleItemId: { not: null } } } };
+
 export interface AdminOrderFilter {
+  /** Chỉ đơn Giờ vàng. Chỉ có tác dụng khi cờ ORDERS_FLASH_FILTER_KEY bật (AdminService.adminOrderWhere bỏ nó khi tắt). */
+  flash?: OrderFlashFilter;
   status?: string;
   search?: string;
   recycling?: RecyclingFilter;
@@ -237,6 +246,7 @@ export interface OrderListExtra {
   referrerUserId?: string;
   userId?: string;
   storefront?: string;
+  flash?: OrderFlashFilter;
   order?: 'asc' | 'desc';
 }
 
@@ -425,6 +435,7 @@ export function buildAdminOrderWhere(f: AdminOrderFilter): Prisma.OrderWhereInpu
   if (f.referrerUserId) and.push({ referrerUserId: f.referrerUserId });
   if (f.userId) and.push({ userId: f.userId });
   if (f.storefrontId) and.push({ storefrontId: f.storefrontId });
+  if (f.flash === 'only') and.push(FLASH_ORDER_WHERE);
   if (and.length === 0) return {};
   return and.length === 1 ? and[0]! : { AND: and };
 }

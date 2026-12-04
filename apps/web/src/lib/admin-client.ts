@@ -649,6 +649,8 @@ export interface OrderListExtra {
   /** Khách đặt đơn (từ hồ sơ khách: "Xem tất cả đơn"). */
   userId?: string;
   storefront?: string;
+  /** only = chỉ đơn có dòng Giờ vàng. Máy chủ bỏ qua khi cờ `admin.orders_flash_filter_enabled` tắt. */
+  flash?: 'only';
   order?: 'asc' | 'desc';
 }
 /** Bộ lọc cho file CSV: bỏ thứ tự sắp xếp (file xuất không nhận `order`, API từ chối tham số lạ). */
@@ -700,6 +702,8 @@ export interface OrderOpsCounts {
   /** Tập đơn tự huỷ quá hạn bị cắt ở trần 20.000 đơn mới nhất: số thật lớn hơn `overdueCancelled`. API cũ không trả. */
   overdueCancelledCapped?: boolean;
   ttlHours: number;
+  /** Số đơn Giờ vàng theo bộ lọc đang chọn; null khi cờ `admin.orders_flash_filter_enabled` tắt, vắng ở API cũ: ô lọc Giờ vàng ẩn. */
+  flashOrders?: number | null;
 }
 export const getOrderOpsCounts = (f: { status?: string; search?: string; recycling?: RecyclingFilter; invoice?: InvoiceFilter; pancake?: PancakeFilter; from?: string; to?: string } & Omit<OrderListExtra, 'order'>) =>
   apiFetch<OrderOpsCounts>(

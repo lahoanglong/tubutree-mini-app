@@ -186,3 +186,30 @@ describe('admin-client — truyền bộ lọc mới xuống API', () => {
     expect(container.textContent).toContain('CTV Lan');
   });
 });
+
+describe('OrderExtraFilters — ô lọc Giờ vàng (W289)', () => {
+  it('cờ tắt/API cũ (không có số đếm): không có ô Giờ vàng', () => {
+    const { container } = mount(<OrderExtraFilters value={{}} onChange={vi.fn()} />);
+    expect(sel(container, 'Lọc đơn Giờ vàng')).toBeNull();
+    const off = mount(<OrderExtraFilters value={{}} flashOrders={null} onChange={vi.fn()} />);
+    expect(sel(off.container, 'Lọc đơn Giờ vàng')).toBeNull();
+  });
+
+  it('cờ bật: ô hiện số đơn; chọn gọi onChange {flash:"only"}, chọn "Mọi đơn" bỏ khoá', () => {
+    const onChange = vi.fn();
+    const { container } = mount(<OrderExtraFilters value={{ order: 'asc' }} flashOrders={12} onChange={onChange} />);
+    const el = sel(container, 'Lọc đơn Giờ vàng')!;
+    expect(Array.from(el.options).map((o) => o.textContent)).toEqual(['Mọi đơn', 'Chỉ đơn Giờ vàng (12)']);
+    selectValue(el, 'only');
+    expect(onChange).toHaveBeenLastCalledWith({ order: 'asc', flash: 'only' });
+    const on = mount(<OrderExtraFilters value={{ flash: 'only' }} flashOrders={12} onChange={onChange} />);
+    selectValue(sel(on.container, 'Lọc đơn Giờ vàng'), '');
+    expect(onChange).toHaveBeenLastCalledWith({});
+  });
+
+  it('đang lọc mà cờ vừa tắt: ô vẫn hiện để bỏ lọc được', () => {
+    const { container } = mount(<OrderExtraFilters value={{ flash: 'only' }} flashOrders={null} onChange={vi.fn()} />);
+    expect(sel(container, 'Lọc đơn Giờ vàng')).not.toBeNull();
+    expect(container.textContent).toContain('Đang xem đơn có món Giờ vàng');
+  });
+});
