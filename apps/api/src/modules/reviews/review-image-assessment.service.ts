@@ -53,6 +53,17 @@ export class ReviewImageAssessmentService {
     if (!review.imageVersions.includes(imageKey)) throw new BadRequestException('Ảnh không thuộc đánh giá này.');
   }
 
+  /** Đánh giá bị xoá giữa lúc kiểm và lúc ghi: khoá ngoại báo lỗi 23503, trả 404 như lúc kiểm thay vì 500. */
+  private async rawWrite<T>(sql: Prisma.Sql): Promise<T> {
+    try {
+      return await this.prisma.$queryRaw<T>(sql);
+    } catch (e) {
+      const meta = (e as { meta?: { code?: string } }).meta;
+      if (meta?.code === '23503' || (e as { code?: string }).code === '23503') throw new NotFoundException('Không tìm thấy đánh giá.');
+      throw e;
+    }
+  }
+
   async recordAi(input: RecordAiInput): Promise<RecordAiOutcome> {
     await this.assertEnabled();
     if (!VERDICTS.includes(input.verdict)) throw new BadRequestException('Kết luận AI không hợp lệ.');
@@ -60,7 +71,7 @@ export class ReviewImageAssessmentService {
     const reason = cleanText(input.reason, REASON_MAX);
     const model = cleanText(input.model, MODEL_MAX);
     const now = new Date();
-    const rows = await this.prisma.$queryRaw<{ id: string }[]>(Prisma.sql`
+    const rows = await this.rawWrite<{ id: string }[]>(Prisma.sql`
       INSERT INTO review_image_assessments (id, "reviewId", "imageKey", "aiVerdict", "aiReason", "aiModel", "assessedAt", "createdAt", "updatedAt")
       VALUES (gen_random_uuid()::text, ${input.reviewId}, ${input.imageKey}, ${input.verdict}::"ReviewImageAiVerdict", ${reason}, ${model}, ${now}, ${now}, ${now})
       ON CONFLICT ("reviewId", "imageKey") DO UPDATE SET
@@ -77,7 +88,7 @@ export class ReviewImageAssessmentService {
     if (!DECISIONS.includes(decision)) throw new BadRequestException('Quyết định không hợp lệ.');
     await this.assertImage(reviewId, imageKey);
     const now = new Date();
-    await this.prisma.$queryRaw(Prisma.sql`
+    await this.rawWrite(Prisma.sql`
       INSERT INTO review_image_assessments (id, "reviewId", "imageKey", "decision", "decidedBy", "decidedAt", "createdAt", "updatedAt")
       VALUES (gen_random_uuid()::text, ${reviewId}, ${imageKey}, ${decision}::"ReviewImageDecision", ${actorId}, ${now}, ${now}, ${now})
       ON CONFLICT ("reviewId", "imageKey") DO UPDATE SET
@@ -88,6 +99,9 @@ export class ReviewImageAssessmentService {
   /** Chỉ dành cho admin (nơi gọi kiểm quyền). */
   async listForReview(reviewId: string) {
     await this.assertEnabled();
-    return this.prisma.reviewImageAssessment.findMany({ where: { reviewId }, orderBy: { imageKey: 'asc' } });
+    // Ảnh đã bị khách sửa/gỡ khỏi đánh giá thì dòng cũ còn trong bảng nhưng không ai quyết được nữa: không liệt kê.
+    const review = await this.prisma.review.findUnique({ where: { id: reviewId }, select: { imageVersions: true } });
+    if (!review) throw new NotFoundException('Không tìm thấy đánh giá.');
+    return this.prisma.reviewImageAssessment.findMany({ where: { reviewId, imageKey: { in: review.imageVersions } }, orderBy: { imageKey: 'asc' } });
   }
 }

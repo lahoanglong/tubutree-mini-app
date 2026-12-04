@@ -86,6 +86,24 @@ describe('decide: quyết định của người luôn thắng và được ghi 
   });
 });
 
+describe('lỗi khoá ngoại và danh sách', () => {
+  it('đánh giá bị xoá giữa lúc kiểm và lúc ghi (23503): 404, không phải 500', async () => {
+    const m = setup();
+    m.queryRaw.mockRejectedValueOnce(Object.assign(new Error('fk'), { code: 'P2010', meta: { code: '23503' } }));
+    await expect(m.svc.recordAi(AI)).rejects.toThrow(NotFoundException);
+    const n = setup();
+    n.queryRaw.mockRejectedValueOnce(new Error('lỗi khác'));
+    await expect(n.svc.decide('a', 'r1', 'k1', 'APPROVED')).rejects.toThrow('lỗi khác');
+  });
+  it('liệt kê chỉ ảnh còn trong imageVersions', async () => {
+    const findMany = jest.fn(async () => []);
+    const prisma = { review: { findUnique: jest.fn(async () => ({ imageVersions: ['k1'] })) }, reviewImageAssessment: { findMany } } as unknown as PrismaService;
+    const config = { get: jest.fn(async () => true) } as unknown as SystemConfigService;
+    await new ReviewImageAssessmentService(prisma, config).listForReview('r1');
+    expect(findMany).toHaveBeenCalledWith(expect.objectContaining({ where: { reviewId: 'r1', imageKey: { in: ['k1'] } } }));
+  });
+});
+
 describe('đường đọc công khai không đổi', () => {
   it('reviews.service.ts và controller công khai không nhắc tới bảng mới', async () => {
     const { readFileSync } = await import('node:fs');
