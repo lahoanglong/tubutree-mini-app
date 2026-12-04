@@ -158,6 +158,15 @@ describe('buildPublicConfig — returnPackagingNudgeEnabled (gợi ý gửi lạ
   });
 });
 
+describe('buildPublicConfig — reviewImageShrinkEnabled (Mini nén ảnh đánh giá dự phòng, W294)', () => {
+  it('mặc định tắt; chỉ boolean true thật mới bật', async () => {
+    expect((await build({})).reviewImageShrinkEnabled).toBe(false);
+    expect((await build({ 'reviews.image_shrink_enabled': true })).reviewImageShrinkEnabled).toBe(true);
+    expect((await build({ 'reviews.image_shrink_enabled': 'true' })).reviewImageShrinkEnabled).toBe(false);
+    expect((await build({ 'reviews.image_shrink_enabled': 1 })).reviewImageShrinkEnabled).toBe(false);
+  });
+});
+
 describe('buildPublicConfig — freeshipBoosterEnabled (dải "Thêm 1 món nhỏ" ở giỏ)', () => {
   it('mặc định tắt; chỉ boolean true thật mới bật', async () => {
     expect((await build({})).freeshipBoosterEnabled).toBe(false);

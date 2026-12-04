@@ -378,6 +378,8 @@ export interface PublicConfig {
   seasonalTheme?: string;
   /** Cờ khối 12.12 Trang chủ: cùng nghĩa với `PublicConfig.sale1212Enabled` ở app-core. Thiếu khi API cũ → như tắt. */
   sale1212Enabled?: boolean;
+  /** Cờ `reviews.image_shrink_enabled`: nén tiếp ảnh đánh giá dự phòng tới dưới trần API. Thiếu khi API cũ → như tắt. */
+  reviewImageShrinkEnabled?: boolean;
 }
 export const getPublicConfig = async () =>
   (await takePublicBlock('publicConfig')) ?? api.get<PublicConfig>('/config/public').then((r) => r.data);

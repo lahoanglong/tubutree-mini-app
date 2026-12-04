@@ -880,3 +880,83 @@ describe('Tải ảnh/video đánh giá có chữ ký của khách (W198)', () =
     expect(formOf(fetchMock).get('upload_preset')).toBeNull();
   });
 });
+
+describe('MultiImageUpload — nén ảnh base64 dự phòng tới dưới trần API (W294, cờ reviews.image_shrink_enabled)', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
+  const OVER = 'data:image/jpeg;base64,' + 'A'.repeat(800_000);
+  const MID = 'data:image/jpeg;base64,' + 'B'.repeat(720_000);
+  const UNDER = 'data:image/jpeg;base64,' + 'C'.repeat(600_000);
+
+  /** toDataURL trả lần lượt từng chuỗi (lần cuối lặp lại); ghi lại chất lượng và cạnh vẽ ở mỗi bậc. */
+  function stubEncoder(outputs: string[]) {
+    class FakeImage {
+      width = 4000;
+      height = 3000;
+      onload: (() => void) | null = null;
+      onerror: (() => void) | null = null;
+      set src(_v: string) {
+        queueMicrotask(() => this.onload?.());
+      }
+    }
+    vi.stubGlobal('Image', FakeImage);
+    const qualities: number[] = [];
+    const widths: number[] = [];
+    const ctx = { fillStyle: '', fillRect: () => undefined, drawImage: (_i: unknown, _x: number, _y: number, w: number) => void widths.push(w) };
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(ctx as unknown as CanvasRenderingContext2D);
+    let i = 0;
+    vi.spyOn(HTMLCanvasElement.prototype, 'toDataURL').mockImplementation((_t?: string, q?: unknown) => {
+      qualities.push(q as number);
+      return outputs[Math.min(i++, outputs.length - 1)]!;
+    });
+    return { qualities, widths };
+  }
+
+  const mount = (shrink: boolean | undefined) => {
+    const onChange = vi.fn();
+    const { container } = render(<MultiImageUpload value={[]} onChange={onChange} shrinkToLimit={shrink} />);
+    const pick = () =>
+      fireEvent.change(container.querySelector('input[type="file"]') as HTMLInputElement, {
+        target: { files: [new File([new Uint8Array(3 * 1024 * 1024)], 'chup.jpg', { type: 'image/jpeg' })] },
+      });
+    return { onChange, pick };
+  };
+
+  it('cờ tắt (mặc định): giữ cách cũ, một lần nén, ảnh nặng vẫn đi nguyên dù vượt trần', async () => {
+    const enc = stubEncoder([OVER, UNDER]);
+    const m = mount(undefined);
+    m.pick();
+    await waitFor(() => expect(m.onChange).toHaveBeenCalledWith([OVER]));
+    expect(enc.qualities).toEqual([0.82]);
+  });
+
+  it('cờ bật, ảnh đã dưới trần sau lần đầu: một lần nén, không nén thêm', async () => {
+    const enc = stubEncoder([UNDER]);
+    const m = mount(true);
+    m.pick();
+    await waitFor(() => expect(m.onChange).toHaveBeenCalledWith([UNDER]));
+    expect(enc.qualities).toEqual([0.82]);
+  });
+
+  it('cờ bật, ảnh nhiều chi tiết: thu cạnh 1200 → 1000 → 800 và hạ chất lượng cho tới khi dưới 690.000 ký tự, dừng ở bậc đầu đủ nhẹ', async () => {
+    const enc = stubEncoder([OVER, MID, UNDER]);
+    const m = mount(true);
+    m.pick();
+    await waitFor(() => expect(m.onChange).toHaveBeenCalledWith([UNDER]));
+    expect(enc.qualities).toEqual([0.82, 0.72, 0.6]);
+    expect(enc.widths).toEqual([1200, 1000, 800]);
+    expect(UNDER.length).toBeLessThanOrEqual(690_000);
+  });
+
+  it('cờ bật, hết bậc vẫn quá nặng: báo lỗi chữ rõ, không thêm ảnh quá trần vào đánh giá', async () => {
+    const enc = stubEncoder([OVER]);
+    const m = mount(true);
+    m.pick();
+    expect(await screen.findByRole('alert')).toHaveTextContent('Tải ảnh thất bại');
+    expect(m.onChange).not.toHaveBeenCalled();
+    expect(enc.qualities).toEqual([0.82, 0.72, 0.6, 0.5]);
+  });
+});

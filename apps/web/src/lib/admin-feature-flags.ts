@@ -341,6 +341,14 @@ export const FEATURE_FLAGS: FeatureFlag[] = [
     offWarning: 'Ô gói quà ẩn khỏi thanh toán. Đơn đã đặt kèm gói quà vẫn giữ dòng "Gói quà" trong ghi chú để kho gói.',
   },
   {
+    key: 'reviews.image_shrink_enabled',
+    label: 'Mini App nén ảnh đánh giá tới dưới trần của máy chủ',
+    description: 'Khi Mini App phải lưu ảnh đánh giá dạng nhúng (xin chữ ký lỗi hay chưa cấu hình Cloudinary), ảnh nhiều chi tiết được nén thêm vài bậc tới dưới 690.000 ký tự thay vì bị máy chủ từ chối lúc gửi ("Ảnh đánh giá phải là ảnh đã tải lên từ ứng dụng"). Ảnh đã tải lên Cloudinary không đổi. Chỉ có tác dụng khi bản Mini có mã này (cần dựng ZMP mới).',
+    fallback: false,
+    onWarning: 'Ảnh dự phòng của đánh giá trên Mini App có thể nhỏ và mờ hơn một chút khi ảnh gốc rất nhiều chi tiết. Cần bản Mini mới đã duyệt.',
+    offWarning: 'Mini App giữ cách nén cũ: ảnh quá nặng có thể bị máy chủ từ chối lúc gửi đánh giá.',
+  },
+  {
     key: 'reviews.reminder_card_enabled',
     label: 'Thẻ nhắc "Đánh giá món đã mua" trong hộp thông báo',
     description: 'Hộp thông báo (Mini App và web) hiện một thẻ ở đầu danh sách khi có đơn đã giao đủ 3 ngày (không quá 14 ngày) mà khách còn món chưa đánh giá: nêu tối đa 3 món, chạm một món là mở đúng form đánh giá của món đó. Chỉ tính tại chỗ khi khách mở hộp thông báo, KHÔNG gửi Zalo, email hay SMS.',

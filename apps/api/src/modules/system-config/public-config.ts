@@ -30,6 +30,9 @@ import { emailLoginConfigured, googleLoginConfigured, turnstileSiteKey } from '.
 import { SALE_1212_ENABLED_KEY } from '../campaigns/sale-1212';
 import { SEASONAL_THEME_FALLBACK, SEASONAL_THEME_KEY, normalizeSeasonalTheme } from './seasonal-theme';
 
+/** Cờ Mini nén ảnh đánh giá dự phòng tới dưới trần API (mặc định tắt). */
+export const REVIEW_IMAGE_SHRINK_KEY = 'reviews.image_shrink_enabled';
+
 /** Giỏ cho khách chưa đăng nhập trên web; mặc định tắt (seed createOnly + migration 20261117030000_web_guest_cart_flag). */
 /** Cờ Giờ Xanh Ưu Đãi (tubu-w3-06): chỉ đổi cách vẽ khối Giờ vàng ở Trang chủ và Ưu đãi, giá và suất vẫn của Giờ vàng. */
 export const FLASH_GREEN_HOUR_KEY = 'flashsale.green_hour_enabled';
@@ -149,6 +152,7 @@ export async function buildPublicConfig(config: SystemConfigService, loadTiers: 
     seasonalTheme,
     zaloLinkPublic,
     sale1212Home,
+    reviewImageShrink,
   ] = await Promise.all([
     config.get<number>('shipping.free_threshold', FREE_SHIP_THRESHOLD_DEFAULT),
     config.get<number>('subscribe.discount_pct', 0.12),
@@ -212,6 +216,7 @@ export async function buildPublicConfig(config: SystemConfigService, loadTiers: 
     config.get<unknown>(SEASONAL_THEME_KEY, SEASONAL_THEME_FALLBACK),
     config.get<unknown>(ZALO_LINK_PUBLIC_KEY, false),
     config.get<unknown>(SALE_1212_ENABLED_KEY, false),
+    config.get<unknown>(REVIEW_IMAGE_SHRINK_KEY, false),
   ]);
   const zaloGate = orderZaloGate?.();
   return {
@@ -330,6 +335,8 @@ export async function buildPublicConfig(config: SystemConfigService, loadTiers: 
     zaloLinkPublic: zaloLinkPublic === true,
     // Khối 12.12 Trang chủ (tubu-w140): chỉ boolean true mới bật; Trang chủ chỉ gọi `GET /campaigns/sale-1212` khi cờ này bật, nên tắt thì không thêm request.
     sale1212Enabled: sale1212Home === true,
+    // Mini nén ảnh đánh giá dự phòng tới dưới trần API; tắt hoặc API cũ thì như trước.
+    reviewImageShrinkEnabled: reviewImageShrink === true,
   };
 }
 

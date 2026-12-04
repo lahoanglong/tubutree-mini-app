@@ -133,6 +133,8 @@ export interface PublicConfig {
   seasonalTheme?: string;
   /** Cờ `campaign.sale1212_home_enabled`: Trang chủ mới gọi `/campaigns/sale-1212` và vẽ khối 12.12. Thiếu khi API cũ → như tắt. */
   sale1212Enabled?: boolean;
+  /** Cờ `reviews.image_shrink_enabled`: Mini nén ảnh đánh giá (đường base64 dự phòng) tới dưới trần 700.000 ký tự của API. Thiếu khi API cũ → như tắt. */
+  reviewImageShrinkEnabled?: boolean;
 }
 
 export const getPublicConfig = (http: HttpClient) => http.get<PublicConfig>('/config/public');
