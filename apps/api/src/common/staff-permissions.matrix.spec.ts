@@ -362,6 +362,7 @@ const EXPECTED: Record<string, Access> = {
   'GET /admin/reports/sources': [MARKETING],
   'GET /admin/reports/cart-abandonment': [MARKETING],
   'GET /admin/reports/review-funnel': [MARKETING],
+  'GET /admin/reports/campaign-watch': ADMIN_ONLY,
   'GET /admin/return-requests': [CSKH, KHO],
   'GET /admin/return-requests/:id/preview': [CSKH],
   'POST /admin/return-requests/:id/received': [KHO],

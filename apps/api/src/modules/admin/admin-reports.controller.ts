@@ -3,6 +3,7 @@ import type { Response } from 'express';
 import { Type } from 'class-transformer';
 import { IsIn, IsInt, IsOptional, Max, Min } from 'class-validator';
 import { REVIEW_FUNNEL_ENABLED_KEY, REVIEW_FUNNEL_MAX_WEEKS } from './review-funnel';
+import { loadCampaignWatch } from './campaign-watch';
 import type { CustomerRefundKind, CustomerRefundStatus, PayoutStatus } from '@prisma/client';
 import { Roles } from '../../common/decorators/roles.decorator';
 import { AllowStaff } from '../../common/staff-permissions';
@@ -100,6 +101,15 @@ export class AdminReportsController {
   async reviewFunnel(@Query() q: ReviewFunnelQuery) {
     if ((await this.config.get<boolean>(REVIEW_FUNNEL_ENABLED_KEY, false)) !== true) return { enabled: false as const };
     return this.reports.reviewFunnel(q.weeks);
+  }
+
+  /**
+   * Trang "Theo dõi 12.12" (chỉ đọc, chỉ ADMIN): đơn theo giờ, tỉ lệ thanh toán cổng lỗi, món bán nhiều, hàng sắp hết, lỗi báo từ khách 5 phút gần nhất.
+   * Cờ `admin.campaign_watch_enabled` tắt (mặc định) thì chỉ trả `{ enabled: false }`, không chạy truy vấn nào.
+   */
+  @Get('campaign-watch')
+  campaignWatch() {
+    return loadCampaignWatch(this.prisma, this.config);
   }
 
   /** CSV theo dòng hàng của đúng tập đơn mà `GET /admin/orders/export` xuất với cùng bộ lọc. */

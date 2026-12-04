@@ -56,7 +56,7 @@ const BUCKETS: readonly CommandCenterBucket[] = ['paid', 'bankTransferUnpaid', '
  * Biến thể đang bán (biến thể bật, sản phẩm hiện công khai như PUBLIC_PRODUCT_WHERE) của hàng kho Tubu, tồn bán được ≤ ngưỡng. Hàng gian hàng
  * tự giao (fulfilment MERCHANT) do đối tác tự giữ tồn nên không báo ở đây.
  */
-const LOW_STOCK_SQL = Prisma.sql`v."isActive" = true
+export const LOW_STOCK_SQL = Prisma.sql`v."isActive" = true
          AND p."isActive" = true
          AND p."approvalStatus" = 'APPROVED'
          AND p.fulfilment = 'TUBU'

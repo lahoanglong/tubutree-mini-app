@@ -351,6 +351,14 @@ export const FEATURE_FLAGS: FeatureFlag[] = [
     offWarning: 'Thẻ phễu đánh giá ẩn. Không ảnh hưởng khách hay tin mời đánh giá.',
   },
   {
+    key: 'admin.campaign_watch_enabled',
+    label: 'Trang "Theo dõi 12.12" cho admin',
+    description: 'Mở trang quản trị /admin/theo-doi-1212 (chỉ đọc, chỉ ADMIN): đơn theo giờ hôm nay, tỉ lệ thanh toán cổng lỗi, món bán nhiều, hàng sắp hết, lỗi báo từ khách 5 phút gần nhất. Tự làm mới mỗi 60 giây. Không ghi gì vào dữ liệu.',
+    fallback: false,
+    onWarning: 'Trang Theo dõi 12.12 mở cho admin. Mỗi lần làm mới chạy khoảng 10 truy vấn đọc trên đơn hôm nay: mở một tab là đủ, đừng mở nhiều tab trong giờ cao điểm.',
+    offWarning: 'Trang Theo dõi 12.12 báo "chưa bật". Không ảnh hưởng khách hay thẻ Vận hành 12.12.',
+  },
+  {
     key: 'cart.waiting_card_enabled',
     label: 'Thẻ "Giỏ hàng đang chờ bạn" trong hộp thông báo',
     description: 'Hộp thông báo (Mini App và web) hiện một thẻ ở đầu danh sách khi giỏ của khách còn món, không đổi từ 2 giờ và chưa quá 14 ngày: nêu số món, tên vài món và nút "Xem giỏ". Giỏ lưu theo tài khoản nên món thêm ở web hay Mini App đều hiện. Chỉ tính tại chỗ khi khách mở hộp thông báo, KHÔNG gửi Zalo, email hay SMS (tin nhắc ngoài app là việc của cờ remarketing).',
