@@ -33,7 +33,7 @@ const FIELD_CLASS =
  * vẫn hiện (luôn có đường tìm kiếm trên thanh đầu); ô tìm riêng của trang Danh mục (kèm gợi ý) chỉ dựng dưới md, nơi header ẩn,
  * nên không có hai ô trùng tên cùng lúc.
  */
-export default function SiteSearch() {
+export default function SiteSearch({ inputId = INPUT_ID }: { inputId?: string } = {}) {
   const [onTenantHost, setOnTenantHost] = useState(false);
   useEffect(() => {
     setOnTenantHost(tenantSubdomainOf(window.location.host) !== null);
@@ -42,24 +42,24 @@ export default function SiteSearch() {
 
   // useSearchParams buộc trang tĩnh phải có Suspense; khung chờ vẫn là form GET dùng được khi chưa có JS.
   return (
-    <Suspense fallback={<SearchFormShell />}>
-      <UrlSyncedSearch />
+    <Suspense fallback={<SearchFormShell inputId={inputId} />}>
+      <UrlSyncedSearch inputId={inputId} />
     </Suspense>
   );
 }
 
 /** Khung chờ của HTML server (cùng id) còn trên trang lúc ô thật dựng ở trình duyệt; null khi không có (điều hướng mềm). */
-function findShellInput(): { el: HTMLInputElement; focused: boolean } | null {
+function findShellInput(inputId: string): { el: HTMLInputElement; focused: boolean } | null {
   if (typeof document === 'undefined') return null;
-  const el = document.getElementById(INPUT_ID);
+  const el = document.getElementById(inputId);
   return el instanceof HTMLInputElement ? { el, focused: document.activeElement === el } : null;
 }
 
-function UrlSyncedSearch() {
+function UrlSyncedSearch({ inputId }: { inputId: string }) {
   const urlQuery = useSearchParams().get('q') ?? '';
   const router = useRouter();
   // Ô này chỉ dựng ở trình duyệt rồi thay khung chờ: chữ khách đã kịp gõ vào khung chờ (máy chậm) không được mất, Enter ngay sau đó vẫn tìm đúng.
-  const [shell] = useState(findShellInput);
+  const [shell] = useState(() => findShellInput(inputId));
   const [value, setValue] = useState(() => shell?.el.value || urlQuery);
   const inputRef = useRef<HTMLInputElement>(null);
   useLayoutEffect(() => {
@@ -135,6 +135,7 @@ function UrlSyncedSearch() {
   const meta = suggest.data;
   return (
     <SearchFormShell
+      inputId={inputId}
       formRef={formRef}
       onSubmit={onSubmit}
       value={value}
@@ -181,6 +182,7 @@ function UrlSyncedSearch() {
 }
 
 function SearchFormShell({
+  inputId = INPUT_ID,
   onSubmit,
   value,
   onChange,
@@ -189,6 +191,8 @@ function SearchFormShell({
   inputProps,
   children,
 }: {
+  /** Id của ô nhập; mặc định là ô ở thanh đầu. Chỗ dựng thêm một ô ở trang khác (404) truyền id riêng để một trang không có hai id trùng. */
+  inputId?: string;
   onSubmit?: (e: FormEvent<HTMLFormElement>) => void;
   value?: string;
   onChange?: (v: string) => void;
@@ -200,12 +204,12 @@ function SearchFormShell({
   const controlled = value !== undefined && onChange !== undefined;
   return (
     <form ref={formRef} role="search" action={BROWSE_PATH} method="get" onSubmit={onSubmit} className="relative flex min-w-0 flex-1 items-center gap-2">
-      <label htmlFor={INPUT_ID} className="sr-only">
+      <label htmlFor={inputId} className="sr-only">
         Tìm sản phẩm
       </label>
       <input
         ref={inputRef}
-        id={INPUT_ID}
+        id={inputId}
         type="search"
         name="q"
         {...(controlled ? { value, onChange: (e) => onChange(e.target.value) } : { defaultValue: '' })}
