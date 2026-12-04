@@ -3,7 +3,7 @@
 import { useRouter } from 'next/navigation';
 import { useQuery } from '@tanstack/react-query';
 import { inCartQuantity } from '@tubutree/app-core/commerce/flash-line';
-import { refillCardView, refillFlashFits, type PdpRefillOfferView } from '@tubutree/app-core/refill/refill-saving';
+import { refillCardView, refillFlashPrice, type PdpRefillOfferView } from '@tubutree/app-core/refill/refill-saving';
 import { useAuthPhase } from '@/lib/auth-phase';
 import { useCartKey } from '@/lib/cart-key';
 import { useGuestCartFlag } from '@/lib/guest-cart/flag';
@@ -30,7 +30,7 @@ export function PdpRefillOfferBlock({ view: serverView, blocked = false, trackSh
   const { flash } = useRunningFlash();
   const flashWithAllowance = useFlashAllowance(flash, [serverView.variationId]);
   const lines = phase === 'guest' && guestFlag.enabled ? guestLines : cartLines;
-  const view = refillCardView(serverView, refillFlashFits(serverView, flashWithAllowance, inCartQuantity(lines, serverView.variationId)));
+  const view = refillCardView(serverView, refillFlashPrice(serverView, flashWithAllowance, inCartQuantity(lines, serverView.variationId)));
   const refill = useRefillOfferAdd('pdp', ['refill-pairs', 'public', view.productId], { onRejected: () => router.refresh() });
   const onAdd = () => {
     if (blocked) return;

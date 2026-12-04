@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { RefillOfferDTO } from './refill-api';
-import { REFILL_SAVING_COPY, REFILL_SAVING_COPY_MAX, fetchRefillPair, pdpRefillOffer, refillCardView, refillFlashFits, refillPairQuery, refillSavingBadge, refillSavingCopy, type RefillSavingCopyKey } from './refill-saving';
+import { REFILL_SAVING_COPY, REFILL_SAVING_COPY_MAX, fetchRefillPair, pdpRefillOffer, refillCardView, refillFlashPrice, refillPairQuery, refillSavingBadge, refillSavingCopy, type RefillSavingCopyKey } from './refill-saving';
 import { refillConfirmText, refillSwapOffers } from './refill-swap';
 
 const offer = (over: Partial<RefillOfferDTO> = {}): RefillOfferDTO => ({
@@ -53,22 +53,25 @@ describe('pdpRefillOffer (thẻ so túi/can Refill ở trang chi tiết chai, m�
     for (const bad of [0, -1, Number.NaN, null, undefined]) expect(pdpRefillOffer(bottle, offer(), { packFlashPrice: bad })?.atFlash).toBeUndefined();
   });
 
-  it('refillCardView: vừa suất → thẻ giá Giờ vàng; không vừa → giữ giá thường', () => {
+  it('refillCardView: có giá Giờ vàng còn vừa suất → thẻ ghi đúng giá đó (kể cả khác giá lúc dựng trang); null → giữ giá thường', () => {
     const o = pdpRefillOffer(bottle, offer(), { packFlashPrice: 690_000 })!;
-    expect(refillCardView(o, true)).toEqual(expect.objectContaining({ price: 690_000, meta: '690.000đ', title: 'Chọn túi Refill 10L' }));
-    expect(refillCardView(o, false)).toBe(o);
+    expect(refillCardView(o, 690_000)).toEqual(expect.objectContaining({ price: 690_000, meta: '690.000đ', title: 'Chọn túi Refill 10L', comparison: null }));
+    const cheaper = refillCardView(o, 650_000);
+    expect(cheaper).toEqual(expect.objectContaining({ price: 650_000, meta: '650.000đ', title: 'Chọn túi Refill 10L' }));
+    expect(cheaper.addAria).toBe('Thêm Refill Nước rửa chén Fuwa3e 10L vào giỏ, 650.000đ');
+    expect(refillCardView(o, null)).toBe(o);
     const plain = pdpRefillOffer(bottle, offer())!;
-    expect(refillCardView(plain, true)).toBe(plain);
+    expect(refillCardView(plain, 690_000)).toBe(plain);
   });
 
-  it('refillFlashFits: giá Giờ vàng chỉ khi thêm 1 vẫn trong suất của khách', () => {
-    const f = (extra: object = {}) => [{ productSlug: 's', variationId: 'v-refill', flashPrice: 690_000, retailPrice: 890_000, perUserLimit: 1, ...extra }];
+  it('refillFlashPrice: giá Giờ vàng của danh sách hiện tại chỉ khi thêm 1 vẫn trong suất của khách, không thì null', () => {
+    const f = (extra: object = {}) => [{ productSlug: 's', variationId: 'v-refill', flashPrice: 650_000, retailPrice: 890_000, perUserLimit: 1, ...extra }];
     const v = { variationId: 'v-refill', price: 890_000 };
-    expect(refillFlashFits(v, f(), 0)).toBe(true);
-    expect(refillFlashFits(v, f(), 1)).toBe(false);
-    expect(refillFlashFits(v, f({ perUserLeft: 0 }), 0)).toBe(false);
-    expect(refillFlashFits(v, f({ perUserLimit: null }), 5)).toBe(true);
-    expect(refillFlashFits(v, [], 0)).toBe(false);
+    expect(refillFlashPrice(v, f(), 0)).toBe(650_000);
+    expect(refillFlashPrice(v, f(), 1)).toBeNull();
+    expect(refillFlashPrice(v, f({ perUserLeft: 0 }), 0)).toBeNull();
+    expect(refillFlashPrice(v, f({ perUserLimit: null }), 5)).toBe(650_000);
+    expect(refillFlashPrice(v, [], 0)).toBeNull();
   });
 
   it('chai đang Giờ vàng: vẫn mời chọn Refill nhưng không nêu số tiết kiệm hay số chai (giá khách thấy thấp hơn giá dùng để tính)', () => {

@@ -124,15 +124,20 @@ export function pdpRefillOffer(
   };
 }
 
-/** Thẻ hiển thị: giá Giờ vàng chỉ khi dòng giỏ còn vừa suất (`refillFlashFits`), không thì giá thường như dòng giỏ sẽ tính. */
-export function refillCardView(view: PdpRefillOfferView, flashFits: boolean): PdpRefillOfferView {
-  return flashFits && view.atFlash ? { ...view, ...view.atFlash } : view;
+/**
+ * Thẻ hiển thị: `flashPrice` (từ `refillFlashPrice`, danh sách Giờ vàng hiện tại ở trình duyệt) khác null thì thẻ ghi đúng giá đó, không dùng giá lúc dựng trang
+ * (trang cache vài phút, admin có thể đã đổi giá); null thì giữ giá thường như dòng giỏ sẽ tính. Trang dựng lúc gói chưa Giờ vàng (không có `atFlash`) thì giữ giá thường.
+ */
+export function refillCardView(view: PdpRefillOfferView, flashPrice: number | null): PdpRefillOfferView {
+  if (flashPrice === null || !view.atFlash) return view;
+  const price = vnd(flashPrice);
+  return { ...view, ...view.atFlash, price: flashPrice, meta: price, addAria: fillCopy('freeship.addAria', { name: view.name, price }) };
 }
 
-/** Thêm 1 gói nữa vào giỏ còn được giá Giờ vàng không (cùng luật với chip và nút mua: `variationLinePreview`, `inCart` = số gói đang có trong giỏ). */
-export function refillFlashFits(pack: { variationId: string; price: number }, flash: readonly FlashPriceItem[], inCart: number): boolean {
+/** Giá Giờ vàng của gói nếu thêm 1 gói nữa vào giỏ còn được tính giá đó (cùng luật với chip và nút mua: `variationLinePreview`, `inCart` = số gói đang có trong giỏ); không thì null. */
+export function refillFlashPrice(pack: { variationId: string; price: number }, flash: readonly FlashPriceItem[], inCart: number): number | null {
   const line = variationLinePreview({ id: pack.variationId, retailPrice: pack.price }, flash, 1, inCart);
-  return line.pricing.isFlash && !line.overLimit;
+  return line.pricing.isFlash && !line.overLimit ? line.pricing.price : null;
 }
 
 /** Cặp công khai của một sản phẩm (cờ `catalog.refill_first_enabled` tắt thì máy chủ trả `{}`); cache như danh mục. */

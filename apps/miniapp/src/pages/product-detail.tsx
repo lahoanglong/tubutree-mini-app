@@ -135,7 +135,7 @@ import { PdpQa } from '../components/product/pdp-qa';
 import { PdpRebuyRow } from '../components/product/pdp-rebuy';
 import { PdpRefillOffer } from '../components/product/pdp-refill-offer';
 import { refillFirstOn } from '@tubutree/app-core/refill/refill-api';
-import { pdpRefillOffer, refillCardView, refillFlashFits, refillPairQuery, type PdpRefillOfferView } from '@tubutree/app-core/refill/refill-saving';
+import { pdpRefillOffer, refillCardView, refillFlashPrice, refillPairQuery, type PdpRefillOfferView } from '@tubutree/app-core/refill/refill-saving';
 import { coreHttp } from '../services/core-http';
 import { PdpDescription, PdpIngredients } from '../components/product/pdp-info-blocks';
 import { PdpOriginGuide } from '../components/product/pdp-origin-guide';
@@ -734,7 +734,7 @@ export default function ProductDetailPage() {
   const refillPair = refillPairQ.data?.[p.id];
   const packFlashPrice = refillPair ? runningFlash(flashQ.data).find((f) => f.variationId === refillPair.variationId)?.flashPrice : undefined;
   const refillBase = unavailable ? null : pdpRefillOffer({ name: p.name, price: p.salePrice ?? p.basePrice }, refillPair, { flash: bottleOnFlash, packFlashPrice });
-  const refillOffer = refillBase ? refillCardView(refillBase, refillFlashFits(refillBase, packFlashWithAllowance, inCartQuantity(cartLines, refillBase.variationId))) : null;
+  const refillOffer = refillBase ? refillCardView(refillBase, refillFlashPrice(refillBase, packFlashWithAllowance, inCartQuantity(cartLines, refillBase.variationId))) : null;
   const buyModes = pdpBuyModes({ refill: refillOffer, subscribe: SUBSCRIPTIONS_IN_MINIAPP && !!selected && inStock && !retailOnly, subscribePct: subPct });
   const activeMode = pdpBuyModeOrRetail(buyModes, buyMode);
   const highlights = pdpHighlights({ benefit: benefitText, certifications: p.certifications, eco: ecoFactLines((p as { ecoFacts?: unknown }).ecoFacts, selected?.id) });

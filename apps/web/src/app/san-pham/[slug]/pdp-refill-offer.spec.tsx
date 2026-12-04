@@ -79,6 +79,13 @@ describe('PdpRefillOfferBlock: giá Giờ vàng của gói (tubu-w386e)', () => 
     expect(c.querySelector('[data-testid="pdp-refill-add"]')!.getAttribute('aria-label')).toContain('690.000đ');
   });
 
+  it('admin đổi giá Giờ vàng sau khi trang được dựng (690.000đ → 650.000đ): thẻ ghi giá của danh sách hiện tại, khớp giỏ', async () => {
+    mocks.flash = [{ ...PACK_FLASH, flashPrice: 650_000 }];
+    const c = await mount({ view: FLASH_VIEW });
+    expect(metaOf(c)).toBe('Chọn túi Refill 10L650.000đ');
+    expect(c.querySelector('[data-testid="pdp-refill-add"]')!.getAttribute('aria-label')).toContain('650.000đ');
+  });
+
   it('giỏ đã có 1 gói (suất 1): thẻ ghi giá thường 890.000đ như dòng giỏ sẽ tính, không hứa 690.000đ', async () => {
     mocks.flash = [PACK_FLASH];
     mocks.cart = { items: [{ variationId: 'v-refill', quantity: 1 }] };
