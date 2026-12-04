@@ -213,6 +213,14 @@ export const FEATURE_FLAGS: FeatureFlag[] = [
     offWarning: 'Nút về lại "Tạm hết hàng" màu xám và không gửi tin hàng về nữa. Đăng ký khách đã bấm vẫn được giữ, bật lại thì gửi tiếp.',
   },
   {
+    key: 'admin.campaign_alert_enabled',
+    label: 'Cảnh báo tự động 12.12 cho admin',
+    description: 'Mỗi 5 phút hệ thống đo đơn thanh toán cổng lỗi (15 phút), lỗi máy chủ (5 phút) và đơn 15 phút so với cùng giờ hôm qua. Vượt ngưỡng thì admin nhận một thông báo trong app, mỗi loại tối đa 30 phút một tin. Không gửi khách. Ngưỡng chỉnh ở tab Cấu hình (admin.campaign_alert_*).',
+    fallback: false,
+    onWarning: 'Admin bắt đầu nhận thông báo cảnh báo trong app khi số liệu vượt ngưỡng. Đơn nền hôm qua thấp thì cảnh báo "đơn tụt" có thể nhiễu: xem ngưỡng trước ngày chạy.',
+    offWarning: 'Ngừng đo và ngừng báo. Trang Theo dõi 12.12 vẫn xem được như thường.',
+  },
+  {
     key: 'catalog.qa_enabled',
     label: 'Khối "Hỏi đáp" trên trang sản phẩm',
     description: 'Trang sản phẩm hiện tối đa 3 câu hỏi cộng đồng đã gắn món và đã có người trả lời, kèm nút "Đặt câu hỏi" mở khung soạn bài đã chọn sẵn món. Câu hỏi chờ duyệt hay chưa có trả lời không hiện.',

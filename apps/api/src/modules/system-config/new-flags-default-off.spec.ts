@@ -9,6 +9,7 @@ import { join } from 'node:path';
  */
 const FLAG_KEYS = [
   'admin.campaign_watch_enabled',
+  'admin.campaign_alert_enabled',
   'admin.review_funnel_enabled',
   'brands.follow_digest_enabled',
   'cart.waiting_card_enabled',
