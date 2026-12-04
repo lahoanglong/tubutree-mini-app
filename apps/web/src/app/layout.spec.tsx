@@ -135,6 +135,7 @@ describe('biểu tượng site và ảnh chia sẻ mặc định (BUYERWEB-16)',
 describe('RootLayout — viewport', () => {
   it('xin viewport-fit=cover, giữ width=device-width và scale 1', () => {
     expect(viewport).toMatchObject({ viewportFit: 'cover', width: 'device-width', initialScale: 1 });
+    expect(viewport.themeColor).toBe('#245E3E');
   });
 
   it('globals.css chừa đệm đáy theo --sticky-bar-h (thanh dính đáy tự đo), có mặc định cho lúc chưa đo', () => {
