@@ -308,3 +308,35 @@ describe('cờ build NEXT_PUBLIC_REF_CROSS_HOST_COOKIE (W324) phải tới đư�
     }
   });
 });
+
+describe('ops/vietnix-vhost-app.conf.redirect — vhost 301 dự phòng app.* → tubutree.com', () => {
+  const raw = repoFile('ops/vietnix-vhost-app.conf.redirect');
+  const code = raw
+    .split('\n')
+    .filter((l) => !l.trim().startsWith('#'))
+    .join('\n');
+
+  it('đầu tệp ghi rõ DỰ PHÒNG và không cài cùng cờ middleware', () => {
+    expect(raw.split('\n')[0]).toMatch(/^# DỰ PHÒNG, không cài cùng cờ LEGACY_APP_HOST_REDIRECT/);
+  });
+
+  it('301 giữ query (QSA) sang https://tubutree.com/, loại trừ acme-challenge, opengraph-image và callback đăng nhập', () => {
+    expect(code).toMatch(/RewriteRule \^\/\?\(\.\*\)\$ https:\/\/tubutree\.com\/\$1 \[QSA,L,R=301\]/);
+    for (const cond of ['!^/\\.well-known/acme-challenge/', '!^/opengraph-image', '!^/dang-nhap/(callback|google)']) {
+      expect(code).toContain(`RewriteCond %{REQUEST_URI} ${cond}`);
+    }
+  });
+
+  it('dùng cert app.* và không còn ProxyPass gốc "/" về 14000 (chỉ ProxyPass từng đường miễn)', () => {
+    expect(code).toContain('SSLCertificateFile /etc/letsencrypt/live/app.tubutree.com/fullchain.pem');
+    expect(code).toContain('SSLCertificateKeyFile /etc/letsencrypt/live/app.tubutree.com/privkey.pem');
+    const proxyPass = code.split('\n').filter((l) => /^\s*ProxyPass\s/.test(l));
+    expect(proxyPass.length).toBeGreaterThan(0);
+    for (const l of proxyPass) expect(l).not.toMatch(/^\s*ProxyPass \/ /);
+    expect(code).not.toMatch(/ProxyPassReverse \/ /);
+  });
+
+  it('tệp phase2 của app không bị đổi: vẫn ProxyPass / về 14000', () => {
+    expect(repoFile('ops/vietnix-vhost-app.conf.phase2')).toMatch(/^\s*ProxyPass \/ http:\/\/127\.0\.0\.1:14000\/ ttl=30$/m);
+  });
+});
