@@ -38,6 +38,11 @@ describe('parseSuperAdminPhones / superAdminAccess', () => {
     expect(superAdminAccess(null, A)).toEqual({ restricted: true, isSuperAdmin: false });
   });
 
+  it('số viết có khoảng trắng bên trong vẫn là MỘT số; phân tách bằng phẩy/chấm phẩy/xuống dòng', () => {
+    const { phones } = parseSuperAdminPhones(`${A}, 0900 000 002;\n+84 900 000 003`);
+    expect([...phones].sort()).toEqual([A, B, '0900000003']);
+  });
+
   it('env có giá trị nhưng toàn số sai: đóng (không ai là super admin), không mở', () => {
     const r = superAdminAccess({ phone: A, phoneVerifiedAt: VERIFIED }, 'abc,123');
     expect(r).toEqual({ restricted: true, isSuperAdmin: false });

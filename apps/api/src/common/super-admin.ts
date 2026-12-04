@@ -11,15 +11,23 @@ import { parseTypedVnPhone } from './phone';
  */
 const logger = new Logger('SuperAdmin');
 
+let lastWarned: string | null = null;
+
 export function parseSuperAdminPhones(raw: string | undefined | null): { restricted: boolean; phones: Set<string> } {
-  const items = (raw ?? '').split(/[,;\s]+/).map((s) => s.trim()).filter(Boolean);
+  // Tách theo dấu phẩy/chấm phẩy/xuống dòng (khoảng trắng trong một số như "0912 345 678" vẫn là một số).
+  const items = (raw ?? '').split(/[,;\n]+/).map((s) => s.trim()).filter(Boolean);
   if (items.length === 0) return { restricted: false, phones: new Set() };
   const phones = new Set<string>();
+  let invalid = 0;
   for (const it of items) {
     const p = parseTypedVnPhone(it);
     if (p) phones.add(p);
+    else invalid++;
   }
-  if (phones.size === 0) logger.warn('STAFF_SUPER_ADMIN_PHONES có giá trị nhưng không số nào hợp lệ: không ai là super admin');
+  if (invalid > 0 && lastWarned !== raw) {
+    lastWarned = raw ?? null;
+    logger.warn(`STAFF_SUPER_ADMIN_PHONES có ${invalid} mục không phải SĐT hợp lệ (bị bỏ qua)${phones.size === 0 ? ': không ai là super admin' : ''}`);
+  }
   return { restricted: true, phones };
 }
 
