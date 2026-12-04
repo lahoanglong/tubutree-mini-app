@@ -334,6 +334,10 @@ const RULES: Record<string, (key: string, v: unknown) => void> = {
   'notify.order_email_fallback_enabled': assertBoolean,
   'catalog.restock_alert_enabled': assertBoolean,
   'catalog.qa_enabled': assertBoolean,
+  // Chỉ nhận "memory" hoặc "redis": giá trị lạ trên máy chủ lặng lẽ thành memory (parseServerErrorStore), nên chặn ngay lúc lưu.
+  'ops.server_error_store': (k, v) => {
+    if (v !== 'memory' && v !== 'redis') throw fail(k, 'phải là "memory" hoặc "redis".');
+  },
   [QA_CUSTOMER_ANSWERS_KEY]: assertBoolean,
   [QA_EXPERT_GROUPS_KEY]: assertQaExpertGroups,
   'catalog.pancake_ignore_zero_stock': assertBoolean,
