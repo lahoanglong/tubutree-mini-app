@@ -221,6 +221,14 @@ export const FEATURE_FLAGS: FeatureFlag[] = [
     offWarning: 'Khối Hỏi đáp và nút Đặt câu hỏi biến khỏi trang sản phẩm. Câu hỏi đã đăng vẫn nằm trong Cộng đồng.',
   },
   {
+    key: 'catalog.refill_variant_ui_enabled',
+    label: 'Chip "Túi/Can Refill" cùng hàng chọn Loại ở trang sản phẩm',
+    description: 'Trang chai có cặp Refill: thêm lựa chọn "Túi Refill 1L" cạnh các phân loại của chai; chọn thì giá, tồn và nút mua đổi sang gói đã ghép. Giỏ, đơn và Pancake không đổi (gói vẫn là sản phẩm riêng). Cần bật thêm "Gợi ý gói Refill" (catalog.refill_first_enabled) làm nguồn cặp.',
+    fallback: false,
+    onWarning: 'Khách thấy chip Refill ở hàng chọn Loại và không còn chế độ "Túi Refill" riêng trong dải cách mua. Chai chưa ghép được cặp thì không có chip. Chỉ bật khi cờ "Gợi ý gói Refill" đã bật.',
+    offWarning: 'Trang sản phẩm về giao diện cũ (thẻ "Chọn túi Refill" trong dải cách mua). Giỏ và đơn không bị ảnh hưởng.',
+  },
+  {
     key: 'catalog.pancake_ignore_zero_stock',
     label: 'Giữ tồn Tubu khi Pancake báo 0',
     description: 'Pancake báo tồn 0 cho một phân loại mà Tubu còn hàng thì Tubu giữ nguyên số tồn đang có, chỉ ghi số 0 của Pancake để màn đối chiếu tồn thấy chỗ lệch. Áp cho đồng bộ 15 phút, nút đồng bộ ghi đè tồn kho, webhook tồn kho của Pancake và tồn MSS đẩy sang. Pancake báo số lớn hơn 0 thì Tubu lấy số đó trừ phần đơn app đang giữ như thường; đơn app vẫn trừ tồn Tubu.',

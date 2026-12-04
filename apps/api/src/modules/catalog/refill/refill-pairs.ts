@@ -4,6 +4,8 @@ import { foldVietnamese } from '../search-text';
 
 /** Cờ gợi ý đổi sang gói Refill cho khách đã có chai (giỏ và kệ "Mua lại món quen"). Tắt thì hai endpoint trả `{}`. */
 export const REFILL_FIRST_ENABLED_KEY = 'catalog.refill_first_enabled';
+/** Cờ chip "Túi/Can Refill" chung hàng chọn Loại ở trang sản phẩm (biến thể ảo ở lớp hiển thị, không gộp dữ liệu). Cần cả `catalog.refill_first_enabled` (nguồn cặp). Tắt = giao diện như trước. */
+export const REFILL_VARIANT_UI_ENABLED_KEY = 'catalog.refill_variant_ui_enabled';
 /** Cặp admin ghép tay, thắng luật tên: `[{"bottleSlug":"…","refillSlug":"…"}]`. */
 export const REFILL_PAIRS_OVERRIDE_KEY = 'catalog.refill_pairs_override';
 /** Slug không bao giờ được ghép (chai hay gói Refill đều được): `["slug-a","slug-b"]`. */
