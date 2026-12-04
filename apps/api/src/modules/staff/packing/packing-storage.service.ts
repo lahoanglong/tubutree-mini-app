@@ -1,6 +1,6 @@
 import { BadRequestException, Inject, Injectable, Optional, ServiceUnavailableException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { GetObjectCommand, HeadObjectCommand, PutObjectCommand, S3Client } from '@aws-sdk/client-s3';
+import { DeleteObjectCommand, GetObjectCommand, HeadObjectCommand, PutObjectCommand, S3Client } from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import type { Env } from '../../../config/env.validation';
 
@@ -83,6 +83,13 @@ export class PackingStorage {
       if (e.name === 'NotFound' || e.name === 'NoSuchKey' || e.$metadata?.httpStatusCode === 404) return null;
       throw err;
     }
+  }
+
+  /** Xoá tệp khỏi kho (không có tệp cũng không lỗi: xoá lặp lại an toàn). */
+  async delete(key: string): Promise<void> {
+    this.assertConfigured();
+    this.assertKeyShape(key);
+    await this.client().send(new DeleteObjectCommand({ Bucket: this.get('PACKING_R2_BUCKET'), Key: key }));
   }
 
   /** URL xem ký sẵn, sống tối đa 300 giây (số giây lớn hơn bị kẹp xuống). */

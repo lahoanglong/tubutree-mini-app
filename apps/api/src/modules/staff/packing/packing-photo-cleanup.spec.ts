@@ -1,0 +1,112 @@
+import 'reflect-metadata';
+import { ServiceUnavailableException } from '@nestjs/common';
+import { PACKING_PHOTOS_DAYS_KEY, PACKING_PHOTOS_ENABLED_KEY, PACKING_PHOTOS_PURGE_KEY } from '../../system-config/packing-photos';
+import { PACKING_CLEANUP_BATCH, PACKING_PENDING_MAX_AGE_MS, PackingPhotoCleanupService, packingRetentionDays } from './packing-photo-cleanup.service';
+import { PackingStorage } from './packing-storage.service';
+
+const NOW = new Date('2026-12-05T21:50:00Z');
+const DAY = 86_400_000;
+const FULL: Record<string, string> = { PACKING_R2_ACCOUNT_ID: 'a', PACKING_R2_ACCESS_KEY_ID: 'k', PACKING_R2_SECRET_ACCESS_KEY: 's', PACKING_R2_BUCKET: 'b', PACKING_R2_ENDPOINT: '' };
+
+function setup(opts: { flags?: Record<string, unknown>; pending?: Array<{ id: string; objectKey: string }>; expired?: Array<{ id: string; objectKey: string }>; deleteFails?: Set<string> } = {}) {
+  const pending = opts.pending ?? [{ id: 'p1', objectKey: 'packing/2026/12/p1.jpg' }];
+  const expired = opts.expired ?? [{ id: 'e1', objectKey: 'packing/2026/08/e1.jpg' }];
+  const where: Array<{ status: string }> = [];
+  const packingPhoto = {
+    count: jest.fn(async ({ where: w }: { where: { status: string } }) => (w.status === 'PENDING' ? pending.length : expired.length)),
+    findMany: jest.fn(async ({ where: w }: { where: { status: string } }) => {
+      where.push(w);
+      return w.status === 'PENDING' ? pending : expired;
+    }),
+    deleteMany: jest.fn(async () => ({ count: 1 })),
+  };
+  const prisma = { packingPhoto, $queryRaw: jest.fn(async () => [{ locked: true }]), $executeRaw: jest.fn(async () => 1) };
+  const storage = new PackingStorage({ get: (k: string) => FULL[k] ?? '' } as never);
+  const del = jest.spyOn(storage, 'delete').mockImplementation(async (key: string) => {
+    if (opts.deleteFails?.has(key)) throw new Error('r2 down');
+  });
+  const flags: Record<string, unknown> = { [PACKING_PHOTOS_ENABLED_KEY]: true, ...(opts.flags ?? {}) };
+  const config = { get: jest.fn(async (k: string, d: unknown) => (k in flags ? flags[k] : d)) };
+  const svc = new PackingPhotoCleanupService(prisma as never, storage, config as never);
+  return { svc, packingPhoto, del, config };
+}
+
+describe('packingRetentionDays', () => {
+  it.each([[90, 90], [365, 365], [10, 30], [0, 30], [-5, 30], [45.9, 45], ['90', 90], [null, 90], [undefined, 90], [NaN, 90]])('%p → %p (sàn 30, rác → 90)', (raw, want) => {
+    expect(packingRetentionDays(raw)).toBe(want);
+  });
+});
+
+describe('PackingPhotoCleanupService (TB-88 hạn lưu)', () => {
+  it('cờ xoá TẮT (mặc định): chỉ đếm, không xoá tệp, không xoá dòng', async () => {
+    const { svc, packingPhoto, del } = setup();
+    expect(await svc.runOnce(NOW)).toEqual({ purge: false, pendingFound: 1, expiredFound: 1, deleted: 0, failed: 0 });
+    expect(del).not.toHaveBeenCalled();
+    expect(packingPhoto.deleteMany).not.toHaveBeenCalled();
+    expect(packingPhoto.findMany).not.toHaveBeenCalled();
+  });
+
+  it.each([['true'], [1], ['yes'], [null]])('cờ %p không phải boolean true → vẫn chỉ đếm', async (v) => {
+    const { svc, del } = setup({ flags: { [PACKING_PHOTOS_PURGE_KEY]: v } });
+    expect((await svc.runOnce(NOW)).purge).toBe(false);
+    expect(del).not.toHaveBeenCalled();
+  });
+
+  it('cờ BẬT: xoá tệp rồi xoá dòng, cả PENDING quá 1 ngày lẫn UPLOADED quá hạn', async () => {
+    const { svc, packingPhoto, del } = setup({ flags: { [PACKING_PHOTOS_PURGE_KEY]: true } });
+    expect(await svc.runOnce(NOW)).toEqual({ purge: true, pendingFound: 1, expiredFound: 1, deleted: 2, failed: 0 });
+    expect(del.mock.calls.map((c) => c[0])).toEqual(['packing/2026/12/p1.jpg', 'packing/2026/08/e1.jpg']);
+    expect(packingPhoto.deleteMany.mock.calls.map((c) => (c as unknown as [{ where: { id: string; status: string } }])[0].where)).toEqual([
+      { id: 'p1', status: 'PENDING' },
+      { id: 'e1', status: 'UPLOADED' },
+    ]);
+  });
+
+  it('mốc cắt: PENDING > 1 ngày; UPLOADED > số ngày cấu hình (mặc định 90, kẹp sàn 30) tính từ lúc xác nhận', async () => {
+    const a = setup({ flags: { [PACKING_PHOTOS_PURGE_KEY]: true } });
+    await a.svc.runOnce(NOW);
+    const [pend, exp] = a.packingPhoto.findMany.mock.calls.map((c) => (c as unknown as [{ where: Record<string, unknown>; take: number }])[0]);
+    expect(pend!.where).toEqual({ status: 'PENDING', createdAt: { lt: new Date(NOW.getTime() - PACKING_PENDING_MAX_AGE_MS) } });
+    expect(exp!.where).toMatchObject({ status: 'UPLOADED', OR: [{ confirmedAt: { lt: new Date(NOW.getTime() - 90 * DAY) } }, { confirmedAt: null, createdAt: { lt: new Date(NOW.getTime() - 90 * DAY) } }] });
+    expect(exp!.take).toBe(PACKING_CLEANUP_BATCH);
+    const b = setup({ flags: { [PACKING_PHOTOS_PURGE_KEY]: true, [PACKING_PHOTOS_DAYS_KEY]: 1 } });
+    await b.svc.runOnce(NOW);
+    const e2 = (b.packingPhoto.findMany.mock.calls[1] as unknown as [{ where: { OR: Array<{ confirmedAt?: { lt: Date } }> } }])[0];
+    expect(e2.where.OR[0]!.confirmedAt!.lt).toEqual(new Date(NOW.getTime() - 30 * DAY));
+  });
+
+  it('xoá tệp lỗi: GIỮ dòng (đêm sau thử lại), đếm failed, vẫn xoá các dòng khác', async () => {
+    const { svc, packingPhoto } = setup({ flags: { [PACKING_PHOTOS_PURGE_KEY]: true }, deleteFails: new Set(['packing/2026/12/p1.jpg']) });
+    expect(await svc.runOnce(NOW)).toMatchObject({ deleted: 1, failed: 1 });
+    expect(packingPhoto.deleteMany).toHaveBeenCalledTimes(1);
+  });
+
+  it('dòng đã đổi trạng thái giữa chừng (PENDING → UPLOADED): deleteMany lọc theo trạng thái nên không xoá nhầm', async () => {
+    const { svc, packingPhoto } = setup({ flags: { [PACKING_PHOTOS_PURGE_KEY]: true }, expired: [] });
+    packingPhoto.deleteMany.mockResolvedValueOnce({ count: 0 });
+    expect((await svc.runOnce(NOW)).deleted).toBe(0);
+  });
+
+  it('chưa cấu hình kho: tick không làm gì; cờ ảnh chưa từng bật: không làm gì', async () => {
+    const off = setup({ flags: { [PACKING_PHOTOS_ENABLED_KEY]: false } });
+    const spy = jest.spyOn(off.svc, 'runOnce');
+    await off.svc.tick();
+    expect(spy).not.toHaveBeenCalled();
+    const s = setup();
+    jest.spyOn(PackingStorage.prototype, 'isConfigured').mockReturnValueOnce(false);
+    const spy2 = jest.spyOn(s.svc, 'runOnce');
+    await s.svc.tick();
+    expect(spy2).not.toHaveBeenCalled();
+  });
+});
+
+describe('PackingStorage.delete', () => {
+  it('thiếu env → 503, không gọi mạng; đủ env → gửi DeleteObject đúng khoá', async () => {
+    const send = jest.fn().mockResolvedValue({});
+    await expect(new PackingStorage({ get: () => '' } as never, { send } as never).delete('packing/2026/12/a.jpg')).rejects.toBeInstanceOf(ServiceUnavailableException);
+    expect(send).not.toHaveBeenCalled();
+    await new PackingStorage({ get: (k: string) => FULL[k] ?? '' } as never, { send } as never).delete('packing/2026/12/a.jpg');
+    expect(send.mock.calls[0]![0].input).toEqual({ Bucket: 'b', Key: 'packing/2026/12/a.jpg' });
+    await expect(new PackingStorage({ get: (k: string) => FULL[k] ?? '' } as never, { send } as never).delete('../x')).rejects.toThrow();
+  });
+});

@@ -1,5 +1,5 @@
 import { BadRequestException } from '@nestjs/common';
-import { PACKING_PHOTOS_ENABLED_KEY } from '../system-config/packing-photos';
+import { PACKING_PHOTOS_ENABLED_KEY, PACKING_PHOTOS_PURGE_KEY } from '../system-config/packing-photos';
 import { MAX_TTL_HOURS, MIN_TTL_HOURS, PENDING_PAYMENT_TTL_KEY } from '../orders/pending-payment-expiry.cron';
 import { STAFF_PERMISSIONS } from '../../common/staff-permissions';
 import { QA_CUSTOMER_ANSWERS_KEY, QA_EXPERT_GROUPS_KEY } from '../feed/product-questions.service';
@@ -380,6 +380,7 @@ const RULES: Record<string, (key: string, v: unknown) => void> = {
   'catalog.refill_variant_ui_enabled': assertBoolean,
   'catalog.pancake_ignore_zero_stock': assertBoolean,
   [PACKING_PHOTOS_ENABLED_KEY]: assertBoolean,
+  [PACKING_PHOTOS_PURGE_KEY]: assertBoolean,
   [SEARCH_FUZZY_FLAG]: assertBoolean,
   [SEARCH_POPULAR_FLAG]: assertBoolean,
   [SEARCH_POPULAR_TERMS_KEY]: assertPopularTerms,

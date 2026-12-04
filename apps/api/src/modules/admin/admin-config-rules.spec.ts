@@ -243,6 +243,13 @@ describe('validateAdminConfigValue', () => {
     ok('misc.anything', { a: 1 });
   });
 
+  it('cờ retention.packing_photos_purge_enabled: chỉ nhận boolean', () => {
+    expect(hasAdminConfigRule('retention.packing_photos_purge_enabled')).toBe(true);
+    ok('retention.packing_photos_purge_enabled', true);
+    bad('retention.packing_photos_purge_enabled', 'true');
+    bad('retention.packing_photos_purge_enabled', 1);
+  });
+
   it('cờ packing.photos_enabled (TB-25): chỉ nhận boolean', () => {
     expect(hasAdminConfigRule('packing.photos_enabled')).toBe(true);
     ok('packing.photos_enabled', true);

@@ -17,6 +17,7 @@ import { AdminPayrollCapabilitiesController } from './payroll/admin-payroll-capa
 import { AdminPayrollController } from './payroll/admin-payroll.controller';
 import { PackingLookupController } from './packing/packing-lookup.controller';
 import { PackingLookupService } from './packing/packing-lookup.service';
+import { PackingPhotoCleanupService } from './packing/packing-photo-cleanup.service';
 import { PackingPhotosController } from './packing/packing-photos.controller';
 import { PackingPhotosService } from './packing/packing-photos.service';
 import { PackingStorage } from './packing/packing-storage.service';
@@ -35,7 +36,7 @@ import { PackingStorage } from './packing/packing-storage.service';
     PackingLookupController,
     PackingPhotosController,
   ],
-  providers: [RbacService, ShiftsService, AttendanceService, AttendanceJob, PayrollService, PayrollJob, PackingLookupService, PackingStorage, PackingPhotosService],
+  providers: [RbacService, ShiftsService, AttendanceService, AttendanceJob, PayrollService, PayrollJob, PackingLookupService, PackingStorage, PackingPhotosService, PackingPhotoCleanupService],
   exports: [RbacService, ShiftsService, AttendanceService, PayrollService],
 })
 export class StaffModule {}

@@ -1,0 +1,105 @@
+import { Injectable, Logger } from '@nestjs/common';
+import { Cron } from '@nestjs/schedule';
+import { CRON_TZ } from '../../../common/cron-tz';
+import { runExclusive } from '../../../common/cron-leader/run-exclusive';
+import { markCronSkipped, TrackCron } from '../../../common/cron-run/track-cron';
+import { PrismaService } from '../../../prisma/prisma.service';
+import { PACKING_PHOTOS_DAYS_KEY, PACKING_PHOTOS_ENABLED_KEY, PACKING_PHOTOS_PURGE_KEY } from '../../system-config/packing-photos';
+import { SystemConfigService } from '../../system-config/system-config.service';
+import { PackingStorage } from './packing-storage.service';
+
+const DEFAULT_DAYS = 90;
+export const PACKING_PHOTOS_MIN_DAYS = 30;
+/** Ảnh tải lên dở (xin URL nhưng không bao giờ xác nhận) quá chừng này thì dọn. */
+export const PACKING_PENDING_MAX_AGE_MS = 24 * 3_600_000;
+export const PACKING_CLEANUP_BATCH = 100;
+const DAY_MS = 24 * 3_600_000;
+
+export interface PackingCleanupStats {
+  purge: boolean;
+  pendingFound: number;
+  expiredFound: number;
+  deleted: number;
+  failed: number;
+}
+
+/** Số ngày giữ đọc từ cấu hình, kẹp xuống sàn 30: lỡ đặt 0/1 ngày thì không xoá sạch ảnh ngay đêm sau. Rác/không phải số: mặc định 90. */
+export function packingRetentionDays(raw: unknown): number {
+  const n = typeof raw === 'number' && Number.isFinite(raw) ? Math.floor(raw) : DEFAULT_DAYS;
+  return Math.max(PACKING_PHOTOS_MIN_DAYS, n);
+}
+
+/**
+ * Dọn ảnh đóng gói (TB-88, hạn lưu). Ảnh có thể lộ nhãn giao hàng của khách nên không giữ mãi. Chạy 04:50 mỗi đêm; cờ `retention.packing_photos_purge_enabled`
+ * TẮT (mặc định) thì chỉ ĐẾM. Bật: xoá tệp trên kho trước, chỉ khi xoá được mới xoá dòng (lỗi kho → giữ dòng, đêm sau thử lại), theo lô giới hạn.
+ * Dọn hai loại: (1) PENDING quá 1 ngày (không xác nhận), (2) UPLOADED quá số ngày giữ tính từ lúc xác nhận (kể cả ảnh đã ẩn).
+ */
+@Injectable()
+export class PackingPhotoCleanupService {
+  private readonly logger = new Logger(PackingPhotoCleanupService.name);
+  private running = false;
+
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly storage: PackingStorage,
+    private readonly config: SystemConfigService,
+  ) {}
+
+  @Cron('50 4 * * *', { timeZone: CRON_TZ })
+  @TrackCron()
+  async tick(): Promise<void> {
+    if (this.running) {
+      markCronSkipped('RUNNING');
+      return;
+    }
+    this.running = true;
+    try {
+      // Tính năng ảnh chưa từng bật thì không có gì để dọn.
+      if ((await this.config.get<unknown>(PACKING_PHOTOS_ENABLED_KEY, false)) !== true && (await this.config.get<unknown>(PACKING_PHOTOS_PURGE_KEY, false)) !== true) return;
+      if (!this.storage.isConfigured()) {
+        markCronSkipped('NOT_CONFIGURED');
+        return;
+      }
+      const run = await runExclusive(this.prisma, 'cron:packing.photo_cleanup', () => this.runOnce(new Date()));
+      if (!run.acquired) {
+        markCronSkipped('LOCKED');
+        return;
+      }
+      this.logger.log(`packing_photo_cleanup ${JSON.stringify(run.value)}`);
+    } catch (err) {
+      this.logger.error(`Dọn ảnh đóng gói lỗi: ${err instanceof Error ? err.message : String(err)}`);
+    } finally {
+      this.running = false;
+    }
+  }
+
+  async runOnce(now: Date): Promise<PackingCleanupStats> {
+    const purge = (await this.config.get<unknown>(PACKING_PHOTOS_PURGE_KEY, false)) === true;
+    const days = packingRetentionDays(await this.config.get<unknown>(PACKING_PHOTOS_DAYS_KEY, DEFAULT_DAYS));
+    const pendingCutoff = new Date(now.getTime() - PACKING_PENDING_MAX_AGE_MS);
+    const expiredCutoff = new Date(now.getTime() - days * DAY_MS);
+    const pendingWhere = { status: 'PENDING' as const, createdAt: { lt: pendingCutoff } };
+    const expiredWhere = { status: 'UPLOADED' as const, OR: [{ confirmedAt: { lt: expiredCutoff } }, { confirmedAt: null, createdAt: { lt: expiredCutoff } }] };
+    const stats: PackingCleanupStats = { purge, pendingFound: 0, expiredFound: 0, deleted: 0, failed: 0 };
+    if (!purge) {
+      [stats.pendingFound, stats.expiredFound] = await Promise.all([this.prisma.packingPhoto.count({ where: pendingWhere }), this.prisma.packingPhoto.count({ where: expiredWhere })]);
+      return stats;
+    }
+    for (const [where, field] of [[pendingWhere, 'pendingFound'], [expiredWhere, 'expiredFound']] as const) {
+      const rows = await this.prisma.packingPhoto.findMany({ where, orderBy: { createdAt: 'asc' }, take: PACKING_CLEANUP_BATCH, select: { id: true, objectKey: true } });
+      stats[field] = rows.length;
+      for (const row of rows) {
+        try {
+          await this.storage.delete(row.objectKey);
+        } catch {
+          stats.failed++;
+          continue;
+        }
+        // Chỉ xoá khi dòng vẫn ở đúng trạng thái đã chọn (đã xác nhận giữa chừng thì giữ).
+        const res = await this.prisma.packingPhoto.deleteMany({ where: { id: row.id, status: where.status } });
+        stats.deleted += res.count;
+      }
+    }
+    return stats;
+  }
+}
