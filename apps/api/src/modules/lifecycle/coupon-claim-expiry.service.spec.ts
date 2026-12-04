@@ -186,5 +186,10 @@ describe('CouponClaimExpiryService: cổng đồng ý TB-17 (cờ notify.promo_r
     await on.svc.processPages(NOW);
     const params = (q: jest.Mock) => (q.mock.calls[0]!.slice(1) as unknown[]).filter((v) => !isSqlFragment(v));
     expect(params(on.queryRaw)).toEqual(params(off.queryRaw));
+    // Đoạn thêm (và đoạn rỗng khi cờ tắt) không mang tham số nào: chèn tham số vào đó sẽ làm lệch số tham số của truy vấn.
+    const nested = (q: jest.Mock) => (q.mock.calls[0]!.slice(1) as unknown[]).filter(isSqlFragment).filter((f) => (f as { strings: readonly string[] }).strings.join('').includes('notifyPromoAt'));
+    expect(nested(on.queryRaw)).toHaveLength(1);
+    expect((nested(on.queryRaw)[0] as { values: unknown[] }).values).toEqual([]);
+    expect(nested(off.queryRaw)).toHaveLength(0);
   });
 });

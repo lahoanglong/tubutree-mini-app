@@ -148,6 +148,10 @@ describe('MssCartEventRecorder.onCartAbandonReminded', () => {
     await b.recorder.onCartAbandonReminded(input(), NOW);
     expect(warn).toHaveBeenCalledWith(expect.stringContaining('source=now'));
     warn.mockClear();
+    // Lượt dừng ở kênh ZNS (không ghi dòng nào) không được đếm là "dùng mốc thay thế".
+    const z = setup({ user: { ...okUser, notifyPromoAt: null }, template: { channel: 'ZNS', zaloTemplateId: 'zt' }, requireConfirmed: false });
+    await expect(z.recorder.onCartAbandonReminded(input(), NOW)).resolves.toBe('zns_channel');
+    expect(warn).not.toHaveBeenCalled();
     const c = setup({ user: okUser, requireConfirmed: false });
     await c.recorder.onCartAbandonReminded(input(), NOW);
     expect(warn).not.toHaveBeenCalled();

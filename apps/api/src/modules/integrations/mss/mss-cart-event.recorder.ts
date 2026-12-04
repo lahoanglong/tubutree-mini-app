@@ -94,9 +94,6 @@ export class MssCartEventRecorder {
     const consent = cartConsentOf(user, now, await loadPromoRequireConfirmed(this.config));
     if (typeof consent === 'string') return consent;
     if (await hasPendingDeletionRequest(this.prisma, input.userId)) return 'deletion_pending';
-    // TB-17: payload giữ nguyên, nhưng mỗi lần phải dùng mốc thay thế cho consent.at (khách cũ chưa có mốc khuyến mãi) thì ghi cảnh báo để thấy quy mô.
-    const atSource = cartConsentAtSource(user);
-    if (atSource !== 'promo') this.logger.warn(`mss_cart_consent_at_fallback user=${input.userId} source=${atSource}: khách chưa có notifyPromoAt, consent.at dùng mốc thay thế`);
 
     const tpl = await this.prisma.notificationTemplate.findUnique({ where: { code: CART_ABANDONED_TEMPLATE }, select: { channel: true, zaloTemplateId: true } });
     if (tpl?.channel === 'ZNS' && tpl.zaloTemplateId) return 'zns_channel';
@@ -124,7 +121,8 @@ export class MssCartEventRecorder {
       throw err;
     }
 
-    return this.prisma.$transaction(async (tx) => {
+    const atSource = cartConsentAtSource(user);
+    const outcome = await this.prisma.$transaction(async (tx) => {
       // Hai lượt nhắc chồng nhau (hai instance, hai giỏ của cùng khách) đếm rồi chèn tuần tự theo khách: trần 7 ngày không bị vượt.
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`mss-cart:${input.userId}`}))`;
       const live = await tx.mssCartEvent.count({
@@ -162,5 +160,11 @@ export class MssCartEventRecorder {
       });
       return created.count === 1 ? ('recorded' as const) : ('duplicate' as const);
     });
+    // TB-17: payload giữ nguyên, nhưng mỗi lần một dòng THẬT được ghi mà consent.at phải dùng mốc thay thế (khách cũ chưa có mốc khuyến mãi) thì ghi
+    // cảnh báo để thấy quy mô; chỉ đếm dòng đã ghi, không đếm lượt dừng ở kênh ZNS, thân lỗi hay trùng.
+    if (outcome === 'recorded' && atSource !== 'promo') {
+      this.logger.warn(`mss_cart_consent_at_fallback user=${input.userId} source=${atSource}: khách chưa có notifyPromoAt, consent.at dùng mốc thay thế`);
+    }
+    return outcome;
   }
 }
