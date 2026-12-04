@@ -77,8 +77,10 @@ describe('W42: checkout tiêu lô MARKETPLACE dưới tải song song (real Post
     const row = await prisma.order.findUniqueOrThrow({ where: { id: (order as { id: string }).id } });
     expect(row).toMatchObject({ pointsUsed: 30_000, pointsUsedMarketplace: 15_000, pointsUsedConverted: 10_000 });
     expect(await lotsOf(prisma, u.id)).toEqual({ pointsBalance: 95_000, pointsConvertedBalance: 0, pointsMarketplaceBalance: 0 });
-    const rows = await prisma.pointsTransaction.findMany({ where: { userId: u.id, refId: row.id }, orderBy: { reason: 'asc' } });
-    expect(rows.map((r) => [r.reason.split(':')[0], r.lot, r.delta])).toEqual([
+    // Không dựa vào thứ tự sắp của DB (so sánh chuỗi phụ thuộc collation: ':' và '_' xếp khác nhau giữa C và en_US).
+    const rows = await prisma.pointsTransaction.findMany({ where: { userId: u.id, refId: row.id } });
+    const byReason = (a: string[], b: string[]) => (a[0]! < b[0]! ? -1 : a[0]! > b[0]! ? 1 : 0);
+    expect(rows.map((r) => [r.reason.split(':')[0]!, r.lot as string, r.delta] as [string, string, number]).sort((a, b) => byReason(a as never, b as never))).toEqual([
       ['ORDER_REDEEM', 'STANDARD', -5_000],
       ['ORDER_REDEEM_CONVERTED', 'CONVERTED', -10_000],
       ['ORDER_REDEEM_MARKETPLACE', 'MARKETPLACE', -15_000],
