@@ -40,6 +40,13 @@ describe('validateAdminConfigValue', () => {
     bad('loyalty.checkin_points', '1,1,1,1,1,1,2');
   });
 
+  it('cổng đồng ý tin khuyến mãi (TB-07): chỉ nhận boolean (máy chủ đọc đúng true, "true"/1 sẽ lặng lẽ thành tắt)', () => {
+    ok('notify.promo_require_confirmed_enabled', true);
+    ok('notify.promo_require_confirmed_enabled', false);
+    bad('notify.promo_require_confirmed_enabled', 'true');
+    bad('notify.promo_require_confirmed_enabled', 1);
+  });
+
   it('công tắc boolean: shipping.gomdon.recycling_enabled, loyalty.pos_credit_enabled', () => {
     ok('shipping.gomdon.recycling_enabled', true);
     ok('loyalty.pos_credit_enabled', false);

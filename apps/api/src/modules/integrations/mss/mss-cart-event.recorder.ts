@@ -1,4 +1,6 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger, Optional } from '@nestjs/common';
+import { SystemConfigService } from '../../system-config/system-config.service';
+import { loadPromoRequireConfirmed } from '../../notifications/notification-categories';
 import { PrismaService } from '../../../prisma/prisma.service';
 import { MssHealthService } from './mss-health.service';
 import { buildCartAbandonedBody, MssCartBodyError } from './mss-cart-event-body';
@@ -54,6 +56,7 @@ export class MssCartEventRecorder {
   constructor(
     private readonly prisma: PrismaService,
     private readonly health: MssHealthService,
+    @Optional() private readonly config?: SystemConfigService,
   ) {}
 
   async onCartAbandonReminded(input: CartAbandonRemindedInput, now: Date = new Date()): Promise<MssCartRecordOutcome> {
@@ -87,7 +90,7 @@ export class MssCartEventRecorder {
       },
     });
     if (!user) return 'not_found';
-    const consent = cartConsentOf(user, now);
+    const consent = cartConsentOf(user, now, await loadPromoRequireConfirmed(this.config));
     if (typeof consent === 'string') return consent;
     if (await hasPendingDeletionRequest(this.prisma, input.userId)) return 'deletion_pending';
 

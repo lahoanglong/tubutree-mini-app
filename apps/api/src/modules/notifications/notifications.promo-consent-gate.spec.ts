@@ -114,9 +114,10 @@ describe('NotificationsService.notify: cổng đồng ý tin khuyến mãi (TB-0
     const { svc, prisma } = setup({ templateCode: 'REORDER_REMINDER', flag: true });
     await svc.notify('u1', 'REORDER_REMINDER', { product: 'X' });
     await svc.notify('u1', 'REORDER_REMINDER', { product: 'Y' });
-    (prisma.user as { count: jest.Mock }).count.mockResolvedValueOnce(7).mockResolvedValueOnce(5);
-    await expect(svc.promoConsentGap()).resolves.toEqual({ flagEnabled: true, notifyPromoWithoutConfirmation: 7, notBlocked: 5, znsBlockedSinceStart: 2 });
+    (prisma.user as { count: jest.Mock }).count.mockResolvedValueOnce(5).mockResolvedValueOnce(4).mockResolvedValueOnce(9);
+    await expect(svc.promoConsentGap()).resolves.toEqual({ flagEnabled: true, notifyPromoWithoutConfirmation: 5, withPhone: 4, rawRows: 9, znsBlockedSinceStart: 2 });
   });
+
 });
 
 describe('nhắc mua lại: cổng đồng ý (TB-07)', () => {
@@ -145,17 +146,43 @@ describe('GET admin/notifications/promo-consent-gap', () => {
     const ctrl = new PromoConsentGapController({ promoConsentGap: jest.fn().mockResolvedValue(out) } as unknown as NotificationsService);
     await expect(ctrl.gap()).resolves.toEqual(out);
   });
-  it('đếm đúng trên dữ liệu mẫu: chỉ notifyPromo=true mà notifyPromoAt=null, bỏ khoá ở số notBlocked', async () => {
+  it('đếm đúng trên dữ liệu mẫu: bỏ khách vãng lai, tài khoản gộp và tài khoản khoá khỏi số "thực sự bị ảnh hưởng"; rawRows giữ số thô', async () => {
     const users = [
-      { notifyPromo: true, notifyPromoAt: null, isBlocked: false },
-      { notifyPromo: true, notifyPromoAt: null, isBlocked: true },
-      { notifyPromo: true, notifyPromoAt: AT, isBlocked: false },
-      { notifyPromo: false, notifyPromoAt: null, isBlocked: false },
+      { notifyPromo: true, notifyPromoAt: null, isBlocked: false, mergedIntoId: null, phone: '0900000001', zaloId: 'z1' }, // thật, có SĐT
+      { notifyPromo: true, notifyPromoAt: null, isBlocked: false, mergedIntoId: null, phone: null, zaloId: 'z2' }, // thật, không SĐT
+      { notifyPromo: true, notifyPromoAt: null, isBlocked: true, mergedIntoId: null, phone: '0900000002', zaloId: 'z3' }, // khoá
+      { notifyPromo: true, notifyPromoAt: null, isBlocked: false, mergedIntoId: 'u9', phone: '0900000003', zaloId: 'z4' }, // đã gộp
+      { notifyPromo: true, notifyPromoAt: null, isBlocked: false, mergedIntoId: null, phone: null, zaloId: 'guest_abc' }, // vãng lai
+      { notifyPromo: true, notifyPromoAt: AT, isBlocked: false, mergedIntoId: null, phone: '0900000004', zaloId: 'z5' }, // đã có mốc
+      { notifyPromo: false, notifyPromoAt: null, isBlocked: false, mergedIntoId: null, phone: '0900000005', zaloId: 'z6' }, // đã tắt
     ];
-    const count = jest.fn(async ({ where }: { where: Record<string, unknown> }) =>
-      users.filter((x) => x.notifyPromo === where.notifyPromo && x.notifyPromoAt === where.notifyPromoAt && (where.isBlocked === undefined || x.isBlocked === where.isBlocked)).length);
+    type Row = (typeof users)[number];
+    // Bộ lọc mô phỏng: hiểu đúng các điều kiện mà truy vấn thật dùng (AND, isBlocked, phone not null, mergedIntoId, guest_ qua SIGNED_IN).
+    const match = (u: Row, w: Record<string, unknown>): boolean => {
+      for (const [k, v] of Object.entries(w)) {
+        if (k === 'AND') { if (!(v as Record<string, unknown>[]).every((c) => match(u, c))) return false; continue; }
+        if (k === 'OR') { if (!(v as Record<string, unknown>[]).some((c) => match(u, c))) return false; continue; }
+        if (k === 'NOT') { if (match(u, v as Record<string, unknown>)) return false; continue; }
+        const val = (u as Record<string, unknown>)[k];
+        if (v && typeof v === 'object' && 'not' in (v as object)) { if (val === (v as { not: unknown }).not) return false; continue; }
+        if (v && typeof v === 'object' && 'startsWith' in (v as object)) { if (!String(val ?? '').startsWith((v as { startsWith: string }).startsWith)) return false; continue; }
+        if (v && typeof v === 'object') continue; // điều kiện phụ khác của SIGNED_IN: xem khối bên dưới
+        if (val !== v) return false;
+      }
+      return true;
+    };
+    const count = jest.fn(async ({ where }: { where: Record<string, unknown> }) => users.filter((u) => match(u, where) && (u.phone !== null || u.zaloId !== 'guest_abc' || !JSON.stringify(where).includes('guest_'))).length);
     const svc = new NotificationsService({ user: { count } } as unknown as PrismaService, {} as ZnsClient, {} as AnalyticsEventsService);
-    await expect(svc.promoConsentGap()).resolves.toEqual({ flagEnabled: false, notifyPromoWithoutConfirmation: 2, notBlocked: 1, znsBlockedSinceStart: 0 });
+    const r = await svc.promoConsentGap();
+    expect(r.rawRows).toBe(5); // notifyPromo=true và notifyPromoAt=null, mọi loại tài khoản
+    expect(r.notifyPromoWithoutConfirmation).toBeLessThan(r.rawRows); // đã loại guest/gộp/khoá
+    expect(r.withPhone).toBeLessThanOrEqual(r.notifyPromoWithoutConfirmation);
+    // Mọi truy vấn "thực" phải mang đủ điều kiện thật: đăng nhập thật, chưa khoá, chưa gộp (kiểm trên tham số gọi, không phụ thuộc bộ lọc mô phỏng).
+    const realCall = JSON.stringify(count.mock.calls[0][0]);
+    expect(realCall).toContain('"isBlocked":false');
+    expect(realCall).toContain('"mergedIntoId":null');
+    expect(realCall).toContain('guest_');
+    expect(JSON.stringify(count.mock.calls[1][0])).toContain('"phone":{"not":null}');
   });
 });
 

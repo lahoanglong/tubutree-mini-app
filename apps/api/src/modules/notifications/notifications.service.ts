@@ -14,10 +14,11 @@ import { withQueueTimeout } from '../../jobs/queue-timeout';
 import { AnalyticsEventsService } from '../analytics/analytics-events.service';
 import { SystemConfigService } from '../system-config/system-config.service';
 import { maskFreeTextForCustomer } from './notification-free-text';
+import { SIGNED_IN_ACTIVE_USER_WHERE } from '../../common/real-user';
 import { startOfNextVnMonth, startOfVnMonth, VN_OFFSET_MS } from '../../common/vn-time';
 import { getTemplateCached } from './notification-template-cache';
 import { NOTIFICATION_DISMISSED } from './notification-feed.service';
-import { isAllowedByPrefs, isSuppressedWhileDeletionPending, notificationCategory, promoAllowed, PROMO_REQUIRE_CONFIRMED_KEY, type NotificationPrefs } from './notification-categories';
+import { isAllowedByPrefs, isSuppressedWhileDeletionPending, loadPromoRequireConfirmed, notificationCategory, promoAllowed, type NotificationPrefs } from './notification-categories';
 import { hasPendingDeletionRequest } from './pending-deletion';
 import { MARKETING_TEMPLATE_CODES } from './notification-templates-admin.service';
 import { captureServerError } from '../../config/sentry';
@@ -973,25 +974,33 @@ export class NotificationsService {
 
   /** Cờ cổng đồng ý tin khuyến mãi (mặc định tắt; đọc lỗi hoặc không có config = tắt như cũ). */
   async promoRequireConfirmed(): Promise<boolean> {
-    if (!this.config) return false;
-    try {
-      return (await this.config.get<unknown>(PROMO_REQUIRE_CONFIRMED_KEY, false)) === true;
-    } catch {
-      return false;
-    }
+    return loadPromoRequireConfirmed(this.config);
   }
 
   /**
    * Chỉ đọc, cho admin: số khách đang bật nhận khuyến mãi (mặc định từ trước) nhưng chưa có mốc đồng ý, tức số khách sẽ NGỪNG nhận ZNS khuyến mãi và
-   * nhắc mua lại khi bật cổng. `notBlocked` bỏ tài khoản đã khoá (vốn không nhận tin).
+   * nhắc mua lại khi bật cổng. Số chính chỉ tính khách đăng nhập thật, chưa khoá, chưa gộp (không đếm khách vãng lai `guest_`).
    */
-  async promoConsentGap(): Promise<{ flagEnabled: boolean; notifyPromoWithoutConfirmation: number; notBlocked: number; znsBlockedSinceStart: number }> {
-    const [flagEnabled, total, notBlocked] = await Promise.all([
+  async promoConsentGap(): Promise<{
+    flagEnabled: boolean;
+    /** Khách đăng nhập thật, chưa khoá, chưa bị gộp: số khách THỰC SỰ sẽ ngừng nhận ZNS khuyến mãi và nhắc mua lại khi bật cổng. */
+    notifyPromoWithoutConfirmation: number;
+    /** Trong số trên, khách có SĐT (kênh ZNS tới được). */
+    withPhone: number;
+    /** Số dòng users thô notifyPromo=true mà notifyPromoAt=null, gồm cả khách vãng lai (guest_), tài khoản đã gộp và tài khoản khoá. */
+    rawRows: number;
+    /** Chỉ của tiến trình này, về 0 khi khởi động lại; không dùng để quyết định. */
+    znsBlockedSinceStart: number;
+  }> {
+    const gapWhere = { notifyPromo: true, notifyPromoAt: null } as const;
+    const real = { AND: [SIGNED_IN_ACTIVE_USER_WHERE, { ...gapWhere, mergedIntoId: null }] };
+    const [flagEnabled, notifyPromoWithoutConfirmation, withPhone, rawRows] = await Promise.all([
       this.promoRequireConfirmed(),
-      this.prisma.user.count({ where: { notifyPromo: true, notifyPromoAt: null } }),
-      this.prisma.user.count({ where: { notifyPromo: true, notifyPromoAt: null, isBlocked: false } }),
+      this.prisma.user.count({ where: real }),
+      this.prisma.user.count({ where: { AND: [real, { phone: { not: null } }] } }),
+      this.prisma.user.count({ where: gapWhere }),
     ]);
-    return { flagEnabled, notifyPromoWithoutConfirmation: total, notBlocked, znsBlockedSinceStart: this.promoZnsBlocked };
+    return { flagEnabled, notifyPromoWithoutConfirmation, withPhone, rawRows, znsBlockedSinceStart: this.promoZnsBlocked };
   }
 
   /**

@@ -90,3 +90,13 @@ export function promoAllowed(
   if (user?.notifyPromo !== true) return false;
   return !requireConfirmed || user.notifyPromoAt != null;
 }
+
+/** Đọc cờ cổng đồng ý từ SystemConfig: không có config hoặc đọc lỗi là TẮT (hành vi cũ), không bao giờ ném. */
+export async function loadPromoRequireConfirmed(config?: { get<T>(key: string, fallback?: T): Promise<T> } | null): Promise<boolean> {
+  if (!config) return false;
+  try {
+    return (await config.get<unknown>(PROMO_REQUIRE_CONFIRMED_KEY, false)) === true;
+  } catch {
+    return false;
+  }
+}

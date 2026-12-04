@@ -31,7 +31,7 @@ const input = (over: Partial<CartAbandonRemindedInput> = {}): CartAbandonReminde
   ...over,
 });
 
-function setup(opts: { capability?: boolean; user?: unknown; template?: { channel: string; zaloTemplateId: string | null } | null; live?: number; created?: number; pendingDeletion?: boolean } = {}) {
+function setup(opts: { requireConfirmed?: boolean; capability?: boolean; user?: unknown; template?: { channel: string; zaloTemplateId: string | null } | null; live?: number; created?: number; pendingDeletion?: boolean } = {}) {
   const tx = {
     $executeRaw: jest.fn(async () => 1),
     mssCartEvent: {
@@ -47,7 +47,8 @@ function setup(opts: { capability?: boolean; user?: unknown; template?: { channe
     $transaction: jest.fn(async (fn: (t: typeof tx) => unknown) => fn(tx)),
   };
   const assertCapability = jest.fn(async () => opts.capability ?? true);
-  const recorder = new MssCartEventRecorder(prisma as unknown as PrismaService, { assertCapability } as unknown as MssHealthService);
+  const config = { get: async <T>(k: string, fb?: T): Promise<T> => (k === 'notify.promo_require_confirmed_enabled' && opts.requireConfirmed ? (true as unknown as T) : (fb as T)) };
+  const recorder = new MssCartEventRecorder(prisma as unknown as PrismaService, { assertCapability } as unknown as MssHealthService, config as never);
   return { recorder, prisma, tx, assertCapability };
 }
 
@@ -133,6 +134,17 @@ describe('MssCartEventRecorder.onCartAbandonReminded', () => {
     const { recorder, prisma } = setup({ pendingDeletion: false });
     await expect(recorder.onCartAbandonReminded(input(), NOW)).resolves.toBe('recorded');
     expect(prisma.accountDeletionRequest.findFirst).toHaveBeenCalledTimes(1);
+  });
+
+  it('cổng đồng ý TB-07: cờ bật mà khách chưa có mốc khuyến mãi → no_consent, không ghi; cờ tắt vẫn ghi như cũ; có mốc thì ghi', async () => {
+    const noMark = { ...okUser, notifyPromoAt: null };
+    const on = setup({ user: noMark, requireConfirmed: true });
+    await expect(on.recorder.onCartAbandonReminded(input(), NOW)).resolves.toBe('no_consent');
+    expect(on.tx.mssCartEvent.createMany).not.toHaveBeenCalled();
+    const off = setup({ user: noMark, requireConfirmed: false });
+    await expect(off.recorder.onCartAbandonReminded(input(), NOW)).resolves.toBe('recorded');
+    const marked = setup({ user: okUser, requireConfirmed: true });
+    await expect(marked.recorder.onCartAbandonReminded(input(), NOW)).resolves.toBe('recorded');
   });
 
   it('SĐT chưa xác minh mà đọc được: phone_source checkout_contact', async () => {

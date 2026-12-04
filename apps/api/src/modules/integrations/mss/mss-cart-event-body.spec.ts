@@ -104,6 +104,14 @@ describe('cartConsentOf (PO A2: tin đơn qua Zalo VÀ khuyến mãi)', () => {
     expect(cartConsentOf(user(), now)).toEqual({ phone: '0907345678', phoneSource: 'account_verified', at: new Date('2026-11-01T03:00:00Z') });
   });
 
+  it('cổng đồng ý TB-07: cờ tắt (mặc định) vẫn lấy mốc tin Zalo; cờ bật mà chưa có mốc khuyến mãi thì no_consent, có mốc thì như cũ', () => {
+    const noMark = user({ notifyPromoAt: null });
+    expect(cartConsentOf(noMark, now)).toMatchObject({ phoneSource: 'account_verified' });
+    expect(cartConsentOf(noMark, now, false)).toMatchObject({ phoneSource: 'account_verified' });
+    expect(cartConsentOf(noMark, now, true)).toBe('no_consent');
+    expect(cartConsentOf(user(), now, true)).toEqual({ phone: '0907345678', phoneSource: 'account_verified', at: new Date('2026-11-01T03:00:00Z') });
+  });
+
   it('số chưa xác minh mà đọc được: checkout_contact; không có mốc khuyến mãi thì lấy mốc tin Zalo, không có nữa thì lúc ghi', () => {
     expect(cartConsentOf(user({ phoneVerifiedAt: null, phone: '+84 907 345 678', notifyPromoAt: null }), now)).toEqual({
       phone: '0907345678',

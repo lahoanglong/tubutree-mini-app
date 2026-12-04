@@ -22,7 +22,7 @@ import {
   refillReminderWindow,
   type RefillReminderDecision,
 } from './refill-reminder.rules';
-import { PROMO_REQUIRE_CONFIRMED_KEY } from './notification-categories';
+import { loadPromoRequireConfirmed } from './notification-categories';
 
 export type RefillReminderRun =
   | { skipped: 'OFF' | 'RUNNING' | 'LOCKED' | 'ERROR' }
@@ -192,7 +192,7 @@ export class RefillReminderService {
       select: { notifyPromo: true, notifyPromoAt: true, notifyOrderZalo: true, notifyOrderZaloSource: true, isBlocked: true },
     });
     // Cổng đồng ý (TB-07, cờ tắt mặc định): chưa có mốc đồng ý thì bỏ qua, không ghi gì (khác OPTED_OUT, xem refillReminderConsentMissing).
-    if (user && !refillReminderOptedOut(user) && refillReminderConsentMissing(user, await this.flag(PROMO_REQUIRE_CONFIRMED_KEY))) return 'NO_CONSENT';
+    if (user && !refillReminderOptedOut(user) && refillReminderConsentMissing(user, await loadPromoRequireConfirmed(this.config))) return 'NO_CONSENT';
     const refillIds = [...new Set(bottleIds.map((id) => pairs.get(id)!))];
     const reordered = await this.prisma.$queryRaw<{ id: string }[]>`
       SELECT DISTINCT v."productId" AS id
