@@ -1566,3 +1566,33 @@ describe('ReviewsService.listByProduct: sắp xếp (W162)', () => {
   });
 });
 
+
+describe('ReviewsService.listByProduct — ảnh đánh giá không lẫn sang món khác (W187)', () => {
+  it('mọi truy vấn đánh giá (danh sách, dải ảnh, đếm, phân bổ) khoá đúng productId của slug', async () => {
+    const prisma = listPrisma(
+      [{ id: 'r1', rating: 5, comment: 'tốt', imageVersions: ['0123456789'], videoUrl: null, createdAt: new Date(), user: { fullName: 'An', avatarUrl: null } }],
+      [{ rating: 5, n: 1 }],
+      0,
+    );
+    (prisma.product.findUnique as jest.Mock).mockResolvedValue({ id: 'p-khac', slug: 'mon-khac' });
+    await new ReviewsService(prisma, analytics, loyalty).listByProduct('mon-khac', { media: 'photo' });
+    const calls = [
+      ...(prisma.review.findMany as jest.Mock).mock.calls,
+      ...(prisma.review.count as jest.Mock).mock.calls,
+      ...(prisma.review.groupBy as jest.Mock).mock.calls,
+    ];
+    expect(calls.length).toBeGreaterThanOrEqual(5);
+    for (const [arg] of calls) expect(JSON.stringify(arg.where)).toContain('"productId":"p-khac"');
+    for (const [arg] of calls) expect(JSON.stringify(arg.where)).not.toContain('"p1"');
+  });
+
+  it('ảnh trong dải gắn đúng đánh giá nguồn, đường dẫn mang id đánh giá đó', async () => {
+    const prisma = listPrisma(
+      [{ id: 'rA', rating: 5, comment: 'x', imageVersions: ['aaaaaaaaaa'], videoUrl: null, createdAt: new Date(), user: { fullName: 'An', avatarUrl: null } }],
+      [{ rating: 5, n: 1 }],
+      0,
+    );
+    const r = await new ReviewsService(prisma, analytics, loyalty).listByProduct('tinh-dau');
+    for (const g of r.mediaGallery) expect(g.url).toContain(`/reviews/${g.reviewId}/images/`);
+  });
+});
