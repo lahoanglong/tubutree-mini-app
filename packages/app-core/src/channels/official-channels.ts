@@ -214,7 +214,7 @@ export function channelCompareRows(cfg?: Partial<ChannelsConfig>): CompareRow[] 
     rows.push({
       key: 'welcome',
       label: 'Quà khách mới',
-      marketplace: { mark: 'partial', text: 'Tùy sàn' },
+      marketplace: { mark: 'partial', text: 'Tuỳ sàn' },
       web: { mark: 'yes', text: `Giảm ${vndText(welcome.amount)} đơn đầu` },
     });
   }

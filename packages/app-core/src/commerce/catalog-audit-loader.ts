@@ -42,7 +42,7 @@ export interface CatalogAuditLoad {
 }
 
 function abortError(): Error {
-  const e = new Error('Đã hủy kiểm tra');
+  const e = new Error('Đã huỷ kiểm tra');
   e.name = 'AbortError';
   return e;
 }
