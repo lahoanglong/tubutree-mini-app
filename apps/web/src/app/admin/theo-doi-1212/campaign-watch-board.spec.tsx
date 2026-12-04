@@ -33,7 +33,7 @@ const ON: Extract<CampaignWatchReport, { enabled: true }> = {
 };
 
 const mount = async (body: unknown, status = 200) => {
-  const api = mockFetch({ '/admin/reports/campaign-watch': { status, body } });
+  const api = mockFetch({ '/admin/dashboard/campaign-watch': { status, body } });
   vi.stubGlobal('fetch', vi.fn(api.fn));
   const r = render(<CampaignWatchBoard />);
   mounted.push(r);
@@ -108,7 +108,7 @@ describe('CampaignWatchBoard', () => {
   });
 
   it('chỉ gọi đúng một điểm cuối bằng GET, không gửi gì lên', async () => {
-    const api = mockFetch({ '/admin/reports/campaign-watch': { status: 200, body: ON } });
+    const api = mockFetch({ '/admin/dashboard/campaign-watch': { status: 200, body: ON } });
     const fn = vi.fn(api.fn);
     vi.stubGlobal('fetch', fn);
     const r = render(<CampaignWatchBoard />);
@@ -117,7 +117,7 @@ describe('CampaignWatchBoard', () => {
     const calls = fn.mock.calls as unknown as [RequestInfo | URL, RequestInit | undefined][];
     expect(calls.length).toBeGreaterThanOrEqual(1);
     for (const [url, init] of calls) {
-      expect(String(url)).toContain('/admin/reports/campaign-watch');
+      expect(String(url)).toContain('/admin/dashboard/campaign-watch');
       expect((init?.method ?? 'GET').toUpperCase()).toBe('GET');
     }
   });

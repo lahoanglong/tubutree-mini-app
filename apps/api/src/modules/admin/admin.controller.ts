@@ -559,6 +559,15 @@ export class AdminController {
     return this.admin.getCampaignOps();
   }
 
+  /**
+   * Trang "Theo dõi 12.12" (chỉ đọc, chỉ ADMIN): đơn theo giờ, tỉ lệ thanh toán cổng lỗi, món bán nhiều, hàng sắp hết, lỗi báo từ khách 5 phút gần nhất.
+   * Cờ `admin.campaign_watch_enabled` tắt (mặc định) thì chỉ trả `{ enabled: false }`, không chạy truy vấn nào.
+   */
+  @Get('dashboard/campaign-watch')
+  dashboardCampaignWatch() {
+    return this.admin.getCampaignWatch();
+  }
+
   @Get('dealer-applications')
   dealerApps(@Query() q: DealerAppsQuery) {
     return this.admin.listDealerApplications(q.status, q.page, q.limit, q.order);

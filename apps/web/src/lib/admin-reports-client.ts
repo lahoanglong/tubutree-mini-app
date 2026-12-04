@@ -97,7 +97,7 @@ export type CampaignWatchReport =
       clientErrors: { windowMinutes: number; total: number; routes: { route: string; count: number }[] };
     };
 /** Trang "Theo dõi 12.12" (chỉ ADMIN, chỉ đọc). Cờ `admin.campaign_watch_enabled` tắt (hay API cũ) thì `{ enabled: false }`. */
-export const getCampaignWatch = () => apiFetch<CampaignWatchReport>('/admin/reports/campaign-watch');
+export const getCampaignWatch = () => apiFetch<CampaignWatchReport>('/admin/dashboard/campaign-watch');
 
 export type PayoutExportStatus = 'REQUESTED' | 'APPROVED' | 'PAID' | 'REJECTED';
 export type RefundExportStatus = 'OPEN' | 'UNVERIFIED' | 'PENDING' | 'PROCESSING' | 'COMPLETED' | 'DISMISSED';

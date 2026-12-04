@@ -6,7 +6,7 @@ import { CampaignWatchBoard } from './campaign-watch-board';
 
 /**
  * "Theo dõi 12.12": một màn chỉ đọc cho người trực ngày chiến dịch (đơn theo giờ, thanh toán lỗi, món bán nhiều, hàng sắp hết, lỗi khách gặp).
- * Chỉ ADMIN (điểm cuối `admin/reports/campaign-watch` chỉ nhận ADMIN) và chỉ có số liệu khi cờ `admin.campaign_watch_enabled` bật (mặc định tắt).
+ * Chỉ ADMIN (điểm cuối `admin/dashboard/campaign-watch` chỉ nhận ADMIN) và chỉ có số liệu khi cờ `admin.campaign_watch_enabled` bật (mặc định tắt).
  */
 export default function CampaignWatchPage() {
   const { user, status, initialized } = useAuth();

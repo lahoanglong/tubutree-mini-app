@@ -4800,7 +4800,7 @@ describe('admin/page: Hôm nay, đơn chuyển khoản, người dùng thật (R
     const { container } = await mount();
     const group = container.querySelector('nav[aria-label="Mục quản trị"] [role="group"][aria-label="Cài đặt"]')!;
     const rows = [...group.querySelectorAll('li')].map((li) => navLabel(li));
-    expect(rows.slice(-2)).toEqual(['Sức khoẻ hệ thống', 'Bảng kiểm Giờ G']);
+    expect(rows.slice(-3)).toEqual(['Sức khoẻ hệ thống', 'Bảng kiểm Giờ G', 'Theo dõi 12.12']);
     const a = group.querySelector<HTMLAnchorElement>('a[data-nav-item="goLive"]')!;
     expect(a.getAttribute('href')).toBe('/admin/gio-g');
     expect(a.className).toContain('min-h-[44px]');
