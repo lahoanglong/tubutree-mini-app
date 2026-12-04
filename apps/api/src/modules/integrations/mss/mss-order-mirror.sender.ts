@@ -30,7 +30,7 @@ export interface MirrorRunStats {
   dead: number;
 }
 
-type Settle = { status: 'SENT'; orderUpdatedAt: Date } | { status: 'SKIPPED' | 'DEAD'; error: string; httpStatus?: number } | { status: 'RETRY'; at: Date; error: string; httpStatus?: number };
+type Settle = { status: 'SENT'; orderUpdatedAt: Date } | { status: 'SKIPPED' | 'DEAD'; error: string; httpStatus?: number; orderUpdatedAt?: Date } | { status: 'RETRY'; at: Date; error: string; httpStatus?: number };
 
 /**
  * Gửi bản sao đơn sang MSS (`PUT /orders/{mã}/mirror`) mỗi phút, qua MssClient (ký HMAC, cầu dao `mss-circuit`). Cờ tắt hoặc thiếu biến
@@ -149,17 +149,17 @@ export class MssOrderMirrorSender {
     });
     if (!order) return this.settle(row, { status: 'DEAD', error: 'order_gone' });
     // Đơn đi qua MSS đã có bản push-mode cùng mã ở MSS; PUT mirror sẽ bị 409 mode_conflict mãi.
-    if (order.backendRoute === 'MSS') return this.settle(row, { status: 'SKIPPED', error: 'mss_routed' });
+    if (order.backendRoute === 'MSS') return this.settle(row, { status: 'SKIPPED', error: 'mss_routed', orderUpdatedAt: order.updatedAt });
 
     let json: string;
     try {
       const built = buildMirrorBody(order, row.sequence);
-      if (!built.ok) return this.settle(row, { status: 'SKIPPED', error: built.reason });
+      if (!built.ok) return this.settle(row, { status: 'SKIPPED', error: built.reason, orderUpdatedAt: order.updatedAt });
       json = built.json;
     } catch (err) {
       if (err instanceof MssMirrorBodyError) {
         this.logger.error(`Thân phản chiếu MSS không hợp lệ (order=${row.orderCode}): ${err.message}`);
-        return this.settle(row, { status: 'DEAD', error: 'body_invalid' });
+        return this.settle(row, { status: 'DEAD', error: 'body_invalid', orderUpdatedAt: order.updatedAt });
       }
       throw err;
     }
@@ -175,16 +175,16 @@ export class MssOrderMirrorSender {
         // Đếm lần thử để dòng không vòng mãi khi MSS tắt phản chiếu (503) hoặc chết lâu: hết lịch thì DEAD, đơn đổi tiếp sẽ kéo về PENDING.
         const attempts = row.attempts + 1;
         const at = nextRetryAt(attempts, now.getTime(), err.details.retryAfterSec);
-        await this.settle(row, at ? { status: 'RETRY', at, error: err.kind, httpStatus: err.status } : { status: 'DEAD', error: 'retries_exhausted', httpStatus: err.status }, attempts);
+        await this.settle(row, at ? { status: 'RETRY', at, error: err.kind, httpStatus: err.status } : { status: 'DEAD', error: 'retries_exhausted', httpStatus: err.status, orderUpdatedAt: order.updatedAt }, attempts);
         return 'back_off';
       }
       if (err.transient || err.kind === 'unauthorized') {
         const attempts = row.attempts + 1;
         const at = nextRetryAt(attempts, now.getTime(), err.details.retryAfterSec);
-        return this.settle(row, at ? { status: 'RETRY', at, error: err.kind, httpStatus: err.status } : { status: 'DEAD', error: 'retries_exhausted', httpStatus: err.status }, attempts);
+        return this.settle(row, at ? { status: 'RETRY', at, error: err.kind, httpStatus: err.status } : { status: 'DEAD', error: 'retries_exhausted', httpStatus: err.status, orderUpdatedAt: order.updatedAt }, attempts);
       }
       // 4xx của MSS (mode_conflict, pancake_order_conflict, 422...): nội dung bị từ chối, thử lại y nguyên vô ích. Chỉ mã lỗi, không ghi thân.
-      return this.settle(row, { status: 'DEAD', error: err.details.code ?? err.kind, httpStatus: err.status });
+      return this.settle(row, { status: 'DEAD', error: err.details.code ?? err.kind, httpStatus: err.status, orderUpdatedAt: order.updatedAt });
     }
   }
 
@@ -199,7 +199,7 @@ export class MssOrderMirrorSender {
         ? { status: 'SENT', sentSequence: row.sequence, sentAt: now, syncedOrderUpdatedAt: s.orderUpdatedAt, attempts: 0, lastError: null, lastHttpStatus: 200, claimedAt: null }
         : s.status === 'RETRY'
           ? { status: 'PENDING', attempts, nextAttemptAt: s.at, lastError: s.error, lastHttpStatus: s.httpStatus ?? null, claimedAt: null }
-          : { status: s.status, attempts, lastError: s.error, lastHttpStatus: s.httpStatus ?? null, claimedAt: null };
+          : { status: s.status, attempts, lastError: s.error, lastHttpStatus: s.httpStatus ?? null, claimedAt: null, ...(s.orderUpdatedAt ? { syncedOrderUpdatedAt: s.orderUpdatedAt } : {}) };
     const done = await this.prisma.mssOrderMirrorOutbox.updateMany({ where: { id: row.id, status: 'SENDING', sequence: row.sequence }, data });
     if (done.count === 0) {
       await this.prisma.mssOrderMirrorOutbox.updateMany({ where: { id: row.id, status: 'SENDING' }, data: { status: 'PENDING', attempts: 0, nextAttemptAt: now, claimedAt: null } });

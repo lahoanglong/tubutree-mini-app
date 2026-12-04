@@ -9,8 +9,15 @@ import { isMssConfigured, readMssEnv } from './mss-config';
 import { MSS_ORDER_MIRROR_KEY } from './mss-flag-keys';
 import { MssOrderMirrorRecorder } from './mss-order-mirror.recorder';
 
-/** Số đơn touch bù tối đa mỗi lượt: bật cờ lại sau nhiều ngày không làm bão hàng chờ; lượt sau quét tiếp. */
-export const MIRROR_RECONCILE_CAP = 200;
+/** Số đơn touch bù tối đa mỗi lượt. */
+export const MIRROR_RECONCILE_CAP = 100;
+/**
+ * Hàng chờ (PENDING) tối đa khi bù: sender chỉ gửi 20 dòng/phút, nếu bù 200 dòng/phút thì đơn thật mới đặt phải xếp sau cả đống bù hàng giờ.
+ * Số dòng được bù mỗi lượt = min(trần, MAX_PENDING - số PENDING hiện có); hàng chờ đầy thì chờ lượt sau.
+ */
+export const MIRROR_RECONCILE_MAX_PENDING = 100;
+/** Dòng DEAD `retries_exhausted` (MSS tắt/lỗi khoá lúc đó) thử lại sau chừng này giờ kể từ lần chết, để đơn không đổi nữa vẫn được gửi khi MSS sống lại. */
+export const MIRROR_RECONCILE_DEAD_RETRY_HOURS = 6;
 /** Đơn chưa có dòng outbox chỉ được bù nếu tạo trong chừng này ngày (đi theo chỉ mục createdAt); lịch sử cũ hơn không tự đổ sang MSS. */
 export const MIRROR_RECONCILE_LOOKBACK_DAYS = 14;
 const SWEEP_EVERY_MINUTES = 5;
@@ -19,9 +26,10 @@ const SWEEP_EVERY_MINUTES = 5;
  * Đối soát bản sao đơn sang MSS (W343d). Lần touch có thể mất (lỗi DB sau commit, process chết giữa chừng) hoặc không được ghi vì cờ đang
  * tắt; không có job này thì đơn đó lệch MSS vĩnh viễn tới lần đổi sau. Job tìm hai loại đơn rồi gọi `MssOrderMirrorRecorder.touch` (cùng
  * câu upsert, cùng sequence), không tự gửi gì:
- *  1. đơn đã có dòng outbox mà `orders.updatedAt` mới hơn bản đã gửi (SENT: so `syncedOrderUpdatedAt`; DEAD/SKIPPED: so `updatedAt` của dòng).
- *     Dòng PENDING/SENDING bỏ qua vì sender sẽ gửi bản mới nhất lúc đọc đơn;
+ *  1. đơn đã có dòng outbox mà `orders.updatedAt` mới hơn bản sender đã xử lý (`syncedOrderUpdatedAt`, ghi cả khi SENT, SKIPPED, DEAD), và dòng
+ *     DEAD `retries_exhausted` đã nằm quá 6 giờ (MSS từng tắt). Dòng PENDING/SENDING bỏ qua vì sender sẽ gửi bản mới nhất lúc đọc đơn;
  *  2. đơn tạo trong cửa sổ lookback mà chưa có dòng nào (mất touch lúc đặt đơn, hoặc đặt lúc cờ tắt).
+ * Không bù đơn của tài khoản đã xoá/ẩn danh (`users.metadata.anonymizedAt`): SĐT khách vãng lai còn trên đơn không được đẩy sang MSS lần đầu sau khi xoá.
  * Chạy mỗi 5 phút và ngay khi thấy cờ bật (khởi động hoặc bật lại); chạm trần thì lượt kế tiếp quét tiếp. Cờ tắt hoặc thiếu biến MSS: không làm gì.
  */
 @Injectable()
@@ -70,9 +78,7 @@ export class MssOrderMirrorReconciler {
     }
     const first = !this.flagWasOn;
     this.flagWasOn = true;
-    const more = this.more;
-    this.more = false;
-    return first || more || now.getUTCMinutes() % SWEEP_EVERY_MINUTES === 0;
+    return first || this.more || now.getUTCMinutes() % SWEEP_EVERY_MINUTES === 0;
   }
 
   /** Lượt sau quét tiếp không đợi mốc 5 phút. */
@@ -82,19 +88,28 @@ export class MssOrderMirrorReconciler {
 
   async runOnce(now: Date): Promise<{ touched: number; capped: boolean }> {
     if ((await this.config.get<unknown>(MSS_ORDER_MIRROR_KEY, false)) !== true || !isMssConfigured(readMssEnv())) return { touched: 0, capped: false };
-    const cap = MIRROR_RECONCILE_CAP;
+    // Chỉ xoá yêu cầu "quét tiếp" khi lượt thật sự chạy (đã giữ khoá cron), không phải lúc quyết định.
+    this.more = false;
+    const pendingRows = await this.prisma.$queryRaw<{ n: bigint | number }[]>`SELECT count(*) AS n FROM "mss_order_mirror_outbox" WHERE "status" = 'PENDING'`;
+    const cap = Math.min(MIRROR_RECONCILE_CAP, MIRROR_RECONCILE_MAX_PENDING - Number(pendingRows[0]?.n ?? 0));
+    if (cap <= 0) {
+      this.markMore();
+      return { touched: 0, capped: true };
+    }
+    const deadRetryBefore = new Date(now.getTime() - MIRROR_RECONCILE_DEAD_RETRY_HOURS * 3_600_000);
     const changed = await this.prisma.$queryRaw<{ id: string }[]>`
-      SELECT o."id" FROM "mss_order_mirror_outbox" m JOIN "orders" o ON o."id" = m."orderId"
-      WHERE o."backendRoute" <> 'MSS'
-        AND ((m."status" = 'SENT' AND o."updatedAt" > COALESCE(m."syncedOrderUpdatedAt", m."sentAt"))
-          OR (m."status" IN ('DEAD', 'SKIPPED') AND o."updatedAt" > m."updatedAt"))
-      ORDER BY o."updatedAt" ASC LIMIT ${cap}`;
+      SELECT o."id" FROM "mss_order_mirror_outbox" m JOIN "orders" o ON o."id" = m."orderId" JOIN "users" u ON u."id" = o."userId"
+      WHERE o."backendRoute" <> 'MSS' AND u."metadata"->>'anonymizedAt' IS NULL
+        AND ((m."status" IN ('SENT', 'DEAD', 'SKIPPED')
+              AND o."updatedAt" > COALESCE(m."syncedOrderUpdatedAt", CASE WHEN m."status" = 'SENT' THEN m."sentAt" ELSE m."updatedAt" END))
+          OR (m."status" = 'DEAD' AND m."lastError" = 'retries_exhausted' AND m."updatedAt" < ${deadRetryBefore}))
+      ORDER BY m."updatedAt" ASC LIMIT ${cap}`;
     const ids = new Set(changed.map((r) => r.id));
     if (ids.size < cap) {
       const cutoff = new Date(now.getTime() - MIRROR_RECONCILE_LOOKBACK_DAYS * 86_400_000);
       const missing = await this.prisma.$queryRaw<{ id: string }[]>`
-        SELECT o."id" FROM "orders" o
-        WHERE o."createdAt" > ${cutoff} AND o."backendRoute" <> 'MSS'
+        SELECT o."id" FROM "orders" o JOIN "users" u ON u."id" = o."userId"
+        WHERE o."createdAt" > ${cutoff} AND o."backendRoute" <> 'MSS' AND u."metadata"->>'anonymizedAt' IS NULL
           AND NOT EXISTS (SELECT 1 FROM "mss_order_mirror_outbox" m WHERE m."orderId" = o."id")
         ORDER BY o."createdAt" ASC LIMIT ${cap - ids.size}`;
       for (const r of missing) ids.add(r.id);
@@ -106,7 +121,7 @@ export class MssOrderMirrorReconciler {
     const capped = ids.size >= cap;
     if (capped) {
       this.markMore();
-      this.logger.warn(`Đối soát phản chiếu đơn MSS chạm trần ${cap} đơn/lượt, lượt kế tiếp quét tiếp`);
+      this.logger.warn(`Đối soát phản chiếu đơn MSS chạm trần ${cap} đơn/lượt (hàng chờ còn chỗ), lượt kế tiếp quét tiếp`);
     }
     return { touched, capped };
   }

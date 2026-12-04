@@ -88,14 +88,14 @@ describe('MssOrderMirrorSender', () => {
     const t = setup({ order: order({ user: { phone: null, phoneVerifiedAt: null, fullName: null }, shippingAddress: { phone: 'x' } }) });
     expect(await t.s.runOnce(NOW)).toMatchObject({ skipped: 1 });
     expect(t.client.request).not.toHaveBeenCalled();
-    expect(firstUpdate(t).data).toMatchObject({ status: 'SKIPPED', lastError: 'no_phone' });
+    expect(firstUpdate(t).data).toMatchObject({ status: 'SKIPPED', lastError: 'no_phone', syncedOrderUpdatedAt: new Date('2026-12-05T02:00:00.000Z') });
   });
 
   it('đơn đi qua MSS (backendRoute MSS): SKIPPED mss_routed, không gọi MSS', async () => {
     const t = setup({ order: order({ backendRoute: 'MSS' }) });
     expect(await t.s.runOnce(NOW)).toMatchObject({ skipped: 1 });
     expect(t.client.request).not.toHaveBeenCalled();
-    expect(firstUpdate(t).data).toMatchObject({ status: 'SKIPPED', lastError: 'mss_routed' });
+    expect(firstUpdate(t).data).toMatchObject({ status: 'SKIPPED', lastError: 'mss_routed', syncedOrderUpdatedAt: new Date('2026-12-05T02:00:00.000Z') });
   });
 
   it('đơn đã mất: DEAD order_gone', async () => {
@@ -108,7 +108,7 @@ describe('MssOrderMirrorSender', () => {
     const t = setup();
     t.client.request.mockRejectedValue(new MssRequestError('client_error', 'x', { status: 409, code: 'mode_conflict' }));
     expect(await t.s.runOnce(NOW)).toMatchObject({ dead: 1 });
-    expect(firstUpdate(t).data).toMatchObject({ status: 'DEAD', lastError: 'mode_conflict', lastHttpStatus: 409 });
+    expect(firstUpdate(t).data).toMatchObject({ status: 'DEAD', lastError: 'mode_conflict', lastHttpStatus: 409, syncedOrderUpdatedAt: new Date('2026-12-05T02:00:00.000Z') });
   });
 
   it('MSS tắt phản chiếu (503 unavailable): thử lại theo lịch, tăng attempts, trả các dòng còn lại về hàng chờ', async () => {
@@ -127,7 +127,7 @@ describe('MssOrderMirrorSender', () => {
     const t = setup({ rows: [row({ attempts: 99 })] });
     t.client.request.mockRejectedValue(new MssRequestError('server_error', 'x', { status: 500 }));
     await t.s.runOnce(NOW);
-    expect(firstUpdate(t).data).toMatchObject({ status: 'DEAD', lastError: 'retries_exhausted' });
+    expect(firstUpdate(t).data).toMatchObject({ status: 'DEAD', lastError: 'retries_exhausted', syncedOrderUpdatedAt: new Date('2026-12-05T02:00:00.000Z') });
   });
 
   it('lỗi gửi không ném ra ngoài ranh giới đơn khách: sender chỉ ghi dòng outbox, không đụng bảng đơn', async () => {

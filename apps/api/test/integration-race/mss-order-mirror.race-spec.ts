@@ -182,6 +182,32 @@ describe('Phản chiếu đơn sang MSS: touch và bộ gửi song song (real Po
       expect((await row(order.id))[0]).toMatchObject({ status: 'PENDING', sequence: created!.sequence + 1 });
     });
 
+    it('DEAD: đơn đổi sau bản đã xử lý thì được bù; không đổi thì yên; retries_exhausted quá 6 giờ thì được thử lại', async () => {
+      const order = await mirroredOrder();
+      await recorder.touch(order.id);
+      const [created] = await row(order.id);
+      const fresh = await prisma.order.findUniqueOrThrow({ where: { id: order.id }, select: { updatedAt: true } });
+      await prisma.mssOrderMirrorOutbox.update({ where: { id: created!.id }, data: { status: 'DEAD', lastError: 'mode_conflict', syncedOrderUpdatedAt: fresh.updatedAt } });
+      await reconciler().runOnce(new Date());
+      expect((await row(order.id))[0]).toMatchObject({ status: 'DEAD', sequence: created!.sequence });
+
+      await prisma.mssOrderMirrorOutbox.update({ where: { id: created!.id }, data: { lastError: 'retries_exhausted' } });
+      await reconciler().runOnce(new Date());
+      expect((await row(order.id))[0]).toMatchObject({ status: 'DEAD', sequence: created!.sequence });
+      await prisma.$executeRaw`UPDATE "mss_order_mirror_outbox" SET "updatedAt" = "updatedAt" - interval '7 hours' WHERE "id" = ${created!.id}`;
+      await reconciler().runOnce(new Date());
+      expect((await row(order.id))[0]).toMatchObject({ status: 'PENDING', sequence: created!.sequence + 1 });
+    });
+
+    it('tài khoản đã ẩn danh: đơn không được bù', async () => {
+      const user = await createUser(prisma, { phone: uniquePhone() });
+      userIds.push(user.id);
+      await prisma.user.update({ where: { id: user.id }, data: { metadata: { anonymizedAt: new Date().toISOString() } } });
+      const order = await createOrder(prisma, { userId: user.id, source: 'miniapp', platform: 'miniapp' });
+      await reconciler().runOnce(new Date());
+      expect(await row(order.id)).toHaveLength(0);
+    });
+
     it('đơn đi qua MSS (backendRoute MSS) không được bù', async () => {
       const user = await createUser(prisma, { phone: uniquePhone() });
       userIds.push(user.id);
