@@ -1,4 +1,4 @@
-import type { AdminOrder, AdminUser } from './admin-client';
+import type { AdminOrder, AdminUser, ExternalReviewImportItem } from './admin-client';
 import { pointsSummary } from './checkout-points';
 import { gomdonStatusLabel } from './recycling';
 
@@ -106,6 +106,17 @@ export function generateUsersCsvString(users: AdminUser[]): string {
 /** File in thẻ QR hộp hàng: mỗi dòng một mã và link nhận mã (nhà in trộn cột url thành QR). */
 export function generateClaimCodesCsv(codes: { code: string; url: string }[]): string {
   return [['code', 'url'].join(','), ...codes.map((c) => [escapeCsvCell(c.code), escapeCsvCell(c.url)].join(','))].join('\r\n');
+}
+
+/** Dòng đánh giá sàn bị bỏ qua khi nhập, để đối chiếu ngoài hệ thống. Chữ khách đi qua escapeCsvCell (chặn công thức). */
+export function generateSkippedReviewsCsv(rows: { index: number; reason: string; item: ExternalReviewImportItem }[]): string {
+  const header = ['STT', 'Mã đánh giá', 'Sản phẩm', 'SKU', 'Phân loại tin', 'Sao', 'Nội dung', 'Số ảnh', 'Lý do bỏ qua'].join(',');
+  const lines = rows.map((r) =>
+    [r.index + 1, r.item.externalReviewId, r.item.productSlug ?? '', r.item.sku ?? '', r.item.variantLabel ?? '', r.item.rating, r.item.comment, r.item.images?.length ?? 0, r.reason]
+      .map(escapeCsvCell)
+      .join(','),
+  );
+  return [header, ...lines].join('\n');
 }
 
 export function downloadCsvFile(csvContent: string, filename: string): void {
