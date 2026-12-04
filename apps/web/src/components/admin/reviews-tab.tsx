@@ -17,6 +17,7 @@ import {
   type ReviewVisibilityFilter,
 } from '@/lib/admin-client';
 import { ReviewReplyBox } from './review-reply-box';
+import { ReviewBulkReplyBar } from './review-bulk-reply';
 import { ecoTagLine } from '@tubutree/app-core/commerce/green-corner';
 import { reviewStarCount, safeHttpsLink } from '@/lib/admin-pickers';
 import { useConfirm } from './confirm-dialog';
@@ -78,6 +79,9 @@ export function ReviewsTab() {
   // Hàng chờ trả lời (W208): chỉ đánh giá trong app đang hiện mà shop chưa trả lời.
   const [unanswered, setUnanswered] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
+  // Trả lời hàng loạt (W225): các dòng đã chọn của trang đang xem; đổi bộ lọc hay trang thì bỏ chọn (không giữ lựa chọn của danh sách đã khác).
+  const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
+  useEffect(() => setSelected(new Set()), [page, visibility, rating, photo, unanswered]);
   const photoFilter = PHOTO_CHIPS.find((c) => c.k === photo)?.filter ?? {};
   const q = useQuery({
     queryKey: ['admin-reviews', page, visibility, rating, photo, unanswered],
@@ -86,6 +90,8 @@ export function ReviewsTab() {
   // Ẩn/hiện đánh giá cuối của một trang làm danh sách co lại (lọc "Đang hiện"/"Đã ẩn" thì dòng rời khỏi danh sách): trang đang xem rỗng mà các trang trước còn đánh giá.
   // Về trang cuối còn dữ liệu thay vì báo "không có đánh giá nào" trong khi bộ đếm ghi còn đánh giá.
   const lastPage = q.data ? Math.max(1, Math.ceil(q.data.meta.total / q.data.meta.limit)) : 1;
+  // Ô chọn và thanh trả lời hàng loạt chỉ khi đang lọc "Chưa trả lời" và máy chủ báo cờ hàng loạt bật.
+  const bulk = unanswered && q.data?.bulkReplyEnabled === true;
   const pastEnd = !!q.data && q.data.data.length === 0 && q.data.meta.total > 0 && page > lastPage;
   useEffect(() => {
     if (pastEnd) setPage(lastPage);
@@ -176,8 +182,18 @@ export function ReviewsTab() {
       )}
       {(q.isLoading || pastEnd) && <ListSkeleton label="Đang tải đánh giá" rows={3} className="h-24" />}
       {q.data && q.data.data.length === 0 && !pastEnd && <p className="rounded-card border border-stone-200 bg-stone-0 p-4 text-sm text-stone-500">Không có đánh giá nào khớp bộ lọc.</p>}
+      {bulk && q.data && q.data.data.length > 0 && (
+        <ReviewBulkReplyBar rows={q.data.data} selected={selected} onSelect={(ids) => setSelected(new Set(ids))} onNotice={setNotice} />
+      )}
       <div className="space-y-3">
-        {q.data?.data.map((r) => <ReviewRow key={r.id} review={r} onNotice={setNotice} />)}
+        {q.data?.data.map((r) => (
+          <ReviewRow
+            key={r.id}
+            review={r}
+            onNotice={setNotice}
+            selection={bulk ? { checked: selected.has(r.id), onChange: (on) => setSelected((prev) => { const next = new Set(prev); if (on) next.add(r.id); else next.delete(r.id); return next; }) } : undefined}
+          />
+        ))}
       </div>
       {q.data && !pastEnd && <PageNav page={q.data.meta.page} limit={q.data.meta.limit} total={q.data.meta.total} onPage={setPage} noun="đánh giá" />}
     </div>
@@ -196,7 +212,7 @@ export function ReviewStars({ rating }: { rating: number }) {
   );
 }
 
-function ReviewRow({ review: r, onNotice }: { review: AdminReview; onNotice: (text: string | null) => void }) {
+function ReviewRow({ review: r, onNotice, selection }: { review: AdminReview; onNotice: (text: string | null) => void; selection?: { checked: boolean; onChange: (on: boolean) => void } }) {
   const qc = useQueryClient();
   const { confirm, ask, dialog } = useConfirm();
   const inFlight = useRef(false);
@@ -327,6 +343,11 @@ function ReviewRow({ review: r, onNotice }: { review: AdminReview; onNotice: (te
   return (
     <article className="rounded-card border border-stone-200 bg-stone-0 p-3 text-sm">
       <div className="flex flex-wrap items-center gap-2">
+        {selection && (
+          <label className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center sm:min-h-[32px] sm:min-w-[32px]">
+            <input type="checkbox" checked={selection.checked} onChange={(e) => selection.onChange(e.target.checked)} aria-label={`Chọn đánh giá của ${who} để trả lời hàng loạt`} />
+          </label>
+        )}
         <ReviewStars rating={r.rating} />
         {pending ? (
           <ToneBadge tone="warning">Chờ duyệt</ToneBadge>

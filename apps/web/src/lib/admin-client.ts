@@ -2031,7 +2031,7 @@ export const listAdminReviews = (page = 1, visibility?: ReviewVisibilityFilter, 
   if (extra.match) params.set('match', extra.match);
   if (extra.removed) params.set('removed', '1');
   if (extra.unanswered) params.set('reply', 'none');
-  return apiFetch<Page<AdminReview>>(`/admin/reviews?${params.toString()}`);
+  return apiFetch<Page<AdminReview> & { bulkReplyEnabled?: boolean }>(`/admin/reviews?${params.toString()}`);
 };
 /** Gỡ MỘT ảnh khỏi đánh giá (giữ chữ, sao, ảnh khác); ảnh được lưu trong sổ để khôi phục. `key` là `imageKeys[index]` của dòng đang xem. Chỉ ADMIN. */
 export const removeReviewImage = (id: string, index: number, key: string, reason?: string) =>
@@ -2076,6 +2076,13 @@ export const importExternalReviews = (items: ExternalReviewImportItem[]) =>
 /** Tạo/sửa câu trả lời của shop dưới đánh giá (W208, cờ reviews.shop_reply_enabled; tắt thì 404). Chỉ ADMIN. */
 export const putShopReply = (id: string, text: string) =>
   apiFetch<{ text: string; at: string; author: string }>(`/reviews/${encodeURIComponent(id)}/shop-reply`, { method: 'PUT', body: { text } });
+/** Kết quả trả lời hàng loạt (W225): mỗi mã đánh giá nằm ở đúng một danh sách; `skipped.reason`: đã có câu trả lời / không còn trả lời được (ẩn, của sàn, đã xoá) / lỗi lạ. */
+export interface BulkShopReplyResult {
+  replied: string[];
+  skipped: { id: string; reason: 'already' | 'unavailable' | 'error' }[];
+}
+/** Trả lời MỘT câu cho tối đa 20 đánh giá chưa có câu trả lời (cờ reviews.shop_reply_bulk_enabled + reviews.shop_reply_enabled; tắt thì 404). Chỉ ADMIN. */
+export const bulkShopReply = (ids: string[], text: string) => apiFetch<BulkShopReplyResult>('/reviews/shop-reply/bulk', { method: 'POST', body: { ids, text } });
 export const deleteShopReply = (id: string) => apiFetch<{ removed: boolean }>(`/reviews/${encodeURIComponent(id)}/shop-reply`, { method: 'DELETE' });
 export const setReviewVisibility = (id: string, isVisible: boolean, mediaKey?: string) =>
   apiFetch<{ ok: boolean; isVisible: boolean }>(`/reviews/${id}/visibility`, {
