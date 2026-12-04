@@ -93,6 +93,7 @@ import { useFlashAllowance } from '../hooks/use-flash-allowance';
 import { useFlashListExpiry } from '../hooks/use-flash-expiry';
 import { isLowStock, qtyPickMax } from '@tubutree/app-core/commerce/stock-text';
 import { usePublicConfig } from '../hooks/use-public-config';
+import { wantsStoryV2 } from '../components/ui/story-v2-gate';
 import { shareDescription, welcomeOfferOf } from '@tubutree/app-core/commerce/share-offer';
 import { useRecordRecentlyViewed } from '../hooks/use-record-recently-viewed';
 import { rememberCheckoutSelection } from '../utils/checkout-selection';
@@ -143,6 +144,8 @@ import { ListRow } from '../components/ui/list-row';
 
 // Cảnh câu chuyện kéo theo sprite, CSS và ảnh: nạp lười để gói đầu của trang không phải gánh khi khách không mở tới.
 const ProductStoryShowcase = lazy(() => import('../components/ui/product-story-showcase').then((m) => ({ default: m.ProductStoryShowcase })));
+// Cảnh câu chuyện v2 (cờ product_story.v2_enabled): chunk riêng, chỉ tải khi `wantsStoryV2` đúng.
+const StoryScenesV2 = lazy(() => import('../components/ui/story-scenes-v2').then((m) => ({ default: m.StoryScenesV2 })));
 
 type CartLines = readonly { variationId: string; quantity: number }[] | undefined;
 
@@ -1206,6 +1209,13 @@ export default function ProductDetailPage() {
                 setSelectedId(id);
               }}
             />
+          </Suspense>
+        </div>
+      )}
+      {wantsStoryV2(config.storyV2Enabled, p.storyConfig) && (
+        <div data-pdp-block="story-v2">
+          <Suspense fallback={null}>
+            <StoryScenesV2 config={p.storyConfig} ecoFacts={(p as { ecoFacts?: unknown }).ecoFacts} brand={null} variationId={selected?.id} shownEcoKinds={highlights.flatMap((r) => (r.kind === 'eco' ? [r.ecoKind] : []))} />
           </Suspense>
         </div>
       )}

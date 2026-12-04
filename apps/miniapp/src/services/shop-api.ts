@@ -372,6 +372,8 @@ export interface PublicConfig {
   returnPackagingNudgeEnabled?: boolean;
   /** Cờ `catalog.unit_price_enabled`: cùng nghĩa với `PublicConfig.unitPriceEnabled` ở app-core. Thiếu khi API cũ → tắt. */
   unitPriceEnabled?: boolean;
+  /** Cờ `product_story.v2_enabled`: cùng nghĩa với `PublicConfig.storyV2Enabled` ở app-core. API chỉ trả khoá khi bật; thiếu → tắt. */
+  storyV2Enabled?: boolean;
   /** Cờ `shipping.pdp_eta_enabled`: cùng nghĩa với `PublicConfig.pdpEtaEnabled` ở app-core. Thiếu khi API cũ → tắt. */
   pdpEtaEnabled?: boolean;
   /** Lịch kho của ngày nhận dự kiến: cùng nghĩa với `PublicConfig.deliverySchedule` ở app-core. Thiếu khi API cũ → dùng `shippingEta`. */
