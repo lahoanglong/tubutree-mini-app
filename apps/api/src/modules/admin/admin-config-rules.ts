@@ -4,6 +4,7 @@ import { MAX_TTL_HOURS, MIN_TTL_HOURS, PENDING_PAYMENT_TTL_KEY } from '../orders
 import { STAFF_PERMISSIONS } from '../../common/staff-permissions';
 import { QA_CUSTOMER_ANSWERS_KEY, QA_EXPERT_GROUPS_KEY } from '../feed/product-questions.service';
 import { ATTENDANCE_LOCATION_CONSENT_KEY } from '../system-config/attendance-location-consent';
+import { ATTENDANCE_WEB_CHECKIN_KEY } from '../system-config/attendance-web-checkin';
 import { deadConfigKeyReason } from '../system-config/dead-config-keys';
 import {
   CART_ABANDON_DEFAULT_MAX_HOURS,
@@ -274,6 +275,7 @@ const RULES: Record<string, (key: string, v: unknown) => void> = {
   'voucher.milestones': assertMilestones,
   // Chỉ boolean true thật mới bật (StaffConsentService); chưa có dòng DB thì mặc định tắt trong mã: luật ở đây cho admin bật.
   [ATTENDANCE_LOCATION_CONSENT_KEY]: assertBoolean,
+  [ATTENDANCE_WEB_CHECKIN_KEY]: assertBoolean,
   'shipping.gomdon.recycling_enabled': assertBoolean,
   'shipping.gomdon.config': assertGomdonConfig,
   'loyalty.pos_credit_enabled': assertBoolean,

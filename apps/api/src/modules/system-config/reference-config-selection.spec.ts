@@ -41,6 +41,7 @@ const APPROVED_LOADED_KEYS = [
     'attendance.out_of_range_max_count',
     'attendance.out_of_range_max_min',
     'attendance.radius_m',
+    'attendance.web_checkin_enabled',
     'campaign.sale1212_home_coupon_code',
     'campaign.sale1212_home_enabled',
     'campaign.sale1212_home_ends_at',

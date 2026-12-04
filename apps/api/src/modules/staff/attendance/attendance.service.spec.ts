@@ -789,3 +789,43 @@ describe('AttendanceService.sessionOwner / shiftOwner', () => {
     await expect(mk(prisma).shiftOwner('shX')).rejects.toBeInstanceOf(NotFoundException);
   });
 });
+
+describe('AttendanceService.status — webCheckin (TB-87)', () => {
+  const withCfg = async (over: Record<string, unknown>) => {
+    const saved = { ...CFG };
+    Object.assign(CFG, over);
+    try {
+      return await mk(makePrisma()).status('s1');
+    } finally {
+      for (const k of Object.keys(CFG)) delete CFG[k];
+      Object.assign(CFG, saved);
+    }
+  };
+
+  it('cờ tắt/thiếu/không phải boolean true: webCheckin=false dù IP văn phòng đang bật', async () => {
+    expect((await withCfg({})).webCheckin).toBe(false);
+    for (const v of [false, 'true', 1, null]) expect((await withCfg({ 'attendance.web_checkin_enabled': v })).webCheckin).toBe(false);
+  });
+
+  it('cờ bật + kiểm IP bật có IP: webCheckin=true', async () => {
+    expect((await withCfg({ 'attendance.web_checkin_enabled': true })).webCheckin).toBe(true);
+  });
+
+  it('cờ bật nhưng KHÔNG nới IP: enforce_ip tắt hoặc danh sách IP rỗng thì webCheckin=false', async () => {
+    expect((await withCfg({ 'attendance.web_checkin_enabled': true, 'attendance.enforce_ip': false })).webCheckin).toBe(false);
+    expect((await withCfg({ 'attendance.web_checkin_enabled': true, 'attendance.office_ips': [] })).webCheckin).toBe(false);
+  });
+
+  it('cờ bật không đổi kiểm IP của checkin: IP lạ vẫn bị từ chối IP_NOT_ALLOWED', async () => {
+    const saved = { ...CFG };
+    CFG['attendance.web_checkin_enabled'] = true;
+    try {
+      const NOW = new Date();
+      const prisma = makePrisma({ shift: { findFirst: jest.fn().mockResolvedValue({ id: 'sh1', staffId: 's1', status: 'APPROVED', startAt: new Date(NOW.getTime() - 600_000), endAt: new Date(NOW.getTime() + 3_600_000), workDate: NOW }), findMany: jest.fn().mockResolvedValue([]) } });
+      await expect(mk(prisma).checkin('s1', '8.8.8.8', { shiftId: 'sh1', ...IN })).rejects.toBeInstanceOf(BadRequestException);
+    } finally {
+      for (const k of Object.keys(CFG)) delete CFG[k];
+      Object.assign(CFG, saved);
+    }
+  });
+});
