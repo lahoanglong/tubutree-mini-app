@@ -74,8 +74,8 @@ export function VariationSheet({
   /** Cờ `catalog.unit_price_enabled`: mỗi chip thêm dòng giá theo đơn vị và một phân loại có thể nhận nhãn "Lợi hơn". */
   unitOn?: boolean;
   /**
-   * Chip "Túi/Can Refill" cùng lưới chọn (cờ `catalog.refill_variant_ui_enabled`, chỉ web): bấm thì đóng bảng và chọn chip Refill ở khối mua (nút thêm gói nằm ở đó), kèm
-   * phân loại chai đang chọn trong bảng để dòng tiết kiệm tính đúng cỡ. Không truyền thì bảng y như bản Mini App.
+   * Chip "Túi/Can Refill" cùng lưới chọn (cờ `catalog.refill_variant_ui_enabled`, web và Mini App): bấm thì đóng bảng và chọn chip Refill ở khối mua (nút thêm gói nằm ở đó), kèm
+   * phân loại chai đang chọn trong bảng để dòng tiết kiệm tính đúng cỡ. Không truyền thì bảng y như trước.
    */
   refillChip?: { label: string; price: number; onPick: (variationId: string | null) => void } | null;
   onConfirm: (variation: VariationOption, qty: number) => void | Promise<void>;

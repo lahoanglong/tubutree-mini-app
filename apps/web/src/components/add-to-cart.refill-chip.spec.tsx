@@ -270,3 +270,71 @@ describe('AddToCart — chip Túi Refill cùng nhóm chọn Loại (W301/R2)', (
     expect(mocks.addToCart).not.toHaveBeenCalled();
   });
 });
+
+describe('AddToCart — chip Túi Refill theo suất Giờ vàng còn lại của khách cho gói (W353b)', () => {
+  const PACK_FLASH = { itemId: 'f-pack', variationId: 'v-refill', productSlug: 'refill-nuoc-rua-chen-fuwa3e-10l', flashPrice: 700_000, retailPrice: 890_000, salePrice: null, soldCount: 1, quota: 10, perUserLimit: 2, endAt: '2099-10-14T16:00:00.000Z' };
+
+  it('gói đang Giờ vàng, chưa biết suất: giá đầu trang và nút là giá Giờ vàng 700.000đ, không dòng tiết kiệm', async () => {
+    mocks.getActiveFlashSales.mockResolvedValue([PACK_FLASH]);
+    const { container } = mount();
+    await flush();
+    click(chip(container, /Túi Refill 10L/));
+    await flush();
+    expect(price(container)).toContain('700.000');
+    expect(addButton(container).textContent).toBe('Thêm vào giỏ · 700.000đ');
+    expect(saveLine(container)).toBeNull();
+  });
+
+  it('khách ĐÃ HẾT suất Giờ vàng của gói (perUserLeft 0): giá đầu trang và nút là giá thường 890.000đ như máy chủ tính; request suất gồm cả suất của gói', async () => {
+    mocks.getActiveFlashSales.mockResolvedValue([PACK_FLASH]);
+    mocks.getFlashAllowance.mockResolvedValue({ items: { 'f-pack': { perUserLeft: 0, allowance: 0 } } });
+    const { container } = mount();
+    await flush();
+    click(chip(container, /Túi Refill 10L/));
+    await flush();
+    await flush();
+    expect(mocks.getFlashAllowance).toHaveBeenCalledWith(['f-pack']);
+    expect(price(container)).toContain('890.000');
+    expect(addButton(container).textContent).toBe('Thêm vào giỏ · 890.000đ');
+    // Hết suất = giá thường: so được với chai nên dòng tiết kiệm trở lại (500ml 68.000đ → 470.000đ).
+    expect(saveLine(container)).toBe('Tiết kiệm 470.000đ so với chai cùng lượng');
+  });
+
+  it('còn suất 2 nhưng giỏ đã có 2 gói (700.000đ/gói): thêm gói thứ 3 làm CẢ DÒNG mất giá Giờ vàng nên giỏ tăng 3×890.000 − 2×700.000 = 1.270.000đ: nút ghi đúng số đó, giá đầu trang là giá thường, có câu báo', async () => {
+    mocks.getActiveFlashSales.mockResolvedValue([PACK_FLASH]);
+    mocks.getFlashAllowance.mockResolvedValue({ items: { 'f-pack': { perUserLeft: 2, allowance: 2 } } });
+    mocks.getCart.mockResolvedValue({ items: [{ id: 'l1', variationId: 'v-refill', quantity: 2, unitPrice: 700_000, lineTotal: 1_400_000 }], itemCount: 2 });
+    const { container } = mount();
+    await flush();
+    click(chip(container, /Túi Refill 10L/));
+    await flush();
+    await flush();
+    expect(addButton(container).textContent).toBe('Thêm vào giỏ · 1.270.000đ');
+    expect(price(container)).toContain('890.000');
+    expect(container.querySelector('[data-testid="pdp-refill-flash-note"]')).not.toBeNull();
+  });
+
+  it('suất khách còn 1 (perUserLeft 1) và giỏ đã có 1 gói: gói thứ 2 vượt suất, giỏ tăng 2×890.000 − 700.000 = 1.080.000đ (chứng minh suất cá nhân được trộn vào: không có nó thì còn trong giới hạn 2 và là 700.000đ)', async () => {
+    mocks.getActiveFlashSales.mockResolvedValue([PACK_FLASH]);
+    mocks.getFlashAllowance.mockResolvedValue({ items: { 'f-pack': { perUserLeft: 1, allowance: 1 } } });
+    mocks.getCart.mockResolvedValue({ items: [{ id: 'l1', variationId: 'v-refill', quantity: 1, unitPrice: 700_000, lineTotal: 700_000 }], itemCount: 1 });
+    const { container } = mount();
+    await flush();
+    click(chip(container, /Túi Refill 10L/));
+    await flush();
+    await flush();
+    expect(addButton(container).textContent).toBe('Thêm vào giỏ · 1.080.000đ');
+  });
+
+  it('còn suất 2 và giỏ chưa có gói: nút ghi giá Giờ vàng 700.000đ, không câu báo', async () => {
+    mocks.getActiveFlashSales.mockResolvedValue([PACK_FLASH]);
+    mocks.getFlashAllowance.mockResolvedValue({ items: { 'f-pack': { perUserLeft: 2, allowance: 2 } } });
+    const { container } = mount();
+    await flush();
+    click(chip(container, /Túi Refill 10L/));
+    await flush();
+    await flush();
+    expect(addButton(container).textContent).toBe('Thêm vào giỏ · 700.000đ');
+    expect(container.querySelector('[data-testid="pdp-refill-flash-note"]')).toBeNull();
+  });
+});

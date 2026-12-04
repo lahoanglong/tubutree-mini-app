@@ -50,7 +50,7 @@ import type { PublicConfig } from '@tubutree/app-core/api/config';
 import { variationUnitPrices } from '@tubutree/app-core/commerce/unit-price';
 import { usePublicConfig } from '@/lib/use-public-config';
 import type { RefillOfferDTO } from '@tubutree/app-core/refill/refill-api';
-import { pdpRefillVariantChip, refillBottleOfVariation } from '@tubutree/app-core/refill/refill-variant-chip';
+import { packFlashLine, pdpRefillVariantChip, refillBottleOfVariation } from '@tubutree/app-core/refill/refill-variant-chip';
 import { RefillChipBuy } from '@/components/refill/refill-chip-buy';
 
 // Bảng chỉ dùng ở khổ điện thoại khi khách bấm mua: tách khỏi First Load của trang sản phẩm.
@@ -189,8 +189,12 @@ export default function AddToCart({
   useEffect(() => {
     if (refillPickedFor !== null && refillPickedFor !== selectedId) setRefillPickedFor(null);
   }, [refillPickedFor, selectedId]);
+  // Số suất Giờ vàng khách còn mua được (đã trừ các đơn trước): một request cho các suất của sản phẩm này VÀ của gói Refill đã ghép, chỉ khi đã đăng nhập; chỉ nút, tổng và ghi chú đọc nó.
+  const flashWithAllowance = useFlashAllowance(flash, [...variations.map((v) => v.id), ...(refillPair ? [refillPair.variationId] : [])]);
   const selectedPricing = selected ? variationPricing(selected, flash) : null;
-  const packFlashPrice = refillPair ? (flash.find((f) => f.variationId === refillPair.variationId)?.flashPrice ?? null) : null;
+  // Giá gói theo suất Giờ vàng CÒN LẠI của khách (hết suất hay dòng giỏ của gói vượt suất thì giá thường, như máy chủ tính), không phải giá Giờ vàng thô của danh sách.
+  const packLine = refillPair ? packFlashLine(refillPair, flashWithAllowance, inCartQuantity(cartLines, refillPair.variationId)) : null;
+  const packFlashPrice = packLine?.price ?? null;
   const refillChip = refillPair
     ? pdpRefillVariantChip(refillBottleOfVariation(productName, selected, selected ? (selected.salePrice ?? selected.retailPrice) : 0), refillPair, {
         flash: selectedPricing?.isFlash === true,
@@ -222,8 +226,6 @@ export default function AddToCart({
   // Đặt hàng không đăng nhập (`web.guest_checkout_enabled`) bật thì khách "Mua ngay" đi thẳng tới thanh toán; tắt thì dừng ở giỏ (đặt hàng cần đăng nhập ở đó).
   const guestCheckout = publicConfig.isLoaded && guestCheckoutOn(publicConfig);
   const units = unitOn ? variationUnitPrices(variations, flash, productName, selectedId) : null;
-  // Số suất Giờ vàng khách còn mua được (đã trừ các đơn trước): một request cho các suất của sản phẩm này, chỉ khi đã đăng nhập; chỉ nút, tổng và ghi chú đọc nó.
-  const flashWithAllowance = useFlashAllowance(flash, variations.map((v) => v.id));
   // Tiền theo luật máy chủ: quá giới hạn Giờ vàng mỗi khách thì cả dòng giỏ (số có sẵn + số thêm) tính giá thường, không phải qty × giá Giờ vàng.
   // "Mua ngay" chọn cả dòng giỏ của phân loại nên ghi `lineTotal`; "Thêm vào giỏ" ghi phần giỏ tăng (`total`). Giỏ chưa tải hay lỗi thì coi là rỗng.
   const line = selected ? variationLinePreview(selected, flashWithAllowance, qty, inCartQuantity(cartLines, selected.id)) : null;
@@ -586,7 +588,7 @@ export default function AddToCart({
             {refillChip && (
               <VariationChip
                 variation={{ name: refillChip.label, stock: 1 }}
-                pricing={{ price: refillChip.price, isFlash: false }}
+                pricing={{ price: refillChip.price, isFlash: packFlashPrice !== null }}
                 active={refillActive}
                 onClick={() => {
                   userPicked.current = true;
@@ -598,6 +600,11 @@ export default function AddToCart({
           {refillActive && refillChip.saveLine && (
             <p data-testid="pdp-refill-save-line" className="mt-2 text-sm text-[var(--color-text-brand)]">
               {refillChip.saveLine}
+            </p>
+          )}
+          {refillActive && packLine?.note && (
+            <p role="status" data-testid="pdp-refill-flash-note" className="mt-2 text-sm text-[var(--color-text-secondary)]">
+              {packLine.note}
             </p>
           )}
         </div>
@@ -639,7 +646,7 @@ export default function AddToCart({
           productId={productId ?? ''}
           testId="pdp-add-to-cart"
           className={`${ui.btnPrimary} mt-4 hidden w-full whitespace-nowrap tabular-nums md:inline-flex`}
-          label={`Thêm vào giỏ · ${formatVnd(refillChip.price)}`}
+          label={`Thêm vào giỏ · ${formatVnd(packLine?.total ?? refillChip.price)}`}
           busyLabel="Đang thêm…"
         />
       ) : (
@@ -733,7 +740,7 @@ export default function AddToCart({
                 productId={productId ?? ''}
                 testId="pdp-add-to-cart"
                 className={`${uiBar.primary} min-w-0 flex-1`}
-                label={`Thêm vào giỏ · ${formatVnd(refillChip.price)}`}
+                label={`Thêm vào giỏ · ${formatVnd(packLine?.total ?? refillChip.price)}`}
                 busyLabel="Đang thêm…"
               />
             </div>

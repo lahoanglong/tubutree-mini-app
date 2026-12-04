@@ -14,7 +14,7 @@ const variations: VariationOption[] = [
 ];
 const flash = (extra: Record<string, unknown> = {}) => [{ productSlug: 'khan-uot', variationId: 'v1', flashPrice: 26_000, perUserLimit: 3, ...extra }];
 
-type SheetProps = { flash?: ReturnType<typeof flash>; initialQty?: number; mode?: 'add' | 'buy'; cartLines?: { variationId: string; quantity: number }[]; cartMayArrive?: boolean; variations?: VariationOption[]; open?: boolean; busy?: boolean };
+type SheetProps = { refillChip?: { label: string; price: number; onPick: (id: string | null) => void }; flash?: ReturnType<typeof flash>; initialQty?: number; mode?: 'add' | 'buy'; cartLines?: { variationId: string; quantity: number }[]; cartMayArrive?: boolean; variations?: VariationOption[]; open?: boolean; busy?: boolean };
 function sheetElement(props: SheetProps, onConfirm: () => void = () => undefined) {
   return (
     <VariationSheet
@@ -30,6 +30,7 @@ function sheetElement(props: SheetProps, onConfirm: () => void = () => undefined
       busy={props.busy ?? false}
       cartLines={props.cartLines}
       cartMayArrive={props.cartMayArrive}
+      refillChip={props.refillChip}
       onConfirm={onConfirm}
     />
   );
@@ -513,5 +514,35 @@ describe('VariationSheet Mini: phân loại không có tên (86/154 phân loại
   it('có tên: dòng tồn vẫn "Tên · tồn" như trước', () => {
     renderSheet({ flash: [] });
     expect(stockLine().textContent).toBe('Gói 80 tờ · Còn hàng');
+  });
+});
+
+describe('VariationSheet: chip Refill cùng lưới (W353, cờ catalog.refill_variant_ui_enabled)', () => {
+  const refill = (onPick = vi.fn()) => ({ label: 'Túi Refill 10L', price: 890_000, onPick });
+  const refillButton = () => screen.queryByRole('button', { name: /Túi Refill 10L/ });
+
+  it('không truyền refillChip: lưới y như trước, không chip Refill', () => {
+    renderSheet();
+    expect(refillButton()).toBeNull();
+  });
+
+  it('có refillChip: chip nằm trong nhóm Phân loại, là chip HÀNH ĐỘNG (không aria-pressed, nhãn nói việc xảy ra); bấm gọi onPick với phân loại chai đang chọn trong bảng', () => {
+    const onPick = vi.fn();
+    renderSheet({ refillChip: refill(onPick) });
+    const group = screen.getByRole('group', { name: 'Phân loại' });
+    const chip = within(group).getByRole('button', { name: /Túi Refill 10L/ });
+    expect(chip.hasAttribute('aria-pressed')).toBe(false);
+    expect(chip.getAttribute('aria-label')).toContain('Chọn gói Refill và đóng bảng');
+    fireEvent.click(within(group).getByRole('button', { name: /Gói 40 tờ/ }));
+    fireEvent.click(chip);
+    expect(onPick).toHaveBeenCalledTimes(1);
+    expect(onPick).toHaveBeenCalledWith('v3');
+  });
+
+  it('đang gửi yêu cầu (busy): bấm chip không làm gì', () => {
+    const onPick = vi.fn();
+    renderSheet({ refillChip: refill(onPick), busy: true });
+    fireEvent.click(refillButton()!);
+    expect(onPick).not.toHaveBeenCalled();
   });
 });

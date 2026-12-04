@@ -17,6 +17,15 @@ describe('pdpBuyModes', () => {
     ]);
   });
 
+  it('hideRefill (chip Refill đã ở hàng chọn phân loại): bỏ mục Refill, giữ Mua lẻ và Định kỳ; không đặt hideRefill thì như cũ', () => {
+    const refill = { comparison: cmp(34), pack: 'túi' as const };
+    const hidden = pdpBuyModes({ refill, hideRefill: true, subscribe: true, subscribePct: 12 })!;
+    expect(hidden.map((m) => m.key)).toEqual(['retail', 'subscribe']);
+    expect(pdpBuyModes({ refill, hideRefill: true, subscribe: false, subscribePct: null })).toBeNull();
+    expect(pdpBuyModes({ refill, hideRefill: false, subscribe: false, subscribePct: null })!.map((m) => m.key)).toEqual(['retail', 'refill']);
+    expect(pdpBuyModes({ refill, subscribe: false, subscribePct: null })!.map((m) => m.key)).toEqual(['retail', 'refill']);
+  });
+
   it('gói can, không so được giá, định kỳ không có %: không nêu số', () => {
     const modes = pdpBuyModes({ refill: { comparison: null, pack: 'can' }, subscribe: true, subscribePct: null })!;
     expect(modes.map((m) => [m.label, m.tag])).toEqual([
