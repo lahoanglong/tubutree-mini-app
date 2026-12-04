@@ -1,0 +1,57 @@
+[
+ {
+  "id": 101,
+  "slug": "cach-rua-chen-may",
+  "link": "https://blog.tubutree.com/2026/11/20/cach-rua-chen-may/",
+  "title": {
+   "rendered": "Cách rửa chén máy"
+  },
+  "content": {
+   "rendered": "<p>Xem <a href=\"https://tubutree.com/product/gel-rua-chen-cho-may/?utm_source=blog\">gel rửa chén cho máy</a> và <a href=\"https://tubutree.com/product-category/fuwa3e-rua-chen/\">danh mục</a>. Liên hệ <a href=\"mailto:abc@example.com\">abc@example.com</a>.</p>"
+  }
+ },
+ {
+  "id": 102,
+  "slug": "cham-soc-be",
+  "link": "https://blog.tubutree.com/2026/11/21/cham-soc-be/",
+  "title": {
+   "rendered": "Chăm sóc bé"
+  },
+  "content": {
+   "rendered": "<p><a href=\"/product/bot-rua-tay-pineboo-cho-be/\">Pineboo 0912 345 678 rửa tay</a>; <a href=\"https://www.tubutree.com/product/san-pham-moi-ngoai-bang/\">sản phẩm mới</a>.</p>"
+  }
+ },
+ {
+  "id": 103,
+  "slug": "mua-ngay",
+  "link": "https://blog.tubutree.com/2026/11/22/mua-ngay/",
+  "title": {
+   "rendered": "Mua ngay"
+  },
+  "content": {
+   "rendered": "<p><a href=\"https://tubutree.com/?add-to-cart=123\">=Thêm vào giỏ</a> <a href=\"https://tubutree.com/cart/\">giỏ</a> <a href=\"https://tubutree.com/shop/\">cửa hàng</a> <a href=\"https://tubutree.com/my-account/orders/\">đơn</a></p>"
+  }
+ },
+ {
+  "id": 104,
+  "slug": "khong-co-link-mua",
+  "link": "https://blog.tubutree.com/2026/11/23/khong-co-link-mua/",
+  "title": {
+   "rendered": "Không link mua"
+  },
+  "content": {
+   "rendered": "<p><a href=\"https://blog.tubutree.com/2026/11/20/cach-rua-chen-may/\">bài khác</a> <a href=\"https://example.org/product/x\">ngoài</a> <a href=\"https://tubutree.com/wp-content/uploads/2026/11/a.jpg\">ảnh</a></p>"
+  }
+ },
+ {
+  "id": 105,
+  "slug": "nuoc-rua-chen",
+  "link": "https://blog.tubutree.com/2026/11/24/nuoc-rua-chen/",
+  "title": {
+   "rendered": "Nước rửa chén"
+  },
+  "content": {
+   "rendered": "<p><a href='https://tubutree.com/product/nuoc-rua-chen-fuwa3e-sinh-hoc/'>Fuwa3e 3,8L</a> <a href=\"https://tubutree.com/product/xit-lau-do-choi-pineboo-cho-be-500ml/\">xịt lau</a> <a href=\"https://tubutree.com/product-tag/enzyme/\">thẻ</a></p>"
+  }
+ }
+]
