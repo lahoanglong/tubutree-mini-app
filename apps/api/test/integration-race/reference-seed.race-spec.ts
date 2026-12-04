@@ -350,6 +350,14 @@ describe('seed-reference trên DB trống sau migrate deploy (real Postgres)', (
         'game.arcade_points_per_run',
         'game.arcade_water_base',
         'game.home_quiz_seeds',
+        'campaign.sale1212_home_enabled',
+        'campaign.sale1212_home_ends_at',
+        'campaign.sale1212_home_coupon_code',
+        'campaign.tet_landing_enabled',
+        'campaign.tet_landing_countdown_to',
+        'campaign.tet_landing_coupon_code',
+        'coupon.abuse_guard_mode',
+        'remarketing.cart_abandon_enabled',
       ];
       // So theo tên trước (lỗi chỉ ra đúng khoá lệch), rồi mới so số đếm.
       expect((await configKeys()).filter((k) => !keysBefore.has(k)).sort()).toEqual([...extraKeys].sort());
