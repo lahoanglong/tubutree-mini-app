@@ -1,6 +1,6 @@
 # Runbook vận hành ngày 12.12 (cho người trực)
 
-Viết 04/12/2026. Ngày sale: **thứ Bảy 12/12/2026**. Chỉ là tài liệu. Bổ sung (không thay) ba tài liệu: playbook cho chủ (`docs/2026-12-04-playbook-1212.md`, nhánh `docs/tubu-w174`), [kế hoạch bật cờ](2026-12-04-ke-hoach-bat-co.md) (W211) và [runbook deploy/rollback](launch/deploy-rollback-runbook.md). Tài liệu này là **bảng lệnh đọc-chỉ** + ngưỡng + rollback từng release cho người ngồi trực.
+Viết 04/12/2026. Ngày sale: **thứ Bảy 12/12/2026**. Chỉ là tài liệu. Bổ sung (không thay) ba tài liệu: playbook cho chủ ([playbook](2026-12-04-playbook-1212.md)), [kế hoạch bật cờ](2026-12-04-ke-hoach-bat-co.md) (W211) và [runbook deploy/rollback](launch/deploy-rollback-runbook.md). Tài liệu này là **bảng lệnh đọc-chỉ** + ngưỡng + rollback từng release cho người ngồi trực. Lịch từng giờ 11/12 20:00 → 13/12 02:00 nằm ở [sổ trực](2026-12-04-so-truc-1212.md).
 
 ## Quy tắc người trực
 1. **Chỉ ĐỌC.** Người trực không bật/tắt cờ, không ghi DB, không deploy. Tắt cờ / quay bản là việc của chủ hoặc người chủ giao (ghi tên ở mục 6).
@@ -15,7 +15,7 @@ Viết 04/12/2026. Ngày sale: **thứ Bảy 12/12/2026**. Chỉ là tài liệu
 | #4 | `225ee3b7e` | 04/12 05:08 | 0 | |
 | #5 | `fb969b838` | 04/12 10:23 (W207) | 0 | image trước: `tubutree-{api,web}:prev-225ee3b7` (đã ghi ở báo cáo W207) |
 | #6 | `496f301a9` | 04/12 12:38 (W221) | 0 | image trước: `tubutree-{api,web}:prev-fb969b83` (đã ghi ở báo cáo W221); dump DB `/var/backups/tubutree/tubutree_20261204_123748.sql.gz` |
-| #7 | nhánh `wave/w219r7-on-r6` | **chưa** (W222, sau 14:40) | **4** (thêm cột/bảng) | điền SHA + giờ khi xong; rollback có thêm bước DB (mục 5) |
+| #7 | `c303066f1` | 04/12 14:47 (theo coordinator; chưa kiểm HEAD VPS ở tài liệu này) | **4** (thêm cột/bảng; 360 → 364) | rollback có thêm bước DB (mục 5); đã diễn tập local (W250) |
 
 HEAD đang chạy: `git -C /opt/tubutree rev-parse --short HEAD`. Tag image: `docker image ls | grep tubutree`.
 
@@ -80,6 +80,7 @@ Tab admin **Vận hành** hiển thị cùng dữ liệu cron, kèm nhãn tiến
 
 ### 3.2 Đơn hàng (mỗi giờ; thẻ admin "Vận hành 12.12" cho cùng số)
 ```bash
+# Giờ trong kết quả là UTC (cột không có múi giờ, lưu UTC): giờ VN = UTC + 7. Muốn xem thẳng giờ VN, dùng câu ở cuối khối này.
 # Đơn đặt mỗi 15 phút, 3 giờ qua (bỏ huỷ)
 psqlq -c "select date_trunc('hour', \"createdAt\") + (extract(minute from \"createdAt\")::int / 15) * interval '15 min' as slot, count(*) filter (where status <> 'CANCELLED') as don, count(*) filter (where \"paymentStatus\" = 'FAILED') as loi_tt from orders where \"createdAt\" > now() - interval '3 hours' group by 1 order by 1"
 
@@ -91,6 +92,9 @@ psqlq -c "select count(*), min(\"createdAt\") from orders where status = 'PENDIN
 
 # Đơn Pancake cần xử lý (hàng đợi đồng bộ)
 psqlq -c "select count(*) from orders where \"pancakeAttentionAt\" is not null"
+
+# Như câu "đơn mỗi 15 phút" ở trên nhưng cột slot_vn là giờ VN (đã chạy thử W258)
+psqlq -c "select (date_trunc('hour', \"createdAt\") + (extract(minute from \"createdAt\")::int / 15) * interval '15 min') + interval '7 hours' as slot_vn, count(*) filter (where status <> 'CANCELLED') as don, count(*) filter (where \"paymentStatus\" = 'FAILED') as loi_tt from orders where \"createdAt\" > now() - interval '3 hours' group by 1 order by 1"
 ```
 | Số | Bình thường | Báo động (đề xuất) | Làm gì |
 |---|---|---|---|
