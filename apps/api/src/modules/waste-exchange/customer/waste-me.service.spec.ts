@@ -1,3 +1,4 @@
+import { WASTE_HOME_PICKUP_MAX_GRAMS, WASTE_HOME_PICKUP_MIN_GRAMS } from '@tubutree/shared-types';
 import { WasteMeService } from './waste-me.service';
 
 const NOW = new Date('2026-10-17T03:00:00.000Z');
@@ -70,6 +71,15 @@ describe('WasteMeService.me (spec 15.1 read exception, 15.2 row)', () => {
     });
     expect(me.items[0]).toMatchObject({ id: 'carton', monthRemainingQty: 48, dayRemainingQty: 15 });
     expect(hold.capUsage).toHaveBeenCalledWith(expect.anything(), 'u1', '2026-10-17', '2026-10');
+  });
+  it('laneLimits (W370): thu tận nhà lấy sàn và trần cân từ hằng máy chủ (0,5 kg, 10 kg) cho cả khách đủ điều kiện lẫn khách chưa đăng nhập; parcelLimits của gửi bưu kiện không đổi', async () => {
+    const eligible = await setup(base).svc.me('u1');
+    expect(eligible.laneLimits).toEqual({ pickup: { minWeightKg: WASTE_HOME_PICKUP_MIN_GRAMS / 1000, maxWeightKg: WASTE_HOME_PICKUP_MAX_GRAMS / 1000 } });
+    expect(eligible.laneLimits).toEqual({ pickup: { minWeightKg: 0.5, maxWeightKg: 10 } });
+    expect(eligible.parcelLimits).toEqual({ maxWeightKg: 20, maxEdgeCm: 50 });
+    const guest = await setup(null as never).svc.me('missing-user');
+    expect(guest.laneLimits).toEqual({ pickup: { minWeightKg: 0.5, maxWeightKg: 10 } });
+    expect(guest.parcelLimits).toEqual({ maxWeightKg: 20, maxEdgeCm: 50 });
   });
   it('danh sách món của khách giấu món nguy hại chưa ACTIVE (pin Sắp nhận), món thường Sắp nhận vẫn hiện', async () => {
     const { svc, prisma } = setup(base);
