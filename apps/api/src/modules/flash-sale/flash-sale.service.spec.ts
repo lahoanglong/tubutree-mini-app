@@ -803,7 +803,7 @@ describe('FlashSaleService.addItem (validate)', () => {
       flashSale: {
         findUnique: jest.fn().mockResolvedValue({ id: 's1', startAt: new Date('2026-07-05T09:00:00Z'), endAt: new Date('2026-07-05T12:00:00Z') }),
       },
-      variation: { findUnique: jest.fn().mockResolvedValue({ id: 'v1', retailPrice: 100000, salePrice: null, stock: 10 }) },
+      variation: { findUnique: jest.fn().mockResolvedValue({ id: 'v1', retailPrice: 100000, salePrice: null, stock: 10, isActive: true, product: { isActive: true, approvalStatus: 'APPROVED', storefrontId: null, fulfilment: 'TUBU' } }) },
       flashSaleItem: { findFirst: jest.fn().mockResolvedValue(null), create: jest.fn().mockResolvedValue({ id: 'fi1' }) },
       $executeRaw: jest.fn().mockResolvedValue(1),
       $transaction: jest.fn(),
@@ -824,21 +824,21 @@ describe('FlashSaleService.addItem (validate)', () => {
   });
   it('flashPrice >= salePrice (đang sale) → reject dù < retailPrice', async () => {
     const prisma = base() as any;
-    prisma.variation.findUnique.mockResolvedValue({ id: 'v1', retailPrice: 100000, salePrice: 70000, stock: 10 });
+    prisma.variation.findUnique.mockResolvedValue({ id: 'v1', retailPrice: 100000, salePrice: 70000, stock: 10, isActive: true, product: { isActive: true, approvalStatus: 'APPROVED', storefrontId: null, fulfilment: 'TUBU' } });
     // 80000 < retailPrice 100000 nhưng >= salePrice 70000 → phải reject
     await expect(new FlashSaleService(prisma, config, notifications, lifecycle).addItem('s1', { variationId: 'v1', flashPrice: 80000, quota: 5 }))
       .rejects.toThrow('Giá flash phải thấp hơn giá đang bán.');
   });
   it('biến thể có giá KM >= giá niêm yết → reject dù giá flash thấp hơn cả hai, không ghi gì', async () => {
     const prisma = base() as any;
-    prisma.variation.findUnique.mockResolvedValue({ id: 'v1', retailPrice: 100000, salePrice: 120000, stock: 10 });
+    prisma.variation.findUnique.mockResolvedValue({ id: 'v1', retailPrice: 100000, salePrice: 120000, stock: 10, isActive: true, product: { isActive: true, approvalStatus: 'APPROVED', storefrontId: null, fulfilment: 'TUBU' } });
     await expect(new FlashSaleService(prisma, config, notifications, lifecycle).addItem('s1', { variationId: 'v1', flashPrice: 108000, quota: 5 }))
       .rejects.toThrow('cao hơn hoặc bằng giá niêm yết');
     expect(prisma.flashSaleItem.create).not.toHaveBeenCalled();
   });
   it('biến thể có giá KM BẰNG giá niêm yết → reject', async () => {
     const prisma = base() as any;
-    prisma.variation.findUnique.mockResolvedValue({ id: 'v1', retailPrice: 100000, salePrice: 100000, stock: 10 });
+    prisma.variation.findUnique.mockResolvedValue({ id: 'v1', retailPrice: 100000, salePrice: 100000, stock: 10, isActive: true, product: { isActive: true, approvalStatus: 'APPROVED', storefrontId: null, fulfilment: 'TUBU' } });
     await expect(new FlashSaleService(prisma, config, notifications, lifecycle).addItem('s1', { variationId: 'v1', flashPrice: 80000, quota: 5 }))
       .rejects.toThrow('cao hơn hoặc bằng giá niêm yết');
   });
@@ -846,6 +846,21 @@ describe('FlashSaleService.addItem (validate)', () => {
     const prisma = base() as any;
     await expect(new FlashSaleService(prisma, config, notifications, lifecycle).addItem('s1', { variationId: 'v1', flashPrice: 100000, quota: 5 }))
       .rejects.toThrow('Giá flash phải thấp hơn giá đang bán.');
+  });
+  it.each([
+    ['phân loại đã tắt', { isActive: false }],
+    ['sản phẩm đang ẩn', { product: { isActive: false, approvalStatus: 'APPROVED', storefrontId: null, fulfilment: 'TUBU' } }],
+    ['sản phẩm chưa duyệt', { product: { isActive: true, approvalStatus: 'PENDING_REVIEW', storefrontId: null, fulfilment: 'TUBU' } }],
+    ['hàng gian hàng đối tác', { product: { isActive: true, approvalStatus: 'APPROVED', storefrontId: 'st1', fulfilment: 'TUBU' } }],
+    ['hàng đối tác tự giao', { product: { isActive: true, approvalStatus: 'APPROVED', storefrontId: null, fulfilment: 'MERCHANT' } }],
+    ['niêm yết 900đ (giá bất thường) dù mức giảm tối đa 100%', { retailPrice: 900 }],
+  ])('thêm tay: %s → reject, không ghi gì', async (_why, over) => {
+    const prisma = base() as any;
+    prisma.variation.findUnique.mockResolvedValue({ id: 'v1', retailPrice: 100000, salePrice: null, stock: 10, isActive: true, product: { isActive: true, approvalStatus: 'APPROVED', storefrontId: null, fulfilment: 'TUBU' }, ...over });
+    const cfg = { get: async <T>(k: string, fb?: T): Promise<T> => (k === 'flashsale.max_discount_pct' ? 1 : fb) as T } as unknown as SystemConfigService;
+    await expect(new FlashSaleService(prisma, cfg, notifications, lifecycle).addItem('s1', { variationId: 'v1', flashPrice: 500, quota: 5 }))
+      .rejects.toThrow('Phân loại không còn bán');
+    expect(prisma.flashSaleItem.create).not.toHaveBeenCalled();
   });
   it('quota > stock → reject', async () => {
     const prisma = base() as any;
@@ -915,7 +930,7 @@ describe('FlashSaleService — admin lưu Giờ vàng thì bộ lọc "Đang ưu
         update: jest.fn().mockResolvedValue({ id: 's1' }),
         delete: jest.fn().mockResolvedValue({}),
       },
-      variation: { findUnique: jest.fn().mockResolvedValue({ id: 'v1', retailPrice: 100000, salePrice: null, stock: 10 }) },
+      variation: { findUnique: jest.fn().mockResolvedValue({ id: 'v1', retailPrice: 100000, salePrice: null, stock: 10, isActive: true, product: { isActive: true, approvalStatus: 'APPROVED', storefrontId: null, fulfilment: 'TUBU' } }) },
       flashSaleItem: {
         findUnique: jest.fn().mockResolvedValue({ id: 'fi1', soldCount: 0, flashSale: { createdBy: 'admin1' } }),
         findFirst: jest.fn().mockResolvedValue(null),
