@@ -4,7 +4,7 @@ Cho nhân viên Tubu Tree. Đọc phần của vai mình là đủ. Nói về c�
 Nối tiếp bản tin bản thứ 4 (`docs/2026-12-04-thay-doi.md`).
 
 ## Một phút đầu tiên
-- **Bản thứ 5 và 6 đã lên trang.** Bản thứ 7 lên trong chiều 04/12 (sau 14:40). Không cần ai làm gì lúc đó.
+- **Bản thứ 5, 6 và 7 đã lên trang** (bản 7 lên lúc 14:47 ngày 04/12). Không cần ai làm gì thêm: các tính năng mới của bản 7 đang TẮT, chủ bật từng cái sau.
 - Phần lớn tính năng mới **đang TẮT**. Chỉ chạy khi chủ bật công tắc. Chưa bật thì khách chưa thấy: đừng hứa với khách.
 - **Mini App trên Zalo vẫn là bản cũ.** Khách dùng Mini chưa thấy bản mới cho tới khi có bản Mini mới. Web thì thấy ngay khi công tắc bật.
 - Công tắc đổi ở: admin → Cấu hình → thẻ "Bật/tắt tính năng". Chỉ chủ bật.
