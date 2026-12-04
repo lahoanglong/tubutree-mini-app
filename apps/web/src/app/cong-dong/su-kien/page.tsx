@@ -219,6 +219,13 @@ export default function CommunityEventsPage() {
   const eventsQ = useQuery({ ...communityEventsQuery(coreHttp), enabled: authed });
   const urlId = unifiedBack ? search?.get(EVENT_PARAM) : null;
   const selected = unifiedBack ? (urlId ? (eventsQ.data?.find((e) => e.id === urlId) ?? null) : null) : pickedState;
+  // Địa chỉ đổi (lùi/tiến của trình duyệt) sang sự kiện khác hoặc về danh sách thì bỏ thông báo "Đã đăng bài" của màn trước.
+  const selectedId = selected?.id ?? null;
+  const [seenId, setSeenId] = useState(selectedId);
+  if (seenId !== selectedId) {
+    setSeenId(selectedId);
+    setNotice(null);
+  }
   const selectEvent = (event: CommunityEvent) => {
     if (!unifiedBack) {
       setPickedState(event);

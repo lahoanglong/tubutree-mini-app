@@ -1,6 +1,8 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { CommunityEvent, FeedItem } from '@tubutree/app-core/api/feed';
+import { act } from 'react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { byText, click, flush, render, type Rendered } from '@/test-utils/dom';
 
 // Cờ web.nav_unified_back_enabled: sự kiện đang xem nằm trên địa chỉ (?su-kien=<mã>), nút lùi duy nhất là của tiêu đề trang.
@@ -20,7 +22,14 @@ vi.mock('next/navigation', () => ({
   usePathname: () => '/cong-dong/su-kien',
 }));
 vi.mock('@/components/community/post-card', () => ({ PostCard: ({ post }: { post: FeedItem }) => <a href={`/cong-dong/${post.id}`}>{`Bài ${post.id}`}</a> }));
-vi.mock('@/components/community/post-composer', () => ({ PostComposer: () => null }));
+vi.mock('@/components/community/post-composer', () => ({
+  PostComposer: (props: { open: boolean; onPosted: (m: string) => void }) =>
+    props.open ? (
+      <button type="button" data-testid="posted" onClick={() => props.onPosted('Đã đăng bài 🌿')}>
+        đã đăng
+      </button>
+    ) : null,
+}));
 
 import CommunityEventsPage from './page';
 
@@ -81,6 +90,31 @@ describe('/cong-dong/su-kien — cờ nút lùi duy nhất', () => {
     const { container } = await mount();
     expect(container.textContent).toContain('Sự kiện e2');
     expect(container.textContent).not.toContain('Bài dự thi');
+  });
+
+  it('địa chỉ đổi về danh sách thì thông báo "Đã đăng bài" của màn trước biến mất', async () => {
+    mocks.search = 'su-kien=e1';
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const r = render(<CommunityEventsPage />, client);
+    mounted.push(r);
+    await flush(6);
+    const { container } = r;
+    click(Array.from(container.querySelectorAll('button')).find((b) => b.textContent?.trim() === 'Đăng bài dự thi')!);
+    await flush(2);
+    click(container.querySelector('[data-testid="posted"]')!);
+    await flush(4);
+    expect(container.textContent).toContain('Đã đăng bài');
+    mocks.search = '';
+    await act(async () => {
+      r.root.render(
+        <QueryClientProvider client={client}>
+          <CommunityEventsPage />
+        </QueryClientProvider>,
+      );
+    });
+    await flush(4);
+    expect(container.textContent).toContain('Sự kiện e2');
+    expect(container.textContent).not.toContain('Đã đăng bài');
   });
 
   it.each([false, undefined])('cờ tắt (%s): như cũ, tham số bị bỏ qua, nút "Sự kiện" trong trang vẫn có', async (flag) => {
