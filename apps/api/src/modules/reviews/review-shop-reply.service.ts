@@ -1,4 +1,5 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { randomUUID } from 'crypto';
 import { PrismaService } from '../../prisma/prisma.service';
 import { SystemConfigService } from '../system-config/system-config.service';
 import { NotificationsService } from '../notifications/notifications.service';
@@ -28,6 +29,8 @@ export interface ShopReplyView {
  */
 @Injectable()
 export class ReviewShopReplyService {
+  private readonly logger = new Logger(ReviewShopReplyService.name);
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly config: SystemConfigService,
@@ -40,8 +43,8 @@ export class ReviewShopReplyService {
 
   async put(actorId: string, reviewId: string, rawText: unknown): Promise<ShopReplyView> {
     await this.assertEnabled();
-    const out = await this.write(actorId, reviewId, cleanShopReply(rawText), false);
-    // `skipIfReplied` = false nên không bao giờ rơi vào nhánh "đã có".
+    const out = await this.write(actorId, reviewId, cleanShopReply(rawText), null);
+    // Không có `batchId` (trả lời lẻ) nên không bao giờ rơi vào nhánh "đã có".
     return out as ShopReplyView;
   }
 
@@ -56,27 +59,32 @@ export class ReviewShopReplyService {
     const text = cleanShopReply(rawText);
     const ids = normalizeBulkReplyIds(rawIds);
     const result: BulkReplyResult = { replied: [], skipped: [] };
+    // Chung cho mọi dòng của lượt này để tra nhật ký "lượt đó" (gỡ từng câu khi đăng nhầm chữ).
+    const batchId = randomUUID();
     for (const id of ids) {
       try {
-        const out = await this.write(actorId, id, text, true);
+        const out = await this.write(actorId, id, text, batchId);
         if ('skipped' in out) result.skipped.push({ id, reason: out.skipped });
         else result.replied.push(id);
       } catch (err) {
-        result.skipped.push({ id, reason: err instanceof NotFoundException ? 'unavailable' : 'error' });
+        const notFound = err instanceof NotFoundException;
+        // Lỗi lạ (hết kết nối, nhật ký hỏng...) không được im lặng: trả `error` cho quản trị VÀ ghi log để người vận hành thấy.
+        if (!notFound) this.logger.warn(`Trả lời hàng loạt: đánh giá ${id} lỗi: ${err instanceof Error ? err.message : String(err)}`);
+        result.skipped.push({ id, reason: notFound ? 'unavailable' : 'error' });
       }
     }
     return result;
   }
 
-  /** Ghi một câu trả lời (giao dịch + nhật ký) rồi báo khách. `skipIfReplied`: gặp dòng đã có câu trả lời thì không ghi, trả `{ skipped: 'already' }`. */
-  private async write(actorId: string, reviewId: string, text: string, skipIfReplied: boolean): Promise<ShopReplyView | { skipped: 'already' }> {
+  /** Ghi một câu trả lời (giao dịch + nhật ký) rồi báo khách. `batchId` (chỉ lượt hàng loạt): gặp dòng đã có câu trả lời thì không ghi, trả `{ skipped: 'already' }`, và nhật ký mang `bulk` + `batchId`. */
+  private async write(actorId: string, reviewId: string, text: string, batchId: string | null): Promise<ShopReplyView | { skipped: 'already' }> {
     const saved = await this.prisma.$transaction(async (tx) => {
       const rows = await tx.$queryRaw<{ id: string; userId: string | null; productId: string; isVisible: boolean; source: string; hadReply: boolean }[]>`
         SELECT id, "userId", "productId", "isVisible", source::text AS source, ("shopReplyText" IS NOT NULL) AS "hadReply" FROM reviews WHERE id = ${reviewId} FOR UPDATE`;
       const review = rows[0];
       if (!review || review.source !== 'APP') throw new NotFoundException('Không tìm thấy đánh giá để trả lời.');
       if (!review.isVisible) throw new NotFoundException('Hiện lại đánh giá trước khi trả lời.');
-      if (skipIfReplied && review.hadReply) return null;
+      if (batchId && review.hadReply) return null;
       const at = new Date();
       await tx.review.update({ where: { id: reviewId }, data: { shopReplyText: text, shopReplyAt: at, shopReplyById: actorId } });
       await tx.adminAuditLog.create({
@@ -85,7 +93,7 @@ export class ReviewShopReplyService {
           action: REVIEW_SHOP_REPLY_AUDIT_ACTION,
           targetType: 'REVIEW',
           targetIds: [reviewId],
-          payload: { op: review.hadReply ? 'EDIT' : 'CREATE', length: text.length, ...(skipIfReplied ? { bulk: true } : {}) },
+          payload: { op: review.hadReply ? 'EDIT' : 'CREATE', length: text.length, ...(batchId ? { bulk: true, batchId } : {}) },
         },
       });
       return { at, userId: review.userId, productId: review.productId };

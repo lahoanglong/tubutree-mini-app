@@ -88,7 +88,7 @@ describe('ReviewsTab: trả lời hàng loạt (W225)', () => {
     const post = calls.find((x) => x.method === 'POST')!;
     expect(post.url).toContain('/reviews/shop-reply/bulk');
     expect(post.body).toEqual({ ids: ['r1', 'r2'], text: 'Cảm ơn bạn đã tin dùng Tubu ạ' });
-    expect(c.textContent).toContain('Đã trả lời 2 đánh giá. Mỗi khách nhận một thông báo trong app. Bỏ qua: 1 đã có câu trả lời.');
+    expect(c.textContent).toContain('Đã trả lời 2 đánh giá. Khách có tài khoản nhận thông báo trong app (mỗi đánh giá một tin, đánh giá từng được báo thì không báo lại). Bỏ qua: 1 đã có câu trả lời.');
     expect(c.textContent).toContain('Đã chọn 0');
   });
 
@@ -132,10 +132,24 @@ describe('ReviewsTab: trả lời hàng loạt (W225)', () => {
 
 describe('bulkReplyResultText', () => {
   it('nêu số đã trả lời và từng nhóm bị bỏ qua, chỉ nhóm có', () => {
-    expect(bulkReplyResultText({ replied: ['a'], skipped: [] })).toBe('Đã trả lời 1 đánh giá. Mỗi khách nhận một thông báo trong app.');
+    expect(bulkReplyResultText({ replied: ['a'], skipped: [] })).toBe('Đã trả lời 1 đánh giá. Khách có tài khoản nhận thông báo trong app (mỗi đánh giá một tin, đánh giá từng được báo thì không báo lại).');
     expect(bulkReplyResultText({ replied: ['a'], skipped: [{ id: 'b', reason: 'unavailable' }, { id: 'c', reason: 'error' }, { id: 'd', reason: 'error' }] })).toBe(
-      'Đã trả lời 1 đánh giá. Mỗi khách nhận một thông báo trong app. Bỏ qua: 1 không còn trả lời được (đã ẩn hoặc không còn); 2 lỗi, bấm trả lời lại sau.',
+      'Đã trả lời 1 đánh giá. Khách có tài khoản nhận thông báo trong app (mỗi đánh giá một tin, đánh giá từng được báo thì không báo lại). Bỏ qua: 1 không còn trả lời được (đã ẩn hoặc không còn); 2 lỗi, bấm trả lời lại sau.',
     );
     expect(bulkReplyResultText({ replied: [], skipped: [{ id: 'b', reason: 'already' }] })).toBe('Chưa trả lời đánh giá nào. Bỏ qua: 1 đã có câu trả lời.');
+  });
+});
+
+describe('ReviewsTab: trần 20 của "Chọn cả trang" (W225)', () => {
+  it('trang có 25 dòng: chọn cả trang chỉ chọn 20 (bằng trần của API), không đẩy lên 400', async () => {
+    const big = Array.from({ length: 25 }, (_, i) => row(`x${i}`, `Khách ${i}`));
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string) => new Response(JSON.stringify({ data: big, meta: { page: 1, limit: 25, total: 25 }, ...(url.includes('reply=none') ? { bulkReplyEnabled: true } : {}) }), { status: 200, headers: { 'Content-Type': 'application/json' } })),
+    );
+    const c = await mount();
+    await openQueue(c);
+    click(byText(c, 'label', 'Chọn cả trang (20)')!.querySelector('input'));
+    expect(c.textContent).toContain('Đã chọn 20');
   });
 });

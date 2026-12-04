@@ -8,6 +8,8 @@ import { actionErrorText } from '@/lib/admin-error-text';
 import { useConfirm } from './confirm-dialog';
 import { BTN_PRIMARY, BTN_SECONDARY, Notice } from './ui';
 
+/** Trần một lượt, bằng `SHOP_REPLY_BULK_MAX` của API (review-feedback.ts): "Chọn cả trang" không bao giờ vượt, dù trang có nhiều dòng hơn. */
+const BULK_MAX = 20;
 const OFF_TEXT = 'Trả lời hàng loạt đang tắt. Bật ở Cấu hình > Cờ tính năng ("Trả lời đánh giá hàng loạt").';
 
 /** Câu báo sau một lượt: số đã trả lời, rồi từng nhóm bị bỏ qua (chỉ nêu nhóm có). */
@@ -19,13 +21,13 @@ export function bulkReplyResultText(r: BulkShopReplyResult): string {
     [count('error'), 'lỗi, bấm trả lời lại sau'],
   ] as const;
   const skipped = parts.filter(([n]) => n > 0).map(([n, why]) => `${n} ${why}`);
-  const head = r.replied.length > 0 ? `Đã trả lời ${r.replied.length} đánh giá. Mỗi khách nhận một thông báo trong app.` : 'Chưa trả lời đánh giá nào.';
+  const head = r.replied.length > 0 ? `Đã trả lời ${r.replied.length} đánh giá. Khách có tài khoản nhận thông báo trong app (mỗi đánh giá một tin, đánh giá từng được báo thì không báo lại).` : 'Chưa trả lời đánh giá nào.';
   return skipped.length > 0 ? `${head} Bỏ qua: ${skipped.join('; ')}.` : head;
 }
 
 /**
  * Thanh trả lời hàng loạt (W225) trên danh sách "Chưa trả lời" khi cờ hàng loạt bật: chọn tối đa một trang (20 dòng), viết MỘT câu, hỏi lại trước khi đăng
- * (mỗi khách nhận một tin trong app). Chỉ điền chỗ trống, không ghi đè câu đã có. Một nút hành động duy nhất; ô chọn nằm ở từng dòng.
+ * (khách nhận thông báo trong app). Chỉ điền chỗ trống, không ghi đè câu đã có. Một nút hành động duy nhất; ô chọn nằm ở từng dòng.
  */
 export function ReviewBulkReplyBar({
   rows,
@@ -44,7 +46,8 @@ export function ReviewBulkReplyBar({
   const [text, setText] = useState('');
   const [error, setError] = useState<string | null>(null);
   const ids = rows.filter((r) => selected.has(r.id)).map((r) => r.id);
-  const allOn = rows.length > 0 && ids.length === rows.length;
+  const pickable = rows.slice(0, BULK_MAX);
+  const allOn = pickable.length > 0 && pickable.every((r) => selected.has(r.id));
   const send = useMutation({
     mutationFn: () => bulkShopReply(ids, text),
     onMutate: () => setError(null),
@@ -61,7 +64,7 @@ export function ReviewBulkReplyBar({
     if (send.isPending || ids.length === 0 || text.trim() === '') return;
     const ok = await confirm({
       title: 'Trả lời hàng loạt',
-      message: `Đăng cùng một câu trả lời cho ${ids.length} đánh giá?\n\nCâu trả lời hiện công khai dưới từng đánh giá, và mỗi khách nhận một thông báo trong app. Đánh giá nào đã có câu trả lời sẽ được bỏ qua.`,
+      message: `Đăng cùng một câu trả lời cho ${ids.length} đánh giá?\n\nCâu trả lời hiện công khai dưới từng đánh giá, và khách có tài khoản nhận thông báo trong app (mỗi đánh giá một tin). Đánh giá nào đã có câu trả lời sẽ được bỏ qua.`,
       confirmLabel: `Đăng cho ${ids.length} đánh giá`,
       cancelLabel: 'Xem lại',
     });
@@ -75,10 +78,10 @@ export function ReviewBulkReplyBar({
           <input
             type="checkbox"
             checked={allOn}
-            disabled={rows.length === 0 || send.isPending}
-            onChange={(e) => onSelect(e.target.checked ? rows.map((r) => r.id) : [])}
+            disabled={pickable.length === 0 || send.isPending}
+            onChange={(e) => onSelect(e.target.checked ? pickable.map((r) => r.id) : [])}
           />
-          Chọn cả trang ({rows.length})
+          Chọn cả trang ({pickable.length})
         </label>
         <span aria-live="polite" className="tabular-nums text-stone-600">
           Đã chọn {ids.length}

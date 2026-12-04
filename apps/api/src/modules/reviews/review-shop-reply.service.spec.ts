@@ -125,15 +125,29 @@ describe('ReviewShopReplyService (W208)', () => {
       expect(tx.review.update).toHaveBeenCalledWith({ where: { id: 'a' }, data: { shopReplyText: 'Cảm ơn bạn', shopReplyAt: expect.any(Date), shopReplyById: 'a1' } });
       // Mỗi lần ghi có nhật ký quản trị riêng đánh dấu hàng loạt; chỉ khách có tài khoản nhận tin (đánh giá không khách: không tin).
       expect(tx.adminAuditLog.create).toHaveBeenCalledTimes(2);
-      expect(tx.adminAuditLog.create).toHaveBeenCalledWith({ data: { actorId: 'a1', action: REVIEW_SHOP_REPLY_AUDIT_ACTION, targetType: 'REVIEW', targetIds: ['a'], payload: { op: 'CREATE', length: 10, bulk: true } } });
+      expect(tx.adminAuditLog.create).toHaveBeenCalledWith({ data: { actorId: 'a1', action: REVIEW_SHOP_REPLY_AUDIT_ACTION, targetType: 'REVIEW', targetIds: ['a'], payload: { op: 'CREATE', length: 10, bulk: true, batchId: expect.any(String) } } });
       expect(notify).toHaveBeenCalledTimes(1);
       expect(notify.mock.calls[0]![0]).toBe('u-a');
       expect(notify.mock.calls[0]![3]).toMatchObject({ dedupeKey: shopReplyDedupeKey('a'), inAppOnly: true });
     });
 
-    it('lỗi lạ ở một dòng không làm hỏng các dòng khác: dòng đó báo error, còn lại vẫn xử lý', async () => {
+    it('mọi dòng của một lượt chung một batchId; hai lượt khác nhau thì khác batchId', async () => {
+      const one = setup({ flag: true, bulkFlag: true, rows });
+      await one.svc.putBulk('a1', ['a', 'e'], 'Cảm ơn');
+      const ids = one.tx.adminAuditLog.create.mock.calls.map((c) => (c[0] as { data: { payload: { batchId: string } } }).data.payload.batchId);
+      expect(ids).toHaveLength(2);
+      expect(ids[0]).toBe(ids[1]);
+      const two = setup({ flag: true, bulkFlag: true, rows });
+      await two.svc.putBulk('a1', ['a'], 'Cảm ơn');
+      expect((two.tx.adminAuditLog.create.mock.calls[0]![0] as { data: { payload: { batchId: string } } }).data.payload.batchId).not.toBe(ids[0]);
+    });
+
+    it('lỗi lạ ở một dòng không làm hỏng các dòng khác: dòng đó báo error + có log cảnh báo, còn lại vẫn xử lý', async () => {
       const { svc } = setup({ flag: true, bulkFlag: true, rows, boom: ['a'] });
+      const warn = jest.spyOn((svc as unknown as { logger: { warn: (m: string) => void } }).logger, 'warn').mockImplementation(() => undefined);
       const r = await svc.putBulk('a1', ['a', 'e'], 'Cảm ơn');
+      expect(warn).toHaveBeenCalledTimes(1);
+      expect(warn.mock.calls[0]![0]).toContain('db down');
       expect(r.replied).toEqual(['e']);
       expect(r.skipped).toEqual([{ id: 'a', reason: 'error' }]);
     });
