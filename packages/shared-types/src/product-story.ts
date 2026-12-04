@@ -272,15 +272,22 @@ function scene(raw: unknown): StoryScene {
 }
 
 const noExtraKeys = (o: Record<string, unknown>, allowed: readonly string[], what: string): void => {
-  for (const k of Object.keys(o)) if (!allowed.includes(k)) fail(`${what} chỉ nhận tham chiếu, không nhận chữ hay số nhập tay ("${k.slice(0, 20)}")`);
+  for (const k of Object.keys(o)) if (!allowed.includes(k)) fail(`${what} chỉ nhận tham chiếu, không nhận chữ hay số nhập tay`);
 };
 
 /** Chữ khách thấy ở bước: qua `claimsIn` (y tế, chứng nhận, tự nhiên, con số phần trăm...). */
 function claimFreeText(v: unknown, max: number, what: string, required: boolean): string {
-  const t = text(v, max, what, required);
+  const t = text(typeof v === 'string' ? v.normalize('NFKC') : v, max, what, required);
   if (t === '') return t;
-  if (claimsIn(t).length > 0) fail(`${what} chứa lời tuyên bố cần giấy tờ (y tế, chứng nhận, an toàn...). Gắn sự thật đã duyệt thay vì viết tay`);
+  if (/[\u0370-\u03FF\u0400-\u04FF]/.test(t)) fail(`${what} lẫn chữ Hy Lạp hoặc Cyrillic (giống chữ Latin để lách bộ chặn)`);
+  if (claimsIn(t).length > 0) fail(`${what} chứa lời tuyên bố cần giấy tờ (y tế, chứng nhận, an toàn...). Gắn số liệu đã duyệt thay vì viết tay`);
   return t;
+}
+
+function httpsOnly(v: unknown, what: string): string {
+  const s = url(v, what);
+  if (!s.startsWith('https://')) fail(`${what} chỉ nhận link https`);
+  return s;
 }
 
 function source(raw: unknown, what: string): StorySource {
@@ -289,17 +296,17 @@ function source(raw: unknown, what: string): StorySource {
   if (raw.kind !== 'packaging_image' && raw.kind !== 'document') fail(`${what}: loại nguồn phải là ảnh bao bì hoặc tài liệu`);
   return {
     kind: raw.kind as StorySourceKind,
-    url: url(raw.url, `${what}: link nguồn`),
+    url: httpsOnly(raw.url, `${what}: link nguồn`),
     rightsNote: text(raw.rightsNote, STORY_V2_LIMITS.maxRightsNote, `${what}: ghi chú quyền dùng`),
   };
 }
 
-function sourcedSteps(raw: unknown): SourcedStep[] {
+function sourcedSteps(raw: unknown, scene: string): SourcedStep[] {
   const steps = arr(raw, STORY_V2_LIMITS.maxSteps, 'bước');
   if (steps.length === 0) fail('cần ít nhất một bước');
   return steps.map((st, i): SourcedStep => {
     if (!isObj(st)) return fail('bước không hợp lệ');
-    const what = `bước ${i + 1}`;
+    const what = `${scene}, bước ${i + 1}`;
     return {
       title: claimFreeText(st.title, STORY_LIMITS.maxLabel, `${what}: tiêu đề`, true),
       body: claimFreeText(st.body, STORY_LIMITS.maxBody, `${what}: nội dung`, false),
@@ -311,13 +318,13 @@ function sourcedSteps(raw: unknown): SourcedStep[] {
 function sceneV2(raw: unknown): StorySceneV2 {
   if (!isObj(raw)) return fail('cảnh không hợp lệ');
   if (raw.kind === 'facts_infographic') {
-    noExtraKeys(raw, ['kind', 'display', 'facts'], 'cảnh sự thật');
-    if (!STORY_FACT_DISPLAYS.includes(raw.display as StoryFactDisplay)) fail('kiểu hiển thị sự thật không hợp lệ');
-    const refs = arr(raw.facts, STORY_V2_LIMITS.maxFacts, 'sự thật');
-    if (refs.length === 0) fail('cảnh sự thật cần ít nhất một tham chiếu');
+    noExtraKeys(raw, ['kind', 'display', 'facts'], 'cảnh số liệu');
+    if (!STORY_FACT_DISPLAYS.includes(raw.display as StoryFactDisplay)) fail('kiểu hiển thị số liệu không hợp lệ');
+    const refs = arr(raw.facts, STORY_V2_LIMITS.maxFacts, 'số liệu');
+    if (refs.length === 0) fail('cảnh số liệu cần ít nhất một tham chiếu');
     const facts = refs.map((f): StoryFactRef => {
-      if (!isObj(f)) return fail('tham chiếu sự thật không hợp lệ');
-      noExtraKeys(f, ['ecoFactId', 'ecoFactKind'], 'cảnh sự thật');
+      if (!isObj(f)) return fail('tham chiếu số liệu không hợp lệ');
+      noExtraKeys(f, ['ecoFactId', 'ecoFactKind'], 'cảnh số liệu');
       const hasId = f.ecoFactId !== undefined;
       const hasKind = f.ecoFactKind !== undefined;
       if (hasId === hasKind) return fail('mỗi tham chiếu cần đúng một trong ecoFactId hoặc ecoFactKind');
@@ -325,7 +332,7 @@ function sceneV2(raw: unknown): StorySceneV2 {
         if (typeof f.ecoFactId !== 'string' || !/^[A-Za-z0-9_-]{1,64}$/.test(f.ecoFactId)) return fail('ecoFactId không hợp lệ');
         return { ecoFactId: f.ecoFactId };
       }
-      if (!ECO_FACT_KIND_NAMES.includes(f.ecoFactKind as (typeof ECO_FACT_KIND_NAMES)[number])) return fail('loại sự thật không hợp lệ');
+      if (!ECO_FACT_KIND_NAMES.includes(f.ecoFactKind as (typeof ECO_FACT_KIND_NAMES)[number])) return fail('loại số liệu không hợp lệ');
       return { ecoFactKind: f.ecoFactKind as (typeof ECO_FACT_KIND_NAMES)[number] };
     });
     return { kind: 'facts_infographic', display: raw.display as StoryFactDisplay, facts };
@@ -343,13 +350,36 @@ function sceneV2(raw: unknown): StorySceneV2 {
   }
   if (raw.kind === 'process_timeline') {
     noExtraKeys(raw, ['kind', 'steps'], 'cảnh quy trình');
-    return { kind: 'process_timeline', steps: sourcedSteps(raw.steps) };
+    return { kind: 'process_timeline', steps: sourcedSteps(raw.steps, 'cảnh quy trình') };
   }
   if (raw.kind === 'usage_steps') {
     noExtraKeys(raw, ['kind', 'steps'], 'cảnh cách dùng');
-    return { kind: 'usage_steps', steps: sourcedSteps(raw.steps) };
+    return { kind: 'usage_steps', steps: sourcedSteps(raw.steps, 'cảnh cách dùng') };
   }
-  return scene(raw);
+  const v1 = scene(raw);
+  claimsInV1Scene(v1);
+  return v1;
+}
+
+/** Cảnh v1 trong cấu hình v2: cùng luật chữ như cảnh mới, và không nhận con số tự gõ (value/barPct) vì đã có cảnh số liệu đã duyệt. */
+function claimsInV1Scene(sc: StoryScene): void {
+  const check = (t: string | undefined, what: string): void => {
+    if (t) claimFreeText(t, 1000, what, false);
+  };
+  if (sc.kind === 'variant_arc') sc.items.forEach((it) => check(it.label, 'nhãn vòng cung'));
+  else if (sc.kind === 'ingredient_assembly') {
+    for (const st of sc.steps) {
+      check(st.title, 'tiêu đề bước');
+      check(st.body, 'nội dung bước');
+      st.layers.forEach((l) => check(l.label, 'tên lớp'));
+    }
+  } else {
+    check(sc.closing, 'câu kết');
+    for (const p of sc.points) {
+      check(p.label, 'nhãn điểm');
+      if (p.value !== undefined || p.barPct !== undefined) fail('điểm chỉ trong câu chuyện phiên bản 2 không nhận con số nhập tay (value, barPct). Dùng cảnh số liệu đã duyệt');
+    }
+  }
 }
 
 /**
@@ -389,6 +419,7 @@ function applyFrame(raw: Record<string, unknown>, value: { cutoutUrl?: string; i
 }
 
 function parseV2(raw: Record<string, unknown>): ParseStoryResultAny {
+  if (new TextEncoder().encode(JSON.stringify(raw)).length > STORY_LIMITS.maxJsonBytes) fail('cấu hình quá lớn (tối đa 16 KB)');
   const enabled = raw.enabled;
   if (typeof enabled !== 'boolean') return fail('enabled phải là true/false');
   const scenes = arr(raw.scenes, STORY_V2_LIMITS.maxScenes, 'cảnh').map(sceneV2);

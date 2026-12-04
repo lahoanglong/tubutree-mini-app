@@ -71,7 +71,7 @@ describe('story v2: cảnh hợp lệ', () => {
 
 describe('story v2: bước quy trình và cách dùng cần nguồn', () => {
   it.each(['process_timeline', 'usage_steps'])('%s: thiếu source bị từ chối', (kind) => {
-    expect(err(v2([{ kind, steps: [{ title: 'Ép lạnh', body: 'x' }] }]))).toBe('bước 1 thiếu nguồn (ảnh bao bì hoặc tài liệu)');
+    expect(err(v2([{ kind, steps: [{ title: 'Ép lạnh', body: 'x' }] }]))).toMatch(/bước 1 thiếu nguồn \(ảnh bao bì hoặc tài liệu\)$/);
   });
   it('thiếu ghi chú quyền dùng, link http, loại nguồn lạ đều bị từ chối', () => {
     expect(err(v2([{ kind: 'process_timeline', steps: [step({ source: { ...SRC, rightsNote: '' } })] }]))).toMatch(/ghi chú quyền dùng thiếu/);
@@ -105,6 +105,48 @@ describe('story v2: chữ đi qua claimsIn', () => {
   });
 });
 
+describe('story v2: cảnh v1 trong cấu hình v2 cũng qua luật chữ', () => {
+  it.each([
+    ['hud_callouts closing', { kind: 'hud_callouts', points: [], closing: 'Chữa mụn, an toàn tuyệt đối' }],
+    ['hud_callouts label', { kind: 'hud_callouts', points: [{ id: 'a', xPct: 1, yPct: 1, label: 'Hữu cơ USDA', side: 'left' }], closing: '' }],
+    ['ingredient_assembly', { kind: 'ingredient_assembly', steps: [{ title: 'Chữa mụn', body: '', layers: [] }] }],
+    ['variant_arc', { kind: 'variant_arc', items: [{ label: 'Organic 100%', ambient: 'leaf' }] }],
+  ])('%s chứa lời tuyên bố bị từ chối', (_n, sc) => {
+    expect(err(v2([sc]))).toMatch(/tuyên bố cần giấy tờ/);
+  });
+  it('điểm chỉ có value hoặc barPct (số tự gõ) bị từ chối trong v2 nhưng vẫn nhận trong v1', () => {
+    const point = { id: 'a', xPct: 1, yPct: 1, label: 'Nhẹ', value: '3 g', barPct: 40, side: 'left' };
+    expect(err(v2([{ kind: 'hud_callouts', points: [point], closing: '' }]))).toMatch(/không nhận con số nhập tay/);
+    expect(parseStoryConfig({ version: 1, enabled: true, scenes: [{ kind: 'hud_callouts', points: [point], closing: '' }] }).ok).toBe(true);
+  });
+  it('cảnh v1 sạch vẫn qua', () => {
+    expect(parseStoryConfig(v2([{ kind: 'hud_callouts', points: [{ id: 'a', xPct: 1, yPct: 1, label: 'Nhẹ tay', side: 'left' }], closing: 'Gọn' }]), ON).ok).toBe(true);
+  });
+});
+
+describe('story v2: lách bộ chặn', () => {
+  it.each([
+    ['phần trăm full-width', 'Giảm ３０％ nhựa'],
+    ['chữ Cyrillic giả Latin', 'аn toàn cho da'],
+  ])('%s bị từ chối', (_n, body) => {
+    expect(err(v2([{ kind: 'usage_steps', steps: [step({ body })] }]))).toMatch(/Cyrillic|tuyên bố/);
+  });
+  it('quá 16 KB theo byte (chữ có dấu) bị từ chối', () => {
+    const body = 'ế'.repeat(STORY_LIMITS.maxBody);
+    const steps = Array.from({ length: STORY_V2_LIMITS.maxSteps }, () => step({ body }));
+    const scenes = Array.from({ length: STORY_V2_LIMITS.maxScenes }, () => ({ kind: 'process_timeline', steps }));
+    expect(err(v2(scenes))).toMatch(/16 KB/);
+  });
+  it('nguồn chỉ nhận https, không nhận đường dẫn /api hay ảnh nội bộ', () => {
+    for (const url of ['/api/x/a.jpg', '/public-image/product/abc/1', 'javascript:alert(1)', 'data:text/html,x']) {
+      expect(err(v2([{ kind: 'process_timeline', steps: [step({ source: { ...SRC, url } })] }])), url).toMatch(/link nguồn/);
+    }
+  });
+  it('lỗi bước nói rõ cảnh nào', () => {
+    expect(err(v2([{ kind: 'usage_steps', steps: [{ title: 'Lắc', body: '' }] }]))).toMatch(/^cảnh cách dùng, bước 1 thiếu nguồn/);
+  });
+});
+
 describe('story v2: facts_infographic chỉ nhận tham chiếu', () => {
   it.each([
     ['chữ về con số', { ecoFactKind: 'PLASTIC_AVOIDED', value: '95% nhựa' }],
@@ -119,7 +161,7 @@ describe('story v2: facts_infographic chỉ nhận tham chiếu', () => {
   it('cần đúng một trong ecoFactId hoặc ecoFactKind; loại và kiểu hiển thị phải có thật', () => {
     expect(err(v2([{ kind: 'facts_infographic', display: 'bar', facts: [{}] }]))).toMatch(/đúng một/);
     expect(err(v2([{ kind: 'facts_infographic', display: 'bar', facts: [{ ecoFactId: 'a', ecoFactKind: 'CERTIFICATION' }] }]))).toMatch(/đúng một/);
-    expect(err(v2([{ kind: 'facts_infographic', display: 'bar', facts: [{ ecoFactKind: 'MADE_UP' }] }]))).toMatch(/loại sự thật/);
+    expect(err(v2([{ kind: 'facts_infographic', display: 'bar', facts: [{ ecoFactKind: 'MADE_UP' }] }]))).toMatch(/loại số liệu/);
     expect(err(v2([{ kind: 'facts_infographic', display: 'pie', facts: [{ ecoFactKind: 'CERTIFICATION' }] }]))).toMatch(/kiểu hiển thị/);
     expect(err(v2([{ kind: 'facts_infographic', display: 'bar', facts: [] }]))).toMatch(/ít nhất một/);
   });
