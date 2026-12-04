@@ -162,6 +162,14 @@ const ADMIN_ITEM_SELECT = { id: true, variationId: true, flashPrice: true, quota
 /** Biến thể có giá khuyến mãi >= giá niêm yết: giá "đang bán" không còn đáng tin để tính mức giảm Giờ vàng. */
 export const FLASH_SALE_ABOVE_LIST_PRICE_MESSAGE = 'Giá khuyến mãi đang cao hơn hoặc bằng giá niêm yết, kiểm giá ở Pancake rồi đồng bộ lại.';
 
+/** Phân loại không còn bán được (tắt, sản phẩm ẩn/chưa duyệt, giá bất thường) hoặc của đối tác: không đưa vào Giờ vàng. */
+export const FLASH_SALE_NOT_SOLD_MESSAGE = 'Phân loại không còn bán (đã tắt, sản phẩm bị ẩn, chưa duyệt hoặc của đối tác)';
+
+/** Cùng điều kiện cho thêm tay (`addItem`) và ghi cả đợt (`createSaleWithItems`). */
+function isFlashSellable(v: Parameters<typeof isSellableVariation>[0] & { product: { storefrontId: string | null; fulfilment: string } }): boolean {
+  return isSellableVariation(v) && v.product.storefrontId === null && v.product.fulfilment === 'TUBU';
+}
+
 @Injectable()
 export class FlashSaleService {
   private readonly logger = new Logger(FlashSaleService.name);
@@ -902,8 +910,12 @@ export class FlashSaleService {
     const sale = await this.prisma.flashSale.findUnique({ where: { id: saleId } });
     if (!sale) throw new BadRequestException('Đợt flash không tồn tại.');
     if (actor?.staff) await this.assertStaffCreated(sale.createdBy);
-    const variation = await this.prisma.variation.findUnique({ where: { id: dto.variationId } });
+    const variation = await this.prisma.variation.findUnique({
+      where: { id: dto.variationId },
+      include: { product: { select: { isActive: true, approvalStatus: true, storefrontId: true, fulfilment: true } } },
+    });
     if (!variation) throw new BadRequestException('Biến thể không tồn tại.');
+    if (!isFlashSellable(variation)) throw new BadRequestException(`${FLASH_SALE_NOT_SOLD_MESSAGE}.`);
     const standing = variation.salePrice ?? variation.retailPrice;
     const problem = await this.itemProblem(variation, dto.flashPrice, dto.quota);
     if (problem) throw new BadRequestException(problem);
@@ -986,8 +998,7 @@ export class FlashSaleService {
           const v = byId.get(it.variationId);
           if (!v) throw new BadRequestException('Biến thể không tồn tại.');
           // Bản xem trước đã loại hàng ẩn, hàng đối tác và phân loại tắt, nhưng đồng bộ Pancake hay admin có thể tắt/ẩn giữa lúc xem trước và lúc ghi: kiểm lại dưới khoá.
-          const stillSold = isSellableVariation(v) && v.product.storefrontId === null && v.product.fulfilment === 'TUBU';
-          if (!stillSold) throw new BadRequestException(`Phân loại không còn bán (đã tắt, sản phẩm bị ẩn, chưa duyệt hoặc của đối tác) (phân loại ${it.variationId}). Xem trước lại rồi áp dụng.`);
+          if (!isFlashSellable(v)) throw new BadRequestException(`${FLASH_SALE_NOT_SOLD_MESSAGE} (phân loại ${it.variationId}). Xem trước lại rồi áp dụng.`);
           const problem = await this.itemProblem(v, it.flashPrice, it.quota);
           if (problem) throw new BadRequestException(`${problem} (phân loại ${it.variationId}). Xem trước lại rồi áp dụng.`);
           effective.push({ variationId: it.variationId, flashPrice: it.flashPrice, quota: it.quota, perUserLimit: it.perUserLimit ?? defaultLimit });

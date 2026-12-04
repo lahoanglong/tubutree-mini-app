@@ -35,7 +35,7 @@ function setup(opts: { createdBy?: string | null; creatorRole?: 'STAFF' | 'ADMIN
       delete: jest.fn().mockResolvedValue({}),
     },
     user: { findUnique: jest.fn().mockResolvedValue(createdBy ? { id: createdBy, role: creatorRole } : null) },
-    variation: { findUnique: jest.fn().mockResolvedValue({ id: 'v1', retailPrice: price, salePrice: null, stock: 1_000 }) },
+    variation: { findUnique: jest.fn().mockResolvedValue({ id: 'v1', retailPrice: price, salePrice: null, stock: 1_000, isActive: true, product: { isActive: true, approvalStatus: 'APPROVED', storefrontId: null, fulfilment: 'TUBU' } }) },
     flashSaleItem: {
       findFirst: jest.fn().mockResolvedValue(null),
       create: jest.fn().mockResolvedValue({ id: 'fi1' }),
