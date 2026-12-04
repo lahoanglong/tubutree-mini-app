@@ -37,10 +37,33 @@ const PUBLIC_PRODUCT_DETAIL_KEYS = [
   'ecoFacts',
 ] as const;
 
+/**
+ * `storyConfig` version 2 mang ghi chú quyền dùng (`rightsNote`) của từng bước: nội bộ, không ra khách. Bỏ ở đây, một chỗ duy nhất, kể cả
+ * khi cờ tắt. Version 1 và mọi giá trị khác đi qua nguyên vẹn (cùng tham chiếu).
+ */
+export function withoutStoryRightsNotes(story: unknown): unknown {
+  if (typeof story !== 'object' || story === null || Array.isArray(story)) return story;
+  const cfg = story as { version?: unknown; scenes?: unknown };
+  if (cfg.version !== 2 || !Array.isArray(cfg.scenes)) return story;
+  const scenes = cfg.scenes.map((sc) => {
+    if (typeof sc !== 'object' || sc === null || !Array.isArray((sc as { steps?: unknown }).steps)) return sc;
+    const steps = (sc as { steps: unknown[] }).steps.map((st) => {
+      if (typeof st !== 'object' || st === null) return st;
+      const { source, ...rest } = st as { source?: unknown };
+      if (typeof source !== 'object' || source === null) return rest;
+      const { rightsNote: _internal, ...publicSource } = source as { rightsNote?: unknown };
+      return { ...rest, source: publicSource };
+    });
+    return { ...(sc as object), steps };
+  });
+  return { ...(story as object), scenes };
+}
+
 export function toPublicProductDetail<T extends object>(product: T): Partial<T> & { youtubeVideos?: string[] } {
   const src = product as Record<string, unknown>;
   const out: Record<string, unknown> = {};
   for (const k of PUBLIC_PRODUCT_DETAIL_KEYS) if (k in src) out[k] = src[k];
+  if ('storyConfig' in out) out.storyConfig = withoutStoryRightsNotes(out.storyConfig);
   // Link YouTube (admin nhập, tubu-w68-03) đi trường riêng: bản Mini App đã phát hành đưa mọi URL trong `videos` vào thẻ <video>, nên link YouTube nằm
   // trong `videos` thành ô video không phát được. Bản mới (web) ghép lại hai trường; Mini App không nhúng YouTube.
   if (Array.isArray(out.videos)) {

@@ -636,6 +636,7 @@ describe('SystemConfigService.set — freeship đơn đầu và link Mini App ch
   it.each([
     ['shipping.first_order_free_enabled', [true, false], ['true', 'false', 1, 0, null]],
     ['pancake.total_mismatch_check', [true, false], ['true', 'false', 1, 0, null]],
+    ['product_story.v2_enabled', [true, false], ['true', 'false', 1, 0, null]],
     ['shipping.first_order_free_min_subtotal', [0, 99000], [-1, 99000.5, 50_000_001, '99000']],
     ['community.public_preview', [true, false], ['true', 'false', 1, 0, null]],
     ['community.zalo_group_url', ['', 'https://zalo.me/g/abcxyz', 'https://www.zalo.me/g/abc'], ['http://zalo.me/g/a', 'https://evil.com/zalo.me', 'https://zalo.me.evil.com/g', 'https://facebook.com@evil.com/x', 'zalo.me/g/a', ' https://zalo.me/g/a', 5, null]],
