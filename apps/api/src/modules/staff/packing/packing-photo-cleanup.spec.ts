@@ -179,6 +179,14 @@ describe('PackingPhotoCleanupService (TB-88 hạn lưu)', () => {
     expect(lines.some((l) => /dừng sớm/i.test(l))).toBe(true);
   });
 
+  it('hết trần số lô mà còn việc: stats có hitBatchCap, không giả là xong', async () => {
+    const rows = Array.from({ length: PACKING_CLEANUP_BATCH }, (_, i) => ({ id: `e${i}`, objectKey: `packing/2026/08/e${i}.jpg` }));
+    const { svc, packingPhoto } = setup({ flags: { [PACKING_PHOTOS_PURGE_KEY]: true }, pending: [], expired: rows });
+    packingPhoto.findMany.mockImplementation(async (a: { where: { status: string } }) => (a.where.status === 'PENDING' ? [] : rows));
+    const st = await svc.runOnce(NOW);
+    expect(st.hitBatchCap).toBe(true);
+  });
+
   it('chưa cấu hình kho: tick không làm gì; cờ ảnh chưa từng bật: không làm gì', async () => {
     const off = setup({ flags: { [PACKING_PHOTOS_ENABLED_KEY]: false } });
     const spy = jest.spyOn(off.svc, 'runOnce');

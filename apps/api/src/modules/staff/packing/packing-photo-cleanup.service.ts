@@ -28,6 +28,8 @@ export interface PackingCleanupStats {
   firstError?: string;
   /** Công tắc xoá bị tắt giữa lúc đang chạy nên lượt dừng trước khi hết việc; chạy trọn thì không có trường này. */
   stoppedEarly?: boolean;
+  /** Đã chạy hết trần số lô mà loại ảnh nào đó vẫn còn việc: đêm sau làm tiếp. */
+  hitBatchCap?: boolean;
 }
 
 /** Số ngày giữ đọc từ cấu hình, kẹp xuống sàn 30: lỡ đặt 0/1 ngày thì không xoá sạch ảnh ngay đêm sau. Rác/không phải số: mặc định 90. */
@@ -72,7 +74,8 @@ export class PackingPhotoCleanupService {
         markCronSkipped('LOCKED');
         return;
       }
-      if (run.value.stoppedEarly) this.logger.warn(`packing_photo_cleanup dừng sớm vì công tắc xoá bị tắt giữa lúc chạy (chưa hết việc): ${JSON.stringify(run.value)}`);
+      if (run.value.hitBatchCap) this.logger.warn(`packing_photo_cleanup hết trần số lô, còn việc cho đêm sau: ${JSON.stringify(run.value)}`);
+      else if (run.value.stoppedEarly) this.logger.warn(`packing_photo_cleanup dừng sớm vì công tắc xoá bị tắt giữa lúc chạy (chưa hết việc): ${JSON.stringify(run.value)}`);
       else this.logger.log(`packing_photo_cleanup ${JSON.stringify(run.value)}`);
       if (run.value.failed > 0) {
         // Xoá tệp lỗi (vd. khoá R2 thiếu quyền xoá) phải làm cron đỏ, không để màn sức khoẻ vẫn xanh.
@@ -144,6 +147,7 @@ export class PackingPhotoCleanupService {
           stats.deleted += res.count;
         }
         if (rows.length < PACKING_CLEANUP_BATCH) break;
+        if (batch === PACKING_CLEANUP_MAX_BATCHES - 1) stats.hitBatchCap = true;
       }
     }
     return stats;
