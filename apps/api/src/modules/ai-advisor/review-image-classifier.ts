@@ -66,6 +66,9 @@ export interface ReviewImageReply {
 }
 
 const URL_RE = /(?:https?:|data:)\S*/gi;
+// Tên miền trần (shopee.vn/abc, www.x.com, evil.com/y) và số điện thoại (8 chữ số trở lên, cho phép cách, chấm, gạch, +, ngoặc).
+const BARE_HOST_RE = /\b(?:www\.)?[a-z0-9-]+(?:\.[a-z0-9-]+)*\.(?:com|vn|net|org|io|me|co|info|xyz)\b(?:\/\S*)?/gi;
+const PHONE_RE = /\+?\d(?:[\s.\-()]*\d){7,}/g;
 const BLOB_RE = /[A-Za-z0-9+/=_-]{32,}/g;
 // eslint-disable-next-line no-control-regex
 const CONTROL_RE = /[\u0000-\u001f\u007f-\u009f]/g;
@@ -73,7 +76,7 @@ const CONTROL_RE = /[\u0000-\u001f\u007f-\u009f]/g;
 /** Lý do do model viết có thể chép URL, base64 hay chữ trong ảnh: bỏ hết đường dẫn và chuỗi dài, thẻ HTML, cắt độ dài. */
 function cleanReason(v: unknown): string {
   if (typeof v !== 'string') return '';
-  return normalizeCopyText(v).replace(URL_RE, ' ').replace(BLOB_RE, ' ').replace(/<[^>]*>/g, ' ').replace(/[<>]/g, ' ').replace(CONTROL_RE, ' ').replace(/\s+/g, ' ').trim().slice(0, REASON_MAX);
+  return normalizeCopyText(v).replace(URL_RE, ' ').replace(BARE_HOST_RE, ' ').replace(PHONE_RE, ' ').replace(BLOB_RE, ' ').replace(/<[^>]*>/g, ' ').replace(/[<>]/g, ' ').replace(CONTROL_RE, ' ').replace(/\s+/g, ' ').trim().slice(0, REASON_MAX);
 }
 
 /** JSON do model trả (có thể kèm rào ``` hay lời dẫn). `null` khi không dựng được hoặc kết luận không thuộc ba giá trị. */

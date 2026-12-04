@@ -78,6 +78,13 @@ describe('parseReviewImageReply', () => {
     expect(r?.reason).not.toMatch(/https?:|data:|AAAAAAAAAA|<b>/);
     expect(r!.reason.length).toBeLessThanOrEqual(300);
   });
+  it('lý do: bỏ số điện thoại, tên miền không có http, dãy số dài', () => {
+    const r = parseReviewImageReply(
+      JSON.stringify({ verdict: 'UNSUITABLE', reason: 'Ảnh có SĐT 0912 345 678, 0912.345.678, +84-912-345-678 và xem shopee.vn/abc hoặc www.evil.com/x, evil.com/y' }),
+    );
+    expect(r?.reason).not.toMatch(/0912|345|678|shopee\.vn|evil\.com|www\./);
+    expect(r?.reason).toMatch(/SĐT/);
+  });
   it('thiếu lý do vẫn nhận, lý do rỗng', () => {
     expect(parseReviewImageReply('{"verdict":"SUITABLE"}')).toEqual({ verdict: 'SUITABLE', reason: '' });
   });

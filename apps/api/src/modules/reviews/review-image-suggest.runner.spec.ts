@@ -33,6 +33,11 @@ describe('pickImagesToClassify', () => {
     const picks = pickImagesToClassify([review({ images: [`${SHOP}a`, `${SHOP}b`], imageVersions: [`${SHOP}a`] })], 10);
     expect(picks.map((p) => p.imageKey)).toEqual([`${SHOP}a`]);
   });
+  it('cùng một URL (trong một đánh giá hay nhiều đánh giá) chỉ chấm một lần', () => {
+    const dup = review({ images: [`${SHOP}a`, `${SHOP}a`], imageVersions: [`${SHOP}a`, `${SHOP}a`] });
+    const other = review({ id: 'r2', images: [`${SHOP}a`], imageVersions: [`${SHOP}a`] });
+    expect(pickImagesToClassify([dup, other], 10)).toHaveLength(1);
+  });
   it('trần lô, kẹp ở REVIEW_SUGGEST_BATCH_MAX', () => {
     expect(pickImagesToClassify([review()], 1)).toHaveLength(1);
     const many = Array.from({ length: 300 }, (_, i) => review({ id: `r${i}`, images: [`${SHOP}${i}`], imageVersions: [`${SHOP}${i}`] }));

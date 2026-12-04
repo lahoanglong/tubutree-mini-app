@@ -2,12 +2,12 @@
  * Chấm thử ảnh đánh giá từ sàn bằng AI vision, CHẠY KHÔ: chỉ đọc DB, gọi model, in kết luận. KHÔNG ghi bảng review_image_assessments hay bảng nào.
  * Gọi model tốn tiền (một lượt mỗi ảnh): cần ANTHROPIC_API_KEY, chủ phải đồng ý chạy.
  *
- *   pnpm --filter @tubutree/api reviews:suggest-images -- --limit 10
+ *   pnpm --filter @tubutree/api reviews:suggest-images -- --limit 10 --force   (--force: xác nhận chủ đã đồng ý trả phí model)
  *
  * Trần: lô (mặc định 10, tối đa 100) và trần ngày (200 lượt, đếm bằng tệp ~/.tubutree/review-image-suggest-ledger.json).
  * Chỉ ảnh CDN sàn của đánh giá nguồn sàn; ảnh APP, data: và host lạ bị bỏ. In không kèm URL ảnh.
  */
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { PrismaClient } from '@prisma/client';
@@ -22,16 +22,28 @@ function fileCounter(): DailyCounter {
     tryTake: () => {
       const today = new Date().toISOString().slice(0, 10);
       let state = { day: today, used: 0 };
+      let raw: string | null = null;
       try {
-        const raw = JSON.parse(readFileSync(LEDGER, 'utf8')) as { day?: string; used?: number };
-        if (raw.day === today && typeof raw.used === 'number') state = { day: today, used: raw.used };
-      } catch {
-        // chưa có tệp: bắt đầu từ 0
+        raw = readFileSync(LEDGER, 'utf8');
+      } catch (e) {
+        // Chỉ "chưa có tệp" mới tính là bắt đầu từ 0; lỗi đọc khác thì dừng để không mở lại trần ngày.
+        if ((e as NodeJS.ErrnoException).code !== 'ENOENT') throw new Error('ledger_unreadable');
+      }
+      if (raw !== null) {
+        let parsed: { day?: string; used?: number };
+        try {
+          parsed = JSON.parse(raw) as { day?: string; used?: number };
+        } catch {
+          throw new Error('ledger_corrupt');
+        }
+        if (parsed.day === today && typeof parsed.used === 'number') state = { day: today, used: parsed.used };
       }
       if (state.used >= CLASSIFIER_DAILY_CAP) return false;
       state.used += 1;
       mkdirSync(dirname(LEDGER), { recursive: true });
-      writeFileSync(LEDGER, JSON.stringify(state));
+      const tmp = `${LEDGER}.${process.pid}.tmp`;
+      writeFileSync(tmp, JSON.stringify(state));
+      renameSync(tmp, LEDGER);
       return true;
     },
   };
@@ -46,6 +58,10 @@ function limitArg(): number {
 async function main() {
   if (process.argv.includes('--apply')) {
     console.error('Chưa hỗ trợ --apply: wave này chỉ chạy khô. Ghi kết luận cần lệnh của chủ.');
+    process.exit(2);
+  }
+  if (!process.argv.includes('--force')) {
+    console.error('Chạy khô vẫn gọi model và tốn tiền, trong khi cờ reviews.ai_image_suggest_enabled mặc định TẮT. Thêm --force sau khi chủ đồng ý.');
     process.exit(2);
   }
   const prisma = new PrismaClient();

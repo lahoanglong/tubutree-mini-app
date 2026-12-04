@@ -28,6 +28,7 @@ export interface PickedImage {
 export function pickImagesToClassify(reviews: readonly SuggestCandidateReview[], limit: number): PickedImage[] {
   const cap = Math.max(0, Math.min(Math.floor(limit) || 0, REVIEW_SUGGEST_BATCH_MAX));
   const out: PickedImage[] = [];
+  const seen = new Set<string>();
   for (const r of reviews) {
     if (r.source === 'APP') continue;
     const done = new Set(r.assessedKeys);
@@ -35,7 +36,8 @@ export function pickImagesToClassify(reviews: readonly SuggestCandidateReview[],
       if (out.length >= cap) return out;
       const url = r.images[i];
       const key = r.imageVersions[i];
-      if (key === undefined || key !== url || !isClassifierImageUrl(url) || done.has(key)) continue;
+      if (key === undefined || key !== url || !isClassifierImageUrl(url) || done.has(key) || seen.has(key)) continue;
+      seen.add(key);
       out.push({ reviewId: r.id, imageKey: key, imageUrl: url, productName: r.productName, variantLabel: r.variantLabel });
     }
   }
