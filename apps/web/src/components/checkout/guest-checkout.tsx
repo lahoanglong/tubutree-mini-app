@@ -49,7 +49,6 @@ const LOGIN_RETURN = loginHref('/thanh-toan');
 
 type Pay = 'COD' | 'BANK_TRANSFER';
 type Field = 'name' | 'phone' | 'province' | 'ward' | 'street';
-const FIELD_ORDER: readonly Field[] = ['name', 'phone', 'province', 'ward', 'street'];
 
 // Điện thoại: dòng phẳng không viền như Mini App; từ md: thẻ có viền như thanh toán của tài khoản.
 const OPTION_BASE =

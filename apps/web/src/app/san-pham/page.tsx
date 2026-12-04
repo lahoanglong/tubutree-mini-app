@@ -8,7 +8,7 @@ import { fillCopy } from '@tubutree/app-core/shop-copy';
 import { shelf } from '@tubutree/app-core/merch/shelves';
 import { fetchRefillLanding } from '@tubutree/app-core/refill/refill-landing';
 import BrowseView, { type BrowseInitial } from '@/components/catalog/browse-view';
-import { firstParam, normalizeSearchQuery, parsePage } from '@/lib/catalog-filter';
+import { firstParam, parsePage } from '@/lib/catalog-filter';
 import { createServerHttp } from '@/lib/core-http-server';
 import { refillEntryOf } from '@/lib/refill-entry';
 import { BROWSE_INDEX_MAX_PAGE, browseBreadcrumb, browseMetadata, browseNoindex } from '@/lib/home-seo';

@@ -25,7 +25,6 @@ import { affiliateNextCursor, commissionPendingNote, CTV_TAB_KEYS, CTV_TABS, ctv
 import { useAuthPhase } from '@/lib/auth-phase';
 import { publicConfigQuery } from '@tubutree/app-core/queries/config';
 import { coreHttp } from '@/lib/core-http';
-import { platformBridge } from '@/lib/platform-bridge';
 import { isWebRouteReady } from '@/lib/route-map';
 import { SITE_URL } from '@/lib/site';
 import { pickerQuery } from '@tubutree/app-core/queries/storefront';

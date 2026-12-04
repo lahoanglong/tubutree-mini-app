@@ -2,7 +2,7 @@
 import { act } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CashbackTab } from './cashback-tab';
-import { answerAsk, answerConfirm, byText, click, confirmDialog, flush, render, type Rendered } from '@/test-utils/dom';
+import { answerAsk, answerConfirm, click, confirmDialog, flush, render, type Rendered } from '@/test-utils/dom';
 
 // W96B: duyệt / từ chối hoàn tiền sàn ngoài (TIỀN vào Ví khách) giữ khoá tới khi danh sách làm mới về (tối đa 4 giây), CHỜ tải lại khi máy chủ từ chối vì
 // giao dịch đã đổi (400/404/409), nút báo bận bằng aria-busy/aria-disabled (không disabled). Spec dựng QueryClient trần (không có MutationCache như

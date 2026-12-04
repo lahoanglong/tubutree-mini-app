@@ -38,8 +38,6 @@ export interface CardPricing {
   flashVariationId?: string;
 }
 
-const pct = (price: number, original: number) => (original > 0 && price < original ? Math.round((1 - price / original) * 100) : 0);
-
 /**
  * Giá thẻ sản phẩm (trang chủ, nhãn hàng, gian hàng): quy tắc DUY NHẤT dùng chung với Mini App (`@tubutree/app-core/flash-price`),
  * để cùng một sản phẩm không hiện hai giá gạch hay hai phần trăm giảm khác nhau giữa hai nền tảng.

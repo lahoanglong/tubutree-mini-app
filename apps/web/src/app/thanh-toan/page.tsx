@@ -6,7 +6,7 @@ import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from '
 import Link from 'next/link';
 import dynamic from 'next/dynamic';
 import { useRouter } from 'next/navigation';
-import { CheckCircle2, Sprout } from 'lucide-react';
+import { Sprout } from 'lucide-react';
 import { useQuery, useMutation, useMutationState, useQueryClient, useIsMutating } from '@tanstack/react-query';
 import { WASTE_QUERY_KEYS } from '@tubutree/app-core/api/waste';
 import type { QuotePendingGiftDTO } from '@tubutree/shared-types';
@@ -33,7 +33,6 @@ import {
   getPublicConfig,
   formatVnd,
   type AddressDTO,
-  type CartLine,
   type OrderDTO,
 } from '@/lib/shop-client';
 import { ctvSlugFor, getStorefrontContext, subscribeStorefrontContext } from '@/lib/storefront-context';
@@ -63,7 +62,7 @@ import {
   pickPaymentMethod,
 } from '@/lib/checkout-rules';
 import { clearCheckoutSelection, recallCheckoutSelection, reconcileSelection } from '@/lib/checkout-selection';
-import { bankPaymentHref, orderDetailHref } from '@/lib/order-view';
+import { bankPaymentHref } from '@/lib/order-view';
 import { ui, uiBar } from '@/lib/guest-ui';
 import { invalidateBalances } from '@/lib/balances';
 import { ApiError, NetworkError } from '@/lib/client-api';

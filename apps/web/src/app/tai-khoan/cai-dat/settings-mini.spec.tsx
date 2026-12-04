@@ -1,8 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { act } from 'react';
-import { byText, click, flush, render, type Rendered } from '@/test-utils/dom';
-import { headingProblems, smallTouchTargets, unnamedControls } from '@/test-utils/a11y';
+import { flush, render, type Rendered } from '@/test-utils/dom';
 
 // mv-order: cài đặt (kiểu điện thoại giống Mini App).
 

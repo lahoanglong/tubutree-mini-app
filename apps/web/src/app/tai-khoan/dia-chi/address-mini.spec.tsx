@@ -1,8 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { act } from 'react';
-import { click, flush, render, typeInto, type Rendered } from '@/test-utils/dom';
-import { headingProblems, smallTouchTargets, unnamedControls } from '@/test-utils/a11y';
+import { flush, render, type Rendered } from '@/test-utils/dom';
 
 // mv-order: sổ địa chỉ giống Mini App (addresses.tsx). Gốc: BUYERWEB-14: khách gõ sai địa chỉ thì không sửa/xoá được, web không có Sổ địa chỉ dù API đã có PATCH/DELETE.
 

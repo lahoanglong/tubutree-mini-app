@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { answerConfirm, byText, click, confirmDialog, flush, mockFetch, render, selectValue, typeInto, type Rendered } from '@/test-utils/dom';
+import { answerConfirm, click, confirmDialog, flush, mockFetch, render, selectValue, typeInto, type Rendered } from '@/test-utils/dom';
 import { expectNoBannedCopy, wasteRequestDetail, wasteUnmatched } from '@/test-utils/fixtures/waste-admin';
 import type { WasteRequestAdminDetailDTO } from '@tubutree/shared-types';
 import { formatDateTime } from '@/lib/format-date';

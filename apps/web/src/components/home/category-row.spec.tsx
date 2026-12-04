@@ -4,7 +4,7 @@ import { act } from 'react';
 import { join } from 'node:path';
 import { Baby, LayoutGrid } from 'lucide-react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { click, flush, render, type Rendered } from '@/test-utils/dom';
+import { click, render, type Rendered } from '@/test-utils/dom';
 import { CATEGORY_CELL_HEIGHT, CATEGORY_LABEL_HEIGHT, CATEGORY_TILE_GUTTER } from '@tubutree/app-core/home-layout';
 import type { CategoryEntry } from '@/lib/browse-categories';
 

@@ -1,8 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act } from 'react';
-import { byText, click, flush, render, typeInto, type Rendered } from '@/test-utils/dom';
-import { headingProblems, smallTouchTargets, unlabeledFields, unnamedControls } from '@/test-utils/a11y';
+import { byText, click, flush, render, type Rendered } from '@/test-utils/dom';
 
 // mv-order: sửa hồ sơ (kiểu điện thoại giống Mini App).
 
@@ -44,7 +43,6 @@ vi.mock('@/components/account/avatar-crop-sheet', () => ({
 }));
 
 import EditProfilePage from './page';
-import { ApiError, NetworkError } from '@/lib/client-api';
 
 const ME = { id: 'u1', fullName: 'Lan', email: 'lan@tubu.vn', avatarUrl: null, dob: '1990-05-01', phone: '0912345678', onboarded: true, segments: [] };
 const CLOUD_URL = 'https://res.cloudinary.com/demo/image/upload/v1/avatar.jpg';

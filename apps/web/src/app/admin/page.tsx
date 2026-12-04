@@ -26,7 +26,6 @@ import {
   type AdminUser,
   listOrders,
   getDashboardStats,
-  type DashboardStats,
   getConfig,
   createCoupon,
   listBrands,
@@ -2607,7 +2606,7 @@ function UsersTab({ isAdmin = true, onOpenOrder, onOpenUserOrders }: { isAdmin?:
   const [exporting, setExporting] = useState(false);
   const narrow = useNarrowScreen();
   const listTopRef = useRef<HTMLDivElement>(null);
-  const { confirm, ask, dialog } = useConfirm();
+  const { ask, dialog } = useConfirm();
   const qc = useQueryClient();
 
   const exportAll = async () => {
@@ -5015,19 +5014,6 @@ function LessonRow({ lesson }: { lesson: AdminLesson }) {
   );
 }
 
-function Table({ head, label, children }: { head: string[]; label: string; children: React.ReactNode }) {
-  return (
-    <ScrollRegion label={label} stickyHead className="rounded-card border border-stone-200 bg-stone-0">
-      {/* Bảng nhiều cột mà không có độ rộng tối thiểu thì ở 360–768px các cột bị ép hẹp, tiêu đề gãy từng chữ theo chiều dọc: giữ nguyên chữ và để khung cuộn ngang. */}
-      <table className="w-full min-w-[640px] text-left text-sm">
-        <thead className="text-xs text-stone-500">
-          <tr>{head.map((h) => <th key={h} className={`${STICKY_TH} whitespace-nowrap px-3 py-2 font-medium`}>{h}</th>)}</tr>
-        </thead>
-        <tbody className="px-3">{children}</tbody>
-      </table>
-    </ScrollRegion>
-  );
-}
 function Center({ children }: { children: React.ReactNode }) {
   return <main className="mx-auto max-w-3xl px-4 py-20 text-center text-stone-600">{children}</main>;
 }
