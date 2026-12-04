@@ -26,7 +26,9 @@ export function parseSuperAdminPhones(raw: string | undefined | null): { restric
   }
   if (invalid > 0 && lastWarned !== raw) {
     lastWarned = raw ?? null;
-    logger.warn(`STAFF_SUPER_ADMIN_PHONES có ${invalid} mục không phải SĐT hợp lệ (bị bỏ qua)${phones.size === 0 ? ': không ai là super admin' : ''}`);
+    // Chỉ ghi số mục hỏng và có ai còn hợp lệ không; không bao giờ ghi số thật.
+    const nobodyLeft = phones.size === 0;
+    logger.warn(`STAFF_SUPER_ADMIN_PHONES có ${invalid} mục không phải SĐT hợp lệ (bị bỏ qua)${nobodyLeft ? ': không ai là super admin' : ''}`);
   }
   return { restricted: true, phones };
 }
