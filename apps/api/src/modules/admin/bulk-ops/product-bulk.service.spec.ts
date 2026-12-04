@@ -267,6 +267,21 @@ describe('ProductBulkService — FLASH (giá khuyến mãi theo khung giờ)', (
     if (msg) await expect(svc.preview(base(over as Partial<ProductBulkOp>))).rejects.toThrow(msg);
   });
 
+  it('xem trước: giá khuyến mãi cao hơn hoặc bằng giá niêm yết bị bỏ; giá niêm yết rỗng bị bỏ', async () => {
+    const odd = { ...P1, id: 'po', variations: [
+      { id: 'vo', name: 'cao hơn', retailPrice: 100_000, salePrice: 120_000, stock: 5, isActive: true },
+      { id: 'vq', name: 'bằng', retailPrice: 100_000, salePrice: 100_000, stock: 5, isActive: true },
+      { id: 'vn', name: 'trống', retailPrice: 0, salePrice: null, stock: 5, isActive: true },
+    ] };
+    const { svc } = setup([odd]);
+    const plan = await svc.preview({ ...base(), productIds: ['po'] });
+    const by = Object.fromEntries(plan.lines.map((l) => [l.variationId, l]));
+    expect(by.vo!.skip).toContain('cao hơn hoặc bằng giá niêm yết');
+    expect(by.vq!.skip).toContain('cao hơn hoặc bằng giá niêm yết');
+    expect(by.vn!.skip).toBeTruthy();
+    expect(plan.counts.apply).toBe(0);
+  });
+
   it('áp dụng: MỘT lời gọi ghi cả đợt (đợt + mọi dòng + audit cùng giao dịch), không addItem từng dòng; audit khớp đúng cái đã ghi', async () => {
     const { svc, flash, auditCreate } = setup([P1]);
     const op = base();

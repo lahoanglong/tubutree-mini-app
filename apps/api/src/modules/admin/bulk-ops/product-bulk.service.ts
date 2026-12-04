@@ -4,6 +4,7 @@ import { PrismaService } from '../../../prisma/prisma.service';
 import { activeChangeProblem } from '../../catalog/product-admin.service';
 import { FlashSaleService } from '../../flash-sale/flash-sale.service';
 import { isSellableVariation } from '../../cart/sellable';
+import { variationPriceAnomalies } from '@tubutree/shared-types';
 import {
   BULK_FLASH_DISCOUNT_MAX,
   BULK_FLASH_DISCOUNT_MIN,
@@ -223,6 +224,10 @@ export class ProductBulkService {
         const before = vnd(standing);
         if (!isSellableVariation({ isActive: v.isActive, retailPrice: v.retailPrice, salePrice: v.salePrice, product: { isActive: p.isActive, approvalStatus: p.approvalStatus } })) {
           lines.push(this.line(id, p.name, v, before, '', 'Giá đang bán bất thường (0đ hoặc quá thấp), không đưa vào Giờ vàng.', null));
+          continue;
+        }
+        if (variationPriceAnomalies({ retailPrice: v.retailPrice, salePrice: v.salePrice }).length > 0) {
+          lines.push(this.line(id, p.name, v, before, '', 'Giá khuyến mãi đang cao hơn hoặc bằng giá niêm yết, sửa giá ở Pancake trước.', null));
           continue;
         }
         const flashPrice = flashPriceFor(standing, pct, bounds);
