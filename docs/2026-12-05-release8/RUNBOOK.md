@@ -1,6 +1,6 @@
 # Release #8 Tubu: deploy sáng 05/12 (08:00–10:00), 1 migration (phương án (a): #8 + vá TB-01)
 
-Nhánh `wave/w246r8-release` (xếp trên `origin/main` 761ea9ce3 = release #7 `c303066f1` + W245). SHA phát hành ghi ở `/tmp/waves/tubu/tubu-w246-release8-prep.done.md` (mục SHA) và PHẢI trùng `git rev-parse origin/main` sau khi đẩy. **0 migration, chỉ cộng thêm, mọi cờ mới TẮT.** Bổ sung cho [docs/launch/deploy-rollback-runbook.md](../launch/deploy-rollback-runbook.md) và [release #7](../2026-12-04-release7/RUNBOOK.md); ở đây chỉ phần riêng của #8.
+Nhánh `wave/w246r8-release` (xếp trên `origin/main` c859ff0f6 = release #7 `c303066f1` + W245 `761ea9ce3` + 2 commit tài liệu sản phẩm; đã merge `origin/main` vào nhánh nên đẩy lên `main` là fast-forward). SHA phát hành ghi ở `/tmp/waves/tubu/tubu-w246-release8-prep.done.md` (mục SHA) và PHẢI trùng `git rev-parse origin/main` sau khi đẩy. **0 migration, chỉ cộng thêm, mọi cờ mới TẮT.** Bổ sung cho [docs/launch/deploy-rollback-runbook.md](../launch/deploy-rollback-runbook.md) và [release #7](../2026-12-04-release7/RUNBOOK.md); ở đây chỉ phần riêng của #8.
 
 ## Gộp gì
 | Wave | Việc | Khách thấy ngay? |
@@ -18,7 +18,7 @@ W243 (rút ngắn giữ khoá kho) CHỈ vào nếu có GO (xem done.md); nếu 
 
 ## Kiểm trước (đọc PROD chỉ đếm/health; hỏi chủ nếu cần thêm)
 1. `git -C /opt/tubutree rev-parse HEAD` = `c303066f1cec90b482e21d6b06840a78d49a0dfc`, `git status --short` rỗng, `docker ps` api/web healthy; sai thì DỪNG, hỏi.
-2. `git fetch origin && git rev-parse origin/main` = SHA phát hành của #8 (sau khi điều phối đẩy). Chưa đẩy thì: `git push origin wave/w246r8-release:main` (fast-forward từ 761ea9ce3; không --force).
+2. `git fetch origin && git rev-parse origin/main` = SHA phát hành của #8 (sau khi điều phối đẩy). Chưa đẩy thì: `git push origin wave/w246r8-release:main` (fast-forward từ c859ff0f6, đã kiểm `git merge-base --is-ancestor origin/main <nhánh>`; không --force; nếu `origin/main` đã đi tiếp thì merge vào nhánh trước, nếu có code thì DỪNG và báo).
 3. Giờ: 08:00–10:00 ngày 05/12, tránh ±7 phút quanh :00/:30 (dùng 08:10–08:23 hoặc 08:38–08:53). KHÔNG trong 20:30–23:30.
 4. Hỏi chủ một câu trước W230: cờ `catalog.qa_enabled` trên PROD đang bật hay tắt (đọc `select value from system_configs where key='catalog.qa_enabled'`, chỉ đọc 1 dòng). Bật + có câu chỉ do STAFF khác nhóm trả lời: những câu đó biến mất khỏi trang món và JSON-LD sau deploy. Chủ chấp nhận thì tiếp tục.
 5. Đĩa VPS < 85% (`df -h /`); ≥ 80% thì `docker builder prune -f` trước khi build.
