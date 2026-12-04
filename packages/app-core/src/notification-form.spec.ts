@@ -46,7 +46,7 @@ describe('buildNotificationForm (Mẫu 01 điền sẵn)', () => {
   it('ô không có trong cấu hình (chủ tên miền, hosting, logo, người vận hành, ngành hàng, ngày nộp) luôn là ô chờ điền; đếm đúng số ô', () => {
     const md = buildNotificationForm({ siteUrl: SITE, company: { representative: 'Nguyễn Văn A' } });
     for (const g of ['tên người hoặc tổ chức đứng tên tên miền', 'tên đơn vị hosting', 'tệp logo', 'họ tên, chức danh, liên hệ', 'ngành hàng', 'ngày nộp']) expect(md).toContain(`[CHƯA CÓ: ${g}`);
-    expect(countNotificationFormGaps(md)).toBe(9);
+    expect(countNotificationFormGaps(md)).toBe(8);
     expect(countNotificationFormGaps('không có gì')).toBe(0);
   });
 

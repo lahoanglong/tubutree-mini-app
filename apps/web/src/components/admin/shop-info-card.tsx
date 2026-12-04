@@ -10,6 +10,7 @@ import { buildNotificationForm, countNotificationFormGaps } from '@tubutree/app-
 import { BTN_PRIMARY, BTN_SECONDARY, Field, INPUT_CLASS, Notice } from './ui';
 import { actionErrorText } from '@/lib/admin-error-text';
 import { trimVisible } from '@/lib/admin-visible-text';
+import { SITE_URL } from '@/lib/site';
 
 const COMPANY_FIELDS = [
   { key: 'company.legal_name', label: 'Tên công ty', hint: 'Đúng tên trên giấy đăng ký kinh doanh. Hiện ở chân trang và các trang chính sách.', placeholder: 'Công ty TNHH ...' },
@@ -93,7 +94,7 @@ export function ShopInfoCard({ rows }: { rows: ConfigRow[] | undefined }) {
   /** Tải tờ khai Mẫu 01 điền sẵn từ các ô đã LƯU ở trên (không lấy chữ đang gõ dở), để tệp khớp với cái khách thấy. */
   const downloadForm = () => {
     const md = buildNotificationForm({
-      siteUrl: window.location.origin,
+      siteUrl: SITE_URL,
       hotline: textOf(rows, 'support.hotline'),
       email: textOf(rows, 'support.email'),
       company: {
@@ -110,8 +111,11 @@ export function ShopInfoCard({ rows }: { rows: ConfigRow[] | undefined }) {
     const a = document.createElement('a');
     a.href = url;
     a.download = 'to-khai-thong-bao-mau-01.md';
+    document.body.appendChild(a);
     a.click();
-    URL.revokeObjectURL(url);
+    a.remove();
+    // Thu hồi chậm một nhịp: một số trình duyệt bắt đầu tải sau lệnh click, thu hồi ngay sẽ được tệp rỗng.
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
     setFormInfo(`Đã tải tờ khai. Còn ${countNotificationFormGaps(md)} ô chờ điền, đối chiếu với tờ khai trên Cổng dịch vụ công quốc gia trước khi nộp.`);
   };
   const registrationProblems = companyKeys.map((k) => ({ key: k, problem: registrationProblem(k, savedValueOf(k)) })).filter((p): p is { key: string; problem: string } => p.problem !== null);

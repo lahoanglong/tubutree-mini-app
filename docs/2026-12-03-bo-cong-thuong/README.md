@@ -19,7 +19,7 @@ Bộ hồ sơ 15/11 chỉ còn dùng được phần bảng khai báo và link c
 | Số ĐKDN, ngày cấp, nơi cấp | Có (ngày 09/06/2026, TP.HCM, mặc định cho Tubu Tree; admin nhập thì lấy giá trị admin) | cùng file trên |
 | Người đại diện theo pháp luật | Hiện khi admin nhập `company.representative`. CHƯA nhập thì không hiện | Quản trị, Cấu hình, Thông tin cửa hàng |
 | Điều khoản / quy chế (có hướng dẫn đặt hàng) | Có `/chinh-sach/dieu-khoan` | `docs/legal-drafts/dieu-khoan.md` |
-| Bảo mật thông tin, quyền của chủ dữ liệu | Có, dẫn Luật 91/2025/QH15 và NĐ 356/2025/NĐ-CP, NĐ 52/2013, NĐ 85/2021 | `docs/legal-drafts/bao-mat.md` mục 8–9 |
+| Bảo mật thông tin, quyền của chủ dữ liệu | Có, dẫn Luật 91/2025/QH15, NĐ 356/2025/NĐ-CP, Luật TMĐT 122/2025 và NĐ 248/2026 (đã bỏ NĐ 52/2013, 85/2021) | `docs/legal-drafts/bao-mat.md` mục 8–9 |
 | Xoá dữ liệu cá nhân | Có nút "Xoá tài khoản" trong Cài đặt, xử lý ≤ 3 ngày làm việc; có email và hotline cho các quyền khác | `tai-khoan/cai-dat` |
 | Đổi trả, hoàn tiền | Có | `doi-tra.md` |
 | Kiểm hàng khi nhận | Có (đổi trả mục 7, vận chuyển mục 4, link riêng ở chân trang) | `FOOTER_POLICY_LINKS` |
@@ -105,4 +105,4 @@ Quản trị, Cấu hình, thẻ "Thông tin cửa hàng & chính sách", nút "
 
 ## 8. Mini App Zalo
 
-Không có thủ tục BCT riêng cho Mini App. Zalo có yêu cầu riêng khi gửi duyệt (xác thực chủ sở hữu, giấy tờ ngành nghề, điều khoản, webhook). Hiện kẹt ở KYB, theo ghi chú dự án ngày 30/11. Huy hiệu BCT đã có trên trang Về Tubu Tree của Mini, bật theo cùng `company.bct_notice_url`.
+Chưa xác minh có thủ tục BCT riêng cho Mini App hay không (hỏi luật sư; tờ khai Mẫu 01 ghi khai thêm khi Mini App phát hành). Zalo có yêu cầu riêng khi gửi duyệt (xác thực chủ sở hữu, giấy tờ ngành nghề, điều khoản, webhook). Hiện kẹt ở KYB, theo ghi chú dự án ngày 30/11. Huy hiệu BCT đã có trên trang Về Tubu Tree của Mini, bật theo cùng `company.bct_notice_url`.

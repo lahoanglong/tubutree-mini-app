@@ -51,7 +51,7 @@ export function buildNotificationForm(input: NotificationFormInput = {}): string
   const lines = [
     '# Tờ khai thông báo website thương mại điện tử bán hàng (Mẫu số 01, Phụ lục II, NĐ 248/2026/NĐ-CP)',
     '',
-    'Bản điền sẵn từ cấu hình Tubu Tree. Ô ghi `[CHƯA CÓ: nội dung cần điền]` là chỗ chủ tự điền. Đối chiếu từng ô với tờ khai trên Cổng dịch vụ công quốc gia trước khi nộp: danh sách ô dưới đây chưa đối chiếu biểu mẫu gốc.',
+    'Bản điền sẵn từ cấu hình Tubu Tree. Ô có chữ CHƯA CÓ trong ngoặc vuông là chỗ chủ tự điền. Đối chiếu từng ô với tờ khai trên Cổng dịch vụ công quốc gia trước khi nộp: danh sách ô dưới đây chưa đối chiếu biểu mẫu gốc.',
     '',
     '## Phần 1. Chủ quản nền tảng',
     '',
