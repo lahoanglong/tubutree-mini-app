@@ -86,11 +86,65 @@ describe('review-sort: thứ tự danh sách đánh giá', () => {
 describe('PublicReviewsQuery.sort', () => {
   const errs = async (q: Record<string, unknown>) => (await validate(plainToInstance(PublicReviewsQuery, q))).filter((e) => e.property === 'sort');
 
-  it('tuỳ chọn, chỉ nhận newest / rating_desc / rating_asc', async () => {
-    expect(REVIEW_SORTS).toEqual(['newest', 'rating_desc', 'rating_asc']);
+  it('tuỳ chọn, chỉ nhận newest / rating_desc / rating_asc / helpful', async () => {
+    expect(REVIEW_SORTS).toEqual(['newest', 'rating_desc', 'rating_asc', 'helpful']);
     expect(await errs({})).toHaveLength(0);
     for (const sort of REVIEW_SORTS) expect(await errs({ sort })).toHaveLength(0);
     expect(await errs({ sort: 'oldest' })).toHaveLength(1);
     expect(await errs({ sort: 5 })).toHaveLength(1);
+  });
+});
+
+describe('review-sort: thứ tự "Hữu ích nhất" (W208)', () => {
+  const H = { rating: 4, helpfulCount: 12, createdAt: T, id: 'r42' };
+  it('lượt Hữu ích nhiều → ít, rồi mới nhất, rồi id phá hoà', () => {
+    expect(reviewOrderBy('helpful')).toEqual([{ helpfulCount: 'desc' }, { createdAt: 'desc' }, { id: 'desc' }]);
+  });
+  it('điều kiện sau con trỏ: ít lượt hơn, hoặc cùng số lượt mà cũ hơn (hoà thì id nhỏ hơn)', () => {
+    const tie = { helpfulCount: 12, OR: [{ createdAt: { lt: T } }, { createdAt: T, id: { lt: 'r42' } }] };
+    expect(reviewAfter('helpful', reviewCursorFor('helpful', H))).toEqual({ OR: [{ helpfulCount: { lt: 12 } }, tie] });
+  });
+  it('con trỏ ghi số lượt Hữu ích (không phải số sao); con trỏ thứ tự khác hoặc số lượt sai khuôn → 400', () => {
+    const c = reviewCursorFor('helpful', H);
+    expect(Buffer.from(c, 'base64url').toString()).toBe(`s:helpful|12|${T.getTime()}|r42`);
+    expect(() => reviewAfter('rating_desc', c)).toThrow(BadRequestException);
+    expect(() => reviewAfter('helpful', reviewCursorFor('rating_desc', ROW))).toThrow(BadRequestException);
+    for (const bad of ['s:helpful|-1|1|x', 's:helpful|abc|1|x', 's:helpful|1234567890|1|x', 's:helpful|3|zz|x']) {
+      expect(() => reviewAfter('helpful', Buffer.from(bad).toString('base64url'))).toThrow(BadRequestException);
+    }
+  });
+  it('không có helpfulCount trên dòng (dữ liệu cũ) thì tính 0, không văng', () => {
+    expect(Buffer.from(reviewCursorFor('helpful', ROW), 'base64url').toString()).toBe(`s:helpful|0|${T.getTime()}|r42`);
+  });
+  it('phân trang không lặp, không sót khi nhiều đánh giá cùng số lượt', () => {
+    type Row = { id: string; helpfulCount: number; createdAt: Date };
+    const rows: Row[] = [
+      { id: 'a', helpfulCount: 5, createdAt: new Date(T.getTime() + 1000) },
+      { id: 'b', helpfulCount: 5, createdAt: new Date(T.getTime() + 1000) },
+      { id: 'c', helpfulCount: 5, createdAt: new Date(T.getTime() + 500) },
+      { id: 'd', helpfulCount: 0, createdAt: new Date(T.getTime() + 3000) },
+      { id: 'e', helpfulCount: 9, createdAt: new Date(T.getTime() + 10) },
+      { id: 'f', helpfulCount: 0, createdAt: new Date(T.getTime() + 3000) },
+    ];
+    const sorted = [...rows].sort((p, q) => q.helpfulCount - p.helpfulCount || q.createdAt.getTime() - p.createdAt.getTime() || (q.id > p.id ? 1 : -1));
+    const matches = (r: Row, w: Record<string, any>): boolean => {
+      const { OR, ...rest } = w;
+      const own = Object.entries(rest).every(([k, v]: [string, any]) =>
+        k === 'helpfulCount' ? (typeof v === 'object' ? r.helpfulCount < v.lt : r.helpfulCount === v)
+        : k === 'createdAt' ? (v instanceof Date ? r.createdAt.getTime() === v.getTime() : r.createdAt.getTime() < v.lt.getTime())
+        : k === 'id' ? r.id < v.lt : true);
+      return own && (!OR || OR.some((x: Record<string, any>) => matches(r, x)));
+    };
+    const seen: string[] = [];
+    let cursor: string | null = null;
+    for (let guard = 0; guard < 10; guard++) {
+      const after = cursor ? (reviewAfter('helpful', cursor) as Record<string, any>) : null;
+      const pool = after ? sorted.filter((r) => matches(r, after)) : sorted;
+      const page = pool.slice(0, 2);
+      if (page.length === 0) break;
+      seen.push(...page.map((r) => r.id));
+      cursor = reviewCursorFor('helpful', { rating: 5, ...page[page.length - 1]! });
+    }
+    expect(seen).toEqual(sorted.map((r) => r.id));
   });
 });

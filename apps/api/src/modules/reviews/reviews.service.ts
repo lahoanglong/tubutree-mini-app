@@ -19,6 +19,7 @@ import { GREEN_CORNER_MAX_ITEMS, GREEN_CORNER_MAX_PHOTOS, normalizeEcoTags, type
 // Import giá trị (không `import type`): Nest đọc kiểu tham số constructor lúc chạy để tiêm SystemConfigService.
 import { SystemConfigService } from '../system-config/system-config.service';
 import { buyerVariantLabel, externalReviewKey } from './external-review';
+import { REVIEW_HELPFUL_ENABLED_KEY, REVIEW_SHOP_REPLY_ENABLED_KEY, SHOP_REPLY_AUTHOR } from './review-feedback';
 import { assessReviewProductMatch } from './review-product-match';
 import { removedImageUrls } from './review-removed-images';
 import {
@@ -565,7 +566,12 @@ export class ReviewsService {
    * (MARKETPLACE = mọi sàn). `sourceCounts` là số trên chip nguồn và `mediaGallery` là dải ảnh khách đã mua (tối đa
    * MEDIA_GALLERY_LIMIT ảnh mới nhất), cùng tính trên mọi đánh giá đang hiện như thống kê, không theo bộ lọc.
    */
-  async listByProduct(slug: string, filter: PublicReviewsQuery = {}) {
+  async listByProduct(slug: string, filterIn: PublicReviewsQuery = {}) {
+    // "Hữu ích" và trả lời của shop (hai cờ, mặc định tắt): tắt thì không trả hai trường mới, và thứ tự `helpful` quay về `newest` (không 400, app cũ/mới đều chạy).
+    const [helpfulOn, replyOn] = this.config
+      ? await Promise.all([this.config.get<boolean>(REVIEW_HELPFUL_ENABLED_KEY, false), this.config.get<boolean>(REVIEW_SHOP_REPLY_ENABLED_KEY, false)]).then(([a, b]) => [a === true, b === true] as const)
+      : ([false, false] as const);
+    const filter = filterIn.sort === 'helpful' && !helpfulOn ? { ...filterIn, sort: 'newest' as const } : filterIn;
     // Con trỏ kiểm theo đúng thứ tự `sort` (mặc định = thứ tự cũ); con trỏ của thứ tự khác hay sai khuôn thì 400.
     const after = filter.cursor ? reviewAfter(filter.sort, filter.cursor) : null;
     const product = await this.prisma.product.findUnique({ where: { slug }, select: { id: true } });
@@ -585,7 +591,7 @@ export class ReviewsService {
         // id phá hoà khi nhiều đánh giá cùng mili giây: trang sau không lặp, không sót dòng. `sort` chỉ đổi thứ tự dòng, không đổi số liệu tổng bên dưới.
         orderBy: reviewOrderBy(filter.sort),
         // Không chọn `images`: base64 tới ~700 nghìn ký tự/ảnh, phải giải nén TOAST cả trăm dòng cho mỗi lượt xem trang.
-        select: { ...PUBLIC_REVIEW_SELECT, comment: true, videoUrl: true, createdAt: true, ecoTags: true, sourceShopName: true, variantLabel: true, externalReviewedAt: true },
+        select: { ...PUBLIC_REVIEW_SELECT, comment: true, videoUrl: true, createdAt: true, ecoTags: true, sourceShopName: true, variantLabel: true, externalReviewedAt: true, helpfulCount: true, shopReplyText: true, shopReplyAt: true },
         take: LIST_LIMIT + 1,
       }),
       this.prisma.review.groupBy({ by: ['rating'], where, _count: { _all: true } }),
@@ -648,7 +654,11 @@ export class ReviewsService {
         externalAuthorName: r.externalAuthorName,
         variantLabel: buyerVariantLabel(r.variantLabel),
         externalReviewedAt: r.externalReviewedAt,
+        // Hai trường mới chỉ có khi cờ bật (bản công khai dùng chung: không có gì riêng của từng khách; "tôi đã bấm" đi qua helpful-mine).
+        ...(helpfulOn ? { helpfulCount: r.helpfulCount } : {}),
+        ...(replyOn && r.shopReplyText && r.shopReplyAt ? { shopReply: { text: r.shopReplyText, at: r.shopReplyAt, author: SHOP_REPLY_AUTHOR } } : {}),
       })),
+      ...(helpfulOn ? { helpfulEnabled: true } : {}),
       nextCursor: hasMore ? reviewCursorFor(filter.sort, page[page.length - 1]!) : null,
     };
   }

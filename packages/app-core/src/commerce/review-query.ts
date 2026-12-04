@@ -1,8 +1,8 @@
 export type ReviewFilterKey = number | 'all' | 'photo' | 'video' | 'marketplace';
 
 /** Thứ tự danh sách đánh giá (`?sort=` của API, W162). `newest` là mặc định và là thứ tự cũ: không gửi tham số nào nên URL giống hệt trước khi có sắp xếp. */
-export type ReviewSortKey = 'newest' | 'rating_desc' | 'rating_asc';
-export const REVIEW_SORT_KEYS: readonly ReviewSortKey[] = ['newest', 'rating_desc', 'rating_asc'];
+export type ReviewSortKey = 'newest' | 'rating_desc' | 'rating_asc' | 'helpful';
+export const REVIEW_SORT_KEYS: readonly ReviewSortKey[] = ['newest', 'rating_desc', 'rating_asc', 'helpful'];
 export const DEFAULT_REVIEW_SORT: ReviewSortKey = 'newest';
 
 /**

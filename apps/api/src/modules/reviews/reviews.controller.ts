@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, Get, Param, ParseIntPipe, Post, Query, Res, StreamableFile } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Param, ParseIntPipe, Post, Put, Query, Res, StreamableFile } from '@nestjs/common';
 import type { Response } from 'express';
 import { IsBoolean, IsOptional, IsString, MaxLength } from 'class-validator';
 import type { JwtPayload } from '@tubutree/shared-types';
@@ -6,6 +6,9 @@ import { Public } from '../../common/decorators/public.decorator';
 import { PublicCache } from '../../common/decorators/public-cache.decorator';
 import { Roles } from '../../common/decorators/roles.decorator';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
+import { Throttle } from '@nestjs/throttler';
+import { ReviewHelpfulService } from './review-helpful.service';
+import { ReviewShopReplyService } from './review-shop-reply.service';
 import { ReviewsService } from './reviews.service';
 import { ReviewReminderService } from './review-reminder.service';
 import { CreateReviewDto, ImportExternalReviewsDto, PublicReviewsQuery } from './dto/review.dto';
@@ -14,6 +17,16 @@ class VisibilityDto {
   @IsBoolean() isVisible!: boolean;
   /** `mediaKey` của dòng admin đang xem (hiện lại đánh giá có ảnh): khách vừa đổi ảnh thì 409. API cũ không gửi thì bỏ qua. */
   @IsOptional() @IsString() @MaxLength(20_000) mediaKey?: string;
+}
+
+class ShopReplyDto {
+  /** Nội dung thô: service làm sạch (bỏ HTML, kiểm độ dài, không đường dẫn). */
+  @IsString() @MaxLength(5_000) text!: string;
+}
+
+class HelpfulMineQuery {
+  /** Mã các đánh giá của MỘT trang danh sách, cách nhau dấu phẩy (tối đa 100, kiểm ở service). */
+  @IsString() @MaxLength(8_000) ids!: string;
 }
 
 class ApproveDto {
@@ -26,6 +39,8 @@ export class ReviewsController {
   constructor(
     private readonly reviews: ReviewsService,
     private readonly reminder: ReviewReminderService,
+    private readonly helpful: ReviewHelpfulService,
+    private readonly shopReply: ReviewShopReplyService,
   ) {}
 
   @Post('products/:slug/reviews')
@@ -41,6 +56,43 @@ export class ReviewsController {
   @Get('me/review-reminder')
   reviewReminder(@CurrentUser('sub') userId: string) {
     return this.reminder.forUser(userId);
+  }
+
+  /** Bật "Hữu ích" (cờ `reviews.helpful_enabled`, tắt = 404). Cần đăng nhập; 30 lượt/phút/khách, 300 lượt bật mới/ngày. */
+  @Post('reviews/:id/helpful')
+  @Throttle({ default: { ttl: 60_000, limit: 30 } })
+  markHelpful(@CurrentUser('sub') userId: string, @Param('id') id: string) {
+    return this.helpful.set(userId, id, true);
+  }
+
+  /** Bỏ "Hữu ích". */
+  @Delete('reviews/:id/helpful')
+  @Throttle({ default: { ttl: 60_000, limit: 30 } })
+  unmarkHelpful(@CurrentUser('sub') userId: string, @Param('id') id: string) {
+    return this.helpful.set(userId, id, false);
+  }
+
+  /**
+   * Trong một trang đánh giá, những cái khách đã bấm "Hữu ích". Riêng cho từng khách (cần đăng nhập) nên KHÔNG @PublicCache: bản danh sách công khai dùng chung
+   * không được chứa trạng thái cá nhân. `Cache-Control: private, no-store` đặt ở đây để proxy không giữ.
+   */
+  @Get('products/:slug/reviews/helpful-mine')
+  async helpfulMine(@CurrentUser('sub') userId: string, @Query() q: HelpfulMineQuery, @Res({ passthrough: true }) res: Response) {
+    res.set('Cache-Control', 'private, no-store');
+    return { ids: await this.helpful.mine(userId, q.ids.split(',').map((s) => s.trim())) };
+  }
+
+  /** Quản trị viên tạo/sửa câu trả lời của shop (cờ `reviews.shop_reply_enabled`, tắt = 404). */
+  @Roles('ADMIN')
+  @Put('reviews/:id/shop-reply')
+  putShopReply(@CurrentUser('sub') adminId: string, @Param('id') id: string, @Body() dto: ShopReplyDto) {
+    return this.shopReply.put(adminId, id, dto.text);
+  }
+
+  @Roles('ADMIN')
+  @Delete('reviews/:id/shop-reply')
+  deleteShopReply(@CurrentUser('sub') adminId: string, @Param('id') id: string) {
+    return this.shopReply.remove(adminId, id);
   }
 
   /** FE hỏi trước khi mở ô soạn đánh giá (cần đăng nhập — không @Public). */

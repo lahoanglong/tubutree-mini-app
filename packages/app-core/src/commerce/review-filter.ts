@@ -16,8 +16,15 @@ export const REVIEW_SORT_OPTIONS: readonly { key: ReviewSortKey; label: string }
   { key: 'rating_asc', label: fillCopy('review.sort.ratingAsc') },
 ];
 
+/** Mục "Hữu ích nhất" (W208): chỉ thêm vào ô khi máy chủ báo `helpfulEnabled` (cờ bật); API cũ hay cờ tắt thì không có mục này và không bao giờ gửi `sort=helpful`. */
+export const REVIEW_SORT_HELPFUL_OPTION: { key: ReviewSortKey; label: string } = { key: 'helpful', label: fillCopy('review.sort.helpful') };
+
+/** Các mục ô "Sắp xếp" theo trạng thái cờ Hữu ích của máy chủ. */
+export const reviewSortOptions = (helpfulEnabled: boolean | undefined): readonly { key: ReviewSortKey; label: string }[] =>
+  helpfulEnabled ? [REVIEW_SORT_OPTIONS[0]!, REVIEW_SORT_HELPFUL_OPTION, ...REVIEW_SORT_OPTIONS.slice(1)] : REVIEW_SORT_OPTIONS;
+
 /** Giá trị lạ (từ bản lưu cũ, từ URL) về mặc định. */
-export const asReviewSort = (v: unknown): ReviewSortKey => (v === 'rating_desc' || v === 'rating_asc' ? v : DEFAULT_REVIEW_SORT);
+export const asReviewSort = (v: unknown): ReviewSortKey => (v === 'rating_desc' || v === 'rating_asc' || v === 'helpful' ? v : DEFAULT_REVIEW_SORT);
 
 /** Danh sách mặc định (Tất cả, mới nhất): dùng chung dữ liệu với dải Đánh giá nhanh và phần thống kê; mọi chip lọc hay thứ tự khác hỏi máy chủ riêng. */
 export const isDefaultReviewView = (key: ReviewFilterKey, sort: ReviewSortKey = DEFAULT_REVIEW_SORT): boolean => key === 'all' && sort === DEFAULT_REVIEW_SORT;

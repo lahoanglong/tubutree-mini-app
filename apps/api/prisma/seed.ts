@@ -925,6 +925,8 @@ export const NOTIFICATION_TEMPLATES = [
   { id: 'nt-winback', code: 'WINBACK_VOUCHER', channel: 'INAPP', bodyTemplate: 'Tubu nhớ bạn! Quay lại với voucher {{code}} giảm {{value}}đ, dùng trước {{expires}} 💚' },
   // C-017: cùng mã/nội dung với migration 20261010190500_order_review_invite_second_order (lời sửa ở 20261010191000).
   { id: 'nt-second-order', code: 'SECOND_ORDER_VOUCHER', channel: 'INAPP', bodyTemplate: 'Cảm ơn bạn đã tin dùng Tubu Tree! Tặng mã giảm giá {{code}} giảm {{value}}đ{{min_order_note}}, dùng cho lần mua tiếp theo trước {{expires}} 🌿', createOnly: true },
+  // Phản hồi của shop với đánh giá của khách (cờ reviews.shop_reply_enabled): một tin trong app cho mỗi đánh giá, lần đầu. Không lặp tiêu đề "Phản hồi đánh giá".
+  { id: 'nt-review-shop-reply', code: 'REVIEW_SHOP_REPLY', channel: 'INAPP', bodyTemplate: 'Tubu Tree đã phản hồi đánh giá của bạn về {{product}} 💚' },
   { id: 'nt-review-request', code: 'REVIEW_REQUEST', channel: 'INAPP', bodyTemplate: 'Đơn {{order_code}} đã đến tay bạn. Bạn thấy {{product}} thế nào? Viết đánh giá để giúp người mua sau, lần đầu đánh giá mỗi sản phẩm được cộng Điểm Xanh 🌿', createOnly: true },
   { id: 'nt-milestone', code: 'MILESTONE_VOUCHER', channel: 'INAPP', bodyTemplate: 'Cảm ơn bạn đã tin dùng Tubu! Tặng voucher tri ân {{code}} giảm {{value}}đ, dùng trước {{expires}} 🌿' },
   // Báo người mời khi thưởng giới thiệu được cấp/thu lại (gửi sau khi sổ điểm commit, mỗi dòng sổ một tin).

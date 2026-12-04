@@ -457,6 +457,8 @@ const EXPECTED: Record<string, Access> = {
   'POST /loyalty/staff/pos-credit': STAFF,
   'POST /loyalty/staff/scan-member': STAFF,
   'POST /reviews/:id/visibility': ADMIN_ONLY,
+  'PUT /reviews/:id/shop-reply': ADMIN_ONLY,
+  'DELETE /reviews/:id/shop-reply': ADMIN_ONLY,
   'POST /reviews/:id/approve': ADMIN_ONLY,
   'POST /staff/attendance/checkin': STAFF,
   'POST /staff/attendance/checkout': STAFF,

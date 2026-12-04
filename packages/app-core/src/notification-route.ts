@@ -68,6 +68,7 @@ export function notificationTitle(code: string): string {
   if (code.startsWith('STOREFRONT')) return 'Gian hàng của bạn';
   if (code.startsWith('REORDER_REMINDER')) return 'Nhắc mua lại';
   if (code === 'REVIEW_REQUEST') return 'Mời đánh giá';
+  if (code === 'REVIEW_SHOP_REPLY') return 'Phản hồi đánh giá';
   // Trong app mục này tên là "Giờ vàng"; gọi "Flash Sale" khiến khách tìm mục không tồn tại.
   if (code.startsWith('FLASH')) return 'Giờ vàng';
   if (code === 'PRICE_DROP_ALERT') return 'Giảm giá';
@@ -134,6 +135,8 @@ export function notificationAction(
   const route = internalRoute(d.route);
 
   if (templateCode === 'REVIEW_REQUEST') return reviewAction(d, orderCode);
+  // Phản hồi của shop nằm ngay dưới đánh giá ở trang sản phẩm: mở trang đó (không có slug thì về Trang chủ, không chọn thay khách).
+  if (templateCode === 'REVIEW_SHOP_REPLY') return { kind: 'link', label: 'Xem phản hồi', to: (d.product_slug ?? d.productSlug) ? `/product/${enc((d.product_slug ?? d.productSlug)!)}` : '/' };
   if (templateCode.startsWith('REORDER_REMINDER')) {
     return { kind: 'reorder', to: productSlug ? `/product/${enc(String(productSlug))}` : '/orders' };
   }

@@ -633,7 +633,7 @@ export class AdminService {
    * Danh sách đánh giá cho admin duyệt (kể cả đã ẩn). Ẩn/hiện dùng POST /reviews/:id/visibility sẵn có — nó tính
    * lại điểm sao của sản phẩm, nên không viết lại ở đây.
    */
-  async listReviews(page: number, limit: number, visibility?: 'visible' | 'hidden' | 'pending', rating?: number, match?: ReviewMatchFilter, removedOnly = false) {
+  async listReviews(page: number, limit: number, visibility?: 'visible' | 'hidden' | 'pending', rating?: number, match?: ReviewMatchFilter, removedOnly = false, unansweredOnly = false) {
     // Lọc theo mức nghi ngờ ảnh (phân loại bằng chữ) và theo "còn ảnh đã gỡ chưa khôi phục" đi bằng danh sách id, giao nhau khi dùng cả hai.
     let idFilter: string[] | null = null;
     if (match) idFilter = await suspectReviewIds(this.prisma, match);
@@ -651,6 +651,8 @@ export class AdminService {
             ? { isVisible: true }
             : {}),
       ...(rating ? { rating } : {}),
+      // Hàng chờ trả lời: chỉ đánh giá trong app đang hiện (đánh giá sàn và đánh giá ẩn không nhận trả lời), chưa có câu trả lời.
+      ...(unansweredOnly ? { source: 'APP' as const, isVisible: true, shopReplyText: null } : {}),
     };
     const [items, total] = await this.prisma.$transaction([
       this.prisma.review.findMany({
@@ -670,6 +672,9 @@ export class AdminService {
           awaitingApproval: true,
           approvedAt: true,
           photoRewardPoints: true,
+          shopReplyText: true,
+          shopReplyAt: true,
+          helpfulCount: true,
           source: true,
           sourceShopName: true,
           externalAuthorName: true,

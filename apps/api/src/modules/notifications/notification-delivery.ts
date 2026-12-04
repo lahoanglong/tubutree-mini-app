@@ -170,6 +170,8 @@ export const NOTIFICATION_DELIVERY: Readonly<Record<string, NotificationDelivery
   BRAND_FOLLOW_DIGEST: P('promo'),
   STOREFRONT_TRENDING_PRODUCTS: P('promo'),
   REVIEW_REQUEST: P('promo'),
+  // Phản hồi của shop với đánh giá CỦA CHÍNH khách: tin giao dịch, chỉ trong app (nơi gọi đặt inAppOnly), một lần cho mỗi đánh giá.
+  REVIEW_SHOP_REPLY: T,
   COMMUNITY_POST_LIKED: P('social'),
   COMMUNITY_POST_COMMENTED: P('social'),
   COMMUNITY_NEW_ANSWER: P('social'),

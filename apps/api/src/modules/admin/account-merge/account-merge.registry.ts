@@ -138,6 +138,7 @@ export const KEPT_TABLES: readonly KeptTable[] = [
   kept('external_claim_attempts', 'Lượt thử tích điểm đơn sàn'),
   kept('feed_posts', 'Bài cộng đồng', false),
   kept('feed_reactions', 'Lượt thả tim', false),
+  kept('review_helpful', 'Lượt Hữu ích', false),
   kept('feed_comments', 'Bình luận', false),
   kept('game_device_daily', 'Thiết bị chơi theo ngày', false),
   kept('notification_logs', 'Nhật ký tin', false),

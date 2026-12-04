@@ -738,6 +738,10 @@ export interface ReviewItem {
   variantLabel?: string | null;
   /** Thời điểm khách viết trên sàn (ISO). */
   externalReviewedAt?: string | null;
+  /** Số lượt "Hữu ích" (W208); thiếu khi cờ tắt hoặc API cũ → không vẽ nút. */
+  helpfulCount?: number;
+  /** Câu trả lời công khai của shop (W208); thiếu khi cờ tắt, chưa trả lời, hoặc API cũ. */
+  shopReply?: { text: string; at: string; author: string };
 }
 export interface ReviewSummary {
   average: number;
@@ -751,6 +755,8 @@ export interface ReviewSummary {
   /** Dải ảnh khách đã mua (tối đa 12 ảnh gần nhất); thiếu khi API cũ. */
   mediaGallery?: ReviewMediaGalleryItem[];
   items: ReviewItem[];
+  /** Cờ "Hữu ích" của máy chủ đang bật (W208): có thì ô Sắp xếp có mục "Hữu ích nhất". Thiếu khi tắt hoặc API cũ. */
+  helpfulEnabled?: boolean;
   /** Còn trang sau thì gửi lại kèm cùng chip để lấy tiếp; null là hết. Thiếu khi API cũ (chưa phân trang). */
   nextCursor?: string | null;
 }
@@ -833,6 +839,13 @@ export const createReview = (
   slug: string,
   data: { rating: number; comment?: string; images?: string[]; videoUrl?: string; orderId: string; ecoTags?: string[] },
 ) => api.post<CreatedReview>(`/products/${slug}/reviews`, data, imageTimeout(data)).then((r) => r.data);
+
+/** Bật/bỏ "Hữu ích" (W208, cần đăng nhập). */
+export const setReviewHelpful = (id: string, on: boolean) =>
+  (on ? api.post<{ helpful: boolean; count: number }>(`/reviews/${id}/helpful`) : api.delete<{ helpful: boolean; count: number }>(`/reviews/${id}/helpful`)).then((r) => r.data);
+/** Trong `ids` (một trang đánh giá, tối đa 100), những đánh giá khách đã bấm "Hữu ích". Riêng từng khách nên không nằm trong danh sách công khai dùng chung. */
+export const fetchHelpfulMine = (slug: string, ids: readonly string[]) =>
+  api.get<{ ids: string[] }>(`/products/${slug}/reviews/helpful-mine?ids=${ids.map(encodeURIComponent).join(',')}`, { cache: 'no-cache' }).then((r) => r.data);
 
 /** Dải "Khách hàng sống xanh" ở Trang chủ (GET /green-corner): `enabled` false khi cờ tắt. */
 export const fetchGreenCorner = () => api.get<GreenCornerResponse>('/green-corner').then((r) => r.data);

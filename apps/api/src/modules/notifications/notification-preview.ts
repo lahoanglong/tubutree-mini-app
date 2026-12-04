@@ -60,6 +60,7 @@ export const SAMPLE_VALUES: Readonly<Record<string, string>> = {
   price_note: ' từ 99.000đ xuống 89.000đ',
   product_ids: 'p1,p2',
   product: 'Nước rửa chén 500ml',
+  product_slug: 'nuoc-rua-chen',
   product_name: 'Nước rửa chén 500ml',
   quarter: 'Quý 4/2026',
   reason: 'lý do mẫu',

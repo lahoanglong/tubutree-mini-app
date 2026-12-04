@@ -7,6 +7,8 @@ import { IS_PUBLIC_KEY } from '../../common/decorators/public.decorator';
 import { ReviewsController } from './reviews.controller';
 import { ReviewsService } from './reviews.service';
 import { ReviewReminderService } from './review-reminder.service';
+import { ReviewHelpfulService } from './review-helpful.service';
+import { ReviewShopReplyService } from './review-shop-reply.service';
 
 describe('ReviewsController — danh sách đánh giá công khai (L3-13)', () => {
   it('GET products/:slug/reviews công khai, cache USER_CONTENT (đánh giá mới duyệt hiện chậm tối đa 60 giây ở CDN)', () => {
@@ -36,6 +38,8 @@ describe('GET /products/:slug/reviews: tham số lọc rating, media qua HTTP', 
       providers: [
         { provide: ReviewsService, useValue: { listByProduct } },
         { provide: ReviewReminderService, useValue: { forUser: jest.fn() } },
+        { provide: ReviewHelpfulService, useValue: { set: jest.fn(), mine: jest.fn() } },
+        { provide: ReviewShopReplyService, useValue: { put: jest.fn(), remove: jest.fn() } },
       ],
     }).compile();
     app = moduleRef.createNestApplication({ logger: false });
