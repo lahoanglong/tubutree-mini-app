@@ -296,6 +296,8 @@ export class ImportDealerPricesDto {
 export class ImportSoldExternalDto {
   // Dán "sku,số-đã-bán" (mỗi dòng 1 SKU) — tổng đã bán gom từ sàn ngoài. Hoặc rows JSON.
   @IsOptional() @IsString() @MaxLength(DEALER_PRICE_CSV_MAX_LENGTH) csv?: string;
+  /** Đã xem các dòng nhảy vọt bị giữ ở lần gửi trước và đồng ý ghi (không có thì dòng nhảy vọt chỉ được trả về, không ghi). */
+  @IsOptional() @IsBoolean() confirmJump?: boolean;
   @IsOptional() @IsArray() @ArrayMaxSize(IMPORT_ROWS_MAX) @ValidateNested({ each: true }) @Type(() => SoldExternalRowDto) rows?: SoldExternalRowDto[];
 }
 export class UpdateOrderStatusDto {
@@ -474,6 +476,10 @@ export class IssueInvoiceDto {
 export class DealerPriceHistoryQuery extends PaginationQuery {
   @IsOptional() @IsString() @MaxLength(40) variationId?: string;
   @IsOptional() @IsString() @MaxLength(64) sku?: string;
+}
+
+export class SoldSourcesQuery {
+  @IsOptional() @IsString() @MaxLength(80) q?: string;
 }
 
 export class GomdonRetryDto {
@@ -835,9 +841,15 @@ export class AdminController {
 
   // "Đã bán" gom từ sàn ngoài: dán "sku,số-đã-bán" hoặc rows JSON.
   @Post('products/sold-external')
-  setSoldExternal(@Body() dto: ImportSoldExternalDto) {
+  setSoldExternal(@CurrentUser('sub') adminId: string, @Body() dto: ImportSoldExternalDto) {
     const rows = dto.csv ? soldExternalRowsOrThrow(dto.csv) : (dto.rows ?? []);
-    return this.catalog.setSoldExternal(rows);
+    return this.catalog.setSoldExternal(rows, { actorId: adminId, confirmJump: dto.confirmJump });
+  }
+
+  // Nguồn số "đã bán" (đơn trong app vs nhập tay từ sàn) + lần sửa số sàn gần nhất. Chỉ đọc.
+  @Get('products/sold-sources')
+  soldSources(@Query() q: SoldSourcesQuery) {
+    return this.catalog.soldSources(q.q ?? '');
   }
 
   // Tính lại "đã bán trong app" ngay (thường chạy cron 03:00).

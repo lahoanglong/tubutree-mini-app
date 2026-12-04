@@ -506,11 +506,36 @@ export const importDealerPrices = (tierId: string, csv: string) =>
     method: 'POST',
     body: { tierId, csv },
   });
-export const importSoldExternal = (csv: string) =>
-  apiFetch<{ updated: number }>('/admin/products/sold-external', {
+/** Một dòng nhảy vọt bị giữ lại: chưa ghi gì, admin xem rồi gửi lại với `confirmJump`. */
+export interface HeldSoldChange {
+  productId: string;
+  name: string;
+  skus: string[];
+  from: number;
+  to: number;
+  jump: 'UP' | 'DOWN';
+}
+export interface ImportSoldExternalResult {
+  updated: number;
+  unchanged?: number;
+  /** Có dòng thì KHÔNG dòng nào được ghi. Thiếu khi API cũ. */
+  held?: HeldSoldChange[];
+}
+export const importSoldExternal = (csv: string, confirmJump = false) =>
+  apiFetch<ImportSoldExternalResult>('/admin/products/sold-external', {
     method: 'POST',
-    body: { csv },
+    body: confirmJump ? { csv, confirmJump: true } : { csv },
   });
+/** Nguồn số "đã bán" của từng sản phẩm: đơn trong app vs nhập tay từ sàn, kèm lần sửa số sàn gần nhất. Chỉ đọc. */
+export interface SoldSourceRow {
+  productId: string;
+  name: string;
+  soldApp: number;
+  soldExternal: number;
+  total: number;
+  lastExternalChange: { at: string; by: string | null; from: number; to: number } | null;
+}
+export const getSoldSources = (q: string) => apiFetch<SoldSourceRow[]>(`/admin/products/sold-sources?q=${encodeURIComponent(q.trim())}`);
 
 /** search: SĐT (chứa), tên (không phân biệt hoa thường) hoặc đúng id. */
 export const listUsers = (page = 1, search?: string, includeGuests = false) => {

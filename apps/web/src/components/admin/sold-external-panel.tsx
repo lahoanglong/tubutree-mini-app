@@ -1,0 +1,131 @@
+'use client';
+
+import { useState } from 'react';
+import { useMutation, useQuery } from '@tanstack/react-query';
+import { getSoldSources, importSoldExternal, type HeldSoldChange, type ImportSoldExternalResult } from '@/lib/admin-client';
+import { formatDateTime } from '@/lib/format-date';
+import { formatVnNumber } from '@tubutree/app-core/number-format';
+import { actionErrorText } from '@/lib/admin-error-text';
+import { BTN_SECONDARY, Notice } from './ui';
+
+const nf = (n: number) => formatVnNumber(n);
+
+/** Câu báo kết quả nhập: nói rõ đã ghi bao nhiêu, bao nhiêu không đổi. */
+export function soldImportMessage(r: ImportSoldExternalResult): string {
+  const same = r.unchanged ? `, ${r.unchanged} sản phẩm không đổi số` : '';
+  return `Đã cập nhật số đã bán từ sàn cho ${r.updated} sản phẩm${same}.`;
+}
+
+/**
+ * Nguồn số "đã bán" và nhập số từ sàn ngoài. Số nhập tay không ai đối chiếu, nên dòng nhảy vọt so với số đang lưu bị giữ lại
+ * (chưa ghi dòng nào) cho tới khi admin xem danh sách và bấm "Đã xem, vẫn nhập".
+ */
+export function SoldExternalPanel() {
+  const [term, setTerm] = useState('');
+  const [csv, setCsv] = useState('');
+  const [held, setHeld] = useState<{ csv: string; rows: HeldSoldChange[] } | null>(null);
+  const [done, setDone] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const q = term.trim();
+  const sources = useQuery({ queryKey: ['admin-sold-sources', q], queryFn: () => getSoldSources(q), enabled: q.length >= 2 });
+
+  const run = useMutation({
+    mutationFn: ({ text, confirm }: { text: string; confirm: boolean }) => importSoldExternal(text, confirm),
+    onMutate: () => {
+      setError(null);
+      setDone(null);
+    },
+    onSuccess: (r, v) => {
+      if (r.held && r.held.length > 0) {
+        setHeld({ csv: v.text, rows: r.held });
+        return;
+      }
+      setHeld(null);
+      setCsv('');
+      setDone(soldImportMessage(r));
+      void sources.refetch();
+    },
+    onError: (e) => setError(actionErrorText(e) || 'Không nhập được. Chưa ghi dòng nào.'),
+  });
+  const busy = run.isPending;
+
+  return (
+    <section aria-label="Số đã bán" data-testid="sold-external-panel" className="rounded-card border border-stone-200 bg-stone-0 p-4 shadow-card">
+      <h3 className="font-display text-sm font-semibold text-stone-900">Số đã bán: nguồn và nhập từ sàn</h3>
+      <Notice>
+        Số đã bán khách thấy = đơn trong app (tự tính lúc 03:00) + số nhập tay từ sàn. Số nhập tay không ai đối chiếu, nên dòng đổi quá lớn sẽ được giữ lại để bạn xem.
+      </Notice>
+
+      <label className="mt-3 block text-sm text-stone-700">
+        Xem nguồn số đã bán (tên hoặc SKU)
+        <input value={term} onChange={(e) => setTerm(e.target.value)} className="mt-1 min-h-[44px] w-full rounded-control border border-stone-300 p-2 text-sm" placeholder="Ví dụ: nước giặt" />
+      </label>
+      {q.length >= 2 && sources.data && sources.data.length === 0 && <p className="mt-2 text-sm text-stone-600">Không có sản phẩm khớp.</p>}
+      {sources.isError && (
+        <p role="alert" className="mt-2 text-sm text-danger-fg">
+          Không tải được nguồn số đã bán.
+        </p>
+      )}
+      {sources.data && sources.data.length > 0 && (
+        <ul data-testid="sold-sources" className="mt-2 space-y-2">
+          {sources.data.map((r) => (
+            <li key={r.productId} className="rounded-control border border-stone-200 bg-stone-50 p-2 text-sm text-stone-800">
+              <p className="font-medium text-stone-900">{r.name}</p>
+              <p>
+                Tổng {nf(r.total)} = đơn trong app {nf(r.soldApp)} + nhập từ sàn {nf(r.soldExternal)}
+              </p>
+              <p className="text-xs text-stone-600">
+                {r.lastExternalChange
+                  ? `Số sàn sửa lần cuối ${formatDateTime(r.lastExternalChange.at)} bởi ${r.lastExternalChange.by ?? 'không rõ'} (${nf(r.lastExternalChange.from)} → ${nf(r.lastExternalChange.to)})`
+                  : 'Số sàn chưa từng sửa qua màn này'}
+              </p>
+            </li>
+          ))}
+        </ul>
+      )}
+
+      <label className="mt-4 block text-sm text-stone-700">
+        Nhập số đã bán từ sàn (mỗi dòng &quot;SKU,số&quot;)
+        <textarea value={csv} onChange={(e) => setCsv(e.target.value)} rows={4} className="mt-1 min-h-[44px] w-full rounded-control border border-stone-300 p-2 font-mono text-xs" placeholder={'SKU001,1250\nSKU002,300'} />
+      </label>
+      <button
+        type="button"
+        disabled={busy || csv.trim() === ''}
+        onClick={() => run.mutate({ text: csv, confirm: false })}
+        className={`${BTN_SECONDARY} mt-2`}
+      >
+        {busy && !held ? 'Đang nhập…' : 'Nhập số đã bán'}
+      </button>
+      {error && (
+        <p role="alert" className="mt-2 text-sm text-danger-fg">
+          {error}
+        </p>
+      )}
+      {done && (
+        <Notice tone="success" role="status">
+          {done}
+        </Notice>
+      )}
+      {held && (
+        <div data-testid="sold-held" role="alert" className="mt-3 rounded-control border border-warning-fg bg-warning-bg p-3 text-sm text-stone-900">
+          <p className="font-medium">Chưa ghi dòng nào: {held.rows.length} sản phẩm đổi rất nhiều so với số đang lưu.</p>
+          <ul className="mt-1 space-y-1">
+            {held.rows.map((h) => (
+              <li key={h.productId}>
+                {h.name} ({h.skus.join(', ')}): {nf(h.from)} → {nf(h.to)} {h.jump === 'UP' ? '(tăng mạnh)' : '(giảm mạnh)'}
+              </li>
+            ))}
+          </ul>
+          <div className="mt-2 flex flex-wrap gap-2">
+            <button type="button" disabled={busy} onClick={() => run.mutate({ text: held.csv, confirm: true })} className={BTN_SECONDARY}>
+              {busy ? 'Đang nhập…' : 'Đã xem, vẫn nhập'}
+            </button>
+            <button type="button" disabled={busy} onClick={() => setHeld(null)} className={BTN_SECONDARY}>
+              Huỷ, sửa lại
+            </button>
+          </div>
+        </div>
+      )}
+    </section>
+  );
+}
