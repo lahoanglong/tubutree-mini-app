@@ -20,7 +20,7 @@ import {
   type PickupOptionsResponse,
   type ReturnPackagingSuggestion,
 } from '@tubutree/shared-types';
-import { PrismaService } from '../../prisma/prisma.service';
+import { ORDER_PLACE_TRANSACTION_OPTIONS, PrismaService } from '../../prisma/prisma.service';
 import { generateUniqueOrderCode } from '../../common/order-code';
 import { CartService } from '../cart/cart.service';
 import { CouponMinOrderError, CouponsService } from '../coupons/coupons.service';
@@ -1004,7 +1004,7 @@ export class CheckoutService {
         if (giftSettings?.enabled) await tx.cart.updateMany({ where: { userId, giftChoice: { not: null } }, data: { giftChoice: null } });
         await this.mssOrderEvents?.onOrdersPlaced(tx, created, dto.orderZaloConsent);
         return created;
-      });
+      }, { ...ORDER_PLACE_TRANSACTION_OPTIONS });
     } catch (err) {
       // Cùng Idempotency-Key gửi chồng: lần đến sau hoặc ăn unique-violation (P2002), hoặc chờ khoá giỏ rồi thấy giỏ đã
       // thành đơn. Trả lại đơn mà lần thắng đã tạo. Khách vãng lai còn một đường nữa: lần đến sau chờ khoá trần SĐT/IP rồi đếm cả đơn
@@ -1020,6 +1020,11 @@ export class CheckoutService {
           if (recent) return recent;
         }
         throw new BadRequestException({ statusCode: 400, error: 'Bad Request', code: CART_CHANGED, message: CART_CHANGED_MESSAGE });
+      }
+      // Hết hạn chờ kết nối/khoá (P2028, 55P03...): giao dịch đã rollback, đơn chưa tạo. 503 kèm câu "thử lại" thay vì 500; app gửi lại cùng Idempotency-Key.
+      if (isLockBusy(err)) {
+        this.logger.warn(`placeOrder thua tranh khoá/pool cho user ${userId}: ${err instanceof Error ? err.message : err}`);
+        throw new ServiceUnavailableException(LOCK_BUSY_MESSAGE);
       }
       throw err;
     }

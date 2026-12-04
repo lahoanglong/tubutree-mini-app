@@ -8,6 +8,13 @@ import { buildDatasourceUrl } from './db-session-options';
  */
 export const PRISMA_TRANSACTION_OPTIONS = { maxWait: 5_000, timeout: 5_000 } as const;
 
+/**
+ * Riêng giao dịch đặt đơn: món hot cùng lúc nhiều khách xếp hàng chờ khoá dòng kho (mỗi giao dịch giữ một kết nối trong lúc chờ).
+ * Hạn mặc định 5 giây cắt khách đứng sau ở P2028 dù hàng đợi vẫn chạy hết trong ~1,5 giây (W239). Chờ lâu hơn để biến lỗi thành "chậm một chút";
+ * vẫn có trần để không giữ kết nối mãi: quá trần thì trả 503 "thử lại" (checkout.service.ts), đơn chưa tạo nên thử lại cùng Idempotency-Key là an toàn.
+ */
+export const ORDER_PLACE_TRANSACTION_OPTIONS = { maxWait: 10_000, timeout: 15_000 } as const;
+
 @Injectable()
 export class PrismaService extends PrismaClient implements OnModuleInit, OnModuleDestroy {
   constructor() {

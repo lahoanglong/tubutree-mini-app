@@ -1,10 +1,16 @@
 import { PrismaClient } from '@prisma/client';
-import { PRISMA_TRANSACTION_OPTIONS, PrismaService } from './prisma.service';
+import { ORDER_PLACE_TRANSACTION_OPTIONS, PRISMA_TRANSACTION_OPTIONS, PrismaService } from './prisma.service';
 
 describe('PrismaService transactionOptions', () => {
   it('maxWait chờ kết nối pool 5 giây (mặc định 2 giây làm checkout dính P2028 khi pool đông)', () => {
     expect(PRISMA_TRANSACTION_OPTIONS.maxWait).toBe(5_000);
     expect(PRISMA_TRANSACTION_OPTIONS.timeout).toBe(5_000);
+  });
+
+  it('đặt đơn chờ lâu hơn mặc định nhưng có trần, và luôn dài hơn mặc định chung', () => {
+    expect(ORDER_PLACE_TRANSACTION_OPTIONS.maxWait).toBe(10_000);
+    expect(ORDER_PLACE_TRANSACTION_OPTIONS.timeout).toBe(15_000);
+    expect(ORDER_PLACE_TRANSACTION_OPTIONS.maxWait).toBeGreaterThan(PRISMA_TRANSACTION_OPTIONS.maxWait);
   });
 
   it('truyền vào PrismaClient, không đè lên maxWait/timeout mà từng chỗ tự đặt', () => {

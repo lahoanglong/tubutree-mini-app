@@ -49,3 +49,20 @@ describe('PrismaExceptionFilter — log không lộ bí mật webhook trong URL'
     expect(logged()).not.toContain('SIG');
   });
 });
+
+describe('PrismaExceptionFilter — quá tải (W245)', () => {
+  beforeEach(() => {
+    jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+    jest.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
+  });
+  afterEach(() => jest.restoreAllMocks());
+
+  it.each(['P2028', 'P2024'])('%s (hết hạn giao dịch / cạn pool) → 503 + Retry-After, câu thử lại, không phải 500', (code) => {
+    const res = { status: jest.fn().mockReturnThis(), json: jest.fn().mockReturnThis(), setHeader: jest.fn() };
+    const host = { switchToHttp: () => ({ getRequest: () => ({ method: 'POST', originalUrl: '/api/x' }), getResponse: () => res }) } as unknown as ArgumentsHost;
+    new PrismaExceptionFilter().catch(new Prisma.PrismaClientKnownRequestError('pool', { code, clientVersion: 'test' }), host);
+    expect(res.status).toHaveBeenCalledWith(503);
+    expect(res.setHeader).toHaveBeenCalledWith('Retry-After', '2');
+    expect(res.json).toHaveBeenCalledWith({ statusCode: 503, message: 'Hệ thống đang bận, bạn thử lại sau ít giây nhé.', code });
+  });
+});

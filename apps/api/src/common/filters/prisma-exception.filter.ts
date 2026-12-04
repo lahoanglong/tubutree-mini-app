@@ -2,6 +2,7 @@ import { ArgumentsHost, Catch, ExceptionFilter, HttpStatus, Logger } from '@nest
 import { Prisma } from '@prisma/client';
 import type { Response } from 'express';
 import { capturePrismaError } from '../../config/sentry';
+import { LOCK_BUSY_MESSAGE } from '../lock-busy';
 import { redactUrl } from './redact-url';
 
 /**
@@ -10,6 +11,7 @@ import { redactUrl } from './redact-url';
  * P2002 (unique violation)  → 409
  * P2003 (FK violation)      → 400
  * P2034 (transaction conflict) → 409
+ * P2028 (không mở/giữ được transaction kịp giờ), P2024 (hết kết nối trong pool) → 503 + Retry-After: quá tải, thử lại được
  * Còn lại (PrismaClientKnownRequestError khác) → 500 (log raw).
  *
  * Ngoài PrismaClientKnownRequestError, Prisma còn có thể ném:
@@ -63,6 +65,8 @@ export class PrismaExceptionFilter implements ExceptionFilter {
       P2002: { status: HttpStatus.CONFLICT, message: 'Dữ liệu trùng (vi phạm ràng buộc duy nhất).' },
       P2003: { status: HttpStatus.BAD_REQUEST, message: 'Tham chiếu không hợp lệ.' },
       P2034: { status: HttpStatus.CONFLICT, message: 'Xung đột giao dịch, bạn thử lại nhé.' },
+      P2028: { status: HttpStatus.SERVICE_UNAVAILABLE, message: LOCK_BUSY_MESSAGE },
+      P2024: { status: HttpStatus.SERVICE_UNAVAILABLE, message: LOCK_BUSY_MESSAGE },
     };
     const known = map[exception.code];
     // Log MỌI Prisma error mapped — trước đây P2025 nuốt im lặng → không debug được khi
@@ -70,6 +74,7 @@ export class PrismaExceptionFilter implements ExceptionFilter {
     // loyalty.creditOrderPoints…) thay vì 404 hợp lệ của public endpoint.
     if (known) {
       this.logger.warn(`Prisma ${exception.code} on ${route}: ${exception.message}`);
+      if (known.status === HttpStatus.SERVICE_UNAVAILABLE) res.setHeader?.('Retry-After', '2');
       res.status(known.status).json({ statusCode: known.status, message: known.message, code: exception.code });
       return;
     }
