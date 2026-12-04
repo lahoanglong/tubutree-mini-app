@@ -9,7 +9,7 @@ Nhánh `wave/w272r9-release`, gốc `wave/w246r8-release` (release #8). **Chỉ 
 | W273 | Lỗi `PRICE_CHANGED` khi Giờ vàng hết suất lúc đặt: Mini + web nêu đúng món, giá mới, giá trước, nút "Bỏ món" | **Có** (chỉ khi gặp lỗi giá đổi lúc đặt) |
 | W267 | Mini thanh toán: nhớ lần đặt chưa rõ kết quả qua lần dựng lại màn (mạng chậm/rớt), không đặt trùng | Có (chỉ khi mạng rớt giữa lúc đặt) |
 | W276, W265, W266, W269, W278 | Chỉ test: sửa 2 spec race cũ (`reference-seed`, `w42`), kiểm số trang Theo dõi 12.12, chặn cờ mới mặc định BẬT, công tắc tắt khẩn, e2e ảnh 375px PRICE_CHANGED | Không |
-| W279, W281, W285, W286, W288, W270, (W289) | Phần của T1/T2 (gom ở W290): công tắc admin cho `catalog.qa_customer_answers_enabled`; cảnh báo tự động 12.12 (`admin.campaign_alert_enabled`); xoá cache cấu hình chéo tiến trình (`config.cross_process_invalidate_enabled`); đếm 5xx qua Redis (`ops.server_error_store`); header `Retry-After` cho 503 đặt đơn; gộp tin Giờ vàng/giỏ bỏ quên sau cờ. **Điền SHA và danh sách chốt từ W290 trước khi deploy.** | Không (đều sau cờ TẮT, trừ `Retry-After`) |
+| W279, W281, W285, W286, W288, W270, W289 | Gộp ở W290 (đủ 7 nhánh, tất cả đã vào): công tắc admin cho `catalog.qa_customer_answers_enabled`; cảnh báo tự động 12.12 (`admin.campaign_alert_enabled`); xoá cache cấu hình chéo tiến trình (`config.cross_process_invalidate_enabled`); đếm 5xx qua Redis (`ops.server_error_store`); header `Retry-After` cho 503 đặt đơn; gộp tin Giờ vàng/giỏ bỏ quên sau cờ (`notify.flash_starting_group_enabled`, `remarketing.cart_abandon_daily_cap_enabled`, `remarketing.cart_abandon_low_stock_wording_enabled`); bộ lọc "Đơn Giờ vàng" ở tab Đơn hàng (`admin.orders_flash_filter_enabled`). Commit gộp: W279 `c5e14b1ac`, W285 `71a63df5a`, W286 `872b9c992`, W281 `613512c2f`, W288 `5b7bdc960`, W270 `1791be890`, W289 `e74e8b28b` (sau đó sửa `5e0ed629b`, `3e277d515`). | Không (đều sau cờ TẮT, trừ `Retry-After`) |
 
 Không gồm: W243 (để sau 12.12), W259 (T2 chưa xong lúc viết).
 
@@ -45,7 +45,7 @@ Giống #8: **dep1** `<SHA>` (build, giữ image cũ `:prev-<sha8 của #8>` + `
 3. Khôi phục từ backup (runbook chính 7.3): chỉ khi 1–2 không đủ; dùng `.rollback-dump`.
 - Quay #9 KHÔNG hoàn tác #8; quay #8 xem [RUNBOOK #8](../2026-12-05-release8/RUNBOOK.md).
 - Quay riêng W264: mã/đợt đã tạo bằng ngày trần vẫn giữ giá trị đã lưu; điểm đã cộng giữ hạn đã lưu. Không có dữ liệu cần đảo.
-- Muốn gỡ một wave rồi vẫn giữ #9: revert commit gộp tương ứng (W264 `55eba5e97`, W273 `6247e5373`, W267 `35a2a27be`; SHA gộp của T1 xem W290), rồi build lại: chỉ làm khi chủ cho phép.
+- Muốn gỡ một wave rồi vẫn giữ #9: revert commit gộp tương ứng (W264 `55eba5e97`, W273 `6247e5373`, W267 `35a2a27be`; W279 `c5e14b1ac`, W285 `71a63df5a`, W286 `872b9c992`, W281 `613512c2f`, W288 `5b7bdc960`, W270 `1791be890`, W289 `e74e8b28b`; hai commit sửa sau gộp `5e0ed629b`, `3e277d515` đi kèm W281/W286/W285/W289, revert cả khối nếu gỡ một wave), rồi build lại: chỉ làm khi chủ cho phép.
 
 ## Giới hạn đã biết
 - Mã 12.12 (TUBU1212/XANH1212) và ô giờ ở web admin đặt hạn `23:59:59.000`, mất 999 ms cuối ngày 12/12: sửa cần ghi PROD (chủ duyệt).
