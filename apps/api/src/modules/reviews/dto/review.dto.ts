@@ -53,6 +53,13 @@ export class CreateReviewDto {
   ecoTags?: string[];
 }
 
+/** Xin chữ ký tải ảnh/video đánh giá: cùng quyền với viết đánh giá (đơn đã nhận có món này). */
+export class ReviewUploadSignatureDto {
+  @IsString() @MaxLength(200) slug!: string;
+  @IsOptional() @IsString() @MaxLength(64) orderId?: string;
+  @IsIn(['image', 'video']) kind!: 'image' | 'video';
+}
+
 export const REVIEW_MEDIA_FILTERS = ['photo', 'video'] as const;
 export type ReviewMediaFilter = (typeof REVIEW_MEDIA_FILTERS)[number];
 

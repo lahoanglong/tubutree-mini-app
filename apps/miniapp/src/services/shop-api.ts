@@ -834,6 +834,10 @@ export const createReview = (
   data: { rating: number; comment?: string; images?: string[]; videoUrl?: string; orderId: string; ecoTags?: string[] },
 ) => api.post<CreatedReview>(`/products/${slug}/reviews`, data, imageTimeout(data)).then((r) => r.data);
 
+/** Chữ ký tải ảnh/video đánh giá (W198); `{ enabled: false }` hay lỗi thì nơi gọi tải kiểu cũ. */
+export const requestReviewUploadSignature = (slug: string, orderId: string | undefined, kind: 'image' | 'video') =>
+  api.post<unknown>('/reviews/upload-signature', { slug, ...(orderId ? { orderId } : {}), kind }).then((r) => r.data);
+
 /** Dải "Khách hàng sống xanh" ở Trang chủ (GET /green-corner): `enabled` false khi cờ tắt. */
 export const fetchGreenCorner = () => api.get<GreenCornerResponse>('/green-corner').then((r) => r.data);
 
