@@ -94,9 +94,19 @@ Mọi thao tác trên ZenCloud do chủ hoặc người quản trị làm; agent
 - **Ai làm**: agent chạy; chủ xác nhận kết quả.
 
 ### D2. Bỏ giỏ hàng ở blog
-- Ưu tiên tính năng sẵn có: tắt plugin WooCommerce trong WP admin (giữ dữ liệu) cộng bộ luật 301 các đường mua hàng cũ (`/san-pham`, `/gio-hang`, `/thanh-toan`...) về `https://tubutree.com/...` (nguồn luật: `apps/web/src/lib/legacy-wp-redirects.ts`).
-- **Lệnh kiểm**: `curl -sI https://blog.tubutree.com/gio-hang/` ra 301 tới `https://tubutree.com/...`; `curl -s https://blog.tubutree.com/ | grep -ci woocommerce` ra 0 hoặc chỉ còn trong tài sản tĩnh.
-- **Quay lại**: bật lại plugin WooCommerce (đảo ngược tức thì, dữ liệu còn nguyên).
+- Ưu tiên tính năng sẵn có: tắt plugin WooCommerce trong WP admin (giữ dữ liệu) cộng bộ luật chuyển hướng các đường mua hàng cũ (`/product/...`, `/shop`, `/cart`, `/checkout`, `/my-account`, và `/gio-hang`, `/thanh-toan`, `/tai-khoan` chỉ có ở blog) về `https://tubutree.com/...` (nguồn luật: `apps/web/src/lib/legacy-wp-redirects.ts`; bộ luật sinh sẵn ở `ops/blog-wp/`, nhánh `feat/tubu-w309-blog-301`).
+- **Cài lần đầu bằng mã 302** (bộ luật mặc định đã là 302, kèm `Cache-Control: public, max-age=3600` chỉ trên câu trả lời chuyển hướng). Trình duyệt không nhớ 302 vĩnh viễn nên gỡ khối là hết chuyển. Sau vài ngày, khi D1 kiểm danh sách URL sạch, sinh lại bằng `node scripts/ops/build-blog-pure-redirects.mjs --status 301` và cài đè.
+- **Vị trí**: Apache: dán khối `.htaccess` TRÊN dòng `# BEGIN WordPress` (dưới `# END WordPress` thì luật đường dẫn chết, chỉ `/?add-to-cart` còn chạy). nginx: tệp `.nginx.conf` trong `server { }` trước `location /`, tệp `.nginx-http.conf` trong `http { }` (cần cho `Cache-Control`).
+- **Lệnh kiểm** (sau khi cài, mã 302 lần đầu; 301 sau khi đổi):
+  - `curl -sI https://blog.tubutree.com/gio-hang/` ra `302` (hoặc `301`) tới `https://tubutree.com/gio-hang`; `curl -sI https://blog.tubutree.com/gio-hang-moi/` KHÔNG chuyển hướng.
+  - `curl -sI https://blog.tubutree.com/shop/` và `curl -sI https://blog.tubutree.com/product/<slug-bất-kỳ>/` cùng chuyển hướng (không chỉ add-to-cart).
+  - `curl -sI 'https://blog.tubutree.com/my-account/lost-password/?key=X&login=Y'` ra Location KHÔNG có `key=`/`login=`.
+  - `curl -sI https://blog.tubutree.com/` và một bài viết `/YYYY/MM/DD/...` KHÔNG có `Cache-Control: public, max-age=3600` do khối này.
+  - `curl -s https://blog.tubutree.com/ | grep -ci woocommerce` ra 0 hoặc chỉ còn trong tài sản tĩnh.
+- **Quay lại**:
+  - Bật lại plugin WooCommerce (đảo ngược tức thì, dữ liệu còn nguyên).
+  - Bản 302: xoá khối luật (và tệp http của nginx) rồi graceful/reload; trình duyệt đã ghé có thể giữ địa chỉ đích tối đa 1 giờ (`max-age=3600`), không lâu hơn.
+  - Bản 301: xoá khối như trên, NHƯNG trình duyệt đã nhận 301 sẽ tự chuyển về apex vô thời hạn cho tới khi xoá cache; việc quay lại không tới được những khách đó. Vì vậy KHÔNG đổi sang 301 trước khi D1 sạch.
 - **Ai làm**: chủ/người quản trị WP.
 
 ### D3. 132 bài chép từ fuwa.com.vn
