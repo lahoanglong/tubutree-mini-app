@@ -84,6 +84,8 @@ export const IMAGE_COMPATIBLE_MIGRATIONS: readonly string[] = [
   '20261204120000_tubu_w166_wishlist_price_at_save',
   '20261204120100_tubu_w168_gift_cards',
   '20261204120200_tubu_w208_review_reply_helpful',
+  // Chỉ mở rộng danh sách giá trị của CHECK nguồn đồng ý nhận tin (không đổi dữ liệu, không thêm cột): image cũ ghi footer_signup/post_order vốn bị CHECK cũ từ chối, CHECK mới nhận hết.
+  '20261205000100_tubu_w302_notify_consent_source',
 ];
 
 /**
@@ -136,6 +138,8 @@ export const HEAVY_MIGRATIONS: ReadonlyArray<{ name: string; ordersLock: boolean
   { name: '20261127100000_w42_01_marketplace_lot_phone_mask', ordersLock: false },
   // Chỉ mục thường (không CONCURRENTLY) trên users.mergedIntoId: chặn ghi users trong lúc dựng; cột thưa, không đụng orders.
   { name: '20261127220000_w45_02_users_merged_into_idx', ordersLock: false },
+  // DROP + ADD CHECK + VALIDATE trên users trong một giao dịch: giữ khoá bảng users trong lúc quét; không đụng orders.
+  { name: '20261205000100_tubu_w302_notify_consent_source', ordersLock: false },
 ];
 
 export const ORDERS_LOCK_SECONDS_PER_300K = 14;
