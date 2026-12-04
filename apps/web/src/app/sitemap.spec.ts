@@ -274,11 +274,19 @@ describe('sitemap', () => {
     expect(productUrls(await sitemap())).toHaveLength(3);
   });
 
+  it('danh mục hơn 500 sản phẩm: sản phẩm thứ 501 trở đi vẫn vào sitemap, dừng ở trang ngắn đầu tiên (không gọi thừa)', async () => {
+    mocks.getProducts.mockImplementation(async ({ page }: { page: string }) => products((Number(page) - 1) * 100, Number(page) === 7 ? 30 : 100));
+    const out = await sitemap();
+    expect(mocks.getProducts).toHaveBeenCalledTimes(7);
+    expect(productUrls(out)).toHaveLength(630);
+    expect(productUrls(out).map((e) => e.url)).toContain('https://app.tubutree.com/san-pham/sp-600');
+  });
+
   it('dừng ở trần số trang dù API vẫn trả trang đầy', async () => {
     mocks.getProducts.mockImplementation(async ({ page }: { page: string }) => products((Number(page) - 1) * 100, 100));
     const out = await sitemap();
-    expect(mocks.getProducts).toHaveBeenCalledTimes(5);
-    expect(productUrls(out)).toHaveLength(500);
+    expect(mocks.getProducts).toHaveBeenCalledTimes(20);
+    expect(productUrls(out)).toHaveLength(2000);
   });
 
   it('API lỗi thì ném lỗi, không trả sitemap rút gọn', async () => {
