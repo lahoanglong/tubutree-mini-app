@@ -12,7 +12,7 @@ afterEach(() => {
 
 const profile = { hourlyRate: 30000, bankBin: '970436', bankAccountNo: '0123456789', bankAccountName: 'NGUYEN VAN A', qrImageUrl: null, active: true };
 
-function stub(payrollOk: boolean, month: Record<string, unknown> = {}) {
+function stub(payrollOk: boolean, month: Record<string, unknown> = {}, extra: Record<string, unknown> = {}) {
   const calls: { url: string; init?: RequestInit }[] = [];
   vi.stubGlobal(
     'fetch',
@@ -22,7 +22,7 @@ function stub(payrollOk: boolean, month: Record<string, unknown> = {}) {
       if (init?.method === 'PUT') return json(profile);
       if (url.includes('/staff/payroll')) {
         if (!payrollOk) return json({ message: 'Lỗi máy chủ' }, 500);
-        return json({ month: { year: 2026, month: 10, status: 'OPEN', totalMinutes: 0, gross: 0, totalFines: 0, net: 0, ...month }, days: [], profile });
+        return json({ month: { year: 2026, month: 10, status: 'OPEN', totalMinutes: 0, gross: 0, totalFines: 0, net: 0, ...month }, days: [], profile, ...extra });
       }
       return json([]);
     }),
@@ -77,5 +77,40 @@ describe('PayrollHub (Lương của tôi)', () => {
       r.unmount();
       mounted = [];
     }
+  });
+
+  it('thưởng tách riêng khỏi phạt: tổng kết hiện "Thưởng: +X" và "Phạt: Y"; ngày mở ra liệt kê từng khoản kèm lý do', async () => {
+    stub(
+      true,
+      { totalFines: 30000, net: 520000, gross: 500000 },
+      {
+        days: [{ id: 'd1', workDate: '2026-10-05T00:00:00.000Z', workedMinutes: 480, hourlyRate: 30000, gross: 500000, fines: 30000, net: 520000 }],
+        adjustments: [
+          { id: 'a1', workDate: '2026-10-05', kind: 'FINE', source: 'LATE', amount: 30000, reason: 'Đi trễ 20 phút' },
+          { id: 'a2', workDate: '2026-10-05', kind: 'BONUS', source: 'MANUAL', amount: 50000, reason: 'Thưởng bán tốt' },
+        ],
+      },
+    );
+    const r = render(<PayrollHub />);
+    mounted.push(r);
+    await flush();
+    const t = r.container.textContent ?? '';
+    expect(t).toMatch(/Thưởng: \+50\.000/);
+    expect(t).toMatch(/Phạt: 30\.000/);
+    expect(t).toMatch(/\+50\.000\S*\s+thưởng/);
+    click(r.container.querySelector('button[aria-expanded]') as HTMLElement);
+    await flush();
+    const open = r.container.textContent ?? '';
+    expect(open).toContain('Thưởng bán tốt');
+    expect(open).toContain('Đi trễ 20 phút');
+  });
+
+  it('không có khoản thưởng: không hiện "Thưởng:" ở tổng kết (API cũ không trả adjustments cũng vậy)', async () => {
+    stub(true, { totalFines: 10000 });
+    const r = render(<PayrollHub />);
+    mounted.push(r);
+    await flush();
+    expect(r.container.textContent).not.toContain('Thưởng:');
+    expect(r.container.textContent).toMatch(/Phạt: 10\.000/);
   });
 });

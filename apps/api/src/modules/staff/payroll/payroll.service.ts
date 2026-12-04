@@ -258,11 +258,34 @@ export class PayrollService {
   async getMyPayroll(staffId: string, year: number, month: number) {
     const { start, end } = this.monthRange(year, month);
     const monthRow = await this.recomputeStaffMonth(staffId, year, month);
-    const [days, profile] = await Promise.all([
+    const [days, profile, adjustments] = await Promise.all([
       this.prisma.payrollDay.findMany({ where: { staffId, workDate: { gte: start, lt: end } }, orderBy: { workDate: 'asc' } }),
       this.prisma.staffProfile.findUnique({ where: { userId: staffId } }),
+      this.myAdjustments(staffId, start, end),
     ]);
-    return { month: monthRow, days, profile };
+    return { month: monthRow, days, profile, adjustments };
+  }
+
+  /**
+   * Các khoản thưởng/phạt trong tháng của CHÍNH `staffId` (chỉ đọc; luôn lọc theo staffId của người gọi). Không trả `createdBy`/`shiftId`:
+   * nhân viên chỉ cần biết khoản gì, vì sao, bao nhiêu. `amount` luôn dương, `kind` cho biết thưởng hay phạt (DB: dương = trừ, MANUAL âm = cộng).
+   */
+  private async myAdjustments(staffId: string, start: Date, end: Date) {
+    const rows = await this.prisma.payrollAdjustment.findMany({
+      where: { staffId, workDate: { gte: start, lt: end } },
+      select: { id: true, workDate: true, type: true, amount: true, reason: true },
+      orderBy: [{ workDate: 'asc' }, { createdAt: 'asc' }],
+    });
+    return rows
+      .filter((r) => r.amount !== 0)
+      .map((r) => ({
+        id: r.id,
+        workDate: r.workDate.toISOString().slice(0, 10),
+        kind: r.amount < 0 ? ('BONUS' as const) : ('FINE' as const),
+        source: r.type,
+        amount: Math.abs(r.amount),
+        reason: r.reason,
+      }));
   }
 
   async updateBank(staffId: string, dto: BankInput) {
@@ -356,6 +379,14 @@ export class PayrollService {
     ]);
     const profileMap = new Map(profiles.map((p) => [p.userId, p]));
     const monthMap = new Map(monthRows.map((r) => [r.staffId, r]));
+    // Thưởng của tháng = Σ khoản MANUAL âm. Cột riêng trong CSV để gross + thưởng − phạt khớp thực nhận (trừ khi bị kẹp ≥ 0).
+    const { start: mStart, end: mEnd } = this.monthRange(year, month);
+    const bonusRows = await this.prisma.payrollAdjustment.groupBy({
+      by: ['staffId'],
+      where: { staffId: { in: ids }, workDate: { gte: mStart, lt: mEnd }, amount: { lt: 0 } },
+      _sum: { amount: true },
+    });
+    const bonusMap = new Map(bonusRows.map((b) => [b.staffId, -(b._sum.amount ?? 0)]));
 
     return members.map((m) => {
       const profile = profileMap.get(m.id) ?? null;
@@ -371,7 +402,7 @@ export class PayrollService {
       }
       return {
         staff: m,
-        month: monthRow,
+        month: { ...monthRow, totalBonus: bonusMap.get(m.id) ?? 0 },
         profile: profileOut,
         qrImageUrl: this.buildQr(profile, monthRow.net, `Luong T${month}/${year} ${m.fullName ?? ''}`.trim()),
       };

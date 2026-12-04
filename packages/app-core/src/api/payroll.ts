@@ -27,6 +27,8 @@ export interface PayrollMonth {
   totalMinutes: number;
   gross: number;
   totalFines: number;
+  /** Σ khoản thưởng (MANUAL âm) của tháng. Chỉ có ở bảng lương admin; API cũ chưa trả. */
+  totalBonus?: number;
   net: number;
   status: PayrollStatus;
   paidAt: string | null;
@@ -34,10 +36,23 @@ export interface PayrollMonth {
   note: string | null;
 }
 
+/** Một khoản thưởng/phạt của chính người xem (không có người tạo). `amount` luôn dương; `kind` cho biết thưởng hay phạt. */
+export interface PayrollAdjustmentItem {
+  id: string;
+  /** yyyy-mm-dd */
+  workDate: string;
+  kind: 'BONUS' | 'FINE';
+  source: 'LATE' | 'LATE_CANCEL' | 'MANUAL';
+  amount: number;
+  reason: string;
+}
+
 export interface MyPayroll {
   month: PayrollMonth;
   days: PayrollDay[];
   profile: StaffProfile | null;
+  /** API cũ chưa trả → coi như rỗng. */
+  adjustments?: PayrollAdjustmentItem[];
 }
 
 export interface AdminPayrollRow {

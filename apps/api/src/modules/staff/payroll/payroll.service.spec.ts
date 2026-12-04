@@ -595,6 +595,7 @@ describe('PayrollService.adminMonth — GET không ghi dữ liệu tháng cũ', 
         upsert: monthUpsert,
       },
       payrollDay: { findMany: jest.fn().mockResolvedValue([]), findUnique: jest.fn().mockResolvedValue(null), upsert: jest.fn() },
+      payrollAdjustment: { findMany: jest.fn().mockResolvedValue([]), groupBy: jest.fn().mockResolvedValue([]) },
     });
     return { prisma, monthUpsert, profileFindMany };
   }
@@ -643,6 +644,7 @@ describe('PayrollService.adminMonth — select gọn (L3-17)', () => {
       user: { findMany: jest.fn().mockResolvedValue([{ id: 'u1', fullName: 'A', phone: '01' }]) },
       staffProfile: { findMany: profileFindMany },
       payrollMonth: { findMany: monthFindMany },
+      payrollAdjustment: { groupBy: jest.fn().mockResolvedValue([]) },
     });
     return { prisma, profileFindMany, monthFindMany };
   }
@@ -757,5 +759,62 @@ describe('PayrollService — các đường ghi và đóng băng tháng cùng m�
     prisma.payrollMonth.findUnique = jest.fn().mockResolvedValue({ status: 'PAID' });
     await expect(mk(prisma).writeInMonth('u1', new Date('2026-07-03'), write, undefined, { recompute: false })).rejects.toThrow('đã chốt/đã trả');
     expect(write).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('PayrollService: thưởng tách khỏi phạt (TB-30)', () => {
+  const ADJ = [
+    { id: 'a1', workDate: new Date('2026-11-03T00:00:00Z'), type: 'LATE', amount: 30000, reason: 'Đi trễ 20 phút', createdBy: 'admin-x', shiftId: 'sh1' },
+    { id: 'a2', workDate: new Date('2026-11-05T00:00:00Z'), type: 'MANUAL', amount: -50000, reason: 'Thưởng bán tốt', createdBy: 'admin-x', shiftId: null },
+    { id: 'a3', workDate: new Date('2026-11-06T00:00:00Z'), type: 'MANUAL', amount: 0, reason: 'Ghi chú', createdBy: 'admin-x', shiftId: null },
+  ];
+
+  function mkMine(rows: typeof ADJ) {
+    const adjFindMany = jest.fn().mockImplementation(async (a: { where: { staffId: string }; select?: unknown }) =>
+      // findMany của recomputeDayIn (select amount) và của danh sách khoản: lọc theo staffId như DB thật.
+      rows.filter(() => a.where.staffId === 'staff-a').map((r) => ({ ...r })),
+    );
+    const prisma = makePrisma({
+      payrollAdjustment: { findMany: adjFindMany, findFirst: jest.fn().mockResolvedValue(null), groupBy: jest.fn().mockResolvedValue([]) },
+      payrollMonth: { findUnique: jest.fn().mockResolvedValue({ status: 'PAID' }), upsert: jest.fn(), updateMany: jest.fn() },
+    });
+    return { prisma, adjFindMany };
+  }
+
+  it('trả khoản của chính người gọi: đúng dấu (thưởng/phạt), số dương, bỏ khoản 0, KHÔNG có createdBy/shiftId', async () => {
+    const { prisma } = mkMine(ADJ);
+    const out = await mk(prisma).getMyPayroll('staff-a', 2026, 11);
+    expect(out.adjustments).toEqual([
+      { id: 'a1', workDate: '2026-11-03', kind: 'FINE', source: 'LATE', amount: 30000, reason: 'Đi trễ 20 phút' },
+      { id: 'a2', workDate: '2026-11-05', kind: 'BONUS', source: 'MANUAL', amount: 50000, reason: 'Thưởng bán tốt' },
+    ]);
+    expect(JSON.stringify(out.adjustments)).not.toContain('admin-x');
+  });
+
+  it('nhân viên A không đọc được khoản của B: truy vấn luôn lọc theo staffId của người gọi', async () => {
+    const { prisma, adjFindMany } = mkMine(ADJ);
+    const b = await mk(prisma).getMyPayroll('staff-b', 2026, 11);
+    expect(b.adjustments).toEqual([]);
+    const listCall = adjFindMany.mock.calls.find((c) => (c[0] as { select: Record<string, boolean> }).select.reason);
+    expect(listCall![0].where.staffId).toBe('staff-b');
+    expect(listCall![0].where.workDate).toEqual({ gte: new Date(Date.UTC(2026, 10, 1)), lt: new Date(Date.UTC(2026, 11, 1)) });
+  });
+
+  it('adminMonth: totalBonus = Σ khoản âm theo nhân viên, 0 khi không có; thực nhận/phạt không đổi', async () => {
+    const groupBy = jest.fn().mockResolvedValue([{ staffId: 'u1', _sum: { amount: -80000 } }]);
+    const prisma = makePrisma({
+      user: { findMany: jest.fn().mockResolvedValue([{ id: 'u1', fullName: 'A', phone: '01' }, { id: 'u2', fullName: 'B', phone: '02' }]) },
+      staffProfile: { findMany: jest.fn().mockResolvedValue([]) },
+      payrollMonth: {
+        findMany: jest.fn().mockResolvedValue([
+          { staffId: 'u1', year: 2020, month: 1, totalMinutes: 60, gross: 100000, totalFines: 20000, net: 160000, status: 'PAID' },
+        ]),
+      },
+      payrollAdjustment: { groupBy },
+    });
+    const rows = await mk(prisma).adminMonth(2020, 1);
+    expect(rows.map((r) => r.month.totalBonus)).toEqual([80000, 0]);
+    expect(rows[0]!.month).toMatchObject({ gross: 100000, totalFines: 20000, net: 160000 });
+    expect(groupBy.mock.calls[0]![0].where).toMatchObject({ staffId: { in: ['u1', 'u2'] }, amount: { lt: 0 } });
   });
 });
