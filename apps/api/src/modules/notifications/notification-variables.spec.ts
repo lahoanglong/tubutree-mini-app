@@ -94,6 +94,7 @@ describe('Bảng biến khớp các chỗ gọi notify()', () => {
 
   /** Chỗ gọi không giải mã được tĩnh: `tệp|đoạn mã của mã mẫu` (hoặc `|data: đoạn mã dữ liệu`) → lý do, và `codes` nếu biết mã nào đi qua. */
   const DYNAMIC_SITES: Record<string, { reason: string; codes?: string[] }> = {
+    'modules/flash-sale/flash-sale.service.ts|\'FLASH_STARTING\'|data:flashStartingData(used)': { reason: 'Dữ liệu do flashStartingData() dựng (product, product_slug), được kiểm riêng ở flash-starting-group.spec.ts.' },
     'modules/dealer/dealer.service.ts|code': { reason: 'Hàm gửi báo đại lý nhận mã mẫu làm tham số (DEALER_REWARD_CLAIM_*); chỗ gọi truyền chuỗi cùng object literal.', codes: ['DEALER_REWARD_CLAIM_NEW', 'DEALER_REWARD_CLAIM_APPROVED', 'DEALER_REWARD_CLAIM_REJECTED', 'DEALER_REWARD_CLAIM_PAID'] },
     'modules/dealer/dealer.service.ts|\'DEALER_BONUS_ADJUSTED\'|data:data': { reason: 'Gửi sau commit; dữ liệu là tham số của notifyBonusAdjustedAfterCommit, được dò ở chỗ gọi hàm đó (FIXED_CODE_CALLS).' },
     'modules/checkout/checkout.service.ts|\'ORDER_CONFIRMED\'|data:orderConfirmedData(order)': { reason: 'Dữ liệu do orderConfirmedData() dựng (order_code, payment_note), được kiểm riêng ở order-confirmed-data.spec.ts.', codes: ['ORDER_CONFIRMED'] },

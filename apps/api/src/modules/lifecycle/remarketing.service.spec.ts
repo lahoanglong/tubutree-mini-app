@@ -1,4 +1,4 @@
-import { MSS_CART_RECORD_TIMEOUT_MS, RemarketingService } from './remarketing.service';
+import { CART_ABANDON_URGENCY_TEXT, MSS_CART_RECORD_TIMEOUT_MS, RemarketingService } from './remarketing.service';
 import type { MssCartEventRecorder } from '../integrations/mss/mss-cart-event.recorder';
 import { SIGNED_IN_USER_WHERE } from '../../common/real-user';
 import type { PrismaService } from '../../prisma/prisma.service';
@@ -66,6 +66,7 @@ describe('RemarketingService.sendCartAbandonReminders', () => {
     expect(notify).toHaveBeenCalledWith('u1', 'CART_ABANDONED', {
       item_count: '3',
       product: 'Dầu gội Visante 500ml',
+      urgency: CART_ABANDON_URGENCY_TEXT,
     });
   });
 
@@ -428,5 +429,72 @@ describe('RemarketingService.sendVoucherExpiryReminders', () => {
 
     expect(updateMany).toHaveBeenCalledTimes(2); // claim rồi revert
     expect(updateMany.mock.calls[1]![0].data.remindedAt).toBeNull();
+  });
+});
+
+describe('RemarketingService.sendCartAbandonReminders: trần 24 giờ và câu "hết hàng" sau cờ (W270, mặc định TẮT)', () => {
+  beforeEach(() => {
+    jest.useFakeTimers().setSystemTime(new Date('2026-07-05T00:00:00Z'));
+  });
+  afterEach(() => {
+    jest.useRealTimers();
+  });
+
+  const row = (stocks: number[]) =>
+    cartRow({ items: stocks.map((stock, i) => ({ quantity: 1, variation: { stock, product: { name: `Món ${i + 1}` } } })) });
+
+  function setup(rows: unknown[], flags: Record<string, unknown>, recentNotice: boolean) {
+    const findMany = jest.fn().mockResolvedValue(rows);
+    const updateMany = jest.fn().mockResolvedValue({ count: 1 });
+    const logFind = jest.fn().mockResolvedValue(recentNotice ? [{ userId: 'u1' }] : []);
+    const prisma = { cart: { findMany, updateMany, fields: CART_FIELDS }, notificationLog: { findMany: logFind } } as unknown as PrismaService;
+    const notify = jest.fn().mockResolvedValue(undefined);
+    const svc = new RemarketingService(prisma, makeConfig(flags), { notify } as unknown as NotificationsService);
+    return { svc, notify, updateMany, logFind, findMany };
+  }
+
+  it('cờ tắt (mặc định): không đọc nhật ký tin, vẫn nhắc, câu thúc giục luôn có', async () => {
+    const { svc, notify, logFind, findMany } = setup([row([500])], {}, true);
+    await svc.sendCartAbandonReminders();
+    expect(logFind).not.toHaveBeenCalled();
+    expect(findMany.mock.calls[0]![0].where).not.toHaveProperty('userId');
+    expect(notify).toHaveBeenCalledTimes(1);
+    expect(notify.mock.calls[0]![2]).toMatchObject({ urgency: CART_ABANDON_URGENCY_TEXT });
+  });
+
+  it('trần 24 giờ BẬT, khách đã nhận tin trong 24 giờ: loại ngay trong truy vấn giỏ (không claim, không chiếm lô 200), giỏ vẫn đủ điều kiện lượt sau', async () => {
+    const { svc, updateMany, logFind, findMany } = setup([], { 'remarketing.cart_abandon_daily_cap_enabled': true }, true);
+    await svc.sendCartAbandonReminders();
+    expect(findMany.mock.calls[0]![0].where.userId).toEqual({ notIn: ['u1'] });
+    expect(logFind.mock.calls[0]![0]).toMatchObject({
+      where: { templateCode: 'CART_ABANDONED', channel: 'INAPP', sentAt: { gte: new Date('2026-07-04T00:00:00Z') } },
+      distinct: ['userId'],
+    });
+    expect(updateMany).not.toHaveBeenCalled();
+  });
+
+  it('trần 24 giờ BẬT, chưa có tin nào trong 24 giờ: nhắc bình thường', async () => {
+    const { svc, notify } = setup([row([500])], { 'remarketing.cart_abandon_daily_cap_enabled': true }, false);
+    await svc.sendCartAbandonReminders();
+    expect(notify).toHaveBeenCalledTimes(1);
+  });
+
+  it('câu "hết hàng" BẬT: tồn cao hết món → bỏ câu; một món tồn ≤ ngưỡng (mặc định 10) → giữ câu', async () => {
+    const flags = { 'remarketing.cart_abandon_low_stock_wording_enabled': true };
+    const high = setup([row([11, 500])], flags, false);
+    await high.svc.sendCartAbandonReminders();
+    expect(high.notify.mock.calls[0]![2]).toMatchObject({ urgency: '' });
+    const low = setup([row([500, 10])], flags, false);
+    await low.svc.sendCartAbandonReminders();
+    expect(low.notify.mock.calls[0]![2]).toMatchObject({ urgency: CART_ABANDON_URGENCY_TEXT });
+  });
+
+  it('ngưỡng cấu hình được; giá trị hỏng (0, chữ) về mặc định 10', async () => {
+    const tuned = setup([row([20])], { 'remarketing.cart_abandon_low_stock_wording_enabled': true, 'remarketing.cart_abandon_low_stock_threshold': 25 }, false);
+    await tuned.svc.sendCartAbandonReminders();
+    expect(tuned.notify.mock.calls[0]![2]).toMatchObject({ urgency: CART_ABANDON_URGENCY_TEXT });
+    const broken = setup([row([20])], { 'remarketing.cart_abandon_low_stock_wording_enabled': true, 'remarketing.cart_abandon_low_stock_threshold': 'x' }, false);
+    await broken.svc.sendCartAbandonReminders();
+    expect(broken.notify.mock.calls[0]![2]).toMatchObject({ urgency: '' });
   });
 });

@@ -1608,3 +1608,91 @@ describe('FlashSaleService.createSaleWithItems (ghi cả đợt một giao dịc
   });
 });
 
+
+describe('FlashSaleService.notifyStartedFlashSales: gộp theo (khách, khung) sau cờ (W270, mặc định TẮT)', () => {
+  const now = new Date('2026-07-05T10:00:00Z');
+  const sale = { isActive: true, startAt: new Date('2026-07-05T09:00:00Z'), endAt: new Date('2026-07-05T12:00:00Z') };
+  const row = (id: string, userId: string, flashSaleId: string, name: string, slug: string | null = null) => ({
+    id, userId, notifiedAt: null,
+    item: { flashSaleId, flashSale: sale, variation: { product: { name, slug } } },
+  });
+  const groupConfig = { get: async <T>(k: string, fb?: T): Promise<T> => (k === 'notify.flash_starting_group_enabled' ? true : fb) as T } as unknown as SystemConfigService;
+
+  function setup(rows: ReturnType<typeof row>[], cfg: SystemConfigService) {
+    const findMany = jest.fn(async (args: { where: { userId?: string; id?: { gt: string } | { in: string[] }; notifiedAt?: unknown; item?: { flashSaleId: string } } }) => {
+      if (args.where.userId) return rows.filter((r) => r.userId === args.where.userId && r.item.flashSaleId === args.where.item?.flashSaleId && r.notifiedAt === null);
+      const w = args.where.id;
+      if (w && 'in' in w) return rows.filter((r) => w.in.includes(r.id));
+      const after = (w as { gt: string } | undefined)?.gt;
+      return rows.filter((r) => !after || r.id > after);
+    });
+    const updateMany = jest.fn().mockImplementation(async (args: { where: { id?: string | { in: string[] } } }) => ({ count: typeof args.where.id === 'string' ? 1 : (args.where.id?.in.length ?? 0) }));
+    const notify = jest.fn().mockResolvedValue(undefined);
+    const prisma = { flashSaleReminder: { findMany, updateMany } } as any;
+    return { svc: new FlashSaleService(prisma, cfg, { notify } as unknown as NotificationsService, lifecycle), notify, updateMany, findMany };
+  }
+
+  const three = [row('r1', 'u1', 's12', 'Dầu gội A', 'dau-goi-a'), row('r2', 'u1', 's12', 'Sữa tắm B', 'sua-tam-b'), row('r3', 'u1', 's12', 'Kem C')];
+
+  it('cờ tắt (mặc định): mỗi món một tin như trước', async () => {
+    const { svc, notify } = setup(three, config);
+    await svc.notifyStartedFlashSales(now);
+    expect(notify).toHaveBeenCalledTimes(3);
+  });
+
+  it('cờ bật: 3 món của cùng khách và khung → MỘT tin "<món đầu> và 2 món khác", slug món đầu, claim cả nhóm một câu', async () => {
+    const { svc, notify, updateMany } = setup(three, groupConfig);
+    await svc.notifyStartedFlashSales(now);
+    expect(notify).toHaveBeenCalledTimes(1);
+    expect(notify).toHaveBeenCalledWith('u1', 'FLASH_STARTING', { product: 'Dầu gội A và 2 món khác', product_slug: 'dau-goi-a' });
+    expect(updateMany).toHaveBeenCalledWith({ where: { id: { in: ['r1', 'r2', 'r3'] }, notifiedAt: null }, data: { notifiedAt: now } });
+  });
+
+  it('cờ bật: khách một món nhận tin y như cũ; hai khách khác nhau mỗi người một tin; hai khung khác nhau hai tin', async () => {
+    const rows = [row('r1', 'u1', 's12', 'Dầu gội A', 'dau-goi-a'), row('r2', 'u2', 's12', 'Sữa tắm B'), row('r3', 'u3', 's12', 'Kem C'), row('r4', 'u3', 's20', 'Mặt nạ D')];
+    const { svc, notify } = setup(rows, groupConfig);
+    await svc.notifyStartedFlashSales(now);
+    expect(notify).toHaveBeenCalledWith('u1', 'FLASH_STARTING', { product: 'Dầu gội A', product_slug: 'dau-goi-a' });
+    expect(notify).toHaveBeenCalledWith('u2', 'FLASH_STARTING', { product: 'Sữa tắm B' });
+    expect(notify.mock.calls.filter((c) => c[0] === 'u3')).toHaveLength(2);
+    expect(notify).toHaveBeenCalledWith('u3', 'FLASH_STARTING', { product: 'Kem C' });
+    expect(notify).toHaveBeenCalledWith('u3', 'FLASH_STARTING', { product: 'Mặt nạ D' });
+  });
+
+  it('cờ bật: truy vấn gom nhóm khoá theo khách, đúng khung (flashSaleId), chưa báo và chỉ món còn bán', async () => {
+    const { svc, findMany } = setup(three, groupConfig);
+    await svc.notifyStartedFlashSales(now);
+    const grouped = findMany.mock.calls.map((c) => c[0]).find((a) => a.where.userId);
+    expect(grouped?.where).toMatchObject({ userId: 'u1', notifiedAt: null, item: { flashSaleId: 's12' } });
+  });
+
+  it('cờ bật, lượt khác đã báo một phần nhóm: tin nêu đúng các món vừa claim, lỗi gửi chỉ trả cờ đúng các dòng đó', async () => {
+    const { svc, notify, updateMany } = setup(three, groupConfig);
+    // r1 đã bị lượt khác claim: lượt này claim r2, r3 (count 2); đọc lại theo notifiedAt = now chỉ thấy r2, r3.
+    updateMany.mockImplementation(async (args: { where: { id?: { in: string[] } | string } }) => ({ count: typeof args.where.id === 'object' && args.where.id.in.length === 3 ? 2 : 0 }));
+    const findManyMock = (svc as unknown as { prisma: { flashSaleReminder: { findMany: jest.Mock } } }).prisma.flashSaleReminder.findMany;
+    const base = findManyMock.getMockImplementation()!;
+    findManyMock.mockImplementation(async (args: { where: { notifiedAt?: unknown; id?: { in: string[] } } }) => {
+      if (args.where.notifiedAt === now) return three.filter((r) => r.id !== 'r1');
+      return base(args as never);
+    });
+    notify.mockRejectedValueOnce(new Error('ZNS timeout'));
+    await svc.notifyStartedFlashSales(now);
+    expect(notify).toHaveBeenCalledWith('u1', 'FLASH_STARTING', { product: 'Sữa tắm B và 1 món khác', product_slug: 'sua-tam-b' });
+    expect(updateMany).toHaveBeenCalledWith({ where: { id: { in: ['r2', 'r3'] }, notifiedAt: now }, data: { notifiedAt: null } });
+  });
+
+  it('cờ bật, gửi lỗi: trả cờ cả nhóm về null để lượt sau thử lại', async () => {
+    const { svc, notify, updateMany } = setup(three, groupConfig);
+    notify.mockRejectedValueOnce(new Error('ZNS timeout'));
+    await svc.notifyStartedFlashSales(now);
+    expect(updateMany).toHaveBeenCalledWith({ where: { id: { in: ['r1', 'r2', 'r3'] }, notifiedAt: now }, data: { notifiedAt: null } });
+  });
+
+  it('cờ bật, lượt khác đã claim hết (count 0): không gửi', async () => {
+    const { svc, notify, updateMany } = setup(three, groupConfig);
+    updateMany.mockResolvedValue({ count: 0 });
+    await svc.notifyStartedFlashSales(now);
+    expect(notify).not.toHaveBeenCalled();
+  });
+});

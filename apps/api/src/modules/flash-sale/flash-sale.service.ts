@@ -11,6 +11,7 @@ import { NotificationsService } from '../notifications/notifications.service';
 import { LifecycleService } from '../lifecycle/lifecycle.service';
 import { CRON_TZ } from '../../common/cron-tz';
 import { isSellableVariation, SELLABLE_VARIATION_WHERE } from '../cart/sellable';
+import { FLASH_STARTING_GROUP_ENABLED_KEY, flashStartingData } from './flash-starting-group';
 import { assertStaffDailyBudget, loadStaffCouponCaps, type CouponActor } from '../admin/coupon-input-rules';
 import { markCronSkipped, TrackCron } from '../../common/cron-run/track-cron';
 import { runExclusive } from '../../common/cron-leader/run-exclusive';
@@ -1169,6 +1170,8 @@ export class FlashSaleService {
     };
     // Lặp trang trong cùng lượt (có hạn thời gian): mỗi phút chỉ 500 người thì 5000 người đăng ký nhắc sẽ bị trễ 10 phút.
     // Con trỏ theo id để dòng vừa trả cờ về null (gửi lỗi) không bị lấy lại ngay trong lượt này.
+    const group = (await this.config.get<unknown>(FLASH_STARTING_GROUP_ENABLED_KEY, false)) === true;
+    const handled = new Set<string>();
     const deadline = Date.now() + STARTED_REMINDER_BUDGET_MS;
     let sent = 0;
     let cursor: string | undefined;
@@ -1198,6 +1201,14 @@ export class FlashSaleService {
         const sale = r.item.flashSale;
         const started = sale.isActive && sale.startAt <= now && sale.endAt > now;
         if (!started) continue;
+
+        if (group) {
+          const key = `${r.userId}|${r.item.flashSaleId}`;
+          if (handled.has(key)) continue;
+          handled.add(key);
+          if (await this.sendGroupedReminder(r.userId, r.item.flashSaleId, now)) sent++;
+          continue;
+        }
 
         // Atomic claim chống double-send khi cron chạy chồng.
         const claimed = await this.prisma.flashSaleReminder.updateMany({
@@ -1236,6 +1247,37 @@ export class FlashSaleService {
       data: { notifiedAt: now },
     });
     if (stale.count > 0) this.logger.log(`Đóng sổ ${stale.count} nhắc giờ vàng đã hết hạn.`);
+  }
+
+  /**
+   * Cờ `notify.flash_starting_group_enabled` bật: gom MỌI nhắc chưa báo của một khách trong cùng khung (kể cả dòng ở trang sau của lượt quét) thành một tin.
+   * Claim cả nhóm bằng một câu UPDATE có guard `notifiedAt: null`; gửi lỗi thì trả cờ cả nhóm về null như đường từng món.
+   */
+  private async sendGroupedReminder(userId: string, flashSaleId: string, now: Date): Promise<boolean> {
+    const rows = await this.prisma.flashSaleReminder.findMany({
+      where: { userId, notifiedAt: null, item: { flashSaleId, variation: SELLABLE_VARIATION_WHERE } },
+      include: { item: { include: { variation: { include: { product: { select: { name: true, slug: true } } } } } } },
+      orderBy: { id: 'asc' },
+    });
+    if (rows.length === 0) return false;
+    const claimed = await this.prisma.flashSaleReminder.updateMany({ where: { id: { in: rows.map((x) => x.id) }, notifiedAt: null }, data: { notifiedAt: now } });
+    if (claimed.count === 0) return false;
+    // Dòng THỰC SỰ vừa claim (lượt khác có thể đã báo một phần): tên trong tin và phần trả cờ khi lỗi đều theo đúng tập này.
+    const mine = claimed.count === rows.length ? rows : await this.prisma.flashSaleReminder.findMany({
+      where: { id: { in: rows.map((x) => x.id) }, notifiedAt: now },
+      include: { item: { include: { variation: { include: { product: { select: { name: true, slug: true } } } } } } },
+      orderBy: { id: 'asc' },
+    });
+    const ids = mine.map((x) => x.id);
+    try {
+      const used = mine.map((x) => ({ name: x.item.variation.product.name, slug: x.item.variation.product.slug }));
+      await this.notifications.notify(userId, 'FLASH_STARTING', flashStartingData(used));
+      return true;
+    } catch (err) {
+      this.logger.error(`Nhắc giờ vàng gộp lỗi (user=${userId}, ${ids.length} nhắc): ${err instanceof Error ? err.message : err}`);
+      await this.prisma.flashSaleReminder.updateMany({ where: { id: { in: ids }, notifiedAt: now }, data: { notifiedAt: null } }).catch(() => undefined);
+      return false;
+    }
   }
 
   /**
