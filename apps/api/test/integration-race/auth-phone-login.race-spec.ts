@@ -40,11 +40,9 @@ describe('Auth: đăng nhập SĐT (W300/TB-28) trên Postgres thật', () => {
     expect(users[0]!.zaloId).toBeNull();
     expect(users[0]!.phoneVerifiedAt).not.toBeNull();
     const ok = results.filter((r): r is PromiseFulfilledResult<Awaited<ReturnType<AuthService['loginWithVerifiedPhone']>>> => r.status === 'fulfilled');
-    expect(ok.length).toBeGreaterThanOrEqual(1);
+    // Cả hai phải vào được cùng một user: lượt thua đua thấy dòng đã xác minh hoặc hồi phục qua P2002, không được rơi thành 403.
+    expect(ok).toHaveLength(2);
     for (const r of ok) expect(r.value.user.id).toBe(users[0]!.id);
-    for (const r of results) {
-      if (r.status === 'rejected') expect((r.reason as { status?: number }).status).toBeLessThan(500);
-    }
   });
 
   it('số trên tài khoản CHƯA xác minh: 409 PHONE_IN_USE_UNVERIFIED, tài khoản cũ giữ nguyên số, không tạo user mới', async () => {
@@ -62,5 +60,10 @@ describe('Auth: đăng nhập SĐT (W300/TB-28) trên Postgres thật', () => {
     const root = await createUser(prisma, { phone: P, phoneVerifiedAt: new Date('2026-01-01T00:00:00Z'), zaloId: null });
     userIds.push(root.id);
     expect((await auth.loginWithVerifiedPhone(P)).user.id).toBe(root.id);
+
+    const P2 = phone();
+    const merged = await createUser(prisma, { phone: P2, phoneVerifiedAt: new Date('2026-01-01T00:00:00Z'), zaloId: null, mergedIntoId: root.id });
+    userIds.push(merged.id);
+    expect((await auth.loginWithVerifiedPhone(P2)).user.id).toBe(root.id);
   });
 });

@@ -763,8 +763,9 @@ export class AuthService {
   /**
    * Đăng nhập web bằng số điện thoại đã chứng minh sở hữu qua mã OTP (W300, `/auth/phone-otp/verify`) → cùng cặp token như Zalo. KHÔNG tự gộp tài khoản nào:
    *  - Số đã thuộc một tài khoản ĐÃ XÁC MINH số (`phoneVerifiedAt`): đăng nhập vào đúng tài khoản đó, chỉ làm mới mốc xác minh. Điểm/ví/voucher đứng nguyên.
-   *  - Số đang nằm ở tài khoản chưa xác minh (SĐT liên hệ tự gõ): giải phóng số khỏi tài khoản đó rồi tạo tài khoản MỚI cho người vừa chứng minh số (cùng luật `phoneIfFree`
-   *    của luồng Zalo); không đăng nhập vào tài khoản đã gõ số. Riêng tài khoản có Zalo thật mà số chưa xác minh thì từ chối (phải đăng nhập bằng Zalo).
+   *  - Số đã thuộc tài khoản gắn Zalo thật: từ chối (SIM có thể đã cấp lại cho người khác; phải đăng nhập bằng Zalo).
+   *  - Số đang nằm ở tài khoản chưa xác minh (SĐT liên hệ tự gõ): từ chối PHONE_IN_USE_UNVERIFIED và KHÔNG ghi gì (không gỡ số, không tạo tài khoản): gỡ âm thầm có thể tách
+   *    lịch sử/điểm của khách thật.
    *  - Số chưa thuộc ai: tạo tài khoản mới (không zaloId, `phone` @unique chặn hai lần xác minh đồng thời tạo hai tài khoản).
    * Tài khoản không phải khách hàng, hoặc số có grant quyền (allowlist STAFF/ADMIN, áp ở mọi lần đăng nhập): từ chối. Chiếm SIM không được là đường vào quyền nhân viên.
    */
@@ -778,6 +779,15 @@ export class AuthService {
       error: 'Forbidden',
       code: 'PHONE_LOGIN_NOT_ALLOWED',
       message: 'Số này cần đăng nhập bằng Zalo. Bạn đăng nhập bằng Zalo, hoặc liên hệ CSKH Tubu Tree để được hỗ trợ nhé.',
+    });
+  }
+
+  private phoneInUseUnverified(): ConflictException {
+    return new ConflictException({
+      statusCode: 409,
+      error: 'Conflict',
+      code: 'PHONE_IN_USE_UNVERIFIED',
+      message: 'Số này đang gắn với một tài khoản khác chưa xác minh. Bạn liên hệ CSKH Tubu Tree để được hỗ trợ nhé.',
     });
   }
 
@@ -797,13 +807,7 @@ export class AuthService {
       }
       if (owner.role !== 'CUSTOMER' || owner.isBlocked) throw this.phoneLoginNotAllowed();
       if (isZaloAccountId(owner.zaloId)) throw this.phoneLoginNotAllowed();
-      // Số đang nằm ở tài khoản chưa xác minh (vd SĐT tự gõ): KHÔNG gỡ, KHÔNG tạo tài khoản mới — gỡ âm thầm có thể tách lịch sử/điểm của khách thật.
-      throw new ConflictException({
-        statusCode: 409,
-        error: 'Conflict',
-        code: 'PHONE_IN_USE_UNVERIFIED',
-        message: 'Số này đang gắn với một tài khoản khác chưa xác minh. Bạn liên hệ CSKH Tubu Tree để được hỗ trợ nhé.',
-      });
+      throw this.phoneInUseUnverified();
     }
 
     try {
@@ -820,7 +824,11 @@ export class AuthService {
       // Hai lần xác minh đồng thời cùng số → P2002 trên phone: chỉ lần thắng tạo; lần kia vào lại tài khoản vừa tạo (đã xác minh) hoặc bị từ chối.
       if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2002') {
         const created = await this.prisma.user.findUnique({ where: { phone } });
-        if (created && created.phoneVerifiedAt !== null && created.role === 'CUSTOMER') return created;
+        // Cùng luật với nhánh đọc ở trên: không vào tài khoản Zalo thật, không phải khách thì từ chối, số chưa xác minh thì báo riêng.
+        if (created && created.role === 'CUSTOMER' && !isZaloAccountId(created.zaloId)) {
+          if (created.phoneVerifiedAt !== null) return created;
+          throw this.phoneInUseUnverified();
+        }
         throw this.phoneLoginNotAllowed();
       }
       throw err;

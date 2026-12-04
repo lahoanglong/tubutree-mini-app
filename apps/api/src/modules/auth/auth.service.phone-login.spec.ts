@@ -120,6 +120,12 @@ describe('AuthService.loginWithVerifiedPhone (W300)', () => {
     const b = setup({ createImpl: jest.fn().mockRejectedValue(P2002()) });
     b.found.push({ ...created, role: 'STAFF' });
     await expect(b.svc.loginWithVerifiedPhone(PHONE)).rejects.toBeInstanceOf(ForbiddenException);
+    const z = setup({ createImpl: jest.fn().mockRejectedValue(P2002()) });
+    z.found.push({ ...created, zaloId: 'zalo_real_9' });
+    await expect(z.svc.loginWithVerifiedPhone(PHONE)).rejects.toMatchObject({ response: { code: 'PHONE_LOGIN_NOT_ALLOWED' } });
+    const u = setup({ createImpl: jest.fn().mockRejectedValue(P2002()) });
+    u.found.push({ ...created, phoneVerifiedAt: null, zaloId: 'email_x' });
+    await expect(u.svc.loginWithVerifiedPhone(PHONE)).rejects.toMatchObject({ response: { code: 'PHONE_IN_USE_UNVERIFIED' } });
     const c = setup({ createImpl: jest.fn().mockRejectedValue(new Error('db down')) });
     await expect(c.svc.loginWithVerifiedPhone(PHONE)).rejects.toThrow('db down');
   });
