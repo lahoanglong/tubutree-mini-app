@@ -5,7 +5,8 @@
 export const LOCATION_CONSENT_VERSION = 'v1';
 
 export const LOCATION_CONSENT_TEXT =
-  'Khi chấm công, Tubu Tree dùng vị trí điện thoại của bạn để kiểm tra bạn đang ở khu vực làm việc. Tubu Tree lưu toạ độ lúc vào ca, lúc ra ca và các nhịp kiểm tra trong ca, ' +
-  'chỉ để tính giờ công và đối chiếu khi cần, không theo dõi bạn ngoài giờ làm. Bạn có thể ngừng chấm công bất cứ lúc nào bằng cách báo quản lý.';
+  'Khi bấm Vào ca, Tubu Tree dùng vị trí điện thoại của bạn để kiểm tra bạn đang ở khu vực làm việc. Tubu Tree lưu toạ độ và địa chỉ IP lúc vào ca để tính giờ công và đối chiếu khi cần. ' +
+  'Trong ca, ứng dụng kiểm tra vị trí định kỳ nhưng không lưu toạ độ; nếu bạn ra khỏi khu vực, ca có thể tự kết thúc. Tubu Tree không theo dõi bạn ngoài giờ làm.';
+// Câu hỏi chủ: thời hạn giữ dữ liệu vị trí/IP, và nhân viên rút đồng ý bằng cách nào (hiện chưa có chức năng rút).
 
 export const LOCATION_CONSENT_REQUIRED_MESSAGE = 'Bạn cần đồng ý cho Tubu Tree dùng vị trí để chấm công trước khi vào ca.';

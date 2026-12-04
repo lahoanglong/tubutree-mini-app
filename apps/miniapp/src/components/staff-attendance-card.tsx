@@ -93,8 +93,9 @@ export function StaffAttendanceCard() {
 
   const acceptM = useLockedMutation({
     mutationFn: (version: string) => acceptLocationConsent(version),
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ['attn-consent'] });
+    // POST trả đủ trạng thái mới: ghi thẳng vào cache để hộp biến mất ngay, không để nút còn bấm được trong lúc đọc lại.
+    onSuccess: (r) => {
+      qc.setQueryData(['attn-consent'], r);
     },
     onError: (e) => {
       openSnackbar({ text: getErrorMessage(e), type: 'error' });
@@ -245,7 +246,7 @@ export function StaffAttendanceCard() {
           {consentPending && consent && (
             <div
               data-testid="location-consent"
-              style={{ marginTop: 'var(--space-stack-sm)', padding: 12, borderRadius: 12, background: 'var(--color-surface-muted, #f5f5f5)' }}
+              style={{ marginTop: 'var(--space-stack-sm)', padding: 'var(--space-inset-card)', borderRadius: 'var(--radius-card)', background: 'var(--color-bg-subtle)' }}
             >
               <Text variant="body-sm" as="div" style={{ whiteSpace: 'pre-line' }}>
                 {consent.text}

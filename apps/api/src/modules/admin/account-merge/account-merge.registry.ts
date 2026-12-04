@@ -121,6 +121,7 @@ const kept = (table: string, label: string, count = true): KeptTable => ({ table
 export const KEPT_TABLES: readonly KeptTable[] = [
   kept('user_admin_events', 'Sổ việc admin'),
   kept('staff_profiles', 'Hồ sơ nhân viên'),
+  kept('staff_consents', 'Đồng ý định vị (nhân viên): giữ ở tài khoản đã bấm đồng ý, sau gộp phải đồng ý lại', false),
   kept('affiliate_links', 'Link CTV'),
   kept('ctv_milestone_claims', 'Thưởng mốc CTV'),
   kept('dealer_applications', 'Đơn đăng ký đại lý'),

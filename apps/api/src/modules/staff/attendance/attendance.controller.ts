@@ -62,6 +62,7 @@ export class AttendanceController {
     return this.attendance.history(staffId, f, t);
   }
 
+  // Cố ý KHÔNG đòi đồng ý ở heartbeat: chặn ở đây chỉ tắt kiểm vùng của ca đang mở. Ca mở trước khi bật cờ chạy tới hết ca.
   @Post('heartbeat')
   async heartbeat(
     @CurrentUser('sub') staffId: string,
