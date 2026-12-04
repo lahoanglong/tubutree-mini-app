@@ -53,6 +53,8 @@ export const envSchema = z.object({
   TURNSTILE_ENABLED: z.string().default(''),
   TURNSTILE_SITE_KEY: z.string().default(''),
   TURNSTILE_SECRET_KEY: z.string().default(''),
+  // Super admin tiền lương: CSV số điện thoại (đã xác minh) được đổi đơn giá/điều chỉnh/mở lại/chốt/đánh dấu đã trả lương. Rỗng = tắt, mọi ADMIN làm như cũ. Xem common/super-admin.ts.
+  STAFF_SUPER_ADMIN_PHONES: z.string().default(''),
   // CSKH quick-reply/auto-reply: token tĩnh verify webhook OA khi chưa bật chữ ký (thiếu ZALO_OA_SECRET_KEY hoặc ZALO_APP_ID);
   // bật chữ ký thì token bị bỏ qua (xem ZALO_OA_SECRET_KEY bên dưới).
   // Không bắt buộc ở production qua superRefine (tính năng optional, chưa đăng ký webhook thì

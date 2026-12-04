@@ -14,7 +14,7 @@ import {
   type PayrollStatus,
 } from '@tubutree/app-core/api/payroll';
 import { payrollReopenMessage } from '@tubutree/app-core/payroll-copy';
-import { adminPayrollDetailQuery, adminPayrollQuery } from '@tubutree/app-core/queries/payroll';
+import { adminPayrollDetailQuery, adminPayrollQuery, payrollCapabilitiesQuery } from '@tubutree/app-core/queries/payroll';
 import { coreHttp } from '@/lib/core-http';
 import { settleWithin } from '@/lib/settle-within';
 import { reloadWhenStale } from '@/lib/stale-write-rejection';
@@ -50,6 +50,10 @@ export function PayrollAdminTab() {
   const { confirm, dialog } = useConfirm();
   const [ym, setYm] = useState(() => currentVnYearMonth());
   const payQ = useQuery(adminPayrollQuery(coreHttp, ym.year, ym.month));
+  // Máy chủ giới hạn đổi đơn giá/thưởng phạt/chốt/ghi đã trả/mở lại cho super admin: làm mờ nút để khỏi bấm rồi nhận 403. Lỗi đọc = coi như không giới hạn (máy chủ vẫn chặn).
+  const capQ = useQuery(payrollCapabilitiesQuery(coreHttp));
+  const moneyLocked = capQ.data?.restricted === true && capQ.data.isSuperAdmin === false;
+  const LOCK_HINT = 'Chỉ quản trị viên cấp cao được làm thao tác này.';
   const [msg, setMsg] = useState<{ tone: 'success' | 'danger'; text: string } | null>(null);
   const [qrRow, setQrRow] = useState<AdminPayrollRow | null>(null);
   const qrRaw = qrRow ? (qrRow.qrImageUrl ?? qrRow.profile?.qrImageUrl ?? '') : '';
@@ -256,7 +260,7 @@ export function PayrollAdminTab() {
                 {/* Lệnh lưu xong là tờ đã đóng nhưng khoá còn giữ tới khi bảng mới về: mở lại lúc này nạp đơn giá CŨ rồi Lưu ghi đè đơn giá vừa lưu (payroll-hub cũng chặn nút mở tấm khi lệnh lưu còn chờ). */}
                 <button
                   type="button"
-                  aria-label={`Đơn giá · ${name}`}
+                  aria-label={`Đơn giá · ${name}`} disabled={moneyLocked} title={moneyLocked ? LOCK_HINT : undefined}
                   aria-busy={rateM.isPending || undefined}
                   aria-disabled={rateM.isPending || undefined}
                   onClick={() => {
@@ -265,13 +269,13 @@ export function PayrollAdminTab() {
                     setRateRow(row);
                     setRateVal(String(row.profile?.hourlyRate ?? 0));
                   }}
-                  className={`${BTN_XS_SECONDARY} aria-disabled:opacity-50`}
+                  className={`${BTN_XS_SECONDARY} aria-disabled:opacity-50 disabled:opacity-40`}
                 >
                   Đơn giá
                 </button>
                 {row.month.status === 'OPEN' && (
                   <>
-                    <button type="button" aria-label={`Thưởng/phạt · ${name}`} onClick={() => setAdjustRow(row)} className={BTN_XS_SECONDARY}>
+                    <button type="button" aria-label={`Thưởng/phạt · ${name}`} disabled={moneyLocked} title={moneyLocked ? LOCK_HINT : undefined} onClick={() => setAdjustRow(row)} className={`${BTN_XS_SECONDARY} disabled:opacity-40`}>
                       Thưởng/phạt
                     </button>
                     <button
@@ -294,11 +298,11 @@ export function PayrollAdminTab() {
                 {row.month.status === 'OPEN' && (
                   <button
                     type="button"
-                    aria-label={`Chốt · ${name}`}
+                    aria-label={`Chốt · ${name}`} disabled={moneyLocked} title={moneyLocked ? LOCK_HINT : undefined}
                     aria-busy={finalizing || undefined}
                     aria-disabled={payrollBusy || undefined}
                     onClick={() => void askFinalize(row)}
-                    className={BTN_XS_SECONDARY}
+                    className={`${BTN_XS_SECONDARY} disabled:opacity-40`}
                   >
                     {finalizing ? 'Đang chốt…' : 'Chốt'}
                   </button>
@@ -306,7 +310,7 @@ export function PayrollAdminTab() {
                 {row.month.status !== 'PAID' && (
                   <button
                     type="button"
-                    aria-label={`Ghi đã trả lương · ${name}`}
+                    aria-label={`Ghi đã trả lương · ${name}`} disabled={moneyLocked} title={moneyLocked ? LOCK_HINT : undefined}
                     aria-busy={paidM.isPending || undefined}
                     aria-disabled={paidM.isPending || undefined}
                     onClick={() => {
@@ -316,7 +320,7 @@ export function PayrollAdminTab() {
                       setProof('');
                       setNote('');
                     }}
-                    className={`${row.month.status === 'OPEN' ? BTN_XS_SECONDARY : BTN_XS_PRIMARY} aria-disabled:opacity-50`}
+                    className={`${row.month.status === 'OPEN' ? BTN_XS_SECONDARY : BTN_XS_PRIMARY} aria-disabled:opacity-50 disabled:opacity-40`}
                   >
                     Ghi đã trả lương
                   </button>
@@ -324,11 +328,11 @@ export function PayrollAdminTab() {
                 {row.month.status !== 'OPEN' && (
                   <button
                     type="button"
-                    aria-label={`Mở lại · ${name}`}
+                    aria-label={`Mở lại · ${name}`} disabled={moneyLocked} title={moneyLocked ? LOCK_HINT : undefined}
                     aria-busy={reopening || undefined}
                     aria-disabled={payrollBusy || undefined}
                     onClick={() => void askReopen(row)}
-                    className={BTN_LINK}
+                    className={`${BTN_LINK} disabled:opacity-40 disabled:no-underline`}
                   >
                     {reopening ? 'Đang mở…' : 'Mở lại'}
                   </button>
@@ -435,6 +439,7 @@ export function PayrollAdminTab() {
       {adjustRow && (
         <PayrollAdjustSheet
           row={adjustRow}
+          locked={moneyLocked}
           year={ym.year}
           month={ym.month}
           onClose={() => setAdjustRow(null)}

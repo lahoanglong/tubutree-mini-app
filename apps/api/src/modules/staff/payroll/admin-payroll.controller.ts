@@ -1,5 +1,6 @@
 import { Body, Controller, Get, Param, Post, Put, Query } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
+import { SuperAdminOnly } from '../../../common/super-admin';
 import { Roles } from '../../../common/decorators/roles.decorator';
 import { CurrentUser } from '../../../common/decorators/current-user.decorator';
 import { PayrollService } from './payroll.service';
@@ -39,6 +40,7 @@ export class AdminPayrollController {
     return { ...base, sessions };
   }
 
+  @SuperAdminOnly()
   @Put('staff/:userId/rate')
   setRate(@Param('userId') userId: string, @Body() dto: SetRateDto) {
     return this.payroll.setRate(userId, dto.hourlyRate);
@@ -56,6 +58,7 @@ export class AdminPayrollController {
   }
 
   /** Mở lại tháng đã chốt/đã trả để sửa — trước đây FINALIZED là ngõ cụt, không có đường về. */
+  @SuperAdminOnly()
   @Post('payroll/:staffId/reopen')
   reopen(
     @CurrentUser('sub') adminId: string,
@@ -66,11 +69,13 @@ export class AdminPayrollController {
     return this.payroll.reopen(staffId, y, m, adminId);
   }
 
+  @SuperAdminOnly()
   @Post('payroll/:staffId/finalize')
   finalize(@Param('staffId') staffId: string, @Body() dto: FinalizeDto) {
     return this.payroll.finalize(staffId, dto.year, dto.month);
   }
 
+  @SuperAdminOnly()
   @Post('payroll/:staffId/mark-paid')
   markPaid(
     @CurrentUser('sub') adminId: string,
@@ -80,6 +85,7 @@ export class AdminPayrollController {
     return this.payroll.markPaid(staffId, dto.year, dto.month, dto.proofImageUrl, dto.note, adminId);
   }
 
+  @SuperAdminOnly()
   @Post('payroll/adjust')
   adjust(@CurrentUser('sub') adminId: string, @Body() dto: AdjustDto) {
     return this.payroll.adjust(

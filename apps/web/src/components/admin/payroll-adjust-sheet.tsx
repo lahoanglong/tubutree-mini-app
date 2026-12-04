@@ -49,6 +49,7 @@ export function PayrollAdjustSheet({
   onClose,
   onDone,
   onStale,
+  locked = false,
 }: {
   row: AdminPayrollRow;
   year: number;
@@ -57,6 +58,8 @@ export function PayrollAdjustSheet({
   onDone: (text: string) => void;
   /** Tải lại bảng lương của tháng đang mở; trả Promise để khoá chờ được. */
   onStale?: () => PromiseLike<unknown> | unknown;
+  /** Máy chủ giới hạn thao tác này cho super admin và người xem không phải: làm mờ nút ghi. */
+  locked?: boolean;
 }) {
   const { confirm, dialog } = useConfirm();
   const name = row.staff.fullName ?? row.staff.phone ?? 'NV';
@@ -174,11 +177,12 @@ export function PayrollAdjustSheet({
           <button
             type="button"
             data-adjust-submit
-            disabled={!valid}
+            disabled={!valid || locked}
+            title={locked ? 'Chỉ quản trị viên cấp cao được làm thao tác này.' : undefined}
             aria-busy={working || undefined}
             aria-disabled={working || undefined}
             onClick={() => void review()}
-            className={`${BTN_PRIMARY} w-full aria-disabled:opacity-60`}
+            className={`${BTN_PRIMARY} w-full aria-disabled:opacity-60 disabled:opacity-50`}
           >
             {send.isPending ? 'Đang ghi…' : 'Xem lại và ghi'}
           </button>
