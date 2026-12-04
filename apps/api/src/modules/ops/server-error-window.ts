@@ -39,6 +39,56 @@ export function routeLabelOf(req: RouteLike): string {
   return method === '' ? (label === UNKNOWN_ROUTE ? UNKNOWN_ROUTE : label) : `${method} ${label}`;
 }
 
+/** Một bucket = số lỗi theo khoá `mã|route` trong một phút (số phút kể từ epoch). */
+export type ServerErrorBuckets = Map<number, Map<string, number>>;
+
+/** Phần bộ đếm dùng chung mà `ServerErrorWindow` gọi (Redis, W286). */
+export interface SharedErrorWindow {
+  /** Ghi một lỗi (không chờ, không ném). Không làm gì khi chế độ dùng chung đang tắt. */
+  record(route: string, status: number, now: Date): void;
+  /** Bucket của cửa sổ gần nhất, hoặc null khi chế độ tắt/Redis không dùng được (bên gọi dùng bộ nhớ). */
+  buckets(now: Date): Promise<ServerErrorBuckets | null>;
+}
+
+/** Khoá bucket gom lỗi vượt SERVER_ERROR_MAX_KEYS_PER_MINUTE. */
+export const serverErrorOtherKey = (status: number): string => `${status}|${OTHER_ROUTE}`;
+export const serverErrorKey = (status: number, route: string): string => `${status}|${route === '' ? UNKNOWN_ROUTE : route}`;
+
+/** Gộp bucket thành ảnh chụp cho cửa sổ SERVER_ERROR_WINDOW_MINUTES kết thúc ở `now`. Dùng chung cho bộ nhớ và Redis. */
+export function buildServerErrorSnapshot(buckets: ServerErrorBuckets, now: Date, limit: number, startedAt: Date): ServerErrorSnapshot {
+  const minute = Math.floor(now.getTime() / MINUTE_MS);
+  const first = minute - SERVER_ERROR_WINDOW_MINUTES + 1;
+  const byStatus = new Map<number, number>();
+  const byRoute = new Map<string, Map<number, number>>();
+  let total = 0;
+  for (const [m, bucket] of buckets) {
+    if (m < first || m > minute) continue;
+    for (const [key, count] of bucket) {
+      const sep = key.indexOf('|');
+      const status = Number(key.slice(0, sep));
+      const route = key.slice(sep + 1);
+      total += count;
+      byStatus.set(status, (byStatus.get(status) ?? 0) + count);
+      const per = byRoute.get(route) ?? new Map<number, number>();
+      per.set(status, (per.get(status) ?? 0) + count);
+      byRoute.set(route, per);
+    }
+  }
+  const statusList = (m: Map<number, number>) => [...m].map(([status, count]) => ({ status, count })).sort((a, b) => b.count - a.count || a.status - b.status);
+  const routes = [...byRoute]
+    .map(([route, per]) => ({ route, count: [...per.values()].reduce((a, b) => a + b, 0), statuses: statusList(per) }))
+    .sort((a, b) => b.count - a.count || (a.route < b.route ? -1 : a.route > b.route ? 1 : 0))
+    .slice(0, Math.max(0, limit));
+  return {
+    windowMinutes: SERVER_ERROR_WINDOW_MINUTES,
+    since: startedAt.toISOString(),
+    partial: now.getTime() - startedAt.getTime() < SERVER_ERROR_WINDOW_MINUTES * MINUTE_MS,
+    total,
+    byStatus: statusList(byStatus),
+    routes,
+  };
+}
+
 /**
  * Đếm phản hồi 5xx theo (route, mã) trong cửa sổ trượt vài phút, hoàn toàn trong bộ nhớ: không bảng, không Redis, không ghi gì trên đường phục vụ khách
  * ngoài một lần cộng số. Mỗi phút một "bucket"; bucket quá cũ bị bỏ khi ghi hoặc đọc. Chỉ có ý nghĩa cho MỘT tiến trình API (hiện chạy một instance;
@@ -46,6 +96,7 @@ export function routeLabelOf(req: RouteLike): string {
  */
 export class ServerErrorWindow {
   private readonly buckets = new Map<number, Map<string, number>>();
+  private shared: SharedErrorWindow | null = null;
 
   constructor(private readonly startedAt: Date = new Date()) {}
 
@@ -64,44 +115,34 @@ export class ServerErrorWindow {
       let key = `${status}|${route === '' ? UNKNOWN_ROUTE : route}`;
       if (!bucket.has(key) && bucket.size >= SERVER_ERROR_MAX_KEYS_PER_MINUTE) key = `${status}|${OTHER_ROUTE}`;
       bucket.set(key, (bucket.get(key) ?? 0) + 1);
+      this.shared?.record(route, status, now);
     } catch {
       // cố ý nuốt: đây là chỉ báo phụ.
     }
   }
 
   snapshot(now: Date = new Date(), limit: number = SERVER_ERROR_TOP_ROUTES): ServerErrorSnapshot {
-    const minute = Math.floor(now.getTime() / MINUTE_MS);
-    this.prune(minute);
-    const first = minute - SERVER_ERROR_WINDOW_MINUTES + 1;
-    const byStatus = new Map<number, number>();
-    const byRoute = new Map<string, Map<number, number>>();
-    let total = 0;
-    for (const [m, bucket] of this.buckets) {
-      if (m < first || m > minute) continue;
-      for (const [key, count] of bucket) {
-        const sep = key.indexOf('|');
-        const status = Number(key.slice(0, sep));
-        const route = key.slice(sep + 1);
-        total += count;
-        byStatus.set(status, (byStatus.get(status) ?? 0) + count);
-        const per = byRoute.get(route) ?? new Map<number, number>();
-        per.set(status, (per.get(status) ?? 0) + count);
-        byRoute.set(route, per);
-      }
+    this.prune(Math.floor(now.getTime() / MINUTE_MS));
+    return buildServerErrorSnapshot(this.buckets, now, limit, this.startedAt);
+  }
+
+  /**
+   * Nối bộ đếm dùng chung nhiều instance (W286, Redis). Chỉ khi chế độ `ops.server_error_store` = `redis` nó mới ghi và trả số; còn lại
+   * (mặc định) không làm gì và `snapshotAsync` trả đúng bản trong bộ nhớ như cũ.
+   */
+  attachShared(shared: SharedErrorWindow | null): void {
+    this.shared = shared;
+  }
+
+  /** Như `snapshot` nhưng ưu tiên tổng mọi instance khi chế độ dùng chung đang bật và Redis trả lời; lỗi/quá hạn thì rơi về bản trong bộ nhớ. */
+  async snapshotAsync(now: Date = new Date(), limit: number = SERVER_ERROR_TOP_ROUTES): Promise<ServerErrorSnapshot> {
+    try {
+      const buckets = await this.shared?.buckets(now);
+      if (buckets) return buildServerErrorSnapshot(buckets, now, limit, this.startedAt);
+    } catch {
+      // rơi về bộ nhớ
     }
-    const statusList = (m: Map<number, number>) => [...m].map(([status, count]) => ({ status, count })).sort((a, b) => b.count - a.count || a.status - b.status);
-    const routes = [...byRoute]
-      .map(([route, per]) => ({ route, count: [...per.values()].reduce((a, b) => a + b, 0), statuses: statusList(per) }))
-      .sort((a, b) => b.count - a.count || (a.route < b.route ? -1 : a.route > b.route ? 1 : 0))
-      .slice(0, Math.max(0, limit));
-    return {
-      windowMinutes: SERVER_ERROR_WINDOW_MINUTES,
-      since: this.startedAt.toISOString(),
-      partial: now.getTime() - this.startedAt.getTime() < SERVER_ERROR_WINDOW_MINUTES * MINUTE_MS,
-      total,
-      byStatus: statusList(byStatus),
-      routes,
-    };
+    return this.snapshot(now, limit);
   }
 
   /** Số bucket đang giữ (cho test: không phình theo thời gian). */

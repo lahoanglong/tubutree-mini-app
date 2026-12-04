@@ -24,6 +24,7 @@ import { OPS_QUEUES, OpsHealthService } from './ops-health.service';
 import { OpsInboxService } from './ops-inbox.service';
 import { OpsWebhookEventsService } from './ops-webhook-events.service';
 import { ServerErrorCounterService, ServerErrorCountMiddleware } from './server-error-counter.service';
+import { ServerErrorSharedService } from './server-error-shared.service';
 
 const QUEUES = [QUEUE_PANCAKE_PUSH, QUEUE_PANCAKE_EVENTS, QUEUE_GOMDON_PUSH, QUEUE_GOMDON_EVENTS, QUEUE_NOTIFICATIONS, QUEUE_NOTIFICATIONS_INAPP_RETRY, QUEUE_ZALO_OA_EVENTS, QUEUE_SUPPORT_CHAT_FORWARD, QUEUE_SUPPORT_CHAT_NOTIFY];
 
@@ -40,6 +41,7 @@ const QUEUES = [QUEUE_PANCAKE_PUSH, QUEUE_PANCAKE_EVENTS, QUEUE_GOMDON_PUSH, QUE
     OpsInboxService,
     OpsWebhookEventsService,
     ServerErrorCounterService,
+    ServerErrorSharedService,
   ],
   exports: [OpsHealthService],
 })

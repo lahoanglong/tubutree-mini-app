@@ -64,7 +64,7 @@ export async function loadCampaignWatch(
   db: Db,
   config: { get<T>(key: string, fallback?: T): Promise<T> },
   now: Date = new Date(),
-  serverErrors: Pick<ServerErrorWindow, 'snapshot'> = serverErrorWindow,
+  serverErrors: Pick<ServerErrorWindow, 'snapshot'> & Partial<Pick<ServerErrorWindow, 'snapshotAsync'>> = serverErrorWindow,
 ): Promise<CampaignWatchResult> {
   if ((await config.get<boolean>(CAMPAIGN_WATCH_ENABLED_KEY, false)) !== true) return { enabled: false };
   const dayStart = startOfVnDay(now);
@@ -140,6 +140,6 @@ export async function loadCampaignWatch(
       total: errTotal[0]?.n ?? 0,
       routes: errRoutes.filter((r) => r.n > 0).map((r) => ({ route: r.route || '(không rõ đường dẫn)', count: r.n })),
     },
-    serverErrors: serverErrors.snapshot(now, CAMPAIGN_WATCH_ERROR_ROUTES),
+    serverErrors: serverErrors.snapshotAsync ? await serverErrors.snapshotAsync(now, CAMPAIGN_WATCH_ERROR_ROUTES) : serverErrors.snapshot(now, CAMPAIGN_WATCH_ERROR_ROUTES),
   };
 }

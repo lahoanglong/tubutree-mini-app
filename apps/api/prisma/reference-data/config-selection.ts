@@ -73,6 +73,8 @@ export const EXCLUDED_CONFIG_PREFIXES: Readonly<Record<string, string>> = {
 export const EXCLUDED_CONFIG_KEYS: Readonly<Record<string, string>> = {
   'config.cross_process_invalidate_enabled': 'cờ tắt mặc định trong mã (CONFIG_CROSS_INVALIDATE_KEY ở config-invalidation-bus.ts, W285): chưa có dòng seed, công tắc ở trang cờ tính năng tạo dòng ở lần lưu đầu',
   'catalog.qa_customer_answers_enabled': 'cờ tắt mặc định trong mã (câu "hay nhất" của khách ở Hỏi đáp, W230): chưa có dòng seed, công tắc ở trang cờ tính năng tạo dòng ở lần lưu đầu (W279), nên nạp ở seed-reference là thừa',
+  'ops.server_error_store': 'nơi đếm lỗi 5xx cho trang Theo dõi 12.12 (tubu-w286): "memory" (mặc định trong mã, từng instance đếm riêng) hoặc "redis" (cộng mọi instance). Chỉ cần đặt "redis" khi chạy nhiều hơn một instance API; mặc định trong mã nên không nạp dòng nào, không cần migration',
+  'catalog.qa_customer_answers_enabled': 'cờ tắt mặc định trong mã (câu "hay nhất" của khách ở Hỏi đáp, W230): chưa có dòng seed, nạp ở seed-reference là thừa',
   'catalog.qa_expert_groups': 'mặc định nằm trong mã (CSKH + MARKETING, W230): chưa có dòng seed, chỉ tạo khi admin chỉnh nhóm',
   'catalog.qa_enabled': 'cờ tắt mặc định trong mã (khối Hỏi đáp trang món, W161): chưa có dòng seed, công tắc ở trang cờ tính năng tạo dòng ở lần lưu đầu, nên nạp ở seed-reference là thừa',
   'wishlist.saved_price_enabled': 'cờ tắt mặc định trong mã (WISHLIST_SAVED_PRICE_ENABLED_KEY ở shared-types, W166): chưa có dòng seed, công tắc ở trang cờ tính năng tạo dòng ở lần lưu đầu.',
