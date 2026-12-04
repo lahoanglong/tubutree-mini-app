@@ -64,3 +64,44 @@ export class GoogleCallbackDto {
   @Allow()
   firstTouch?: unknown;
 }
+
+/** POST /api/auth/phone-otp/request. Định dạng số kiểm ở PhoneOtpService (normalizePhoneVn) để một luật và một câu báo. */
+export class PhoneOtpRequestDto {
+  @Trim()
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(32)
+  phone!: string;
+
+  /** Token Cloudflare Turnstile của trang /dang-nhap (khi máy chủ bật Turnstile). */
+  @IsOptional()
+  @IsString()
+  @MaxLength(4096)
+  captchaToken?: string;
+}
+
+/** POST /api/auth/phone-otp/verify. */
+export class PhoneOtpVerifyDto {
+  @Trim()
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(32)
+  phone!: string;
+
+  /** Mã 6 số nguyên văn (không Trim: OTP thô đi thẳng tới chỗ so). */
+  @IsString()
+  @Matches(/^\d{6}$/, { message: 'Mã gồm đúng 6 chữ số.' })
+  code!: string;
+
+  /** Mã giới thiệu từ deep link ?ref= (chỉ dùng khi lần này tạo tài khoản mới). */
+  @IsOptional()
+  @IsString()
+  @Trim()
+  @MaxLength(32)
+  referralCode?: string;
+
+  /** Nguồn chạm đầu; cố ý không validate chặt (xem ZaloOAuthDto.firstTouch). */
+  @IsOptional()
+  @Allow()
+  firstTouch?: unknown;
+}

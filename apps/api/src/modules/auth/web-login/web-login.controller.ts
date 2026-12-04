@@ -22,7 +22,9 @@ import {
   GoogleOAuthService,
   sameState,
 } from './google-oauth.service';
-import { EmailOtpRequestDto, EmailOtpVerifyDto, GoogleCallbackDto } from './web-login.dto';
+import { normalizePhoneVn } from './phone-otp.rules';
+import { PHONE_OTP_WEB_ONLY_MESSAGE, PhoneOtpService, type PhoneOtpRequestResult } from './phone-otp.service';
+import { EmailOtpRequestDto, EmailOtpVerifyDto, GoogleCallbackDto, PhoneOtpRequestDto, PhoneOtpVerifyDto } from './web-login.dto';
 
 function bodyField(req: Request, field: string): string | undefined {
   const v = (req.body as Record<string, unknown> | undefined)?.[field];
@@ -48,6 +50,14 @@ const emailIdentity: AuthIdentity = (req) => {
   const binding = otpBindingOf(req);
   return binding ? `${email}|b:${binding}` : `${email}|ip:${throttleIpTracker(req)}`;
 };
+/** Như emailIdentity nhưng theo số điện thoại đã chuẩn hoá: đếm theo (số + trình duyệt), chưa có cookie thì (số + IP). */
+const phoneIdentity: AuthIdentity = (req) => {
+  const raw = bodyField(req, 'phone');
+  if (!raw) return undefined;
+  const phone = normalizePhoneVn(raw) ?? raw.trim();
+  const binding = otpBindingOf(req);
+  return binding ? `phone:${phone}|b:${binding}` : `phone:${phone}|ip:${throttleIpTracker(req)}`;
+};
 const googleIdentity: AuthIdentity = (req) => bodyField(req, 'state');
 
 /**
@@ -61,6 +71,7 @@ export class WebLoginController {
   constructor(
     private readonly auth: AuthService,
     private readonly otp: EmailOtpService,
+    private readonly phoneOtp: PhoneOtpService,
     private readonly google: GoogleOAuthService,
     private readonly config: ConfigService<Env, true>,
   ) {
@@ -111,6 +122,35 @@ export class WebLoginController {
   async verifyEmailOtp(@Body() dto: EmailOtpVerifyDto, @Req() req: Request, @Res({ passthrough: true }) res: Response): Promise<LoginResponse> {
     const email = await this.otp.verify(dto.email, dto.code, otpBindingOf(req));
     const r = await this.auth.loginWithVerifiedEmail(email, { referralCode: dto.referralCode, firstTouch: dto.firstTouch });
+    return deliverRefreshToken(req, res, r, this.refreshTtlDays());
+  }
+
+  /**
+   * POST /api/auth/phone-otp/request — gửi mã 6 số tới số điện thoại (W300). Cờ PHONE_OTP_ENABLED tắt (mặc định) thì 404 trước mọi việc khác: không
+   * gửi gì, không đụng kho. Phản hồi giống nhau dù số có nhận được tin hay không; không bao giờ trả mã trong thân.
+   */
+  @Public()
+  @AuthThrottle(phoneIdentity)
+  @Post('phone-otp/request')
+  @HttpCode(HttpStatus.OK)
+  async requestPhoneOtp(@Body() dto: PhoneOtpRequestDto, @Req() req: Request, @Res({ passthrough: true }) res: Response): Promise<PhoneOtpRequestResult> {
+    this.phoneOtp.assertEnabled();
+    if (!wantsCookieAuth(req)) {
+      throw new BadRequestException({ statusCode: 400, error: 'Bad Request', code: 'PHONE_OTP_WEB_ONLY', message: PHONE_OTP_WEB_ONLY_MESSAGE });
+    }
+    const binding = otpBindingOf(req) ?? newEmailOtpBinding();
+    res.cookie(EMAIL_OTP_BINDING_COOKIE, binding, { ...cookieBase(), maxAge: EMAIL_OTP_BINDING_TTL_MS });
+    return this.phoneOtp.request(dto.phone, throttleIpTracker(req), binding, new Date(), { token: dto.captchaToken, remoteIp: clientIp(req) });
+  }
+
+  /** POST /api/auth/phone-otp/verify — mã đúng thì đăng nhập vào tài khoản đã xác minh số này, hoặc tạo mới; không gộp tài khoản nào. */
+  @Public()
+  @AuthThrottle(phoneIdentity)
+  @Post('phone-otp/verify')
+  @HttpCode(HttpStatus.OK)
+  async verifyPhoneOtp(@Body() dto: PhoneOtpVerifyDto, @Req() req: Request, @Res({ passthrough: true }) res: Response): Promise<LoginResponse> {
+    const phone = await this.phoneOtp.verify(dto.phone, dto.code, otpBindingOf(req));
+    const r = await this.auth.loginWithVerifiedPhone(phone, { referralCode: dto.referralCode, firstTouch: dto.firstTouch });
     return deliverRefreshToken(req, res, r, this.refreshTtlDays());
   }
 

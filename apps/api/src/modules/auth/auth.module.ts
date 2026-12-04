@@ -15,6 +15,9 @@ import { WebLoginController } from './web-login/web-login.controller';
 import { EmailOtpService } from './web-login/email-otp.service';
 import { EmailOtpMailer } from './web-login/email-otp.mailer';
 import { EMAIL_OTP_STORE, RedisEmailOtpStore } from './web-login/email-otp.store';
+import { PHONE_OTP_STORE, PhoneOtpService } from './web-login/phone-otp.service';
+import { PHONE_OTP_LIMITS } from './web-login/phone-otp.rules';
+import { PHONE_OTP_SENDER, phoneOtpSenderFor } from './web-login/phone-otp.sender';
 import { GoogleOAuthService } from './web-login/google-oauth.service';
 import { TurnstileVerifier } from './web-login/turnstile';
 
@@ -29,6 +32,15 @@ import { TurnstileVerifier } from './web-login/turnstile';
     EmailOtpMailer,
     TurnstileVerifier,
     GoogleOAuthService,
+    PhoneOtpService,
+    // Nhà gửi mã SĐT: bản giả chỉ khi PHONE_OTP_SENDER=fake ngoài production, còn lại ZNS nháp (không gửi tin nào) cho tới khi chủ chốt kênh (LOGIN-5).
+    { provide: PHONE_OTP_SENDER, useFactory: () => phoneOtpSenderFor(process.env) },
+    // Mã SĐT cùng kho Redis với mã email, khoá riêng (danh tính băm, ngày và IP gắn tiền tố `p:`), trần gửi chặt hơn vì mỗi tin tốn phí.
+    {
+      provide: PHONE_OTP_STORE,
+      inject: [{ token: getQueueToken(QUEUE_NOTIFICATIONS), optional: true }],
+      useFactory: (q?: Queue) => (q ? new RedisEmailOtpStore(q, PHONE_OTP_LIMITS) : undefined),
+    },
     // Mã email nằm trên kết nối Redis sẵn có của BullMQ. App dựng không có QueueModule (vài test) thì không có kho: đăng nhập email trả 503.
     {
       provide: EMAIL_OTP_STORE,

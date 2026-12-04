@@ -56,7 +56,7 @@ export function buildCorsPolicy(isProd: boolean, staticAllow: readonly string[])
 
 // Mọi endpoint đặt hoặc dùng cookie phiên ở chế độ web. Tất cả là fetch POST từ trang web (luôn có Origin): zalo-oauth nhận `code`
 // ở trang callback của web rồi mới POST, không phải redirect GET từ Zalo tới API.
-const COOKIE_AUTH_ROUTE = /^\/api\/auth\/(refresh|logout|guest|zalo-oauth|zalo-mini-app|ensure-phone|link-zalo|email-otp\/request|email-otp\/verify|google\/callback)\/?$/i;
+const COOKIE_AUTH_ROUTE = /^\/api\/auth\/(refresh|logout|guest|zalo-oauth|zalo-mini-app|ensure-phone|link-zalo|email-otp\/request|email-otp\/verify|phone-otp\/request|phone-otp\/verify|google\/callback)\/?$/i;
 
 /**
  * Endpoint auth ở chế độ cookie `HttpOnly` (`x-client: web`) chỉ nhận khi Origin là trang web shop (CORS_ORIGINS hoặc gian hàng
