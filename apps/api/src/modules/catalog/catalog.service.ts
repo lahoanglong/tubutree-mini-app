@@ -1567,7 +1567,7 @@ export class CatalogService {
     // Cách hiện tại: chỉ chạm đúng những dòng CẦN đổi.
     //  - Dòng có số bán mới: đọc số đang lưu theo lô rồi chỉ update dòng LỆCH (cron đêm phần lớn sản phẩm không đổi, trước đây
     //    mọi sản phẩm có đơn đều bị ghi lại), mỗi lô ≤ RECOMPUTE_SOLD_BATCH dòng trong một transaction nên khoá dòng
-    //    ngắn. Hai `groupBy` đọc ở hai thời điểm nên đơn
+    //    ngắn. Hai `groupBy` và lần đọc số trả đọc ở ba thời điểm nên đơn
     //    giao xen giữa có thể chỉ hiện ở số 30 ngày: lấy hợp hai tập sản phẩm và `soldApp` không thấp hơn
     //    `soldApp30d`, để sản phẩm đó không bị bỏ sót hay bị đưa về 0 oan (lần chạy 03:00 sau tự chỉnh về đúng).
     //    Sản phẩm bị xoá trước lần đọc lô thì không còn dòng nên bị bỏ qua; bị xoá giữa lần đọc và lần ghi thì `updateMany` trả
