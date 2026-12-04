@@ -1,0 +1,2310 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`story v1 không đổi > preset arabica-cau-dat-le-plateau: kết quả parse y như bản trước (snapshot), có hoặc không allowV2 1`] = `
+{
+  "ok": true,
+  "value": {
+    "enabled": true,
+    "scenes": [
+      {
+        "kind": "ingredient_assembly",
+        "steps": [
+          {
+            "body": "Cà phê Arabica Cầu Đất của Le Plateau.",
+            "layers": [
+              {
+                "from": "top",
+                "id": "l40",
+                "label": "Hạt cà phê Arabica",
+                "rotateDeg": -20,
+                "scale": 1.1,
+                "spriteId": "arabica-bean",
+                "xPct": 30,
+                "yPct": 24,
+              },
+              {
+                "from": "left",
+                "id": "l41",
+                "label": "Hạt cà phê Arabica",
+                "rotateDeg": 30,
+                "scale": 0.9,
+                "spriteId": "arabica-bean",
+                "xPct": 22,
+                "yPct": 56,
+              },
+            ],
+            "title": "Arabica Cầu Đất",
+          },
+          {
+            "body": "Hạt cà phê được rang sẵn.",
+            "layers": [
+              {
+                "from": "right",
+                "id": "l42",
+                "label": "Hạt cà phê Arabica",
+                "rotateDeg": 10,
+                "scale": 1,
+                "spriteId": "arabica-bean",
+                "xPct": 74,
+                "yPct": 30,
+              },
+              {
+                "from": "top",
+                "id": "l43",
+                "label": "Hạt cà phê Arabica",
+                "rotateDeg": -40,
+                "scale": 0.8,
+                "spriteId": "arabica-bean",
+                "xPct": 60,
+                "yPct": 56,
+              },
+            ],
+            "title": "Hạt rang",
+          },
+          {
+            "body": "Vị chua thanh khi pha.",
+            "layers": [
+              {
+                "from": "right",
+                "id": "l44",
+                "label": "Hạt cà phê Arabica",
+                "rotateDeg": 25,
+                "scale": 1,
+                "spriteId": "arabica-bean",
+                "xPct": 76,
+                "yPct": 52,
+              },
+              {
+                "from": "left",
+                "id": "l45",
+                "label": "Hạt cà phê Arabica",
+                "rotateDeg": -15,
+                "scale": 0.8,
+                "spriteId": "arabica-bean",
+                "xPct": 26,
+                "yPct": 62,
+              },
+            ],
+            "title": "Vị chua thanh",
+          },
+          {
+            "body": "Hậu vị trái cây sau ngụm đầu tiên.",
+            "layers": [
+              {
+                "from": "bottom",
+                "id": "l46",
+                "label": "Hạt cà phê Arabica",
+                "rotateDeg": 5,
+                "scale": 1.1,
+                "spriteId": "arabica-bean",
+                "xPct": 50,
+                "yPct": 70,
+              },
+            ],
+            "title": "Hậu vị trái cây",
+          },
+          {
+            "body": "Chọn nguyên hạt hoặc xay pha phin, gói 250g.",
+            "layers": [
+              {
+                "from": "left",
+                "id": "l47",
+                "label": "Hạt cà phê Arabica",
+                "rotateDeg": 20,
+                "scale": 0.8,
+                "spriteId": "arabica-bean",
+                "xPct": 24,
+                "yPct": 30,
+              },
+              {
+                "from": "right",
+                "id": "l48",
+                "label": "Hạt cà phê Arabica",
+                "rotateDeg": -25,
+                "scale": 0.8,
+                "spriteId": "arabica-bean",
+                "xPct": 78,
+                "yPct": 66,
+              },
+            ],
+            "title": "Nguyên hạt hoặc xay",
+          },
+        ],
+      },
+      {
+        "closing": "Arabica Cầu Đất, hậu vị trái cây",
+        "kind": "hud_callouts",
+        "points": [
+          {
+            "id": "h1",
+            "label": "Arabica Cầu Đất",
+            "side": "left",
+            "xPct": 26,
+            "yPct": 32,
+          },
+          {
+            "id": "h2",
+            "label": "Hạt rang",
+            "side": "right",
+            "xPct": 74,
+            "yPct": 52,
+          },
+          {
+            "id": "h3",
+            "label": "Vị chua thanh",
+            "side": "left",
+            "xPct": 26,
+            "yPct": 70,
+          },
+          {
+            "id": "h4",
+            "label": "Hậu vị trái cây",
+            "side": "right",
+            "xPct": 74,
+            "yPct": 82,
+          },
+        ],
+      },
+    ],
+    "version": 1,
+  },
+}
+`;
+
+exports[`story v1 không đổi > preset banh-mam-hat-yen-mach-bh-nong: kết quả parse y như bản trước (snapshot), có hoặc không allowV2 1`] = `
+{
+  "ok": true,
+  "value": {
+    "enabled": true,
+    "scenes": [
+      {
+        "kind": "ingredient_assembly",
+        "steps": [
+          {
+            "body": "Gạo lứt mầm làm nên phần thân bánh, mộc mạc cho bữa ăn nhẹ của bạn.",
+            "layers": [],
+            "title": "Khởi đầu từ gạo lứt mầm",
+          },
+          {
+            "body": "Hạt yến mạch góp mặt cùng gạo lứt mầm, thêm vui cho buổi trà chiều.",
+            "layers": [
+              {
+                "from": "right",
+                "id": "p102",
+                "label": "Hạt yến mạch",
+                "rotateDeg": 10,
+                "scale": 1.1,
+                "spriteId": "granola-clusters",
+                "xPct": 74,
+                "yPct": 30,
+              },
+            ],
+            "title": "Thêm một người bạn",
+          },
+          {
+            "body": "Công nghệ 1000 lớp xếp chồng những lớp bánh mỏng, để mỗi miếng cắn thêm thú vị.",
+            "layers": [],
+            "title": "Từng lớp mỏng tỉ mỉ",
+          },
+        ],
+      },
+      {
+        "closing": "Bữa nhẹ cho một ngày thong thả",
+        "kind": "hud_callouts",
+        "points": [
+          {
+            "id": "h1",
+            "label": "Gạo lứt mầm",
+            "side": "left",
+            "xPct": 26,
+            "yPct": 34,
+          },
+          {
+            "id": "h2",
+            "label": "Hạt yến mạch",
+            "side": "right",
+            "xPct": 74,
+            "yPct": 52,
+          },
+          {
+            "id": "h3",
+            "label": "Công nghệ 1000 lớp",
+            "side": "left",
+            "xPct": 26,
+            "yPct": 72,
+          },
+        ],
+      },
+    ],
+    "version": 1,
+  },
+}
+`;
+
+exports[`story v1 không đổi > preset bot-rau-ma-sokfram: kết quả parse y như bản trước (snapshot), có hoặc không allowV2 1`] = `
+{
+  "ok": true,
+  "value": {
+    "enabled": true,
+    "scenes": [
+      {
+        "kind": "ingredient_assembly",
+        "steps": [
+          {
+            "body": "Nguyên liệu của sản phẩm là rau má.",
+            "layers": [
+              {
+                "from": "top",
+                "id": "l67",
+                "label": "Lá rau má",
+                "rotateDeg": -15,
+                "scale": 1.1,
+                "spriteId": "centella-leaf",
+                "xPct": 30,
+                "yPct": 24,
+              },
+              {
+                "from": "left",
+                "id": "l68",
+                "label": "Lá rau má",
+                "rotateDeg": 20,
+                "scale": 0.8,
+                "spriteId": "centella-leaf",
+                "xPct": 22,
+                "yPct": 56,
+              },
+            ],
+            "title": "Lá rau má",
+          },
+          {
+            "body": "Bột rau má được sấy lạnh.",
+            "layers": [
+              {
+                "from": "right",
+                "id": "l69",
+                "label": "Giọt nước",
+                "rotateDeg": 0,
+                "scale": 0.9,
+                "spriteId": "water-droplet",
+                "xPct": 74,
+                "yPct": 30,
+              },
+              {
+                "from": "top",
+                "id": "l70",
+                "label": "Lá rau má",
+                "rotateDeg": 30,
+                "scale": 0.8,
+                "spriteId": "centella-leaf",
+                "xPct": 60,
+                "yPct": 56,
+              },
+            ],
+            "title": "Sấy lạnh",
+          },
+          {
+            "body": "Dạng bột để pha uống.",
+            "layers": [
+              {
+                "from": "right",
+                "id": "l71",
+                "label": "Lá rau má",
+                "rotateDeg": 10,
+                "scale": 1,
+                "spriteId": "centella-leaf",
+                "xPct": 76,
+                "yPct": 50,
+              },
+              {
+                "from": "left",
+                "id": "l72",
+                "label": "Lá rau má",
+                "rotateDeg": -20,
+                "scale": 0.7,
+                "spriteId": "centella-leaf",
+                "xPct": 26,
+                "yPct": 62,
+              },
+            ],
+            "title": "Dạng bột",
+          },
+          {
+            "body": "Gói 150g.",
+            "layers": [
+              {
+                "from": "bottom",
+                "id": "l73",
+                "label": "Lá rau má",
+                "rotateDeg": 0,
+                "scale": 1,
+                "spriteId": "centella-leaf",
+                "xPct": 50,
+                "yPct": 70,
+              },
+            ],
+            "title": "Quy cách 150g",
+          },
+          {
+            "body": "Bột rau má nguyên chất của Sokfarm.",
+            "layers": [
+              {
+                "from": "left",
+                "id": "l74",
+                "label": "Lá rau má",
+                "rotateDeg": 0,
+                "scale": 0.8,
+                "spriteId": "centella-leaf",
+                "xPct": 24,
+                "yPct": 30,
+              },
+              {
+                "from": "right",
+                "id": "l75",
+                "label": "Giọt nước",
+                "rotateDeg": 0,
+                "scale": 0.7,
+                "spriteId": "water-droplet",
+                "xPct": 78,
+                "yPct": 66,
+              },
+            ],
+            "title": "Sokfarm",
+          },
+        ],
+      },
+      {
+        "closing": "Bột rau má Sokfarm",
+        "kind": "hud_callouts",
+        "points": [
+          {
+            "id": "h1",
+            "label": "Rau má",
+            "side": "left",
+            "xPct": 26,
+            "yPct": 34,
+          },
+          {
+            "id": "h2",
+            "label": "Sấy lạnh",
+            "side": "right",
+            "xPct": 74,
+            "yPct": 54,
+          },
+          {
+            "id": "h3",
+            "label": "Pha uống",
+            "side": "left",
+            "xPct": 26,
+            "yPct": 72,
+          },
+        ],
+      },
+    ],
+    "version": 1,
+  },
+}
+`;
+
+exports[`story v1 không đổi > preset ca-phe-sau-rieng-thom-beo-durica-le-plateau-hop-g-x-10-goi: kết quả parse y như bản trước (snapshot), có hoặc không allowV2 1`] = `
+{
+  "ok": true,
+  "value": {
+    "enabled": true,
+    "scenes": [
+      {
+        "kind": "ingredient_assembly",
+        "steps": [
+          {
+            "body": "Buổi sáng của bạn bắt đầu từ một tách cà phê.",
+            "layers": [
+              {
+                "from": "top",
+                "id": "p113",
+                "label": "Cà phê",
+                "rotateDeg": -15,
+                "scale": 1.1,
+                "spriteId": "arabica-bean",
+                "xPct": 30,
+                "yPct": 24,
+              },
+            ],
+            "title": "Một tách cho buổi sáng",
+          },
+          {
+            "body": "Cà phê hoà cùng sầu riêng, thơm béo như một món quà nhỏ cho chính bạn.",
+            "layers": [],
+            "title": "Gặp gỡ sầu riêng",
+          },
+          {
+            "body": "Mỗi hộp có mười gói, để bạn pha bất cứ lúc nào muốn dừng lại một chút.",
+            "layers": [],
+            "title": "Mười gói, mười lần nghỉ chân",
+          },
+        ],
+      },
+      {
+        "closing": "Một tách thơm béo cho khoảnh khắc nghỉ ngơi",
+        "kind": "hud_callouts",
+        "points": [
+          {
+            "id": "h1",
+            "label": "Cà phê",
+            "side": "left",
+            "xPct": 26,
+            "yPct": 34,
+          },
+          {
+            "id": "h2",
+            "label": "Sầu riêng",
+            "side": "right",
+            "xPct": 74,
+            "yPct": 52,
+          },
+          {
+            "id": "h3",
+            "label": "Hộp 10 gói",
+            "side": "left",
+            "xPct": 26,
+            "yPct": 72,
+          },
+        ],
+      },
+    ],
+    "version": 1,
+  },
+}
+`;
+
+exports[`story v1 không đổi > preset dau-goi-buoi-po-lang: kết quả parse y như bản trước (snapshot), có hoặc không allowV2 1`] = `
+{
+  "ok": true,
+  "value": {
+    "enabled": true,
+    "scenes": [
+      {
+        "kind": "ingredient_assembly",
+        "steps": [
+          {
+            "body": "Tinh dầu bưởi, bồ kết và hương nhu trong cùng một chai dầu gội.",
+            "layers": [
+              {
+                "from": "top",
+                "id": "l1",
+                "label": "Vỏ bưởi",
+                "rotateDeg": -20,
+                "scale": 1.1,
+                "spriteId": "pomelo-peel",
+                "xPct": 28,
+                "yPct": 22,
+              },
+              {
+                "from": "left",
+                "id": "l2",
+                "label": "Quả bồ kết",
+                "rotateDeg": 15,
+                "scale": 1,
+                "spriteId": "gleditsia-pod",
+                "xPct": 20,
+                "yPct": 52,
+              },
+            ],
+            "title": "Nguyên liệu chính",
+          },
+          {
+            "body": "Tinh dầu bưởi đứng đầu danh sách thành phần.",
+            "layers": [
+              {
+                "from": "right",
+                "id": "l3",
+                "label": "Lát bưởi",
+                "rotateDeg": 10,
+                "scale": 1.1,
+                "spriteId": "pomelo-slice",
+                "xPct": 74,
+                "yPct": 28,
+              },
+              {
+                "from": "top",
+                "id": "l4",
+                "label": "Giọt nước",
+                "rotateDeg": 0,
+                "scale": 0.8,
+                "spriteId": "water-droplet",
+                "xPct": 64,
+                "yPct": 56,
+              },
+            ],
+            "title": "Tinh dầu bưởi",
+          },
+          {
+            "body": "Bồ kết và hương nhu đi cùng tinh dầu bưởi.",
+            "layers": [
+              {
+                "from": "right",
+                "id": "l5",
+                "label": "Lá hương nhu",
+                "rotateDeg": 25,
+                "scale": 1,
+                "spriteId": "ocimum-leaf",
+                "xPct": 76,
+                "yPct": 52,
+              },
+              {
+                "from": "left",
+                "id": "l6",
+                "label": "Quả bồ kết",
+                "rotateDeg": -10,
+                "scale": 0.9,
+                "spriteId": "gleditsia-pod",
+                "xPct": 24,
+                "yPct": 60,
+              },
+            ],
+            "title": "Bồ kết và hương nhu",
+          },
+          {
+            "body": "Dầu gội thảo dược của Pơ Lang.",
+            "layers": [
+              {
+                "from": "top",
+                "id": "l7",
+                "label": "Giọt nước",
+                "rotateDeg": 0,
+                "scale": 1,
+                "spriteId": "water-droplet",
+                "xPct": 50,
+                "yPct": 24,
+              },
+              {
+                "from": "bottom",
+                "id": "l8",
+                "label": "Vỏ bưởi",
+                "rotateDeg": 40,
+                "scale": 0.8,
+                "spriteId": "pomelo-peel",
+                "xPct": 34,
+                "yPct": 70,
+              },
+            ],
+            "title": "Dầu gội thảo dược",
+          },
+          {
+            "body": "Một chai dầu gội cho thói quen gội hằng ngày.",
+            "layers": [
+              {
+                "from": "left",
+                "id": "l9",
+                "label": "Lá hương nhu",
+                "rotateDeg": -30,
+                "scale": 0.9,
+                "spriteId": "ocimum-leaf",
+                "xPct": 22,
+                "yPct": 30,
+              },
+              {
+                "from": "right",
+                "id": "l10",
+                "label": "Lát bưởi",
+                "rotateDeg": 20,
+                "scale": 0.9,
+                "spriteId": "pomelo-slice",
+                "xPct": 78,
+                "yPct": 66,
+              },
+            ],
+            "title": "Dùng hằng ngày",
+          },
+        ],
+      },
+      {
+        "closing": "Dầu gội thảo dược Pơ Lang",
+        "kind": "hud_callouts",
+        "points": [
+          {
+            "id": "h1",
+            "label": "Tinh dầu bưởi",
+            "side": "left",
+            "xPct": 26,
+            "yPct": 30,
+          },
+          {
+            "id": "h2",
+            "label": "Bồ kết",
+            "side": "right",
+            "xPct": 74,
+            "yPct": 46,
+          },
+          {
+            "id": "h3",
+            "label": "Hương nhu",
+            "side": "left",
+            "xPct": 26,
+            "yPct": 66,
+          },
+        ],
+      },
+    ],
+    "version": 1,
+  },
+}
+`;
+
+exports[`story v1 không đổi > preset dau-goi-thao-duoc-po-lang-300g: kết quả parse y như bản trước (snapshot), có hoặc không allowV2 1`] = `
+{
+  "ok": true,
+  "value": {
+    "enabled": true,
+    "scenes": [
+      {
+        "kind": "ingredient_assembly",
+        "steps": [
+          {
+            "body": "Một phiên bản mang hương gừng bưởi cho giờ gội đầu thư thả.",
+            "layers": [
+              {
+                "from": "top",
+                "id": "p105",
+                "label": "Vỏ bưởi",
+                "rotateDeg": -15,
+                "scale": 1.1,
+                "spriteId": "pomelo-peel",
+                "xPct": 30,
+                "yPct": 24,
+              },
+            ],
+            "title": "Ấm áp gừng bưởi",
+          },
+          {
+            "body": "Phiên bản còn lại thoang thoảng hương bạc hà cho ngày dài của bạn.",
+            "layers": [
+              {
+                "from": "right",
+                "id": "p106",
+                "label": "Lá bạc hà",
+                "rotateDeg": 10,
+                "scale": 0.95,
+                "spriteId": "ocimum-leaf",
+                "xPct": 74,
+                "yPct": 30,
+              },
+            ],
+            "title": "Dịu mát bạc hà",
+          },
+          {
+            "body": "Chai 300g vừa gọn cho kệ nhà tắm của bạn.",
+            "layers": [],
+            "title": "Gọn trong tay",
+          },
+        ],
+      },
+      {
+        "closing": "Giờ gội đầu thư thả mỗi ngày",
+        "kind": "hud_callouts",
+        "points": [
+          {
+            "id": "h1",
+            "label": "Thảo dược Pơ Lang",
+            "side": "left",
+            "xPct": 26,
+            "yPct": 34,
+          },
+          {
+            "id": "h2",
+            "label": "Bạc hà · Gừng bưởi",
+            "side": "right",
+            "xPct": 74,
+            "yPct": 52,
+          },
+          {
+            "id": "h3",
+            "label": "Chai 300g",
+            "side": "left",
+            "xPct": 26,
+            "yPct": 72,
+          },
+        ],
+      },
+    ],
+    "version": 1,
+  },
+}
+`;
+
+exports[`story v1 không đổi > preset dau-rua-mat-po-lang-100ml-55ml: kết quả parse y như bản trước (snapshot), có hoặc không allowV2 1`] = `
+{
+  "ok": true,
+  "value": {
+    "enabled": true,
+    "scenes": [
+      {
+        "kind": "ingredient_assembly",
+        "steps": [
+          {
+            "body": "Dầu bơ mở đầu cho thói quen rửa mặt mỗi sáng của bạn.",
+            "layers": [
+              {
+                "from": "top",
+                "id": "p103",
+                "label": "Dầu bơ",
+                "rotateDeg": -15,
+                "scale": 1.1,
+                "spriteId": "oil-drop",
+                "xPct": 30,
+                "yPct": 24,
+              },
+            ],
+            "title": "Khởi đầu buổi sáng",
+          },
+          {
+            "body": "Dầu hạt chanh dây góp mặt cùng dầu bơ trong cùng một chai nhỏ gọn.",
+            "layers": [
+              {
+                "from": "right",
+                "id": "p104",
+                "label": "Dầu hạt chanh dây",
+                "rotateDeg": 10,
+                "scale": 0.9,
+                "spriteId": "oil-drop",
+                "xPct": 74,
+                "yPct": 30,
+              },
+            ],
+            "title": "Thêm một người bạn",
+          },
+          {
+            "body": "Và vitamin E, để chai dầu rửa mặt thêm trọn vẹn.",
+            "layers": [],
+            "title": "Điểm nhấn cuối cùng",
+          },
+        ],
+      },
+      {
+        "closing": "Một chai nhỏ cho mỗi sáng của bạn",
+        "kind": "hud_callouts",
+        "points": [
+          {
+            "id": "h1",
+            "label": "Dầu bơ",
+            "side": "left",
+            "xPct": 26,
+            "yPct": 34,
+          },
+          {
+            "id": "h2",
+            "label": "Dầu hạt chanh dây",
+            "side": "right",
+            "xPct": 74,
+            "yPct": 52,
+          },
+          {
+            "id": "h3",
+            "label": "Vitamin E",
+            "side": "left",
+            "xPct": 26,
+            "yPct": 72,
+          },
+        ],
+      },
+    ],
+    "version": 1,
+  },
+}
+`;
+
+exports[`story v1 không đổi > preset duong-hoa-dua-sokfarm: kết quả parse y như bản trước (snapshot), có hoặc không allowV2 1`] = `
+{
+  "ok": true,
+  "value": {
+    "enabled": true,
+    "scenes": [
+      {
+        "kind": "ingredient_assembly",
+        "steps": [
+          {
+            "body": "Một thìa đường mang theo hương dừa, như buổi sáng bên hiên nhà.",
+            "layers": [
+              {
+                "from": "top",
+                "id": "p101",
+                "label": "Mật hoa dừa",
+                "rotateDeg": -15,
+                "scale": 1.1,
+                "spriteId": "honey-drop",
+                "xPct": 30,
+                "yPct": 24,
+              },
+            ],
+            "title": "Ngọt dịu từ hoa dừa",
+          },
+          {
+            "body": "Chế biến ở nhiệt độ thấp, từ tốn như cách bạn chăm chút bữa cơm gia đình.",
+            "layers": [],
+            "title": "Chậm rãi từng công đoạn",
+          },
+          {
+            "body": "Không qua tinh luyện, để vị ngọt giữ nguyên dáng vẻ ban đầu.",
+            "layers": [],
+            "title": "Giữ vẻ mộc mạc",
+          },
+        ],
+      },
+      {
+        "closing": "Vị ngọt dịu cho căn bếp nhà bạn",
+        "kind": "hud_callouts",
+        "points": [
+          {
+            "id": "h1",
+            "label": "100% nguyên chất",
+            "side": "left",
+            "xPct": 26,
+            "yPct": 30,
+          },
+          {
+            "id": "h2",
+            "label": "Thơm hương dừa",
+            "side": "right",
+            "xPct": 74,
+            "yPct": 46,
+          },
+          {
+            "id": "h3",
+            "label": "Chế biến nhiệt độ thấp",
+            "side": "left",
+            "xPct": 26,
+            "yPct": 64,
+          },
+          {
+            "id": "h4",
+            "label": "Không qua tinh luyện",
+            "side": "right",
+            "xPct": 74,
+            "yPct": 80,
+          },
+        ],
+      },
+    ],
+    "version": 1,
+  },
+}
+`;
+
+exports[`story v1 không đổi > preset granola-hat-sokfram: kết quả parse y như bản trước (snapshot), có hoặc không allowV2 1`] = `
+{
+  "ok": true,
+  "value": {
+    "enabled": true,
+    "scenes": [
+      {
+        "kind": "ingredient_assembly",
+        "steps": [
+          {
+            "body": "Granola làm từ ngũ cốc và hạt.",
+            "layers": [
+              {
+                "from": "top",
+                "id": "l58",
+                "label": "Hạt granola",
+                "rotateDeg": -10,
+                "scale": 1.1,
+                "spriteId": "granola-clusters",
+                "xPct": 30,
+                "yPct": 24,
+              },
+              {
+                "from": "left",
+                "id": "l59",
+                "label": "Hạt granola",
+                "rotateDeg": 15,
+                "scale": 0.8,
+                "spriteId": "granola-clusters",
+                "xPct": 22,
+                "yPct": 56,
+              },
+            ],
+            "title": "Ngũ cốc và hạt",
+          },
+          {
+            "body": "Granola ở dạng cụm nhỏ.",
+            "layers": [
+              {
+                "from": "right",
+                "id": "l60",
+                "label": "Hạt granola",
+                "rotateDeg": -5,
+                "scale": 1,
+                "spriteId": "granola-clusters",
+                "xPct": 74,
+                "yPct": 30,
+              },
+              {
+                "from": "top",
+                "id": "l61",
+                "label": "Hạt granola",
+                "rotateDeg": 30,
+                "scale": 0.8,
+                "spriteId": "granola-clusters",
+                "xPct": 60,
+                "yPct": 56,
+              },
+            ],
+            "title": "Từng cụm granola",
+          },
+          {
+            "body": "Granola dùng cho bữa sáng.",
+            "layers": [
+              {
+                "from": "right",
+                "id": "l62",
+                "label": "Hạt granola",
+                "rotateDeg": -20,
+                "scale": 1,
+                "spriteId": "granola-clusters",
+                "xPct": 76,
+                "yPct": 50,
+              },
+              {
+                "from": "left",
+                "id": "l63",
+                "label": "Hạt granola",
+                "rotateDeg": 0,
+                "scale": 0.7,
+                "spriteId": "granola-clusters",
+                "xPct": 26,
+                "yPct": 62,
+              },
+            ],
+            "title": "Bữa sáng",
+          },
+          {
+            "body": "Gói 400g.",
+            "layers": [
+              {
+                "from": "bottom",
+                "id": "l64",
+                "label": "Hạt granola",
+                "rotateDeg": 0,
+                "scale": 1.1,
+                "spriteId": "granola-clusters",
+                "xPct": 50,
+                "yPct": 70,
+              },
+            ],
+            "title": "Quy cách 400g",
+          },
+          {
+            "body": "Granola ngũ cốc hạt của Sokfarm.",
+            "layers": [
+              {
+                "from": "left",
+                "id": "l65",
+                "label": "Hạt granola",
+                "rotateDeg": 0,
+                "scale": 0.8,
+                "spriteId": "granola-clusters",
+                "xPct": 24,
+                "yPct": 30,
+              },
+              {
+                "from": "right",
+                "id": "l66",
+                "label": "Hạt granola",
+                "rotateDeg": 0,
+                "scale": 0.7,
+                "spriteId": "granola-clusters",
+                "xPct": 78,
+                "yPct": 66,
+              },
+            ],
+            "title": "Sokfarm",
+          },
+        ],
+      },
+      {
+        "closing": "Granola ngũ cốc hạt Sokfarm",
+        "kind": "hud_callouts",
+        "points": [
+          {
+            "id": "h1",
+            "label": "Ngũ cốc",
+            "side": "left",
+            "xPct": 26,
+            "yPct": 34,
+          },
+          {
+            "id": "h2",
+            "label": "Hạt",
+            "side": "right",
+            "xPct": 74,
+            "yPct": 54,
+          },
+          {
+            "id": "h3",
+            "label": "Gói 400g",
+            "side": "left",
+            "xPct": 26,
+            "yPct": 72,
+          },
+        ],
+      },
+    ],
+    "version": 1,
+  },
+}
+`;
+
+exports[`story v1 không đổi > preset kem-duong-ba-bau-visante: kết quả parse y như bản trước (snapshot), có hoặc không allowV2 1`] = `
+{
+  "ok": true,
+  "value": {
+    "enabled": true,
+    "scenes": [
+      {
+        "kind": "ingredient_assembly",
+        "steps": [
+          {
+            "body": "Bơ hạt mỡ và dầu jojoba có trong công thức kem.",
+            "layers": [
+              {
+                "from": "top",
+                "id": "l21",
+                "label": "Bơ hạt mỡ",
+                "rotateDeg": -10,
+                "scale": 1.1,
+                "spriteId": "shea-butter",
+                "xPct": 30,
+                "yPct": 26,
+              },
+              {
+                "from": "left",
+                "id": "l22",
+                "label": "Giọt dầu",
+                "rotateDeg": 0,
+                "scale": 0.9,
+                "spriteId": "oil-drop",
+                "xPct": 22,
+                "yPct": 56,
+              },
+            ],
+            "title": "Nguyên liệu chính",
+          },
+          {
+            "body": "Bơ hạt mỡ (shea) đứng đầu danh sách thành phần.",
+            "layers": [
+              {
+                "from": "right",
+                "id": "l23",
+                "label": "Bơ hạt mỡ",
+                "rotateDeg": 15,
+                "scale": 1,
+                "spriteId": "shea-butter",
+                "xPct": 74,
+                "yPct": 30,
+              },
+              {
+                "from": "top",
+                "id": "l24",
+                "label": "Giọt dầu",
+                "rotateDeg": 0,
+                "scale": 0.8,
+                "spriteId": "oil-drop",
+                "xPct": 62,
+                "yPct": 58,
+              },
+            ],
+            "title": "Bơ hạt mỡ",
+          },
+          {
+            "body": "Dầu jojoba đi cùng bơ hạt mỡ.",
+            "layers": [
+              {
+                "from": "right",
+                "id": "l25",
+                "label": "Giọt dầu",
+                "rotateDeg": 0,
+                "scale": 1,
+                "spriteId": "oil-drop",
+                "xPct": 76,
+                "yPct": 50,
+              },
+              {
+                "from": "left",
+                "id": "l26",
+                "label": "Bơ hạt mỡ",
+                "rotateDeg": -20,
+                "scale": 0.8,
+                "spriteId": "shea-butter",
+                "xPct": 26,
+                "yPct": 60,
+              },
+            ],
+            "title": "Dầu jojoba",
+          },
+          {
+            "body": "Kem dưỡng Visante dành cho mẹ bầu, hũ 100ml.",
+            "layers": [
+              {
+                "from": "bottom",
+                "id": "l27",
+                "label": "Bơ hạt mỡ",
+                "rotateDeg": 0,
+                "scale": 1,
+                "spriteId": "shea-butter",
+                "xPct": 50,
+                "yPct": 70,
+              },
+              {
+                "from": "top",
+                "id": "l28",
+                "label": "Giọt dầu",
+                "rotateDeg": 0,
+                "scale": 0.8,
+                "spriteId": "oil-drop",
+                "xPct": 40,
+                "yPct": 24,
+              },
+            ],
+            "title": "Kem dưỡng cho mẹ bầu",
+          },
+          {
+            "body": "Một sản phẩm dưỡng da cho mẹ trong thai kỳ.",
+            "layers": [
+              {
+                "from": "left",
+                "id": "l29",
+                "label": "Bơ hạt mỡ",
+                "rotateDeg": 0,
+                "scale": 0.8,
+                "spriteId": "shea-butter",
+                "xPct": 24,
+                "yPct": 32,
+              },
+              {
+                "from": "right",
+                "id": "l30",
+                "label": "Giọt dầu",
+                "rotateDeg": 0,
+                "scale": 0.8,
+                "spriteId": "oil-drop",
+                "xPct": 78,
+                "yPct": 66,
+              },
+            ],
+            "title": "Dùng hằng ngày",
+          },
+        ],
+      },
+      {
+        "closing": "Kem dưỡng cho mẹ bầu Visante",
+        "kind": "hud_callouts",
+        "points": [
+          {
+            "id": "h1",
+            "label": "Bơ hạt mỡ (Shea)",
+            "side": "left",
+            "xPct": 26,
+            "yPct": 32,
+          },
+          {
+            "id": "h2",
+            "label": "Dầu jojoba",
+            "side": "right",
+            "xPct": 74,
+            "yPct": 52,
+          },
+          {
+            "id": "h3",
+            "label": "Hũ 100ml",
+            "side": "left",
+            "xPct": 26,
+            "yPct": 70,
+          },
+        ],
+      },
+    ],
+    "version": 1,
+  },
+}
+`;
+
+exports[`story v1 không đổi > preset mat-ong-rung-bhnong: kết quả parse y như bản trước (snapshot), có hoặc không allowV2 1`] = `
+{
+  "ok": true,
+  "value": {
+    "enabled": true,
+    "scenes": [
+      {
+        "kind": "ingredient_assembly",
+        "steps": [
+          {
+            "body": "Sản phẩm mật ong rừng của BH.Nong.",
+            "layers": [
+              {
+                "from": "top",
+                "id": "l49",
+                "label": "Giọt mật ong",
+                "rotateDeg": 0,
+                "scale": 1.1,
+                "spriteId": "honey-drop",
+                "xPct": 30,
+                "yPct": 22,
+              },
+              {
+                "from": "left",
+                "id": "l50",
+                "label": "Giọt mật ong",
+                "rotateDeg": 0,
+                "scale": 0.8,
+                "spriteId": "honey-drop",
+                "xPct": 22,
+                "yPct": 56,
+              },
+            ],
+            "title": "Mật ong rừng",
+          },
+          {
+            "body": "Rót từng giọt mật ong.",
+            "layers": [
+              {
+                "from": "right",
+                "id": "l51",
+                "label": "Giọt mật ong",
+                "rotateDeg": 0,
+                "scale": 1,
+                "spriteId": "honey-drop",
+                "xPct": 74,
+                "yPct": 30,
+              },
+              {
+                "from": "top",
+                "id": "l52",
+                "label": "Giọt mật ong",
+                "rotateDeg": 0,
+                "scale": 0.7,
+                "spriteId": "honey-drop",
+                "xPct": 60,
+                "yPct": 58,
+              },
+            ],
+            "title": "Rót từng giọt",
+          },
+          {
+            "body": "Một chai mật ong cho bữa ăn trong nhà.",
+            "layers": [
+              {
+                "from": "right",
+                "id": "l53",
+                "label": "Giọt mật ong",
+                "rotateDeg": 0,
+                "scale": 1.1,
+                "spriteId": "honey-drop",
+                "xPct": 76,
+                "yPct": 50,
+              },
+              {
+                "from": "left",
+                "id": "l54",
+                "label": "Giọt mật ong",
+                "rotateDeg": 0,
+                "scale": 0.8,
+                "spriteId": "honey-drop",
+                "xPct": 26,
+                "yPct": 62,
+              },
+            ],
+            "title": "Trong bữa ăn",
+          },
+          {
+            "body": "Quy cách chai 500ml.",
+            "layers": [
+              {
+                "from": "top",
+                "id": "l55",
+                "label": "Giọt mật ong",
+                "rotateDeg": 0,
+                "scale": 1.2,
+                "spriteId": "honey-drop",
+                "xPct": 50,
+                "yPct": 24,
+              },
+            ],
+            "title": "Chai 500ml",
+          },
+          {
+            "body": "Tên sản phẩm ghi mật ong rừng nguyên chất.",
+            "layers": [
+              {
+                "from": "left",
+                "id": "l56",
+                "label": "Giọt mật ong",
+                "rotateDeg": 0,
+                "scale": 0.8,
+                "spriteId": "honey-drop",
+                "xPct": 24,
+                "yPct": 30,
+              },
+              {
+                "from": "right",
+                "id": "l57",
+                "label": "Giọt mật ong",
+                "rotateDeg": 0,
+                "scale": 0.8,
+                "spriteId": "honey-drop",
+                "xPct": 78,
+                "yPct": 66,
+              },
+            ],
+            "title": "Nguyên chất",
+          },
+        ],
+      },
+      {
+        "closing": "Mật ong rừng BH.Nong",
+        "kind": "hud_callouts",
+        "points": [
+          {
+            "id": "h1",
+            "label": "Mật ong rừng",
+            "side": "left",
+            "xPct": 26,
+            "yPct": 34,
+          },
+          {
+            "id": "h2",
+            "label": "Nguyên chất",
+            "side": "right",
+            "xPct": 74,
+            "yPct": 54,
+          },
+          {
+            "id": "h3",
+            "label": "Chai 500ml",
+            "side": "left",
+            "xPct": 26,
+            "yPct": 72,
+          },
+        ],
+      },
+    ],
+    "version": 1,
+  },
+}
+`;
+
+exports[`story v1 không đổi > preset nuoc-giat-fuwa3e: kết quả parse y như bản trước (snapshot), có hoặc không allowV2 1`] = `
+{
+  "ok": true,
+  "value": {
+    "enabled": true,
+    "scenes": [
+      {
+        "kind": "ingredient_assembly",
+        "steps": [
+          {
+            "body": "Nước giặt sinh học thuộc dòng Fuwa3e.",
+            "layers": [
+              {
+                "from": "top",
+                "id": "l86",
+                "label": "Giọt nước",
+                "rotateDeg": -10,
+                "scale": 1.1,
+                "spriteId": "water-droplet",
+                "xPct": 30,
+                "yPct": 24,
+              },
+              {
+                "from": "left",
+                "id": "l87",
+                "label": "Giọt nước",
+                "rotateDeg": 15,
+                "scale": 0.8,
+                "spriteId": "water-droplet",
+                "xPct": 22,
+                "yPct": 56,
+              },
+            ],
+            "title": "Dòng Fuwa3e",
+          },
+          {
+            "body": "Nước giặt dạng lỏng.",
+            "layers": [
+              {
+                "from": "right",
+                "id": "l88",
+                "label": "Giọt nước",
+                "rotateDeg": 10,
+                "scale": 1,
+                "spriteId": "water-droplet",
+                "xPct": 74,
+                "yPct": 30,
+              },
+              {
+                "from": "top",
+                "id": "l89",
+                "label": "Giọt nước",
+                "rotateDeg": 0,
+                "scale": 0.8,
+                "spriteId": "water-droplet",
+                "xPct": 60,
+                "yPct": 56,
+              },
+            ],
+            "title": "Dạng nước",
+          },
+          {
+            "body": "Chai 2 lít.",
+            "layers": [
+              {
+                "from": "right",
+                "id": "l90",
+                "label": "Giọt nước",
+                "rotateDeg": 0,
+                "scale": 1,
+                "spriteId": "water-droplet",
+                "xPct": 76,
+                "yPct": 50,
+              },
+              {
+                "from": "left",
+                "id": "l91",
+                "label": "Giọt nước",
+                "rotateDeg": -20,
+                "scale": 0.7,
+                "spriteId": "water-droplet",
+                "xPct": 26,
+                "yPct": 62,
+              },
+            ],
+            "title": "Quy cách 2L",
+          },
+          {
+            "body": "Dùng cho quần áo trong nhà.",
+            "layers": [
+              {
+                "from": "top",
+                "id": "l92",
+                "label": "Giọt nước",
+                "rotateDeg": 0,
+                "scale": 1.1,
+                "spriteId": "water-droplet",
+                "xPct": 50,
+                "yPct": 24,
+              },
+            ],
+            "title": "Cho cả nhà",
+          },
+          {
+            "body": "Một sản phẩm cho việc giặt hằng ngày.",
+            "layers": [
+              {
+                "from": "left",
+                "id": "l93",
+                "label": "Giọt nước",
+                "rotateDeg": 0,
+                "scale": 0.8,
+                "spriteId": "water-droplet",
+                "xPct": 24,
+                "yPct": 30,
+              },
+              {
+                "from": "right",
+                "id": "l94",
+                "label": "Giọt nước",
+                "rotateDeg": 0,
+                "scale": 0.8,
+                "spriteId": "water-droplet",
+                "xPct": 78,
+                "yPct": 66,
+              },
+            ],
+            "title": "Giặt hằng ngày",
+          },
+        ],
+      },
+      {
+        "closing": "Nước giặt sinh học Fuwa3e",
+        "kind": "hud_callouts",
+        "points": [
+          {
+            "id": "h1",
+            "label": "Nước giặt sinh học",
+            "side": "left",
+            "xPct": 26,
+            "yPct": 34,
+          },
+          {
+            "id": "h2",
+            "label": "Quy cách 2L",
+            "side": "right",
+            "xPct": 74,
+            "yPct": 54,
+          },
+          {
+            "id": "h3",
+            "label": "Fuwa3e",
+            "side": "left",
+            "xPct": 26,
+            "yPct": 72,
+          },
+        ],
+      },
+    ],
+    "version": 1,
+  },
+}
+`;
+
+exports[`story v1 không đổi > preset nuoc-rua-chen-fuwa3e: kết quả parse y như bản trước (snapshot), có hoặc không allowV2 1`] = `
+{
+  "ok": true,
+  "value": {
+    "enabled": true,
+    "scenes": [
+      {
+        "kind": "ingredient_assembly",
+        "steps": [
+          {
+            "body": "Enzyme dứa lên men và tinh dầu sả có trong công thức.",
+            "layers": [
+              {
+                "from": "top",
+                "id": "l76",
+                "label": "Lát dứa",
+                "rotateDeg": -10,
+                "scale": 1.1,
+                "spriteId": "pineapple-enzyme",
+                "xPct": 30,
+                "yPct": 24,
+              },
+              {
+                "from": "left",
+                "id": "l77",
+                "label": "Sả chanh",
+                "rotateDeg": 15,
+                "scale": 1,
+                "spriteId": "lemongrass",
+                "xPct": 22,
+                "yPct": 56,
+              },
+            ],
+            "title": "Dứa và sả",
+          },
+          {
+            "body": "Nước rửa chén dùng enzyme từ dứa lên men.",
+            "layers": [
+              {
+                "from": "right",
+                "id": "l78",
+                "label": "Lát dứa",
+                "rotateDeg": 10,
+                "scale": 1,
+                "spriteId": "pineapple-enzyme",
+                "xPct": 74,
+                "yPct": 30,
+              },
+              {
+                "from": "top",
+                "id": "l79",
+                "label": "Giọt nước",
+                "rotateDeg": 0,
+                "scale": 0.8,
+                "spriteId": "water-droplet",
+                "xPct": 60,
+                "yPct": 56,
+              },
+            ],
+            "title": "Enzyme dứa lên men",
+          },
+          {
+            "body": "Tinh dầu sả và nước cất cùng có trong công thức.",
+            "layers": [
+              {
+                "from": "right",
+                "id": "l80",
+                "label": "Sả chanh",
+                "rotateDeg": 20,
+                "scale": 1,
+                "spriteId": "lemongrass",
+                "xPct": 76,
+                "yPct": 50,
+              },
+              {
+                "from": "left",
+                "id": "l81",
+                "label": "Lát dứa",
+                "rotateDeg": 0,
+                "scale": 0.7,
+                "spriteId": "pineapple-enzyme",
+                "xPct": 26,
+                "yPct": 62,
+              },
+            ],
+            "title": "Tinh dầu sả",
+          },
+          {
+            "body": "Nước rửa chén sinh học, chai 1L hoặc can 5L.",
+            "layers": [
+              {
+                "from": "top",
+                "id": "l82",
+                "label": "Giọt nước",
+                "rotateDeg": 0,
+                "scale": 1.1,
+                "spriteId": "water-droplet",
+                "xPct": 50,
+                "yPct": 24,
+              },
+              {
+                "from": "bottom",
+                "id": "l83",
+                "label": "Lát dứa",
+                "rotateDeg": 0,
+                "scale": 0.7,
+                "spriteId": "pineapple-enzyme",
+                "xPct": 34,
+                "yPct": 70,
+              },
+            ],
+            "title": "Nước rửa chén sinh học",
+          },
+          {
+            "body": "Một sản phẩm cho gian bếp.",
+            "layers": [
+              {
+                "from": "left",
+                "id": "l84",
+                "label": "Sả chanh",
+                "rotateDeg": 0,
+                "scale": 0.8,
+                "spriteId": "lemongrass",
+                "xPct": 24,
+                "yPct": 30,
+              },
+              {
+                "from": "right",
+                "id": "l85",
+                "label": "Giọt nước",
+                "rotateDeg": 0,
+                "scale": 0.8,
+                "spriteId": "water-droplet",
+                "xPct": 78,
+                "yPct": 66,
+              },
+            ],
+            "title": "Cho gian bếp",
+          },
+        ],
+      },
+      {
+        "closing": "Nước rửa chén sinh học Fuwa3e",
+        "kind": "hud_callouts",
+        "points": [
+          {
+            "id": "h1",
+            "label": "Enzyme dứa lên men",
+            "side": "left",
+            "xPct": 26,
+            "yPct": 32,
+          },
+          {
+            "id": "h2",
+            "label": "Tinh dầu sả",
+            "side": "right",
+            "xPct": 74,
+            "yPct": 52,
+          },
+          {
+            "id": "h3",
+            "label": "Nước cất",
+            "side": "left",
+            "xPct": 26,
+            "yPct": 70,
+          },
+        ],
+      },
+    ],
+    "version": 1,
+  },
+}
+`;
+
+exports[`story v1 không đổi > preset nuoc-rua-chen-fuwa3e-3-8l: kết quả parse y như bản trước (snapshot), có hoặc không allowV2 1`] = `
+{
+  "ok": true,
+  "value": {
+    "enabled": true,
+    "scenes": [
+      {
+        "kind": "ingredient_assembly",
+        "steps": [
+          {
+            "body": "Enzyme từ vỏ dứa lên men đồng hành cùng bạn sau mỗi bữa cơm gia đình.",
+            "layers": [
+              {
+                "from": "top",
+                "id": "p107",
+                "label": "Vỏ dứa",
+                "rotateDeg": -15,
+                "scale": 1.1,
+                "spriteId": "pineapple-enzyme",
+                "xPct": 30,
+                "yPct": 24,
+              },
+            ],
+            "title": "Món quà của trái dứa",
+          },
+          {
+            "body": "Hương dứa nhẹ nhàng ở lại bên bồn rửa sau mỗi bữa ăn.",
+            "layers": [
+              {
+                "from": "right",
+                "id": "p108",
+                "label": "Hương dứa",
+                "rotateDeg": 10,
+                "scale": 0.9,
+                "spriteId": "pineapple-enzyme",
+                "xPct": 74,
+                "yPct": 30,
+              },
+            ],
+            "title": "Thoang thoảng hương dứa",
+          },
+          {
+            "body": "Can 3,8L dành cho những căn bếp dùng nhiều mỗi ngày.",
+            "layers": [],
+            "title": "Can lớn cho nhà đông người",
+          },
+        ],
+      },
+      {
+        "closing": "Bữa cơm xong, bồn rửa cũng nhẹ lòng",
+        "kind": "hud_callouts",
+        "points": [
+          {
+            "id": "h1",
+            "label": "Enzyme vỏ dứa lên men",
+            "side": "left",
+            "xPct": 26,
+            "yPct": 34,
+          },
+          {
+            "id": "h2",
+            "label": "Hương dứa",
+            "side": "right",
+            "xPct": 74,
+            "yPct": 52,
+          },
+          {
+            "id": "h3",
+            "label": "Can 3,8L",
+            "side": "left",
+            "xPct": 26,
+            "yPct": 72,
+          },
+        ],
+      },
+    ],
+    "version": 1,
+  },
+}
+`;
+
+exports[`story v1 không đổi > preset nuoc-rua-chen-fuwa3e-100ml: kết quả parse y như bản trước (snapshot), có hoặc không allowV2 1`] = `
+{
+  "ok": true,
+  "value": {
+    "enabled": true,
+    "scenes": [
+      {
+        "kind": "ingredient_assembly",
+        "steps": [
+          {
+            "body": "Enzyme từ vỏ dứa lên men đồng hành cùng bạn sau mỗi bữa cơm gia đình.",
+            "layers": [
+              {
+                "from": "top",
+                "id": "p111",
+                "label": "Vỏ dứa",
+                "rotateDeg": -15,
+                "scale": 1.1,
+                "spriteId": "pineapple-enzyme",
+                "xPct": 30,
+                "yPct": 24,
+              },
+            ],
+            "title": "Món quà của trái dứa",
+          },
+          {
+            "body": "Hương dứa nhẹ nhàng ở lại bên bồn rửa sau mỗi bữa ăn.",
+            "layers": [
+              {
+                "from": "right",
+                "id": "p112",
+                "label": "Hương dứa",
+                "rotateDeg": 10,
+                "scale": 0.9,
+                "spriteId": "pineapple-enzyme",
+                "xPct": 74,
+                "yPct": 30,
+              },
+            ],
+            "title": "Thoang thoảng hương dứa",
+          },
+          {
+            "body": "Chai 100ml nhỏ gọn, mang theo khi bạn cần.",
+            "layers": [],
+            "title": "Gọn để mang theo",
+          },
+        ],
+      },
+      {
+        "closing": "Bữa cơm xong, bồn rửa cũng nhẹ lòng",
+        "kind": "hud_callouts",
+        "points": [
+          {
+            "id": "h1",
+            "label": "Enzyme vỏ dứa lên men",
+            "side": "left",
+            "xPct": 26,
+            "yPct": 34,
+          },
+          {
+            "id": "h2",
+            "label": "Hương dứa",
+            "side": "right",
+            "xPct": 74,
+            "yPct": 52,
+          },
+          {
+            "id": "h3",
+            "label": "Chai 100ml",
+            "side": "left",
+            "xPct": 26,
+            "yPct": 72,
+          },
+        ],
+      },
+    ],
+    "version": 1,
+  },
+}
+`;
+
+exports[`story v1 không đổi > preset nuoc-rua-chen-fuwa3e-500ml: kết quả parse y như bản trước (snapshot), có hoặc không allowV2 1`] = `
+{
+  "ok": true,
+  "value": {
+    "enabled": true,
+    "scenes": [
+      {
+        "kind": "ingredient_assembly",
+        "steps": [
+          {
+            "body": "Enzyme từ vỏ dứa lên men đồng hành cùng bạn sau mỗi bữa cơm gia đình.",
+            "layers": [
+              {
+                "from": "top",
+                "id": "p109",
+                "label": "Vỏ dứa",
+                "rotateDeg": -15,
+                "scale": 1.1,
+                "spriteId": "pineapple-enzyme",
+                "xPct": 30,
+                "yPct": 24,
+              },
+            ],
+            "title": "Món quà của trái dứa",
+          },
+          {
+            "body": "Hương dứa nhẹ nhàng ở lại bên bồn rửa sau mỗi bữa ăn.",
+            "layers": [
+              {
+                "from": "right",
+                "id": "p110",
+                "label": "Hương dứa",
+                "rotateDeg": 10,
+                "scale": 0.9,
+                "spriteId": "pineapple-enzyme",
+                "xPct": 74,
+                "yPct": 30,
+              },
+            ],
+            "title": "Thoang thoảng hương dứa",
+          },
+          {
+            "body": "Chai 500ml cho bồn rửa hằng ngày của bạn.",
+            "layers": [],
+            "title": "Chai vừa tay",
+          },
+        ],
+      },
+      {
+        "closing": "Bữa cơm xong, bồn rửa cũng nhẹ lòng",
+        "kind": "hud_callouts",
+        "points": [
+          {
+            "id": "h1",
+            "label": "Enzyme vỏ dứa lên men",
+            "side": "left",
+            "xPct": 26,
+            "yPct": 34,
+          },
+          {
+            "id": "h2",
+            "label": "Hương dứa",
+            "side": "right",
+            "xPct": 74,
+            "yPct": 52,
+          },
+          {
+            "id": "h3",
+            "label": "Chai 500ml",
+            "side": "left",
+            "xPct": 26,
+            "yPct": 72,
+          },
+        ],
+      },
+    ],
+    "version": 1,
+  },
+}
+`;
+
+exports[`story v1 không đổi > preset nuoc-tam-goi-be-cobote: kết quả parse y như bản trước (snapshot), có hoặc không allowV2 1`] = `
+{
+  "ok": true,
+  "value": {
+    "enabled": true,
+    "scenes": [
+      {
+        "kind": "ingredient_assembly",
+        "steps": [
+          {
+            "body": "Thảo dược trong nước tắm gội dành cho bé.",
+            "layers": [
+              {
+                "from": "top",
+                "id": "l31",
+                "label": "Thảo dược",
+                "rotateDeg": -15,
+                "scale": 1,
+                "spriteId": "ocimum-leaf",
+                "xPct": 30,
+                "yPct": 24,
+              },
+              {
+                "from": "left",
+                "id": "l32",
+                "label": "Thảo dược",
+                "rotateDeg": 20,
+                "scale": 0.8,
+                "spriteId": "centella-leaf",
+                "xPct": 22,
+                "yPct": 56,
+              },
+            ],
+            "title": "Nguyên liệu chính",
+          },
+          {
+            "body": "Một sản phẩm dùng cho cả tắm và gội.",
+            "layers": [
+              {
+                "from": "right",
+                "id": "l33",
+                "label": "Giọt nước",
+                "rotateDeg": 0,
+                "scale": 1,
+                "spriteId": "water-droplet",
+                "xPct": 74,
+                "yPct": 30,
+              },
+              {
+                "from": "top",
+                "id": "l34",
+                "label": "Giọt nước",
+                "rotateDeg": 0,
+                "scale": 0.7,
+                "spriteId": "water-droplet",
+                "xPct": 60,
+                "yPct": 58,
+              },
+            ],
+            "title": "Tắm và gội",
+          },
+          {
+            "body": "Tắm gội 2 trong 1 trong một chai.",
+            "layers": [
+              {
+                "from": "right",
+                "id": "l35",
+                "label": "Thảo dược",
+                "rotateDeg": 20,
+                "scale": 0.9,
+                "spriteId": "ocimum-leaf",
+                "xPct": 76,
+                "yPct": 50,
+              },
+              {
+                "from": "left",
+                "id": "l36",
+                "label": "Giọt nước",
+                "rotateDeg": 0,
+                "scale": 0.8,
+                "spriteId": "water-droplet",
+                "xPct": 26,
+                "yPct": 60,
+              },
+            ],
+            "title": "Hai trong một",
+          },
+          {
+            "body": "Chai 250ml của Cobote.",
+            "layers": [
+              {
+                "from": "top",
+                "id": "l37",
+                "label": "Giọt nước",
+                "rotateDeg": 0,
+                "scale": 1.1,
+                "spriteId": "water-droplet",
+                "xPct": 50,
+                "yPct": 24,
+              },
+            ],
+            "title": "Chai 250ml",
+          },
+          {
+            "body": "Dành cho giờ tắm của bé.",
+            "layers": [
+              {
+                "from": "left",
+                "id": "l38",
+                "label": "Thảo dược",
+                "rotateDeg": 0,
+                "scale": 0.8,
+                "spriteId": "centella-leaf",
+                "xPct": 24,
+                "yPct": 30,
+              },
+              {
+                "from": "right",
+                "id": "l39",
+                "label": "Giọt nước",
+                "rotateDeg": 0,
+                "scale": 0.8,
+                "spriteId": "water-droplet",
+                "xPct": 78,
+                "yPct": 66,
+              },
+            ],
+            "title": "Giờ tắm của bé",
+          },
+        ],
+      },
+      {
+        "closing": "Nước tắm gội thảo dược cho bé",
+        "kind": "hud_callouts",
+        "points": [
+          {
+            "id": "h1",
+            "label": "Thảo dược",
+            "side": "left",
+            "xPct": 26,
+            "yPct": 34,
+          },
+          {
+            "id": "h2",
+            "label": "Tắm gội 2 trong 1",
+            "side": "right",
+            "xPct": 74,
+            "yPct": 54,
+          },
+          {
+            "id": "h3",
+            "label": "Chai 250ml",
+            "side": "left",
+            "xPct": 26,
+            "yPct": 72,
+          },
+        ],
+      },
+    ],
+    "version": 1,
+  },
+}
+`;
+
+exports[`story v1 không đổi > preset serum-duong-am-visante: kết quả parse y như bản trước (snapshot), có hoặc không allowV2 1`] = `
+{
+  "ok": true,
+  "value": {
+    "enabled": true,
+    "scenes": [
+      {
+        "kind": "ingredient_assembly",
+        "steps": [
+          {
+            "body": "Rau má, hyaluronic acid và lô hội có trong công thức serum.",
+            "layers": [
+              {
+                "from": "top",
+                "id": "l11",
+                "label": "Lá rau má",
+                "rotateDeg": -15,
+                "scale": 1.1,
+                "spriteId": "centella-leaf",
+                "xPct": 30,
+                "yPct": 24,
+              },
+              {
+                "from": "left",
+                "id": "l12",
+                "label": "Lá rau má",
+                "rotateDeg": 20,
+                "scale": 0.8,
+                "spriteId": "centella-leaf",
+                "xPct": 22,
+                "yPct": 56,
+              },
+            ],
+            "title": "Nguyên liệu chính",
+          },
+          {
+            "body": "Chiết xuất rau má đứng đầu danh sách thành phần.",
+            "layers": [
+              {
+                "from": "right",
+                "id": "l13",
+                "label": "Lá rau má",
+                "rotateDeg": 10,
+                "scale": 1,
+                "spriteId": "centella-leaf",
+                "xPct": 74,
+                "yPct": 30,
+              },
+              {
+                "from": "top",
+                "id": "l14",
+                "label": "Giọt nước",
+                "rotateDeg": 0,
+                "scale": 0.8,
+                "spriteId": "water-droplet",
+                "xPct": 60,
+                "yPct": 56,
+              },
+            ],
+            "title": "Chiết xuất rau má",
+          },
+          {
+            "body": "Hyaluronic Acid và chiết xuất lô hội đi cùng.",
+            "layers": [
+              {
+                "from": "right",
+                "id": "l15",
+                "label": "Giọt nước",
+                "rotateDeg": 0,
+                "scale": 1,
+                "spriteId": "water-droplet",
+                "xPct": 76,
+                "yPct": 50,
+              },
+              {
+                "from": "left",
+                "id": "l16",
+                "label": "Giọt nước",
+                "rotateDeg": 0,
+                "scale": 0.7,
+                "spriteId": "water-droplet",
+                "xPct": 26,
+                "yPct": 58,
+              },
+            ],
+            "title": "Hyaluronic Acid",
+          },
+          {
+            "body": "Serum dưỡng ẩm Visante, có chai 30ml và 50ml.",
+            "layers": [
+              {
+                "from": "top",
+                "id": "l17",
+                "label": "Giọt nước",
+                "rotateDeg": 0,
+                "scale": 1.1,
+                "spriteId": "water-droplet",
+                "xPct": 50,
+                "yPct": 22,
+              },
+              {
+                "from": "bottom",
+                "id": "l18",
+                "label": "Lá rau má",
+                "rotateDeg": -30,
+                "scale": 0.7,
+                "spriteId": "centella-leaf",
+                "xPct": 66,
+                "yPct": 72,
+              },
+            ],
+            "title": "Serum dưỡng ẩm",
+          },
+          {
+            "body": "Một bước dưỡng ẩm trong thói quen chăm da.",
+            "layers": [
+              {
+                "from": "left",
+                "id": "l19",
+                "label": "Lá rau má",
+                "rotateDeg": 0,
+                "scale": 0.9,
+                "spriteId": "centella-leaf",
+                "xPct": 24,
+                "yPct": 30,
+              },
+              {
+                "from": "right",
+                "id": "l20",
+                "label": "Giọt nước",
+                "rotateDeg": 0,
+                "scale": 0.8,
+                "spriteId": "water-droplet",
+                "xPct": 78,
+                "yPct": 64,
+              },
+            ],
+            "title": "Một bước chăm da",
+          },
+        ],
+      },
+      {
+        "closing": "Serum dưỡng ẩm Visante",
+        "kind": "hud_callouts",
+        "points": [
+          {
+            "id": "h1",
+            "label": "Chiết xuất rau má",
+            "side": "left",
+            "xPct": 26,
+            "yPct": 30,
+          },
+          {
+            "id": "h2",
+            "label": "Hyaluronic Acid",
+            "side": "right",
+            "xPct": 74,
+            "yPct": 46,
+          },
+          {
+            "id": "h3",
+            "label": "Chiết xuất lô hội",
+            "side": "left",
+            "xPct": 26,
+            "yPct": 66,
+          },
+        ],
+      },
+    ],
+    "version": 1,
+  },
+}
+`;

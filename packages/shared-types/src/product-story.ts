@@ -1,3 +1,6 @@
+import { claimsIn } from './copy-claims-guard';
+import { ECO_FACT_KIND_NAMES } from './analytics';
+
 /**
  * Cấu hình câu chuyện sản phẩm (cột Product.storyConfig). Nguồn kiểu và bộ kiểm duy nhất: API kiểm trước khi ghi,
  * app-core dùng để dựng preset, hai app chỉ vẽ kết quả đã qua `parseStoryConfig`.
@@ -95,7 +98,64 @@ export interface ProductStoryConfig {
   scenes: StoryScene[];
 }
 
+/** Khoá cờ (system-config) bật khung v2. Tắt thì `parseStoryConfig` mặc định từ chối version 2. */
+export const STORY_V2_FLAG = 'product_story.v2_enabled';
+
+export const STORY_V2_LIMITS = {
+  maxScenes: 6,
+  maxFacts: 6,
+  maxSteps: 6,
+  maxRightsNote: 200,
+} as const;
+
+/** Nguồn của một bước quy trình hoặc cách dùng: ảnh bao bì hoặc tài liệu, kèm ghi chú quyền dùng. Không có thì bước bị từ chối. */
+export type StorySourceKind = 'packaging_image' | 'document';
+export interface StorySource {
+  kind: StorySourceKind;
+  /** Chỉ https hoặc ảnh đã đăng ký (cùng luật với `imageUrl`). */
+  url: string;
+  /** Ghi chú quyền dùng (ai cho phép, giấy tờ nào). Nội bộ, không vẽ ra màn khách. */
+  rightsNote: string;
+}
+
+export interface SourcedStep {
+  title: string;
+  body: string;
+  source: StorySource;
+}
+
+/** Cách vẽ sự thật: thanh, vòng hoặc con số. Chữ và số lấy từ ProductEcoFact đã duyệt, không nhập tay. */
+export type StoryFactDisplay = 'bar' | 'ring' | 'number';
+export const STORY_FACT_DISPLAYS: readonly StoryFactDisplay[] = ['bar', 'ring', 'number'];
+
+/** Tham chiếu một sự thật: đúng một trong `ecoFactId` (một dòng cụ thể) hoặc `ecoFactKind` (mọi dòng đã duyệt của loại đó). */
+export type StoryFactRef = { ecoFactId: string; ecoFactKind?: undefined } | { ecoFactKind: (typeof ECO_FACT_KIND_NAMES)[number]; ecoFactId?: undefined };
+
+/** Phần của Brand được phép hiện; chữ lấy từ Brand.story, origin, storyImages, không nhận chữ tự do ở đây. */
+export type BrandOriginField = 'story' | 'origin' | 'storyImages';
+export const BRAND_ORIGIN_FIELDS: readonly BrandOriginField[] = ['story', 'origin', 'storyImages'];
+
+export type StorySceneV2 =
+  | StoryScene
+  | { kind: 'facts_infographic'; display: StoryFactDisplay; facts: StoryFactRef[] }
+  | { kind: 'brand_origin'; show: BrandOriginField[] }
+  | { kind: 'process_timeline'; steps: SourcedStep[] }
+  | { kind: 'usage_steps'; steps: SourcedStep[] };
+
+export interface ProductStoryConfigV2 {
+  version: 2;
+  enabled: boolean;
+  cutoutUrl?: string;
+  imageFrame?: StoryImageFrame;
+  scenes: StorySceneV2[];
+}
+
 export type ParseStoryResult = { ok: true; value: ProductStoryConfig } | { ok: false; error: string };
+export type ParseStoryResultAny = { ok: true; value: ProductStoryConfig | ProductStoryConfigV2 } | { ok: false; error: string };
+export interface ParseStoryOptions {
+  /** Cờ `product_story.v2_enabled`. Mặc định tắt: version 2 bị từ chối. */
+  allowV2?: boolean;
+}
 
 const AMBIENTS: readonly StoryAmbient[] = ['leaf', 'amber', 'rose', 'sky', 'sand'];
 const FROMS: readonly StoryFrom[] = ['top', 'left', 'right', 'bottom'];
@@ -211,27 +271,128 @@ function scene(raw: unknown): StoryScene {
   return fail('loại cảnh không hợp lệ');
 }
 
+const noExtraKeys = (o: Record<string, unknown>, allowed: readonly string[], what: string): void => {
+  for (const k of Object.keys(o)) if (!allowed.includes(k)) fail(`${what} chỉ nhận tham chiếu, không nhận chữ hay số nhập tay ("${k.slice(0, 20)}")`);
+};
+
+/** Chữ khách thấy ở bước: qua `claimsIn` (y tế, chứng nhận, tự nhiên, con số phần trăm...). */
+function claimFreeText(v: unknown, max: number, what: string, required: boolean): string {
+  const t = text(v, max, what, required);
+  if (t === '') return t;
+  if (claimsIn(t).length > 0) fail(`${what} chứa lời tuyên bố cần giấy tờ (y tế, chứng nhận, an toàn...). Gắn sự thật đã duyệt thay vì viết tay`);
+  return t;
+}
+
+function source(raw: unknown, what: string): StorySource {
+  if (!isObj(raw)) return fail(`${what} thiếu nguồn (ảnh bao bì hoặc tài liệu)`);
+  noExtraKeys(raw, ['kind', 'url', 'rightsNote'], 'nguồn');
+  if (raw.kind !== 'packaging_image' && raw.kind !== 'document') fail(`${what}: loại nguồn phải là ảnh bao bì hoặc tài liệu`);
+  return {
+    kind: raw.kind as StorySourceKind,
+    url: url(raw.url, `${what}: link nguồn`),
+    rightsNote: text(raw.rightsNote, STORY_V2_LIMITS.maxRightsNote, `${what}: ghi chú quyền dùng`),
+  };
+}
+
+function sourcedSteps(raw: unknown): SourcedStep[] {
+  const steps = arr(raw, STORY_V2_LIMITS.maxSteps, 'bước');
+  if (steps.length === 0) fail('cần ít nhất một bước');
+  return steps.map((st, i): SourcedStep => {
+    if (!isObj(st)) return fail('bước không hợp lệ');
+    const what = `bước ${i + 1}`;
+    return {
+      title: claimFreeText(st.title, STORY_LIMITS.maxLabel, `${what}: tiêu đề`, true),
+      body: claimFreeText(st.body, STORY_LIMITS.maxBody, `${what}: nội dung`, false),
+      source: source(st.source, what),
+    };
+  });
+}
+
+function sceneV2(raw: unknown): StorySceneV2 {
+  if (!isObj(raw)) return fail('cảnh không hợp lệ');
+  if (raw.kind === 'facts_infographic') {
+    noExtraKeys(raw, ['kind', 'display', 'facts'], 'cảnh sự thật');
+    if (!STORY_FACT_DISPLAYS.includes(raw.display as StoryFactDisplay)) fail('kiểu hiển thị sự thật không hợp lệ');
+    const refs = arr(raw.facts, STORY_V2_LIMITS.maxFacts, 'sự thật');
+    if (refs.length === 0) fail('cảnh sự thật cần ít nhất một tham chiếu');
+    const facts = refs.map((f): StoryFactRef => {
+      if (!isObj(f)) return fail('tham chiếu sự thật không hợp lệ');
+      noExtraKeys(f, ['ecoFactId', 'ecoFactKind'], 'cảnh sự thật');
+      const hasId = f.ecoFactId !== undefined;
+      const hasKind = f.ecoFactKind !== undefined;
+      if (hasId === hasKind) return fail('mỗi tham chiếu cần đúng một trong ecoFactId hoặc ecoFactKind');
+      if (hasId) {
+        if (typeof f.ecoFactId !== 'string' || !/^[A-Za-z0-9_-]{1,64}$/.test(f.ecoFactId)) return fail('ecoFactId không hợp lệ');
+        return { ecoFactId: f.ecoFactId };
+      }
+      if (!ECO_FACT_KIND_NAMES.includes(f.ecoFactKind as (typeof ECO_FACT_KIND_NAMES)[number])) return fail('loại sự thật không hợp lệ');
+      return { ecoFactKind: f.ecoFactKind as (typeof ECO_FACT_KIND_NAMES)[number] };
+    });
+    return { kind: 'facts_infographic', display: raw.display as StoryFactDisplay, facts };
+  }
+  if (raw.kind === 'brand_origin') {
+    noExtraKeys(raw, ['kind', 'show'], 'cảnh nhãn hàng');
+    const show = arr(raw.show, BRAND_ORIGIN_FIELDS.length * 2, 'phần nhãn hàng');
+    if (show.length === 0) fail('cảnh nhãn hàng cần ít nhất một phần');
+    const out: BrandOriginField[] = [];
+    for (const f of show) {
+      if (!BRAND_ORIGIN_FIELDS.includes(f as BrandOriginField)) fail('phần nhãn hàng không hợp lệ');
+      if (!out.includes(f as BrandOriginField)) out.push(f as BrandOriginField);
+    }
+    return { kind: 'brand_origin', show: out };
+  }
+  if (raw.kind === 'process_timeline') {
+    noExtraKeys(raw, ['kind', 'steps'], 'cảnh quy trình');
+    return { kind: 'process_timeline', steps: sourcedSteps(raw.steps) };
+  }
+  if (raw.kind === 'usage_steps') {
+    noExtraKeys(raw, ['kind', 'steps'], 'cảnh cách dùng');
+    return { kind: 'usage_steps', steps: sourcedSteps(raw.steps) };
+  }
+  return scene(raw);
+}
+
 /**
  * Kiểm nghiêm một giá trị chưa tin cậy (body admin, cột Json cũ). Bỏ khoá lạ, kẹp toạ độ về 0–100, từ chối vượt giới hạn,
  * chỉ nhận ảnh https hoặc `/api/...`. Không ném lỗi: luôn trả `{ ok }`.
+ * Version 1 như cũ. Version 2 chỉ nhận khi `opts.allowV2` (cờ `product_story.v2_enabled`); mặc định tắt nên người gọi cũ
+ * vẫn nhận kiểu `ProductStoryConfig` và không bao giờ gặp v2.
  */
-export function parseStoryConfig(raw: unknown): ParseStoryResult {
+export function parseStoryConfig(raw: unknown, opts?: { allowV2?: false }): ParseStoryResult;
+export function parseStoryConfig(raw: unknown, opts: ParseStoryOptions): ParseStoryResultAny;
+export function parseStoryConfig(raw: unknown, opts: ParseStoryOptions = {}): ParseStoryResultAny {
   try {
     if (!isObj(raw)) return fail('cấu hình phải là đối tượng');
     if (JSON.stringify(raw).length > STORY_LIMITS.maxJsonBytes) fail('cấu hình quá lớn (tối đa 16 KB)');
+    const v2 = raw.version === 2;
+    if (v2 && opts.allowV2) return parseV2(raw);
+    if (v2) fail('câu chuyện phiên bản 2 chưa được bật');
     if (raw.version !== 1) fail('phiên bản không hỗ trợ');
     const enabled = raw.enabled;
     if (typeof enabled !== 'boolean') return fail('enabled phải là true/false');
     const scenes = arr(raw.scenes, STORY_LIMITS.maxScenes, 'cảnh').map(scene);
     const value: ProductStoryConfig = { version: 1, enabled, scenes };
-    if (raw.cutoutUrl !== undefined && raw.cutoutUrl !== null) value.cutoutUrl = url(raw.cutoutUrl, 'cutoutUrl');
-    if (raw.imageFrame !== undefined && raw.imageFrame !== null) {
-      if (!STORY_IMAGE_FRAMES.includes(raw.imageFrame as StoryImageFrame)) fail('khung ảnh không hợp lệ');
-      value.imageFrame = raw.imageFrame as StoryImageFrame;
-    }
+    applyFrame(raw, value);
     return { ok: true, value };
   } catch (e) {
     if (e instanceof Bad) return { ok: false, error: e.message };
     throw e;
   }
+}
+
+function applyFrame(raw: Record<string, unknown>, value: { cutoutUrl?: string; imageFrame?: StoryImageFrame }): void {
+  if (raw.cutoutUrl !== undefined && raw.cutoutUrl !== null) value.cutoutUrl = url(raw.cutoutUrl, 'cutoutUrl');
+  if (raw.imageFrame !== undefined && raw.imageFrame !== null) {
+    if (!STORY_IMAGE_FRAMES.includes(raw.imageFrame as StoryImageFrame)) fail('khung ảnh không hợp lệ');
+    value.imageFrame = raw.imageFrame as StoryImageFrame;
+  }
+}
+
+function parseV2(raw: Record<string, unknown>): ParseStoryResultAny {
+  const enabled = raw.enabled;
+  if (typeof enabled !== 'boolean') return fail('enabled phải là true/false');
+  const scenes = arr(raw.scenes, STORY_V2_LIMITS.maxScenes, 'cảnh').map(sceneV2);
+  const value: ProductStoryConfigV2 = { version: 2, enabled, scenes };
+  applyFrame(raw, value);
+  return { ok: true, value };
 }
