@@ -26,6 +26,7 @@ import { CheckoutModule } from './modules/checkout/checkout.module';
 import { GuestCheckoutModule } from './modules/checkout/guest/guest-checkout.module';
 import { OrdersModule } from './modules/orders/orders.module';
 import { MeSummaryModule } from './modules/me-summary/me-summary.module';
+import { DataExportModule } from './modules/data-export/data-export.module';
 import { GameModule } from './modules/game/game.module';
 import { DailyCheckInModule } from './modules/daily-check-in/daily-check-in.module';
 import { FeedModule } from './modules/feed/feed.module';
@@ -101,6 +102,7 @@ import { throttlerRootModule } from './common/throttle/throttle.config';
     GuestCheckoutModule,
     OrdersModule,
     MeSummaryModule,
+    DataExportModule,
     GameModule,
     DailyCheckInModule,
     FeedModule,

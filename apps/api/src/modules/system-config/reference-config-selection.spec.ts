@@ -190,6 +190,7 @@ const APPROVED_LOADED_KEYS = [
     'loyalty.tier_drop_zns_template_id',
     'loyalty.tier_grace_days',
     'loyalty.vnd_per_point_redeem',
+    'me.data_export_enabled',
     'merchant.commission_pct',
     'merchant.confirm_sla_hours',
     'merchant.default_shipping_fee',

@@ -314,6 +314,7 @@ const RULES: Record<string, (key: string, v: unknown) => void> = {
   'reviews.upload_signed_enabled': assertBoolean,
   'reviews.upload_signed_required': assertBoolean,
   'legal.bct_badge_image_enabled': assertBoolean,
+  'me.data_export_enabled': assertBoolean,
   'admin.review_funnel_enabled': assertBoolean,
   'reviews.shop_reply_bulk_enabled': assertBoolean,
   'admin.campaign_watch_enabled': assertBoolean,

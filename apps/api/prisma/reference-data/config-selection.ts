@@ -12,6 +12,7 @@ import type { ConfigSeed } from '../../src/modules/system-config/config-seed';
 export const REFERENCE_CONFIG_PREFIXES: readonly string[] = [
   'admin',
   'campaign',
+  'me',
   'loyalty',
   'voucher',
   'coupon',
@@ -170,6 +171,7 @@ const TET_LANDING = 'src/modules/campaigns/tet-landing.ts';
 const REMARKETING = 'src/modules/lifecycle/remarketing.service.ts';
 const COUPON_ABUSE = 'src/modules/coupons/coupon-abuse.ts';
 const SALE_1212 = 'src/modules/campaigns/sale-1212.ts';
+const DATA_EXPORT = 'src/modules/data-export/data-export.service.ts';
 const FEED = 'src/modules/feed/community-feed.service.ts';
 const PUBLIC_CONFIG = 'src/modules/system-config/public-config.ts';
 const COMMISSION_RATE = 'src/modules/affiliate/commission-rate-csv.ts';
@@ -196,6 +198,8 @@ export const EXTRA_CONFIGS: readonly ExtraConfig[] = [
   // Công tắc tắt khẩn cấp nhắc giỏ bỏ dở (tubu-w109-01): mặc định BẬT, đúng hành vi cũ; chủ tắt ở tab Cấu hình khi cần.
   { key: 'remarketing.cart_abandon_enabled', value: true, category: 'remarketing', description: 'Bật nhắc giỏ hàng bỏ dở (công tắc tắt khẩn cấp). Tắt thì cron nhắc giỏ không gửi gì; báo cáo bỏ giỏ vẫn đọc được.', fallbackSource: { file: REMARKETING, text: 'config.get<unknown>(CART_ABANDON_ENABLED_KEY, true)' } },
   { key: 'coupon.abuse_guard_mode', value: 'report', category: 'coupon', description: 'Chống một người dùng mã "mỗi khách N lần" bằng nhiều tài khoản cùng số điện thoại hoặc địa chỉ giao. "off": tắt. "report" (mặc định): ghi nhận và hiện ở thẻ báo cáo của tab Mã giảm giá, KHÔNG chặn. "block": từ chối đặt đơn kèm lời nhắn bỏ mã (khách vẫn đặt được khi bỏ mã). Bật "block" sau khi xem báo cáo vài ngày để chắc không chặn nhầm người cùng nhà.', fallbackSource: { file: COUPON_ABUSE, text: "export const COUPON_ABUSE_DEFAULT_MODE: CouponAbuseMode = 'report';" } },
+  // Xuất dữ liệu cá nhân của khách (tubu-w357, TB-91): mặc định TẮT; tắt thì GET /me/data-export trả 404.
+  { key: 'me.data_export_enabled', value: false, category: 'me', description: 'Bật xuất dữ liệu cá nhân của khách (GET /me/data-export): hồ sơ, địa chỉ, đơn hàng, đánh giá, lịch sử điểm và ví của CHÍNH khách, mỗi khách một lần mỗi 24 giờ. Tắt thì API trả 404.', fallbackSource: { file: DATA_EXPORT, text: 'config.get<boolean>(DATA_EXPORT_ENABLED_KEY, false)' } },
   // Trang landing Tết /tet (tubu-w99): mặc định TẮT, chữ mùa chờ chủ duyệt; khoá chưa bật thì /tet trả 404 và không vào sitemap.
   { key: 'campaign.tet_landing_enabled', value: false, category: 'campaign', description: 'Bật trang landing Tết /tet trên web (khối combo Tết, đếm ngược, banner mã giảm giá). Tắt thì /tet trả 404 và không có trong sitemap. Chỉ bật sau khi chủ duyệt chữ mùa.', fallbackSource: { file: TET_LANDING, text: 'config.get<unknown>(TET_LANDING_ENABLED_KEY, false)' } },
   { key: 'campaign.tet_landing_countdown_to', value: '2026-12-12T16:59:59.000Z', category: 'campaign', description: 'Mốc đếm ngược trên /tet, dạng ISO (UTC). Mặc định 23:59:59 ngày 12/12/2026 giờ Việt Nam. Qua mốc thì khối đếm ngược ẩn.', fallbackSource: { file: TET_LANDING, text: "export const TET_DEFAULT_COUNTDOWN_TO = '2026-12-12T16:59:59.000Z';" } },
