@@ -1,3 +1,4 @@
+import { SOLD_EXTERNAL_MAX } from './sold-external-guard';
 import { BadRequestException, ConflictException, Logger, NotFoundException } from '@nestjs/common';
 import { BOUGHT_TOGETHER_MIN_ORDERS, CatalogService } from './catalog.service';
 import type { PrismaService } from '../../prisma/prisma.service';
@@ -830,16 +831,18 @@ describe('CatalogService — "đã bán" (soldExternal + soldApp)', () => {
   describe('setSoldExternal: kiểm hợp lệ, giữ bước nhảy, ghi sổ (W201)', () => {
     const ACTOR = { actorId: 'admin1' };
     const make = (opts: { variations?: { sku: string; productId: string }[]; products?: { id: string; name?: string; soldExternal: number }[] } = {}) => {
-      const prisma = {
+      const prisma: Record<string, unknown> = {
         variation: { findMany: jest.fn().mockResolvedValue(opts.variations ?? []) },
         product: {
           findMany: jest.fn().mockResolvedValue((opts.products ?? []).map((p) => ({ name: p.id.toUpperCase(), ...p }))),
           updateMany: jest.fn(() => Promise.resolve({ count: 1 })),
         },
         adminAuditLog: { create: jest.fn((x: unknown) => Promise.resolve(x)) },
-        $transaction: jest.fn((ops: unknown[]) => Promise.all(ops)),
-      } as unknown as PrismaService;
-      return { prisma, svc: new CatalogService(prisma) };
+        // Giao dịch tương tác: chạy callback với chính mock; ném trong callback = huỷ cả lô (không tạo dòng sổ).
+        $transaction: jest.fn((fn: (tx: unknown) => Promise<unknown>) => fn(prisma)),
+      };
+      const typed = prisma as unknown as PrismaService;
+      return { prisma: typed, svc: new CatalogService(typed) };
     };
 
     it('gom 1 findMany SKU + 1 findMany số đang lưu (không N+1), ghi qua $transaction kèm MỘT dòng sổ cho lô', async () => {
@@ -971,6 +974,20 @@ describe('CatalogService — "đã bán" (soldExternal + soldApp)', () => {
       const { prisma, svc } = make({ variations: [{ sku: 'A', productId: 'p1' }], products: [{ id: 'p1', soldExternal: 1000 }] });
       (prisma as any).product.updateMany.mockResolvedValueOnce({ count: 0 });
       await expect(svc.setSoldExternal([{ sku: 'A', count: 1200 }], ACTOR)).rejects.toBeInstanceOf(ConflictException);
+    });
+
+    it('một dòng của lô không ghi được → 409 và KHÔNG có dòng sổ nào cho lô đó (sổ không ghi thay đổi chưa được áp)', async () => {
+      const { prisma, svc } = make({
+        variations: [{ sku: 'A', productId: 'p1' }, { sku: 'B', productId: 'p2' }],
+        products: [{ id: 'p1', soldExternal: 500 }, { id: 'p2', soldExternal: 10 }],
+      });
+      (prisma as any).product.updateMany.mockResolvedValueOnce({ count: 0 });
+      await expect(svc.setSoldExternal([{ sku: 'A', count: 900 }, { sku: 'B', count: 20 }], ACTOR)).rejects.toBeInstanceOf(ConflictException);
+      expect((prisma as any).adminAuditLog.create).not.toHaveBeenCalled();
+    });
+
+    it('trần số đã bán thấp hơn trần Int để soldExternal + soldApp không tràn int4', () => {
+      expect(SOLD_EXTERNAL_MAX + 100_000_000).toBeLessThan(2_147_483_647);
     });
   });
 

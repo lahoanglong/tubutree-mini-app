@@ -200,6 +200,13 @@ type CardRow = {
 };
 
 @Injectable()
+/** Ném trong giao dịch ghi số đã bán khi có dòng không ghi được, để Postgres huỷ cả lô (kể cả dòng sổ). */
+class SoldExternalLostError extends Error {
+  constructor(readonly lost: number) {
+    super('sold-external-lost');
+  }
+}
+
 export class CatalogService {
   private readonly logger = new Logger(CatalogService.name);
 
@@ -1726,22 +1733,35 @@ export class CatalogService {
     let updated = 0;
     for (let i = 0; i < changes.length; i += BATCH_SIZE) {
       const batch = changes.slice(i, i + BATCH_SIZE);
-      const results = await this.prisma.$transaction([
-        // Chỉ ghi khi số đang lưu vẫn là số đã đọc: import khác chen giữa thì không đè mù, sổ không ghi `from` sai.
-        ...batch.map((c) => this.prisma.product.updateMany({ where: { id: c.productId, soldExternal: c.from }, data: { soldExternal: c.to } })),
-        this.prisma.adminAuditLog.create({
-          data: {
-            actorId: opts.actorId,
-            action: SOLD_EXTERNAL_AUDIT_ACTION,
-            targetType: 'PRODUCT',
-            targetIds: batch.map((c) => c.productId),
-            payload: { confirmedJump: opts.confirmJump === true, changes: batch.map((c) => ({ productId: c.productId, skus: c.skus, from: c.from, to: c.to, jump: c.jump })) },
-          },
-        }),
-      ]);
-      const lost = results.slice(0, batch.length).filter((r) => (r as { count: number }).count !== 1).length;
+      // Giao dịch tương tác: dòng nào không ghi được (số đang lưu đã đổi) thì ném NGAY trong giao dịch để cả lô, gồm dòng sổ, được huỷ; sổ không bao giờ ghi thay đổi chưa được áp.
+      const lost = await this.prisma
+        .$transaction(async (tx) => {
+          let miss = 0;
+          const written: typeof batch = [];
+          for (const c of batch) {
+            // Chỉ ghi khi số đang lưu vẫn là số đã đọc: import khác chen giữa thì không đè mù, sổ không ghi `from` sai.
+            const r = await tx.product.updateMany({ where: { id: c.productId, soldExternal: c.from }, data: { soldExternal: c.to } });
+            if (r.count === 1) written.push(c);
+            else miss++;
+          }
+          if (miss > 0) throw new SoldExternalLostError(miss);
+          await tx.adminAuditLog.create({
+            data: {
+              actorId: opts.actorId,
+              action: SOLD_EXTERNAL_AUDIT_ACTION,
+              targetType: 'PRODUCT',
+              targetIds: written.map((c) => c.productId),
+              payload: { confirmedJump: opts.confirmJump === true, changes: written.map((c) => ({ productId: c.productId, skus: c.skus, from: c.from, to: c.to, jump: c.jump })) },
+            },
+          });
+          return 0;
+        })
+        .catch((e: unknown) => {
+          if (e instanceof SoldExternalLostError) return e.lost;
+          throw e;
+        });
       if (lost > 0) {
-        throw new ConflictException(`Có ${lost} sản phẩm vừa được sửa bởi lần nhập khác nên không ghi đè. Đã ghi ${updated + batch.length - lost} sản phẩm trước đó; mở lại số hiện tại rồi nhập lại phần còn lại.`);
+        throw new ConflictException(`Có ${lost} sản phẩm vừa được sửa bởi lần nhập khác nên lô này không được ghi (huỷ cả lô). Đã ghi ${updated} sản phẩm ở các lô trước; mở lại số hiện tại rồi nhập lại phần còn lại.`);
       }
       updated += batch.length;
     }

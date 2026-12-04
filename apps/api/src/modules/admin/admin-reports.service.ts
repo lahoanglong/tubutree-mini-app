@@ -114,7 +114,7 @@ export class AdminReportsService {
                COUNT(*) FILTER (WHERE o."reviewInvitedAt" IS NOT NULL)::int AS invited,
                COUNT(*) FILTER (WHERE EXISTS (SELECT 1 FROM reviews r WHERE r."orderId" = o.id AND r.source::text = 'APP'))::int AS reviewed,
                COUNT(*) FILTER (WHERE EXISTS (
-                 SELECT 1 FROM reviews r WHERE r."orderId" = o.id AND r.source::text = 'APP' AND (cardinality(r.images) > 0 OR r."videoUrl" IS NOT NULL)
+                 SELECT 1 FROM reviews r WHERE r."orderId" = o.id AND r.source::text = 'APP' AND (cardinality(r."imageVersions") > 0 OR r."videoUrl" IS NOT NULL)
                ))::int AS "withMedia"
         FROM orders o
         WHERE ${delivered}

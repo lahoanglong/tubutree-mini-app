@@ -5,8 +5,11 @@ export const SOLD_JUMP_RATIO = 2;
 /** Số "đã bán ngoài" của MỘT sản phẩm vượt mức này luôn cần xác nhận, kể cả lần nhập đầu từ 0 (gõ thừa số 0). */
 export const SOLD_JUMP_CEILING = 1_000_000;
 
-/** Trần của cột Int (Postgres) cho một sản phẩm; vượt thì lần ghi nổ giữa chừng sau khi các lô trước đã lưu. */
-export const SOLD_EXTERNAL_MAX = 2_147_483_647;
+/**
+ * Trần số đã bán ngoài cho một sản phẩm. Thấp hơn nhiều so với trần cột Int (2.147.483.647) vì danh sách và tìm kiếm của khách sắp theo
+ * `soldExternal + soldApp` (int4 + int4): cộng vượt trần Int thì truy vấn nổ "integer out of range" với mọi khách. 1 tỷ + số bán trong app vẫn còn dư xa.
+ */
+export const SOLD_EXTERNAL_MAX = 1_000_000_000;
 
 export type SoldJump = 'UP' | 'DOWN';
 
