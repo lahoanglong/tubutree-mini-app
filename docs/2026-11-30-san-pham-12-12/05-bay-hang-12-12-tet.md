@@ -143,7 +143,65 @@ Luật đã dùng:
 - Combo web giảm theo % (tệp 07 mục 3) tự tính theo giá mới. Ví dụ "Bếp sạch đón Tết" giờ rẻ hơn vì ngâm 3,8L đã hạ.
 - Giá Shopee là giá sau mã giảm. Bán trên web cùng mức này vẫn thu về nhiều hơn bán trên Shopee, vì web không mất phí sàn.
 - Câu "Giá trên tubutree.com không cao hơn sàn" hiện chỉ đúng với hàng Fuwa3e và Pineboo, cho các món có giá sàn chắc chắn. Chưa ghi câu này chung cho cả web.
-- Chưa làm, chờ chủ: hàng đối tác đắt hơn sàn (khoảng 13 món ở tệp 07 mục 2), giá Visante nghi nhập sai, chọn một giá chung cho 2 gian Shopee.
+- Chưa làm, chờ chủ: hàng đối tác đắt hơn sàn (khoảng 13 món ở tệp 07 mục 2), giá Visante nghi nhập sai, chọn một giá chung cho 2 gian Shopee. (Hàng đối tác và Visante đã làm sáng 01/12, xem mục dưới.)
+
+### Kết quả chỉnh giá hàng đối tác (sáng 01/12, chủ bảo làm)
+
+Chủ nói "bắt đầu chỉnh giá hàng đối tác đi". Đã sửa 37 mẫu mã của 22 món trong Pancake, khoảng 07:50–08:10 ngày 01/12.
+
+Cách làm:
+- Mở lại trang chi tiết Shopee gian Tubu Tree, bấm chọn đúng từng cỡ để đọc giá (chỉ xem, không sửa gì trên Shopee). Giá Shopee sáng 01/12 khác hôm 30/11 vài nghìn, vì mã giảm đổi theo ngày. Dùng giá sáng 01/12.
+- Giá mới bằng giá Shopee của cùng cỡ, làm tròn xuống tới nghìn. Món nào web đã rẻ hơn Shopee thì giữ.
+- Món nhiều cỡ thì sửa từng cỡ ở trang "Mẫu mã" của Pancake. Không sửa ở hộp "Cấu hình sản phẩm": ở đó sửa giá một mẫu thì Pancake áp giá ấy cho mọi mẫu của món.
+- Pancake ghi "Giá nhập cuối" 0 đ cho các món này, nên chưa kiểm được giá mới có dưới giá vốn hay không.
+
+| Món | Cỡ | Giá cũ | Giá mới | Shopee sáng 01/12 |
+|---|---|---|---|---|
+| Son dưỡng có màu Pơ Lang (A01, A03, A04, A05) | 4 màu | 125.000 | 80.000 | 80.697 |
+| Son gấc A07 | | 99.000 | 85.000 | 85.080 |
+| Son bơ A08 (không màu) | | 99.000 | 73.000 | 73.867 |
+| Combo son dưỡng Pơ Lang (1 có màu + 1 không màu) | | 224.000 | 149.000 | 2 thỏi lẻ giá mới 153.000 |
+| Mặt nạ ngủ Pơ Lang 30g | | 235.000 | 221.000 | 221.880 |
+| Nước tẩy trang Pơ Lang | 300ml | 195.000 | 181.000 | 181.560 |
+| Dầu ủ tóc Pơ Lang 50ml | 1 chai | 99.000 | 85.000 | 85.080 |
+| Nước mùi già Pơ Lang 160ml | 1 chai | 85.000 | 70.000 | 70.680 |
+| Nước mùi già Pơ Lang 160ml | combo 2 chai | 150.000 | 135.000 | 135.480 |
+| Dầu bơ tươi Pơ Lang | 10ml | 120.000 | 84.000 | 84.000 |
+| Dầu bơ tươi Pơ Lang | 30ml | 280.000 | 187.000 | 187.100 |
+| Dầu gội thảo dược Pơ Lang 300g | bạc hà, gừng bưởi | 180.000 | 167.000 | 167.880 (bạc hà) |
+| Teriyaki mật hoa dừa Sokfarm 265g | | 98.000 | 85.000 | 85.002 |
+| Cà phê muối C&Sea hộp 10 gói | | 60.000 | 53.000 | 53.880 |
+| Cà phê trứng Ahano hộp 10 gói | | 75.000 | 71.000 | 71.100 |
+| Bánh mầm hạt yến mạch BH.Nong | 150g | 90.000 | 84.000 | 84.000 |
+| Granola túi tiện lợi BH.Nong (2 món trùng trên web) | 150g | 85.000 | 70.000 | 70.280 |
+| Dầu xả Visante (2 công dụng) | 100ml | 68.000 | 53.000 | 53.544 |
+| Dầu xả Visante (2 công dụng) | 500ml | 280.000 | 267.000 | 267.240 |
+| Xịt dưỡng tóc Visante | 100ml | 280.000 | 267.000 | 267.240 |
+| Tẩy tế bào chết da đầu Visante | 150g | 250.000 | 237.000 | 237.000 |
+| Dầu gội Visante trị gàu | 100ml | 88.000 | 73.000 | 73.704 |
+| Dầu gội Visante trị gàu | 500ml | 350.000 | 337.000 | 337.800 |
+| Sữa rửa mặt Visante (2 loại da) | 30ml | 48.000 | 33.000 | 33.384 |
+| Sữa rửa mặt Visante (2 loại da) | 150ml | 190.000 | 176.000 | 176.520 |
+| Nước tẩy trang Visante | 50ml | 48.000 | 33.000 | 33.384 |
+| Nước tẩy trang Visante | 250ml | 190.000 | 176.000 | 176.520 |
+
+Kiểm trên web sau lần đồng bộ 08:15: cả 36 mẫu trên web khớp giá mới qua API. Hai món granola trùng nhau nên Pancake có 37 mẫu, web có 36.
+
+Giữ giá, vì web đã rẻ hơn hoặc bằng Shopee sáng 01/12:
+- Nước tương nấu Sokfarm: 500ml web 110.000, Shopee 113.650; 1L web 195.000, Shopee 211.590. Giá 93.150 ghi hôm 30/11 là giá thẻ ngoài danh sách.
+- Bánh mầm yến mạch 300g: web 170.000, Shopee 175.400.
+- Dầu gội Visante giảm gãy rụng: 100ml web 88.000, Shopee 108.200; 500ml web 350.000, Shopee 475.000.
+- Sữa tắm Visante 400ml, tắm gội bé, tắm gội nam: web chỉ đắt hơn Shopee dưới 300 đ.
+
+Giá Visante trên web **không nhập sai**. Web hiện giá chai nhỏ nhất làm giá "từ". Ví dụ dầu xả: 100ml 68.000, 500ml 280.000. Bảng ở tệp 02 mục B và tệp 07 mục 2 đã so chai nhỏ trên web với chai 500ml trên sàn. Sau khi chỉnh, Visante trên web bằng hoặc rẻ hơn Shopee ở mọi cỡ.
+
+Còn lại, chờ chủ:
+- Dầu gội Pơ Lang gừng 300ml trên Shopee đang 119.899 (kho ghi 8.888, có vẻ giá chương trình). Bạc hà 300ml vẫn 167.880. Web để 167.000 cho cả 2 mùi.
+- Dầu rửa mặt Pơ Lang 55ml: Shopee 111.109, web 170.000; nhưng combo 3 chai trên Shopee lại 494.800. Chưa rõ giá nào đúng, giữ giá web.
+- Combo gội xả bơ Pơ Lang: Shopee 161.440, web 360.000. Có thể không cùng cỡ, giữ giá web.
+- Nước tương chấm Sokfarm: Shopee ghi 80.000 ở thẻ ngoài, chưa mở trang chi tiết.
+- Granola 300g giá 165.000, đắt hơn 2 túi 150g (140.000). Bánh mầm 300g cũng vậy (170.000, so với 168.000).
+- Giá Shopee là giá sau mã. Một phần mã do Shopee trả. Đối tác cần biết giá web mới, vì giá lẻ của đối tác có thể khác.
 
 
 ## 7. Điểm Xanh
