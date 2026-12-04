@@ -52,3 +52,8 @@ export function pdpHighlights(input: {
   if (certs.length > 0) rows.push({ kind: 'certs', key: 'certs', certs });
   return rows;
 }
+
+/** Loại Điểm cộng xanh mà `pdpHighlights` THỰC SỰ vẽ (sau trần 3 dòng, chia chỗ với mô tả ngắn và chứng nhận). */
+export function pdpShownEcoKinds(input: Parameters<typeof pdpHighlights>[0]): EcoFactLine['kind'][] {
+  return pdpHighlights(input).flatMap((r) => (r.kind === 'eco' ? [r.ecoKind] : []));
+}

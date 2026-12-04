@@ -150,12 +150,14 @@ describe('PdpStory: câu chuyện v2 (cờ product_story.v2_enabled)', () => {
     const c = await mount(WITH_V2, { storyV2: true });
     expect(c.querySelector('[data-testid="story2-facts"]')).toBeNull();
     const mk = (id: string, kind: string, label: string | null) => ({ id, kind, variationId: null, valueGrams: kind === 'PLASTIC_AVOIDED' ? 100 : null, baselineText: null, co2Grams: null, label, sourceUrl: `https://src.example.org/${id}` });
-    // Năm loại: khối Điểm nổi bật chỉ giữ 4 dòng đầu, nên loại thứ năm (INGREDIENT_ORIGIN) chưa hiện ở đó.
+    // Năm loại: Điểm nổi bật chỉ vẽ 3 dòng (trần), nên chỉ 3 loại đầu coi là đã hiện; CERTIFICATION và INGREDIENT_ORIGIN bị cắt ở đó nên vẫn ra ở cảnh số liệu.
     const five = [mk('a', 'REFILL_PACK', null), mk('b', 'PLASTIC_AVOIDED', null), mk('c', 'RETURNABLE_PACKAGING', null), mk('d', 'CERTIFICATION', 'Giấy ABC'), mk('e', 'INGREDIENT_ORIGIN', 'Vùng nguyên liệu A')];
-    const cfg = { ...V2_CONFIG, scenes: [{ kind: 'facts_infographic', display: 'number', facts: [{ ecoFactKind: 'CERTIFICATION' }, { ecoFactKind: 'INGREDIENT_ORIGIN' }] }] };
+    const cfg = { ...V2_CONFIG, scenes: [{ kind: 'facts_infographic', display: 'number', facts: [{ ecoFactKind: 'REFILL_PACK' }, { ecoFactKind: 'CERTIFICATION' }, { ecoFactKind: 'INGREDIENT_ORIGIN' }] }] };
     const d = await mount({ ...WITH_V2, ecoFacts: five, storyConfig: cfg } as unknown as ProductDetail, { storyV2: true });
     const text = d.querySelector('[data-testid="story2-facts"]')!.textContent!;
     expect(text).toContain('Vùng nguyên liệu A');
-    expect(text).not.toContain('Giấy ABC');
+    expect(text).toContain('Giấy ABC');
+    expect(text).not.toContain('Xem nguồn · src.example.org/a');
+    expect(d.querySelectorAll('[data-testid="story2-facts"] li, [data-testid="story2-facts"] [data-fact]').length).toBeLessThanOrEqual(2);
   });
 });
