@@ -9,8 +9,8 @@ export const SYSTEM_SUBDOMAINS = ['www', 'admin', 'api', 'app', 'blog', 'mail'];
 export const TENANT_ROOT_DOMAIN = (process.env.NEXT_PUBLIC_TENANT_ROOT_DOMAIN ?? '').trim().toLowerCase().replace(/^\.+|\.+$/g, '') || 'tubutree.com';
 
 /**
- * Host `app.<gốc>` (app.tubutree.com): tên cũ của web trước khi chuyển về tên miền gốc. Vẫn phải phục vụ vì Mini App còn dựng link chia sẻ và ảnh xem
- * trước từ host này (DEFAULT_WEB_BASE_URL) và CORS của API còn nhận nó, nên mặc định không chuyển hướng (chỉ khi cờ LEGACY_APP_HOST_REDIRECT bật); chỉ gắn `X-Robots-Tag: noindex` (middleware.ts)
+ * Host `app.<gốc>` (app.tubutree.com): tên cũ của web trước khi chuyển về tên miền gốc. Vẫn phải phục vụ vì Mini App bản cũ còn dựng chữ địa chỉ chính sách và ảnh chia sẻ dự phòng
+ * từ host này (bản mới: DEFAULT_WEB_BASE_URL đã là tubutree.com, nhưng .env.production có thể còn app.*) và CORS của API còn nhận nó, nên mặc định không chuyển hướng (chỉ khi cờ LEGACY_APP_HOST_REDIRECT bật); chỉ gắn `X-Robots-Tag: noindex` (middleware.ts)
  * để công cụ tìm kiếm không giữ hai bản của cùng một trang. `host` có thể kèm cổng.
  */
 export function isLegacyAppHost(host: string, rootDomain: string = TENANT_ROOT_DOMAIN): boolean {

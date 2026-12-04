@@ -3,18 +3,18 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_WEB_BASE_URL, resolveWebBaseUrl } from './web-base-url';
 
-// Q-20: link chia sẻ/giới thiệu từ Mini App trỏ về web ở app.tubutree.com (host đang phục vụ web trên PROD).
+// Q-20: link chia sẻ/giới thiệu từ Mini App trỏ về web ở tubutree.com (host chính; app.tubutree.com là tên cũ).
 const source = (rel: string) => readFileSync(fileURLToPath(new URL(`../${rel}`, import.meta.url)), 'utf8');
 
 describe('resolveWebBaseUrl', () => {
-  it('mặc định là https://app.tubutree.com', () => {
-    expect(DEFAULT_WEB_BASE_URL).toBe('https://app.tubutree.com');
-    expect(resolveWebBaseUrl(undefined)).toBe('https://app.tubutree.com');
+  it('mặc định là https://tubutree.com', () => {
+    expect(DEFAULT_WEB_BASE_URL).toBe('https://tubutree.com');
+    expect(resolveWebBaseUrl(undefined)).toBe('https://tubutree.com');
   });
 
   it('biến môi trường rỗng/khoảng trắng cũng rơi về mặc định (không ghép link thành "/product/...")', () => {
-    expect(resolveWebBaseUrl('')).toBe('https://app.tubutree.com');
-    expect(resolveWebBaseUrl('   ')).toBe('https://app.tubutree.com');
+    expect(resolveWebBaseUrl('')).toBe('https://tubutree.com');
+    expect(resolveWebBaseUrl('   ')).toBe('https://tubutree.com');
   });
 
   it('lấy giá trị cấu hình và bỏ dấu / ở cuối', () => {

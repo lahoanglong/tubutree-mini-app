@@ -210,7 +210,7 @@ describe('shareLink — payload luôn hợp lệ với schema openShareSheet c�
     'thumbnail %p không phải URL http(s): dùng ảnh Open Graph của web, không gửi chuỗi rỗng',
     async (thumbnail) => {
       await shareLink({ title: 't', description: 'd', thumbnail, path: '/p' });
-      expect(sent().thumbnail).toBe('https://app.tubutree.com/opengraph-image.png');
+      expect(sent().thumbnail).toBe('https://tubutree.com/opengraph-image.png');
     },
   );
 
