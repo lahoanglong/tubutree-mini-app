@@ -135,7 +135,7 @@ import { PdpQa } from '../components/product/pdp-qa';
 import { PdpRebuyRow } from '../components/product/pdp-rebuy';
 import { PdpRefillOffer } from '../components/product/pdp-refill-offer';
 import { refillFirstOn, refillVariantUiOn } from '@tubutree/app-core/refill/refill-api';
-import { packFlashPriceFor, pdpRefillVariantChip, refillBottleOfVariation } from '@tubutree/app-core/refill/refill-variant-chip';
+import { packFlashLine, pdpRefillVariantChip, refillBottleOfVariation } from '@tubutree/app-core/refill/refill-variant-chip';
 import { pdpRefillOffer, refillPairQuery, type PdpRefillOfferView } from '@tubutree/app-core/refill/refill-saving';
 import { coreHttp } from '../services/core-http';
 import { PdpDescription, PdpIngredients } from '../components/product/pdp-info-blocks';
@@ -734,7 +734,8 @@ export default function ProductDetailPage() {
   const bottleOnFlash = runningFlash(flashQ.data).some((f) => variations.some((v) => v.id === f.variationId));
   // Thẻ gói Refill cho mọi khách (tubu-w13-01); gian hàng tạm nghỉ thì không mời mua gì trên trang này.
   const refillPair = refillPairQ.data?.[p.id];
-  const packFlashPrice = refillPair ? (packFlashPriceFor(refillPair, flashList, inCartQuantity(cartLines, refillPair.variationId)) ?? undefined) : undefined;
+  const packLine = refillPair ? packFlashLine(refillPair, flashList, inCartQuantity(cartLines, refillPair.variationId)) : null;
+  const packFlashPrice = packLine?.price ?? undefined;
   const refillOffer = unavailable ? null : pdpRefillOffer({ name: p.name, price: p.salePrice ?? p.basePrice }, refillPair, { flash: bottleOnFlash, packFlashPrice });
   // Chip Refill chung hàng chọn phân loại (W353, cần cả cờ cặp Refill và `catalog.refill_variant_ui_enabled`): gói vẫn là sản phẩm riêng (giỏ, đơn như cũ); số tiết kiệm so với phân loại ĐANG CHỌN.
   // Gói hết hàng hay gian hàng tạm nghỉ thì không chip. Chọn chip: giá, nút mua và các khối của chai (Số lượng, Giờ vàng, điểm, mã giảm giá, Định kỳ) chuyển sang gói.
@@ -1025,6 +1026,13 @@ export default function ProductDetailPage() {
           <Text variant="caption" tone="secondary" as="div" data-testid="pdp-refill-save-line" style={{ marginTop: 4 }}>
             {refillChip.saveLine}
           </Text>
+        )}
+        {refillActive && packLine?.note && (
+          <div role="status" data-testid="pdp-refill-flash-note" style={{ marginTop: 4 }}>
+            <Text variant="caption" tone="secondary" as="div">
+              {packLine.note}
+            </Text>
+          </div>
         )}
 
         {!priceView.isFlash && !refillActive && (
@@ -1499,10 +1507,10 @@ export default function ProductDetailPage() {
               data-testid="pdp-refill-add"
               loading={addMutation.isPending && addMutation.variables?.source === 'refill'}
               aria-disabled={cartWriting || undefined}
-              aria-label={`Thêm vào giỏ · ${formatVnd(refillChip.price)}, ${refillChip.name}`}
+              aria-label={`Thêm vào giỏ · ${formatVnd(packLine?.total ?? refillChip.price)}, ${refillChip.name}`}
               onPress={() => handleRefillAdd(refillChip.view)}
             >
-              {`Thêm vào giỏ · ${formatVnd(refillChip.price)}`}
+              {`Thêm vào giỏ · ${formatVnd(packLine?.total ?? refillChip.price)}`}
             </Button>
           ) : unavailable ? (
             <Button variant="primary" size="lg" fullWidth disabled>

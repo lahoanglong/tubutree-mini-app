@@ -300,7 +300,7 @@ describe('AddToCart — chip Túi Refill theo suất Giờ vàng còn lại củ
     expect(saveLine(container)).toBe('Tiết kiệm 470.000đ so với chai cùng lượng');
   });
 
-  it('còn suất 2 nhưng giỏ đã có 2 gói: dòng giỏ vượt suất nên cả dòng giá thường 890.000đ', async () => {
+  it('còn suất 2 nhưng giỏ đã có 2 gói (700.000đ/gói): thêm gói thứ 3 làm CẢ DÒNG mất giá Giờ vàng nên giỏ tăng 3×890.000 − 2×700.000 = 1.270.000đ: nút ghi đúng số đó, giá đầu trang là giá thường, có câu báo', async () => {
     mocks.getActiveFlashSales.mockResolvedValue([PACK_FLASH]);
     mocks.getFlashAllowance.mockResolvedValue({ items: { 'f-pack': { perUserLeft: 2, allowance: 2 } } });
     mocks.getCart.mockResolvedValue({ items: [{ id: 'l1', variationId: 'v-refill', quantity: 2, unitPrice: 700_000, lineTotal: 1_400_000 }], itemCount: 2 });
@@ -309,10 +309,24 @@ describe('AddToCart — chip Túi Refill theo suất Giờ vàng còn lại củ
     click(chip(container, /Túi Refill 10L/));
     await flush();
     await flush();
-    expect(addButton(container).textContent).toBe('Thêm vào giỏ · 890.000đ');
+    expect(addButton(container).textContent).toBe('Thêm vào giỏ · 1.270.000đ');
+    expect(price(container)).toContain('890.000');
+    expect(container.querySelector('[data-testid="pdp-refill-flash-note"]')).not.toBeNull();
   });
 
-  it('còn suất 2 và giỏ chưa có gói: nút ghi giá Giờ vàng 700.000đ', async () => {
+  it('suất khách còn 1 (perUserLeft 1) và giỏ đã có 1 gói: gói thứ 2 vượt suất, giỏ tăng 2×890.000 − 700.000 = 1.080.000đ (chứng minh suất cá nhân được trộn vào: không có nó thì còn trong giới hạn 2 và là 700.000đ)', async () => {
+    mocks.getActiveFlashSales.mockResolvedValue([PACK_FLASH]);
+    mocks.getFlashAllowance.mockResolvedValue({ items: { 'f-pack': { perUserLeft: 1, allowance: 1 } } });
+    mocks.getCart.mockResolvedValue({ items: [{ id: 'l1', variationId: 'v-refill', quantity: 1, unitPrice: 700_000, lineTotal: 700_000 }], itemCount: 1 });
+    const { container } = mount();
+    await flush();
+    click(chip(container, /Túi Refill 10L/));
+    await flush();
+    await flush();
+    expect(addButton(container).textContent).toBe('Thêm vào giỏ · 1.080.000đ');
+  });
+
+  it('còn suất 2 và giỏ chưa có gói: nút ghi giá Giờ vàng 700.000đ, không câu báo', async () => {
     mocks.getActiveFlashSales.mockResolvedValue([PACK_FLASH]);
     mocks.getFlashAllowance.mockResolvedValue({ items: { 'f-pack': { perUserLeft: 2, allowance: 2 } } });
     const { container } = mount();
@@ -321,5 +335,6 @@ describe('AddToCart — chip Túi Refill theo suất Giờ vàng còn lại củ
     await flush();
     await flush();
     expect(addButton(container).textContent).toBe('Thêm vào giỏ · 700.000đ');
+    expect(container.querySelector('[data-testid="pdp-refill-flash-note"]')).toBeNull();
   });
 });

@@ -1,4 +1,4 @@
-import { variationLinePreview } from '../commerce/flash-line';
+import { lineNote, variationLinePreview } from '../commerce/flash-line';
 import { vnd } from '../commerce/money';
 import { isFlashRunning, type FlashPriceItem } from '../flash-price';
 import { serverNow } from '../server-clock';
@@ -58,9 +58,23 @@ export function refillBottleOfVariation(
  * Dùng cho nút "Thêm vào giỏ · giá" và giá đầu trang khi chip Refill chọn: số hiển thị là số máy chủ sẽ tính.
  */
 export function packFlashPriceFor(pack: { variationId: string; price: number }, flash: readonly FlashPriceItem[], inCart?: number | null): number | null {
+  return packFlashLine(pack, flash, inCart).price;
+}
+
+export interface PackFlashLine {
+  /** Đơn giá Giờ vàng còn áp cho dòng giỏ của gói sau lần thêm này; null khi dòng tính giá thường (giá đầu trang và chip dùng số này, không thì giá gói). */
+  price: number | null;
+  /** Tiền giỏ TĂNG THẬT khi thêm một gói (`lineTotal` mới − dòng cũ): thêm gói vượt suất làm cả dòng mất giá Giờ vàng nên số này có thể lớn hơn đơn giá. Nhãn nút "Thêm vào giỏ · …" ghi số này. */
+  total: number;
+  /** Câu báo khi thêm gói làm mất giá Giờ vàng của cả dòng (hay đã hết suất); null khi không có gì để báo. */
+  note: string | null;
+}
+
+/** Như `packFlashPriceFor` kèm tiền giỏ tăng và câu báo, cùng luật `priceFlashLine` của máy chủ (cả dòng giá thường khi `inCart + 1` vượt suất). */
+export function packFlashLine(pack: { variationId: string; price: number }, flash: readonly FlashPriceItem[], inCart?: number | null): PackFlashLine {
   const now = serverNow();
   const line = variationLinePreview({ id: pack.variationId, retailPrice: pack.price }, flash.filter((f) => isFlashRunning(f, now)), 1, inCart);
-  return line.pricing.isFlash && line.unitPrice < pack.price ? line.unitPrice : null;
+  return { price: line.pricing.isFlash && line.unitPrice < pack.price ? line.unitPrice : null, total: line.total, note: lineNote(line, 1, false) };
 }
 
 export function pdpRefillVariantChip(

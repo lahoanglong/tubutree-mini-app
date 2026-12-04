@@ -351,18 +351,28 @@ describe('Mini App — chip Refill theo suất Giờ vàng còn lại của khá
     expect(refillChip()).not.toHaveTextContent('450.000');
   });
 
-  it('còn suất (perUserLeft 2) nhưng giỏ đã có 2 gói: dòng giỏ vượt suất nên cả dòng giá thường 550.000đ; giỏ chưa có gói thì giá Giờ vàng', async () => {
+  it('còn suất 2 nhưng giỏ đã có 2 gói (450.000đ/gói): thêm gói thứ 3 làm cả dòng mất giá Giờ vàng, giỏ tăng 3×550.000 − 2×450.000 = 750.000đ: nút ghi đúng số đó, giá đầu trang là giá thường, có câu báo', async () => {
     mocks.fetchFlashAllowance.mockResolvedValue({ items: { 'f-pack': { perUserLeft: 2, allowance: 2 } } });
     mocks.getCart.mockResolvedValue({ items: [{ id: 'l1', variationId: 'v-refill', quantity: 2, unitPrice: 450_000, lineTotal: 900_000 }], itemCount: 2 });
     await pickChip();
-    await waitFor(() => expect(screen.getByTestId('pdp-refill-add')).toHaveTextContent('Thêm vào giỏ · 550.000đ'));
+    await waitFor(() => expect(screen.getByTestId('pdp-refill-add')).toHaveTextContent('Thêm vào giỏ · 750.000đ'));
+    expect(screen.getByTestId('pdp-refill-price')).toHaveTextContent('550.000');
+    expect(screen.getByTestId('pdp-refill-flash-note')).toBeInTheDocument();
   });
 
-  it('còn suất và giỏ chưa có gói: nút ghi giá Giờ vàng 450.000đ', async () => {
+  it('suất khách còn 1 và giỏ đã có 1 gói: gói thứ 2 vượt suất, giỏ tăng 2×550.000 − 450.000 = 650.000đ (không có suất cá nhân thì còn trong giới hạn 2 và là 450.000đ)', async () => {
+    mocks.fetchFlashAllowance.mockResolvedValue({ items: { 'f-pack': { perUserLeft: 1, allowance: 1 } } });
+    mocks.getCart.mockResolvedValue({ items: [{ id: 'l1', variationId: 'v-refill', quantity: 1, unitPrice: 450_000, lineTotal: 450_000 }], itemCount: 1 });
+    await pickChip();
+    await waitFor(() => expect(screen.getByTestId('pdp-refill-add')).toHaveTextContent('Thêm vào giỏ · 650.000đ'));
+  });
+
+  it('còn suất và giỏ chưa có gói: nút ghi giá Giờ vàng 450.000đ, không câu báo', async () => {
     mocks.fetchFlashAllowance.mockResolvedValue({ items: { 'f-pack': { perUserLeft: 2, allowance: 2 } } });
     await pickChip();
     await waitFor(() => expect(mocks.fetchFlashAllowance).toHaveBeenCalled());
-    expect(screen.getByTestId('pdp-refill-add')).toHaveTextContent('Thêm vào giỏ · 450.000đ');
+    await waitFor(() => expect(screen.getByTestId('pdp-refill-add')).toHaveTextContent('Thêm vào giỏ · 450.000đ'));
+    expect(screen.queryByTestId('pdp-refill-flash-note')).toBeNull();
   });
 
   it('đợt Giờ vàng của gói đã quá hạn: giá thường', async () => {
