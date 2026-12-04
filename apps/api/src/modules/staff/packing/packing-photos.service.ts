@@ -1,6 +1,7 @@
 import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import { PrismaService } from '../../../prisma/prisma.service';
+import { PACKING_CONFIRM_MAX_AGE_MS } from './packing-photo-cleanup.service';
 import { PackingLookupService } from './packing-lookup.service';
 import { PACKING_URL_TTL_SECONDS, PackingStorage, newPackingKey, packingExtOf, type PackingContentType } from './packing-storage.service';
 
@@ -69,6 +70,7 @@ export class PackingPhotosService {
     if (!photo) throw new NotFoundException('Không tìm thấy ảnh.');
     if (actor.role !== 'ADMIN' && photo.uploadedById !== actor.sub) throw new ForbiddenException('Chỉ người chụp hoặc quản trị xác nhận được ảnh này.');
     if (photo.status === 'UPLOADED') return { photoId: photo.id, status: 'UPLOADED' as const };
+    if (now.getTime() - photo.createdAt.getTime() > PACKING_CONFIRM_MAX_AGE_MS) throw new BadRequestException('Ảnh này tải lên đã quá lâu nên không xác nhận được. Hãy chụp và tải lại.');
     const head = await this.storage.head(photo.objectKey);
     if (!head) throw new BadRequestException('Chưa thấy ảnh trên kho. Hãy tải lên rồi xác nhận lại.');
     if (!head.etag) throw new BadRequestException('Kho không trả dấu nhận diện tệp. Hãy tải lên lại.');

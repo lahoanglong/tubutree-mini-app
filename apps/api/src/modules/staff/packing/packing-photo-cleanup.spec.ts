@@ -52,7 +52,7 @@ describe('PackingPhotoCleanupService (TB-88 hạn lưu)', () => {
     expect(del).not.toHaveBeenCalled();
   });
 
-  it('cờ BẬT: xoá tệp rồi xoá dòng, cả PENDING quá 1 ngày lẫn UPLOADED quá hạn', async () => {
+  it('cờ BẬT: xoá tệp rồi xoá dòng, cả PENDING quá 7 ngày lẫn UPLOADED quá hạn', async () => {
     const { svc, packingPhoto, del } = setup({ flags: { [PACKING_PHOTOS_PURGE_KEY]: true } });
     expect(await svc.runOnce(NOW)).toEqual({ purge: true, pendingFound: 1, expiredFound: 1, deleted: 2, failed: 0 });
     expect(del.mock.calls.map((c) => c[0])).toEqual(['packing/2026/12/p1.jpg', 'packing/2026/08/e1.jpg']);
@@ -62,7 +62,7 @@ describe('PackingPhotoCleanupService (TB-88 hạn lưu)', () => {
     ]);
   });
 
-  it('mốc cắt: PENDING > 1 ngày; UPLOADED > số ngày cấu hình (mặc định 90, kẹp sàn 30) tính từ lúc xác nhận', async () => {
+  it('mốc cắt: PENDING > 7 ngày; UPLOADED > số ngày cấu hình (mặc định 90, kẹp sàn 30) tính từ lúc xác nhận', async () => {
     const a = setup({ flags: { [PACKING_PHOTOS_PURGE_KEY]: true } });
     await a.svc.runOnce(NOW);
     const [pend, exp] = a.packingPhoto.findMany.mock.calls.map((c) => (c as unknown as [{ where: Record<string, unknown>; take: number }])[0]);

@@ -10,8 +10,10 @@ import { PackingStorage } from './packing-storage.service';
 
 const DEFAULT_DAYS = 90;
 export const PACKING_PHOTOS_MIN_DAYS = 30;
-/** Ảnh tải lên dở (xin URL nhưng không bao giờ xác nhận) quá chừng này thì dọn. */
-export const PACKING_PENDING_MAX_AGE_MS = 24 * 3_600_000;
+/** Ảnh tải lên dở (xin URL nhưng không bao giờ xác nhận) quá chừng này thì dọn. 7 ngày thay vì 1: nhân viên xác nhận muộn (mất mạng, mở lại máy) vẫn kịp. */
+export const PACKING_PENDING_MAX_AGE_MS = 7 * 24 * 3_600_000;
+/** Xác nhận từ chối dòng PENDING cũ hơn mức này, kém hạn dọn 1 ngày: dòng xác nhận được thì dọn không bao giờ chạm tới, nên không còn đua "xác nhận vừa qua HEAD, dọn vừa xoá tệp". */
+export const PACKING_CONFIRM_MAX_AGE_MS = PACKING_PENDING_MAX_AGE_MS - 24 * 3_600_000;
 export const PACKING_CLEANUP_BATCH = 100;
 /** Trần số lô mỗi loại mỗi đêm (5.000 dòng): đủ gỡ tồn đọng mà không giữ khoá cron quá lâu. */
 export const PACKING_CLEANUP_MAX_BATCHES = 50;
@@ -35,7 +37,7 @@ export function packingRetentionDays(raw: unknown): number {
 /**
  * Dọn ảnh đóng gói (TB-88, hạn lưu). Ảnh có thể lộ nhãn giao hàng của khách nên không giữ mãi. Chạy 04:50 mỗi đêm; cờ `retention.packing_photos_purge_enabled`
  * TẮT (mặc định) thì chỉ ĐẾM. Bật: xoá tệp trên kho trước, chỉ khi xoá được mới xoá dòng (lỗi kho → giữ dòng, đêm sau thử lại), theo lô giới hạn.
- * Dọn hai loại: (1) PENDING quá 1 ngày (không xác nhận), (2) UPLOADED quá số ngày giữ tính từ lúc xác nhận (kể cả ảnh đã ẩn).
+ * Dọn hai loại: (1) PENDING quá 7 ngày (không xác nhận), (2) UPLOADED quá số ngày giữ tính từ lúc xác nhận (kể cả ảnh đã ẩn).
  */
 @Injectable()
 export class PackingPhotoCleanupService {

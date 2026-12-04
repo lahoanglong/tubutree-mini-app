@@ -3,6 +3,7 @@ import { BadRequestException, ForbiddenException, NotFoundException, ServiceUnav
 import { Reflector } from '@nestjs/core';
 import { createValidationPipe } from '../../../common/validation-pipe';
 import { RolesGuard } from '../../../common/guards/roles.guard';
+import { PACKING_CONFIRM_MAX_AGE_MS } from './packing-photo-cleanup.service';
 import { PackingLookupService } from './packing-lookup.service';
 import { PackingPhotosController } from './packing-photos.controller';
 import { HidePackingPhotoDto, ListPackingPhotosQuery, PresignPackingPhotoDto } from './packing-photos.dto';
@@ -233,6 +234,17 @@ describe('PackingPhotosService (TB-88)', () => {
     rows.push({ ...rows[0]!, id: 'late', objectKey: 'packing/2026/12/late.jpg', status: 'PENDING' });
     await expect(svc.confirm(KHO, 'late')).rejects.toBeInstanceOf(BadRequestException);
     expect(rows.find((r) => r.id === 'late')!.status).toBe('PENDING');
+  });
+
+  it('confirm dòng PENDING quá cũ (quá hạn xác nhận, sát hạn dọn 7 ngày) → 400, không HEAD kho, vẫn PENDING', async () => {
+    const { svc, rows, send } = setup({ head: { bytes: 1000, contentType: 'image/jpeg', etag: 'abc' } });
+    const { photoId } = await svc.presign(KHO, 'X', 'image/jpeg', 1000);
+    const sends = send.mock.calls.length;
+    const base = rows[0]!.createdAt.getTime();
+    await expect(svc.confirm(KHO, photoId, new Date(base + PACKING_CONFIRM_MAX_AGE_MS + 60_000))).rejects.toBeInstanceOf(BadRequestException);
+    expect(send.mock.calls.length).toBe(sends);
+    expect(rows[0]!.status).toBe('PENDING');
+    expect(await svc.confirm(KHO, photoId, new Date(base + PACKING_CONFIRM_MAX_AGE_MS - 60_000))).toEqual({ photoId, status: 'UPLOADED' });
   });
 
   it('confirm lưu ETag; kho không trả ETag → 400', async () => {
