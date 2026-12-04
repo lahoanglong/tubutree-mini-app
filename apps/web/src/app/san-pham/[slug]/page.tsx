@@ -403,7 +403,8 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
                 <RelatedArticles items={guides} />
               </div>
               <div className="min-w-0 empty:hidden lg:col-span-2">
-                <PdpStory product={product} />
+                <PdpStory product={product} storyV2={publicConfig?.storyV2Enabled === true}
+            highlightBenefit={showShortDesc ? shortDesc : null} />
               </div>
               <div className="min-w-0 empty:hidden lg:col-span-2">
                 <PdpAddOns

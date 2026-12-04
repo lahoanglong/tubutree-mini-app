@@ -365,6 +365,12 @@ export const SHOP_COPY: Record<string, string> = {
   // Điểm nổi bật (tối đa 3 dòng) và dải "Chi tiết sản phẩm" gồm các dòng gập sẵn.
   'pdp.highlights': 'Điểm nổi bật',
   'pdp.certifications': 'Chứng nhận',
+  // Câu chuyện sản phẩm v2 (cờ product_story.v2_enabled): tiêu đề bốn khối ở trang chi tiết web và nhãn link nguồn.
+  'story2.facts': 'Số liệu đã duyệt',
+  'story2.brand': 'Về thương hiệu',
+  'story2.process': 'Quy trình',
+  'story2.usage': 'Cách dùng',
+  'story2.source': 'Xem nguồn',
   'pdp.details': 'Chi tiết sản phẩm',
   'pdp.descriptionRow': 'Mô tả chi tiết',
   'pdp.ingredientsCount': '{n} thành phần',

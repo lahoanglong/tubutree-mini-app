@@ -28,6 +28,8 @@ import { MOBILE_MINIAPP_REDIRECT_KEY } from './mobile-miniapp-redirect';
 import { LOGIN_ZALO_FIRST_KEY } from './login-zalo-first';
 import { ZALO_LINK_PUBLIC_KEY } from './zalo-link-public';
 import { emailLoginConfigured, googleLoginConfigured, phoneLoginConfigured, turnstileSiteKey } from '../auth/web-login/web-login-config';
+import { emailLoginConfigured, googleLoginConfigured, turnstileSiteKey } from '../auth/web-login/web-login-config';
+import { STORY_V2_FLAG } from '@tubutree/shared-types';
 import { SALE_1212_ENABLED_KEY } from '../campaigns/sale-1212';
 
 import { ADMIN_MSS_ORDERS_URL_KEY, ADMIN_ORDERS_MOVED_BANNER_KEY, httpsUrlOrNull } from './admin-orders-banner';
@@ -172,6 +174,7 @@ export async function buildPublicConfig(config: SystemConfigService, loadTiers: 
     webNavLabelsV2,
     navUnifiedBack,
     seoHideGenuineClaim,
+    storyV2,
   ] = await Promise.all([
     config.get<number>('shipping.free_threshold', FREE_SHIP_THRESHOLD_DEFAULT),
     config.get<number>('subscribe.discount_pct', 0.12),
@@ -246,6 +249,7 @@ export async function buildPublicConfig(config: SystemConfigService, loadTiers: 
     config.get<unknown>(WEB_NAV_LABELS_V2_KEY, false).catch(() => false),
     config.get<unknown>(WEB_NAV_UNIFIED_BACK_KEY, false),
     config.get<unknown>(SEO_HIDE_GENUINE_CLAIM_KEY, false),
+    config.get<unknown>(STORY_V2_FLAG, false),
   ]);
   const zaloGate = orderZaloGate?.();
   return {
@@ -380,6 +384,8 @@ export async function buildPublicConfig(config: SystemConfigService, loadTiers: 
     webNavLabelsV2Enabled: webNavLabelsV2 === true,
     // Thẻ meta của web không hứa "chính hãng" khi bật; tắt thì giữ như trước.
     seoHideGenuineClaim: seoHideGenuineClaim === true,
+    // Câu chuyện sản phẩm v2 (TB-73): chỉ thêm khoá khi bật, nên cờ tắt thì cấu hình công khai không đổi một byte. Thiếu khoá = tắt.
+    ...(storyV2 === true ? { storyV2Enabled: true as const } : {}),
   };
 }
 

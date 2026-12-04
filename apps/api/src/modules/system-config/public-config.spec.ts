@@ -428,3 +428,15 @@ describe('buildPublicConfig — seoHideGenuineClaim (TB-39, seo.hide_genuine_cla
     expect((await build({ 'seo.hide_genuine_claim': 1 })).seoHideGenuineClaim).toBe(false);
   });
 });
+
+describe('buildPublicConfig — storyV2Enabled (TB-73)', () => {
+  it('tắt hay thiếu: không có khoá nào trong cấu hình công khai (payload y như cũ)', async () => {
+    expect('storyV2Enabled' in (await build({}))).toBe(false);
+    expect('storyV2Enabled' in (await build({ 'product_story.v2_enabled': false }))).toBe(false);
+    expect('storyV2Enabled' in (await build({ 'product_story.v2_enabled': 'true' }))).toBe(false);
+    expect('storyV2Enabled' in (await build({ 'product_story.v2_enabled': 1 }))).toBe(false);
+  });
+  it('chỉ boolean true thật mới thêm khoá', async () => {
+    expect((await build({ 'product_story.v2_enabled': true })).storyV2Enabled).toBe(true);
+  });
+});

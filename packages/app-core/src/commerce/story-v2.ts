@@ -1,5 +1,5 @@
 import { parseStoryConfig, type StoryScene, type StoryFactDisplay, type StorySourceKind } from '@tubutree/shared-types';
-import { ecoFactLines, ecoFactsFor } from '../eco/fact-lines';
+import { ecoFactsFor } from '../eco/fact-lines';
 import { readEcoFacts, type PublicEcoFact } from '../eco/facts';
 
 /**
@@ -22,8 +22,8 @@ export interface ResolveStoryV2Input {
   brand: StoryBrandInput | null | undefined;
   variationId: string | null | undefined;
   flagOn: boolean;
-  /** Bỏ số liệu cùng loại đã có dòng ở khối "Điểm cộng xanh" (PdpHighlights) của trang, để khỏi lặp. */
-  skipShownInHighlights?: boolean;
+  /** Loại số liệu khối "Điểm nổi bật" đang vẽ thật (xem `pdpShownEcoKinds`); số liệu cùng loại bị bỏ để khỏi lặp. Không truyền thì không bỏ gì. */
+  shownEcoKinds?: readonly string[];
 }
 
 export interface StoryFactView {
@@ -69,7 +69,7 @@ export function resolveStoryV2(input: ResolveStoryV2Input): StoryV2View | null {
 
   const facts = readEcoFacts<StoryFactInput>(input.ecoFacts).filter(approved);
   const forVariation = facts.filter((f) => f.variationId == null || f.variationId === (input.variationId ?? null));
-  const shownKinds = input.skipShownInHighlights ? new Set(ecoFactLines(facts, input.variationId).map((l) => l.kind)) : new Set<string>();
+  const shownKinds = new Set<string>(input.shownEcoKinds ?? []);
 
   const scenes: StorySceneV2View[] = [];
   for (const sc of parsed.value.scenes) {
@@ -94,9 +94,8 @@ export function resolveStoryV2(input: ResolveStoryV2Input): StoryV2View | null {
     } else if (sc.kind === 'process_timeline' || sc.kind === 'usage_steps') {
       const steps = sc.steps.map((st): StoryStepView => ({ title: st.title, body: st.body, source: { kind: st.source.kind, url: st.source.url } }));
       if (steps.length > 0) scenes.push({ kind: sc.kind, steps });
-    } else {
-      scenes.push(sc);
     }
+    // Cảnh v1 trong cấu hình v2 không do bộ vẽ v2 đảm nhiệm (khung v1 không đọc cấu hình v2): bỏ, để không có khối rỗng.
   }
   if (scenes.length === 0) return null;
   return { ...(parsed.value.cutoutUrl ? { cutoutUrl: parsed.value.cutoutUrl } : {}), scenes };
