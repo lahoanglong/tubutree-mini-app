@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { fakeHttp } from './fake-http';
-import { fetchProductQuestions, productQaVisible, productQuestionsQuery, PRODUCT_QA_LIMIT, type ProductQuestions } from './product-questions';
+import { fetchProductQuestions, productQaVisible, productQuestionsQuery, shownProductQuestions, PRODUCT_QA_LIMIT, type ProductQuestions } from './product-questions';
 
 const item = { id: 'q1', title: 'Dùng cho bình sữa được không?', body: 'Nội dung', createdAt: '2026-12-04T03:00:00.000Z', answerCount: 1, answer: { body: 'Được ạ.', badge: 'EXPERT' as const, createdAt: '2026-12-04T04:00:00.000Z' } };
 const on: ProductQuestions = { enabled: true, total: 1, items: [item] };
@@ -33,5 +33,22 @@ describe('productQaVisible', () => {
     expect(productQaVisible(null)).toBe(false);
     expect(productQaVisible({} as ProductQuestions)).toBe(false);
     expect(productQaVisible({ enabled: true, total: 1, items: 'x' } as unknown as ProductQuestions)).toBe(false);
+  });
+});
+
+describe('shownProductQuestions', () => {
+  const row = (id: string, o: Partial<typeof item> = {}) => ({ ...item, id, ...o });
+  it('bỏ câu thiếu tiêu đề hoặc thiếu chữ trả lời, rồi mới cắt còn PRODUCT_QA_LIMIT', () => {
+    const q: ProductQuestions = {
+      enabled: true,
+      total: 6,
+      items: [row('a', { title: ' ' }), row('b', { answer: { ...item.answer, body: '' } }), row('c'), row('d'), row('e'), row('f')],
+    };
+    expect(shownProductQuestions(q).map((i) => i.id)).toEqual(['c', 'd', 'e']);
+  });
+  it('cờ tắt, API cũ hay chưa câu nào: mảng rỗng', () => {
+    expect(shownProductQuestions({ ...on, enabled: false })).toEqual([]);
+    expect(shownProductQuestions(undefined)).toEqual([]);
+    expect(shownProductQuestions({ enabled: true, total: 0, items: [] })).toEqual([]);
   });
 });

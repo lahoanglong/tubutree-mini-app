@@ -90,6 +90,7 @@ import {
 import { hasHtmlTags, parseRichText, richTextPlain } from '@tubutree/app-core/rich-text';
 import { inCartQuantity, lineNote, variationLinePreview } from '@tubutree/app-core/commerce/flash-line';
 import { useFlashAllowance } from '../hooks/use-flash-allowance';
+import { useFlashListExpiry } from '../hooks/use-flash-expiry';
 import { isLowStock, qtyPickMax } from '@tubutree/app-core/commerce/stock-text';
 import { usePublicConfig } from '../hooks/use-public-config';
 import { shareDescription, welcomeOfferOf } from '@tubutree/app-core/commerce/share-offer';
@@ -320,6 +321,8 @@ export default function ProductDetailPage() {
     queryKey: ['flash-sales', 'active'],
     queryFn: fetchActiveFlashSales,
   });
+  // Vẽ lại đúng mốc hết giờ SỚM NHẤT của danh sách: suất của phân loại không được chọn (chip) không có bộ đếm trên trang nên nếu không giá Giờ vàng treo tới lần tải lại 60 giây.
+  useFlashListExpiry(flashQ.data ?? []);
 
   // Mặc định: phân loại còn hàng có giá đang bán thấp nhất, cùng phân loại mà thẻ sản phẩm lấy giá.
   const variations = product.data?.variations ?? [];
