@@ -2,6 +2,7 @@ import { Test, type TestingModule } from '@nestjs/testing';
 import { PrismaModule } from '../../src/prisma/prisma.module';
 import { PrismaService } from '../../src/prisma/prisma.service';
 import { SystemConfigService } from '../../src/modules/system-config/system-config.service';
+import { ConfigInvalidationBus } from '../../src/modules/system-config/config-invalidation-bus';
 import { NotificationsService } from '../../src/modules/notifications/notifications.service';
 import { OrderStatusService } from '../../src/modules/orders/order-status.service';
 import { PancakeProcessor } from '../../src/modules/integrations/pancake/pancake.processor';
@@ -23,6 +24,8 @@ describe('Giữ khoản thanh toán chưa gắn Pancake: hai worker đua cùng c
       imports: [PrismaModule],
       providers: [
         SystemConfigService,
+        // useMocker cấp `{}` cho tham số @Optional của SystemConfigService; bus thật cần Redis, ở đây chỉ cần lời gọi listen() không làm gì.
+        { provide: ConfigInvalidationBus, useValue: { listen: () => undefined } },
         OrderStatusService,
         { provide: NotificationsService, useValue: { notify: jest.fn().mockResolvedValue(undefined), notifySafe: jest.fn().mockResolvedValue(true) } },
       ],
