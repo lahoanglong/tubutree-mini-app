@@ -133,6 +133,8 @@ export interface PublicConfig {
   seasonalTheme?: string;
   /** Cờ `campaign.sale1212_home_enabled`: Trang chủ mới gọi `/campaigns/sale-1212` và vẽ khối 12.12. Thiếu khi API cũ → như tắt. */
   sale1212Enabled?: boolean;
+  /** W323: đường dẫn https mở màn đơn ở MSS khi cờ `admin.orders_moved_banner_enabled` bật và `admin.mss_orders_url` hợp lệ; null hay API cũ không trả → admin web không hiện biển báo. */
+  adminOrdersMssUrl?: string | null;
 }
 
 export const getPublicConfig = (http: HttpClient) => http.get<PublicConfig>('/config/public');

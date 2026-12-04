@@ -28,6 +28,7 @@ import { MOBILE_MINIAPP_REDIRECT_KEY } from './mobile-miniapp-redirect';
 import { ZALO_LINK_PUBLIC_KEY } from './zalo-link-public';
 import { emailLoginConfigured, googleLoginConfigured, turnstileSiteKey } from '../auth/web-login/web-login-config';
 import { SALE_1212_ENABLED_KEY } from '../campaigns/sale-1212';
+import { ADMIN_MSS_ORDERS_URL_KEY, ADMIN_ORDERS_MOVED_BANNER_KEY, httpsUrlOrNull } from './admin-orders-banner';
 import { SEASONAL_THEME_FALLBACK, SEASONAL_THEME_KEY, normalizeSeasonalTheme } from './seasonal-theme';
 
 /** Giỏ cho khách chưa đăng nhập trên web; mặc định tắt (seed createOnly + migration 20261117030000_web_guest_cart_flag). */
@@ -149,6 +150,8 @@ export async function buildPublicConfig(config: SystemConfigService, loadTiers: 
     seasonalTheme,
     zaloLinkPublic,
     sale1212Home,
+    adminOrdersMovedBanner,
+    adminMssOrdersUrl,
   ] = await Promise.all([
     config.get<number>('shipping.free_threshold', FREE_SHIP_THRESHOLD_DEFAULT),
     config.get<number>('subscribe.discount_pct', 0.12),
@@ -212,6 +215,9 @@ export async function buildPublicConfig(config: SystemConfigService, loadTiers: 
     config.get<unknown>(SEASONAL_THEME_KEY, SEASONAL_THEME_FALLBACK),
     config.get<unknown>(ZALO_LINK_PUBLIC_KEY, false),
     config.get<unknown>(SALE_1212_ENABLED_KEY, false),
+    // Biển báo tab Đơn của admin (W323): đọc lỗi thì tắt, phần còn lại của cấu hình công khai vẫn trả.
+    config.get<unknown>(ADMIN_ORDERS_MOVED_BANNER_KEY, false).catch(() => false),
+    config.get<unknown>(ADMIN_MSS_ORDERS_URL_KEY, '').catch(() => ''),
   ]);
   const zaloGate = orderZaloGate?.();
   return {
@@ -330,6 +336,8 @@ export async function buildPublicConfig(config: SystemConfigService, loadTiers: 
     zaloLinkPublic: zaloLinkPublic === true,
     // Khối 12.12 Trang chủ (tubu-w140): chỉ boolean true mới bật; Trang chủ chỉ gọi `GET /campaigns/sale-1212` khi cờ này bật, nên tắt thì không thêm request.
     sale1212Enabled: sale1212Home === true,
+    // Biển báo "Đơn hàng chuyển dần sang MSS" ở tab Đơn của admin web: có đường dẫn khi cờ bật VÀ đường dẫn là https hợp lệ, không thì null. Chỉ là một đường dẫn tới màn đăng nhập MSS (không bí mật).
+    adminOrdersMssUrl: adminOrdersMovedBanner === true ? httpsUrlOrNull(adminMssOrdersUrl) : null,
   };
 }
 

@@ -10,6 +10,7 @@ import type { ConfigSeed } from '../../src/modules/system-config/config-seed';
  * reference-config-selection.spec.ts đỏ để buộc người thêm khoá quyết định nạp hay loại.
  */
 export const REFERENCE_CONFIG_PREFIXES: readonly string[] = [
+  'admin',
   'campaign',
   'loyalty',
   'voucher',
@@ -71,6 +72,7 @@ export const EXCLUDED_CONFIG_PREFIXES: Readonly<Record<string, string>> = {
 
 /** Khoá cố ý không nạp (nằm trong tiền tố được nạp), kèm lý do. */
 export const EXCLUDED_CONFIG_KEYS: Readonly<Record<string, string>> = {
+  'admin.orders_moved_banner_enabled': 'cờ tắt mặc định trong mã (biển báo "Đơn hàng chuyển dần sang MSS" ở tab Đơn admin, W323): chưa có dòng seed, công tắc ở trang cờ tính năng tạo dòng ở lần lưu đầu (như catalog.qa_enabled)',
   'catalog.qa_enabled': 'cờ tắt mặc định trong mã (khối Hỏi đáp trang món, W161): chưa có dòng seed, công tắc ở trang cờ tính năng tạo dòng ở lần lưu đầu, nên nạp ở seed-reference là thừa',
   'wishlist.saved_price_enabled': 'cờ tắt mặc định trong mã (WISHLIST_SAVED_PRICE_ENABLED_KEY ở shared-types, W166): chưa có dòng seed, công tắc ở trang cờ tính năng tạo dòng ở lần lưu đầu.',
   'cart.waiting_card_enabled': 'cờ tắt mặc định trong mã (CART_WAITING_ENABLED_KEY ở shared-types): chưa có dòng seed, công tắc ở trang cờ tính năng tạo dòng ở lần lưu đầu, nên nạp ở seed-reference là thừa',
@@ -160,6 +162,8 @@ const GOODWILL_NOTICE = 'src/modules/loyalty/goodwill-notice.service.ts';
 const GAME_ARCADE_CONFIG = 'src/modules/game/game-arcade.constants.ts';
 
 export const EXTRA_CONFIGS: readonly ExtraConfig[] = [
+  // Biển báo "Đơn hàng chuyển dần sang MSS" ở tab Đơn admin (W323): trống mặc định để chủ thấy khoá ở tab Cấu hình và tự nhập đường dẫn https; cờ bật/tắt ở thẻ Bật/tắt tính năng.
+  { key: 'admin.mss_orders_url', value: '', category: 'admin', description: 'Đường dẫn https mở màn đơn ở MSS cho dòng báo "Đơn hàng chuyển dần sang MSS" ở tab Đơn của quản trị (nút Mở MSS). Để trống hoặc không phải https thì dòng báo không hiện. Chỉ có tác dụng khi cờ admin.orders_moved_banner_enabled bật.', fallbackSource: { file: 'src/modules/system-config/public-config.ts', text: "config.get<unknown>(ADMIN_MSS_ORDERS_URL_KEY, '')" } },
   // Công tắc tắt khẩn cấp nhắc giỏ bỏ dở (tubu-w109-01): mặc định BẬT, đúng hành vi cũ; chủ tắt ở tab Cấu hình khi cần.
   { key: 'remarketing.cart_abandon_enabled', value: true, category: 'remarketing', description: 'Bật nhắc giỏ hàng bỏ dở (công tắc tắt khẩn cấp). Tắt thì cron nhắc giỏ không gửi gì; báo cáo bỏ giỏ vẫn đọc được.', fallbackSource: { file: REMARKETING, text: 'config.get<unknown>(CART_ABANDON_ENABLED_KEY, true)' } },
   { key: 'coupon.abuse_guard_mode', value: 'report', category: 'coupon', description: 'Chống một người dùng mã "mỗi khách N lần" bằng nhiều tài khoản cùng số điện thoại hoặc địa chỉ giao. "off": tắt. "report" (mặc định): ghi nhận và hiện ở thẻ báo cáo của tab Mã giảm giá, KHÔNG chặn. "block": từ chối đặt đơn kèm lời nhắn bỏ mã (khách vẫn đặt được khi bỏ mã). Bật "block" sau khi xem báo cáo vài ngày để chắc không chặn nhầm người cùng nhà.', fallbackSource: { file: COUPON_ABUSE, text: "export const COUPON_ABUSE_DEFAULT_MODE: CouponAbuseMode = 'report';" } },

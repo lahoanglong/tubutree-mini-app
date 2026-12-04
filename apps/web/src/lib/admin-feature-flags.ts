@@ -181,6 +181,14 @@ export const FEATURE_FLAGS: FeatureFlag[] = [
     offWarning: 'Dòng Vận chuyển về lại câu Miễn phí giao hàng cố định như trước (trong vòng khoảng 5 phút). Không dữ liệu nào bị xoá.',
   },
   {
+    key: 'admin.orders_moved_banner_enabled',
+    label: 'Biển báo "Đơn hàng chuyển dần sang MSS" ở tab Đơn',
+    description: 'Hiện một dòng đầu tab Đơn của quản trị kèm nút "Mở MSS" (mở tab mới). Chỉ hiện khi đã nhập đường dẫn https ở khoá admin.mss_orders_url (tab Cấu hình). Không ẩn tab Đơn, không chuyển hướng.',
+    fallback: false,
+    onWarning: 'Dòng báo hiện ở đầu tab Đơn của quản trị viên (cần có đường dẫn https hợp lệ ở admin.mss_orders_url, không thì vẫn không hiện). Tab Đơn vẫn dùng bình thường.',
+    offWarning: 'Dòng báo và nút Mở MSS ở tab Đơn biến mất. Dữ liệu đơn không đổi.',
+  },
+  {
     key: 'mss.payment_rescue_cancel_enabled',
     label: 'Huỷ đơn chuyển khoản khi MSS báo quá hạn',
     description: 'MSS nhắc khách chuyển khoản và báo Tubu khi đơn quá hạn. Bật thì Tubu huỷ ngay đơn chuyển khoản còn chờ tiền, chưa có khoản nào về và đã qua hạn thanh toán ghi cho khách (mặc định 24 giờ): hoàn kho, mã giảm giá, Điểm Xanh và báo khách một lần như cron tự huỷ.',
