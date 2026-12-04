@@ -76,6 +76,13 @@ export const IMAGE_COMPATIBLE_MIGRATIONS: readonly string[] = [
   '20261128190000_w57_01_theme_seasonal',
   // Bảng mới `order_staff_notes` rỗng lúc tạo, FK CASCADE về orders (khoá ngắn, lock_timeout 5 giây); image cũ không đọc, không ghi.
   '20261128220000_w51_01_order_staff_notes',
+  // Release #7 (W215), bốn migration chỉ CỘNG THÊM (bảng mới rỗng + cột NULL/có mặc định + chỉ mục + CHECK trên cột mới), không backfill. Đã chạy ĐÚNG image cũ
+  // (fb969b838) trên schema mới: 44/45 spec race tiền/đơn/đánh giá/yêu thích/định kỳ/gộp-xoá tài khoản xanh (spec còn lại đỏ y hệt trên schema cũ: lỗi DI của spec). Đường
+  // quay lại bằng image cũ hợp lệ; muốn bỏ hẳn dữ liệu mới thì docs/2026-12-04-release7/rollback.sql.
+  '20261204100000_tubu_w209_subscription_boxes',
+  '20261204120000_tubu_w166_wishlist_price_at_save',
+  '20261204120100_tubu_w168_gift_cards',
+  '20261204120200_tubu_w208_review_reply_helpful',
 ];
 
 /**

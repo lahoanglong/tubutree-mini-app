@@ -11,6 +11,9 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { PrismaClient } from '@prisma/client';
 import { ReviewsService, reviewImageVersions } from '../../src/modules/reviews/reviews.service';
+import { ReviewReminderService } from '../../src/modules/reviews/review-reminder.service';
+import { ReviewHelpfulService } from '../../src/modules/reviews/review-helpful.service';
+import { ReviewShopReplyService } from '../../src/modules/reviews/review-shop-reply.service';
 import { CatalogService } from '../../src/modules/catalog/catalog.service';
 import { createUser, randCode, warmPool } from './helpers';
 
@@ -34,7 +37,17 @@ describe('Ảnh đánh giá base64 phục vụ qua endpoint riêng (real Postgre
     moduleRef = await Test.createTestingModule({
       imports: [PrismaModule],
       controllers: [ReviewsController],
-      providers: [ReviewsService, CatalogService, SystemConfigService, AnalyticsEventsService, LoyaltyService],
+      // Ba dịch vụ phụ của controller không phục vụ ảnh: giả rỗng (spec này chỉ thử đường ảnh + danh sách).
+      providers: [
+        ReviewsService,
+        CatalogService,
+        SystemConfigService,
+        AnalyticsEventsService,
+        LoyaltyService,
+        { provide: ReviewReminderService, useValue: {} },
+        { provide: ReviewHelpfulService, useValue: {} },
+        { provide: ReviewShopReplyService, useValue: {} },
+      ],
     }).compile();
     app = moduleRef.createNestApplication();
     app.use(helmet());

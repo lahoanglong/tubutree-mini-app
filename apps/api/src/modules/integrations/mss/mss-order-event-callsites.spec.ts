@@ -27,6 +27,7 @@ const REVIEWED: Record<string, Review> = {
   },
   'modules/affiliate/affiliate.service.ts': { kind: 'exempt', reason: 'CTV đặt hộ (placedForCustomer): hợp đồng không phát' },
   'modules/subscriptions/subscriptions.service.ts': { kind: 'exempt', reason: 'đơn định kỳ tạo tự động, chưa có bước đồng ý của khách cho lần tạo này' },
+  'modules/subscriptions/subscription-boxes.service.ts': { kind: 'exempt', reason: 'đơn của hộp định kỳ (W209) tạo tự động cùng cách với gói lẻ, chưa có bước đồng ý của khách cho lần tạo này' },
   'modules/orders/customer-refunds.service.ts': { kind: 'exempt', reason: 'REFUNDED (hoàn tiền) không phải sự kiện của hợp đồng v1' },
   'modules/orders/order-reversal.service.ts': { kind: 'exempt', reason: 'PAID → REFUNDED khi đảo tài chính, không phải sự kiện của hợp đồng v1' },
   'modules/orders/order-returns.service.ts': { kind: 'exempt', reason: 'RETURNED/trả hàng không phát ở v1 (cần người xử lý)' },

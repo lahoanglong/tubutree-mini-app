@@ -4,7 +4,6 @@ import { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { ApiError } from '@/lib/client-api';
 import { deleteShopReply, putShopReply, type AdminReview } from '@/lib/admin-client';
-import { SHOP_REPLY_MAX } from '@tubutree/app-core/review-feedback';
 import { useConfirm } from './confirm-dialog';
 import { BTN_PRIMARY, BTN_SECONDARY, Notice } from './ui';
 import { formatDateTime } from '@/lib/format-date';
@@ -92,7 +91,7 @@ export function ReviewReplyBox({ review: r, onNotice }: { review: AdminReview; o
           <textarea
             id={`reply-${r.id}`}
             value={text}
-            maxLength={SHOP_REPLY_MAX}
+            maxLength={1000}
             rows={4}
             onChange={(e) => setText(e.target.value)}
             className="w-full rounded-control border border-stone-450 bg-stone-0 p-2 text-sm text-stone-900 focus:border-forest-600"
