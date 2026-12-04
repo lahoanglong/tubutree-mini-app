@@ -14,7 +14,7 @@ export class PackingLookupQuery {
 export class PackingLookupController {
   constructor(private readonly packing: PackingLookupService) {}
 
-  /** KHO và ADMIN. `code` là nội dung quét thô (mã trần, link, JSON): máy chủ chuẩn hoá cùng luật normalizeTrackingCode. */
+  /** KHO và ADMIN. `code` là MÃ TRẦN: máy khách tách mã khỏi nội dung quét bằng extractClaimCode (app-core) trước khi gọi; máy chủ chỉ chuẩn hoá cùng luật normalizeTrackingCode, link/JSON không tra ra. */
   @Roles('ADMIN')
   @AllowStaff('KHO')
   @Get('lookup')

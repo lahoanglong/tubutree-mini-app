@@ -10,7 +10,7 @@ function setup(opts: { flag?: unknown; orders?: Array<Record<string, unknown>>; 
   const externals = opts.externals ?? [];
   const order = {
     findFirst: jest.fn(async ({ where }: { where: Where }) => {
-      const f = (where['code'] ? 'code' : 'pancakeOrderId') as 'code' | 'pancakeOrderId';
+      const f = (where['code'] ? 'code' : where['shippingCode'] ? 'shippingCode' : 'pancakeOrderId') as 'code' | 'pancakeOrderId' | 'shippingCode';
       const ins = ((where[f] as { in: string[] }).in);
       return orders.find((o) => ins.includes(o[f] as string)) ?? null;
     }),
@@ -34,7 +34,7 @@ function setup(opts: { flag?: unknown; orders?: Array<Record<string, unknown>>; 
   return { svc, order, externalOrder };
 }
 
-const ORDER = { code: 'TT2612050001', status: 'PACKED', source: 'checkout', pancakeOrderId: '987654321', _count: { items: 3 } };
+const ORDER = { shippingCode: 'GHNABC12345', code: 'TT2612050001', status: 'PACKED', source: 'checkout', pancakeOrderId: '987654321', _count: { items: 3 } };
 const EXT = {
   pancakeOrderId: '555000111',
   source: 'MARKETPLACE',
@@ -61,6 +61,11 @@ describe('tra mã đóng gói (TB-25)', () => {
     const r = await svc.lookup(' tt2612050001 ');
     expect(r).toEqual({ result: 'MATCHED', kind: 'ORDER', code: 'TT2612050001', channel: 'checkout', status: 'PACKED', itemCount: 3, pancakeOrderId: '987654321' });
     expect(externalOrder.findFirst).not.toHaveBeenCalled();
+  });
+
+  it('mã vận đơn hãng ghi ở Order.shippingCode ra đơn web', async () => {
+    const { svc } = setup({ flag: true, orders: [ORDER] });
+    expect(await svc.lookup('ghn-abc-12345')).toMatchObject({ kind: 'ORDER', code: 'TT2612050001' });
   });
 
   it('pancakeOrderId của đơn web ra đơn web', async () => {
@@ -95,6 +100,12 @@ describe('tra mã đóng gói (TB-25)', () => {
   it('đơn ngoài không có mảng items trong payload: itemCount null; kênh rỗng lấy loại nguồn', async () => {
     const { svc } = setup({ flag: true, externals: [{ ...EXT, channel: null, source: 'CHAT', lastPayload: {} }] });
     expect(await svc.lookup('SPXVN0123456789')).toMatchObject({ itemCount: null, channel: 'CHAT' });
+  });
+
+  it('một mã khớp nhiều đơn ngoài: hỏi theo thứ tự đơn sàn trước, mới nhất trước', async () => {
+    const { svc, externalOrder } = setup({ flag: true, externals: [EXT] });
+    await svc.lookup('SPXVN0123456789');
+    expect(externalOrder.findFirst.mock.calls[0]![0]).toMatchObject({ orderBy: [{ source: 'asc' }, { firstSeenAt: 'desc' }] });
   });
 
   it('chỉ đọc: chỉ gọi findFirst', async () => {

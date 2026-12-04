@@ -53,6 +53,13 @@ export class PackingLookupService {
     });
     if (byPancake) return fromOrder(byPancake);
 
+    // Đơn web có mã vận đơn của hãng ghi ở shippingCode (không có dòng ExternalOrder): nhãn hãng dán trên đơn web cũng tra ra đơn web.
+    const byShipping = await this.prisma.order.findFirst({
+      where: { shippingCode: { in: orderCodes } },
+      select: ORDER_SELECT,
+    });
+    if (byShipping) return fromOrder(byShipping);
+
     const externalKeys = normalized ? [...new Set([normalized, raw])] : [raw];
     const external = await this.prisma.externalOrder.findFirst({
       where: {
@@ -63,7 +70,8 @@ export class PackingLookupService {
           { pancakeOrderId: { in: externalKeys } },
         ],
       },
-      orderBy: { firstSeenAt: 'desc' },
+      // Cùng thứ tự với external-claim.service (đơn sàn thắng khi một mã khớp nhiều dòng).
+      orderBy: [{ source: 'asc' }, { firstSeenAt: 'desc' }],
       select: { pancakeOrderId: true, source: true, channel: true, status: true, trackingCode: true, marketplaceOrderSn: true, lastPayload: true },
     });
     if (!external) return UNMATCHED;
