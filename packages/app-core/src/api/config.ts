@@ -65,6 +65,8 @@ export interface PublicConfig {
   aiAdvisorEnabled?: boolean;
   /** Lối vào các khu bán riêng (TB-83): chỉ có khi `zones.enabled` bật VÀ khu đó có gian hàng mở được. Thiếu/rỗng → không vẽ thẻ nào (API cũ cũng vậy). */
   zoneCards?: { key: 'food' | 'gifts'; slug: string }[];
+  /** Giờ chốt đơn của khu (HH:MM giờ Việt Nam) cho dải giờ chốt (TB-84); chỉ có khi có `zoneCards`. Chỉ là chữ nhắc, không chặn đặt hàng. */
+  zoneCutoff?: string;
   /** Cờ xem trước công khai bảng tin cộng đồng (community.public_preview). Thiếu khi API cũ → phải đăng nhập mới thấy. */
   communityPublicPreview?: boolean;
   /** Chiết khấu đại lý tối đa (phân số) và số giờ hẹn duyệt hồ sơ; null khi cấu hình hỏng, thiếu khi API cũ → UI bỏ con số. */

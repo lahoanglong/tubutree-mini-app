@@ -11,6 +11,8 @@ import type { Prisma } from '@prisma/client';
 export const ZONES_ENABLED_KEY = 'zones.enabled';
 export const ZONE_STOREFRONTS_KEY = 'catalog.zone_storefronts';
 export const ZONE_NAMES = ['food', 'gifts'] as const;
+export const ZONE_CUTOFF_KEY = 'zones.cutoff_time';
+const HHMM = /^([01]\d|2[0-3]):[0-5]\d$/;
 
 const ID = /^[A-Za-z0-9_-]{1,64}$/;
 const MAX_PER_ZONE = 20;
@@ -41,6 +43,7 @@ export const ZONE_JSON_RULES: Record<string, (value: unknown) => string | null> 
     }
     return null;
   },
+  [ZONE_CUTOFF_KEY]: (value) => (value === '' || (typeof value === 'string' && HHMM.test(value)) ? null : 'phải là giờ dạng HH:MM (00:00–23:59) hoặc để trống'),
 };
 
 /**
@@ -82,4 +85,14 @@ export async function zoneCardsOf(config: { get<T>(key: string, fallback?: T): P
     if (slug) cards.push({ key: z.key, slug });
   }
   return cards;
+}
+
+/**
+ * Giờ chốt đơn của các khu (HH:MM giờ Việt Nam) cho dải giờ chốt ở trang gian hàng khu. Rỗng (mặc định), sai dạng, hoặc `zones.enabled` không phải
+ * boolean true thì null: Mini App không vẽ dải. Chỉ là chữ hiển thị, KHÔNG chặn đặt hàng.
+ */
+export async function zoneCutoffOf(config: { get<T>(key: string, fallback?: T): Promise<T> }): Promise<string | null> {
+  if ((await config.get<unknown>(ZONES_ENABLED_KEY, false)) !== true) return null;
+  const v = await config.get<unknown>(ZONE_CUTOFF_KEY, '');
+  return typeof v === 'string' && HHMM.test(v) ? v : null;
 }

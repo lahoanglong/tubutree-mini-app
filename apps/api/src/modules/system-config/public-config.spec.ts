@@ -368,3 +368,19 @@ describe('buildPublicConfig — zoneCards (TB-83)', () => {
     expect(JSON.stringify(cfg.zoneCards)).not.toContain('sf_food');
   });
 });
+
+describe('buildPublicConfig — zoneCutoff (TB-84)', () => {
+  const stored = (extra: Record<string, unknown>) => ({ 'zones.enabled': true, 'catalog.zone_storefronts': { food: 'sf_food' }, ...extra });
+  const withCutoff = (s: Record<string, unknown>) =>
+    buildPublicConfig({ get: jest.fn(async (key: string, fallback?: unknown) => (key in s ? s[key] : fallback)) } as never, undefined, undefined, async () => new Map([['sf_food', 'an-ngon']]));
+
+  it('có giờ hợp lệ và có thẻ khu: trả zoneCutoff', async () => {
+    expect((await withCutoff(stored({ 'zones.cutoff_time': '10:00' }))).zoneCutoff).toBe('10:00');
+  });
+
+  it('trống, sai dạng, cờ tắt, hoặc không có thẻ khu: không có khoá zoneCutoff', async () => {
+    for (const s of [stored({}), stored({ 'zones.cutoff_time': '' }), stored({ 'zones.cutoff_time': '25:00' }), stored({ 'zones.cutoff_time': '9:00' }), stored({ 'zones.cutoff_time': 1000 }), stored({ 'zones.cutoff_time': '10:00', 'zones.enabled': false }), { 'zones.enabled': true, 'zones.cutoff_time': '10:00' }]) {
+      expect(await withCutoff(s)).not.toHaveProperty('zoneCutoff');
+    }
+  });
+});
