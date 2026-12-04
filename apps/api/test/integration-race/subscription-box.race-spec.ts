@@ -188,8 +188,8 @@ describe('Hộp định kỳ nhiều món (W209, real Postgres)', () => {
     expect((await prisma.variation.findUniqueOrThrow({ where: { id: items[1]!.v.id } })).stock).toBe(0);
     expect(notifySafe).toHaveBeenCalledWith(
       u.id,
-      'SUBSCRIPTION_ORDER_FAILED',
-      expect.objectContaining({ reason: expect.stringContaining(items[1]!.p.name) }),
+      'SUBSCRIPTION_BOX_SKIPPED',
+      expect.objectContaining({ items: expect.stringContaining(items[1]!.p.name), note: expect.stringContaining('Phần còn lại của hộp vẫn được giao') }),
       undefined,
       `box=${boxId}`,
     );
