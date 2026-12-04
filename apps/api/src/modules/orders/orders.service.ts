@@ -44,6 +44,7 @@ import { customerFacingNote } from '../subscriptions/subscription-note';
 import { firstStatusTimes } from './order-status-times';
 import { buyerOrderNotices, lateConsentBlock, lateConsentOrderBlock, ORDER_ZALO_ACTIVE_STATUSES, ORDER_ZALO_CONSENT_TEXT_VERSION, type BuyerOrderNotice } from '../integrations/mss/mss-order-event-types';
 import { usesExpiringPoints } from './points-used-split';
+import { touchOrderMirror } from '../integrations/mss/mss-order-mirror.touch';
 
 export type CancelOrderInput = RefundDestinationInput & { cancelReasonCode?: string; cancelReasonText?: string };
 
@@ -685,6 +686,7 @@ export class OrdersService {
       await this.orderStatus?.flagPancakeCancelDivergence(order.id, pancakeDecision, 'đơn đổi trạng thái trong lúc khách bấm huỷ');
       return this.detail(userId, code); // đã bị huỷ bởi request khác → không hoàn lần 2
     }
+    await touchOrderMirror(order.id);
     await this.wastePickupHooks?.onOrderCancelled(order.id).catch((err: unknown) => this.logger.error(`Hook thu kèm rác (huỷ) lỗi cho đơn ${code}: ${safeErrorText(err)}`));
     let swallowedFailure = (await this.orderStatus?.afterPancakeCancel(order.id, pancakeDecision)) === false;
     // reverseOrderPoints/reverseCommissionsForOrder idempotent (guard riêng + $transaction nội bộ) nên để ngoài tx được; khách tự huỷ

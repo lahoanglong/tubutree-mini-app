@@ -62,6 +62,7 @@ import {
   vnPreviousMonthBounds,
   type LastMonthReorderBlock,
 } from './dealer-last-month-reorder';
+import { touchOrderMirror } from '../integrations/mss/mss-order-mirror.touch';
 
 const PAYMENT_STATUS_LABEL_VI: Record<string, string> = {
   UNPAID: 'Chưa thanh toán',
@@ -1791,6 +1792,7 @@ export class DealerService {
         },
       });
     });
+    await touchOrderMirror(order.id);
     this.logger.warn(
       `Admin ${adminId} xác nhận thanh toán đơn đại lý ${order.code} (${vnd(order.total)}): UNPAID → PAID, ${order.status} → ${toStatus}` +
         (bankRef ? `, mã GD ${bankRef}` : ''),

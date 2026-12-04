@@ -1,5 +1,6 @@
 import { Logger } from '@nestjs/common';
 import { mirrorSequenceBase, MssOrderMirrorRecorder } from './mss-order-mirror.recorder';
+import { registerOrderMirrorTouch, touchOrderMirror } from './mss-order-mirror.touch';
 
 const ENV = { MSS_BASE_URL: 'https://mss.example.test', MSS_KEY_ID: 'tubu-test', MSS_OUTBOUND_SECRET: 'outbound-secret-not-for-prod-0123456789', MSS_INBOUND_SECRET: 'inbound-secret-not-for-prod-0123456789abcdef' };
 const saved: Record<string, string | undefined> = {};
@@ -79,5 +80,16 @@ describe('MssOrderMirrorRecorder', () => {
     t.prisma.$executeRaw.mockRejectedValueOnce(new Error('x')).mockResolvedValue(1);
     await t.rec.touchMany(['a', 'b', 'c']);
     expect(t.prisma.$executeRaw).toHaveBeenCalledTimes(3);
+  });
+
+  it('onModuleInit đăng ký cầu nối: touchOrderMirror tới được touch của bộ ghi; onModuleDestroy gỡ', async () => {
+    const t = setup(true);
+    t.rec.onModuleInit();
+    await touchOrderMirror('o9');
+    expect(t.prisma.$executeRaw).toHaveBeenCalledTimes(1);
+    t.rec.onModuleDestroy();
+    await touchOrderMirror('o9');
+    expect(t.prisma.$executeRaw).toHaveBeenCalledTimes(1);
+    registerOrderMirrorTouch(null);
   });
 });

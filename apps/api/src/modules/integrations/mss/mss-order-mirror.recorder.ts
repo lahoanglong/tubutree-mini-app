@@ -1,9 +1,10 @@
 import { randomUUID } from 'node:crypto';
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
 import { PrismaService } from '../../../prisma/prisma.service';
 import { SystemConfigService } from '../../system-config/system-config.service';
 import { isMssConfigured, readMssEnv } from './mss-config';
 import { MSS_ORDER_MIRROR_KEY } from './mss-flag-keys';
+import { registerOrderMirrorTouch } from './mss-order-mirror.touch';
 
 /**
  * Số `sequence` đầu tiên của một dòng mới = số giây từ 2026-01-01. MSS chỉ nhận số lớn hơn số đã có (tối đa 2 tỉ): dòng bị xoá rồi tạo lại
@@ -24,13 +25,21 @@ export type MirrorTouchOutcome = 'recorded' | 'flag_off' | 'not_configured' | 'e
  * SENDING (sender sẽ thấy `sequence` đã nhích và gửi lại bản mới nhất), dòng DEAD/SKIPPED/SENT được kéo về PENDING.
  */
 @Injectable()
-export class MssOrderMirrorRecorder {
+export class MssOrderMirrorRecorder implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger(MssOrderMirrorRecorder.name);
 
   constructor(
     private readonly prisma: PrismaService,
     private readonly config: SystemConfigService,
   ) {}
+
+  onModuleInit(): void {
+    registerOrderMirrorTouch((id) => this.touch(id));
+  }
+
+  onModuleDestroy(): void {
+    registerOrderMirrorTouch(null);
+  }
 
   async touch(orderId: string): Promise<MirrorTouchOutcome> {
     try {

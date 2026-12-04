@@ -1,26 +1,106 @@
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { join, relative } from 'node:path';
 
 const MODULES = join(__dirname, '../..');
 const read = (rel: string) => readFileSync(join(MODULES, rel), 'utf8');
 
-/** Bản sao đơn sang MSS chỉ được ghi SAU commit: không có dòng gọi nào nằm trong closure `tx` của đơn. */
-describe('mss mirror callsites (ngoài transaction)', () => {
-  it('checkout: touchMany nằm sau khối transaction đặt đơn, trước vòng đẩy Pancake', () => {
+function sources(dir: string, out: string[] = []): string[] {
+  for (const name of readdirSync(dir)) {
+    const p = join(dir, name);
+    if (statSync(p).isDirectory()) sources(p, out);
+    else if (name.endsWith('.ts') && !/\.(spec|race-spec|e2e-spec)\.ts$/.test(name) && !name.includes('.race')) out.push(p);
+  }
+  return out;
+}
+
+/** Cột của Order mà bản sao MSS đọc: trạng thái, thanh toán, địa chỉ giao, mã đơn Pancake, tiền. */
+const MIRRORED = /\b(status|paymentStatus|paymentMethod|pancakeOrderId|shippingAddress|total|subtotal|discount|shippingFee|type)\b\s*[:,}]/;
+
+/** File có câu `order.update/updateMany/upsert` mà khối `data:` ghi một cột được phản chiếu. */
+function writersOfMirroredColumns(): Map<string, number[]> {
+  const found = new Map<string, number[]>();
+  for (const file of sources(MODULES)) {
+    const lines = readFileSync(file, 'utf8').split('\n');
+    lines.forEach((line, i) => {
+      if (!/\border\.(update|updateMany|upsert)\(/.test(line)) return;
+      let j = i;
+      while (j < Math.min(i + 25, lines.length) && !/\bdata:/.test(lines[j]!)) j++;
+      if (j >= Math.min(i + 25, lines.length)) return;
+      let depth = 0;
+      let started = false;
+      const block: string[] = [];
+      for (let k = j; k < Math.min(j + 14, lines.length); k++) {
+        block.push(lines[k]!);
+        depth += (lines[k]!.match(/\{/g) ?? []).length - (lines[k]!.match(/\}/g) ?? []).length;
+        if (lines[k]!.includes('{')) started = true;
+        if (started && depth <= 0) break;
+      }
+      if (MIRRORED.test(block.join(' ').split('data:')[1] ?? '')) found.set(relative(MODULES, file), [...(found.get(relative(MODULES, file)) ?? []), i + 1]);
+    });
+  }
+  return found;
+}
+
+/** Chỗ ghi cột được phản chiếu mà KHÔNG gọi touchOrderMirror, kèm lý do. Thêm chỗ ghi mới thì phải móc touch hoặc thêm vào đây và giải thích. */
+const EXEMPT: Record<string, string> = {
+  'integrations/gomdon/gomdon-order.service.ts': 'khoá `status` nằm trong shippingHistory (lịch sử vận đơn), không phải trạng thái đơn',
+  'integrations/pancake/pancake-sync-hooks.ts': 'ghi pancakeOrderId tra được lúc HUỶ đơn; đơn đang bị huỷ qua setStatus nên đã được touch ở đó',
+  'orders/order-reversal.service.ts': 'PAID→REFUNDED chạy trong transaction của setStatus / duyệt trả / khách huỷ; cả ba touch sau commit',
+  'orders/customer-refunds.service.ts': 'GAP đã biết: settleHeldReturn lật PAID→REFUNDED trong transaction kế toán, chưa có touch; bản sao MSS cũ tới lần đổi sau',
+};
+
+describe('phản chiếu đơn sang MSS: mọi chỗ ghi đơn đều có touch, và touch nằm ngoài transaction', () => {
+  it('mỗi file ghi cột được phản chiếu gọi touchOrderMirror hoặc có lý do miễn', () => {
+    const missing: string[] = [];
+    for (const [file, at] of writersOfMirroredColumns()) {
+      const calls = read(file).includes('touchOrderMirror(');
+      if (!calls && !EXEMPT[file]) missing.push(`${file}:${at.join(',')}`);
+    }
+    expect(missing).toEqual([]);
+  });
+
+  it('danh sách miễn không còn mục thừa (file đã móc touch hoặc không còn ghi cột đó)', () => {
+    const writers = writersOfMirroredColumns();
+    for (const file of Object.keys(EXEMPT)) {
+      expect(writers.has(file)).toBe(true);
+      expect(read(file)).not.toContain('touchOrderMirror(');
+    }
+  });
+
+  it('các chỗ phải móc theo yêu cầu đều có touch', () => {
+    for (const file of [
+      'checkout/checkout.service.ts',
+      'orders/order-status.service.ts',
+      'orders/orders.service.ts',
+      'integrations/payment/zalopay.service.ts',
+      'dealer/dealer.service.ts',
+      'orders/order-cod-switch.service.ts',
+      'orders/order-returns.service.ts',
+      'orders/order-customer-edit.service.ts',
+      'integrations/pancake/pancake-order.service.ts',
+    ]) {
+      expect(read(file)).toContain('touchOrderMirror(');
+    }
+  });
+
+  it('không dòng touchOrderMirror nào dùng tx (luôn sau commit)', () => {
+    for (const file of sources(MODULES)) {
+      for (const line of readFileSync(file, 'utf8').split('\n')) {
+        if (line.includes('touchOrderMirror(') && !line.includes('export ')) expect(line).not.toMatch(/\btx\b/);
+      }
+    }
+  });
+
+  it('checkout: touch nằm sau khối transaction đặt đơn, trước vòng đẩy Pancake', () => {
     const src = read('checkout/checkout.service.ts');
-    const at = src.indexOf('this.mssMirror?.touchMany');
+    const at = src.indexOf('await touchOrderMirror(o.id)');
     expect(at).toBeGreaterThan(src.indexOf('ORDER_PLACE_TRANSACTION_OPTIONS'));
     expect(at).toBeLessThan(src.indexOf('Đẩy Pancake + thông báo (ngoài transaction chính)'));
-    expect(src.match(/mssMirror\?\./g)).toHaveLength(1);
   });
 
-  it('checkout: mssMirror là tham số CUỐI của constructor (spec dựng tay truyền theo vị trí, chèn giữa làm lệch đối số)', () => {
-    expect(read('checkout/checkout.service.ts')).toMatch(/mssMirror\?: MssOrderMirrorRecorder,\n {2}\) \{\}/);
-  });
-
-  it('order-status: không dòng mssMirror nào dùng tx', () => {
-    const lines = read('orders/order-status.service.ts').split('\n').filter((l) => l.includes('mssMirror?.'));
-    expect(lines).toHaveLength(2);
-    for (const l of lines) expect(l).not.toMatch(/\btx\b/);
+  it('pancake: touch sau khi lưu pancakeOrderId (saveCreated) để bản sao có số đơn Pancake', () => {
+    const src = read('integrations/pancake/pancake-order.service.ts');
+    const fn = src.slice(src.indexOf('private async saveCreated('));
+    expect(fn.slice(0, 1600)).toContain('touchOrderMirror(order.id)');
   });
 });

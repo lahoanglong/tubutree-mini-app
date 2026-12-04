@@ -72,7 +72,7 @@ import { WastePickupHooks } from '../waste-exchange/pickup/waste-pickup-hooks.se
 import { GameOrderWaterService } from '../game/game-order-water.service';
 import { markReversalEffectsDone } from './reversal-effects';
 import { MssOrderEventRecorder } from '../integrations/mss/mss-order-event.recorder';
-import { MssOrderMirrorRecorder } from '../integrations/mss/mss-order-mirror.recorder';
+import { touchOrderMirror } from '../integrations/mss/mss-order-mirror.touch';
 import { usesExpiringPoints } from './points-used-split';
 
 /** Mã lỗi (body.code) khi người bấm huỷ mà kho Pancake chưa trả lời — client có thể gợi ý thử lại. */
@@ -196,8 +196,6 @@ export class OrderStatusService {
     // Optional như trên: không truyền thì bỏ qua nước thưởng đơn giao.
     @Optional() private readonly gameWater?: GameOrderWaterService,
     @Optional() private readonly mssOrderEvents?: MssOrderEventRecorder,
-    // Optional: bản sao đơn sang MSS (TB-48), ghi sau commit; cờ tắt thì không làm gì.
-    @Optional() private readonly mssMirror?: MssOrderMirrorRecorder,
   ) {}
 
   /** true nếu transition hợp lệ — dùng để webhook/cron bỏ qua êm thay vì throw. */
@@ -485,7 +483,7 @@ export class OrderStatusService {
       }
       return current;
     }
-    await this.mssMirror?.touch(order.id);
+    await touchOrderMirror(order.id);
     if (targetStatus === 'CANCELLED') {
       await this.wastePickupHooks?.onOrderCancelled(order.id).catch((err: unknown) => this.logger.error(`Hook thu kèm rác (huỷ) lỗi cho đơn ${order.code}: ${safeErrorText(err)}`));
     }
@@ -893,7 +891,7 @@ export class OrderStatusService {
       }
       if (!opts.deferGomdonPush) await this.enqueueGomdonAfterPaid(order);
       await this.pancakeHooks?.afterPaid(order.id);
-      await this.mssMirror?.touch(order.id);
+      await touchOrderMirror(order.id);
       await this.notifications.notifySafe(order.userId, 'ORDER_CONFIRMED', orderConfirmedData({ code: order.code, paymentStatus: 'PAID' }), undefined, `order=${order.code}`);
       return {
         outcome: 'PAID',
