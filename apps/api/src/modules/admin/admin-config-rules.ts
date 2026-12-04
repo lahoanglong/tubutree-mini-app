@@ -1,5 +1,7 @@
 import { BadRequestException } from '@nestjs/common';
 import { MAX_TTL_HOURS, MIN_TTL_HOURS, PENDING_PAYMENT_TTL_KEY } from '../orders/pending-payment-expiry.cron';
+import { STAFF_PERMISSIONS } from '../../common/staff-permissions';
+import { QA_CUSTOMER_ANSWERS_KEY, QA_EXPERT_GROUPS_KEY } from '../feed/product-questions.service';
 import { deadConfigKeyReason } from '../system-config/dead-config-keys';
 import {
   CART_ABANDON_DEFAULT_MAX_HOURS,
@@ -62,6 +64,13 @@ function assertSeasonalTheme(key: string, v: unknown) {
 
 function assertBoolean(key: string, v: unknown) {
   if (typeof v !== 'boolean') throw fail(key, 'phải là true/false.');
+}
+
+/** Nhóm việc STAFF được nhãn "Chuyên gia" ở Hỏi đáp: sai tên nhóm thì không ai được nhãn mà admin vẫn thấy "đã lưu". */
+function assertQaExpertGroups(key: string, v: unknown) {
+  if (!Array.isArray(v) || v.length > STAFF_PERMISSIONS.length) throw fail(key, `phải là danh sách tối đa ${STAFF_PERMISSIONS.length} nhóm.`);
+  if (v.some((g) => typeof g !== 'string' || !(STAFF_PERMISSIONS as readonly string[]).includes(g))) throw fail(key, `mỗi nhóm phải là một trong ${STAFF_PERMISSIONS.join(', ')}.`);
+  if (new Set(v).size !== v.length) throw fail(key, 'có nhóm bị lặp.');
 }
 
 /** Mã cho người theo dõi nhãn: `{ "<slug nhãn>": "<mã>" }`. Sai dạng thì bản tin lặng lẽ bỏ mã mà admin vẫn thấy "đã lưu": chặn lúc lưu. */
@@ -323,6 +332,8 @@ const RULES: Record<string, (key: string, v: unknown) => void> = {
   'notify.order_email_fallback_enabled': assertBoolean,
   'catalog.restock_alert_enabled': assertBoolean,
   'catalog.qa_enabled': assertBoolean,
+  [QA_CUSTOMER_ANSWERS_KEY]: assertBoolean,
+  [QA_EXPERT_GROUPS_KEY]: assertQaExpertGroups,
   'catalog.pancake_ignore_zero_stock': assertBoolean,
   [SEARCH_FUZZY_FLAG]: assertBoolean,
   [SEARCH_POPULAR_FLAG]: assertBoolean,

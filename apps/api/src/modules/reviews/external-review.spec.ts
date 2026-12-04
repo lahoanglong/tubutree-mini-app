@@ -414,6 +414,13 @@ describe('ReviewsService.importExternal: nhãn "Đã mua" chỉ khi khớp đơn
     expect(prisma.externalOrder.findMany).toHaveBeenCalledTimes(1);
   });
 
+  it('một mã đơn dán cho nhiều đánh giá trong lô: chỉ đánh giá đầu có nhãn "Đã mua"', async () => {
+    const { svc, created } = make([order('SHOPEE0001')]);
+    const r = await svc.importExternal([item('a', { externalOrderSn: 'SHOPEE0001' }), item('b', { externalOrderSn: 'shopee-0001' })]);
+    expect(created.map((c) => (c as { isVerified: boolean }).isVerified)).toEqual([true, false]);
+    expect(r.verifiedBuyers).toBe(1);
+  });
+
   it('không có mã đơn → isVerified false và không truy vấn đơn sàn', async () => {
     const { svc, created, prisma } = make([order('SHOPEE0001')]);
     const r = await svc.importExternal([item('a')]);
