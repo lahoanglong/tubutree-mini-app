@@ -315,6 +315,15 @@ export const FEATURE_FLAGS: FeatureFlag[] = [
     offWarning: 'Nút và số lượt biến mất; thứ tự "Hữu ích nhất" quay về "Mới nhất". Lượt đã bấm vẫn được giữ.',
   },
   {
+    key: 'me.data_export_enabled',
+    label: 'Khách xuất dữ liệu cá nhân',
+    description:
+      'Cho khách tải về dữ liệu của chính mình (hồ sơ, địa chỉ, đơn hàng, đánh giá, lịch sử điểm và ví), mỗi khách một lần mỗi 24 giờ. Hiện mới có API, chưa có nút ở Cài đặt.',
+    fallback: false,
+    onWarning: 'API xuất dữ liệu trả dữ liệu cá nhân đầy đủ của khách đang đăng nhập. Mỗi lần xuất được ghi vào lịch sử tài khoản.',
+    offWarning: 'API xuất dữ liệu trả 404; lượt xuất đã ghi vẫn được giữ.',
+  },
+  {
     key: 'reviews.shop_reply_enabled',
     label: 'Trả lời của shop dưới đánh giá',
     description:

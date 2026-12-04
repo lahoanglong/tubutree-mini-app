@@ -1,4 +1,5 @@
-import { Controller, Get, Header } from '@nestjs/common';
+import { Controller, Get, Header, HttpException, Res } from '@nestjs/common';
+import type { Response } from 'express';
 import { Throttle } from '@nestjs/throttler';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { DataExportService } from './data-export.service';
@@ -14,7 +15,14 @@ export class DataExportController {
   @Get()
   @Header('Cache-Control', 'private, no-store')
   @Throttle({ default: { ttl: 60_000, limit: 5 } })
-  get(@CurrentUser('sub') userId: string) {
-    return this.exporter.export(userId);
+  async get(@CurrentUser('sub') userId: string, @Res({ passthrough: true }) res: Response) {
+    try {
+      return await this.exporter.export(userId);
+    } catch (e) {
+      // 429 carries Retry-After like the app's own throttler refusals.
+      const retry = e instanceof HttpException && e.getStatus() === 429 ? (e.cause as { retryAfterSec?: number } | undefined)?.retryAfterSec : undefined;
+      if (retry) res.setHeader('Retry-After', String(retry));
+      throw e;
+    }
   }
 }

@@ -25,7 +25,7 @@ const usersDb = [
   { id: 'b', fullName: 'Khách B', phone: '0900000002', email: 'b@x.vn', guestTokenHash: 'SECRET-B', zaloAccessToken: 'TOKEN-B' },
 ];
 
-function fake(opts: { events?: Row[]; rows?: Record<string, Row[]>; failOn?: string } = {}) {
+function fake(opts: { events?: Row[]; rows?: Record<string, Row[]>; failOn?: string; liveClock?: boolean } = {}) {
   const events: Row[] = [...(opts.events ?? [])];
   const tables: Record<string, Row[]> = {
     address: [{ userId: 'a', createdAt: at(1), street: 'A-street' }, { userId: 'b', createdAt: at(1), street: 'B-street' }],
@@ -50,7 +50,7 @@ function fake(opts: { events?: Row[]; rows?: Record<string, Row[]>; failOn?: str
     userAdminEvent: {
       findFirst: jest.fn(async ({ where }: { where: { userId: string; kind: string; createdAt: { gte: Date } } }) =>
         events.filter((e) => e.userId === where.userId && e.kind === where.kind && e.createdAt >= where.createdAt.gte).sort((x, y) => y.createdAt.getTime() - x.createdAt.getTime())[0] ?? null),
-      create: jest.fn(async ({ data }: { data: Row }) => { events.push({ ...data, createdAt: NOW }); return data; }),
+      create: jest.fn(async ({ data }: { data: Row }) => { events.push({ ...data, createdAt: opts.liveClock ? new Date() : NOW }); return data; }),
     },
     user: {
       findUnique: jest.fn(async ({ where, select }: { where: { id: string }; select: Record<string, unknown> }) => {
@@ -65,7 +65,7 @@ function fake(opts: { events?: Row[]; rows?: Record<string, Row[]>; failOn?: str
     pointsTransaction: { findMany: list('pointsTransaction') },
     walletTransaction: { findMany: list('walletTransaction') },
   };
-  const prisma = { $transaction: jest.fn(async (fn: (t: typeof tx) => unknown) => {
+  const prisma = { userAdminEvent: tx.userAdminEvent, $transaction: jest.fn(async (fn: (t: typeof tx) => unknown) => {
     const before = events.length;
     try { return await fn(tx); } catch (e) { events.length = before; throw e; }
   }) } as unknown as PrismaService;
@@ -129,6 +129,21 @@ describe('DataExportService', () => {
     expect(f.events).toHaveLength(1);
   });
 
+  it('lần 2 bị từ chối TRƯỚC khi mở giao dịch (không giữ kết nối chờ khoá)', async () => {
+    const f = fake({ events: [{ userId: 'a', kind: 'DATA_EXPORT', createdAt: at(1) }] });
+    await expect(svc(f).export('a', NOW)).rejects.toMatchObject({ status: 429 });
+    expect(f.prisma.$transaction).not.toHaveBeenCalled();
+  });
+
+  it('hai lời gọi cùng qua bước kiểm nhanh: kiểm lại dưới khoá vẫn chặn lời gọi sau (429, không ghi thêm mốc)', async () => {
+    const f = fake();
+    // The first request's marker commits between the second request's quick check and its locked check.
+    f.tx.userAdminEvent.findFirst.mockImplementationOnce(async () => null).mockImplementationOnce(async () => ({ userId: 'a', createdAt: at(0) }));
+    await expect(svc(f).export('a', NOW)).rejects.toMatchObject({ status: 429 });
+    expect(f.events).toHaveLength(0);
+    expect(f.tx.userAdminEvent.create).not.toHaveBeenCalled();
+  });
+
   it('hạn mức tính riêng từng khách: A đã xuất không chặn B', async () => {
     const f = fake();
     await svc(f).export('a', NOW);
@@ -157,7 +172,8 @@ describe('DataExportService', () => {
     const f = fake();
     await svc(f).export('a', NOW);
     expect(f.tx.$executeRaw).toHaveBeenCalledTimes(1);
-    expect(f.tx.$executeRaw.mock.invocationCallOrder[0] ?? Infinity).toBeLessThan(f.tx.userAdminEvent.findFirst.mock.invocationCallOrder[0] ?? -1);
+    const lastCheck = f.tx.userAdminEvent.findFirst.mock.invocationCallOrder.at(-1) ?? -1;
+    expect(f.tx.$executeRaw.mock.invocationCallOrder[0] ?? Infinity).toBeLessThan(lastCheck);
   });
 
   it('danh sách dài hơn trần: cắt đúng trần, giữ phần mới nhất, đánh dấu truncated', async () => {
@@ -189,13 +205,13 @@ describe('GET /me/data-export (controller)', () => {
     expect(Reflect.getMetadata(IS_PUBLIC_KEY, DataExportController)).toBeUndefined();
     expect(Reflect.getMetadata(ROLES_KEY, handler)).toBeUndefined();
     expect(Reflect.getMetadata('__headers__', handler)).toEqual([{ name: 'Cache-Control', value: 'private, no-store' }]);
-    expect(handler.length).toBe(1);
+    expect(handler.length).toBe(2);
   });
 });
 
 describe('GET /me/data-export qua HTTP thật với JwtAuthGuard toàn app', () => {
   const SECRET = 'data-export-test-secret';
-  const f = fake();
+  const f = fake({ liveClock: true });
   const on = { value: true };
   const service = new DataExportService(f.prisma, { get: async (_k: string, d: unknown) => (on.value ? true : d) } as unknown as SystemConfigService);
   let app: INestApplication;
@@ -243,6 +259,15 @@ describe('GET /me/data-export qua HTTP thật với JwtAuthGuard toàn app', () 
     const again = await call('a');
     expect(again.status).toBe(429);
     expect(await again.json()).toMatchObject({ statusCode: 429 });
+  });
+
+  it('429 có header Retry-After (giây còn lại) và số giây trong thân', async () => {
+    const res = await call('a');
+    expect(res.status).toBe(429);
+    const retry = Number(res.headers.get('retry-after'));
+    expect(retry).toBeGreaterThan(0);
+    expect(retry).toBeLessThanOrEqual(DATA_EXPORT_WINDOW_MS / 1000);
+    expect(((await res.json()) as { retryAfterSec: number }).retryAfterSec).toBe(retry);
   });
 
   it('cờ tắt: 404', async () => {

@@ -2,9 +2,10 @@ import { HttpException, HttpStatus, Injectable, NotFoundException } from '@nestj
 import { PrismaService } from '../../prisma/prisma.service';
 import { SystemConfigService } from '../system-config/system-config.service';
 import { recordUserAdminEvent } from '../../common/user-admin-events';
+import { DATA_EXPORT_ENABLED_KEY } from './data-export-config';
 
-/** Cờ xuất dữ liệu cá nhân của khách. Mặc định TẮT: tắt thì GET /me/data-export trả 404. */
-export const DATA_EXPORT_ENABLED_KEY = 'me.data_export_enabled';
+export { DATA_EXPORT_ENABLED_KEY };
+
 /** Mỗi khách một lần trong khoảng này. Mốc lưu ở user_admin_events (kind DATA_EXPORT) nên còn nguyên sau khi deploy, không nằm trong RAM. */
 export const DATA_EXPORT_WINDOW_MS = 24 * 3_600_000;
 /** Trần số dòng mỗi danh sách; vượt thì `truncated[tên]` = true và chỉ trả phần mới nhất. */
@@ -13,6 +14,15 @@ export const DATA_EXPORT_LIST_CAP = { orders: 500, reviews: 500, pointsTransacti
 export type DataExportList = keyof typeof DATA_EXPORT_LIST_CAP;
 
 const lockKey = (userId: string) => `data-export:${userId}`;
+
+function tooSoon(last: Date, now: Date): HttpException {
+  const retryAfterSec = Math.max(1, Math.ceil((last.getTime() + DATA_EXPORT_WINDOW_MS - now.getTime()) / 1000));
+  return new HttpException(
+    { statusCode: 429, message: 'Bạn đã xuất dữ liệu trong 24 giờ qua. Thử lại sau nhé.', retryAfterSec },
+    HttpStatus.TOO_MANY_REQUESTS,
+    { cause: { retryAfterSec } },
+  );
+}
 
 /**
  * Dữ liệu cá nhân của CHÍNH khách đang đăng nhập (`userId` lấy từ token, không nhận tham số nào để hỏi người khác).
@@ -29,6 +39,14 @@ export class DataExportService {
 
   async export(userId: string, now: Date = new Date()) {
     if ((await this.config.get<boolean>(DATA_EXPORT_ENABLED_KEY, false)) !== true) throw new NotFoundException();
+    // Cheap refusal before a transaction opens, so a double tap or a burst does not hold pooled connections behind the advisory lock.
+    // Not authoritative: the check under the lock below is what stops two requests that both passed this one.
+    const recent = await this.prisma.userAdminEvent.findFirst({
+      where: { userId, kind: 'DATA_EXPORT', createdAt: { gte: new Date(now.getTime() - DATA_EXPORT_WINDOW_MS) } },
+      orderBy: { createdAt: 'desc' },
+      select: { createdAt: true },
+    });
+    if (recent) throw tooSoon(recent.createdAt, now);
     return this.prisma.$transaction(
       async (tx) => {
         await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${lockKey(userId)}))`;
@@ -38,13 +56,7 @@ export class DataExportService {
           orderBy: { createdAt: 'desc' },
           select: { createdAt: true },
         });
-        if (last) {
-          const retryAfterSec = Math.max(1, Math.ceil((last.createdAt.getTime() + DATA_EXPORT_WINDOW_MS - now.getTime()) / 1000));
-          throw new HttpException(
-            { statusCode: 429, message: 'Bạn đã xuất dữ liệu trong 24 giờ qua. Thử lại sau nhé.', retryAfterSec },
-            HttpStatus.TOO_MANY_REQUESTS,
-          );
-        }
+        if (last) throw tooSoon(last.createdAt, now);
 
         const cap = DATA_EXPORT_LIST_CAP;
         const user = await tx.user.findUnique({
@@ -86,7 +98,7 @@ export class DataExportService {
           where: { userId },
           orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
           take: cap.walletTransactions + 1,
-          select: { delta: true, balanceAfter: true, type: true, refType: true, refId: true, reason: true, createdAt: true },
+          select: { delta: true, balanceAfter: true, type: true, reason: true, createdAt: true },
         });
 
         await recordUserAdminEvent(tx, { userId, kind: 'DATA_EXPORT', reason: 'Khách tự xuất dữ liệu cá nhân' });
