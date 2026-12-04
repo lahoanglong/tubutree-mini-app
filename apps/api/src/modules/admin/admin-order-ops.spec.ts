@@ -8,6 +8,7 @@ import {
   BANK_TRANSFER_OVERDUE_CANCELLED_WHERE,
   BANK_TRANSFER_TO_CONFIRM_WHERE,
   buildAdminOrderWhere,
+  FLASH_ORDER_WHERE,
   GUEST_WEB_ORDER_WHERE,
   OVERDUE_CANCELLED_ID_CAP,
 } from './admin-order-filter';
@@ -18,8 +19,12 @@ import type { SystemConfigService } from '../system-config/system-config.service
 const ADMIN = { role: 'ADMIN' as const };
 const KE_TOAN = { role: 'STAFF' as const, staffPermissions: ['KE_TOAN'] };
 
-function mkAdmin(prisma: unknown, ttlHours: unknown = 24) {
-  const config = { get: jest.fn((key: string, fallback?: unknown) => Promise.resolve(key === 'orders.pending_payment_ttl_hours' ? ttlHours : fallback)) };
+function mkAdmin(prisma: unknown, ttlHours: unknown = 24, flashFilter = false) {
+  const config = {
+    get: jest.fn((key: string, fallback?: unknown) =>
+      Promise.resolve(key === 'orders.pending_payment_ttl_hours' ? ttlHours : key === 'admin.orders_flash_filter_enabled' ? flashFilter : fallback),
+    ),
+  };
   const Ctor = AdminService as unknown as new (...args: unknown[]) => AdminService;
   return new Ctor(prisma as PrismaService, config as unknown as SystemConfigService, ...Array.from({ length: 8 }, () => ({})));
 }
@@ -207,7 +212,7 @@ describe('AdminService.orderOpsCounts — KPI đầu tab Đơn hàng', () => {
 
   it('trả 5 số + TTL; mỗi số đúng where của ô đó', async () => {
     const { r, where, $queryRaw } = await run({});
-    expect(r).toEqual({ guestWeb: 9, guestWebUnmerged: 4, bankTransferPending: 3, bankTransferOverdue: 1, overdueCancelled: 6, overdueCancelledCapped: false, ttlHours: 24 });
+    expect(r).toEqual({ guestWeb: 9, guestWebUnmerged: 4, bankTransferPending: 3, bankTransferOverdue: 1, overdueCancelled: 6, overdueCancelledCapped: false, ttlHours: 24, flashOrders: null });
     expect(where(0)).toEqual(GUEST_WEB_ORDER_WHERE);
     expect(where(1)).toEqual({ AND: [GUEST_WEB_ORDER_WHERE, { user: { phone: null, zaloId: { startsWith: 'guest_' } } }] });
     expect(where(2)).toEqual({ AND: [{}, BANK_TRANSFER_TO_CONFIRM_WHERE] });
@@ -284,5 +289,57 @@ describe('Controller + DTO — guest và hàng đợi tự huỷ quá hạn', ()
     await ctl.orderOpsCounts(Object.assign(new OrderOpsCountsQuery(), { guest: 'web', status: 'CANCELLED' }), viewer as never);
     expect(orderOpsCounts).toHaveBeenCalledWith(expect.objectContaining({ guest: 'web', status: 'CANCELLED' }), viewer);
     expect(await errs(OrderOpsCountsQuery, { status: 'NOPE' })).toEqual(['status']);
+  });
+});
+
+describe('Bộ lọc "Đơn Giờ vàng" (W289, cờ admin.orders_flash_filter_enabled mặc định tắt)', () => {
+  const errs = async (cls: new () => object, q: object) => (await validate(plainToInstance(cls, q))).map((e) => e.property);
+  const mkPrisma = () => {
+    const findMany = jest.fn().mockResolvedValue([]);
+    const count = jest.fn().mockResolvedValue(0);
+    return { findMany, count, prisma: { order: { findMany, count }, storefront: { findFirst: jest.fn() }, $queryRaw: jest.fn().mockResolvedValue([]) } };
+  };
+
+  it('where: đơn có ít nhất một dòng mang flashSaleItemId, ghép AND với bộ lọc khác', () => {
+    expect(FLASH_ORDER_WHERE).toEqual({ items: { some: { flashSaleItemId: { not: null } } } });
+    expect(buildAdminOrderWhere({ flash: 'only' })).toEqual(FLASH_ORDER_WHERE);
+    expect(buildAdminOrderWhere({ flash: 'only', status: 'CONFIRMED' })).toEqual({ AND: [{ status: 'CONFIRMED' }, FLASH_ORDER_WHERE] });
+    expect(buildAdminOrderWhere({})).toEqual({});
+  });
+
+  it('cờ TẮT: flash=only bị bỏ qua, danh sách giống hệt không có tham số', async () => {
+    const { findMany, prisma } = mkPrisma();
+    await mkAdmin(prisma, 24, false).listOrders(1, 20, undefined, undefined, undefined, undefined, undefined, undefined, undefined, ADMIN as never, { flash: 'only' });
+    expect(findMany.mock.calls[0][0].where).toEqual({});
+  });
+
+  it('cờ BẬT: flash=only lọc đơn Giờ vàng ở danh sách, và cùng bộ lọc cho số theo trạng thái', async () => {
+    const { findMany, prisma } = mkPrisma();
+    const groupBy = jest.fn().mockResolvedValue([]);
+    const admin = mkAdmin({ ...prisma, order: { ...prisma.order, groupBy } }, 24, true);
+    await admin.listOrders(1, 20, undefined, undefined, undefined, undefined, undefined, undefined, undefined, ADMIN as never, { flash: 'only' });
+    expect(findMany.mock.calls[0][0].where).toEqual(FLASH_ORDER_WHERE);
+    await admin.orderStatusCounts({ flash: 'only' } as never);
+    expect(groupBy.mock.calls[0][0].where).toEqual(FLASH_ORDER_WHERE);
+  });
+
+  it('ops-counts: cờ tắt → flashOrders null, không thêm câu đếm; cờ bật → đếm đơn Giờ vàng theo bộ lọc khác, bỏ chính flash', async () => {
+    const off = mkPrisma();
+    const rOff = await mkAdmin(off.prisma, 24, false).orderOpsCounts({ flash: 'only' } as never, ADMIN as never, new Date('2026-11-19T12:00:00Z'));
+    expect(rOff.flashOrders).toBeNull();
+    expect(off.count).toHaveBeenCalledTimes(5);
+    const on = mkPrisma();
+    on.count.mockResolvedValue(7);
+    const rOn = await mkAdmin(on.prisma, 24, true).orderOpsCounts({ status: 'CONFIRMED', flash: 'only' } as never, ADMIN as never, new Date('2026-11-19T12:00:00Z'));
+    expect(rOn.flashOrders).toBe(7);
+    expect(on.count).toHaveBeenCalledTimes(6);
+    expect(on.count.mock.calls[5][0].where).toEqual({ AND: [{}, FLASH_ORDER_WHERE] });
+  });
+
+  it('DTO: flash chỉ nhận "only" ở danh sách, CSV, số theo trạng thái và ops-counts', async () => {
+    for (const cls of [ListOrdersQuery, ExportOrdersQuery, OrderStatusCountsQuery, OrderOpsCountsQuery]) {
+      expect(await errs(cls, { flash: 'only' })).toEqual([]);
+      expect(await errs(cls, { flash: 'all' })).toContain('flash');
+    }
   });
 });

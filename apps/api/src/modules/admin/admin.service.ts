@@ -52,7 +52,9 @@ import {
   buildAdminOrderWhere,
   findSearchUserIds,
   NO_SUCH_STOREFRONT_ID,
+  FLASH_ORDER_WHERE,
   normalizeAdminOrderSearch,
+  ORDERS_FLASH_FILTER_KEY,
   OVERDUE_CANCELLED_ID_CAP,
   recipientPhoneVariants,
   searchPhone,
@@ -1296,13 +1298,19 @@ export class AdminService {
     return userCsvChunks(this.prisma, adminUserListWhere(search, includeGuests));
   }
 
+  private async flashFilterEnabled(): Promise<boolean> {
+    return (await this.config.get<boolean>(ORDERS_FLASH_FILTER_KEY, false)) === true;
+  }
+
   /** Điều kiện lọc đơn admin dùng chung cho danh sách và file xuất CSV — cùng một tập đơn. */
   async adminOrderWhere(
     f: AdminOrderFilterInput,
     opts: { exactPhoneOnly?: boolean; meta?: { overdueCapped?: boolean } } = {},
   ): Promise<Prisma.OrderWhereInput> {
-    const { storefront, ...filter } = f;
+    const { storefront, flash, ...filter } = f;
     const exactPhoneOnly = opts.exactPhoneOnly === true;
+    // Cờ tắt (mặc định): `flash` bị bỏ qua, danh sách giữ nguyên như chưa có bộ lọc này.
+    const flashOn = flash === 'only' && (await this.flashFilterEnabled());
     const [searchUserIds, searchOrderIds, storefrontId, overdue] = await Promise.all([
       findSearchUserIds(this.prisma, f.search, exactPhoneOnly),
       this.findSearchOrderIds(f.search),
@@ -1321,6 +1329,7 @@ export class AdminService {
     }
     return buildAdminOrderWhere({
       ...filter,
+      ...(flashOn ? { flash } : {}),
       searchUserIds,
       searchOrderIds,
       exactPhoneOnly,
@@ -1347,11 +1356,14 @@ export class AdminService {
     /** Tập id tự huỷ quá hạn bị cắt ở OVERDUE_CANCELLED_ID_CAP: số thật lớn hơn `overdueCancelled`. */
     overdueCancelledCapped: boolean;
     ttlHours: number;
+    /** Số đơn Giờ vàng theo bộ lọc đang chọn (trừ chính bộ lọc Giờ vàng); null khi cờ `admin.orders_flash_filter_enabled` tắt. */
+    flashOrders: number | null;
   }> {
-    const { queue, guest: _guest, status, ...rest } = f;
+    const { queue, guest: _guest, status, flash: _flash, ...rest } = f;
     const exactPhoneOnly = !seesFullOrderPhones(viewer);
     // Bấm ô vãng lai giữ trạng thái và hàng đợi đang chọn, nên số của ô đếm theo chúng; hai ô CK tự đặt trạng thái riêng nên bỏ qua.
     const overdueMeta: { overdueCapped?: boolean } = {};
+    const flashOn = await this.flashFilterEnabled();
     const [noGuest, withGuest, overdueWhere, ttlHours] = await Promise.all([
       this.adminOrderWhere({ ...rest, ...(status ? { status } : {}), ...(queue ? { queue } : {}), guest: 'web' }, { exactPhoneOnly }),
       this.adminOrderWhere(f.guest ? { ...rest, guest: f.guest } : rest, { exactPhoneOnly }),
@@ -1359,7 +1371,7 @@ export class AdminService {
       readPendingPaymentTtlHours(this.config),
     ]);
     const cutoff = new Date(now.getTime() - ttlHours * 3_600_000);
-    const [guestWeb, guestWebUnmerged, bankTransferPending, bankTransferOverdue, overdueCancelled] = await Promise.all([
+    const [guestWeb, guestWebUnmerged, bankTransferPending, bankTransferOverdue, overdueCancelled, flashOrders] = await Promise.all([
       this.prisma.order.count({ where: noGuest }),
       this.prisma.order.count({ where: { AND: [noGuest, { user: { phone: null, zaloId: { startsWith: 'guest_' } } }] } }),
       this.prisma.order.count({ where: { AND: [withGuest, BANK_TRANSFER_TO_CONFIRM_WHERE] } }),
@@ -1369,8 +1381,9 @@ export class AdminService {
         where: { AND: [withGuest, BANK_TRANSFER_TO_CONFIRM_WHERE, { createdAt: { lt: cutoff }, autoCancelBlockedAt: null }, paymentUnlinkedHoldOverWhere(now)] },
       }),
       this.prisma.order.count({ where: overdueWhere }),
+      flashOn ? this.prisma.order.count({ where: { AND: [withGuest, FLASH_ORDER_WHERE] } }) : Promise.resolve(null),
     ]);
-    return { guestWeb, guestWebUnmerged, bankTransferPending, bankTransferOverdue, overdueCancelled, overdueCancelledCapped: overdueMeta.overdueCapped === true, ttlHours };
+    return { guestWeb, guestWebUnmerged, bankTransferPending, bankTransferOverdue, overdueCancelled, overdueCancelledCapped: overdueMeta.overdueCapped === true, ttlHours, flashOrders };
   }
 
   /** Số đơn theo trạng thái với cùng điều kiện lọc của danh sách (bỏ `status`): chip "Tất cả" là tổng các trạng thái. */

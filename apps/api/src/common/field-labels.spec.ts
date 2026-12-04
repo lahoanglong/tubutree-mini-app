@@ -21,7 +21,7 @@ const EXEMPT: Record<string, string> = {
   ...exempt("khoá chặn ghi đè đồng thời (expected*), giá trị ứng dụng gửi lại đúng như đã hiển thị (acknowledgedWalletBalance) và mốc thời gian do ứng dụng dựng: người dùng không gõ", ['acknowledgedWalletBalance', 'baseUpdatedAt', 'editVersion', 'expected', 'expectedAmount', 'expectedNextRunAt', 'expectedPancakeCode', 'expectedPendingText', 'expectedRefund', 'expectedTotal', 'expectedUpdatedAt', 'expectedWalletBalance', 'occurredAt', 'overrideWalletBalance', 'seenAt', 'seenChangedAt', 'sourceWeekStart', 'targetWeekStart']),
   ...exempt("sự kiện đo lường và ngữ cảnh do ứng dụng điền", ['appVersion', 'campaign', 'consentVersion', 'contentType', 'context', 'entrySource', 'eventName', 'events', 'history', 'match', 'payload', 'productUrl', 'props', 'scopeMeta', 'termsVersion', 'textVersion']),
   ...exempt("đơn khách vãng lai trên web: khoá theo dõi do trình duyệt sinh, thời gian điền và ô bẫy ẩn chống máy đặt đơn, người dùng không gõ", ['fillMs', 'trackingKey', 'website']),
-  ...exempt("mã chọn từ danh sách có sẵn (tỉnh, quận, phường), enum và bộ lọc do ứng dụng dựng, không có ô gõ tự do", ['action', 'addSource', 'brand', 'communeCode', 'districtCode', 'forSegment', 'payment', 'paymentUnlinked', 'periodKey', 'provinceCode', 'purchasedLimit', 'suggestion', 'targetStatus', 'targetType', 'wardCode']),
+  ...exempt("mã chọn từ danh sách có sẵn (tỉnh, quận, phường), enum và bộ lọc do ứng dụng dựng, không có ô gõ tự do", ['action', 'addSource', 'brand', 'communeCode', 'districtCode', 'flash', 'forSegment', 'payment', 'paymentUnlinked', 'periodKey', 'provinceCode', 'purchasedLimit', 'suggestion', 'targetStatus', 'targetType', 'wardCode']),
   ...exempt(FLAG_REASON, ['optIn']),
 };
 

@@ -1737,6 +1737,7 @@ function OrdersTab({
       value={extra}
       userLabel={userLabel}
       referrerLabel={referrerPick?.id === extra.referrerUserId ? referrerPick?.label : undefined}
+      flashOrders={opsCountsQ.data?.flashOrders}
       onChange={(v, label) => {
         setPage(1);
         setExpandedId(null);

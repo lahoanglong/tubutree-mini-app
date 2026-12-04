@@ -368,6 +368,14 @@ export const FEATURE_FLAGS: FeatureFlag[] = [
     offWarning: 'Trang Theo dõi 12.12 báo "chưa bật". Không ảnh hưởng khách hay thẻ Vận hành 12.12.',
   },
   {
+    key: 'admin.orders_flash_filter_enabled',
+    label: 'Bộ lọc "Chỉ đơn Giờ vàng" ở tab Đơn hàng',
+    description: 'Tab Đơn hàng có thêm ô lọc "Chỉ đơn Giờ vàng (số đơn)": hiện các đơn có ít nhất một món mua theo suất Giờ vàng, dùng chung với lọc ngày/giờ, trạng thái và "Cũ nhất trước". Chỉ đọc, không đổi đơn nào, cũng áp cho file Xuất CSV khi đang lọc.',
+    fallback: false,
+    onWarning: 'Nhân viên kho/CSKH/kế toán thấy ô lọc "Chỉ đơn Giờ vàng" và số đơn ở tab Đơn hàng. Mỗi lần mở tab chạy thêm một câu đếm đơn có món Giờ vàng.',
+    offWarning: 'Ô lọc biến mất. Danh sách đơn như cũ; địa chỉ có sẵn `flash=only` bị bỏ qua.',
+  },
+  {
     key: 'cart.waiting_card_enabled',
     label: 'Thẻ "Giỏ hàng đang chờ bạn" trong hộp thông báo',
     description: 'Hộp thông báo (Mini App và web) hiện một thẻ ở đầu danh sách khi giỏ của khách còn món, không đổi từ 2 giờ và chưa quá 14 ngày: nêu số món, tên vài món và nút "Xem giỏ". Giỏ lưu theo tài khoản nên món thêm ở web hay Mini App đều hiện. Chỉ tính tại chỗ khi khách mở hộp thông báo, KHÔNG gửi Zalo, email hay SMS (tin nhắc ngoài app là việc của cờ remarketing).',
