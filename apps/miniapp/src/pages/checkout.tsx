@@ -64,6 +64,7 @@ import { settleWithin } from '../utils/settle-within';
 import { loadSavedInvoice, saveInvoice } from '../utils/saved-invoice';
 import { rememberActiveOrder } from '@tubutree/app-core/home-todo-rows';
 import { browserStorage } from '../utils/browser-storage';
+import { clearPendingPlace, loadPendingPlace, savePendingPlace } from '../utils/pending-place';
 import {
   checkoutPoints,
   isInvoiceValid,
@@ -185,6 +186,8 @@ export default function CheckoutPage() {
   // Bản sao của cờ đóng băng trong state: giỏ nạp lại thành rỗng thì form và nút Đặt hàng biến mất, màn giỏ trống phải còn lối gửi lại.
   const [maybePlaced, setMaybePlaced] = useState(false);
   const [placeNotice, setPlaceNotice] = useState<'unknown' | 'previous' | null>(null);
+  // Lần đặt chưa rõ kết quả còn nhớ từ lần dựng màn trước (Back, WebView dựng lại): chỉ dùng khi giỏ đã rỗng, tức đơn có thể đã tạo.
+  const restoredPending = useRef(false);
   const chosen = <A extends unknown[]>(fn: (...args: A) => void) => (...args: A) => {
     bumpChoice();
     fn(...args);
@@ -220,6 +223,19 @@ export default function CheckoutPage() {
     if (draft.note) setNote(draft.note);
     const restored = addresses.data ? draftAddressId(draft, addresses.data) : null;
     if (restored) setAddressId(restored);
+  }, [userId]);
+
+  // Màn dựng lại sau lần đặt chưa rõ kết quả: khôi phục đúng body + key để giỏ rỗng còn lối "Kiểm tra lại" (server trả đúng đơn đã tạo).
+  useEffect(() => {
+    if (!userId || unknownAttempt.current) return;
+    const pending = loadPendingPlace<PlaceBody>(browserStorage(), userId);
+    if (!pending) return;
+    unknownAttempt.current = { ...pending, rev: choiceRev.current };
+    restoredPending.current = true;
+    setUnknownRev(choiceRev.current);
+    setMaybePlaced(true);
+    // Bộ nhớ đệm giữ giỏ cũ (còn món) tới 60 giây: tải lại để biết giỏ đã bị đơn kia dọn chưa.
+    void queryClient.invalidateQueries({ queryKey: ['cart'] });
   }, [userId]);
 
   useEffect(() => {
@@ -323,6 +339,18 @@ export default function CheckoutPage() {
     : (cart.data?.items ?? []);
   // Giỏ chưa có mã thì tự áp mã giảm nhiều nhất khách đang có (một lần); không áp được hoặc khách đã gỡ thì chỉ nhắc còn
   // mã dùng được. Cùng tham số xem trước với VoucherSheet.
+  // Giỏ còn món: đơn lần trước chưa được tạo (tạo đơn dọn giỏ cùng giao dịch), bỏ bản nhớ để khỏi đóng băng nhầm body cũ.
+  // Bản giỏ còn trong bộ nhớ đệm từ lần trước chưa đủ tin: chờ lần tải sau khi màn dựng lại.
+  const cartLoaded = cart.isFetchedAfterMount && !cart.isFetching && !!cart.data;
+  const cartHasLines = checkoutItems.length > 0;
+  useEffect(() => {
+    if (!cartLoaded || !cartHasLines || !restoredPending.current) return;
+    restoredPending.current = false;
+    unknownAttempt.current = null;
+    clearPendingPlace(browserStorage());
+    setUnknownRev(null);
+    setMaybePlaced(false);
+  }, [cartLoaded, cartHasLines]);
   const couponPreviewParams = checkoutItems.length > 0 ? { ...(addressId ? { addressId } : {}), storefrontSlug: ctvSlug, itemIds } : undefined;
   const couponPreviewKey = cartPreviewKey(checkoutItems);
   // Chưa chọn địa chỉ: dòng phí nói phí kiện Tubu ước tính thay vì chỉ "Nhập địa chỉ để tính phí". Có hàng gian hàng tự giao thì giữ câu cũ.
@@ -482,6 +510,7 @@ export default function CheckoutPage() {
         // Quà dùng thử đúng như khách đang thấy: quà vừa đổi mốc hoặc hết thì BE trả 409 thay vì âm thầm đổi quà.
         ...giftTrialPlaceField(quote.data?.giftTrial),
       };
+      restoredPending.current = false;
       const frozen = unknownAttempt.current;
       if (frozen) {
         // Dữ liệu suy ra từ giỏ/báo giá có thể đã đổi vì đơn trước đã tạo: gửi lại nguyên yêu cầu cũ để server trả đơn cũ.
@@ -502,6 +531,7 @@ export default function CheckoutPage() {
       funnel.current.done = true;
       clearContentTouch();
       unknownAttempt.current = null;
+      clearPendingPlace(browserStorage());
       setUnknownRev(null);
       setMaybePlaced(false);
       haptic('heavy');
@@ -549,6 +579,7 @@ export default function CheckoutPage() {
       const hold = () => (isStaleStateError(e) ? settleWithin(Promise.all([...reloads.values()])) : undefined);
       if (e instanceof Error && e.message === PREVIOUS_MAYBE_PLACED) {
         unknownAttempt.current = null;
+        clearPendingPlace(browserStorage());
         setUnknownRev(null);
         setMaybePlaced(false);
         setPlaceNotice('previous');
@@ -560,6 +591,8 @@ export default function CheckoutPage() {
       const rejectedBeforeService = status !== undefined && [401, 408, 429].includes(status);
       if (isOutcomeUnknown(e)) unknownAttempt.current ??= attempt.current;
       else if (!rejectedBeforeService) unknownAttempt.current = null;
+      if (unknownAttempt.current && userId) savePendingPlace(browserStorage(), userId, unknownAttempt.current);
+      else if (!unknownAttempt.current) clearPendingPlace(browserStorage());
       setMaybePlaced(unknownAttempt.current !== null);
       setUnknownRev(unknownAttempt.current?.rev ?? null);
       setPlaceNotice(isOutcomeUnknown(e) ? 'unknown' : null);
