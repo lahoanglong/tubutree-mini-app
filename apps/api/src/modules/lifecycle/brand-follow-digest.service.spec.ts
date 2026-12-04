@@ -47,6 +47,8 @@ interface Opts {
   brands?: { id: string; name: string; slug: string }[];
   coupons?: Record<string, unknown>[];
   claims?: { userId: string; couponId: string }[];
+  /** Số người đã nhận mỗi mã (coupon_claims) để so với usageLimit. */
+  claimCounts?: { couponId: string; _count: { _all: number } }[];
   redemptions?: { userId: string; couponId: string; _count: { _all: number } }[];
   facts?: { id: string; slug?: string; brand?: string; categoryIds?: string[]; mssEnrichment?: { categoryIds: string[] } | null }[];
 }
@@ -59,7 +61,10 @@ function setup(o: Opts = {}) {
     if (text.includes('FROM brand_follows bf')) return pages.shift() ?? [];
     return [];
   });
-  const logFind = jest.fn(async (..._args: unknown[]) => (o.logs ?? []).map((l) => ({ sentAt: new Date(NOW.getTime() - DAY), ...l })));
+  const logFind = jest.fn(async (...args: unknown[]) => {
+    const since = (args[0] as { where?: { sentAt?: { gte?: Date } } } | undefined)?.where?.sentAt?.gte;
+    return (o.logs ?? []).map((l) => ({ sentAt: new Date(NOW.getTime() - DAY), ...l })).filter((l) => !since || l.sentAt >= since);
+  });
   const productFind = jest.fn(async (..._args: unknown[]) => (o.facts ?? []).map((f) => ({ slug: 'x', brand: 'Khác', categoryIds: [], mssEnrichment: null, ...f })));
   const brandFind = jest.fn(async (..._args: unknown[]) => o.brands ?? []);
   const couponFind = jest.fn(async (..._args: unknown[]) => o.coupons ?? []);
@@ -71,7 +76,7 @@ function setup(o: Opts = {}) {
     product: { findMany: productFind },
     brand: { findMany: brandFind },
     coupon: { findMany: couponFind },
-    couponClaim: { findMany: claimFind },
+    couponClaim: { findMany: claimFind, groupBy: jest.fn(async (..._a: unknown[]) => o.claimCounts ?? []) },
     couponRedemption: { groupBy: redemptionGroup },
   } as unknown as PrismaService;
   const config = {
@@ -315,7 +320,7 @@ describe('BrandFollowDigestService: bản tin nhãn đã theo dõi (chỉ trong 
 });
 
 describe('Mã giảm giá cho người theo dõi nhãn (W193)', () => {
-  const coupon = (over: Record<string, unknown> = {}) => ({ id: 'cp1', code: 'VISANTE10', type: 'PERCENT', value: 10, title: null, usageLimit: null, usedCount: 0, perUserLimit: 1, ...over });
+  const coupon = (over: Record<string, unknown> = {}) => ({ id: 'cp1', code: 'VISANTE10', type: 'PERCENT', value: 10, minOrder: null, maxDiscount: null, usageLimit: 100, usedCount: 0, perUserLimit: 1, ...over });
   const base = {
     flag: true,
     candidates: [] as DigestCandidate[],
@@ -336,13 +341,13 @@ describe('Mã giảm giá cho người theo dõi nhãn (W193)', () => {
     }
   });
 
-  it('chỉ có mã (không món mới): một tin "tặng bạn mã ..." nêu mã bằng chữ, KHÔNG tự cấp mã vào ví, dẫn tới trang nhãn', async () => {
+  it('chỉ có mã (không món mới): một tin "có mã ..." nêu mã bằng chữ, KHÔNG tự cấp mã vào ví, dẫn tới trang nhãn', async () => {
     const { svc, notify, claimFind } = setup(base);
     await expect(svc.processAll(NOW)).resolves.toEqual({ users: 1, notified: 1 });
     expect(notify).toHaveBeenCalledWith(
       'u1',
       BRAND_FOLLOW_DIGEST_TEMPLATE,
-      { summary: 'Visante tặng bạn mã VISANTE10 giảm 10% dành cho người theo dõi (nhập ở giỏ hàng)', product_ids: '', coupon_ids: 'cp1', brand_slug: 'visante' },
+      { summary: 'Visante có mã VISANTE10 giảm 10% cho người theo dõi (nhập ở giỏ hàng)', product_ids: '', coupon_ids: 'cp1', brand_slug: 'visante' },
       { dedupeKey: brandDigestDedupeKey(NOW), inAppOnly: true },
     );
     expect(claimFind).toHaveBeenCalledTimes(1); // chỉ đọc ví, không ghi
@@ -351,24 +356,44 @@ describe('Mã giảm giá cho người theo dõi nhãn (W193)', () => {
   it('có cả món mới và mã: gộp một câu "..., kèm mã ..."; mã tiền mặt ghi theo kiểu vi-VN; freeship dùng tên mã', async () => {
     const a = setup({ ...base, candidates: [fresh('p1')], coupons: [coupon({ type: 'AMOUNT', value: 20000 })] });
     await a.svc.processAll(NOW);
-    expect((a.notify.mock.calls[0]![2] as Record<string, string>).summary).toBe('Visante có 1 món mới, kèm mã VISANTE10 giảm 20.000đ dành cho người theo dõi (nhập ở giỏ hàng)');
-    const b = setup({ ...base, coupons: [coupon({ type: 'FREESHIP', value: 0, title: 'Miễn phí vận chuyển Visante' })] });
+    expect((a.notify.mock.calls[0]![2] as Record<string, string>).summary).toBe('Visante có 1 món mới, kèm mã VISANTE10 giảm 20.000đ cho người theo dõi (nhập ở giỏ hàng)');
+    const b = setup({ ...base, coupons: [coupon({ type: 'FREESHIP', value: 0 })] });
     await b.svc.processAll(NOW);
-    expect((b.notify.mock.calls[0]![2] as Record<string, string>).summary).toContain('mã VISANTE10 Miễn phí vận chuyển Visante');
+    expect((b.notify.mock.calls[0]![2] as Record<string, string>).summary).toContain('mã VISANTE10 miễn phí vận chuyển cho');
+    // Điều kiện khách cần biết: đơn tối thiểu và mức giảm tối đa, để tin không hứa hơn mã cho.
+    const c = setup({ ...base, coupons: [coupon({ minOrder: 300000, maxDiscount: 20000 })] });
+    await c.svc.processAll(NOW);
+    expect((c.notify.mock.calls[0]![2] as Record<string, string>).summary).toContain('mã VISANTE10 giảm 10%, tối đa 20.000đ, đơn từ 300.000đ cho');
   });
 
   it('chỉ nêu mã đang dùng được: lọc bật/hạn/scope/khách mới trong truy vấn; hết lượt dùng chung thì bỏ; nhãn chưa xuất bản thì bỏ', async () => {
     const q = setup(base);
     await q.svc.processAll(NOW);
     expect(q.couponFind.mock.calls[0]![0]).toMatchObject({
-      where: { code: { in: ['VISANTE10'] }, isActive: true, startAt: { lte: NOW }, endAt: { gt: NOW }, newCustomerOnly: false, scope: { in: ['CLAIM', 'PUBLIC'] } },
+      where: { code: { in: ['VISANTE10'] }, isActive: true, startAt: { lte: NOW }, endAt: { gt: NOW }, newCustomerOnly: false, scope: 'CLAIM', batch: null },
     });
     const full = setup({ ...base, coupons: [coupon({ usageLimit: 5, usedCount: 5 })] });
     await expect(full.svc.processAll(NOW)).resolves.toEqual({ users: 0, notified: 0 });
+    // Mã CLAIM: usageLimit là số người được NHẬN. Đủ người nhận (dù mới dùng ít) thì ai gõ cũng bị từ chối, không nêu; không đặt usageLimit cũng không nhận được.
+    const claimedOut = setup({ ...base, coupons: [coupon({ usageLimit: 100, usedCount: 5 })], claimCounts: [{ couponId: 'cp1', _count: { _all: 100 } }] });
+    await expect(claimedOut.svc.processAll(NOW)).resolves.toEqual({ users: 0, notified: 0 });
+    const stillOpen = setup({ ...base, coupons: [coupon({ usageLimit: 100 })], claimCounts: [{ couponId: 'cp1', _count: { _all: 99 } }] });
+    await expect(stillOpen.svc.processAll(NOW)).resolves.toEqual({ users: 1, notified: 1 });
+    const noLimit = setup({ ...base, coupons: [coupon({ usageLimit: null })] });
+    await expect(noLimit.svc.processAll(NOW)).resolves.toEqual({ users: 0, notified: 0 });
     const noBrand = setup({ ...base, brands: [] });
     await expect(noBrand.svc.processAll(NOW)).resolves.toEqual({ users: 0, notified: 0 });
     const noCoupon = setup({ ...base, coupons: [] });
     await expect(noCoupon.svc.processAll(NOW)).resolves.toEqual({ users: 0, notified: 0 });
+  });
+
+  it('cấu hình mã viết thường vẫn khớp mã lưu in hoa; truy vấn loại mã lô thẻ in và mã giới hạn theo món', async () => {
+    const q = setup({ ...base, voucherCfg: { visante: ' visante10 ' } });
+    await expect(q.svc.processAll(NOW)).resolves.toEqual({ users: 1, notified: 1 });
+    const where = (q.couponFind.mock.calls[0]![0] as { where: Record<string, unknown> }).where;
+    expect(where.code).toEqual({ in: ['VISANTE10'] });
+    expect(where).toHaveProperty('applyTo');
+    expect(where.batch).toBeNull();
   });
 
   it('khách đã nhận mã vào ví hoặc đã dùng hết lượt: không nêu mã (vẫn nêu món nếu có)', async () => {
@@ -390,7 +415,11 @@ describe('Mã giảm giá cho người theo dõi nhãn (W193)', () => {
     const { svc, notify, logFind } = setup({ ...base, logs: [{ userId: 'u1', sentAt: old, payload: { data: { coupon_ids: 'cp1', product_ids: 'x' } } }] });
     await expect(svc.processAll(NOW)).resolves.toEqual({ users: 1, notified: 0 });
     expect(notify).not.toHaveBeenCalled();
-    expect((logFind.mock.calls[0]![0] as { where: Record<string, unknown> }).where).not.toHaveProperty('sentAt'); // mã: không giới hạn ngày
+    // Log mã đọc bằng truy vấn riêng, không giới hạn ngày, chỉ log có coupon_ids; log món vẫn giới hạn 7 ngày.
+    const wheres = logFind.mock.calls.map((c) => (c[0] as { where: Record<string, unknown> }).where);
+    expect(wheres[0]).toHaveProperty('sentAt');
+    expect(wheres[1]).not.toHaveProperty('sentAt');
+    expect(wheres[1]).toMatchObject({ payload: { path: ['data', 'coupon_ids'] } });
   });
 
   it('thương hiệu thuộc nhóm hạn chế của Mini App: không nêu mã khi cờ ẩn bật; cờ tắt thì nêu', async () => {

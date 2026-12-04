@@ -1,5 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { Cron } from '@nestjs/schedule';
+import { Prisma } from '@prisma/client';
 import { PRICE_ANOMALY_MAX_VND } from '@tubutree/shared-types';
 import { PrismaService } from '../../prisma/prisma.service';
 import { SystemConfigService } from '../system-config/system-config.service';
@@ -15,9 +16,10 @@ import { runExclusive } from '../../common/cron-leader/run-exclusive';
 export const BRAND_FOLLOW_DIGEST_ENABLED_KEY = 'brands.follow_digest_enabled';
 export const BRAND_FOLLOW_DIGEST_TEMPLATE = 'BRAND_FOLLOW_DIGEST';
 /**
- * Mã giảm giá riêng cho người theo dõi: `{ "<slug thương hiệu>": "<mã>" }` do admin đặt (không có thì bản tin không nêu mã). Chỉ mã đang bật, trong hạn, còn lượt
- * dùng chung, scope CLAIM hoặc PUBLIC, không giới hạn khách mới; mỗi khách chỉ được nêu một mã MỘT lần và không nêu khi đã nhận vào ví hay đã dùng hết lượt.
- * Tin chỉ ghi mã bằng chữ (khách gõ ở giỏ hàng), không tự cấp mã vào ví.
+ * Mã giảm giá riêng cho người theo dõi: `{ "<slug thương hiệu>": "<mã>" }` do admin đặt (không có thì bản tin không nêu mã). Chỉ mã CLAIM (mã ẩn, khách gõ ở giỏ
+ * để nhận) đang bật, trong hạn, không thuộc lô thẻ in, không giới hạn theo món, không chỉ cho khách mới, và còn lượt NHẬN: với mã CLAIM `usageLimit` là số người được
+ * nhận (đếm `coupon_claims`), không phải số lần dùng. Mỗi khách chỉ được nêu một mã MỘT lần (trong thời gian giữ nhật ký thông báo, `retention.notification_logs_days`,
+ * mặc định 180 ngày) và không nêu khi đã nhận vào ví hay đã dùng hết lượt. Tin chỉ ghi mã bằng chữ, không tự cấp mã vào ví.
  */
 export const BRAND_FOLLOW_VOUCHER_CODES_KEY = 'brands.follow_voucher_codes';
 /** Món tạo trong chừng này ngày gần đây là "hàng mới". */
@@ -57,8 +59,14 @@ export interface BrandVoucher {
   brandName: string;
   brandSlug: string;
 }
-const voucherLabel = (c: { type: string; value: number; title: string | null }): string =>
-  c.type === 'PERCENT' ? `giảm ${c.value}%` : c.type === 'AMOUNT' ? `giảm ${c.value.toLocaleString('vi-VN')}đ` : (c.title ?? 'miễn phí vận chuyển');
+const dong = (n: number): string => `${n.toLocaleString('vi-VN')}đ`;
+/** Chữ giá trị kèm điều kiện khách cần biết (đơn tối thiểu, mức giảm tối đa) để tin không hứa hơn mã cho. */
+const voucherLabel = (c: { type: string; value: number; minOrder: number | null; maxDiscount: number | null }): string => {
+  const base = c.type === 'PERCENT' ? `giảm ${c.value}%` : c.type === 'AMOUNT' ? `giảm ${dong(c.value)}` : 'miễn phí vận chuyển';
+  const cap = c.type === 'PERCENT' && c.maxDiscount ? `, tối đa ${dong(c.maxDiscount)}` : '';
+  const min = c.minOrder ? `, đơn từ ${dong(c.minOrder)}` : '';
+  return `${base}${cap}${min}`;
+};
 
 /**
  * Bản tin nhãn đã theo dõi, CHỈ trong app. Mỗi ngày một lượt (10h15 giờ VN): gom, cho từng khách đã đăng nhập, các món của nhãn họ theo dõi
@@ -136,7 +144,7 @@ export class BrandFollowDigestService {
         ORDER BY bf."userId"
         LIMIT ${BrandFollowDigestService.PAGE}`;
       const userIds = followers.map((f) => f.userId);
-      const seen = await this.seenProducts(userIds, now);
+      const seen = await this.seenProducts(userIds, now, vouchers.size > 0);
       const voucherSkip = await this.voucherSkips(userIds, vouchers);
       for (const f of followers) {
         users++;
@@ -199,35 +207,44 @@ export class BrandFollowDigestService {
 
   /**
    * Mã dành cho người theo dõi theo thương hiệu (cấu hình {@link BRAND_FOLLOW_VOUCHER_CODES_KEY}), CHỈ giữ mã còn dùng được: đang bật, trong hạn, còn lượt dùng chung,
-   * scope CLAIM/PUBLIC, không giới hạn khách mới (không biết trước khách có đủ điều kiện), thương hiệu đã xuất bản và (khi cờ ẩn hàng hạn chế bật) không thuộc
+   * scope CLAIM (còn lượt nhận), không thuộc lô thẻ in, không giới hạn theo món, không giới hạn khách mới (không biết trước khách có đủ điều kiện), thương hiệu đã xuất bản và (khi cờ ẩn hàng hạn chế bật) không thuộc
    * nhóm hạn chế của Mini App. Cấu hình hỏng hay sai kiểu thì coi như không có mã. Key của Map là brandId.
    */
   private async loadVouchers(now: Date): Promise<Map<string, BrandVoucher>> {
     const out = new Map<string, BrandVoucher>();
     const raw = await this.config.get<unknown>(BRAND_FOLLOW_VOUCHER_CODES_KEY, {});
     if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return out;
-    const bySlug = Object.entries(raw as Record<string, unknown>).filter((e): e is [string, string] => typeof e[1] === 'string' && e[1].trim() !== '');
+    // Mã lưu in hoa (normalizeCouponCode): chuẩn hoá cấu hình để "follow10" không bị lặng lẽ bỏ.
+    const bySlug = Object.entries(raw as Record<string, unknown>)
+      .filter((e): e is [string, string] => typeof e[1] === 'string' && e[1].trim() !== '')
+      .map(([slug, code]): [string, string] => [slug, code.trim().toUpperCase()]);
     if (bySlug.length === 0) return out;
     const [brands, coupons] = await Promise.all([
       this.prisma.brand.findMany({ where: { slug: { in: bySlug.map(([slug]) => slug) }, isPublished: true }, select: { id: true, name: true, slug: true } }),
       this.prisma.coupon.findMany({
         where: {
-          code: { in: bySlug.map(([, code]) => code.trim()) },
+          code: { in: bySlug.map(([, code]) => code) },
           isActive: true,
           startAt: { lte: now },
           endAt: { gt: now },
           newCustomerOnly: false,
-          scope: { in: ['CLAIM', 'PUBLIC'] },
+          scope: 'CLAIM',
+          batch: null,
+          applyTo: { equals: Prisma.DbNull },
         },
-        select: { id: true, code: true, type: true, value: true, title: true, usageLimit: true, usedCount: true, perUserLimit: true },
+        select: { id: true, code: true, type: true, value: true, minOrder: true, maxDiscount: true, usageLimit: true, usedCount: true, perUserLimit: true },
       }),
     ]);
+    const claimed = new Map(
+      (await this.prisma.couponClaim.groupBy({ by: ['couponId'], where: { couponId: { in: coupons.map((c) => c.id) } }, _count: { _all: true } })).map((g) => [g.couponId, g._count._all] as const),
+    );
     const hide = (await this.config.get<boolean>(MINIAPP_HIDE_RESTRICTED_KEY, true)) !== false;
     for (const [slug, code] of bySlug) {
       const brand = brands.find((b) => b.slug === slug);
-      const c = coupons.find((x) => x.code === code.trim());
+      const c = coupons.find((x) => x.code === code);
       if (!brand || !c) continue;
-      if (c.usageLimit !== null && c.usedCount >= c.usageLimit) continue;
+      // Mã CLAIM không có số lượt nhận thì khách gõ ở giỏ cũng không nhận được (coupon-claim.service); đã đủ người nhận hoặc đã hết lượt dùng thì ai gõ cũng bị từ chối.
+      if (c.usageLimit === null || (claimed.get(c.id) ?? 0) >= c.usageLimit || c.usedCount >= c.usageLimit) continue;
       if (hide && isMiniappRestricted({ brand: brand.name })) continue;
       out.set(brand.id, { couponId: c.id, code: c.code, label: voucherLabel(c), perUserLimit: c.perUserLimit, brandId: brand.id, brandName: brand.name, brandSlug: brand.slug });
     }
@@ -251,21 +268,32 @@ export class BrandFollowDigestService {
   }
 
   /** Món đã nêu trong bản tin của từng khách trong `BRAND_DIGEST_SEEN_DAYS` ngày (đọc `data.product_ids` của log trong app). */
-  private async seenProducts(userIds: string[], now: Date): Promise<Map<string, { products: Set<string>; coupons: Set<string> }>> {
+  private async seenProducts(userIds: string[], now: Date, withCoupons: boolean): Promise<Map<string, { products: Set<string>; coupons: Set<string> }>> {
     const out = new Map<string, { products: Set<string>; coupons: Set<string> }>();
     if (userIds.length === 0) return out;
-    // Món nêu trong BRAND_DIGEST_SEEN_DAYS ngày; mã giảm giá nêu BAO GIỜ (mỗi khách một lần cho mỗi mã), nên log mã không giới hạn thời gian.
+    const entry = (userId: string) => {
+      const e = out.get(userId) ?? { products: new Set<string>(), coupons: new Set<string>() };
+      out.set(userId, e);
+      return e;
+    };
     const logs = await this.prisma.notificationLog.findMany({
-      where: { userId: { in: userIds }, templateCode: BRAND_FOLLOW_DIGEST_TEMPLATE },
-      select: { userId: true, payload: true, sentAt: true },
+      where: { userId: { in: userIds }, templateCode: BRAND_FOLLOW_DIGEST_TEMPLATE, sentAt: { gte: new Date(now.getTime() - BRAND_DIGEST_SEEN_DAYS * 864e5) } },
+      select: { userId: true, payload: true },
     });
-    const productsSince = now.getTime() - BRAND_DIGEST_SEEN_DAYS * 864e5;
     for (const l of logs) {
-      const data = (l.payload as { data?: { product_ids?: unknown; coupon_ids?: unknown } } | null)?.data;
-      const entry = out.get(l.userId) ?? { products: new Set<string>(), coupons: new Set<string>() };
-      if (typeof data?.product_ids === 'string' && l.sentAt.getTime() >= productsSince) for (const id of data.product_ids.split(',')) if (id) entry.products.add(id);
-      if (typeof data?.coupon_ids === 'string') for (const id of data.coupon_ids.split(',')) if (id) entry.coupons.add(id);
-      out.set(l.userId, entry);
+      const ids = (l.payload as { data?: { product_ids?: unknown } } | null)?.data?.product_ids;
+      if (typeof ids === 'string') for (const id of ids.split(',')) if (id) entry(l.userId).products.add(id);
+    }
+    // Mã đã nêu: không giới hạn ngày (tới hết thời gian giữ nhật ký), nhưng chỉ đọc khi có mã cấu hình và chỉ các log có coupon_ids.
+    if (withCoupons) {
+      const couponLogs = await this.prisma.notificationLog.findMany({
+        where: { userId: { in: userIds }, templateCode: BRAND_FOLLOW_DIGEST_TEMPLATE, payload: { path: ['data', 'coupon_ids'], string_contains: '' } },
+        select: { userId: true, payload: true },
+      });
+      for (const l of couponLogs) {
+        const ids = (l.payload as { data?: { coupon_ids?: unknown } } | null)?.data?.coupon_ids;
+        if (typeof ids === 'string') for (const id of ids.split(',')) if (id) entry(l.userId).coupons.add(id);
+      }
     }
     return out;
   }
@@ -311,9 +339,9 @@ export class BrandFollowDigestService {
     const more = brands.length - names.length;
     const who = more > 0 ? `${names.join(', ')} và ${more} thương hiệu khác` : names.join(', ');
     const parts = [freshKept.length > 0 ? `${freshKept.length} món mới` : null, onSaleKept.length > 0 ? `${onSaleKept.length} món đang giảm giá` : null].filter(Boolean);
-    const voucherText = offerKept.length > 0 ? `mã ${offerKept[0]!.code} ${offerKept[0]!.label} dành cho người theo dõi (nhập ở giỏ hàng)` : null;
+    const voucherText = offerKept.length > 0 ? `mã ${offerKept[0]!.code} ${offerKept[0]!.label} cho người theo dõi (nhập ở giỏ hàng)` : null;
     const data: Record<string, string> = {
-      summary: parts.length > 0 ? `${who} có ${parts.join(' và ')}${voucherText ? `, kèm ${voucherText}` : ''}` : `${who} tặng bạn ${voucherText}`,
+      summary: parts.length > 0 ? `${who} có ${parts.join(' và ')}${voucherText ? `, kèm ${voucherText}` : ''}` : `${who} có ${voucherText}`,
       product_ids: picked.map((c) => c.id).join(','),
     };
     if (offerKept.length > 0) data.coupon_ids = offerKept[0]!.couponId;

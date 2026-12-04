@@ -135,6 +135,10 @@ describe('W193 trên Postgres thật', () => {
       notify.mockClear();
       await svc.processAll(new Date());
       expect(sentTo([u.id])).toEqual([]);
+      // Món đã báo bị loại ngay trong SQL (không chiếm trần dòng): quá 14 ngày thì được báo lại.
+      await prisma.notificationLog.updateMany({ where: { userId: u.id, templateCode: VIEWED_PRICE_NOTICE_TEMPLATE }, data: { sentAt: new Date(Date.now() - 15 * DAY) } });
+      await svc.processAll(new Date());
+      expect(sentTo([u.id]).map((c) => (c[2] as Record<string, string>).product_id)).toEqual([ok.id]);
     });
   });
 
@@ -147,7 +151,7 @@ describe('W193 trên Postgres thật', () => {
     });
     async function coupon(over: Record<string, unknown> = {}) {
       const c = await prisma.coupon.create({
-        data: { code: `W193${randCode(8)}`, type: 'PERCENT', value: 10, startAt: new Date(Date.now() - DAY), endAt: new Date(Date.now() + 5 * DAY), scope: 'CLAIM', perUserLimit: 1, ...over } as never,
+        data: { code: `W193${randCode(8)}`, type: 'PERCENT', value: 10, startAt: new Date(Date.now() - DAY), endAt: new Date(Date.now() + 5 * DAY), scope: 'CLAIM', usageLimit: 100, perUserLimit: 1, ...over } as never,
       });
       couponIds.push(c.id);
       return c;
@@ -197,7 +201,11 @@ describe('W193 trên Postgres thật', () => {
         { isActive: false },
         { usageLimit: 3, usedCount: 3 },
         { scope: 'TIER' },
+        { scope: 'PUBLIC' },
         { newCustomerOnly: true },
+        { batch: `w193-${tag}` },
+        { applyTo: { productIds: ['x'] } },
+        { usageLimit: null },
       ];
       for (const over of bads) {
         const c = await coupon(over);
@@ -207,6 +215,33 @@ describe('W193 trên Postgres thật', () => {
           expect(notify.mock.calls.filter((x) => x[0] === u.id)).toEqual([]);
         });
       }
+    });
+
+    it('mã CLAIM đã đủ người nhận (dù mới dùng ít) không được nêu: ai gõ ở giỏ cũng bị từ chối; còn một chỗ thì vẫn nêu', async () => {
+      const b = await brand();
+      const u = await follower(b.id);
+      const c = await coupon({ usageLimit: 2 });
+      const others = [await user(), await user()];
+      await withVoucher(b.slug, c.code, async () => {
+        await prisma.couponClaim.create({ data: { couponId: c.id, userId: others[0]!.id } });
+        notify.mockClear();
+        await svc.processAll(new Date());
+        expect(notify.mock.calls.filter((x) => x[0] === u.id).length).toBe(1);
+        await prisma.couponClaim.create({ data: { couponId: c.id, userId: others[1]!.id } });
+        notify.mockClear();
+        await svc.processAll(new Date());
+        expect(notify.mock.calls.filter((x) => x[0] === u.id)).toEqual([]);
+      });
+    });
+
+    it('cấu hình viết thường vẫn khớp mã lưu in hoa', async () => {
+      const b = await brand();
+      const u = await follower(b.id);
+      const c = await coupon();
+      await withVoucher(b.slug, c.code.toLowerCase(), async () => {
+        await svc.processAll(new Date());
+        expect(notify.mock.calls.filter((x) => x[0] === u.id).length).toBe(1);
+      });
     });
   });
 });

@@ -126,6 +126,7 @@ export class ViewedPriceNoticeService {
    */
   private async loadCandidates(now: Date): Promise<ViewedCandidate[]> {
     const viewedSince = new Date(now.getTime() - VIEWED_NOTICE_VIEW_DAYS * 864e5);
+    const noticedSince = new Date(now.getTime() - VIEWED_NOTICE_SEEN_DAYS * 864e5);
     const boughtSince = new Date(now.getTime() - VIEWED_NOTICE_BOUGHT_DAYS * 864e5);
     return this.prisma.$queryRaw<ViewedCandidate[]>`
       SELECT v."userId", p.id AS "productId", p.name, p.slug,
@@ -150,6 +151,12 @@ export class ViewedPriceNoticeService {
         -- Chỉ tài khoản đã đăng nhập thật (có chuông trong app); tài khoản guest_ không thấy tin.
         AND EXISTS (SELECT 1 FROM users u WHERE u.id = v."userId" AND ${SIGNED_IN_USER_SQL})
         AND NOT EXISTS (SELECT 1 FROM wishlists w WHERE w."userId" = v."userId" AND w."productId" = p.id)
+        -- Món đã báo trong VIEWED_NOTICE_SEEN_DAYS ngày loại ngay trong SQL để chúng không chiếm trần dòng của khách khác.
+        AND NOT EXISTS (
+          SELECT 1 FROM notification_logs nl
+          WHERE nl."userId" = v."userId" AND nl."templateCode" = ${VIEWED_PRICE_NOTICE_TEMPLATE} AND nl."sentAt" >= ${noticedSince}
+            AND nl.payload -> 'data' ->> 'product_id' = p.id
+        )
         AND NOT EXISTS (
           SELECT 1 FROM order_items oi JOIN orders o ON o.id = oi."orderId"
           JOIN variations ov ON ov.id = oi."variationId"
