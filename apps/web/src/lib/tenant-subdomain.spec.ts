@@ -83,7 +83,9 @@ describe('isLegacyAppRedirectOn / legacyAppRedirectTarget (cờ LEGACY_APP_HOST_
     expect(legacyAppRedirectTarget(base)).toBe('https://tubutree.com/san-pham/x?ref=A&utm_source=zalo');
     expect(legacyAppRedirectTarget({ ...base, pathname: '/product/x', search: '?ref=A' })).toBe('https://tubutree.com/product/x?ref=A');
     expect(legacyAppRedirectTarget({ ...base, pathname: '/quet-ma', search: '?card=c1&n=001' })).toBe('https://tubutree.com/quet-ma?card=c1&n=001');
-    expect(legacyAppRedirectTarget({ ...base, pathname: '/dang-nhap/callback', search: '?code=1' })).toBe('https://tubutree.com/dang-nhap/callback?code=1');
+    expect(legacyAppRedirectTarget({ ...base, pathname: '/dang-nhap', search: '?next=%2Fgio-hang' })).toBe('https://tubutree.com/dang-nhap?next=%2Fgio-hang');
+    expect(legacyAppRedirectTarget({ ...base, pathname: '/dang-nhap/callback', search: '?code=1' })).toBeNull();
+    expect(legacyAppRedirectTarget({ ...base, pathname: '/dang-nhap/google', search: '?code=1' })).toBeNull();
     expect(legacyAppRedirectTarget({ ...base, pathname: '/', search: '' })).toBe('https://tubutree.com/');
     expect(legacyAppRedirectTarget({ ...base, pathname: '/s/an', search: '?q=%C4%91%C3%A1' })).toBe('https://tubutree.com/s/an?q=%C4%91%C3%A1');
   });

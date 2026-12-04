@@ -10,7 +10,7 @@ export const TENANT_ROOT_DOMAIN = (process.env.NEXT_PUBLIC_TENANT_ROOT_DOMAIN ??
 
 /**
  * Host `app.<gốc>` (app.tubutree.com): tên cũ của web trước khi chuyển về tên miền gốc. Vẫn phải phục vụ vì Mini App còn dựng link chia sẻ và ảnh xem
- * trước từ host này (DEFAULT_WEB_BASE_URL) và CORS của API còn nhận nó, nên không chuyển hướng; chỉ gắn `X-Robots-Tag: noindex` (middleware.ts)
+ * trước từ host này (DEFAULT_WEB_BASE_URL) và CORS của API còn nhận nó, nên mặc định không chuyển hướng (chỉ khi cờ LEGACY_APP_HOST_REDIRECT bật); chỉ gắn `X-Robots-Tag: noindex` (middleware.ts)
  * để công cụ tìm kiếm không giữ hai bản của cùng một trang. `host` có thể kèm cổng.
  */
 export function isLegacyAppHost(host: string, rootDomain: string = TENANT_ROOT_DOMAIN): boolean {
@@ -46,7 +46,8 @@ export function isLegacyAppRedirectOn(raw: string | undefined | null): boolean {
 }
 
 /** Đường dẫn của ảnh xem trước (`/opengraph-image`, `/opengraph-image.png`, `/opengraph-image-xyz`) vẫn phục vụ ở host cũ: bản Mini App cũ còn dựng link ảnh từ app.*. */
-const LEGACY_APP_REDIRECT_EXEMPT = /^\/opengraph-image(?:[./-]|$)/;
+// Callback OAuth phải kết thúc ở origin đã bắt đầu đăng nhập: PKCE verifier/state nằm trong sessionStorage theo origin.
+const LEGACY_APP_REDIRECT_EXEMPT = /^\/(?:opengraph-image(?:[./-]|$)|dang-nhap\/(?:callback|google)(?:\/|$))/;
 
 /**
  * Nơi `app.<gốc>` chuyển hướng 301 tới khi cờ LEGACY_APP_HOST_REDIRECT bật: `siteUrl` + đường dẫn + toàn bộ query, giữ nguyên (`?ref=` hoa hồng CTV, utm, card, code).

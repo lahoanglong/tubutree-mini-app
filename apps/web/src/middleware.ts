@@ -57,14 +57,14 @@ function legacyResponse(request: NextRequest, legacy: LegacyResolution): NextRes
 }
 
 /**
- * Host cũ `app.tubutree.com` vẫn phục vụ nội dung (Mini App còn dựng link chia sẻ từ host này) nên không chuyển hướng; mọi phản hồi của nó
+ * Host cũ `app.tubutree.com` vẫn phục vụ nội dung (Mini App còn dựng link chia sẻ từ host này) nên mặc định không chuyển hướng (cờ LEGACY_APP_HOST_REDIRECT); mọi phản hồi của nó
  * (kể cả chuyển hướng, 404, robots.txt) mang `X-Robots-Tag: noindex, nofollow` để công cụ tìm kiếm chỉ giữ bản ở tên miền gốc. Không chặn cào bằng
  * robots.txt: crawler bị chặn thì không đọc được header này.
  */
 export function middleware(request: NextRequest) {
   const host = request.headers.get('host') ?? '';
   const legacyApp = isLegacyAppHost(host);
-  // LEGACY_APP_HOST_REDIRECT bật (biến LÚC CHẠY, đọc ở mỗi request nên tắt bằng đổi biến + khởi động lại, không build lại): app.* chuyển 301 sang
+  // LEGACY_APP_HOST_REDIRECT bật (biến LÚC CHẠY, đọc từ process.env lúc khởi động server nên đổi biến cần khởi động lại web, không build lại): app.* chuyển 301 sang
   // SITE_URL giữ nguyên đường dẫn và query, đứng trước route() để mọi đường dẫn (kể cả có dấu chấm, robots.txt) đều đi. Tắt (mặc định): hành vi cũ, chỉ noindex.
   if (legacyApp) {
     const target = legacyAppRedirectTarget({

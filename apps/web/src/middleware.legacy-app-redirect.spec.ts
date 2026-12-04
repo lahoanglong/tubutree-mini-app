@@ -15,12 +15,20 @@ async function load() {
 beforeEach(() => vi.unstubAllEnvs());
 afterEach(() => vi.unstubAllEnvs());
 
+describe('middleware: callback đăng nhập ở lại app.* khi cờ bật', () => {
+  it.each(['/dang-nhap/callback?code=1&state=s', '/dang-nhap/google?code=1'])('%s không bị 301', async (path) => {
+    vi.stubEnv('LEGACY_APP_HOST_REDIRECT', '1');
+    const visit = await load();
+    vi.stubEnv('LEGACY_APP_HOST_REDIRECT', '1');
+    expect(visit('app.tubutree.com', path).status).not.toBe(301);
+  });
+});
+
 describe('middleware: cờ LEGACY_APP_HOST_REDIRECT bật', () => {
   const cases: [string, string, string][] = [
     ['link sản phẩm kèm hoa hồng và utm', '/san-pham/x?ref=A&utm_source=zalo', 'https://tubutree.com/san-pham/x?ref=A&utm_source=zalo'],
     ['link WordPress cũ kèm hoa hồng', '/product/x?ref=A', 'https://tubutree.com/product/x?ref=A'],
     ['thẻ QR', '/quet-ma?card=c1&n=001', 'https://tubutree.com/quet-ma?card=c1&n=001'],
-    ['callback đăng nhập', '/dang-nhap/callback?code=1', 'https://tubutree.com/dang-nhap/callback?code=1'],
     ['trang chủ', '/', 'https://tubutree.com/'],
     ['robots.txt', '/robots.txt', 'https://tubutree.com/robots.txt'],
     ['gian hàng CTV theo đường dẫn', '/s/an?ref=B', 'https://tubutree.com/s/an?ref=B'],
