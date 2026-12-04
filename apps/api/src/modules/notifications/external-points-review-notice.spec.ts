@@ -21,8 +21,8 @@ describe('EXTERNAL_POINTS_REVIEW', () => {
     expect(body).toContain('{{code}}');
     expect([...body.matchAll(/\{\{(\w+)\}\}/g)].map((m) => m[1])).toEqual(['code']);
     expect(body.replace(/\{\{\w+\}\}/g, '')).not.toMatch(/\d/);
-    expect(body).not.toMatch(/ngày|giờ|tiếng|phút|ngay lập tức|sớm|\bđiểm\b.*\bđã\b/i);
-    expect(body).not.toMatch(/Điểm Xanh (đã|sẽ) (được )?cộng/i);
+    expect(body).not.toMatch(/ngày|giờ|tiếng|phút|ngay lập tức|sớm/i);
+    expect(body).not.toMatch(/Điểm Xanh|\bcộng\b/i);
   });
 
   it('khai đủ: biến, loại gửi giao dịch (không bị trần), nhóm công tắc giao dịch', () => {

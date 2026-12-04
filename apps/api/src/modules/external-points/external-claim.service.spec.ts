@@ -216,6 +216,15 @@ describe('ExternalClaimService.submit', () => {
     const bad = build({ config: { ...flagOn, 'notify.review_notice_enabled': true }, order: order({ phone: null, phoneMask: null }) });
     bad.notifications.notify.mockRejectedValue(new Error('queue down'));
     expect(await bad.svc.submit('u1', 'SPXVN0123456789')).toMatchObject({ status: 'REVIEW' });
+    expect(bad.notifications.notify).toHaveBeenCalledTimes(1);
+    const cfgDown = build({ config: { ...flagOn, 'notify.review_notice_enabled': true }, order: order({ phone: null, phoneMask: null }) });
+    const realGet = (cfgDown.svc as unknown as { config: { get: jest.Mock } }).config.get;
+    (cfgDown.svc as unknown as { config: { get: jest.Mock } }).config.get = jest.fn(async (k: string, d: unknown) => {
+      if (k === 'notify.review_notice_enabled') throw new Error('db');
+      return realGet(k, d);
+    });
+    expect(await cfgDown.svc.submit('u1', 'SPXVN0123456789')).toMatchObject({ status: 'REVIEW' });
+    expect(cfgDown.notifications.notify).not.toHaveBeenCalled();
     const pend = build({ config: { ...flagOn, 'notify.review_notice_enabled': true }, order: order() });
     await pend.svc.submit('u1', 'SPXVN0123456789');
     expect(pend.notifications.notify.mock.calls.map((c: unknown[]) => c[1])).toEqual(['EXTERNAL_POINTS_PENDING']);
