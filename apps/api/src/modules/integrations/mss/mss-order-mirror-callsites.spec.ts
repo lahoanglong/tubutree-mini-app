@@ -14,6 +14,10 @@ describe('mss mirror callsites (ngoài transaction)', () => {
     expect(src.match(/mssMirror\?\./g)).toHaveLength(1);
   });
 
+  it('checkout: mssMirror là tham số CUỐI của constructor (spec dựng tay truyền theo vị trí, chèn giữa làm lệch đối số)', () => {
+    expect(read('checkout/checkout.service.ts')).toMatch(/mssMirror\?: MssOrderMirrorRecorder,\n {2}\) \{\}/);
+  });
+
   it('order-status: không dòng mssMirror nào dùng tx', () => {
     const lines = read('orders/order-status.service.ts').split('\n').filter((l) => l.includes('mssMirror?.'));
     expect(lines).toHaveLength(2);

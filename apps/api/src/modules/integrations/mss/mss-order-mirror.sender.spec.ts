@@ -21,6 +21,8 @@ const order = (over: Record<string, unknown> = {}) => ({
   total: 100000,
   pancakeOrderId: null,
   guestPhone: null,
+  placedForCustomer: false,
+  endCustomerKey: null,
   shippingAddress: { recipient: 'A', phone: '0909111222', street: '1 A' },
   user: { phone: '0901234567', phoneVerifiedAt: null, fullName: 'A' },
   items: [{ productName: 'Rau', variationName: '1kg', unitPrice: 100000, quantity: 1 }],
@@ -63,6 +65,8 @@ describe('MssOrderMirrorSender', () => {
     expect(await t.s.runOnce(NOW)).toMatchObject({ sent: 1 });
     const [method, path, opts] = t.client.request.mock.calls[0]!;
     expect([method, path]).toEqual(['PUT', '/orders/TUBU2026111912345/mirror']);
+    // Route mirror của MSS đòi chữ ký v2 (buộc đường dẫn) và lỗi của nó không được ngắt cầu dao dùng chung.
+    expect(opts).toMatchObject({ bound: true, noCircuit: true });
     const body = JSON.parse((opts as { body: string }).body) as Record<string, unknown>;
     expect(Object.keys(body).every((k) => (MIRROR_TOP_KEYS as readonly string[]).includes(k))).toBe(true);
     expect(body.sequence).toBe(4);
@@ -124,6 +128,29 @@ describe('MssOrderMirrorSender', () => {
     t.client.request.mockRejectedValue(new MssRequestError('timeout', 'x'));
     await expect(t.s.runOnce(NOW)).resolves.toBeDefined();
     expect(Object.keys(t.prisma.order)).toEqual(['findUnique']);
+  });
+
+  it('một dòng lỗi ngoài dự kiến không bỏ cả lượt: dòng đó lùi lịch, dòng sau vẫn gửi', async () => {
+    const t = setup({ rows: [row(), row({ id: 'r2', orderId: 'o2', orderCode: 'TUBU2', sequence: 1 })] });
+    t.prisma.order.findUnique.mockRejectedValueOnce(new Error('db blip')).mockResolvedValue(order());
+    const stats = await t.s.runOnce(NOW);
+    expect(stats).toMatchObject({ sent: 1, retried: 1 });
+    expect(firstUpdate(t).data).toMatchObject({ status: 'PENDING', attempts: 1, lastError: 'internal_error' });
+  });
+
+  it('MSS trả applied:false: vẫn SENT nhưng ghi cảnh báo', async () => {
+    const warn = jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+    const t = setup();
+    t.client.request.mockResolvedValue({ status: 200, data: { ok: true, applied: false }, durationMs: 1 });
+    await t.s.runOnce(NOW);
+    expect(firstUpdate(t).data).toMatchObject({ status: 'SENT' });
+    expect(warn).toHaveBeenCalled();
+  });
+
+  it('tick khi cờ tắt: không giành khoá cron', async () => {
+    const t = setup({ flag: false });
+    await t.s.tick();
+    expect(t.prisma.$queryRaw).not.toHaveBeenCalled();
   });
 
   it('mã đơn có ký tự lạ được mã hoá trong đường dẫn', async () => {

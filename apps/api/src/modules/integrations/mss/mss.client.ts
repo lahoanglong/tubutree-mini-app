@@ -2,7 +2,7 @@ import { Inject, Injectable, Logger, Optional } from '@nestjs/common';
 import { MSS_API_PREFIX, isMssConfigured, readMssEnv } from './mss-config';
 import { MSS_ENV_READER, type MssEnvReader } from './mss-flags';
 import { MssCircuitBreaker, MSS_SHARED_STORE, type MssSharedStore } from './mss-circuit';
-import { signMssRequest } from './mss-signer';
+import { signMssRequest, signMssRequestV2 } from './mss-signer';
 
 /** Hạn chờ mỗi lời gọi (hợp đồng order-events mục 3.1). Không tự thử lại: việc thử lại thuộc outbox của từng luồng. */
 export const MSS_REQUEST_TIMEOUT_MS = 5_000;
@@ -54,6 +54,10 @@ export interface MssRequestOptions {
   eventId?: string;
   /** Header `Idempotency-Key` (hợp đồng commerce mục 2.2). */
   idempotencyKey?: string;
+  /** Ký v2 (buộc phương thức, đường dẫn và Idempotency-Key) cho route MSS đòi chữ ký ràng buộc (vd PUT /orders/{mã}/mirror). */
+  bound?: boolean;
+  /** Lỗi của lời gọi này không tính vào cầu dao dùng chung: luồng phụ (vd phản chiếu đơn) bị MSS từ chối 503 vì cờ phía MSS tắt không được ngắt luồng tin Zalo/giỏ. Cầu dao đang ngắt vẫn chặn. */
+  noCircuit?: boolean;
   /** Nhãn ghi log thay cho đường dẫn (đường dẫn có thể chứa SĐT, ví dụ `/customers/{phone}`). */
   op?: string;
   timeoutMs?: number;
@@ -146,7 +150,7 @@ export class MssClient {
         throw new MssRequestError('circuit_open', 'Cầu dao MSS đang ngắt (dò /health chưa tốt)');
       }
     }
-    return this.send<T>(method, path, opts);
+    return this.send<T>(method, path, opts, !opts.noCircuit);
   }
 
   /**
@@ -186,7 +190,9 @@ export class MssClient {
     const rawBody = opts.body === undefined ? '' : typeof opts.body === 'string' ? opts.body : JSON.stringify(opts.body);
     const headers: Record<string, string> = {
       Accept: 'application/json',
-      ...signMssRequest({ keyId: env.keyId!, secret: env.outboundSecret!, rawBody }),
+      ...(opts.bound
+        ? signMssRequestV2({ keyId: env.keyId!, secret: env.outboundSecret!, rawBody, method, path: `${MSS_API_PREFIX}${path}`, idempotencyKey: opts.idempotencyKey })
+        : signMssRequest({ keyId: env.keyId!, secret: env.outboundSecret!, rawBody })),
     };
     if (opts.body !== undefined) headers['Content-Type'] = 'application/json; charset=utf-8';
     if (opts.idempotencyKey) headers['Idempotency-Key'] = opts.idempotencyKey;

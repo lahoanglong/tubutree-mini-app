@@ -16,6 +16,8 @@ const order = (over: Partial<MirrorOrderInput> = {}): MirrorOrderInput => ({
   total: 250000,
   pancakeOrderId: 'PK123',
   guestPhone: null,
+  placedForCustomer: false,
+  endCustomerKey: null,
   shippingAddress: { recipient: 'Nguyễn Văn A', phone: '0909111222', street: '1 Đường A', ward: 'P1', district: 'Q1', province: 'HCM', provinceCode: '79' },
   user: { phone: '0901234567', phoneVerifiedAt: new Date(), fullName: 'Nguyễn Văn A' },
   items: [{ productName: 'Rau cải', variationName: '500g', unitPrice: 120000, quantity: 2 }],
@@ -87,6 +89,26 @@ describe('buildMirrorBody', () => {
 
   it('pancake_order_id sai dạng → null', () => {
     expect(build(order({ pancakeOrderId: 'có dấu!' })).pancake_order_id).toBeNull();
+  });
+});
+
+describe('đơn CTV lên hộ và cỡ thân', () => {
+  it('customer là khách cuối (endCustomerKey + tên người nhận), không phải CTV', () => {
+    const b = build(order({ placedForCustomer: true, endCustomerKey: '0912345678', user: { phone: '0901111111', phoneVerifiedAt: null, fullName: 'CTV Lan' } }));
+    expect(JSON.stringify(b)).not.toContain('0901111111');
+    expect(JSON.stringify(b)).not.toContain('CTV Lan');
+    expect(b.customer.name).toBe('Nguyễn Văn A');
+    expect(b.customer.phone).toContain('912345678');
+  });
+
+  it('đơn CTV lên hộ không có SĐT khách cuối: no_phone (không dùng số CTV)', () => {
+    const r = buildMirrorBody(order({ placedForCustomer: true, endCustomerKey: null, shippingAddress: { recipient: 'A' } }), 1);
+    expect(r).toEqual({ ok: false, reason: 'no_phone' });
+  });
+
+  it('thân quá 60 000 byte: too_large, không gửi', () => {
+    const items = Array.from({ length: 200 }, () => ({ productName: 'Ă'.repeat(120), variationName: 'Ơ'.repeat(70), unitPrice: 1, quantity: 1 }));
+    expect(buildMirrorBody(order({ items }), 1)).toEqual({ ok: false, reason: 'too_large' });
   });
 });
 

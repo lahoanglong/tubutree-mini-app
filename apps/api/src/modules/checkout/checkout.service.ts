@@ -348,13 +348,13 @@ export class CheckoutService {
     // gian hàng tự giao dùng mặc định.
     @Optional() private readonly config?: SystemConfigService,
     @Optional() private readonly mssOrderEvents?: MssOrderEventRecorder,
-    // Optional: bản sao đơn sang MSS (TB-48), ghi sau commit; cờ tắt thì không làm gì.
-    @Optional() private readonly mssMirror?: MssOrderMirrorRecorder,
     @Optional() private readonly giftTrial?: GiftTrialService,
     // Optional: thiếu (spec dựng tay) thì ngăn chọn món không kèm gợi ý bao bì, như khi cờ tắt.
     @Optional() private readonly returnPackaging?: WasteReturnPackagingService,
     // Optional: spec dựng tay không truyền thì không kiểm dùng mã nhiều tài khoản (như chế độ off).
     @Optional() private readonly couponAbuse?: CouponAbuseGuard,
+    // Optional, CUỐI danh sách (spec dựng tay truyền theo vị trí): bản sao đơn sang MSS (TB-48), ghi sau commit; cờ tắt thì không làm gì.
+    @Optional() private readonly mssMirror?: MssOrderMirrorRecorder,
   ) {}
 
   /** Ghi công của lần mua (người giới thiệu, gian hàng) — dùng chung với giỏ, xem attribution.ts. */

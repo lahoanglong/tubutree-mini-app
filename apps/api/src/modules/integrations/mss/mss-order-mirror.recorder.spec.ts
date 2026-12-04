@@ -1,5 +1,5 @@
 import { Logger } from '@nestjs/common';
-import { MssOrderMirrorRecorder } from './mss-order-mirror.recorder';
+import { mirrorSequenceBase, MssOrderMirrorRecorder } from './mss-order-mirror.recorder';
 
 const ENV = { MSS_BASE_URL: 'https://mss.example.test', MSS_KEY_ID: 'tubu-test', MSS_OUTBOUND_SECRET: 'outbound-secret-not-for-prod-0123456789', MSS_INBOUND_SECRET: 'inbound-secret-not-for-prod-0123456789abcdef' };
 const saved: Record<string, string | undefined> = {};
@@ -50,6 +50,16 @@ describe('MssOrderMirrorRecorder', () => {
     expect(sql).toContain('"sequence" = "mss_order_mirror_outbox"."sequence" + 1');
     expect(sql).toMatch(/CASE WHEN "mss_order_mirror_outbox"\."status" = 'SENDING' THEN 'SENDING' ELSE 'PENDING' END/);
     expect(t.prisma.$executeRaw.mock.calls[0]).toContain('o1');
+    expect(sql).toContain("(now() AT TIME ZONE 'UTC')");
+    expect(sql).not.toMatch(/\bNOW\(\)/);
+  });
+
+  it('sequence đầu = số giây từ 2026-01-01 (dòng tạo lại sau khi bị xoá không quay về 1), luôn ≤ 2 tỉ', () => {
+    expect(mirrorSequenceBase(Date.UTC(2026, 0, 1))).toBe(1);
+    expect(mirrorSequenceBase(Date.UTC(2026, 0, 1, 0, 0, 10))).toBe(11);
+    expect(mirrorSequenceBase(Date.UTC(2026, 11, 5))).toBeGreaterThan(29_000_000);
+    expect(mirrorSequenceBase(Date.UTC(2040, 0, 1))).toBeLessThan(2_000_000_000);
+    expect(mirrorSequenceBase(0)).toBe(1);
   });
 
   it('lỗi DB: KHÔNG ném (đơn khách không bị ảnh hưởng), trả error', async () => {

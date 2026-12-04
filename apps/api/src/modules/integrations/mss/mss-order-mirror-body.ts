@@ -13,6 +13,8 @@ const NESTED_KEYS: Record<string, readonly string[]> = {
 };
 const ITEM_KEYS = ['name', 'quantity', 'unit_price'] as const;
 export const MIRROR_MAX_ITEMS = 200;
+/** MSS từ chối thân quá 64 KiB (413); chừa chỗ cho phần còn lại. */
+export const MIRROR_MAX_BYTES = 60_000;
 
 const SOURCES = ['checkout', 'buy_now', 'storefront', 'ctv_assisted', 'subscription', 'dealer'] as const;
 const PLATFORMS = ['miniapp', 'web'] as const;
@@ -35,12 +37,15 @@ export interface MirrorOrderInput {
   total: number;
   pancakeOrderId: string | null;
   guestPhone: string | null;
+  /** Đơn CTV lên hộ khách: `user` là CTV, người mua thật là `endCustomerKey` (SĐT) + tên người nhận. */
+  placedForCustomer: boolean;
+  endCustomerKey: string | null;
   shippingAddress: unknown;
   user: { phone: string | null; phoneVerifiedAt: Date | null; fullName: string | null };
   items: readonly { productName: string; variationName: string; unitPrice: number; quantity: number }[];
 }
 
-export type MirrorBuildResult = { ok: true; json: string } | { ok: false; reason: 'no_phone' | 'too_many_items' | 'no_items' | 'bad_amount' };
+export type MirrorBuildResult = { ok: true; json: string } | { ok: false; reason: 'no_phone' | 'too_large' | 'too_many_items' | 'no_items' | 'bad_amount' };
 
 export class MssMirrorBodyError extends Error {}
 
@@ -58,7 +63,8 @@ function addressText(raw: unknown): string | null {
  * mã giảm giá, điểm, người giới thiệu, mã vận đơn. Đơn không có SĐT hợp lệ hoặc quá 200 dòng: MSS sẽ trả 422, nên không gửi và báo lý do.
  */
 export function buildMirrorBody(order: MirrorOrderInput, sequence: number): MirrorBuildResult {
-  const buyer = buyerPhoneOf({ user: order.user, guestPhone: order.guestPhone, shippingAddress: order.shippingAddress });
+  const endCustomer = order.placedForCustomer ? buyerPhoneOf({ user: { phone: order.endCustomerKey, phoneVerifiedAt: null }, shippingAddress: order.shippingAddress }) : null;
+  const buyer = endCustomer ?? (order.placedForCustomer ? null : buyerPhoneOf({ user: order.user, guestPhone: order.guestPhone, shippingAddress: order.shippingAddress }));
   if (!buyer) return { ok: false, reason: 'no_phone' };
   if (order.items.length === 0) return { ok: false, reason: 'no_items' };
   if (order.items.length > MIRROR_MAX_ITEMS) return { ok: false, reason: 'too_many_items' };
@@ -87,12 +93,15 @@ export function buildMirrorBody(order: MirrorOrderInput, sequence: number): Mirr
     // prepaid = đã thu trước khi giao (không phải COD mà đã PAID); cod = số shipper còn phải thu (COD chưa PAID).
     amounts: { subtotal: order.subtotal, discount: order.discount, shipping_fee: order.shippingFee, total: order.total, prepaid: paid && !cod ? order.total : 0, cod: cod && !paid ? order.total : 0 },
     pancake_order_id: order.pancakeOrderId && PANCAKE_ID_RE.test(order.pancakeOrderId) ? order.pancakeOrderId : null,
-    customer: { phone: buyer.phone, name: clip(order.user.fullName, 100) },
+    // Đơn CTV lên hộ: tên là người nhận (khách cuối), không phải tên CTV.
+    customer: { phone: buyer.phone, name: clip(order.placedForCustomer ? addr.recipient : order.user.fullName, 100) },
     shipping: shipping.full_name || shipping.phone || shipping.address ? shipping : null,
     items: order.items.map((i) => ({ name: `${i.productName} ${i.variationName}`.trim().slice(0, 200), quantity: i.quantity, unit_price: i.unitPrice })),
   };
   assertMirrorKeysAllowed(body);
-  return { ok: true, json: JSON.stringify(body) };
+  const json = JSON.stringify(body);
+  if (Buffer.byteLength(json, 'utf8') > MIRROR_MAX_BYTES) return { ok: false, reason: 'too_large' };
+  return { ok: true, json };
 }
 
 /** Khoá lạ ở bất kỳ tầng nào là lỗi lập trình: ném, sender ghi DEAD `body_invalid`, không gửi. */

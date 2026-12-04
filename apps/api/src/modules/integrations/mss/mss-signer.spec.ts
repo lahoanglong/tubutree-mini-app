@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { computeMssSignature, signMssRequest, verifyMssSignature, MSS_TIMESTAMP_TOLERANCE_SEC } from './mss-signer';
+import { computeMssSignature, computeMssSignatureV2, signMssRequest, signMssRequestV2, verifyMssSignature, MSS_TIMESTAMP_TOLERANCE_SEC } from './mss-signer';
 
 const FIXTURES = join(__dirname, '../../../../test/fixtures/mss');
 
@@ -114,5 +114,37 @@ describe('verifyMssSignature', () => {
 
   it('chỉ bí mật khác: từ chối', () => {
     expect(verify({ secrets: ['another-secret-not-for-prod-0123456789abc'] })).toEqual({ ok: false, reason: 'bad_signature' });
+  });
+});
+
+describe('chữ ký v2 (buộc đường dẫn)', () => {
+  // Vector tính bằng tubuSignatureV2 của MSS (src/lib/ext-tubu/auth.ts, nhánh mss-w180), không phải bằng chính mã này.
+  const SECRET = 'test-secret-0123456789abcdef';
+  const BODY = '{"order_code":"TUBU2026111912345","sequence":4}';
+
+  it('khớp vector của MSS: PUT mirror, không Idempotency-Key', () => {
+    expect(computeMssSignatureV2(SECRET, '1764900000', { method: 'PUT', path: '/api/ext/tubu/v1/orders/TUBU2026111912345/mirror' }, BODY)).toBe(
+      'v2=7bbc3f784677081c46b80e5cb1c904468395d93cde1b2e450197c6114305e998',
+    );
+  });
+
+  it('khớp vector của MSS: mã đơn mã hoá %, có Idempotency-Key, thân UTF-8', () => {
+    expect(computeMssSignatureV2(SECRET, '1764900000', { method: 'put', path: '/api/ext/tubu/v1/orders/A%2FB%3Fc/mirror', idempotencyKey: ' key_0123456789 ' }, '{"a":"Việt"}')).toBe(
+      'v2=19a3450835cf5a02c4f824876c6fd583a3d6ef39a83f16b188b345020e56d83f',
+    );
+  });
+
+  it('đổi đường dẫn, phương thức, khoá hay thân thì chữ ký đổi; v2 không bao giờ bằng v1', () => {
+    const base = computeMssSignatureV2(SECRET, 1, { method: 'PUT', path: '/p/a' }, 'x');
+    expect(computeMssSignatureV2(SECRET, 1, { method: 'PUT', path: '/p/b' }, 'x')).not.toBe(base);
+    expect(computeMssSignatureV2(SECRET, 1, { method: 'POST', path: '/p/a' }, 'x')).not.toBe(base);
+    expect(computeMssSignatureV2(SECRET, 1, { method: 'PUT', path: '/p/a', idempotencyKey: 'k' }, 'x')).not.toBe(base);
+    expect(computeMssSignatureV2(SECRET, 1, { method: 'PUT', path: '/p/a' }, 'y')).not.toBe(base);
+    expect(base.slice(3)).not.toBe(computeMssSignature(SECRET, 1, 'x').slice(3));
+  });
+
+  it('signMssRequestV2 trả ba header Tubu, chữ ký bắt đầu bằng v2=', () => {
+    const h = signMssRequestV2({ keyId: 'k1', secret: SECRET, rawBody: 'x', method: 'PUT', path: '/p', timestamp: 5 });
+    expect(h).toEqual({ 'X-Tubu-Key-Id': 'k1', 'X-Tubu-Timestamp': '5', 'X-Tubu-Signature': expect.stringMatching(/^v2=[0-9a-f]{64}$/) });
   });
 });

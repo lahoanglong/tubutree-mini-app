@@ -57,6 +57,8 @@ export class MssOrderMirrorSender {
     }
     this.running = true;
     try {
+      // Cờ tắt: không giành khoá cron, không ghi dòng cronRun mỗi phút trên mỗi bản sao.
+      if ((await this.config.get<unknown>(MSS_ORDER_MIRROR_KEY, false)) !== true) return;
       const run = await runExclusive(this.prisma, 'cron:mss.order_mirror', () => this.runOnce(new Date()));
       if (!run.acquired) {
         markCronSkipped('LOCKED');
@@ -75,7 +77,7 @@ export class MssOrderMirrorSender {
     if ((await this.config.get<unknown>(MSS_ORDER_MIRROR_KEY, false)) !== true || !this.client.isConfigured()) return stats;
     const rows = await this.claim(now);
     for (let i = 0; i < rows.length; i++) {
-      const outcome = await this.deliver(rows[i]!, now);
+      const outcome = await this.deliverSafely(rows[i]!, now);
       if (outcome === 'back_off') {
         stats.retried++;
         await this.release(rows.slice(i + 1), now);
@@ -101,6 +103,22 @@ export class MssOrderMirrorSender {
       RETURNING "id", "orderId", "orderCode", "sequence", "attempts"`;
   }
 
+  /** Lỗi ngoài dự kiến của một dòng (DB, bug) không bỏ cả lượt: dòng đó tính một lần thử và lùi lịch, các dòng khác vẫn đi. */
+  private async deliverSafely(row: MirrorClaimedRow, now: Date): Promise<'SENT' | 'SKIPPED' | 'RETRY' | 'DEAD' | 'back_off'> {
+    try {
+      return await this.deliver(row, now);
+    } catch (err) {
+      this.logger.error(`Phản chiếu đơn ${row.orderCode} lỗi ngoài dự kiến: ${err instanceof Error ? err.message : String(err)}`);
+      const attempts = row.attempts + 1;
+      const at = nextRetryAt(attempts, now.getTime());
+      try {
+        return await this.settle(row, at ? { status: 'RETRY', at, error: 'internal_error' } : { status: 'DEAD', error: 'retries_exhausted' }, attempts);
+      } catch {
+        return 'RETRY';
+      }
+    }
+  }
+
   private async deliver(row: MirrorClaimedRow, now: Date): Promise<'SENT' | 'SKIPPED' | 'RETRY' | 'DEAD' | 'back_off'> {
     const order = await this.prisma.order.findUnique({
       where: { id: row.orderId },
@@ -120,6 +138,8 @@ export class MssOrderMirrorSender {
         total: true,
         pancakeOrderId: true,
         guestPhone: true,
+        placedForCustomer: true,
+        endCustomerKey: true,
         shippingAddress: true,
         user: { select: { phone: true, phoneVerifiedAt: true, fullName: true } },
         items: { select: { productName: true, variationName: true, unitPrice: true, quantity: true }, orderBy: { id: 'asc' } },
@@ -141,7 +161,9 @@ export class MssOrderMirrorSender {
     }
 
     try {
-      await this.client.request('PUT', `/orders/${encodeURIComponent(row.orderCode)}/mirror`, { body: json, op: 'PUT orders/mirror', eventId: row.id });
+      const res = await this.client.request<{ applied?: unknown }>('PUT', `/orders/${encodeURIComponent(row.orderCode)}/mirror`, { body: json, op: 'PUT orders/mirror', eventId: row.id, bound: true, noCircuit: true });
+      // MSS chỉ nhận `sequence` lớn hơn số nó đang giữ. `applied:false` là MSS giữ số bằng/lớn hơn: ghi để thấy, đơn đổi tiếp sẽ gửi số mới.
+      if (res.data?.applied === false) this.logger.warn(`MSS không áp bản sao đơn ${row.orderCode} (sequence ${row.sequence} không mới hơn số MSS đang giữ)`);
       return this.settle(row, { status: 'SENT' });
     } catch (err) {
       if (!(err instanceof MssRequestError)) throw err;

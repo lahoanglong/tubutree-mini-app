@@ -5,6 +5,14 @@ import { SystemConfigService } from '../../system-config/system-config.service';
 import { isMssConfigured, readMssEnv } from './mss-config';
 import { MSS_ORDER_MIRROR_KEY } from './mss-flag-keys';
 
+/**
+ * Số `sequence` đầu tiên của một dòng mới = số giây từ 2026-01-01. MSS chỉ nhận số lớn hơn số đã có (tối đa 2 tỉ): dòng bị xoá rồi tạo lại
+ * (khôi phục DB, xoá tay) không quay về 1 để rồi bị MSS bỏ qua mãi, vì thời gian đã đi tiếp. Lần đổi sau chỉ +1; tới 2 tỉ còn hàng chục năm.
+ */
+export function mirrorSequenceBase(now: number = Date.now()): number {
+  return Math.max(1, Math.floor((now - Date.UTC(2026, 0, 1)) / 1000) + 1);
+}
+
 export type MirrorTouchOutcome = 'recorded' | 'flag_off' | 'not_configured' | 'error';
 
 /**
@@ -30,13 +38,13 @@ export class MssOrderMirrorRecorder {
       if (!isMssConfigured(readMssEnv())) return 'not_configured';
       await this.prisma.$executeRaw`
         INSERT INTO "mss_order_mirror_outbox" ("id", "orderId", "orderCode", "sequence", "status", "attempts", "nextAttemptAt", "sentSequence", "createdAt", "updatedAt")
-        SELECT ${randomUUID()}, o."id", o."code", 1, 'PENDING', 0, NOW(), 0, NOW(), NOW() FROM "orders" o WHERE o."id" = ${orderId}
+        SELECT ${randomUUID()}, o."id", o."code", ${mirrorSequenceBase()}::int, 'PENDING', 0, (now() AT TIME ZONE 'UTC'), 0, (now() AT TIME ZONE 'UTC'), (now() AT TIME ZONE 'UTC') FROM "orders" o WHERE o."id" = ${orderId}
         ON CONFLICT ("orderId") DO UPDATE SET
           "sequence" = "mss_order_mirror_outbox"."sequence" + 1,
           "status" = CASE WHEN "mss_order_mirror_outbox"."status" = 'SENDING' THEN 'SENDING' ELSE 'PENDING' END,
           "attempts" = CASE WHEN "mss_order_mirror_outbox"."status" = 'SENDING' THEN "mss_order_mirror_outbox"."attempts" ELSE 0 END,
-          "nextAttemptAt" = CASE WHEN "mss_order_mirror_outbox"."status" = 'SENDING' THEN "mss_order_mirror_outbox"."nextAttemptAt" ELSE NOW() END,
-          "updatedAt" = NOW()`;
+          "nextAttemptAt" = CASE WHEN "mss_order_mirror_outbox"."status" = 'SENDING' THEN "mss_order_mirror_outbox"."nextAttemptAt" ELSE (now() AT TIME ZONE 'UTC') END,
+          "updatedAt" = (now() AT TIME ZONE 'UTC')`;
       return 'recorded';
     } catch (err) {
       this.logger.warn(`Không ghi được dòng phản chiếu đơn MSS (order=${orderId}): ${err instanceof Error ? err.message : String(err)}`);
