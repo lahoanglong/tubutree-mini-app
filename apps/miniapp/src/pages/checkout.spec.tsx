@@ -4556,12 +4556,11 @@ describe('CheckoutPage — dải cam kết (TB-38)', () => {
     expect(html(off.container)).toBe(old);
   });
 
-  it('cờ bật: hotline là link tel:, bấm thì gọi qua cầu nối Zalo một lần', async () => {
+  it('cờ bật: hotline là nút gọi, bấm hai lần liền chỉ gọi qua cầu nối Zalo một lần', async () => {
     Object.assign(cfg, EXTRA, { checkoutTrustStrip: true });
     mocks.callPhone.mockReturnValue(new Promise(() => {}));
     await settle();
-    const link = screen.getByRole('link', { name: /Hotline 0984 606 774/ });
-    expect(link.getAttribute('href')).toBe('tel:0984606774');
+    const link = screen.getByRole('button', { name: /Hotline 0984 606 774/ });
     fireEvent.click(link);
     fireEvent.click(link);
     expect(mocks.callPhone).toHaveBeenCalledTimes(1);

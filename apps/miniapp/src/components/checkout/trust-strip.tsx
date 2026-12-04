@@ -1,6 +1,8 @@
 import { useRef } from 'react';
 import type { CheckoutTrustView } from '@tubutree/app-core/commerce/checkout-trust';
 import { Box } from '../ui/box';
+import { Phone } from 'lucide-react';
+import { Button } from '../ui/button';
 import { Text } from '../ui/text';
 import { callPhone } from '../../services/zmp-bridge';
 import { haptic } from '../../utils/haptic';
@@ -30,27 +32,21 @@ export function CheckoutTrust({ vatNote, strip }: { vatNote: string | null; stri
       {strip && (
         <Box data-ds="checkout-trust-strip" role="list" aria-label={strip.groupAria} flex alignItems="center" style={{ flexWrap: 'wrap', columnGap: 'var(--space-inline-md)', rowGap: 'var(--space-inline-xs)' }}>
           {strip.items.map((it) => {
-            const text = (
-              <Text variant="caption" tone="secondary" as="span">
-                {it.text}
-              </Text>
-            );
+            if (it.tel) {
+              const tel = it.tel;
+              return (
+                <Box key={it.key} role="listitem">
+                  <Button variant="ghost" icon={Phone} style={{ whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' }} onPress={() => call(tel)}>
+                    {it.text}
+                  </Button>
+                </Box>
+              );
+            }
             return (
               <Box key={it.key} role="listitem">
-                {it.tel ? (
-                  <a
-                    href={`tel:${it.tel}`}
-                    style={{ display: 'inline-flex', alignItems: 'center', minHeight: 44, textDecoration: 'underline', color: 'inherit' }}
-                    onClick={(e) => {
-                      e.preventDefault();
-                      void call(it.tel!);
-                    }}
-                  >
-                    {text}
-                  </a>
-                ) : (
-                  text
-                )}
+                <Text variant="caption" tone="secondary" as="span">
+                  {it.text}
+                </Text>
               </Box>
             );
           })}
