@@ -323,6 +323,7 @@ const RULES: Record<string, (key: string, v: unknown) => void> = {
   'notify.order_email_fallback_enabled': assertBoolean,
   'catalog.restock_alert_enabled': assertBoolean,
   'catalog.qa_enabled': assertBoolean,
+  'catalog.refill_variant_ui_enabled': assertBoolean,
   'catalog.pancake_ignore_zero_stock': assertBoolean,
   [SEARCH_FUZZY_FLAG]: assertBoolean,
   [SEARCH_POPULAR_FLAG]: assertBoolean,
