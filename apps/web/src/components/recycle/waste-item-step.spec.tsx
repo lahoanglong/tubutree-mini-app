@@ -142,10 +142,21 @@ describe('WasteItemStep — diện mạo Mini App ở điện thoại', () => {
       click(tick(c, 'Vỏ hộp sữa'));
       expect(onChange).toHaveBeenLastCalledWith('item-milk', 5);
       mounted.pop()!.unmount();
-      const on = mount({ simplePick: true, lines: { 'item-milk': 15 } });
+      const on = mount({ simplePick: true, lines: { 'item-milk': 5 } });
       expect(tick(on.c, 'Vỏ hộp sữa')!.checked).toBe(true);
       click(tick(on.c, 'Vỏ hộp sữa'));
       expect(on.onChange).toHaveBeenLastCalledWith('item-milk', 0);
+    });
+    it('khách đã gõ số khác một nhóm (23): tick hiện chưa chọn và bị khoá, không xoá hay ghi đè số đã gõ, nhãn nói số đang khai', () => {
+      const { c, onChange } = mount({ simplePick: true, lines: { 'item-milk': 23 } });
+      const t = tick(c, 'Vỏ hộp sữa')!;
+      expect(t.checked).toBe(false);
+      expect(t.disabled).toBe(true);
+      click(t);
+      expect(onChange).not.toHaveBeenCalled();
+      const visible = t.closest('label')!.textContent!;
+      expect(visible).toBe('Chọn nhanh (đang khai 23 vỏ, chỉnh ở ô số lượng)');
+      expect(t.getAttribute('aria-label')).toBe(`${visible}, Vỏ hộp sữa`);
     });
     it('trần còn lại ít hơn MỘT nhóm: ô tick khoá (khai sẽ trị 0 điểm); đủ một nhóm thì khai đúng một nhóm', () => {
       const short = mount({ simplePick: true, items: [{ ...ITEM_MILK, monthRemainingQty: 3 }] });
@@ -156,14 +167,12 @@ describe('WasteItemStep — diện mạo Mini App ở điện thoại', () => {
       click(tick(exact.c, 'Vỏ hộp sữa'));
       expect(exact.onChange).toHaveBeenLastCalledWith('item-milk', 5);
     });
-    it('đã có số khai nhưng trần chỉ còn dưới một nhóm: ô tick vẫn bỏ được, nhãn đọc khớp chữ thấy được', () => {
-      const { c, onChange } = mount({ simplePick: true, lines: { 'item-milk': 4 }, items: [{ ...ITEM_MILK, monthRemainingQty: 3 }] });
+    it('đang khai đúng một nhóm mà trần còn lại đã tụt dưới nhóm: vẫn bỏ tick về 0 được', () => {
+      const { c, onChange } = mount({ simplePick: true, lines: { 'item-milk': 5 }, items: [{ ...ITEM_MILK, monthRemainingQty: 3 }] });
       const t = tick(c, 'Vỏ hộp sữa')!;
-      expect(t.disabled).toBe(false);
       expect(t.checked).toBe(true);
-      const visible = t.closest('label')!.textContent!;
-      expect(visible).toBe('Chọn nhanh');
-      expect(t.getAttribute('aria-label')).toBe('Chọn nhanh, Vỏ hộp sữa');
+      expect(t.disabled).toBe(false);
+      expect(t.getAttribute('aria-label')).toBe('Chọn nhanh 5 vỏ, Vỏ hộp sữa');
       click(t);
       expect(onChange).toHaveBeenLastCalledWith('item-milk', 0);
     });

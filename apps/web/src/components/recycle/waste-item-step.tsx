@@ -79,7 +79,7 @@ export function WasteItemStep({ items, lines, onChange, allowance, dayCap = true
                   {simplePick && (
                     <SimpleTick
                       item={item}
-                      checked={qty > 0}
+                      qty={qty}
                       defaultQty={simplePickDefaultQty(item, allowance?.[item.id] ?? 0, UNCAPPED_QTY_MAX, dayCap)}
                       usable={simplePickUsable(item, allowance?.[item.id] ?? 0, UNCAPPED_QTY_MAX, dayCap)}
                       onChange={(n) => onChange(item.id, n)}
@@ -108,10 +108,17 @@ export function WasteItemStep({ items, lines, onChange, allowance, dayCap = true
   );
 }
 
-/** Ô tick "chọn nhanh": khai sẵn một nhóm đổi điểm, bỏ tick về 0. Khoá khi trần còn lại chưa đủ một nhóm (dòng khai ra sẽ trị 0 điểm); đã khai rồi thì vẫn bỏ tick được. Số chỉnh được ở bộ đếm ngay dưới. */
-function SimpleTick({ item, checked, defaultQty, usable, onChange }: { item: WasteMeItemDTO; checked: boolean; defaultQty: number; usable: boolean; onChange: (qty: number) => void }) {
-  const disabled = !checked && !usable;
-  const text = usable ? `Chọn nhanh ${defaultQty} ${item.unitLabel}` : checked ? 'Chọn nhanh' : 'Chọn nhanh (hạn mức còn lại chưa đủ một nhóm)';
+/** Ô tick "chọn nhanh": chỉ coi là đã chọn khi số đang khai đúng MỘT nhóm. Khách đã gõ số khác thì ô khoá để không xoá hay ghi đè số đó; chưa khai mà trần còn lại chưa đủ một nhóm cũng khoá. */
+function SimpleTick({ item, qty, defaultQty, usable, onChange }: { item: WasteMeItemDTO; qty: number; defaultQty: number; usable: boolean; onChange: (qty: number) => void }) {
+  const group = item.unitsPerPoint;
+  const checked = qty === group;
+  const typed = qty > 0 && !checked;
+  const disabled = typed || (!checked && !usable);
+  const text = typed
+    ? `Chọn nhanh (đang khai ${qty} ${item.unitLabel}, chỉnh ở ô số lượng)`
+    : disabled
+      ? 'Chọn nhanh (hạn mức còn lại chưa đủ một nhóm)'
+      : `Chọn nhanh ${group} ${item.unitLabel}`;
   return (
     <label className={`flex min-h-11 items-center gap-2 text-sm ${disabled ? 'text-stone-500' : 'text-stone-900'}`}>
       <input type="checkbox" className="h-5 w-5 accent-forest-600" aria-label={`${text}, ${item.name}`} checked={checked} disabled={disabled} onChange={(e) => onChange(e.target.checked ? defaultQty : 0)} />
