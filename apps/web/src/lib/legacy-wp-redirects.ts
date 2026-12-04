@@ -222,7 +222,7 @@ export const LEGACY_PRODUCT_REDIRECTS: Readonly<Record<string, string>> = {
 };
 
 /** Từ khoá trong slug danh mục WordPress `/product-category/<slug>` -> từ khoá tìm; không khớp thì về cả kệ hàng. */
-const CATEGORY_KEYWORDS: ReadonlyArray<readonly [needle: string, keywords: string]> = [
+export const CATEGORY_KEYWORDS: ReadonlyArray<readonly [needle: string, keywords: string]> = [
   ['pineboo', 'pineboo'],
   ['fuwa3e', 'fuwa3e'],
   ['fuwa', 'fuwa3e'],
