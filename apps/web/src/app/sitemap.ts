@@ -31,7 +31,9 @@ export const revalidate = 3600;
 
 // API chặn limit > 100 (common/pagination.ts); xin 200 một lần từng trả 400 nên sitemap không có sản phẩm nào.
 const PRODUCTS_PER_PAGE = 100;
-const MAX_PRODUCT_PAGES = 5;
+// 20 × 100 = 2.000 sản phẩm. Vòng lặp dừng ở trang ngắn đầu tiên nên danh mục nhỏ không tốn thêm lượt gọi; trần cũ 500 làm sản phẩm thứ 501 trở đi
+// không bao giờ vào sitemap khi danh mục lớn hơn. Sitemap cho phép tới 50.000 URL.
+const MAX_PRODUCT_PAGES = 20;
 
 /**
  * `lastmod` chỉ cho gian hàng CTV và chiến dịch, nơi `updatedAt` là ngày sửa thật (người dùng chỉnh gian hàng, admin sửa chiến dịch). Sản phẩm KHÔNG có `lastmod`: `Product.updatedAt` bị
@@ -163,7 +165,7 @@ async function matcherIndexed(): Promise<boolean> {
 
 /**
  * Trang chính sách có nội dung đã duyệt (cùng quy tắc với generateMetadata của /chinh-sach/[loai]: `content === null` thì trang noindex nên không nộp).
- * Lúc `next build` dùng đúng lối thoát của getProducts/getBrands: API trả lời thì nộp ngay cả 5 trang (sitemap đủ URL từ lúc deploy, không chờ
+ * Lúc `next build` dùng đúng lối thoát của getProducts/getBrands: API trả lời thì nộp ngay cả các trang (sitemap đủ URL từ lúc deploy, không chờ
  * `revalidate` 1 giờ); API chưa lên (ApiUnavailableError) thì bỏ riêng trang đó thay vì làm hỏng bản build. Lúc chạy lỗi vẫn nổi lên để Next giữ bản trước.
  */
 async function indexedLegalSlugs(): Promise<string[]> {
