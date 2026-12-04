@@ -84,7 +84,7 @@ function Board({ d }: { d: Watch }) {
       <Section id="cw-pay" title="Thanh toán qua cổng (ZaloPay, VNPay)">
         <p className={lastHour.high ? 'font-semibold text-danger-fg' : ''}>1 giờ qua: {lastHour.text}</p>
         <p className={today.high ? 'font-semibold text-danger-fg' : ''}>Cả ngày: {today.text}</p>
-        <p className="mt-2 text-xs text-stone-500">Đơn COD, chuyển khoản, Ví, Xu không tính. Từ {PAYMENT_FAIL_WARN_PCT}% trở lên (đủ {pay.minSample} đơn) tô đỏ.</p>
+        <p className="mt-2 text-xs text-stone-500">&quot;Lỗi&quot; = đơn trả qua cổng bị huỷ khi chưa thu được tiền (quá hạn thanh toán hoặc cổng báo hỏng); đơn còn đang chờ trả chưa tính. Đơn COD, chuyển khoản, Ví, Xu không tính. Từ {PAYMENT_FAIL_WARN_PCT}% trở lên (đủ {pay.minSample} đơn) tô đỏ.</p>
       </Section>
 
       <Section id="cw-top" title="Món bán nhiều hôm nay">

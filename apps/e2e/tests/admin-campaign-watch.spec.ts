@@ -42,7 +42,7 @@ const ON = {
   serverErrors: { windowMinutes: 5, since: '2026-12-12T02:00:00.000Z', partial: false, total: 2, byStatus: [{ status: 500, count: 2 }], routes: [{ route: 'POST /api/orders', count: 2, statuses: [{ status: 500, count: 2 }] }] },
 };
 
-function mockAdmin(api: MockApi, watch: unknown) {
+function mockAdmin(api: MockApi, watch: Record<string, unknown>) {
   api.post('/auth/refresh', ADMIN_LOGIN);
   api.get('/cart', { items: [], couponCode: null, subtotal: 0, discount: 0, freeship: false, freeshipThreshold: 0, itemCount: 0 });
   api.get('/admin/dashboard/campaign-watch', watch);

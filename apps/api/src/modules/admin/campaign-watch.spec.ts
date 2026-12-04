@@ -97,6 +97,8 @@ describe('loadCampaignWatch (trang Theo dõi 12.12, chỉ đọc)', () => {
     await loadCampaignWatch(db as never, config, NOW);
     const pay = queries.find((q) => q.includes("IN ('ZALOPAY', 'VNPAY')"))!;
     expect(pay).not.toMatch(/'COD'/);
+    // Cổng hỏng không ghi FAILED: đơn kẹt UNPAID rồi bị cron huỷ; chỉ đếm FAILED thì luôn ra 0.
+    expect(pay).toMatch(/status = 'CANCELLED' AND o\."paymentStatus" = 'UNPAID'/);
     const top = queries.find((q) => q.includes('FROM order_items'))!;
     expect(top).toMatch(/isGift" = false/);
   });

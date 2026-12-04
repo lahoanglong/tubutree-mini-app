@@ -29,7 +29,11 @@ export interface CampaignWatch {
   hourly: CampaignOpsHour[];
   hourlyTotal: { orders: number; amount: number };
   peakHour: number | null;
-  /** Đơn dùng cổng thanh toán (ZaloPay, VNPay): `failed` là đơn có paymentStatus FAILED. Đơn COD, chuyển khoản, Ví, Xu không tính. */
+  /**
+   * Đơn dùng cổng thanh toán (ZaloPay, VNPay). `failed` = đơn không thu được tiền: paymentStatus FAILED, hoặc đã bị huỷ khi vẫn UNPAID
+   * (cron tự huỷ đơn quá hạn thanh toán, hoặc khách huỷ). Máy chủ không ghi FAILED khi cổng hỏng: đơn kẹt UNPAID rồi bị huỷ, nên chỉ đếm FAILED sẽ luôn ra 0.
+   * Đơn còn đang chờ trả (chưa quá hạn) chưa tính là lỗi. Đơn COD, chuyển khoản, Ví, Xu không tính.
+   */
   paymentFailure: { lastHour: PaymentFailureWindow; today: PaymentFailureWindow; minSample: number };
   topProducts: { name: string; quantity: number; orders: number }[];
   lowStock: { threshold: number; count: number; outOfStock: number; items: { sku: string; productName: string; variationName: string; stock: number }[] };
@@ -71,9 +75,9 @@ export async function loadCampaignWatch(
     loadCampaignOps(db, now),
     db.$queryRaw<{ a_hour: number; f_hour: number; a_day: number; f_day: number }[]>`
       SELECT (COUNT(*) FILTER (WHERE o."createdAt" >= ${hourAgo}))::int AS a_hour,
-             (COUNT(*) FILTER (WHERE o."createdAt" >= ${hourAgo} AND o."paymentStatus" = 'FAILED'))::int AS f_hour,
+             (COUNT(*) FILTER (WHERE o."createdAt" >= ${hourAgo} AND (o."paymentStatus" = 'FAILED' OR (o.status = 'CANCELLED' AND o."paymentStatus" = 'UNPAID'))))::int AS f_hour,
              COUNT(*)::int AS a_day,
-             (COUNT(*) FILTER (WHERE o."paymentStatus" = 'FAILED'))::int AS f_day
+             (COUNT(*) FILTER (WHERE o."paymentStatus" = 'FAILED' OR (o.status = 'CANCELLED' AND o."paymentStatus" = 'UNPAID')))::int AS f_day
         FROM orders o
        WHERE o."createdAt" >= ${dayStart} AND o."createdAt" < ${dayEnd}
          AND o."paymentMethod" IN ('ZALOPAY', 'VNPAY')
