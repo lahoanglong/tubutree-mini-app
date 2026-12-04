@@ -34,6 +34,7 @@ export const SAMPLE_VALUES: Readonly<Record<string, string>> = {
   gift_name: 'Túi vải Tubu',
   hours: '24',
   item_count: '2',
+  urgency: ' Hoàn tất đơn ngay trước khi hết hàng nhé.',
   items: 'Nước rửa chén 500ml x2',
   job: 'cron-mau',
   memo: 'TUBU DL0012',

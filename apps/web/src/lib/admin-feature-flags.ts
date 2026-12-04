@@ -254,6 +254,33 @@ export const FEATURE_FLAGS: FeatureFlag[] = [
     offWarning: 'Ngừng mọi tin nhắc giỏ bỏ dở từ lượt chạy kế tiếp (tin trong app, ZNS và sự kiện nhắc Zalo qua MSS). Giỏ khách không bị đổi; bật lại thì giỏ còn trong khung giờ sẽ được nhắc.',
   },
   {
+    key: 'notify.flash_starting_group_enabled',
+    label: 'Gộp tin Giờ vàng đã bắt đầu theo khách',
+    description:
+      'Khách bấm "Nhắc tôi" trên nhiều món của cùng một khung Giờ vàng nhận MỘT tin "<món đầu> và N món khác" lúc khung mở, thay vì một tin cho mỗi món. Khách nhắc một món vẫn nhận tin y như cũ. Nội dung mẫu tin và mẫu Zalo không đổi.',
+    fallback: false,
+    onWarning: 'Từ khung Giờ vàng kế tiếp (cron mỗi phút), mỗi khách chỉ nhận một tin cho tất cả món đã nhắc trong khung đó.',
+    offWarning: 'Mỗi món khách nhắc lại có một tin riêng lúc khung mở, như trước. Tin đã gửi giữ nguyên.',
+  },
+  {
+    key: 'remarketing.cart_abandon_daily_cap_enabled',
+    label: 'Giỏ bỏ dở: tối đa 1 tin mỗi 24 giờ',
+    description:
+      'Khách đã nhận tin nhắc giỏ trong 24 giờ qua thì chưa nhận thêm, kể cả khi vừa sửa giỏ. Giỏ chưa được nhắc vẫn đủ điều kiện và được nhắc ở lượt sau khi qua 24 giờ (nếu còn trong khung remarketing.cart_abandon_max_hours).',
+    fallback: false,
+    onWarning: 'Từ lượt chạy kế tiếp (mỗi giờ), mỗi khách tối đa một tin nhắc giỏ trong 24 giờ.',
+    offWarning: 'Mỗi lần khách sửa giỏ rồi bỏ dở lại có thể nhận một tin mới (sau remarketing.cart_abandon_min_hours giờ), như trước.',
+  },
+  {
+    key: 'remarketing.cart_abandon_low_stock_wording_enabled',
+    label: 'Giỏ bỏ dở: chỉ nói "hết hàng" khi sắp hết',
+    description:
+      'Câu "Hoàn tất đơn ngay trước khi hết hàng nhé" chỉ có trong tin khi có món trong giỏ còn tồn từ remarketing.cart_abandon_low_stock_threshold trở xuống (mặc định 10). Chỉ có tác dụng khi mẫu tin CART_ABANDONED có biến {{urgency}} ở cuối (mẫu mới có sẵn; mẫu cũ đã lưu ở trang mẫu tin phải thêm biến này).',
+    fallback: false,
+    onWarning: 'Tin nhắc giỏ bỏ dở bỏ câu thúc giục khi các món còn nhiều hàng, nếu mẫu tin đã có {{urgency}}.',
+    offWarning: 'Câu "trước khi hết hàng" luôn có trong tin, như trước.',
+  },
+  {
     key: 'reviews.green_corner_enabled',
     label: 'Góc Sống Xanh: đánh giá ảnh có duyệt',
     description:

@@ -16,6 +16,15 @@ export const CART_ABANDON_MIN_HOURS_KEY = 'remarketing.cart_abandon_min_hours';
 export const CART_ABANDON_MAX_HOURS_KEY = 'remarketing.cart_abandon_max_hours';
 /** Công tắc tắt khẩn cấp cả cron nhắc giỏ bỏ dở (tin trong app, ZNS và sự kiện MSS). Mặc định bật: giữ hành vi từ trước khi có cờ. */
 export const CART_ABANDON_ENABLED_KEY = 'remarketing.cart_abandon_enabled';
+/** Cờ tắt mặc định: bật thì mỗi khách nhận tối đa một tin giỏ bỏ quên trong 24 giờ (giỏ chưa được nhắc vẫn nằm trong khung, lần sau nhắc). */
+export const CART_ABANDON_DAILY_CAP_ENABLED_KEY = 'remarketing.cart_abandon_daily_cap_enabled';
+/** Cờ tắt mặc định: bật thì câu "trước khi hết hàng" chỉ được nói khi có món trong giỏ tồn ≤ ngưỡng. */
+export const CART_ABANDON_LOW_STOCK_WORDING_ENABLED_KEY = 'remarketing.cart_abandon_low_stock_wording_enabled';
+export const CART_ABANDON_LOW_STOCK_THRESHOLD_KEY = 'remarketing.cart_abandon_low_stock_threshold';
+export const CART_ABANDON_DEFAULT_LOW_STOCK_THRESHOLD = 10;
+const CART_ABANDON_DAILY_CAP_MS = 24 * 3600e3;
+/** Câu cuối của mẫu CART_ABANDONED qua biến `urgency` (mẫu mặc định trong seed ghép `{{urgency}}`): cờ tắt thì luôn là câu này, như trước. */
+export const CART_ABANDON_URGENCY_TEXT = ' Hoàn tất đơn ngay trước khi hết hàng nhé.';
 export const CART_ABANDON_DEFAULT_MIN_HOURS = 6;
 export const CART_ABANDON_DEFAULT_MAX_HOURS = 72;
 /** Bộ ghi sự kiện giỏ MSS treo (DB chậm, dò /health MSS) quá chừng này thì lô nhắc đi tiếp, không chờ. */
@@ -39,6 +48,14 @@ export class RemarketingService {
     // Optional: không có (test, module không nạp MSS) thì chỉ có tin trong app như trước.
     @Optional() private readonly mssCart?: MssCartEventRecorder,
   ) {}
+
+  private async hasRecentCartAbandonNotice(userId: string, nowMs: number): Promise<boolean> {
+    const row = await this.prisma.notificationLog.findFirst({
+      where: { userId, templateCode: 'CART_ABANDONED', channel: 'INAPP', sentAt: { gte: new Date(nowMs - CART_ABANDON_DAILY_CAP_MS) } },
+      select: { id: true },
+    });
+    return row !== null;
+  }
 
   /**
    * Cron mỗi giờ: giỏ có món, "updatedAt" đã qua ít nhất min giờ nhưng chưa
@@ -65,6 +82,10 @@ export class RemarketingService {
         );
         return;
       }
+      const dailyCap = (await this.config.get<unknown>(CART_ABANDON_DAILY_CAP_ENABLED_KEY, false)) === true;
+      const lowStockWording = (await this.config.get<unknown>(CART_ABANDON_LOW_STOCK_WORDING_ENABLED_KEY, false)) === true;
+      const thresholdRaw = lowStockWording ? await this.config.get<unknown>(CART_ABANDON_LOW_STOCK_THRESHOLD_KEY, CART_ABANDON_DEFAULT_LOW_STOCK_THRESHOLD) : null;
+      const lowStockThreshold = typeof thresholdRaw === 'number' && Number.isInteger(thresholdRaw) && thresholdRaw >= 1 ? thresholdRaw : CART_ABANDON_DEFAULT_LOW_STOCK_THRESHOLD;
       const now = Date.now();
       const carts = await this.prisma.cart.findMany({
         where: {
@@ -87,6 +108,9 @@ export class RemarketingService {
         // Đã nhắc cho lần bỏ quên hiện tại (nhắc sau lần cập nhật giỏ cuối) → bỏ qua.
         if (cart.abandonRemindedAt && cart.abandonRemindedAt >= cart.updatedAt) continue;
 
+        // Trần 24 giờ kiểm TRƯỚC khi claim: giỏ bị bỏ qua vẫn đủ điều kiện, lượt giờ sau (khi tin trước đã quá 24 giờ) sẽ nhắc.
+        if (dailyCap && (await this.hasRecentCartAbandonNotice(cart.userId, now))) continue;
+
         // Atomic guard chống double-send khi cron chạy chồng: chỉ set nếu vẫn
         // chưa nhắc cho updatedAt này (count 0 nghĩa là instance khác đã nhắc).
         // Set CẢ HAI field cùng 1 timestamp: Cart.updatedAt có @updatedAt nên Prisma
@@ -106,9 +130,12 @@ export class RemarketingService {
         const itemCount = cart.items.reduce((s, i) => s + i.quantity, 0);
         const product = cart.items[0]?.variation.product.name ?? '';
         try {
+          const lowStock = cart.items.some((i) => i.variation.stock <= lowStockThreshold);
+          const urgency = !lowStockWording || lowStock ? CART_ABANDON_URGENCY_TEXT : '';
           await this.notifications.notify(cart.userId, 'CART_ABANDONED', {
             item_count: String(itemCount),
             product,
+            urgency,
           });
           sent++;
         } catch (err) {
