@@ -8,10 +8,11 @@ import { parseSignedReviewUpload } from './review-upload-sign';
  */
 function fakeCloudinary() {
   const uploads: { signed: boolean; publicId: string | null }[] = [];
-  const fetchImpl = vi.fn(async (_url: string, init: { body: FormData }) => {
-    const signed = init.body.get('signature') !== null;
-    uploads.push({ signed, publicId: (init.body.get('public_id') as string | null) ?? null });
-    return { ok: true, json: async () => ({ secure_url: `https://res.cloudinary.com/demo/video/upload/${signed ? 'reviews-video/tag/o1/abc' : 'preset-zone/x'}.mp4`, duration: 5 }) };
+  const fetchImpl = vi.fn(async (_url: unknown, init?: { body?: unknown }) => {
+    const body = init!.body as FormData;
+    const signed = body.get('signature') !== null;
+    uploads.push({ signed, publicId: (body.get('public_id') as string | null) ?? null });
+    return { ok: true, json: async () => ({ secure_url: `https://res.cloudinary.com/demo/video/upload/${signed ? 'reviews-video/tag/o1/abc' : 'preset-zone/x'}.mp4`, duration: 5 }) } as unknown as Response;
   });
   return { uploads, fetchImpl };
 }
