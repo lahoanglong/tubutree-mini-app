@@ -72,7 +72,7 @@ describe('GameGiftService.giftWater', () => {
     expect(notify).toHaveBeenCalledWith('friend1', 'GAME_WATER_GIFT', expect.any(Object));
   });
 
-  it('tx có hạn dài hơn mặc định 5 giây: chờ khoá dòng users của checkout/spin tính vào hạn, quá hạn là P2028 → 500', async () => {
+  it('tx có hạn dài hơn mặc định 5 giây: chờ khoá dòng users của checkout/spin tính vào hạn, quá hạn là P2028 → 503 thử lại', async () => {
     const { svc, transaction } = setup();
     await svc.giftWater('u1', 'friend1');
     expect(transaction).toHaveBeenCalledWith(expect.any(Function), { timeout: 15_000, maxWait: 10_000 });

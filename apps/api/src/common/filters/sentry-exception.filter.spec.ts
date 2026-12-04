@@ -30,4 +30,19 @@ describe('SentryExceptionFilter', () => {
     expect(sdk.captureException).not.toHaveBeenCalled();
     expect(reply).toHaveBeenCalledWith({}, { statusCode: 404, message: 'nope' }, 404);
   });
+
+  it('503 từ service → thêm Retry-After 2, không ghi đè header có sẵn', () => {
+    jest.spyOn(sentry, 'captureServerError').mockImplementation();
+    const { filter } = host();
+    const setHeader = jest.fn();
+    const mk = (existing?: string) =>
+      ({ getArgByIndex: () => ({}), getArgs: () => [{}, {}], getType: () => 'http', switchToHttp: () => ({ getResponse: () => ({ setHeader, getHeader: () => existing }), getRequest: () => ({}) }) }) as unknown as ArgumentsHost;
+    filter.catch(new HttpException('busy', HttpStatus.SERVICE_UNAVAILABLE), mk());
+    expect(setHeader).toHaveBeenCalledWith('Retry-After', '2');
+    setHeader.mockClear();
+    filter.catch(new HttpException('busy', HttpStatus.SERVICE_UNAVAILABLE), mk('30'));
+    expect(setHeader).not.toHaveBeenCalled();
+    filter.catch(new HttpException('nope', HttpStatus.NOT_FOUND), mk());
+    expect(setHeader).not.toHaveBeenCalled();
+  });
 });
