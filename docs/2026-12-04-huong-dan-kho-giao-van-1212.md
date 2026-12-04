@@ -7,20 +7,21 @@ Dành cho: nhân viên kho, người đóng gói, người điều phối giao v
 ## 0. Ba điều cần nhớ
 1. **Tồn kho gốc nằm ở Pancake.** Web đọc tồn từ đó; đơn Tubu có mã đơn bên Pancake để kho xử lý. Nhãn vận đơn thật (đủ số điện thoại, mã vạch) do **Pancake hoặc hãng vận chuyển** in, không in từ web.
 2. **Phiếu soạn cố ý che số điện thoại** (giấy để trên bàn kho). Đừng chép số khách vào ghi chú chung, nhóm chat; cần tra thì dùng mã đơn dạng `TT...`.
-3. **Người trực chỉ đọc; thay đổi đơn là việc nhân viên có quyền** (kho, CSKH, admin). Xác nhận tiền về chỉ ADMIN bấm được.
+3. **Người trực chỉ đọc; thay đổi đơn là việc nhân viên có quyền.** Theo quyền trong mã: nhân viên **Kho chỉ đánh dấu «Đã đóng gói»**, nhân viên **CSKH chỉ huỷ đơn**; mọi nút còn lại (Xác nhận, Giao vận, Đã giao, xác nhận tiền về) là **chỉ ADMIN**. «Giao vận» và «Đã giao» bình thường do Pancake báo về, admin bấm tay chỉ khi cần.
 
 ## 1. Luồng một đơn: soạn, đóng, giao
-Menu admin → nhóm **Bán hàng** → **Đơn hàng**. Nút đổi trạng thái trong chi tiết đơn, theo thứ tự:
+Menu admin → nhóm **Bán hàng** → **Đơn hàng**. Nút đổi trạng thái trong chi tiết đơn, theo thứ tự (cột "Ai bấm" theo quyền trong mã):
 
-| Trạng thái | Nút | Ghi chú |
-|---|---|---|
-| Chờ thanh toán | (chờ khách trả) | chuyển khoản chưa về; chưa soạn |
-| Đã xác nhận | **Xác nhận** | đơn đủ điều kiện soạn |
-| Đã đóng gói | **Đã đóng gói** | kho bấm sau khi bỏ hàng vào thùng |
-| Giao vận | **Giao vận** | bấm khi đã giao cho hãng |
-| Đã giao | **Đã giao hàng** (có hỏi xác nhận) | **kích hoạt Điểm Xanh và hoa hồng CTV**: chỉ bấm khi chắc đã giao |
+| Trạng thái | Nút | Ai bấm | Ghi chú |
+|---|---|---|---|
+| Chờ thanh toán | (chờ khách trả) | tự động | chuyển khoản chưa về; chưa soạn |
+| Đã xác nhận | **Xác nhận** | admin | đơn đủ điều kiện soạn |
+| Đã đóng gói | **Đã đóng gói** | kho hoặc admin | bấm sau khi bỏ hàng vào thùng |
+| Giao vận | **Giao vận** | Pancake báo về; tay chỉ admin | hãng đã nhận hàng |
+| Đã giao | **Đã giao hàng** (có hỏi xác nhận) | Pancake báo về; tay chỉ admin | **kích hoạt Điểm Xanh và hoa hồng CTV, mở đường trả hàng**: chỉ bấm khi chắc đã giao |
+| Huỷ | **Huỷ đơn** | CSKH hoặc admin | xem mục 4 |
 
-Đừng bấm "Đã giao hàng" sớm để dọn danh sách: Điểm Xanh và hoa hồng đã chạy theo nút này.
+Đừng bấm "Đã giao hàng" sớm để dọn danh sách hay để mở Đổi / Trả: Điểm Xanh, hoa hồng đã chạy theo nút này, và đơn COD chưa thu đồng nào sẽ mở được đường trả hàng lấy tiền.
 
 ## 2. Soạn hàng hàng loạt (khung giờ cao điểm)
 1. Vào **Đơn hàng**, lọc: trạng thái **Đã xác nhận**, chọn **ngày 12/12**.
@@ -36,7 +37,7 @@ Không có nhãn giao hàng hàng loạt in từ Tubu (cố ý, xem mục 0). In
 Danh sách đơn **không có bộ lọc riêng cho Giờ vàng** (đã dò các bộ lọc: loại đơn, thanh toán, nền tảng, ngày, giờ). Cách làm thực tế:
 - Dùng **Từ giờ / đến giờ** trùng khung Giờ vàng (ví dụ 20:00–22:00) và sắp **Cũ nhất trước**. Đơn Giờ vàng thường dồn đúng khung đó, nhưng khung giờ này cũng lẫn đơn thường.
 - Soạn khung Giờ vàng **trước**, rồi mới tới đơn thường: khách săn giá đúng giờ mong nhận sớm. Giá Giờ vàng đã chốt lúc khách đặt, không đổi theo thời gian soạn.
-- Nhìn thẻ **Vận hành 12.12** (trang Hôm nay): dòng "đơn chờ đóng gói quá 2 giờ" phải bằng 0.
+- Admin nhìn thẻ **Vận hành 12.12** (trang Hôm nay, chỉ admin thấy): dòng "đơn chờ đóng gói quá 2 giờ" phải bằng 0. Kho tự đếm ở danh sách: trạng thái Đã xác nhận, sắp Cũ nhất trước.
 
 ## 4. Hết hàng sau khi đã nhận đơn
 Tình huống: kho phát hiện thiếu hàng (Pancake lệch với kệ) khi đã có đơn.
@@ -45,9 +46,9 @@ Tình huống: kho phát hiện thiếu hàng (Pancake lệch với kệ) khi đ
 
 | Tình huống | Làm gì | Hệ quả tiền |
 |---|---|---|
-| Đơn chưa đóng gói, thiếu **cả đơn** | **Huỷ đơn**, ghi **Lý do huỷ** (khách đọc trong thông báo huỷ; ví dụ "Hết hàng") | Đã trả trước (Ví/ZaloPay/chuyển khoản/VNPay): **hoàn vào Ví Tubu của khách ngay**; trả lại Điểm Xanh đã dùng; huỷ luôn đơn bên Pancake. COD hoặc chưa trả: không có khoản hoàn |
-| Thiếu **một phần** | Hỏi khách: giao phần có, hay huỷ cả đơn. Giao phần có và hoàn phần thiếu: dùng luồng **Đổi / Trả** (trả một phần, hệ thống tính tiền hoàn trước khi duyệt) | hoàn theo số tính ra, kèm phí ship hoàn nếu có |
-| Đơn đã giao hãng, khách nhận thiếu | khách gửi yêu cầu đổi/trả; CSKH duyệt ở **Đổi / Trả** | xem mục 5 |
+| Đơn chưa đóng gói, thiếu **cả đơn** | **Huỷ đơn** (CSKH hoặc admin), ghi **Lý do huỷ** (khách đọc trong thông báo huỷ; ví dụ "Hết hàng") | Đã trả trước (Ví/ZaloPay/chuyển khoản/VNPay): **hoàn vào Ví Tubu của khách ngay**; trả lại Điểm Xanh đã dùng; huỷ luôn đơn bên Pancake. COD hoặc chưa trả: không có khoản hoàn |
+| Thiếu **một phần**, đơn chưa giao | Hỏi khách. Khách không nhận thiếu: **huỷ cả đơn** như dòng trên. Khách đồng ý nhận thiếu: **báo admin xử lý tay**. **Không dùng Đổi / Trả**: yêu cầu đổi/trả chỉ khách tạo được, và chỉ khi đơn đã ở trạng thái Đã giao | tuỳ admin quyết; ghi lại số hoàn |
+| Đơn đã giao, khách nhận thiếu | khách gửi yêu cầu đổi/trả (khi đơn đã Đã giao); CSKH hoặc admin duyệt ở **Đổi / Trả** | xem mục 5 |
 | Đơn CTV lên hộ | huỷ như thường | hoàn cho **khách cuối** (vào Ví nếu số điện thoại đã có tài khoản; chưa có thì vào hàng chờ **Hoàn tiền khách** để chuyển khoản tay), không hoàn vào ví CTV |
 
 Dặn kho: sau khi huỷ vì hết hàng, **cập nhật tồn ở Pancake** và báo người trực nếu món là món Giờ vàng, vì suất Giờ vàng đã bán có thể vượt tồn thực.
@@ -56,10 +57,11 @@ Câu nói với khách: dùng bộ câu mẫu CS (`2026-12-04-cau-tra-loi-mau-cs
 
 ## 5. Đổi / Trả và hoàn tiền
 Menu **Bán hàng** → **Đổi / Trả** (CSKH hoặc admin duyệt):
+0. Chỉ có yêu cầu khi khách đã tạo, và chỉ với đơn đã ở trạng thái Đã giao.
 1. Mở yêu cầu, xem **Sản phẩm khách trả**.
-2. Chọn **Duyệt** hoặc **Từ chối**. Từ chối bắt buộc ghi lý do (từ 3 ký tự), khách đọc được.
+2. Chọn **Duyệt hoàn tiền** hoặc **Từ chối**. Từ chối bắt buộc ghi lý do (từ 3 ký tự), khách đọc được.
 3. Trước khi duyệt hệ thống hiện số tiền hoàn: **Trả cả đơn** hoặc **Trả một phần**, kèm phí ship hoàn. Đọc kỹ trước khi bấm.
-4. Tiền hoàn: về **Ví Tubu của khách, cộng ngay khi duyệt**; khách cuối của đơn CTV theo hàng chờ **Hoàn tiền khách**.
+4. Tiền hoàn: về **Ví Tubu của khách, cộng ngay khi duyệt**, trừ khi khách chọn nhận bằng chuyển khoản (khoản vào hàng chờ **Hoàn tiền khách** để chuyển tay); khách cuối của đơn CTV cũng theo hàng chờ đó.
 5. Khi hàng về kho, bấm **Đã nhận hàng về** (có hỏi xác nhận).
 
 Menu **Hoàn tiền khách** là hàng chờ các khoản phải chuyển tay: tiền dư, đơn CTV khách cuối, COD đã thu. Mỗi khoản cần người đối chiếu rồi bấm xác nhận; **không bấm khi chưa đối chiếu**.
@@ -67,7 +69,7 @@ Menu **Hoàn tiền khách** là hàng chờ các khoản phải chuyển tay: t
 ## 6. COD (trả tiền khi nhận)
 - Tiền thu hộ in sẵn trên **phiếu đóng gói** từng đơn: người đóng giữ đúng số để hãng thu.
 - Đơn COD huỷ trước khi giao: không có khoản hoàn, chỉ huỷ đơn.
-- Đơn COD đã giao rồi khách trả hàng: khoản hoàn vào hàng chờ **Hoàn tiền khách** (nút "Xác nhận đã thu COD, hoàn cho khách"). **Chỉ xác nhận khi đã đối chiếu với hãng vận chuyển.** Chưa chắc thì để chờ.
+- Đơn COD đã giao rồi khách trả hàng: **bấm Duyệt hoàn tiền ở Đổi / Trả là hoàn ngay, hệ thống không hỏi hãng vận chuyển.** Đối chiếu với hãng (đã thu tiền chưa) **trước khi duyệt**; chưa chắc thì để chờ. Nút "Xác nhận đã thu COD, hoàn cho khách" ở hàng chờ **Hoàn tiền khách** chỉ có cho yêu cầu do Pancake báo; chỉ bấm sau khi đã đối chiếu với hãng.
 - COD khách từ chối nhận: xem mục 9 (chưa có quy trình ghi trong mã mà tôi đọc được).
 - Đơn thử COD của người trực (07:30 sáng 12/12, đã được chủ cho phép): **huỷ ngay**, ghi giờ để lọc khỏi số liệu.
 
