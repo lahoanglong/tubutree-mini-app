@@ -1018,17 +1018,17 @@ export default function ProductDetailPage() {
         )}
 
         {refillActive && refillChip && (
-          <Box data-testid="pdp-refill-price" flex alignItems="baseline" style={{ gap: 8, rowGap: 'var(--space-stack-xs)', flexWrap: 'wrap', marginTop: 8 }}>
+          <Box data-testid="pdp-refill-price" flex alignItems="baseline" style={{ gap: 'var(--space-inline-sm)', rowGap: 'var(--space-stack-xs)', flexWrap: 'wrap', marginTop: 'var(--space-stack-sm)' }}>
             <PriceTag value={refillChip.price} size="xl" tone="default" />
           </Box>
         )}
         {refillActive && refillChip?.saveLine && (
-          <Text variant="caption" tone="secondary" as="div" data-testid="pdp-refill-save-line" style={{ marginTop: 4 }}>
+          <Text variant="caption" tone="secondary" as="div" data-testid="pdp-refill-save-line" style={{ marginTop: 'var(--space-stack-xs)' }}>
             {refillChip.saveLine}
           </Text>
         )}
         {refillActive && packLine?.note && (
-          <div role="status" data-testid="pdp-refill-flash-note" style={{ marginTop: 4 }}>
+          <div role="status" data-testid="pdp-refill-flash-note" style={{ marginTop: 'var(--space-stack-xs)' }}>
             <Text variant="caption" tone="secondary" as="div">
               {packLine.note}
             </Text>
