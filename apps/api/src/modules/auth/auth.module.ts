@@ -15,7 +15,7 @@ import { WebLoginController } from './web-login/web-login.controller';
 import { EmailOtpService } from './web-login/email-otp.service';
 import { EmailOtpMailer } from './web-login/email-otp.mailer';
 import { EMAIL_OTP_STORE, RedisEmailOtpStore } from './web-login/email-otp.store';
-import { PhoneOtpEnabledMiddleware } from './web-login/phone-otp-enabled.middleware';
+import { PHONE_OTP_ROUTE_PATH, PhoneOtpEnabledMiddleware } from './web-login/phone-otp-enabled.middleware';
 import { PHONE_OTP_STORE, PhoneOtpService } from './web-login/phone-otp.service';
 import { PHONE_OTP_LIMITS } from './web-login/phone-otp.rules';
 import { PHONE_OTP_SENDER, phoneOtpSenderFor } from './web-login/phone-otp.sender';
@@ -62,6 +62,6 @@ import { TurnstileVerifier } from './web-login/turnstile';
 export class AuthModule implements NestModule {
   configure(consumer: MiddlewareConsumer): void {
     // Cờ tắt → 404 trước throttle và ValidationPipe (middleware chạy trước guard/pipe).
-    consumer.apply(PhoneOtpEnabledMiddleware).forRoutes({ path: 'auth/phone-otp/(.*)', method: RequestMethod.ALL });
+    consumer.apply(PhoneOtpEnabledMiddleware).forRoutes({ path: PHONE_OTP_ROUTE_PATH, method: RequestMethod.ALL });
   }
 }
