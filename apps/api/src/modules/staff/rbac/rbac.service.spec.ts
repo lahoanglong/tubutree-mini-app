@@ -73,6 +73,19 @@ describe('RbacService.applyGrants', () => {
     expect(prisma.user.update).not.toHaveBeenCalled();
   });
 
+  it('W319c: tài khoản chỉ có OTP (zaloId null) không bao giờ được nâng STAFF/ADMIN bằng grant: lời mời giữ nguyên chờ, không ghi role', async () => {
+    const prisma = makePrisma({
+      roleGrant: { findMany: jest.fn().mockResolvedValue([{ role: 'ADMIN' }]) },
+      user: { update: jest.fn() },
+    });
+    const svc = new RbacService(prisma);
+    const user = mkUser({ phone: '0912345678', phoneVerifiedAt: new Date(), zaloId: null } as Partial<User>);
+    const out = await svc.applyGrants(user);
+    expect(out).toBe(user);
+    expect(prisma.roleGrant.findMany as jest.Mock).not.toHaveBeenCalled();
+    expect(prisma.user.update).not.toHaveBeenCalled();
+  });
+
   it('không có grant → giữ nguyên role', async () => {
     const prisma = makePrisma();
     const out = await new RbacService(prisma).applyGrants(mkUser());

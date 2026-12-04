@@ -50,6 +50,9 @@ import {
 
 export { GUEST_MERGE_LOCK_KEY, MERGE_ANCESTOR_CAP, isMergeBusy };
 
+/** Vai trò được đăng nhập bằng OTP SĐT vào tài khoản chỉ-SĐT. STAFF/ADMIN không có trong đây. */
+const PHONE_OTP_LOGIN_ROLES: ReadonlySet<string> = new Set(['CUSTOMER', 'AFFILIATE', 'DEALER']);
+
 @Injectable()
 export class AuthService {
   private readonly logger = new Logger(AuthService.name);
@@ -803,9 +806,12 @@ export class AuthService {
       if (owner.phoneVerifiedAt !== null) {
         const rootId = owner.mergedIntoId ? await resolveMergedUserId(this.prisma, owner.id) : owner.id;
         const root = rootId === owner.id ? owner : rootId ? await this.prisma.user.findUnique({ where: { id: rootId } }) : null;
-        if (!root || root.role !== 'CUSTOMER') throw this.phoneLoginNotAllowed();
-        // Số có thể đã bị nhà mạng cấp lại: tài khoản gắn Zalo thật chỉ vào bằng Zalo, và không làm mới mốc xác minh của nó (chống SIM tái cấp).
-        if (isZaloAccountId(root.zaloId)) throw this.phoneLoginNotAllowed();
+        // Chỉ tài khoản chỉ-SĐT (zaloId null) vào bằng OTP: tài khoản Zalo thật có thể đã bị SIM tái cấp (chống chiếm SIM), còn tài khoản email/khách có đường đăng nhập riêng.
+        // Vai trò khách, CTV (AFFILIATE), đại lý (DEALER) cùng vào được: tài khoản này sinh ra từ OTP, không còn lối nào khác, chặn vai trò sẽ khoá người dùng khỏi ví hoa hồng.
+        // STAFF/ADMIN không bao giờ vào bằng OTP (quyền nhân viên không đi qua SIM; grant cũng không nâng tài khoản chỉ-SĐT, xem RbacService).
+        if (!root || root.zaloId !== null || !PHONE_OTP_LOGIN_ROLES.has(root.role)) throw this.phoneLoginNotAllowed();
+        // Dòng đã gộp có thể trỏ về gốc mang số khác: chỉ làm mới mốc khi chính số này là số của gốc, kẻo đóng dấu xác minh lên một số chưa ai xác minh (và mở khoá grant cho số đó).
+        if (root.phone !== phone) return root;
         return this.prisma.user.update({ where: { id: root.id }, data: { phoneVerifiedAt: new Date() } });
       }
       if (owner.role !== 'CUSTOMER' || owner.isBlocked) throw this.phoneLoginNotAllowed();
@@ -829,7 +835,10 @@ export class AuthService {
         const created = await this.prisma.user.findUnique({ where: { phone } });
         // Cùng luật với nhánh đọc ở trên: không vào tài khoản Zalo thật, không phải khách thì từ chối, số chưa xác minh thì báo riêng.
         if (created && created.role === 'CUSTOMER' && !isZaloAccountId(created.zaloId)) {
-          if (created.phoneVerifiedAt !== null) return created;
+          if (created.phoneVerifiedAt !== null) {
+            if (created.zaloId !== null) throw this.phoneLoginNotAllowed();
+            return created;
+          }
           throw this.phoneInUseUnverified();
         }
         throw this.phoneLoginNotAllowed();

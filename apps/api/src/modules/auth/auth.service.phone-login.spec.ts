@@ -74,6 +74,38 @@ describe('AuthService.loginWithVerifiedPhone (W300)', () => {
     expect(user.updateMany).not.toHaveBeenCalled();
   });
 
+  it.each(['AFFILIATE', 'DEALER'])('W319c: tài khoản chỉ có OTP (không Zalo) đã thành %s vẫn đăng nhập được bằng OTP, nếu không sẽ mất lối vào ví hoa hồng', async (role) => {
+    const owner = { id: 'otp-u', role, zaloId: null, phone: PHONE, phoneVerifiedAt: new Date('2026-11-01'), isBlocked: false, mergedIntoId: null };
+    const { svc, user } = setup({ owner });
+    user.findUnique.mockImplementation(async ({ where }: { where: Row }) => (where.phone !== undefined ? owner : { ...owner, id: where.id }));
+    user.update.mockImplementation(async ({ where, data }: { where: Row; data: Row }) => ({ ...owner, id: where.id, ...data }));
+    const res = await svc.loginWithVerifiedPhone(PHONE);
+    expect(res.user.id).toBe('otp-u');
+  });
+
+  it.each(['STAFF', 'ADMIN'])('W319c: tài khoản chỉ có OTP (không Zalo) mà là %s: vẫn từ chối (quyền nhân viên không đi qua SIM)', async (role) => {
+    const owner = { id: 'otp-s', role, zaloId: null, phone: PHONE, phoneVerifiedAt: new Date(), isBlocked: false, mergedIntoId: null };
+    const { svc, user } = setup({ owner });
+    await expect(svc.loginWithVerifiedPhone(PHONE)).rejects.toMatchObject({ response: { code: 'PHONE_LOGIN_NOT_ALLOWED' } });
+    expect(user.update).not.toHaveBeenCalled();
+  });
+
+  it.each(['email_abc', 'guest_dev1'])('W319c: số đã xác minh nằm ở tài khoản %s (không phải tài khoản chỉ-SĐT): từ chối, không làm mới mốc', async (zaloId) => {
+    const owner = { id: 'other-u', role: 'CUSTOMER', zaloId, phone: PHONE, phoneVerifiedAt: new Date(), isBlocked: false, mergedIntoId: null };
+    const { svc, user } = setup({ owner });
+    await expect(svc.loginWithVerifiedPhone(PHONE)).rejects.toMatchObject({ response: { code: 'PHONE_LOGIN_NOT_ALLOWED' } });
+    expect(user.update).not.toHaveBeenCalled();
+  });
+
+  it('W319c: dòng đã gộp trỏ về tài khoản gốc có SĐT khác: vào gốc nhưng KHÔNG đóng dấu xác minh lên số của gốc', async () => {
+    const owner = { id: 'merged-m', role: 'CUSTOMER', zaloId: null, phone: PHONE, phoneVerifiedAt: new Date(), isBlocked: false, mergedIntoId: 'root-r' };
+    const root = { id: 'root-r', role: 'CUSTOMER', zaloId: null, phone: '0987654321', phoneVerifiedAt: null, isBlocked: false, mergedIntoId: null };
+    const { svc, user } = setup({ owner });
+    user.findUnique.mockImplementation(async ({ where }: { where: Row }) => (where.phone !== undefined ? owner : where.id === 'root-r' ? root : { ...owner, id: where.id }));
+    await svc.loginWithVerifiedPhone(PHONE);
+    for (const c of user.update.mock.calls) expect(c[0].data).not.toHaveProperty('phoneVerifiedAt');
+  });
+
   it('SĐT thuộc tài khoản có Zalo ID khác nhưng số CHƯA xác minh: từ chối, không giải phóng số, không tạo, không đổi Điểm/ví', async () => {
     const owner = { id: 'zalo-u', role: 'CUSTOMER', zaloId: 'zalo_real_2', phone: PHONE, phoneVerifiedAt: null, isBlocked: false, mergedIntoId: null };
     const { svc, user } = setup({ owner });
@@ -113,7 +145,7 @@ describe('AuthService.loginWithVerifiedPhone (W300)', () => {
   });
 
   it('đua tạo: P2002 trên phone → vào lại tài khoản vừa được tạo (đã xác minh); nếu không phải tài khoản khách đã xác minh thì từ chối', async () => {
-    const created = { id: 'race-u', role: 'CUSTOMER', phone: PHONE, phoneVerifiedAt: new Date(), isBlocked: false, mergedIntoId: null };
+    const created = { id: 'race-u', role: 'CUSTOMER', zaloId: null, phone: PHONE, phoneVerifiedAt: new Date(), isBlocked: false, mergedIntoId: null };
     const a = setup({ createImpl: jest.fn().mockRejectedValue(P2002()) });
     a.found.push(created);
     expect((await a.svc.loginWithVerifiedPhone(PHONE)).user.id).toBe('race-u');
