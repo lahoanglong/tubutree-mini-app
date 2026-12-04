@@ -25,7 +25,7 @@ export function ZoneEntryCards({ withMain = false }: ZoneEntryCardsProps) {
     ...zones.map((c) => ({ id: c.key, label: fillCopy(COPY_KEY[c.key]), to: `/s/${encodeURIComponent(c.slug)}` })),
   ];
   return (
-    <nav aria-label={fillCopy('zone.cardsLabel')} data-zone-cards="" style={{ display: 'grid', gridTemplateColumns: `repeat(${entries.length}, minmax(0, 1fr))`, gap: 8, padding: '0 16px 12px' }}>
+    <nav aria-label={fillCopy('zone.cardsLabel')} data-zone-cards="" style={{ display: 'grid', gridTemplateColumns: `repeat(${entries.length}, minmax(0, 1fr))`, gap: 'var(--space-inline-sm)', padding: '0 var(--space-inset-page) var(--space-inset-card)' }}>
       {entries.map((e) => (
         <button
           key={e.id}
@@ -36,7 +36,7 @@ export function ZoneEntryCards({ withMain = false }: ZoneEntryCardsProps) {
             haptic('light');
             navigate(e.to);
           }}
-          style={{ minHeight: 56, minWidth: 0, padding: '8px 4px', boxSizing: 'border-box', fontFamily: 'inherit', cursor: 'pointer', border: '1px solid var(--color-border-subtle, rgba(0,0,0,0.08))', borderRadius: 'var(--radius-control)', background: 'var(--color-bg-media)' }}
+          style={{ minHeight: 'calc(var(--space-inset-page) * 3.5)', minWidth: 0, padding: 'var(--space-stack-sm) var(--space-stack-xs)', boxSizing: 'border-box', fontFamily: 'inherit', cursor: 'pointer', border: '1px solid var(--color-border-subtle, rgba(0,0,0,0.08))', borderRadius: 'var(--radius-control)', background: 'var(--color-bg-media)' }}
         >
           <Text variant="caption">{e.label}</Text>
         </button>
