@@ -204,6 +204,14 @@ export default function AddToCart({
     setRefillPrice?.(refillPriceNow);
     return () => setRefillPrice?.(null);
   }, [refillPriceNow, setRefillPrice]);
+  // Chọn chip Refill từ bảng: nút đã mở bảng bị gỡ (nút thêm gói thay vào), nên đưa focus tới nút thêm gói đang hiện (thanh dính ở điện thoại), không để rơi về đầu trang.
+  // Hoãn một nhịp: bảng đóng rồi mới trả focus về nút cũ (đã gỡ, không còn tác dụng), sau đó focus mới được giữ.
+  const focusRefillBuy = () => {
+    window.setTimeout(() => {
+      const all = Array.from(document.querySelectorAll<HTMLElement>('[data-testid="pdp-add-to-cart"][data-refill-variation]'));
+      (all.find((el) => el.getClientRects().length > 0) ?? all[0])?.focus();
+    }, 0);
+  };
   // Chọn một cỡ chai (chip, bảng chọn, "Báo khi có hàng") thì quay về luồng của chai.
   const pickBottle = (id: string) => {
     setRefillPickedFor(null);
@@ -695,6 +703,7 @@ export default function AddToCart({
                     setSelectedId(bottleId);
                     setRefillPickedFor(bottleId);
                     setSheetMode(null);
+                    focusRefillBuy();
                   },
                 }
               : null

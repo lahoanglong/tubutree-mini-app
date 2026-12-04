@@ -194,6 +194,7 @@ export function VariationSheet({
             variation={{ name: refillChip.label, stock: 1 }}
             pricing={{ price: refillChip.price, isFlash: false }}
             active={false}
+            action={{ ariaLabel: `${refillChip.label}, ${formatVnd(refillChip.price)}. Chọn gói Refill và đóng bảng` }}
             onClick={() => {
               if (!busy) refillChip.onPick(id);
             }}

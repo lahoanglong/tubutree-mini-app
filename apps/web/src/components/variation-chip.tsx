@@ -21,6 +21,11 @@ export interface VariationChipProps {
   unit?: string | null;
   /** Nhãn "Lợi hơn 37% mỗi 100ml" nếu đây là phân loại được nhãn; nằm cùng dòng giá theo đơn vị để chip chỉ thêm một dòng. */
   better?: string | null;
+  /**
+   * Chip hành động, không phải một lựa chọn trong nhóm (chip "Túi Refill" ở bảng chọn: bấm là đóng bảng và chọn bên ngoài): không có `aria-pressed` (trình đọc màn hình khỏi đọc là nút bật/tắt chưa bật)
+   * và dùng `ariaLabel` nói rõ việc xảy ra khi bấm. Không truyền thì chip y như cũ.
+   */
+  action?: { ariaLabel: string };
 }
 
 /**
@@ -29,7 +34,7 @@ export interface VariationChipProps {
  * nên chip hai app cao bằng nhau. Không ghi chiều cao tuyệt đối: viền 1,5px làm tròn theo mật độ điểm ảnh của từng thiết bị (xem `apps/e2e/tests/support/variation-chip.ts`). Từ md giữ "tên · giá" một
  * dòng để nút mua còn trong 1280×800.
  */
-export function VariationChip({ variation, siblingCount = 2, pricing, active, onClick, outSelectable = false, unit, better }: VariationChipProps) {
+export function VariationChip({ variation, siblingCount = 2, pricing, active, onClick, outSelectable = false, unit, better, action }: VariationChipProps) {
   const out = variation.stock <= 0;
   const locked = out && !outSelectable;
   const label = variationLabel(variation.name, siblingCount);
@@ -38,7 +43,8 @@ export function VariationChip({ variation, siblingCount = 2, pricing, active, on
   return (
     <button
       type="button"
-      aria-pressed={active}
+      aria-pressed={action ? undefined : active}
+      aria-label={action?.ariaLabel}
       // Hết hàng thì khoá hẳn như chip của Mini App: không chọn được (chọn xong nút mua chỉ đổi thành "Tạm hết hàng", khó hiểu) và control
       // đang khoá được miễn luật tương phản, nên chữ mờ "Tạm hết hàng" không bị tính là chữ nhạt đang tương tác.
       disabled={locked}

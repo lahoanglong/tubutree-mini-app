@@ -101,6 +101,57 @@ afterEach(() => {
   mounted = [];
 });
 
+describe('AddToCart — chip Túi Refill trong bảng chọn phân loại di động (W301c)', () => {
+  const realMatchMedia = window.matchMedia;
+  beforeEach(() => {
+    window.matchMedia = ((q: string) => ({ matches: true, media: q, addEventListener: () => undefined, removeEventListener: () => undefined, addListener: () => undefined, removeListener: () => undefined, onchange: null, dispatchEvent: () => false })) as unknown as typeof window.matchMedia;
+  });
+  afterEach(() => {
+    window.matchMedia = realMatchMedia;
+    document.body.innerHTML = '';
+  });
+  const dialog = () => document.body.querySelector('[role="dialog"]') as HTMLElement | null;
+  const waitDialog = async () => {
+    for (let i = 0; i < 20 && !dialog(); i++) await act(async () => new Promise((r) => setTimeout(r, 25)));
+  };
+
+  it('bấm Thêm vào giỏ mở bảng; chọn cỡ 1L rồi chip Refill trong bảng: bảng đóng, khối mua chuyển sang gói theo cỡ 1L (310.000đ), focus ở nút thêm gói, bấm thì thêm đúng gói', async () => {
+    const { container } = mount();
+    await flush();
+    await act(async () => {
+      click(addButton(container));
+    });
+    await waitDialog();
+    expect(dialog()).not.toBeNull();
+    const inSheet = (re: RegExp) => byText(dialog()!, 'button', re) as HTMLButtonElement;
+    click(inSheet(/1L/));
+    const refillInSheet = inSheet(/Túi Refill 10L/);
+    // Chip hành động: không có aria-pressed, có nhãn nói việc sẽ xảy ra.
+    expect(refillInSheet.hasAttribute('aria-pressed')).toBe(false);
+    expect(refillInSheet.getAttribute('aria-label')).toContain('Chọn gói Refill và đóng bảng');
+    await act(async () => {
+      click(refillInSheet);
+      await new Promise((r) => setTimeout(r, 30));
+    });
+    await flush();
+    expect(dialog()).toBeNull();
+    expect(chip(container, /Túi Refill 10L/).getAttribute('aria-pressed')).toBe('true');
+    expect(chip(container, /1L/).getAttribute('aria-pressed')).toBe('false');
+    expect(saveLine(container)).toBe('Tiết kiệm 310.000đ so với chai cùng lượng');
+    expect(price(container)).toContain('890.000');
+    const active = document.activeElement as HTMLElement;
+    expect(active.getAttribute('data-testid')).toBe('pdp-add-to-cart');
+    expect(active.getAttribute('data-refill-variation')).toBe('v-refill');
+    await act(async () => {
+      click(addButton(container));
+    });
+    await flush();
+    expect(mocks.refillAdd).toHaveBeenCalledTimes(1);
+    expect(mocks.refillAdd.mock.calls[0]![0]).toMatchObject({ variationId: 'v-refill', productId: 'p-refill' });
+    expect(mocks.addToCart).not.toHaveBeenCalled();
+  });
+});
+
 describe('AddToCart — chip Túi Refill cùng nhóm chọn Loại (W301/R2)', () => {
   it('có cặp: chip "Túi Refill 10L" đứng cạnh các cỡ chai trong nhóm chọn Loại; mặc định vẫn là chai, chưa có dòng tiết kiệm', async () => {
     const { container } = mount();
