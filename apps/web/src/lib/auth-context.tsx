@@ -83,6 +83,8 @@ interface AuthState {
   completeZaloLink: (code: string, state: string | null) => Promise<ZaloLinkOutcome>;
   /** Đổi mã 6 số gửi qua email lấy phiên đăng nhập: cùng token và cookie như đăng nhập Zalo. */
   loginWithEmailOtp: (email: string, code: string) => Promise<void>;
+  /** Đăng nhập bằng mã 6 số gửi qua Zalo tới số điện thoại (cờ phía máy chủ, mặc định tắt). `phone` là số API đã chuẩn hoá. */
+  loginWithPhoneOtp: (phone: string, code: string) => Promise<void>;
   /** Rời sang trang chọn tài khoản Google; API giữ state + PKCE trong cookie HttpOnly của lượt này. */
   startGoogleLogin: () => void;
   /** Trang /dang-nhap/google đổi `code` + `state` Google gửi về lấy phiên đăng nhập. */
@@ -289,6 +291,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     return res.zaloLink;
   }, [qc]);
 
+  const loginWithPhoneOtp = useCallback(
+    (phone: string, code: string) => exchangeForSession('/auth/phone-otp/verify', { phone, code }),
+    [exchangeForSession],
+  );
+
   const loginWithEmailOtp = useCallback(
     (email: string, code: string) => exchangeForSession('/auth/email-otp/verify', { email, code }),
     [exchangeForSession],
@@ -341,6 +348,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         startZaloLink,
         completeZaloLink,
         loginWithEmailOtp,
+        loginWithPhoneOtp,
         startGoogleLogin,
         completeGoogleLogin,
         logout,
