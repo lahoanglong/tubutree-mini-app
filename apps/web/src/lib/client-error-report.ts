@@ -88,7 +88,11 @@ let flagRead: Promise<boolean> | null = null;
 function readFlagOnce(): Promise<boolean> {
   flagRead ??= getPublicConfig(coreHttp).then(
     (cfg) => cfg.webClientErrorReportEnabled === true,
-    () => false,
+    () => {
+      // Chỉ nhớ lần đọc THÀNH CÔNG: API sập đúng lúc màn lỗi hiện thì lần sau (API đã lại) vẫn đọc lại được, không bị coi là tắt cả phiên.
+      flagRead = null;
+      return false;
+    },
   );
   return flagRead;
 }
@@ -146,7 +150,7 @@ export type ClientErrorOutcome = 'sent' | 'limited' | 'duplicate' | 'flag_off' |
 
 /**
  * Báo một lỗi màn lỗi. Thứ tự: Do Not Track (bỏ ngay, không đọc cờ) → giới hạn tần suất và trùng (không tốn mạng) → cờ (đọc cấu hình công khai, một lần mỗi lần tải trang) → gửi. Không bao giờ ném.
- * Tối đa `CLIENT_ERROR_MAX_PER_SESSION` lần mỗi phiên trình duyệt (sessionStorage), cùng `messageHash` chỉ một lần; tính vào sổ chỉ khi đã gửi.
+ * Tối đa `CLIENT_ERROR_MAX_PER_SESSION` lần mỗi phiên trình duyệt (sessionStorage), cùng (kind, messageHash, route) chỉ một lần (Next thay mọi lỗi server component bằng cùng một câu, nên chỉ xét hash thì lỗi ở trang thứ hai bị bỏ); tính vào sổ chỉ khi đã gửi.
  */
 export async function reportClientError(error: unknown, deps: Partial<Deps> = {}): Promise<ClientErrorOutcome> {
   try {
@@ -156,14 +160,15 @@ export async function reportClientError(error: unknown, deps: Partial<Deps> = {}
     const payload = clientErrorPayload(error, d.pathname());
     const before = readLedger(store);
     if (before.count >= CLIENT_ERROR_MAX_PER_SESSION) return 'limited';
-    if (before.seen.includes(payload.messageHash)) return 'duplicate';
+    const key = `${payload.kind}|${payload.messageHash}|${payload.route}`;
+    if (before.seen.includes(key)) return 'duplicate';
     if (!(await d.readFlag().catch(() => false))) return 'flag_off';
     // Đọc lại sổ sau lúc chờ mạng: hai lỗi cùng lúc không được cùng lọt qua giới hạn.
     const ledger = readLedger(store);
     if (ledger.count >= CLIENT_ERROR_MAX_PER_SESSION) return 'limited';
-    if (ledger.seen.includes(payload.messageHash)) return 'duplicate';
+    if (ledger.seen.includes(key)) return 'duplicate';
     d.track('client_error', { ...payload });
-    writeLedger(store, { count: ledger.count + 1, seen: [...ledger.seen, payload.messageHash] });
+    writeLedger(store, { count: ledger.count + 1, seen: [...ledger.seen, key] });
     return 'sent';
   } catch {
     return 'failed';

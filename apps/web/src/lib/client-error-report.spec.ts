@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const cfg = vi.hoisted(() => ({ get: vi.fn() }));
 vi.mock('@tubutree/app-core/api/config', async (orig) => ({ ...(await orig<typeof import('@tubutree/app-core/api/config')>()), getPublicConfig: cfg.get }));
 import { CLIENT_ERROR_MAX_PER_SESSION, clientErrorPayload, errorKindOf, hashMessage, normalizeMessage, reportClientError, resetClientErrorLedger, routeTemplate } from './client-error-report';
-import { routeTemplate as screenRouteTemplate } from './analytics';
+import { WEB_DYNAMIC_ROUTES, routeTemplate as screenRouteTemplate } from './analytics';
 
 // Luật props của máy chủ cho client_error (apps/api/src/modules/analytics/event-props.ts): kind TOKEN, messageHash ID, route ROUTE.
 const TOKEN = /^[A-Za-z][A-Za-z0-9_-]{0,39}$/;
@@ -56,6 +56,16 @@ describe('routeTemplate', () => {
     }
     expect(routeTemplate('/chinh-sach/doi-tra')).toBe('/chinh-sach/:loai');
     expect(routeTemplate('/cam-nang/chu-de/abc')).toBe('/cam-nang/chu-de/:slug');
+  });
+  it('mọi route động đã khai: mỗi ô tham số điền một mẫu (slug, cuid, uuid) đều ra ĐÚNG mẫu route của screen_viewed (lớp thứ hai không làm hai sự kiện lệch nhau)', () => {
+    const samples = ['serum-bo-ket', 'clx8k2m9a0001abcdxyz12345', '3f2a9c1e-4b5d-4e6f-8a7b-1c2d3e4f5a6b', 'TB7K4M'];
+    for (const template of WEB_DYNAMIC_ROUTES) {
+      for (const v of samples) {
+        const path = template.replace(/:[A-Za-z]+/g, v);
+        expect(routeTemplate(path), path).toBe(screenRouteTemplate(path));
+        expect(routeTemplate(path), path).toBe(template);
+      }
+    }
   });
   it('id yêu cầu đổi rác, bài cộng đồng, khoá học, sản phẩm bản cũ không lọt vào route (cuid, uuid, slug)', () => {
     expect(routeTemplate('/doi-rac/yeu-cau/clx8k2m9a0001abcdxyz12345')).toBe('/doi-rac/yeu-cau/:id');
@@ -146,12 +156,22 @@ describe('reportClientError (cờ, giới hạn tần suất, trùng)', () => {
     expect(JSON.stringify(m.track.mock.calls)).not.toContain(PHONE);
   });
 
-  it('cùng một lỗi (cùng mã băm) chỉ gửi một lần mỗi phiên, không đọc cờ lần hai', async () => {
+  it('cùng (kind, mã băm, route) chỉ gửi một lần mỗi phiên, không đọc cờ lần hai; cùng câu lỗi ở TRANG KHÁC vẫn được gửi (Next thay mọi lỗi server component bằng cùng một câu)', async () => {
     const m = make(true);
     expect(await reportClientError(new Error('lặp'), m.deps)).toBe('sent');
     expect(await reportClientError(new Error('lặp'), m.deps)).toBe('duplicate');
     expect(m.track).toHaveBeenCalledTimes(1);
     expect(m.readFlag).toHaveBeenCalledTimes(1);
+  });
+
+  it('cùng câu lỗi nhưng ở trang khác: gửi cả hai (đếm lỗi theo trang không bị mất trang thứ hai)', async () => {
+    const track = vi.fn();
+    const base = { track, readFlag: async () => true, disabled: () => false };
+    const same = 'An error occurred in the Server Components render.';
+    expect(await reportClientError(new Error(same), { ...base, pathname: () => '/san-pham/serum-1' })).toBe('sent');
+    expect(await reportClientError(new Error(same), { ...base, pathname: () => '/thanh-toan' })).toBe('sent');
+    expect(await reportClientError(new Error(same), { ...base, pathname: () => '/thanh-toan' })).toBe('duplicate');
+    expect(track.mock.calls.map((c) => c[1].route)).toEqual(['/san-pham/:slug', '/thanh-toan']);
   });
 
   it(`tối đa ${CLIENT_ERROR_MAX_PER_SESSION} lần mỗi phiên: lỗi thứ ${CLIENT_ERROR_MAX_PER_SESSION + 1} bị chặn, không tốn lời gọi cấu hình`, async () => {
@@ -217,7 +237,7 @@ describe('reportClientError: Do Not Track và số lời gọi cấu hình (W346
     expect(track).not.toHaveBeenCalled();
   });
 
-  it('đường mặc định, cờ bật: đọc một lần rồi gửi; đọc cờ lỗi (API sập) được nhớ là tắt, không thử lại mỗi lần bấm "Thử lại"', async () => {
+  it('đường mặc định, cờ bật: đọc một lần rồi gửi; đọc cờ LỖI (API sập đúng lúc màn lỗi hiện) KHÔNG bị nhớ là tắt: lần sau API lại thì đọc lại và gửi được', async () => {
     cfg.get.mockResolvedValueOnce({ webClientErrorReportEnabled: true });
     const track = vi.fn();
     const deps = { track, disabled: () => false, pathname: () => '/gio-hang' };
@@ -225,9 +245,13 @@ describe('reportClientError: Do Not Track và số lời gọi cấu hình (W346
     expect(track).toHaveBeenCalledTimes(1);
     resetClientErrorLedger();
     cfg.get.mockReset();
-    cfg.get.mockRejectedValue(new Error('API sập'));
+    cfg.get.mockRejectedValueOnce(new Error('API sập'));
     expect(await reportClientError(new Error('lỗi một'), deps)).toBe('flag_off');
-    expect(await reportClientError(new Error('lỗi hai'), deps)).toBe('flag_off');
-    expect(cfg.get).toHaveBeenCalledTimes(1);
+    cfg.get.mockResolvedValue({ webClientErrorReportEnabled: true });
+    expect(await reportClientError(new Error('lỗi hai'), deps)).toBe('sent');
+    expect(cfg.get).toHaveBeenCalledTimes(2);
+    // Đọc thành công thì được nhớ: các lần sau không đọc thêm.
+    expect(await reportClientError(new Error('lỗi ba'), deps)).toBe('sent');
+    expect(cfg.get).toHaveBeenCalledTimes(2);
   });
 });
