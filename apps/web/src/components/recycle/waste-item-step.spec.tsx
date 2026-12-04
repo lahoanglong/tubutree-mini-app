@@ -132,6 +132,10 @@ describe('WasteItemStep — diện mạo Mini App ở điện thoại', () => {
       expect(off.c.querySelector('input[type="checkbox"]')).toBeNull();
       const explicit = mount({ simplePick: false });
       expect(explicit.c.innerHTML).toBe(base);
+      // Cờ bật chỉ THÊM ô tick: bỏ các ô tick đi thì DOM thẻ món y như bản tắt.
+      const on = mount({ simplePick: true });
+      on.c.querySelectorAll('label:has(input[type="checkbox"])').forEach((el) => el.remove());
+      expect(on.c.innerHTML).toBe(base);
     });
     it('cờ bật: tick món chưa chọn khai sẵn MỘT nhóm (unitsPerPoint), bỏ tick về 0', () => {
       const { c, onChange } = mount({ simplePick: true });
@@ -155,6 +159,12 @@ describe('WasteItemStep — diện mạo Mini App ở điện thoại', () => {
       expect(tick(c, 'Pin đã dùng')).toBeNull();
       expect(tick(c, 'Vỏ hộp sữa')!.closest('label')!.className).toContain('min-h-11');
       expect(unnamedControls(c)).toEqual([]);
+      expect(tick(c, 'Vỏ hộp sữa')!.getAttribute('aria-label')).toBe('Chọn nhanh 5 vỏ Vỏ hộp sữa');
+      expect(tick(c, 'Thùng carton')!.getAttribute('aria-label')).not.toBe(tick(c, 'Vỏ hộp sữa')!.getAttribute('aria-label'));
+    });
+    it('hết chỗ: nhãn không đổ lỗi riêng cho trần tháng', () => {
+      const { c } = mount({ simplePick: true, items: [{ ...ITEM_MILK, monthRemainingQty: 0 }] });
+      expect(card(c, 'Vỏ hộp sữa').textContent).toContain('Chọn nhanh (đã hết chỗ nhận)');
     });
     it('bộ đếm vẫn có để chỉnh lại sau khi tick', () => {
       const { c } = mount({ simplePick: true, lines: { 'item-milk': 5 } });

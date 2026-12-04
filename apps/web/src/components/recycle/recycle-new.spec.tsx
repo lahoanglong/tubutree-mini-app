@@ -910,9 +910,18 @@ describe('chọn sơ sơ (TB-67, cờ waste.simple_pick_enabled)', () => {
     const on = await mount();
     expect(on.querySelectorAll('[data-item] input[type="checkbox"]').length).toBeGreaterThan(0);
     const min = on.querySelector('[data-testid="simple-pick-min"]')!;
-    expect(min.textContent).toContain('Gửi kho: tối thiểu 15.000 điểm');
-    expect(min.textContent).toContain('Thu kèm đơn hoặc thu tận nhà: tối thiểu 3.000 điểm');
-    expect(min.textContent).toContain('Mang tới điểm nhận: không có mức tối thiểu');
+    expect(Array.from(min.querySelectorAll('li')).map((li) => li.textContent)).toEqual([
+      'Gửi kho: tối thiểu 15.000 điểm',
+      'Thu kèm đơn hoặc thu tận nhà: tối thiểu 3.000 điểm',
+      'Mang tới điểm nhận: không có mức tối thiểu',
+    ]);
+  });
+  it('dòng tối thiểu chỉ nêu cách giao đang dùng được (khoá gửi kho và thu kèm đơn: chỉ còn Mang tới điểm nhận)', async () => {
+    simpleOn();
+    state.config = { ...state.config, waste: { enabled: true, dropoff: true, mailin: false, pickup: false } };
+    state.me = makeWasteMe({ laneFlags: { dropoff: true, mailin: false, pickup: false }, thresholds });
+    const c = await mount();
+    expect(Array.from(c.querySelectorAll('[data-testid="simple-pick-min"] li')).map((li) => li.textContent)).toEqual(['Mang tới điểm nhận: không có mức tối thiểu']);
   });
   it('tick khai sẵn một nhóm; preview gửi đúng body như khi tự bấm bộ đếm', async () => {
     simpleOn();

@@ -112,8 +112,8 @@ function SimpleTick({ item, checked, defaultQty, onChange }: { item: WasteMeItem
   const disabled = !checked && defaultQty === 0;
   return (
     <label className={`flex min-h-11 items-center gap-2 text-sm ${disabled ? 'text-stone-500' : 'text-stone-900'}`}>
-      <input type="checkbox" className="h-5 w-5 accent-forest-600" checked={checked} disabled={disabled} onChange={(e) => onChange(e.target.checked ? defaultQty : 0)} />
-      <span>{defaultQty > 0 ? `Chọn nhanh ${defaultQty} ${item.unitLabel}` : 'Chọn nhanh (hết chỗ trong tháng)'}</span>
+      <input type="checkbox" className="h-5 w-5 accent-forest-600" aria-label={`Chọn nhanh ${defaultQty > 0 ? `${defaultQty} ${item.unitLabel} ` : ''}${item.name}`} checked={checked} disabled={disabled} onChange={(e) => onChange(e.target.checked ? defaultQty : 0)} />
+      <span>{defaultQty > 0 ? `Chọn nhanh ${defaultQty} ${item.unitLabel}` : 'Chọn nhanh (đã hết chỗ nhận)'}</span>
     </label>
   );
 }

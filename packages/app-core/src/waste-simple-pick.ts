@@ -40,12 +40,25 @@ export interface SimplePickMinLine {
   text: string;
 }
 
-/** Dòng "tối thiểu điểm" theo từng đường giao, từ `me.thresholds`. `estimated` là điểm tạm tính của máy chủ (preview), không tính lại ở khách. */
-export function simplePickMinLines(estimated: number | null, th: { mailinMinPoints: number; pickupMinPoints: number }, fmt: (n: number) => string): SimplePickMinLine[] {
+/**
+ * Dòng "tối thiểu điểm" theo từng đường giao, từ `me.thresholds`. `estimated` là điểm tạm tính của máy chủ (preview), không tính lại ở khách.
+ * `fmt` định dạng SỐ không kèm đơn vị (câu tự thêm "điểm"). `enabled`: chỉ nêu đường khách thật sự dùng được (bỏ qua thì nêu cả ba).
+ */
+export function simplePickMinLines(
+  estimated: number | null,
+  th: { mailinMinPoints: number; pickupMinPoints: number },
+  fmt: (n: number) => string,
+  enabled?: readonly WasteMethod[],
+): SimplePickMinLine[] {
   const line = (method: SimplePickMinLine['method'], min: number, label: string): SimplePickMinLine => {
     const missing = estimated === null ? null : Math.max(0, min - estimated);
-    const tail = min === 0 ? 'không có mức tối thiểu' : `tối thiểu ${fmt(min)} điểm${missing ? `, còn thiếu ${fmt(missing)}` : ''}`;
+    const tail = min === 0 ? 'không có mức tối thiểu' : `tối thiểu ${fmt(min)} điểm${missing ? `, còn thiếu ${fmt(missing)} điểm` : ''}`;
     return { method, min, missing, text: `${label}: ${tail}` };
   };
-  return [line('MAIL_IN', th.mailinMinPoints, 'Gửi kho'), line('PICKUP', th.pickupMinPoints, 'Thu kèm đơn hoặc thu tận nhà'), line('DROP_OFF', 0, 'Mang tới điểm nhận')];
+  const has = (...ms: WasteMethod[]) => !enabled || ms.some((m) => enabled.includes(m));
+  return [
+    ...(has('MAIL_IN') ? [line('MAIL_IN', th.mailinMinPoints, 'Gửi kho')] : []),
+    ...(has('PICKUP', 'HOME_PICKUP') ? [line('PICKUP', th.pickupMinPoints, 'Thu kèm đơn hoặc thu tận nhà')] : []),
+    ...(has('DROP_OFF') ? [line('DROP_OFF', 0, 'Mang tới điểm nhận')] : []),
+  ];
 }

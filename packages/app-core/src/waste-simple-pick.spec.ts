@@ -75,13 +75,16 @@ describe('simplePickMinLines (mức tối thiểu điểm theo me.thresholds)', 
     const lines = simplePickMinLines(20_000, th, fmt);
     expect(lines.map((l) => l.method)).toEqual(['MAIL_IN', 'PICKUP', 'DROP_OFF']);
     expect(lines[0]).toMatchObject({ method: 'MAIL_IN', min: 15_000, missing: 0 });
-    expect(lines[0]!.text).toContain('15.000');
+    expect(lines[0]!.text).toBe('Gửi kho: tối thiểu 15.000 điểm');
+    expect(lines[1]!.text).toBe('Thu kèm đơn hoặc thu tận nhà: tối thiểu 3.000 điểm');
+    expect(lines[2]!.text).toBe('Mang tới điểm nhận: không có mức tối thiểu');
     expect(lines[2]).toMatchObject({ method: 'DROP_OFF', min: 0, missing: 0 });
   });
   it('thiếu: nêu số còn thiếu theo từng đường', () => {
     const lines = simplePickMinLines(5_000, th, fmt);
     expect(lines[0]).toMatchObject({ missing: 10_000 });
-    expect(lines[0]!.text).toContain('10.000');
+    expect(lines[0]!.text).toBe('Gửi kho: tối thiểu 15.000 điểm, còn thiếu 10.000 điểm');
+    expect(lines[0]!.text).not.toMatch(/điểm điểm/);
     expect(lines[1]).toMatchObject({ missing: 0 });
   });
   it('chưa có ước tính (null): chỉ nêu mức tối thiểu, không số thiếu', () => {
@@ -91,5 +94,10 @@ describe('simplePickMinLines (mức tối thiểu điểm theo me.thresholds)', 
   });
   it('chữ không có số ngày, không hứa cộng điểm', () => {
     for (const l of simplePickMinLines(1_000, th, fmt)) expect(l.text).not.toMatch(/ngày|chắc chắn|sẽ được cộng/);
+  });
+  it('chỉ nêu đường khách dùng được: khoá gửi kho thì không có dòng Gửi kho', () => {
+    expect(simplePickMinLines(5_000, th, fmt, ['DROP_OFF']).map((l) => l.method)).toEqual(['DROP_OFF']);
+    expect(simplePickMinLines(5_000, th, fmt, ['HOME_PICKUP', 'DROP_OFF']).map((l) => l.method)).toEqual(['PICKUP', 'DROP_OFF']);
+    expect(simplePickMinLines(5_000, th, fmt, [])).toEqual([]);
   });
 });

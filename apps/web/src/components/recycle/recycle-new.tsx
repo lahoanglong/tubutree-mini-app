@@ -6,6 +6,7 @@ import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 import { wasteCollectGuideOn, wasteSimplePickOn } from '@tubutree/app-core/refill/refill-api';
+import { formatVnNumber } from '@tubutree/app-core/number-format';
 import { simplePickMethod, simplePickMinLines } from '@tubutree/app-core/waste-simple-pick';
 import { wastePickupCardLine } from '@tubutree/app-core/waste-collect-guide';
 import type {
@@ -541,9 +542,9 @@ export function RecycleNew() {
     return shell(
       <>
         <WasteItemStep items={me.items} lines={draft.lines} onChange={onChange} simplePick={simplePick} />
-        {simplePick && (
+        {simplePick && enabledMethods.length > 0 && (
           <ul data-testid="simple-pick-min" className="grid gap-1 rounded-card border border-stone-200 bg-stone-0 p-3 text-xs text-stone-700 tabular-nums">
-            {simplePickMinLines(p && !capBlock ? p.estimatedPoints : null, me.thresholds, formatPoints).map((l) => (
+            {simplePickMinLines(p && !capBlock ? p.estimatedPoints : null, me.thresholds, formatVnNumber, enabledMethods).map((l) => (
               <li key={l.method}>{l.text}</li>
             ))}
           </ul>
