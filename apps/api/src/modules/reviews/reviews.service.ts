@@ -19,7 +19,7 @@ import { GREEN_CORNER_MAX_ITEMS, GREEN_CORNER_MAX_PHOTOS, normalizeEcoTags, type
 // Import giá trị (không `import type`): Nest đọc kiểu tham số constructor lúc chạy để tiêm SystemConfigService.
 import { SystemConfigService } from '../system-config/system-config.service';
 import { buyerVariantLabel, externalReviewKey } from './external-review';
-import { assessReviewProductMatch } from './review-product-match';
+import { assessReviewProductMatch, reviewListingOptions } from './review-product-match';
 import { removedImageUrls } from './review-removed-images';
 import {
   clipComment,
@@ -927,11 +927,17 @@ export class ReviewsService {
       const productId = (bySlug ?? bySku)!;
       const info = productInfo.get(productId);
       if (info && item.confirmProductMatch !== true) {
+        // Không có variantLabel thì assessReviewProductMatch không có gì để so và luôn cho qua; tin sàn gộp nhiều sản phẩm sẽ gắn ảnh sai món mà không ai biết.
+        if ((item.images ?? []).length > 0 && reviewListingOptions(item.variantLabel).length === 0) {
+          return skip(
+            `Đánh giá có ảnh nhưng thiếu variantLabel (rỗng hoặc chỉ dấu phân cách) nên không đối chiếu được ảnh với "${info.name}". Thêm variantLabel (các lựa chọn của tin trên sàn) hoặc đối chiếu ảnh với sản phẩm rồi gửi lại với confirmProductMatch=true.`,
+          );
+        }
         const match = assessReviewProductMatch({ productName: info.name, variationNames: (info.variations ?? []).map((v) => v.name), variantLabel: item.variantLabel });
         if (match.level !== 'ok') {
           const why = match.level === 'multi' ? 'Tin trên sàn gộp nhiều loại hàng' : 'Tin trên sàn có cả hương/loại khác của sản phẩm này';
           return skip(
-            `${why} (${match.foreignOptions.slice(0, 4).join(', ')}): ảnh có thể không phải của "${info.name}". Đối chiếu ảnh với sản phẩm rồi gửi lại với confirmProductMatch=true, hoặc bỏ variantLabel.`,
+            `${why} (${match.foreignOptions.slice(0, 4).join(', ')}): ảnh có thể không phải của "${info.name}". Đối chiếu ảnh với sản phẩm rồi gửi lại với confirmProductMatch=true.`,
           );
         }
       }
