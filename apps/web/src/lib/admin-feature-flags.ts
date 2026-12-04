@@ -74,7 +74,7 @@ export const FEATURE_FLAGS: FeatureFlag[] = [
     label: 'Hộp định kỳ nhiều món',
     description: 'Khách gom nhiều món vào một hộp giao định kỳ: cùng lịch, cùng địa chỉ, cùng cách trả, một đơn mỗi kỳ và một phí giao. Tối đa 8 món, không giảm thêm ngoài bậc giảm hiện có. Chỉ hàng Tubu giao, hàng đối tác không vào hộp.',
     fallback: false,
-    onWarning: 'Cron 3h sáng bắt đầu gom các hộp đến hạn thành một đơn mỗi hộp, và Ví Tubu bị trừ một lần cho cả hộp. Nên thử một chu kỳ với tài khoản thử trước.',
+    onWarning: 'Lúc 3 giờ sáng, hệ thống bắt đầu gom các hộp đến hạn thành một đơn mỗi hộp, và Ví Tubu bị trừ một lần cho cả hộp. Nên thử một chu kỳ với tài khoản thử trước.',
     offWarning: 'Không tạo được hộp mới. Hộp đã có không ra đơn kỳ nữa cho tới khi bật lại, các gói lẻ vẫn chạy bình thường.',
   },
   {
@@ -361,26 +361,26 @@ export const FEATURE_FLAGS: FeatureFlag[] = [
   {
     key: 'coupons.claim_expiry_notice_enabled',
     label: 'Nhắc mã đã lưu sắp hết hạn (trong app)',
-    description: 'Mỗi ngày lúc 9h30, khách đã đăng nhập có mã ẩn đã nhận vào ví (thẻ in, link, gõ mã) hết hạn trong 48 giờ tới mà chưa dùng sẽ thấy một tin "Voucher … sắp hết hạn" trong hộp thông báo, đúng một tin cho mỗi mã. Mã đã tắt, hết lượt dùng chung hoặc khách đã dùng thì không nhắc. KHÔNG gửi Zalo, email hay SMS; khách tắt nhóm tin khuyến mãi thì không nhận.',
+    description: 'Mỗi ngày lúc 9 giờ 30, khách đã đăng nhập có mã ẩn đã nhận vào ví (thẻ in, link, gõ mã) hết hạn trong 48 giờ tới mà chưa dùng sẽ thấy một tin "Voucher … sắp hết hạn" trong hộp thông báo, đúng một tin cho mỗi mã. Mã đã tắt, hết lượt dùng chung hoặc khách đã dùng thì không nhắc. KHÔNG gửi Zalo, email hay SMS; khách tắt nhóm tin khuyến mãi thì không nhận.',
     fallback: false,
-    onWarning: 'Từ lượt chạy 9h30 kế tiếp, khách có mã đã lưu sắp hết hạn sẽ nhận tin trong app (mỗi mã một tin). Không có tin nào gửi ra ngoài app.',
+    onWarning: 'Từ lượt chạy 9 giờ 30 kế tiếp, khách có mã đã lưu sắp hết hạn sẽ nhận tin trong app (mỗi mã một tin). Không có tin nào gửi ra ngoài app.',
     offWarning: 'Cron vẫn chạy nhưng không đọc và không gửi gì. Tin đã gửi giữ nguyên trong hộp thông báo của khách.',
   },
   {
     key: 'brands.follow_digest_enabled',
     label: 'Bản tin nhãn khách theo dõi (trong app)',
-    description: 'Mỗi ngày lúc 10h15, khách đã đăng nhập đang theo dõi nhãn nhận tối đa MỘT tin trong hộp thông báo gom món mới (tạo trong 3 ngày) và món đang giảm giá (từ 10%) của các nhãn đó, ví dụ "Visante có 2 món mới và 1 món đang giảm giá". Chỉ món đang bán, còn hàng, giá thật, của nhãn đã xuất bản; món đã nêu trong 7 ngày không nêu lại. KHÔNG gửi Zalo, email hay SMS; khách tắt nhóm tin khuyến mãi thì không nhận. Lưu ý: "đang giảm giá" là tình trạng hiện tại, hệ thống không lưu lịch sử giá nên không nói "vừa giảm".',
+    description: 'Mỗi ngày lúc 10 giờ 15, khách đã đăng nhập đang theo dõi nhãn nhận tối đa MỘT tin trong hộp thông báo gom món mới (tạo trong 3 ngày) và món đang giảm giá (từ 10%) của các nhãn đó, ví dụ "Visante có 2 món mới và 1 món đang giảm giá". Chỉ món đang bán, còn hàng, giá thật, của nhãn đã xuất bản; món đã nêu trong 7 ngày không nêu lại. KHÔNG gửi Zalo, email hay SMS; khách tắt nhóm tin khuyến mãi thì không nhận. Lưu ý: "đang giảm giá" là tình trạng hiện tại, hệ thống không lưu lịch sử giá nên không nói "vừa giảm".',
     fallback: false,
-    onWarning: 'Từ lượt chạy 10h15 kế tiếp, khách theo dõi nhãn có món mới hoặc đang giảm giá sẽ nhận một tin trong app mỗi ngày (tối đa). Lần đầu có thể nêu cả món đã giảm giá từ trước. Không có tin nào gửi ra ngoài app. Cần đã chạy seed-reference để có mẫu tin BRAND_FOLLOW_DIGEST.',
+    onWarning: 'Từ lượt chạy 10 giờ 15 kế tiếp, khách theo dõi nhãn có món mới hoặc đang giảm giá sẽ nhận một tin trong app mỗi ngày (tối đa). Lần đầu có thể nêu cả món đã giảm giá từ trước. Không có tin nào gửi ra ngoài app. Cần đã chạy seed-reference để có mẫu tin BRAND_FOLLOW_DIGEST.',
     offWarning: 'Cron vẫn chạy nhưng không đọc và không gửi gì. Tin đã gửi giữ nguyên trong hộp thông báo của khách.',
   },
   {
     key: 'catalog.viewed_price_notice_enabled',
     label: 'Báo giá món khách chỉ xem (trong app)',
     description:
-      'Mỗi ngày lúc 11h00, khách đã đăng nhập đã mở trang một món trong 3 ngày qua, KHÔNG để vào yêu thích và chưa mua món đó trong 90 ngày, mà món đang giảm từ 10% (giá đang bán so với giá niêm yết ở phân loại hiển thị trên thẻ) nhận tối đa MỘT tin trong hộp thông báo nêu món giảm sâu nhất. Chỉ trong app, không Zalo/email/SMS. "Đang giảm" là hiện trạng, không phải "vừa giảm" (hệ thống không lưu lịch sử giá); mỗi món chỉ báo một lần trong 14 ngày. Cần chạy seed-reference (dep2) để có mẫu VIEWED_PRICE_NOTICE.',
+      'Mỗi ngày lúc 11 giờ, khách đã đăng nhập đã mở trang một món trong 3 ngày qua, KHÔNG để vào yêu thích và chưa mua món đó trong 90 ngày, mà món đang giảm từ 10% (giá đang bán so với giá niêm yết ở phân loại hiển thị trên thẻ) nhận tối đa MỘT tin trong hộp thông báo nêu món giảm sâu nhất. Chỉ trong app, không Zalo/email/SMS. "Đang giảm" là hiện trạng, không phải "vừa giảm" (hệ thống không lưu lịch sử giá); mỗi món chỉ báo một lần trong 14 ngày. Cần chạy seed-reference (dep2) để có mẫu VIEWED_PRICE_NOTICE.',
     fallback: false,
-    onWarning: 'Từ lượt chạy 11h00 kế tiếp, khách đã xem món đang giảm giá (và không yêu thích/chưa mua) sẽ nhận một tin trong app mỗi ngày (tối đa). Không có tin nào gửi ra ngoài app.',
+    onWarning: 'Từ lượt chạy 11 giờ kế tiếp, khách đã xem món đang giảm giá (và không yêu thích/chưa mua) sẽ nhận một tin trong app mỗi ngày (tối đa). Không có tin nào gửi ra ngoài app.',
     offWarning: 'Cron vẫn chạy nhưng không đọc và không gửi gì. Tin đã gửi giữ nguyên trong hộp thông báo của khách.',
   },
   {
