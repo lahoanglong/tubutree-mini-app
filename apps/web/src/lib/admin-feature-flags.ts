@@ -290,6 +290,14 @@ export const FEATURE_FLAGS: FeatureFlag[] = [
     offWarning: 'Ô gói quà ẩn khỏi thanh toán. Đơn đã đặt kèm gói quà vẫn giữ dòng "Gói quà" trong ghi chú để kho gói.',
   },
   {
+    key: 'seo.hide_genuine_claim',
+    label: 'Ẩn chữ "chính hãng" khỏi tiêu đề và mô tả trên Google (web)',
+    description: 'Bật thì tiêu đề trang và mô tả meta (Google, thẻ chia sẻ) của trang sản phẩm và trang thương hiệu không còn chữ "chính hãng", kể cả chữ có sẵn trong tiêu đề hay mô tả đã duyệt. Tắt (mặc định) giữ như hiện nay: hàng Tubu Tree tự bán và thương hiệu đã xác minh vẫn có chữ đó. Chỉ đổi thẻ meta, không đổi nội dung trang. Web giữ cấu hình công khai tới khoảng 1 giờ nên thẻ meta đổi chậm; Google cập nhật sau đó theo lịch của họ.',
+    fallback: false,
+    onWarning: 'Tiêu đề và mô tả meta không còn chữ "chính hãng". Có thể giảm lượt tìm theo cụm "<tên> chính hãng"; đổi có hiệu lực trên web trong khoảng 1 giờ.',
+    offWarning: 'Thẻ meta về lại có chữ "chính hãng" cho hàng Tubu Tree tự bán và thương hiệu đã xác minh (trong khoảng 1 giờ).',
+  },
+  {
     key: 'reviews.reminder_card_enabled',
     label: 'Thẻ nhắc "Đánh giá món đã mua" trong hộp thông báo',
     description: 'Hộp thông báo (Mini App và web) hiện một thẻ ở đầu danh sách khi có đơn đã giao đủ 3 ngày (không quá 14 ngày) mà khách còn món chưa đánh giá: nêu tối đa 3 món, chạm một món là mở đúng form đánh giá của món đó. Chỉ tính tại chỗ khi khách mở hộp thông báo, KHÔNG gửi Zalo, email hay SMS.',
