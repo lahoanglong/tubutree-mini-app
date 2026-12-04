@@ -2,8 +2,6 @@ import { lineNote, variationLinePreview } from '../commerce/flash-line';
 import { vnd } from '../commerce/money';
 import { isFlashRunning, type FlashPriceItem } from '../flash-price';
 import { serverNow } from '../server-clock';
-import { vnd } from '../commerce/money';
-import { parseNetAmount } from '../commerce/unit-price';
 import type { RefillOfferDTO } from './refill-api';
 import { pdpRefillOffer, refillSavingCopy, type PdpRefillOfferView } from './refill-saving';
 
@@ -77,8 +75,6 @@ export function packFlashLine(pack: { variationId: string; price: number }, flas
   const now = serverNow();
   const line = variationLinePreview({ id: pack.variationId, retailPrice: pack.price }, flash.filter((f) => isFlashRunning(f, now)), 1, inCart);
   return { price: line.pricing.isFlash && line.unitPrice < pack.price ? line.unitPrice : null, total: line.total, note: lineNote(line, 1, false) };
-  const sized = parseNetAmount(variation.name, '') !== null;
-  return { name: sized ? variation.name : productName, price: variation.salePrice ?? variation.retailPrice };
 }
 
 export function pdpRefillVariantChip(

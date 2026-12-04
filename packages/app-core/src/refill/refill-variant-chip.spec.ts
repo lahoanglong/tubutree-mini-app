@@ -3,7 +3,6 @@ import type { RefillOfferDTO } from './refill-api';
 import { refillFirstOn, refillVariantUiOn, wasteCollectGuideOn, wasteSimplePickOn } from './refill-api';
 import { pdpRefillOffer, REFILL_SAVING_COPY_MAX } from './refill-saving';
 import { packFlashLine, packFlashPriceFor, pdpRefillVariantChip, refillBottleOfVariation } from './refill-variant-chip';
-import { pdpRefillVariantChip, refillBottleOfVariation } from './refill-variant-chip';
 
 const offer = (over: Partial<RefillOfferDTO> = {}): RefillOfferDTO => ({
   productId: 'p-refill',
