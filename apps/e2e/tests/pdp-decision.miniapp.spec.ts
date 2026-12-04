@@ -98,6 +98,8 @@ for (const vp of [
       await page.clock.setFixedTime(new Date('2026-11-19T07:59:00Z'));
       mock(api, { flags: false });
       await openPdp(page);
+      // Dòng freeship có sau khi cấu hình công khai về; đo trước đó thì khối thiếu một dòng (68px thay vì ~88px) và hiệu so với lúc bật vượt ngưỡng.
+      await expect(page.getByText('Miễn phí giao hàng cho đơn từ 199.000đ')).toBeVisible();
       const offHeight = await shipHeight(page);
 
       mock(api, { flags: true, schedule: true });
