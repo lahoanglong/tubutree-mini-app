@@ -84,21 +84,39 @@ export class PackingPhotoCleanupService {
     }
   }
 
-  async runOnce(now: Date): Promise<PackingCleanupStats> {
+  private async readSettings(): Promise<{ purge: boolean; days: number }> {
     const purge = (await this.config.get<unknown>(PACKING_PHOTOS_PURGE_KEY, false)) === true;
     const days = packingRetentionDays(await this.config.get<unknown>(PACKING_PHOTOS_DAYS_KEY, DEFAULT_DAYS));
+    return { purge, days };
+  }
+
+  private wheres(now: Date, days: number) {
     const pendingCutoff = new Date(now.getTime() - PACKING_PENDING_MAX_AGE_MS);
     const expiredCutoff = new Date(now.getTime() - days * DAY_MS);
-    const pendingWhere = { status: 'PENDING' as const, createdAt: { lt: pendingCutoff } };
-    const expiredWhere = { status: 'UPLOADED' as const, OR: [{ confirmedAt: { lt: expiredCutoff } }, { confirmedAt: null, createdAt: { lt: expiredCutoff } }] };
+    return {
+      pendingWhere: { status: 'PENDING' as const, createdAt: { lt: pendingCutoff } },
+      expiredWhere: { status: 'UPLOADED' as const, OR: [{ confirmedAt: { lt: expiredCutoff } }, { confirmedAt: null, createdAt: { lt: expiredCutoff } }] },
+    };
+  }
+
+  async runOnce(now: Date): Promise<PackingCleanupStats> {
+    const first = await this.readSettings();
+    const { purge } = first;
     const stats: PackingCleanupStats = { purge, pendingFound: 0, expiredFound: 0, deleted: 0, failed: 0 };
     if (!purge) {
+      const { pendingWhere, expiredWhere } = this.wheres(now, first.days);
       [stats.pendingFound, stats.expiredFound] = await Promise.all([this.prisma.packingPhoto.count({ where: pendingWhere }), this.prisma.packingPhoto.count({ where: expiredWhere })]);
       return stats;
     }
-    for (const [where, field] of [[pendingWhere, 'pendingFound'], [expiredWhere, 'expiredFound']] as const) {
+    for (const kind of ['pending', 'expired'] as const) {
+      const field = kind === 'pending' ? 'pendingFound' : 'expiredFound';
       const failedIds: string[] = [];
       for (let batch = 0; batch < PACKING_CLEANUP_MAX_BATCHES; batch++) {
+        // Xoá là không khôi phục được: công tắc và số ngày giữ đọc lại trước MỖI lô (lô đầu dùng giá trị vừa đọc), để chủ tắt/đổi giữa lúc đang chạy thì dừng ngay.
+        const live = batch === 0 && kind === 'pending' ? first : await this.readSettings();
+        if (!live.purge) return stats;
+        const w = this.wheres(now, live.days);
+        const where = kind === 'pending' ? w.pendingWhere : w.expiredWhere;
         // Dòng xoá tệp lỗi được loại khỏi lô sau, để một dòng hỏng không chặn các dòng phía sau.
         const rows = await this.prisma.packingPhoto.findMany({
           where: failedIds.length ? { ...where, id: { notIn: failedIds } } : where,

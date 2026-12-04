@@ -59,7 +59,7 @@ export const FEATURE_FLAGS: FeatureFlag[] = [
   {
     key: 'retention.packing_photos_purge_enabled',
     label: 'Xoá ảnh đóng gói quá hạn',
-    description: 'Mỗi đêm xoá ảnh đóng gói đã xác nhận quá số ngày lưu (khoá retention.packing_photos_days, mặc định 90) và ảnh tải lên dở quá 1 ngày: cả tệp trên kho lẫn dòng ảnh. Tắt thì hệ thống chỉ đếm số ảnh sẽ xoá.',
+    description: 'Mỗi đêm xoá ảnh đóng gói đã xác nhận quá số ngày lưu (khoá retention.packing_photos_days, mặc định 90) và ảnh tải lên dở quá 7 ngày: cả tệp trên kho lẫn dòng ảnh. Tắt thì hệ thống chỉ đếm số ảnh sẽ xoá.',
     fallback: false,
     onWarning: 'Từ đêm nay ảnh đóng gói cũ hơn số ngày đã đặt bị xoá khỏi kho. Không khôi phục được. Chỉ bật khi chủ đã chốt số ngày lưu.',
     offWarning: 'Ngừng xoá. Hệ thống chỉ đếm số ảnh sẽ xoá. Ảnh đã xoá không khôi phục.',

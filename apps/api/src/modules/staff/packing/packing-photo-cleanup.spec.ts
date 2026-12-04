@@ -100,6 +100,48 @@ describe('PackingPhotoCleanupService (TB-88 hạn lưu)', () => {
     expect(left.size).toBe(1);
   });
 
+  it('công tắc xoá bị TẮT giữa lúc đang chạy: lô kế tiếp không xoá gì nữa (đọc lại trước mỗi lô)', async () => {
+    const mk = (n: number) => Array.from({ length: n }, (_, i) => ({ id: `e${i}`, objectKey: `packing/2026/08/e${i}.jpg` }));
+    const all = mk(PACKING_CLEANUP_BATCH * 3);
+    const { svc, packingPhoto, del, config } = setup({ flags: { [PACKING_PHOTOS_PURGE_KEY]: true }, pending: [], expired: all });
+    let purgeReads = 0;
+    config.get.mockImplementation(async (k: string, d: unknown) => {
+      if (k === PACKING_PHOTOS_PURGE_KEY) return ++purgeReads <= 2 ? true : false;
+      return k === PACKING_PHOTOS_ENABLED_KEY ? true : d;
+    });
+    const left = new Set(all.map((r) => r.id));
+    packingPhoto.findMany.mockImplementation(async (a: { where: { status: string } }) => (a.where.status === 'PENDING' ? [] : all.filter((r) => left.has(r.id)).slice(0, PACKING_CLEANUP_BATCH)));
+    packingPhoto.deleteMany.mockImplementation(async (a?: { where: { id: string } }) => {
+      if (a) left.delete(a.where.id);
+      return { count: 1 };
+    });
+    const st = await svc.runOnce(NOW);
+    expect(st.deleted).toBeLessThanOrEqual(PACKING_CLEANUP_BATCH);
+    expect(del.mock.calls.length).toBeLessThanOrEqual(PACKING_CLEANUP_BATCH);
+    expect(left.size).toBeGreaterThanOrEqual(PACKING_CLEANUP_BATCH * 2);
+  });
+
+  it('số ngày giữ được tăng giữa lúc đang chạy: lô kế tiếp dùng mốc cắt mới', async () => {
+    const all = Array.from({ length: PACKING_CLEANUP_BATCH + 5 }, (_, i) => ({ id: `e${i}`, objectKey: `packing/2026/08/e${i}.jpg` }));
+    const { svc, packingPhoto, config } = setup({ flags: { [PACKING_PHOTOS_PURGE_KEY]: true }, pending: [], expired: all });
+    let dayReads = 0;
+    config.get.mockImplementation(async (k: string, d: unknown) => {
+      if (k === PACKING_PHOTOS_PURGE_KEY || k === PACKING_PHOTOS_ENABLED_KEY) return true;
+      if (k === PACKING_PHOTOS_DAYS_KEY) return ++dayReads <= 2 ? 90 : 365;
+      return d;
+    });
+    const cutoffs: number[] = [];
+    packingPhoto.findMany.mockImplementation(async (a: { where: { status: string; OR?: Array<{ confirmedAt?: { lt: Date } }> } }) => {
+      if (a.where.status === 'PENDING') return [];
+      cutoffs.push(a.where.OR![0]!.confirmedAt!.lt.getTime());
+      return all.slice(0, PACKING_CLEANUP_BATCH);
+    });
+    await svc.runOnce(NOW);
+    expect(cutoffs.length).toBeGreaterThanOrEqual(2);
+    expect(cutoffs[0]).toBe(NOW.getTime() - 90 * DAY);
+    expect(cutoffs[1]).toBe(NOW.getTime() - 365 * DAY);
+  });
+
   it('dòng đã đổi trạng thái giữa chừng (PENDING → UPLOADED): deleteMany lọc theo trạng thái nên không xoá nhầm', async () => {
     const { svc, packingPhoto } = setup({ flags: { [PACKING_PHOTOS_PURGE_KEY]: true }, expired: [] });
     packingPhoto.deleteMany.mockResolvedValueOnce({ count: 0 });
