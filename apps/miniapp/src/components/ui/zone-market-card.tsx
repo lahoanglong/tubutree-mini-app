@@ -29,8 +29,8 @@ export function ZoneMarketCard({ product }: { product: ProductCard }) {
         <div data-market-image="" style={{ position: 'relative', width: '100%', aspectRatio: '1 / 1', overflow: 'hidden', borderRadius: 'var(--radius-control)', background: 'var(--color-bg-media)' }}>
           <ProductImage src={product.thumbnail} brand={product.brand} fit="contain" />
         </div>
-        <Text variant="body-md" as="div" style={{ marginTop: 6, display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden', minHeight: '2.8em' }}>{product.name}</Text>
-        <div data-market-price="" style={{ display: 'flex', alignItems: 'baseline', gap: 4, flexWrap: 'wrap' }}>
+        <Text variant="body-md" as="div" style={{ marginTop: 'calc(var(--space-stack-xs) * 1.5)', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden', minHeight: '2.8em' }}>{product.name}</Text>
+        <div data-market-price="" style={{ display: 'flex', alignItems: 'baseline', gap: 'var(--space-stack-xs)', flexWrap: 'wrap' }}>
           <Text variant="price-md" as="span">{priceText}</Text>
           {unit && <Text variant="caption" tone="tertiary" as="span">/ {unit}</Text>}
         </div>
