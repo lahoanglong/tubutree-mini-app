@@ -178,6 +178,8 @@ describe('evaluateEnv', () => {
       expect(r.detail).toContain('JWT_ACCESS_SECRET');
       expect(r.hint).toContain('openssl rand -hex 32');
       expect(r.hint).toContain('Giờ vàng');
+      expect(r.hint).toContain('PHONE_OTP_ENABLED');
+      expect(r.hint).toContain('10 phút');
       expect(status({ PHONE_HMAC_SECRET: '   ' }, 'env.phone_hmac')).toBe('WARN');
     });
     it('đặt đủ 32 ký tự thì PASS và không in giá trị', () => {
