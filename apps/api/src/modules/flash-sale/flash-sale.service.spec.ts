@@ -829,6 +829,24 @@ describe('FlashSaleService.addItem (validate)', () => {
     await expect(new FlashSaleService(prisma, config, notifications, lifecycle).addItem('s1', { variationId: 'v1', flashPrice: 80000, quota: 5 }))
       .rejects.toThrow('Giá flash phải thấp hơn giá đang bán.');
   });
+  it('biến thể có giá KM >= giá niêm yết → reject dù giá flash thấp hơn cả hai, không ghi gì', async () => {
+    const prisma = base() as any;
+    prisma.variation.findUnique.mockResolvedValue({ id: 'v1', retailPrice: 100000, salePrice: 120000, stock: 10 });
+    await expect(new FlashSaleService(prisma, config, notifications, lifecycle).addItem('s1', { variationId: 'v1', flashPrice: 108000, quota: 5 }))
+      .rejects.toThrow('cao hơn hoặc bằng giá niêm yết');
+    expect(prisma.flashSaleItem.create).not.toHaveBeenCalled();
+  });
+  it('biến thể có giá KM BẰNG giá niêm yết → reject', async () => {
+    const prisma = base() as any;
+    prisma.variation.findUnique.mockResolvedValue({ id: 'v1', retailPrice: 100000, salePrice: 100000, stock: 10 });
+    await expect(new FlashSaleService(prisma, config, notifications, lifecycle).addItem('s1', { variationId: 'v1', flashPrice: 80000, quota: 5 }))
+      .rejects.toThrow('cao hơn hoặc bằng giá niêm yết');
+  });
+  it('giá flash nhập >= giá niêm yết → reject', async () => {
+    const prisma = base() as any;
+    await expect(new FlashSaleService(prisma, config, notifications, lifecycle).addItem('s1', { variationId: 'v1', flashPrice: 100000, quota: 5 }))
+      .rejects.toThrow('Giá flash phải thấp hơn giá đang bán.');
+  });
   it('quota > stock → reject', async () => {
     const prisma = base() as any;
     await expect(new FlashSaleService(prisma, config, notifications, lifecycle).addItem('s1', { variationId: 'v1', flashPrice: 80000, quota: 999 }))
@@ -1507,6 +1525,13 @@ describe('FlashSaleService.createSaleWithItems (ghi cả đợt một giao dịc
     const cfg = { get: async <T>(k: string, fb?: T): Promise<T> => ((opts.cfg ?? {})[k] ?? fb) as T } as unknown as SystemConfigService;
     return { svc: new FlashSaleService(prisma, cfg, notifications, lifecycle), tx, prisma, calls };
   }
+
+  it('giá KM >= niêm yết xuất hiện giữa xem trước và lúc ghi: đọc lại dưới khoá → từ chối cả đợt, không tạo đợt', async () => {
+    const { svc, tx } = setup({ variations: [VAR('v1', { salePrice: 120_000 })] });
+    await expect(svc.createSaleWithItems('adm', soon(), [{ variationId: 'v1', flashPrice: 80_000, quota: 10 }])).rejects.toThrow('cao hơn hoặc bằng giá niêm yết');
+    expect(tx.flashSale.create).not.toHaveBeenCalled();
+    expect(tx.flashSaleItem.createMany).not.toHaveBeenCalled();
+  });
 
   it('giữ khoá TRƯỚC khi tạo đợt, kiểm trùng khung giờ dưới khoá, rồi mới ghi mọi dòng; suất mỗi khách mặc định lấy từ cấu hình', async () => {
     const { svc, tx, calls } = setup({ cfg: { 'flashsale.default_per_user_limit': 7 } });

@@ -2,7 +2,7 @@ import { BadRequestException, ConflictException, Injectable, Logger } from '@nes
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../../prisma/prisma.service';
 import { activeChangeProblem } from '../../catalog/product-admin.service';
-import { FlashSaleService } from '../../flash-sale/flash-sale.service';
+import { FLASH_SALE_ABOVE_LIST_PRICE_MESSAGE, FlashSaleService } from '../../flash-sale/flash-sale.service';
 import { isSellableVariation } from '../../cart/sellable';
 import { variationPriceAnomalies } from '@tubutree/shared-types';
 import {
@@ -227,7 +227,7 @@ export class ProductBulkService {
           continue;
         }
         if (variationPriceAnomalies({ retailPrice: v.retailPrice, salePrice: v.salePrice }).length > 0) {
-          lines.push(this.line(id, p.name, v, before, '', 'Giá khuyến mãi đang cao hơn hoặc bằng giá niêm yết, kiểm giá ở Pancake rồi đồng bộ lại.', null));
+          lines.push(this.line(id, p.name, v, before, '', FLASH_SALE_ABOVE_LIST_PRICE_MESSAGE, null));
           continue;
         }
         const flashPrice = flashPriceFor(standing, pct, bounds);
