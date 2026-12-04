@@ -304,7 +304,7 @@ describe('cờ build NEXT_PUBLIC_REF_CROSS_HOST_COOKIE (W324) phải tới đư�
     expect(df).toContain('ARG NEXT_PUBLIC_REF_CROSS_HOST_COOKIE');
     expect(df).toContain('ENV NEXT_PUBLIC_REF_CROSS_HOST_COOKIE=$NEXT_PUBLIC_REF_CROSS_HOST_COOKIE');
     for (const f of ['docker-compose.vietnix.yml', 'docker-compose.prod.yml']) {
-      expect(repoFile(f), f).toContain('NEXT_PUBLIC_REF_CROSS_HOST_COOKIE: ${NEXT_PUBLIC_REF_CROSS_HOST_COOKIE:-}');
+      expect({ f, ok: repoFile(f).includes('NEXT_PUBLIC_REF_CROSS_HOST_COOKIE: ${NEXT_PUBLIC_REF_CROSS_HOST_COOKIE:-}') }).toEqual({ f, ok: true });
     }
   });
 });
