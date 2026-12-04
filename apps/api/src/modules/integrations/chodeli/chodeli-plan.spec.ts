@@ -1,4 +1,4 @@
-import { planChodeliSync, toVnd, type ChodeliExistingProduct, type ChodeliPlan } from './chodeli-plan';
+import { planChodeliSync, toVnd, type ChodeliExistingProduct, type ChodeliPlan, type ChodeliPlanOptions } from './chodeli-plan';
 
 const SF = 'sf_chodeli';
 const item = (id: string, over: Record<string, unknown> = {}) => ({
@@ -16,7 +16,8 @@ const item = (id: string, over: Record<string, unknown> = {}) => ({
   ...over,
 });
 const feed = (...items: unknown[]) => ({ branch: { code: 'HCM', name: 'HCM' }, source: 'DAILY', items });
-const plan = (f: unknown, existing: ChodeliExistingProduct[] = []) => planChodeliSync(f, existing, { storefrontId: SF });
+const plan = (f: unknown, existing: ChodeliExistingProduct[] = [], over: Partial<ChodeliPlanOptions> = {}) =>
+  planChodeliSync(f, existing, { storefrontId: SF, branchCode: 'HCM', takenSkus: new Set(), ...over });
 
 /** Applies a plan to the in-memory existing list the way an applier would (no deletes exist to apply). */
 function apply(p: ChodeliPlan, existing: ChodeliExistingProduct[]): ChodeliExistingProduct[] {
@@ -30,7 +31,9 @@ function apply(p: ChodeliPlan, existing: ChodeliExistingProduct[]): ChodeliExist
       isActive: true,
       name: c.productName,
       basePrice: c.price,
-      variations: [{ id: `v_${c.externalId}`, sku: c.sku, name: c.variationName, retailPrice: c.price, isActive: true }],
+      salePrice: null,
+      chodeliHold: null,
+      variations: [{ id: `v_${c.externalId}`, sku: c.sku, name: c.variationName, retailPrice: c.price, salePrice: null, isActive: true }],
     });
   }
   for (const u of p.update) {
@@ -42,8 +45,21 @@ function apply(p: ChodeliPlan, existing: ChodeliExistingProduct[]): ChodeliExist
       variation.retailPrice = u.changes.price;
     }
     if (u.changes.variationName !== undefined) variation.name = u.changes.variationName;
+    if (u.changes.clearSalePrice) {
+      prod.salePrice = null;
+      variation.salePrice = null;
+    }
+    if (u.changes.reactivate) {
+      prod.isActive = true;
+      variation.isActive = true;
+      prod.chodeliHold = null;
+    }
   }
-  for (const d of p.deactivate) out.find((e) => e.id === d.productId)!.isActive = false;
+  for (const d of p.deactivate) {
+    const prod = out.find((e) => e.id === d.productId)!;
+    prod.isActive = false;
+    prod.chodeliHold = d.hold;
+  }
   return out;
 }
 
@@ -55,14 +71,17 @@ const existingOf = (id: string, over: Partial<ChodeliExistingProduct> = {}): Cho
   isActive: true,
   name: `Rau ${id}`,
   basePrice: 12000,
-  variations: [{ id: `v_${id}`, sku: `CDL-${id}`, name: '1 kg', retailPrice: 12000, isActive: true }],
+  salePrice: null,
+  chodeliHold: null,
+  variations: [{ id: `v_${id}`, sku: `CDL-${id}`, name: '1 kg', retailPrice: 12000, salePrice: null, isActive: true }],
   ...over,
 });
 
 describe('toVnd', () => {
   it('keeps a whole positive number of dong', () => {
     expect(toVnd(12000)).toEqual({ ok: true, vnd: 12000 });
-    expect(toVnd(1)).toEqual({ ok: true, vnd: 1 });
+    expect(toVnd(1001)).toEqual({ ok: true, vnd: 1001 });
+    expect(toVnd(100_000_000)).toEqual({ ok: true, vnd: 100_000_000 });
   });
   it.each([
     [12499.5, 'NOT_INTEGER'],
@@ -70,6 +89,9 @@ describe('toVnd', () => {
     [-5000, 'NOT_POSITIVE'],
     [Number.NaN, 'NOT_FINITE'],
     [Number.POSITIVE_INFINITY, 'NOT_FINITE'],
+    [800, 'BELOW_MIN'],
+    [1000, 'BELOW_MIN'],
+    [100_000_001, 'TOO_LARGE'],
     [2 ** 31, 'TOO_LARGE'],
     ['12000', 'NOT_A_NUMBER'],
     [null, 'NOT_A_NUMBER'],
@@ -85,6 +107,7 @@ describe('planChodeliSync', () => {
     expect(p.create).toEqual([
       {
         externalId: 'a1',
+        storefrontId: SF,
         sku: 'CDL-a1',
         productName: 'Rau a1',
         variationName: '1 bó',
@@ -137,7 +160,7 @@ describe('planChodeliSync', () => {
 
   it('deactivates what left the feed and never deletes', () => {
     const p = plan(feed(item('keep')), [existingOf('keep'), existingOf('gone')]);
-    expect(p.deactivate).toEqual([{ productId: 'p_gone', sku: 'CDL-gone', reason: 'MISSING_FROM_FEED' }]);
+    expect(p.deactivate).toEqual([{ productId: 'p_gone', sku: 'CDL-gone', reason: 'MISSING_FROM_FEED', hold: 'MISSING_FROM_FEED' }]);
     expect(Object.keys(p).sort()).toEqual(['create', 'deactivate', 'haltedReason', 'heldInactive', 'reject', 'update']);
     expect(JSON.stringify(p)).not.toMatch(/delete|remove/i);
   });
@@ -151,7 +174,7 @@ describe('planChodeliSync', () => {
 
   it('never plans products of another storefront or without a CDL- sku', () => {
     const other = existingOf('b', { storefrontId: 'sf_other' });
-    const nonCdl = existingOf('c', { variations: [{ id: 'v_c', sku: 'ABC-c', name: '1 kg', retailPrice: 1000, isActive: true }] });
+    const nonCdl = existingOf('c', { variations: [{ id: 'v_c', sku: 'ABC-c', name: '1 kg', retailPrice: 1000, salePrice: null, isActive: true }] });
     const noStore = existingOf('d', { storefrontId: null });
     const p = plan(feed(item('x')), [other, nonCdl, noStore, existingOf('mine')]);
     expect(p.deactivate.map((d) => d.productId)).toEqual(['p_mine']);
@@ -193,7 +216,7 @@ describe('planChodeliSync', () => {
 
   it('applying a plan then planning again gives an empty plan', () => {
     const f = feed(item('a'), item('b', { name: 'Rau b mới' }), item('bad', { price: 12499.5 }), item('c'));
-    const before = [existingOf('b', { name: 'Rau cũ', basePrice: 9000, variations: [{ id: 'v_b', sku: 'CDL-b', name: '1 kg', retailPrice: 9000, isActive: true }] }), existingOf('gone')];
+    const before = [existingOf('b', { name: 'Rau cũ', basePrice: 9000, variations: [{ id: 'v_b', sku: 'CDL-b', name: '1 kg', retailPrice: 9000, salePrice: null, isActive: true }] }), existingOf('gone')];
     const first = plan(f, before);
     expect(first.create.map((c) => c.externalId)).toEqual(['a', 'c']);
     expect(first.update.map((u) => u.sku)).toEqual(['CDL-b']);
@@ -212,5 +235,98 @@ describe('planChodeliSync', () => {
     plan(f, ex);
     expect(JSON.stringify(ex)).toBe(snapshot);
     expect(JSON.stringify(f)).toBe(fs);
+  });
+
+  describe('review hardening', () => {
+    const many = (n: number) => Array.from({ length: n }, (_, i) => existingOf(`e${i}`));
+
+    it('a feed with no identifiable row deactivates nothing (renamed id, null rows, odd id format)', () => {
+      const ex = many(5);
+      for (const bad of [feed(null), feed({ productId: 'e0', name: 'x', unit: 'kg', price: 12000 }), feed(item('e0.v2'))]) {
+        const p = plan(bad, ex);
+        expect(p.deactivate).toEqual([]);
+        expect(p.haltedReason).toBe('UNIDENTIFIED_ROWS');
+      }
+    });
+
+    it('a truncated feed withholds every deactivation instead of switching most of the catalog off', () => {
+      const p = plan(feed(item('e0')), many(5));
+      expect(p.deactivate).toEqual([]);
+      expect(p.haltedReason).toBe('TOO_MANY_DEACTIVATIONS');
+      expect(plan(feed(item('e0'), item('e1'), item('e2')), many(5)).deactivate.map((d) => d.sku)).toEqual(['CDL-e3', 'CDL-e4']);
+    });
+
+    it('what the sync switched off comes back when the item returns; what someone else switched off stays off', () => {
+      const ex = [existingOf('a', { isActive: false, chodeliHold: 'MISSING_FROM_FEED' }), existingOf('b', { isActive: false })];
+      const p = plan(feed(item('a'), item('b')), ex);
+      expect(p.update).toEqual([{ productId: 'p_a', variationId: 'v_a', sku: 'CDL-a', changes: { reactivate: true } }]);
+      expect(p.heldInactive).toEqual([{ productId: 'p_b', sku: 'CDL-b' }]);
+    });
+
+    it('a leftover salePrice is cleared, so the customer pays the Chodeli price', () => {
+      const ex = [existingOf('a', { salePrice: 11000, variations: [{ id: 'v_a', sku: 'CDL-a', name: '1 kg', retailPrice: 12000, salePrice: 11000, isActive: true }] })];
+      const p = plan(feed(item('a', { price: 10000 })), ex);
+      expect(p.update[0]?.changes).toEqual({ price: 10000, clearSalePrice: true });
+      expect(plan(feed(item('a', { price: 10000 })), apply(p, ex)).update).toEqual([]);
+    });
+
+    it('a bad image or oversized summary never blocks the price; a bad name says which field', () => {
+      const ex = [existingOf('a')];
+      const p = plan(feed(item('a', { price: 15000, imageUrl: '/api/products/image/k', publicSummary: 'x'.repeat(6000) })), ex);
+      expect(p.update[0]?.changes).toEqual({ price: 15000 });
+      expect(plan(feed(item('a', { name: 'n'.repeat(201) })), ex).reject).toEqual([{ externalId: 'a', reason: 'INVALID_ITEM', detail: 'name' }]);
+      const c = plan(feed(item('z', { imageUrl: 'not a url', publicSummary: 'y'.repeat(6000) })));
+      expect(c.create[0]?.images).toEqual([]);
+      expect(c.create[0]?.description).toHaveLength(5000);
+    });
+
+    it('never touches a product that mixes a CDL- variation with another; a feed id on it is rejected', () => {
+      const mixed = existingOf('a', {
+        variations: [
+          { id: 'v_m', sku: 'MCH-1', name: 'Hộp', retailPrice: 50000, salePrice: null, isActive: true },
+          { id: 'v_a', sku: 'CDL-a', name: '1 kg', retailPrice: 12000, salePrice: null, isActive: true },
+        ],
+      });
+      expect(plan(feed(item('x')), [mixed]).deactivate).toEqual([]);
+      expect(plan(feed(item('a', { price: 15000 })), [mixed]).reject).toEqual([{ externalId: 'a', reason: 'NOT_PLAIN_PRODUCT', detail: 'CDL-a' }]);
+      const two = existingOf('b', {
+        variations: [
+          { id: 'v_b1', sku: 'CDL-b', name: '1 kg', retailPrice: 12000, salePrice: null, isActive: true },
+          { id: 'v_b2', sku: 'CDL-c', name: '1 kg', retailPrice: 12000, salePrice: null, isActive: true },
+        ],
+      });
+      expect(plan(feed(item('b'), item('c')), [two]).reject.map((r) => r.reason)).toEqual(['NOT_PLAIN_PRODUCT', 'NOT_PLAIN_PRODUCT']);
+    });
+
+    it('never updates or deactivates a Tubu-fulfilled product that carries a CDL- sku', () => {
+      const ex = [existingOf('a', { fulfilment: 'TUBU' })];
+      expect(plan(feed(item('x', { price: 15000 })), ex).deactivate).toEqual([]);
+      expect(plan(feed(item('a', { price: 15000 })), ex).reject[0]?.reason).toBe('NOT_MERCHANT_PRODUCT');
+    });
+
+    it('rejects a price that jumps more than 5x either way (unit flip) and keeps the old one', () => {
+      const ex = [existingOf('a')];
+      expect(plan(feed(item('a', { price: 2000 })), ex).reject[0]?.reason).toBe('PRICE_JUMP');
+      expect(plan(feed(item('a', { price: 90000 })), ex).reject[0]?.reason).toBe('PRICE_JUMP');
+      expect(plan(feed(item('a', { price: 60000 })), ex).update).toHaveLength(1);
+    });
+
+    it('a sku taken in another storefront is rejected even when `existing` holds only this storefront', () => {
+      const p = plan(feed(item('a')), [], { takenSkus: new Set(['CDL-a']) });
+      expect(p.create).toEqual([]);
+      expect(p.reject).toEqual([{ externalId: 'a', reason: 'SKU_OWNED_BY_OTHER', detail: 'CDL-a' }]);
+    });
+
+    it('throws on a feed for another branch or another source', () => {
+      expect(() => plan({ ...feed(item('a')), branch: { code: 'HN' } })).toThrow(/HN/);
+      expect(() => plan({ ...feed(item('a')), source: 'PITCHING' })).toThrow();
+      expect(() => plan({ items: [] })).toThrow();
+    });
+
+    it('zero-width characters and composed/decomposed accents do not make a name differ forever', () => {
+      const ex = [existingOf('a', { name: 'Rau muống' })];
+      expect(plan(feed(item('a', { name: 'Rau mu​ống' })), ex).update).toEqual([]);
+      expect(plan(feed(item('a', { name: 'Rau muống'.normalize('NFD') })), [existingOf('a', { name: 'Rau muống' })]).update).toEqual([]);
+    });
   });
 });
