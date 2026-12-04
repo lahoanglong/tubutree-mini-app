@@ -64,6 +64,18 @@ function assertBoolean(key: string, v: unknown) {
   if (typeof v !== 'boolean') throw fail(key, 'phải là true/false.');
 }
 
+/** Mã cho người theo dõi nhãn: `{ "<slug nhãn>": "<mã>" }`. Sai dạng thì bản tin lặng lẽ bỏ mã mà admin vẫn thấy "đã lưu": chặn lúc lưu. */
+const FOLLOW_VOUCHER_MAX = 50;
+function assertFollowVoucherCodes(key: string, v: unknown) {
+  if (!v || typeof v !== 'object' || Array.isArray(v)) throw fail(key, 'phải là bảng { "slug-nhãn": "MÃ" }.');
+  const entries = Object.entries(v as Record<string, unknown>);
+  if (entries.length > FOLLOW_VOUCHER_MAX) throw fail(key, `tối đa ${FOLLOW_VOUCHER_MAX} nhãn.`);
+  for (const [slug, code] of entries) {
+    if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug)) throw fail(key, `slug nhãn "${slug}" không hợp lệ (chữ thường, số, gạch ngang).`);
+    if (typeof code !== 'string' || !/^[A-Za-z0-9_-]{3,40}$/.test(code)) throw fail(key, `mã của "${slug}" dài 3–40 ký tự, chỉ gồm chữ, số, _ và -.`);
+  }
+}
+
 /** Từ khoá dự phòng của "Tìm phổ biến": cùng luật với lúc đọc (`isPopularCandidate`), để admin không lưu cụm mà máy chủ sẽ lặng lẽ bỏ. */
 function assertPopularTerms(key: string, v: unknown) {
   if (!Array.isArray(v) || v.length > POPULAR_FALLBACK_MAX) throw fail(key, `phải là danh sách tối đa ${POPULAR_FALLBACK_MAX} cụm.`);
@@ -263,6 +275,8 @@ const RULES: Record<string, (key: string, v: unknown) => void> = {
   'cart.waiting_card_enabled': assertBoolean,
   'coupons.claim_expiry_notice_enabled': assertBoolean,
   'brands.follow_digest_enabled': assertBoolean,
+  'brands.follow_voucher_codes': assertFollowVoucherCodes,
+  'catalog.viewed_price_notice_enabled': assertBoolean,
   'checkout.gift_wrap_enabled': assertBoolean,
   'reviews.reminder_card_enabled': assertBoolean,
   // Chưa có dòng seed: API mặc định bật (ẩn) khi khoá chưa có; công tắc ở tab Cấu hình tạo dòng ở lần lưu đầu.

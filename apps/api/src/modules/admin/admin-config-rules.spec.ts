@@ -77,6 +77,16 @@ describe('validateAdminConfigValue', () => {
     bad('auth.zalo_link_tester_ids', Array.from({ length: 51 }, (_, i) => `u${i}`));
   });
 
+  it('brands.follow_voucher_codes (W193): bảng { slug nhãn: mã }, ghi được khi chưa có dòng DB, sai dạng bị chặn', () => {
+    expect(hasAdminConfigRule('brands.follow_voucher_codes')).toBe(true);
+    ok('brands.follow_voucher_codes', {});
+    ok('brands.follow_voucher_codes', { visante: 'VISANTE10', 'thuong-hieu-2': 'TH_2-A' });
+    for (const v of [null, [], 'VISANTE10', 5, { Visante: 'VISANTE10' }, { 'a b': 'ABC' }, { visante: 5 }, { visante: 'ab' }, { visante: 'có dấu' }, { visante: 'x'.repeat(41) }, { visante: ' ABC' }]) {
+      bad('brands.follow_voucher_codes', v);
+    }
+    bad('brands.follow_voucher_codes', Object.fromEntries(Array.from({ length: 51 }, (_, i) => [`n${i}`, 'ABC'])));
+  });
+
   it('cờ loyalty.goodwill_oa_enabled (w81-06): ghi được khi chưa có dòng DB, chỉ nhận boolean', () => {
     expect(hasAdminConfigRule('loyalty.goodwill_oa_enabled')).toBe(true);
     ok('loyalty.goodwill_oa_enabled', true);

@@ -1,5 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { Cron } from '@nestjs/schedule';
+import { Prisma } from '@prisma/client';
 import { PRICE_ANOMALY_MAX_VND } from '@tubutree/shared-types';
 import { PrismaService } from '../../prisma/prisma.service';
 import { SystemConfigService } from '../system-config/system-config.service';
@@ -14,6 +15,13 @@ import { runExclusive } from '../../common/cron-leader/run-exclusive';
 /** Cờ bật bản tin nhãn đã theo dõi (tin trong app, KHÔNG gửi ZNS/email/SMS). Mặc định TẮT. */
 export const BRAND_FOLLOW_DIGEST_ENABLED_KEY = 'brands.follow_digest_enabled';
 export const BRAND_FOLLOW_DIGEST_TEMPLATE = 'BRAND_FOLLOW_DIGEST';
+/**
+ * Mã giảm giá riêng cho người theo dõi: `{ "<slug thương hiệu>": "<mã>" }` do admin đặt (không có thì bản tin không nêu mã). Chỉ mã CLAIM (mã ẩn, khách gõ ở giỏ
+ * để nhận) đang bật, trong hạn, không thuộc lô thẻ in, không giới hạn theo món, không chỉ cho khách mới, và còn lượt NHẬN: với mã CLAIM `usageLimit` là số người được
+ * nhận (đếm `coupon_claims`), không phải số lần dùng. Mỗi khách chỉ được nêu một mã MỘT lần (trong thời gian giữ nhật ký thông báo, `retention.notification_logs_days`,
+ * mặc định 180 ngày) và không nêu khi đã nhận vào ví hay đã dùng hết lượt. Tin chỉ ghi mã bằng chữ, không tự cấp mã vào ví.
+ */
+export const BRAND_FOLLOW_VOUCHER_CODES_KEY = 'brands.follow_voucher_codes';
 /** Món tạo trong chừng này ngày gần đây là "hàng mới". */
 export const BRAND_DIGEST_NEW_DAYS = 3;
 /** Món đang giảm từ chừng này % (phân loại còn hàng giảm sâu nhất) mới tính là "đang giảm giá". */
@@ -41,6 +49,24 @@ interface Follower {
   userId: string;
   brandIds: string[];
 }
+/** Mã của một thương hiệu đã qua kiểm tra hiệu lực; `label` là chữ giá trị ("giảm 10%"). */
+export interface BrandVoucher {
+  couponId: string;
+  code: string;
+  label: string;
+  perUserLimit: number;
+  brandId: string;
+  brandName: string;
+  brandSlug: string;
+}
+const dong = (n: number): string => `${n.toLocaleString('vi-VN')}đ`;
+/** Chữ giá trị kèm điều kiện khách cần biết (đơn tối thiểu, mức giảm tối đa) để tin không hứa hơn mã cho. */
+const voucherLabel = (c: { type: string; value: number; minOrder: number | null; maxDiscount: number | null }): string => {
+  const base = c.type === 'PERCENT' ? `giảm ${c.value}%` : c.type === 'AMOUNT' ? `giảm ${dong(c.value)}` : 'miễn phí vận chuyển';
+  const cap = c.type === 'PERCENT' && c.maxDiscount ? `, tối đa ${dong(c.maxDiscount)}` : '';
+  const min = c.minOrder ? `, đơn từ ${dong(c.minOrder)}` : '';
+  return `${base}${cap}${min}`;
+};
 
 /**
  * Bản tin nhãn đã theo dõi, CHỈ trong app. Mỗi ngày một lượt (10h15 giờ VN): gom, cho từng khách đã đăng nhập, các món của nhãn họ theo dõi
@@ -96,10 +122,11 @@ export class BrandFollowDigestService {
 
   async processAll(now: Date): Promise<{ users: number; notified: number }> {
     const candidates = await this.loadCandidates(now);
-    if (candidates.length === 0) return { users: 0, notified: 0 };
+    const vouchers = await this.loadVouchers(now);
+    if (candidates.length === 0 && vouchers.size === 0) return { users: 0, notified: 0 };
     const byBrand = new Map<string, DigestCandidate[]>();
     for (const c of candidates) byBrand.set(c.brandId, [...(byBrand.get(c.brandId) ?? []), c]);
-    const brandIds = [...byBrand.keys()];
+    const brandIds = [...new Set([...byBrand.keys(), ...vouchers.keys()])];
 
     let users = 0;
     let notified = 0;
@@ -116,11 +143,14 @@ export class BrandFollowDigestService {
         GROUP BY bf."userId"
         ORDER BY bf."userId"
         LIMIT ${BrandFollowDigestService.PAGE}`;
-      const seen = await this.seenProducts(followers.map((f) => f.userId), now);
+      const userIds = followers.map((f) => f.userId);
+      const seen = await this.seenProducts(userIds, now, vouchers.size > 0);
+      const voucherSkip = await this.voucherSkips(userIds, vouchers);
       for (const f of followers) {
         users++;
         try {
-          if (await this.digestOne(f, byBrand, seen.get(f.userId) ?? new Set(), now)) notified++;
+          const s = seen.get(f.userId);
+          if (await this.digestOne(f, byBrand, s?.products ?? new Set(), now, vouchers, new Set([...(s?.coupons ?? []), ...(voucherSkip.get(f.userId) ?? [])]))) notified++;
         } catch (err) {
           // Một khách lỗi không dừng cả lô; không đánh dấu gì nên lượt sau (ngày sau) thử lại.
           this.logger.error(`Bản tin nhãn lỗi (user=${f.userId}): ${err instanceof Error ? err.message : err}`);
@@ -175,26 +205,108 @@ export class BrandFollowDigestService {
     return rows.filter((r) => !restricted.has(r.id));
   }
 
-  /** Món đã nêu trong bản tin của từng khách trong `BRAND_DIGEST_SEEN_DAYS` ngày (đọc `data.product_ids` của log trong app). */
-  private async seenProducts(userIds: string[], now: Date): Promise<Map<string, Set<string>>> {
+  /**
+   * Mã dành cho người theo dõi theo thương hiệu (cấu hình {@link BRAND_FOLLOW_VOUCHER_CODES_KEY}), CHỈ giữ mã còn dùng được: đang bật, trong hạn, còn lượt dùng chung,
+   * scope CLAIM (còn lượt nhận), không thuộc lô thẻ in, không giới hạn theo món, không giới hạn khách mới (không biết trước khách có đủ điều kiện), thương hiệu đã xuất bản và (khi cờ ẩn hàng hạn chế bật) không thuộc
+   * nhóm hạn chế của Mini App. Cấu hình hỏng hay sai kiểu thì coi như không có mã. Key của Map là brandId.
+   */
+  private async loadVouchers(now: Date): Promise<Map<string, BrandVoucher>> {
+    const out = new Map<string, BrandVoucher>();
+    const raw = await this.config.get<unknown>(BRAND_FOLLOW_VOUCHER_CODES_KEY, {});
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return out;
+    // Mã lưu in hoa (normalizeCouponCode): chuẩn hoá cấu hình để "follow10" không bị lặng lẽ bỏ.
+    const bySlug = Object.entries(raw as Record<string, unknown>)
+      .filter((e): e is [string, string] => typeof e[1] === 'string' && e[1].trim() !== '')
+      .map(([slug, code]): [string, string] => [slug, code.trim().toUpperCase()]);
+    if (bySlug.length === 0) return out;
+    const [brands, coupons] = await Promise.all([
+      this.prisma.brand.findMany({ where: { slug: { in: bySlug.map(([slug]) => slug) }, isPublished: true }, select: { id: true, name: true, slug: true } }),
+      this.prisma.coupon.findMany({
+        where: {
+          code: { in: bySlug.map(([, code]) => code) },
+          isActive: true,
+          startAt: { lte: now },
+          endAt: { gt: now },
+          newCustomerOnly: false,
+          scope: 'CLAIM',
+          batch: null,
+          applyTo: { equals: Prisma.DbNull },
+        },
+        select: { id: true, code: true, type: true, value: true, minOrder: true, maxDiscount: true, usageLimit: true, usedCount: true, perUserLimit: true },
+      }),
+    ]);
+    const claimed = new Map(
+      (await this.prisma.couponClaim.groupBy({ by: ['couponId'], where: { couponId: { in: coupons.map((c) => c.id) } }, _count: { _all: true } })).map((g) => [g.couponId, g._count._all] as const),
+    );
+    const hide = (await this.config.get<boolean>(MINIAPP_HIDE_RESTRICTED_KEY, true)) !== false;
+    for (const [slug, code] of bySlug) {
+      const brand = brands.find((b) => b.slug === slug);
+      const c = coupons.find((x) => x.code === code);
+      if (!brand || !c) continue;
+      // Mã CLAIM không có số lượt nhận thì khách gõ ở giỏ cũng không nhận được (coupon-claim.service); đã đủ người nhận hoặc đã hết lượt dùng thì ai gõ cũng bị từ chối.
+      if (c.usageLimit === null || (claimed.get(c.id) ?? 0) >= c.usageLimit || c.usedCount >= c.usageLimit) continue;
+      if (hide && isMiniappRestricted({ brand: brand.name })) continue;
+      out.set(brand.id, { couponId: c.id, code: c.code, label: voucherLabel(c), perUserLimit: c.perUserLimit, brandId: brand.id, brandName: brand.name, brandSlug: brand.slug });
+    }
+    return out;
+  }
+
+  /** Mã đã nằm trong ví hay đã dùng hết lượt của từng khách trang này: không nêu mã đó nữa (khách đã có mã, nhắc thêm chỉ thừa). */
+  private async voucherSkips(userIds: string[], vouchers: Map<string, BrandVoucher>): Promise<Map<string, Set<string>>> {
     const out = new Map<string, Set<string>>();
+    if (userIds.length === 0 || vouchers.size === 0) return out;
+    const couponIds = [...vouchers.values()].map((v) => v.couponId);
+    const [claims, redemptions] = await Promise.all([
+      this.prisma.couponClaim.findMany({ where: { userId: { in: userIds }, couponId: { in: couponIds } }, select: { userId: true, couponId: true } }),
+      this.prisma.couponRedemption.groupBy({ by: ['userId', 'couponId'], where: { userId: { in: userIds }, couponId: { in: couponIds } }, _count: { _all: true } }),
+    ]);
+    const add = (userId: string, couponId: string) => out.set(userId, (out.get(userId) ?? new Set<string>()).add(couponId));
+    for (const c of claims) add(c.userId, c.couponId);
+    const limit = new Map([...vouchers.values()].map((v) => [v.couponId, v.perUserLimit] as const));
+    for (const r of redemptions) if (r._count._all >= (limit.get(r.couponId) ?? 1)) add(r.userId, r.couponId);
+    return out;
+  }
+
+  /** Món đã nêu trong bản tin của từng khách trong `BRAND_DIGEST_SEEN_DAYS` ngày (đọc `data.product_ids` của log trong app). */
+  private async seenProducts(userIds: string[], now: Date, withCoupons: boolean): Promise<Map<string, { products: Set<string>; coupons: Set<string> }>> {
+    const out = new Map<string, { products: Set<string>; coupons: Set<string> }>();
     if (userIds.length === 0) return out;
+    const entry = (userId: string) => {
+      const e = out.get(userId) ?? { products: new Set<string>(), coupons: new Set<string>() };
+      out.set(userId, e);
+      return e;
+    };
     const logs = await this.prisma.notificationLog.findMany({
       where: { userId: { in: userIds }, templateCode: BRAND_FOLLOW_DIGEST_TEMPLATE, sentAt: { gte: new Date(now.getTime() - BRAND_DIGEST_SEEN_DAYS * 864e5) } },
       select: { userId: true, payload: true },
     });
     for (const l of logs) {
       const ids = (l.payload as { data?: { product_ids?: unknown } } | null)?.data?.product_ids;
-      if (typeof ids !== 'string') continue;
-      const set = out.get(l.userId) ?? new Set<string>();
-      for (const id of ids.split(',')) if (id) set.add(id);
-      out.set(l.userId, set);
+      if (typeof ids === 'string') for (const id of ids.split(',')) if (id) entry(l.userId).products.add(id);
+    }
+    // Mã đã nêu: không giới hạn ngày (tới hết thời gian giữ nhật ký), nhưng chỉ đọc khi có mã cấu hình và chỉ các log có coupon_ids.
+    if (withCoupons) {
+      const couponLogs = await this.prisma.notificationLog.findMany({
+        where: { userId: { in: userIds }, templateCode: BRAND_FOLLOW_DIGEST_TEMPLATE, payload: { path: ['data', 'coupon_ids'], string_contains: '' } },
+        select: { userId: true, payload: true },
+      });
+      for (const l of couponLogs) {
+        const ids = (l.payload as { data?: { coupon_ids?: unknown } } | null)?.data?.coupon_ids;
+        if (typeof ids === 'string') for (const id of ids.split(',')) if (id) entry(l.userId).coupons.add(id);
+      }
     }
     return out;
   }
 
   /** Dựng và gửi bản tin của một khách; false khi không còn món nào chưa nêu. */
-  private async digestOne(f: Follower, byBrand: Map<string, DigestCandidate[]>, seen: Set<string>, now: Date): Promise<boolean> {
+  private async digestOne(
+    f: Follower,
+    byBrand: Map<string, DigestCandidate[]>,
+    seen: Set<string>,
+    now: Date,
+    vouchers: Map<string, BrandVoucher>,
+    seenCoupons: Set<string>,
+  ): Promise<boolean> {
     const newSince = now.getTime() - BRAND_DIGEST_NEW_DAYS * 864e5;
     const fresh: DigestCandidate[] = [];
     const onSale: DigestCandidate[] = [];
@@ -205,21 +317,34 @@ export class BrandFollowDigestService {
         else if (c.discountPct >= BRAND_DIGEST_MIN_DISCOUNT_PCT) onSale.push(c);
       }
     }
-    if (fresh.length === 0 && onSale.length === 0) return false;
+    const offers = f.brandIds.flatMap((b) => {
+      const v = vouchers.get(b);
+      return v && !seenCoupons.has(v.couponId) ? [v] : [];
+    });
+    if (fresh.length === 0 && onSale.length === 0 && offers.length === 0) return false;
     // Chỉ nêu (và đếm) đúng số món sẽ được ghi vào `product_ids`: món vượt trần không bị tính vào lời tin mà không được nhớ là đã nêu (ngày sau sẽ nêu nốt, không lặp).
     const keep = new Set([...fresh, ...onSale].slice(0, MAX_IDS_IN_DATA).map((c) => c.id));
     const freshKept = fresh.filter((c) => keep.has(c.id));
     const onSaleKept = onSale.filter((c) => keep.has(c.id));
     const picked = [...freshKept, ...onSaleKept];
-    const brands = [...new Map(picked.map((c) => [c.brandId, c])).values()];
+    const offerKept = offers.slice(0, 1);
+    const brands = [
+      ...new Map(
+        [...picked.map((c) => ({ brandId: c.brandId, brandName: c.brandName, brandSlug: c.brandSlug })), ...offerKept.map((v) => ({ brandId: v.brandId, brandName: v.brandName, brandSlug: v.brandSlug }))].map(
+          (c) => [c.brandId, c] as const,
+        ),
+      ).values(),
+    ];
     const names = brands.slice(0, MAX_BRAND_NAMES).map((b) => b.brandName);
     const more = brands.length - names.length;
     const who = more > 0 ? `${names.join(', ')} và ${more} thương hiệu khác` : names.join(', ');
     const parts = [freshKept.length > 0 ? `${freshKept.length} món mới` : null, onSaleKept.length > 0 ? `${onSaleKept.length} món đang giảm giá` : null].filter(Boolean);
+    const voucherText = offerKept.length > 0 ? `mã ${offerKept[0]!.code} ${offerKept[0]!.label} cho người theo dõi (nhập ở giỏ hàng)` : null;
     const data: Record<string, string> = {
-      summary: `${who} có ${parts.join(' và ')}`,
+      summary: parts.length > 0 ? `${who} có ${parts.join(' và ')}${voucherText ? `, kèm ${voucherText}` : ''}` : `${who} có ${voucherText}`,
       product_ids: picked.map((c) => c.id).join(','),
     };
+    if (offerKept.length > 0) data.coupon_ids = offerKept[0]!.couponId;
     // Một nhãn duy nhất thì tin dẫn tới trang nhãn; nhiều nhãn thì về Trang chủ (không chọn thay khách).
     if (brands.length === 1) data.brand_slug = brands[0]!.brandSlug;
     await this.notifications.notify(f.userId, BRAND_FOLLOW_DIGEST_TEMPLATE, data, { dedupeKey: brandDigestDedupeKey(now), inAppOnly: true });
