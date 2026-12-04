@@ -141,7 +141,7 @@ export default function RefillDealsPage() {
                     <PdpRefillOffer
                       view={row.view}
                       surface="landing"
-                      compactLine={compact ? `${refillLandingBottleCaption(row)} · ${formatVnd(row.view.price)}` : undefined}
+                      compactLine={compact ? { bottle: refillLandingBottleCaption(row), price: formatVnd(row.view.price) } : undefined}
                       busy={busy === row.view.variationId}
                       blocked={busy !== null && busy !== row.view.variationId}
                       onAdd={(v) => void refill.add(v, addButtonOf(i))}

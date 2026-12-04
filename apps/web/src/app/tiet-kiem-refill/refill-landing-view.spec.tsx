@@ -146,8 +146,10 @@ describe('RefillLandingView: hàng gọn sau cờ catalog.refill_variant_ui_enab
     const c = await mount(LANDING, true);
     const rows = rowsOf(c);
     expect(rows).toHaveLength(2);
-    expect(rows[0]!.querySelector('[data-testid="pdp-refill-line"]')?.textContent).toBe('Thay cho Nước rửa chén a 500ml · 200.000đ');
-    expect(rows[1]!.querySelector('[data-testid="pdp-refill-line"]')?.textContent).toBe('Thay cho Nước rửa chén c 500ml · 230.000đ');
+    expect(rows[0]!.querySelector('[data-testid="pdp-refill-line-bottle"]')?.textContent).toBe('Thay cho Nước rửa chén a 500ml');
+    expect(rows[0]!.querySelector('[data-testid="pdp-refill-line-price"]')?.textContent).toBe('200.000đ');
+    expect(rows[1]!.querySelector('[data-testid="pdp-refill-line-bottle"]')?.textContent).toBe('Thay cho Nước rửa chén c 500ml');
+    expect(rows[1]!.querySelector('[data-testid="pdp-refill-line-price"]')?.textContent).toBe('230.000đ');
     for (const row of rows) {
       expect(row.querySelectorAll('button')).toHaveLength(1);
       expect(row.querySelector('button')?.textContent).toBe('+ Thêm');

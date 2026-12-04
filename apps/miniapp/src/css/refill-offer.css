@@ -51,6 +51,9 @@
   line-height: var(--type-caption-lh);
   overflow-wrap: anywhere;
 }
+/* Hàng gọn (trang Tiết kiệm với Refill): tên chai cắt "…", giá luôn hiện đủ. */
+.tubu-refill-offer-line .tubu-refill-offer-bottle { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tubu-refill-offer-line .tubu-refill-offer-price { white-space: nowrap; color: var(--color-text-secondary); font-size: var(--type-caption-size); line-height: var(--type-caption-lh); font-variant-numeric: tabular-nums; }
 .tubu-refill-offer-add.zaui-btn {
   flex: 0 0 auto;
   min-width: 44px;

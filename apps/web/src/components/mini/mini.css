@@ -1286,6 +1286,9 @@
   color: var(--color-text-brand); font-size: var(--type-body-sm-size); line-height: var(--type-body-sm-lh); font-weight: var(--type-label-weight);
 }
 .tubu-refill-offer-meta { color: var(--color-text-secondary); font-size: var(--type-caption-size); line-height: var(--type-caption-lh); overflow-wrap: anywhere; }
+/* Hàng gọn (trang Tiết kiệm với Refill): tên chai cắt "…", giá luôn hiện đủ. */
+.tubu-refill-offer-line .tubu-refill-offer-bottle { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tubu-refill-offer-line .tubu-refill-offer-price { white-space: nowrap; color: var(--color-text-secondary); font-size: var(--type-caption-size); line-height: var(--type-caption-lh); font-variant-numeric: tabular-nums; }
 .tubu-refill-offer-add.zaui-btn { flex: 0 0 auto; min-width: 44px; height: 44px; padding: 0 var(--space-inline-md); }
 
 /* ── Nhắc mã sắp mở khoá dưới thanh Miễn phí giao hàng (W44B, CartVoucherHintStrip): chữ + thanh (+ nút "Mua thêm" 44px). Nút `.tubu-vhint-cta` cũng dùng cho "Áp dụng" ở hàng mã chân dính. ── */
