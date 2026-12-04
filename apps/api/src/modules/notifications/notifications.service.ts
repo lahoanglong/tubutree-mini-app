@@ -17,7 +17,7 @@ import { maskFreeTextForCustomer } from './notification-free-text';
 import { startOfNextVnMonth, startOfVnMonth, VN_OFFSET_MS } from '../../common/vn-time';
 import { getTemplateCached } from './notification-template-cache';
 import { NOTIFICATION_DISMISSED } from './notification-feed.service';
-import { isAllowedByPrefs, isSuppressedWhileDeletionPending, notificationCategory, type NotificationPrefs } from './notification-categories';
+import { isAllowedByPrefs, isSuppressedWhileDeletionPending, notificationCategory, promoAllowed, PROMO_REQUIRE_CONFIRMED_KEY, type NotificationPrefs } from './notification-categories';
 import { hasPendingDeletionRequest } from './pending-deletion';
 import { MARKETING_TEMPLATE_CODES } from './notification-templates-admin.service';
 import { captureServerError } from '../../config/sentry';
@@ -259,7 +259,7 @@ export class NotificationsService {
     }
     const tpl = await getTemplateCached(this.prisma, templateCode);
     // Chỉ các cột dưới đây được dùng: số điện thoại cho ZNS và ba cờ nhóm tin của isAllowedByPrefs.
-    const user = await this.prisma.user.findUnique({ where: { id: userId }, select: { phone: true, isBlocked: true, notifyPromo: true, notifyGarden: true, notifySocial: true } });
+    const user = await this.prisma.user.findUnique({ where: { id: userId }, select: { phone: true, isBlocked: true, notifyPromo: true, notifyPromoAt: true, notifyGarden: true, notifySocial: true } });
     if (!isAllowedByPrefs(templateCode, user)) {
       this.logger.debug(`Bỏ qua ${templateCode} cho ${userId}: khách đã tắt nhóm tin này.`);
       return;
@@ -309,6 +309,12 @@ export class NotificationsService {
     // mẫu chưa gắn mã ZNS riêng.
     const znsTemplateId = (tpl?.channel === 'ZNS' && tpl.zaloTemplateId) || opts.znsTemplateId || null;
     if (user?.phone && znsTemplateId && !opts.inAppOnly) {
+      // Cổng đồng ý (TB-07, cờ notify.promo_require_confirmed_enabled, mặc định tắt): tin tiếp thị ngoài app chỉ đi khi khách có mốc đồng ý. Tin trong app đã lưu ở trên.
+      if (notificationCategory(templateCode) === 'PROMO' && !promoAllowed(user, await this.promoRequireConfirmed())) {
+        this.promoZnsBlocked++;
+        this.logger.log(`Chặn ZNS ${templateCode}: khách chưa có mốc đồng ý nhận tin khuyến mãi (đã chặn ${this.promoZnsBlocked} tin từ lúc khởi động).`);
+        return;
+      }
       // MSS đang giữ hoặc đã gửi tin Zalo của sự kiện đơn này: ZNS hoãn, đường lui của MSS gửi nếu MSS không gửi được.
       const znsData = znsTemplateData(data, tpl?.bodyTemplate);
       if (this.mssZnsHold && (await this.mssZnsHold.holdZns(userId, templateCode, znsData, znsTemplateId))) return;
@@ -960,6 +966,32 @@ export class NotificationsService {
         await new Promise((resolve) => setTimeout(resolve, delays[attempt]));
       }
     }
+  }
+
+  /** Số tin ZNS khuyến mãi bị cổng đồng ý chặn từ lúc tiến trình khởi động (chỉ để log/quan sát; không lưu DB). */
+  private promoZnsBlocked = 0;
+
+  /** Cờ cổng đồng ý tin khuyến mãi (mặc định tắt; đọc lỗi hoặc không có config = tắt như cũ). */
+  async promoRequireConfirmed(): Promise<boolean> {
+    if (!this.config) return false;
+    try {
+      return (await this.config.get<unknown>(PROMO_REQUIRE_CONFIRMED_KEY, false)) === true;
+    } catch {
+      return false;
+    }
+  }
+
+  /**
+   * Chỉ đọc, cho admin: số khách đang bật nhận khuyến mãi (mặc định từ trước) nhưng chưa có mốc đồng ý, tức số khách sẽ NGỪNG nhận ZNS khuyến mãi và
+   * nhắc mua lại khi bật cổng. `notBlocked` bỏ tài khoản đã khoá (vốn không nhận tin).
+   */
+  async promoConsentGap(): Promise<{ flagEnabled: boolean; notifyPromoWithoutConfirmation: number; notBlocked: number; znsBlockedSinceStart: number }> {
+    const [flagEnabled, total, notBlocked] = await Promise.all([
+      this.promoRequireConfirmed(),
+      this.prisma.user.count({ where: { notifyPromo: true, notifyPromoAt: null } }),
+      this.prisma.user.count({ where: { notifyPromo: true, notifyPromoAt: null, isBlocked: false } }),
+    ]);
+    return { flagEnabled, notifyPromoWithoutConfirmation: total, notBlocked, znsBlockedSinceStart: this.promoZnsBlocked };
   }
 
   /**

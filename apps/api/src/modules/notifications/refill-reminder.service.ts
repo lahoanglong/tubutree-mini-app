@@ -17,17 +17,19 @@ import {
   REFILL_REMINDER_ZNS_KEY,
   pickRefillReminder,
   refillReminderDedupeKey,
+  refillReminderConsentMissing,
   refillReminderOptedOut,
   refillReminderWindow,
   type RefillReminderDecision,
 } from './refill-reminder.rules';
+import { PROMO_REQUIRE_CONFIRMED_KEY } from './notification-categories';
 
 export type RefillReminderRun =
   | { skipped: 'OFF' | 'RUNNING' | 'LOCKED' | 'ERROR' }
-  | { sent: number; reordered: number; optedOut: number; nudged: number; capped: number; noPair: number; failed: number };
+  | { sent: number; reordered: number; optedOut: number; nudged: number; capped: number; noPair: number; failed: number; noConsent: number };
 
 /** TAKEN: lượt khác (instance khác) đã nhận đơn này trước. */
-type Outcome = RefillReminderDecision['outcome'] | 'SENT' | 'FAILED' | 'TAKEN';
+type Outcome = RefillReminderDecision['outcome'] | 'SENT' | 'FAILED' | 'TAKEN' | 'NO_CONSENT';
 
 interface DueOrder {
   id: string;
@@ -100,7 +102,7 @@ export class RefillReminderService {
   }
 
   private async runOnce(now: Date): Promise<Exclude<RefillReminderRun, { skipped: string }>> {
-    const stats = { sent: 0, reordered: 0, optedOut: 0, nudged: 0, capped: 0, noPair: 0, failed: 0 };
+    const stats = { sent: 0, reordered: 0, optedOut: 0, nudged: 0, capped: 0, noPair: 0, failed: 0, noConsent: 0 };
     const pairs = await loadRefillPairTable(this.prisma, this.config);
     if (pairs.size === 0) return stats;
     const zns = await this.flag(REFILL_REMINDER_ZNS_KEY);
@@ -146,6 +148,7 @@ export class RefillReminderService {
         else if (outcome === 'NUDGED') stats.nudged++;
         else if (outcome === 'CAPPED') stats.capped++;
         else if (outcome === 'NO_PAIR') stats.noPair++;
+        else if (outcome === 'NO_CONSENT') stats.noConsent++;
         else if (outcome === 'FAILED') stats.failed++;
       }
       total += orders.length;
@@ -186,8 +189,10 @@ export class RefillReminderService {
 
     const user = await this.prisma.user.findUnique({
       where: { id: o.userId },
-      select: { notifyPromo: true, notifyOrderZalo: true, notifyOrderZaloSource: true, isBlocked: true },
+      select: { notifyPromo: true, notifyPromoAt: true, notifyOrderZalo: true, notifyOrderZaloSource: true, isBlocked: true },
     });
+    // Cổng đồng ý (TB-07, cờ tắt mặc định): chưa có mốc đồng ý thì bỏ qua, không ghi gì (khác OPTED_OUT, xem refillReminderConsentMissing).
+    if (user && !refillReminderOptedOut(user) && refillReminderConsentMissing(user, await this.flag(PROMO_REQUIRE_CONFIRMED_KEY))) return 'NO_CONSENT';
     const refillIds = [...new Set(bottleIds.map((id) => pairs.get(id)!))];
     const reordered = await this.prisma.$queryRaw<{ id: string }[]>`
       SELECT DISTINCT v."productId" AS id

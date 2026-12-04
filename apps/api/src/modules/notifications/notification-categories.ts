@@ -71,3 +71,22 @@ export function isAllowedByPrefs(templateCode: string, user: (Partial<Notificati
   if (category === 'GARDEN') return (SOCIAL_CODES.has(templateCode) ? (user?.notifySocial ?? user?.notifyGarden) : user?.notifyGarden) === true;
   return true;
 }
+
+/**
+ * Config `notify.promo_require_confirmed_enabled` (mặc định TẮT, TB-07): bật thì tin tiếp thị kênh NGOÀI app (ZNS) và nhắc mua lại chỉ gửi cho khách
+ * đã có mốc đồng ý `notifyPromoAt`. `notifyPromo` mặc định true từ trước nên một mình nó không chứng minh khách đã đồng ý; tin trong app và tin
+ * đơn hàng không bị cổng này chặn.
+ */
+export const PROMO_REQUIRE_CONFIRMED_KEY = 'notify.promo_require_confirmed_enabled';
+
+/**
+ * Hàm chung cho mọi nơi gửi tin tiếp thị ngoài app. Cờ tắt: như cũ (chỉ cần notifyPromo === true). Cờ bật: còn cần mốc `notifyPromoAt` khác null;
+ * thiếu cột (select quên lấy) tính là chưa có mốc nên chặn, không bao giờ cho qua nhầm.
+ */
+export function promoAllowed(
+  user: { notifyPromo?: boolean; notifyPromoAt?: Date | string | null } | null | undefined,
+  requireConfirmed: boolean,
+): boolean {
+  if (user?.notifyPromo !== true) return false;
+  return !requireConfirmed || user.notifyPromoAt != null;
+}
