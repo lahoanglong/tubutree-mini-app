@@ -12,6 +12,7 @@ import { EmailOtpMailer } from './email-otp.mailer';
 import { EMAIL_OTP_STORE, MemoryEmailOtpStore } from './email-otp.store';
 import { EmailOtpService } from './email-otp.service';
 import { GoogleOAuthService } from './google-oauth.service';
+import { PhoneOtpService } from './phone-otp.service';
 import { WebLoginController } from './web-login.controller';
 
 /**
@@ -43,6 +44,7 @@ async function bootApp(): Promise<{ app: INestApplication; base: string }> {
     providers: [
       { provide: AuthService, useValue: { loginWithVerifiedEmail: jest.fn().mockResolvedValue(LOGIN) } },
       { provide: EmailOtpService, useValue: otp },
+      { provide: PhoneOtpService, useValue: {} },
       { provide: GoogleOAuthService, useValue: { configured: () => false } },
       { provide: APP_GUARD, useClass: AppThrottlerGuard },
     ],
@@ -150,6 +152,7 @@ describe('w81-06: nhiều trình duyệt xin mã cho cùng một email không v�
       controllers: [WebLoginController],
       providers: [
         EmailOtpService,
+        { provide: PhoneOtpService, useValue: {} },
         { provide: EmailOtpMailer, useValue: mailer },
         { provide: EMAIL_OTP_STORE, useValue: new MemoryEmailOtpStore(() => now) },
         { provide: AuthService, useValue: { loginWithVerifiedEmail: jest.fn().mockResolvedValue(LOGIN) } },

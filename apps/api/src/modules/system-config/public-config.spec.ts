@@ -250,6 +250,9 @@ describe('buildPublicConfig — đăng nhập web không cần Zalo (Email, Goog
     'EMAIL_OTP_PROVIDER',
     'RESEND_API_KEY',
     'EMAIL_OTP_FROM',
+    'PHONE_OTP_ENABLED',
+    'PHONE_OTP_SENDER',
+    'NODE_ENV',
   ] as const;
   let saved: Record<string, string | undefined>;
   beforeEach(() => {
@@ -277,6 +280,20 @@ describe('buildPublicConfig — đăng nhập web không cần Zalo (Email, Goog
     expect(cfg.googleLoginConfigured).toBe(true);
     expect(JSON.stringify(cfg)).not.toContain('gsecret-should-not-leak');
     expect(JSON.stringify(cfg)).not.toContain('cid.apps.googleusercontent.com');
+  });
+
+  it('phoneLoginConfigured: mặc định false; bật cờ nhưng chỉ có ZNS nháp → false; cờ + nhà gửi giả (không production) → true; production không bao giờ nhận gửi giả', async () => {
+    expect((await build({})).phoneLoginConfigured).toBe(false);
+    process.env.PHONE_OTP_ENABLED = 'true';
+    expect((await build({})).phoneLoginConfigured).toBe(false);
+    process.env.PHONE_OTP_SENDER = 'fake';
+    process.env.NODE_ENV = 'test';
+    expect((await build({})).phoneLoginConfigured).toBe(true);
+    process.env.NODE_ENV = 'production';
+    expect((await build({})).phoneLoginConfigured).toBe(false);
+    process.env.NODE_ENV = 'test';
+    delete process.env.PHONE_OTP_ENABLED;
+    expect((await build({})).phoneLoginConfigured).toBe(false);
   });
 
   it('SMTP Gmail đủ (như PROD) → emailLoginConfigured true, không lộ mật khẩu', async () => {

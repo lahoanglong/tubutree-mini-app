@@ -27,7 +27,7 @@ import { REFERRAL_VIRAL_ENABLED_KEY } from '../referral/viral-config';
 import { MOBILE_MINIAPP_REDIRECT_KEY } from './mobile-miniapp-redirect';
 import { LOGIN_ZALO_FIRST_KEY } from './login-zalo-first';
 import { ZALO_LINK_PUBLIC_KEY } from './zalo-link-public';
-import { emailLoginConfigured, googleLoginConfigured, turnstileSiteKey } from '../auth/web-login/web-login-config';
+import { emailLoginConfigured, googleLoginConfigured, phoneLoginConfigured, turnstileSiteKey } from '../auth/web-login/web-login-config';
 import { SALE_1212_ENABLED_KEY } from '../campaigns/sale-1212';
 import { SEASONAL_THEME_FALLBACK, SEASONAL_THEME_KEY, normalizeSeasonalTheme } from './seasonal-theme';
 
@@ -329,6 +329,8 @@ export async function buildPublicConfig(config: SystemConfigService, loadTiers: 
     // Chỉ boolean, không lộ khoá nào. API cũ không trả thì web coi như tắt.
     emailLoginConfigured: emailLoginConfigured(),
     googleLoginConfigured: googleLoginConfigured(),
+    // Đăng nhập bằng mã gửi tới SĐT: chỉ true khi PHONE_OTP_ENABLED bật và có nhà gửi gửi được thật. Chỉ boolean.
+    phoneLoginConfigured: phoneLoginConfigured(),
     // Khoá công khai Cloudflare Turnstile cho ô kiểm tra chống spam trước khi gửi mã email; null khi máy chủ không bắt kiểm tra
     // (TURNSTILE_ENABLED tắt hoặc thiếu khoá) thì web không tải script Cloudflare. Khoá bí mật không bao giờ ra đây.
     turnstileSiteKey: turnstileSiteKey(),
