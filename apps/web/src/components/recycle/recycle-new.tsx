@@ -5,6 +5,8 @@ import type { ReactNode } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
+import { wasteCollectGuideOn } from '@tubutree/app-core/refill/refill-api';
+import { wastePickupCardLine } from '@tubutree/app-core/waste-collect-guide';
 import type {
   WasteCreateRequest,
   WasteLineInput,
@@ -647,7 +649,10 @@ export function RecycleNew() {
             <p className="text-xs text-stone-600">{`Mỗi kiện tối đa ${me.parcelLimits.maxWeightKg} kg, cạnh dài tối đa ${me.parcelLimits.maxEdgeCm} cm. Hàng gửi về kho không hoàn lại. Kiện còn cước phải trả khi nhận bị kho từ chối ngay ở cửa.`}</p>
           )}
           {m === 'PICKUP' && (
-            <p className="text-xs text-stone-600">{`Mỗi kiện tối đa ${me.parcelLimits.maxWeightKg} kg, cạnh dài tối đa ${me.parcelLimits.maxEdgeCm} cm.`}</p>
+            <p className="text-xs text-stone-600" data-testid="waste-pickup-limit">
+              {/* Cờ `waste.collect_guide_enabled` bật và máy chủ gửi `laneLimits`: cân theo đơn mua, tối đa số của thu tận nhà (không dùng giới hạn kiện bưu kiện `parcelLimits`). Tắt thì chữ cũ. */}
+              {(wasteCollectGuideOn(cfg) ? wastePickupCardLine(me.laneLimits) : null) ?? `Mỗi kiện tối đa ${me.parcelLimits.maxWeightKg} kg, cạnh dài tối đa ${me.parcelLimits.maxEdgeCm} cm.`}
+            </p>
           )}
           {m === 'MAIL_IN' && pv && feeExceedsPoints(pv) && (
             <div className="flex flex-col gap-2">

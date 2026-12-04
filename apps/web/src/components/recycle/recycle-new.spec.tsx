@@ -441,6 +441,33 @@ describe('bước 2: chọn cách giao (§4.3)', () => {
     expect(mail.parentElement?.textContent).toContain('Mỗi kiện tối đa 10 kg, cạnh dài tối đa 60 cm. Hàng gửi về kho không hoàn lại. Kiện còn cước phải trả khi nhận bị kho từ chối ngay ở cửa.');
     expect(c.textContent?.match(/Kiện còn cước phải trả khi nhận/g)).toHaveLength(1);
   });
+  describe('thẻ Thu kèm đơn: dòng cân (W376, cờ waste.collect_guide_enabled)', () => {
+    const pickupLine = (c: HTMLElement) => c.querySelector<HTMLElement>('[data-testid="waste-pickup-limit"]')?.textContent;
+
+    it('cờ tắt: chữ cũ (giới hạn kiện bưu kiện 10 kg, cạnh dài 60 cm)', async () => {
+      state.me = makeWasteMe({ laneFlags: { dropoff: true, mailin: true, pickup: true }, laneLimits: { pickup: { minWeightKg: 0.5, maxWeightKg: 7 } } });
+      atStep2();
+      const c = await mount();
+      expect(pickupLine(c)).toBe('Mỗi kiện tối đa 10 kg, cạnh dài tối đa 60 cm.');
+    });
+
+    it('cờ bật + me.laneLimits: "Theo cân nặng đơn mua, tối đa 7 kg." (số của thu tận nhà, KHÔNG dùng parcelLimits 10 kg của gửi bưu kiện); thẻ Gửi về kho vẫn nói giới hạn kiện', async () => {
+      state.config = { ...state.config, wasteCollectGuideEnabled: true };
+      state.me = makeWasteMe({ laneFlags: { dropoff: true, mailin: true, pickup: true }, laneLimits: { pickup: { minWeightKg: 0.5, maxWeightKg: 7 } } });
+      atStep2();
+      const c = await mount();
+      expect(pickupLine(c)).toBe('Theo cân nặng đơn mua, tối đa 7 kg.');
+      expect(pickupLine(c)).not.toContain('10 kg');
+      expect(method(c, 'MAIL_IN').parentElement?.textContent).toContain('Mỗi kiện tối đa 10 kg, cạnh dài tối đa 60 cm.');
+    });
+
+    it('cờ bật nhưng máy chủ chưa gửi laneLimits (API cũ): giữ chữ cũ, không bịa số', async () => {
+      state.config = { ...state.config, wasteCollectGuideEnabled: true };
+      atStep2();
+      const c = await mount();
+      expect(pickupLine(c)).toBe('Mỗi kiện tối đa 10 kg, cạnh dài tối đa 60 cm.');
+    });
+  });
   it('giá trị điểm có thể thấp hơn phí → cảnh báo và lối thay thế đang bật', async () => {
     state.preview = (b) => preview((b as WastePreviewRequest).method === 'MAIL_IN' ? { feeEstimate: FEE, estimatedPoints: 40_000, pointsValueVnd: 40000 } : {});
     atStep2();

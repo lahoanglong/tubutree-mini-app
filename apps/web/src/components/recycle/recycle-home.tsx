@@ -5,9 +5,10 @@ import type { ReactNode } from 'react';
 import Link from 'next/link';
 import { useQuery } from '@tanstack/react-query';
 import { Info } from 'lucide-react';
-import type { WasteItemDTO, WasteMeDTO, WasteMethod } from '@tubutree/shared-types';
+import type { WasteItemDTO, WasteLaneLimits, WasteMeDTO, WasteMethod } from '@tubutree/shared-types';
 import { wasteCatalogueQuery, wasteMeQuery, wasteRequestsQuery } from '@tubutree/app-core/queries/waste';
-import { wasteRepeatOn } from '@tubutree/app-core/refill/refill-api';
+import { wasteCollectGuideOn, wasteRepeatOn } from '@tubutree/app-core/refill/refill-api';
+import { wasteCollectGuide } from '@tubutree/app-core/waste-collect-guide';
 import { lastCompletedRequest } from '@tubutree/app-core/refill/repeat-waste';
 import { pendingPointsBalanceLine, timelineCaption, wasteGuestCopy, wasteIntroCopy, wasteRulesSheetCopy } from '@tubutree/app-core/waste-copy';
 import { rewardsQuery } from '@tubutree/app-core/queries/loyalty';
@@ -87,8 +88,10 @@ const RULES_HREF = '/doi-rac/quy-dinh';
  * Khối "Cách đổi" (như Mini `HowTo`): tiêu đề + nút "ⓘ Thể lệ" mở sheet, dải 3 bước có biểu tượng, rồi nút chính (nếu có).
  * Câu đầy đủ từng bước và các cách giao nằm trong sheet để màn chính chỉ còn một hàng bước và một nút.
  */
-function HowTo({ methods = [], items, children }: { methods?: readonly WasteMethod[]; items?: readonly WasteItemDTO[]; children?: ReactNode }) {
+function HowTo({ methods = [], items, laneLimits, children }: { methods?: readonly WasteMethod[]; items?: readonly WasteItemDTO[]; laneLimits?: WasteLaneLimits; children?: ReactNode }) {
   const cfg = usePublicConfig();
+  // Hướng dẫn thu gom (cờ `waste.collect_guide_enabled`): dựng từ danh sách món và giới hạn máy chủ gửi; cờ tắt hay chưa có món thì không có `guide` (màn y như cũ).
+  const guide = wasteCollectGuideOn(cfg) && items && items.length > 0 ? wasteCollectGuide({ items, laneLimits }) : undefined;
   const [open, setOpen] = useState(false);
   return (
     <section className="tubu-waste-howto">
@@ -99,7 +102,7 @@ function HowTo({ methods = [], items, children }: { methods?: readonly WasteMeth
           {wasteRulesSheetCopy.button}
         </button>
       </div>
-      {cfg.isLoaded ? <WasteStepStrip flags={cfg.waste} /> : <Skeleton height={64} rounded="rounded-card" />}
+      {cfg.isLoaded ? <WasteStepStrip flags={cfg.waste} guide={guide} /> : <Skeleton height={64} rounded="rounded-card" />}
       {children}
       <WasteRulesSheet
         open={open}
@@ -107,6 +110,7 @@ function HowTo({ methods = [], items, children }: { methods?: readonly WasteMeth
         steps={wasteIntroCopy(cfg.waste).steps}
         methods={methods.map((m) => ({ label: METHOD_LABELS[m], line: METHOD_LINE[m] }))}
         items={itemRuleNotes(items ?? [])}
+        guide={guide}
         rulesHref={RULES_HREF}
       />
     </section>
@@ -378,7 +382,7 @@ export function RecycleHome() {
           </div>
 
           {methods.length > 0 && (
-            <HowTo methods={methods} items={items}>
+            <HowTo methods={methods} items={items} laneLimits={me.laneLimits}>
               {lastDone ? (
                 <RepeatWasteCard request={lastDone} methodLabel={METHOD_LABELS[lastDone.method]} items={me.items} methods={methods} newHref="/doi-rac/tao" />
               ) : (

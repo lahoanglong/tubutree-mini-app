@@ -125,3 +125,24 @@ describe('wasteCollectGuide(me): dựng từ me.items', () => {
     expect(wasteCollectGuide({} as never).accepted).toEqual([]);
   });
 });
+
+describe('wastePickupCardLine: dòng cân của thẻ Thu kèm đơn (W376)', () => {
+  it('"Theo cân nặng đơn mua, tối đa X kg." từ số máy chủ; đổi số thì đổi chữ; thiếu hay không hợp lệ thì null (nơi gọi giữ chữ cũ)', async () => {
+    const { wastePickupCardLine } = await import('./waste-collect-guide');
+    expect(wastePickupCardLine({ pickup: { minWeightKg: 0.5, maxWeightKg: 10 } })).toBe('Theo cân nặng đơn mua, tối đa 10 kg.');
+    expect(wastePickupCardLine({ pickup: { minWeightKg: 0.5, maxWeightKg: 7.5 } })).toBe('Theo cân nặng đơn mua, tối đa 7,5 kg.');
+    for (const bad of [undefined, null, {}, { pickup: { minWeightKg: 0, maxWeightKg: 0 } }]) expect(wastePickupCardLine(bad as never)).toBeNull();
+  });
+});
+
+describe('wasteCollectStripText: dải tóm tắt dưới ba bước (W376)', () => {
+  it('tên tối đa 4 món rồi "và N món nữa"; không món thì null', async () => {
+    const { wasteCollectStripText } = await import('./waste-collect-guide');
+    const accepted = (n: number) => Array.from({ length: n }, (_, i) => ({ id: `i${i}`, name: `Món ${i + 1}`, notes: [], hazardous: false }));
+    expect(wasteCollectStripText({ accepted: accepted(3) })).toBe('Món 1, Món 2, Món 3');
+    expect(wasteCollectStripText({ accepted: accepted(4) })).toBe('Món 1, Món 2, Món 3, Món 4');
+    expect(wasteCollectStripText({ accepted: accepted(7) })).toBe('Món 1, Món 2, Món 3, Món 4 và 3 món nữa');
+    expect(wasteCollectStripText({ accepted: accepted(3) }, 2)).toBe('Món 1, Món 2 và 1 món nữa');
+    expect(wasteCollectStripText({ accepted: [] })).toBeNull();
+  });
+});
