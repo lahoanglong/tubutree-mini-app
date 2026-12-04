@@ -270,6 +270,7 @@ const EXPECTED: Record<string, Access> = {
   'PATCH /admin/catalog-products/:id/quantity-tiers': ADMIN_ONLY,
   'POST /admin/products/:id/story-assets/extract': ADMIN_ONLY,
   'POST /admin/products/:id/story-config/generate': ADMIN_ONLY,
+  'POST /admin/products/:id/story-config/generate-v2': ADMIN_ONLY,
   'GET /admin/ai-advisor/stats': ADMIN_ONLY,
   'GET /admin/campaign-readiness': ADMIN_ONLY,
   'GET /admin/catalog-quality/audit': ADMIN_ONLY,
