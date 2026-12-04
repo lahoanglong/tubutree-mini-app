@@ -229,7 +229,9 @@ export class AffiliateService {
 
     return {
       isAffiliate: access.hasAccess,
-      canRegister: canRegisterAsAffiliate(user.role) && !user.affiliateRevokedAt,
+      // Tài khoản chỉ OTP bị register từ chối: báo trước để web không mở form (chữ nhập sẽ mất).
+      canRegister: canRegisterAsAffiliate(user.role) && !user.affiliateRevokedAt && !(user.role === 'CUSTOMER' && isOtpOnlyAccount(user)),
+      registerBlockedReason: user.role === 'CUSTOMER' && isOtpOnlyAccount(user) ? ('OTP_ONLY' as const) : null,
       canOrderForCustomer: canPlaceOrderForCustomer(user.role),
       canOpenStorefront: access.canOpenStorefront,
       referralCode: user.referralCode,

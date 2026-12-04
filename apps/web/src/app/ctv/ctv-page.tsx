@@ -6,7 +6,7 @@ import { BackAwareLink } from '@/components/back-aware-link';
 import dynamic from 'next/dynamic';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { BadgePercent, ChevronRight, GraduationCap, Handshake, Landmark, Link2, QrCode, Receipt, Store, TrendingUp, Wallet } from 'lucide-react';
-import { createAffiliateLink, registerAffiliate, type AffiliatePayout, type Commission } from '@tubutree/app-core/api/affiliate';
+import { OTP_ONLY_ROLE_TEXT, createAffiliateLink, registerAffiliate, type AffiliatePayout, type Commission } from '@tubutree/app-core/api/affiliate';
 import {
   affiliateCommissionsQuery,
   affiliateDashboardQuery,
@@ -154,7 +154,7 @@ export default function CtvPage({ guestLanding }: { guestLanding?: ReactNode }) 
   else if (meQ.isError && !meQ.data) body = <ErrorState message={errText(meQ.error)} onRetry={() => meQ.refetch()} />;
   else if (meQ.data?.isAffiliate) body = <Dashboard />;
   // Đại lý/nhân viên không đăng ký CTV một chạm được (API từ chối): đưa form đăng ký là ngõ cụt.
-  else if (meQ.data?.canRegister === false) body = <CannotRegister />;
+  else if (meQ.data?.canRegister === false) body = <CannotRegister otpOnly={meQ.data.registerBlockedReason === 'OTP_ONLY'} />;
   else {
     narrow = true;
     body = <RegisterGate />;
@@ -167,12 +167,12 @@ export default function CtvPage({ guestLanding }: { guestLanding?: ReactNode }) 
   );
 }
 
-function CannotRegister() {
+function CannotRegister({ otpOnly }: { otpOnly: boolean }) {
   return (
     <div className="rounded-card border border-stone-200 bg-stone-0 p-8 text-center shadow-card">
       <h2 className="font-display text-base font-semibold text-stone-900">Tài khoản này không đăng ký CTV được</h2>
       <p className="mx-auto mt-1 max-w-sm text-sm text-stone-600">
-        Màn hoa hồng CTV hiện khi tài khoản đã có gian hàng CTV hoặc đã có hoa hồng.
+        {otpOnly ? OTP_ONLY_ROLE_TEXT : 'Màn hoa hồng CTV hiện khi tài khoản đã có gian hàng CTV hoặc đã có hoa hồng.'}
       </p>
       <Link href="/tai-khoan" className={`${ui.btnPrimary} mt-4`}>
         Về Hồ sơ

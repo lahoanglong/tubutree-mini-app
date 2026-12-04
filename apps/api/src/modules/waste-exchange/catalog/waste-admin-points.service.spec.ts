@@ -1,3 +1,4 @@
+import { OTP_ONLY_ROLE_MESSAGE } from '../../../common/real-user';
 import { BadRequestException, ConflictException, ForbiddenException, NotFoundException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PARTNER_STORE_WHERE } from '../../merchant/partner-store';
@@ -564,6 +565,11 @@ describe('WasteAdminPointsService', () => {
       const g = staffSetup();
       g.user.findUnique.mockResolvedValue(null);
       await expectHttp(g.svc.addStaff('a1', 'p1', { userId: 'zz', role: 'STAFF' }), NotFoundException, 'Không tìm thấy người dùng.');
+
+      const otp = staffSetup();
+      otp.user.findUnique.mockResolvedValue({ id: 'o1', isBlocked: false, mergedIntoId: null, phone: '0912345678', phoneVerifiedAt: new Date(), zaloId: null });
+      await expectHttp(otp.svc.addStaff('a1', 'p1', { userId: 'o1', role: 'STAFF' }), BadRequestException, OTP_ONLY_ROLE_MESSAGE);
+      expect(otp.wastePointStaff.create).not.toHaveBeenCalled();
 
       const m = staffSetup();
       m.user.findUnique.mockResolvedValue({ id: 'o1', isBlocked: false, mergedIntoId: 'o2', phone: '0912345678', zaloId: 'z_o1' });

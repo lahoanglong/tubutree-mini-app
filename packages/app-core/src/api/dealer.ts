@@ -19,6 +19,8 @@ export interface DealerMe {
   hasPartnerStorefront?: boolean;
   /** Luật đơn sỉ do máy chủ cấu hình; thiếu thì màn đặt đơn không tự tính phí/tối thiểu. */
   orderRules?: DealerOrderRules;
+  /** 'OTP_ONLY': tài khoản chỉ đăng nhập bằng SMS, nộp hồ sơ sẽ bị từ chối nên không mở form. Thiếu khi API cũ. */
+  applyBlocked?: 'OTP_ONLY' | null;
   /** Lý do admin từ chối hồ sơ gần nhất (chỉ có khi status REJECTED). */
   rejectionReason?: string | null;
 }

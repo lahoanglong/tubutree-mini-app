@@ -15,7 +15,7 @@ export function isZaloAccountId(zaloId: string | null | undefined): zaloId is st
  * đại lý hay nhân viên: SIM tái cấp sẽ chiếm tiền/quyền, và đổi vai trò xong thì OTP từ chối đăng nhập (khoá chính chủ). Chờ có đường liên kết Zalo.
  */
 export const OTP_ONLY_ROLE_MESSAGE =
-  'Tài khoản này chỉ đăng nhập bằng mã SMS nên chưa thể làm CTV, đại lý hay nhân viên. Người dùng cần liên kết Zalo trước (liên hệ CSKH).';
+  'Tài khoản này chỉ đăng nhập bằng mã SMS nên chưa thể làm CTV, đại lý hay nhân viên. Cần liên kết Zalo trước; hiện chưa có cách tự liên kết nên tính năng này chưa mở cho tài khoản này.';
 export function isOtpOnlyAccount(u: { zaloId?: string | null; phone?: string | null } | null | undefined): boolean {
   return !!u && u.zaloId === null && !!u.phone;
 }
