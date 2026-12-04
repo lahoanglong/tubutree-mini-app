@@ -72,3 +72,17 @@ insert into analytics_events (id, "eventId", "eventName", "occurredAt", platform
  ('e3','e3','order_place_failed','2026-12-12 04:00','miniapp','{"step":"quote","errorCode":"PRICE_CHANGED"}'),
  ('e4','e4','order_place_failed','2026-12-12 13:10','web','{"step":"place","errorCode":"OUT_OF_STOCK"}'),
  ('e5','e5','order_place_failed','2026-12-11 16:00','web','{"step":"place","errorCode":"PRICE_CHANGED"}');
+-- Bổ sung sau review: đơn ZaloPay bị huỷ khi còn UNPAID (cổng hỏng thật), đơn thử đã dọn, mã lô thẻ, mã không giới hạn lượt, nhóm tách đơn
+insert into orders (id, code, "userId", type, status, subtotal, total, "paymentMethod", "paymentStatus", "shippingAddress", "createdAt", "updatedAt") values
+ ('o_TT14','TT14','u4','RETAIL','CANCELLED',120000,120000,'ZALOPAY','UNPAID','{}','2026-12-12 07:00',now()),
+ ('o_TT15','TT15','u5','RETAIL','CONFIRMED',999000,999000,'COD','UNPAID','{}','2026-12-12 08:00',now());   -- đơn thử đã dọn: phải bị loại
+insert into admin_audit_logs (id, "actorId", action, "targetType", payload, "targetIds") values ('al1','admin','GOLIVE_PILOT_CLEANUP','orders','{}','{TT15}');
+insert into coupons (id, code, type, value, "startAt", "endAt", scope, batch) values
+ ('c3','THE-LO-001','AMOUNT',20000,'2026-12-01','2026-12-31','PUBLIC','LO1'),                 -- mã lô thẻ: không liệt kê ở 7b
+ ('c4','KHONGGIOIHAN','AMOUNT',10000,'2026-12-01','2026-12-31','PUBLIC',null);               -- không giới hạn lượt: usedCount luôn 0, phải đếm coupon_redemptions
+insert into coupon_redemptions (id, "couponId", "userId", "orderId") values ('r3','c4','u1',null),('r4','c4','u2',null);
+-- Tách đơn: TT03 và TT16 cùng nhóm thanh toán G1, mã chỉ ghi ở đơn chính TT03
+update orders set "checkoutGroup" = 'G1' where code = 'TT03';
+insert into orders (id, code, "userId", type, status, subtotal, total, "couponDiscount", "paymentMethod", "paymentStatus", "shippingAddress", "createdAt", "updatedAt", "checkoutGroup") values
+ ('o_TT16','TT16','u3','RETAIL','CONFIRMED',100000,70000,30000,'ZALOPAY','PAID','{}','2026-12-12 02:05',now(),'G1');
+insert into return_requests (id, "orderId", "userId", reason, status, "refundAmount", "shippingRefund", "reviewedAt") values ('rr1','o_TT02','u2','hỏng','APPROVED',40000,15000,'2026-12-12 09:00');
