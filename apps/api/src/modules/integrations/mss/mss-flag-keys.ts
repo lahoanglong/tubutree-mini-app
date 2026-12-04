@@ -48,6 +48,12 @@ export const MSS_PAYMENT_RESCUE_CANCEL_KEY = 'mss.payment_rescue_cancel_enabled'
  * MSS_FLAG_KEYS: chiều MSS gọi vào Tubu, không cần năng lực nào ở `GET /health` của MSS. Mặc định TẮT; tắt thì mọi lệnh bị từ chối 403.
  */
 export const MSS_ADMIN_COMMANDS_KEY = 'mss.admin_commands_enabled';
+/**
+ * Danh sách id tài khoản Tubu mà MSS được hành động thay (`actor.tubu_user_id`), mảng chuỗi. Rỗng (mặc định) = từ chối mọi lệnh: lộ
+ * khoá ký của MSS cũng không ký được lệnh dưới một tài khoản quản trị tuỳ ý.
+ */
+export const MSS_ADMIN_COMMAND_ACTORS_KEY = 'mss.admin_command_actors';
+export const MSS_ADMIN_COMMAND_ACTORS_MAX = 50;
 
 /** Luật ghi của khoá số MSS, trải vào SystemConfigService.RANGES (cùng cách WASTE_RANGES): admin không lưu được giá trị ngoài khoảng. */
 export const MSS_CONFIG_RANGES: Record<string, { min: number; max: number; note: string; integer?: true }> = {
@@ -69,6 +75,10 @@ export const MSS_JSON_RULES: Record<string, (value: unknown) => string | null> =
   [MSS_PAYMENT_RESCUE_CANCEL_KEY]: booleanOnly,
   [NOTIFY_SHORT_ORDER_LINKS_KEY]: booleanOnly,
   [MSS_ADMIN_COMMANDS_KEY]: booleanOnly,
+  [MSS_ADMIN_COMMAND_ACTORS_KEY]: (value) =>
+    Array.isArray(value) && value.length <= MSS_ADMIN_COMMAND_ACTORS_MAX && value.every((v) => typeof v === 'string' && v.trim() !== '' && v.length <= 64)
+      ? null
+      : `phải là mảng tối đa ${MSS_ADMIN_COMMAND_ACTORS_MAX} id tài khoản (chuỗi không rỗng)`,
   [MSS_CATALOG_SOURCE_KEY]: (value) =>
     (MSS_CATALOG_SOURCES as readonly unknown[]).includes(value) ? null : `phải là một trong: ${MSS_CATALOG_SOURCES.join(', ')}`,
 };

@@ -8,7 +8,7 @@ const base = {
   issued_at: TS,
 };
 const status = (over: Record<string, unknown> = {}, params: Record<string, unknown> = { status: 'PACKED' }) => ({ command: 'order.status', ...base, params, ...over });
-const note = (params: Record<string, unknown> = { note: 'gọi khách trước' }, over: Record<string, unknown> = {}) => ({ command: 'order.staff_note', ...base, params, ...over });
+const note = (params: Record<string, unknown> = { note: 'gọi khách trước', base_updated_at: null }, over: Record<string, unknown> = {}) => ({ command: 'order.staff_note', ...base, params, ...over });
 const code = (fn: () => unknown) => {
   try {
     fn();
@@ -24,9 +24,18 @@ describe('parseMssAdminCommand', () => {
     expect(p).toMatchObject({ command: 'order.status', orderCode: 'TUBU2026111912345', status: 'PACKED', note: undefined, actor: { tubuUserId: 'tubu-u1', mssUserId: 'u1' } });
   });
 
-  it('đọc order.staff_note, base_updated_at tuỳ chọn', () => {
-    expect(parseMssAdminCommand('order.staff_note', note(), String(TS))).toMatchObject({ command: 'order.staff_note', note: 'gọi khách trước', baseUpdatedAt: undefined });
-    expect(parseMssAdminCommand('order.staff_note', note({ note: '', base_updated_at: null }), String(TS))).toMatchObject({ note: '', baseUpdatedAt: null });
+  it('đọc order.staff_note: base_updated_at bắt buộc (chuỗi giờ hoặc null)', () => {
+    expect(parseMssAdminCommand('order.staff_note', note(), String(TS))).toMatchObject({ command: 'order.staff_note', note: 'gọi khách trước', baseUpdatedAt: null });
+    expect(parseMssAdminCommand('order.staff_note', note({ note: '', base_updated_at: '2026-12-05T01:00:00.000Z' }), String(TS))).toMatchObject({ note: '', baseUpdatedAt: '2026-12-05T01:00:00.000Z' });
+  });
+
+  it('ghi chú thiếu base_updated_at: 400 invalid_body', () => {
+    expect(code(() => parseMssAdminCommand('order.staff_note', note({ note: 'x' }), String(TS)))).toBe('invalid_body');
+  });
+
+  it('ghi chú rỗng (xoá) mà base_updated_at = null hoặc chỉ khoảng trắng: 400 empty_note_without_base', () => {
+    expect(code(() => parseMssAdminCommand('order.staff_note', note({ note: '', base_updated_at: null }), String(TS)))).toBe('empty_note_without_base');
+    expect(code(() => parseMssAdminCommand('order.staff_note', note({ note: '   ', base_updated_at: null }), String(TS)))).toBe('empty_note_without_base');
   });
 
   it('lệnh trong thân khác đường dẫn: command_mismatch', () => {
@@ -52,7 +61,7 @@ describe('parseMssAdminCommand', () => {
     ['khoá lạ ở thân', status({ extra: 1 })],
     ['khoá lạ ở params', status({}, { status: 'PACKED', x: 1 })],
     ['note quá 500', status({}, { status: 'PACKED', note: 'a'.repeat(501) })],
-    ['ghi chú nội bộ quá 500', note({ note: 'a'.repeat(501) })],
+    ['ghi chú nội bộ quá 500', note({ note: 'a'.repeat(501), base_updated_at: null })],
     ['base_updated_at sai dạng', note({ note: 'x', base_updated_at: 'hôm qua' })],
     ['issued_at là chuỗi', status({ issued_at: String(TS) })],
   ])('400 invalid_body: %s', (_n, body) => {

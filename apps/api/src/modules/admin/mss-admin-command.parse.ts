@@ -10,7 +10,7 @@ export type MssAdminCommandName = (typeof MSS_ADMIN_COMMANDS)[number];
 export const MSS_COMMAND_STATUSES = ['CONFIRMED', 'PACKED', 'SHIPPING', 'DELIVERED'] as const;
 export const MSS_NOTE_MAX = 500;
 
-export type MssAdminCommandErrorCode = 'invalid_body' | 'command_mismatch' | 'issued_at_mismatch' | 'status_not_allowed';
+export type MssAdminCommandErrorCode = 'invalid_body' | 'empty_note_without_base' | 'command_mismatch' | 'issued_at_mismatch' | 'status_not_allowed';
 
 export class MssAdminCommandParseError extends Error {
   constructor(
@@ -52,7 +52,8 @@ const noteBody = z
     params: z
       .object({
         note: z.string().max(MSS_NOTE_MAX),
-        base_updated_at: z.string().datetime({ offset: true }).nullable().optional(),
+        /** Bắt buộc: mốc ghi chú người sửa đang thấy (null = lúc mở chưa có ghi chú). Không có mốc thì không ghi đè mù. */
+        base_updated_at: z.string().datetime({ offset: true }).nullable(),
       })
       .strict(),
   })
@@ -75,7 +76,7 @@ interface Common {
 
 export type ParsedMssAdminCommand =
   | (Common & { command: 'order.status'; status: (typeof MSS_COMMAND_STATUSES)[number]; note: string | undefined })
-  | (Common & { command: 'order.staff_note'; note: string; baseUpdatedAt: string | null | undefined });
+  | (Common & { command: 'order.staff_note'; note: string; baseUpdatedAt: string | null });
 
 /** JSON chuẩn: khoá sắp xếp, nên cùng nội dung khác thứ tự khoá vẫn ra cùng băm. */
 function canonical(v: unknown): string {
@@ -121,5 +122,8 @@ export function parseMssAdminCommand(routeCommand: MssAdminCommandName, body: un
     if (!(MSS_COMMAND_STATUSES as readonly string[]).includes(status)) throw new MssAdminCommandParseError('status_not_allowed');
     return { ...common, command: 'order.status', status: status as (typeof MSS_COMMAND_STATUSES)[number], note: d.params.note?.trim() || undefined };
   }
-  return { ...common, command: 'order.staff_note', note: d.params.note.trim(), baseUpdatedAt: d.params.base_updated_at };
+  const note = d.params.note.trim();
+  // Chữ rỗng là xoá ghi chú: không có mốc thì không có gì để xoá và không biết mình xoá bản nào.
+  if (note === '' && d.params.base_updated_at === null) throw new MssAdminCommandParseError('empty_note_without_base');
+  return { ...common, command: 'order.staff_note', note, baseUpdatedAt: d.params.base_updated_at };
 }

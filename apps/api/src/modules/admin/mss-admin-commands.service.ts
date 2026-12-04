@@ -1,7 +1,7 @@
 import { BadRequestException, ConflictException, ForbiddenException, HttpException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
-import { MSS_ADMIN_COMMANDS_KEY } from '../integrations/mss/mss-flag-keys';
+import { MSS_ADMIN_COMMANDS_KEY, MSS_ADMIN_COMMAND_ACTORS_KEY } from '../integrations/mss/mss-flag-keys';
 import { SystemConfigService } from '../system-config/system-config.service';
 import { AdminService } from './admin.service';
 import { MssAdminCommandName, type ParsedMssAdminCommand } from './mss-admin-command.parse';
@@ -51,6 +51,8 @@ export class MssAdminCommandsService {
   async execute(cmd: ParsedMssAdminCommand): Promise<MssCommandReply> {
     if ((await this.config.get<unknown>(MSS_ADMIN_COMMANDS_KEY, false)) !== true) throw err(403, 'commands_disabled');
 
+    await this.assertActorAllowed(cmd);
+
     const replay = await this.replayIfSeen(cmd);
     if (replay) return replay;
 
@@ -90,6 +92,16 @@ export class MssAdminCommandsService {
     if (Date.now() - row.updatedAt.getTime() < MSS_COMMAND_PENDING_STALE_MS) throw err(409, 'command_in_progress');
     await this.prisma.mssAdminCommand.deleteMany({ where: { idempotencyKey: cmd.idempotencyKey, state: 'PENDING', updatedAt: row.updatedAt } });
     return null;
+  }
+
+  /**
+   * Tubu không tin `actor.tubu_user_id` chỉ vì thân được ký: id phải nằm trong danh sách chủ đã duyệt (config rỗng = từ chối hết).
+   * Kiểm trước khi đọc DB/khoá idempotency để lệnh bị từ chối không để lại dấu gì.
+   */
+  private async assertActorAllowed(cmd: ParsedMssAdminCommand): Promise<void> {
+    const raw = await this.config.get<unknown>(MSS_ADMIN_COMMAND_ACTORS_KEY, []);
+    const allowed = Array.isArray(raw) ? raw.filter((v): v is string => typeof v === 'string') : [];
+    if (!allowed.includes(cmd.actor.tubuUserId)) throw err(403, 'actor_not_allowed');
   }
 
   /** Tài khoản Tubu phải còn dùng được và đủ quyền làm đúng việc này như khi tự đăng nhập quản trị; lỗi thì 403, chưa lưu gì. */
@@ -138,20 +150,11 @@ export class MssAdminCommandsService {
       return { ok: true, command: cmd.command, order_code: cmd.orderCode, changed: r.changed, replayed: false, status: r.order.status };
     }
     try {
-      const base = cmd.baseUpdatedAt !== undefined ? cmd.baseUpdatedAt : await this.currentNoteStamp(cmd.orderCode);
-      const r = await this.notes.save(user.id, cmd.orderCode, cmd.note, base);
+      const r = await this.notes.save(user.id, cmd.orderCode, cmd.note, cmd.baseUpdatedAt);
       return { ok: true, command: cmd.command, order_code: cmd.orderCode, changed: r.changed, replayed: false, note_updated_at: r.staffNote?.updatedAt ?? null };
     } catch (e) {
       throw this.mapBusiness(e, 'note_closed', 'note_conflict');
     }
-  }
-
-  /** Không có `base_updated_at`: ghi đè bản hiện tại (người gõ ở MSS không thấy mốc của Tubu). */
-  private async currentNoteStamp(orderCode: string): Promise<string | null> {
-    const order = await this.prisma.order.findUnique({ where: { code: orderCode }, select: { id: true } });
-    if (!order) return null;
-    const row = await this.prisma.orderStaffNote.findUnique({ where: { orderId: order.id }, select: { updatedAt: true } });
-    return row?.updatedAt.toISOString() ?? null;
   }
 
   private mapBusiness(e: unknown, badRequestCode: string, conflictCode: string): unknown {

@@ -13,7 +13,7 @@ const staffNote = (params: Record<string, unknown>, over?: Record<string, unknow
 
 interface Row { id: string; idempotencyKey: string; bodySha256: string; state: string; httpStatus: number | null; resultJson: unknown; updatedAt: Date }
 
-function setup(opts: { flag?: unknown; user?: Record<string, unknown> | null; rows?: Row[] } = {}) {
+function setup(opts: { actors?: unknown; flag?: unknown; user?: Record<string, unknown> | null; rows?: Row[] } = {}) {
   const rows: Row[] = opts.rows ?? [];
   const user = opts.user === undefined ? { id: 'tubu-u1', role: 'STAFF', isBlocked: false, mergedIntoId: null, staffPermissions: ['CSKH'] } : opts.user;
   const prisma = {
@@ -41,7 +41,8 @@ function setup(opts: { flag?: unknown; user?: Record<string, unknown> | null; ro
       }),
     },
   };
-  const config = { get: jest.fn().mockResolvedValue(opts.flag === undefined ? true : opts.flag) };
+  const actors = opts.actors === undefined ? ['tubu-u1'] : opts.actors;
+  const config = { get: jest.fn(async (key: string, fb: unknown) => (key === 'mss.admin_commands_enabled' ? (opts.flag === undefined ? true : opts.flag) : key === 'mss.admin_command_actors' ? actors : fb)) };
   const admin = { changeOrderStatus: jest.fn().mockResolvedValue({ order: { id: 'o1', status: 'PACKED' }, changed: true }) };
   const notes = { save: jest.fn().mockResolvedValue({ changed: true, staffNote: { updatedAt: '2026-12-05T02:00:00.000Z' } }) };
   const svc = new MssAdminCommandsService(prisma as never, config as never, admin as never, notes as never);
@@ -163,14 +164,14 @@ describe('MssAdminCommandsService', () => {
 
   it('ghi chú: KHO không đủ quyền (cần CSKH) nhưng đổi trạng thái thì được', async () => {
     const t = setup({ user: { id: 'tubu-u1', role: 'STAFF', isBlocked: false, staffPermissions: ['KHO'] } });
-    expect(await fail(t.svc.execute(staffNote({ note: 'x' })))).toEqual({ status: 403, error: 'forbidden_for_staff' });
+    expect(await fail(t.svc.execute(staffNote({ note: 'x', base_updated_at: null })))).toEqual({ status: 403, error: 'forbidden_for_staff' });
     expect((await t.svc.execute(status())).ok).toBe(true);
   });
 
   it('ADMIN làm được cả hai lệnh', async () => {
     const t = setup({ user: { id: 'tubu-u1', role: 'ADMIN', isBlocked: false, staffPermissions: [] } });
     expect((await t.svc.execute(status())).ok).toBe(true);
-    expect((await t.svc.execute(staffNote({ note: 'x' }, { idempotency_key: 'k_other_0123456789' }))).ok).toBe(true);
+    expect((await t.svc.execute(staffNote({ note: 'x', base_updated_at: null }, { idempotency_key: 'k_other_0123456789' }))).ok).toBe(true);
   });
 
   it('staff_note có base_updated_at: truyền nguyên mốc cho OrderStaffNoteService', async () => {
@@ -180,10 +181,24 @@ describe('MssAdminCommandsService', () => {
     expect(r).toEqual({ ok: true, command: 'order.staff_note', order_code: 'TUBU2026111912345', changed: true, replayed: false, note_updated_at: '2026-12-05T02:00:00.000Z' });
   });
 
-  it('staff_note thiếu base_updated_at: đọc mốc hiện tại (ghi đè bản mới nhất)', async () => {
+  it.each([
+    ['rỗng', []],
+    ['không phải mảng', 'tubu-u1'],
+    ['không có id này', ['other-user']],
+  ])('allowlist %s: 403 actor_not_allowed, không đọc DB, không lưu khoá, không chạy', async (_n, actors) => {
+    const t = setup({ actors });
+    expect(await fail(t.svc.execute(status()))).toEqual({ status: 403, error: 'actor_not_allowed' });
+    expect(t.prisma.user.findUnique).not.toHaveBeenCalled();
+    expect(t.rows).toHaveLength(0);
+    expect(t.admin.changeOrderStatus).not.toHaveBeenCalled();
+  });
+
+  it('allowlist chặn cả ghi chú và cả lệnh gửi lại đã có kết quả (gỡ id khỏi danh sách có hiệu lực ngay)', async () => {
     const t = setup();
-    await t.svc.execute(staffNote({ note: 'gọi trước' }));
-    expect(t.notes.save).toHaveBeenCalledWith('tubu-u1', 'TUBU2026111912345', 'gọi trước', '2026-12-05T01:00:00.000Z');
+    await t.svc.execute(status());
+    (t.config.get as jest.Mock).mockImplementation(async (key: string, fb: unknown) => (key === 'mss.admin_commands_enabled' ? true : key === 'mss.admin_command_actors' ? [] : fb));
+    expect((await fail(t.svc.execute(status()))).error).toBe('actor_not_allowed');
+    expect((await fail(t.svc.execute(staffNote({ note: 'x', base_updated_at: null }, { idempotency_key: 'k_other_0123456789' })))).error).toBe('actor_not_allowed');
   });
 
   it('staff_note mốc lệch: 409 note_conflict', async () => {
