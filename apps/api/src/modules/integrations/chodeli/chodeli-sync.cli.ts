@@ -5,7 +5,7 @@
  *   pnpm --filter @tubutree/api chodeli:sync -- --branch=HCM --apply    # writes; refused unless food.sync.enabled is true
  *
  * Needs CHODELI_BASE_URL (Chodeli is only read, GET). Target storefront = system_configs food.chodeli_storefront_id.
- * Exit codes: 0 done, 2 refused (flag off, storefront not set/invalid, bad arguments), 1 any other failure.
+ * Exit codes: 0 done, 3 done but some feed rows were rejected for price/data (their products keep the old price), 2 refused (flag off, storefront not set/invalid, bad arguments), 1 any other failure.
  * Running --apply against PROD needs the owner's say-so: the DB host is printed first.
  */
 import { PrismaClient } from '@prisma/client';
@@ -57,6 +57,11 @@ async function main(): Promise<number> {
     for (const d of p.deactivate) console.log(`  - ${d.sku} (${d.reason})`);
     for (const r of p.reject) console.log(`  ! ${r.externalId ?? '(không có id)'} ${r.reason}${r.detail ? ` ${r.detail}` : ''}`);
     console.log(apply ? `Đã ghi: tạo ${s.written.created}, sửa ${s.written.updated}, tắt ${s.written.deactivated}` : 'Dry-run: chưa ghi gì.');
+    const priceRejects = p.reject.filter((r) => r.reason === 'INVALID_ITEM' || r.reason.startsWith('PRICE_'));
+    if (priceRejects.length > 0) {
+      console.error(`CHÚ Ý: ${priceRejects.length} dòng bị từ chối vì giá/dữ liệu: sản phẩm tương ứng GIỮ NGUYÊN giá cũ. Kiểm tra trước khi coi là xong.`);
+      return 3;
+    }
     return 0;
   } catch (err) {
     if (err instanceof ChodeliSyncError && err.code !== 'write_conflict') {

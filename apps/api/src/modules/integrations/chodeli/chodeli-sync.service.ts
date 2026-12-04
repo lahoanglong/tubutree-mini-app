@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import type { Prisma, PrismaClient } from '@prisma/client';
+import { isStorefrontImageValue } from '../../../common/uploaded-image';
 import { ChodeliMenuClient } from './chodeli-client';
 import { CHODELI_DEFAULT_STOCK_KEY, CHODELI_STOREFRONT_ID_KEY, FOOD_SYNC_ENABLED_KEY, isOn, stockOf } from './chodeli-flags';
 import { CHODELI_SKU_PREFIX, planChodeliSync, type ChodeliExistingProduct, type ChodeliPlan } from './chodeli-plan';
@@ -9,7 +10,7 @@ export interface ChodeliConfigReader {
   get<T>(key: string, fallback?: T): Promise<T>;
 }
 
-export type ChodeliSyncErrorCode = 'storefront_not_set' | 'storefront_invalid' | 'sync_disabled' | 'write_conflict';
+export type ChodeliSyncErrorCode = 'storefront_not_set' | 'storefront_invalid' | 'sync_disabled' | 'write_conflict' | 'branch_mismatch';
 
 export class ChodeliSyncError extends Error {
   constructor(
@@ -33,6 +34,10 @@ export interface ChodeliSyncSummary {
 
 export const CHODELI_BRAND = 'Chodeli';
 const HOLD_KEY = 'chodeliHold';
+const BRANCH_KEY = 'chodeliBranch';
+
+/** Only https image links (the storefront rule): a feed value like http:, data: or javascript: is dropped, not stored. */
+const safeImages = (urls: readonly string[]): string[] => urls.filter((u) => u.startsWith('https://') && isStorefrontImageValue(u));
 
 const asRecord = (v: unknown): Record<string, unknown> => (v && typeof v === 'object' && !Array.isArray(v) ? { ...(v as Record<string, unknown>) } : {});
 
@@ -70,20 +75,23 @@ export class ChodeliSyncService {
     }
 
     const feed = await this.client.fetchMenu(opts.branchCode);
-    const { existing, attrs, takenSkus } = await this.load(storefrontId);
+    const { existing, attrs, takenSkus, staleHolds, otherBranch } = await this.load(storefrontId, opts.branchCode);
+    if (otherBranch) {
+      throw new ChodeliSyncError('branch_mismatch', `gian hàng này đã đồng bộ từ chi nhánh ${otherBranch}, không phải ${opts.branchCode}: chạy lại với đúng chi nhánh`);
+    }
     const plan = planChodeliSync(feed, existing, { storefrontId, branchCode: opts.branchCode, takenSkus });
     const stock = stockOf(await this.config.get<unknown>(CHODELI_DEFAULT_STOCK_KEY, 0));
     const summary: ChodeliSyncSummary = { mode: opts.apply ? 'apply' : 'dry-run', storefrontId, branchCode: opts.branchCode, stockForNew: stock, plan, written: { created: 0, updated: 0, deactivated: 0 } };
     if (!opts.apply) return summary;
 
     summary.written = await this.prisma.$transaction(
-      (tx) => this.write(tx, plan, storefrontId, stock, attrs),
+      (tx) => this.write(tx, plan, storefrontId, stock, attrs, staleHolds, opts.branchCode),
       { timeout: 60_000 },
     );
     return summary;
   }
 
-  private async load(storefrontId: string) {
+  private async load(storefrontId: string, branchCode: string) {
     const rows = await this.prisma.product.findMany({
       where: { storefrontId, variations: { some: { sku: { startsWith: CHODELI_SKU_PREFIX } } } },
       select: {
@@ -99,12 +107,19 @@ export class ChodeliSyncService {
       },
     });
     const attrs = new Map<string, Record<string, unknown>>();
+    /** Variations that are on again (someone switched them on) but still carry the sync's hold: the hold must go, or a later manual stop could be undone. */
+    const staleHolds: string[] = [];
+    let otherBranch: string | null = null;
     const existing: ChodeliExistingProduct[] = rows.map((p) => {
       let hold: 'MISSING_FROM_FEED' | null = null;
       for (const v of p.variations) {
         const a = asRecord(v.attributes);
         attrs.set(v.id, a);
-        if (a[HOLD_KEY] === 'MISSING_FROM_FEED') hold = 'MISSING_FROM_FEED';
+        if (a[HOLD_KEY] === 'MISSING_FROM_FEED') {
+          hold = 'MISSING_FROM_FEED';
+          if (p.isActive && v.isActive) staleHolds.push(v.id);
+        }
+        if (typeof a[BRANCH_KEY] === 'string' && a[BRANCH_KEY] !== branchCode) otherBranch = a[BRANCH_KEY] as string;
       }
       return {
         id: p.id,
@@ -115,17 +130,28 @@ export class ChodeliSyncService {
         name: p.name,
         basePrice: p.basePrice,
         salePrice: p.salePrice,
-        chodeliHold: hold,
+        // A stale hold on a product that is on is not a hold: the planner then treats a later manual stop as the owner's, not the sync's.
+        chodeliHold: hold && !(p.isActive && p.variations.every((v) => v.isActive)) ? hold : null,
         variations: p.variations.map((v) => ({ id: v.id, sku: v.sku, name: v.name, retailPrice: v.retailPrice, salePrice: v.salePrice, isActive: v.isActive })),
       };
     });
     // sku is globally unique: a CDL- sku held by another storefront must be seen too.
     const all = await this.prisma.variation.findMany({ where: { sku: { startsWith: CHODELI_SKU_PREFIX } }, select: { sku: true } });
-    return { existing, attrs, takenSkus: new Set(all.map((v) => v.sku)) };
+    return { existing, attrs, takenSkus: new Set(all.map((v) => v.sku)), staleHolds, otherBranch };
   }
 
-  private async write(tx: Prisma.TransactionClient, plan: ChodeliPlan, storefrontId: string, stock: number, attrs: Map<string, Record<string, unknown>>) {
+  private async write(tx: Prisma.TransactionClient, plan: ChodeliPlan, storefrontId: string, stock: number, attrs: Map<string, Record<string, unknown>>, staleHolds: readonly string[], branchCode: string) {
     const written = { created: 0, updated: 0, deactivated: 0 };
+    // The flag may have been switched off while the menu was being fetched: look again inside the transaction.
+    const flag = await tx.systemConfig.findUnique({ where: { key: FOOD_SYNC_ENABLED_KEY } });
+    if (!isOn(flag?.value)) throw new ChodeliSyncError('sync_disabled', `${FOOD_SYNC_ENABLED_KEY} bị tắt giữa lúc chạy: huỷ, chưa ghi gì`);
+    const sf = await tx.storefront.findUnique({ where: { id: storefrontId }, select: { type: true, isPartner: true } });
+    if (!sf || sf.type !== 'MERCHANT' || !sf.isPartner) throw new ChodeliSyncError('storefront_invalid', 'gian hàng không còn là gian hàng đối tác: huỷ, chưa ghi gì');
+    for (const id of staleHolds) {
+      const a = { ...(attrs.get(id) ?? {}) };
+      delete a[HOLD_KEY];
+      await tx.variation.updateMany({ where: { id }, data: { attributes: a as Prisma.InputJsonValue } });
+    }
     const mustChange = (count: number, what: string) => {
       if (count !== 1) throw new ChodeliSyncError('write_conflict', `${what}: dòng đã đổi hoặc không còn thuộc gian hàng, huỷ cả lượt`);
     };
@@ -143,12 +169,12 @@ export class ChodeliSyncService {
           slug,
           name: c.productName,
           description: c.description,
-          images: c.images,
-          thumbnail: c.images[0] ?? null,
+          images: safeImages(c.images),
+          thumbnail: safeImages(c.images)[0] ?? null,
           basePrice: c.price,
           isActive: true,
           variations: {
-            create: { sku: c.sku, name: c.variationName, attributes: { unit: c.unit, chodeliId: c.externalId, category: c.category }, retailPrice: c.price, stock, isActive: true },
+            create: { sku: c.sku, name: c.variationName, attributes: { unit: c.unit, chodeliId: c.externalId, category: c.category, [BRANCH_KEY]: branchCode }, retailPrice: c.price, stock, isActive: true },
           },
         },
       });

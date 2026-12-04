@@ -2,7 +2,7 @@
  * Read-only client for Chodeli's public storefront-menu. It has ONE method and sends GET only: there is no way to write to Chodeli from here.
  * The fetch implementation is injected so a spec can prove the method and URL without the network.
  */
-export type ChodeliFetch = (url: string, init: { method: 'GET'; headers: Record<string, string>; signal: AbortSignal }) => Promise<{ ok: boolean; status: number; json(): Promise<unknown> }>;
+export type ChodeliFetch = (url: string, init: { method: 'GET'; headers: Record<string, string>; signal: AbortSignal; redirect: 'error' }) => Promise<{ ok: boolean; status: number; json(): Promise<unknown> }>;
 
 export class ChodeliClientError extends Error {
   constructor(
@@ -28,13 +28,13 @@ export class ChodeliMenuClient {
   /** The raw feed body. Shape is judged by planChodeliSync (a broken answer throws there, it never reads as an empty menu). */
   async fetchMenu(branchCode: string): Promise<unknown> {
     const base = (this.baseUrl ?? '').trim().replace(/\/+$/, '');
-    if (!/^https?:\/\//.test(base)) throw new ChodeliClientError('not_configured', 'CHODELI_BASE_URL chưa đặt hoặc không phải http(s)');
+    if (!/^https:\/\//.test(base) && !/^http:\/\/(localhost|127\.0\.0\.1)(:|\/|$)/.test(base)) throw new ChodeliClientError('not_configured', 'CHODELI_BASE_URL chưa đặt, hoặc không phải https (http chỉ cho localhost)');
     if (!BRANCH.test(branchCode)) throw new ChodeliClientError('bad_branch', 'mã chi nhánh không hợp lệ');
     const url = `${base}/api/public/storefront-menu?branch=${encodeURIComponent(branchCode)}`;
     const ctl = new AbortController();
     const timer = setTimeout(() => ctl.abort(), this.timeoutMs);
     try {
-      const res = await this.fetchImpl(url, { method: 'GET', headers: { Accept: 'application/json' }, signal: ctl.signal });
+      const res = await this.fetchImpl(url, { method: 'GET', headers: { Accept: 'application/json' }, signal: ctl.signal, redirect: 'error' });
       if (!res.ok) throw new ChodeliClientError('http', `Chodeli trả HTTP ${res.status}`, res.status);
       try {
         return await res.json();

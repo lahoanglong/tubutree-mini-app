@@ -20,7 +20,7 @@ const existing = (id: string, over: Partial<Existing> & { attrs?: unknown; vActi
   variations: [{ id: `v_${id}`, sku: `CDL-${id}`, name: '1 kg', retailPrice: 25000, salePrice: null, isActive: over.vActive ?? over.isActive ?? true, attributes: over.attrs ?? { unit: 'kg' } }],
 });
 
-function setup(opts: { cfg?: Record<string, unknown>; products?: Existing[]; storefront?: unknown; feedBody?: unknown; slugs?: string[]; counts?: number } = {}) {
+function setup(opts: { cfg?: Record<string, unknown>; products?: Existing[]; storefront?: unknown; feedBody?: unknown; slugs?: string[]; counts?: number; cfgInTx?: unknown; txStorefront?: unknown } = {}) {
   const cfg: Record<string, unknown> = { 'food.sync.enabled': true, 'food.chodeli_storefront_id': SF, 'food.chodeli.default_stock': 7, ...opts.cfg };
   const writes = {
     productCreate: jest.fn().mockResolvedValue({}),
@@ -30,7 +30,13 @@ function setup(opts: { cfg?: Record<string, unknown>; products?: Existing[]; sto
     productFindMany: jest.fn().mockResolvedValue((opts.slugs ?? []).map((slug) => ({ slug }))),
   };
   const products = opts.products ?? [];
-  const tx = { product: { create: writes.productCreate, updateMany: writes.productUpdateMany, findMany: writes.productFindMany }, variation: { updateMany: writes.variationUpdateMany, findFirst: writes.variationFindFirst } };
+  const txFlag = { value: (cfg['food.sync.enabled'] as unknown) };
+  const tx = {
+    product: { create: writes.productCreate, updateMany: writes.productUpdateMany, findMany: writes.productFindMany },
+    variation: { updateMany: writes.variationUpdateMany, findFirst: writes.variationFindFirst },
+    systemConfig: { findUnique: jest.fn(async () => ({ value: opts.cfgInTx !== undefined ? opts.cfgInTx : txFlag.value })) },
+    storefront: { findUnique: jest.fn(async () => ('txStorefront' in opts ? opts.txStorefront : { type: 'MERCHANT', isPartner: true })) },
+  };
   const prisma = {
     storefront: { findUnique: jest.fn().mockResolvedValue('storefront' in opts ? opts.storefront : { id: SF, type: 'MERCHANT', isPartner: true }) },
     product: { findMany: jest.fn().mockResolvedValue(products), create: jest.fn(), update: jest.fn(), updateMany: jest.fn() },
@@ -149,6 +155,54 @@ describe('ChodeliSyncService', () => {
     expect(vdata.attributes).not.toHaveProperty('chodeliHold');
   });
 
+  it('cờ bị tắt giữa lúc lấy thực đơn: huỷ trong transaction, không ghi', async () => {
+    const t = setup({ feedBody: feed([item('A1')]), cfgInTx: false });
+    await expect(t.service.run({ apply: true, branchCode: 'HCM' })).rejects.toMatchObject({ code: 'sync_disabled' });
+    expect(t.writes.productCreate).not.toHaveBeenCalled();
+  });
+
+  it('gian hàng bị thu hồi giữa chừng: huỷ trong transaction', async () => {
+    const t = setup({ feedBody: feed([item('A1')]), txStorefront: { type: 'MERCHANT', isPartner: false } });
+    await expect(t.service.run({ apply: true, branchCode: 'HCM' })).rejects.toMatchObject({ code: 'storefront_invalid' });
+    expect(t.writes.productCreate).not.toHaveBeenCalled();
+  });
+
+  it('sản phẩm tạo ra mang chi nhánh; chạy chi nhánh khác thì từ chối, không ghi', async () => {
+    const t = setup({ feedBody: feed([item('A1')]) });
+    await t.service.run({ apply: true, branchCode: 'HCM' });
+    expect(t.writes.productCreate.mock.calls[0]![0].data.variations.create.attributes).toMatchObject({ chodeliBranch: 'HCM' });
+    const other = setup({ feedBody: { branch: { code: 'PQ' }, source: 'DAILY', items: [item('A1')] }, products: [existing('A1', { attrs: { unit: 'kg', chodeliBranch: 'HCM' } })] });
+    await expect(other.service.run({ apply: true, branchCode: 'PQ' })).rejects.toMatchObject({ code: 'branch_mismatch' });
+    await expect(other.service.run({ apply: false, branchCode: 'PQ' })).rejects.toMatchObject({ code: 'branch_mismatch' });
+    expect(other.writes.productUpdateMany).not.toHaveBeenCalled();
+  });
+
+  it('dấu giữ cũ trên sản phẩm đang bật bị xoá, và không còn được coi là dấu giữ của sync', async () => {
+    const t = setup({ feedBody: feed([item('Z9')]), products: [existing('Z9', { attrs: { unit: 'kg', chodeliHold: 'MISSING_FROM_FEED' } })] });
+    await t.service.run({ apply: true, branchCode: 'HCM' });
+    const calls = t.writes.variationUpdateMany.mock.calls.map((c) => c[0]);
+    expect(calls).toContainEqual({ where: { id: 'v_Z9' }, data: { attributes: { unit: 'kg' } } });
+    // thương nhân tắt tay sau đó: dấu đã xoá nên sync không tự bật lại
+    const later = setup({ feedBody: feed([item('Z9')]), products: [existing('Z9', { isActive: false, attrs: { unit: 'kg' } })] });
+    const s = await later.service.run({ apply: true, branchCode: 'HCM' });
+    expect(s.plan.heldInactive).toHaveLength(1);
+    expect(s.plan.update).toHaveLength(0);
+  });
+
+  it('ảnh: chỉ https; http, data:, javascript: bị bỏ khỏi images và thumbnail', async () => {
+    const withImg = (u: string | null) => ({ ...item('A1'), imageUrl: u });
+    for (const bad of ['http://x.test/a.jpg', 'data:image/svg+xml,<svg/>', 'javascript:alert(1)', `https://x.test/${'a'.repeat(2100)}`]) {
+      const t = setup({ feedBody: feed([withImg(bad)]) });
+      await t.service.run({ apply: true, branchCode: 'HCM' });
+      const d = t.writes.productCreate.mock.calls[0]![0].data;
+      expect(d.images).toEqual([]);
+      expect(d.thumbnail).toBeNull();
+    }
+    const ok = setup({ feedBody: feed([withImg('https://img.example/a.jpg')]) });
+    await ok.service.run({ apply: true, branchCode: 'HCM' });
+    expect(ok.writes.productCreate.mock.calls[0]![0].data).toMatchObject({ images: ['https://img.example/a.jpg'], thumbnail: 'https://img.example/a.jpg' });
+  });
+
   it('dòng đã đổi giữa chừng (count 0): huỷ cả lượt bằng lỗi write_conflict', async () => {
     const t = setup({ feedBody: feed([item('A1', 30000)]), products: [existing('A1')], counts: 0 });
     await expect(t.service.run({ apply: true, branchCode: 'HCM' })).rejects.toBeInstanceOf(ChodeliSyncError);
@@ -173,6 +227,7 @@ describe('ChodeliMenuClient (chỉ GET)', () => {
     const [url, init] = f.mock.calls[0]!;
     expect(url).toBe('https://chodeli.example/api/public/storefront-menu?branch=HCM');
     expect(init.method).toBe('GET');
+    expect(init.redirect).toBe('error');
     expect(init).not.toHaveProperty('body');
     expect(Object.getOwnPropertyNames(ChodeliMenuClient.prototype).sort()).toEqual(['constructor', 'fetchMenu']);
   });
@@ -181,6 +236,7 @@ describe('ChodeliMenuClient (chỉ GET)', () => {
     const f = jest.fn<ReturnType<ChodeliFetch>, Parameters<ChodeliFetch>>();
     await expect(new ChodeliMenuClient(undefined, f).fetchMenu('HCM')).rejects.toMatchObject({ kind: 'not_configured' });
     await expect(new ChodeliMenuClient('ftp://x', f).fetchMenu('HCM')).rejects.toMatchObject({ kind: 'not_configured' });
+    await expect(new ChodeliMenuClient('http://chodeli.example', f).fetchMenu('HCM')).rejects.toMatchObject({ kind: 'not_configured' });
     await expect(new ChodeliMenuClient('https://x.test', f).fetchMenu('../x')).rejects.toMatchObject({ kind: 'bad_branch' });
     expect(f).not.toHaveBeenCalled();
     f.mockResolvedValueOnce({ ok: false, status: 404, json: async () => ({}) });
