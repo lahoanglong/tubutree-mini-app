@@ -2,6 +2,7 @@
 
 import { useState, type ReactNode } from 'react';
 import { ABOUT_MISSION } from '@tubutree/app-core/client-copy';
+import { bctBadgeView } from '@tubutree/app-core/bct-badge';
 import Link from 'next/link';
 import { useQuery } from '@tanstack/react-query';
 import { ChevronDown, ChevronRight, TreePine } from 'lucide-react';
@@ -171,13 +172,18 @@ function CompanyNote({ initialConfig }: { initialConfig?: PublicConfig }) {
   const line = footerCompanyLine(company);
   const bct = company?.bctNoticeUrl;
   const bctUrl = isBctNoticeUrl(bct) ? bct : null;
+  const badge = bctBadgeView(company);
   if (!line && !bctUrl) return null;
   return (
     <div data-testid="about-company" className="mt-3 border-t border-stone-200 pt-3">
       {line && <p className="text-xs leading-relaxed text-stone-600 [text-wrap:pretty]">{line}</p>}
       {bctUrl && (
         <a href={bctUrl} target="_blank" rel="noopener noreferrer" data-testid="about-bct-badge" className="mt-1 inline-flex min-h-11 items-center text-xs font-semibold text-forest-700 underline">
-          Đã thông báo Bộ Công Thương
+          {badge.imageUrl && (
+            // eslint-disable-next-line @next/next/no-img-element -- ảnh huy hiệu do chủ cấu hình, tên miền gov.vn hoặc trong site; kích thước cố định
+            <img src={badge.imageUrl} alt="" width={96} height={36} className="mr-2 h-9 w-auto" data-testid="about-bct-badge-image" />
+          )}
+          {badge.label}
         </a>
       )}
     </div>

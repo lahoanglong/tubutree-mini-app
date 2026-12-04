@@ -78,6 +78,8 @@ const APPROVED_LOADED_KEYS = [
     'community.unanswered_alert_hours',
     'community.zalo_group_url',
     'company.address',
+    'company.bct_badge_image_url',
+    'company.bct_notice_label',
     'company.bct_notice_url',
     'company.business_registration_date',
     'company.business_registration_number',
@@ -153,6 +155,7 @@ const APPROVED_LOADED_KEYS = [
     'groupbuy.target_size',
     'groupbuy.window_hours',
     'legal.bao-mat',
+    'legal.bct_badge_image_enabled',
     'legal.dieu-khoan',
     'legal.doi-tra',
     'legal.thanh-toan',
@@ -318,9 +321,13 @@ describe('khoá SystemConfig nạp lên DB thật (seed-reference)', () => {
   });
 
   it('năm khoá legal.* được nạp với giá trị rỗng, bằng mặc định trong mã (LegalConfigController trả null thì web dùng bản nháp), để admin có chỗ dán nội dung đã duyệt', () => {
-    const legal = selectReferenceConfigs(SYSTEM_CONFIGS).filter((c) => c.key.startsWith('legal.'));
+    const legal = selectReferenceConfigs(SYSTEM_CONFIGS).filter((c) => c.key.startsWith('legal.') && c.key !== 'legal.bct_badge_image_enabled');
     expect(legal.map((c) => c.key).sort()).toEqual(['legal.bao-mat', 'legal.dieu-khoan', 'legal.doi-tra', 'legal.thanh-toan', 'legal.van-chuyen']);
     for (const c of legal) expect(c.value).toBe('');
+  });
+
+  it('cờ legal.bct_badge_image_enabled được nạp mặc định TẮT', () => {
+    expect(selectReferenceConfigs(SYSTEM_CONFIGS).find((c) => c.key === 'legal.bct_badge_image_enabled')?.value).toBe(false);
   });
 
   it('danh sách khoá giá trị kinh doanh (chỉ nạp có cờ) khớp danh sách đã duyệt, và không lẫn vào phần nạp mặc định', () => {

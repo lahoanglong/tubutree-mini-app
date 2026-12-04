@@ -65,17 +65,17 @@ describe('buildPublicConfig — catalogLaunchDate (mốc ngày mở bán)', () =
 
 describe('buildPublicConfig — đơn vị vận hành', () => {
   it('mặc định: mọi trường null', async () => {
-    expect((await build({})).company).toEqual({ legalName: null, taxCode: null, address: null, bctNoticeUrl: null, representative: null, registrationNumber: null, registrationDate: null, registrationPlace: null });
+    expect((await build({})).company).toEqual({ legalName: null, taxCode: null, address: null, bctNoticeUrl: null, bctNoticeLabel: null, bctBadgeImageUrl: null, representative: null, registrationNumber: null, registrationDate: null, registrationPlace: null });
   });
 
   it('trường chỉ có ký tự vô hình là null để chân trang ẩn dòng; ký tự vô hình ở hai đầu chữ thật bị cắt', async () => {
     const cfg = await build({ 'company.legal_name': '\u200b\ufeff\u2060', 'company.tax_code': '\u200b0312345678\ufeff', 'company.address': ' \u200b ' });
-    expect(cfg.company).toEqual({ legalName: null, taxCode: '0312345678', address: null, bctNoticeUrl: null, representative: null, registrationNumber: null, registrationDate: null, registrationPlace: null });
+    expect(cfg.company).toEqual({ legalName: null, taxCode: '0312345678', address: null, bctNoticeUrl: null, bctNoticeLabel: null, bctBadgeImageUrl: null, representative: null, registrationNumber: null, registrationDate: null, registrationPlace: null });
   });
 
   it('trả tên, MST, địa chỉ đã cắt khoảng trắng; trường rỗng hoặc sai kiểu là null', async () => {
     const cfg = await build({ 'company.legal_name': ' Công ty A ', 'company.tax_code': '0312345678', 'company.address': '   ', 'company.bct_notice_url': 5 });
-    expect(cfg.company).toEqual({ legalName: 'Công ty A', taxCode: '0312345678', address: null, bctNoticeUrl: null, representative: null, registrationNumber: null, registrationDate: null, registrationPlace: null });
+    expect(cfg.company).toEqual({ legalName: 'Công ty A', taxCode: '0312345678', address: null, bctNoticeUrl: null, bctNoticeLabel: null, bctBadgeImageUrl: null, representative: null, registrationNumber: null, registrationDate: null, registrationPlace: null });
   });
 
   it('người đại diện và ĐKDN: trả đã chuẩn hoá; ngày dd/mm/yyyy từ nhiều dạng; ngày vô lý, số lạ, chuỗi quá dài hoặc sai kiểu là null', async () => {
@@ -368,5 +368,45 @@ describe('buildPublicConfig — loginZaloFirst (tubu-w299, auth.login_zalo_first
     expect((await build({ 'auth.login_zalo_first': false })).loginZaloFirst).toBe(false);
     expect((await build({ 'auth.login_zalo_first': 'true' })).loginZaloFirst).toBe(false);
     expect((await build({ 'auth.login_zalo_first': 1 })).loginZaloFirst).toBe(false);
+  });
+});
+
+describe('buildPublicConfig — huy hiệu Bộ Công Thương (nhãn và ảnh)', () => {
+  const CONFIRM = 'https://online.gov.vn/Home/WebDetails/123';
+  const IMG = 'https://online.gov.vn/Content/logo-bct.png';
+  const on = { 'legal.bct_badge_image_enabled': true, 'company.bct_notice_url': CONFIRM, 'company.bct_badge_image_url': IMG };
+
+  it('mặc định: không nhãn, không ảnh', async () => {
+    const c = (await build({})).company;
+    expect(c.bctNoticeLabel).toBeNull();
+    expect(c.bctBadgeImageUrl).toBeNull();
+  });
+
+  it('nhãn do chủ điền được trả đã cắt khoảng trắng; trống, nhiều dòng hoặc quá 80 ký tự thì null', async () => {
+    expect((await build({ 'company.bct_notice_label': ' Đã thông báo website thương mại điện tử ' })).company.bctNoticeLabel).toBe('Đã thông báo website thương mại điện tử');
+    for (const bad of ['', '  ', 'a\nb', 'a'.repeat(81), 5, null]) expect((await build({ 'company.bct_notice_label': bad })).company.bctNoticeLabel).toBeNull();
+  });
+
+  it('cờ bật + link xác nhận + ảnh hợp lệ thì có ảnh', async () => {
+    expect((await build(on)).company.bctBadgeImageUrl).toBe(IMG);
+    expect((await build({ ...on, 'company.bct_badge_image_url': '/brand/bct.png' })).company.bctBadgeImageUrl).toBe('/brand/bct.png');
+  });
+
+  it('cờ tắt, thiếu hoặc không đúng boolean thì không ảnh dù có đủ link và ảnh', async () => {
+    for (const flag of [false, undefined, 'true', 1, null]) {
+      expect((await build({ ...on, 'legal.bct_badge_image_enabled': flag })).company.bctBadgeImageUrl).toBeNull();
+    }
+  });
+
+  it('link không phải link xác nhận (theo dõi hồ sơ, tra cứu, trang *.gov.vn khác) thì không ảnh', async () => {
+    for (const url of ['https://online.gov.vn/Home/AppDetail/9', 'https://online.gov.vn/HoSo/TraCuu?id=5', 'https://tmdt.gov.vn/x', 'https://online.gov.vn/Home/WebDetails/123?x=1', '']) {
+      expect((await build({ ...on, 'company.bct_notice_url': url })).company.bctBadgeImageUrl).toBeNull();
+    }
+  });
+
+  it('ảnh sai nguồn (http, tên miền lạ, //, có ..) thì null', async () => {
+    for (const img of ['http://online.gov.vn/x.png', 'https://evil.com/x.png', '//evil.com/x.png', '/a/../b.png', 'javascript:alert(1)', '']) {
+      expect((await build({ ...on, 'company.bct_badge_image_url': img })).company.bctBadgeImageUrl).toBeNull();
+    }
   });
 });

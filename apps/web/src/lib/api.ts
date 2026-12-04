@@ -429,6 +429,8 @@ export interface SupportContact {
     taxCode?: string;
     address?: string;
     bctNoticeUrl?: string;
+    bctNoticeLabel?: string;
+    bctBadgeImageUrl?: string;
     /** Người đại diện theo pháp luật và Giấy chứng nhận ĐKDN (ngày cấp dd/mm/yyyy); chỉ có trường admin đã nhập. */
     representative?: string;
     registrationNumber?: string;
@@ -445,6 +447,9 @@ const trimmed = (v: unknown): string | undefined => (typeof v === 'string' && v.
 
 const bctNotice = (v: unknown): string | undefined => (typeof v === 'string' && isBctNoticeUrl(v.trim()) ? v.trim() : undefined);
 
+/** Chỉ chuyển tiếp địa chỉ https hoặc đường dẫn trong site; bctBadgeView kiểm lại tên miền trước khi vẽ. */
+const badgeImage = (v: unknown): string | undefined => (typeof v === 'string' && /^(https:\/\/|\/(?!\/))/.test(v.trim()) ? v.trim() : undefined);
+
 const httpsOnly = (v: unknown): string | undefined => (typeof v === 'string' && /^https:\/\//.test(v.trim()) ? v.trim() : undefined);
 
 /** Khớp giá trị mặc định của API (system-config.controller: support.hotline / support.email). */
@@ -459,7 +464,7 @@ export async function getPublicSupport(): Promise<SupportContact> {
   try {
     const res = await fetch(`${BASE}/config/public`, serverInit({ revalidate: 3600 }));
     if (!res.ok) return DEFAULT_SUPPORT;
-    const json = (await res.json()) as { webGuestCheckoutEnabled?: unknown; refillFirstEnabled?: unknown; support?: { hotline?: string | null; email?: string | null; zaloOaName?: string | null }; community?: { zaloGroupUrl?: unknown; facebookUrl?: unknown; tiktokUrl?: unknown }; company?: { legalName?: unknown; taxCode?: unknown; address?: unknown; bctNoticeUrl?: unknown; representative?: unknown; registrationNumber?: unknown; registrationDate?: unknown; registrationPlace?: unknown } };
+    const json = (await res.json()) as { webGuestCheckoutEnabled?: unknown; refillFirstEnabled?: unknown; support?: { hotline?: string | null; email?: string | null; zaloOaName?: string | null }; community?: { zaloGroupUrl?: unknown; facebookUrl?: unknown; tiktokUrl?: unknown }; company?: { legalName?: unknown; taxCode?: unknown; address?: unknown; bctNoticeUrl?: unknown; bctNoticeLabel?: unknown; bctBadgeImageUrl?: unknown; representative?: unknown; registrationNumber?: unknown; registrationDate?: unknown; registrationPlace?: unknown } };
     const community = Object.fromEntries(
       (['zaloGroupUrl', 'facebookUrl', 'tiktokUrl'] as const).flatMap((k) => {
         const u = httpsOnly(json.community?.[k]);
@@ -472,6 +477,8 @@ export async function getPublicSupport(): Promise<SupportContact> {
       ...(trimmed(json.company?.taxCode) ? { taxCode: trimmed(json.company?.taxCode) } : {}),
       ...(trimmed(json.company?.address) ? { address: trimmed(json.company?.address) } : {}),
       ...(bctNotice(json.company?.bctNoticeUrl) ? { bctNoticeUrl: bctNotice(json.company?.bctNoticeUrl) } : {}),
+      ...(trimmed(json.company?.bctNoticeLabel) ? { bctNoticeLabel: trimmed(json.company?.bctNoticeLabel) } : {}),
+      ...(badgeImage(json.company?.bctBadgeImageUrl) ? { bctBadgeImageUrl: badgeImage(json.company?.bctBadgeImageUrl) } : {}),
       ...(trimmed(json.company?.representative) ? { representative: trimmed(json.company?.representative) } : {}),
       ...(trimmed(json.company?.registrationNumber) ? { registrationNumber: trimmed(json.company?.registrationNumber) } : {}),
       ...(trimmed(json.company?.registrationDate) ? { registrationDate: trimmed(json.company?.registrationDate) } : {}),

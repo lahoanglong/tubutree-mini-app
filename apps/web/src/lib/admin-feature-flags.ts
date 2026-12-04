@@ -391,6 +391,15 @@ export const FEATURE_FLAGS: FeatureFlag[] = [
     offWarning: 'Nút và số lượt biến mất; thứ tự "Hữu ích nhất" quay về "Mới nhất". Lượt đã bấm vẫn được giữ.',
   },
   {
+    key: 'legal.bct_badge_image_enabled',
+    label: 'Ảnh huy hiệu Bộ Công Thương',
+    description:
+      'Hiện ảnh huy hiệu cạnh chữ "Đã thông báo" ở chân trang, trang Về Tubu Tree và Mini App. Chỉ hiện khi "company.bct_notice_url" là link xác nhận (trang chi tiết website trên online.gov.vn) và đã điền địa chỉ ảnh ở "company.bct_badge_image_url".',
+    fallback: false,
+    onWarning: 'Khách thấy ảnh huy hiệu; ảnh sai hoặc không phải của Bộ thì ảnh hưởng uy tín pháp lý. Kiểm link và ảnh trước khi bật.',
+    offWarning: 'Ảnh biến mất; chữ huy hiệu vẫn hiện như cũ.',
+  },
+  {
     key: 'reviews.shop_reply_enabled',
     label: 'Trả lời của shop dưới đánh giá',
     description:

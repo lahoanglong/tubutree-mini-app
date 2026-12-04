@@ -397,6 +397,20 @@ describe('Đơn vị vận hành trên trang Về Tubu Tree', () => {
     expect(screen.queryByText('Đã thông báo Bộ Công Thương')).toBeNull();
   });
 
+  it('huy hiệu BCT: nhãn chủ điền thay chữ cũ; ảnh chỉ hiện khi API gửi ảnh cùng link xác nhận', async () => {
+    const company = { legalName: 'Công ty TNHH Tubu', taxCode: '0312345678', address: null };
+    mocks.getPublicConfig.mockResolvedValue({ support: SUPPORT, company: { ...company, bctNoticeUrl: 'https://online.gov.vn/Home/WebDetails/123', bctNoticeLabel: 'Đã thông báo website thương mại điện tử', bctBadgeImageUrl: 'https://online.gov.vn/Content/logo-bct.png' } });
+    const { container, unmount } = renderPage();
+    expect(await screen.findByText('Đã thông báo website thương mại điện tử')).toBeInTheDocument();
+    expect(screen.queryByText('Đã thông báo Bộ Công Thương')).toBeNull();
+    expect(container.querySelector('[data-testid="about-bct-badge-image"]')).not.toBeNull();
+    unmount();
+    mocks.getPublicConfig.mockResolvedValue({ support: SUPPORT, company: { ...company, bctNoticeUrl: 'https://online.gov.vn/Home/AppDetail/9', bctBadgeImageUrl: 'https://online.gov.vn/Content/logo-bct.png' } });
+    const second = renderPage();
+    expect(await screen.findByText('Đã thông báo Bộ Công Thương')).toBeInTheDocument();
+    expect(second.container.querySelector('[data-testid="about-bct-badge-image"]')).toBeNull();
+  });
+
   it.each([
     ['rỗng', ''],
     ['http không mã hoá', 'http://online.gov.vn/x'],

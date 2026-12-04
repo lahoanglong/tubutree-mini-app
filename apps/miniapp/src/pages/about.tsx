@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react';
 import { ABOUT_MISSION } from '@tubutree/app-core/client-copy';
+import { bctBadgeView } from '@tubutree/app-core/bct-badge';
 import { Page, useNavigate } from 'zmp-ui';
 import { useQuery } from '@tanstack/react-query';
 import { ChevronDown, TreePine } from 'lucide-react';
@@ -93,6 +94,7 @@ export default function AboutPage() {
   const legalLine = companyLegalLine(publicConfig.company);
   const bctRaw = publicConfig.company?.bctNoticeUrl;
   const bctUrl = isBctNoticeUrl(bctRaw) ? bctRaw : null;
+  const bctBadge = bctBadgeView(publicConfig.company);
   const shownFaq = faq.filter((f) => faqCat === ALL_CATS || f.cat === faqCat);
 
   return (
@@ -228,9 +230,12 @@ export default function AboutPage() {
         <LinkRow label="Chính sách vận chuyển" onClick={() => setPolicy('van-chuyen')} />
         <LinkRow label="Chính sách và hình thức thanh toán" onClick={() => setPolicy('thanh-toan')} last={!operator && !legalLine && !bctUrl} />
         {bctUrl && (
-          <Text variant="body-sm" tone="secondary" as="p" style={{ margin: '12px 0 0' }}>
-            Đã thông báo Bộ Công Thương
-          </Text>
+          <>
+            {bctBadge.imageUrl && <img src={bctBadge.imageUrl} alt="" width={96} height={36} style={{ display: 'block', height: '2.25rem', width: 'auto', marginTop: 'var(--space-stack-sm)' }} data-testid="about-bct-badge-image" />}
+            <Text variant="body-sm" tone="secondary" as="p" style={{ margin: '12px 0 0' }}>
+              {bctBadge.label}
+            </Text>
+          </>
         )}
         {(operator || legalLine) && (
           <Text variant="caption" tone="tertiary" as="p" style={{ marginTop: 8 }}>

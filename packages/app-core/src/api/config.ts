@@ -45,6 +45,10 @@ export interface PublicConfig {
     taxCode: string | null;
     address: string | null;
     bctNoticeUrl: string | null;
+    /** Chữ huy hiệu do chủ điền; thiếu hoặc null thì dùng chữ cũ. */
+    bctNoticeLabel?: string | null;
+    /** Ảnh huy hiệu; API chỉ gửi khi cờ legal.bct_badge_image_enabled bật và link là link xác nhận. */
+    bctBadgeImageUrl?: string | null;
     /** Người đại diện theo pháp luật và Giấy chứng nhận ĐKDN (số, ngày cấp dd/mm/yyyy, nơi cấp); thiếu khi API cũ, null khi admin để trống. */
     representative?: string | null;
     registrationNumber?: string | null;
