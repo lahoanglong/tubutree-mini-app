@@ -56,7 +56,7 @@ export const MAX_SUBSCRIPTION_QUANTITY = 999;
 export const SUBSCRIPTION_COD_MAX = 5_000_000;
 
 /** Giờ VN cron processDue chạy mỗi ngày; setStatus dựa vào mốc này để biết bật lại có kịp đơn hôm nay không. */
-const SUBSCRIPTION_CRON_HOUR_VN = 3;
+export const SUBSCRIPTION_CRON_HOUR_VN = 3;
 /** Cron mỗi đêm quét tối đa PAGE gói/trang, tối đa MAX_PAGES trang (chặn vòng lặp vô hạn nếu dữ liệu bất thường). */
 const DUE_PAGE_SIZE = 200;
 const DUE_MAX_PAGES = 50;
@@ -92,25 +92,27 @@ interface UpdateSubInput {
  * runCycle phân biệt được và báo user — hết hàng CÓ THỂ là tạm thời nên KHÔNG pause
  * lịch như nhánh isActive=false/địa chỉ hỏng, chỉ báo rồi để cron thử lại chu kỳ sau.
  */
-class SubscriptionOutOfStockError extends Error {}
+export class SubscriptionOutOfStockError extends Error {}
 /** Địa chỉ của gói đã mất/không còn thuộc khách lúc sinh đơn kỳ. */
-class SubscriptionAddressError extends Error {}
+export class SubscriptionAddressError extends Error {}
 /** Sản phẩm của gói đã thành hàng của gian hàng đối tác: không có giảm giá định kỳ, gói tạm dừng. */
-class SubscriptionPartnerGoodsError extends Error {
+export class SubscriptionPartnerGoodsError extends Error {
   constructor(readonly productName: string) {
     super(partnerGoodsMessage('SUBSCRIPTION', productName));
   }
 }
 /** Ví Tubu không đủ trả đơn kỳ: không sinh đơn nợ, gói tạm dừng. */
-class SubscriptionWalletShortError extends Error {}
+export class SubscriptionWalletShortError extends Error {}
 /** Đơn kỳ trả COD vượt hạn mức COD: không sinh đơn, gói tạm dừng. */
-class SubscriptionCodLimitError extends Error {}
+export class SubscriptionCodLimitError extends Error {}
 
-const COD_LIMIT_TEXT = `${SUBSCRIPTION_COD_MAX.toLocaleString('vi-VN')}đ`;
+export const COD_LIMIT_TEXT = `${SUBSCRIPTION_COD_MAX.toLocaleString('vi-VN')}đ`;
 
-const WALLET_SHORT_MESSAGE = 'Số dư Ví Tubu không đủ để thanh toán đơn định kỳ.';
+export const WALLET_SHORT_MESSAGE = 'Số dư Ví Tubu không đủ để thanh toán đơn định kỳ.';
 
-const SCHEDULE_CHANGED_MESSAGE = 'Lịch giao vừa thay đổi, hãy tải lại rồi thử lại.';
+/** Món nằm trong hộp: lịch, địa chỉ, cách trả sửa cho cả hộp, không sửa riêng một món. */
+export const BOXED_MESSAGE = 'Món này nằm trong một hộp định kỳ, hãy sửa lịch của cả hộp.';
+export const SCHEDULE_CHANGED_MESSAGE = 'Lịch giao vừa thay đổi, hãy tải lại rồi thử lại.';
 
 const RUN_NOW_TODAY_MESSAGE = 'Gói này đã có đơn hôm nay, kỳ sau Tubu giao theo lịch nhé.';
 const RUN_NOW_INACTIVE_MESSAGE = 'Chỉ đặt kỳ này ngay khi lịch đang chạy.';
@@ -121,15 +123,15 @@ export const SUBSCRIPTION_DUPLICATE = 'SUBSCRIPTION_DUPLICATE';
 /** `pausedReason` khi khách tự bấm Tạm dừng; các mã hệ thống tự dừng là `SystemPauseCode`. Giao diện đọc cả hai qua app-core/subscription-pause-copy. */
 const CUSTOMER_PAUSE_REASON = 'customer';
 /** Khớp `SUBSCRIPTION_PAUSE_REASONS` (trừ 'customer') của app-core: subscription-pause-copy.spec.ts đọc dòng này để bắt lệch. */
-type SystemPauseCode = 'inactive_product' | 'invalid_address' | 'partner_goods' | 'insufficient_wallet' | 'cod_limit';
+export type SystemPauseCode = 'inactive_product' | 'invalid_address' | 'partner_goods' | 'insufficient_wallet' | 'cod_limit';
 
 /** Trạng thái nằm trong partial unique index subscriptions_user_variation_address_open_key. */
-const OPEN_STATUSES = ['ACTIVE', 'PAUSED'];
+export const OPEN_STATUSES = ['ACTIVE', 'PAUSED'];
 
 // Gói ACTIVE chưa ra đơn nào chỉ tính vào bậc giảm khi kỳ kế tiếp nằm trong khoảng này.
 const TIER_WINDOW_DAYS = 35;
 
-function subscriptionDuplicateError(open: { id: string; status: string }, productName: string): ConflictException {
+export function subscriptionDuplicateError(open: { id: string; status: string }, productName: string): ConflictException {
   const message =
     open.status === 'PAUSED'
       ? `Bạn đã có gói giao định kỳ "${productName}" tới địa chỉ này đang tạm dừng, hãy bật lại gói đó thay vì tạo gói mới.`
@@ -143,12 +145,12 @@ function subscriptionDuplicateError(open: { id: string; status: string }, produc
   });
 }
 
-function isUniqueViolation(err: unknown): boolean {
+export function isUniqueViolation(err: unknown): boolean {
   return (err as { code?: string } | null)?.code === 'P2002';
 }
 
 /** P2002 trên khoá idempotency của đơn (một kỳ một đơn), không phải trùng mã đơn hay khoá khác. */
-function isIdempotencyViolation(err: unknown): boolean {
+export function isIdempotencyViolation(err: unknown): boolean {
   return isUniqueViolation(err) && JSON.stringify((err as { meta?: { target?: unknown } }).meta?.target ?? '').includes('idempotencyKey');
 }
 
@@ -170,13 +172,13 @@ export function nextDiscountTier(tiers: unknown, activeCount: number, currentPct
   return best ? { countNeeded: best.minActive - activeCount, discountPct: best.pct } : null;
 }
 
-function isAddressFkViolation(err: unknown): boolean {
+export function isAddressFkViolation(err: unknown): boolean {
   const e = err as { code?: string; meta?: { field_name?: string } } | null;
   return e?.code === 'P2003' && String(e.meta?.field_name ?? '').includes('addressId');
 }
 
 /** Dòng gói đọc dưới khoá FOR UPDATE trong tx sinh đơn — nguồn duy nhất cho số lượng/địa chỉ/cách trả. */
-interface LockedSubRow {
+export interface LockedSubRow {
   id: string;
   userId: string;
   variationId: string;
@@ -188,6 +190,7 @@ interface LockedSubRow {
   nextRunAt: Date;
   lastOrderId: string | null;
   retryCount: number;
+  boxId: string | null;
 }
 
 /**
@@ -206,7 +209,7 @@ function cycleAmountsView(unitPrice: number, quantity: number, discountPct: numb
 }
 
 /** Đơn kỳ vừa ghi xong, kèm phần việc chạy sau commit (Pancake, thông báo). */
-interface PlacedCycleOrder {
+export interface PlacedCycleOrder {
   order: Order;
   userId: string;
 }
@@ -313,7 +316,7 @@ export class SubscriptionsService {
    * Lỗi ghi đơn kỳ khi khách đang chờ (đơn đầu giao ngay, "Đặt kỳ này ngay"): đổi thành 400 tiếng Việt, tx đã rollback. Cron (kỳ sau) xử lý
    * cùng lỗi đó khác: tạm dừng gói hay thử lại đêm sau. `orderLabel` là đơn đang nói tới trong câu ví thiếu.
    */
-  private cycleRequestError(err: unknown, orderLabel: string): unknown {
+  cycleRequestError(err: unknown, orderLabel: string): unknown {
     if (err instanceof SubscriptionOutOfStockError) return new BadRequestException(err.message);
     if (err instanceof SubscriptionWalletShortError) {
       return new BadRequestException(`Số dư Ví Tubu không đủ để thanh toán ${orderLabel}, hãy nạp thêm hoặc chọn cách trả khác.`);
@@ -406,6 +409,9 @@ export class SubscriptionsService {
         if (!sub || sub.userId !== userId) throw new NotFoundException('Không tìm thấy lịch đặt định kỳ.');
         if (!OPEN_STATUSES.includes(sub.status)) {
           throw new BadRequestException('Gói định kỳ đã huỷ, không sửa được nữa.');
+        }
+        if (sub.boxId && (dto.addressId !== undefined || dto.intervalWeeks !== undefined || dto.paymentMethod !== undefined || dto.nextRunDate !== undefined)) {
+          throw new BadRequestException(BOXED_MESSAGE);
         }
         // Ngày khách chọn tính từ "Lần kế" trên màn hình. Cron đã ra đơn kỳ đó (nextRunAt sang kỳ sau) mà vẫn ghi thì kỳ đó giao
         // rồi lại thêm đơn ở ngày mới: hai đơn, gói trả Ví bị trừ hai lần. So dưới khoá dòng, cùng khoá tx sinh đơn kỳ giữ.
@@ -587,6 +593,7 @@ export class SubscriptionsService {
       const v = vmap.get(s.variationId);
       return {
         id: s.id,
+        boxId: s.boxId ?? null,
         quantity: s.quantity,
         intervalWeeks: s.intervalWeeks,
         status: s.status,
@@ -656,6 +663,7 @@ export class SubscriptionsService {
   async setStatus(userId: string, id: string, status: 'ACTIVE' | 'PAUSED' | 'CANCELLED') {
     const sub = await this.prisma.subscription.findUnique({ where: { id } });
     if (!sub || sub.userId !== userId) throw new NotFoundException('Không tìm thấy lịch đặt định kỳ.');
+    if (sub.boxId && status !== 'CANCELLED') throw new BadRequestException(BOXED_MESSAGE);
     if (status === 'ACTIVE') {
       const variation = await this.prisma.variation.findUnique({
         where: { id: sub.variationId },
@@ -737,6 +745,7 @@ export class SubscriptionsService {
     return this.prisma.$transaction(async (tx) => {
       const sub = await this.lockSubscription(tx, id);
       if (!sub || sub.userId !== userId) throw new NotFoundException('Không tìm thấy lịch đặt định kỳ.');
+      if (sub.boxId) throw new BadRequestException(BOXED_MESSAGE);
       if (sub.status !== 'ACTIVE') throw new BadRequestException('Chỉ bỏ qua kỳ khi lịch đang chạy.');
       if (expected && sub.nextRunAt.getTime() !== expected.getTime()) throw new ConflictException(SCHEDULE_CHANGED_MESSAGE);
       return tx.subscription.update({ where: { id }, data: { nextRunAt: this.addWeeks(sub.nextRunAt, sub.intervalWeeks), retryCount: 0 } });
@@ -758,6 +767,7 @@ export class SubscriptionsService {
       placed = await this.prisma.$transaction(async (tx) => {
         const sub = await this.lockSubscription(tx, id);
         if (!sub || sub.userId !== userId) throw new NotFoundException('Không tìm thấy lịch đặt định kỳ.');
+        if (sub.boxId) throw new BadRequestException(BOXED_MESSAGE);
         if (sub.status !== 'ACTIVE') throw new BadRequestException(RUN_NOW_INACTIVE_MESSAGE);
         const today = await tx.order.findFirst({ where: { subscriptionId: id, createdAt: { gte: cycleAt } }, select: { id: true } });
         if (today) throw new ConflictException(RUN_NOW_TODAY_MESSAGE);
@@ -803,7 +813,7 @@ export class SubscriptionsService {
       // claim thì rời tập "đến hạn" nên trang kế luôn là các gói chưa xử lý.
       for (let page = 0; page < DUE_MAX_PAGES; page++) {
         const due = await this.prisma.subscription.findMany({
-          where: { status: 'ACTIVE', nextRunAt: { lt: dueBefore } },
+          where: { status: 'ACTIVE', nextRunAt: { lt: dueBefore }, boxId: null },
           orderBy: [{ nextRunAt: 'asc' }, { id: 'asc' }],
           take: DUE_PAGE_SIZE,
         });
@@ -950,7 +960,7 @@ export class SubscriptionsService {
     });
   }
 
-  private async stockRetryDays(): Promise<number> {
+  async stockRetryDays(): Promise<number> {
     const raw = await this.config.get<unknown>(STOCK_RETRY_DAYS_KEY, DEFAULT_STOCK_RETRY_DAYS);
     return typeof raw === 'number' && Number.isInteger(raw) && raw >= 0 && raw <= MAX_STOCK_RETRY_DAYS
       ? raw
@@ -1119,7 +1129,7 @@ export class SubscriptionsService {
    * thấy đơn định kỳ (P1-4, docs/2026-09-08-review-progress.md). Non-fatal: lỗi xếp hàng không được làm
    * hỏng chu kỳ cron — cron reconcile của Pancake quét lại đơn chưa có pancakeOrderId.
    */
-  private async afterOrderPlaced({ order, userId }: PlacedCycleOrder): Promise<void> {
+  async afterOrderPlaced({ order, userId }: PlacedCycleOrder): Promise<void> {
     await this.pancakeOrder
       .enqueuePush(order.id)
       .catch((err) =>
@@ -1154,24 +1164,24 @@ export class SubscriptionsService {
   private async lockSubscription(tx: Prisma.TransactionClient, id: string): Promise<LockedSubRow | null> {
     const rows = await tx.$queryRaw<LockedSubRow[]>`
       SELECT "id", "userId", "variationId", "quantity", "addressId", "status", "paymentMethod"::text AS "paymentMethod",
-             "intervalWeeks", "nextRunAt", "lastOrderId", "retryCount"
+             "intervalWeeks", "nextRunAt", "lastOrderId", "retryCount", "boxId"
       FROM "subscriptions" WHERE "id" = ${id} FOR UPDATE`;
     return rows[0] ?? null;
   }
 
-  private assertIntervalWeeks(weeks: number): void {
+  assertIntervalWeeks(weeks: number): void {
     if (!(SUBSCRIPTION_INTERVAL_WEEKS as readonly number[]).includes(weeks)) {
       throw new BadRequestException('Chu kỳ chỉ nhận 4/6/8/10 tuần.');
     }
   }
 
-  private assertQuantity(quantity: number): void {
+  assertQuantity(quantity: number): void {
     if (!Number.isInteger(quantity) || quantity < 1 || quantity > MAX_SUBSCRIPTION_QUANTITY) {
       throw new BadRequestException(`Số lượng không hợp lệ (1–${MAX_SUBSCRIPTION_QUANTITY}).`);
     }
   }
 
-  private parsePaymentMethod(method: string | undefined): SubscriptionPaymentMethod {
+  parsePaymentMethod(method: string | undefined): SubscriptionPaymentMethod {
     if (method === undefined) return 'COD';
     if ((SUBSCRIPTION_PAYMENT_METHODS as readonly string[]).includes(method)) return method as SubscriptionPaymentMethod;
     throw new BadRequestException('Gói định kỳ chỉ nhận thanh toán khi nhận hàng, Ví Tubu hoặc chuyển khoản.');
@@ -1181,7 +1191,7 @@ export class SubscriptionsService {
    * null = giao ngay (bỏ trống hoặc chọn hôm nay). Ngày sau = kỳ đầu lúc 0h ngày đó giờ Việt Nam, để lượt
    * cron 3h sáng cùng ngày sinh đơn.
    */
-  private parseStartDate(startDate: string | undefined): Date | null {
+  parseStartDate(startDate: string | undefined): Date | null {
     if (startDate === undefined || startDate === '') return null;
     const invalid = () => new BadRequestException('Ngày bắt đầu giao không hợp lệ.');
     if (!/^\d{4}-\d{2}-\d{2}$/.test(startDate)) throw invalid();
@@ -1198,7 +1208,7 @@ export class SubscriptionsService {
   }
 
   /** Ngày giao kỳ tới khách chọn (YYYY-MM-DD giờ VN) thành 0h VN ngày đó, để cron 3h sáng cùng ngày ra đơn. Từ ngày mai tới `RESCHEDULE_MAX_DAYS_AHEAD` ngày. */
-  private parseExpectedNextRunAt(raw: string | undefined, required: boolean): Date | undefined {
+  parseExpectedNextRunAt(raw: string | undefined, required: boolean): Date | undefined {
     if (raw === undefined) {
       if (required) throw new BadRequestException(SCHEDULE_CHANGED_MESSAGE);
       return undefined;
@@ -1208,7 +1218,7 @@ export class SubscriptionsService {
     return at;
   }
 
-  private parseRescheduleDate(date: string): Date {
+  parseRescheduleDate(date: string): Date {
     const invalid = () => new BadRequestException('Ngày giao kỳ tới không hợp lệ.');
     if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) throw invalid();
     const at = new Date(`${date}T00:00:00+07:00`);
@@ -1226,7 +1236,7 @@ export class SubscriptionsService {
     return Math.min(MAX_TTL_HOURS, Math.max(MIN_TTL_HOURS, n));
   }
 
-  private addWeeks(from: Date, weeks: number): Date {
+  addWeeks(from: Date, weeks: number): Date {
     return new Date(from.getTime() + weeks * 7 * 864e5);
   }
 }

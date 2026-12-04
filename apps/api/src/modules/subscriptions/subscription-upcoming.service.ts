@@ -78,7 +78,7 @@ export class SubscriptionUpcomingService {
     let afterId: string | null = null;
     for (let page = 0; page < SubscriptionUpcomingService.MAX_PAGES; page++) {
       const subs: Array<{ id: string; userId: string; variationId: string; nextRunAt: Date }> = await this.prisma.subscription.findMany({
-        where: { status: 'ACTIVE', retryCount: 0, nextRunAt: { gte: from, lt: to }, ...(afterId ? { id: { gt: afterId } } : {}) },
+        where: { status: 'ACTIVE', retryCount: 0, boxId: null, nextRunAt: { gte: from, lt: to }, ...(afterId ? { id: { gt: afterId } } : {}) },
         orderBy: { id: 'asc' },
         take: SubscriptionUpcomingService.PAGE,
         select: { id: true, userId: true, variationId: true, nextRunAt: true },
@@ -109,7 +109,36 @@ export class SubscriptionUpcomingService {
       afterId = subs[subs.length - 1]!.id;
       if (subs.length < SubscriptionUpcomingService.PAGE) break;
     }
+    await this.remindBoxes(from, to, stats);
     if (stats.due > 0) this.logger.log(`Nhắc gói định kỳ ngày mai: ${JSON.stringify(stats)}.`);
     return stats;
+  }
+
+  /** Hộp định kỳ (W209): MỘT tin cho cả hộp thay vì một tin mỗi món. Chỉ nhắc khi hộp còn ít nhất một món ACTIVE giao ngày mai. */
+  private async remindBoxes(from: Date, to: Date, stats: { due: number; sent: number; failed: number }): Promise<void> {
+    const rows = await this.prisma.subscription.findMany({
+      where: { status: 'ACTIVE', retryCount: 0, boxId: { not: null }, nextRunAt: { gte: from, lt: to } },
+      select: { boxId: true, userId: true, nextRunAt: true },
+      orderBy: { id: 'asc' },
+      take: SubscriptionUpcomingService.PAGE * SubscriptionUpcomingService.MAX_PAGES,
+    });
+    const boxes = new Map<string, { userId: string; nextRunAt: Date; items: number }>();
+    for (const r of rows) {
+      const cur = boxes.get(r.boxId!);
+      if (cur) cur.items++;
+      else boxes.set(r.boxId!, { userId: r.userId, nextRunAt: r.nextRunAt, items: 1 });
+    }
+    for (const [boxId, b] of boxes) {
+      stats.due++;
+      const ok = await this.notifications.notifySafe(
+        b.userId,
+        'SUBSCRIPTION_UPCOMING',
+        { product: `Hộp định kỳ ${b.items} món`, date: formatVnDate(b.nextRunAt) },
+        { dedupeKey: subscriptionUpcomingDedupeKey(`box:${boxId}`, b.nextRunAt) },
+        `box=${boxId}`,
+      );
+      if (ok) stats.sent++;
+      else stats.failed++;
+    }
   }
 }

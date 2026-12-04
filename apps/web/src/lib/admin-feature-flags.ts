@@ -70,6 +70,14 @@ export const FEATURE_FLAGS: FeatureFlag[] = [
     onWarning: 'Thu ngân bắt đầu cộng điểm cho thành viên ngay.',
   },
   {
+    key: 'subscriptions.box_enabled',
+    label: 'Hộp định kỳ nhiều món',
+    description: 'Khách gom nhiều món vào một hộp giao định kỳ: cùng lịch, cùng địa chỉ, cùng cách trả, một đơn mỗi kỳ và một phí giao. Tối đa 8 món, không giảm thêm ngoài bậc giảm hiện có. Chỉ hàng Tubu giao, hàng đối tác không vào hộp.',
+    fallback: false,
+    onWarning: 'Cron 3h sáng bắt đầu gom các hộp đến hạn thành một đơn mỗi hộp, và Ví Tubu bị trừ một lần cho cả hộp. Nên thử một chu kỳ với tài khoản thử trước.',
+    offWarning: 'Không tạo được hộp mới. Hộp đã có không ra đơn kỳ nữa cho tới khi bật lại, các gói lẻ vẫn chạy bình thường.',
+  },
+  {
     key: 'waste.enabled',
     label: 'Đổi rác lấy quà',
     description: 'Khách tạo yêu cầu đổi rác, điểm nhận rác của đại lý hoạt động. Từng cách giao (mang tới điểm, gửi kho, thu kèm đơn) bật riêng ở Đổi rác và game, Đổi rác, Cấu hình chung.',
