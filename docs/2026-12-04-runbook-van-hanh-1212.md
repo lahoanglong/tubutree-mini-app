@@ -13,8 +13,8 @@ Viết 04/12/2026. Ngày sale: **thứ Bảy 12/12/2026**. Chỉ là tài liệu
 | Release | SHA | Lên PROD | Migration | Ghi chú |
 |---|---|---|---|---|
 | #4 | `225ee3b7e` | 04/12 05:08 | 0 | |
-| #5 | `fb969b838` | 04/12 10:23 (W207) | 0 | image trước: `tubutree-{api,web}:prev-225ee3b7` |
-| #6 | `496f301a9` | 04/12 12:38 (W221) | 0 | image trước: `…:prev-fb969b83` (xác nhận tên bằng `docker image ls`) |
+| #5 | `fb969b838` | 04/12 10:23 (W207) | 0 | image trước: `tubutree-{api,web}:prev-225ee3b7` (đã ghi ở báo cáo W207) |
+| #6 | `496f301a9` | 04/12 12:38 (W221) | 0 | image trước: `tubutree-{api,web}:prev-fb969b83` (đã ghi ở báo cáo W221); dump DB `/var/backups/tubutree/tubutree_20261204_123748.sql.gz` |
 | #7 | nhánh `wave/w219r7-on-r6` | **chưa** (W222, sau 14:40) | **4** (thêm cột/bảng) | điền SHA + giờ khi xong; rollback có thêm bước DB (mục 5) |
 
 HEAD đang chạy: `git -C /opt/tubutree rev-parse --short HEAD`. Tag image: `docker image ls | grep tubutree`.
@@ -162,5 +162,5 @@ Leo thang: 5xx/`health` lỗi/đơn tụt → gọi người quyết ngay (khôn
 ## 8. Chưa kiểm (unverified)
 - Giá trị thật của cờ và số nền đơn/giờ trên PROD; lượng khách ngày 12/12 (số 35–74 đơn/giây của W97 đo trên máy dev, không phải cam kết; kịch bản tải W212 chưa chạy được).
 - Lệnh SQL và lệnh shell ở mục 3 chưa chạy trên PROD (chỉ kiểm cú pháp trên Postgres tạm; chạy thật là việc của người trực).
-- Tên image `:prev-…` của #6/#7 ghi theo quy ước của W207; xác nhận bằng `docker image ls` sau khi W221/W222 xong.
+- Tên image `:prev-…`: của #5 và #6 lấy từ báo cáo W207/W221; của #7 (`:prev-496f301a`) theo cùng quy ước, xác nhận bằng `docker image ls` sau W222. Thẻ `:rollback` bị gắn lại sau MỖI lần deploy (luôn trỏ bản ngay trước), nên dùng tên `:prev-<sha8>` khi cần quay về một bản cụ thể.
 - Khôi phục từ backup chưa diễn tập ở tài liệu này.
