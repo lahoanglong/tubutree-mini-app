@@ -2,6 +2,7 @@ import { Logger } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import type { ArgumentsHost } from '@nestjs/common';
 import { PrismaExceptionFilter } from './prisma-exception.filter';
+import * as sentry from '../../config/sentry';
 
 function makeHost(req: { method?: string; originalUrl?: string; url?: string }) {
   const res = { status: jest.fn().mockReturnThis(), json: jest.fn().mockReturnThis() };
@@ -51,9 +52,11 @@ describe('PrismaExceptionFilter — log không lộ bí mật webhook trong URL'
 });
 
 describe('PrismaExceptionFilter — quá tải (W245)', () => {
+  let capture: jest.SpyInstance;
   beforeEach(() => {
     jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
     jest.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
+    capture = jest.spyOn(sentry, 'capturePrismaError').mockImplementation(() => undefined);
   });
   afterEach(() => jest.restoreAllMocks());
 
@@ -63,6 +66,7 @@ describe('PrismaExceptionFilter — quá tải (W245)', () => {
     new PrismaExceptionFilter().catch(new Prisma.PrismaClientKnownRequestError('pool', { code, clientVersion: 'test' }), host);
     expect(res.status).toHaveBeenCalledWith(503);
     expect(res.setHeader).toHaveBeenCalledWith('Retry-After', '2');
+    expect(capture).toHaveBeenCalledTimes(1);
     expect(res.json).toHaveBeenCalledWith({ statusCode: 503, message: 'Hệ thống đang bận, bạn thử lại sau ít giây nhé.', code });
   });
 });

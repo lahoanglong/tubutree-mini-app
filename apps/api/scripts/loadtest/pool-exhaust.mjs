@@ -6,6 +6,10 @@ import { PrismaClient } from '@prisma/client';
 
 const [clients = '300', holdMs = '60', maxWait = '5000', timeout = '5000'] = process.argv.slice(2);
 const N = Number(clients), HOLD = Number(holdMs);
+if (!/@(localhost|127\.0\.0\.1)[:/]/.test(process.env.DATABASE_URL ?? '')) {
+  console.error('DỪNG: chỉ chạy trên DB local (localhost/127.0.0.1). Script mở 300 giao dịch và tạo/xoá bảng w245_stock.');
+  process.exit(2);
+}
 const prisma = new PrismaClient();
 await prisma.$executeRawUnsafe('CREATE TABLE IF NOT EXISTS w245_stock(id int primary key, n int not null)');
 await prisma.$executeRawUnsafe('INSERT INTO w245_stock VALUES (1, 1000000) ON CONFLICT (id) DO UPDATE SET n = 1000000');

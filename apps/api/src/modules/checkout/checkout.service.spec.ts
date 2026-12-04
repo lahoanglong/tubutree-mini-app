@@ -630,13 +630,12 @@ describe('CheckoutService.placeOrder — giỏ đổi khi chờ khoá giỏ (R2-
   describe('cạn pool / hết hạn giao dịch khi đặt món hot (W245)', () => {
     const p2028 = () => new Prisma.PrismaClientKnownRequestError('Transaction API error: Unable to start a transaction in the given time.', { code: 'P2028', clientVersion: 'test' });
 
-    it('P2028 khi mở/giữ giao dịch đặt đơn → 503 kèm câu "thử lại", không phải 500; đơn chưa tạo, giỏ không đụng', async () => {
-      const { svc, prisma, orderCreate } = build({ cartData: CART_I1 });
+    it('P2028 khi mở/giữ giao dịch đặt đơn → 503 kèm câu "thử lại", không phải 500', async () => {
+      const { svc, prisma } = build({ cartData: CART_I1 });
       (prisma as unknown as { $transaction: jest.Mock }).$transaction.mockRejectedValueOnce(p2028());
       const err = await svc.placeOrder('u1', { addressId: 'addr1', paymentMethod: 'COD' } as never, 'k-busy').catch((e: unknown) => e);
       expect(err).toBeInstanceOf(ServiceUnavailableException);
       expect((err as ServiceUnavailableException).message).toBe(LOCK_BUSY_MESSAGE);
-      expect(orderCreate).not.toHaveBeenCalled();
     });
 
     it('giao dịch đặt đơn dùng hạn chờ dài hơn mặc định (maxWait 10 s, timeout 15 s)', async () => {

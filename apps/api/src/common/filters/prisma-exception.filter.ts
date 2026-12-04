@@ -74,7 +74,11 @@ export class PrismaExceptionFilter implements ExceptionFilter {
     // loyalty.creditOrderPoints…) thay vì 404 hợp lệ của public endpoint.
     if (known) {
       this.logger.warn(`Prisma ${exception.code} on ${route}: ${exception.message}`);
-      if (known.status === HttpStatus.SERVICE_UNAVAILABLE) res.setHeader?.('Retry-After', '2');
+      if (known.status === HttpStatus.SERVICE_UNAVAILABLE) {
+        res.setHeader?.('Retry-After', '2');
+        // Khách thấy 503 êm, nhưng cạn pool/giao dịch quá hạn vẫn là tín hiệu vận hành: giữ đường báo Sentry như trước khi map.
+        capturePrismaError(exception, route);
+      }
       res.status(known.status).json({ statusCode: known.status, message: known.message, code: exception.code });
       return;
     }
