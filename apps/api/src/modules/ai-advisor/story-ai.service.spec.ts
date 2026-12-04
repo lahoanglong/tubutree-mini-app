@@ -185,7 +185,7 @@ describe('StoryAiService.draftV2 (nhà cung cấp giả, không gọi AI thật)
   const FACT = { id: 'f1', kind: 'PLASTIC_AVOIDED' as const, variationId: null, valueGrams: 120, baselineText: 'so với 20 chai 500ml cùng loại', label: null, co2Grams: null, sourceUrl: 'https://abc.example.org/bao-cao' };
   const sources = { facts: [FACT], brand: null };
   const quote = 'so với 20 chai 500ml cùng loại';
-  const reply = JSON.stringify({ process: [{ ref: 'f1', quote }, { ref: 'f1', quote: 'giảm 900 g nhựa mỗi năm' }] });
+  const reply = JSON.stringify({ process: [{ ref: 'f1', quote: [quote] }, { ref: 'f1', quote: ['giảm 900 g nhựa mỗi năm'] }] });
 
   it('chỉ giữ bước dựng được từ chữ nguồn; câu bịa bị loại; provider nhận prompt có nguồn nhưng không có địa chỉ nguồn', async () => {
     const { svc, llm } = make({ configured: ['deepseek'], via: async () => reply });
