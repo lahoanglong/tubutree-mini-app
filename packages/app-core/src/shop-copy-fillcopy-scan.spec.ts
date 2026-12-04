@@ -54,6 +54,7 @@ const templateRegex = (t: string) => new RegExp(`^${t.split(/\$\{[^}]*\}/).map(e
 const DYNAMIC_ALLOWED: ReadonlySet<string> = new Set([
   'key',
   'STAMP[v.state]!',
+  'apps/miniapp/src/components/catalog/zone-entry-cards.tsx: COPY_KEY[c.key]',
   'apps/miniapp/src/components/game/arcade-result.tsx: reason',
   'apps/miniapp/src/components/game/missions-card.tsx: dailyClaimErrorCopy(kind',
   'apps/miniapp/src/components/offers/offers-check-in-strip.tsx: checkInView(status',

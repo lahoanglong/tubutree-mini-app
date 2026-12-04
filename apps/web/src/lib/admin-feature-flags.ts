@@ -462,6 +462,8 @@ export const FEATURE_FLAGS: FeatureFlag[] = [
     fallback: false,
     onWarning: 'Khách thấy ảnh huy hiệu; ảnh sai hoặc không phải của Bộ thì ảnh hưởng uy tín pháp lý. Kiểm link và ảnh trước khi bật.',
     offWarning: 'Ảnh biến mất; chữ huy hiệu vẫn hiện như cũ.',
+  },
+  {
     key: 'me.data_export_enabled',
     label: 'Khách xuất dữ liệu cá nhân',
     description:
