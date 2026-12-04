@@ -27,6 +27,11 @@ describe.each(COMPOSE_FILES)('%s', (file) => {
     expect(Object.keys(svc)).toEqual(expect.arrayContaining(['postgres', 'redis', 'api', 'web']));
   });
 
+  it('web nhận LEGACY_APP_HOST_REDIRECT lúc chạy (web không có env_file, thiếu dòng này thì cờ 301 app.* không bao giờ tới middleware); mặc định trống = tắt', () => {
+    expect(svc.web).toMatch(/\n {6}LEGACY_APP_HOST_REDIRECT: \$\{LEGACY_APP_HOST_REDIRECT:-\}\n/);
+    expect(svc.web).not.toMatch(/NEXT_PUBLIC_LEGACY_APP_HOST_REDIRECT/);
+  });
+
   it('zalo-bridge không mở cổng ra ngoài, giữ phiên Zalo trong volume riêng và không đọc cả .env', () => {
     const block = svc['zalo-bridge'] ?? '';
     expect(block).not.toMatch(/\n {4}ports:/);

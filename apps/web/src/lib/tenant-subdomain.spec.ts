@@ -68,3 +68,60 @@ describe('isLegacyAppHost', () => {
     expect(isLegacyAppHost('app.tubutree.com', 'staging.tubutree.com')).toBe(false);
   });
 });
+
+describe('isLegacyAppRedirectOn / legacyAppRedirectTarget (cờ LEGACY_APP_HOST_REDIRECT)', () => {
+  const base = { enabled: true, host: 'app.tubutree.com', pathname: '/san-pham/x', search: '?ref=A&utm_source=zalo', siteUrl: 'https://tubutree.com' };
+
+  it('chỉ 1/true/on/yes (không phân biệt hoa thường) mới bật; trống và giá trị lạ là tắt', async () => {
+    const { isLegacyAppRedirectOn } = await import('./tenant-subdomain');
+    for (const v of ['1', 'true', 'TRUE', ' on ', 'Yes']) expect(isLegacyAppRedirectOn(v), v).toBe(true);
+    for (const v of [undefined, null, '', '0', 'false', 'off', 'no', 'enabled', '2']) expect(isLegacyAppRedirectOn(v as string | undefined), String(v)).toBe(false);
+  });
+
+  it('giữ nguyên đường dẫn và toàn bộ query của link hoa hồng, utm, thẻ, mã', async () => {
+    const { legacyAppRedirectTarget } = await import('./tenant-subdomain');
+    expect(legacyAppRedirectTarget(base)).toBe('https://tubutree.com/san-pham/x?ref=A&utm_source=zalo');
+    expect(legacyAppRedirectTarget({ ...base, pathname: '/product/x', search: '?ref=A' })).toBe('https://tubutree.com/product/x?ref=A');
+    expect(legacyAppRedirectTarget({ ...base, pathname: '/quet-ma', search: '?card=c1&n=001' })).toBe('https://tubutree.com/quet-ma?card=c1&n=001');
+    expect(legacyAppRedirectTarget({ ...base, pathname: '/dang-nhap', search: '?next=%2Fgio-hang' })).toBe('https://tubutree.com/dang-nhap?next=%2Fgio-hang');
+    expect(legacyAppRedirectTarget({ ...base, pathname: '/dang-nhap/callback', search: '?code=1' })).toBeNull();
+    expect(legacyAppRedirectTarget({ ...base, pathname: '/dang-nhap/google', search: '?code=1' })).toBeNull();
+    expect(legacyAppRedirectTarget({ ...base, pathname: '/', search: '' })).toBe('https://tubutree.com/');
+    expect(legacyAppRedirectTarget({ ...base, pathname: '/s/an', search: '?q=%C4%91%C3%A1' })).toBe('https://tubutree.com/s/an?q=%C4%91%C3%A1');
+  });
+
+  it('cờ tắt, host khác app.*, gian hàng CTV, host lạ: null', async () => {
+    const { legacyAppRedirectTarget } = await import('./tenant-subdomain');
+    expect(legacyAppRedirectTarget({ ...base, enabled: false })).toBeNull();
+    for (const host of ['tubutree.com', 'www.tubutree.com', 'ctv-an.tubutree.com', 'app.example.com', 'app.tubutree.com.evil.test']) {
+      expect(legacyAppRedirectTarget({ ...base, host }), host).toBeNull();
+    }
+  });
+
+  it('host app. có cổng và hoa/thường vẫn chuyển', async () => {
+    const { legacyAppRedirectTarget } = await import('./tenant-subdomain');
+    expect(legacyAppRedirectTarget({ ...base, host: 'APP.Tubutree.com:443' })).toBe('https://tubutree.com/san-pham/x?ref=A&utm_source=zalo');
+  });
+
+  it('ảnh xem trước /opengraph-image* được miễn; đường dẫn gần giống thì vẫn chuyển', async () => {
+    const { legacyAppRedirectTarget } = await import('./tenant-subdomain');
+    for (const pathname of ['/opengraph-image', '/opengraph-image.png', '/opengraph-image-abc', '/opengraph-image/x']) {
+      expect(legacyAppRedirectTarget({ ...base, pathname }), pathname).toBeNull();
+    }
+    expect(legacyAppRedirectTarget({ ...base, pathname: '/opengraph-imagery' })).not.toBeNull();
+    expect(legacyAppRedirectTarget({ ...base, pathname: '/x/opengraph-image.png' })).not.toBeNull();
+  });
+
+  it('SITE_URL hỏng hoặc chính là app.* (vòng lặp) hoặc không phải http(s): null', async () => {
+    const { legacyAppRedirectTarget } = await import('./tenant-subdomain');
+    for (const siteUrl of ['', 'tubutree.com', 'https://app.tubutree.com', 'https://APP.tubutree.com:8443', 'javascript:alert(1)', 'ftp://tubutree.com']) {
+      expect(legacyAppRedirectTarget({ ...base, siteUrl }), siteUrl).toBeNull();
+    }
+  });
+
+  it('đường dẫn bắt đầu // không đổi được host đích (đích luôn là SITE_URL)', async () => {
+    const { legacyAppRedirectTarget } = await import('./tenant-subdomain');
+    const t = legacyAppRedirectTarget({ ...base, pathname: '//evil.com/x', search: '' })!;
+    expect(new URL(t).host).toBe('tubutree.com');
+  });
+});

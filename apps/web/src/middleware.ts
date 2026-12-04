@@ -5,7 +5,8 @@ import { HOME_HINT_COOKIE, SESSION_COOKIE, parseHintSlug } from './lib/home-rest
 import { GUEST_PREBUILT_ORIGINS, GUEST_PREBUILT_ROUTES, guestPrebuiltTarget } from './lib/guest-prebuilt';
 import { isLegalSlug } from './lib/legal';
 import { carryLegacyParams, resolveLegacyWpPath, type LegacyResolution } from './lib/legacy-wp-redirects';
-import { isLegacyAppHost, tenantSubdomain } from './lib/tenant-subdomain';
+import { isLegacyAppHost, isLegacyAppRedirectOn, legacyAppRedirectTarget, tenantSubdomain } from './lib/tenant-subdomain';
+import { SITE_URL } from './lib/site';
 
 // Trang ISR theo [slug] được Next ghi file cache theo từng đường dẫn lạ, kể cả 404 (~53 KB mỗi đường dẫn, không bao giờ xoá).
 // Chỉ cho vào những đường dẫn có thể là slug thật; còn lại 404 ngay ở middleware, không chạm cache.
@@ -33,6 +34,8 @@ function privatePerCookie(response: NextResponse): NextResponse {
 
 // Cache ngắn (1 giờ trình duyệt, 1 ngày CDN) để còn sửa được bảng chuyển hướng sau cutover mà không mắc kẹt trong cache của khách.
 const LEGACY_CACHE_CONTROL = 'public, max-age=3600, s-maxage=86400';
+// 301 của app.* còn ngắn hơn (5 phút): cờ này tắt được bằng đổi biến lúc chạy, nên không để khách và CDN giữ chuyển hướng cả ngày.
+const LEGACY_APP_CACHE_CONTROL = 'public, max-age=300, s-maxage=300';
 
 /**
  * Chuyển hướng của middleware dựng bằng `NextResponse.redirect` trên URL của chính request, KHÔNG tự đặt header Location: Next 15 từ chối Location tương đối do
@@ -54,13 +57,31 @@ function legacyResponse(request: NextRequest, legacy: LegacyResolution): NextRes
 }
 
 /**
- * Host cũ `app.tubutree.com` vẫn phục vụ nội dung (Mini App còn dựng link chia sẻ từ host này) nên không chuyển hướng; mọi phản hồi của nó
+ * Host cũ `app.tubutree.com` vẫn phục vụ nội dung (Mini App còn dựng link chia sẻ từ host này) nên mặc định không chuyển hướng (cờ LEGACY_APP_HOST_REDIRECT); mọi phản hồi của nó
  * (kể cả chuyển hướng, 404, robots.txt) mang `X-Robots-Tag: noindex, nofollow` để công cụ tìm kiếm chỉ giữ bản ở tên miền gốc. Không chặn cào bằng
  * robots.txt: crawler bị chặn thì không đọc được header này.
  */
 export function middleware(request: NextRequest) {
+  const host = request.headers.get('host') ?? '';
+  const legacyApp = isLegacyAppHost(host);
+  // LEGACY_APP_HOST_REDIRECT bật (biến LÚC CHẠY, đọc từ process.env lúc khởi động server nên đổi biến cần khởi động lại web, không build lại): app.* chuyển 301 sang
+  // SITE_URL giữ nguyên đường dẫn và query, đứng trước route() để mọi đường dẫn (kể cả có dấu chấm, robots.txt) đều đi. Tắt (mặc định): hành vi cũ, chỉ noindex.
+  if (legacyApp) {
+    const target = legacyAppRedirectTarget({
+      enabled: isLegacyAppRedirectOn(process.env.LEGACY_APP_HOST_REDIRECT),
+      host,
+      pathname: request.nextUrl.pathname,
+      search: request.nextUrl.search,
+      siteUrl: SITE_URL,
+    });
+    if (target) {
+      const redirect = NextResponse.redirect(target, { status: 301, headers: { 'cache-control': LEGACY_APP_CACHE_CONTROL } });
+      redirect.headers.set('x-robots-tag', 'noindex, nofollow');
+      return redirect;
+    }
+  }
   const response = route(request);
-  if (isLegacyAppHost(request.headers.get('host') ?? '')) response.headers.set('x-robots-tag', 'noindex, nofollow');
+  if (legacyApp) response.headers.set('x-robots-tag', 'noindex, nofollow');
   return response;
 }
 
