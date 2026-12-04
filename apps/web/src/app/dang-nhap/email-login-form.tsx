@@ -27,7 +27,7 @@ interface OtpRequestReply {
 }
 
 /** Số giây còn lại tới mốc `until` (ms), cập nhật mỗi giây; 0 khi đã qua. */
-function useSecondsLeft(until: number): number {
+export function useSecondsLeft(until: number): number {
   const [now, setNow] = useState(0);
   useEffect(() => {
     const tick = () => setNow(Date.now());
@@ -43,7 +43,7 @@ function useSecondsLeft(until: number): number {
 }
 
 /** "Gửi lại mã (45 giây)"; chờ dài (máy chủ tăng dần theo số thư đã gửi tới hộp thư) thì đếm theo phút. */
-function resendLabel(secondsLeft: number): string {
+export function resendLabel(secondsLeft: number): string {
   if (secondsLeft <= 0) return 'Gửi lại mã';
   return secondsLeft > 90 ? `Gửi lại mã (${Math.ceil(secondsLeft / 60)} phút)` : `Gửi lại mã (${secondsLeft} giây)`;
 }

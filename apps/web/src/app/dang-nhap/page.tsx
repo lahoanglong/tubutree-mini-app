@@ -21,6 +21,7 @@ import { formatPhoneDisplay } from '@/lib/phone-display';
 import { miniAppLink } from '@/lib/zalo-mini-app';
 import { QrCode } from '@/components/ui/qr-code';
 import { LoginSkeleton } from './login-skeleton';
+import { PhoneLoginForm } from './phone-login-form';
 import { EmailLoginForm } from './email-login-form';
 
 /** Link giữa câu chữ nhỏ: hộp chạm 44px là hộp thật của link (dòng chứa link cao theo), không phải đệm inline tràn sang dòng và đoạn kề,
@@ -50,6 +51,8 @@ function LoginInner() {
   const zaloOn = zaloLoginConfigured !== false && !zaloPending;
   // Cờ loginZaloFirst chỉ có tác dụng khi Zalo sẵn sàng; Zalo chưa duyệt (zalo_unavailable=1) hay chưa cấu hình thì giữ Email là nút chính như cũ.
   const zaloFirst = cfg?.loginZaloFirst === true && zaloOn;
+  // Form SĐT chỉ khi máy chủ báo đã sẵn sàng gửi mã VÀ cờ Zalo-first bật: tắt một trong hai thì DOM y như thứ tự Zalo-first không có SĐT.
+  const phoneOn = zaloFirst && cfg?.phoneLoginConfigured === true;
   const unavailable = !emailOn && !googleOn && !zaloOn;
   const supportQ = useQuery({
     queryKey: ['public-support'],
@@ -149,7 +152,11 @@ function LoginInner() {
               <button type="button" onClick={() => void leaveFor('zalo', startZaloLogin)} disabled={redirecting !== null} className={`${ui.btnPrimary} w-full`}>
                 {redirecting === 'zalo' ? 'Đang chuyển tới Zalo…' : 'Đăng nhập với Zalo'}
               </button>
-              {/* Chỗ dành cho đăng nhập bằng số điện thoại (LOGIN-4), đứng giữa Zalo và Google. */}
+              {phoneOn && (
+                <div className="w-full rounded-card border border-stone-200 p-3">
+                  <PhoneLoginForm onStart={trackStart} onLoggedIn={onEmailLoggedIn} captchaSiteKey={cfg?.turnstileSiteKey ?? null} />
+                </div>
+              )}
               {googleOn && (
                 <button type="button" onClick={() => void leaveFor('google', startGoogleLogin)} disabled={redirecting !== null} className={`${ui.btnSecondary} w-full`}>
                   {redirecting === 'google' ? 'Đang chuyển tới Google…' : 'Đăng nhập với Google'}
