@@ -10,6 +10,7 @@
 # Chỉ kiểm bằng URL trình duyệt bình thường; %3F, %2F, CR/LF trong đường dẫn là ca biên không bảo đảm.
 # VỊ TRÍ: khối này PHẢI nằm TRÊN dòng "# BEGIN WordPress". Dán dưới "# END WordPress" thì mọi luật đường dẫn chết (chỉ /?add-to-cart còn chạy),
 # nên sau khi cài hãy gọi /shop/, một /product/<slug>/ và /gio-hang/, không chỉ add-to-cart. Gỡ = xoá khối này.
+# Bản dùng cài đặt: tệp trong repo là bản 302 (mặc định). Bản 301 sinh bằng --status 301 để cài, KHÔNG commit đè (test so tệp commit với bản 302).
 
 <IfModule mod_rewrite.c>
 RewriteEngine On

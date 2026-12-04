@@ -131,7 +131,8 @@ const HEADER = (kind) => `# ${kind === 'htaccess' ? 'Apache (.htaccess)' : 'ngin
 # Chỉ kiểm bằng URL trình duyệt bình thường; %3F, %2F, CR/LF trong đường dẫn là ca biên không bảo đảm.
 ${kind === 'htaccess'
   ? '# VỊ TRÍ: khối này PHẢI nằm TRÊN dòng "# BEGIN WordPress". Dán dưới "# END WordPress" thì mọi luật đường dẫn chết (chỉ /?add-to-cart còn chạy),\n# nên sau khi cài hãy gọi /shop/, một /product/<slug>/ và /gio-hang/, không chỉ add-to-cart. Gỡ = xoá khối này.'
-  : '# VỊ TRÍ: đặt trong khối server { } của blog.tubutree.com, TRƯỚC location / của WordPress; kèm tệp blog-purchase-redirects.nginx-http.conf trong khối http { }. Gỡ = xoá cả hai.'}
+  : '# VỊ TRÍ: đặt trong khối server { } của blog.tubutree.com, TRƯỚC location / của WordPress; kèm tệp blog-purchase-redirects.nginx-http.conf trong khối http { }. Gỡ = xoá cả hai.\n# LƯU Ý nginx: khối này có `add_header` ở cấp server, nên nginx KHÔNG còn thừa kế các `add_header` cấp http { } (ví dụ HSTS). Chép các dòng add_header đó vào server { } này.'}
+# Bản dùng cài đặt: tệp trong repo là bản 302 (mặc định). Bản 301 sinh bằng --status 301 để cài, KHÔNG commit đè (test so tệp commit với bản 302).
 `;
 
 const flagsOf = (r) => `NC,NE,R={STATUS},L,${r.query},E=BLOGREDIR:1`;
