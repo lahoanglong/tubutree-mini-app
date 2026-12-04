@@ -13,6 +13,7 @@ import { SectionHeader } from '../ui/section-header';
 import { RefillLandingEntry } from '../refill/refill-landing-entry';
 import { BrandGrid, type HubBrand } from './brand-grid';
 import { CategoryTiles } from './category-tiles';
+import { ZoneEntryCards } from './zone-entry-cards';
 import { RecentlyViewedRail } from './recently-viewed-rail';
 
 export interface BrowseHubProps {
@@ -43,6 +44,7 @@ export function BrowseHub({ entries, categoriesLoading, placeholderCount, brands
   return (
     <div>
       <CategoryTiles entries={entries} isLoading={categoriesLoading} placeholderCount={placeholderCount} onSelect={onPickCategory} onSelectAll={onPickAll} />
+      <ZoneEntryCards />
       <RecentlyViewedRail />
       {showBestSellers && (
         <Section id="browse-best-sellers">

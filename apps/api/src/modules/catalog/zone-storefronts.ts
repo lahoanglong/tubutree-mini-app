@@ -53,3 +53,33 @@ export function zoneExclusionWhere(excluded: readonly string[], filteredStorefro
   if (hide.length === 0) return null;
   return { OR: [{ storefrontId: null }, { storefrontId: { notIn: hide } }] };
 }
+
+export type ZoneCard = { key: (typeof ZONE_NAMES)[number]; slug: string };
+/** Storefront ids -> slugs of the storefronts a shopper can really open (published, not taken down, partner). Missing ids simply have no entry. */
+export type ZoneSlugLoader = (ids: string[]) => Promise<Map<string, string>>;
+
+export const zoneSlugLoaderOf = (prisma: {
+  storefront: { findMany: (args: { where: object; select: { id: true; slug: true } }) => Promise<{ id: string; slug: string }[]> };
+}): ZoneSlugLoader => async (ids) => {
+  const rows = await prisma.storefront.findMany({ where: { id: { in: ids }, isPublished: true, takenDownAt: null, type: 'MERCHANT', isPartner: true }, select: { id: true, slug: true } });
+  return new Map(rows.map((r) => [r.id, r.slug]));
+};
+
+/**
+ * Entry cards for the Mini App: one per zone that has a storefront the shopper can open (a zone without a usable slug has NO card).
+ * Empty unless `zones.enabled` is the boolean true. With the flag off nothing is read from the database.
+ */
+export async function zoneCardsOf(config: { get<T>(key: string, fallback?: T): Promise<T> }, loadSlugs: ZoneSlugLoader): Promise<ZoneCard[]> {
+  if ((await config.get<unknown>(ZONES_ENABLED_KEY, false)) !== true) return [];
+  const value = await config.get<unknown>(ZONE_STOREFRONTS_KEY, {});
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return [];
+  const byZone = ZONE_NAMES.map((key) => ({ key, ids: idsOf((value as Record<string, unknown>)[key]) ?? [] })).filter((z) => z.ids.length > 0);
+  if (byZone.length === 0) return [];
+  const slugs = await loadSlugs([...new Set(byZone.flatMap((z) => z.ids))]);
+  const cards: ZoneCard[] = [];
+  for (const z of byZone) {
+    const slug = z.ids.map((id) => slugs.get(id)).find((s): s is string => typeof s === 'string' && s !== '');
+    if (slug) cards.push({ key: z.key, slug });
+  }
+  return cards;
+}

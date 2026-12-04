@@ -142,4 +142,19 @@ describe('BrowseHub', () => {
     await screen.findByRole('region', { name: 'Bán chạy nhất' });
     expect(container.textContent).not.toMatch(/\bTop\b|Voucher|cửa hàng/);
   });
+  it('cờ khu tắt (API không trả zoneCards): không có thẻ khu nào trong hub', async () => {
+    const { container } = renderHub();
+    await screen.findByRole('region', { name: 'Bán chạy nhất' });
+    expect(container.querySelector('[data-zone-cards]')).toBeNull();
+  });
+
+  it('cờ khu bật: hub có thẻ Đồ ăn / Quà tặng dẫn tới /s/<slug>, không có thẻ Tubu', async () => {
+    const { getPublicConfig } = await import('../../services/shop-api');
+    vi.mocked(getPublicConfig).mockResolvedValueOnce({ zoneCards: [{ key: 'food', slug: 'an-ngon' }, { key: 'gifts', slug: 'qua-tang' }] } as never);
+    renderHub();
+    fireEvent.click(await screen.findByLabelText('Vào khu Đồ ăn'));
+    expect(mocks.navigate).toHaveBeenLastCalledWith('/s/an-ngon');
+    expect(screen.queryByLabelText('Vào khu Tubu')).toBeNull();
+    expect(screen.getByLabelText('Vào khu Quà tặng')).toBeTruthy();
+  });
 });

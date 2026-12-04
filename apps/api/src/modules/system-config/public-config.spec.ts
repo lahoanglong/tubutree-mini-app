@@ -440,3 +440,39 @@ describe('buildPublicConfig — storyV2Enabled (TB-73)', () => {
     expect((await build({ 'product_story.v2_enabled': true })).storyV2Enabled).toBe(true);
   });
 });
+
+describe('buildPublicConfig — zoneCards (TB-83)', () => {
+  const ON = { 'zones.enabled': true, 'catalog.zone_storefronts': { food: 'sf_food', gifts: 'sf_gifts' } };
+  const slugs = (m: Record<string, string>) => jest.fn(async (ids: string[]) => new Map(Object.entries(m).filter(([id]) => ids.includes(id))));
+  const withZones = (stored: Record<string, unknown>, loader: ReturnType<typeof slugs>) =>
+    buildPublicConfig({ get: jest.fn(async (key: string, fallback?: unknown) => (key in stored ? stored[key] : fallback)) } as never, undefined, undefined, loader);
+
+  it('cờ tắt hoặc cấu hình rỗng: không có khoá zoneCards, không đọc gian hàng, phần còn lại y như khi không truyền loader', async () => {
+    const baseline = await build({});
+    expect(baseline).not.toHaveProperty('zoneCards');
+    for (const stored of [{}, { 'zones.enabled': false, 'catalog.zone_storefronts': { food: 'sf_food' } }, { 'zones.enabled': 'true', 'catalog.zone_storefronts': { food: 'sf_food' } }, { 'zones.enabled': true }, { 'zones.enabled': true, 'catalog.zone_storefronts': {} }]) {
+      const loader = slugs({ sf_food: 'an-ngon' });
+      const cfg = await withZones(stored, loader);
+      expect(cfg).not.toHaveProperty('zoneCards');
+      expect(loader).not.toHaveBeenCalled();
+    }
+  });
+
+  it('cờ bật: một thẻ cho mỗi khu có gian hàng mở được; khu thiếu slug không có thẻ', async () => {
+    const cfg = await withZones(ON, slugs({ sf_food: 'an-ngon', sf_gifts: 'qua-tang' }));
+    expect(cfg.zoneCards).toEqual([{ key: 'food', slug: 'an-ngon' }, { key: 'gifts', slug: 'qua-tang' }]);
+    const partial = await withZones(ON, slugs({ sf_gifts: 'qua-tang' }));
+    expect(partial.zoneCards).toEqual([{ key: 'gifts', slug: 'qua-tang' }]);
+  });
+
+  it('không gian hàng nào mở được: không có khoá zoneCards; danh sách nhiều mã lấy mã đầu tiên có slug', async () => {
+    expect(await withZones(ON, slugs({}))).not.toHaveProperty('zoneCards');
+    const cfg = await withZones({ 'zones.enabled': true, 'catalog.zone_storefronts': { food: ['sf_x', 'sf_food'] } }, slugs({ sf_food: 'an-ngon' }));
+    expect(cfg.zoneCards).toEqual([{ key: 'food', slug: 'an-ngon' }]);
+  });
+
+  it('chỉ lộ key và slug, không lộ mã gian hàng', async () => {
+    const cfg = await withZones(ON, slugs({ sf_food: 'an-ngon' }));
+    expect(JSON.stringify(cfg.zoneCards)).not.toContain('sf_food');
+  });
+});
