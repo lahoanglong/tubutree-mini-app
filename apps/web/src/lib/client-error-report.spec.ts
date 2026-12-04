@@ -1,18 +1,25 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { CLIENT_ERROR_MAX_PER_SESSION, clientErrorPayload, errorKindOf, hashMessage, reportClientError, resetClientErrorLedger, routeTemplate } from './client-error-report';
+
+const cfg = vi.hoisted(() => ({ get: vi.fn() }));
+vi.mock('@tubutree/app-core/api/config', async (orig) => ({ ...(await orig<typeof import('@tubutree/app-core/api/config')>()), getPublicConfig: cfg.get }));
+import { CLIENT_ERROR_MAX_PER_SESSION, clientErrorPayload, errorKindOf, hashMessage, normalizeMessage, reportClientError, resetClientErrorLedger, routeTemplate } from './client-error-report';
+import { routeTemplate as screenRouteTemplate } from './analytics';
 
 // Luật props của máy chủ cho client_error (apps/api/src/modules/analytics/event-props.ts): kind TOKEN, messageHash ID, route ROUTE.
 const TOKEN = /^[A-Za-z][A-Za-z0-9_-]{0,39}$/;
 const ID = /^[A-Za-z0-9_-]{1,64}$/;
 const ROUTE = /^\/[A-Za-z0-9/:._~%-]{0,199}$/;
 
+// Message chỉ khác nhau ở CHỮ (số bị chuẩn hoá nên không dùng số để tạo lỗi khác nhau).
+const LETTER = 'abcdefghijklmnop';
 const PHONE = '0912345678';
 const EMAIL = 'khach.hang@example.com';
 
 beforeEach(() => {
   sessionStorage.clear();
   resetClientErrorLedger();
+  cfg.get.mockReset();
 });
 
 describe('hashMessage', () => {
@@ -22,6 +29,13 @@ describe('hashMessage', () => {
     expect(hashMessage('Loading chunk 6710 failed.')).toBe(hashMessage('Loading chunk 6710 failed.'));
     expect(hashMessage('a')).not.toBe(hashMessage('b'));
     expect(hashMessage(`x${PHONE}${EMAIL}`)).not.toContain(PHONE);
+  });
+  it('chuẩn hoá trước khi băm: số thành "#", email thành "@"; câu lỗi chỉ khác ở SĐT/mã khách ra CÙNG mã băm (không còn gì để dò ngược)', () => {
+    expect(normalizeMessage(`Không tìm thấy khách ${PHONE} (${EMAIL})`)).toBe('Không tìm thấy khách # (@)');
+    expect(hashMessage(`Không tìm thấy khách ${PHONE}`)).toBe(hashMessage('Không tìm thấy khách 0987654321'));
+    // Không dò ngược được: mọi số cho cùng một mã.
+    const codes = new Set(Array.from({ length: 200 }, (_, i) => hashMessage(`khách 09${String(i).padStart(8, '0')}`)));
+    expect(codes.size).toBe(1);
   });
   it('cắt message trước khi hash: chuỗi dài vô hạn cùng 500 ký tự đầu ra cùng mã', () => {
     expect(hashMessage('a'.repeat(500) + 'XYZ')).toBe(hashMessage('a'.repeat(500)));
@@ -36,12 +50,28 @@ describe('routeTemplate', () => {
     expect(routeTemplate(null)).toBe('/');
     expect(routeTemplate('/tai-khoan/thong-bao')).toBe('/tai-khoan/thong-bao');
   });
+  it('dùng đúng bảng route động của screen_viewed (không tự viết lại): cùng mẫu cho cùng trang, nên chia được tỉ lệ lỗi theo trang', () => {
+    for (const p of ['/cam-nang/chu-de/abc', '/cam-nang/video/x', '/cam-nang/bai-viet-1', '/chinh-sach/doi-tra', '/mua-chung/x', '/san-pham/serum-1', '/don/TB7K4M', '/gio-hang', '/doi-rac']) {
+      expect(routeTemplate(p), p).toBe(screenRouteTemplate(p));
+    }
+    expect(routeTemplate('/chinh-sach/doi-tra')).toBe('/chinh-sach/:loai');
+    expect(routeTemplate('/cam-nang/chu-de/abc')).toBe('/cam-nang/chu-de/:slug');
+  });
+  it('id yêu cầu đổi rác, bài cộng đồng, khoá học, sản phẩm bản cũ không lọt vào route (cuid, uuid, slug)', () => {
+    expect(routeTemplate('/doi-rac/yeu-cau/clx8k2m9a0001abcdxyz12345')).toBe('/doi-rac/yeu-cau/:id');
+    expect(routeTemplate('/doi-rac/yeu-cau/clx8k2m9a0001abcdxyz12345/sua')).toBe('/doi-rac/yeu-cau/:id/sua');
+    expect(routeTemplate('/doi-rac/xong/3f2a9c1e-4b5d-4e6f-8a7b-1c2d3e4f5a6b')).toBe('/doi-rac/xong/:id');
+    expect(routeTemplate('/cong-dong/abc123')).toBe('/cong-dong/:id');
+    expect(routeTemplate('/hoc-vien/khoa-1')).toBe('/hoc-vien/:courseId');
+    expect(routeTemplate('/product/nuoc-rua-chen')).toBe('/product/:slug');
+  });
   it('phần động thành mẫu: slug, mã đơn, mã mời không đi vào analytics', () => {
     expect(routeTemplate('/san-pham/serum-bo-ket-1abc')).toBe('/san-pham/:slug');
     expect(routeTemplate('/don/TB7K4M')).toBe('/don/:code');
     expect(routeTemplate('/tai-khoan/don-hang/TB7K4M')).toBe('/tai-khoan/don-hang/:code');
     expect(routeTemplate('/thanh-toan/chuyen-khoan/TB7K4M')).toBe('/thanh-toan/chuyen-khoan/:code');
     expect(routeTemplate('/moi/ABC123')).toBe('/moi/:code');
+    expect(routeTemplate('/khoi-phuc/hintabc')).toBe('/khoi-phuc/:hint');
     expect(routeTemplate('/san-pham')).toBe('/san-pham');
   });
   it('đoạn trông như SĐT, email hay quá dài bị thay; ký tự lạ thành "_"; luôn hợp lệ với luật route của máy chủ và ≤ 200 ký tự', () => {
@@ -91,7 +121,7 @@ describe('reportClientError (cờ, giới hạn tần suất, trùng)', () => {
       if (flag === 'throw') throw new Error('mạng');
       return flag;
     });
-    return { track, readFlag, deps: { track, readFlag, pathname: () => path } };
+    return { track, readFlag, deps: { track, readFlag, disabled: () => false, pathname: () => path } };
   };
 
   it('cờ TẮT: không gửi gì, không ghi vào sổ giới hạn (bật cờ sau vẫn gửi được)', async () => {
@@ -126,7 +156,7 @@ describe('reportClientError (cờ, giới hạn tần suất, trùng)', () => {
 
   it(`tối đa ${CLIENT_ERROR_MAX_PER_SESSION} lần mỗi phiên: lỗi thứ ${CLIENT_ERROR_MAX_PER_SESSION + 1} bị chặn, không tốn lời gọi cấu hình`, async () => {
     const m = make(true);
-    for (let i = 0; i < CLIENT_ERROR_MAX_PER_SESSION; i++) expect(await reportClientError(new Error(`lỗi ${i}`), m.deps)).toBe('sent');
+    for (let i = 0; i < CLIENT_ERROR_MAX_PER_SESSION; i++) expect(await reportClientError(new Error(`lỗi ${LETTER[i]}`), m.deps)).toBe('sent');
     const calls = m.readFlag.mock.calls.length;
     expect(await reportClientError(new Error('lỗi mới'), m.deps)).toBe('limited');
     expect(m.track).toHaveBeenCalledTimes(CLIENT_ERROR_MAX_PER_SESSION);
@@ -147,8 +177,8 @@ describe('reportClientError (cờ, giới hạn tần suất, trùng)', () => {
     let release!: () => void;
     const gate = new Promise<void>((r) => (release = r));
     const track = vi.fn();
-    const deps = { track, readFlag: async () => (await gate, true), pathname: () => '/' };
-    const all = Array.from({ length: CLIENT_ERROR_MAX_PER_SESSION + 3 }, (_, i) => reportClientError(new Error(`đồng thời ${i}`), deps));
+    const deps = { track, readFlag: async () => (await gate, true), disabled: () => false, pathname: () => '/' };
+    const all = Array.from({ length: CLIENT_ERROR_MAX_PER_SESSION + 3 }, (_, i) => reportClientError(new Error(`đồng thời ${LETTER[i]}`), deps));
     release();
     const outcomes = await Promise.all(all);
     expect(outcomes.filter((o) => o === 'sent')).toHaveLength(CLIENT_ERROR_MAX_PER_SESSION);
@@ -158,12 +188,46 @@ describe('reportClientError (cờ, giới hạn tần suất, trùng)', () => {
   it('sessionStorage bị chặn: vẫn giới hạn bằng sổ trong bộ nhớ, không ném', async () => {
     const m = make(true);
     const blocked = { getItem: () => { throw new Error('blocked'); }, setItem: () => { throw new Error('blocked'); } };
-    for (let i = 0; i < CLIENT_ERROR_MAX_PER_SESSION; i++) await reportClientError(new Error(`b${i}`), { ...m.deps, storage: () => blocked });
+    for (let i = 0; i < CLIENT_ERROR_MAX_PER_SESSION; i++) await reportClientError(new Error(`b ${LETTER[i]}`), { ...m.deps, storage: () => blocked });
     expect(await reportClientError(new Error('b-extra'), { ...m.deps, storage: () => blocked })).toBe('limited');
   });
 
   it('track ném thì trả "failed", không ném ra ngoài', async () => {
-    const deps = { track: () => { throw new Error('x'); }, readFlag: async () => true, pathname: () => '/' };
+    const deps = { track: () => { throw new Error('x'); }, readFlag: async () => true, disabled: () => false, pathname: () => '/' };
     expect(await reportClientError(new Error('a'), deps)).toBe('failed');
+  });
+});
+
+describe('reportClientError: Do Not Track và số lời gọi cấu hình (W346 sau rà Opus)', () => {
+  it('khách bật Do Not Track: bỏ ngay, không đọc cờ, không gửi, không trừ lượt', async () => {
+    const track = vi.fn();
+    const readFlag = vi.fn(async () => true);
+    expect(await reportClientError(new Error('a'), { track, readFlag, disabled: () => true, pathname: () => '/' })).toBe('disabled');
+    expect(readFlag).not.toHaveBeenCalled();
+    expect(track).not.toHaveBeenCalled();
+    expect(sessionStorage.getItem('tubu_client_error_reports')).toBeNull();
+  });
+
+  it('đường mặc định: cờ đọc ĐÚNG MỘT LẦN mỗi lần tải trang dù màn lỗi hiện nhiều lần, cờ tắt (mặc định) không sinh thêm lời gọi', async () => {
+    cfg.get.mockResolvedValue({ webClientErrorReportEnabled: false });
+    const track = vi.fn();
+    const deps = { track, disabled: () => false, pathname: () => '/gio-hang' };
+    for (let i = 0; i < 6; i++) expect(await reportClientError(new Error(`lỗi ${String.fromCharCode(97 + i)}`), deps)).toBe('flag_off');
+    expect(cfg.get).toHaveBeenCalledTimes(1);
+    expect(track).not.toHaveBeenCalled();
+  });
+
+  it('đường mặc định, cờ bật: đọc một lần rồi gửi; đọc cờ lỗi (API sập) được nhớ là tắt, không thử lại mỗi lần bấm "Thử lại"', async () => {
+    cfg.get.mockResolvedValueOnce({ webClientErrorReportEnabled: true });
+    const track = vi.fn();
+    const deps = { track, disabled: () => false, pathname: () => '/gio-hang' };
+    expect(await reportClientError(new Error('x lỗi'), deps)).toBe('sent');
+    expect(track).toHaveBeenCalledTimes(1);
+    resetClientErrorLedger();
+    cfg.get.mockReset();
+    cfg.get.mockRejectedValue(new Error('API sập'));
+    expect(await reportClientError(new Error('lỗi một'), deps)).toBe('flag_off');
+    expect(await reportClientError(new Error('lỗi hai'), deps)).toBe('flag_off');
+    expect(cfg.get).toHaveBeenCalledTimes(1);
   });
 });
