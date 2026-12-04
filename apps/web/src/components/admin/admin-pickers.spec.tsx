@@ -82,6 +82,34 @@ describe('ProductPicker', () => {
     expect(onChange).toHaveBeenCalledWith({ id: 'v1', label: 'Nước rửa chén Lá Sả · Chai 500ml (NRC-500)' });
   });
 
+  // Giờ vàng: món giá bất thường không thêm được (API `addItem` từ chối); ô chọn đánh dấu sẵn với đúng chữ lý do, không cho chọn.
+  it('chế độ biến thể: món có flashBlock hiện lý do, không chọn được (aria-disabled, bấm không gọi onChange); món giá ổn chọn bình thường', async () => {
+    const LOW = 'Giá đang bán bất thường (0đ hoặc quá thấp), không đưa vào Giờ vàng.';
+    const body = [
+      {
+        ...PRODUCTS[0]!,
+        variations: [
+          { id: 'v1', name: 'Chai 500ml', sku: 'NRC-500', price: 80_000, stock: 5, isActive: true, flashBlock: null },
+          { id: 'vx', name: 'Chai lỗi giá', sku: 'NRC-X', price: 900, stock: 5, isActive: true, flashBlock: LOW },
+        ],
+      },
+    ];
+    const api = mockFetch({ '/admin/products/search': { body } });
+    vi.stubGlobal('fetch', vi.fn(api.fn));
+    const onChange = vi.fn();
+    const { container } = mount(<ProductPicker mode="variation" value={null} onChange={onChange} label="Chọn biến thể" debounceMs={0} />);
+    typeInto(search(container), 'nuoc');
+    await flush();
+    const [ok, blocked] = options(container);
+    expect(blocked!.textContent).toContain(LOW);
+    expect(blocked!.getAttribute('aria-disabled')).toBe('true');
+    expect(ok!.getAttribute('aria-disabled')).toBeNull();
+    click(blocked!);
+    expect(onChange).not.toHaveBeenCalled();
+    click(ok!);
+    expect(onChange).toHaveBeenCalledWith({ id: 'v1', label: 'Nước rửa chén Lá Sả · Chai 500ml (NRC-500)' });
+  });
+
   it('chế độ sản phẩm: mỗi sản phẩm một dòng, chọn trả id sản phẩm', async () => {
     const api = mockFetch({ '/admin/products/search': { body: PRODUCTS } });
     vi.stubGlobal('fetch', vi.fn(api.fn));

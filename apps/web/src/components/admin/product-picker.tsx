@@ -56,6 +56,8 @@ export function ProductPicker({
             p.variations.map((v) => ({
               id: v.id,
               label: variationOptionLabel(v),
+              // Ô chọn này chỉ dùng cho Giờ vàng: biến thể giá bất thường không thêm được, nói lý do ngay thay vì báo 400 sau khi bấm Thêm SP.
+              ...(v.flashBlock ? { detail: v.flashBlock, disabled: true } : {}),
               group: p.isActive ? p.name : `${p.name} · đang ẩn`,
               pickedLabel: `${p.name} · ${v.name} (${v.sku})`,
             })),

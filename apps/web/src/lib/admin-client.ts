@@ -1942,6 +1942,8 @@ export interface AdminVariationHit {
   price: number;
   stock: number;
   isActive: boolean;
+  /** Lý do giá khiến Giờ vàng từ chối thêm tay biến thể này (API cũ không trả: coi là null); null = thêm được. */
+  flashBlock?: string | null;
 }
 export interface AdminProductHit {
   id: string;
