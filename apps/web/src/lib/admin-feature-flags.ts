@@ -290,6 +290,15 @@ export const FEATURE_FLAGS: FeatureFlag[] = [
     offWarning: 'Cron vẫn chạy nhưng không đọc và không gửi gì. Tin đã gửi giữ nguyên trong hộp thông báo của khách.',
   },
   {
+    key: 'catalog.viewed_price_notice_enabled',
+    label: 'Báo giá món khách chỉ xem (trong app)',
+    description:
+      'Mỗi ngày lúc 11h00, khách đã đăng nhập đã mở trang một món trong 3 ngày qua, KHÔNG để vào yêu thích và chưa mua món đó trong 90 ngày, mà món đang giảm từ 10% (giá đang bán so với giá niêm yết ở phân loại hiển thị trên thẻ) nhận tối đa MỘT tin trong hộp thông báo nêu món giảm sâu nhất. Chỉ trong app, không Zalo/email/SMS. "Đang giảm" là hiện trạng, không phải "vừa giảm" (hệ thống không lưu lịch sử giá); mỗi món chỉ báo một lần trong 14 ngày. Cần chạy seed-reference (dep2) để có mẫu VIEWED_PRICE_NOTICE.',
+    fallback: false,
+    onWarning: 'Từ lượt chạy 11h00 kế tiếp, khách đã xem món đang giảm giá (và không yêu thích/chưa mua) sẽ nhận một tin trong app mỗi ngày (tối đa). Không có tin nào gửi ra ngoài app.',
+    offWarning: 'Cron vẫn chạy nhưng không đọc và không gửi gì. Tin đã gửi giữ nguyên trong hộp thông báo của khách.',
+  },
+  {
     key: 'notify.proactive_cap_enabled',
     label: 'Trần tin nhắc chủ động mỗi khách',
     description: 'Tin nhắc qua Zalo (ZNS) như nhắc giỏ, mua lại, điểm sắp hết hạn, nhắc chuỗi, hàng về, khuyến mãi: tối đa 1 tin mỗi ngày và 4 tin mỗi tuần cho mỗi khách. Tin đơn hàng, thanh toán, đổi trả, đổi rác không bao giờ bị chặn. Tin trong app vẫn đủ.',

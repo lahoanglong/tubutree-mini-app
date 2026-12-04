@@ -1,0 +1,148 @@
+import {
+  VIEWED_NOTICE_BOUGHT_DAYS,
+  VIEWED_NOTICE_MIN_DISCOUNT_PCT,
+  VIEWED_NOTICE_SEEN_DAYS,
+  VIEWED_NOTICE_VIEW_DAYS,
+  VIEWED_PRICE_NOTICE_ENABLED_KEY,
+  VIEWED_PRICE_NOTICE_TEMPLATE,
+  ViewedPriceNoticeService,
+  viewedNoticeDedupeKey,
+  type ViewedCandidate,
+} from './viewed-price-notice.service';
+import type { PrismaService } from '../../prisma/prisma.service';
+import type { SystemConfigService } from '../system-config/system-config.service';
+import type { NotificationsService } from '../notifications/notifications.service';
+import { runExclusive } from '../../common/cron-leader/run-exclusive';
+import { holdsLease } from '../../common/cron-leader/run-exclusive.fixtures';
+
+jest.mock('../../common/cron-leader/run-exclusive');
+
+const NOW = new Date('2026-12-04T04:00:00.000Z'); // 11:00 giờ VN
+const DAY = 864e5;
+const row = (userId: string, id: string, pct = 20, over: Partial<ViewedCandidate> = {}): ViewedCandidate => ({ userId, productId: id, name: `Món ${id}`, slug: `sp-${id}`, discountPct: pct, ...over });
+
+interface Opts {
+  flag?: boolean;
+  rows?: ViewedCandidate[];
+  logs?: { userId: string; payload: unknown }[];
+  lease?: boolean;
+  hideRestricted?: boolean;
+  facts?: { id: string; slug?: string; brand?: string; categoryIds?: string[] }[];
+  notify?: jest.Mock;
+}
+function setup(o: Opts = {}) {
+  (runExclusive as jest.Mock).mockImplementation(holdsLease(o.lease ?? true));
+  const queryRaw = jest.fn(async (..._a: unknown[]) => o.rows ?? []);
+  const logFind = jest.fn(async (..._a: unknown[]) => o.logs ?? []);
+  const productFind = jest.fn(async (..._a: unknown[]) => (o.facts ?? []).map((f) => ({ slug: 'x', brand: 'Khác', categoryIds: [], mssEnrichment: null, ...f })));
+  const prisma = { $queryRaw: queryRaw, notificationLog: { findMany: logFind }, product: { findMany: productFind } } as unknown as PrismaService;
+  const config = { get: jest.fn(async (k: string, fb?: unknown) => (k === 'miniapp.hide_restricted_products' ? o.hideRestricted ?? true : o.flag === undefined ? fb : o.flag)) };
+  const notify = o.notify ?? jest.fn().mockResolvedValue(undefined);
+  const svc = new ViewedPriceNoticeService(prisma, config as unknown as SystemConfigService, { notify } as unknown as NotificationsService);
+  return { svc, queryRaw, notify, config, logFind, productFind };
+}
+const sqlText = (queryRaw: jest.Mock) => (queryRaw.mock.calls[0]![0] as readonly string[]).join('?');
+
+describe('ViewedPriceNoticeService: báo giá món chỉ xem (chỉ trong app)', () => {
+  it('cờ tắt hoặc chưa đặt: không đọc DB, không gửi gì, báo DISABLED', async () => {
+    for (const flag of [undefined, false]) {
+      const { svc, queryRaw, notify, config } = setup({ flag, rows: [row('u1', 'p1')] });
+      await expect(svc.sendNotices()).resolves.toEqual({ skipped: 'DISABLED' });
+      expect(config.get).toHaveBeenCalledWith(VIEWED_PRICE_NOTICE_ENABLED_KEY, false);
+      expect(queryRaw).not.toHaveBeenCalled();
+      expect(notify).not.toHaveBeenCalled();
+    }
+    expect(VIEWED_PRICE_NOTICE_ENABLED_KEY).toBe('catalog.viewed_price_notice_enabled');
+  });
+
+  it('truy vấn: chỉ sự kiện xem của tài khoản thật, món công khai còn hàng giá thật, mức giảm ở phân loại đại diện, loại yêu thích và món đã mua (không tính đơn huỷ)', async () => {
+    const { svc, queryRaw } = setup({ flag: true });
+    await svc.processAll(NOW);
+    const sql = sqlText(queryRaw);
+    expect(sql).toContain(`e."eventName" = 'product_viewed'`);
+    expect(sql).toContain('e."userId" IS NOT NULL');
+    expect(sql).toContain(`p."approvalStatus"::text = 'APPROVED'`);
+    expect(sql).toContain('x.stock > 0');
+    expect(sql).toContain('ORDER BY COALESCE(x."salePrice", x."retailPrice") ASC, x.sku ASC, x.id ASC');
+    expect(sql).toContain('EXISTS (SELECT 1 FROM users u WHERE u.id = v."userId" AND');
+    expect(sql).toContain('NOT EXISTS (SELECT 1 FROM wishlists w WHERE w."userId" = v."userId" AND w."productId" = p.id)');
+    expect(sql).toContain(`o.status::text <> 'CANCELLED'`);
+    const values = queryRaw.mock.calls[0]!.slice(1);
+    expect(values).toContainEqual(new Date(NOW.getTime() - VIEWED_NOTICE_VIEW_DAYS * DAY));
+    expect(values).toContainEqual(new Date(NOW.getTime() - VIEWED_NOTICE_BOUGHT_DAYS * DAY));
+    expect(values).toContain(VIEWED_NOTICE_MIN_DISCOUNT_PCT);
+  });
+
+  it('không có món nào: không đọc nhật ký, không gửi', async () => {
+    const { svc, logFind, notify } = setup({ flag: true, rows: [] });
+    await expect(svc.processAll(NOW)).resolves.toEqual({ users: 0, notified: 0 });
+    expect(logFind).not.toHaveBeenCalled();
+    expect(notify).not.toHaveBeenCalled();
+  });
+
+  it('MỘT tin cho mỗi khách, nêu món giảm sâu nhất; trong app, khử trùng theo ngày; tên + % + slug', async () => {
+    const { svc, notify } = setup({ flag: true, hideRestricted: false, rows: [row('u1', 'a', 12), row('u1', 'b', 31.9), row('u2', 'c', 10)] });
+    await expect(svc.processAll(NOW)).resolves.toEqual({ users: 2, notified: 2 });
+    expect(notify).toHaveBeenCalledTimes(2);
+    expect(notify).toHaveBeenCalledWith(
+      'u1',
+      VIEWED_PRICE_NOTICE_TEMPLATE,
+      { product: 'Món b', percent: '31', product_slug: 'sp-b', product_id: 'b' },
+      { dedupeKey: viewedNoticeDedupeKey(NOW), inAppOnly: true },
+    );
+    expect(viewedNoticeDedupeKey(NOW)).toBe('viewed-price-notice:2026-12-04');
+  });
+
+  it('hoà mức giảm: chọn theo slug cho ổn định giữa các lần chạy', async () => {
+    const { svc, notify } = setup({ flag: true, hideRestricted: false, rows: [row('u1', 'z', 20), row('u1', 'a', 20)] });
+    await svc.processAll(NOW);
+    expect((notify.mock.calls[0]![2] as Record<string, string>).product_id).toBe('a');
+  });
+
+  it('món đã báo cho khách trong 14 ngày thì bỏ, khách chuyển sang món giảm sâu thứ nhì; hết món thì không gửi; log lạ bị bỏ qua', async () => {
+    const { svc, notify, logFind } = setup({
+      flag: true,
+      hideRestricted: false,
+      rows: [row('u1', 'a', 40), row('u1', 'b', 15), row('u2', 'a', 40)],
+      logs: [{ userId: 'u1', payload: { data: { product_id: 'a' } } }, { userId: 'u2', payload: { data: { product_id: 'a' } } }, { userId: 'u2', payload: null }, { userId: 'u2', payload: { data: { product_id: 5 } } }],
+    });
+    await expect(svc.processAll(NOW)).resolves.toEqual({ users: 1, notified: 1 });
+    expect(notify.mock.calls[0]![0]).toBe('u1');
+    expect((notify.mock.calls[0]![2] as Record<string, string>).product_id).toBe('b');
+    const where = (logFind.mock.calls[0] as unknown as [{ where: { templateCode: string; sentAt: { gte: Date } } }])[0].where;
+    expect(where.templateCode).toBe(VIEWED_PRICE_NOTICE_TEMPLATE);
+    expect(where.sentAt.gte).toEqual(new Date(NOW.getTime() - VIEWED_NOTICE_SEEN_DAYS * DAY));
+  });
+
+  it('Mini App ẩn nhóm hạn chế (cờ mặc định bật): bỏ món thuộc thương hiệu bị ẩn; cờ tắt thì không lọc, không đọc dữ kiện', async () => {
+    const rows = [row('u1', 'vis', 50), row('u1', 'ok', 20)];
+    const on = setup({ flag: true, rows, facts: [{ id: 'vis', brand: 'Visante' }, { id: 'ok', brand: 'Khác' }] });
+    await on.svc.processAll(NOW);
+    expect((on.notify.mock.calls[0]![2] as Record<string, string>).product_id).toBe('ok');
+    const off = setup({ flag: true, rows, hideRestricted: false });
+    await off.svc.processAll(NOW);
+    expect((off.notify.mock.calls[0]![2] as Record<string, string>).product_id).toBe('vis');
+    expect(off.productFind).not.toHaveBeenCalled();
+  });
+
+  it('một khách lỗi gửi không dừng cả lô', async () => {
+    const notify = jest.fn().mockRejectedValueOnce(new Error('boom')).mockResolvedValue(undefined);
+    const { svc } = setup({ flag: true, hideRestricted: false, rows: [row('u1', 'a'), row('u2', 'b')], notify });
+    await expect(svc.processAll(NOW)).resolves.toEqual({ users: 2, notified: 1 });
+  });
+
+  it('chạy chồng: RUNNING; không giữ được khoá: LOCKED; lỗi DB không nén ra ngoài (ERROR)', async () => {
+    let release!: () => void;
+    const gate = new Promise<void>((r) => (release = r));
+    const slow = setup({ flag: true, hideRestricted: false, rows: [row('u1', 'a')], notify: jest.fn(() => gate) });
+    const first = slow.svc.sendNotices();
+    await new Promise((r) => setImmediate(r));
+    await expect(slow.svc.sendNotices()).resolves.toEqual({ skipped: 'RUNNING' });
+    release();
+    await first;
+    await expect(setup({ flag: true, lease: false }).svc.sendNotices()).resolves.toEqual({ skipped: 'LOCKED' });
+    const bad = setup({ flag: true });
+    bad.queryRaw.mockRejectedValueOnce(new Error('db down'));
+    await expect(bad.svc.sendNotices()).resolves.toEqual({ skipped: 'ERROR' });
+  });
+});

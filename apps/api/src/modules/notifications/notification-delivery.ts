@@ -168,6 +168,8 @@ export const NOTIFICATION_DELIVERY: Readonly<Record<string, NotificationDelivery
   PRICE_DROP_ALERT: P('promo'),
   // Bản tin nhãn đã theo dõi: tin chủ động nhóm khuyến mãi, chỉ trong app (nơi gọi đặt inAppOnly).
   BRAND_FOLLOW_DIGEST: P('promo'),
+  // Báo giá món chỉ xem: tin chủ động nhóm khuyến mãi, chỉ trong app (nơi gọi đặt inAppOnly).
+  VIEWED_PRICE_NOTICE: P('promo'),
   STOREFRONT_TRENDING_PRODUCTS: P('promo'),
   REVIEW_REQUEST: P('promo'),
   COMMUNITY_POST_LIKED: P('social'),

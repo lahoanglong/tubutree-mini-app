@@ -47,6 +47,7 @@ describe('notificationTitle', () => {
     ['CART_ABANDONED', 'Giỏ hàng của bạn'],
     ['PRICE_DROP_ALERT', 'Giảm giá'],
     ['BRAND_FOLLOW_DIGEST', 'Thương hiệu bạn theo dõi'],
+    ['VIEWED_PRICE_NOTICE', 'Món bạn vừa xem'],
     ['GROUP_BUY_SUCCESS', 'Mua chung'],
     ['GROUP_BUY_FAILED', 'Mua chung'],
     ['REVIEW_REQUEST', 'Mời đánh giá'],
@@ -270,7 +271,7 @@ describe('notificationGroup (tubu-w135)', () => {
   it.each([
     ['ORDER_CONFIRMED', 'orders'], ['ORDER_SHIPPING', 'orders'], ['ORDER_DELIVERED', 'orders'], ['RETURN_APPROVED', 'orders'], ['REFUND_PAID', 'orders'],
     ['INVOICE_ISSUED', 'orders'], ['SUBSCRIPTION_RENEWED', 'orders'], ['GROUP_BUY_FILLED', 'orders'], ['MERCHANT_ORDER_CANCELLED_BY_SELLER', 'orders'],
-    ['BIRTHDAY_VOUCHER', 'promo'], ['WELCOME_VOUCHER', 'promo'], ['FLASH_SALE_START', 'promo'], ['PRICE_DROP_ALERT', 'promo'], ['BRAND_FOLLOW_DIGEST', 'promo'], ['RESTOCK_AVAILABLE', 'promo'],
+    ['BIRTHDAY_VOUCHER', 'promo'], ['WELCOME_VOUCHER', 'promo'], ['FLASH_SALE_START', 'promo'], ['PRICE_DROP_ALERT', 'promo'], ['BRAND_FOLLOW_DIGEST', 'promo'], ['VIEWED_PRICE_NOTICE', 'promo'], ['RESTOCK_AVAILABLE', 'promo'],
     ['CART_ABANDONED', 'promo'], ['REORDER_REMINDER', 'promo'],
     ['POINTS_EXPIRING', 'points'], ['XU_CONVERTED', 'points'], ['EXTERNAL_POINTS_CREDITED', 'points'], ['TIER_UPGRADED', 'points'], ['REFERRAL_REWARD_PAID', 'points'],
     ['COMMISSION_APPROVED', 'points'], ['CASHBACK_CREDITED', 'points'], ['GOODWILL_GIFT', 'points'],
@@ -310,3 +311,20 @@ describe('BRAND_FOLLOW_DIGEST (W165): bản tin nhãn đã theo dõi', () => {
   });
 });
 
+describe('VIEWED_PRICE_NOTICE (W193): báo giá món chỉ xem', () => {
+  it('nội dung hiển thị không mở đầu bằng đúng chữ tiêu đề', () => {
+    const rendered = seededBody('VIEWED_PRICE_NOTICE').replace(/\{\{product\}\}/g, 'Nước rửa chén').replace(/\{\{percent\}\}/g, '20');
+    const title = notificationTitle('VIEWED_PRICE_NOTICE');
+    expect(rendered).toBe('Nước rửa chén đang giảm 20%. Xem lại nhé 💚');
+    expect(rendered.replace(/^[^\p{L}\p{N}]+/u, '').toLowerCase().startsWith(title.toLowerCase())).toBe(false);
+  });
+
+  it('có product_slug: nút "Xem sản phẩm" tới trang món ở cả Mini và web, slug được mã hoá; thiếu slug thì về Trang chủ', () => {
+    for (const ctx of [mini, web]) {
+      const a = notificationAction('VIEWED_PRICE_NOTICE', { product_slug: 'ten mon/lạ' }, ctx) as NotificationAction & { kind: 'link' };
+      expect(a).toMatchObject({ kind: 'link', label: 'Xem sản phẩm' });
+      expect(a.to).toBe('/product/ten%20mon%2Fl%E1%BA%A1');
+      expect(notificationAction('VIEWED_PRICE_NOTICE', {}, ctx)).toMatchObject({ kind: 'link', to: '/' });
+    }
+  });
+});

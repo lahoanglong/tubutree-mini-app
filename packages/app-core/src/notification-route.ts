@@ -72,6 +72,7 @@ export function notificationTitle(code: string): string {
   if (code.startsWith('FLASH')) return 'Giờ vàng';
   if (code === 'PRICE_DROP_ALERT') return 'Giảm giá';
   if (code === 'BRAND_FOLLOW_DIGEST') return 'Thương hiệu bạn theo dõi';
+  if (code === 'VIEWED_PRICE_NOTICE') return 'Món bạn vừa xem';
   if (code === 'RESTOCK_AVAILABLE') return 'Hàng về';
   if (code === 'CART_ABANDONED') return 'Giỏ hàng của bạn';
   if (code.startsWith('GAME_')) return 'Vườn Xanh';
@@ -179,6 +180,9 @@ export function notificationAction(
   if (templateCode === 'PRICE_DROP_ALERT') {
     return { kind: 'link', label: 'Xem sản phẩm', to: productSlug ? `/product/${enc(productSlug)}` : '/wishlist' };
   }
+  if (templateCode === 'VIEWED_PRICE_NOTICE') {
+    return { kind: 'link', label: 'Xem sản phẩm', to: productSlug ? `/product/${enc(productSlug)}` : '/' };
+  }
   if (templateCode === 'BRAND_FOLLOW_DIGEST') {
     // Một thương hiệu thì tới trang thương hiệu; nhiều thương hiệu (không có brand_slug) về Trang chủ, không chọn thay khách.
     const brandSlug = d.brand_slug;
@@ -242,7 +246,7 @@ export function notificationGroup(code: string): NotificationGroup {
     return 'orders';
   }
   if (
-    code.startsWith('BIRTHDAY') || code.startsWith('VOUCHER') || code.endsWith('_VOUCHER') || code.startsWith('FLASH') || code === 'PRICE_DROP_ALERT' || code === 'BRAND_FOLLOW_DIGEST' ||
+    code.startsWith('BIRTHDAY') || code.startsWith('VOUCHER') || code.endsWith('_VOUCHER') || code.startsWith('FLASH') || code === 'PRICE_DROP_ALERT' || code === 'BRAND_FOLLOW_DIGEST' || code === 'VIEWED_PRICE_NOTICE' ||
     code === 'RESTOCK_AVAILABLE' || code === 'CART_ABANDONED' || code.startsWith('REORDER_REMINDER')
   ) {
     return 'promo';
