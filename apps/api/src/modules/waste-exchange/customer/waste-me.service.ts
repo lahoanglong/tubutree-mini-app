@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
-import type { WasteDeskPointRefDTO, WasteMeDTO, WasteMeItemDTO, WasteRequestSummaryDTO, WasteRulesDTO } from '@tubutree/shared-types';
+import type { WasteDeskPointRefDTO, WasteMeDTO, WasteMeItemDTO, WasteRequestSummaryDTO, WasteRulesDTO } from '@tubutree/shared-types'
+import { WASTE_HOME_PICKUP_MAX_GRAMS, WASTE_HOME_PICKUP_MIN_GRAMS } from '@tubutree/shared-types';
 import { vnDateKey, vnMonthKey } from '../../../common/vn-time';
 import { PrismaService } from '../../../prisma/prisma.service';
 import { LoyaltyService } from '../../loyalty/loyalty.service';
@@ -66,6 +67,8 @@ export class WasteMeService {
       shipLockedAt: user?.wasteFlags?.shipLockedAt?.toISOString() ?? null,
       laneFlags: { dropoff: flags.dropoff, mailin: flags.mailin, pickup: flags.pickup },
       parcelLimits: { maxWeightKg: snapshot.mailinMaxWeightKg, maxEdgeCm: snapshot.mailinMaxEdgeCm },
+      // Thu tận nhà: cân khách khai bị chặn trong [sàn, trần] của hằng máy chủ (cùng hằng với kiểm ở waste-home-pickup-customer.service), nên app đọc ở đây thay vì gõ cứng.
+      laneLimits: { pickup: { minWeightKg: WASTE_HOME_PICKUP_MIN_GRAMS / 1000, maxWeightKg: WASTE_HOME_PICKUP_MAX_GRAMS / 1000 } },
       thresholds: { mailinMinPoints: snapshot.mailinMinPoints, pickupMinPoints: snapshot.pickupMinPoints, maxOpenRequests: snapshot.maxOpenRequests },
       deskPoints,
     };
