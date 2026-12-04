@@ -199,7 +199,6 @@ type CardRow = {
   variations: { id: string; sku: string; retailPrice: number; salePrice: number | null; stock: number }[];
 };
 
-@Injectable()
 /** Ném trong giao dịch ghi số đã bán khi có dòng không ghi được, để Postgres huỷ cả lô (kể cả dòng sổ). */
 class SoldExternalLostError extends Error {
   constructor(readonly lost: number) {
@@ -207,6 +206,7 @@ class SoldExternalLostError extends Error {
   }
 }
 
+@Injectable()
 export class CatalogService {
   private readonly logger = new Logger(CatalogService.name);
 
