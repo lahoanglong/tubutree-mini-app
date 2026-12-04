@@ -605,6 +605,7 @@ describe('CatalogService — "đã bán" (soldExternal + soldApp)', () => {
       .mockResolvedValueOnce([{ variationId: 'v1', _sum: { quantity: 3 } }]);
     const prisma = {
       orderItem: { groupBy },
+      returnRequestItem: { groupBy: jest.fn().mockResolvedValue([]) },
       variation: { findMany: jest.fn().mockResolvedValue([
         { id: 'v1', productId: 'p1' }, { id: 'v2', productId: 'p1' }, { id: 'v3', productId: 'p2' },
       ]) },
@@ -626,6 +627,41 @@ describe('CatalogService — "đã bán" (soldExternal + soldApp)', () => {
     expect(r.updated).toBe(2);
   });
 
+  it('recomputeSoldCounts: đơn trả MỘT PHẦN (yêu cầu APPROVED) trừ đúng số lượng khỏi soldApp, đơn giao trong 30 ngày trừ cả soldApp30d, không âm', async () => {
+    const groupBy = jest
+      .fn()
+      .mockResolvedValueOnce([{ variationId: 'v1', _sum: { quantity: 6 } }, { variationId: 'v2', _sum: { quantity: 1 } }])
+      .mockResolvedValueOnce([{ variationId: 'v1', _sum: { quantity: 4 } }]);
+    const recent = new Date(Date.now() - 2 * 864e5);
+    const prisma = {
+      orderItem: {
+        groupBy,
+        findMany: jest.fn().mockResolvedValue([
+          { id: 'i1', variationId: 'v1', quantity: 4, order: { deliveredAt: recent } },
+          { id: 'i2', variationId: 'v2', quantity: 1, order: { deliveredAt: new Date('2026-01-01T00:00:00Z') } },
+        ]),
+      },
+      returnRequestItem: {
+        groupBy: jest.fn().mockResolvedValue([
+          { orderItemId: 'i1', _sum: { quantity: 3 } },
+          { orderItemId: 'i2', _sum: { quantity: 5 } }, // trả lặp: kẹp ở số lượng của dòng (1)
+        ]),
+      },
+      variation: { findMany: jest.fn().mockResolvedValue([{ id: 'v1', productId: 'p1' }, { id: 'v2', productId: 'p1' }]) },
+      product: {
+        updateMany: jest.fn((x: { where: { OR?: unknown } }) => Promise.resolve({ count: x.where.OR ? 0 : 1 })),
+        findMany: jest.fn().mockResolvedValue([{ id: 'p1', soldApp: 0, soldApp30d: 0 }]),
+      },
+      $transaction: jest.fn((ops: Promise<unknown>[]) => Promise.all(ops)),
+    } as unknown as PrismaService;
+    await new CatalogService(prisma).recomputeSoldCounts();
+    // p1: tổng (6 - 3) + (1 - 1) = 3; 30 ngày 4 - 3 = 1
+    expect((prisma as any).product.updateMany).toHaveBeenCalledWith({ where: { id: 'p1' }, data: { soldApp: 3, soldApp30d: 1 } });
+    // chỉ đọc yêu cầu đã DUYỆT, và chỉ dòng không phải quà của đơn còn DELIVERED
+    expect((prisma as any).returnRequestItem.groupBy.mock.calls[0][0].where).toEqual({ returnRequest: { status: 'APPROVED' } });
+    expect((prisma as any).orderItem.findMany.mock.calls[0][0].where).toMatchObject({ isGift: false, order: { status: 'DELIVERED' } });
+  });
+
   it('recomputeSoldCounts: đơn giao xen giữa hai lần đọc chỉ hiện ở số 30 ngày → sản phẩm vẫn được ghi, soldApp không thấp hơn soldApp30d', async () => {
     const groupBy = jest
       .fn()
@@ -636,6 +672,7 @@ describe('CatalogService — "đã bán" (soldExternal + soldApp)', () => {
       ]);
     const prisma = {
       orderItem: { groupBy },
+      returnRequestItem: { groupBy: jest.fn().mockResolvedValue([]) },
       variation: { findMany: jest.fn().mockResolvedValue([{ id: 'v1', productId: 'p1' }, { id: 'v2', productId: 'p2' }]) },
       product: { updateMany: jest.fn((x: { where: { OR?: unknown } }) => Promise.resolve({ count: x.where.OR ? 0 : 1 })), findMany: jest.fn().mockResolvedValue([
         { id: 'p1', soldApp: 0, soldApp30d: 0 }, { id: 'p2', soldApp: 0, soldApp30d: 0 },
@@ -660,6 +697,7 @@ describe('CatalogService — "đã bán" (soldExternal + soldApp)', () => {
       const batches: number[] = [];
       const prisma = {
         orderItem: { groupBy },
+        returnRequestItem: { groupBy: jest.fn().mockResolvedValue([]) },
         variation: { findMany: jest.fn(async ({ where }: { where: { id: { in: string[] } } }) => where.id.in.map((id) => ({ id, productId: `p${id.slice(1)}` }))) },
         product: {
           updateMany: jest.fn((x: { where: { OR?: unknown } }) => Promise.resolve({ count: x.where.OR ? 0 : 1 })),
@@ -724,6 +762,7 @@ describe('CatalogService — "đã bán" (soldExternal + soldApp)', () => {
     };
     const prisma = {
       orderItem: { groupBy: jest.fn().mockResolvedValueOnce(rows).mockResolvedValueOnce(rows) },
+      returnRequestItem: { groupBy: jest.fn().mockResolvedValue([]) },
       variation: { findMany: jest.fn().mockResolvedValue([1, 2, 3].map((i) => ({ id: `v${i}`, productId: `p${i}` }))) },
       product,
       $transaction: jest.fn((ops: Promise<unknown>[]) => Promise.all(ops)),
@@ -738,6 +777,7 @@ describe('CatalogService — "đã bán" (soldExternal + soldApp)', () => {
       const groupBy = jest.fn().mockResolvedValueOnce([{ variationId: 'v1', _sum: { quantity: 2 } }]).mockResolvedValueOnce([{ variationId: 'v1', _sum: { quantity: 2 } }]);
       const p = {
         orderItem: { groupBy },
+        returnRequestItem: { groupBy: jest.fn().mockResolvedValue([]) },
         variation: { findMany: jest.fn().mockResolvedValue([{ id: 'v1', productId: 'p1' }]) },
         product: {
           updateMany: jest.fn().mockResolvedValue({ count: 3 }),
@@ -756,6 +796,7 @@ describe('CatalogService — "đã bán" (soldExternal + soldApp)', () => {
       const groupBy = jest.fn().mockResolvedValue([]);
       const prisma = {
         orderItem: { groupBy },
+        returnRequestItem: { groupBy: jest.fn().mockResolvedValue([]) },
         variation: { findMany: jest.fn().mockResolvedValue([]) },
         product: { updateMany: jest.fn().mockResolvedValue({ count: 0 }), update: jest.fn(), findMany: jest.fn().mockResolvedValue([]) },
         $transaction: jest.fn().mockResolvedValue([]),
@@ -772,6 +813,7 @@ describe('CatalogService — "đã bán" (soldExternal + soldApp)', () => {
   it('không có đơn nào → vẫn đưa các dòng khác 0 về 0, không cần điều kiện notIn rỗng', async () => {
     const prisma = {
       orderItem: { groupBy: jest.fn().mockResolvedValue([]) },
+      returnRequestItem: { groupBy: jest.fn().mockResolvedValue([]) },
       variation: { findMany: jest.fn().mockResolvedValue([]) },
       product: { updateMany: jest.fn().mockResolvedValue({ count: 0 }), update: jest.fn(), findMany: jest.fn().mockResolvedValue([]) },
       $transaction: jest.fn().mockResolvedValue([]),

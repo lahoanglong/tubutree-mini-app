@@ -11,6 +11,7 @@ import { BadRequestException, Injectable, Logger, NotFoundException, Optional } 
 import { Cron } from '@nestjs/schedule';
 import { Prisma, type Category } from '@prisma/client';
 import { CARD_PRODUCT_SELECT, CARD_VARIATION_SELECT, cardInStock, withCoverImages } from './card-select';
+import { returnedByVariation, type DeliveredItemRow } from './sold-returns';
 import { VARIATION_ORDER_BY, cardPriceWithFlash, cardPrices, sortVariationsByPrice, type FlashOffer } from './variation-order';
 import { activeFlashWhere, isStillDiscounted } from '../flash-sale/flash-active';
 import { PrismaService } from '../../prisma/prisma.service';
@@ -1527,7 +1528,17 @@ export class CatalogService {
         _sum: { quantity: true },
       }),
     ]);
-    const variationIds = [...new Set([...grouped, ...grouped30d].map((g) => g.variationId))];
+    // Trả hàng MỘT PHẦN: đơn vẫn DELIVERED nên vẫn nằm trong tổng; trừ đúng số lượng đã duyệt trả (đơn trả cả đơn → RETURNED, đã loại ở trên).
+    const returned = await this.loadReturnedQuantities(since);
+    const sumByVariation = (rows: typeof grouped, minus: ReadonlyMap<string, number>) => {
+      const m = new Map<string, number>();
+      for (const g of rows) m.set(g.variationId, (m.get(g.variationId) ?? 0) + (g._sum.quantity ?? 0));
+      for (const [vid, q] of minus) if (m.has(vid)) m.set(vid, Math.max(0, m.get(vid)! - q));
+      return m;
+    };
+    const totalByVariation = sumByVariation(grouped, returned.total);
+    const recentByVariation = sumByVariation(grouped30d, returned.recent);
+    const variationIds = [...new Set([...totalByVariation.keys(), ...recentByVariation.keys()])];
     const vars = variationIds.length
       ? await this.prisma.variation.findMany({
           where: { id: { in: variationIds } },
@@ -1535,17 +1546,17 @@ export class CatalogService {
         })
       : [];
     const vmap = new Map(vars.map((v) => [v.id, v.productId]));
-    const sumByProduct = (rows: typeof grouped) => {
+    const sumByProduct = (rows: ReadonlyMap<string, number>) => {
       const perProduct = new Map<string, number>();
-      for (const g of rows) {
-        const pid = vmap.get(g.variationId);
+      for (const [variationId, qty] of rows) {
+        const pid = vmap.get(variationId);
         if (!pid) continue;
-        perProduct.set(pid, (perProduct.get(pid) ?? 0) + (g._sum.quantity ?? 0));
+        perProduct.set(pid, (perProduct.get(pid) ?? 0) + qty);
       }
       return perProduct;
     };
-    const perProduct = sumByProduct(grouped);
-    const perProduct30d = sumByProduct(grouped30d);
+    const perProduct = sumByProduct(totalByVariation);
+    const perProduct30d = sumByProduct(recentByVariation);
     // Reset phải nguyên tử cùng với lần ghi lại — nhưng KHÔNG được reset toàn bảng bên trong
     // transaction: `updateMany` không điều kiện khoá MỌI dòng `products` cho tới khi N lệnh
     // update chạy xong, đủ để chặn đứng cron đồng bộ Pancake (cũng nổ lúc 03:00) và mọi thao tác
@@ -1556,7 +1567,7 @@ export class CatalogService {
     // Cách hiện tại: chỉ chạm đúng những dòng CẦN đổi.
     //  - Dòng có số bán mới: đọc số đang lưu theo lô rồi chỉ update dòng LỆCH (cron đêm phần lớn sản phẩm không đổi, trước đây
     //    mọi sản phẩm có đơn đều bị ghi lại), mỗi lô ≤ RECOMPUTE_SOLD_BATCH dòng trong một transaction nên khoá dòng
-    //    ngắn. Hai `groupBy` đọc ở hai thời điểm nên đơn
+    //    ngắn. Hai `groupBy` và lần đọc số trả đọc ở ba thời điểm nên đơn
     //    giao xen giữa có thể chỉ hiện ở số 30 ngày: lấy hợp hai tập sản phẩm và `soldApp` không thấp hơn
     //    `soldApp30d`, để sản phẩm đó không bị bỏ sót hay bị đưa về 0 oan (lần chạy 03:00 sau tự chỉnh về đúng).
     //    Sản phẩm bị xoá trước lần đọc lô thì không còn dòng nên bị bỏ qua; bị xoá giữa lần đọc và lần ghi thì `updateMany` trả
@@ -1587,6 +1598,29 @@ export class CatalogService {
     // `updated` chỉ đếm dòng đổi số theo đơn; dòng đưa về 0 và số sản phẩm có đơn đã xét trả riêng để màn admin phân biệt
     // "đã đúng, không cần đổi" với "job không chạy được".
     return { updated: written, zeroed: zeroed.count, scanned: ids.length };
+  }
+
+  /**
+   * Số lượng đã được duyệt trả (ReturnRequest APPROVED) theo biến thể, chỉ cho dòng không phải quà của đơn còn DELIVERED.
+   * Không có yêu cầu trả nào thì không đọc thêm bảng nào khác.
+   */
+  private async loadReturnedQuantities(since: Date) {
+    const sums = await this.prisma.returnRequestItem.groupBy({
+      by: ['orderItemId'],
+      where: { returnRequest: { status: 'APPROVED' } },
+      _sum: { quantity: true },
+    });
+    const returnedQty = new Map(sums.map((r) => [r.orderItemId, r._sum.quantity ?? 0]));
+    const ids = [...returnedQty.keys()];
+    const rows: DeliveredItemRow[] = [];
+    for (let i = 0; i < ids.length; i += 1000) {
+      const items = await this.prisma.orderItem.findMany({
+        where: { id: { in: ids.slice(i, i + 1000) }, isGift: false, order: { status: 'DELIVERED' } },
+        select: { id: true, variationId: true, quantity: true, order: { select: { deliveredAt: true } } },
+      });
+      for (const it of items) rows.push({ id: it.id, variationId: it.variationId, quantity: it.quantity, deliveredAt: it.order.deliveredAt });
+    }
+    return returnedByVariation(rows, returnedQty, since);
   }
 
   /** Cron 03:00 hằng ngày — tính lại số đã bán (social proof không cần realtime). */
