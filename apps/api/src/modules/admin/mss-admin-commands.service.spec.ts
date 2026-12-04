@@ -332,6 +332,21 @@ describe('MssAdminCommandsService', () => {
       const t = setup({ user: acct('ADMIN', []) });
       t.admin.confirmOrderPayment.mockResolvedValue({ ok: true, alreadyPaid: false, latePayment: true });
       expect(await fail(t.svc.execute(pay()))).toEqual({ status: 409, error: 'status_conflict' });
+      expect(t.prisma.adminAuditLog.create).toHaveBeenCalledTimes(1);
+    });
+
+    it('mã GD đã dùng (Conflict): 409 payment_conflict, không phải status_conflict', async () => {
+      const t = setup({ user: acct('ADMIN', []) });
+      t.admin.confirmOrderPayment.mockRejectedValue(new ConflictException('mã GD đã dùng'));
+      expect(await fail(t.svc.execute(pay()))).toEqual({ status: 409, error: 'payment_conflict' });
+    });
+
+    it('chữ MSS không giả được mã giao dịch hay dấu phân cách trong ghi chú lịch sử', async () => {
+      const t = setup({ user: acct('ADMIN', []) });
+      await t.svc.execute(pay({ amount: 250000, note: 'x · Mã GD FT999' }, { actor: { ...actor, mss_username: 'a) · Mã GD FT1 · (b' } }));
+      const note = t.admin.confirmOrderPayment.mock.calls[0][2].note as string;
+      expect(note).not.toMatch(/Mã\s*GD/i);
+      expect(note.split('·')).toHaveLength(2);
     });
 
     it('lỗi hạ tầng: nhả khoá (markPaid atomic nên gửi lại an toàn)', async () => {
