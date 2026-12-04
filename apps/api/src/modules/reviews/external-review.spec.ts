@@ -262,11 +262,11 @@ describe('ReviewsService.importExternal: chặn gắn ảnh/đánh giá vào s�
     expect(r.skipped[1]!.reason).toMatch(/hương\/loại khác/);
   });
 
-  it('có ảnh mà thiếu variantLabel (rỗng hoặc chỉ khoảng trắng) bị bỏ qua, lý do nêu rõ cách gửi lại (W195)', async () => {
+  it('có ảnh mà thiếu variantLabel (rỗng, khoảng trắng hoặc chỉ dấu phân cách) bị bỏ qua, lý do nêu rõ cách gửi lại (W195)', async () => {
     const { svc, created } = make();
-    const r = await svc.importExternal([item('e', ''), item('f', '   ')]);
+    const r = await svc.importExternal([item('e', ''), item('f', '   '), item('k', '|'), item('l', ' | , ')]);
     expect(created).toEqual([]);
-    expect(r.skipped.map((x) => x.externalReviewId)).toEqual(['e', 'f']);
+    expect(r.skipped.map((x) => x.externalReviewId)).toEqual(['e', 'f', 'k', 'l']);
     expect(r.skipped[0]!.reason).toMatch(/variantLabel/);
     expect(r.skipped[0]!.reason).toMatch(/confirmProductMatch=true/);
   });

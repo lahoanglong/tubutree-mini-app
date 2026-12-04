@@ -91,6 +91,8 @@ describe('ProductReviews: ảnh đánh giá theo đúng món (W195)', () => {
     const b = render(<ProductReviews slug="mon-b" />);
     mounted.push(a, b);
     await flush(8);
+    expect(imageSrcs(a.container).some((s) => s.includes('/reviews/rA/images/0'))).toBe(true);
+    expect(imageSrcs(b.container).some((s) => s.includes('/reviews/rB/images/0'))).toBe(true);
     expect(imageSrcs(a.container).some((s) => s.includes('/reviews/rB/'))).toBe(false);
     expect(imageSrcs(b.container).some((s) => s.includes('/reviews/rA/'))).toBe(false);
     expect([...mocks.calls].sort()).toEqual(['mon-a', 'mon-b']);
