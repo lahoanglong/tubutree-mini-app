@@ -1,9 +1,10 @@
 'use client';
 
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { CheckCircle2, ChevronLeft, FileText, PlayCircle } from 'lucide-react';
+import { CheckCircle2, FileText, PlayCircle } from 'lucide-react';
 import { completeLesson, type AcademyCourseDetail } from '@tubutree/app-core/api/academy';
 import { academyCourseQuery } from '@tubutree/app-core/queries/academy';
+import BackLink from '@/components/back-link';
 import { useLockedMutation } from '@/components/game/use-locked-mutation';
 import { ErrorState } from '@/components/ui/error-state';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -13,7 +14,6 @@ import { AcademyAuthGate } from '../academy-auth';
 import { CtvOnlyNotice, errorText } from '../course-list';
 import { errorStatus } from '@tubutree/app-core/api/error-status';
 import { isAuthError } from '@/lib/friendly-error';
-import Link from 'next/link';
 import { miniBtnSecondary, miniCard } from '@/components/loyalty/mini-surface';
 
 /** Link video do quản trị nhập: chỉ http(s), `javascript:` và các scheme khác không được thành href. */
@@ -92,13 +92,8 @@ function Detail({ courseId }: { courseId: string }) {
 
   return (
     <div className="flex flex-col gap-3">
-      <div className="max-md:hidden">
-        {/* Điện thoại đã có nút lùi của trang, như Mini App; nút này chỉ cho máy tính. */}
-        <Link href="/hoc-vien" className={ui.backLink}>
-          <ChevronLeft className="mr-0.5 h-4 w-4" aria-hidden="true" />
-          Danh sách khoá học
-        </Link>
-      </div>
+      {/* BackLink tự ẩn dưới md: điện thoại đã có nút lùi của trang, như Mini App. */}
+      <BackLink href="/hoc-vien">← Danh sách khoá học</BackLink>
       {/* Vùng live luôn có trong DOM (trống thì sr-only, không chiếm khoảng cách): chèn vùng live cùng lúc với chữ thì nhiều trình đọc không đọc. */}
       <div role="status" className={complete.isSuccess ? 'rounded-control bg-forest-50 px-3 py-2 text-sm text-forest-800' : 'sr-only'}>
         {complete.isSuccess && 'Đã đánh dấu hoàn thành bài học 🎉'}

@@ -206,10 +206,11 @@ describe('/hoc-vien/[courseId] — như Mini App', () => {
     expect(byText(container, 'a', 'Mở video bài học')!.className).toContain('max-md:no-underline');
   });
 
-  it('"Danh sách khoá học" vẫn hiện ở điện thoại như nút ghost của Mini App; bài học là thẻ không viền', async () => {
+  it('"Danh sách khoá học" là BackLink chỉ cho máy tính (điện thoại đã có nút lùi nổi); bài học là thẻ không viền', async () => {
     const { container } = await mount();
     const back = byText(container, 'a', 'Danh sách khoá học')!;
-    expect(back.className).not.toContain('max-md:hidden');
+    expect(back.hasAttribute('data-back-link')).toBe(true);
+    expect(back.className).toContain('max-md:hidden');
     expect(container.querySelector('section')!.classList.contains('border')).toBe(false);
   });
 
