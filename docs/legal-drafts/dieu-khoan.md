@@ -6,6 +6,7 @@ Website app.tubutree.com và Mini App Zalo "Tubu Tree" (gọi chung là "Tubu Tr
 
 - Tên đơn vị: CÔNG TY TNHH TUBU TREE
 - Mã số doanh nghiệp (cũng là mã số thuế): 0319585995
+- Người đại diện theo pháp luật: [CHỦ ĐIỀN: họ tên theo Giấy chứng nhận ĐKDN]
 - Địa chỉ: Số 33, đường 1B, phường Long Bình, Thành phố Hồ Chí Minh, Việt Nam
 - Hotline: 0984 606 774
 - Email: tubutree@gmail.com
@@ -25,7 +26,7 @@ Tubu Tree còn là nơi giới thiệu và nhận đơn cho một số gian hàn
 
 ## 3. Sản phẩm, giá và thông tin hiển thị
 
-- Giá hiển thị bằng đồng Việt Nam. Phí vận chuyển được hiển thị riêng trước khi bạn bấm đặt hàng.
+- Giá hiển thị bằng đồng Việt Nam. [CHỦ ĐIỀN: nêu giá đã gồm hay chưa gồm thuế giá trị gia tăng, một trong hai câu: "Giá niêm yết đã bao gồm thuế giá trị gia tăng." hoặc "Giá niêm yết chưa bao gồm thuế giá trị gia tăng; thuế (nếu có) hiện ở bước thanh toán."] Phí vận chuyển được hiển thị riêng, và tổng số tiền phải trả hiện ở bước thanh toán, trước khi bạn bấm đặt hàng.
 - Chúng tôi cố gắng mô tả sản phẩm đúng thực tế. Hãy đọc kỹ thành phần, hạn sử dụng và hướng dẫn trên bao bì. Với mỹ phẩm, bạn nên thử trên vùng da nhỏ trước. Nếu da nhạy cảm, đang mang thai hoặc có bệnh về da, hãy hỏi ý kiến bác sĩ trước khi dùng.
 - Nếu giá hoặc thông tin bị sai rõ ràng (ví dụ lỗi hiển thị giá), chúng tôi có thể huỷ đơn và hoàn lại toàn bộ số tiền bạn đã trả. Chúng tôi sẽ báo cho bạn trước khi huỷ.
 - Bạn có thể yêu cầu xuất hoá đơn điện tử ở bước thanh toán, bằng cách nhập mã số thuế, tên công ty, địa chỉ và email nhận hoá đơn.
@@ -113,6 +114,13 @@ Phần này chỉ áp dụng nếu bạn tham gia làm cộng tác viên (CTV), 
 
 Khi phát hiện vi phạm, chúng tôi có thể thu hồi ưu đãi, huỷ đơn, khoá tài khoản và báo cơ quan có thẩm quyền khi cần.
 
+**Tạm khoá và chấm dứt sử dụng dịch vụ**
+
+- Bạn có thể ngừng dùng dịch vụ và gửi yêu cầu xoá tài khoản trong ứng dụng, cách làm và điều kiện xem [Chính sách bảo mật](/chinh-sach/bao-mat), mục 8.
+- Chúng tôi có thể tạm khoá hoặc chấm dứt tài khoản vi phạm các hành vi ở mục này, có dấu hiệu gian lận, hoặc theo yêu cầu của cơ quan có thẩm quyền.
+- Đơn đã đặt vẫn được xử lý, đổi trả và hoàn tiền theo [Chính sách đổi trả](/chinh-sach/doi-tra). Số dư Ví Tubu và Điểm Xanh xử lý theo mục 6 và mục 7 của điều khoản này.
+- [CHỦ ĐIỀN: cách chúng tôi thông báo cho bạn khi tạm khoá hoặc chấm dứt (ví dụ: tin nhắn trong ứng dụng hoặc Zalo OA) và thời điểm việc chấm dứt có hiệu lực.]
+
 ## 12. Trợ lý AI
 
 Trợ lý AI trong ứng dụng trả lời tự động dựa trên danh mục sản phẩm và các câu hỏi thường gặp của Tubu Tree. Câu trả lời chỉ để tham khảo, không thay thế tư vấn của bác sĩ hay chuyên gia và có thể chưa chính xác. Vui lòng kiểm tra lại thông tin trên trang sản phẩm. Bạn không nên nhập thông tin cá nhân nhạy cảm (số căn cước, số tài khoản, bệnh án) vào khung chat. Cách xử lý nội dung chat xem trong [Chính sách bảo mật](/chinh-sach/bao-mat).
@@ -128,7 +136,7 @@ Chúng tôi cố gắng để dịch vụ chạy ổn định nhưng không bả
 ## 15. Khiếu nại và giải quyết tranh chấp
 
 1. Gửi khiếu nại qua hotline 0984 606 774, email tubutree@gmail.com hoặc Zalo OA của Tubu Tree. Vui lòng nêu mã đơn, mô tả vấn đề và đính kèm ảnh (nếu có).
-2. Chúng tôi tiếp nhận và phản hồi cho bạn. Yêu cầu đổi trả được phản hồi trong 24 giờ. Với các khiếu nại khác, chúng tôi sẽ báo thời gian xử lý dự kiến khi tiếp nhận.
+2. Chúng tôi tiếp nhận và phản hồi cho bạn. Yêu cầu đổi trả được phản hồi trong 24 giờ. Với các khiếu nại khác, chúng tôi phản hồi ban đầu trong [CHỦ ĐIỀN: số giờ hoặc ngày làm việc] và giải quyết trong [CHỦ ĐIỀN: số ngày làm việc dự kiến] kể từ khi tiếp nhận; trường hợp phức tạp chúng tôi báo lý do và thời gian mới.
 3. Nếu hai bên không tự thoả thuận được, bạn có thể nhờ tổ chức bảo vệ người tiêu dùng hoặc cơ quan quản lý nhà nước hỗ trợ, hoặc khởi kiện tại Toà án có thẩm quyền theo quy định pháp luật.
 
 ## 16. Bảo vệ thông tin cá nhân

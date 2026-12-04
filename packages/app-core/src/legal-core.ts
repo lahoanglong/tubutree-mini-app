@@ -337,7 +337,7 @@ Tubu Tree do ${legalCompanyName(vars)} vận hành. Khi dùng website, mini app 
 ## 2. Tài khoản và đặt hàng
 
 - Bạn đăng nhập bằng tài khoản Zalo, cung cấp thông tin đúng và tự giữ an toàn cho tài khoản.
-- Đơn được xác nhận khi bạn nhận thông báo xác nhận từ Tubu Tree. Giá đã gồm thuế (nếu có); phí vận chuyển hiện trước khi bạn bấm đặt hàng.
+- Đơn được xác nhận khi bạn nhận thông báo xác nhận từ Tubu Tree. Phí vận chuyển và tổng số tiền phải trả hiện ở bước thanh toán, trước khi bạn bấm đặt hàng.
 - Thanh toán khi nhận hàng (COD), chuyển khoản (quét mã QR) hoặc Ví Tubu; cách khả dụng của từng đơn hiện ở bước thanh toán, xem [Chính sách và hình thức thanh toán](/chinh-sach/thanh-toan).
 - Mã giảm giá, Điểm Xanh và ưu đãi áp dụng theo điều kiện của từng chương trình.
 
@@ -346,7 +346,7 @@ Tubu Tree do ${legalCompanyName(vars)} vận hành. Khi dùng website, mini app 
 Giao hàng theo [Chính sách vận chuyển](/chinh-sach/van-chuyen), đổi trả theo [Chính sách đổi trả](/chinh-sach/doi-tra), thông tin cá nhân theo [Chính sách bảo mật](/chinh-sach/bao-mat). Điều khoản tuân theo pháp luật Việt Nam.`,
     'bao-mat': `## 1. Phạm vi
 
-${legalCompanyName(vars)} thu thập, sử dụng và bảo vệ thông tin cá nhân của bạn theo Nghị định 52/2013/NĐ-CP, Nghị định 85/2021/NĐ-CP và Nghị định 13/2023/NĐ-CP.
+${legalCompanyName(vars)} thu thập, sử dụng và bảo vệ thông tin cá nhân của bạn theo Luật Thương mại điện tử 2025 (số 122/2025/QH15), Nghị định 248/2026/NĐ-CP, cùng Luật Bảo vệ dữ liệu cá nhân 2025 (số 91/2025/QH15).
 
 ## 2. Thông tin và mục đích
 

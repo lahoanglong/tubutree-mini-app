@@ -148,3 +148,25 @@ describe('ShopInfoCard', () => {
     expect(byText(container, 'button', 'Lưu thông tin cửa hàng')!.hasAttribute('disabled')).toBe(true);
   });
 });
+
+describe('ShopInfoCard: tờ khai thông báo Mẫu 01 (W108)', () => {
+  it('bấm tải: tạo tệp markdown điền từ các ô đã lưu, báo số ô còn chờ điền, không ghi gì lên máy chủ', async () => {
+    const blobs: Blob[] = [];
+    vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: (b: Blob) => (blobs.push(b), 'blob:x'), revokeObjectURL: vi.fn() }));
+    const clicked: string[] = [];
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) {
+      clicked.push(this.download);
+    });
+    const { container, puts } = setup();
+    click(byText(container, 'button', 'Tải tờ khai thông báo (Mẫu 01)'));
+    await flush();
+    expect(clicked).toEqual(['to-khai-thong-bao-mau-01.md']);
+    expect(blobs).toHaveLength(1);
+    const text = await blobs[0]!.text();
+    expect(text).toContain('Tên chủ quản: CÔNG TY TNHH TUBU TREE');
+    expect(text).toContain('Người đại diện theo pháp luật: [CHƯA CÓ:');
+    expect(container.querySelector('[role="status"]')!.textContent).toMatch(/Đã tải tờ khai\. Còn \d+ ô chờ điền/);
+    expect(puts).toEqual([]);
+    vi.restoreAllMocks();
+  });
+});

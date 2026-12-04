@@ -1,5 +1,7 @@
 # Bộ hồ sơ thông báo website TMĐT với Bộ Công Thương (online.gov.vn) - Tubu Tree
 
+> ĐÃ CẬP NHẬT 03/12/2026: thủ tục thông báo ở đây viết theo NĐ 52/2013 và 85/2021, đã hết hiệu lực 01/07/2026. Xem `docs/2026-12-03-bo-cong-thuong/README.md` trước khi nộp.
+
 Ngày soạn: 15/11/2026. Mục đích: chủ dự án mở cổng http://online.gov.vn và copy-paste từng ô, chỉ phải điền nốt 3 trường ở mục 3 trước khi ký số.
 
 Tài liệu này không phải tư vấn pháp lý. Mức phạt, thời hạn xử lý và tên các bước trên cổng lấy từ spec W168 (căn cứ Nghị định 52/2013/NĐ-CP và Nghị định 85/2021/NĐ-CP) và chưa đối chiếu văn bản gốc; cổng có thể đổi giao diện, nên đối chiếu màn hình thật khi nộp.

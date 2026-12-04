@@ -190,9 +190,9 @@ Kiểm bằng tìm kiếm web ngày 2026-10-18, chưa đọc được toàn văn
 | Luật Thương mại điện tử 2025, số 122/2025/QH15, thông qua 10/12/2025, hiệu lực 1/7/2026 | `dieu-khoan.md` mục 18 | Khớp nhiều nguồn |
 | Luật Bảo vệ dữ liệu cá nhân 2025, số 91/2025/QH15, hiệu lực 1/1/2026 | `dieu-khoan.md` mục 18, `bao-mat.md` mục 1 | Khớp nhiều nguồn, kể cả bài của Bộ Công an |
 | Nghị định 356/2025/NĐ-CP (31/12/2025, hiệu lực 1/1/2026, thay Nghị định 13/2023) | `bao-mat.md` mục 1 | Số hiệu khớp; việc thay thế Nghị định 13/2023 chỉ thấy ở bài của PwC. Có đánh dấu luật sư |
-| Nghị định 248/2026/NĐ-CP (30/6/2026, hiệu lực 1/7/2026, hướng dẫn Luật TMĐT 2025) | KHÔNG dẫn trong bài | Số hiệu có nhiều nguồn, nhưng việc nó thay Nghị định 52/2013 và 85/2021 chỉ có một nguồn. Luật sư cần xác nhận rồi mới thêm |
+| Nghị định 248/2026/NĐ-CP (30/6/2026, hiệu lực 1/7/2026, hướng dẫn Luật TMĐT 2025) | `dieu-khoan.md` mục 18, `bao-mat.md` mục 1, bản mặc định `legal.ts` | Đã đọc toàn văn qua trang trung gian ngày 03/12/2026 (không phải bản gốc chính phủ); Điều 52 khoản 3 nêu hai nghị định cũ hết hiệu lực. Luật sư vẫn nên xác nhận số Điều. Xem `docs/2026-12-03-bo-cong-thuong/README.md` mục 5 |
 | Nghị định 55/2024/NĐ-CP (hướng dẫn Luật BVQLNTD 2023) | KHÔNG dẫn trong bài | Chỉ nêu ở mục 4 để luật sư kiểm quyền trả hàng |
-| Nghị định 52/2013/NĐ-CP, 85/2021/NĐ-CP | KHÔNG dẫn trong bài | Có thể đã hết hiệu lực từ 1/7/2026; không dẫn để tránh sai |
+| Nghị định 52/2013/NĐ-CP, 85/2021/NĐ-CP | KHÔNG dẫn trong bài | Hết hiệu lực từ 1/7/2026 theo NĐ 248/2026 Điều 52 khoản 3; test `legal.spec.ts` chặn dẫn lại |
 
 Không xác nhận được: thời hạn luật định cho từng quyền dữ liệu và thông báo vi phạm, quyền đơn phương trả hàng của người tiêu dùng trong giao dịch từ xa, số năm lưu chứng từ kế toán, điều kiện chuyển dữ liệu ra nước ngoài, danh mục thông tin phải công khai theo Luật TMĐT 2025. Bài cố ý không ghi số điều, số năm, số giờ cho các điểm này.
 
@@ -257,3 +257,16 @@ Chủ chọn đăng bốn bài lên PROD trước, luật sư soát sau. Mục 4
 - `dieu-khoan.md` mục 9: phần thuế TNCN đã khấu trừ của khoản hoa hồng bị thu hồi để nguyên như mã đang làm. Ví chỉ bị trừ phần thực nhận, CTV không trả lại phần thuế, và Tubu Tree tự xử lý phần thuế với cơ quan thuế.
 - `dieu-khoan.md` mục 18: bỏ dòng số xác nhận thông báo với Bộ Công Thương vì chưa có. Có số thì thêm lại và điền `company.bct_notice_url`.
 - `van-chuyen.md` mục 5: nội thành 1–2 ngày làm việc, tỉnh khác 2–4, theo lịch kho PO duyệt 19/11/2026 (`shipping.warehouse_schedule`: cắt đơn 15:00, Thứ 2 đến Thứ 7). Migration `20261120233000_w11_02_legal_live_rules` đổi bản đã lưu trên PROD từ 3–5 sang 2–4 và thay câu "tính theo ngày lịch" bằng câu lịch kho. Ngày nhận dự kiến trong app vẫn ghi là chỉ để tham khảo, vì không phải màn nào cũng tính theo lịch kho (chi tiết đơn còn cộng theo ngày lịch).
+
+## 9. Thay đổi 03/12/2026 (W107, theo NĐ 248/2026/NĐ-CP)
+
+Bản NHÁP, chờ chủ duyệt. Chỗ chủ phải điền nằm trong `dieu-khoan.md`, đều ghi `[CHỦ ĐIỀN: ...]`; các bài còn lại không có. Đừng dán lên Quản trị khi còn chữ `[CHỦ ĐIỀN`.
+
+| Điều NĐ 248/2026 | Thay đổi | Chủ điền |
+|---|---|---|
+| Điều 4 (thông tin chủ quản) | `dieu-khoan.md` mục 1 thêm dòng người đại diện | Họ tên theo Giấy chứng nhận ĐKDN (nhập cả `company.representative` ở Quản trị cho chân trang) |
+| Điều 8 khoản 1 (giá gồm/chưa gồm chi phí) | Mục 3 nêu tổng tiền ở bước thanh toán; câu về thuế để chỗ điền | Chọn 1 trong 2 câu về VAT (sự thật về thuế do chủ xác nhận) |
+| Điều 7 (khiếu nại) | Mục 15 có thời hạn phản hồi ban đầu và giải quyết dự kiến | Số giờ/ngày làm việc |
+| Điều 16 (chấm dứt dịch vụ) | Mục 11 thêm "Tạm khoá và chấm dứt sử dụng dịch vụ" | Cách thông báo và thời điểm hiệu lực |
+
+Bản mặc định trong code (hiện khi khoá `legal.*` trống) đã đổi: bỏ câu "giá đã gồm thuế (nếu có)", thêm mục Khiếu nại, dẫn Luật TMĐT 122/2025 + NĐ 248/2026 + Luật BVDLCN 2025 (thay Nghị định 13/2023). Chưa rà đủ: Điều 5 (tối thiểu 8 nhóm nội dung bảo mật), Điều 10 và Điều 14 đối chiếu từng câu với văn bản gốc.
