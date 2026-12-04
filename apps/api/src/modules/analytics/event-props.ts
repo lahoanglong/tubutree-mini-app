@@ -87,7 +87,7 @@ export const CLIENT_EVENT_RULES: Record<ClientEventName, EventRule> = {
     props: { route: ROUTE, referrerRoute: orNull(ROUTE), prevRoute: orNull(ROUTE), msToContent: int(0, 86_400_000) },
     required: ['route'],
   },
-  client_error: { props: { kind: TOKEN, messageHash: ID, route: text(200) } },
+  client_error: { props: { kind: TOKEN, messageHash: ID, route: ROUTE } },
   product_viewed: {
     props: {
       productSlug: SLUG,

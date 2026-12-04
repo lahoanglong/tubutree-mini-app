@@ -66,6 +66,10 @@ describe('checkEventProps', () => {
     expect(checkEventProps('reorder_clicked', { source: 'order_card', orderCode: 'TT-2511-AB', variationId: 'v1' })).toBe('ok');
   });
 
+  it('client_error.route chỉ nhận đường dẫn, không nhận câu chữ tự do hiện lên bảng admin', () => {
+    expect(checkEventProps('client_error', { kind: 'render', route: 'Lỗi cổng thanh toán, gọi 09xx xử lý gấp', messageHash: 'abc' })).not.toBe('ok');
+  });
+
   it('từ chối khoá ngoài danh sách trắng', () => {
     expect(checkEventProps('pdp_action', { action: 'share', productSlug: 'a', phone: '1' })).toBe('unknown_key');
     expect(checkEventProps('cart_viewed', { itemCount: 1, subtotalBucket: '0-99k', subtotal: 50000 })).toBe('unknown_key');
