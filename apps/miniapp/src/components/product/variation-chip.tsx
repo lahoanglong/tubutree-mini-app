@@ -21,13 +21,18 @@ export interface VariationChipProps {
   unit?: string | null;
   /** Nhãn "Lợi hơn 37% mỗi 100ml" nếu đây là phân loại được nhãn; nằm cùng dòng giá theo đơn vị để chip chỉ thêm một dòng. */
   better?: string | null;
+  /**
+   * Chip hành động, không phải một lựa chọn trong nhóm (chip "Túi Refill" ở bảng chọn: bấm là đóng bảng và chọn bên ngoài): không có `aria-pressed` (trình đọc màn hình khỏi đọc là nút bật/tắt chưa bật)
+   * và dùng `ariaLabel` nói rõ việc xảy ra khi bấm. Không truyền thì chip y như cũ.
+   */
+  action?: { ariaLabel: string };
 }
 
 /**
  * Chip phân loại 2 dòng: tên + giá khách thật sự trả (đã áp Giờ vàng). Dùng chung ở trang chi tiết và bảng chọn phân loại để hai nơi ghi
  * cùng giá, cùng dấu Giờ vàng và cùng chữ hết hàng ("Tạm hết hàng", không chỉ gạch ngang). Hết hàng = mờ + gạch nhưng vẫn xem được, không chọn được (trừ khi `outSelectable`).
  */
-export function VariationChip({ variation, siblingCount = 2, pricing, active, onClick, outSelectable = false, unit, better }: VariationChipProps) {
+export function VariationChip({ variation, siblingCount = 2, pricing, active, onClick, outSelectable = false, unit, better, action }: VariationChipProps) {
   const out = variation.stock <= 0;
   const locked = out && !outSelectable;
   const label = variationLabel(variation.name, siblingCount);
@@ -36,7 +41,8 @@ export function VariationChip({ variation, siblingCount = 2, pricing, active, on
   return (
     <div
       role="button"
-      aria-pressed={active}
+      aria-pressed={action ? undefined : active}
+      aria-label={action?.ariaLabel}
       aria-disabled={locked}
       {...(locked ? null : rowKeyboardProps())}
       className={locked ? 'tubu-var-chip' : 'tubu-var-chip tubu-press'}
