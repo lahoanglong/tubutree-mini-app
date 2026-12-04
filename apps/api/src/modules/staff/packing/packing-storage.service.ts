@@ -72,12 +72,12 @@ export class PackingStorage {
   }
 
   /** Tệp đã có trên kho chưa, và kích thước/loại có đúng như đã khai không. Không có tệp → null. */
-  async head(key: string): Promise<{ bytes: number; contentType: string } | null> {
+  async head(key: string): Promise<{ bytes: number; contentType: string; etag: string } | null> {
     this.assertConfigured();
     this.assertKeyShape(key);
     try {
-      const out = (await this.client().send(new HeadObjectCommand({ Bucket: this.get('PACKING_R2_BUCKET'), Key: key }))) as { ContentLength?: number; ContentType?: string };
-      return { bytes: out.ContentLength ?? 0, contentType: out.ContentType ?? '' };
+      const out = (await this.client().send(new HeadObjectCommand({ Bucket: this.get('PACKING_R2_BUCKET'), Key: key }))) as { ContentLength?: number; ContentType?: string; ETag?: string };
+      return { bytes: out.ContentLength ?? 0, contentType: out.ContentType ?? '', etag: (out.ETag ?? '').replace(/"/g, '') };
     } catch (err) {
       const e = err as { name?: string; $metadata?: { httpStatusCode?: number } };
       if (e.name === 'NotFound' || e.name === 'NoSuchKey' || e.$metadata?.httpStatusCode === 404) return null;

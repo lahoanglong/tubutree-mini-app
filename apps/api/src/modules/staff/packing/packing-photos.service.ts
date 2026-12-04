@@ -4,7 +4,8 @@ import { PrismaService } from '../../../prisma/prisma.service';
 import { PackingLookupService } from './packing-lookup.service';
 import { PACKING_URL_TTL_SECONDS, PackingStorage, newPackingKey, packingExtOf, type PackingContentType } from './packing-storage.service';
 
-/** Số ảnh tối đa mỗi đơn (ảnh thứ 7 bị 400). Tính cả ảnh đã ẩn: ẩn không giải phóng chỗ, để chụp rồi ẩn liên tục không vượt trần. */
+/** Số ảnh tối đa mỗi đơn (ảnh thứ 7 bị 400). Ảnh đã ẩn KHÔNG tính (chỉ ADMIN ẩn được); hiện lại ảnh cũng không được làm vượt trần. */
+const ADMIN_LIST_LIMIT = 100;
 export const PACKING_MAX_PHOTOS_PER_ORDER = 6;
 /** Bản ghi PENDING quá hạn URL tải lên thì không còn giữ chỗ (nhân viên bỏ dở không khoá đơn). */
 const PENDING_HOLD_MS = (PACKING_URL_TTL_SECONDS + 60) * 1000;
@@ -50,7 +51,7 @@ export class PackingPhotosService {
         where: {
           orderKind: match.kind,
           orderId,
-          OR: [{ status: 'UPLOADED' }, { status: 'PENDING', createdAt: { gt: new Date(now.getTime() - PENDING_HOLD_MS) } }],
+          OR: [{ status: 'UPLOADED', hiddenAt: null }, { status: 'PENDING', createdAt: { gt: new Date(now.getTime() - PENDING_HOLD_MS) } }],
         },
       });
       if (holding >= PACKING_MAX_PHOTOS_PER_ORDER) throw new BadRequestException(LIMIT_MESSAGE);
@@ -70,14 +71,15 @@ export class PackingPhotosService {
     if (photo.status === 'UPLOADED') return { photoId: photo.id, status: 'UPLOADED' as const };
     const head = await this.storage.head(photo.objectKey);
     if (!head) throw new BadRequestException('Chưa thấy ảnh trên kho. Hãy tải lên rồi xác nhận lại.');
+    if (!head.etag) throw new BadRequestException('Kho không trả dấu nhận diện tệp. Hãy tải lên lại.');
     if (head.bytes !== photo.bytes || head.contentType !== photo.contentType) throw new BadRequestException('Ảnh tải lên không khớp kích thước hoặc loại đã khai.');
-    // Cùng khoá theo đơn như presign và đếm lại ảnh đã UPLOADED (kể cả ảnh ẩn): ảnh PENDING quá hạn giữ chỗ không được xác nhận muộn để vượt trần.
+    // Cùng khoá theo đơn như presign và đếm lại ảnh UPLOADED chưa ẩn: ảnh PENDING quá hạn giữ chỗ không được xác nhận muộn để vượt trần.
     await this.prisma.$transaction(async (tx) => {
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${'packing-photos'}), hashtext(${`${photo.orderKind}:${photo.orderId}`}))`;
-      const uploaded = await tx.packingPhoto.count({ where: { orderKind: photo.orderKind, orderId: photo.orderId, status: 'UPLOADED' } });
+      const uploaded = await tx.packingPhoto.count({ where: { orderKind: photo.orderKind, orderId: photo.orderId, status: 'UPLOADED', hiddenAt: null } });
       if (uploaded >= PACKING_MAX_PHOTOS_PER_ORDER) throw new BadRequestException(LIMIT_MESSAGE);
       // Chỉ chuyển PENDING → UPLOADED: hai lần xác nhận cùng lúc không ghi đè nhau.
-      await tx.packingPhoto.updateMany({ where: { id: photo.id, status: 'PENDING' }, data: { status: 'UPLOADED', confirmedAt: now } });
+      await tx.packingPhoto.updateMany({ where: { id: photo.id, status: 'PENDING' }, data: { status: 'UPLOADED', confirmedAt: now, etag: head.etag || null } });
     });
     return { photoId: photo.id, status: 'UPLOADED' as const };
   }
@@ -89,14 +91,23 @@ export class PackingPhotosService {
     const rows = await this.prisma.packingPhoto.findMany({
       where: { orderKind: match.kind, orderId, status: 'UPLOADED', ...(isAdmin ? {} : { hiddenAt: null }) },
       orderBy: { createdAt: 'asc' },
-      take: PACKING_MAX_PHOTOS_PER_ORDER,
-      select: { id: true, objectKey: true, createdAt: true, hiddenAt: true },
+      take: isAdmin ? ADMIN_LIST_LIMIT : PACKING_MAX_PHOTOS_PER_ORDER,
+      select: { id: true, objectKey: true, createdAt: true, hiddenAt: true, etag: true },
     });
-    const photos = await Promise.all(
+    // Mỗi ảnh HEAD lại trên kho: ETag khác lúc xác nhận nghĩa là tệp bị ghi đè bằng URL tải lên còn sống. Nhân viên không thấy ảnh đó; ADMIN thấy kèm changed=true.
+    const checked = await Promise.all(
       rows.map(async (r) => {
-        const view = await this.storage.presignView(r.objectKey);
-        return { id: r.id, createdAt: r.createdAt.toISOString(), hidden: r.hiddenAt !== null, url: view.url, expiresInSeconds: view.expiresInSeconds };
+        const head = await this.storage.head(r.objectKey);
+        return { r, changed: !head || !r.etag || head.etag !== r.etag };
       }),
+    );
+    const photos = await Promise.all(
+      checked
+        .filter((c) => isAdmin || !c.changed)
+        .map(async ({ r, changed }) => {
+          const view = await this.storage.presignView(r.objectKey);
+          return { id: r.id, createdAt: r.createdAt.toISOString(), hidden: r.hiddenAt !== null, ...(isAdmin ? { changed } : {}), url: view.url, expiresInSeconds: view.expiresInSeconds };
+        }),
     );
     return { kind: match.kind, code: match.code, photos };
   }
@@ -104,11 +115,19 @@ export class PackingPhotosService {
   /** Chỉ ADMIN (route khai @Roles('ADMIN') không có @AllowStaff). Không xoá dòng hay tệp: ẩn khỏi nhân viên, ADMIN vẫn xem. */
   async setHidden(adminId: string, photoId: string, hidden: boolean, reason?: string, now = new Date()) {
     await this.gate(false);
-    const photo = await this.prisma.packingPhoto.findUnique({ where: { id: photoId }, select: { id: true, status: true } });
+    const photo = await this.prisma.packingPhoto.findUnique({ where: { id: photoId }, select: { id: true, status: true, orderKind: true, orderId: true, hiddenAt: true } });
     if (!photo || photo.status !== 'UPLOADED') throw new NotFoundException('Không tìm thấy ảnh.');
-    await this.prisma.packingPhoto.update({
-      where: { id: photoId },
-      data: hidden ? { hiddenAt: now, hiddenById: adminId, hiddenReason: reason?.trim() || null } : { hiddenAt: null, hiddenById: null, hiddenReason: null },
+    const data = hidden ? { hiddenAt: now, hiddenById: adminId, hiddenReason: reason?.trim() || null } : { hiddenAt: null, hiddenById: null, hiddenReason: null };
+    if (hidden || photo.hiddenAt === null) {
+      await this.prisma.packingPhoto.update({ where: { id: photoId }, data });
+      return { photoId, hidden };
+    }
+    // Hiện lại một ảnh đã ẩn: cùng khoá theo đơn, không để số ảnh đang hiện vượt trần.
+    await this.prisma.$transaction(async (tx) => {
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${'packing-photos'}), hashtext(${`${photo.orderKind}:${photo.orderId}`}))`;
+      const visible = await tx.packingPhoto.count({ where: { orderKind: photo.orderKind, orderId: photo.orderId, status: 'UPLOADED', hiddenAt: null } });
+      if (visible >= PACKING_MAX_PHOTOS_PER_ORDER) throw new BadRequestException(LIMIT_MESSAGE);
+      await tx.packingPhoto.update({ where: { id: photoId }, data });
     });
     return { photoId, hidden };
   }

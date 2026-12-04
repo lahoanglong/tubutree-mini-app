@@ -20,6 +20,7 @@ CREATE TABLE "packing_photos" (
     "uploadedById" TEXT NOT NULL,
     "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "confirmedAt" TIMESTAMP(3),
+    "etag" TEXT,
     "hiddenAt" TIMESTAMP(3),
     "hiddenById" TEXT,
     "hiddenReason" TEXT,

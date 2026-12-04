@@ -5240,6 +5240,8 @@ model PackingPhoto {
   uploadedById String
   createdAt    DateTime              @default(now())
   confirmedAt  DateTime?
+  /// ETag của tệp trên kho lúc xác nhận. Lúc xem so lại: khác nghĩa tệp bị ghi đè sau khi xác nhận.
+  etag         String?
   hiddenAt     DateTime?
   hiddenById   String?
   hiddenReason String?

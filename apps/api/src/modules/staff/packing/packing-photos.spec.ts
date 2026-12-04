@@ -68,24 +68,24 @@ describe('PackingStorage (TB-88)', () => {
   });
 
   it('head: không có tệp → null; lỗi khác ném tiếp', async () => {
-    expect(await storageOf(FULL, { send: jest.fn().mockResolvedValue({ ContentLength: 5, ContentType: 'image/jpeg' }) }).head(KEY)).toEqual({ bytes: 5, contentType: 'image/jpeg' });
+    expect(await storageOf(FULL, { send: jest.fn().mockResolvedValue({ ContentLength: 5, ContentType: 'image/jpeg', ETag: '"abc123"' }) }).head(KEY)).toEqual({ bytes: 5, contentType: 'image/jpeg', etag: 'abc123' });
     expect(await storageOf(FULL, { send: jest.fn().mockRejectedValue({ name: 'NotFound', $metadata: { httpStatusCode: 404 } }) }).head(KEY)).toBeNull();
     await expect(storageOf(FULL, { send: jest.fn().mockRejectedValue(new Error('boom')) }).head(KEY)).rejects.toThrow('boom');
   });
 });
 
-type Row = { id: string; orderKind: string; orderId: string; orderCode: string; objectKey: string; contentType: string; bytes: number; status: string; uploadedById: string; createdAt: Date; hiddenAt: Date | null; hiddenById: string | null; hiddenReason: string | null; confirmedAt: Date | null };
+type Row = { id: string; orderKind: string; orderId: string; orderCode: string; objectKey: string; contentType: string; bytes: number; status: string; uploadedById: string; createdAt: Date; hiddenAt: Date | null; hiddenById: string | null; hiddenReason: string | null; confirmedAt: Date | null; etag?: string | null };
 
-function setup(opts: { flag?: unknown; env?: Record<string, string>; found?: { id: string; kind: 'ORDER' | 'EXTERNAL_ORDER'; code: string } | null; head?: { bytes: number; contentType: string } | null } = {}) {
+function setup(opts: { flag?: unknown; env?: Record<string, string>; found?: { id: string; kind: 'ORDER' | 'EXTERNAL_ORDER'; code: string } | null; head?: { bytes: number; contentType: string; etag?: string } | null } = {}) {
   const rows: Row[] = [];
   let seq = 0;
   const packingPhoto = {
-    count: jest.fn(async ({ where }: { where: { orderKind: string; orderId: string; status?: string; OR?: Array<{ status: string; createdAt?: { gt: Date } }> } }) =>
+    count: jest.fn(async ({ where }: { where: { orderKind: string; orderId: string; status?: string; hiddenAt?: null; OR?: Array<{ status: string; hiddenAt?: null; createdAt?: { gt: Date } }> } }) =>
       rows.filter(
         (r) =>
           r.orderKind === where.orderKind &&
           r.orderId === where.orderId &&
-          (where.status ? r.status === where.status : where.OR!.some((c) => c.status === r.status && (!c.createdAt || r.createdAt > c.createdAt.gt))),
+          (where.status ? r.status === where.status && (where.hiddenAt === undefined || r.hiddenAt === null) : where.OR!.some((c) => c.status === r.status && (c.hiddenAt === undefined || r.hiddenAt === null) && (!c.createdAt || r.createdAt > c.createdAt.gt))),
       ).length,
     ),
     create: jest.fn(async ({ data }: { data: Partial<Row> }) => {
@@ -112,9 +112,11 @@ function setup(opts: { flag?: unknown; env?: Record<string, string>; found?: { i
     resolve: jest.fn(async () => (found ? { id: found.id, match: { result: 'MATCHED', kind: found.kind, code: found.code, channel: null, status: 'PACKED', itemCount: 1, pancakeOrderId: null } } : null)),
   };
   const storage = storageOf(opts.env ?? FULL);
-  const send = jest.spyOn(storage, 'head').mockResolvedValue('head' in opts ? (opts.head ?? null) : { bytes: 1000, contentType: 'image/jpeg' });
+  const heads = new Map<string, { bytes: number; contentType: string; etag: string } | null>();
+  const defaultHead = 'head' in opts ? (opts.head ? { etag: 'e1', ...opts.head } : null) : { bytes: 1000, contentType: 'image/jpeg', etag: 'e1' };
+  const send = jest.spyOn(storage, 'head').mockImplementation(async (key: string) => (heads.has(key) ? heads.get(key)! : defaultHead));
   const svc = new PackingPhotosService(prisma as never, lookup as unknown as PackingLookupService, storage);
-  return { svc, rows, prisma, packingPhoto, tx, lookup, send };
+  return { svc, rows, prisma, packingPhoto, tx, lookup, send, heads };
 }
 
 const KHO = { sub: 'kho1', role: 'STAFF' };
@@ -156,7 +158,7 @@ describe('PackingPhotosService (TB-88)', () => {
     expect(tx.$executeRaw).toHaveBeenCalledTimes(7);
   });
 
-  it('ảnh đã ẩn vẫn tính vào trần; PENDING quá hạn thì không giữ chỗ; đơn khác có trần riêng', async () => {
+  it('ảnh đã ẩn KHÔNG tính vào trần; PENDING quá hạn thì không giữ chỗ; đơn khác có trần riêng', async () => {
     const a = setup();
     for (let i = 0; i < 6; i++) {
       const out = await a.svc.presign(KHO, 'X', 'image/jpeg', 1000);
@@ -164,12 +166,28 @@ describe('PackingPhotosService (TB-88)', () => {
       r.status = 'UPLOADED';
       r.hiddenAt = new Date();
     }
+    await expect(a.svc.presign(KHO, 'X', 'image/jpeg', 1000)).resolves.toHaveProperty('photoId');
+    a.rows.at(-1)!.status = 'UPLOADED';
+    for (let i = 0; i < 5; i++) a.rows.push({ ...a.rows[0]!, id: `v${i}`, hiddenAt: null, status: 'UPLOADED' });
     await expect(a.svc.presign(KHO, 'X', 'image/jpeg', 1000)).rejects.toBeInstanceOf(BadRequestException);
 
     const b = setup();
     for (let i = 0; i < 6; i++) await b.svc.presign(KHO, 'X', 'image/jpeg', 1000, new Date('2026-12-05T01:00:00Z'));
     await expect(b.svc.presign(KHO, 'X', 'image/jpeg', 1000, new Date('2026-12-05T01:01:00Z'))).rejects.toBeInstanceOf(BadRequestException);
     await expect(b.svc.presign(KHO, 'X', 'image/jpeg', 1000, new Date('2026-12-05T01:30:00Z'))).resolves.toHaveProperty('photoId');
+  });
+
+  it('hiện lại ảnh ẩn không được vượt trần: đủ 6 ảnh đang hiện thì 400, ảnh vẫn ẩn', async () => {
+    const { svc, rows } = setup();
+    for (let i = 0; i < 6; i++) await svc.presign(KHO, 'X', 'image/jpeg', 1000);
+    rows.forEach((r) => (r.status = 'UPLOADED'));
+    rows[0]!.hiddenAt = new Date();
+    const extra = await svc.presign(KHO, 'X', 'image/jpeg', 1000);
+    rows.find((r) => r.id === extra.photoId)!.status = 'UPLOADED';
+    await expect(svc.setHidden('admin1', rows[0]!.id, false)).rejects.toBeInstanceOf(BadRequestException);
+    expect(rows[0]!.hiddenAt).not.toBeNull();
+    rows[1]!.hiddenAt = new Date();
+    expect(await svc.setHidden('admin1', rows[0]!.id, false)).toEqual({ photoId: rows[0]!.id, hidden: false });
   });
 
   it('presign trả URL hạn 300 giây, ghi khoá tệp không chứa mã đơn, ghi người chụp; không lưu SĐT/địa chỉ', async () => {
@@ -217,11 +235,38 @@ describe('PackingPhotosService (TB-88)', () => {
     expect(rows.find((r) => r.id === 'late')!.status).toBe('PENDING');
   });
 
+  it('confirm lưu ETag; kho không trả ETag → 400', async () => {
+    const ok = setup({ head: { bytes: 1000, contentType: 'image/jpeg', etag: 'abc' } });
+    const { photoId } = await ok.svc.presign(KHO, 'X', 'image/jpeg', 1000);
+    await ok.svc.confirm(KHO, photoId);
+    expect(ok.rows[0]!.etag).toBe('abc');
+    const none = setup({ head: { bytes: 1000, contentType: 'image/jpeg', etag: '' } });
+    const n = await none.svc.presign(KHO, 'X', 'image/jpeg', 1000);
+    await expect(none.svc.confirm(KHO, n.photoId)).rejects.toBeInstanceOf(BadRequestException);
+    expect(none.rows[0]!.status).toBe('PENDING');
+  });
+
+  it('tệp bị ghi đè sau khi xác nhận (ETag đổi): nhân viên không thấy ảnh, ADMIN thấy changed=true; tệp mất cũng vậy', async () => {
+    const { svc, rows, heads } = setup();
+    for (let i = 0; i < 3; i++) await svc.presign(KHO, 'X', 'image/jpeg', 1000);
+    for (const r of rows) {
+      r.status = 'UPLOADED';
+      r.etag = 'e1';
+    }
+    heads.set(rows[1]!.objectKey, { bytes: 1000, contentType: 'image/jpeg', etag: 'OVERWRITTEN' });
+    heads.set(rows[2]!.objectKey, null);
+    expect((await svc.list(KHO, 'X')).photos.map((p) => p.id)).toEqual([rows[0]!.id]);
+    const admin = await svc.list(ADMIN, 'X');
+    expect(admin.photos.map((p) => [p.id, (p as { changed?: boolean }).changed])).toEqual([[rows[0]!.id, false], [rows[1]!.id, true], [rows[2]!.id, true]]);
+    expect(JSON.stringify(await svc.list(KHO, 'X'))).not.toContain('changed');
+  });
+
   it('list: chỉ ảnh UPLOADED; nhân viên không thấy ảnh đã ẩn, ADMIN thấy kèm hidden=true; URL xem ≤ 300 giây; không lộ khoá tệp hay người chụp', async () => {
     const { svc, rows } = setup();
     for (let i = 0; i < 3; i++) await svc.presign(KHO, 'X', 'image/jpeg', 1000);
     rows[0]!.status = 'UPLOADED';
     rows[1]!.status = 'UPLOADED';
+    rows[0]!.etag = rows[1]!.etag = 'e1';
     rows[1]!.hiddenAt = new Date();
     const staff = await svc.list(KHO, 'X');
     expect(staff.photos.map((p) => p.id)).toEqual([rows[0]!.id]);
