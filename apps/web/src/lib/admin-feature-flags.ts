@@ -196,6 +196,12 @@ export const FEATURE_FLAGS: FeatureFlag[] = [
     fallback: false,
     onWarning: 'Tin và email gửi từ bây giờ dùng link ngắn. Tin đã gửi trước đó vẫn mở được bằng link dài. Kiểm một đơn thử: mở link /d/<mã> phải về đúng trang đơn.',
     offWarning: 'Tin và email gửi từ bây giờ lại dùng link dài. Link ngắn đã gửi vẫn mở được.',
+    key: 'web.client_error_report_enabled',
+    label: 'Web báo lỗi màn lỗi về thống kê',
+    description: 'Khi khách gặp màn "Có chút trục trặc" hay "Chưa tải được trang này", web gửi một sự kiện thống kê (loại lỗi, mã băm của câu lỗi, trang đã bỏ mã đơn/đường dẫn riêng) để đếm lỗi theo trang. Sự kiện gắn với phiên trình duyệt và, nếu khách đã đăng nhập, với tài khoản đó (như mọi sự kiện web khác). Không gửi câu lỗi gốc, SĐT, email hay phần sau dấu ?. Tối đa 3 lần mỗi phiên. Loại lỗi tải trang (chunk) thường đếm thiếu vì chính việc báo lỗi cũng cần tải trang.',
+    fallback: false,
+    onWarning: 'Web bắt đầu gửi sự kiện client_error khi khách gặp màn lỗi. Khách bật Do Not Track thì không gửi. Xem số lỗi ở báo cáo sự kiện.',
+    offWarning: 'Web ngừng gửi sự kiện client_error. Lỗi vẫn được ghi ở hệ thống giám sát lỗi như trước.',
   },
   {
     key: 'mss.payment_rescue_cancel_enabled',

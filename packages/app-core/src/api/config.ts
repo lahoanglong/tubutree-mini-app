@@ -143,6 +143,8 @@ export interface PublicConfig {
   sale1212Enabled?: boolean;
   /** Cờ `reviews.image_shrink_enabled`: Mini nén ảnh đánh giá (đường base64 dự phòng) tới dưới trần 700.000 ký tự của API. Thiếu khi API cũ → như tắt. */
   reviewImageShrinkEnabled?: boolean;
+  /** W346: cờ `web.client_error_report_enabled`, web gửi `client_error` (mã băm, route mẫu) khi màn lỗi hiện. Thiếu khi API cũ → tắt. */
+  webClientErrorReportEnabled?: boolean;
 }
 
 export const getPublicConfig = (http: HttpClient) => http.get<PublicConfig>('/config/public');

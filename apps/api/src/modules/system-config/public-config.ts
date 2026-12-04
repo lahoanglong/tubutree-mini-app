@@ -29,10 +29,14 @@ import { LOGIN_ZALO_FIRST_KEY } from './login-zalo-first';
 import { ZALO_LINK_PUBLIC_KEY } from './zalo-link-public';
 import { emailLoginConfigured, googleLoginConfigured, phoneLoginConfigured, turnstileSiteKey } from '../auth/web-login/web-login-config';
 import { SALE_1212_ENABLED_KEY } from '../campaigns/sale-1212';
+
 import { SEASONAL_THEME_FALLBACK, SEASONAL_THEME_KEY, normalizeSeasonalTheme } from './seasonal-theme';
 
 /** Cờ Mini nén ảnh đánh giá dự phòng tới dưới trần API (mặc định tắt). */
 export const REVIEW_IMAGE_SHRINK_KEY = 'reviews.image_shrink_enabled';
+/** Cờ `web.client_error_report_enabled` (W346): web báo lỗi màn lỗi về analytics. Mặc định tắt, không seed (công tắc ở trang cờ tính năng tạo dòng ở lần lưu đầu). */
+export const WEB_CLIENT_ERROR_REPORT_KEY = 'web.client_error_report_enabled';
+
 
 /** Giỏ cho khách chưa đăng nhập trên web; mặc định tắt (seed createOnly + migration 20261117030000_web_guest_cart_flag). */
 /** Cờ Giờ Xanh Ưu Đãi (tubu-w3-06): chỉ đổi cách vẽ khối Giờ vàng ở Trang chủ và Ưu đãi, giá và suất vẫn của Giờ vàng. */
@@ -155,6 +159,7 @@ export async function buildPublicConfig(config: SystemConfigService, loadTiers: 
     sale1212Home,
     reviewImageShrink,
     loginZaloFirst,
+    clientErrorReport,
   ] = await Promise.all([
     config.get<number>('shipping.free_threshold', FREE_SHIP_THRESHOLD_DEFAULT),
     config.get<number>('subscribe.discount_pct', 0.12),
@@ -220,6 +225,8 @@ export async function buildPublicConfig(config: SystemConfigService, loadTiers: 
     config.get<unknown>(SALE_1212_ENABLED_KEY, false),
     config.get<unknown>(REVIEW_IMAGE_SHRINK_KEY, false),
     config.get<unknown>(LOGIN_ZALO_FIRST_KEY, false),
+    // Web báo lỗi màn lỗi về analytics (W346); đọc lỗi thì tắt, phần còn lại của cấu hình công khai vẫn trả.
+    config.get<unknown>(WEB_CLIENT_ERROR_REPORT_KEY, false).catch(() => false),
   ]);
   const zaloGate = orderZaloGate?.();
   return {
@@ -344,6 +351,8 @@ export async function buildPublicConfig(config: SystemConfigService, loadTiers: 
     reviewImageShrinkEnabled: reviewImageShrink === true,
     // Trang /dang-nhap xếp Zalo (nút chính) > Google > liên kết "Dùng email" khi Zalo sẵn sàng (tubu-w299). Chỉ boolean true mới bật; API cũ không trả thì thứ tự cũ (Email đầu).
     loginZaloFirst: loginZaloFirst === true,
+    // Web gửi sự kiện client_error (kind, messageHash, route đã thành mẫu) khi màn lỗi hiện. Chỉ boolean true mới bật; API cũ không trả thì web không gửi.
+    webClientErrorReportEnabled: clientErrorReport === true,
   };
 }
 

@@ -75,6 +75,7 @@ export const EXCLUDED_CONFIG_KEYS: Readonly<Record<string, string>> = {
   'catalog.qa_customer_answers_enabled': 'cờ tắt mặc định trong mã (câu "hay nhất" của khách ở Hỏi đáp, W230): chưa có dòng seed, công tắc ở trang cờ tính năng tạo dòng ở lần lưu đầu (W279), nên nạp ở seed-reference là thừa',
   'ops.server_error_store': 'nơi đếm lỗi 5xx cho trang Theo dõi 12.12 (tubu-w286): "memory" (mặc định trong mã, từng instance đếm riêng) hoặc "redis" (cộng mọi instance). Chỉ cần đặt "redis" khi chạy nhiều hơn một instance API; mặc định trong mã nên không nạp dòng nào, không cần migration',
   'catalog.qa_expert_groups': 'mặc định nằm trong mã (CSKH + MARKETING, W230): chưa có dòng seed, chỉ tạo khi admin chỉnh nhóm',
+  'web.client_error_report_enabled': 'cờ tắt mặc định trong mã (web báo lỗi màn lỗi về analytics, W346): chưa có dòng seed, công tắc ở trang cờ tính năng tạo dòng ở lần lưu đầu (như catalog.qa_enabled)',
   'catalog.qa_enabled': 'cờ tắt mặc định trong mã (khối Hỏi đáp trang món, W161): chưa có dòng seed, công tắc ở trang cờ tính năng tạo dòng ở lần lưu đầu, nên nạp ở seed-reference là thừa',
   'wishlist.saved_price_enabled': 'cờ tắt mặc định trong mã (WISHLIST_SAVED_PRICE_ENABLED_KEY ở shared-types, W166): chưa có dòng seed, công tắc ở trang cờ tính năng tạo dòng ở lần lưu đầu.',
   'cart.waiting_card_enabled': 'cờ tắt mặc định trong mã (CART_WAITING_ENABLED_KEY ở shared-types): chưa có dòng seed, công tắc ở trang cờ tính năng tạo dòng ở lần lưu đầu, nên nạp ở seed-reference là thừa',

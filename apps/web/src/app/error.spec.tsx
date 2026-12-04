@@ -2,7 +2,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { click, flush, render, type Rendered } from '@/test-utils/dom';
 
-const mocks = vi.hoisted(() => ({ report: vi.fn(), reload: vi.fn() }));
+const mocks = vi.hoisted(() => ({ report: vi.fn(), reload: vi.fn(), clientError: vi.fn(async () => 'sent') }));
+vi.mock('@/lib/client-error-report', () => ({ reportClientError: mocks.clientError }));
 vi.mock('@/lib/error-report', () => ({ reportError: mocks.report, reportErrorSettled: async (e: unknown) => mocks.report(e) }));
 
 import ErrorPage from './error';
@@ -12,6 +13,7 @@ beforeEach(() => {
   sessionStorage.clear();
   mocks.report.mockReset();
   mocks.reload.mockReset();
+  mocks.clientError.mockClear();
   vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ status: 200 }));
   Object.defineProperty(window, 'location', { configurable: true, value: { ...window.location, reload: mocks.reload } });
 });
@@ -84,5 +86,22 @@ describe('app/error.tsx', () => {
     mounted = render(<ErrorPage error={chunkErr} reset={vi.fn()} />);
     await flush();
     expect(mounted.container.querySelector('a[href="tel:0984606774"]')).not.toBeNull();
+  });
+  it('W346: màn lỗi hiện thì báo client_error một lần cho lỗi đó (mô-đun nạp lười, cờ do mô-đun tự kiểm)', async () => {
+    const err = new Error('x');
+    mounted = render(<ErrorPage error={err} reset={vi.fn()} />);
+    await vi.waitFor(() => expect(mocks.clientError).toHaveBeenCalledTimes(1));
+    expect(mocks.clientError).toHaveBeenCalledWith(err);
+    await flush();
+    expect(mocks.clientError).toHaveBeenCalledTimes(1);
+  });
+  it('W346: lỗi chunk lần đầu (đang tự tải lại, chưa vẽ gì) thì chưa báo; sau khi đã tải lại và màn hiện thì báo', async () => {
+    mounted = render(<ErrorPage error={chunkErr} reset={vi.fn()} />);
+    await vi.waitFor(() => expect(mocks.reload).toHaveBeenCalledTimes(1));
+    expect(mocks.clientError).not.toHaveBeenCalled();
+    mounted.unmount();
+    sessionStorage.setItem('tubu_chunk_reload_at', String(Date.now()));
+    mounted = render(<ErrorPage error={chunkErr} reset={vi.fn()} />);
+    await vi.waitFor(() => expect(mocks.clientError).toHaveBeenCalledTimes(1));
   });
 });

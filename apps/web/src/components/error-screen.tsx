@@ -2,6 +2,7 @@
 
 import { ERROR_GENERIC } from '@tubutree/app-core/error-generic';
 import { useChunkRecovery } from '@/lib/use-chunk-recovery';
+import { useClientErrorReport } from '@/lib/use-client-error-report';
 import { DEFAULT_HOTLINE, hotlineTelHref } from '@/lib/support-hotline-default';
 import { BTN_PRIMARY } from '@/lib/btn-primary';
 import { TriangleAlertIcon } from '@/components/triangle-alert-icon';
@@ -22,6 +23,7 @@ function errorReference(digest: unknown): string | null {
 export function ErrorScreen({ error, reset }: { error: Error & { digest?: string }; reset: () => void }) {
   // Lỗi chunk: tải lại một lần nếu còn mạng; không thì hiện nút "Tải lại trang" (reset không cứu được vì lời hứa lỗi được giữ lại).
   const { chunkError, hold, message } = useChunkRecovery(error);
+  useClientErrorReport(error, hold);
   if (hold) return null;
   const reference = errorReference(error.digest);
   return (

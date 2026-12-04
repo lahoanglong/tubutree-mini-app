@@ -36,7 +36,7 @@ describe('GlobalError (A11Y-22)', () => {
     const src = readFileSync(fileURLToPath(new URL('../components/error-screen.tsx', import.meta.url)), 'utf8');
     const imports = Array.from(src.matchAll(/^import .* from '([^']+)';$/gm)).map((m) => m[1]);
     expect(imports.sort()).toEqual(
-      ['@/components/triangle-alert-icon', '@/lib/btn-primary', '@/lib/support-hotline-default', '@/lib/use-chunk-recovery', '@tubutree/app-core/error-generic'].sort(),
+      ['@/components/triangle-alert-icon', '@/lib/btn-primary', '@/lib/support-hotline-default', '@/lib/use-chunk-recovery', '@/lib/use-client-error-report', '@tubutree/app-core/error-generic'].sort(),
     );
   });
 });
