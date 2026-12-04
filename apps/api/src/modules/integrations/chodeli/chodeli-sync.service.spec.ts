@@ -1,0 +1,219 @@
+import type { PrismaClient } from '@prisma/client';
+import { ChodeliClientError, ChodeliMenuClient, type ChodeliFetch } from './chodeli-client';
+import { CHODELI_JSON_RULES, CHODELI_CONFIG_RANGES, isOn, stockOf } from './chodeli-flags';
+import { ChodeliSyncError, ChodeliSyncService } from './chodeli-sync.service';
+
+const SF = 'sf_chodeli_1';
+const feed = (items: unknown[]) => ({ branch: { code: 'HCM', name: 'HCM' }, source: 'DAILY', items });
+const item = (id: string, price: unknown = 25000, name = `Rau ${id}`) => ({ id, name, unit: 'kg', price, category: 'Rau', imageUrl: null, publicSummary: null });
+
+type Existing = { id: string; storefrontId: string; fulfilment: 'MERCHANT'; approvalStatus: 'APPROVED'; isActive: boolean; name: string; basePrice: number; salePrice: number | null; variations: { id: string; sku: string; name: string; retailPrice: number; salePrice: number | null; isActive: boolean; attributes: unknown }[] };
+const existing = (id: string, over: Partial<Existing> & { attrs?: unknown; vActive?: boolean } = {}): Existing => ({
+  id: `p_${id}`,
+  storefrontId: SF,
+  fulfilment: 'MERCHANT',
+  approvalStatus: 'APPROVED',
+  isActive: over.isActive ?? true,
+  name: over.name ?? `Rau ${id}`,
+  basePrice: over.basePrice ?? 25000,
+  salePrice: null,
+  variations: [{ id: `v_${id}`, sku: `CDL-${id}`, name: '1 kg', retailPrice: 25000, salePrice: null, isActive: over.vActive ?? over.isActive ?? true, attributes: over.attrs ?? { unit: 'kg' } }],
+});
+
+function setup(opts: { cfg?: Record<string, unknown>; products?: Existing[]; storefront?: unknown; feedBody?: unknown; slugs?: string[]; counts?: number } = {}) {
+  const cfg: Record<string, unknown> = { 'food.sync.enabled': true, 'food.chodeli_storefront_id': SF, 'food.chodeli.default_stock': 7, ...opts.cfg };
+  const writes = {
+    productCreate: jest.fn().mockResolvedValue({}),
+    productUpdateMany: jest.fn().mockResolvedValue({ count: opts.counts ?? 1 }),
+    variationUpdateMany: jest.fn().mockResolvedValue({ count: opts.counts ?? 1 }),
+    variationFindFirst: jest.fn().mockImplementation(async ({ where }: { where: { productId: string; sku: string } }) => ({ id: `v_${where.sku.slice(4)}`, attributes: { unit: 'kg' } })),
+    productFindMany: jest.fn().mockResolvedValue((opts.slugs ?? []).map((slug) => ({ slug }))),
+  };
+  const products = opts.products ?? [];
+  const tx = { product: { create: writes.productCreate, updateMany: writes.productUpdateMany, findMany: writes.productFindMany }, variation: { updateMany: writes.variationUpdateMany, findFirst: writes.variationFindFirst } };
+  const prisma = {
+    storefront: { findUnique: jest.fn().mockResolvedValue('storefront' in opts ? opts.storefront : { id: SF, type: 'MERCHANT', isPartner: true }) },
+    product: { findMany: jest.fn().mockResolvedValue(products), create: jest.fn(), update: jest.fn(), updateMany: jest.fn() },
+    variation: { findMany: jest.fn().mockResolvedValue(products.flatMap((p) => p.variations.map((v) => ({ sku: v.sku })))), update: jest.fn(), updateMany: jest.fn() },
+    $transaction: jest.fn(async (fn: (t: unknown) => unknown) => fn(tx)),
+  };
+  const fetchImpl = jest.fn<ReturnType<ChodeliFetch>, Parameters<ChodeliFetch>>().mockResolvedValue({ ok: true, status: 200, json: async () => opts.feedBody ?? feed([]) });
+  const client = new ChodeliMenuClient('https://chodeli.example', fetchImpl);
+  const config = { get: jest.fn(async (k: string, fb?: unknown) => (k in cfg ? cfg[k] : fb)) };
+  const service = new ChodeliSyncService(prisma as unknown as PrismaClient, config as never, client);
+  return { service, prisma, writes, fetchImpl, config };
+}
+
+const noOutsideWrites = (t: ReturnType<typeof setup>) => {
+  expect(t.prisma.product.create).not.toHaveBeenCalled();
+  expect(t.prisma.product.update).not.toHaveBeenCalled();
+  expect(t.prisma.product.updateMany).not.toHaveBeenCalled();
+  expect(t.prisma.variation.update).not.toHaveBeenCalled();
+  expect(t.prisma.variation.updateMany).not.toHaveBeenCalled();
+};
+
+describe('ChodeliSyncService', () => {
+  it('cờ tắt thì apply bị từ chối trước khi gọi Chodeli hay ghi', async () => {
+    const t = setup({ cfg: { 'food.sync.enabled': false } });
+    await expect(t.service.run({ apply: true, branchCode: 'HCM' })).rejects.toMatchObject({ code: 'sync_disabled' });
+    expect(t.fetchImpl).not.toHaveBeenCalled();
+    expect(t.prisma.$transaction).not.toHaveBeenCalled();
+    noOutsideWrites(t);
+  });
+
+  it('cờ là chuỗi "true" vẫn tính là tắt', async () => {
+    const t = setup({ cfg: { 'food.sync.enabled': 'true' } });
+    await expect(t.service.run({ apply: true, branchCode: 'HCM' })).rejects.toMatchObject({ code: 'sync_disabled' });
+  });
+
+  it('dry-run không ghi: không transaction, không create/update, kể cả khi cờ bật', async () => {
+    const t = setup({ feedBody: feed([item('A1'), item('B2')]), products: [existing('C3')] });
+    const s = await t.service.run({ apply: false, branchCode: 'HCM' });
+    expect(s.mode).toBe('dry-run');
+    expect(s.plan.create.map((c) => c.sku)).toEqual(['CDL-A1', 'CDL-B2']);
+    expect(s.written).toEqual({ created: 0, updated: 0, deactivated: 0 });
+    expect(t.prisma.$transaction).not.toHaveBeenCalled();
+    expect(t.writes.productCreate).not.toHaveBeenCalled();
+    noOutsideWrites(t);
+  });
+
+  it('dry-run chạy được khi cờ tắt (chỉ in diff)', async () => {
+    const t = setup({ cfg: { 'food.sync.enabled': false }, feedBody: feed([item('A1')]) });
+    const s = await t.service.run({ apply: false, branchCode: 'HCM' });
+    expect(s.plan.create).toHaveLength(1);
+  });
+
+  it('food.chodeli_storefront_id rỗng thì dừng với lỗi rõ, không gọi Chodeli', async () => {
+    for (const bad of ['', '   ', undefined, 5]) {
+      const t = setup({ cfg: { 'food.chodeli_storefront_id': bad } });
+      await expect(t.service.run({ apply: false, branchCode: 'HCM' })).rejects.toMatchObject({ code: 'storefront_not_set', message: expect.stringContaining('food.chodeli_storefront_id') });
+      expect(t.fetchImpl).not.toHaveBeenCalled();
+    }
+  });
+
+  it('gian hàng không có, hoặc không phải MERCHANT đối tác: dừng', async () => {
+    for (const storefront of [null, { id: SF, type: 'CTV', isPartner: false }, { id: SF, type: 'MERCHANT', isPartner: false }]) {
+      const t = setup({ storefront });
+      await expect(t.service.run({ apply: false, branchCode: 'HCM' })).rejects.toMatchObject({ code: 'storefront_invalid' });
+      expect(t.fetchImpl).not.toHaveBeenCalled();
+    }
+  });
+
+  it('apply tạo sản phẩm mới luôn PENDING_REVIEW, MERCHANT, đúng gian hàng, tồn = cấu hình', async () => {
+    const t = setup({ feedBody: feed([item('A1', 30000)]) });
+    const s = await t.service.run({ apply: true, branchCode: 'HCM' });
+    expect(s.written).toEqual({ created: 1, updated: 0, deactivated: 0 });
+    const data = t.writes.productCreate.mock.calls[0]![0].data;
+    expect(data).toMatchObject({ storefrontId: SF, fulfilment: 'MERCHANT', approvalStatus: 'PENDING_REVIEW', slug: 'cdl-a1', basePrice: 30000, brand: 'Chodeli' });
+    expect(data.approvedAt).toBeUndefined();
+    expect(data.variations.create).toMatchObject({ sku: 'CDL-A1', retailPrice: 30000, stock: 7, isActive: true });
+  });
+
+  it('tồn mặc định 0 khi chưa đặt, và khi cấu hình hỏng', async () => {
+    for (const cfg of [{ 'food.chodeli.default_stock': undefined }, { 'food.chodeli.default_stock': -3 }, { 'food.chodeli.default_stock': 2.5 }]) {
+      const t = setup({ cfg, feedBody: feed([item('A1')]) });
+      await t.service.run({ apply: true, branchCode: 'HCM' });
+      expect(t.writes.productCreate.mock.calls[0]![0].data.variations.create.stock).toBe(0);
+    }
+  });
+
+  it('slug đã có thì thêm hậu tố ổn định, không trùng', async () => {
+    const t = setup({ feedBody: feed([item('A1'), item('a1')]), slugs: ['cdl-a1'] });
+    await t.service.run({ apply: true, branchCode: 'HCM' });
+    const slugs = t.writes.productCreate.mock.calls.map((c) => c[0].data.slug as string);
+    expect(new Set(slugs).size).toBe(2);
+    expect(slugs.every((s) => s.startsWith('cdl-a1-'))).toBe(true);
+  });
+
+  it('apply cập nhật giá/tên, chỉ trong đúng gian hàng', async () => {
+    const t = setup({ feedBody: feed([item('A1', 30000, 'Rau mới')]), products: [existing('A1')] });
+    const s = await t.service.run({ apply: true, branchCode: 'HCM' });
+    expect(s.written.updated).toBe(1);
+    expect(t.writes.productUpdateMany.mock.calls[0]![0]).toEqual({ where: { id: 'p_A1', storefrontId: SF, fulfilment: 'MERCHANT' }, data: { name: 'Rau mới', basePrice: 30000 } });
+    expect(t.writes.variationUpdateMany.mock.calls[0]![0]).toEqual({ where: { id: 'v_A1', productId: 'p_A1' }, data: { retailPrice: 30000 } });
+  });
+
+  it('món rời thực đơn bị tắt kèm dấu giữ; lần sau trở lại thì bật lại và xoá dấu', async () => {
+    const stay = ['A1', 'B2', 'C3', 'D4', 'E5'];
+    const gone = setup({ feedBody: feed(stay.map((i) => item(i))), products: [...stay.map((i) => existing(i)), existing('Z9')] });
+    const s1 = await gone.service.run({ apply: true, branchCode: 'HCM' });
+    expect(s1.written.deactivated).toBe(1);
+    expect(gone.writes.productUpdateMany.mock.calls[0]![0]).toMatchObject({ where: { id: 'p_Z9', isActive: true }, data: { isActive: false } });
+    expect(gone.writes.variationUpdateMany.mock.calls[0]![0].data).toMatchObject({ isActive: false, attributes: { unit: 'kg', chodeliHold: 'MISSING_FROM_FEED' } });
+
+    const back = setup({ feedBody: feed([item('Z9')]), products: [existing('Z9', { isActive: false, attrs: { unit: 'kg', chodeliHold: 'MISSING_FROM_FEED' } })] });
+    const s2 = await back.service.run({ apply: true, branchCode: 'HCM' });
+    expect(s2.written.updated).toBe(1);
+    const vdata = back.writes.variationUpdateMany.mock.calls[0]![0].data;
+    expect(vdata).toMatchObject({ isActive: true, attributes: { unit: 'kg' } });
+    expect(vdata.attributes).not.toHaveProperty('chodeliHold');
+  });
+
+  it('dòng đã đổi giữa chừng (count 0): huỷ cả lượt bằng lỗi write_conflict', async () => {
+    const t = setup({ feedBody: feed([item('A1', 30000)]), products: [existing('A1')], counts: 0 });
+    await expect(t.service.run({ apply: true, branchCode: 'HCM' })).rejects.toBeInstanceOf(ChodeliSyncError);
+    await expect(t.service.run({ apply: true, branchCode: 'HCM' })).rejects.toMatchObject({ code: 'write_conflict' });
+  });
+
+  it('feed sai nhánh: ném, không ghi', async () => {
+    const t = setup({ feedBody: { branch: { code: 'PQ' }, source: 'DAILY', items: [] } });
+    await expect(t.service.run({ apply: true, branchCode: 'HCM' })).rejects.toThrow(/branch/);
+    expect(t.prisma.$transaction).not.toHaveBeenCalled();
+  });
+});
+
+describe('ChodeliMenuClient (chỉ GET)', () => {
+  const ok = (body: unknown = {}) => ({ ok: true, status: 200, json: async () => body });
+
+  it('chỉ gửi GET tới /api/public/storefront-menu?branch=, không body', async () => {
+    const f = jest.fn<ReturnType<ChodeliFetch>, Parameters<ChodeliFetch>>().mockResolvedValue(ok({ a: 1 }));
+    const body = await new ChodeliMenuClient('https://chodeli.example/', f).fetchMenu('HCM');
+    expect(body).toEqual({ a: 1 });
+    expect(f).toHaveBeenCalledTimes(1);
+    const [url, init] = f.mock.calls[0]!;
+    expect(url).toBe('https://chodeli.example/api/public/storefront-menu?branch=HCM');
+    expect(init.method).toBe('GET');
+    expect(init).not.toHaveProperty('body');
+    expect(Object.getOwnPropertyNames(ChodeliMenuClient.prototype).sort()).toEqual(['constructor', 'fetchMenu']);
+  });
+
+  it('thiếu CHODELI_BASE_URL, mã nhánh lạ, HTTP lỗi, JSON hỏng, mạng lỗi, quá giờ', async () => {
+    const f = jest.fn<ReturnType<ChodeliFetch>, Parameters<ChodeliFetch>>();
+    await expect(new ChodeliMenuClient(undefined, f).fetchMenu('HCM')).rejects.toMatchObject({ kind: 'not_configured' });
+    await expect(new ChodeliMenuClient('ftp://x', f).fetchMenu('HCM')).rejects.toMatchObject({ kind: 'not_configured' });
+    await expect(new ChodeliMenuClient('https://x.test', f).fetchMenu('../x')).rejects.toMatchObject({ kind: 'bad_branch' });
+    expect(f).not.toHaveBeenCalled();
+    f.mockResolvedValueOnce({ ok: false, status: 404, json: async () => ({}) });
+    await expect(new ChodeliMenuClient('https://x.test', f).fetchMenu('ZZ')).rejects.toMatchObject({ kind: 'http', status: 404 });
+    f.mockResolvedValueOnce({
+      ok: true,
+      status: 200,
+      json: async () => {
+        throw new Error('x');
+      },
+    });
+    await expect(new ChodeliMenuClient('https://x.test', f).fetchMenu('HCM')).rejects.toMatchObject({ kind: 'bad_json' });
+    f.mockRejectedValueOnce(new Error('ECONNRESET'));
+    await expect(new ChodeliMenuClient('https://x.test', f).fetchMenu('HCM')).rejects.toBeInstanceOf(ChodeliClientError);
+    f.mockImplementationOnce((_u, init) => new Promise((_r, rej) => init.signal.addEventListener('abort', () => rej(new Error('aborted')))));
+    await expect(new ChodeliMenuClient('https://x.test', f, 20).fetchMenu('HCM')).rejects.toMatchObject({ kind: 'timeout' });
+  });
+});
+
+describe('chodeli-flags', () => {
+  it('isOn chỉ nhận boolean true; stockOf về 0 khi sai', () => {
+    expect(isOn(true)).toBe(true);
+    for (const v of [false, 'true', 1, null, undefined]) expect(isOn(v)).toBe(false);
+    expect(stockOf(12)).toBe(12);
+    for (const v of ['5', -1, 1.5, 10_001, null]) expect(stockOf(v)).toBe(0);
+  });
+
+  it('luật ghi: cờ phải boolean, mã gian hàng là chuỗi id hoặc rỗng, tồn là số nguyên 0..10000', () => {
+    expect(CHODELI_JSON_RULES['food.sync.enabled']!('true')).not.toBeNull();
+    expect(CHODELI_JSON_RULES['food.sync.enabled']!(true)).toBeNull();
+    expect(CHODELI_JSON_RULES['food.chodeli_storefront_id']!('')).toBeNull();
+    expect(CHODELI_JSON_RULES['food.chodeli_storefront_id']!('ckx123_-')).toBeNull();
+    for (const bad of ['a b', 5, 'x'.repeat(65), "a';--"]) expect(CHODELI_JSON_RULES['food.chodeli_storefront_id']!(bad)).not.toBeNull();
+    expect(CHODELI_CONFIG_RANGES['food.chodeli.default_stock']).toMatchObject({ min: 0, max: 10_000, integer: true });
+  });
+});

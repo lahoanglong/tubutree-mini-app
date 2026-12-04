@@ -1,0 +1,73 @@
+/**
+ * Chodeli -> Tubu menu sync (TB-81). DRY-RUN by default: prints what a run would create, update and switch off, and writes nothing.
+ *
+ *   pnpm --filter @tubutree/api chodeli:sync -- --branch=HCM            # dry run
+ *   pnpm --filter @tubutree/api chodeli:sync -- --branch=HCM --apply    # writes; refused unless food.sync.enabled is true
+ *
+ * Needs CHODELI_BASE_URL (Chodeli is only read, GET). Target storefront = system_configs food.chodeli_storefront_id.
+ * Exit codes: 0 done, 2 refused (flag off, storefront not set/invalid, bad arguments), 1 any other failure.
+ * Running --apply against PROD needs the owner's say-so: the DB host is printed first.
+ */
+import { PrismaClient } from '@prisma/client';
+import { ChodeliClientError, ChodeliMenuClient } from './chodeli-client';
+import { ChodeliSyncError, ChodeliSyncService, type ChodeliConfigReader } from './chodeli-sync.service';
+
+function target(): string {
+  try {
+    const u = new URL(process.env.DATABASE_URL ?? '');
+    return `${u.hostname}:${u.port || '5432'}${u.pathname}`;
+  } catch {
+    return '(không đọc được DATABASE_URL)';
+  }
+}
+
+function argOf(name: string): string | undefined {
+  const hit = process.argv.find((a) => a.startsWith(`--${name}=`));
+  return hit ? hit.slice(name.length + 3) : undefined;
+}
+
+/** Uncached read of system_configs: one run reads three keys, a cache would only hide a flag flipped a second ago. */
+function reader(prisma: PrismaClient): ChodeliConfigReader {
+  return {
+    async get<T>(key: string, fallback?: T): Promise<T> {
+      const row = await prisma.systemConfig.findUnique({ where: { key } });
+      return (row ? row.value : fallback) as T;
+    },
+  };
+}
+
+async function main(): Promise<number> {
+  const apply = process.argv.includes('--apply');
+  const branchCode = argOf('branch') ?? process.env.CHODELI_BRANCH_CODE ?? '';
+  if (!branchCode) {
+    console.error('Thiếu --branch=<mã chi nhánh> (hoặc CHODELI_BRANCH_CODE).');
+    return 2;
+  }
+  const prisma = new PrismaClient();
+  try {
+    console.log(`DB: ${target()} | chi nhánh: ${branchCode} | chế độ: ${apply ? 'APPLY (ghi thật)' : 'dry-run (không ghi)'}`);
+    const service = new ChodeliSyncService(prisma, reader(prisma), new ChodeliMenuClient(process.env.CHODELI_BASE_URL));
+    const s = await service.run({ apply, branchCode });
+    const p = s.plan;
+    console.log(`Gian hàng ${s.storefrontId} | tồn cho sản phẩm mới: ${s.stockForNew}`);
+    console.log(`Tạo ${p.create.length} | sửa ${p.update.length} | tắt ${p.deactivate.length} | từ chối ${p.reject.length} | đang tắt giữ nguyên ${p.heldInactive.length}`);
+    if (p.haltedReason) console.log(`CHÚ Ý: không tắt sản phẩm nào vì ${p.haltedReason}`);
+    for (const c of p.create) console.log(`  + ${c.sku} "${c.productName}" ${c.price}đ (chờ duyệt)`);
+    for (const u of p.update) console.log(`  ~ ${u.sku} ${JSON.stringify(u.changes)}`);
+    for (const d of p.deactivate) console.log(`  - ${d.sku} (${d.reason})`);
+    for (const r of p.reject) console.log(`  ! ${r.externalId ?? '(không có id)'} ${r.reason}${r.detail ? ` ${r.detail}` : ''}`);
+    console.log(apply ? `Đã ghi: tạo ${s.written.created}, sửa ${s.written.updated}, tắt ${s.written.deactivated}` : 'Dry-run: chưa ghi gì.');
+    return 0;
+  } catch (err) {
+    if (err instanceof ChodeliSyncError && err.code !== 'write_conflict') {
+      console.error(`Từ chối: ${err.message}`);
+      return 2;
+    }
+    console.error(`Lỗi: ${err instanceof ChodeliSyncError || err instanceof ChodeliClientError ? err.message : err instanceof Error ? err.message : String(err)}`);
+    return 1;
+  } finally {
+    await prisma.$disconnect();
+  }
+}
+
+main().then((code) => process.exit(code));

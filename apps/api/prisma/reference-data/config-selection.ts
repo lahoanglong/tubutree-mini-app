@@ -71,6 +71,9 @@ export const EXCLUDED_CONFIG_PREFIXES: Readonly<Record<string, string>> = {
 
 /** Khoá cố ý không nạp (nằm trong tiền tố được nạp), kèm lý do. */
 export const EXCLUDED_CONFIG_KEYS: Readonly<Record<string, string>> = {
+  'food.sync.enabled': 'cờ đồng bộ thực đơn Chodeli (TB-81) tắt mặc định trong mã (CHODELI flags ở integrations/chodeli/chodeli-flags.ts), không có migration: công tắc ở trang cờ tính năng tạo dòng ở lần lưu đầu, nên nạp ở seed-reference là thừa',
+  'food.chodeli_storefront_id': 'mã gian hàng nhận sản phẩm Chodeli là quyết định của chủ (gian hàng thật chưa tạo): mặc định rỗng thì lệnh đồng bộ dừng với lỗi rõ, nên không nạp giá trị',
+  'food.chodeli.default_stock': 'tồn ban đầu của sản phẩm Chodeli mới là quyết định của chủ: mặc định 0 trong mã (chưa bán được) tới khi chủ đặt mức trần, nên không nạp giá trị',
   'catalog.qa_enabled': 'cờ tắt mặc định trong mã (khối Hỏi đáp trang món, W161): chưa có dòng seed, công tắc ở trang cờ tính năng tạo dòng ở lần lưu đầu, nên nạp ở seed-reference là thừa',
   'wishlist.saved_price_enabled': 'cờ tắt mặc định trong mã (WISHLIST_SAVED_PRICE_ENABLED_KEY ở shared-types, W166): chưa có dòng seed, công tắc ở trang cờ tính năng tạo dòng ở lần lưu đầu.',
   'cart.waiting_card_enabled': 'cờ tắt mặc định trong mã (CART_WAITING_ENABLED_KEY ở shared-types): chưa có dòng seed, công tắc ở trang cờ tính năng tạo dòng ở lần lưu đầu, nên nạp ở seed-reference là thừa',
