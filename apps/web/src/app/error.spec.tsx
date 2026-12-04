@@ -50,4 +50,39 @@ describe('app/error.tsx', () => {
     expect(mocks.reload).toHaveBeenCalledTimes(1);
     expect(reset).not.toHaveBeenCalled();
   });
+  it('có dòng hỗ trợ "Cần hỗ trợ? Gọi 0984 606 774" (link tel: số gốc) và mã tham chiếu lấy từ error.digest', async () => {
+    mounted = render(<ErrorPage error={Object.assign(new Error('x'), { digest: '1234567890' })} reset={vi.fn()} />);
+    await flush();
+    const c = mounted.container;
+    expect(c.textContent).toContain('Cần hỗ trợ?');
+    const tel = c.querySelector<HTMLAnchorElement>('a[href^="tel:"]')!;
+    expect(tel.getAttribute('href')).toBe('tel:0984606774');
+    expect(tel.textContent).toBe('Gọi 0984 606 774');
+    expect(c.textContent).toContain('Mã tham chiếu: 1234567890');
+    expect(c.querySelector('button')?.textContent).toBe('Thử lại');
+  });
+  it('không có digest (lỗi phía trình duyệt) hoặc digest lạ: không in mã, không có chữ "undefined" hay "null"', async () => {
+    for (const digest of [undefined, '', 'a b<script>', 'x'.repeat(100)]) {
+      mounted = render(<ErrorPage error={Object.assign(new Error('x'), { digest })} reset={vi.fn()} />);
+      await flush();
+      const text = mounted.container.textContent!;
+      expect(text).not.toContain('Mã tham chiếu');
+      expect(text).not.toMatch(/undefined|null/);
+      expect(text).toContain('Cần hỗ trợ?');
+      mounted.unmount();
+    }
+    mounted = null;
+  });
+  it('digest dài chỉ lấy 10 ký tự đầu', async () => {
+    mounted = render(<ErrorPage error={Object.assign(new Error('x'), { digest: '0123456789ABCDEF' })} reset={vi.fn()} />);
+    await flush();
+    expect(mounted.container.textContent).toContain('Mã tham chiếu: 0123456789');
+    expect(mounted.container.textContent).not.toContain('0123456789A');
+  });
+  it('lỗi chunk, nút "Tải lại trang": vẫn có dòng hỗ trợ', async () => {
+    sessionStorage.setItem('tubu_chunk_reload_at', String(Date.now()));
+    mounted = render(<ErrorPage error={chunkErr} reset={vi.fn()} />);
+    await flush();
+    expect(mounted.container.querySelector('a[href="tel:0984606774"]')).not.toBeNull();
+  });
 });

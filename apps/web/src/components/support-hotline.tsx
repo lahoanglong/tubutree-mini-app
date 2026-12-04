@@ -6,9 +6,8 @@ import { Phone } from 'lucide-react';
 import { supportContactQuery } from '@tubutree/app-core/queries/config';
 import { coreHttp } from '@/lib/core-http';
 import { formatPhoneDisplay } from '@/lib/phone-display';
+import { DEFAULT_HOTLINE } from '@/lib/support-hotline-default';
 
-/** Khớp mặc định của API: lỗi đọc cấu hình thì màn lỗi vẫn còn đường liên hệ. */
-const DEFAULT_HOTLINE = '0984 606 774';
 
 /**
  * "Cần hỗ trợ? Gọi <hotline>" cho màn lỗi, như SupportHotline của Mini App; hotline đọc từ cấu hình công khai.
