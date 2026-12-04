@@ -1,0 +1,113 @@
+import { ForbiddenException } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
+import type { ConfigService } from '@nestjs/config';
+import type { JwtService } from '@nestjs/jwt';
+import { AuthService } from './auth.service';
+import type { PrismaService } from '../../prisma/prisma.service';
+import type { ZaloService } from './zalo.service';
+import type { RbacService } from '../staff/rbac/rbac.service';
+
+const configValues: Record<string, unknown> = { JWT_ACCESS_SECRET: 'access-secret', JWT_ACCESS_TTL: '15m', JWT_REFRESH_TTL_DAYS: 30 };
+const PHONE = '0912345678';
+const P2002 = () => new Prisma.PrismaClientKnownRequestError('dup', { code: 'P2002', clientVersion: 'x' });
+
+type Row = Record<string, unknown>;
+function setup(opts: { owner?: Row | null; grant?: Row | null; createImpl?: jest.Mock; afterRace?: Row | null } = {}) {
+  const found: (Row | null)[] = [opts.owner ?? null];
+  const user = {
+    findUnique: jest.fn(async ({ where }: { where: Row }) => {
+      if (where.phone !== undefined) return found.length > 1 ? found.shift() : found[0];
+      if (where.id !== undefined) return { id: where.id, role: 'CUSTOMER', isBlocked: false, mergedIntoId: null, phoneVerifiedAt: new Date(), phone: PHONE };
+      return null;
+    }),
+    findMany: jest.fn().mockResolvedValue([]),
+    create: opts.createImpl ?? jest.fn(async ({ data }: { data: Row }) => ({ id: 'new-u', role: 'CUSTOMER', isBlocked: false, mergedIntoId: null, ...data })),
+    update: jest.fn(async ({ where, data }: { where: Row; data: Row }) => ({ id: where.id, role: 'CUSTOMER', isBlocked: false, mergedIntoId: null, phone: PHONE, ...data })),
+    updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+  };
+  const prisma = { user, roleGrant: { findFirst: jest.fn().mockResolvedValue(opts.grant ?? null) }, refreshToken: { create: jest.fn().mockResolvedValue({}) } } as unknown as PrismaService;
+  const jwt = { signAsync: jest.fn().mockResolvedValue('access-jwt') } as unknown as JwtService;
+  const config = { get: (k: string) => configValues[k] } as unknown as ConfigService<never, true>;
+  const rbac = { applyGrants: jest.fn(async (u: unknown) => u) } as unknown as RbacService;
+  const svc = new AuthService(prisma, jwt, config, {} as ZaloService, rbac);
+  return { svc, user, prisma, found };
+}
+
+describe('AuthService.loginWithVerifiedPhone (W300)', () => {
+  it('số chưa thuộc ai: tạo tài khoản MỚI (không zaloId, phoneVerifiedAt đặt), trả cặp token như Zalo', async () => {
+    const { svc, user } = setup();
+    const res = await svc.loginWithVerifiedPhone(PHONE, { firstTouch: { source: 'facebook' } });
+    expect(user.create).toHaveBeenCalledTimes(1);
+    const data = user.create.mock.calls[0]![0].data;
+    expect(data.phone).toBe(PHONE);
+    expect(data.phoneVerifiedAt).toBeInstanceOf(Date);
+    expect(data).not.toHaveProperty('zaloId');
+    expect(res.accessToken).toBe('access-jwt');
+    expect(res.refreshToken).toMatch(/^[A-Za-z0-9_-]{40,}$/);
+    expect(res.user.id).toBe('new-u');
+  });
+
+  it('số đã thuộc tài khoản ĐÃ xác minh số: đăng nhập vào đúng tài khoản đó, chỉ làm mới mốc, không tạo, không gộp', async () => {
+    const owner = { id: 'verified-u', role: 'CUSTOMER', zaloId: 'zalo_real_1', phone: PHONE, phoneVerifiedAt: new Date('2026-11-01'), isBlocked: false, mergedIntoId: null };
+    const { svc, user } = setup({ owner });
+    const res = await svc.loginWithVerifiedPhone(PHONE);
+    expect(res.user.id).toBe('verified-u');
+    expect(user.create).not.toHaveBeenCalled();
+    expect(user.update).toHaveBeenCalledTimes(1);
+    expect(Object.keys(user.update.mock.calls[0]![0].data)).toEqual(['phoneVerifiedAt']);
+    expect(user.updateMany).not.toHaveBeenCalled();
+  });
+
+  it('SĐT thuộc tài khoản có Zalo ID khác nhưng số CHƯA xác minh: từ chối, không giải phóng số, không tạo, không đổi Điểm/ví', async () => {
+    const owner = { id: 'zalo-u', role: 'CUSTOMER', zaloId: 'zalo_real_2', phone: PHONE, phoneVerifiedAt: null, isBlocked: false, mergedIntoId: null };
+    const { svc, user } = setup({ owner });
+    await expect(svc.loginWithVerifiedPhone(PHONE)).rejects.toMatchObject({ response: { code: 'PHONE_LOGIN_NOT_ALLOWED' } });
+    expect(user.create).not.toHaveBeenCalled();
+    expect(user.updateMany).not.toHaveBeenCalled();
+    expect(user.update).not.toHaveBeenCalled();
+  });
+
+  it('số đang nằm ở tài khoản email/khách chưa xác minh (SĐT tự gõ): giải phóng số khỏi đó rồi tạo tài khoản MỚI, không đăng nhập vào tài khoản đã gõ số', async () => {
+    const owner = { id: 'email-u', role: 'CUSTOMER', zaloId: 'email_abc', phone: PHONE, phoneVerifiedAt: null, isBlocked: false, mergedIntoId: null };
+    const { svc, user, found } = setup({ owner });
+    found.push(owner, null); // đọc lần 2 (phoneIfFree) vẫn thấy chủ cũ; sau khi giải phóng không còn ai
+    const res = await svc.loginWithVerifiedPhone(PHONE);
+    expect(user.updateMany).toHaveBeenCalledWith({ where: { phone: PHONE, phoneVerifiedAt: null, id: undefined }, data: { phone: null } } as never);
+    expect(user.create).toHaveBeenCalledTimes(1);
+    expect(res.user.id).toBe('new-u');
+    expect(res.user.id).not.toBe('email-u');
+  });
+
+  it.each(['STAFF', 'ADMIN'])('tài khoản %s có số đã xác minh: từ chối (chiếm SIM không được là đường vào quyền nhân viên)', async (role) => {
+    const owner = { id: 'staff-u', role, zaloId: 'zalo_s', phone: PHONE, phoneVerifiedAt: new Date(), isBlocked: false, mergedIntoId: null };
+    const { svc, user } = setup({ owner });
+    await expect(svc.loginWithVerifiedPhone(PHONE)).rejects.toBeInstanceOf(ForbiddenException);
+    expect(user.update).not.toHaveBeenCalled();
+  });
+
+  it('số có grant quyền (allowlist): từ chối cả khi chưa có tài khoản, không tạo tài khoản', async () => {
+    const { svc, user } = setup({ grant: { phone: PHONE } });
+    await expect(svc.loginWithVerifiedPhone(PHONE)).rejects.toMatchObject({ response: { code: 'PHONE_LOGIN_NOT_ALLOWED' } });
+    expect(user.create).not.toHaveBeenCalled();
+    expect(user.findUnique).not.toHaveBeenCalled();
+  });
+
+  it('tài khoản bị khoá: issueTokens chặn như mọi đường đăng nhập', async () => {
+    const owner = { id: 'blocked-u', role: 'CUSTOMER', zaloId: null, phone: PHONE, phoneVerifiedAt: new Date(), isBlocked: true, mergedIntoId: null };
+    const { svc, user } = setup({ owner });
+    user.update.mockImplementation(async ({ where, data }: { where: Row; data: Row }) => ({ id: where.id, role: 'CUSTOMER', isBlocked: true, mergedIntoId: null, phone: PHONE, ...data }));
+    await expect(svc.loginWithVerifiedPhone(PHONE)).rejects.toMatchObject({ response: { code: 'ACCOUNT_BLOCKED' } });
+  });
+
+  it('đua tạo: P2002 trên phone → vào lại tài khoản vừa được tạo (đã xác minh); nếu không phải tài khoản khách đã xác minh thì từ chối', async () => {
+    const created = { id: 'race-u', role: 'CUSTOMER', phone: PHONE, phoneVerifiedAt: new Date(), isBlocked: false, mergedIntoId: null };
+    const a = setup({ createImpl: jest.fn().mockRejectedValue(P2002()) });
+    a.found.push(created);
+    expect((await a.svc.loginWithVerifiedPhone(PHONE)).user.id).toBe('race-u');
+    const b = setup({ createImpl: jest.fn().mockRejectedValue(P2002()) });
+    b.found.push({ ...created, role: 'STAFF' });
+    await expect(b.svc.loginWithVerifiedPhone(PHONE)).rejects.toBeInstanceOf(ForbiddenException);
+    const c = setup({ createImpl: jest.fn().mockRejectedValue(new Error('db down')) });
+    await expect(c.svc.loginWithVerifiedPhone(PHONE)).rejects.toThrow('db down');
+  });
+});

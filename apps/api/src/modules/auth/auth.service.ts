@@ -1,4 +1,4 @@
-import { ConflictException, Injectable, Logger, Optional, ServiceUnavailableException, UnauthorizedException } from '@nestjs/common';
+import { ConflictException, ForbiddenException, Injectable, Logger, Optional, ServiceUnavailableException, UnauthorizedException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
@@ -30,6 +30,7 @@ import { firstTouchColumns } from '../../common/attribution';
 import { VouchersService } from '../vouchers/vouchers.service';
 import { ExternalChatService } from '../external-points/external-chat.service';
 import { activeGrantWhere } from '../staff/rbac/active-grant';
+import { isZaloAccountId } from '../../common/real-user';
 import { guestZaloId, isHashedGuestKey, legacyGuestZaloId } from './device-id';
 import { emailIdentityUnchanged, emailLoginZaloId, isForeignAliasOwner, legacyEmailLoginZaloId, separateEmailLoginZaloId } from './web-login/email-otp.rules';
 
@@ -757,6 +758,64 @@ export class AuthService {
       user = await this.recoverFromZaloIdConflict(err, key);
     }
     return user;
+  }
+
+  /**
+   * Đăng nhập web bằng số điện thoại đã chứng minh sở hữu qua mã OTP (W300, `/auth/phone-otp/verify`) → cùng cặp token như Zalo. KHÔNG tự gộp tài khoản nào:
+   *  - Số đã thuộc một tài khoản ĐÃ XÁC MINH số (`phoneVerifiedAt`): đăng nhập vào đúng tài khoản đó, chỉ làm mới mốc xác minh. Điểm/ví/voucher đứng nguyên.
+   *  - Số đang nằm ở tài khoản chưa xác minh (SĐT liên hệ tự gõ): giải phóng số khỏi tài khoản đó rồi tạo tài khoản MỚI cho người vừa chứng minh số (cùng luật `phoneIfFree`
+   *    của luồng Zalo); không đăng nhập vào tài khoản đã gõ số. Riêng tài khoản có Zalo thật mà số chưa xác minh thì từ chối (phải đăng nhập bằng Zalo).
+   *  - Số chưa thuộc ai: tạo tài khoản mới (không zaloId, `phone` @unique chặn hai lần xác minh đồng thời tạo hai tài khoản).
+   * Tài khoản không phải khách hàng, hoặc số có grant quyền (allowlist STAFF/ADMIN, áp ở mọi lần đăng nhập): từ chối. Chiếm SIM không được là đường vào quyền nhân viên.
+   */
+  async loginWithVerifiedPhone(phone: string, opts: { referralCode?: string; firstTouch?: unknown } = {}): Promise<LoginResponse> {
+    return this.issueTokens(await this.userForVerifiedPhone(phone, opts));
+  }
+
+  private phoneLoginNotAllowed(): ForbiddenException {
+    return new ForbiddenException({
+      statusCode: 403,
+      error: 'Forbidden',
+      code: 'PHONE_LOGIN_NOT_ALLOWED',
+      message: 'Số này cần đăng nhập bằng Zalo. Bạn đăng nhập bằng Zalo, hoặc liên hệ CSKH Tubu Tree để được hỗ trợ nhé.',
+    });
+  }
+
+  private async userForVerifiedPhone(phone: string, opts: { referralCode?: string; firstTouch?: unknown }): Promise<User> {
+    const grant = await this.prisma.roleGrant.findFirst({ where: { phone, ...activeGrantWhere() }, select: { phone: true } });
+    if (grant) throw this.phoneLoginNotAllowed();
+
+    const owner = await this.prisma.user.findUnique({ where: { phone } });
+    if (owner) {
+      if (owner.phoneVerifiedAt !== null) {
+        const rootId = owner.mergedIntoId ? await resolveMergedUserId(this.prisma, owner.id) : owner.id;
+        const root = rootId === owner.id ? owner : rootId ? await this.prisma.user.findUnique({ where: { id: rootId } }) : null;
+        if (!root || root.role !== 'CUSTOMER') throw this.phoneLoginNotAllowed();
+        return this.prisma.user.update({ where: { id: root.id }, data: { phoneVerifiedAt: new Date() } });
+      }
+      if (isZaloAccountId(owner.zaloId)) throw this.phoneLoginNotAllowed();
+      if (!(await this.phoneIfFree(phone))) throw this.phoneLoginNotAllowed();
+    }
+
+    try {
+      return await this.prisma.user.create({
+        data: {
+          phone,
+          phoneVerifiedAt: new Date(),
+          referralCode: await this.generateReferralCode(),
+          referredById: await this.resolveReferrerId(opts.referralCode),
+          ...firstTouchColumns(opts.firstTouch),
+        },
+      });
+    } catch (err) {
+      // Hai lần xác minh đồng thời cùng số → P2002 trên phone: chỉ lần thắng tạo; lần kia vào lại tài khoản vừa tạo (đã xác minh) hoặc bị từ chối.
+      if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2002') {
+        const created = await this.prisma.user.findUnique({ where: { phone } });
+        if (created && created.phoneVerifiedAt !== null && created.role === 'CUSTOMER') return created;
+        throw this.phoneLoginNotAllowed();
+      }
+      throw err;
+    }
   }
 
   /** Google cho tên/ảnh: chỉ điền chỗ còn trống của tài khoản email, không ghi đè thứ khách đã tự đặt. */

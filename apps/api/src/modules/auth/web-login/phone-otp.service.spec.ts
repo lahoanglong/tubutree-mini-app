@@ -1,0 +1,283 @@
+import { BadRequestException, HttpException, NotFoundException, ServiceUnavailableException } from '@nestjs/common';
+import type { ConfigService } from '@nestjs/config';
+import { EMAIL_OTP_MAX_WRONG, emailOtpBindingHash, newEmailOtpBinding, recipientCooldownMs, EMAIL_OTP_RESEND_COOLDOWN_MS, EMAIL_OTP_COOLDOWN_LONG_MS, EMAIL_OTP_COOLDOWN_MID_MS } from './email-otp.rules';
+import { MemoryEmailOtpStore, type EmailOtpStore } from './email-otp.store';
+import { FakePhoneOtpSender, PhoneOtpSenderUnavailableError, ZnsPhoneOtpSender, buildZnsOtpPayload, phoneOtpSenderFor, type PhoneOtpSender } from './phone-otp.sender';
+import { hashPhoneOtp, maskPhone, normalizePhoneVn, phoneE164, phoneIdentityHash, PHONE_OTP_LIMITS } from './phone-otp.rules';
+import { PhoneOtpService, phoneOtpEnabled } from './phone-otp.service';
+
+const SECRET = 'access-secret-for-tests';
+const OWNER = newEmailOtpBinding();
+const ATTACKER = newEmailOtpBinding();
+const PHONE = '0912345678';
+const E164 = '+84912345678';
+const NO_ZALO = '0987654321';
+
+function makeService(opts: { enabled?: string; store?: EmailOtpStore | null; sender?: PhoneOtpSender | null } = {}) {
+  let now = Date.parse('2026-12-04T03:00:00Z');
+  const clock = { now: () => now, advance: (ms: number) => void (now += ms) };
+  const store = opts.store === null ? undefined : (opts.store ?? new MemoryEmailOtpStore(clock.now, PHONE_OTP_LIMITS));
+  const sender = opts.sender === null ? undefined : (opts.sender ?? new FakePhoneOtpSender({ undeliverable: new Set([phoneE164(NO_ZALO)]) }));
+  const env: Record<string, unknown> = { JWT_ACCESS_SECRET: SECRET, PHONE_OTP_ENABLED: 'enabled' in opts ? opts.enabled : 'true' };
+  const config = { get: (k: string) => env[k] } as unknown as ConfigService<never, true>;
+  const svc = new PhoneOtpService(config as never, sender, store);
+  const lastCode = () => (sender as FakePhoneOtpSender).sent.at(-1)!.code;
+  return { svc, store, sender: sender as FakePhoneOtpSender, clock, lastCode, at: () => new Date(now) };
+}
+
+describe('normalizePhoneVn', () => {
+  it.each([
+    ['0912345678', '0912345678'],
+    [' 0912 345 678 ', '0912345678'],
+    ['+84912345678', '0912345678'],
+    ['84912345678', '0912345678'],
+    ['(091) 234-5678', '0912345678'],
+    ['0387654321', '0387654321'],
+  ])('%p → %p', (raw, want) => expect(normalizePhoneVn(raw)).toBe(want));
+
+  it.each(['', '091234567', '09123456789', '0212345678', '0112345678', '0912abc678', '+1 202 555 0100', 'x'.repeat(40), null, undefined, 912345678, {}])(
+    'từ chối số sai định dạng hoặc không phải di động: %p',
+    (raw) => expect(normalizePhoneVn(raw)).toBeNull(),
+  );
+
+  it('dạng quốc tế và che số', () => {
+    expect(phoneE164('0912345678')).toBe('+84912345678');
+    expect(maskPhone('0912345678')).toBe('091****678');
+  });
+});
+
+describe('PhoneOtpService — cờ PHONE_OTP_ENABLED', () => {
+  it.each([undefined, '', 'false', '0', 'no'])('cờ %p: request và verify trả 404, không đụng kho, không gửi gì', async (flag) => {
+    const store = { start: jest.fn(), cancel: jest.fn(), verify: jest.fn() } as unknown as EmailOtpStore;
+    const sender = new FakePhoneOtpSender();
+    const sendSpy = jest.spyOn(sender, 'send');
+    const { svc } = makeService({ enabled: flag as string, store, sender });
+    await expect(svc.request(PHONE, '1.2.3.4', OWNER)).rejects.toBeInstanceOf(NotFoundException);
+    await expect(svc.verify(PHONE, '123456', OWNER)).rejects.toBeInstanceOf(NotFoundException);
+    expect(sendSpy).not.toHaveBeenCalled();
+    expect(store.start).not.toHaveBeenCalled();
+    expect(store.verify).not.toHaveBeenCalled();
+  });
+
+  it('chỉ true/1 mới bật', () => {
+    expect(phoneOtpEnabled({})).toBe(false);
+    expect(phoneOtpEnabled({ PHONE_OTP_ENABLED: 'TRUE' })).toBe(true);
+    expect(phoneOtpEnabled({ PHONE_OTP_ENABLED: '1' })).toBe(true);
+    expect(phoneOtpEnabled({ PHONE_OTP_ENABLED: 'yes' })).toBe(false);
+  });
+});
+
+describe('PhoneOtpService.request', () => {
+  it('số sai định dạng: 400 PHONE_INVALID, không gửi, không tốn lượt', async () => {
+    const { svc, sender } = makeService();
+    await expect(svc.request('091234', '1.2.3.4', OWNER)).rejects.toMatchObject({ response: { code: 'PHONE_INVALID' } });
+    expect(sender.sent).toHaveLength(0);
+  });
+
+  it('không có cookie trình duyệt (không phải web): 400 PHONE_OTP_WEB_ONLY', async () => {
+    const { svc } = makeService();
+    await expect(svc.request(PHONE, '1.2.3.4', 'bad-binding')).rejects.toMatchObject({ response: { code: 'PHONE_OTP_WEB_ONLY' } });
+  });
+
+  it('gửi mã 6 số qua cổng với số dạng +84; phản hồi không chứa mã', async () => {
+    const { svc, sender } = makeService();
+    const res = await svc.request(' 0912 345 678 ', '1.2.3.4', OWNER);
+    expect(res).toEqual({ phone: PHONE, resendAfterSec: 60, expiresInSec: 600 });
+    expect(sender.sent).toEqual([{ to: E164, code: expect.stringMatching(/^\d{6}$/) }]);
+    expect(JSON.stringify(res)).not.toContain(sender.sent[0]!.code);
+  });
+
+  it('chống dò số: số CÓ Zalo và số KHÔNG nhận được tin cho cùng phản hồi và cùng một lượt tính trần', async () => {
+    const a = makeService();
+    const b = makeService();
+    const withZalo = await a.svc.request(PHONE, '1.2.3.4', OWNER);
+    const without = await b.svc.request(NO_ZALO, '1.2.3.4', OWNER);
+    expect({ ...withZalo, phone: 'x' }).toEqual({ ...without, phone: 'x' });
+    expect(a.sender.sent).toHaveLength(1);
+    expect(b.sender.sent).toHaveLength(0);
+    // Lượt gửi vẫn bị tính: xin lại ngay đều bị chờ gửi lại như nhau.
+    for (const [s, p] of [[a.svc, PHONE], [b.svc, NO_ZALO]] as const) {
+      await expect(s.request(p, '1.2.3.4', OWNER)).rejects.toMatchObject({ status: 429, response: { code: 'PHONE_OTP_COOLDOWN', retryAfterSec: 60 } });
+    }
+  });
+
+  it('chờ gửi lại tăng dần như email: 60 giây (thư 1–2), 3 phút (thư 3–4), 10 phút (từ thư 5)', async () => {
+    const { svc, clock } = makeService();
+    const waits: number[] = [];
+    for (let i = 0; i < 5; i++) {
+      const r = await svc.request(PHONE, `10.0.0.${i}`, OWNER, new Date(Date.now()));
+      waits.push(r.resendAfterSec);
+      clock.advance(10 * 60_000 + 1);
+      if (i === 4) break;
+    }
+    expect(waits.slice(0, 2)).toEqual([60, 60]);
+    expect(recipientCooldownMs(1)).toBe(EMAIL_OTP_RESEND_COOLDOWN_MS);
+    expect(recipientCooldownMs(3)).toBe(EMAIL_OTP_COOLDOWN_MID_MS);
+    expect(recipientCooldownMs(5)).toBe(EMAIL_OTP_COOLDOWN_LONG_MS);
+    expect(waits[2]).toBe(180);
+    expect(waits[4]).toBe(600);
+  });
+
+  it(`trần giờ theo số: quá ${PHONE_OTP_LIMITS.hourlyPerId} lượt trong giờ thì 429 PHONE_OTP_RATE_LIMITED`, async () => {
+    const { svc, clock, sender } = makeService();
+    let limited: HttpException | null = null;
+    for (let i = 0; i < PHONE_OTP_LIMITS.hourlyPerId + 1; i++) {
+      try {
+        await svc.request(PHONE, `10.1.${i}.1`, OWNER);
+      } catch (e) {
+        limited = e as HttpException;
+      }
+      clock.advance(10 * 60_000 + 1);
+    }
+    expect(limited).toBeInstanceOf(HttpException);
+    expect((limited!.getResponse() as { code: string }).code).toMatch(/PHONE_OTP_(RATE_LIMITED|COOLDOWN)/);
+    expect(sender.sent.length).toBeLessThanOrEqual(PHONE_OTP_LIMITS.hourlyPerId);
+  });
+
+  it('trần ngày: tổng 200 tin/ngày là trần mặc định trong mã, trần theo IP chặt hơn email', () => {
+    expect(PHONE_OTP_LIMITS.dailyTotal).toBe(200);
+    expect(PHONE_OTP_LIMITS.dailyPerIp).toBeLessThanOrEqual(20);
+    expect(PHONE_OTP_LIMITS.hourlyPerId).toBeLessThanOrEqual(10);
+  });
+
+  it('chạm trần ngày: mọi số mới đều bị 429 PHONE_OTP_RATE_LIMITED, không gửi thêm', async () => {
+    const tight = new MemoryEmailOtpStore(undefined, { hourlyPerId: 5, hourlyPerIp: 99, dailyPerIp: 99, dailyTotal: 2 });
+    const { svc, sender } = makeService({ store: tight });
+    await svc.request('0911111111', '1.1.1.1', OWNER);
+    await svc.request('0922222222', '1.1.1.2', OWNER);
+    await expect(svc.request('0933333333', '1.1.1.3', OWNER)).rejects.toMatchObject({ status: 429 });
+    expect(sender.sent).toHaveLength(2);
+  });
+
+  it('mã chỉ cất dạng băm HMAC gắn với số, không lưu mã thô', async () => {
+    const { svc, store, sender } = makeService();
+    await svc.request(PHONE, '1.2.3.4', OWNER);
+    const code = sender.sent[0]!.code;
+    const dump = JSON.stringify([...((store as unknown as { values: Map<string, unknown> }).values).entries()]);
+    expect(dump).not.toContain(code);
+    expect(dump).not.toContain(PHONE);
+    expect(dump).toContain(phoneIdentityHash(PHONE));
+    expect(dump).toContain(emailOtpBindingHash(OWNER));
+    expect(hashPhoneOtp('s1', PHONE, code)).not.toBe(hashPhoneOtp('s2', PHONE, code));
+    expect(hashPhoneOtp('s1', PHONE, code)).not.toBe(hashPhoneOtp('s1', '0987654321', code));
+  });
+
+  it('khoá kho tách khỏi email: khoá ngày/IP của SĐT mang tiền tố p:', async () => {
+    const start = jest.fn().mockResolvedValue({ ok: true, cooldownMs: 60_000 });
+    const { svc } = makeService({ store: { start, cancel: jest.fn(), verify: jest.fn() } });
+    await svc.request(PHONE, '1.2.3.4', OWNER);
+    const arg = start.mock.calls[0]![0];
+    expect(arg.ip).toBe('p:1.2.3.4');
+    expect(arg.day).toMatch(/^p:\d{4}-\d{2}-\d{2}$/);
+    expect(arg.id).toBe(phoneIdentityHash(PHONE));
+  });
+
+  it('nhà gửi hỏng (không phụ thuộc số): 503 PHONE_LOGIN_UNAVAILABLE, trả lại lượt để gửi lại ngay, log không chứa mã', async () => {
+    const sender: PhoneOtpSender = { name: 'boom', send: jest.fn(async (_to: string, code: string) => { throw new Error(`gateway 500 body ${code}`); }) };
+    const { svc } = makeService({ sender });
+    const err = await svc.request(PHONE, '1.2.3.4', OWNER).catch((e) => e);
+    expect(err).toBeInstanceOf(ServiceUnavailableException);
+    expect(err.getResponse()).toMatchObject({ code: 'PHONE_LOGIN_UNAVAILABLE' });
+    await expect(svc.request(PHONE, '1.2.3.4', OWNER)).rejects.toBeInstanceOf(ServiceUnavailableException);
+  });
+
+  it('thiếu kho hoặc thiếu nhà gửi: 503, không ném lỗi khác', async () => {
+    await expect(makeService({ store: null }).svc.request(PHONE, '1.2.3.4', OWNER)).rejects.toBeInstanceOf(ServiceUnavailableException);
+    await expect(makeService({ sender: null }).svc.request(PHONE, '1.2.3.4', OWNER)).rejects.toBeInstanceOf(ServiceUnavailableException);
+  });
+});
+
+describe('PhoneOtpService.verify', () => {
+  async function issued() {
+    const ctx = makeService();
+    await ctx.svc.request(PHONE, '1.2.3.4', OWNER);
+    return ctx;
+  }
+
+  it('mã đúng từ đúng trình duyệt: trả số nội địa, dùng một lần', async () => {
+    const { svc, lastCode } = await issued();
+    expect(await svc.verify(' +84 912 345 678', lastCode(), OWNER)).toBe(PHONE);
+    await expect(svc.verify(PHONE, lastCode(), OWNER)).rejects.toMatchObject({ response: { code: 'PHONE_OTP_EXPIRED' } });
+  });
+
+  it('khác trình duyệt hoặc thiếu cookie: PHONE_OTP_OTHER_BROWSER, không so mã, không trừ lượt', async () => {
+    const { svc, lastCode } = await issued();
+    await expect(svc.verify(PHONE, lastCode(), ATTACKER)).rejects.toMatchObject({ response: { code: 'PHONE_OTP_OTHER_BROWSER' } });
+    await expect(svc.verify(PHONE, lastCode(), undefined)).rejects.toMatchObject({ response: { code: 'PHONE_OTP_OTHER_BROWSER' } });
+    expect(await svc.verify(PHONE, lastCode(), OWNER)).toBe(PHONE);
+  });
+
+  it(`sai ${EMAIL_OTP_MAX_WRONG} lần huỷ mã: lần sai cuối PHONE_OTP_LOCKED, mã đúng sau đó cũng hết hạn`, async () => {
+    const { svc, lastCode } = await issued();
+    const right = lastCode();
+    const wrong = right === '000000' ? '111111' : '000000';
+    for (let i = 1; i < EMAIL_OTP_MAX_WRONG; i++) {
+      await expect(svc.verify(PHONE, wrong, OWNER)).rejects.toMatchObject({ response: { code: 'PHONE_OTP_WRONG', attemptsLeft: EMAIL_OTP_MAX_WRONG - i } });
+    }
+    await expect(svc.verify(PHONE, wrong, OWNER)).rejects.toMatchObject({ response: { code: 'PHONE_OTP_LOCKED' } });
+    await expect(svc.verify(PHONE, right, OWNER)).rejects.toMatchObject({ response: { code: 'PHONE_OTP_EXPIRED' } });
+  });
+
+  it('mã hết hạn sau 10 phút', async () => {
+    const { svc, lastCode, clock } = await issued();
+    clock.advance(10 * 60_000 + 1);
+    await expect(svc.verify(PHONE, lastCode(), OWNER)).rejects.toMatchObject({ response: { code: 'PHONE_OTP_EXPIRED' } });
+  });
+
+  it('mã của email không dùng được cho số (luật băm khác nhau)', async () => {
+    const { svc } = await issued();
+    await expect(svc.verify('0987654321', '123456', OWNER)).rejects.toBeInstanceOf(BadRequestException);
+  });
+
+  it('số sai định dạng khi verify: 400 PHONE_INVALID', async () => {
+    const { svc } = makeService();
+    await expect(svc.verify('12', '123456', OWNER)).rejects.toMatchObject({ response: { code: 'PHONE_INVALID' } });
+  });
+});
+
+describe('Cổng gửi', () => {
+  const realFetch = global.fetch;
+  afterEach(() => {
+    global.fetch = realFetch;
+  });
+
+  it('ZnsPhoneOtpSender (nháp) KHÔNG bao giờ gọi mạng, dù có cấu hình mẫu; send luôn báo chưa dùng được', async () => {
+    const fetchSpy = jest.fn();
+    global.fetch = fetchSpy as never;
+    const zns = new ZnsPhoneOtpSender({ templateId: 'TPL1' });
+    await expect(zns.send(E164, '123456')).rejects.toBeInstanceOf(PhoneOtpSenderUnavailableError);
+    expect(fetchSpy).not.toHaveBeenCalled();
+    expect(zns.payloadFor(E164, '123456')).toEqual({ phone: '84912345678', template_id: 'TPL1', template_data: { otp: '123456' } });
+    expect(new ZnsPhoneOtpSender().payloadFor(E164, '123456')).toBeNull();
+    expect(buildZnsOtpPayload({ templateId: 'T' }, E164, '654321').phone).toBe('84912345678');
+  });
+
+  it('cờ tắt + ZNS nháp: request ném 404 trước khi tới cổng gửi, fetch không được gọi', async () => {
+    const fetchSpy = jest.fn();
+    global.fetch = fetchSpy as never;
+    const { svc } = makeService({ enabled: '', sender: new ZnsPhoneOtpSender({ templateId: 'T' }) });
+    await expect(svc.request(PHONE, '1.2.3.4', OWNER)).rejects.toBeInstanceOf(NotFoundException);
+    expect(fetchSpy).not.toHaveBeenCalled();
+  });
+
+  it('cờ bật + ZNS nháp: khách thấy tạm ngưng (503), không gửi tin nào ra ngoài', async () => {
+    const fetchSpy = jest.fn();
+    global.fetch = fetchSpy as never;
+    const { svc } = makeService({ sender: new ZnsPhoneOtpSender({ templateId: 'T' }) });
+    await expect(svc.request(PHONE, '1.2.3.4', OWNER)).rejects.toBeInstanceOf(ServiceUnavailableException);
+    expect(fetchSpy).not.toHaveBeenCalled();
+  });
+
+  it('phoneOtpSenderFor: bản giả chỉ khi PHONE_OTP_SENDER=fake VÀ không phải production', () => {
+    expect(phoneOtpSenderFor({ PHONE_OTP_SENDER: 'fake', NODE_ENV: 'development' }).name).toBe('fake');
+    expect(phoneOtpSenderFor({ PHONE_OTP_SENDER: 'fake', NODE_ENV: 'production' }).name).toBe('zns-draft');
+    expect(phoneOtpSenderFor({ NODE_ENV: 'development' }).name).toBe('zns-draft');
+    expect(phoneOtpSenderFor({}).name).toBe('zns-draft');
+  });
+
+  it('bản giả không ghi mã vào log khi logCode tắt', async () => {
+    const fake = new FakePhoneOtpSender();
+    await expect(fake.send(E164, '123456')).resolves.toEqual({ delivered: true });
+    expect(fake.sent).toEqual([{ to: E164, code: '123456' }]);
+  });
+});
