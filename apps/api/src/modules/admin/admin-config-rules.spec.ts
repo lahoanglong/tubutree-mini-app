@@ -250,4 +250,13 @@ describe('validateAdminConfigValue', () => {
     bad('packing.photos_enabled', 'true');
     bad('packing.photos_enabled', 1);
   });
+
+  it('cờ attendance.location_consent_required (TB-24): ghi được khi chưa có dòng DB, chỉ nhận boolean', () => {
+    expect(hasAdminConfigRule('attendance.location_consent_required')).toBe(true);
+    ok('attendance.location_consent_required', true);
+    ok('attendance.location_consent_required', false);
+    bad('attendance.location_consent_required', 'true');
+    bad('attendance.location_consent_required', 1);
+    bad('attendance.location_consent_required', null);
+  });
 });

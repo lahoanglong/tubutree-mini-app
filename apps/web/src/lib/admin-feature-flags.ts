@@ -57,6 +57,14 @@ export const FEATURE_FLAGS: FeatureFlag[] = [
     offWarning: 'Tra mã ở bàn đóng gói ngừng. Không dữ liệu nào bị đổi.',
   },
   {
+    key: 'attendance.location_consent_required',
+    label: 'Nhân viên đồng ý cho lấy vị trí trước khi chấm công',
+    description: 'Nhân viên đọc và bấm đồng ý một lần trong Mini App trước khi chấm công. Chưa đồng ý thì không vào ca được. Chữ đồng ý đang chờ chủ duyệt.',
+    fallback: false,
+    onWarning: 'Từ lần chấm công kế tiếp, mọi nhân viên phải bấm "Tôi đồng ý" trong Mini App mới vào ca được. Chỉ bật khi chủ đã duyệt chữ đồng ý và nhân viên đã dùng bản Mini App có hộp đồng ý, nếu không họ không chấm công được.',
+    offWarning: 'Nhân viên chấm công như trước, không cần đồng ý. Các lần đồng ý đã ghi được giữ nguyên.',
+  },
+  {
     key: 'loyalty.goodwill_oa_enabled',
     label: 'Báo khách qua Zalo OA khi tặng thiện chí',
     description: 'Khi bạn tặng Điểm Xanh hoặc tiền Ví thiện chí, khách nhận thêm tin Zalo OA nếu đã nhắn OA trong 48 giờ qua. Tin trong app luôn gửi.',

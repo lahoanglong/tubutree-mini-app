@@ -14,6 +14,8 @@ const api = vi.hoisted(() => ({
   checkin: vi.fn(),
   checkout: vi.fn(),
   heartbeat: vi.fn(),
+  getLocationConsent: vi.fn(),
+  acceptLocationConsent: vi.fn(),
 }));
 vi.mock('../services/attendance-api', () => api);
 
@@ -34,6 +36,7 @@ function renderCard() {
 beforeEach(() => {
   openSnackbar.mockReset();
   for (const fn of Object.values(api)) fn.mockReset();
+  api.getLocationConsent.mockResolvedValue({ required: false, accepted: false, acceptedAt: null, textVersion: 'v1', text: '' });
   api.acquireLocationPayload.mockResolvedValue({ locationToken: 'loc-token', zaloAccessToken: 'zalo-token' });
 });
 
@@ -130,5 +133,53 @@ describe('StaffAttendanceCard — chấm công trong Mini App (web không chấm
       await vi.advanceTimersByTimeAsync(10 * 60 * 1000);
     });
     expect(api.heartbeat).not.toHaveBeenCalled();
+  });
+
+  describe('đồng ý định vị (TB-24)', () => {
+    const CONSENT = { required: true, accepted: false, acceptedAt: null, textVersion: 'v1', text: 'Chữ đề xuất chờ chủ duyệt.' };
+
+    it('cờ tắt: không hộp đồng ý, nút Vào ca như cũ', async () => {
+      api.getAttendanceStatus.mockResolvedValue({ shifts: [SHIFT], openSession: null });
+      renderCard();
+      expect(await screen.findByRole('button', { name: 'Vào ca' })).toBeInTheDocument();
+      expect(screen.queryByTestId('location-consent')).toBeNull();
+    });
+
+    it('cờ bật, chưa đồng ý: hiện chữ + nút Tôi đồng ý, ẩn Vào ca; bấm đồng ý gửi đúng phiên bản chữ rồi mở Vào ca', async () => {
+      api.getAttendanceStatus.mockResolvedValue({ shifts: [SHIFT], openSession: null });
+      api.getLocationConsent.mockResolvedValueOnce(CONSENT).mockResolvedValue({ ...CONSENT, accepted: true, acceptedAt: '2026-12-05T01:00:00Z' });
+      api.acceptLocationConsent.mockResolvedValue({ ...CONSENT, accepted: true });
+      renderCard();
+      expect(await screen.findByText('Chữ đề xuất chờ chủ duyệt.')).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Vào ca' })).toBeNull();
+      fireEvent.click(screen.getByRole('button', { name: 'Tôi đồng ý' }));
+      await waitFor(() => expect(api.acceptLocationConsent).toHaveBeenCalledWith('v1'));
+      expect(await screen.findByRole('button', { name: 'Vào ca' })).toBeInTheDocument();
+      expect(screen.queryByTestId('location-consent')).toBeNull();
+    });
+
+    it('đã đồng ý: không hộp, Vào ca bình thường', async () => {
+      api.getAttendanceStatus.mockResolvedValue({ shifts: [SHIFT], openSession: null });
+      api.getLocationConsent.mockResolvedValue({ ...CONSENT, accepted: true });
+      renderCard();
+      expect(await screen.findByRole('button', { name: 'Vào ca' })).toBeInTheDocument();
+      expect(screen.queryByTestId('location-consent')).toBeNull();
+    });
+
+    it('đọc đồng ý lỗi: không chặn Vào ca (máy chủ vẫn quyết định)', async () => {
+      api.getAttendanceStatus.mockResolvedValue({ shifts: [SHIFT], openSession: null });
+      api.getLocationConsent.mockRejectedValue(new Error('boom'));
+      renderCard();
+      expect(await screen.findByRole('button', { name: 'Vào ca' })).toBeInTheDocument();
+    });
+
+    it('máy chủ trả 403 staff_consent_required khi Vào ca: đọc lại trạng thái đồng ý để hiện hộp', async () => {
+      api.getAttendanceStatus.mockResolvedValue({ shifts: [SHIFT], openSession: null });
+      api.getLocationConsent.mockResolvedValueOnce({ ...CONSENT, required: false }).mockResolvedValue(CONSENT);
+      api.checkin.mockRejectedValue(Object.assign(new Error('Cần đồng ý'), { response: { status: 403, data: { code: 'staff_consent_required' } } }));
+      renderCard();
+      fireEvent.click(await screen.findByRole('button', { name: 'Vào ca' }));
+      expect(await screen.findByTestId('location-consent')).toBeInTheDocument();
+    });
   });
 });

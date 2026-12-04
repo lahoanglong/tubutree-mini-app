@@ -8,6 +8,8 @@ import {
   checkin as attnCheckin,
   checkout as attnCheckout,
   heartbeat as attnHeartbeat,
+  getLocationConsent,
+  acceptLocationConsent,
 } from '../services/attendance-api';
 import { getErrorMessage, isStaleStateError, isTargetGoneError } from '../services/api';
 import { BottomSheet } from './ui/bottom-sheet';
@@ -33,6 +35,10 @@ export function StaffAttendanceCard() {
   const qc = useQueryClient();
   const { openSnackbar } = useSnackbar();
   const statusQ = useQuery({ queryKey: ['attn-status'], queryFn: getAttendanceStatus });
+  // Lỗi đọc đồng ý không chặn UI: máy chủ vẫn là nơi quyết định (checkin trả 403 staff_consent_required).
+  const consentQ = useQuery({ queryKey: ['attn-consent'], queryFn: getLocationConsent, retry: false });
+  const consent = consentQ.data;
+  const consentPending = consent?.required === true && !consent.accepted;
   const open = statusQ.data?.openSession ?? null;
   const todayShifts = statusQ.data?.shifts ?? [];
   const invalidate = () => qc.invalidateQueries({ queryKey: ['attn-status'] });
@@ -78,9 +84,24 @@ export function StaffAttendanceCard() {
         text: locFailRef.current ? `${locFailRef.current} ${getErrorMessage(e)}` : getErrorMessage(e),
         type: 'error',
       });
+      if ((e as { response?: { status?: number; data?: { code?: string } } })?.response?.data?.code === 'staff_consent_required') {
+        return settleWithin(qc.invalidateQueries({ queryKey: ['attn-consent'] }));
+      }
       return refreshIfStale(e);
     },
   }, (shiftId) => shiftId);
+
+  const acceptM = useLockedMutation({
+    mutationFn: (version: string) => acceptLocationConsent(version),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['attn-consent'] });
+    },
+    onError: (e) => {
+      openSnackbar({ text: getErrorMessage(e), type: 'error' });
+      // Chữ đã đổi (409) hoặc trạng thái lệch: đọc lại để hộp hiện đúng chữ mới.
+      return refreshIfStale(e) && settleWithin(qc.invalidateQueries({ queryKey: ['attn-consent'] }));
+    },
+  }, (version) => version);
 
   const checkoutM = useLockedMutation({
     onSettled: releaseAttending,
@@ -220,7 +241,26 @@ export function StaffAttendanceCard() {
           Hôm nay bạn không có ca đã duyệt.
         </Text>
       ) : (
-        todayShifts.map((s) => (
+        <>
+          {consentPending && consent && (
+            <div
+              data-testid="location-consent"
+              style={{ marginTop: 'var(--space-stack-sm)', padding: 12, borderRadius: 12, background: 'var(--color-surface-muted, #f5f5f5)' }}
+            >
+              <Text variant="body-sm" as="div" style={{ whiteSpace: 'pre-line' }}>
+                {consent.text}
+              </Text>
+              <Button
+                fullWidth
+                style={{ marginTop: 'var(--space-stack-sm)' }}
+                loading={acceptM.isPending}
+                onPress={() => acceptM.mutate(consent.textVersion)}
+              >
+                Tôi đồng ý
+              </Button>
+            </div>
+          )}
+          {todayShifts.map((s) => (
           <div
             key={s.id}
             style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginTop: 'var(--space-stack-sm)', gap: 'var(--space-inline-sm)' }}
@@ -228,11 +268,14 @@ export function StaffAttendanceCard() {
             <Text variant="body-sm" numeric>
               Ca {isoToVnHHMM(s.approvedStart ?? s.startAt)}–{isoToVnHHMM(s.approvedEnd ?? s.endAt)}
             </Text>
-            <Button icon={LogIn} loading={attendBusy} onPress={() => exclusive(() => checkinM.mutate(s.id))}>
-              Vào ca
-            </Button>
+            {!consentPending && (
+              <Button icon={LogIn} loading={attendBusy} onPress={() => exclusive(() => checkinM.mutate(s.id))}>
+                Vào ca
+              </Button>
+            )}
           </div>
-        ))
+          ))}
+        </>
       )}
       <Text variant="caption" tone={open ? 'inverse' : 'tertiary'} as="div" style={{ marginTop: 'var(--space-stack-sm)' }}>
         Cần ở đúng mạng WiFi công ty & trong vùng để chấm công.
