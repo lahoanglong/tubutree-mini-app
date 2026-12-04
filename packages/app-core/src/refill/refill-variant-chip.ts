@@ -1,4 +1,7 @@
+import { variationLinePreview } from '../commerce/flash-line';
 import { vnd } from '../commerce/money';
+import { isFlashRunning, type FlashPriceItem } from '../flash-price';
+import { serverNow } from '../server-clock';
 import type { RefillOfferDTO } from './refill-api';
 import { pdpRefillOffer, refillSavingCopy, type PdpRefillOfferView } from './refill-saving';
 
@@ -46,6 +49,18 @@ export function refillBottleOfVariation(
   // (giá là của cả gói, lượng ở tên sản phẩm là của một chai). Chỉ tên không có số nào ("Mùi sả", "Mặc định") mới mượn tên sản phẩm.
   const ownName = /\d/.test(variation.name ?? '');
   return { name: ownName ? variation.name : productName, price: variation.salePrice ?? variation.retailPrice };
+}
+
+/**
+ * Giá Giờ vàng của GÓI cho lần thêm giỏ kế tiếp của khách này, hay null khi lần thêm đó tính giá thường: không có suất đang chạy cho phân loại gói, hoặc khách đã HẾT suất
+ * (`perUserLeft` 0 sau các đơn trước), đợt hết suất, hoặc dòng giỏ của gói (đã có `inCart` + 1 gói) vượt suất nên máy chủ tính CẢ DÒNG giá thường (`flashLinePreview`, cùng luật máy chủ).
+ * `flash` phải là danh sách đã trộn suất của khách (`withFlashAllowance`, bao gồm cả phân loại của gói); khách chưa đăng nhập hay chưa có số thì coi là còn suất, như bảng chọn phân loại.
+ * Dùng cho nút "Thêm vào giỏ · giá" và giá đầu trang khi chip Refill chọn: số hiển thị là số máy chủ sẽ tính.
+ */
+export function packFlashPriceFor(pack: { variationId: string; price: number }, flash: readonly FlashPriceItem[], inCart?: number | null): number | null {
+  const now = serverNow();
+  const line = variationLinePreview({ id: pack.variationId, retailPrice: pack.price }, flash.filter((f) => isFlashRunning(f, now)), 1, inCart);
+  return line.pricing.isFlash && line.unitPrice < pack.price ? line.unitPrice : null;
 }
 
 export function pdpRefillVariantChip(

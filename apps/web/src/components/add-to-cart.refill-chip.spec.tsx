@@ -270,3 +270,56 @@ describe('AddToCart — chip Túi Refill cùng nhóm chọn Loại (W301/R2)', (
     expect(mocks.addToCart).not.toHaveBeenCalled();
   });
 });
+
+describe('AddToCart — chip Túi Refill theo suất Giờ vàng còn lại của khách cho gói (W353b)', () => {
+  const PACK_FLASH = { itemId: 'f-pack', variationId: 'v-refill', productSlug: 'refill-nuoc-rua-chen-fuwa3e-10l', flashPrice: 700_000, retailPrice: 890_000, salePrice: null, soldCount: 1, quota: 10, perUserLimit: 2, endAt: '2099-10-14T16:00:00.000Z' };
+
+  it('gói đang Giờ vàng, chưa biết suất: giá đầu trang và nút là giá Giờ vàng 700.000đ, không dòng tiết kiệm', async () => {
+    mocks.getActiveFlashSales.mockResolvedValue([PACK_FLASH]);
+    const { container } = mount();
+    await flush();
+    click(chip(container, /Túi Refill 10L/));
+    await flush();
+    expect(price(container)).toContain('700.000');
+    expect(addButton(container).textContent).toBe('Thêm vào giỏ · 700.000đ');
+    expect(saveLine(container)).toBeNull();
+  });
+
+  it('khách ĐÃ HẾT suất Giờ vàng của gói (perUserLeft 0): giá đầu trang và nút là giá thường 890.000đ như máy chủ tính; request suất gồm cả suất của gói', async () => {
+    mocks.getActiveFlashSales.mockResolvedValue([PACK_FLASH]);
+    mocks.getFlashAllowance.mockResolvedValue({ items: { 'f-pack': { perUserLeft: 0, allowance: 0 } } });
+    const { container } = mount();
+    await flush();
+    click(chip(container, /Túi Refill 10L/));
+    await flush();
+    await flush();
+    expect(mocks.getFlashAllowance).toHaveBeenCalledWith(['f-pack']);
+    expect(price(container)).toContain('890.000');
+    expect(addButton(container).textContent).toBe('Thêm vào giỏ · 890.000đ');
+    // Hết suất = giá thường: so được với chai nên dòng tiết kiệm trở lại (500ml 68.000đ → 470.000đ).
+    expect(saveLine(container)).toBe('Tiết kiệm 470.000đ so với chai cùng lượng');
+  });
+
+  it('còn suất 2 nhưng giỏ đã có 2 gói: dòng giỏ vượt suất nên cả dòng giá thường 890.000đ', async () => {
+    mocks.getActiveFlashSales.mockResolvedValue([PACK_FLASH]);
+    mocks.getFlashAllowance.mockResolvedValue({ items: { 'f-pack': { perUserLeft: 2, allowance: 2 } } });
+    mocks.getCart.mockResolvedValue({ items: [{ id: 'l1', variationId: 'v-refill', quantity: 2, unitPrice: 700_000, lineTotal: 1_400_000 }], itemCount: 2 });
+    const { container } = mount();
+    await flush();
+    click(chip(container, /Túi Refill 10L/));
+    await flush();
+    await flush();
+    expect(addButton(container).textContent).toBe('Thêm vào giỏ · 890.000đ');
+  });
+
+  it('còn suất 2 và giỏ chưa có gói: nút ghi giá Giờ vàng 700.000đ', async () => {
+    mocks.getActiveFlashSales.mockResolvedValue([PACK_FLASH]);
+    mocks.getFlashAllowance.mockResolvedValue({ items: { 'f-pack': { perUserLeft: 2, allowance: 2 } } });
+    const { container } = mount();
+    await flush();
+    click(chip(container, /Túi Refill 10L/));
+    await flush();
+    await flush();
+    expect(addButton(container).textContent).toBe('Thêm vào giỏ · 700.000đ');
+  });
+});

@@ -135,7 +135,7 @@ import { PdpQa } from '../components/product/pdp-qa';
 import { PdpRebuyRow } from '../components/product/pdp-rebuy';
 import { PdpRefillOffer } from '../components/product/pdp-refill-offer';
 import { refillFirstOn, refillVariantUiOn } from '@tubutree/app-core/refill/refill-api';
-import { pdpRefillVariantChip, refillBottleOfVariation } from '@tubutree/app-core/refill/refill-variant-chip';
+import { packFlashPriceFor, pdpRefillVariantChip, refillBottleOfVariation } from '@tubutree/app-core/refill/refill-variant-chip';
 import { pdpRefillOffer, refillPairQuery, type PdpRefillOfferView } from '@tubutree/app-core/refill/refill-saving';
 import { coreHttp } from '../services/core-http';
 import { PdpDescription, PdpIngredients } from '../components/product/pdp-info-blocks';
@@ -350,7 +350,9 @@ export default function ProductDetailPage() {
   const restockOn = useRestockStatus(product.data?.id, variations.some((v) => v.stock <= 0)).data?.enabled === true;
 
   // Số suất Giờ vàng khách còn mua được (đã trừ các đơn trước): một request cho các suất của sản phẩm này, chỉ khi đã đăng nhập; chỉ nút, tổng và ghi chú đọc nó.
-  const flashWithAllowance = useFlashAllowance(flashQ.data, variations.map((v) => v.id));
+  // Cả suất của gói Refill đã ghép: nút thêm gói và giá đầu trang theo suất còn lại của khách cho phân loại gói (hết suất thì giá thường như máy chủ tính).
+  const refillPackVariationId = refillPairQ.data?.[pdpProductId]?.variationId;
+  const flashWithAllowance = useFlashAllowance(flashQ.data, refillPackVariationId ? [...variations.map((v) => v.id), refillPackVariationId] : variations.map((v) => v.id));
   // Flash sale đang chạy cho ĐÚNG phân loại đang chọn (BE re-resolve giá thật lúc thêm giỏ/checkout).
   const flashItem = selected ? runningFlash(flashQ.data).find((f) => f.variationId === selected.id) : undefined;
 
@@ -732,7 +734,7 @@ export default function ProductDetailPage() {
   const bottleOnFlash = runningFlash(flashQ.data).some((f) => variations.some((v) => v.id === f.variationId));
   // Thẻ gói Refill cho mọi khách (tubu-w13-01); gian hàng tạm nghỉ thì không mời mua gì trên trang này.
   const refillPair = refillPairQ.data?.[p.id];
-  const packFlashPrice = refillPair ? runningFlash(flashQ.data).find((f) => f.variationId === refillPair.variationId)?.flashPrice : undefined;
+  const packFlashPrice = refillPair ? (packFlashPriceFor(refillPair, flashList, inCartQuantity(cartLines, refillPair.variationId)) ?? undefined) : undefined;
   const refillOffer = unavailable ? null : pdpRefillOffer({ name: p.name, price: p.salePrice ?? p.basePrice }, refillPair, { flash: bottleOnFlash, packFlashPrice });
   // Chip Refill chung hàng chọn phân loại (W353, cần cả cờ cặp Refill và `catalog.refill_variant_ui_enabled`): gói vẫn là sản phẩm riêng (giỏ, đơn như cũ); số tiết kiệm so với phân loại ĐANG CHỌN.
   // Gói hết hàng hay gian hàng tạm nghỉ thì không chip. Chọn chip: giá, nút mua và các khối của chai (Số lượng, Giờ vàng, điểm, mã giảm giá, Định kỳ) chuyển sang gói.

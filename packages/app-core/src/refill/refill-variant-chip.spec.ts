@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { RefillOfferDTO } from './refill-api';
 import { refillFirstOn, refillVariantUiOn, wasteCollectGuideOn, wasteSimplePickOn } from './refill-api';
 import { pdpRefillOffer, REFILL_SAVING_COPY_MAX } from './refill-saving';
-import { pdpRefillVariantChip, refillBottleOfVariation } from './refill-variant-chip';
+import { packFlashPriceFor, pdpRefillVariantChip, refillBottleOfVariation } from './refill-variant-chip';
 
 const offer = (over: Partial<RefillOfferDTO> = {}): RefillOfferDTO => ({
   productId: 'p-refill',
@@ -184,5 +184,37 @@ describe('cờ Đổi rác dùng chung (TB-08): wasteCollectGuideOn, wasteSimple
     }
     expect(wasteCollectGuideOn({})).toBe(false);
     expect(wasteSimplePickOn(null)).toBe(false);
+  });
+});
+
+describe('packFlashPriceFor: giá Giờ vàng của gói theo suất còn lại của khách (W353b)', () => {
+  const pack = { variationId: 'v-refill', price: 890_000 };
+  const item = (over: Record<string, unknown> = {}) => ({ productSlug: 'refill', variationId: 'v-refill', flashPrice: 700_000, retailPrice: 890_000, quota: 10, soldCount: 1, perUserLimit: 2, ...over });
+
+  it('không có suất cho phân loại gói: null (giá thường)', () => {
+    expect(packFlashPriceFor(pack, [])).toBeNull();
+    expect(packFlashPriceFor(pack, [item({ variationId: 'khac' })])).toBeNull();
+  });
+  it('suất đang chạy, chưa biết suất cá nhân (khách chưa đăng nhập, API chưa trả): giá Giờ vàng', () => {
+    expect(packFlashPriceFor(pack, [item()])).toBe(700_000);
+    expect(packFlashPriceFor(pack, [item()], 0)).toBe(700_000);
+  });
+  it('khách còn suất (perUserLeft ≥ 1) và giỏ chưa có gói: giá Giờ vàng', () => {
+    expect(packFlashPriceFor(pack, [item({ perUserLeft: 2 })])).toBe(700_000);
+    expect(packFlashPriceFor(pack, [item({ perUserLeft: 1 })])).toBe(700_000);
+  });
+  it('khách ĐÃ HẾT suất (perUserLeft 0): null, giá thường như máy chủ tính', () => {
+    expect(packFlashPriceFor(pack, [item({ perUserLeft: 0 })])).toBeNull();
+  });
+  it('dòng giỏ của gói vượt suất (inCart + 1 > suất): cả dòng giá thường; còn trong suất thì vẫn Giờ vàng', () => {
+    expect(packFlashPriceFor(pack, [item({ perUserLeft: 2 })], 2)).toBeNull();
+    expect(packFlashPriceFor(pack, [item({ perUserLimit: 5, perUserLeft: 3 })], 2)).toBe(700_000);
+    expect(packFlashPriceFor(pack, [item({ perUserLimit: 5, perUserLeft: 2 })], 2)).toBeNull();
+    expect(packFlashPriceFor(pack, [item({ perUserLimit: 2 })], 2)).toBeNull();
+  });
+  it('đợt đã quá hạn: null; giá Giờ vàng không thấp hơn giá đang bán: null (không có gì để giảm)', () => {
+    expect(packFlashPriceFor(pack, [item({ endAt: new Date(Date.now() - 1000).toISOString() })])).toBeNull();
+    expect(packFlashPriceFor(pack, [item({ flashPrice: 890_000 })])).toBeNull();
+    expect(packFlashPriceFor(pack, [item({ flashPrice: 950_000 })])).toBeNull();
   });
 });
