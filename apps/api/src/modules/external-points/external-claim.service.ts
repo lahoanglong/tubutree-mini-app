@@ -332,7 +332,7 @@ export class ExternalClaimService {
       claimId: o.claimId,
       channel: o.channel,
       maskedCode: o.maskedCode,
-      points: o.points > 0 ? o.points : null,
+      points: !review && o.points > 0 ? o.points : null,
       expectedCreditAt: o.expectedCreditAt?.toISOString() ?? null,
       message,
     };
@@ -346,7 +346,7 @@ export class ExternalClaimService {
     const [rows, total, attempts, needsPhone] = await Promise.all([
       this.prisma.externalPointsClaim.findMany({
         where,
-        orderBy: { createdAt: 'desc' },
+        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
         ...skipTake(page, limit),
         include: { externalOrder: { select: { channel: true, trackingCode: true, status: true, deliveredAt: true, phone: true, phoneMask: true } } },
       }),
@@ -812,7 +812,7 @@ export class ExternalClaimService {
       claimId: c.claimId,
       channel: c.channel,
       maskedCode: c.maskedCode,
-      points: c.points > 0 ? c.points : null,
+      points: !review && c.points > 0 ? c.points : null,
       expectedCreditAt: c.expectedCreditAt?.toISOString() ?? null,
       message: review
         ? `Tubu Tree đã nhận mã ${c.maskedCode}. Đơn này cần nhân viên kiểm tra trước khi tích điểm, bạn không cần làm gì thêm. Khi có kết quả, Tubu Tree sẽ báo bạn trong ứng dụng 🌿`

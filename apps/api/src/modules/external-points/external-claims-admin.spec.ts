@@ -157,6 +157,12 @@ describe('ExternalClaimsAdminService.list: chỉ đọc cột màn hình cần (
     expect(args.select.externalOrder.select).toMatchObject({ id: true, pancakeOrderId: true, channel: true, source: true, trackingCode: true, phone: true, phoneMask: true, goodsValue: true, status: true, deliveredAt: true });
   });
 
+  it('W361d: danh sách xếp createdAt giảm rồi id giảm (nhiều claim cùng createdAt sau lượt ghép lại không lệch trang)', async () => {
+    const { svc, findMany } = mk();
+    await svc.list({ page: 1, limit: 20 });
+    expect(findMany.mock.calls[0]![0].orderBy).toEqual([{ createdAt: 'desc' }, { id: 'desc' }]);
+  });
+
   it('chi tiết một claim cũng dùng cùng select; dòng trả về giữ nguyên các trường', async () => {
     const { svc, findUnique } = mk();
     const out = await svc.detail('c1');

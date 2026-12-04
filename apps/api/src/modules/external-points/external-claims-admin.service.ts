@@ -267,7 +267,7 @@ export class ExternalClaimsAdminService {
       }
     }
     const [rows, total] = await Promise.all([
-      this.prisma.externalPointsClaim.findMany({ where, select: CLAIM_ROW_SELECT, orderBy: { createdAt: 'desc' }, ...skipTake(q.page, q.limit) }),
+      this.prisma.externalPointsClaim.findMany({ where, select: CLAIM_ROW_SELECT, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], ...skipTake(q.page, q.limit) }),
       this.prisma.externalPointsClaim.count({ where }),
     ]);
     const [users, signals] = await Promise.all([this.usersById(rows.map((r) => r.userId)), this.scanSignals(rows)]);

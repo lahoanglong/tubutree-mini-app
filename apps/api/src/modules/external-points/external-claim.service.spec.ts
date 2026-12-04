@@ -282,6 +282,13 @@ describe('ExternalClaimService.submit', () => {
     expect(attemptCreate).not.toHaveBeenCalled();
     expect(tx.externalPointsClaim.createManyAndReturn).not.toHaveBeenCalled();
   });
+  it('W361d: REVIEW không trả số điểm (máy khách không hiện "X Điểm Xanh đang chờ cộng" cho đơn có thể bị từ chối), cả lần gửi đầu lẫn gửi lại mã của chính mình', async () => {
+    const first = build({ config: flagOn, order: order({ phone: null, phoneMask: null }) });
+    expect(await first.svc.submit('u1', 'SPXVN0123456789')).toMatchObject({ status: 'REVIEW', points: null });
+    const again = build({ config: flagOn, order: order() });
+    again.tx.externalPointsClaim.findUnique.mockResolvedValue({ id: 'c7', state: 'REVIEW', claimedCode: 'SPXVN0123456789', decidedById: null, userId: 'u1' });
+    expect(await again.svc.submit('u1', 'SPXVN0123456789')).toMatchObject({ status: 'REVIEW', claimId: 'c7', points: null });
+  });
   it('C2: claim của người khác vẫn là ALREADY_CLAIMED', async () => {
     const { svc, tx } = build({ config: flagOn, order: order() });
     tx.externalPointsClaim.findUnique.mockResolvedValue({ id: 'c7', state: 'PENDING', claimedCode: 'X', decidedById: null, userId: 'u2' });
@@ -479,7 +486,7 @@ describe('ExternalClaimService.submit: xác nhận 4 số cuối SĐT người n
   it('3. Shopee 0*26 + 8326 (chỉ so được 2 số cuối): REVIEW (W66), sổ claim và lần thử ghi đã xác nhận, lượt REQUIRED cũ thôi tính khoá, không báo chờ cộng', async () => {
     const b = build({ config: flagOn, order: order({ phoneMask: '0*26', phoneLast3: null }) });
     const res = await b.svc.submit('u1', 'SPXVN0123456789', 'scan', '8326');
-    expect(res).toMatchObject({ status: 'REVIEW', points: 10_000 });
+    expect(res).toMatchObject({ status: 'REVIEW', points: null });
     expect(created(b.tx)).toMatchObject({ state: 'REVIEW', reviewReason: PHONE_CONFIRM_WEAK_REVIEW_REASON });
     expect(events(b.tx)[0]).toMatchObject({ action: 'CLAIM_CREATED', toState: 'REVIEW', note: `${PHONE_CONFIRMED_NOTE}; ${PHONE_CONFIRM_WEAK_REVIEW_REASON}` });
     expect(b.attemptCreate).toHaveBeenCalledWith({ data: expect.objectContaining({ result: 'MATCHED', note: PHONE_CONFIRMED_NOTE }) });
@@ -741,7 +748,7 @@ describe('W59: nhập lại 4 số cuối từ dòng lịch sử (retryPhone)', 
   it('(c) W66 đơn chỉ so được 2 số cuối (098*****11) + đúng 4 số: claim ở LẠI REVIEW với lý do mới, ghi sổ REVIEW→REVIEW, không báo chờ cộng', async () => {
     const { svc, tx, notifications } = setup(reviewClaim());
     const res = await svc.retryPhone('u1', { claimId: 'c9' }, '5511');
-    expect(res).toMatchObject({ status: 'REVIEW', claimId: 'c9', points: 3_000 });
+    expect(res).toMatchObject({ status: 'REVIEW', claimId: 'c9', points: null });
     expect(tx.externalPointsClaim.updateMany).toHaveBeenCalledWith({
       where: { id: 'c9', userId: 'u1', state: 'REVIEW', decidedById: null },
       data: { reviewReason: PHONE_CONFIRM_WEAK_REVIEW_REASON },
@@ -841,6 +848,17 @@ describe('W59: nhập lại 4 số cuối từ dòng lịch sử (retryPhone)', 
   it('(c) attemptId lạ, của người khác hoặc quá 7 ngày: 409 PHONE_RETRY_GONE', async () => {
     const { svc } = build({ config: flagOn });
     expect(await codeOf(svc.retryPhone('u1', { attemptId: 'zz' }, '5511'))).toBe('PHONE_RETRY_GONE');
+  });
+});
+
+describe('W361d: listMine xếp ổn định khi nhiều claim cùng createdAt', () => {
+  it('createdAt giảm rồi id giảm', async () => {
+    const { svc, tx } = build({ config: flagOn });
+    (tx.externalPointsClaim.findMany as jest.Mock).mockResolvedValue([]);
+    (tx.externalClaimAttempt.findMany as jest.Mock).mockResolvedValue([]);
+    await svc.listMine('u1', 1, 10, 'SCAN', new Date('2026-11-28T10:00:00Z'));
+    const first = (tx.externalPointsClaim.findMany as jest.Mock).mock.calls.find((c) => c[0]?.where?.userId === 'u1');
+    expect(first![0].orderBy).toEqual([{ createdAt: 'desc' }, { id: 'desc' }]);
   });
 });
 
