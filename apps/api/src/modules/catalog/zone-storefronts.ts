@@ -1,0 +1,55 @@
+import type { Prisma } from '@prisma/client';
+
+/**
+ * Zone storefronts (TB-82): partner storefronts that sell a separate "zone" (food, gifts) and must not appear in the shared catalog
+ * (list, search, best-sellers, home shelves) unless the shopper is filtering by exactly that storefront.
+ *
+ * Config only, no service import (SystemConfigService reads the rule from here; importing it back would be a cycle).
+ * Everything is off until BOTH `zones.enabled` is the boolean true AND `catalog.zone_storefronts` names at least one storefront:
+ * with either missing, the catalog query is byte-for-byte the one it was before this change.
+ */
+export const ZONES_ENABLED_KEY = 'zones.enabled';
+export const ZONE_STOREFRONTS_KEY = 'catalog.zone_storefronts';
+export const ZONE_NAMES = ['food', 'gifts'] as const;
+
+const ID = /^[A-Za-z0-9_-]{1,64}$/;
+const MAX_PER_ZONE = 20;
+
+const idsOf = (v: unknown): string[] | null => {
+  if (v === undefined || v === null || v === '') return [];
+  const list = Array.isArray(v) ? v : [v];
+  if (list.length > MAX_PER_ZONE) return null;
+  return list.every((x) => typeof x === 'string' && ID.test(x)) ? (list as string[]) : null;
+};
+
+/** Storefront ids to hide from the shared catalog. A malformed value reads as "none": a bad config must never hide the whole catalog. */
+export function zoneStorefrontIds(value: unknown): string[] {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return [];
+  const out = new Set<string>();
+  for (const zone of ZONE_NAMES) for (const id of idsOf((value as Record<string, unknown>)[zone]) ?? []) out.add(id);
+  return [...out];
+}
+
+/** Write rule: an object with only `food` / `gifts`, each a storefront id (or a short list of ids) or empty. */
+export const ZONE_JSON_RULES: Record<string, (value: unknown) => string | null> = {
+  [ZONES_ENABLED_KEY]: (value) => (typeof value === 'boolean' ? null : 'phải là true hoặc false'),
+  [ZONE_STOREFRONTS_KEY]: (value) => {
+    if (!value || typeof value !== 'object' || Array.isArray(value)) return 'phải là đối tượng {"food": "<mã gian hàng>", "gifts": "<mã gian hàng>"}';
+    for (const [k, v] of Object.entries(value)) {
+      if (!(ZONE_NAMES as readonly string[]).includes(k)) return `khoá lạ "${k}": chỉ nhận ${ZONE_NAMES.join(', ')}`;
+      if (idsOf(v) === null) return `"${k}" phải là mã gian hàng (chữ, số, gạch, tối đa 64 ký tự) hoặc danh sách tối đa ${MAX_PER_ZONE} mã, hoặc để trống`;
+    }
+    return null;
+  },
+};
+
+/**
+ * The extra `where` for the shared catalog, or null when nothing is excluded (so the caller adds nothing).
+ * `filteredStorefrontId` is the storefront the shopper is browsing: it stays visible. `notIn` alone would drop rows with a null
+ * storefrontId (SQL three-valued logic), so Tubu's own products are kept with an explicit OR.
+ */
+export function zoneExclusionWhere(excluded: readonly string[], filteredStorefrontId?: string | null): Prisma.ProductWhereInput | null {
+  const hide = excluded.filter((id) => id !== filteredStorefrontId);
+  if (hide.length === 0) return null;
+  return { OR: [{ storefrontId: null }, { storefrontId: { notIn: hide } }] };
+}

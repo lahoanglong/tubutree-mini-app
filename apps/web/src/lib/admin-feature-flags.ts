@@ -240,6 +240,14 @@ export const FEATURE_FLAGS: FeatureFlag[] = [
     offWarning: 'Tubu bỏ qua tin quá hạn của MSS; cron tự huỷ vẫn huỷ đơn quá hạn mỗi 10 phút như trước.',
   },
   {
+    key: 'zones.enabled',
+    label: 'Khu hàng riêng (ẩn khỏi danh sách chung)',
+    description: 'Gian hàng khai báo ở "catalog.zone_storefronts" (thực phẩm, quà tặng) không hiện trong danh sách sản phẩm chung, tìm kiếm, bán chạy và kệ trang chủ; khách chỉ thấy hàng đó khi vào đúng gian hàng. Để trống danh sách gian hàng thì cờ không làm gì.',
+    fallback: false,
+    onWarning: 'Hàng của các gian hàng khu biến khỏi danh sách chung, tìm kiếm, bán chạy và trang chủ. Trang sản phẩm, giỏ hàng và đơn hàng đã có không đổi; liên kết trực tiếp tới một sản phẩm vẫn mở được.',
+    offWarning: 'Hàng của gian hàng khu hiện lại trong danh sách chung như mọi sản phẩm công khai khác.',
+  },
+  {
     key: 'orders.timeline_v2_enabled',
     label: 'Một dòng thời gian ở chi tiết đơn',
     description: 'Chi tiết đơn (Mini App và web) gộp thanh tiến trình và khối hành trình thành một: 4 bước kèm giờ, ngày giao dự kiến, mốc hãng vận chuyển gập dưới "Đang giao hàng", dòng "Đã báo qua Zalo" khi tin hành trình đã tới khách.',

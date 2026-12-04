@@ -22,6 +22,7 @@ import { DEALER_BONUS_TIERS_KEY, dealerBonusTiersProblem } from './dealer-bonus-
 import { WASTE_JSON_RULES, WASTE_RANGES } from '../waste-exchange/waste-config.keys';
 import { MSS_CONFIG_RANGES, MSS_JSON_RULES } from '../integrations/mss/mss-flag-keys';
 import { ADMIN_ORDERS_BANNER_JSON_RULES } from './admin-orders-banner';
+import { ZONE_JSON_RULES } from '../catalog/zone-storefronts';
 import { TET_LANDING_RULES } from '../campaigns/tet-landing';
 import { COUPON_ABUSE_RULES } from '../coupons/coupon-abuse';
 import { SALE_1212_RULES } from '../campaigns/sale-1212';
@@ -516,6 +517,7 @@ export class SystemConfigService {
     ...WASTE_JSON_RULES,
     ...MSS_JSON_RULES,
     ...ADMIN_ORDERS_BANNER_JSON_RULES,
+    ...ZONE_JSON_RULES,
     ...TET_LANDING_RULES,
     ...COUPON_ABUSE_RULES,
     ...SALE_1212_RULES,

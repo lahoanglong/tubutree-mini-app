@@ -24,6 +24,7 @@ import { SearchMatchService } from './search-match.service';
 import { exactMatch, type TextMatch } from './search-fuzzy';
 import { CRON_TZ } from '../../common/cron-tz';
 import { PUBLIC_PRODUCT_WHERE, isPublicProduct } from './public-product';
+import { ZONES_ENABLED_KEY, ZONE_STOREFRONTS_KEY, zoneExclusionWhere, zoneStorefrontIds } from './zone-storefronts';
 import { PUBLIC_VARIATION_WHERE } from './price-hygiene';
 import {
   RESTRICTION_FACTS_SELECT,
@@ -763,8 +764,36 @@ export class CatalogService {
       const keys = parseFacetList(kind, query[kind]);
       if (keys.length > 0) and.push({ id: { in: await this.facetIds(kind, keys) } });
     }
+    // Gian hàng khu (TB-82): lọc đúng một gian hàng thì chỉ hàng của gian hàng đó; không lọc thì các gian hàng khu bị ẩn.
+    // Cấu hình rỗng hoặc cờ tắt: `zoneExclusionWhere` trả null, không thêm điều kiện nào, kết quả y hệt trước.
+    let filteredStorefront: string | null = null;
+    if (query.storefront) {
+      filteredStorefront = await this.storefrontIdOf(query.storefront);
+      where.storefrontId = filteredStorefront ?? { in: [] };
+    }
+    const zone = zoneExclusionWhere(await this.zoneExcluded(), filteredStorefront);
+    if (zone) and.push(zone);
     if (and.length > 0) where.AND = and;
     return channelProductWhere(where);
+  }
+
+  /** Gian hàng khu cần ẩn khỏi danh sách chung: cờ `zones.enabled` là boolean true VÀ `catalog.zone_storefronts` có mã. Còn lại: không ẩn gì. */
+  private async zoneExcluded(): Promise<string[]> {
+    if (!this.config) return [];
+    if ((await this.config.get<unknown>(ZONES_ENABLED_KEY, false)) !== true) return [];
+    return zoneStorefrontIds(await this.config.get<unknown>(ZONE_STOREFRONTS_KEY, {}));
+  }
+
+  /** Điều kiện ẩn gian hàng khu cho các đường đếm/gợi ý không có bộ lọc gian hàng, kèm hậu tố khoá cache ('' khi không ẩn gì, nên khoá cũ không đổi). */
+  private async zoneHide(): Promise<{ hide: string[]; where: Prisma.ProductWhereInput | null; tag: string }> {
+    const hide = await this.zoneExcluded();
+    return { hide, where: zoneExclusionWhere(hide), tag: hide.length > 0 ? `|z:${[...hide].sort().join(',')}` : '' };
+  }
+
+  /** Mã hoặc slug gian hàng → id; không có thì null (danh sách lọc theo gian hàng lạ ra rỗng, không rơi về cả catalog). */
+  private async storefrontIdOf(ref: string): Promise<string | null> {
+    const row = await this.prisma.storefront.findFirst({ where: { OR: [{ id: ref }, { slug: ref }] }, select: { id: true } });
+    return row?.id ?? null;
   }
 
   private readonly facetIndexes = new Map<string, { index: Map<string, ProductFacetKeys>; expiresAt: number }>();
@@ -772,11 +801,12 @@ export class CatalogService {
 
   /** Công dụng và mùi hương của từng sản phẩm công khai TRONG KÊNH đang gọi (Mini App ẩn nhóm hàng hạn chế), nhớ 60 giây theo kênh. */
   private async facetIndex(): Promise<Map<string, ProductFacetKeys>> {
-    const key = channelCacheKey();
+    const zone = await this.zoneHide();
+    const key = channelCacheKey() + zone.tag;
     const hit = this.facetIndexes.get(key);
     if (hit && hit.expiresAt > Date.now()) return hit.index;
     const rows = await this.prisma.product.findMany({
-      where: channelProductWhere({ ...PUBLIC_PRODUCT_WHERE }),
+      where: channelProductWhere({ ...PUBLIC_PRODUCT_WHERE, ...(zone.where ? { AND: [zone.where] } : {}) }),
       select: { id: true, name: true, variations: { where: PUBLIC_VARIATION_WHERE, select: { name: true } } },
     });
     const index = new Map(rows.map((p) => [p.id, productFacetKeys([p.name, ...p.variations.map((v) => v.name)].join(' '))]));
@@ -1167,12 +1197,13 @@ export class CatalogService {
 
     // Hai bước: chọn ứng viên chỉ với cột xếp hạng, rồi nạp thẻ (kèm phân loại) cho đúng các món được chọn.
     const RANK_SELECT = { id: true, soldExternal: true, soldApp: true } satisfies Prisma.ProductSelect;
+    const zoneAnd = (await this.zoneHide()).where;
     let items: { id: string; soldExternal: number; soldApp: number }[] = [];
     if (categorySet.length > 0 || followedBrandIds.length > 0) {
       const or: Prisma.ProductWhereInput[] = [];
       if (categorySet.length > 0) or.push({ categoryIds: { hasSome: categorySet } });
       if (followedBrandIds.length > 0) or.push({ brandId: { in: followedBrandIds } });
-      const where = channelProductWhere({ ...PUBLIC_PRODUCT_WHERE, OR: or });
+      const where = channelProductWhere({ ...PUBLIC_PRODUCT_WHERE, OR: or, ...(zoneAnd ? { AND: [zoneAnd] } : {}) });
       items = await this.prisma.product.findMany({
         where,
         // take:200 — trước đây không giới hạn nên load HẾT sản phẩm khớp rồi mới sort+cắt 10
@@ -1184,7 +1215,7 @@ export class CatalogService {
 
     if (items.length === 0) {
       items = await this.prisma.product.findMany({
-        where: channelProductWhere({ ...PUBLIC_PRODUCT_WHERE, isFeatured: true }),
+        where: channelProductWhere({ ...PUBLIC_PRODUCT_WHERE, isFeatured: true, ...(zoneAnd ? { AND: [zoneAnd] } : {}) }),
         take: 200,
         select: RANK_SELECT,
       });
@@ -1214,17 +1245,18 @@ export class CatalogService {
   }
 
   async brands() {
-    const cacheKey = channelCacheKey();
+    const zone = await this.zoneHide();
+    const cacheKey = channelCacheKey() + zone.tag;
     const cached = this.brandsCache.get(cacheKey);
     if (cached && cached.expiresAt > Date.now()) {
       return cached.value;
     }
     const rows = await this.prisma.product.groupBy({
       by: ['brand'],
-      where: channelProductWhere(PUBLIC_PRODUCT_WHERE),
+      where: channelProductWhere(zone.where ? { ...PUBLIC_PRODUCT_WHERE, AND: [zone.where] } : PUBLIC_PRODUCT_WHERE),
       _count: { _all: true },
     });
-    const counts = await this.countByEffectiveBrand(rows);
+    const counts = await this.countByEffectiveBrand(rows, zone.hide);
     // Slug của nhãn đã công khai (khớp theo tên) để trang chủ dẫn tới /brand/:slug; nhãn chưa có trang thì null.
     // Bản ghi Brand tạo từ chính tả cũ ("Sokfram") vẫn gắn được vào nhãn chuẩn ("Sokfarm"): tên cũ đặt trước để bản ghi tên chuẩn ghi đè khi có cả hai.
     // `tagline` là dòng giới thiệu admin nhập ở trang nhãn; trống thì null và client tự lấy câu dự phòng từ bản đồ xuất xứ (`brand-origins.ts`).
@@ -1250,14 +1282,18 @@ export class CatalogService {
    * Số sản phẩm theo nhãn hiệu lực: cột `brand` khi đã là nhãn thật, còn "Tubu Tree"/rỗng thì nhãn suy từ tên. Đồng bộ Pancake ghi "Tubu Tree"
    * cho mọi sản phẩm, nên trước khi `brand` được ghi lại thì đây là chỗ duy nhất tách được từng nhãn. Chỉ đọc thêm khi thật sự có hàng chưa gán nhãn.
    */
-  private async countByEffectiveBrand(rows: { brand: string; _count: { _all: number } }[]): Promise<Map<string, number>> {
+  private async countByEffectiveBrand(rows: { brand: string; _count: { _all: number } }[], hide: readonly string[] = []): Promise<Map<string, number>> {
     const counts = new Map<string, number>();
     const add = (brand: string, n: number) => counts.set(brand, (counts.get(brand) ?? 0) + n);
     const genericRows = rows.filter((r) => isGenericCatalogBrand(r.brand));
     for (const r of rows) if (!isGenericCatalogBrand(r.brand)) add(canonicalCatalogBrand(r.brand), r._count._all);
     if (genericRows.length > 0) {
       const generic = new Set(genericRows.map((r) => r.brand));
-      for (const e of await this.genericBrandIndex()) if (generic.has(e.brand) && isChannelVisible(e)) add(e.inferred ?? e.brand, 1);
+      // Chỉ mục nhãn suy từ tên dùng chung với bộ lọc `?brand=` nên không loại gian hàng khu ở đó: trừ riêng các id thuộc gian hàng khu (không truy vấn thêm khi không ẩn gì).
+      const hidden = hide.length > 0
+        ? new Set((await this.prisma.product.findMany({ where: { ...PUBLIC_PRODUCT_WHERE, brand: { in: [...generic] }, storefrontId: { in: [...hide] } }, select: { id: true } })).map((p) => p.id))
+        : null;
+      for (const e of await this.genericBrandIndex()) if (generic.has(e.brand) && isChannelVisible(e) && !hidden?.has(e.id)) add(e.inferred ?? e.brand, 1);
     }
     return counts;
   }
@@ -1339,12 +1375,13 @@ export class CatalogService {
 
   private async loadCategories() {
     const enriched = await this.enrichmentOn();
-    const cacheKey = channelCacheKey();
+    const zone = await this.zoneHide();
+    const cacheKey = channelCacheKey() + zone.tag;
     const cached = this.categoriesCache.get(cacheKey);
     if (cached && cached.expiresAt > Date.now() && cached.enriched === enriched) {
       return cached;
     }
-    const productWhere = channelProductWhere(PUBLIC_PRODUCT_WHERE);
+    const productWhere = channelProductWhere(zone.where ? { ...PUBLIC_PRODUCT_WHERE, AND: [zone.where] } : PUBLIC_PRODUCT_WHERE);
     const [allRows, products] = await Promise.all([
       this.prisma.category.findMany({ orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }] }),
       enriched
@@ -1360,7 +1397,7 @@ export class CatalogService {
           }),
     ]);
     // Mini App đang ẩn nhóm hàng hạn chế: bỏ luôn danh mục của nhóm đó khỏi cây và danh sách phẳng, không chỉ đếm về 0.
-    const rows = cacheKey === 'mini' ? allRows.filter((c) => !isMiniappRestrictedCategory(c.id)) : allRows;
+    const rows = channelCacheKey() === 'mini' ? allRows.filter((c) => !isMiniappRestrictedCategory(c.id)) : allRows;
     const parentOf = new Map(rows.map((c) => [c.id, c.parentId]));
     const counts = new Map<string, number>();
     for (const p of products) {
@@ -1401,8 +1438,9 @@ export class CatalogService {
     if (!text) return { rows: [], match: undefined };
     // Theo thứ tự liên quan của textMatchSql: lấy 8 id đầu rồi xếp lại đúng thứ tự đó (findMany không giữ thứ tự của `in`).
     const top = text.ids ? text.ids.slice(0, 8) : undefined;
+    const zone = zoneExclusionWhere(await this.zoneExcluded());
     const found = await this.prisma.product.findMany({
-      where: channelProductWhere({ ...PUBLIC_PRODUCT_WHERE, AND: [top ? { id: { in: top } } : text.where] }),
+      where: channelProductWhere({ ...PUBLIC_PRODUCT_WHERE, AND: [top ? { id: { in: top } } : text.where, ...(zone ? [zone] : [])] }),
       take: 8,
       select: {
         id: true, slug: true, name: true, thumbnail: true, basePrice: true, salePrice: true,
