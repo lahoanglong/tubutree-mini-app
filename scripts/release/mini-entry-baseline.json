@@ -1,6 +1,6 @@
 {
-  "$comment": "Đo ở tubu-w219 (release #7 W208 Hữu ích + trả lời, W209 hộp định kỳ, W210 giá lúc lưu yêu thích, xếp trên release #6 496f301a9): entry 271.885 B (+228 B so với 271.657 B của #6), tổng www 2.398.708 B (+4.772 B so với 2.393.936 B), còn 7.692 B tới trần 2350 KiB (2.406.400 B). Đo bằng scripts/perf/measure-mini.mjs (URL API .invalid, lệch chục byte so với gói phát hành).",
+  "$comment": "Đo ở tubu-w246 (release #8 trên main 761ea9ce3: #7 + W224 bỏ 43 khoá SHOP_COPY): entry 271.885 B (+0 so với #7), tổng www 2.396.643 B (-2.065 B so với 2.398.708 B của #7), còn 9.757 B tới trần 2350 KiB (2.406.400 B). Đo bằng scripts/perf/measure-mini.mjs (URL API .invalid, lệch chục byte so với gói phát hành).",
   "entryBytes": 271885,
-  "totalBytes": 2398708,
-  "measuredOn": "tubu-w219-r7-on-r6"
+  "totalBytes": 2396643,
+  "measuredOn": "tubu-w246-release8"
 }
