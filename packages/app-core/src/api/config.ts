@@ -105,8 +105,14 @@ export interface PublicConfig {
   deliverySchedule?: DeliverySchedule;
   /** Cờ `catalog.refill_first_enabled`: gợi ý gói Refill cho chai khách đã có ở giỏ và kệ Mua lại (`GET /catalog/refill-pairs/mine`). Thiếu khi API cũ → tắt, không gọi. */
   refillFirstEnabled?: boolean;
+  /** Cờ `catalog.refill_variant_ui_enabled`: chip "Túi/Can Refill" chung hàng chọn Loại ở trang sản phẩm (cần cả `refillFirstEnabled`). Thiếu khi API cũ → tắt. */
+  refillVariantUiEnabled?: boolean;
   /** Cờ `waste.repeat_request_enabled`: thẻ "Gửi lại như lần trước" ở màn Đổi rác. Thiếu khi API cũ → tắt, màn như trước. */
   wasteRepeatRequestEnabled?: boolean;
+  /** Cờ `waste.collect_guide_enabled`: hướng dẫn "Tubu thu gom những loại này" ở Đổi rác. API cũ chưa trả → tắt. */
+  wasteCollectGuideEnabled?: boolean;
+  /** Cờ `waste.simple_pick_enabled`: bước chọn món Đổi rác gọn. API cũ chưa trả → tắt. */
+  wasteSimplePickEnabled?: boolean;
   /** Cờ `growth.referral_viral_enabled`: thẻ thành tích Sổ tay Xanh (`GET /me/green-card`) và thưởng đơn đầu cho cả hai phía. API cũ chưa trả. */
   referralViralEnabled?: boolean;
   /** Cờ `app.mobile_miniapp_redirect_enabled`: web điện thoại tự mở Zalo Mini App 1 lần mỗi 24 giờ. API cũ chưa trả → không tự mở. */

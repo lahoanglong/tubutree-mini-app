@@ -14,6 +14,7 @@ export function PdpUnitPrice({ product, initialConfig }: { product: Product; ini
   const cfg = usePublicConfig(initialConfig);
   const { flash } = useRunningFlash();
   const selection = usePdpSelection();
-  const units = cfg.unitPriceEnabled === true ? variationUnitPrices(product.variations, flash, product.name, selection?.selectedId) : null;
+  // Chip Refill đang chọn (W301/R2): giá theo đơn vị của chai không nói về gói.
+  const units = cfg.unitPriceEnabled === true && selection?.refillPrice == null ? variationUnitPrices(product.variations, flash, product.name, selection?.selectedId) : null;
   return units ? <UnitPriceLine text={units.line} /> : null;
 }

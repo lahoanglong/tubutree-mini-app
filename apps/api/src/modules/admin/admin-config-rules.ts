@@ -371,6 +371,7 @@ const RULES: Record<string, (key: string, v: unknown) => void> = {
   [CAMPAIGN_ALERT_ORDER_MIN_BASELINE_KEY]: (k, v) => assertIntInRange(k, v, 1, 100_000, 'đơn'),
   [QA_CUSTOMER_ANSWERS_KEY]: assertBoolean,
   [QA_EXPERT_GROUPS_KEY]: assertQaExpertGroups,
+  'catalog.refill_variant_ui_enabled': assertBoolean,
   'catalog.pancake_ignore_zero_stock': assertBoolean,
   [PACKING_PHOTOS_ENABLED_KEY]: assertBoolean,
   [SEARCH_FUZZY_FLAG]: assertBoolean,

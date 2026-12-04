@@ -21,7 +21,7 @@ import { FREESHIP_BOOSTER_ENABLED_KEY } from '../catalog/upsell/freeship-upsell'
 import { RETURN_PACKAGING_NUDGE_KEY } from '../waste-exchange/customer/waste-return-packaging';
 import { WEB_GUEST_CHECKOUT_ENABLED_KEY } from '../checkout/guest/guest-checkout.config';
 import { PERF_RUM_ENABLED_KEY, PERF_RUM_SAMPLE_PCT_DEFAULT, PERF_RUM_SAMPLE_PCT_KEY, normalizeSamplePct } from '../analytics/vitals/vitals-rules';
-import { REFILL_FIRST_ENABLED_KEY } from '../catalog/refill/refill-pairs';
+import { REFILL_FIRST_ENABLED_KEY, REFILL_VARIANT_UI_ENABLED_KEY } from '../catalog/refill/refill-pairs';
 import { MSS_ORDER_CONSENT_PRECHECKED_KEY, TUBU_ZALO_PHONE_DEFAULT, TUBU_ZALO_PHONE_KEY, orderZaloGateOpen, tubuZaloPhoneOf, type OrderZaloGate } from './order-zalo-config';
 import { REFERRAL_VIRAL_ENABLED_KEY } from '../referral/viral-config';
 import { MOBILE_MINIAPP_REDIRECT_KEY } from './mobile-miniapp-redirect';
@@ -59,6 +59,9 @@ export const WEB_GUEST_CART_ENABLED_KEY = 'web.guest_cart_enabled';
 
 /** Thẻ "Gửi lại như lần trước" ở màn Đổi rác (tubu-w4-04): chỉ là lối tắt điền sẵn luồng tạo yêu cầu có sẵn, máy chủ đổi rác không đổi. */
 export const WASTE_REPEAT_REQUEST_KEY = 'waste.repeat_request_enabled';
+/** Cờ giao diện Đổi rác (TB-08, wave Đổi rác dùng sau): hướng dẫn "Tubu thu gom những loại này" và chọn món gọn. Mặc định tắt, KHÔNG thuộc seed hay WASTE_CONFIG_KEYS; công tắc ở trang cờ tính năng tạo dòng ở lần lưu đầu (như catalog.qa_enabled). */
+export const WASTE_COLLECT_GUIDE_KEY = 'waste.collect_guide_enabled';
+export const WASTE_SIMPLE_PICK_KEY = 'waste.simple_pick_enabled';
 
 /** Trang đích link mời và tiến độ mời; mặc định tắt (seed createOnly + migration 20261118015753). */
 export const REFERRAL_SHARE_CARD_KEY = 'referral.share_card_enabled';
@@ -160,7 +163,10 @@ export async function buildPublicConfig(config: SystemConfigService, loadTiers: 
     perfRumEnabled,
     perfRumSamplePct,
     refillFirst,
+    refillVariantUi,
     wasteRepeatRequest,
+    wasteCollectGuide,
+    wasteSimplePick,
     referralViral,
     mobileMiniappRedirect,
     seasonalTheme,
@@ -231,8 +237,12 @@ export async function buildPublicConfig(config: SystemConfigService, loadTiers: 
     config.get<unknown>(PERF_RUM_ENABLED_KEY, false),
     config.get<unknown>(PERF_RUM_SAMPLE_PCT_KEY, PERF_RUM_SAMPLE_PCT_DEFAULT),
     config.get<unknown>(REFILL_FIRST_ENABLED_KEY, false),
+    // Như các cờ giao diện mới khác: đọc lỗi thì tắt, phần còn lại của cấu hình công khai vẫn trả.
+    config.get<unknown>(REFILL_VARIANT_UI_ENABLED_KEY, false).catch(() => false),
     // Như các cờ đổi rác khác: đọc lỗi thì tắt, phần còn lại của cấu hình công khai vẫn trả.
     config.get<unknown>(WASTE_REPEAT_REQUEST_KEY, false).catch(() => false),
+    config.get<unknown>(WASTE_COLLECT_GUIDE_KEY, false).catch(() => false),
+    config.get<unknown>(WASTE_SIMPLE_PICK_KEY, false).catch(() => false),
     config.get<unknown>(REFERRAL_VIRAL_ENABLED_KEY, false),
     config.get<unknown>(MOBILE_MINIAPP_REDIRECT_KEY, false),
     config.get<unknown>(SEASONAL_THEME_KEY, SEASONAL_THEME_FALLBACK),
@@ -351,8 +361,13 @@ export async function buildPublicConfig(config: SystemConfigService, loadTiers: 
     perfRum: { enabled: perfRumEnabled === true, samplePct: normalizeSamplePct(perfRumSamplePct) },
     // Gợi ý đổi chai sang gói Refill ở giỏ và kệ Mua lại (`GET /catalog/refill-pairs/mine`); tắt hay API cũ thì app không gọi endpoint đó.
     refillFirstEnabled: refillFirst === true,
+    // Chip "Túi/Can Refill" chung hàng chọn Loại ở trang sản phẩm (cần thêm refillFirstEnabled); tắt hay API cũ thì trang sản phẩm như trước.
+    refillVariantUiEnabled: refillVariantUi === true,
     // Thẻ "Gửi lại như lần trước" ở màn Đổi rác; tắt hay API cũ thì màn như trước, không đọc danh sách yêu cầu.
     wasteRepeatRequestEnabled: wasteRepeatRequest === true,
+    // Hướng dẫn thu gom và chọn món gọn của Đổi rác (wave Đổi rác); tắt hay API cũ thì màn như trước.
+    wasteCollectGuideEnabled: wasteCollectGuide === true,
+    wasteSimplePickEnabled: wasteSimplePick === true,
     // Thẻ thành tích Sổ tay Xanh kèm link mời (`GET /me/green-card`) và thưởng đơn đầu cho cả hai phía; tắt hay API cũ thì app không gọi endpoint đó.
     referralViralEnabled: referralViral === true,
     // Web điện thoại tự mở Zalo Mini App 1 lần mỗi 24 giờ (có lối ở lại web); chỉ boolean true mới bật, API cũ không trả thì web không tự mở.

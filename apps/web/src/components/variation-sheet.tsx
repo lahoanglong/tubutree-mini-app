@@ -47,6 +47,7 @@ export function VariationSheet({
   cartLines,
   cartMayArrive = true,
   unitOn = false,
+  refillChip = null,
   onConfirm,
 }: {
   open: boolean;
@@ -72,6 +73,11 @@ export function VariationSheet({
   cartMayArrive?: boolean;
   /** Cờ `catalog.unit_price_enabled`: mỗi chip thêm dòng giá theo đơn vị và một phân loại có thể nhận nhãn "Lợi hơn". */
   unitOn?: boolean;
+  /**
+   * Chip "Túi/Can Refill" cùng lưới chọn (cờ `catalog.refill_variant_ui_enabled`, chỉ web): bấm thì đóng bảng và chọn chip Refill ở khối mua (nút thêm gói nằm ở đó), kèm
+   * phân loại chai đang chọn trong bảng để dòng tiết kiệm tính đúng cỡ. Không truyền thì bảng y như bản Mini App.
+   */
+  refillChip?: { label: string; price: number; onPick: (variationId: string | null) => void } | null;
   onConfirm: (variation: VariationOption, qty: number) => void | Promise<void>;
 }) {
   const [id, setId] = useState<string | null>(null);
@@ -183,6 +189,17 @@ export function VariationSheet({
             }}
           />
         ))}
+        {refillChip && (
+          <VariationChip
+            variation={{ name: refillChip.label, stock: 1 }}
+            pricing={{ price: refillChip.price, isFlash: false }}
+            active={false}
+            action={{ ariaLabel: `${refillChip.label}, ${formatVnd(refillChip.price)}. Chọn gói Refill và đóng bảng` }}
+            onClick={() => {
+              if (!busy) refillChip.onPick(id);
+            }}
+          />
+        )}
       </div>
 
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginTop: 16 }}>

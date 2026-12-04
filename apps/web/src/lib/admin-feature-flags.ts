@@ -294,6 +294,12 @@ export const FEATURE_FLAGS: FeatureFlag[] = [
     fallback: false,
     onWarning: 'Bình luận của khách không qua duyệt trước khi lên trang bán hàng, Mini App và web. Chỉ bật khi đã có người xem Cộng đồng đều đặn và gỡ nhanh câu sai.',
     offWarning: 'Trang sản phẩm chỉ còn câu trả lời của Chuyên gia Tubu. Câu của khách vẫn nằm trong Cộng đồng.',
+    key: 'catalog.refill_variant_ui_enabled',
+    label: 'Chip "Túi/Can Refill" cùng hàng chọn Loại ở trang sản phẩm',
+    description: 'Trang chai có cặp Refill: thêm lựa chọn "Túi Refill 1L" cạnh các phân loại của chai; chọn thì giá, tồn và nút mua đổi sang gói đã ghép. Giỏ, đơn và Pancake không đổi (gói vẫn là sản phẩm riêng). Cần bật thêm "Gợi ý gói Refill" (catalog.refill_first_enabled) làm nguồn cặp.',
+    fallback: false,
+    onWarning: 'Khách thấy chip Refill ở hàng chọn Loại và không còn chế độ "Túi Refill" riêng trong dải cách mua. Chai chưa ghép được cặp thì không có chip. Chỉ bật khi cờ "Gợi ý gói Refill" đã bật.',
+    offWarning: 'Trang sản phẩm về giao diện cũ (thẻ "Chọn túi Refill" trong dải cách mua). Giỏ và đơn không bị ảnh hưởng.',
   },
   {
     key: 'catalog.pancake_ignore_zero_stock',

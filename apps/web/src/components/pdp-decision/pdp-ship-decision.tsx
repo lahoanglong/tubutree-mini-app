@@ -95,8 +95,9 @@ function ShipDecisionOn({ product, initialConfig, freeship }: { product: Product
     : resolveFreeshipFrom({ phase, cartThreshold: cartQ.data?.freeshipThreshold, configThreshold: cfg.freeshipThreshold, configLoaded: cfg.isLoaded });
   const qtyLines = phase === 'authenticated' ? cartQ.data?.items : guest && guestFlag.enabled ? guestLines : undefined;
   const line = selected ? variationLinePreview(selected, flashA, selection?.quantity ?? 1, inCartQuantity(qtyLines, selected.id)) : null;
+  // Chip Refill đang chọn: giá và nút mua là của gói, còn dòng này tính theo chai nên không nêu số tiền còn thiếu.
   const gapText =
-    hydrated && selected
+    hydrated && selected && selection?.refillPrice == null
       ? pdpFreeshipGap({
           lines,
           threshold,
