@@ -2231,7 +2231,7 @@ describe('CheckoutService — tách đơn theo nơi giao (D4)', () => {
 
     it('giỏ toàn hàng đối tác mà vẫn xin gói quà → 400, không tạo đơn', async () => {
       const { svc, orderCreate } = buildSplit({ systemConfig: giftConfig, cartData: ONLY_SHOP });
-      await expect(svc.placeOrder('u1', { addressId: 'addr1', paymentMethod: 'COD', giftWrap: {} } as never, 'idem-g2')).rejects.toThrow('Gói quà chỉ áp dụng cho hàng Tubu giao');
+      await expect(svc.placeOrder('u1', { addressId: 'addr1', paymentMethod: 'COD', giftWrap: {} } as never, 'idem-g2')).rejects.toThrow('Gói quà chưa dùng được cho món của đối tác');
       expect(orderCreate).not.toHaveBeenCalled();
     });
   });

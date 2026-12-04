@@ -10,7 +10,7 @@ export const REVIEW_REMINDER_KEY = ['review-reminder'] as const;
 export const REVIEW_REMINDER_COPY = {
   title: 'Đánh giá món đã mua',
   /** Dòng phụ: số món chưa đánh giá của đơn (cả món không nêu tên). */
-  sub: (total: number, code: string): string => `${total} món của đơn ${code} chưa có đánh giá. Chạm một món để viết.`,
+  sub: (total: number, code: string): string => `${total} món của đơn ${code} chưa có đánh giá. Chọn một món để viết đánh giá nhé.`,
   more: (n: number): string => `và ${n} món khác trong đơn`,
   /** Tên đọc của dòng một món: bắt đầu bằng đúng chữ nhìn thấy `Tên món · Biến thể` (WCAG 2.5.3), rồi nói việc chạm làm. */
   cta: (name: string, variation?: string | null): string => `${name}${variation ? ` · ${variation}` : ''}, viết đánh giá`,

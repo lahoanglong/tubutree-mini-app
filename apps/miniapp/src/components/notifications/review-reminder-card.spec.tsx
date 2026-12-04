@@ -18,7 +18,7 @@ describe('ReviewReminderCardView (Mini, hộp thông báo)', () => {
   it('nêu tiêu đề và số món chưa đánh giá kèm mã đơn; tên biến thể chỉ hiện khi có', () => {
     render(<ReviewReminderCardView card={CARD} navigate={vi.fn()} />);
     expect(screen.getByText('Đánh giá món đã mua')).toBeInTheDocument();
-    expect(screen.getByText('2 món của đơn TB2345 chưa có đánh giá. Chạm một món để viết.')).toBeInTheDocument();
+    expect(screen.getByText('2 món của đơn TB2345 chưa có đánh giá. Chọn một món để viết đánh giá nhé.')).toBeInTheDocument();
     expect(screen.getByText('Nước rửa chén · 500ml')).toBeInTheDocument();
     expect(screen.getByText('Dầu gội')).toBeInTheDocument();
     expect(screen.queryByText(/món khác trong đơn/)).toBeNull();
