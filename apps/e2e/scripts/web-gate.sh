@@ -103,6 +103,10 @@ export E2E_LOG_DIR="${E2E_LOG_DIR:-$E2E_DIR/server-logs}"
   # hiện và các spec đo DOM, CLS, cỡ HTML chạy trên chân trang khác PROD.
   npx tsx -e "require('../e2e/tests/support/a11y-db').seedShopScreens().then((ok) => { if (!ok) { console.error('seedShopScreens không ghi được DB tạm'); process.exit(1); } })"
   # W176: E2E_W176_FLAGS_ON=1 bật mọi cờ mới của đêm 03–04/12 (và mã TUBU1212) trước khi API chạy và web dựng; mặc định không làm gì.
+  # W208: E2E_W208_FLAGS_ON=1 bật cờ "Hữu ích" + trả lời của shop và gieo một đánh giá + tài khoản quản trị cho review-feedback-api.web.spec.ts.
+  if [[ "${E2E_W208_FLAGS_ON:-}" == "1" ]]; then
+    npx tsx -e "require('../e2e/tests/support/w208-flags-db').seedW208FlagsOn().then((ok) => { if (!ok) { console.error('seedW208FlagsOn không ghi được DB tạm'); process.exit(1); } })"
+  fi
   if [[ "${E2E_W176_FLAGS_ON:-}" == "1" ]]; then
     npx tsx -e "require('../e2e/tests/support/w176-flags-db').seedW176FlagsOn().then((ok) => { if (!ok) { console.error('seedW176FlagsOn không ghi được DB tạm'); process.exit(1); } })"
   fi
