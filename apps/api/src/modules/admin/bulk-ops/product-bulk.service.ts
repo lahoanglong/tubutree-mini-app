@@ -2,7 +2,7 @@ import { BadRequestException, ConflictException, Injectable, Logger } from '@nes
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../../prisma/prisma.service';
 import { activeChangeProblem } from '../../catalog/product-admin.service';
-import { FLASH_SALE_ABOVE_LIST_PRICE_MESSAGE, FlashSaleService } from '../../flash-sale/flash-sale.service';
+import { FLASH_SALE_ABOVE_LIST_PRICE_MESSAGE, FLASH_SALE_LOW_PRICE_MESSAGE, FlashSaleService } from '../../flash-sale/flash-sale.service';
 import { isSellableVariation } from '../../cart/sellable';
 import { variationPriceAnomalies } from '@tubutree/shared-types';
 import {
@@ -223,7 +223,7 @@ export class ProductBulkService {
         const standing = v.salePrice ?? v.retailPrice;
         const before = vnd(standing);
         if (!isSellableVariation({ isActive: v.isActive, retailPrice: v.retailPrice, salePrice: v.salePrice, product: { isActive: p.isActive, approvalStatus: p.approvalStatus } })) {
-          lines.push(this.line(id, p.name, v, before, '', 'Giá đang bán bất thường (0đ hoặc quá thấp), không đưa vào Giờ vàng.', null));
+          lines.push(this.line(id, p.name, v, before, '', FLASH_SALE_LOW_PRICE_MESSAGE, null));
           continue;
         }
         if (variationPriceAnomalies({ retailPrice: v.retailPrice, salePrice: v.salePrice }).length > 0) {
