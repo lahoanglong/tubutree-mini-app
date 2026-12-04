@@ -156,6 +156,7 @@ export const FIELD_LABELS: Record<string, string> = {
   evidenceUrl: 'Ảnh minh chứng',
   externalAuthorName: 'Tên người mua trên sàn',
   externalReviewId: 'Mã đánh giá trên sàn',
+  externalOrderSn: 'Mã đơn hàng trên sàn',
   externalReviewedAt: 'Thời điểm đánh giá trên sàn',
   explanation: 'Giải thích',
   giftWrap: 'Gói quà',
