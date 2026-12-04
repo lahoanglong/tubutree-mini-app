@@ -1,6 +1,6 @@
 import { BadRequestException, ForbiddenException } from '@nestjs/common';
 import type { Prisma } from '@prisma/client';
-import { formatVnDate, startOfVnDay } from '../../common/vn-time';
+import { endOfVnDay, formatVnDate, startOfVnDay, VN_OFFSET_MS } from '../../common/vn-time';
 import { formatVnd } from '../orders/refund-destination';
 import type { PrismaService } from '../../prisma/prisma.service';
 import type { SystemConfigService } from '../system-config/system-config.service';
@@ -41,6 +41,30 @@ export function assertListable(coupon: { scope?: string; batch?: string | null }
 export function cleanCouponTitle(title: string | null | undefined): string | null {
   const t = title?.trim();
   return t ? t : null;
+}
+
+/**
+ * Ngày giờ admin nhập → mốc UTC theo giờ Việt Nam. `IsDateString` nhận cả '2026-12-12' lẫn '2026-12-12T23:59:59' (không múi giờ),
+ * mà `new Date()` trần hiểu ngày thuần là 00:00 UTC (= 07:00 VN: mã "hết hạn 12/12" chết lúc 7 giờ sáng, mã "12/12 đến 12/12" bị
+ * báo kết thúc trước bắt đầu) và giờ không múi giờ theo TZ máy chủ. Chuỗi có múi giờ (form web gửi +07:00) giữ nguyên thời điểm.
+ * Chỉ ngày thuần: bắt đầu = 00:00 VN, hết hạn = 23:59:59.999 VN của ngày đó.
+ */
+const DATE_ONLY = /^\d{4}-\d{2}-\d{2}$/;
+const LOCAL_DATETIME = /^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(:\d{2}(\.\d{1,3})?)?$/;
+export function parseCouponInstant(input: string, edge: 'start' | 'end'): Date {
+  const s = input.trim();
+  let d: Date;
+  if (DATE_ONLY.test(s)) {
+    const dayStart = new Date(`${s}T00:00:00.000Z`);
+    d = new Date(dayStart.getTime() - VN_OFFSET_MS);
+    if (edge === 'end' && !Number.isNaN(d.getTime())) d = endOfVnDay(d);
+  } else if (LOCAL_DATETIME.test(s)) {
+    d = new Date(`${s.replace(' ', 'T')}${s.length === 16 ? ':00' : ''}+07:00`);
+  } else {
+    d = new Date(s);
+  }
+  if (Number.isNaN(d.getTime())) throw new BadRequestException('Ngày giờ không đọc được. Nhập theo dạng 2026-12-12 hoặc 2026-12-12T23:59:59+07:00.');
+  return d;
 }
 
 /** Luật tiền và ngày chung cho mọi mã admin tạo (từng mã ở tab Voucher, lô mã thẻ hộp hàng). */

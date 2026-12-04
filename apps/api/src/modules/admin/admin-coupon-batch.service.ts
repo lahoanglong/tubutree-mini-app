@@ -11,6 +11,7 @@ import {
   assertStaffCreatedCoupons,
   assertStaffDailyBudget,
   loadStaffCouponCaps,
+  parseCouponInstant,
   staffCouponPerUse,
   SYSTEM_ACTOR,
   type CouponActor,
@@ -125,8 +126,8 @@ export class AdminCouponBatchService {
   async create(input: CouponBatchInput, actor: CouponActor = SYSTEM_ACTOR) {
     const batch = input.prefix.trim().toUpperCase();
     const link = normalizeLink(input.link);
-    const startAt = new Date(input.startAt);
-    const endAt = new Date(input.endAt);
+    const startAt = parseCouponInstant(input.startAt, 'start');
+    const endAt = parseCouponInstant(input.endAt, 'end');
     assertCouponInput({ ...input, startAt, endAt });
     const staffCaps = actor.staff ? await loadStaffCouponCaps(this.config) : null;
     if (staffCaps) assertStaffCouponCaps({ ...input, usageLimit: 1 }, staffCaps);

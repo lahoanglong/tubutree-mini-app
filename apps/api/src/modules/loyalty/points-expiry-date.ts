@@ -1,3 +1,5 @@
+import { VN_OFFSET_MS } from '../../common/vn-time';
+
 /** Số tháng hạn dùng khi loyalty.point_expire_months hỏng (không phải số hữu hạn dương). */
 export const DEFAULT_POINT_EXPIRE_MONTHS = 12;
 
@@ -16,7 +18,8 @@ export function normalizePointExpireMonths(rawMonths: unknown): number {
  */
 export function pointsExpiryFrom(from: Date, rawMonths: unknown): Date {
   const months = normalizePointExpireMonths(rawMonths);
-  const expiresAt = new Date(from.getTime());
-  expiresAt.setMonth(expiresAt.getMonth() + months);
-  return expiresAt;
+  // Cộng tháng trên lịch VN: getMonth()/setMonth() chạy theo TZ máy (UTC), điểm cộng lúc 00:00–07:00 VN mang ngày UTC của hôm trước.
+  const vn = new Date(from.getTime() + VN_OFFSET_MS);
+  vn.setUTCMonth(vn.getUTCMonth() + months);
+  return new Date(vn.getTime() - VN_OFFSET_MS);
 }
