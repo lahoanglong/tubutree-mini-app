@@ -12,7 +12,8 @@ import { HeaderBell } from '@/components/header-bell';
 import { useCartBumpKey } from '@/lib/cart-feedback';
 import { PAGE_WIDE } from '@/lib/page-frame';
 import { useShellPathname } from '@/lib/shell-pathname';
-import { isDesktopNavActive, readyDesktopNav } from '@/lib/web-nav';
+import { usePublicConfig } from '@/lib/use-public-config';
+import { isDesktopNavActive, readyDesktopNav, webNavLabelsV2On } from '@/lib/web-nav';
 import tubuLogo from '@/assets/tubu-logo.png';
 
 export default function SiteHeader() {
@@ -21,7 +22,8 @@ export default function SiteHeader() {
   const pathname = useShellPathname();
   const count = useCartBadgeCount();
   const bumpKey = useCartBumpKey();
-  const navItems = readyDesktopNav();
+  // Bộ nhãn đơn (cờ `web.nav_labels_v2_enabled`): chỉ đổi chữ hai mục; cờ tắt, chưa tải cấu hình hay API cũ thì nhãn như cũ.
+  const navItems = readyDesktopNav({ labelsV2: webNavLabelsV2On(usePublicConfig()) });
 
   return (
     <header

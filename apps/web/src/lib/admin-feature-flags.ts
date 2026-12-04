@@ -181,6 +181,14 @@ export const FEATURE_FLAGS: FeatureFlag[] = [
     offWarning: 'Dòng Vận chuyển về lại câu Miễn phí giao hàng cố định như trước (trong vòng khoảng 5 phút). Không dữ liệu nào bị xoá.',
   },
   {
+    key: 'web.nav_labels_v2_enabled',
+    label: 'Nhãn menu đơn giản ở thanh đầu máy tính',
+    description: 'Bỏ dấu "&" ở hai mục ghép của thanh đầu web máy tính: "Đổi rác & Kho quà" thành "Đổi rác lấy quà", "Mua chung & Xoay vòng" thành "Mua chung và ưu đãi". Chỉ đổi chữ, đường dẫn và thứ tự giữ nguyên.',
+    fallback: false,
+    onWarning: 'Chữ ở hai mục menu đổi ngay với khách trên máy tính. Không mục nào bị bớt đi.',
+    offWarning: 'Hai mục menu trở lại nhãn cũ có dấu "&". Không mục nào bị bớt đi.',
+  },
+  {
     key: 'mss.payment_rescue_cancel_enabled',
     label: 'Huỷ đơn chuyển khoản khi MSS báo quá hạn',
     description: 'MSS nhắc khách chuyển khoản và báo Tubu khi đơn quá hạn. Bật thì Tubu huỷ ngay đơn chuyển khoản còn chờ tiền, chưa có khoản nào về và đã qua hạn thanh toán ghi cho khách (mặc định 24 giờ): hoàn kho, mã giảm giá, Điểm Xanh và báo khách một lần như cron tự huỷ.',

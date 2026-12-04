@@ -133,6 +133,8 @@ export interface PublicConfig {
   seasonalTheme?: string;
   /** Cờ `campaign.sale1212_home_enabled`: Trang chủ mới gọi `/campaigns/sale-1212` và vẽ khối 12.12. Thiếu khi API cũ → như tắt. */
   sale1212Enabled?: boolean;
+  /** W327: cờ `web.nav_labels_v2_enabled`, bộ nhãn đơn (không dấu "&") ở thanh đầu máy tính web. Thiếu khi API cũ → tắt. */
+  webNavLabelsV2Enabled?: boolean;
 }
 
 export const getPublicConfig = (http: HttpClient) => http.get<PublicConfig>('/config/public');
