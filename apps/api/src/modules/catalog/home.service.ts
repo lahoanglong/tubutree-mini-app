@@ -6,6 +6,7 @@ import { NotificationsService } from '../notifications/notifications.service';
 import { PurchasedItemsService } from '../orders/purchased-items.service';
 import { SubscriptionsService } from '../subscriptions/subscriptions.service';
 import { buildPublicConfig, tierLoaderOf, type PublicConfigDTO } from '../system-config/public-config';
+import { zoneSlugLoaderOf } from './zone-storefronts';
 import { SystemConfigService } from '../system-config/system-config.service';
 import { BundlesService, type BundleDTO } from '../bundles/bundles.service';
 import { listLiveBanners, type CampaignBannerDTO } from '../campaigns/campaign-public';
@@ -153,7 +154,7 @@ export class HomeService {
       this.block('brands', () => this.catalog.brands()),
       // Khối "Quà khách mới" cần số công khai: gộp vào đây để mở Trang chủ không tốn thêm request /config/public.
       // Mini App lấy cấu hình công khai từ khối này ở lần đầu: thiếu cổng MSS thì ô đồng ý Zalo không bao giờ hiện trên Mini.
-      this.block('publicConfig', () => buildPublicConfig(this.config, tierLoaderOf(this.prisma), () => this.mssEvents?.gate())),
+      this.block('publicConfig', () => buildPublicConfig(this.config, tierLoaderOf(this.prisma), () => this.mssEvents?.gate(), zoneSlugLoaderOf(this.prisma))),
       // Banner đầu Trang chủ: không lọc đối tượng ở đây vì blob dùng chung cho mọi khách; app-core lọc NEW/RETURNING theo loại khách.
       this.block('campaigns', () => listLiveBanners(this.prisma, 'HOME_TOP')),
       // Kệ combo toàn sàn: cùng dữ liệu `GET /bundles/combos?limit=4`, gộp vào đây để Trang chủ không tốn thêm request.

@@ -26,6 +26,7 @@ import {
   retryHomeBelow,
 } from '../components/home/home-lazy';
 import { CategoryRow } from '../components/home/category-row';
+import { ZoneEntryCards } from '../components/catalog/zone-entry-cards';
 import { HomeContextStrip } from '../components/home/context-strip';
 import { ShortcutGrid } from '../components/home/shortcut-grid';
 import { useHomeTodoQueries } from '../components/home/todo-strip';
@@ -198,6 +199,7 @@ export default function HomePage() {
       </>
     ),
     categories: (
+      <>
       <CategoryRow
         entries={categories.entries}
         isLoading={categories.isLoading}
@@ -211,6 +213,8 @@ export default function HomePage() {
           navigate('/browse');
         }}
       />
+      <ZoneEntryCards withMain />
+      </>
     ),
     bestSellers: (
       <BestSellerBlock

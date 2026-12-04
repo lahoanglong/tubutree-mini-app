@@ -5,6 +5,7 @@ import { SystemConfigService } from './system-config.service';
 import { PrismaService } from '../../prisma/prisma.service';
 import { MssOrderEventRecorder } from '../integrations/mss/mss-order-event.recorder';
 import { buildPublicConfig, tierLoaderOf } from './public-config';
+import { zoneSlugLoaderOf } from '../catalog/zone-storefronts';
 
 /**
  * Config hiển thị an toàn cho client (public) — WHITELIST rõ ràng, KHÔNG dùng getByCategory
@@ -23,6 +24,6 @@ export class SystemConfigController {
   @PublicCache('STATIC')
   /** Tham số nghiệp vụ FE cần để hiển thị đúng; xem buildPublicConfig. */
   publicConfig() {
-    return buildPublicConfig(this.config, tierLoaderOf(this.prisma), () => this.mssEvents?.gate());
+    return buildPublicConfig(this.config, tierLoaderOf(this.prisma), () => this.mssEvents?.gate(), zoneSlugLoaderOf(this.prisma));
   }
 }
