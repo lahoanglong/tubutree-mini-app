@@ -279,6 +279,22 @@ export const FEATURE_FLAGS: FeatureFlag[] = [
     offWarning: 'Hàng của gian hàng khu hiện lại trong danh sách chung như mọi sản phẩm công khai khác.',
   },
   {
+    key: 'mss.admin_commands_enabled',
+    label: 'MSS gửi lệnh quản trị sang Tubu',
+    description: 'MSS đổi trạng thái đơn (Đã xác nhận, Đã đóng gói, Đang giao, Đã giao) và lưu ghi chú nội bộ trên Tubu, bằng tài khoản Tubu trong danh sách mss.admin_command_actors, qua đúng quyền và luật chuyển trạng thái của admin Tubu. Huỷ/trả hàng không đi đường này.',
+    fallback: false,
+    onWarning: 'Chỉ lệnh từ tài khoản trong danh sách mss.admin_command_actors mới chạy (danh sách rỗng thì từ chối hết). Lệnh ghi tiền cần thêm cờ riêng bên dưới.',
+    offWarning: 'Tubu từ chối mọi lệnh quản trị từ MSS. Dữ liệu đã có được giữ nguyên.',
+  },
+  {
+    key: 'mss.admin_commands_payment_enabled',
+    label: 'MSS gửi lệnh "Đã nhận tiền" sang Tubu',
+    description: 'MSS ghi nhận đã nhận tiền đơn chuyển khoản lẻ trên Tubu. Số tiền phải bằng tổng đơn; chỉ tài khoản KE_TOAN hoặc ADMIN trong danh sách mss.admin_command_actors. Cần bật cả "MSS gửi lệnh quản trị sang Tubu".',
+    fallback: false,
+    onWarning: 'Đơn chuyển khoản được chuyển sang ĐÃ TRẢ khi MSS gửi lệnh đúng số tiền, kích hoạt các hệ quả như nút "Đã nhận tiền" ở admin. Chỉ bật khi danh sách tài khoản đã được chủ duyệt, và không để tài khoản ADMIN dùng chung trong danh sách.',
+    offWarning: 'Tubu từ chối lệnh "Đã nhận tiền" từ MSS; đổi trạng thái và ghi chú theo cờ chung. Đơn đã ghi nhận trả được giữ nguyên.',
+  },
+  {
     key: 'orders.timeline_v2_enabled',
     label: 'Một dòng thời gian ở chi tiết đơn',
     description: 'Chi tiết đơn (Mini App và web) gộp thanh tiến trình và khối hành trình thành một: 4 bước kèm giờ, ngày giao dự kiến, mốc hãng vận chuyển gập dưới "Đang giao hàng", dòng "Đã báo qua Zalo" khi tin hành trình đã tới khách.',

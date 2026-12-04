@@ -49,6 +49,11 @@ export const MSS_PAYMENT_RESCUE_CANCEL_KEY = 'mss.payment_rescue_cancel_enabled'
  */
 export const MSS_ADMIN_COMMANDS_KEY = 'mss.admin_commands_enabled';
 /**
+ * Lệnh TIỀN `order.confirm_payment` cần CẢ `mss.admin_commands_enabled` và cờ này. Mặc định TẮT; tắt thì lệnh bị từ chối 403
+ * `payment_commands_disabled`, trạng thái và ghi chú vẫn chạy theo cờ chung.
+ */
+export const MSS_ADMIN_PAYMENT_COMMANDS_KEY = 'mss.admin_commands_payment_enabled';
+/**
  * Danh sách id tài khoản Tubu mà MSS được hành động thay (`actor.tubu_user_id`), mảng chuỗi. Rỗng (mặc định) = từ chối mọi lệnh: lộ
  * khoá ký của MSS cũng không ký được lệnh dưới một tài khoản quản trị tuỳ ý.
  */
@@ -75,6 +80,7 @@ export const MSS_JSON_RULES: Record<string, (value: unknown) => string | null> =
   [MSS_PAYMENT_RESCUE_CANCEL_KEY]: booleanOnly,
   [NOTIFY_SHORT_ORDER_LINKS_KEY]: booleanOnly,
   [MSS_ADMIN_COMMANDS_KEY]: booleanOnly,
+  [MSS_ADMIN_PAYMENT_COMMANDS_KEY]: booleanOnly,
   [MSS_ADMIN_COMMAND_ACTORS_KEY]: (value) =>
     Array.isArray(value) && value.length <= MSS_ADMIN_COMMAND_ACTORS_MAX && value.every((v) => typeof v === 'string' && v.trim() !== '' && v.length <= 64)
       ? null

@@ -1,7 +1,7 @@
 import { BadRequestException, ConflictException, ForbiddenException, HttpException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
-import { MSS_ADMIN_COMMANDS_KEY, MSS_ADMIN_COMMAND_ACTORS_KEY } from '../integrations/mss/mss-flag-keys';
+import { MSS_ADMIN_COMMANDS_KEY, MSS_ADMIN_COMMAND_ACTORS_KEY, MSS_ADMIN_PAYMENT_COMMANDS_KEY } from '../integrations/mss/mss-flag-keys';
 import { SystemConfigService } from '../system-config/system-config.service';
 import { AdminService } from './admin.service';
 import { MssAdminCommandName, type ParsedMssAdminCommand } from './mss-admin-command.parse';
@@ -53,6 +53,9 @@ export class MssAdminCommandsService {
   async execute(cmd: ParsedMssAdminCommand): Promise<MssCommandReply> {
     if ((await this.config.get<unknown>(MSS_ADMIN_COMMANDS_KEY, false)) !== true) throw err(403, 'commands_disabled');
 
+    if (cmd.command === 'order.confirm_payment' && (await this.config.get<unknown>(MSS_ADMIN_PAYMENT_COMMANDS_KEY, false)) !== true) {
+      throw err(403, 'payment_commands_disabled');
+    }
     await this.assertActorAllowed(cmd);
 
     const replay = await this.replayIfSeen(cmd);

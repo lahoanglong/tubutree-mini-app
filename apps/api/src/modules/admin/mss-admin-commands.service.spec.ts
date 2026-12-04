@@ -15,7 +15,7 @@ const staffNote = (params: Record<string, unknown>, over?: Record<string, unknow
 
 interface Row { id: string; idempotencyKey: string; bodySha256: string; state: string; httpStatus: number | null; resultJson: unknown; updatedAt: Date }
 
-function setup(opts: { actors?: unknown; flag?: unknown; user?: Record<string, unknown> | null; rows?: Row[] } = {}) {
+function setup(opts: { actors?: unknown; payFlag?: unknown; flag?: unknown; user?: Record<string, unknown> | null; rows?: Row[] } = {}) {
   const rows: Row[] = opts.rows ?? [];
   const user = opts.user === undefined ? { id: 'tubu-u1', role: 'STAFF', isBlocked: false, mergedIntoId: null, staffPermissions: ['CSKH'] } : opts.user;
   const prisma = {
@@ -44,7 +44,7 @@ function setup(opts: { actors?: unknown; flag?: unknown; user?: Record<string, u
     },
   };
   const actors = opts.actors === undefined ? ['tubu-u1'] : opts.actors;
-  const config = { get: jest.fn(async (key: string, fb: unknown) => (key === 'mss.admin_commands_enabled' ? (opts.flag === undefined ? true : opts.flag) : key === 'mss.admin_command_actors' ? actors : fb)) };
+  const config = { get: jest.fn(async (key: string, fb: unknown) => (key === 'mss.admin_commands_enabled' ? (opts.flag === undefined ? true : opts.flag) : key === 'mss.admin_command_actors' ? actors : key === 'mss.admin_commands_payment_enabled' ? (opts.payFlag === undefined ? true : opts.payFlag) : fb)) };
   const admin = {
     changeOrderStatus: jest.fn().mockResolvedValue({ order: { id: 'o1', status: 'PACKED' }, changed: true }),
     confirmOrderPayment: jest.fn().mockResolvedValue({ ok: true, alreadyPaid: false, latePayment: false }),
@@ -240,6 +240,25 @@ describe('MssAdminCommandsService', () => {
 
   describe('order.confirm_payment (W337, chạm tiền)', () => {
     const acct = (role: string, perms: string[]) => ({ id: 'tubu-u1', role, isBlocked: false, mergedIntoId: null, staffPermissions: perms });
+
+    it.each([[false], [undefined], ['true'], [1]])('cờ thanh toán %p (cờ chung bật): 403 payment_commands_disabled, không đọc DB, không chạm tiền', async (payFlag) => {
+      const t = setup({ user: acct('ADMIN', []), payFlag: payFlag === undefined ? null : payFlag });
+      expect(await fail(t.svc.execute(pay()))).toEqual({ status: 403, error: 'payment_commands_disabled' });
+      expect(t.prisma.user.findUnique).not.toHaveBeenCalled();
+      expect(t.rows).toHaveLength(0);
+      expect(t.admin.confirmOrderPayment).not.toHaveBeenCalled();
+    });
+
+    it('cờ chung tắt, cờ thanh toán bật: vẫn 403 commands_disabled', async () => {
+      const t = setup({ user: acct('ADMIN', []), flag: false, payFlag: true });
+      expect((await fail(t.svc.execute(pay()))).error).toBe('commands_disabled');
+    });
+
+    it('cờ thanh toán tắt không ảnh hưởng đổi trạng thái và ghi chú', async () => {
+      const t = setup({ user: acct('ADMIN', []), payFlag: false });
+      expect((await t.svc.execute(status())).ok).toBe(true);
+      expect((await t.svc.execute(staffNote({ note: 'x', base_updated_at: null }, { idempotency_key: 'k_other_0123456789' }))).ok).toBe(true);
+    });
 
     it('ADMIN: số tiền khớp tổng đơn → confirmOrderPayment (byStaff false) kèm dấu vết MSS trong ghi chú, trả PAID', async () => {
       const t = setup({ user: acct('ADMIN', []) });
