@@ -1,4 +1,4 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { Prisma, type ReviewImageAiVerdict, type ReviewImageDecision } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
 import { SystemConfigService } from '../system-config/system-config.service';
@@ -11,6 +11,16 @@ const DECISIONS: readonly ReviewImageDecision[] = ['APPROVED', 'REJECTED'];
 const IMAGE_KEY_MAX = 500;
 const REASON_MAX = 300;
 const MODEL_MAX = 80;
+
+/** Trần số đánh giá có nhãn đọc một lần khi lọc hàng chờ. */
+const LABEL_SCAN_CAP = 3000;
+
+export interface ReviewImageLabel {
+  index: number;
+  aiVerdict: ReviewImageAiVerdict | null;
+  aiReason: string | null;
+  decision: ReviewImageDecision | null;
+}
 
 export type RecordAiOutcome = 'written' | 'kept_human_decision';
 
@@ -94,6 +104,54 @@ export class ReviewImageAssessmentService {
       ON CONFLICT ("reviewId", "imageKey") DO UPDATE SET
         "decision" = EXCLUDED."decision", "decidedBy" = EXCLUDED."decidedBy", "decidedAt" = EXCLUDED."decidedAt", "updatedAt" = EXCLUDED."updatedAt"
       RETURNING id`);
+  }
+
+  /** Cờ bật? Nơi gọi chỉ đọc (danh sách admin) dùng để không đổi payload khi cờ tắt, thay vì bắt 404. */
+  async isEnabled(): Promise<boolean> {
+    return (await this.config.get<unknown>(REVIEW_AI_IMAGE_SUGGEST_ENABLED_KEY, false)) === true;
+  }
+
+  /**
+   * Nút "Giữ ảnh": admin xác nhận ảnh dùng được, ghi APPROVED kèm người bấm. `index` và `key` là vị trí và dấu (`imageKeys[index]`) của ảnh admin đang xem:
+   * ảnh vừa đổi thì không khớp và trả 409, như gỡ ảnh. Gỡ và khôi phục vẫn đi bằng endpoint có sẵn; ảnh gỡ không còn trong `imageVersions` nên nhãn tự ẩn, khôi phục thì hiện lại.
+   */
+  async keep(actorId: string, reviewId: string, index: number, key: string): Promise<void> {
+    await this.assertEnabled();
+    const review = await this.prisma.review.findUnique({ where: { id: reviewId }, select: { imageVersions: true } });
+    if (!review) throw new NotFoundException('Không tìm thấy đánh giá.');
+    if (!Number.isInteger(index) || index < 0 || review.imageVersions[index] !== key) throw new ConflictException('Ảnh vừa được đổi. Hãy tải lại danh sách rồi thử lại.');
+    await this.decide(actorId, reviewId, key, 'APPROVED');
+  }
+
+  /** id đánh giá còn ít nhất một ảnh hiện có, AI gắn nhãn khớp và CHƯA có quyết định của người. Cờ tắt: rỗng. */
+  async reviewIdsByLabel(label: 'unsuitable' | 'needs_review' | 'any'): Promise<string[]> {
+    if (!(await this.isEnabled())) return [];
+    const verdicts: ReviewImageAiVerdict[] = label === 'unsuitable' ? ['UNSUITABLE'] : label === 'needs_review' ? ['NEEDS_REVIEW'] : ['NEEDS_REVIEW', 'UNSUITABLE'];
+    const rows = await this.prisma.$queryRaw<{ reviewId: string }[]>(Prisma.sql`
+      SELECT DISTINCT a."reviewId" FROM review_image_assessments a JOIN reviews r ON r."id" = a."reviewId"
+       WHERE a."decision" IS NULL AND a."aiVerdict" = ANY(${verdicts}::"ReviewImageAiVerdict"[]) AND a."imageKey" = ANY(r."imageVersions")
+       LIMIT ${LABEL_SCAN_CAP}`);
+    return [...new Set(rows.map((r) => r.reviewId))];
+  }
+
+  /** Nhãn của các đánh giá trên một trang, theo vị trí ảnh hiện tại (bỏ dòng của ảnh không còn). Không trả khoá ảnh hay người quyết. Cờ tắt: rỗng. */
+  async labelsForReviews(reviews: readonly { id: string; imageVersions: readonly string[] }[]): Promise<Map<string, ReviewImageLabel[]>> {
+    const out = new Map<string, ReviewImageLabel[]>();
+    if (reviews.length === 0 || !(await this.isEnabled())) return out;
+    const byId = new Map(reviews.map((r) => [r.id, r.imageVersions]));
+    const rows = await this.prisma.reviewImageAssessment.findMany({
+      where: { reviewId: { in: [...byId.keys()] } },
+      select: { reviewId: true, imageKey: true, aiVerdict: true, aiReason: true, decision: true },
+      orderBy: [{ reviewId: 'asc' }, { imageKey: 'asc' }],
+    });
+    for (const r of rows) {
+      const index = byId.get(r.reviewId)?.indexOf(r.imageKey) ?? -1;
+      if (index < 0) continue;
+      const list = out.get(r.reviewId) ?? [];
+      list.push({ index, aiVerdict: r.aiVerdict, aiReason: r.aiReason, decision: r.decision });
+      out.set(r.reviewId, list);
+    }
+    return out;
   }
 
   /** Chỉ dành cho admin (nơi gọi kiểm quyền). */
