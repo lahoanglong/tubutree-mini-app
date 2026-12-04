@@ -16,6 +16,7 @@ import { AFFILIATE_AUTO_WALLET_TRANSFER_KEY } from '../affiliate/affiliate-auto-
 import { STOREFRONT_REQUIRE_APPROVAL_KEY, STOREFRONT_SUBDOMAIN_ENABLED_KEY } from '../storefront/storefront-config';
 import { DEALER_BONUS_TIERS_KEY, dealerBonusTiersProblem } from './dealer-bonus-tiers-rule';
 import { WASTE_JSON_RULES, WASTE_RANGES } from '../waste-exchange/waste-config.keys';
+import { CHECKOUT_TRUST_STRIP_KEY } from './checkout-trust-strip';
 import { MSS_CONFIG_RANGES, MSS_JSON_RULES } from '../integrations/mss/mss-flag-keys';
 import { TET_LANDING_RULES } from '../campaigns/tet-landing';
 import { COUPON_ABUSE_RULES } from '../coupons/coupon-abuse';
@@ -344,6 +345,7 @@ export class SystemConfigService {
     'shipping.first_order_free_enabled': (value) => (typeof value === 'boolean' ? null : 'phải là true hoặc false'),
     // Cờ Góc Sống Xanh: bật thì bảng thưởng đánh giá lúc gửi ngừng, nên chuỗi "false" (truthy ở chỗ đọc lỏng) không được lưu.
     'reviews.green_corner_enabled': (value) => (typeof value === 'boolean' ? null : 'phải là true hoặc false'),
+    [CHECKOUT_TRUST_STRIP_KEY]: (value) => (typeof value === 'boolean' ? null : 'phải là true hoặc false'),
     'remarketing.cart_abandon_enabled': (value) => (typeof value === 'boolean' ? null : 'phải là true hoặc false'),
     [GIFT_TRIAL_ENABLED_KEY]: (value) => (typeof value === 'boolean' ? null : 'phải là true hoặc false'),
     'flashsale.green_hour_enabled': (value) => (typeof value === 'boolean' ? null : 'phải là true hoặc false'),

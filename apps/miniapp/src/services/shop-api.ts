@@ -378,6 +378,8 @@ export interface PublicConfig {
   seasonalTheme?: string;
   /** Cờ khối 12.12 Trang chủ: cùng nghĩa với `PublicConfig.sale1212Enabled` ở app-core. Thiếu khi API cũ → như tắt. */
   sale1212Enabled?: boolean;
+  /** Cờ `checkout.trust_strip_enabled`: dải cam kết ở thanh toán (cùng nghĩa với app-core). Thiếu khi API cũ → tắt. */
+  checkoutTrustStrip?: boolean;
 }
 export const getPublicConfig = async () =>
   (await takePublicBlock('publicConfig')) ?? api.get<PublicConfig>('/config/public').then((r) => r.data);

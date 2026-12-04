@@ -22,6 +22,7 @@ import { SEARCH_FUZZY_FLAG } from '../catalog/search-fuzzy';
 import { REFILL_REMINDER_ENABLED_KEY, REFILL_REMINDER_ZNS_KEY } from '../notifications/refill-reminder.rules';
 import { REPURCHASE_DUE_CARD_ENABLED_KEY } from '../orders/repurchase-due.rules';
 import { MOBILE_MINIAPP_REDIRECT_KEY } from '../system-config/mobile-miniapp-redirect';
+import { CHECKOUT_TRUST_STRIP_KEY } from '../system-config/checkout-trust-strip';
 import { ZALO_LINK_PUBLIC_KEY, ZALO_LINK_TESTER_ID, ZALO_LINK_TESTER_IDS_KEY, ZALO_LINK_TESTER_IDS_MAX } from '../system-config/zalo-link-public';
 import { GOODWILL_OA_ENABLED_KEY } from '../loyalty/goodwill-oa-switch';
 import { SEASONAL_THEME_KEY, SEASONAL_THEMES } from '../system-config/seasonal-theme';
@@ -300,6 +301,7 @@ const RULES: Record<string, (key: string, v: unknown) => void> = {
   [MOBILE_MINIAPP_REDIRECT_KEY]: assertBoolean,
   // Web đọc đúng boolean true (public-config.ts). Chưa có dòng DB (mặc định trong mã là tắt): luật ở đây cho admin bật được khi Zalo đã duyệt.
   [ZALO_LINK_PUBLIC_KEY]: assertBoolean,
+  [CHECKOUT_TRUST_STRIP_KEY]: assertBoolean,
   // Chưa có dòng DB (mặc định trong mã là []): luật ở đây cho admin thêm tài khoản thử nghiệm khi cờ trên còn tắt.
   [ZALO_LINK_TESTER_IDS_KEY]: assertZaloTesterIds,
   // Công tắc tin Zalo OA báo tặng thiện chí: chưa có dòng DB (mặc định trong mã là bật); API chỉ coi đúng false là tắt nên chặn chuỗi "false" lúc lưu.

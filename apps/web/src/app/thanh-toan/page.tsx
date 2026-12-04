@@ -44,6 +44,7 @@ import { checkoutPlaceHint, checkoutTotalText, markTransferOrderPlaced, paymentM
 import { draftAddressId, resolveCheckoutAddressId, saveCheckoutDraft, takeCheckoutDraft, type CheckoutDraft } from '@tubutree/app-core/commerce/checkout-draft';
 import { CART_WAITING_KEY } from '@tubutree/app-core/cart-waiting';
 import { fillCopy } from '@tubutree/app-core/shop-copy';
+import { checkoutPriceVatNote, checkoutTrustStrip } from '@tubutree/app-core/commerce/checkout-trust';
 import { shippingRowView } from '@tubutree/app-core/checkout-pickup-view';
 import { visibleGifts } from '@tubutree/app-core/checkout-pickup-state';
 import { couponNoticeText } from '@tubutree/app-core/coupon-min-order';
@@ -206,6 +207,8 @@ export default function CheckoutPage() {
   const shippingEta = configQ.data?.shippingEta;
   // Cờ `checkout.gift_wrap_enabled`: tắt hoặc API cũ thì không có ô và không gửi giftWrap (máy chủ từ chối giftWrap khi cờ tắt).
   const giftWrapOpen = configQ.data?.giftWrapEnabled === true;
+  const trustStrip = checkoutTrustStrip({ enabled: configQ.data?.checkoutTrustStrip, returnWindowDays: configQ.data?.returnWindowDays, hotline: configQ.data?.support?.hotline });
+  const vatNote = checkoutPriceVatNote();
 
   // Mua một phần giỏ: giỏ ghi nhớ các dòng đã chọn ở sessionStorage (tải lại trang thanh toán không được âm thầm
   // chuyển sang tính tiền cả giỏ). Chỉ đối chiếu với giỏ thật khi đã tải xong để không xoá nhầm lựa chọn.
@@ -1262,6 +1265,14 @@ export default function CheckoutPage() {
           <p role="status" className="sr-only">
             {recalculating ? fillCopy('checkout.recalculating') : ''}
           </p>
+          {vatNote && <p data-ds="checkout-vat-note" className="mt-1 text-caption text-[color:var(--color-text-secondary)]">{vatNote}</p>}
+          {trustStrip && (
+            <ul data-ds="checkout-trust-strip" aria-label={trustStrip.groupAria} className="mt-2 flex flex-wrap gap-x-3 gap-y-0.5 text-caption text-[color:var(--color-text-secondary)]">
+              {trustStrip.items.map((it) => (
+                <li key={it.key}>{it.text}</li>
+              ))}
+            </ul>
+          )}
           {quote && quote.pointsEarned > 0 && (
             <p className="mt-1 flex items-center gap-1 text-caption text-success-fg">
               <Sprout size={13} aria-hidden="true" />

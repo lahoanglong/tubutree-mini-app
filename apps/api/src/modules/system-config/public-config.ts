@@ -25,6 +25,7 @@ import { REFILL_FIRST_ENABLED_KEY } from '../catalog/refill/refill-pairs';
 import { MSS_ORDER_CONSENT_PRECHECKED_KEY, TUBU_ZALO_PHONE_DEFAULT, TUBU_ZALO_PHONE_KEY, orderZaloGateOpen, tubuZaloPhoneOf, type OrderZaloGate } from './order-zalo-config';
 import { REFERRAL_VIRAL_ENABLED_KEY } from '../referral/viral-config';
 import { MOBILE_MINIAPP_REDIRECT_KEY } from './mobile-miniapp-redirect';
+import { CHECKOUT_TRUST_STRIP_KEY } from './checkout-trust-strip';
 import { ZALO_LINK_PUBLIC_KEY } from './zalo-link-public';
 import { emailLoginConfigured, googleLoginConfigured, turnstileSiteKey } from '../auth/web-login/web-login-config';
 import { SALE_1212_ENABLED_KEY } from '../campaigns/sale-1212';
@@ -149,6 +150,7 @@ export async function buildPublicConfig(config: SystemConfigService, loadTiers: 
     seasonalTheme,
     zaloLinkPublic,
     sale1212Home,
+    checkoutTrustStrip,
   ] = await Promise.all([
     config.get<number>('shipping.free_threshold', FREE_SHIP_THRESHOLD_DEFAULT),
     config.get<number>('subscribe.discount_pct', 0.12),
@@ -212,6 +214,7 @@ export async function buildPublicConfig(config: SystemConfigService, loadTiers: 
     config.get<unknown>(SEASONAL_THEME_KEY, SEASONAL_THEME_FALLBACK),
     config.get<unknown>(ZALO_LINK_PUBLIC_KEY, false),
     config.get<unknown>(SALE_1212_ENABLED_KEY, false),
+    config.get<unknown>(CHECKOUT_TRUST_STRIP_KEY, false),
   ]);
   const zaloGate = orderZaloGate?.();
   return {
@@ -330,6 +333,8 @@ export async function buildPublicConfig(config: SystemConfigService, loadTiers: 
     zaloLinkPublic: zaloLinkPublic === true,
     // Khối 12.12 Trang chủ (tubu-w140): chỉ boolean true mới bật; Trang chủ chỉ gọi `GET /campaigns/sale-1212` khi cờ này bật, nên tắt thì không thêm request.
     sale1212Enabled: sale1212Home === true,
+    // Dải cam kết ở trang thanh toán (tubu-w384): chỉ boolean true mới bật; tắt thì trang thanh toán không thêm gì.
+    checkoutTrustStrip: checkoutTrustStrip === true,
   };
 }
 

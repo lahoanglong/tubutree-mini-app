@@ -498,6 +498,10 @@ export const SHOP_COPY: Record<string, string> = {
   'checkout.addressFix': 'Sửa địa chỉ giao hàng rồi đặt hàng.',
   'checkout.totalPending': 'Chưa tính',
   'checkout.shipNeedsAddress': 'Nhập địa chỉ để tính phí',
+  // Dải cam kết ở thanh toán (cờ checkout.trust_strip_enabled, tắt mặc định). Số ngày đổi trả lấy từ cấu hình công khai (returns.window_days), không gõ cứng.
+  'checkout.trust.groupAria': 'Cam kết khi đặt hàng',
+  'checkout.trust.inspect': 'Kiểm tra hàng khi nhận',
+  'checkout.trust.hotline': 'Hotline {phone}',
   // Chưa có địa chỉ mà đã ước tính được phí kiện Tubu (cùng hàm tính phí của báo giá).
   'checkout.shipEstimateValue': '{fee} (ước tính)',
   'checkout.calculating': 'Đang tính…',

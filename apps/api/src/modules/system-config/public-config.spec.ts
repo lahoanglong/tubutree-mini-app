@@ -332,3 +332,11 @@ describe('buildPublicConfig — zaloLinkPublic (tubu-w80-01, auth.zalo_link_publ
     expect(JSON.stringify(cfg)).not.toContain('cmh8x2k9p0001qz7l3v5a1b2c');
   });
 });
+
+describe('buildPublicConfig — checkoutTrustStrip (tubu-w384, checkout.trust_strip_enabled)', () => {
+  it('chưa có dòng: false; chỉ boolean true thật mới bật', async () => {
+    expect((await build({})).checkoutTrustStrip).toBe(false);
+    expect((await build({ 'checkout.trust_strip_enabled': true })).checkoutTrustStrip).toBe(true);
+    for (const bad of ['true', 1, 'on', null]) expect((await build({ 'checkout.trust_strip_enabled': bad })).checkoutTrustStrip).toBe(false);
+  });
+});

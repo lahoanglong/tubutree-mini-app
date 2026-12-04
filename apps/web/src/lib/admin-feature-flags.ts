@@ -290,6 +290,14 @@ export const FEATURE_FLAGS: FeatureFlag[] = [
     offWarning: 'Ô gói quà ẩn khỏi thanh toán. Đơn đã đặt kèm gói quà vẫn giữ dòng "Gói quà" trong ghi chú để kho gói.',
   },
   {
+    key: 'checkout.trust_strip_enabled',
+    label: 'Dải cam kết ở thanh toán',
+    description: 'Thanh toán (Mini App và web) có một dòng nhỏ dưới tổng tiền: đổi trả trong N ngày (lấy từ số ngày đổi trả đang cấu hình), kiểm tra hàng khi nhận, hotline. Không đổi tổng tiền hay cách tính.',
+    fallback: false,
+    onWarning: 'Khách thấy lời hứa đổi trả và kiểm hàng ngay ở bước trả tiền. Chỉ bật khi chính sách đổi trả và hotline đúng với thực tế.',
+    offWarning: 'Dải cam kết ẩn khỏi thanh toán.',
+  },
+  {
     key: 'reviews.reminder_card_enabled',
     label: 'Thẻ nhắc "Đánh giá món đã mua" trong hộp thông báo',
     description: 'Hộp thông báo (Mini App và web) hiện một thẻ ở đầu danh sách khi có đơn đã giao đủ 3 ngày (không quá 14 ngày) mà khách còn món chưa đánh giá: nêu tối đa 3 món, chạm một món là mở đúng form đánh giá của món đó. Chỉ tính tại chỗ khi khách mở hộp thông báo, KHÔNG gửi Zalo, email hay SMS.',

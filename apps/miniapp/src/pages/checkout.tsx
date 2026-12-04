@@ -56,6 +56,7 @@ import { EmptyState, ErrorState } from '../components/ui/empty-state';
 import { useLockedMutation } from '../components/game/use-locked-mutation';
 import { formatVnd } from '../utils/format';
 import { usePublicConfig } from '../hooks/use-public-config';
+import { checkoutPriceVatNote, checkoutTrustStrip } from '@tubutree/app-core/commerce/checkout-trust';
 import { GIFT_WRAP_COPY, giftWrapBody } from '@tubutree/app-core/gift-wrap-copy';
 import { trackRecycleStep } from '../services/recycle-funnel';
 import { checkoutEtaLabel, etaSchedule } from '@tubutree/app-core/shipping-eta';
@@ -145,6 +146,8 @@ export default function CheckoutPage() {
   const publicConfig = usePublicConfig();
   // Cờ `checkout.gift_wrap_enabled`: tắt hoặc API cũ thì không có ô và không gửi giftWrap (máy chủ từ chối giftWrap khi cờ tắt).
   const giftWrapOpen = publicConfig.isLoaded && publicConfig.giftWrapEnabled === true;
+  const trustStrip = checkoutTrustStrip({ enabled: publicConfig.isLoaded ? publicConfig.checkoutTrustStrip : undefined, returnWindowDays: publicConfig.isLoaded ? publicConfig.returnWindowDays : undefined, hotline: publicConfig.isLoaded ? publicConfig.support?.hotline : undefined });
+  const vatNote = checkoutPriceVatNote();
   const [voucherSheetOpen, setVoucherSheetOpen] = useState(false);
   // Mã từ link chỉ khoá ô nhập khi máy chủ đã xác nhận là mã CTV; mã khách thường (nút chia sẻ sản phẩm) bị máy chủ bỏ qua nên
   // không được hiện như "đang mua qua link giới thiệu". Chưa biết (null) vẫn gửi kèm đơn để máy chủ tự quyết: lỗi mạng lúc chạm không được làm CTV mất công.
@@ -1480,6 +1483,14 @@ export default function CheckoutPage() {
           </>
         )}
       </Box>
+      {vatNote && <Box mt={1}><Text variant="caption" tone="secondary" as="div" data-ds="checkout-vat-note">{vatNote}</Text></Box>}
+      {trustStrip && (
+        <Box data-ds="checkout-trust-strip" role="group" aria-label={trustStrip.groupAria} flex mt={2} style={{ flexWrap: 'wrap', columnGap: 'var(--space-inline-md)', rowGap: 'var(--space-inline-xs)' }}>
+          {trustStrip.items.map((it) => (
+            <Text key={it.key} variant="caption" tone="secondary" as="span">{it.text}</Text>
+          ))}
+        </Box>
+      )}
       {/* Chữ chỉ cho trình đọc màn hình, đặt ngoài thẻ tóm tắt vì thẻ là nút (con của nút không được đọc như vùng báo). Khung relative giữ span
           tuyệt đối trong khung cuộn của trang: không có nó span bám vào body và body cuộn được thêm một đoạn. */}
       <div style={{ position: 'relative' }}>
