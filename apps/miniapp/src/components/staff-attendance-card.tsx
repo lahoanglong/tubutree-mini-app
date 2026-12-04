@@ -28,7 +28,7 @@ import { closeAfterFresh, settleWithin } from '../utils/settle-within';
 const TIME_RE = /^\d{1,2}:\d{2}$/;
 
 /**
- * Vào ca, ra ca và heartbeat cần token vị trí của Zalo nên chỉ làm được trong Mini App; website chỉ xem được trạng thái
+ * Vào ca, ra ca và heartbeat cần token vị trí của Zalo nên làm trong Mini App; website chỉ chấm công được khi cờ attendance.web_checkin_enabled bật và máy ở Wi-Fi công ty
  * (apps/web/src/components/staff/today-card.tsx). Phần còn lại của màn nhân sự (xếp ca, lương) đã chuyển sang website.
  */
 export function StaffAttendanceCard() {

@@ -5,6 +5,7 @@ import { MapPin } from 'lucide-react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { acceptLocationConsent, checkin, checkout, getLocationConsent, heartbeat, type AttendanceStatus } from '@tubutree/app-core/api/attendance';
 import { attendanceStatusQuery } from '@tubutree/app-core/queries/attendance';
+import { ApiError } from '@/lib/client-api';
 import { coreHttp } from '@/lib/core-http';
 import { getBrowserPosition } from '@/lib/browser-location';
 import { isoToVnHHMM } from '@/lib/week';
@@ -19,31 +20,51 @@ import { errText } from './staff-shell';
 export const WEB_HEARTBEAT_MS = 3 * 60 * 1000;
 export const WEB_HEARTBEAT_MAX_FAILS = 3;
 
+/** Ca mở trên TAB NÀY (sessionStorage theo tab): chỉ tab đó được gửi heartbeat. Ca mở ở Mini App hay tab khác không bị web gửi vị trí máy tính vào. */
+const OPENED_KEY = 'tt-web-checkin-session';
+const rememberOpened = (id: string | null) => {
+  try {
+    if (id) window.sessionStorage.setItem(OPENED_KEY, id);
+    else window.sessionStorage.removeItem(OPENED_KEY);
+  } catch {
+    /* trình duyệt chặn sessionStorage: không heartbeat, ca vẫn chạy tới hết ca */
+  }
+};
+const openedHere = (id: string): boolean => {
+  try {
+    return window.sessionStorage.getItem(OPENED_KEY) === id;
+  } catch {
+    return false;
+  }
+};
+
 const messageOf = (e: unknown) => (e instanceof Error && e.message ? e.message : errText(e));
 
 /**
  * Heartbeat của ca đang mở trên web: mỗi 3 phút đọc vị trí rồi gửi. Máy chủ tự ra ca khi ra khỏi vùng (`closed`). Quá `WEB_HEARTBEAT_MAX_FAILS` nhịp lỗi
  * liên tiếp (mất vị trí, mất mạng, bị từ chối) thì DỪNG và báo một lần; nhịp thành công đặt lại bộ đếm. Rời trang hay ra ca thì dừng ngay.
  */
-function useWebHeartbeat(openId: string | null, enabled: boolean, onClosed: () => void) {
+function useWebHeartbeat(openId: string | null, enabled: boolean, onClosed: (autoClosed: boolean) => void) {
   const [stopped, setStopped] = useState<string | null>(null);
   const onClosedRef = useRef(onClosed);
   onClosedRef.current = onClosed;
   useEffect(() => {
     setStopped(null);
-    if (!openId || !enabled) return;
+    if (!openId || !enabled || !openedHere(openId)) return;
     let alive = true;
     let fails = 0;
     const timer = setInterval(async () => {
+      // Tab ẩn bị trình duyệt làm chậm/định vị lệch: bỏ nhịp này (máy chủ không tự đóng ca vì thiếu nhịp).
+      if (typeof document !== 'undefined' && document.hidden) return;
       try {
         const loc = await getBrowserPosition();
         if (!alive) return;
         const r = await heartbeat(coreHttp, loc);
         if (!alive) return;
         fails = 0;
-        if (r.closed) {
+        if (r.closed || r.open === false) {
           clearInterval(timer);
-          onClosedRef.current();
+          onClosedRef.current(Boolean(r.closed));
         }
       } catch (e) {
         if (!alive) return;
@@ -64,9 +85,18 @@ function useWebHeartbeat(openId: string | null, enabled: boolean, onClosed: () =
 
 type Shift = AttendanceStatus['shifts'][number];
 
-/** Ca chưa kết thúc đầu tiên trong ngày (theo giờ đã duyệt nếu có); không còn ca thì null. */
-export function nextShift(shifts: Shift[], now = Date.now()): Shift | null {
-  return shifts.find((s) => new Date(s.approvedEnd ?? s.endAt).getTime() > now) ?? null;
+/** Các ca hôm nay chưa kết thúc (theo giờ đã duyệt nếu có), mỗi ca một nút Vào ca như Mini App: nhân viên tự chọn đúng ca mình vào. */
+export function openableShifts(shifts: Shift[], now = Date.now()): Shift[] {
+  return shifts.filter((s) => new Date(s.approvedEnd ?? s.endAt).getTime() > now);
+}
+
+function EnterShiftButton({ shift, disabled, onEnter }: { shift: Shift; disabled: boolean; onEnter: (id: string) => Promise<unknown> }) {
+  const lock = usePressLock(() => onEnter(shift.id));
+  return (
+    <button type="button" onClick={lock.press} aria-busy={lock.busy || undefined} disabled={lock.busy || disabled} className={`${ui.btnPrimary} w-full`}>
+      Vào ca {isoToVnHHMM(shift.approvedStart ?? shift.startAt)}–{isoToVnHHMM(shift.approvedEnd ?? shift.endAt)}
+    </button>
+  );
 }
 
 /**
@@ -100,36 +130,44 @@ export function TodayCard() {
   });
   const inM = useMutation({
     mutationFn: async (shiftId: string) => checkin(coreHttp, { shiftId, ...(await getBrowserPosition()) }),
-    onSuccess: () => {
+    onSuccess: (data) => {
+      rememberOpened(data.sessionId);
       setNotice({ text: 'Đã vào ca.', tone: 'ok' });
       return refresh();
     },
-    onError: (e) => setNotice({ text: messageOf(e), tone: 'err' }),
+    onError: (e) => {
+      setNotice({ text: messageOf(e), tone: 'err' });
+      // Cờ đồng ý vừa bật khi tab đang mở: tải lại trạng thái đồng ý để hiện hộp đồng ý.
+      if (e instanceof ApiError && e.code === 'staff_consent_required') void qc.invalidateQueries({ queryKey: ['staff-location-consent'] });
+    },
   });
   const outM = useMutation({
     mutationFn: () => checkout(coreHttp),
     onSuccess: () => {
+      rememberOpened(null);
       setNotice({ text: 'Đã ra ca.', tone: 'ok' });
       return refresh();
     },
-    onError: (e) => setNotice({ text: messageOf(e), tone: 'err' }),
+    onError: (e) => {
+      setNotice({ text: messageOf(e), tone: 'err' });
+      // Ca đã đóng ở nơi khác (Mini App, admin, hết ca): tải lại để màn khớp thực tế.
+      void refresh();
+    },
   });
-  const press = usePressLock();
   const run = (m: () => Promise<unknown>) => {
     setNotice(null);
     return m().catch(() => undefined);
   };
-  const inLock = usePressLock(() => run(() => inM.mutateAsync(nextShift(todayShifts)!.id)));
   const outLock = usePressLock(() => run(() => outM.mutateAsync()));
   const acceptLock = usePressLock(() => run(() => accept.mutateAsync()));
-  void press;
 
-  const heartbeatStopped = useWebHeartbeat(open?.id ?? null, webCheckin, () => {
-    setNotice({ text: 'Đã tự ra ca (ra khỏi vùng công ty).', tone: 'ok' });
+  const heartbeatStopped = useWebHeartbeat(open?.id ?? null, webCheckin, (autoClosed) => {
+    if (autoClosed) setNotice({ text: 'Đã tự ra ca (ra khỏi vùng công ty).', tone: 'ok' });
+    rememberOpened(null);
     void refresh();
   });
 
-  const target = nextShift(todayShifts);
+  const enterable = openableShifts(todayShifts);
 
   return (
     <section aria-label="Chấm công hôm nay" className={`p-4 ${skin.card}`}>
@@ -186,11 +224,9 @@ export function TodayCard() {
             <button type="button" onClick={outLock.press} aria-busy={outLock.busy || undefined} disabled={outLock.busy} className={`${ui.btnPrimary} w-full`}>
               Ra ca
             </button>
-          ) : target ? (
-            <button type="button" onClick={inLock.press} aria-busy={inLock.busy || undefined} disabled={inLock.busy || consentBlocks || consentQ.isPending} className={`${ui.btnPrimary} w-full`}>
-              Vào ca {isoToVnHHMM(target.approvedStart ?? target.startAt)}–{isoToVnHHMM(target.approvedEnd ?? target.endAt)}
-            </button>
-          ) : null}
+          ) : (
+            enterable.map((sh) => <EnterShiftButton key={sh.id} shift={sh} disabled={consentBlocks || consentQ.isPending || inM.isPending} onEnter={(id) => run(() => inM.mutateAsync(id))} />)
+          )}
           {notice && (notice.tone === 'err' ? <p role="alert" className={ui.error}>{notice.text}</p> : <p role="status" className="text-sm font-medium text-success-fg">{notice.text}</p>)}
           {heartbeatStopped && <p role="alert" className={ui.error}>{heartbeatStopped}</p>}
         </div>

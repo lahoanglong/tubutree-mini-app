@@ -35,7 +35,7 @@ vi.mock('@/lib/browser-location', async (orig) => {
 });
 
 import { ApiError } from '@/lib/client-api';
-import { TodayCard, WEB_HEARTBEAT_MAX_FAILS, WEB_HEARTBEAT_MS, nextShift } from './today-card';
+import { TodayCard, WEB_HEARTBEAT_MAX_FAILS, WEB_HEARTBEAT_MS, openableShifts } from './today-card';
 
 let mounted: Rendered[] = [];
 const iso = (h: number) => new Date(Date.now() + h * 3_600_000).toISOString();
@@ -58,6 +58,7 @@ const press = async (r: Rendered, text: string) => {
 };
 
 beforeEach(() => {
+  window.sessionStorage.clear();
   m.calls.length = 0;
   m.fail = {};
   m.pos.mode = 'ok';
@@ -154,6 +155,7 @@ describe('TodayCard (TB-87)', () => {
 
   it('heartbeat mỗi 3 phút; 3 nhịp lỗi liên tiếp thì DỪNG và báo, không gọi thêm', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
+    window.sessionStorage.setItem('tt-web-checkin-session', 'se1');
     m.data['GET /staff/attendance/status'] = { shifts: [SHIFT], openSession: OPEN, webCheckin: true };
     const r = await mount();
     await act(async () => vi.advanceTimersByTimeAsync(WEB_HEARTBEAT_MS));
@@ -167,6 +169,7 @@ describe('TodayCard (TB-87)', () => {
 
   it('heartbeat báo closed (máy chủ tự ra ca): báo và tải lại trạng thái, dừng nhịp', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
+    window.sessionStorage.setItem('tt-web-checkin-session', 'se1');
     m.data['GET /staff/attendance/status'] = { shifts: [SHIFT], openSession: OPEN, webCheckin: true };
     m.data['POST /staff/attendance/heartbeat'] = { open: false, closed: true, reason: 'OUT_OF_RANGE' };
     const r = await mount();
@@ -185,11 +188,74 @@ describe('TodayCard (TB-87)', () => {
   });
 });
 
-describe('nextShift', () => {
-  it('ca chưa kết thúc đầu tiên; hết ca thì null', () => {
+describe('TodayCard: sửa theo review Opus', () => {
+  it('nhiều ca: mỗi ca một nút, bấm ca 2 gửi đúng shiftId', async () => {
+    const S2 = { ...SHIFT, id: 'sh2', startAt: iso(4), endAt: iso(8) };
+    m.data['GET /staff/attendance/status'] = { shifts: [SHIFT, S2], openSession: null, webCheckin: true };
+    const r = await mount();
+    const btns = [...r.container.querySelectorAll('button')].filter((b) => b.textContent?.includes('Vào ca'));
+    expect(btns).toHaveLength(2);
+    await act(async () => click(btns[1]!));
+    await flush(10);
+    expect((m.calls.find((c) => c.path === '/staff/attendance/checkin')!.body as { shiftId: string }).shiftId).toBe('sh2');
+  });
+
+  it('ca mở ở nơi khác (không phải tab này): KHÔNG gửi heartbeat', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    m.data['GET /staff/attendance/status'] = { shifts: [SHIFT], openSession: OPEN, webCheckin: true };
+    await mount();
+    await act(async () => vi.advanceTimersByTimeAsync(WEB_HEARTBEAT_MS * 2));
+    expect(m.calls.some((c) => c.path === '/staff/attendance/heartbeat')).toBe(false);
+  });
+
+  it('tab ẩn: bỏ nhịp heartbeat', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    window.sessionStorage.setItem('tt-web-checkin-session', 'se1');
+    m.data['GET /staff/attendance/status'] = { shifts: [SHIFT], openSession: OPEN, webCheckin: true };
+    const spy = vi.spyOn(document, 'hidden', 'get').mockReturnValue(true);
+    await mount();
+    await act(async () => vi.advanceTimersByTimeAsync(WEB_HEARTBEAT_MS * 2));
+    expect(m.calls.some((c) => c.path === '/staff/attendance/heartbeat')).toBe(false);
+    spy.mockRestore();
+  });
+
+  it('heartbeat trả open:false (ca đã đóng nơi khác): dừng nhịp, tải lại trạng thái', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    window.sessionStorage.setItem('tt-web-checkin-session', 'se1');
+    m.data['GET /staff/attendance/status'] = { shifts: [SHIFT], openSession: OPEN, webCheckin: true };
+    m.data['POST /staff/attendance/heartbeat'] = { open: false };
+    await mount();
+    const before = m.calls.filter((c) => c.path === '/staff/attendance/status').length;
+    await act(async () => vi.advanceTimersByTimeAsync(WEB_HEARTBEAT_MS));
+    await act(async () => vi.advanceTimersByTimeAsync(WEB_HEARTBEAT_MS * 2));
+    expect(m.calls.filter((c) => c.path === '/staff/attendance/heartbeat')).toHaveLength(1);
+    expect(m.calls.filter((c) => c.path === '/staff/attendance/status').length).toBeGreaterThan(before);
+  });
+
+  it('ra ca lỗi (ca đã đóng nơi khác): báo lỗi và tải lại trạng thái', async () => {
+    m.data['GET /staff/attendance/status'] = { shifts: [SHIFT], openSession: OPEN, webCheckin: true };
+    m.fail['POST /staff/attendance/checkout'] = new ApiError('Không có ca đang mở.', 400, 'BAD_REQUEST');
+    const r = await mount();
+    const before = m.calls.filter((c) => c.path === '/staff/attendance/status').length;
+    await press(r, 'Ra ca');
+    expect(r.container.querySelector('[role="alert"]')).not.toBeNull();
+    expect(m.calls.filter((c) => c.path === '/staff/attendance/status').length).toBeGreaterThan(before);
+  });
+
+  it('vào ca bị từ chối vì thiếu đồng ý (cờ bật khi tab mở): tải lại trạng thái đồng ý', async () => {
+    m.fail['POST /staff/attendance/checkin'] = new ApiError('Cần đồng ý.', 403, 'staff_consent_required');
+    const r = await mount();
+    const before = m.calls.filter((c) => c.path === '/staff/consent/location').length;
+    await press(r, 'Vào ca');
+    expect(m.calls.filter((c) => c.path === '/staff/consent/location').length).toBeGreaterThan(before);
+  });
+});
+
+describe('openableShifts', () => {
+  it('chỉ ca chưa kết thúc; hết ca thì rỗng', () => {
     const past = { ...SHIFT, id: 'a', endAt: iso(-2) } as never;
-    expect(nextShift([past, SHIFT as never])?.id).toBe('sh1');
-    expect(nextShift([past])).toBeNull();
-    expect(nextShift([])).toBeNull();
+    expect(openableShifts([past, SHIFT as never]).map((x) => x.id)).toEqual(['sh1']);
+    expect(openableShifts([past])).toEqual([]);
+    expect(openableShifts([])).toEqual([]);
   });
 });
