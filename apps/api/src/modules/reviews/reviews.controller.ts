@@ -11,7 +11,6 @@ import { ReviewHelpfulService } from './review-helpful.service';
 import { ReviewShopReplyService } from './review-shop-reply.service';
 import { ReviewsService } from './reviews.service';
 import { ReviewReminderService } from './review-reminder.service';
-import { Throttle } from '@nestjs/throttler';
 import { CreateReviewDto, ImportExternalReviewsDto, PublicReviewsQuery, ReviewUploadSignatureDto } from './dto/review.dto';
 
 class VisibilityDto {

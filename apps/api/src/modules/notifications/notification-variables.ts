@@ -212,7 +212,6 @@ export const VARIABLE_LABELS: Readonly<Record<string, string>> = {
   product_slug: 'đường dẫn trang sản phẩm',
   product_id: 'mã sản phẩm (hệ thống dùng để không báo lại)',
   product: 'tên sản phẩm',
-  product_slug: 'đường dẫn trang sản phẩm',
   bottle: 'tên chai khách đã nhận',
   product_name: 'tên sản phẩm',
   quarter: 'quý',

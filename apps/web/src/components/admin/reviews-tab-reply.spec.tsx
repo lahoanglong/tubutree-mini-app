@@ -23,6 +23,8 @@ function server(rows: () => unknown[], write?: (call: Call) => { status?: number
   vi.stubGlobal(
     'fetch',
     vi.fn(async (url: string, init?: RequestInit) => {
+      // Thẻ phễu đánh giá của release #6 (W206) cũng gọi API: trả { enabled: false } (thẻ tự ẩn) và KHÔNG ghi vào `calls`, như các spec khác của tab này.
+      if (url.includes('/admin/reports/review-funnel')) return new Response(JSON.stringify({ enabled: false }), { status: 200, headers: { 'Content-Type': 'application/json' } });
       const method = init?.method ?? 'GET';
       const call: Call = { url, method, body: init?.body ? JSON.parse(String(init.body)) : undefined };
       calls.push(call);
@@ -48,7 +50,7 @@ describe('ReviewsTab: trả lời của shop (W208)', () => {
     const calls = server(() => [row()]);
     const c = await mount();
     click(byText(c, 'button', 'Trả lời'));
-    const box = c.querySelector<HTMLTextAreaElement>('textarea')!;
+    const box = c.querySelector<HTMLTextAreaElement>('textarea[id^="reply-"]')!;
     expect(byText(c, 'button', 'Đăng')!.hasAttribute('disabled')).toBe(true); // chữ trống
     typeInto(box, 'Cảm ơn bạn đã tin dùng ạ');
     click(byText(c, 'button', 'Đăng'));
@@ -66,7 +68,7 @@ describe('ReviewsTab: trả lời của shop (W208)', () => {
     expect(c.textContent).toContain('Chữ cũ');
     expect(byText(c, 'button', 'Trả lời')).toBeNull();
     click(byText(c, 'button', 'Sửa trả lời'));
-    expect(c.querySelector<HTMLTextAreaElement>('textarea')!.value).toBe('Chữ cũ');
+    expect(c.querySelector<HTMLTextAreaElement>('textarea[id^="reply-"]')!.value).toBe('Chữ cũ');
     expect(c.textContent).toContain('5 / 1.000'.replace('5', '6'));
   });
 
@@ -107,18 +109,18 @@ describe('ReviewsTab: trả lời của shop (W208)', () => {
     server(() => [row()], () => ({ status: 404, body: { message: 'Not Found' } }));
     const c = await mount();
     click(byText(c, 'button', 'Trả lời'));
-    typeInto(c.querySelector('textarea'), 'Chữ dài đã soạn');
+    typeInto(c.querySelector('textarea[id^="reply-"]'), 'Chữ dài đã soạn');
     click(byText(c, 'button', 'Đăng'));
     await flush(4);
     expect(c.querySelector('[role="alert"]')!.textContent).toContain('Trả lời đánh giá đang tắt');
-    expect(c.querySelector<HTMLTextAreaElement>('textarea')!.value).toBe('Chữ dài đã soạn');
+    expect(c.querySelector<HTMLTextAreaElement>('textarea[id^="reply-"]')!.value).toBe('Chữ dài đã soạn');
   });
 
   it('lỗi 400 của máy chủ (vd có đường dẫn) hiện đúng lời máy chủ', async () => {
     server(() => [row()], () => ({ status: 400, body: { message: 'Chưa hỗ trợ đường dẫn trong phản hồi.' } }));
     const c = await mount();
     click(byText(c, 'button', 'Trả lời'));
-    typeInto(c.querySelector('textarea'), 'xem abc.com');
+    typeInto(c.querySelector('textarea[id^="reply-"]'), 'xem abc.com');
     click(byText(c, 'button', 'Đăng'));
     await flush(4);
     expect(c.querySelector('[role="alert"]')!.textContent).toContain('Chưa hỗ trợ đường dẫn trong phản hồi.');
