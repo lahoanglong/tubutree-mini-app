@@ -9,7 +9,7 @@ import { describe, expect, it } from 'vitest';
  */
 const OLD_STYLE_TONE = /(?:[òóỏõọ][ae]|[ùúủũụ]y)(?![\p{L}])/u;
 const PLACE_NAMES = /Thanh Hóa|Khánh Hòa/g;
-const SHORT_CLOCK = /\b\d{1,2}h\d{2}\b|\b\d{1,2}h (?:sáng|chiều|tối|trưa|đêm)\b/u;
+const SHORT_CLOCK = /\b\d{1,2}h\d{2}\b|\b\d{1,2}h (?:sáng|chiều|tối|trưa|đêm)\b|(?:đến|lúc) \d{1,2}h\b/u;
 const NOT_CLOCK_LINE = /<path\b|\bd: '|strokeLinecap/;
 
 /**
@@ -28,7 +28,7 @@ const MATCH_TABLE_FILES = [
 const ROOT = join(__dirname, '..', '..', '..');
 const ROOTS = ['apps/web/src', 'apps/miniapp/src', 'packages/app-core/src', 'packages/shared-types/src'];
 const rel = (f: string) => relative(ROOT, f).split(sep).join('/');
-const stripComments = (t: string) => t.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:'"`])\/\/.*$/gm, '$1');
+const stripComments = (t: string) => t.replace(/(^|[\s{(])\/\*[\s\S]*?\*\//g, '$1').replace(/(^|[^:'"`])\/\/.*$/gm, '$1');
 
 function walk(dir: string): string[] {
   return readdirSync(dir).flatMap((name) => {
@@ -72,7 +72,7 @@ describe('kiểu chữ hiện ra ở web, Mini App, gói dùng chung', () => {
   it('mẫu quét bắt kiểu cũ/giờ viết tắt và bỏ qua kiểu mới (đối chứng)', () => {
     for (const bad of ['Hủy', 'xóa', 'tích lũy', 'Tùy sàn', 'thủy tinh', 'hóa đơn']) expect(OLD_STYLE_TONE.test(bad)).toBe(true);
     for (const ok of ['Huỷ', 'xoá', 'tích luỹ', 'Tuỳ sàn', 'thuỷ tinh', 'hoá đơn', 'hoạt', 'khoản', 'Hủ tiếu']) expect(OLD_STYLE_TONE.test(ok)).toBe(false);
-    for (const bad of ['chạy lúc 9h30', 'mở 3h sáng', 'đến 11h00']) expect(SHORT_CLOCK.test(bad)).toBe(true);
+    for (const bad of ['chạy lúc 9h30', 'mở 3h sáng', 'đến 11h00', 'đến 16h']) expect(SHORT_CLOCK.test(bad)).toBe(true);
     for (const ok of ['trong 24h', 'phạt 1h công', 'sau 72h', '9 giờ 30', '3 giờ sáng']) expect(SHORT_CLOCK.test(ok)).toBe(false);
   });
 });
