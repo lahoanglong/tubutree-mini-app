@@ -818,13 +818,6 @@ export class FlashSaleService {
   }
 
   /**
-   * Thêm variation vào đợt flash sale (admin). Validate:
-   *  - đợt flash tồn tại; variation tồn tại; flashPrice < giá đang bán (salePrice ?? retailPrice)
-   *    (kèm % giảm tối thiểu theo config).
-   *  - quota không vượt tồn kho.
-   *  - variation chưa nằm trong đợt flash khác trùng khung giờ.
-   */
-  /**
    * Lỗi của một dòng giá flash theo đúng luật của `addItem` (giá phải thấp hơn giá đang bán, mức giảm tối thiểu và tối đa theo cấu hình, số lượng không
    * vượt tồn kho); null = hợp lệ. Dùng chung cho ghi thật và cho xem trước hàng loạt để hai bên không lệch luật.
    */
@@ -845,6 +838,13 @@ export class FlashSaleService {
     return null;
   }
 
+  /** Mức giảm tối thiểu/tối đa cấu hình của đợt flash (cùng khoá với `itemProblem`), để xem trước dựng giá vừa luật. */
+  async discountBounds(): Promise<{ minPct: number; maxPct: number }> {
+    const minPct = await this.config.get<number>('flashsale.min_discount_pct', 0);
+    const maxPct = await this.config.get<number>(FLASH_MAX_DISCOUNT_KEY, FLASH_MAX_DISCOUNT_DEFAULT);
+    return { minPct, maxPct };
+  }
+
   /** Khung giờ đợt flash theo luật của `createSale` (đọc được, đúng thứ tự, không quá dài, chưa kết thúc); ném BadRequest nếu sai. */
   async assertWindow(startAt: Date, endAt: Date): Promise<void> {
     assertSaleWindow(startAt, endAt, await this.maxSaleDays());
@@ -861,6 +861,13 @@ export class FlashSaleService {
     return new Set(rows.map((r) => r.variationId));
   }
 
+  /**
+   * Thêm variation vào đợt flash sale (admin). Validate:
+   *  - đợt flash tồn tại; variation tồn tại; flashPrice < giá đang bán (salePrice ?? retailPrice)
+   *    (kèm % giảm tối thiểu theo config).
+   *  - quota không vượt tồn kho.
+   *  - variation chưa nằm trong đợt flash khác trùng khung giờ.
+   */
   async addItem(
     saleId: string,
     dto: { variationId: string; flashPrice: number; quota: number; perUserLimit?: number; sortOrder?: number },

@@ -30,6 +30,7 @@ function setup(products: P[], over: { flash?: Record<string, jest.Mock>; updateC
   };
   const flash = {
     assertWindow: jest.fn().mockResolvedValue(undefined),
+    discountBounds: jest.fn().mockResolvedValue({ minPct: 0, maxPct: 1 }),
     clashingVariationIds: jest.fn().mockResolvedValue(new Set<string>()),
     itemProblem: jest.fn().mockResolvedValue(null),
     // Ghi đợt = một giao dịch (đợt + mọi dòng + audit): mô phỏng đúng hợp đồng, gọi `inTx` với giao dịch giả rồi trả đợt.
@@ -214,7 +215,7 @@ describe('ProductBulkService — FLASH (giá khuyến mãi theo khung giờ)', (
     const { svc, flash } = setup([P1]);
     const plan = await svc.preview(base());
     const [v1, v2] = plan.lines;
-    expect(v1).toMatchObject({ variationId: 'v1', before: '100.000đ', after: '80.000đ · 10 suất', skip: null, write: { flashPrice: 80_000, quota: 10 } });
+    expect(v1).toMatchObject({ variationId: 'v1', before: '100.000đ', after: '80.000đ (giảm thật 20%) · 10 suất', skip: null, write: { flashPrice: 80_000, quota: 10 } });
     expect(v2).toMatchObject({ variationId: 'v2', before: '150.000đ', write: { flashPrice: 120_000, quota: 4 } }); // 150.000 × 0,8, tồn 4
     expect(flash.createSaleWithItems).not.toHaveBeenCalled();
     expect(flash.assertWindow).toHaveBeenCalledWith(new Date(START), new Date(END));
@@ -289,6 +290,16 @@ describe('ProductBulkService — FLASH (giá khuyến mãi theo khung giờ)', (
     expect(data.payload.lines).toHaveLength(2);
   });
 
+  it('cận luật Giờ vàng: giá kẹp trong [giảm tối thiểu, giảm tối đa] cấu hình, hiện % giảm thật; không giá nào vừa thì dòng bị bỏ có lý do', async () => {
+    // Giảm tối đa 50%: yêu cầu giảm 90% bị kẹp về 50% (50.000đ), không bị bỏ dòng vì lệch bước làm tròn.
+    const { svc } = setup([P1], { flash: { discountBounds: jest.fn().mockResolvedValue({ minPct: 0, maxPct: 0.5 }) } });
+    const plan = await svc.preview(base({ discountPct: 90 }));
+    const line = plan.lines.find((l) => l.variationId === 'v1')!;
+    expect(line.skip).toBeNull();
+    expect(line.write!.flashPrice).toBe(50_000);
+    expect(line.after).toContain('giảm thật 50%');
+  });
+
   it('suất mỗi khách (perUserLimit) được ÁP THẬT: vào kế hoạch/hash, vào dòng ghi, và audit ghi đúng giá trị; để trống thì audit ghi mặc định thực dùng', async () => {
     const { svc, flash, auditCreate } = setup([P1]);
     const without = base();
@@ -296,8 +307,8 @@ describe('ProductBulkService — FLASH (giá khuyến mãi theo khung giờ)', (
     const planWithout = await svc.preview(without);
     const planWith = await svc.preview(withLimit);
     expect(planWith.planHash).not.toBe(planWithout.planHash);
-    expect(planWith.lines[0]).toMatchObject({ after: '80.000đ · 10 suất · tối đa 2/khách', write: { flashPrice: 80_000, quota: 10, perUserLimit: 2 } });
-    expect(planWithout.lines[0]!.after).toBe('80.000đ · 10 suất');
+    expect(planWith.lines[0]).toMatchObject({ after: '80.000đ (giảm thật 20%) · 10 suất · tối đa 2/khách', write: { flashPrice: 80_000, quota: 10, perUserLimit: 2 } });
+    expect(planWithout.lines[0]!.after).toBe('80.000đ (giảm thật 20%) · 10 suất');
     await svc.apply('adm', withLimit, planWith.planHash);
     expect(flash.createSaleWithItems.mock.calls[0]![2]).toEqual([
       { variationId: 'v1', flashPrice: 80_000, quota: 10, perUserLimit: 2 },

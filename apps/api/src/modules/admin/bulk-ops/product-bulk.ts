@@ -67,10 +67,28 @@ export function planHashOf(kind: ProductBulkKind, op: unknown, lines: readonly B
   return createHash('sha256').update(body).digest('hex').slice(0, 32);
 }
 
-/** Giá Giờ vàng = giá đang bán giảm `pct`%, làm tròn tới 1.000đ (giá từ 20.000đ) hoặc 100đ (thấp hơn), không bao giờ làm tròn lên tới giá đang bán. */
-export function flashPriceFor(standing: number, pct: number): number {
-  const raw = standing * (1 - pct / 100);
-  const step = standing >= 20_000 ? 1_000 : 100;
-  const rounded = Math.round(raw / step) * step;
-  return rounded >= standing ? standing - step : rounded;
+export interface FlashDiscountBounds {
+  /** Mức giảm tối thiểu cấu hình (0..1; 0 = không đòi). */
+  minPct: number;
+  /** Mức giảm tối đa cấu hình (0..1; 1 = không chặn). */
+  maxPct: number;
 }
+
+/**
+ * Giá Giờ vàng cho mức giảm `pct`%: làm tròn XUỐNG theo bước (1.000đ nếu giá từ 20.000đ, 100đ nếu thấp hơn) nên không bao giờ cao hơn giá đang bán,
+ * rồi kẹp vào khoảng luật của đợt flash cho phép (không giảm quá `maxPct`, không giảm ít hơn `minPct`), làm tròn cận theo bước. Giá thật có thể giảm
+ * nhiều hơn hoặc ít hơn mức nhập tối đa một bước: bảng xem trước hiện % thật (`realDiscountPct`). Trả null khi không có giá nào vừa luật.
+ */
+export function flashPriceFor(standing: number, pct: number, bounds: FlashDiscountBounds = { minPct: 0, maxPct: 1 }): number | null {
+  const step = standing >= 20_000 ? 1_000 : 100;
+  let price = Math.floor((standing * (1 - pct / 100)) / step + 1e-9) * step;
+  // Sàn: giá không thấp hơn standing × (1 − maxPct), làm tròn LÊN tới bước.
+  if (bounds.maxPct < 1) price = Math.max(price, Math.ceil((standing * (1 - bounds.maxPct)) / step - 1e-9) * step);
+  // Trần: giá không cao hơn standing × (1 − minPct), làm tròn XUỐNG tới bước.
+  const cap = bounds.minPct > 0 ? Math.floor((standing * (1 - bounds.minPct)) / step + 1e-9) * step : standing - step;
+  price = Math.min(price, cap, standing - step);
+  return price >= step && price >= Math.ceil(standing * (1 - Math.min(bounds.maxPct, 1)) - 1e-6) ? price : null;
+}
+
+/** Mức giảm thật (%) của một giá Giờ vàng so với giá đang bán, một chữ số thập phân. */
+export const realDiscountPct = (standing: number, price: number): number => Math.round(((standing - price) / standing) * 1000) / 10;

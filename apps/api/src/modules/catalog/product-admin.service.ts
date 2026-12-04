@@ -61,11 +61,6 @@ const SELECT = {
 export const isPancakeManaged = (p: { pancakeId: string | null }) => p.pancakeId !== null && !p.pancakeId.startsWith('seed-');
 
 /**
- * Sửa sản phẩm trong trang quản trị. Chỉ các trường đồng bộ Pancake không đè (hoặc chỉ đè khi Pancake có nội dung thật):
- * ảnh, mô tả, mô tả ngắn, ẩn/hiện, nổi bật, danh mục. Tên, giá, tồn kho KHÔNG sửa ở đây: sản phẩm Pancake bị đồng bộ ghi đè lần sau, còn
- * sản phẩm của đối tác có luồng duyệt riêng (bản sửa chờ duyệt) mà sửa chen vào sẽ phá luồng đó.
- */
-/**
  * Có được đổi `isActive` của sản phẩm sang `want` không (luật của ProductAdminService.update, dùng chung với xem trước sửa hàng loạt): null = được.
  * `sellable` là số biến thể đang bán, chỉ cần khi bật lên.
  */
@@ -88,6 +83,11 @@ export function activeChangeProblem(
   return null;
 }
 
+/**
+ * Sửa sản phẩm trong trang quản trị. Chỉ các trường đồng bộ Pancake không đè (hoặc chỉ đè khi Pancake có nội dung thật):
+ * ảnh, mô tả, mô tả ngắn, ẩn/hiện, nổi bật, danh mục. Tên, giá, tồn kho KHÔNG sửa ở đây: sản phẩm Pancake bị đồng bộ ghi đè lần sau, còn
+ * sản phẩm của đối tác có luồng duyệt riêng (bản sửa chờ duyệt) mà sửa chen vào sẽ phá luồng đó.
+ */
 @Injectable()
 export class ProductAdminService {
   private readonly logger = new Logger(ProductAdminService.name);

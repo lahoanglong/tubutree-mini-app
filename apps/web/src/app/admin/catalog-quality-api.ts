@@ -189,7 +189,7 @@ export interface BulkApplyResult {
   applied: number;
   skipped: number;
   saleId?: string;
-  failed?: { variationId: string; message: string }[];
+  failed?: { variationId: string; name?: string; message: string }[];
 }
 export const postBulkPreview = (op: BulkOp) => apiFetch<BulkPlan>('/admin/catalog-products/bulk/preview', { method: 'POST', body: op });
 export const postBulkApply = (op: BulkOp, planHash: string) => apiFetch<BulkApplyResult>('/admin/catalog-products/bulk/apply', { method: 'POST', body: { ...op, planHash } });

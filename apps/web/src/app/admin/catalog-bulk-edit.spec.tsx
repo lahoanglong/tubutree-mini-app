@@ -150,7 +150,7 @@ describe('CatalogBulkEdit', () => {
 
   it('Giờ vàng: gửi tên, khung giờ ISO, mức giảm và số suất; kết quả nêu số dòng lỗi', async () => {
     const flashPlan: BulkPlan = { ...PLAN, kind: 'FLASH', lines: [{ ...PLAN.lines[0]!, variationId: 'v1', variationName: '500ml', before: '100.000đ', after: '80.000đ · 10 suất' }], counts: { total: 1, apply: 1, skipped: 0 } };
-    const { container, calls } = setup({ preview: { body: flashPlan }, apply: { body: { kind: 'FLASH', applied: 1, skipped: 0, saleId: 's1', failed: [{ variationId: 'v9', message: 'Sản phẩm đã có trong đợt flash khác.' }] } } });
+    const { container, calls } = setup({ preview: { body: flashPlan }, apply: { body: { kind: 'FLASH', applied: 1, skipped: 0, saleId: 's1', failed: [{ variationId: 'v9', name: 'Nước giặt · 2L', message: 'Sản phẩm đã có trong đợt flash khác.' }] } } });
     await open(container);
     await pick(container, 'Nước rửa chén');
     click(byText(container, 'button', 'Giá Giờ vàng theo khung giờ'));
@@ -169,6 +169,7 @@ describe('CatalogBulkEdit', () => {
     answerConfirm(true);
     await flush(8);
     expect(container.textContent).toContain('Đã tạo đợt Giờ vàng: 1 dòng giá, 1 dòng lỗi.');
+    expect(container.textContent).toContain('Nước giặt · 2L');
     expect(container.textContent).toContain('Sản phẩm đã có trong đợt flash khác.');
   });
 });

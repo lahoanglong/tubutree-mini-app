@@ -11,6 +11,7 @@ import {
   PRODUCT_BULK_MAX_PRODUCTS,
   PRODUCT_TAGS_MAX,
   flashPriceFor,
+  realDiscountPct,
   normalizeTag,
   planHashOf,
   tagKey,
@@ -179,6 +180,7 @@ export class ProductBulkService {
   private async planFlash(ids: string[], op: ProductBulkOp): Promise<BulkLine[]> {
     const { start, end, pct, quota, perUserLimit } = this.flashParams(op);
     await this.flash.assertWindow(start, end);
+    const bounds = await this.flash.discountBounds();
     const rows = await this.prisma.product.findMany({
       where: { id: { in: ids } },
       select: {
@@ -223,9 +225,15 @@ export class ProductBulkService {
           lines.push(this.line(id, p.name, v, before, '', 'Giá đang bán bất thường (0đ hoặc quá thấp), không đưa vào Giờ vàng.', null));
           continue;
         }
-        const flashPrice = flashPriceFor(standing, pct);
+        const flashPrice = flashPriceFor(standing, pct, bounds);
+        if (flashPrice === null) {
+          const lo = Math.round(bounds.minPct * 100);
+          const hi = Math.round(bounds.maxPct * 100);
+          lines.push(this.line(id, p.name, v, before, '', `Không có giá nào vừa luật giảm của đợt Giờ vàng (giảm từ ${lo}% đến ${hi}%).`, null));
+          continue;
+        }
         const q = Math.min(quota, v.stock);
-        const after = `${vnd(flashPrice)} · ${q} suất${perUserLimit !== undefined ? ` · tối đa ${perUserLimit}/khách` : ''}`;
+        const after = `${vnd(flashPrice)} (giảm thật ${realDiscountPct(standing, flashPrice)}%) · ${q} suất${perUserLimit !== undefined ? ` · tối đa ${perUserLimit}/khách` : ''}`;
         if (v.stock < 1) {
           lines.push(this.line(id, p.name, v, before, after, 'Hết hàng.', null));
           continue;

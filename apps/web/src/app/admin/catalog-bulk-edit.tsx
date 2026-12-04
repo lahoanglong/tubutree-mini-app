@@ -67,9 +67,12 @@ export function CatalogBulkEdit() {
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [result, setResult] = useState<BulkApplyResult | null>(null);
   const lock = useRef(false);
+  // Số lượt xem trước: lời đáp của lượt cũ (admin đã sửa ô nhập trong lúc chờ) bị bỏ, không thành bảng xem trước của ô nhập mới.
+  const seq = useRef(0);
 
   const search = useQuery({ queryKey: ['admin-bulk-product-search', q.trim()], queryFn: () => searchAdminProducts(q), enabled: open && q.trim().length >= PICKER_MIN_CHARS });
   const reset = () => {
+    seq.current += 1;
     setPlan(null);
     setMsg(null);
     setResult(null);
@@ -95,10 +98,12 @@ export function CatalogBulkEdit() {
     lock.current = true;
     setBusy('preview');
     reset();
+    const mine = seq.current;
     try {
-      setPlan({ plan: await postBulkPreview(built.op), op: built.op });
+      const res = await postBulkPreview(built.op);
+      if (seq.current === mine) setPlan({ plan: res, op: built.op });
     } catch (e) {
-      setMsg({ ok: false, text: actionErrorText(e) || 'Không xem trước được.' });
+      if (seq.current === mine) setMsg({ ok: false, text: actionErrorText(e) || 'Không xem trước được.' });
     } finally {
       lock.current = false;
       setBusy(null);
@@ -108,7 +113,9 @@ export function CatalogBulkEdit() {
   const doApply = async () => {
     if (lock.current || !plan) return;
     const { counts } = plan.plan;
-    const what = plan.plan.kind === 'FLASH' ? `Tạo đợt Giờ vàng với ${counts.apply} dòng giá` : plan.plan.kind === 'TAGS' ? `Đổi nhãn của ${counts.apply} sản phẩm` : `Đổi trạng thái ẩn/hiện của ${counts.apply} sản phẩm`;
+    const o = plan.op;
+    const when = (iso?: string) => (iso ? new Date(iso).toLocaleString('vi-VN', { dateStyle: 'short', timeStyle: 'short', timeZone: 'Asia/Ho_Chi_Minh' }) : '?');
+    const what = plan.plan.kind === 'FLASH' ? `Tạo đợt Giờ vàng "${o.title}" từ ${when(o.startAt)} đến ${when(o.endAt)}: giảm ${o.discountPct}%, tối đa ${o.quota} suất mỗi phân loại, ${counts.apply} dòng giá` : plan.plan.kind === 'TAGS' ? `Đổi nhãn của ${counts.apply} sản phẩm` : `Đổi trạng thái ẩn/hiện của ${counts.apply} sản phẩm`;
     const ok = await confirm({ title: 'Áp dụng sửa hàng loạt', message: `${what}?\n\n${counts.skipped > 0 ? `${counts.skipped} dòng bị bỏ qua (xem lý do trong bảng).\n` : ''}Việc này được ghi vào sổ thao tác quản trị.`, confirmLabel: `Áp dụng ${counts.apply} dòng`, cancelLabel: 'Xem lại', tone: plan.plan.kind === 'FLASH' ? 'danger' : 'default' });
     if (!ok || lock.current) return;
     lock.current = true;
@@ -235,7 +242,10 @@ export function CatalogBulkEdit() {
           {result?.failed && result.failed.length > 0 && (
             <ul className="list-disc pl-5 text-xs text-warning-fg">
               {result.failed.map((f) => (
-                <li key={f.variationId}>{f.message}</li>
+                <li key={f.variationId}>
+                  {f.name ? `${f.name}: ` : ''}
+                  {f.message}
+                </li>
               ))}
             </ul>
           )}
