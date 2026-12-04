@@ -55,6 +55,7 @@ describe('PackingPhotoCleanupService (TB-88 hạn lưu)', () => {
   it('cờ BẬT: xoá tệp rồi xoá dòng, cả PENDING quá 7 ngày lẫn UPLOADED quá hạn', async () => {
     const { svc, packingPhoto, del } = setup({ flags: { [PACKING_PHOTOS_PURGE_KEY]: true } });
     expect(await svc.runOnce(NOW)).toEqual({ purge: true, pendingFound: 1, expiredFound: 1, deleted: 2, failed: 0 });
+    // chạy trọn thì KHÔNG có cờ dừng sớm
     expect(del.mock.calls.map((c) => c[0])).toEqual(['packing/2026/12/p1.jpg', 'packing/2026/08/e1.jpg']);
     expect(packingPhoto.deleteMany.mock.calls.map((c) => (c as unknown as [{ where: { id: string; status: string } }])[0].where)).toEqual([
       { id: 'p1', status: 'PENDING' },
@@ -116,6 +117,7 @@ describe('PackingPhotoCleanupService (TB-88 hạn lưu)', () => {
       return { count: 1 };
     });
     const st = await svc.runOnce(NOW);
+    expect(st.stoppedEarly).toBe(true);
     expect(st.deleted).toBeLessThanOrEqual(PACKING_CLEANUP_BATCH);
     expect(del.mock.calls.length).toBeLessThanOrEqual(PACKING_CLEANUP_BATCH);
     expect(left.size).toBeGreaterThanOrEqual(PACKING_CLEANUP_BATCH * 2);
@@ -136,6 +138,7 @@ describe('PackingPhotoCleanupService (TB-88 hạn lưu)', () => {
     });
     const st = await svc.runOnce(NOW);
     expect(st.deleted).toBe(3);
+    expect(st.stoppedEarly).toBe(true);
     expect(del).toHaveBeenCalledTimes(3);
   });
 
@@ -164,6 +167,16 @@ describe('PackingPhotoCleanupService (TB-88 hạn lưu)', () => {
     const { svc, packingPhoto } = setup({ flags: { [PACKING_PHOTOS_PURGE_KEY]: true }, expired: [] });
     packingPhoto.deleteMany.mockResolvedValueOnce({ count: 0 });
     expect((await svc.runOnce(NOW)).deleted).toBe(0);
+  });
+
+  it('tick: dừng sớm vì công tắc tắt thì log ghi rõ "dừng sớm", không giả là chạy trọn', async () => {
+    const { svc } = setup({ flags: { [PACKING_PHOTOS_PURGE_KEY]: true } });
+    jest.spyOn(svc, 'runOnce').mockResolvedValue({ purge: true, pendingFound: 0, expiredFound: 4, deleted: 3, failed: 0, stoppedEarly: true });
+    const log = jest.spyOn((svc as unknown as { logger: { log: (m: string) => void; warn: (m: string) => void } }).logger, 'log').mockImplementation();
+    const warn = jest.spyOn((svc as unknown as { logger: { warn: (m: string) => void } }).logger, 'warn').mockImplementation();
+    await svc.tick();
+    const lines = [...log.mock.calls, ...warn.mock.calls].map((c) => String(c[0]));
+    expect(lines.some((l) => /dừng sớm/i.test(l))).toBe(true);
   });
 
   it('chưa cấu hình kho: tick không làm gì; cờ ảnh chưa từng bật: không làm gì', async () => {

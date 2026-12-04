@@ -26,6 +26,8 @@ export interface PackingCleanupStats {
   deleted: number;
   failed: number;
   firstError?: string;
+  /** Công tắc xoá bị tắt giữa lúc đang chạy nên lượt dừng trước khi hết việc; chạy trọn thì không có trường này. */
+  stoppedEarly?: boolean;
 }
 
 /** Số ngày giữ đọc từ cấu hình, kẹp xuống sàn 30: lỡ đặt 0/1 ngày thì không xoá sạch ảnh ngay đêm sau. Rác/không phải số: mặc định 90. */
@@ -70,7 +72,8 @@ export class PackingPhotoCleanupService {
         markCronSkipped('LOCKED');
         return;
       }
-      this.logger.log(`packing_photo_cleanup ${JSON.stringify(run.value)}`);
+      if (run.value.stoppedEarly) this.logger.warn(`packing_photo_cleanup dừng sớm vì công tắc xoá bị tắt giữa lúc chạy (chưa hết việc): ${JSON.stringify(run.value)}`);
+      else this.logger.log(`packing_photo_cleanup ${JSON.stringify(run.value)}`);
       if (run.value.failed > 0) {
         // Xoá tệp lỗi (vd. khoá R2 thiếu quyền xoá) phải làm cron đỏ, không để màn sức khoẻ vẫn xanh.
         const line = `Dọn ảnh đóng gói: ${run.value.failed} tệp không xoá được (${run.value.firstError ?? '?'})`;
@@ -114,7 +117,7 @@ export class PackingPhotoCleanupService {
       for (let batch = 0; batch < PACKING_CLEANUP_MAX_BATCHES; batch++) {
         // Xoá là không khôi phục được: công tắc và số ngày giữ đọc lại trước MỖI lô (lô đầu dùng giá trị vừa đọc), để chủ đổi giữa lúc đang chạy thì có hiệu lực ngay (công tắc còn được đọc lại trước từng dòng).
         const live = batch === 0 && kind === 'pending' ? first : await this.readSettings();
-        if (!live.purge) return stats;
+        if (!live.purge) return { ...stats, stoppedEarly: true };
         const w = this.wheres(now, live.days);
         const where = kind === 'pending' ? w.pendingWhere : w.expiredWhere;
         // Dòng xoá tệp lỗi được loại khỏi lô sau, để một dòng hỏng không chặn các dòng phía sau.
@@ -127,7 +130,7 @@ export class PackingPhotoCleanupService {
         stats[field] += rows.length;
         for (const row of rows) {
           // Xoá không khôi phục được: chủ tắt công tắc giữa lô thì dừng ngay ở dòng kế tiếp, không xoá nốt phần còn lại của lô.
-          if ((await this.config.get<unknown>(PACKING_PHOTOS_PURGE_KEY, false)) !== true) return stats;
+          if ((await this.config.get<unknown>(PACKING_PHOTOS_PURGE_KEY, false)) !== true) return { ...stats, stoppedEarly: true };
           try {
             await this.storage.delete(row.objectKey);
           } catch (err) {
