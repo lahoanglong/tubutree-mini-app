@@ -110,20 +110,27 @@ describe('bản chờ ref qua cookie dùng chung tên miền gốc (W324)', () =
     expect(readPendingRefs()).toEqual([]);
   });
 
-  it('mục quá hạn 7 ngày trong cookie bị bỏ, không hồi sinh qua cookie', () => {
+  it('mục quá hạn 7 ngày nằm trong cookie còn sống (Max-Age đã làm mới) bị lọc theo savedAt', () => {
     vi.stubEnv('NEXT_PUBLIC_REF_CROSS_HOST_COOKIE', '1');
-    vi.useFakeTimers();
-    try {
-      vi.setSystemTime(new Date('2026-12-01T00:00:00Z'));
-      rememberEntryLink(null, 'ctva');
-      localStorage.clear();
-      sessionStorage.clear();
-      vi.setSystemTime(Date.now() + (PENDING_REF_TTL_DAYS * DAY + 1000));
-      expect(readPendingRefs()).toEqual([]);
-      expect(localStorage.getItem(KEY)).toBeNull();
-    } finally {
-      vi.useRealTimers();
-    }
+    const list = [
+      { referralCode: 'CUQUA', slug: null, kind: null, savedAt: Date.now() - (PENDING_REF_TTL_DAYS * DAY + 1000) },
+      { referralCode: 'MOI', slug: null, kind: null, savedAt: Date.now() - DAY },
+    ];
+    document.cookie = `${COOKIE}=${encodeURIComponent(JSON.stringify(list))}; Domain=.tubutree.com; Path=/`;
+    expect(hasCookie()).toBe(true);
+    expect(readPendingRefs().map((p) => p.referralCode)).toEqual(['MOI']);
+  });
+
+  it('cookie bị gieo từ host anh em: savedAt tương lai, mã sai khuôn bị bỏ khi nạp', () => {
+    vi.stubEnv('NEXT_PUBLIC_REF_CROSS_HOST_COOKIE', '1');
+    const list = [
+      { referralCode: 'X', slug: null, kind: null, savedAt: 9e15 },
+      { referralCode: '<script>', slug: null, kind: null, savedAt: Date.now() },
+      { referralCode: 'A'.repeat(65), slug: null, kind: null, savedAt: Date.now() },
+      { referralCode: 'TOT', slug: 'tot-shop', kind: 'CTV', savedAt: Date.now() },
+    ];
+    document.cookie = `${COOKIE}=${encodeURIComponent(JSON.stringify(list))}; Domain=.tubutree.com; Path=/`;
+    expect(readPendingRefs().map((p) => p.referralCode)).toEqual(['TOT']);
   });
 
   it('cookie hỏng (không phải JSON/mảng) → rỗng, không ném lỗi', () => {

@@ -62,7 +62,8 @@ function writePendingCookie(list: PendingRef[]): void {
  * Ngữ cảnh gian hàng phải thắng: cookie dùng chung đọc được ở mọi `*.tubutree.com`, kể cả gian hàng CTV. Khách đang ở (hoặc vừa vào) một
  * gian hàng/link nguồn thì KHÔNG nạp ref chờ của nguồn khác từ cookie, kẻo CTV A được chạm/ghi công đơn ở gian hàng của CTV B (chạm bù gửi
  * bản chờ cũ trước; B bị từ chối thì A thành chạm hợp lệ cuối). Nguồn rõ ràng = host là subdomain gian hàng, đường dẫn `/s/...`, địa chỉ có
- * `?ref=`/`?s=`, hoặc ngữ cảnh tab đã có mã/slug.
+ * `?ref=`/`?s=`, hoặc ngữ cảnh tab đã có mã/slug. Chỉ chặn việc ĐỌC cookie; ref đã nạp vào localStorage trước đó (khách ở trang không có nguồn)
+ * thì đi theo luồng cũ như link `?ref=A` rồi `/s/B` cùng origin: chạm A gửi trước, B sau cùng.
  */
 function hasExplicitSource(): boolean {
   try {
@@ -77,10 +78,24 @@ function hasExplicitSource(): boolean {
   }
 }
 
+const COOKIE_FIELD = /^[A-Za-z0-9_-]{1,64}$/;
+const COOKIE_SKEW_MS = 5 * 60 * 1000;
+
+/**
+ * Cookie ghi được từ mọi `*.tubutree.com` (blog, subdomain khác), nên khi nạp chỉ nhận mục đúng khuôn mã/slug và `savedAt` không ở tương lai
+ * (savedAt tương lai không bao giờ hết hạn và bị coi là vừa bấm).
+ */
 function readPendingCookie(): unknown {
   try {
     const m = document.cookie.split('; ').find((c) => c.startsWith(`${PENDING_COOKIE}=`));
-    return m ? (JSON.parse(decodeURIComponent(m.slice(PENDING_COOKIE.length + 1))) as unknown) : null;
+    if (!m) return null;
+    const parsed = JSON.parse(decodeURIComponent(m.slice(PENDING_COOKIE.length + 1))) as unknown;
+    if (!Array.isArray(parsed)) return null;
+    const now = Date.now();
+    return parsed.filter((p: Partial<PendingRef> | null) => {
+      const okField = (v: unknown) => v === null || v === undefined || (typeof v === 'string' && COOKIE_FIELD.test(v));
+      return typeof p?.savedAt === 'number' && p.savedAt <= now + COOKIE_SKEW_MS && okField(p.referralCode) && okField(p.slug);
+    });
   } catch {
     return null;
   }

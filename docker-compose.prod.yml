@@ -95,6 +95,8 @@ services:
         # Bắt buộc (xem docker-compose.vietnix.yml): không mặc định, Dockerfile web dừng khi thiếu hoặc trỏ host app.*
         NEXT_PUBLIC_SITE_URL: ${NEXT_PUBLIC_SITE_URL:-}
         NEXT_PUBLIC_TENANT_ROOT_DOMAIN: ${WEB_DOMAIN}
+        # Cờ W324 (biến BUILD, bật = đặt =1 trong .env rồi build lại web): cookie dùng chung giữ ref chờ CTV khi khách đổi host. Mặc định tắt.
+        NEXT_PUBLIC_REF_CROSS_HOST_COOKIE: ${NEXT_PUBLIC_REF_CROSS_HOST_COOKIE:-}
         # ZALO_APP_ID = App ID của Zalo App trên developers.zalo.me (đăng nhập web OAuth). ZALO_MINIAPP_ID = ID của Mini App, chỉ dùng cho link zalo.me/s/<id>. Hai giá trị khác nhau.
         NEXT_PUBLIC_ZALO_APP_ID: ${ZALO_APP_ID:-}
         NEXT_PUBLIC_ZALO_MINIAPP_ID: ${ZALO_MINIAPP_ID:-}
