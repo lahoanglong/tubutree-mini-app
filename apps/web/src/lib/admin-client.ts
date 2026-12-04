@@ -2057,6 +2057,8 @@ export interface ExternalReviewImportResult {
   updated: number;
   skipped: ExternalReviewImportSkipped[];
   productsRecomputed: number;
+  /** Số dòng có mã đơn sàn khớp đơn đã giao (được nhãn "Đã mua"). Thiếu khi API cũ. */
+  verifiedBuyers?: number;
 }
 /** Nhập đánh giá từ sàn (chỉ ADMIN). Nhập lại cùng mã là cập nhật. Dòng bị chặn trả kèm lý do trong `skipped`. */
 export const importExternalReviews = (items: ExternalReviewImportItem[]) =>

@@ -1,4 +1,5 @@
 import { registerDecorator, type ValidationOptions } from 'class-validator';
+import { normalizeTrackingCode } from '../external-points/external-order.mapper';
 
 /** Sàn có gian hàng chính hãng của Tubu Tree; đánh giá nhập từ đây mang `source` tương ứng (APP là đánh giá viết trong app). */
 export const EXTERNAL_REVIEW_SOURCES = ['SHOPEE', 'LAZADA', 'TIKTOK', 'TIKI'] as const;
@@ -79,8 +80,8 @@ export function buyerVariantLabel(variantLabel: string | null | undefined): stri
   return v && !v.includes('|') ? v : null;
 }
 
-/** Mã đơn trên sàn để so khớp: bỏ khoảng trắng đầu/cuối, chữ hoa (mã Shopee là chữ hoa + số). */
-export const normalizeMarketplaceOrderSn = (sn: string | null | undefined): string => (sn ?? '').trim().toUpperCase();
+/** Mã đơn trên sàn để so khớp, cùng cách chuẩn hoá với mã đã lưu ở external_orders (chữ hoa, bỏ khoảng trắng/gạch; A-Z0-9 dài 8–30). Sai dạng thì rỗng. */
+export const normalizeMarketplaceOrderSn = (sn: string | null | undefined): string => normalizeTrackingCode(sn) ?? '';
 
 /** Trạng thái đơn ngoài đủ để coi người viết đánh giá là "đã mua": đã giao (kể cả trả một phần). Đơn huỷ, chưa giao xong hay trả hết thì không. */
 const BOUGHT_ORDER_STATUSES: readonly string[] = ['DELIVERED', 'PARTIAL_RETURN'];

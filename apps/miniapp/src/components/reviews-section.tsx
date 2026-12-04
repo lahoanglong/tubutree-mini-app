@@ -289,7 +289,7 @@ export function ReviewsSection({
   const lbOpen = lightbox?.kind === 'gallery' ? lbGalleryItem !== undefined && lbMedia.length > 0 : lbReview !== undefined && lbMedia.length > 0;
   const lbAuthor = lightbox?.kind === 'gallery' ? (lbGalleryItem?.authorName ?? '') : (lbReview?.author ?? '');
   const lbRating = lightbox?.kind === 'gallery' ? (lbGalleryItem?.rating ?? 0) : (lbReview?.rating ?? 0);
-  const lbVerified = lightbox?.kind === 'gallery' ? true : lbReview?.verifiedPurchase;
+  const lbVerified = lightbox?.kind === 'gallery' ? lbGalleryItem?.verifiedPurchase === true : lbReview?.verifiedPurchase;
   const lbComment = lightbox?.kind === 'gallery' ? (lbGalleryReview?.comment ?? null) : lbReview?.comment;
   const chips = reviewFilterChips(data, filter);
   const showMore = () => {

@@ -10,6 +10,8 @@ export interface ReviewMediaGalleryItem {
   rating: number;
   authorName: string;
   source: ReviewSource;
+  /** Ảnh của người đã mua (đánh giá trong app, hoặc đánh giá sàn có mã đơn khớp). Thiếu khi API cũ: coi như chưa xác nhận. */
+  verifiedPurchase?: boolean;
 }
 
 export interface ReviewSourceCounts {

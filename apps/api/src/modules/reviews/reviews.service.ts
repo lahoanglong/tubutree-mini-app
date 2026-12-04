@@ -652,7 +652,7 @@ export class ReviewsService {
       this.prisma.review.findMany({
         where: { ...where, imageVersions: { isEmpty: false } },
         orderBy: KEYSET_ORDER,
-        select: PUBLIC_REVIEW_SELECT,
+        select: { ...PUBLIC_REVIEW_SELECT, isVerified: true },
         take: MEDIA_GALLERY_LIMIT,
       }),
     ]);
@@ -676,6 +676,7 @@ export class ReviewsService {
           rating: r.rating,
           authorName: reviewAuthorName(r),
           source: r.source,
+          verifiedPurchase: r.source === 'APP' || r.isVerified,
         })),
       )
       .slice(0, MEDIA_GALLERY_LIMIT);

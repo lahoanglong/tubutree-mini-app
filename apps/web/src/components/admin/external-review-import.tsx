@@ -12,6 +12,7 @@ import { parseImportItems, skippedRows, type SkippedRow } from './external-revie
 interface Totals {
   created: number;
   updated: number;
+  verified: number;
 }
 
 const BTN = 'min-h-[44px] rounded-control border px-3 text-sm font-medium disabled:opacity-50 sm:min-h-[32px]';
@@ -48,7 +49,7 @@ export function ExternalReviewImport() {
     inFlight.current = true;
     run.mutate(parsed.items, {
       onSuccess: (res) => {
-        setTotals({ created: res.created, updated: res.updated });
+        setTotals({ created: res.created, updated: res.updated, verified: res.verifiedBuyers ?? 0 });
         setRows(skippedRows(parsed.items, res.skipped));
         void qc.invalidateQueries({ queryKey: ['admin-reviews'] });
       },
@@ -75,7 +76,7 @@ export function ExternalReviewImport() {
           setRows((cur) => cur.map((r) => (r.index === row.index ? { ...r, reason: still.reason, canConfirm: false } : r)));
           return;
         }
-        setTotals((t) => ({ created: (t?.created ?? 0) + res.created, updated: (t?.updated ?? 0) + res.updated }));
+        setTotals((t) => ({ created: (t?.created ?? 0) + res.created, updated: (t?.updated ?? 0) + res.updated, verified: (t?.verified ?? 0) + (res.verifiedBuyers ?? 0) }));
         setRows((cur) => cur.filter((r) => r.index !== row.index));
         void qc.invalidateQueries({ queryKey: ['admin-reviews'] });
       },
@@ -111,7 +112,7 @@ export function ExternalReviewImport() {
         )}
         {totals && (
           <Notice tone="success" role="status">
-            Đã tạo {totals.created} đánh giá, cập nhật {totals.updated}. {rows.length > 0 ? `${rows.length} dòng bị bỏ qua (xem bên dưới).` : 'Không có dòng nào bị bỏ qua.'}
+            Đã tạo {totals.created} đánh giá, cập nhật {totals.updated}, có nhãn &quot;Đã mua&quot; {totals.verified}. {rows.length > 0 ? `${rows.length} dòng bị bỏ qua (xem bên dưới).` : 'Không có dòng nào bị bỏ qua.'}
           </Notice>
         )}
         {rows.length > 0 && (

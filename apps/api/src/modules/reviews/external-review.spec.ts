@@ -403,15 +403,15 @@ describe('ReviewsService.importExternal: nhãn "Đã mua" chỉ khi khớp đơn
   });
 
   it('mã đơn khớp đơn sàn đã giao đúng sàn → isVerified true; đếm verifiedBuyers', async () => {
-    const { svc, created, prisma } = make([order('SN1')]);
-    const r = await svc.importExternal([item('a', { externalOrderSn: 'SN1' })]);
+    const { svc, created, prisma } = make([order('SHOPEE0001')]);
+    const r = await svc.importExternal([item('a', { externalOrderSn: 'SHOPEE0001' })]);
     expect(created[0]).toMatchObject({ isVerified: true });
     expect(r.verifiedBuyers).toBe(1);
     expect(prisma.externalOrder.findMany).toHaveBeenCalledTimes(1);
   });
 
   it('không có mã đơn → isVerified false và không truy vấn đơn sàn', async () => {
-    const { svc, created, prisma } = make([order('SN1')]);
+    const { svc, created, prisma } = make([order('SHOPEE0001')]);
     const r = await svc.importExternal([item('a')]);
     expect(created[0]).toMatchObject({ isVerified: false });
     expect(r.verifiedBuyers).toBe(0);
@@ -420,32 +420,47 @@ describe('ReviewsService.importExternal: nhãn "Đã mua" chỉ khi khớp đơn
 
   it.each([
     ['không có đơn trong external_orders', []],
-    ['đơn bị huỷ', [order('SN1', { status: 'CANCELLED' })]],
-    ['đơn chưa giao xong', [order('SN1', { status: 'OPEN' })]],
-    ['đơn đã trả hàng', [order('SN1', { status: 'RETURNED' })]],
-    ['đơn của sàn khác', [order('SN1', { channel: 'lazada' })]],
-    ['đơn không phải đơn sàn', [order('SN1', { source: 'CHAT', channel: null })]],
+    ['đơn bị huỷ', [order('SHOPEE0001', { status: 'CANCELLED' })]],
+    ['đơn chưa giao xong', [order('SHOPEE0001', { status: 'OPEN' })]],
+    ['đơn đã trả hàng', [order('SHOPEE0001', { status: 'RETURNED' })]],
+    ['đơn của sàn khác', [order('SHOPEE0001', { channel: 'lazada' })]],
+    ['đơn không phải đơn sàn', [order('SHOPEE0001', { source: 'CHAT', channel: null })]],
   ])('có mã đơn nhưng %s → isVerified false', async (_name, orders) => {
     const { svc, created } = make(orders);
-    await svc.importExternal([item('a', { externalOrderSn: 'SN1' })]);
+    await svc.importExternal([item('a', { externalOrderSn: 'SHOPEE0001' })]);
     expect(created[0]).toMatchObject({ isVerified: false });
   });
 
   it('đơn giao một phần trả hàng vẫn là đã mua; mã đơn so khớp không phân biệt hoa thường và khoảng trắng', async () => {
-    const { svc, created } = make([order('abc123', { status: 'PARTIAL_RETURN' })]);
-    await svc.importExternal([item('a', { externalOrderSn: ' ABC123 ' })]);
+    const { svc, created } = make([order('ABC12345', { status: 'PARTIAL_RETURN' })]);
+    await svc.importExternal([item('a', { externalOrderSn: ' abc12345 ' })]);
     expect(created[0]).toMatchObject({ isVerified: true });
   });
 
   it('nhập lại: không gửi mã đơn thì giữ nguyên isVerified cũ; có mã đơn thì tính lại', async () => {
     const existing = [{ id: 'r1', externalReviewId: 'SHOPEE:a', productId: 'p1' }];
-    const keep = make([order('SN1')], existing);
+    const keep = make([order('SHOPEE0001')], existing);
     await keep.svc.importExternal([item('a')]);
     expect(keep.updated[0]).not.toHaveProperty('isVerified');
 
     const recheck = make([], existing);
-    await recheck.svc.importExternal([item('a', { externalOrderSn: 'SN1' })]);
+    await recheck.svc.importExternal([item('a', { externalOrderSn: 'SHOPEE0001' })]);
     expect(recheck.updated[0]).toMatchObject({ isVerified: false });
+  });
+
+  it('mã đơn nhập có khoảng trắng/gạch vẫn khớp mã đã lưu (cùng cách chuẩn hoá với external_orders)', async () => {
+    const { svc, created, prisma } = make([order('SPXVN0123456')]);
+    const r = await svc.importExternal([item('a', { externalOrderSn: 'spx-vn 0123_456' })]);
+    expect(created[0]).toMatchObject({ isVerified: true });
+    expect(r.verifiedBuyers).toBe(1);
+    expect(prisma.externalOrder.findMany.mock.calls[0][0].where).toEqual({ marketplaceOrderSn: { in: ['SPXVN0123456'] } });
+  });
+
+  it('mã đơn sai dạng (quá ngắn) coi như không gửi: không truy vấn, không nhãn', async () => {
+    const { svc, created, prisma } = make([order('SHOPEE0001')]);
+    await svc.importExternal([item('a', { externalOrderSn: 'SN1' })]);
+    expect(created[0]).toMatchObject({ isVerified: false });
+    expect(prisma.externalOrder.findMany).not.toHaveBeenCalled();
   });
 
   it('listByProduct: đánh giá trong app luôn "Đã mua"; đánh giá sàn theo isVerified', async () => {
@@ -476,5 +491,20 @@ describe('ReviewsService.importExternal: nhãn "Đã mua" chỉ khi khớp đơn
     const svc = new ReviewsService(prisma as unknown as PrismaService, analytics, loyalty);
     const out = await svc.listByProduct('nuoc-rua-chen');
     expect(Object.fromEntries(out.items.map((i) => [i.id, i.verifiedPurchase]))).toEqual({ app: true, 'ext-yes': true, 'ext-no': false });
+  });
+
+  it('listByProduct: dải ảnh mang verifiedPurchase theo từng đánh giá (ảnh sàn chưa khớp đơn không có nhãn)', async () => {
+    const g = (id: string, source: string, isVerified: boolean) => ({ id, rating: 5, imageVersions: [`https://res.cloudinary.com/x/${id}.jpg`], source, externalAuthorName: null, user: null, isVerified });
+    const prisma = {
+      product: { findUnique: jest.fn().mockResolvedValue({ id: 'p1' }) },
+      review: {
+        findMany: jest.fn().mockResolvedValueOnce([]).mockResolvedValueOnce([g('app', 'APP', false), g('ext-yes', 'SHOPEE', true), g('ext-no', 'SHOPEE', false)]),
+        groupBy: jest.fn().mockResolvedValue([]),
+        count: jest.fn().mockResolvedValue(0),
+      },
+    };
+    const out = await new ReviewsService(prisma as unknown as PrismaService, analytics, loyalty).listByProduct('nuoc-rua-chen');
+    expect(out.mediaGallery.map((m) => [m.reviewId, m.verifiedPurchase])).toEqual([['app', true], ['ext-yes', true], ['ext-no', false]]);
+    expect(prisma.review.findMany.mock.calls[1][0].select).toMatchObject({ isVerified: true });
   });
 });
