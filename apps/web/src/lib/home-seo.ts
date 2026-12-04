@@ -62,12 +62,15 @@ export const BROWSE_INDEX_MAX_PAGE = 50;
 
 /** `<title>` (cả hậu tố " — Tubu Tree") không quá 65 ký tự: tên ngắn có đủ câu, tên dài chỉ thêm "chính hãng", tên rất dài giữ nguyên. */
 const TITLE_BUDGET = 65 - ' — Tubu Tree'.length;
-function categoryTitle(name: string): string {
-  for (const t of [`${name}: sản phẩm thiên nhiên chính hãng`, `${name} chính hãng`]) if (t.length <= TITLE_BUDGET) return t;
+function categoryTitle(name: string, hideGenuine: boolean): string {
+  const candidates = hideGenuine ? [`${name}: sản phẩm thiên nhiên`] : [`${name}: sản phẩm thiên nhiên chính hãng`, `${name} chính hãng`];
+  for (const t of candidates) if (t.length <= TITLE_BUDGET) return t;
   return name;
 }
 
-export function browseMetadata(filter: BrowseSeoFilter, brandKnown: boolean): Metadata {
+/** `opts.hideGenuineClaim` (cờ `seo.hide_genuine_claim`, mặc định tắt = như cũ): bật thì tiêu đề và mô tả không có chữ "chính hãng". */
+export function browseMetadata(filter: BrowseSeoFilter, brandKnown: boolean, opts: { hideGenuineClaim?: boolean } = {}): Metadata {
+  const genuine = opts.hideGenuineClaim ? '' : ' chính hãng';
   const brand = filter.brand?.slice(0, BRAND_TITLE_MAX).trim() || undefined;
   const page = filter.page && filter.page > 1 ? Math.floor(filter.page) : 1;
   const category = filter.category;
@@ -78,13 +81,13 @@ export function browseMetadata(filter: BrowseSeoFilter, brandKnown: boolean): Me
 
   if (category) {
     // Không nêu loại hàng trong câu chung: "mỹ phẩm" sai với danh mục cà phê, thực phẩm hay tẩy rửa. Tên danh mục đã nói loại hàng.
-    meta.title = categoryTitle(category.name);
+    meta.title = categoryTitle(category.name, opts.hideGenuineClaim === true);
     meta.description = trimAtWord(
-      `${category.name} chính hãng tại Tubu Tree: sản phẩm thiên nhiên từ thương hiệu sống xanh, xem giá, đánh giá và mua online, giao nhanh toàn quốc.`,
+      `${category.name}${genuine} tại Tubu Tree: sản phẩm thiên nhiên từ thương hiệu sống xanh, xem giá, đánh giá và mua online, giao nhanh toàn quốc.`,
     );
   } else if (brand) {
     meta.title = `Sản phẩm ${brand}${page > 1 ? ` — Trang ${page}` : ''}`;
-    meta.description = `Mua sản phẩm ${brand} chính hãng tại Tubu Tree${page > 1 ? ` (trang ${page})` : ''}: hàng sống xanh, an toàn, giao nhanh toàn quốc.`;
+    meta.description = `Mua sản phẩm ${brand}${genuine} tại Tubu Tree${page > 1 ? ` (trang ${page})` : ''}: hàng sống xanh, an toàn, giao nhanh toàn quốc.`;
   } else if (page > 1) {
     meta.title = `Sản phẩm sống xanh — Trang ${page}`;
     meta.description = `Trang ${page} danh mục mỹ phẩm và đồ tiêu dùng thiên nhiên của Tubu Tree.`;

@@ -77,9 +77,8 @@ export async function generateMetadata({
   params: Promise<{ slug: string }>;
 }): Promise<Metadata> {
   const { slug } = await params;
-  const product = await getProduct(slug);
+  const [product, claim] = await Promise.all([getProduct(slug), seoClaimOptions()]);
   if (!product) return { title: 'Không tìm thấy sản phẩm' };
-  const claim = await seoClaimOptions();
   const title = productTitle(product, claim);
   const description = productMetaDescription(product, claim);
   const path = `/san-pham/${encodeURIComponent(product.slug)}`;
