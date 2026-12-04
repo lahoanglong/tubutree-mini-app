@@ -98,3 +98,33 @@ describe('orderDetailUrl: link xem đơn trong tin Zalo của người mua (w37-
     }
   });
 });
+
+describe('orderDetailUrl: link rút gọn /d/<mã> sau cờ notify.short_order_links (W322)', () => {
+  it('cờ tắt hoặc không đặt: URL y nguyên bản trước (không đổi từng byte)', () => {
+    expect(orderDetailUrl(make())).toBe('https://tubutree.com/tai-khoan/don-hang/TB7K4M');
+    expect(orderDetailUrl(make({ shortLinks: false }))).toBe('https://tubutree.com/tai-khoan/don-hang/TB7K4M');
+  });
+
+  it('cờ bật + chủ tài khoản: https://tubutree.com/d/<mã>, ngắn hơn link dài', () => {
+    const url = orderDetailUrl(make({ shortLinks: true }))!;
+    expect(url).toBe('https://tubutree.com/d/TB7K4M');
+    expect(url.length).toBeLessThan(orderDetailUrl(make())!.length);
+    // Đơn vãng lai đã về tài khoản thật cũng là chủ tài khoản.
+    expect(orderDetailUrl(make({ shortLinks: true, guestTokenHash: HASH }))).toBe('https://tubutree.com/d/TB7K4M');
+  });
+
+  it('cờ bật: mã có ký tự lạ vẫn được mã hoá URL (chuyển hướng phía web chỉ nhận mã an toàn)', () => {
+    expect(orderDetailUrl(make({ shortLinks: true, code: 'TB 7/K' }))).toBe('https://tubutree.com/d/TB%207%2FK');
+  });
+
+  it('cờ bật nhưng khách vãng lai: giữ nguyên link ký khoá hoặc trang tra cứu, cờ guestLinks vẫn quyết định', () => {
+    const guest = orderDetailUrl(make({ shortLinks: true, guestTokenHash: HASH, owner: GUEST }))!;
+    expect(guest).toMatch(/^https:\/\/tubutree\.com\/don\/TB7K4M#k=[A-Za-z0-9_-]{43}$/);
+    expect(orderDetailUrl(make({ shortLinks: true, guestTokenHash: HASH, owner: GUEST, secret: undefined }))).toBe('https://tubutree.com/don?ma=TB7K4M');
+    expect(orderDetailUrl(make({ shortLinks: true, guestTokenHash: HASH, owner: GUEST, guestLinks: false }))).toBeNull();
+  });
+
+  it('chủ không phải tài khoản thật (Mini theo deviceId, dòng đã gộp): vẫn null dù cờ bật', () => {
+    expect(orderDetailUrl(make({ shortLinks: true, owner: { zaloId: null, phone: null, mergedIntoId: null } }))).toBeNull();
+  });
+});

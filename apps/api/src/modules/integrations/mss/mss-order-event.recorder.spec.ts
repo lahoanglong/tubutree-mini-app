@@ -241,10 +241,10 @@ describe('MssOrderEventRecorder.record: link xem đơn và bill (w37-01)', () =>
     };
   }
 
-  async function run(gate: { bill: boolean; recipient?: boolean }, order: ReturnType<typeof orderRow>, types: string[]) {
+  async function run(gate: { bill: boolean; recipient?: boolean; shortLinks?: boolean }, order: ReturnType<typeof orderRow>, types: string[]) {
     const flags = {
       isEnabled: jest.fn(async (f: string) => f === 'orderEvents' || (f === 'orderBill' && gate.bill) || (f === 'orderRecipient' && gate.recipient !== false)),
-      snapshot: jest.fn(async () => ({ orderEventsRolloutPct: 100 })),
+      snapshot: jest.fn(async () => ({ orderEventsRolloutPct: 100, shortOrderLinks: gate.shortLinks === true })),
     } as unknown as MssFlagsService;
     const health = { assertCapability: jest.fn(async () => true) } as unknown as MssHealthService;
     const client = { circuit: { isTripped: () => false } } as unknown as MssClient;
@@ -307,6 +307,19 @@ describe('MssOrderEventRecorder.record: link xem đơn và bill (w37-01)', () =>
       });
       expect(r.body).toBe(legacy.json);
     }
+  });
+
+  it('cờ notify.short_order_links (W322): bật thì link đơn tài khoản của người mua là /d/<mã> (detail_url và tracking_url); tắt thì link dài như trước; dòng người nhận vẫn không có link', async () => {
+    const on = await run({ bill: true, shortLinks: true }, orderRow(), ALL);
+    const off = await run({ bill: true, shortLinks: false }, orderRow(), ALL);
+    const created = (rows: typeof on) => rows.find((r) => r.eventType === 'order.created')!.json.order;
+    expect(created(on).detail_url).toBe('https://tubutree.com/d/TB7K4M');
+    expect(created(off).detail_url).toBe('https://tubutree.com/tai-khoan/don-hang/TB7K4M');
+    for (const r of on.filter((x) => x.recipientRole === 'buyer')) {
+      const url = r.json.order.tracking_url as string | undefined;
+      if (url !== undefined) expect(url).toBe('https://tubutree.com/d/TB7K4M');
+    }
+    for (const r of on.filter((x) => x.recipientRole === 'recipient')) expect(r.json.order).not.toHaveProperty('tracking_url');
   });
 
   it('cổng bill bật: chỉ dòng người mua của created/payment_confirmed có bill; dòng người nhận không có khoá bill, link, tên món, tên gọi, giá', async () => {
