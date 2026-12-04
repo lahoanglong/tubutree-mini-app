@@ -1,7 +1,10 @@
 // W212: 300 khách cùng đặt MỘT món Giờ vàng (tranh khoá dòng kho). Mỗi khách 1 đơn, 20 luồng song song.
 import { readFileSync } from 'node:fs';
 const fx = JSON.parse(readFileSync(process.env.LT_OUT ?? '/tmp/w212-fixture.json'));
-const BASE = 'http://localhost:3901/api',
+const BASES = (process.env.BASES ?? 'http://localhost:3901').split(',').map((b) => `${b}/api`);
+let rr = 0;
+const nextBase = () => BASES[rr++ % BASES.length];
+const BASE = BASES[0],
   B = process.env.THROTTLE_BYPASS_TOKEN;
 const H = (u, e = {}) => ({
   'content-type': 'application/json',
@@ -25,7 +28,7 @@ await Promise.all(
     while (i < fx.users.length) {
       const u = fx.users[i++];
       const s = Date.now();
-      const r = await fetch(`${BASE}/checkout/place-order`, {
+      const r = await fetch(`${nextBase()}/checkout/place-order`, {
         method: 'POST',
         headers: H(u, { 'idempotency-key': `hot-${u.userId}-${s}` }),
         body: JSON.stringify({ addressId: u.addressId, paymentMethod: 'COD' }),

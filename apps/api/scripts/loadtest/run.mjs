@@ -84,7 +84,7 @@ if (!S[name]) throw new Error(`kịch bản: ${Object.keys(S).join(', ')}`);
 if (name === 'placeHot' || name === 'placeFresh') {
   /* giỏ nạp theo vòng ở dưới */
 }
-if (['quote', 'previews', 'place'].includes(name)) {
+if (['quote', 'previews', 'place', 'coupon'].includes(name)) {
   for (const u of U)
     for (let k = 0; k < 3; k++)
       await fetch(`${BASE}/api/cart/items`, {

@@ -9,3 +9,6 @@ Chỉ chạy trên máy cục bộ với DB tạm. Không trỏ vào PROD/stagin
 5. `node scripts/loadtest/hot.mjs`: mọi khách đặt cùng MỘT món Giờ vàng (tranh khoá dòng kho).
 
 Giới hạn: máy chủ Node một tiến trình + Docker trên máy chia sẻ, nên số tuyệt đối chỉ để so sánh giữa các lần đo.
+
+## Hai tiến trình (W239)
+Chạy hai `node ... dist/main.js` khác `PORT`, cùng DB và Redis. `BASES=http://localhost:3911,http://localhost:3912 node scripts/loadtest/hot.mjs` chia đơn xen kẽ; `node scripts/loadtest/xproc.mjs` kiểm Idempotency-Key trùng, mã `usageLimit=1` và suất Giờ vàng giữa hai tiến trình (cần mã `LT1USE` và `quota` nhỏ đặt trước, xem đầu tệp).
