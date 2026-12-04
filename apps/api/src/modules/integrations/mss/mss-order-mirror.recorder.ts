@@ -8,7 +8,7 @@ import { registerOrderMirrorTouch } from './mss-order-mirror.touch';
 
 /**
  * Số `sequence` đầu tiên của một dòng mới = số giây từ 2026-01-01. MSS chỉ nhận số lớn hơn số đã có (tối đa 2 tỉ): dòng bị xoá rồi tạo lại
- * (khôi phục DB, xoá tay) không quay về 1 để rồi bị MSS bỏ qua mãi, vì thời gian đã đi tiếp. Lần đổi sau chỉ +1; tới 2 tỉ còn hàng chục năm.
+ * (xoá tay rồi tạo lại) không quay về 1 để rồi bị MSS bỏ qua mãi, vì thời gian đã đi tiếp. Khôi phục DB từ bản sao cũ thì dòng cũ về cùng số cũ: MSS trả applied:false tới khi đơn đổi đủ lần. Lần đổi sau chỉ +1; tới 2 tỉ còn hàng chục năm.
  */
 export function mirrorSequenceBase(now: number = Date.now()): number {
   return Math.max(1, Math.floor((now - Date.UTC(2026, 0, 1)) / 1000) + 1);

@@ -91,6 +91,13 @@ describe('MssOrderMirrorSender', () => {
     expect(firstUpdate(t).data).toMatchObject({ status: 'SKIPPED', lastError: 'no_phone' });
   });
 
+  it('đơn đi qua MSS (backendRoute MSS): SKIPPED mss_routed, không gọi MSS', async () => {
+    const t = setup({ order: order({ backendRoute: 'MSS' }) });
+    expect(await t.s.runOnce(NOW)).toMatchObject({ skipped: 1 });
+    expect(t.client.request).not.toHaveBeenCalled();
+    expect(firstUpdate(t).data).toMatchObject({ status: 'SKIPPED', lastError: 'mss_routed' });
+  });
+
   it('đơn đã mất: DEAD order_gone', async () => {
     const t = setup({ order: null });
     await t.s.runOnce(NOW);

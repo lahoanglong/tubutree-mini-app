@@ -95,7 +95,8 @@ export class MssOrderMirrorSender {
   private async claim(now: Date): Promise<MirrorClaimedRow[]> {
     const staleBefore = new Date(now.getTime() - MSS_CLAIM_STALE_MS);
     return this.prisma.$queryRaw<MirrorClaimedRow[]>`
-      UPDATE "mss_order_mirror_outbox" SET "status" = 'SENDING', "claimedAt" = ${now}, "updatedAt" = ${now}
+      UPDATE "mss_order_mirror_outbox" SET "status" = 'SENDING', "claimedAt" = ${now}, "updatedAt" = ${now},
+        "attempts" = CASE WHEN "status" = 'SENDING' THEN "attempts" + 1 ELSE "attempts" END
       WHERE "id" IN (
         SELECT "id" FROM "mss_order_mirror_outbox"
         WHERE ("status" = 'PENDING' AND "nextAttemptAt" <= ${now}) OR ("status" = 'SENDING' AND "claimedAt" < ${staleBefore})
@@ -137,6 +138,7 @@ export class MssOrderMirrorSender {
         shippingFee: true,
         total: true,
         pancakeOrderId: true,
+        backendRoute: true,
         guestPhone: true,
         placedForCustomer: true,
         endCustomerKey: true,
@@ -146,6 +148,8 @@ export class MssOrderMirrorSender {
       },
     });
     if (!order) return this.settle(row, { status: 'DEAD', error: 'order_gone' });
+    // Đơn đi qua MSS đã có bản push-mode cùng mã ở MSS; PUT mirror sẽ bị 409 mode_conflict mãi.
+    if (order.backendRoute === 'MSS') return this.settle(row, { status: 'SKIPPED', error: 'mss_routed' });
 
     let json: string;
     try {

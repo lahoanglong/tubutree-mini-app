@@ -191,7 +191,7 @@ export class MssClient {
     const headers: Record<string, string> = {
       Accept: 'application/json',
       ...(opts.bound
-        ? signMssRequestV2({ keyId: env.keyId!, secret: env.outboundSecret!, rawBody, method, path: `${MSS_API_PREFIX}${path}`, idempotencyKey: opts.idempotencyKey })
+        ? signMssRequestV2({ keyId: env.keyId!, secret: env.outboundSecret!, rawBody, method, path: new URL(url).pathname, idempotencyKey: opts.idempotencyKey })
         : signMssRequest({ keyId: env.keyId!, secret: env.outboundSecret!, rawBody })),
     };
     if (opts.body !== undefined) headers['Content-Type'] = 'application/json; charset=utf-8';

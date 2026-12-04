@@ -104,6 +104,14 @@ describe('MssClient', () => {
     expect(h['X-Tubu-Signature']).toMatch(/^v2=/);
   });
 
+  it('bound: base URL có đường dẫn con thì ký đúng đường dẫn thật đã gửi', async () => {
+    const f = jest.fn<ReturnType<MssFetch>, Parameters<MssFetch>>().mockResolvedValue(json(200, { ok: true, applied: true }));
+    await make(f, env({ MSS_BASE_URL: 'https://mss.example.test/mss' })).request('PUT', '/orders/TUBU1/mirror', { body: '{"a":1}', bound: true });
+    expect(f.mock.calls[0]![0]).toBe('https://mss.example.test/mss/api/ext/tubu/v1/orders/TUBU1/mirror');
+    const h = f.mock.calls[0]![1].headers as Record<string, string>;
+    expect(h['X-Tubu-Signature']).toBe(computeMssSignatureV2(OUT_SECRET, Math.floor(now / 1000), { method: 'PUT', path: '/mss/api/ext/tubu/v1/orders/TUBU1/mirror' }, '{"a":1}'));
+  });
+
   it('không bound: vẫn v1 như trước', async () => {
     const f = jest.fn<ReturnType<MssFetch>, Parameters<MssFetch>>().mockResolvedValue(json(202, { event_id: 'x', status: 'queued', duplicate: false }));
     await make(f).request('POST', '/order-events', { body: '{}' });
