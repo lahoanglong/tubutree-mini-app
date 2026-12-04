@@ -1,0 +1,199 @@
+import { BadRequestException, ConflictException, ForbiddenException, HttpException, NotFoundException } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
+import { parseMssAdminCommand } from './mss-admin-command.parse';
+import { MSS_COMMAND_PENDING_STALE_MS, MssAdminCommandsService } from './mss-admin-commands.service';
+
+const TS = 1_764_900_000;
+const KEY = 'k_0123456789abcdef';
+const actor = { mss_user_id: 'u1', mss_username: 'lan', mss_role: 'SALE', tubu_user_id: 'tubu-u1' };
+const statusBody = (params: Record<string, unknown> = { status: 'PACKED' }, over: Record<string, unknown> = {}) => ({ command: 'order.status', order_code: 'TUBU2026111912345', idempotency_key: KEY, actor, issued_at: TS, params, ...over });
+const noteBody = (params: Record<string, unknown>, over: Record<string, unknown> = {}) => ({ command: 'order.staff_note', order_code: 'TUBU2026111912345', idempotency_key: KEY, actor, issued_at: TS, params, ...over });
+const status = (params?: Record<string, unknown>, over?: Record<string, unknown>) => parseMssAdminCommand('order.status', statusBody(params, over), String(TS));
+const staffNote = (params: Record<string, unknown>, over?: Record<string, unknown>) => parseMssAdminCommand('order.staff_note', noteBody(params, over), String(TS));
+
+interface Row { idempotencyKey: string; bodySha256: string; state: string; httpStatus: number | null; resultJson: unknown; updatedAt: Date }
+
+function setup(opts: { flag?: unknown; user?: Record<string, unknown> | null; rows?: Row[] } = {}) {
+  const rows: Row[] = opts.rows ?? [];
+  const user = opts.user === undefined ? { id: 'tubu-u1', role: 'STAFF', isBlocked: false, staffPermissions: ['CSKH'] } : opts.user;
+  const prisma = {
+    user: { findUnique: jest.fn().mockResolvedValue(user) },
+    order: { findUnique: jest.fn().mockResolvedValue({ id: 'o1' }) },
+    orderStaffNote: { findUnique: jest.fn().mockResolvedValue({ updatedAt: new Date('2026-12-05T01:00:00.000Z') }) },
+    adminAuditLog: { create: jest.fn().mockResolvedValue({}) },
+    mssAdminCommand: {
+      findUnique: jest.fn(async ({ where }: { where: { idempotencyKey: string } }) => rows.find((r) => r.idempotencyKey === where.idempotencyKey) ?? null),
+      create: jest.fn(async ({ data }: { data: { idempotencyKey: string; bodySha256: string } }) => {
+        if (rows.some((r) => r.idempotencyKey === data.idempotencyKey)) throw new Prisma.PrismaClientKnownRequestError('dup', { code: 'P2002', clientVersion: 'x' });
+        rows.push({ idempotencyKey: data.idempotencyKey, bodySha256: data.bodySha256, state: 'PENDING', httpStatus: null, resultJson: null, updatedAt: new Date() });
+        return {};
+      }),
+      updateMany: jest.fn(async ({ where, data }: { where: { idempotencyKey: string }; data: Partial<Row> }) => {
+        const r = rows.find((x) => x.idempotencyKey === where.idempotencyKey);
+        if (r) Object.assign(r, data, { updatedAt: new Date() });
+        return { count: r ? 1 : 0 };
+      }),
+      deleteMany: jest.fn(async ({ where }: { where: { idempotencyKey: string; state?: string } }) => {
+        const i = rows.findIndex((x) => x.idempotencyKey === where.idempotencyKey && (!where.state || x.state === where.state));
+        if (i >= 0) rows.splice(i, 1);
+        return { count: i >= 0 ? 1 : 0 };
+      }),
+    },
+  };
+  const config = { get: jest.fn().mockResolvedValue(opts.flag === undefined ? true : opts.flag) };
+  const admin = { changeOrderStatus: jest.fn().mockResolvedValue({ order: { id: 'o1', status: 'PACKED' }, changed: true }) };
+  const notes = { save: jest.fn().mockResolvedValue({ changed: true, staffNote: { updatedAt: '2026-12-05T02:00:00.000Z' } }) };
+  const svc = new MssAdminCommandsService(prisma as never, config as never, admin as never, notes as never);
+  return { svc, prisma, config, admin, notes, rows };
+}
+
+const fail = async (p: Promise<unknown>) => {
+  try {
+    await p;
+  } catch (e) {
+    expect(e).toBeInstanceOf(HttpException);
+    const h = e as HttpException;
+    return { status: h.getStatus(), error: (h.getResponse() as { error: string }).error };
+  }
+  throw new Error('expected failure');
+};
+
+describe('MssAdminCommandsService', () => {
+  it('cờ tắt: 403 commands_disabled, không đụng DB, không chạy', async () => {
+    const t = setup({ flag: false });
+    expect(await fail(t.svc.execute(status()))).toEqual({ status: 403, error: 'commands_disabled' });
+    expect(t.prisma.user.findUnique).not.toHaveBeenCalled();
+    expect(t.admin.changeOrderStatus).not.toHaveBeenCalled();
+  });
+
+  it('cờ không phải true đúng nghĩa (chuỗi "true"): vẫn tắt', async () => {
+    const t = setup({ flag: 'true' });
+    expect((await fail(t.svc.execute(status()))).error).toBe('commands_disabled');
+  });
+
+  it('order.status: gọi changeOrderStatus dưới tài khoản đã ánh xạ, lưu kết quả, ghi audit', async () => {
+    const t = setup();
+    const r = await t.svc.execute(status({ status: 'PACKED', note: 'đã gói' }));
+    expect(r).toEqual({ ok: true, command: 'order.status', order_code: 'TUBU2026111912345', changed: true, replayed: false, status: 'PACKED' });
+    expect(t.admin.changeOrderStatus).toHaveBeenCalledWith({ id: 'tubu-u1', role: 'STAFF', staffPermissions: ['CSKH'] }, 'TUBU2026111912345', 'PACKED', 'đã gói');
+    expect(t.rows[0]).toMatchObject({ state: 'DONE', httpStatus: 200 });
+    expect(t.prisma.adminAuditLog.create.mock.calls[0][0].data).toMatchObject({ actorId: 'tubu-u1', action: 'MSS_ADMIN_COMMAND', targetIds: ['o1'] });
+  });
+
+  it('gửi lại cùng khoá + cùng thân: trả kết quả cũ replayed:true, KHÔNG chạy lần hai (kể cả issued_at khác)', async () => {
+    const t = setup();
+    await t.svc.execute(status());
+    const again = parseMssAdminCommand('order.status', statusBody({ status: 'PACKED' }, { issued_at: TS + 60 }), String(TS + 60));
+    const r = await t.svc.execute(again);
+    expect(r).toMatchObject({ ok: true, changed: true, replayed: true, status: 'PACKED' });
+    expect(t.admin.changeOrderStatus).toHaveBeenCalledTimes(1);
+  });
+
+  it('cùng khoá, thân khác: 409 idempotency_conflict, không chạy', async () => {
+    const t = setup();
+    await t.svc.execute(status());
+    expect(await fail(t.svc.execute(status({ status: 'SHIPPING' })))).toEqual({ status: 409, error: 'idempotency_conflict' });
+    expect(t.admin.changeOrderStatus).toHaveBeenCalledTimes(1);
+  });
+
+  it('lỗi nghiệp vụ được lưu: gửi lại trả đúng mã cũ, không chạy lại', async () => {
+    const t = setup();
+    t.admin.changeOrderStatus.mockRejectedValue(new BadRequestException('Đơn đã giao'));
+    expect(await fail(t.svc.execute(status()))).toEqual({ status: 400, error: 'transition_blocked' });
+    expect(t.rows[0]).toMatchObject({ state: 'DONE', httpStatus: 400 });
+    expect(await fail(t.svc.execute(status()))).toEqual({ status: 400, error: 'transition_blocked' });
+    expect(t.admin.changeOrderStatus).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ['NotFound', new NotFoundException('x'), 404, 'order_not_found'],
+    ['Forbidden', new ForbiddenException('x'), 403, 'forbidden_for_staff'],
+  ])('ánh xạ %s từ changeOrderStatus', async (_n, e, st, code) => {
+    const t = setup();
+    t.admin.changeOrderStatus.mockRejectedValue(e);
+    expect(await fail(t.svc.execute(status()))).toEqual({ status: st, error: code });
+  });
+
+  it('lỗi hạ tầng (5xx/không rõ): nhả khoá để thử lại được', async () => {
+    const t = setup();
+    t.admin.changeOrderStatus.mockRejectedValueOnce(new Error('db down'));
+    await expect(t.svc.execute(status())).rejects.toThrow('db down');
+    expect(t.rows).toHaveLength(0);
+    expect((await t.svc.execute(status())).replayed).toBe(false);
+    expect(t.admin.changeOrderStatus).toHaveBeenCalledTimes(2);
+  });
+
+  it.each([
+    ['không có tài khoản', null],
+    ['bị khoá', { id: 'tubu-u1', role: 'STAFF', isBlocked: true, staffPermissions: ['CSKH'] }],
+    ['vai khách hàng', { id: 'tubu-u1', role: 'CUSTOMER', isBlocked: false, staffPermissions: [] }],
+  ])('tài khoản %s: 403 staff_not_mapped, không lưu khoá', async (_n, user) => {
+    const t = setup({ user });
+    expect(await fail(t.svc.execute(status()))).toEqual({ status: 403, error: 'staff_not_mapped' });
+    expect(t.rows).toHaveLength(0);
+    expect(t.admin.changeOrderStatus).not.toHaveBeenCalled();
+  });
+
+  it('STAFF không quyền CSKH/KHO: 403 forbidden_for_staff', async () => {
+    const t = setup({ user: { id: 'tubu-u1', role: 'STAFF', isBlocked: false, staffPermissions: [] } });
+    expect(await fail(t.svc.execute(status()))).toEqual({ status: 403, error: 'forbidden_for_staff' });
+    expect(t.rows).toHaveLength(0);
+  });
+
+  it('ghi chú: KHO không đủ quyền (cần CSKH) nhưng đổi trạng thái thì được', async () => {
+    const t = setup({ user: { id: 'tubu-u1', role: 'STAFF', isBlocked: false, staffPermissions: ['KHO'] } });
+    expect(await fail(t.svc.execute(staffNote({ note: 'x' })))).toEqual({ status: 403, error: 'forbidden_for_staff' });
+    expect((await t.svc.execute(status())).ok).toBe(true);
+  });
+
+  it('ADMIN làm được cả hai lệnh', async () => {
+    const t = setup({ user: { id: 'tubu-u1', role: 'ADMIN', isBlocked: false, staffPermissions: [] } });
+    expect((await t.svc.execute(status())).ok).toBe(true);
+    expect((await t.svc.execute(staffNote({ note: 'x' }, { idempotency_key: 'k_other_0123456789' }))).ok).toBe(true);
+  });
+
+  it('staff_note có base_updated_at: truyền nguyên mốc cho OrderStaffNoteService', async () => {
+    const t = setup();
+    const r = await t.svc.execute(staffNote({ note: 'gọi trước', base_updated_at: '2026-12-05T01:00:00.000Z' }));
+    expect(t.notes.save).toHaveBeenCalledWith('tubu-u1', 'TUBU2026111912345', 'gọi trước', '2026-12-05T01:00:00.000Z');
+    expect(r).toEqual({ ok: true, command: 'order.staff_note', order_code: 'TUBU2026111912345', changed: true, replayed: false, note_updated_at: '2026-12-05T02:00:00.000Z' });
+  });
+
+  it('staff_note thiếu base_updated_at: đọc mốc hiện tại (ghi đè bản mới nhất)', async () => {
+    const t = setup();
+    await t.svc.execute(staffNote({ note: 'gọi trước' }));
+    expect(t.notes.save).toHaveBeenCalledWith('tubu-u1', 'TUBU2026111912345', 'gọi trước', '2026-12-05T01:00:00.000Z');
+  });
+
+  it('staff_note mốc lệch: 409 note_conflict', async () => {
+    const t = setup();
+    t.notes.save.mockRejectedValue(new ConflictException('vừa được người khác sửa'));
+    expect(await fail(t.svc.execute(staffNote({ note: 'x', base_updated_at: null })))).toEqual({ status: 409, error: 'note_conflict' });
+  });
+
+  it('khoá đang PENDING còn mới: 409 command_in_progress, không chạy', async () => {
+    const cmd = status();
+    const t = setup({ rows: [{ idempotencyKey: KEY, bodySha256: cmd.bodySha256, state: 'PENDING', httpStatus: null, resultJson: null, updatedAt: new Date() }] });
+    expect(await fail(t.svc.execute(cmd))).toEqual({ status: 409, error: 'command_in_progress' });
+    expect(t.admin.changeOrderStatus).not.toHaveBeenCalled();
+  });
+
+  it('khoá PENDING đã quá hạn: nhận tiếp và chạy', async () => {
+    const cmd = status();
+    const t = setup({ rows: [{ idempotencyKey: KEY, bodySha256: cmd.bodySha256, state: 'PENDING', httpStatus: null, resultJson: null, updatedAt: new Date(Date.now() - MSS_COMMAND_PENDING_STALE_MS - 1000) }] });
+    expect((await t.svc.execute(cmd)).replayed).toBe(false);
+    expect(t.admin.changeOrderStatus).toHaveBeenCalledTimes(1);
+  });
+
+  it('hai lệnh cùng khoá chạy song song: chỉ một chạy, bên kia 409 command_in_progress', async () => {
+    const t = setup();
+    let release!: () => void;
+    t.admin.changeOrderStatus.mockImplementation(() => new Promise((res) => { release = () => res({ order: { id: 'o1', status: 'PACKED' }, changed: true }); }));
+    const first = t.svc.execute(status());
+    await new Promise((r) => setImmediate(r));
+    expect(await fail(t.svc.execute(status()))).toEqual({ status: 409, error: 'command_in_progress' });
+    release();
+    expect((await first).ok).toBe(true);
+    expect(t.admin.changeOrderStatus).toHaveBeenCalledTimes(1);
+  });
+});

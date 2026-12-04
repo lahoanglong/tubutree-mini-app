@@ -1,0 +1,83 @@
+import { MssAdminCommandParseError, mssCommandBodySha256, parseMssAdminCommand } from './mss-admin-command.parse';
+
+const TS = 1_764_900_000;
+const base = {
+  order_code: 'TUBU2026111912345',
+  idempotency_key: 'k_0123456789abcdef',
+  actor: { mss_user_id: 'u1', mss_username: 'lan', mss_role: 'SALE', tubu_user_id: 'tubu-u1' },
+  issued_at: TS,
+};
+const status = (over: Record<string, unknown> = {}, params: Record<string, unknown> = { status: 'PACKED' }) => ({ command: 'order.status', ...base, params, ...over });
+const note = (params: Record<string, unknown> = { note: 'gọi khách trước' }, over: Record<string, unknown> = {}) => ({ command: 'order.staff_note', ...base, params, ...over });
+const code = (fn: () => unknown) => {
+  try {
+    fn();
+  } catch (e) {
+    return e instanceof MssAdminCommandParseError ? e.code : 'other';
+  }
+  return 'none';
+};
+
+describe('parseMssAdminCommand', () => {
+  it('đọc lệnh order.status hợp lệ', () => {
+    const p = parseMssAdminCommand('order.status', status(), String(TS));
+    expect(p).toMatchObject({ command: 'order.status', orderCode: 'TUBU2026111912345', status: 'PACKED', note: undefined, actor: { tubuUserId: 'tubu-u1', mssUserId: 'u1' } });
+  });
+
+  it('đọc order.staff_note, base_updated_at tuỳ chọn', () => {
+    expect(parseMssAdminCommand('order.staff_note', note(), String(TS))).toMatchObject({ command: 'order.staff_note', note: 'gọi khách trước', baseUpdatedAt: undefined });
+    expect(parseMssAdminCommand('order.staff_note', note({ note: '', base_updated_at: null }), String(TS))).toMatchObject({ note: '', baseUpdatedAt: null });
+  });
+
+  it('lệnh trong thân khác đường dẫn: command_mismatch', () => {
+    expect(code(() => parseMssAdminCommand('order.staff_note', status(), String(TS)))).toBe('command_mismatch');
+    expect(code(() => parseMssAdminCommand('order.status', note(), String(TS)))).toBe('command_mismatch');
+    expect(code(() => parseMssAdminCommand('order.status', status({ command: 'order.confirm_payment' }), String(TS)))).toBe('command_mismatch');
+  });
+
+  it('issued_at lệch X-Mss-Timestamp hoặc thiếu header: issued_at_mismatch', () => {
+    expect(code(() => parseMssAdminCommand('order.status', status(), String(TS + 1)))).toBe('issued_at_mismatch');
+    expect(code(() => parseMssAdminCommand('order.status', status(), undefined))).toBe('issued_at_mismatch');
+    expect(code(() => parseMssAdminCommand('order.status', status(), `${TS}abc`))).toBe('issued_at_mismatch');
+  });
+
+  it.each([
+    ['không phải object', null],
+    ['mảng', []],
+    ['mã đơn lạ', status({ order_code: 'ABC' })],
+    ['khoá idempotency ngắn', status({ idempotency_key: 'short' })],
+    ['khoá idempotency ký tự lạ', status({ idempotency_key: 'k_0123456789abcd!!' })],
+    ['thiếu actor', status({ actor: undefined })],
+    ['actor thiếu tubu_user_id', status({ actor: { mss_user_id: 'u', mss_username: 'a', mss_role: 'SALE' } })],
+    ['khoá lạ ở thân', status({ extra: 1 })],
+    ['khoá lạ ở params', status({}, { status: 'PACKED', x: 1 })],
+    ['note quá 500', status({}, { status: 'PACKED', note: 'a'.repeat(501) })],
+    ['ghi chú nội bộ quá 500', note({ note: 'a'.repeat(501) })],
+    ['base_updated_at sai dạng', note({ note: 'x', base_updated_at: 'hôm qua' })],
+    ['issued_at là chuỗi', status({ issued_at: String(TS) })],
+  ])('400 invalid_body: %s', (_n, body) => {
+    expect(code(() => parseMssAdminCommand(body && !Array.isArray(body) && (body as any).command === 'order.staff_note' ? 'order.staff_note' : 'order.status', body, String(TS)))).toBe('invalid_body');
+  });
+
+  it.each(['CANCELLED', 'RETURNED', 'PENDING_PAYMENT', 'EXPIRED', 'packed', ''])('trạng thái %p: status_not_allowed', (s) => {
+    expect(code(() => parseMssAdminCommand('order.status', status({}, { status: s }), String(TS)))).toBe('status_not_allowed');
+  });
+
+  it.each(['CONFIRMED', 'PACKED', 'SHIPPING', 'DELIVERED'])('cho phép %s', (s) => {
+    expect(code(() => parseMssAdminCommand('order.status', status({}, { status: s }), String(TS)))).toBe('none');
+  });
+});
+
+describe('mssCommandBodySha256', () => {
+  it('bỏ issued_at và không phụ thuộc thứ tự khoá', () => {
+    const a = mssCommandBodySha256(status());
+    expect(mssCommandBodySha256({ ...status(), issued_at: TS + 99 })).toBe(a);
+    const { command, ...rest } = status();
+    expect(mssCommandBodySha256({ ...[...Object.entries(rest)].reverse().reduce((o, [k, v]) => ({ ...o, [k]: v }), {}), command })).toBe(a);
+  });
+
+  it('đổi nội dung thì đổi băm', () => {
+    expect(mssCommandBodySha256(status({}, { status: 'SHIPPING' }))).not.toBe(mssCommandBodySha256(status()));
+    expect(mssCommandBodySha256(status({}, { status: 'PACKED', note: 'a' }))).not.toBe(mssCommandBodySha256(status()));
+  });
+});

@@ -43,6 +43,11 @@ export const MSS_CATALOG_SOURCE_KEY = 'mss.catalog_source';
  * Không nằm trong MSS_FLAG_KEYS: không cần năng lực nào ở `GET /health` của MSS, MSS chỉ gửi khối này khi chính nó đã bật.
  */
 export const MSS_PAYMENT_RESCUE_CANCEL_KEY = 'mss.payment_rescue_cancel_enabled';
+/**
+ * Nhận lệnh quản trị từ MSS (`POST /api/integrations/mss/admin-command/<lệnh>`, hợp đồng orders-console v1). Không nằm trong
+ * MSS_FLAG_KEYS: chiều MSS gọi vào Tubu, không cần năng lực nào ở `GET /health` của MSS. Mặc định TẮT; tắt thì mọi lệnh bị từ chối 403.
+ */
+export const MSS_ADMIN_COMMANDS_KEY = 'mss.admin_commands_enabled';
 
 /** Luật ghi của khoá số MSS, trải vào SystemConfigService.RANGES (cùng cách WASTE_RANGES): admin không lưu được giá trị ngoài khoảng. */
 export const MSS_CONFIG_RANGES: Record<string, { min: number; max: number; note: string; integer?: true }> = {
@@ -63,6 +68,7 @@ export const MSS_JSON_RULES: Record<string, (value: unknown) => string | null> =
   [MSS_ORDER_CONSENT_PRECHECKED_KEY]: booleanOnly,
   [MSS_PAYMENT_RESCUE_CANCEL_KEY]: booleanOnly,
   [NOTIFY_SHORT_ORDER_LINKS_KEY]: booleanOnly,
+  [MSS_ADMIN_COMMANDS_KEY]: booleanOnly,
   [MSS_CATALOG_SOURCE_KEY]: (value) =>
     (MSS_CATALOG_SOURCES as readonly unknown[]).includes(value) ? null : `phải là một trong: ${MSS_CATALOG_SOURCES.join(', ')}`,
 };
