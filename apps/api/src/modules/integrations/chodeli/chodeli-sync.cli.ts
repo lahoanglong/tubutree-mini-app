@@ -50,11 +50,13 @@ async function main(): Promise<number> {
     const s = await service.run({ apply, branchCode });
     const p = s.plan;
     console.log(`Gian hàng ${s.storefrontId} | tồn cho sản phẩm mới: ${s.stockForNew}`);
-    console.log(`Tạo ${p.create.length} | sửa ${p.update.length} | tắt ${p.deactivate.length} | từ chối ${p.reject.length} | đang tắt giữ nguyên ${p.heldInactive.length}`);
+    console.log(`Tạo ${p.create.length} | sửa ${p.update.length} | tắt ${p.deactivate.length} | từ chối ${p.reject.length} | đang tắt giữ nguyên ${p.heldInactive.length} | tên chờ ${p.nameChangePending.length} | loại Mua hộ ${p.excluded.length}`);
     if (p.haltedReason) console.log(`CHÚ Ý: không tắt sản phẩm nào vì ${p.haltedReason}`);
     for (const c of p.create) console.log(`  + ${c.sku} "${c.productName}" ${c.price}đ (chờ duyệt)`);
     for (const u of p.update) console.log(`  ~ ${u.sku} ${JSON.stringify(u.changes)}`);
     for (const d of p.deactivate) console.log(`  - ${d.sku} (${d.reason})`);
+    for (const n of p.nameChangePending) console.log(`  ? ${n.sku} NAME_CHANGE_PENDING (tên đã duyệt không bị ghi đè)`);
+    for (const x of p.excluded) console.log(`  x ${x.sku} ${x.reason} (không đồng bộ)`);
     for (const r of p.reject) console.log(`  ! ${r.externalId ?? '(không có id)'} ${r.reason}${r.detail ? ` ${r.detail}` : ''}`);
     console.log(apply ? `Đã ghi: tạo ${s.written.created}, sửa ${s.written.updated}, tắt ${s.written.deactivated}` : 'Dry-run: chưa ghi gì.');
     // Rows that leave a product at its old price, and a withheld switch-off (items Chodeli no longer sells stay on sale): done, but not clean.

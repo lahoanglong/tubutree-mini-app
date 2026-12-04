@@ -138,7 +138,8 @@ describe('ChodeliSyncService', () => {
     const t = setup({ feedBody: feed([item('A1', 30000, 'Rau mới')]), products: [existing('A1')] });
     const s = await t.service.run({ apply: true, branchCode: 'HCM' });
     expect(s.written.updated).toBe(1);
-    expect(t.writes.productUpdateMany.mock.calls[0]![0]).toEqual({ where: { id: 'p_A1', storefrontId: SF, fulfilment: 'MERCHANT' }, data: { name: 'Rau mới', basePrice: 30000 } });
+    expect(t.writes.productUpdateMany.mock.calls[0]![0]).toEqual({ where: { id: 'p_A1', storefrontId: SF, fulfilment: 'MERCHANT' }, data: { basePrice: 30000 } });
+    expect(s.plan.nameChangePending).toEqual([{ productId: 'p_A1', sku: 'CDL-A1' }]);
     expect(t.writes.variationUpdateMany.mock.calls[0]![0]).toEqual({ where: { id: 'v_A1', productId: 'p_A1' }, data: { retailPrice: 30000 } });
   });
 
