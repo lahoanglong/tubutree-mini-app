@@ -53,6 +53,31 @@ export type SourceReportBy = 'source' | 'campaign';
 export const getSourceReport = (r: ReportRange, by: SourceReportBy = 'source') =>
   apiFetch<SourceReport>(`/admin/reports/sources?${rangeQuery(r)}${by === 'campaign' ? '&by=campaign' : ''}`);
 
+/** Một tuần giao (thứ Hai đầu tuần, giờ VN) của phễu đánh giá. Tỉ lệ null khi chưa có mẫu số. */
+export interface ReviewFunnelStep {
+  delivered: number;
+  eligible: number;
+  invited: number;
+  reviewed: number;
+  withMedia: number;
+  invitedPct: number | null;
+  reviewedPct: number | null;
+  mediaPct: number | null;
+}
+export interface ReviewFunnelProduct {
+  productId: string;
+  name: string;
+  lines: number;
+  reviewed: number;
+  missing: number;
+  reviewedPct: number | null;
+}
+/** Cờ `admin.review_funnel_enabled` tắt (hay API cũ) thì `{ enabled: false }`: thẻ không hiện. */
+export type ReviewFunnelReport =
+  | { enabled: false }
+  | { enabled: true; windowWeeks: number; weeks: (ReviewFunnelStep & { week: string })[]; total: ReviewFunnelStep; products: ReviewFunnelProduct[] };
+export const getReviewFunnel = (weeks = 8) => apiFetch<ReviewFunnelReport>(`/admin/reports/review-funnel?weeks=${weeks}`);
+
 export type PayoutExportStatus = 'REQUESTED' | 'APPROVED' | 'PAID' | 'REJECTED';
 export type RefundExportStatus = 'OPEN' | 'UNVERIFIED' | 'PENDING' | 'PROCESSING' | 'COMPLETED' | 'DISMISSED';
 

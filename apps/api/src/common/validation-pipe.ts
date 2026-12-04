@@ -166,6 +166,7 @@ export const FIELD_LABELS: Record<string, string> = {
   flashPrice: 'Giá giờ vàng',
   freeShipFrom: 'Miễn phí vận chuyển từ',
   from: 'Từ ngày',
+  weeks: 'Số tuần',
   giftVariationId: 'Quà tặng dùng thử',
   goal: 'Mục tiêu',
   gramsPerUnit: 'Số gram mỗi đơn vị',

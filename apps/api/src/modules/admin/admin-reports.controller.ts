@@ -1,6 +1,8 @@
 import { Controller, Get, Query, Res } from '@nestjs/common';
 import type { Response } from 'express';
-import { IsIn, IsOptional } from 'class-validator';
+import { Type } from 'class-transformer';
+import { IsIn, IsInt, IsOptional, Max, Min } from 'class-validator';
+import { REVIEW_FUNNEL_ENABLED_KEY, REVIEW_FUNNEL_MAX_WEEKS } from './review-funnel';
 import type { CustomerRefundKind, CustomerRefundStatus, PayoutStatus } from '@prisma/client';
 import { Roles } from '../../common/decorators/roles.decorator';
 import { AllowStaff } from '../../common/staff-permissions';
@@ -30,6 +32,11 @@ export class ReportRangeQuery {
 const PAYOUT_STATUSES = ['REQUESTED', 'APPROVED', 'PAID', 'REJECTED'] as const;
 const REFUND_STATUSES = ['OPEN', 'UNVERIFIED', 'PENDING', 'PROCESSING', 'COMPLETED', 'DISMISSED'] as const;
 const REFUND_KINDS = ['END_CUSTOMER', 'CANCEL', 'RETURN', 'LATE_PAYMENT', 'OVERPAYMENT'] as const;
+
+/** Số tuần xem (1–26, mặc định 8). */
+export class ReviewFunnelQuery {
+  @IsOptional() @Type(() => Number) @IsInt() @Min(1) @Max(REVIEW_FUNNEL_MAX_WEEKS) weeks?: number;
+}
 
 export class SourceReportQuery extends ReportRangeQuery {
   /** Chiều nhóm: nguồn chạm đầu (mặc định) hoặc chiến dịch chạm đầu (thẻ hộp hàng theo đợt). */
@@ -82,6 +89,17 @@ export class AdminReportsController {
     const minHours = await this.config.get<number>(CART_ABANDON_MIN_HOURS_KEY, CART_ABANDON_DEFAULT_MIN_HOURS);
     const maxHours = await this.config.get<number>(CART_ABANDON_MAX_HOURS_KEY, CART_ABANDON_DEFAULT_MAX_HOURS);
     return this.reports.cartAbandonmentReport(q, { minHours, maxHours });
+  }
+
+  /**
+   * Phễu đánh giá (chỉ đọc, chỉ số đếm): đơn giao xong → đã mời → đã đánh giá → có ảnh theo tuần, và món bán nhiều mà ít đánh giá.
+   * Cờ `admin.review_funnel_enabled` tắt (mặc định) thì chỉ trả `{ enabled: false }`, không chạy truy vấn nào.
+   */
+  @AllowStaff('MARKETING')
+  @Get('review-funnel')
+  async reviewFunnel(@Query() q: ReviewFunnelQuery) {
+    if ((await this.config.get<boolean>(REVIEW_FUNNEL_ENABLED_KEY, false)) !== true) return { enabled: false as const };
+    return this.reports.reviewFunnel(q.weeks);
   }
 
   /** CSV theo dòng hàng của đúng tập đơn mà `GET /admin/orders/export` xuất với cùng bộ lọc. */
