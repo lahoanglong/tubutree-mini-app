@@ -89,6 +89,8 @@ export interface PublicConfig {
   returnPackagingNudgeEnabled?: boolean;
   /** Cờ `catalog.unit_price_enabled`: trang chi tiết hiện giá theo đơn vị và nhãn "Lợi hơn" giữa các cỡ. Thiếu khi API cũ → tắt. */
   unitPriceEnabled?: boolean;
+  /** Cờ `product_story.v2_enabled`: trang chi tiết vẽ thêm cảnh câu chuyện v2. API chỉ trả khoá này khi bật; thiếu → tắt. */
+  storyV2Enabled?: boolean;
   /** Cờ `shipping.pdp_eta_enabled`: trang chi tiết hiện "Nhận dự kiến …" và câu còn thiếu để miễn phí giao hàng. Thiếu khi API cũ → tắt. */
   pdpEtaEnabled?: boolean;
   /** Lịch kho của ngày nhận dự kiến; thiếu khi API cũ → trang chi tiết và thanh toán dùng `shippingEta` như trước. */

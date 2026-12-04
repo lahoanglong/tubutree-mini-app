@@ -27,6 +27,7 @@ import { REFERRAL_VIRAL_ENABLED_KEY } from '../referral/viral-config';
 import { MOBILE_MINIAPP_REDIRECT_KEY } from './mobile-miniapp-redirect';
 import { ZALO_LINK_PUBLIC_KEY } from './zalo-link-public';
 import { emailLoginConfigured, googleLoginConfigured, turnstileSiteKey } from '../auth/web-login/web-login-config';
+import { STORY_V2_FLAG } from '@tubutree/shared-types';
 import { SALE_1212_ENABLED_KEY } from '../campaigns/sale-1212';
 import { SEASONAL_THEME_FALLBACK, SEASONAL_THEME_KEY, normalizeSeasonalTheme } from './seasonal-theme';
 
@@ -149,6 +150,7 @@ export async function buildPublicConfig(config: SystemConfigService, loadTiers: 
     seasonalTheme,
     zaloLinkPublic,
     sale1212Home,
+    storyV2,
   ] = await Promise.all([
     config.get<number>('shipping.free_threshold', FREE_SHIP_THRESHOLD_DEFAULT),
     config.get<number>('subscribe.discount_pct', 0.12),
@@ -212,6 +214,7 @@ export async function buildPublicConfig(config: SystemConfigService, loadTiers: 
     config.get<unknown>(SEASONAL_THEME_KEY, SEASONAL_THEME_FALLBACK),
     config.get<unknown>(ZALO_LINK_PUBLIC_KEY, false),
     config.get<unknown>(SALE_1212_ENABLED_KEY, false),
+    config.get<unknown>(STORY_V2_FLAG, false),
   ]);
   const zaloGate = orderZaloGate?.();
   return {
@@ -330,6 +333,8 @@ export async function buildPublicConfig(config: SystemConfigService, loadTiers: 
     zaloLinkPublic: zaloLinkPublic === true,
     // Khối 12.12 Trang chủ (tubu-w140): chỉ boolean true mới bật; Trang chủ chỉ gọi `GET /campaigns/sale-1212` khi cờ này bật, nên tắt thì không thêm request.
     sale1212Enabled: sale1212Home === true,
+    // Câu chuyện sản phẩm v2 (TB-73): chỉ thêm khoá khi bật, nên cờ tắt thì cấu hình công khai không đổi một byte. Thiếu khoá = tắt.
+    ...(storyV2 === true ? { storyV2Enabled: true as const } : {}),
   };
 }
 

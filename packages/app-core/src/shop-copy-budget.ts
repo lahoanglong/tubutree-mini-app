@@ -14,6 +14,12 @@ export const SHOP_COPY_MAX: Record<string, number | null> = {
   'eco.plasticVs': null,
   'eco.return': 50,
   'eco.sourceOf': null,
+  // Câu chuyện sản phẩm v2 (web, trang chi tiết)
+  'story2.facts': 18,
+  'story2.brand': 14,
+  'story2.process': 10,
+  'story2.usage': 10,
+  'story2.source': 10,
   // Giờ vàng
   'flash.title': 12,
   'flash.todayTitle': 18,

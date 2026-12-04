@@ -332,3 +332,15 @@ describe('buildPublicConfig — zaloLinkPublic (tubu-w80-01, auth.zalo_link_publ
     expect(JSON.stringify(cfg)).not.toContain('cmh8x2k9p0001qz7l3v5a1b2c');
   });
 });
+
+describe('buildPublicConfig — storyV2Enabled (TB-73)', () => {
+  it('tắt hay thiếu: không có khoá nào trong cấu hình công khai (payload y như cũ)', async () => {
+    expect('storyV2Enabled' in (await build({}))).toBe(false);
+    expect('storyV2Enabled' in (await build({ 'product_story.v2_enabled': false }))).toBe(false);
+    expect('storyV2Enabled' in (await build({ 'product_story.v2_enabled': 'true' }))).toBe(false);
+    expect('storyV2Enabled' in (await build({ 'product_story.v2_enabled': 1 }))).toBe(false);
+  });
+  it('chỉ boolean true thật mới thêm khoá', async () => {
+    expect((await build({ 'product_story.v2_enabled': true })).storyV2Enabled).toBe(true);
+  });
+});

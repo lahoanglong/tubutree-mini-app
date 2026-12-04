@@ -11,7 +11,7 @@ export interface EcoFactLine {
   sourceHost: string;
 }
 
-const hostOf = (url: string): string | null => {
+export const hostOf = (url: string): string | null => {
   try {
     const u = new URL(url);
     return u.protocol === 'https:' ? u.hostname.replace(/^www\./, '') : null;
@@ -31,7 +31,8 @@ export function ecoFactsFor(facts: unknown, variationId: string | null | undefin
   return [...byKind.values()];
 }
 
-function lineText(f: PublicEcoFact): string | null {
+/** Chữ một dòng số liệu (cùng chữ khối "Điểm cộng xanh"); null khi thiếu chữ để hiện. */
+export function ecoFactText(f: PublicEcoFact): string | null {
   const label = typeof f.label === 'string' ? f.label.trim() : '';
   switch (f.kind) {
     case 'REFILL_PACK':
@@ -54,7 +55,7 @@ export function ecoFactLines(facts: unknown, variationId: string | null | undefi
   const out: EcoFactLine[] = [];
   for (const f of ecoFactsFor(facts, variationId)) {
     const sourceHost = typeof f.sourceUrl === 'string' ? hostOf(f.sourceUrl) : null;
-    const text = lineText(f);
+    const text = ecoFactText(f);
     if (!sourceHost || !text) continue;
     out.push({ kind: f.kind, text, sourceUrl: f.sourceUrl, sourceHost });
     if (out.length === 4) break;
