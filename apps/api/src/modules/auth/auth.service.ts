@@ -192,7 +192,9 @@ export class AuthService {
     // gắn zaloId vào tài khoản đó để dùng chung điểm/đơn thay vì tạo tài khoản trùng.
     if (!user && phone) {
       const byPhone = await this.prisma.user.findUnique({ where: { phone } });
-      if (byPhone && !byPhone.zaloId) {
+      // Không gộp vào tài khoản đã xác minh SĐT bằng OTP (zaloId null + phoneVerifiedAt): số bị thu hồi/cấp lại thì chủ Zalo cũ sẽ chiếm tài khoản của người giữ SIM mới.
+      // Rơi xuống nhánh tạo tài khoản Zalo riêng (phoneIfFree không gắn số đã có chủ xác minh).
+      if (byPhone && !byPhone.zaloId && !byPhone.phoneVerifiedAt) {
         return this.issueTokens(
           await this.prisma.user.update({
             where: { id: byPhone.id },
@@ -327,7 +329,8 @@ export class AuthService {
     }
     if (phone) {
       const existingByPhone = await this.prisma.user.findUnique({ where: { phone } });
-      if (existingByPhone && !existingByPhone.zaloId) {
+      // Cùng luật với loginWithZaloMiniApp: tài khoản đã xác minh SĐT bằng OTP (zaloId null) không bị gộp tự động.
+      if (existingByPhone && !existingByPhone.zaloId && !existingByPhone.phoneVerifiedAt) {
         return this.issueTokens(await this.mergeGuestInto(currentUser, existingByPhone, info, phone));
       }
     }
