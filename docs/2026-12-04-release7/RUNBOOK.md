@@ -23,7 +23,7 @@ Mã thời điểm: W208 đã đổi tên từ `…120000` sang `…120200` đ�
 3. **Release #6 và #7**: #7 dựng từ `fb969b838`. Nếu #6 lên PROD trước, phải rebase/merge #7 lên #6 và chạy lại gate + kiểm thứ tự migration (4 migration #7 phải sau mọi migration của #6; #6 không có migration). Xung đột đã biết: `reviews.service.ts` (W198/W200 cùng sửa `listByProduct`/`create`).
 4. **Backup đầy đủ trước khi áp**: `pg_dump -Fc` (mục 1.2 / bước 6 của runbook chính) + ghi số dòng `reviews`, `wishlists`, `subscriptions` + tag image đang chạy (bước 2) để quay lại.
 5. Biến môi trường: **không có biến mới** cho #7.
-6. Mini App: bản #7 thêm ~+4,5 KB so baseline (còn ~9,4 KB tới trần 2350 KiB). Nếu gộp cùng #6 (W198 +1,1 KB…) chạy lại `node scripts/perf/measure-mini.mjs` trước khi dựng ZMP.
+6. Mini App: bản #7 thêm ~+4,8 KB so baseline (entry +228 B, tổng +4.776 B; còn 9.154 B tới trần 2350 KiB). Nếu gộp cùng #6 (W198 +1,1 KB…) chạy lại `node scripts/perf/measure-mini.mjs` trước khi dựng ZMP.
 
 ## Trình tự ngày D (theo mục 5 của runbook chính, kèm phần riêng)
 Các bước build, `go-live:check` bằng image mới, ghi image cũ, **dừng API cũ trước khi migrate** làm đúng như runbook chính. Lý do riêng của #7: chỉ mục mới trên `reviews` tạo KHÔNG `CONCURRENTLY`, giữ khoá chặn ghi `reviews` lúc dựng; bảng nhỏ chỉ vài giây, nhưng nếu API còn chạy mà có giao dịch dài thì lệnh có thể xếp hàng và chặn các lượt ghi đánh giá đứng sau.
