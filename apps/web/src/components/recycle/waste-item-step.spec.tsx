@@ -162,7 +162,8 @@ describe('WasteItemStep — diện mạo Mini App ở điện thoại', () => {
       expect(t.disabled).toBe(false);
       expect(t.checked).toBe(true);
       const visible = t.closest('label')!.textContent!;
-      expect(t.getAttribute('aria-label')!.startsWith(visible)).toBe(true);
+      expect(visible).toBe('Chọn nhanh');
+      expect(t.getAttribute('aria-label')).toBe('Chọn nhanh, Vỏ hộp sữa');
       click(t);
       expect(onChange).toHaveBeenLastCalledWith('item-milk', 0);
     });
