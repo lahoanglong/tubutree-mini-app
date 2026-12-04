@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { checkoutLineProblem, checkoutLineProblems, isPriceChangedError, priceChangedActions } from './checkout-issues';
+import { checkoutLineProblem, checkoutLineProblems, isPriceChangedError, priceChangedActions, priceChanges } from './checkout-issues';
 
 const line = (over: Partial<{ id: string; productName: string; quantity: number; stock: number }> = {}) => ({
   id: 'i1',
@@ -97,5 +97,31 @@ describe('isPriceChangedError', () => {
 describe('priceChangedActions', () => {
   it('hai lối sửa: nhận giá mới ngay tại màn thanh toán (làm chính) và xem lại giỏ hàng', () => {
     expect(priceChangedActions()).toEqual({ accept: 'Cập nhật giá mới', viewCart: 'Xem lại giỏ hàng' });
+  });
+});
+
+describe('priceChanges', () => {
+  const l = (over: Partial<{ id: string; productName: string; unitPrice: number; isFlash: boolean }> = {}) => ({
+    id: 'i1',
+    productName: 'Nước rửa chén',
+    unitPrice: 35000,
+    isFlash: true,
+    ...over,
+  });
+
+  it('Giờ vàng hết suất: nêu món, giá mới và giá trước', () => {
+    const [c] = priceChanges([l()], [l({ unitPrice: 50000, isFlash: false })]);
+    expect(c).toMatchObject({ id: 'i1', oldPrice: 35000, newPrice: 50000, flashEnded: true });
+    expect(c!.text).toBe('Giờ vàng đã hết suất — giá Nước rửa chén giờ là 50.000đ (trước 35.000đ).');
+  });
+
+  it('đổi giá thường (không phải Giờ vàng hết): câu không nhắc Giờ vàng', () => {
+    const [c] = priceChanges([l({ isFlash: false })], [l({ unitPrice: 30000, isFlash: false })]);
+    expect(c!.flashEnded).toBe(false);
+    expect(c!.text).toBe('Giá Nước rửa chén giờ là 30.000đ (trước 35.000đ).');
+  });
+
+  it('giá không đổi và dòng đã mất thì không báo', () => {
+    expect(priceChanges([l(), l({ id: 'i2' })], [l()])).toEqual([]);
   });
 });

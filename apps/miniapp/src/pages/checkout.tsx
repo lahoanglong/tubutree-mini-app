@@ -36,7 +36,7 @@ import { COUPON_CHANGE_KEY, useCheckoutCoupon } from '../components/checkout/use
 import { normalizeTaxCode } from '@tubutree/app-core/commerce/tax-code';
 import { validateInvoiceFields, type InvoiceField } from '@tubutree/app-core/commerce/checkout-form';
 import { flashLimitNotice, isCartFixableError } from '@tubutree/app-core/commerce/flash-limit';
-import { checkoutLineProblems, isPriceChangedError, priceChangedActions, type LineFix } from '@tubutree/app-core/commerce/checkout-issues';
+import { checkoutLineProblems, isPriceChangedError, priceChangedActions, priceChanges, type LineFix, type PriceLineInput } from '@tubutree/app-core/commerce/checkout-issues';
 import { giftTrialPlaceField, isGiftTrialError } from '@tubutree/app-core/commerce/gift-trial';
 import { clearContentTouch, contentSourceField } from '@tubutree/app-core/content/content-touch';
 import { checkoutPlaceHint, checkoutTotalText, markTransferOrderPlaced, paymentMethodCue, rememberRecentAddress } from '@tubutree/app-core/commerce/checkout-display';
@@ -154,6 +154,8 @@ export default function CheckoutPage() {
   const [referralApplied, setReferralApplied] = useState<string | null>(null);
   const [placed, setPlaced] = useState<PlacedOrder | null>(null);
   const [priceChanged, setPriceChanged] = useState(false);
+  // Giá các dòng khách đã thấy trước lúc đặt: đóng băng khi báo giá đổi để so với giỏ vừa tải lại và nêu đúng món nào đổi.
+  const seenPrices = useRef<PriceLineInput[]>([]);
   // Mốc thời gian lúc khách nhận giá mới: báo "Tổng mới" khi báo giá tải lại xong sau mốc này.
   const [priceAcceptedAt, setPriceAcceptedAt] = useState<number | null>(null);
   const [totalChanged, setTotalChanged] = useState<string | null>(null);
@@ -767,6 +769,8 @@ export default function CheckoutPage() {
   // trước khi mutate — gộp lại `disabled` chỉ khiến spinner không hiện trong lúc đặt hàng (đúng
   // bug audit A4-01/A4-02/A4-04 mà lần migrate này phải sửa), không thêm được lớp bảo vệ nào mới.
   const lineProblems = checkoutLineProblems(checkoutItems, { keepLastLine: !!itemIds });
+  if (!priceChanged) seenPrices.current = checkoutItems.map((l) => ({ id: l.id, productName: l.productName, unitPrice: l.unitPrice, isFlash: l.isFlash }));
+  const priceChangeList = priceChanged ? priceChanges(seenPrices.current, checkoutItems) : [];
   const hasLineProblem = Object.keys(lineProblems).length > 0;
   const shownCartIssue = cartIssue;
   // Thiếu địa chỉ hoặc ô hoá đơn thì nút vẫn bấm được: bấm để chỉ ra ô thiếu (lỗi ngay dưới ô, con trỏ nhảy tới). Chỉ những lý do
@@ -1594,7 +1598,27 @@ export default function CheckoutPage() {
           </div>
         }
       >
-        {null}
+        {priceChangeList.length > 0 ? (
+          <div data-testid="checkout-price-changes" style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-stack-md)' }}>
+            {priceChangeList.map((c) => (
+              <div key={c.id} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 'var(--space-inline-sm)' }}>
+                <span style={{ flex: 1, minWidth: 0, overflowWrap: 'anywhere', fontWeight: 600 }}>{c.text}</span>
+                {checkoutItems.length > 1 && (
+                  <Button
+                    variant="secondary"
+                    loading={lineFix.isPending && lineFix.variables?.id === c.id}
+                    onPress={() => {
+                      setPriceChanged(false);
+                      lineFix.mutate({ id: c.id, fix: { kind: 'remove' } });
+                    }}
+                  >
+                    {fillCopy('checkout.priceLineRemove')}
+                  </Button>
+                )}
+              </div>
+            ))}
+          </div>
+        ) : null}
       </BottomSheet>
 
       <BottomSheet
