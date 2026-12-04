@@ -1,0 +1,60 @@
+# DỰ PHÒNG, không cài cùng cờ LEGACY_APP_HOST_REDIRECT của web (middleware). Chọn MỘT trong hai chỗ làm 301 app.* → tubutree.com:
+# hoặc cờ middleware (docs/launch/app-to-apex-and-pure-blog-runbook.md), hoặc tệp này. Cài cả hai thì mỗi yêu cầu bị chuyển hai lần.
+# Chép từ ops/vietnix-vhost-app.conf.phase2 (không sửa tệp đó): bỏ ProxyPass về 14000, thay bằng RewriteRule 301 giữ nguyên đường dẫn + query.
+# Miễn chuyển (vẫn phục vụ từ container web như phase2): /.well-known/acme-challenge/ (cấp lại chứng chỉ app.*), /opengraph-image*
+# (thumbnail chia sẻ Mini App), /dang-nhap/callback và /dang-nhap/google (PKCE state nằm sessionStorage theo origin, phải kết thúc ở app.*).
+# Các đường miễn dùng ProxyPass từng đường; không có ProxyPass về gốc "/" nên mọi đường khác chỉ bị 301.
+
+<VirtualHost *:80>
+    ServerName app.tubutree.com
+    ErrorLog "/www/wwwlogs/app.tubutree.com-error_log"
+    CustomLog "/www/wwwlogs/app.tubutree.com-access_log" combined
+
+    Alias /.well-known/acme-challenge/ /var/www/certbot/.well-known/acme-challenge/
+    <Directory "/var/www/certbot/.well-known/acme-challenge/">
+        Options None
+        AllowOverride None
+        Require all granted
+    </Directory>
+
+    RewriteEngine On
+    RewriteCond %{HTTPS} off
+    RewriteCond %{REQUEST_URI} !^/\.well-known/acme-challenge/
+    RewriteRule ^(.*)$ https://%{HTTP_HOST}$1 [L,R=301]
+</VirtualHost>
+
+<VirtualHost *:443>
+    ServerName app.tubutree.com
+    ErrorLog "/www/wwwlogs/app.tubutree.com-error_log"
+    CustomLog "/www/wwwlogs/app.tubutree.com-access_log" combined
+
+    SSLEngine On
+    SSLCertificateFile /etc/letsencrypt/live/app.tubutree.com/fullchain.pem
+    SSLCertificateKeyFile /etc/letsencrypt/live/app.tubutree.com/privkey.pem
+
+    Alias /.well-known/acme-challenge/ /var/www/certbot/.well-known/acme-challenge/
+    <Directory "/var/www/certbot/.well-known/acme-challenge/">
+        Options None
+        AllowOverride None
+        Require all granted
+    </Directory>
+
+    <IfModule mod_headers.c>
+        Header always set Strict-Transport-Security "max-age=31536000"
+        Header always set X-Robots-Tag "noindex, nofollow"
+    </IfModule>
+
+    ProxyPreserveHost On
+    ProxyRequests Off
+    RequestHeader set X-Forwarded-Proto "https"
+    ProxyPass /opengraph-image http://127.0.0.1:14000/opengraph-image ttl=30
+    ProxyPass /dang-nhap/callback http://127.0.0.1:14000/dang-nhap/callback ttl=30
+    ProxyPass /dang-nhap/google http://127.0.0.1:14000/dang-nhap/google ttl=30
+
+    # REQUEST_URI không chứa query; QSA giữ nguyên ?ref= (hoa hồng CTV), utm, card, code.
+    RewriteEngine On
+    RewriteCond %{REQUEST_URI} !^/\.well-known/acme-challenge/
+    RewriteCond %{REQUEST_URI} !^/opengraph-image
+    RewriteCond %{REQUEST_URI} !^/dang-nhap/(callback|google)
+    RewriteRule ^/?(.*)$ https://tubutree.com/$1 [QSA,L,R=301]
+</VirtualHost>
