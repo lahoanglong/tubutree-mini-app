@@ -41,7 +41,7 @@ describe('đóng log ZNS kẹt (real Postgres)', () => {
     prisma.notificationLog.create({
       data: { userId, templateCode: 'IT_STUCK', channel: 'ZNS', payload: dedupeKey ? { data: {}, dedupeKey } : { data: {} }, status },
     });
-  const jobOf = (logId: string): ZnsSendJobData => ({ notificationLogId: logId, phone: '0900000001', templateId: 'zt', templateData: {} });
+  const jobOf = (logId: string): ZnsSendJobData => ({ notificationLogId: logId, templateId: 'zt', templateData: {} });
   const row = (id: string) => prisma.notificationLog.findUniqueOrThrow({ where: { id } });
 
   it('hai lượt đóng song song cùng một log RETRYING: đúng một lượt ghi, lý do của lượt thắng được giữ', async () => {

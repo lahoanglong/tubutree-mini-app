@@ -15,13 +15,16 @@ describe('deliverZns song song cùng dedupeKey (real Postgres)', () => {
   let prisma: PrismaService;
   let zns: Server;
   let hits = 0;
+  let lastBody = '';
   let svc: NotificationsService;
 
   beforeAll(async () => {
     zns = createServer((req, res) => {
       hits += 1;
-      req.resume();
+      let raw = '';
+      req.on('data', (c: Buffer) => (raw += c.toString()));
       req.on('end', () => {
+        lastBody = raw;
         setTimeout(() => {
           res.writeHead(200, { 'content-type': 'application/json' });
           res.end(JSON.stringify({ error: 0, message: 'Success' }));
@@ -50,7 +53,7 @@ describe('deliverZns song song cùng dedupeKey (real Postgres)', () => {
     db.notificationLog.create({
       data: { userId, templateCode: 'IT_DEDUPE', channel: 'ZNS', payload: { data: { n: String(n) }, dedupeKey }, status: over.status ?? 'PENDING', ...(over.sentAt ? { sentAt: over.sentAt } : {}) },
     });
-  const jobOf = (logId: string, n: number): ZnsSendJobData => ({ notificationLogId: logId, phone: '0900000001', templateId: 'zt', templateData: { n: String(n) } });
+  const jobOf = (logId: string, n: number): ZnsSendJobData => ({ notificationLogId: logId, templateId: 'zt', templateData: { n: String(n) } });
   const newUser = () => createUser(prisma, { phone: uniquePhone() });
 
   it('log A có sentAt sớm hơn nhưng commit sau log B (hai tx chồng nhau), hai worker song song: Zalo nhận đúng một lần', async () => {
@@ -79,6 +82,15 @@ describe('deliverZns song song cùng dedupeKey (real Postgres)', () => {
     expect(outcomes[0]).toBe('RETRY');
     expect(await svc.deliverZns(jobOf(aId, 1), false)).toBe('SKIPPED');
     expect(hits).toBe(1);
+  });
+
+  it('tubu-w402b: job xếp trước khi deploy còn mang số cũ → vẫn gửi, tới số HIỆN TẠI của khách (không phải số trong job)', async () => {
+    const u = await newUser();
+    const l = await mkLog(u.id, `it-legacy-phone:${Date.now()}`, 1);
+    expect(await svc.deliverZns({ ...jobOf(l.id, 1), phone: '0900000001' }, false)).toBe('SENT');
+    expect(hits).toBe(1);
+    expect(lastBody).toContain(u.phone!.replace(/^0/, '84'));
+    expect(lastBody).not.toContain('84900000001');
   });
 
   it('nhiều worker (6) cùng khoá chạy cùng lúc: đúng một lần gọi Zalo', async () => {
