@@ -39,3 +39,40 @@ export function tenantSubdomain(host: string, rootDomain: string = TENANT_ROOT_D
   if (subdomain && SYSTEM_SUBDOMAINS.includes(subdomain)) return null;
   return subdomain;
 }
+
+/** Giá trị bật cờ LEGACY_APP_HOST_REDIRECT (biến lúc chạy, không phải NEXT_PUBLIC): `1`, `true`, `on`, `yes`. Trống hoặc giá trị khác = tắt. */
+export function isLegacyAppRedirectOn(raw: string | undefined | null): boolean {
+  return /^(1|true|on|yes)$/i.test((raw ?? '').trim());
+}
+
+/** Đường dẫn của ảnh xem trước (`/opengraph-image`, `/opengraph-image.png`, `/opengraph-image-xyz`) vẫn phục vụ ở host cũ: bản Mini App cũ còn dựng link ảnh từ app.*. */
+const LEGACY_APP_REDIRECT_EXEMPT = /^\/opengraph-image(?:[./-]|$)/;
+
+/**
+ * Nơi `app.<gốc>` chuyển hướng 301 tới khi cờ LEGACY_APP_HOST_REDIRECT bật: `siteUrl` + đường dẫn + toàn bộ query, giữ nguyên (`?ref=` hoa hồng CTV, utm, card, code).
+ * null = không chuyển: cờ tắt, host không phải app.*, đường dẫn miễn trừ (ảnh xem trước), hoặc `siteUrl` không dùng được / chính là host app.* (tránh vòng lặp).
+ * PURE: middleware.ts truyền cờ, SITE_URL, đường dẫn và query vào.
+ */
+export function legacyAppRedirectTarget(input: {
+  enabled: boolean;
+  host: string;
+  pathname: string;
+  search: string;
+  siteUrl: string;
+  rootDomain?: string;
+}): string | null {
+  const rootDomain = input.rootDomain ?? TENANT_ROOT_DOMAIN;
+  if (!input.enabled || !isLegacyAppHost(input.host, rootDomain)) return null;
+  if (LEGACY_APP_REDIRECT_EXEMPT.test(input.pathname)) return null;
+  let site: URL;
+  try {
+    site = new URL(input.siteUrl);
+  } catch {
+    return null;
+  }
+  if (site.protocol !== 'https:' && site.protocol !== 'http:') return null;
+  if (isLegacyAppHost(site.host, rootDomain)) return null;
+  const path = input.pathname.startsWith('/') ? input.pathname : `/${input.pathname}`;
+  const search = input.search && !input.search.startsWith('?') ? `?${input.search}` : input.search;
+  return `${site.origin}${path}${search}`;
+}
