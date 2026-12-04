@@ -139,6 +139,7 @@ psqlq -c "select count(*) from subscriptions where \"boxId\" is not null and sta
 # còn thì CHỦ quyết rồi mới tạm dừng (GHI PROD):
 #   update subscriptions set status = 'PAUSED', "pausedReason" = 'customer' where "boxId" is not null and status = 'ACTIVE';
 ```
+Chạy `rollback.sql` bằng `psql -v ON_ERROR_STOP=1 -f docs/2026-12-04-release7/rollback.sql` (tệp đã có BEGIN/COMMIT, không thêm `-1`). Nếu còn món ACTIVE thuộc hộp, tệp báo `Còn món ACTIVE thuộc hộp định kỳ...` và dừng, DB giữ nguyên (đã diễn tập W250 trên local: `_prisma_migrations` vẫn 364, số dòng các bảng không đổi). Sau khi tạm dừng rồi chạy lại: thành công, DB về đúng schema #6 (`migrate diff` = No difference), 360 migration, áp lại `migrate deploy` được. Hậu quả cần báo chủ: các món vừa tạm dừng vẫn PAUSED sau rollback (khách phải tự mở lại), tư cách thành viên hộp, giá lúc lưu, lượt Hữu ích và lời trả lời đánh giá mất hẳn (số đánh giá, yêu thích, món định kỳ vẫn còn). Thời gian đo ở dữ liệu giả nhỏ (xem báo cáo W250): chưa phản ánh PROD.
 Sao lưu trước deploy nằm ở `/var/backups/tubutree/` (đường dẫn dump gần nhất: `/opt/tubutree/.rollback-dump`). Khôi phục từ backup (7.3) chỉ khi các cách trên không đủ.
 
 ## 6. Ai trực (CHỦ ĐIỀN, để trống)
