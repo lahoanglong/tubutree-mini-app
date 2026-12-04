@@ -11,11 +11,11 @@ const noteBody = (params: Record<string, unknown>, over: Record<string, unknown>
 const status = (params?: Record<string, unknown>, over?: Record<string, unknown>) => parseMssAdminCommand('order.status', statusBody(params, over), String(TS));
 const staffNote = (params: Record<string, unknown>, over?: Record<string, unknown>) => parseMssAdminCommand('order.staff_note', noteBody(params, over), String(TS));
 
-interface Row { idempotencyKey: string; bodySha256: string; state: string; httpStatus: number | null; resultJson: unknown; updatedAt: Date }
+interface Row { id: string; idempotencyKey: string; bodySha256: string; state: string; httpStatus: number | null; resultJson: unknown; updatedAt: Date }
 
 function setup(opts: { flag?: unknown; user?: Record<string, unknown> | null; rows?: Row[] } = {}) {
   const rows: Row[] = opts.rows ?? [];
-  const user = opts.user === undefined ? { id: 'tubu-u1', role: 'STAFF', isBlocked: false, staffPermissions: ['CSKH'] } : opts.user;
+  const user = opts.user === undefined ? { id: 'tubu-u1', role: 'STAFF', isBlocked: false, mergedIntoId: null, staffPermissions: ['CSKH'] } : opts.user;
   const prisma = {
     user: { findUnique: jest.fn().mockResolvedValue(user) },
     order: { findUnique: jest.fn().mockResolvedValue({ id: 'o1' }) },
@@ -25,16 +25,17 @@ function setup(opts: { flag?: unknown; user?: Record<string, unknown> | null; ro
       findUnique: jest.fn(async ({ where }: { where: { idempotencyKey: string } }) => rows.find((r) => r.idempotencyKey === where.idempotencyKey) ?? null),
       create: jest.fn(async ({ data }: { data: { idempotencyKey: string; bodySha256: string } }) => {
         if (rows.some((r) => r.idempotencyKey === data.idempotencyKey)) throw new Prisma.PrismaClientKnownRequestError('dup', { code: 'P2002', clientVersion: 'x' });
-        rows.push({ idempotencyKey: data.idempotencyKey, bodySha256: data.bodySha256, state: 'PENDING', httpStatus: null, resultJson: null, updatedAt: new Date() });
-        return {};
+        const id = `row${rows.length + 1}-${data.idempotencyKey}`;
+        rows.push({ id, idempotencyKey: data.idempotencyKey, bodySha256: data.bodySha256, state: 'PENDING', httpStatus: null, resultJson: null, updatedAt: new Date() });
+        return { id };
       }),
-      updateMany: jest.fn(async ({ where, data }: { where: { idempotencyKey: string }; data: Partial<Row> }) => {
-        const r = rows.find((x) => x.idempotencyKey === where.idempotencyKey);
+      updateMany: jest.fn(async ({ where, data }: { where: { id: string }; data: Partial<Row> }) => {
+        const r = rows.find((x) => x.id === where.id);
         if (r) Object.assign(r, data, { updatedAt: new Date() });
         return { count: r ? 1 : 0 };
       }),
-      deleteMany: jest.fn(async ({ where }: { where: { idempotencyKey: string; state?: string } }) => {
-        const i = rows.findIndex((x) => x.idempotencyKey === where.idempotencyKey && (!where.state || x.state === where.state));
+      deleteMany: jest.fn(async ({ where }: { where: { id?: string; idempotencyKey?: string; state?: string } }) => {
+        const i = rows.findIndex((x) => (!where.id || x.id === where.id) && (!where.idempotencyKey || x.idempotencyKey === where.idempotencyKey) && (!where.state || x.state === where.state));
         if (i >= 0) rows.splice(i, 1);
         return { count: i >= 0 ? 1 : 0 };
       }),
@@ -134,6 +135,26 @@ describe('MssAdminCommandsService', () => {
     expect(t.admin.changeOrderStatus).not.toHaveBeenCalled();
   });
 
+  it('tài khoản đã gộp (mergedIntoId): 403 staff_not_mapped', async () => {
+    const t = setup({ user: { id: 'tubu-u1', role: 'ADMIN', isBlocked: false, mergedIntoId: 'other', staffPermissions: [] } });
+    expect(await fail(t.svc.execute(status()))).toEqual({ status: 403, error: 'staff_not_mapped' });
+  });
+
+  it('đơn bị webhook đổi trạng thái giữa chừng (Conflict): 409 status_conflict, không dùng mã ghi chú', async () => {
+    const t = setup();
+    t.admin.changeOrderStatus.mockRejectedValue(new ConflictException('đơn vừa đổi'));
+    expect(await fail(t.svc.execute(status()))).toEqual({ status: 409, error: 'status_conflict' });
+  });
+
+  it('việc đã commit mà lưu kết quả lỗi: không nhả khoá, trả kết quả, lần gửi lại không chạy lại sau khi hết hạn chờ', async () => {
+    const t = setup();
+    t.prisma.mssAdminCommand.updateMany.mockRejectedValueOnce(new Error('db hiccup'));
+    expect((await t.svc.execute(status())).ok).toBe(true);
+    expect(t.rows).toHaveLength(1);
+    expect(await fail(t.svc.execute(status()))).toEqual({ status: 409, error: 'command_in_progress' });
+    expect(t.admin.changeOrderStatus).toHaveBeenCalledTimes(1);
+  });
+
   it('STAFF không quyền CSKH/KHO: 403 forbidden_for_staff', async () => {
     const t = setup({ user: { id: 'tubu-u1', role: 'STAFF', isBlocked: false, staffPermissions: [] } });
     expect(await fail(t.svc.execute(status()))).toEqual({ status: 403, error: 'forbidden_for_staff' });
@@ -173,14 +194,14 @@ describe('MssAdminCommandsService', () => {
 
   it('khoá đang PENDING còn mới: 409 command_in_progress, không chạy', async () => {
     const cmd = status();
-    const t = setup({ rows: [{ idempotencyKey: KEY, bodySha256: cmd.bodySha256, state: 'PENDING', httpStatus: null, resultJson: null, updatedAt: new Date() }] });
+    const t = setup({ rows: [{ id: 'old', idempotencyKey: KEY, bodySha256: cmd.bodySha256, state: 'PENDING', httpStatus: null, resultJson: null, updatedAt: new Date() }] });
     expect(await fail(t.svc.execute(cmd))).toEqual({ status: 409, error: 'command_in_progress' });
     expect(t.admin.changeOrderStatus).not.toHaveBeenCalled();
   });
 
   it('khoá PENDING đã quá hạn: nhận tiếp và chạy', async () => {
     const cmd = status();
-    const t = setup({ rows: [{ idempotencyKey: KEY, bodySha256: cmd.bodySha256, state: 'PENDING', httpStatus: null, resultJson: null, updatedAt: new Date(Date.now() - MSS_COMMAND_PENDING_STALE_MS - 1000) }] });
+    const t = setup({ rows: [{ id: 'old', idempotencyKey: KEY, bodySha256: cmd.bodySha256, state: 'PENDING', httpStatus: null, resultJson: null, updatedAt: new Date(Date.now() - MSS_COMMAND_PENDING_STALE_MS - 1000) }] });
     expect((await t.svc.execute(cmd)).replayed).toBe(false);
     expect(t.admin.changeOrderStatus).toHaveBeenCalledTimes(1);
   });

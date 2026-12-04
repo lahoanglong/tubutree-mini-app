@@ -55,20 +55,27 @@ export class MssAdminCommandsService {
     if (replay) return replay;
 
     const user = await this.mapActor(cmd);
-    const raced = await this.claim(cmd);
-    if (raced) return raced;
+    const claimed = await this.claim(cmd);
+    if ('reply' in claimed) return claimed.reply;
+    const rowId = claimed.id;
+    let reply: MssCommandReply;
     try {
-      const reply = await this.run(cmd, user);
-      await this.finish(cmd, 200, reply);
-      return reply;
+      reply = await this.run(cmd, user);
     } catch (e) {
       if (e instanceof HttpException && e.getStatus() < 500) {
-        await this.finish(cmd, e.getStatus(), e.getResponse());
+        await this.finish(rowId, e.getStatus(), e.getResponse());
         throw e;
       }
-      await this.release(cmd);
+      await this.release(rowId, cmd.idempotencyKey);
       throw e;
     }
+    // Việc đã commit: lỗi lưu kết quả không được nhả khoá (lần gửi lại sẽ chạy lại), chỉ ghi log; khoá PENDING hết hạn sẽ được nhận tiếp.
+    try {
+      await this.finish(rowId, 200, reply);
+    } catch (e) {
+      this.logger.error(`Không lưu được kết quả lệnh MSS ${cmd.idempotencyKey}: ${e instanceof Error ? e.message : String(e)}`);
+    }
+    return reply;
   }
 
   /** Cùng khoá + cùng băm: trả kết quả đã lưu. Khác băm: 409. Đang chạy: 409 (chưa quá hạn) hoặc nhận tiếp. */
@@ -87,17 +94,17 @@ export class MssAdminCommandsService {
 
   /** Tài khoản Tubu phải còn dùng được và đủ quyền làm đúng việc này như khi tự đăng nhập quản trị; lỗi thì 403, chưa lưu gì. */
   private async mapActor(cmd: ParsedMssAdminCommand): Promise<Mapped> {
-    const u = await this.prisma.user.findUnique({ where: { id: cmd.actor.tubuUserId }, select: { id: true, role: true, isBlocked: true, staffPermissions: true } });
-    if (!u || u.isBlocked || (u.role !== 'ADMIN' && u.role !== 'STAFF')) throw err(403, 'staff_not_mapped');
+    const u = await this.prisma.user.findUnique({ where: { id: cmd.actor.tubuUserId }, select: { id: true, role: true, isBlocked: true, mergedIntoId: true, staffPermissions: true } });
+    if (!u || u.isBlocked || u.mergedIntoId || (u.role !== 'ADMIN' && u.role !== 'STAFF')) throw err(403, 'staff_not_mapped');
     const perms = u.staffPermissions ?? [];
     const allowed = u.role === 'ADMIN' || (cmd.command === 'order.status' ? perms.includes('CSKH') || perms.includes('KHO') : perms.includes('CSKH'));
     if (!allowed) throw err(403, 'forbidden_for_staff');
     return { id: u.id, role: u.role, staffPermissions: perms };
   }
 
-  private async claim(cmd: ParsedMssAdminCommand): Promise<MssCommandReply | null> {
+  private async claim(cmd: ParsedMssAdminCommand): Promise<{ id: string } | { reply: MssCommandReply }> {
     try {
-      await this.prisma.mssAdminCommand.create({
+      const row = await this.prisma.mssAdminCommand.create({
         data: {
           idempotencyKey: cmd.idempotencyKey,
           command: cmd.command,
@@ -107,12 +114,12 @@ export class MssAdminCommandsService {
           actorTubuUserId: cmd.actor.tubuUserId,
         },
       });
-      return null;
+      return { id: row.id };
     } catch (e) {
       if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === 'P2002') {
         // Hai lần gửi cùng khoá đua nhau: bên thua đọc lại hàng của bên thắng (cùng băm thì trả kết quả hoặc "đang chạy").
         const again = await this.replayIfSeen(cmd);
-        if (again) return again;
+        if (again) return { reply: again };
         throw err(409, 'command_in_progress');
       }
       throw e;
@@ -125,7 +132,7 @@ export class MssAdminCommandsService {
       try {
         r = await this.admin.changeOrderStatus({ id: user.id, role: user.role, staffPermissions: user.staffPermissions }, cmd.orderCode, cmd.status, cmd.note);
       } catch (e) {
-        throw this.mapBusiness(e, 'transition_blocked');
+        throw this.mapBusiness(e, 'transition_blocked', 'status_conflict');
       }
       await this.audit(cmd, user, r.order.id, r.changed);
       return { ok: true, command: cmd.command, order_code: cmd.orderCode, changed: r.changed, replayed: false, status: r.order.status };
@@ -135,7 +142,7 @@ export class MssAdminCommandsService {
       const r = await this.notes.save(user.id, cmd.orderCode, cmd.note, base);
       return { ok: true, command: cmd.command, order_code: cmd.orderCode, changed: r.changed, replayed: false, note_updated_at: r.staffNote?.updatedAt ?? null };
     } catch (e) {
-      throw this.mapBusiness(e, 'note_closed');
+      throw this.mapBusiness(e, 'note_closed', 'note_conflict');
     }
   }
 
@@ -147,10 +154,10 @@ export class MssAdminCommandsService {
     return row?.updatedAt.toISOString() ?? null;
   }
 
-  private mapBusiness(e: unknown, badRequestCode: string): unknown {
+  private mapBusiness(e: unknown, badRequestCode: string, conflictCode: string): unknown {
     if (e instanceof NotFoundException) return err(404, 'order_not_found');
     if (e instanceof ForbiddenException) return err(403, 'forbidden_for_staff', e.message);
-    if (e instanceof ConflictException) return err(409, 'note_conflict', e.message);
+    if (e instanceof ConflictException) return err(409, conflictCode, e.message);
     if (e instanceof BadRequestException) return err(400, badRequestCode, e.message);
     return e;
   }
@@ -171,18 +178,18 @@ export class MssAdminCommandsService {
     }
   }
 
-  private async finish(cmd: ParsedMssAdminCommand, httpStatus: number, result: unknown): Promise<void> {
+  private async finish(id: string, httpStatus: number, result: unknown): Promise<void> {
     await this.prisma.mssAdminCommand.updateMany({
-      where: { idempotencyKey: cmd.idempotencyKey, bodySha256: cmd.bodySha256 },
+      where: { id, state: 'PENDING' },
       data: { state: 'DONE', httpStatus, resultJson: result as Prisma.InputJsonValue },
     });
   }
 
-  private async release(cmd: ParsedMssAdminCommand): Promise<void> {
+  private async release(id: string, key: string): Promise<void> {
     try {
-      await this.prisma.mssAdminCommand.deleteMany({ where: { idempotencyKey: cmd.idempotencyKey, state: 'PENDING' } });
+      await this.prisma.mssAdminCommand.deleteMany({ where: { id, state: 'PENDING' } });
     } catch (e) {
-      this.logger.error(`Không nhả được khoá lệnh MSS ${cmd.idempotencyKey}: ${e instanceof Error ? e.message : String(e)}`);
+      this.logger.error(`Không nhả được khoá lệnh MSS ${key}: ${e instanceof Error ? e.message : String(e)}`);
     }
   }
 }

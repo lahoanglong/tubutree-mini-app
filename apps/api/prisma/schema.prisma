@@ -5116,8 +5116,6 @@ model MerchShelfPin {
   @@map("merch_shelf_pins")
 }
 
-/// Sổ thao tác quản trị đụng nhiều bản ghi một lần (vd dọn đơn thử sau Giờ G ở /admin/gio-g): ai làm, việc gì, trên mã nào, kết quả từng mã.
-/// Chỉ thêm, không sửa, không xoá. `targetIds` là mã đơn (không phải id) để tra ngược "đơn này đã được dọn chưa" bằng chỉ mục GIN.
 /// Lệnh quản trị từ MSS (hợp đồng orders-console v1, mục 8): một dòng cho mỗi `idempotency_key`. Chiếm khoá (PENDING) trước khi chạy lệnh
 /// để hai yêu cầu đồng thời chỉ một thắng; xong thì ghi kết quả (DONE) để lặp cùng khoá trả đúng kết quả cũ mà không chạy lại. Riêng,
 /// không dùng chung MssOrderEventOutbox (mục đích khác). Chưa có cron dọn: giữ để đối chiếu, dọn là việc của wave sau.
@@ -5141,6 +5139,9 @@ model MssAdminCommand {
   @@index([orderCode, createdAt])
   @@map("mss_admin_command")
 }
+
+/// Sổ thao tác quản trị đụng nhiều bản ghi một lần (vd dọn đơn thử sau Giờ G ở /admin/gio-g): ai làm, việc gì, trên mã nào, kết quả từng mã.
+/// Chỉ thêm, không sửa, không xoá. `targetIds` là mã đơn (không phải id) để tra ngược "đơn này đã được dọn chưa" bằng chỉ mục GIN.
 
 model AdminAuditLog {
   id         String   @id @default(cuid())
