@@ -2687,6 +2687,39 @@ describe('CheckoutPage — giá đổi lúc đặt (hk)', () => {
     expect(mocks.openSnackbar).not.toHaveBeenCalled();
   });
 
+  describe('Giờ vàng hết suất lúc đặt: nêu món + giá, "Bỏ món"', () => {
+    const FLASH = { id: 'ci1', variationId: 'v1', productName: 'Dầu gội', variationName: null, slug: 'dg', thumbnail: null, unitPrice: 35_000, isFlash: true, quantity: 1, stock: 5, total: 35_000 };
+    const OTHER = { id: 'ci2', variationId: 'v2', productName: 'Nước xả', variationName: null, slug: 'nx', thumbnail: null, unitPrice: 60_000, quantity: 1, stock: 5, total: 60_000 };
+    const cartOf = (items: unknown[]) => ({ ...CART, items, itemCount: items.length });
+
+    it('hiện câu rõ đúng món đã đổi, không nhắc món giữ giá; "Bỏ món" xoá đúng dòng', async () => {
+      mocks.getCart.mockResolvedValue(cartOf([FLASH, OTHER]));
+      mocks.placeOrder.mockRejectedValue(priceChangedErr());
+      mocks.removeCartItem.mockResolvedValue(undefined);
+      renderPage();
+      await screen.findByText('Dầu gội');
+      mocks.getCart.mockResolvedValue(cartOf([{ ...FLASH, unitPrice: 50_000, isFlash: false, total: 50_000 }, OTHER]));
+      await placeOrderClick();
+      const list = await screen.findByTestId('checkout-price-changes');
+      await waitFor(() => expect(list.textContent).toContain('Giờ vàng đã hết suất — giá Dầu gội giờ là 50.000đ (trước 35.000đ).'));
+      expect(list.textContent).not.toContain('Nước xả');
+      expect(mocks.placeOrder).toHaveBeenCalledTimes(1);
+      fireEvent.click(screen.getByRole('button', { name: 'Bỏ món' }));
+      await waitFor(() => expect(mocks.removeCartItem).toHaveBeenCalledWith('ci1'));
+    });
+
+    it('giỏ một món: không có nút "Bỏ món"', async () => {
+      mocks.getCart.mockResolvedValue(cartOf([FLASH]));
+      mocks.placeOrder.mockRejectedValue(priceChangedErr());
+      renderPage();
+      await screen.findByText('Dầu gội');
+      mocks.getCart.mockResolvedValue(cartOf([{ ...FLASH, unitPrice: 50_000, isFlash: false, total: 50_000 }]));
+      await placeOrderClick();
+      await waitFor(() => expect(screen.getByTestId('checkout-price-changes').textContent).toContain('trước 35.000đ'));
+      expect(screen.queryByRole('button', { name: 'Bỏ món' })).toBeNull();
+    });
+  });
+
   it('"Cập nhật giá mới" ở lại màn thanh toán, tải lại giỏ và báo giá, báo tổng mới và đặt tiếp với tổng mới', async () => {
     mocks.placeOrder.mockRejectedValueOnce(priceChangedErr()).mockResolvedValueOnce({ id: 'o1', code: 'TT001' });
     renderPage();

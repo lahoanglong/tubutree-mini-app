@@ -48,7 +48,7 @@ import { shippingRowView } from '@tubutree/app-core/checkout-pickup-view';
 import { visibleGifts } from '@tubutree/app-core/checkout-pickup-state';
 import { couponNoticeText } from '@tubutree/app-core/coupon-min-order';
 import { useRemovedCoupon } from '@/lib/use-removed-coupon';
-import { checkoutLineProblems, priceChangedActions, type LineFix } from '@tubutree/app-core/commerce/checkout-issues';
+import { checkoutLineProblems, priceChangedActions, priceChanges, type LineFix, type PriceLineInput } from '@tubutree/app-core/commerce/checkout-issues';
 import { giftTrialPlaceField } from '@tubutree/app-core/commerce/gift-trial';
 import { clearContentTouch, contentSourceField } from '@tubutree/app-core/content/content-touch';
 import { checkoutEtaLabel, etaSchedule, placedOrderKinds } from '@tubutree/app-core/shipping-eta';
@@ -416,6 +416,8 @@ export default function CheckoutPage() {
   const placingRef = useRef(false);
   // Khách đã bấm "Cập nhật giá mới" sau lỗi giá đổi: báo tổng mới cho tới lần đặt kế tiếp.
   const [priceAccepted, setPriceAccepted] = useState(false);
+  // Giá các dòng khách đã thấy trước lúc đặt: đóng băng khi báo giá đổi để so với giỏ vừa tải lại và nêu đúng món nào đổi.
+  const seenPrices = useRef<PriceLineInput[]>([]);
   // Lời lỗi nhớ riêng (không đọc `place.error`): `place.error` chỉ có sau khi `onError` xong, mà `onError` giữ tới khi giỏ và báo giá tải lại; lời lỗi phải hiện ngay.
   const [placeFailure, setPlaceFailure] = useState<{ error: Error } | null>(null);
   const placeError = placeFailure?.error ?? null;
@@ -809,6 +811,8 @@ export default function CheckoutPage() {
 
   const cart = cartQ.data;
   const priceChanged = placeError instanceof Error && placeError.message === PRICE_CHANGED;
+  if (!priceChanged) seenPrices.current = checkoutItems.map((l) => ({ id: l.id, productName: l.productName, unitPrice: l.unitPrice, isFlash: l.isFlash }));
+  const priceChangeList = priceChanged ? priceChanges(seenPrices.current, checkoutItems) : [];
   const placeErrorMessage = placeError instanceof Error && !priceChanged ? (placeError instanceof NetworkError ? placeError.message : actionErrorText(placeError)) : null;
   const placeCartNotice = placeError ? cartFixableNotice(placeError, placeErrorMessage) : null;
   const cartIssue = placeCartNotice;
@@ -884,6 +888,25 @@ export default function CheckoutPage() {
         >
           <p className="font-semibold">Giá ưu đãi đã thay đổi</p>
           <p className="mt-0.5">{fillCopy('checkout.priceChangedBody')}</p>
+          {priceChangeList.length > 0 && (
+            <ul className="mt-2 flex flex-col gap-2" data-testid="checkout-price-changes">
+              {priceChangeList.map((c) => (
+                <li key={c.id} className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="min-w-0 flex-1 break-words font-semibold">{c.text}</span>
+                  {checkoutItems.length > 1 && (
+                    <button
+                      type="button"
+                      className={ui.btnSecondary}
+                      disabled={lineFixPending.includes(c.id)}
+                      onClick={() => lineFix.mutate({ id: c.id, fix: { kind: 'remove' } })}
+                    >
+                      {fillCopy('checkout.priceLineRemove')}
+                    </button>
+                  )}
+                </li>
+              ))}
+            </ul>
+          )}
           <div className="mt-3 flex flex-col gap-2 md:flex-row">
             <button
               type="button"

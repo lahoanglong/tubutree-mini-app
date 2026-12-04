@@ -1,4 +1,5 @@
 import { fillCopy } from '../shop-copy';
+import { vnd } from './money';
 import { isLowStock, overStockTarget } from './stock-text';
 
 /**
@@ -89,4 +90,49 @@ export function isPriceChangedError(err: unknown): boolean {
 
 export function priceChangedActions(): { accept: string; viewCart: string } {
   return { accept: fillCopy('checkout.priceAccept'), viewCart: fillCopy('checkout.priceViewCart') };
+}
+
+export interface PriceLineInput {
+  id: string;
+  productName: string;
+  unitPrice: number;
+  isFlash?: boolean;
+}
+
+export interface PriceChange {
+  id: string;
+  productName: string;
+  oldPrice: number;
+  newPrice: number;
+  /** Dòng đang giá Giờ vàng khách đã thấy, giờ không còn: suất hết hoặc hết giờ. */
+  flashEnded: boolean;
+  /** Chữ báo đúng món, có giá cũ và giá mới. */
+  text: string;
+}
+
+/**
+ * Món nào đổi giá giữa lúc khách bấm đặt và giỏ tải lại. Chỉ so các dòng còn trong giỏ; dòng đã mất không có giá mới để báo.
+ * Không tự đổi gì: chỉ kể cho khách biết, khách chọn đặt theo giá mới hay bỏ món.
+ */
+export function priceChanges(before: readonly PriceLineInput[], after: readonly PriceLineInput[]): PriceChange[] {
+  const now = new Map(after.map((l) => [l.id, l]));
+  const out: PriceChange[] = [];
+  for (const b of before) {
+    const a = now.get(b.id);
+    if (!a || a.unitPrice === b.unitPrice) continue;
+    const flashEnded = b.isFlash === true && a.isFlash !== true && a.unitPrice > b.unitPrice;
+    out.push({
+      id: b.id,
+      productName: a.productName,
+      oldPrice: b.unitPrice,
+      newPrice: a.unitPrice,
+      flashEnded,
+      text: fillCopy(flashEnded ? 'checkout.priceLineFlashEnded' : 'checkout.priceLineChanged', {
+        name: a.productName,
+        now: vnd(a.unitPrice),
+        was: vnd(b.unitPrice),
+      }),
+    });
+  }
+  return out;
 }

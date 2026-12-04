@@ -9,7 +9,7 @@ const ADDR = {
 };
 const QUOTE = { subtotal: 100000, discount: 0, pointsUsed: 0, pointsDiscount: 0, shippingFee: 30000, total: 130000, pointsEarned: 0, pointsBalance: 0, redeemablePoints: 0 };
 
-const m = vi.hoisted(() => ({ quote: vi.fn(), placeOrder: vi.fn(), cart: vi.fn() }));
+const m = vi.hoisted(() => ({ quote: vi.fn(), placeOrder: vi.fn(), cart: vi.fn(), remove: vi.fn() }));
 
 vi.mock('next/navigation', () => ({ useRouter: () => ({ replace: vi.fn(), push: vi.fn() }) }));
 vi.mock('@/lib/auth-context', () => ({ useAuth: () => ({ user: { id: 'u', walletBalance: 0 }, status: 'authenticated' }) }));
@@ -22,6 +22,7 @@ vi.mock('@/lib/shop-client', async (importOriginal) => ({
   getAddresses: async () => [ADDR],
   checkoutQuote: (...args: unknown[]) => m.quote(...args),
   placeOrder: (...args: unknown[]) => m.placeOrder(...args),
+  removeCartItem: (...args: unknown[]) => m.remove(...args),
 }));
 
 import CheckoutPage from './page';
@@ -45,6 +46,7 @@ beforeEach(() => {
   localStorage.clear();
   m.quote.mockReset().mockResolvedValue(QUOTE);
   m.placeOrder.mockReset();
+  m.remove.mockReset().mockResolvedValue(undefined);
   m.cart.mockReset().mockResolvedValue({
     items: [{ id: 'i1', variationId: 'v1', productName: 'Dầu gội', variationName: null, slug: 'dau-goi', thumbnail: null, unitPrice: 100000, quantity: 1, stock: 5, total: 100000 }],
     couponCode: null, subtotal: 100000, discount: 0, freeship: false, freeshipThreshold: 500000, itemCount: 1,
@@ -72,6 +74,39 @@ describe('/thanh-toan — lỗi đặt đơn như Mini App', () => {
     expect(r.container.textContent).not.toContain('PRICE_CHANGED');
     expect(m.cart.mock.calls.length).toBeGreaterThan(carts);
     expect(m.quote.mock.calls.length).toBeGreaterThan(quotes);
+  });
+
+  it('PRICE_CHANGED vì Giờ vàng hết suất: nêu đúng món + giá mới/giá trước, nút "Bỏ món" xoá dòng đó, không tự đổi gì', async () => {
+    const flash = { id: 'i1', variationId: 'v1', productName: 'Dầu gội', variationName: null, slug: 'dau-goi', thumbnail: null, unitPrice: 35000, isFlash: true, quantity: 1, stock: 5, total: 35000 };
+    const other = { id: 'i2', variationId: 'v2', productName: 'Nước xả', variationName: null, slug: 'nuoc-xa', thumbnail: null, unitPrice: 60000, quantity: 1, stock: 5, total: 60000 };
+    const cartOf = (items: unknown[]) => ({ items, couponCode: null, subtotal: 95000, discount: 0, freeship: false, freeshipThreshold: 500000, itemCount: items.length });
+    m.cart.mockResolvedValue(cartOf([flash, other]));
+    m.placeOrder.mockRejectedValue(new ApiError('PRICE_CHANGED', 400));
+    const r = await mount();
+    m.cart.mockResolvedValue(cartOf([{ ...flash, unitPrice: 50000, isFlash: false, total: 50000 }, other]));
+    click(placeButton(r));
+    await flush(8);
+    const list = r.container.querySelector('[data-testid="checkout-price-changes"]')!;
+    expect(list.textContent).toContain('Giờ vàng đã hết suất — giá Dầu gội giờ là 50.000đ (trước 35.000đ).');
+    expect(list.textContent).not.toContain('Nước xả');
+    expect(m.placeOrder).toHaveBeenCalledTimes(1);
+    click(byText(list as HTMLElement, 'button', 'Bỏ món')!);
+    await flush(8);
+    expect(m.remove).toHaveBeenCalledWith('i1');
+  });
+
+  it('PRICE_CHANGED với giỏ một món: không có nút "Bỏ món" (đã có "Xem lại giỏ hàng")', async () => {
+    const flash = { id: 'i1', variationId: 'v1', productName: 'Dầu gội', variationName: null, slug: 'dau-goi', thumbnail: null, unitPrice: 35000, isFlash: true, quantity: 1, stock: 5, total: 35000 };
+    const cartOf = (it: unknown) => ({ items: [it], couponCode: null, subtotal: 35000, discount: 0, freeship: false, freeshipThreshold: 500000, itemCount: 1 });
+    m.cart.mockResolvedValue(cartOf(flash));
+    m.placeOrder.mockRejectedValue(new ApiError('PRICE_CHANGED', 400));
+    const r = await mount();
+    m.cart.mockResolvedValue(cartOf({ ...flash, unitPrice: 50000, isFlash: false, total: 50000 }));
+    click(placeButton(r));
+    await flush(8);
+    const alert = r.container.querySelector('[data-testid="checkout-price-changed"]')!;
+    expect(alert.textContent).toContain('trước 35.000đ');
+    expect(byText(alert as HTMLElement, 'button', 'Bỏ món')).toBeFalsy();
   });
 
   it('"Cập nhật giá mới": bỏ banner lỗi, báo tổng mới ngay tại màn, đặt tiếp gửi đúng tổng mới', async () => {
