@@ -121,8 +121,8 @@ test.describe('W213 — hộp định kỳ nhiều món (W209)', () => {
       expect((await request.patch(`me/subscriptions/boxes/${boxId}`, { headers: auth(token), data: { intervalWeeks: 6 } })).status()).toBeLessThan(300);
       expect(await db.subscription.findMany({ where: { boxId }, select: { intervalWeeks: true } })).toEqual([{ intervalWeeks: 6 }, { intervalWeeks: 6 }]);
 
-      // Người khác không thấy / không sửa được hộp.
-      expect((await request.patch(`me/subscriptions/boxes/${boxId}`, { headers: auth(other.token), data: { intervalWeeks: 2 } })).status()).toBe(404);
+      // Người khác không thấy / không sửa được hộp. Chu kỳ phải hợp lệ (4, 6, 8, 10): giá trị ngoài danh sách bị DTO chặn 400 trước khi tới kiểm quyền.
+      expect((await request.patch(`me/subscriptions/boxes/${boxId}`, { headers: auth(other.token), data: { intervalWeeks: 8 } })).status()).toBe(404);
 
       expect((await request.post(`me/subscriptions/boxes/${boxId}/skip`, { headers: auth(token), data: {} })).status()).toBeLessThan(300);
       expect((await request.post(`me/subscriptions/boxes/${boxId}/status`, { headers: auth(token), data: { status: 'PAUSED' } })).status()).toBeLessThan(300);
