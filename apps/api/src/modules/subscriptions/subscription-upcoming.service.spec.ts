@@ -30,7 +30,7 @@ describe('SubscriptionUpcomingService (nhắc 09:00 hôm trước kỳ giao)', (
     const { svc, findMany } = setup();
     await svc.nudgeUpcoming(now);
     const where = (findMany.mock.calls[0] as unknown as [{ where: Record<string, unknown> }])[0].where;
-    expect(where).toEqual({ status: 'ACTIVE', retryCount: 0, nextRunAt: { gte: tomorrowVn, lt: new Date('2026-11-25T17:00:00.000Z') } });
+    expect(where).toEqual({ status: 'ACTIVE', retryCount: 0, boxId: null, nextRunAt: { gte: tomorrowVn, lt: new Date('2026-11-25T17:00:00.000Z') } });
   });
 
   it('gửi SUBSCRIPTION_UPCOMING với tên sản phẩm, ngày giao dd/mm/yyyy và khoá sub_upcoming:<gói>:<ngày VN>', async () => {
@@ -79,7 +79,8 @@ describe('SubscriptionUpcomingService (nhắc 09:00 hôm trước kỳ giao)', (
     const full = Array.from({ length: SubscriptionUpcomingService.PAGE }, (_, i) => ({ id: `s${String(i).padStart(4, '0')}`, userId: 'u1', variationId: 'v1', nextRunAt: tomorrowVn }));
     const { svc, findMany } = setup({ subs: [full, [{ id: 's9999', userId: 'u2', variationId: 'v1', nextRunAt: tomorrowVn }]] });
     await expect(svc.nudgeUpcoming(now)).resolves.toMatchObject({ due: SubscriptionUpcomingService.PAGE + 1 });
-    expect(findMany).toHaveBeenCalledTimes(2);
+    // 2 trang gói lẻ + 1 lượt quét hộp (W209).
+    expect(findMany).toHaveBeenCalledTimes(3);
     const second = (findMany.mock.calls[1] as unknown as [{ where: { id?: unknown } }])[0].where;
     expect(second.id).toEqual({ gt: full[full.length - 1]!.id });
   });
@@ -93,5 +94,37 @@ describe('SubscriptionUpcomingService (nhắc 09:00 hôm trước kỳ giao)', (
     });
     notifySafe.mockResolvedValueOnce(false);
     await expect(svc.nudgeUpcoming(now)).resolves.toEqual({ due: 2, sent: 1, notSellable: 0, failed: 1 });
+  });
+
+  it('hộp định kỳ (W209): MỘT tin cho cả hộp, không một tin mỗi món', async () => {
+    const box = [
+      { boxId: 'b1', userId: 'u1', nextRunAt: tomorrowVn },
+      { boxId: 'b1', userId: 'u1', nextRunAt: tomorrowVn },
+      { boxId: 'b1', userId: 'u1', nextRunAt: tomorrowVn },
+    ];
+    const { svc, notifySafe, findMany } = setup({ subs: [[], box] });
+    await expect(svc.nudgeUpcoming(now)).resolves.toMatchObject({ due: 1, sent: 1 });
+    expect(notifySafe).toHaveBeenCalledTimes(1);
+    expect(notifySafe).toHaveBeenCalledWith(
+      'u1',
+      'SUBSCRIPTION_UPCOMING',
+      { product: 'Hộp định kỳ 3 món', date: '25/11/2026' },
+      { dedupeKey: 'sub_upcoming:box:b1:2026-11-25' },
+      'box=b1',
+    );
+    const boxWhere = (findMany.mock.calls[1] as unknown as [{ where: Record<string, unknown> }])[0].where;
+    expect(boxWhere).toMatchObject({ status: 'ACTIVE', retryCount: 0, boxId: { not: null } });
+  });
+
+  it('cờ hộp tắt: không nhắc hộp (cron hộp không ra đơn)', async () => {
+    const box = [{ boxId: 'b1', userId: 'u1', nextRunAt: tomorrowVn }];
+    const pages = [[], box];
+    const findMany = jest.fn(async () => pages.shift() ?? []);
+    const prisma = { notificationTemplate: { findUnique: jest.fn().mockResolvedValue({ id: 't' }) }, subscription: { findMany }, variation: { findMany: jest.fn().mockResolvedValue([]) } };
+    const notifySafe = jest.fn().mockResolvedValue(true);
+    const config = { get: jest.fn().mockResolvedValue(false) };
+    const svc = new SubscriptionUpcomingService(prisma as never, { notifySafe } as never, config as never);
+    await svc.nudgeUpcoming(now);
+    expect(notifySafe).not.toHaveBeenCalled();
   });
 });

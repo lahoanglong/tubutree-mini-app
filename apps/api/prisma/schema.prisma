@@ -219,150 +219,151 @@ model PayrollMonth {
 }
 
 model User {
-  id                     String          @id @default(cuid())
-  zaloId                 String?         @unique // openId từ Zalo
+  id                         String          @id @default(cuid())
+  zaloId                     String?         @unique // openId từ Zalo
   /// @deprecated Không nơi nào ghi giá trị; chỉ account-deletion.service gán null (C-108).
-  zaloAccessToken        String? // mã hóa
+  zaloAccessToken            String? // mã hóa
   /// @deprecated Không nơi nào ghi giá trị; chỉ account-deletion.service gán null (C-108).
-  zaloRefreshToken       String? // mã hóa
-  phone                  String?         @unique
+  zaloRefreshToken           String? // mã hóa
+  phone                      String?         @unique
   /// Lần gần nhất Zalo trả đúng số này (getPhoneNumber). Điểm đơn chat chỉ tự liên kết khi mốc còn mới (loyalty.chat_phone_verified_max_days).
-  phoneVerifiedAt        DateTime?
-  email                  String?
-  fullName               String?
+  phoneVerifiedAt            DateTime?
+  email                      String?
+  fullName                   String?
   /// Tên đã gấp dấu (vn_search_fold), trigger users_full_name_search_sync giữ đồng bộ với fullName — admin tìm tên không dấu.
-  fullNameSearch         String          @default("")
+  fullNameSearch             String          @default("")
   /// Mã số thuế cá nhân (10 số) hoặc số CCCD 12 số dùng làm MST, CTV khai khi lần chuyển hoa hồng vào Ví đầu tiên bị khấu trừ thuế TNCN.
-  personalTaxId          String?
-  dob                    DateTime?
-  avatarUrl              String?
-  role                   UserRole        @default(CUSTOMER)
+  personalTaxId              String?
+  dob                        DateTime?
+  avatarUrl                  String?
+  role                       UserRole        @default(CUSTOMER)
   /// Dấu thu hồi quyền bán: admin hạ CTV/đại lý về khách. Có dấu thì không tự đăng ký lại CTV, không rút hoa hồng, không nhận thưởng mốc.
-  affiliateRevokedAt     DateTime?
+  affiliateRevokedAt         DateTime?
   /// Nhóm việc của STAFF ngoài quầy/chấm công (common/staff-permissions.ts): CSKH, KHO. Chỉ có tác dụng khi role = STAFF.
-  staffPermissions       String[]        @default([])
-  tierId                 String?
-  tier                   MembershipTier? @relation(fields: [tierId], references: [id])
-  tierGraceUntil         DateTime? // §6.6: thời hạn ân hạn trước khi rớt hạng (null = không treo rớt)
+  staffPermissions           String[]        @default([])
+  tierId                     String?
+  tier                       MembershipTier? @relation(fields: [tierId], references: [id])
+  tierGraceUntil             DateTime? // §6.6: thời hạn ân hạn trước khi rớt hạng (null = không treo rớt)
   /// Hạn giữ hạng (tierGraceUntil) mà khách ĐÃ được báo trước khi hạ hạng; kỳ giữ hạng mới có hạn khác nên được báo lại.
-  tierDropNoticeFor      DateTime?
-  referralCode           String          @unique
-  referredById           String?
+  tierDropNoticeFor          DateTime?
+  referralCode               String          @unique
+  referredById               String?
   /// Dòng khách đã gộp → tài khoản đích (auth.service mergeGuestInto). Mã giới thiệu cũ của khách quy về người đích
   /// (resolveMergedUserId). Không khoá ngoại: chỉ tra theo id, không cần khoá dòng đích khi ghi.
-  mergedIntoId           String?
+  mergedIntoId               String?
   // Điểm Xanh lô STANDARD (có hạn, trần loyalty.max_redeem_pct). == SUM(points_transactions.delta) lot STANDARD.
-  pointsBalance          Int             @default(0)
+  pointsBalance              Int             @default(0)
   // PD-3 (Q-03a): Điểm Xanh lô CONVERTED, quy từ xu (tiền trả trước): không hết hạn, không trần, không
   // ra tiền. Cột riêng để mọi guard `gte pointsBalance` cũ (vòng quay, đổi voucher...) không chạm tới.
   // == SUM(delta) lot CONVERTED; CHECK users_points_converted_nonneg (>= 0) chỉ có trong migration SQL.
-  pointsConvertedBalance Int             @default(0)
+  pointsConvertedBalance     Int             @default(0)
   // W42: Điểm Xanh lô MARKETPLACE, tích từ đơn sàn (claim SCAN): có hạn, chỉ tiêu được khi đặt đơn (chung trần
   // loyalty.max_redeem_pct với lô STANDARD), không dùng cho vòng quay, cây, đổi quà hay phí lấy rác. Cột riêng để mọi guard
   // `gte pointsBalance` cũ không chạm tới. == SUM(delta) lot MARKETPLACE; CHECK users_points_marketplace_nonneg (>= 0) chỉ có trong SQL.
-  pointsMarketplaceBalance Int           @default(0)
-  walletBalance          Int             @default(0)
-  coinsBalance           Int             @default(0) // TubuXu — tiền tệ tiêu trong app (không phải tiền VND thật)
-  cashbackPending        Int             @default(0)
-  isBlocked              Boolean         @default(false)
+  pointsMarketplaceBalance   Int             @default(0)
+  walletBalance              Int             @default(0)
+  coinsBalance               Int             @default(0) // TubuXu — tiền tệ tiêu trong app (không phải tiền VND thật)
+  cashbackPending            Int             @default(0)
+  isBlocked                  Boolean         @default(false)
   // Khoá do admin (POST /admin/users/:id/block): ai khoá, lúc nào, vì sao. Xoá tài khoản (ẩn danh) chỉ đặt isBlocked.
-  blockedAt              DateTime?
-  blockedReason          String?
-  blockedById            String?
+  blockedAt                  DateTime?
+  blockedReason              String?
+  blockedById                String?
   // Mốc thu hồi toàn bộ phiên (khoá tài khoản, phát hiện refresh token bị dùng lại): token xoay trước mốc này
   // không còn được hưởng khoảng ân hạn refresh đồng thời.
-  sessionsRevokedAt      DateTime?
+  sessionsRevokedAt          DateTime?
   // Đồng ý nhận tin khuyến mãi / nhắc Vườn Xanh / tương tác bài viết: NotificationsService.notify bỏ qua tin thuộc nhóm đã tắt.
-  notifyPromo            Boolean         @default(true)
-  notifyGarden           Boolean         @default(true)
+  notifyPromo                Boolean         @default(true)
+  notifyGarden               Boolean         @default(true)
   /// Tin "bài của bạn có người thích, bình luận, trả lời". Tách khỏi notifyGarden; migration 20261117090000 điền bằng notifyGarden của từng khách.
   /// Trigger users_notify_social_follow_legacy (chỉ có trong migration SQL): ảnh cũ đổi notifyGarden mà không ghi notifyGardenAt thì cột này theo.
-  notifySocial           Boolean         @default(true)
+  notifySocial               Boolean         @default(true)
   /// Bằng chứng đồng ý của từng công tắc: lúc khách đổi, nguồn (settings | onboarding | unsubscribe_link), phiên bản câu chữ khách thấy.
   /// NULL = khách chưa đổi kể từ khi có cột; không điền lùi cho dữ liệu cũ.
-  notifyPromoAt          DateTime?
-  notifyPromoSource      String?
-  notifyPromoTextVersion String?
-  notifyGardenAt         DateTime?
-  notifyGardenSource     String?
-  notifyGardenTextVersion String?
-  notifySocialAt         DateTime?
-  notifySocialSource     String?
-  notifySocialTextVersion String?
+  notifyPromoAt              DateTime?
+  notifyPromoSource          String?
+  notifyPromoTextVersion     String?
+  notifyGardenAt             DateTime?
+  notifyGardenSource         String?
+  notifyGardenTextVersion    String?
+  notifySocialAt             DateTime?
+  notifySocialSource         String?
+  notifySocialTextVersion    String?
   /// Đồng ý nhận tin hành trình đơn qua Zalo (MSS gửi, hợp đồng tubu-mss-order-events mục 7). Opt-in nên mặc định false; tách khỏi notifyPromo.
-  notifyOrderZalo        Boolean         @default(false)
-  notifyOrderZaloAt      DateTime?
+  notifyOrderZalo            Boolean         @default(false)
+  notifyOrderZaloAt          DateTime?
   /// checkout | account_settings | mss_opt_out
-  notifyOrderZaloSource  String?
+  notifyOrderZaloSource      String?
   /// Phiên bản câu chữ đồng ý khách đã thấy (ORDER_ZALO_CONSENT_TEXT_VERSION), làm bằng chứng.
   notifyOrderZaloTextVersion String?
   /// @deprecated Không nơi nào ghi hoặc đọc (C-108).
-  pancakeCustomerId      String?         @unique
-  metadata               Json?
+  pancakeCustomerId          String?         @unique
+  metadata                   Json?
   /// Nguồn chạm đầu (shopee, card-<đợt>, oa, ...): ghi MỘT lần lúc tạo tài khoản, hoặc lúc gộp khách vào tài khoản còn trống; không bao giờ ghi đè (common/attribution.ts). null = chưa biết (tài khoản có trước tính năng).
-  firstTouchSource       String?
-  firstTouchCampaign     String?
-  firstTouchAt           DateTime?
-  createdAt              DateTime        @default(now())
-  updatedAt              DateTime        @updatedAt
+  firstTouchSource           String?
+  firstTouchCampaign         String?
+  firstTouchAt               DateTime?
+  createdAt                  DateTime        @default(now())
+  updatedAt                  DateTime        @updatedAt
 
   // Quan hệ ngược
-  addresses              Address[]
-  cart                   Cart?
-  orders                 Order[]
-  pointsTransactions     PointsTransaction[]
-  coinTransactions       CoinTransaction[]
-  xuPointsConversion     XuPointsConversion?
-  walletTransactions     WalletTransaction[]
-  affiliateLinks         AffiliateLink[]
-  commissions            Commission[]
-  ctvMilestoneClaims     CtvMilestoneClaim[]
-  storefronts            Storefront[]
-  payouts                Payout[]
-  cashbackClicks         CashbackClick[]
-  cashbackTxns           CashbackTransaction[]
-  dealerApplications     DealerApplication[]
-  dealerTemplates        DealerOrderTemplate[]
-  gameProfile            GameProfile?
-  gameWaterEvents        GameWaterEvent[]
-  gameArcadeScores       GameArcadeScore[]
-  gamePlayRounds         GamePlayRound[]
-  gameAlbumReviews       GameAlbumReview[]
-  gameDailyLedgers       GameDailyLedger[]
-  userBadges             UserBadge[]
-  gameDeviceDailies      GameDeviceDaily[]
-  reviews                Review[]
-  refreshTokens          RefreshToken[]
-  plantedTrees           PlantedTree[]
-  communityContributions CommunityContribution[]
-  species                UserSpecies[]
-  giftsSent              WaterGift[]             @relation("GiftsSent")
-  giftsReceived          WaterGift[]             @relation("GiftsReceived")
-  gardenPlots            GardenPlot[]
-  feedPosts              FeedPost[]
-  feedReactions          FeedReaction[]
-  feedComments           FeedComment[]
-  groupBuysStarted       GroupBuy[]              @relation("GroupBuysStarted")
-  groupBuyMemberships    GroupBuyMember[]
-  bottleReturns          BottleReturn[]
-  wasteRequests          WasteRequest[]
-  wasteGiftRedemptions   WasteGiftRedemption[]
-  supportConversation    SupportConversation?
-  wastePointStaff        WastePointStaff[]
-  wasteFlags             WasteUserFlags?
-  betaTester             BetaTester?
-  betaFeedbacks          BetaFeedback[]
-  subscriptions          Subscription[]
-  mssCartEvents          MssCartEvent[]
-  staffShifts            Shift[]                 @relation("StaffShifts")
-  staffProfile           StaffProfile?
-  communityReports       CommunityReport[]       @relation("CommunityReports")
-  communityProfile       CommunityProfile?       @relation("CommunityProfile")
-  reputationEvents       ReputationEvent[]       @relation("ReputationEvents")
-  loyaltyCheckIns        LoyaltyCheckIn[]
-  posCreditsReceived     PosPointCredit[]        @relation("PosCreditMember")
-  posCreditsGiven        PosPointCredit[]        @relation("PosCreditStaff")
-  restockAlerts          RestockAlert[]
+  addresses               Address[]
+  cart                    Cart?
+  orders                  Order[]
+  pointsTransactions      PointsTransaction[]
+  coinTransactions        CoinTransaction[]
+  xuPointsConversion      XuPointsConversion?
+  walletTransactions      WalletTransaction[]
+  affiliateLinks          AffiliateLink[]
+  commissions             Commission[]
+  ctvMilestoneClaims      CtvMilestoneClaim[]
+  storefronts             Storefront[]
+  payouts                 Payout[]
+  cashbackClicks          CashbackClick[]
+  cashbackTxns            CashbackTransaction[]
+  dealerApplications      DealerApplication[]
+  dealerTemplates         DealerOrderTemplate[]
+  gameProfile             GameProfile?
+  gameWaterEvents         GameWaterEvent[]
+  gameArcadeScores        GameArcadeScore[]
+  gamePlayRounds          GamePlayRound[]
+  gameAlbumReviews        GameAlbumReview[]
+  gameDailyLedgers        GameDailyLedger[]
+  userBadges              UserBadge[]
+  gameDeviceDailies       GameDeviceDaily[]
+  reviews                 Review[]
+  refreshTokens           RefreshToken[]
+  plantedTrees            PlantedTree[]
+  communityContributions  CommunityContribution[]
+  species                 UserSpecies[]
+  giftsSent               WaterGift[]                    @relation("GiftsSent")
+  giftsReceived           WaterGift[]                    @relation("GiftsReceived")
+  gardenPlots             GardenPlot[]
+  feedPosts               FeedPost[]
+  feedReactions           FeedReaction[]
+  feedComments            FeedComment[]
+  groupBuysStarted        GroupBuy[]                     @relation("GroupBuysStarted")
+  groupBuyMemberships     GroupBuyMember[]
+  bottleReturns           BottleReturn[]
+  wasteRequests           WasteRequest[]
+  wasteGiftRedemptions    WasteGiftRedemption[]
+  supportConversation     SupportConversation?
+  wastePointStaff         WastePointStaff[]
+  wasteFlags              WasteUserFlags?
+  betaTester              BetaTester?
+  betaFeedbacks           BetaFeedback[]
+  subscriptions           Subscription[]
+  subscriptionBoxes       SubscriptionBox[]
+  mssCartEvents           MssCartEvent[]
+  staffShifts             Shift[]                        @relation("StaffShifts")
+  staffProfile            StaffProfile?
+  communityReports        CommunityReport[]              @relation("CommunityReports")
+  communityProfile        CommunityProfile?              @relation("CommunityProfile")
+  reputationEvents        ReputationEvent[]              @relation("ReputationEvents")
+  loyaltyCheckIns         LoyaltyCheckIn[]
+  posCreditsReceived      PosPointCredit[]               @relation("PosCreditMember")
+  posCreditsGiven         PosPointCredit[]               @relation("PosCreditStaff")
+  restockAlerts           RestockAlert[]
   proactiveNotifyCounters NotificationProactiveCounter[]
 
   @@index([referredById])
@@ -1175,194 +1176,194 @@ enum InvoiceStatus {
 }
 
 model Order {
-  id                     String                @id @default(cuid())
-  code                   String                @unique
-  idempotencyKey         String?               @unique // chống double-submit place-order (§12.1)
-  pancakeOrderId         String?               @unique
-  userId                 String
-  user                   User                  @relation(fields: [userId], references: [id])
-  type                   OrderType
-  status                 OrderStatus
-  subtotal               Int
-  discount               Int                   @default(0)
+  id                      String                @id @default(cuid())
+  code                    String                @unique
+  idempotencyKey          String?               @unique // chống double-submit place-order (§12.1)
+  pancakeOrderId          String?               @unique
+  userId                  String
+  user                    User                  @relation(fields: [userId], references: [id])
+  type                    OrderType
+  status                  OrderStatus
+  subtotal                Int
+  discount                Int                   @default(0)
   // Các phần của `discount` để khách đối chiếu từng khoản giảm. Đơn tạo trước khi có các cột này để 0 cả bốn.
-  couponDiscount         Int                   @default(0)
-  comboDiscount          Int                   @default(0)
-  tierDiscount           Int                   @default(0)
-  pointsDiscount         Int                   @default(0)
-  shippingFee            Int                   @default(0)
-  total                  Int
-  pointsEarned           Int                   @default(0)
-  pointsUsed             Int                   @default(0)
+  couponDiscount          Int                   @default(0)
+  comboDiscount           Int                   @default(0)
+  tierDiscount            Int                   @default(0)
+  pointsDiscount          Int                   @default(0)
+  shippingFee             Int                   @default(0)
+  total                   Int
+  pointsEarned            Int                   @default(0)
+  pointsUsed              Int                   @default(0)
   // Phần của pointsUsed lấy từ lô CONVERTED (PD-3) và lô MARKETPLACE (W42); phần STANDARD chỉ tính qua
   // standardPointsUsed() (orders/points-used-split.ts). Cần để hoàn điểm khi huỷ/trả về đúng lô.
-  pointsUsedConverted    Int                   @default(0)
-  pointsUsedMarketplace  Int                   @default(0)
-  paymentMethod          PaymentMethod
-  paymentStatus          PaymentStatus
-  paymentTxnId           String?
-  shippingAddress        Json
+  pointsUsedConverted     Int                   @default(0)
+  pointsUsedMarketplace   Int                   @default(0)
+  paymentMethod           PaymentMethod
+  paymentStatus           PaymentStatus
+  paymentTxnId            String?
+  shippingAddress         Json
   /// Tên người nhận đã gấp dấu (vn_search_fold của shippingAddress.recipient), trigger orders_recipient_search_sync giữ
   /// đồng bộ — admin tìm đơn tặng theo tên người nhận, có hoặc không dấu.
-  recipientSearch        String                @default("")
-  shippingPartner        String?
-  shippingCode           String?
-  shippingStatus         String?
-  trackingLink           String?
-  shippingHistory        Json?
-  invoiceRequest         Json?
-  invoiceUrl             String?
-  invoiceStatus          InvoiceStatus?        @default(NOT_REQUESTED)
-  referrerUserId         String?
-  storefrontSlug         String?
+  recipientSearch         String                @default("")
+  shippingPartner         String?
+  shippingCode            String?
+  shippingStatus          String?
+  trackingLink            String?
+  shippingHistory         Json?
+  invoiceRequest          Json?
+  invoiceUrl              String?
+  invoiceStatus           InvoiceStatus?        @default(NOT_REQUESTED)
+  referrerUserId          String?
+  storefrontSlug          String?
   /// Mã link CTV (`AffiliateLink.shortCode`, `?l=` của link sâu) khách mở trước khi đặt. Chỉ lưu khi link có thật và thuộc đúng người
   /// giới thiệu của đơn (checkout.service linkCodeFor); số đơn/doanh số của link đi theo dòng hoa hồng (affiliate-link-stats.ts).
-  affiliateLinkCode      String?
+  affiliateLinkCode       String?
   /// Gian hàng được ghi công, resolve phía server lúc đặt (slug/subdomain/tên miền → id). Lọc đơn của gian hàng theo cột
   /// này, không theo chuỗi storefrontSlug (subdomain đổi chủ được).
-  storefrontId           String?
-  storefront             Storefront?           @relation("OrderStorefront", fields: [storefrontId], references: [id])
+  storefrontId            String?
+  storefront              Storefront?           @relation("OrderStorefront", fields: [storefrontId], references: [id])
   /// Nơi giao cả đơn: TUBU (kho Tubu qua Pancake) hoặc MERCHANT (gian hàng fulfillerStorefrontId tự giao).
-  fulfiller              FulfilmentMode        @default(TUBU)
-  fulfillerStorefrontId  String?
-  fulfillerStorefront    Storefront?           @relation("OrderFulfiller", fields: [fulfillerStorefrontId], references: [id])
+  fulfiller               FulfilmentMode        @default(TUBU)
+  fulfillerStorefrontId   String?
+  fulfillerStorefront     Storefront?           @relation("OrderFulfiller", fields: [fulfillerStorefrontId], references: [id])
   /// Phí sàn chốt lúc đặt đơn đối tác (phân số). Đối soát đọc số này.
-  merchantCommissionPct  Decimal?              @db.Decimal(5, 4)
+  merchantCommissionPct   Decimal?              @db.Decimal(5, 4)
   /// Mã đơn đầu của lần đặt bị tách theo nơi giao; mọi đơn cùng lần đặt cùng giá trị. NULL = không tách.
-  checkoutGroup          String?
+  checkoutGroup           String?
   /// Đối tác bấm "Xác nhận" đơn tự giao.
-  merchantAcceptedAt     DateTime?
+  merchantAcceptedAt      DateTime?
   /// Lúc đơn tự giao được giao cho đơn vị vận chuyển (đối tác nhập hãng + mã vận đơn).
-  shippedAt              DateTime?
+  shippedAt               DateTime?
   /// Lần gần nhất nhắc đối tác đơn quá hạn xử lý.
-  merchantSlaNotifiedAt  DateTime?
+  merchantSlaNotifiedAt   DateTime?
   // Đơn CTV "lên đơn hộ khách": userId==referrerUserId (CTV) nhưng VẪN được hưởng hoa hồng
   // (cho phép self-referral có kiểm soát — xem affiliate.createCommissionForOrder).
-  placedForCustomer      Boolean               @default(false)
+  placedForCustomer       Boolean               @default(false)
   /// @deprecated Không nơi nào ghi hoặc đọc, luôn 0 (C-108); hoa hồng CTV nằm ở bảng commissions.
-  commission             Int                   @default(0)
-  source                 String? // checkout | buy_now | storefront | ctv_assisted | subscription | dealer
-  platform               String? // miniapp | web — null cho đơn cũ trước migration này
+  commission              Int                   @default(0)
+  source                  String? // checkout | buy_now | storefront | ctv_assisted | subscription | dealer
+  platform                String? // miniapp | web — null cho đơn cũ trước migration này
   /// Đường phía sau của đơn: PANCAKE_DIRECT | MSS (hợp đồng MSS commerce v0.9 mục 0.5). Ghi lúc tạo, không bao giờ đổi
   /// (CHECK + trigger chặn UPDATE ở DB): lật cờ MSS chỉ ảnh hưởng đơn mới, không đơn nào bị đẩy hai đường.
-  backendRoute           String                @default("PANCAKE_DIRECT")
+  backendRoute            String                @default("PANCAKE_DIRECT")
   /// Bộ đếm `sequence` sự kiện gửi MSS của đơn này; tăng trong cùng transaction đổi trạng thái (MssOrderEventRecorder).
-  mssEventSeq            Int                   @default(0)
+  mssEventSeq             Int                   @default(0)
   /// Ảnh chụp lựa chọn "nhận hành trình đơn qua Zalo" lúc đặt đơn này: null = không hỏi (cờ tắt, đơn cũ, đơn không qua bước đặt hàng).
-  orderZaloConsent       Boolean?
-  orderZaloConsentAt     DateTime?
+  orderZaloConsent        Boolean?
+  orderZaloConsentAt      DateTime?
   /// Nguồn đồng ý của đơn: 'order_detail' khi khách bật ở chi tiết đơn; 'gate_closed' khi cổng MSS đóng lúc đặt (không hỏi, orderZaloConsent null); null = lúc đặt hàng hoặc đơn cũ.
-  orderZaloConsentSource String?
+  orderZaloConsentSource  String?
   /// A1 (w35-01): khách bật ở bước đặt hàng "gửi thêm thông báo giao hàng (không kèm giá) cho số người nhận". Chỉ true khi cùng lần đặt có
   /// đồng ý nhận tin Zalo. Bộ ghi sự kiện xét lại lúc từng sự kiện (cờ `mss.order_recipient_enabled`, năng lực MSS, số nhận khác số người mua).
-  notifyRecipientZalo    Boolean               @default(false)
-  mssOrderEvents         MssOrderEventOutbox[]
-  paidAt              DateTime? // lúc paymentStatus chuyển PAID — set tại nơi lật trạng thái
-  subscriptionId         String? // gắn khi đơn tạo từ subscriptions.service (cron chạy kỳ)
-  endCustomerKey         String? // SĐT người nhận dạng nội địa 0xxxxxxxxx (lưu rõ, KHÔNG hash) — CHỈ set khi placedForCustomer = true
+  notifyRecipientZalo     Boolean               @default(false)
+  mssOrderEvents          MssOrderEventOutbox[]
+  paidAt                  DateTime? // lúc paymentStatus chuyển PAID — set tại nơi lật trạng thái
+  subscriptionId          String? // gắn khi đơn tạo từ subscriptions.service (cron chạy kỳ)
+  endCustomerKey          String? // SĐT người nhận dạng nội địa 0xxxxxxxxx (lưu rõ, KHÔNG hash) — CHỈ set khi placedForCustomer = true
   /// Đơn khách vãng lai đặt trên web không đăng nhập (checkout/guest, cờ web.guest_checkout_enabled): SĐT khách gõ, dạng 0xxxxxxxxx.
   /// Chỉ nằm trên đơn và trong địa chỉ giao, KHÔNG ghi vào users.phone (phone khác null nghĩa là đã xác minh, xem common/real-user.ts).
-  guestPhone             String?
+  guestPhone              String?
   /// sha256 (hex) của khoá theo dõi đơn vãng lai; khoá thô chỉ nằm sau dấu # của đường dẫn /don/<mã> trên máy khách.
-  guestTokenHash         String?
+  guestTokenHash          String?
   /// HMAC của IP lúc đặt đơn vãng lai (common/ip-hash.ts, mục đích guest-checkout): đếm trần đơn mỗi IP mỗi ngày, không lưu IP thô.
-  guestIpHash            String?
+  guestIpHash             String?
   /// HMAC của IP lúc đặt mọi đơn qua checkout (cùng mã băm với guestIpHash, flash-buyer-keys.ts): thưởng đơn đầu của chương trình giới thiệu
   /// chặn cặp người mời và bạn được mời đặt từ cùng IP trong 24 giờ (modules/referral). Không lưu IP thô; null ở đơn cũ và đơn không qua checkout.
-  placedIpHash           String?
+  placedIpHash            String?
   /// Khoá giới hạn Giờ vàng phụ mà lần đặt này đã trừ (flash-buyer-keys.ts: SĐT đã băm, IP đã băm). Huỷ/trả đơn hoàn đúng các khoá này.
   /// Rỗng: người mua là khách thật, đơn không có món Giờ vàng, hay đơn đặt trước khi có khoá phụ.
-  flashLimitKeys         String[]              @default([])
-  couponCode             String?
-  note                   String?
+  flashLimitKeys          String[]              @default([])
+  couponCode              String?
+  note                    String?
   // Thu gom vật liệu tái chế (Gomdon đơn đổi hàng)
-  hasRecyclingPickup     Boolean               @default(false)
-  recyclingNote          String?
+  hasRecyclingPickup      Boolean               @default(false)
+  recyclingNote           String?
   /// W168: số gram rác khách đăng ký gửi lại kèm đơn (đã kẹp <= min(cân nặng kiện, 10kg)).
-  recyclingWeightGrams   Int?
-  gomdonOrderId          String?
-  gomdonPartnerCode      String?
+  recyclingWeightGrams    Int?
+  gomdonOrderId           String?
+  gomdonPartnerCode       String?
   /// Trạng thái vận đơn Gomdon: mã số Gomdon ("1".."12") HOẶC trạng thái nội bộ
   /// (AWAITING_PAYMENT | CREATING | NEEDS_MANUAL_CHECK | FAILED | NOT_CONFIGURED) — xem gomdon-status.ts.
-  gomdonStatus           String?
+  gomdonStatus            String?
   /// Thời điểm (created_time từ Gomdon) của trạng thái Gomdon đang lưu — chặn webhook tới trễ lùi trạng thái.
-  gomdonStatusAt         DateTime?
+  gomdonStatusAt          DateTime?
   /// Kết quả huỷ vận đơn Gomdon khi đơn bị huỷ: CANCELLED | FAILED | TOO_LATE | NOT_NEEDED | MANUAL_HANDLED
   /// (null = chưa xử lý).
-  gomdonCancelStatus     String?
+  gomdonCancelStatus      String?
   /// Mốc bắt đầu tự thử lại huỷ vận đơn sau lỗi tạm của Gomdon (cron cứu hộ thử lại trong một cửa sổ). null =
   /// không tự thử lại: chưa lỗi, hoặc Gomdon trả lời dứt khoát (vd "Không tìm thấy đơn hàng").
-  gomdonCancelRetrySince DateTime?
+  gomdonCancelRetrySince  DateTime?
   /// Số lần tạo lại vận đơn sau khi vận đơn cũ đã huỷ. Gomdon chặn trùng order_customer_id (kể cả vận đơn đã
   /// huỷ) nên lần tạo lại thứ n gửi `${code}-R${n}` — xem gomdonCustomerId().
-  gomdonAttempt          Int                   @default(0)
-  gomdonAlerts           GomdonAlert[]
+  gomdonAttempt           Int                   @default(0)
+  gomdonAlerts            GomdonAlert[]
   /// Thời điểm đơn chuyển DELIVERED (OrderStatusService.setStatus) — mốc tính hạn đổi/trả. Trước đây
   /// dùng updatedAt: mọi lần ghi sau đó (webhook vận chuyển, yêu cầu hoá đơn…) kéo dài hạn đổi/trả.
-  deliveredAt            DateTime?
+  deliveredAt             DateTime?
   /// Lúc mọi việc sau giao đã xong (cộng Điểm Xanh, khoá hoa hồng CTV, xét thưởng giới thiệu) — các việc đó chạy sau khi lần lật
   /// DELIVERED commit nên có thể lỡ; null trên đơn DELIVERED quá 10 phút = DeliveredEffectsResyncCron chạy lại.
-  deliveredEffectsAt     DateTime?
+  deliveredEffectsAt      DateTime?
   /// Lúc mọi việc sau commit của lần huỷ/trả đã xong (đảo điểm tích và điểm thường còn lại, thu hồi hoa hồng, xếp lệnh huỷ
   /// Pancake/Gomdon, báo khách) — các việc đó chạy sau khi lần lật CANCELLED/RETURNED commit nên tiến trình chết giữa chừng làm
   /// lỡ; null trên đơn CANCELLED/RETURNED quá vài phút = ReversalEffectsResyncCron chạy lại. Đơn huỷ/trả trước migration được
   /// điền sẵn (không quét lại lịch sử). Đơn chưa đóng luôn null.
-  reversalEffectsAt      DateTime?
+  reversalEffectsAt       DateTime?
   /// Lúc cron ReviewInviteService nhận đơn để gửi tin mời đánh giá (claim trước khi gửi, null lại nếu gửi lỗi).
-  reviewInvitedAt        DateTime?
+  reviewInvitedAt         DateTime?
   /// Hàng đợi "Cần xử lý Pancake": lý do mới nhất Pancake báo một việc hệ thống không tự làm được (đang hoàn,
   /// hoàn một phần, đơn bị xoá, trạng thái mâu thuẫn, đơn Pancake lạ mang mã đơn này...). Null = không có việc.
-  pancakeAttention       String?
+  pancakeAttention        String?
   /// Lúc ghi lý do cần xử lý gần nhất — admin bấm "Đã xử lý" thì cả hai cột về null.
-  pancakeAttentionAt     DateTime?
+  pancakeAttentionAt      DateTime?
   /// Lúc Pancake báo đã thanh toán mà đơn Tubu chưa gắn đúng đơn Pancake (tiền chờ đối chiếu sao kê). Tách khỏi pancakeAttention vì ô chữ
   /// bị nhiều đường ghi đè/xoá cả ô và nút "Đã xử lý" của KHO gỡ được; cờ này chỉ Kế toán (đơn mở) hoặc ADMIN gỡ. Có nghĩa khi paymentStatus = UNPAID.
-  paymentUnlinkedAt      DateTime?
-  paymentUnlinkedFirstAt DateTime?
+  paymentUnlinkedAt       DateTime?
+  paymentUnlinkedFirstAt  DateTime?
   /// Lúc hệ thống thử tự huỷ (hết hạn thanh toán) mà đơn đã bàn giao vận chuyển — D1 không cho huỷ nữa. Cron hết hạn bỏ qua
   /// đơn này (không thử lại, không nhắc lại mỗi lượt); người vận hành xử lý theo lời nhắc ở "Cần xử lý Pancake".
-  autoCancelBlockedAt    DateTime?
+  autoCancelBlockedAt     DateTime?
   /// Số tiền chuyển khoản (cộng dồn) Pancake báo đã nhận khi đơn còn chưa đủ tiền — đơn bị huỷ thì hoàn đúng số này.
-  pancakePaidReported    Int?
+  pancakePaidReported     Int?
   /// Số tin MSS đã (hoặc có thể đã) nhắc khách chuyển khoản, đọc từ khối payment_rescue của webhook order-status (hợp đồng W4-02).
   /// Chỉ tăng, không lùi khi tin tới trễ. Null = MSS chưa báo (đơn cũ, đơn không qua MSS, hay MSS chưa gửi trường này).
-  paymentRemindersSent   Int?
+  paymentRemindersSent    Int?
   /// Lúc MSS nhắc chuyển khoản gần nhất (last_reminded_at của khối payment_rescue). Null = MSS chưa báo.
-  paymentLastRemindedAt  DateTime?
+  paymentLastRemindedAt   DateTime?
   /// Đẩy đơn sang Pancake (pancake-order.service.ts): WAITING_PAYMENT (trả trước qua cổng, chờ tiền) | PENDING
   /// (đang thử lại) | PUSHING | SYNCED | FAILED (hết lượt thử, cron vẫn thử tiếp trong cửa sổ) | NOT_CONFIGURED |
   /// SKIPPED (đơn đã huỷ/trả trước khi lên Pancake) | STALE (quá cửa sổ tự đẩy hoặc đã rời kho mà chưa lên Pancake —
   /// kiểm tra tay). Null = đơn cũ trước cột này.
-  pancakePushStatus      String?
+  pancakePushStatus       String?
   /// Lỗi gần nhất khi gọi Pancake cho đơn này (tạo / cập nhật thanh toán / huỷ) — hiện cho admin.
-  pancakeSyncError       String?
+  pancakeSyncError        String?
   /// Loại lỗi đẩy gần nhất (pancake-push-error.ts): DATA | CONFIG | REJECTED | TRANSIENT. Null = chưa lỗi hay đã đẩy xong.
-  pancakeErrorKind       String?
-  pancakePushAttempts    Int                   @default(0)
-  pancakeLastAttemptAt   DateTime?
+  pancakeErrorKind        String?
+  pancakePushAttempts     Int                   @default(0)
+  pancakeLastAttemptAt    DateTime?
   /// Mốc gửi lệnh tạo đơn mà CHƯA biết kết quả (timeout, mất response, chết giữa chừng). Còn giá trị khi chưa có
   /// pancakeOrderId nghĩa là Pancake CÓ THỂ đã tạo đơn: phải tra theo mã đơn trước khi tạo lại.
-  pancakePushClaimedAt   DateTime?
+  pancakePushClaimedAt    DateTime?
   /// Đơn Pancake đã mang thông tin "không thu COD" (đã trả trước / công nợ đại lý). false + đơn đã PAID = còn phải
   /// cập nhật sang Pancake.
-  pancakePaymentSynced   Boolean               @default(false)
+  pancakePaymentSynced    Boolean               @default(false)
   /// Huỷ đơn bên Pancake khi đơn huỷ ở Tubu: PENDING | CANCELLED | NOT_FOUND | TOO_LATE (Pancake đã gửi hàng) |
   /// FAILED (hết lượt thử). Null = không cần (chưa từng lên Pancake, Pancake tự huỷ) hoặc đơn cũ.
-  pancakeCancelStatus    String?
+  pancakeCancelStatus     String?
   /// Nội dung Cẩm nang khách chạm gần nhất (trong 7 ngày) trước khi đặt: bài viết hoặc video. Đóng dấu lúc tạo đơn, kể cả đơn khách vãng lai; không bao giờ đổi.
-  contentSourceType      ContentType?
-  contentSourceId        String?
-  items                  OrderItem[]
-  commissions            Commission[]
-  paymentAttempts        PaymentAttempt[]
-  customerRefunds        OrderCustomerRefund[]
-  merchantPayoutLines    MerchantPayoutLine[]
-  wasteRequest           WasteRequest?
+  contentSourceType       ContentType?
+  contentSourceId         String?
+  items                   OrderItem[]
+  commissions             Commission[]
+  paymentAttempts         PaymentAttempt[]
+  customerRefunds         OrderCustomerRefund[]
+  merchantPayoutLines     MerchantPayoutLine[]
+  wasteRequest            WasteRequest?
   attachedGiftRedemptions WasteGiftRedemption[]
   /// Ghi chú nội bộ CSKH/Admin cho kho (bảng order_staff_notes): không phải cột của orders nên không đi theo dòng đơn trả cho người mua.
-  staffNote              OrderStaffNote?
-  createdAt              DateTime              @default(now())
-  updatedAt              DateTime              @updatedAt
+  staffNote               OrderStaffNote?
+  createdAt               DateTime              @default(now())
+  updatedAt               DateTime              @updatedAt
 
   @@index([userId, status])
   /// Báo cáo nguồn khách: đơn đầu/đơn hai của từng khách theo thời gian.
@@ -3071,42 +3072,42 @@ model OrderStatusHistory {
 }
 
 model ReturnRequest {
-  id                      String              @id @default(cuid())
-  orderId                 String
-  userId                  String
-  reason                  String
+  id                        String              @id @default(cuid())
+  orderId                   String
+  userId                    String
+  reason                    String
   /// DEFECTIVE | WRONG_ITEM | DAMAGED | EXPIRED | OTHER — null ở yêu cầu tạo trước khi trả theo dòng.
-  reasonCode              String?
-  images                  String[]            @default([])
-  status                  ReturnStatus        @default(REQUESTED)
-  refundMethod            String              @default("WALLET") // WALLET | BANK
+  reasonCode                String?
+  images                    String[]            @default([])
+  status                    ReturnStatus        @default(REQUESTED)
+  refundMethod              String              @default("WALLET") // WALLET | BANK
   /// Tài khoản nhận khi refundMethod = BANK.
-  bankName                String?
-  bankAccountNo           String?
-  bankAccountName         String?
+  bankName                  String?
+  bankAccountNo             String?
+  bankAccountName           String?
   /// Lỗi do shop (hoàn cả phí ship dù chỉ trả một phần). Admin chốt lúc duyệt.
-  shopFault               Boolean?
+  shopFault                 Boolean?
   /// Yêu cầu này trả nốt mọi dòng còn lại của đơn → đơn chuyển RETURNED.
-  fullReturn              Boolean             @default(false)
+  fullReturn                Boolean             @default(false)
   /// Phần đã hoàn khi duyệt (chốt một lần): tiền hàng sau phân bổ giảm giá/điểm, phí ship, Điểm Xanh đã dùng trả
   /// lại (tổng và phần lô quy đổi), Điểm Xanh tích bị thu hồi, hoa hồng CTV bị giảm. Các lần trả sau và lần đảo cả
   /// đơn trừ phần đã hoàn này để tổng không vượt đơn.
-  refundAmount            Int?
-  shippingRefund          Int                 @default(0)
-  pointsRefunded          Int                 @default(0)
-  convertedPointsRefunded Int                 @default(0)
+  refundAmount              Int?
+  shippingRefund            Int                 @default(0)
+  pointsRefunded            Int                 @default(0)
+  convertedPointsRefunded   Int                 @default(0)
   /// Phần của pointsRefunded thuộc lô MARKETPLACE (W42).
-  marketplacePointsRefunded Int               @default(0)
-  pointsReversed          Int                 @default(0)
-  commissionReversed      Int                 @default(0)
-  adminNote               String?
-  reviewedBy              String?
-  reviewedAt              DateTime?
+  marketplacePointsRefunded Int                 @default(0)
+  pointsReversed            Int                 @default(0)
+  commissionReversed        Int                 @default(0)
+  adminNote                 String?
+  reviewedBy                String?
+  reviewedAt                DateTime?
   /// Admin bấm "Đã nhận hàng về" — chỉ lúc đó mới cộng lại tồn kho các dòng trả.
-  receivedAt              DateTime?
-  receivedBy              String?
-  items                   ReturnRequestItem[]
-  createdAt               DateTime            @default(now())
+  receivedAt                DateTime?
+  receivedBy                String?
+  items                     ReturnRequestItem[]
+  createdAt                 DateTime            @default(now())
 
   @@index([userId])
   @@index([status])
@@ -3422,26 +3423,26 @@ enum ReviewSource {
 }
 
 model Review {
-  id            String   @id @default(cuid())
+  id                String    @id @default(cuid())
   /// Null với đánh giá nhập từ sàn (source khác APP).
-  userId        String?
+  userId            String?
   // Giữ RESTRICT như khi userId bắt buộc: xoá user còn đánh giá vẫn bị chặn (ẩn danh hoá giữ dòng user), không âm thầm thành đánh giá mồ côi.
-  user          User?    @relation(fields: [userId], references: [id], onDelete: Restrict, onUpdate: Cascade)
-  productId     String
-  product       Product  @relation(fields: [productId], references: [id])
+  user              User?     @relation(fields: [userId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  productId         String
+  product           Product   @relation(fields: [productId], references: [id])
   /// Null với đánh giá nhập từ sàn (source khác APP).
-  orderId       String?
-  rating        Int
-  comment       String?
-  images        String[]
+  orderId           String?
+  rating            Int
+  comment           String?
+  images            String[]
   // Phần tử tương ứng của images: mã md5 10 ký tự hex cho ảnh bắt đầu bằng "data:", chính chuỗi đó cho ảnh khác (URL). Danh sách
   // công khai đọc cột này thay vì images (base64 nặng). Do trigger reviews_image_versions_sync giữ theo images (đừng ghi tay).
-  imageVersions String[] @default([])
-  videoUrl      String? // review video (UGC §6.14.9)
-  pointsEarned  Int      @default(0)
-  isVerified    Boolean  @default(true)
-  isVisible     Boolean  @default(true)
-  createdAt     DateTime @default(now())
+  imageVersions     String[]  @default([])
+  videoUrl          String? // review video (UGC §6.14.9)
+  pointsEarned      Int       @default(0)
+  isVerified        Boolean   @default(true)
+  isVisible         Boolean   @default(true)
+  createdAt         DateTime  @default(now())
   // Góc Sống Xanh (reviews.green_corner_enabled): khoá thẻ cảm nhận khách chọn (REVIEW_ECO_TAGS ở shared-types, tối đa 3).
   ecoTags           String[]  @default([])
   // Đánh giá có ảnh/video gửi khi cờ bật: chưa công khai (isVisible false) tới khi admin duyệt. Admin ẩn thì về false mà isVisible vẫn false.
@@ -3710,34 +3711,50 @@ model NotificationProactiveCounter {
 }
 
 model Subscription {
-  id            String        @id @default(cuid())
+  id            String           @id @default(cuid())
   userId        String
-  user          User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user          User             @relation(fields: [userId], references: [id], onDelete: Cascade)
   variationId   String
-  variation     Variation     @relation(fields: [variationId], references: [id], onDelete: Cascade)
-  quantity      Int           @default(1)
+  variation     Variation        @relation(fields: [variationId], references: [id], onDelete: Cascade)
+  quantity      Int              @default(1)
   intervalWeeks Int // 4 / 6 / 8 / 10
   addressId     String
   // RESTRICT (C-014): xoá địa chỉ không được kéo theo xoá cứng gói định kỳ; users.deleteAddress báo lỗi rõ.
-  address       Address       @relation(fields: [addressId], references: [id], onDelete: Restrict)
-  status        String        @default("ACTIVE") // ACTIVE | PAUSED | CANCELLED
+  address       Address          @relation(fields: [addressId], references: [id], onDelete: Restrict)
+  status        String           @default("ACTIVE") // ACTIVE | PAUSED | CANCELLED
   // Vì sao gói đang PAUSED: 'customer' (khách bấm Tạm dừng) hoặc mã hệ thống tự tạm dừng (inactive_product, invalid_address,
   // partner_goods, insufficient_wallet, cod_limit). Null khi không PAUSED hoặc gói tạm dừng từ trước khi có cột này.
   pausedReason  String?
   // Chỉ COD | WALLET | BANK_TRANSFER (Q-13); WALLET trừ ví ngay lúc sinh đơn kỳ, thiếu số dư thì gói tạm dừng.
-  paymentMethod PaymentMethod @default(COD)
+  paymentMethod PaymentMethod    @default(COD)
   nextRunAt     DateTime
   // Số lần cron đã thử lại kỳ hiện tại vì hết hàng/lỗi tạm thời (reset về 0 khi ra đơn hoặc khi bỏ kỳ).
-  retryCount    Int           @default(0)
+  retryCount    Int              @default(0)
   lastOrderId   String?
-  createdAt     DateTime      @default(now())
-  updatedAt     DateTime      @updatedAt
+  // W209: null = gói lẻ (hành vi cũ). Có giá trị = món này nằm trong một "hộp" (cùng lịch, cùng địa chỉ, cùng cách trả, một đơn kỳ).
+  boxId         String?
+  box           SubscriptionBox? @relation(fields: [boxId], references: [id], onDelete: SetNull)
+  createdAt     DateTime         @default(now())
+  updatedAt     DateTime         @updatedAt
 
   @@index([status, nextRunAt])
   @@index([userId])
+  @@index([boxId])
   // Partial unique (userId, variationId, addressId) WHERE status IN ('ACTIVE','PAUSED') chỉ có trong
   // migration 20261010030000_subscription_open_unique (C-057): Prisma không biểu diễn được, đừng `db push`.
   @@map("subscriptions")
+}
+
+// W209: vỏ "hộp định kỳ". Các món vẫn là Subscription riêng (boxId trỏ về đây); luật cùng lịch/địa chỉ/cách trả giữ ở dịch vụ.
+model SubscriptionBox {
+  id            String         @id @default(cuid())
+  userId        String
+  user          User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt     DateTime       @default(now())
+  subscriptions Subscription[]
+
+  @@index([userId])
+  @@map("subscription_boxes")
 }
 
 // ============================================================
@@ -3767,16 +3784,16 @@ enum ArticleStatus {
 
 /// Chủ đề của Cẩm nang (/cam-nang/chu-de/<slug>): trang trụ cột gom các bài con. 9 chủ đề đầu được seed trong migration.
 model ArticleTopic {
-  id         String    @id @default(cuid())
-  slug       String    @unique @db.VarChar(80)
-  name       String    @db.VarChar(80)
+  id         String       @id @default(cuid())
+  slug       String       @unique @db.VarChar(80)
+  name       String       @db.VarChar(80)
   /// Đoạn mở của trang chủ đề; chữ này vào meta description nên không dùng chữ nằm trong bộ chặn của bài (`ARTICLE_BLOCK_CLAIMS`).
-  intro      String    @db.VarChar(600)
+  intro      String       @db.VarChar(600)
   coverImage String?
-  sortOrder  Int       @default(0)
-  isActive   Boolean   @default(true)
-  createdAt  DateTime  @default(now())
-  updatedAt  DateTime  @updatedAt
+  sortOrder  Int          @default(0)
+  isActive   Boolean      @default(true)
+  createdAt  DateTime     @default(now())
+  updatedAt  DateTime     @updatedAt
   articles   Article[]
   videos     ShortVideo[]
 
@@ -4982,7 +4999,6 @@ model MerchShelfPin {
   @@index([productId])
   @@map("merch_shelf_pins")
 }
-
 
 /// Sổ thao tác quản trị đụng nhiều bản ghi một lần (vd dọn đơn thử sau Giờ G ở /admin/gio-g): ai làm, việc gì, trên mã nào, kết quả từng mã.
 /// Chỉ thêm, không sửa, không xoá. `targetIds` là mã đơn (không phải id) để tra ngược "đơn này đã được dọn chưa" bằng chỉ mục GIN.

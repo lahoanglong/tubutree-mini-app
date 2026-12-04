@@ -55,6 +55,7 @@ export const MOVED_TABLES: readonly MovedTable[] = [
     select: (s, d) => Prisma.sql`SELECT 'coupons'::text AS "t", x."id"::text AS "k", (x."scopeMeta" ->> 'userId')::text AS "o", md5(x::text) AS "h"
       FROM "coupons" x WHERE x."scope" = 'USER_GROUP' AND (x."scopeMeta" ->> 'userId') IN (${s}, ${d})`,
   },
+  byUser('subscription_boxes', 'Hộp định kỳ'),
   byUser('subscriptions', 'Gói định kỳ'),
   byUser('payouts', 'Lệnh rút tiền'),
   byUser('loyalty_check_ins', 'Ngày điểm danh'),
