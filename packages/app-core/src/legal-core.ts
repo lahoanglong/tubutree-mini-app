@@ -298,7 +298,7 @@ export function legalDeliveryTimes(d: LegalDelivery): string {
   ].join('\n');
 }
 
-/** Đường dẫn bản đầy đủ trên web, vd `app.tubutree.com/chinh-sach/doi-tra` (bỏ giao thức: Mini App chỉ hiện chữ, không mở trang ngoài). */
+/** Đường dẫn bản đầy đủ trên web, vd `tubutree.com/chinh-sach/doi-tra` (bỏ giao thức: Mini App chỉ hiện chữ, không mở trang ngoài). */
 export function legalWebAddress(slug: LegalSlug, webBaseUrl: string): string {
   return `${webBaseUrl.replace(/^https?:\/\//i, '').replace(/\/+$/, '')}/chinh-sach/${slug}`;
 }

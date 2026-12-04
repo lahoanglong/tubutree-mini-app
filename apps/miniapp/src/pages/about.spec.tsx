@@ -297,9 +297,9 @@ describe('Điều khoản & Chính sách hiện trong app, không mở web (Zalo
   it('admin chưa nhập nội dung: hiện bản tóm tắt kèm biển BẢN NHÁP và địa chỉ bản đầy đủ (chỉ chữ, không mở web)', async () => {
     renderPage();
     fireEvent.click(await screen.findByRole('button', { name: /Chính sách vận chuyển/ }));
-    expect(await screen.findByTestId('legal-draft-banner')).toHaveTextContent('bản đầy đủ đăng tại app.tubutree.com/chinh-sach/van-chuyen');
+    expect(await screen.findByTestId('legal-draft-banner')).toHaveTextContent('bản đầy đủ đăng tại tubutree.com/chinh-sach/van-chuyen');
     expect(screen.getByText('1. Phạm vi giao hàng')).toBeInTheDocument();
-    expect(screen.getByTestId('legal-markdown').textContent).toContain('Bản đầy đủ đăng tại app.tubutree.com/chinh-sach/van-chuyen.');
+    expect(screen.getByTestId('legal-markdown').textContent).toContain('Bản đầy đủ đăng tại tubutree.com/chinh-sach/van-chuyen.');
     expect(mocks.openExternal).not.toHaveBeenCalled();
   });
 
