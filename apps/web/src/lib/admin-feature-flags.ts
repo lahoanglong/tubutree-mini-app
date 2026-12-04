@@ -212,18 +212,24 @@ export const FEATURE_FLAGS: FeatureFlag[] = [
     fallback: false,
     onWarning: 'Tin và email gửi từ bây giờ dùng link ngắn. Tin đã gửi trước đó vẫn mở được bằng link dài. Kiểm một đơn thử: mở link /d/<mã> phải về đúng trang đơn.',
     offWarning: 'Tin và email gửi từ bây giờ lại dùng link dài. Link ngắn đã gửi vẫn mở được.',
+  },
+  {
     key: 'web.client_error_report_enabled',
     label: 'Web báo lỗi màn lỗi về thống kê',
     description: 'Khi khách gặp màn "Có chút trục trặc" hay "Chưa tải được trang này", web gửi một sự kiện thống kê (loại lỗi, mã băm của câu lỗi, trang đã bỏ mã đơn/đường dẫn riêng) để đếm lỗi theo trang. Sự kiện gắn với phiên trình duyệt và, nếu khách đã đăng nhập, với tài khoản đó (như mọi sự kiện web khác). Không gửi câu lỗi gốc, SĐT, email hay phần sau dấu ?. Tối đa 3 lần mỗi phiên. Loại lỗi tải trang (chunk) thường đếm thiếu vì chính việc báo lỗi cũng cần tải trang.',
     fallback: false,
     onWarning: 'Web bắt đầu gửi sự kiện client_error khi khách gặp màn lỗi. Khách bật Do Not Track thì không gửi. Xem số lỗi ở báo cáo sự kiện.',
     offWarning: 'Web ngừng gửi sự kiện client_error. Lỗi vẫn được ghi ở hệ thống giám sát lỗi như trước.',
+  },
+  {
     key: 'admin.orders_moved_banner_enabled',
     label: 'Biển báo "Đơn hàng chuyển dần sang MSS" ở tab Đơn',
     description: 'Hiện một dòng đầu tab Đơn của quản trị kèm nút "Mở MSS" (mở tab mới). Chỉ hiện khi đã nhập đường dẫn https ở khoá admin.mss_orders_url (tab Cấu hình). Không ẩn tab Đơn, không chuyển hướng.',
     fallback: false,
     onWarning: 'Dòng báo hiện ở đầu tab Đơn của quản trị viên (cần có đường dẫn https hợp lệ ở admin.mss_orders_url, không thì vẫn không hiện). Tab Đơn vẫn dùng bình thường.',
     offWarning: 'Dòng báo và nút Mở MSS ở tab Đơn biến mất. Dữ liệu đơn không đổi.',
+  },
+  {
     key: 'web.nav_labels_v2_enabled',
     label: 'Nhãn menu đơn giản ở thanh đầu máy tính',
     description: 'Bỏ dấu "&" ở hai mục ghép của thanh đầu web máy tính: "Đổi rác & Kho quà" thành "Đổi rác lấy quà", "Mua chung & Xoay vòng" thành "Mua chung và ưu đãi". Chỉ đổi chữ, đường dẫn và thứ tự giữ nguyên.',
@@ -302,6 +308,8 @@ export const FEATURE_FLAGS: FeatureFlag[] = [
     fallback: false,
     onWarning: 'Bình luận của khách không qua duyệt trước khi lên trang bán hàng, Mini App và web. Chỉ bật khi đã có người xem Cộng đồng đều đặn và gỡ nhanh câu sai.',
     offWarning: 'Trang sản phẩm chỉ còn câu trả lời của Chuyên gia Tubu. Câu của khách vẫn nằm trong Cộng đồng.',
+  },
+  {
     key: 'catalog.refill_variant_ui_enabled',
     label: 'Chip "Túi/Can Refill" cùng hàng chọn Loại ở trang sản phẩm',
     description: 'Trang chai có cặp Refill: thêm lựa chọn "Túi Refill 1L" cạnh các phân loại của chai; chọn thì giá, tồn và nút mua đổi sang gói đã ghép. Giỏ, đơn và Pancake không đổi (gói vẫn là sản phẩm riêng). Cần bật thêm "Gợi ý gói Refill" (catalog.refill_first_enabled) làm nguồn cặp.',
@@ -412,6 +420,8 @@ export const FEATURE_FLAGS: FeatureFlag[] = [
     fallback: false,
     onWarning: 'Ảnh dự phòng của đánh giá trên Mini App có thể nhỏ và mờ hơn một chút khi ảnh gốc rất nhiều chi tiết. Cần bản Mini mới đã duyệt.',
     offWarning: 'Mini App giữ cách nén cũ: ảnh quá nặng có thể bị máy chủ từ chối lúc gửi đánh giá.',
+  },
+  {
     key: 'seo.hide_genuine_claim',
     label: 'Ẩn chữ "chính hãng" khỏi tiêu đề và mô tả trên Google (web)',
     description: 'Bật thì tiêu đề trang và mô tả meta (Google, thẻ chia sẻ) của trang sản phẩm, trang thương hiệu và trang danh sách (danh mục, nhãn ở Sản phẩm) không còn chữ "chính hãng", kể cả chữ có sẵn trong tiêu đề hay mô tả đã duyệt. Tên và mô tả sản phẩm gốc không bị sửa; dữ liệu có cấu trúc (JSON-LD) của sản phẩm cũng giữ chữ gốc, còn tên/mô tả của trang thương hiệu và trang danh sách trong JSON-LD đi theo thẻ meta. Tắt (mặc định) giữ như hiện nay: hàng Tubu Tree tự bán và thương hiệu đã xác minh vẫn có chữ đó. Chỉ đổi thẻ meta, không đổi nội dung trang. Web giữ cấu hình công khai tới khoảng 1 giờ nên thẻ meta đổi chậm; Google cập nhật sau đó theo lịch của họ.',

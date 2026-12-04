@@ -29,7 +29,6 @@ import { PackingLookupService } from './packing/packing-lookup.service';
     AdminAttendanceController,
     PayrollController,
     AdminPayrollController, AdminPayrollCapabilitiesController,
-    AdminPayrollController,
     PackingLookupController,
   ],
   providers: [RbacService, ShiftsService, AttendanceService, AttendanceJob, PayrollService, PayrollJob, PackingLookupService],
