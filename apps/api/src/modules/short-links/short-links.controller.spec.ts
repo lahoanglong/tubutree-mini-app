@@ -31,7 +31,7 @@ describe('shortLinkClientKey', () => {
 describe('ShortLinksController.resolve', () => {
   const run = async (result: unknown) => {
     const c = new ShortLinksController({ resolve: jest.fn().mockResolvedValue(result) } as never);
-    return c.resolve('ABCD2345', req({})).catch((e: HttpException) => e);
+    return c.resolve('ABCD234567', req({})).catch((e: HttpException) => e);
   };
   it('map trạng thái → mã HTTP', async () => {
     expect(await run({ status: 'ok', url: 'https://tubutree.com/' })).toEqual({ url: 'https://tubutree.com/' });

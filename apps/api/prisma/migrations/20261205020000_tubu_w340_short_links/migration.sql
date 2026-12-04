@@ -23,8 +23,8 @@ CREATE UNIQUE INDEX "short_links_code_key" ON "short_links"("code");
 -- CreateIndex
 CREATE INDEX "short_links_expiresAt_idx" ON "short_links"("expiresAt");
 
--- Ràng buộc viết tay (Prisma không khai được CHECK): mã đúng bảng chữ, dài 8–16; hạn sau lúc tạo; đếm không âm.
-ALTER TABLE "short_links" ADD CONSTRAINT "short_links_code_chk" CHECK ("code" ~ '^[A-HJKMNP-TV-Z2-9]{8,16}$');
+-- Ràng buộc viết tay (Prisma không khai được CHECK): mã đúng bảng chữ, dài 10–16; hạn sau lúc tạo; đếm không âm.
+ALTER TABLE "short_links" ADD CONSTRAINT "short_links_code_chk" CHECK ("code" ~ '^[A-HJKMNP-TV-Z2-9]{10,16}$');
 ALTER TABLE "short_links" ADD CONSTRAINT "short_links_expiry_chk" CHECK ("expiresAt" > "createdAt");
 ALTER TABLE "short_links" ADD CONSTRAINT "short_links_click_chk" CHECK ("clickCount" >= 0);
 ALTER TABLE "short_links" ADD CONSTRAINT "short_links_keyed_len_chk" CHECK (NOT "hasKey" OR char_length("code") >= 12);

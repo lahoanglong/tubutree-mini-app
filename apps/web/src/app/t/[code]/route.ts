@@ -4,7 +4,7 @@ import { isSafeShortLinkTarget } from '@/lib/short-link-target';
 export const dynamic = 'force-dynamic';
 
 const API_BASE = process.env.API_BASE_URL ?? process.env.NEXT_PUBLIC_API_BASE_URL ?? 'http://localhost:3001/api';
-const CODE_SHAPE = /^[A-Za-z0-9]{8,16}$/;
+const CODE_SHAPE = /^[A-Za-z0-9]{10,16}$/;
 
 const NO_INDEX = {
   'Cache-Control': 'no-store',
@@ -20,7 +20,7 @@ function forwardedClient(req: NextRequest): string | undefined {
 }
 
 function fail(status: number): NextResponse {
-  return new NextResponse(status === 410 ? 'Link đã hết hạn hoặc bị thu hồi' : status === 429 ? 'Thử lại sau' : 'Không tìm thấy link', {
+  return new NextResponse(status === 410 ? 'Link đã hết hạn hoặc bị thu hồi' : status === 429 || status === 503 ? 'Thử lại sau' : 'Không tìm thấy link', {
     status,
     headers: { ...NO_INDEX, 'Content-Type': 'text/plain; charset=utf-8', ...(status === 429 ? { 'Retry-After': '60' } : {}) },
   });
@@ -31,11 +31,11 @@ export async function GET(req: NextRequest, ctx: { params: Promise<{ code: strin
   if (!CODE_SHAPE.test(code)) return fail(404);
   const headers: Record<string, string> = { accept: 'application/json' };
   const token = process.env.THROTTLE_BYPASS_TOKEN;
-  if (token) {
-    headers['x-throttle-bypass'] = token;
-    const ip = forwardedClient(req);
-    if (ip) headers['x-short-link-client'] = ip;
-  }
+  // Không token thì API không biết IP khách thật: mọi người dùng chung một khoá và 20 lượt trượt của kẻ dò khoá cả site. Thà báo lỗi tạm.
+  if (!token) return fail(503);
+  headers['x-throttle-bypass'] = token;
+  const ip = forwardedClient(req);
+  if (ip) headers['x-short-link-client'] = ip;
   let res: Response;
   try {
     res = await fetch(`${API_BASE}/short-links/resolve/${encodeURIComponent(code)}`, { headers, cache: 'no-store', signal: AbortSignal.timeout(5000) });

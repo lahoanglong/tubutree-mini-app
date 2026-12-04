@@ -35,9 +35,15 @@ export function shortLinkClientKey(req: Request): string {
 export class ShortLinksController {
   constructor(private readonly links: ShortLinksService) {}
 
-  /** Web `/t/<mã>` gọi route này. Chung trần throttle riêng (30/phút/IP) cộng bộ đếm lượt trượt trong service. */
+  /**
+   * Web `/t/<mã>` gọi route này kèm token bypass nên bỏ qua throttler `default` và rơi vào `ssr` (một bộ đếm chung cả site). Ghi đè `ssr` theo
+   * từng khách (IP web chuyển tiếp): một IP bắn dồn dập không đốt hết trần chung của mọi người. Gọi thẳng (không token) thì `default` 30/phút/IP.
+   */
   @Public()
-  @Throttle({ default: { limit: 30, ttl: 60_000 } })
+  @Throttle({
+    default: { limit: 30, ttl: 60_000 },
+    ssr: { limit: 30, ttl: 60_000, getTracker: (req) => `short-link:${shortLinkClientKey(req as unknown as Request)}` },
+  })
   @Header('Cache-Control', 'no-store')
   @Get('short-links/resolve/:code')
   async resolve(@Param('code') code: string, @Req() req: Request): Promise<{ url: string }> {
