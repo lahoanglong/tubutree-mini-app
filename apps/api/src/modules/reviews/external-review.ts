@@ -78,3 +78,14 @@ export function buyerVariantLabel(variantLabel: string | null | undefined): stri
   const v = variantLabel?.trim();
   return v && !v.includes('|') ? v : null;
 }
+
+/** Mã đơn trên sàn để so khớp: bỏ khoảng trắng đầu/cuối, chữ hoa (mã Shopee là chữ hoa + số). */
+export const normalizeMarketplaceOrderSn = (sn: string | null | undefined): string => (sn ?? '').trim().toUpperCase();
+
+/** Trạng thái đơn ngoài đủ để coi người viết đánh giá là "đã mua": đã giao (kể cả trả một phần). Đơn huỷ, chưa giao xong hay trả hết thì không. */
+const BOUGHT_ORDER_STATUSES: readonly string[] = ['DELIVERED', 'PARTIAL_RETURN'];
+
+/** Đơn ngoài (bảng external_orders) có chứng minh đánh giá của `source` là của người đã mua không: đơn sàn, đúng sàn, đã giao. */
+export function isBoughtMarketplaceOrder(order: { source: string; channel: string | null; status: string }, source: ExternalReviewSource): boolean {
+  return order.source === 'MARKETPLACE' && (order.channel ?? '').toUpperCase() === source && BOUGHT_ORDER_STATUSES.includes(order.status);
+}

@@ -124,7 +124,7 @@ describe('ReviewsService.importExternal & listByProduct (W85)', () => {
         comment: 'Cập nhật đánh giá',
       },
     ]);
-    expect(second).toEqual({ created: 0, updated: 1, skipped: [], productsRecomputed: 1 });
+    expect(second).toEqual({ created: 0, updated: 1, skipped: [], productsRecomputed: 1, verifiedBuyers: 0 });
     expect(prisma.product.update).toHaveBeenLastCalledWith({ where: { id: 'p1' }, data: { ratingAvg: 4, reviewCount: 1 } });
   });
 
@@ -328,5 +328,126 @@ describe('ReviewsService.importExternal: ảnh admin đã gỡ không quay lại
     expect(sql).toContain("LIKE 'http%'");
     expect(sql).toContain('NOT EXISTS');
     expect(sql).toContain('restoresAuditId');
+  });
+});
+
+describe('ReviewsService.importExternal: nhãn "Đã mua" chỉ khi khớp đơn sàn (W200)', () => {
+  const item = (id: string, extra: Record<string, unknown> = {}) => ({
+    productSlug: 'nuoc-rua-chen',
+    source: 'SHOPEE' as const,
+    sourceShopName: 'Tubu Tree Official',
+    externalReviewId: id,
+    externalAuthorName: 'n***1',
+    rating: 5,
+    comment: 'ổn',
+    ...extra,
+  });
+  const make = (orders: { marketplaceOrderSn: string; channel: string | null; source: string; status: string }[], existing: { id: string; externalReviewId: string; productId: string }[] = []) => {
+    const created: Record<string, unknown>[] = [];
+    const updated: Record<string, unknown>[] = [];
+    const prisma = {
+      product: { findMany: jest.fn().mockResolvedValue([{ id: 'p1', slug: 'nuoc-rua-chen' }]), update: jest.fn().mockResolvedValue({}) },
+      variation: { findMany: jest.fn().mockResolvedValue([]) },
+      externalOrder: { findMany: jest.fn().mockResolvedValue(orders) },
+      review: {
+        findMany: jest.fn().mockResolvedValue(existing),
+        create: jest.fn().mockImplementation(async ({ data }: { data: Record<string, unknown> }) => {
+          created.push(data);
+          return {};
+        }),
+        update: jest.fn().mockImplementation(async ({ data }: { data: Record<string, unknown> }) => {
+          updated.push(data);
+          return {};
+        }),
+        groupBy: jest.fn().mockResolvedValue([{ productId: 'p1', _avg: { rating: 5 }, _count: { _all: 1 } }]),
+      },
+      $queryRaw: jest.fn().mockResolvedValue([]),
+      $transaction: jest.fn(),
+    };
+    prisma.$transaction.mockImplementation(async (cb: (tx: typeof prisma) => unknown) => cb(prisma));
+    return { prisma, created, updated, svc: new ReviewsService(prisma as unknown as PrismaService, analytics, loyalty) };
+  };
+  const order = (sn: string, over: Partial<{ channel: string | null; source: string; status: string }> = {}) => ({
+    marketplaceOrderSn: sn,
+    channel: 'shopee',
+    source: 'MARKETPLACE',
+    status: 'DELIVERED',
+    ...over,
+  });
+
+  it('mã đơn khớp đơn sàn đã giao đúng sàn → isVerified true; đếm verifiedBuyers', async () => {
+    const { svc, created, prisma } = make([order('SN1')]);
+    const r = await svc.importExternal([item('a', { externalOrderSn: 'SN1' })]);
+    expect(created[0]).toMatchObject({ isVerified: true });
+    expect(r.verifiedBuyers).toBe(1);
+    expect(prisma.externalOrder.findMany).toHaveBeenCalledTimes(1);
+  });
+
+  it('không có mã đơn → isVerified false và không truy vấn đơn sàn', async () => {
+    const { svc, created, prisma } = make([order('SN1')]);
+    const r = await svc.importExternal([item('a')]);
+    expect(created[0]).toMatchObject({ isVerified: false });
+    expect(r.verifiedBuyers).toBe(0);
+    expect(prisma.externalOrder.findMany).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['không có đơn trong external_orders', []],
+    ['đơn bị huỷ', [order('SN1', { status: 'CANCELLED' })]],
+    ['đơn chưa giao xong', [order('SN1', { status: 'OPEN' })]],
+    ['đơn đã trả hàng', [order('SN1', { status: 'RETURNED' })]],
+    ['đơn của sàn khác', [order('SN1', { channel: 'lazada' })]],
+    ['đơn không phải đơn sàn', [order('SN1', { source: 'CHAT', channel: null })]],
+  ])('có mã đơn nhưng %s → isVerified false', async (_name, orders) => {
+    const { svc, created } = make(orders);
+    await svc.importExternal([item('a', { externalOrderSn: 'SN1' })]);
+    expect(created[0]).toMatchObject({ isVerified: false });
+  });
+
+  it('đơn giao một phần trả hàng vẫn là đã mua; mã đơn so khớp không phân biệt hoa thường và khoảng trắng', async () => {
+    const { svc, created } = make([order('abc123', { status: 'PARTIAL_RETURN' })]);
+    await svc.importExternal([item('a', { externalOrderSn: ' ABC123 ' })]);
+    expect(created[0]).toMatchObject({ isVerified: true });
+  });
+
+  it('nhập lại: không gửi mã đơn thì giữ nguyên isVerified cũ; có mã đơn thì tính lại', async () => {
+    const existing = [{ id: 'r1', externalReviewId: 'SHOPEE:a', productId: 'p1' }];
+    const keep = make([order('SN1')], existing);
+    await keep.svc.importExternal([item('a')]);
+    expect(keep.updated[0]).not.toHaveProperty('isVerified');
+
+    const recheck = make([], existing);
+    await recheck.svc.importExternal([item('a', { externalOrderSn: 'SN1' })]);
+    expect(recheck.updated[0]).toMatchObject({ isVerified: false });
+  });
+
+  it('listByProduct: đánh giá trong app luôn "Đã mua"; đánh giá sàn theo isVerified', async () => {
+    const row = (id: string, source: string, isVerified: boolean) => ({
+      id,
+      rating: 5,
+      comment: null,
+      imageVersions: [],
+      videoUrl: null,
+      createdAt: new Date('2026-11-20T00:00:00Z'),
+      ecoTags: [],
+      source,
+      sourceShopName: null,
+      externalAuthorName: null,
+      variantLabel: null,
+      externalReviewedAt: null,
+      isVerified,
+      user: null,
+    });
+    const prisma = {
+      product: { findUnique: jest.fn().mockResolvedValue({ id: 'p1' }) },
+      review: {
+        findMany: jest.fn().mockResolvedValueOnce([row('app', 'APP', false), row('ext-yes', 'SHOPEE', true), row('ext-no', 'SHOPEE', false)]).mockResolvedValueOnce([]),
+        groupBy: jest.fn().mockResolvedValueOnce([{ rating: 5, _count: { _all: 3 } }]).mockResolvedValueOnce([{ source: 'APP', _count: { _all: 1 } }, { source: 'SHOPEE', _count: { _all: 2 } }]),
+        count: jest.fn().mockResolvedValue(0),
+      },
+    };
+    const svc = new ReviewsService(prisma as unknown as PrismaService, analytics, loyalty);
+    const out = await svc.listByProduct('nuoc-rua-chen');
+    expect(Object.fromEntries(out.items.map((i) => [i.id, i.verifiedPurchase]))).toEqual({ app: true, 'ext-yes': true, 'ext-no': false });
   });
 });
