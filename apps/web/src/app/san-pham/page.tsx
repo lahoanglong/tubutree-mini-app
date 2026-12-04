@@ -10,10 +10,11 @@ import { fetchRefillLanding } from '@tubutree/app-core/refill/refill-landing';
 import BrowseView, { type BrowseInitial } from '@/components/catalog/browse-view';
 import { firstParam, parsePage } from '@/lib/catalog-filter';
 import { createServerHttp } from '@/lib/core-http-server';
+import { seoClaimOptions } from '@/lib/seo-claim';
 import { refillEntryOf } from '@/lib/refill-entry';
 import { BROWSE_INDEX_MAX_PAGE, browseBreadcrumb, browseMetadata, browseNoindex } from '@/lib/home-seo';
 import { browseText } from '@/lib/browse-text';
-import { jsonLdScript } from '@/lib/product-seo';
+import { jsonLdScript, type SeoClaimOptions } from '@/lib/product-seo';
 import { browseCollectionJsonLd, withBrowseSocial } from '@/lib/seo/browse-structured-data';
 import { BROWSE_PATH, PAGE_LIMIT, appendForeignParams, isBrowseHub, isBrowseRoot, parseSearchState, serializeSearchState, toCatalogQuery, type SearchState } from '@/lib/search-state';
 import { PAGE_WIDE } from '@/lib/page-frame';
@@ -46,7 +47,12 @@ function browseBrandOf(params: URLSearchParams): string | undefined {
  * Metadata của một trạng thái danh mục từ tham số + danh sách nhãn/danh mục đã tải. Trang và `generateMetadata` dùng chung để JSON-LD
  * (CollectionPage) mang đúng tiêu đề, mô tả, canonical của thẻ meta. Null khi trạng thái cần một danh sách mà danh sách đó không có (API lỗi).
  */
-function browseMetaFor(params: URLSearchParams, brands: { brand: string; slug?: string | null }[] | undefined, categories: CategoryTree | undefined): Metadata | null {
+function browseMetaFor(
+  params: URLSearchParams,
+  brands: { brand: string; slug?: string | null }[] | undefined,
+  categories: CategoryTree | undefined,
+  claim: SeoClaimOptions = {},
+): Metadata | null {
   if (browseNoindex(params)) return { robots: { index: false, follow: true } };
   const categoryId = params.get('category') ?? undefined;
   if (categoryId) {
@@ -54,14 +60,14 @@ function browseMetaFor(params: URLSearchParams, brands: { brand: string; slug?: 
     // Danh mục không có trong cây (id bịa) → noindex, như nhãn lạ.
     const node = categoryTrail(categories, categoryId).at(-1);
     if (!node) return { robots: { index: false, follow: true } };
-    return browseMetadata({ category: { id: categoryId, name: node.name } }, true);
+    return browseMetadata({ category: { id: categoryId, name: node.name } }, true, claim);
   }
   // Link cũ `?brand=Sokfram` dùng metadata và canonical của "Sokfarm", không bị noindex vì tên không có trong /brands.
   const brand = browseBrandOf(params);
   if (brand && !brands) return null;
   const brandEntry = brand ? brands!.find((b) => b.brand === brand) : undefined;
   const page = parsePage(params.get('page'));
-  const meta = browseMetadata({ brand, page }, brand ? !!brandEntry : true);
+  const meta = browseMetadata({ brand, page }, brand ? !!brandEntry : true, claim);
   // Trang 1 của nhãn đã công khai (có slug) trùng nội dung với /brand/<slug>: canonical về trang nhãn để không chia tín hiệu. Từ trang 2 trở đi
   // trang nhãn không phân trang nên /san-pham?brand=X&page=N vẫn tự khai canonical.
   if (brandEntry?.slug && page <= 1 && meta.alternates?.canonical) meta.alternates = { canonical: `/brand/${encodeURIComponent(brandEntry.slug)}` };
@@ -74,11 +80,12 @@ export async function generateMetadata({ searchParams }: { searchParams: BrowseS
   const indexable = !browseNoindex(params);
   const needsCategories = indexable && !!params.get('category');
   const needsBrands = indexable && !needsCategories && !!browseBrandOf(params);
-  const [categories, brands] = await Promise.all([
+  const [categories, brands, claim] = await Promise.all([
     needsCategories ? fetchCategories(createServerHttp()) : undefined,
     needsBrands ? fetchBrands(createServerHttp()) : undefined,
+    seoClaimOptions(),
   ]);
-  return withBrowseSocial(browseMetaFor(params, brands, categories)!);
+  return withBrowseSocial(browseMetaFor(params, brands, categories, claim)!);
 }
 
 /** Phần phụ của trang (nhãn, danh mục, danh sách đầu): lỗi thì bỏ phần đó, để BrowseView tự tải lại phía trình duyệt. */
@@ -168,7 +175,7 @@ export default async function BrowsePage({ searchParams }: { searchParams: Brows
   const initial: BrowseInitial | null = catalog
     ? { urlKey: serializeSearchState(state).toString(), page: catalog, startPage }
     : null;
-  const meta = browseMetaFor(params, brands, categories);
+  const meta = browseMetaFor(params, brands, categories, await seoClaimOptions());
   const crumbs = breadcrumbOf(meta, params, state.brands, categories);
   // ItemList = đúng các món có trong HTML máy chủ: kệ Bán chạy ở hub, trang danh sách đầu ở trạng thái khác (vị trí nối tiếp các trang trước).
   const collection =

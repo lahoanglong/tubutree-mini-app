@@ -30,6 +30,7 @@ import { WishlistHeart } from '@/components/catalog/wishlist-heart';
 import { brandAccent } from '@/components/mini/brand-accent';
 import { pdpOriginLink } from '@/lib/brand-origins';
 import { createServerHttp } from '@/lib/core-http-server';
+import { seoClaimOptions } from '@/lib/seo-claim';
 import { refillEntryLink } from '@/lib/refill-entry';
 import { defaultVariationFor, runningFlash } from '@/lib/flash-price';
 import { FlashSalesSeed } from '@/lib/use-flash-sales';
@@ -76,10 +77,10 @@ export async function generateMetadata({
   params: Promise<{ slug: string }>;
 }): Promise<Metadata> {
   const { slug } = await params;
-  const product = await getProduct(slug);
+  const [product, claim] = await Promise.all([getProduct(slug), seoClaimOptions()]);
   if (!product) return { title: 'Không tìm thấy sản phẩm' };
-  const title = productTitle(product);
-  const description = productMetaDescription(product);
+  const title = productTitle(product, claim);
+  const description = productMetaDescription(product, claim);
   const path = `/san-pham/${encodeURIComponent(product.slug)}`;
   const images = galleryImages(product).slice(0, 4);
   // Thẻ chia sẻ (Zalo, Facebook) mở bằng giá; <meta description> của trang giữ bản SEO.

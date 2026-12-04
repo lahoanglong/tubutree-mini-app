@@ -3,8 +3,9 @@ import type { Metadata } from 'next';
 import { fetchRefillLanding } from '@tubutree/app-core/refill/refill-landing';
 import { getBrand } from '@/lib/api';
 import { createServerHttp } from '@/lib/core-http-server';
+import { seoClaimOptions } from '@/lib/seo-claim';
 import { refillEntryOf } from '@/lib/refill-entry';
-import { brandMetaDescription, jsonLdScript } from '@/lib/product-seo';
+import { brandMetaDescription, jsonLdScript, type SeoClaimOptions } from '@/lib/product-seo';
 import { browseCollectionJsonLd, withBrowseSocial } from '@/lib/seo/browse-structured-data';
 import { PAGE_WIDE } from '@/lib/page-frame';
 import { brandPageOrigin } from '@/lib/brand-origins';
@@ -33,13 +34,13 @@ export async function generateMetadata({
   const b = await getBrand(slug);
   if (!b) return { title: 'Thương hiệu' };
   const img = b.coverUrl ?? b.logoUrl ?? b.products?.[0]?.thumbnail ?? undefined;
-  return withBrowseSocial(brandMeta(b), img);
+  return withBrowseSocial(brandMeta(b, await seoClaimOptions()), img);
 }
 
 /** Tiêu đề, mô tả, canonical của trang: thẻ meta, og/twitter và CollectionPage của JSON-LD đọc cùng một nguồn. */
-function brandMeta(b: BrandForMeta): Metadata {
+function brandMeta(b: BrandForMeta, claim: SeoClaimOptions = {}): Metadata {
   // Nhãn chính hãng mang chữ "chính hãng" trong <title>/og: người tìm hay gõ "<tên nhãn> chính hãng", còn ký hiệu như dấu tích thì Google thường bỏ khỏi tiêu đề.
-  return { title: `${b.name}${b.isVerified ? ' chính hãng' : ''}`, description: brandMetaDescription(b), alternates: { canonical: brandPath(b) } };
+  return { title: `${b.name}${b.isVerified && !claim.hideGenuineClaim ? ' chính hãng' : ''}`, description: brandMetaDescription(b, claim), alternates: { canonical: brandPath(b) } };
 }
 
 export default async function BrandPage({
@@ -48,7 +49,7 @@ export default async function BrandPage({
   params: Promise<{ slug: string }>;
 }) {
   const { slug } = await params;
-  const [b, landing] = await Promise.all([getBrand(slug), fetchRefillLanding(createServerHttp()).catch(() => undefined)]);
+  const [b, landing, claim] = await Promise.all([getBrand(slug), fetchRefillLanding(createServerHttp()).catch(() => undefined), seoClaimOptions()]);
   if (!b) notFound();
   const mapOrigin = brandPageOrigin({ slug: b.slug, name: b.name });
   // Chỉ nhãn có hàng trên trang "Tiết kiệm với Refill" mới mang lối vào. API xét mọi sản phẩm của nhãn qua bảng cặp (`refillProductSlugs`), trang
@@ -58,7 +59,7 @@ export default async function BrandPage({
     b.hasRefillProducts === false ? null : (refillEntryOf(landing, new Set(b.refillProductSlugs ?? b.products.map((p) => p.slug))) ?? null);
   // CollectionPage + ItemList (đúng các thẻ nổi bật có trong HTML máy chủ) + BreadcrumbList. Tên trong JSON-LD là tên nhãn, không mang dấu tích chính hãng.
   const ld = browseCollectionJsonLd(
-    { ...brandMeta(b), title: b.name },
+    { ...brandMeta(b, claim), title: b.name },
     [{ name: 'Trang chủ', href: '/' }, { name: b.name, href: brandPath(b) }],
     b.products.slice(0, BRAND_FEATURED_MAX),
   );

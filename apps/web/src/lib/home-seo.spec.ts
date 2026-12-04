@@ -192,3 +192,23 @@ describe('siteJsonLd', () => {
     expect(org).not.toHaveProperty('contactPoint');
   });
 });
+
+describe('browseMetadata — cờ seo.hide_genuine_claim (TB-39)', () => {
+  const cat = { category: { id: 'c1', name: 'Mỹ phẩm thiên nhiên' } };
+
+  it('tắt hoặc không truyền: giữ "chính hãng" như trước', () => {
+    expect(browseMetadata(cat, true).title).toContain('chính hãng');
+    expect(String(browseMetadata(cat, true).description)).toContain('chính hãng');
+    expect(String(browseMetadata({ brand: 'Visante' }, true).description)).toContain('chính hãng');
+    expect(browseMetadata(cat, true, { hideGenuineClaim: false })).toEqual(browseMetadata(cat, true));
+  });
+
+  it('bật: danh mục và nhãn không còn chữ đó ở tiêu đề lẫn mô tả', () => {
+    const hide = { hideGenuineClaim: true };
+    for (const m of [browseMetadata(cat, true, hide), browseMetadata({ brand: 'Visante' }, true, hide), browseMetadata({ brand: 'Visante', page: 2 }, true, hide)]) {
+      expect(`${String(m.title ?? '')} ${String(m.description ?? '')}`).not.toMatch(/chính hãng/i);
+    }
+    expect(browseMetadata(cat, true, hide).title).toBe('Mỹ phẩm thiên nhiên: sản phẩm thiên nhiên');
+    expect(String(browseMetadata({ brand: 'Visante' }, true, hide).description)).toContain('Mua sản phẩm Visante tại Tubu Tree');
+  });
+});

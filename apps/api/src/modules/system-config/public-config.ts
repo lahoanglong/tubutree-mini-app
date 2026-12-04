@@ -33,6 +33,8 @@ import { SALE_1212_ENABLED_KEY } from '../campaigns/sale-1212';
 import { ADMIN_MSS_ORDERS_URL_KEY, ADMIN_ORDERS_MOVED_BANNER_KEY, httpsUrlOrNull } from './admin-orders-banner';
 /** Cờ `web.nav_labels_v2_enabled` (W327): bộ nhãn đơn ở thanh đầu máy tính. Mặc định tắt, không seed (công tắc ở trang cờ tính năng tạo dòng ở lần lưu đầu). */
 export const WEB_NAV_LABELS_V2_KEY = 'web.nav_labels_v2_enabled';
+/** Cờ ẩn chữ "chính hãng" khỏi thẻ meta của web (mặc định tắt). Chỉ boolean true thật mới bật. */
+export const SEO_HIDE_GENUINE_CLAIM_KEY = 'seo.hide_genuine_claim';
 import { SEASONAL_THEME_FALLBACK, SEASONAL_THEME_KEY, normalizeSeasonalTheme } from './seasonal-theme';
 
 /** Cờ Mini nén ảnh đánh giá dự phòng tới dưới trần API (mặc định tắt). */
@@ -169,6 +171,7 @@ export async function buildPublicConfig(config: SystemConfigService, loadTiers: 
     adminMssOrdersUrl,
     webNavLabelsV2,
     navUnifiedBack,
+    seoHideGenuineClaim,
   ] = await Promise.all([
     config.get<number>('shipping.free_threshold', FREE_SHIP_THRESHOLD_DEFAULT),
     config.get<number>('subscribe.discount_pct', 0.12),
@@ -242,6 +245,7 @@ export async function buildPublicConfig(config: SystemConfigService, loadTiers: 
     // Bộ nhãn đơn (bỏ dấu "&") ở thanh đầu máy tính web; đọc lỗi thì tắt, phần còn lại của cấu hình công khai vẫn trả.
     config.get<unknown>(WEB_NAV_LABELS_V2_KEY, false).catch(() => false),
     config.get<unknown>(WEB_NAV_UNIFIED_BACK_KEY, false),
+    config.get<unknown>(SEO_HIDE_GENUINE_CLAIM_KEY, false),
   ]);
   const zaloGate = orderZaloGate?.();
   return {
@@ -374,6 +378,8 @@ export async function buildPublicConfig(config: SystemConfigService, loadTiers: 
     adminOrdersMssUrl: adminOrdersMovedBanner === true ? httpsUrlOrNull(adminMssOrdersUrl) : null,
     // Thanh đầu máy tính web: nhãn đơn không dấu "&" (chỉ đổi chữ, không đổi đường dẫn). Chỉ boolean true mới bật; API cũ không trả thì nhãn như cũ.
     webNavLabelsV2Enabled: webNavLabelsV2 === true,
+    // Thẻ meta của web không hứa "chính hãng" khi bật; tắt thì giữ như trước.
+    seoHideGenuineClaim: seoHideGenuineClaim === true,
   };
 }
 

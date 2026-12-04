@@ -484,3 +484,65 @@ describe('shareCardDescription (tubu-w119): thẻ chia sẻ Zalo/Facebook hiện
     expect(out.length).toBeLessThanOrEqual(200);
   });
 });
+
+describe('cờ seo.hide_genuine_claim (TB-39): bật thì thẻ meta không có "chính hãng", tắt thì như cũ', () => {
+  const HIDE = { hideGenuineClaim: true };
+  const noGenuine = (t: string) => expect(t).not.toMatch(/chính hãng|chinh hang/i);
+
+  it('tắt (hoặc không truyền) = đúng như trước: hàng Tubu Tree tự bán vẫn có "chính hãng"', () => {
+    expect(productTitle({ name: 'Xịt tràm 150ml', brand: 'Tubu Tree' }, { hideGenuineClaim: false })).toBe('Xịt tràm 150ml chính hãng');
+    expect(productTitle({ name: 'Xịt tràm 150ml', brand: 'Tubu Tree' }, {})).toBe(productTitle({ name: 'Xịt tràm 150ml', brand: 'Tubu Tree' }));
+    expect(productMetaDescription({ ...BASE, shortDesc: '', description: '<p>Mô tả   dài.</p>' }, { hideGenuineClaim: false })).toBe(
+      productMetaDescription({ ...BASE, shortDesc: '', description: '<p>Mô tả   dài.</p>' }),
+    );
+    expect(brandMetaDescription({ name: 'Xanh Việt', tagline: 'Sạch', isVerified: true }, { hideGenuineClaim: false })).toBe(brandMetaDescription({ name: 'Xanh Việt', tagline: 'Sạch', isVerified: true }));
+  });
+
+  it('bật: tiêu đề tự dựng không nối "chính hãng"', () => {
+    expect(productTitle({ name: 'Xịt tràm 150ml', brand: 'Tubu Tree' }, HIDE)).toBe('Xịt tràm 150ml');
+    expect(productTitle({ name: 'Dầu gội', brand: 'Xanh Việt' }, HIDE)).toBe('Dầu gội — Xanh Việt');
+  });
+
+  it('bật: tiêu đề đã duyệt có sẵn chữ đó cũng được bỏ, gọn dấu cách và dấu câu', () => {
+    const t = productTitle({ name: 'x', brand: 'Tubu Tree', metaTitle: 'Dầu gội bồ kết chính hãng giá tốt' }, HIDE);
+    expect(t).toBe('Dầu gội bồ kết giá tốt');
+    noGenuine(productTitle({ name: 'x', brand: 'Pineboo', metaTitle: 'Nước giặt Pineboo chinh hang, 2,1L' }, HIDE));
+  });
+
+  it('bật: mô tả tự dựng không có "chính hãng" nhưng vẫn nối câu nơi bán', () => {
+    const d = productMetaDescription({ ...BASE, shortDesc: '', description: '<p>Mô tả   dài.</p>' }, HIDE);
+    noGenuine(d);
+    expect(d).toBe('Mô tả dài. Mua tại Tubu Tree, giao nhanh toàn quốc.');
+    noGenuine(productMetaDescription({ ...BASE, shortDesc: null, description: '' }, HIDE));
+  });
+
+  it('bật: mô tả đã duyệt có sẵn chữ đó cũng được bỏ', () => {
+    const d = productMetaDescription({ ...BASE, metaDesc: 'Hàng chính hãng, giao nhanh. '.repeat(6) }, HIDE);
+    noGenuine(d);
+    expect(d.length).toBeGreaterThan(0);
+  });
+
+  it('bật: thương hiệu đã xác minh không có "chính hãng" trong mô tả meta', () => {
+    const b = { name: 'Xanh Việt', tagline: 'Sạch', isVerified: true };
+    expect(brandMetaDescription(b)).toContain('chính hãng');
+    noGenuine(brandMetaDescription(b, HIDE));
+    expect(brandMetaDescription(b, HIDE)).toContain('Mua sản phẩm Xanh Việt tại Tubu Tree');
+  });
+
+  it('bật: chữ viết hoa, khoảng trắng không ngắt, hai dấu cách đều bị bỏ; ngoặc rỗng gọn đi; không đụng chữ không có lời hứa', () => {
+    noGenuine(productTitle({ name: 'x', brand: 'Pineboo', metaTitle: 'Nước giặt Pineboo CHÍNH HÃNG 2,1L' }, HIDE));
+    noGenuine(productTitle({ name: 'x', brand: 'Pineboo', metaTitle: 'Nước giặt Pineboo chính\u00a0hãng 2,1L' }, HIDE));
+    noGenuine(productTitle({ name: 'x', brand: 'Pineboo', metaTitle: 'Nước giặt Pineboo chính  hãng 2,1L' }, HIDE));
+    expect(productTitle({ name: 'x', brand: 'Pineboo', metaTitle: 'Serum (chính hãng) 30ml' }, HIDE)).toBe('Serum 30ml');
+    expect(productTitle({ name: 'x', brand: 'Pineboo', metaTitle: '-50% Dầu gội Pineboo' }, HIDE)).toBe('-50% Dầu gội Pineboo');
+    // "không chính hãng" là cảnh báo hàng giả, không phải lời hứa: giữ nguyên.
+    expect(productMetaDescription({ ...BASE, metaDesc: 'Cảnh giác hàng không chính hãng khi mua ở nơi lạ, chỉ mua tại cửa hàng uy tín của nhãn để chắc chắn về nguồn gốc và chất lượng.' }, HIDE)).toContain('không chính hãng');
+  });
+
+  it('bật: "không  chính hãng" (hai dấu cách), "không phải chính hãng" giữ nguyên; dấu gạch treo ở cuối được bỏ', () => {
+    expect(productTitle({ name: 'x', brand: 'Pineboo', metaTitle: 'Nước giặt không  chính hãng' }, HIDE)).toMatch(/không\s+chính hãng/);
+    expect(productTitle({ name: 'x', brand: 'Pineboo', metaTitle: 'Nước giặt không phải chính hãng' }, HIDE)).toContain('không phải chính hãng');
+    expect(productTitle({ name: 'x', brand: 'Tubu Tree', metaTitle: 'Dầu gội bồ kết — chính hãng' }, HIDE)).toBe('Dầu gội bồ kết');
+  });
+});
+

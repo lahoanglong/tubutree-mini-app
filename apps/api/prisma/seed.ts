@@ -521,7 +521,7 @@ const CATEGORIES = [
   { id: 'cat-food', name: 'Nông sản & Thực phẩm', slug: 'nong-san-thuc-pham', sortOrder: 7 },
 ];
 
-type SeedProduct = {
+export type SeedProduct = {
   id: string;
   brand: string;
   slug: string;
@@ -541,7 +541,7 @@ type SeedProduct = {
 // Fuwa3e, Cobote, Le Plateau Coffee, BH.Nong, Sokfarm, Hector. KHÔNG dùng ảnh demo picsum
 // (trông giả/rẻ tiền) — để rỗng cho FE hiện placeholder lá; Pancake sync ghi đè ảnh THẬT khi có.
 // ≥40 SP để demo "đa thương hiệu".
-const PRODUCTS: SeedProduct[] = [
+export const PRODUCTS: SeedProduct[] = [
   // ── Visante — mỹ phẩm thiên nhiên ─────────────────────────────
   {
     id: 'p-visante-serum', brand: 'Visante', slug: 'serum-duong-am-visante', name: 'Serum dưỡng ẩm Visante',

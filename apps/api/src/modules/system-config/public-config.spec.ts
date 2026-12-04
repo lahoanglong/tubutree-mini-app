@@ -419,3 +419,12 @@ describe('buildPublicConfig — huy hiệu Bộ Công Thương (nhãn và ảnh)
     }
   });
 });
+
+describe('buildPublicConfig — seoHideGenuineClaim (TB-39, seo.hide_genuine_claim)', () => {
+  it('mặc định tắt; chỉ boolean true thật mới bật', async () => {
+    expect((await build({})).seoHideGenuineClaim).toBe(false);
+    expect((await build({ 'seo.hide_genuine_claim': true })).seoHideGenuineClaim).toBe(true);
+    expect((await build({ 'seo.hide_genuine_claim': 'true' })).seoHideGenuineClaim).toBe(false);
+    expect((await build({ 'seo.hide_genuine_claim': 1 })).seoHideGenuineClaim).toBe(false);
+  });
+});

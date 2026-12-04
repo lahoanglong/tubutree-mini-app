@@ -398,6 +398,12 @@ export const FEATURE_FLAGS: FeatureFlag[] = [
     fallback: false,
     onWarning: 'Ảnh dự phòng của đánh giá trên Mini App có thể nhỏ và mờ hơn một chút khi ảnh gốc rất nhiều chi tiết. Cần bản Mini mới đã duyệt.',
     offWarning: 'Mini App giữ cách nén cũ: ảnh quá nặng có thể bị máy chủ từ chối lúc gửi đánh giá.',
+    key: 'seo.hide_genuine_claim',
+    label: 'Ẩn chữ "chính hãng" khỏi tiêu đề và mô tả trên Google (web)',
+    description: 'Bật thì tiêu đề trang và mô tả meta (Google, thẻ chia sẻ) của trang sản phẩm, trang thương hiệu và trang danh sách (danh mục, nhãn ở Sản phẩm) không còn chữ "chính hãng", kể cả chữ có sẵn trong tiêu đề hay mô tả đã duyệt. Tên và mô tả sản phẩm gốc không bị sửa; dữ liệu có cấu trúc (JSON-LD) của sản phẩm cũng giữ chữ gốc, còn tên/mô tả của trang thương hiệu và trang danh sách trong JSON-LD đi theo thẻ meta. Tắt (mặc định) giữ như hiện nay: hàng Tubu Tree tự bán và thương hiệu đã xác minh vẫn có chữ đó. Chỉ đổi thẻ meta, không đổi nội dung trang. Web giữ cấu hình công khai tới khoảng 1 giờ nên thẻ meta đổi chậm; Google cập nhật sau đó theo lịch của họ.',
+    fallback: false,
+    onWarning: 'Tiêu đề và mô tả meta không còn chữ "chính hãng". Có thể giảm lượt tìm theo cụm "<tên> chính hãng"; đổi có hiệu lực trên web trong khoảng 1 giờ.',
+    offWarning: 'Thẻ meta về lại có chữ "chính hãng" cho hàng Tubu Tree tự bán và thương hiệu đã xác minh (trong khoảng 1 giờ).',
   },
   {
     key: 'reviews.reminder_card_enabled',
