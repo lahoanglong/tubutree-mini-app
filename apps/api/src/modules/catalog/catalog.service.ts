@@ -24,6 +24,7 @@ import { SearchMatchService } from './search-match.service';
 import { exactMatch, type TextMatch } from './search-fuzzy';
 import { CRON_TZ } from '../../common/cron-tz';
 import { PUBLIC_PRODUCT_WHERE, isPublicProduct } from './public-product';
+import { ZONES_ENABLED_KEY, ZONE_STOREFRONTS_KEY, zoneExclusionWhere, zoneStorefrontIds } from './zone-storefronts';
 import { PUBLIC_VARIATION_WHERE } from './price-hygiene';
 import {
   RESTRICTION_FACTS_SELECT,
@@ -763,8 +764,30 @@ export class CatalogService {
       const keys = parseFacetList(kind, query[kind]);
       if (keys.length > 0) and.push({ id: { in: await this.facetIds(kind, keys) } });
     }
+    // Gian hàng khu (TB-82): lọc đúng một gian hàng thì chỉ hàng của gian hàng đó; không lọc thì các gian hàng khu bị ẩn.
+    // Cấu hình rỗng hoặc cờ tắt: `zoneExclusionWhere` trả null, không thêm điều kiện nào, kết quả y hệt trước.
+    let filteredStorefront: string | null = null;
+    if (query.storefront) {
+      filteredStorefront = await this.storefrontIdOf(query.storefront);
+      where.storefrontId = filteredStorefront ?? { in: [] };
+    }
+    const zone = zoneExclusionWhere(await this.zoneExcluded(), filteredStorefront);
+    if (zone) and.push(zone);
     if (and.length > 0) where.AND = and;
     return channelProductWhere(where);
+  }
+
+  /** Gian hàng khu cần ẩn khỏi danh sách chung: cờ `zones.enabled` là boolean true VÀ `catalog.zone_storefronts` có mã. Còn lại: không ẩn gì. */
+  private async zoneExcluded(): Promise<string[]> {
+    if (!this.config) return [];
+    if ((await this.config.get<unknown>(ZONES_ENABLED_KEY, false)) !== true) return [];
+    return zoneStorefrontIds(await this.config.get<unknown>(ZONE_STOREFRONTS_KEY, {}));
+  }
+
+  /** Mã hoặc slug gian hàng → id; không có thì null (danh sách lọc theo gian hàng lạ ra rỗng, không rơi về cả catalog). */
+  private async storefrontIdOf(ref: string): Promise<string | null> {
+    const row = await this.prisma.storefront.findFirst({ where: { OR: [{ id: ref }, { slug: ref }] }, select: { id: true } });
+    return row?.id ?? null;
   }
 
   private readonly facetIndexes = new Map<string, { index: Map<string, ProductFacetKeys>; expiresAt: number }>();
@@ -1401,8 +1424,9 @@ export class CatalogService {
     if (!text) return { rows: [], match: undefined };
     // Theo thứ tự liên quan của textMatchSql: lấy 8 id đầu rồi xếp lại đúng thứ tự đó (findMany không giữ thứ tự của `in`).
     const top = text.ids ? text.ids.slice(0, 8) : undefined;
+    const zone = zoneExclusionWhere(await this.zoneExcluded());
     const found = await this.prisma.product.findMany({
-      where: channelProductWhere({ ...PUBLIC_PRODUCT_WHERE, AND: [top ? { id: { in: top } } : text.where] }),
+      where: channelProductWhere({ ...PUBLIC_PRODUCT_WHERE, AND: [top ? { id: { in: top } } : text.where, ...(zone ? [zone] : [])] }),
       take: 8,
       select: {
         id: true, slug: true, name: true, thumbnail: true, basePrice: true, salePrice: true,

@@ -71,6 +71,8 @@ export const EXCLUDED_CONFIG_PREFIXES: Readonly<Record<string, string>> = {
 
 /** Khoá cố ý không nạp (nằm trong tiền tố được nạp), kèm lý do. */
 export const EXCLUDED_CONFIG_KEYS: Readonly<Record<string, string>> = {
+  'zones.enabled': 'cờ khu hàng riêng (TB-82) tắt mặc định trong mã (ZONES_ENABLED_KEY ở catalog/zone-storefronts.ts), không có migration: công tắc ở trang cờ tính năng tạo dòng ở lần lưu đầu, nên nạp ở seed-reference là thừa',
+  'catalog.zone_storefronts': 'mã gian hàng của từng khu là quyết định của chủ (gian hàng thật chưa tạo): mặc định rỗng thì không ẩn gì, nên không nạp giá trị',
   'catalog.qa_enabled': 'cờ tắt mặc định trong mã (khối Hỏi đáp trang món, W161): chưa có dòng seed, công tắc ở trang cờ tính năng tạo dòng ở lần lưu đầu, nên nạp ở seed-reference là thừa',
   'wishlist.saved_price_enabled': 'cờ tắt mặc định trong mã (WISHLIST_SAVED_PRICE_ENABLED_KEY ở shared-types, W166): chưa có dòng seed, công tắc ở trang cờ tính năng tạo dòng ở lần lưu đầu.',
   'cart.waiting_card_enabled': 'cờ tắt mặc định trong mã (CART_WAITING_ENABLED_KEY ở shared-types): chưa có dòng seed, công tắc ở trang cờ tính năng tạo dòng ở lần lưu đầu, nên nạp ở seed-reference là thừa',

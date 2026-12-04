@@ -60,6 +60,10 @@ export class ProductQuery extends PaginationQuery {
   @IsOptional() @IsString() @MaxLength(200)
   scent?: string;
 
+  /** Chỉ hàng của một gian hàng (mã hoặc slug): đây là cách duy nhất để thấy hàng của gian hàng khu khi khu đang được ẩn khỏi danh sách chung. */
+  @IsOptional() @IsString() @MaxLength(64) @Matches(/^[A-Za-z0-9_-]+$/)
+  storefront?: string;
+
   /** Ngày VN `YYYYMMDD`: xoay thứ tự mặc định (không `sort`, không `q`) ổn định trong ngày. Bỏ qua khi khách đã chọn cách sắp. */
   @IsOptional() @IsString() @Matches(SEED_PATTERN)
   seed?: string;
