@@ -22,7 +22,7 @@ function setup(over: { enabled?: boolean; cfg?: Record<string, unknown>; pay?: {
   const notify = jest.fn(async () => undefined);
   const get = jest.fn(async (k: string, d?: unknown) => (k === CAMPAIGN_ALERT_ENABLED_KEY ? (over.enabled ?? true) : (over.cfg?.[k] ?? d)));
   const svc = new CampaignAlertService(prisma as never, { get } as never, { notify } as never);
-  (svc as unknown as { serverErrors: unknown }).serverErrors = { snapshot: () => ({ total: over.fiveXx ?? 0 }) };
+  (svc as unknown as { serverErrors: unknown }).serverErrors = { snapshotAsync: async () => ({ total: over.fiveXx ?? 0 }) };
   return { svc, notify, queries, prisma };
 }
 

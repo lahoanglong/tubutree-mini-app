@@ -47,7 +47,7 @@ export class CampaignAlertService {
     @Optional() private readonly notifications?: NotificationsService,
   ) {}
 
-  protected serverErrors: Pick<ServerErrorWindow, 'snapshot'> = serverErrorWindow;
+  protected serverErrors: Pick<ServerErrorWindow, 'snapshotAsync'> = serverErrorWindow;
 
   @Cron(CAMPAIGN_ALERT_CRON, { timeZone: CRON_TZ })
   @TrackCron({ alertAfter: 2 })
@@ -104,7 +104,7 @@ export class CampaignAlertService {
     ]);
     return {
       payment: { attempts: pay[0]?.attempts ?? 0, failed: pay[0]?.failed ?? 0 },
-      serverErrors5m: this.serverErrors.snapshot(now, 0).total,
+      serverErrors5m: (await this.serverErrors.snapshotAsync(now, 0)).total,
       orders: { current: orders[0]?.current ?? 0, baseline: orders[0]?.baseline ?? 0 },
     };
   }
