@@ -503,6 +503,7 @@ function makeGuestMergeFixture(opts: {
     'returnRequest',
     'couponRedemption',
     'subscription',
+    'subscriptionBox',
     'payout',
     'flashSalePurchase',
     'gameProfile',

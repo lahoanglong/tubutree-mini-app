@@ -769,18 +769,22 @@ export class SubscriptionBoxesService {
       if (!written) await this.retryBox(boxId, claim, 'Hệ thống đang bận', 'transient_error');
       return false;
     }
-    await this.sendNotices(claim.userId, boxId, result.notices);
+    await this.sendNotices(claim.userId, boxId, result.notices, result.placed !== null);
     if (!result.placed) return false;
     await this.subs.afterOrderPlaced(result.placed);
     return true;
   }
 
-  private async sendNotices(userId: string, boxId: string, n: BoxNotices): Promise<void> {
+  /**
+   * `placed`: kỳ này có ra đơn không. Món hết hàng dùng mẫu RIÊNG `SUBSCRIPTION_BOX_SKIPPED` (không dùng "chưa đặt được": khi đơn vẫn ra, khách sẽ nhận thêm tin "đã đặt" của
+   * chính kỳ đó và hai câu mâu thuẫn). Còn đơn → "phần còn lại vẫn được giao"; không ra đơn nào (mọi món hết hàng) → chỉ báo kỳ sau giao lại, không hứa giao phần còn lại.
+   */
+  private async sendNotices(userId: string, boxId: string, n: BoxNotices, placed: boolean): Promise<void> {
     if (n.skipped.length > 0) {
       await this.notifications.notifySafe(
         userId,
-        'SUBSCRIPTION_ORDER_FAILED',
-        { reason: `Hết hàng tạm thời: ${n.skipped.join(', ')}`, retry: 'Kỳ này Tubu giao phần còn lại của hộp, kỳ sau sẽ giao lại món này.' },
+        'SUBSCRIPTION_BOX_SKIPPED',
+        { items: n.skipped.join(', '), note: placed ? 'Phần còn lại của hộp vẫn được giao kỳ này, món hết hàng sẽ giao lại ở kỳ sau.' : 'Tubu sẽ giao lại ở kỳ sau.' },
         undefined,
         `box=${boxId}`,
       );

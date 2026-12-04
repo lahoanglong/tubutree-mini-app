@@ -176,6 +176,8 @@ export async function moveAccountRows(tx: Tx, gid: string, tid: string): Promise
   // Gói định kỳ phải theo địa chỉ đã chuyển ở bước 2 (subscriptions.service tạm dừng gói khi
   // address.userId !== sub.userId); lệnh rút bị từ chối hoàn tiền về payout.userId.
   await tx.subscription.updateMany({ where: { userId: gid }, data: { userId: tid } });
+  // Hộp định kỳ (W209) đi cùng các món của nó: để hàng hộp ở khách cũ thì xoá khách đó (CASCADE) sẽ xoá hộp và SET NULL các món, thành gói lẻ giao tách đơn.
+  await tx.subscriptionBox.updateMany({ where: { userId: gid }, data: { userId: tid } });
   await tx.payout.updateMany({ where: { userId: gid }, data: { userId: tid } });
 
   // 4) Điểm danh. Chuỗi hiển thị lấy từ hồ sơ Vườn của target (không đổi ở bước này); dòng loyalty_check_ins chỉ là

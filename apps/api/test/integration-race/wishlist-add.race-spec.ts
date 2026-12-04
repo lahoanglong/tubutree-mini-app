@@ -1,4 +1,5 @@
 import { PrismaService } from '../../src/prisma/prisma.service';
+import { SystemConfigService } from '../../src/modules/system-config/system-config.service';
 import { WishlistService } from '../../src/modules/wishlist/wishlist.service';
 import { createUser, randCode, summarize, warmPool } from './helpers';
 
@@ -14,7 +15,7 @@ describe('Wishlist: thêm đồng thời (real Postgres)', () => {
     prisma = new PrismaService();
     await prisma.$connect();
     await warmPool(prisma);
-    wishlist = new WishlistService(prisma);
+    wishlist = new WishlistService(prisma, new SystemConfigService(prisma));
   });
 
   afterAll(async () => {

@@ -6,6 +6,7 @@ import { loadFeedImages } from '../../src/modules/feed/feed-images';
 import { OrdersService } from '../../src/modules/orders/orders.service';
 import { PurchasedItemsService } from '../../src/modules/orders/purchased-items.service';
 import { CatalogService } from '../../src/modules/catalog/catalog.service';
+import { SystemConfigService } from '../../src/modules/system-config/system-config.service';
 import { WishlistService } from '../../src/modules/wishlist/wishlist.service';
 import { CartService } from '../../src/modules/cart/cart.service';
 import type { PrismaService } from '../../src/prisma/prisma.service';
@@ -59,7 +60,7 @@ describe('sec-1104-e: đường đọc nhẹ (real Postgres)', () => {
     queries = [];
     const cards = await catalog.cardsByIds([ids.product]);
     const forYou = await catalog.getForYou(ids.user, { hasOrders: false });
-    const wish = await new WishlistService(prisma as unknown as PrismaService).list(ids.user);
+    const wish = await new WishlistService(prisma as unknown as PrismaService, new SystemConfigService(prisma as unknown as PrismaService)).list(ids.user);
     expect(queries.filter((q) => /FROM "(public"\.")?products"/.test(q) && heavy(q))).toEqual([]);
     for (const list of [cards, forYou, wish]) {
       const c = list.find((x) => x.id === ids.product)!;
