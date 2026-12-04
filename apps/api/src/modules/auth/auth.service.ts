@@ -791,8 +791,11 @@ export class AuthService {
         const rootId = owner.mergedIntoId ? await resolveMergedUserId(this.prisma, owner.id) : owner.id;
         const root = rootId === owner.id ? owner : rootId ? await this.prisma.user.findUnique({ where: { id: rootId } }) : null;
         if (!root || root.role !== 'CUSTOMER') throw this.phoneLoginNotAllowed();
+        // Số có thể đã bị nhà mạng cấp lại: tài khoản gắn Zalo thật chỉ vào bằng Zalo, và không làm mới mốc xác minh của nó (chống SIM tái cấp).
+        if (isZaloAccountId(root.zaloId)) throw this.phoneLoginNotAllowed();
         return this.prisma.user.update({ where: { id: root.id }, data: { phoneVerifiedAt: new Date() } });
       }
+      if (owner.role !== 'CUSTOMER' || owner.isBlocked) throw this.phoneLoginNotAllowed();
       if (isZaloAccountId(owner.zaloId)) throw this.phoneLoginNotAllowed();
       if (!(await this.phoneIfFree(phone))) throw this.phoneLoginNotAllowed();
     }

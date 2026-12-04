@@ -47,8 +47,24 @@ describe('AuthService.loginWithVerifiedPhone (W300)', () => {
     expect(res.user.id).toBe('new-u');
   });
 
-  it('số đã thuộc tài khoản ĐÃ xác minh số: đăng nhập vào đúng tài khoản đó, chỉ làm mới mốc, không tạo, không gộp', async () => {
-    const owner = { id: 'verified-u', role: 'CUSTOMER', zaloId: 'zalo_real_1', phone: PHONE, phoneVerifiedAt: new Date('2026-11-01'), isBlocked: false, mergedIntoId: null };
+  it('số đã xác minh nhưng tài khoản gắn Zalo thật: từ chối (SIM có thể đã cấp lại), không làm mới mốc', async () => {
+    const owner = { id: 'z-u', role: 'CUSTOMER', zaloId: 'zalo_real_1', phone: PHONE, phoneVerifiedAt: new Date('2026-11-01'), isBlocked: false, mergedIntoId: null };
+    const { svc, user } = setup({ owner });
+    await expect(svc.loginWithVerifiedPhone(PHONE)).rejects.toMatchObject({ response: { code: 'PHONE_LOGIN_NOT_ALLOWED' } });
+    expect(user.update).not.toHaveBeenCalled();
+  });
+
+  it('số chưa xác minh trên tài khoản khoá hoặc không phải khách: từ chối, không gỡ số', async () => {
+    for (const extra of [{ isBlocked: true }, { role: 'STAFF' }]) {
+      const owner = { id: 'x-u', role: 'CUSTOMER', zaloId: 'email_a', phone: PHONE, phoneVerifiedAt: null, isBlocked: false, mergedIntoId: null, ...extra };
+      const { svc, user } = setup({ owner });
+      await expect(svc.loginWithVerifiedPhone(PHONE)).rejects.toMatchObject({ response: { code: 'PHONE_LOGIN_NOT_ALLOWED' } });
+      expect(user.updateMany).not.toHaveBeenCalled();
+    }
+  });
+
+  it('số đã thuộc tài khoản ĐÃ xác minh số (chỉ SĐT, không Zalo): đăng nhập vào đúng tài khoản đó, chỉ làm mới mốc, không tạo, không gộp', async () => {
+    const owner = { id: 'verified-u', role: 'CUSTOMER', zaloId: null, phone: PHONE, phoneVerifiedAt: new Date('2026-11-01'), isBlocked: false, mergedIntoId: null };
     const { svc, user } = setup({ owner });
     const res = await svc.loginWithVerifiedPhone(PHONE);
     expect(res.user.id).toBe('verified-u');
