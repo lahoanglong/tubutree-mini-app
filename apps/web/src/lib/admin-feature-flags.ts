@@ -181,6 +181,14 @@ export const FEATURE_FLAGS: FeatureFlag[] = [
     offWarning: 'Dòng Vận chuyển về lại câu Miễn phí giao hàng cố định như trước (trong vòng khoảng 5 phút). Không dữ liệu nào bị xoá.',
   },
   {
+    key: 'web.client_error_report_enabled',
+    label: 'Web báo lỗi màn lỗi về thống kê',
+    description: 'Khi khách gặp màn "Có chút trục trặc" hay "Chưa tải được trang này", web gửi một sự kiện ẩn danh (loại lỗi, mã băm của câu lỗi, trang đã bỏ mã đơn/đường dẫn riêng) để đếm lỗi theo trang. Không gửi câu lỗi gốc, không gửi SĐT, email hay phần sau dấu ?. Tối đa 3 lần mỗi phiên.',
+    fallback: false,
+    onWarning: 'Web bắt đầu gửi sự kiện client_error khi khách gặp màn lỗi. Khách bật Do Not Track thì không gửi. Xem số lỗi ở báo cáo sự kiện.',
+    offWarning: 'Web ngừng gửi sự kiện client_error. Lỗi vẫn được ghi ở hệ thống giám sát lỗi như trước.',
+  },
+  {
     key: 'mss.payment_rescue_cancel_enabled',
     label: 'Huỷ đơn chuyển khoản khi MSS báo quá hạn',
     description: 'MSS nhắc khách chuyển khoản và báo Tubu khi đơn quá hạn. Bật thì Tubu huỷ ngay đơn chuyển khoản còn chờ tiền, chưa có khoản nào về và đã qua hạn thanh toán ghi cho khách (mặc định 24 giờ): hoàn kho, mã giảm giá, Điểm Xanh và báo khách một lần như cron tự huỷ.',

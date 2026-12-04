@@ -71,6 +71,7 @@ export const EXCLUDED_CONFIG_PREFIXES: Readonly<Record<string, string>> = {
 
 /** Khoá cố ý không nạp (nằm trong tiền tố được nạp), kèm lý do. */
 export const EXCLUDED_CONFIG_KEYS: Readonly<Record<string, string>> = {
+  'web.client_error_report_enabled': 'cờ tắt mặc định trong mã (web báo lỗi màn lỗi về analytics, W346): chưa có dòng seed, công tắc ở trang cờ tính năng tạo dòng ở lần lưu đầu (như catalog.qa_enabled)',
   'catalog.qa_enabled': 'cờ tắt mặc định trong mã (khối Hỏi đáp trang món, W161): chưa có dòng seed, công tắc ở trang cờ tính năng tạo dòng ở lần lưu đầu, nên nạp ở seed-reference là thừa',
   'wishlist.saved_price_enabled': 'cờ tắt mặc định trong mã (WISHLIST_SAVED_PRICE_ENABLED_KEY ở shared-types, W166): chưa có dòng seed, công tắc ở trang cờ tính năng tạo dòng ở lần lưu đầu.',
   'cart.waiting_card_enabled': 'cờ tắt mặc định trong mã (CART_WAITING_ENABLED_KEY ở shared-types): chưa có dòng seed, công tắc ở trang cờ tính năng tạo dòng ở lần lưu đầu, nên nạp ở seed-reference là thừa',

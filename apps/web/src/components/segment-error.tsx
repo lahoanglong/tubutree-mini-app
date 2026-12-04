@@ -3,6 +3,7 @@
 import { startTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import { useChunkRecovery } from '@/lib/use-chunk-recovery';
+import { useClientErrorReport } from '@/lib/use-client-error-report';
 import { BTN_PRIMARY } from '@/lib/btn-primary';
 import { SupportHotline } from '@/components/support-hotline';
 import { TriangleAlertIcon } from '@/components/triangle-alert-icon';
@@ -14,6 +15,7 @@ import { TriangleAlertIcon } from '@/components/triangle-alert-icon';
 export function SegmentError({ error, reset, message }: { error: Error & { digest?: string }; reset: () => void; message: string }) {
   const router = useRouter();
   const { chunkError, hold, message: chunkMessage } = useChunkRecovery(error);
+  useClientErrorReport(error, hold);
   // Lỗi thường đến từ server component (API tạm lỗi): reset() một mình chỉ dựng lại phía khách và gặp đúng lỗi cũ.
   const retry = () => {
     if (chunkError) {
