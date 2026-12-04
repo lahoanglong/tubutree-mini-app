@@ -30,15 +30,16 @@ export class StoryDraftV2Service {
       select: { id: true, kind: true, variationId: true, valueGrams: true, baselineText: true, label: true, co2Grams: true, sourceUrl: true },
       orderBy: [{ kind: 'asc' }, { id: 'asc' }],
     });
-    const facts: StoryV2SourceFact[] = rows.map((r) => ({ id: r.id, kind: r.kind, variationId: r.variationId, valueGrams: r.valueGrams, baselineText: r.baselineText, label: r.label, co2Grams: r.co2Grams, sourceUrl: r.sourceUrl }));
+    // Chỉ dòng có nguồn https: bước và cảnh số liệu chỉ dùng được những dòng đó, nên AI cũng chỉ được đưa những dòng đó (hai đường nhất quán).
+    const facts: StoryV2SourceFact[] = rows.filter((r) => /^https:\/\//i.test(r.sourceUrl)).map((r) => ({ id: r.id, kind: r.kind, variationId: r.variationId, valueGrams: r.valueGrams, baselineText: r.baselineText, label: r.label, co2Grams: r.co2Grams, sourceUrl: r.sourceUrl }));
     const brand = p.brand.trim() === '' ? null : await this.prisma.brand.findFirst({ where: { name: p.brand }, select: { story: true, origin: true, storyImages: true } });
 
     const brandHasText = !!brand && [brand.story, brand.origin].some((t) => typeof t === 'string' && t.trim() !== '');
-    if (facts.length === 0 && !brandHasText) {
+    if (rows.length === 0 && !brandHasText) {
       return { draft: { facts: [], brand: [], process: [], usage: [] }, dropped: [], warnings: [EMPTY_WARNING], needsFromOwner: [] };
     }
     // Bước chỉ được dẫn số liệu có nguồn https; không có thì AI không thể viết bước nào, chỉ còn công tắc nhãn hàng (mã tự quyết) nên không gọi AI trả phí.
-    if (!facts.some((f) => /^https:\/\//i.test(f.sourceUrl))) {
+    if (facts.length === 0) {
       return parseStoryV2Draft(JSON.stringify({ brand: { show: ['story', 'origin', 'storyImages'] } }), { facts, brand });
     }
     return this.ai.draftV2({ facts, brand }, note ?? '');
