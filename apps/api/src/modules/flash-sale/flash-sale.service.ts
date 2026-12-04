@@ -1270,7 +1270,8 @@ export class FlashSaleService {
     });
     const ids = mine.map((x) => x.id);
     try {
-      await this.notifications.notify(userId, 'FLASH_STARTING', flashStartingData(mine.map((x) => ({ name: x.item.variation.product.name, slug: x.item.variation.product.slug }))));
+      const used = mine.map((x) => ({ name: x.item.variation.product.name, slug: x.item.variation.product.slug }));
+      await this.notifications.notify(userId, 'FLASH_STARTING', flashStartingData(used));
       return true;
     } catch (err) {
       this.logger.error(`Nhắc giờ vàng gộp lỗi (user=${userId}, ${ids.length} nhắc): ${err instanceof Error ? err.message : err}`);
