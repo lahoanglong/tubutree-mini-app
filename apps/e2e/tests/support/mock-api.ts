@@ -389,6 +389,8 @@ export const test = base.extend<{ api: MockApi; visualCapture: void }>({
       api.allowUnmocked('GET /me/addresses');
       // Mọi khách đăng nhập hỏi số yêu cầu đổi rác đang mở khi chương trình tạm dừng (mặc định của publicConfig); mặc định không còn yêu cầu nào.
       api.fallback('GET', '/waste/me/open-count', { count: 0 });
+      // Web quản trị đọc quyền tiền lương ở màn Lương; env STAFF_SUPER_ADMIN_PHONES trống thì không hạn chế.
+      api.fallback('GET', '/admin/payroll/capabilities', { restricted: false, isSuperAdmin: true });
       // Đầu và chân trang web đọc cờ Đổi rác ở MỌI trang; spec nào cần cờ bật thì tự mock /config/public.
       api.fallback('GET', '/config/public', {});
       // Tab "Xếp hạng" của trang CTV (w76-02) chỉ đọc khi mở tab hoặc ?tab=rank; mặc định tháng chưa có CTV nào có đơn giao. Spec của tab tự mock bảng có dòng.

@@ -259,6 +259,7 @@ const EXPECTED: Record<string, Access> = {
   'GET /admin/perf/vitals': ADMIN_ONLY,
   'GET /admin/payouts/pit-report': [KE_TOAN],
   'GET /admin/payroll': ADMIN_ONLY,
+  'GET /admin/payroll/capabilities': ADMIN_ONLY,
   'GET /admin/payroll/:staffId/detail': ADMIN_ONLY,
   'POST /admin/payroll/:staffId/finalize': ADMIN_ONLY,
   'POST /admin/payroll/:staffId/mark-paid': ADMIN_ONLY,
