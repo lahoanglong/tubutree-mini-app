@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { Injectable, Logger, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
+import { Injectable, Logger, OnApplicationShutdown, OnModuleInit } from '@nestjs/common';
 import { PrismaService } from '../../../prisma/prisma.service';
 import { SystemConfigService } from '../../system-config/system-config.service';
 import { isMssConfigured, readMssEnv } from './mss-config';
@@ -25,7 +25,7 @@ export type MirrorTouchOutcome = 'recorded' | 'flag_off' | 'not_configured' | 'e
  * SENDING (sender sẽ thấy `sequence` đã nhích và gửi lại bản mới nhất), dòng DEAD/SKIPPED/SENT được kéo về PENDING.
  */
 @Injectable()
-export class MssOrderMirrorRecorder implements OnModuleInit, OnModuleDestroy {
+export class MssOrderMirrorRecorder implements OnModuleInit, OnApplicationShutdown {
   private readonly logger = new Logger(MssOrderMirrorRecorder.name);
 
   constructor(
