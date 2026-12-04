@@ -157,6 +157,23 @@ describe('ProductDetailPage — giờ vàng ở chỗ biên (D7 #12)', () => {
     expect(screen.getAllByText('100.000đ').length).toBeGreaterThan(0);
   });
 
+  it('hết giờ ở phân loại KHÔNG được chọn: chip của nó về giá thường, không treo giá Giờ vàng tới lần tải lại danh sách', async () => {
+    mocks.fetchProduct.mockResolvedValue({
+      ...product,
+      variations: [
+        { id: 'v1', sku: 'S1', name: 'Chai 1', attributes: {}, retailPrice: 100_000, salePrice: null, stock: 5 },
+        { id: 'v2', sku: 'S2', name: 'Chai 2', attributes: {}, retailPrice: 120_000, salePrice: null, stock: 5 },
+      ],
+    });
+    // v1 (100.000đ) rẻ nhất nên là phân loại đang chọn; v2 có Giờ vàng 110.000đ nhưng không có bộ đếm trên trang.
+    mocks.fetchActiveFlashSales.mockResolvedValue([flash({ variationId: 'v2', retailPrice: 120_000, flashPrice: 110_000, endAt: new Date(Date.now() + 1_500).toISOString() })]);
+    renderPdp();
+    const group = await screen.findByRole('group', { name: 'Phân loại nhanh' });
+    expect(within(group).getAllByRole('button')[1]).toHaveTextContent('110.000đ');
+    await waitFor(() => expect(within(screen.getByRole('group', { name: 'Phân loại nhanh' })).getAllByRole('button')[1]).toHaveTextContent('120.000đ'), { timeout: 4_000 });
+    expect(within(screen.getByRole('group', { name: 'Phân loại nhanh' })).getAllByRole('button')[1]).not.toHaveTextContent('110.000đ');
+  });
+
   it('bán quá suất: thanh chuyển sang "Đã bán hết", không bao giờ in quá 100%', async () => {
     mocks.fetchActiveFlashSales.mockResolvedValue([flash({ soldCount: 45 })]);
     renderPdp();

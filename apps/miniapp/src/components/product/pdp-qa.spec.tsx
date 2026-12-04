@@ -68,6 +68,35 @@ describe('PdpQa: ẩn hẳn khi không có gì để đọc', () => {
   });
 });
 
+describe('PdpQa: bỏ dòng thiếu chữ (như web)', () => {
+  it('câu thiếu tiêu đề hoặc thiếu chữ trả lời không được vẽ; tối đa 3 câu tính SAU khi lọc', async () => {
+    renderBlock({
+      enabled: true,
+      total: 5,
+      items: [
+        question('q1', { title: '   ' }),
+        question('q2', { answer: { body: '  ', badge: null, createdAt: '2026-12-01T04:00:00.000Z' } }),
+        question('q3'),
+        question('q4'),
+        question('q5'),
+        question('q6'),
+      ],
+    });
+    const region = await screen.findByRole('region', { name: 'Hỏi đáp' });
+    const rows = within(region).getAllByTestId('pdp-qa-item');
+    expect(rows.map((r) => r.textContent)).toEqual([expect.stringContaining('Câu hỏi q3'), expect.stringContaining('Câu hỏi q4'), expect.stringContaining('Câu hỏi q5')]);
+  });
+
+  it('mọi câu đều thiếu chữ: không vẽ khối rỗng', async () => {
+    const { container } = renderBlock({ enabled: true, total: 1, items: [question('q1', { title: '' })] });
+    await waitFor(() => expect(mocks.get).toHaveBeenCalled());
+    // Chờ dữ liệu về và vẽ xong: nếu không, "rỗng" có thể là rỗng vì chưa tải.
+    await new Promise((r) => setTimeout(r, 50));
+    expect(mocks.get).toHaveBeenCalledTimes(1);
+    expect(container).toBeEmptyDOMElement();
+  });
+});
+
 describe('PdpQa: có câu hỏi', () => {
   it('gọi đúng đường dẫn công khai kèm giới hạn 3', async () => {
     renderBlock({ enabled: true, total: 1, items: [question('q1')] });

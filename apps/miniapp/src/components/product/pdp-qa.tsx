@@ -1,7 +1,7 @@
 import type { CSSProperties } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useNavigate } from 'zmp-ui';
-import { PRODUCT_QA_LIMIT, productQaVisible, productQuestionsQuery } from '@tubutree/app-core/api/product-questions';
+import { productQuestionsQuery, shownProductQuestions } from '@tubutree/app-core/api/product-questions';
 import { fillCopy } from '@tubutree/app-core/shop-copy';
 import { coreHttp } from '../../services/core-http';
 import { haptic } from '../../utils/haptic';
@@ -36,7 +36,8 @@ const ROW: CSSProperties = {
 export function PdpQa({ slug }: { slug: string }) {
   const navigate = useNavigate();
   const { data } = useQuery({ ...productQuestionsQuery(coreHttp, slug), retry: false, staleTime: STALE_MS });
-  if (!productQaVisible(data)) return null;
+  const items = shownProductQuestions(data);
+  if (items.length === 0) return null;
   const title = fillCopy('pdp.qa.title');
 
   return (
@@ -47,7 +48,7 @@ export function PdpQa({ slug }: { slug: string }) {
     >
       <SectionTitle block>{title}</SectionTitle>
       <div style={{ marginTop: 'var(--space-stack-xs)' }}>
-        {data.items.slice(0, PRODUCT_QA_LIMIT).map((q) => (
+        {items.map((q) => (
           <button
             key={q.id}
             type="button"
