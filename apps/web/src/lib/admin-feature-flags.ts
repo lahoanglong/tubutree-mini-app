@@ -221,6 +221,14 @@ export const FEATURE_FLAGS: FeatureFlag[] = [
     offWarning: 'Khối Hỏi đáp và nút Đặt câu hỏi biến khỏi trang sản phẩm. Câu hỏi đã đăng vẫn nằm trong Cộng đồng.',
   },
   {
+    key: 'catalog.qa_customer_answers_enabled',
+    label: 'Hỏi đáp: cho câu trả lời "hay nhất" của khách lên trang sản phẩm',
+    description: 'Mặc định khối Hỏi đáp chỉ hiện câu trả lời của Admin và nhân viên nhóm CSKH, Marketing (nhãn Chuyên gia Tubu). Bật thì câu "hay nhất" của khách trong Cộng đồng cũng lên, không nhãn. Chỉ có tác dụng khi khối Hỏi đáp đang bật.',
+    fallback: false,
+    onWarning: 'Bình luận của khách không qua duyệt trước khi lên trang bán hàng, Mini App và web. Chỉ bật khi đã có người xem Cộng đồng đều đặn và gỡ nhanh câu sai.',
+    offWarning: 'Trang sản phẩm chỉ còn câu trả lời của Chuyên gia Tubu. Câu của khách vẫn nằm trong Cộng đồng.',
+  },
+  {
     key: 'catalog.pancake_ignore_zero_stock',
     label: 'Giữ tồn Tubu khi Pancake báo 0',
     description: 'Pancake báo tồn 0 cho một phân loại mà Tubu còn hàng thì Tubu giữ nguyên số tồn đang có, chỉ ghi số 0 của Pancake để màn đối chiếu tồn thấy chỗ lệch. Áp cho đồng bộ 15 phút, nút đồng bộ ghi đè tồn kho, webhook tồn kho của Pancake và tồn MSS đẩy sang. Pancake báo số lớn hơn 0 thì Tubu lấy số đó trừ phần đơn app đang giữ như thường; đơn app vẫn trừ tồn Tubu.',
