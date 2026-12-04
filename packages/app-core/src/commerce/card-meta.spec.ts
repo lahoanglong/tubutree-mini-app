@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cardMetaCompact, cardMetaLine, cardMetaSpoken, formatRating, formatSoldShort, soldCountText } from './card-meta';
+import { cardMetaCompact, cardMetaLine, cardMetaSpoken, formatRating, formatSoldShort, soldCountText, SOLD_MIN_SHOWN } from './card-meta';
 
 describe('formatRating', () => {
   it('dấu phẩy thập phân, một chữ số lẻ', () => {
@@ -21,7 +21,7 @@ describe('formatSoldShort — kiểu Shopee (cùng bảng ca với formatSold c�
     for (const v of [null, undefined, 0, -5, Number.NaN]) expect(formatSoldShort(v)).toBeNull();
   });
   it('dưới 1000 hiện nguyên số', () => {
-    expect(formatSoldShort(1)).toBe('Đã bán 1');
+    expect(formatSoldShort(10)).toBe('Đã bán 10');
     expect(formatSoldShort(12)).toBe('Đã bán 12');
     expect(formatSoldShort(999)).toBe('Đã bán 999');
   });
@@ -60,7 +60,7 @@ describe('cardMetaLine', () => {
     expect(cardMetaLine({ ratingAvg: 0, sold: 0 })).toBeNull();
   });
   it('số rác không in "★ NaN" hay "Đã bán 0"', () => {
-    expect(cardMetaLine({ ratingAvg: Number.NaN, sold: 5 })).toBe('Đã bán 5');
+    expect(cardMetaLine({ ratingAvg: Number.NaN, sold: 15 })).toBe('Đã bán 15');
     expect(cardMetaLine({ ratingAvg: 4.5, sold: Number.NaN })).toBe('★ 4,5');
   });
   it('trường hợp dài nhất thực tế vẫn trong 22 ký tự (ux-copy ước 20, đo thật 21)', () => {
@@ -97,7 +97,7 @@ describe('cardMetaSpoken', () => {
   });
   it('thiếu nửa nào bỏ nửa đó, thiếu cả hai là null', () => {
     expect(cardMetaSpoken({ ratingAvg: 4.5 })).toBe('4,5 sao');
-    expect(cardMetaSpoken({ sold: 7 })).toBe('đã bán 7');
+    expect(cardMetaSpoken({ sold: 17 })).toBe('đã bán 17');
     expect(cardMetaSpoken({ ratingAvg: Number.NaN, sold: 0 })).toBeNull();
   });
   it('khớp dòng nhìn thấy: có dòng meta thì có bản đọc, và ngược lại', () => {
@@ -126,11 +126,30 @@ describe('cardMetaCompact — bản gọn cho thẻ hẹp (kệ hạng 128px kh�
     }
   });
   it('luôn ngắn hơn bản đầy đủ khi có đủ cả hai nửa, và ≤ 14 ký tự với lượt bán dưới 1 triệu (vừa 112px)', () => {
-    for (const sold of [1, 9, 12, 999, 1000, 1234, 8200, 99_900, 999_949]) {
+    for (const sold of [10, 12, 999, 1000, 1234, 8200, 99_900, 999_949]) {
       const compact = cardMetaCompact({ ratingAvg: 5, sold })!;
       expect(compact.length, `sold ${sold}`).toBeLessThanOrEqual(14);
       expect(compact.length).toBeLessThan(cardMetaLine({ ratingAvg: 5, sold })!.length);
       expect(compact).toMatch(/^Đã bán \d[\d,]*(k\+|tr\+)?$/);
     }
+  });
+});
+
+describe('ngưỡng hiển thị "Đã bán" (W191)', () => {
+  it('dưới 10 không in gì; từ 10 in số thật; ngưỡng đổi được qua tham số', () => {
+    expect(SOLD_MIN_SHOWN).toBe(10);
+    expect(soldCountText(9)).toBeNull();
+    expect(soldCountText(10)).toBe('10');
+    expect(soldCountText(9, 5)).toBe('9');
+    expect(soldCountText(4, 5)).toBeNull();
+    expect(soldCountText(1, 0)).toBe('1');
+  });
+  it('mọi dạng dòng meta bỏ nửa "Đã bán" khi dưới ngưỡng, còn sao thì giữ', () => {
+    expect(formatSoldShort(9)).toBeNull();
+    expect(cardMetaLine({ ratingAvg: 4.8, sold: 9 })).toBe('★ 4,8');
+    expect(cardMetaLine({ sold: 9 })).toBeNull();
+    expect(cardMetaCompact({ ratingAvg: 4.8, sold: 3 })).toBe('★ 4,8');
+    expect(cardMetaSpoken({ ratingAvg: 4.8, sold: 3 })).toBe('4,8 sao');
+    expect(cardMetaSpoken({ sold: 3 })).toBeNull();
   });
 });
