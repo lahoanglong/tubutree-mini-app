@@ -135,7 +135,7 @@ import { PdpQa } from '../components/product/pdp-qa';
 import { PdpRebuyRow } from '../components/product/pdp-rebuy';
 import { PdpRefillOffer } from '../components/product/pdp-refill-offer';
 import { refillFirstOn } from '@tubutree/app-core/refill/refill-api';
-import { pdpRefillOffer, refillPairQuery, type PdpRefillOfferView } from '@tubutree/app-core/refill/refill-saving';
+import { pdpRefillOffer, refillCardView, refillFlashFits, refillPairQuery, type PdpRefillOfferView } from '@tubutree/app-core/refill/refill-saving';
 import { coreHttp } from '../services/core-http';
 import { PdpDescription, PdpIngredients } from '../components/product/pdp-info-blocks';
 import { PdpOriginGuide } from '../components/product/pdp-origin-guide';
@@ -348,6 +348,9 @@ export default function ProductDetailPage() {
 
   // Số suất Giờ vàng khách còn mua được (đã trừ các đơn trước): một request cho các suất của sản phẩm này, chỉ khi đã đăng nhập; chỉ nút, tổng và ghi chú đọc nó.
   const flashWithAllowance = useFlashAllowance(flashQ.data, variations.map((v) => v.id));
+  // Suất Giờ vàng của gói Refill (khác phân loại của chai): thẻ gói ghi giá Giờ vàng chỉ khi thêm 1 gói còn vừa suất.
+  const refillPackId = refillPairQ.data?.[pdpProductId]?.variationId;
+  const packFlashWithAllowance = useFlashAllowance(flashQ.data, refillPackId ? [refillPackId] : []);
   // Flash sale đang chạy cho ĐÚNG phân loại đang chọn (BE re-resolve giá thật lúc thêm giỏ/checkout).
   const flashItem = selected ? runningFlash(flashQ.data).find((f) => f.variationId === selected.id) : undefined;
 
@@ -730,7 +733,8 @@ export default function ProductDetailPage() {
   // Thẻ gói Refill cho mọi khách (tubu-w13-01); gian hàng tạm nghỉ thì không mời mua gì trên trang này.
   const refillPair = refillPairQ.data?.[p.id];
   const packFlashPrice = refillPair ? runningFlash(flashQ.data).find((f) => f.variationId === refillPair.variationId)?.flashPrice : undefined;
-  const refillOffer = unavailable ? null : pdpRefillOffer({ name: p.name, price: p.salePrice ?? p.basePrice }, refillPair, { flash: bottleOnFlash, packFlashPrice });
+  const refillBase = unavailable ? null : pdpRefillOffer({ name: p.name, price: p.salePrice ?? p.basePrice }, refillPair, { flash: bottleOnFlash, packFlashPrice });
+  const refillOffer = refillBase ? refillCardView(refillBase, refillFlashFits(refillBase, packFlashWithAllowance, inCartQuantity(cartLines, refillBase.variationId))) : null;
   const buyModes = pdpBuyModes({ refill: refillOffer, subscribe: SUBSCRIPTIONS_IN_MINIAPP && !!selected && inStock && !retailOnly, subscribePct: subPct });
   const activeMode = pdpBuyModeOrRetail(buyModes, buyMode);
   const highlights = pdpHighlights({ benefit: benefitText, certifications: p.certifications, eco: ecoFactLines((p as { ecoFacts?: unknown }).ecoFacts, selected?.id) });

@@ -1,4 +1,6 @@
 import { computeRefillValueComparison, type RefillValueComparison } from '../commerce/cart-progress';
+import { variationLinePreview } from '../commerce/flash-line';
+import type { FlashPriceItem } from '../flash-price';
 import { vnd } from '../commerce/money';
 import { parseNetAmount } from '../commerce/unit-price';
 import { fillTemplate } from '../copy-template';
@@ -69,6 +71,8 @@ export interface PdpRefillOfferView {
   comparison: RefillValueComparison | null;
   /** Túi hay can (theo tên gói): nhãn nút của dải chọn cách mua. Thẻ dựng tay ở spec cũ không có thì coi là túi. */
   pack?: 'túi' | 'can';
+  /** Thẻ ở giá Giờ vàng của gói (máy chủ dựng khi gói đang Giờ vàng). Chỉ dùng khi dòng giỏ còn trong suất (`refillCardView`): giỏ tính cả dòng giá thường khi hết suất. */
+  atFlash?: Pick<PdpRefillOfferView, 'price' | 'title' | 'meta' | 'addAria' | 'comparison'>;
 }
 
 const CAN = /(^|[^\p{L}])can(?![\p{L}])/iu;
@@ -90,22 +94,45 @@ export function pdpRefillOffer(
   const b = parseNetAmount(bottle.name, '');
   const r = parseNetAmount(offer.sizeLabel ?? '', offer.name);
   const packFlash = typeof opts.packFlashPrice === 'number' && Number.isFinite(opts.packFlashPrice) && opts.packFlashPrice > 0 ? opts.packFlashPrice : null;
-  const comparison = !opts.flash && packFlash === null && b && r && b.unit === r.unit ? computeRefillValueComparison(bottle.price, b.qty, offer.price, r.qty) : null;
-  const price = vnd(packFlash ?? offer.price);
+  const comparison = !opts.flash && b && r && b.unit === r.unit ? computeRefillValueComparison(bottle.price, b.qty, offer.price, r.qty) : null;
+  const price = vnd(offer.price);
+  const title = comparison
+    ? refillSavingCopy('offerTitleSave', { pack, size, amount: vnd(comparison.savedVnd), pct: comparison.savedPct })
+    : refillSavingCopy('offerTitle', { pack, size });
   return {
     slug: offer.slug,
     productId: offer.productId,
     variationId: offer.variationId,
     name: offer.name,
-    price: packFlash ?? offer.price,
-    title: comparison
-      ? refillSavingCopy('offerTitleSave', { pack, size, amount: vnd(comparison.savedVnd), pct: comparison.savedPct })
-      : refillSavingCopy('offerTitle', { pack, size }),
+    price: offer.price,
+    title,
     meta: comparison && comparison.bottlesReplaced >= 1 ? refillSavingCopy('offerMeta', { n: comparison.bottlesReplaced, price }) : price,
     addAria: fillCopy('freeship.addAria', { name: offer.name, price }),
     comparison,
     pack,
+    ...(packFlash === null
+      ? {}
+      : {
+          atFlash: {
+            price: packFlash,
+            title: refillSavingCopy('offerTitle', { pack, size }),
+            meta: vnd(packFlash),
+            addAria: fillCopy('freeship.addAria', { name: offer.name, price: vnd(packFlash) }),
+            comparison: null,
+          },
+        }),
   };
+}
+
+/** Thẻ hiển thị: giá Giờ vàng chỉ khi dòng giỏ còn vừa suất (`refillFlashFits`), không thì giá thường như dòng giỏ sẽ tính. */
+export function refillCardView(view: PdpRefillOfferView, flashFits: boolean): PdpRefillOfferView {
+  return flashFits && view.atFlash ? { ...view, ...view.atFlash } : view;
+}
+
+/** Thêm 1 gói nữa vào giỏ còn được giá Giờ vàng không (cùng luật với chip và nút mua: `variationLinePreview`, `inCart` = số gói đang có trong giỏ). */
+export function refillFlashFits(pack: { variationId: string; price: number }, flash: readonly FlashPriceItem[], inCart: number): boolean {
+  const line = variationLinePreview({ id: pack.variationId, retailPrice: pack.price }, flash, 1, inCart);
+  return line.pricing.isFlash && !line.overLimit;
 }
 
 /** Cặp công khai của một sản phẩm (cờ `catalog.refill_first_enabled` tắt thì máy chủ trả `{}`); cache như danh mục. */
