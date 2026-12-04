@@ -100,6 +100,7 @@ import {
 } from '../merchant/merchant-product-review';
 import { startOfVnDay } from '../../common/vn-time';
 import { loadCampaignOps } from './campaign-ops';
+import { loadCampaignWatch } from './campaign-watch';
 import { loadCommandCenter } from './command-center';
 import { activeRemovals, matchOf, reviewIdsWithRemovals, suspectReviewIds, type ReviewMatchFilter } from './review-image-moderation';
 import { maskPhone, maskPhoneKeepLast3, maskVnPhonesInText } from '../../common/mask-pii';
@@ -1267,6 +1268,11 @@ export class AdminService {
   /** Thẻ "Vận hành 12.12" (chỉ đọc): đơn theo giờ hôm nay, tồn món của combo còn hạn, mã giảm giá sắp hết lượt (campaign-ops.ts). */
   getCampaignOps(now = new Date()) {
     return loadCampaignOps(this.prisma, now);
+  }
+
+  /** Trang "Theo dõi 12.12" (chỉ đọc, cờ `admin.campaign_watch_enabled` mặc định tắt): xem campaign-watch.ts. */
+  getCampaignWatch(now = new Date()) {
+    return loadCampaignWatch(this.prisma, this.config, now);
   }
 
   /** Đơn có SĐT người nhận khớp đúng số (index orders_shippingAddress_phone_idx trên đúng biểu thức này). */

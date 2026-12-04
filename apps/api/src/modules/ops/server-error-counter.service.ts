@@ -2,6 +2,7 @@ import { Injectable, Logger, type NestMiddleware, type OnModuleDestroy, type OnM
 import type { NextFunction, Request, Response } from 'express';
 import { vnDateKey } from '../../common/vn-time';
 import { PrismaService } from '../../prisma/prisma.service';
+import { routeLabelOf, serverErrorWindow, type ServerErrorWindow } from './server-error-window';
 
 /** Mỗi ngày VN một dòng `ops_health_states` khoá `http.5xx:YYYY-MM-DD`, `detail.count` = số phản hồi 5xx của ngày đó (mọi instance cộng dồn). */
 export const SERVER_ERROR_KEY_PREFIX = 'http.5xx:';
@@ -132,6 +133,9 @@ const HEALTH_PATH = /^\/(?:api\/)?health(?:[/?]|$)/;
  */
 @Injectable()
 export class ServerErrorCountMiddleware implements NestMiddleware {
+  /** Bộ đếm cửa sổ 5 phút theo route (W238) cho trang Theo dõi 12.12. Là thuộc tính, không phải tham số constructor: Nest dựng middleware bằng DI và đây không phải provider. */
+  protected window: ServerErrorWindow = serverErrorWindow;
+
   constructor(private readonly counter: ServerErrorCounterService) {}
 
   use(req: Request, res: Response, next: NextFunction): void {
@@ -140,7 +144,15 @@ export class ServerErrorCountMiddleware implements NestMiddleware {
       return;
     }
     res.once('finish', () => {
-      if (res.statusCode >= 500) this.counter.record();
+      if (res.statusCode >= 500) {
+        this.counter.record();
+        // Nhãn lấy từ khuôn route đã khớp (không URL thật). Không ném: lỗi đếm không được ảnh hưởng phản hồi.
+        try {
+          this.window.record(routeLabelOf(req), res.statusCode);
+        } catch {
+          // chỉ báo phụ
+        }
+      }
     });
     next();
   }
