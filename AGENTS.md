@@ -14,6 +14,10 @@ Khách dùng cùng một cửa hàng qua Mini App và qua website. Hai bên ph�
 - Trước khi báo xong chạy `pnpm lint:parity` (`scripts/check-platform-parity.mjs`). Đỏ khi thiếu dòng, thừa dòng, `skip` thiếu lý do, hoặc dòng không `pending` mà web không có `page.tsx`/`route.ts`. `--strict` coi `pending` là lỗi.
 - Thiết kế đầy đủ: `docs/2026-10-19-web-parity/01-thiet-ke.md`.
 
+## Bản đồ tính năng
+
+- Tính năng của release #5–#7 (cờ, endpoint, màn hiện, bảng mới, cron, quy tắc gộp): `docs/tubu-w242/README.md`. Đọc trước khi đoán đường đi tới một tính năng đánh giá, Hỏi đáp, giỏ chờ, hộp định kỳ, yêu thích.
+
 ## Giao diện
 
 - Trước khi làm hay sửa màn mua sắm (Mini App hoặc web), đọc `.claude/skills/tubu-ui/SKILL.md` và `DESIGN.md`: thành phần nào dùng cho nhu cầu nào, khai kệ, khuôn trang web, lệnh kiểm. Không dựng thẻ sản phẩm, tiêu đề khối, nhãn, giá hay phiếu mới khi `docs/design/ds-map.json` đã có thành phần.
