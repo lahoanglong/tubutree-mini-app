@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { WasteMethod } from '@tubutree/shared-types';
-import { simplePickDefaultQty, simplePickMethod, simplePickMinLines } from './waste-simple-pick';
+import { simplePickDefaultQty, simplePickMethod, simplePickMinLines, simplePickUsable } from './waste-simple-pick';
 
 const UNCAPPED = 9999;
 const item = (over: Record<string, unknown> = {}) => ({ unitsPerPoint: 10, monthRemainingQty: null, dayRemainingQty: null, hazardous: false, ...over });
@@ -75,15 +75,15 @@ describe('simplePickMinLines (mức tối thiểu điểm theo me.thresholds)', 
     const lines = simplePickMinLines(20_000, th, fmt);
     expect(lines.map((l) => l.method)).toEqual(['MAIL_IN', 'PICKUP', 'DROP_OFF']);
     expect(lines[0]).toMatchObject({ method: 'MAIL_IN', min: 15_000, missing: 0 });
-    expect(lines[0]!.text).toBe('Gửi kho: tối thiểu 15.000 điểm');
-    expect(lines[1]!.text).toBe('Thu kèm đơn hoặc thu tận nhà: tối thiểu 3.000 điểm');
+    expect(lines[0]!.text).toBe('Gửi về kho Tubu HCM: tối thiểu 15.000 điểm');
+    expect(lines[1]!.text).toBe('Thu kèm đơn mua hoặc Shipper lấy tận nhà: tối thiểu 3.000 điểm');
     expect(lines[2]!.text).toBe('Mang tới điểm nhận: không có mức tối thiểu');
     expect(lines[2]).toMatchObject({ method: 'DROP_OFF', min: 0, missing: 0 });
   });
   it('thiếu: nêu số còn thiếu theo từng đường', () => {
     const lines = simplePickMinLines(5_000, th, fmt);
     expect(lines[0]).toMatchObject({ missing: 10_000 });
-    expect(lines[0]!.text).toBe('Gửi kho: tối thiểu 15.000 điểm, còn thiếu 10.000 điểm');
+    expect(lines[0]!.text).toBe('Gửi về kho Tubu HCM: tối thiểu 15.000 điểm, còn thiếu 10.000 điểm');
     expect(lines[0]!.text).not.toMatch(/điểm điểm/);
     expect(lines[1]).toMatchObject({ missing: 0 });
   });
@@ -99,5 +99,22 @@ describe('simplePickMinLines (mức tối thiểu điểm theo me.thresholds)', 
     expect(simplePickMinLines(5_000, th, fmt, ['DROP_OFF']).map((l) => l.method)).toEqual(['DROP_OFF']);
     expect(simplePickMinLines(5_000, th, fmt, ['HOME_PICKUP', 'DROP_OFF']).map((l) => l.method)).toEqual(['PICKUP', 'DROP_OFF']);
     expect(simplePickMinLines(5_000, th, fmt, [])).toEqual([]);
+  });
+});
+
+describe('simplePickUsable (tick chỉ khai được khi đủ MỘT nhóm, không khai dòng trị 0 điểm)', () => {
+  it('đủ nhóm: dùng được; bị kẹp dưới một nhóm: không', () => {
+    expect(simplePickUsable(item(), 0, UNCAPPED)).toBe(true);
+    expect(simplePickUsable(item({ monthRemainingQty: 10 }), 0, UNCAPPED)).toBe(true);
+    expect(simplePickUsable(item({ monthRemainingQty: 9 }), 0, UNCAPPED)).toBe(false);
+    expect(simplePickUsable(item({ monthRemainingQty: 0 }), 0, UNCAPPED)).toBe(false);
+  });
+  it('nhãn cách giao lấy từ bảng chữ truyền vào (đồng bộ với thẻ cách giao)', () => {
+    const labels = { DROP_OFF: 'A', MAIL_IN: 'B', PICKUP: 'C', HOME_PICKUP: 'D' } as Record<WasteMethod, string>;
+    expect(simplePickMinLines(null, { mailinMinPoints: 1, pickupMinPoints: 2 }, (n) => String(n), undefined, labels).map((l) => l.text)).toEqual([
+      'B: tối thiểu 1 điểm',
+      'C hoặc D: tối thiểu 2 điểm',
+      'A: không có mức tối thiểu',
+    ]);
   });
 });

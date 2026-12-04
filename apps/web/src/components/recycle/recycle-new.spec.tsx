@@ -911,8 +911,8 @@ describe('chọn sơ sơ (TB-67, cờ waste.simple_pick_enabled)', () => {
     expect(on.querySelectorAll('[data-item] input[type="checkbox"]').length).toBeGreaterThan(0);
     const min = on.querySelector('[data-testid="simple-pick-min"]')!;
     expect(Array.from(min.querySelectorAll('li')).map((li) => li.textContent)).toEqual([
-      'Gửi kho: tối thiểu 15.000 điểm',
-      'Thu kèm đơn hoặc thu tận nhà: tối thiểu 3.000 điểm',
+      'Gửi về kho Tubu HCM: tối thiểu 15.000 điểm',
+      'Thu kèm đơn mua hoặc Shipper lấy tận nhà: tối thiểu 3.000 điểm',
       'Mang tới điểm nhận: không có mức tối thiểu',
     ]);
   });
@@ -978,8 +978,7 @@ describe('chọn sơ sơ (TB-67, cờ waste.simple_pick_enabled)', () => {
       simpleOn();
       only({ dropoff: true, mailin: true, pickup: true });
       const c = await mount();
-      expect(checkedMethods(c)).not.toContain('MAIL_IN');
-      expect(checkedMethods(c)).not.toContain('HOME_PICKUP');
+      expect(checkedMethods(c)).toEqual([]);
     });
   });
 });

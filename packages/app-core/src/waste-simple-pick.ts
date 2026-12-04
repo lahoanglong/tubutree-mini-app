@@ -7,6 +7,7 @@ import { itemQtyMax } from './waste-copy';
  *
  * Kho chỉ cộng điểm trên số nhận ≤ số khai và không cộng món không khai (G0, docs/2026-12-05-refill-gift-simplify/g0-received-vs-declared.md),
  * nên số mặc định cao thì dễ bị tính hụt, thấp thì khách mất phần mang dư: một nhóm là mức không làm tròn mất điểm ở dòng đó.
+ * Trần còn lại ít hơn một nhóm thì số mặc định bị kẹp xuống dưới nhóm và máy chủ tính dòng đó 0 điểm (làm tròn xuống theo nhóm): lúc đó ô tick bị khoá (`simplePickUsable`).
  */
 export function simplePickDefaultQty(
   item: { unitsPerPoint: number; monthRemainingQty?: number | null; dayRemainingQty?: number | null; hazardous?: boolean },
@@ -15,8 +16,22 @@ export function simplePickDefaultQty(
   dayCap = true,
 ): number {
   const max = itemQtyMax(item, allowance, uncapped, dayCap);
-  const group = Number.isFinite(item.unitsPerPoint) && item.unitsPerPoint >= 1 ? Math.floor(item.unitsPerPoint) : 1;
+  const group = groupSize(item);
   return Math.max(0, Math.min(group, max));
+}
+
+function groupSize(item: { unitsPerPoint: number }): number {
+  return Number.isFinite(item.unitsPerPoint) && item.unitsPerPoint >= 1 ? Math.floor(item.unitsPerPoint) : 1;
+}
+
+/** Số mặc định đủ MỘT nhóm đổi điểm (chưa bị kẹp xuống dưới nhóm), tức là tick khai ra dòng có điểm. */
+export function simplePickUsable(
+  item: { unitsPerPoint: number; monthRemainingQty?: number | null; dayRemainingQty?: number | null; hazardous?: boolean },
+  allowance: number,
+  uncapped: number,
+  dayCap = true,
+): boolean {
+  return simplePickDefaultQty(item, allowance, uncapped, dayCap) >= groupSize(item);
 }
 
 const FREE_METHODS: readonly WasteMethod[] = ['DROP_OFF', 'PICKUP'];
@@ -32,6 +47,14 @@ export function simplePickMethod(enabled: readonly WasteMethod[], locked: readon
   return only as 'DROP_OFF' | 'PICKUP';
 }
 
+// Cùng chữ với thẻ cách giao (`METHOD_LABELS` ở web); web truyền bảng chữ thật vào để hai nơi không lệch.
+const DEFAULT_LABELS: Record<WasteMethod, string> = {
+  DROP_OFF: 'Mang tới điểm nhận',
+  MAIL_IN: 'Gửi về kho Tubu HCM',
+  PICKUP: 'Thu kèm đơn mua',
+  HOME_PICKUP: 'Shipper lấy tận nhà',
+};
+
 export interface SimplePickMinLine {
   method: 'MAIL_IN' | 'PICKUP' | 'DROP_OFF';
   min: number;
@@ -42,13 +65,14 @@ export interface SimplePickMinLine {
 
 /**
  * Dòng "tối thiểu điểm" theo từng đường giao, từ `me.thresholds`. `estimated` là điểm tạm tính của máy chủ (preview), không tính lại ở khách.
- * `fmt` định dạng SỐ không kèm đơn vị (câu tự thêm "điểm"). `enabled`: chỉ nêu đường khách thật sự dùng được (bỏ qua thì nêu cả ba).
+ * `labels` là chữ của thẻ cách giao. `fmt` định dạng SỐ không kèm đơn vị (câu tự thêm "điểm"). `enabled`: chỉ nêu đường khách thật sự dùng được (bỏ qua thì nêu cả ba).
  */
 export function simplePickMinLines(
   estimated: number | null,
   th: { mailinMinPoints: number; pickupMinPoints: number },
   fmt: (n: number) => string,
   enabled?: readonly WasteMethod[],
+  labels: Record<WasteMethod, string> = DEFAULT_LABELS,
 ): SimplePickMinLine[] {
   const line = (method: SimplePickMinLine['method'], min: number, label: string): SimplePickMinLine => {
     const missing = estimated === null ? null : Math.max(0, min - estimated);
@@ -57,8 +81,8 @@ export function simplePickMinLines(
   };
   const has = (...ms: WasteMethod[]) => !enabled || ms.some((m) => enabled.includes(m));
   return [
-    ...(has('MAIL_IN') ? [line('MAIL_IN', th.mailinMinPoints, 'Gửi kho')] : []),
-    ...(has('PICKUP', 'HOME_PICKUP') ? [line('PICKUP', th.pickupMinPoints, 'Thu kèm đơn hoặc thu tận nhà')] : []),
-    ...(has('DROP_OFF') ? [line('DROP_OFF', 0, 'Mang tới điểm nhận')] : []),
+    ...(has('MAIL_IN') ? [line('MAIL_IN', th.mailinMinPoints, labels.MAIL_IN)] : []),
+    ...(has('PICKUP', 'HOME_PICKUP') ? [line('PICKUP', th.pickupMinPoints, `${labels.PICKUP} hoặc ${labels.HOME_PICKUP}`)] : []),
+    ...(has('DROP_OFF') ? [line('DROP_OFF', 0, labels.DROP_OFF)] : []),
   ];
 }

@@ -544,7 +544,7 @@ export function RecycleNew() {
         <WasteItemStep items={me.items} lines={draft.lines} onChange={onChange} simplePick={simplePick} />
         {simplePick && enabledMethods.length > 0 && (
           <ul data-testid="simple-pick-min" className="grid gap-1 rounded-card border border-stone-200 bg-stone-0 p-3 text-xs text-stone-700 tabular-nums">
-            {simplePickMinLines(p && !capBlock ? p.estimatedPoints : null, me.thresholds, formatVnNumber, enabledMethods).map((l) => (
+            {simplePickMinLines(p && !capBlock ? p.estimatedPoints : null, me.thresholds, formatVnNumber, enabledMethods, METHOD_LABELS).map((l) => (
               <li key={l.method}>{l.text}</li>
             ))}
           </ul>

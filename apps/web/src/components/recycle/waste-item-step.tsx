@@ -9,7 +9,7 @@ import { ProgressBar } from '@/components/ui/progress-bar';
 import { QuantitySelector } from '@/components/ui/quantity-selector';
 import { ui } from '@/lib/guest-ui';
 import { QUICK_QTY_STEPS, wasteRulesSheetCopy } from '@tubutree/app-core/waste-copy';
-import { simplePickDefaultQty } from '@tubutree/app-core/waste-simple-pick';
+import { simplePickDefaultQty, simplePickUsable } from '@tubutree/app-core/waste-simple-pick';
 import { WasteItemThumb } from './waste-item-thumb';
 import { WasteRulesSheet } from './waste-steps';
 import { UNCAPPED_QTY_MAX, groupProgressText, itemRuleNotes, monthRemainingText, ruleText } from './recycle-labels';
@@ -81,6 +81,7 @@ export function WasteItemStep({ items, lines, onChange, allowance, dayCap = true
                       item={item}
                       checked={qty > 0}
                       defaultQty={simplePickDefaultQty(item, allowance?.[item.id] ?? 0, UNCAPPED_QTY_MAX, dayCap)}
+                      usable={simplePickUsable(item, allowance?.[item.id] ?? 0, UNCAPPED_QTY_MAX, dayCap)}
                       onChange={(n) => onChange(item.id, n)}
                     />
                   )}
@@ -107,13 +108,14 @@ export function WasteItemStep({ items, lines, onChange, allowance, dayCap = true
   );
 }
 
-/** Ô tick "chọn nhanh": khai sẵn một nhóm đổi điểm (kẹp theo trần còn lại), bỏ tick về 0. Số vẫn chỉnh được ở bộ đếm ngay dưới. */
-function SimpleTick({ item, checked, defaultQty, onChange }: { item: WasteMeItemDTO; checked: boolean; defaultQty: number; onChange: (qty: number) => void }) {
-  const disabled = !checked && defaultQty === 0;
+/** Ô tick "chọn nhanh": khai sẵn một nhóm đổi điểm, bỏ tick về 0. Khoá khi trần còn lại chưa đủ một nhóm (dòng khai ra sẽ trị 0 điểm); đã khai rồi thì vẫn bỏ tick được. Số chỉnh được ở bộ đếm ngay dưới. */
+function SimpleTick({ item, checked, defaultQty, usable, onChange }: { item: WasteMeItemDTO; checked: boolean; defaultQty: number; usable: boolean; onChange: (qty: number) => void }) {
+  const disabled = !checked && !usable;
+  const text = usable ? `Chọn nhanh ${defaultQty} ${item.unitLabel}` : checked ? 'Chọn nhanh' : 'Chọn nhanh (hạn mức còn lại chưa đủ một nhóm)';
   return (
     <label className={`flex min-h-11 items-center gap-2 text-sm ${disabled ? 'text-stone-500' : 'text-stone-900'}`}>
-      <input type="checkbox" className="h-5 w-5 accent-forest-600" aria-label={`Chọn nhanh ${defaultQty > 0 ? `${defaultQty} ${item.unitLabel} ` : ''}${item.name}`} checked={checked} disabled={disabled} onChange={(e) => onChange(e.target.checked ? defaultQty : 0)} />
-      <span>{defaultQty > 0 ? `Chọn nhanh ${defaultQty} ${item.unitLabel}` : 'Chọn nhanh (đã hết chỗ nhận)'}</span>
+      <input type="checkbox" className="h-5 w-5 accent-forest-600" aria-label={`${text}, ${item.name}`} checked={checked} disabled={disabled} onChange={(e) => onChange(e.target.checked ? defaultQty : 0)} />
+      <span>{text}</span>
     </label>
   );
 }
