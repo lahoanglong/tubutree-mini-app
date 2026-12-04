@@ -151,6 +151,53 @@ describe('Phản chiếu đơn sang MSS: touch và bộ gửi song song (real Po
     expect(counts.sort()).toEqual([0, 1]);
   });
 
+  describe('dữ liệu cá nhân và băm (W343e)', () => {
+    const ok = () => jest.fn().mockResolvedValue({ status: 200, data: { ok: true, applied: true }, durationMs: 1 });
+
+    it('đơn của tài khoản đã ẩn danh còn guestPhone: sender KHÔNG gọi MSS, dòng SKIPPED no_phone', async () => {
+      const user = await createUser(prisma, { phone: uniquePhone() });
+      userIds.push(user.id);
+      await prisma.user.update({ where: { id: user.id }, data: { phone: null, metadata: { anonymizedAt: new Date().toISOString() } } });
+      const order = await createOrder(prisma, { userId: user.id, source: 'miniapp', platform: 'miniapp', guestPhone: '0912345678' });
+      await prisma.orderItem.create({ data: { orderId: order.id, variationId: `it-var-${randCode(6)}`, productName: 'Rau IT', variationName: '1kg', unitPrice: 100_000, quantity: 1, total: 100_000 } });
+      await recorder.touch(order.id);
+      const request = ok();
+      await senderWith(request).runOnce(new Date());
+      const sentForOrder = request.mock.calls.filter((c) => String(c[1]).includes(order.code));
+      expect(sentForOrder).toHaveLength(0);
+      expect((await row(order.id))[0]).toMatchObject({ status: 'SKIPPED', lastError: 'no_phone' });
+    });
+
+    it('đơn chỉ đổi cột không phản chiếu: không PUT lại, dòng về SENT, giữ sentSequence; đổi cột phản chiếu thì PUT', async () => {
+      const order = await mirroredOrder();
+      await recorder.touch(order.id);
+      const request = ok();
+      const sender = senderWith(request);
+      const callsFor = () => request.mock.calls.filter((c) => String(c[1]).includes(order.code)).length;
+      await sender.runOnce(new Date());
+      expect(callsFor()).toBe(1);
+      const [first] = await row(order.id);
+      expect(first).toMatchObject({ status: 'SENT' });
+      expect(first!.syncedBodyHash).toMatch(/^[0-9a-f]{64}$/);
+
+      await prisma.order.update({ where: { id: order.id }, data: { pancakeAttention: 'cần xử lý' } });
+      await recorder.touch(order.id);
+      await sender.runOnce(new Date());
+      expect(callsFor()).toBe(1);
+      const [second] = await row(order.id);
+      expect(second).toMatchObject({ status: 'SENT', sentSequence: first!.sentSequence, syncedBodyHash: first!.syncedBodyHash });
+      expect(second!.sequence).toBe(first!.sequence + 1);
+
+      await prisma.order.update({ where: { id: order.id }, data: { status: 'SHIPPING' } });
+      await recorder.touch(order.id);
+      await sender.runOnce(new Date());
+      expect(callsFor()).toBe(2);
+      const [third] = await row(order.id);
+      expect(third!.syncedBodyHash).not.toBe(first!.syncedBodyHash);
+      expect(third!.sentSequence).toBe(second!.sequence + 1);
+    });
+  });
+
   describe('job đối soát (W343d)', () => {
     const reconciler = () => {
       const r = new MssOrderMirrorReconciler(prisma, config, recorder);

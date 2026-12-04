@@ -1,5 +1,5 @@
 import { Logger } from '@nestjs/common';
-import { MIRROR_TOP_KEYS } from './mss-order-mirror-body';
+import { buildMirrorBody, MIRROR_TOP_KEYS } from './mss-order-mirror-body';
 import { MssOrderMirrorSender } from './mss-order-mirror.sender';
 import { MssRequestError } from './mss.client';
 
@@ -49,7 +49,7 @@ describe('MssOrderMirrorSender', () => {
 
   it.each([[false], [undefined], ['true']])('cờ %p: không nhận dòng, không gọi MSS', async (flag) => {
     const t = setup({ flag: flag === undefined ? null : flag });
-    expect(await t.s.runOnce(NOW)).toEqual({ sent: 0, skipped: 0, retried: 0, dead: 0 });
+    expect(await t.s.runOnce(NOW)).toEqual({ sent: 0, skipped: 0, retried: 0, dead: 0, unchanged: 0 });
     expect(t.prisma.$queryRaw).not.toHaveBeenCalled();
     expect(t.client.request).not.toHaveBeenCalled();
   });
@@ -164,5 +164,63 @@ describe('MssOrderMirrorSender', () => {
     const t = setup({ rows: [row({ orderCode: 'A/B?c' })] });
     await t.s.runOnce(NOW);
     expect(t.client.request.mock.calls[0]![1]).toBe('/orders/A%2FB%3Fc/mirror');
+  });
+});
+
+describe('MssOrderMirrorSender: chỉ PUT khi băm đổi (W343e)', () => {
+  beforeEach(() => {
+    jest.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
+  });
+  afterEach(() => jest.restoreAllMocks());
+  const hashNow = (): string => {
+    const r = buildMirrorBody(order() as never, 4);
+    if (!r.ok) throw new Error(r.reason);
+    return r.hash;
+  };
+
+  it('lần gửi thành công ghi băm của bản đã gửi', async () => {
+    const t = setup();
+    await t.s.runOnce(NOW);
+    expect(firstUpdate(t).data).toMatchObject({ status: 'SENT', syncedBodyHash: hashNow() });
+  });
+
+  it('băm bằng băm đã gửi: KHÔNG gọi MSS, dòng về SENT, giữ sentSequence/sentAt, cập nhật mốc đơn đã đồng bộ', async () => {
+    const t = setup({ rows: [row({ syncedBodyHash: hashNow() })] });
+    const stats = await t.s.runOnce(NOW);
+    expect(t.client.request).not.toHaveBeenCalled();
+    expect(stats).toMatchObject({ unchanged: 1, sent: 0 });
+    const u = firstUpdate(t);
+    expect(u.where).toEqual({ id: 'r1', status: 'SENDING', sequence: 4 });
+    expect(u.data).toMatchObject({ status: 'SENT', syncedOrderUpdatedAt: new Date('2026-12-05T02:00:00.000Z'), attempts: 0, lastError: null });
+    expect(u.data).not.toHaveProperty('sentSequence');
+    expect(u.data).not.toHaveProperty('sentAt');
+    expect(u.data).not.toHaveProperty('syncedBodyHash');
+  });
+
+  it('băm khác băm đã gửi: gửi PUT như thường', async () => {
+    const t = setup({ rows: [row({ syncedBodyHash: 'khac' })] });
+    expect(await t.s.runOnce(NOW)).toMatchObject({ sent: 1, unchanged: 0 });
+    expect(t.client.request).toHaveBeenCalledTimes(1);
+  });
+
+  it('đơn đổi giữa lúc xét băm (sequence đã nhích): kết quả không đè, dòng về PENDING', async () => {
+    const t = setup({ rows: [row({ syncedBodyHash: hashNow() })], settleCount: 0 });
+    await t.s.runOnce(NOW);
+    expect(t.prisma.mssOrderMirrorOutbox.updateMany.mock.calls[1]![0]).toMatchObject({ data: { status: 'PENDING', attempts: 0 } });
+  });
+
+  it('đơn của tài khoản đã ẩn danh có guestPhone: SKIPPED no_phone, không gọi MSS', async () => {
+    const t = setup({ order: order({ guestPhone: '0912345678', user: { phone: null, phoneVerifiedAt: null, fullName: 'x', metadata: { anonymizedAt: '2026-12-05T01:00:00.000Z' } }, shippingAddress: { recipient: 'x', phone: '' } }) });
+    await t.s.runOnce(NOW);
+    expect(t.client.request).not.toHaveBeenCalled();
+    expect(firstUpdate(t).data).toMatchObject({ status: 'SKIPPED', lastError: 'no_phone' });
+  });
+
+  it('truy vấn đơn đọc cả users.metadata (để biết ẩn danh) và claim trả syncedBodyHash', async () => {
+    const t = setup();
+    await t.s.runOnce(NOW);
+    const sel = (t.prisma.order.findUnique.mock.calls[0]![0] as { select: { user: { select: Record<string, unknown> } } }).select.user.select;
+    expect(sel).toHaveProperty('metadata');
+    expect((t.prisma.$queryRaw.mock.calls[0]![0] as TemplateStringsArray).join('?')).toContain('"syncedBodyHash"');
   });
 });

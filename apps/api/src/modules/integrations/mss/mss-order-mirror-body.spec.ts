@@ -131,3 +131,58 @@ describe('assertMirrorKeysAllowed', () => {
     expect(b.customer.name).toBe('Chủ tài khoản');
   });
 });
+
+describe('buildMirrorBody: tài khoản đã ẩn danh (W343e)', () => {
+  const anon = { phone: null, phoneVerifiedAt: null, fullName: 'Người dùng đã xoá', metadata: { anonymizedAt: '2026-12-05T01:00:00.000Z' } };
+
+  it('guestPhone còn trên đơn của tài khoản đã ẩn danh KHÔNG được gửi: no_phone', () => {
+    expect(buildMirrorBody(order({ user: anon, guestPhone: '0912345678', shippingAddress: { recipient: 'A', phone: '' } }), 1)).toEqual({ ok: false, reason: 'no_phone' });
+  });
+
+  it('đơn CTV lên hộ: endCustomerKey (SĐT khách cuối) của CTV đã ẩn danh KHÔNG được gửi', () => {
+    expect(buildMirrorBody(order({ user: anon, placedForCustomer: true, endCustomerKey: '0912345678', shippingAddress: { recipient: 'A', phone: '' } }), 1)).toEqual({ ok: false, reason: 'no_phone' });
+  });
+
+  it('SĐT trong địa chỉ giao còn sót cũng không được gửi khi tài khoản đã ẩn danh', () => {
+    expect(buildMirrorBody(order({ user: anon, shippingAddress: { recipient: 'A', phone: '0909111222' } }), 1)).toEqual({ ok: false, reason: 'no_phone' });
+  });
+
+  it('tài khoản bình thường (hoặc metadata không có anonymizedAt): guestPhone vẫn được dùng như trước', () => {
+    const b = build(order({ user: { phone: null, phoneVerifiedAt: null, fullName: 'A', metadata: { other: 1 } }, guestPhone: '0912345678', shippingAddress: { recipient: 'A' } }));
+    expect(b.customer.phone).toContain('912345678');
+    const c = build(order({ user: { phone: null, phoneVerifiedAt: null, fullName: 'A', metadata: null }, guestPhone: '0912345678', shippingAddress: { recipient: 'A' } }));
+    expect(c.customer.phone).toContain('912345678');
+  });
+});
+
+describe('buildMirrorBody: băm trường được phản chiếu (W343e)', () => {
+  const hashOf = (o: MirrorOrderInput, seq = 1): string => {
+    const r = buildMirrorBody(o, seq);
+    if (!r.ok) throw new Error(r.reason);
+    return r.hash;
+  };
+
+  it('băm không đổi khi chỉ sequence hoặc updatedAt đổi (ghi cột không phản chiếu)', () => {
+    const h = hashOf(order());
+    expect(hashOf(order(), 99)).toBe(h);
+    expect(hashOf(order({ updatedAt: new Date('2026-12-06T00:00:00.000Z') }))).toBe(h);
+    expect(h).toMatch(/^[0-9a-f]{64}$/);
+  });
+
+  it.each([
+    ['trạng thái', { status: 'SHIPPING' }],
+    ['thanh toán', { paymentStatus: 'UNPAID' }],
+    ['tổng tiền', { total: 260000, subtotal: 250000 }],
+    ['mã Pancake', { pancakeOrderId: 'PK999' }],
+    ['địa chỉ giao', { shippingAddress: { recipient: 'Nguyễn Văn A', phone: '0909111222', street: '2 Đường B', ward: 'P1', district: 'Q1', province: 'HCM' } }],
+    ['món hàng', { items: [{ productName: 'Rau cải', variationName: '500g', unitPrice: 120000, quantity: 3 }] }],
+  ] as const)('băm đổi khi %s đổi', (_n, over) => {
+    expect(hashOf(order(over as Partial<MirrorOrderInput>))).not.toBe(hashOf(order()));
+  });
+
+  it('thân gửi đi không chứa băm', () => {
+    const r = buildMirrorBody(order(), 1);
+    if (!r.ok) throw new Error(r.reason);
+    expect(r.json).not.toContain(r.hash);
+  });
+});

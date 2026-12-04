@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { buyerPhoneOf } from './mss-order-event-types';
 
 /**
@@ -41,13 +42,19 @@ export interface MirrorOrderInput {
   placedForCustomer: boolean;
   endCustomerKey: string | null;
   shippingAddress: unknown;
-  user: { phone: string | null; phoneVerifiedAt: Date | null; fullName: string | null };
+  /** `metadata.anonymizedAt` đặt khi tài khoản bị xoá/ẩn danh (AccountDeletionService.anonymize): đơn của tài khoản đó không gửi liên hệ nào sang MSS. */
+  user: { phone: string | null; phoneVerifiedAt: Date | null; fullName: string | null; metadata?: unknown };
   items: readonly { productName: string; variationName: string; unitPrice: number; quantity: number }[];
 }
 
-export type MirrorBuildResult = { ok: true; json: string } | { ok: false; reason: 'no_phone' | 'too_large' | 'too_many_items' | 'no_items' | 'bad_amount' };
+/** `hash`: băm các trường được phản chiếu (bỏ `sequence`, `updated_at`), chỉ lưu trong DB của Tubu, không bao giờ gửi đi. */
+export type MirrorBuildResult = { ok: true; json: string; hash: string } | { ok: false; reason: 'no_phone' | 'too_large' | 'too_many_items' | 'no_items' | 'bad_amount' };
 
 export class MssMirrorBodyError extends Error {}
+
+function isAnonymised(metadata: unknown): boolean {
+  return !!metadata && typeof metadata === 'object' && !Array.isArray(metadata) && !!(metadata as Record<string, unknown>).anonymizedAt;
+}
 
 const clip = (v: unknown, max: number): string | null => (typeof v === 'string' && v.trim() ? v.trim().slice(0, max) : null);
 const isVnd = (n: number): boolean => Number.isInteger(n) && n >= 0 && n <= 100_000_000_000;
@@ -63,6 +70,8 @@ function addressText(raw: unknown): string | null {
  * mã giảm giá, điểm, người giới thiệu, mã vận đơn. Đơn không có SĐT hợp lệ hoặc quá 200 dòng: MSS sẽ trả 422, nên không gửi và báo lý do.
  */
 export function buildMirrorBody(order: MirrorOrderInput, sequence: number): MirrorBuildResult {
+  // Chặn ở một chỗ cho mọi đường (touch thường, job bù): guestPhone, endCustomerKey, SĐT còn sót trong địa chỉ của tài khoản đã ẩn danh không được rời Tubu.
+  if (isAnonymised(order.user.metadata)) return { ok: false, reason: 'no_phone' };
   const endCustomer = order.placedForCustomer ? buyerPhoneOf({ user: { phone: order.endCustomerKey, phoneVerifiedAt: null }, shippingAddress: order.shippingAddress }) : null;
   const buyer = endCustomer ?? (order.placedForCustomer ? null : buyerPhoneOf({ user: order.user, guestPhone: order.guestPhone, shippingAddress: order.shippingAddress }));
   if (!buyer) return { ok: false, reason: 'no_phone' };
@@ -102,7 +111,8 @@ export function buildMirrorBody(order: MirrorOrderInput, sequence: number): Mirr
   assertMirrorKeysAllowed(body);
   const json = JSON.stringify(body);
   if (Buffer.byteLength(json, 'utf8') > MIRROR_MAX_BYTES) return { ok: false, reason: 'too_large' };
-  return { ok: true, json };
+  const { sequence: _sequence, updated_at: _updatedAt, ...stable } = body;
+  return { ok: true, json, hash: createHash('sha256').update(JSON.stringify(stable)).digest('hex') };
 }
 
 /** Khoá lạ ở bất kỳ tầng nào là lỗi lập trình: ném, sender ghi DEAD `body_invalid`, không gửi. */

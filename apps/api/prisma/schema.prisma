@@ -1432,6 +1432,8 @@ model MssOrderMirrorOutbox {
   sentAt        DateTime?
   /// `orders.updatedAt` của bản đơn đã gửi thành công; job đối soát so với `orders.updatedAt` hiện tại để tìm đơn đổi mà lần touch bị mất.
   syncedOrderUpdatedAt DateTime?
+  /// SHA-256 của thân đã gửi thành công (bỏ sequence, updated_at); thân mới có cùng băm thì không PUT lại. Không gửi đi đâu.
+  syncedBodyHash String?
   lastHttpStatus Int?
   /// Mã lỗi ngắn (không chứa thân, SĐT hay địa chỉ).
   lastError     String?
