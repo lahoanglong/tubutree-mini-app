@@ -74,13 +74,11 @@ describe('AuthService.loginWithVerifiedPhone (W300)', () => {
     expect(user.updateMany).not.toHaveBeenCalled();
   });
 
-  it.each(['AFFILIATE', 'DEALER'])('W319c: tài khoản chỉ có OTP (không Zalo) đã thành %s vẫn đăng nhập được bằng OTP, nếu không sẽ mất lối vào ví hoa hồng', async (role) => {
+  it.each(['AFFILIATE', 'DEALER'])('W319c: tài khoản chỉ có OTP mà mang vai trò %s (lệch dữ liệu): từ chối, SIM tái cấp không chạm ví hoa hồng/công nợ đại lý', async (role) => {
     const owner = { id: 'otp-u', role, zaloId: null, phone: PHONE, phoneVerifiedAt: new Date('2026-11-01'), isBlocked: false, mergedIntoId: null };
     const { svc, user } = setup({ owner });
-    user.findUnique.mockImplementation(async ({ where }: { where: Row }) => (where.phone !== undefined ? owner : { ...owner, id: where.id }));
-    user.update.mockImplementation(async ({ where, data }: { where: Row; data: Row }) => ({ ...owner, id: where.id, ...data }));
-    const res = await svc.loginWithVerifiedPhone(PHONE);
-    expect(res.user.id).toBe('otp-u');
+    await expect(svc.loginWithVerifiedPhone(PHONE)).rejects.toMatchObject({ response: { code: 'PHONE_LOGIN_NOT_ALLOWED' } });
+    expect(user.update).not.toHaveBeenCalled();
   });
 
   it.each(['STAFF', 'ADMIN'])('W319c: tài khoản chỉ có OTP (không Zalo) mà là %s: vẫn từ chối (quyền nhân viên không đi qua SIM)', async (role) => {

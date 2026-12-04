@@ -11,6 +11,16 @@ export function isZaloAccountId(zaloId: string | null | undefined): zaloId is st
 }
 
 /**
+ * Tài khoản chỉ có OTP SĐT: có SĐT, không zaloId (không Zalo, không email, không khách). Đăng nhập duy nhất của nó là OTP SIM nên chưa được làm CTV,
+ * đại lý hay nhân viên: SIM tái cấp sẽ chiếm tiền/quyền, và đổi vai trò xong thì OTP từ chối đăng nhập (khoá chính chủ). Chờ có đường liên kết Zalo.
+ */
+export const OTP_ONLY_ROLE_MESSAGE =
+  'Tài khoản này chỉ đăng nhập bằng mã SMS nên chưa thể làm CTV, đại lý hay nhân viên. Người dùng cần liên kết Zalo trước (liên hệ CSKH).';
+export function isOtpOnlyAccount(u: { zaloId?: string | null; phone?: string | null } | null | undefined): boolean {
+  return !!u && u.zaloId === null && !!u.phone;
+}
+
+/**
  * "User thật" (Q-05, siết theo PO A3 và W71 30/11): zaloId của Zalo thật, hoặc có SĐT. Hai loại zaloId không phải Zalo:
  * - `guest_<deviceId>`: tạo vô hạn chỉ bằng deviceId mới. Có SĐT (từ phoneToken Zalo) thì là user thật.
  * - `email_<băm>`: tài khoản web đăng nhập bằng email. Chỉ là user thật khi SĐT ĐÃ XÁC MINH (`phoneVerifiedAt` khác null). SĐT liên hệ

@@ -296,6 +296,12 @@ describe('RbacService: lời mời quyền theo SĐT hết hạn (L1-05)', () =>
     });
   const expiryOf = (prisma: PrismaService) => (prisma.roleGrant.createMany as jest.Mock).mock.calls[0][0].data[0].expiresAt as Date | null | undefined;
 
+  it.each(['STAFF', 'ADMIN'] as const)('W319c: mời %s cho SĐT đang là tài khoản chỉ-OTP (zaloId null) → 400 nói rõ, không tạo grant (đăng nhập Zalo của người đó không nhận được số này)', async (role) => {
+    const prisma = inviteDb({ user: { findUnique: jest.fn().mockResolvedValue({ id: 'otp', phone: '0900000002', role: 'CUSTOMER', zaloId: null, phoneVerifiedAt: new Date() }), update: jest.fn() } });
+    await expect(new RbacService(prisma).addGrant('admin1', '0900000002', role)).rejects.toThrow(/chỉ đăng nhập bằng mã SMS/);
+    expect(prisma.roleGrant.createMany).not.toHaveBeenCalled();
+  });
+
   it('mời ADMIN cho SĐT chưa có tài khoản → 400, không tạo grant', async () => {
     const prisma = inviteDb();
     await expect(new RbacService(prisma).addGrant('admin1', '0900000002', 'ADMIN')).rejects.toThrow(

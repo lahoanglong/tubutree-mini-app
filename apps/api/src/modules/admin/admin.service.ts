@@ -5,6 +5,7 @@ import { nextPushRetryAt } from '../integrations/pancake/pancake-push-error';
 import { pushRetryGateDecision } from '../integrations/pancake/pancake-order.service';
 import { DEALER_APPLICATION_LIST_SELECT } from '../dealer/dealer-application-select';
 import { decodeServedImage } from '../../common/served-image';
+import { OTP_ONLY_ROLE_MESSAGE, isOtpOnlyAccount } from '../../common/real-user';
 import { reviewAdminImageRefFromVersion, reviewImageRefFromVersion } from '../reviews/reviews.service';
 import { reviewMediaKey } from '../reviews/review-green-corner';
 import { isUploadedMediaUrl } from '../../common/uploaded-image';
@@ -450,8 +451,8 @@ export class AdminService {
         // khoá, mà bên ghi hồ sơ rồi đợi users sẽ deadlock với ẩn danh tài khoản (giữ users rồi ghi hồ sơ).
         // NO KEY UPDATE (không phải FOR UPDATE): FOR UPDATE đợi FOR KEY SHARE của khoá ngoại (đơn người nộp đang đặt qua slug của mình
         // giữ KEY SHARE rồi đợi gian hàng mà ta đang giữ ⇒ 40P01), còn NO KEY UPDATE vẫn chặn ẩn danh và các ghi khác vào users.
-        const [applicant] = await tx.$queryRaw<{ role: string; isBlocked: boolean; metadata: unknown; phone: string | null; staffPermissions: string[] | null }[]>`
-          SELECT "role"::text AS "role", "isBlocked", "metadata", "phone", "staffPermissions"::text[] AS "staffPermissions" FROM "users" WHERE "id" = ${app.userId} FOR NO KEY UPDATE`;
+        const [applicant] = await tx.$queryRaw<{ role: string; isBlocked: boolean; metadata: unknown; phone: string | null; zaloId: string | null; staffPermissions: string[] | null }[]>`
+          SELECT "role"::text AS "role", "isBlocked", "metadata", "phone", "zaloId", "staffPermissions"::text[] AS "staffPermissions" FROM "users" WHERE "id" = ${app.userId} FOR NO KEY UPDATE`;
         if (!applicant || applicant.isBlocked) {
           throw new BadRequestException('Tài khoản người nộp đã bị khoá hoặc đã xoá — không thể duyệt hồ sơ đại lý.');
         }
@@ -461,6 +462,7 @@ export class AdminService {
           }
           await assertAnotherActiveAdmin(tx, app.userId, LAST_ADMIN_MESSAGE.dealer);
         }
+        if (applicant.role === 'CUSTOMER' && isOtpOnlyAccount(applicant)) throw new BadRequestException(OTP_ONLY_ROLE_MESSAGE);
         applicantPhone = applicant.phone;
         // Nhóm việc CSKH/KHO chỉ có nghĩa với STAFF: rời STAFF thì gỡ, như setUserRole.
         const droppedPerms = applicant.staffPermissions ?? [];
@@ -790,6 +792,7 @@ export class AdminService {
         );
       }
       const previousRole = user.role;
+      if (previousRole === 'CUSTOMER' && role !== 'CUSTOMER' && isOtpOnlyAccount(user)) throw new BadRequestException(OTP_ONLY_ROLE_MESSAGE);
       // Hai cách khoá cả tổ chức ra ngoài, trước đây đều không có gì chặn — và khôi phục thì chỉ
       // còn đường vào thẳng DB bằng SQL. Nút "Thu hồi" trong app nằm ngay trên dòng của chính
       // admin đang đăng nhập, chỉ cần một cú chạm nhầm.

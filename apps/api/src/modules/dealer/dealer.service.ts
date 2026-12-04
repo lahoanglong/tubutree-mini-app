@@ -40,7 +40,7 @@ import { forBuyer } from '../orders/buyer-order-fields';
 import { canonicalUserId } from '../external-points/external-claim-audit';
 import { isStaffOwnOrder } from '../../common/staff-own-order';
 import { assertBankRefUnusedByOrder, bankRefUsedByOrderMessage, bankRefUsedByWasteMessage, findOrderUsingBankRef, findWasteRequestUsingBankRef, isBankRefOnPayment, lockBankRef } from '../../common/bank-ref';
-import { isSignedInUser } from '../../common/real-user';
+import { OTP_ONLY_ROLE_MESSAGE, isOtpOnlyAccount, isSignedInUser } from '../../common/real-user';
 import { formatVndDigits } from '../../common/format-vnd';
 import {
   PAYMENT_DISCOUNT_ACCOUNT_LABEL,
@@ -188,6 +188,7 @@ export class DealerService {
     const applicant = await this.prisma.user.findUnique({ where: { id: userId }, select: { phone: true, zaloId: true } });
     // Đơn đại lý được duyệt tay: tài khoản Email vẫn gửi được như trước PO A3.
     if (!isSignedInUser(applicant)) throw new BadRequestException('Đăng nhập Zalo để đăng ký đại lý.');
+    if (isOtpOnlyAccount(applicant)) throw new BadRequestException(OTP_ONLY_ROLE_MESSAGE);
     const pending = await this.prisma.dealerApplication.findFirst({
       where: { userId, status: 'PENDING' },
     });

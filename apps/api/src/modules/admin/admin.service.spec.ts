@@ -569,6 +569,16 @@ describe('AdminService.setUserRole', () => {
     expect((prisma as unknown as { user: { update: jest.Mock } }).user.update).not.toHaveBeenCalled();
   });
 
+  it.each(['STAFF', 'ADMIN', 'DEALER', 'AFFILIATE'] as const)('W319c: tài khoản chỉ-OTP (zaloId null, đã xác minh) không được đặt thành %s qua setUserRole', async (role) => {
+    const update = jest.fn();
+    const prisma = makePrisma({
+      user: { findUnique: jest.fn().mockResolvedValue({ id: 'otp', phone: '0899625240', role: 'CUSTOMER', zaloId: null, phoneVerifiedAt: new Date() }), update },
+      dealerTier: { findUnique: jest.fn().mockResolvedValue({ id: 't1' }) },
+    });
+    await expect(mkAdmin(prisma).setUserRole('admin1', '0899625240', role, role === 'DEALER' ? 't1' : undefined)).rejects.toThrow(/chỉ đăng nhập bằng mã SMS/);
+    expect(update).not.toHaveBeenCalled();
+  });
+
   it('P0-2: SĐT chỉ mới tự gõ trên Web (phoneVerifiedAt === null) → BadRequest, KHÔNG nâng quyền kẻ chiếm SĐT', async () => {
     const update = jest.fn();
     const prisma = makePrisma({
