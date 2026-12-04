@@ -18,6 +18,8 @@ import { EMAIL_OTP_STORE, RedisEmailOtpStore } from './web-login/email-otp.store
 import { PHONE_OTP_STORE, PhoneOtpService } from './web-login/phone-otp.service';
 import { PHONE_OTP_LIMITS } from './web-login/phone-otp.rules';
 import { PHONE_OTP_SENDER, phoneOtpSenderFor } from './web-login/phone-otp.sender';
+import { MssClient } from '../integrations/mss/mss.client';
+import { ZnsClient } from '../integrations/zns/zns.client';
 import { GoogleOAuthService } from './web-login/google-oauth.service';
 import { TurnstileVerifier } from './web-login/turnstile';
 
@@ -33,8 +35,14 @@ import { TurnstileVerifier } from './web-login/turnstile';
     TurnstileVerifier,
     GoogleOAuthService,
     PhoneOtpService,
-    // Nhà gửi mã SĐT: bản giả chỉ khi PHONE_OTP_SENDER=fake ngoài production, còn lại ZNS nháp (không gửi tin nào) cho tới khi chủ chốt kênh (LOGIN-5).
-    { provide: PHONE_OTP_SENDER, useFactory: () => phoneOtpSenderFor(process.env) },
+    // Nhà gửi mã SĐT chọn bằng PHONE_OTP_CHANNEL (fake | mss | zns, mặc định fake; fake chỉ ngoài production). Kênh chưa đủ cấu hình rơi về ZNS nháp (không gửi tin nào).
+    // ZnsClient dựng riêng ở đây (không đổi module Thông báo): chỉ cần ConfigService và ZaloOaTokenService (@Global).
+    ZnsClient,
+    {
+      provide: PHONE_OTP_SENDER,
+      inject: [{ token: MssClient, optional: true }, { token: ZnsClient, optional: true }],
+      useFactory: (mss?: MssClient, zns?: ZnsClient) => phoneOtpSenderFor(process.env, { mss, zns }),
+    },
     // Mã SĐT cùng kho Redis với mã email, khoá riêng (danh tính băm, ngày và IP gắn tiền tố `p:`), trần gửi chặt hơn vì mỗi tin tốn phí.
     {
       provide: PHONE_OTP_STORE,

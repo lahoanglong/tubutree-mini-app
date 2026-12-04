@@ -57,6 +57,9 @@ export const envSchema = z.object({
   // PHONE_OTP_SENDER=fake chỉ có tác dụng ngoài production (bản giả ghi log, không gửi ra ngoài); mọi trường hợp khác dùng ZNS nháp, chưa gửi tin nào (LOGIN-5).
   PHONE_OTP_ENABLED: z.string().default(''),
   PHONE_OTP_SENDER: z.string().default(''),
+  // Kênh gửi mã SĐT: fake (mặc định, chỉ ngoài production) | mss (route login-otp/send của MSS qua MssClient) | zns (Zalo ZNS, cần PHONE_OTP_ZNS_TEMPLATE_ID, tham số mẫu `otp`).
+  PHONE_OTP_CHANNEL: z.string().default(''),
+  PHONE_OTP_ZNS_TEMPLATE_ID: z.string().default(''),
   // CSKH quick-reply/auto-reply: token tĩnh verify webhook OA khi chưa bật chữ ký (thiếu ZALO_OA_SECRET_KEY hoặc ZALO_APP_ID);
   // bật chữ ký thì token bị bỏ qua (xem ZALO_OA_SECRET_KEY bên dưới).
   // Không bắt buộc ở production qua superRefine (tính năng optional, chưa đăng ký webhook thì

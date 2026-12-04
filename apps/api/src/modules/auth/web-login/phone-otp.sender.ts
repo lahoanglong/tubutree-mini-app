@@ -1,5 +1,6 @@
 import { Logger } from '@nestjs/common';
 import { maskPhone } from './phone-otp.rules';
+import { MssBridgeSender, ZnsOtpSender } from './phone-otp.channels';
 
 /**
  * Cổng gửi mã đăng nhập bằng số điện thoại (W300). Kênh thật (ZNS qua Zalo OA hoặc bridge riêng) do chủ chốt ở LOGIN-5; đêm này chỉ có bản giả và bản
@@ -77,10 +78,35 @@ export class ZnsPhoneOtpSender implements PhoneOtpSender {
   }
 }
 
+export type PhoneOtpChannel = 'fake' | 'mss' | 'zns';
+
+/** Kênh gửi mã: PHONE_OTP_CHANNEL (fake | mss | zns), mặc định fake. Giá trị lạ coi như fake. */
+export function phoneOtpChannelOf(env: { PHONE_OTP_CHANNEL?: string; PHONE_OTP_SENDER?: string }): PhoneOtpChannel {
+  const v = (env.PHONE_OTP_CHANNEL ?? '').trim().toLowerCase();
+  return v === 'mss' || v === 'zns' ? v : 'fake';
+}
+
+/** Bản giả (ghi mã vào log) phải được bật RÕ: PHONE_OTP_CHANNEL=fake hoặc tên cũ PHONE_OTP_SENDER=fake. Không đặt gì = kênh fake nhưng KHÔNG gửi, không ghi mã (ZNS nháp). */
+export function phoneOtpFakeRequested(env: { PHONE_OTP_CHANNEL?: string; PHONE_OTP_SENDER?: string }): boolean {
+  return (env.PHONE_OTP_CHANNEL ?? '').trim().toLowerCase() === 'fake' || (env.PHONE_OTP_SENDER ?? '').trim().toLowerCase() === 'fake';
+}
+
+export interface PhoneOtpSenderDeps {
+  mss?: ConstructorParameters<typeof MssBridgeSender>[0];
+  zns?: ConstructorParameters<typeof ZnsOtpSender>[0];
+}
+
 /**
- * Chọn nhà gửi theo env: bản giả chỉ khi PHONE_OTP_SENDER=fake VÀ không phải production; mọi trường hợp khác là ZNS nháp (không gửi gì).
+ * Chọn nhà gửi theo env. Bản giả chỉ khi được bật rõ VÀ ngoài production (không đặt gì, hoặc ở production, kênh fake = ZNS nháp, không gửi gì). Kênh mss/zns thiếu phụ thuộc hay thiếu cấu hình
+ * (MSS chưa đủ biến, ZNS thiếu PHONE_OTP_ZNS_TEMPLATE_ID) cũng rơi về ZNS nháp: bật cờ nhầm không gửi tin ra ngoài và phoneLoginConfigured trả false.
  */
-export function phoneOtpSenderFor(env: { PHONE_OTP_SENDER?: string; NODE_ENV?: string }): PhoneOtpSender {
-  if ((env.PHONE_OTP_SENDER ?? '').trim().toLowerCase() === 'fake' && env.NODE_ENV !== 'production') return new FakePhoneOtpSender({ logCode: true });
+export function phoneOtpSenderFor(
+  env: { PHONE_OTP_CHANNEL?: string; PHONE_OTP_SENDER?: string; PHONE_OTP_ZNS_TEMPLATE_ID?: string; NODE_ENV?: string },
+  deps: PhoneOtpSenderDeps = {},
+): PhoneOtpSender {
+  const channel = phoneOtpChannelOf(env);
+  if (channel === 'mss' && deps.mss?.isConfigured()) return new MssBridgeSender(deps.mss);
+  if (channel === 'zns' && deps.zns && /^\d{1,20}$/.test((env.PHONE_OTP_ZNS_TEMPLATE_ID ?? '').trim())) return new ZnsOtpSender(deps.zns, env.PHONE_OTP_ZNS_TEMPLATE_ID!.trim());
+  if (channel === 'fake' && phoneOtpFakeRequested(env) && env.NODE_ENV !== 'production') return new FakePhoneOtpSender({ logCode: true });
   return new ZnsPhoneOtpSender();
 }

@@ -273,6 +273,8 @@ describe('Cổng gửi', () => {
     expect(phoneOtpSenderFor({ PHONE_OTP_SENDER: 'fake', NODE_ENV: 'production' }).name).toBe('zns-draft');
     expect(phoneOtpSenderFor({ NODE_ENV: 'development' }).name).toBe('zns-draft');
     expect(phoneOtpSenderFor({}).name).toBe('zns-draft');
+    expect(phoneOtpSenderFor({ PHONE_OTP_CHANNEL: 'fake', NODE_ENV: 'development' }).name).toBe('fake');
+    expect(phoneOtpSenderFor({ PHONE_OTP_CHANNEL: 'fake', NODE_ENV: 'production' }).name).toBe('zns-draft');
   });
 
   it('bản giả không ghi mã vào log khi logCode tắt', async () => {
