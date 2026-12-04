@@ -92,9 +92,32 @@ describe('SoldExternalPanel', () => {
     await flush();
     const posts = calls.filter((x) => x.body);
     expect(posts).toHaveLength(2);
-    expect(posts[1]!.body).toEqual({ csv: 'A1,90000', confirmJump: true });
+    expect(posts[1]!.body).toEqual({ csv: 'A1,90000', confirmJump: true, expectHeld: [{ productId: 'p1', from: 1000, to: 90000 }] });
     expect(c.querySelector('[data-testid="sold-held"]')).toBeNull();
     expect(c.textContent).toContain('Đã cập nhật số đã bán từ sàn cho 1 sản phẩm');
+  });
+
+  it('sửa ô nhập sau khi bị giữ: bỏ danh sách giữ, không thể xác nhận bản cũ (tránh ghi số đã sửa nhầm)', async () => {
+    const calls = server({ post: () => HELD });
+    const c = mount();
+    typeInto(c.querySelector('textarea'), 'A1,90000');
+    click(byText(c, 'button', 'Nhập số đã bán'));
+    await flush();
+    expect(c.querySelector('[data-testid="sold-held"]')).not.toBeNull();
+    typeInto(c.querySelector('textarea'), 'A1,9000');
+    expect(c.querySelector('[data-testid="sold-held"]')).toBeNull();
+    expect(byText(c, 'button', 'Đã xem, vẫn nhập')).toBeNull();
+    expect(calls.filter((x) => x.body)).toHaveLength(1);
+  });
+
+  it('SKU không khớp được báo rõ, không lẫn vào "đã cập nhật"', async () => {
+    server({ post: () => ({ updated: 1, unchanged: 0, held: [], unknownSkus: ['TYPO1', 'TYPO2'] }) });
+    const c = mount();
+    typeInto(c.querySelector('textarea'), 'A1,5\nTYPO1,9\nTYPO2,9');
+    click(byText(c, 'button', 'Nhập số đã bán'));
+    await flush();
+    expect(c.querySelector('[data-testid="sold-unknown"]')!.textContent).toContain('2 SKU không khớp sản phẩm nào');
+    expect(c.querySelector('[data-testid="sold-unknown"]')!.textContent).toContain('TYPO1, TYPO2');
   });
 
   it('Huỷ, sửa lại: bỏ danh sách giữ, không gửi thêm', async () => {

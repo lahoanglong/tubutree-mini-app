@@ -13,7 +13,8 @@ const nf = (n: number) => formatVnNumber(n);
 /** Câu báo kết quả nhập: nói rõ đã ghi bao nhiêu, bao nhiêu không đổi. */
 export function soldImportMessage(r: ImportSoldExternalResult): string {
   const same = r.unchanged ? `, ${r.unchanged} sản phẩm không đổi số` : '';
-  return `Đã cập nhật số đã bán từ sàn cho ${r.updated} sản phẩm${same}.`;
+  const unknown = r.unknownSkus?.length ? `, ${r.unknownSkus.length} SKU không khớp` : '';
+  return `Đã cập nhật số đã bán từ sàn cho ${r.updated} sản phẩm${same}${unknown}.`;
 }
 
 /**
@@ -26,14 +27,16 @@ export function SoldExternalPanel() {
   const [held, setHeld] = useState<{ csv: string; rows: HeldSoldChange[] } | null>(null);
   const [done, setDone] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [unknown, setUnknown] = useState<string[]>([]);
   const q = term.trim();
   const sources = useQuery({ queryKey: ['admin-sold-sources', q], queryFn: () => getSoldSources(q), enabled: q.length >= 2 });
 
   const run = useMutation({
-    mutationFn: ({ text, confirm }: { text: string; confirm: boolean }) => importSoldExternal(text, confirm),
+    mutationFn: ({ text, reviewed }: { text: string; reviewed?: HeldSoldChange[] }) => importSoldExternal(text, reviewed),
     onMutate: () => {
       setError(null);
       setDone(null);
+      setUnknown([]);
     },
     onSuccess: (r, v) => {
       if (r.held && r.held.length > 0) {
@@ -43,6 +46,7 @@ export function SoldExternalPanel() {
       setHeld(null);
       setCsv('');
       setDone(soldImportMessage(r));
+      setUnknown(r.unknownSkus ?? []);
       void sources.refetch();
     },
     onError: (e) => setError(actionErrorText(e) || 'Không nhập được. Chưa ghi dòng nào.'),
@@ -86,12 +90,18 @@ export function SoldExternalPanel() {
 
       <label className="mt-4 block text-sm text-stone-700">
         Nhập số đã bán từ sàn (mỗi dòng &quot;SKU,số&quot;)
-        <textarea value={csv} onChange={(e) => setCsv(e.target.value)} rows={4} className="mt-1 min-h-[44px] w-full rounded-control border border-stone-300 p-2 font-mono text-xs" placeholder={'SKU001,1250\nSKU002,300'} />
+        <textarea
+          value={csv}
+          onChange={(e) => {
+            setCsv(e.target.value);
+            // Danh sách đã xem chỉ đúng với đúng đoạn chữ đã gửi: sửa chữ thì phải nhập lại để xem lại.
+            setHeld(null);
+          }} rows={4} className="mt-1 min-h-[44px] w-full rounded-control border border-stone-300 p-2 font-mono text-xs" placeholder={'SKU001,1250\nSKU002,300'} />
       </label>
       <button
         type="button"
         disabled={busy || csv.trim() === ''}
-        onClick={() => run.mutate({ text: csv, confirm: false })}
+        onClick={() => run.mutate({ text: csv })}
         className={`${BTN_SECONDARY} mt-2`}
       >
         {busy && !held ? 'Đang nhập…' : 'Nhập số đã bán'}
@@ -106,6 +116,12 @@ export function SoldExternalPanel() {
           {done}
         </Notice>
       )}
+      {unknown.length > 0 && (
+        <p role="alert" data-testid="sold-unknown" className="mt-2 text-sm text-danger-fg">
+          {unknown.length} SKU không khớp sản phẩm nào nên chưa được ghi: {unknown.slice(0, 10).join(', ')}
+          {unknown.length > 10 ? '…' : ''}. Kiểm lại chính tả SKU.
+        </p>
+      )}
       {held && (
         <div data-testid="sold-held" role="alert" className="mt-3 rounded-control border border-warning-fg bg-warning-bg p-3 text-sm text-stone-900">
           <p className="font-medium">Chưa ghi dòng nào: {held.rows.length} sản phẩm đổi rất nhiều so với số đang lưu.</p>
@@ -117,7 +133,7 @@ export function SoldExternalPanel() {
             ))}
           </ul>
           <div className="mt-2 flex flex-wrap gap-2">
-            <button type="button" disabled={busy} onClick={() => run.mutate({ text: held.csv, confirm: true })} className={BTN_SECONDARY}>
+            <button type="button" disabled={busy} onClick={() => run.mutate({ text: held.csv, reviewed: held.rows })} className={BTN_SECONDARY}>
               {busy ? 'Đang nhập…' : 'Đã xem, vẫn nhập'}
             </button>
             <button type="button" disabled={busy} onClick={() => setHeld(null)} className={BTN_SECONDARY}>

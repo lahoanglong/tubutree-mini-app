@@ -5,6 +5,9 @@ export const SOLD_JUMP_RATIO = 2;
 /** Số "đã bán ngoài" của MỘT sản phẩm vượt mức này luôn cần xác nhận, kể cả lần nhập đầu từ 0 (gõ thừa số 0). */
 export const SOLD_JUMP_CEILING = 1_000_000;
 
+/** Trần của cột Int (Postgres) cho một sản phẩm; vượt thì lần ghi nổ giữa chừng sau khi các lô trước đã lưu. */
+export const SOLD_EXTERNAL_MAX = 2_147_483_647;
+
 export type SoldJump = 'UP' | 'DOWN';
 
 /**

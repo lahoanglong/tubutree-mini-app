@@ -283,6 +283,11 @@ class DealerPriceRowDto {
   @IsString() @MaxLength(100) sku!: string;
   @IsNumber({ allowNaN: false, allowInfinity: false }) @Min(0) @Max(1_000_000_000_000) price!: number;
 }
+class ReviewedSoldJumpDto {
+  @IsString() @MaxLength(40) productId!: string;
+  @IsNumber({ allowNaN: false, allowInfinity: false }) @Min(0) from!: number;
+  @IsNumber({ allowNaN: false, allowInfinity: false }) @Min(0) to!: number;
+}
 class SoldExternalRowDto {
   @IsString() @MaxLength(100) sku!: string;
   @IsNumber({ allowNaN: false, allowInfinity: false }) @Min(0) @Max(1_000_000_000_000) count!: number;
@@ -298,6 +303,8 @@ export class ImportSoldExternalDto {
   @IsOptional() @IsString() @MaxLength(DEALER_PRICE_CSV_MAX_LENGTH) csv?: string;
   /** Đã xem các dòng nhảy vọt bị giữ ở lần gửi trước và đồng ý ghi (không có thì dòng nhảy vọt chỉ được trả về, không ghi). */
   @IsOptional() @IsBoolean() confirmJump?: boolean;
+  /** Các dòng nhảy vọt admin đã xem (productId, từ, thành); dòng nhảy vọt khác với danh sách này vẫn bị giữ. */
+  @IsOptional() @IsArray() @ArrayMaxSize(IMPORT_ROWS_MAX) @ValidateNested({ each: true }) @Type(() => ReviewedSoldJumpDto) expectHeld?: ReviewedSoldJumpDto[];
   @IsOptional() @IsArray() @ArrayMaxSize(IMPORT_ROWS_MAX) @ValidateNested({ each: true }) @Type(() => SoldExternalRowDto) rows?: SoldExternalRowDto[];
 }
 export class UpdateOrderStatusDto {
@@ -843,7 +850,7 @@ export class AdminController {
   @Post('products/sold-external')
   setSoldExternal(@CurrentUser('sub') adminId: string, @Body() dto: ImportSoldExternalDto) {
     const rows = dto.csv ? soldExternalRowsOrThrow(dto.csv) : (dto.rows ?? []);
-    return this.catalog.setSoldExternal(rows, { actorId: adminId, confirmJump: dto.confirmJump });
+    return this.catalog.setSoldExternal(rows, { actorId: adminId, confirmJump: dto.confirmJump, expectHeld: dto.expectHeld });
   }
 
   // Nguồn số "đã bán" (đơn trong app vs nhập tay từ sàn) + lần sửa số sàn gần nhất. Chỉ đọc.

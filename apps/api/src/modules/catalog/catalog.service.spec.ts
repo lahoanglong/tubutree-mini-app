@@ -1,4 +1,4 @@
-import { BadRequestException, Logger, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, Logger, NotFoundException } from '@nestjs/common';
 import { BOUGHT_TOGETHER_MIN_ORDERS, CatalogService } from './catalog.service';
 import type { PrismaService } from '../../prisma/prisma.service';
 import { Prisma } from '@prisma/client';
@@ -834,7 +834,7 @@ describe('CatalogService — "đã bán" (soldExternal + soldApp)', () => {
         variation: { findMany: jest.fn().mockResolvedValue(opts.variations ?? []) },
         product: {
           findMany: jest.fn().mockResolvedValue((opts.products ?? []).map((p) => ({ name: p.id.toUpperCase(), ...p }))),
-          update: jest.fn((x: unknown) => Promise.resolve(x)),
+          updateMany: jest.fn(() => Promise.resolve({ count: 1 })),
         },
         adminAuditLog: { create: jest.fn((x: unknown) => Promise.resolve(x)) },
         $transaction: jest.fn((ops: unknown[]) => Promise.all(ops)),
@@ -846,7 +846,7 @@ describe('CatalogService — "đã bán" (soldExternal + soldApp)', () => {
       const { prisma, svc } = make({ variations: [{ sku: 'SKU1', productId: 'p1' }], products: [{ id: 'p1', soldExternal: 1000 }] });
       const r = await svc.setSoldExternal([{ sku: 'SKU1', count: 1200 }], ACTOR);
       expect((prisma as any).variation.findMany).toHaveBeenCalledWith({ where: { sku: { in: ['SKU1'] } }, select: { sku: true, productId: true } });
-      expect((prisma as any).product.update).toHaveBeenCalledWith({ where: { id: 'p1' }, data: { soldExternal: 1200 } });
+      expect((prisma as any).product.updateMany).toHaveBeenCalledWith({ where: { id: 'p1', soldExternal: 1000 }, data: { soldExternal: 1200 } });
       expect((prisma as any).$transaction).toHaveBeenCalledTimes(1);
       expect((prisma as any).adminAuditLog.create).toHaveBeenCalledWith({
         data: {
@@ -857,7 +857,7 @@ describe('CatalogService — "đã bán" (soldExternal + soldApp)', () => {
           payload: { confirmedJump: false, changes: [{ productId: 'p1', skus: ['SKU1'], from: 1000, to: 1200, jump: null }] },
         },
       });
-      expect(r).toEqual({ updated: 1, unchanged: 0, held: [] });
+      expect(r).toEqual({ updated: 1, unchanged: 0, held: [], unknownSkus: [] });
     });
 
     it('hai SKU cùng một sản phẩm → cộng dồn, ghi một lần (QTAPI-04)', async () => {
@@ -866,10 +866,10 @@ describe('CatalogService — "đã bán" (soldExternal + soldApp)', () => {
         products: [{ id: 'p1', soldExternal: 0 }, { id: 'p2', soldExternal: 0 }],
       });
       const r = await svc.setSoldExternal([{ sku: 'A', count: 100 }, { sku: 'B', count: 50.9 }, { sku: 'C', count: 7 }], ACTOR);
-      const update = (prisma as any).product.update as jest.Mock;
+      const update = (prisma as any).product.updateMany as jest.Mock;
       expect(update).toHaveBeenCalledTimes(2);
-      expect(update).toHaveBeenCalledWith({ where: { id: 'p1' }, data: { soldExternal: 150 } });
-      expect(update).toHaveBeenCalledWith({ where: { id: 'p2' }, data: { soldExternal: 7 } });
+      expect(update).toHaveBeenCalledWith({ where: { id: 'p1', soldExternal: 0 }, data: { soldExternal: 150 } });
+      expect(update).toHaveBeenCalledWith({ where: { id: 'p2', soldExternal: 0 }, data: { soldExternal: 7 } });
       expect(r.updated).toBe(2);
     });
 
@@ -878,7 +878,7 @@ describe('CatalogService — "đã bán" (soldExternal + soldApp)', () => {
       const err = await svc.setSoldExternal([{ sku: 'A', count: 100 }, { sku: 'B', count: 5 }, { sku: 'A', count: 100 }], ACTOR).catch((e) => e);
       expect(err).toBeInstanceOf(BadRequestException);
       expect(err.message).toContain('A');
-      expect((prisma as any).product.update).not.toHaveBeenCalled();
+      expect((prisma as any).product.updateMany).not.toHaveBeenCalled();
       expect((prisma as any).variation.findMany).not.toHaveBeenCalled();
     });
 
@@ -895,15 +895,15 @@ describe('CatalogService — "đã bán" (soldExternal + soldApp)', () => {
     it('SKU không tồn tại → bỏ qua, không ghi, không ghi sổ', async () => {
       const { prisma, svc } = make();
       const r = await svc.setSoldExternal([{ sku: 'NOPE', count: 5 }], ACTOR);
-      expect((prisma as any).product.update).not.toHaveBeenCalled();
+      expect((prisma as any).product.updateMany).not.toHaveBeenCalled();
       expect((prisma as any).adminAuditLog.create).not.toHaveBeenCalled();
-      expect(r).toEqual({ updated: 0, unchanged: 0, held: [] });
+      expect(r).toEqual({ updated: 0, unchanged: 0, held: [], unknownSkus: ['NOPE'] });
     });
 
     it('số không đổi → đếm unchanged, không update, không ghi sổ', async () => {
       const { prisma, svc } = make({ variations: [{ sku: 'A', productId: 'p1' }], products: [{ id: 'p1', soldExternal: 300 }] });
       const r = await svc.setSoldExternal([{ sku: 'A', count: 300 }], ACTOR);
-      expect(r).toEqual({ updated: 0, unchanged: 1, held: [] });
+      expect(r).toEqual({ updated: 0, unchanged: 1, held: [], unknownSkus: [] });
       expect((prisma as any).$transaction).not.toHaveBeenCalled();
     });
 
@@ -919,14 +919,14 @@ describe('CatalogService — "đã bán" (soldExternal + soldApp)', () => {
         ['p3', 'DOWN', 1000, 100, ['C']],
       ]);
       expect((prisma as any).$transaction).not.toHaveBeenCalled();
-      expect((prisma as any).product.update).not.toHaveBeenCalled();
+      expect((prisma as any).product.updateMany).not.toHaveBeenCalled();
     });
 
     it('confirmJump=true: ghi cả bước nhảy, sổ ghi confirmedJump + jump từng dòng', async () => {
       const { prisma, svc } = make({ variations: [{ sku: 'A', productId: 'p1' }], products: [{ id: 'p1', soldExternal: 1000 }] });
-      const r = await svc.setSoldExternal([{ sku: 'A', count: 90000 }], { actorId: 'admin1', confirmJump: true });
-      expect(r).toEqual({ updated: 1, unchanged: 0, held: [] });
-      expect((prisma as any).product.update).toHaveBeenCalledWith({ where: { id: 'p1' }, data: { soldExternal: 90000 } });
+      const r = await svc.setSoldExternal([{ sku: 'A', count: 90000 }], { actorId: 'admin1', confirmJump: true, expectHeld: [{ productId: 'p1', from: 1000, to: 90000 }] });
+      expect(r).toEqual({ updated: 1, unchanged: 0, held: [], unknownSkus: [] });
+      expect((prisma as any).product.updateMany).toHaveBeenCalledWith({ where: { id: 'p1', soldExternal: 1000 }, data: { soldExternal: 90000 } });
       const data = (prisma as any).adminAuditLog.create.mock.calls[0][0].data;
       expect(data.payload).toMatchObject({ confirmedJump: true, changes: [{ productId: 'p1', from: 1000, to: 90000, jump: 'UP' }] });
     });
@@ -942,6 +942,35 @@ describe('CatalogService — "đã bán" (soldExternal + soldApp)', () => {
       expect((prisma as any).$transaction).toHaveBeenCalledTimes(3);
       expect((prisma as any).adminAuditLog.create).toHaveBeenCalledTimes(3);
       expect(r.updated).toBe(120);
+    });
+      it('confirmJump chỉ có giá trị cho dòng đã xem: dòng nhảy vọt khác danh sách expectHeld (hoặc không gửi) vẫn bị giữ, không ghi gì', async () => {
+      const { prisma, svc } = make({ variations: [{ sku: 'A', productId: 'p1' }], products: [{ id: 'p1', soldExternal: 1000 }] });
+      const none = await svc.setSoldExternal([{ sku: 'A', count: 90000 }], { actorId: 'admin1', confirmJump: true });
+      expect(none.updated).toBe(0);
+      expect(none.held).toHaveLength(1);
+      const stale = await svc.setSoldExternal([{ sku: 'A', count: 90000 }], { actorId: 'admin1', confirmJump: true, expectHeld: [{ productId: 'p1', from: 300, to: 90000 }] });
+      expect(stale.updated).toBe(0);
+      expect((prisma as any).$transaction).not.toHaveBeenCalled();
+    });
+
+    it('vượt trần cột Int (mỗi dòng hoặc tổng các SKU cùng sản phẩm) → 400 trước khi ghi lô nào', async () => {
+      const { prisma, svc } = make({ variations: [{ sku: 'A', productId: 'p1' }, { sku: 'B', productId: 'p1' }], products: [{ id: 'p1', soldExternal: 0 }] });
+      await expect(svc.setSoldExternal([{ sku: 'A', count: 3e10 }], ACTOR)).rejects.toBeInstanceOf(BadRequestException);
+      await expect(svc.setSoldExternal([{ sku: 'A', count: 1.5e9 }, { sku: 'B', count: 1.5e9 }], { actorId: 'admin1', confirmJump: true })).rejects.toBeInstanceOf(BadRequestException);
+      expect((prisma as any).$transaction).not.toHaveBeenCalled();
+    });
+
+    it('SKU không khớp được trả về trong unknownSkus (không im lặng bỏ dòng)', async () => {
+      const { svc } = make({ variations: [{ sku: 'A', productId: 'p1' }], products: [{ id: 'p1', soldExternal: 0 }] });
+      const r = await svc.setSoldExternal([{ sku: 'A', count: 5 }, { sku: 'TYPO1', count: 9 }], ACTOR);
+      expect(r.updated).toBe(1);
+      expect(r.unknownSkus).toEqual(['TYPO1']);
+    });
+
+    it('số đang lưu đổi giữa lúc đọc và lúc ghi (updateMany count 0) → 409, không báo thành công', async () => {
+      const { prisma, svc } = make({ variations: [{ sku: 'A', productId: 'p1' }], products: [{ id: 'p1', soldExternal: 1000 }] });
+      (prisma as any).product.updateMany.mockResolvedValueOnce({ count: 0 });
+      await expect(svc.setSoldExternal([{ sku: 'A', count: 1200 }], ACTOR)).rejects.toBeInstanceOf(ConflictException);
     });
   });
 

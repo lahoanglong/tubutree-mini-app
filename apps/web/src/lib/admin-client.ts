@@ -520,11 +520,14 @@ export interface ImportSoldExternalResult {
   unchanged?: number;
   /** Có dòng thì KHÔNG dòng nào được ghi. Thiếu khi API cũ. */
   held?: HeldSoldChange[];
+  /** SKU không khớp phân loại nào (gõ sai?): các dòng này KHÔNG được ghi. Thiếu khi API cũ. */
+  unknownSkus?: string[];
 }
-export const importSoldExternal = (csv: string, confirmJump = false) =>
+/** `reviewed` = các dòng nhảy vọt admin đã xem; máy chủ chỉ chấp nhận xác nhận cho đúng các dòng này. */
+export const importSoldExternal = (csv: string, reviewed?: HeldSoldChange[]) =>
   apiFetch<ImportSoldExternalResult>('/admin/products/sold-external', {
     method: 'POST',
-    body: confirmJump ? { csv, confirmJump: true } : { csv },
+    body: reviewed ? { csv, confirmJump: true, expectHeld: reviewed.map((h) => ({ productId: h.productId, from: h.from, to: h.to })) } : { csv },
   });
 /** Nguồn số "đã bán" của từng sản phẩm: đơn trong app vs nhập tay từ sàn, kèm lần sửa số sàn gần nhất. Chỉ đọc. */
 export interface SoldSourceRow {

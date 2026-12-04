@@ -598,7 +598,7 @@ describe('POST /admin/products/sold-external — CSV đọc số chặt', () => 
         { sku: 'A1', count: 1250 },
         { sku: 'A2', count: 0 },
       ],
-      { actorId: 'admin1', confirmJump: undefined },
+      { actorId: 'admin1', confirmJump: undefined, expectHeld: undefined },
     );
   });
 
