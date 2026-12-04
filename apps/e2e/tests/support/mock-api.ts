@@ -459,6 +459,10 @@ export const test = base.extend<{ api: MockApi; visualCapture: void }>({
       });
       // Hồ sơ khách của ADMIN (ngăn kéo ở tab Đơn hàng, Người dùng, Chat CSKH) đọc hạn mức "Tặng thiện chí": mặc định chưa tặng lần nào hôm nay.
       api.fallback('GET', '/admin/users/:id/goodwill-credits', { perGrantMax: 200_000, dailyCap: 1_000_000, dailyUsed: 0, items: [] } satisfies GoodwillCreditList);
+      // Tab Sản phẩm (admin) tra nguồn số đã bán khi gõ từ khoá: mặc định không có sản phẩm khớp.
+      api.fallback('GET', '/admin/products/sold-sources', []);
+      // Tab Đánh giá (admin) hiện phễu đánh giá: mặc định cờ admin.review_funnel_enabled tắt như PROD (thẻ không vẽ gì).
+      api.fallback('GET', '/admin/reports/review-funnel', { enabled: false });
       // Tab Người dùng (admin, CSKH) đọc danh sách ca "Zalo đã thuộc tài khoản khác" cần gộp: mặc định chưa có ca nào (khối không vẽ gì).
       api.fallback('GET', '/admin/account-merge/cases', []);
       // Trang Admin của ADMIN đọc cả bảng cấu hình để biết mùa Noel (tab Noel, w58-02): mặc định chưa có dòng nào, tức mùa tắt.
