@@ -187,6 +187,15 @@ describe('ZnsOtpSender (TB-71)', () => {
     await expect(new ZnsOtpSender(zns(), '1').send(E164, CODE)).rejects.toBeInstanceOf(PhoneOtpSenderUnavailableError);
   });
 
+  it('W319b: HTTP 4xx không có mã Zalo là thất bại rõ ràng (ZNS đã từ chối, chưa gửi) → Unavailable, không phải "không rõ"', async () => {
+    for (const status of [400, 401, 403, 404, 422]) {
+      post.mockRejectedValue(Object.assign(new Error('bad'), { isAxiosError: true, response: { status, data: 'not json' } }));
+      await expect(new ZnsOtpSender(zns(), '1').send(E164, CODE)).rejects.toBeInstanceOf(PhoneOtpSenderUnavailableError);
+    }
+    post.mockRejectedValue(Object.assign(new Error('bad'), { isAxiosError: true, response: { status: 502, data: '' } }));
+    await expect(new ZnsOtpSender(zns(), '1').send(E164, CODE)).rejects.toBeInstanceOf(PhoneOtpDeliveryUncertainError);
+  });
+
   it('lỗi mạng hoặc thân không có error: KHÔNG rõ đã gửi chưa (giữ mã)', async () => {
     post.mockRejectedValue(new Error('ECONNRESET'));
     await expect(new ZnsOtpSender(zns(), '1').send(E164, CODE)).rejects.toBeInstanceOf(PhoneOtpDeliveryUncertainError);

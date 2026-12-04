@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { Logger } from '@nestjs/common';
 import { MssRequestError, type MssClient } from '../../integrations/mss/mss.client';
 import type { ZnsClient } from '../../integrations/zns/zns.client';
+import { znsRejectedHttpStatus } from '../../integrations/zns/zns-result';
 import { PhoneOtpDeliveryUncertainError, PhoneOtpSenderUnavailableError, type PhoneOtpSendResult, type PhoneOtpSender } from './phone-otp.sender';
 
 /**
@@ -100,6 +101,9 @@ export class ZnsOtpSender implements PhoneOtpSender {
     if (res.code === null) {
       // Không có mã Zalo: chưa cấu hình (chắc chắn chưa gửi) hoặc không có phản hồi (có thể đã gửi, đã tính phí).
       if (/chưa cấu hình/.test(res.reason)) throw new PhoneOtpSenderUnavailableError('ZNS chưa cấu hình');
+      // HTTP 4xx không kèm mã Zalo: ZNS đã từ chối (khoá/đường dẫn/yêu cầu sai), chắc chắn chưa gửi → hoàn lượt, không giữ mã như thể đã gửi.
+      const rejected = znsRejectedHttpStatus(res);
+      if (rejected !== null) throw new PhoneOtpSenderUnavailableError(`ZNS từ chối (HTTP ${rejected})`);
       throw new PhoneOtpDeliveryUncertainError('ZNS không rõ kết quả (không có phản hồi hợp lệ)');
     }
     if (res.retryable || ZNS_OA_WIDE_ERROR_CODES.has(res.code)) throw new PhoneOtpSenderUnavailableError(`ZNS không gửi được (mã ${res.code})`);
