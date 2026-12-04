@@ -1665,6 +1665,17 @@ describe('AffiliateService.requestPayout (money safety)', () => {
       expect(updateMany).not.toHaveBeenCalled();
     });
 
+    it('W319c: tài khoản chỉ-OTP (zaloId null) không đăng ký CTV được: BadRequest, không đổi vai trò', async () => {
+      const prisma = withUserLockTx({
+        user: {
+          findUniqueOrThrow: jest.fn().mockResolvedValue({ id: 'u1', role: 'CUSTOMER', zaloId: null, phone: '0900000001', phoneVerifiedAt: new Date(), referralCode: 'R', affiliateRevokedAt: null, walletBalance: 0 }),
+          update: jest.fn(),
+        },
+      });
+      await expect(svcOf(prisma).register('u1')).rejects.toThrow(/chỉ đăng nhập bằng mã SMS/);
+      expect(prisma.user.update as jest.Mock).not.toHaveBeenCalled();
+    });
+
     it('register: có dấu → 403; getMe canRegister=false', async () => {
       const mk = (affiliateRevokedAt: Date | null) =>
         withUserLockTx({

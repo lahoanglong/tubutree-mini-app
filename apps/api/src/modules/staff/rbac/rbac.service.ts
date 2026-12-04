@@ -4,6 +4,7 @@ import type { User, UserRole } from '@prisma/client';
 import { PrismaService } from '../../../prisma/prisma.service';
 import { recordUserAdminEvent } from '../../../common/user-admin-events';
 import { maskPhone } from '../../../common/mask-pii';
+import { OTP_ONLY_ROLE_MESSAGE, isOtpOnlyAccount } from '../../../common/real-user';
 import { LAST_ADMIN_MESSAGE, assertAnotherActiveAdmin, lockAdminRoster } from '../../../common/admin-roster';
 import { throwIfLockBusy } from '../../../common/lock-busy';
 import { STAFF_PERMISSIONS, isStaffPermission, type StaffPermission } from '../../../common/staff-permissions';
@@ -77,6 +78,8 @@ export class RbacService {
     if (!user.phone) return { user, changed: false };
     // SĐT tự nhập trên web (`phoneVerifiedAt === null`) chỉ dùng cho liên hệ thu gom/giao hàng: không bao giờ nâng quyền dù qua đăng nhập hay addGrant.
     if (user.phoneVerifiedAt === null) return { user, changed: false };
+    // Tài khoản chỉ có OTP SĐT (zaloId null, không Zalo, không email) không bao giờ được nâng: SIM tái cấp hay số gõ nhầm không được thành nhân viên. Lời mời vào addGrant bị từ chối sớm; đây là chốt thứ hai cho grant đã có từ trước.
+    if (isOtpOnlyAccount(user)) return { user, changed: false };
     if (!('$transaction' in db)) return this.raiseFromGrants(user, db, actorId, reason);
     const peek = await db.roleGrant.findMany({
       where: { phone: user.phone, ...activeGrantWhere() },
@@ -171,6 +174,8 @@ export class RbacService {
       }
       // SĐT tự gõ trên Web (`phoneVerifiedAt === null`) không phải chủ SĐT đã xác minh: coi như chưa có tài khoản xác minh
       // để kẻ chiếm SĐT trước không bị nâng nhầm lên STAFF/ADMIN khi admin mời nhân sự mới.
+      //       // Tài khoản chỉ-OTP: từ chối rõ ràng (không để lời mời treo mãi: đăng nhập Zalo của người đó không nhận được số này, xem OTP_ONLY_ROLE_MESSAGE).
+      if (rawUser && rawUser.phoneVerifiedAt !== null && rawUser.role === 'CUSTOMER' && isOtpOnlyAccount(rawUser)) throw new BadRequestException(OTP_ONLY_ROLE_MESSAGE);
       const user = rawUser && rawUser.phoneVerifiedAt !== null ? rawUser : null;
       // Quyền quản trị là quyền toàn hệ thống: ai sau này đăng nhập bằng số này cũng thành ADMIN nếu lời mời còn treo, nên chỉ cấp cho người đã có tài khoản.
       if (!user && role === 'ADMIN') {
