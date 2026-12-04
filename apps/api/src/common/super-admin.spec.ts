@@ -129,9 +129,36 @@ describe('5 thao tác tiền lương qua HTTP: @SuperAdminOnly', () => {
     expect(prisma.user.findUnique).not.toHaveBeenCalled();
   });
 
-  it('recompute (không thuộc 5 thao tác) vẫn mở cho ADMIN thường khi env có số', async () => {
+  const RC = '/admin/payroll/s1/recompute?year=2026&month=11';
+  it('env có số: recompute KHÔNG reprice vẫn mở cho ADMIN thường', async () => {
     process.env.STAFF_SUPER_ADMIN_PHONES = A;
-    expect((await hit('POST', '/admin/payroll/s1/recompute?year=2026&month=11', {}, 'plain')).status).not.toBe(403);
+    expect((await hit('POST', RC, {}, 'plain')).status).not.toBe(403);
+    expect((await hit('POST', `${RC}&reprice=0`, {}, 'plain')).status).not.toBe(403);
+    expect(payroll.recomputeStaffMonth).toHaveBeenCalledTimes(2);
+  });
+
+  it.each(['1', 'true'])('env có số: ADMIN thường reprice=%s → 403, service không bị gọi', async (v) => {
+    process.env.STAFF_SUPER_ADMIN_PHONES = A;
+    expect((await hit('POST', `${RC}&reprice=${v}`, {}, 'plain')).status).toBe(403);
+    expect((await hit('POST', `${RC}&reprice=${v}`, {}, 'unverified')).status).toBe(403);
+    expect(payroll.recomputeStaffMonth).not.toHaveBeenCalled();
+  });
+
+  it('env có số: super admin reprice=1 qua, và service nhận reprice=true', async () => {
+    process.env.STAFF_SUPER_ADMIN_PHONES = A;
+    expect((await hit('POST', `${RC}&reprice=1`, {}, 'boss')).status).not.toBe(403);
+    expect(payroll.recomputeStaffMonth).toHaveBeenCalledWith('s1', 2026, 11, { reprice: true });
+  });
+
+  it('env rỗng: ADMIN thường reprice=1 như cũ, không đọc DB', async () => {
+    expect((await hit('POST', `${RC}&reprice=1`, {}, 'plain')).status).not.toBe(403);
+    expect(prisma.user.findUnique).not.toHaveBeenCalled();
+    expect(payroll.recomputeStaffMonth).toHaveBeenCalledWith('s1', 2026, 11, { reprice: true });
+  });
+
+  it('reprice lặp (?reprice=0&reprice=1) vẫn bị kiểm', async () => {
+    process.env.STAFF_SUPER_ADMIN_PHONES = A;
+    expect((await hit('POST', `${RC}&reprice=0&reprice=1`, {}, 'plain')).status).toBe(403);
   });
 
   it('GET /admin/payroll/capabilities trả restricted + isSuperAdmin', async () => {

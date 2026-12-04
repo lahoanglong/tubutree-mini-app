@@ -55,5 +55,19 @@ export class SuperAdminGuard implements CanActivate {
   }
 }
 
+/** Chỉ kiểm super admin khi request đặt `reprice=1|true` (định giá lại cả ngày đã tính); không có thì qua như cũ. */
+@Injectable()
+export class SuperAdminOnRepriceGuard extends SuperAdminGuard {
+  override async canActivate(context: ExecutionContext): Promise<boolean> {
+    const q = context.switchToHttp().getRequest<{ query?: { reprice?: unknown } }>().query?.reprice;
+    const on = (v: unknown) => v === '1' || v === 'true';
+    if (!(Array.isArray(q) ? q.some(on) : on(q))) return true;
+    return super.canActivate(context);
+  }
+}
+
 /** Gắn lên route tiền lương nhạy cảm: đổi đơn giá, điều chỉnh, mở lại, chốt, đánh dấu đã trả. */
 export const SuperAdminOnly = () => applyDecorators(UseGuards(SuperAdminGuard));
+
+/** Như @SuperAdminOnly nhưng chỉ khi request có `reprice=1`. */
+export const SuperAdminOnReprice = () => applyDecorators(UseGuards(SuperAdminOnRepriceGuard));

@@ -1,6 +1,6 @@
 import { Body, Controller, Get, Param, Post, Put, Query } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
-import { SuperAdminOnly } from '../../../common/super-admin';
+import { SuperAdminOnly, SuperAdminOnReprice } from '../../../common/super-admin';
 import { Roles } from '../../../common/decorators/roles.decorator';
 import { CurrentUser } from '../../../common/decorators/current-user.decorator';
 import { PayrollService } from './payroll.service';
@@ -51,6 +51,7 @@ export class AdminPayrollController {
    * dùng khi đơn giá bị nhập sai và quản lý cố ý định giá lại. Mặc định KHÔNG reprice: đổi đơn
    * giá không được âm thầm tính lại công đã làm xong (xem PayrollService.recomputeDayIn).
    */
+  @SuperAdminOnReprice()
   @Post('payroll/:staffId/recompute')
   recompute(@Param('staffId') staffId: string, @Query() query: RecomputePayrollQuery) {
     const { y, m } = parseYearMonth(query.year, query.month);
