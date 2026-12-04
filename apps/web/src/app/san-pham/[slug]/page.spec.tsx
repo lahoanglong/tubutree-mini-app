@@ -31,14 +31,25 @@ vi.mock('@/lib/api', async (importOriginal) => ({
   getProduct: async () => api.product,
 }));
 // Bản giả giữ đúng chỗ của `beforeActions` trong AddToCart thật: sau chip và Số lượng, trước hai nút mua.
-vi.mock('@/components/add-to-cart', () => ({
-  default: ({ beforeActions }: { beforeActions?: import('react').ReactNode }) => (
-    <div data-testid="add-to-cart">
-      {beforeActions}
-      <div data-testid="add-to-cart-actions" />
-    </div>
-  ),
-}));
+vi.mock('@/components/add-to-cart', async () => {
+  const { usePdpSelection } = await import('@/components/pdp-selection');
+  return {
+    default: function MockAddToCart({ beforeActions, refillPair }: { beforeActions?: import('react').ReactNode; refillPair?: { variationId: string } | null }) {
+      const sel = usePdpSelection();
+      return (
+        <div data-testid="add-to-cart" data-refill-pair={refillPair?.variationId ?? undefined}>
+          {refillPair && (
+            <button type="button" data-testid="mock-pick-refill" onClick={() => sel?.setRefillPrice(sel.refillPrice == null ? 890_000 : null)}>
+              chip
+            </button>
+          )}
+          {beforeActions}
+          <div data-testid="add-to-cart-actions" />
+        </div>
+      );
+    },
+  };
+});
 vi.mock('@/lib/core-http', () => ({
   coreHttp: {
     get: async (path: string) => {
@@ -1440,6 +1451,74 @@ describe('/san-pham/[slug] — khối Hỏi nhanh · Cùng danh mục · Bản R
       heading: 'Bản Refill tiết kiệm',
       link: 'Túi Refill dầu gội bồ kết 5L · tiết kiệm 500.000đ',
       faq: 'Có: Túi Refill dầu gội bồ kết 5L, tiết kiệm 500.000đ so với mua chai cùng lượng.',
+    });
+  });
+
+  describe('cờ catalog.refill_variant_ui_enabled (W301b)', () => {
+    const FLAGS_ON = { freeshipThreshold: 199000, subscribeDiscountPct: 0.12, refillFirstEnabled: true, refillVariantUiEnabled: true };
+    const pairOf = (c: Element) => c.querySelector('[data-testid="add-to-cart"]')?.getAttribute('data-refill-pair') ?? null;
+
+    it('cờ TẮT: không chip (AddToCart không nhận cặp), thẻ/FAQ/liên kết nêu số tiết kiệm như trước', async () => {
+      api.product = BOTTLE;
+      api.refillPairs = { p1: CHEAP_PACK };
+      const c = await mount();
+      expect(pairOf(c)).toBeNull();
+      expect(c.querySelector('button[data-mode="refill"]')).not.toBeNull();
+      expect(refillTexts(c).link).toContain('tiết kiệm 500.000đ');
+      expect(refillTexts(c).faq).toContain('tiết kiệm 500.000đ');
+    });
+
+    it('chỉ bật một trong hai cờ: vẫn không chip', async () => {
+      api.product = BOTTLE;
+      api.refillPairs = { p1: CHEAP_PACK };
+      api.config = { ...FLAGS_ON, refillFirstEnabled: false };
+      expect(pairOf(await mount())).toBeNull();
+      api.config = { ...FLAGS_ON, refillVariantUiEnabled: false };
+      expect(pairOf(await mount())).toBeNull();
+    });
+
+    it('cờ BẬT + có cặp còn hàng: AddToCart nhận cặp; dải bỏ nút "Túi Refill" nhưng link trang gói vẫn trong HTML; FAQ, liên kết, JSON-LD KHÔNG nêu số tiết kiệm', async () => {
+      api.product = BOTTLE;
+      api.refillPairs = { p1: CHEAP_PACK };
+      api.config = FLAGS_ON;
+      const c = await mount();
+      expect(pairOf(c)).toBe('v-refill');
+      expect(c.querySelector('button[data-mode="refill"]')).toBeNull();
+      expect(c.querySelector('a[data-testid="pdp-refill-landing"]')?.getAttribute('href')).toBe('/tiet-kiem-refill');
+      expect(refillTexts(c)).toEqual({ heading: 'Bản Refill', link: 'Túi Refill dầu gội bồ kết 5L', faq: 'Có: Túi Refill dầu gội bồ kết 5L.' });
+      expect(JSON.stringify(lds(c))).not.toMatch(/tiết kiệm/);
+    });
+
+    it('chip được chọn: dải cách mua bỏ mục "Định kỳ" (của chai); bỏ chọn chip thì mục hiện lại', async () => {
+      api.product = BOTTLE;
+      api.refillPairs = { p1: CHEAP_PACK };
+      api.config = FLAGS_ON;
+      const c = await mount();
+      expect(c.querySelector('button[data-mode="subscribe"]')).not.toBeNull();
+      click(c.querySelector('[data-testid="mock-pick-refill"]'));
+      await flush();
+      expect(c.querySelector('button[data-mode="subscribe"]')).toBeNull();
+      click(c.querySelector('[data-testid="mock-pick-refill"]'));
+      await flush();
+      expect(c.querySelector('button[data-mode="subscribe"]')).not.toBeNull();
+    });
+
+    it('cờ BẬT nhưng gói hết hàng: không chip', async () => {
+      api.product = BOTTLE;
+      api.refillPairs = { p1: { ...CHEAP_PACK, inStock: false } };
+      api.config = FLAGS_ON;
+      expect(pairOf(await mount())).toBeNull();
+    });
+
+    it('cờ BẬT nhưng gian hàng tạm nghỉ: không chip', async () => {
+      api.product = {
+        ...BOTTLE,
+        fulfilment: 'MERCHANT',
+        fulfiller: { kind: 'UNAVAILABLE', reason: 'STORE_PAUSED', name: 'Gốm Minh An', shippingFee: null, freeShipFrom: null },
+      };
+      api.refillPairs = { p1: CHEAP_PACK };
+      api.config = FLAGS_ON;
+      expect(pairOf(await mount())).toBeNull();
     });
   });
 

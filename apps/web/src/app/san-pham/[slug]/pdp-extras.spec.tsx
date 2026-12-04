@@ -137,6 +137,31 @@ describe('PdpCoupons (dòng "Ưu đãi ›" mở hộp thoại mã)', () => {
     expect(unnamedControls(container)).toEqual([]);
     expect(smallTouchTargets(container)).toEqual([]);
   });
+  it('chip Refill đang chọn (refillPrice có giá trị): ẩn dòng Ưu đãi của chai; bỏ chọn chip thì dòng hiện lại (W301b)', async () => {
+    mocks.http.get.mockResolvedValue([coupon('ALL', { type: 'PERCENT', value: 10, maxDiscount: 30000, minOrder: 100000 })]);
+    function Toggle() {
+      const sel = usePdpSelection();
+      return (
+        <button type="button" data-testid="toggle-refill" onClick={() => sel?.setRefillPrice(sel.refillPrice == null ? 890_000 : null)}>
+          t
+        </button>
+      );
+    }
+    const { container } = mount(
+      <>
+        <Toggle />
+        <PdpCoupons productId="p1" product={COUPON_PRODUCT} />
+      </>,
+    );
+    await flush();
+    expect(rowButton(container)).toBeTruthy();
+    click(container.querySelector('[data-testid="toggle-refill"]'));
+    await flush();
+    expect(Array.from(container.querySelectorAll('[role="button"]')).some((b) => b.textContent?.includes('Ưu đãi'))).toBe(false);
+    click(container.querySelector('[data-testid="toggle-refill"]'));
+    await flush();
+    expect(rowButton(container)).toBeTruthy();
+  });
   it('đã đăng nhập, ví mã chưa về: giữ chỗ 44px (không thả rồi chèn lại); về rỗng thì thả', async () => {
     let resolve!: (v: unknown) => void;
     mocks.http.get.mockReturnValue(new Promise((r) => (resolve = r)));

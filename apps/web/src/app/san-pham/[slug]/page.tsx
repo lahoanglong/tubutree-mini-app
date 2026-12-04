@@ -190,7 +190,8 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
   const hasCompare = compareRows(compare) !== null;
   // Hỏi–đáp chỉ từ chữ đang có trên trang: Thành phần, dòng Cách dùng của khối Nguồn gốc & cách dùng, thẻ gói Refill. Gian hàng chưa nhận đơn thì
   // thẻ gói Refill không vẽ, nên câu hỏi và liên kết Refill cũng không có (không nêu số tiết kiệm mà trang không hiện).
-  const shownRefill = unavailableText ? null : refillOffer;
+  // Cờ chip bật (W301b): số tiết kiệm chỉ do chip nêu, theo phân loại đang chọn; hỏi–đáp và liên kết ở đây giữ câu hỏi và lối sang gói nhưng không nêu số (một nguồn số).
+  const shownRefill = unavailableText ? null : refillAsChip && refillOffer ? { ...refillOffer, comparison: null } : refillOffer;
   const linkFaq = pdpGeneratedFaq({
     name: product.name,
     ingredients: product.ingredients,

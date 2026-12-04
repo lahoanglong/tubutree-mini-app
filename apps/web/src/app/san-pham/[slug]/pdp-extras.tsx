@@ -240,6 +240,8 @@ export function PdpShippingRow({ children, pressable = true }: { children: React
  */
 export function PdpCoupons({ productId, product, divider = true }: { productId: string; product: PointsEarnProduct; divider?: boolean }) {
   const phase = useAuthPhase();
+  // Chip Refill đang chọn (W301b): mã giảm giá này là của chai, không áp cho gói nên ẩn để khỏi nêu ưu đãi không dùng được.
+  const refillChosen = usePdpSelection()?.refillPrice != null;
   const couponsQ = useQuery({ ...couponsQuery(coreHttp), enabled: phase === 'authenticated' });
   const pricing = usePdpPricing(product);
   const amount = offerAmount(pricing.unit, pricing.quantity, pricing.isFlash);
@@ -256,6 +258,7 @@ export function PdpCoupons({ productId, product, divider = true }: { productId: 
       /* chế độ riêng tư hoặc bị chặn: bỏ qua, chỉ mất việc giữ chỗ lần sau */
     }
   }, [settled, hasOffers]);
+  if (refillChosen) return null;
   if (list.length === 0) {
     const slotMask = phase === 'authenticated' ? 'hint' : 'restoring';
     return offersSlotNeeded(phase, couponsQ.isPending) ? (

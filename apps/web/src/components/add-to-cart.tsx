@@ -684,6 +684,21 @@ export default function AddToCart({
           // Khách chưa đăng nhập chỉ có giỏ khách (đã có ngay, không chờ mạng): bảng Mua ngay không giữ dải ghi chú trống. Đang khôi phục phiên hay mất mạng tạm thời thì giỏ vẫn có thể về.
           cartMayArrive={phase !== 'guest'}
           unitOn={unitOn}
+          refillChip={
+            refillChip
+              ? {
+                  label: refillChip.label,
+                  price: refillChip.price,
+                  onPick: (variationId) => {
+                    userPicked.current = true;
+                    const bottleId = variationId ?? selectedId;
+                    setSelectedId(bottleId);
+                    setRefillPickedFor(bottleId);
+                    setSheetMode(null);
+                  },
+                }
+              : null
+          }
           onConfirm={(v, quantity) => confirmVariation(v.id, quantity)}
         />
       )}
