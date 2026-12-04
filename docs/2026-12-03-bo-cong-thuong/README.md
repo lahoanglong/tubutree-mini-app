@@ -1,5 +1,7 @@
 # Thông báo website với Bộ Công Thương: bản cập nhật 03/12/2026
 
+Bảng việc theo thứ tự cho chủ: [../2026-12-04-ho-so-bct/README.md](../2026-12-04-ho-so-bct/README.md).
+
 Soạn cho chủ Tubu Tree. Đây không phải tư vấn pháp lý. Chữ pháp lý trong web và Mini App vẫn là bản nháp chờ chủ duyệt.
 Session KHÔNG tạo tài khoản và KHÔNG nộp hồ sơ trên online.gov.vn. Đó là việc của chủ (tài khoản, giấy tờ, chữ ký số).
 
