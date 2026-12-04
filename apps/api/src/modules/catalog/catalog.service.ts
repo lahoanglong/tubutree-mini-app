@@ -7,11 +7,12 @@ import {
   inferCatalogBrandFromTitle,
   isGenericCatalogBrand,
   PRODUCT_SLUGS_LIST_MAX, PRODUCT_FACETS, parseFacetList, productFacetKeys, type ProductFacetKeys, type ProductFacetKind } from '@tubutree/shared-types';
-import { BadRequestException, Injectable, Logger, NotFoundException, Optional } from '@nestjs/common';
+import { BadRequestException, ConflictException, Injectable, Logger, NotFoundException, Optional } from '@nestjs/common';
 import { Cron } from '@nestjs/schedule';
 import { Prisma, type Category } from '@prisma/client';
 import { CARD_PRODUCT_SELECT, CARD_VARIATION_SELECT, cardInStock, withCoverImages } from './card-select';
 import { returnedByVariation, type DeliveredItemRow } from './sold-returns';
+import { SOLD_EXTERNAL_AUDIT_ACTION, SOLD_EXTERNAL_MAX, jumpOf, type HeldSoldChange, type SoldJump, type SoldSourceRow } from './sold-external-guard';
 import { VARIATION_ORDER_BY, cardPriceWithFlash, cardPrices, sortVariationsByPrice, type FlashOffer } from './variation-order';
 import { activeFlashWhere, isStillDiscounted } from '../flash-sale/flash-active';
 import { PrismaService } from '../../prisma/prisma.service';
@@ -1636,14 +1637,27 @@ export class CatalogService {
 
   /**
    * Admin nhập tổng đã bán từ sàn ngoài theo SKU (variation.sku → product.soldExternal).
-   * Trước đây findUnique+update TUẦN TỰ từng dòng — N+1 thật khi admin đối soát vài nghìn SKU
-   * (hàng nghìn round-trip DB nối tiếp nhau). Fix: gom 1 findMany rồi cập nhật theo lô qua
-   * $transaction, ~50 dòng/lô để không gửi 1 transaction khổng lồ.
+   * Gom 1 findMany SKU + 1 findMany số đang lưu rồi cập nhật theo lô qua $transaction (~50 dòng/lô).
+   *
+   * Số này do người nhập tay và không ai đối chiếu, nên:
+   *  - số âm / không hữu hạn → 400 (không bỏ im lặng một dòng có dữ liệu);
+   *  - bước nhảy so với số đang lưu (xem sold-external-guard) bị GIỮ, không ghi dòng nào, trả `held` để admin xem rồi gửi lại
+   *    với `confirmJump: true`;
+   *  - mỗi lô ghi một dòng `admin_audit_logs` (SOLD_EXTERNAL_SET: ai, lúc nào, từng sản phẩm từ → thành) CÙNG transaction với
+   *    lần ghi số, nên không có số đổi mà thiếu dấu vết. Dòng không đổi số không ghi gì.
    */
-  async setSoldExternal(rows: { sku: string; count: number }[]): Promise<{ updated: number }> {
+  async setSoldExternal(
+    rows: { sku: string; count: number }[],
+    opts: { actorId: string; confirmJump?: boolean; expectHeld?: { productId: string; from: number; to: number }[] },
+  ): Promise<{ updated: number; unchanged: number; held: HeldSoldChange[]; unknownSkus: string[] }> {
     const BATCH_SIZE = 50;
-    const valid = rows.filter((r) => r.sku && Number.isFinite(r.count) && r.count >= 0);
-    if (valid.length === 0) return { updated: 0 };
+    const bad = rows.filter((r) => !r.sku || !Number.isFinite(r.count) || r.count < 0 || r.count > SOLD_EXTERNAL_MAX);
+    if (bad.length > 0) {
+      const shown = bad.slice(0, 10).map((r) => r.sku || '(thiếu SKU)').join(', ');
+      throw new BadRequestException(`Số đã bán phải là số từ 0 đến ${SOLD_EXTERNAL_MAX.toLocaleString('en-US')} và có SKU: kiểm ${shown}${bad.length > 10 ? '…' : ''}. Chưa ghi dòng nào.`);
+    }
+    const valid = rows;
+    if (valid.length === 0) return { updated: 0, unchanged: 0, held: [], unknownSkus: [] };
 
     // Cùng một SKU hai dòng là nhập nhầm (dán đôi): cộng dồn sẽ nhân đôi số đã bán. Chỉ SKU khác nhau của cùng sản phẩm mới cộng dồn.
     const seen = new Set<string>();
@@ -1663,21 +1677,116 @@ export class CatalogService {
 
     // Nhiều SKU cùng một sản phẩm: cộng dồn rồi ghi một lần, không để dòng cuối đè các dòng trước.
     const totalByProduct = new Map<string, number>();
+    const skusByProduct = new Map<string, string[]>();
+    const unknownSkus: string[] = [];
     for (const r of valid) {
       const productId = productIdBySku.get(r.sku);
-      if (!productId) continue;
+      if (!productId) {
+        unknownSkus.push(r.sku);
+        continue;
+      }
       totalByProduct.set(productId, (totalByProduct.get(productId) ?? 0) + Math.floor(r.count));
+      skusByProduct.set(productId, [...(skusByProduct.get(productId) ?? []), r.sku]);
     }
-    const entries = [...totalByProduct];
+    const tooBig = [...totalByProduct].filter(([, total]) => total > SOLD_EXTERNAL_MAX);
+    if (tooBig.length > 0) {
+      throw new BadRequestException(`Tổng số đã bán của một sản phẩm không được quá ${SOLD_EXTERNAL_MAX.toLocaleString('en-US')} (cộng các SKU cùng sản phẩm). Chưa ghi dòng nào.`);
+    }
+    if (totalByProduct.size === 0) return { updated: 0, unchanged: 0, held: [], unknownSkus };
+
+    const current = await this.prisma.product.findMany({
+      where: { id: { in: [...totalByProduct.keys()] } },
+      select: { id: true, name: true, soldExternal: true },
+    });
+    const currentById = new Map(current.map((p) => [p.id, p]));
+    const changes: { productId: string; name: string; skus: string[]; from: number; to: number; jump: SoldJump | null }[] = [];
+    let unchanged = 0;
+    for (const [productId, to] of totalByProduct) {
+      const row = currentById.get(productId);
+      if (!row) continue; // sản phẩm bị xoá giữa hai lần đọc
+      if (row.soldExternal === to) {
+        unchanged++;
+        continue;
+      }
+      changes.push({ productId, name: row.name, skus: skusByProduct.get(productId) ?? [], from: row.soldExternal, to, jump: jumpOf(row.soldExternal, to) });
+    }
+    const held = changes.filter((c) => c.jump !== null);
+    // Xác nhận chỉ có giá trị cho đúng những dòng admin đã xem: dòng nhảy vọt MỚI xuất hiện (admin khác vừa sửa, số đang lưu đổi) thì giữ lại lần nữa.
+    const reviewed = new Set((opts.expectHeld ?? []).map((e) => `${e.productId}|${e.from}|${e.to}`));
+    const unreviewed = opts.confirmJump === true ? held.filter((c) => !reviewed.has(`${c.productId}|${c.from}|${c.to}`)) : held;
+    if (unreviewed.length > 0) {
+      return {
+        updated: 0,
+        unchanged,
+        held: held.map((c) => ({ productId: c.productId, name: c.name, skus: c.skus, from: c.from, to: c.to, jump: c.jump as SoldJump })),
+        unknownSkus,
+      };
+    }
 
     let updated = 0;
-    for (let i = 0; i < entries.length; i += BATCH_SIZE) {
-      const ops = entries
-        .slice(i, i + BATCH_SIZE)
-        .map(([productId, total]) => this.prisma.product.update({ where: { id: productId }, data: { soldExternal: total } }));
-      await this.prisma.$transaction(ops);
-      updated += ops.length;
+    for (let i = 0; i < changes.length; i += BATCH_SIZE) {
+      const batch = changes.slice(i, i + BATCH_SIZE);
+      const results = await this.prisma.$transaction([
+        // Chỉ ghi khi số đang lưu vẫn là số đã đọc: import khác chen giữa thì không đè mù, sổ không ghi `from` sai.
+        ...batch.map((c) => this.prisma.product.updateMany({ where: { id: c.productId, soldExternal: c.from }, data: { soldExternal: c.to } })),
+        this.prisma.adminAuditLog.create({
+          data: {
+            actorId: opts.actorId,
+            action: SOLD_EXTERNAL_AUDIT_ACTION,
+            targetType: 'PRODUCT',
+            targetIds: batch.map((c) => c.productId),
+            payload: { confirmedJump: opts.confirmJump === true, changes: batch.map((c) => ({ productId: c.productId, skus: c.skus, from: c.from, to: c.to, jump: c.jump })) },
+          },
+        }),
+      ]);
+      const lost = results.slice(0, batch.length).filter((r) => (r as { count: number }).count !== 1).length;
+      if (lost > 0) {
+        throw new ConflictException(`Có ${lost} sản phẩm vừa được sửa bởi lần nhập khác nên không ghi đè. Đã ghi ${updated + batch.length - lost} sản phẩm trước đó; mở lại số hiện tại rồi nhập lại phần còn lại.`);
+      }
+      updated += batch.length;
     }
-    return { updated };
+    return { updated, unchanged, held: [], unknownSkus };
+  }
+
+  /**
+   * Nguồn của số "đã bán" cho admin: phần đến từ đơn trong app (`soldApp`, cron 03:00) và phần nhập tay từ sàn (`soldExternal`),
+   * kèm lần sửa số sàn gần nhất (ai, lúc nào, từ → thành). Tìm theo tên hoặc SKU, tối đa 20 sản phẩm. Chỉ đọc.
+   */
+  async soldSources(q: string): Promise<SoldSourceRow[]> {
+    const term = q.trim();
+    if (term.length < 2) return [];
+    const products = await this.prisma.product.findMany({
+      where: { OR: [{ name: { contains: term, mode: 'insensitive' } }, { variations: { some: { sku: { contains: term, mode: 'insensitive' } } } }] },
+      select: { id: true, name: true, soldApp: true, soldExternal: true },
+      orderBy: { name: 'asc' },
+      take: 20,
+    });
+    if (products.length === 0) return [];
+    const ids = products.map((p) => p.id);
+    const logs = await this.prisma.adminAuditLog.findMany({
+      where: { action: SOLD_EXTERNAL_AUDIT_ACTION, targetIds: { hasSome: ids } },
+      orderBy: { createdAt: 'desc' },
+      take: 200,
+      select: { actorId: true, createdAt: true, payload: true },
+    });
+    const lastByProduct = new Map<string, { actorId: string; at: Date; from: number; to: number }>();
+    for (const log of logs) {
+      const changes = (log.payload as { changes?: { productId: string; from: number; to: number }[] } | null)?.changes ?? [];
+      for (const c of changes) if (ids.includes(c.productId) && !lastByProduct.has(c.productId)) lastByProduct.set(c.productId, { actorId: log.actorId, at: log.createdAt, from: c.from, to: c.to });
+    }
+    const actorIds = [...new Set([...lastByProduct.values()].map((v) => v.actorId))];
+    const actors = actorIds.length ? await this.prisma.user.findMany({ where: { id: { in: actorIds } }, select: { id: true, fullName: true } }) : [];
+    const nameOf = new Map(actors.map((u) => [u.id, u.fullName]));
+    return products.map((p) => {
+      const last = lastByProduct.get(p.id);
+      return {
+        productId: p.id,
+        name: p.name,
+        soldApp: p.soldApp,
+        soldExternal: p.soldExternal,
+        total: p.soldApp + p.soldExternal,
+        lastExternalChange: last ? { at: last.at.toISOString(), by: nameOf.get(last.actorId) ?? null, from: last.from, to: last.to } : null,
+      };
+    });
   }
 }

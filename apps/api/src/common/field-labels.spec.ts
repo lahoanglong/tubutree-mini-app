@@ -133,6 +133,7 @@ const COMMON_LABEL_OK: Record<string, Record<string, string>> = {
   RestockPlanQuery: { q: 'ô tìm SKU, tên sản phẩm hoặc nhà cung cấp ở tab Kế hoạch nhập hàng (/admin/doi-soat-kho), lỗi ghi "Từ khoá"' },
   ReturnRequestsQuery: { q: 'ô tìm kiếm ghi "Từ khoá"' },
   StorefrontAdminListQueryDto: { q: 'ô tìm kiếm ghi "Từ khoá"' },
+  SoldSourcesQuery: { q: 'ô tìm tên hoặc SKU ở thẻ Nguồn số đã bán, lỗi ghi "Từ khoá"' },
   SuggestQuery: { q: 'ô tìm kiếm ghi "Từ khoá"' },
 };
 

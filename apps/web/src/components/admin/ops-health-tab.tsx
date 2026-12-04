@@ -28,6 +28,7 @@ import { PANCAKE_FORBIDDEN_GUIDE, pancakeStaleGuideText } from './pancake-sync';
 import { BTN_DANGER_OUTLINE, BTN_SECONDARY, BTN_XS_SECONDARY, Notice, ScrollRegion, LoadError, ToneBadge } from './ui';
 import { actionErrorText } from '@/lib/admin-error-text';
 import { failingCronJobs, recomputeSoldMessage } from './ops-health-crons';
+import { SoldExternalPanel } from './sold-external-panel';
 import {
   formatVital,
   getClientVitals,
@@ -455,6 +456,7 @@ export function OpsHealthTab({ onOpenOrder, isAdmin = true }: { onOpenOrder?: (c
           </button>
         </div>
       </section>
+      {isAdmin && <SoldExternalPanel />}
     </div>
   );
 }

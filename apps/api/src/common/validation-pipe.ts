@@ -163,6 +163,8 @@ export const FIELD_LABELS: Record<string, string> = {
   scent: 'Hương',
   use: 'Công dụng',
   confirmProductMatch: 'Xác nhận ảnh đúng sản phẩm',
+  confirmJump: 'Xác nhận số đã bán thay đổi lớn',
+  expectHeld: 'Các dòng số đã bán đã xem',
   faqs: 'Câu hỏi thường gặp',
   flashPrice: 'Giá giờ vàng',
   freeShipFrom: 'Miễn phí vận chuyển từ',

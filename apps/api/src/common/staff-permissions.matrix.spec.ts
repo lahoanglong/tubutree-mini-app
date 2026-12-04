@@ -330,6 +330,7 @@ const EXPECTED: Record<string, Access> = {
   'POST /admin/products/recompute-sold': ADMIN_ONLY,
   'GET /admin/products/search': [MARKETING],
   'POST /admin/products/sold-external': ADMIN_ONLY,
+  'GET /admin/products/sold-sources': ADMIN_ONLY,
   'DELETE /admin/promotions/:id': ADMIN_ONLY,
   'PATCH /admin/promotions/:id': ADMIN_ONLY,
   'GET /admin/support-chat/bridge': [CSKH],
