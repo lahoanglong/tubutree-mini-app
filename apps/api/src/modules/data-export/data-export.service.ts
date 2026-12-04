@@ -89,7 +89,9 @@ export class DataExportService {
           select: { id: true, productId: true, orderId: true, rating: true, comment: true, isVisible: true, createdAt: true },
         });
         const pointsTransactions = await tx.pointsTransaction.findMany({
-          where: { userId },
+          // Cùng bộ lọc với lịch sử điểm trong app (loyalty.service getPointsTransactions): ORDER_REVERSED delta 0 chỉ là dấu "đã xử lý", không phải biến động
+          // điểm, và không được ăn vào trần số dòng.
+          where: { userId, NOT: { delta: 0, reason: { startsWith: 'ORDER_REVERSED:' } } },
           orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
           take: cap.pointsTransactions + 1,
           select: { delta: true, reason: true, refType: true, refId: true, lot: true, expiresAt: true, createdAt: true },

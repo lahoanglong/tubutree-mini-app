@@ -96,13 +96,19 @@ describe('DataExportService', () => {
     for (const leaked of ['Khách B', 'B-street', 'B-1', 'của B', '0900000002', 'b@x.vn', '9999', 'cây B']) expect(json).not.toContain(leaked);
   });
 
+  it('lịch sử điểm bỏ dòng ORDER_REVERSED delta 0 như trong app (không ăn vào trần)', async () => {
+    const f = fake();
+    await svc(f).export('a', NOW);
+    expect(f.tx.pointsTransaction.findMany.mock.calls[0]![0].where).toEqual({ userId: 'a', NOT: { delta: 0, reason: { startsWith: 'ORDER_REVERSED:' } } });
+  });
+
   it('khách B nhận của B; mọi truy vấn lọc đúng userId của token', async () => {
     const f = fake();
     const out = await svc(f).export('b', NOW);
     expect(out.orders.map((o) => o.code)).toEqual(['B-1']);
     expect(JSON.stringify(out)).not.toContain('A-1');
     for (const m of [f.tx.address, f.tx.order, f.tx.review, f.tx.pointsTransaction, f.tx.walletTransaction]) {
-      expect(m.findMany).toHaveBeenCalledWith(expect.objectContaining({ where: { userId: 'b' } }));
+      expect(m.findMany).toHaveBeenCalledWith(expect.objectContaining({ where: expect.objectContaining({ userId: 'b' }) }));
     }
     expect(f.tx.user.findUnique).toHaveBeenCalledWith(expect.objectContaining({ where: { id: 'b' } }));
   });

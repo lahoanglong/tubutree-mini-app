@@ -88,4 +88,19 @@ describe('Xuất dữ liệu cá nhân, hạn mức 24 giờ (real Postgres)', (
     await expect(svc.export('no-such-user')).rejects.toMatchObject({ status: 404 });
     expect(await markers('no-such-user')).toBe(0);
   });
+
+  it('lịch sử điểm: dòng ORDER_REVERSED delta 0 bị bỏ như trong app, dòng ORDER_REVERSED có số điểm và dòng thường vẫn còn', async () => {
+    const u = await newUser();
+    await prisma.pointsTransaction.createMany({
+      data: [
+        { userId: u.id, delta: 0, reason: 'ORDER_REVERSED:TUBU-X' },
+        { userId: u.id, delta: -30, reason: 'ORDER_REVERSED:TUBU-Y' },
+        { userId: u.id, delta: 10, reason: 'ORDER_COMPLETED:TUBU-Z' },
+        { userId: u.id, delta: 0, reason: 'ADMIN_NOTE' },
+      ],
+    });
+    const out = await svc.export(u.id);
+    const rows = out.pointsTransactions.map((r) => `${r.delta}|${r.reason}`).sort();
+    expect(rows).toEqual(['-30|ORDER_REVERSED:TUBU-Y', '0|ADMIN_NOTE', '10|ORDER_COMPLETED:TUBU-Z'].sort());
+  });
 });
