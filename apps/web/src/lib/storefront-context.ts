@@ -12,6 +12,7 @@
  * giữ 3 ngày. Khách chưa đăng nhập thì chưa chạm được, nên nguồn từ link còn được ghi vào "bản chờ" ở localStorage để lần
  * đăng nhập sau (kể cả tab mới) chạm bù.
  */
+import { TENANT_ROOT_DOMAIN, tenantSubdomain } from './tenant-subdomain';
 import { parseTouchMark, serializeTouchMark, touchMarkAfter, touchMarkMatches, type TouchMark } from '@tubutree/app-core/referral-touch';
 
 const KEY = 'tubu_web_storefront';
@@ -26,6 +27,79 @@ export const PENDING_REF_TTL_DAYS = 7;
 export const PENDING_REF_MAX = 3;
 /** Độ dài tối đa máy chủ nhận cho mã giới thiệu và slug khi chạm (TouchDto): dài hơn thì lần nào cũng bị từ chối nên không đáng giữ chờ. */
 const MAX_TOUCH_FIELD_LENGTH = 64;
+
+const PENDING_COOKIE = 'tubu_web_ref_pending';
+
+/**
+ * Cờ `NEXT_PUBLIC_REF_CROSS_HOST_COOKIE` (mặc định TẮT; biến lúc DỰNG vì mã này chạy ở trình duyệt). Bật: bản chờ ref cũng được ghi vào
+ * cookie `Domain=.<tên miền gốc>` để khách đổi host (app.* → apex) không mất ref chờ do localStorage theo origin.
+ */
+function crossHostCookieOn(): boolean {
+  return /^(1|true|on|yes)$/i.test((process.env.NEXT_PUBLIC_REF_CROSS_HOST_COOKIE ?? '').trim());
+}
+
+/** Domain của cookie chỉ khi trang đang ở đúng tên miền gốc hoặc subdomain của nó: trình duyệt từ chối Domain không khớp (localhost, host lạ). */
+function cookieDomain(): string | null {
+  if (typeof window === 'undefined') return null;
+  const host = window.location.hostname.toLowerCase();
+  return host === TENANT_ROOT_DOMAIN || host.endsWith(`.${TENANT_ROOT_DOMAIN}`) ? `.${TENANT_ROOT_DOMAIN}` : null;
+}
+
+function writePendingCookie(list: PendingRef[]): void {
+  const domain = cookieDomain();
+  if (!domain) return;
+  try {
+    const secure = window.location.protocol === 'https:' ? '; Secure' : '';
+    const attrs = `; Domain=${domain}; Path=/; SameSite=Lax${secure}`;
+    if (list.length === 0) document.cookie = `${PENDING_COOKIE}=; Max-Age=0${attrs}`;
+    else document.cookie = `${PENDING_COOKIE}=${encodeURIComponent(JSON.stringify(list))}; Max-Age=${PENDING_REF_TTL_DAYS * 24 * 60 * 60}${attrs}`;
+  } catch {
+    /* cookie bị chặn — mất bản dự phòng chấp nhận được */
+  }
+}
+
+/**
+ * Ngữ cảnh gian hàng phải thắng: cookie dùng chung đọc được ở mọi `*.tubutree.com`, kể cả gian hàng CTV. Khách đang ở (hoặc vừa vào) một
+ * gian hàng/link nguồn thì KHÔNG nạp ref chờ của nguồn khác từ cookie, kẻo CTV A được chạm/ghi công đơn ở gian hàng của CTV B (chạm bù gửi
+ * bản chờ cũ trước; B bị từ chối thì A thành chạm hợp lệ cuối). Nguồn rõ ràng = host là subdomain gian hàng, đường dẫn `/s/...`, địa chỉ có
+ * `?ref=`/`?s=`, hoặc ngữ cảnh tab đã có mã/slug. Chỉ chặn việc ĐỌC cookie; ref đã nạp vào localStorage trước đó (khách ở trang không có nguồn)
+ * thì đi theo luồng cũ như link `?ref=A` rồi `/s/B` cùng origin: chạm A gửi trước, B sau cùng.
+ */
+function hasExplicitSource(): boolean {
+  try {
+    const { hostname, pathname, search } = window.location;
+    if (tenantSubdomain(hostname) !== null || pathname.startsWith('/s/')) return true;
+    const q = new URLSearchParams(search);
+    if (q.has('ref') || q.has('s')) return true;
+    const ctx = read();
+    return ctx.referralCode !== null || ctx.slug !== null;
+  } catch {
+    return true;
+  }
+}
+
+const COOKIE_FIELD = /^[A-Za-z0-9_-]{1,64}$/;
+const COOKIE_SKEW_MS = 5 * 60 * 1000;
+
+/**
+ * Cookie ghi được từ mọi `*.tubutree.com` (blog, subdomain khác), nên khi nạp chỉ nhận mục đúng khuôn mã/slug và `savedAt` không ở tương lai
+ * (savedAt tương lai không bao giờ hết hạn và bị coi là vừa bấm).
+ */
+function readPendingCookie(): unknown {
+  try {
+    const m = document.cookie.split('; ').find((c) => c.startsWith(`${PENDING_COOKIE}=`));
+    if (!m) return null;
+    const parsed = JSON.parse(decodeURIComponent(m.slice(PENDING_COOKIE.length + 1))) as unknown;
+    if (!Array.isArray(parsed)) return null;
+    const now = Date.now();
+    return parsed.filter((p: Partial<PendingRef> | null) => {
+      const okField = (v: unknown) => v === null || v === undefined || (typeof v === 'string' && COOKIE_FIELD.test(v));
+      return typeof p?.savedAt === 'number' && p.savedAt <= now + COOKIE_SKEW_MS && okField(p.referralCode) && okField(p.slug);
+    });
+  } catch {
+    return null;
+  }
+}
 
 export interface StorefrontContext {
   slug: string | null;
@@ -241,6 +315,7 @@ function writePendingRefs(list: PendingRef[]): void {
   } catch {
     /* private mode / hết quota — mất bản chờ chấp nhận được, sessionStorage vẫn giữ nguồn trong tab */
   }
+  if (crossHostCookieOn()) writePendingCookie(list);
 }
 
 /**
@@ -263,8 +338,9 @@ export function readPendingRefs(now: number = Date.now()): PendingRef[] {
   if (typeof window === 'undefined') return [];
   try {
     const raw = localStorage.getItem(PENDING_KEY);
-    if (!raw) return [];
-    const parsed: unknown = JSON.parse(raw);
+    // localStorage trống (chưa có khóa) mà cờ bật: đọc bản sao ở cookie dùng chung tên miền gốc (khách vừa đổi host). Có dữ liệu ở đây thì
+    // cookie bị bỏ qua: ref riêng của origin này (gian hàng/link vừa mở) luôn thắng.
+    const parsed: unknown = raw ? JSON.parse(raw) : crossHostCookieOn() && raw === null && !hasExplicitSource() ? readPendingCookie() : null;
     if (!Array.isArray(parsed)) return [];
     const all: PendingRef[] = [];
     for (const p of parsed as Array<Partial<PendingRef> | null>) {
@@ -274,7 +350,7 @@ export function readPendingRefs(now: number = Date.now()): PendingRef[] {
       all.push({ referralCode, slug, kind: typeof p.kind === 'string' ? p.kind : null, savedAt: p.savedAt });
     }
     const alive = all.filter((p) => now - p.savedAt <= PENDING_REF_TTL_DAYS * 24 * 60 * 60 * 1000).sort((a, b) => a.savedAt - b.savedAt);
-    if (alive.length !== parsed.length) writePendingRefs(alive);
+    if (alive.length !== parsed.length || !raw) writePendingRefs(alive);
     return alive;
   } catch {
     return [];
@@ -332,6 +408,7 @@ export function clearPendingRef(): void {
   if (typeof window === 'undefined') return;
   try {
     localStorage.removeItem(PENDING_KEY);
+    if (crossHostCookieOn()) writePendingCookie([]);
   } catch {
     /* ignore */
   }

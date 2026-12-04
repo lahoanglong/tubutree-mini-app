@@ -297,3 +297,14 @@ describe('docker-compose.vietnix.yml — trần heap Node theo mem_limit', () =>
     expect(Number(heap(name)) / limit(name)).toBeLessThan(0.75);
   });
 });
+
+describe('cờ build NEXT_PUBLIC_REF_CROSS_HOST_COOKIE (W324) phải tới được bundle web', () => {
+  it('Dockerfile web có ARG + ENV, hai file compose truyền build arg (biến BUILD, không phải runtime)', () => {
+    const df = repoFile('apps/web/Dockerfile');
+    expect(df).toContain('ARG NEXT_PUBLIC_REF_CROSS_HOST_COOKIE');
+    expect(df).toContain('ENV NEXT_PUBLIC_REF_CROSS_HOST_COOKIE=$NEXT_PUBLIC_REF_CROSS_HOST_COOKIE');
+    for (const f of ['docker-compose.vietnix.yml', 'docker-compose.prod.yml']) {
+      expect({ f, ok: repoFile(f).includes('NEXT_PUBLIC_REF_CROSS_HOST_COOKIE: ${NEXT_PUBLIC_REF_CROSS_HOST_COOKIE:-}') }).toEqual({ f, ok: true });
+    }
+  });
+});
