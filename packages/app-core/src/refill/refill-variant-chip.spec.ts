@@ -137,6 +137,14 @@ describe('so theo PHÂN LOẠI ĐANG CHỌN (chai nhiều phân loại)', () => 
     expect(c?.saveLine).toBeNull();
   });
 
+  it('phân loại là gói nhiều chai ("Combo 2", "Set 3"): không mượn lượng của tên sản phẩm, có chip, không số tiết kiệm', () => {
+    for (const name of ['Combo 2', 'Combo 2 chai', 'Set 3']) {
+      const c = pdpRefillVariantChip(refillBottleOfVariation('Nước rửa chén Fuwa 500ml', { name, retailPrice: 170_000, salePrice: null }, 170_000), offer({ name: 'Refill Nước rửa chén Fuwa 1L', sizeLabel: '1L', price: 159_000 }));
+      expect(c).not.toBeNull();
+      expect(c?.saveLine).toBeNull();
+    }
+  });
+
   it('Giờ vàng ở chai (cờ flash) hay ở gói (giá Giờ vàng): không nêu số, ở mọi phân loại', () => {
     for (const i of [0, 1, 2]) {
       expect(chipFor(i, { flash: true })?.saveLine).toBeNull();

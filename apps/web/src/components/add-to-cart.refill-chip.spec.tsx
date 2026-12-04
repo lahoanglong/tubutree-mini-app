@@ -3,7 +3,7 @@ import { act } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { byText, click, flush, render, type Rendered } from '@/test-utils/dom';
 import type { RefillOfferDTO } from '@tubutree/app-core/refill/refill-api';
-import { PdpSelectionProvider } from './pdp-selection';
+import { PdpSelectionProvider, usePdpSelection } from './pdp-selection';
 import { PdpPrice } from './flash-price';
 
 // W301/R2: chip "Túi Refill" nằm CÙNG nhóm chọn Loại nhưng KHÔNG nằm trong mảng `variations` (giỏ khách, mã mua chung, Giờ vàng, Báo khi có hàng chỉ biết chai).
@@ -56,12 +56,22 @@ const PAIR: RefillOfferDTO = {
 };
 const CART = { items: [], itemCount: 1 };
 
+function OutsidePick() {
+  const sel = usePdpSelection();
+  return (
+    <button type="button" data-testid="outside-pick-v2" onClick={() => sel?.setSelectedId('v2')}>
+      outside
+    </button>
+  );
+}
+
 let mounted: Rendered[] = [];
 const mount = (opts: { pair?: RefillOfferDTO | null; variations?: typeof BOTTLES } = {}) => {
   const variations = opts.variations ?? BOTTLES;
   const pair = opts.pair === undefined ? PAIR : opts.pair;
   const r = render(
     <PdpSelectionProvider initialId={variations[0]!.id}>
+      <OutsidePick />
       <PdpPrice product={{ slug: 'nuoc-rua-chen', basePrice: 68_000, variations }} />
       <AddToCart slug="nuoc-rua-chen" productId="p-bottle" productName="Nước rửa chén Fuwa3e" variations={variations} refillPair={pair} />
     </PdpSelectionProvider>,
@@ -110,6 +120,7 @@ describe('AddToCart — chip Túi Refill cùng nhóm chọn Loại (W301/R2)', (
     click(chip(container, /Túi Refill 10L/));
     await flush();
     expect(chip(container, /Túi Refill 10L/).getAttribute('aria-pressed')).toBe('true');
+    expect(chip(container, /500ml/).getAttribute('aria-pressed')).toBe('false');
     expect(price(container)).toContain('890.000');
     expect(saveLine(container)).toBe('Tiết kiệm 470.000đ so với chai cùng lượng');
     expect(container.querySelector('[data-section="pdp-quantity"]')).toBeNull();
@@ -161,6 +172,20 @@ describe('AddToCart — chip Túi Refill cùng nhóm chọn Loại (W301/R2)', (
     expect(mocks.addToCart).toHaveBeenCalledWith('v2', 1);
     expect(mocks.refillAdd).not.toHaveBeenCalled();
     for (const call of mocks.addToCart.mock.calls) expect(call[0]).not.toBe('v-refill');
+  });
+
+  it('đổi chai từ chỗ khác (dải câu chuyện…) khi chip đang chọn: chip tự bỏ chọn, giá và nút về chai', async () => {
+    const { container } = mount();
+    await flush();
+    click(chip(container, /Túi Refill 10L/));
+    await flush();
+    click(container.querySelector('[data-testid="outside-pick-v2"]') as HTMLElement);
+    await flush();
+    expect(chip(container, /Túi Refill 10L/).getAttribute('aria-pressed')).toBe('false');
+    expect(chip(container, /1L/).getAttribute('aria-pressed')).toBe('true');
+    expect(saveLine(container)).toBeNull();
+    expect(price(container)).toContain('120.000');
+    expect(container.querySelector('[data-testid="pdp-buy-now"]')).not.toBeNull();
   });
 
   it('chai chỉ có một phân loại: vẫn có hàng hai chip (chai | Túi Refill), chip chai chọn sẵn', async () => {

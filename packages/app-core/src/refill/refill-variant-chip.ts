@@ -1,5 +1,4 @@
 import { vnd } from '../commerce/money';
-import { parseNetAmount } from '../commerce/unit-price';
 import type { RefillOfferDTO } from './refill-api';
 import { pdpRefillOffer, refillSavingCopy, type PdpRefillOfferView } from './refill-saving';
 
@@ -43,8 +42,10 @@ export function refillBottleOfVariation(
   fallbackPrice: number,
 ): { name: string; price: number } {
   if (!variation) return { name: productName, price: fallbackPrice };
-  const sized = parseNetAmount(variation.name, '') !== null;
-  return { name: sized ? variation.name : productName, price: variation.salePrice ?? variation.retailPrice };
+  // Tên phân loại có chữ số ("500ml", "Combo 2", "Set 3") thì chỉ tin chính nó: đọc không ra thì không so, không lùi về lượng của tên sản phẩm
+  // (giá là của cả gói, lượng ở tên sản phẩm là của một chai). Chỉ tên không có số nào ("Mùi sả", "Mặc định") mới mượn tên sản phẩm.
+  const ownName = /\d/.test(variation.name ?? '');
+  return { name: ownName ? variation.name : productName, price: variation.salePrice ?? variation.retailPrice };
 }
 
 export function pdpRefillVariantChip(

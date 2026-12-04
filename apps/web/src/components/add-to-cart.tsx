@@ -183,7 +183,12 @@ export default function AddToCart({
   useFlashListExpiry(flash);
   const selected = variations.find((v) => v.id === selectedId);
   // Chip Refill (cờ bật + có cặp): so với phân loại chai ĐANG CHỌN; Giờ vàng ở chai hay gói thì không nêu số (`pdpRefillOffer`).
-  const [refillPicked, setRefillPicked] = useState(false);
+  // Nhớ chai nào đang chọn lúc bấm chip: đổi chai từ chỗ khác (dải câu chuyện, tự chọn lại, tiếp tục thêm sau đăng nhập) thì chip tự bỏ chọn.
+  const [refillPickedFor, setRefillPickedFor] = useState<string | null>(null);
+  const refillPicked = refillPickedFor !== null && refillPickedFor === selectedId;
+  useEffect(() => {
+    if (refillPickedFor !== null && refillPickedFor !== selectedId) setRefillPickedFor(null);
+  }, [refillPickedFor, selectedId]);
   const selectedPricing = selected ? variationPricing(selected, flash) : null;
   const packFlashPrice = refillPair ? (flash.find((f) => f.variationId === refillPair.variationId)?.flashPrice ?? null) : null;
   const refillChip = refillPair
@@ -201,7 +206,7 @@ export default function AddToCart({
   }, [refillPriceNow, setRefillPrice]);
   // Chọn một cỡ chai (chip, bảng chọn, "Báo khi có hàng") thì quay về luồng của chai.
   const pickBottle = (id: string) => {
-    setRefillPicked(false);
+    setRefillPickedFor(null);
     setSelectedId(id);
   };
   const publicConfig = usePublicConfig(initialConfig);
@@ -560,7 +565,7 @@ export default function AddToCart({
                 key={v.id}
                 variation={v}
                 pricing={variationPricing(v, flash)}
-                active={v.id === selectedId}
+                active={!refillActive && v.id === selectedId}
                 outSelectable={restock.enabled}
                 unit={units?.chips?.[v.id]}
                 better={units?.better?.id === v.id ? units.better.text : null}
@@ -577,7 +582,7 @@ export default function AddToCart({
                 active={refillActive}
                 onClick={() => {
                   userPicked.current = true;
-                  setRefillPicked(true);
+                  setRefillPickedFor(selectedId);
                 }}
               />
             )}
