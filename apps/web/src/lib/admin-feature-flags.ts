@@ -309,6 +309,14 @@ export const FEATURE_FLAGS: FeatureFlag[] = [
     offWarning: 'Máy chủ nhận lại mọi ảnh/video đã tải lên Cloudinary của Tubu như trước.',
   },
   {
+    key: 'admin.review_funnel_enabled',
+    label: 'Phễu đánh giá cho admin (tab Đánh giá)',
+    description: 'Hiện ở đầu tab Đánh giá của quản trị một thẻ chỉ đọc: theo tuần giao, bao nhiêu đơn đã giao → đã nhận tin mời đánh giá → đã có đánh giá trong app → có ảnh hoặc video, và danh sách món bán nhiều mà ít đơn được đánh giá để ưu tiên nhắc. Chỉ đếm, không có tên hay số điện thoại khách. Khách không thấy gì.',
+    fallback: false,
+    onWarning: 'Thẻ phễu đánh giá hiện cho admin và nhân viên Marketing. Mỗi lần mở chạy hai truy vấn đếm trên đơn đã giao trong 8 tuần gần nhất.',
+    offWarning: 'Thẻ phễu đánh giá ẩn. Không ảnh hưởng khách hay tin mời đánh giá.',
+  },
+  {
     key: 'cart.waiting_card_enabled',
     label: 'Thẻ "Giỏ hàng đang chờ bạn" trong hộp thông báo',
     description: 'Hộp thông báo (Mini App và web) hiện một thẻ ở đầu danh sách khi giỏ của khách còn món, không đổi từ 2 giờ và chưa quá 14 ngày: nêu số món, tên vài món và nút "Xem giỏ". Giỏ lưu theo tài khoản nên món thêm ở web hay Mini App đều hiện. Chỉ tính tại chỗ khi khách mở hộp thông báo, KHÔNG gửi Zalo, email hay SMS (tin nhắc ngoài app là việc của cờ remarketing).',

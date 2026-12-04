@@ -23,6 +23,7 @@ import { AdminImage, isAdminImageRef } from './admin-image';
 import { safeEvidenceImage } from './evidence-images';
 import { PageNav } from './page-nav';
 import { ExternalReviewImport } from './external-review-import';
+import { ReviewFunnelCard } from './review-funnel-card';
 import { BTN_LINK, Notice, ToneBadge, chipClass, LoadError, ListSkeleton } from './ui';
 import { formatDateTime } from '@/lib/format-date';
 import { actionErrorText, loadErrorText } from '@/lib/admin-error-text';
@@ -100,6 +101,7 @@ export function ReviewsTab() {
         </Notice>
       )}
       <ExternalReviewImport />
+      <ReviewFunnelCard />
       <div className="flex flex-wrap items-center gap-2">
         <div role="tablist" aria-label="Lọc đánh giá theo trạng thái" className="flex flex-wrap gap-2">
           {VISIBILITY_CHIPS.map((c) => (

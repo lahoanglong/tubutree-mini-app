@@ -8,7 +8,7 @@ import { STAFF_PERMISSIONS_KEY } from '../../common/staff-permissions';
 import { RolesGuard } from '../../common/guards/roles.guard';
 import { plainToInstance } from 'class-transformer';
 import { validateSync } from 'class-validator';
-import { AdminReportsController, PayoutExportQuery, RefundExportQuery, ReportRangeQuery } from './admin-reports.controller';
+import { AdminReportsController, PayoutExportQuery, RefundExportQuery, ReportRangeQuery, ReviewFunnelQuery } from './admin-reports.controller';
 
 describe('AdminReportsController', () => {
   // Doanh thu và file tài chính: ADMIN + KE_TOAN; bảng nguồn khách: ADMIN + MARKETING. CSKH/KHO không vào route nào.
@@ -16,6 +16,7 @@ describe('AdminReportsController', () => {
     revenue: ['KE_TOAN'],
     sources: ['MARKETING'],
     cartAbandonment: ['MARKETING'],
+    reviewFunnel: ['MARKETING'],
     exportOrderItems: ['KE_TOAN'],
     exportTax: ['KE_TOAN'],
     exportPayouts: ['KE_TOAN'],
@@ -230,5 +231,37 @@ describe('AdminReportsController.cartAbandonment (W109)', () => {
     const ctrl = new AdminReportsController({} as never, {} as never, { cartAbandonmentReport: report } as never, { get } as never);
     await expect(ctrl.cartAbandonment({ from: '2026-12-01', to: '2026-12-03' })).resolves.toEqual({ ok: true });
     expect(report).toHaveBeenCalledWith({ from: '2026-12-01', to: '2026-12-03' }, { minHours: 6, maxHours: 72 });
+  });
+});
+
+describe('AdminReportsController.reviewFunnel (W206)', () => {
+  const make = (flag: unknown) => {
+    const reviewFunnel = jest.fn().mockResolvedValue({ enabled: true, windowWeeks: 4 });
+    const get = jest.fn().mockResolvedValue(flag);
+    return { reviewFunnel, get, ctrl: new AdminReportsController({} as never, {} as never, { reviewFunnel } as never, { get } as never) };
+  };
+
+  it('cờ tắt (mặc định, thiếu, hay không đúng boolean true): chỉ { enabled: false }, không chạy truy vấn', async () => {
+    for (const flag of [false, undefined, 'true', 1, null]) {
+      const { ctrl, reviewFunnel, get } = make(flag);
+      await expect(ctrl.reviewFunnel({ weeks: 4 })).resolves.toEqual({ enabled: false });
+      expect(get).toHaveBeenCalledWith('admin.review_funnel_enabled', false);
+      expect(reviewFunnel).not.toHaveBeenCalled();
+    }
+  });
+
+  it('cờ bật: chuyển số tuần cho báo cáo', async () => {
+    const { ctrl, reviewFunnel } = make(true);
+    await expect(ctrl.reviewFunnel({ weeks: 4 })).resolves.toEqual({ enabled: true, windowWeeks: 4 });
+    expect(reviewFunnel).toHaveBeenCalledWith(4);
+  });
+
+  it('weeks ngoài 1–26 hoặc không phải số nguyên bị DTO từ chối', () => {
+    const bad = (weeks: unknown) => validateSync(plainToInstance(ReviewFunnelQuery, { weeks }, { enableImplicitConversion: false })).length;
+    expect(bad(0)).toBeGreaterThan(0);
+    expect(bad(27)).toBeGreaterThan(0);
+    expect(bad(1.5)).toBeGreaterThan(0);
+    expect(bad(8)).toBe(0);
+    expect(bad(undefined)).toBe(0);
   });
 });
