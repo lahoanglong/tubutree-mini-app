@@ -84,6 +84,14 @@ export const adminGetPayroll = (http: HttpClient, year: number, month: number) =
 export const adminGetDetail = (http: HttpClient, staffId: string, year: number, month: number) =>
   http.get<StaffMonthDetail>(`/admin/payroll/${staffId}/detail`, { query: { year, month } });
 
+/** `restricted`: máy chủ giới hạn 5 thao tác tiền lương cho super admin (env). `isSuperAdmin` false khi bị giới hạn thì web làm mờ nút. */
+export interface PayrollCapabilities {
+  restricted: boolean;
+  isSuperAdmin: boolean;
+}
+
+export const getPayrollCapabilities = (http: HttpClient) => http.get<PayrollCapabilities>('/admin/payroll/capabilities');
+
 export const setRate = (http: HttpClient, userId: string, hourlyRate: number) =>
   http.put<StaffProfile>(`/admin/staff/${userId}/rate`, { hourlyRate });
 
