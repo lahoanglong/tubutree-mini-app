@@ -115,4 +115,16 @@ describe('SubscriptionUpcomingService (nhắc 09:00 hôm trước kỳ giao)', (
     const boxWhere = (findMany.mock.calls[1] as unknown as [{ where: Record<string, unknown> }])[0].where;
     expect(boxWhere).toMatchObject({ status: 'ACTIVE', retryCount: 0, boxId: { not: null } });
   });
+
+  it('cờ hộp tắt: không nhắc hộp (cron hộp không ra đơn)', async () => {
+    const box = [{ boxId: 'b1', userId: 'u1', nextRunAt: tomorrowVn }];
+    const pages = [[], box];
+    const findMany = jest.fn(async () => pages.shift() ?? []);
+    const prisma = { notificationTemplate: { findUnique: jest.fn().mockResolvedValue({ id: 't' }) }, subscription: { findMany }, variation: { findMany: jest.fn().mockResolvedValue([]) } };
+    const notifySafe = jest.fn().mockResolvedValue(true);
+    const config = { get: jest.fn().mockResolvedValue(false) };
+    const svc = new SubscriptionUpcomingService(prisma as never, { notifySafe } as never, config as never);
+    await svc.nudgeUpcoming(now);
+    expect(notifySafe).not.toHaveBeenCalled();
+  });
 });

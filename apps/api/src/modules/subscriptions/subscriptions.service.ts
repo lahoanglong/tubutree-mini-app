@@ -630,7 +630,7 @@ export class SubscriptionsService {
   async effectiveDiscountPct(
     userId: string,
     db: Pick<Prisma.TransactionClient, 'subscription'> = this.prisma,
-    opts: { selfId?: string; floorCount?: number } = {},
+    opts: { selfId?: string; selfIds?: string[]; floorCount?: number } = {},
   ): Promise<number> {
     return (await this.discountTierStatus(userId, db, opts)).pct;
   }
@@ -639,7 +639,7 @@ export class SubscriptionsService {
   private async discountTierStatus(
     userId: string,
     db: Pick<Prisma.TransactionClient, 'subscription'>,
-    opts: { selfId?: string; floorCount?: number },
+    opts: { selfId?: string; selfIds?: string[]; floorCount?: number },
   ): Promise<{ pct: number; activeCount: number; tiers: DiscountTier[] }> {
     const basePct = await this.config.get<number>('subscribe.discount_pct', 0.12);
     const tiers = await this.config.get<DiscountTier[]>('subscribe.discount_tiers', [{ minActive: 1, pct: basePct }]);
@@ -652,6 +652,7 @@ export class SubscriptionsService {
           { lastOrderId: { not: null } },
           { nextRunAt: { lte: horizon } },
           ...(opts.selfId ? [{ id: opts.selfId }] : []),
+          ...(opts.selfIds?.length ? [{ id: { in: opts.selfIds } }] : []),
         ],
       },
     });

@@ -1,7 +1,9 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger, Optional } from '@nestjs/common';
 import { Cron } from '@nestjs/schedule';
 import { PrismaService } from '../../prisma/prisma.service';
 import { NotificationsService } from '../notifications/notifications.service';
+import { SystemConfigService } from '../system-config/system-config.service';
+import { SUBSCRIPTION_BOX_ENABLED_KEY } from './subscription-box-rules';
 import { CRON_TZ } from '../../common/cron-tz';
 import { markCronSkipped, TrackCron } from '../../common/cron-run/track-cron';
 import { runExclusive } from '../../common/cron-leader/run-exclusive';
@@ -40,6 +42,7 @@ export class SubscriptionUpcomingService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly notifications: NotificationsService,
+    @Optional() private readonly config?: SystemConfigService,
   ) {}
 
   @Cron('0 9 * * *', { timeZone: CRON_TZ })
@@ -116,6 +119,8 @@ export class SubscriptionUpcomingService {
 
   /** Hộp định kỳ (W209): MỘT tin cho cả hộp thay vì một tin mỗi món. Chỉ nhắc khi hộp còn ít nhất một món ACTIVE giao ngày mai. */
   private async remindBoxes(from: Date, to: Date, stats: { due: number; sent: number; failed: number }): Promise<void> {
+    // Cờ tắt thì cron hộp không ra đơn: không nhắc "giao ngày mai" cho đơn sẽ không tới.
+    if (this.config && (await this.config.get<boolean>(SUBSCRIPTION_BOX_ENABLED_KEY, false)) !== true) return;
     const rows = await this.prisma.subscription.findMany({
       where: { status: 'ACTIVE', retryCount: 0, boxId: { not: null }, nextRunAt: { gte: from, lt: to } },
       select: { boxId: true, userId: true, nextRunAt: true },

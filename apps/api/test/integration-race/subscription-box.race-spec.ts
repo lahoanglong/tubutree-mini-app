@@ -304,4 +304,63 @@ describe('Hộp định kỳ nhiều món (W209, real Postgres)', () => {
     await expect(boxes.list(u.id)).rejects.toBeInstanceOf(NotFoundException);
     expect(await ordersOf(u.id)).toHaveLength(0);
   });
+
+  it('"Đặt kỳ này ngay" dời lịch: kỳ đã hẹn không ra thêm đơn khi cron chạy sau đó', async () => {
+    const { u, addr } = await customer({ wallet: 2_000_000 });
+    const a = await product();
+    const b = await product();
+    const res = await boxes.create(u.id, {
+      items: [{ variationId: a.v.id, quantity: 1 }, { variationId: b.v.id, quantity: 1 }],
+      intervalWeeks: 4,
+      addressId: addr.id,
+      startDate: vnDate(1),
+      paymentMethod: 'WALLET',
+    });
+    await boxes.runNow(u.id, res.boxId);
+    expect(await ordersOf(u.id)).toHaveLength(1);
+    const members = await prisma.subscription.findMany({ where: { boxId: res.boxId } });
+    expect(members.every((m) => m.nextRunAt.getTime() > Date.now() + 20 * 864e5)).toBe(true);
+    // Lịch đã dời một chu kỳ: cron đêm sau không claim hộp này, vẫn một đơn.
+    await boxes.processDueBoxes();
+    expect(await ordersOf(u.id)).toHaveLength(1);
+  });
+
+  it('chu kỳ 6 tuần: cron đầu vẫn tính bậc giảm theo cả hộp (15%), như ba gói lẻ', async () => {
+    const { u, addr } = await customer();
+    const items = [await product(), await product(), await product()];
+    const res = await boxes.create(u.id, {
+      items: items.map((it) => ({ variationId: it.v.id, quantity: 1 })),
+      intervalWeeks: 6,
+      addressId: addr.id,
+      startDate: vnDate(3),
+    });
+    await prisma.subscription.updateMany({ where: { boxId: res.boxId }, data: { nextRunAt: new Date(Date.now() - 60_000) } });
+    await boxes.processDueBoxes();
+    const o = (await ordersOf(u.id))[0]!;
+    expect(o.subtotal).toBe(300_000);
+    expect(o.discount).toBe(45_000);
+  });
+
+  it('một món không còn do kho Tubu giao (mất pancakeId): tách món đó, các món còn lại vẫn ra đơn', async () => {
+    const { u, items, boxId } = await dueBox();
+    await prisma.variation.update({ where: { id: items[1]!.v.id }, data: { pancakeId: null } });
+    await boxes.processDueBoxes();
+    const orders = await ordersOf(u.id);
+    expect(orders).toHaveLength(1);
+    expect(orders[0]!.items).toHaveLength(2);
+    const detached = await prisma.subscription.findFirstOrThrow({ where: { userId: u.id, variationId: items[1]!.v.id } });
+    expect(detached).toMatchObject({ boxId: null, status: 'PAUSED' });
+    expect(await prisma.subscription.count({ where: { boxId, status: 'ACTIVE' } })).toBe(2);
+  });
+
+  it('món vừa thêm vào hộp đang đến hạn (không có trong bản quét): đi chung đơn của hộp, không mất kỳ', async () => {
+    const { u, items, boxId } = await dueBox();
+    const extra = await product();
+    await boxes.addItem(u.id, boxId, { variationId: extra.v.id, quantity: 1 });
+    await boxes.processDueBoxes();
+    const orders = await ordersOf(u.id);
+    expect(orders).toHaveLength(1);
+    expect(orders[0]!.items.map((i) => i.variationId)).toContain(extra.v.id);
+    expect(orders[0]!.items).toHaveLength(items.length + 1);
+  });
 });

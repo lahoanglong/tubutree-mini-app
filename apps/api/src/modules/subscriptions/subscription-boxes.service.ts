@@ -455,6 +455,8 @@ export class SubscriptionBoxesService {
           select: { id: true },
         });
         if (today) throw new ConflictException(RUN_NOW_TODAY);
+        // Như gói lẻ: đưa lịch về hôm nay trước khi ra đơn để kỳ đã hẹn không ra thêm một đơn nữa (placeBoxOrder tính kỳ sau từ hôm nay).
+        await tx.subscription.updateMany({ where: { boxId, status: 'ACTIVE' }, data: { nextRunAt: cycleAt, retryCount: 0 } });
         const r = await this.placeBoxOrder(tx, { boxId, cycleAt, code, partial: false });
         if (!r.placed) throw new BadRequestException(RUN_NOW_INACTIVE);
         return r.placed;
@@ -515,11 +517,14 @@ export class SubscriptionBoxesService {
     for (const m of members) {
       const variation = await tx.variation.findUnique({
         where: { id: m.variationId },
-        include: { product: { select: { name: true, slug: true, isActive: true, approvalStatus: true, storefrontId: true } } },
+        include: { product: { select: { name: true, slug: true, isActive: true, approvalStatus: true, storefrontId: true, fulfilment: true } } },
       });
       const name = variation?.product.name ?? 'Sản phẩm';
       const sellable = !!variation && isSellableVariation(variation);
-      const partnerOwned = !!variation && isPartnerOwnedVariation(variation);
+      // Món không còn do kho Tubu giao (mất pancakeId, đổi fulfilment) xử như hàng đối tác: tách khỏi hộp, không kéo cả hộp vào nhánh lỗi chung.
+      const partnerOwned =
+        !!variation &&
+        (isPartnerOwnedVariation(variation) || !isPancakeFulfilledLine({ pancakeId: variation.pancakeId, fulfilment: variation.product.fulfilment }));
       const shippable = sellable && !partnerOwned;
       if (shippable) await assertVariationsSellable(tx, [{ variationId: variation!.id, productName: name }], { pancakeOnly: true });
       const hit = shippable ? await reserveVariationStock(tx, variation!.id, m.quantity) : null;
@@ -564,7 +569,8 @@ export class SubscriptionBoxesService {
       return { placed: null, notices };
     }
 
-    const pct = await this.subs.effectiveDiscountPct(lead.userId, tx, { selfId: lead.id });
+    // Đếm cả hộp: bước claim đã dời mọi món (chu kỳ 6-10 tuần vượt cửa sổ 35 ngày) nên chỉ đếm món dẫn đầu sẽ hạ bậc giảm.
+    const pct = await this.subs.effectiveDiscountPct(lead.userId, tx, { selfIds: members.map((m) => m.id) });
     let subtotal = 0;
     let discount = 0;
     let goods = 0;
@@ -678,10 +684,10 @@ export class SubscriptionBoxesService {
         const byBox = new Map<string, { id: string; nextRunAt: Date }[]>();
         for (const s of due) byBox.set(s.boxId!, [...(byBox.get(s.boxId!) ?? []), { id: s.id, nextRunAt: s.nextRunAt }]);
         let progressed = false;
-        for (const [boxId, scanned] of byBox) {
+        for (const boxId of byBox.keys()) {
           let claim: Awaited<ReturnType<typeof this.claimDueBox>>;
           try {
-            claim = await this.claimDueBox(boxId, scanned, dueBefore, claimBase);
+            claim = await this.claimDueBox(boxId, dueBefore, claimBase);
           } catch (err) {
             this.logger.error(`Box ${boxId} claim lỗi: ${err instanceof Error ? err.message : err}`);
             continue;
@@ -702,10 +708,9 @@ export class SubscriptionBoxesService {
     }
   }
 
-  /** Claim cả hộp: dời nextRunAt của các món đến hạn TRƯỚC khi ra đơn, có điều kiện theo bản lúc quét, nên nhiều instance không ra đơn trùng. */
+  /** Claim cả hộp: dời nextRunAt của các món đến hạn TRƯỚC khi ra đơn, có điều kiện theo dòng đang khoá, nên nhiều instance không ra đơn trùng. */
   private async claimDueBox(
     boxId: string,
-    scanned: { id: string; nextRunAt: Date }[],
     dueBefore: Date,
     claimBase: Date,
   ): Promise<{ userId: string; ids: string[]; cycleAt: Date; nextRunAt: Date; retryCount: number } | null> {
@@ -713,10 +718,9 @@ export class SubscriptionBoxesService {
       const rows = (await this.lockMembers(tx, boxId, ['ACTIVE'])).filter((r) => r.nextRunAt < dueBefore);
       if (rows.length === 0) return null;
       const nextRunAt = this.subs.addWeeks(claimBase, rows[0]!.intervalWeeks);
-      const expected = new Map(scanned.map((s) => [s.id, s.nextRunAt.getTime()]));
       const claimedIds: string[] = [];
+      // Mọi món ACTIVE đến hạn dưới khoá hộp, không đòi khớp bản lúc quét: món vừa thêm hoặc nằm ở trang quét khác vẫn đi cùng đơn của hộp.
       for (const r of rows) {
-        if (expected.get(r.id) !== r.nextRunAt.getTime()) continue;
         const res = await tx.subscription.updateMany({ where: { id: r.id, status: 'ACTIVE', nextRunAt: r.nextRunAt }, data: { nextRunAt } });
         if (res.count > 0) claimedIds.push(r.id);
       }
