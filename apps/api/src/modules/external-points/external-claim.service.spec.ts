@@ -204,7 +204,7 @@ describe('ExternalClaimService.submit', () => {
     const on = build({ config: { ...flagOn, 'notify.review_notice_enabled': true }, order: order({ phone: null, phoneMask: null }) });
     expect(await on.svc.submit('u1', 'SPXVN0123456789')).toMatchObject({ status: 'REVIEW' });
     expect(on.notifications.notify).toHaveBeenCalledTimes(1);
-    expect(on.notifications.notify).toHaveBeenCalledWith('u1', 'EXTERNAL_POINTS_REVIEW', { code: 'SPX*********789' }, { dedupeKey: expect.stringMatching(/^ext-review:.+/) });
+    expect(on.notifications.notify).toHaveBeenCalledWith('u1', 'EXTERNAL_POINTS_REVIEW', { code: 'SPX*********789' }, { dedupeKey: expect.stringMatching(/^ext-review:.+:\d+$/) });
     const off = build({ config: flagOn, order: order({ phone: null, phoneMask: null }) });
     await off.svc.submit('u1', 'SPXVN0123456789');
     expect(off.notifications.notify).not.toHaveBeenCalled();
@@ -232,7 +232,7 @@ describe('ExternalClaimService.submit', () => {
   it('thành công: gửi EXTERNAL_POINTS_PENDING với dedupeKey theo claim', async () => {
     const { svc, notifications } = build({ config: flagOn, order: order() });
     await svc.submit('u1', 'SPXVN0123456789');
-    expect(notifications.notify).toHaveBeenCalledWith('u1', 'EXTERNAL_POINTS_PENDING', { points: '10.000', code: 'SPX*********789' }, { dedupeKey: 'ext-pending:c1', card: { expectedDate: null } });
+    expect(notifications.notify).toHaveBeenCalledWith('u1', 'EXTERNAL_POINTS_PENDING', { points: '10.000', code: 'SPX*********789' }, { dedupeKey: expect.stringMatching(/^ext-pending:c1:\d+$/), card: { expectedDate: null } });
   });
   it('mã đã có claim (createMany trả rỗng): 409 ALREADY_CLAIMED và ghi attempt', async () => {
     const { svc, tx, attemptCreate } = build({ config: flagOn, order: order() });
@@ -299,6 +299,30 @@ describe('ExternalClaimService.submit', () => {
 describe('ExternalClaimService.rematchOne', () => {
   const rematch = (svc: ExternalClaimService) => (svc as unknown as { rematchOne: (id: string, cfg: unknown, now: Date) => Promise<string> }).rematchOne('a1', { ...cfgOn }, NOW);
   const cfgOn = { enabled: true, earnPct: 1, dailyAttempts: 10, dailyMax: 3, monthlyPointsCap: 200_000, maxAgeDays: 60, reviewAboveVnd: 2_000_000, pendingDays: 14, externalSince: null };
+  it('W361b: claim huỷ rồi mở lại: tin của chu kỳ mới (chờ cộng hoặc REVIEW) có khoá theo chu kỳ, khác chu kỳ đầu (không bị nuốt)', async () => {
+    const T1 = new Date(NOW.getTime() + 1000);
+    const T2 = new Date(NOW.getTime() + 3 * 36e5);
+    const timers = { doNotFake: ['nextTick', 'setImmediate', 'setTimeout', 'setInterval', 'queueMicrotask', 'clearTimeout', 'clearInterval', 'clearImmediate'] as never };
+    const keys: string[] = [];
+    try {
+      jest.useFakeTimers({ now: T1, ...timers });
+      const first = build({ config: flagOn, order: order() });
+      await first.svc.submit('u1', 'SPXVN0123456789');
+      expect(first.tx.externalPointsClaim.createManyAndReturn).toHaveBeenCalledWith(expect.objectContaining({ data: [expect.objectContaining({ createdAt: T1 })] }));
+      keys.push(((first.notifications.notify.mock.calls as unknown[][])[0]![3] as { dedupeKey: string }).dedupeKey);
+
+      jest.setSystemTime(T2);
+      const again = build({ config: { ...flagOn, 'notify.review_notice_enabled': true }, order: order() });
+      again.tx.externalPointsClaim.findUnique.mockResolvedValue({ id: 'c1', state: 'VOIDED', claimedCode: null, decidedById: 'adm', userId: 'u1' });
+      await again.svc.submit('u1', 'SPXVN0123456789');
+      expect(again.tx.externalPointsClaim.updateMany).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ createdAt: T2 }) }));
+      keys.push(((again.notifications.notify.mock.calls as unknown[][])[0]![3] as { dedupeKey: string }).dedupeKey);
+    } finally {
+      jest.useRealTimers();
+    }
+    expect(keys).toEqual([`ext-pending:c1:${T1.getTime()}`, `ext-review:c1:${T2.getTime()}`]);
+    expect(keys[0]).not.toBe(keys[1]);
+  });
   it('C3: gặp ALREADY_CLAIMED với claim của chính khách: đóng lần thử, KHÔNG báo "chưa tìm thấy"', async () => {
     const { svc, tx, notifications } = build({ config: flagOn, order: order() });
     tx.externalClaimAttempt.findUnique.mockResolvedValue({ id: 'a1', userId: 'u1', code: 'SPXVN0123456789', result: 'UNMATCHED', externalOrderId: null, resolvedAt: null });
@@ -647,6 +671,7 @@ describe('W59: quét đơn không tạo claim REVIEW rác khi SĐT nhận hàng 
 });
 
 describe('W59: nhập lại 4 số cuối từ dòng lịch sử (retryPhone)', () => {
+  const CLAIM_CREATED_AT = new Date('2026-12-03T05:00:00.000Z');
   const reviewClaim = (over: Record<string, unknown> = {}) => ({
     id: 'c9',
     userId: 'u1',
@@ -658,6 +683,7 @@ describe('W59: nhập lại 4 số cuối từ dòng lịch sử (retryPhone)', 
     externalOrderId: 'x1',
     releaseAt: null,
     claimedCode: 'SPXVN0123456789',
+    createdAt: CLAIM_CREATED_AT,
     ...over,
   });
   const setup = (claim: Record<string, unknown> | null, opts: { order?: Record<string, unknown> } = {}) => {
@@ -691,7 +717,7 @@ describe('W59: nhập lại 4 số cuối từ dòng lịch sử (retryPhone)', 
     expect(tx.externalClaimEvent.create).toHaveBeenCalledWith({
       data: expect.objectContaining({ claimId: 'c9', action: 'PHONE_CONFIRMED', fromState: 'REVIEW', toState: 'PENDING', userIdAfter: 'u1', note: PHONE_CONFIRMED_NOTE }),
     });
-    expect(notifications.notify).toHaveBeenCalledWith('u1', 'EXTERNAL_POINTS_PENDING', expect.anything(), { dedupeKey: 'ext-pending:c9', card: { expectedDate: null } });
+    expect(notifications.notify).toHaveBeenCalledWith('u1', 'EXTERNAL_POINTS_PENDING', expect.anything(), { dedupeKey: `ext-pending:c9:${CLAIM_CREATED_AT.getTime()}`, card: { expectedDate: null } });
   });
   it('(c) sai 4 số: claim giữ nguyên, ghi một lần sai cho đơn (khoá 3 lần), 403 PHONE_CONFIRM_WRONG kèm lượt còn lại', async () => {
     const { svc, tx, attemptCreate } = setup(reviewClaim());
