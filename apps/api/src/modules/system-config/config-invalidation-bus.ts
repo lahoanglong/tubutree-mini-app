@@ -103,8 +103,12 @@ export class ConfigInvalidationBus implements OnModuleInit, OnModuleDestroy {
     this.sub = sub;
     sub.on('error', (err) => this.logger.warn(`Kết nối đăng ký đổi cấu hình lỗi: ${err instanceof Error ? err.message : err}`));
     sub.on('message', (_channel, message) => this.receive(message));
-    // Nối lại sau khi mất kết nối: có thể đã lỡ tin, xoá cả cache cho chắc.
-    sub.on('ready', () => this.fire(CONFIG_INVALIDATE_ALL));
+    // Nối lại sau khi mất kết nối (lần `ready` thứ hai trở đi; lần đầu là kết nối ban đầu, cache còn trống): có thể đã lỡ tin, xoá cả cache cho chắc.
+    let readyCount = 0;
+    sub.on('ready', () => {
+      readyCount += 1;
+      if (readyCount > 1) this.fire(CONFIG_INVALIDATE_ALL);
+    });
     await sub.subscribe(CONFIG_INVALIDATE_CHANNEL);
   }
 }

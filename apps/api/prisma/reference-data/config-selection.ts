@@ -82,6 +82,7 @@ export const EXCLUDED_CONFIG_KEYS: Readonly<Record<string, string>> = {
   'brands.follow_digest_enabled': 'cờ tắt mặc định trong mã (BRAND_FOLLOW_DIGEST_ENABLED_KEY ở brand-follow-digest.service.ts): chưa có dòng seed, công tắc ở trang cờ tính năng tạo dòng ở lần lưu đầu, nên nạp ở seed-reference là thừa',
   'brands.follow_voucher_codes': 'mặc định {} (không mã nào) trong mã (BRAND_FOLLOW_VOUCHER_CODES_KEY ở brand-follow-digest.service.ts): chưa có dòng seed, admin đặt khi muốn tặng mã cho người theo dõi một nhãn',
   'admin.review_funnel_enabled': 'cờ tắt mặc định trong mã (REVIEW_FUNNEL_ENABLED_KEY ở review-funnel.ts): chưa có dòng seed, công tắc ở trang cờ tính năng tạo dòng ở lần lưu đầu, nên nạp ở seed-reference là thừa',
+  'admin.orders_flash_filter_enabled': 'cờ tắt mặc định trong mã (bộ lọc "Đơn Giờ vàng" ở tab Đơn hàng admin, W289): chưa có dòng seed, công tắc ở trang cờ tính năng tạo dòng ở lần lưu đầu, nên nạp ở seed-reference là thừa',
   'admin.campaign_alert_enabled': 'cờ tắt mặc định trong mã (CAMPAIGN_ALERT_ENABLED_KEY ở campaign-alert.ts, W281): chưa có dòng seed, công tắc ở trang cờ tính năng tạo dòng ở lần lưu đầu',
   'admin.campaign_alert_pay_fail_pct': 'ngưỡng cảnh báo 12.12 (W281), mặc định 20 nằm trong mã: chưa có dòng seed, chỉ tạo khi admin chỉnh',
   'admin.campaign_alert_pay_min_sample': 'ngưỡng cảnh báo 12.12 (W281), mặc định 10 nằm trong mã: chưa có dòng seed, chỉ tạo khi admin chỉnh',

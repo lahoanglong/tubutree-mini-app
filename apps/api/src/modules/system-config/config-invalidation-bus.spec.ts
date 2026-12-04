@@ -6,9 +6,14 @@ import { SystemConfigService } from './system-config.service';
 class FakeRedis {
   private readonly hub = new EventEmitter();
   published: string[] = [];
+  private readonly subs: EventEmitter[] = [];
+  reconnect() {
+    for (const e of this.subs) e.emit('ready');
+  }
   client() {
     const hub = this.hub;
     const published = this.published;
+    const subs = this.subs;
     return {
       publish: async (channel: string, message: string) => {
         published.push(message);
@@ -17,6 +22,7 @@ class FakeRedis {
       },
       duplicate: () => {
         const ev = new EventEmitter();
+        subs.push(ev);
         return {
           subscribe: async (channel: string) => {
             hub.on(channel, (m: string) => ev.emit('message', channel, m));
@@ -128,7 +134,7 @@ describe('báo đổi cấu hình chéo tiến trình (W285)', () => {
     expect(await b.svc.get('k.v', '')).toBe('moi');
   });
 
-  it('Redis nối lại (ready): báo xoá cả cache, và tin "*" xoá mọi khoá', async () => {
+  it('Redis nối lại (ready lần 2): báo xoá cả cache, và tin "*" xoá mọi khoá', async () => {
     const redis = new FakeRedis();
     const db = new Map<string, unknown>([['k.a', 1]]);
     const b = node(redis, db);
@@ -136,6 +142,8 @@ describe('báo đổi cấu hình chéo tiến trình (W285)', () => {
     b.bus.listen((k) => seen.push(k));
     b.bus.onModuleInit();
     await tick();
+    expect(seen).not.toContain(CONFIG_INVALIDATE_ALL); // lần ready đầu tiên không xoá gì
+    redis.reconnect();
     expect(seen).toContain(CONFIG_INVALIDATE_ALL);
     await b.svc.get('k.a', 0);
     db.set('k.a', 2);
