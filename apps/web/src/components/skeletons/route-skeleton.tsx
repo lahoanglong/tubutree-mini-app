@@ -3,7 +3,7 @@
 import { usePathname } from 'next/navigation';
 import { LineItemSkeleton, ProductGridSkeleton, Skeleton } from '@/components/ui/skeleton';
 
-export type SkeletonKind = 'hub' | 'balance' | 'form' | 'list' | 'loyalty' | 'game';
+export type SkeletonKind = 'hub' | 'balance' | 'form' | 'list' | 'loyalty' | 'game' | 'grid';
 
 /** Đường dẫn đứng trước → khung chờ; khớp theo tiền tố dài nhất. Đường dẫn không có trong bảng dùng khung danh sách. */
 const KIND_BY_PREFIX: [string, SkeletonKind][] = [
@@ -18,6 +18,7 @@ const KIND_BY_PREFIX: [string, SkeletonKind][] = [
   ['/tai-khoan', 'hub'],
   ['/thanh-toan', 'form'],
   ['/gio-hang', 'list'],
+  ['/san-pham', 'grid'],
   ['/uu-dai', 'balance'],
   ['/vuon-xanh', 'game'],
   ['/kho-qua', 'balance'],
@@ -84,6 +85,9 @@ function Body({ kind }: { kind: SkeletonKind }) {
           <Skeleton height={140} rounded="rounded-card" />
         </>
       );
+    case 'grid':
+      // Lưới thẻ sản phẩm của Danh mục (cùng lưới với BrowseView); vùng báo "đang tải" đã có ở khung ngoài nên bỏ role riêng.
+      return <ProductGridSkeleton status={false} />;
     case 'form':
       return (
         <>
