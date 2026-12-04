@@ -16,6 +16,7 @@ const DEFAULT_DEACTIVATE_RATIO = 0.3;
 const DEFAULT_PRICE_HOLD_PCT = 0.3;
 /** Mua hộ (buy-on-behalf) items are never mixed with produce: a feed id starting with MH is left out of the sync entirely. */
 export const CHODELI_MUA_HO_ID = /^MH/i;
+export const isMuaHoSku = (sku: string): boolean => CHODELI_MUA_HO_ID.test(sku.slice(CHODELI_SKU_PREFIX.length));
 
 export type ToVndResult =
   | { ok: true; vnd: number }
@@ -113,7 +114,8 @@ export type ChodeliRejectReason =
   | 'PRICE_BELOW_MIN'
   | 'PRICE_TOO_LARGE'
   | 'PRICE_JUMP'
-  | 'PRICE_JUMP_HELD';
+  | 'PRICE_JUMP_HELD'
+  | 'UNIT_CHANGE_HELD';
 
 export interface ChodeliReject {
   externalId: string | null;
@@ -132,7 +134,7 @@ export interface ChodeliPlan {
   /** Approved products whose feed name differs: the name is NOT overwritten (a merchant-reviewed name), reported so a person can decide. */
   nameChangePending: { productId: string; sku: string }[];
   /** Feed rows left out on purpose (Mua hộ, ids starting with MH): never created, updated or switched off. */
-  excluded: { externalId: string; sku: string; reason: 'MUA_HO' }[];
+  excluded: { externalId: string; sku: string; reason: 'MUA_HO' | 'CATALOG_TYPE' }[];
   /** Products that are off and still in the feed, with no sync hold on them: someone turned them off, so they stay off. */
   heldInactive: { productId: string; sku: string }[];
   /** Set when deactivation was withheld as a whole; create/update/reject still run. */
@@ -166,7 +168,6 @@ export function planChodeliSync(feedInput: unknown, existing: readonly ChodeliEx
 
   // A product is planned only when it is this storefront's, MERCHANT, and exactly one variation that is CDL-.
   // Anything else that carries a CDL- sku is "not plain": a feed id landing on it is rejected, never written.
-  const isMuaHoSku = (sku: string) => CHODELI_MUA_HO_ID.test(sku.slice(CHODELI_SKU_PREFIX.length));
   const owned = new Map<string, { product: ChodeliExistingProduct; variation: ChodeliExistingVariation }>();
   const unusable = new Map<string, ChodeliRejectReason>();
   const skuHolder = new Set<string>(opts.takenSkus);
@@ -200,6 +201,12 @@ export function planChodeliSync(feedInput: unknown, existing: readonly ChodeliEx
     if (id) present.add(skuOf(id));
     if (id && CHODELI_MUA_HO_ID.test(id)) {
       plan.excluded.push({ externalId: id, sku: skuOf(id), reason: 'MUA_HO' });
+      continue;
+    }
+    // Chodeli marks Mua hộ by catalogType (its product ids are cuids, not MH-prefixed). Once the feed carries it, anything that is not STANDARD is left out.
+    const catalogType = (raw as { catalogType?: unknown } | null)?.catalogType;
+    if (id && catalogType !== undefined && catalogType !== 'STANDARD') {
+      plan.excluded.push({ externalId: id, sku: skuOf(id), reason: 'CATALOG_TYPE' });
       continue;
     }
     const parsed = chodeliItemSchema.safeParse(raw);
@@ -253,14 +260,21 @@ export function planChodeliSync(feedInput: unknown, existing: readonly ChodeliEx
       plan.heldInactive.push({ productId: product.id, sku });
       continue;
     }
-    const old = variation.retailPrice;
+    // What the buyer pays today: a sale price (on the variation or the product) beats retail, and this update clears it.
+    const old = variation.salePrice ?? product.salePrice ?? variation.retailPrice;
     if (old > 0 && (price.vnd > old * maxRatio || price.vnd * maxRatio < old)) {
       plan.reject.push({ externalId: id, reason: 'PRICE_JUMP', detail: sku });
       continue;
     }
     const holdPct = opts.priceHoldPct ?? DEFAULT_PRICE_HOLD_PCT;
-    if (old > 0 && Math.abs(price.vnd - old) > old * holdPct) {
+    // An old price of 0 (a hand-edited row) cannot be judged: hold it like a jump.
+    if (old <= 0 || Math.abs(price.vnd - old) > old * holdPct) {
       plan.reject.push({ externalId: id, reason: 'PRICE_JUMP_HELD', detail: `${sku} ${old}->${price.vnd}` });
+      continue;
+    }
+    // An approved product is public: a new unit with the old name and a price for the other unit would mislead buyers, so the whole SKU waits.
+    if (product.approvalStatus === 'APPROVED' && variation.name !== varName) {
+      plan.reject.push({ externalId: id, reason: 'UNIT_CHANGE_HELD', detail: sku });
       continue;
     }
     const changes: ChodeliUpdate['changes'] = {};

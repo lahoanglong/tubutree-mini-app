@@ -60,9 +60,10 @@ async function main(): Promise<number> {
     for (const r of p.reject) console.log(`  ! ${r.externalId ?? '(không có id)'} ${r.reason}${r.detail ? ` ${r.detail}` : ''}`);
     console.log(apply ? `Đã ghi: tạo ${s.written.created}, sửa ${s.written.updated}, tắt ${s.written.deactivated}` : 'Dry-run: chưa ghi gì.');
     // Rows that leave a product at its old price, and a withheld switch-off (items Chodeli no longer sells stay on sale): done, but not clean.
-    const stale = p.reject.filter((r) => r.reason === 'INVALID_ITEM' || r.reason.startsWith('PRICE_') || r.reason === 'DUPLICATE_ID' || r.reason === 'SKU_OWNED_BY_OTHER' || r.reason.startsWith('NOT_'));
-    if (stale.length > 0 || p.haltedReason) {
-      console.error(`CHÚ Ý: ${stale.length} dòng bị từ chối${p.haltedReason ? ` và việc tắt món bị giữ lại (${p.haltedReason})` : ''}: sản phẩm tương ứng GIỮ NGUYÊN giá cũ hoặc vẫn đang bán. Kiểm tra trước khi coi là xong.`);
+    const stale = p.reject.filter((r) => r.reason === 'INVALID_ITEM' || r.reason.startsWith('PRICE_') || r.reason === 'DUPLICATE_ID' || r.reason === 'SKU_OWNED_BY_OTHER' || r.reason.startsWith('NOT_') || r.reason === 'UNIT_CHANGE_HELD');
+    // An approved product whose feed name differs stays on its old name until a person decides: exit 3 so a cron or monitor sees it every run.
+    if (stale.length > 0 || p.haltedReason || p.nameChangePending.length > 0) {
+      console.error(`CHÚ Ý: ${stale.length} dòng bị từ chối, ${p.nameChangePending.length} tên đã duyệt khác thực đơn (NAME_CHANGE_PENDING)${p.haltedReason ? ` và việc tắt món bị giữ lại (${p.haltedReason})` : ''}: sản phẩm tương ứng GIỮ NGUYÊN giá/tên cũ hoặc vẫn đang bán. Kiểm tra trước khi coi là xong.`);
       return 3;
     }
     return 0;

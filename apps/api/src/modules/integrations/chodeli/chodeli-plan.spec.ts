@@ -407,4 +407,37 @@ describe('W352c: approved names, 30% price hold, Mua hộ', () => {
     expect(p.deactivate).toEqual([]);
   });
 });
+describe('W352c round 3: sale price, old price 0, unit change, catalogType, exit-3 inputs', () => {
+  const approved = (id: string, over: Partial<ChodeliExistingProduct> = {}) => existingOf(id, { approvalStatus: 'APPROVED', ...over });
+  const onSale = (id: string) => approved(id, { salePrice: 6000, variations: [{ id: `v_${id}`, sku: `CDL-${id}`, name: '1 kg', retailPrice: 12000, salePrice: 6000, isActive: true }] });
+
+  it('the 30% hold compares with what the buyer pays today (sale price), not retail', () => {
+    const p = plan(feed(item('a', { price: 15000 })), [onSale('a')]);
+    expect(p.update).toEqual([]);
+    expect(p.reject).toEqual([{ externalId: 'a', reason: 'PRICE_JUMP_HELD', detail: 'CDL-a 6000->15000' }]);
+    expect(plan(feed(item('a', { price: 12000 })), [onSale('a')]).reject[0]?.reason).toBe('PRICE_JUMP_HELD');
+    expect(plan(feed(item('a', { price: 7000 })), [onSale('a')]).update).toHaveLength(1);
+  });
+
+  it('an old price of 0 is held, never written unchecked', () => {
+    const zero = approved('a', { basePrice: 0, variations: [{ id: 'v_a', sku: 'CDL-a', name: '1 kg', retailPrice: 0, salePrice: null, isActive: true }] });
+    const p = plan(feed(item('a', { price: 12000 })), [zero]);
+    expect(p.update).toEqual([]);
+    expect(p.reject[0]?.reason).toBe('PRICE_JUMP_HELD');
+  });
+
+  it('an approved product whose unit changes is held whole (UNIT_CHANGE_HELD): no new price under the old name; unapproved ones still follow', () => {
+    const p = plan(feed(item('a', { unit: 'bó', name: 'Tên khác', price: 13000 })), [approved('a')]);
+    expect(p.update).toEqual([]);
+    expect(p.nameChangePending).toEqual([]);
+    expect(p.reject).toEqual([{ externalId: 'a', reason: 'UNIT_CHANGE_HELD', detail: 'CDL-a' }]);
+    expect(plan(feed(item('a', { unit: 'bó', price: 13000 })), [existingOf('a')]).update[0]?.changes).toMatchObject({ variationName: '1 bó', price: 13000 });
+  });
+
+  it('a feed item whose catalogType is not STANDARD is excluded (Chodeli marks Mua hộ that way, ids are cuids); STANDARD and absent pass', () => {
+    const p = plan(feed(item('cmhabc123', { catalogType: 'MUA_HO' }), item('cstd1', { catalogType: 'STANDARD' }), item('cnone1')), []);
+    expect(p.excluded).toEqual([{ externalId: 'cmhabc123', sku: 'CDL-cmhabc123', reason: 'CATALOG_TYPE' }]);
+    expect(p.create.map((c) => c.externalId)).toEqual(['cstd1', 'cnone1']);
+  });
+});
 });

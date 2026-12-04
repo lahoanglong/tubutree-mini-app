@@ -3,7 +3,7 @@ import type { Prisma, PrismaClient } from '@prisma/client';
 import { isStorefrontImageValue } from '../../../common/uploaded-image';
 import { ChodeliMenuClient } from './chodeli-client';
 import { CHODELI_DEFAULT_STOCK_KEY, CHODELI_STOREFRONT_ID_KEY, FOOD_SYNC_ENABLED_KEY, isOn, stockOf } from './chodeli-flags';
-import { CHODELI_SKU_PREFIX, planChodeliSync, type ChodeliExistingProduct, type ChodeliPlan } from './chodeli-plan';
+import { CHODELI_SKU_PREFIX, isMuaHoSku, planChodeliSync, type ChodeliExistingProduct, type ChodeliPlan } from './chodeli-plan';
 
 /** SystemConfigService satisfies this; the CLI passes a thin reader over the system_configs table. */
 export interface ChodeliConfigReader {
@@ -77,7 +77,7 @@ export class ChodeliSyncService {
     }
 
     const feed = await this.client.fetchMenu(opts.branchCode);
-    const { existing, attrs, takenSkus, staleHolds, otherBranch } = await this.load(storefrontId, opts.branchCode);
+    const { existing, attrs, takenSkus, staleHolds, otherBranch, loadedAt } = await this.load(storefrontId, opts.branchCode);
     if (otherBranch) {
       throw new ChodeliSyncError('branch_mismatch', `gian hàng này đã đồng bộ từ chi nhánh ${otherBranch}, không phải ${opts.branchCode}: chạy lại với đúng chi nhánh`);
     }
@@ -87,7 +87,7 @@ export class ChodeliSyncService {
     if (!opts.apply) return summary;
 
     summary.written = await this.prisma.$transaction(
-      (tx) => this.write(tx, plan, storefrontId, stock, attrs, staleHolds, opts.branchCode),
+      (tx) => this.write(tx, plan, storefrontId, stock, attrs, staleHolds, opts.branchCode, loadedAt),
       { timeout: 60_000 },
     );
     return summary;
@@ -113,9 +113,13 @@ export class ChodeliSyncService {
     /** Variations that are on again (someone switched them on) but still carry the sync's hold: the hold must go, or a later manual stop could be undone. */
     const staleHolds: string[] = [];
     let otherBranch: string | null = null;
+    const loadedAt = new Map<string, Date>();
     const existing: ChodeliExistingProduct[] = rows.map((p) => {
       let hold: 'MISSING_FROM_FEED' | null = null;
+      loadedAt.set(p.id, p.updatedAt);
       for (const v of p.variations) {
+        // Mua hộ rows are not the sync's to touch, not even their hold marks.
+        if (isMuaHoSku(v.sku)) continue;
         const a = asRecord(v.attributes);
         attrs.set(v.id, a);
         if (a[HOLD_KEY] === 'MISSING_FROM_FEED') {
@@ -143,10 +147,10 @@ export class ChodeliSyncService {
     });
     // sku is globally unique: a CDL- sku held by another storefront must be seen too.
     const all = await this.prisma.variation.findMany({ where: { sku: { startsWith: CHODELI_SKU_PREFIX } }, select: { sku: true } });
-    return { existing, attrs, takenSkus: new Set(all.map((v) => v.sku)), staleHolds, otherBranch };
+    return { existing, attrs, takenSkus: new Set(all.map((v) => v.sku)), staleHolds, otherBranch, loadedAt };
   }
 
-  private async write(tx: Prisma.TransactionClient, plan: ChodeliPlan, storefrontId: string, stock: number, attrs: Map<string, Record<string, unknown>>, staleHolds: readonly string[], branchCode: string) {
+  private async write(tx: Prisma.TransactionClient, plan: ChodeliPlan, storefrontId: string, stock: number, attrs: Map<string, Record<string, unknown>>, staleHolds: readonly string[], branchCode: string, loadedAt: ReadonlyMap<string, Date>) {
     const written = { created: 0, updated: 0, deactivated: 0 };
     // The flag may have been switched off while the menu was being fetched: look again inside the transaction.
     const flag = await tx.systemConfig.findUnique({ where: { key: FOOD_SYNC_ENABLED_KEY } });
@@ -216,13 +220,13 @@ export class ChodeliSyncService {
         variationData.isActive = true;
         variationData.attributes = withoutHold(await freshAttrs(u.variationId));
       }
-      if (Object.keys(productData).length) mustChange((await tx.product.updateMany({ where: { id: u.productId, storefrontId, fulfilment: 'MERCHANT' }, data: productData })).count, `cập nhật ${u.sku}`);
+      if (Object.keys(productData).length) mustChange((await tx.product.updateMany({ where: { id: u.productId, storefrontId, fulfilment: 'MERCHANT', updatedAt: loadedAt.get(u.productId), ...(u.changes.reactivate ? { isActive: false } : {}) }, data: productData })).count, `cập nhật ${u.sku}`);
       if (Object.keys(variationData).length) mustChange((await tx.variation.updateMany({ where: { id: u.variationId, productId: u.productId }, data: variationData })).count, `cập nhật biến thể ${u.sku}`);
       written.updated += 1;
     }
 
     for (const d of plan.deactivate) {
-      mustChange((await tx.product.updateMany({ where: { id: d.productId, storefrontId, fulfilment: 'MERCHANT', isActive: true }, data: { isActive: false } })).count, `tắt ${d.sku}`);
+      mustChange((await tx.product.updateMany({ where: { id: d.productId, storefrontId, fulfilment: 'MERCHANT', isActive: true, updatedAt: loadedAt.get(d.productId) }, data: { isActive: false } })).count, `tắt ${d.sku}`);
       const stamped = await tx.product.findUnique({ where: { id: d.productId }, select: { updatedAt: true } });
       const v = await tx.variation.findFirst({ where: { productId: d.productId, sku: d.sku }, select: { id: true, attributes: true } });
       if (!v) throw new ChodeliSyncError('write_conflict', `tắt ${d.sku}: không thấy biến thể`);

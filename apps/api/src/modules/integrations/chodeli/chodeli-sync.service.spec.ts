@@ -138,7 +138,7 @@ describe('ChodeliSyncService', () => {
     const t = setup({ feedBody: feed([item('A1', 30000, 'Rau mới')]), products: [existing('A1')] });
     const s = await t.service.run({ apply: true, branchCode: 'HCM' });
     expect(s.written.updated).toBe(1);
-    expect(t.writes.productUpdateMany.mock.calls[0]![0]).toEqual({ where: { id: 'p_A1', storefrontId: SF, fulfilment: 'MERCHANT' }, data: { basePrice: 30000 } });
+    expect(t.writes.productUpdateMany.mock.calls[0]![0]).toEqual({ where: { id: 'p_A1', storefrontId: SF, fulfilment: 'MERCHANT', updatedAt: new Date(STAMP) }, data: { basePrice: 30000 } });
     expect(s.plan.nameChangePending).toEqual([{ productId: 'p_A1', sku: 'CDL-A1' }]);
     expect(t.writes.variationUpdateMany.mock.calls[0]![0]).toEqual({ where: { id: 'v_A1', productId: 'p_A1' }, data: { retailPrice: 30000 } });
   });
@@ -314,5 +314,24 @@ describe('chodeli-flags', () => {
     expect(CHODELI_JSON_RULES['food.chodeli_storefront_id']!('ckx123_-')).toBeNull();
     for (const bad of ['a b', 5, 'x'.repeat(65), "a';--"]) expect(CHODELI_JSON_RULES['food.chodeli_storefront_id']!(bad)).not.toBeNull();
     expect(CHODELI_CONFIG_RANGES['food.chodeli.default_stock']).toMatchObject({ min: 0, max: 10_000, integer: true });
+  });
+  it('mọi lần ghi sản phẩm kèm updatedAt đã đọc: thương nhân sửa chen giữa thì count 0 và huỷ cả lượt (không bật lại, không đè giá)', async () => {
+    const back = setup({ feedBody: feed([item('Z9')]), products: [existing('Z9', { isActive: false, attrs: { unit: 'kg', chodeliHold: 'MISSING_FROM_FEED' } })] });
+    await back.service.run({ apply: true, branchCode: 'HCM' });
+    expect(back.writes.productUpdateMany.mock.calls[0]![0].where).toEqual({ id: 'p_Z9', storefrontId: SF, fulfilment: 'MERCHANT', updatedAt: new Date(STAMP), isActive: false });
+    const raced = setup({ feedBody: feed([item('A1', 26000)]), products: [existing('A1')], counts: 0 });
+    await expect(raced.service.run({ apply: true, branchCode: 'HCM' })).rejects.toMatchObject({ code: 'write_conflict' });
+    const stay = ['A1', 'B2', 'C3', 'D4', 'E5'];
+    const gone = setup({ feedBody: feed(stay.map((i) => item(i))), products: [...stay.map((i) => existing(i)), existing('Z9')] });
+    await gone.service.run({ apply: true, branchCode: 'HCM' });
+    expect(gone.writes.productUpdateMany.mock.calls.at(-1)![0].where).toMatchObject({ id: 'p_Z9', isActive: true, updatedAt: new Date(STAMP) });
+  });
+
+  it('dấu giữ cũ trên dòng Mua hộ (CDL-MH*) không bị sửa: không nằm trong staleHolds', async () => {
+    const mh = existing('MH7', { attrs: { unit: 'kg', chodeliHold: 'MISSING_FROM_FEED' } });
+    const t = setup({ feedBody: feed([item('A1')]), products: [mh] });
+    await t.service.run({ apply: true, branchCode: 'HCM' });
+    expect(t.writes.variationUpdateMany).not.toHaveBeenCalled();
+    expect(t.writes.productUpdateMany).not.toHaveBeenCalled();
   });
 });
