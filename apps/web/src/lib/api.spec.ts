@@ -16,8 +16,10 @@ describe('formatSold — kiểu Shopee', () => {
     expect(formatSold(-5)).toBeNull();
   });
 
-  it('< 1000 → hiện số thật', () => {
-    expect(formatSold(1)).toBe('Đã bán 1');
+  it('dưới ngưỡng 10 → ẩn (W191), từ 10 → hiện số thật', () => {
+    expect(formatSold(1)).toBeNull();
+    expect(formatSold(9)).toBeNull();
+    expect(formatSold(10)).toBe('Đã bán 10');
     expect(formatSold(999)).toBe('Đã bán 999');
   });
 

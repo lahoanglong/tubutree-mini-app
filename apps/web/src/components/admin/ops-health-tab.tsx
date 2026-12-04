@@ -28,6 +28,7 @@ import { PANCAKE_FORBIDDEN_GUIDE, pancakeStaleGuideText } from './pancake-sync';
 import { BTN_DANGER_OUTLINE, BTN_SECONDARY, BTN_XS_SECONDARY, Notice, ScrollRegion, LoadError, ToneBadge } from './ui';
 import { actionErrorText } from '@/lib/admin-error-text';
 import { failingCronJobs, recomputeSoldMessage } from './ops-health-crons';
+import { SoldExternalPanel } from './sold-external-panel';
 import {
   formatVital,
   getClientVitals,
@@ -267,6 +268,7 @@ export const CRON_JOB_LABELS: Record<string, string> = {
   'RemarketingService.sendCartAbandonReminders': 'Nhắc khách có giỏ hàng bỏ quên',
   'RemarketingService.sendVoucherExpiryReminders': 'Nhắc khách mã giảm giá sắp hết hạn',
   'CouponClaimExpiryService.sendClaimExpiryNotices': 'Nhắc mã đã lưu sắp hết hạn (chỉ trong app)',
+  'ViewedPriceNoticeService.sendNotices': 'Báo giá món khách chỉ xem, đang giảm giá (chỉ trong app)',
   'BrandFollowDigestService.sendDigests': 'Bản tin nhãn khách theo dõi: món mới, đang giảm giá (chỉ trong app)',
   'ReviewHelpfulService.reconcile': 'Đối soát số lượt "Hữu ích" của đánh giá (Chủ nhật 03:30; sửa số lệch)',
   'ReviewInviteService.sendReviewInvites': 'Mời khách đánh giá (10 giờ và 19 giờ)',
@@ -456,6 +458,7 @@ export function OpsHealthTab({ onOpenOrder, isAdmin = true }: { onOpenOrder?: (c
           </button>
         </div>
       </section>
+      {isAdmin && <SoldExternalPanel />}
     </div>
   );
 }

@@ -846,6 +846,9 @@ export const setReviewHelpful = (id: string, on: boolean) =>
 /** Trong `ids` (một trang đánh giá, tối đa 100), những đánh giá khách đã bấm "Hữu ích". Riêng từng khách nên không nằm trong danh sách công khai dùng chung. */
 export const fetchHelpfulMine = (slug: string, ids: readonly string[]) =>
   api.get<{ ids: string[] }>(`/products/${slug}/reviews/helpful-mine?ids=${ids.map(encodeURIComponent).join(',')}`, { cache: 'no-cache' }).then((r) => r.data);
+/** Chữ ký tải ảnh/video đánh giá (W198); `{ enabled: false }` hay lỗi thì nơi gọi tải kiểu cũ. */
+export const requestReviewUploadSignature = (slug: string, orderId: string | undefined, kind: 'image' | 'video') =>
+  api.post<unknown>('/reviews/upload-signature', { slug, ...(orderId ? { orderId } : {}), kind }).then((r) => r.data);
 
 /** Dải "Khách hàng sống xanh" ở Trang chủ (GET /green-corner): `enabled` false khi cờ tắt. */
 export const fetchGreenCorner = () => api.get<GreenCornerResponse>('/green-corner').then((r) => r.data);

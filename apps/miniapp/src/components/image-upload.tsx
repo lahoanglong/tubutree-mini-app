@@ -7,6 +7,7 @@ import {
   VideoUploadError,
   REVIEW_VIDEO_MAX_SECONDS,
 } from '@tubutree/app-core/cloudinary-video';
+import { signedUploadEndpoint, signedUploadFields, trySign, type ReviewUploadSigner } from '@tubutree/app-core/review-upload-sign';
 import { haptic } from '../utils/haptic';
 import { Text } from './ui/text';
 
@@ -146,14 +147,17 @@ function dataUrlToBlob(dataUrl: string): Blob {
  * Upload 1 file ảnh lên Cloudinary (unsigned preset) → secure_url, hoặc null nếu
  * chưa cấu hình VITE_CLOUDINARY_* hoặc request lỗi (caller tự fallback, VD base64 local).
  */
-export async function uploadToCloudinary(file: File | Blob): Promise<string | null> {
+export async function uploadToCloudinary(file: File | Blob, sign?: ReviewUploadSigner): Promise<string | null> {
   if (!CONFIGURED) return null;
   try {
     return await withDeadline(CLOUDINARY_TIMEOUT_MS, async (signal) => {
+      // Có chữ ký của khách (đánh giá, W198) thì tải có chữ ký; không có hay lỗi thì preset như cũ.
+      const signed = sign ? await trySign(sign, 'image') : null;
       const form = new FormData();
       form.append('file', file);
-      form.append('upload_preset', PRESET!);
-      const res = await fetch(`https://api.cloudinary.com/v1_1/${CLOUD}/image/upload`, {
+      if (signed) for (const [k, v] of Object.entries(signedUploadFields(signed))) form.append(k, v);
+      else form.append('upload_preset', PRESET!);
+      const res = await fetch(signed ? signedUploadEndpoint(signed) : `https://api.cloudinary.com/v1_1/${CLOUD}/image/upload`, {
         method: 'POST',
         body: form,
         signal,
@@ -311,7 +315,10 @@ export function VideoUpload({
   onBusyChange,
   disabled = false,
   maxSeconds = REVIEW_VIDEO_MAX_SECONDS,
+  sign,
 }: {
+  /** Xin chữ ký tải riêng của khách (đánh giá, W198); thiếu thì tải bằng preset như cũ. */
+  sign?: ReviewUploadSigner;
   value: string;
   onChange: (url: string) => void;
   /** Báo form cha khi đang tải: video 50MB trên 4G mất cả phút, form phải chờ thay vì gửi đánh giá không kèm video. */
@@ -347,7 +354,7 @@ export function VideoUpload({
         uploadCloudinaryVideo(
           file,
           { cloudName: CLOUD!, uploadPreset: PRESET! },
-          { maxSeconds, readDuration: readVideoDuration, fetchImpl: (input, init) => fetch(input, { ...init, signal }) },
+          { maxSeconds, readDuration: readVideoDuration, fetchImpl: (input, init) => fetch(input, { ...init, signal }), sign },
         ),
       );
       haptic('medium');
@@ -420,7 +427,10 @@ export function MultiImageUpload({
   disabled = false,
   max = 6,
   label = 'Ảnh đính kèm',
+  sign,
 }: {
+  /** Xin chữ ký tải riêng của khách (đánh giá, W198); thiếu thì tải bằng preset như cũ. */
+  sign?: ReviewUploadSigner;
   value?: string[];
   onChange: (urls: string[]) => void;
   /** Báo form cha khi đang tải: gửi lúc ảnh còn đang lên sẽ lưu bản ghi không kèm ảnh. */
@@ -459,7 +469,7 @@ export function MultiImageUpload({
           oversizedCount += 1;
           continue;
         }
-        const uploadedUrl = (await uploadToCloudinary(file)) || (await readAndCompressImage(file));
+        const uploadedUrl = (await uploadToCloudinary(file, sign)) || (await readAndCompressImage(file));
         if (uploadedUrl) newUrls.push(uploadedUrl);
       }
       if (newUrls.length > 0) {

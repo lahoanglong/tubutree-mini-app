@@ -4,6 +4,7 @@
  */
 
 import { VIDEO_UPLOADING } from './review-copy';
+import { signedUploadEndpoint, signedUploadFields, trySign, type ReviewUploadSigner } from './review-upload-sign';
 
 export const REVIEW_VIDEO_MAX_BYTES = 50 * 1024 * 1024;
 export const REVIEW_VIDEO_MAX_SECONDS = 60;
@@ -38,6 +39,8 @@ export interface VideoUploadOptions {
   fetchImpl?: typeof fetch;
   /** Độ dài đọc từ tệp ở máy (giây) để chặn video quá dài TRƯỚC khi tốn dữ liệu tải lên; null hoặc lỗi thì bỏ qua bước này. */
   readDuration?: (file: Blob) => Promise<number | null>;
+  /** Xin chữ ký tải của khách (W198). Có chữ ký thì tải có chữ ký thay preset; không có/lỗi thì tải bằng preset như cũ. */
+  sign?: ReviewUploadSigner;
 }
 
 export async function uploadCloudinaryVideo(file: Blob, cfg: VideoUploadConfig, opts: VideoUploadOptions = {}): Promise<string> {
@@ -53,10 +56,12 @@ export async function uploadCloudinaryVideo(file: Blob, cfg: VideoUploadConfig, 
 
   let data: { secure_url?: string; duration?: number };
   try {
+    const signed = opts.sign ? await trySign(opts.sign, 'video') : null;
     const form = new FormData();
     form.append('file', file);
-    form.append('upload_preset', cfg.uploadPreset);
-    const res = await (opts.fetchImpl ?? fetch)(`https://api.cloudinary.com/v1_1/${cfg.cloudName}/video/upload`, { method: 'POST', body: form });
+    if (signed) for (const [k, v] of Object.entries(signedUploadFields(signed))) form.append(k, v);
+    else form.append('upload_preset', cfg.uploadPreset);
+    const res = await (opts.fetchImpl ?? fetch)(signed ? signedUploadEndpoint(signed) : `https://api.cloudinary.com/v1_1/${cfg.cloudName}/video/upload`, { method: 'POST', body: form });
     if (!res.ok) throw new Error('upload failed');
     data = (await res.json()) as typeof data;
   } catch {

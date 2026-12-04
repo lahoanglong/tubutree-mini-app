@@ -23,6 +23,9 @@ function stub(handler: (url: string, init?: RequestInit) => Reply) {
   vi.stubGlobal(
     'fetch',
     vi.fn(async (url: string, init?: RequestInit) => {
+      if (url.includes('/admin/reports/review-funnel')) {
+        return new Response(JSON.stringify({ enabled: false }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+      }
       calls.push({ url, init });
       const r = handler(url, init);
       return new Response(JSON.stringify(r.body), { status: r.status ?? 200, headers: { 'Content-Type': 'application/json' } });

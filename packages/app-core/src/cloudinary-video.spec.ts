@@ -26,6 +26,40 @@ describe('uploadCloudinaryVideo', () => {
     expect(form.get('file')).toBeInstanceOf(Blob);
   });
 
+  describe('tải có chữ ký của khách (W198)', () => {
+    const SIGNED = { enabled: true, cloudName: 'tubu-cloud', apiKey: '123', timestamp: 1700000000, publicId: 'reviews-video/tag/o1/abc', signature: 'deadbeef', resourceType: 'video', overwrite: 'false', allowedFormats: 'mp4,mov,webm' };
+    const signer = (v: unknown) => vi.fn().mockResolvedValue(v);
+
+    it('có chữ ký: gửi api_key, timestamp, public_id, signature thay cho upload_preset', async () => {
+      const fetchImpl = ok({ secure_url: 'https://res.cloudinary.com/tubu-cloud/video/upload/v1/reviews-video/tag/o1/abc.mp4' });
+      const sign = signer(SIGNED);
+      await uploadCloudinaryVideo(file(), CFG, { fetchImpl, sign });
+      expect(sign).toHaveBeenCalledWith('video');
+      const [endpoint, init] = fetchImpl.mock.calls[0]!;
+      expect(endpoint).toBe('https://api.cloudinary.com/v1_1/tubu-cloud/video/upload');
+      const form = init.body as FormData;
+      expect(form.get('upload_preset')).toBeNull();
+      expect(form.get('api_key')).toBe('123');
+      expect(form.get('timestamp')).toBe('1700000000');
+      expect(form.get('public_id')).toBe('reviews-video/tag/o1/abc');
+      expect(form.get('signature')).toBe('deadbeef');
+    });
+
+    it('chữ ký lỗi, tắt hoặc sai hình dạng: tải bằng preset như cũ, không báo lỗi cho khách', async () => {
+      for (const sign of [vi.fn().mockRejectedValue(new Error('net')), signer(null), undefined]) {
+        const fetchImpl = ok({ secure_url: 'https://res.cloudinary.com/tubu-cloud/video/upload/v1/a.mp4' });
+        await expect(uploadCloudinaryVideo(file(), CFG, { fetchImpl, sign })).resolves.toContain('res.cloudinary.com');
+        expect((fetchImpl.mock.calls[0]![1].body as FormData).get('upload_preset')).toBe('tubu_unsigned');
+      }
+    });
+
+    it('quá dung lượng: chưa xin chữ ký (không tốn lượt)', async () => {
+      const sign = signer(SIGNED);
+      await expect(uploadCloudinaryVideo({ size: REVIEW_VIDEO_MAX_BYTES + 1 } as Blob, CFG, { fetchImpl: ok({}), sign })).rejects.toBeInstanceOf(VideoUploadError);
+      expect(sign).not.toHaveBeenCalled();
+    });
+  });
+
   it('giới hạn mặc định: 50MB và 60 giây (cùng cho Mini App và web)', () => {
     expect(REVIEW_VIDEO_MAX_BYTES).toBe(50 * 1024 * 1024);
     expect(REVIEW_VIDEO_MAX_SECONDS).toBe(60);

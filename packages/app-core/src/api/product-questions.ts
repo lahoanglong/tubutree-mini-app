@@ -42,3 +42,12 @@ export const productQuestionsQuery = (http: HttpClient, slug: string, limit: num
 export function productQaVisible(q: ProductQuestions | null | undefined): q is ProductQuestions {
   return !!q && q.enabled === true && Array.isArray(q.items) && q.items.length > 0;
 }
+
+/**
+ * Các câu hỏi mà khối "Hỏi đáp" thật sự vẽ: bỏ câu thiếu tiêu đề hoặc thiếu chữ trả lời, rồi mới cắt còn `PRODUCT_QA_LIMIT`. Web và Mini dùng
+ * chung để hai nơi hiện cùng một danh sách. Cờ tắt, API bản cũ hay chưa có câu nào: rỗng.
+ */
+export function shownProductQuestions(q: ProductQuestions | null | undefined): ProductQuestionItem[] {
+  if (!productQaVisible(q)) return [];
+  return q.items.filter((i) => i.title.trim() !== '' && i.answer?.body?.trim()).slice(0, PRODUCT_QA_LIMIT);
+}

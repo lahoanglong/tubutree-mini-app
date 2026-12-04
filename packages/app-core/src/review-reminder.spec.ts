@@ -37,7 +37,7 @@ describe('review-reminder (thẻ nhắc đánh giá trong hộp thông báo)', (
     expect(REVIEW_REMINDER_KEY).toEqual(['review-reminder']);
     expect(reviewReminderQuery(fakeHttp().http).queryKey).toEqual(['review-reminder']);
     expect(reviewReminderTotal(CARD)).toBe(3);
-    expect(REVIEW_REMINDER_COPY.sub(3, 'TB2345')).toBe('3 món của đơn TB2345 chưa có đánh giá. Chạm một món để viết.');
+    expect(REVIEW_REMINDER_COPY.sub(3, 'TB2345')).toBe('3 món của đơn TB2345 chưa có đánh giá. Chọn một món để viết đánh giá nhé.');
     expect(REVIEW_REMINDER_COPY.more(2)).toBe('và 2 món khác trong đơn');
   });
 

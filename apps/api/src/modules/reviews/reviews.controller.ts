@@ -11,7 +11,8 @@ import { ReviewHelpfulService } from './review-helpful.service';
 import { ReviewShopReplyService } from './review-shop-reply.service';
 import { ReviewsService } from './reviews.service';
 import { ReviewReminderService } from './review-reminder.service';
-import { CreateReviewDto, ImportExternalReviewsDto, PublicReviewsQuery } from './dto/review.dto';
+import { Throttle } from '@nestjs/throttler';
+import { CreateReviewDto, ImportExternalReviewsDto, PublicReviewsQuery, ReviewUploadSignatureDto } from './dto/review.dto';
 
 class VisibilityDto {
   @IsBoolean() isVisible!: boolean;
@@ -50,6 +51,16 @@ export class ReviewsController {
     @Body() dto: CreateReviewDto,
   ) {
     return this.reviews.create(userId, slug, dto);
+  }
+
+  /**
+   * Chữ ký tải ảnh/video đánh giá lên Cloudinary (cờ `reviews.upload_signed_enabled`, mặc định tắt; thiếu khoá Cloudinary cũng tắt): `{ enabled: false }` thì
+   * client tải bằng preset như cũ. Cần đăng nhập và đã mua món (như viết đánh giá); 20 lượt mỗi giờ mỗi khách để không thành kho ảnh miễn phí.
+   */
+  @Post('reviews/upload-signature')
+  @Throttle({ default: { ttl: 3_600_000, limit: 20 } })
+  uploadSignature(@CurrentUser('sub') userId: string, @Body() dto: ReviewUploadSignatureDto) {
+    return this.reviews.signUpload(userId, dto);
   }
 
   /** Thẻ "Đánh giá món đã mua" ở hộp thông báo (cờ `reviews.reminder_card_enabled`): tính tại chỗ, không gửi tin ra ngoài. Cờ tắt → `{ card: null }`. */

@@ -1,4 +1,5 @@
 import { registerDecorator, type ValidationOptions } from 'class-validator';
+import { normalizeTrackingCode } from '../external-points/external-order.mapper';
 
 /** Sàn có gian hàng chính hãng của Tubu Tree; đánh giá nhập từ đây mang `source` tương ứng (APP là đánh giá viết trong app). */
 export const EXTERNAL_REVIEW_SOURCES = ['SHOPEE', 'LAZADA', 'TIKTOK', 'TIKI'] as const;
@@ -77,4 +78,15 @@ export function externalReviewKey(source: ExternalReviewSource, externalReviewId
 export function buyerVariantLabel(variantLabel: string | null | undefined): string | null {
   const v = variantLabel?.trim();
   return v && !v.includes('|') ? v : null;
+}
+
+/** Mã đơn trên sàn để so khớp, cùng cách chuẩn hoá với mã đã lưu ở external_orders (chữ hoa, bỏ khoảng trắng/gạch; A-Z0-9 dài 8–30). Sai dạng thì rỗng. */
+export const normalizeMarketplaceOrderSn = (sn: string | null | undefined): string => normalizeTrackingCode(sn) ?? '';
+
+/** Trạng thái đơn ngoài đủ để coi người viết đánh giá là "đã mua": đã giao (kể cả trả một phần). Đơn huỷ, chưa giao xong hay trả hết thì không. */
+const BOUGHT_ORDER_STATUSES: readonly string[] = ['DELIVERED', 'PARTIAL_RETURN'];
+
+/** Đơn ngoài (bảng external_orders) có chứng minh đánh giá của `source` là của người đã mua không: đơn sàn, đúng sàn, đã giao. */
+export function isBoughtMarketplaceOrder(order: { source: string; channel: string | null; status: string }, source: ExternalReviewSource): boolean {
+  return order.source === 'MARKETPLACE' && (order.channel ?? '').toUpperCase() === source && BOUGHT_ORDER_STATUSES.includes(order.status);
 }

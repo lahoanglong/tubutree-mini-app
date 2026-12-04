@@ -6,6 +6,8 @@ import { orderPlatformLabel, orderSourceLabel } from './order-channel';
 import { resolveReportRange } from './report-range';
 import { CAMPAIGN_PREFIX, NEW_CUSTOMER_SQL, NO_CAMPAIGN, SOURCE_REPORT_MAX_SOURCES, SOURCE_REPORT_WINDOW_DAYS, foldSourceRows, type SourceRow } from './admin-source-report';
 import { vnDateKey } from '../../common/vn-time';
+import { SIGNED_IN_ACTIVE_USER_SQL } from '../../common/real-user';
+import { REVIEW_FUNNEL_DEFAULT_WEEKS, REVIEW_FUNNEL_MAX_WEEKS, foldReviewFunnel, type FunnelProductRow, type FunnelWeekRow } from './review-funnel';
 import { CART_FUNNEL_EVENTS, REMINDER_CONVERSION_HOURS, foldCartAbandonment } from './cart-abandonment-report';
 
 /** Báo cáo theo ngày × kênh là một nhóm nhỏ mỗi ngày; một năm là đủ cho kế toán và vẫn bị chặn trên. */
@@ -93,6 +95,49 @@ export class AdminReportsService {
       byChannel: folded.byChannel.map((c) => ({ ...c, label: channelLabel(c.key) })),
       byPlatform: folded.byPlatform.map((p) => ({ ...p, label: platformLabel(p.key) })),
     };
+  }
+
+  /**
+   * Phễu đánh giá cho admin (chỉ đọc, chỉ số đếm, không dữ liệu cá nhân): đơn mua lẻ giao xong theo TUẦN GIAO (giờ VN, thứ Hai đầu tuần) →
+   * tài khoản có kênh nhận tin → đã gửi tin mời → có đánh giá trong app → có ảnh/video; và các món bán nhiều mà ít đơn được đánh giá.
+   * Cửa sổ `weeks` tuần (mặc định 8, tối đa 26) gồm cả tuần hiện tại.
+   */
+  async reviewFunnel(weeksRaw?: number) {
+    const weeks = Math.min(REVIEW_FUNNEL_MAX_WEEKS, Math.max(1, Math.floor(Number(weeksRaw) || REVIEW_FUNNEL_DEFAULT_WEEKS)));
+    const since = Prisma.sql`((date_trunc('week', now() AT TIME ZONE 'Asia/Ho_Chi_Minh') - ${(weeks - 1) * 7} * interval '1 day') AT TIME ZONE 'Asia/Ho_Chi_Minh')`;
+    const delivered = Prisma.sql`o.status::text = 'DELIVERED' AND o.type::text = 'RETAIL' AND o."placedForCustomer" = false AND o."deliveredAt" >= ${since}`;
+    const [weekRows, productRows] = await Promise.all([
+      this.prisma.$queryRaw<FunnelWeekRow[]>(Prisma.sql`
+        SELECT (date_trunc('week', o."deliveredAt" AT TIME ZONE 'Asia/Ho_Chi_Minh'))::date::text AS week,
+               COUNT(*)::int AS delivered,
+               COUNT(*) FILTER (WHERE EXISTS (SELECT 1 FROM users u WHERE u.id = o."userId" AND ${SIGNED_IN_ACTIVE_USER_SQL}))::int AS eligible,
+               COUNT(*) FILTER (WHERE o."reviewInvitedAt" IS NOT NULL)::int AS invited,
+               COUNT(*) FILTER (WHERE EXISTS (SELECT 1 FROM reviews r WHERE r."orderId" = o.id AND r.source::text = 'APP'))::int AS reviewed,
+               COUNT(*) FILTER (WHERE EXISTS (
+                 SELECT 1 FROM reviews r WHERE r."orderId" = o.id AND r.source::text = 'APP' AND (cardinality(r."imageVersions") > 0 OR r."videoUrl" IS NOT NULL)
+               ))::int AS "withMedia"
+        FROM orders o
+        WHERE ${delivered}
+        GROUP BY 1
+        ORDER BY 1`),
+      this.prisma.$queryRaw<FunnelProductRow[]>(Prisma.sql`
+        WITH lines AS (
+          SELECT DISTINCT o.id AS order_id, v."productId" AS product_id
+          FROM orders o
+          JOIN order_items oi ON oi."orderId" = o.id AND oi."isGift" = false
+          JOIN variations v ON v.id = oi."variationId"
+          WHERE ${delivered}
+        )
+        SELECT p.id AS "productId", p.name,
+               COUNT(*)::int AS lines,
+               COUNT(*) FILTER (WHERE EXISTS (
+                 SELECT 1 FROM reviews r WHERE r."orderId" = l.order_id AND r."productId" = l.product_id AND r.source::text = 'APP'
+               ))::int AS reviewed
+        FROM lines l
+        JOIN products p ON p.id = l.product_id
+        GROUP BY p.id, p.name`),
+    ]);
+    return { enabled: true as const, windowWeeks: weeks, ...foldReviewFunnel({ weeks: weekRows, products: productRows }) };
   }
 
   /**

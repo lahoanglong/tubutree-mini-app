@@ -324,6 +324,33 @@ export const FEATURE_FLAGS: FeatureFlag[] = [
     offWarning: 'Câu trả lời ẩn khỏi trang sản phẩm và không trả lời thêm được; chữ đã viết vẫn được giữ.',
   },
   {
+    key: 'reviews.upload_signed_enabled',
+    label: 'Tải ảnh/video đánh giá có chữ ký theo khách',
+    description:
+      'Máy chủ cấp chữ ký riêng cho từng khách khi tải ảnh/video đánh giá lên Cloudinary; tên tệp mang dấu chủ sở hữu của khách. Cần đặt đủ khoá Cloudinary + REVIEW_UPLOAD_SECRET ở API, thiếu thì cờ không có tác dụng và app tải như cũ. Bản app cũ vẫn tải như cũ, không lỗi.',
+    fallback: false,
+    onWarning: 'Bản web/Mini App mới sẽ xin chữ ký trước khi tải ảnh/video đánh giá. Chưa chặn gì: ảnh tải kiểu cũ vẫn nhận cho tới khi bật "Chỉ nhận ảnh/video do chính khách tải".',
+    offWarning: 'App quay về tải bằng preset không ký như cũ. Ảnh/video đã tải ký rồi vẫn hợp lệ.',
+  },
+  {
+    key: 'reviews.upload_signed_required',
+    label: 'Chỉ nhận ảnh/video đánh giá do chính khách tải lên',
+    description:
+      'Máy chủ từ chối ảnh/video Cloudinary đính vào đánh giá nếu không do chính khách đó tải bằng chữ ký của họ (chặn dán ảnh của người khác). Ảnh/video đã có sẵn trong đánh giá đang sửa được giữ. Chỉ có tác dụng khi đủ khoá ở API.',
+    fallback: false,
+    onWarning:
+      'CHỈ BẬT khi bản Mini App có chữ ký đã được Zalo duyệt và phần lớn khách đã cập nhật, và cờ "Tải ảnh/video đánh giá có chữ ký" đã bật. Bản Mini cũ (tải không ký) sẽ bị từ chối ảnh/video khi gửi đánh giá (ảnh nén gửi kèm vẫn nhận).',
+    offWarning: 'Máy chủ nhận lại mọi ảnh/video đã tải lên Cloudinary của Tubu như trước.',
+  },
+  {
+    key: 'admin.review_funnel_enabled',
+    label: 'Phễu đánh giá cho admin (tab Đánh giá)',
+    description: 'Hiện ở đầu tab Đánh giá của quản trị một thẻ chỉ đọc: theo tuần giao, bao nhiêu đơn đã giao → đã nhận tin mời đánh giá → đã có đánh giá trong app → có ảnh hoặc video, và danh sách món bán nhiều mà ít đơn được đánh giá để ưu tiên nhắc. Chỉ đếm, không có tên hay số điện thoại khách. Khách không thấy gì.',
+    fallback: false,
+    onWarning: 'Thẻ phễu đánh giá hiện cho admin và nhân viên Marketing. Mỗi lần mở chạy hai truy vấn đếm trên đơn đã giao trong 8 tuần gần nhất.',
+    offWarning: 'Thẻ phễu đánh giá ẩn. Không ảnh hưởng khách hay tin mời đánh giá.',
+  },
+  {
     key: 'cart.waiting_card_enabled',
     label: 'Thẻ "Giỏ hàng đang chờ bạn" trong hộp thông báo',
     description: 'Hộp thông báo (Mini App và web) hiện một thẻ ở đầu danh sách khi giỏ của khách còn món, không đổi từ 2 giờ và chưa quá 14 ngày: nêu số món, tên vài món và nút "Xem giỏ". Giỏ lưu theo tài khoản nên món thêm ở web hay Mini App đều hiện. Chỉ tính tại chỗ khi khách mở hộp thông báo, KHÔNG gửi Zalo, email hay SMS (tin nhắc ngoài app là việc của cờ remarketing).',
@@ -345,6 +372,15 @@ export const FEATURE_FLAGS: FeatureFlag[] = [
     description: 'Mỗi ngày lúc 10h15, khách đã đăng nhập đang theo dõi nhãn nhận tối đa MỘT tin trong hộp thông báo gom món mới (tạo trong 3 ngày) và món đang giảm giá (từ 10%) của các nhãn đó, ví dụ "Visante có 2 món mới và 1 món đang giảm giá". Chỉ món đang bán, còn hàng, giá thật, của nhãn đã xuất bản; món đã nêu trong 7 ngày không nêu lại. KHÔNG gửi Zalo, email hay SMS; khách tắt nhóm tin khuyến mãi thì không nhận. Lưu ý: "đang giảm giá" là tình trạng hiện tại, hệ thống không lưu lịch sử giá nên không nói "vừa giảm".',
     fallback: false,
     onWarning: 'Từ lượt chạy 10h15 kế tiếp, khách theo dõi nhãn có món mới hoặc đang giảm giá sẽ nhận một tin trong app mỗi ngày (tối đa). Lần đầu có thể nêu cả món đã giảm giá từ trước. Không có tin nào gửi ra ngoài app. Cần đã chạy seed-reference để có mẫu tin BRAND_FOLLOW_DIGEST.',
+    offWarning: 'Cron vẫn chạy nhưng không đọc và không gửi gì. Tin đã gửi giữ nguyên trong hộp thông báo của khách.',
+  },
+  {
+    key: 'catalog.viewed_price_notice_enabled',
+    label: 'Báo giá món khách chỉ xem (trong app)',
+    description:
+      'Mỗi ngày lúc 11h00, khách đã đăng nhập đã mở trang một món trong 3 ngày qua, KHÔNG để vào yêu thích và chưa mua món đó trong 90 ngày, mà món đang giảm từ 10% (giá đang bán so với giá niêm yết ở phân loại hiển thị trên thẻ) nhận tối đa MỘT tin trong hộp thông báo nêu món giảm sâu nhất. Chỉ trong app, không Zalo/email/SMS. "Đang giảm" là hiện trạng, không phải "vừa giảm" (hệ thống không lưu lịch sử giá); mỗi món chỉ báo một lần trong 14 ngày. Cần chạy seed-reference (dep2) để có mẫu VIEWED_PRICE_NOTICE.',
+    fallback: false,
+    onWarning: 'Từ lượt chạy 11h00 kế tiếp, khách đã xem món đang giảm giá (và không yêu thích/chưa mua) sẽ nhận một tin trong app mỗi ngày (tối đa). Không có tin nào gửi ra ngoài app.',
     offWarning: 'Cron vẫn chạy nhưng không đọc và không gửi gì. Tin đã gửi giữ nguyên trong hộp thông báo của khách.',
   },
   {

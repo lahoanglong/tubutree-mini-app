@@ -12,6 +12,8 @@ import {
 import { ui } from '@/lib/guest-ui';
 import { withDeadline } from '@/lib/with-deadline';
 import { reviewVideoConfig } from './review-video-config';
+import { requestReviewUploadSignature } from '@/lib/reviews-client';
+import { parseSignedReviewUpload } from '@tubutree/app-core/review-upload-sign';
 
 /** Video tối đa 50MB: trên đường lên 2 Mbps cần cỡ 200 giây, nên hạn rộng hơn ảnh nhiều. Quá hạn thì báo lỗi để khách chọn lại, form cha không chờ mãi. */
 const VIDEO_UPLOAD_TIMEOUT_MS = 300_000;
@@ -27,7 +29,12 @@ export function ReviewVideoUpload({
   onChange,
   onBusyChange,
   disabled = false,
+  slug,
+  orderId,
 }: {
+  /** Sản phẩm và đơn đang đánh giá: để xin chữ ký tải riêng của khách (W198). Thiếu thì tải như cũ. */
+  slug?: string;
+  orderId?: string;
   value: string | null;
   onChange: (url: string | null) => void;
   onBusyChange?: (busy: boolean) => void;
@@ -54,7 +61,11 @@ export function ReviewVideoUpload({
     try {
       // Hạn chót nằm ở fetch truyền xuống: hàm tải dùng chung với Mini App nên không tự có hạn. Huỷ fetch thì nó báo "Tải video thất bại".
       const url = await withDeadline(VIDEO_UPLOAD_TIMEOUT_MS, (signal) =>
-        uploadCloudinaryVideo(file, config, { readDuration: readVideoDuration, fetchImpl: (input, init) => fetch(input, { ...init, signal }) }),
+        uploadCloudinaryVideo(file, config, {
+          readDuration: readVideoDuration,
+          fetchImpl: (input, init) => fetch(input, { ...init, signal }),
+          sign: slug ? async (kind) => parseSignedReviewUpload(await requestReviewUploadSignature(slug, orderId, kind), kind) : undefined,
+        }),
       );
       onChange(url);
     } catch (err) {

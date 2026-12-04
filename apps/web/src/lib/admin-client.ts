@@ -506,11 +506,39 @@ export const importDealerPrices = (tierId: string, csv: string) =>
     method: 'POST',
     body: { tierId, csv },
   });
-export const importSoldExternal = (csv: string) =>
-  apiFetch<{ updated: number }>('/admin/products/sold-external', {
+/** Một dòng nhảy vọt bị giữ lại: chưa ghi gì, admin xem rồi gửi lại với `confirmJump`. */
+export interface HeldSoldChange {
+  productId: string;
+  name: string;
+  skus: string[];
+  from: number;
+  to: number;
+  jump: 'UP' | 'DOWN';
+}
+export interface ImportSoldExternalResult {
+  updated: number;
+  unchanged?: number;
+  /** Có dòng thì KHÔNG dòng nào được ghi. Thiếu khi API cũ. */
+  held?: HeldSoldChange[];
+  /** SKU không khớp phân loại nào (gõ sai?): các dòng này KHÔNG được ghi. Thiếu khi API cũ. */
+  unknownSkus?: string[];
+}
+/** `reviewed` = các dòng nhảy vọt admin đã xem; máy chủ chỉ chấp nhận xác nhận cho đúng các dòng này. */
+export const importSoldExternal = (csv: string, reviewed?: HeldSoldChange[]) =>
+  apiFetch<ImportSoldExternalResult>('/admin/products/sold-external', {
     method: 'POST',
-    body: { csv },
+    body: reviewed ? { csv, confirmJump: true, expectHeld: reviewed.map((h) => ({ productId: h.productId, from: h.from, to: h.to })) } : { csv },
   });
+/** Nguồn số "đã bán" của từng sản phẩm: đơn trong app vs nhập tay từ sàn, kèm lần sửa số sàn gần nhất. Chỉ đọc. */
+export interface SoldSourceRow {
+  productId: string;
+  name: string;
+  soldApp: number;
+  soldExternal: number;
+  total: number;
+  lastExternalChange: { at: string; by: string | null; from: number; to: number } | null;
+}
+export const getSoldSources = (q: string) => apiFetch<SoldSourceRow[]>(`/admin/products/sold-sources?q=${encodeURIComponent(q.trim())}`);
 
 /** search: SĐT (chứa), tên (không phân biệt hoa thường) hoặc đúng id. */
 export const listUsers = (page = 1, search?: string, includeGuests = false) => {
@@ -2013,6 +2041,37 @@ export const removeReviewImage = (id: string, index: number, key: string, reason
   });
 export const restoreReviewImage = (id: string, auditId: string) =>
   apiFetch<{ ok: true; images: number }>(`/admin/reviews/${encodeURIComponent(id)}/images/restore`, { method: 'POST', body: { auditId } });
+/** Một đánh giá nhập từ sàn (cùng hình với ImportExternalReviewItemDto của API). `confirmProductMatch` chỉ gửi sau khi admin đã đối chiếu ảnh. */
+export interface ExternalReviewImportItem {
+  productSlug?: string;
+  sku?: string;
+  source: string;
+  sourceShopName: string;
+  externalReviewId: string;
+  externalAuthorName: string;
+  rating: number;
+  comment: string;
+  images?: string[];
+  variantLabel?: string;
+  confirmProductMatch?: boolean;
+  externalReviewedAt?: string;
+}
+export interface ExternalReviewImportSkipped {
+  index: number;
+  externalReviewId: string;
+  reason: string;
+}
+export interface ExternalReviewImportResult {
+  created: number;
+  updated: number;
+  skipped: ExternalReviewImportSkipped[];
+  productsRecomputed: number;
+  /** Số dòng có mã đơn sàn khớp đơn đã giao (được nhãn "Đã mua"). Thiếu khi API cũ. */
+  verifiedBuyers?: number;
+}
+/** Nhập đánh giá từ sàn (chỉ ADMIN). Nhập lại cùng mã là cập nhật. Dòng bị chặn trả kèm lý do trong `skipped`. */
+export const importExternalReviews = (items: ExternalReviewImportItem[]) =>
+  apiFetch<ExternalReviewImportResult>('/admin/reviews/import-external', { method: 'POST', body: { items } });
 /** Route của module reviews (không nằm dưới /admin): BE tự tính lại điểm sao của sản phẩm sau khi ẩn/hiện. */
 /** Tạo/sửa câu trả lời của shop dưới đánh giá (W208, cờ reviews.shop_reply_enabled; tắt thì 404). Chỉ ADMIN. */
 export const putShopReply = (id: string, text: string) =>

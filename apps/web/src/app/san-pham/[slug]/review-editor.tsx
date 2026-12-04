@@ -348,7 +348,7 @@ function ReviewForm({
           onBusyChange={setImagesBusy}
         />
       </div>
-      <ReviewVideoUpload value={videoUrl} onChange={setVideoUrl} onBusyChange={setVideoBusy} disabled={save.isPending} />
+      <ReviewVideoUpload slug={slug} orderId={orderId} value={videoUrl} onChange={setVideoUrl} onBusyChange={setVideoBusy} disabled={save.isPending} />
       <p className={`mt-3 text-sm ${!isEdit && rewardOn && hasMedia ? 'font-semibold text-success-fg' : 'text-stone-600'}`}>{hint}</p>
       {saveError && (
         <p ref={saveAlert} tabIndex={-1} role="alert" className={`mt-2 ${ui.error}`}>

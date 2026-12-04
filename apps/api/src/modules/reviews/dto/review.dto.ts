@@ -53,6 +53,13 @@ export class CreateReviewDto {
   ecoTags?: string[];
 }
 
+/** Xin chữ ký tải ảnh/video đánh giá: cùng quyền với viết đánh giá (đơn đã nhận có món này). */
+export class ReviewUploadSignatureDto {
+  @IsString() @MaxLength(200) slug!: string;
+  @IsOptional() @IsString() @MaxLength(64) orderId?: string;
+  @IsIn(['image', 'video']) kind!: 'image' | 'video';
+}
+
 export const REVIEW_MEDIA_FILTERS = ['photo', 'video'] as const;
 export type ReviewMediaFilter = (typeof REVIEW_MEDIA_FILTERS)[number];
 
@@ -95,6 +102,16 @@ export class ImportExternalReviewItemDto {
   @IsExternalReviewImageUrl({ each: true })
   images?: string[];
   @IsOptional() @Trim() @IsString() @MaxLength(160) variantLabel?: string;
+  /**
+   * Mã đơn trên sàn của người viết (Shopee `order_sn`, Lazada order id...). Khớp một đơn sàn đã giao trong external_orders (cùng sàn) thì
+   * đánh giá có nhãn "Đã mua"; không gửi hay không khớp thì không có nhãn.
+   */
+  @IsOptional()
+  @Transform(({ value }) => (typeof value === 'number' && Number.isSafeInteger(value) ? String(value) : value))
+  @Trim()
+  @IsString()
+  @MaxLength(64)
+  externalOrderSn?: string;
   /**
    * Admin đã đối chiếu ảnh/đánh giá này với đúng sản phẩm. Mặc định tin sàn gộp nhiều loại hàng (xem review-product-match) bị bỏ qua vì không
    * biết ảnh thuộc sản phẩm nào.
