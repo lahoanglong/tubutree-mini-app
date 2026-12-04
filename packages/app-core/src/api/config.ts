@@ -107,6 +107,8 @@ export interface PublicConfig {
   emailLoginConfigured?: boolean;
   /** Đăng nhập web bằng Google (máy chủ có GOOGLE_CLIENT_ID + GOOGLE_CLIENT_SECRET). API cũ chưa trả → ẩn nút. */
   googleLoginConfigured?: boolean;
+  /** Cờ `auth.login_zalo_first`: /dang-nhap xếp Zalo (nút chính) > Google > liên kết "Dùng email" khi Zalo sẵn sàng. Thiếu khi API cũ → thứ tự cũ (Email đầu). */
+  loginZaloFirst?: boolean;
   /** Khoá công khai Cloudflare Turnstile: web hiện ô kiểm tra chống spam trước khi gửi mã email. null/thiếu (API cũ) → không kiểm tra. */
   turnstileSiteKey?: string | null;
   /**

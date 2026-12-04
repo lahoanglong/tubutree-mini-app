@@ -38,6 +38,8 @@ function LoginInner() {
   const { status, startZaloLogin, startGoogleLogin, zaloLoginConfigured } = useAuth();
   const [error, setError] = useState<string | null>(null);
   const [redirecting, setRedirecting] = useState<Redirecting>(null);
+  // Thứ tự Zalo đầu: Email thu gọn thành liên kết, bấm mới mở form.
+  const [emailOpen, setEmailOpen] = useState(false);
   // Cùng cache với Trang chủ; lỗi hay thiếu số thì không hứa gì (không có số dự phòng), các nút đăng nhập vẫn dùng bình thường.
   const cfgQ = useQuery({ ...publicConfigQuery(coreHttp), staleTime: 5 * 60_000, retry: false });
   const cfg = cfgQ.data;
@@ -46,6 +48,8 @@ function LoginInner() {
   const emailOn = cfg?.emailLoginConfigured !== false;
   const googleOn = cfg?.googleLoginConfigured === true;
   const zaloOn = zaloLoginConfigured !== false && !zaloPending;
+  // Cờ loginZaloFirst chỉ có tác dụng khi Zalo sẵn sàng; Zalo chưa duyệt (zalo_unavailable=1) hay chưa cấu hình thì giữ Email là nút chính như cũ.
+  const zaloFirst = cfg?.loginZaloFirst === true && zaloOn;
   const unavailable = !emailOn && !googleOn && !zaloOn;
   const supportQ = useQuery({
     queryKey: ['public-support'],
@@ -140,12 +144,35 @@ function LoginInner() {
               {ZALO_UNAVAILABLE_NOTICE}
             </p>
           )}
-          {emailOn && (
+          {zaloFirst && (
+            <div className="mt-8 flex w-full flex-col gap-3">
+              <button type="button" onClick={() => void leaveFor('zalo', startZaloLogin)} disabled={redirecting !== null} className={`${ui.btnPrimary} w-full`}>
+                {redirecting === 'zalo' ? 'Đang chuyển tới Zalo…' : 'Đăng nhập với Zalo'}
+              </button>
+              {/* Chỗ dành cho đăng nhập bằng số điện thoại (LOGIN-4), đứng giữa Zalo và Google. */}
+              {googleOn && (
+                <button type="button" onClick={() => void leaveFor('google', startGoogleLogin)} disabled={redirecting !== null} className={`${ui.btnSecondary} w-full`}>
+                  {redirecting === 'google' ? 'Đang chuyển tới Google…' : 'Đăng nhập với Google'}
+                </button>
+              )}
+              {emailOn &&
+                (emailOpen ? (
+                  <div className="mt-2 w-full">
+                    <EmailLoginForm onStart={trackStart} onLoggedIn={onEmailLoggedIn} captchaSiteKey={cfg?.turnstileSiteKey ?? null} />
+                  </div>
+                ) : (
+                  <button type="button" onClick={() => setEmailOpen(true)} className={`${INLINE_LINK} self-center`}>
+                    Dùng email
+                  </button>
+                ))}
+            </div>
+          )}
+          {!zaloFirst && emailOn && (
             <div className="mt-6 w-full">
               <EmailLoginForm onStart={trackStart} onLoggedIn={onEmailLoggedIn} captchaSiteKey={cfg?.turnstileSiteKey ?? null} />
             </div>
           )}
-          {(zaloOn || googleOn) && (
+          {!zaloFirst && (zaloOn || googleOn) && (
             <>
               {emailOn && (
                 <div className="mt-5 flex w-full items-center gap-3 text-xs text-stone-600">
@@ -168,6 +195,7 @@ function LoginInner() {
               </div>
             </>
           )}
+
 
           {error && (
             <p role="alert" className={`mt-4 ${ui.error}`}>
