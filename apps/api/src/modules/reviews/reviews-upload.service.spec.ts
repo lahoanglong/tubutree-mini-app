@@ -88,12 +88,18 @@ describe('ReviewsService.create: ảnh/video phải do chính khách tải lên 
   afterEach(() => {
     process.env = { ...saved };
   });
-  const REQ = { [REVIEW_UPLOAD_SIGNED_REQUIRED_KEY]: true };
+  const REQ = { [REVIEW_UPLOAD_SIGNED_REQUIRED_KEY]: true, [REVIEW_UPLOAD_SIGNED_ENABLED_KEY]: true };
   const post = (s: ReviewsService, body: Record<string, unknown>) => s.create('u1', 'tinh-dau', { rating: 5, comment: 'tốt', orderId: 'o1', ...body } as never);
 
   it('cờ tắt: nhận ảnh Cloudinary bất kỳ như cũ (không đọc đánh giá cũ)', async () => {
     const { prisma, review } = makePrisma();
     await post(svc(prisma, {}), { images: ['https://res.cloudinary.com/other/image/upload/x/y.jpg'], videoUrl: 'https://res.cloudinary.com/other/video/upload/v.mp4' });
+    expect(review.create).toHaveBeenCalledTimes(1);
+  });
+
+  it('bắt buộc bật nhưng cấp chữ ký chưa bật: không chặn (client vẫn tải kiểu cũ, nếu chặn thì mọi ảnh/video Cloudinary bị 400)', async () => {
+    const { prisma, review } = makePrisma();
+    await post(svc(prisma, { [REVIEW_UPLOAD_SIGNED_REQUIRED_KEY]: true }), { images: ['https://res.cloudinary.com/other/image/upload/x/y.jpg'] });
     expect(review.create).toHaveBeenCalledTimes(1);
   });
 

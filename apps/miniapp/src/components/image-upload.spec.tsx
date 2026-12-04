@@ -824,7 +824,7 @@ describe('Tải ảnh/video đánh giá có chữ ký của khách (W198)', () =
     vi.unstubAllGlobals();
     vi.resetModules();
   });
-  const signed = (kind: 'image' | 'video') => ({ enabled: true, cloudName: 'demo', apiKey: '123', timestamp: 1700000000, publicId: `reviews/tag/o1/abc-${kind}`, signature: 'deadbeef', resourceType: kind });
+  const signed = (kind: 'image' | 'video') => ({ enabled: true, cloudName: 'demo', apiKey: '123', timestamp: 1700000000, publicId: `reviews/tag/o1/abc-${kind}`, signature: 'deadbeef', resourceType: kind, overwrite: 'false', allowedFormats: kind === 'image' ? 'jpg,png' : 'mp4' });
   const load = async () => {
     vi.stubEnv('VITE_CLOUDINARY_CLOUD_NAME', 'demo');
     vi.stubEnv('VITE_CLOUDINARY_UPLOAD_PRESET', 'unsigned');

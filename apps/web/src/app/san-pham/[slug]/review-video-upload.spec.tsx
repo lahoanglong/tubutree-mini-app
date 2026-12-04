@@ -172,7 +172,7 @@ describe('ReviewVideoUpload — hạn chót 300 giây', () => {
 });
 
 describe('ReviewVideoUpload — chữ ký tải riêng của khách (W198)', () => {
-  const SIGNED = { enabled: true, cloudName: 'demo', apiKey: '123', timestamp: 1700000000, publicId: 'reviews-video/tag/o1/abc', signature: 'deadbeef', resourceType: 'video' };
+  const SIGNED = { enabled: true, cloudName: 'demo', apiKey: '123', timestamp: 1700000000, publicId: 'reviews-video/tag/o1/abc', signature: 'deadbeef', resourceType: 'video', overwrite: 'false', allowedFormats: 'mp4,mov,webm' };
   beforeEach(() => signMock.mockReset());
 
   it('có slug và API cấp chữ ký: gửi api_key/public_id/signature thay preset, xin chữ ký đúng sản phẩm và đơn', async () => {

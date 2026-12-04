@@ -27,7 +27,7 @@ describe('uploadCloudinaryVideo', () => {
   });
 
   describe('tải có chữ ký của khách (W198)', () => {
-    const SIGNED = { enabled: true, cloudName: 'tubu-cloud', apiKey: '123', timestamp: 1700000000, publicId: 'reviews-video/tag/o1/abc', signature: 'deadbeef', resourceType: 'video' };
+    const SIGNED = { enabled: true, cloudName: 'tubu-cloud', apiKey: '123', timestamp: 1700000000, publicId: 'reviews-video/tag/o1/abc', signature: 'deadbeef', resourceType: 'video', overwrite: 'false', allowedFormats: 'mp4,mov,webm' };
     const signer = (v: unknown) => vi.fn().mockResolvedValue(v);
 
     it('có chữ ký: gửi api_key, timestamp, public_id, signature thay cho upload_preset', async () => {

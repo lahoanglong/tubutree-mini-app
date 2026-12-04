@@ -349,6 +349,8 @@ export class ReviewsService {
   private async assertOwnedMedia(userId: string, productId: string, orderId: string, dto: CreateReviewDto): Promise<void> {
     const cfg = this.uploadConfig();
     if (!cfg || !this.config || (await this.config.get<boolean>(REVIEW_UPLOAD_SIGNED_REQUIRED_KEY, false)) !== true) return;
+    // "Bắt buộc" chỉ có nghĩa khi API đang cấp chữ ký: bật bắt buộc mà chưa bật cấp chữ ký thì mọi client vẫn tải kiểu cũ và mọi ảnh/video Cloudinary sẽ bị từ chối.
+    if ((await this.config.get<boolean>(REVIEW_UPLOAD_SIGNED_ENABLED_KEY, false)) !== true) return;
     const urls = (dto.images ?? []).filter((img) => !img.startsWith('data:'));
     if (urls.length === 0 && !dto.videoUrl) return;
     const existing = await this.prisma.review.findFirst({ where: { userId, productId, orderId }, select: { images: true, videoUrl: true } });

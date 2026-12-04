@@ -39,7 +39,9 @@ describe('ownerTag / signReviewUpload', () => {
     const s = signReviewUpload(CFG, { userId: 'u1', orderId: 'ord1', kind: 'image' }, NOW, () => 'AbCdEfGhIjKl');
     expect(s).toMatchObject({ cloudName: 'tubutree', apiKey: CFG.apiKey, timestamp: Math.floor(NOW.getTime() / 1000), resourceType: 'image' });
     expect(s.publicId).toBe(`reviews/${ownerTag('u1', CFG.secret)}/ord1/AbCdEfGhIjKl`);
-    expect(s.signature).toBe(cloudinarySignature({ public_id: s.publicId, timestamp: s.timestamp }, CFG.apiSecret));
+    // Ký cả overwrite=false và allowed_formats: client phải gửi đúng các giá trị này.
+    expect(s).toMatchObject({ overwrite: 'false', allowedFormats: 'jpg,jpeg,png,webp,heic' });
+    expect(s.signature).toBe(cloudinarySignature({ public_id: s.publicId, timestamp: s.timestamp, overwrite: 'false', allowed_formats: s.allowedFormats }, CFG.apiSecret));
     expect(JSON.stringify(s)).not.toContain('u1');
     expect(JSON.stringify(s)).not.toContain(CFG.apiSecret);
     expect(JSON.stringify(s)).not.toContain(CFG.secret);
@@ -58,12 +60,37 @@ describe('ownerTag / signReviewUpload', () => {
 describe('isOwnedReviewUpload', () => {
   const signed = (userId: string, orderId: string | undefined, kind: 'image' | 'video' = 'image') => signReviewUpload(CFG, { userId, orderId, kind }, NOW, () => 'AbCdEfGhIjKl').publicId;
 
-  it('ảnh do chính user ký cho đúng đơn: nhận; có phiên bản, phần biến đổi, đuôi tệp bất kỳ: vẫn nhận', () => {
+  it('ảnh do chính user ký cho đúng đơn: nhận (có hoặc không có phiên bản; đuôi jpg/jpeg/png/webp/heic, không phân biệt hoa thường)', () => {
     const id = signed('u1', 'ord1');
     expect(isOwnedReviewUpload(urlOf(id), 'image', ctx('u1', 'ord1'))).toBe(true);
     expect(isOwnedReviewUpload(urlOf(id, { pre: 'v1700000000/' }), 'image', ctx('u1', 'ord1'))).toBe(true);
-    expect(isOwnedReviewUpload(urlOf(id, { pre: 'c_fill,w_400,q_auto/v1700000000/', ext: '.webp' }), 'image', ctx('u1', 'ord1'))).toBe(true);
-    expect(isOwnedReviewUpload(urlOf(id, { ext: '' }), 'image', ctx('u1', 'ord1'))).toBe(true);
+    for (const ext of ['.jpg', '.jpeg', '.png', '.webp', '.heic', '.JPG']) expect(isOwnedReviewUpload(urlOf(id, { ext }), 'image', ctx('u1', 'ord1'))).toBe(true);
+  });
+
+  it('KHÔNG nhận bất kỳ đoạn biến đổi nào (l_/u_ overlay-underlay, fl_layer_apply, cỡ ảnh): chúng cho phép hiện ảnh bất kỳ dưới nhãn của khách (W198 review)', () => {
+    const id = signed('u1', 'ord1');
+    const other = signed('u2', 'ord1');
+    for (const pre of [
+      'l_products:victim,w_1.0,h_1.0,fl_relative,c_scale/fl_layer_apply/v1/',
+      `u_${other.replace(/\//g, ':')},w_1.0,fl_relative,c_scale/fl_layer_apply/v1/`,
+      'l_fetch:aHR0cHM6Ly9ldmlsLmV4YW1wbGUvYS5qcGc=/fl_layer_apply/',
+      'c_fill,w_400,q_auto/v1700000000/',
+      'c_fill,w_400/',
+    ]) {
+      expect(isOwnedReviewUpload(urlOf(id, { pre }), 'image', ctx('u1', 'ord1'))).toBe(false);
+    }
+  });
+
+  it('đuôi tệp: bắt buộc và phải thuộc danh sách (svg/pdf/html/không đuôi bị từ chối; video chỉ mp4/mov/webm)', () => {
+    const id = signed('u1', 'ord1');
+    for (const ext of ['', '.svg', '.pdf', '.html', '.gif', '.mp4']) expect(isOwnedReviewUpload(urlOf(id, { ext }), 'image', ctx('u1', 'ord1'))).toBe(false);
+    const vid = signed('u1', 'ord1', 'video');
+    for (const ext of ['.mp4', '.mov', '.webm']) expect(isOwnedReviewUpload(urlOf(vid, { kind: 'video', ext }), 'video', ctx('u1', 'ord1'))).toBe(true);
+    for (const ext of ['', '.jpg', '.avi']) expect(isOwnedReviewUpload(urlOf(vid, { kind: 'video', ext }), 'video', ctx('u1', 'ord1'))).toBe(false);
+  });
+
+  it('cổng khác (res.cloudinary.com:444) bị từ chối', () => {
+    expect(isOwnedReviewUpload(urlOf(signed('u1', 'ord1')).replace('res.cloudinary.com', 'res.cloudinary.com:444'), 'image', ctx('u1', 'ord1'))).toBe(false);
   });
 
   it('ảnh của user khác, đơn khác, hoặc nhãn bịa: từ chối', () => {
@@ -104,11 +131,12 @@ describe('isOwnedReviewUpload', () => {
   it('đường dẫn lắt léo: thư mục thừa/thiếu, `..`, biến đổi chứa `/`, phiên bản ở giữa, id ngẫu nhiên quá ngắn: từ chối', () => {
     const id = signed('u1', 'ord1');
     expect(isOwnedReviewUpload(urlOf(`a b/${id}`), 'image', ctx('u1', 'ord1'))).toBe(false);
+    expect(isOwnedReviewUpload(urlOf(`x/${id}`), 'image', ctx('u1', 'ord1'))).toBe(false);
     expect(isOwnedReviewUpload(urlOf(`reviews/${id}`), 'image', ctx('u1', 'ord1'))).toBe(false);
     expect(isOwnedReviewUpload(urlOf(`${id}/extra`), 'image', ctx('u1', 'ord1'))).toBe(false);
     expect(isOwnedReviewUpload(urlOf(id, { pre: '../' }), 'image', ctx('u1', 'ord1'))).toBe(false);
     expect(isOwnedReviewUpload(urlOf(id, { pre: 'v1/c_fill/' }), 'image', ctx('u1', 'ord1'))).toBe(false);
-    expect(isOwnedReviewUpload(urlOf(id, { pre: 'l_fetch:aHR0cHM6Ly9ldmls/' }), 'image', ctx('u1', 'ord1'))).toBe(true); // chỉ biến đổi trên ảnh của chính user
+    expect(isOwnedReviewUpload(urlOf(id, { pre: 'v1/v2/' }), 'image', ctx('u1', 'ord1'))).toBe(false);
     expect(isOwnedReviewUpload(urlOf(`reviews/${ownerTag('u1', CFG.secret)}/ord1/ab`), 'image', ctx('u1', 'ord1'))).toBe(false);
     expect(isOwnedReviewUpload(urlOf(id).replace('/upload/', '/private/'), 'image', ctx('u1', 'ord1'))).toBe(false);
   });

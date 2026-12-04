@@ -13,6 +13,9 @@ export interface SignedReviewUpload {
   publicId: string;
   signature: string;
   resourceType: ReviewUploadKind;
+  /** Tham số được ký cùng, gửi nguyên văn lên Cloudinary. */
+  overwrite: string;
+  allowedFormats: string;
 }
 
 /** Xin chữ ký cho một lượt tải; trả null khi không dùng được chữ ký (nơi gọi tải kiểu cũ). */
@@ -23,10 +26,12 @@ export function parseSignedReviewUpload(data: unknown, kind: ReviewUploadKind): 
   if (!data || typeof data !== 'object') return null;
   const d = data as Record<string, unknown>;
   if (d.enabled !== true || d.resourceType !== kind) return null;
-  const { cloudName, apiKey, publicId, signature, timestamp } = d;
+  const { cloudName, apiKey, publicId, signature, timestamp, overwrite, allowedFormats } = d;
   if (typeof cloudName !== 'string' || typeof apiKey !== 'string' || typeof publicId !== 'string' || typeof signature !== 'string' || typeof timestamp !== 'number') return null;
+  // Bản API cũ chưa có hai trường ký thêm thì chữ ký không khớp bộ tham số này: coi như không dùng được (tải kiểu cũ).
+  if (typeof overwrite !== 'string' || typeof allowedFormats !== 'string' || !allowedFormats) return null;
   if (!cloudName || !apiKey || !publicId || !signature) return null;
-  return { cloudName, apiKey, timestamp, publicId, signature, resourceType: kind };
+  return { cloudName, apiKey, timestamp, publicId, signature, resourceType: kind, overwrite, allowedFormats };
 }
 
 /** Trường biểu mẫu thay cho `upload_preset`. */
@@ -35,6 +40,8 @@ export const signedUploadFields = (s: SignedReviewUpload): Record<string, string
   timestamp: String(s.timestamp),
   public_id: s.publicId,
   signature: s.signature,
+  overwrite: s.overwrite,
+  allowed_formats: s.allowedFormats,
 });
 
 export const signedUploadEndpoint = (s: SignedReviewUpload): string => `https://api.cloudinary.com/v1_1/${s.cloudName}/${s.resourceType}/upload`;

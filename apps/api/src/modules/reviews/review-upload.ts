@@ -36,9 +36,12 @@ const FOLDER: Record<ReviewUploadKind, string> = { image: 'reviews', video: 'rev
 const NO_ORDER = 'noorder';
 const ORDER_SEGMENT_RE = /^[A-Za-z0-9_-]{1,64}$/;
 const RANDOM_SEGMENT_RE = /^[A-Za-z0-9_-]{8,32}$/;
-/** Phần biến đổi Cloudinary đứng trước public_id: không có dấu `/`, chỉ ký tự của tham số biến đổi. */
-const TRANSFORM_SEGMENT_RE = /^[A-Za-z0-9_,.:-]+$/;
 const VERSION_SEGMENT_RE = /^v\d+$/;
+/** Định dạng tệp cho phép theo loại: ký vào `allowed_formats` (Cloudinary từ chối tệp khác) và kiểm lại ở đuôi URL. */
+const ALLOWED_FORMATS: Record<ReviewUploadKind, readonly string[]> = {
+  image: ['jpg', 'jpeg', 'png', 'webp', 'heic'],
+  video: ['mp4', 'mov', 'webm'],
+};
 
 /** Chữ ký tải lên theo chuẩn Cloudinary: sha1 của các tham số (trừ file/api_key/resource_type) theo thứ tự chữ cái, nối `&`, cộng api_secret. */
 export function cloudinarySignature(params: Record<string, string | number>, apiSecret: string): string {
@@ -56,6 +59,9 @@ export interface SignedReviewUpload {
   publicId: string;
   signature: string;
   resourceType: ReviewUploadKind;
+  /** Tham số được ký cùng; client PHẢI gửi đúng các giá trị này (lệch thì Cloudinary từ chối chữ ký). */
+  overwrite: 'false';
+  allowedFormats: string;
 }
 
 /** Cấp chữ ký cho một lượt tải của `userId` (đơn `orderId`, hoặc không đơn). public_id: `reviews/<nhãn>/<đơn>/<ngẫu nhiên>`; video: `reviews-video/...`. */
@@ -68,19 +74,23 @@ export function signReviewUpload(
   const order = input.orderId && ORDER_SEGMENT_RE.test(input.orderId) ? input.orderId : NO_ORDER;
   const publicId = `${FOLDER[input.kind]}/${ownerTag(input.userId, cfg.secret)}/${order}/${random()}`;
   const timestamp = Math.floor(now.getTime() / 1000);
+  const allowedFormats = ALLOWED_FORMATS[input.kind].join(',');
   return {
     cloudName: cfg.cloudName,
     apiKey: cfg.apiKey,
     timestamp,
     publicId,
-    signature: cloudinarySignature({ public_id: publicId, timestamp }, cfg.apiSecret),
+    // `overwrite=false`: một chữ ký không thay được tệp đã tải (ảnh đã duyệt không đổi nội dung sau khi duyệt). `allowed_formats`: chặn tệp lạ (svg, pdf, html).
+    signature: cloudinarySignature({ public_id: publicId, timestamp, overwrite: 'false', allowed_formats: allowedFormats }, cfg.apiSecret),
     resourceType: input.kind,
+    overwrite: 'false',
+    allowedFormats,
   };
 }
 
 /**
  * URL ảnh/video này do CHÍNH `userId` tải lên bằng chữ ký của họ không: https, host res.cloudinary.com, đúng cloud của Tubu, đúng loại tài nguyên,
- * không user:pass/query/hash, và public_id (sau các đoạn biến đổi/phiên bản tuỳ chọn) bắt đầu `<thư mục>/<nhãn của userId>/<đơn>/<ngẫu nhiên>`.
+ * không port/user:pass/query/hash, KHÔNG có đoạn biến đổi, đuôi tệp thuộc danh sách cho phép, và public_id (sau phiên bản tuỳ chọn) bắt đầu `<thư mục>/<nhãn của userId>/<đơn>/<ngẫu nhiên>`.
  * Đoạn `<đơn>` phải bằng `orderId` của đánh giá hoặc `noorder` (khi khách ký chưa chọn đơn). Không trạng thái, không cần bảng.
  */
 export function isOwnedReviewUpload(
@@ -95,24 +105,24 @@ export function isOwnedReviewUpload(
   } catch {
     return false;
   }
-  if (url.protocol !== 'https:' || url.hostname !== 'res.cloudinary.com' || url.username || url.password || url.search || url.hash) return false;
+  if (url.protocol !== 'https:' || url.hostname !== 'res.cloudinary.com' || url.port || url.username || url.password || url.search || url.hash) return false;
   let segs: string[];
   try {
-    segs = url.pathname.split('/').filter((s, i) => i > 0 || s !== '').map(decodeURIComponent);
+    segs = url.pathname.split('/').filter((x, i) => i > 0 || x !== '').map(decodeURIComponent);
   } catch {
     return false;
   }
-  if (segs.length < 7 || segs[0] !== ctx.cloudName || segs[1] !== kind || segs[2] !== 'upload') return false;
+  // Hình dạng DUY NHẤT nhận: /<cloud>/<loại>/upload/[v<số>/]<thư mục>/<nhãn>/<đơn>/<ngẫu nhiên>.<đuôi> (đúng dạng `secure_url` Cloudinary trả về). KHÔNG nhận đoạn biến đổi
+  // nào (l_/u_ overlay/underlay, fl_layer_apply...): chúng cho phép hiện ảnh bất kỳ dưới nhãn của khách. Server nào cần cỡ khác thì tự dựng URL biến đổi từ ảnh đã xác minh.
   const rest = segs.slice(3);
-  const folderAt = rest.indexOf(FOLDER[kind]);
-  if (folderAt < 0 || rest.length - folderAt !== 4) return false;
-  const lead = rest.slice(0, folderAt);
-  const versionAt = lead.findIndex((s) => VERSION_SEGMENT_RE.test(s));
-  if (versionAt >= 0 && versionAt !== lead.length - 1) return false;
-  if (!lead.every((s) => VERSION_SEGMENT_RE.test(s) || TRANSFORM_SEGMENT_RE.test(s))) return false;
-  const [, tag, order, file] = rest.slice(folderAt) as [string, string, string, string];
+  const hasVersion = rest.length > 0 && VERSION_SEGMENT_RE.test(rest[0]!);
+  const idSegs = hasVersion ? rest.slice(1) : rest;
+  if (segs.length < 7 || segs[0] !== ctx.cloudName || segs[1] !== kind || segs[2] !== 'upload' || idSegs.length !== 4 || idSegs[0] !== FOLDER[kind]) return false;
+  const [, tag, order, file] = idSegs as [string, string, string, string];
   if (tag !== ownerTag(ctx.userId, ctx.secret)) return false;
   if (order !== NO_ORDER && order !== (ctx.orderId ?? null)) return false;
-  const id = file.includes('.') ? file.slice(0, file.lastIndexOf('.')) : file;
+  const dot = file.lastIndexOf('.');
+  if (dot < 0 || !ALLOWED_FORMATS[kind].includes(file.slice(dot + 1).toLowerCase())) return false;
+  const id = file.slice(0, dot);
   return RANDOM_SEGMENT_RE.test(id);
 }
