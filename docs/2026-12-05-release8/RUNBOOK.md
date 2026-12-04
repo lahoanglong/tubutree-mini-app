@@ -11,6 +11,7 @@ Nhánh `wave/w246r8-release` (xếp trên `origin/main` 761ea9ce3 = release #7 `
 | W232 + W238 | Trang admin `/admin/theo-doi-1212` (chỉ đọc, ADMIN) + bộ đếm 5xx trong bộ nhớ; cờ `admin.campaign_watch_enabled` TẮT | Không |
 | W224 | Bỏ 43 khoá SHOP_COPY không dùng (Mini tổng −2.065 B) | Không |
 | W227 | CSS/a11y chạm 44px | Nhẹ |
+| W253 | Trang cờ admin: chữ giờ chạy của 4 cờ ghi thống nhất (3 giờ sáng, 9 giờ 30, 10 giờ 15, 11 giờ), chỉ đổi chữ | Không (chỉ admin) |
 | W213 | Chỉ file spec e2e | Không |
 | W226/W228/W233/W242 | Tài liệu | Không |
 
@@ -35,6 +36,21 @@ Ba script nằm ở `docs/2026-10-28-review/tools/deploy/` (`dep1-prepare.sh`, `
 - Trang món có Hỏi đáp: chỉ câu chuyên gia (so với trước deploy nếu có `catalog.qa_enabled`).
 - 10 phút sau: health, container healthy, `docker compose logs --since 10m api | grep -i error` không có lỗi mới, đĩa/RAM ổn.
 - Mini: gói đổi (−2.065 B, 43 khoá copy): dựng ZMP mới nếu chủ muốn; bản Mini cũ chạy bình thường với API #8.
+
+### Bảng soát: mỗi tính năng của #8 → dòng kiểm sau deploy (W261)
+Mọi lệnh chỉ ĐỌC, không ghi PROD. `<slug>` = một món có hỏi đáp; `$T` = token admin của người trực (không dán vào chat).
+| Wave | Dòng kiểm sau deploy | Mong đợi |
+|---|---|---|
+| W245 | `docker compose -f docker-compose.vietnix.yml logs --since 10m api \| grep -cE 'P2028\|P2024'` | 0 trong giờ thường. Có dòng: đếm theo phút; 503 "bạn thử lại sau ít giây" khi đặt đơn là CHỦ Ý (không phải lỗi mới), nhưng nhiều dòng liên tục = pool/khoá kho nghẽn → báo điều phối, không tự tăng pool. Đường 503 chỉ kiểm được dưới tải (đã có spec `prisma-exception.filter` + script đo W245 trên DB tạm), KHÔNG thử trên PROD |
+| W230 + W237 | `curl -s https://<host>/api/products/<slug>/questions` và xem JSON-LD trang món (`curl -s https://<host>/san-pham/<slug> \| grep -o 'FAQPage'`) | Chỉ câu có nhãn Chuyên gia; câu của khách không có trong JSON lẫn JSON-LD (khi `catalog.qa_customer_answers_enabled` chưa bật). Nếu `catalog.qa_enabled` tắt: `{"enabled":false,"total":0,"items":[]}` và không có FAQPage. So với bản ghi trước deploy (mục Kiểm trước, dòng 4) |
+| W230 (nhập đánh giá sàn: mỗi mã đơn một đánh giá) | KHÔNG kiểm trên PROD (cần nhập dữ liệu) | Chạy lại spec `external-review-import` trước khi gộp; ghi "chưa kiểm PROD" |
+| W225 | `curl -s -o /dev/null -w '%{http_code}' -X POST -H "authorization: Bearer $T" -H 'content-type: application/json' -d '{"ids":[],"text":"x"}' https://<host>/api/reviews/shop-reply/bulk` | Cờ TẮT = 404 (không phải 5xx, không phải 200). Không có token = 401. Đừng gửi `ids` thật |
+| W232 | `curl -s -H "authorization: Bearer $T" https://<host>/api/admin/dashboard/campaign-watch`; mở `/admin/theo-doi-1212` bằng tài khoản ADMIN | Cờ TẮT: `{"enabled":false}`, trang mở được và hiện "Trang này chưa bật…", có mục "Theo dõi 12.12" trong trang admin. Tài khoản STAFF không thấy mục này; không token = 401 |
+| W238 | Chỉ kiểm sau khi chủ bật `admin.campaign_watch_enabled` (cờ tắt thì API không trả `serverErrors`): lặp lệnh campaign-watch ở trên | `serverErrors.total` là số, `windowMinutes` = 5; sau khi khởi động lại API số về 0 (đếm trong bộ nhớ). Không dùng làm cảnh báo khi chạy 2 instance |
+| W224 | `curl -sI https://<host>/` + mở Mini bản cũ (Trang chủ, Giờ vàng, Giỏ) | Không có chữ trống/`undefined` ở chỗ từng dùng 43 khoá bị bỏ; web 200. Mini mới chỉ khi chủ dựng ZMP |
+| W227 | Mở 375px: màn trả lời đánh giá admin, ô nhập đánh giá sàn, Mini nút/chạm chính | Vùng chạm ≥ 44px, ô trả lời/nhập cao tối thiểu 44px; không tràn ngang. Chỉ ảnh chụp, không ghi gì |
+| W253 | Mở trang cờ tính năng (admin) | 4 cờ ghi giờ chạy đúng chữ: 3 giờ sáng, 9 giờ 30, 10 giờ 15, 11 giờ (không đổi hành vi) |
+| W213, W226, W228, W233, W242 | Không có hành vi chạy → không cần dòng kiểm | Chỉ spec/tài liệu |
 
 ## Bật cờ (sau deploy, từng cờ, chủ quyết; KHÔNG bật trong cửa sổ deploy)
 | Cờ | Ghi chú |
