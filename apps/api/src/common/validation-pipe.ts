@@ -38,6 +38,8 @@ export const FIELD_LABELS: Record<string, string> = {
   auditId: 'Mã lần gỡ ảnh',
   index: 'Vị trí ảnh',
   removed: 'Lọc ảnh đã gỡ',
+  reply: 'Lọc đánh giá chưa trả lời',
+  text: 'Nội dung trả lời',
   pageUrl: 'Địa chỉ trang sản phẩm',
   imageUrls: 'Địa chỉ ảnh',
   comment: 'Nội dung đánh giá',

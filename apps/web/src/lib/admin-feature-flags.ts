@@ -306,6 +306,24 @@ export const FEATURE_FLAGS: FeatureFlag[] = [
     offWarning: 'Nhãn biến mất khỏi tab Yêu thích. Giá lúc lưu vẫn được ghi sẵn cho khách lưu món mới.',
   },
   {
+    key: 'reviews.helpful_enabled',
+    label: 'Nút "Hữu ích" ở từng đánh giá',
+    description:
+      'Khách đã đăng nhập bấm "Hữu ích" ở đánh giá của người khác (mỗi người một lượt, bấm lại là bỏ; không tự bấm đánh giá của mình). Hiện số lượt và thêm mục "Hữu ích nhất" vào ô Sắp xếp. Không thưởng điểm, không đổi số sao hay điểm trung bình.',
+    fallback: false,
+    onWarning: 'Web và Mini App hiện nút "Hữu ích" và mục sắp xếp "Hữu ích nhất". Bản app cũ không có nút nhưng vẫn chạy bình thường.',
+    offWarning: 'Nút và số lượt biến mất; thứ tự "Hữu ích nhất" quay về "Mới nhất". Lượt đã bấm vẫn được giữ.',
+  },
+  {
+    key: 'reviews.shop_reply_enabled',
+    label: 'Trả lời của shop dưới đánh giá',
+    description:
+      'Quản trị viên trả lời công khai đánh giá khách viết trong app (tab Đánh giá, nút "Trả lời"), hiện dưới đánh giá với tên "Tubu Tree". Mỗi đánh giá một câu trả lời, tối đa 1.000 ký tự, không đường dẫn. Khách nhận MỘT tin trong app ở lần trả lời đầu, không Zalo/email. Cần chạy seed-reference (dep2) để có mẫu tin REVIEW_SHOP_REPLY.',
+    fallback: false,
+    onWarning: 'Câu trả lời đã lưu hiện công khai dưới đánh giá và quản trị viên trả lời được. Không có tin nào gửi ra ngoài app.',
+    offWarning: 'Câu trả lời ẩn khỏi trang sản phẩm và không trả lời thêm được; chữ đã viết vẫn được giữ.',
+  },
+  {
     key: 'cart.waiting_card_enabled',
     label: 'Thẻ "Giỏ hàng đang chờ bạn" trong hộp thông báo',
     description: 'Hộp thông báo (Mini App và web) hiện một thẻ ở đầu danh sách khi giỏ của khách còn món, không đổi từ 2 giờ và chưa quá 14 ngày: nêu số món, tên vài món và nút "Xem giỏ". Giỏ lưu theo tài khoản nên món thêm ở web hay Mini App đều hiện. Chỉ tính tại chỗ khi khách mở hộp thông báo, KHÔNG gửi Zalo, email hay SMS (tin nhắc ngoài app là việc của cờ remarketing).',

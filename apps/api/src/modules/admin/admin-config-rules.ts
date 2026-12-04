@@ -267,6 +267,8 @@ const RULES: Record<string, (key: string, v: unknown) => void> = {
   'brands.follow_digest_enabled': assertBoolean,
   'checkout.gift_wrap_enabled': assertBoolean,
   'reviews.reminder_card_enabled': assertBoolean,
+  'reviews.helpful_enabled': assertBoolean,
+  'reviews.shop_reply_enabled': assertBoolean,
   // Chưa có dòng seed: API mặc định bật (ẩn) khi khoá chưa có; công tắc ở tab Cấu hình tạo dòng ở lần lưu đầu.
   'miniapp.hide_restricted_products': assertBoolean,
   'perf.rum_enabled': assertBoolean,

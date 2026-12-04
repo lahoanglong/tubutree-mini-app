@@ -20,7 +20,7 @@ import { useAuthStore } from '../store/auth';
 import { formatRating } from '@tubutree/app-core/commerce/card-meta';
 import { pickQuickReviews } from '@tubutree/app-core/commerce/pdp-view';
 import {
-  REVIEW_SORT_OPTIONS,
+  reviewSortOptions,
   REVIEW_STEP,
   asReviewSort,
   isDefaultReviewView,
@@ -57,6 +57,7 @@ import {
 import { ECO_TAG_OPTIONS, ecoTagLabel, ecoTagLine, ecoTagLocked, toggleEcoTag } from '@tubutree/app-core/commerce/green-corner';
 import { REVIEW_ECO_TAG_MAX, normalizeEcoTags, type ReviewEcoTag } from '@tubutree/shared-types';
 import { usePublicConfig } from '../hooks/use-public-config';
+import { HelpfulRow, ShopReplyBlock, useReviewHelpful } from './review-feedback';
 import { MultiImageUpload, VideoUpload, isCloudinaryConfigured } from './image-upload';
 import { formatDate, formatNumber } from '../utils/format';
 import { haptic } from '../utils/haptic';
@@ -275,6 +276,8 @@ export function ReviewsSection({
   const leadIds = new Set(lead.map((r) => r.id));
   const filtered = lead.length > 0 ? [...lead, ...list.items.filter((r) => !leadIds.has(r.id))] : list.items;
   const gallery = data?.mediaGallery ?? [];
+  // "Hữu ích" (W208): một lần hỏi "tôi đã bấm" cho mọi dòng đang vẽ; chỉ khi máy chủ báo cờ bật.
+  const helpful = useReviewHelpful(slug, filtered, new Set(myReviews.map((r) => r.id)), data?.helpfulEnabled === true);
   const lbReview = lightbox?.kind === 'review' ? filtered.find((x) => x.id === lightbox.id) : undefined;
   const lbGalleryItem = lightbox?.kind === 'gallery' ? gallery[lightbox.index] : undefined;
   const lbGalleryReview = lbGalleryItem ? filtered.find((x) => x.id === lbGalleryItem.reviewId) : undefined;
@@ -463,7 +466,7 @@ export function ReviewsSection({
                 qc.removeQueries({ queryKey: reviewMorePrefix(slug) });
               }}
             >
-              {REVIEW_SORT_OPTIONS.map((o) => (
+              {reviewSortOptions(data?.helpfulEnabled).map((o) => (
                 <option key={o.key} value={o.key}>
                   {o.label}
                 </option>
@@ -569,6 +572,8 @@ export function ReviewsSection({
                     ))}
                   </div>
                 )}
+                <HelpfulRow review={r} own={Boolean(mine)} state={helpful.stateOf(r)} busy={helpful.busy.has(r.id)} onToggle={() => void helpful.toggle(r)} />
+                {r.shopReply && <ShopReplyBlock reply={r.shopReply} />}
               </div>
               );
             })}

@@ -1970,6 +1970,12 @@ export interface AdminReview {
   match?: { level: ReviewMatchLevel; foreignOptions: string[] };
   /** Ảnh đã gỡ chưa khôi phục. `preview` chỉ có với ảnh là link https. */
   removedImages?: RemovedReviewImage[];
+  /** Nguồn đánh giá (APP hoặc sàn); đánh giá sàn không trả lời được. Thiếu khi API cũ → coi như APP. */
+  source?: string;
+  /** Câu trả lời của shop và số lượt Hữu ích (W208). Thiếu khi API cũ. */
+  shopReplyText?: string | null;
+  shopReplyAt?: string | null;
+  helpfulCount?: number;
   user: { id: string; fullName: string | null; phone: string | null };
   product: { id: string; name: string; slug: string };
 }
@@ -1987,13 +1993,16 @@ export interface ReviewListFilters {
   match?: ReviewMatchFilter;
   /** Chỉ đánh giá còn ảnh đã gỡ chưa khôi phục. */
   removed?: boolean;
+  /** Chỉ đánh giá trong app đang hiện mà shop chưa trả lời (W208). */
+  unanswered?: boolean;
 }
-export const listAdminReviews = (page = 1, visibility?: ReviewVisibilityFilter, rating?: number, limit = 20, extra: Pick<ReviewListFilters, 'match' | 'removed'> = {}) => {
+export const listAdminReviews = (page = 1, visibility?: ReviewVisibilityFilter, rating?: number, limit = 20, extra: Pick<ReviewListFilters, 'match' | 'removed' | 'unanswered'> = {}) => {
   const params = new URLSearchParams({ page: String(page), limit: String(limit) });
   if (visibility) params.set('visibility', visibility);
   if (rating) params.set('rating', String(rating));
   if (extra.match) params.set('match', extra.match);
   if (extra.removed) params.set('removed', '1');
+  if (extra.unanswered) params.set('reply', 'none');
   return apiFetch<Page<AdminReview>>(`/admin/reviews?${params.toString()}`);
 };
 /** Gỡ MỘT ảnh khỏi đánh giá (giữ chữ, sao, ảnh khác); ảnh được lưu trong sổ để khôi phục. `key` là `imageKeys[index]` của dòng đang xem. Chỉ ADMIN. */
@@ -2005,6 +2014,10 @@ export const removeReviewImage = (id: string, index: number, key: string, reason
 export const restoreReviewImage = (id: string, auditId: string) =>
   apiFetch<{ ok: true; images: number }>(`/admin/reviews/${encodeURIComponent(id)}/images/restore`, { method: 'POST', body: { auditId } });
 /** Route của module reviews (không nằm dưới /admin): BE tự tính lại điểm sao của sản phẩm sau khi ẩn/hiện. */
+/** Tạo/sửa câu trả lời của shop dưới đánh giá (W208, cờ reviews.shop_reply_enabled; tắt thì 404). Chỉ ADMIN. */
+export const putShopReply = (id: string, text: string) =>
+  apiFetch<{ text: string; at: string; author: string }>(`/reviews/${encodeURIComponent(id)}/shop-reply`, { method: 'PUT', body: { text } });
+export const deleteShopReply = (id: string) => apiFetch<{ removed: boolean }>(`/reviews/${encodeURIComponent(id)}/shop-reply`, { method: 'DELETE' });
 export const setReviewVisibility = (id: string, isVisible: boolean, mediaKey?: string) =>
   apiFetch<{ ok: boolean; isVisible: boolean }>(`/reviews/${id}/visibility`, {
     method: 'POST',

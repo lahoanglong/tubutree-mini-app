@@ -16,6 +16,7 @@ import {
   type ReviewMatchLevel,
   type ReviewVisibilityFilter,
 } from '@/lib/admin-client';
+import { ReviewReplyBox } from './review-reply-box';
 import { ecoTagLine } from '@tubutree/app-core/commerce/green-corner';
 import { reviewStarCount, safeHttpsLink } from '@/lib/admin-pickers';
 import { useConfirm } from './confirm-dialog';
@@ -72,11 +73,13 @@ export function ReviewsTab() {
   const [visibility, setVisibility] = useState<ReviewVisibilityFilter | ''>('');
   const [rating, setRating] = useState(0);
   const [photo, setPhoto] = useState('');
+  // Hàng chờ trả lời (W208): chỉ đánh giá trong app đang hiện mà shop chưa trả lời.
+  const [unanswered, setUnanswered] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const photoFilter = PHOTO_CHIPS.find((c) => c.k === photo)?.filter ?? {};
   const q = useQuery({
-    queryKey: ['admin-reviews', page, visibility, rating, photo],
-    queryFn: () => listAdminReviews(page, visibility || undefined, rating || undefined, PAGE_SIZE, photoFilter),
+    queryKey: ['admin-reviews', page, visibility, rating, photo, unanswered],
+    queryFn: () => listAdminReviews(page, visibility || undefined, rating || undefined, PAGE_SIZE, { ...photoFilter, ...(unanswered ? { unanswered: true } : {}) }),
   });
   // Ẩn/hiện đánh giá cuối của một trang làm danh sách co lại (lọc "Đang hiện"/"Đã ẩn" thì dòng rời khỏi danh sách): trang đang xem rỗng mà các trang trước còn đánh giá.
   // Về trang cuối còn dữ liệu thay vì báo "không có đánh giá nào" trong khi bộ đếm ghi còn đánh giá.
@@ -116,6 +119,17 @@ export function ReviewsTab() {
             </button>
           ))}
         </div>
+        <button
+          type="button"
+          aria-pressed={unanswered}
+          onClick={() => {
+            setPage(1);
+            setUnanswered((v) => !v);
+          }}
+          className={chipClass(unanswered)}
+        >
+          Chưa trả lời
+        </button>
         <select
           aria-label="Lọc theo số sao"
           value={rating}
@@ -413,6 +427,7 @@ function ReviewRow({ review: r, onNotice }: { review: AdminReview; onNotice: (te
           </ul>
         </div>
       )}
+      <ReviewReplyBox review={r} onNotice={onNotice} />
       <div className="mt-3 flex flex-wrap items-center gap-2">
         {(pending || canFeature) && (
           <button

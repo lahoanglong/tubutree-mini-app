@@ -50,6 +50,7 @@ describe('notificationTitle', () => {
     ['GROUP_BUY_SUCCESS', 'Mua chung'],
     ['GROUP_BUY_FAILED', 'Mua chung'],
     ['REVIEW_REQUEST', 'Mời đánh giá'],
+    ['REVIEW_SHOP_REPLY', 'Phản hồi đánh giá'],
     ['SUBSCRIPTION_PAUSED', 'Đơn định kỳ'],
     ['SUBSCRIPTION_ORDER', 'Đơn định kỳ'],
     ['COMMUNITY_POST_APPROVED', 'Cộng đồng'],

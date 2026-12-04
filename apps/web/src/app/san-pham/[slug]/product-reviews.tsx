@@ -14,13 +14,14 @@ import { useAuthPhase } from '@/lib/auth-phase';
 import { useHydrated } from '@/lib/use-hydrated';
 import { apiMediaUrl } from '@/lib/client-api';
 import { formatDate } from '@/lib/format-date';
+import { HelpfulRow, ShopReplyBlock, useReviewHelpful } from './review-feedback';
 import { ui } from '@/lib/guest-ui';
 import { Chip } from '@/components/mini/chip';
 import { mini } from '@/components/order-mobile/mobile-ui';
 import { formatRating } from '@tubutree/app-core/commerce/card-meta';
 import { pickQuickReviews } from '@tubutree/app-core/commerce/pdp-view';
 import {
-  REVIEW_SORT_OPTIONS,
+  reviewSortOptions,
   REVIEW_STEP,
   asReviewSort,
   isDefaultReviewView,
@@ -246,6 +247,8 @@ export function ProductReviews({ slug }: { slug: string }) {
   const items = list.items;
   const picked = data ? pickQuickReviews(data.items ?? []) : [];
   const gallery = data?.mediaGallery ?? [];
+  // "Hữu ích" (W208): một lần hỏi "tôi đã bấm" cho mọi dòng đang vẽ (đánh giá nhanh + danh sách); chỉ khi máy chủ báo cờ bật.
+  const helpful = useReviewHelpful(slug, [...picked, ...items], new Set(myReviews.map((r) => r.id)), data?.helpfulEnabled === true);
   const lbReview =
     lightbox?.kind === 'review' ? (items.find((x) => x.id === lightbox.id) ?? picked.find((x) => x.id === lightbox.id)) : undefined;
   const lbGalleryItem = lightbox?.kind === 'gallery' ? gallery[lightbox.index] : undefined;
@@ -380,6 +383,8 @@ export function ProductReviews({ slug }: { slug: string }) {
             )}
           </div>
         )}
+        <HelpfulRow review={r} own={Boolean(mine)} state={helpful.stateOf(r)} busy={helpful.busy.has(r.id)} onToggle={() => void helpful.toggle(r)} />
+        {r.shopReply && <ShopReplyBlock reply={r.shopReply} />}
       </li>
     );
   };
@@ -432,6 +437,12 @@ export function ProductReviews({ slug }: { slug: string }) {
           {pendingNotice(r.orderCode)}
         </p>
       ))}
+
+      {helpful.error && (
+        <p role="alert" className="mt-2 rounded-control bg-danger-bg px-3 py-2 text-sm text-danger-fg">
+          {helpful.error}
+        </p>
+      )}
 
       {notice && (
         <p role="status" className="mt-2 rounded-control bg-success-bg px-3 py-2 text-sm font-medium text-success-fg">
@@ -551,7 +562,7 @@ export function ProductReviews({ slug }: { slug: string }) {
                 qc.removeQueries({ queryKey: reviewMorePrefix(slug) });
               }}
             >
-              {REVIEW_SORT_OPTIONS.map((o) => (
+              {reviewSortOptions(data?.helpfulEnabled).map((o) => (
                 <option key={o.key} value={o.key}>
                   {o.label}
                 </option>

@@ -78,7 +78,7 @@ function notificationIcon(code: string): LucideIcon {
   if (code.startsWith('POINTS') || code === 'XU_CONVERTED' || code === 'TIER_DROP_NOTICE' || code === 'TIER_UPGRADED' || code.startsWith('EXTERNAL_POINTS_') || code.startsWith('CHAT_ORDER_POINTS_')) return Leaf;
   if (code.startsWith('STOREFRONT')) return Store;
   if (code.startsWith('REORDER_REMINDER')) return Repeat;
-  if (code === 'REVIEW_REQUEST') return Star;
+  if (code === 'REVIEW_REQUEST' || code === 'REVIEW_SHOP_REPLY') return Star;
   if (code.startsWith('FLASH')) return Zap;
   if (code === 'PRICE_DROP_ALERT' || code === 'BRAND_FOLLOW_DIGEST') return Tag;
   if (code === 'CART_ABANDONED') return ShoppingBag;

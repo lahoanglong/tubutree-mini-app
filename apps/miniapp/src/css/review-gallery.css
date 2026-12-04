@@ -92,3 +92,56 @@
   color: var(--color-text-primary);
   font: inherit;
 }
+
+/* "Hữu ích" và phản hồi của shop dưới đánh giá (W208). Giữ trong CSS (bánh cóc px chỉ đếm TSX). Nút chữ cao 44px, không viền; khối phản hồi thụt 12px, viền trái màu chủ đạo. */
+.tubu-review-helpful {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  margin-top: var(--space-inline-xs);
+  padding: 0;
+  border: none;
+  background: none;
+  font: inherit;
+  font-size: var(--type-body-sm-size, 14px);
+  color: var(--color-text-tertiary);
+  cursor: pointer;
+}
+.tubu-review-helpful[aria-pressed='true'] {
+  font-weight: 700;
+  color: var(--color-text-brand);
+}
+.tubu-review-helpful .tubu-review-helpful-n {
+  font-variant-numeric: tabular-nums;
+}
+.tubu-review-reply {
+  margin-top: var(--space-inline-sm);
+  margin-left: var(--space-inline-md);
+  padding: var(--space-inline-sm) var(--space-inline-md);
+  background: var(--color-bg-subtle, var(--color-bg-canvas));
+  border-left: 2px solid var(--color-text-brand);
+  border-radius: var(--radius-control);
+}
+.tubu-review-reply-text {
+  margin-top: var(--space-inline-xs);
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+.tubu-review-reply-text[data-clamped='true'] {
+  display: -webkit-box;
+  -webkit-line-clamp: 5;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.tubu-review-reply-more {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0;
+  border: none;
+  background: none;
+  font: inherit;
+  font-weight: 600;
+  color: var(--color-text-brand);
+  cursor: pointer;
+}

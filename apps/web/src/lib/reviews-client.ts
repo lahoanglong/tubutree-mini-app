@@ -1,4 +1,5 @@
 import type { ReviewMediaGalleryItem, ReviewSource, ReviewSourceCounts } from '@tubutree/app-core/api/reviews';
+import type { ShopReplyDto } from '@tubutree/app-core/review-feedback';
 import { reviewFilterQuery, type ReviewFilterKey, type ReviewSortKey } from '@tubutree/app-core/commerce/review-filter';
 import { REVIEW_PENDING_SAVED } from '@tubutree/app-core/review-copy';
 import { apiFetch } from './client-api';
@@ -27,6 +28,10 @@ export interface PublicReview {
   variantLabel?: string | null;
   /** Thời điểm khách viết trên sàn (ISO). */
   externalReviewedAt?: string | null;
+  /** Số lượt "Hữu ích" (W208); thiếu khi cờ tắt hoặc API cũ → không vẽ nút. */
+  helpfulCount?: number;
+  /** Câu trả lời công khai của shop (W208); thiếu khi cờ tắt, chưa trả lời, hoặc API cũ. */
+  shopReply?: ShopReplyDto;
 }
 
 /** Số đánh giá, điểm trung bình, phân bổ sao tính trên mọi đánh giá đang hiện; `items` mới nhất trước. */
@@ -42,6 +47,8 @@ export interface ProductReviews {
   /** Dải ảnh khách đã mua (tối đa 12 ảnh gần nhất); thiếu khi API cũ. */
   mediaGallery?: ReviewMediaGalleryItem[];
   items: PublicReview[];
+  /** Cờ "Hữu ích" của máy chủ đang bật (W208): có thì ô Sắp xếp có mục "Hữu ích nhất". Thiếu khi tắt hoặc API cũ. */
+  helpfulEnabled?: boolean;
   /** Còn trang sau thì gửi lại kèm cùng chip để lấy tiếp; null là hết. Thiếu khi API cũ (chưa phân trang). */
   nextCursor?: string | null;
 }
@@ -128,6 +135,12 @@ export const fetchProductReviews = (slug: string, filter: ReviewFilterKey = 'all
   apiFetch<ProductReviews>(`${productPath(slug)}${reviewFilterQuery(filter, cursor, sort)}`, { cache: 'no-cache' });
 export const fetchCanReview = (slug: string) => apiFetch<CanReview>(`${productPath(slug)}/can-review`);
 export const fetchMyReview = (id: string) => apiFetch<MyReview>(`/reviews/${encodeURIComponent(id)}`);
+/** Bật/bỏ "Hữu ích" (W208, cần đăng nhập). */
+export const setReviewHelpful = (id: string, on: boolean) =>
+  apiFetch<{ helpful: boolean; count: number }>(`/reviews/${encodeURIComponent(id)}/helpful`, { method: on ? 'POST' : 'DELETE' });
+/** Trong `ids` (một trang đánh giá, tối đa 100), những đánh giá khách đã bấm "Hữu ích". Riêng từng khách nên không nằm trong danh sách công khai dùng chung. */
+export const fetchHelpfulMine = (slug: string, ids: readonly string[]) =>
+  apiFetch<{ ids: string[] }>(`${productPath(slug)}/helpful-mine?ids=${ids.map(encodeURIComponent).join(',')}`, { cache: 'no-store' });
 export const saveReview = (slug: string, body: ReviewInput) => apiFetch<SavedReview>(productPath(slug), { method: 'POST', body });
 
 /** Tham số trên trang sản phẩm mở sẵn form đánh giá cho một lần mua (từ chi tiết đơn). */
