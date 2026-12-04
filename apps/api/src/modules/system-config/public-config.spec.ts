@@ -341,3 +341,13 @@ describe('buildPublicConfig — zaloLinkPublic (tubu-w80-01, auth.zalo_link_publ
     expect(JSON.stringify(cfg)).not.toContain('cmh8x2k9p0001qz7l3v5a1b2c');
   });
 });
+
+describe('buildPublicConfig — loginZaloFirst (tubu-w299, auth.login_zalo_first)', () => {
+  it('chưa có dòng: false (Zalo chưa duyệt đăng nhập web, Email vẫn là nút chính); chỉ boolean true thật mới bật', async () => {
+    expect((await build({})).loginZaloFirst).toBe(false);
+    expect((await build({ 'auth.login_zalo_first': true })).loginZaloFirst).toBe(true);
+    expect((await build({ 'auth.login_zalo_first': false })).loginZaloFirst).toBe(false);
+    expect((await build({ 'auth.login_zalo_first': 'true' })).loginZaloFirst).toBe(false);
+    expect((await build({ 'auth.login_zalo_first': 1 })).loginZaloFirst).toBe(false);
+  });
+});

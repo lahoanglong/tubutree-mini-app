@@ -141,6 +141,15 @@ export const FEATURE_FLAGS: FeatureFlag[] = [
     offWarning: 'Nhiệm vụ tuần ẩn ô "Chơi game xanh" với khách Email chưa xác minh. Trang hồ sơ chỉ hiện nút Zalo cho tài khoản thử nghiệm. Điểm Xanh không đổi. Web nhận thay đổi trong tối đa 1 giờ: trong lúc đó Nhiệm vụ tuần có thể còn trỏ tới trang hồ sơ đã ẩn nút.',
   },
   {
+    key: 'auth.login_zalo_first',
+    label: 'Trang đăng nhập web: Zalo lên đầu',
+    description:
+      'Trang /dang-nhap xếp nút Zalo (nút chính) lên đầu, rồi Google, còn Email thu gọn thành liên kết "Dùng email". Khi tắt, Email vẫn là nút chính như cũ. Dù bật, nếu Zalo chưa sẵn sàng (Zalo chưa duyệt, đang báo -14029) thì trang vẫn giữ thứ tự cũ với Email đứng đầu. Chỉ bật khi Zalo đã duyệt đăng nhập Zalo trên web.',
+    fallback: false,
+    onWarning: 'Khách mở /dang-nhap thấy Zalo là nút chính, Email chỉ còn là liên kết "Dùng email". Nếu Zalo chưa duyệt, khách ngoài danh sách thử bấm Zalo sẽ gặp câu "đang chờ Zalo duyệt". Web nhận thay đổi trong tối đa 1 giờ.',
+    offWarning: 'Trang /dang-nhap quay về thứ tự cũ: Email là nút chính, Zalo và Google bên dưới. Web nhận thay đổi trong tối đa 1 giờ.',
+  },
+  {
     key: 'perf.rum_enabled',
     label: 'Đo tốc độ trên máy khách',
     description: 'Mini App và web gửi số đo tốc độ của từng lượt xem trang (thời gian hiện nội dung chính, độ nhảy bố cục, độ trễ khi bấm; Mini App thêm thời gian tới màn đầu bấm được), mỗi lượt một gói, theo tỉ lệ ở "perf.rum_sample_pct". Chỉ ghi mẫu trang và cỡ màn hình, không ghi đường dẫn thật hay mã khách. Kết quả ở thẻ Tốc độ trên máy khách (tab Vận hành).',

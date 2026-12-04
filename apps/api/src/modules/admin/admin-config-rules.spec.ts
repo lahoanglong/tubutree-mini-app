@@ -58,6 +58,15 @@ describe('validateAdminConfigValue', () => {
     }
   });
 
+  it('cờ auth.login_zalo_first (w299): ghi được khi chưa có dòng DB, chỉ nhận boolean (web đọc đúng true)', () => {
+    expect(hasAdminConfigRule('auth.login_zalo_first')).toBe(true);
+    ok('auth.login_zalo_first', true);
+    ok('auth.login_zalo_first', false);
+    bad('auth.login_zalo_first', 'true');
+    bad('auth.login_zalo_first', 1);
+    bad('auth.login_zalo_first', null);
+  });
+
   it('cờ auth.zalo_link_public (w80-01): ghi được khi chưa có dòng DB, chỉ nhận boolean (web đọc đúng true)', () => {
     expect(hasAdminConfigRule('auth.zalo_link_public')).toBe(true);
     ok('auth.zalo_link_public', true);
