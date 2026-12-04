@@ -213,6 +213,14 @@ export const FEATURE_FLAGS: FeatureFlag[] = [
     offWarning: 'Nút về lại "Tạm hết hàng" màu xám và không gửi tin hàng về nữa. Đăng ký khách đã bấm vẫn được giữ, bật lại thì gửi tiếp.',
   },
   {
+    key: 'config.cross_process_invalidate_enabled',
+    label: 'Đổi cấu hình có hiệu lực ngay ở mọi máy chủ API',
+    description: 'Khi chạy nhiều máy chủ API, mỗi máy giữ bản cấu hình tối đa 60 giây. Bật thì mỗi lần lưu cấu hình (kể cả tắt khẩn một tính năng) báo qua Redis để mọi máy cập nhật ngay, thay vì chờ tới 60 giây. Chạy một máy thì không có khác biệt.',
+    fallback: false,
+    onWarning: 'Từ lần lưu cấu hình kế tiếp, các máy API khác cập nhật ngay. Cần Redis đang chạy; Redis lỗi thì quay về chờ tối đa 60 giây như cũ, không ảnh hưởng khách.',
+    offWarning: 'Quay về cách cũ: máy API khác thấy thay đổi sau tối đa 60 giây.',
+  },
+  {
     key: 'catalog.qa_enabled',
     label: 'Khối "Hỏi đáp" trên trang sản phẩm',
     description: 'Trang sản phẩm hiện tối đa 3 câu hỏi cộng đồng đã gắn món và đã có người trả lời, kèm nút "Đặt câu hỏi" mở khung soạn bài đã chọn sẵn món. Câu hỏi chờ duyệt hay chưa có trả lời không hiện.',
