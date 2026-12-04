@@ -1,3 +1,4 @@
+import { CONFIG_CROSS_INVALIDATE_KEY, CONFIG_INVALIDATE_ALL, ConfigInvalidationBus } from './config-invalidation-bus';
 import { BadRequestException, Inject, Injectable, NotFoundException, Optional } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { isDeepStrictEqual } from 'node:util';
@@ -71,7 +72,10 @@ export class SystemConfigService {
   constructor(
     private readonly prisma: PrismaService,
     @Optional() @Inject(ImageRegistryStale) private readonly imageStale?: ImageRegistryStale,
-  ) {}
+    @Optional() private readonly bus?: ConfigInvalidationBus,
+  ) {
+    this.bus?.listen((key) => this.applyRemoteInvalidation(key));
+  }
 
   async get<T>(key: string, fallback?: T): Promise<T> {
     const cached = this.cache.get(key);
@@ -669,6 +673,32 @@ export class SystemConfigService {
     this.writes += 1;
     this.cache.delete(key);
     // Đánh dấu sau khi xoá cache: lần nạp danh sách ảnh kế tiếp đọc lại giá trị mới, không phải bản cache 60 giây.
+    if (PUBLIC_VISIBILITY_CONFIG_KEYS.includes(key)) this.imageStale?.markStale();
+    if (this.bus) void this.publishInvalidation(key);
+  }
+
+  /**
+   * Cờ `config.cross_process_invalidate_enabled` (mặc định tắt = hành vi cũ) bật thì báo các tiến trình API khác xoá khoá khỏi cache ngay.
+   * Cờ đọc thẳng DB (không qua cache) để bật/tắt có hiệu lực ở lần ghi kế tiếp. Không ném, không chặn lần ghi.
+   */
+  private async publishInvalidation(key: string): Promise<void> {
+    try {
+      const flag = await this.prisma.systemConfig.findUnique({ where: { key: CONFIG_CROSS_INVALIDATE_KEY } });
+      if (flag?.value === true) await this.bus!.publish(key);
+    } catch {
+      /* cache tự hết hạn sau 60 giây như cũ */
+    }
+  }
+
+  /** Tiến trình khác vừa ghi `key` (hoặc Redis nối lại: `*`): bỏ bản cache và chặn lần đọc đang dở ghi giá trị cũ vào cache. */
+  private applyRemoteInvalidation(key: string): void {
+    this.writes += 1;
+    if (key === CONFIG_INVALIDATE_ALL) {
+      this.cache.clear();
+      this.imageStale?.markStale();
+      return;
+    }
+    this.cache.delete(key);
     if (PUBLIC_VISIBILITY_CONFIG_KEYS.includes(key)) this.imageStale?.markStale();
   }
 }

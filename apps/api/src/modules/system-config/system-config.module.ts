@@ -1,4 +1,5 @@
 import { Global, Module } from '@nestjs/common';
+import { ConfigInvalidationBus } from './config-invalidation-bus';
 import { SystemConfigService } from './system-config.service';
 import { SystemConfigController } from './system-config.controller';
 import { LegalConfigController } from './legal-config.controller';
@@ -9,7 +10,7 @@ import { ImageRegistryModule } from '../catalog/image-registry.module';
 @Module({
   imports: [ImageRegistryModule],
   controllers: [SystemConfigController, LegalConfigController, OrderZaloConfigController],
-  providers: [SystemConfigService],
+  providers: [SystemConfigService, ConfigInvalidationBus],
   exports: [SystemConfigService],
 })
 export class SystemConfigModule {}
