@@ -87,10 +87,31 @@ describe('AdminService.searchProducts — ô chọn sản phẩm/biến thể', 
         thumbnail: 'https://img/1.jpg',
         isActive: true,
         variations: [
-          { id: 'v1', name: 'Chai 500ml', sku: 'NRC-500', price: 49000, stock: 12, isActive: true },
-          { id: 'v2', name: 'Can 2L', sku: 'NRC-2000', price: 150000, stock: 0, isActive: false },
+          { id: 'v1', name: 'Chai 500ml', sku: 'NRC-500', price: 49000, stock: 12, isActive: true, flashBlock: null },
+          { id: 'v2', name: 'Can 2L', sku: 'NRC-2000', price: 150000, stock: 0, isActive: false, flashBlock: null },
         ],
       },
+    ]);
+  });
+
+  it('biến thể có giá bất thường (<= 1.000đ, KM >= niêm yết) mang flashBlock = đúng chữ lý do của addItem; giá ổn thì null', async () => {
+    const findMany = jest.fn().mockResolvedValue([
+      {
+        ...PRODUCT,
+        variations: [
+          { id: 'a', name: 'A', sku: 'A', retailPrice: 900, salePrice: null, stock: 5, isActive: true },
+          { id: 'b', name: 'B', sku: 'B', retailPrice: 100000, salePrice: 500, stock: 5, isActive: true },
+          { id: 'c', name: 'C', sku: 'C', retailPrice: 100000, salePrice: 120000, stock: 5, isActive: true },
+          { id: 'd', name: 'D', sku: 'D', retailPrice: 100000, salePrice: 80000, stock: 5, isActive: true },
+        ],
+      },
+    ]);
+    const out = await mkAdmin({ product: { findMany } }).searchProducts('nuoc');
+    expect(out[0]!.variations.map((v: { flashBlock: string | null }) => v.flashBlock)).toEqual([
+      'Giá đang bán bất thường (0đ hoặc quá thấp), không đưa vào Giờ vàng.',
+      'Giá đang bán bất thường (0đ hoặc quá thấp), không đưa vào Giờ vàng.',
+      'Giá khuyến mãi đang cao hơn hoặc bằng giá niêm yết, kiểm giá ở Pancake rồi đồng bộ lại.',
+      null,
     ]);
   });
 });

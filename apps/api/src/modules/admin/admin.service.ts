@@ -107,6 +107,7 @@ import { loadCommandCenter } from './command-center';
 import { activeRemovals, matchOf, reviewIdsWithRemovals, suspectReviewIds, type ReviewMatchFilter } from './review-image-moderation';
 import { maskPhone, maskPhoneKeepLast3, maskVnPhonesInText } from '../../common/mask-pii';
 import { staffNoteViews } from './order-staff-note.service';
+import { flashPriceBlock } from '../flash-sale/flash-sale-messages';
 import { isStaffOwnOrder } from '../../common/staff-own-order';
 import { invoiceIssuedDedupeKey, vatInvoiceUrlError } from '../../common/vat-invoice-url';
 import {
@@ -607,6 +608,8 @@ export class AdminService {
         price: v.salePrice ?? v.retailPrice,
         stock: v.stock,
         isActive: v.isActive,
+        // Lý do giá khiến Giờ vàng từ chối thêm tay biến thể này (cùng nguồn với `FlashSaleService.addItem`); null = không vướng giá.
+        flashBlock: flashPriceBlock({ retailPrice: v.retailPrice, salePrice: v.salePrice }),
       })),
     }));
   }
