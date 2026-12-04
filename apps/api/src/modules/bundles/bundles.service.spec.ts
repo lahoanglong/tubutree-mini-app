@@ -38,7 +38,7 @@ const row = (o: Record<string, unknown> = {}) => ({
   ...o,
 });
 
-type FlashRow = { variationId: string; productId: string; soldCount?: number; quota?: number };
+type FlashRow = { variationId: string; productId: string; soldCount?: number; quota?: number; flashPrice?: number; salePrice?: number | null };
 const pin = (id: string, productId: string, o: Record<string, unknown> = {}) => ({ id, productId, retailPrice: 50_000, salePrice: null, stock: 5, ...o });
 
 function setup(
@@ -51,7 +51,7 @@ function setup(
     flashSaleItem: {
       findMany: jest
         .fn()
-        .mockResolvedValue((o.flash ?? []).map((f) => ({ variationId: f.variationId, soldCount: f.soldCount ?? 0, quota: f.quota ?? 10, variation: { productId: f.productId } }))),
+        .mockResolvedValue((o.flash ?? []).map((f) => ({ variationId: f.variationId, flashPrice: f.flashPrice ?? 50_000, soldCount: f.soldCount ?? 0, quota: f.quota ?? 10, variation: { productId: f.productId, salePrice: f.salePrice ?? null, retailPrice: 100_000 } }))),
     },
   };
   const catalog = { cardsByIds: jest.fn().mockResolvedValue(o.cards ?? [card('p1'), card('p2')]) };
@@ -265,6 +265,12 @@ describe('BundlesService: Giờ vàng (giỏ không đưa dòng Giờ vàng vào
     expect((await setup({ rows: [pinned], variations, flash: [{ variationId: 'v2b', productId: 'p2' }] }).svc.forProduct('sp-p1', NOW)).combos).toEqual([]);
   });
 
+  it('giá Giờ vàng không rẻ hơn giá đang bán (giá thường bị hạ sau khi tạo đợt): giỏ tính dòng thường nên bộ vẫn hiện', async () => {
+    const { svc } = setup({ flash: [{ variationId: 'v-p2', productId: 'p2', flashPrice: 85_000, salePrice: 79_000 }] });
+    const out = await svc.forProduct('sp-p1', NOW);
+    expect(out.combos.length).toBeGreaterThan(0);
+  });
+
   it('suất Giờ vàng đã hết (soldCount >= quota): giỏ tính giá thường nên bộ vẫn hiện', async () => {
     const { svc } = setup({ flash: [{ variationId: 'v-p2', productId: 'p2', soldCount: 10, quota: 10 }] });
     expect((await svc.forProduct('sp-p1', NOW)).combos).toHaveLength(1);
@@ -411,7 +417,7 @@ describe('BundlesService.greenBoxPage (trang ghép Hộp Xanh)', () => {
       flashSaleItem: {
         findMany: jest
           .fn()
-          .mockResolvedValue((o.flash ?? []).map((f) => ({ variationId: f.variationId, soldCount: 0, quota: 10, variation: { productId: f.productId } }))),
+          .mockResolvedValue((o.flash ?? []).map((f) => ({ variationId: f.variationId, flashPrice: 50_000, soldCount: 0, quota: 10, variation: { productId: f.productId, salePrice: null, retailPrice: 100_000 } }))),
       },
     };
     const catalog = { cardsByIds: jest.fn().mockImplementation(async (ids: string[]) => (o.cards ?? ids.map((id) => card(id))).filter((c) => ids.includes(c.id))) };

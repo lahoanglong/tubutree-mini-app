@@ -832,11 +832,12 @@ describe('AffiliateService.placeOrderForCustomer (CTV lên đơn hộ — MONEY-
       expect(flash.consumeQuotas).not.toHaveBeenCalled();
     });
 
-    it('giá đang bán đã hạ dưới giá giờ vàng → lấy giá thấp hơn (min như giỏ)', async () => {
+    it('giá đang bán đã hạ dưới giá giờ vàng → dòng THƯỜNG theo giá đang bán (như giỏ): không gắn suất, không trừ suất', async () => {
       const flash = flashWith(offer({ flashPrice: 130000 }));
       const { svc, orderCreate } = build({ variations: [{ ...GRANOLA[0]!, salePrice: 110000 }], flash });
       await svc.placeOrderForCustomer('ctv', DTO() as never);
-      expect(orderCreate.mock.calls[0][0].data.items.create[0].unitPrice).toBe(110000);
+      expect(orderCreate.mock.calls[0][0].data.items.create[0]).toMatchObject({ unitPrice: 110000, flashSaleItemId: null });
+      expect(flash.consumeQuotas).not.toHaveBeenCalled();
     });
 
     it('hết suất giữa lúc tính giá và lúc ghi đơn → không tạo đơn, báo giá giờ vàng vừa đổi bằng tiếng Việt', async () => {

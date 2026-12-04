@@ -2,8 +2,8 @@ import type { Prisma } from '@prisma/client';
 import { SELLABLE_VARIATION_WHERE } from '../cart/sellable';
 
 /**
- * Giá niêm yết có thể bị hạ sau khi tạo đợt (đồng bộ Pancake, sửa tay) làm giá flash không còn rẻ hơn. Giỏ hàng vẫn tính
- * min(flash, giá đang bán) nên khách không trả cao hơn, nhưng quảng bá món đó là "giờ vàng" kèm % âm là sai (BUYERMINI-12).
+ * Giá niêm yết có thể bị hạ sau khi tạo đợt (đồng bộ Pancake, sửa tay) làm giá flash không còn rẻ hơn. Giỏ hàng tính dòng đó như dòng thường
+ * (`priceFlashLine`: không còn ưu đãi, không trừ suất), và quảng bá món đó là "giờ vàng" kèm % âm là sai (BUYERMINI-12).
  */
 export function isStillDiscounted(it: { flashPrice: number; variation: { salePrice: number | null; retailPrice: number } }): boolean {
   return it.flashPrice < (it.variation.salePrice ?? it.variation.retailPrice);

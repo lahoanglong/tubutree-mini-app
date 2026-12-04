@@ -2,6 +2,7 @@ import type { Prisma } from '@prisma/client';
 import type { PrismaService } from '../../prisma/prisma.service';
 import type { SystemConfigService } from '../system-config/system-config.service';
 import { isPartnerOwnedProduct } from '../cart/partner-goods';
+import { isStillDiscounted } from '../flash-sale/flash-active';
 import type { LiveBundle } from './bundle-rules';
 
 /** Trần % của bộ BUNDLE_PCT: kẹp lúc ghi (admin) và lúc tính tiền, như `storefront.max_combo_pct` của combo gian hàng. */
@@ -76,8 +77,8 @@ export interface FlashFootprint {
 
 /**
  * Giỏ không đưa dòng Giờ vàng vào tính bundle (`computeForStorefront` nhận dòng không flash), nên trang sản phẩm và Trang chủ phải ẩn
- * đúng những bộ mà dòng đó làm hụt. Cùng điều kiện với `FlashSaleService.resolveEffective`: đợt bật và đang trong giờ, còn suất,
- * phân loại còn bán. Không tra theo người mua (API công khai, cache chung): người đã hết suất cá nhân vẫn thấy bộ ẩn, và giỏ chỉ
+ * đúng những bộ mà dòng đó làm hụt. Cùng điều kiện với `FlashSaleService.resolveEffective` và `priceFlashLine`: đợt bật và đang trong giờ, còn suất,
+ * phân loại còn bán, giá Giờ vàng còn rẻ hơn giá đang bán. Không tra theo người mua (API công khai, cache chung): người đã hết suất cá nhân vẫn thấy bộ ẩn, và giỏ chỉ
  * giảm thêm chứ không bao giờ đắt hơn thứ đã quảng cáo.
  */
 export async function loadFlashFootprint(prisma: Pick<PrismaService, 'flashSaleItem'>, now: Date, productIds: readonly string[]): Promise<FlashFootprint> {
@@ -89,10 +90,12 @@ export async function loadFlashFootprint(prisma: Pick<PrismaService, 'flashSaleI
       variation: { productId: { in: [...productIds] }, isActive: true },
       flashSale: { isActive: true, startAt: { lte: now }, endAt: { gt: now } },
     },
-    select: { variationId: true, soldCount: true, quota: true, variation: { select: { productId: true } } },
+    select: { variationId: true, flashPrice: true, soldCount: true, quota: true, variation: { select: { productId: true, salePrice: true, retailPrice: true } } },
   });
   for (const r of rows) {
     if (r.soldCount >= r.quota) continue;
+    // Giá Giờ vàng không rẻ hơn giá đang bán: giỏ tính dòng thường (`priceFlashLine`), nên dòng đó không làm hụt bộ.
+    if (!isStillDiscounted(r)) continue;
     variationIds.add(r.variationId);
     products.add(r.variation.productId);
   }

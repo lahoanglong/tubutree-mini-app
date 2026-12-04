@@ -69,6 +69,16 @@ describe('W264 bundle: cửa sổ [startAt, endAt) quanh 00:00 giờ VN 12/12', 
     await loadFlashFootprint({ flashSaleItem: { findMany } } as never, START_1312, ['p1']);
     expect(findMany.mock.calls[0]![0].where.flashSale).toEqual({ isActive: true, startAt: { lte: START_1312 }, endAt: { gt: START_1312 } });
   });
+
+  // Giá Giờ vàng không rẻ hơn giá đang bán thì giỏ tính dòng thường (priceFlashLine): món đó không "đè" bộ, bộ không bị ẩn oan.
+  it('loadFlashFootprint bỏ suất có giá Giờ vàng không rẻ hơn giá đang bán (giỏ tính dòng thường, bộ vẫn áp)', async () => {
+    const row = (variationId: string, flashPrice: number, over: { salePrice?: number | null; retailPrice?: number } = {}) => ({
+      variationId, flashPrice, soldCount: 0, quota: 10, variation: { productId: 'p1', salePrice: over.salePrice ?? null, retailPrice: over.retailPrice ?? 100_000 },
+    });
+    const findMany = jest.fn().mockResolvedValue([row('ok', 85_000), row('stale', 85_000, { salePrice: 79_000 }), row('equal', 100_000)]);
+    const fp = await loadFlashFootprint({ flashSaleItem: { findMany } } as never, START_1312, ['p1']);
+    expect([...fp.variationIds]).toEqual(['ok']);
+  });
 });
 
 describe('W264 ComboService.computeWithGroups: giảm combo theo giờ VN, DB giả lọc đúng điều kiện bundleLiveWhere', () => {
