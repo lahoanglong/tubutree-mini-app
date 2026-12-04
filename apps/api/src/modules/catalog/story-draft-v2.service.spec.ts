@@ -66,6 +66,17 @@ describe('StoryDraftV2Service.generate', () => {
     await expect(m.svc.generate('p1', undefined)).resolves.toMatchObject({ provider: 'deepseek' });
   });
 
+  it('M3: không có dòng số liệu nào có nguồn https thì bước không thể có: KHÔNG gọi AI, chỉ công tắc nhãn hàng do mã quyết', async () => {
+    const m = make({ facts: [{ ...FACT_ROW, sourceUrl: 'http://x.vn/a' }] });
+    const r = await m.svc.generate('p1', undefined);
+    expect(m.draftV2).not.toHaveBeenCalled();
+    expect(r.draft.brand).toEqual(['story', 'origin', 'storyImages']);
+    expect(r.draft.process).toEqual([]);
+    const brandOnly = make({ facts: [] });
+    expect((await brandOnly.svc.generate('p1', undefined)).draft.brand).toEqual(['story', 'origin', 'storyImages']);
+    expect(brandOnly.draftV2).not.toHaveBeenCalled();
+  });
+
   it('sản phẩm không có tên nhãn hàng: không đọc Brand', async () => {
     const m = make({ product: { id: 'p1', brand: '' } });
     await m.svc.generate('p1', undefined);
@@ -74,7 +85,7 @@ describe('StoryDraftV2Service.generate', () => {
 });
 
 describe('StoryDraftController: generate-v2', () => {
-  it('chỉ ADMIN và giới hạn tốc độ như bản v1; chuyển ghi chú cho service', async () => {
+  it('chỉ ADMIN (cả lớp); chuyển ghi chú cho service', async () => {
     const roles = Reflect.getMetadata('roles', StoryDraftController) as unknown;
     expect(JSON.stringify(roles)).toContain('ADMIN');
     const generate = jest.fn(async () => ({}));

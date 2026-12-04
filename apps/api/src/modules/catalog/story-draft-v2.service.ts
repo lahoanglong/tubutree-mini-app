@@ -2,7 +2,7 @@ import { Injectable, NotFoundException } from '@nestjs/common';
 import { STORY_V2_FLAG } from '@tubutree/shared-types';
 import { PrismaService } from '../../prisma/prisma.service';
 import { StoryAiService, type StoryDraftProvider } from '../ai-advisor/story-ai.service';
-import type { StoryV2DraftResult, StoryV2SourceFact } from '../ai-advisor/story-draft-v2';
+import { parseStoryV2Draft, type StoryV2DraftResult, type StoryV2SourceFact } from '../ai-advisor/story-draft-v2';
 import { SystemConfigService } from '../system-config/system-config.service';
 
 const MSG = { noProduct: 'Không tìm thấy sản phẩm.' } as const;
@@ -36,6 +36,10 @@ export class StoryDraftV2Service {
     const brandHasText = !!brand && [brand.story, brand.origin].some((t) => typeof t === 'string' && t.trim() !== '');
     if (facts.length === 0 && !brandHasText) {
       return { draft: { facts: [], brand: [], process: [], usage: [] }, dropped: [], warnings: [EMPTY_WARNING], needsFromOwner: [] };
+    }
+    // Bước chỉ được dẫn số liệu có nguồn https; không có thì AI không thể viết bước nào, chỉ còn công tắc nhãn hàng (mã tự quyết) nên không gọi AI trả phí.
+    if (!facts.some((f) => /^https:\/\//i.test(f.sourceUrl))) {
+      return parseStoryV2Draft(JSON.stringify({ brand: { show: ['story', 'origin', 'storyImages'] } }), { facts, brand });
     }
     return this.ai.draftV2({ facts, brand }, note ?? '');
   }

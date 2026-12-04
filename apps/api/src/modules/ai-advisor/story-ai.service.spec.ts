@@ -184,8 +184,8 @@ describe('StoryAiService.draft', () => {
 describe('StoryAiService.draftV2 (nhà cung cấp giả, không gọi AI thật)', () => {
   const FACT = { id: 'f1', kind: 'PLASTIC_AVOIDED' as const, variationId: null, valueGrams: 120, baselineText: 'so với 20 chai 500ml cùng loại', label: null, co2Grams: null, sourceUrl: 'https://abc.example.org/bao-cao' };
   const sources = { facts: [FACT], brand: null };
-  const quote = 'Giảm nhựa: 120 g so với 20 chai';
-  const reply = JSON.stringify({ process: [{ title: 'Giảm nhựa', body: 'Giảm 120 g nhựa.', ref: 'f1', quote }, { title: 'Bịa', body: 'Giảm 900 g nhựa.', ref: 'f1', quote }] });
+  const quote = '120 g so với 20 chai';
+  const reply = JSON.stringify({ process: [{ title: 'Giảm nhựa', body: 'So với 20 chai, giảm 120 g.', ref: 'f1', quote }, { title: 'Bịa', body: 'So với 20 chai, giảm 900 g.', ref: 'f1', quote }] });
 
   it('chỉ giữ bước tra ngược được; con số bịa bị loại; provider nhận prompt có nguồn nhưng không có địa chỉ nguồn', async () => {
     const { svc, llm } = make({ configured: ['deepseek'], via: async () => reply });

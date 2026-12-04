@@ -3,8 +3,8 @@ import { buildStoryV2DraftMessages, parseStoryV2Draft, sourceTextOfFact, type St
 const FACT = { id: 'f1', kind: 'PLASTIC_AVOIDED' as const, variationId: null, valueGrams: 120, baselineText: 'so với 20 chai 500ml cùng loại', label: null, co2Grams: null, sourceUrl: 'https://abc.example.org/bao-cao' };
 const CERT = { id: 'f2', kind: 'CERTIFICATION' as const, variationId: null, valueGrams: null, baselineText: null, label: 'Giấy kiểm định ABC năm 2025', co2Grams: null, sourceUrl: 'http://abc.example.org/giay' };
 const SOURCES: StoryV2Sources = { facts: [FACT, CERT], brand: { story: 'Xưởng nhỏ ở Đà Lạt, ép lạnh trong ngày.', origin: 'Đà Lạt', storyImages: ['https://cdn.example.vn/b.jpg'] } };
-const quoteOf = (f = FACT) => sourceTextOfFact(f).slice(0, 30);
-const step = (o: Record<string, unknown> = {}) => ({ title: 'Giảm nhựa', body: 'Mỗi lần dùng giảm nhựa so với chai.', ref: 'f1', quote: quoteOf(), ...o });
+const quoteOf = (f = FACT) => sourceTextOfFact(f);
+const step = (o: Record<string, unknown> = {}) => ({ title: 'Giảm nhựa', body: 'So với 20 chai cùng loại, giảm 120 g.', ref: 'f1', quote: quoteOf(), ...o });
 const raw = (o: Record<string, unknown>) => JSON.stringify(o);
 
 describe('parseStoryV2Draft: chỉ giữ điều tra ngược được về nguồn', () => {
@@ -17,15 +17,13 @@ describe('parseStoryV2Draft: chỉ giữ điều tra ngược được về ngu�
   });
 
   it('con số không có trong trích đoạn bị loại, kể cả khi số đó có ở chỗ khác của nguồn', () => {
-    const r = parseStoryV2Draft(raw({ process: [step({ body: 'Giảm 500 g nhựa mỗi năm.' })] }), SOURCES);
+    const r = parseStoryV2Draft(raw({ process: [step({ body: 'So với 20 chai cùng loại, giảm 500 g.' })] }), SOURCES);
     expect(r.draft.process).toEqual([]);
     expect(r.dropped[0]).toMatchObject({ reason: 'number_not_in_source' });
   });
 
-  it('số có trong trích đoạn thì qua (định dạng khác nhau vẫn là một số)', () => {
-    const q = sourceTextOfFact(FACT);
-    const r = parseStoryV2Draft(raw({ process: [step({ body: 'Giảm 120 g nhựa.', quote: q })] }), SOURCES);
-    expect(r.draft.process).toHaveLength(1);
+  it('số có trong trích đoạn, đúng nguyên dạng và đơn vị: qua', () => {
+    expect(parseStoryV2Draft(raw({ process: [step()] }), SOURCES).draft.process).toHaveLength(1);
   });
 
   it('trích đoạn không nằm trong nguồn: loại', () => {
@@ -35,7 +33,7 @@ describe('parseStoryV2Draft: chỉ giữ điều tra ngược được về ngu�
   });
 
   it('trích đoạn quá ngắn không chứng minh gì: loại', () => {
-    const r = parseStoryV2Draft(raw({ process: [step({ quote: 'nhựa' })] }), SOURCES);
+    const r = parseStoryV2Draft(raw({ process: [step({ quote: 'chai' })] }), SOURCES);
     expect(r.dropped[0]).toMatchObject({ reason: 'quote_too_short' });
   });
 
@@ -46,7 +44,7 @@ describe('parseStoryV2Draft: chỉ giữ điều tra ngược được về ngu�
   });
 
   it('nguồn không https: loại bước (không tự sửa thành https)', () => {
-    const r = parseStoryV2Draft(raw({ process: [step({ ref: 'f2', quote: sourceTextOfFact(CERT) })] }), SOURCES);
+    const r = parseStoryV2Draft(raw({ process: [step({ ref: 'f2', body: 'Giấy kiểm định ABC năm 2025.', quote: sourceTextOfFact(CERT) })] }), SOURCES);
     expect(r.draft.process).toEqual([]);
     expect(r.dropped[0]).toMatchObject({ reason: 'source_not_https' });
   });
@@ -58,15 +56,16 @@ describe('parseStoryV2Draft: chỉ giữ điều tra ngược được về ngu�
   });
 
   it('tuyên bố y tế, so sánh hơn: loại', () => {
-    const r = parseStoryV2Draft(raw({ process: [step({ body: 'Giảm nhựa, chữa dị ứng.' })] }), SOURCES);
+    const r = parseStoryV2Draft(raw({ process: [step({ body: 'So với 20 chai cùng loại, giảm 120 g, chữa dị ứng.' })] }), SOURCES);
     expect(r.draft.process).toEqual([]);
     expect(r.dropped[0]).toMatchObject({ reason: 'claim' });
   });
 
   it('chữ có <script>, đường dẫn, ký tự vô hình: làm sạch hoặc loại; không bao giờ lọt `<`', () => {
-    const r = parseStoryV2Draft(raw({ process: [step({ title: 'Giảm <b>nhựa</b>', body: 'Giảm nhựa. Xem https://evil.example/x' })] }), SOURCES);
+    const r = parseStoryV2Draft(raw({ process: [step({ title: 'Giảm <b>nhựa</b>', body: 'So với 20 chai cùng loại, giảm 120 g. Xem https://evil.example/x hoặc shop-gia-re.vn' })] }), SOURCES);
     expect(JSON.stringify(r.draft)).not.toContain('<');
     expect(JSON.stringify(r.draft)).not.toContain('evil.example');
+    expect(JSON.stringify(r.draft)).not.toContain('shop-gia-re');
   });
 
   it('cảnh số liệu: chỉ id có thật; id lạ và dòng trùng bị bỏ; display lạ về "number"', () => {
@@ -85,7 +84,7 @@ describe('parseStoryV2Draft: chỉ giữ điều tra ngược được về ngu�
   });
 
   it('trần theo STORY_V2_LIMITS', () => {
-    const many = Array.from({ length: 10 }, (_, i) => step({ title: `Bước ${i}` }));
+    const many = Array.from({ length: 10 }, () => step());
     expect(parseStoryV2Draft(raw({ process: many }), SOURCES).draft.process.length).toBeLessThanOrEqual(6);
   });
 
@@ -100,6 +99,41 @@ describe('parseStoryV2Draft: chỉ giữ điều tra ngược được về ngu�
     const r = parseStoryV2Draft(raw({ process: [step()] }), SOURCES);
     expect(Object.keys(r).sort()).toEqual(['draft', 'dropped', 'needsFromOwner', 'warnings']);
     expect(JSON.stringify(r)).not.toContain('"version"');
+  });
+});
+
+describe('parseStoryV2Draft: các cách lách Opus đã chỉ ra', () => {
+  const dropReason = (o: Record<string, unknown>) => parseStoryV2Draft(raw({ process: [step(o)] }), SOURCES).dropped[0]?.reason;
+  it('H1: trích đoạn chỉ là tên loại do mã thêm, hay câu bịa kèm trích đoạn thật: loại', () => {
+    expect(dropReason({ title: 'Trồng ở Đà Lạt', body: 'Nông dân tự tay thu hoạch mỗi sáng sớm.', quote: 'Giảm nhựa:' })).toBeDefined();
+    expect(dropReason({ title: 'Trồng ở Đà Lạt', body: 'Nông dân tự tay thu hoạch mỗi sáng sớm.' })).toBe('body_not_supported');
+  });
+  it('H1: câu phủ định điều nguồn nói: loại', () => {
+    expect(dropReason({ body: 'Không hề giảm 120 g so với 20 chai cùng loại.' })).toBe('body_not_supported');
+  });
+  it('H2: đổi đơn vị, dấu phẩy, hoán đổi số, dấu âm: loại', () => {
+    for (const body of ['So với 20 chai cùng loại, giảm 120 kg.', 'So với 20 chai cùng loại, giảm 12,0 g.', 'So với 120 chai cùng loại, giảm 20 g.', 'So với 20 chai cùng loại, giảm -120 g.']) {
+      expect(dropReason({ body })).toBe('number_not_in_source');
+    }
+  });
+  it('H3: chữ số full-width/toán học sai giá trị: loại; đúng giá trị thì được chuẩn hoá về ASCII rồi so', () => {
+    expect(dropReason({ body: 'So với 20 chai cùng loại, giảm ５０００ g.' })).toBe('number_not_in_source');
+    expect(dropReason({ body: 'So với 20 chai cùng loại, giảm 𝟓𝟎𝟎𝟎 g.' })).toBe('number_not_in_source');
+    expect(dropReason({ body: 'So với 20 chai cùng loại, giảm １２０ g.' })).toBeUndefined();
+  });
+  it('M1: ký tự trống Hangul giấu từ cấm: loại', () => {
+    expect(dropReason({ body: 'So với 20 chai cùng loại, giảm 120 g, an\u3164toàn\u3164tuyệt\u3164đối.' })).toBeDefined();
+  });
+  it('M2: số viết bằng chữ không có trong trích đoạn: loại', () => {
+    expect(dropReason({ body: 'So với 20 chai cùng loại, giảm 120 g, một nghìn chai mỗi năm.' })).toBe('number_not_in_source');
+  });
+  it('L4: dòng số liệu của một phân loại không dùng cho bước cấp sản phẩm', () => {
+    expect(parseStoryV2Draft(raw({ process: [step()] }), { facts: [{ ...FACT, variationId: 'v1' }], brand: null }).dropped[0]?.reason).toBe('variation_fact_in_step');
+  });
+  it('L1: chữ đưa cho AI và chữ dùng kiểm là cùng một chuỗi đã làm sạch', () => {
+    const f = { ...FACT, baselineText: 'so với <20> chai' };
+    expect(sourceTextOfFact(f)).not.toMatch(/[<>]/);
+    expect(buildStoryV2DraftMessages({ facts: [f], brand: null }, '')[1]!.content).toContain(sourceTextOfFact(f));
   });
 });
 
