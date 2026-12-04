@@ -1,3 +1,4 @@
+import { claimsIn, parseStoryConfig } from '@tubutree/shared-types';
 import { buildStoryV2DraftMessages, parseStoryV2Draft, quotablePartsOf, sourcePartsOfFact, type StoryV2Sources, type StoryV2SourceFact } from './story-draft-v2';
 
 const FACT: StoryV2SourceFact = { id: 'f1', kind: 'PLASTIC_AVOIDED', variationId: null, valueGrams: 120, baselineText: 'so với 20 chai cùng loại', label: null, co2Grams: 30, sourceUrl: 'https://abc.example.org/bao-cao' };
@@ -80,6 +81,33 @@ describe('phần bị làm sạch/NFKC đổi ký tự KHÔNG bao giờ được
   it('khoảng trắng thừa/NFC không làm phần thành không an toàn; body chuẩn hoá khoảng trắng', () => {
     const src = only({ baselineText: 'so với   20 chai  cùng loại' });
     expect(run({ quote: ['so với 20 chai cùng loại'] }, src).draft.process[0]!.body).toBe('so với 20 chai cùng loại');
+  });
+});
+
+describe('chữ đã qua làm sạch mà AI trích lại (đúng kiểu tấn công vòng 3) và bản nháp lưu được', () => {
+  it.each([
+    [{ label: 'Nhựa còn <5 g, chai thường >30 g' }, ['Nhựa còn 30 g']],
+    [{ valueGrams: 45, baselineText: 'so với túi <5 g, chai >1 lít' }, ['45 g', 'so với túi 5 g, chai 1 lít']],
+    [{ label: '[Khách hàng nói] không giảm nhựa so với chai 500 ml' }, ['không giảm nhựa so với chai 500 ml']],
+    [{ baselineText: 'so với chai mua ở Shopee.vn 500 ml' }, ['so với chai mua ở 500 ml']],
+  ] as [Partial<StoryV2SourceFact>, string[]][])('AI trích bản đã làm sạch %#: loại, không bao giờ phát ra', (over, quote) => {
+    const r = run({ quote }, only(over));
+    expect(r.draft.process).toEqual([]);
+    expect(r.dropped[0]?.reason).toMatch(/quote_not_whole_parts|quote_too_short/);
+  });
+
+  const KINDS: StoryV2SourceFact['kind'][] = ['REFILL_PACK', 'PLASTIC_AVOIDED', 'RETURNABLE_PACKAGING', 'CERTIFICATION', 'INGREDIENT_ORIGIN'];
+  it.each(KINDS)('loại %s: tiêu đề cố định qua claimsIn, và bước lưu được khi chủ điền rightsNote (chữ không đổi)', (kind) => {
+    const src = only({ kind, label: 'Giấy kiểm định ABC năm 2025' });
+    const r = run({ quote: ['Giấy kiểm định ABC năm 2025'] }, src);
+    const st = r.draft.process[0]!;
+    expect(claimsIn(st.title)).toEqual([]);
+    const saved = parseStoryConfig({ version: 2, enabled: true, scenes: [{ kind: 'process_timeline', steps: [{ title: st.title, body: st.body, source: { ...st.source, rightsNote: 'Chủ xác nhận được dùng nguồn' } }] }] }, { allowV2: true });
+    expect(saved.ok).toBe(true);
+    if (saved.ok && saved.value.version === 2) {
+      const sc = saved.value.scenes[0]!;
+      expect(sc.kind === 'process_timeline' && sc.steps[0]).toMatchObject({ title: st.title, body: st.body });
+    }
   });
 });
 

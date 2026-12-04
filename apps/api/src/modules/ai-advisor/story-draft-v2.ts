@@ -69,7 +69,7 @@ const KIND_TITLE: Record<StoryV2SourceFact['kind'], string> = {
   REFILL_PACK: 'Túi refill',
   PLASTIC_AVOIDED: 'Giảm nhựa',
   RETURNABLE_PACKAGING: 'Bao bì hoàn trả',
-  CERTIFICATION: 'Chứng nhận',
+  CERTIFICATION: 'Giấy tờ kiểm định',
   INGREDIENT_ORIGIN: 'Nguồn gốc nguyên liệu',
 };
 const DISPLAYS: readonly StoryFactDisplay[] = ['bar', 'ring', 'number'];
