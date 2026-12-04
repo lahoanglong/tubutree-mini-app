@@ -101,12 +101,14 @@ Mọi thao tác trên ZenCloud do chủ hoặc người quản trị làm; agent
   - `curl -sI https://blog.tubutree.com/gio-hang/` ra `302` (hoặc `301`) tới `https://tubutree.com/gio-hang`; `curl -sI https://blog.tubutree.com/gio-hang-moi/` KHÔNG chuyển hướng.
   - `curl -sI https://blog.tubutree.com/shop/` và `curl -sI https://blog.tubutree.com/product/<slug-bất-kỳ>/` cùng chuyển hướng (không chỉ add-to-cart).
   - `curl -sI 'https://blog.tubutree.com/my-account/lost-password/?key=X&login=Y'` ra Location KHÔNG có `key=`/`login=`.
+  - `curl -sI https://blog.tubutree.com/gio-hang/ | grep -i 'cache-control: public, max-age=3600'` PHẢI có kết quả. Không có (host thiếu mod_headers hoặc máy chủ không phải Apache/nginx thường, ví dụ LiteSpeed chưa kiểm cờ `env=`, `NE`, `QSD`) thì KHÔNG đổi sang 301: 301 sẽ bị nhớ lâu hơn dự kiến.
   - `curl -sI https://blog.tubutree.com/` và một bài viết `/YYYY/MM/DD/...` KHÔNG có `Cache-Control: public, max-age=3600` do khối này.
+  - nginx: khối server có `add_header` nên mất các `add_header` thừa kế từ `http { }` (ví dụ HSTS); chép chúng vào khối server rồi kiểm lại `curl -sI https://blog.tubutree.com/` còn đủ header cũ.
   - `curl -s https://blog.tubutree.com/ | grep -ci woocommerce` ra 0 hoặc chỉ còn trong tài sản tĩnh.
 - **Quay lại**:
   - Bật lại plugin WooCommerce (đảo ngược tức thì, dữ liệu còn nguyên).
   - Bản 302: xoá khối luật (và tệp http của nginx) rồi graceful/reload; trình duyệt đã ghé có thể giữ địa chỉ đích tối đa 1 giờ (`max-age=3600`), không lâu hơn.
-  - Bản 301: xoá khối như trên, NHƯNG trình duyệt đã nhận 301 sẽ tự chuyển về apex vô thời hạn cho tới khi xoá cache; việc quay lại không tới được những khách đó. Vì vậy KHÔNG đổi sang 301 trước khi D1 sạch.
+  - Bản 301: xoá khối như trên. Trình duyệt giữ 301 tối đa 1 giờ (`max-age=3600`) nếu Cache-Control có mặt (đã kiểm ở trên); nhưng Google coi 301 là địa chỉ đã dời vĩnh viễn và chuyển chỉ mục sang đích, việc đó khó đảo lại. Vì vậy KHÔNG đổi sang 301 trước khi D1 sạch. Bản 301 để cài, không commit đè bản 302 trong repo.
 - **Ai làm**: chủ/người quản trị WP.
 
 ### D3. 132 bài chép từ fuwa.com.vn
