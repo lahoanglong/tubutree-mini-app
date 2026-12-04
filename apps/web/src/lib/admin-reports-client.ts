@@ -95,6 +95,15 @@ export type CampaignWatchReport =
       topProducts: { name: string; quantity: number; orders: number }[];
       lowStock: { threshold: number; count: number; outOfStock: number; items: { sku: string; productName: string; variationName: string; stock: number }[] };
       clientErrors: { windowMinutes: number; total: number; routes: { route: string; count: number }[] };
+      /** Phản hồi 5xx của máy chủ API (W238), đếm trong bộ nhớ tiến trình; API cũ không có trường này. */
+      serverErrors?: {
+        windowMinutes: number;
+        since: string;
+        partial: boolean;
+        total: number;
+        byStatus: { status: number; count: number }[];
+        routes: { route: string; count: number; statuses: { status: number; count: number }[] }[];
+      };
     };
 /** Trang "Theo dõi 12.12" (chỉ ADMIN, chỉ đọc). Cờ `admin.campaign_watch_enabled` tắt (hay API cũ) thì `{ enabled: false }`. */
 export const getCampaignWatch = () => apiFetch<CampaignWatchReport>('/admin/dashboard/campaign-watch');

@@ -3,6 +3,7 @@ import { startOfVnDay } from '../../common/vn-time';
 import { NOT_PILOT_CLEANED_SQL } from './admin-revenue';
 import { COMMAND_CENTER_LOW_STOCK_MAX, LOW_STOCK_SQL } from './command-center';
 import { loadCampaignOps, type CampaignOpsHour } from './campaign-ops';
+import { serverErrorWindow, type ServerErrorSnapshot, type ServerErrorWindow } from '../ops/server-error-window';
 
 /** Cờ bật trang "Theo dõi 12.12" của quản trị (chỉ đọc, mặc định tắt). */
 export const CAMPAIGN_WATCH_ENABLED_KEY = 'admin.campaign_watch_enabled';
@@ -33,10 +34,15 @@ export interface CampaignWatch {
   topProducts: { name: string; quantity: number; orders: number }[];
   lowStock: { threshold: number; count: number; outOfStock: number; items: { sku: string; productName: string; variationName: string; stock: number }[] };
   /**
-   * Lỗi trình duyệt/Mini báo về (sự kiện `client_error`), KHÔNG phải số lỗi 5xx của máy chủ: máy chủ chưa có bộ đếm lỗi trong DB (xem Sentry).
+   * Lỗi trình duyệt/Mini báo về (sự kiện `client_error`), KHÔNG phải số lỗi 5xx của máy chủ (cái đó ở `serverErrors`).
    * `routes` chỉ gồm đường dẫn, không có nội dung lỗi.
    */
   clientErrors: { windowMinutes: number; total: number; routes: { route: string; count: number }[] };
+  /**
+   * Phản hồi 5xx của CHÍNH máy chủ API trong 5 phút gần nhất, theo khuôn route + mã (W238). Đếm trong bộ nhớ tiến trình API (không bảng DB): deploy/khởi động lại
+   * thì đếm lại từ 0 (xem `partial`/`since`). Không có URL thật, id, query hay nội dung lỗi.
+   */
+  serverErrors: ServerErrorSnapshot;
 }
 
 export type CampaignWatchResult = { enabled: false } | CampaignWatch;
@@ -50,7 +56,12 @@ const windowOf = (attempts: number, failed: number): PaymentFailureWindow => ({ 
  * Trang "Theo dõi 12.12" (chỉ đọc, chỉ ADMIN): đơn theo giờ hôm nay, tỉ lệ thanh toán cổng lỗi, món bán nhiều, hàng sắp hết, lỗi báo từ khách 5 phút gần nhất.
  * Chỉ SELECT, không ghi. Phần đơn theo giờ dùng lại `loadCampaignOps`. Cờ tắt thì không chạy truy vấn nào.
  */
-export async function loadCampaignWatch(db: Db, config: { get<T>(key: string, fallback?: T): Promise<T> }, now: Date = new Date()): Promise<CampaignWatchResult> {
+export async function loadCampaignWatch(
+  db: Db,
+  config: { get<T>(key: string, fallback?: T): Promise<T> },
+  now: Date = new Date(),
+  serverErrors: Pick<ServerErrorWindow, 'snapshot'> = serverErrorWindow,
+): Promise<CampaignWatchResult> {
   if ((await config.get<boolean>(CAMPAIGN_WATCH_ENABLED_KEY, false)) !== true) return { enabled: false };
   const dayStart = startOfVnDay(now);
   const dayEnd = new Date(dayStart.getTime() + 86_400_000);
@@ -125,5 +136,6 @@ export async function loadCampaignWatch(db: Db, config: { get<T>(key: string, fa
       total: errTotal[0]?.n ?? 0,
       routes: errRoutes.filter((r) => r.n > 0).map((r) => ({ route: r.route || '(không rõ đường dẫn)', count: r.n })),
     },
+    serverErrors: serverErrors.snapshot(now, CAMPAIGN_WATCH_ERROR_ROUTES),
   };
 }

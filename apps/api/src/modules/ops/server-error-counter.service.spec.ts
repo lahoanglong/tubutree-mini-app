@@ -2,6 +2,7 @@ import type { AddressInfo } from 'node:net';
 import { Logger } from '@nestjs/common';
 import express from 'express';
 import { OpsModule } from './ops.module';
+import { ServerErrorWindow } from './server-error-window';
 import { SERVER_ERROR_KEY_PREFIX, ServerErrorCounterService, ServerErrorCountMiddleware, serverErrorStateKey } from './server-error-counter.service';
 
 function fakePrisma(stored: Record<string, number> = {}) {
@@ -75,6 +76,58 @@ describe('ServerErrorCounterService', () => {
     const del = sql.at(-1)!;
     expect(del.text).toContain('DELETE FROM "ops_health_states"');
     expect(del.values).toEqual([`${SERVER_ERROR_KEY_PREFIX}%`, serverErrorStateKey('2026-11-10')]);
+  });
+});
+
+describe('ServerErrorCountMiddleware — bộ đếm cửa sổ theo route (W238)', () => {
+  async function serveRoute(status: number, url: string, window: ServerErrorWindow) {
+    const mw = new ServerErrorCountMiddleware({ record: jest.fn() } as never);
+    (mw as unknown as { window: ServerErrorWindow }).window = window;
+    const app = express();
+    app.use((req, res, next) => mw.use(req, res, next));
+    app.get('/api/orders/:code', (_req, res) => void res.status(status).send('x'));
+    app.post('/api/checkout', (_req, res) => void res.status(status).send('x'));
+    const server = app.listen(0);
+    await new Promise((r) => server.once('listening', r));
+    const { port } = server.address() as AddressInfo;
+    await fetch(`http://127.0.0.1:${port}${url}`, { method: url.includes('checkout') ? 'POST' : 'GET' }).then((r) => r.text());
+    await new Promise((r) => setTimeout(r, 30));
+    await new Promise<void>((r) => server.close(() => r()));
+  }
+
+  it('ghi khuôn route + mã, KHÔNG ghi URL thật (mã đơn, query)', async () => {
+    const w = new ServerErrorWindow();
+    await serveRoute(500, '/api/orders/TUBU-SECRET-123?token=abc&phone=0900000000', w);
+    await serveRoute(503, '/api/checkout', w);
+    const s = w.snapshot();
+    expect(s.routes.map((r) => r.route).sort()).toEqual(['GET /api/orders/:code', 'POST /api/checkout']);
+    expect(JSON.stringify(s)).not.toMatch(/SECRET|token|phone|0900000000/);
+    expect(s.byStatus).toEqual([{ status: 500, count: 1 }, { status: 503, count: 1 }]);
+  });
+
+  it('không ghi 2xx/4xx và không ghi /api/health', async () => {
+    const w = new ServerErrorWindow();
+    await serveRoute(200, '/api/orders/A', w);
+    await serveRoute(404, '/api/orders/B', w);
+    await serveRoute(429, '/api/orders/C', w);
+    expect(w.snapshot().total).toBe(0);
+  });
+
+  it('bộ đếm cửa sổ ném lỗi thì phản hồi vẫn trả bình thường và bộ đếm ngày vẫn đếm', async () => {
+    const record = jest.fn();
+    const mw = new ServerErrorCountMiddleware({ record } as never);
+    (mw as unknown as { window: unknown }).window = { record: () => { throw new Error('boom'); } };
+    const app = express();
+    app.use((req, res, next) => mw.use(req, res, next));
+    app.get('/api/x', (_req, res) => void res.status(500).send('ok'));
+    const server = app.listen(0);
+    await new Promise((r) => server.once('listening', r));
+    const { port } = server.address() as AddressInfo;
+    const res = await fetch(`http://127.0.0.1:${port}/api/x`);
+    expect(res.status).toBe(500);
+    await new Promise((r) => setTimeout(r, 30));
+    await new Promise<void>((r) => server.close(() => r()));
+    expect(record).toHaveBeenCalledTimes(1);
   });
 });
 

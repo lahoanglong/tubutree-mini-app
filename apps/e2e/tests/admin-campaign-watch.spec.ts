@@ -39,6 +39,7 @@ const ON = {
     items: [{ sku: 'ND-1', productName: 'Nước lau sàn hữu cơ hương oải hương rất dài tên', variationName: 'Can 1L', stock: 0 }],
   },
   clientErrors: { windowMinutes: 5, total: 4, routes: [{ route: '/gio-hang', count: 3 }, { route: '(không rõ đường dẫn)', count: 1 }] },
+  serverErrors: { windowMinutes: 5, since: '2026-12-12T02:00:00.000Z', partial: false, total: 2, byStatus: [{ status: 500, count: 2 }], routes: [{ route: 'POST /api/orders', count: 2, statuses: [{ status: 500, count: 2 }] }] },
 };
 
 function mockAdmin(api: MockApi, watch: unknown) {
@@ -65,7 +66,7 @@ for (const vp of [
     mockAdmin(api, ON);
     await page.goto('/admin/theo-doi-1212');
     await expect(page.locator('[data-campaign-watch]')).toBeVisible({ timeout: 15_000 });
-    await expect(page.locator('[data-campaign-watch] section')).toHaveCount(5);
+    await expect(page.locator('[data-campaign-watch] section')).toHaveCount(6);
     await expect(page.locator('[data-campaign-watch]')).toContainText('1 giờ qua: 6 lỗi / 30 đơn (20%)');
 
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);

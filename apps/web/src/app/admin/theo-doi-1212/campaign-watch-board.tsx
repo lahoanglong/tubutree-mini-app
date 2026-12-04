@@ -24,6 +24,9 @@ export function paymentLine(w: PayWindow, minSample: number): { text: string; hi
   return { text: `${base} (${w.failedPct}%)`, high: w.failedPct >= PAYMENT_FAIL_WARN_PCT };
 }
 
+/** "500×3 · 503×1": số theo từng mã của một route. */
+export const statusText = (statuses: { status: number; count: number }[]): string => statuses.map((x) => `${x.status}×${x.count}`).join(' · ');
+
 export function CampaignWatchBoard() {
   const q = useQuery({ queryKey: ['admin-campaign-watch'], queryFn: getCampaignWatch, refetchInterval: 60_000 });
   if (q.isLoading) return <div aria-busy="true" aria-label="Đang tải trang theo dõi 12.12" className="h-40 animate-pulse rounded-card bg-stone-100" />;
@@ -125,6 +128,36 @@ function Board({ d }: { d: Watch }) {
         )}
       </Section>
 
+      {d.serverErrors && (
+        <Section id="cw-server-errors" title={`Lỗi máy chủ (5xx) ${d.serverErrors.windowMinutes} phút qua`}>
+          {d.serverErrors.total === 0 ? (
+            <p className="text-stone-600">Không có phản hồi lỗi 5xx nào.</p>
+          ) : (
+            <>
+              <p>
+                <span className="font-semibold text-danger-fg">{d.serverErrors.total}</span> phản hồi lỗi ({statusText(d.serverErrors.byStatus)})
+              </p>
+              <ul className="mt-1 space-y-1 text-xs text-stone-700">
+                {d.serverErrors.routes.map((r) => (
+                  <li key={r.route} className="flex items-baseline justify-between gap-2">
+                    <span className="min-w-0 truncate" title={r.route}>
+                      {r.route}
+                    </span>
+                    <span className="shrink-0 tabular-nums">
+                      {r.count} ({statusText(r.statuses)})
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
+          <p className="mt-2 text-xs text-stone-500">
+            Đếm trong bộ nhớ của máy chủ API, mất khi máy chủ khởi động lại.
+            {d.serverErrors.partial ? ` Mới đếm từ ${timeText(d.serverErrors.since)}, chưa đủ ${d.serverErrors.windowMinutes} phút.` : ''}
+          </p>
+        </Section>
+      )}
+
       <Section id="cw-errors" title={`Lỗi khách gặp ${d.clientErrors.windowMinutes} phút qua`}>
         {d.clientErrors.total === 0 ? (
           <p className="text-stone-600">Không có lỗi nào được báo về.</p>
@@ -145,7 +178,7 @@ function Board({ d }: { d: Watch }) {
             </ul>
           </>
         )}
-        <p className="mt-2 text-xs text-stone-500">Là lỗi do trình duyệt hoặc Mini App của khách tự báo về, KHÔNG phải số lỗi 5xx của máy chủ (cái đó xem ở Sentry và tab Sức khoẻ hệ thống).</p>
+        <p className="mt-2 text-xs text-stone-500">Là lỗi do trình duyệt hoặc Mini App của khách tự báo về, KHÔNG phải số lỗi 5xx của máy chủ (cái đó xem mục Lỗi máy chủ ở trên, Sentry và tab Sức khoẻ hệ thống).</p>
       </Section>
     </div>
   );

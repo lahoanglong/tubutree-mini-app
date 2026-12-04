@@ -30,6 +30,14 @@ const ON: Extract<CampaignWatchReport, { enabled: true }> = {
   topProducts: [{ name: 'Nước rửa chén 1L', quantity: 40, orders: 25 }],
   lowStock: { threshold: 5, count: 7, outOfStock: 1, items: [{ sku: 'ND-1', productName: 'Nước lau sàn', variationName: '1L', stock: 0 }] },
   clientErrors: { windowMinutes: 5, total: 4, routes: [{ route: '/gio-hang', count: 3 }, { route: '(không rõ đường dẫn)', count: 1 }] },
+  serverErrors: {
+    windowMinutes: 5,
+    since: '2026-12-12T02:00:00.000Z',
+    partial: false,
+    total: 4,
+    byStatus: [{ status: 500, count: 3 }, { status: 503, count: 1 }],
+    routes: [{ route: 'POST /api/orders', count: 4, statuses: [{ status: 500, count: 3 }, { status: 503, count: 1 }] }],
+  },
 };
 
 const mount = async (body: unknown, status = 200) => {
@@ -72,10 +80,37 @@ describe('CampaignWatchBoard', () => {
     expect(c.querySelector('[data-campaign-watch]')).toBeNull();
   });
 
-  it('cờ bật: đủ 5 phần với số liệu đúng', async () => {
+  it('lỗi máy chủ 5xx: hiện tổng, mã, route; tổng tô đỏ', async () => {
+    const c = await mount(ON);
+    const sec = c.querySelector('section[aria-labelledby="cw-server-errors"]')!;
+    expect(sec.textContent).toContain('Lỗi máy chủ (5xx) 5 phút qua');
+    expect(sec.textContent).toContain('4 phản hồi lỗi (500×3 · 503×1)');
+    expect(sec.textContent).toContain('POST /api/orders');
+    expect(sec.querySelector('.text-danger-fg')?.textContent).toBe('4');
+    expect(sec.textContent).not.toContain('chưa đủ');
+  });
+
+  it('lỗi máy chủ: mới khởi động thì nói mới đếm từ giờ nào', async () => {
+    const c = await mount({ ...ON, serverErrors: { ...ON.serverErrors!, partial: true } });
+    expect(c.textContent).toContain('Mới đếm từ 09:00, chưa đủ 5 phút.');
+  });
+
+  it('lỗi máy chủ: không có lỗi thì báo không có', async () => {
+    const c = await mount({ ...ON, serverErrors: { ...ON.serverErrors!, total: 0, byStatus: [], routes: [] } });
+    expect(c.textContent).toContain('Không có phản hồi lỗi 5xx nào.');
+  });
+
+  it('API cũ không có serverErrors: không hiện mục, không sập', async () => {
+    const { serverErrors: _omit, ...old } = ON;
+    const c = await mount(old);
+    expect(c.querySelector('section[aria-labelledby="cw-server-errors"]')).toBeNull();
+    expect(c.querySelectorAll('section')).toHaveLength(5);
+  });
+
+  it('cờ bật: đủ 6 phần với số liệu đúng', async () => {
     const c = await mount(ON);
     const text = c.textContent ?? '';
-    expect(c.querySelectorAll('section')).toHaveLength(5);
+    expect(c.querySelectorAll('section')).toHaveLength(6);
     expect(text).toContain('Cập nhật lúc 10:05');
     expect(text).toContain('11 đơn');
     expect(text).toContain('cao điểm 11h');

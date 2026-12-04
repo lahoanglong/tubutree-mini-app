@@ -1,3 +1,4 @@
+import { ServerErrorWindow } from '../ops/server-error-window';
 import { CAMPAIGN_WATCH_ENABLED_KEY, CAMPAIGN_WATCH_MIN_SAMPLE, loadCampaignWatch } from './campaign-watch';
 
 const NOW = new Date('2026-12-12T05:30:00Z'); // 12:30 giờ VN
@@ -98,5 +99,21 @@ describe('loadCampaignWatch (trang Theo dõi 12.12, chỉ đọc)', () => {
     expect(pay).not.toMatch(/'COD'/);
     const top = queries.find((q) => q.includes('FROM order_items'))!;
     expect(top).toMatch(/isGift" = false/);
+  });
+
+  it('lỗi 5xx của máy chủ (W238): lấy từ bộ đếm cửa sổ, chỉ khuôn route + mã; không chạm DB thêm; cờ tắt thì không đọc bộ đếm', async () => {
+    const w = new ServerErrorWindow(new Date(NOW.getTime() - 3_600_000));
+    w.record('POST /api/orders', 500, new Date(NOW.getTime() - 60_000));
+    w.record('POST /api/orders', 503, new Date(NOW.getTime() - 30_000));
+    w.record('GET /api/cart', 500, new Date(NOW.getTime() - 10 * 60_000)); // ngoài cửa sổ 5 phút
+    const { db, config } = setup();
+    const r = await loadCampaignWatch(db as never, config, NOW, w);
+    if (!r.enabled) throw new Error('phải bật');
+    expect(r.serverErrors).toMatchObject({ windowMinutes: 5, partial: false, total: 2 });
+    expect(r.serverErrors.routes).toEqual([{ route: 'POST /api/orders', count: 2, statuses: [{ status: 500, count: 1 }, { status: 503, count: 1 }] }]);
+    const spy = { snapshot: jest.fn() };
+    const off = setup({ enabled: false });
+    expect(await loadCampaignWatch(off.db as never, off.config, NOW, spy)).toEqual({ enabled: false });
+    expect(spy.snapshot).not.toHaveBeenCalled();
   });
 });
