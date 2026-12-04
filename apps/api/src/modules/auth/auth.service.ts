@@ -797,7 +797,13 @@ export class AuthService {
       }
       if (owner.role !== 'CUSTOMER' || owner.isBlocked) throw this.phoneLoginNotAllowed();
       if (isZaloAccountId(owner.zaloId)) throw this.phoneLoginNotAllowed();
-      if (!(await this.phoneIfFree(phone))) throw this.phoneLoginNotAllowed();
+      // Số đang nằm ở tài khoản chưa xác minh (vd SĐT tự gõ): KHÔNG gỡ, KHÔNG tạo tài khoản mới — gỡ âm thầm có thể tách lịch sử/điểm của khách thật.
+      throw new ConflictException({
+        statusCode: 409,
+        error: 'Conflict',
+        code: 'PHONE_IN_USE_UNVERIFIED',
+        message: 'Số này đang gắn với một tài khoản khác chưa xác minh. Bạn liên hệ CSKH Tubu Tree để được hỗ trợ nhé.',
+      });
     }
 
     try {

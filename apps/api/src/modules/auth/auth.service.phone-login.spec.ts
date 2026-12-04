@@ -83,15 +83,12 @@ describe('AuthService.loginWithVerifiedPhone (W300)', () => {
     expect(user.update).not.toHaveBeenCalled();
   });
 
-  it('số đang nằm ở tài khoản email/khách chưa xác minh (SĐT tự gõ): giải phóng số khỏi đó rồi tạo tài khoản MỚI, không đăng nhập vào tài khoản đã gõ số', async () => {
+  it('số đang nằm ở tài khoản email/khách chưa xác minh (SĐT tự gõ): từ chối PHONE_IN_USE_UNVERIFIED, KHÔNG ghi gì (không gỡ số, không tạo tài khoản)', async () => {
     const owner = { id: 'email-u', role: 'CUSTOMER', zaloId: 'email_abc', phone: PHONE, phoneVerifiedAt: null, isBlocked: false, mergedIntoId: null };
-    const { svc, user, found } = setup({ owner });
-    found.push(owner, null); // đọc lần 2 (phoneIfFree) vẫn thấy chủ cũ; sau khi giải phóng không còn ai
-    const res = await svc.loginWithVerifiedPhone(PHONE);
-    expect(user.updateMany).toHaveBeenCalledWith({ where: { phone: PHONE, phoneVerifiedAt: null, id: undefined }, data: { phone: null } } as never);
-    expect(user.create).toHaveBeenCalledTimes(1);
-    expect(res.user.id).toBe('new-u');
-    expect(res.user.id).not.toBe('email-u');
+    const { svc, user, prisma } = setup({ owner });
+    await expect(svc.loginWithVerifiedPhone(PHONE)).rejects.toMatchObject({ response: { code: 'PHONE_IN_USE_UNVERIFIED' }, status: 409 });
+    for (const fn of [user.create, user.update, user.updateMany]) expect(fn).not.toHaveBeenCalled();
+    expect((prisma as unknown as { refreshToken: { create: jest.Mock } }).refreshToken.create).not.toHaveBeenCalled();
   });
 
   it.each(['STAFF', 'ADMIN'])('tài khoản %s có số đã xác minh: từ chối (chiếm SIM không được là đường vào quyền nhân viên)', async (role) => {

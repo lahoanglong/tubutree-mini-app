@@ -107,6 +107,8 @@ export interface PublicConfig {
   emailLoginConfigured?: boolean;
   /** Đăng nhập web bằng Google (máy chủ có GOOGLE_CLIENT_ID + GOOGLE_CLIENT_SECRET). API cũ chưa trả → ẩn nút. */
   googleLoginConfigured?: boolean;
+  /** Đăng nhập web bằng mã gửi tới SĐT (cờ PHONE_OTP_ENABLED bật và có nhà gửi thật). API cũ chưa trả → ẩn. */
+  phoneLoginConfigured?: boolean;
   /** Khoá công khai Cloudflare Turnstile: web hiện ô kiểm tra chống spam trước khi gửi mã email. null/thiếu (API cũ) → không kiểm tra. */
   turnstileSiteKey?: string | null;
   /**
