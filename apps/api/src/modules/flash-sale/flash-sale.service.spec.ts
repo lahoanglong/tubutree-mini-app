@@ -100,21 +100,44 @@ describe('FlashSaleService.listActive', () => {
     const row = {
       id: 'fi1', variationId: 'v1', flashPrice: 80000, quota: 10, soldCount: 3,
       flashSale: { endAt: new Date('2026-07-05T12:00:00Z') },
-      variation: { name: '500g', retailPrice: 100000, product: { slug: 'a', name: 'A', thumbnail: null, _count: { variations: 2 } } },
+      variation: { productId: 'p1', name: '500g', retailPrice: 100000, product: { slug: 'a', name: 'A', thumbnail: null } },
     };
-    const prisma = { flashSaleItem: { findMany: jest.fn().mockResolvedValue([row]) } } as unknown as PrismaService;
+    const groupBy = jest.fn().mockResolvedValue([{ productId: 'p1', _count: { _all: 2 } }]);
+    const prisma = { flashSaleItem: { findMany: jest.fn().mockResolvedValue([row]) }, variation: { groupBy } } as unknown as PrismaService;
     const list = await new FlashSaleService(prisma, config, notifications, lifecycle).listActive(NOW);
     expect(list).toHaveLength(1);
     expect(list[0]).toMatchObject({ itemId: 'fi1', flashPrice: 80000, retailPrice: 100000, productSlug: 'a', variationName: '500g' });
+    // Đếm phân loại bằng MỘT câu theo đúng id sản phẩm của dải, không dùng _count lồng (quét cả bảng phân loại).
+    expect(groupBy).toHaveBeenCalledTimes(1);
+    expect(groupBy).toHaveBeenCalledWith({ by: ['productId'], where: { productId: { in: ['p1'] }, isActive: true }, _count: { _all: true } });
+  });
+
+  it('chỉ đếm phân loại cho món trả ra: limit cắt trước khi đếm, món trùng sản phẩm gộp một id, đợt rỗng không gọi DB đếm', async () => {
+    const mk = (id: string, productId: string) => ({
+      id, variationId: `v-${id}`, flashPrice: 80000, quota: 10, soldCount: 0,
+      flashSale: { endAt: new Date('2026-07-05T12:00:00Z') },
+      variation: { productId, name: id, retailPrice: 100000, product: { slug: id, name: id, thumbnail: null } },
+    });
+    const groupBy = jest.fn().mockResolvedValue([{ productId: 'p1', _count: { _all: 3 } }, { productId: 'p2', _count: { _all: 1 } }]);
+    const findMany = jest.fn().mockResolvedValue([mk('a', 'p1'), mk('b', 'p1'), mk('c', 'p2'), mk('d', 'p3')]);
+    const svc = new FlashSaleService({ flashSaleItem: { findMany }, variation: { groupBy } } as unknown as PrismaService, config, notifications, lifecycle);
+    const list = await svc.listActive(NOW, 3);
+    expect(list.map((i) => [i.itemId, i.variationName])).toEqual([['a', 'a'], ['b', 'b'], ['c', null]]);
+    expect((groupBy.mock.calls[0][0] as { where: { productId: { in: string[] } } }).where.productId.in).toEqual(['p1', 'p2']);
+
+    const none = jest.fn();
+    const empty = new FlashSaleService({ flashSaleItem: { findMany: jest.fn().mockResolvedValue([]) }, variation: { groupBy: none } } as unknown as PrismaService, config, notifications, lifecycle);
+    expect(await empty.listActive(NOW)).toEqual([]);
+    expect(none).not.toHaveBeenCalled();
   });
 
   it('sản phẩm một phân loại: không ghi tên phân loại', async () => {
     const row = {
       id: 'fi1', variationId: 'v1', flashPrice: 80000, quota: 10, soldCount: 3,
       flashSale: { endAt: new Date('2026-07-05T12:00:00Z') },
-      variation: { name: 'Mặc định', retailPrice: 100000, product: { slug: 'a', name: 'A', thumbnail: null, _count: { variations: 1 } } },
+      variation: { productId: 'p1', name: 'Mặc định', retailPrice: 100000, product: { slug: 'a', name: 'A', thumbnail: null } },
     };
-    const prisma = { flashSaleItem: { findMany: jest.fn().mockResolvedValue([row]) } } as unknown as PrismaService;
+    const prisma = { flashSaleItem: { findMany: jest.fn().mockResolvedValue([row]) }, variation: { groupBy: jest.fn().mockResolvedValue([{ productId: 'p1', _count: { _all: 1 } }]) } } as unknown as PrismaService;
     const list = await new FlashSaleService(prisma, config, notifications, lifecycle).listActive(NOW);
     expect(list[0]!.variationName).toBeNull();
   });
@@ -125,7 +148,7 @@ describe('FlashSaleService.listActive', () => {
       flashSale: { endAt: new Date('2026-07-05T12:00:00Z') },
       variation: { retailPrice: 100000, product: { slug: 'a', name: 'A', thumbnail: null } },
     };
-    const prisma = { flashSaleItem: { findMany: jest.fn().mockResolvedValue([row]) } } as unknown as PrismaService;
+    const prisma = { flashSaleItem: { findMany: jest.fn().mockResolvedValue([row]) }, variation: { groupBy: jest.fn().mockResolvedValue([]) } } as unknown as PrismaService;
     const list = await new FlashSaleService(prisma, config, notifications, lifecycle).listActive(NOW);
     expect(list[0]!.serverNow).toBe(NOW.toISOString());
   });
@@ -160,6 +183,7 @@ describe('FlashSaleService.listActive / listUpcoming — giá flash không còn 
       flashSaleItem: {
         findMany: jest.fn().mockResolvedValue([row('ok', 80000, 100000, null), row('raised', 85000, 79000, null), row('sale', 80000, 100000, 75000), row('saleOk', 70000, 100000, 75000)]),
       },
+      variation: { groupBy: jest.fn().mockResolvedValue([]) },
     } as unknown as PrismaService;
     const list = await new FlashSaleService(prisma, config, notifications, lifecycle).listActive(NOW);
     expect(list.map((i) => i.itemId)).toEqual(['ok', 'saleOk']);

@@ -267,13 +267,16 @@ export class FlashSaleService {
       include: {
         flashSale: { select: { endAt: true, startAt: true, title: true } },
         variation: {
-          include: { product: { select: { slug: true, name: true, thumbnail: true, _count: { select: { variations: { where: { isActive: true } } } } } } },
+          include: { product: { select: { slug: true, name: true, thumbnail: true } } },
         },
       },
       orderBy: ACTIVE_FLASH_ORDER_BY,
     });
-    const rows = items
-      .filter((it) => it.soldCount < it.quota && isStillDiscounted(it))
+    const live = items.filter((it) => it.soldCount < it.quota && isStillDiscounted(it));
+    // `limit` cắt sau khi lọc nên chỉ đếm phân loại cho các món thật sự trả ra, không cho cả đợt.
+    const shown = limit === undefined ? live : live.slice(0, limit);
+    const multi = await this.multiVariationProducts(shown.map((it) => it.variation.productId));
+    const rows = shown
       .map((it) => ({
         itemId: it.id,
         saleId: it.flashSaleId,
@@ -281,7 +284,7 @@ export class FlashSaleService {
         startAt: it.flashSale.startAt,
         variationId: it.variationId,
         // Chỉ có khi sản phẩm bán nhiều phân loại: dải Giờ vàng ghi rõ suất giảm là của phân loại nào.
-        variationName: (it.variation.product._count?.variations ?? 1) > 1 ? it.variation.name : null,
+        variationName: multi.has(it.variation.productId) ? it.variation.name : null,
         productSlug: it.variation.product.slug,
         productName: it.variation.product.name,
         thumbnail: publicImage('product', it.variation.productId, 'thumb', it.variation.product.thumbnail),
@@ -295,7 +298,22 @@ export class FlashSaleService {
         // App đếm ngược theo giờ máy chủ chứ không theo đồng hồ điện thoại (điện thoại khách hay lệch vài phút).
         serverNow: now.toISOString(),
       }));
-    return limit === undefined ? rows : rows.slice(0, limit);
+    return rows;
+  }
+
+  /**
+   * Id sản phẩm (trong `productIds`) có hơn một phân loại đang bật: chỉ các sản phẩm đó mới ghi tên phân loại trên dải Giờ vàng.
+   * Một câu đếm theo đúng các id của trang (index productId); `_count` lồng trong include thì Prisma gom cả bảng phân loại rồi mới nối.
+   */
+  private async multiVariationProducts(productIds: readonly string[]): Promise<Set<string>> {
+    const ids = [...new Set(productIds)];
+    if (ids.length === 0) return new Set();
+    const counts = await this.prisma.variation.groupBy({
+      by: ['productId'],
+      where: { productId: { in: ids }, isActive: true },
+      _count: { _all: true },
+    });
+    return new Set(counts.filter((c) => c._count._all > 1).map((c) => c.productId));
   }
 
   /**
@@ -372,17 +390,19 @@ export class FlashSaleService {
             orderBy: SLOT_ITEM_ORDER_BY,
             include: {
               variation: {
-                include: { product: { select: { slug: true, name: true, thumbnail: true, categoryIds: true, _count: { select: { variations: { where: { isActive: true } } } } } } },
+                include: { product: { select: { slug: true, name: true, thumbnail: true, categoryIds: true } } },
               },
             },
           },
         },
       });
       if (!sale) return null;
-      const items: FlashSlotItemDTO[] = sale.items.filter(isStillDiscounted).map((it) => ({
+      const discounted = sale.items.filter(isStillDiscounted);
+      const multi = await this.multiVariationProducts(discounted.map((it) => it.variation.productId));
+      const items: FlashSlotItemDTO[] = discounted.map((it) => ({
         itemId: it.id,
         variationId: it.variationId,
-        variationName: (it.variation.product._count?.variations ?? 1) > 1 ? it.variation.name : null,
+        variationName: multi.has(it.variation.productId) ? it.variation.name : null,
         productId: it.variation.productId,
         productSlug: it.variation.product.slug,
         productName: it.variation.product.name,
