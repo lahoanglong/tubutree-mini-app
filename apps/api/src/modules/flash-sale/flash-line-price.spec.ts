@@ -1,4 +1,4 @@
-import { FLASH_OWN_SALE_NOTICE, flashLimitMessage } from './flash-line-price';
+import { FLASH_OWN_SALE_NOTICE, flashLimitMessage, priceFlashLine } from './flash-line-price';
 import type { EffectivePrice } from './flash-sale.service';
 
 const offer = (over: Partial<EffectivePrice> = {}): EffectivePrice => ({
@@ -36,5 +36,33 @@ describe('flashLimitMessage: chữ khách đọc', () => {
   ])('nhánh %s: không có "giờ vàng" viết thường, "Chỉ còn" hay "flash"', (_name, o) => {
     const text = flashLimitMessage(o, 3);
     expect(text).not.toMatch(/giờ vàng|Chỉ còn|flash/);
+  });
+});
+
+// Giá Giờ vàng không rẻ hơn giá đang bán (Pancake hạ giá sau khi tạo đợt): không còn là ưu đãi, khớp isStillDiscounted. Dòng tính như dòng thường
+// (coupon, hạng, combo áp; không trừ suất Giờ vàng).
+describe('priceFlashLine: giá Giờ vàng không rẻ hơn giá đang bán', () => {
+  it('flashPrice < đang bán: dòng Giờ vàng như trước', () => {
+    const o = offer({ flashPrice: 85_000 });
+    expect(priceFlashLine(100_000, 2, o)).toEqual({ unitPrice: 85_000, flash: o, flashLimitNotice: null });
+  });
+  it.each([79_000, 85_000])('đang bán %s <= giá Giờ vàng 85.000: flash = null, đơn giá = đang bán, không ghi chú', (standing) => {
+    expect(priceFlashLine(standing, 1, offer({ flashPrice: 85_000, allowance: 5 }))).toEqual({ unitPrice: standing, flash: null, flashLimitNotice: null });
+  });
+  it('flashPrice bằng giá đang bán: flash = null', () => {
+    expect(priceFlashLine(85_000, 1, offer({ flashPrice: 85_000 })).flash).toBeNull();
+  });
+  it('vượt suất mà giá Giờ vàng đã không rẻ hơn: không có ưu đãi để mất nên KHÔNG ghi chú "tính giá thường"', () => {
+    const r = priceFlashLine(79_000, 9, offer({ flashPrice: 85_000, allowance: 1 }));
+    expect(r).toEqual({ unitPrice: 79_000, flash: null, flashLimitNotice: null });
+  });
+  it('vượt suất khi vẫn còn ưu đãi: cả dòng giá thường kèm ghi chú như trước', () => {
+    const r = priceFlashLine(100_000, 9, offer({ flashPrice: 85_000, allowance: 1 }));
+    expect(r.flash).toBeNull();
+    expect(r.unitPrice).toBe(100_000);
+    expect(r.flashLimitNotice).not.toBeNull();
+  });
+  it('không có offer: giá đang bán', () => {
+    expect(priceFlashLine(100_000, 1, undefined)).toEqual({ unitPrice: 100_000, flash: null, flashLimitNotice: null });
   });
 });

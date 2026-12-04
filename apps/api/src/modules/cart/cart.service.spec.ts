@@ -655,7 +655,7 @@ describe('CartService guard tồn kho', () => {
     });
   });
 
-  it('flash line: flashPrice > standing → charge theo standing (không cao hơn giá bán); soldPct quota=0 → 0', async () => {
+  it('flash line: flashPrice > standing → dòng THƯỜNG theo standing (không cao hơn giá bán, không còn là dòng Giờ vàng nên coupon/hạng áp, không tiêu suất)', async () => {
     const prisma = {
       cart: {
         upsert: jest.fn().mockResolvedValue({ id: 'c1' }),
@@ -688,11 +688,10 @@ describe('CartService guard tồn kho', () => {
     } as any;
     const cart = await new CartService(prisma, coupons, config, flashSvc, analytics, combo).getCart('u1');
     const l1 = cart.items[0]!;
-    expect(l1.unitPrice).toBe(60000); // min(80000, 60000) → không charge cao hơn standing
+    expect(l1.unitPrice).toBe(60000); // không charge cao hơn standing
     expect(l1.total).toBe(60000);
-    expect(l1.isFlash).toBe(true); // vẫn là dòng flash (vẫn tiêu quota)
-    expect(l1.flashSaleItemId).toBe('fi1');
-    expect(l1.soldPct).toBe(0); // quota=0 → tránh chia 0
+    expect(l1.isFlash).toBe(false); // giá Giờ vàng không rẻ hơn giá đang bán: không phải ưu đãi (khớp isStillDiscounted)
+    expect(l1.flashSaleItemId ?? null).toBeNull(); // không có suất để trừ ở bước đặt đơn
   });
 
   describe('ENGAGE-4: số lượng vượt suất giờ vàng còn lại của khách → cả dòng tính giá thường, kèm lý do', () => {
