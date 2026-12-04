@@ -37,6 +37,22 @@ afterEach(() => {
 });
 
 describe('SiteHeader', () => {
+  it('nhãn menu máy tính: cờ tắt giữ "Đổi rác & Kho quà" / "Mua chung & Xoay vòng"; cờ web.nav_labels_v2_enabled bật thì nhãn đơn, cùng đường dẫn, không mục nào mất (W327)', () => {
+    mocks.auth = { user: null, status: 'anonymous', initialized: true, sessionUnavailable: false };
+    const hrefsOf = (html: string) => Array.from(html.matchAll(/<a [^>]*href="([^"]+)"/g)).map((m) => m[1]);
+    const off = render();
+    expect(off).toContain('Đổi rác &amp; Kho quà');
+    expect(off).toContain('Mua chung &amp; Xoay vòng');
+    // Giả `useQuery` trả cùng một đối tượng cho mọi khoá: ở đây nó cũng đóng vai cấu hình công khai.
+    mocks.cart = { itemCount: 0, webNavLabelsV2Enabled: true } as typeof mocks.cart;
+    const on = render();
+    expect(on).toContain('Đổi rác lấy quà');
+    expect(on).toContain('Mua chung và ưu đãi');
+    expect(on).not.toContain('Đổi rác &amp; Kho quà');
+    expect(on).not.toContain('Mua chung &amp; Xoay vòng');
+    expect(hrefsOf(on)).toEqual(hrefsOf(off));
+  });
+
   it('header dính đầu trang chừa inset phía trên (thanh trạng thái, tai thỏ) để không chui xuống dưới', () => {
     mocks.auth = { user: null, status: 'anonymous', initialized: true, sessionUnavailable: false };
     const header = render().match(/<header[^>]*>/)?.[0] ?? '';

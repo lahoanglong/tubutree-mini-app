@@ -10,10 +10,10 @@ import { PAGE_WIDE } from '@/lib/page-frame';
 import { isWebRouteReady } from '@/lib/route-map';
 import { FooterProgramLinks } from '@/components/footer-program-links';
 import { guestCopy } from '@/lib/guest-checkout/copy';
-import { REFILL_LANDING_PATH, refillLandingCopy } from '@tubutree/app-core/refill/refill-landing';
 import { CHANNELS_PATH, channelsCopy } from '@tubutree/app-core/channels/official-channels';
 import { fillCopy } from '@tubutree/app-core/shop-copy';
 import { GUIDE_PATH } from '@/lib/articles';
+import { DISCOVER_LINKS, REFILL_DISCOVER_PATH, type DiscoverLink } from '@/lib/web-nav';
 import { footerBrandHref, pickFooterBrands } from '@/lib/footer-brands';
 import { NewsletterOptIn } from '@/components/newsletter-optin';
 
@@ -30,31 +30,8 @@ const GRID_CONTACT = `${GRID_BASE} text-forest-700`;
 /** Khách đặt không đăng nhập mất đường dẫn theo dõi: chỉ chữ, không icon (chân trang nằm trong HTML mọi trang, kể cả trang chủ). */
 const LOOKUP_LABEL = guestCopy('lookupTitle');
 
-/** `webOnly`: trang chỉ có trên web (không có dòng trong route-map vì Mini không có màn tương ứng), luôn hiện. */
-type DiscoverLink = { to: string; label: string; external?: boolean; webOnly?: boolean };
-
-/** Lối vào chức năng ở chân trang máy tính: các chương trình trước đây không có link nào ngoài thanh đáy điện thoại. Route chưa làm xong thì ẩn. */
-const DISCOVER_LINKS: DiscoverLink[] = [
-  { to: '/san-pham', label: 'Danh mục sản phẩm' },
-  { to: '/ban-chay', label: 'Bán chạy nhất' },
-  // Chỉ khi cờ Refill bật (xem `SiteFooter`): cờ tắt thì trang này chỉ còn lời trống.
-  { to: REFILL_LANDING_PATH.web, label: refillLandingCopy('title') },
-  { to: '/uu-dai', label: 'Ưu đãi' },
-  { to: '/gio-vang', label: 'Giờ vàng' },
-  // Mã giảm giá nằm trong hub Ưu đãi; `?codes=all` mở sẵn cả danh sách mã nhận được (đích cũ /ma-giam-gia chỉ còn là chuyển hướng).
-  { to: '/uu-dai?codes=all', label: 'Mã giảm giá' },
-  { to: '/bo-qua-tang', label: 'Bộ quà tặng' },
-  { to: '/mua-chung', label: 'Mua chung' },
-  { to: '/cong-dong', label: 'Cộng đồng' },
-  { to: '/cau-chuyen', label: 'Câu chuyện thương hiệu' },
-  { to: GUIDE_PATH, label: fillCopy('guide.title'), webOnly: true },
-  { to: 'https://blog.tubutree.com', label: 'Blog', external: true },
-  { to: '/gioi-thieu', label: 'Về Tubu Tree' },
-  { to: CHANNELS_PATH, label: channelsCopy('title'), webOnly: true },
-];
-
 /** Cột "Khám phá" chiếm hai rãnh lưới và chia hai cột con, để mười hai lối vào chỉ cao sáu hàng thay vì một cột dài. */
-function LinkColumn({ title, links }: { title: string; links: DiscoverLink[] }) {
+function LinkColumn({ title, links }: { title: string; links: readonly DiscoverLink[] }) {
   const ready = links.filter((l) => l.external || l.webOnly || isWebRouteReady(l.to));
   if (ready.length === 0) return null;
   return (
@@ -135,7 +112,7 @@ function PolicyNav({ label, cols }: { label: string; cols: string }) {
 export default async function SiteFooter() {
   const [{ hotline, email, community, company, guestOrderLookup, refillLanding }, brands] = await Promise.all([getPublicSupport(), getFooterBrands()]);
   const brandLinks = pickFooterBrands(brands);
-  const discover = refillLanding ? DISCOVER_LINKS : DISCOVER_LINKS.filter((l) => l.to !== REFILL_LANDING_PATH.web);
+  const discover: readonly DiscoverLink[] = refillLanding ? DISCOVER_LINKS : DISCOVER_LINKS.filter((l) => l.to !== REFILL_DISCOVER_PATH);
   // `tel:` chỉ nhận chữ số và dấu +, bỏ khoảng trắng/dấu chấm cho số hiển thị "0984 606 774".
   const tel = hotline.replace(/[^\d+]/g, '');
   const channels = [

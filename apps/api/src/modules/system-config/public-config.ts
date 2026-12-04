@@ -31,6 +31,8 @@ import { emailLoginConfigured, googleLoginConfigured, phoneLoginConfigured, turn
 import { SALE_1212_ENABLED_KEY } from '../campaigns/sale-1212';
 
 import { ADMIN_MSS_ORDERS_URL_KEY, ADMIN_ORDERS_MOVED_BANNER_KEY, httpsUrlOrNull } from './admin-orders-banner';
+/** Cờ `web.nav_labels_v2_enabled` (W327): bộ nhãn đơn ở thanh đầu máy tính. Mặc định tắt, không seed (công tắc ở trang cờ tính năng tạo dòng ở lần lưu đầu). */
+export const WEB_NAV_LABELS_V2_KEY = 'web.nav_labels_v2_enabled';
 import { SEASONAL_THEME_FALLBACK, SEASONAL_THEME_KEY, normalizeSeasonalTheme } from './seasonal-theme';
 
 /** Cờ Mini nén ảnh đánh giá dự phòng tới dưới trần API (mặc định tắt). */
@@ -163,6 +165,7 @@ export async function buildPublicConfig(config: SystemConfigService, loadTiers: 
     clientErrorReport,
     adminOrdersMovedBanner,
     adminMssOrdersUrl,
+    webNavLabelsV2,
   ] = await Promise.all([
     config.get<number>('shipping.free_threshold', FREE_SHIP_THRESHOLD_DEFAULT),
     config.get<number>('subscribe.discount_pct', 0.12),
@@ -233,6 +236,8 @@ export async function buildPublicConfig(config: SystemConfigService, loadTiers: 
     // Biển báo tab Đơn của admin (W323): đọc lỗi thì tắt, phần còn lại của cấu hình công khai vẫn trả.
     config.get<unknown>(ADMIN_ORDERS_MOVED_BANNER_KEY, false).catch(() => false),
     config.get<unknown>(ADMIN_MSS_ORDERS_URL_KEY, '').catch(() => ''),
+    // Bộ nhãn đơn (bỏ dấu "&") ở thanh đầu máy tính web; đọc lỗi thì tắt, phần còn lại của cấu hình công khai vẫn trả.
+    config.get<unknown>(WEB_NAV_LABELS_V2_KEY, false).catch(() => false),
   ]);
   const zaloGate = orderZaloGate?.();
   return {
@@ -361,6 +366,8 @@ export async function buildPublicConfig(config: SystemConfigService, loadTiers: 
     webClientErrorReportEnabled: clientErrorReport === true,
     // Biển báo "Đơn hàng chuyển dần sang MSS" ở tab Đơn của admin web: có đường dẫn khi cờ bật VÀ đường dẫn là https hợp lệ, không thì null. Chỉ là một đường dẫn tới màn đăng nhập MSS (không bí mật).
     adminOrdersMssUrl: adminOrdersMovedBanner === true ? httpsUrlOrNull(adminMssOrdersUrl) : null,
+    // Thanh đầu máy tính web: nhãn đơn không dấu "&" (chỉ đổi chữ, không đổi đường dẫn). Chỉ boolean true mới bật; API cũ không trả thì nhãn như cũ.
+    webNavLabelsV2Enabled: webNavLabelsV2 === true,
   };
 }
 

@@ -208,6 +208,12 @@ export const FEATURE_FLAGS: FeatureFlag[] = [
     fallback: false,
     onWarning: 'Dòng báo hiện ở đầu tab Đơn của quản trị viên (cần có đường dẫn https hợp lệ ở admin.mss_orders_url, không thì vẫn không hiện). Tab Đơn vẫn dùng bình thường.',
     offWarning: 'Dòng báo và nút Mở MSS ở tab Đơn biến mất. Dữ liệu đơn không đổi.',
+    key: 'web.nav_labels_v2_enabled',
+    label: 'Nhãn menu đơn giản ở thanh đầu máy tính',
+    description: 'Bỏ dấu "&" ở hai mục ghép của thanh đầu web máy tính: "Đổi rác & Kho quà" thành "Đổi rác lấy quà", "Mua chung & Xoay vòng" thành "Mua chung và ưu đãi". Chỉ đổi chữ, đường dẫn và thứ tự giữ nguyên.',
+    fallback: false,
+    onWarning: 'Chữ ở hai mục menu đổi ngay với khách trên máy tính. Không mục nào bị bớt đi.',
+    offWarning: 'Hai mục menu trở lại nhãn cũ có dấu "&". Không mục nào bị bớt đi.',
   },
   {
     key: 'mss.payment_rescue_cancel_enabled',

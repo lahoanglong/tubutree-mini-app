@@ -147,6 +147,8 @@ export interface PublicConfig {
   webClientErrorReportEnabled?: boolean;
   /** W323: đường dẫn https mở màn đơn ở MSS khi cờ `admin.orders_moved_banner_enabled` bật và `admin.mss_orders_url` hợp lệ; null hay API cũ không trả → admin web không hiện biển báo. */
   adminOrdersMssUrl?: string | null;
+  /** W327: cờ `web.nav_labels_v2_enabled`, bộ nhãn đơn (không dấu "&") ở thanh đầu máy tính web. Thiếu khi API cũ → tắt. */
+  webNavLabelsV2Enabled?: boolean;
 }
 
 export const getPublicConfig = (http: HttpClient) => http.get<PublicConfig>('/config/public');
