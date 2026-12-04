@@ -5,6 +5,7 @@ import { getCampaignWatch, type CampaignWatchReport } from '@/lib/admin-reports-
 import { formatVnd } from '@/lib/shop-client';
 import { hourlySummary, visibleHours } from '@/components/admin/campaign-ops-card';
 import { LoadError } from '@/components/admin/ui';
+import { formatDateTime } from '@/lib/format-date';
 
 type Watch = Extract<CampaignWatchReport, { enabled: true }>;
 type PayWindow = Watch['paymentFailure']['lastHour'];
@@ -14,7 +15,6 @@ export const PAYMENT_FAIL_WARN_PCT = 10;
 
 const hourLabel = (h: number) => `${String(h).padStart(2, '0')}h`;
 const stockText = (n: number) => (n <= 0 ? 'hết hàng' : `còn ${n}`);
-const timeText = (iso: string) => new Date(iso).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Ho_Chi_Minh', hour12: false });
 
 /** Một dòng chữ cho tỉ lệ thanh toán lỗi: ít lượt thì chỉ nêu số đếm, không nêu % (chưa đủ mẫu để kết luận). */
 export function paymentLine(w: PayWindow, minSample: number): { text: string; high: boolean } {
@@ -61,7 +61,7 @@ function Board({ d }: { d: Watch }) {
   const today = paymentLine(pay.today, pay.minSample);
   return (
     <div className="space-y-3" data-campaign-watch>
-      <p className="text-xs text-stone-600">Cập nhật lúc {timeText(d.generatedAt)} · tự làm mới mỗi 60 giây · chỉ xem, không ghi gì.</p>
+      <p className="text-xs text-stone-600">Cập nhật lúc {formatDateTime(d.generatedAt)} · tự làm mới mỗi 60 giây · chỉ xem, không ghi gì.</p>
 
       <Section id="cw-hours" title="Đơn hôm nay theo giờ">
         <p>{hourlySummary(d)}</p>
@@ -84,7 +84,7 @@ function Board({ d }: { d: Watch }) {
       <Section id="cw-pay" title="Thanh toán qua cổng (ZaloPay, VNPay)">
         <p className={lastHour.high ? 'font-semibold text-danger-fg' : ''}>1 giờ qua: {lastHour.text}</p>
         <p className={today.high ? 'font-semibold text-danger-fg' : ''}>Cả ngày: {today.text}</p>
-        <p className="mt-2 text-xs text-stone-500">&quot;Lỗi&quot; = đơn trả qua cổng bị huỷ khi chưa thu được tiền (quá hạn thanh toán hoặc cổng báo hỏng); đơn còn đang chờ trả chưa tính. Đơn COD, chuyển khoản, Ví, Xu không tính. Từ {PAYMENT_FAIL_WARN_PCT}% trở lên (đủ {pay.minSample} đơn) tô đỏ.</p>
+        <p className="mt-2 text-xs text-stone-500">&quot;Lỗi&quot; = đơn trả qua cổng bị huỷ khi chưa thu được tiền (quá hạn thanh toán hoặc cổng báo hỏng); đơn còn đang chờ trả chưa tính. Đơn COD, chuyển khoản, Ví không tính. Từ {PAYMENT_FAIL_WARN_PCT}% trở lên (đủ {pay.minSample} đơn) tô đỏ.</p>
       </Section>
 
       <Section id="cw-top" title="Món bán nhiều hôm nay">
@@ -153,7 +153,7 @@ function Board({ d }: { d: Watch }) {
           )}
           <p className="mt-2 text-xs text-stone-500">
             Đếm trong bộ nhớ của máy chủ API, mất khi máy chủ khởi động lại.
-            {d.serverErrors.partial ? ` Mới đếm từ ${timeText(d.serverErrors.since)}, chưa đủ ${d.serverErrors.windowMinutes} phút.` : ''}
+            {d.serverErrors.partial ? ` Mới đếm từ ${formatDateTime(d.serverErrors.since)}, chưa đủ ${d.serverErrors.windowMinutes} phút.` : ''}
           </p>
         </Section>
       )}

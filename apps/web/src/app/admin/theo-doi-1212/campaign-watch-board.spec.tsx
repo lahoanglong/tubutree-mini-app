@@ -92,7 +92,7 @@ describe('CampaignWatchBoard', () => {
 
   it('lỗi máy chủ: mới khởi động thì nói mới đếm từ giờ nào', async () => {
     const c = await mount({ ...ON, serverErrors: { ...ON.serverErrors!, partial: true } });
-    expect(c.textContent).toContain('Mới đếm từ 09:00, chưa đủ 5 phút.');
+    expect(c.textContent).toContain('Mới đếm từ 09:00 12/12/2026, chưa đủ 5 phút.');
   });
 
   it('lỗi máy chủ: không có lỗi thì báo không có', async () => {
@@ -111,7 +111,7 @@ describe('CampaignWatchBoard', () => {
     const c = await mount(ON);
     const text = c.textContent ?? '';
     expect(c.querySelectorAll('section')).toHaveLength(6);
-    expect(text).toContain('Cập nhật lúc 10:05');
+    expect(text).toContain('Cập nhật lúc 10:05 12/12/2026');
     expect(text).toContain('11 đơn');
     expect(text).toContain('cao điểm 11h');
     expect(text).toContain('1 giờ qua: 6 lỗi / 30 đơn (20%)');
