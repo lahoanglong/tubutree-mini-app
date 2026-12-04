@@ -200,6 +200,13 @@ describe('ExternalClaimService.submit', () => {
     expect(await none.svc.submit('u1', 'SPXVN0123456789')).toMatchObject({ status: 'REVIEW' });
     expect(none.notifications.notify).not.toHaveBeenCalled();
   });
+  it('W361b: câu trên màn khi REVIEW cùng chữ với tin REVIEW: nêu mã, không hứa điểm sẽ được cộng, không số ngày', async () => {
+    const { svc } = build({ config: flagOn, order: order({ phone: null, phoneMask: null }) });
+    const res = await svc.submit('u1', 'SPXVN0123456789');
+    expect(res).toMatchObject({ status: 'REVIEW' });
+    expect(res.message).toBe('Tubu Tree đã nhận mã SPX*********789. Đơn này cần nhân viên kiểm tra trước khi tích điểm, bạn không cần làm gì thêm. Khi có kết quả, Tubu Tree sẽ báo bạn trong ứng dụng 🌿');
+    expect(res.message).not.toMatch(/sẽ được cộng|\d+ ngày|giờ/);
+  });
   it('TB-55: REVIEW + cờ notify.review_notice_enabled bật: đúng một tin EXTERNAL_POINTS_REVIEW, khoá theo claim; cờ tắt thì không tin', async () => {
     const on = build({ config: { ...flagOn, 'notify.review_notice_enabled': true }, order: order({ phone: null, phoneMask: null }) });
     expect(await on.svc.submit('u1', 'SPXVN0123456789')).toMatchObject({ status: 'REVIEW' });

@@ -815,7 +815,7 @@ export class ExternalClaimService {
       points: c.points > 0 ? c.points : null,
       expectedCreditAt: c.expectedCreditAt?.toISOString() ?? null,
       message: review
-        ? 'Đơn của bạn đang được nhân viên Tubu Tree kiểm tra. Điểm sẽ được cộng sau khi duyệt và đơn giao xong.'
+        ? `Tubu Tree đã nhận mã ${c.maskedCode}. Đơn này cần nhân viên kiểm tra trước khi tích điểm, bạn không cần làm gì thêm. Khi có kết quả, Tubu Tree sẽ báo bạn trong ứng dụng 🌿`
         : `Đã ghi nhận ${formatPoints(c.points)} Điểm Xanh chờ cộng. Điểm được cộng sau khi đơn giao thành công ${cfg.pendingDays} ngày.`,
     };
   }
