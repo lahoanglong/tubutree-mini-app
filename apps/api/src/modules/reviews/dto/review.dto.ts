@@ -103,6 +103,11 @@ export class ImportExternalReviewItemDto {
   images?: string[];
   @IsOptional() @Trim() @IsString() @MaxLength(160) variantLabel?: string;
   /**
+   * Mã đơn trên sàn của người viết (Shopee `order_sn`, Lazada order id...). Khớp một đơn sàn đã giao trong external_orders (cùng sàn) thì
+   * đánh giá có nhãn "Đã mua"; không gửi hay không khớp thì không có nhãn.
+   */
+  @IsOptional() @Trim() @IsString() @MaxLength(64) externalOrderSn?: string;
+  /**
    * Admin đã đối chiếu ảnh/đánh giá này với đúng sản phẩm. Mặc định tin sàn gộp nhiều loại hàng (xem review-product-match) bị bỏ qua vì không
    * biết ảnh thuộc sản phẩm nào.
    */
