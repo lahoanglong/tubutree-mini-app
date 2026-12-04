@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { resolveStoryV2 } from './story-v2';
+import { pdpShownEcoKinds } from './pdp-highlights';
+import { ecoFactLines } from '../eco/fact-lines';
 import { resolveStoryConfig } from './product-story';
 import { LAUNCH_STORY_PRESETS } from './story-presets-launch';
 
@@ -60,24 +62,44 @@ describe('resolveStoryV2: chỉ số liệu đã duyệt', () => {
 });
 
 describe('resolveStoryV2: bỏ phần đã hiện ở PdpHighlights', () => {
-  it('số liệu cùng loại đã có dòng ở khối Điểm cộng xanh thì bỏ; cảnh rỗng thì không trả', () => {
-    expect(run(cfg([infographic([{ ecoFactKind: 'CERTIFICATION' }])]), [fact()], { skipShownInHighlights: true })).toBeNull();
+  const kinds = (facts: unknown[], benefit: string | null = null, certifications: string[] = []) => pdpShownEcoKinds({ benefit, certifications, eco: ecoFactLines(facts, null) });
+  it('số liệu cùng loại đã hiện thì bỏ; cảnh rỗng thì không trả', () => {
+    expect(run(cfg([infographic([{ ecoFactKind: 'CERTIFICATION' }])]), [fact()], { shownEcoKinds: kinds([fact()]) })).toBeNull();
   });
-  it('loại chưa hiện ở highlights vẫn ra, loại đã hiện bị bỏ', () => {
+  it('loại chưa hiện vẫn ra, loại đã hiện bị bỏ', () => {
     const c = cfg([infographic([{ ecoFactKind: 'CERTIFICATION' }, { ecoFactKind: 'REFILL_PACK' }])]);
-    const withLabel = fact({ id: 'f1' });
-    const refillNoSource = fact({ id: 'f9', kind: 'REFILL_PACK', label: null, sourceUrl: 'http://x.vn' });
-    const r = run(c, [withLabel, refillNoSource], { skipShownInHighlights: true });
+    const refill = fact({ id: 'f9', kind: 'REFILL_PACK', label: null, sourceUrl: 'http://x.vn' });
+    const r = run(c, [fact(), refill], { shownEcoKinds: kinds([fact(), refill]) });
     const sc = r?.scenes[0];
     expect(sc && sc.kind === 'facts_infographic' && sc.facts.map((f) => f.id)).toEqual(['f9']);
   });
   it('dòng thiếu nguồn https (highlights không vẽ) vẫn không bị coi là đã hiện', () => {
     const noSrc = fact({ sourceUrl: 'http://x.vn' });
-    const r = run(cfg([infographic([{ ecoFactKind: 'CERTIFICATION' }])]), [noSrc], { skipShownInHighlights: true });
+    const r = run(cfg([infographic([{ ecoFactKind: 'CERTIFICATION' }])]), [noSrc], { shownEcoKinds: kinds([noSrc]) });
     expect(r?.scenes).toHaveLength(1);
   });
-  it('mặc định (không skipShownInHighlights) giữ nguyên số liệu', () => {
+  it('trần 3 dòng: loại bị highlights cắt (không vẽ) vẫn ra ở cảnh số liệu', () => {
+    const facts = [fact({ id: 'a', kind: 'CERTIFICATION' }), fact({ id: 'b', kind: 'REFILL_PACK' }), fact({ id: 'c', kind: 'RETURNABLE_PACKAGING' })];
+    const shown = kinds(facts, 'Ý một\nÝ hai\nÝ ba', ['FSC']);
+    expect(shown.length).toBeLessThan(3);
+    const all = facts.map((f) => ({ ecoFactKind: f.kind }));
+    const r = run(cfg([infographic(all)]), facts, { shownEcoKinds: shown });
+    const sc = r?.scenes[0];
+    expect(sc && sc.kind === 'facts_infographic' && sc.facts.length).toBe(3 - shown.length);
+  });
+  it('mặc định (không truyền shownEcoKinds) giữ nguyên số liệu', () => {
     expect(run(cfg([infographic([{ ecoFactKind: 'CERTIFICATION' }])]), [fact()])?.scenes).toHaveLength(1);
+  });
+});
+
+describe('resolveStoryV2: dòng công khai không có id', () => {
+  const noId = () => {
+    const { id: _id, ...rest } = fact();
+    return rest;
+  };
+  it('tham chiếu theo loại chạy, theo id thì bỏ (không đoán)', () => {
+    expect(run(cfg([infographic([{ ecoFactKind: 'CERTIFICATION' }])]), [noId()])?.scenes).toHaveLength(1);
+    expect(run(cfg([infographic([{ ecoFactId: 'f1' }])]), [noId()])).toBeNull();
   });
 });
 
@@ -101,9 +123,11 @@ describe('resolveStoryV2: nhãn hàng, bước, rightsNote', () => {
     expect(JSON.stringify(r)).not.toContain('Hợp đồng');
     expect(r?.scenes[0]).toMatchObject({ kind: 'process_timeline', steps: [{ title: 'Ép lạnh', source: { kind: 'packaging_image', url: SRC.url } }] });
   });
-  it('cảnh v1 trong cấu hình v2 đi qua nguyên vẹn', () => {
+  it('cảnh v1 trong cấu hình v2 không vào view v2; chỉ có v1 thì null (không khối rỗng)', () => {
     const arc = { kind: 'variant_arc', items: [{ label: 'Vị cam', ambient: 'amber' }] };
-    expect(run(cfg([arc]))?.scenes).toEqual([arc]);
+    expect(run(cfg([arc]))).toBeNull();
+    const steps = [{ title: 'Ép lạnh', body: 'Ép trong ngày.', source: SRC }];
+    expect(run(cfg([arc, { kind: 'process_timeline', steps }]))?.scenes).toHaveLength(1);
   });
 });
 

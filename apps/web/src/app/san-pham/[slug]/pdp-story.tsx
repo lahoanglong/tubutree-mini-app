@@ -4,6 +4,8 @@ import { useCallback, useMemo } from 'react';
 import type { ProductDetail as CoreProductDetail } from '@tubutree/app-core/api/catalog';
 import { storyProductWithoutLead } from '@tubutree/app-core/commerce/pdp-info';
 import { hasOwnStory, resolveStoryConfig } from '@tubutree/app-core/commerce/product-story';
+import { ecoFactLines } from '@tubutree/app-core/eco/fact-lines';
+import { pdpShownEcoKinds } from '@tubutree/app-core/commerce/pdp-highlights';
 import { resolveStoryV2 } from '@tubutree/app-core/commerce/story-v2';
 import { ProductStoryShowcase } from '@/components/mini/product-story-showcase';
 import { StoryScenesV2 } from '@/components/mini/story-scenes-v2';
@@ -17,7 +19,7 @@ import { pdpBand } from './pdp-sections';
  * ngay phía trên (`storyProductWithoutLead`). Phân loại dùng chung với giá và nút mua qua `PdpSelectionProvider`.
  * Khung toàn màn không mở từ đây: dải đã kể đủ các chương ngay trên trang, nút mua nằm ở khối mua; khung toàn màn chỉ còn cho Reel ở Trang chủ.
  */
-export function PdpStory({ product, storyV2 = false }: { product: ProductDetail; /** Cờ `product_story.v2_enabled` (cấu hình công khai). Tắt: trang y như cũ. */ storyV2?: boolean }) {
+export function PdpStory({ product, storyV2 = false, highlightBenefit = null }: { product: ProductDetail; /** Mô tả ngắn đang đưa vào Điểm nổi bật (cùng đầu vào với `PdpHighlightsBlock`). */ highlightBenefit?: string | null; /** Cờ `product_story.v2_enabled` (cấu hình công khai). Tắt: trang y như cũ. */ storyV2?: boolean }) {
   const selection = usePdpSelection();
   const pick = useCallback(
     (id: string) => {
@@ -35,9 +37,13 @@ export function PdpStory({ product, storyV2 = false }: { product: ProductDetail;
   }, [full]);
 
   // Cờ tắt: `resolveStoryV2` trả null và không đọc gì thêm, nên cây dựng ra y như trước khi có v2.
+  const shownEcoKinds = useMemo(
+    () => (storyV2 ? pdpShownEcoKinds({ benefit: highlightBenefit, certifications: full.certifications, eco: ecoFactLines((full as { ecoFacts?: unknown }).ecoFacts, selection?.selectedId ?? null) }) : []),
+    [storyV2, highlightBenefit, full, selection?.selectedId],
+  );
   const v2 = useMemo(
-    () => (storyV2 ? resolveStoryV2({ config: full.storyConfig, ecoFacts: (full as { ecoFacts?: unknown }).ecoFacts, brand: null, variationId: selection?.selectedId, flagOn: true, skipShownInHighlights: true }) : null),
-    [storyV2, full, selection?.selectedId],
+    () => (storyV2 ? resolveStoryV2({ config: full.storyConfig, ecoFacts: (full as { ecoFacts?: unknown }).ecoFacts, brand: null, variationId: selection?.selectedId, flagOn: true, shownEcoKinds }) : null),
+    [storyV2, full, selection?.selectedId, shownEcoKinds],
   );
 
   if (!core && !v2) return null;
