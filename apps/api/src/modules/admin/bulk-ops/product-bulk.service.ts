@@ -227,7 +227,7 @@ export class ProductBulkService {
           continue;
         }
         if (variationPriceAnomalies({ retailPrice: v.retailPrice, salePrice: v.salePrice }).length > 0) {
-          lines.push(this.line(id, p.name, v, before, '', 'Giá khuyến mãi đang cao hơn hoặc bằng giá niêm yết, sửa giá ở Pancake trước.', null));
+          lines.push(this.line(id, p.name, v, before, '', 'Giá khuyến mãi đang cao hơn hoặc bằng giá niêm yết, kiểm giá ở Pancake rồi đồng bộ lại.', null));
           continue;
         }
         const flashPrice = flashPriceFor(standing, pct, bounds);
