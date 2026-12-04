@@ -56,6 +56,7 @@ import { EmptyState, ErrorState } from '../components/ui/empty-state';
 import { useLockedMutation } from '../components/game/use-locked-mutation';
 import { formatVnd } from '../utils/format';
 import { usePublicConfig } from '../hooks/use-public-config';
+import { CheckoutTrust } from '../components/checkout/trust-strip';
 import { checkoutPriceVatNote, checkoutTrustStrip } from '@tubutree/app-core/commerce/checkout-trust';
 import { GIFT_WRAP_COPY, giftWrapBody } from '@tubutree/app-core/gift-wrap-copy';
 import { trackRecycleStep } from '../services/recycle-funnel';
@@ -1483,14 +1484,7 @@ export default function CheckoutPage() {
           </>
         )}
       </Box>
-      {vatNote && <Box px={4} style={{ background: 'var(--color-bg-surface)' }}><Text variant="caption" tone="secondary" as="div" data-ds="checkout-vat-note">{vatNote}</Text></Box>}
-      {trustStrip && (
-        <Box data-ds="checkout-trust-strip" role="list" aria-label={trustStrip.groupAria} flex px={4} pb={2} style={{ background: 'var(--color-bg-surface)', flexWrap: 'wrap', columnGap: 'var(--space-inline-md)', rowGap: 'var(--space-inline-xs)' }}>
-          {trustStrip.items.map((it) => (
-            <Box key={it.key} role="listitem"><Text variant="caption" tone="secondary" as="span">{it.text}</Text></Box>
-          ))}
-        </Box>
-      )}
+      <CheckoutTrust vatNote={vatNote} strip={trustStrip} />
       {/* Chữ chỉ cho trình đọc màn hình, đặt ngoài thẻ tóm tắt vì thẻ là nút (con của nút không được đọc như vùng báo). Khung relative giữ span
           tuyệt đối trong khung cuộn của trang: không có nó span bám vào body và body cuộn được thêm một đoạn. */}
       <div style={{ position: 'relative' }}>

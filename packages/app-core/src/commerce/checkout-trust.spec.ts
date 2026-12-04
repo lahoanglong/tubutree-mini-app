@@ -12,6 +12,8 @@ describe('checkoutTrustStrip (TB-38)', () => {
     expect(v.items[0]!.text).toContain('14 ngày');
     expect(checkoutTrustStrip({ enabled: true, returnWindowDays: 3, hotline: 'x' })!.items[0]!.text).toContain('3 ngày');
     expect(v.items[2]!.text).toContain('0900 000 111');
+    expect(v.items[2]!.tel).toBe('0900000111');
+    expect(checkoutTrustStrip({ enabled: true, returnWindowDays: 3, hotline: 'x' })!.items[2]!.tel).toBeUndefined();
   });
 
   it('đổi trả tắt (0 ngày) bỏ dòng đổi trả; hotline trống bỏ dòng hotline; chưa biết số ngày thì nói chung không điền số', () => {

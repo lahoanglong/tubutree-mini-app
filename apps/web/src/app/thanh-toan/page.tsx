@@ -16,6 +16,7 @@ import { browserStorage } from '@/lib/recently-viewed';
 import { syncHomeHintCookie } from '@/lib/home-hint-cookie';
 import { useAuthPhase } from '@/lib/auth-phase';
 import { OrderConsent } from '@/components/order-consent';
+import { CheckoutTrust } from '@/components/checkout/trust-strip';
 import { OrderZaloConsentRow, useOrderZaloConsent } from '@/components/checkout/order-zalo';
 import { AddressPicker } from '@/components/checkout/address-picker';
 import { OrderSuccessLazy, TransferPreviewLazy, preloadCheckoutPanels, warmBankPayment } from '@/components/checkout/checkout-panels-lazy';
@@ -1265,14 +1266,7 @@ export default function CheckoutPage() {
           <p role="status" className="sr-only">
             {recalculating ? fillCopy('checkout.recalculating') : ''}
           </p>
-          {vatNote && <p data-ds="checkout-vat-note" className="mt-1 text-caption text-[color:var(--color-text-secondary)]">{vatNote}</p>}
-          {trustStrip && (
-            <ul role="list" data-ds="checkout-trust-strip" aria-label={trustStrip.groupAria} className="mt-2 flex flex-wrap gap-x-3 gap-y-0.5 text-caption text-[color:var(--color-text-secondary)]">
-              {trustStrip.items.map((it) => (
-                <li key={it.key}>{it.text}</li>
-              ))}
-            </ul>
-          )}
+          <CheckoutTrust vatNote={vatNote} strip={trustStrip} className="lg:hidden" />
           {quote && quote.pointsEarned > 0 && (
             <p className="mt-1 flex items-center gap-1 text-caption text-success-fg">
               <Sprout size={13} aria-hidden="true" />
@@ -1304,6 +1298,7 @@ export default function CheckoutPage() {
             <span>Tổng cộng</span>
             <span className={`tabular-nums ${recalculating ? RECALC_DIM : ''}`}>{totalText}</span>
           </div>
+          <CheckoutTrust vatNote={vatNote} strip={trustStrip} className="mb-3 hidden lg:block" />
           {zalo.view && <OrderZaloConsentRow phone={zalo.view.phone} checked={zalo.checked === true} onChange={zalo.setPicked} recipient={zalo.recipient} />}
           <OrderConsent className="hidden lg:block" />
           <button

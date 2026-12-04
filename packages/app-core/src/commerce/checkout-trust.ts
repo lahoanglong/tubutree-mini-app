@@ -7,7 +7,8 @@ import { fillCopy } from '../shop-copy';
  */
 export interface CheckoutTrustView {
   groupAria: string;
-  items: { key: 'returns' | 'inspect' | 'hotline'; text: string }[];
+  /** `tel`: số đã lọc còn chữ số/dấu + để gọi; chỉ dòng hotline có, và chỉ khi chuỗi có chữ số. */
+  items: { key: 'returns' | 'inspect' | 'hotline'; text: string; tel?: string }[];
 }
 
 export interface CheckoutTrustInput {
@@ -26,7 +27,8 @@ export function checkoutTrustStrip({ enabled, returnWindowDays, hotline }: Check
   if (returns) items.push({ key: 'returns', text: returns });
   items.push({ key: 'inspect', text: fillCopy('checkout.trust.inspect') });
   const phone = typeof hotline === 'string' ? hotline.trim() : '';
-  if (phone) items.push({ key: 'hotline', text: fillCopy('checkout.trust.hotline', { phone }) });
+  const tel = phone.replace(/[^\d+]/g, '');
+  if (phone) items.push({ key: 'hotline', text: fillCopy('checkout.trust.hotline', { phone }), ...(/\d/.test(tel) ? { tel } : {}) });
   return { groupAria: fillCopy('checkout.trust.groupAria'), items };
 }
 
