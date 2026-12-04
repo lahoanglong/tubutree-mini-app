@@ -261,6 +261,7 @@ const RULES: Record<string, (key: string, v: unknown) => void> = {
   'web.guest_checkout_enabled': assertBoolean,
   'catalog.pdp_compare_enabled': assertBoolean,
   'coupons.claim_expiry_notice_enabled': assertBoolean,
+  'brands.follow_digest_enabled': assertBoolean,
   'checkout.gift_wrap_enabled': assertBoolean,
   // Chưa có dòng seed: API mặc định bật (ẩn) khi khoá chưa có; công tắc ở tab Cấu hình tạo dòng ở lần lưu đầu.
   'miniapp.hide_restricted_products': assertBoolean,

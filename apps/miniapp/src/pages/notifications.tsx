@@ -75,7 +75,7 @@ function notificationIcon(code: string): LucideIcon {
   if (code.startsWith('REORDER_REMINDER')) return Repeat;
   if (code === 'REVIEW_REQUEST') return Star;
   if (code.startsWith('FLASH')) return Zap;
-  if (code === 'PRICE_DROP_ALERT') return Tag;
+  if (code === 'PRICE_DROP_ALERT' || code === 'BRAND_FOLLOW_DIGEST') return Tag;
   if (code === 'CART_ABANDONED') return ShoppingBag;
   if (code.startsWith('GAME_')) return Leaf;
   if (code.startsWith('GROUP_BUY_')) return Users;

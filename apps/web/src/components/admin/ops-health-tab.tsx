@@ -267,6 +267,7 @@ export const CRON_JOB_LABELS: Record<string, string> = {
   'RemarketingService.sendCartAbandonReminders': 'Nhắc khách có giỏ hàng bỏ quên',
   'RemarketingService.sendVoucherExpiryReminders': 'Nhắc khách mã giảm giá sắp hết hạn',
   'CouponClaimExpiryService.sendClaimExpiryNotices': 'Nhắc mã đã lưu sắp hết hạn (chỉ trong app)',
+  'BrandFollowDigestService.sendDigests': 'Bản tin nhãn khách theo dõi: món mới, đang giảm giá (chỉ trong app)',
   'ReviewInviteService.sendReviewInvites': 'Mời khách đánh giá (10 giờ và 19 giờ)',
   'LoyaltyExpiryService.expirePoints': 'Thu hồi điểm đã hết hạn',
   'LoyaltyExpiryService.remindExpiringPoints': 'Nhắc khách điểm sắp hết hạn',

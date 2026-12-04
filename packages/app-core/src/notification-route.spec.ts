@@ -12,6 +12,13 @@ function seededCodes(): string[] {
   return [...seed.matchAll(/\{\s*id:\s*'nt-[^']*',\s*code:\s*'([A-Z0-9_]+)'/g)].map((m) => m[1]!);
 }
 
+function seededBody(code: string): string {
+  const seed = readFileSync(fileURLToPath(new URL('../../../apps/api/prisma/seed.ts', import.meta.url)), 'utf8');
+  const m = new RegExp(`code:\\s*'${code}',\\s*channel:\\s*'[A-Z]+',\\s*bodyTemplate:\\s*'((?:[^'\\\\]|\\\\.)*)'`).exec(seed);
+  expect(m, `mẫu ${code} trong seed`).not.toBeNull();
+  return m![1]!;
+}
+
 // Tin chỉ gửi cho admin/vận hành: không phải "tin của khách", tiêu đề riêng được kiểm ở ca khác.
 const NOT_FOR_CUSTOMERS = (code: string) => code.startsWith('OPS_') || ['ACCOUNT_DELETION_REQUESTED', 'DEALER_CREDIT_PAYMENT_REPORTED', 'DEALER_REWARD_CLAIM_NEW'].includes(code);
 
@@ -39,6 +46,7 @@ describe('notificationTitle', () => {
     ['GAME_TREE_THIRSTY', 'Vườn Xanh'],
     ['CART_ABANDONED', 'Giỏ hàng của bạn'],
     ['PRICE_DROP_ALERT', 'Giảm giá'],
+    ['BRAND_FOLLOW_DIGEST', 'Thương hiệu bạn theo dõi'],
     ['GROUP_BUY_SUCCESS', 'Mua chung'],
     ['GROUP_BUY_FAILED', 'Mua chung'],
     ['REVIEW_REQUEST', 'Mời đánh giá'],
@@ -262,7 +270,7 @@ describe('notificationGroup (tubu-w135)', () => {
   it.each([
     ['ORDER_CONFIRMED', 'orders'], ['ORDER_SHIPPING', 'orders'], ['ORDER_DELIVERED', 'orders'], ['RETURN_APPROVED', 'orders'], ['REFUND_PAID', 'orders'],
     ['INVOICE_ISSUED', 'orders'], ['SUBSCRIPTION_RENEWED', 'orders'], ['GROUP_BUY_FILLED', 'orders'], ['MERCHANT_ORDER_CANCELLED_BY_SELLER', 'orders'],
-    ['BIRTHDAY_VOUCHER', 'promo'], ['WELCOME_VOUCHER', 'promo'], ['FLASH_SALE_START', 'promo'], ['PRICE_DROP_ALERT', 'promo'], ['RESTOCK_AVAILABLE', 'promo'],
+    ['BIRTHDAY_VOUCHER', 'promo'], ['WELCOME_VOUCHER', 'promo'], ['FLASH_SALE_START', 'promo'], ['PRICE_DROP_ALERT', 'promo'], ['BRAND_FOLLOW_DIGEST', 'promo'], ['RESTOCK_AVAILABLE', 'promo'],
     ['CART_ABANDONED', 'promo'], ['REORDER_REMINDER', 'promo'],
     ['POINTS_EXPIRING', 'points'], ['XU_CONVERTED', 'points'], ['EXTERNAL_POINTS_CREDITED', 'points'], ['TIER_UPGRADED', 'points'], ['REFERRAL_REWARD_PAID', 'points'],
     ['COMMISSION_APPROVED', 'points'], ['CASHBACK_CREDITED', 'points'], ['GOODWILL_GIFT', 'points'],
@@ -277,3 +285,28 @@ describe('notificationGroup (tubu-w135)', () => {
     expect(NOTIFICATION_GROUP_TABS.every((t) => t.label.length > 0)).toBe(true);
   });
 });
+
+describe('BRAND_FOLLOW_DIGEST (W165): bản tin nhãn đã theo dõi', () => {
+  const payload = (data: Record<string, string>) => ({ data });
+  it('nội dung hiển thị không mở đầu bằng đúng chữ tiêu đề (Mini và web đã hiện tiêu đề ở mỗi hàng, trình đọc màn hình sẽ đọc lặp)', () => {
+    const rendered = seededBody('BRAND_FOLLOW_DIGEST').replace(/\{\{summary\}\}/g, 'Visante có 2 món mới và 1 món đang giảm giá');
+    const title = notificationTitle('BRAND_FOLLOW_DIGEST');
+    expect(title).toBe('Thương hiệu bạn theo dõi');
+    expect(rendered).toBe('Visante có 2 món mới và 1 món đang giảm giá. Xem ngay nhé 💚');
+    expect(rendered.replace(/^[^\p{L}\p{N}]+/u, '').toLowerCase().startsWith(title.toLowerCase())).toBe(false);
+  });
+
+  it('một nhãn (có brand_slug): nút "Xem thương hiệu" tới trang thương hiệu ở cả Mini và web, slug được mã hoá', () => {
+    for (const ctx of [mini, web]) {
+      const a = notificationAction('BRAND_FOLLOW_DIGEST', payload({ brand_slug: 'ten nhãn/lạ' }).data, ctx) as NotificationAction & { kind: 'link' };
+      expect(a).toMatchObject({ kind: 'link', label: 'Xem thương hiệu' });
+      expect(a.to).toBe('/brand/ten%20nh%C3%A3n%2Fl%E1%BA%A1');
+    }
+  });
+
+  it('nhiều nhãn (không có brand_slug): về Trang chủ, không chọn thay khách', () => {
+    const a = notificationAction('BRAND_FOLLOW_DIGEST', {}, mini) as NotificationAction & { kind: 'link' };
+    expect(a).toMatchObject({ kind: 'link', label: 'Xem Trang chủ', to: '/' });
+  });
+});
+
