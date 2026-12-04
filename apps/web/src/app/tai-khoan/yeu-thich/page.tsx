@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { restockWatchIndex, wishlistFilterView, wishlistRestockView, type WishlistFilterKey } from '@tubutree/app-core/commerce/wishlist-filter';
+import { wishlistSavedPriceLabel } from '@tubutree/app-core/commerce/wishlist-saved-price';
 import { fillCopy } from '@tubutree/app-core/shop-copy';
 import { wishlistQuery } from '@tubutree/app-core/queries/wishlist';
 import { Chip, EmptyState as FilterEmptyState, ProductGrid, ScrollRow } from '@/components/mini';
@@ -135,7 +136,7 @@ export default function WishlistPage() {
             <ProductGrid
               items={filterView.items}
               variant="grid"
-              noteOf={(p) => (wishlistRestockView(p, restockQ.data, watch).kind === 'waiting' ? fillCopy('wishlist.restock.waiting') : undefined)}
+              noteOf={(p) => (wishlistRestockView(p, restockQ.data, watch).kind === 'waiting' ? fillCopy('wishlist.restock.waiting') : (wishlistSavedPriceLabel(p) ?? undefined))}
               renderImageOverlay={(p) => {
                 if (p.inStock !== false) return buttonFor(p);
                 const view = wishlistRestockView(p, restockQ.data, watch);

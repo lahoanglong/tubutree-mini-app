@@ -923,6 +923,7 @@ export const SHOP_COPY_MAX: Record<string, number | null> = {
   'wishlist.filter.restock': 12,
   'wishlist.empty.restock': 60,
   'wishlist.restock.waiting': 16,
+  'wishlist.saved.drop': 24,
   'wishlist.restock.bell': null,
   // Cộng đồng: khung hướng dẫn ở cột phụ (tiêu đề một dòng; ba mẹo, mỗi mẹo tối đa hai dòng ở cột 4/12 của khung 1200)
   'community.guideTitle': 24,

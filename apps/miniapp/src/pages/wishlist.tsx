@@ -5,6 +5,7 @@ import { ShoppingCart } from 'lucide-react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { QUICK_ADD_SOLD_OUT, quickAddPlan } from '@tubutree/app-core/quick-add';
 import { restockWatchIndex, wishlistFilterView, wishlistRestockView, type WishlistFilterKey } from '@tubutree/app-core/commerce/wishlist-filter';
+import { wishlistSavedPriceLabel } from '@tubutree/app-core/commerce/wishlist-saved-price';
 import { fillCopy } from '@tubutree/app-core/shop-copy';
 import { getWishlist } from '../services/wishlist-api';
 import { addToCart, fetchActiveFlashSales, fetchProduct, getCart, type ProductCard as ProductCardData, type VariationDetail } from '../services/shop-api';
@@ -215,7 +216,7 @@ export default function WishlistPage() {
                 <ProductGrid
                   items={filterView.items}
                   variant="grid"
-                  noteOf={(p) => (wishlistRestockView(p, restockQ.data, watch).kind === 'waiting' ? fillCopy('wishlist.restock.waiting') : undefined)}
+                  noteOf={(p) => (wishlistRestockView(p, restockQ.data, watch).kind === 'waiting' ? fillCopy('wishlist.restock.waiting') : (wishlistSavedPriceLabel(p) ?? undefined))}
                   renderImageOverlay={(p) => {
                     if (p.inStock !== false) return <QuickAddButton name={p.name} busy={busyId === p.id} onPress={(source) => void quickAdd(p, source)} />;
                     const view = wishlistRestockView(p, restockQ.data, watch);

@@ -290,6 +290,14 @@ export const FEATURE_FLAGS: FeatureFlag[] = [
     offWarning: 'Thẻ nhắc biến mất khỏi hộp thông báo. Tin mời đánh giá gửi theo giờ (REVIEW_REQUEST) không bị ảnh hưởng.',
   },
   {
+    key: 'wishlist.saved_price_enabled',
+    label: 'Nhãn "Giảm … từ khi bạn lưu" ở tab Yêu thích',
+    description: 'Tab Yêu thích (Mini App và web) hiện dòng "Giảm X% từ khi bạn lưu" dưới giá món khi giá đang bán thấp hơn giá lúc khách bấm lưu từ 3% trở lên. Chỉ tính cho món lưu SAU khi tính năng này lên (món lưu trước đó không có giá lúc lưu nên không có nhãn). Không gửi tin nào ra ngoài app.',
+    fallback: false,
+    onWarning: 'Khách có món yêu thích đã giảm từ 3% so với lúc lưu sẽ thấy nhãn dưới giá. Món lưu trước đây không có nhãn.',
+    offWarning: 'Nhãn biến mất khỏi tab Yêu thích. Giá lúc lưu vẫn được ghi sẵn cho khách lưu món mới.',
+  },
+  {
     key: 'cart.waiting_card_enabled',
     label: 'Thẻ "Giỏ hàng đang chờ bạn" trong hộp thông báo',
     description: 'Hộp thông báo (Mini App và web) hiện một thẻ ở đầu danh sách khi giỏ của khách còn món, không đổi từ 2 giờ và chưa quá 14 ngày: nêu số món, tên vài món và nút "Xem giỏ". Giỏ lưu theo tài khoản nên món thêm ở web hay Mini App đều hiện. Chỉ tính tại chỗ khi khách mở hộp thông báo, KHÔNG gửi Zalo, email hay SMS (tin nhắc ngoài app là việc của cờ remarketing).',

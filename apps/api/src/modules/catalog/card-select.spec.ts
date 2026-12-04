@@ -121,7 +121,7 @@ describe('đường thẻ sản phẩm của khách không đọc cột nặng (
 
   it('wishlist.list', async () => {
     const { prisma, calls } = fakePrisma(cards, { wishlist: { findMany: jest.fn().mockResolvedValue([{ productId: 'a' }, { productId: 'b' }]) } });
-    await new WishlistService(prisma).list('u1');
+    await new WishlistService(prisma, { get: jest.fn().mockResolvedValue(false) } as unknown as SystemConfigService).list('u1');
     expectLean(calls);
   });
 
@@ -177,7 +177,7 @@ describe('thẻ sản phẩm không mang số tồn ra ngoài (Smart Stock, tồ
 
   it('wishlist.list: chỉ còn cờ inStock', async () => {
     const { prisma } = fakePrisma(virtual, { wishlist: { findMany: jest.fn().mockResolvedValue([{ productId: 'a' }, { productId: 'b' }]) } });
-    const out = await new WishlistService(prisma).list('u1');
+    const out = await new WishlistService(prisma, { get: jest.fn().mockResolvedValue(false) } as unknown as SystemConfigService).list('u1');
     noStock(out);
     expect(out.map((c) => [c.id, c.inStock])).toEqual([['a', true], ['b', false]]);
   });

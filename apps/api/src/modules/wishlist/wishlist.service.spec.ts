@@ -1,6 +1,9 @@
 import { NotFoundException } from '@nestjs/common';
 import { WishlistService } from './wishlist.service';
 import type { PrismaService } from '../../prisma/prisma.service';
+import type { SystemConfigService } from '../system-config/system-config.service';
+
+const cfg = (on = false) => ({ get: jest.fn().mockResolvedValue(on) }) as unknown as SystemConfigService;
 
 const variation = (stock: number) => ({ id: 'v1', sku: 'SKU', retailPrice: 100000, salePrice: null, stock });
 const product = (id: string, opts: { stock?: number } = {}) => ({
@@ -30,7 +33,7 @@ describe('WishlistService.list', () => {
       product: { findMany: jest.fn().mockResolvedValue([product('p2'), product('p1')]) },
     } as unknown as PrismaService;
 
-    const svc = new WishlistService(prisma);
+    const svc = new WishlistService(prisma, cfg());
     const result = await svc.list('user1');
 
     expect(result.map((p) => p.id)).toEqual(['p1', 'p2']); // theo thứ tự wishlist, không theo product.findMany
@@ -42,7 +45,7 @@ describe('WishlistService.list', () => {
       wishlist: { findMany: jest.fn().mockResolvedValue([]) },
       product: { findMany: jest.fn() },
     } as unknown as PrismaService;
-    const svc = new WishlistService(prisma);
+    const svc = new WishlistService(prisma, cfg());
     const result = await svc.list('user1');
     expect(result).toEqual([]);
     expect((prisma.product.findMany as jest.Mock)).not.toHaveBeenCalled();
@@ -53,7 +56,7 @@ describe('WishlistService.list', () => {
       wishlist: { findMany: jest.fn().mockResolvedValue([{ productId: 'p1' }]) },
       product: { findMany: jest.fn().mockResolvedValue([product('p1', { stock: 0 })]) },
     } as unknown as PrismaService;
-    const svc = new WishlistService(prisma);
+    const svc = new WishlistService(prisma, cfg());
     const result = await svc.list('user1');
     expect(result[0]!.inStock).toBe(false);
   });
@@ -67,7 +70,7 @@ describe('WishlistService.list', () => {
         ]),
       },
     } as unknown as PrismaService;
-    const svc = new WishlistService(prisma);
+    const svc = new WishlistService(prisma, cfg());
     const result = await svc.list('user1');
     expect(result[0]).toMatchObject({ ratingAvg: 4.5, reviewCount: 12, sold: 10 });
   });
@@ -77,7 +80,7 @@ describe('WishlistService.list', () => {
       wishlist: { findMany: jest.fn().mockResolvedValue([{ productId: 'p1' }]) },
       product: { findMany: jest.fn().mockResolvedValue([{ ...product('p1'), createdAt: new Date('2026-10-20T03:00:00.000Z') }]) },
     } as unknown as PrismaService;
-    const result = await new WishlistService(prisma).list('user1');
+    const result = await new WishlistService(prisma, cfg()).list('user1');
     expect(result[0]!.createdAt).toBe('2026-10-20T03:00:00.000Z');
   });
 
@@ -98,7 +101,7 @@ describe('WishlistService.list', () => {
         ]),
       },
     } as unknown as PrismaService;
-    const result = await new WishlistService(prisma).list('user1');
+    const result = await new WishlistService(prisma, cfg()).list('user1');
     expect(result[0]).toMatchObject({ basePrice: 180000, salePrice: 159000 });
   });
 });
@@ -109,7 +112,7 @@ describe('WishlistService.ids', () => {
       wishlist: { findMany: jest.fn().mockResolvedValue([{ productId: 'p1' }, { productId: 'pX' }]) },
       product: { findMany: jest.fn().mockResolvedValue([{ id: 'p1' }]) }, // pX đã bị ẩn/xóa
     } as unknown as PrismaService;
-    const svc = new WishlistService(prisma);
+    const svc = new WishlistService(prisma, cfg());
     const result = await svc.ids('user1');
     expect(result).toEqual(['p1']);
   });
@@ -119,7 +122,7 @@ describe('WishlistService.ids', () => {
       wishlist: { findMany: jest.fn().mockResolvedValue([]) },
       product: { findMany: jest.fn() },
     } as unknown as PrismaService;
-    const svc = new WishlistService(prisma);
+    const svc = new WishlistService(prisma, cfg());
     const result = await svc.ids('user1');
     expect(result).toEqual([]);
     expect((prisma.product.findMany as jest.Mock)).not.toHaveBeenCalled();
@@ -133,11 +136,11 @@ describe('WishlistService.add', () => {
       product: { findUnique: jest.fn().mockResolvedValue({ id: 'p1', isActive: true }) },
       wishlist: { upsert },
     } as unknown as PrismaService;
-    const out = await new WishlistService(prisma).add('user1', 'p1');
+    const out = await new WishlistService(prisma, cfg()).add('user1', 'p1');
     expect(out).toEqual({ ok: true });
     expect(upsert).toHaveBeenCalledWith({
       where: { userId_productId: { userId: 'user1', productId: 'p1' } },
-      create: { userId: 'user1', productId: 'p1' },
+      create: { userId: 'user1', productId: 'p1', priceAtSave: null },
       update: {},
     });
   });
@@ -150,7 +153,7 @@ describe('WishlistService.add', () => {
       product: { findUnique: jest.fn().mockResolvedValue({ id: 'p1', isActive: true }) },
       wishlist: { upsert },
     } as unknown as PrismaService;
-    await expect(new WishlistService(prisma).add('user1', 'p1')).resolves.toEqual({ ok: true });
+    await expect(new WishlistService(prisma, cfg()).add('user1', 'p1')).resolves.toEqual({ ok: true });
   });
 
   it('lỗi DB khác P2002 vẫn nổi lên (không nuốt lỗi thật)', async () => {
@@ -159,7 +162,7 @@ describe('WishlistService.add', () => {
       product: { findUnique: jest.fn().mockResolvedValue({ id: 'p1', isActive: true }) },
       wishlist: { upsert },
     } as unknown as PrismaService;
-    await expect(new WishlistService(prisma).add('user1', 'p1')).rejects.toThrow('connection lost');
+    await expect(new WishlistService(prisma, cfg()).add('user1', 'p1')).rejects.toThrow('connection lost');
   });
 
   it('sản phẩm không tồn tại → NotFound, không tạo wishlist row rác', async () => {
@@ -168,7 +171,7 @@ describe('WishlistService.add', () => {
       product: { findUnique: jest.fn().mockResolvedValue(null) },
       wishlist: { upsert },
     } as unknown as PrismaService;
-    await expect(new WishlistService(prisma).add('user1', 'ghost')).rejects.toBeInstanceOf(NotFoundException);
+    await expect(new WishlistService(prisma, cfg()).add('user1', 'ghost')).rejects.toBeInstanceOf(NotFoundException);
     expect(upsert).not.toHaveBeenCalled();
   });
 
@@ -178,7 +181,73 @@ describe('WishlistService.add', () => {
       product: { findUnique: jest.fn().mockResolvedValue({ id: 'p1', isActive: false }) },
       wishlist: { upsert },
     } as unknown as PrismaService;
-    await expect(new WishlistService(prisma).add('user1', 'p1')).rejects.toBeInstanceOf(NotFoundException);
+    await expect(new WishlistService(prisma, cfg()).add('user1', 'p1')).rejects.toBeInstanceOf(NotFoundException);
     expect(upsert).not.toHaveBeenCalled();
+  });
+});
+
+describe('WishlistService.add — giá lúc lưu (W166)', () => {
+  const v = (retailPrice: number, salePrice: number | null = null) => ({ retailPrice, salePrice });
+  const run = async (variations: ReturnType<typeof v>[] | undefined) => {
+    const upsert = jest.fn().mockResolvedValue({});
+    const findUnique = jest.fn().mockResolvedValue({ id: 'p1', isActive: true, variations });
+    const prisma = { product: { findUnique }, wishlist: { upsert } } as unknown as PrismaService;
+    await new WishlistService(prisma, cfg()).add('user1', 'p1');
+    return { upsert, findUnique };
+  };
+
+  it('máy chủ tự tính: giá đang bán thấp nhất (salePrice ưu tiên) của các phân loại', async () => {
+    const { upsert } = await run([v(300000), v(180000, 159000), v(200000)]);
+    expect(upsert.mock.calls[0][0].create.priceAtSave).toBe(159000);
+  });
+
+  it('dòng đã có thì update rỗng: giữ mốc cũ, không ghi đè', async () => {
+    const { upsert } = await run([v(100000)]);
+    expect(upsert.mock.calls[0][0].update).toEqual({});
+  });
+
+  it('giá lỗi (≤ 1.000đ) không thành mốc', async () => {
+    const { upsert } = await run([v(1000), v(500, 400)]);
+    expect(upsert.mock.calls[0][0].create.priceAtSave).toBeNull();
+  });
+
+  it('bỏ giá lỗi nhưng vẫn lấy giá hợp lệ còn lại', async () => {
+    const { upsert } = await run([v(500), v(120000)]);
+    expect(upsert.mock.calls[0][0].create.priceAtSave).toBe(120000);
+  });
+
+  it('không có phân loại → mốc null', async () => {
+    const { upsert } = await run([]);
+    expect(upsert.mock.calls[0][0].create.priceAtSave).toBeNull();
+  });
+
+  it('chỉ đọc phân loại bán công khai (PUBLIC_VARIATION_WHERE), không đọc mốc từ client', async () => {
+    const { findUnique } = await run([v(100000)]);
+    expect(findUnique.mock.calls[0][0].select.variations.where).toMatchObject({ isActive: true });
+  });
+});
+
+describe('WishlistService.list — savedPrice (W166)', () => {
+  const mk = (on: boolean, priceAtSave: number | null) => {
+    const prisma = {
+      wishlist: { findMany: jest.fn().mockResolvedValue([{ productId: 'p1', priceAtSave }]) },
+      product: { findMany: jest.fn().mockResolvedValue([product('p1')]) },
+    } as unknown as PrismaService;
+    return new WishlistService(prisma, cfg(on));
+  };
+
+  it('cờ tắt: không có trường savedPrice', async () => {
+    const r = await mk(false, 150000).list('user1');
+    expect(r[0]).not.toHaveProperty('savedPrice');
+  });
+
+  it('cờ bật: savedPrice = giá đã lưu', async () => {
+    const r = await mk(true, 150000).list('user1');
+    expect(r[0]).toMatchObject({ savedPrice: 150000 });
+  });
+
+  it('cờ bật nhưng dòng cũ chưa có mốc: savedPrice null', async () => {
+    const r = await mk(true, null).list('user1');
+    expect(r[0]).toMatchObject({ savedPrice: null });
   });
 });

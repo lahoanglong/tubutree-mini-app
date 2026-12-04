@@ -880,6 +880,8 @@ export const SHOP_COPY: Record<string, string> = {
   'wishlist.filter.restock': 'Chờ hàng về',
   'wishlist.empty.restock': 'Chưa có sản phẩm nào đang chờ hàng về',
   'wishlist.restock.waiting': 'Đang chờ hàng về',
+  // Dòng ghi chú của thẻ Yêu thích (cờ wishlist.saved_price_enabled): chỉ khi giá giảm ≥ 3% so với lúc khách lưu; không bao giờ nêu giá tăng.
+  'wishlist.saved.drop': 'Giảm {pct}% từ khi bạn lưu',
   'wishlist.restock.bell': 'Báo khi {name} có hàng',
   // Cộng đồng: khung hướng dẫn ở cột phụ bên phải trang web từ lg (`app/cong-dong/feed-shell.tsx`); điện thoại và Mini App không có cột này.
   'community.guideTitle': 'Cách dùng cộng đồng',

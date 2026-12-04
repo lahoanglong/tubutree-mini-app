@@ -39,6 +39,8 @@ export interface ProductCard {
   fulfiller?: ProductFulfiller;
   /** API tính theo ngưỡng `catalog.loved_*` (sao, số đánh giá, đã bán) cho nhãn "Được yêu thích"; thiếu → không nhãn. */
   isLoved?: boolean;
+  /** Giá đang bán lúc khách lưu yêu thích; chỉ có ở `GET /me/wishlist` khi cờ `wishlist.saved_price_enabled` bật. null = dòng lưu trước khi có mốc. */
+  savedPrice?: number | null;
 }
 
 export interface VariationDetail {
