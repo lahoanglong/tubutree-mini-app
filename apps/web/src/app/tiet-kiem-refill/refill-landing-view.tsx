@@ -16,6 +16,7 @@ import { PageHeader } from '@/components/ui/page-header';
 import { trackWebEvent } from '@/lib/analytics';
 import { coreHttp } from '@/lib/core-http';
 import { loadErrorText } from '@/lib/error-text';
+import { formatVnd } from '@/lib/format-vnd';
 
 const GRID = 'grid grid-cols-1 gap-3 md:grid-cols-2 md:gap-4';
 const addButtonOf = (i: number) => document.querySelector(`[data-refill-row="${i}"] [data-testid="pdp-refill-add"]`);
@@ -26,7 +27,7 @@ const addButtonOf = (i: number) => document.querySelector(`[data-refill-row="${i
  * `refill_swap_shown` ghi một lần mỗi lượt xem có thẻ, `refill_swap_applied` mỗi lần thêm (surface `landing`).
  * Khách có gói định kỳ đang chạy của một gói Refill thấy thẻ "Kỳ Refill tới" (ngày giao, giá định kỳ so giá lẻ, dời +7 ngày một chạm) trên danh sách.
  */
-export default function RefillLandingView({ initial, initialFetchedAt }: { initial?: RefillLandingDTO; initialFetchedAt?: number }) {
+export default function RefillLandingView({ initial, initialFetchedAt, compact = false }: { initial?: RefillLandingDTO; initialFetchedAt?: number; compact?: boolean }) {
   const query = refillLandingQuery(coreHttp);
   const q = useQuery({ ...query, ...(initial ? { initialData: initial, initialDataUpdatedAt: initialFetchedAt } : {}) });
   const rows = refillLandingRows(q.data);
@@ -63,12 +64,15 @@ export default function RefillLandingView({ initial, initialFetchedAt }: { initi
             <ul className={`${GRID} tabular-nums`} style={{ listStyle: 'none', margin: 0, padding: 0 }}>
               {rows.map((row, i) => (
                 <li key={row.key} data-refill-row={i} data-testid="refill-landing-row" style={{ minWidth: 0 }}>
-                  <Text variant="caption" tone="secondary" as="p" className="truncate" data-testid="refill-landing-bottle">
-                    {refillLandingBottleCaption(row)}
-                  </Text>
+                  {!compact && (
+                    <Text variant="caption" tone="secondary" as="p" className="truncate" data-testid="refill-landing-bottle">
+                      {refillLandingBottleCaption(row)}
+                    </Text>
+                  )}
                   <PdpRefillOffer
                     view={row.view}
                     surface="landing"
+                    compactLine={compact ? `${refillLandingBottleCaption(row)} · ${formatVnd(row.view.price)}` : undefined}
                     busy={busy === row.view.variationId}
                     blocked={busy !== null && busy !== row.view.variationId}
                     onAdd={(v) => refill.add(v, addButtonOf(i))}
