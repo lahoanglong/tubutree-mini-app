@@ -18,9 +18,10 @@ const OTP_LENGTH = 6;
 const DEFAULT_TTL_SEC = 600;
 // Gửi qua Zalo có thể chậm (tra số, mời kết bạn): chờ lâu hơn mức chung để khách không thấy "quá lâu" trong khi mã vẫn đang tới.
 const OTP_REQUEST_TIMEOUT_MS = 35_000;
-// Khớp luật máy chủ (0 / 84 / +84 rồi 9 số, số đầu sau mã không phải 0); máy chủ vẫn là bên quyết định cuối.
-const PHONE_SHAPE = /^(?:0|\+?84)[1-9]\d{8}$/;
-const OTP_FAILURES = new Set(['PHONE_OTP_WRONG', 'PHONE_OTP_LOCKED', 'PHONE_OTP_EXPIRED', 'PHONE_OTP_OTHER_BROWSER']);
+// Khớp luật máy chủ (0 / 84 / +84 rồi đầu số di động 3/5/7/8/9 và 8 số); máy chủ vẫn là bên quyết định cuối.
+const PHONE_SHAPE = /^(?:0|\+?84)[35789]\d{8}$/;
+// Gồm cả 403/409 sau khi mã đã được dùng: mã đó hết giá trị, giữ ô cũ chỉ khiến bấm lần hai đổi câu hướng dẫn thành "mã hết hạn".
+const OTP_FAILURES = new Set(['PHONE_OTP_WRONG', 'PHONE_OTP_LOCKED', 'PHONE_OTP_EXPIRED', 'PHONE_OTP_OTHER_BROWSER', 'PHONE_LOGIN_NOT_ALLOWED', 'PHONE_IN_USE_UNVERIFIED']);
 const OTP_FIELD = `${ui.field.replace('text-sm', 'text-lg')} text-center font-semibold tracking-[0.4em] tabular-nums`;
 const OTP_FIELD_ERROR = `${ui.fieldError.replace('text-sm', 'text-lg')} text-center font-semibold tracking-[0.4em] tabular-nums`;
 
@@ -187,11 +188,11 @@ export function PhoneLoginForm({ onStart, onLoggedIn, captchaSiteKey }: { onStar
           </button>
           {errorLine}
           <p className="mt-2 text-xs text-stone-600">
-            {T.consent.replace('Chính sách bảo mật.', '')}
+            {T.consentBefore}
             <Link href="/chinh-sach/bao-mat" className="font-medium text-forest-700 underline underline-offset-2">
-              Chính sách bảo mật
+              {T.consentLink}
             </Link>
-            .
+            {T.consentAfter}
           </p>
         </form>
         {captchaBox}
@@ -213,7 +214,7 @@ export function PhoneLoginForm({ onStart, onLoggedIn, captchaSiteKey }: { onStar
               inputMode="numeric"
               autoComplete="one-time-code"
               pattern="[0-9]*"
-              maxLength={OTP_LENGTH}
+              // Không đặt maxLength: dán nguyên tin Zalo ("Mã … là 123456, …") sẽ bị cắt 6 ký tự đầu trước khi lọc số; onCodeChange tự lấy 6 số đầu.
               value={code}
               onChange={(e) => onCodeChange(e.target.value)}
               aria-invalid={error ? true : undefined}

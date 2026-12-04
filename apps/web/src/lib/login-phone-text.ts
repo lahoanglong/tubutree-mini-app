@@ -15,8 +15,11 @@ export const loginPhoneText = {
   phonePlaceholder: '0912 345 678',
   codeLabel: 'Mã đăng nhập',
   changePhone: 'Đổi số',
-  consent:
-    'Khi bấm gửi mã, bạn đồng ý để Tubu Tree dùng số điện thoại này để tìm tài khoản Zalo, gửi lời mời kết bạn và mã xác thực đăng nhập, theo Chính sách bảo mật.',
+  /** Câu đồng ý: ghép consentBefore + liên kết consentLink + consentAfter (sửa chữ không làm vỡ liên kết). */
+  consentBefore:
+    'Khi bấm gửi mã, bạn đồng ý để Tubu Tree dùng số điện thoại này để tìm tài khoản Zalo, gửi lời mời kết bạn và mã xác thực đăng nhập, theo ',
+  consentLink: 'Chính sách bảo mật',
+  consentAfter: '.',
   sendFailed: 'Chưa gửi được mã qua Zalo tới số này. Bạn thử lại sau ít phút, hoặc đăng nhập bằng Google hoặc Email nhé.',
   phoneEmpty: 'Bạn nhập số điện thoại để nhận mã đăng nhập nhé.',
   phoneInvalid: 'Số điện thoại chưa đúng. Bạn nhập 10 số, bắt đầu bằng 0 (hoặc +84) nhé.',

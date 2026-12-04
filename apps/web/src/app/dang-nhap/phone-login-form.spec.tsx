@@ -90,7 +90,9 @@ describe('chữ đăng nhập SĐT (chờ chủ duyệt): chốt nguyên văn', 
         "changePhone": "Đổi số",
         "codeLabel": "Mã đăng nhập",
         "codeShort": "Mã gồm 6 chữ số Tubu Tree gửi qua Zalo.",
-        "consent": "Khi bấm gửi mã, bạn đồng ý để Tubu Tree dùng số điện thoại này để tìm tài khoản Zalo, gửi lời mời kết bạn và mã xác thực đăng nhập, theo Chính sách bảo mật.",
+        "consentAfter": ".",
+        "consentBefore": "Khi bấm gửi mã, bạn đồng ý để Tubu Tree dùng số điện thoại này để tìm tài khoản Zalo, gửi lời mời kết bạn và mã xác thực đăng nhập, theo ",
+        "consentLink": "Chính sách bảo mật",
         "description": "Tubu Tree gửi mã đăng nhập qua Zalo tới số này. Nếu thấy lời mời kết bạn từ Tubu Tree, hãy đồng ý rồi bấm "Gửi lại mã" để nhận mã, sau đó nhập mã vào đây.",
         "phoneEmpty": "Bạn nhập số điện thoại để nhận mã đăng nhập nhé.",
         "phoneInvalid": "Số điện thoại chưa đúng. Bạn nhập 10 số, bắt đầu bằng 0 (hoặc +84) nhé.",
@@ -161,7 +163,7 @@ describe('/dang-nhap — form SĐT sau cờ (TB-29)', () => {
     expect(before(google, email)).toBe(true);
     expect(container.textContent).toContain(loginPhoneText.title);
     expect(container.textContent).toContain(loginPhoneText.description);
-    expect(container.textContent).toContain(loginPhoneText.consent);
+    expect(container.textContent).toContain(`${loginPhoneText.consentBefore}${loginPhoneText.consentLink}${loginPhoneText.consentAfter}`);
     expect(container.querySelector('a[href="/chinh-sach/bao-mat"]')).not.toBeNull();
   });
 
@@ -182,7 +184,7 @@ describe('/dang-nhap — form SĐT sau cờ (TB-29)', () => {
     click(byText(container, 'button', loginPhoneText.sendButton));
     await flush();
     expect(alertText(container)).toBe(loginPhoneText.phoneEmpty);
-    for (const bad of ['12345', '0012345678', '09123456789', 'abc', '+8501234567']) {
+    for (const bad of ['12345', '0012345678', '0212345678', '0612345678', '09123456789', 'abc', '+8501234567']) {
       typeInto(phoneInput(container), bad);
       click(byText(container, 'button', loginPhoneText.sendButton));
       await flush();
@@ -199,7 +201,7 @@ describe('/dang-nhap — form SĐT sau cờ (TB-29)', () => {
     await openCodeStep(container, ' +84 912 345 678 ');
     expect(mocks.apiFetch).toHaveBeenCalledWith('/auth/phone-otp/request', { method: 'POST', body: { phone: '+84912345678' }, auth: false, timeoutMs: 35_000 });
     const input = codeInput(container)!;
-    expect(input.getAttribute('maxlength')).toBe('6');
+    expect(input.hasAttribute('maxlength')).toBe(false);
     expect(container.querySelector(`label[for="${input.id}"]`)?.textContent).toBe(loginPhoneText.codeLabel);
     expect(container.textContent).toContain(`${loginPhoneText.sentTo(6)} 0912345678`);
     expect(container.textContent).toContain(loginPhoneText.ttlHint(10));
@@ -244,6 +246,30 @@ describe('/dang-nhap — form SĐT sau cờ (TB-29)', () => {
     expect(mocks.auth.loginWithPhoneOtp).toHaveBeenCalledTimes(1);
     expect(mocks.auth.loginWithPhoneOtp).toHaveBeenCalledWith('0912345678', '123456');
     expect((byText(container, 'button', loginPhoneText.verifying) as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it('dán nguyên tin Zalo: lấy 6 số đầu của mã rồi tự đăng nhập', async () => {
+    mocks.config.mockResolvedValue(ON);
+    mocks.apiFetch.mockResolvedValue(SENT);
+    const { container } = mount(<LoginPage />);
+    await flush();
+    await openCodeStep(container);
+    typeInto(codeInput(container), 'Mã đăng nhập Tubu Tree của bạn là 123456, dùng trong 10 phút. Không chia sẻ mã này với ai.');
+    await flush();
+    expect(mocks.auth.loginWithPhoneOtp).toHaveBeenCalledWith('0912345678', '123456');
+  });
+
+  it('403/409 sau khi nhập đúng mã: xoá ô, giữ nguyên câu hướng dẫn của API', async () => {
+    mocks.config.mockResolvedValue(ON);
+    mocks.apiFetch.mockResolvedValue(SENT);
+    mocks.auth.loginWithPhoneOtp.mockRejectedValue(new ApiError('Số này cần đăng nhập bằng Zalo.', 403, 'PHONE_LOGIN_NOT_ALLOWED'));
+    const { container } = mount(<LoginPage />);
+    await flush();
+    await openCodeStep(container);
+    typeInto(codeInput(container), '123456');
+    await flush();
+    expect(alertText(container)).toBe('Số này cần đăng nhập bằng Zalo.');
+    expect(codeInput(container)!.value).toBe('');
   });
 
   it('sai mã: câu của API, xoá ô, vẫn ở bước mã', async () => {
