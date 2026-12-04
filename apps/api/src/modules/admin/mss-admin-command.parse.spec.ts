@@ -101,6 +101,7 @@ describe('order.confirm_payment', () => {
     ['amount chuỗi', { amount: '250000' }],
     ['amount NaN', { amount: Number.NaN }],
     ['amount quá lớn', { amount: 1_000_000_001 }],
+    ['bank_ref có dấu phân cách và chữ giả mã GD', { amount: 1, bank_ref: '1 · Mã GD 999 (khoá mss-cmd-x)' }],
     ['bank_ref quá 100', { amount: 1, bank_ref: 'a'.repeat(101) }],
     ['khoá lạ', { amount: 1, extra: 1 }],
   ])('400 invalid_body: %s', (_n, params) => {

@@ -72,7 +72,8 @@ const confirmBody = z
       .object({
         /** Số tiền thực nhận (đồng), bắt buộc: Tubu so với tổng đơn, lệch thì 409. MSS không được để Tubu tự điền. */
         amount: z.number().int().min(1).max(1_000_000_000),
-        bank_ref: z.string().max(100).optional(),
+        // Chỉ chữ, số và . _ / -: bank_ref đi thẳng vào lịch sử đơn cạnh dấu vết khoá lệnh, không để chữ MSS giả một mã giao dịch hay dấu vết.
+        bank_ref: z.string().max(100).regex(/^\s*[A-Za-z0-9._/-]*\s*$/).optional(),
         note: z.string().max(MSS_NOTE_MAX).optional(),
       })
       .strict(),

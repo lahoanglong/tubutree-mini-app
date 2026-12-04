@@ -58,8 +58,8 @@ export class MssAdminCommandsService {
       throw err(403, 'payment_commands_disabled');
     }
     await this.assertActorAllowed(cmd);
-    // Dấu mốc để nhận ra dòng lịch sử đơn do CHÍNH lệnh này ghi (chừa 5 giây lệch đồng hồ giữa app và DB).
-    const startedAt = new Date(Date.now() - 5000);
+    // Dòng lịch sử đơn do CHÍNH lệnh này ghi phải tạo từ lúc này trở đi.
+    const startedAt = new Date();
 
     const replay = await this.replayIfSeen(cmd);
     if (replay) return replay;
@@ -68,6 +68,8 @@ export class MssAdminCommandsService {
     const claimed = await this.claim(cmd);
     if ('reply' in claimed) return claimed.reply;
     const rowId = claimed.id;
+    // Trạng thái đơn trước khi chạy: chỉ khi lệnh đổi trạng thái THỰC SỰ cần đổi (đang ở trạng thái khác) thì lỗi sau commit mới được coi là đã đổi.
+    const preStatus = cmd.command === 'order.status' ? await this.prisma.order.findUnique({ where: { code: cmd.orderCode }, select: { status: true } }).then((o) => o?.status, () => undefined) : undefined;
     let reply: MssCommandReply;
     try {
       reply = await this.run(cmd, user);
@@ -78,7 +80,7 @@ export class MssAdminCommandsService {
       }
       // Lỗi không phải HttpException có thể xảy ra SAU khi việc đã commit (đọc lại sau markPaid/setStatus): thấy dấu vết đã ghi thì
       // chốt lệnh là đã làm (changed:true + audit đúng) thay vì nhả khoá để lần gửi lại báo "đã có người làm rồi".
-      const landed = e instanceof HttpException ? null : await this.recoverLanded(cmd, user, startedAt);
+      const landed = e instanceof HttpException ? null : await this.recoverLanded(cmd, user, startedAt, preStatus);
       if (landed) {
         await this.audit(cmd, user, landed.orderId, true);
         try {
@@ -104,18 +106,19 @@ export class MssAdminCommandsService {
    * Sau lỗi hạ tầng: việc có thật sự đã ghi không? Thanh toán: đơn đã PAID và lịch sử đơn có dòng mang khoá lệnh này. Đổi trạng thái: đơn đang ở
    * trạng thái đích và có dòng lịch sử mới của đúng người này tới trạng thái đó. Không chắc thì null (nhả khoá như cũ); ghi chú nội bộ không có dấu vết.
    */
-  private async recoverLanded(cmd: ParsedMssAdminCommand, user: Mapped, startedAt: Date): Promise<{ orderId: string; reply: MssCommandReply } | null> {
+  private async recoverLanded(cmd: ParsedMssAdminCommand, user: Mapped, startedAt: Date, preStatus: string | undefined): Promise<{ orderId: string; reply: MssCommandReply } | null> {
     if (cmd.command !== 'order.status' && cmd.command !== 'order.confirm_payment') return null;
     try {
       const order = await this.prisma.order.findUnique({ where: { code: cmd.orderCode }, select: { id: true, status: true, paymentStatus: true } });
       if (!order) return null;
       if (cmd.command === 'order.confirm_payment') {
         if (order.paymentStatus !== 'PAID') return null;
-        const h = await this.prisma.orderStatusHistory.findFirst({ where: { orderId: order.id, note: { contains: `khoá ${cmd.idempotencyKey.slice(0, 8)}` } }, select: { id: true } });
+        const h = await this.prisma.orderStatusHistory.findFirst({ where: { orderId: order.id, note: { contains: `khoá ${cmd.idempotencyKey})` } }, select: { id: true } });
         if (!h) return null;
         return { orderId: order.id, reply: { ok: true, command: cmd.command, order_code: cmd.orderCode, changed: true, replayed: false, payment_status: 'PAID', already_paid: false } };
       }
-      if (order.status !== cmd.status) return null;
+      // Đơn đã ở trạng thái đích từ trước (hoặc không đọc được trạng thái trước): không có gì để nói lệnh NÀY đã đổi.
+      if (order.status !== cmd.status || preStatus === undefined || preStatus === cmd.status) return null;
       const h = await this.prisma.orderStatusHistory.findFirst({ where: { orderId: order.id, toStatus: cmd.status, actorId: user.id, createdAt: { gte: startedAt } }, select: { id: true } });
       if (!h) return null;
       return { orderId: order.id, reply: { ok: true, command: cmd.command, order_code: cmd.orderCode, changed: true, replayed: false, status: order.status } };
@@ -217,7 +220,7 @@ export class MssAdminCommandsService {
     // Dấu vết ai bấm bên MSS nằm trong lịch sử đơn (order_status_history), cạnh mã GD.
     // Bỏ dấu phân cách và chữ "Mã GD" khỏi phần MSS gửi: không để chữ MSS giả một mã giao dịch trong lịch sử đơn.
     const clean = (v: string) => v.replace(/[·]|Mã\s*GD/gi, ' ').replace(/\s+/g, ' ').trim();
-    const note = `Qua MSS (${clean(cmd.actor.mssUsername)}, khoá ${cmd.idempotencyKey.slice(0, 8)})${cmd.note ? ` · ${clean(cmd.note)}` : ''}`.slice(0, 500);
+    const note = `Qua MSS (${clean(cmd.actor.mssUsername)}, khoá ${cmd.idempotencyKey})${cmd.note ? ` · ${clean(cmd.note)}` : ''}`.slice(0, 500);
     let r;
     try {
       r = await this.admin.confirmOrderPayment(user.id, cmd.orderCode, { amount: cmd.amount, ...(cmd.bankRef ? { bankRef: cmd.bankRef } : {}), note }, { byStaff: user.role !== 'ADMIN' });

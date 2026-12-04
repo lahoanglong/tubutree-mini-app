@@ -235,7 +235,7 @@ describe('MssAdminCommandsService', () => {
       expect(r).toMatchObject({ ok: true, changed: true, already_paid: false, payment_status: 'PAID', replayed: false });
       expect(t.rows[0]).toMatchObject({ state: 'DONE', httpStatus: 200 });
       expect(t.prisma.adminAuditLog.create.mock.calls.at(-1)![0].data.payload).toMatchObject({ command: 'order.confirm_payment', changed: true });
-      expect(t.prisma.orderStatusHistory.findFirst.mock.calls[0][0].where).toMatchObject({ orderId: 'o1', note: { contains: `khoá ${KEY.slice(0, 8)}` } });
+      expect(t.prisma.orderStatusHistory.findFirst.mock.calls[0][0].where).toMatchObject({ orderId: 'o1', note: { contains: `khoá ${KEY})` } });
     });
 
     it('confirm_payment lỗi mà chưa thấy dấu vết đã ghi: nhả khoá và ném lại lỗi (MSS gửi lại, như trước)', async () => {
@@ -249,13 +249,62 @@ describe('MssAdminCommandsService', () => {
     it('order.status đã đổi sang trạng thái đích (có dòng lịch sử mới của người này) rồi lỗi: trả changed:true, audit changed:true', async () => {
       const t = setup();
       t.admin.changeOrderStatus.mockRejectedValue(new Error('db blip'));
-      t.prisma.order.findUnique.mockResolvedValue({ id: 'o1', total: 250000, status: 'PACKED', paymentStatus: 'UNPAID' });
+      let n = 0;
+      t.prisma.order.findUnique.mockImplementation(async () => ({ id: 'o1', total: 250000, status: n++ === 0 ? 'CONFIRMED' : 'PACKED', paymentStatus: 'UNPAID' }));
       t.prisma.orderStatusHistory.findFirst.mockResolvedValue({ id: 'h2' });
       const r = await t.svc.execute(status({ status: 'PACKED' }));
       expect(r).toMatchObject({ ok: true, changed: true, status: 'PACKED' });
       expect(t.rows[0]).toMatchObject({ state: 'DONE', httpStatus: 200 });
       expect(t.prisma.adminAuditLog.create.mock.calls.at(-1)![0].data.payload).toMatchObject({ changed: true });
       expect(t.prisma.orderStatusHistory.findFirst.mock.calls[0][0].where).toMatchObject({ orderId: 'o1', toStatus: 'PACKED', actorId: 'tubu-u1' });
+    });
+
+    const MSS_KEY = 'mss-cmd-0123456789abcdef0123456789abcdef';
+    const acc = { id: 'tubu-u1', role: 'STAFF', isBlocked: false, mergedIntoId: null, staffPermissions: ['KE_TOAN'] };
+
+    it('khoá thật của MSS (mss-cmd-…) chung tiền tố: đơn PAID do LỆNH KHÁC lật thì lệnh này KHÔNG được nhận công (tra cả khoá có ngoặc đóng)', async () => {
+      const t = setup({ user: acc });
+      t.admin.confirmOrderPayment.mockRejectedValue(new Error('db blip'));
+      t.prisma.order.findUnique.mockResolvedValue({ id: 'o1', total: 250000, status: 'CONFIRMED', paymentStatus: 'PAID' });
+      t.prisma.orderStatusHistory.findFirst.mockImplementation(async ({ where }: { where: { note: { contains: string } } }) => (where.note.contains === 'khoá mss-cmd-AAAA)' ? { id: 'h-other' } : null));
+      await expect(t.svc.execute(pay({ amount: 250000 }, { idempotency_key: MSS_KEY }))).rejects.toThrow('db blip');
+      expect(t.prisma.orderStatusHistory.findFirst.mock.calls[0][0].where.note.contains).toBe(`khoá ${MSS_KEY})`);
+      expect(t.rows).toHaveLength(0);
+      expect(t.prisma.adminAuditLog.create).not.toHaveBeenCalled();
+    });
+
+    it('confirm_payment: dòng ghi chú gửi cho markPaid mang cả khoá', async () => {
+      const t = setup({ user: acc });
+      await t.svc.execute(pay({ amount: 250000 }, { idempotency_key: MSS_KEY }));
+      expect(t.admin.confirmOrderPayment.mock.calls[0][2].note).toContain(`khoá ${MSS_KEY})`);
+    });
+
+    it('PAID mà không có dòng lịch sử mang khoá: nhả khoá (kiểm cả đường tra lịch sử)', async () => {
+      const t = setup({ user: acc });
+      t.admin.confirmOrderPayment.mockRejectedValue(new Error('db blip'));
+      t.prisma.order.findUnique.mockResolvedValue({ id: 'o1', total: 250000, status: 'CONFIRMED', paymentStatus: 'PAID' });
+      t.prisma.orderStatusHistory.findFirst.mockResolvedValue(null);
+      await expect(t.svc.execute(pay())).rejects.toThrow('db blip');
+      expect(t.prisma.orderStatusHistory.findFirst).toHaveBeenCalledTimes(1);
+      expect(t.rows).toHaveLength(0);
+    });
+
+    it('order.status: đơn đã ở trạng thái đích TRƯỚC lệnh (không có gì để đổi) thì lỗi sau đó không được nhận công; dòng lịch sử phải tạo từ lúc bắt đầu', async () => {
+      const t = setup();
+      t.admin.changeOrderStatus.mockRejectedValue(new Error('db blip'));
+      t.prisma.order.findUnique.mockResolvedValue({ id: 'o1', total: 250000, status: 'PACKED', paymentStatus: 'UNPAID' });
+      t.prisma.orderStatusHistory.findFirst.mockResolvedValue({ id: 'h-old' });
+      await expect(t.svc.execute(status({ status: 'PACKED' }))).rejects.toThrow('db blip');
+      expect(t.rows).toHaveLength(0);
+      const u = setup();
+      u.admin.changeOrderStatus.mockRejectedValue(new Error('db blip'));
+      let calls = 0;
+      u.prisma.order.findUnique.mockImplementation(async () => ({ id: 'o1', total: 250000, status: calls++ === 0 ? 'CONFIRMED' : 'PACKED', paymentStatus: 'UNPAID' }));
+      u.prisma.orderStatusHistory.findFirst.mockResolvedValue({ id: 'h-new' });
+      const before = Date.now();
+      await u.svc.execute(status({ status: 'PACKED' }));
+      const gte = (u.prisma.orderStatusHistory.findFirst.mock.calls[0][0].where.createdAt as { gte: Date }).gte;
+      expect(gte.getTime()).toBeGreaterThanOrEqual(before - 1000);
     });
 
     it('order.status lỗi mà đơn chưa ở trạng thái đích: nhả khoá như trước; staff_note không có đường khôi phục', async () => {
@@ -325,7 +374,7 @@ describe('MssAdminCommandsService', () => {
       const [adminId, code, dto, opts] = t.admin.confirmOrderPayment.mock.calls[0];
       expect([adminId, code, opts]).toEqual(['tubu-u1', 'TUBU2026111912345', { byStaff: false }]);
       expect(dto).toMatchObject({ amount: 250000, bankRef: 'FT1' });
-      expect(dto.note).toBe('Qua MSS (lan, khoá k_012345) · sao kê 5/12');
+      expect(dto.note).toBe('Qua MSS (lan, khoá k_0123456789abcdef) · sao kê 5/12');
     });
 
     it('KE_TOAN: được, byStaff true', async () => {
