@@ -2004,6 +2004,35 @@ export const removeReviewImage = (id: string, index: number, key: string, reason
   });
 export const restoreReviewImage = (id: string, auditId: string) =>
   apiFetch<{ ok: true; images: number }>(`/admin/reviews/${encodeURIComponent(id)}/images/restore`, { method: 'POST', body: { auditId } });
+/** Một đánh giá nhập từ sàn (cùng hình với ImportExternalReviewItemDto của API). `confirmProductMatch` chỉ gửi sau khi admin đã đối chiếu ảnh. */
+export interface ExternalReviewImportItem {
+  productSlug?: string;
+  sku?: string;
+  source: string;
+  sourceShopName: string;
+  externalReviewId: string;
+  externalAuthorName: string;
+  rating: number;
+  comment: string;
+  images?: string[];
+  variantLabel?: string;
+  confirmProductMatch?: boolean;
+  externalReviewedAt?: string;
+}
+export interface ExternalReviewImportSkipped {
+  index: number;
+  externalReviewId: string;
+  reason: string;
+}
+export interface ExternalReviewImportResult {
+  created: number;
+  updated: number;
+  skipped: ExternalReviewImportSkipped[];
+  productsRecomputed: number;
+}
+/** Nhập đánh giá từ sàn (chỉ ADMIN). Nhập lại cùng mã là cập nhật. Dòng bị chặn trả kèm lý do trong `skipped`. */
+export const importExternalReviews = (items: ExternalReviewImportItem[]) =>
+  apiFetch<ExternalReviewImportResult>('/admin/reviews/import-external', { method: 'POST', body: { items } });
 /** Route của module reviews (không nằm dưới /admin): BE tự tính lại điểm sao của sản phẩm sau khi ẩn/hiện. */
 export const setReviewVisibility = (id: string, isVisible: boolean, mediaKey?: string) =>
   apiFetch<{ ok: boolean; isVisible: boolean }>(`/reviews/${id}/visibility`, {
