@@ -98,7 +98,7 @@ export function ExternalReviewImport() {
             value={text}
             onChange={(e) => setText(e.target.value)}
             rows={6}
-            className="mt-1 w-full rounded-control border border-stone-300 p-2 font-mono text-xs"
+            className="mt-1 min-h-11 w-full rounded-control border border-stone-300 p-2 font-mono text-xs"
             placeholder='[{"productSlug":"…","source":"SHOPEE","sourceShopName":"…","externalReviewId":"…","externalAuthorName":"…","rating":5,"comment":"…"}]'
           />
         </label>

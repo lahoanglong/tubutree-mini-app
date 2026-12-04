@@ -94,7 +94,7 @@ export function ReviewReplyBox({ review: r, onNotice }: { review: AdminReview; o
             maxLength={1000}
             rows={4}
             onChange={(e) => setText(e.target.value)}
-            className="w-full rounded-control border border-stone-450 bg-stone-0 p-2 text-sm text-stone-900 focus:border-forest-600"
+            className="min-h-11 w-full rounded-control border border-stone-450 bg-stone-0 p-2 text-sm text-stone-900 focus:border-forest-600"
           />
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="text-xs tabular-nums text-stone-600">
