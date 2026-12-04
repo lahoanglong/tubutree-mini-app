@@ -5,6 +5,11 @@ export const REVIEW_HELPFUL_ENABLED_KEY = 'reviews.helpful_enabled';
 /** Trả lời của shop dưới đánh giá (cờ, mặc định TẮT): tắt thì API ghi trả 404 và danh sách công khai không trả câu trả lời. */
 export const REVIEW_SHOP_REPLY_ENABLED_KEY = 'reviews.shop_reply_enabled';
 
+/** Trả lời hàng loạt (cờ, mặc định TẮT, cần cả cờ trả lời): tắt thì route ghi trả 404 và danh sách admin không báo cờ bật. */
+export const REVIEW_SHOP_REPLY_BULK_ENABLED_KEY = 'reviews.shop_reply_bulk_enabled';
+/** Số đánh giá tối đa cho MỘT lượt trả lời hàng loạt (mỗi khách nhận một tin trong app; trần giữ lượt bấm nhầm không bắn hàng trăm tin). */
+export const SHOP_REPLY_BULK_MAX = 20;
+
 export const SHOP_REPLY_MAX = 1000;
 /** Tên hiển thị của người trả lời ở bản đầu: chỉ quản trị viên Tubu trả lời nên luôn là tên thương hiệu của shop (không lộ tên nhân viên). */
 export const SHOP_REPLY_AUTHOR = 'Tubu Tree';
@@ -30,4 +35,12 @@ export function cleanShopReply(raw: unknown): string {
   if (text.length > SHOP_REPLY_MAX) throw new BadRequestException(`Tối đa ${SHOP_REPLY_MAX.toLocaleString('vi-VN')} ký tự.`);
   if (LINK.test(text)) throw new BadRequestException('Chưa hỗ trợ đường dẫn trong phản hồi.');
   return text;
+}
+
+/** Danh sách mã đánh giá của lượt hàng loạt: bỏ trùng và mã rỗng, giữ thứ tự; từ chối rỗng hoặc quá trần (không cắt lặng lẽ). */
+export function normalizeBulkReplyIds(raw: unknown): string[] {
+  const ids = Array.isArray(raw) ? [...new Set(raw.filter((v): v is string => typeof v === 'string').map((v) => v.trim()).filter((v) => v !== ''))] : [];
+  if (ids.length === 0) throw new BadRequestException('Chọn ít nhất một đánh giá để trả lời.');
+  if (ids.length > SHOP_REPLY_BULK_MAX) throw new BadRequestException(`Mỗi lượt trả lời tối đa ${SHOP_REPLY_BULK_MAX} đánh giá.`);
+  return ids;
 }

@@ -1,5 +1,5 @@
 import { BadRequestException } from '@nestjs/common';
-import { cleanShopReply, HELPFUL_DAILY_CAP, REVIEW_HELPFUL_ENABLED_KEY, REVIEW_SHOP_REPLY_ENABLED_KEY, SHOP_REPLY_MAX } from './review-feedback';
+import { cleanShopReply, HELPFUL_DAILY_CAP, normalizeBulkReplyIds, REVIEW_HELPFUL_ENABLED_KEY, REVIEW_SHOP_REPLY_BULK_ENABLED_KEY, REVIEW_SHOP_REPLY_ENABLED_KEY, SHOP_REPLY_BULK_MAX, SHOP_REPLY_MAX } from './review-feedback';
 
 describe('cleanShopReply', () => {
   it('bỏ thẻ HTML, cắt khoảng trắng đầu cuối, gộp dòng trống thừa; giữ chữ thuần', () => {
@@ -28,5 +28,24 @@ describe('cleanShopReply', () => {
     expect(REVIEW_HELPFUL_ENABLED_KEY).toBe('reviews.helpful_enabled');
     expect(REVIEW_SHOP_REPLY_ENABLED_KEY).toBe('reviews.shop_reply_enabled');
     expect(HELPFUL_DAILY_CAP).toBe(300);
+  });
+});
+
+describe('normalizeBulkReplyIds (W225)', () => {
+  it('bỏ trùng, mã rỗng, giá trị không phải chữ; giữ thứ tự', () => {
+    expect(normalizeBulkReplyIds([' a ', 'b', 'a', '', 5, null, 'c'])).toEqual(['a', 'b', 'c']);
+  });
+  it('rỗng hoặc không phải mảng: 400', () => {
+    expect(() => normalizeBulkReplyIds([])).toThrow(BadRequestException);
+    expect(() => normalizeBulkReplyIds(['', ' '])).toThrow(BadRequestException);
+    expect(() => normalizeBulkReplyIds('a')).toThrow(BadRequestException);
+  });
+  it(`quá ${SHOP_REPLY_BULK_MAX}: 400, không cắt lặng lẽ; đúng ${SHOP_REPLY_BULK_MAX} thì qua`, () => {
+    const mk = (n: number) => Array.from({ length: n }, (_, i) => `r${i}`);
+    expect(normalizeBulkReplyIds(mk(SHOP_REPLY_BULK_MAX))).toHaveLength(SHOP_REPLY_BULK_MAX);
+    expect(() => normalizeBulkReplyIds(mk(SHOP_REPLY_BULK_MAX + 1))).toThrow(BadRequestException);
+  });
+  it('khoá cờ đúng tên', () => {
+    expect(REVIEW_SHOP_REPLY_BULK_ENABLED_KEY).toBe('reviews.shop_reply_bulk_enabled');
   });
 });

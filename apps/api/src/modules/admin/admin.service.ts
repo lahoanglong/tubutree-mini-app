@@ -12,6 +12,7 @@ import type { OrderStatus } from '@tubutree/shared-types';
 import { PrismaService } from '../../prisma/prisma.service';
 import { VARIATION_ORDER_BY } from '../catalog/variation-order';
 import { SystemConfigService } from '../system-config/system-config.service';
+import { REVIEW_SHOP_REPLY_BULK_ENABLED_KEY, REVIEW_SHOP_REPLY_ENABLED_KEY } from '../reviews/review-feedback';
 import { LoyaltyService } from '../loyalty/loyalty.service';
 import { AffiliateService } from '../affiliate/affiliate.service';
 import { revokeLostCtvMilestones } from '../affiliate/ctv-milestone-revoke';
@@ -700,7 +701,11 @@ export class AdminService {
       mediaKey: reviewMediaKey(imageVersions, r.videoUrl),
       images: imageVersions.map((entry, i) => (r.isVisible ? reviewImageRefFromVersion(r.id, i, entry) : reviewAdminImageRefFromVersion(r.id, i, entry))),
     }));
-    return paginated(data, page, limit, total);
+    // Màn "Chưa trả lời" cần biết có hiện ô chọn trả lời hàng loạt không: báo cờ (chỉ khi lọc đó, một lần đọc cấu hình) thay vì để web đoán rồi nhận 404.
+    const bulkReplyEnabled = unansweredOnly
+      ? (await this.config.get<boolean>(REVIEW_SHOP_REPLY_ENABLED_KEY, false)) === true && (await this.config.get<boolean>(REVIEW_SHOP_REPLY_BULK_ENABLED_KEY, false)) === true
+      : undefined;
+    return { ...paginated(data, page, limit, total), ...(bulkReplyEnabled === undefined ? {} : { bulkReplyEnabled }) };
   }
 
   /** Ảnh base64 thứ `index` của một đánh giá (kể cả đã ẩn) cho màn duyệt; chỉ đọc đúng phần tử cần, không kéo cả mảng ảnh. */

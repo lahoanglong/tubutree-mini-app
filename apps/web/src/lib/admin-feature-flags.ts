@@ -324,6 +324,15 @@ export const FEATURE_FLAGS: FeatureFlag[] = [
     offWarning: 'Câu trả lời ẩn khỏi trang sản phẩm và không trả lời thêm được; chữ đã viết vẫn được giữ.',
   },
   {
+    key: 'reviews.shop_reply_bulk_enabled',
+    label: 'Trả lời đánh giá hàng loạt',
+    description:
+      'Ở tab Đánh giá, khi lọc "Chưa trả lời", quản trị viên tích chọn tối đa 20 đánh giá rồi đăng MỘT câu trả lời chung cho tất cả. Chỉ điền chỗ còn trống: đánh giá đã có câu trả lời, đã ẩn hoặc của sàn thì bỏ qua, không ghi đè. Mỗi khách có tài khoản nhận MỘT tin trong app như trả lời lẻ. Cần bật cả cờ "Trả lời của shop dưới đánh giá".',
+    fallback: false,
+    onWarning: 'Tab Đánh giá hiện ô chọn và nút "Trả lời đã chọn" khi lọc "Chưa trả lời". Mỗi đánh giá được trả lời gửi một tin trong app cho khách.',
+    offWarning: 'Ô chọn và nút trả lời hàng loạt biến mất; trả lời từng đánh giá vẫn dùng được. Câu đã đăng vẫn giữ nguyên.',
+  },
+  {
     key: 'cart.waiting_card_enabled',
     label: 'Thẻ "Giỏ hàng đang chờ bạn" trong hộp thông báo',
     description: 'Hộp thông báo (Mini App và web) hiện một thẻ ở đầu danh sách khi giỏ của khách còn món, không đổi từ 2 giờ và chưa quá 14 ngày: nêu số món, tên vài món và nút "Xem giỏ". Giỏ lưu theo tài khoản nên món thêm ở web hay Mini App đều hiện. Chỉ tính tại chỗ khi khách mở hộp thông báo, KHÔNG gửi Zalo, email hay SMS (tin nhắc ngoài app là việc của cờ remarketing).',

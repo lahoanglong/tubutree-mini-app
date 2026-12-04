@@ -28,6 +28,7 @@ describe('Hữu ích + trả lời của shop trên Postgres thật (W208)', () 
     await warmPool(prisma);
     restore.push(await pinConfig(prisma, 'reviews.helpful_enabled', true));
     restore.push(await pinConfig(prisma, 'reviews.shop_reply_enabled', true));
+    restore.push(await pinConfig(prisma, 'reviews.shop_reply_bulk_enabled', true));
   });
   beforeEach(() => {
     notify = jest.fn().mockResolvedValue(undefined);
@@ -225,14 +226,14 @@ describe('Hữu ích + trả lời của shop trên Postgres thật (W208)', () 
   });
 
   it('"Đã ẩn" cộng "Chưa trả lời": không còn đánh giá nào (hai điều kiện đều giữ, không bên nào ghi đè bên kia)', async () => {
-    const admin = new AdminService(prisma, ...(Array(11).fill(undefined) as [never, never, never, never, never, never, never, never, never, never, never]));
+    const admin = new AdminService(prisma, new SystemConfigService(prisma), ...(Array(10).fill(undefined) as [never, never, never, never, never, never, never, never, never, never]));
     const hidden = await review({ isVisible: false });
     const res = (await admin.listReviews(1, 100, 'hidden', undefined, undefined, false, true)) as { data: { id: string }[] };
     expect(res.data.map((x) => x.id)).not.toContain(hidden.r.id);
   });
 
   it('hàng chờ trả lời của admin: chỉ đánh giá APP đang hiện chưa có câu trả lời', async () => {
-    const admin = new AdminService(prisma, ...(Array(11).fill(undefined) as [never, never, never, never, never, never, never, never, never, never, never]));
+    const admin = new AdminService(prisma, new SystemConfigService(prisma), ...(Array(10).fill(undefined) as [never, never, never, never, never, never, never, never, never, never]));
     const open = await review();
     const answered = await review();
     await prisma.review.update({ where: { id: answered.r.id }, data: { shopReplyText: 'x', shopReplyAt: new Date() } });
@@ -242,5 +243,56 @@ describe('Hữu ích + trả lời của shop trên Postgres thật (W208)', () 
     const ids = res.data.map((x) => x.id);
     expect(ids).toContain(open.r.id);
     for (const x of [answered, hidden, market]) expect(ids).not.toContain(x.r.id);
+  });
+
+  describe('trả lời hàng loạt (W225)', () => {
+    it('hai lượt hàng loạt chạy song song trên cùng 6 đánh giá: mỗi đánh giá đúng MỘT câu (không ghi đè), hai danh sách replied không giao nhau, mỗi khách đúng MỘT tin, mỗi dòng đúng MỘT nhật ký', async () => {
+      const rs = await Promise.all(Array.from({ length: 6 }, () => review()));
+      const ids = rs.map((x) => x.r.id);
+      const [adminA, adminB] = [await user(), await user()];
+      const [a, b] = await Promise.all([reply.putBulk(adminA.id, ids, 'Câu của lượt A'), reply.putBulk(adminB.id, [...ids].reverse(), 'Câu của lượt B')]);
+      expect(a.replied.filter((id) => b.replied.includes(id))).toEqual([]);
+      expect([...a.replied, ...b.replied].sort()).toEqual([...ids].sort());
+      expect([...a.skipped, ...b.skipped].every((x) => x.reason === 'already')).toBe(true);
+      expect(a.skipped.length + b.skipped.length).toBe(6);
+      for (const id of a.replied) expect((await prisma.review.findUniqueOrThrow({ where: { id }, select: { shopReplyText: true } })).shopReplyText).toBe('Câu của lượt A');
+      for (const id of b.replied) expect((await prisma.review.findUniqueOrThrow({ where: { id }, select: { shopReplyText: true } })).shopReplyText).toBe('Câu của lượt B');
+      expect(notify).toHaveBeenCalledTimes(6);
+      const audits = await prisma.adminAuditLog.findMany({ where: { targetIds: { hasSome: ids } }, select: { targetIds: true, payload: true } });
+      expect(audits).toHaveLength(6);
+      expect(audits.every((x) => (x.payload as { bulk?: boolean }).bulk === true)).toBe(true);
+    });
+
+    it('đã có câu trả lời viết tay thì giữ nguyên; đánh giá ẩn, của sàn, không tồn tại: bỏ qua đúng lý do; phần còn lại vẫn được trả lời', async () => {
+      const open = await review();
+      const answered = await review();
+      await prisma.review.update({ where: { id: answered.r.id }, data: { shopReplyText: 'Viết tay trước đó', shopReplyAt: new Date() } });
+      const hidden = await review({ isVisible: false });
+      const market = await review({ source: 'SHOPEE', author: null });
+      const admin = await user();
+      const out = await reply.putBulk(admin.id, [open.r.id, answered.r.id, hidden.r.id, market.r.id, 'khong-ton-tai'], 'Cảm ơn bạn');
+      expect(out.replied).toEqual([open.r.id]);
+      expect(out.skipped).toEqual([
+        { id: answered.r.id, reason: 'already' },
+        { id: hidden.r.id, reason: 'unavailable' },
+        { id: market.r.id, reason: 'unavailable' },
+        { id: 'khong-ton-tai', reason: 'unavailable' },
+      ]);
+      expect((await prisma.review.findUniqueOrThrow({ where: { id: answered.r.id }, select: { shopReplyText: true } })).shopReplyText).toBe('Viết tay trước đó');
+      expect((await prisma.review.findUniqueOrThrow({ where: { id: hidden.r.id }, select: { shopReplyText: true } })).shopReplyText).toBeNull();
+    });
+
+    it('cờ hàng loạt tắt: 404 và DB không đổi (trả lời lẻ vẫn chạy)', async () => {
+      const x = await review();
+      const admin = await user();
+      const off = await pinConfig(prisma, 'reviews.shop_reply_bulk_enabled', false);
+      try {
+        await expect(reply.putBulk(admin.id, [x.r.id], 'Cảm ơn')).rejects.toThrow();
+        expect((await prisma.review.findUniqueOrThrow({ where: { id: x.r.id }, select: { shopReplyText: true } })).shopReplyText).toBeNull();
+        await expect(reply.put(admin.id, x.r.id, 'Trả lời lẻ')).resolves.toMatchObject({ text: 'Trả lời lẻ' });
+      } finally {
+        await off();
+      }
+    });
   });
 });

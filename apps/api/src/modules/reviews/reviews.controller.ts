@@ -1,12 +1,13 @@
 import { Body, Controller, Delete, Get, Param, ParseIntPipe, Post, Put, Query, Res, StreamableFile } from '@nestjs/common';
 import type { Response } from 'express';
-import { IsBoolean, IsOptional, IsString, MaxLength } from 'class-validator';
+import { ArrayMaxSize, ArrayMinSize, IsArray, IsBoolean, IsOptional, IsString, MaxLength } from 'class-validator';
 import type { JwtPayload } from '@tubutree/shared-types';
 import { Public } from '../../common/decorators/public.decorator';
 import { PublicCache } from '../../common/decorators/public-cache.decorator';
 import { Roles } from '../../common/decorators/roles.decorator';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { Throttle } from '@nestjs/throttler';
+import { SHOP_REPLY_BULK_MAX } from './review-feedback';
 import { ReviewHelpfulService } from './review-helpful.service';
 import { ReviewShopReplyService } from './review-shop-reply.service';
 import { ReviewsService } from './reviews.service';
@@ -21,6 +22,12 @@ class VisibilityDto {
 
 class ShopReplyDto {
   /** Nội dung thô: service làm sạch (bỏ HTML, kiểm độ dài, không đường dẫn). */
+  @IsString() @MaxLength(5_000) text!: string;
+}
+
+class BulkShopReplyDto {
+  /** Mã các đánh giá cần trả lời (service bỏ trùng và kiểm lại trần). */
+  @IsArray() @ArrayMinSize(1) @ArrayMaxSize(SHOP_REPLY_BULK_MAX) @IsString({ each: true }) @MaxLength(64, { each: true }) ids!: string[];
   @IsString() @MaxLength(5_000) text!: string;
 }
 
@@ -87,6 +94,17 @@ export class ReviewsController {
   @Put('reviews/:id/shop-reply')
   putShopReply(@CurrentUser('sub') adminId: string, @Param('id') id: string, @Body() dto: ShopReplyDto) {
     return this.shopReply.put(adminId, id, dto.text);
+  }
+
+  /**
+   * Trả lời MỘT câu cho nhiều đánh giá chưa có câu trả lời (cờ `reviews.shop_reply_bulk_enabled` và `reviews.shop_reply_enabled`, tắt = 404).
+   * Tối đa 20 đánh giá/lượt, 6 lượt/phút; không ghi đè câu đã có. Trả `{ replied, skipped }`.
+   */
+  @Roles('ADMIN')
+  @Post('reviews/shop-reply/bulk')
+  @Throttle({ default: { ttl: 60_000, limit: 6 } })
+  bulkShopReply(@CurrentUser('sub') adminId: string, @Body() dto: BulkShopReplyDto) {
+    return this.shopReply.putBulk(adminId, dto.ids, dto.text);
   }
 
   @Roles('ADMIN')

@@ -300,6 +300,33 @@ describe('AdminService.listReviews — duyệt đánh giá', () => {
   });
 });
 
+describe('AdminService.listReviews — hàng chờ trả lời + cờ hàng loạt (W225)', () => {
+  const ROW = { id: 'r1', rating: 5, comment: 'ok', imageVersions: [], videoUrl: null, isVisible: true, isVerified: true, createdAt: new Date('2026-10-01T00:00:00Z'), source: 'APP', user: { id: 'u1', fullName: 'Lan', phone: null }, product: { id: 'p1', name: 'Nước rửa chén', slug: 'nuoc-rua-chen', variations: [] } };
+  const build = (flags: Record<string, boolean>) => {
+    const get = jest.fn(async (k: string, fb?: unknown) => (k in flags ? flags[k] : fb));
+    const prisma = { review: { findMany: jest.fn().mockResolvedValue([ROW]), count: jest.fn().mockResolvedValue(1) }, $queryRaw: jest.fn().mockResolvedValue([]), $transaction: tx };
+    const svc = new AdminService(prisma as unknown as PrismaService, { get } as never, {} as never, {} as never, {} as never, {} as never, {} as never, {} as never, {} as never, {} as never);
+    return { svc, get };
+  };
+
+  it('lọc "Chưa trả lời": chỉ đánh giá app đang hiện chưa có câu trả lời; báo cờ hàng loạt chỉ khi CẢ HAI cờ bật', async () => {
+    const both = build({ 'reviews.shop_reply_enabled': true, 'reviews.shop_reply_bulk_enabled': true });
+    const on = (await both.svc.listReviews(1, 20, undefined, undefined, undefined, false, true)) as unknown as { bulkReplyEnabled?: boolean };
+    expect(on.bulkReplyEnabled).toBe(true);
+    const onlyBulk = build({ 'reviews.shop_reply_bulk_enabled': true });
+    expect(((await onlyBulk.svc.listReviews(1, 20, undefined, undefined, undefined, false, true)) as unknown as { bulkReplyEnabled?: boolean }).bulkReplyEnabled).toBe(false);
+    const defaults = build({});
+    expect(((await defaults.svc.listReviews(1, 20, undefined, undefined, undefined, false, true)) as unknown as { bulkReplyEnabled?: boolean }).bulkReplyEnabled).toBe(false);
+  });
+
+  it('không lọc "Chưa trả lời": không có trường cờ và không đọc cấu hình (danh sách thường không tốn thêm truy vấn)', async () => {
+    const { svc, get } = build({ 'reviews.shop_reply_enabled': true, 'reviews.shop_reply_bulk_enabled': true });
+    const out = await svc.listReviews(1, 20);
+    expect('bulkReplyEnabled' in out).toBe(false);
+    expect(get).not.toHaveBeenCalled();
+  });
+});
+
 describe('AdminService.listReviews — gỡ từng ảnh (W111)', () => {
   const row = (id: string, over: Record<string, unknown> = {}) => ({
     id, rating: 5, comment: 'ok', imageVersions: ['https://img/a.jpg', 'abcdef0123'], videoUrl: null, isVisible: true, isVerified: true,
