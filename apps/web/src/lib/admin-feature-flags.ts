@@ -263,6 +263,14 @@ export const FEATURE_FLAGS: FeatureFlag[] = [
     offWarning: 'Hai mục menu trở lại nhãn cũ có dấu "&". Không mục nào bị bớt đi.',
   },
   {
+    key: 'notify.shortlinks_enabled',
+    label: 'Link rút gọn chung tubutree.com/t/<mã>',
+    description: 'Bật thì link rút gọn do admin tạo (có hạn, thu hồi được) mở được và chuyển về đúng trang trên tubutree.com. Tắt thì mọi link /t/<mã> báo không tìm thấy.',
+    fallback: false,
+    onWarning: 'Link /t/<mã> đã tạo bắt đầu mở được. Chỉ chuyển được tới tubutree.com, www và blog; host khác bị từ chối lúc tạo.',
+    offWarning: 'Mọi link /t/<mã> báo không tìm thấy ngay (trong vòng khoảng 5 phút). Dữ liệu link vẫn giữ.',
+  },
+  {
     key: 'mss.payment_rescue_cancel_enabled',
     label: 'Huỷ đơn chuyển khoản khi MSS báo quá hạn',
     description: 'MSS nhắc khách chuyển khoản và báo Tubu khi đơn quá hạn. Bật thì Tubu huỷ ngay đơn chuyển khoản còn chờ tiền, chưa có khoản nào về và đã qua hạn thanh toán ghi cho khách (mặc định 24 giờ): hoàn kho, mã giảm giá, Điểm Xanh và báo khách một lần như cron tự huỷ.',

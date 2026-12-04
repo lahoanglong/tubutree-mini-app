@@ -36,6 +36,10 @@ export const MSS_ORDER_CONSENT_PRECHECKED_KEY = 'mss.order_consent_prechecked';
  * Phía web `/d/<mã>` luôn chuyển 307 về trang đơn (không cần cờ), nên bật cờ chỉ đổi chuỗi link mới gửi. Khách vãng lai không đổi (link ký khoá).
  */
 export const NOTIFY_SHORT_ORDER_LINKS_KEY = 'notify.short_order_links';
+/**
+ * Link rút gọn chung `<gốc>/t/<mã>` (W340, bảng `short_links`). Tắt (mặc định): mọi mã trả 404 như không tồn tại, admin vẫn tạo/thu hồi được để chuẩn bị.
+ */
+export const NOTIFY_SHORTLINKS_ENABLED_KEY = 'notify.shortlinks_enabled';
 /** Nguồn SKU/giá/tồn: `pancake` (hiện tại) hoặc `mss` (bật sau cùng, hợp đồng commerce mục 0.4). */
 export const MSS_CATALOG_SOURCE_KEY = 'mss.catalog_source';
 /**
@@ -63,6 +67,7 @@ export const MSS_JSON_RULES: Record<string, (value: unknown) => string | null> =
   [MSS_ORDER_CONSENT_PRECHECKED_KEY]: booleanOnly,
   [MSS_PAYMENT_RESCUE_CANCEL_KEY]: booleanOnly,
   [NOTIFY_SHORT_ORDER_LINKS_KEY]: booleanOnly,
+  [NOTIFY_SHORTLINKS_ENABLED_KEY]: booleanOnly,
   [MSS_CATALOG_SOURCE_KEY]: (value) =>
     (MSS_CATALOG_SOURCES as readonly unknown[]).includes(value) ? null : `phải là một trong: ${MSS_CATALOG_SOURCES.join(', ')}`,
 };

@@ -5213,3 +5213,22 @@ model OrderGiftCardUse {
   @@index([cardId])
   @@map("order_gift_card_uses")
 }
+
+/// Link rút gọn `tubutree.com/t/<code>` (W340). Chỉ lưu đích đã qua allowlist host; KHÔNG lưu dữ liệu khách (SĐT, tên, email).
+/// Mã sinh bằng CSPRNG; link có khoá (hasKey) dài ≥ 12 ký tự. Luôn có hạn; thu hồi bằng revokedAt.
+model ShortLink {
+  id          String    @id @default(cuid())
+  code        String    @unique
+  targetUrl   String
+  purpose     String    @default("generic")
+  hasKey      Boolean   @default(false)
+  expiresAt   DateTime
+  revokedAt   DateTime?
+  createdById String?
+  clickCount  Int       @default(0)
+  lastClickAt DateTime?
+  createdAt   DateTime  @default(now())
+
+  @@index([expiresAt])
+  @@map("short_links")
+}

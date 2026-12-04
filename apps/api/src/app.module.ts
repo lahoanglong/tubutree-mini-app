@@ -39,6 +39,7 @@ import { WasteExchangeModule } from './modules/waste-exchange/waste-exchange.mod
 import { ReviewsModule } from './modules/reviews/reviews.module';
 import { WishlistModule } from './modules/wishlist/wishlist.module';
 import { RestockAlertsModule } from './modules/restock-alerts/restock-alerts.module';
+import { ShortLinksModule } from './modules/short-links/short-links.module';
 import { VouchersModule } from './modules/vouchers/vouchers.module';
 import { SubscriptionsModule } from './modules/subscriptions/subscriptions.module';
 import { LifecycleModule } from './modules/lifecycle/lifecycle.module';
@@ -115,6 +116,7 @@ import { throttlerRootModule } from './common/throttle/throttle.config';
     ReviewsModule,
     WishlistModule,
     RestockAlertsModule,
+    ShortLinksModule,
     VouchersModule,
     SubscriptionsModule,
     LifecycleModule,
