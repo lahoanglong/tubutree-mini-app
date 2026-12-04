@@ -35,6 +35,8 @@ export interface ChodeliSyncSummary {
 export const CHODELI_BRAND = 'Chodeli';
 const HOLD_KEY = 'chodeliHold';
 const BRANCH_KEY = 'chodeliBranch';
+/** Product.updatedAt right after the sync switched it off. Any later edit of the product (the merchant's own on/off included) moves updatedAt, which voids the hold. */
+const STAMP_KEY = 'chodeliHoldStamp';
 
 /** Only https image links (the storefront rule): a feed value like http:, data: or javascript: is dropped, not stored. */
 const safeImages = (urls: readonly string[]): string[] => urls.filter((u) => u.startsWith('https://') && isStorefrontImageValue(u));
@@ -100,6 +102,7 @@ export class ChodeliSyncService {
         fulfilment: true,
         approvalStatus: true,
         isActive: true,
+        updatedAt: true,
         name: true,
         basePrice: true,
         salePrice: true,
@@ -116,8 +119,12 @@ export class ChodeliSyncService {
         const a = asRecord(v.attributes);
         attrs.set(v.id, a);
         if (a[HOLD_KEY] === 'MISSING_FROM_FEED') {
-          hold = 'MISSING_FROM_FEED';
-          if (p.isActive && v.isActive) staleHolds.push(v.id);
+          // A hold is the sync's own stop: still valid only while the product is off and untouched since (stamp = updatedAt at that moment;
+          // rows without a stamp predate it and stay valid). Anything else is stale: it is cleared, so a later manual stop is never undone.
+          const stamp = a[STAMP_KEY];
+          const untouched = typeof stamp !== 'string' || stamp === p.updatedAt.toISOString();
+          if (untouched && !(p.isActive && v.isActive)) hold = 'MISSING_FROM_FEED';
+          else staleHolds.push(v.id);
         }
         if (typeof a[BRANCH_KEY] === 'string' && a[BRANCH_KEY] !== branchCode) otherBranch = a[BRANCH_KEY] as string;
       }
@@ -130,8 +137,7 @@ export class ChodeliSyncService {
         name: p.name,
         basePrice: p.basePrice,
         salePrice: p.salePrice,
-        // A stale hold on a product that is on is not a hold: the planner then treats a later manual stop as the owner's, not the sync's.
-        chodeliHold: hold && !(p.isActive && p.variations.every((v) => v.isActive)) ? hold : null,
+        chodeliHold: hold,
         variations: p.variations.map((v) => ({ id: v.id, sku: v.sku, name: v.name, retailPrice: v.retailPrice, salePrice: v.salePrice, isActive: v.isActive })),
       };
     });
@@ -147,10 +153,21 @@ export class ChodeliSyncService {
     if (!isOn(flag?.value)) throw new ChodeliSyncError('sync_disabled', `${FOOD_SYNC_ENABLED_KEY} bị tắt giữa lúc chạy: huỷ, chưa ghi gì`);
     const sf = await tx.storefront.findUnique({ where: { id: storefrontId }, select: { type: true, isPartner: true } });
     if (!sf || sf.type !== 'MERCHANT' || !sf.isPartner) throw new ChodeliSyncError('storefront_invalid', 'gian hàng không còn là gian hàng đối tác: huỷ, chưa ghi gì');
-    for (const id of staleHolds) {
-      const a = { ...(attrs.get(id) ?? {}) };
+    // One run per storefront at a time, then re-check what load() read before the lock: a run that waited sees the other run's commits.
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`chodeli-sync:${storefrontId}`}))`;
+    const marks = await tx.variation.findMany({ where: { sku: { startsWith: CHODELI_SKU_PREFIX }, product: { storefrontId } }, select: { attributes: true } });
+    for (const m of marks) {
+      const b = asRecord(m.attributes)[BRANCH_KEY];
+      if (typeof b === 'string' && b !== branchCode) throw new ChodeliSyncError('branch_mismatch', `gian hàng này đã đồng bộ từ chi nhánh ${b}, không phải ${branchCode}: huỷ, chưa ghi gì`);
+    }
+    const freshAttrs = async (id: string) => asRecord((await tx.variation.findUnique({ where: { id }, select: { attributes: true } }))?.attributes ?? attrs.get(id));
+    const withoutHold = (a: Record<string, unknown>) => {
       delete a[HOLD_KEY];
-      await tx.variation.updateMany({ where: { id }, data: { attributes: a as Prisma.InputJsonValue } });
+      delete a[STAMP_KEY];
+      return a as Prisma.InputJsonValue;
+    };
+    for (const id of staleHolds) {
+      await tx.variation.updateMany({ where: { id }, data: { attributes: withoutHold(await freshAttrs(id)) } });
     }
     const mustChange = (count: number, what: string) => {
       if (count !== 1) throw new ChodeliSyncError('write_conflict', `${what}: dòng đã đổi hoặc không còn thuộc gian hàng, huỷ cả lượt`);
@@ -197,9 +214,7 @@ export class ChodeliSyncService {
       if (u.changes.reactivate) {
         productData.isActive = true;
         variationData.isActive = true;
-        const a = { ...(attrs.get(u.variationId) ?? {}) };
-        delete a[HOLD_KEY];
-        variationData.attributes = a as Prisma.InputJsonValue;
+        variationData.attributes = withoutHold(await freshAttrs(u.variationId));
       }
       if (Object.keys(productData).length) mustChange((await tx.product.updateMany({ where: { id: u.productId, storefrontId, fulfilment: 'MERCHANT' }, data: productData })).count, `cập nhật ${u.sku}`);
       if (Object.keys(variationData).length) mustChange((await tx.variation.updateMany({ where: { id: u.variationId, productId: u.productId }, data: variationData })).count, `cập nhật biến thể ${u.sku}`);
@@ -208,9 +223,10 @@ export class ChodeliSyncService {
 
     for (const d of plan.deactivate) {
       mustChange((await tx.product.updateMany({ where: { id: d.productId, storefrontId, fulfilment: 'MERCHANT', isActive: true }, data: { isActive: false } })).count, `tắt ${d.sku}`);
+      const stamped = await tx.product.findUnique({ where: { id: d.productId }, select: { updatedAt: true } });
       const v = await tx.variation.findFirst({ where: { productId: d.productId, sku: d.sku }, select: { id: true, attributes: true } });
       if (!v) throw new ChodeliSyncError('write_conflict', `tắt ${d.sku}: không thấy biến thể`);
-      mustChange((await tx.variation.updateMany({ where: { id: v.id }, data: { isActive: false, attributes: { ...asRecord(v.attributes), [HOLD_KEY]: d.hold } as Prisma.InputJsonValue } })).count, `tắt biến thể ${d.sku}`);
+      mustChange((await tx.variation.updateMany({ where: { id: v.id }, data: { isActive: false, attributes: { ...asRecord(v.attributes), [HOLD_KEY]: d.hold, ...(stamped ? { [STAMP_KEY]: stamped.updatedAt.toISOString() } : {}) } as Prisma.InputJsonValue } })).count, `tắt biến thể ${d.sku}`);
       written.deactivated += 1;
     }
     return written;

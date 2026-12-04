@@ -7,8 +7,10 @@ const SF = 'sf_chodeli_1';
 const feed = (items: unknown[]) => ({ branch: { code: 'HCM', name: 'HCM' }, source: 'DAILY', items });
 const item = (id: string, price: unknown = 25000, name = `Rau ${id}`) => ({ id, name, unit: 'kg', price, category: 'Rau', imageUrl: null, publicSummary: null });
 
-type Existing = { id: string; storefrontId: string; fulfilment: 'MERCHANT'; approvalStatus: 'APPROVED'; isActive: boolean; name: string; basePrice: number; salePrice: number | null; variations: { id: string; sku: string; name: string; retailPrice: number; salePrice: number | null; isActive: boolean; attributes: unknown }[] };
+type Existing = { updatedAt: Date; id: string; storefrontId: string; fulfilment: 'MERCHANT'; approvalStatus: 'APPROVED'; isActive: boolean; name: string; basePrice: number; salePrice: number | null; variations: { id: string; sku: string; name: string; retailPrice: number; salePrice: number | null; isActive: boolean; attributes: unknown }[] };
+const STAMP = '2026-12-05T01:00:00.000Z';
 const existing = (id: string, over: Partial<Existing> & { attrs?: unknown; vActive?: boolean } = {}): Existing => ({
+  updatedAt: over.updatedAt ?? new Date(STAMP),
   id: `p_${id}`,
   storefrontId: SF,
   fulfilment: 'MERCHANT',
@@ -29,13 +31,14 @@ function setup(opts: { cfg?: Record<string, unknown>; products?: Existing[]; sto
     variationFindFirst: jest.fn().mockImplementation(async ({ where }: { where: { productId: string; sku: string } }) => ({ id: `v_${where.sku.slice(4)}`, attributes: { unit: 'kg' } })),
     productFindMany: jest.fn().mockResolvedValue((opts.slugs ?? []).map((slug) => ({ slug }))),
   };
-  const products = opts.products ?? [];
   const txFlag = { value: (cfg['food.sync.enabled'] as unknown) };
+  const products = opts.products ?? [];
   const tx = {
-    product: { create: writes.productCreate, updateMany: writes.productUpdateMany, findMany: writes.productFindMany },
-    variation: { updateMany: writes.variationUpdateMany, findFirst: writes.variationFindFirst },
+    product: { create: writes.productCreate, updateMany: writes.productUpdateMany, findMany: writes.productFindMany, findUnique: jest.fn(async () => ({ updatedAt: new Date('2026-12-05T01:00:00.000Z') })) },
+    variation: { updateMany: writes.variationUpdateMany, findFirst: writes.variationFindFirst, findMany: jest.fn(async () => products.map((p) => ({ attributes: p.variations[0]!.attributes }))), findUnique: jest.fn(async ({ where }: { where: { id: string } }) => ({ attributes: products.flatMap((p) => p.variations).find((v) => v.id === where.id)?.attributes ?? {} })) },
     systemConfig: { findUnique: jest.fn(async () => ({ value: opts.cfgInTx !== undefined ? opts.cfgInTx : txFlag.value })) },
     storefront: { findUnique: jest.fn(async () => ('txStorefront' in opts ? opts.txStorefront : { type: 'MERCHANT', isPartner: true })) },
+    $executeRaw: jest.fn().mockResolvedValue(0),
   };
   const prisma = {
     storefront: { findUnique: jest.fn().mockResolvedValue('storefront' in opts ? opts.storefront : { id: SF, type: 'MERCHANT', isPartner: true }) },
@@ -187,6 +190,45 @@ describe('ChodeliSyncService', () => {
     const s = await later.service.run({ apply: true, branchCode: 'HCM' });
     expect(s.plan.heldInactive).toHaveLength(1);
     expect(s.plan.update).toHaveLength(0);
+  });
+
+  it('dấu giữ có dấu thời gian: sync tắt rồi thương nhân bật tắt lại (updatedAt đổi) thì dấu giữ vô hiệu, sync không tự bật lại', async () => {
+    const held = { unit: 'kg', chodeliHold: 'MISSING_FROM_FEED', chodeliHoldStamp: STAMP };
+    // chưa ai đụng vào sản phẩm: dấu giữ còn hiệu lực, sync bật lại khi món quay về thực đơn
+    const fresh = setup({ feedBody: feed([item('Z9')]), products: [existing('Z9', { isActive: false, attrs: held })] });
+    expect((await fresh.service.run({ apply: true, branchCode: 'HCM' })).written.updated).toBe(1);
+    // thương nhân đã bật rồi tắt (updatedAt khác dấu): dấu giữ bị xoá, không bật lại
+    const touched = setup({ feedBody: feed([item('Z9')]), products: [existing('Z9', { isActive: false, updatedAt: new Date('2026-12-05T02:00:00.000Z'), attrs: held })] });
+    const s = await touched.service.run({ apply: true, branchCode: 'HCM' });
+    expect(s.plan.heldInactive).toHaveLength(1);
+    expect(s.plan.update).toHaveLength(0);
+    expect(touched.writes.variationUpdateMany.mock.calls[0]![0]).toEqual({ where: { id: 'v_Z9' }, data: { attributes: { unit: 'kg' } } });
+    expect(touched.writes.productUpdateMany).not.toHaveBeenCalled();
+  });
+
+  it('tắt món ghi dấu thời gian của sản phẩm vào dấu giữ', async () => {
+    const stay = ['A1', 'B2', 'C3', 'D4', 'E5'];
+    const t = setup({ feedBody: feed(stay.map((i) => item(i))), products: [...stay.map((i) => existing(i)), existing('Z9')] });
+    await t.service.run({ apply: true, branchCode: 'HCM' });
+    expect(t.writes.variationUpdateMany.mock.calls[0]![0].data.attributes).toMatchObject({ chodeliHold: 'MISSING_FROM_FEED', chodeliHoldStamp: STAMP });
+  });
+
+  it('transaction giành khoá theo gian hàng và kiểm lại chi nhánh sau khoá', async () => {
+    const t = setup({ feedBody: feed([item('A1')]), products: [existing('A1', { attrs: { unit: 'kg', chodeliBranch: 'HCM' } })] });
+    await t.service.run({ apply: true, branchCode: 'HCM' });
+    // chạy chi nhánh khác khi dữ liệu đã đổi giữa lúc load và khoá: load thấy HCM (không lệch) nhưng trong tx đã có PQ
+    const racing = setup({ feedBody: feed([item('A1')]), products: [existing('A1', { attrs: { unit: 'kg' } })] });
+    (racing.prisma.$transaction as jest.Mock).mockImplementationOnce(async (fn: (t: unknown) => unknown) =>
+      fn({
+        systemConfig: { findUnique: async () => ({ value: true }) },
+        storefront: { findUnique: async () => ({ type: 'MERCHANT', isPartner: true }) },
+        $executeRaw: jest.fn(),
+        variation: { findMany: async () => [{ attributes: { chodeliBranch: 'PQ' } }], findUnique: jest.fn(), updateMany: jest.fn(), findFirst: jest.fn() },
+        product: { create: racing.writes.productCreate, updateMany: racing.writes.productUpdateMany, findMany: jest.fn().mockResolvedValue([]), findUnique: jest.fn() },
+      }),
+    );
+    await expect(racing.service.run({ apply: true, branchCode: 'HCM' })).rejects.toMatchObject({ code: 'branch_mismatch' });
+    expect(racing.writes.productCreate).not.toHaveBeenCalled();
   });
 
   it('ảnh: chỉ https; http, data:, javascript: bị bỏ khỏi images và thumbnail', async () => {
