@@ -1046,9 +1046,14 @@ export class ReviewsService {
         let created = 0;
         let updated = 0;
         let verifiedBuyers = 0;
+        // Đơn sàn không lưu SKU nên không đối chiếu được đơn có chứa sản phẩm đang đánh giá: mỗi mã đơn chỉ xác nhận MỘT đánh giá trong lô,
+        // để dán một mã đơn cho nhiều đánh giá không sinh hàng loạt nhãn "Đã mua".
+        const verifiedSn = new Set<string>();
         for (const { key, productId, item, reviewedAt } of rows) {
           const hasSn = normalizeMarketplaceOrderSn(item.externalOrderSn) !== '';
-          const bought = hasSn && isBought(item);
+          const snKey = `${item.source}:${normalizeMarketplaceOrderSn(item.externalOrderSn)}`;
+          const bought = hasSn && !verifiedSn.has(snKey) && isBought(item);
+          if (bought) verifiedSn.add(snKey);
           if (bought) verifiedBuyers++;
           const content = {
             productId,

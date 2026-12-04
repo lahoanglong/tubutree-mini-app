@@ -3,6 +3,8 @@ import type { ProductDetail } from '../api';
 import type { FlashItem } from '../flash-price';
 import type { ProductQuestions } from '@tubutree/app-core/api/product-questions';
 import { jsonLdScript } from '../product-seo';
+import { shownProductQuestions } from '@tubutree/app-core/api/product-questions';
+import { checkProductJsonLd } from './rich-results-check';
 import { pdpCategoryCrumbs, pdpCrumbs, pdpJsonLd, vnDateOf } from './pdp-structured-data';
 
 const URL = 'https://app.tubutree.com/san-pham/dau-goi';
@@ -238,6 +240,24 @@ describe('pdpJsonLd — khối "Hỏi đáp" vào FAQPage chỉ bằng câu tr�
     for (const questions of [{ enabled: false, total: 0, items: [] }, { enabled: true, total: 0, items: [] }, onlyGuests, undefined, { items: QUESTIONS.items } as unknown as ProductQuestions]) {
       expect(faqs(pdpJsonLd({ product: BASE, url: URL, now: NOW, questions })), JSON.stringify(questions)).toHaveLength(0);
     }
+  });
+
+  it('khớp W230: mỗi câu trong FAQPage nằm trong khối vẽ VÀ có nhãn Chuyên gia; câu khách (cờ câu khách bật) hiện ở khối nhưng không vào FAQPage', () => {
+    // Cờ khách tắt: API chỉ trả câu chuyên gia. Cờ bật: có thêm câu "hay nhất" của khách (badge null) xen giữa.
+    const flagOff: ProductQuestions = { enabled: true, total: 2, items: [qa('e1', 'Câu chuyên gia 1?', 'Trả lời 1.'), qa('e2', 'Câu chuyên gia 2?', 'Trả lời 2.')] };
+    const flagOn: ProductQuestions = { enabled: true, total: 3, items: [flagOff.items[0]!, qa('g1', 'Câu của khách?', 'Khách trả lời.', null), flagOff.items[1]!] };
+    for (const questions of [flagOff, flagOn]) {
+      const list = pdpJsonLd({ product: BASE, url: URL, now: NOW, questions });
+      const faq = faqs(list)[0]!;
+      const shown = shownProductQuestions(questions);
+      const shownTitles = shown.map((i) => i.title);
+      const expertTitles = shown.filter((i) => i.answer.badge === 'EXPERT').map((i) => i.title);
+      expect(names(faq)).toEqual(expertTitles);
+      for (const n of names(faq)) expect(shownTitles).toContain(n);
+      expect(JSON.stringify(list)).not.toContain('Khách trả lời');
+      expect(checkProductJsonLd(list, URL)).toEqual([]);
+    }
+    expect(shownProductQuestions(flagOn)).toHaveLength(3);
   });
 
   it('chữ có "<" hay </script> vẫn an toàn khi nhúng', () => {

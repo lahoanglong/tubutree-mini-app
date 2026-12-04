@@ -1,15 +1,15 @@
 import { NotFoundException } from '@nestjs/common';
-import { ProductQuestionsService, QA_ENABLED_KEY, QA_MAX_ITEMS, pickAnswer } from './product-questions.service';
+import { DEFAULT_ANSWER_POLICY, ProductQuestionsService, QA_CUSTOMER_ANSWERS_KEY, QA_ENABLED_KEY, QA_EXPERT_GROUPS_KEY, QA_MAX_ITEMS, isQaExpert, pickAnswer } from './product-questions.service';
 
 interface Cmt {
   id: string;
   userId: string;
   body: string;
   createdAt: Date;
-  user: { role: string };
+  user: { role: string; staffPermissions?: string[] };
 }
 const at = (m: number) => new Date(Date.UTC(2026, 11, 4, 3, m));
-const c = (id: string, role: string, m: number, body = `trả lời ${id}`, userId = `u-${id}`): Cmt => ({ id, userId, body, createdAt: at(m), user: { role } });
+const c = (id: string, role: string, m: number, body = `trả lời ${id}`, userId = `u-${id}`): Cmt => ({ id, userId, body, createdAt: at(m), user: { role, ...(role === 'STAFF' ? { staffPermissions: ['CSKH'] } : {}) } });
 const post = (id: string, comments: Cmt[], over: Record<string, unknown> = {}) => ({
   id,
   userId: 'asker',
@@ -34,9 +34,26 @@ function setup(opts: { enabled?: boolean; publicPreview?: boolean; product?: unk
 const firstCall = <T,>(m: jest.Mock): T => (m.mock.calls[0] as unknown as [T])[0];
 
 describe('pickAnswer (câu trả lời được lên trang bán hàng)', () => {
-  it('câu người hỏi chọn "hay nhất" của người khác được lên, kể cả khi người trả lời là khách thường (không nhãn)', () => {
-    const a = pickAnswer(post('q', [c('1', 'STAFF', 1), c('2', 'USER', 2)], { bestCommentId: '2' }));
-    expect(a).toMatchObject({ body: 'trả lời 2', badge: null });
+  it('mặc định câu "hay nhất" của KHÁCH không lên trang (chưa có cơ chế duyệt): lấy câu chuyên gia, hoặc null', () => {
+    expect(pickAnswer(post('q', [c('1', 'STAFF', 1), c('2', 'USER', 2)], { bestCommentId: '2' }))).toMatchObject({ body: 'trả lời 1', badge: 'EXPERT' });
+    expect(pickAnswer(post('q', [c('2', 'USER', 2)], { bestCommentId: '2' }))).toBeNull();
+  });
+
+  it('cờ khách bật (catalog.qa_customer_answers_enabled): câu "hay nhất" của khách lên như trước, không nhãn', () => {
+    const on = { ...DEFAULT_ANSWER_POLICY, customerAnswers: true };
+    expect(pickAnswer(post('q', [c('1', 'STAFF', 1), c('2', 'USER', 2)], { bestCommentId: '2' }), undefined, on)).toMatchObject({ body: 'trả lời 2', badge: null });
+  });
+
+  it('chỉ ADMIN hoặc STAFF có nhóm trong cấu hình là chuyên gia; STAFF không nhóm (thu ngân) hoặc nhóm khác thì không', () => {
+    const groups = ['CSKH', 'MARKETING'];
+    expect(isQaExpert({ role: 'ADMIN' }, groups)).toBe(true);
+    expect(isQaExpert({ role: 'STAFF', staffPermissions: ['MARKETING'] }, groups)).toBe(true);
+    expect(isQaExpert({ role: 'STAFF', staffPermissions: [] }, groups)).toBe(false);
+    expect(isQaExpert({ role: 'STAFF' }, groups)).toBe(false);
+    expect(isQaExpert({ role: 'STAFF', staffPermissions: ['KHO'] }, groups)).toBe(false);
+    expect(isQaExpert({ role: 'USER', staffPermissions: ['CSKH'] }, groups)).toBe(false);
+    const cashier = { ...c('1', 'STAFF', 1), user: { role: 'STAFF', staffPermissions: [] } };
+    expect(pickAnswer(post('q', [cashier]))).toBeNull();
   });
 
   it('không có câu hay nhất: lấy câu đầu tiên của nhân viên (nhãn Chuyên gia)', () => {
@@ -81,10 +98,11 @@ describe('pickAnswer (câu trả lời được lên trang bán hàng)', () => {
   });
 
   it('câu "hay nhất" của khách mang tên miền trần hoặc link nhóm Zalo bị loại; câu nhân viên vẫn lên', () => {
+    const on = { ...DEFAULT_ANSWER_POLICY, customerAnswers: true };
     for (const body of ['Rẻ hơn 30% ở shopabc.vn', 'Vào nhóm zalo.me/g/abcd nhé', 'xem shop-xyz.com']) {
-      expect({ body, answer: pickAnswer(post('q', [c('1', 'USER', 1, body)], { bestCommentId: '1' })) }).toEqual({ body, answer: null });
+      expect({ body, answer: pickAnswer(post('q', [c('1', 'USER', 1, body)], { bestCommentId: '1' }), undefined, on) }).toEqual({ body, answer: null });
     }
-    expect(pickAnswer(post('q', [c('1', 'USER', 1, 'Dùng tốt, mình dùng 2 tháng.')], { bestCommentId: '1' }))).toMatchObject({ badge: null });
+    expect(pickAnswer(post('q', [c('1', 'USER', 1, 'Dùng tốt, mình dùng 2 tháng.')], { bestCommentId: '1' }), undefined, on)).toMatchObject({ badge: null });
     expect(pickAnswer(post('q', [c('1', 'STAFF', 1, 'Xem thêm ở tubutree.com ạ.')]))).toMatchObject({ badge: 'EXPERT' });
   });
 
@@ -131,10 +149,21 @@ describe('ProductQuestionsService.forProduct', () => {
     await svc.forProduct('nuoc-rua-chen', 3);
     const where = firstCall<{ where: Record<string, unknown> }>(findMany).where;
     expect(where).toMatchObject({ kind: 'QUESTION', status: 'PUBLISHED', productTags: { some: { productId: 'p1' } } });
+    // Mặc định: chỉ bài có câu của chuyên gia (ADMIN, hoặc STAFF nhóm CSKH/MARKETING); câu "hay nhất" của khách không đủ.
     expect(where.OR).toEqual([
-      { bestCommentId: { not: null } },
-      { comments: { some: { isRemoved: false, user: { role: { in: ['STAFF', 'ADMIN'] }, isBlocked: false } } } },
+      { comments: { some: { isRemoved: false, user: { isBlocked: false, OR: [{ role: 'ADMIN' }, { role: 'STAFF', staffPermissions: { hasSome: ['CSKH', 'MARKETING'] } }] } } } },
     ]);
+  });
+
+  it('cờ khách bật và nhóm chuyên gia cấu hình lại: điều kiện bài có thêm nhánh câu hay nhất và dùng nhóm mới', async () => {
+    const { svc, findMany, config } = setup({ enabled: true, posts: [] });
+    const base = config.get.getMockImplementation()!;
+    config.get.mockImplementation(async (k: string, d: unknown) => (k === QA_CUSTOMER_ANSWERS_KEY ? true : k === QA_EXPERT_GROUPS_KEY ? ['CSKH'] : base(k, d)));
+    await svc.forProduct('x', 3);
+    const where = firstCall<{ where: { OR: unknown[] } }>(findMany).where;
+    expect(where.OR).toHaveLength(2);
+    expect(where.OR[0]).toEqual({ bestCommentId: { not: null } });
+    expect(JSON.stringify(where.OR[1])).toContain('"hasSome":["CSKH"]');
   });
 
   it('người hỏi bị khoá thì câu hỏi không lên trang', async () => {
@@ -157,13 +186,13 @@ describe('ProductQuestionsService.forProduct', () => {
       enabled: true,
       posts: [
         post('q1', [c('1', 'STAFF', 1), c('2', 'USER', 2)], { title: 'Ship Q7 được không? sđt 0912 345 678', body: 'Mail em: an@gmail.com', _count: { comments: 35 } }),
-        post('q2', [c('3', 'USER', 3)], { bestCommentId: '3' }),
+        post('q2', [c('3', 'ADMIN', 3)]),
       ],
     });
     const r = await svc.forProduct('nuoc-rua-chen', 3);
     expect(r.enabled).toBe(true);
     expect(r.total).toBe(2); // = số câu đang hiện, không phải số bài đếm ở DB
-    expect(r.items.map((i) => [i.id, i.answerCount, i.answer.badge])).toEqual([['q1', 35, 'EXPERT'], ['q2', 1, null]]);
+    expect(r.items.map((i) => [i.id, i.answerCount, i.answer.badge])).toEqual([['q1', 35, 'EXPERT'], ['q2', 1, 'EXPERT']]);
     const json = JSON.stringify(r);
     expect(json).not.toMatch(/0912|an@gmail|fullName|phone|asker|u-1/);
   });
