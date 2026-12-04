@@ -295,6 +295,16 @@ describe('/ctv — đăng ký CTV (điều khoản hoa hồng & thuế)', () => 
     await flush();
   });
 
+  it('tài khoản chỉ OTP (registerBlockedReason OTP_ONLY): nói rõ lý do chỉ-SMS, không có form, không hứa CSKH', async () => {
+    state.me = { isAffiliate: false, canRegister: false, registerBlockedReason: 'OTP_ONLY', referralCode: '', walletBalance: 0 };
+    const { container } = mount();
+    await flush();
+    expect(container.textContent).toContain('chỉ đăng nhập bằng mã SMS');
+    expect(container.textContent).not.toContain('CSKH');
+    expect(container.querySelector('input[type="checkbox"]')).toBeNull();
+    expect(container.querySelector('a[href="/tai-khoan"]')).not.toBeNull();
+  });
+
   it('đại lý/nhân viên không đăng ký được (canRegister=false): không có form, có đường về hồ sơ', async () => {
     state.me = { isAffiliate: false, canRegister: false, referralCode: '', walletBalance: 0 };
     const { container } = mount();

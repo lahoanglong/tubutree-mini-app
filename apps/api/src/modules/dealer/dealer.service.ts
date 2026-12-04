@@ -238,6 +238,8 @@ export class DealerService {
     });
     return {
       isDealer: user.role === 'DEALER',
+      // Tài khoản chỉ OTP bị apply từ chối (dealer.service apply): báo trước để màn không mở form hồ sơ có ảnh CCCD.
+      applyBlocked: user.role !== 'DEALER' && isOtpOnlyAccount(user) ? ('OTP_ONLY' as const) : null,
       // Thẻ "Gian hàng đối tác" chỉ hiện khi đại lý thật sự có gian hàng đối tác để quản lý.
       hasPartnerStorefront: partnerStore != null,
       status: application?.status ?? 'NONE',

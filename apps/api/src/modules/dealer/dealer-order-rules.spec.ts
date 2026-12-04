@@ -214,6 +214,18 @@ describe('DealerService.getMe — luật đơn sỉ trả kèm để màn đại
   });
 });
 
+describe('DealerService.getMe — applyBlocked (tài khoản chỉ OTP chưa nộp hồ sơ được)', () => {
+  it('OTP_ONLY khi zaloId null + có SĐT và chưa phải đại lý; null khi có Zalo', async () => {
+    const { prisma } = build({ unitPrice: 1 });
+    const findUniqueOrThrow = (prisma as unknown as { user: { findUniqueOrThrow: jest.Mock } }).user.findUniqueOrThrow;
+    const base = await findUniqueOrThrow('x');
+    findUniqueOrThrow.mockResolvedValue({ ...base, role: 'CUSTOMER', zaloId: null, phone: '0900000001' });
+    expect((await new DealerService(prisma, makeConfig()).getMe('d1')).applyBlocked).toBe('OTP_ONLY');
+    findUniqueOrThrow.mockResolvedValue({ ...base, role: 'CUSTOMER', zaloId: 'z1', phone: '0900000001' });
+    expect((await new DealerService(prisma, makeConfig()).getMe('d1')).applyBlocked).toBeNull();
+  });
+});
+
 describe('DealerService.getMe — hasPartnerStorefront', () => {
   it('false khi chưa có gian hàng đối tác; true khi có (không tính gian hàng mẫu)', async () => {
     const { prisma } = build({ unitPrice: 1 });

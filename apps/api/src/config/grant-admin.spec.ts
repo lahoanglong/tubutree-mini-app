@@ -42,6 +42,20 @@ describe('apps/api/scripts/grant-admin.js: chuẩn hoá ADMIN_PHONE', () => {
     expect(out).not.toMatch(/Can't reach database|P1001/);
   });
 
+  describe('refusesOtpOnly: không nâng tài khoản chỉ OTP (zaloId null + SĐT đã xác minh) lên ADMIN', () => {
+    const run = (u: unknown) => {
+      const res = spawnSync(process.execPath, ['-e', `const m = require(${JSON.stringify(SCRIPT)}); console.log(JSON.stringify(m.refusesOtpOnly(${JSON.stringify(u)})));`], { encoding: 'utf8', env: { PATH: process.env.PATH ?? '' } });
+      return res.stdout.trim();
+    };
+    it('từ chối khi zaloId null, có SĐT và đã xác minh', () => {
+      expect(run({ zaloId: null, phone: '0912345678', phoneVerifiedAt: '2026-01-01T00:00:00Z' })).toBe('true');
+    });
+    it('qua khi có Zalo, hoặc hàng bootstrap chưa xác minh SĐT', () => {
+      expect(run({ zaloId: 'z1', phone: '0912345678', phoneVerifiedAt: '2026-01-01T00:00:00Z' })).toBe('false');
+      expect(run({ zaloId: null, phone: '0912345678', phoneVerifiedAt: null })).toBe('false');
+    });
+  });
+
   // ops.yml chạy `node < grant-admin.js`: khi mã đến từ stdin thì require.main là undefined, guard CLI không được bỏ qua main.
   describe('chạy qua stdin như .github/workflows/ops.yml', () => {
     function runViaStdin(phone: string): { status: number | null; out: string } {

@@ -81,7 +81,7 @@ export function dealerRaceSetup(opts: SetupOptions = {}) {
         const id = c.params[0] as string;
         if (c.locking) await c.lockRow('user', id);
         const u = c.rows('user').find((r) => r.id === id);
-        return u ? [{ role: u.role, isBlocked: u.isBlocked, metadata: u.metadata ?? null, phone: u.phone ?? null, staffPermissions: u.staffPermissions ?? [] }] : [];
+        return u ? [{ role: u.role, isBlocked: u.isBlocked, metadata: u.metadata ?? null, phone: u.phone ?? null, zaloId: u.zaloId ?? null, staffPermissions: u.staffPermissions ?? [] }] : [];
       },
     },
     {

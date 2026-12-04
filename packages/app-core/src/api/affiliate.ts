@@ -1,10 +1,16 @@
 import type { HttpClient } from '../http';
 
+/** Chữ báo cho tài khoản chỉ có OTP SMS (API chặn CTV, đại lý, nhân viên đến khi có đường liên kết Zalo). Không hứa CSKH: chưa có công cụ nào gỡ được. */
+export const OTP_ONLY_ROLE_TEXT =
+  'Tài khoản này chỉ đăng nhập bằng mã SMS nên chưa thể làm CTV hay đại lý. Cần liên kết Zalo trước; hiện chưa có cách tự liên kết nên tính năng này chưa mở cho tài khoản này.';
+
 export interface AffiliateMe {
   /** CTV, admin, hoặc đại lý còn gian hàng CTV/hoa hồng (D3-03). */
   isAffiliate: boolean;
   /** false với đại lý/nhân viên: đăng ký CTV một chạm bị từ chối. Thiếu khi API cũ (coi như đăng ký được). */
   canRegister?: boolean;
+  /** Lý do canRegister=false khi biết trước: 'OTP_ONLY' = tài khoản chỉ đăng nhập bằng SMS (chưa liên kết Zalo). Thiếu khi API cũ. */
+  registerBlockedReason?: 'OTP_ONLY' | null;
   /** false với đại lý: chưa được lên đơn hộ khách. Thiếu khi API cũ (coi như được). */
   canOrderForCustomer?: boolean;
   /** false với đại lý chưa có gian hàng CTV: trình dựng gian hàng trả 400 cho họ. Thiếu khi API cũ (coi như mở được). */
