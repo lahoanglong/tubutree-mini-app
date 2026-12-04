@@ -361,3 +361,31 @@ describe('NotificationsService.notifySafe', () => {
     await expect(svc.notifySafe('u1', 'X', {})).resolves.toBe(false);
   });
 });
+
+describe('NotificationsService.notify: ZNS chỉ nhận biến mẫu có khai báo (W295)', () => {
+  const run = async (bodyTemplate: string, code: string) => {
+    const { prisma } = makePrisma({
+      user: { findUnique: jest.fn().mockResolvedValue({ phone: '0900000000', notifyPromo: true, notifyGarden: true, notifySocial: true, isBlocked: false }) },
+      notificationTemplate: {
+        findUnique: jest.fn().mockResolvedValue({ code, channel: 'ZNS', bodyTemplate, zaloTemplateId: 'zt-cart' }),
+      },
+    });
+    const sendTemplate = jest.fn().mockResolvedValue({ ok: true });
+    await new NotificationsService(prisma, { sendTemplate } as unknown as ZnsClient, makeAnalytics()).notify('u1', code, {
+      item_count: '2',
+      product: 'Nước rửa chén',
+      urgency: ' Hoàn tất đơn hôm nay nhé.',
+    });
+    return sendTemplate;
+  };
+
+  it('mẫu KHÔNG có {{urgency}}: ZNS không nhận khoá urgency (Zalo có thể từ chối khoá lạ)', async () => {
+    const send = await run('Bạn còn {{item_count}} món ({{product}}) trong giỏ.', 'W295_NO_URGENCY');
+    expect(send).toHaveBeenCalledWith('0900000000', 'zt-cart', { item_count: '2', product: 'Nước rửa chén' });
+  });
+
+  it('mẫu CÓ {{urgency}}: ZNS nhận đủ khoá như tin trong app', async () => {
+    const send = await run('Bạn còn {{item_count}} món ({{product}}) trong giỏ.{{urgency}}', 'W295_WITH_URGENCY');
+    expect(send).toHaveBeenCalledWith('0900000000', 'zt-cart', { item_count: '2', product: 'Nước rửa chén', urgency: ' Hoàn tất đơn hôm nay nhé.' });
+  });
+});

@@ -276,3 +276,16 @@ export function templateVariableProblem(code: string, body: string): string {
   }
   return '';
 }
+
+/**
+ * Biến CHỈ đi vào `template_data` của ZNS khi mẫu khai báo nó (xuất hiện `{{biến}}` trong lời mẫu). Zalo có thể từ chối khoá mà mẫu ZNS đã duyệt
+ * không có, nên khoá mới thêm sau khi mẫu đã duyệt không được tự đi theo (W295). `urgency` (câu "Hoàn tất ..." của giỏ bỏ dở, W270) là khoá như vậy:
+ * tin trong app chỉ hiện khi mẫu có `{{urgency}}`, ZNS cũng chỉ nhận khi đó. Khoá khác giữ nguyên như trước (kể cả `product_slug` các mẫu đang gửi).
+ */
+export const ZNS_DECLARED_ONLY_KEYS: readonly string[] = ['urgency'];
+
+export function znsTemplateData(data: Record<string, string>, bodyTemplate: string | null | undefined): Record<string, string> {
+  const hidden = ZNS_DECLARED_ONLY_KEYS.filter((k) => k in data && !(bodyTemplate ?? '').includes(`{{${k}}}`));
+  if (hidden.length === 0) return data;
+  return Object.fromEntries(Object.entries(data).filter(([k]) => !hidden.includes(k)));
+}

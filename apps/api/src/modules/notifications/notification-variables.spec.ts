@@ -1,3 +1,4 @@
+import { znsTemplateData } from './notification-variables';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import * as ts from 'typescript';
 import { join } from 'node:path';
@@ -359,5 +360,19 @@ describe('Bảng biến khớp các chỗ gọi notify()', () => {
     for (const c of ['COMMISSION_NEW', 'COMMISSION_APPROVED', 'DEALER_APPLICATION_APPROVED', 'DEALER_APPLICATION_REJECTED', 'MERCHANT_PRODUCT_APPROVED', 'MERCHANT_PRODUCT_REJECTED', 'REFERRAL_REWARD_PAID', 'REFERRAL_REWARD_REVOKED', 'DEALER_BONUS_ADJUSTED', 'COMMUNITY_NEW_ANSWER', 'COMMUNITY_EXPERT_REPLIED', 'BIRTHDAY_VOUCHER']) {
       expect(codesSeen.has(c)).toBe(true);
     }
+  });
+});
+
+describe('znsTemplateData (W295)', () => {
+  it('ẩn khoá chỉ-khi-khai-báo nếu lời mẫu không có, giữ mọi khoá khác (kể cả product_slug)', () => {
+    const d = { product: 'A', product_slug: 'a', urgency: 'x' };
+    expect(znsTemplateData(d, 'Món {{product}}')).toEqual({ product: 'A', product_slug: 'a' });
+    expect(znsTemplateData(d, 'Món {{product}}{{urgency}}')).toBe(d);
+    expect(znsTemplateData(d, null)).toEqual({ product: 'A', product_slug: 'a' });
+  });
+
+  it('không có khoá cần ẩn: trả đúng đối tượng cũ (không sao chép)', () => {
+    const d = { product: 'A' };
+    expect(znsTemplateData(d, 'Món {{product}}')).toBe(d);
   });
 });

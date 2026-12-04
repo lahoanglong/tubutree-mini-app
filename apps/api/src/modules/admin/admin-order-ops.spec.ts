@@ -333,7 +333,14 @@ describe('Bộ lọc "Đơn Giờ vàng" (W289, cờ admin.orders_flash_filter_e
     const rOn = await mkAdmin(on.prisma, 24, true).orderOpsCounts({ status: 'CONFIRMED', flash: 'only' } as never, ADMIN as never, new Date('2026-11-19T12:00:00Z'));
     expect(rOn.flashOrders).toBe(7);
     expect(on.count).toHaveBeenCalledTimes(6);
-    expect(on.count.mock.calls[5][0].where).toEqual({ AND: [{}, FLASH_ORDER_WHERE] });
+    const noStatus = mkPrisma();
+    noStatus.count.mockResolvedValue(7);
+    await mkAdmin(noStatus.prisma, 24, true).orderOpsCounts({ flash: 'only' } as never, ADMIN as never, new Date('2026-11-19T12:00:00Z'));
+    expect(JSON.stringify((noStatus.count.mock.calls[5][0].where as { AND: unknown[] }).AND[0])).not.toContain('CONFIRMED');
+    const flashWhere = on.count.mock.calls[5][0].where as { AND: unknown[] };
+    expect(flashWhere.AND[1]).toEqual(FLASH_ORDER_WHERE);
+    // Số đếm áp cả trạng thái đang chọn như danh sách (W295): chip CONFIRMED thì đếm đúng tập CONFIRMED, không phải mọi trạng thái.
+    expect(JSON.stringify(flashWhere.AND[0])).toContain('CONFIRMED');
   });
 
   it('DTO: flash chỉ nhận "only" ở danh sách, CSV, số theo trạng thái và ops-counts', async () => {

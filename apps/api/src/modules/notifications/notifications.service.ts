@@ -1,4 +1,5 @@
 import { Inject, Injectable, Logger, Optional } from '@nestjs/common';
+import { znsTemplateData } from './notification-variables';
 import { InjectQueue } from '@nestjs/bullmq';
 import type { Queue } from 'bullmq';
 import type { Prisma } from '@prisma/client';
@@ -274,8 +275,9 @@ export class NotificationsService {
     const znsTemplateId = (tpl?.channel === 'ZNS' && tpl.zaloTemplateId) || opts.znsTemplateId || null;
     if (user?.phone && znsTemplateId && !opts.inAppOnly) {
       // MSS đang giữ hoặc đã gửi tin Zalo của sự kiện đơn này: ZNS hoãn, đường lui của MSS gửi nếu MSS không gửi được.
-      if (this.mssZnsHold && (await this.mssZnsHold.holdZns(userId, templateCode, data, znsTemplateId))) return;
-      await this.dispatchZns(userId, templateCode, user.phone, znsTemplateId, data, opts.retryZns ? dedupeKey : undefined, withinMs);
+      const znsData = znsTemplateData(data, tpl?.bodyTemplate);
+      if (this.mssZnsHold && (await this.mssZnsHold.holdZns(userId, templateCode, znsData, znsTemplateId))) return;
+      await this.dispatchZns(userId, templateCode, user.phone, znsTemplateId, znsData, opts.retryZns ? dedupeKey : undefined, withinMs);
     }
   }
 

@@ -1356,7 +1356,7 @@ export class AdminService {
     /** Tập id tự huỷ quá hạn bị cắt ở OVERDUE_CANCELLED_ID_CAP: số thật lớn hơn `overdueCancelled`. */
     overdueCancelledCapped: boolean;
     ttlHours: number;
-    /** Số đơn Giờ vàng theo bộ lọc đang chọn (trừ chính bộ lọc Giờ vàng); null khi cờ `admin.orders_flash_filter_enabled` tắt. */
+    /** Số đơn Giờ vàng theo MỌI bộ lọc đang chọn kể cả trạng thái và hàng đợi (trừ chính bộ lọc Giờ vàng); null khi cờ `admin.orders_flash_filter_enabled` tắt. */
     flashOrders: number | null;
   }> {
     const { queue, guest: _guest, status, flash: _flash, ...rest } = f;
@@ -1370,6 +1370,11 @@ export class AdminService {
       this.adminOrderWhere({ ...rest, ...(f.guest ? { guest: f.guest } : {}), queue: 'bank_transfer_overdue_cancelled' }, { exactPhoneOnly, meta: overdueMeta }),
       readPendingPaymentTtlHours(this.config),
     ]);
+    // Số của lựa chọn "Chỉ đơn Giờ vàng" = số dòng danh sách sẽ hiện khi chọn nó: giữ cả trạng thái, hàng đợi và ô vãng lai đang chọn
+    // (withGuest bỏ trạng thái và hàng đợi nên số lệch với danh sách khi đang chọn chip trạng thái).
+    const flashBase = flashOn
+      ? await this.adminOrderWhere({ ...rest, ...(status ? { status } : {}), ...(queue ? { queue } : {}), ...(f.guest ? { guest: f.guest } : {}) }, { exactPhoneOnly })
+      : null;
     const cutoff = new Date(now.getTime() - ttlHours * 3_600_000);
     const [guestWeb, guestWebUnmerged, bankTransferPending, bankTransferOverdue, overdueCancelled, flashOrders] = await Promise.all([
       this.prisma.order.count({ where: noGuest }),
@@ -1381,7 +1386,7 @@ export class AdminService {
         where: { AND: [withGuest, BANK_TRANSFER_TO_CONFIRM_WHERE, { createdAt: { lt: cutoff }, autoCancelBlockedAt: null }, paymentUnlinkedHoldOverWhere(now)] },
       }),
       this.prisma.order.count({ where: overdueWhere }),
-      flashOn ? this.prisma.order.count({ where: { AND: [withGuest, FLASH_ORDER_WHERE] } }) : Promise.resolve(null),
+      flashBase ? this.prisma.order.count({ where: { AND: [flashBase, FLASH_ORDER_WHERE] } }) : Promise.resolve(null),
     ]);
     return { guestWeb, guestWebUnmerged, bankTransferPending, bankTransferOverdue, overdueCancelled, overdueCancelledCapped: overdueMeta.overdueCapped === true, ttlHours, flashOrders };
   }
