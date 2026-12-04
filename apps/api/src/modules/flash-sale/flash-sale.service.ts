@@ -825,7 +825,7 @@ export class FlashSaleService {
     const standing = variation.salePrice ?? variation.retailPrice;
     if (flashPrice >= standing) return 'Giá flash phải thấp hơn giá đang bán.';
     const minPct = await this.config.get<number>('flashsale.min_discount_pct', 0);
-    if (minPct > 0 && flashPrice > standing * (1 - minPct)) return `Mức giảm phải ≥ ${Math.round(minPct * 100)}%.`;
+    if (minPct > 0 && flashPrice > standing * (1 - minPct) + 1e-6) return `Mức giảm phải ≥ ${Math.round(minPct * 100)}%.`;
     const maxPct = await this.config.get<number>(FLASH_MAX_DISCOUNT_KEY, FLASH_MAX_DISCOUNT_DEFAULT);
     const floor = Math.ceil(standing * (1 - maxPct) - 1e-6);
     if (maxPct < 1 && flashPrice < floor) {

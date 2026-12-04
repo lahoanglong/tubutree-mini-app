@@ -1,5 +1,6 @@
 'use client';
 
+import { formatDateTime } from '@/lib/format-date';
 import { useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { PICKER_MIN_CHARS, searchAdminProducts, type AdminProductHit } from '@/lib/admin-client';
@@ -114,8 +115,8 @@ export function CatalogBulkEdit() {
     if (lock.current || !plan) return;
     const { counts } = plan.plan;
     const o = plan.op;
-    const when = (iso?: string) => (iso ? new Date(iso).toLocaleString('vi-VN', { dateStyle: 'short', timeStyle: 'short', timeZone: 'Asia/Ho_Chi_Minh' }) : '?');
-    const what = plan.plan.kind === 'FLASH' ? `Tạo đợt Giờ vàng "${o.title}" từ ${when(o.startAt)} đến ${when(o.endAt)}: giảm ${o.discountPct}%, tối đa ${o.quota} suất mỗi phân loại, ${counts.apply} dòng giá` : plan.plan.kind === 'TAGS' ? `Đổi nhãn của ${counts.apply} sản phẩm` : `Đổi trạng thái ẩn/hiện của ${counts.apply} sản phẩm`;
+    const when = (iso?: string) => (iso ? formatDateTime(iso) : '?');
+    const what = plan.plan.kind === 'FLASH' ? `Tạo đợt Giờ vàng "${o.title}" từ ${when(o.startAt)} đến ${when(o.endAt)}: giảm ${o.discountPct}% (giá kẹp theo luật đợt Giờ vàng, xem "giảm thật" trong bảng), tối đa ${o.quota} suất mỗi phân loại, ${counts.apply} dòng giá` : plan.plan.kind === 'TAGS' ? `Đổi nhãn của ${counts.apply} sản phẩm` : `Đổi trạng thái ẩn/hiện của ${counts.apply} sản phẩm`;
     const ok = await confirm({ title: 'Áp dụng sửa hàng loạt', message: `${what}?\n\n${counts.skipped > 0 ? `${counts.skipped} dòng bị bỏ qua (xem lý do trong bảng).\n` : ''}Việc này được ghi vào sổ thao tác quản trị.`, confirmLabel: `Áp dụng ${counts.apply} dòng`, cancelLabel: 'Xem lại', tone: plan.plan.kind === 'FLASH' ? 'danger' : 'default' });
     if (!ok || lock.current) return;
     lock.current = true;
