@@ -252,3 +252,38 @@ describe('Mini App — chip Refill chung hàng chọn phân loại (W353, cờ c
     await waitFor(() => expect(mocks.addToCart).toHaveBeenCalledWith('v-refill', 1));
   });
 });
+
+describe('Mini App — chip Refill: sau rà Opus (W353)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mocks.authStatus = 'authenticated';
+    mocks.fetchProduct.mockResolvedValue(product());
+    mocks.fetchRelated.mockResolvedValue([card('n1')]);
+    mocks.fetchBoughtTogether.mockResolvedValue([card('b1')]);
+    mocks.fetchForYou.mockResolvedValue([card('f1')]);
+    mocks.fetchPurchasedItems.mockResolvedValue({ items: [], nextCursor: null });
+    mocks.fetchCompare.mockResolvedValue(null);
+    mocks.fetchQuestions.mockResolvedValue({ enabled: false, total: 0, items: [] });
+    mocks.addToCart.mockResolvedValue({ items: [], itemCount: 1 });
+    mocks.refillFirst = true;
+    mocks.variantUi = true;
+    mocks.fetchRefillPair.mockResolvedValue({ p1: REFILL });
+  });
+
+  it('nhãn đọc của nút thêm gói bắt đầu bằng đúng chữ nhìn thấy (WCAG 2.5.3): "Thêm vào giỏ · 550.000đ, <tên gói>"', async () => {
+    renderPdp();
+    await screen.findByRole('heading', { level: 1, name: 'Xà phòng sả chanh' });
+    fireEvent.click(await waitFor(() => refillChip()));
+    const add = screen.getByTestId('pdp-refill-add');
+    expect(add.getAttribute('aria-label')).toBe('Thêm vào giỏ · 550.000đ, Refill Xà phòng sả chanh 10L');
+    expect(add.getAttribute('aria-label')!.startsWith(add.textContent!.trim())).toBe(true);
+  });
+
+  it('sản phẩm không có phân loại nào mà có cặp Refill: không dựng nhóm chip rỗng', async () => {
+    mocks.fetchProduct.mockResolvedValue(product({ variations: [] }));
+    renderPdp();
+    await screen.findByRole('heading', { level: 1, name: 'Xà phòng sả chanh' });
+    await waitFor(() => expect(mocks.fetchRefillPair).toHaveBeenCalledWith('p1'));
+    expect(screen.queryByRole('group', { name: 'Phân loại nhanh' })).toBeNull();
+  });
+});

@@ -1069,7 +1069,7 @@ export default function ProductDetailPage() {
 
       {/* ── Chip phân loại, Số lượng và lưu ý Giờ vàng liền nhau. Không có dòng "Phân loại ›": chip đã nêu đủ tên, giá, hết hàng ── */}
       <div data-pdp-block="variations" style={{ marginTop: 'var(--space-stack-sm)', background: 'var(--color-bg-surface)' }}>
-        {(variations.length > 1 || refillChip) && (
+        {(variations.length > 1 || (refillChip && selected)) && (
           <div
             role="group"
             aria-label="Phân loại nhanh"
@@ -1094,10 +1094,12 @@ export default function ProductDetailPage() {
             {refillChip && selected && (
               <VariationChip
                 variation={{ name: refillChip.label, stock: 1 }}
-                pricing={{ price: refillChip.price, isFlash: false }}
+                pricing={{ price: refillChip.price, isFlash: packFlashPrice !== undefined }}
                 active={refillActive}
                 onClick={() => {
                   haptic('light');
+                  // Chốt luôn chai đang hiển thị (có thể mới là chai tự chọn chờ danh sách Giờ vàng): danh sách về muộn không được đổi chai làm chip tự bỏ chọn dưới tay khách.
+                  setSelectedId(selected.id);
                   setRefillPickedFor(selected.id);
                 }}
               />
@@ -1191,7 +1193,7 @@ export default function ProductDetailPage() {
       )}
       {buyModes?.some((m) => m.key === 'refill') && refillOffer && <RefillShownTracker productId={refillOffer.productId} />}
       {/* Chip Refill thay nút Refill của dải: lượt hiện chip đếm một lần mỗi sản phẩm, cùng nguồn `pdp` như thẻ cũ. */}
-      {refillChip && <RefillShownTracker productId={refillChip.productId} />}
+      {refillChip && selected && <RefillShownTracker productId={refillChip.productId} />}
 
       {/* ── Ưu đãi, Vận chuyển › và lưu ý giao hàng ── */}
       {(infoRows.length > 0 || shippingNotes.length > 0) && (
@@ -1437,6 +1439,8 @@ export default function ProductDetailPage() {
                     setSelectedId(bottleId);
                     setRefillPickedFor(bottleId);
                     setSheetMode(null);
+                    // Nút đã mở bảng bị gỡ (nút thêm gói thay vào): đưa focus tới nút thêm gói, không để rơi về đầu trang.
+                    requestAnimationFrame(() => document.querySelector<HTMLElement>('[data-testid="pdp-refill-add"]')?.focus());
                   },
                 }
               : null
@@ -1493,7 +1497,7 @@ export default function ProductDetailPage() {
               data-testid="pdp-refill-add"
               loading={addMutation.isPending && addMutation.variables?.source === 'refill'}
               aria-disabled={cartWriting || undefined}
-              aria-label={refillChip.addAria}
+              aria-label={`Thêm vào giỏ · ${formatVnd(refillChip.price)}, ${refillChip.name}`}
               onPress={() => handleRefillAdd(refillChip.view)}
             >
               {`Thêm vào giỏ · ${formatVnd(refillChip.price)}`}
