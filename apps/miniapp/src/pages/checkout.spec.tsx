@@ -2287,6 +2287,74 @@ describe('CheckoutPage — đóng băng yêu cầu sau lần đặt chưa rõ k�
     expect(mocks.placeOrder.mock.calls[2]![0]).toEqual(mocks.placeOrder.mock.calls[0]![0]);
   });
 
+  it('thoát màn rồi vào lại sau lỗi mạng khi giỏ còn món (đơn chưa tạo): đặt như đơn mới, bản nhớ bị bỏ, không đặt hai đơn', async () => {
+    mocks.placeOrder.mockRejectedValueOnce(networkError()).mockResolvedValueOnce({ id: 'o1', code: 'TT001' });
+    const first = mount();
+    await click(1);
+    expect(localStorage.getItem('tubu.pending-place.v1')).not.toBeNull();
+    first.unmount();
+    mount();
+    await waitFor(() => expect(localStorage.getItem('tubu.pending-place.v1')).toBeNull());
+    await click(2);
+    expect(mocks.placeOrder.mock.calls[1]![0]).toEqual(mocks.placeOrder.mock.calls[0]![0]);
+    expect(await screen.findByTestId('order-success')).toBeInTheDocument();
+  });
+
+  it('vào lại sau lỗi mạng khi giỏ đã rỗng (đơn đã tạo ở máy chủ): hiện "Đơn của bạn có thể đã được tạo", Kiểm tra lại gửi đúng key cũ', async () => {
+    mocks.placeOrder.mockRejectedValueOnce(networkError()).mockResolvedValueOnce({ id: 'o1', code: 'TT001' });
+    const first = mount();
+    await click(1);
+    first.unmount();
+    cartData = { ...CART, items: [], itemCount: 0, subtotal: 0 };
+    mount();
+    expect(await screen.findByText('Đơn của bạn có thể đã được tạo')).toBeInTheDocument();
+    fireEvent.click(screen.getByText('Kiểm tra lại'));
+    await waitFor(() => expect(mocks.placeOrder).toHaveBeenCalledTimes(2));
+    expect(mocks.placeOrder.mock.calls[1]![1]).toBe(mocks.placeOrder.mock.calls[0]![1]);
+    expect(mocks.placeOrder.mock.calls[1]![0]).toEqual(mocks.placeOrder.mock.calls[0]![0]);
+    expect(await screen.findByTestId('order-success')).toBeInTheDocument();
+  });
+
+  it('vào lại khi còn mất mạng (tải giỏ lỗi, giỏ đệm còn món): không vẽ form cũ, giữ "Kiểm tra lại" với key cũ', async () => {
+    mocks.placeOrder.mockRejectedValueOnce(networkError()).mockResolvedValueOnce({ id: 'o1', code: 'TT001' });
+    const first = mount();
+    await click(1);
+    first.unmount();
+    mocks.getCart.mockRejectedValue(networkError());
+    mount();
+    expect(await screen.findByText('Đơn của bạn có thể đã được tạo')).toBeInTheDocument();
+    expect(localStorage.getItem('tubu.pending-place.v1')).not.toBeNull();
+    mocks.getCart.mockImplementation(async () => cartData);
+    fireEvent.click(screen.getByText('Kiểm tra lại'));
+    await waitFor(() => expect(mocks.placeOrder).toHaveBeenCalledTimes(2));
+    expect(mocks.placeOrder.mock.calls[1]![1]).toBe(mocks.placeOrder.mock.calls[0]![1]);
+    expect(mocks.placeOrder.mock.calls[1]![0]).toEqual(mocks.placeOrder.mock.calls[0]![0]);
+  });
+
+  it('lỗi 4xx rõ ràng rồi vào lại: không dựng lại yêu cầu cũ, bấm gửi key mới', async () => {
+    mocks.placeOrder.mockRejectedValueOnce(networkError()).mockRejectedValueOnce(apiError(400, 'ADDRESS_OUTDATED', 'Địa chỉ đã đổi.')).mockResolvedValue({ id: 'o2', code: 'TT002' });
+    const first = mount();
+    await click(1);
+    await click(2);
+    first.unmount();
+    mount();
+    await click(3);
+    expect(screen.queryByText('Đơn của bạn có thể đã được tạo')).toBeNull();
+    expect(mocks.placeOrder.mock.calls[2]![1]).not.toBe(mocks.placeOrder.mock.calls[0]![1]);
+  });
+
+  it('báo giá đổi (Giờ vàng hết) sau lỗi mạng: bấm lại vẫn gửi nguyên body cũ (expectedTotal cũ) và key cũ', async () => {
+    mocks.placeOrder.mockRejectedValueOnce(networkError()).mockResolvedValueOnce({ id: 'o1', code: 'TT001' });
+    mount();
+    await click(1);
+    mocks.checkoutQuote.mockResolvedValue({ ...QUOTE, total: QUOTE.total + 20_000 });
+    await qc.invalidateQueries({ queryKey: ['quote'] });
+    await click(2);
+    expect(mocks.placeOrder.mock.calls[1]![0]).toEqual(mocks.placeOrder.mock.calls[0]![0]);
+    expect((mocks.placeOrder.mock.calls[1]![0] as { expectedTotal: number }).expectedTotal).toBe(QUOTE.total);
+    expect(mocks.placeOrder.mock.calls[1]![1]).toBe(mocks.placeOrder.mock.calls[0]![1]);
+  });
+
   it('giỏ nạp lại thành rỗng sau lỗi mạng: hiện "Đơn của bạn có thể đã được tạo", Kiểm tra lại gửi đúng body và key cũ', async () => {
     mocks.placeOrder.mockRejectedValueOnce(networkError()).mockResolvedValueOnce({ id: 'o1', code: 'TT001' });
     mount();
