@@ -213,7 +213,7 @@ describe('ReviewVideoUpload — chữ ký tải riêng của khách (W198)', () 
     pick(c, videoFile());
     await flush(4);
     expect(fetchMock).not.toHaveBeenCalled();
-    expect(c.querySelector('[role="alert"]')?.textContent).toMatch(/Thử lại sau ít phút/);
+    expect(c.querySelector('[role="alert"]')?.textContent).toMatch(/thử lại sau/i);
     expect(value(c)).toBe('');
   });
 

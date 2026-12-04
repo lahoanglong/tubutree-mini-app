@@ -16,8 +16,8 @@ export const videoUploadCopy = {
   tooLarge: 'Video quá lớn (tối đa 50MB). Hãy quay ngắn hơn nhé.',
   tooLong: (maxSeconds: number) => `Video dài quá ${maxSeconds} giây. Hãy cắt ngắn lại rồi chọn lại nhé.`,
   failed: 'Tải video thất bại, thử lại.',
-  signFailed: 'Chưa xin được quyền tải video lên. Thử lại sau ít phút nhé.',
-  signLimited: 'Bạn tải hơi nhiều lần trong 1 giờ. Thử lại sau ít phút nhé.',
+  signFailed: 'Chưa tải được video lúc này. Bạn thử lại sau ít phút nhé.',
+  signLimited: 'Bạn đã tải khá nhiều ảnh và video trong 1 giờ qua. Thử lại sau khoảng 1 giờ nhé.',
   pick: (maxSeconds: number) => `Quay/đăng video review (≤ ${maxSeconds}s)`,
   uploading: VIDEO_UPLOADING,
 } as const;

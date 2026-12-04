@@ -22,6 +22,8 @@ vi.mock('../services/shop-api', () => ({
   createReview: mocks.createReview,
   canReviewProduct: mocks.canReview,
   fetchMyReview: mocks.fetchMyReview,
+  // Cờ chữ ký tải tắt: video đi tới Cloudinary (giả) như trước W217.
+  requestReviewUploadSignature: async () => ({ enabled: false }),
 }));
 vi.mock('../store/auth', () => ({ useAuthStore: () => ({ status: 'authenticated', login: mocks.login }) }));
 vi.mock('./ui/auth-gate', async (importOriginal) => ({ ...(await importOriginal<Record<string, unknown>>()), useLoginWithNotice: () => mocks.login }));
