@@ -5213,3 +5213,37 @@ model OrderGiftCardUse {
   @@index([cardId])
   @@map("order_gift_card_uses")
 }
+
+enum PackingPhotoOrderKind {
+  ORDER
+  EXTERNAL_ORDER
+}
+
+enum PackingPhotoStatus {
+  /// Đã cấp URL tải lên, chưa xác nhận tệp có trên kho.
+  PENDING
+  UPLOADED
+}
+
+/// Ảnh đóng gói của một đơn (TB-88). Tệp nằm ở kho R2 RIÊNG TƯ (PACKING_R2_*), bảng chỉ giữ khoá tệp: xem ảnh luôn qua URL ký sẵn hạn ngắn. Đơn tham chiếu
+/// đa hình (Order.id hoặc ExternalOrder.id) nên không có khoá ngoại. Không chứa SĐT/địa chỉ. Ẩn ảnh chỉ ADMIN (hiddenAt), không xoá dòng hay tệp.
+model PackingPhoto {
+  id           String                @id @default(cuid())
+  orderKind    PackingPhotoOrderKind
+  orderId      String
+  /// Mã hiển thị của đơn lúc chụp (mã đơn web hoặc mã vận đơn), để đối chiếu; không phải khoá.
+  orderCode    String
+  objectKey    String                @unique
+  contentType  String
+  bytes        Int
+  status       PackingPhotoStatus    @default(PENDING)
+  uploadedById String
+  createdAt    DateTime              @default(now())
+  confirmedAt  DateTime?
+  hiddenAt     DateTime?
+  hiddenById   String?
+  hiddenReason String?
+
+  @@index([orderKind, orderId])
+  @@map("packing_photos")
+}

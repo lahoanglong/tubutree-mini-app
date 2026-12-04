@@ -112,6 +112,13 @@ export const envSchema = z.object({
   VIDEO_PUBLIC_BASE: z.union([z.literal(''), z.string().url()]).default(''),
   // Chỉ để kiểm thử với MinIO. Trống = https://<R2_ACCOUNT_ID>.r2.cloudflarestorage.com.
   R2_ENDPOINT: z.union([z.literal(''), z.string().url()]).default(''),
+  // Kho ảnh đóng gói RIÊNG TƯ trên Cloudflare R2 (TB-88): bucket riêng, không có URL công khai, chỉ xem qua URL ký sẵn ≤ 300 giây. Thiếu một biến bắt buộc thì kho tắt êm
+  // (PackingStorage.isConfigured() = false, các route ảnh trả 503). PACKING_R2_ENDPOINT chỉ để kiểm thử với MinIO.
+  PACKING_R2_ACCOUNT_ID: z.string().regex(/^[A-Za-z0-9]*$/, 'PACKING_R2_ACCOUNT_ID chỉ gồm chữ và số').default(''),
+  PACKING_R2_ACCESS_KEY_ID: z.string().default(''),
+  PACKING_R2_SECRET_ACCESS_KEY: z.string().default(''),
+  PACKING_R2_BUCKET: z.string().regex(/^[a-z0-9.-]*$/, 'PACKING_R2_BUCKET chỉ gồm chữ thường, số, - và .').default(''),
+  PACKING_R2_ENDPOINT: z.union([z.literal(''), z.string().url()]).default(''),
   // Tên miền được phép làm link hoá đơn VAT (dấu phẩy, `*.x` gồm tên miền con). Trống = danh sách mặc định (common/vat-invoice-url.ts); có giá trị = thay hẳn.
   ALLOWED_VAT_INVOICE_HOSTS: z.string().default(''),
   // Pancake POS
