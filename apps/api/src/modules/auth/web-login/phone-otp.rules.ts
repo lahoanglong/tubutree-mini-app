@@ -1,4 +1,5 @@
-import { createHash, createHmac } from 'node:crypto';
+import { createHmac } from 'node:crypto';
+import { hmacPhone } from '../../../common/crypto/phone-hmac';
 import { parseTypedVnPhone } from '../../../common/phone';
 import type { OtpStoreLimits } from './email-otp.store';
 
@@ -31,9 +32,15 @@ export function phoneE164(local: string): string {
   return `+84${local.slice(1)}`;
 }
 
-/** Khoá băm của số: dùng cho khoá Redis, khoá băm mã và log, để Redis/log không chứa số thô. Tiền tố khác email nên không bao giờ trùng khoá email. */
+/**
+ * Khoá băm của số: dùng cho khoá Redis, khoá băm mã và log, để Redis/log không chứa số thô. Dùng `hmacPhone` (HMAC có khoá) chứ không sha256 trần:
+ * số di động Việt Nam chỉ khoảng 1 tỷ giá trị nên sha256 trần vét cạn ngược được. Mã này cùng dạng với mọi nơi khác băm SĐT; khoá kho mã SĐT khác khoá email
+ * vì có tiền tố `p:` ở phoneStoreIp/phoneStoreDay và kho mã tách theo danh tính.
+ */
 export function phoneIdentityHash(local: string): string {
-  return createHash('sha256').update(`phone-login:${local}`).digest('hex');
+  const h = hmacPhone(local);
+  if (!h) throw new Error('phoneIdentityHash: số không hợp lệ');
+  return h;
 }
 
 /** Băm mã trước khi cất: HMAC-SHA256 khoá bằng bí mật máy chủ, gắn với số (cùng cách hashEmailOtp). */

@@ -3,6 +3,8 @@ import type { ConfigService } from '@nestjs/config';
 import { EMAIL_OTP_MAX_WRONG, emailOtpBindingHash, newEmailOtpBinding, recipientCooldownMs, EMAIL_OTP_RESEND_COOLDOWN_MS, EMAIL_OTP_COOLDOWN_LONG_MS, EMAIL_OTP_COOLDOWN_MID_MS } from './email-otp.rules';
 import { MemoryEmailOtpStore, type EmailOtpStore } from './email-otp.store';
 import { FakePhoneOtpSender, PhoneOtpSenderUnavailableError, ZnsPhoneOtpSender, buildZnsOtpPayload, phoneOtpSenderFor, type PhoneOtpSender } from './phone-otp.sender';
+import { createHash } from 'node:crypto';
+import { hmacPhone } from '../../../common/crypto/phone-hmac';
 import { hashPhoneOtp, maskPhone, normalizePhoneVn, phoneE164, phoneIdentityHash, PHONE_OTP_LIMITS } from './phone-otp.rules';
 import { PhoneOtpService, phoneOtpEnabled } from './phone-otp.service';
 
@@ -160,6 +162,13 @@ describe('PhoneOtpService.request', () => {
     expect(dump).toContain(emailOtpBindingHash(OWNER));
     expect(hashPhoneOtp('s1', PHONE, code)).not.toBe(hashPhoneOtp('s2', PHONE, code));
     expect(hashPhoneOtp('s1', PHONE, code)).not.toBe(hashPhoneOtp('s1', '0987654321', code));
+  });
+
+  it('danh tính SĐT là HMAC có khoá (hmacPhone), không phải sha256 trần vét cạn ngược được (W402)', () => {
+    const plain = createHash('sha256').update(`phone-login:${PHONE}`).digest('hex');
+    expect(phoneIdentityHash(PHONE)).toBe(hmacPhone(PHONE));
+    expect(phoneIdentityHash(PHONE)).not.toBe(plain);
+    expect(phoneIdentityHash(PHONE)).toMatch(/^[0-9a-f]{64}$/);
   });
 
   it('khoá kho tách khỏi email: khoá ngày/IP của SĐT mang tiền tố p:', async () => {
