@@ -180,3 +180,37 @@ describe('StoryAiService.draft', () => {
     }
   });
 });
+
+describe('StoryAiService.draftV2 (nhà cung cấp giả, không gọi AI thật)', () => {
+  const FACT = { id: 'f1', kind: 'PLASTIC_AVOIDED' as const, variationId: null, valueGrams: 120, baselineText: 'so với 20 chai 500ml cùng loại', label: null, co2Grams: null, sourceUrl: 'https://abc.example.org/bao-cao' };
+  const sources = { facts: [FACT], brand: null };
+  const quote = 'so với 20 chai 500ml cùng loại';
+  const reply = JSON.stringify({ process: [{ ref: 'f1', quote: [quote] }, { ref: 'f1', quote: ['giảm 900 g nhựa mỗi năm'] }] });
+
+  it('chỉ giữ bước dựng được từ chữ nguồn; câu bịa bị loại; provider nhận prompt có nguồn nhưng không có địa chỉ nguồn', async () => {
+    const { svc, llm } = make({ configured: ['deepseek'], via: async () => reply });
+    const out = await svc.draftV2(sources, '');
+    expect(out.provider).toBe('deepseek');
+    expect(out.draft.process.map((s) => s.body)).toEqual([quote]);
+    expect(out.dropped.map((d) => d.reason)).toEqual(['quote_not_whole_parts']);
+    const sent = JSON.stringify((llm.completeVia as jest.Mock).mock.calls[0]![1]);
+    expect(sent).toContain('f1');
+    expect(sent).not.toContain('abc.example.org');
+  });
+
+  it('JSON hỏng ở provider đầu thì sang provider kế; hết provider thì ServiceUnavailable', async () => {
+    let n = 0;
+    const flaky = async () => (n++ === 0 ? 'không phải json' : reply);
+    const { svc, calls } = make({ configured: ['deepseek', 'gemini'], via: flaky });
+    expect((await svc.draftV2(sources, '')).provider).toBe('gemini');
+    expect(calls).toEqual(['deepseek', 'gemini']);
+    const bad = make({ configured: ['deepseek'], via: async () => 'rác' });
+    await expect(bad.svc.draftV2(sources, '')).rejects.toThrow(ServiceUnavailableException);
+  });
+
+  it('chưa cấu hình AI nào: ServiceUnavailable, không gọi gì', async () => {
+    const { svc, llm } = make({ configured: [] });
+    await expect(svc.draftV2(sources, '')).rejects.toThrow(ServiceUnavailableException);
+    expect(llm.completeVia).not.toHaveBeenCalled();
+  });
+});
