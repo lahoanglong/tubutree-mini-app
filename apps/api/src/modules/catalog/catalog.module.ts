@@ -17,6 +17,7 @@ import { ProductAdminService } from './product-admin.service';
 import { StoryAssetsController } from './story-assets.controller';
 import { StoryAssetsService } from './story-assets.service';
 import { StoryDraftController } from './story-draft.controller';
+import { StoryDraftV2Service } from './story-draft-v2.service';
 import { StoryDraftService } from './story-draft.service';
 import { CatalogQualityController } from './catalog-quality.controller';
 import { CatalogAuditService } from './catalog-audit.service';
@@ -47,7 +48,7 @@ import { EcoImpactModule } from '../eco-impact/eco-impact.module';
 @Module({
   imports: [ImageRegistryModule, FlashSaleModule, OrdersModule, SubscriptionsModule, AiAdvisorModule, EcoImpactModule],
   controllers: [CatalogController, SearchSynonymsAdminController, HomeController, CategoryAdminController, ProductCategoryAdminController, CategorySuggestionController, ProductAdminController, StoryAssetsController, StoryDraftController, CatalogQualityController, WpImageSyncController, PublicImageController, ImageResizeController, FreeshipUpsellController, RefillPairsController, RefillPairsAdminController],
-  providers: [CatalogService, ProductCompareService, SearchMatchService, SearchPopularService, SearchZeroResultsService, HomeService, CategoryAdminService, ProductCategoryAdminService, CategorySuggestionService, ProductAdminService, StoryAssetsService, StoryDraftService, CatalogAuditService, CopyDraftService, CopyApproveService, IngredientEnrichService, SeoEnrichService, WpImageSyncService, PublicImageService, ImageResizeService, FreeshipUpsellService, RefillPairsService],
+  providers: [CatalogService, ProductCompareService, SearchMatchService, SearchPopularService, SearchZeroResultsService, HomeService, CategoryAdminService, ProductCategoryAdminService, CategorySuggestionService, ProductAdminService, StoryAssetsService, StoryDraftService, StoryDraftV2Service, CatalogAuditService, CopyDraftService, CopyApproveService, IngredientEnrichService, SeoEnrichService, WpImageSyncService, PublicImageService, ImageResizeService, FreeshipUpsellService, RefillPairsService],
   exports: [CatalogService, ImageResizeService, RefillPairsService],
 })
 export class CatalogModule {}

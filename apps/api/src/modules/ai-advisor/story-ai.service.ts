@@ -1,6 +1,7 @@
 import { Injectable, Logger, ServiceUnavailableException } from '@nestjs/common';
 import { AnthropicClient } from './anthropic.client';
 import { LlmClient } from './llm.client';
+import { buildStoryV2DraftMessages, parseStoryV2Draft, type StoryV2DraftResult, type StoryV2Sources } from './story-draft-v2';
 import { buildStoryDraftMessages, parseStoryDraft, STORY_DRAFT_MAX_TOKENS, type StoryDraft, type StoryDraftInput } from './story-draft';
 
 export type StoryDraftProvider = 'antigravity' | 'anthropic' | 'deepseek' | 'gemini';
@@ -45,7 +46,15 @@ export class StoryAiService {
   ) {}
 
   async draft(input: StoryDraftInput): Promise<StoryDraftResult> {
-    const messages = buildStoryDraftMessages(input);
+    return this.run(buildStoryDraftMessages(input), (raw, provider) => ({ ...parseStoryDraft(raw, input), provider }));
+  }
+
+  /** Bản nháp story v2 chỉ từ nguồn đã duyệt (cờ product_story.v2_enabled). Cùng chuỗi provider, trần đồng thời và ngân sách với `draft`. */
+  async draftV2(sources: StoryV2Sources, note: string): Promise<StoryV2DraftResult & { provider: StoryDraftProvider }> {
+    return this.run(buildStoryV2DraftMessages(sources, note), (raw, provider) => ({ ...parseStoryV2Draft(raw, sources), provider }));
+  }
+
+  private async run<T>(messages: ReturnType<typeof buildStoryDraftMessages>, build: (raw: string, provider: StoryDraftProvider) => T): Promise<T> {
     const system = messages[0]!.content;
     const user = messages[1]!.content;
     const base = { maxTokens: STORY_DRAFT_MAX_TOKENS, rawGatewayPrompt: true };
@@ -73,7 +82,7 @@ export class StoryAiService {
         const remaining = STORY_AI_BUDGET_MS - (Date.now() - startedAt);
         if (remaining < STORY_AI_MIN_SLICE_MS) break;
         try {
-          return { ...parseStoryDraft(await run(Math.min(cap, remaining)), input), provider };
+          return build(await run(Math.min(cap, remaining)), provider);
         } catch (e) {
           this.logger.warn(`Soạn kịch bản bằng ${provider} không được: ${(e as Error).message}`);
         }
