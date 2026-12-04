@@ -18,14 +18,14 @@ describe('sitemap lúc build với API không chạm tới được', () => {
     vi.stubEnv('NEXT_PHASE', 'phase-production-build');
     vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('fetch failed')));
     const out = await sitemap();
-    expect(out.map((e) => e.url)).toEqual(['https://app.tubutree.com/', 'https://app.tubutree.com/channels']);
+    expect(out.map((e) => e.url)).toEqual(['https://tubutree.com/', 'https://tubutree.com/channels']);
   });
 
   it('NEXT_PHASE=phase-production-build, API trả 503 cho mọi lời gọi (kể cả /campaigns/public-slugs): build không hỏng', async () => {
     vi.stubEnv('NEXT_PHASE', 'phase-production-build');
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response('{}', { status: 503 })));
     const out = await sitemap();
-    expect(out.map((e) => e.url)).toEqual(['https://app.tubutree.com/', 'https://app.tubutree.com/channels']);
+    expect(out.map((e) => e.url)).toEqual(['https://tubutree.com/', 'https://tubutree.com/channels']);
   });
 
   it('NEXT_PHASE=phase-production-build, API trả lời: nộp ngay cả 5 trang /chinh-sach/* đã có nội dung, không đợi revalidate', async () => {
@@ -40,7 +40,7 @@ describe('sitemap lúc build với API không chạm tới được', () => {
     );
     const legal = (await sitemap()).map((e) => e.url).filter((u) => u.includes('/chinh-sach/'));
     expect(legal.sort()).toEqual(
-      ['bao-mat', 'dieu-khoan', 'doi-tra', 'thanh-toan', 'van-chuyen'].map((slug) => `https://app.tubutree.com/chinh-sach/${slug}`),
+      ['bao-mat', 'dieu-khoan', 'doi-tra', 'thanh-toan', 'van-chuyen'].map((slug) => `https://tubutree.com/chinh-sach/${slug}`),
     );
   });
 
@@ -57,7 +57,7 @@ describe('sitemap lúc build với API không chạm tới được', () => {
     );
     const legal = (await sitemap()).map((e) => e.url).filter((u) => u.includes('/chinh-sach/'));
     expect(legal).toHaveLength(4);
-    expect(legal).not.toContain('https://app.tubutree.com/chinh-sach/doi-tra');
+    expect(legal).not.toContain('https://tubutree.com/chinh-sach/doi-tra');
   });
 
   it('runtime: API cũ chưa có /campaigns/public-slugs (404) còn mọi danh sách khác rỗng: sitemap vẫn dựng, không có URL chiến dịch', async () => {
@@ -73,7 +73,7 @@ describe('sitemap lúc build với API không chạm tới được', () => {
     );
     const out = await sitemap();
     expect(out.filter((e) => e.url.includes('/chien-dich/'))).toEqual([]);
-    expect(out[0]!.url).toBe('https://app.tubutree.com/');
+    expect(out[0]!.url).toBe('https://tubutree.com/');
   });
 
   it('runtime (không phải build): lỗi API vẫn nổi lên, không nuốt', async () => {

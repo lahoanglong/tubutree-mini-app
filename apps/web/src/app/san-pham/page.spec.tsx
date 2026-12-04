@@ -376,9 +376,9 @@ describe('BrowsePage — SEO', () => {
   it('BreadcrumbList JSON-LD ở trạng thái nhãn, danh mục và hub (theo vệt breadcrumb hiển thị), không có ở trạng thái noindex', async () => {
     const brandCrumbs = nodeOf(await render({ brand: 'Tubu' }), 'BreadcrumbList');
     expect(brandCrumbs.itemListElement.map((i: { name: string; item: string }) => [i.name, i.item])).toEqual([
-      ['Trang chủ', 'https://app.tubutree.com/'],
-      ['Danh mục', 'https://app.tubutree.com/san-pham'],
-      ['Tubu', 'https://app.tubutree.com/san-pham?brand=Tubu'],
+      ['Trang chủ', 'https://tubutree.com/'],
+      ['Danh mục', 'https://tubutree.com/san-pham'],
+      ['Tubu', 'https://tubutree.com/san-pham?brand=Tubu'],
     ]);
     const catCrumbs = nodeOf(await render({ category: 'c-goi' }), 'BreadcrumbList');
     expect(catCrumbs.itemListElement.map((i: { name: string }) => i.name)).toEqual(['Trang chủ', 'Danh mục', 'Dầu gội']);
@@ -395,15 +395,15 @@ describe('BrowsePage — SEO', () => {
     for (const o of [{}, { brand: 'Tubu' }, { category: 'c-goi' }]) {
       const m = await generateMetadata({ searchParams: sp(o) });
       const page = nodeOf(await render(o), 'CollectionPage');
-      expect(page.url, JSON.stringify(o)).toBe(`https://app.tubutree.com${m.alternates!.canonical}`);
+      expect(page.url, JSON.stringify(o)).toBe(`https://tubutree.com${m.alternates!.canonical}`);
       expect(page.name, JSON.stringify(o)).toBe(m.title);
       expect(page.description, JSON.stringify(o)).toBe(m.description);
     }
     // Hub: kệ Bán chạy nhất (3 món); trang nhãn: danh sách đầu.
     const hub = nodeOf(await render({}), 'CollectionPage');
-    expect(hub.mainEntity.itemListElement.map((i: { url: string }) => i.url)).toEqual(['dau-goi', 'nrc', 'xp'].map((s) => `https://app.tubutree.com/san-pham/${s}`));
+    expect(hub.mainEntity.itemListElement.map((i: { url: string }) => i.url)).toEqual(['dau-goi', 'nrc', 'xp'].map((s) => `https://tubutree.com/san-pham/${s}`));
     const brand = nodeOf(await render({ brand: 'Tubu' }), 'CollectionPage');
-    expect(brand.mainEntity.itemListElement).toEqual([{ '@type': 'ListItem', position: 1, url: 'https://app.tubutree.com/san-pham/dau-goi', name: 'Dầu gội bồ kết' }]);
+    expect(brand.mainEntity.itemListElement).toEqual([{ '@type': 'ListItem', position: 1, url: 'https://tubutree.com/san-pham/dau-goi', name: 'Dầu gội bồ kết' }]);
   });
 
   it('trang nhãn N: vị trí trong ItemList nối tiếp các trang trước (20 món mỗi trang)', async () => {

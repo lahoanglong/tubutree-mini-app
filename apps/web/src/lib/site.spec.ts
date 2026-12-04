@@ -3,7 +3,7 @@ import vm from 'node:vm';
 import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-// Q-20 (C-095): tên miền chính của web là app.tubutree.com — host đang phục vụ web trên PROD, và
+// Q-20 (C-095, cập nhật W330): tên miền chính của web là tubutree.com (app.tubutree.com là host cũ, chỉ noindex hoặc 301), và
 // middleware coi "shop" là subdomain gian hàng CTV nên không thể dùng shop.tubutree.com làm gốc.
 
 const repoFile = (rel: string) => readFileSync(fileURLToPath(new URL(`../../../../${rel}`, import.meta.url)), 'utf8');
@@ -19,18 +19,18 @@ async function loadSite() {
 }
 
 describe('SITE_URL', () => {
-  it('mặc định là https://app.tubutree.com khi không cấu hình', async () => {
+  it('mặc định là https://tubutree.com khi không cấu hình', async () => {
     vi.stubEnv('NEXT_PUBLIC_SITE_URL', undefined as unknown as string);
     const { SITE_URL } = await loadSite();
-    expect(SITE_URL).toBe('https://app.tubutree.com');
+    expect(SITE_URL).toBe('https://tubutree.com');
   });
 
   // Dockerfile khai ARG rồi ENV nên build không truyền arg vẫn nhúng chuỗi rỗng vào bundle;
   // `new URL('')` trong layout.tsx sẽ ném lỗi nếu SITE_URL rỗng.
-  it.each(['', '   '])('chuỗi rỗng %j cũng rơi về https://app.tubutree.com', async (raw) => {
+  it.each(['', '   '])('chuỗi rỗng %j cũng rơi về https://tubutree.com', async (raw) => {
     vi.stubEnv('NEXT_PUBLIC_SITE_URL', raw);
     const { SITE_URL } = await loadSite();
-    expect(SITE_URL).toBe('https://app.tubutree.com');
+    expect(SITE_URL).toBe('https://tubutree.com');
     expect(() => new URL(SITE_URL)).not.toThrow();
   });
 
@@ -44,7 +44,7 @@ describe('SITE_URL', () => {
     vi.stubEnv('NEXT_PUBLIC_SITE_URL', undefined as unknown as string);
     vi.resetModules();
     const robots = (await import('../app/robots')).default;
-    expect(robots().sitemap).toBe('https://app.tubutree.com/sitemap.xml');
+    expect(robots().sitemap).toBe('https://tubutree.com/sitemap.xml');
   });
 });
 

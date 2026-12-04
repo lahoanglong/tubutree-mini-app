@@ -38,10 +38,10 @@ describe('hub /san-pham (bản ISR) — og và JSON-LD', () => {
     const blocks = ldOf(html);
     expect(blocks).toHaveLength(1);
     const [page, crumbs] = blocks[0]['@graph'];
-    expect(page).toMatchObject({ '@type': 'CollectionPage', url: 'https://app.tubutree.com/san-pham', name: metadata.title, description: metadata.description });
+    expect(page).toMatchObject({ '@type': 'CollectionPage', url: 'https://tubutree.com/san-pham', name: metadata.title, description: metadata.description });
     expect(page.mainEntity.itemListElement).toEqual([
-      { '@type': 'ListItem', position: 1, url: 'https://app.tubutree.com/san-pham/dau-goi', name: 'Dầu gội bồ kết' },
-      { '@type': 'ListItem', position: 2, url: 'https://app.tubutree.com/san-pham/nuoc-rua-chen', name: 'Nước rửa chén </script>' },
+      { '@type': 'ListItem', position: 1, url: 'https://tubutree.com/san-pham/dau-goi', name: 'Dầu gội bồ kết' },
+      { '@type': 'ListItem', position: 2, url: 'https://tubutree.com/san-pham/nuoc-rua-chen', name: 'Nước rửa chén </script>' },
     ]);
     expect(crumbs['@type']).toBe('BreadcrumbList');
     expect(crumbs.itemListElement.map((i: { name: string }) => i.name)).toEqual(['Trang chủ', 'Danh mục']);

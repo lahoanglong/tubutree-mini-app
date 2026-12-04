@@ -8,12 +8,12 @@ import { SYSTEM_SUBDOMAINS, TENANT_ROOT_DOMAIN, tenantSubdomain } from './tenant
  * Thiếu `metadataBase` thì ảnh openGraph khai bằng đường dẫn tương đối không dựng được URL tuyệt
  * đối (Next cảnh báo mỗi lần build, và link chia sẻ mất ảnh).
  *
- * Biến này là host CHÍNH của web (https://tubutree.com trên PROD). Mặc định app.tubutree.com chỉ để chạy local và test: bản build production
- * không được dùng nó, nên Dockerfile web và tools/deploy/deploy.sh dừng khi biến thiếu hoặc trỏ host app.*. Middleware coi `shop` là
+ * Biến này là host CHÍNH của web (https://tubutree.com trên PROD). Mặc định cũng là tubutree.com (chỉ dùng khi chạy local và test): bản build production
+ * vẫn phải đặt biến tường minh, nên Dockerfile web và tools/deploy/deploy.sh dừng khi biến thiếu hoặc trỏ host app.*. Middleware coi `shop` là
  * subdomain gian hàng CTV nên shop.tubutree.com không dùng được làm gốc.
  */
 // `||` chứ không `??`: ARG/ENV của Dockerfile biến build không truyền arg thành chuỗi rỗng, mà `new URL('')` ném lỗi.
-export const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL?.trim() || 'https://app.tubutree.com').replace(/\/+$/, '');
+export const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL?.trim() || 'https://tubutree.com').replace(/\/+$/, '');
 
 // Không gồm /don/<mã> (theo dõi đơn vãng lai): layout của nó tự khai noindex. Chặn trong robots thì Googlebot không đọc được thẻ noindex,
 // URL chứa mã đơn vẫn có thể lên kết quả tìm kiếm dạng URL trần khi có link trỏ tới. Sitemap không nộp /don vì nó không nằm trong route map.

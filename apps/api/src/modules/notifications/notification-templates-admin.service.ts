@@ -103,7 +103,7 @@ export class NotificationTemplatesAdminService {
       code: 'TB20261204001',
       items: [{ name: 'Nước rửa chén Lá Sả 500ml', variant: null, quantity: 2, gift: false }, { name: 'Túi vải Tubu', variant: null, quantity: 1, gift: true }],
       totalVnd: 350_000,
-      link: 'https://app.tubutree.com/don/TB20261204001',
+      link: 'https://tubutree.com/don/TB20261204001',
       zaloPhone: '0900000000',
     };
     for (const [label, input] of [
