@@ -28,8 +28,8 @@ export function useReviewHelpful(slug: string, items: readonly PublicReview[], o
   const [local, setLocal] = useState<Record<string, HelpfulState>>({});
   const [busy, setBusy] = useState<ReadonlySet<string>>(new Set());
   const [error, setError] = useState<string | null>(null);
-  // Danh sách đổi (đổi chip/sắp xếp) thì bỏ thay đổi cục bộ cũ: số mới của máy chủ là số đúng.
-  useEffect(() => setLocal({}), [slug, ids.join(',')]);
+  // Chỉ đổi sản phẩm mới bỏ thay đổi cục bộ: tải thêm trang không được làm nút vừa bấm quay về số cũ.
+  useEffect(() => setLocal({}), [slug]);
 
   const stateOf = (r: PublicReview): HelpfulState => helpfulState(r, mine, local);
   const toggle = async (r: PublicReview) => {

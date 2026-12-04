@@ -31,7 +31,8 @@ export function useReviewHelpful(slug: string, items: readonly ReviewItem[], own
   const mine = useMemo(() => new Set(mineQ.data?.ids ?? []), [mineQ.data]);
   const [local, setLocal] = useState<Record<string, HelpfulState>>({});
   const [busy, setBusy] = useState<ReadonlySet<string>>(new Set());
-  useEffect(() => setLocal({}), [slug, ids.join(',')]);
+  // Chỉ đổi sản phẩm mới bỏ thay đổi cục bộ: tải thêm trang không được làm nút vừa bấm quay về số cũ.
+  useEffect(() => setLocal({}), [slug]);
 
   const stateOf = (r: ReviewItem): HelpfulState => helpfulState(r, mine, local);
   const send = async (r: ReviewItem) => {
@@ -57,9 +58,9 @@ export function useReviewHelpful(slug: string, items: readonly ReviewItem[], own
   const toggle = async (r: ReviewItem) => {
     haptic('light');
     if (status === 'authenticated') return send(r);
-    const wasRestoring = status === 'loading';
+    // Khách bấm lúc chưa đăng nhập: đăng nhập xong thì gửi đúng lượt vừa bấm (không bắt bấm lại).
     await login().catch(() => undefined);
-    if (wasRestoring && useAuthStore.getState().status === 'authenticated') await send(r);
+    if (useAuthStore.getState().status === 'authenticated') await send(r);
   };
   return { stateOf, toggle, busy };
 }

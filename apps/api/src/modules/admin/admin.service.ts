@@ -652,7 +652,7 @@ export class AdminService {
             : {}),
       ...(rating ? { rating } : {}),
       // Hàng chờ trả lời: chỉ đánh giá trong app đang hiện (đánh giá sàn và đánh giá ẩn không nhận trả lời), chưa có câu trả lời.
-      ...(unansweredOnly ? { source: 'APP' as const, isVisible: true, shopReplyText: null } : {}),
+      ...(unansweredOnly ? { AND: [{ source: 'APP' as const }, { isVisible: true }, { shopReplyText: null }] } : {}),
     };
     const [items, total] = await this.prisma.$transaction([
       this.prisma.review.findMany({

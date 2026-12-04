@@ -6,6 +6,7 @@ import { SystemConfigService } from '../system-config/system-config.service';
 import { CRON_TZ } from '../../common/cron-tz';
 import { markCronSkipped, TrackCron } from '../../common/cron-run/track-cron';
 import { runExclusive } from '../../common/cron-leader/run-exclusive';
+import { isRealUser } from '../../common/real-user';
 import { HELPFUL_DAILY_CAP, HELPFUL_MINE_MAX_IDS, REVIEW_HELPFUL_ENABLED_KEY } from './review-feedback';
 
 export interface HelpfulResult {
@@ -34,6 +35,9 @@ export class ReviewHelpfulService {
   async set(userId: string, reviewId: string, on: boolean): Promise<HelpfulResult> {
     await this.assertEnabled();
     return this.prisma.$transaction(async (tx) => {
+      // Chỉ tài khoản đăng nhập thật: phiên khách vãng lai (`guest_`) tạo hàng loạt bằng deviceId ngẫu nhiên nên không được bấm (chống nhồi lượt cho một đánh giá).
+      const account = await tx.user.findUnique({ where: { id: userId }, select: { phone: true, zaloId: true, phoneVerifiedAt: true } });
+      if (!isRealUser(account)) throw new ForbiddenException('Đăng nhập tài khoản của bạn để bấm Hữu ích.');
       const rows = await tx.$queryRaw<{ id: string; userId: string | null; isVisible: boolean; helpfulCount: number }[]>`
         SELECT id, "userId", "isVisible", "helpfulCount" FROM reviews WHERE id = ${reviewId} FOR UPDATE`;
       const review = rows[0];
@@ -41,7 +45,7 @@ export class ReviewHelpfulService {
       if (review.userId === userId) throw new ForbiddenException('Bạn không bấm Hữu ích cho đánh giá của chính mình được.');
       const existing = await tx.reviewHelpful.findUnique({ where: { reviewId_userId: { reviewId, userId } }, select: { id: true } });
       if (on && !existing) {
-        // Trần ngày chỉ đếm lượt BẬT mới trong 24 giờ: bật rồi bỏ rồi bật lại vẫn tính, nên không lách được bằng cách bấm đi bấm lại.
+        // Trần ngày: số lượt "Hữu ích" đang giữ do khách bật trong 24 giờ (bỏ lượt xoá dòng nên không tính). Việc bật/bỏ liên tục bị giới hạn tốc độ ở controller (30 lượt/phút).
         const since = new Date(Date.now() - 24 * 3_600_000);
         if ((await tx.reviewHelpful.count({ where: { userId, createdAt: { gte: since } } })) >= HELPFUL_DAILY_CAP) {
           throw new HttpException('Bạn bấm nhanh quá, đợi một chút nhé.', HttpStatus.TOO_MANY_REQUESTS);
@@ -79,12 +83,14 @@ export class ReviewHelpfulService {
   @TrackCron()
   async reconcile(): Promise<{ fixed: number } | { skipped: 'LOCKED' }> {
     const run = await runExclusive(this.prisma, 'cron:reviews.helpful_reconcile', async () => {
+      // MỘT câu UPDATE tự tính số thật tại thời điểm ghi (không đọc lệch rồi ghi số tuyệt đối): lượt bấm xen vào giữa không bị ghi đè bằng số cũ.
       const drift = await this.prisma.$queryRaw<{ id: string; stored: number; actual: number }[]>`
-        SELECT r.id, r."helpfulCount" AS stored, COALESCE(h.n, 0)::int AS actual
-        FROM reviews r
-        LEFT JOIN (SELECT "reviewId", count(*) AS n FROM review_helpful GROUP BY "reviewId") h ON h."reviewId" = r.id
-        WHERE r."helpfulCount" <> COALESCE(h.n, 0)`;
-      for (const d of drift) await this.prisma.review.update({ where: { id: d.id }, data: { helpfulCount: d.actual } });
+        UPDATE reviews r SET "helpfulCount" = x.actual
+        FROM (SELECT rv.id, rv."helpfulCount" AS stored, COALESCE(h.n, 0)::int AS actual
+              FROM reviews rv LEFT JOIN (SELECT "reviewId", count(*) AS n FROM review_helpful GROUP BY "reviewId") h ON h."reviewId" = rv.id
+              WHERE rv."helpfulCount" <> COALESCE(h.n, 0)) x
+        WHERE r.id = x.id AND r."helpfulCount" = x.stored
+        RETURNING r.id, x.stored, x.actual`;
       if (drift.length > 0) this.logger.warn(`Đối soát Hữu ích: sửa ${drift.length} đánh giá lệch số lượt (ví dụ ${drift[0]!.id}: ${drift[0]!.stored} -> ${drift[0]!.actual}).`);
       return { fixed: drift.length };
     });

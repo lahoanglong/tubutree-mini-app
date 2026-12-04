@@ -39,7 +39,8 @@ export const helpfulErrorKey = (status: number | undefined): 'review.helpfulRate
 
 /** Các id của trang đang vẽ để hỏi "tôi đã bấm" một lần (tối đa 100, bỏ dòng không có số lượt = cờ tắt, bỏ đánh giá của chính khách). */
 export function helpfulProbeIds(items: readonly FeedbackReview[], own: ReadonlySet<string>, max = 100): string[] {
-  return items.filter((r) => r.helpfulCount !== undefined && !own.has(r.id)).slice(0, max).map((r) => r.id);
+  const ids = items.filter((r) => r.helpfulCount !== undefined && !own.has(r.id)).map((r) => r.id);
+  return [...new Set(ids)].slice(0, max);
 }
 
 /** Số dòng tối đa của khối trả lời trước khi gập ("Xem thêm" trong cùng khối). */

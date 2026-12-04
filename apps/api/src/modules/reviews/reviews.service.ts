@@ -486,11 +486,15 @@ export class ReviewsService {
       // Trạng thái duyệt đọc dưới khoá dòng: admin ẩn hay duyệt đúng lúc khách bấm lưu thì lần sửa tính trên trạng thái mới, không gỡ lệnh
       // ẩn. Dòng vừa bị xoá thì update dưới đây ném P2025 và vòng lưu ở `create` thử lại.
       const [current] = await tx.$queryRaw<
-        { imageVersions: string[]; videoUrl: string | null; isVisible: boolean; awaitingApproval: boolean; approvedAt: Date | null }[]
+        { imageVersions: string[]; videoUrl: string | null; isVisible: boolean; awaitingApproval: boolean; approvedAt: Date | null; rating?: number; comment?: string | null }[]
       >`
-        SELECT "imageVersions", "videoUrl", "isVisible", "awaitingApproval", "approvedAt" FROM "reviews"
+        SELECT "imageVersions", "videoUrl", "isVisible", "awaitingApproval", "approvedAt", "rating", "comment" FROM "reviews"
         WHERE "id" = ${reviewId} AND "userId" = ${userId} FOR UPDATE`;
       const moderation = current ? moderationAfterEdit(program, current, dto) : {};
+      // Sao hoặc chữ đổi thì câu trả lời của shop và lượt "Hữu ích" của bản cũ không còn đúng với bản mới (lời xin lỗi dưới đánh giá vừa thành 5 sao; đánh giá nhiều lượt bị sửa thành quảng cáo
+      // vẫn đứng đầu "Hữu ích nhất"): gỡ trả lời (đánh giá về hàng chờ "Chưa trả lời") và xoá lượt. Sửa chỉ ảnh/thẻ cảm nhận thì giữ nguyên.
+      const contentChanged = current?.rating !== undefined && (current.rating !== dto.rating || (current.comment ?? '').trim() !== (dto.comment ?? '').trim());
+      if (contentChanged) await tx.reviewHelpful.deleteMany({ where: { reviewId } });
       // Dòng vừa bị xoá (hay đổi chủ do gộp tài khoản) thì update ném P2025 và vòng lưu ở `create` đọc lại.
       const r = await tx.review.update({
         where: { id: reviewId, userId },
@@ -500,6 +504,7 @@ export class ReviewsService {
           images: dto.images ?? [],
           videoUrl: dto.videoUrl ?? null,
           ...(dto.ecoTags !== undefined ? { ecoTags: normalizeEcoTags(dto.ecoTags) } : {}),
+          ...(contentChanged ? { shopReplyText: null, shopReplyAt: null, shopReplyById: null, helpfulCount: 0 } : {}),
           ...moderation,
         },
       });

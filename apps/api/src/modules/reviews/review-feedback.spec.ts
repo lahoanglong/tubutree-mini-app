@@ -6,6 +6,11 @@ describe('cleanShopReply', () => {
     expect(cleanShopReply('  <b>Cảm ơn</b> bạn nhé <script>alert(1)</script>!  ')).toBe('Cảm ơn bạn nhé alert(1)!');
     expect(cleanShopReply('Dòng 1\r\n\r\n\r\n\r\nDòng 2')).toBe('Dòng 1\n\nDòng 2');
   });
+  it('thẻ lồng không còn sót thẻ sau một lượt gỡ; liên kết rút gọn bị từ chối', () => {
+    expect(cleanShopReply('<<a>script>alert(1)<</a>/script>')).not.toMatch(/<\/?script>/);
+    expect(() => cleanShopReply('xem bit.ly/abc')).toThrow('Chưa hỗ trợ đường dẫn');
+    expect(() => cleanShopReply('vào tinyurl.com/x')).toThrow('Chưa hỗ trợ đường dẫn');
+  });
   it('rỗng, chỉ dấu cách, chỉ thẻ, không phải chuỗi: từ chối', () => {
     for (const v of ['', '   ', '<p></p>', '\n\t', undefined, null, 5]) expect(() => cleanShopReply(v)).toThrow(BadRequestException);
   });

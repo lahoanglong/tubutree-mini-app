@@ -44,6 +44,12 @@ describe('trạng thái nút Hữu ích', () => {
     expect(fillCopy('review.helpfulOthers', { n: 3 })).toBe('3 người thấy hữu ích');
     expect(fillCopy('review.replyTitle', { author: 'Tubu Tree' })).toBe('Phản hồi từ Tubu Tree');
   });
+  it('id hỏi "tôi đã bấm" loại trùng (đánh giá nhanh và danh sách chung một dòng)', () => {
+    const dup = [{ id: 'a', helpfulCount: 1 }, { id: 'a', helpfulCount: 1 }, { id: 'b', helpfulCount: 2 }];
+    expect(helpfulProbeIds(dup, new Set())).toEqual(['a', 'b']);
+    const many = [...Array.from({ length: 3 }, (_, i) => ({ id: `r${i}`, helpfulCount: 1 })), ...Array.from({ length: 150 }, (_, i) => ({ id: `r${i}`, helpfulCount: 1 }))];
+    expect(helpfulProbeIds(many, new Set())).toHaveLength(100);
+  });
   it('id hỏi "tôi đã bấm": chỉ dòng có số lượt (cờ bật), bỏ đánh giá của chính khách, tối đa 100', () => {
     const items = [{ id: 'a', helpfulCount: 1 }, { id: 'b' }, { id: 'c', helpfulCount: 0 }, { id: 'own', helpfulCount: 2 }];
     expect(helpfulProbeIds(items, new Set(['own']))).toEqual(['a', 'c']);

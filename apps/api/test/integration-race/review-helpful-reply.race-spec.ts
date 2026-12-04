@@ -4,7 +4,7 @@ import { ReviewHelpfulService } from '../../src/modules/reviews/review-helpful.s
 import { ReviewShopReplyService } from '../../src/modules/reviews/review-shop-reply.service';
 import { AdminService } from '../../src/modules/admin/admin.service';
 import type { NotificationsService } from '../../src/modules/notifications/notifications.service';
-import { createRealUser, pinConfig, randCode, warmPool } from './helpers';
+import { createRealUser, createUser, pinConfig, randCode, warmPool } from './helpers';
 
 /**
  * W208 trên Postgres THẬT: bất biến `helpfulCount` = số dòng review_helpful dưới bấm song song, khoá dòng đánh giá, trần ngày, trả lời của shop trong giao dịch
@@ -139,6 +139,27 @@ describe('Hữu ích + trả lời của shop trên Postgres thật (W208)', () 
       reviewIds.splice(reviewIds.indexOf(r2.r.id), 1);
     });
 
+    it('phiên khách vãng lai (guest_) không bấm được: 403, không có dòng nào được ghi', async () => {
+      const { r } = await review();
+      const guest = await createUser(prisma, { zaloId: `guest_h_${randCode(10)}` });
+      userIds.push(guest.id);
+      await expect(helpful.set(guest.id, r.id, true)).rejects.toThrow(/Đăng nhập/);
+      expect(await votes(r.id)).toBe(0);
+      expect(await count(r.id)).toBe(0);
+    });
+
+    it('đối soát khi đang có lượt bấm xen vào: dùng MỘT câu UPDATE tự tính số thật, không ghi đè bằng số cũ', async () => {
+      const { r } = await review();
+      const a = await user();
+      const b = await user();
+      await helpful.set(a.id, r.id, true);
+      await prisma.review.update({ where: { id: r.id }, data: { helpfulCount: 7 } }); // lệch cố ý
+      await Promise.all([helpful.reconcile(), helpful.set(b.id, r.id, true)]);
+      // Dù thứ tự thế nào, kết quả cuối phải hoặc đúng số dòng, hoặc lệch tối đa 1 và lần đối soát kế sửa nốt.
+      await helpful.reconcile();
+      expect(await count(r.id)).toBe(await votes(r.id));
+    });
+
     it('mine: chỉ lượt của chính khách trong danh sách', async () => {
       const x = await review();
       const y = await review();
@@ -201,6 +222,13 @@ describe('Hữu ích + trả lời của shop trên Postgres thật (W208)', () 
       await expect(upd({ helpfulCount: -1 })).rejects.toThrow();
       await expect(upd({ shopReplyText: 'a'.repeat(1000), shopReplyAt: new Date() })).resolves.toBeDefined();
     });
+  });
+
+  it('"Đã ẩn" cộng "Chưa trả lời": không còn đánh giá nào (hai điều kiện đều giữ, không bên nào ghi đè bên kia)', async () => {
+    const admin = new AdminService(prisma, ...(Array(11).fill(undefined) as [never, never, never, never, never, never, never, never, never, never, never]));
+    const hidden = await review({ isVisible: false });
+    const res = (await admin.listReviews(1, 100, 'hidden', undefined, undefined, false, true)) as { data: { id: string }[] };
+    expect(res.data.map((x) => x.id)).not.toContain(hidden.r.id);
   });
 
   it('hàng chờ trả lời của admin: chỉ đánh giá APP đang hiện chưa có câu trả lời', async () => {

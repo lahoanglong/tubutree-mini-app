@@ -9,10 +9,13 @@ interface Opts {
   review?: { id: string; userId: string | null; isVisible: boolean; helpfulCount: number } | null;
   existing?: { id: string } | null;
   votesToday?: number;
+  /** Tài khoản của người bấm; mặc định là tài khoản thật (có SĐT). */
+  account?: { phone: string | null; zaloId: string | null; phoneVerifiedAt: Date | null } | null;
 }
 function setup(o: Opts = {}) {
   const review = o.review === undefined ? { id: 'r1', userId: 'author', isVisible: true, helpfulCount: 3 } : o.review;
   const tx = {
+    user: { findUnique: jest.fn().mockResolvedValue(o.account === undefined ? { phone: '0900000000', zaloId: null, phoneVerifiedAt: null } : o.account) },
     $queryRaw: jest.fn().mockResolvedValue(review ? [review] : []),
     reviewHelpful: {
       findUnique: jest.fn().mockResolvedValue(o.existing ?? null),
@@ -63,6 +66,18 @@ describe('ReviewHelpfulService (W208)', () => {
     const { svc, tx } = setup({ flag: true, existing: { id: 'h1' }, review: { id: 'r1', userId: 'author', isVisible: true, helpfulCount: 0 } });
     await expect(svc.set('u1', 'r1', false)).resolves.toEqual({ helpful: false, count: 0 });
     expect(tx.review.update).toHaveBeenCalledWith(expect.objectContaining({ data: { helpfulCount: 0 } }));
+  });
+
+  it('phiên khách vãng lai (guest_) và tài khoản không tồn tại không được bấm: 403, không khoá/ghi gì (chống tạo tài khoản khách hàng loạt để nhồi lượt)', async () => {
+    for (const account of [{ phone: null, zaloId: 'guest_h_abc', phoneVerifiedAt: null }, null]) {
+      const { svc, tx } = setup({ flag: true, account });
+      await expect(svc.set('u1', 'r1', true)).rejects.toBeInstanceOf(ForbiddenException);
+      expect(tx.$queryRaw).not.toHaveBeenCalled();
+      expect(tx.reviewHelpful.create).not.toHaveBeenCalled();
+    }
+    // Tài khoản Zalo thật (không SĐT) vẫn bấm được.
+    const zalo = setup({ flag: true, account: { phone: null, zaloId: '12345', phoneVerifiedAt: null } });
+    await expect(zalo.svc.set('u1', 'r1', true)).resolves.toMatchObject({ helpful: true });
   });
 
   it('đánh giá của chính mình bị chặn; đánh giá không có hoặc đang ẩn thì 404', async () => {
