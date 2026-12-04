@@ -128,6 +128,9 @@ export const fetchProductReviews = (slug: string, filter: ReviewFilterKey = 'all
   apiFetch<ProductReviews>(`${productPath(slug)}${reviewFilterQuery(filter, cursor, sort)}`, { cache: 'no-cache' });
 export const fetchCanReview = (slug: string) => apiFetch<CanReview>(`${productPath(slug)}/can-review`);
 export const fetchMyReview = (id: string) => apiFetch<MyReview>(`/reviews/${encodeURIComponent(id)}`);
+/** Chữ ký tải ảnh/video đánh giá (W198); `{ enabled: false }` hay lỗi thì nơi gọi tải kiểu cũ. */
+export const requestReviewUploadSignature = (slug: string, orderId: string | undefined, kind: 'image' | 'video') =>
+  apiFetch<unknown>('/reviews/upload-signature', { method: 'POST', body: { slug, ...(orderId ? { orderId } : {}), kind } });
 export const saveReview = (slug: string, body: ReviewInput) => apiFetch<SavedReview>(productPath(slug), { method: 'POST', body });
 
 /** Tham số trên trang sản phẩm mở sẵn form đánh giá cho một lần mua (từ chi tiết đơn). */

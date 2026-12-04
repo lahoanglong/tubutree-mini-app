@@ -82,6 +82,11 @@ export const envSchema = z.object({
   IMAGE_RESIZE_EXTRA_HOSTS: z.string().default(''),
   // Tên cloud Cloudinary của Tubu Tree (cùng giá trị VITE_CLOUDINARY_CLOUD_NAME của Mini App). Có thì chỉ ảnh `https://res.cloudinary.com/<cloud>/image/upload/…` của banner chiến dịch và ảnh gian hàng được đổi cỡ; trống = chỉ kiểm host.
   CLOUDINARY_CLOUD_NAME: z.string().regex(/^[A-Za-z0-9_-]*$/, 'CLOUDINARY_CLOUD_NAME chỉ gồm chữ, số, - và _').default(''),
+  // Tải ảnh/video đánh giá có chữ ký theo khách (cờ reviews.upload_signed_enabled/required). Thiếu MỘT trong bốn biến (kèm CLOUDINARY_CLOUD_NAME) thì tính năng
+  // tắt êm và mọi luồng giữ như cũ. API secret không bao giờ rời máy chủ; REVIEW_UPLOAD_SECRET (chuỗi ngẫu nhiên dài) băm chủ sở hữu vào public_id.
+  CLOUDINARY_API_KEY: z.string().regex(/^[0-9]*$/, 'CLOUDINARY_API_KEY chỉ gồm chữ số').default(''),
+  CLOUDINARY_API_SECRET: z.string().regex(/^[A-Za-z0-9_-]*$/, 'CLOUDINARY_API_SECRET chỉ gồm chữ, số, - và _').default(''),
+  REVIEW_UPLOAD_SECRET: z.string().min(0).max(256).default(''),
   // Kho video ngắn trên Cloudflare R2 (API S3). Tuỳ chọn: thiếu một biến bắt buộc thì kho tắt êm (VideoStorage.isConfigured() = false,
   // admin tải lên trả 503 có lời báo), API vẫn khởi động. Không lưu video trên VPS.
   R2_ACCOUNT_ID: z.string().regex(/^[A-Za-z0-9]*$/, 'R2_ACCOUNT_ID chỉ gồm chữ và số').default(''),

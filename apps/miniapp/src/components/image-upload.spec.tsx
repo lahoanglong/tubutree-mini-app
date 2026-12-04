@@ -817,3 +817,66 @@ describe('W90A — ô ảnh đơn và ô video: báo bận, khoá khi form cha �
     });
   });
 });
+
+describe('Tải ảnh/video đánh giá có chữ ký của khách (W198)', () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.unstubAllGlobals();
+    vi.resetModules();
+  });
+  const signed = (kind: 'image' | 'video') => ({ enabled: true, cloudName: 'demo', apiKey: '123', timestamp: 1700000000, publicId: `reviews/tag/o1/abc-${kind}`, signature: 'deadbeef', resourceType: kind });
+  const load = async () => {
+    vi.stubEnv('VITE_CLOUDINARY_CLOUD_NAME', 'demo');
+    vi.stubEnv('VITE_CLOUDINARY_UPLOAD_PRESET', 'unsigned');
+    vi.resetModules();
+    const fetchMock = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ secure_url: 'https://res.cloudinary.com/demo/image/upload/v1/reviews/tag/o1/abc-image.jpg' }) });
+    vi.stubGlobal('fetch', fetchMock);
+    return { fetchMock, mod: await import('./image-upload') };
+  };
+  const formOf = (fetchMock: ReturnType<typeof vi.fn>) => (fetchMock.mock.calls[0]![1] as { body: FormData }).body;
+
+  it('uploadToCloudinary có chữ ký: gửi api_key/timestamp/public_id/signature, không gửi upload_preset', async () => {
+    const { fetchMock, mod } = await load();
+    const sign = vi.fn().mockResolvedValue(signed('image'));
+    await mod.uploadToCloudinary(new Blob(['x']), sign);
+    expect(sign).toHaveBeenCalledWith('image');
+    expect(fetchMock.mock.calls[0]![0]).toBe('https://api.cloudinary.com/v1_1/demo/image/upload');
+    const form = formOf(fetchMock);
+    expect(form.get('upload_preset')).toBeNull();
+    expect(form.get('api_key')).toBe('123');
+    expect(form.get('public_id')).toBe('reviews/tag/o1/abc-image');
+    expect(form.get('signature')).toBe('deadbeef');
+  });
+
+  it('uploadToCloudinary: chữ ký lỗi hoặc tắt thì dùng preset như cũ; không có signer cũng vậy', async () => {
+    for (const sign of [vi.fn().mockRejectedValue(new Error('net')), vi.fn().mockResolvedValue(null), undefined]) {
+      const { fetchMock, mod } = await load();
+      await mod.uploadToCloudinary(new Blob(['x']), sign);
+      expect(formOf(fetchMock).get('upload_preset')).toBe('unsigned');
+      expect(formOf(fetchMock).get('signature')).toBeNull();
+    }
+  });
+
+  it('MultiImageUpload truyền signer xuống: ảnh đánh giá tải có chữ ký', async () => {
+    const { fetchMock, mod } = await load();
+    const onChange = vi.fn();
+    const sign = vi.fn().mockResolvedValue(signed('image'));
+    const { container } = render(<mod.MultiImageUpload value={[]} onChange={onChange} sign={sign} />);
+    fireEvent.change(container.querySelector('input[type="file"]') as HTMLInputElement, { target: { files: [new File(['x'], 'a.jpg', { type: 'image/jpeg' })] } });
+    await waitFor(() => expect(onChange).toHaveBeenCalled());
+    expect(formOf(fetchMock).get('signature')).toBe('deadbeef');
+  });
+
+  it('VideoUpload truyền signer xuống: video đánh giá tải có chữ ký tới /video/upload', async () => {
+    const { fetchMock, mod } = await load();
+    fetchMock.mockResolvedValue({ ok: true, json: async () => ({ secure_url: 'https://res.cloudinary.com/demo/video/upload/v1/reviews-video/tag/o1/abc-video.mp4', duration: 5 }) });
+    const onChange = vi.fn();
+    const sign = vi.fn().mockResolvedValue(signed('video'));
+    const { container } = render(<mod.VideoUpload value="" onChange={onChange} sign={sign} />);
+    fireEvent.change(container.querySelector('input[type="file"]') as HTMLInputElement, { target: { files: [new File(['x'], 'v.mp4', { type: 'video/mp4' })] } });
+    await waitFor(() => expect(onChange).toHaveBeenCalled());
+    expect(sign).toHaveBeenCalledWith('video');
+    expect(fetchMock.mock.calls[0]![0]).toBe('https://api.cloudinary.com/v1_1/demo/video/upload');
+    expect(formOf(fetchMock).get('upload_preset')).toBeNull();
+  });
+});

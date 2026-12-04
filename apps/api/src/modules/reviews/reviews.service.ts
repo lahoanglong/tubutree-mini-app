@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import type { Prisma } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
-import { CreateReviewDto, type ImportExternalReviewItemDto, type PublicReviewsQuery, type ReviewSourceFilter } from './dto/review.dto';
+import { CreateReviewDto, type ReviewUploadSignatureDto, type ImportExternalReviewItemDto, type PublicReviewsQuery, type ReviewSourceFilter } from './dto/review.dto';
 import { AnalyticsEventsService } from '../analytics/analytics-events.service';
 import { LoyaltyService } from '../loyalty/loyalty.service';
 import { isUploadedImage, isUploadedMediaUrl, PUBLIC_CONTENT_IMAGE } from '../../common/uploaded-image';
@@ -19,6 +19,15 @@ import { GREEN_CORNER_MAX_ITEMS, GREEN_CORNER_MAX_PHOTOS, normalizeEcoTags, type
 // Import giá trị (không `import type`): Nest đọc kiểu tham số constructor lúc chạy để tiêm SystemConfigService.
 import { SystemConfigService } from '../system-config/system-config.service';
 import { buyerVariantLabel, externalReviewKey } from './external-review';
+import {
+  REVIEW_UPLOAD_SIGNED_ENABLED_KEY,
+  REVIEW_UPLOAD_SIGNED_REQUIRED_KEY,
+  isOwnedReviewUpload,
+  readReviewUploadConfig,
+  signReviewUpload,
+  type ReviewUploadConfig,
+  type SignedReviewUpload,
+} from './review-upload';
 import { assessReviewProductMatch } from './review-product-match';
 import { removedImageUrls } from './review-removed-images';
 import {
@@ -312,6 +321,47 @@ export class ReviewsService {
     return purchases.find((o) => !done.has(o.id))?.id ?? reviewed[0]!.orderId;
   }
 
+  /** Chữ ký tải ảnh/video cho khách đủ quyền đánh giá; tắt (cờ hoặc thiếu khoá) thì `{ enabled: false }` để client giữ luồng cũ. */
+  async signUpload(userId: string, dto: ReviewUploadSignatureDto): Promise<({ enabled: true } & SignedReviewUpload) | { enabled: false }> {
+    const cfg = this.uploadConfig();
+    if (!cfg || !this.config || (await this.config.get<boolean>(REVIEW_UPLOAD_SIGNED_ENABLED_KEY, false)) !== true) return { enabled: false };
+    const product = await this.prisma.product.findUnique({ where: { slug: dto.slug }, select: { id: true } });
+    if (!product) throw new NotFoundException('Không tìm thấy sản phẩm.');
+    const purchases = await this.purchasesOf(userId, product.id);
+    if (purchases.length === 0) throw new BadRequestException('Chỉ đánh giá sản phẩm đã mua và nhận hàng.');
+    // Có chọn đơn thì đơn đó phải là một lần mua tính được của chính khách (như targetOrder): không ký cho đơn của người khác.
+    if (dto.orderId !== undefined && !purchases.some((o) => o.id === dto.orderId)) {
+      throw new BadRequestException('Đơn này chưa giao tới bạn hoặc không có sản phẩm này nên chưa đánh giá được.');
+    }
+    return { enabled: true, ...signReviewUpload(cfg, { userId, orderId: dto.orderId, kind: dto.kind }) };
+  }
+
+  /** Cấu hình Cloudinary ký tải (đọc từ môi trường mỗi lần để spec đổi được); null khi thiếu khoá. */
+  private uploadConfig(): ReviewUploadConfig | null {
+    return readReviewUploadConfig();
+  }
+
+  /**
+   * Cờ `reviews.upload_signed_required` bật VÀ đủ khoá: ảnh/video Cloudinary phải do chính khách tải lên bằng chữ ký của họ (public_id mang chủ sở hữu và đơn).
+   * Ảnh/video đã nằm sẵn trong chính đánh giá đang sửa được giữ nguyên (đánh giá cũ không vỡ khi khách sửa chữ). Ảnh base64 (`data:`) là byte khách tự gửi
+   * nên không xét. Cờ tắt hoặc thiếu khoá thì không kiểm gì (hành vi cũ).
+   */
+  private async assertOwnedMedia(userId: string, productId: string, orderId: string, dto: CreateReviewDto): Promise<void> {
+    const cfg = this.uploadConfig();
+    if (!cfg || !this.config || (await this.config.get<boolean>(REVIEW_UPLOAD_SIGNED_REQUIRED_KEY, false)) !== true) return;
+    const urls = (dto.images ?? []).filter((img) => !img.startsWith('data:'));
+    if (urls.length === 0 && !dto.videoUrl) return;
+    const existing = await this.prisma.review.findFirst({ where: { userId, productId, orderId }, select: { images: true, videoUrl: true } });
+    const ctx = { userId, orderId, cloudName: cfg.cloudName, secret: cfg.secret };
+    const keptImages = new Set(existing?.images ?? []);
+    if (urls.some((u) => !keptImages.has(u) && !isOwnedReviewUpload(u, 'image', ctx))) {
+      throw new BadRequestException('Ảnh đánh giá phải do chính bạn tải lên từ ứng dụng. Hãy chọn lại ảnh từ thư viện của máy.');
+    }
+    if (dto.videoUrl && dto.videoUrl !== existing?.videoUrl && !isOwnedReviewUpload(dto.videoUrl, 'video', ctx)) {
+      throw new BadRequestException('Video đánh giá phải do chính bạn tải lên từ ứng dụng. Hãy chọn lại video từ thư viện của máy.');
+    }
+  }
+
   async create(userId: string, slug: string, dto: CreateReviewDto) {
     const product = await this.prisma.product.findUnique({ where: { slug } });
     if (!product) throw new NotFoundException('Không tìm thấy sản phẩm.');
@@ -322,6 +372,7 @@ export class ReviewsService {
       throw new BadRequestException('Chỉ đánh giá sản phẩm đã mua và nhận hàng.');
     }
     const orderId = await this.targetOrder(userId, product.id, purchases, dto.orderId);
+    await this.assertOwnedMedia(userId, product.id, orderId, dto);
     const program = await this.program();
 
     // Mỗi lần mua một đánh giá (unique một phần userId+productId+orderId, xem migration 20261201100000). Đơn đã có đánh giá thì gửi

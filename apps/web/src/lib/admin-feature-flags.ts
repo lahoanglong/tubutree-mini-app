@@ -290,6 +290,25 @@ export const FEATURE_FLAGS: FeatureFlag[] = [
     offWarning: 'Thẻ nhắc biến mất khỏi hộp thông báo. Tin mời đánh giá gửi theo giờ (REVIEW_REQUEST) không bị ảnh hưởng.',
   },
   {
+    key: 'reviews.upload_signed_enabled',
+    label: 'Tải ảnh/video đánh giá có chữ ký theo khách',
+    description:
+      'Máy chủ cấp chữ ký riêng cho từng khách khi tải ảnh/video đánh giá lên Cloudinary; tên tệp mang dấu chủ sở hữu của khách. Cần đặt đủ khoá Cloudinary + REVIEW_UPLOAD_SECRET ở API, thiếu thì cờ không có tác dụng và app tải như cũ. Bản app cũ vẫn tải như cũ, không lỗi.',
+    fallback: false,
+    onWarning: 'Bản web/Mini App mới sẽ xin chữ ký trước khi tải ảnh/video đánh giá. Chưa chặn gì: ảnh tải kiểu cũ vẫn nhận cho tới khi bật "Chỉ nhận ảnh/video do chính khách tải".',
+    offWarning: 'App quay về tải bằng preset không ký như cũ. Ảnh/video đã tải ký rồi vẫn hợp lệ.',
+  },
+  {
+    key: 'reviews.upload_signed_required',
+    label: 'Chỉ nhận ảnh/video đánh giá do chính khách tải lên',
+    description:
+      'Máy chủ từ chối ảnh/video Cloudinary đính vào đánh giá nếu không do chính khách đó tải bằng chữ ký của họ (chặn dán ảnh của người khác). Ảnh/video đã có sẵn trong đánh giá đang sửa được giữ. Chỉ có tác dụng khi đủ khoá ở API.',
+    fallback: false,
+    onWarning:
+      'CHỈ BẬT khi bản Mini App có chữ ký đã được Zalo duyệt và phần lớn khách đã cập nhật, và cờ "Tải ảnh/video đánh giá có chữ ký" đã bật. Bản Mini cũ (tải không ký) sẽ bị từ chối ảnh/video khi gửi đánh giá (ảnh nén gửi kèm vẫn nhận).',
+    offWarning: 'Máy chủ nhận lại mọi ảnh/video đã tải lên Cloudinary của Tubu như trước.',
+  },
+  {
     key: 'cart.waiting_card_enabled',
     label: 'Thẻ "Giỏ hàng đang chờ bạn" trong hộp thông báo',
     description: 'Hộp thông báo (Mini App và web) hiện một thẻ ở đầu danh sách khi giỏ của khách còn món, không đổi từ 2 giờ và chưa quá 14 ngày: nêu số món, tên vài món và nút "Xem giỏ". Giỏ lưu theo tài khoản nên món thêm ở web hay Mini App đều hiện. Chỉ tính tại chỗ khi khách mở hộp thông báo, KHÔNG gửi Zalo, email hay SMS (tin nhắc ngoài app là việc của cờ remarketing).',

@@ -7,6 +7,7 @@ import { ReviewMediaLightbox } from './review-media-lightbox';
 import {
   fetchReviews,
   createReview,
+  requestReviewUploadSignature,
   canReviewProduct,
   fetchMyReview,
   type MyReview,
@@ -58,6 +59,7 @@ import { ECO_TAG_OPTIONS, ecoTagLabel, ecoTagLine, ecoTagLocked, toggleEcoTag } 
 import { REVIEW_ECO_TAG_MAX, normalizeEcoTags, type ReviewEcoTag } from '@tubutree/shared-types';
 import { usePublicConfig } from '../hooks/use-public-config';
 import { MultiImageUpload, VideoUpload, isCloudinaryConfigured } from './image-upload';
+import { parseSignedReviewUpload, type ReviewUploadSigner } from '@tubutree/app-core/review-upload-sign';
 import { formatDate, formatNumber } from '../utils/format';
 import { haptic } from '../utils/haptic';
 import { vi } from '../i18n/vi';
@@ -694,6 +696,8 @@ function WriteReview({
   const { openSnackbar } = useSnackbar();
   const qc = useQueryClient();
   const { rating, comment, images, video, ecoTags } = draft;
+  // Chữ ký tải riêng của khách cho ảnh/video đánh giá (W198); cờ tắt hay lỗi thì tải kiểu cũ.
+  const sign: ReviewUploadSigner = async (kind) => parseSignedReviewUpload(await requestReviewUploadSignature(slug, orderId, kind), kind);
   // Đánh giá cũ đã có hơn 3 ảnh vẫn sửa được (máy chủ nhận), chỉ không thêm. Lúc mở sửa, nháp mang đúng số ảnh đã lưu.
   const [startPhotos] = useState(images.length);
   const maxPhotos = rules ? Math.max(rules.maxPhotos, isEdit ? startPhotos : 0) : 5;
@@ -900,8 +904,8 @@ function WriteReview({
           </div>
         </fieldset>
       )}
-      <MultiImageUpload value={images} onChange={(v) => onDraftChange({ images: v })} onBusyChange={onImagesBusyChange} disabled={submit.isPending} max={maxPhotos} />
-      <VideoUpload value={video} onChange={(v) => onDraftChange({ video: v })} onBusyChange={onVideoBusyChange} disabled={submit.isPending} />
+      <MultiImageUpload value={images} onChange={(v) => onDraftChange({ images: v })} onBusyChange={onImagesBusyChange} disabled={submit.isPending} max={maxPhotos} sign={sign} />
+      <VideoUpload value={video} onChange={(v) => onDraftChange({ video: v })} onBusyChange={onVideoBusyChange} disabled={submit.isPending} sign={sign} />
       {(purchaseCount > 1 || isEdit) && orderCode && (
         <Text variant="caption" tone="tertiary" as="p" style={{ marginTop: 8 }}>
           {isEdit

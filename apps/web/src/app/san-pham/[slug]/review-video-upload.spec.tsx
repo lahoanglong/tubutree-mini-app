@@ -5,12 +5,15 @@ import { byText, click, flush, render, type Rendered } from '@/test-utils/dom';
 import { smallTouchTargets } from '@/test-utils/a11y';
 import { ReviewVideoUpload } from './review-video-upload';
 
+const signMock = vi.hoisted(() => vi.fn());
+vi.mock('@/lib/reviews-client', () => ({ requestReviewUploadSignature: (...a: unknown[]) => signMock(...a) }));
+
 const busyLog: boolean[] = [];
-function Harness({ initial = null }: { initial?: string | null }) {
+function Harness({ initial = null, slug }: { initial?: string | null; slug?: string }) {
   const [video, setVideo] = useState<string | null>(initial);
   return (
     <>
-      <ReviewVideoUpload value={video} onChange={setVideo} onBusyChange={(b) => busyLog.push(b)} />
+      <ReviewVideoUpload slug={slug} orderId={slug ? 'o1' : undefined} value={video} onChange={setVideo} onBusyChange={(b) => busyLog.push(b)} />
       <output data-testid="value">{video ?? ''}</output>
     </>
   );
@@ -41,8 +44,8 @@ const pick = (c: HTMLElement, f: File) => {
 const value = (c: HTMLElement) => c.querySelector('[data-testid="value"]')!.textContent;
 
 let mounted: Rendered[] = [];
-const mount = async (initial: string | null = null) => {
-  const r = render(<Harness initial={initial} />);
+const mount = async (initial: string | null = null, slug?: string) => {
+  const r = render(<Harness initial={initial} slug={slug} />);
   mounted.push(r);
   await flush(2);
   return r.container;
@@ -165,5 +168,43 @@ describe('ReviewVideoUpload — hạn chót 300 giây', () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+});
+
+describe('ReviewVideoUpload — chữ ký tải riêng của khách (W198)', () => {
+  const SIGNED = { enabled: true, cloudName: 'demo', apiKey: '123', timestamp: 1700000000, publicId: 'reviews-video/tag/o1/abc', signature: 'deadbeef', resourceType: 'video' };
+  beforeEach(() => signMock.mockReset());
+
+  it('có slug và API cấp chữ ký: gửi api_key/public_id/signature thay preset, xin chữ ký đúng sản phẩm và đơn', async () => {
+    signMock.mockResolvedValue(SIGNED);
+    const c = await mount(null, 'tinh-dau');
+    pick(c, videoFile());
+    await flush(4);
+    expect(signMock).toHaveBeenCalledWith('tinh-dau', 'o1', 'video');
+    const body = (fetchMock.mock.calls[0]![1] as RequestInit).body as FormData;
+    expect(body.get('upload_preset')).toBeNull();
+    expect(body.get('public_id')).toBe('reviews-video/tag/o1/abc');
+    expect(body.get('signature')).toBe('deadbeef');
+    expect(value(c)).toBe('https://res.cloudinary.com/demo/v.mp4');
+  });
+
+  it.each([
+    ['API tắt chữ ký ({ enabled:false })', () => Promise.resolve({ enabled: false })],
+    ['API trả sai hình dạng (loại tài nguyên khác)', () => Promise.resolve({ enabled: true, resourceType: 'image' })],
+  ])('%s: tải bằng preset như cũ, khách không thấy lỗi', async (_name, impl) => {
+    signMock.mockImplementation(impl);
+    const c = await mount(null, 'tinh-dau');
+    pick(c, videoFile());
+    await flush(4);
+    expect(((fetchMock.mock.calls[0]![1] as RequestInit).body as FormData).get('upload_preset')).toBe('reviews');
+    expect(value(c)).toBe('https://res.cloudinary.com/demo/v.mp4');
+    expect(c.querySelector('[role="alert"]')).toBeNull();
+  });
+
+  it('không có slug (nơi khác dùng lại): không gọi API xin chữ ký', async () => {
+    const c = await mount();
+    pick(c, videoFile());
+    await flush(4);
+    expect(signMock).not.toHaveBeenCalled();
   });
 });
