@@ -145,9 +145,9 @@ describe('siteJsonLd', () => {
   const graph = (ld: Record<string, unknown>) => ld['@graph'] as Record<string, unknown>[];
   it('Organization + WebSite trong một @graph; SearchAction trỏ /san-pham?q=', () => {
     const [org, site] = graph(siteJsonLd({ hotline: '0984 606 774', email: 'a@b.vn' }));
-    expect(org).toMatchObject({ '@type': 'Organization', name: 'Tubu Tree', url: 'https://app.tubutree.com', logo: 'https://app.tubutree.com/icon.png' });
-    expect(site).toMatchObject({ '@type': 'WebSite', url: 'https://app.tubutree.com' });
-    expect((site!.potentialAction as { target: string }).target).toBe('https://app.tubutree.com/san-pham?q={search_term_string}');
+    expect(org).toMatchObject({ '@type': 'Organization', name: 'Tubu Tree', url: 'https://tubutree.com', logo: 'https://tubutree.com/icon.png' });
+    expect(site).toMatchObject({ '@type': 'WebSite', url: 'https://tubutree.com' });
+    expect((site!.potentialAction as { target: string }).target).toBe('https://tubutree.com/san-pham?q={search_term_string}');
   });
 
   it('contactPoint đổi hotline sang +84; sameAs gồm link cộng đồng đã có rồi tới kênh mang tên Tubu Tree, không trùng', () => {

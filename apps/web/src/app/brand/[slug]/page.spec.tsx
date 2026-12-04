@@ -205,13 +205,13 @@ describe('trang thương hiệu /brand/[slug] — khung shop giống Mini App', 
     const ld = Array.from(box.querySelectorAll('script[type="application/ld+json"]')).map((s) => JSON.parse(s.textContent!));
     expect(ld).toHaveLength(1);
     const [page, crumbs] = ld[0]['@graph'];
-    expect(page).toMatchObject({ '@type': 'CollectionPage', url: 'https://app.tubutree.com/brand/bo-hon', name: 'Bồ Hòn Xanh', inLanguage: 'vi' });
+    expect(page).toMatchObject({ '@type': 'CollectionPage', url: 'https://tubutree.com/brand/bo-hon', name: 'Bồ Hòn Xanh', inLanguage: 'vi' });
     expect(page.mainEntity.itemListElement).toEqual([
-      { '@type': 'ListItem', position: 1, url: 'https://app.tubutree.com/san-pham/nuoc-rua-chen', name: 'Nước rửa chén' },
+      { '@type': 'ListItem', position: 1, url: 'https://tubutree.com/san-pham/nuoc-rua-chen', name: 'Nước rửa chén' },
     ]);
     expect(crumbs['@type']).toBe('BreadcrumbList');
     expect(crumbs.itemListElement.map((i: { name: string }) => i.name)).toEqual(['Trang chủ', 'Bồ Hòn Xanh']);
-    expect(crumbs.itemListElement[1].item).toBe('https://app.tubutree.com/brand/bo-hon');
+    expect(crumbs.itemListElement[1].item).toBe('https://tubutree.com/brand/bo-hon');
   });
 
   it('ItemList chỉ gồm 10 thẻ nổi bật của tab Shop (đúng các thẻ trong HTML máy chủ), không đủ 30 món của API', async () => {

@@ -65,7 +65,7 @@ describe('plainText — mô tả sản phẩm đã làm sạch HTML (BUYERWEB-17
 });
 
 describe('productJsonLd — dữ liệu có cấu trúc cho Google (BUYERWEB-16)', () => {
-  const URL = 'https://app.tubutree.com/san-pham/dau-goi';
+  const URL = 'https://tubutree.com/san-pham/dau-goi';
 
   it('một phân loại: Offer với giá khuyến mãi, VND, còn hàng', () => {
     const ld = productJsonLd({ ...BASE, thumbnail: 'https://cdn/a.jpg', images: ['https://cdn/b.jpg'] }, URL);
@@ -342,7 +342,7 @@ describe('W160 — metaTitle/metaDesc đã duyệt trong DB được ưu tiên',
   });
 
   it('productJsonLd: shortDesc rỗng ("" không lọt qua ??) thì mô tả lấy từ description, rồi metaDesc, rồi dựng từ tên + nhãn; không bao giờ rỗng', () => {
-    const URL = 'https://app.tubutree.com/san-pham/dau-goi';
+    const URL = 'https://tubutree.com/san-pham/dau-goi';
     expect(productJsonLd({ ...BASE, shortDesc: '', description: '<p>Mô tả dài.</p>' }, URL).description).toBe('Mô tả dài.');
     expect(productJsonLd({ ...BASE, shortDesc: ' ', description: '', metaDesc: 'Mô tả đã duyệt.' } as ProductDetail, URL).description).toBe('Mô tả đã duyệt.');
     // JSON-LD giữ mô tả gốc, không mang câu nơi bán của thẻ meta.
@@ -350,7 +350,7 @@ describe('W160 — metaTitle/metaDesc đã duyệt trong DB được ưu tiên',
   });
 
   it('productJsonLd: nhãn trống thì brand là "Tubu Tree" (JSON-LD không có name rỗng); có sku và offers khi một phân loại', () => {
-    const URL = 'https://app.tubutree.com/san-pham/dau-goi';
+    const URL = 'https://tubutree.com/san-pham/dau-goi';
     const ld = productJsonLd({ ...BASE, brand: '  ' }, URL);
     expect(ld.brand).toEqual({ '@type': 'Brand', name: 'Tubu Tree' });
     expect(ld.sku).toBe('DG-250');
@@ -429,8 +429,8 @@ describe('breadcrumbJsonLd (S5)', () => {
       '@context': 'https://schema.org',
       '@type': 'BreadcrumbList',
       itemListElement: [
-        { '@type': 'ListItem', position: 1, name: 'Trang chủ', item: 'https://app.tubutree.com/' },
-        { '@type': 'ListItem', position: 2, name: 'Nhãn', item: 'https://app.tubutree.com/san-pham?brand=A%20B' },
+        { '@type': 'ListItem', position: 1, name: 'Trang chủ', item: 'https://tubutree.com/' },
+        { '@type': 'ListItem', position: 2, name: 'Nhãn', item: 'https://tubutree.com/san-pham?brand=A%20B' },
         { '@type': 'ListItem', position: 3, name: 'SP' },
       ],
     });

@@ -4,7 +4,7 @@
 # Khác docker-compose.prod.yml ở 4 chỗ, vì máy này KHÔNG phải VM riêng:
 #   1. KHÔNG có service `caddy` — cổng 80/443 đã do Apache aaPanel (WordPress) giữ.
 #      api/web chỉ bind ra 127.0.0.1 (không lộ ra ngoài); Apache aaPanel sẽ reverse-proxy
-#      vào 2 cổng này cho api.tubutree.com / app.tubutree.com — xem hướng dẫn kèm theo.
+#      vào 2 cổng này cho api.tubutree.com / tubutree.com (app.tubutree.com cũ cùng cổng web) — xem hướng dẫn kèm theo.
 #   2. Cổng host CỐ TÌNH lệch xa dải ChoDeli đang dùng (3000/3003/3004/5435) để không đụng.
 #   3. `mem_limit` mọi service — máy đang chia RAM với ChoDeli + WordPress/MariaDB, giới hạn
 #      cứng để một lượt traffic tăng đột biến của Tubu Tree không kéo sập ChoDeli và ngược lại.
@@ -162,7 +162,7 @@ services:
       # (không build lại) là bật/tắt. Trống = tắt. Chỉ bật khi CORS_ORIGINS/cookie domain/callback Zalo đã có tên miền gốc (ops/pre-cutover-check.sh).
       LEGACY_APP_HOST_REDIRECT: ${LEGACY_APP_HOST_REDIRECT:-}
     ports:
-      - '127.0.0.1:14000:3000' # Apache aaPanel proxy_pass vào đây cho app.tubutree.com
+      - '127.0.0.1:14000:3000' # Apache aaPanel proxy_pass vào đây cho tubutree.com (và app.tubutree.com cũ)
     depends_on:
       api:
         condition: service_healthy

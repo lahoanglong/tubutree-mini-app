@@ -111,7 +111,7 @@ function corsCheck(env: Env): CheckResult {
     .map((o) => o.trim())
     .filter(Boolean);
   if (list.length === 0) {
-    return fail(G_CORE, 'env.cors', title, 'rỗng', 'Đặt danh sách origin được phép, ví dụ https://app.tubutree.com,https://tubutree.com (cách nhau bằng dấu phẩy).');
+    return fail(G_CORE, 'env.cors', title, 'rỗng', 'Đặt danh sách origin được phép, ví dụ https://tubutree.com,https://app.tubutree.com (cách nhau bằng dấu phẩy).');
   }
   const bad = list.filter((o) => o.includes('*') || o.endsWith('/') || !o.startsWith('https://') || LOCAL_HOSTS.has(parseUrl(o)?.hostname ?? ''));
   if (bad.length > 0) {
@@ -153,7 +153,7 @@ function cookieDomainCheck(env: Env): CheckResult {
     .map((o) => parseUrl(o.trim())?.hostname.toLowerCase())
     .filter((h): h is string => Boolean(h));
   if (hosts.length > 0 && !hosts.some((h) => h === bare || h.endsWith(`.${bare}`))) {
-    return warn(G_CORE, 'env.cookie_domain', title, `${v} không khớp host nào trong CORS_ORIGINS`, 'Domain cookie phải là đuôi của host web (ví dụ .tubutree.com cho app.tubutree.com), nếu không trình duyệt bỏ cookie.');
+    return warn(G_CORE, 'env.cookie_domain', title, `${v} không khớp host nào trong CORS_ORIGINS`, 'Domain cookie phải là đuôi của host web (ví dụ .tubutree.com cho tubutree.com), nếu không trình duyệt bỏ cookie.');
   }
   return pass(G_CORE, 'env.cookie_domain', title, v);
 }
