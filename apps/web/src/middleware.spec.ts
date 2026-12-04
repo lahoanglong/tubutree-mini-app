@@ -147,6 +147,8 @@ describe('middleware: slug dài vô lý không vào cache trang theo [slug]', ()
     // /d/<mã> do redirects() của next.config xử lý trước middleware; middleware không chặn và không viết lại nó.
     expect(visit('tubutree.com', '/d/ABC123').status).toBe(200);
     expect(rewriteOf(visit('tubutree.com', '/d/ABC123'))).toBeFalsy();
+    // Manifest và icon do Next phục vụ (không bị bộ lọc slug hay chuyển hướng WordPress cũ chặn).
+    for (const p of ['/manifest.webmanifest', '/icon.png', '/apple-icon.png']) expect(visit('tubutree.com', p).status, p).toBe(200);
   });
 });
 
