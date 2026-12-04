@@ -252,6 +252,8 @@ describe('buildPublicConfig — đăng nhập web không cần Zalo (Email, Goog
     'EMAIL_OTP_FROM',
     'PHONE_OTP_ENABLED',
     'PHONE_OTP_SENDER',
+    'PHONE_OTP_CHANNEL',
+    'PHONE_OTP_ZNS_TEMPLATE_ID',
     'NODE_ENV',
   ] as const;
   let saved: Record<string, string | undefined>;

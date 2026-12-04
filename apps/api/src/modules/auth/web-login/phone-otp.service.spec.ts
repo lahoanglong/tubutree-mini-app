@@ -2,7 +2,7 @@ import { BadRequestException, HttpException, NotFoundException, ServiceUnavailab
 import type { ConfigService } from '@nestjs/config';
 import { EMAIL_OTP_MAX_WRONG, emailOtpBindingHash, newEmailOtpBinding, recipientCooldownMs, EMAIL_OTP_RESEND_COOLDOWN_MS, EMAIL_OTP_COOLDOWN_LONG_MS, EMAIL_OTP_COOLDOWN_MID_MS } from './email-otp.rules';
 import { MemoryEmailOtpStore, type EmailOtpStore } from './email-otp.store';
-import { FakePhoneOtpSender, PhoneOtpSenderUnavailableError, ZnsPhoneOtpSender, buildZnsOtpPayload, phoneOtpSenderFor, type PhoneOtpSender } from './phone-otp.sender';
+import { FakePhoneOtpSender, PhoneOtpDeliveryUncertainError, PhoneOtpSenderUnavailableError, ZnsPhoneOtpSender, buildZnsOtpPayload, phoneOtpSenderFor, type PhoneOtpSender } from './phone-otp.sender';
 import { hashPhoneOtp, maskPhone, normalizePhoneVn, phoneE164, phoneIdentityHash, PHONE_OTP_LIMITS } from './phone-otp.rules';
 import { PhoneOtpService, phoneOtpEnabled } from './phone-otp.service';
 
@@ -273,11 +273,31 @@ describe('Cổng gửi', () => {
     expect(phoneOtpSenderFor({ PHONE_OTP_SENDER: 'fake', NODE_ENV: 'production' }).name).toBe('zns-draft');
     expect(phoneOtpSenderFor({ NODE_ENV: 'development' }).name).toBe('zns-draft');
     expect(phoneOtpSenderFor({}).name).toBe('zns-draft');
+    expect(phoneOtpSenderFor({ PHONE_OTP_CHANNEL: 'fake', NODE_ENV: 'development' }).name).toBe('fake');
+    expect(phoneOtpSenderFor({ PHONE_OTP_CHANNEL: 'fake', NODE_ENV: 'production' }).name).toBe('zns-draft');
   });
 
   it('bản giả không ghi mã vào log khi logCode tắt', async () => {
     const fake = new FakePhoneOtpSender();
     await expect(fake.send(E164, '123456')).resolves.toEqual({ delivered: true });
     expect(fake.sent).toEqual([{ to: E164, code: '123456' }]);
+  });
+
+  it('nhà gửi báo KHÔNG RÕ đã gửi chưa (hết hạn chờ): giữ mã, trả như thành công, không cancel; mã khách nhận được vẫn nhập đúng', async () => {
+    let seenCode = '';
+    const sender: PhoneOtpSender = {
+      name: 'uncertain',
+      send: async (_to, code) => {
+        seenCode = code;
+        throw new PhoneOtpDeliveryUncertainError('hết hạn chờ');
+      },
+    };
+    const store = new MemoryEmailOtpStore(() => Date.parse('2026-12-04T03:00:00Z'), PHONE_OTP_LIMITS);
+    const cancel = jest.spyOn(store, 'cancel');
+    const { svc, at } = makeService({ sender, store });
+    const out = await svc.request(PHONE, '1.2.3.4', OWNER, at());
+    expect(out.phone).toBe(PHONE);
+    expect(cancel).not.toHaveBeenCalled();
+    await expect(svc.verify(PHONE, seenCode, OWNER)).resolves.toBe(PHONE);
   });
 });
