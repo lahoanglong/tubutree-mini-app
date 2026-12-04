@@ -12,13 +12,15 @@ const mocks = vi.hoisted(() => ({
   get: vi.fn(),
   search: '',
   push: vi.fn(),
+  replace: vi.fn(),
+  back: vi.fn(),
   flag: true as boolean | undefined,
 }));
 vi.mock('@/lib/auth-context', () => ({ useAuth: () => mocks.auth }));
 vi.mock('@/lib/core-http', () => ({ coreHttp: { get: mocks.get } }));
 vi.mock('next/navigation', () => ({
   useSearchParams: () => new URLSearchParams(mocks.search),
-  useRouter: () => ({ push: mocks.push, replace: vi.fn(), back: vi.fn() }),
+  useRouter: () => ({ push: mocks.push, replace: mocks.replace, back: mocks.back }),
   usePathname: () => '/cong-dong/su-kien',
 }));
 vi.mock('@/components/community/post-card', () => ({ PostCard: ({ post }: { post: FeedItem }) => <a href={`/cong-dong/${post.id}`}>{`Bài ${post.id}`}</a> }));
@@ -31,6 +33,7 @@ vi.mock('@/components/community/post-composer', () => ({
     ) : null,
 }));
 
+import BackButton from '@/components/mini/back-button';
 import CommunityEventsPage from './page';
 
 const DAY = 24 * 3600 * 1000;
@@ -53,6 +56,9 @@ beforeEach(() => {
   mocks.search = '';
   mocks.flag = true;
   mocks.push.mockReset();
+  mocks.replace.mockReset();
+  mocks.back.mockReset();
+  window.history.replaceState(null, '', '/');
   mocks.get.mockReset().mockImplementation(async (path: string) => {
     if (path === '/config/public') return { freeshipThreshold: 0, webNavUnifiedBackEnabled: mocks.flag };
     if (path === '/feed/categories') return [];
@@ -115,6 +121,35 @@ describe('/cong-dong/su-kien — cờ nút lùi duy nhất', () => {
     await flush(4);
     expect(container.textContent).toContain('Sự kiện e2');
     expect(container.textContent).not.toContain('Đã đăng bài');
+  });
+
+  const pressFloatingBack = async () => {
+    const r = render(
+      <>
+        <BackButton />
+        <CommunityEventsPage />
+      </>,
+    );
+    mounted.push(r);
+    await flush(6);
+    click(r.container.querySelector('button[aria-label="Quay lại"]'));
+  };
+
+  it('cờ bật + mở thẳng ?su-kien=e1: nút lùi nổi về danh sách sự kiện, không về /', async () => {
+    mocks.search = 'su-kien=e1';
+    window.history.replaceState({}, '', '/cong-dong/su-kien?su-kien=e1');
+    await pressFloatingBack();
+    expect(mocks.replace).toHaveBeenCalledWith('/cong-dong/su-kien');
+    expect(mocks.back).not.toHaveBeenCalled();
+  });
+
+  it('cờ bật + vào từ danh sách: nút lùi nổi lùi một mục về danh sách', async () => {
+    window.history.replaceState({}, '', '/cong-dong/su-kien');
+    window.history.pushState({}, '', '/cong-dong/su-kien?su-kien=e1');
+    mocks.search = 'su-kien=e1';
+    await pressFloatingBack();
+    expect(mocks.back).toHaveBeenCalledTimes(1);
+    expect(mocks.replace).not.toHaveBeenCalled();
   });
 
   it.each([false, undefined])('cờ tắt (%s): như cũ, tham số bị bỏ qua, nút "Sự kiện" trong trang vẫn có', async (flag) => {

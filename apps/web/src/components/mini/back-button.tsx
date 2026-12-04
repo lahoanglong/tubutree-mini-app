@@ -4,7 +4,7 @@
 import { useEffect, useLayoutEffect, useState } from 'react';
 import { ChevronLeft } from 'lucide-react';
 import { useOptionalPathname, useOptionalRouter } from '@/lib/optional-nav';
-import { backWouldLoop, climbOnNextReplace, historyDepth, trackHistoryDepth } from '@/lib/nav-depth';
+import { backWouldLoop, climbOnNextReplace, historyDepth, previousPath, trackHistoryDepth } from '@/lib/nav-depth';
 import { isWebRouteReady } from '@/lib/route-map';
 import { isWebRootPath, showsWebBottomNav } from '@/lib/web-nav';
 
@@ -116,7 +116,14 @@ export default function BackButton({ fallbackHref, className }: BackButtonProps)
             .querySelector('[data-back-href]')
             ?.getAttribute('data-back-href');
           let target = fallbackHref ?? declared ?? parentOf(pathname);
-          if (target === pathname) target = '/';
+          // Trang khai báo đích là chính đường dẫn trần của nó khi màn con nằm trên query (?su-kien=<mã>): bỏ query là về cha, không phải vòng.
+          if (target === pathname && window.location.search !== '') {
+            if (previousPath() === target) {
+              if (router) router.back();
+              else window.history.back();
+              return;
+            }
+          } else if (target === pathname) target = '/';
           if (loops) climbOnNextReplace(target);
           if (router) router.replace(target);
           else window.location.replace(target);
