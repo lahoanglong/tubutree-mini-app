@@ -2,7 +2,7 @@ import type { PrismaService } from '../../prisma/prisma.service';
 import type { SystemConfigService } from '../system-config/system-config.service';
 import { PUBLIC_PRODUCT_WHERE } from './public-product';
 import { CatalogService } from './catalog.service';
-import { ZONE_JSON_RULES, ZONES_ENABLED_KEY, ZONE_STOREFRONTS_KEY, zoneExclusionWhere, zoneStorefrontIds } from './zone-storefronts';
+import { ZONE_CUTOFF_KEY, ZONE_JSON_RULES, ZONES_ENABLED_KEY, ZONE_STOREFRONTS_KEY, zoneExclusionWhere, zoneStorefrontIds } from './zone-storefronts';
 
 const ZONES = { food: 'sf_food', gifts: 'sf_gifts' };
 
@@ -52,6 +52,14 @@ describe('zone-storefronts (pure)', () => {
     expect(flag('true')).not.toBeNull();
     for (const ok of [{}, ZONES, { food: '' }, { food: ['a', 'b'] }]) expect(rule(ok)).toBeNull();
     for (const bad of [null, [], 'x', { drinks: 'a' }, { food: 5 }, { food: 'a b' }, { food: Array.from({ length: 21 }, (_, i) => `s${i}`) }]) expect(rule(bad)).not.toBeNull();
+  });
+});
+
+describe('zones.cutoff_time (TB-84): luật ghi', () => {
+  const rule = ZONE_JSON_RULES[ZONE_CUTOFF_KEY]!;
+  it('nhận rỗng và HH:MM hợp lệ; từ chối còn lại', () => {
+    for (const ok of ['', '00:00', '10:00', '23:59']) expect(rule(ok)).toBeNull();
+    for (const bad of ['24:00', '9:00', '10:60', '10h', null, 1000, undefined, ' 10:00']) expect(rule(bad)).not.toBeNull();
   });
 });
 

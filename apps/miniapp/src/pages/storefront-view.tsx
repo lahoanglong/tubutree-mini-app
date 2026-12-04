@@ -32,6 +32,7 @@ import { useTabParam } from '../hooks/use-tab-param';
 import { ShopCategoriesTab } from '../components/shop-page/shop-categories-tab';
 import { ShopProductsTab } from '../components/shop-page/shop-products-tab';
 import { StorefrontTrustChips } from '../components/shop-page/storefront-trust-chips';
+import { ZoneCutoffStrip, ZoneMarketGrid } from '../components/shop-page/zone-market-grid';
 import { usePublicConfig } from '../hooks/use-public-config';
 
 export default function StorefrontViewPage() {
@@ -89,7 +90,9 @@ function StorefrontShop({ sf }: { sf: Storefront }) {
   const [scopeId, setScopeId] = useState<string | null>(null);
   const tabsRef = useRef<HTMLDivElement>(null);
   const myReferralCode = useAuthStore((s) => s.user?.referralCode);
-  const { returnWindowDays } = usePublicConfig();
+  const { returnWindowDays, zoneCards, zoneCutoff } = usePublicConfig();
+  // Gian hàng khu = slug nằm trong `zoneCards` của cấu hình công khai (cờ tắt thì API không trả, nên mọi gian hàng giữ giao diện cũ).
+  const isZone = Boolean(zoneCards?.some((c) => c.slug === sf.slug));
 
   // Chỉ gian hàng CTV có mã giới thiệu để nhận ra chủ; chủ gian hàng đối tác chia sẻ từ trình dựng.
   const isOwner = Boolean(myReferralCode && sf.referralCode && myReferralCode.toUpperCase() === sf.referralCode.toUpperCase());
@@ -161,6 +164,11 @@ function StorefrontShop({ sf }: { sf: Storefront }) {
           ctaLabel={isOwner ? viStorefront.addProduct : viStorefront.viewProducts}
           onCta={() => goSmart(isOwner ? '/storefront' : '/browse')}
         />
+      ) : isZone ? (
+        <>
+          <ZoneCutoffStrip cutoff={zoneCutoff} />
+          <ZoneMarketGrid products={scopedProducts} />
+        </>
       ) : (
         <>
           <div ref={tabsRef} style={{ position: 'sticky', top: STICKY_TOP, zIndex: 3, background: 'var(--color-bg-canvas)', padding: `12px 16px ${TABS_PAD_BOTTOM}px`, minHeight: TABS_HEIGHT }}>
