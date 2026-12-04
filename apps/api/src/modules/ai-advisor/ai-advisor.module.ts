@@ -7,13 +7,14 @@ import { AiAdvisorService } from './ai-advisor.service';
 import { AnthropicClient } from './anthropic.client';
 import { CopyAiService } from './copy-ai.service';
 import { IngredientOcrService } from './ingredient-ocr.service';
+import { ReviewImageClassifierService } from './review-image-classifier.service';
 import { LlmClient } from './llm.client';
 import { StoryAiService } from './story-ai.service';
 
 @Module({
   imports: [FaqModule],
   controllers: [AiAdvisorController, AdvisorStatsController],
-  providers: [AiAdvisorService, AdvisorStatsService, LlmClient, AnthropicClient, StoryAiService, CopyAiService, IngredientOcrService],
-  exports: [AiAdvisorService, AnthropicClient, StoryAiService, CopyAiService, IngredientOcrService],
+  providers: [AiAdvisorService, AdvisorStatsService, LlmClient, AnthropicClient, StoryAiService, CopyAiService, IngredientOcrService, ReviewImageClassifierService],
+  exports: [AiAdvisorService, AnthropicClient, StoryAiService, CopyAiService, IngredientOcrService, ReviewImageClassifierService],
 })
 export class AiAdvisorModule {}
