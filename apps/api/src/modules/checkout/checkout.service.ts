@@ -147,6 +147,7 @@ import { forBuyer } from '../orders/buyer-order-fields';
 import { totalChangedError, totalChangedMessage } from './total-changed';
 import { WALLET_SHORT_MESSAGE, walletNegativeMessage } from './wallet-notice';
 import { MssOrderEventRecorder } from '../integrations/mss/mss-order-event.recorder';
+import { MssOrderMirrorRecorder } from '../integrations/mss/mss-order-mirror.recorder';
 import { GUEST_COD_OVER_MAX, guestCodOverMaxMessage } from './guest/guest-checkout.config';
 import { notifyRecipientZaloOf } from './notify-recipient';
 
@@ -347,6 +348,8 @@ export class CheckoutService {
     // gian hàng tự giao dùng mặc định.
     @Optional() private readonly config?: SystemConfigService,
     @Optional() private readonly mssOrderEvents?: MssOrderEventRecorder,
+    // Optional: bản sao đơn sang MSS (TB-48), ghi sau commit; cờ tắt thì không làm gì.
+    @Optional() private readonly mssMirror?: MssOrderMirrorRecorder,
     @Optional() private readonly giftTrial?: GiftTrialService,
     // Optional: thiếu (spec dựng tay) thì ngăn chọn món không kèm gợi ý bao bì, như khi cờ tắt.
     @Optional() private readonly returnPackaging?: WasteReturnPackagingService,
@@ -1040,6 +1043,8 @@ export class CheckoutService {
       }
       throw err;
     }
+
+    await this.mssMirror?.touchMany(orders.map((o) => o.id));
 
     // Đẩy Pancake + thông báo (ngoài transaction chính). Coupon redeem và dọn giỏ đã chạy trong tx ở trên.
     for (const [i, order] of orders.entries()) {
