@@ -3,7 +3,7 @@ import { DelayedError, UnrecoverableError, type Job } from 'bullmq';
 import { NotificationsProcessor } from './notifications.processor';
 import { ZNS_SEND_JOB, znsQuietDelayMs, type NotificationsService, type ZnsDeliveryOutcome, type ZnsSendJobData } from './notifications.service';
 
-const DATA: ZnsSendJobData = { notificationLogId: 'log-1', phone: '0900000000', templateId: 'zt-1', templateData: {} };
+const DATA: ZnsSendJobData = { notificationLogId: 'log-1', templateId: 'zt-1', templateData: {} };
 
 function run(outcome: ZnsDeliveryOutcome) {
   const notifications = { deliverZns: jest.fn().mockResolvedValue(outcome), quietDelayMs: jest.fn().mockResolvedValue(0) } as unknown as NotificationsService;

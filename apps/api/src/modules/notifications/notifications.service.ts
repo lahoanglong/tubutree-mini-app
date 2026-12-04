@@ -45,7 +45,11 @@ const MISSING_TEMPLATE_BODY = 'Tubu Tree có cập nhật mới cho bạn. Mở 
 /** Job gửi ZNS qua BullMQ (xem notifications.processor.ts): lần gửi đầu và mọi lần thử lại. */
 export interface ZnsSendJobData {
   notificationLogId: string;
-  phone: string;
+  /**
+   * CHỈ còn ở job xếp trước tubu-w402b (đang nằm trong hàng lúc deploy). Job mới KHÔNG mang số: Redis giữ job xong 1000 cái và job lỗi 30 ngày
+   * (AOF bật), nên số thô ở đó là rò rỉ; worker nạp số từ tài khoản của log lúc gửi (`deliverZns`).
+   */
+  phone?: string;
   templateId: string;
   templateData: Record<string, string>;
 }
@@ -457,7 +461,7 @@ export class NotificationsService {
     });
     if (!queue) return;
 
-    const job: ZnsSendJobData = { notificationLogId: log.id, phone, templateId, templateData: data };
+    const job: ZnsSendJobData = { notificationLogId: log.id, templateId, templateData: data };
     try {
       await withQueueTimeout(
         queue.add(ZNS_SEND_JOB, job, { ...ZNS_SEND_JOB_OPTIONS, jobId: `zns-${log.id}`, ...(delay > 0 ? { delay } : {}) }),
@@ -629,7 +633,13 @@ export class NotificationsService {
       if (current?.status === 'FAILED' && isPreemptedZnsLog(current.payload)) return 'SKIPPED';
     }
 
-    const result = await this.zns.sendTemplate(job.phone, job.templateId, job.templateData, job.notificationLogId);
+    const phone = job.phone ?? (await this.phoneOfLog(job.notificationLogId));
+    if (!phone) {
+      // Khách đã xoá/ẩn danh tài khoản (số bị gỡ) hoặc log mất giữa chừng: không có số thì không gửi được, không thử lại.
+      await this.writeFailure(job.notificationLogId, 'FAILED', 'Không còn số điện thoại của khách để gửi ZNS');
+      return 'FAILED';
+    }
+    const result = await this.zns.sendTemplate(phone, job.templateId, job.templateData, job.notificationLogId);
     if (result.ok) {
       await this.markZnsSent(job.notificationLogId);
       return 'SENT';
@@ -648,6 +658,14 @@ export class NotificationsService {
       if (now?.status === 'FAILED') return 'SKIPPED';
     }
     return retrying ? 'RETRY' : 'FAILED';
+  }
+
+  /** Số điện thoại hiện tại của chủ log ZNS (job không mang số, xem ZnsSendJobData). Null nếu log hay số không còn. */
+  private async phoneOfLog(logId: string): Promise<string | null> {
+    const log = await this.prisma.notificationLog.findUnique({ where: { id: logId }, select: { userId: true } });
+    if (!log) return null;
+    const user = await this.prisma.user.findUnique({ where: { id: log.userId }, select: { phone: true } });
+    return user?.phone ?? null;
   }
 
   /**

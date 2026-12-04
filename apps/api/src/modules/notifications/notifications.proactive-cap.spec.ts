@@ -163,7 +163,7 @@ describe('deliverZns: log đã nhường lượt', () => {
       $executeRaw: jest.fn().mockResolvedValue(1),
     } as unknown as PrismaService;
     const svc = new NotificationsService(prisma, { sendTemplate } as unknown as ZnsClient, { recordBestEffort: jest.fn() } as never);
-    const out = await svc.deliverZns({ notificationLogId: 'log-old', phone: '0900000000', templateId: 'zt-1', templateData: {} }, false);
+    const out = await svc.deliverZns({ notificationLogId: 'log-old', templateId: 'zt-1', templateData: {} }, false);
     expect(out).toBe('SKIPPED');
     expect(sendTemplate).not.toHaveBeenCalled();
     expect(isPreemptedZnsLog(payload)).toBe(true);
