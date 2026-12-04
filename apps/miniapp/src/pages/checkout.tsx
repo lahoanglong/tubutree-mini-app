@@ -188,6 +188,10 @@ export default function CheckoutPage() {
   const [placeNotice, setPlaceNotice] = useState<'unknown' | 'previous' | null>(null);
   // Lần đặt chưa rõ kết quả còn nhớ từ lần dựng màn trước (Back, WebView dựng lại): chỉ dùng khi giỏ đã rỗng, tức đơn có thể đã tạo.
   const restoredPending = useRef(false);
+  // Từ lúc khôi phục tới khi biết giỏ thật: chưa vẽ form (kẻo bấm gửi body cũ sau form hiện lựa chọn khác). restoreAt: mốc để chỉ nhận giỏ tải sau đó.
+  const [restoring, setRestoring] = useState(false);
+  const [restoredOffline, setRestoredOffline] = useState(false);
+  const restoreAt = useRef(0);
   const chosen = <A extends unknown[]>(fn: (...args: A) => void) => (...args: A) => {
     bumpChoice();
     fn(...args);
@@ -232,6 +236,8 @@ export default function CheckoutPage() {
     if (!pending) return;
     unknownAttempt.current = { ...pending, rev: choiceRev.current };
     restoredPending.current = true;
+    restoreAt.current = Date.now();
+    setRestoring(true);
     setUnknownRev(choiceRev.current);
     setMaybePlaced(true);
     // Bộ nhớ đệm giữ giỏ cũ (còn món) tới 60 giây: tải lại để biết giỏ đã bị đơn kia dọn chưa.
@@ -340,17 +346,28 @@ export default function CheckoutPage() {
   // Giỏ chưa có mã thì tự áp mã giảm nhiều nhất khách đang có (một lần); không áp được hoặc khách đã gỡ thì chỉ nhắc còn
   // mã dùng được. Cùng tham số xem trước với VoucherSheet.
   // Giỏ còn món: đơn lần trước chưa được tạo (tạo đơn dọn giỏ cùng giao dịch), bỏ bản nhớ để khỏi đóng băng nhầm body cũ.
-  // Bản giỏ còn trong bộ nhớ đệm từ lần trước chưa đủ tin: chờ lần tải sau khi màn dựng lại.
-  const cartLoaded = cart.isFetchedAfterMount && !cart.isFetching && !!cart.data;
+  // Giỏ còn món sau khi tải lại: đơn lần trước chưa được tạo (tạo đơn dọn giỏ cùng giao dịch), bỏ bản nhớ để khỏi đóng băng nhầm body cũ.
+  // Chỉ tin lần tải thành công sau lúc khôi phục (bản đệm cũ hoặc lần tải lỗi không nói gì về giỏ).
   const cartHasLines = checkoutItems.length > 0;
+  const cartFresh = cart.isSuccess && cart.dataUpdatedAt > restoreAt.current;
+  const cartRefetchFailed = cart.isError && !cart.isFetching;
   useEffect(() => {
-    if (!cartLoaded || !cartHasLines || !restoredPending.current) return;
-    restoredPending.current = false;
-    unknownAttempt.current = null;
-    clearPendingPlace(browserStorage());
-    setUnknownRev(null);
-    setMaybePlaced(false);
-  }, [cartLoaded, cartHasLines]);
+    if (!restoring || !restoredPending.current) return;
+    if (cartFresh) {
+      if (cartHasLines) {
+        restoredPending.current = false;
+        unknownAttempt.current = null;
+        clearPendingPlace(browserStorage());
+        setUnknownRev(null);
+        setMaybePlaced(false);
+      }
+      setRestoring(false);
+    } else if (cartRefetchFailed) {
+      // Mất mạng khi vào lại: chưa biết giỏ, giữ lối "Kiểm tra lại" với đúng key cũ thay vì vẽ form giỏ cũ.
+      setRestoredOffline(true);
+      setRestoring(false);
+    }
+  }, [restoring, cartFresh, cartHasLines, cartRefetchFailed]);
   const couponPreviewParams = checkoutItems.length > 0 ? { ...(addressId ? { addressId } : {}), storefrontSlug: ctvSlug, itemIds } : undefined;
   const couponPreviewKey = cartPreviewKey(checkoutItems);
   // Chưa chọn địa chỉ: dòng phí nói phí kiện Tubu ước tính thay vì chỉ "Nhập địa chỉ để tính phí". Có hàng gian hàng tự giao thì giữ câu cũ.
@@ -724,7 +741,7 @@ export default function CheckoutPage() {
     );
   }
 
-  if (cart.isLoading || addresses.isLoading) return <CheckoutSkeleton />;
+  if (cart.isLoading || addresses.isLoading || restoring) return <CheckoutSkeleton />;
 
   const cartFailed = cart.isError && !cart.data;
   const addressesFailed = addresses.isError && !addresses.data;
@@ -738,7 +755,7 @@ export default function CheckoutPage() {
     );
   }
 
-  if (checkoutItems.length === 0 && maybePlaced) {
+  if ((checkoutItems.length === 0 || restoredOffline) && maybePlaced) {
     return (
       <Shell>
         <EmptyState

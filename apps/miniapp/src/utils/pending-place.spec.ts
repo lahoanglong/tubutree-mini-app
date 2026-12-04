@@ -18,10 +18,10 @@ describe('pending-place (lần đặt chưa rõ kết quả giữ qua lần dự
     expect(loadPendingPlace(s, 'u1', 2000)).toEqual({ body: { addressId: 'a1', total: 5 }, key: 'k1' });
   });
 
-  it('người dùng khác không đọc được và bản lưu bị xoá', () => {
+  it('người dùng khác không đọc được và bản lưu của người kia được giữ', () => {
     savePendingPlace(s, 'u1', { body: {}, key: 'k1' }, 1000);
     expect(loadPendingPlace(s, 'u2', 2000)).toBeNull();
-    expect(s.data.size).toBe(0);
+    expect(loadPendingPlace(s, 'u1', 2000)).not.toBeNull();
   });
 
   it('quá hạn thì bỏ và xoá', () => {

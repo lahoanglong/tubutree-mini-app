@@ -2315,6 +2315,22 @@ describe('CheckoutPage — đóng băng yêu cầu sau lần đặt chưa rõ k�
     expect(await screen.findByTestId('order-success')).toBeInTheDocument();
   });
 
+  it('vào lại khi còn mất mạng (tải giỏ lỗi, giỏ đệm còn món): không vẽ form cũ, giữ "Kiểm tra lại" với key cũ', async () => {
+    mocks.placeOrder.mockRejectedValueOnce(networkError()).mockResolvedValueOnce({ id: 'o1', code: 'TT001' });
+    const first = mount();
+    await click(1);
+    first.unmount();
+    mocks.getCart.mockRejectedValue(networkError());
+    mount();
+    expect(await screen.findByText('Đơn của bạn có thể đã được tạo')).toBeInTheDocument();
+    expect(localStorage.getItem('tubu.pending-place.v1')).not.toBeNull();
+    mocks.getCart.mockImplementation(async () => cartData);
+    fireEvent.click(screen.getByText('Kiểm tra lại'));
+    await waitFor(() => expect(mocks.placeOrder).toHaveBeenCalledTimes(2));
+    expect(mocks.placeOrder.mock.calls[1]![1]).toBe(mocks.placeOrder.mock.calls[0]![1]);
+    expect(mocks.placeOrder.mock.calls[1]![0]).toEqual(mocks.placeOrder.mock.calls[0]![0]);
+  });
+
   it('lỗi 4xx rõ ràng rồi vào lại: không dựng lại yêu cầu cũ, bấm gửi key mới', async () => {
     mocks.placeOrder.mockRejectedValueOnce(networkError()).mockRejectedValueOnce(apiError(400, 'ADDRESS_OUTDATED', 'Địa chỉ đã đổi.')).mockResolvedValue({ id: 'o2', code: 'TT002' });
     const first = mount();

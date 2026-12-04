@@ -39,7 +39,8 @@ export function loadPendingPlace<B>(storage: StorageLike | null, userId: string 
     const valid =
       !!v && v.userId === userId && typeof v.key === 'string' && v.key !== '' && typeof v.at === 'number' && typeof v.body === 'object' && v.body !== null && now - v.at < PENDING_PLACE_TTL_MS && now >= v.at;
     if (!valid) {
-      storage.removeItem(STORAGE_KEY);
+      // Của người khác thì để nguyên cho họ; chỉ dọn bản hỏng hoặc quá hạn.
+      if (v?.userId === userId || !v || typeof v.userId !== 'string') storage.removeItem(STORAGE_KEY);
       return null;
     }
     return { body: v.body as B, key: v.key as string };
