@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { parseSignedReviewUpload, signedUploadEndpoint, signedUploadFields, trySign, type SignedReviewUpload } from './review-upload-sign';
+import { ReviewUploadSignError, parseSignedReviewUpload, signedUploadEndpoint, signedUploadFields, trySign, type SignedReviewUpload } from './review-upload-sign';
 
 const OK = { enabled: true, cloudName: 'tubutree', apiKey: '123', timestamp: 1700000000, publicId: 'reviews/tag/o1/abc', signature: 'deadbeef', resourceType: 'image', overwrite: 'false', allowedFormats: 'jpg,png' };
 
@@ -30,11 +30,20 @@ describe('signedUploadFields / signedUploadEndpoint', () => {
 });
 
 describe('trySign', () => {
-  it('không có signer, signer ném lỗi hoặc trả null: null; signer trả chữ ký: giữ nguyên', async () => {
+  it('không có signer, signer trả null, hoặc API cũ chưa có đường dẫn (404/405): null; signer trả chữ ký: giữ nguyên', async () => {
     const s = parseSignedReviewUpload(OK, 'image')!;
     await expect(trySign(undefined, 'image')).resolves.toBeNull();
-    await expect(trySign(vi.fn().mockRejectedValue(new Error('net')), 'image')).resolves.toBeNull();
+    await expect(trySign(vi.fn().mockRejectedValue({ status: 404 }), 'image')).resolves.toBeNull();
+    await expect(trySign(vi.fn().mockRejectedValue({ response: { status: 405 } }), 'image')).resolves.toBeNull();
     await expect(trySign(vi.fn().mockResolvedValue(null), 'image')).resolves.toBeNull();
     await expect(trySign(vi.fn().mockResolvedValue(s), 'image')).resolves.toBe(s);
+  });
+
+  it('lỗi khác (mạng, 400, 429, 5xx) ném ReviewUploadSignError, 429 đánh dấu limited, không im lặng quay về tải kiểu cũ', async () => {
+    for (const [err, limited] of [[new Error('net'), false], [{ status: 400 }, false], [{ response: { status: 500 } }, false], [{ status: 429 }, true], [{ response: { status: 429 } }, true]] as const) {
+      const e = await trySign(vi.fn().mockRejectedValue(err), 'video').catch((x) => x);
+      expect(e).toBeInstanceOf(ReviewUploadSignError);
+      expect((e as ReviewUploadSignError).limited).toBe(limited);
+    }
   });
 });

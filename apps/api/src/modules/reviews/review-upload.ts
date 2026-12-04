@@ -18,13 +18,16 @@ export interface ReviewUploadConfig {
   secret: string;
 }
 
-/** Đủ cả bốn biến mới dùng được; thiếu một thì tính năng tắt êm (null) và mọi luồng giữ như cũ. */
+/** Độ dài tối thiểu của REVIEW_UPLOAD_SECRET: khoá ngắn thì nhãn chủ sở hữu trong public_id dò ra được. */
+export const REVIEW_UPLOAD_SECRET_MIN_LENGTH = 32;
+
+/** Đủ cả bốn biến (khoá băm ≥32 ký tự) mới dùng được; thiếu hoặc khoá ngắn thì tính năng tắt êm (null) và mọi luồng giữ như cũ. */
 export function readReviewUploadConfig(env: Record<string, string | undefined> = process.env): ReviewUploadConfig | null {
   const cloudName = (env.CLOUDINARY_CLOUD_NAME ?? '').trim();
   const apiKey = (env.CLOUDINARY_API_KEY ?? '').trim();
   const apiSecret = (env.CLOUDINARY_API_SECRET ?? '').trim();
   const secret = (env.REVIEW_UPLOAD_SECRET ?? '').trim();
-  return cloudName && apiKey && apiSecret && secret ? { cloudName, apiKey, apiSecret, secret } : null;
+  return cloudName && apiKey && apiSecret && secret.length >= REVIEW_UPLOAD_SECRET_MIN_LENGTH ? { cloudName, apiKey, apiSecret, secret } : null;
 }
 
 /** Nhãn chủ sở hữu trong public_id: 16 ký tự base64url của HMAC-SHA256(secret, userId). */

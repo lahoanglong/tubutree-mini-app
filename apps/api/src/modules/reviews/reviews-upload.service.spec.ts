@@ -6,7 +6,7 @@ import type { AnalyticsEventsService } from '../analytics/analytics-events.servi
 import type { LoyaltyService } from '../loyalty/loyalty.service';
 import type { SystemConfigService } from '../system-config/system-config.service';
 
-const ENV = { CLOUDINARY_CLOUD_NAME: 'tubutree', CLOUDINARY_API_KEY: '123456789012345', CLOUDINARY_API_SECRET: 'api-secret', REVIEW_UPLOAD_SECRET: 'owner-secret' };
+const ENV = { CLOUDINARY_CLOUD_NAME: 'tubutree', CLOUDINARY_API_KEY: '123456789012345', CLOUDINARY_API_SECRET: 'api-secret', REVIEW_UPLOAD_SECRET: 'owner-secret-0123456789-abcdefghij-XYZ' };
 const CFG = { cloudName: 'tubutree', apiKey: ENV.CLOUDINARY_API_KEY, apiSecret: ENV.CLOUDINARY_API_SECRET, secret: ENV.REVIEW_UPLOAD_SECRET };
 const analytics = { record: jest.fn().mockResolvedValue(undefined), recordBestEffort: jest.fn().mockResolvedValue(undefined) } as unknown as AnalyticsEventsService;
 const loyalty = { pointsExpiresAt: jest.fn(async () => new Date('2027-10-11T00:00:00.000Z')) } as unknown as LoyaltyService;

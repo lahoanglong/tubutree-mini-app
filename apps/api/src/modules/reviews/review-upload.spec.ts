@@ -1,20 +1,24 @@
 import { createHash } from 'node:crypto';
 import { cloudinarySignature, isOwnedReviewUpload, ownerTag, readReviewUploadConfig, signReviewUpload, type ReviewUploadConfig } from './review-upload';
 
-const CFG: ReviewUploadConfig = { cloudName: 'tubutree', apiKey: '123456789012345', apiSecret: 'api-secret', secret: 'owner-secret' };
+const CFG: ReviewUploadConfig = { cloudName: 'tubutree', apiKey: '123456789012345', apiSecret: 'api-secret', secret: 'owner-secret-0123456789-abcdefghij-XYZ' };
 const NOW = new Date('2026-12-04T05:00:00.000Z');
 const ctx = (userId: string, orderId?: string) => ({ userId, orderId, cloudName: CFG.cloudName, secret: CFG.secret });
 const urlOf = (publicId: string, o: { kind?: 'image' | 'video'; cloud?: string; pre?: string; ext?: string } = {}) =>
   `https://res.cloudinary.com/${o.cloud ?? 'tubutree'}/${o.kind ?? 'image'}/upload/${o.pre ?? ''}${publicId}${o.ext ?? '.jpg'}`;
 
 describe('readReviewUploadConfig', () => {
-  const full = { CLOUDINARY_CLOUD_NAME: 'tubutree', CLOUDINARY_API_KEY: 'k', CLOUDINARY_API_SECRET: 's', REVIEW_UPLOAD_SECRET: 'r' };
+  const full = { CLOUDINARY_CLOUD_NAME: 'tubutree', CLOUDINARY_API_KEY: 'k', CLOUDINARY_API_SECRET: 's', REVIEW_UPLOAD_SECRET: 'r'.repeat(32) };
   it('đủ bốn biến mới có cấu hình; thiếu hoặc trống một biến thì null (tính năng tắt êm, luồng cũ giữ nguyên)', () => {
-    expect(readReviewUploadConfig(full)).toEqual({ cloudName: 'tubutree', apiKey: 'k', apiSecret: 's', secret: 'r' });
+    expect(readReviewUploadConfig(full)).toEqual({ cloudName: 'tubutree', apiKey: 'k', apiSecret: 's', secret: 'r'.repeat(32) });
     for (const k of Object.keys(full)) {
       expect(readReviewUploadConfig({ ...full, [k]: undefined })).toBeNull();
       expect(readReviewUploadConfig({ ...full, [k]: '  ' })).toBeNull();
     }
+  });
+  it('khoá băm REVIEW_UPLOAD_SECRET ngắn hơn 32 ký tự thì tắt êm (null); đúng 32 thì dùng được', () => {
+    expect(readReviewUploadConfig({ ...full, REVIEW_UPLOAD_SECRET: 'r'.repeat(31) })).toBeNull();
+    expect(readReviewUploadConfig({ ...full, REVIEW_UPLOAD_SECRET: 'r'.repeat(32) })?.secret).toBe('r'.repeat(32));
   });
 });
 
