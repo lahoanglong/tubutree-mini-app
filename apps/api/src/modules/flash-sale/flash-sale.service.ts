@@ -3,6 +3,7 @@ import { Cron } from '@nestjs/schedule';
 import { channelAnd } from '../catalog/miniapp-restricted';
 import { channelCacheKey } from '../../common/client-channel';
 import { Prisma } from '@prisma/client';
+import { variationPriceAnomalies } from '@tubutree/shared-types';
 import { randomUUID } from 'node:crypto';
 import { FLASH_IP_KEY_PREFIX, FLASH_IP_LIMIT_FACTOR, FLASH_PHONE_KEY_PREFIX, flashKeyLimit, isLegacyFlashKey } from './flash-buyer-keys';
 import { PrismaService } from '../../prisma/prisma.service';
@@ -157,6 +158,9 @@ const FLASH_ADMIN_PAGE_MAX = 50;
 /** Con trỏ do chính API sinh (`ISO|id`); chỉ nhận đúng dạng đó để không đẩy năm ≥ 10000 hay NUL xuống Prisma/Postgres (500). */
 export const FLASH_ADMIN_CURSOR_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z\|[A-Za-z0-9_-]{1,64}$/;
 const ADMIN_ITEM_SELECT = { id: true, variationId: true, flashPrice: true, quota: true, soldCount: true, perUserLimit: true, sortOrder: true } as const;
+
+/** Biến thể có giá khuyến mãi >= giá niêm yết: giá "đang bán" không còn đáng tin để tính mức giảm Giờ vàng. */
+export const FLASH_SALE_ABOVE_LIST_PRICE_MESSAGE = 'Giá khuyến mãi đang cao hơn hoặc bằng giá niêm yết, kiểm giá ở Pancake rồi đồng bộ lại.';
 
 @Injectable()
 export class FlashSaleService {
@@ -843,6 +847,7 @@ export class FlashSaleService {
    * vượt tồn kho); null = hợp lệ. Dùng chung cho ghi thật và cho xem trước hàng loạt để hai bên không lệch luật.
    */
   async itemProblem(variation: { salePrice: number | null; retailPrice: number; stock: number }, flashPrice: number, quota: number): Promise<string | null> {
+    if (variationPriceAnomalies(variation).includes('invalid_discount')) return FLASH_SALE_ABOVE_LIST_PRICE_MESSAGE;
     const standing = variation.salePrice ?? variation.retailPrice;
     if (flashPrice >= standing) return 'Giá flash phải thấp hơn giá đang bán.';
     const minPct = await this.config.get<number>('flashsale.min_discount_pct', 0);
