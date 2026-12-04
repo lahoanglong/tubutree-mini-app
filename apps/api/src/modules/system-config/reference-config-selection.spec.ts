@@ -210,6 +210,7 @@ const APPROVED_LOADED_KEYS = [
     'orders.customer_self_edit_enabled',
     'orders.dealer_pending_payment_ttl_hours',
     'orders.pending_payment_ttl_hours',
+    'packing.photos_enabled',
     'pancake.category_map',
     'pancake.external_capture_enabled',
     'pancake.external_lookup_enabled',

@@ -15,6 +15,8 @@ import { AdminAttendanceController } from './attendance/admin-attendance.control
 import { PayrollController } from './payroll/payroll.controller';
 import { AdminPayrollCapabilitiesController } from './payroll/admin-payroll-capabilities.controller';
 import { AdminPayrollController } from './payroll/admin-payroll.controller';
+import { PackingLookupController } from './packing/packing-lookup.controller';
+import { PackingLookupService } from './packing/packing-lookup.service';
 
 // PrismaModule + SystemConfigModule + ConfigModule là @Global() → không cần import ở đây.
 @Module({
@@ -27,8 +29,10 @@ import { AdminPayrollController } from './payroll/admin-payroll.controller';
     AdminAttendanceController,
     PayrollController,
     AdminPayrollController, AdminPayrollCapabilitiesController,
+    AdminPayrollController,
+    PackingLookupController,
   ],
-  providers: [RbacService, ShiftsService, AttendanceService, AttendanceJob, PayrollService, PayrollJob],
+  providers: [RbacService, ShiftsService, AttendanceService, AttendanceJob, PayrollService, PayrollJob, PackingLookupService],
   exports: [RbacService, ShiftsService, AttendanceService, PayrollService],
 })
 export class StaffModule {}

@@ -1,5 +1,6 @@
 import { CONFIG_CROSS_INVALIDATE_KEY, CONFIG_INVALIDATE_ALL, ConfigInvalidationBus } from './config-invalidation-bus';
 import { BadRequestException, Inject, Injectable, NotFoundException, Optional } from '@nestjs/common';
+import { PACKING_PHOTOS_ENABLED_KEY } from './packing-photos';
 import { Prisma } from '@prisma/client';
 import { isDeepStrictEqual } from 'node:util';
 import { PrismaService } from '../../prisma/prisma.service';
@@ -351,6 +352,7 @@ export class SystemConfigService {
     'shipping.first_order_free_enabled': (value) => (typeof value === 'boolean' ? null : 'phải là true hoặc false'),
     // Cờ Góc Sống Xanh: bật thì bảng thưởng đánh giá lúc gửi ngừng, nên chuỗi "false" (truthy ở chỗ đọc lỏng) không được lưu.
     'reviews.green_corner_enabled': (value) => (typeof value === 'boolean' ? null : 'phải là true hoặc false'),
+    [PACKING_PHOTOS_ENABLED_KEY]: (value) => (typeof value === 'boolean' ? null : 'phải là true hoặc false'),
     'remarketing.cart_abandon_enabled': (value) => (typeof value === 'boolean' ? null : 'phải là true hoặc false'),
     [GIFT_TRIAL_ENABLED_KEY]: (value) => (typeof value === 'boolean' ? null : 'phải là true hoặc false'),
     'flashsale.green_hour_enabled': (value) => (typeof value === 'boolean' ? null : 'phải là true hoặc false'),

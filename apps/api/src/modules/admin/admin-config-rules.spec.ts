@@ -242,4 +242,12 @@ describe('validateAdminConfigValue', () => {
     ok('shipping.free_threshold', 200000);
     ok('misc.anything', { a: 1 });
   });
+
+  it('cờ packing.photos_enabled (TB-25): chỉ nhận boolean', () => {
+    expect(hasAdminConfigRule('packing.photos_enabled')).toBe(true);
+    ok('packing.photos_enabled', true);
+    ok('packing.photos_enabled', false);
+    bad('packing.photos_enabled', 'true');
+    bad('packing.photos_enabled', 1);
+  });
 });

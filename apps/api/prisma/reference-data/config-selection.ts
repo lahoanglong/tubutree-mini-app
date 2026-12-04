@@ -46,6 +46,7 @@ export const REFERENCE_CONFIG_PREFIXES: readonly string[] = [
   'catalog',
   'chat',
   'staff',
+  'packing',
 ];
 
 /**
@@ -178,11 +179,14 @@ const EXTERNAL_CLAIM_CONFIG = 'src/modules/external-points/external-claim.config
 const EARN_RATES = 'src/modules/loyalty/earn-rates.ts';
 const EXTERNAL_CHAT_CONFIG = 'src/modules/external-points/external-chat.config.ts';
 const GOODWILL_NOTICE = 'src/modules/loyalty/goodwill-notice.service.ts';
+const PACKING_LOOKUP = 'src/modules/staff/packing/packing-lookup.service.ts';
 const GAME_ARCADE_CONFIG = 'src/modules/game/game-arcade.constants.ts';
 
 export const EXTRA_CONFIGS: readonly ExtraConfig[] = [
   // Biển báo "Đơn hàng chuyển dần sang MSS" ở tab Đơn admin (W323): trống mặc định để chủ thấy khoá ở tab Cấu hình và tự nhập đường dẫn https; cờ bật/tắt ở thẻ Bật/tắt tính năng.
   { key: 'admin.mss_orders_url', value: '', category: 'admin', description: 'Đường dẫn https mở màn đơn ở MSS cho dòng báo "Đơn hàng chuyển dần sang MSS" ở tab Đơn của quản trị (nút Mở MSS). Để trống hoặc không phải https thì dòng báo không hiện. Chỉ có tác dụng khi cờ admin.orders_moved_banner_enabled bật.', fallbackSource: { file: 'src/modules/system-config/public-config.ts', text: "config.get<unknown>(ADMIN_MSS_ORDERS_URL_KEY, '')" } },
+  // Tra mã đơn ở bàn đóng gói (tubu-w317, TB-25): mặc định TẮT; tắt thì route trả 404.
+  { key: 'packing.photos_enabled', value: false, category: 'packing', description: 'Bật cho nhân viên kho quét mã ở bàn đóng gói để tra đơn (chỉ đọc: loại đơn, mã, kênh, trạng thái, số dòng hàng; không SĐT, địa chỉ). Tắt thì route trả 404.', fallbackSource: { file: PACKING_LOOKUP, text: 'config.get<unknown>(PACKING_PHOTOS_ENABLED_KEY, false)' } },
   // Công tắc tắt khẩn cấp nhắc giỏ bỏ dở (tubu-w109-01): mặc định BẬT, đúng hành vi cũ; chủ tắt ở tab Cấu hình khi cần.
   { key: 'remarketing.cart_abandon_enabled', value: true, category: 'remarketing', description: 'Bật nhắc giỏ hàng bỏ dở (công tắc tắt khẩn cấp). Tắt thì cron nhắc giỏ không gửi gì; báo cáo bỏ giỏ vẫn đọc được.', fallbackSource: { file: REMARKETING, text: 'config.get<unknown>(CART_ABANDON_ENABLED_KEY, true)' } },
   { key: 'coupon.abuse_guard_mode', value: 'report', category: 'coupon', description: 'Chống một người dùng mã "mỗi khách N lần" bằng nhiều tài khoản cùng số điện thoại hoặc địa chỉ giao. "off": tắt. "report" (mặc định): ghi nhận và hiện ở thẻ báo cáo của tab Mã giảm giá, KHÔNG chặn. "block": từ chối đặt đơn kèm lời nhắn bỏ mã (khách vẫn đặt được khi bỏ mã). Bật "block" sau khi xem báo cáo vài ngày để chắc không chặn nhầm người cùng nhà.', fallbackSource: { file: COUPON_ABUSE, text: "export const COUPON_ABUSE_DEFAULT_MODE: CouponAbuseMode = 'report';" } },

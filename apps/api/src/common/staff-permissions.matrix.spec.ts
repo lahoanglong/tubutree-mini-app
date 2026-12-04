@@ -465,6 +465,7 @@ const EXPECTED: Record<string, Access> = {
   'PUT /reviews/:id/shop-reply': ADMIN_ONLY,
   'DELETE /reviews/:id/shop-reply': ADMIN_ONLY,
   'POST /reviews/:id/approve': ADMIN_ONLY,
+  'GET /staff/packing/lookup': [KHO],
   'POST /staff/attendance/checkin': STAFF,
   'POST /staff/attendance/checkout': STAFF,
   'POST /staff/attendance/heartbeat': STAFF,

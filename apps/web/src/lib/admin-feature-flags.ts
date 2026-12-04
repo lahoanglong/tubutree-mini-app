@@ -49,6 +49,14 @@ export const FEATURE_FLAGS: FeatureFlag[] = [
     offWarning: 'Ghi chú mới không lên Pancake nữa. Ghi chú đã gửi vẫn còn trên đơn Pancake tới lần cập nhật đơn sau.',
   },
   {
+    key: 'packing.photos_enabled',
+    label: 'Quét đóng gói: tra mã đơn',
+    description: 'Kho quét mã ở bàn đóng gói để tra đơn (đơn web hoặc đơn sàn/chat từ Pancake): loại đơn, mã, kênh, trạng thái, số dòng hàng. Chỉ đọc, không hiện SĐT hay địa chỉ.',
+    fallback: false,
+    onWarning: 'Nhân viên kho tra được đơn theo mã quét. Chỉ xem, không đổi đơn nào.',
+    offWarning: 'Tra mã ở bàn đóng gói ngừng. Không dữ liệu nào bị đổi.',
+  },
+  {
     key: 'loyalty.goodwill_oa_enabled',
     label: 'Báo khách qua Zalo OA khi tặng thiện chí',
     description: 'Khi bạn tặng Điểm Xanh hoặc tiền Ví thiện chí, khách nhận thêm tin Zalo OA nếu đã nhắn OA trong 48 giờ qua. Tin trong app luôn gửi.',
