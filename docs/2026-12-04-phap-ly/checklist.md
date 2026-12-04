@@ -7,6 +7,8 @@ Phạm vi: chỉ đọc và đề xuất. Không sửa chữ pháp lý nào trê
 - `feat/tubu-w107` (5755bc620): chữ mặc định theo Luật 122/2025 và NĐ 248/2026, mục Khiếu nại, 4 chỗ `[CHỦ ĐIỀN]` trong `docs/legal-drafts/dieu-khoan.md`.
 - `feat/tubu-w108` (75e92e55d): nút tải tờ khai Mẫu 01 và khối đơn vị vận hành ở `/gioi-thieu`.
 
+Việc nộp thông báo (A3, A4) đã viết thành các bước đánh số, mỗi bước có mức xác minh, ở `docs/2026-12-03-bo-cong-thuong/README.md` mục 4. Bộ hồ sơ 15/11 (`docs/launch/bo-cong-thuong-submission-pack-2026-11-15.md`) đã lỗi thời, có cảnh báo ở đầu.
+
 Cột "Hiện trạng" ghi theo `origin/main`. "Chờ chủ" là việc chỉ chủ làm được (sự thật về công ty, ghi PROD).
 
 ## Mức tin cậy của căn cứ pháp lý
@@ -29,8 +31,8 @@ Mọi dòng "Điều x" trong bảng là chỗ để luật sư đối chiếu, 
 |---|---|---|---|---|
 | A1 | Chân trang nêu tên, MST/số ĐKDN, ngày cấp, nơi cấp, địa chỉ, hotline, email (NĐ 248 Điều 4 và 8; theo danh mục BCT cũ) | Đạt. `components/site-footer.tsx` `LegalBlock` đọc `company.*` và hotline/email, cả web lẫn thanh điện thoại. Mini App có khối này ở `pages/about.tsx` | Chủ kiểm các ô `company.*` ở Quản trị đã đầy đủ chưa. Trước đây PROD từng trống (go-live FAIL `db.company_identity`) | Chủ |
 | A2 | Người đại diện theo pháp luật (NĐ 248 Điều 4) | Thiếu dữ liệu. Chưa nhập `company.representative` thì chân trang không hiện | Chủ nhập họ tên người đại diện | Chủ |
-| A3 | Thủ tục thông báo website bán hàng với cơ quan quản lý (NĐ 248 Điều 23-24, UBND tỉnh xác nhận qua Cổng DVC quốc gia, 03 ngày làm việc, kết quả là biểu tượng xác nhận điện tử) | Chưa nộp (xem `docs/2026-12-03-bo-cong-thuong/README.md`). Admin chưa có tờ khai trên main (W108 chưa gộp) | Gộp W108 để tải tờ khai Mẫu 01. Chủ nộp trên Cổng DVC. Chủ đối chiếu biểu mẫu gốc | Chủ |
-| A4 | Huy hiệu đã thông báo | Ô chữ, ẩn khi `company.bct_notice_url` trống, chỉ nhận link `https` thuộc `*.gov.vn` (đúng, an toàn) | Sau khi được xác nhận, dán link vào Quản trị. Thay bằng logo chính thức khi có file | Chủ |
+| A3 | Thủ tục thông báo website bán hàng với cơ quan quản lý (NĐ 248 Điều 23-24, UBND tỉnh xác nhận qua Cổng DVC quốc gia, 03 ngày làm việc, kết quả là biểu tượng xác nhận điện tử) | Chưa nộp. Các bước đánh số, mỗi bước có mức xác minh: `docs/2026-12-03-bo-cong-thuong/README.md` mục 4. Nút tải tờ khai Mẫu 01 có trên nhánh `feat/tubu-w304-legal-moit` (W108), chưa vào main | Gộp W108 để tải tờ khai. Chủ nộp trên Cổng DVC bằng tài khoản của chủ, đối chiếu biểu mẫu gốc. Kênh cần khai (tubutree.com, app.*, Mini App): chưa xác minh, xem README 4.1 | Chủ |
+| A4 | Huy hiệu đã thông báo | Ô chữ, ẩn khi `company.bct_notice_url` trống, chỉ chặn link sai dạng (phải `https`, tên miền `online.gov.vn` hoặc `*.gov.vn`). Link THEO DÕI hồ sơ cũng là `*.gov.vn` nên vẫn qua và sẽ bật huy hiệu: code không phân biệt được. Chữ huy hiệu cố định "Bộ Công Thương" có thể chưa đúng cơ quan xác nhận (UBND tỉnh; chưa xác minh) | Chỉ dán link của kết quả đã XÁC NHẬN, tự kiểm bằng cửa sổ ẩn danh (README 4.4). Chủ quyết chữ huy hiệu. Thay bằng logo chính thức khi có file | Chủ |
 | A5 | Chỉ dùng huy hiệu thật, không tự vẽ | Đạt. Không có huy hiệu nào hiện khi chưa dán link | Giữ | |
 | A6 | Có hoạt động như sàn (gian hàng CTV, nhãn đối tác) thì có thể thuộc nghĩa vụ khác của chủ sàn (Luật 122/2025) | Chưa xác minh | Luật sư cho ý kiến: gian hàng CTV/đối tác có làm Tubu Tree thành "sàn giao dịch TMĐT" không, và nếu có thì nghĩa vụ thêm là gì | Luật sư |
 
