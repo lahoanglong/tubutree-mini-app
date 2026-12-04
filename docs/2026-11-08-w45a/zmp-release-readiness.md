@@ -32,6 +32,6 @@ Mọi wave có đổi Mini App từ W25 đến W45A, trừ W32 và W34, chưa l�
 ## Cách tải (chủ thực hiện)
 
 1. Dựng worktree sạch ở commit cần tải, ví dụ `git worktree add .claude/worktrees/miniapp-release <sha>`, rồi `pnpm install --frozen-lockfile` và `pnpm --filter @tubutree/shared-types build`.
-2. Đặt `apps/miniapp/.env.production` có `VITE_API_BASE_URL=https://api.tubutree.com/api` và `VITE_WEB_BASE_URL=https://app.tubutree.com` (file không vào git; `vite build` dừng lỗi nếu thiếu hoặc trỏ localhost).
+2. Đặt `apps/miniapp/.env.production` có `VITE_API_BASE_URL=https://api.tubutree.com/api` và `VITE_WEB_BASE_URL=https://tubutree.com` (từ W331 mặc định của mã cũng là tubutree.com, nhưng giá trị trong file này thắng mặc định; file không vào git; `vite build` dừng lỗi nếu thiếu hoặc trỏ localhost).
 3. Trong `apps/miniapp`: `zmp login` (phiên hết hạn thì báo "Permission denied. Please login again"), rồi `zmp deploy -t -p -M production -m "<mô tả>"` để lên Mini App Testing.
 4. Thử Testing trên điện thoại, sau đó gửi duyệt bản Live. Mini App chưa từng gửi duyệt (KYB Fuwa, ticket Zalo 31131).
