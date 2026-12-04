@@ -32,15 +32,17 @@ const LANDING = {
 };
 
 let body: unknown = LANDING;
+let config: unknown = {};
 beforeEach(() => {
   body = LANDING;
+  config = {};
   mocks.view.mockReset();
   mocks.get.mockReset().mockImplementation(async (path: string) => {
     if (path === '/catalog/refill-pairs/landing') {
       if (body instanceof Error) throw body;
       return body;
     }
-    if (path === '/config/public') return {};
+    if (path === '/config/public') return config;
     throw new Error(`đường dẫn lạ ${path}`);
   });
 });
@@ -127,5 +129,34 @@ describe('RefillLandingPage', () => {
     } finally {
       vi.unstubAllEnvs();
     }
+  });
+});
+
+describe('hàng gọn đọc cờ ở máy chủ (W369, catalog.refill_variant_ui_enabled)', () => {
+  const compactProp = async () => {
+    renderToStaticMarkup(await RefillLandingPage());
+    return (mocks.view.mock.calls.at(-1)![0] as { compact?: boolean }).compact;
+  };
+
+  it('cờ tắt, thiếu khoá (API cũ) hay cấu hình không đọc được: compact=false (hàng đầy đủ)', async () => {
+    config = {};
+    expect(await compactProp()).toBe(false);
+    config = { refillVariantUiEnabled: false };
+    expect(await compactProp()).toBe(false);
+    config = { refillVariantUiEnabled: 'true' };
+    expect(await compactProp()).toBe(false);
+  });
+
+  it('cờ bật: compact=true; robots, JSON-LD (CollectionPage, FAQPage) và ISR không đổi so với cờ tắt', async () => {
+    config = {};
+    const offHtml = renderToStaticMarkup(await RefillLandingPage());
+    const offMeta = await generateMetadata();
+    config = { refillVariantUiEnabled: true };
+    const onHtml = renderToStaticMarkup(await RefillLandingPage());
+    const onMeta = await generateMetadata();
+    expect((mocks.view.mock.calls.at(-1)![0] as { compact?: boolean }).compact).toBe(true);
+    expect(ldBlocks(onHtml)).toEqual(ldBlocks(offHtml));
+    expect(onMeta).toEqual(offMeta);
+    expect(revalidate).toBe(300);
   });
 });

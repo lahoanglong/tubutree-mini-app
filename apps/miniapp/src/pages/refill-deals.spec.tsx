@@ -14,6 +14,7 @@ const mocks = vi.hoisted(() => ({
   track: vi.fn(),
   login: vi.fn(),
   getSubscriptions: vi.fn(),
+  variantUi: false,
   status: 'authenticated' as string,
 }));
 vi.mock('zmp-ui', async (importOriginal) => ({
@@ -23,6 +24,7 @@ vi.mock('zmp-ui', async (importOriginal) => ({
 }));
 vi.mock('../lib/smart-nav', () => ({ useSmartNavigate: () => mocks.goSmart }));
 vi.mock('../services/core-http', () => ({ coreHttp: { get: mocks.coreGet } }));
+vi.mock('../hooks/use-public-config', () => ({ usePublicConfig: () => ({ isLoaded: true, refillVariantUiEnabled: mocks.variantUi }) }));
 vi.mock('../services/shop-api', () => ({ addToCart: mocks.addToCart }));
 vi.mock('../services/analytics', () => ({ trackEvent: mocks.track }));
 vi.mock('../hooks/use-notify', () => ({ useNotify: () => ({ notify: mocks.notify }) }));
@@ -55,6 +57,7 @@ const adds = () => screen.getAllByTestId('pdp-refill-add');
 beforeEach(() => {
   vi.clearAllMocks();
   mocks.status = 'authenticated';
+  mocks.variantUi = false;
   landing = {
     enabled: true,
     pairs: [
@@ -194,5 +197,46 @@ describe('RefillDealsPage (Mini App, tubu-w17-01)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Xem sản phẩm khác' }));
     expect(mocks.goSmart).toHaveBeenCalledWith('/browse');
     expect(mocks.track).not.toHaveBeenCalledWith('refill_swap_shown', expect.anything(), expect.anything());
+  });
+});
+
+describe('RefillDealsPage: hàng gọn sau cờ catalog.refill_variant_ui_enabled (W369)', () => {
+  const rows = () => screen.getAllByTestId('refill-landing-row');
+
+  it('cờ tắt: hàng đầy đủ như trước (dòng "Thay cho", tiêu đề thẻ có số tiết kiệm, dòng phụ, nút mở trang gói)', async () => {
+    renderPage();
+    await screen.findAllByTestId('refill-landing-row');
+    const row = rows()[0]!;
+    expect(row.querySelector('[data-testid="refill-landing-bottle"]')?.textContent).toContain('Thay cho');
+    expect(row.querySelector('[data-testid="pdp-refill-open"]')).not.toBeNull();
+    expect(row.querySelector('[data-testid="pdp-refill-line"]')).toBeNull();
+    expect(row.textContent).toContain('tiết kiệm');
+  });
+
+  it('cờ BẬT: mỗi hàng chỉ còn MỘT dòng "Thay cho <chai> · <giá gói>" và MỘT nút "+ Thêm"; không dòng phụ, không số tiết kiệm, không nút mở trang gói', async () => {
+    mocks.variantUi = true;
+    renderPage();
+    await screen.findAllByTestId('refill-landing-row');
+    expect(rows()).toHaveLength(2);
+    expect(rows()[0]!.querySelector('[data-testid="pdp-refill-line"]')?.textContent).toBe('Thay cho Nước rửa chén a 500ml · 200.000đ');
+    expect(rows()[1]!.querySelector('[data-testid="pdp-refill-line"]')?.textContent).toBe('Thay cho Nước rửa chén c 500ml · 230.000đ');
+    for (const row of rows()) {
+      expect(row.querySelectorAll('button')).toHaveLength(1);
+      expect(row.querySelector('button')?.textContent).toBe('+ Thêm');
+      expect(row.querySelector('[data-testid="pdp-refill-open"]')).toBeNull();
+      expect(row.querySelector('[data-testid="refill-landing-bottle"]')).toBeNull();
+      expect(row.querySelector('.tubu-refill-offer-meta')).toBeNull();
+      expect(row.textContent).not.toContain('tiết kiệm');
+    }
+  });
+
+  it('cờ BẬT: "+ Thêm" vẫn thêm đúng gói số lượng 1; tiêu đề h1 và báo đã hiện một lần không đổi', async () => {
+    mocks.variantUi = true;
+    renderPage();
+    await screen.findAllByTestId('refill-landing-row');
+    expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
+    fireEvent.click(adds()[0]!);
+    await waitFor(() => expect(mocks.addToCart).toHaveBeenCalledWith('v-a', 1));
+    expect(mocks.track.mock.calls.filter((c) => c[0] === 'refill_swap_shown')).toHaveLength(1);
   });
 });
