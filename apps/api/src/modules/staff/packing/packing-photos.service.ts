@@ -71,8 +71,14 @@ export class PackingPhotosService {
     const head = await this.storage.head(photo.objectKey);
     if (!head) throw new BadRequestException('Chưa thấy ảnh trên kho. Hãy tải lên rồi xác nhận lại.');
     if (head.bytes !== photo.bytes || head.contentType !== photo.contentType) throw new BadRequestException('Ảnh tải lên không khớp kích thước hoặc loại đã khai.');
-    // Chỉ chuyển PENDING → UPLOADED: hai lần xác nhận cùng lúc không ghi đè nhau.
-    await this.prisma.packingPhoto.updateMany({ where: { id: photo.id, status: 'PENDING' }, data: { status: 'UPLOADED', confirmedAt: now } });
+    // Cùng khoá theo đơn như presign và đếm lại ảnh đã UPLOADED (kể cả ảnh ẩn): ảnh PENDING quá hạn giữ chỗ không được xác nhận muộn để vượt trần.
+    await this.prisma.$transaction(async (tx) => {
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${'packing-photos'}), hashtext(${`${photo.orderKind}:${photo.orderId}`}))`;
+      const uploaded = await tx.packingPhoto.count({ where: { orderKind: photo.orderKind, orderId: photo.orderId, status: 'UPLOADED' } });
+      if (uploaded >= PACKING_MAX_PHOTOS_PER_ORDER) throw new BadRequestException(LIMIT_MESSAGE);
+      // Chỉ chuyển PENDING → UPLOADED: hai lần xác nhận cùng lúc không ghi đè nhau.
+      await tx.packingPhoto.updateMany({ where: { id: photo.id, status: 'PENDING' }, data: { status: 'UPLOADED', confirmedAt: now } });
+    });
     return { photoId: photo.id, status: 'UPLOADED' as const };
   }
 

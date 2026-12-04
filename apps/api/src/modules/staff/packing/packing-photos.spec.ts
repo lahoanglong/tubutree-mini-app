@@ -80,8 +80,13 @@ function setup(opts: { flag?: unknown; env?: Record<string, string>; found?: { i
   const rows: Row[] = [];
   let seq = 0;
   const packingPhoto = {
-    count: jest.fn(async ({ where }: { where: { orderKind: string; orderId: string; OR: Array<{ status: string; createdAt?: { gt: Date } }> } }) =>
-      rows.filter((r) => r.orderKind === where.orderKind && r.orderId === where.orderId && where.OR.some((c) => c.status === r.status && (!c.createdAt || r.createdAt > c.createdAt.gt))).length,
+    count: jest.fn(async ({ where }: { where: { orderKind: string; orderId: string; status?: string; OR?: Array<{ status: string; createdAt?: { gt: Date } }> } }) =>
+      rows.filter(
+        (r) =>
+          r.orderKind === where.orderKind &&
+          r.orderId === where.orderId &&
+          (where.status ? r.status === where.status : where.OR!.some((c) => c.status === r.status && (!c.createdAt || r.createdAt > c.createdAt.gt))),
+      ).length,
     ),
     create: jest.fn(async ({ data }: { data: Partial<Row> }) => {
       const row = { id: `p${++seq}`, status: 'PENDING', createdAt: new Date('2026-12-05T01:00:00Z'), hiddenAt: null, hiddenById: null, hiddenReason: null, confirmedAt: null, ...data } as Row;
@@ -199,6 +204,17 @@ describe('PackingPhotosService (TB-88)', () => {
     const w = await wrong.svc.presign(KHO, 'X', 'image/jpeg', 1000);
     await expect(wrong.svc.confirm(KHO, w.photoId)).rejects.toBeInstanceOf(BadRequestException);
     expect(wrong.rows[0]!.status).toBe('PENDING');
+  });
+
+  it('confirm muộn không vượt trần: đơn đã có 6 ảnh UPLOADED thì ảnh PENDING quá hạn xác nhận → 400, vẫn PENDING', async () => {
+    const { svc, rows } = setup();
+    for (let i = 0; i < 6; i++) await svc.presign(KHO, 'X', 'image/jpeg', 1000, new Date('2026-12-05T01:00:00Z'));
+    rows.forEach((r) => (r.status = 'UPLOADED'));
+    const late = await svc.presign(KHO, 'X', 'image/jpeg', 1000, new Date('2026-12-05T01:00:00Z')).catch(() => null);
+    expect(late).toBeNull();
+    rows.push({ ...rows[0]!, id: 'late', objectKey: 'packing/2026/12/late.jpg', status: 'PENDING' });
+    await expect(svc.confirm(KHO, 'late')).rejects.toBeInstanceOf(BadRequestException);
+    expect(rows.find((r) => r.id === 'late')!.status).toBe('PENDING');
   });
 
   it('list: chỉ ảnh UPLOADED; nhân viên không thấy ảnh đã ẩn, ADMIN thấy kèm hidden=true; URL xem ≤ 300 giây; không lộ khoá tệp hay người chụp', async () => {
