@@ -91,8 +91,8 @@ describe('PackingPhotoCleanupService (TB-88 hạn lưu)', () => {
       const skip = new Set(a.where.id?.notIn ?? []);
       return all.filter((r) => left.has(r.id) && !skip.has(r.id)).slice(0, PACKING_CLEANUP_BATCH);
     });
-    packingPhoto.deleteMany.mockImplementation(async (a: { where: { id: string } }) => {
-      left.delete(a.where.id);
+    packingPhoto.deleteMany.mockImplementation(async (a?: { where: { id: string } }) => {
+      if (a) left.delete(a.where.id);
       return { count: 1 };
     });
     const st = await svc.runOnce(NOW);
