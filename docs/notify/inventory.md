@@ -112,8 +112,8 @@ Cột: **Kênh** = kênh mặc định của mẫu (INAPP luôn được lưu; Z
 | `RETURN_APPROVED` | INAPP | TRANSACTIONAL | TRANSACTIONAL | order_code | - |
 | `RETURN_APPROVED_DETAIL` | INAPP | TRANSACTIONAL | TRANSACTIONAL | order_code, refund_note | - |
 | `RETURN_APPROVED_NO_REFUND` | INAPP | TRANSACTIONAL | TRANSACTIONAL | order_code | - |
-| `RETURN_APPROVED_POINTS` | INAPP | TRANSACTIONAL | TRANSACTIONAL | order_code, points | có |
-| `RETURN_APPROVED_WALLET_POINTS` | INAPP | TRANSACTIONAL | TRANSACTIONAL | order_code, points | có |
+| `RETURN_APPROVED_POINTS` | INAPP | TRANSACTIONAL | TRANSACTIONAL | order_code, points | có (chưa có nơi gửi) |
+| `RETURN_APPROVED_WALLET_POINTS` | INAPP | TRANSACTIONAL | TRANSACTIONAL | order_code, points | có (chưa có nơi gửi) |
 | `RETURN_RECEIVED` | INAPP | TRANSACTIONAL | TRANSACTIONAL | order_code | - |
 | `RETURN_REJECTED` | INAPP | TRANSACTIONAL | TRANSACTIONAL | order_code, reason | - |
 | `RETURN_REQUESTED` | INAPP | TRANSACTIONAL | TRANSACTIONAL | order_code | - |
@@ -149,6 +149,6 @@ Cột: **Kênh** = kênh mặc định của mẫu (INAPP luôn được lưu; Z
 | `WASTE_SHIP_LOCKED` | INAPP | TRANSACTIONAL | TRANSACTIONAL | - | - |
 | `WELCOME_VOUCHER` | INAPP | PROMO | PROACTIVE/promo | code, value, min_order_note, expires | - |
 | `WINBACK_VOUCHER` | INAPP | PROMO | PROACTIVE/promo | code, value, min_order_note, expires | - |
-| `XU_CONVERTED` | INAPP | TRANSACTIONAL | TRANSACTIONAL | xu, points | có |
+| `XU_CONVERTED` | INAPP | TRANSACTIONAL | TRANSACTIONAL | xu, points | có (chưa có nơi gửi) |
 
-Tổng: 144 mẫu; 20 có thẻ.
+Tổng: 144 mẫu; 20 có thẻ (3 trong số đó chưa có nơi gọi notify(): XU_CONVERTED chỉ qua migration, RETURN_APPROVED_POINTS và RETURN_APPROVED_WALLET_POINTS chưa có nơi gửi).

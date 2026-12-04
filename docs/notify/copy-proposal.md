@@ -11,7 +11,7 @@ Trạng thái: ĐỀ XUẤT, chưa duyệt. Thẻ là dữ liệu (`payload.card
 ## Tin điểm
 | Trạng thái (`state`) | Tiêu đề thẻ | Dòng phụ đề xuất (app ghép từ trường thẻ) |
 |---|---|---|
-| `expiring` | Điểm Xanh sắp hết hạn | `{points}` điểm, còn `{days}` ngày, sớm nhất `{date}` |
+| `expiring` | Điểm Xanh sắp hết hạn | `{points}` điểm hết hạn trong `{days}` ngày tới, sớm nhất `{date}` (`days` là cửa sổ nhắc, không phải số ngày còn lại) |
 | `pending` | Điểm Xanh đang chờ cộng | `{points}` điểm, dự kiến cộng `{expectedDate}` (không có ngày thì: "cộng sau khi đơn giao thành công") |
 | `credited` | Điểm Xanh đã vào tài khoản | `+{points}` điểm |
 | `refunded` | Điểm Xanh đã hoàn lại | `+{points}` điểm hoàn từ đơn đổi/trả |

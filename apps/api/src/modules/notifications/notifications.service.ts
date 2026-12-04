@@ -2,7 +2,7 @@ import { safeErrorText } from '../../common/prisma-log-safe';
 import { canonicalUserId } from '../external-points/external-claim-audit';
 import { Inject, Injectable, Logger, Optional } from '@nestjs/common';
 import { znsTemplateData } from './notification-variables';
-import { buildNotificationCard, loadCardsEnabled } from './notification-card';
+import { buildNotificationCard, CARD_TEMPLATE_CODES, loadCardsEnabled } from './notification-card';
 import { InjectQueue } from '@nestjs/bullmq';
 import type { Queue } from 'bullmq';
 import type { Prisma } from '@prisma/client';
@@ -284,7 +284,7 @@ export class NotificationsService {
     const body = tpl ? this.render(tpl.bodyTemplate, data) : MISSING_TEMPLATE_BODY;
     // TB-53: cờ notify.cards_enabled (mặc định tắt). Tắt: payload y hệt cũ (không có khoá `card`). Bật: thẻ dữ liệu của tin điểm/tin đơn
     // dựng từ chính các chuỗi đã dùng cho thân tin; mẫu không có thẻ hay giá trị lạ thì không thêm gì.
-    const card = znsOnly || !(await loadCardsEnabled(this.config)) ? null : buildNotificationCard(templateCode, data, opts.card);
+    const card = znsOnly || !CARD_TEMPLATE_CODES.includes(templateCode) || !(await loadCardsEnabled(this.config)) ? null : buildNotificationCard(templateCode, data, opts.card);
     const cardPart = card ? { card } : {};
     const inAppLog = znsOnly
       ? null

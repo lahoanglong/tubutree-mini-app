@@ -1,7 +1,7 @@
 /**
  * Thẻ dữ liệu (`payload.card`) cho tin điểm và tin đơn, để app vẽ thẻ thay vì đọc số từ câu chữ (TB-53).
  * Hàm thuần: chỉ nhận chuỗi đã định dạng mà tin đã dùng (cùng giá trị với {{points}} trong thân tin), chép theo danh sách khoá cố định,
- * mỗi giá trị phải khớp một khuôn hẹp, nên tên, SĐT, địa chỉ, email không thể lọt vào thẻ dù nơi gọi có truyền thừa. Không khớp thì
+ * mỗi giá trị phải khớp một khuôn hẹp. Thẻ chỉ là tập con của `data` (đã gửi cho app cùng tin), không thêm dữ liệu nào; khoá lạ như tên, địa chỉ, email không bao giờ được chép. Không khớp thì
  * bỏ khoá đó; thiếu khoá bắt buộc thì không có thẻ (tin vẫn đi như cũ).
  */
 
@@ -57,12 +57,14 @@ const PATTERNS: Record<'points' | 'days' | 'date' | 'order_code', RegExp> = {
   order_code: /^[A-Za-z0-9_-]{1,32}$/,
 };
 
-const VN_DAY = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Ho_Chi_Minh', year: 'numeric', month: '2-digit', day: '2-digit' });
+const VN_DAY = new Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Ho_Chi_Minh', year: 'numeric', month: '2-digit', day: '2-digit' });
 
 function vnDay(value: Date | string | null | undefined): string | null {
   if (value == null) return null;
   const d = value instanceof Date ? value : new Date(value);
-  return Number.isFinite(d.getTime()) ? VN_DAY.format(d) : null;
+  if (!Number.isFinite(d.getTime())) return null;
+  const part = (type: string) => VN_DAY.formatToParts(d).find((p) => p.type === type)?.value;
+  return `${part('year')}-${part('month')}-${part('day')}`;
 }
 
 export function buildNotificationCard(templateCode: string, data: Record<string, string>, hints: { expectedDate?: Date | string | null } = {}): NotificationCard | null {
