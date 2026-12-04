@@ -70,3 +70,26 @@ describe('planHashOf', () => {
     expect(planHashOf('FLASH', {}, [line({ before: 'khác', after: 'khác nữa', productName: 'B' })])).toBe(a);
   });
 });
+
+describe('flashPriceFor: khớp luật itemProblem của FlashSaleService trên nhiều giá (W138b)', () => {
+  // Cùng công thức kiểm của FlashSaleService.itemProblem (giá < giá đang bán, ≥ sàn theo mức giảm tối đa, ≤ trần theo mức giảm tối thiểu).
+  const valid = (standing: number, price: number, b: { minPct: number; maxPct: number }) =>
+    price < standing && price >= Math.ceil(standing * (1 - b.maxPct) - 1e-6) && (b.minPct <= 0 || price <= standing * (1 - b.minPct) + 1e-6);
+
+  it('giá trả về luôn hợp lệ; chỉ trả null khi thật sự không có giá nào theo bước', () => {
+    for (const b of [{ minPct: 0, maxPct: 0.9 }, { minPct: 0.05, maxPct: 0.9 }, { minPct: 0.3, maxPct: 0.9 }, { minPct: 0, maxPct: 0.5 }, { minPct: 0.1, maxPct: 0.3 }]) {
+      for (const pct of [1, 10, 30, 50, 90]) {
+        for (let standing = 1_000; standing <= 60_000; standing += 500) {
+          const p = flashPriceFor(standing, pct, b);
+          if (p !== null) expect(valid(standing, p, b)).toBe(true);
+        }
+      }
+    }
+  });
+  it('giá 11.000đ, giảm 30%, tối thiểu 30%: trả 7.700đ (đúng 30%), không bị lệch dấu phẩy động', () => {
+    expect(flashPriceFor(11_000, 30, { minPct: 0.3, maxPct: 0.9 })).toBe(7_700);
+  });
+  it('giá 20.500đ, tối đa 3%: còn giá hợp lệ 20.000đ (trần là bội của bước ngay dưới giá), không bị bỏ dòng', () => {
+    expect(flashPriceFor(20_500, 90, { minPct: 0, maxPct: 0.03 })).toBe(20_000);
+  });
+});

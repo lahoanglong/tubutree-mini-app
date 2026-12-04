@@ -85,8 +85,9 @@ export function flashPriceFor(standing: number, pct: number, bounds: FlashDiscou
   // Sàn: giá không thấp hơn standing × (1 − maxPct), làm tròn LÊN tới bước.
   if (bounds.maxPct < 1) price = Math.max(price, Math.ceil((standing * (1 - bounds.maxPct)) / step - 1e-9) * step);
   // Trần: giá không cao hơn standing × (1 − minPct), làm tròn XUỐNG tới bước.
-  const cap = bounds.minPct > 0 ? Math.floor((standing * (1 - bounds.minPct)) / step + 1e-9) * step : standing - step;
-  price = Math.min(price, cap, standing - step);
+  const below = Math.ceil(standing / step) * step - step; // bội của bước ngay dưới giá đang bán
+  const cap = bounds.minPct > 0 ? Math.floor((standing * (1 - bounds.minPct)) / step + 1e-9) * step : below;
+  price = Math.min(price, cap, below);
   return price >= step && price >= Math.ceil(standing * (1 - Math.min(bounds.maxPct, 1)) - 1e-6) ? price : null;
 }
 
