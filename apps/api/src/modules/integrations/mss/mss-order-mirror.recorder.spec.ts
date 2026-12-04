@@ -87,9 +87,22 @@ describe('MssOrderMirrorRecorder', () => {
     t.rec.onModuleInit();
     await touchOrderMirror('o9');
     expect(t.prisma.$executeRaw).toHaveBeenCalledTimes(1);
-    t.rec.onModuleDestroy();
+    t.rec.onApplicationShutdown();
     await touchOrderMirror('o9');
     expect(t.prisma.$executeRaw).toHaveBeenCalledTimes(1);
+    registerOrderMirrorTouch(null);
+  });
+
+  it('tắt app cũ không gỡ hook của app mới trong cùng tiến trình', async () => {
+    const a = setup(true);
+    const b = setup(true);
+    a.rec.onModuleInit();
+    b.rec.onModuleInit();
+    a.rec.onApplicationShutdown();
+    await touchOrderMirror('o9');
+    expect(b.prisma.$executeRaw).toHaveBeenCalledTimes(1);
+    expect(a.prisma.$executeRaw).not.toHaveBeenCalled();
+    b.rec.onApplicationShutdown();
     registerOrderMirrorTouch(null);
   });
 });

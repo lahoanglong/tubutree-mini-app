@@ -477,6 +477,8 @@ export class DealerService {
       }
       throw err;
     }
+    // Đơn đại lý có thể không bao giờ được đẩy Pancake (còn hàng đặt trước, Pancake chưa cấu hình): báo MSS ngay khi tạo.
+    await touchOrderMirror(order.id);
     // Đơn còn thiếu hàng (backorder) KHÔNG được đẩy Pancake ngay — kho vật lý chưa có đủ số
     // lượng để soạn/xuất, đẩy sớm chỉ tạo đơn ảo bên Pancake. DealerBackorderService sẽ tự đẩy
     // khi lấp đủ (xem reconcile()).

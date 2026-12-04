@@ -882,6 +882,8 @@ export class OrderStatusService {
         return { waybill };
       });
       if (!won) continue;
+      // Ngay sau commit tiền: các bước dưới (xoá cảnh báo, Gomdon, Pancake) có thể ném, không được làm mất lần báo MSS.
+      await touchOrderMirror(order.id);
 
       await clearPancakeAttention(this.prisma, order.id, ATTENTION_UNDERPAID);
       if (revertCodSwitch) {
@@ -891,7 +893,6 @@ export class OrderStatusService {
       }
       if (!opts.deferGomdonPush) await this.enqueueGomdonAfterPaid(order);
       await this.pancakeHooks?.afterPaid(order.id);
-      await touchOrderMirror(order.id);
       await this.notifications.notifySafe(order.userId, 'ORDER_CONFIRMED', orderConfirmedData({ code: order.code, paymentStatus: 'PAID' }), undefined, `order=${order.code}`);
       return {
         outcome: 'PAID',
@@ -1099,6 +1100,7 @@ export class OrderStatusService {
         },
         data: { pancakeCancelStatus: decision.cancelStatus, ...(decision.pancakeOrderId ? { pancakeOrderId: decision.pancakeOrderId } : {}) },
       });
+      await touchOrderMirror(orderId);
       await flagPancakeAttention(
         this.prisma,
         this.opsAlerts(),

@@ -4,7 +4,7 @@ import { PrismaService } from '../../../prisma/prisma.service';
 import { SystemConfigService } from '../../system-config/system-config.service';
 import { isMssConfigured, readMssEnv } from './mss-config';
 import { MSS_ORDER_MIRROR_KEY } from './mss-flag-keys';
-import { registerOrderMirrorTouch } from './mss-order-mirror.touch';
+import { registerOrderMirrorTouch, unregisterOrderMirrorTouch } from './mss-order-mirror.touch';
 
 /**
  * Số `sequence` đầu tiên của một dòng mới = số giây từ 2026-01-01. MSS chỉ nhận số lớn hơn số đã có (tối đa 2 tỉ): dòng bị xoá rồi tạo lại
@@ -33,12 +33,15 @@ export class MssOrderMirrorRecorder implements OnModuleInit, OnModuleDestroy {
     private readonly config: SystemConfigService,
   ) {}
 
+  private readonly hook = (id: string) => this.touch(id);
+
   onModuleInit(): void {
-    registerOrderMirrorTouch((id) => this.touch(id));
+    registerOrderMirrorTouch(this.hook);
   }
 
-  onModuleDestroy(): void {
-    registerOrderMirrorTouch(null);
+  /** Gỡ ở bước tắt cuối (sau khi HTTP server đã đóng): gỡ ở onModuleDestroy thì yêu cầu còn chạy lúc pm2 reload mất touch. */
+  onApplicationShutdown(): void {
+    unregisterOrderMirrorTouch(this.hook);
   }
 
   async touch(orderId: string): Promise<MirrorTouchOutcome> {

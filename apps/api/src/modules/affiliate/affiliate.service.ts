@@ -91,6 +91,7 @@ import { markCronSkipped, TrackCron } from '../../common/cron-run/track-cron';
 import { plainOrderNote } from '@tubutree/shared-types';
 import { runExclusive } from '../../common/cron-leader/run-exclusive';
 import { SessionStateService } from '../auth/session-state.service';
+import { touchOrderMirror } from '../integrations/mss/mss-order-mirror.touch';
 export { CTV_MONTHLY_MILESTONES, type CtvMilestone } from './ctv-milestones';
 
 type Db = PrismaService | Prisma.TransactionClient;
@@ -1090,6 +1091,7 @@ export class AffiliateService {
       throw err;
     }
 
+    await touchOrderMirror(order.id);
     // Ngoài tx: xếp hàng đẩy Pancake (retry+backoff qua PancakePushProcessor, mirror
     // checkout.placeOrder — xem P0-2 trong docs/2026-09-08-review-progress.md). Non-fatal —
     // Pancake lỗi/chưa cấu hình không được chặn đơn CTV đã tạo; cron reconcile quét lại sau.

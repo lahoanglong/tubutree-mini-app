@@ -59,6 +59,25 @@ describe('phản chiếu đơn sang MSS: mọi chỗ ghi đơn đều có touch,
     expect(missing).toEqual([]);
   });
 
+  it('mọi file tạo đơn (order.create) gọi touchOrderMirror hoặc có lý do miễn', () => {
+    const CREATE_EXEMPT: Record<string, string> = {
+      'subscriptions/subscription-boxes.service.ts': 'đơn hộp định kỳ đi qua SubscriptionsService.afterOrderPlaced, nơi touch',
+    };
+    const missing = sources(MODULES)
+      .filter((f) => /\border\.create\(/.test(readFileSync(f, 'utf8')))
+      .map((f) => relative(MODULES, f))
+      .filter((f) => !read(f).includes('touchOrderMirror(') && !CREATE_EXEMPT[f]);
+    expect(missing).toEqual([]);
+    expect(read('subscriptions/subscriptions.service.ts')).toMatch(/async afterOrderPlaced\([^)]*\)[^{]*\{\s*await touchOrderMirror\(order\.id\)/);
+    expect(read('subscriptions/subscription-boxes.service.ts')).toContain('this.subs.afterOrderPlaced(');
+  });
+
+  it('markPaid: touch ngay sau commit tiền, trước các bước có thể ném', () => {
+    const src = read('orders/order-status.service.ts');
+    const at = src.indexOf('await touchOrderMirror(order.id);\n\n      await clearPancakeAttention');
+    expect(at).toBeGreaterThan(0);
+  });
+
   it('danh sách miễn không còn mục thừa (file đã móc touch hoặc không còn ghi cột đó)', () => {
     const writers = writersOfMirroredColumns();
     for (const file of Object.keys(EXEMPT)) {
@@ -78,6 +97,8 @@ describe('phản chiếu đơn sang MSS: mọi chỗ ghi đơn đều có touch,
       'orders/order-returns.service.ts',
       'orders/order-customer-edit.service.ts',
       'integrations/pancake/pancake-order.service.ts',
+      'affiliate/affiliate.service.ts',
+      'subscriptions/subscriptions.service.ts',
     ]) {
       expect(read(file)).toContain('touchOrderMirror(');
     }

@@ -13,6 +13,11 @@ export function registerOrderMirrorTouch(fn: Touch | null): void {
   hook = fn;
 }
 
+/** Gỡ đúng hook của mình: hai app Nest trong một tiến trình (spec, bootstrap lỗi) không được gỡ hook của nhau. */
+export function unregisterOrderMirrorTouch(fn: Touch): void {
+  if (hook === fn) hook = null;
+}
+
 export async function touchOrderMirror(orderId: string): Promise<void> {
   if (!hook) return;
   try {
