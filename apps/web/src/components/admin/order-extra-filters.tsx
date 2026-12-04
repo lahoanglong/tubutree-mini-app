@@ -147,7 +147,7 @@ export function OrderExtraFilters({
           Đang xem đơn {value.paymentUnlinked === 'closed' ? 'đã huỷ/trả' : 'còn mở'} mà Pancake báo đã thanh toán nhưng chưa gắn đúng đơn Pancake. Bấm Xoá bộ lọc để xem tất cả.
         </p>
       )}
-      {value.flash && <p className="text-xs text-stone-500">Đang xem đơn có món Giờ vàng. Muốn soạn trước, chọn "Cũ nhất trước" và đặt khoảng ngày/giờ đúng khung Giờ vàng. Bấm Xoá bộ lọc để xem tất cả.</p>}
+      {value.flash && <p className="text-xs text-stone-500">Đang xem đơn có món Giờ vàng. Muốn soạn trước, chọn &quot;Cũ nhất trước&quot; và đặt khoảng ngày/giờ đúng khung Giờ vàng. Bấm Xoá bộ lọc để xem tất cả.</p>}
       {value.userId && <p className="text-xs text-stone-500">Đang xem đơn của {userLabel || 'một khách'}. Bấm Xoá bộ lọc để xem tất cả.</p>}
       {kindHint && <p className="text-xs text-stone-500">{kindHint}</p>}
       <div className="flex flex-wrap items-start gap-3">
