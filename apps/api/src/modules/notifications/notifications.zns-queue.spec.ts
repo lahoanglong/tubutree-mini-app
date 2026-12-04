@@ -21,9 +21,10 @@ function setup(opts: { queueAdd?: jest.Mock; sendTemplate?: jest.Mock; status?: 
     count: typeof where.status === 'string' || claimable ? 1 : 0,
   }));
   const findUnique = jest.fn().mockResolvedValue({ userId: 'u1', status: opts.status ?? 'PENDING', payload: opts.payload ?? { data: {} } });
+  const userFindUnique = jest.fn().mockResolvedValue({ id: 'u1', phone: opts.userPhone === undefined ? '0900000000' : opts.userPhone });
   const prisma = {
     notificationTemplate: { findUnique: jest.fn().mockResolvedValue(ZNS_TEMPLATE) },
-    user: { findUnique: jest.fn().mockResolvedValue({ id: 'u1', phone: opts.userPhone === undefined ? '0900000000' : opts.userPhone }) },
+    user: { findUnique: userFindUnique },
     notificationLog: { create, update, updateMany, findUnique },
     $executeRaw: executeRaw,
   } as unknown as PrismaService;
@@ -31,7 +32,7 @@ function setup(opts: { queueAdd?: jest.Mock; sendTemplate?: jest.Mock; status?: 
   const sendTemplate = opts.sendTemplate ?? jest.fn().mockResolvedValue({ ok: true });
   const analytics = { recordBestEffort: jest.fn().mockResolvedValue(undefined) } as unknown as AnalyticsEventsService;
   const svc = new NotificationsService(prisma, { sendTemplate } as unknown as ZnsClient, analytics, { add } as never);
-  return { svc, create, update, updateMany, add, sendTemplate, executeRaw, findUnique };
+  return { svc, create, update, updateMany, add, sendTemplate, executeRaw, findUnique, userFindUnique };
 }
 
 /** Chuỗi SQL của lần gọi $executeRaw thứ n (tagged template). */
@@ -77,17 +78,41 @@ describe('NotificationsService.deliverZns', () => {
     expect(sendTemplate).toHaveBeenCalledWith('0922222222', 'zt-1', {}, 'log-2');
   });
 
-  it('tubu-w402b: job cũ còn mang số (xếp trước khi deploy) vẫn gửi đúng số đó', async () => {
+  it('tubu-w402b: job cũ còn mang số thô vẫn gửi theo số HIỆN TẠI của khách, không theo số trong job', async () => {
     const { svc, sendTemplate } = setup({ userPhone: '0922222222' });
     await svc.deliverZns(LEGACY_JOB, false);
-    expect(sendTemplate).toHaveBeenCalledWith('0911111111', 'zt-1', {}, 'log-2');
+    expect(sendTemplate).toHaveBeenCalledWith('0922222222', 'zt-1', {}, 'log-2');
   });
 
-  it('tubu-w402b: khách đã mất số (xoá/ẩn danh tài khoản) → FAILED có lý do, không gọi Zalo, không thử lại', async () => {
+  it('tubu-w402b: job cũ có số nhưng khách đã mất số (xoá tài khoản, số bị chủ thật lấy lại) → không gửi tới số cũ', async () => {
+    const { svc, sendTemplate } = setup({ userPhone: null });
+    expect(await svc.deliverZns(LEGACY_JOB, false)).toBe('FAILED');
+    expect(sendTemplate).not.toHaveBeenCalled();
+  });
+
+  it('tubu-w402b: khách đã mất số (xoá/ẩn danh tài khoản) → FAILED có lý do và nhả khoá chống trùng, không gọi Zalo, không thử lại', async () => {
     const { svc, sendTemplate, executeRaw } = setup({ userPhone: null });
     expect(await svc.deliverZns(JOB, false)).toBe('FAILED');
     expect(sendTemplate).not.toHaveBeenCalled();
-    expect(executeRaw).toHaveBeenCalled();
+    const call = executeRaw.mock.calls.find((c) => (c[0] as TemplateStringsArray).join('?').includes('UPDATE notification_logs'))!;
+    expect(call.slice(1)).toEqual(expect.arrayContaining(['FAILED', expect.stringContaining('Không còn số điện thoại'), 'log-2']));
+    expect(sqlOf(executeRaw, executeRaw.mock.calls.indexOf(call))).toContain(':failed:');
+  });
+
+  it('tubu-w402b: khách bị gộp tài khoản sau khi xếp job (nguồn đã gỡ số) → gửi tới số của tài khoản gốc, tin không mất', async () => {
+    const { svc, sendTemplate, userFindUnique } = setup();
+    userFindUnique.mockReset();
+    userFindUnique
+      .mockResolvedValueOnce({ phone: null, mergedIntoId: 'u-root' }) // phoneOfLog: tài khoản nguồn
+      .mockResolvedValueOnce({ mergedIntoId: null, metadata: null }) // resolveMergedUserId: hop 0 (nguồn → gốc)
+      .mockResolvedValueOnce({ mergedIntoId: null, metadata: null }) // hop 1 tại gốc
+      .mockResolvedValue({ phone: '0933333333' });
+    userFindUnique.mockReset();
+    userFindUnique.mockImplementation(async ({ where }: { where: { id: string } }) =>
+      where.id === 'u1' ? { phone: null, mergedIntoId: 'u-root', metadata: null } : { phone: '0933333333', mergedIntoId: null, metadata: null },
+    );
+    await svc.deliverZns(JOB, false);
+    expect(sendTemplate).toHaveBeenCalledWith('0933333333', 'zt-1', {}, 'log-2');
   });
 
   it('R-181: nhận log (PENDING/RETRYING) bằng một câu có điều kiện TRƯỚC khi gọi Zalo', async () => {
@@ -376,6 +401,15 @@ describe('NotificationsService.deliverZns: hai log cùng dedupeKey chạy song s
       where: { id: 'log-2', status: { in: ['PENDING', 'RETRYING'] } },
       data: { status: 'FAILED', error: expect.stringContaining('log-1'), payload: { data: {}, dedupeKey: 'k1:failed:log-2' } },
     });
+  });
+
+  it('tubu-w402b: log đã nhận quyền trong khoá chống trùng mà khách mất số → FAILED nhả khoá (`:failed:`), không gọi Zalo', async () => {
+    const { svc, sendTemplate, userFindUnique } = withDedupe([]);
+    const executeRaw = (svc as unknown as { prisma: { $executeRaw: jest.Mock } }).prisma.$executeRaw;
+    userFindUnique.mockResolvedValue({ phone: null, mergedIntoId: null });
+    expect(await svc.deliverZns(JOB, false)).toBe('FAILED');
+    expect(sendTemplate).not.toHaveBeenCalled();
+    expect(executeRaw.mock.calls.some((c) => (c[0] as TemplateStringsArray).join('?').includes(':failed:'))).toBe(true);
   });
 
   it('log kia đã FAILED hẳn (không còn SENT/RETRYING): log này nhận quyền ngay trong khoá rồi gửi', async () => {

@@ -2,6 +2,7 @@ import { Inject, Injectable, Logger, Optional } from '@nestjs/common';
 import { InjectQueue } from '@nestjs/bullmq';
 import type { Queue } from 'bullmq';
 import type { Prisma } from '@prisma/client';
+import { resolveMergedUserId } from '../wallet/referral-reward';
 import { PrismaService } from '../../prisma/prisma.service';
 import { ZnsClient } from '../integrations/zns/zns.client';
 import { znsFailureText, type ZnsSendResult } from '../integrations/zns/zns-result';
@@ -633,7 +634,8 @@ export class NotificationsService {
       if (current?.status === 'FAILED' && isPreemptedZnsLog(current.payload)) return 'SKIPPED';
     }
 
-    const phone = job.phone ?? (await this.phoneOfLog(job.notificationLogId));
+    // Luôn tra số HIỆN TẠI, bỏ `job.phone` của job cũ: số đã gỡ (khách xoá tài khoản, số chưa xác minh bị chủ thật lấy lại) thì job cũ cũng không được gửi tới số đó.
+    const phone = await this.phoneOfLog(job.notificationLogId);
     if (!phone) {
       // Khách đã xoá/ẩn danh tài khoản (số bị gỡ) hoặc log mất giữa chừng: không có số thì không gửi được, không thử lại.
       await this.writeFailure(job.notificationLogId, 'FAILED', 'Không còn số điện thoại của khách để gửi ZNS');
@@ -664,8 +666,13 @@ export class NotificationsService {
   private async phoneOfLog(logId: string): Promise<string | null> {
     const log = await this.prisma.notificationLog.findUnique({ where: { id: logId }, select: { userId: true } });
     if (!log) return null;
-    const user = await this.prisma.user.findUnique({ where: { id: log.userId }, select: { phone: true } });
-    return user?.phone ?? null;
+    const user = await this.prisma.user.findUnique({ where: { id: log.userId }, select: { phone: true, mergedIntoId: true } });
+    if (user?.phone) return user.phone;
+    // Khách bị gộp tài khoản giữa lúc xếp job và lúc gửi (nguồn bị gỡ số): đi theo gốc gộp, kẻo tin mất hẳn.
+    if (!user?.mergedIntoId) return null;
+    const rootId = await resolveMergedUserId(this.prisma, log.userId);
+    if (!rootId || rootId === log.userId) return null;
+    return (await this.prisma.user.findUnique({ where: { id: rootId }, select: { phone: true } }))?.phone ?? null;
   }
 
   /**
