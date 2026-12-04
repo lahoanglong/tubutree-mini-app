@@ -1483,11 +1483,11 @@ export default function CheckoutPage() {
           </>
         )}
       </Box>
-      {vatNote && <Box mt={1}><Text variant="caption" tone="secondary" as="div" data-ds="checkout-vat-note">{vatNote}</Text></Box>}
+      {vatNote && <Box px={4} style={{ background: 'var(--color-bg-surface)' }}><Text variant="caption" tone="secondary" as="div" data-ds="checkout-vat-note">{vatNote}</Text></Box>}
       {trustStrip && (
-        <Box data-ds="checkout-trust-strip" role="group" aria-label={trustStrip.groupAria} flex mt={2} style={{ flexWrap: 'wrap', columnGap: 'var(--space-inline-md)', rowGap: 'var(--space-inline-xs)' }}>
+        <Box data-ds="checkout-trust-strip" role="list" aria-label={trustStrip.groupAria} flex px={4} pb={2} style={{ background: 'var(--color-bg-surface)', flexWrap: 'wrap', columnGap: 'var(--space-inline-md)', rowGap: 'var(--space-inline-xs)' }}>
           {trustStrip.items.map((it) => (
-            <Text key={it.key} variant="caption" tone="secondary" as="span">{it.text}</Text>
+            <Box key={it.key} role="listitem"><Text variant="caption" tone="secondary" as="span">{it.text}</Text></Box>
           ))}
         </Box>
       )}

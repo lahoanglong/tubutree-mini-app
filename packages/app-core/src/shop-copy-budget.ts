@@ -550,7 +550,7 @@ export const SHOP_COPY_MAX: Record<string, number | null> = {
   'checkout.totalPending': 10,
   'checkout.shipNeedsAddress': 28,
   'checkout.trust.groupAria': null,
-  'checkout.trust.inspect': 26,
+  'checkout.trust.inspect': 24,
   'checkout.trust.hotline': null,
   'checkout.shipEstimateValue': 28,
   'checkout.calculating': 12,

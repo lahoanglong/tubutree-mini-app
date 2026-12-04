@@ -292,7 +292,7 @@ export const FEATURE_FLAGS: FeatureFlag[] = [
   {
     key: 'checkout.trust_strip_enabled',
     label: 'Dải cam kết ở thanh toán',
-    description: 'Thanh toán (Mini App và web) có một dòng nhỏ dưới tổng tiền: đổi trả trong N ngày (lấy từ số ngày đổi trả đang cấu hình), kiểm tra hàng khi nhận, hotline. Không đổi tổng tiền hay cách tính.',
+    description: 'Thanh toán (Mini App và web) có một dòng nhỏ gần phần tổng tiền: đổi trả trong N ngày (lấy từ số ngày đổi trả đang cấu hình), đồng kiểm khi nhận hàng (chỉ ngoại quan và số lượng), hotline. Không đổi tổng tiền hay cách tính.',
     fallback: false,
     onWarning: 'Khách thấy lời hứa đổi trả và kiểm hàng ngay ở bước trả tiền. Chỉ bật khi chính sách đổi trả và hotline đúng với thực tế.',
     offWarning: 'Dải cam kết ẩn khỏi thanh toán.',

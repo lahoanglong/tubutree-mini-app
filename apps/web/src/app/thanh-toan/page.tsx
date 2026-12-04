@@ -1267,7 +1267,7 @@ export default function CheckoutPage() {
           </p>
           {vatNote && <p data-ds="checkout-vat-note" className="mt-1 text-caption text-[color:var(--color-text-secondary)]">{vatNote}</p>}
           {trustStrip && (
-            <ul data-ds="checkout-trust-strip" aria-label={trustStrip.groupAria} className="mt-2 flex flex-wrap gap-x-3 gap-y-0.5 text-caption text-[color:var(--color-text-secondary)]">
+            <ul role="list" data-ds="checkout-trust-strip" aria-label={trustStrip.groupAria} className="mt-2 flex flex-wrap gap-x-3 gap-y-0.5 text-caption text-[color:var(--color-text-secondary)]">
               {trustStrip.items.map((it) => (
                 <li key={it.key}>{it.text}</li>
               ))}
