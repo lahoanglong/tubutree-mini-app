@@ -15,10 +15,10 @@ export class PayrollJob {
   ) {}
 
   /**
-   * Mỗi ngày 00:30 UTC (07:30 giờ VN): tính lại lương tháng hiện tại cho toàn bộ nhân sự
+   * Mỗi ngày 00:30 giờ VN (CRON_TZ): tính lại lương tháng hiện tại cho toàn bộ nhân sự
    * (idempotent).
    *
-   * Trong 3 ngày đầu tháng tính lại CẢ THÁNG TRƯỚC: lần chạy 07:30 ngày cuối tháng chưa có ca
+   * Trong 3 ngày đầu tháng tính lại CẢ THÁNG TRƯỚC: lần chạy 00:30 sáng ngày cuối tháng chưa có ca
    * làm của chính ngày hôm đó, còn lần chạy kế đã sang tháng mới — nên công ngày cuối mỗi
    * tháng không bao giờ được cron đưa vào bảng lương tháng đó.
    */
