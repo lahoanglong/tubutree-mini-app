@@ -19,6 +19,7 @@ import {
 import { enqueuePancakeCancel, enqueuePancakeCodSwitch, enqueuePancakeCustomerEdit, enqueuePancakePayment, removeFailedPancakePush } from './pancake-queue';
 import { ATTENTION_CANCEL_PENDING, ATTENTION_COD_SWITCH_PENDING, ATTENTION_CUSTOMER_EDIT_PENDING, flagPancakeAttention } from './pancake-attention';
 import { isMerchantFulfilledOrder } from './pancake-fulfilment';
+import { touchOrderMirror } from '../mss/mss-order-mirror.touch';
 
 /** Lời báo khách/admin khi Pancake đã bàn giao đơn cho đơn vị vận chuyển (D1). */
 export const PANCAKE_HANDED_OVER_MESSAGE = 'Đơn đã bàn giao cho đơn vị vận chuyển, bạn liên hệ CSKH';
@@ -178,7 +179,11 @@ export class PancakeSyncHooks {
             ...(decision.pancakeOrderId ? { pancakeOrderId: decision.pancakeOrderId, pancakePushClaimedAt: null } : {}),
           },
         });
-        if (settled.count > 0) return true;
+        if (settled.count > 0) {
+          // pancakeOrderId được phản chiếu sang MSS và vừa ghi SAU lần touch của setStatus: touch lại để bản sao không thiếu id.
+          if (decision.pancakeOrderId) await touchOrderMirror(orderId);
+          return true;
+        }
       }
       const order = await this.prisma.order.findUnique({
         where: { id: orderId },

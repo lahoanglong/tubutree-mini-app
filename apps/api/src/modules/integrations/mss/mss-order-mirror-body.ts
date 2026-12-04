@@ -94,7 +94,8 @@ export function buildMirrorBody(order: MirrorOrderInput, sequence: number): Mirr
     amounts: { subtotal: order.subtotal, discount: order.discount, shipping_fee: order.shippingFee, total: order.total, prepaid: paid && !cod ? order.total : 0, cod: cod && !paid ? order.total : 0 },
     pancake_order_id: order.pancakeOrderId && PANCAKE_ID_RE.test(order.pancakeOrderId) ? order.pancakeOrderId : null,
     // Đơn CTV lên hộ: tên là người nhận (khách cuối), không phải tên CTV.
-    customer: { phone: buyer.phone, name: clip(order.placedForCustomer ? addr.recipient : order.user.fullName, 100) },
+    // Tên đi cùng đúng người của SĐT: SĐT lấy từ địa chỉ giao (tài khoản không có số) là của người nhận, không ghép với tên chủ tài khoản.
+    customer: { phone: buyer.phone, name: clip(order.placedForCustomer || buyer.via === 'shipping' ? addr.recipient : order.user.fullName, 100) },
     shipping: shipping.full_name || shipping.phone || shipping.address ? shipping : null,
     items: order.items.map((i) => ({ name: `${i.productName} ${i.variationName}`.trim().slice(0, 200), quantity: i.quantity, unit_price: i.unitPrice })),
   };

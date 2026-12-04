@@ -1430,6 +1430,8 @@ model MssOrderMirrorOutbox {
   claimedAt     DateTime?
   sentSequence  Int       @default(0)
   sentAt        DateTime?
+  /// `orders.updatedAt` của bản đơn đã gửi thành công; job đối soát so với `orders.updatedAt` hiện tại để tìm đơn đổi mà lần touch bị mất.
+  syncedOrderUpdatedAt DateTime?
   lastHttpStatus Int?
   /// Mã lỗi ngắn (không chứa thân, SĐT hay địa chỉ).
   lastError     String?

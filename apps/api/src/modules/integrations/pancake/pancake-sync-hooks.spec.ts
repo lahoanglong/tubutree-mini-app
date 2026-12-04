@@ -3,6 +3,7 @@ import { PancakeApiError } from './pancake-outbound';
 import type { PrismaService } from '../../../prisma/prisma.service';
 import type { PancakeClient } from './pancake.client';
 import { baseOrder, fakeOrderDb, fakeQueue } from '../../../../test/fakes/pancake-order.fake';
+import { registerOrderMirrorTouch } from '../mss/mss-order-mirror.touch';
 
 function setup(order: Record<string, unknown> = {}, client: Record<string, unknown> = {}) {
   const db = fakeOrderDb([baseOrder(order)]);
@@ -360,6 +361,7 @@ describe('PancakeSyncHooks.afterCodSwitch', () => {
   });
 });
 
+<<<<<<< HEAD
 describe('PancakeSyncHooks: đọc đơn lỗi không làm mất lệnh im lặng (P-T-409)', () => {
   const failLookup = (t: ReturnType<typeof setup>) => {
     const log = {
@@ -401,5 +403,31 @@ describe('PancakeSyncHooks: đọc đơn lỗi không làm mất lệnh im lặn
     await t.hooks.afterCodSwitch('o1');
     expect(error).not.toHaveBeenCalled();
     expect(t.queue.added.map((j) => j.name)).toEqual(['cod-switch']);
+=======
+describe('PancakeSyncHooks.afterLocalCancel: bản sao MSS (pancake_order_id ghi sau lần touch của setStatus)', () => {
+  const touch = jest.fn().mockResolvedValue('recorded');
+  beforeEach(() => {
+    touch.mockClear();
+    registerOrderMirrorTouch(touch);
+  });
+  afterEach(() => registerOrderMirrorTouch(null));
+
+  it('CONFIRMED có id Pancake vừa ghi vào đơn: touch lại để MSS thấy pancake_order_id', async () => {
+    const t = setup({ status: 'CANCELLED', pancakePushClaimedAt: new Date() });
+    await t.hooks.afterLocalCancel('o1', { kind: 'CONFIRMED', cancelStatus: 'CANCELLED', pancakeOrderId: '88' });
+    expect(touch).toHaveBeenCalledWith('o1');
+  });
+
+  it('CONFIRMED nhưng không ghi được (id khác đã nằm trong đơn): không touch', async () => {
+    const t = setup({ status: 'CANCELLED', pancakeOrderId: '77' });
+    await t.hooks.afterLocalCancel('o1', { kind: 'CONFIRMED', cancelStatus: 'CANCELLED', pancakeOrderId: '88' });
+    expect(touch).not.toHaveBeenCalled();
+  });
+
+  it('CONFIRMED không kèm id Pancake (chỉ cờ huỷ): không đổi cột được phản chiếu nên không touch', async () => {
+    const t = setup({ status: 'CANCELLED' });
+    await t.hooks.afterLocalCancel('o1', { kind: 'CONFIRMED', cancelStatus: 'CANCELLED' } as never);
+    expect(touch).not.toHaveBeenCalled();
+>>>>>>> 147c25b17 (feat(tubu-w343d): job đối soát outbox phản chiếu MSS (đơn đổi lúc cờ tắt / mất touch), re-touch sau afterLocalCancel, tên khách ghép đúng SĐT người nhận)
   });
 });

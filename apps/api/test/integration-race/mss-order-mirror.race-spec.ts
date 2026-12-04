@@ -1,5 +1,6 @@
 import { PrismaService } from '../../src/prisma/prisma.service';
 import { MssOrderMirrorRecorder, mirrorSequenceBase } from '../../src/modules/integrations/mss/mss-order-mirror.recorder';
+import { MssOrderMirrorReconciler } from '../../src/modules/integrations/mss/mss-order-mirror.reconcile';
 import { MssOrderMirrorSender } from '../../src/modules/integrations/mss/mss-order-mirror.sender';
 import type { MssClient } from '../../src/modules/integrations/mss/mss.client';
 import type { SystemConfigService } from '../../src/modules/system-config/system-config.service';
@@ -148,5 +149,45 @@ describe('Phản chiếu đơn sang MSS: touch và bộ gửi song song (real Po
       });
     const counts = await Promise.all([claim(), claim()]);
     expect(counts.sort()).toEqual([0, 1]);
+  });
+
+  describe('job đối soát (W343d)', () => {
+    const reconciler = () => {
+      const r = new MssOrderMirrorReconciler(prisma, config, recorder);
+      const logger = (r as unknown as { logger: { warn: () => void } }).logger;
+      jest.spyOn(logger, 'warn').mockImplementation(() => undefined);
+      return r;
+    };
+
+    it('đơn mới chưa có dòng (mất touch lúc đặt): được touch bù thành một dòng PENDING', async () => {
+      const order = await mirroredOrder();
+      expect(await row(order.id)).toHaveLength(0);
+      await reconciler().runOnce(new Date());
+      const rows = await row(order.id);
+      expect(rows).toHaveLength(1);
+      expect(rows[0]!.status).toBe('PENDING');
+    });
+
+    it('dòng SENT: đơn không đổi sau lần gửi thì yên; đơn đổi mà touch mất thì dòng về PENDING, sequence +1', async () => {
+      const order = await mirroredOrder();
+      await recorder.touch(order.id);
+      const [created] = await row(order.id);
+      const fresh = await prisma.order.findUniqueOrThrow({ where: { id: order.id }, select: { updatedAt: true } });
+      await prisma.mssOrderMirrorOutbox.update({ where: { id: created!.id }, data: { status: 'SENT', sentSequence: created!.sequence, sentAt: new Date(), syncedOrderUpdatedAt: fresh.updatedAt } });
+      await reconciler().runOnce(new Date());
+      expect((await row(order.id))[0]).toMatchObject({ status: 'SENT', sequence: created!.sequence });
+
+      await prisma.$executeRaw`UPDATE "orders" SET "updatedAt" = "updatedAt" + interval '5 seconds' WHERE "id" = ${order.id}`;
+      await reconciler().runOnce(new Date());
+      expect((await row(order.id))[0]).toMatchObject({ status: 'PENDING', sequence: created!.sequence + 1 });
+    });
+
+    it('đơn đi qua MSS (backendRoute MSS) không được bù', async () => {
+      const user = await createUser(prisma, { phone: uniquePhone() });
+      userIds.push(user.id);
+      const order = await createOrder(prisma, { userId: user.id, source: 'miniapp', platform: 'miniapp', backendRoute: 'MSS' });
+      await reconciler().runOnce(new Date());
+      expect(await row(order.id)).toHaveLength(0);
+    });
   });
 });

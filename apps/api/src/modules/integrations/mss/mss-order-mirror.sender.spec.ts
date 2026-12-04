@@ -73,7 +73,7 @@ describe('MssOrderMirrorSender', () => {
     expect(body).not.toHaveProperty('note');
     const u = firstUpdate(t);
     expect(u.where).toEqual({ id: 'r1', status: 'SENDING', sequence: 4 });
-    expect(u.data).toMatchObject({ status: 'SENT', sentSequence: 4 });
+    expect(u.data).toMatchObject({ status: 'SENT', sentSequence: 4, syncedOrderUpdatedAt: new Date('2026-12-05T02:00:00.000Z') });
   });
 
   it('đơn đổi tiếp trong lúc gửi (sequence nhích, CAS trượt): dòng về PENDING ngay, không đè', async () => {

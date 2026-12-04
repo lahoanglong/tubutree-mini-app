@@ -120,4 +120,14 @@ describe('assertMirrorKeysAllowed', () => {
     expect(() => assertMirrorKeysAllowed({ ...ok, customer: { ...ok.customer, email: 'a@b.c' } })).toThrow(MssMirrorBodyError);
     expect(() => assertMirrorKeysAllowed({ ...ok, items: [{ ...ok.items[0], sku: 's' }] })).toThrow(MssMirrorBodyError);
   });
+
+  it('SĐT lấy từ địa chỉ giao (tài khoản không có SĐT): tên đi cùng là tên người nhận, không phải tên tài khoản', () => {
+    const b = build(order({ user: { phone: null, phoneVerifiedAt: null, fullName: 'Chủ tài khoản' }, shippingAddress: { recipient: 'Trần Thị B', phone: '0909111222', street: '1 A' } }));
+    expect(b.customer).toEqual({ phone: expect.any(String), name: 'Trần Thị B' });
+  });
+
+  it('SĐT của tài khoản: tên vẫn là tên tài khoản', () => {
+    const b = build(order({ user: { phone: '0901234567', phoneVerifiedAt: null, fullName: 'Chủ tài khoản' }, shippingAddress: { recipient: 'Người khác', phone: '0909111222' } }));
+    expect(b.customer.name).toBe('Chủ tài khoản');
+  });
 });

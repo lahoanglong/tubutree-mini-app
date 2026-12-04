@@ -30,7 +30,7 @@ export interface MirrorRunStats {
   dead: number;
 }
 
-type Settle = { status: 'SENT' } | { status: 'SKIPPED' | 'DEAD'; error: string; httpStatus?: number } | { status: 'RETRY'; at: Date; error: string; httpStatus?: number };
+type Settle = { status: 'SENT'; orderUpdatedAt: Date } | { status: 'SKIPPED' | 'DEAD'; error: string; httpStatus?: number } | { status: 'RETRY'; at: Date; error: string; httpStatus?: number };
 
 /**
  * Gửi bản sao đơn sang MSS (`PUT /orders/{mã}/mirror`) mỗi phút, qua MssClient (ký HMAC, cầu dao `mss-circuit`). Cờ tắt hoặc thiếu biến
@@ -168,7 +168,7 @@ export class MssOrderMirrorSender {
       const res = await this.client.request<{ applied?: unknown }>('PUT', `/orders/${encodeURIComponent(row.orderCode)}/mirror`, { body: json, op: 'PUT orders/mirror', eventId: row.id, bound: true, noCircuit: true });
       // MSS chỉ nhận `sequence` lớn hơn số nó đang giữ. `applied:false` là MSS giữ số bằng/lớn hơn: ghi để thấy, đơn đổi tiếp sẽ gửi số mới.
       if (res.data?.applied === false) this.logger.warn(`MSS không áp bản sao đơn ${row.orderCode} (sequence ${row.sequence} không mới hơn số MSS đang giữ)`);
-      return this.settle(row, { status: 'SENT' });
+      return this.settle(row, { status: 'SENT', orderUpdatedAt: order.updatedAt });
     } catch (err) {
       if (!(err instanceof MssRequestError)) throw err;
       if (BACK_OFF_KINDS.has(err.kind)) {
@@ -196,7 +196,7 @@ export class MssOrderMirrorSender {
     const now = new Date();
     const data =
       s.status === 'SENT'
-        ? { status: 'SENT', sentSequence: row.sequence, sentAt: now, attempts: 0, lastError: null, lastHttpStatus: 200, claimedAt: null }
+        ? { status: 'SENT', sentSequence: row.sequence, sentAt: now, syncedOrderUpdatedAt: s.orderUpdatedAt, attempts: 0, lastError: null, lastHttpStatus: 200, claimedAt: null }
         : s.status === 'RETRY'
           ? { status: 'PENDING', attempts, nextAttemptAt: s.at, lastError: s.error, lastHttpStatus: s.httpStatus ?? null, claimedAt: null }
           : { status: s.status, attempts, lastError: s.error, lastHttpStatus: s.httpStatus ?? null, claimedAt: null };
