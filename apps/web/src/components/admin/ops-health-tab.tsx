@@ -276,6 +276,7 @@ export const CRON_JOB_LABELS: Record<string, string> = {
   'LoyaltyExpiryService.remindExpiringPoints': 'Nhắc khách điểm sắp hết hạn',
   'LoyaltyCron.recalcTiers': 'Tính lại hạng thành viên',
   'TierDropNoticeService.runDaily': 'Báo trước khi hạ hạng',
+  'CampaignAlertService.check': 'Cảnh báo 12.12 vào thông báo admin (cờ admin.campaign_alert_enabled, mặc định tắt)',
   'MssHealthService.poll': 'Dò sức khoẻ MSS (chỉ khi có cờ MSS bật)',
   'MssOrderEventReconcileService.sweep': 'Gửi bù tin đơn MSS bị sót và chạy đường lui ZNS',
   'MssOrderEventReconcileService.reconcile': 'Hỏi MSS kết quả tin đơn đã nhận quá 15 phút',

@@ -10,6 +10,7 @@ import { FEATURE_FLAGS } from './admin-feature-flags';
  */
 export const RELEASE_5_TO_8_FLAGS: readonly string[] = [
   'admin.campaign_watch_enabled',
+  'admin.campaign_alert_enabled',
   'admin.review_funnel_enabled',
   'brands.follow_digest_enabled',
   'cart.waiting_card_enabled',

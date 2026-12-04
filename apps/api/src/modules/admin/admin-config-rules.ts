@@ -26,6 +26,14 @@ import { REPURCHASE_DUE_CARD_ENABLED_KEY } from '../orders/repurchase-due.rules'
 import { MOBILE_MINIAPP_REDIRECT_KEY } from '../system-config/mobile-miniapp-redirect';
 import { ZALO_LINK_PUBLIC_KEY, ZALO_LINK_TESTER_ID, ZALO_LINK_TESTER_IDS_KEY, ZALO_LINK_TESTER_IDS_MAX } from '../system-config/zalo-link-public';
 import { CONFIG_CROSS_INVALIDATE_KEY } from '../system-config/config-invalidation-bus';
+import {
+  CAMPAIGN_ALERT_ENABLED_KEY,
+  CAMPAIGN_ALERT_ORDER_DROP_PCT_KEY,
+  CAMPAIGN_ALERT_ORDER_MIN_BASELINE_KEY,
+  CAMPAIGN_ALERT_PAY_FAIL_PCT_KEY,
+  CAMPAIGN_ALERT_PAY_MIN_SAMPLE_KEY,
+  CAMPAIGN_ALERT_SERVER_ERRORS_KEY,
+} from './campaign-alert';
 import { GOODWILL_OA_ENABLED_KEY } from '../loyalty/goodwill-oa-switch';
 import { SEASONAL_THEME_KEY, SEASONAL_THEMES } from '../system-config/seasonal-theme';
 import {
@@ -340,6 +348,12 @@ const RULES: Record<string, (key: string, v: unknown) => void> = {
   'ops.server_error_store': (k, v) => {
     if (v !== 'memory' && v !== 'redis') throw fail(k, 'phải là "memory" hoặc "redis".');
   },
+  [CAMPAIGN_ALERT_ENABLED_KEY]: assertBoolean,
+  [CAMPAIGN_ALERT_PAY_FAIL_PCT_KEY]: (k, v) => assertIntInRange(k, v, 1, 100, '% đơn cổng thanh toán lỗi'),
+  [CAMPAIGN_ALERT_PAY_MIN_SAMPLE_KEY]: (k, v) => assertIntInRange(k, v, 1, 10_000, 'đơn'),
+  [CAMPAIGN_ALERT_SERVER_ERRORS_KEY]: (k, v) => assertIntInRange(k, v, 1, 100_000, 'phản hồi lỗi/5 phút'),
+  [CAMPAIGN_ALERT_ORDER_DROP_PCT_KEY]: (k, v) => assertIntInRange(k, v, 1, 100, '% đơn tụt'),
+  [CAMPAIGN_ALERT_ORDER_MIN_BASELINE_KEY]: (k, v) => assertIntInRange(k, v, 1, 100_000, 'đơn'),
   [QA_CUSTOMER_ANSWERS_KEY]: assertBoolean,
   [QA_EXPERT_GROUPS_KEY]: assertQaExpertGroups,
   'catalog.pancake_ignore_zero_stock': assertBoolean,
