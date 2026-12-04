@@ -927,6 +927,12 @@ export class ReviewsService {
       const productId = (bySlug ?? bySku)!;
       const info = productInfo.get(productId);
       if (info && item.confirmProductMatch !== true) {
+        // Không có variantLabel thì assessReviewProductMatch không có gì để so và luôn cho qua; tin sàn gộp nhiều sản phẩm sẽ gắn ảnh sai món mà không ai biết.
+        if ((item.images ?? []).length > 0 && !item.variantLabel?.trim()) {
+          return skip(
+            `Đánh giá có ảnh nhưng thiếu variantLabel nên không đối chiếu được ảnh với "${info.name}". Thêm variantLabel (các lựa chọn của tin trên sàn) hoặc đối chiếu ảnh với sản phẩm rồi gửi lại với confirmProductMatch=true.`,
+          );
+        }
         const match = assessReviewProductMatch({ productName: info.name, variationNames: (info.variations ?? []).map((v) => v.name), variantLabel: item.variantLabel });
         if (match.level !== 'ok') {
           const why = match.level === 'multi' ? 'Tin trên sàn gộp nhiều loại hàng' : 'Tin trên sàn có cả hương/loại khác của sản phẩm này';

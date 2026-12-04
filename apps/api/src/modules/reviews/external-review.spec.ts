@@ -253,13 +253,40 @@ describe('ReviewsService.importExternal: chặn gắn ảnh/đánh giá vào s�
       item('c', '100ml|1L'),
       item('d', ''),
     ]);
-    expect(created.map((c) => c.externalReviewId)).toEqual(['SHOPEE:c', 'SHOPEE:d']);
-    expect(r.created).toBe(2);
-    expect(r.skipped.map((s) => s.externalReviewId)).toEqual(['a', 'b']);
+    expect(created.map((c) => c.externalReviewId)).toEqual(['SHOPEE:c']);
+    expect(r.created).toBe(1);
+    expect(r.skipped.map((s) => s.externalReviewId)).toEqual(['a', 'b', 'd']);
     expect(r.skipped[0]!.reason).toMatch(/nhiều loại hàng/);
     expect(r.skipped[0]!.reason).toMatch(/confirmProductMatch/);
     expect(r.skipped[0]!.reason).not.toMatch(/gắn đúng sản phẩm/);
     expect(r.skipped[1]!.reason).toMatch(/hương\/loại khác/);
+  });
+
+  it('có ảnh mà thiếu variantLabel (rỗng hoặc chỉ khoảng trắng) bị bỏ qua, lý do nêu rõ cách gửi lại (W195)', async () => {
+    const { svc, created } = make();
+    const r = await svc.importExternal([item('e', ''), item('f', '   ')]);
+    expect(created).toEqual([]);
+    expect(r.skipped.map((x) => x.externalReviewId)).toEqual(['e', 'f']);
+    expect(r.skipped[0]!.reason).toMatch(/variantLabel/);
+    expect(r.skipped[0]!.reason).toMatch(/confirmProductMatch=true/);
+  });
+
+  it('thiếu variantLabel nhưng không có ảnh thì vẫn nhập; có confirmProductMatch=true thì nhập cả khi có ảnh (W195)', async () => {
+    const { svc, created } = make();
+    const r = await svc.importExternal([
+      item('g', '', { images: [] }),
+      item('h', '', { images: undefined }),
+      item('i', '', { confirmProductMatch: true }),
+    ]);
+    expect(created.map((c) => c.externalReviewId)).toEqual(['SHOPEE:g', 'SHOPEE:h', 'SHOPEE:i']);
+    expect(r.skipped).toEqual([]);
+  });
+
+  it('bản bị chặn vì thiếu variantLabel không chiếm mã: bản trùng có confirmProductMatch=true vẫn nhập (W195)', async () => {
+    const { svc, created } = make();
+    const r = await svc.importExternal([item('j', ''), item('j', '', { confirmProductMatch: true })]);
+    expect(created.map((c) => c.externalReviewId)).toEqual(['SHOPEE:j']);
+    expect(r.skipped.map((x) => x.index)).toEqual([0]);
   });
 
   it('confirmProductMatch=true (admin đã đối chiếu ảnh với sản phẩm) thì nhập dù tin gộp', async () => {
