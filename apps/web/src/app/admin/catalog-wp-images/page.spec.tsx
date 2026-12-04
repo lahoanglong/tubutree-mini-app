@@ -50,7 +50,7 @@ describe('Trang /admin/catalog-wp-images', () => {
     const back = container.querySelector('a[href="/admin"]');
     expect(back?.className).toContain('min-h-11');
     expect(back?.className).not.toContain('max-md:hidden');
-    expect(back?.textContent).toBe('Về trang quản trị');
+    expect(back?.textContent).toBe('← Trang quản trị');
     expect(container.querySelector('[data-testid="triage"]')).not.toBeNull();
   });
 });

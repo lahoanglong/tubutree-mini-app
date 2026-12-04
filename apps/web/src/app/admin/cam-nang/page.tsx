@@ -9,7 +9,6 @@ import { ArticlesCard } from '@/components/admin/articles-card';
 import { ClipsCard } from '@/components/admin/clips-card';
 import { ContentStatsCard } from '@/components/admin/content-stats-card';
 import { chipClass, LoadError } from '@/components/admin/ui';
-import { ChevronLeft } from 'lucide-react';
 import BackLink from '@/components/back-link';
 
 const TABS = [
@@ -54,8 +53,7 @@ export default function GuideAdminPage() {
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h1 className="min-w-0 break-words font-display text-xl font-semibold">Cẩm nang</h1>
         <BackLink href="/admin" showOnPhone>
-          <ChevronLeft className="mr-0.5 h-4 w-4" aria-hidden="true" />
-          Về trang quản trị
+          ← Trang quản trị
         </BackLink>
       </div>
       <p className="mt-1 text-sm text-stone-600">

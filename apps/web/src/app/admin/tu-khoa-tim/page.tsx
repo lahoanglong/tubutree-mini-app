@@ -3,7 +3,6 @@
 import Link from 'next/link';
 import { useAuth } from '@/lib/auth-context';
 import { SearchTermsCard } from '@/components/admin/search-terms-card';
-import { ChevronLeft } from 'lucide-react';
 import BackLink from '@/components/back-link';
 
 /** "Từ khoá tìm kiếm": từ đồng nghĩa và cụm tìm phổ biến dự phòng của ô tìm. Chỉ ADMIN: `admin/search-synonyms` và khoá cấu hình chỉ nhận ADMIN. */
@@ -27,8 +26,7 @@ export default function SearchTermsAdminPage() {
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h1 className="min-w-0 break-words font-display text-xl font-semibold">Từ khoá tìm kiếm</h1>
         <BackLink href="/admin" showOnPhone>
-          <ChevronLeft className="mr-0.5 h-4 w-4" aria-hidden="true" />
-          Về trang quản trị
+          ← Trang quản trị
         </BackLink>
       </div>
       <p className="mt-1 text-sm text-stone-600">

@@ -11,7 +11,6 @@ import { CatalogDiffBoard } from './catalog-diff-board';
 import { ReconcileBoard } from './reconcile-board';
 import { RESTOCK_PLAN_TAB } from './restock-plan-api';
 import { RestockPlanner } from './restock-planner';
-import { ChevronLeft } from 'lucide-react';
 import BackLink from '@/components/back-link';
 
 type StockTab = 'reconcile' | 'plan' | 'catalog';
@@ -98,8 +97,7 @@ export default function StockReconcilePage() {
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h1 className="min-w-0 break-words font-display text-xl font-semibold">{current.title}</h1>
         <BackLink href="/admin" showOnPhone>
-          <ChevronLeft className="mr-0.5 h-4 w-4" aria-hidden="true" />
-          Về trang quản trị
+          ← Trang quản trị
         </BackLink>
       </div>
       <div className="mt-2 flex flex-wrap gap-2" role="group" aria-label="Chọn bảng kho" data-stock-tabs>
