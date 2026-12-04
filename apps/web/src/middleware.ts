@@ -57,7 +57,7 @@ function legacyResponse(request: NextRequest, legacy: LegacyResolution): NextRes
 }
 
 /**
- * Host cũ `app.tubutree.com` vẫn phục vụ nội dung (Mini App còn dựng link chia sẻ từ host này) nên mặc định không chuyển hướng (cờ LEGACY_APP_HOST_REDIRECT); mọi phản hồi của nó
+ * Host cũ `app.tubutree.com` vẫn phục vụ nội dung (Mini App bản cũ còn dựng chữ địa chỉ chính sách và ảnh chia sẻ dự phòng từ host này) nên mặc định không chuyển hướng (cờ LEGACY_APP_HOST_REDIRECT); mọi phản hồi của nó
  * (kể cả chuyển hướng, 404, robots.txt) mang `X-Robots-Tag: noindex, nofollow` để công cụ tìm kiếm chỉ giữ bản ở tên miền gốc. Không chặn cào bằng
  * robots.txt: crawler bị chặn thì không đọc được header này.
  */

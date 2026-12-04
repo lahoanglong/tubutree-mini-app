@@ -60,7 +60,7 @@ describe('ContentKitSheet — chia sẻ lỗi không bị nuốt (C-067)', () =>
     mocks.copyText.mockResolvedValue(true);
     mocks.fetchContentKit.mockResolvedValue({
       productName: 'Trà xanh', images: [], usps: ['Lá trà sạch'], faqs: [], videoUrls: [],
-      captions: ['Trà xanh ngon lắm https://app.tubutree.com/product/tra-xanh?ref=ABC123'],
+      captions: ['Trà xanh ngon lắm https://tubutree.com/product/tra-xanh?ref=ABC123'],
       shareLink: '/product/tra-xanh?ref=ABC123',
     });
   });
@@ -196,7 +196,7 @@ describe('ContentKitSheet — chia sẻ lỗi không bị nuốt (C-067)', () =>
       productName: 'Trà xanh', images: ['https://cdn.example/a.jpg'], usps: ['Lá trà sạch', 'Không phẩm màu'],
       faqs: [{ q: 'Dùng thế nào?', a: 'Pha nước 80 độ.' }],
       videoUrls: ['https://video.example/v1'],
-      captions: ['Trà xanh ngon lắm https://app.tubutree.com/product/tra-xanh?ref=ABC123'],
+      captions: ['Trà xanh ngon lắm https://tubutree.com/product/tra-xanh?ref=ABC123'],
       shareLink: '/product/tra-xanh?ref=ABC123',
     });
     renderKit();
@@ -218,7 +218,7 @@ describe('ContentKitSheet — chia sẻ lỗi không bị nuốt (C-067)', () =>
   it('chạm bài mẫu hoặc video: nút thật cao >= 44px, chép đúng nội dung và báo đã sao chép', async () => {
     mocks.fetchContentKit.mockResolvedValue({
       productName: 'Trà xanh', images: [], usps: [], faqs: [], videoUrls: ['https://video.example/v1'],
-      captions: ['Trà xanh ngon lắm https://app.tubutree.com/product/tra-xanh?ref=ABC123'],
+      captions: ['Trà xanh ngon lắm https://tubutree.com/product/tra-xanh?ref=ABC123'],
       shareLink: '/product/tra-xanh?ref=ABC123',
     });
     renderKit();
@@ -227,7 +227,7 @@ describe('ContentKitSheet — chia sẻ lỗi không bị nuốt (C-067)', () =>
     fireEvent.click(caption);
     await waitFor(() => expect(mocks.copyText).toHaveBeenCalledTimes(1));
     expect(mocks.copyText).toHaveBeenLastCalledWith(
-      'Trà xanh ngon lắm https://app.tubutree.com/product/tra-xanh?ref=ABC123',
+      'Trà xanh ngon lắm https://tubutree.com/product/tra-xanh?ref=ABC123',
     );
     expect(mocks.openSnackbar).toHaveBeenLastCalledWith({ text: 'Đã sao chép', type: 'success' });
 
@@ -283,7 +283,7 @@ const KIT = {
   usps: ['Lá trà sạch'],
   faqs: [{ q: 'Dùng thế nào?', a: 'Pha nước 80 độ.' }],
   videoUrls: ['https://video.example/v1'],
-  captions: ['Trà xanh ngon lắm https://app.tubutree.com/product/tra-xanh?ref=ABC123', 'Bài hai'],
+  captions: ['Trà xanh ngon lắm https://tubutree.com/product/tra-xanh?ref=ABC123', 'Bài hai'],
   shareLink: '/product/tra-xanh?ref=ABC123',
 };
 
@@ -510,7 +510,7 @@ describe('ContentKitSheet — nội dung gửi đi và phản hồi rung', () =>
     await waitFor(() => expect(mocks.shareLink).toHaveBeenCalledTimes(1));
     expect(mocks.shareLink.mock.calls[0]![0]).toEqual({
       title: 'Trà xanh',
-      description: 'Trà xanh ngon lắm https://app.tubutree.com/product/tra-xanh?ref=ABC123',
+      description: 'Trà xanh ngon lắm https://tubutree.com/product/tra-xanh?ref=ABC123',
       thumbnail: 'https://cdn/a.jpg',
       path: '/product/tra-xanh?ref=ABC123',
     });
