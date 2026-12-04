@@ -1,5 +1,6 @@
 import { BadRequestException, ConflictException, ForbiddenException, HttpException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
+import { maskVnPhonesInText } from '../../common/mask-pii';
 import { PrismaService } from '../../prisma/prisma.service';
 import { MSS_ADMIN_COMMANDS_KEY, MSS_ADMIN_COMMAND_ACTORS_KEY, MSS_ADMIN_PAYMENT_COMMANDS_KEY } from '../integrations/mss/mss-flag-keys';
 import { SystemConfigService } from '../system-config/system-config.service';
@@ -29,8 +30,8 @@ interface Mapped {
   staffPermissions: string[];
 }
 
-function err(status: number, code: string, message = code): HttpException {
-  return new HttpException({ error: code, message }, status);
+function err(status: number, code: string, message = code, extra: Record<string, unknown> = {}): HttpException {
+  return new HttpException({ error: code, message, ...extra }, status);
 }
 
 /**
@@ -57,6 +58,8 @@ export class MssAdminCommandsService {
       throw err(403, 'payment_commands_disabled');
     }
     await this.assertActorAllowed(cmd);
+    // Dấu mốc để nhận ra dòng lịch sử đơn do CHÍNH lệnh này ghi (chừa 5 giây lệch đồng hồ giữa app và DB).
+    const startedAt = new Date(Date.now() - 5000);
 
     const replay = await this.replayIfSeen(cmd);
     if (replay) return replay;
@@ -73,6 +76,18 @@ export class MssAdminCommandsService {
         await this.finish(rowId, e.getStatus(), e.getResponse());
         throw e;
       }
+      // Lỗi không phải HttpException có thể xảy ra SAU khi việc đã commit (đọc lại sau markPaid/setStatus): thấy dấu vết đã ghi thì
+      // chốt lệnh là đã làm (changed:true + audit đúng) thay vì nhả khoá để lần gửi lại báo "đã có người làm rồi".
+      const landed = e instanceof HttpException ? null : await this.recoverLanded(cmd, user, startedAt);
+      if (landed) {
+        await this.audit(cmd, user, landed.orderId, true);
+        try {
+          await this.finish(rowId, 200, landed.reply);
+        } catch (fe) {
+          this.logger.error(`Không lưu được kết quả lệnh MSS ${cmd.idempotencyKey}: ${fe instanceof Error ? fe.message : String(fe)}`);
+        }
+        return landed.reply;
+      }
       await this.release(rowId, cmd.idempotencyKey);
       throw e;
     }
@@ -83,6 +98,31 @@ export class MssAdminCommandsService {
       this.logger.error(`Không lưu được kết quả lệnh MSS ${cmd.idempotencyKey}: ${e instanceof Error ? e.message : String(e)}`);
     }
     return reply;
+  }
+
+  /**
+   * Sau lỗi hạ tầng: việc có thật sự đã ghi không? Thanh toán: đơn đã PAID và lịch sử đơn có dòng mang khoá lệnh này. Đổi trạng thái: đơn đang ở
+   * trạng thái đích và có dòng lịch sử mới của đúng người này tới trạng thái đó. Không chắc thì null (nhả khoá như cũ); ghi chú nội bộ không có dấu vết.
+   */
+  private async recoverLanded(cmd: ParsedMssAdminCommand, user: Mapped, startedAt: Date): Promise<{ orderId: string; reply: MssCommandReply } | null> {
+    if (cmd.command !== 'order.status' && cmd.command !== 'order.confirm_payment') return null;
+    try {
+      const order = await this.prisma.order.findUnique({ where: { code: cmd.orderCode }, select: { id: true, status: true, paymentStatus: true } });
+      if (!order) return null;
+      if (cmd.command === 'order.confirm_payment') {
+        if (order.paymentStatus !== 'PAID') return null;
+        const h = await this.prisma.orderStatusHistory.findFirst({ where: { orderId: order.id, note: { contains: `khoá ${cmd.idempotencyKey.slice(0, 8)}` } }, select: { id: true } });
+        if (!h) return null;
+        return { orderId: order.id, reply: { ok: true, command: cmd.command, order_code: cmd.orderCode, changed: true, replayed: false, payment_status: 'PAID', already_paid: false } };
+      }
+      if (order.status !== cmd.status) return null;
+      const h = await this.prisma.orderStatusHistory.findFirst({ where: { orderId: order.id, toStatus: cmd.status, actorId: user.id, createdAt: { gte: startedAt } }, select: { id: true } });
+      if (!h) return null;
+      return { orderId: order.id, reply: { ok: true, command: cmd.command, order_code: cmd.orderCode, changed: true, replayed: false, status: order.status } };
+    } catch (e) {
+      this.logger.error(`Không kiểm được dấu vết lệnh MSS ${cmd.idempotencyKey}: ${e instanceof Error ? e.message : String(e)}`);
+      return null;
+    }
   }
 
   /** Cùng khoá + cùng băm: trả kết quả đã lưu. Khác băm: 409. Đang chạy: 409 (chưa quá hạn) hoặc nhận tiếp. */
@@ -193,7 +233,12 @@ export class MssAdminCommandsService {
   private mapBusiness(e: unknown, badRequestCode: string, conflictCode: string): unknown {
     if (e instanceof NotFoundException) return err(404, 'order_not_found');
     if (e instanceof ForbiddenException) return err(403, 'forbidden_for_staff', e.message);
-    if (e instanceof ConflictException) return err(409, conflictCode, e.message);
+    if (e instanceof ConflictException) {
+      const r = e.getResponse() as { current?: { updatedAt?: string | null; note?: string | null } };
+      // Ghi chú nội bộ trả về MSS cũng che số điện thoại như màn quản trị.
+      const current = r?.current ? { updated_at: r.current.updatedAt ?? null, note: r.current.note ? maskVnPhonesInText(r.current.note) : null } : undefined;
+      return err(409, conflictCode, e.message, current ? { current } : {});
+    }
     if (e instanceof BadRequestException) return err(400, badRequestCode, e.message);
     return e;
   }

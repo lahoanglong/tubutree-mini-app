@@ -20,7 +20,8 @@ function setup(opts: { actors?: unknown; payFlag?: unknown; flag?: unknown; user
   const user = opts.user === undefined ? { id: 'tubu-u1', role: 'STAFF', isBlocked: false, mergedIntoId: null, staffPermissions: ['CSKH'] } : opts.user;
   const prisma = {
     user: { findUnique: jest.fn().mockResolvedValue(user) },
-    order: { findUnique: jest.fn().mockResolvedValue({ id: 'o1', total: 250000, status: 'PENDING_PAYMENT' }) },
+    order: { findUnique: jest.fn().mockResolvedValue({ id: 'o1', total: 250000, status: 'PENDING_PAYMENT', paymentStatus: 'UNPAID' }) },
+    orderStatusHistory: { findFirst: jest.fn().mockResolvedValue(null) },
     orderStaffNote: { findUnique: jest.fn().mockResolvedValue({ updatedAt: new Date('2026-12-05T01:00:00.000Z') }) },
     adminAuditLog: { create: jest.fn().mockResolvedValue({}) },
     mssAdminCommand: {
@@ -210,6 +211,63 @@ describe('MssAdminCommandsService', () => {
     const t = setup();
     t.notes.save.mockRejectedValue(new ConflictException('vừa được người khác sửa'));
     expect(await fail(t.svc.execute(staffNote({ note: 'x', base_updated_at: null })))).toEqual({ status: 409, error: 'note_conflict' });
+  });
+
+  it('staff_note 409: thân lỗi mang current.updated_at và chữ ghi chú đã che số điện thoại, để MSS tải lại rồi gửi khoá mới', async () => {
+    const t = setup();
+    t.notes.save.mockRejectedValue(new ConflictException({ message: 'vừa được người khác sửa. Tải lại', current: { updatedAt: '2026-12-05T01:00:00.000Z', note: 'gọi 0912345678 trước' } }));
+    const e = await t.svc.execute(staffNote({ note: 'x', base_updated_at: null })).catch((x) => x);
+    expect((e as HttpException).getStatus()).toBe(409);
+    const body = (e as HttpException).getResponse() as { error: string; current: { updated_at: string; note: string } };
+    expect(body.error).toBe('note_conflict');
+    expect(body.current.updated_at).toBe('2026-12-05T01:00:00.000Z');
+    expect(body.current.note).not.toContain('0912345678');
+    expect(body.current.note).toContain('gọi');
+  });
+
+  describe('lỗi hạ tầng SAU khi đã commit', () => {
+    it('confirm_payment đã lật PAID (lịch sử đơn có khoá lệnh này) rồi lỗi: không nhả khoá, trả changed:true, audit changed:true', async () => {
+      const t = setup({ user: { id: 'tubu-u1', role: 'STAFF', isBlocked: false, mergedIntoId: null, staffPermissions: ['KE_TOAN'] } });
+      t.admin.confirmOrderPayment.mockRejectedValue(new Error('db blip sau commit'));
+      t.prisma.order.findUnique.mockResolvedValue({ id: 'o1', total: 250000, status: 'CONFIRMED', paymentStatus: 'PAID' });
+      t.prisma.orderStatusHistory.findFirst.mockResolvedValue({ id: 'h1' });
+      const r = await t.svc.execute(pay());
+      expect(r).toMatchObject({ ok: true, changed: true, already_paid: false, payment_status: 'PAID', replayed: false });
+      expect(t.rows[0]).toMatchObject({ state: 'DONE', httpStatus: 200 });
+      expect(t.prisma.adminAuditLog.create.mock.calls.at(-1)![0].data.payload).toMatchObject({ command: 'order.confirm_payment', changed: true });
+      expect(t.prisma.orderStatusHistory.findFirst.mock.calls[0][0].where).toMatchObject({ orderId: 'o1', note: { contains: `khoá ${KEY.slice(0, 8)}` } });
+    });
+
+    it('confirm_payment lỗi mà chưa thấy dấu vết đã ghi: nhả khoá và ném lại lỗi (MSS gửi lại, như trước)', async () => {
+      const t = setup({ user: { id: 'tubu-u1', role: 'STAFF', isBlocked: false, mergedIntoId: null, staffPermissions: ['KE_TOAN'] } });
+      t.admin.confirmOrderPayment.mockRejectedValue(new Error('db down'));
+      t.prisma.orderStatusHistory.findFirst.mockResolvedValue(null);
+      await expect(t.svc.execute(pay())).rejects.toThrow('db down');
+      expect(t.rows).toHaveLength(0);
+    });
+
+    it('order.status đã đổi sang trạng thái đích (có dòng lịch sử mới của người này) rồi lỗi: trả changed:true, audit changed:true', async () => {
+      const t = setup();
+      t.admin.changeOrderStatus.mockRejectedValue(new Error('db blip'));
+      t.prisma.order.findUnique.mockResolvedValue({ id: 'o1', total: 250000, status: 'PACKED', paymentStatus: 'UNPAID' });
+      t.prisma.orderStatusHistory.findFirst.mockResolvedValue({ id: 'h2' });
+      const r = await t.svc.execute(status({ status: 'PACKED' }));
+      expect(r).toMatchObject({ ok: true, changed: true, status: 'PACKED' });
+      expect(t.rows[0]).toMatchObject({ state: 'DONE', httpStatus: 200 });
+      expect(t.prisma.adminAuditLog.create.mock.calls.at(-1)![0].data.payload).toMatchObject({ changed: true });
+      expect(t.prisma.orderStatusHistory.findFirst.mock.calls[0][0].where).toMatchObject({ orderId: 'o1', toStatus: 'PACKED', actorId: 'tubu-u1' });
+    });
+
+    it('order.status lỗi mà đơn chưa ở trạng thái đích: nhả khoá như trước; staff_note không có đường khôi phục', async () => {
+      const t = setup();
+      t.admin.changeOrderStatus.mockRejectedValue(new Error('db down'));
+      await expect(t.svc.execute(status({ status: 'PACKED' }))).rejects.toThrow('db down');
+      expect(t.rows).toHaveLength(0);
+      const n = setup();
+      n.notes.save.mockRejectedValue(new Error('db down'));
+      await expect(n.svc.execute(staffNote({ note: 'x', base_updated_at: null }))).rejects.toThrow('db down');
+      expect(n.rows).toHaveLength(0);
+    });
   });
 
   it('khoá đang PENDING còn mới: 409 command_in_progress, không chạy', async () => {

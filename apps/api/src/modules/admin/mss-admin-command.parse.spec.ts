@@ -29,6 +29,13 @@ describe('parseMssAdminCommand', () => {
     expect(parseMssAdminCommand('order.staff_note', note({ note: '', base_updated_at: '2026-12-05T01:00:00.000Z' }), String(TS))).toMatchObject({ note: '', baseUpdatedAt: '2026-12-05T01:00:00.000Z' });
   });
 
+  it('base_updated_at: múi giờ khác và độ chính xác khác của CÙNG một thời điểm được đưa về dạng ISO của Tubu (so khớp đúng)', () => {
+    for (const v of ['2026-12-05T08:00:00.123+07:00', '2026-12-05T01:00:00.123000Z', '2026-12-05T01:00:00.123Z']) {
+      expect(parseMssAdminCommand('order.staff_note', note({ note: 'x', base_updated_at: v }), String(TS))).toMatchObject({ baseUpdatedAt: '2026-12-05T01:00:00.123Z' });
+    }
+    expect(parseMssAdminCommand('order.staff_note', note({ note: 'x', base_updated_at: '2026-12-05T01:00:00Z' }), String(TS))).toMatchObject({ baseUpdatedAt: '2026-12-05T01:00:00.000Z' });
+  });
+
   it('ghi chú thiếu base_updated_at: 400 invalid_body', () => {
     expect(code(() => parseMssAdminCommand('order.staff_note', note({ note: 'x' }), String(TS)))).toBe('invalid_body');
   });

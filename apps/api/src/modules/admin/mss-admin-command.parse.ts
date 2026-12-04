@@ -53,7 +53,12 @@ const noteBody = z
       .object({
         note: z.string().max(MSS_NOTE_MAX),
         /** Bắt buộc: mốc ghi chú người sửa đang thấy (null = lúc mở chưa có ghi chú). Không có mốc thì không ghi đè mù. */
-        base_updated_at: z.string().datetime({ offset: true }).nullable(),
+        base_updated_at: z
+          .string()
+          .datetime({ offset: true })
+          // Cùng một thời điểm ở múi giờ hay độ chính xác khác phải khớp mốc Tubu (toISOString, mili giây): so chuỗi thô thì 409 oan.
+          .transform((v) => new Date(v).toISOString())
+          .nullable(),
       })
       .strict(),
   })
