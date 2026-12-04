@@ -1,0 +1,37 @@
+{
+  "products": [
+    {
+      "slug": "nuoc-rua-chen-100ml-abc1",
+      "name": "Nước rửa chén 100ml",
+      "thumbnail": null,
+      "inStock": true,
+      "description": "Nước rửa chén thảo mộc.",
+      "storyConfig": { "version": 2, "enabled": true, "scenes": [{ "kind": "usage_steps", "steps": [{ "title": "Pha loãng", "body": "Pha một nắp với nước." }] }] }
+    },
+    {
+      "slug": "tui-refill-500ml-def2",
+      "name": "Túi refill 500ml",
+      "thumbnail": "https://cdn.example.vn/refill.jpg",
+      "inStock": true,
+      "description": "Túi refill tiết kiệm.",
+      "storyConfig": { "version": 2, "enabled": true, "scenes": [{ "kind": "facts_infographic", "display": "number", "facts": [{ "ecoFactKind": "REFILL_PACK" }] }] },
+      "ecoFacts": []
+    },
+    {
+      "slug": "xa-bong-250g-ghi3",
+      "name": "Xà bông 250g",
+      "thumbnail": "https://cdn.example.vn/xa-bong.jpg",
+      "inStock": true,
+      "description": "Xà bông thủ công.",
+      "storyConfig": { "version": 2, "enabled": true, "scenes": [{ "kind": "process_timeline", "steps": [{ "title": "Ép lạnh", "body": "Ép trong ngày.", "source": { "kind": "packaging_image", "url": "https://cdn.example.vn/pack.jpg", "rightsNote": "Có hợp đồng sử dụng ảnh" } }] }] }
+    },
+    {
+      "slug": "ban-chai-tre-jkl4",
+      "name": "Bàn chải tre",
+      "thumbnail": "https://cdn.example.vn/ban-chai.jpg",
+      "inStock": true,
+      "description": "",
+      "storyConfig": null
+    }
+  ]
+}
