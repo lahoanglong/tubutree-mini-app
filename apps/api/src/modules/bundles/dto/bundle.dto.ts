@@ -1,6 +1,7 @@
 import { Type } from 'class-transformer';
 import { ArrayMaxSize, ArrayMinSize, IsArray, IsBoolean, IsDateString, IsIn, IsInt, IsNotEmpty, IsOptional, IsString, Max, MaxLength, Min, ValidateNested } from 'class-validator';
 import { OptionalNotNull } from '../../../common/decorators/optional-not-null.decorator';
+import { IsZonedDateString } from '../../../common/decorators/zoned-date-string.decorator';
 import { Trim } from '../../../common/decorators/trim.decorator';
 import { ADDON_MAX_ITEMS, BUNDLE_MAX_QTY, BUNDLE_PCT_MAX_PRODUCTS } from '../bundle-admin-rules';
 import { GIFT_BUDGETS, GIFT_RECIPIENTS, type GiftBudget, type GiftRecipient } from '../gift-ai-combo';
@@ -24,8 +25,8 @@ export class CreateBundleDto {
   @Trim() @IsString() @IsNotEmpty() @MaxLength(120) title!: string;
   @IsOptional() @IsInt() @Min(1) @Max(100) pct?: number | null;
   @IsOptional() @IsString() @IsNotEmpty() @MaxLength(64) anchorProductId?: string | null;
-  @IsDateString() startAt!: string;
-  @IsDateString() endAt!: string;
+  @IsDateString() @IsZonedDateString() startAt!: string;
+  @IsDateString() @IsZonedDateString() endAt!: string;
   @IsOptional() @IsBoolean() isActive?: boolean;
   @IsOptional() @IsInt() @Min(0) @Max(9999) sortOrder?: number;
   @IsArray() @ArrayMinSize(1) @ArrayMaxSize(MAX_ITEMS) @ValidateNested({ each: true }) @Type(() => BundleItemDto) items!: BundleItemDto[];
@@ -36,8 +37,8 @@ export class UpdateBundleDto {
   @OptionalNotNull() @Trim() @IsString() @IsNotEmpty() @MaxLength(120) title?: string;
   @IsOptional() @IsInt() @Min(1) @Max(100) pct?: number | null;
   @IsOptional() @IsString() @IsNotEmpty() @MaxLength(64) anchorProductId?: string | null;
-  @OptionalNotNull() @IsDateString() startAt?: string;
-  @OptionalNotNull() @IsDateString() endAt?: string;
+  @OptionalNotNull() @IsDateString() @IsZonedDateString() startAt?: string;
+  @OptionalNotNull() @IsDateString() @IsZonedDateString() endAt?: string;
   @OptionalNotNull() @IsBoolean() isActive?: boolean;
   @OptionalNotNull() @IsInt() @Min(0) @Max(9999) sortOrder?: number;
   @OptionalNotNull() @IsArray() @ArrayMinSize(1) @ArrayMaxSize(MAX_ITEMS) @ValidateNested({ each: true }) @Type(() => BundleItemDto) items?: BundleItemDto[];

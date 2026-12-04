@@ -10,11 +10,12 @@ import type { JwtPayload } from '@tubutree/shared-types';
 import type { CouponActor } from '../admin/coupon-input-rules';
 import { FLASH_ADMIN_CURSOR_RE, FlashSaleService } from './flash-sale.service';
 import { OptionalNotNull } from '../../common/decorators/optional-not-null.decorator';
+import { IsZonedDateString } from '../../common/decorators/zoned-date-string.decorator';
 
 export class CreateSaleDto {
   @Trim() @IsString() @IsNotEmpty() @MaxLength(200) title!: string;
-  @IsDateString() startAt!: string;
-  @IsDateString() endAt!: string;
+  @IsDateString() @IsZonedDateString() startAt!: string;
+  @IsDateString() @IsZonedDateString() endAt!: string;
 }
 /** `?status&take&cursor` của tab Giờ vàng; không truyền cả ba thì giữ kết quả cũ (toàn bộ đợt kèm item). */
 export class ListFlashSalesQuery {
@@ -22,10 +23,10 @@ export class ListFlashSalesQuery {
   @IsOptional() @Transform(emptyToUndefined) @Matches(/^[1-9]\d{0,3}$/, { message: 'Số dòng mỗi trang phải là số nguyên dương.' }) take?: string;
   @IsOptional() @Transform(emptyToUndefined) @IsString() @MaxLength(100) @Matches(FLASH_ADMIN_CURSOR_RE, { message: 'Con trỏ trang không hợp lệ.' }) cursor?: string;
 }
-class UpdateSaleDto {
+export class UpdateSaleDto {
   @OptionalNotNull() @Trim() @IsString() @IsNotEmpty() @MaxLength(200) title?: string;
-  @OptionalNotNull() @IsDateString() startAt?: string;
-  @OptionalNotNull() @IsDateString() endAt?: string;
+  @OptionalNotNull() @IsDateString() @IsZonedDateString() startAt?: string;
+  @OptionalNotNull() @IsDateString() @IsZonedDateString() endAt?: string;
   @OptionalNotNull() @IsBoolean() isActive?: boolean;
 }
 class AddItemDto {

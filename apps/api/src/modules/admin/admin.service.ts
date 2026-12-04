@@ -117,6 +117,7 @@ import {
   assertStaffDailyBudget,
   cleanCouponTitle,
   loadStaffCouponCaps,
+  parseCouponInstant,
   staffCouponExposure,
   SYSTEM_ACTOR,
   type CouponActor,
@@ -2037,8 +2038,8 @@ export class AdminService {
     listed?: boolean;
     title?: string;
   }, actor: CouponActor = SYSTEM_ACTOR) {
-    const startAt = new Date(data.startAt);
-    const endAt = new Date(data.endAt);
+    const startAt = parseCouponInstant(data.startAt, 'start');
+    const endAt = parseCouponInstant(data.endAt, 'end');
     assertCouponInput({ ...data, startAt, endAt });
     // Mã tạo ở đây chưa thuộc lô nào (lô sinh qua AdminCouponBatchService, không nhận `listed`).
     assertListable({ scope: data.scope, batch: null }, data.listed);
@@ -2209,7 +2210,7 @@ export class AdminService {
     if (data.listed !== undefined) patch.listed = data.listed;
     if (data.title !== undefined) patch.title = cleanCouponTitle(data.title);
     if (data.endAt !== undefined) {
-      const endAt = new Date(data.endAt);
+      const endAt = parseCouponInstant(data.endAt, 'end');
       if (endAt <= coupon.startAt) throw new BadRequestException('Ngày kết thúc phải sau ngày bắt đầu.');
       if (endAt <= new Date()) {
         throw new BadRequestException('Ngày kết thúc đã qua. Muốn dừng mã ngay thì tắt mã thay vì đặt hạn trong quá khứ.');
