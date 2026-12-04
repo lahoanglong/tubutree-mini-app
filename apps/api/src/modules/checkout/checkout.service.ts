@@ -588,7 +588,7 @@ export class CheckoutService {
       guest ? guest.ipHash : buyerIpHash,
     );
     if (dto.giftWrap && !computed.shipments.some((s) => s.fulfiller.kind === 'TUBU')) {
-      throw new BadRequestException('Gói quà chỉ áp dụng cho hàng Tubu giao. Bạn bỏ gói quà để đặt đơn nhé.');
+      throw new BadRequestException('Gói quà chưa dùng được cho món của đối tác. Bạn bỏ gói quà để đặt đơn nhé.');
     }
     if (cart.items.length === 0) {
       const recent = await this.recentlyPlacedOrder(userId, dto);
