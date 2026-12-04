@@ -20,6 +20,7 @@ const API_ROOT = join(__dirname, '../../..');
 const keysOf = (rows: readonly { key: string }[]) => rows.map((r) => r.key);
 
 const APPROVED_LOADED_KEYS = [
+    'admin.mss_orders_url', // W323: trống (đường dẫn MSS cho biển báo tab Đơn), không nhạy cảm
     'affiliate.attribution_days',
     'affiliate.auto_wallet_transfer_enabled',
     'affiliate.commission_eligible_roles',

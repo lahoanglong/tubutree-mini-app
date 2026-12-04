@@ -202,6 +202,12 @@ export const FEATURE_FLAGS: FeatureFlag[] = [
     fallback: false,
     onWarning: 'Web bắt đầu gửi sự kiện client_error khi khách gặp màn lỗi. Khách bật Do Not Track thì không gửi. Xem số lỗi ở báo cáo sự kiện.',
     offWarning: 'Web ngừng gửi sự kiện client_error. Lỗi vẫn được ghi ở hệ thống giám sát lỗi như trước.',
+    key: 'admin.orders_moved_banner_enabled',
+    label: 'Biển báo "Đơn hàng chuyển dần sang MSS" ở tab Đơn',
+    description: 'Hiện một dòng đầu tab Đơn của quản trị kèm nút "Mở MSS" (mở tab mới). Chỉ hiện khi đã nhập đường dẫn https ở khoá admin.mss_orders_url (tab Cấu hình). Không ẩn tab Đơn, không chuyển hướng.',
+    fallback: false,
+    onWarning: 'Dòng báo hiện ở đầu tab Đơn của quản trị viên (cần có đường dẫn https hợp lệ ở admin.mss_orders_url, không thì vẫn không hiện). Tab Đơn vẫn dùng bình thường.',
+    offWarning: 'Dòng báo và nút Mở MSS ở tab Đơn biến mất. Dữ liệu đơn không đổi.',
   },
   {
     key: 'mss.payment_rescue_cancel_enabled',

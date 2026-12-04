@@ -145,6 +145,8 @@ export interface PublicConfig {
   reviewImageShrinkEnabled?: boolean;
   /** W346: cờ `web.client_error_report_enabled`, web gửi `client_error` (mã băm, route mẫu) khi màn lỗi hiện. Thiếu khi API cũ → tắt. */
   webClientErrorReportEnabled?: boolean;
+  /** W323: đường dẫn https mở màn đơn ở MSS khi cờ `admin.orders_moved_banner_enabled` bật và `admin.mss_orders_url` hợp lệ; null hay API cũ không trả → admin web không hiện biển báo. */
+  adminOrdersMssUrl?: string | null;
 }
 
 export const getPublicConfig = (http: HttpClient) => http.get<PublicConfig>('/config/public');

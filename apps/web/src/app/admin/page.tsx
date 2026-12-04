@@ -122,6 +122,7 @@ import { OrderStatusActions } from '@/components/admin/order-status-actions';
 import { ReturnRow } from '@/components/admin/return-request-row';
 import { GomdonConfigCard } from '@/components/admin/gomdon-config-card';
 import { ConfigItem } from '@/components/admin/config-item';
+import { OrdersMssBanner } from './orders-mss-banner';
 import { CASHBACK_ENABLED } from '@tubutree/app-core/features';
 import { formatVnNumber } from '@tubutree/app-core/number-format';
 import { isDirectVideoUrl } from '@tubutree/app-core/video-url';
@@ -916,6 +917,7 @@ export default function AdminPage() {
           {active === 'community' && <CommunityModerationTab key={communitySeed?.n ?? 0} initialView={communitySeed?.view} isAdmin={isAdmin} />}
           {active === 'payouts' && <PayoutAdminTab canReview={isAdmin} />}
           {active === 'customerRefunds' && <CustomerRefundsTab meId={user?.id} isAdmin={isAdmin} phoneMasked={!(isAdmin || (accessQ.data?.staffPermissions ?? []).some((p) => p === 'CSKH' || p === 'KHO'))} />}
+          {active === 'orders' && <OrdersMssBanner url={publicCfg.adminOrdersMssUrl} />}
           {active === 'orders' && (
             <OrdersTab
               key={orderSeed?.n ?? 0}
