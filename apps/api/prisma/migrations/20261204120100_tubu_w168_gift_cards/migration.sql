@@ -92,3 +92,10 @@ ALTER TABLE "gift_cards" ADD CONSTRAINT "gift_cards_balance_chk" CHECK ("balance
 ALTER TABLE "gift_cards" ADD CONSTRAINT "gift_cards_active_has_dates_chk" CHECK ("status" <> 'ACTIVE' OR ("issuedAt" IS NOT NULL AND "expiresAt" IS NOT NULL));
 ALTER TABLE "gift_card_transactions" ADD CONSTRAINT "gift_card_transactions_delta_chk" CHECK ("delta" <> 0 AND "balanceAfter" >= 0);
 ALTER TABLE "order_gift_card_uses" ADD CONSTRAINT "order_gift_card_uses_amount_chk" CHECK ("amount" > 0 AND "refundedAmount" >= 0 AND "refundedAmount" <= "amount");
+ALTER TABLE "gift_card_transactions" ADD CONSTRAINT "gift_card_transactions_refid_chk" CHECK ("type" = 'ADJUST' OR "refId" IS NOT NULL);
+ALTER TABLE "gift_card_transactions" ADD CONSTRAINT "gift_card_transactions_sign_chk" CHECK (
+  ("type" IN ('ISSUE', 'REFUND') AND "delta" > 0) OR ("type" IN ('REDEEM', 'EXPIRE', 'VOID') AND "delta" < 0) OR "type" = 'ADJUST'
+);
+ALTER TABLE "gift_cards" ADD CONSTRAINT "gift_cards_closed_zero_balance_chk" CHECK ("status" NOT IN ('EXHAUSTED', 'EXPIRED', 'VOID') OR "balance" = 0);
+-- Mỗi phiếu chỉ phát hành / hết hạn / thu hồi một lần (khoá duy nhất ở trên không chặn được vì refId khác nhau)
+CREATE UNIQUE INDEX "gift_card_transactions_once_per_card_idx" ON "gift_card_transactions"("cardId", "type") WHERE "type" IN ('ISSUE', 'EXPIRE', 'VOID');

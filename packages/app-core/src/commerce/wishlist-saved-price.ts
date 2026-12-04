@@ -17,6 +17,6 @@ export function wishlistSavedPriceLabel(item: SavedPriceItem): string | null {
   if (saved == null || saved <= PRICE_ANOMALY_MAX_VND || item.inStock === false) return null;
   const now = item.salePrice ?? item.basePrice;
   if (now <= PRICE_ANOMALY_MAX_VND || now >= saved) return null;
-  const pct = Math.floor(((saved - now) / saved) * 100);
+  const pct = Math.floor(((saved - now) * 100) / saved);
   return pct >= WISHLIST_SAVED_DROP_MIN_PCT ? fillCopy('wishlist.saved.drop', { pct }) : null;
 }

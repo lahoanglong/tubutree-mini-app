@@ -3,7 +3,8 @@ import { PRICE_ANOMALY_MAX_VND, WISHLIST_SAVED_PRICE_ENABLED_KEY } from '@tubutr
 import { PrismaService } from '../../prisma/prisma.service';
 import { SystemConfigService } from '../system-config/system-config.service';
 import { PUBLIC_VARIATION_WHERE } from '../catalog/price-hygiene';
-import { cardPrices } from '../catalog/variation-order';
+import { CARD_VARIATION_SELECT } from '../catalog/card-select';
+import { cardPrices, representativeVariation } from '../catalog/variation-order';
 import { CARD_PRODUCT_SELECT, cardInStock, withCoverImages } from '../catalog/card-select';
 import { publicProductThumb } from '../../common/public-image';
 
@@ -27,7 +28,7 @@ export class WishlistService {
     });
     if (rows.length === 0) return [];
     const withSaved = (await this.config.get<boolean>(WISHLIST_SAVED_PRICE_ENABLED_KEY, false)) === true;
-    const savedById = new Map(rows.map((r) => [r.productId, r.priceAtSave ?? null]));
+    const savedById = new Map(rows.map((r) => [r.productId, { price: r.priceAtSave ?? null, variationId: r.variationIdAtSave ?? null }]));
 
     const products = await withCoverImages(
       this.prisma,
@@ -37,6 +38,10 @@ export class WishlistService {
       }),
     );
     const byId = new Map(products.map((p) => [p.id, p]));
+    const savedFor = (p: { id: string; variations: Parameters<typeof cardPrices>[1] }) => {
+      const saved = savedById.get(p.id);
+      return saved?.price != null && saved.variationId != null && saved.variationId === cardPrices({ basePrice: 0, salePrice: null }, p.variations).repVariationId ? saved.price : null;
+    };
     // Giữ thứ tự thêm gần nhất, bỏ sản phẩm đã ẩn/xóa.
     return rows
       .map((r) => byId.get(r.productId))
@@ -56,8 +61,9 @@ export class WishlistService {
         reviewCount: p.reviewCount,
         sold: (p.soldExternal ?? 0) + (p.soldApp ?? 0),
         createdAt: p.createdAt?.toISOString(),
-        // Giá lúc lưu (null ở dòng lưu trước khi có cột, không điền ngược). Chỉ trả khi cờ bật.
-        ...(withSaved ? { savedPrice: savedById.get(p.id) ?? null } : {}),
+        // Giá lúc lưu (null ở dòng lưu trước khi có cột, không điền ngược). Chỉ trả khi cờ bật, và chỉ khi thẻ hôm nay vẫn đại diện bằng ĐÚNG phân loại
+        // đã lưu: không thì hai giá thuộc hai phân loại khác nhau (vd. thêm cỡ nhỏ rẻ hơn) và nhãn "giảm" sẽ nói sai.
+        ...(withSaved ? { savedPrice: savedFor(p) } : {}),
       }));
   }
 
@@ -80,16 +86,18 @@ export class WishlistService {
   async add(userId: string, productId: string) {
     const product = await this.prisma.product.findUnique({
       where: { id: productId },
-      select: { id: true, isActive: true, variations: { where: PUBLIC_VARIATION_WHERE, select: { retailPrice: true, salePrice: true } } },
+      select: { id: true, isActive: true, variations: { where: PUBLIC_VARIATION_WHERE, select: CARD_VARIATION_SELECT } },
     });
     if (!product || !product.isActive) throw new NotFoundException('Không tìm thấy sản phẩm.');
-    // Mốc do máy chủ tính (không nhận từ client): giá đang bán thấp nhất, không tính Giờ vàng. Dòng đã có thì update rỗng giữ mốc cũ.
-    const prices = (product.variations ?? []).map((v) => v.salePrice ?? v.retailPrice).filter((n) => n > PRICE_ANOMALY_MAX_VND);
-    const priceAtSave = prices.length > 0 ? Math.min(...prices) : null;
+    // Mốc do máy chủ tính (không nhận từ client): giá đang bán của phân loại đại diện của thẻ (cùng luật với thẻ), không tính Giờ vàng.
+    // Dòng đã có thì update rỗng giữ mốc cũ.
+    const rep = representativeVariation(product.variations ?? []);
+    const priceAtSave = rep && (rep.salePrice ?? rep.retailPrice) > PRICE_ANOMALY_MAX_VND ? (rep.salePrice ?? rep.retailPrice) : null;
+    const variationIdAtSave = priceAtSave != null ? rep!.id : null;
     try {
       await this.prisma.wishlist.upsert({
         where: { userId_productId: { userId, productId } },
-        create: { userId, productId, priceAtSave },
+        create: { userId, productId, priceAtSave, variationIdAtSave },
         update: {},
       });
     } catch (err) {

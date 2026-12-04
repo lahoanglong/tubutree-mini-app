@@ -8,6 +8,9 @@ describe('wishlistSavedPriceLabel', () => {
     expect(wishlistSavedPriceLabel(item({ savedPrice: 120000, basePrice: 105600 }))).toBe('Giảm 12% từ khi bạn lưu');
     expect(wishlistSavedPriceLabel(item({ savedPrice: 100000, basePrice: 97000 }))).toBe('Giảm 3% từ khi bạn lưu');
   });
+  it('không rơi 1% vì số thực (100.000 → 71.000 là 29%)', () => {
+    expect(wishlistSavedPriceLabel(item({ savedPrice: 100000, basePrice: 71000 }))).toBe('Giảm 29% từ khi bạn lưu');
+  });
   it('dùng giá đang bán (salePrice) nếu có', () => {
     expect(wishlistSavedPriceLabel(item({ savedPrice: 200000, basePrice: 200000, salePrice: 150000 }))).toBe('Giảm 25% từ khi bạn lưu');
   });

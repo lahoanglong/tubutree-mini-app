@@ -3652,8 +3652,10 @@ model Wishlist {
   userId      String
   productId   String
   createdAt   DateTime @default(now())
-  /// Giá niêm yết đang bán thấp nhất (min(salePrice ?? retailPrice) của phân loại còn bán, giá hợp lệ, không tính Giờ vàng) lúc khách lưu, để hiện "giảm X% từ khi bạn lưu". NULL ở dòng lưu trước cột này và không điền ngược.
+  /// Giá đang bán (salePrice ?? retailPrice) của phân loại đại diện của thẻ (đang bán, giá hợp lệ, còn hàng trước; không tính Giờ vàng) lúc khách lưu, để hiện "giảm X% từ khi bạn lưu". NULL ở dòng lưu trước cột này và không điền ngược.
   priceAtSave Int?
+  /// Phân loại đại diện của thẻ lúc lưu (cùng luật `representativeVariation`); nhãn giá chỉ hiện khi thẻ hôm nay vẫn đại diện bằng phân loại này.
+  variationIdAtSave String?
 
   @@unique([userId, productId])
   @@index([userId])

@@ -140,7 +140,7 @@ describe('WishlistService.add', () => {
     expect(out).toEqual({ ok: true });
     expect(upsert).toHaveBeenCalledWith({
       where: { userId_productId: { userId: 'user1', productId: 'p1' } },
-      create: { userId: 'user1', productId: 'p1', priceAtSave: null },
+      create: { userId: 'user1', productId: 'p1', priceAtSave: null, variationIdAtSave: null },
       update: {},
     });
   });
@@ -187,67 +187,73 @@ describe('WishlistService.add', () => {
 });
 
 describe('WishlistService.add — giá lúc lưu (W166)', () => {
-  const v = (retailPrice: number, salePrice: number | null = null) => ({ retailPrice, salePrice });
-  const run = async (variations: ReturnType<typeof v>[] | undefined) => {
+  const v = (id: string, retailPrice: number, salePrice: number | null = null, stock = 5) => ({ id, sku: id, retailPrice, salePrice, stock });
+  const run = async (variations: ReturnType<typeof v>[]) => {
     const upsert = jest.fn().mockResolvedValue({});
     const findUnique = jest.fn().mockResolvedValue({ id: 'p1', isActive: true, variations });
     const prisma = { product: { findUnique }, wishlist: { upsert } } as unknown as PrismaService;
     await new WishlistService(prisma, cfg()).add('user1', 'p1');
-    return { upsert, findUnique };
+    return { upsert, findUnique, create: upsert.mock.calls[0][0].create };
   };
 
-  it('máy chủ tự tính: giá đang bán thấp nhất (salePrice ưu tiên) của các phân loại', async () => {
-    const { upsert } = await run([v(300000), v(180000, 159000), v(200000)]);
-    expect(upsert.mock.calls[0][0].create.priceAtSave).toBe(159000);
+  it('mốc = giá đang bán của phân loại đại diện của thẻ (rẻ nhất còn hàng), kèm id phân loại', async () => {
+    const { create } = await run([v('a', 300000), v('b', 180000, 159000), v('c', 200000)]);
+    expect(create).toMatchObject({ priceAtSave: 159000, variationIdAtSave: 'b' });
+  });
+
+  it('phân loại rẻ nhất hết hàng: lấy phân loại còn hàng như thẻ, không lấy giá món không mua được', async () => {
+    const { create } = await run([v('a', 90000, null, 0), v('b', 120000)]);
+    expect(create).toMatchObject({ priceAtSave: 120000, variationIdAtSave: 'b' });
   });
 
   it('dòng đã có thì update rỗng: giữ mốc cũ, không ghi đè', async () => {
-    const { upsert } = await run([v(100000)]);
+    const { upsert } = await run([v('a', 100000)]);
     expect(upsert.mock.calls[0][0].update).toEqual({});
   });
 
-  it('giá lỗi (≤ 1.000đ) không thành mốc', async () => {
-    const { upsert } = await run([v(1000), v(500, 400)]);
-    expect(upsert.mock.calls[0][0].create.priceAtSave).toBeNull();
-  });
-
-  it('bỏ giá lỗi nhưng vẫn lấy giá hợp lệ còn lại', async () => {
-    const { upsert } = await run([v(500), v(120000)]);
-    expect(upsert.mock.calls[0][0].create.priceAtSave).toBe(120000);
+  it('giá đại diện lỗi (≤ 1.000đ) không thành mốc', async () => {
+    const { create } = await run([v('a', 500, 400)]);
+    expect(create).toMatchObject({ priceAtSave: null, variationIdAtSave: null });
   });
 
   it('không có phân loại → mốc null', async () => {
-    const { upsert } = await run([]);
-    expect(upsert.mock.calls[0][0].create.priceAtSave).toBeNull();
+    const { create } = await run([]);
+    expect(create).toMatchObject({ priceAtSave: null, variationIdAtSave: null });
   });
 
   it('chỉ đọc phân loại bán công khai (PUBLIC_VARIATION_WHERE), không đọc mốc từ client', async () => {
-    const { findUnique } = await run([v(100000)]);
+    const { findUnique } = await run([v('a', 100000)]);
     expect(findUnique.mock.calls[0][0].select.variations.where).toMatchObject({ isActive: true });
   });
 });
 
 describe('WishlistService.list — savedPrice (W166)', () => {
-  const mk = (on: boolean, priceAtSave: number | null) => {
+  const mk = (on: boolean, row: { priceAtSave: number | null; variationIdAtSave: string | null }, vars = [variation(5)]) => {
     const prisma = {
-      wishlist: { findMany: jest.fn().mockResolvedValue([{ productId: 'p1', priceAtSave }]) },
-      product: { findMany: jest.fn().mockResolvedValue([product('p1')]) },
+      wishlist: { findMany: jest.fn().mockResolvedValue([{ productId: 'p1', ...row }]) },
+      product: { findMany: jest.fn().mockResolvedValue([{ ...product('p1'), variations: vars }]) },
     } as unknown as PrismaService;
     return new WishlistService(prisma, cfg(on));
   };
 
   it('cờ tắt: không có trường savedPrice', async () => {
-    const r = await mk(false, 150000).list('user1');
+    const r = await mk(false, { priceAtSave: 150000, variationIdAtSave: 'v1' }).list('user1');
     expect(r[0]).not.toHaveProperty('savedPrice');
   });
 
-  it('cờ bật: savedPrice = giá đã lưu', async () => {
-    const r = await mk(true, 150000).list('user1');
+  it('cờ bật + thẻ vẫn đại diện bằng phân loại đã lưu: savedPrice = giá đã lưu', async () => {
+    const r = await mk(true, { priceAtSave: 150000, variationIdAtSave: 'v1' }).list('user1');
     expect(r[0]).toMatchObject({ savedPrice: 150000 });
   });
 
+  it('thẻ nay đại diện bằng phân loại khác (thêm cỡ rẻ hơn): savedPrice null, không bịa giảm giá', async () => {
+    const vars = [variation(5), { id: 'v2', sku: 'A', retailPrice: 50000, salePrice: null, stock: 5 }];
+    const r = await mk(true, { priceAtSave: 150000, variationIdAtSave: 'v1' }, vars).list('user1');
+    expect(r[0]).toMatchObject({ savedPrice: null });
+  });
+
   it('cờ bật nhưng dòng cũ chưa có mốc: savedPrice null', async () => {
-    const r = await mk(true, null).list('user1');
+    const r = await mk(true, { priceAtSave: null, variationIdAtSave: null }).list('user1');
     expect(r[0]).toMatchObject({ savedPrice: null });
   });
 });
