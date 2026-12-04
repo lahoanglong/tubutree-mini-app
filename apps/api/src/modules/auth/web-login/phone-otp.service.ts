@@ -14,7 +14,7 @@ import {
 } from './email-otp.service';
 import { EMAIL_OTP_MAX_WRONG, EMAIL_OTP_TTL_MS, emailOtpBindingHash, generateEmailOtp, isEmailOtpBinding } from './email-otp.rules';
 import type { EmailOtpLimit, EmailOtpStore } from './email-otp.store';
-import { PhoneOtpSenderUnavailableError, PHONE_OTP_SENDER, type PhoneOtpSender } from './phone-otp.sender';
+import { PhoneOtpDeliveryUncertainError, PhoneOtpSenderUnavailableError, PHONE_OTP_SENDER, type PhoneOtpSender } from './phone-otp.sender';
 import { hashPhoneOtp, maskPhone, normalizePhoneVn, phoneE164, phoneIdentityHash, phoneStoreDay, phoneStoreIp } from './phone-otp.rules';
 import { TurnstileVerifier } from './turnstile';
 
@@ -147,6 +147,11 @@ export class PhoneOtpService {
       if (!res.delivered) this.logger.warn(`Tin mã OTP không tới được ${maskPhone(phone)} (nhà gửi ${sender.name})`);
     } catch (err) {
       const detail = err instanceof Error ? err.message.replace(/\d{6}/g, '******') : 'lỗi không rõ';
+      if (err instanceof PhoneOtpDeliveryUncertainError) {
+        // Giữ mã, trả như đã gửi: khách có thể đã nhận tin, cancel sẽ làm mã đúng bị báo hết hạn.
+        this.logger.warn(`Không rõ tin mã OTP tới ${maskPhone(phone)} chưa (${sender.name}): ${detail}`);
+        return { phone, resendAfterSec: Math.round(started.cooldownMs / 1000), expiresInSec: Math.round(EMAIL_OTP_TTL_MS / 1000) };
+      }
       if (err instanceof PhoneOtpSenderUnavailableError) this.logger.warn(`Nhà gửi mã SĐT chưa dùng được (${sender.name}): ${detail}`);
       else this.logger.error(`Gửi mã đăng nhập tới ${maskPhone(phone)} thất bại (${sender.name}): ${detail}`);
       await store.cancel(slot).catch(() => undefined);

@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { Logger } from '@nestjs/common';
 import { MssRequestError, type MssClient } from '../../integrations/mss/mss.client';
 import type { ZnsClient } from '../../integrations/zns/zns.client';
-import { PhoneOtpSenderUnavailableError, type PhoneOtpSendResult, type PhoneOtpSender } from './phone-otp.sender';
+import { PhoneOtpDeliveryUncertainError, PhoneOtpSenderUnavailableError, type PhoneOtpSendResult, type PhoneOtpSender } from './phone-otp.sender';
 
 /**
  * Hai kênh gửi mã đăng nhập bằng SĐT (TB-71). Quy tắc chung: mã OTP chỉ nằm trong thân gửi đi (tin nhắn / template_data), KHÔNG vào log, thông báo lỗi
@@ -56,6 +56,8 @@ export class MssBridgeSender implements PhoneOtpSender {
       data = res.data;
     } catch (err) {
       if (err instanceof MssRequestError) {
+        // Hết hạn chờ / đứt mạng: MSS có thể đã gửi tin cho khách. Giữ mã, không cancel.
+        if (err.kind === 'timeout' || err.kind === 'network') throw new PhoneOtpDeliveryUncertainError(`MSS không rõ kết quả (${err.kind})`);
         // 404 = MSS tắt tính năng này; mọi lỗi tạm (mạng, cầu dao, 5xx, 429) và lỗi chữ ký đều là lỗi của nhà gửi, không phải của số.
         if (err.transient || err.kind === 'unauthorized' || err.kind === 'not_configured' || err.status === 404) {
           throw new PhoneOtpSenderUnavailableError(`MSS không gửi được (${err.kind}${err.status ? ` HTTP ${err.status}` : ''})`);
@@ -75,10 +77,11 @@ export class MssBridgeSender implements PhoneOtpSender {
 }
 
 /**
- * Mã lỗi ZNS của RIÊNG số nhận (số không hợp lệ, tài khoản Zalo không có/không nhận được ZNS): trả `delivered:false` để khách thấy cùng phản hồi như số nhận được.
- * Bảng mã chính thức của Zalo chỉ đọc được khi đăng nhập; đây là phần xác nhận từ tài liệu đối tác, mã lạ rơi về "nhà gửi hỏng" (an toàn: khách thấy tạm ngưng, không gửi lại tự động).
+ * Mã lỗi ZNS chung cho cả OA (mẫu/quyền, hạn mức, ví): lỗi của nhà gửi, khách thấy "tạm ngưng" và lượt được hoàn. Cùng các lỗi ZnsClient đánh dấu `retryable` (hệ thống, token) và lỗi
+ * không có mã. MỌI mã khác 0 còn lại coi là của riêng số nhận (không có Zalo, tắt ZNS, từ chối loại tin...) → `delivered:false`: khách thấy cùng phản hồi như số nhận được,
+ * không dò được số nào có Zalo. Bảng mã chính thức của Zalo chỉ đọc được khi đăng nhập: danh sách này CHƯA đối chiếu bảng thật (chủ/đối tác xác nhận trước khi bật).
  */
-export const ZNS_RECIPIENT_ERROR_CODES: ReadonlySet<number> = new Set([-108, -118, -119]);
+export const ZNS_OA_WIDE_ERROR_CODES: ReadonlySet<number> = new Set([-109, -117, -137]);
 
 export class ZnsOtpSender implements PhoneOtpSender {
   readonly name = 'zns';
@@ -94,10 +97,13 @@ export class ZnsOtpSender implements PhoneOtpSender {
     if (!this.templateId) throw new PhoneOtpSenderUnavailableError('thiếu mã mẫu ZNS OTP (PHONE_OTP_ZNS_TEMPLATE_ID)');
     const res = await this.zns.sendTemplate(localPhoneOf(phoneE164), this.templateId, { otp: code });
     if (res.ok) return { delivered: true };
-    if (res.code !== null && ZNS_RECIPIENT_ERROR_CODES.has(res.code)) {
-      this.logger.warn(`ZNS không gửi được tới số này (mã ${res.code})`);
-      return { delivered: false };
+    if (res.code === null) {
+      // Không có mã Zalo: chưa cấu hình (chắc chắn chưa gửi) hoặc không có phản hồi (có thể đã gửi, đã tính phí).
+      if (/chưa cấu hình/.test(res.reason)) throw new PhoneOtpSenderUnavailableError('ZNS chưa cấu hình');
+      throw new PhoneOtpDeliveryUncertainError('ZNS không rõ kết quả (không có phản hồi hợp lệ)');
     }
-    throw new PhoneOtpSenderUnavailableError(`ZNS không gửi được (mã ${res.code ?? 'n/a'}${res.retryable ? ', tạm thời' : ''})`);
+    if (res.retryable || ZNS_OA_WIDE_ERROR_CODES.has(res.code)) throw new PhoneOtpSenderUnavailableError(`ZNS không gửi được (mã ${res.code})`);
+    this.logger.warn(`ZNS không gửi được tới số này (mã ${res.code})`);
+    return { delivered: false };
   }
 }

@@ -3,8 +3,8 @@ import { maskPhone } from './phone-otp.rules';
 import { MssBridgeSender, ZnsOtpSender } from './phone-otp.channels';
 
 /**
- * Cổng gửi mã đăng nhập bằng số điện thoại (W300). Kênh thật (ZNS qua Zalo OA hoặc bridge riêng) do chủ chốt ở LOGIN-5; đêm này chỉ có bản giả và bản
- * ZNS nháp KHÔNG gọi mạng. Cố ý KHÔNG nối vào apps/zalo-bridge (bridge CSKH dùng chung): nhắn người lạ bằng tài khoản cá nhân có thể trái điều khoản Zalo
+ * Cổng gửi mã đăng nhập bằng số điện thoại (W300, TB-71). Kênh thật: ZnsOtpSender (Zalo OA) và MssBridgeSender (qua MSS), chọn bằng PHONE_OTP_CHANNEL, xem phone-otp.channels.ts;
+ * bản giả và bản ZNS nháp KHÔNG gọi mạng. Cố ý KHÔNG nối vào apps/zalo-bridge (bridge CSKH dùng chung): nhắn người lạ bằng tài khoản cá nhân có thể trái điều khoản Zalo
  * và làm khoá tài khoản CSKH.
  */
 export interface PhoneOtpSendResult {
@@ -25,6 +25,12 @@ export const PHONE_OTP_SENDER = Symbol('PHONE_OTP_SENDER');
 
 /** Nhà gửi chưa dùng được (chưa cấu hình / bản nháp): lỗi của MỌI số, nên khách thấy "đang tạm ngưng", không lộ gì về số. */
 export class PhoneOtpSenderUnavailableError extends Error {}
+
+/**
+ * Không biết tin đã đi hay chưa (hết hạn chờ, đứt kết nối giữa chừng): nhà gửi có thể đã gửi và tính phí. Service GIỮ mã và trả như thành công, KHÔNG cancel:
+ * cancel sẽ xoá mã trong khi khách đã nhận tin, rồi nhập mã thì gặp "hết hạn".
+ */
+export class PhoneOtpDeliveryUncertainError extends Error {}
 
 export interface FakeSentMessage {
   to: string;
@@ -88,7 +94,10 @@ export function phoneOtpChannelOf(env: { PHONE_OTP_CHANNEL?: string; PHONE_OTP_S
 
 /** Bản giả (ghi mã vào log) phải được bật RÕ: PHONE_OTP_CHANNEL=fake hoặc tên cũ PHONE_OTP_SENDER=fake. Không đặt gì = kênh fake nhưng KHÔNG gửi, không ghi mã (ZNS nháp). */
 export function phoneOtpFakeRequested(env: { PHONE_OTP_CHANNEL?: string; PHONE_OTP_SENDER?: string }): boolean {
-  return (env.PHONE_OTP_CHANNEL ?? '').trim().toLowerCase() === 'fake' || (env.PHONE_OTP_SENDER ?? '').trim().toLowerCase() === 'fake';
+  const channel = (env.PHONE_OTP_CHANNEL ?? '').trim().toLowerCase();
+  // Tên cũ chỉ có hiệu lực khi PHONE_OTP_CHANNEL để trống: kênh gõ sai + biến cũ còn sót không được âm thầm bật bản giả.
+  if (channel === '') return (env.PHONE_OTP_SENDER ?? '').trim().toLowerCase() === 'fake';
+  return channel === 'fake';
 }
 
 export interface PhoneOtpSenderDeps {

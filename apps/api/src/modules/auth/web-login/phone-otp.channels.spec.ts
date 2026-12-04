@@ -6,7 +6,7 @@ import { MssClient, type MssFetch } from '../../integrations/mss/mss.client';
 import { readMssEnv } from '../../integrations/mss/mss-config';
 import { ZnsClient } from '../../integrations/zns/zns.client';
 import { MSS_OTP_INVITE_TEXT, MssBridgeSender, ZnsOtpSender, localPhoneOf, mssOtpText } from './phone-otp.channels';
-import { FakePhoneOtpSender, PhoneOtpSenderUnavailableError, ZnsPhoneOtpSender, phoneOtpChannelOf, phoneOtpSenderFor } from './phone-otp.sender';
+import { FakePhoneOtpSender, PhoneOtpDeliveryUncertainError, PhoneOtpSenderUnavailableError, ZnsPhoneOtpSender, phoneOtpChannelOf, phoneOtpSenderFor } from './phone-otp.sender';
 import { phoneLoginConfigured, phoneOtpChannelReady } from './web-login-config';
 
 jest.mock('axios', () => {
@@ -110,8 +110,10 @@ describe('MssBridgeSender (TB-71)', () => {
     await expect(sender.send(E164, CODE)).rejects.toBeInstanceOf(PhoneOtpSenderUnavailableError);
   });
 
-  it('lỗi mạng và quá hạn: Unavailable', async () => {
-    await expect(new MssBridgeSender(mssClient(async () => Promise.reject(new TypeError('fetch failed')))).send(E164, CODE)).rejects.toBeInstanceOf(PhoneOtpSenderUnavailableError);
+  it('lỗi mạng và quá hạn: KHÔNG rõ đã gửi chưa (giữ mã, không cancel)', async () => {
+    await expect(new MssBridgeSender(mssClient(async () => Promise.reject(new TypeError('fetch failed')))).send(E164, CODE)).rejects.toBeInstanceOf(PhoneOtpDeliveryUncertainError);
+    const abort = Object.assign(new Error('aborted'), { name: 'AbortError' });
+    await expect(new MssBridgeSender(mssClient(async () => Promise.reject(abort))).send(E164, CODE)).rejects.toBeInstanceOf(PhoneOtpDeliveryUncertainError);
   });
 
   it('400 từ MSS (hợp đồng bị vi phạm): lỗi thường, không phải Unavailable', async () => {
@@ -170,7 +172,7 @@ describe('ZnsOtpSender (TB-71)', () => {
     expect(sendTemplate).toHaveBeenCalledWith(LOCAL, '99', { otp: CODE });
   });
 
-  it.each([-108, -118, -119])('mã lỗi của riêng số nhận %s → delivered:false (cùng phản hồi với số nhận được)', async (code) => {
+  it.each([-108, -114, -118, -119, -139, -9999])('mã lỗi khác 0 không thuộc OA (số nhận) %s → delivered:false (cùng phản hồi với số nhận được)', async (code) => {
     post.mockResolvedValue({ data: { error: code, message: 'số không nhận được' } });
     await expect(new ZnsOtpSender(zns(), '1').send(E164, CODE)).resolves.toEqual({ delivered: false });
   });
@@ -178,17 +180,21 @@ describe('ZnsOtpSender (TB-71)', () => {
   it.each([
     ['token hết hạn -124', { data: { error: -124, message: 'token' } }],
     ['hết hạn mức/ví -137', { data: { error: -137, message: 'ví' } }],
-    ['mã lạ', { data: { error: -9999, message: 'lạ' } }],
-    ['thân không có error', { data: {} }],
+    ['mẫu/quyền -109', { data: { error: -109, message: 'mẫu' } }],
+    ['lỗi hệ thống -100', { data: { error: -100, message: 'sys' } }],
   ])('%s → nhà gửi hỏng (Unavailable)', async (_n, res) => {
     post.mockResolvedValue(res);
     await expect(new ZnsOtpSender(zns(), '1').send(E164, CODE)).rejects.toBeInstanceOf(PhoneOtpSenderUnavailableError);
   });
 
-  it('lỗi mạng: Unavailable; thiếu token OA hoặc mã mẫu: Unavailable, không gọi mạng', async () => {
+  it('lỗi mạng hoặc thân không có error: KHÔNG rõ đã gửi chưa (giữ mã)', async () => {
     post.mockRejectedValue(new Error('ECONNRESET'));
-    await expect(new ZnsOtpSender(zns(), '1').send(E164, CODE)).rejects.toBeInstanceOf(PhoneOtpSenderUnavailableError);
-    post.mockClear();
+    await expect(new ZnsOtpSender(zns(), '1').send(E164, CODE)).rejects.toBeInstanceOf(PhoneOtpDeliveryUncertainError);
+    post.mockResolvedValue({ data: {} });
+    await expect(new ZnsOtpSender(zns(), '1').send(E164, CODE)).rejects.toBeInstanceOf(PhoneOtpDeliveryUncertainError);
+  });
+
+  it('thiếu token OA hoặc mã mẫu: Unavailable, không gọi mạng', async () => {
     tokens.getAccessToken.mockResolvedValue('');
     await expect(new ZnsOtpSender(zns(), '1').send(E164, CODE)).rejects.toBeInstanceOf(PhoneOtpSenderUnavailableError);
     await expect(new ZnsOtpSender(zns(), '').send(E164, CODE)).rejects.toBeInstanceOf(PhoneOtpSenderUnavailableError);
@@ -230,6 +236,8 @@ describe('chọn kênh bằng PHONE_OTP_CHANNEL (TB-71)', () => {
     expect(phoneOtpSenderFor({ PHONE_OTP_CHANNEL: 'wat', NODE_ENV: 'development' }, { mss, zns })).toBeInstanceOf(ZnsPhoneOtpSender);
     expect(phoneOtpSenderFor({ PHONE_OTP_CHANNEL: 'fake', NODE_ENV: 'development' }, { mss, zns })).toBeInstanceOf(FakePhoneOtpSender);
     expect(phoneOtpSenderFor({ PHONE_OTP_SENDER: 'fake', NODE_ENV: 'development' }, { mss, zns })).toBeInstanceOf(FakePhoneOtpSender);
+    // Kênh gõ sai + biến cũ còn sót: KHÔNG bật bản giả.
+    expect(phoneOtpSenderFor({ PHONE_OTP_CHANNEL: 'msss', PHONE_OTP_SENDER: 'fake', NODE_ENV: 'development' }, { mss, zns })).toBeInstanceOf(ZnsPhoneOtpSender);
     expect(phoneOtpSenderFor({ PHONE_OTP_CHANNEL: 'fake', NODE_ENV: 'production' }, { mss, zns })).toBeInstanceOf(ZnsPhoneOtpSender);
   });
 
