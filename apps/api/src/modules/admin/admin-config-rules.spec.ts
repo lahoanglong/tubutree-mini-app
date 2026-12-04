@@ -48,7 +48,7 @@ describe('validateAdminConfigValue', () => {
   });
 
   it('cờ web.guest_cart_enabled và web.guest_checkout_enabled: chỉ nhận boolean (máy chủ đọc đúng true, chuỗi "true" sẽ lặng lẽ thành tắt)', () => {
-    for (const key of ['web.guest_cart_enabled', 'web.guest_checkout_enabled']) {
+    for (const key of ['web.guest_cart_enabled', 'web.guest_checkout_enabled', 'web.nav_unified_back_enabled']) {
       expect(hasAdminConfigRule(key)).toBe(true);
       ok(key, true);
       ok(key, false);

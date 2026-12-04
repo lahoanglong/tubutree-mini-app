@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, type ReactNode } from 'react';
+import { useSearchParams } from 'next/navigation';
 import { useInfiniteQuery, useQuery, type InfiniteData, type UseInfiniteQueryResult, type UseQueryResult } from '@tanstack/react-query';
 import { ChevronLeft, Gift } from 'lucide-react';
 import type { CommunityEvent, FeedPage } from '@tubutree/app-core/api/feed';
@@ -14,6 +15,8 @@ import { PageHeader } from '@/components/ui/page-header';
 import { miniBtnSecondary, miniCard } from '@/components/loyalty/mini-surface';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useAuthPhase } from '@/lib/auth-phase';
+import { useOptionalRouter } from '@/lib/optional-nav';
+import { usePublicConfig } from '@/lib/use-public-config';
 import { usePressLock } from '@/lib/use-press-lock';
 import { formatCount } from '@/lib/checkout-points';
 import { coreHttp } from '@/lib/core-http';
@@ -29,10 +32,27 @@ const formatPoints = (n: number) => `${formatCount(n)} điểm`;
 /** Sự kiện đã qua endAt thì không nhận bài dự thi nữa. */
 const isEventEnded = (event: Pick<CommunityEvent, 'endAt'>) => new Date(event.endAt).getTime() < Date.now();
 
-function Shell({ children }: { children: ReactNode }) {
+const LIST_HREF = '/cong-dong/su-kien';
+const EVENT_PARAM = 'su-kien';
+
+/** Ngoài App Router (spec render trần) `useSearchParams` ném: coi như không có tham số. */
+function useOptionalSearchParams() {
+  try {
+    return useSearchParams();
+  } catch {
+    return null;
+  }
+}
+
+/** `inEvent`: đang xem một sự kiện ở chế độ cờ `web.nav_unified_back_enabled` — nút lùi của tiêu đề (và nút nổi trên điện thoại) về danh sách. */
+function Shell({ children, inEvent = false }: { children: ReactNode; inEvent?: boolean }) {
   return (
     <main className={`${PAGE_WIDE} py-6 max-md:pt-0`}>
-      <PageHeader title="Sự kiện" backHref="/cong-dong" backLabel="Quay lại cộng đồng" />
+      <PageHeader
+        title="Sự kiện"
+        backHref={inEvent ? LIST_HREF : '/cong-dong'}
+        backLabel={inEvent ? 'Quay lại danh sách sự kiện' : 'Quay lại cộng đồng'}
+      />
       <div className="mt-4 flex flex-col gap-3">{children}</div>
     </main>
   );
@@ -117,7 +137,8 @@ function EventEntries({
 }: {
   event: CommunityEvent;
   entriesQ: UseInfiniteQueryResult<InfiniteData<FeedPage>>;
-  onBack: () => void;
+  /** Bỏ trống khi cờ bật: nút lùi duy nhất là của tiêu đề trang. */
+  onBack?: () => void;
   onJoin: () => void;
 }) {
   const ended = isEventEnded(event);
@@ -127,12 +148,14 @@ function EventEntries({
   const entries = entriesQ.data?.pages.flatMap((pg) => pg.posts) ?? [];
   return (
     <div className="flex flex-col gap-3">
-      <div>
-        <button type="button" onClick={onBack} className={ui.backLink}>
-          <ChevronLeft className="mr-0.5 h-4 w-4" aria-hidden="true" />
-          Sự kiện
-        </button>
-      </div>
+      {onBack && (
+        <div>
+          <button type="button" onClick={onBack} className={ui.backLink}>
+            <ChevronLeft className="mr-0.5 h-4 w-4" aria-hidden="true" />
+            Sự kiện
+          </button>
+        </div>
+      )}
       <div className={`${miniCard} overflow-hidden`}>
         <Cover url={event.coverUrl} />
         <div className="p-3">
@@ -182,12 +205,29 @@ function EventEntries({
 export default function CommunityEventsPage() {
   const phase = useAuthPhase();
   const authed = phase === 'authenticated';
-  const [selected, setSelected] = useState<CommunityEvent | null>(null);
+  const [pickedState, setPickedState] = useState<CommunityEvent | null>(null);
+  const router = useOptionalRouter();
+  const search = useOptionalSearchParams();
+  // Cờ bật: sự kiện đang xem nằm trên địa chỉ (?su-kien=<mã>) nên lùi của trình duyệt/nút nổi về danh sách và mở thẳng link vẫn lùi về danh sách.
+  // Cờ chưa tải xong hoặc lỗi thì như tắt.
+  const cfg = usePublicConfig(undefined, { enabled: authed });
+  const unifiedBack = cfg.isLoaded && cfg.webNavUnifiedBackEnabled === true;
   const [composing, setComposing] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
 
   const cats = useQuery({ ...feedCategoriesQuery(coreHttp), enabled: authed, staleTime: 60_000 });
   const eventsQ = useQuery({ ...communityEventsQuery(coreHttp), enabled: authed });
+  const urlId = unifiedBack ? search?.get(EVENT_PARAM) : null;
+  const selected = unifiedBack ? (urlId ? (eventsQ.data?.find((e) => e.id === urlId) ?? null) : null) : pickedState;
+  const selectEvent = (event: CommunityEvent) => {
+    if (!unifiedBack) {
+      setPickedState(event);
+      return;
+    }
+    const href = `${LIST_HREF}?${EVENT_PARAM}=${encodeURIComponent(event.id)}`;
+    if (router) router.push(href, { scroll: false });
+    else window.history.pushState(null, '', href);
+  };
   const entriesQ = useInfiniteQuery({
     ...eventPostsQuery(coreHttp, selected?.id),
     initialPageParam: undefined as string | undefined,
@@ -218,7 +258,7 @@ export default function CommunityEventsPage() {
   }
 
   return (
-    <Shell>
+    <Shell inEvent={unifiedBack && Boolean(selected)}>
       {/* Vùng live luôn có trong DOM (trống thì sr-only, không chiếm khoảng cách): chèn vùng live cùng lúc với chữ thì nhiều trình đọc không đọc. */}
       <div role="status" className={notice ? 'rounded-control bg-forest-50 px-3 py-2 text-sm text-forest-800' : 'sr-only'}>
         {notice}
@@ -227,17 +267,21 @@ export default function CommunityEventsPage() {
         <EventEntries
           event={selected}
           entriesQ={entriesQ}
-          onBack={() => {
-            setNotice(null);
-            setSelected(null);
-          }}
+          onBack={
+            unifiedBack
+              ? undefined
+              : () => {
+                  setNotice(null);
+                  setPickedState(null);
+                }
+          }
           onJoin={() => {
             setNotice(null);
             setComposing(true);
           }}
         />
       ) : (
-        <EventsList eventsQ={eventsQ} onSelect={setSelected} />
+        <EventsList eventsQ={eventsQ} onSelect={selectEvent} />
       )}
       <PostComposer
         key={selected?.id ?? 'none'}

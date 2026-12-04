@@ -35,6 +35,8 @@ import { SEASONAL_THEME_FALLBACK, SEASONAL_THEME_KEY, normalizeSeasonalTheme } f
 export const FLASH_GREEN_HOUR_KEY = 'flashsale.green_hour_enabled';
 /** Trang chi tiết: giá theo đơn vị giữa các cỡ và nhãn "Lợi hơn" (tubu-w4-02). */
 export const UNIT_PRICE_ENABLED_KEY = 'catalog.unit_price_enabled';
+/** Web: một cách lùi duy nhất ở màn con (Sự kiện cộng đồng); mặc định tắt, không cần migration. */
+export const WEB_NAV_UNIFIED_BACK_KEY = 'web.nav_unified_back_enabled';
 /** Trang chi tiết: dòng "Nhận dự kiến" và phần còn thiếu để miễn phí giao hàng (tubu-w4-02). */
 export const PDP_ETA_ENABLED_KEY = 'shipping.pdp_eta_enabled';
 
@@ -149,6 +151,7 @@ export async function buildPublicConfig(config: SystemConfigService, loadTiers: 
     seasonalTheme,
     zaloLinkPublic,
     sale1212Home,
+    navUnifiedBack,
   ] = await Promise.all([
     config.get<number>('shipping.free_threshold', FREE_SHIP_THRESHOLD_DEFAULT),
     config.get<number>('subscribe.discount_pct', 0.12),
@@ -212,6 +215,7 @@ export async function buildPublicConfig(config: SystemConfigService, loadTiers: 
     config.get<unknown>(SEASONAL_THEME_KEY, SEASONAL_THEME_FALLBACK),
     config.get<unknown>(ZALO_LINK_PUBLIC_KEY, false),
     config.get<unknown>(SALE_1212_ENABLED_KEY, false),
+    config.get<unknown>(WEB_NAV_UNIFIED_BACK_KEY, false),
   ]);
   const zaloGate = orderZaloGate?.();
   return {
@@ -302,6 +306,8 @@ export async function buildPublicConfig(config: SystemConfigService, loadTiers: 
     webGuestCheckoutEnabled: webGuestCheckout === true,
     // Trang chi tiết (Mini App và web): giá theo đơn vị ("≈ 12.300đ / 100ml", "Lợi hơn 18% mỗi 100ml"). Chỉ boolean true mới bật; API cũ không trả thì như cũ.
     unitPriceEnabled: unitPrice === true,
+    // Web: màn con chỉ một nút lùi. Chỉ boolean true mới bật; API cũ không trả thì như cũ.
+    webNavUnifiedBackEnabled: navUnifiedBack === true,
     // Trang chi tiết: "Nhận dự kiến …" theo `shippingEta` và câu còn thiếu để miễn phí giao hàng theo giỏ. Chỉ boolean true mới bật.
     pdpEtaEnabled: pdpEta === true,
     // Lịch kho (cắt đơn, ngày làm, ngày lễ, số ngày giao TP.HCM / tỉnh khác): khi cờ trên bật, trang chi tiết và thanh toán tính ngày nhận theo lịch này

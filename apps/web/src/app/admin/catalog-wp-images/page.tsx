@@ -3,6 +3,8 @@
 import Link from 'next/link';
 import { useAuth } from '@/lib/auth-context';
 import { WpImageTriage } from './wp-image-triage';
+import { ChevronLeft } from 'lucide-react';
+import BackLink from '@/components/back-link';
 
 /** Duyệt ảnh WordPress cho sản phẩm chưa có ảnh. Chỉ ADMIN: các điểm cuối `admin/catalog-wp-images` của API chỉ nhận ADMIN. */
 export default function CatalogWpImagesPage() {
@@ -24,9 +26,10 @@ export default function CatalogWpImagesPage() {
     <main id="admin-main" className="mx-auto w-full max-w-2xl px-4 py-6 text-stone-900 md:max-w-4xl lg:max-w-6xl">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h1 className="min-w-0 break-words font-display text-xl font-semibold">Duyệt ảnh WordPress cho sản phẩm</h1>
-        <Link href="/admin" className="inline-flex min-h-[44px] items-center text-sm font-medium text-forest-700 underline">
-          ← Về trang quản trị
-        </Link>
+        <BackLink href="/admin" showOnPhone>
+          <ChevronLeft className="mr-0.5 h-4 w-4" aria-hidden="true" />
+          Về trang quản trị
+        </BackLink>
       </div>
       <p className="mt-1 text-sm text-stone-600">
         Đặt ảnh Tubu Tree cạnh ảnh tìm được ở tubutree.com (WordPress cũ). Duyệt thì ảnh được tải về và lưu vào sản phẩm, không dẫn link sang WordPress.

@@ -4,6 +4,8 @@ import Link from 'next/link';
 import { useAuth } from '@/lib/auth-context';
 import { CockpitBoard } from './cockpit-board';
 import { PilotOrdersPanel } from './pilot-orders-panel';
+import { ChevronLeft } from 'lucide-react';
+import BackLink from '@/components/back-link';
 
 /**
  * "Bảng kiểm Giờ G": một màn xem đủ 6 nhóm điều kiện mở bán (cùng bộ kiểm với `pnpm go-live:check`, chạy trong API đang phục vụ) và bàn
@@ -28,9 +30,10 @@ export default function GoLiveCockpitPage() {
     <main id="admin-main" className="mx-auto w-full max-w-2xl px-4 py-6 text-stone-900 md:max-w-6xl">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h1 className="min-w-0 break-words font-display text-xl font-semibold">Bảng kiểm Giờ G</h1>
-        <Link href="/admin" className="inline-flex min-h-[44px] items-center text-sm font-medium text-forest-700 underline">
-          ← Về trang quản trị
-        </Link>
+        <BackLink href="/admin" showOnPhone>
+          <ChevronLeft className="mr-0.5 h-4 w-4" aria-hidden="true" />
+          Về trang quản trị
+        </BackLink>
       </div>
       <p className="mt-1 text-sm text-stone-600">
         Đỏ là chặn mở bán, vàng là cần người phụ trách xác nhận. Bấm link dưới mỗi mục để sang đúng chỗ sửa. Bảng kiểm chỉ đọc: không bật tắt cờ nào, không hiện

@@ -3,6 +3,8 @@
 import Link from 'next/link';
 import { useAuth } from '@/lib/auth-context';
 import { SearchTermsCard } from '@/components/admin/search-terms-card';
+import { ChevronLeft } from 'lucide-react';
+import BackLink from '@/components/back-link';
 
 /** "Từ khoá tìm kiếm": từ đồng nghĩa và cụm tìm phổ biến dự phòng của ô tìm. Chỉ ADMIN: `admin/search-synonyms` và khoá cấu hình chỉ nhận ADMIN. */
 export default function SearchTermsAdminPage() {
@@ -24,9 +26,10 @@ export default function SearchTermsAdminPage() {
     <main id="admin-main" className="mx-auto w-full max-w-2xl px-4 py-6 text-stone-900 md:max-w-4xl">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h1 className="min-w-0 break-words font-display text-xl font-semibold">Từ khoá tìm kiếm</h1>
-        <Link href="/admin" className="inline-flex min-h-[44px] items-center text-sm font-medium text-forest-700 underline">
-          ← Về trang quản trị
-        </Link>
+        <BackLink href="/admin" showOnPhone>
+          <ChevronLeft className="mr-0.5 h-4 w-4" aria-hidden="true" />
+          Về trang quản trị
+        </BackLink>
       </div>
       <p className="mt-1 text-sm text-stone-600">
         Từ đồng nghĩa chỉ có tác dụng khi cờ catalog.search_fuzzy_enabled bật, cụm phổ biến dự phòng khi cờ catalog.search_popular_enabled bật (ở Cấu

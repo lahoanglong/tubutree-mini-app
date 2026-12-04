@@ -9,6 +9,8 @@ import { ArticlesCard } from '@/components/admin/articles-card';
 import { ClipsCard } from '@/components/admin/clips-card';
 import { ContentStatsCard } from '@/components/admin/content-stats-card';
 import { chipClass, LoadError } from '@/components/admin/ui';
+import { ChevronLeft } from 'lucide-react';
+import BackLink from '@/components/back-link';
 
 const TABS = [
   { id: 'articles', label: 'Bài viết' },
@@ -51,9 +53,10 @@ export default function GuideAdminPage() {
     <main id="admin-main" className="mx-auto w-full max-w-2xl px-4 py-6 text-stone-900 md:max-w-4xl">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h1 className="min-w-0 break-words font-display text-xl font-semibold">Cẩm nang</h1>
-        <Link href="/admin" className="inline-flex min-h-[44px] items-center text-sm font-medium text-forest-700 underline">
-          ← Về trang quản trị
-        </Link>
+        <BackLink href="/admin" showOnPhone>
+          <ChevronLeft className="mr-0.5 h-4 w-4" aria-hidden="true" />
+          Về trang quản trị
+        </BackLink>
       </div>
       <p className="mt-1 text-sm text-stone-600">
         Bài viết mẹo, hướng dẫn, gợi ý quà ở tubutree.com/cam-nang. Bài nháp khách không thấy.{' '}
