@@ -22,6 +22,9 @@ const mocks = vi.hoisted(() => ({
   dealer: { isDealer: false } as unknown,
   dealerReady: true,
 }));
+vi.mock('@/components/affiliate/share-poster', () => ({
+  SharePoster: (p: { input: unknown }) => <div data-testid="poster">{JSON.stringify(p.input)}</div>,
+}));
 vi.mock('@/lib/auth-phase', () => ({ useAuthPhase: () => mocks.phase }));
 vi.mock('@/lib/auth-context', () => ({ useAuth: () => ({ retrySession: mocks.retrySession }) }));
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: mocks.push }) }));
@@ -159,7 +162,7 @@ describe('/brand/[slug] — theo dõi thương hiệu', () => {
 });
 
 describe('/brand/[slug] — chia sẻ', () => {
-  it('Chia sẻ mở sheet có link nhãn (không mã giới thiệu), QR, nút chia sẻ và sao chép; không có bài mẫu', async () => {
+  it('Chia sẻ mở sheet có link nhãn (không mã giới thiệu), ảnh poster QR, nút chia sẻ và sao chép; không có bài mẫu', async () => {
     const c = await mount(actions());
     expect(document.querySelector('[role="dialog"]')).toBeNull();
     click(btn(c, 'Chia sẻ')!);
@@ -167,7 +170,7 @@ describe('/brand/[slug] — chia sẻ', () => {
     expect(dlg.querySelector('h2')?.textContent).toBe('Chia sẻ thương hiệu');
     expect(dlg.textContent).toContain(`${window.location.origin}/brand/sachi`);
     expect(dlg.textContent).not.toContain('ref=');
-    expect(dlg.querySelector('[data-qr-placeholder], img[alt="QR"]')).not.toBeNull();
+    expect(JSON.parse(dlg.querySelector('[data-testid="poster"]')!.textContent ?? '')).toEqual({ kind: 'store', title: 'Sachi', path: '/brand/sachi', referralCode: null });
     expect(dlg.textContent).not.toContain('Lời đăng gợi ý');
     expect(unnamedControls(dlg)).toEqual([]);
     expect(smallTouchTargets(dlg)).toEqual([]);
@@ -252,6 +255,14 @@ describe('/brand/[slug] — dải chia sẻ kiếm tiền', () => {
       text: 'Tubu Tree tặng khách mới mã giảm giá cho đơn đầu. Mình tin dùng Sachi \u{1F33F} Ghé xem & ưu đãi nha',
       path: '/brand/sachi?ref=AFF1',
     });
+  });
+
+  it('poster của CTV mang mã giới thiệu của họ', async () => {
+    mocks.ste = eligible;
+    const c = await mount(actions());
+    click(btn(c, 'Chia sẻ')!);
+    const poster = document.querySelector('[data-testid="poster"]')!;
+    expect(JSON.parse(poster.textContent ?? '')).toEqual({ kind: 'store', title: 'Sachi', path: '/brand/sachi', referralCode: 'AFF1' });
   });
 
   it('nhãn chưa có tỉ lệ hoa hồng: dải vẫn chia sẻ được, không in "nhận tới % hoa hồng"', async () => {
