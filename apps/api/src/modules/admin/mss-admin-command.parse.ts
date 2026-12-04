@@ -2,8 +2,8 @@ import { createHash } from 'node:crypto';
 import { ANY_TUBU_ORDER_CODE_RE } from '@tubutree/shared-types';
 import { z } from 'zod';
 
-/** Hai lệnh của hợp đồng orders-console v1 mà Tubu nhận ở W328. `order.confirm_payment` thuộc TB-51 nên chưa có ở đây. */
-export const MSS_ADMIN_COMMANDS = ['order.status', 'order.staff_note'] as const;
+/** Ba lệnh của hợp đồng orders-console v1: đổi trạng thái, ghi chú nội bộ (W328), xác nhận đã nhận tiền (W337). */
+export const MSS_ADMIN_COMMANDS = ['order.status', 'order.staff_note', 'order.confirm_payment'] as const;
 export type MssAdminCommandName = (typeof MSS_ADMIN_COMMANDS)[number];
 
 /** Trạng thái MSS được đặt. Huỷ/trả hàng và PENDING_PAYMENT cố ý không có: v1 mở Tubu để làm các việc đó. */
@@ -59,6 +59,21 @@ const noteBody = z
   })
   .strict();
 
+const confirmBody = z
+  .object({
+    command: z.literal('order.confirm_payment'),
+    ...envelope,
+    params: z
+      .object({
+        /** Số tiền thực nhận (đồng), bắt buộc: Tubu so với tổng đơn, lệch thì 409. MSS không được để Tubu tự điền. */
+        amount: z.number().int().min(1).max(1_000_000_000),
+        bank_ref: z.string().max(100).optional(),
+        note: z.string().max(MSS_NOTE_MAX).optional(),
+      })
+      .strict(),
+  })
+  .strict();
+
 export interface MssAdminActor {
   mssUserId: string;
   mssUsername: string;
@@ -76,6 +91,7 @@ interface Common {
 
 export type ParsedMssAdminCommand =
   | (Common & { command: 'order.status'; status: (typeof MSS_COMMAND_STATUSES)[number]; note: string | undefined })
+  | (Common & { command: 'order.confirm_payment'; amount: number; bankRef: string | undefined; note: string | undefined })
   | (Common & { command: 'order.staff_note'; note: string; baseUpdatedAt: string | null });
 
 /** JSON chuẩn: khoá sắp xếp, nên cùng nội dung khác thứ tự khoá vẫn ra cùng băm. */
@@ -106,7 +122,7 @@ export function parseMssAdminCommand(routeCommand: MssAdminCommandName, body: un
   const raw = body as Record<string, unknown>;
   if (typeof raw.command === 'string' && raw.command !== routeCommand) throw new MssAdminCommandParseError('command_mismatch');
 
-  const parsed = (routeCommand === 'order.status' ? statusBody : noteBody).safeParse(raw);
+  const parsed = (routeCommand === 'order.status' ? statusBody : routeCommand === 'order.confirm_payment' ? confirmBody : noteBody).safeParse(raw);
   if (!parsed.success) throw new MssAdminCommandParseError('invalid_body');
   const d = parsed.data;
   if (!timestampHeader || !/^\d+$/.test(timestampHeader) || Number(timestampHeader) !== d.issued_at) throw new MssAdminCommandParseError('issued_at_mismatch');
@@ -121,6 +137,9 @@ export function parseMssAdminCommand(routeCommand: MssAdminCommandName, body: un
     const status = d.params.status;
     if (!(MSS_COMMAND_STATUSES as readonly string[]).includes(status)) throw new MssAdminCommandParseError('status_not_allowed');
     return { ...common, command: 'order.status', status: status as (typeof MSS_COMMAND_STATUSES)[number], note: d.params.note?.trim() || undefined };
+  }
+  if (d.command === 'order.confirm_payment') {
+    return { ...common, command: 'order.confirm_payment', amount: d.params.amount, bankRef: d.params.bank_ref?.trim() || undefined, note: d.params.note?.trim() || undefined };
   }
   const note = d.params.note.trim();
   // Chữ rỗng là xoá ghi chú: không có mốc thì không có gì để xoá và không biết mình xoá bản nào.

@@ -77,6 +77,39 @@ describe('parseMssAdminCommand', () => {
   });
 });
 
+describe('order.confirm_payment', () => {
+  const pay = (params: Record<string, unknown> = { amount: 250000 }, over: Record<string, unknown> = {}) => ({ command: 'order.confirm_payment', ...base, params, ...over });
+  const run = (b: unknown) => parseMssAdminCommand('order.confirm_payment', b, String(TS));
+
+  it('đọc số tiền, mã GD, ghi chú', () => {
+    expect(run(pay({ amount: 250000, bank_ref: ' FT123 ', note: ' ok ' }))).toMatchObject({ command: 'order.confirm_payment', amount: 250000, bankRef: 'FT123', note: 'ok' });
+    expect(run(pay())).toMatchObject({ amount: 250000, bankRef: undefined, note: undefined });
+  });
+
+  it.each([
+    ['thiếu amount', {}],
+    ['amount 0', { amount: 0 }],
+    ['amount âm', { amount: -5 }],
+    ['amount lẻ', { amount: 12499.5 }],
+    ['amount chuỗi', { amount: '250000' }],
+    ['amount NaN', { amount: Number.NaN }],
+    ['amount quá lớn', { amount: 1_000_000_001 }],
+    ['bank_ref quá 100', { amount: 1, bank_ref: 'a'.repeat(101) }],
+    ['khoá lạ', { amount: 1, extra: 1 }],
+  ])('400 invalid_body: %s', (_n, params) => {
+    expect(code(() => run(pay(params)))).toBe('invalid_body');
+  });
+
+  it('thân confirm_payment gửi vào đường khác: command_mismatch', () => {
+    expect(code(() => parseMssAdminCommand('order.status', pay(), String(TS)))).toBe('command_mismatch');
+    expect(code(() => parseMssAdminCommand('order.confirm_payment', status(), String(TS)))).toBe('command_mismatch');
+  });
+
+  it('băm khác khi số tiền khác (cùng khoá khác số tiền = 409 ở service)', () => {
+    expect(mssCommandBodySha256(pay({ amount: 1 }))).not.toBe(mssCommandBodySha256(pay({ amount: 2 })));
+  });
+});
+
 describe('mssCommandBodySha256', () => {
   it('bỏ issued_at và không phụ thuộc thứ tự khoá', () => {
     const a = mssCommandBodySha256(status());

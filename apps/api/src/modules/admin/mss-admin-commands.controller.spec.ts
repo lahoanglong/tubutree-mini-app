@@ -132,10 +132,26 @@ describe('POST /api/integrations/mss/admin-command/* (HTTP thật, chữ ký HMA
     expect(res.status).toBe(401);
   });
 
-  it('lệnh chưa hỗ trợ (confirm_payment thuộc TB-51): 404', async () => {
+  it('order.confirm_payment: ký đúng, 200', async () => {
+    execute.mockResolvedValue({ ok: true, command: 'order.confirm_payment', order_code: 'TUBU2026111912345', changed: true, replayed: false, payment_status: 'PAID', already_paid: false });
     const ts = now();
-    const raw = body(ts, { command: 'order.confirm_payment' });
+    const raw = body(ts, { command: 'order.confirm_payment' }, { amount: 250000 });
     const res = await post('order.confirm_payment', raw, sign(raw, ts));
+    expect(res.status).toBe(200);
+    expect(execute.mock.calls[0][0]).toMatchObject({ command: 'order.confirm_payment', amount: 250000 });
+  });
+
+  it('order.confirm_payment thiếu số tiền: 400, service không được gọi', async () => {
+    const ts = now();
+    const raw = body(ts, { command: 'order.confirm_payment' }, {});
+    expect((await post('order.confirm_payment', raw, sign(raw, ts))).status).toBe(400);
+    expect(execute).not.toHaveBeenCalled();
+  });
+
+  it('lệnh không có trong hợp đồng (order.cancel): 404', async () => {
+    const ts = now();
+    const raw = body(ts, { command: 'order.cancel' });
+    const res = await post('order.cancel', raw, sign(raw, ts));
     expect(res.status).toBe(404);
     expect(execute).not.toHaveBeenCalled();
   });

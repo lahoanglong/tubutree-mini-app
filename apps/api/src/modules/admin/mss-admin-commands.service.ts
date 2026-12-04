@@ -18,6 +18,8 @@ export type MssCommandReply = {
   changed: boolean;
   replayed: boolean;
   status?: string;
+  payment_status?: 'PAID';
+  already_paid?: boolean;
   note_updated_at?: string | null;
 };
 
@@ -109,7 +111,8 @@ export class MssAdminCommandsService {
     const u = await this.prisma.user.findUnique({ where: { id: cmd.actor.tubuUserId }, select: { id: true, role: true, isBlocked: true, mergedIntoId: true, staffPermissions: true } });
     if (!u || u.isBlocked || u.mergedIntoId || (u.role !== 'ADMIN' && u.role !== 'STAFF')) throw err(403, 'staff_not_mapped');
     const perms = u.staffPermissions ?? [];
-    const allowed = u.role === 'ADMIN' || (cmd.command === 'order.status' ? perms.includes('CSKH') || perms.includes('KHO') : perms.includes('CSKH'));
+    const need = cmd.command === 'order.status' ? ['CSKH', 'KHO'] : cmd.command === 'order.confirm_payment' ? ['KE_TOAN'] : ['CSKH'];
+    const allowed = u.role === 'ADMIN' || need.some((p) => perms.includes(p));
     if (!allowed) throw err(403, 'forbidden_for_staff');
     return { id: u.id, role: u.role, staffPermissions: perms };
   }
@@ -149,12 +152,37 @@ export class MssAdminCommandsService {
       await this.audit(cmd, user, r.order.id, r.changed);
       return { ok: true, command: cmd.command, order_code: cmd.orderCode, changed: r.changed, replayed: false, status: r.order.status };
     }
+    if (cmd.command === 'order.confirm_payment') return this.runConfirmPayment(cmd, user);
     try {
       const r = await this.notes.save(user.id, cmd.orderCode, cmd.note, cmd.baseUpdatedAt);
       return { ok: true, command: cmd.command, order_code: cmd.orderCode, changed: r.changed, replayed: false, note_updated_at: r.staffNote?.updatedAt ?? null };
     } catch (e) {
       throw this.mapBusiness(e, 'note_closed', 'note_conflict');
     }
+  }
+
+  /**
+   * Xác nhận đã nhận tiền (W337): đi qua AdminService.confirmOrderPayment như nút "Đã nhận tiền" của admin (markPaid atomic: hai lệnh
+   * song song, dù khác khoá, chỉ một lật PAID, bên kia nhận already_paid). Lớp thêm của đường MSS: số tiền MSS nói phải BẰNG tổng đơn
+   * (lệch 409), và đơn đã huỷ/trả bị từ chối (khoản hoàn tiền về muộn là việc của người ở Tubu).
+   */
+  private async runConfirmPayment(cmd: Extract<ParsedMssAdminCommand, { command: 'order.confirm_payment' }>, user: Mapped): Promise<MssCommandReply> {
+    const order = await this.prisma.order.findUnique({ where: { code: cmd.orderCode }, select: { id: true, total: true, status: true } });
+    if (!order) throw err(404, 'order_not_found');
+    if (order.status === 'CANCELLED' || order.status === 'RETURNED') throw err(400, 'order_closed', 'Đơn đã huỷ/trả: ghi nhận tiền về muộn làm ở Tubu.');
+    if (order.total !== cmd.amount) throw err(409, 'amount_mismatch', `Số tiền ${cmd.amount} khác tổng đơn ${order.total}.`);
+    // Dấu vết ai bấm bên MSS nằm trong lịch sử đơn (order_status_history), cạnh mã GD.
+    const note = `Qua MSS (${cmd.actor.mssUsername}, khoá ${cmd.idempotencyKey.slice(0, 8)})${cmd.note ? ` · ${cmd.note}` : ''}`.slice(0, 500);
+    let r;
+    try {
+      r = await this.admin.confirmOrderPayment(user.id, cmd.orderCode, { amount: cmd.amount, ...(cmd.bankRef ? { bankRef: cmd.bankRef } : {}), note }, { byStaff: user.role !== 'ADMIN' });
+    } catch (e) {
+      throw this.mapBusiness(e, 'payment_blocked', 'status_conflict');
+    }
+    // Đơn bị huỷ/trả đúng lúc đang xác nhận: Tubu đã ghi khoản hoàn tiền về muộn (một lần), người ở Tubu xử lý; MSS không được báo "đã nhận tiền".
+    if (r.latePayment) throw err(409, 'status_conflict', 'Đơn vừa bị huỷ/trả khi xác nhận tiền; xem mục Hoàn tiền khách ở Tubu.');
+    await this.audit(cmd, user, order.id, !r.alreadyPaid);
+    return { ok: true, command: cmd.command, order_code: cmd.orderCode, changed: !r.alreadyPaid, replayed: false, payment_status: 'PAID', already_paid: r.alreadyPaid };
   }
 
   private mapBusiness(e: unknown, badRequestCode: string, conflictCode: string): unknown {

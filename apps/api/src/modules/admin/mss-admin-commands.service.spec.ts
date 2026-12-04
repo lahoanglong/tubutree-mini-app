@@ -9,6 +9,8 @@ const actor = { mss_user_id: 'u1', mss_username: 'lan', mss_role: 'SALE', tubu_u
 const statusBody = (params: Record<string, unknown> = { status: 'PACKED' }, over: Record<string, unknown> = {}) => ({ command: 'order.status', order_code: 'TUBU2026111912345', idempotency_key: KEY, actor, issued_at: TS, params, ...over });
 const noteBody = (params: Record<string, unknown>, over: Record<string, unknown> = {}) => ({ command: 'order.staff_note', order_code: 'TUBU2026111912345', idempotency_key: KEY, actor, issued_at: TS, params, ...over });
 const status = (params?: Record<string, unknown>, over?: Record<string, unknown>) => parseMssAdminCommand('order.status', statusBody(params, over), String(TS));
+const payBody = (params: Record<string, unknown> = { amount: 250000 }, over: Record<string, unknown> = {}) => ({ command: 'order.confirm_payment', order_code: 'TUBU2026111912345', idempotency_key: KEY, actor, issued_at: TS, params, ...over });
+const pay = (params?: Record<string, unknown>, over?: Record<string, unknown>) => parseMssAdminCommand('order.confirm_payment', payBody(params, over), String(TS));
 const staffNote = (params: Record<string, unknown>, over?: Record<string, unknown>) => parseMssAdminCommand('order.staff_note', noteBody(params, over), String(TS));
 
 interface Row { id: string; idempotencyKey: string; bodySha256: string; state: string; httpStatus: number | null; resultJson: unknown; updatedAt: Date }
@@ -18,7 +20,7 @@ function setup(opts: { actors?: unknown; flag?: unknown; user?: Record<string, u
   const user = opts.user === undefined ? { id: 'tubu-u1', role: 'STAFF', isBlocked: false, mergedIntoId: null, staffPermissions: ['CSKH'] } : opts.user;
   const prisma = {
     user: { findUnique: jest.fn().mockResolvedValue(user) },
-    order: { findUnique: jest.fn().mockResolvedValue({ id: 'o1' }) },
+    order: { findUnique: jest.fn().mockResolvedValue({ id: 'o1', total: 250000, status: 'PENDING_PAYMENT' }) },
     orderStaffNote: { findUnique: jest.fn().mockResolvedValue({ updatedAt: new Date('2026-12-05T01:00:00.000Z') }) },
     adminAuditLog: { create: jest.fn().mockResolvedValue({}) },
     mssAdminCommand: {
@@ -44,6 +46,8 @@ function setup(opts: { actors?: unknown; flag?: unknown; user?: Record<string, u
   const actors = opts.actors === undefined ? ['tubu-u1'] : opts.actors;
   const config = { get: jest.fn(async (key: string, fb: unknown) => (key === 'mss.admin_commands_enabled' ? (opts.flag === undefined ? true : opts.flag) : key === 'mss.admin_command_actors' ? actors : fb)) };
   const admin = { changeOrderStatus: jest.fn().mockResolvedValue({ order: { id: 'o1', status: 'PACKED' }, changed: true }) };
+  const admin2 = { confirmOrderPayment: jest.fn().mockResolvedValue({ ok: true, alreadyPaid: false, latePayment: false }) };
+  Object.assign(admin, admin2);
   const notes = { save: jest.fn().mockResolvedValue({ changed: true, staffNote: { updatedAt: '2026-12-05T02:00:00.000Z' } }) };
   const svc = new MssAdminCommandsService(prisma as never, config as never, admin as never, notes as never);
   return { svc, prisma, config, admin, notes, rows };
@@ -231,5 +235,115 @@ describe('MssAdminCommandsService', () => {
     release();
     expect((await first).ok).toBe(true);
     expect(t.admin.changeOrderStatus).toHaveBeenCalledTimes(1);
+  });
+
+  describe('order.confirm_payment (W337, chạm tiền)', () => {
+    const acct = (role: string, perms: string[]) => ({ id: 'tubu-u1', role, isBlocked: false, mergedIntoId: null, staffPermissions: perms });
+
+    it('ADMIN: số tiền khớp tổng đơn → confirmOrderPayment (byStaff false) kèm dấu vết MSS trong ghi chú, trả PAID', async () => {
+      const t = setup({ user: acct('ADMIN', []) });
+      const r = await t.svc.execute(pay({ amount: 250000, bank_ref: 'FT1', note: 'sao kê 5/12' }));
+      expect(r).toEqual({ ok: true, command: 'order.confirm_payment', order_code: 'TUBU2026111912345', changed: true, replayed: false, payment_status: 'PAID', already_paid: false });
+      const [adminId, code, dto, opts] = t.admin.confirmOrderPayment.mock.calls[0];
+      expect([adminId, code, opts]).toEqual(['tubu-u1', 'TUBU2026111912345', { byStaff: false }]);
+      expect(dto).toMatchObject({ amount: 250000, bankRef: 'FT1' });
+      expect(dto.note).toBe('Qua MSS (lan, khoá k_012345) · sao kê 5/12');
+    });
+
+    it('KE_TOAN: được, byStaff true', async () => {
+      const t = setup({ user: acct('STAFF', ['KE_TOAN']) });
+      expect((await t.svc.execute(pay())).ok).toBe(true);
+      expect(t.admin.confirmOrderPayment.mock.calls[0][3]).toEqual({ byStaff: true });
+    });
+
+    it.each([['CSKH'], ['KHO'], ['MARKETING']])('STAFF chỉ có %s: 403 forbidden_for_staff, không lưu khoá, không chạm tiền', async (perm) => {
+      const t = setup({ user: acct('STAFF', [perm]) });
+      expect(await fail(t.svc.execute(pay()))).toEqual({ status: 403, error: 'forbidden_for_staff' });
+      expect(t.rows).toHaveLength(0);
+      expect(t.admin.confirmOrderPayment).not.toHaveBeenCalled();
+    });
+
+    it('allowlist rỗng: 403 actor_not_allowed, không chạm tiền', async () => {
+      const t = setup({ user: acct('ADMIN', []), actors: [] });
+      expect((await fail(t.svc.execute(pay()))).error).toBe('actor_not_allowed');
+      expect(t.admin.confirmOrderPayment).not.toHaveBeenCalled();
+    });
+
+    it.each([[249999], [250001]])('số tiền %i lệch tổng đơn 250000: 409 amount_mismatch, KHÔNG gọi confirmOrderPayment, kết quả được lưu', async (amount) => {
+      const t = setup({ user: acct('ADMIN', []) });
+      expect(await fail(t.svc.execute(pay({ amount })))).toEqual({ status: 409, error: 'amount_mismatch' });
+      expect(t.admin.confirmOrderPayment).not.toHaveBeenCalled();
+      expect(t.rows[0]).toMatchObject({ state: 'DONE', httpStatus: 409 });
+    });
+
+    it.each([['CANCELLED'], ['RETURNED']])('đơn %s: 400 order_closed, không ghi tiền về muộn', async (st) => {
+      const t = setup({ user: acct('ADMIN', []) });
+      t.prisma.order.findUnique.mockResolvedValue({ id: 'o1', total: 250000, status: st });
+      expect(await fail(t.svc.execute(pay()))).toEqual({ status: 400, error: 'order_closed' });
+      expect(t.admin.confirmOrderPayment).not.toHaveBeenCalled();
+    });
+
+    it('đơn không có: 404 order_not_found', async () => {
+      const t = setup({ user: acct('ADMIN', []) });
+      t.prisma.order.findUnique.mockResolvedValue(null);
+      expect((await fail(t.svc.execute(pay()))).error).toBe('order_not_found');
+    });
+
+    it('hai lệnh song song KHÁC khoá, cùng đơn: một lật PAID (changed true), bên kia already_paid (changed false)', async () => {
+      const t = setup({ user: acct('ADMIN', []) });
+      t.admin.confirmOrderPayment.mockResolvedValueOnce({ ok: true, alreadyPaid: false, latePayment: false }).mockResolvedValueOnce({ ok: true, alreadyPaid: true, latePayment: false });
+      const [a, b] = await Promise.all([t.svc.execute(pay()), t.svc.execute(pay({ amount: 250000 }, { idempotency_key: 'k_second_0123456789' }))]);
+      expect([a.changed, b.changed].sort()).toEqual([false, true]);
+      expect([a.already_paid, b.already_paid].sort()).toEqual([false, true]);
+    });
+
+    it('hai lệnh song song CÙNG khoá: chỉ một chạy confirmOrderPayment', async () => {
+      const t = setup({ user: acct('ADMIN', []) });
+      let release!: () => void;
+      t.admin.confirmOrderPayment.mockImplementation(() => new Promise((res) => { release = () => res({ ok: true, alreadyPaid: false, latePayment: false }); }));
+      const first = t.svc.execute(pay());
+      await new Promise((r) => setImmediate(r));
+      expect((await fail(t.svc.execute(pay()))).error).toBe('command_in_progress');
+      release();
+      expect((await first).changed).toBe(true);
+      expect(t.admin.confirmOrderPayment).toHaveBeenCalledTimes(1);
+    });
+
+    it('gửi lại cùng khoá sau khi xong: replayed:true, không chạy lại; cùng khoá khác số tiền: 409 idempotency_conflict', async () => {
+      const t = setup({ user: acct('ADMIN', []) });
+      await t.svc.execute(pay());
+      expect(await t.svc.execute(pay())).toMatchObject({ replayed: true, payment_status: 'PAID' });
+      expect((await fail(t.svc.execute(pay({ amount: 100 })))).error).toBe('idempotency_conflict');
+      expect(t.admin.confirmOrderPayment).toHaveBeenCalledTimes(1);
+    });
+
+    it.each([
+      ['BadRequest (đơn đại lý/COD…)', new BadRequestException('đơn COD'), 400, 'payment_blocked'],
+      ['Forbidden (tự bấm đơn của mình)', new ForbiddenException('đơn của chính mình'), 403, 'forbidden_for_staff'],
+      ['NotFound', new NotFoundException('x'), 404, 'order_not_found'],
+    ])('ánh xạ lỗi %s', async (_n, e, st, code) => {
+      const t = setup({ user: acct('ADMIN', []) });
+      t.admin.confirmOrderPayment.mockRejectedValue(e);
+      expect(await fail(t.svc.execute(pay()))).toEqual({ status: st, error: code });
+    });
+
+    it('đơn bị huỷ đúng lúc xác nhận (latePayment): 409 status_conflict, không báo PAID', async () => {
+      const t = setup({ user: acct('ADMIN', []) });
+      t.admin.confirmOrderPayment.mockResolvedValue({ ok: true, alreadyPaid: false, latePayment: true });
+      expect(await fail(t.svc.execute(pay()))).toEqual({ status: 409, error: 'status_conflict' });
+    });
+
+    it('lỗi hạ tầng: nhả khoá (markPaid atomic nên gửi lại an toàn)', async () => {
+      const t = setup({ user: acct('ADMIN', []) });
+      t.admin.confirmOrderPayment.mockRejectedValueOnce(new Error('db down'));
+      await expect(t.svc.execute(pay())).rejects.toThrow('db down');
+      expect(t.rows).toHaveLength(0);
+    });
+
+    it('ghi audit MSS_ADMIN_COMMAND cho lệnh tiền', async () => {
+      const t = setup({ user: acct('ADMIN', []) });
+      await t.svc.execute(pay());
+      expect(t.prisma.adminAuditLog.create.mock.calls[0][0].data).toMatchObject({ action: 'MSS_ADMIN_COMMAND', targetIds: ['o1'], payload: expect.objectContaining({ command: 'order.confirm_payment', mssUsername: 'lan' }) });
+    });
   });
 });

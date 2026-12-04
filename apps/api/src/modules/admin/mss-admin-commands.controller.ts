@@ -27,6 +27,12 @@ export class MssAdminCommandsController {
     return this.handle('order.staff_note', body, ts);
   }
 
+  @Post('order.confirm_payment')
+  @HttpCode(200)
+  orderConfirmPayment(@Body() body: unknown, @Headers('x-mss-timestamp') ts: string | undefined): Promise<MssCommandReply> {
+    return this.handle('order.confirm_payment', body, ts);
+  }
+
   private async handle(route: MssAdminCommandName, body: unknown, ts: string | undefined): Promise<MssCommandReply> {
     let cmd;
     try {
