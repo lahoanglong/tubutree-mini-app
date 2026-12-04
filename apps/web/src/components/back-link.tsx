@@ -15,7 +15,18 @@ export interface Crumb {
  * nên ở điện thoại (< md) link ẩn; từ md giữ nguyên link chữ. Có `crumbs` thì từ md thay link bằng đường dẫn "Trang chủ › Mục › Trang này"
  * (cho thấy trang nằm ở đâu và nhảy lên được nhiều cấp); không có thì vẫn là link lùi một cấp.
  */
-export default function BackLink({ href, children, crumbs }: { href: string; children: ReactNode; crumbs?: Crumb[] }) {
+export default function BackLink({
+  href,
+  children,
+  crumbs,
+  showOnPhone = false,
+}: {
+  href: string;
+  children: ReactNode;
+  crumbs?: Crumb[];
+  /** Trang không có nút lùi nổi ở điện thoại (cổng `/admin`, `/merchant`: `HideOnPortals`) giữ link chữ ở mọi cỡ màn hình. */
+  showOnPhone?: boolean;
+}) {
   if (crumbs && crumbs.length > 0) {
     return (
       <nav aria-label="Đường dẫn" data-back-link="" className="max-md:hidden">
@@ -42,7 +53,7 @@ export default function BackLink({ href, children, crumbs }: { href: string; chi
     );
   }
   return (
-    <Link href={href} data-back-link="" className={`${ui.backLink} max-md:hidden`}>
+    <Link href={href} data-back-link="" className={showOnPhone ? ui.backLink : `${ui.backLink} max-md:hidden`}>
       {children}
     </Link>
   );

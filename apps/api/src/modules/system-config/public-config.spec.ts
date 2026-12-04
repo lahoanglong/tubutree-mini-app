@@ -149,6 +149,15 @@ describe('buildPublicConfig — referralShareCardEnabled (trang đích link mờ
   });
 });
 
+describe('buildPublicConfig — webNavUnifiedBackEnabled (một nút lùi ở màn con)', () => {
+  it('mặc định tắt; chỉ boolean true thật mới bật', async () => {
+    expect((await build({})).webNavUnifiedBackEnabled).toBe(false);
+    expect((await build({ 'web.nav_unified_back_enabled': true })).webNavUnifiedBackEnabled).toBe(true);
+    expect((await build({ 'web.nav_unified_back_enabled': 'true' })).webNavUnifiedBackEnabled).toBe(false);
+    expect((await build({ 'web.nav_unified_back_enabled': 1 })).webNavUnifiedBackEnabled).toBe(false);
+  });
+});
+
 describe('buildPublicConfig — returnPackagingNudgeEnabled (gợi ý gửi lại bao bì)', () => {
   it('mặc định tắt; chỉ boolean true thật mới bật', async () => {
     expect((await build({})).returnPackagingNudgeEnabled).toBe(false);

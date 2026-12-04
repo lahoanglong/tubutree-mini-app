@@ -123,6 +123,14 @@ export const FEATURE_FLAGS: FeatureFlag[] = [
     offWarning: 'Khách chưa đăng nhập bấm đặt hàng bị mời đăng nhập như trước, nút Mua ngay dừng ở giỏ. Trang theo dõi và tra cứu đơn đặt không đăng nhập (/don) ngừng mở được với khách; đơn đã đặt vẫn nằm trong hệ thống, nhân viên xem như thường.',
   },
   {
+    key: 'web.nav_unified_back_enabled',
+    label: 'Một nút lùi ở màn con trên web điện thoại',
+    description: 'Ở Sự kiện cộng đồng, khi mở một sự kiện thì điện thoại chỉ còn một nút lùi (về danh sách sự kiện); link mở thẳng một sự kiện vẫn lùi về danh sách. Mini App không đổi.',
+    fallback: false,
+    onWarning: 'Trên điện thoại, màn một sự kiện chỉ còn một nút lùi và địa chỉ trang có thêm ?su-kien=<mã>.',
+    offWarning: 'Màn một sự kiện trở lại như trước: nút lùi của tiêu đề và nút "Sự kiện" cùng hiện.',
+  },
+  {
     key: 'app.mobile_miniapp_redirect_enabled',
     label: 'Tự mở Mini App trên web điện thoại',
     description:

@@ -11,6 +11,7 @@ import { CatalogDiffBoard } from './catalog-diff-board';
 import { ReconcileBoard } from './reconcile-board';
 import { RESTOCK_PLAN_TAB } from './restock-plan-api';
 import { RestockPlanner } from './restock-planner';
+import BackLink from '@/components/back-link';
 
 type StockTab = 'reconcile' | 'plan' | 'catalog';
 
@@ -95,9 +96,9 @@ export default function StockReconcilePage() {
     <main id="admin-main" className="mx-auto w-full max-w-2xl px-4 py-6 text-stone-900 md:max-w-5xl">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h1 className="min-w-0 break-words font-display text-xl font-semibold">{current.title}</h1>
-        <Link href="/admin" className="inline-flex min-h-[44px] items-center text-sm font-medium text-forest-700 underline">
-          ← Về trang quản trị
-        </Link>
+        <BackLink href="/admin" showOnPhone>
+          ← Trang quản trị
+        </BackLink>
       </div>
       <div className="mt-2 flex flex-wrap gap-2" role="group" aria-label="Chọn bảng kho" data-stock-tabs>
         {tabs.map((t) => (
