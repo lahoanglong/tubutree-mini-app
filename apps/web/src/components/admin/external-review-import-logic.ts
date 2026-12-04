@@ -23,7 +23,11 @@ export function parseImportItems(text: string): ParsedImport {
 
 /** Lý do bỏ qua do bộ chặn "ảnh có thể không phải của sản phẩm này": chỉ loại này mới có nút "Đã đối chiếu ảnh". */
 export function needsPhotoCheck(reason: string): boolean {
-  return reason.startsWith('Tin trên sàn gộp nhiều loại hàng') || reason.startsWith('Tin trên sàn có cả hương/loại khác');
+  return (
+    reason.startsWith('Tin trên sàn gộp nhiều loại hàng') ||
+    reason.startsWith('Tin trên sàn có cả hương/loại khác') ||
+    reason.startsWith('Đánh giá có ảnh nhưng thiếu variantLabel')
+  );
 }
 
 export interface SkippedRow {

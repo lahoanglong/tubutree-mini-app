@@ -31,6 +31,7 @@ describe('needsPhotoCheck', () => {
   it('chỉ true với lý do tin gộp / cùng dòng khác loại', () => {
     expect(needsPhotoCheck('Tin trên sàn gộp nhiều loại hàng (Lau sàn): ảnh có thể không phải của "X".')).toBe(true);
     expect(needsPhotoCheck('Tin trên sàn có cả hương/loại khác của sản phẩm này (Bạc hà): ...')).toBe(true);
+    expect(needsPhotoCheck('Đánh giá có ảnh nhưng thiếu variantLabel (rỗng hoặc chỉ dấu phân cách) nên không đối chiếu được ảnh với "X". Thêm variantLabel ...')).toBe(true);
     expect(needsPhotoCheck('Không có sản phẩm "x".')).toBe(false);
     expect(needsPhotoCheck('Trùng mã đánh giá với một dòng trước trong cùng lần nhập.')).toBe(false);
   });
