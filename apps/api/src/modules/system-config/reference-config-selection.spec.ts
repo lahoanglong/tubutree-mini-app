@@ -36,6 +36,7 @@ const APPROVED_LOADED_KEYS = [
     'attendance.heartbeat_stale_min',
     'attendance.late_fine',
     'attendance.late_grace_min',
+    'attendance.location_consent_required',
     'attendance.office_ips',
     'attendance.out_of_range_max_count',
     'attendance.out_of_range_max_min',
