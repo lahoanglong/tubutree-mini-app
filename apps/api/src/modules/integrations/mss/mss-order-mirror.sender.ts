@@ -34,7 +34,7 @@ export interface MirrorRunStats {
   unchanged: number;
 }
 
-type Settle = { status: 'SENT'; orderUpdatedAt: Date; bodyHash: string } | { status: 'UNCHANGED'; orderUpdatedAt: Date } | { status: 'SKIPPED' | 'DEAD'; error: string; httpStatus?: number; orderUpdatedAt?: Date } | { status: 'RETRY'; at: Date; error: string; httpStatus?: number };
+type Settle = { status: 'SENT'; orderUpdatedAt: Date; bodyHash: string | null } | { status: 'UNCHANGED'; orderUpdatedAt: Date } | { status: 'SKIPPED' | 'DEAD'; error: string; httpStatus?: number; orderUpdatedAt?: Date } | { status: 'RETRY'; at: Date; error: string; httpStatus?: number };
 
 /**
  * Gửi bản sao đơn sang MSS (`PUT /orders/{mã}/mirror`) mỗi phút, qua MssClient (ký HMAC, cầu dao `mss-circuit`). Cờ tắt hoặc thiếu biến
@@ -174,11 +174,16 @@ export class MssOrderMirrorSender {
     // Đơn chỉ đổi cột không phản chiếu (mã đẩy Pancake, cờ cần xử lý...): MSS đã có đúng nội dung này, không gửi lại SĐT/địa chỉ.
     if (row.syncedBodyHash === bodyHash) return this.settle(row, { status: 'UNCHANGED', orderUpdatedAt: order.updatedAt });
 
+    // Băm đã lưu nghĩa là "bản MSS giữ sau lần PUT được xác nhận". Từ lúc thử PUT mới, MSS có thể đã nhận bản mới mà ta chưa biết (timeout, 5xx sau commit,
+    // sequence nhích giữa chừng, tiến trình chết): xoá băm, chỉ ghi lại khi PUT xác nhận xong, để đơn đổi ngược về bản cũ không bị coi là "không đổi".
+    if (row.syncedBodyHash) await this.prisma.mssOrderMirrorOutbox.updateMany({ where: { id: row.id, status: 'SENDING' }, data: { syncedBodyHash: null } });
+
     try {
       const res = await this.client.request<{ applied?: unknown }>('PUT', `/orders/${encodeURIComponent(row.orderCode)}/mirror`, { body: json, op: 'PUT orders/mirror', eventId: row.id, bound: true, noCircuit: true });
       // MSS chỉ nhận `sequence` lớn hơn số nó đang giữ. `applied:false` là MSS giữ số bằng/lớn hơn: ghi để thấy, đơn đổi tiếp sẽ gửi số mới.
+      // Không lưu băm: MSS giữ bản khác, đơn đổi tiếp (kể cả đổi ngược) phải được gửi lại.
       if (res.data?.applied === false) this.logger.warn(`MSS không áp bản sao đơn ${row.orderCode} (sequence ${row.sequence} không mới hơn số MSS đang giữ)`);
-      return this.settle(row, { status: 'SENT', orderUpdatedAt: order.updatedAt, bodyHash });
+      return this.settle(row, { status: 'SENT', orderUpdatedAt: order.updatedAt, bodyHash: res.data?.applied === false ? null : bodyHash });
     } catch (err) {
       if (!(err instanceof MssRequestError)) throw err;
       if (BACK_OFF_KINDS.has(err.kind)) {
@@ -208,7 +213,7 @@ export class MssOrderMirrorSender {
       s.status === 'SENT'
         ? { status: 'SENT', sentSequence: row.sequence, sentAt: now, syncedOrderUpdatedAt: s.orderUpdatedAt, syncedBodyHash: s.bodyHash, attempts: 0, lastError: null, lastHttpStatus: 200, claimedAt: null }
         : s.status === 'UNCHANGED'
-          ? { status: 'SENT', syncedOrderUpdatedAt: s.orderUpdatedAt, attempts: 0, lastError: null, claimedAt: null }
+          ? { status: 'SENT', syncedOrderUpdatedAt: s.orderUpdatedAt, attempts: 0, lastError: null, lastHttpStatus: null, claimedAt: null }
           : s.status === 'RETRY'
           ? { status: 'PENDING', attempts, nextAttemptAt: s.at, lastError: s.error, lastHttpStatus: s.httpStatus ?? null, claimedAt: null }
           : { status: s.status, attempts, lastError: s.error, lastHttpStatus: s.httpStatus ?? null, claimedAt: null, ...(s.orderUpdatedAt ? { syncedOrderUpdatedAt: s.orderUpdatedAt } : {}) };

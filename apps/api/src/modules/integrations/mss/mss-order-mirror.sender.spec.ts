@@ -223,4 +223,34 @@ describe('MssOrderMirrorSender: chỉ PUT khi băm đổi (W343e)', () => {
     expect(sel).toHaveProperty('metadata');
     expect((t.prisma.$queryRaw.mock.calls[0]![0] as TemplateStringsArray).join('?')).toContain('"syncedBodyHash"');
   });
+
+  it('thử PUT khi dòng có băm cũ: xoá băm TRƯỚC khi gọi MSS (PUT chưa xác nhận không được coi là bản MSS giữ)', async () => {
+    const t = setup({ rows: [row({ syncedBodyHash: 'cu' })] });
+    const order: string[] = [];
+    t.prisma.mssOrderMirrorOutbox.updateMany.mockImplementation(async (a: { data: Record<string, unknown> }) => {
+      order.push(`db:${String(a.data.status ?? 'clear')}`);
+      return { count: 1 };
+    });
+    t.client.request.mockImplementation(async () => {
+      order.push('http');
+      throw new MssRequestError('timeout', 'timeout');
+    });
+    await t.s.runOnce(NOW);
+    expect(order.slice(0, 2)).toEqual(['db:clear', 'http']);
+    expect(t.prisma.mssOrderMirrorOutbox.updateMany.mock.calls[0]![0]).toMatchObject({ where: { id: 'r1', status: 'SENDING' }, data: { syncedBodyHash: null } });
+  });
+
+  it('MSS trả applied:false: SENT nhưng KHÔNG lưu băm (đơn đổi tiếp phải gửi lại)', async () => {
+    jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+    const t = setup();
+    t.client.request.mockResolvedValue({ status: 200, data: { ok: true, applied: false }, durationMs: 1 });
+    await t.s.runOnce(NOW);
+    expect(firstUpdate(t).data).toMatchObject({ status: 'SENT', syncedBodyHash: null });
+  });
+
+  it('UNCHANGED xoá lastHttpStatus cũ (không để SENT kèm mã lỗi của lần trước)', async () => {
+    const t = setup({ rows: [row({ syncedBodyHash: hashNow() })] });
+    await t.s.runOnce(NOW);
+    expect(firstUpdate(t).data).toMatchObject({ status: 'SENT', lastHttpStatus: null });
+  });
 });
