@@ -74,9 +74,10 @@ export class PackingPhotoCleanupService {
         markCronSkipped('LOCKED');
         return;
       }
-      if (run.value.hitBatchCap) this.logger.warn(`packing_photo_cleanup hết trần số lô, còn việc cho đêm sau: ${JSON.stringify(run.value)}`);
-      else if (run.value.stoppedEarly) this.logger.warn(`packing_photo_cleanup dừng sớm vì công tắc xoá bị tắt giữa lúc chạy (chưa hết việc): ${JSON.stringify(run.value)}`);
-      else this.logger.log(`packing_photo_cleanup ${JSON.stringify(run.value)}`);
+      if (run.value.hitBatchCap || run.value.stoppedEarly) {
+        const why = [run.value.hitBatchCap ? 'hết trần số lô, còn việc cho đêm sau' : '', run.value.stoppedEarly ? 'dừng sớm vì công tắc xoá bị tắt giữa lúc chạy (chưa hết việc)' : ''].filter(Boolean).join('; ');
+        this.logger.warn(`packing_photo_cleanup ${why}: ${JSON.stringify(run.value)}`);
+      } else this.logger.log(`packing_photo_cleanup ${JSON.stringify(run.value)}`);
       if (run.value.failed > 0) {
         // Xoá tệp lỗi (vd. khoá R2 thiếu quyền xoá) phải làm cron đỏ, không để màn sức khoẻ vẫn xanh.
         const line = `Dọn ảnh đóng gói: ${run.value.failed} tệp không xoá được (${run.value.firstError ?? '?'})`;
@@ -147,7 +148,11 @@ export class PackingPhotoCleanupService {
           stats.deleted += res.count;
         }
         if (rows.length < PACKING_CLEANUP_BATCH) break;
-        if (batch === PACKING_CLEANUP_MAX_BATCHES - 1) stats.hitBatchCap = true;
+        if (batch === PACKING_CLEANUP_MAX_BATCHES - 1) {
+          // Lô thứ 50 vừa đầy chưa có nghĩa là còn việc: hỏi thêm một dòng cùng điều kiện (bỏ các dòng xoá lỗi) trước khi báo chạm trần.
+          const more = await this.prisma.packingPhoto.findFirst({ where: failedIds.length ? { ...where, id: { notIn: failedIds } } : where, select: { id: true } });
+          if (more) stats.hitBatchCap = true;
+        }
       }
     }
     return stats;

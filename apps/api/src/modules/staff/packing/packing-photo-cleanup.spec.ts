@@ -1,7 +1,7 @@
 import 'reflect-metadata';
 import { ServiceUnavailableException } from '@nestjs/common';
 import { PACKING_PHOTOS_DAYS_KEY, PACKING_PHOTOS_ENABLED_KEY, PACKING_PHOTOS_PURGE_KEY } from '../../system-config/packing-photos';
-import { PACKING_CLEANUP_BATCH, PACKING_PENDING_MAX_AGE_MS, PackingPhotoCleanupService, packingRetentionDays } from './packing-photo-cleanup.service';
+import { PACKING_CLEANUP_BATCH, PACKING_CLEANUP_MAX_BATCHES, PACKING_PENDING_MAX_AGE_MS, PackingPhotoCleanupService, packingRetentionDays } from './packing-photo-cleanup.service';
 import { PackingStorage } from './packing-storage.service';
 
 const NOW = new Date('2026-12-05T21:50:00Z');
@@ -151,6 +151,7 @@ describe('PackingPhotoCleanupService (TB-88 hạn lưu)', () => {
       if (k === PACKING_PHOTOS_DAYS_KEY) return ++dayReads <= 2 ? 90 : 365;
       return d;
     });
+    (packingPhoto as unknown as { findFirst: jest.Mock }).findFirst = jest.fn(async () => null);
     const cutoffs: number[] = [];
     packingPhoto.findMany.mockImplementation(async (a: { where: { status: string; OR?: Array<{ confirmedAt?: { lt: Date } }> } }) => {
       if (a.where.status === 'PENDING') return [];
@@ -179,10 +180,36 @@ describe('PackingPhotoCleanupService (TB-88 hạn lưu)', () => {
     expect(lines.some((l) => /dừng sớm/i.test(l))).toBe(true);
   });
 
+  it('đúng 50 lô đầy và hết việc: KHÔNG báo hitBatchCap (không còn gì cho đêm sau)', async () => {
+    const all = Array.from({ length: PACKING_CLEANUP_BATCH * PACKING_CLEANUP_MAX_BATCHES }, (_, i) => ({ id: `e${i}`, objectKey: `packing/2026/08/e${i}.jpg` }));
+    const { svc, packingPhoto } = setup({ flags: { [PACKING_PHOTOS_PURGE_KEY]: true }, pending: [], expired: all });
+    const left = new Set(all.map((r) => r.id));
+    packingPhoto.findMany.mockImplementation(async (a: { where: { status: string } }) => (a.where.status === 'PENDING' ? [] : all.filter((r) => left.has(r.id)).slice(0, PACKING_CLEANUP_BATCH)));
+    (packingPhoto as unknown as { findFirst: jest.Mock }).findFirst = jest.fn(async () => (left.size > 0 ? { id: 'x' } : null));
+    packingPhoto.deleteMany.mockImplementation(async (a?: { where: { id: string } }) => {
+      if (a) left.delete(a.where.id);
+      return { count: 1 };
+    });
+    const st = await svc.runOnce(NOW);
+    expect(st.deleted).toBe(all.length);
+    expect(st.hitBatchCap).toBeUndefined();
+  });
+
+  it('tick: có cả hitBatchCap lẫn stoppedEarly thì dòng warn nêu cả hai', async () => {
+    const { svc } = setup({ flags: { [PACKING_PHOTOS_PURGE_KEY]: true } });
+    jest.spyOn(svc, 'runOnce').mockResolvedValue({ purge: true, pendingFound: 5000, expiredFound: 3, deleted: 5003, failed: 0, hitBatchCap: true, stoppedEarly: true });
+    const warn = jest.spyOn((svc as unknown as { logger: { warn: (m: string) => void } }).logger, 'warn').mockImplementation();
+    await svc.tick();
+    const line = warn.mock.calls.map((c) => String(c[0])).join('\n');
+    expect(line).toMatch(/hết trần/);
+    expect(line).toMatch(/dừng sớm/);
+  });
+
   it('hết trần số lô mà còn việc: stats có hitBatchCap, không giả là xong', async () => {
     const rows = Array.from({ length: PACKING_CLEANUP_BATCH }, (_, i) => ({ id: `e${i}`, objectKey: `packing/2026/08/e${i}.jpg` }));
     const { svc, packingPhoto } = setup({ flags: { [PACKING_PHOTOS_PURGE_KEY]: true }, pending: [], expired: rows });
     packingPhoto.findMany.mockImplementation(async (a: { where: { status: string } }) => (a.where.status === 'PENDING' ? [] : rows));
+    (packingPhoto as unknown as { findFirst: jest.Mock }).findFirst = jest.fn(async () => ({ id: 'còn' }));
     const st = await svc.runOnce(NOW);
     expect(st.hitBatchCap).toBe(true);
   });
