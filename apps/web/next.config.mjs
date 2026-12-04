@@ -108,6 +108,9 @@ const nextConfig = {
       ...buildMiniappRedirects(routeMap.routes),
       // Bảng xếp hạng cộng đồng đã bỏ cả ở Mini App; link web cũ đã chia sẻ đi về bảng tin, vĩnh viễn.
       { source: '/cong-dong/xep-hang', destination: '/cong-dong', permanent: true },
+      // Link xem đơn rút gọn trong tin Zalo/email của đơn tài khoản (cờ API `notify.short_order_links`): /d/<mã> -> trang đơn của tôi (cần đăng nhập đúng chủ đơn, như link dài).
+      // Chỉ mã có ký tự an toàn; mã lạ không khớp nên đi tiếp và ra 404. 307 (không vĩnh viễn) để đổi đích sau này không mắc kẹt trong cache của khách.
+      { source: '/d/:code([A-Za-z0-9_-]{1,40})', destination: '/tai-khoan/don-hang/:code', permanent: false },
     ];
   },
   // API đã có `helmet()` (apps/api/src/main.ts) nhưng web (trang khách hàng/admin thấy

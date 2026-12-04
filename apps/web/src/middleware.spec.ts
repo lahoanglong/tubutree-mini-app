@@ -144,6 +144,9 @@ describe('middleware: slug dài vô lý không vào cache trang theo [slug]', ()
   it('route khác đi thẳng', () => {
     expect(visit('tubutree.com', `/ctv/${'a'.repeat(300)}`).status).toBe(200);
     expect(visit('tubutree.com', `/mua-chung/${'a'.repeat(300)}`).status).toBe(200);
+    // /d/<mã> do redirects() của next.config xử lý trước middleware; middleware không chặn và không viết lại nó.
+    expect(visit('tubutree.com', '/d/ABC123').status).toBe(200);
+    expect(rewriteOf(visit('tubutree.com', '/d/ABC123'))).toBeFalsy();
   });
 });
 

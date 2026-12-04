@@ -190,6 +190,14 @@ export const FEATURE_FLAGS: FeatureFlag[] = [
     offWarning: 'Dòng Vận chuyển về lại câu Miễn phí giao hàng cố định như trước (trong vòng khoảng 5 phút). Không dữ liệu nào bị xoá.',
   },
   {
+    key: 'notify.short_order_links',
+    label: 'Link xem đơn rút gọn trong tin Zalo và email',
+    description: 'Đơn của khách có tài khoản: tin Zalo và email gửi link ngắn tubutree.com/d/<mã đơn> thay cho link dài; bấm vào vẫn tới đúng trang đơn (cần đăng nhập đúng chủ đơn). Khách vãng lai không đổi.',
+    fallback: false,
+    onWarning: 'Tin và email gửi từ bây giờ dùng link ngắn. Tin đã gửi trước đó vẫn mở được bằng link dài. Kiểm một đơn thử: mở link /d/<mã> phải về đúng trang đơn.',
+    offWarning: 'Tin và email gửi từ bây giờ lại dùng link dài. Link ngắn đã gửi vẫn mở được.',
+  },
+  {
     key: 'mss.payment_rescue_cancel_enabled',
     label: 'Huỷ đơn chuyển khoản khi MSS báo quá hạn',
     description: 'MSS nhắc khách chuyển khoản và báo Tubu khi đơn quá hạn. Bật thì Tubu huỷ ngay đơn chuyển khoản còn chờ tiền, chưa có khoản nào về và đã qua hạn thanh toán ghi cho khách (mặc định 24 giờ): hoàn kho, mã giảm giá, Điểm Xanh và báo khách một lần như cron tự huỷ.',

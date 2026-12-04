@@ -84,3 +84,33 @@ describe('OrderConfirmEmailService: anh em RESULT_SENT/RESULT_UNKNOWN chặn ema
     expect(factory).not.toHaveBeenCalled();
   });
 });
+
+describe('OrderConfirmEmailService: link xem đơn rút gọn sau cờ notify.short_order_links (W322)', () => {
+  const ORDER = {
+    code: 'TB7K4M',
+    guestTokenHash: null,
+    total: 250_000,
+    paymentMethod: 'COD',
+    paymentStatus: 'PENDING',
+    user: { zaloId: 'zalo_1234567890', phone: '0912345678', mergedIntoId: null },
+    items: [{ productName: 'Nước giặt', variationName: 'Can', quantity: 1, isGift: false }],
+  };
+  const contentWith = async (shortLinks: unknown) => {
+    const config = { get: jest.fn(async (k: string, fb: unknown) => (k === 'notify.short_order_links' ? shortLinks : fb)) } as unknown as SystemConfigService;
+    const env = { get: () => 'unit-secret' } as unknown as ConfigService<Env, true>;
+    const service = new OrderConfirmEmailService({} as unknown as PrismaService, config, env, jest.fn() as unknown as MailTransportFactory);
+    const contentOf = (service as unknown as { contentOf: (t: string, o: typeof ORDER, now: number) => Promise<unknown> }).contentOf.bind(service);
+    return JSON.stringify(await contentOf('order.created', ORDER, Date.now()));
+  };
+
+  it('cờ bật: email của đơn tài khoản dẫn /d/<mã>; tắt, thiếu hay "true" dạng chuỗi: link dài như trước', async () => {
+    const on = await contentWith(true);
+    expect(on).toContain('https://tubutree.com/d/TB7K4M');
+    expect(on).not.toContain('/tai-khoan/don-hang/');
+    for (const v of [false, undefined, 'true']) {
+      const off = await contentWith(v);
+      expect(off).toContain('https://tubutree.com/tai-khoan/don-hang/TB7K4M');
+      expect(off).not.toContain('/d/TB7K4M');
+    }
+  });
+});
