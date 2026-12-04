@@ -200,6 +200,26 @@ describe('ExternalClaimService.submit', () => {
     expect(await none.svc.submit('u1', 'SPXVN0123456789')).toMatchObject({ status: 'REVIEW' });
     expect(none.notifications.notify).not.toHaveBeenCalled();
   });
+  it('TB-55: REVIEW + cờ notify.review_notice_enabled bật: đúng một tin EXTERNAL_POINTS_REVIEW, khoá theo claim; cờ tắt thì không tin', async () => {
+    const on = build({ config: { ...flagOn, 'notify.review_notice_enabled': true }, order: order({ phone: null, phoneMask: null }) });
+    expect(await on.svc.submit('u1', 'SPXVN0123456789')).toMatchObject({ status: 'REVIEW' });
+    expect(on.notifications.notify).toHaveBeenCalledTimes(1);
+    expect(on.notifications.notify).toHaveBeenCalledWith('u1', 'EXTERNAL_POINTS_REVIEW', { code: 'SPX*********789' }, { dedupeKey: expect.stringMatching(/^ext-review:.+/) });
+    const off = build({ config: flagOn, order: order({ phone: null, phoneMask: null }) });
+    await off.svc.submit('u1', 'SPXVN0123456789');
+    expect(off.notifications.notify).not.toHaveBeenCalled();
+    const asFalse = build({ config: { ...flagOn, 'notify.review_notice_enabled': 'true' }, order: order({ phone: null, phoneMask: null }) });
+    await asFalse.svc.submit('u1', 'SPXVN0123456789');
+    expect(asFalse.notifications.notify).not.toHaveBeenCalled();
+  });
+  it('TB-55: gửi tin REVIEW lỗi không làm hỏng lượt gửi mã; đơn PENDING vẫn chỉ gửi tin PENDING', async () => {
+    const bad = build({ config: { ...flagOn, 'notify.review_notice_enabled': true }, order: order({ phone: null, phoneMask: null }) });
+    bad.notifications.notify.mockRejectedValue(new Error('queue down'));
+    expect(await bad.svc.submit('u1', 'SPXVN0123456789')).toMatchObject({ status: 'REVIEW' });
+    const pend = build({ config: { ...flagOn, 'notify.review_notice_enabled': true }, order: order() });
+    await pend.svc.submit('u1', 'SPXVN0123456789');
+    expect(pend.notifications.notify.mock.calls.map((c: unknown[]) => c[1])).toEqual(['EXTERNAL_POINTS_PENDING']);
+  });
   it('thành công: gửi EXTERNAL_POINTS_PENDING với dedupeKey theo claim', async () => {
     const { svc, notifications } = build({ config: flagOn, order: order() });
     await svc.submit('u1', 'SPXVN0123456789');

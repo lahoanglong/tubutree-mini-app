@@ -41,6 +41,8 @@ describe('validateAdminConfigValue', () => {
   });
 
   it('cổng đồng ý tin khuyến mãi (TB-07): chỉ nhận boolean (máy chủ đọc đúng true, "true"/1 sẽ lặng lẽ thành tắt)', () => {
+    ok('notify.review_notice_enabled', true);
+    bad('notify.review_notice_enabled', 'true');
     ok('notify.cards_enabled', true);
     ok('notify.cards_enabled', false);
     bad('notify.cards_enabled', 'true');
