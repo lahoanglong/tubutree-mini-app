@@ -360,6 +360,7 @@ const RULES: Record<string, (key: string, v: unknown) => void> = {
   [MINI_NUMERIC_SETTINGS.globalBudget.key]: (k, v) => assertIntInRange(k, v, MINI_NUMERIC_SETTINGS.globalBudget.min, MINI_NUMERIC_SETTINGS.globalBudget.max, 'Điểm Xanh/ngày'),
   [MINI_NUMERIC_SETTINGS.minAccountAgeHours.key]: (k, v) => assertIntInRange(k, v, MINI_NUMERIC_SETTINGS.minAccountAgeHours.min, MINI_NUMERIC_SETTINGS.minAccountAgeHours.max, 'giờ'),
   'notify.proactive_cap_enabled': assertBoolean,
+  'notify.cards_enabled': assertBoolean,
   'notify.proactive_per_day': (k, v) => assertIntInRange(k, v, 1, 10, 'tin'),
   'notify.proactive_per_week': (k, v) => assertIntInRange(k, v, 1, 50, 'tin'),
   'notify.order_email_fallback_enabled': assertBoolean,

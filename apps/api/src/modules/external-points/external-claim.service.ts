@@ -818,7 +818,7 @@ export class ExternalClaimService {
   async notifyPending(userId: string, c: CreatedClaim): Promise<void> {
     if (c.state !== 'PENDING') return;
     try {
-      await this.notifications.notify(userId, 'EXTERNAL_POINTS_PENDING', { points: formatPoints(c.points), code: c.maskedCode }, { dedupeKey: `ext-pending:${c.claimId}` });
+      await this.notifications.notify(userId, 'EXTERNAL_POINTS_PENDING', { points: formatPoints(c.points), code: c.maskedCode }, { dedupeKey: `ext-pending:${c.claimId}`, card: { expectedDate: c.expectedCreditAt } });
     } catch (err) {
       this.logger.warn(`Gửi EXTERNAL_POINTS_PENDING lỗi claim=${c.claimId}: ${err instanceof Error ? err.message : err}`);
     }

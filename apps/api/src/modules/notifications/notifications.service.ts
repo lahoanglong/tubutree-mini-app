@@ -2,6 +2,7 @@ import { safeErrorText } from '../../common/prisma-log-safe';
 import { canonicalUserId } from '../external-points/external-claim-audit';
 import { Inject, Injectable, Logger, Optional } from '@nestjs/common';
 import { znsTemplateData } from './notification-variables';
+import { buildNotificationCard, loadCardsEnabled } from './notification-card';
 import { InjectQueue } from '@nestjs/bullmq';
 import type { Queue } from 'bullmq';
 import type { Prisma } from '@prisma/client';
@@ -195,6 +196,9 @@ export type ZnsDeliveryOutcome = 'SENT' | 'RETRY' | 'FAILED' | 'SKIPPED';
 /** Kết quả gửi ZNS đã hoãn: NO_PHONE / PREFS = không có ZNS nào đi, đường lui chuyển sang email xác nhận đơn. */
 export type HeldZnsOutcome = 'DISPATCHED' | 'DUPLICATE' | 'NO_PHONE' | 'PREFS';
 
+/** Gợi ý dựng thẻ ngoài `data` (không đi vào thân tin hay payload.data): ngày dự kiến cộng điểm của tin điểm đang chờ. */
+export type CardHints = { expectedDate?: Date | string | null };
+
 /**
  * Gửi thông báo theo template code (Build Spec §4.10, §11).
  * Tra NotificationTemplate → gửi qua kênh tương ứng (ZNS/INAPP) → ghi NotificationLog.
@@ -237,7 +241,7 @@ export class NotificationsService {
     toUserId: string,
     templateCode: string,
     data: Record<string, string>,
-    opts: { dedupeKey?: string; dedupeWithinMs?: number; znsTemplateId?: string; retryZns?: boolean; inAppOnly?: boolean } = {},
+    opts: { dedupeKey?: string; dedupeWithinMs?: number; znsTemplateId?: string; retryZns?: boolean; inAppOnly?: boolean; card?: CardHints } = {},
   ): Promise<void> {
     // Chữ tự do do người vận hành gõ (reason, note, detail, message) không mang số điện thoại tới khách (in-app, ZNS và nhật ký tin).
     data = maskFreeTextForCustomer(templateCode, data);
@@ -278,6 +282,10 @@ export class NotificationsService {
       this.logger.warn(`Thiếu NotificationTemplate "${templateCode}" — đã gửi nội dung mặc định.`);
     }
     const body = tpl ? this.render(tpl.bodyTemplate, data) : MISSING_TEMPLATE_BODY;
+    // TB-53: cờ notify.cards_enabled (mặc định tắt). Tắt: payload y hệt cũ (không có khoá `card`). Bật: thẻ dữ liệu của tin điểm/tin đơn
+    // dựng từ chính các chuỗi đã dùng cho thân tin; mẫu không có thẻ hay giá trị lạ thì không thêm gì.
+    const card = znsOnly || !(await loadCardsEnabled(this.config)) ? null : buildNotificationCard(templateCode, data, opts.card);
+    const cardPart = card ? { card } : {};
     const inAppLog = znsOnly
       ? null
       : dedupeKey
@@ -286,11 +294,11 @@ export class NotificationsService {
           const seen = await tx.notificationLog.findFirst({ where: this.dedupeWhere(dedupeIds, dedupeKey, withinMs), select: { id: true } });
           if (seen) return null;
           return tx.notificationLog.create({
-            data: { userId, templateCode, channel: 'INAPP', payload: { body, data, dedupeKey }, status: 'SENT' },
+            data: { userId, templateCode, channel: 'INAPP', payload: { body, data, dedupeKey, ...cardPart }, status: 'SENT' },
           });
         })
       : await this.prisma.notificationLog.create({
-          data: { userId, templateCode, channel: 'INAPP', payload: { body, data }, status: 'SENT' },
+          data: { userId, templateCode, channel: 'INAPP', payload: { body, data, ...cardPart }, status: 'SENT' },
         });
     if (!inAppLog && !znsOnly) {
       this.logger.debug(`Bỏ qua ${templateCode} cho ${userId}: đã gửi tin cho sự kiện này.`);
@@ -414,7 +422,7 @@ export class NotificationsService {
     userId: string,
     templateCode: string,
     data: Record<string, string>,
-    opts?: { dedupeKey?: string; dedupeWithinMs?: number; znsTemplateId?: string; retryZns?: boolean },
+    opts?: { dedupeKey?: string; dedupeWithinMs?: number; znsTemplateId?: string; retryZns?: boolean; card?: CardHints },
     context?: string,
   ): Promise<boolean> {
     try {
