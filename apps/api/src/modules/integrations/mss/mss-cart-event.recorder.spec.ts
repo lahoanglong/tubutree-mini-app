@@ -136,6 +136,23 @@ describe('MssCartEventRecorder.onCartAbandonReminded', () => {
     expect(prisma.accountDeletionRequest.findFirst).toHaveBeenCalledTimes(1);
   });
 
+  it('TB-17: cờ tắt, khách cũ chưa có mốc khuyến mãi: payload giữ nguyên nhưng ghi cảnh báo dùng mốc thay thế (notifyOrderZaloAt, rồi now); có mốc thì không cảnh báo', async () => {
+    const warn = jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+    const a = setup({ user: { ...okUser, notifyPromoAt: null }, requireConfirmed: false });
+    await expect(a.recorder.onCartAbandonReminded(input(), NOW)).resolves.toBe('recorded');
+    const row = (a.tx.mssCartEvent.createMany.mock.calls[0] as unknown as [{ data: Record<string, unknown>[] }])[0].data[0]!;
+    expect(JSON.stringify(row.body)).toContain('2026-11-02T'); // consent.at = notifyOrderZaloAt (02/11) như cũ, không phải mốc khuyến mãi 01/11
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining('source=order_zalo'));
+    warn.mockClear();
+    const b = setup({ user: { ...okUser, notifyPromoAt: null, notifyOrderZaloAt: null }, requireConfirmed: false });
+    await b.recorder.onCartAbandonReminded(input(), NOW);
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining('source=now'));
+    warn.mockClear();
+    const c = setup({ user: okUser, requireConfirmed: false });
+    await c.recorder.onCartAbandonReminded(input(), NOW);
+    expect(warn).not.toHaveBeenCalled();
+  });
+
   it('cổng đồng ý TB-07: cờ bật mà khách chưa có mốc khuyến mãi → no_consent, không ghi; cờ tắt vẫn ghi như cũ; có mốc thì ghi', async () => {
     const noMark = { ...okUser, notifyPromoAt: null };
     const on = setup({ user: noMark, requireConfirmed: true });

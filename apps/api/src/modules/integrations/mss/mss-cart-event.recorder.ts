@@ -5,6 +5,7 @@ import { PrismaService } from '../../../prisma/prisma.service';
 import { MssHealthService } from './mss-health.service';
 import { buildCartAbandonedBody, MssCartBodyError } from './mss-cart-event-body';
 import {
+  cartConsentAtSource,
   cartConsentOf,
   cartConsentSource,
   cartDedupeSince,
@@ -93,6 +94,9 @@ export class MssCartEventRecorder {
     const consent = cartConsentOf(user, now, await loadPromoRequireConfirmed(this.config));
     if (typeof consent === 'string') return consent;
     if (await hasPendingDeletionRequest(this.prisma, input.userId)) return 'deletion_pending';
+    // TB-17: payload giữ nguyên, nhưng mỗi lần phải dùng mốc thay thế cho consent.at (khách cũ chưa có mốc khuyến mãi) thì ghi cảnh báo để thấy quy mô.
+    const atSource = cartConsentAtSource(user);
+    if (atSource !== 'promo') this.logger.warn(`mss_cart_consent_at_fallback user=${input.userId} source=${atSource}: khách chưa có notifyPromoAt, consent.at dùng mốc thay thế`);
 
     const tpl = await this.prisma.notificationTemplate.findUnique({ where: { code: CART_ABANDONED_TEMPLATE }, select: { channel: true, zaloTemplateId: true } });
     if (tpl?.channel === 'ZNS' && tpl.zaloTemplateId) return 'zns_channel';

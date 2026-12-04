@@ -93,6 +93,16 @@ export function cartConsentOf(user: MssCartConsentUser, now: Date, requireConfir
 }
 
 /**
+ * Mốc dùng cho `consent.at` của nhắc giỏ: `promo` (đúng mốc đồng ý khuyến mãi), hoặc mốc THAY THẾ khi khách cũ chưa có `notifyPromoAt`:
+ * `order_zalo` (mốc đồng ý tin đơn Zalo, là đồng ý KHÁC) hay `now` (lúc ghi). Hai mốc thay thế bị log cảnh báo ở nơi ghi (TB-17); cờ
+ * notify.promo_require_confirmed_enabled bật thì không bao giờ tới đây vì cartConsentOf đã chặn.
+ */
+export function cartConsentAtSource(user: Pick<MssCartConsentUser, 'notifyPromoAt' | 'notifyOrderZaloAt'>): 'promo' | 'order_zalo' | 'now' {
+  if (user.notifyPromoAt) return 'promo';
+  return user.notifyOrderZaloAt ? 'order_zalo' : 'now';
+}
+
+/**
  * `consent.source` (≤ 40 ký tự): nơi khách đồng ý tin đơn qua Zalo. `checkout` tách theo nền tảng của đơn gần nhất; cài đặt tài khoản và
  * chi tiết đơn gộp là `account`.
  */

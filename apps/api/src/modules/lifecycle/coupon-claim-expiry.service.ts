@@ -1,8 +1,10 @@
 import { Injectable, Logger } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
 import { Cron } from '@nestjs/schedule';
 import { PrismaService } from '../../prisma/prisma.service';
 import { SystemConfigService } from '../system-config/system-config.service';
 import { NotificationsService } from '../notifications/notifications.service';
+import { loadPromoRequireConfirmed } from '../notifications/notification-categories';
 import { CRON_TZ } from '../../common/cron-tz';
 import { SIGNED_IN_ACTIVE_USER_SQL } from '../../common/real-user';
 import { formatVnDate } from '../../common/vn-time';
@@ -82,6 +84,9 @@ export class CouponClaimExpiryService {
     let due = 0;
     let sent = 0;
     let cursor = '';
+    // TB-17: cờ notify.promo_require_confirmed_enabled bật thì chỉ nhắc khách đã có mốc đồng ý khuyến mãi; tắt thì đoạn này rỗng (truy vấn y hệt cũ).
+    const requireConfirmed = await loadPromoRequireConfirmed(this.config);
+    const consentSql = requireConfirmed ? Prisma.sql`AND u."notifyPromoAt" IS NOT NULL` : Prisma.empty;
     for (let page = 0; page < CouponClaimExpiryService.MAX_PAGES; page++) {
       const rows = await this.prisma.$queryRaw<DueClaim[]>`
         SELECT cc.id, cc."couponId", cc."userId", c.code, c."endAt"
@@ -98,7 +103,7 @@ export class CouponClaimExpiryService {
           -- Chỉ tài khoản đã đăng nhập thật (có chuông trong app); tài khoản guest_ không thấy tin.
           -- Đã gộp vào tài khoản khác hoặc đã tắt tin khuyến mãi (VOUCHER_EXPIRING thuộc nhóm PROMO): notify() bỏ qua nên không bao giờ có tin, mà dòng cũng không bao giờ "đã nhắc",
           -- nên chúng chiếm mãi chỗ trong 2.000 dòng/lượt và dồn khách còn lại ra ngoài.
-          AND EXISTS (SELECT 1 FROM users u WHERE u.id = cc."userId" AND ${SIGNED_IN_ACTIVE_USER_SQL} AND u."mergedIntoId" IS NULL AND u."notifyPromo" = true)
+          AND EXISTS (SELECT 1 FROM users u WHERE u.id = cc."userId" AND ${SIGNED_IN_ACTIVE_USER_SQL} AND u."mergedIntoId" IS NULL AND u."notifyPromo" = true ${consentSql})
           -- Cặp đã được nhắc (dedupeKey của tin trong app) thì bỏ khỏi truy vấn, nếu không mỗi lượt cron đọc lại đúng 2.000 dòng đầu và dòng thứ 2.001 trở đi không bao giờ tới lượt.
           -- Hai NOT EXISTS riêng, không gộp bằng OR: OR giữa cột và truy vấn con khiến Postgres không dùng được index của notification_logs.
           AND NOT EXISTS (
