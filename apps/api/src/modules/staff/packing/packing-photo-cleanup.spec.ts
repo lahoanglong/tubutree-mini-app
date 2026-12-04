@@ -18,7 +18,7 @@ function setup(opts: { flags?: Record<string, unknown>; pending?: Array<{ id: st
       where.push(w);
       return w.status === 'PENDING' ? pending : expired;
     }),
-    deleteMany: jest.fn(async () => ({ count: 1 })),
+    deleteMany: jest.fn(async (_a?: { where: { id: string } }) => ({ count: 1 })),
   };
   const prisma = { packingPhoto, $queryRaw: jest.fn(async () => [{ locked: true }]), $executeRaw: jest.fn(async () => 1) };
   const storage = new PackingStorage({ get: (k: string) => FULL[k] ?? '' } as never);
@@ -79,6 +79,25 @@ describe('PackingPhotoCleanupService (TB-88 hạn lưu)', () => {
     const { svc, packingPhoto } = setup({ flags: { [PACKING_PHOTOS_PURGE_KEY]: true }, deleteFails: new Set(['packing/2026/12/p1.jpg']) });
     expect(await svc.runOnce(NOW)).toMatchObject({ deleted: 1, failed: 1 });
     expect(packingPhoto.deleteMany).toHaveBeenCalledTimes(1);
+  });
+
+  it('tồn đọng > 1 lô: lặp lô tới khi hết, dòng xoá lỗi không chặn lô sau', async () => {
+    const mk = (n: number) => Array.from({ length: n }, (_, i) => ({ id: `e${i}`, objectKey: `packing/2026/08/e${i}.jpg` }));
+    const all = mk(PACKING_CLEANUP_BATCH + 30);
+    const { svc, packingPhoto } = setup({ flags: { [PACKING_PHOTOS_PURGE_KEY]: true }, pending: [], expired: all, deleteFails: new Set(['packing/2026/08/e0.jpg']) });
+    const left = new Set(all.map((r) => r.id));
+    packingPhoto.findMany.mockImplementation(async (a: { where: { status: string; id?: { notIn: string[] } } }) => {
+      if (a.where.status === 'PENDING') return [];
+      const skip = new Set(a.where.id?.notIn ?? []);
+      return all.filter((r) => left.has(r.id) && !skip.has(r.id)).slice(0, PACKING_CLEANUP_BATCH);
+    });
+    packingPhoto.deleteMany.mockImplementation(async (a: { where: { id: string } }) => {
+      left.delete(a.where.id);
+      return { count: 1 };
+    });
+    const st = await svc.runOnce(NOW);
+    expect(st).toMatchObject({ deleted: all.length - 1, failed: 1, firstError: 'r2 down' });
+    expect(left.size).toBe(1);
   });
 
   it('dòng đã đổi trạng thái giữa chừng (PENDING → UPLOADED): deleteMany lọc theo trạng thái nên không xoá nhầm', async () => {

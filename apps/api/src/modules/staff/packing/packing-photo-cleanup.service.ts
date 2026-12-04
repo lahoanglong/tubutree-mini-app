@@ -2,7 +2,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import { Cron } from '@nestjs/schedule';
 import { CRON_TZ } from '../../../common/cron-tz';
 import { runExclusive } from '../../../common/cron-leader/run-exclusive';
-import { markCronSkipped, TrackCron } from '../../../common/cron-run/track-cron';
+import { markCronSkipped, noteCronError, TrackCron } from '../../../common/cron-run/track-cron';
 import { PrismaService } from '../../../prisma/prisma.service';
 import { PACKING_PHOTOS_DAYS_KEY, PACKING_PHOTOS_ENABLED_KEY, PACKING_PHOTOS_PURGE_KEY } from '../../system-config/packing-photos';
 import { SystemConfigService } from '../../system-config/system-config.service';
@@ -13,6 +13,8 @@ export const PACKING_PHOTOS_MIN_DAYS = 30;
 /** Ảnh tải lên dở (xin URL nhưng không bao giờ xác nhận) quá chừng này thì dọn. */
 export const PACKING_PENDING_MAX_AGE_MS = 24 * 3_600_000;
 export const PACKING_CLEANUP_BATCH = 100;
+/** Trần số lô mỗi loại mỗi đêm (5.000 dòng): đủ gỡ tồn đọng mà không giữ khoá cron quá lâu. */
+export const PACKING_CLEANUP_MAX_BATCHES = 50;
 const DAY_MS = 24 * 3_600_000;
 
 export interface PackingCleanupStats {
@@ -21,6 +23,7 @@ export interface PackingCleanupStats {
   expiredFound: number;
   deleted: number;
   failed: number;
+  firstError?: string;
 }
 
 /** Số ngày giữ đọc từ cấu hình, kẹp xuống sàn 30: lỡ đặt 0/1 ngày thì không xoá sạch ảnh ngay đêm sau. Rác/không phải số: mặc định 90. */
@@ -66,6 +69,12 @@ export class PackingPhotoCleanupService {
         return;
       }
       this.logger.log(`packing_photo_cleanup ${JSON.stringify(run.value)}`);
+      if (run.value.failed > 0) {
+        // Xoá tệp lỗi (vd. khoá R2 thiếu quyền xoá) phải làm cron đỏ, không để màn sức khoẻ vẫn xanh.
+        const line = `Dọn ảnh đóng gói: ${run.value.failed} tệp không xoá được (${run.value.firstError ?? '?'})`;
+        this.logger.error(line);
+        noteCronError(line);
+      }
     } catch (err) {
       this.logger.error(`Dọn ảnh đóng gói lỗi: ${err instanceof Error ? err.message : String(err)}`);
     } finally {
@@ -86,18 +95,30 @@ export class PackingPhotoCleanupService {
       return stats;
     }
     for (const [where, field] of [[pendingWhere, 'pendingFound'], [expiredWhere, 'expiredFound']] as const) {
-      const rows = await this.prisma.packingPhoto.findMany({ where, orderBy: { createdAt: 'asc' }, take: PACKING_CLEANUP_BATCH, select: { id: true, objectKey: true } });
-      stats[field] = rows.length;
-      for (const row of rows) {
-        try {
-          await this.storage.delete(row.objectKey);
-        } catch {
-          stats.failed++;
-          continue;
+      const failedIds: string[] = [];
+      for (let batch = 0; batch < PACKING_CLEANUP_MAX_BATCHES; batch++) {
+        // Dòng xoá tệp lỗi được loại khỏi lô sau, để một dòng hỏng không chặn các dòng phía sau.
+        const rows = await this.prisma.packingPhoto.findMany({
+          where: failedIds.length ? { ...where, id: { notIn: failedIds } } : where,
+          orderBy: { createdAt: 'asc' },
+          take: PACKING_CLEANUP_BATCH,
+          select: { id: true, objectKey: true },
+        });
+        stats[field] += rows.length;
+        for (const row of rows) {
+          try {
+            await this.storage.delete(row.objectKey);
+          } catch (err) {
+            stats.failed++;
+            failedIds.push(row.id);
+            stats.firstError ??= err instanceof Error ? err.message : String(err);
+            continue;
+          }
+          // Chỉ xoá khi dòng vẫn ở đúng trạng thái đã chọn (đã xác nhận giữa chừng thì giữ).
+          const res = await this.prisma.packingPhoto.deleteMany({ where: { id: row.id, status: where.status } });
+          stats.deleted += res.count;
         }
-        // Chỉ xoá khi dòng vẫn ở đúng trạng thái đã chọn (đã xác nhận giữa chừng thì giữ).
-        const res = await this.prisma.packingPhoto.deleteMany({ where: { id: row.id, status: where.status } });
-        stats.deleted += res.count;
+        if (rows.length < PACKING_CLEANUP_BATCH) break;
       }
     }
     return stats;
