@@ -15,7 +15,8 @@ import { Button } from '@/components/mini/button';
 import { IconButton } from '@/components/mini/icon-button';
 import { SectionHeader } from '@/components/mini/section-header';
 import { Sheet } from '@/components/ui/sheet';
-import { QrCode } from '@/components/ui/qr-code';
+import { SharePoster } from '@/components/affiliate/share-poster';
+import { useActionLock } from '@/components/affiliate/use-action-lock';
 import { useAuth } from '@/lib/auth-context';
 import { useAuthPhase } from '@/lib/auth-phase';
 import { coreHttp } from '@/lib/core-http';
@@ -147,6 +148,7 @@ function BrandShareSheet({
 }) {
   const [note, setNote] = useState<Note>(null);
   const offer = useWelcomeOffer(open);
+  const lock = useActionLock();
   if (!open) return null;
 
   // Mã giới thiệu đi cùng cả link sao chép lẫn nút chia sẻ, nếu không CTV mất hoa hồng khi khách mở từ nút chia sẻ.
@@ -171,8 +173,9 @@ function BrandShareSheet({
 
   return (
     <Sheet open onClose={onClose} title="Chia sẻ thương hiệu" size="auto">
-      <div className="mb-3 flex justify-center">
-        <QrCode value={url} />
+      {/* Ảnh có QR như bảng chia sẻ của Mini App; không vẽ được ảnh thì SharePoster tự rơi về QR thường của cùng link. */}
+      <div className="mb-3">
+        <SharePoster input={{ kind: 'store', title: name, path: `/brand/${slug}`, referralCode }} lock={lock} onNote={setNote} />
       </div>
       <p className="mb-3 break-all text-center text-xs text-stone-600">{url}</p>
       <div className="mb-3 flex flex-col gap-2">
