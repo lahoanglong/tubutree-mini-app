@@ -8,6 +8,7 @@ import { makeRewardCatalog } from '@/components/loyalty/reward-fixtures';
 import { EMPTY_DRAFT, loadDraft, loadPointsNav, markResume, markSubmitted, peekResume, saveDraft, saveReturn, takeSubmitted, type WasteWizardDraft } from '@/lib/recycle-wizard';
 import { ApiError } from '@/lib/client-api';
 import { makeRequestDetail, makeWasteMe, makeWastePoint } from './recycle-fixtures';
+import { METHOD_LABELS } from './recycle-labels';
 
 // Chép ý recycle-new.spec.tsx (Mini App, §4.2, §4.3, §15.2, §16.1): chọn món, ước tính debounce, chọn cách giao, cam kết,
 // tạo yêu cầu với Idempotency-Key. Khác Mini App: nháp nằm trong sessionStorage, không có "Nhanh nhất" vì web không xin
