@@ -19,6 +19,8 @@ const mocks = vi.hoisted(() => ({
   authStatus: 'authenticated',
   subscribeDiscountPct: 0.12 as number | undefined,
   refillFirst: false,
+  flashSales: [] as object[],
+  cart: { items: [] as object[], itemCount: 0 },
 }));
 vi.mock('../utils/features', async (importOriginal) => ({ ...(await importOriginal<Record<string, unknown>>()), SUBSCRIPTIONS_IN_MINIAPP: true }));
 vi.mock('zmp-ui', async (importOriginal) => ({
@@ -34,8 +36,8 @@ vi.mock('../services/shop-api', () => ({
   fetchForYou: mocks.fetchForYou,
   fetchPurchasedItems: mocks.fetchPurchasedItems,
   fetchReviews: vi.fn().mockResolvedValue({ count: 0, average: 0, items: [] }),
-  fetchActiveFlashSales: vi.fn().mockResolvedValue([]),
-  getCart: vi.fn().mockResolvedValue({ items: [], itemCount: 0 }),
+  fetchActiveFlashSales: () => Promise.resolve(mocks.flashSales),
+  getCart: () => Promise.resolve(mocks.cart),
   addToCart: mocks.addToCart,
 }));
 vi.mock('@tubutree/app-core/api/product-questions', async (importOriginal) => ({
@@ -144,6 +146,8 @@ describe('ProductDetailPage — sắp xếp thông tin trang sản phẩm (tubu-
     mocks.addToCart.mockResolvedValue({ items: [], itemCount: 1 });
     mocks.fetchRefillPair.mockResolvedValue({});
     mocks.refillFirst = false;
+    mocks.flashSales = [];
+    mocks.cart = { items: [], itemCount: 0 };
   });
   afterEach(() => {
     mocks.authStatus = 'authenticated';
@@ -319,6 +323,36 @@ describe('ProductDetailPage — sắp xếp thông tin trang sản phẩm (tubu-
       renderPdp();
       expect(await openRefill()).toHaveTextContent('Chọn túi Refill 10L');
       expect(mocks.fetchPurchasedItems).toHaveBeenCalledTimes(1);
+    });
+
+    describe('gói đang Giờ vàng (tubu-w386e): thẻ chỉ ghi giá Giờ vàng khi thêm 1 gói còn vừa suất', () => {
+      const PACK_FLASH = { itemId: 'f-pack', productId: 'p-refill', productSlug: REFILL.slug, productName: REFILL.name, thumbnail: null, variationId: 'v-refill', retailPrice: 890_000, flashPrice: 690_000, perUserLimit: 1, quota: 10, soldCount: 0, endAt: new Date(Date.now() + 2 * 3_600_000).toISOString() };
+      const setup = () => {
+        mocks.refillFirst = true;
+        mocks.fetchProduct.mockResolvedValue(product(BOTTLE));
+        mocks.fetchRefillPair.mockResolvedValue({ p1: REFILL });
+        mocks.flashSales = [PACK_FLASH];
+      };
+
+      it('giỏ chưa có gói: 690.000đ', async () => {
+        setup();
+        renderPdp();
+        const card = await openRefill();
+        await waitFor(() => expect(card).toHaveTextContent('690.000đ'));
+        expect(within(card).getByTestId('pdp-refill-add').getAttribute('aria-label')).toContain('690.000đ');
+      });
+
+      it('giỏ đã có 1 gói (suất 1): thêm 1 làm cả dòng mất giá Giờ vàng, thẻ ghi số giỏ tăng thật 1.090.000đ kèm câu nhắc', async () => {
+        setup();
+        mocks.cart = { items: [{ id: 'c1', variationId: 'v-refill', quantity: 1 }], itemCount: 1 };
+        renderPdp();
+        const card = await openRefill();
+        await waitFor(() => expect(card).toHaveTextContent('1.090.000đ'));
+        expect(card.textContent).not.toContain('690.000đ');
+        expect(card.textContent).not.toContain('tiết kiệm');
+        expect(within(card).getByTestId('pdp-refill-note')).toHaveTextContent('Giỏ đã có 1. Thêm 1 thì cả 2 sản phẩm tính giá thường.');
+        expect(within(card).getByTestId('pdp-refill-add').getAttribute('aria-label')).toContain('1.090.000đ');
+      });
     });
 
     it('cờ tắt: không hỏi cặp, không có thẻ', async () => {

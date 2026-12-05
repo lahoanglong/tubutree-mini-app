@@ -7,7 +7,7 @@ const mocks = vi.hoisted(() => ({ getFlashAllowance: vi.fn(), phase: 'authentica
 vi.mock('@/lib/shop-client', () => ({ getFlashAllowance: mocks.getFlashAllowance }));
 vi.mock('@/lib/auth-phase', () => ({ useAuthPhase: () => mocks.phase }));
 
-import { useFlashAllowance } from './use-flash-allowance';
+import { useFlashAllowance, useFlashAllowanceKnown } from './use-flash-allowance';
 
 const FLASH = [
   { itemId: 'fi1', variationId: 'v1', productSlug: 'p', flashPrice: 26_000 },
@@ -82,5 +82,67 @@ describe('useFlashAllowance (web)', () => {
     await flush();
     expect(mocks.getFlashAllowance).toHaveBeenCalled();
     expect(latest).toBe(FLASH);
+  });
+});
+
+let knownNow: boolean | null = null;
+function KnownProbe({ flash, variationIds }: { flash: typeof FLASH | undefined; variationIds: string[] }) {
+  knownNow = useFlashAllowanceKnown(flash, variationIds);
+  return null;
+}
+
+describe('useFlashAllowanceKnown', () => {
+  let probes: Rendered[] = [];
+  const known = (flash: typeof FLASH | undefined = FLASH, ids = ['v1']) => {
+    const r = render(<KnownProbe flash={flash} variationIds={ids} />);
+    probes.push(r);
+    return r;
+  };
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mocks.phase = 'authenticated';
+    knownNow = null;
+  });
+  afterEach(() => {
+    probes.forEach((m) => m.unmount());
+    probes = [];
+  });
+
+  it('đã đăng nhập: false khi request chưa về, true khi về thành công', async () => {
+    let done!: (v: unknown) => void;
+    mocks.getFlashAllowance.mockReturnValue(new Promise((r) => (done = r)));
+    known();
+    await flush();
+    expect(knownNow).toBe(false);
+    done({ items: { fi1: { perUserLeft: 1, allowance: 1 } } });
+    await flush();
+    expect(knownNow).toBe(true);
+  });
+
+  it('request lỗi: vẫn false (chưa biết suất thì không hứa giá Giờ vàng)', async () => {
+    mocks.getFlashAllowance.mockRejectedValue(new Error('404'));
+    known();
+    await flush();
+    expect(mocks.getFlashAllowance).toHaveBeenCalled();
+    expect(knownNow).toBe(false);
+  });
+
+  it.each(['guest', 'loading', 'unavailable'])('phiên %s: true, không có gì để chờ và không gọi', async (phase) => {
+    mocks.phase = phase;
+    known();
+    await flush();
+    expect(knownNow).toBe(true);
+    expect(mocks.getFlashAllowance).not.toHaveBeenCalled();
+  });
+
+  it('không có suất nào thuộc phân loại đang vẽ: true, không gọi', async () => {
+    known(FLASH, ['v-khac']);
+    await flush();
+    expect(knownNow).toBe(true);
+    known([]);
+    await flush();
+    expect(knownNow).toBe(true);
+    expect(mocks.getFlashAllowance).not.toHaveBeenCalled();
   });
 });

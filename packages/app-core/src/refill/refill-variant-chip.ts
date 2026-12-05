@@ -3,7 +3,7 @@ import { vnd } from '../commerce/money';
 import { isFlashRunning, type FlashPriceItem } from '../flash-price';
 import { serverNow } from '../server-clock';
 import type { RefillOfferDTO } from './refill-api';
-import { pdpRefillOffer, refillSavingCopy, type PdpRefillOfferView } from './refill-saving';
+import { pdpRefillOffer, refillCardView, refillSavingCopy, type PdpRefillOfferView } from './refill-saving';
 
 /**
  * Chip "Túi Refill 1L" / "Can Refill 10L" chung hàng chọn Loại ở trang chi tiết chai (W301/R1, "biến thể ảo" ở lớp hiển thị).
@@ -82,8 +82,10 @@ export function pdpRefillVariantChip(
   offer: RefillOfferDTO | null | undefined,
   opts: { flash?: boolean; packFlashPrice?: number | null } = {},
 ): RefillVariantChip | null {
-  const view = pdpRefillOffer(bottle, offer, opts);
-  if (!view || !offer) return null;
+  const base = pdpRefillOffer(bottle, offer, opts);
+  if (!base || !offer) return null;
+  // `packFlashPrice` ở đây đã tính theo suất và giỏ (`packFlashLine`), nên chip lấy luôn thẻ ở giá Giờ vàng.
+  const view = refillCardView(base, base.atFlash ? (opts.packFlashPrice ?? null) : null);
   const pack = view.pack ?? 'túi';
   const size = offer.sizeLabel ? ` ${offer.sizeLabel}` : '';
   return {

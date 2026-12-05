@@ -14,10 +14,14 @@ const mocks = vi.hoisted(() => ({
   addGuest: vi.fn(),
   phase: 'authenticated',
   guest: { enabled: false, pending: false },
+  flash: [] as object[],
+  cart: { items: [] as object[] },
+  cartHang: false,
 }));
 vi.mock('@/lib/core-http', () => ({ coreHttp: { get: mocks.get, post: mocks.post } }));
+vi.mock('@/lib/shop-client', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/lib/shop-client')>()), getCart: async () => (mocks.cartHang ? new Promise<never>(() => {}) : mocks.cart) }));
 vi.mock('@/lib/auth-phase', () => ({ useAuthPhase: () => mocks.phase }));
-vi.mock('@/lib/use-flash-sales', () => ({ useActiveFlashSales: () => [], useRunningFlash: () => ({ flash: [], now: Date.now() }) }));
+vi.mock('@/lib/use-flash-sales', () => ({ useActiveFlashSales: () => [], useRunningFlash: () => ({ flash: mocks.flash, now: Date.now() }) }));
 vi.mock('@/lib/cart-key', () => ({ cartStorefrontSlug: () => null, useCartKey: () => ['cart', null], cartKey: () => ['cart', null] }));
 vi.mock('@/lib/guest-cart/flag', () => ({ useGuestCartFlag: () => mocks.guest }));
 vi.mock('@/lib/analytics', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/lib/analytics')>()), trackWebEvent: mocks.track }));
@@ -34,6 +38,8 @@ const OFFER = {
   price: 890_000, compareAt: null, sizeLabel: '10L', inStock: true, tubu: true,
 };
 const VIEW = pdpRefillOffer({ name: 'Nước rửa chén 500ml', price: 68_000 }, OFFER)!;
+const FLASH_VIEW = pdpRefillOffer({ name: 'Nước rửa chén 500ml', price: 68_000 }, OFFER, { packFlashPrice: 690_000 })!;
+const PACK_FLASH = { productSlug: 'refill-nuoc-rua-chen-10l', variationId: 'v-refill', flashPrice: 690_000, retailPrice: 890_000, perUserLimit: 1 };
 const CART = { items: [], couponCode: null, subtotal: 0, discount: 0, freeship: false, freeshipThreshold: 199000, itemCount: 1 };
 
 let mounted: Rendered[] = [];
@@ -47,6 +53,9 @@ const mount = async (props: Partial<React.ComponentProps<typeof PdpRefillOfferBl
 beforeEach(() => {
   mocks.phase = 'authenticated';
   mocks.guest = { enabled: false, pending: false };
+  mocks.flash = [];
+  mocks.cart = { items: [] };
+  mocks.cartHang = false;
   mocks.get.mockReset().mockResolvedValue({ items: [] });
   mocks.post.mockReset().mockResolvedValue(CART);
   mocks.push.mockReset();
@@ -60,6 +69,100 @@ afterEach(() => {
   mounted.forEach((m) => m.unmount());
   mounted = [];
   document.body.innerHTML = '';
+});
+
+describe('PdpRefillOfferBlock: giá Giờ vàng của gói (tubu-w386e)', () => {
+  const metaOf = (c: HTMLElement) => c.querySelector('[data-testid="pdp-refill-open"]')!.textContent;
+
+  it('gói đang Giờ vàng, giỏ chưa có gói: thẻ ghi giá Giờ vàng 690.000đ', async () => {
+    mocks.flash = [PACK_FLASH];
+    const c = await mount({ view: FLASH_VIEW });
+    expect(metaOf(c)).toBe('Chọn túi Refill 10L690.000đ');
+    expect(c.querySelector('[data-testid="pdp-refill-add"]')!.getAttribute('aria-label')).toContain('690.000đ');
+  });
+
+  it('admin đổi giá Giờ vàng sau khi trang được dựng (690.000đ → 650.000đ): thẻ ghi giá của danh sách hiện tại, khớp giỏ', async () => {
+    mocks.flash = [{ ...PACK_FLASH, flashPrice: 650_000 }];
+    const c = await mount({ view: FLASH_VIEW });
+    expect(metaOf(c)).toBe('Chọn túi Refill 10L650.000đ');
+    expect(c.querySelector('[data-testid="pdp-refill-add"]')!.getAttribute('aria-label')).toContain('650.000đ');
+  });
+
+  it('giỏ đã có 1 gói (suất 1): thêm 1 làm cả dòng mất giá Giờ vàng, thẻ ghi số giỏ sẽ tăng thật 1.090.000đ kèm câu nhắc, không hứa 690.000đ, bỏ tiêu đề tiết kiệm', async () => {
+    mocks.flash = [PACK_FLASH];
+    mocks.cart = { items: [{ variationId: 'v-refill', quantity: 1 }] };
+    const c = await mount({ view: FLASH_VIEW });
+    expect(metaOf(c)).toContain('1.090.000đ');
+    expect(metaOf(c)).not.toContain('690.000đ');
+    expect(metaOf(c)).not.toContain('tiết kiệm');
+    expect(c.querySelector('[data-testid="pdp-refill-note"]')!.textContent).toBe('Giỏ đã có 1. Thêm 1 thì cả 2 sản phẩm tính giá thường.');
+    expect(c.querySelector('[data-testid="pdp-refill-add"]')!.getAttribute('aria-label')).toContain('1.090.000đ');
+  });
+
+  it('giỏ chưa về (đang tải): chưa biết dòng giỏ tính giá nào, thẻ không hứa giá Giờ vàng mà ghi giá thường', async () => {
+    mocks.flash = [PACK_FLASH];
+    mocks.cartHang = true;
+    const c = await mount({ view: FLASH_VIEW });
+    expect(metaOf(c)).toContain('890.000đ');
+    expect(metaOf(c)).not.toContain('690.000đ');
+    expect(c.querySelector('[data-testid="pdp-refill-note"]')).toBeNull();
+  });
+
+  it('suất chưa về / lỗi nhưng giỏ đã có 1 gói bằng suất theo danh sách: không hứa 690.000đ, ghi số giỏ tăng theo danh sách 1.090.000đ, nút trỏ tới câu nhắc', async () => {
+    mocks.flash = [{ ...PACK_FLASH, itemId: 'f-pack' }];
+    mocks.cart = { items: [{ variationId: 'v-refill', quantity: 1 }] };
+    mocks.get.mockReset().mockRejectedValue(new Error('500'));
+    const c = await mount({ view: FLASH_VIEW });
+    expect(metaOf(c)).toContain('1.090.000đ');
+    expect(metaOf(c)).not.toContain('690.000đ');
+    const note = c.querySelector('[data-testid="pdp-refill-note"]')!;
+    expect(c.querySelector('[data-testid="pdp-refill-add"]')!.getAttribute('aria-describedby')).toBe(note.id);
+  });
+
+  it('suất lỗi, giỏ có 1 gói, giới hạn 3 trong danh sách: ghi trường hợp xấu nhất 1.090.000đ, không ghi 890.000đ', async () => {
+    mocks.flash = [{ ...PACK_FLASH, itemId: 'f-pack', perUserLimit: 3 }];
+    mocks.cart = { items: [{ variationId: 'v-refill', quantity: 1 }] };
+    mocks.get.mockReset().mockRejectedValue(new Error('500'));
+    const c = await mount({ view: FLASH_VIEW });
+    expect(metaOf(c)).toContain('1.090.000đ');
+    expect(c.querySelector('[data-testid="pdp-refill-note"]')).not.toBeNull();
+  });
+
+  it('khách với giỏ khách bật nhưng cờ chưa về: chưa biết giỏ, không hứa giá Giờ vàng', async () => {
+    mocks.phase = 'guest';
+    mocks.guest = { enabled: false, pending: true };
+    mocks.flash = [PACK_FLASH];
+    const c = await mount({ view: FLASH_VIEW });
+    expect(metaOf(c)).toContain('890.000đ');
+    expect(metaOf(c)).not.toContain('690.000đ');
+  });
+
+  it('suất chưa về, giỏ trống: không hứa giá Giờ vàng (thẻ ghi giá thường)', async () => {
+    mocks.flash = [{ ...PACK_FLASH, itemId: 'f-pack' }];
+    mocks.get.mockReset().mockRejectedValue(new Error('500'));
+    const c = await mount({ view: FLASH_VIEW });
+    expect(metaOf(c)).toContain('890.000đ');
+    expect(metaOf(c)).not.toContain('690.000đ');
+  });
+
+  it('phiên đang tải: chưa biết khách là ai, không hứa giá Giờ vàng', async () => {
+    mocks.phase = 'loading';
+    mocks.flash = [PACK_FLASH];
+    const c = await mount({ view: FLASH_VIEW });
+    expect(metaOf(c)).toContain('890.000đ');
+  });
+
+  it('hết suất của khách (perUserLeft 0): thẻ ghi giá thường', async () => {
+    mocks.flash = [{ ...PACK_FLASH, perUserLeft: 0 }];
+    const c = await mount({ view: FLASH_VIEW });
+    expect(metaOf(c)).toContain('890.000đ');
+    expect(metaOf(c)).not.toContain('690.000đ');
+  });
+
+  it('danh sách Giờ vàng ở trình duyệt không còn gói (hết giờ): thẻ ghi giá thường dù trang dựng lúc còn Giờ vàng', async () => {
+    const c = await mount({ view: FLASH_VIEW });
+    expect(metaOf(c)).toContain('890.000đ');
+  });
 });
 
 describe('PdpRefillOfferBlock (tubu-w13-01)', () => {

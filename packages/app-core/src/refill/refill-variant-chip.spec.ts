@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { RefillOfferDTO } from './refill-api';
 import { refillFirstOn, refillVariantUiOn, wasteCollectGuideOn, wasteSimplePickOn } from './refill-api';
-import { pdpRefillOffer, REFILL_SAVING_COPY_MAX } from './refill-saving';
+import { pdpRefillOffer, refillCardView, REFILL_SAVING_COPY_MAX } from './refill-saving';
 import { packFlashLine, packFlashPriceFor, pdpRefillVariantChip, refillBottleOfVariation } from './refill-variant-chip';
 
 const offer = (over: Partial<RefillOfferDTO> = {}): RefillOfferDTO => ({
@@ -90,7 +90,9 @@ describe('pdpRefillVariantChip (chip Refill chung hàng chọn Loại, W301/R1)'
       [{ name: 'Nước giặt 1L', price: 100_000 }, offer({ name: 'Refill Nước giặt 500ml', sizeLabel: '500ml', price: 40_000 })],
     ];
     for (const [b, o, opts] of cases) {
-      const view = pdpRefillOffer(b, o, opts);
+      const base = pdpRefillOffer(b, o, opts)!;
+      // Chip nhận giá Giờ vàng đã tính theo suất nên khớp thẻ ở giá đó.
+      const view = refillCardView(base, base.atFlash ? (opts?.packFlashPrice ?? null) : null);
       const chip = pdpRefillVariantChip(b, o, opts);
       expect(chip?.comparison).toEqual(view?.comparison);
       expect(chip?.price).toBe(view?.price);

@@ -7,7 +7,7 @@ const mocks = vi.hoisted(() => ({ fetchFlashAllowance: vi.fn(), phase: 'authenti
 vi.mock('../services/shop-api', () => ({ fetchFlashAllowance: mocks.fetchFlashAllowance }));
 vi.mock('./use-auth-phase', () => ({ useAuthPhase: () => mocks.phase }));
 
-import { useFlashAllowance } from './use-flash-allowance';
+import { useFlashAllowance, useFlashAllowanceKnown } from './use-flash-allowance';
 
 const FLASH = [
   { itemId: 'fi1', variationId: 'v1', productSlug: 'p', flashPrice: 26_000 },
@@ -71,3 +71,47 @@ describe('useFlashAllowance (Mini)', () => {
     expect(result.current).toBe(FLASH);
   });
 });
+
+describe('useFlashAllowanceKnown', () => {
+  const known = (flash: typeof FLASH | undefined = FLASH, ids = ['v1']) => {
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const wrapper = ({ children }: { children: ReactNode }) => <QueryClientProvider client={qc}>{children}</QueryClientProvider>;
+    return renderHook(() => useFlashAllowanceKnown(flash, ids), { wrapper });
+  };
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mocks.phase = 'authenticated';
+  });
+
+  it('đã đăng nhập: false khi request chưa về, true khi về thành công', async () => {
+    let done!: (v: unknown) => void;
+    mocks.fetchFlashAllowance.mockReturnValue(new Promise((r) => (done = r)));
+    const { result } = known();
+    expect(result.current).toBe(false);
+    done({ items: { fi1: { perUserLeft: 1, allowance: 1 } } });
+    await waitFor(() => expect(result.current).toBe(true));
+  });
+
+  it('request lỗi: vẫn false (chưa biết suất thì không hứa giá Giờ vàng)', async () => {
+    mocks.fetchFlashAllowance.mockRejectedValue(new Error('404'));
+    const { result } = known();
+    await waitFor(() => expect(mocks.fetchFlashAllowance).toHaveBeenCalled());
+    await new Promise((r) => setTimeout(r, 20));
+    expect(result.current).toBe(false);
+  });
+
+  it.each(['guest', 'loading', 'unavailable'])('phiên %s: true, không có gì để chờ và không gọi', async (phase) => {
+    mocks.phase = phase;
+    const { result } = known();
+    expect(result.current).toBe(true);
+    expect(mocks.fetchFlashAllowance).not.toHaveBeenCalled();
+  });
+
+  it('không có suất nào thuộc phân loại đang vẽ: true, không gọi', () => {
+    expect(known(FLASH, ['v-khac']).result.current).toBe(true);
+    expect(known([]).result.current).toBe(true);
+    expect(mocks.fetchFlashAllowance).not.toHaveBeenCalled();
+  });
+});
+

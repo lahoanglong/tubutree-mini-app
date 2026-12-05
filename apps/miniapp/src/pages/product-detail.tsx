@@ -89,7 +89,7 @@ import {
 } from '@tubutree/app-core/commerce/pdp-info';
 import { hasHtmlTags, parseRichText, richTextPlain } from '@tubutree/app-core/rich-text';
 import { inCartQuantity, lineNote, variationLinePreview } from '@tubutree/app-core/commerce/flash-line';
-import { useFlashAllowance } from '../hooks/use-flash-allowance';
+import { useFlashAllowance, useFlashAllowanceKnown } from '../hooks/use-flash-allowance';
 import { useFlashListExpiry } from '../hooks/use-flash-expiry';
 import { isLowStock, qtyPickMax } from '@tubutree/app-core/commerce/stock-text';
 import { usePublicConfig } from '../hooks/use-public-config';
@@ -137,7 +137,7 @@ import { PdpRebuyRow } from '../components/product/pdp-rebuy';
 import { PdpRefillOffer } from '../components/product/pdp-refill-offer';
 import { refillFirstOn, refillVariantUiOn } from '@tubutree/app-core/refill/refill-api';
 import { packFlashLine, pdpRefillVariantChip, refillBottleOfVariation } from '@tubutree/app-core/refill/refill-variant-chip';
-import { pdpRefillOffer, refillPairQuery, type PdpRefillOfferView } from '@tubutree/app-core/refill/refill-saving';
+import { pdpRefillOffer, refillCardView, refillFlashLine, refillPairQuery, type PdpRefillOfferView } from '@tubutree/app-core/refill/refill-saving';
 import { coreHttp } from '../services/core-http';
 import { PdpDescription, PdpIngredients } from '../components/product/pdp-info-blocks';
 import { PdpOriginGuide } from '../components/product/pdp-origin-guide';
@@ -356,6 +356,9 @@ export default function ProductDetailPage() {
   // Cả suất của gói Refill đã ghép: nút thêm gói và giá đầu trang theo suất còn lại của khách cho phân loại gói (hết suất thì giá thường như máy chủ tính).
   const refillPackVariationId = refillPairQ.data?.[pdpProductId]?.variationId;
   const flashWithAllowance = useFlashAllowance(flashQ.data, refillPackVariationId ? [...variations.map((v) => v.id), refillPackVariationId] : variations.map((v) => v.id));
+  // Suất Giờ vàng của gói cho thẻ gói (đường không chip): thẻ ghi giá Giờ vàng chỉ khi thêm 1 gói còn vừa suất và đã biết suất.
+  const packFlashWithAllowance = useFlashAllowance(flashQ.data, refillPackVariationId ? [refillPackVariationId] : []);
+  const packAllowanceKnown = useFlashAllowanceKnown(flashQ.data, refillPackVariationId ? [refillPackVariationId] : []);
   // Flash sale đang chạy cho ĐÚNG phân loại đang chọn (BE re-resolve giá thật lúc thêm giỏ/checkout).
   const flashItem = selected ? runningFlash(flashQ.data).find((f) => f.variationId === selected.id) : undefined;
 
@@ -739,7 +742,14 @@ export default function ProductDetailPage() {
   const refillPair = refillPairQ.data?.[p.id];
   const packLine = refillPair ? packFlashLine(refillPair, flashList, inCartQuantity(cartLines, refillPair.variationId)) : null;
   const packFlashPrice = packLine?.price ?? undefined;
-  const refillOffer = unavailable ? null : pdpRefillOffer({ name: p.name, price: p.salePrice ?? p.basePrice }, refillPair, { flash: bottleOnFlash, packFlashPrice });
+  const packRunningPrice = refillPair ? runningFlash(flashQ.data).find((f) => f.variationId === refillPair.variationId)?.flashPrice : undefined;
+  const refillBase = unavailable ? null : pdpRefillOffer({ name: p.name, price: p.salePrice ?? p.basePrice }, refillPair, { flash: bottleOnFlash, packFlashPrice: packRunningPrice });
+  // Giá Giờ vàng chỉ khi biết cả giỏ và suất của khách (đang tải, lỗi hoặc phiên chưa rõ = chưa biết). Giỏ đã biết mà suất chưa: ghi trường hợp xấu nhất khi giỏ đã có gói (cả dòng về giá thường).
+  // Giỏ chưa biết (đang tải hoặc lỗi): thẻ ghi giá thường, có thể thấp hơn số tiền thật nếu giỏ đã có gói; chỉ xảy ra khi truy vấn giỏ lỗi hoặc chưa về.
+  const refillCartKnown = status === 'authenticated' ? cart.isSuccess : status === 'idle';
+  const refillAllowanceKnown = packAllowanceKnown && (status === 'authenticated' || status === 'idle');
+  const refillLine = refillBase && refillCartKnown ? refillFlashLine(refillBase, packFlashWithAllowance, inCartQuantity(cartLines, refillBase.variationId), refillAllowanceKnown) : null;
+  const refillOffer = refillBase ? refillCardView(refillBase, refillAllowanceKnown ? (refillLine?.price ?? null) : null, refillLine?.over ?? null) : null;
   // Chip Refill chung hàng chọn phân loại (W353, cần cả cờ cặp Refill và `catalog.refill_variant_ui_enabled`): gói vẫn là sản phẩm riêng (giỏ, đơn như cũ); số tiết kiệm so với phân loại ĐANG CHỌN.
   // Gói hết hàng hay gian hàng tạm nghỉ thì không chip. Chọn chip: giá, nút mua và các khối của chai (Số lượng, Giờ vàng, điểm, mã giảm giá, Định kỳ) chuyển sang gói.
   const refillAsChip = refillFirstOn(config) && refillVariantUiOn(config);
