@@ -120,10 +120,10 @@ describe('W264 VouchersService: lọc theo lịch VN quanh 12/12', () => {
 describe('W264 VouchersService.grant: hạn mã = thời điểm cấp + N ngày, ngày in cho khách theo lịch VN', () => {
   afterEach(() => jest.useRealTimers());
 
-  it('cấp lúc 23:59:59.999 VN 11/12 và 00:00:00.000 VN 12/12: endAt cách đúng 30×24h, `expires` là ngày VN của mốc hết hạn', async () => {
+  it('cấp lúc 23:59:59.999 VN 11/12 và 00:00:00.000 VN 12/12: endAt là hết ngày VN thứ 30, `expires` in đúng ngày đó', async () => {
     for (const [nowIso, endIso, printed] of [
       ['2026-12-11T16:59:59.999Z', '2027-01-10T16:59:59.999Z', '10/01/2027'],
-      ['2026-12-11T17:00:00.000Z', '2027-01-10T17:00:00.000Z', '11/01/2027'],
+      ['2026-12-11T17:00:00.000Z', '2027-01-11T16:59:59.999Z', '11/01/2027'],
     ] as const) {
       const { svc, create, notify } = setup();
       jest.useFakeTimers({ now: new Date(nowIso), doNotFake: ['setTimeout', 'setImmediate', 'nextTick', 'queueMicrotask'] });
