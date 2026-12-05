@@ -128,8 +128,10 @@ export type SystemPauseCode = 'inactive_product' | 'invalid_address' | 'partner_
 /** Trạng thái nằm trong partial unique index subscriptions_user_variation_address_open_key. */
 export const OPEN_STATUSES = ['ACTIVE', 'PAUSED'];
 
-// Gói ACTIVE chưa ra đơn nào chỉ tính vào bậc giảm khi kỳ kế tiếp nằm trong khoảng này.
+// Gói ACTIVE mới tạo trong khoảng này vẫn tính vào bậc giảm dù chưa ra đơn.
 const TIER_WINDOW_DAYS = 35;
+/** Gói đã ra đơn trong chừng này ngày vẫn được tính vào bậc (chu kỳ dài nhất 10 tuần = 70 ngày, cộng 7 ngày thử lại hết hàng, cộng 2 ngày dư cho lô cron). */
+const TIER_LAST_ORDER_DAYS = 79;
 
 export function subscriptionDuplicateError(open: { id: string; status: string }, productName: string): ConflictException {
   const message =
@@ -217,7 +219,7 @@ export interface PlacedCycleOrder {
 /**
  * Subscribe & Save (Build Spec §6.14.4): đặt định kỳ 4/6/8/10 tuần.
  * Chiết khấu theo THANG BẬC (subscribe.discount_tiers, kiểu Amazon): càng nhiều
- * gói ACTIVE thật (đã ra đơn hoặc kỳ kế trong 35 ngày), % giảm càng cao (chọn bậc minActive cao nhất đạt được),
+ * gói ACTIVE thật (mới tạo trong 35 ngày, hoặc có đơn chưa huỷ trong 79 ngày), % giảm càng cao (chọn bậc minActive cao nhất đạt được),
  * cap 15%. subscribe.discount_pct giữ lại làm fallback cho bậc cơ bản (minActive:1).
  * Đơn đầu giao ngay hoặc từ ngày khách chọn; cron tạo các đơn kỳ sau khi đến hạn, trả bằng
  * COD / Ví Tubu / chuyển khoản (Q-13) → user skip/pause/cancel/sửa bất kỳ lúc nào.
@@ -621,15 +623,15 @@ export class SubscriptionsService {
   /**
    * % giảm hiệu lực cho đơn Subscribe & Save của userId, theo THANG BẬC
    * subscribe.discount_tiers: chọn bậc minActive cao nhất mà số gói "thật" của user đạt được.
-   * Gói thật = ACTIVE và (đã ra ít nhất một đơn HOẶC kỳ kế tiếp trong 35 ngày tới, kể cả quá hạn),
-   * để khách không nâng bậc bằng cách tạo nhiều gói hẹn ngày rất xa.
+   * Gói thật = ACTIVE và (mới tạo trong 35 ngày HOẶC có đơn kỳ chưa huỷ/trả trong 79 ngày gần nhất),
+   * để khách không nâng bậc bằng cách giữ chỗ nhiều gói rồi dời ngày liên tục.
    * - selfId: gói đang tạo đơn, luôn tự đếm (đơn đầu giao ngay chưa có lastOrderId, kỳ cron đã dời nextRunAt).
    * - floorCount: sàn số gói khi người gọi biết user có gói ACTIVE sắp ra đơn (danh sách hiện bậc thấp nhất
    *   thay vì 0%, đúng với bậc mà đơn kỳ đầu tiên của gói đó sẽ được áp).
    */
   async effectiveDiscountPct(
     userId: string,
-    db: Pick<Prisma.TransactionClient, 'subscription'> = this.prisma,
+    db: Pick<Prisma.TransactionClient, 'subscription' | 'order'> = this.prisma,
     opts: { selfId?: string; selfIds?: string[]; floorCount?: number } = {},
   ): Promise<number> {
     return (await this.discountTierStatus(userId, db, opts)).pct;
@@ -638,19 +640,26 @@ export class SubscriptionsService {
   /** Như `effectiveDiscountPct`, kèm số gói đang tính và thang bậc đọc được, để danh sách nói bậc kế tiếp bằng đúng số đó. */
   private async discountTierStatus(
     userId: string,
-    db: Pick<Prisma.TransactionClient, 'subscription'>,
+    db: Pick<Prisma.TransactionClient, 'subscription' | 'order'>,
     opts: { selfId?: string; selfIds?: string[]; floorCount?: number },
   ): Promise<{ pct: number; activeCount: number; tiers: DiscountTier[] }> {
     const basePct = await this.config.get<number>('subscribe.discount_pct', 0.12);
     const tiers = await this.config.get<DiscountTier[]>('subscribe.discount_tiers', [{ minActive: 1, pct: basePct }]);
-    const horizon = new Date(Date.now() + TIER_WINDOW_DAYS * 86_400_000);
+    const now = Date.now();
+    const created = new Date(now - TIER_WINDOW_DAYS * 86_400_000);
+    // Gói chỉ được đếm khi còn sống thật: mới tạo trong 35 ngày, hoặc đã ra đơn gần đây, hoặc đang tạo đơn.
+    // Dời nextRunDate hay lastOrderId của đơn cũ không còn giữ chỗ vĩnh viễn.
+    const recentOrders = await db.order.findMany({
+      where: { userId, subscriptionId: { not: null }, status: { notIn: ['CANCELLED', 'RETURNED'] }, createdAt: { gte: new Date(now - TIER_LAST_ORDER_DAYS * 86_400_000) } },
+      select: { id: true },
+    });
     const counted = await db.subscription.count({
       where: {
         userId,
         status: 'ACTIVE',
         OR: [
-          { lastOrderId: { not: null } },
-          { nextRunAt: { lte: horizon } },
+          { createdAt: { gte: created } },
+          ...(recentOrders.length ? [{ lastOrderId: { in: recentOrders.map((o) => o.id) } }] : []),
           ...(opts.selfId ? [{ id: opts.selfId }] : []),
           ...(opts.selfIds?.length ? [{ id: { in: opts.selfIds } }] : []),
         ],

@@ -271,7 +271,7 @@ describe('SubscriptionsService.processDue (claim chống double-order)', () => {
         ),
       },
       user: { findUniqueOrThrow: jest.fn().mockResolvedValue({ id: 'u1', tierId: null }) },
-      order: { create: orderCreate, findUnique: jest.fn().mockResolvedValue(opts.existingOrder ?? null), findFirst: jest.fn().mockResolvedValue(null) },
+      order: { create: orderCreate, findUnique: jest.fn().mockResolvedValue(opts.existingOrder ?? null), findFirst: jest.fn().mockResolvedValue(null), findMany: jest.fn().mockResolvedValue([]) },
       // Tạo đơn định kỳ giờ chạy trong $transaction (trừ stock atomic + order.create) — mock
       // chạy callback với chính prisma mock (đủ variation.updateMany + order.create cho test).
       $transaction: jest.fn((cb: (tx: unknown) => unknown) => cb(prisma)),
@@ -847,6 +847,7 @@ describe('SubscriptionsService.effectiveDiscountPct', () => {
 
   function makeSvc(activeCount: number) {
     const prisma = {
+      order: { findMany: jest.fn().mockResolvedValue([]) },
       subscription: { count: jest.fn().mockResolvedValue(activeCount) },
     } as unknown as PrismaService;
     const cfg = {
@@ -883,29 +884,35 @@ describe('SubscriptionsService.effectiveDiscountPct', () => {
   });
 });
 
-describe('SubscriptionsService.effectiveDiscountPct: chỉ đếm gói thật (Q10)', () => {
+describe('SubscriptionsService.effectiveDiscountPct: chỉ đếm gói thật (Q10, W556d)', () => {
   const tiers = [{ minActive: 1, pct: 0.12 }, { minActive: 3, pct: 0.14 }, { minActive: 5, pct: 0.15 }];
   const DAY = 86_400_000;
-  type Row = { id: string; userId: string; status: string; lastOrderId: string | null; nextRunAt: Date };
+  type Row = { id: string; userId: string; status: string; lastOrderId: string | null; createdAt: Date; nextRunAt: Date };
+  type Ord = { id: string; userId: string; subscriptionId: string | null; createdAt: Date; status?: string };
 
-  // Bộ khớp tối thiểu cho đúng các dạng where mà service dùng: bằng nhau, { not: null }, { lte: Date }, id, OR.
-  function matches(row: Row, where: Record<string, unknown>): boolean {
+  // Bộ khớp tối thiểu cho đúng các dạng where mà service dùng: bằng nhau, { gte: Date }, { in: [] }, OR.
+  function matches(row: Record<string, unknown>, where: Record<string, unknown>): boolean {
     return Object.entries(where).every(([key, cond]) => {
       if (key === 'OR') return (cond as Record<string, unknown>[]).some((w) => matches(row, w));
-      const v = (row as unknown as Record<string, unknown>)[key];
+      const v = row[key];
       if (cond !== null && typeof cond === 'object' && !(cond instanceof Date)) {
-        const c = cond as { not?: unknown; lte?: Date };
+        const c = cond as { not?: unknown; gte?: Date; in?: unknown[]; notIn?: unknown[] };
+        if (c.notIn) return !c.notIn.includes(v);
         if ('not' in c) return v !== c.not;
-        if (c.lte) return (v as Date).getTime() <= c.lte.getTime();
+        if (c.gte) return (v as Date).getTime() >= c.gte.getTime();
+        if (c.in) return c.in.includes(v);
       }
       return v === cond;
     });
   }
 
-  function makeSvc(rows: Row[]) {
+  function makeSvc(rows: Row[], orders: Ord[] = []) {
     const prisma = {
       subscription: {
-        count: jest.fn(async ({ where }: { where: Record<string, unknown> }) => rows.filter((r) => matches(r, where)).length),
+        count: jest.fn(async ({ where }: { where: Record<string, unknown> }) => rows.filter((r) => matches(r as never, where)).length),
+      },
+      order: {
+        findMany: jest.fn(async ({ where }: { where: Record<string, unknown> }) => orders.filter((o) => matches(o as never, where))),
       },
     } as unknown as PrismaService;
     const cfg = {
@@ -915,48 +922,61 @@ describe('SubscriptionsService.effectiveDiscountPct: chỉ đếm gói thật (Q
     return new SubscriptionsService(prisma, cfg, pricing, loyalty, notifications, { enqueuePush: jest.fn() } as unknown as PancakeOrderService, makeAnalytics(), walletLedger());
   }
 
+  const old = () => new Date(Date.now() - 200 * DAY);
   const sub = (id: string, over: Partial<Row> = {}): Row => ({
     id,
     userId: 'u1',
     status: 'ACTIVE',
     lastOrderId: null,
+    createdAt: old(),
     nextRunAt: new Date(Date.now() + 200 * DAY),
     ...over,
   });
+  const ord = (id: string, daysAgo: number): Ord => ({ id, userId: 'u1', subscriptionId: 's', status: 'CONFIRMED', createdAt: new Date(Date.now() - daysAgo * DAY) });
 
-  it('4 gói hẹn +200 ngày chưa ra đơn nào: chỉ đạt bậc thấp nhất khi có gói đang tạo đơn', async () => {
+  it('4 gói giữ chỗ cũ chưa ra đơn nào (dời ngày liên tục): chỉ gói đang tạo đơn được đếm → bậc thấp nhất', async () => {
     const rows = [sub('a'), sub('b'), sub('c'), sub('d')];
     await expect(makeSvc(rows).effectiveDiscountPct('u1', undefined, { selfId: 'a' })).resolves.toBe(0.12);
   });
 
-  it('4 gói hẹn +200 ngày chưa ra đơn nào: danh sách hiện bậc thấp nhất, không phải 14%', async () => {
+  it('gói giữ chỗ đã quá 35 ngày kể từ khi tạo, nextRunAt gần hay xa đều không đếm, dù từng có đơn rất cũ', async () => {
+    const rows = [
+      sub('a', { lastOrderId: 'o1', nextRunAt: new Date(Date.now() + 5 * DAY) }),
+      sub('b', { lastOrderId: 'o2', nextRunAt: new Date(Date.now() + 5 * DAY) }),
+      sub('c', { nextRunAt: new Date(Date.now() + 5 * DAY) }),
+      sub('d', { nextRunAt: new Date(Date.now() + 5 * DAY) }),
+    ];
+    const orders = [ord('o1', 120), ord('o2', 90)];
+    await expect(makeSvc(rows, orders).effectiveDiscountPct('u1', undefined, { floorCount: 1 })).resolves.toBe(0.12);
+  });
+
+  it('4 gói giữ chỗ cũ: danh sách hiện bậc thấp nhất, không phải 14%', async () => {
     const rows = [sub('a'), sub('b'), sub('c'), sub('d')];
     await expect(makeSvc(rows).effectiveDiscountPct('u1', undefined, { floorCount: 1 })).resolves.toBe(0.12);
   });
 
-  it('1 gói đã ra đơn + 1 gói có kỳ kế +20 ngày + 3 gói hẹn xa chưa ra đơn: đếm 2, chưa tới bậc 3 gói', async () => {
-    const rows = [
-      sub('a', { lastOrderId: 'o1' }),
-      sub('b', { nextRunAt: new Date(Date.now() + 20 * DAY) }),
-      sub('c'),
-      sub('d'),
-      sub('e'),
-    ];
-    const svc = makeSvc(rows);
-    await expect(svc.effectiveDiscountPct('u1', undefined, { floorCount: 1 })).resolves.toBe(0.12);
-    // Thêm một gói nữa đạt điều kiện thì lên đủ 3 gói → bậc 14%.
-    rows.push(sub('f', { nextRunAt: new Date(Date.now() + 30 * DAY) }));
-    await expect(svc.effectiveDiscountPct('u1', undefined, { floorCount: 1 })).resolves.toBe(0.14);
+  it('3 gói thật ra đơn đều (đơn trong 60 ngày) + 1 gói giữ chỗ: đếm 3, đạt bậc 14%', async () => {
+    const rows = [sub('a', { lastOrderId: 'o1' }), sub('b', { lastOrderId: 'o2' }), sub('c', { lastOrderId: 'o3' }), sub('d')];
+    const orders = [ord('o1', 10), ord('o2', 40), ord('o3', 59)];
+    await expect(makeSvc(rows, orders).effectiveDiscountPct('u1', undefined, { floorCount: 1 })).resolves.toBe(0.14);
   });
 
-  it('gói chưa ra đơn, kỳ kế sau 36 ngày không được đếm; quá hạn thì đếm', async () => {
-    const rows = [
-      sub('a', { nextRunAt: new Date(Date.now() + 36 * DAY) }),
-      sub('b', { nextRunAt: new Date(Date.now() + 36 * DAY) }),
-      sub('c', { nextRunAt: new Date(Date.now() + 36 * DAY) }),
-      sub('d', { nextRunAt: new Date(Date.now() - DAY) }),
-    ];
-    await expect(makeSvc(rows).effectiveDiscountPct('u1')).resolves.toBe(0.12);
+  it('gói chu kỳ 10 tuần: đơn cách 70 ngày vẫn còn đếm (cửa sổ 79 ngày)', async () => {
+    const rows = [sub('a', { lastOrderId: 'o1' }), sub('b', { lastOrderId: 'o2' }), sub('c', { lastOrderId: 'o3' })];
+    const orders = [ord('o1', 70), ord('o2', 70), ord('o3', 70)];
+    await expect(makeSvc(rows, orders).effectiveDiscountPct('u1')).resolves.toBe(0.14);
+  });
+
+  it('gói mới tạo trong 35 ngày chưa ra đơn vẫn được đếm; tạo 36 ngày trước thì không', async () => {
+    const fresh = (id: string, d: number) => sub(id, { createdAt: new Date(Date.now() - d * DAY) });
+    await expect(makeSvc([fresh('a', 2), fresh('b', 10), fresh('c', 30)]).effectiveDiscountPct('u1')).resolves.toBe(0.14);
+    await expect(makeSvc([fresh('a', 2), fresh('b', 36), fresh('c', 40)]).effectiveDiscountPct('u1')).resolves.toBe(0.12);
+  });
+
+  it('đơn kỳ đã huỷ/trả không giữ chỗ: gói chỉ có đơn CANCELLED/RETURNED không được đếm', async () => {
+    const rows = [sub('a', { lastOrderId: 'o1' }), sub('b', { lastOrderId: 'o2' }), sub('c', { lastOrderId: 'o3' })];
+    const orders = [{ ...ord('o1', 5), status: 'CANCELLED' }, { ...ord('o2', 5), status: 'RETURNED' }, ord('o3', 5)];
+    await expect(makeSvc(rows, orders).effectiveDiscountPct('u1')).resolves.toBe(0.12);
   });
 
   it('gói PAUSED đã ra đơn không được đếm', async () => {
@@ -966,17 +986,14 @@ describe('SubscriptionsService.effectiveDiscountPct: chỉ đếm gói thật (Q
       sub('c', { lastOrderId: 'o3', status: 'PAUSED' }),
       sub('d', { lastOrderId: 'o4' }),
     ];
-    await expect(makeSvc(rows).effectiveDiscountPct('u1')).resolves.toBe(0.12);
+    const orders = [ord('o1', 5), ord('o2', 5), ord('o3', 5), ord('o4', 5)];
+    await expect(makeSvc(rows, orders).effectiveDiscountPct('u1')).resolves.toBe(0.12);
   });
 
   it('gói đang tạo đơn luôn tự đếm: 3 gói đã ra đơn + gói thứ 4 đang tới kỳ → 4 gói, bậc 14%', async () => {
-    const rows = [
-      sub('a', { lastOrderId: 'o1' }),
-      sub('b', { lastOrderId: 'o2' }),
-      sub('c', { lastOrderId: 'o3' }),
-      sub('d', { nextRunAt: new Date(Date.now() + 200 * DAY) }),
-    ];
-    await expect(makeSvc(rows).effectiveDiscountPct('u1', undefined, { selfId: 'd' })).resolves.toBe(0.14);
+    const rows = [sub('a', { lastOrderId: 'o1' }), sub('b', { lastOrderId: 'o2' }), sub('c', { lastOrderId: 'o3' }), sub('d')];
+    const orders = [ord('o1', 5), ord('o2', 5), ord('o3', 5)];
+    await expect(makeSvc(rows, orders).effectiveDiscountPct('u1', undefined, { selfId: 'd' })).resolves.toBe(0.14);
   });
 });
 
@@ -1241,6 +1258,7 @@ describe('SubscriptionsService.list', () => {
   it('trả về effectiveDiscountPct theo số subscription ACTIVE của user', async () => {
     const tiers = [{ minActive: 1, pct: 0.12 }, { minActive: 3, pct: 0.14 }, { minActive: 5, pct: 0.15 }];
     const prisma = {
+      order: { findMany: jest.fn().mockResolvedValue([]) },
       subscription: {
         findMany: jest.fn().mockResolvedValue([
           { id: 's1', variationId: 'v1', quantity: 1, intervalWeeks: 4, status: 'ACTIVE', nextRunAt: new Date() },
@@ -1264,6 +1282,7 @@ describe('SubscriptionsService.list', () => {
 
   it('W140: trả pausedReason cho gói đang tạm dừng; gói chạy hoặc tạm dừng cũ chưa có cột → null, lý do cũ không rò sang gói đã bật lại', async () => {
     const prisma = {
+      order: { findMany: jest.fn().mockResolvedValue([]) },
       subscription: {
         findMany: jest.fn().mockResolvedValue([
           { id: 's1', variationId: 'v1', quantity: 1, intervalWeeks: 4, status: 'PAUSED', pausedReason: 'insufficient_wallet', nextRunAt: new Date() },
@@ -1286,6 +1305,7 @@ describe('SubscriptionsService.list', () => {
   // R2-ENGAGE-9: thẻ định kỳ phải cho khách thấy số tiền thật bị tính mỗi kỳ, cùng công thức với đơn kỳ.
   it('R2-ENGAGE-9: trả tiền hàng mỗi kỳ trước/sau giảm theo đúng công thức đơn kỳ (làm tròn xuống phần giảm)', async () => {
     const prisma = {
+      order: { findMany: jest.fn().mockResolvedValue([]) },
       subscription: {
         findMany: jest.fn().mockResolvedValue([
           { id: 's1', variationId: 'v1', quantity: 3, intervalWeeks: 4, status: 'ACTIVE', nextRunAt: new Date() },
@@ -1328,7 +1348,7 @@ describe('SubscriptionsService.list', () => {
     const svc = new SubscriptionsService(prisma, { get: async <T>(_k: string, fb?: T) => fb as T } as unknown as SystemConfigService, pricing, loyalty, notifications, pancakeStub(), makeAnalytics(), walletLedger());
     const rows = await svc.list('u1');
     expect(rows.map((r) => r.lastOrderAt)).toEqual([at, null]);
-    expect(orderFindMany).toHaveBeenCalledWith({ where: { id: { in: ['o1'] } }, select: { id: true, createdAt: true } });
+    expect(orderFindMany).toHaveBeenCalledWith(expect.objectContaining({ where: { id: { in: ['o1'] } }, select: { id: true, createdAt: true } }));
   });
 
   it('giới hạn số gói trả về (mặc định 100, tối đa 200) và hỗ trợ cursor, C-100', async () => {
