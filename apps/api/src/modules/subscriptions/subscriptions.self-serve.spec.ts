@@ -71,6 +71,7 @@ describe('nextDiscountTier', () => {
 describe('SubscriptionsService.list: nextTier', () => {
   function listWith(rows: { status: string }[], counted: number, tiers: unknown = TIERS) {
     const prisma = {
+      order: { findMany: jest.fn().mockResolvedValue([]) },
       subscription: {
         findMany: jest.fn().mockResolvedValue(rows.map((r, i) => ({ id: `s${i}`, variationId: 'v1', quantity: 1, intervalWeeks: 4, nextRunAt: NOW, ...r }))),
         count: jest.fn().mockResolvedValue(counted),
@@ -258,7 +259,7 @@ describe('SubscriptionsService.runNow ("Đặt kỳ này ngay")', () => {
         findUnique: jest.fn().mockResolvedValue({ id: 'a1', userId: 'u1', recipient: 'R', phone: '09', province: 'p', district: 'd', ward: 'w', street: 's', provinceCode: '1', districtCode: '2', wardCode: '3' }),
       },
       user: { findUniqueOrThrow: jest.fn().mockResolvedValue({ id: 'u1', tierId: null }) },
-      order: { create: orderCreate, findFirst: orderFindFirst, findUnique: jest.fn().mockResolvedValue(null) },
+      order: { create: orderCreate, findFirst: orderFindFirst, findUnique: jest.fn().mockResolvedValue(null), findMany: jest.fn().mockResolvedValue([]) },
     };
     const $transaction = jest.fn((cb: (t: unknown) => unknown) => cb(tx));
     const prisma = {

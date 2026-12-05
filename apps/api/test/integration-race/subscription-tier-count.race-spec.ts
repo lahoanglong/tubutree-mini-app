@@ -9,10 +9,11 @@ import { NotificationsService } from '../../src/modules/notifications/notificati
 import { PancakeOrderService } from '../../src/modules/integrations/pancake/pancake-order.service';
 import { WalletLedgerService } from '../../src/modules/wallet/wallet-ledger.service';
 import { SubscriptionsService } from '../../src/modules/subscriptions/subscriptions.service';
-import { createUser, deleteItData, pinConfig, randCode, warmPool } from './helpers';
+import { createOrder, createUser, deleteItData, pinConfig, randCode, warmPool } from './helpers';
 
 /**
- * Q10 (UAT 2026-10-20, D11-04): bậc giảm giá định kỳ chỉ đếm gói ACTIVE đã ra đơn hoặc có kỳ kế trong 35 ngày.
+ * Q10 + W556d: bậc giảm giá định kỳ chỉ đếm gói ACTIVE mới tạo trong 35 ngày, hoặc có đơn trong 79 ngày gần nhất,
+ * hoặc đang tạo đơn. Dời nextRunDate hay lastOrderId của đơn cũ không giữ chỗ.
  * Kiểm bằng Postgres thật để chắc mệnh đề OR của Prisma chạy đúng, không chỉ bản giả trong spec đơn vị.
  */
 const DAY = 86_400_000;
@@ -53,7 +54,7 @@ describe('Bậc giảm định kỳ chỉ đếm gói thật (real Postgres)', (
     await moduleRef?.close();
   });
 
-  async function makeSub(userId: string, over: { nextRunAt: Date; lastOrderId?: string | null; status?: string }) {
+  async function makeSub(userId: string, over: { nextRunAt?: Date; orderDaysAgo?: number; createdDaysAgo?: number; status?: string }) {
     const tag = randCode(8);
     const product = await prisma.product.create({
       data: { pancakeId: `it-p-${tag}`, brand: 'IT', slug: `it-sp-${tag.toLowerCase()}`, name: `SP ${tag}`, description: 'IT', basePrice: 100_000 },
@@ -68,45 +69,54 @@ describe('Bậc giảm định kỳ chỉ đếm gói thật (real Postgres)', (
         provinceCode: '84_VN01', districtCode: '', wardCode: '00001',
       },
     });
-    return prisma.subscription.create({
+    const sub = await prisma.subscription.create({
       data: {
         userId,
         variationId: variation.id,
         addressId: address.id,
         intervalWeeks: 4,
-        nextRunAt: over.nextRunAt,
-        lastOrderId: over.lastOrderId ?? null,
+        nextRunAt: over.nextRunAt ?? new Date(Date.now() + 200 * DAY),
         status: over.status ?? 'ACTIVE',
+        createdAt: new Date(Date.now() - (over.createdDaysAgo ?? 200) * DAY),
       },
     });
+    if (over.orderDaysAgo !== undefined) {
+      const order = await createOrder(prisma, { userId, subscriptionId: sub.id, createdAt: new Date(Date.now() - over.orderDaysAgo * DAY) });
+      return prisma.subscription.update({ where: { id: sub.id }, data: { lastOrderId: order.id } });
+    }
+    return sub;
   }
 
-  it('4 gói hẹn +200 ngày chưa ra đơn: chỉ bậc thấp nhất (gói đang tạo đơn tự đếm)', async () => {
+  it('4 gói giữ chỗ cũ dời ngày xa: chỉ bậc thấp nhất khi có gói đang tạo đơn, không có thì 0', async () => {
     const u = await createUser(prisma);
     userIds.push(u.id);
     const created = [];
-    for (let i = 0; i < 4; i++) created.push(await makeSub(u.id, { nextRunAt: new Date(Date.now() + 200 * DAY) }));
+    for (let i = 0; i < 4; i++) created.push(await makeSub(u.id, {}));
     await expect(subs.effectiveDiscountPct(u.id, undefined, { selfId: created[0].id })).resolves.toBe(0.12);
     await expect(subs.effectiveDiscountPct(u.id, undefined, { floorCount: 1 })).resolves.toBe(0.12);
     await expect(subs.effectiveDiscountPct(u.id)).resolves.toBe(0);
   });
 
-  it('1 gói đã ra đơn + 1 gói kỳ kế +20 ngày + gói +200 ngày: đếm 2; thêm gói kỳ +30 ngày thành 3 → 14%', async () => {
+  it('gói cũ có đơn quá 79 ngày trước hoặc kỳ kế gần cũng không đếm; đơn trong 60 ngày thì đếm → 3 gói thật = 14%', async () => {
     const u = await createUser(prisma);
     userIds.push(u.id);
-    await makeSub(u.id, { nextRunAt: new Date(Date.now() + 200 * DAY), lastOrderId: `it-order-${randCode(6)}` });
-    await makeSub(u.id, { nextRunAt: new Date(Date.now() + 20 * DAY) });
-    await makeSub(u.id, { nextRunAt: new Date(Date.now() + 200 * DAY) });
+    await makeSub(u.id, { orderDaysAgo: 120, nextRunAt: new Date(Date.now() + 3 * DAY) });
+    await makeSub(u.id, { nextRunAt: new Date(Date.now() + 3 * DAY) });
+    await makeSub(u.id, { orderDaysAgo: 10 });
+    await makeSub(u.id, { orderDaysAgo: 40 });
     await expect(subs.effectiveDiscountPct(u.id)).resolves.toBe(0.12);
-    await makeSub(u.id, { nextRunAt: new Date(Date.now() + 30 * DAY) });
+    await makeSub(u.id, { orderDaysAgo: 59 });
     await expect(subs.effectiveDiscountPct(u.id)).resolves.toBe(0.14);
   });
 
-  it('gói PAUSED đã ra đơn và gói ACTIVE quá hạn: PAUSED không đếm, quá hạn đếm', async () => {
+  it('gói mới tạo trong 35 ngày chưa ra đơn được đếm; gói PAUSED có đơn gần không đếm', async () => {
     const u = await createUser(prisma);
     userIds.push(u.id);
-    await makeSub(u.id, { nextRunAt: new Date(Date.now() + 10 * DAY), lastOrderId: `it-order-${randCode(6)}`, status: 'PAUSED' });
-    await makeSub(u.id, { nextRunAt: new Date(Date.now() - DAY) });
+    await makeSub(u.id, { createdDaysAgo: 2 });
+    await makeSub(u.id, { createdDaysAgo: 30 });
+    await makeSub(u.id, { orderDaysAgo: 5, status: 'PAUSED' });
     await expect(subs.effectiveDiscountPct(u.id)).resolves.toBe(0.12);
+    await makeSub(u.id, { createdDaysAgo: 10 });
+    await expect(subs.effectiveDiscountPct(u.id)).resolves.toBe(0.14);
   });
 });
