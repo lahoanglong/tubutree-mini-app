@@ -71,7 +71,7 @@ export class AuthService {
   ) {}
 
   /**
-   * D2-07a: voucher chào mừng ngay khi tài khoản thật xuất hiện (tạo mới bằng Zalo hoặc nâng cấp từ khách vãng lai), để lần mở
+   * D2-07a: voucher chào mừng ngay khi tài khoản thật xuất hiện (tạo mới bằng Zalo, tạo mới bằng OTP số điện thoại, hoặc nâng cấp từ khách vãng lai), để lần mở
    * đầu khách đã thấy mã. Lỗi ở đây không được làm rớt đăng nhập: cron mỗi giờ của VouchersService cùng một mã tất định nên vẫn
    * cấp bù trong 24h đầu (với khách vãng lai nâng cấp muộn hơn 24h thì cron không còn thấy họ, nên đường này là đường duy nhất).
    */

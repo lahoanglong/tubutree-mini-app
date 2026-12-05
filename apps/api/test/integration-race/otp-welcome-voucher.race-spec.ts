@@ -69,7 +69,7 @@ describe('Voucher chào mừng cho tài khoản tạo bằng OTP SĐT (real Post
     expect(users.map((u) => notifiedFor(u.id))).toEqual(list.map(() => 1));
   });
 
-  it('cùng điều kiện với tài khoản Zalo: cùng giá trị, đơn tối thiểu, hạn dùng và giới hạn một lần mỗi người', async () => {
+  it('cùng dạng mã với tài khoản Zalo: cùng giá trị, đơn tối thiểu, hạn dùng, usageLimit và perUserLimit (mỗi TÀI KHOẢN một lần, chưa chặn theo SĐT)', async () => {
     const phone = newPhone();
     const zaloId = `${Date.now()}${randCode(8)}`;
     await auth.loginWithVerifiedPhone(phone);
