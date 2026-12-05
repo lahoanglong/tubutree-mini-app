@@ -153,7 +153,7 @@ export class WasteConfirmService {
           const creditable = new Map<string, WasteCreditRate>();
           if (extraIds.length > 0) {
             const items = await tx.wasteItem.findMany({
-              where: { id: { in: extraIds }, status: 'ACTIVE', ...(pointKind === 'PARTNER' ? { warehouseOnly: false } : {}) },
+              where: { id: { in: extraIds }, status: 'ACTIVE', ...(pointKind === 'PARTNER' ? { warehouseOnly: false, pointLinks: { some: { pointId: req.pointId } } } : {}) },
               select: { id: true, code: true, name: true, unitLabel: true, unitsPerPoint: true, pointsPerGroup: true, dropsPerUnit: true, gramsPerUnit: true },
             });
             for (const i of items) {

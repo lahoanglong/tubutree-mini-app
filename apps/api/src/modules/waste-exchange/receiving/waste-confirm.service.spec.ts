@@ -973,7 +973,7 @@ describe('WasteConfirmService.confirm: cộng theo số thực nhận (W424, c�
   it('cờ BẬT: danh mục chỉ lấy món ĐANG BẬT; điểm đại lý bỏ món chỉ kho nhận', async () => {
     const h = setup({ creditFlag: true, catalogue: [newItem] });
     await h.svc.confirm(h.call, body([{ itemId: 'wi-carton', declaredQty: 10, receivedQty: 10 }, { itemId: 'wi-new', declaredQty: 0, receivedQty: 1 }]));
-    expect(h.tx.wasteItem.findMany).toHaveBeenCalledWith(expect.objectContaining({ where: expect.objectContaining({ status: 'ACTIVE', warehouseOnly: false, id: { in: ['wi-new'] } }) }));
+    expect(h.tx.wasteItem.findMany).toHaveBeenCalledWith(expect.objectContaining({ where: expect.objectContaining({ status: 'ACTIVE', warehouseOnly: false, pointLinks: { some: { pointId: 'p1' } }, id: { in: ['wi-new'] } }) }));
   });
 
   it('cờ BẬT: vượt phần trần điểm tháng còn lại thì cắt đúng bằng phần còn lại (trần tháng giữ nguyên)', async () => {

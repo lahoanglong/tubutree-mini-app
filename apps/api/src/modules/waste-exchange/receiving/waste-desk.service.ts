@@ -185,7 +185,7 @@ export class WasteDeskService {
     const [usage, items] = await Promise.all([
       this.hold.capUsage(this.prisma, req.userId, req.capDayKey, req.capMonthKey, req.id),
       this.prisma.wasteItem.findMany({
-        where: { status: 'ACTIVE', id: { notIn: req.lines.map((l) => l.itemId) }, ...(partner ? { warehouseOnly: false } : {}) },
+        where: { status: 'ACTIVE', id: { notIn: req.lines.map((l) => l.itemId) }, ...(partner ? { warehouseOnly: false, pointLinks: { some: { pointId: req.pointId } } } : {}) },
         orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }],
         select: { id: true, name: true, unitLabel: true, unitsPerPoint: true, pointsPerGroup: true, hazardous: true },
       }),

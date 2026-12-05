@@ -452,7 +452,7 @@ describe('WasteDeskService.lookup: receivedCredit (W424, cờ waste.received_cre
       },
     });
     expect(h.hold.capUsage).toHaveBeenCalledWith(h.prisma, 'u1', '2026-12-05', '2026-12', 'r1');
-    expect(h.prisma.wasteItem.findMany).toHaveBeenCalledWith(expect.objectContaining({ where: { status: 'ACTIVE', id: { notIn: ['i1', 'i2'] }, warehouseOnly: false } }));
+    expect(h.prisma.wasteItem.findMany).toHaveBeenCalledWith(expect.objectContaining({ where: { status: 'ACTIVE', id: { notIn: ['i1', 'i2'] }, warehouseOnly: false, pointLinks: { some: { pointId: 'p1' } } } }));
     expect(JSON.stringify(res)).not.toContain('"u1"');
   });
 

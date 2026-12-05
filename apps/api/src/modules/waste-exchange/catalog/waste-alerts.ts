@@ -32,7 +32,7 @@ interface Group {
 }
 
 const round1 = (x: number) => Math.round(x * 10) / 10;
-const isFullMatch = (v: Visit) => v.lines.every((l) => l.receivedQty === l.declaredQty);
+const isFullMatch = (v: Visit) => v.lines.every((l) => (l.receivedQty ?? -1) >= l.declaredQty);
 const unitsOf = (v: Visit) => v.lines.reduce((sum, l) => sum + (l.receivedQty ?? 0), 0);
 
 function groupBy(visits: Visit[], keyOf: (v: Visit) => string | null): Map<string, Visit[]> {
