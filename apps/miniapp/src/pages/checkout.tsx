@@ -34,6 +34,7 @@ import { TransferPreview, warmBankPayment } from '../components/checkout/transfe
 import { getBankQr } from '../services/payment-api';
 import { COUPON_CHANGE_KEY, useCheckoutCoupon } from '../components/checkout/use-coupon-hint';
 import { normalizeTaxCode } from '@tubutree/app-core/commerce/tax-code';
+import { PICKUP_ATTACH_409_RE } from '@tubutree/app-core/waste-copy';
 import { validateInvoiceFields, type InvoiceField } from '@tubutree/app-core/commerce/checkout-form';
 import { flashLimitNotice, isCartFixableError } from '@tubutree/app-core/commerce/flash-limit';
 import { checkoutLineProblems, isPriceChangedError, priceChangedActions, type LineFix } from '@tubutree/app-core/commerce/checkout-issues';
@@ -575,7 +576,7 @@ export default function CheckoutPage() {
           pickup.setMaxOpenError(getErrorMessage(e));
         }
         // Máy chủ trả 409 không mã khi phiếu thu rác đổi giữa lúc báo giá và lúc đặt; câu của nó bảo "tải lại trang" trong khi màn đã tự tải lại.
-        if (status === 409 && !getErrorCode(e) && /thu rác/i.test(getErrorMessage(e))) {
+        if (status === 409 && !getErrorCode(e) && PICKUP_ATTACH_409_RE.test(getErrorMessage(e))) {
           notify({ text: fillCopy('checkout.pickup.changed'), type: 'error' });
           return hold();
         }

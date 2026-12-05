@@ -7,8 +7,8 @@ import { writeWasteEvent, type WasteEventInput } from '../core/waste-events';
 export const WASTE_PICKUP_FEE_REF_TYPE = 'WASTE_REQUEST';
 export const wastePickupFeeReason = (code: string): string => `WASTE_PICKUP_FEE:${code}`;
 export const wastePickupFeeRefundReason = (code: string): string => `WASTE_PICKUP_FEE_REFUND:${code}`;
-export const wastePickupFeeCashPayReason = (code: string): string => `Phí lấy rác tận nhà · ${code}`;
-export const wastePickupFeeCashRefundReason = (code: string): string => `Hoàn phí lấy rác tận nhà · ${code}`;
+export const wastePickupFeeCashPayReason = (code: string): string => `Phí lấy tận nơi · ${code}`;
+export const wastePickupFeeCashRefundReason = (code: string): string => `Hoàn phí lấy tận nơi · ${code}`;
 
 type RefundRequest = { id: string; userId: string; code: string; shipFeePointsUsed: number | null };
 

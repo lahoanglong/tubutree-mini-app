@@ -247,8 +247,11 @@ describe('/thanh-toan — Đổi rác kèm đơn (W168)', () => {
     expect(card(r)).not.toBeNull();
   });
 
-  it('409 phiếu thu rác vừa đổi → tải lại báo giá và danh sách món, báo bằng câu của màn, không đặt lại tự động', async () => {
-    m.placeOrder.mockRejectedValue(new ApiError('Phiếu thu rác vừa thay đổi, vui lòng chọn lại.', 409));
+  it.each([
+    ['chữ cũ', 'Phiếu thu rác vừa thay đổi, vui lòng chọn lại.'],
+    ['chữ mới', 'Phiếu thu đồ tái chế vừa thay đổi, vui lòng chọn lại.'],
+  ])('409 phiếu thu vừa đổi (%s) → tải lại báo giá và danh sách món, báo bằng câu của màn, không đặt lại tự động', async (_label, apiMessage) => {
+    m.placeOrder.mockRejectedValue(new ApiError(apiMessage, 409));
     const r = await mount();
     await openSheet(r);
     await chooseBottles(3);

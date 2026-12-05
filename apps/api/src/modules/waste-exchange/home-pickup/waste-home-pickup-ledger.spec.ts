@@ -54,8 +54,8 @@ describe('reason của sổ điểm và sổ Ví phí shipper', () => {
   it('mang mã phiếu để tra và để hoàn đúng lô', () => {
     expect(wastePickupFeeReason('TR-AAAAA')).toBe('WASTE_PICKUP_FEE:TR-AAAAA');
     expect(wastePickupFeeRefundReason('TR-AAAAA')).toBe('WASTE_PICKUP_FEE_REFUND:TR-AAAAA');
-    expect(wastePickupFeeCashPayReason('TR-AAAAA')).toBe('Phí lấy rác tận nhà · TR-AAAAA');
-    expect(wastePickupFeeCashRefundReason('TR-AAAAA')).toBe('Hoàn phí lấy rác tận nhà · TR-AAAAA');
+    expect(wastePickupFeeCashPayReason('TR-AAAAA')).toBe('Phí lấy tận nơi · TR-AAAAA');
+    expect(wastePickupFeeCashRefundReason('TR-AAAAA')).toBe('Hoàn phí lấy tận nơi · TR-AAAAA');
     expect(WASTE_PICKUP_FEE_REF_TYPE).toBe('WASTE_REQUEST');
   });
 });
@@ -127,7 +127,7 @@ describe('closeHomePickupRequest', () => {
       type: 'WASTE_FEE_REFUND',
       refType: 'WASTE_REQUEST',
       refId: 'r1',
-      reason: 'Hoàn phí lấy rác tận nhà · TR-AAAAA',
+      reason: 'Hoàn phí lấy tận nơi · TR-AAAAA',
     });
     expect(mockEvent.mock.calls[0]![1].meta).toMatchObject({ shipFeePointsRefunded: 1500, shipFeeCashRefundedVnd: 17000 });
   });

@@ -9,6 +9,7 @@ import { useRouter } from 'next/navigation';
 import { CheckCircle2, Sprout } from 'lucide-react';
 import { useQuery, useMutation, useMutationState, useQueryClient, useIsMutating } from '@tanstack/react-query';
 import { WASTE_QUERY_KEYS } from '@tubutree/app-core/api/waste';
+import { PICKUP_ATTACH_409_RE } from '@tubutree/app-core/waste-copy';
 import type { QuotePendingGiftDTO } from '@tubutree/shared-types';
 import { useAuth } from '@/lib/auth-context';
 import { rememberActiveOrder } from '@tubutree/app-core/home-todo-rows';
@@ -530,7 +531,7 @@ export default function CheckoutPage() {
       // Lỗi mạng/quá thời gian/5xx có thể đến sau khi máy chủ đã tạo đơn, nên không tải lại: bấm lại phải gửi cùng body, cùng khoá.
       const sentBody = (unknownAttempt.current ?? attempt.current)?.body;
       const sentPickup = !!(sentBody?.wasteRequestId || sentBody?.inlinePickup);
-      const pickupChanged = sentPickup && e instanceof ApiError && e.status === 409 && !e.code && /thu rác/i.test(e.message);
+      const pickupChanged = sentPickup && e instanceof ApiError && e.status === 409 && !e.code && PICKUP_ATTACH_409_RE.test(e.message);
       if (sentPickup && serverRejectedState(e)) {
         reload([PICKUP_OPTIONS_KEY]);
         reload(['quote']);

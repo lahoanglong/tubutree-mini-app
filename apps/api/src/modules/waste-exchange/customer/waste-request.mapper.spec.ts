@@ -82,7 +82,7 @@ describe('waste request mapper (allow-list, spec 15.1)', () => {
         'declaredWeightGrams', 'gomdonStatus', 'pickupAddressText', 'shipFeeCashMethod', 'shipFeeCashPaid', 'shipFeeCashRefundedVnd', 'shipFeeCashVnd', 'shipFeeCodVnd', 'shipFeePointsRefunded', 'shipFeePointsUsed', 'shipFeeVnd', 'statusText', 'timeline',
       ]);
       expect(dto).toMatchObject({
-        gomdonStatus: '1', statusText: 'Đã tạo đơn, chờ bưu tá tới lấy rác', shipFeeVnd: 25_000, shipFeePointsUsed: 10_000, shipFeeCashVnd: 0, shipFeeCashMethod: null,
+        gomdonStatus: '1', statusText: 'Đã tạo đơn, chờ bưu tá tới lấy đồ', shipFeeVnd: 25_000, shipFeePointsUsed: 10_000, shipFeeCashVnd: 0, shipFeeCashMethod: null,
         shipFeeCashPaid: false, shipFeeCashRefundedVnd: 0, shipFeeCodVnd: 15_000,
         shipFeePointsRefunded: 0, declaredWeightGrams: 2500, pickupAddressText: '1 Lê Lợi, Phường Bến Nghé, Thành phố Hồ Chí Minh',
       });
@@ -97,24 +97,24 @@ describe('waste request mapper (allow-list, spec 15.1)', () => {
 
     it('timeline: mốc tạo đơn, rồi từng mốc Gomdon; 4 và 5 cùng câu nên chỉ giữ một', () => {
       const { timeline } = toRequestDetail(home(), true).homePickup!;
-      expect(timeline.map((t) => t.text)).toEqual(['Đã tạo đơn thu gom', 'Bưu tá đã lấy rác', 'Đang về kho Tubu']);
+      expect(timeline.map((t) => t.text)).toEqual(['Đã tạo đơn thu gom', 'Bưu tá đã lấy đồ', 'Đang về kho Tubu']);
       expect(timeline[0]!.at).toBe('2026-10-17T03:00:00.000Z');
     });
 
     it('timeline cuối: kho nhận rồi cộng điểm khi COMPLETED', () => {
       const dto = toRequestDetail(home({ status: 'COMPLETED', gomdonStatus: '7', receivedAt: D('2026-10-18T01:00:00Z'), completedAt: D('2026-10-18T02:00:00Z'), pointsAwarded: 6_000 }), true).homePickup!;
       expect(dto.statusText).toBe('Kho đã kiểm nhận và cộng 6.000 Điểm Xanh');
-      expect(dto.timeline.at(-2)!.text).toBe('Kho Tubu đã nhận rác, đang kiểm đếm');
+      expect(dto.timeline.at(-2)!.text).toBe('Kho Tubu đã nhận đồ, đang kiểm đếm');
       expect(dto.timeline.at(-1)!.text).toBe('Kho đã kiểm nhận và cộng 6.000 Điểm Xanh');
     });
 
     it('phiếu huỷ hoặc hết hạn vì bưu tá chưa lấy được: câu trạng thái đúng, số điểm đã hoàn hiện ra', () => {
       expect(toRequestDetail(home({ status: 'CANCELLED', gomdonStatus: '2', shipFeePointsRefunded: 10_000 }), true).homePickup).toMatchObject({ statusText: 'Đơn thu gom đã huỷ', shipFeePointsRefunded: 10_000 });
-      expect(toRequestDetail(home({ status: 'EXPIRED', gomdonStatus: '10', closeReason: 'PICKUP_NO_SHOW' }), true).homePickup!.statusText).toBe('Bưu tá chưa lấy được rác');
+      expect(toRequestDetail(home({ status: 'EXPIRED', gomdonStatus: '10', closeReason: 'PICKUP_NO_SHOW' }), true).homePickup!.statusText).toBe('Bưu tá chưa lấy được đồ');
       expect(toRequestDetail(home({ status: 'EXPIRED', gomdonStatus: null, closeReason: 'HOLD_EXPIRED' }), true).homePickup!.statusText).toBe('Yêu cầu đã đóng');
-      expect(toRequestDetail(home({ status: 'EXPIRED', gomdonStatus: null, closeReason: 'FEE_UNPAID' }), true).homePickup!.statusText).toBe('Quá hạn chuyển khoản phí lấy rác');
+      expect(toRequestDetail(home({ status: 'EXPIRED', gomdonStatus: null, closeReason: 'FEE_UNPAID' }), true).homePickup!.statusText).toBe('Quá hạn chuyển khoản phí lấy tận nơi');
       expect(toRequestDetail(home({ status: 'OPEN', gomdonStatus: null, shippingHistory: null, shipFeeCashVnd: 17_000, shipFeeCashMethod: 'BANK_TRANSFER', shipFeeCashPaidAt: null }), true).homePickup).toMatchObject({
-        statusText: 'Chờ bạn chuyển khoản phí lấy rác',
+        statusText: 'Chờ bạn chuyển khoản phí lấy tận nơi',
         shipFeeCashVnd: 17_000,
         shipFeeCashMethod: 'BANK_TRANSFER',
         shipFeeCashPaid: false,

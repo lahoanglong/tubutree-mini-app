@@ -101,12 +101,12 @@ describe('lockPickupRequestForCheckout (§12.2 step 2 (a) and (b))', () => {
     expect(order(tx.$queryRaw)).toBeLessThan(order(tx.wasteUserFlags.findUnique));
   });
 
-  it('no matching row → 409 "Yêu cầu thu rác đã hết hạn hoặc đã huỷ", flags not read', async () => {
+  it('no matching row → 409 "Yêu cầu thu đồ tái chế đã hết hạn hoặc đã huỷ", flags not read', async () => {
     const tx = fakeTx({ locked: [] });
     const err = await lockPickupRequestForCheckout(tx, 'u1', 'r1', HCM).catch((e: unknown) => e);
     expect(err).toBeInstanceOf(ConflictException);
-    expect((err as ConflictException).message).toBe('Yêu cầu thu rác đã hết hạn hoặc đã huỷ');
-    expect(PICKUP_REQUEST_GONE_MESSAGE).toBe('Yêu cầu thu rác đã hết hạn hoặc đã huỷ');
+    expect((err as ConflictException).message).toBe('Yêu cầu thu đồ tái chế đã hết hạn hoặc đã huỷ');
+    expect(PICKUP_REQUEST_GONE_MESSAGE).toBe('Yêu cầu thu đồ tái chế đã hết hạn hoặc đã huỷ');
     expect(tx.wasteUserFlags.findUnique).not.toHaveBeenCalled();
   });
 
@@ -116,7 +116,7 @@ describe('lockPickupRequestForCheckout (§12.2 step 2 (a) and (b))', () => {
   ])('%s set → 409 with the paused message', async (_k, flags) => {
     const err = await lockPickupRequestForCheckout(fakeTx({ flags }), 'u1', 'r1', HCM).catch((e: unknown) => e);
     expect(err).toBeInstanceOf(ConflictException);
-    expect((err as ConflictException).message).toBe('Thu kèm rác đang tạm dừng với tài khoản của bạn, hãy tắt công tắc để đặt đơn');
+    expect((err as ConflictException).message).toBe('Thu kèm đồ tái chế đang tạm dừng với tài khoản của bạn, hãy tắt công tắc để đặt đơn');
     expect(PICKUP_PAUSED_MESSAGE).toBe((err as ConflictException).message);
   });
 
@@ -204,7 +204,7 @@ describe('attachPickupRequest (§12.2 step 2 (d))', () => {
   it('count 0 → 409 with the same "hết hạn hoặc đã huỷ" text and no event', async () => {
     const err = await attachPickupRequest(fakeTx({ attachCount: 0 }), 'u1', 'r1', 'o1').catch((e: unknown) => e);
     expect(err).toBeInstanceOf(ConflictException);
-    expect((err as ConflictException).message).toBe('Yêu cầu thu rác đã hết hạn hoặc đã huỷ');
+    expect((err as ConflictException).message).toBe('Yêu cầu thu đồ tái chế đã hết hạn hoặc đã huỷ');
     expect(writeWasteEvent).not.toHaveBeenCalled();
   });
 });

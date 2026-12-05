@@ -91,7 +91,7 @@ function setup(opts: { pointsBalance?: number; walletBalance?: number; seedPaidR
         type: 'WASTE_FEE_PAY',
         refType: 'WASTE_REQUEST',
         refId: 'r1',
-        reason: 'Phí lấy rác tận nhà · TR-A2C4E',
+        reason: 'Phí lấy tận nơi · TR-A2C4E',
       },
     ]);
   }

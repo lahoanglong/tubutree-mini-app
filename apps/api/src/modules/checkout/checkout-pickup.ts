@@ -10,11 +10,11 @@ import { GOMDON_MAX_PARCEL_GRAMS, recyclingWeight } from '../integrations/gomdon
 import { PICKUP_PAUSED_MESSAGE } from '../waste-exchange/pickup/waste-pickup-attach';
 import type { CheckoutPickupFieldsDto } from './dto/checkout.dto';
 
-export const PICKUP_GATE_CLOSED = 'Thu kèm rác hiện chưa mở, bạn tắt công tắc hoặc tải lại trang nhé.';
+export const PICKUP_GATE_CLOSED = 'Thu kèm đồ tái chế hiện chưa mở, bạn tắt công tắc hoặc tải lại trang nhé.';
 export const PICKUP_NEEDS_TUBU =
-  'Thu kèm rác chỉ đi cùng hàng do Tubu Tree giao. Bạn tắt công tắc thu kèm rác hoặc thêm hàng Tubu Tree vào đơn nhé.';
-export const PICKUP_EXCLUSIVE_MESSAGE = 'Chọn một trong hai: phiếu thu rác có sẵn hoặc chọn món rác ngay trên đơn, không gửi cả hai.';
-export const PICKUP_CHANGED_MESSAGE = 'Phiếu thu rác vừa thay đổi nên chưa đủ điều kiện miễn phí vận chuyển. Bạn tải lại trang thanh toán nhé.';
+  'Thu kèm đồ tái chế chỉ đi cùng hàng do Tubu Tree giao. Bạn tắt công tắc thu kèm đồ tái chế hoặc thêm hàng Tubu Tree vào đơn nhé.';
+export const PICKUP_EXCLUSIVE_MESSAGE = 'Chọn một trong hai: phiếu thu đồ tái chế có sẵn hoặc chọn món tái chế ngay trên đơn, không gửi cả hai.';
+export const PICKUP_CHANGED_MESSAGE = 'Phiếu thu đồ tái chế vừa thay đổi nên chưa đủ điều kiện miễn phí vận chuyển. Bạn tải lại trang thanh toán nhé.';
 
 /** Mã freeship không cần dùng khi phí giao đã được miễn nhờ đổi rác kèm đơn: giữ mã cho đơn sau. */
 export const COUPON_FREESHIP_RECYCLE_REASON =
@@ -63,10 +63,10 @@ export function pickupWeights(
 /** Câu báo khi cân nặng gói rác gửi lại ngoài khoảng cho phép; null = hợp lệ. */
 export function returnWeightProblem(grams: number, maxGrams: number): string | null {
   if (!Number.isInteger(grams) || grams < RETURN_WEIGHT_FLOOR_GRAMS) {
-    return `Cân nặng gói rác gửi lại tối thiểu ${(RETURN_WEIGHT_FLOOR_GRAMS / 1000).toFixed(1)} kg, tối đa ${(maxGrams / 1000).toFixed(1)} kg theo kiện mua.`;
+    return `Cân nặng gói đồ gửi lại tối thiểu ${(RETURN_WEIGHT_FLOOR_GRAMS / 1000).toFixed(1)} kg, tối đa ${(maxGrams / 1000).toFixed(1)} kg theo kiện mua.`;
   }
   if (grams > maxGrams) {
-    return `Gói rác gửi lại tối đa ${(maxGrams / 1000).toFixed(1)} kg theo kiện mua, bạn chọn ít hơn nhé.`;
+    return `Gói đồ gửi lại tối đa ${(maxGrams / 1000).toFixed(1)} kg theo kiện mua, bạn chọn ít hơn nhé.`;
   }
   return null;
 }

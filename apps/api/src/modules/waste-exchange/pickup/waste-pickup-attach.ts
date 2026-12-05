@@ -4,8 +4,8 @@ import type { SystemConfigService } from '../../system-config/system-config.serv
 import { assertPickupItemsAllowedForProvince, isHcmProvince } from '../core/waste-pickup-rules';
 import { writeWasteEvent } from '../core/waste-events';
 
-export const PICKUP_REQUEST_GONE_MESSAGE = 'Yêu cầu thu rác đã hết hạn hoặc đã huỷ';
-export const PICKUP_PAUSED_MESSAGE = 'Thu kèm rác đang tạm dừng với tài khoản của bạn, hãy tắt công tắc để đặt đơn';
+export const PICKUP_REQUEST_GONE_MESSAGE = 'Yêu cầu thu đồ tái chế đã hết hạn hoặc đã huỷ';
+export const PICKUP_PAUSED_MESSAGE = 'Thu kèm đồ tái chế đang tạm dừng với tài khoản của bạn, hãy tắt công tắc để đặt đơn';
 // Equal to RECYCLING_NOTE_MAX in pancake-order-body.ts, which cuts the note to the same length.
 export const PICKUP_NOTE_MAX = 500;
 

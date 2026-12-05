@@ -12,16 +12,16 @@ export const HOME_PICKUP_STATE = { CREATING: 'CREATING', NEEDS_MANUAL_CHECK: 'NE
 
 /** Câu khách đọc cho từng mã trạng thái Gomdon của phiếu thu gom độc lập. */
 const GOMDON_TEXT: Record<string, string> = {
-  '1': 'Đã tạo đơn, chờ bưu tá tới lấy rác',
+  '1': 'Đã tạo đơn, chờ bưu tá tới lấy đồ',
   '2': 'Đơn thu gom đã huỷ',
-  '3': 'Bưu tá đã lấy rác',
+  '3': 'Bưu tá đã lấy đồ',
   '4': 'Đang về kho Tubu',
   '5': 'Đang về kho Tubu',
   '6': 'Đơn đang được đơn vị vận chuyển xử lý, Tubu sẽ liên hệ bạn',
   '7': 'Đã giao tới kho Tubu, chờ kho kiểm nhận',
   '8': 'Đơn đang được đơn vị vận chuyển xử lý, Tubu sẽ liên hệ bạn',
   '9': 'Đơn đang được đơn vị vận chuyển xử lý, Tubu sẽ liên hệ bạn',
-  '10': 'Bưu tá chưa lấy được rác',
+  '10': 'Bưu tá chưa lấy được đồ',
   '11': 'Đơn đang được đơn vị vận chuyển xử lý, Tubu sẽ liên hệ bạn',
   '12': 'Đơn đang được đơn vị vận chuyển xử lý, Tubu sẽ liên hệ bạn',
   [HOME_PICKUP_STATE.CREATING]: 'Đang tạo vận đơn',
@@ -79,7 +79,7 @@ export function homePickupTimeline(row: Pick<RowForDto, 'shippingHistory' | 'cre
     last = text;
     out.push({ at, text });
   }
-  if (row.receivedAt) out.push({ at: row.receivedAt.toISOString(), text: 'Kho Tubu đã nhận rác, đang kiểm đếm' });
+  if (row.receivedAt) out.push({ at: row.receivedAt.toISOString(), text: 'Kho Tubu đã nhận đồ, đang kiểm đếm' });
   if (row.completedAt && row.status === 'COMPLETED') {
     out.push({ at: row.completedAt.toISOString(), text: `Kho đã kiểm nhận và cộng ${formatPoints(row.pointsAwarded ?? 0)} Điểm Xanh` });
   }
@@ -88,16 +88,16 @@ export function homePickupTimeline(row: Pick<RowForDto, 'shippingHistory' | 'cre
 
 function homePickupStatusText(row: RowForDto): string {
   if (row.status === 'COMPLETED') return `Kho đã kiểm nhận và cộng ${formatPoints(row.pointsAwarded ?? 0)} Điểm Xanh`;
-  if (row.status === 'RECEIVED') return 'Kho Tubu đã nhận rác, đang kiểm đếm';
+  if (row.status === 'RECEIVED') return 'Kho Tubu đã nhận đồ, đang kiểm đếm';
   if (row.status === 'CANCELLED') return 'Đơn thu gom đã huỷ';
   if (row.status === 'REJECTED') return 'Kho Tubu không nhận kiện này';
   if (row.status === 'REVERSED') return 'Tubu đã thu hồi Điểm Xanh của yêu cầu này';
   if (row.status === 'EXPIRED') {
-    if (row.closeReason === 'FEE_UNPAID') return 'Quá hạn chuyển khoản phí lấy rác';
+    if (row.closeReason === 'FEE_UNPAID') return 'Quá hạn chuyển khoản phí lấy tận nơi';
     return row.gomdonStatus === '10' ? homePickupGomdonText('10') : 'Yêu cầu đã đóng';
   }
   if (row.status === 'OPEN' && (row.shipFeeCashVnd ?? 0) > 0 && !row.shipFeeCashPaidAt) {
-    return 'Chờ bạn chuyển khoản phí lấy rác';
+    return 'Chờ bạn chuyển khoản phí lấy tận nơi';
   }
   return homePickupGomdonText(row.gomdonStatus);
 }

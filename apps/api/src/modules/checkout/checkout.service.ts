@@ -160,8 +160,8 @@ export const STORE_CHANGED_MESSAGE = 'Gian hàng vừa thay đổi, bạn đặt
  */
 const RECENT_ORDER_REPLAY_MS = 2 * 60_000;
 
-const INLINE_PICKUP_NOT_READY = 'Gói thu kèm đơn chưa đủ điều kiện, bạn chọn lại món rác nhé.';
-const PICKUP_UNAVAILABLE_MESSAGE = 'Thu kèm rác tạm chưa dùng được, bạn bỏ chọn thu kèm rác hoặc thử lại sau nhé.';
+const INLINE_PICKUP_NOT_READY = 'Gói thu kèm đơn chưa đủ điều kiện, bạn chọn lại món tái chế nhé.';
+const PICKUP_UNAVAILABLE_MESSAGE = 'Thu kèm đồ tái chế tạm chưa dùng được, bạn bỏ chọn thu kèm đồ tái chế hoặc thử lại sau nhé.';
 
 /** Giỏ đã bị đổi khi lần đặt này giành được khoá giỏ; `consumed` = dòng định mua đã biến mất (thường do lần đặt trước). */
 class CartChangedError extends Error {
