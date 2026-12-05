@@ -81,6 +81,8 @@ const STICKY_TOP = '56px';
 /** Đo ở 375px: đệm 12 + dải tab 50 + đệm 8 = 70. Thanh sắp xếp chui dưới 8px đệm đáy (khoảng trống) cho khỏi hở một sợi khi chữ đổi cỡ, không chui vào phần chữ. */
 const TABS_HEIGHT = 70;
 const TABS_PAD_BOTTOM = 8;
+/** Trần chờ cấu hình công khai trước khi vẽ gian hàng thường: /config/public treo thì sản phẩm đã tải xong không được nằm sau khung chờ cả chục giây (retry + timeout 15 s). */
+const CONFIG_WAIT_MAX_MS = 2500;
 
 function StorefrontShop({ sf }: { sf: Storefront }) {
   const navigate = useNavigate();
@@ -93,6 +95,11 @@ function StorefrontShop({ sf }: { sf: Storefront }) {
   const { returnWindowDays, zoneCards, zoneCutoff, isSettled: configSettled } = usePublicConfig();
   // Gian hàng khu = slug nằm trong `zoneCards` của cấu hình công khai (cờ tắt thì API không trả, nên mọi gian hàng giữ giao diện cũ).
   const isZone = Boolean(zoneCards?.some((c) => c.slug === sf.slug));
+  const [waitedOut, setWaitedOut] = useState(false);
+  useEffect(() => {
+    const t = setTimeout(() => setWaitedOut(true), CONFIG_WAIT_MAX_MS);
+    return () => clearTimeout(t);
+  }, []);
 
   // Chỉ gian hàng CTV có mã giới thiệu để nhận ra chủ; chủ gian hàng đối tác chia sẻ từ trình dựng.
   const isOwner = Boolean(myReferralCode && sf.referralCode && myReferralCode.toUpperCase() === sf.referralCode.toUpperCase());
@@ -164,7 +171,7 @@ function StorefrontShop({ sf }: { sf: Storefront }) {
           ctaLabel={isOwner ? viStorefront.addProduct : viStorefront.viewProducts}
           onCta={() => goSmart(isOwner ? '/storefront' : '/browse')}
         />
-      ) : !configSettled ? (
+      ) : !configSettled && !waitedOut ? (
         // Chưa biết gian hàng có thuộc khu không: giữ khung chờ, đừng vẽ giao diện thường rồi đổi sang lưới chợ trước mắt khách. Cấu hình lỗi thì hết chờ, về giao diện thường.
         <Box mt={3} px={4} data-zone-pending="">
           <Skeleton style={{ height: 240, borderRadius: 'var(--radius-control)' }} />

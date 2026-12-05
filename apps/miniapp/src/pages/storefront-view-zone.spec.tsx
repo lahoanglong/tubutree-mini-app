@@ -100,6 +100,15 @@ describe('StorefrontViewPage — gian hàng khu kiểu chợ (TB-84)', () => {
     expect(container.querySelector('[data-zone-pending]')).toBeNull();
   });
 
+  it('cấu hình công khai treo quá lâu: sau trần chờ vẫn hiện gian hàng thường, không kẹt ở khung chờ (W445)', async () => {
+    mocks.getPublicConfig.mockReturnValue(new Promise(() => undefined));
+    const { container } = renderPage('an-ngon');
+    await screen.findByRole('heading', { level: 1, name: 'Gian hàng Khu' });
+    expect(container.querySelector('[data-zone-pending]')).not.toBeNull();
+    await waitFor(() => expect(container.querySelector('[role="tabpanel"]')).not.toBeNull(), { timeout: 5000 });
+    expect(container.querySelector('[data-zone-pending]')).toBeNull();
+  }, 15000);
+
   it('cấu hình công khai lỗi: bỏ khung chờ, hiện gian hàng thường (W445)', async () => {
     mocks.getPublicConfig.mockRejectedValue(new Error('offline'));
     const { container } = renderPage('an-ngon');
