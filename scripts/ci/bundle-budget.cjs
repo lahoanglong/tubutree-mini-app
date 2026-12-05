@@ -7,7 +7,7 @@
 // với ngưỡng, nên bản dựng vượt trần tới 511 B vẫn qua strict. Log in số byte thô, số byte còn tới trần và nguồn của ngưỡng (biến môi trường hay mặc định).
 //   MINIAPP_ENTRY_WARN_KB  file JS lớn nhất (entry), raw, mặc định 312 = 319 488 B (cảnh báo từ 319 489 B; entry đo ở w31-04 là 308 778 B).
 //                          Gọi `fillCopy` trong mô-đun gói đầu là kéo cả `SHOP_COPY` về entry: dùng `fillBootCopy` (packages/app-core/src/shop-copy-boot.ts).
-//   MINIAPP_TOTAL_WARN_KB  tổng mọi file của bản build (JS + CSS + font/ảnh), raw, mặc định 2350 = 2 406 400 B (PO chốt 29/11/2026 ở w63-02: bản dựng sau
+//   MINIAPP_TOTAL_WARN_KB  tổng mọi file của bản build (JS + CSS + font/ảnh), raw, mặc định 2367 = 2 423 808 B (W457 05/12: nâng từ 2350 = 2 406 400 B cho #9 mở rộng, đo 2 423 366 B; giảm lại ở #10) (PO chốt 29/11/2026 ở w63-02: bản dựng sau
 //                          w53-03 là 2 293 321 B, đã vượt trần 2210 cũ và phải nới tay 2232 ở hai lần phát hành; đây là ngưỡng của dự án, giới hạn gói của Zalo lớn hơn nhiều.
 //                          Entry vẫn giữ 312 và mọi chunk nặng vẫn tải lười, xem `mini-lazy-chunks.cjs`)
 //                          (lịch sử: w28-01 hạ từ 2350 xuống 2210 sau khi gom chuỗi lặp của từng chunk đưa bản dựng từ 2168 KB về 2082 KB; trước đó: W177 hạ từ 2500 xuống 2350 sau khi chuyển 8 màn quản trị/đối tác/nhân sự sang cổng web đưa bản dựng về 2237 KB; w3-09 nâng lên 2380 khi gộp 9 tính năng đợt 3,
@@ -62,7 +62,7 @@ function main() {
   const dir = path.resolve(process.argv[2] || 'apps/miniapp/www');
   const strict = process.env.BUNDLE_BUDGET_STRICT === '1';
   const entryWarn = threshold('MINIAPP_ENTRY_WARN_KB', 312);
-  const totalWarn = threshold('MINIAPP_TOTAL_WARN_KB', 2350);
+  const totalWarn = threshold('MINIAPP_TOTAL_WARN_KB', 2367);
   const gameMiniWarnBytes = threshold('MINIAPP_GAME_MINI_WARN_BYTES', 50000).value;
 
   if (!fs.existsSync(dir)) {

@@ -1,6 +1,6 @@
 {
-  "$comment": "Đo ở tubu-w246 (release #8 trên main 761ea9ce3: #7 + W224 bỏ 43 khoá SHOP_COPY): entry 271.885 B (+0 so với #7), tổng www 2.396.643 B (-2.065 B so với 2.398.708 B của #7), còn 9.757 B tới trần 2350 KiB (2.406.400 B). Đo bằng scripts/perf/measure-mini.mjs (URL API .invalid, lệch chục byte so với gói phát hành).",
-  "entryBytes": 271885,
-  "totalBytes": 2396643,
-  "measuredOn": "tubu-w246-release8"
+  "$comment": "W457 (05/12, #9 mở rộng, chủ duyệt nâng trần cho #9, giảm ở #10): baseline nâng từ entry 271.885 B / tổng 2.396.643 B (#8) lên entry 274.495 B / tổng 2.423.366 B, đo trên f91ce6f0f; trần tổng nâng từ 2350 KiB (2.406.400 B) lên 2367 KiB (2.423.808 B). Phải giảm lại ở #10 (W458). Ghi chú cũ: Đo ở tubu-w246 (release #8 trên main 761ea9ce3: #7 + W224 bỏ 43 khoá SHOP_COPY): entry 271.885 B (+0 so với #7), tổng www 2.396.643 B (-2.065 B so với 2.398.708 B của #7), còn 9.757 B tới trần 2350 KiB (2.406.400 B). Đo bằng scripts/perf/measure-mini.mjs (URL API .invalid, lệch chục byte so với gói phát hành).",
+  "entryBytes": 274495,
+  "totalBytes": 2423366,
+  "measuredOn": "tubu-w383q-r9-ext2 f91ce6f0f"
 }
