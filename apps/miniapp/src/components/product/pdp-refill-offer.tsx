@@ -40,6 +40,11 @@ export function PdpRefillOffer({ view, busy, blocked, onAdd, onOpen, surface = '
         <button type="button" data-testid="pdp-refill-open" className="tubu-refill-offer-main tubu-hit-44" onClick={() => onOpen(view.slug)}>
           <span className="tubu-refill-offer-title">{view.title}</span>
           <span className="tubu-refill-offer-meta">{view.meta}</span>
+          {view.note ? (
+            <span className="tubu-refill-offer-meta" data-testid="pdp-refill-note">
+              {view.note}
+            </span>
+          ) : null}
         </button>
         <Button
           variant="secondary"

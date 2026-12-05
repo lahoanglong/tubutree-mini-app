@@ -41,6 +41,11 @@ export function PdpRefillOffer({ view, busy, blocked, onAdd, surface = 'pdp', tr
         <Link href={`/san-pham/${encodeURIComponent(view.slug)}`} data-testid="pdp-refill-open" className="tubu-refill-offer-main tubu-hit-44">
           <span className="tubu-refill-offer-title">{view.title}</span>
           <span className="tubu-refill-offer-meta">{view.meta}</span>
+          {view.note ? (
+            <span className="tubu-refill-offer-meta" data-testid="pdp-refill-note">
+              {view.note}
+            </span>
+          ) : null}
         </Link>
         <Button
           variant="secondary"

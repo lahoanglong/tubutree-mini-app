@@ -32,6 +32,7 @@ describe('pdpRefillOffer (thẻ so túi/can Refill ở trang chi tiết chai, m�
       addAria: 'Thêm Refill Nước rửa chén Fuwa3e 10L vào giỏ, 890.000đ',
       comparison: { savedVnd: 470_000, savedPct: 34, bottlesReplaced: 20 },
       pack: 'túi',
+      plainTitle: 'Chọn túi Refill 10L',
     });
   });
 

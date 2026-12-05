@@ -16,9 +16,10 @@ const mocks = vi.hoisted(() => ({
   guest: { enabled: false, pending: false },
   flash: [] as object[],
   cart: { items: [] as object[] },
+  cartHang: false,
 }));
 vi.mock('@/lib/core-http', () => ({ coreHttp: { get: mocks.get, post: mocks.post } }));
-vi.mock('@/lib/shop-client', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/lib/shop-client')>()), getCart: async () => mocks.cart }));
+vi.mock('@/lib/shop-client', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/lib/shop-client')>()), getCart: async () => (mocks.cartHang ? new Promise<never>(() => {}) : mocks.cart) }));
 vi.mock('@/lib/auth-phase', () => ({ useAuthPhase: () => mocks.phase }));
 vi.mock('@/lib/use-flash-sales', () => ({ useActiveFlashSales: () => [], useRunningFlash: () => ({ flash: mocks.flash, now: Date.now() }) }));
 vi.mock('@/lib/cart-key', () => ({ cartStorefrontSlug: () => null, useCartKey: () => ['cart', null], cartKey: () => ['cart', null] }));
@@ -54,6 +55,7 @@ beforeEach(() => {
   mocks.guest = { enabled: false, pending: false };
   mocks.flash = [];
   mocks.cart = { items: [] };
+  mocks.cartHang = false;
   mocks.get.mockReset().mockResolvedValue({ items: [] });
   mocks.post.mockReset().mockResolvedValue(CART);
   mocks.push.mockReset();
@@ -86,13 +88,24 @@ describe('PdpRefillOfferBlock: giá Giờ vàng của gói (tubu-w386e)', () => 
     expect(c.querySelector('[data-testid="pdp-refill-add"]')!.getAttribute('aria-label')).toContain('650.000đ');
   });
 
-  it('giỏ đã có 1 gói (suất 1): thẻ ghi giá thường 890.000đ như dòng giỏ sẽ tính, không hứa 690.000đ', async () => {
+  it('giỏ đã có 1 gói (suất 1): thêm 1 làm cả dòng mất giá Giờ vàng, thẻ ghi số giỏ sẽ tăng thật 1.090.000đ kèm câu nhắc, không hứa 690.000đ, bỏ tiêu đề tiết kiệm', async () => {
     mocks.flash = [PACK_FLASH];
     mocks.cart = { items: [{ variationId: 'v-refill', quantity: 1 }] };
     const c = await mount({ view: FLASH_VIEW });
+    expect(metaOf(c)).toContain('1.090.000đ');
+    expect(metaOf(c)).not.toContain('690.000đ');
+    expect(metaOf(c)).not.toContain('tiết kiệm');
+    expect(c.querySelector('[data-testid="pdp-refill-note"]')!.textContent).toBe('Giỏ đã có 1. Thêm 1 thì cả 2 sản phẩm tính giá thường.');
+    expect(c.querySelector('[data-testid="pdp-refill-add"]')!.getAttribute('aria-label')).toContain('1.090.000đ');
+  });
+
+  it('giỏ chưa về (đang tải): chưa biết dòng giỏ tính giá nào, thẻ không hứa giá Giờ vàng mà ghi giá thường', async () => {
+    mocks.flash = [PACK_FLASH];
+    mocks.cartHang = true;
+    const c = await mount({ view: FLASH_VIEW });
     expect(metaOf(c)).toContain('890.000đ');
     expect(metaOf(c)).not.toContain('690.000đ');
-    expect(c.querySelector('[data-testid="pdp-refill-add"]')!.getAttribute('aria-label')).toContain('890.000đ');
+    expect(c.querySelector('[data-testid="pdp-refill-note"]')).toBeNull();
   });
 
   it('hết suất của khách (perUserLeft 0): thẻ ghi giá thường', async () => {

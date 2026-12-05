@@ -1,5 +1,5 @@
 import { computeRefillValueComparison, type RefillValueComparison } from '../commerce/cart-progress';
-import { variationLinePreview } from '../commerce/flash-line';
+import { overLimitNote, variationLinePreview } from '../commerce/flash-line';
 import type { FlashPriceItem } from '../flash-price';
 import { vnd } from '../commerce/money';
 import { parseNetAmount } from '../commerce/unit-price';
@@ -71,6 +71,10 @@ export interface PdpRefillOfferView {
   comparison: RefillValueComparison | null;
   /** Túi hay can (theo tên gói): nhãn nút của dải chọn cách mua. Thẻ dựng tay ở spec cũ không có thì coi là túi. */
   pack?: 'túi' | 'can';
+  /** Tiêu đề không có số tiết kiệm (dùng khi giá thẻ không còn là giá gói đơn lẻ). Thẻ dựng tay ở spec cũ không có thì suy từ `title`. */
+  plainTitle?: string;
+  /** Câu nhắc dưới thẻ khi thêm gói làm cả dòng giỏ mất giá Giờ vàng (`refillCardView` với `over`). */
+  note?: string;
   /** Thẻ ở giá Giờ vàng của gói (máy chủ dựng khi gói đang Giờ vàng). Chỉ dùng khi dòng giỏ còn trong suất (`refillCardView`): giỏ tính cả dòng giá thường khi hết suất. */
   atFlash?: Pick<PdpRefillOfferView, 'price' | 'title' | 'meta' | 'addAria' | 'comparison'>;
 }
@@ -110,6 +114,7 @@ export function pdpRefillOffer(
     addAria: fillCopy('freeship.addAria', { name: offer.name, price }),
     comparison,
     pack,
+    plainTitle: refillSavingCopy('offerTitle', { pack, size }),
     ...(packFlash === null
       ? {}
       : {
@@ -128,16 +133,49 @@ export function pdpRefillOffer(
  * Thẻ hiển thị: `flashPrice` (từ `refillFlashPrice`, danh sách Giờ vàng hiện tại ở trình duyệt) khác null thì thẻ ghi đúng giá đó, không dùng giá lúc dựng trang
  * (trang cache vài phút, admin có thể đã đổi giá); null thì giữ giá thường như dòng giỏ sẽ tính. Trang dựng lúc gói chưa Giờ vàng (không có `atFlash`) thì giữ giá thường.
  */
-export function refillCardView(view: PdpRefillOfferView, flashPrice: number | null): PdpRefillOfferView {
+export function refillCardView(view: PdpRefillOfferView, flashPrice: number | null, over: RefillOverLimit | null = null): PdpRefillOfferView {
+  if (over) {
+    const price = vnd(over.total);
+    return {
+      ...view,
+      title: view.plainTitle ?? view.title,
+      comparison: null,
+      price: over.total,
+      meta: price,
+      addAria: fillCopy('freeship.addAria', { name: view.name, price }),
+      note: over.note,
+    };
+  }
   if (flashPrice === null || !view.atFlash) return view;
   const price = vnd(flashPrice);
   return { ...view, ...view.atFlash, price: flashPrice, meta: price, addAria: fillCopy('freeship.addAria', { name: view.name, price }) };
 }
 
+/** Thêm 1 gói làm cả dòng giỏ mất giá Giờ vàng: tiền thật giỏ sẽ tăng (`total`) và câu nhắc (`overLimitNote`). */
+export interface RefillOverLimit {
+  total: number;
+  note: string;
+}
+
 /** Giá Giờ vàng của gói nếu thêm 1 gói nữa vào giỏ còn được tính giá đó (cùng luật với chip và nút mua: `variationLinePreview`, `inCart` = số gói đang có trong giỏ); không thì null. */
 export function refillFlashPrice(pack: { variationId: string; price: number }, flash: readonly FlashPriceItem[], inCart: number): number | null {
+  return refillFlashLine(pack, flash, inCart).price;
+}
+
+/**
+ * Cùng một lần tính cho thẻ: `price` như `refillFlashPrice`; `over` khác null khi giỏ đã có gói và còn trong suất (inCart ≤ suất) nhưng thêm 1 làm cả dòng
+ * tính giá thường, nên thẻ phải ghi số tiền giỏ sẽ tăng thật (như nút Thêm vào giỏ chính) chứ không ghi giá gói đơn lẻ. Giỏ đã vượt suất từ trước thì dòng đã
+ * giá thường, thẻ ghi giá thường như cũ (`over` null).
+ */
+export function refillFlashLine(
+  pack: { variationId: string; price: number },
+  flash: readonly FlashPriceItem[],
+  inCart: number,
+): { price: number | null; over: RefillOverLimit | null } {
   const line = variationLinePreview({ id: pack.variationId, retailPrice: pack.price }, flash, 1, inCart);
-  return line.pricing.isFlash && !line.overLimit ? line.pricing.price : null;
+  if (line.pricing.isFlash && !line.overLimit) return { price: line.pricing.price, over: null };
+  const note = line.pricing.isFlash && line.overLimit && line.inCart > 0 && line.allowance !== null && line.inCart <= line.allowance ? overLimitNote(line, 1) : null;
+  return { price: null, over: note ? { total: line.total, note } : null };
 }
 
 /** Cặp công khai của một sản phẩm (cờ `catalog.refill_first_enabled` tắt thì máy chủ trả `{}`); cache như danh mục. */

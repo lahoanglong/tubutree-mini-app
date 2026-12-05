@@ -89,7 +89,7 @@ import {
 } from '@tubutree/app-core/commerce/pdp-info';
 import { hasHtmlTags, parseRichText, richTextPlain } from '@tubutree/app-core/rich-text';
 import { inCartQuantity, lineNote, variationLinePreview } from '@tubutree/app-core/commerce/flash-line';
-import { useFlashAllowance } from '../hooks/use-flash-allowance';
+import { useFlashAllowance, useFlashAllowanceKnown } from '../hooks/use-flash-allowance';
 import { useFlashListExpiry } from '../hooks/use-flash-expiry';
 import { isLowStock, qtyPickMax } from '@tubutree/app-core/commerce/stock-text';
 import { usePublicConfig } from '../hooks/use-public-config';
@@ -135,7 +135,7 @@ import { PdpQa } from '../components/product/pdp-qa';
 import { PdpRebuyRow } from '../components/product/pdp-rebuy';
 import { PdpRefillOffer } from '../components/product/pdp-refill-offer';
 import { refillFirstOn } from '@tubutree/app-core/refill/refill-api';
-import { pdpRefillOffer, refillCardView, refillFlashPrice, refillPairQuery, type PdpRefillOfferView } from '@tubutree/app-core/refill/refill-saving';
+import { pdpRefillOffer, refillCardView, refillFlashLine, refillPairQuery, type PdpRefillOfferView } from '@tubutree/app-core/refill/refill-saving';
 import { coreHttp } from '../services/core-http';
 import { PdpDescription, PdpIngredients } from '../components/product/pdp-info-blocks';
 import { PdpOriginGuide } from '../components/product/pdp-origin-guide';
@@ -351,6 +351,7 @@ export default function ProductDetailPage() {
   // Suất Giờ vàng của gói Refill (khác phân loại của chai): thẻ gói ghi giá Giờ vàng chỉ khi thêm 1 gói còn vừa suất.
   const refillPackId = refillPairQ.data?.[pdpProductId]?.variationId;
   const packFlashWithAllowance = useFlashAllowance(flashQ.data, refillPackId ? [refillPackId] : []);
+  const packAllowanceKnown = useFlashAllowanceKnown(flashQ.data, refillPackId ? [refillPackId] : []);
   // Flash sale đang chạy cho ĐÚNG phân loại đang chọn (BE re-resolve giá thật lúc thêm giỏ/checkout).
   const flashItem = selected ? runningFlash(flashQ.data).find((f) => f.variationId === selected.id) : undefined;
 
@@ -734,7 +735,9 @@ export default function ProductDetailPage() {
   const refillPair = refillPairQ.data?.[p.id];
   const packFlashPrice = refillPair ? runningFlash(flashQ.data).find((f) => f.variationId === refillPair.variationId)?.flashPrice : undefined;
   const refillBase = unavailable ? null : pdpRefillOffer({ name: p.name, price: p.salePrice ?? p.basePrice }, refillPair, { flash: bottleOnFlash, packFlashPrice });
-  const refillOffer = refillBase ? refillCardView(refillBase, refillFlashPrice(refillBase, packFlashWithAllowance, inCartQuantity(cartLines, refillBase.variationId))) : null;
+  // Giỏ hoặc suất của khách chưa về (hoặc lỗi): chưa biết thêm 1 gói tính giá nào, thẻ giữ giá thường thay vì hứa giá Giờ vàng.
+  const refillLine = refillBase && packAllowanceKnown && (status !== 'authenticated' || cart.isSuccess) ? refillFlashLine(refillBase, packFlashWithAllowance, inCartQuantity(cartLines, refillBase.variationId)) : null;
+  const refillOffer = refillBase ? refillCardView(refillBase, refillLine?.price ?? null, refillLine?.over ?? null) : null;
   const buyModes = pdpBuyModes({ refill: refillOffer, subscribe: SUBSCRIPTIONS_IN_MINIAPP && !!selected && inStock && !retailOnly, subscribePct: subPct });
   const activeMode = pdpBuyModeOrRetail(buyModes, buyMode);
   const highlights = pdpHighlights({ benefit: benefitText, certifications: p.certifications, eco: ecoFactLines((p as { ecoFacts?: unknown }).ecoFacts, selected?.id) });

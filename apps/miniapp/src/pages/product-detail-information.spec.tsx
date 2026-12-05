@@ -342,14 +342,16 @@ describe('ProductDetailPage — sắp xếp thông tin trang sản phẩm (tubu-
         expect(within(card).getByTestId('pdp-refill-add').getAttribute('aria-label')).toContain('690.000đ');
       });
 
-      it('giỏ đã có 1 gói (suất 1): giá thường 890.000đ như dòng giỏ sẽ tính', async () => {
+      it('giỏ đã có 1 gói (suất 1): thêm 1 làm cả dòng mất giá Giờ vàng, thẻ ghi số giỏ tăng thật 1.090.000đ kèm câu nhắc', async () => {
         setup();
         mocks.cart = { items: [{ id: 'c1', variationId: 'v-refill', quantity: 1 }], itemCount: 1 };
         renderPdp();
         const card = await openRefill();
-        await waitFor(() => expect(card).toHaveTextContent('890.000đ'));
+        await waitFor(() => expect(card).toHaveTextContent('1.090.000đ'));
         expect(card.textContent).not.toContain('690.000đ');
-        expect(within(card).getByTestId('pdp-refill-add').getAttribute('aria-label')).toContain('890.000đ');
+        expect(card.textContent).not.toContain('tiết kiệm');
+        expect(within(card).getByTestId('pdp-refill-note')).toHaveTextContent('Giỏ đã có 1. Thêm 1 thì cả 2 sản phẩm tính giá thường.');
+        expect(within(card).getByTestId('pdp-refill-add').getAttribute('aria-label')).toContain('1.090.000đ');
       });
     });
 
