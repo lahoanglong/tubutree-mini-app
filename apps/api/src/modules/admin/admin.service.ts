@@ -115,6 +115,7 @@ import {
   assertListable,
   assertNotOwnCoupon,
   assertStaffCouponCaps,
+  assertNotDisabledByAdmin,
   assertStaffCreatedCoupons,
   assertStaffDailyBudget,
   cleanCouponTitle,
@@ -2206,6 +2207,7 @@ export class AdminService {
     let staffCaps: StaffCouponCaps | null = null;
     if (actor.staff) {
       await assertStaffCreatedCoupons(this.prisma, [coupon.createdById]);
+      if (data.isActive === true && !coupon.isActive) await assertNotDisabledByAdmin(this.prisma, [coupon.updatedById], 'mã');
       const turningOffOnly = data.isActive === false && data.endAt === undefined && data.usageLimit === undefined;
       if (!turningOffOnly) {
         staffCaps = await loadStaffCouponCaps(this.config);

@@ -217,3 +217,18 @@ export async function assertStaffCreatedCoupons(
   const creators = await prisma.user.findMany({ where: { id: { in: ids } }, select: { id: true, role: true } });
   if (creators.length !== ids.length || creators.some((u) => u.role !== 'STAFF')) throw deny();
 }
+
+/**
+ * Nhân viên không bật lại mã/lô mà quản trị viên đã tắt: người sửa cuối (`updatedById`) là ADMIN thì chỉ ADMIN bật lại.
+ * Nhân viên tự tắt thì người sửa cuối là chính nhân viên nên vẫn tự bật được; `updatedById` rỗng giữ như trước.
+ */
+export async function assertNotDisabledByAdmin(
+  prisma: Pick<PrismaService, 'user'>,
+  updaterIds: readonly (string | null | undefined)[],
+  noun: 'mã' | 'lô',
+): Promise<void> {
+  const ids = [...new Set(updaterIds.filter((id): id is string => !!id))];
+  if (ids.length === 0) return;
+  const users = await prisma.user.findMany({ where: { id: { in: ids } }, select: { id: true, role: true } });
+  if (users.some((u) => u.role === 'ADMIN')) throw new ForbiddenException(`Quản trị viên đã tắt ${noun} này, nhờ quản trị viên bật lại.`);
+}
