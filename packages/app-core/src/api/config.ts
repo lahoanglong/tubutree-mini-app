@@ -148,6 +148,11 @@ export interface PublicConfig {
    * `dailyCap` đánh giá được cộng trong số các đánh giá viết cùng ngày), tối đa `maxPhotos` ảnh. Thiếu khi API cũ → như tắt.
    */
   reviewGreenCorner?: { enabled: boolean; rewardPoints: number; dailyCap: number; maxPhotos: number };
+  /**
+   * Tải ảnh/video đánh giá có chữ ký đang bật (cờ `reviews.upload_signed_enabled` và đủ khoá). `false`: client không xin chữ ký, tải bằng preset như cũ.
+   * Thiếu (API cũ) hoặc `true`: xin chữ ký như trước.
+   */
+  reviewUploadSigned?: boolean;
   /** Cờ `flashsale.green_hour_enabled`: khối Giờ vàng ở Trang chủ và Ưu đãi hiện dạng "Giờ Xanh Ưu Đãi" (tông xanh, nút thêm nhanh). Thiếu khi API cũ → như tắt. */
   flashGreenHourEnabled?: boolean;
   /**

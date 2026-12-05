@@ -71,6 +71,8 @@ vi.mock('@/components/evidence-upload', () => ({
 }));
 vi.mock('@/lib/reviews-client', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/reviews-client')>()),
+  // Cờ chữ ký tải tắt: video đi tới Cloudinary (giả) như trước W217.
+  requestReviewUploadSignature: async () => ({ enabled: false }),
   fetchProductReviews: async (_slug: string, filter: number | string = 'all', cursor?: string, sort?: string) => {
     if (sort && sort !== 'newest') {
       mocks.sortCalls.push({ filter, cursor: cursor ?? null, sort });

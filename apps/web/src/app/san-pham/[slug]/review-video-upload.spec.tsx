@@ -6,6 +6,8 @@ import { smallTouchTargets } from '@/test-utils/a11y';
 import { ReviewVideoUpload } from './review-video-upload';
 
 const signMock = vi.hoisted(() => vi.fn());
+const publicCfg = vi.hoisted(() => ({ value: {} as { reviewUploadSigned?: boolean } }));
+vi.mock('@/lib/use-public-config', () => ({ usePublicConfig: () => publicCfg.value }));
 vi.mock('@/lib/reviews-client', () => ({ requestReviewUploadSignature: (...a: unknown[]) => signMock(...a) }));
 
 const busyLog: boolean[] = [];
@@ -173,7 +175,31 @@ describe('ReviewVideoUpload — hạn chót 300 giây', () => {
 
 describe('ReviewVideoUpload — chữ ký tải riêng của khách (W198)', () => {
   const SIGNED = { enabled: true, cloudName: 'demo', apiKey: '123', timestamp: 1700000000, publicId: 'reviews-video/tag/o1/abc', signature: 'deadbeef', resourceType: 'video', overwrite: 'false', allowedFormats: 'mp4,mov,webm' };
-  beforeEach(() => signMock.mockReset());
+  beforeEach(() => {
+    signMock.mockReset();
+    publicCfg.value = {};
+  });
+
+  it('cấu hình công khai báo reviewUploadSigned=false: KHÔNG gọi API xin chữ ký, tải bằng preset, không lỗi dù API ký đang 429/5xx', async () => {
+    publicCfg.value = { reviewUploadSigned: false };
+    signMock.mockRejectedValue({ status: 429 });
+    const c = await mount(null, 'tinh-dau');
+    pick(c, videoFile());
+    await flush(4);
+    expect(signMock).not.toHaveBeenCalled();
+    expect(((fetchMock.mock.calls[0]![1] as RequestInit).body as FormData).get('upload_preset')).toBe('reviews');
+    expect(value(c)).toBe('https://res.cloudinary.com/demo/v.mp4');
+    expect(c.querySelector('[role="alert"]')).toBeNull();
+  });
+
+  it('reviewUploadSigned=true: xin chữ ký như trước', async () => {
+    publicCfg.value = { reviewUploadSigned: true };
+    signMock.mockResolvedValue(SIGNED);
+    const c = await mount(null, 'tinh-dau');
+    pick(c, videoFile());
+    await flush(4);
+    expect(signMock).toHaveBeenCalledTimes(1);
+  });
 
   it('có slug và API cấp chữ ký: gửi api_key/public_id/signature thay preset, xin chữ ký đúng sản phẩm và đơn', async () => {
     signMock.mockResolvedValue(SIGNED);
@@ -199,6 +225,28 @@ describe('ReviewVideoUpload — chữ ký tải riêng của khách (W198)', () 
     expect(((fetchMock.mock.calls[0]![1] as RequestInit).body as FormData).get('upload_preset')).toBe('reviews');
     expect(value(c)).toBe('https://res.cloudinary.com/demo/v.mp4');
     expect(c.querySelector('[role="alert"]')).toBeNull();
+  });
+
+  it.each([
+    ['mạng lỗi', () => Promise.reject(new Error('net'))],
+    ['400', () => Promise.reject({ status: 400 })],
+    ['429', () => Promise.reject({ status: 429 })],
+  ])('xin chữ ký lỗi (%s): KHÔNG tải preset không ký, khách thấy lời báo thử lại, video chưa gắn', async (_name, impl) => {
+    signMock.mockImplementation(impl);
+    const c = await mount(null, 'tinh-dau');
+    pick(c, videoFile());
+    await flush(4);
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(c.querySelector('[role="alert"]')?.textContent).toMatch(/thử lại sau/i);
+    expect(value(c)).toBe('');
+  });
+
+  it('API cũ chưa có đường dẫn (404): tải bằng preset như cũ', async () => {
+    signMock.mockRejectedValue({ status: 404 });
+    const c = await mount(null, 'tinh-dau');
+    pick(c, videoFile());
+    await flush(4);
+    expect(((fetchMock.mock.calls[0]![1] as RequestInit).body as FormData).get('upload_preset')).toBe('reviews');
   });
 
   it('không có slug (nơi khác dùng lại): không gọi API xin chữ ký', async () => {

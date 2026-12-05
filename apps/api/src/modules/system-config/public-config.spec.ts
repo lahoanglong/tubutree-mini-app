@@ -492,3 +492,44 @@ describe('buildPublicConfig — zoneCutoff (TB-84)', () => {
     }
   });
 });
+
+describe('buildPublicConfig — reviewUploadSigned (client bỏ gọi ký khi tắt)', () => {
+  const ENV = ['CLOUDINARY_CLOUD_NAME', 'CLOUDINARY_API_KEY', 'CLOUDINARY_API_SECRET', 'REVIEW_UPLOAD_SECRET'] as const;
+  const saved: Record<string, string | undefined> = {};
+  beforeEach(() => ENV.forEach((k) => (saved[k] = process.env[k])));
+  afterEach(() => ENV.forEach((k) => (saved[k] === undefined ? delete process.env[k] : (process.env[k] = saved[k]))));
+  const setKeys = () => {
+    process.env.CLOUDINARY_CLOUD_NAME = 'c';
+    process.env.CLOUDINARY_API_KEY = 'k';
+    process.env.CLOUDINARY_API_SECRET = 's';
+    process.env.REVIEW_UPLOAD_SECRET = 'x'.repeat(32);
+  };
+
+  it('mặc định (cờ tắt): false', async () => {
+    setKeys();
+    expect((await build({})).reviewUploadSigned).toBe(false);
+  });
+
+  it('cờ bật nhưng thiếu khoá: false (API ký cũng trả enabled:false)', async () => {
+    ENV.forEach((k) => delete process.env[k]);
+    expect((await build({ 'reviews.upload_signed_enabled': true })).reviewUploadSigned).toBe(false);
+  });
+
+  it('cờ bật và đủ khoá: true; chỉ boolean true thật', async () => {
+    setKeys();
+    expect((await build({ 'reviews.upload_signed_enabled': true })).reviewUploadSigned).toBe(true);
+    expect((await build({ 'reviews.upload_signed_enabled': 'true' })).reviewUploadSigned).toBe(false);
+  });
+
+  it('đọc cờ lỗi: undefined (client giữ cách cũ), phần còn lại của cấu hình vẫn trả', async () => {
+    setKeys();
+    const cfg = await buildPublicConfig({
+      get: jest.fn(async (key: string, fallback?: unknown) => {
+        if (key === 'reviews.upload_signed_enabled') throw new Error('db');
+        return fallback;
+      }),
+    } as never);
+    expect(cfg.reviewUploadSigned).toBeUndefined();
+    expect(cfg.chat).toBeDefined();
+  });
+});

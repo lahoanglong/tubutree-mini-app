@@ -5,6 +5,7 @@ export const REVIEW_UPLOAD_SIGNED_ENABLED_KEY = 'reviews.upload_signed_enabled';
 /**
  * Cờ bắt buộc: máy chủ chỉ nhận ảnh/video Cloudinary do CHÍNH khách tải lên bằng chữ ký của họ (public_id mang chủ sở hữu). Mặc định TẮT.
  * Không bật khi bản Mini App cũ (tải bằng preset không ký) còn chạy trên điện thoại khách: họ sẽ bị từ chối ảnh/video.
+ * Bật `reviews.upload_signed_enabled` TRƯỚC, đợi ≥15 phút (cấu hình công khai còn nằm trong cache CDN và trình duyệt tới ~12 phút; client chỉ ký khi cấu hình báo bật), rồi mới bật cờ này.
  */
 export const REVIEW_UPLOAD_SIGNED_REQUIRED_KEY = 'reviews.upload_signed_required';
 
@@ -18,13 +19,16 @@ export interface ReviewUploadConfig {
   secret: string;
 }
 
-/** Đủ cả bốn biến mới dùng được; thiếu một thì tính năng tắt êm (null) và mọi luồng giữ như cũ. */
+/** Độ dài tối thiểu của REVIEW_UPLOAD_SECRET: khoá ngắn thì nhãn chủ sở hữu trong public_id dò ra được. */
+export const REVIEW_UPLOAD_SECRET_MIN_LENGTH = 32;
+
+/** Đủ cả bốn biến (khoá băm ≥32 ký tự) mới dùng được; thiếu hoặc khoá ngắn thì tính năng tắt êm (null) và mọi luồng giữ như cũ. */
 export function readReviewUploadConfig(env: Record<string, string | undefined> = process.env): ReviewUploadConfig | null {
   const cloudName = (env.CLOUDINARY_CLOUD_NAME ?? '').trim();
   const apiKey = (env.CLOUDINARY_API_KEY ?? '').trim();
   const apiSecret = (env.CLOUDINARY_API_SECRET ?? '').trim();
   const secret = (env.REVIEW_UPLOAD_SECRET ?? '').trim();
-  return cloudName && apiKey && apiSecret && secret ? { cloudName, apiKey, apiSecret, secret } : null;
+  return cloudName && apiKey && apiSecret && secret.length >= REVIEW_UPLOAD_SECRET_MIN_LENGTH ? { cloudName, apiKey, apiSecret, secret } : null;
 }
 
 /** Nhãn chủ sở hữu trong public_id: 16 ký tự base64url của HMAC-SHA256(secret, userId). */

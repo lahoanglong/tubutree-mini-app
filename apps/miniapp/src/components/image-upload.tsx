@@ -166,7 +166,8 @@ export async function uploadToCloudinary(file: File | Blob, sign?: ReviewUploadS
   if (!CONFIGURED) return null;
   try {
     return await withDeadline(CLOUDINARY_TIMEOUT_MS, async (signal) => {
-      // Có chữ ký của khách (đánh giá, W198) thì tải có chữ ký; không có hay lỗi thì preset như cũ.
+      // Có chữ ký của khách (đánh giá, W198) thì tải có chữ ký; tính năng tắt thì preset như cũ. Xin chữ ký lỗi: trySign ném, catch bên dưới trả null
+      // để nơi gọi dùng ảnh base64 (không phải Cloudinary nên không bị chặn khi máy chủ bắt buộc chữ ký), KHÔNG tải preset không ký.
       const signed = sign ? await trySign(sign, 'image') : null;
       const form = new FormData();
       form.append('file', file);

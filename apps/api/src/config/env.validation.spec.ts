@@ -244,3 +244,19 @@ describe('envSchema — DB_SESSION_OPTIONS', () => {
     if (!r.success) expect(r.error.issues.some((i) => i.path.includes('DB_SESSION_OPTIONS') && /options=/.test(i.message))).toBe(true);
   });
 });
+
+describe('envSchema — REVIEW_UPLOAD_SECRET (W217)', () => {
+  it('trống (tắt chữ ký tải) hoặc đủ 32 ký tự thì nhận; ngắn hơn thì từ chối khởi động', () => {
+    expect(envSchema.safeParse({ ...PROD_BASE }).success).toBe(true);
+    expect(envSchema.safeParse({ ...PROD_BASE, REVIEW_UPLOAD_SECRET: 's'.repeat(32) }).success).toBe(true);
+    expect(envSchema.safeParse({ ...PROD_BASE, REVIEW_UPLOAD_SECRET: 'short' }).success).toBe(false);
+    expect(envSchema.safeParse({ ...PROD_BASE, REVIEW_UPLOAD_SECRET: 's'.repeat(31) }).success).toBe(false);
+  });
+
+  it('PROD đang để secret RỖNG (0 ký tự) hoặc chỉ khoảng trắng: API vẫn khởi động, chữ ký tải tắt êm', () => {
+    for (const REVIEW_UPLOAD_SECRET of ['', '   ']) {
+      const r = envSchema.safeParse({ ...PROD_BASE, REVIEW_UPLOAD_SECRET, CLOUDINARY_CLOUD_NAME: 'tubutree', CLOUDINARY_API_KEY: '123', CLOUDINARY_API_SECRET: 'abc' });
+      expect(r.success).toBe(true);
+    }
+  });
+});

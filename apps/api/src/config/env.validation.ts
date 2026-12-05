@@ -95,7 +95,11 @@ export const envSchema = z.object({
   // tắt êm và mọi luồng giữ như cũ. API secret không bao giờ rời máy chủ; REVIEW_UPLOAD_SECRET (chuỗi ngẫu nhiên dài) băm chủ sở hữu vào public_id.
   CLOUDINARY_API_KEY: z.string().regex(/^[0-9]*$/, 'CLOUDINARY_API_KEY chỉ gồm chữ số').default(''),
   CLOUDINARY_API_SECRET: z.string().regex(/^[A-Za-z0-9_-]*$/, 'CLOUDINARY_API_SECRET chỉ gồm chữ, số, - và _').default(''),
-  REVIEW_UPLOAD_SECRET: z.string().min(0).max(256).default(''),
+  REVIEW_UPLOAD_SECRET: z
+    .string()
+    .max(256)
+    .default('')
+    .refine((v) => v.trim() === '' || v.trim().length >= 32, 'REVIEW_UPLOAD_SECRET phải rỗng (tắt chữ ký tải) hoặc dài ít nhất 32 ký tự (khoá băm chủ sở hữu ảnh).'),
   // Kho video ngắn trên Cloudflare R2 (API S3). Tuỳ chọn: thiếu một biến bắt buộc thì kho tắt êm (VideoStorage.isConfigured() = false,
   // admin tải lên trả 503 có lời báo), API vẫn khởi động. Không lưu video trên VPS.
   R2_ACCOUNT_ID: z.string().regex(/^[A-Za-z0-9]*$/, 'R2_ACCOUNT_ID chỉ gồm chữ và số').default(''),

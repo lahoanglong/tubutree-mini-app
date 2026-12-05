@@ -45,12 +45,29 @@ describe('uploadCloudinaryVideo', () => {
       expect(form.get('signature')).toBe('deadbeef');
     });
 
-    it('chữ ký lỗi, tắt hoặc sai hình dạng: tải bằng preset như cũ, không báo lỗi cho khách', async () => {
-      for (const sign of [vi.fn().mockRejectedValue(new Error('net')), signer(null), undefined]) {
+    it('chữ ký tắt (null), không có signer, hoặc API cũ chưa có đường dẫn (404/405): tải bằng preset như cũ', async () => {
+      for (const sign of [signer(null), undefined, vi.fn().mockRejectedValue({ status: 404 }), vi.fn().mockRejectedValue({ response: { status: 405 } })]) {
         const fetchImpl = ok({ secure_url: 'https://res.cloudinary.com/tubu-cloud/video/upload/v1/a.mp4' });
         await expect(uploadCloudinaryVideo(file(), CFG, { fetchImpl, sign })).resolves.toContain('res.cloudinary.com');
         expect((fetchImpl.mock.calls[0]![1].body as FormData).get('upload_preset')).toBe('tubu_unsigned');
       }
+    });
+
+    it('xin chữ ký LỖI (mạng, 400, 500): KHÔNG tải preset không ký, báo khách thử lại, không gọi Cloudinary', async () => {
+      for (const err of [new Error('net'), { status: 400 }, { response: { status: 500 } }]) {
+        const fetchImpl = ok({ secure_url: 'https://res.cloudinary.com/tubu-cloud/video/upload/v1/a.mp4' });
+        const e = await uploadCloudinaryVideo(file(), CFG, { fetchImpl, sign: vi.fn().mockRejectedValue(err) }).catch((x) => x);
+        expect(e).toBeInstanceOf(VideoUploadError);
+        expect((e as Error).message).toBe(videoUploadCopy.signFailed);
+        expect(fetchImpl).not.toHaveBeenCalled();
+      }
+    });
+
+    it('xin chữ ký bị giới hạn lượt (429): lời báo riêng, không tải preset', async () => {
+      const fetchImpl = ok({});
+      const e = await uploadCloudinaryVideo(file(), CFG, { fetchImpl, sign: vi.fn().mockRejectedValue({ status: 429 }) }).catch((x) => x);
+      expect((e as Error).message).toBe(videoUploadCopy.signLimited);
+      expect(fetchImpl).not.toHaveBeenCalled();
     });
 
     it('quá dung lượng: chưa xin chữ ký (không tốn lượt)', async () => {

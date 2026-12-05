@@ -6,6 +6,7 @@ import { PUBLIC_PREVIEW_DEFAULT, PUBLIC_PREVIEW_KEY } from '../feed/community-pu
 import { EVENT_REWARD_MAX_POINTS } from '../feed/community-limits';
 import { DEALER_MAX_DISCOUNT_PCT_DEFAULT, DEALER_REVIEW_HOURS_DEFAULT } from '../dealer/dealer-config';
 import { FREE_SHIP_THRESHOLD_DEFAULT, FIRST_ORDER_FREESHIP_ENABLED_DEFAULT, FIRST_ORDER_FREESHIP_ENABLED_KEY, FIRST_ORDER_FREESHIP_MIN_DEFAULT, FIRST_ORDER_FREESHIP_MIN_KEY } from '../pricing/pricing.service';
+import { REVIEW_UPLOAD_SIGNED_ENABLED_KEY, readReviewUploadConfig } from '../reviews/review-upload';
 import { publicCommunityUrl } from './community-links';
 import { isAdvisorAvailable } from '../ai-advisor/advisor-config';
 import { DEFAULT_POINT_EXPIRE_MONTHS, normalizePointExpireMonths } from '../loyalty/points-expiry-date';
@@ -183,6 +184,7 @@ export async function buildPublicConfig(config: SystemConfigService, loadTiers: 
     navUnifiedBack,
     seoHideGenuineClaim,
     storyV2,
+    reviewUploadSignedFlag,
   ] = await Promise.all([
     config.get<number>('shipping.free_threshold', FREE_SHIP_THRESHOLD_DEFAULT),
     config.get<number>('subscribe.discount_pct', 0.12),
@@ -262,6 +264,8 @@ export async function buildPublicConfig(config: SystemConfigService, loadTiers: 
     config.get<unknown>(WEB_NAV_UNIFIED_BACK_KEY, false),
     config.get<unknown>(SEO_HIDE_GENUINE_CLAIM_KEY, false),
     config.get<unknown>(STORY_V2_FLAG, false),
+    // Đọc lỗi thì để undefined (không nói "tắt"): client giữ cách cũ là xin chữ ký, tránh kẹt "false" trong cache CDN/react-query khi máy chủ đang bắt buộc chữ ký.
+    config.get<unknown>(REVIEW_UPLOAD_SIGNED_ENABLED_KEY, false).catch(() => undefined),
   ]);
   const zaloGate = orderZaloGate?.();
   return {
@@ -406,6 +410,9 @@ export async function buildPublicConfig(config: SystemConfigService, loadTiers: 
     seoHideGenuineClaim: seoHideGenuineClaim === true,
     // Câu chuyện sản phẩm v2 (TB-73): chỉ thêm khoá khi bật, nên cờ tắt thì cấu hình công khai không đổi một byte. Thiếu khoá = tắt.
     ...(storyV2 === true ? { storyV2Enabled: true as const } : {}),
+    // Cờ tải có chữ ký VÀ đủ khoá Cloudinary (đúng điều kiện API ký trả enabled:true). `false` thì client bỏ hẳn lệnh xin chữ ký (không tốn lượt 20/giờ, không phụ thuộc API
+    // lúc tải); API cũ không trả thì client giữ cách cũ (xin chữ ký).
+    reviewUploadSigned: reviewUploadSignedFlag === undefined ? undefined : reviewUploadSignedFlag === true && readReviewUploadConfig() !== null,
   };
 }
 

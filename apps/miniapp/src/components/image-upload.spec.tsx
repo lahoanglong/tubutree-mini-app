@@ -848,8 +848,44 @@ describe('Tải ảnh/video đánh giá có chữ ký của khách (W198)', () =
     expect(form.get('signature')).toBe('deadbeef');
   });
 
-  it('uploadToCloudinary: chữ ký lỗi hoặc tắt thì dùng preset như cũ; không có signer cũng vậy', async () => {
-    for (const sign of [vi.fn().mockRejectedValue(new Error('net')), vi.fn().mockResolvedValue(null), undefined]) {
+  it('uploadToCloudinary: xin chữ ký lỗi (mạng, 400, 429) KHÔNG tải preset không ký: trả null (nơi gọi dùng base64), không gọi Cloudinary', async () => {
+    for (const err of [new Error('net'), { response: { status: 400 } }, { response: { status: 429 } }]) {
+      const { fetchMock, mod } = await load();
+      await expect(mod.uploadToCloudinary(new Blob(['x']), vi.fn().mockRejectedValue(err))).resolves.toBeNull();
+      expect(fetchMock).not.toHaveBeenCalled();
+    }
+  });
+
+  it('MultiImageUpload: xin chữ ký lỗi thì ảnh quay về base64 (data:), không tải preset không ký', async () => {
+    class FakeReader {
+      onload: ((e: { target: { result: string } }) => void) | null = null;
+      onerror: (() => void) | null = null;
+      readAsDataURL() {
+        queueMicrotask(() => this.onload?.({ target: { result: 'data:image/png;base64,Zm9v' } }));
+      }
+    }
+    class FakeImage {
+      width = 800;
+      height = 600;
+      onload: (() => void) | null = null;
+      onerror: (() => void) | null = null;
+      set src(_v: string) {
+        queueMicrotask(() => this.onload?.());
+      }
+    }
+    vi.stubGlobal('FileReader', FakeReader);
+    vi.stubGlobal('Image', FakeImage);
+    const { fetchMock, mod } = await load();
+    const onChange = vi.fn();
+    const { container } = render(<mod.MultiImageUpload value={[]} onChange={onChange} sign={vi.fn().mockRejectedValue({ response: { status: 429 } })} />);
+    fireEvent.change(container.querySelector('input[type="file"]') as HTMLInputElement, { target: { files: [new File(['x'], 'a.jpg', { type: 'image/jpeg' })] } });
+    await waitFor(() => expect(onChange).toHaveBeenCalled());
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(String(onChange.mock.calls.at(-1)![0][0])).toMatch(/^data:/);
+  });
+
+  it('uploadToCloudinary: chữ ký tắt (null), API cũ chưa có đường dẫn (404) hoặc không có signer thì dùng preset như cũ', async () => {
+    for (const sign of [vi.fn().mockRejectedValue({ response: { status: 404 } }), vi.fn().mockResolvedValue(null), undefined]) {
       const { fetchMock, mod } = await load();
       await mod.uploadToCloudinary(new Blob(['x']), sign);
       expect(formOf(fetchMock).get('upload_preset')).toBe('unsigned');

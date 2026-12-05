@@ -13,7 +13,8 @@ import { ui } from '@/lib/guest-ui';
 import { withDeadline } from '@/lib/with-deadline';
 import { reviewVideoConfig } from './review-video-config';
 import { requestReviewUploadSignature } from '@/lib/reviews-client';
-import { parseSignedReviewUpload } from '@tubutree/app-core/review-upload-sign';
+import { parseSignedReviewUpload, signerWhenEnabled } from '@tubutree/app-core/review-upload-sign';
+import { usePublicConfig } from '@/lib/use-public-config';
 
 /** Video tối đa 50MB: trên đường lên 2 Mbps cần cỡ 200 giây, nên hạn rộng hơn ảnh nhiều. Quá hạn thì báo lỗi để khách chọn lại, form cha không chờ mãi. */
 const VIDEO_UPLOAD_TIMEOUT_MS = 300_000;
@@ -41,6 +42,7 @@ export function ReviewVideoUpload({
   disabled?: boolean;
 }) {
   const inputRef = useRef<HTMLInputElement>(null);
+  const signedUploadOn = usePublicConfig().reviewUploadSigned;
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const changeBusy = (next: boolean) => {
@@ -64,7 +66,7 @@ export function ReviewVideoUpload({
         uploadCloudinaryVideo(file, config, {
           readDuration: readVideoDuration,
           fetchImpl: (input, init) => fetch(input, { ...init, signal }),
-          sign: slug ? async (kind) => parseSignedReviewUpload(await requestReviewUploadSignature(slug, orderId, kind), kind) : undefined,
+          sign: signerWhenEnabled(signedUploadOn, slug ? async (kind) => parseSignedReviewUpload(await requestReviewUploadSignature(slug, orderId, kind), kind) : undefined),
         }),
       );
       onChange(url);

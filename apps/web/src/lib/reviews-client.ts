@@ -141,7 +141,7 @@ export const setReviewHelpful = (id: string, on: boolean) =>
 /** Trong `ids` (một trang đánh giá, tối đa 100), những đánh giá khách đã bấm "Hữu ích". Riêng từng khách nên không nằm trong danh sách công khai dùng chung. */
 export const fetchHelpfulMine = (slug: string, ids: readonly string[]) =>
   apiFetch<{ ids: string[] }>(`${productPath(slug)}/helpful-mine?ids=${ids.map(encodeURIComponent).join(',')}`, { cache: 'no-store' });
-/** Chữ ký tải ảnh/video đánh giá (W198); `{ enabled: false }` hay lỗi thì nơi gọi tải kiểu cũ. */
+/** Chữ ký tải ảnh/video đánh giá (W198); `{ enabled: false }` thì nơi gọi tải kiểu cũ; lỗi (429, 400, 5xx, mạng) thì báo khách thử lại, không tải kiểu cũ (W217). */
 export const requestReviewUploadSignature = (slug: string, orderId: string | undefined, kind: 'image' | 'video') =>
   apiFetch<unknown>('/reviews/upload-signature', { method: 'POST', body: { slug, ...(orderId ? { orderId } : {}), kind } });
 export const saveReview = (slug: string, body: ReviewInput) => apiFetch<SavedReview>(productPath(slug), { method: 'POST', body });

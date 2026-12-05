@@ -4,7 +4,7 @@
  */
 
 import { VIDEO_UPLOADING } from './review-copy';
-import { signedUploadEndpoint, signedUploadFields, trySign, type ReviewUploadSigner } from './review-upload-sign';
+import { ReviewUploadSignError, signedUploadEndpoint, signedUploadFields, trySign, type ReviewUploadSigner } from './review-upload-sign';
 
 export const REVIEW_VIDEO_MAX_BYTES = 50 * 1024 * 1024;
 export const REVIEW_VIDEO_MAX_SECONDS = 60;
@@ -16,6 +16,8 @@ export const videoUploadCopy = {
   tooLarge: 'Video quá lớn (tối đa 50MB). Hãy quay ngắn hơn nhé.',
   tooLong: (maxSeconds: number) => `Video dài quá ${maxSeconds} giây. Hãy cắt ngắn lại rồi chọn lại nhé.`,
   failed: 'Tải video thất bại, thử lại.',
+  signFailed: 'Chưa tải được video lúc này. Bạn thử lại sau ít phút nhé.',
+  signLimited: 'Bạn đã tải khá nhiều ảnh và video trong 1 giờ qua. Thử lại sau khoảng 1 giờ nhé.',
   pick: (maxSeconds: number) => `Quay/đăng video review (≤ ${maxSeconds}s)`,
   uploading: VIDEO_UPLOADING,
 } as const;
@@ -54,9 +56,15 @@ export async function uploadCloudinaryVideo(file: Blob, cfg: VideoUploadConfig, 
     if (seconds != null && tooLong(seconds)) throw new VideoUploadError(videoUploadCopy.tooLong(maxSeconds));
   }
 
+  let signed: Awaited<ReturnType<typeof trySign>>;
+  try {
+    signed = await trySign(opts.sign, 'video');
+  } catch (e) {
+    // Không quay về preset không ký: máy chủ bắt buộc chữ ký thì video tải kiểu cũ làm hỏng cả đánh giá lúc gửi.
+    throw new VideoUploadError(e instanceof ReviewUploadSignError && e.limited ? videoUploadCopy.signLimited : videoUploadCopy.signFailed);
+  }
   let data: { secure_url?: string; duration?: number };
   try {
-    const signed = opts.sign ? await trySign(opts.sign, 'video') : null;
     const form = new FormData();
     form.append('file', file);
     if (signed) for (const [k, v] of Object.entries(signedUploadFields(signed))) form.append(k, v);
