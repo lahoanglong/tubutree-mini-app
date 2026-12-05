@@ -143,7 +143,7 @@ describe('homePickupQuoteView', () => {
     expect(enoughWallet.feeOptions).toEqual({
       attachNextOrder: {
         available: true,
-        subtitle: 'Miễn phí lấy rác 100%. Shipper giao đơn nhận rác. Giữ 7 ngày.',
+        subtitle: 'Miễn phí lấy 100%. Shipper giao đơn và nhận đồ tái chế. Giữ 7 ngày.',
         badge: 'Khuyên dùng',
         existingRequestId: null,
       },
@@ -198,7 +198,7 @@ describe('homePickupQuoteView', () => {
 describe('homePickupCreateState', () => {
   const ready = view();
   it('thiếu địa chỉ → nhắc chọn địa chỉ', () => {
-    expect(homePickupCreateState({ addressId: null, quoteState: 'idle', view: null, consentOk: true })).toEqual({ ok: false, hint: 'Chọn địa chỉ lấy rác để tạo đơn thu gom' });
+    expect(homePickupCreateState({ addressId: null, quoteState: 'idle', view: null, consentOk: true })).toEqual({ ok: false, hint: 'Chọn địa chỉ lấy đồ tái chế để tạo đơn thu gom' });
   });
   it('đang tính phí / lỗi báo phí: nút khoá, câu nằm trong thẻ phí nên thanh đáy không lặp', () => {
     expect(homePickupCreateState({ addressId: 'a', quoteState: 'loading', view: null, consentOk: true })).toEqual({ ok: false, hint: null });
@@ -230,7 +230,7 @@ describe('homePickupCreateState', () => {
     );
     expect(homePickupSubmitLabel(ready, null)).toBe('Tạo đơn thu gom');
     expect(homePickupSubmitLabel(shortView, null)).toBe('Chọn cách trả phí');
-    expect(homePickupSubmitLabel(shortView, 'WALLET')).toBe('Trả 17.000đ từ Ví và đặt lấy rác');
+    expect(homePickupSubmitLabel(shortView, 'WALLET')).toBe('Trả 17.000đ từ Ví và đặt lấy tận nơi');
     expect(homePickupSubmitLabel(shortView, 'BANK_TRANSFER')).toBe('Tạo yêu cầu và chuyển khoản');
     expect(homePickupCreateState({ addressId: 'a', quoteState: 'ready', view: shortView, consentOk: true, payment: null })).toEqual({ ok: false, hint: null });
     expect(homePickupCreateState({ addressId: 'a', quoteState: 'ready', view: shortView, consentOk: true, payment: 'WALLET' })).toEqual({ ok: true, hint: null });
@@ -240,7 +240,7 @@ describe('homePickupCreateState', () => {
 
 const homePickup = (over: Partial<WasteHomePickupDTO> = {}): WasteHomePickupDTO => ({
   gomdonStatus: '1',
-  statusText: 'Đã tạo đơn, chờ bưu tá tới lấy rác',
+  statusText: 'Đã tạo đơn, chờ bưu tá tới lấy đồ',
   shipFeeVnd: 25_000,
   shipFeePointsUsed: 20_000,
   shipFeeCodVnd: 0,
@@ -258,18 +258,18 @@ const homePickup = (over: Partial<WasteHomePickupDTO> = {}): WasteHomePickupDTO 
 describe('homePickupShortStatus', () => {
   const s = (status: 'OPEN' | 'IN_TRANSIT' | 'RECEIVED' | 'COMPLETED' | 'EXPIRED', g: string | null) => homePickupShortStatus({ method: 'HOME_PICKUP', status, homePickup: { gomdonStatus: g } });
   it.each([
-    ['OPEN', null, 'Chờ bưu tá tới lấy rác'],
-    ['OPEN', '1', 'Chờ bưu tá tới lấy rác'],
-    ['OPEN', 'CREATING', 'Chờ bưu tá tới lấy rác'],
-    ['OPEN', '3', 'Bưu tá đã lấy rác'],
-    ['IN_TRANSIT', '3', 'Bưu tá đã lấy rác'],
+    ['OPEN', null, 'Chờ bưu tá tới lấy đồ'],
+    ['OPEN', '1', 'Chờ bưu tá tới lấy đồ'],
+    ['OPEN', 'CREATING', 'Chờ bưu tá tới lấy đồ'],
+    ['OPEN', '3', 'Bưu tá đã lấy đồ'],
+    ['IN_TRANSIT', '3', 'Bưu tá đã lấy đồ'],
     ['IN_TRANSIT', '4', 'Đang về kho Tubu'],
     ['IN_TRANSIT', '5', 'Đang về kho Tubu'],
     ['IN_TRANSIT', null, 'Đang về kho Tubu'],
     ['IN_TRANSIT', '7', 'Đã giao tới kho Tubu'],
     ['OPEN', '6', 'Tubu đang xử lý vận đơn'],
     ['OPEN', 'NEEDS_MANUAL_CHECK', 'Tubu đang xử lý vận đơn'],
-    ['EXPIRED', '10', 'Bưu tá chưa lấy được rác'],
+    ['EXPIRED', '10', 'Bưu tá chưa lấy được đồ'],
     ['RECEIVED', '7', null],
     ['COMPLETED', '7', null],
     ['EXPIRED', null, null],
@@ -281,7 +281,7 @@ describe('homePickupShortStatus', () => {
 describe('homePickupDetailRows', () => {
   it('đủ dòng: địa chỉ, kg, phí, điểm đã trừ; không có dòng thu hộ', () => {
     expect(homePickupDetailRows(homePickup())).toEqual([
-      { label: 'Địa chỉ lấy rác', value: '12 Lê Lợi, Phường Bến Nghé, Thành phố Hồ Chí Minh' },
+      { label: 'Địa chỉ lấy đồ tái chế', value: '12 Lê Lợi, Phường Bến Nghé, Thành phố Hồ Chí Minh' },
       { label: 'Cân nặng ước tính', value: '2 kg' },
       { label: 'Phí shipper', value: '25.000đ' },
       { label: 'Đã trừ Điểm Xanh', value: '20.000\u00A0điểm' },
@@ -294,7 +294,7 @@ describe('homePickupDetailRows', () => {
   });
   it('đã huỷ và hoàn điểm / hoàn Ví: có dòng trả từ Ví và dòng hoàn về Ví', () => {
     const rows = homePickupDetailRows(homePickup({ shipFeePointsRefunded: 20_000 }));
-    expect(rows.map((r) => r.label)).toEqual(['Địa chỉ lấy rác', 'Cân nặng ước tính', 'Phí shipper', 'Đã trừ Điểm Xanh', 'Đã hoàn Điểm Xanh']);
+    expect(rows.map((r) => r.label)).toEqual(['Địa chỉ lấy đồ tái chế', 'Cân nặng ước tính', 'Phí shipper', 'Đã trừ Điểm Xanh', 'Đã hoàn Điểm Xanh']);
     expect(rows.at(-1)?.value).toBe('20.000\u00A0điểm');
 
     const cashRows = homePickupDetailRows(
@@ -316,11 +316,11 @@ describe('huỷ đơn thu gom', () => {
   it('hộp xác nhận nêu điểm sẽ hoàn khi đã trừ điểm', () => {
     const c = homePickupCancelCopy('TR-8K2M9', { shipFeePointsUsed: 20_000 });
     expect(c.title).toBe('Huỷ đơn thu gom?');
-    expect(c.body).toBe('Bưu tá sẽ không tới lấy rác của đơn TR-8K2M9 nữa. 20.000 điểm đã trừ phí ship sẽ được hoàn lại.');
+    expect(c.body).toBe('Bưu tá sẽ không tới lấy đồ tái chế của đơn TR-8K2M9 nữa. 20.000 điểm đã trừ phí ship sẽ được hoàn lại.');
     expect(c.confirm).toBe('Xác nhận huỷ');
   });
   it('không trừ điểm thì không nhắc hoàn điểm', () => {
-    expect(homePickupCancelCopy('TR-8K2M9', { shipFeePointsUsed: 0 }).body).toBe('Bưu tá sẽ không tới lấy rác của đơn TR-8K2M9 nữa.');
+    expect(homePickupCancelCopy('TR-8K2M9', { shipFeePointsUsed: 0 }).body).toBe('Bưu tá sẽ không tới lấy đồ tái chế của đơn TR-8K2M9 nữa.');
     expect(homePickupCancelCopy('TR-8K2M9', undefined).body).not.toMatch(/hoàn/);
   });
   it('thông báo sau khi huỷ nói số điểm và/hoặc khoản phí hoàn về Ví', () => {
@@ -348,7 +348,7 @@ describe('homePickupTimelineView', () => {
   const at = (h: number) => `2026-11-15T0${h}:00:00.000Z`;
   it('đang chờ bưu tá: bước 2 đang diễn ra, chỉ bước 1 có mốc', () => {
     const t = homePickupTimelineView({ method: 'HOME_PICKUP', status: 'OPEN', orderCode: null, homePickup: homePickup() });
-    expect(t?.steps).toEqual(['Đã tạo đơn', 'Bưu tá lấy rác', 'Về kho Tubu', 'Cộng điểm']);
+    expect(t?.steps).toEqual(['Đã tạo đơn', 'Bưu tá lấy đồ', 'Về kho Tubu', 'Cộng điểm']);
     expect(t?.current).toBe(1);
     expect(t?.hints).toEqual({ 0: { at: '2026-11-15T02:00:00.000Z', extra: null } });
   });
@@ -360,9 +360,9 @@ describe('homePickupTimelineView', () => {
       homePickup: homePickup({
         timeline: [
           { at: at(1), text: 'Đã tạo đơn thu gom' },
-          { at: at(2), text: 'Bưu tá đã lấy rác' },
+          { at: at(2), text: 'Bưu tá đã lấy đồ' },
           { at: at(3), text: 'Đang về kho Tubu' },
-          { at: at(4), text: 'Kho Tubu đã nhận rác, đang kiểm đếm' },
+          { at: at(4), text: 'Kho Tubu đã nhận đồ, đang kiểm đếm' },
           { at: at(5), text: 'Kho đã kiểm nhận và cộng 5.000 Điểm Xanh' },
         ],
       }),

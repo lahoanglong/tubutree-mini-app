@@ -56,7 +56,7 @@ function renderPage() {
 
 const TIMELINE = [
   { at: '2026-10-17T03:00:00.000Z', text: 'Đã tạo đơn thu gom' },
-  { at: '2026-10-17T05:30:00.000Z', text: 'Bưu tá đã lấy rác' },
+  { at: '2026-10-17T05:30:00.000Z', text: 'Bưu tá đã lấy đồ' },
 ];
 
 beforeEach(() => {
@@ -69,11 +69,11 @@ beforeEach(() => {
 });
 
 describe('/recycle/r/:id: đơn Shipper lấy tận nhà', () => {
-  it('dải tiến độ 4 bước của thu gom tận nhà, bước "Bưu tá lấy rác" đang diễn ra, mốc "Đã tạo đơn" có giờ', async () => {
+  it('dải tiến độ 4 bước của thu gom tận nhà, bước "Bưu tá lấy đồ" đang diễn ra, mốc "Đã tạo đơn" có giờ', async () => {
     renderPage();
     const tl = await screen.findByRole('list', { name: 'Tiến độ yêu cầu' });
     expect(within(tl).getAllByRole('listitem')).toHaveLength(4);
-    expect(within(tl).getByText('Bưu tá lấy rác').closest('li')).toHaveAttribute('aria-current', 'step');
+    expect(within(tl).getByText('Bưu tá lấy đồ').closest('li')).toHaveAttribute('aria-current', 'step');
     expect(within(tl).getByText('Đã tạo đơn').closest('li')).toHaveTextContent('10:00');
   });
 
@@ -83,21 +83,21 @@ describe('/recycle/r/:id: đơn Shipper lấy tận nhà', () => {
         status: 'RECEIVED',
         homePickup: makeHomePickup({
           gomdonStatus: '7',
-          timeline: [...TIMELINE, { at: '2026-10-17T08:00:00.000Z', text: 'Đã giao tới kho Tubu' }, { at: '2026-10-17T09:00:00.000Z', text: 'Kho Tubu đã nhận rác, đang đếm' }],
+          timeline: [...TIMELINE, { at: '2026-10-17T08:00:00.000Z', text: 'Đã giao tới kho Tubu' }, { at: '2026-10-17T09:00:00.000Z', text: 'Kho Tubu đã nhận đồ, đang đếm' }],
         }),
         cancellable: false,
       }),
     );
     renderPage();
     const tl = await screen.findByRole('list', { name: 'Tiến độ yêu cầu' });
-    expect(within(tl).getByText('Bưu tá lấy rác').closest('li')).toHaveTextContent('12:30');
-    expect(within(tl).getByText('Cộng điểm').closest('li')).toHaveTextContent('Kho Tubu đã nhận rác, đang đếm');
+    expect(within(tl).getByText('Bưu tá lấy đồ').closest('li')).toHaveTextContent('12:30');
+    expect(within(tl).getByText('Cộng điểm').closest('li')).toHaveTextContent('Kho Tubu đã nhận đồ, đang đếm');
   });
 
   it('chi tiết: địa chỉ lấy rác, cân nặng, phí shipper, điểm đã trừ; không có dòng thu hộ / COD', async () => {
     renderPage();
     const detail = await screen.findByTestId('home-pickup-detail');
-    expect(detail).toHaveTextContent('Địa chỉ lấy rác');
+    expect(detail).toHaveTextContent('Địa chỉ lấy đồ tái chế');
     expect(detail).toHaveTextContent('12 Lê Lợi, Phường Bến Thành, TP. Hồ Chí Minh');
     expect(detail).toHaveTextContent('Cân nặng ước tính');
     expect(detail).toHaveTextContent('2 kg');
@@ -142,7 +142,7 @@ describe('/recycle/r/:id: đơn Shipper lấy tận nhà', () => {
   });
 
   it('huỷ bị từ chối 409 (bưu tá đã lấy rác): hiện đúng câu của máy chủ, tải lại đơn và đóng hộp xác nhận', async () => {
-    const message = 'Bưu tá đã lấy rác nên không huỷ được nữa, bạn liên hệ CSKH nếu cần hỗ trợ';
+    const message = 'Bưu tá đã lấy đồ nên không huỷ được nữa, bạn liên hệ CSKH nếu cần hỗ trợ';
     mocks.cancelWasteRequest.mockRejectedValueOnce(new HttpError(message, undefined, { status: 409, data: { message } } as never));
     renderPage();
     fireEvent.click(await screen.findByRole('button', { name: 'Huỷ đơn thu gom' }));
@@ -197,7 +197,7 @@ describe('/recycle/r/:id: đơn Shipper lấy tận nhà', () => {
     });
     renderPage();
     const qr = await screen.findByTestId('home-pickup-fee-qr');
-    expect(qr).toHaveTextContent('Chuyển khoản phí lấy rác');
+    expect(qr).toHaveTextContent('Chuyển khoản phí lấy tận nơi');
     await waitFor(() => expect(qr).toHaveTextContent('WRTR8K2M9'));
     expect(qr).toHaveTextContent('0123456789');
     expect(screen.getByTestId('home-pickup-detail')).toHaveTextContent('Còn chờ chuyển khoản');

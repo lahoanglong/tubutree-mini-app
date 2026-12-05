@@ -198,7 +198,7 @@ describe('Hộ chiếu Xanh', () => {
       ['waste', '2'],
       ['trees', '1'],
     ]);
-    expect(v.tiles.find((t) => t.metric === 'waste')?.sub).toBe('4,5 kg rác đã nhận');
+    expect(v.tiles.find((t) => t.metric === 'waste')?.sub).toBe('4,5 kg đồ đã nhận');
     expect(v.tiles.find((t) => t.metric === 'trees')?.sub).toBeNull();
     expect(v.none).toBeNull();
     expect(v.bars?.map((b) => [b.label, b.pct])).toEqual([

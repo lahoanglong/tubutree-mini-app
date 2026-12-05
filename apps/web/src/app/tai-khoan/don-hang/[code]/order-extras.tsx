@@ -68,8 +68,8 @@ export function OrderWasteLink({ order: o }: { order: OrderDetailDTO }) {
     >
       <Recycle className="h-5 w-5 flex-none text-forest-600" aria-hidden="true" />
       <span className="min-w-0 flex-1">
-        <span className="block text-sm font-semibold text-stone-900">Yêu cầu thu rác {q.data.code}</span>
-        <span className="block text-xs text-stone-600">Xem tiến độ thu rác kèm đơn</span>
+        <span className="block text-sm font-semibold text-stone-900">Yêu cầu thu đồ tái chế {q.data.code}</span>
+        <span className="block text-xs text-stone-600">Xem tiến độ thu đồ kèm đơn</span>
       </span>
       <ChevronRight className="h-4 w-4 flex-none text-stone-600" aria-hidden="true" />
     </Link>

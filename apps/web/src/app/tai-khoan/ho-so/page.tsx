@@ -401,7 +401,7 @@ export default function EditProfilePage() {
             <p className="text-xs font-semibold text-[color:var(--color-text-secondary)]">Số điện thoại</p>
             <p className="text-sm font-medium text-[color:var(--color-text-primary)]">Chưa có số điện thoại</p>
             <p className="mt-0.5 text-xs text-[color:var(--color-text-secondary)]">
-              Thêm số di động để bưu tá thu gom rác tận nhà và cộng Điểm Xanh ngay trên Web.
+              Thêm số di động để bưu tá thu gom đồ tái chế tận nhà và cộng Điểm Xanh ngay trên Web.
             </p>
           </div>
           <Field label="Số điện thoại liên hệ" error={contactPhoneError ?? undefined}>

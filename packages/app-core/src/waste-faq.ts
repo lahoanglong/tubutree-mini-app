@@ -33,7 +33,7 @@ function warehouseLine(w: WastePublicWarehouseDTO): string {
   const province = w.provinceName.trim();
   const where = province && !name.toLowerCase().includes(province.toLowerCase()) ? `${name} (${province})` : name;
   const hours = summarizeOpeningHours(w.openingHours);
-  return hours.length > 0 ? `${where} mở cửa nhận rác ${hours.join('; ')}.` : `${where} nhận rác; giờ mở cửa hiện khi bạn chọn điểm nhận lúc tạo yêu cầu.`;
+  return hours.length > 0 ? `${where} mở cửa nhận đồ tái chế ${hours.join('; ')}.` : `${where} nhận đồ tái chế; giờ mở cửa hiện khi bạn chọn điểm nhận lúc tạo yêu cầu.`;
 }
 
 /**
@@ -92,7 +92,7 @@ export function wasteFaq({ flags, warehouses, items }: WasteFaqInput): WasteFaqI
   if (flags.pickup) {
     out.push({
       q: 'Người giao hàng có thu vỏ chai, bao bì kèm đơn không?',
-      a: `Có. Tạo yêu cầu, chọn “${WASTE_FAQ_PICKUP_LABEL}” rồi gắn vào đơn Tubu kế tiếp: người giao đơn (tài xế hoặc bưu tá) lấy rác luôn, miễn phí. Yêu cầu thu kèm cần đạt mức điểm tối thiểu hiện khi tạo yêu cầu.`,
+      a: `Có. Tạo yêu cầu, chọn “${WASTE_FAQ_PICKUP_LABEL}” rồi gắn vào đơn Tubu kế tiếp: người giao đơn (tài xế hoặc bưu tá) lấy đồ luôn, miễn phí. Yêu cầu thu kèm cần đạt mức điểm tối thiểu hiện khi tạo yêu cầu.`,
     });
   }
 

@@ -145,14 +145,14 @@ describe('/thanh-toan — Đổi rác kèm đơn (W168)', () => {
     expect(s.querySelector('[data-blocked]')).not.toBeNull();
     expect(s.querySelector('[role="progressbar"]')!.getAttribute('aria-label')).toBe('Dự kiến 0 / 3.000 điểm');
     expect((bodyBtn('Xong') as HTMLButtonElement).disabled).toBe(true);
-    expect(document.body.textContent!.split('Chọn ít nhất một món rác')).toHaveLength(2);
+    expect(document.body.textContent!.split('Chọn ít nhất một món tái chế')).toHaveLength(2);
     expect(bodyBtn('3 kg')).not.toBeNull();
     expect(bodyBtn('5 kg')).toBeNull();
     expect(s.textContent).toContain('tối đa 3 kg theo kiện mua');
     await chooseBottles(3);
     expect(s.querySelector('[role="progressbar"]')!.getAttribute('aria-label')).toBe('Dự kiến 3.000 / 3.000 điểm');
     expect((bodyBtn('Xong') as HTMLButtonElement).disabled).toBe(false);
-    expect(document.body.textContent).not.toContain('Chọn ít nhất một món rác');
+    expect(document.body.textContent).not.toContain('Chọn ít nhất một món tái chế');
   });
 
   it('máy chủ gửi weightNote thì tấm chọn món hiện đúng câu đó một lần; API cũ không gửi thì không có', async () => {

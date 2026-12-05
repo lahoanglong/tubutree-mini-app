@@ -44,7 +44,7 @@ export const WASTE_CLOSE_REASON_LABELS: Record<WasteCloseReason, string> = {
   LOST_AT_WAREHOUSE: 'Thất lạc tại kho',
   SHIP_LOCKED: 'Đang bị khoá gửi kho',
   ORDER_CANCELLED: 'Đơn kèm bị huỷ',
-  FEE_UNPAID: 'Quá hạn chuyển khoản phí lấy rác',
+  FEE_UNPAID: 'Quá hạn chuyển khoản phí lấy tận nơi',
 };
 
 export const WASTE_SHORTFALL_REASON_LABELS: Record<WasteShortfallReason, string> = {
@@ -188,7 +188,7 @@ export const WASTE_EVENT_KIND_LABELS: Record<WasteEventKindKey, string> = {
   GIFT_CANCELLED: 'Huỷ quà',
   GIFT_EXPIRED: 'Quà quá hạn nhận, tự huỷ',
   USER_FLAGS_UPDATED: 'Đổi cờ của khách',
-  FEE_BANK_PAID: 'Xác nhận chuyển khoản phí lấy rác',
+  FEE_BANK_PAID: 'Xác nhận chuyển khoản phí lấy tận nơi',
 };
 
 export const WASTE_EVENT_OTHER_LABEL = 'Sự kiện khác';

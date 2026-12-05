@@ -72,7 +72,7 @@ describe('/doi-rac — Câu hỏi thường gặp + FAQPage', () => {
 
   it('cấu hình PROD: giờ kho thật T2–T7 08:30–17:30 và Thu kèm đơn; không nhắc đường gửi kho đang tắt', async () => {
     const text = JSON.stringify(faqLd(await html()));
-    expect(text).toContain('Kho Tubu (TP. Hồ Chí Minh) mở cửa nhận rác T2–T7 08:30–17:30.');
+    expect(text).toContain('Kho Tubu (TP. Hồ Chí Minh) mở cửa nhận đồ tái chế T2–T7 08:30–17:30.');
     expect(text).toContain(`“${METHOD_LABELS.PICKUP}”`);
     expect(text).not.toMatch(/tự gửi|hãng vận chuyển|phí ship/);
   });

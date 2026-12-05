@@ -86,12 +86,12 @@ describe('web RepeatWasteCard: "Gửi lại như lần trước" (waste.repeat_r
     expect(JSON.stringify(Object.values(sessionStorage))).not.toMatch(/consent/i);
   });
 
-  it('loại rác nay ngừng nhận và cách gửi lần trước đã tắt: bỏ phần đó, lời báo đi kèm cho đúng bước', async () => {
+  it('loại đồ tái chế nay ngừng nhận và cách gửi lần trước đã tắt: bỏ phần đó, lời báo đi kèm cho đúng bước', async () => {
     const { container } = mount([item('i1'), item('i2'), item('i3', 'COMING_SOON')], ['MAIL_IN']);
     click(btn(container, 'Gửi lại'));
     await flush(6);
     expect(loadDraft()).toMatchObject({ lines: { i1: 5, i2: 3 }, method: null, pointId: null });
-    expect(readRepeatNotes()).toEqual({ items: 'Đã bỏ 1 loại rác nay không còn nhận', method: 'Cách gửi hoặc điểm nhận lần trước nay tạm đóng, bạn chọn lại nhé' });
+    expect(readRepeatNotes()).toEqual({ items: 'Đã bỏ 1 loại đồ tái chế nay không còn nhận', method: 'Cách gửi hoặc điểm nhận lần trước nay tạm đóng, bạn chọn lại nhé' });
     clearRepeatNotes();
     expect(readRepeatNotes()).toBeNull();
   });

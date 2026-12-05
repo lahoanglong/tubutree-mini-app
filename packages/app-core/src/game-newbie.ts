@@ -81,7 +81,7 @@ export const gameNewbieCopy = {
     close: 'Đóng',
   },
   recycle: {
-    hint: 'Mang rác tái chế đến kho, nhận giọt nước và Điểm Xanh',
+    hint: 'Mang đồ tái chế đến kho, nhận giọt nước và Điểm Xanh',
   },
   communityGoal: {
     body: 'Mỗi cây bạn thu hoạch, số 💧 đã tưới cho cây đó được tính vào mục tiêu chung. Đủ mục tiêu, Tubu góp quỹ trồng cây 🌿',

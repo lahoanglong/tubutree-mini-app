@@ -192,13 +192,13 @@ describe('/doi-rac/xong/[id] (§4.7)', () => {
     expect(c.textContent).not.toContain('Số dư mới');
   });
 
-  it('"Đổi quà ngay" tới /kho-qua, "Đổi thêm rác" tới /doi-rac/tao', async () => {
+  it('"Đổi quà ngay" tới /kho-qua, "Đổi thêm đồ tái chế" tới /doi-rac/tao', async () => {
     const c = await mount();
     expect(byText(c, 'a', 'Đổi quà ngay')?.getAttribute('href')).toBe('/kho-qua');
-    expect(byText(c, 'a', 'Đổi thêm rác')?.getAttribute('href')).toBe('/doi-rac/tao');
+    expect(byText(c, 'a', 'Đổi thêm đồ tái chế')?.getAttribute('href')).toBe('/doi-rac/tao');
   });
 
-  it('cờ "vừa gửi yêu cầu" bị xoá, để "Đổi thêm rác" vào bước 1 chứ không bị đưa về /doi-rac', async () => {
+  it('cờ "vừa gửi yêu cầu" bị xoá, để "Đổi thêm đồ tái chế" vào bước 1 chứ không bị đưa về /doi-rac', async () => {
     markSubmitted();
     await mount();
     expect(takeSubmitted()).toBe(false);
@@ -232,9 +232,9 @@ describe('/doi-rac/xong/[id] (§4.7)', () => {
 });
 
 describe('/doi-rac/xong/[id] — diện mạo Mini App ở điện thoại', () => {
-  it('Đổi thêm rác là nút secondary xanh nhạt không viền', async () => {
+  it('Đổi thêm đồ tái chế là nút secondary xanh nhạt không viền', async () => {
     const c = await mount();
-    expect(byText(c, 'a', 'Đổi thêm rác')!.className).toContain('max-md:bg-[var(--color-action-secondary-bg)]');
+    expect(byText(c, 'a', 'Đổi thêm đồ tái chế')!.className).toContain('max-md:bg-[var(--color-action-secondary-bg)]');
   });
 });
 

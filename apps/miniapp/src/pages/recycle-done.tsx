@@ -99,7 +99,7 @@ export default function RecycleDonePage() {
         Đổi quà ngay
       </Button>
       <Button fullWidth variant="secondary" onPress={() => navigate('/recycle/new')}>
-        Đổi thêm rác
+        Đổi thêm đồ tái chế
       </Button>
     </>,
     r.code,

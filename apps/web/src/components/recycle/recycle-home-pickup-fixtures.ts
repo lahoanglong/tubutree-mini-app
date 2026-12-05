@@ -39,7 +39,7 @@ export function makeQuote(over: Partial<WastePickupQuoteResponse> = {}): WastePi
 export function makeHomePickup(over: Partial<WasteHomePickupDTO> = {}): WasteHomePickupDTO {
   return {
     gomdonStatus: '1',
-    statusText: 'Đã tạo đơn, chờ bưu tá tới lấy rác',
+    statusText: 'Đã tạo đơn, chờ bưu tá tới lấy đồ',
     shipFeeVnd: 25_000,
     shipFeePointsUsed: 25_000,
     shipFeeCodVnd: 0,

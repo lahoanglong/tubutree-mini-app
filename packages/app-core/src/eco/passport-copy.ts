@@ -12,7 +12,7 @@ export const PASSPORT_COPY = {
   'tile.plastic': 'Nhựa giảm (ước tính)',
   'tile.refill': 'Can refill đã nhận',
   'tile.waste': 'Lần Đổi rác',
-  'tile.wasteSub': '{w} rác đã nhận',
+  'tile.wasteSub': '{w} đồ đã nhận',
   'tile.trees': 'Cây đã cam kết',
   'tile.treesSub': 'Đã trồng {n}',
   'tile.co2': 'CO₂ giảm (ước tính)',
