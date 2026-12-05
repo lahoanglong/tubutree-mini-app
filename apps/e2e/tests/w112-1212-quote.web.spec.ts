@@ -93,6 +93,10 @@ async function cheapSellable(request: APIRequestContext): Promise<{ id: string; 
 }
 
 test.describe('API 12.12: áp mã và báo giá', () => {
+  // W550c NGUYÊN NHÂN THẬT: playwright.config có fullyParallel nên 2 worker chia các ca của spec này; beforeAll/afterAll chạy ở MỖI worker và afterAll của worker xong trước xoá
+  // người mua và hai mã trong DB tạm dùng chung khi worker kia còn chạy (thêm giỏ P2003 "Tham chiếu không hợp lệ", áp mã 400, mã biến mất nên đơn dưới tối thiểu vẫn 201).
+  // Chế độ serial dồn mọi ca vào MỘT worker nên dữ liệu chỉ gieo và xoá một lần.
+  test.describe.configure({ mode: 'serial' });
   let prisma: Prisma | null = null;
   let addressId = '';
   let variation: { id: string; unit: number } | null = null;
