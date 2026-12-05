@@ -84,6 +84,8 @@ export const IMAGE_COMPATIBLE_MIGRATIONS: readonly string[] = [
   '20261204120000_tubu_w166_wishlist_price_at_save',
   '20261204120100_tubu_w168_gift_cards',
   '20261204120200_tubu_w208_review_reply_helpful',
+  // Chỉ NỚI hai CHECK của waste_request_lines (khai >= 0, nhận >= 0 và không bắt nhận <= khai khi cờ bật): mọi dòng cũ vẫn thoả, image cũ chạy tiếp được miễn cờ waste.received_credit_enabled chưa từng bật.
+  '20261204130000_tubu_w424_waste_received_over_declared',
   // Chỉ mở rộng danh sách giá trị của CHECK nguồn đồng ý nhận tin (không đổi dữ liệu, không thêm cột): image cũ ghi footer_signup/post_order vốn bị CHECK cũ từ chối, CHECK mới nhận hết.
   '20261205000100_tubu_w302_notify_consent_source',
 ];

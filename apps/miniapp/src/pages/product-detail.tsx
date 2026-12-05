@@ -748,7 +748,7 @@ export default function ProductDetailPage() {
   // Giỏ chưa biết (đang tải hoặc lỗi): thẻ ghi giá thường, có thể thấp hơn số tiền thật nếu giỏ đã có gói; chỉ xảy ra khi truy vấn giỏ lỗi hoặc chưa về.
   const refillCartKnown = status === 'authenticated' ? cart.isSuccess : status === 'idle';
   const refillAllowanceKnown = packAllowanceKnown && (status === 'authenticated' || status === 'idle');
-  const refillLine = refillBase && refillCartKnown ? refillFlashLine(refillBase, packFlashWithAllowance, inCartQuantity(cartLines, refillBase.variationId), refillAllowanceKnown) : null;
+  const refillLine = refillBase && refillCartKnown ? refillFlashLine(refillBase, runningFlash(packFlashWithAllowance), inCartQuantity(cartLines, refillBase.variationId), refillAllowanceKnown) : null;
   const refillOffer = refillBase ? refillCardView(refillBase, refillAllowanceKnown ? (refillLine?.price ?? null) : null, refillLine?.over ?? null) : null;
   // Chip Refill chung hàng chọn phân loại (W353, cần cả cờ cặp Refill và `catalog.refill_variant_ui_enabled`): gói vẫn là sản phẩm riêng (giỏ, đơn như cũ); số tiết kiệm so với phân loại ĐANG CHỌN.
   // Gói hết hàng hay gian hàng tạm nghỉ thì không chip. Chọn chip: giá, nút mua và các khối của chai (Số lượng, Giờ vàng, điểm, mã giảm giá, Định kỳ) chuyển sang gói.

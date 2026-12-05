@@ -65,7 +65,7 @@ export function PdpRefillOffer({ view, busy, blocked, onAdd, surface = 'pdp', tr
           className="tubu-refill-offer-add"
           data-testid="pdp-refill-add"
           aria-label={view.addAria}
-          aria-describedby={view.note ? `pdp-refill-note-${view.variationId}` : undefined}
+          aria-describedby={view.note && compactLine === undefined ? `pdp-refill-note-${view.variationId}` : undefined}
           aria-disabled={blocked || undefined}
           loading={busy}
           onPress={() => onAdd(view)}

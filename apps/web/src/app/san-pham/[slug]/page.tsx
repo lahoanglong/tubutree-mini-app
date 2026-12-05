@@ -157,8 +157,8 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
   const fulfillerIsTubu = fulfillerText === 'Tubu Tree giao hàng';
   const retailOnly = isRetailOnly(product);
   const refillPair = refillPairs?.[product.id];
-  const packFlashPrice = refillPair ? runningFlash(flash ?? [], generatedAt).find((f) => f.variationId === refillPair.variationId)?.flashPrice : undefined;
-  const refillOffer = pdpRefillOffer({ name: product.name, price: product.salePrice ?? product.basePrice }, refillPair, { flash: hasFlash, packFlashPrice });
+  const packRunningPrice = refillPair ? runningFlash(flash ?? [], generatedAt).find((f) => f.variationId === refillPair.variationId)?.flashPrice : undefined;
+  const refillOffer = pdpRefillOffer({ name: product.name, price: product.salePrice ?? product.basePrice }, refillPair, { flash: hasFlash, packFlashPrice: packRunningPrice });
   // Chip "Túi/Can Refill" chung hàng chọn Loại (W301/R2): cần cả cờ cặp `catalog.refill_first_enabled` và cờ `catalog.refill_variant_ui_enabled`. Chỉ lớp hiển thị: gói vẫn là sản phẩm riêng
   // (URL riêng, giỏ và đơn như cũ); khối mua tự so tiết kiệm theo phân loại đang chọn. Gói hết hàng hoặc gian hàng tạm nghỉ thì không chip.
   const refillAsChip = refillFirstOn(publicConfig) && refillVariantUiOn(publicConfig);
@@ -192,7 +192,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
   // Hỏi–đáp chỉ từ chữ đang có trên trang: Thành phần, dòng Cách dùng của khối Nguồn gốc & cách dùng, thẻ gói Refill. Gian hàng chưa nhận đơn thì
   // thẻ gói Refill không vẽ, nên câu hỏi và liên kết Refill cũng không có (không nêu số tiết kiệm mà trang không hiện).
   // Cờ chip bật (W301b): số tiết kiệm chỉ do chip nêu, theo phân loại đang chọn; hỏi–đáp và liên kết ở đây giữ câu hỏi và lối sang gói nhưng không nêu số (một nguồn số).
-  const shownRefill = unavailableText ? null : refillAsChip && refillOffer ? { ...refillOffer, comparison: null } : refillOffer;
+  const shownRefill = unavailableText ? null : refillAsChip && refillOffer ? { ...refillOffer, comparison: null } : refillOffer?.atFlash ? { ...refillOffer, comparison: null } : refillOffer;
   const linkFaq = pdpGeneratedFaq({
     name: product.name,
     ingredients: product.ingredients,
