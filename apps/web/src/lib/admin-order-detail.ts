@@ -21,6 +21,7 @@ export function formatShippingAddress(
 
 const ACTOR_LABEL: Record<string, string> = {
   ADMIN: 'Admin',
+  STAFF: 'Nhân viên',
   CUSTOMER: 'Khách',
   MERCHANT: 'Đối tác',
   PANCAKE: 'Pancake',

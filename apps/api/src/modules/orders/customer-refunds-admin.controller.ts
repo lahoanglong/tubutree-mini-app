@@ -97,7 +97,7 @@ export class CustomerRefundsAdminController {
   /** Trả khoản về hàng chờ khi chưa chuyển được (khách lại đổi được nơi nhận). */
   @Post(':id/release')
   async release(@CurrentUser('sub') adminId: string, @Param('id') id: string, @Body() dto: TakeOverRefundDto, @CurrentUser() viewer?: JwtPayload) {
-    return forViewer(await this.refunds.release(adminId, id, dto), viewer);
+    return forViewer(await this.refunds.release(adminId, id, { ...dto, byStaff: viewer?.role !== 'ADMIN' }), viewer);
   }
 
   /** Khoản dư Pancake báo đã đối chiếu sao kê: thành khoản chờ chuyển khoản, khách được báo để chọn nơi nhận. */

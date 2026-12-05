@@ -2,7 +2,7 @@ import { BadRequestException, ConflictException, ForbiddenException, NotFoundExc
 import { ConfigService } from '@nestjs/config';
 import type { PrismaService } from '../../prisma/prisma.service';
 import type { CatalogService } from '../catalog/catalog.service';
-import { assertClipKeys, ClipsService, isClipIndexable, scheduleSlots } from './clips.service';
+import { assertClipKeys, CLIP_STALE_MESSAGE, ClipsService, isClipIndexable, scheduleSlots } from './clips.service';
 import { PRESIGN_TTL_SECONDS, VideoStorage } from './video-storage.service';
 
 const NOW = new Date('2026-12-01T03:00:00.000Z');
@@ -412,6 +412,29 @@ describe('ClipsService.publish', () => {
     const { svc, store } = setup([live('v1', PAST, { scheduledAt: PAST })]);
     await svc.publish('v1', 'admin1');
     expect(store[0]).toMatchObject({ scheduledAt: PAST, publishedAt: PAST });
+  });
+
+  describe('trạng thái bị đổi giữa lúc đọc và lúc ghi', () => {
+    it.each(['DRAFT', 'IN_REVIEW', 'PUBLISHED'] as const)('where của lệnh ghi khoá đúng status đã đọc (%s)', async (status) => {
+      const { svc, prisma } = setup([row({ id: 'v1', status, publishedAt: status === 'PUBLISHED' ? PAST : null })]);
+      await svc.publish('v1', 'admin1');
+      expect(prisma.shortVideo.update.mock.calls[0]![0].where).toEqual({ id: 'v1', status });
+    });
+
+    it('người khác sửa hoặc gỡ video xen giữa: lệnh ghi không khớp dòng nào (P2025) → 409, không đăng đè', async () => {
+      const { svc, prisma } = setup([row({ id: 'v1', status: 'IN_REVIEW' })]);
+      prisma.shortVideo.update.mockRejectedValueOnce(Object.assign(new Error('not found'), { code: 'P2025' }));
+      const err = await svc.publish('v1', 'admin1').catch((e: Error) => e);
+      expect(err).toBeInstanceOf(ConflictException);
+      expect((err as Error).message).toBe(CLIP_STALE_MESSAGE);
+    });
+
+    it('lỗi khác P2025 giữ nguyên lỗi gốc', async () => {
+      const { svc, prisma } = setup([row({ id: 'v1' })]);
+      const boom = new Error('db down');
+      prisma.shortVideo.update.mockRejectedValueOnce(boom);
+      await expect(svc.publish('v1', 'admin1')).rejects.toBe(boom);
+    });
   });
 
   it('video lưu trữ không đăng được; id lạ 404', async () => {

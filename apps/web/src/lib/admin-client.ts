@@ -732,7 +732,7 @@ export interface AdminOrderStatusHistoryRow {
   id: string;
   fromStatus: string;
   toStatus: string;
-  /** ADMIN | CUSTOMER | MERCHANT | PANCAKE | SYSTEM */
+  /** ADMIN | STAFF | CUSTOMER | MERCHANT | PANCAKE | SYSTEM */
   actorType: string;
   actorId: string | null;
   note: string | null;

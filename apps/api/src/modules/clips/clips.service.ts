@@ -295,7 +295,14 @@ export class ClipsService {
     else if (at) schedule = { scheduledAt: null, publishedAt: now };
     else if (cur.status === 'PUBLISHED' && cur.publishedAt) schedule = { scheduledAt: cur.scheduledAt, publishedAt: cur.publishedAt };
     else schedule = { scheduledAt: null, publishedAt: now };
-    const row = await this.prisma.shortVideo.update({ where: { id }, data: { status: 'PUBLISHED', ...schedule, reviewedById: adminId, warnAck: warn } });
+    // Luật đăng ở trên kiểm theo bản vừa đọc: video đã đổi trạng thái xen giữa lúc đọc và lúc ghi thì thua ngay trong lệnh ghi, không đăng đè.
+    let row;
+    try {
+      row = await this.prisma.shortVideo.update({ where: { id, status: cur.status }, data: { status: 'PUBLISHED', ...schedule, reviewedById: adminId, warnAck: warn } });
+    } catch (e) {
+      if (isP2025(e)) throw new ConflictException(CLIP_STALE_MESSAGE);
+      throw e;
+    }
     return (await this.withProducts([row]))[0]!;
   }
 
