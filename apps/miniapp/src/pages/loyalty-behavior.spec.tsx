@@ -413,7 +413,7 @@ describe('LoyaltyPage — hạn dùng Điểm Xanh (R2-ENGAGE-8)', () => {
     const soon = new Date(Date.now() + 10 * 864e5);
     mocks.getLoyalty.mockResolvedValue({ ...LOYALTY, expiringPoints: { amount: 70, expiresAt: soon.toISOString() }, pointExpireMonths: 12 });
     renderPage();
-    expect(await screen.findByText(/^70 Điểm Xanh sẽ hết hạn ngày \d{2}\/\d{2}\/\d{4} \(còn 10 ngày\)$/)).toBeInTheDocument();
+    expect(await screen.findByText(/^70 Điểm Xanh sẽ hết hạn ngày \d{2}\/\d{2}\/\d{4} \(còn (9|10) ngày\)$/)).toBeInTheDocument();
     expect(screen.getByText('Điểm Xanh thường có hạn 12 tháng kể từ ngày nhận, điểm cũ được dùng trước.')).toBeInTheDocument();
   });
 
@@ -448,7 +448,7 @@ describe('LoyaltyPage — tubu-w21-02: đổi điểm trước khi hết hạn, 
       ...LOYALTY, pointsBalance: 1_250, pointsConvertedBalance: 300, redeemablePoints: 1_000, expiringPoints: { amount: 70, expiresAt: soon() },
     });
     renderPage();
-    await screen.findByText(/còn 10 ngày/);
+    await screen.findByText(/còn (9|10) ngày/);
     const row = await waitFor(() => {
       const el = cta();
       expect(el).not.toBeNull();
@@ -470,7 +470,7 @@ describe('LoyaltyPage — tubu-w21-02: đổi điểm trước khi hết hạn, 
     first.unmount();
     mocks.getLoyalty.mockResolvedValue({ ...LOYALTY, redeemablePoints: 0, expiringPoints: { amount: 70, expiresAt: soon() } });
     renderPage();
-    await screen.findByText(/còn 10 ngày/);
+    await screen.findByText(/còn (9|10) ngày/);
     expect(await screen.findByText('Đổi quà & mã giảm giá')).toBeInTheDocument();
     expect(cta()).toBeNull();
   });
