@@ -112,9 +112,11 @@ export class WasteConfirmService {
   private async assertItemCaps(
     tx: Prisma.TransactionClient,
     req: { id: string; userId: string; capDayKey: string; capMonthKey: string },
-    lines: ReadonlyArray<{ itemId: string; receivedQty: number }>,
+    lines: ReadonlyArray<{ itemId: string; declaredQty: number; receivedQty: number }>,
   ): Promise<void> {
-    const ids = [...new Set(lines.filter((l) => l.receivedQty > 0).map((l) => l.itemId))];
+    // Chỉ dòng nhận QUÁ số khai: phần khai đã qua kiểm trần lúc giữ chỗ (trần ngày chỉ kiểm ở DROP_OFF, các phiếu khác cùng ngày có thể đã làm số đã dùng vượt) nên nhận đúng số khai không bị từ chối.
+    const over = lines.filter((l) => l.receivedQty > l.declaredQty);
+    const ids = [...new Set(over.map((l) => l.itemId))];
     if (ids.length === 0) return;
     const rows = await tx.wasteItem.findMany({ where: { id: { in: ids } }, select: { id: true, name: true, unitLabel: true, dailyCapQty: true, monthlyCapQty: true } });
     const items = new Map<string, WasteCapItem>();
@@ -122,7 +124,7 @@ export class WasteConfirmService {
     if (![...items.values()].some((i) => i.dailyCapQty !== null || i.monthlyCapQty !== null)) return;
     const usage = await readItemCapUsage(tx, req.userId, req.capDayKey, req.capMonthKey, req.id);
     const violations = checkCaps({
-      lines: lines.filter((l) => l.receivedQty > 0).map((l) => ({ itemId: l.itemId, declaredQty: l.receivedQty })),
+      lines: over.map((l) => ({ itemId: l.itemId, declaredQty: l.receivedQty })),
       items,
       usage: { ...usage, pointsMonth: 0, openCount: 0, pickupPendingCode: null },
       estimatedPoints: 0,

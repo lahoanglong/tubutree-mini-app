@@ -1065,6 +1065,26 @@ describe('WasteConfirmService.confirm: trần số lượng theo món khi cộng
     expect(sql).toContain('r1');
   });
 
+  it('nhận ĐÚNG số khai thì không bị trần chặn dù số đã dùng ở phiếu khác đã vượt (phần khai đã qua kiểm lúc giữ chỗ)', async () => {
+    const h = setup({ creditFlag: true, catalogue: [{ ...carton, dailyCapQty: 20, monthlyCapQty: 20 }], capRows: [{ itemId: 'wi-carton', day: 30, month: 30 }], incremented: 10_000 });
+    const result = await h.svc.confirm(h.call, body(lines(10)));
+    expect(result.pointsAwarded).toBe(10_000);
+    expect(h.tx.$queryRaw.mock.calls.some((c) => (c[0] as unknown as TemplateStringsArray).join('?').includes('waste_request_lines'))).toBe(false);
+  });
+
+  it('nhận ít hơn số khai cũng không bị trần chặn', async () => {
+    const h = setup({ creditFlag: true, catalogue: [{ ...carton, monthlyCapQty: 20 }], capRows: [{ itemId: 'wi-carton', day: 0, month: 30 }], incremented: 5_000 });
+    const result = await h.svc.confirm(h.call, body([{ itemId: 'wi-carton', declaredQty: 10, receivedQty: 5, shortfallReason: 'OTHER' }]));
+    expect(result.pointsAwarded).toBe(5_000);
+  });
+
+  it('khoá ngày/tháng lấy từ phiếu đã giữ chỗ, không phải lúc xác nhận', async () => {
+    const h = setup({ creditFlag: true, catalogue: [{ ...carton, monthlyCapQty: 50 }], row: { ...row(), capDayKey: '2026-11-03', capMonthKey: '2026-11' }, incremented: 25_000 });
+    await h.svc.confirm(h.call, body(lines(25)));
+    const call = h.tx.$queryRaw.mock.calls.find((c) => (c[0] as unknown as TemplateStringsArray).join('?').includes('waste_request_lines')) as unknown[];
+    expect(call).toEqual(expect.arrayContaining(['2026-11-03', '2026-11', 'u1', 'r1']));
+  });
+
   it('trong trần: nhận 25, trần tháng 50, đã dùng 20 → cộng 25.000 như cũ', async () => {
     const h = setup({ creditFlag: true, catalogue: [{ ...carton, monthlyCapQty: 50 }], capRows: [{ itemId: 'wi-carton', day: 0, month: 20 }], incremented: 25_000 });
     const result = await h.svc.confirm(h.call, body(lines(25)));
