@@ -47,7 +47,8 @@ test.describe('Mini App: Trang chủ — Back giữ vị trí cuộn', () => {
     const y = await scrollTop(page);
     expect(y).toBeGreaterThan(1500);
     await page.waitForTimeout(400);
-    await tile.click();
+    // click() của Playwright tự cuộn món vào tầm nhìn (thanh đầu/đáy che): vị trí lưu thành y+Δ và phép so với y báo sai. Chạm bằng DOM click để không cuộn.
+    await tile.evaluate((el) => (el as HTMLElement).click());
     await expect(page).toHaveURL(/\/product\//, { timeout: 15_000 });
     // Trang '/' còn trượt ra trong 400ms của AnimationRoutes; Back lúc đó nhận lại DOM cũ và scrollTop còn nguyên dù không có hook.
     await expect(page.locator('.zaui-page')).toHaveCount(1, { timeout: 5_000 });
