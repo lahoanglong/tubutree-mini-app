@@ -21,6 +21,7 @@ import { TurnstileVerifier } from './turnstile';
 export const PHONE_OTP_STORE = Symbol('PHONE_OTP_STORE');
 
 export const INVALID_PHONE_MESSAGE = 'Số điện thoại chưa đúng. Bạn nhập số di động Việt Nam (10 số, bắt đầu bằng 0) nhé.';
+export const PHONE_CAPTCHA_UNAVAILABLE_MESSAGE = 'Chưa kiểm tra chống spam được nên chưa gửi mã qua số điện thoại. Bạn đăng nhập bằng Zalo, Google hoặc Email nhé.';
 export const PHONE_LOGIN_UNAVAILABLE_MESSAGE = 'Đăng nhập bằng số điện thoại đang tạm ngưng. Bạn thử Google hoặc Email nhé.';
 export const PHONE_OTP_WEB_ONLY_MESSAGE = 'Đăng nhập bằng số điện thoại chỉ dùng trên trang web Tubu Tree. Bạn tải lại trang rồi thử lại nhé.';
 
@@ -95,12 +96,26 @@ export class PhoneOtpService {
     return new BadRequestException({ statusCode: 400, error: 'Bad Request', code: 'PHONE_OTP_OTHER_BROWSER', message: OTP_OTHER_BROWSER_MESSAGE });
   }
 
-  /** Turnstile (khi bật) chạy trước khi đụng trần, như email-otp: token thiếu/sai không tiêu lượt, không tốn tin. Cloudflare không trả lời thì cho qua. */
-  private async checkCaptcha(captcha: EmailOtpCaptcha): Promise<void> {
-    if (!this.turnstile) return;
+  /**
+   * Turnstile chạy trước khi đụng trần, như email-otp: token thiếu/sai không tiêu lượt, không tốn tin. Kênh `mss-bridge` (nhắn từ Zalo cá nhân của shop)
+   * BẮT BUỘC qua kiểm tra (fail-closed): tắt, thiếu khoá hay Cloudflare không trả lời thì không gửi gì và khách được chỉ sang Zalo/Google/Email.
+   * Kênh khác giữ luật cũ (Cloudflare không trả lời thì cho qua).
+   */
+  private async checkCaptcha(captcha: EmailOtpCaptcha, sender: PhoneOtpSender): Promise<void> {
+    const mandatory = sender.name === 'mss-bridge';
+    const failClosed = (why: string): never => {
+      this.logger.error(`Đăng nhập SĐT qua MSS bị chặn vì không kiểm tra chống spam được (${why}): khách được chỉ sang Zalo/Google/Email`);
+      throw new ServiceUnavailableException({ statusCode: 503, error: 'Service Unavailable', code: 'PHONE_CAPTCHA_UNAVAILABLE', message: PHONE_CAPTCHA_UNAVAILABLE_MESSAGE });
+    };
+    if (!this.turnstile) {
+      if (mandatory) failClosed('chưa nối Turnstile');
+      return;
+    }
     const out = await this.turnstile.verify(captcha.token, captcha.remoteIp);
     if (out.kind === 'missing') throw new BadRequestException({ statusCode: 400, error: 'Bad Request', code: 'CAPTCHA_REQUIRED', message: CAPTCHA_REQUIRED_MESSAGE });
     if (out.kind === 'rejected') throw new BadRequestException({ statusCode: 400, error: 'Bad Request', code: 'CAPTCHA_FAILED', message: CAPTCHA_FAILED_MESSAGE });
+    if (mandatory && out.kind === 'off') failClosed('Turnstile tắt hoặc thiếu khoá');
+    if (mandatory && out.kind === 'unreachable') failClosed(`Cloudflare: ${out.detail}`);
   }
 
   async request(rawPhone: unknown, ipKey: string, binding: string, now = new Date(), captcha: EmailOtpCaptcha = {}): Promise<PhoneOtpRequestResult> {
@@ -112,7 +127,7 @@ export class PhoneOtpService {
     const store = this.store;
     const sender = this.sender;
     if (!store || !sender) throw this.unavailable();
-    await this.checkCaptcha(captcha);
+    await this.checkCaptcha(captcha, sender);
 
     const slot = { id: phoneIdentityHash(phone), ip: phoneStoreIp(ipKey), day: phoneStoreDay(vnDateKey(now)), binding: emailOtpBindingHash(binding) };
     const code = generateEmailOtp();
