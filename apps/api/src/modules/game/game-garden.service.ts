@@ -18,7 +18,7 @@ import {
 } from './game.constants';
 import { countHarvestCoupons } from './harvest-coupon-count';
 import { isRealUser } from '../../common/real-user';
-import { startOfVnDay, startOfVnMonth } from '../../common/vn-time';
+import { endOfVnDayAfterDays, startOfVnDay, startOfVnMonth } from '../../common/vn-time';
 
 type TreeHealth = 'HEALTHY' | 'WILTED' | 'DEAD';
 type UnlockCurrency = 'SEEDS' | 'XU';
@@ -366,8 +366,7 @@ export class GameGardenService {
    */
   private async grantCoupon(userId: string, amount: number, minOrder: number, db: Db = this.prisma): Promise<{ code: string; minOrder: number; expiresAt: Date }> {
     const code = `${GARDEN_COUPON_PREFIX}${amount}-${userId.slice(-5)}-${Math.floor(Math.random() * 9000 + 1000)}`.toUpperCase();
-    const end = new Date();
-    end.setDate(end.getDate() + 30);
+    const end = endOfVnDayAfterDays(new Date(), 30);
     const effectiveMinOrder = Math.max(amount, minOrder);
     await db.coupon.create({
       data: {

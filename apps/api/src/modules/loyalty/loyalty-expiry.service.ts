@@ -405,7 +405,8 @@ export class LoyaltyExpiryService {
   }
 
   /**
-   * Cron 1h sáng: trừ điểm đã hết hạn. Ứng viên = user có ÍT NHẤT 1 lô (delta>0) đã tới hạn;
+   * Cron 00:00:30 giờ VN: trừ điểm đã hết hạn. Hạn lô điểm là 23:59:59.999 của ngày D (endOfVnDay), nên chạy ngay sau nửa đêm để lô ngày D
+   * không bị tiêu thêm trong khoảng đã hết hạn nhưng chưa bị trừ (đường tiêu điểm chỉ chặn bằng số dư, không xét hạn từng lô). Ứng viên = user có ÍT NHẤT 1 lô (delta>0) đã tới hạn;
    * với mỗi user tính lại FIFO từ TOÀN BỘ sổ cái → chỉ trừ phần còn tồn trong lô hết hạn.
    *
    * Chỉ xét lô hết hạn sau (mốc lần chạy thành công trước − 2 ngày): lô cũ hơn đã được các đêm trước xử lý, và lô đã trừ rồi
@@ -426,7 +427,7 @@ export class LoyaltyExpiryService {
    * ngoài là unhandledRejection, Node 20 mặc định crash cả process. Lỗi xử lý từng user đã được
    * expireUser().catch() cô lập.
    */
-  @Cron('0 1 * * *', { timeZone: CRON_TZ })
+  @Cron('30 0 0 * * *', { timeZone: CRON_TZ })
   @TrackCron()
   async expirePoints(): Promise<void> {
     try {

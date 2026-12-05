@@ -1,5 +1,6 @@
 import { Logger } from '@nestjs/common';
 import { Test, type TestingModule } from '@nestjs/testing';
+import { endOfVnDayAfterDays } from '../../src/common/vn-time';
 import { PrismaModule } from '../../src/prisma/prisma.module';
 import { PrismaService } from '../../src/prisma/prisma.service';
 import { SystemConfigService } from '../../src/modules/system-config/system-config.service';
@@ -120,7 +121,7 @@ describe('VouchersService milestone + second-order chunked (real Postgres)', () 
         const c = first.filter((x) => (x.scopeMeta as { userId: string }).userId === m.id);
         expect(c).toHaveLength(1);
         expect(c[0]!.code).toBe(`SECOND-ORDER-${m.id}`.toUpperCase());
-        expect(Math.abs(c[0]!.endAt.getTime() - (m.createdAt.getTime() + 30 * DAY))).toBeLessThan(1000);
+        expect(c[0]!.endAt.getTime()).toBe(endOfVnDayAfterDays(m.createdAt, 30).getTime());
       }
       const notified = notify.mock.calls.filter((c: unknown[]) => c[1] === 'SECOND_ORDER_VOUCHER' && ids.includes(c[0] as string));
       expect(notified).toHaveLength(25);

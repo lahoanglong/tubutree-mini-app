@@ -499,6 +499,14 @@ describe('mã sắp hết hạn và danh sách đã xem', () => {
     expect(isCouponExpiring({ endAt: new Date(now - 1).toISOString() }, now)).toBe(false);
     expect(isCouponExpiring({ endAt: 'không phải ngày' }, now)).toBe(false);
   });
+  it('isCouponExpiring: mã hết 23:59:59 VN ngày 08/01 sáng cờ suốt ngày 05/01 VN (khớp "Còn 3 ngày"), chưa sáng ngày 04/01', () => {
+    const endAt = '2027-01-08T16:59:59.999Z';
+    expect(isCouponExpiring({ endAt }, Date.parse('2027-01-04T17:00:00Z'))).toBe(true);
+    expect(isCouponExpiring({ endAt }, Date.parse('2027-01-05T16:00:00Z'))).toBe(true);
+    expect(isCouponExpiring({ endAt }, Date.parse('2027-01-04T16:59:59Z'))).toBe(false);
+    expect(isCouponExpiring({ endAt }, Date.parse('2027-01-08T16:59:59.999Z'))).toBe(true);
+    expect(isCouponExpiring({ endAt }, Date.parse('2027-01-08T17:00:00Z'))).toBe(false);
+  });
   it('mergeSeenCouponIds: bỏ trùng, giữ thứ tự, nhớ tối đa 50', () => {
     expect(mergeSeenCouponIds(['A', 'B'], ['B', 'C'])).toEqual(['A', 'B', 'C']);
     const many = Array.from({ length: 60 }, (_, i) => `M${i}`);

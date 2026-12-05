@@ -37,7 +37,7 @@ export class LedgerDriftCron {
     @Optional() private readonly config?: SystemConfigService,
   ) {}
 
-  // 04:30 giờ VN: sau cron hết hạn điểm (01:00), tính hạng (03:15) và hoàn tất đơn ban đêm, trước giờ khách vào app.
+  // 04:30 giờ VN: sau cron hết hạn điểm (00:00:30), tính hạng (03:15) và hoàn tất đơn ban đêm, trước giờ khách vào app.
   // Toàn thân bọc try/catch: @Cron không tự bắt lỗi — lỗi ném ra ngoài là unhandledRejection.
   @Cron('0 30 4 * * *', { name: 'ops.ledger-drift', timeZone: CRON_TZ })
   @TrackCron()

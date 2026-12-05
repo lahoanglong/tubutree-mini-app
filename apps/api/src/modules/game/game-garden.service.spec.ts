@@ -292,6 +292,21 @@ describe('GameGardenService.waterPlot', () => {
     expect(upd.data.progress).toBe(120);
   });
 
+  it('mã thu hoạch hết 23:59:59 giờ VN của ngày thứ 30 (biên 23:59:59 còn hạn, 00:00:00 hết hạn)', async () => {
+    jest.useFakeTimers({ doNotFake: ['setImmediate', 'nextTick', 'queueMicrotask'] });
+    jest.setSystemTime(new Date('2026-12-05T03:00:00.000Z'));
+    try {
+      const prisma = makePrisma();
+      (prisma.gardenPlot.findFirst as jest.Mock).mockResolvedValue(plotRow({ progress: 590, target: 600, treesPlanted: 2 }));
+      await new GameGardenService(prisma, makeConfig()).waterPlot('u1', 'p1', 20);
+      const endAt = (prisma.coupon.create as jest.Mock).mock.calls[0][0].data.endAt as Date;
+      expect(endAt.getTime()).toBeGreaterThanOrEqual(new Date('2027-01-04T16:59:59.000Z').getTime());
+      expect(endAt.getTime()).toBeLessThan(new Date('2027-01-04T17:00:00.000Z').getTime());
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
   it('thu hoạch → CARRY-OVER dư, +1 cây, coupon + chứng nhận', async () => {
     const prisma = makePrisma();
     (prisma.gardenPlot.findFirst as jest.Mock).mockResolvedValue(plotRow({ progress: 590, target: 600, treesPlanted: 2 }));

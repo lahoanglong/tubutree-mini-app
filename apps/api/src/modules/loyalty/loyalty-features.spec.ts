@@ -4,6 +4,7 @@ import {
   ForbiddenException,
   NotFoundException,
 } from '@nestjs/common';
+import { endOfVnDayAfterDays } from '../../common/vn-time';
 import { Prisma } from '@prisma/client';
 import { LoyaltyService, DEFAULT_CHECKIN_POINTS } from './loyalty.service';
 import { REAL_USER_REQUIRED_MSG } from '../../common/real-user';
@@ -592,6 +593,20 @@ describe('LoyaltyService — tính năng CNV Loyalty Parity', () => {
       expect(db.ledger).toHaveLength(0);
     });
 
+    it('voucher đổi điểm hết 23:59:59 giờ VN của ngày thứ validDays (biên 23:59:59 còn hạn, 00:00:00 hết hạn)', async () => {
+      jest.useFakeTimers({ doNotFake: ['setImmediate', 'nextTick', 'queueMicrotask'] });
+      jest.setSystemTime(new Date('2026-12-05T03:00:00.000Z'));
+      try {
+        const { db, prisma } = makeFakeDb([{ id: 'user-abc', pointsBalance: 100_000, referralCode: 'AAAA1111' }]);
+        await new LoyaltyService(prisma, makeConfig()).redeemReward('user-abc', 'reward-discount-50k', 'key-00000077');
+        const endAt = db.coupons[0]!.endAt as Date;
+        expect(endAt.getTime()).toBeGreaterThanOrEqual(new Date('2027-01-04T16:59:59.000Z').getTime());
+        expect(endAt.getTime()).toBeLessThan(new Date('2027-01-04T17:00:00.000Z').getTime());
+      } finally {
+        jest.useRealTimers();
+      }
+    });
+
     it('trừ điểm bằng updateMany có guard gte (atomic) rồi mới tạo coupon cá nhân + ledger REWARD', async () => {
       const { db, prisma } = makeFakeDb([{ id: 'user-abc', pointsBalance: 100_000, referralCode: 'AAAA1111' }]);
       const svc = new LoyaltyService(prisma, makeConfig());
@@ -926,11 +941,18 @@ describe('LoyaltyService — tính năng CNV Loyalty Parity', () => {
     });
     it('số ngày hiệu lực lấy từ từng quà (voucherValidDays 7 → coupon hết hạn sau 7 ngày)', async () => {
       const { db, prisma } = makeFakeDb([{ id: 'u1', pointsBalance: 100_000, referralCode: 'AAAA1111' }], { gifts: [{ ...FREESHIP, voucherValidDays: 7 }] });
-      const before = Date.now();
-      await new LoyaltyService(prisma, makeConfig()).redeemReward('u1', 'reward-freeship', 'key-00000017');
-      const days = ((db.coupons[0]!.endAt as Date).getTime() - before) / DAY;
-      expect(days).toBeGreaterThan(6.9);
-      expect(days).toBeLessThan(7.1);
+      // Đồng hồ giả: hạn là hết ngày VN thứ 7 nên khoảng cách tới "bây giờ" phụ thuộc giờ chạy test (00:00–09:36 VN từng đỏ).
+      jest.useFakeTimers({ doNotFake: ['setImmediate', 'nextTick', 'queueMicrotask'] });
+      try {
+        for (const at of ['2026-12-05T03:00:00.000Z', '2026-12-05T17:00:00.000Z', '2026-12-05T16:59:59.000Z']) {
+          jest.setSystemTime(new Date(at));
+          db.coupons.length = 0;
+          await new LoyaltyService(prisma, makeConfig()).redeemReward('u1', 'reward-freeship', `key-0000017${at.slice(11, 13)}`);
+          expect(new Date(db.coupons[0]!.endAt as Date).toISOString()).toBe(endOfVnDayAfterDays(new Date(at), 7).toISOString());
+        }
+      } finally {
+        jest.useRealTimers();
+      }
     });
     it('cờ waste.enabled tắt và khách bị khoá đổi rác vẫn đổi được mã giảm giá (§8, spec 13.2)', async () => {
       const { db, prisma } = makeFakeDb([{ id: 'u1', pointsBalance: 100_000, referralCode: 'AAAA1111' }]);

@@ -110,11 +110,11 @@ describe('WasteConfigService.pointExpiresAt (hạn của Điểm Xanh phí ship 
   const NOW = new Date('2026-11-15T03:00:00.000Z');
   it('cộng loyalty.point_expire_months tháng vào lúc hoàn; đọc đúng khoá cấu hình', async () => {
     const { svc, get } = makeConfig({ 'loyalty.point_expire_months': 6 });
-    await expect(svc.pointExpiresAt(NOW)).resolves.toEqual(new Date('2027-05-15T03:00:00.000Z'));
+    await expect(svc.pointExpiresAt(NOW)).resolves.toEqual(new Date('2027-05-15T16:59:59.999Z'));
     expect(get).toHaveBeenCalledWith('loyalty.point_expire_months', 12);
   });
   it.each([[undefined], [0], [-3], ['x'], [Number.NaN]])('cấu hình hỏng (%p) rơi về 12 tháng, không trả ngày trong quá khứ', async (raw) => {
     const { svc } = makeConfig(raw === undefined ? {} : { 'loyalty.point_expire_months': raw });
-    await expect(svc.pointExpiresAt(NOW)).resolves.toEqual(new Date('2027-11-15T03:00:00.000Z'));
+    await expect(svc.pointExpiresAt(NOW)).resolves.toEqual(new Date('2027-11-15T16:59:59.999Z'));
   });
 });

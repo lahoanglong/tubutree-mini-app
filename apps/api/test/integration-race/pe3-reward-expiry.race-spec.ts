@@ -10,6 +10,7 @@ import { LoyaltyExpiryService } from '../../src/modules/loyalty/loyalty-expiry.s
 import { findPointsLotDrift } from '../../src/modules/loyalty/points-reconcile';
 import { GameService } from '../../src/modules/game/game.service';
 import { ReviewsService } from '../../src/modules/reviews/reviews.service';
+import { endOfVnDayAfterMonths } from '../../src/common/vn-time';
 import { createOrder, createRealUser, randCode, setConfig, summarize, warmPool } from './helpers';
 
 const DAY = 864e5;
@@ -134,10 +135,8 @@ describe('thưởng game/đánh giá có hạn, cron hết hạn nhất quán v�
   /** expiresAt nằm trong [trước + N tháng, sau + N tháng] tính bằng đúng phép cộng tháng của helper. */
   function expectMonthsAhead(expiresAt: Date | null, before: Date, after: Date, months = 12) {
     expect(expiresAt).toBeInstanceOf(Date);
-    const lo = new Date(before);
-    lo.setMonth(lo.getMonth() + months);
-    const hi = new Date(after);
-    hi.setMonth(hi.getMonth() + months);
+    const lo = endOfVnDayAfterMonths(before, months);
+    const hi = endOfVnDayAfterMonths(after, months);
     expect(expiresAt!.getTime()).toBeGreaterThanOrEqual(lo.getTime());
     expect(expiresAt!.getTime()).toBeLessThanOrEqual(hi.getTime());
   }

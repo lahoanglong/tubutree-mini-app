@@ -1,4 +1,5 @@
 import { Test, type TestingModule } from '@nestjs/testing';
+import { endOfVnDayAfterDays } from '../../src/common/vn-time';
 import { PrismaModule } from '../../src/prisma/prisma.module';
 import { PrismaService } from '../../src/prisma/prisma.service';
 import { SystemConfigService } from '../../src/modules/system-config/system-config.service';
@@ -81,7 +82,7 @@ describe('C-017 đơn thứ 2 + mời đánh giá (real Postgres)', () => {
       expect(coupons).toHaveLength(1);
       expect(coupons[0]!.usageLimit).toBe(1);
       expect(coupons[0]!.scope).toBe('USER_GROUP');
-      expect(Math.abs(coupons[0]!.endAt.getTime() - (first.createdAt.getTime() + 30 * DAY))).toBeLessThan(1000);
+      expect(coupons[0]!.endAt.getTime()).toBe(endOfVnDayAfterDays(first.createdAt, 30).getTime());
       expect(notifiedWith('SECOND_ORDER_VOUCHER', u.id)).toHaveLength(1);
     });
 
