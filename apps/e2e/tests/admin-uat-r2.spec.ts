@@ -1154,7 +1154,14 @@ for (const frame of FRAMES) {
       await gotoNav(page, 'Mẫu thông báo');
       const tpl = page.locator('[data-template="ORDER_CONFIRMED"]');
       await expect(tpl).toBeVisible();
-      await expect(tpl).toContainText('2 lượt / 30 ngày');
+      // W550: thẻ đếm MỌI lượt gửi ORDER_CONFIRMED trong DB tạm; spec khác (đặt đơn, xác nhận đơn) chạy chung 2 worker có thể thêm lượt gửi riêng của họ. Hai lượt do
+      // spec này gieo là 2; con số hiện ra = 2 + lượt của spec khác tại lúc thẻ dựng, mà lượt của spec khác chỉ tăng: phải nằm trong [2, 2 + số đang có của spec khác].
+      const shown = Number(/(\d+) lượt \/ 30 ngày/.exec(await tpl.innerText())?.[1]);
+      const othersNow: number = await withDb((prisma) =>
+        prisma.notificationLog.count({ where: { templateCode: 'ORDER_CONFIRMED', status: 'SENT', userId: { not: CUSTOMER.id }, sentAt: { gte: new Date(Date.now() - 30 * 86_400_000) } } }),
+      );
+      expect(shown, 'lượt gửi 30 ngày: có số').toBeGreaterThanOrEqual(2);
+      expect(shown, 'lượt gửi 30 ngày: 2 của spec + lượt của spec khác').toBeLessThanOrEqual(2 + othersNow);
       await expect(tpl, 'lượt ZNS lỗi và lần lỗi gần nhất theo giờ VN').toContainText(`3 lượt ZNS lỗi trong 30 ngày, khách chưa nhận tin Zalo. Lần gần nhất (${vnClock(SEED.ago(80))}): Zalo từ chối: mẫu tin chưa được duyệt (-124)`);
       await expectCleanScreen(page, 'mau-thong-bao');
       await tpl.scrollIntoViewIfNeeded();
