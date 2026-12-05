@@ -12,9 +12,9 @@ const BINDING = newEmailOtpBinding();
 
 // W423e: Zalo from the shop's personal account (channel mss) needs Turnstile to pass every time. Cloudflare down, the check switched off or
 // its keys incomplete means no code is sent and the customer is pointed to Zalo, Google or Email. Other channels keep the old rule (let through).
-function build(opts: { senderName: string; outcome?: TurnstileOutcome; withVerifier?: boolean }) {
+function build(opts: { senderName: string; outcome?: TurnstileOutcome; withVerifier?: boolean; requiresCaptcha?: boolean }) {
   const send = jest.fn(async () => ({ delivered: true }));
-  const sender: PhoneOtpSender = opts.senderName === 'fake' ? new FakePhoneOtpSender() : { name: opts.senderName, send };
+  const sender: PhoneOtpSender = opts.senderName === 'fake' ? new FakePhoneOtpSender() : { name: opts.senderName, send, ...(opts.requiresCaptcha ? { requiresCaptcha: true } : {}) };
   const store = new MemoryEmailOtpStore(() => Date.parse('2026-12-04T03:00:00Z'), PHONE_OTP_LIMITS);
   const startSpy = jest.spyOn(store, 'start');
   const env: Record<string, unknown> = { JWT_ACCESS_SECRET: 'access-secret-for-tests', PHONE_OTP_ENABLED: 'true' };
@@ -60,5 +60,11 @@ describe('PhoneOtpService: Turnstile is mandatory for the mss channel (W423e)', 
     const { svc, send } = build({ senderName: 'zns', outcome });
     await svc.request(PHONE, '1.2.3.4', BINDING, new Date(), {});
     expect(send).toHaveBeenCalledTimes(1);
+  });
+
+  it('a sender that declares requiresCaptcha is held to the same rule whatever its name', async () => {
+    const { svc, send } = build({ senderName: 'renamed-wrapper', outcome: { kind: 'unreachable', detail: 'down' }, requiresCaptcha: true });
+    await expect(svc.request(PHONE, '1.2.3.4', BINDING, new Date(), { token: 'tok' })).rejects.toBeInstanceOf(ServiceUnavailableException);
+    expect(send).not.toHaveBeenCalled();
   });
 });

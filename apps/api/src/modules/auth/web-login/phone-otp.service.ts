@@ -102,7 +102,7 @@ export class PhoneOtpService {
    * Kênh khác giữ luật cũ (Cloudflare không trả lời thì cho qua).
    */
   private async checkCaptcha(captcha: EmailOtpCaptcha, sender: PhoneOtpSender): Promise<void> {
-    const mandatory = sender.name === 'mss-bridge';
+    const mandatory = sender.requiresCaptcha === true || sender.name === 'mss-bridge';
     const failClosed = (why: string): never => {
       this.logger.error(`Đăng nhập SĐT qua MSS bị chặn vì không kiểm tra chống spam được (${why}): khách được chỉ sang Zalo/Google/Email`);
       throw new ServiceUnavailableException({ statusCode: 503, error: 'Service Unavailable', code: 'PHONE_CAPTCHA_UNAVAILABLE', message: PHONE_CAPTCHA_UNAVAILABLE_MESSAGE });

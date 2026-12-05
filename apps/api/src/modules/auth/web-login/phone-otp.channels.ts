@@ -45,6 +45,7 @@ interface MssAnswer {
  */
 export class MssBridgeSender implements PhoneOtpSender {
   readonly name = 'mss-bridge';
+  readonly requiresCaptcha = true;
 
   constructor(private readonly mss: Pick<MssClient, 'request' | 'isConfigured'>) {}
 
