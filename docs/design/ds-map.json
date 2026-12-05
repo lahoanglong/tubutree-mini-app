@@ -1116,7 +1116,7 @@
         "webOnly": [
           "guide"
         ],
-        "reason": "hướng dẫn "Tubu thu gom những loại này" (cờ `waste.collect_guide_enabled`, mặc định tắt) mới làm ở web; Mini chưa có, chờ đợt Mini sau"
+        "reason": "hướng dẫn «Tubu thu gom những loại này» (cờ `waste.collect_guide_enabled`, mặc định tắt) mới làm ở web; Mini chưa có, chờ đợt Mini sau"
       },
       "screens": [
         "/recycle"
@@ -1135,7 +1135,7 @@
           "guide",
           "rulesHref"
         ],
-        "reason": "lối sang trang Thể lệ chương trình: Mini đóng sheet rồi điều hướng bằng router zmp (`onFullRules`), web dùng `Link` tới đường dẫn (`rulesHref`); `guide`: hướng dẫn "Tubu thu gom những loại này" (cờ `waste.collect_guide_enabled`, mặc định tắt) mới làm ở web; Mini chưa có, chờ đợt Mini sau"
+        "reason": "lối sang trang Thể lệ chương trình: Mini đóng sheet rồi điều hướng bằng router zmp (`onFullRules`), web dùng `Link` tới đường dẫn (`rulesHref`); `guide`: hướng dẫn «Tubu thu gom những loại này» (cờ `waste.collect_guide_enabled`, mặc định tắt) mới làm ở web; Mini chưa có, chờ đợt Mini sau"
       },
       "screens": [
         "/recycle"
