@@ -59,7 +59,8 @@ test.describe('SEO organic (sitemap, robots, JSON-LD, FAQ)', () => {
     const slugs = await activeProductSlugs(request);
     expect(slugs.length).toBeGreaterThan(0);
     const productLocs = new Set(locs.filter((l) => l.startsWith('/san-pham/')).map((l) => decodeURIComponent(l.slice('/san-pham/'.length))));
-    expect(slugs.filter((s) => !productLocs.has(s))).toEqual([]);
+    // W550: spec khác (w213) tạo sản phẩm tạm `w213-sp-*` rồi xoá, chạy chung 2 worker: sản phẩm đó có thể hiện ở danh sách sau khi sitemap (đang cache) đã dựng, nên không đòi nó có mặt.
+    expect(slugs.filter((s) => !s.startsWith('w213-sp-') && !productLocs.has(s))).toEqual([]);
 
     const selling = flatten(await apiJson<CategoryNode[]>(request, '/categories')).filter((c) => (c.productCount ?? 0) > 0);
     for (const c of selling) expect(locs, c.id).toContain(`/san-pham?category=${encodeURIComponent(c.id)}`);
