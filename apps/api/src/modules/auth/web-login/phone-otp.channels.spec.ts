@@ -67,6 +67,8 @@ describe('MssBridgeSender (TB-71)', () => {
     expect(/\p{Nd}{4,}/u.test(body.text)).toBe(true);
     expect(body.text.length).toBeLessThanOrEqual(500);
     expect(body.inviteText).toBe(mssOtpInviteText(CODE));
+    expect(body.inviteText).toBe(`Tubu Tree: mã đăng nhập của bạn là ${CODE}, dùng trong 10 phút. Chấp nhận kết bạn để shop gửi lại mã một lần nữa.`);
+    expect(body.text).toBe(`Mã đăng nhập Tubu Tree của bạn là ${CODE}. Mã dùng một lần, có hiệu lực trong 10 phút. Đừng chia sẻ mã này cho bất kỳ ai.`);
     expect(body.inviteText).toContain(CODE);
     expect(/\p{Nd}{4,}/u.test(body.inviteText)).toBe(true);
     expect(body.inviteText.length).toBeLessThanOrEqual(150);
