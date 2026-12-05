@@ -758,7 +758,8 @@ for (const frame of FRAMES) {
         await chip(name).click();
         await expect(chip(name)).toHaveAttribute('aria-pressed', 'true');
         for (const [code, label] of Object.entries(present)) {
-          expect(await seenOnSomePage(name, code), `${name} không từ khoá: có ${code}`).toBe(true);
+          // W550: spec khác chạy chung 2 worker thêm/xoá mã giữa các lần bấm "Trang sau" nên phân trang theo vị trí có thể bỏ lọt một dòng ở lượt duyệt đó: duyệt lại từ trang 1 (tối đa 60 giây).
+          await expect.poll(() => seenOnSomePage(name, code), { message: `${name} không từ khoá: có ${code}`, timeout: 60_000 }).toBe(true);
           expect(await badgeOf(code), `${name} không từ khoá: nhãn của ${code}`).toBe(label);
         }
         for (const code of absent) expect(await seenOnSomePage(name, code), `${name} không từ khoá: không có ${code}`).toBe(false);
