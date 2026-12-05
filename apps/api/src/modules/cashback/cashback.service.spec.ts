@@ -746,6 +746,39 @@ describe('CashbackService.adminReview', () => {
     await expect(admin.svc.adminReview('admin1', 'c1', 'CONFIRMED')).resolves.toBeDefined();
   });
 
+  describe('Kế toán (byStaff) không được lật khoản sàn đã từ chối sang CONFIRMED', () => {
+    const rejected = { ...pending, status: 'REJECTED' };
+    const confirmed = { ...pending, status: 'CONFIRMED', confirmedAt: new Date('2026-12-01') };
+
+    it('REJECTED → CONFIRMED bởi nhân viên: 403, không ghi gì, cashbackPending không đổi', async () => {
+      const { svc, txUpdateMany, userUpdate } = mk(rejected);
+      const err = await svc.adminReview('kt1', 'c1', 'CONFIRMED', undefined, { byStaff: true }).catch((e) => e);
+      expect(err).toBeInstanceOf(ForbiddenException);
+      expect((err as Error).message).toBe('Khoản này sàn đã từ chối, cần quản trị viên duyệt.');
+      expect(txUpdateMany).not.toHaveBeenCalled();
+      expect(userUpdate).not.toHaveBeenCalled();
+    });
+
+    it('ADMIN vẫn lật được REJECTED → CONFIRMED và cộng cashbackPending', async () => {
+      const { svc, userUpdate } = mk(rejected);
+      await expect(svc.adminReview('admin1', 'c1', 'CONFIRMED')).resolves.toBeDefined();
+      expect(userUpdate).toHaveBeenCalledWith({ where: { id: 'u1' }, data: { cashbackPending: { increment: 35000 } } });
+    });
+
+    it('nhân viên vẫn được PENDING → CONFIRMED, PENDING → REJECTED, CONFIRMED → REJECTED', async () => {
+      for (const [from, to] of [[pending, 'CONFIRMED'], [pending, 'REJECTED'], [confirmed, 'REJECTED']] as const) {
+        const { svc, txUpdateMany } = mk(from);
+        await expect(svc.adminReview('kt1', 'c1', to, undefined, { byStaff: true })).resolves.toBeDefined();
+        expect(txUpdateMany).toHaveBeenCalled();
+      }
+    });
+
+    it('nhân viên: REJECTED → REJECTED vẫn là "đã ở trạng thái này" (400), không đổi thứ tự kiểm', async () => {
+      const { svc } = mk(rejected);
+      await expect(svc.adminReview('kt1', 'c1', 'REJECTED', undefined, { byStaff: true })).rejects.toThrow('Giao dịch đã ở trạng thái này.');
+    });
+  });
+
   it('KHÔNG định giá lại: giữ nguyên số tiền đã ghi khi duyệt', async () => {
     const { svc, txUpdateMany } = mk(pending);
 

@@ -53,6 +53,9 @@ const STATUS_VI: Record<CashbackStatus, string> = {
   PAID: 'Đã trả về Ví',
 };
 
+/** Khoản sàn đã từ chối: chỉ ADMIN được duyệt lại, nhân viên (Kế toán) không. */
+const STAFF_REVIVE_REJECTED = 'Khoản này sàn đã từ chối, cần quản trị viên duyệt.';
+
 @Injectable()
 export class CashbackService {
   /** Trần mỗi lượt settle — phần còn lại để lượt cron kế (chạy 30 phút/lần). */
@@ -261,6 +264,7 @@ export class CashbackService {
     if (existing.status === status) {
       throw new BadRequestException('Giao dịch đã ở trạng thái này.');
     }
+    if (opts.byStaff && existing.status === 'REJECTED' && status === 'CONFIRMED') throw new ForbiddenException(STAFF_REVIVE_REJECTED);
     // Sự kiện tổng hợp: giữ nguyên số tiền đã ghi để admin duyệt KHÔNG vô tình định giá lại.
     const synthetic: NormalizedCashbackEvent = {
       clickRef: '',
@@ -270,7 +274,7 @@ export class CashbackService {
       status,
       raw: { adminReview: { adminId, note: note ?? null, at: new Date().toISOString() } },
     };
-    const outcome = await this.applyToExisting(existing, synthetic, status, existing.userReward, { manual: true, reviewedBy: adminId });
+    const outcome = await this.applyToExisting(existing, synthetic, status, existing.userReward, { manual: true, reviewedBy: adminId, byStaff: opts.byStaff });
     // CAS thua: người khác (tab khác, postback, cron settle) đã đổi dòng này giữa lúc ta đọc và ghi. Không log như đã đổi.
     if (outcome !== 'moved') throw new ConflictException('Khoản này vừa được người khác xử lý — tải lại.');
     this.logger.warn(
@@ -285,7 +289,7 @@ export class CashbackService {
     event: NormalizedCashbackEvent,
     status: NormalizedCashbackEvent['status'],
     userReward: number,
-    opts: { manual?: boolean; reviewedBy?: string } = {},
+    opts: { manual?: boolean; reviewedBy?: string; byStaff?: boolean } = {},
   ): Promise<'moved' | 'skipped' | 'lost'> {
     // Chuyển trạng thái ATOMIC bằng optimistic CAS + điều chỉnh pending trong CÙNG tx → chống 2 sự kiện song song cùng cộng
     // pending 2 lần. CAS khớp cả userReward: số trừ khỏi cashbackPending phải là số đang nằm trên dòng lúc CAS, không phải số
@@ -300,6 +304,8 @@ export class CashbackService {
           if (!opts.manual && status === 'REJECTED') conflict = { row: cur, kind: 'PAID_REJECTED', atStatus: 'PAID' };
           return 'skipped';
         }
+        // Kiểm lại trên dòng đọc TRONG tx: dòng có thể vừa bị sàn/tab khác đổi sang REJECTED sau lần đọc ngoài tx.
+        if (opts.manual && opts.byStaff && cur.status === 'REJECTED' && status === 'CONFIRMED') throw new ForbiddenException(STAFF_REVIVE_REJECTED);
         // Dòng đã có quyết định tay của Kế toán: sàn báo khác thì giữ nguyên quyết định, chỉ báo ADMIN (PENDING là sàn chưa có ý kiến, không báo).
         if (!opts.manual && cur.adminReviewedAt) {
           if (status !== cur.status && status !== 'PENDING') conflict = { row: cur, kind: 'ADMIN_OVERRIDE', atStatus: cur.status };

@@ -947,7 +947,7 @@ export default function AdminPage() {
               canReceive={canReceiveReturns}
             />
           )}
-          {active === 'cashback' && <CashbackTab />}
+          {active === 'cashback' && <CashbackTab canReviveRejected={isAdmin} />}
           {active === 'posCredits' && <PosCreditsTab />}
           {/* Mở từ thẻ "Yêu cầu xoá tài khoản": khối này đứng trên danh sách, vì danh sách tải sau sẽ đẩy nó ra khỏi màn hình. */}
           {active === 'users' && isAdmin && deletionSeed > 0 && <AccountDeletionPanel seed={deletionSeed} />}
