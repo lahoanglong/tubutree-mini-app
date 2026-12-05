@@ -122,4 +122,79 @@ describe('WasteItemStep — diện mạo Mini App ở điện thoại', () => {
     expect(media.querySelector('[data-item-icon="package"]')).not.toBeNull();
     expect(card(c, 'Thùng carton').querySelector('p')!.className).toContain('max-md:text-[length:var(--type-caption-size)]');
   });
+
+  describe('chọn sơ sơ (TB-67, cờ waste.simple_pick_enabled)', () => {
+    const tick = (c: HTMLElement, name: string) => card(c, name).querySelector<HTMLInputElement>('input[type="checkbox"]');
+
+    it('cờ tắt (mặc định): không có ô tick, DOM thẻ món y như trước', () => {
+      const off = mount();
+      const base = off.c.innerHTML;
+      expect(off.c.querySelector('input[type="checkbox"]')).toBeNull();
+      const explicit = mount({ simplePick: false });
+      expect(explicit.c.innerHTML).toBe(base);
+      // Cờ bật chỉ THÊM ô tick: bỏ các ô tick đi thì DOM thẻ món y như bản tắt.
+      const on = mount({ simplePick: true });
+      on.c.querySelectorAll('label:has(input[type="checkbox"])').forEach((el) => el.remove());
+      expect(on.c.innerHTML).toBe(base);
+    });
+    it('cờ bật: tick món chưa chọn khai sẵn MỘT nhóm (unitsPerPoint), bỏ tick về 0', () => {
+      const { c, onChange } = mount({ simplePick: true });
+      click(tick(c, 'Vỏ hộp sữa'));
+      expect(onChange).toHaveBeenLastCalledWith('item-milk', 5);
+      mounted.pop()!.unmount();
+      const on = mount({ simplePick: true, lines: { 'item-milk': 5 } });
+      expect(tick(on.c, 'Vỏ hộp sữa')!.checked).toBe(true);
+      click(tick(on.c, 'Vỏ hộp sữa'));
+      expect(on.onChange).toHaveBeenLastCalledWith('item-milk', 0);
+    });
+    it('khách đã gõ số khác một nhóm (23): tick hiện chưa chọn và bị khoá, không xoá hay ghi đè số đã gõ, nhãn nói số đang khai', () => {
+      const { c, onChange } = mount({ simplePick: true, lines: { 'item-milk': 23 } });
+      const t = tick(c, 'Vỏ hộp sữa')!;
+      expect(t.checked).toBe(false);
+      expect(t.disabled).toBe(true);
+      click(t);
+      expect(onChange).not.toHaveBeenCalled();
+      const visible = t.closest('label')!.textContent!;
+      expect(visible).toBe('Chọn nhanh (đang khai 23 vỏ, chỉnh ở ô số lượng)');
+      expect(t.getAttribute('aria-label')).toBe(`${visible}, Vỏ hộp sữa`);
+    });
+    it('trần còn lại ít hơn MỘT nhóm: ô tick khoá (khai sẽ trị 0 điểm); đủ một nhóm thì khai đúng một nhóm', () => {
+      const short = mount({ simplePick: true, items: [{ ...ITEM_MILK, monthRemainingQty: 3 }] });
+      expect(tick(short.c, 'Vỏ hộp sữa')!.disabled).toBe(true);
+      const none = mount({ simplePick: true, items: [{ ...ITEM_MILK, monthRemainingQty: 0 }] });
+      expect(tick(none.c, 'Vỏ hộp sữa')!.disabled).toBe(true);
+      const exact = mount({ simplePick: true, items: [{ ...ITEM_MILK, monthRemainingQty: 5 }] });
+      click(tick(exact.c, 'Vỏ hộp sữa'));
+      expect(exact.onChange).toHaveBeenLastCalledWith('item-milk', 5);
+    });
+    it('đang khai đúng một nhóm mà trần còn lại đã tụt dưới nhóm: vẫn bỏ tick về 0 được', () => {
+      const { c, onChange } = mount({ simplePick: true, lines: { 'item-milk': 5 }, items: [{ ...ITEM_MILK, monthRemainingQty: 3 }] });
+      const t = tick(c, 'Vỏ hộp sữa')!;
+      expect(t.checked).toBe(true);
+      expect(t.disabled).toBe(false);
+      expect(t.getAttribute('aria-label')).toBe('Chọn nhanh 5 vỏ, Vỏ hộp sữa');
+      click(t);
+      expect(onChange).toHaveBeenLastCalledWith('item-milk', 0);
+    });
+    it('món sắp nhận không có ô tick; ô tick có tên cho trình đọc màn hình và vùng chạm đủ lớn', () => {
+      const { c } = mount({ simplePick: true });
+      expect(tick(c, 'Pin đã dùng')).toBeNull();
+      expect(tick(c, 'Vỏ hộp sữa')!.closest('label')!.className).toContain('min-h-11');
+      expect(unnamedControls(c)).toEqual([]);
+      expect(tick(c, 'Vỏ hộp sữa')!.getAttribute('aria-label')).toBe('Chọn nhanh 5 vỏ, Vỏ hộp sữa');
+      expect(tick(c, 'Thùng carton')!.getAttribute('aria-label')).not.toBe(tick(c, 'Vỏ hộp sữa')!.getAttribute('aria-label'));
+    });
+    it('hết chỗ: nhãn nói rõ hạn mức chưa đủ một nhóm; tên đọc bắt đầu bằng chữ thấy được', () => {
+      const { c } = mount({ simplePick: true, items: [{ ...ITEM_MILK, monthRemainingQty: 0 }] });
+      const t = tick(c, 'Vỏ hộp sữa')!;
+      const visible = t.closest('label')!.textContent!;
+      expect(visible).toBe('Chọn nhanh (hạn mức còn lại chưa đủ một nhóm)');
+      expect(t.getAttribute('aria-label')).toBe(`${visible}, Vỏ hộp sữa`);
+    });
+    it('bộ đếm vẫn có để chỉnh lại sau khi tick', () => {
+      const { c } = mount({ simplePick: true, lines: { 'item-milk': 5 } });
+      expect(btn(card(c, 'Vỏ hộp sữa'), 'Tăng')).not.toBeNull();
+    });
+  });
 });
+

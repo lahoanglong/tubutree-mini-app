@@ -88,6 +88,64 @@ afterEach(() => {
   document.body.innerHTML = '';
 });
 
+describe('hướng dẫn thu gom "Tubu thu gom những loại này" (W376, cờ waste.collect_guide_enabled)', () => {
+  const guideMe = () => makeWasteMe({ laneLimits: { pickup: { minWeightKg: 0.5, maxWeightKg: 10 } } });
+  const flagOn = () => {
+    state.config = { isLoaded: true, waste: { enabled: true, dropoff: true, mailin: true, pickup: false }, wasteCollectGuideEnabled: true };
+  };
+
+  it('cờ TẮT: dải 3 bước và sheet Thể lệ y như cũ (không dòng thu gom, mục điều kiện từng món còn, không mục hướng dẫn)', async () => {
+    state.me = guideMe();
+    const c = await mount();
+    expect(c.querySelector('[data-testid="waste-collect-line"]')).toBeNull();
+    const rules = await openRules(c);
+    expect(rules.querySelector('[data-testid="waste-collect-guide"]')).toBeNull();
+    expect(rules.querySelector('[data-testid="waste-rules-items"]')).not.toBeNull();
+  });
+
+  it('cờ BẬT: dưới dải 3 bước có dòng "Tubu thu gom: …" từ me.items (chỉ món ACTIVE); sheet có mục "Tubu thu gom những loại này" thay mục điều kiện từng món, kèm món sắp nhận và cân thu tận nhà lấy từ me.laneLimits', async () => {
+    state.me = guideMe();
+    flagOn();
+    const c = await mount();
+    const line = c.querySelector<HTMLElement>('[data-testid="waste-collect-line"]')!;
+    expect(line.textContent).toContain('Tubu thu gom');
+    expect(line.textContent).toContain(ITEM_CARTON.name);
+    expect(line.textContent).toContain(ITEM_MILK.name);
+    const rules = await openRules(c);
+    const guide = rules.querySelector<HTMLElement>('[data-testid="waste-collect-guide"]')!;
+    expect(guide.querySelector('h3')?.textContent).toBe('Tubu thu gom những loại này');
+    expect(rules.querySelector('[data-testid="waste-rules-items"]')).toBeNull();
+    expect(Array.from(guide.querySelectorAll('[data-testid="waste-collect-item"]')).map((li) => li.querySelector('p')?.textContent)).toEqual(
+      expect.arrayContaining([ITEM_CARTON.name, ITEM_MILK.name]),
+    );
+    expect(guide.querySelector('[data-testid="waste-collect-pickup"]')?.textContent).toBe('Mỗi lần thu từ 0,5 kg đến 10 kg');
+  });
+
+  it('cờ BẬT, máy chủ đổi giới hạn (7 kg): chữ đổi theo; thiếu laneLimits (API cũ): không dòng cân, các mục khác vẫn có', async () => {
+    state.me = makeWasteMe({ laneLimits: { pickup: { minWeightKg: 0, maxWeightKg: 7 } } });
+    flagOn();
+    let c = await mount();
+    let rules = await openRules(c);
+    expect(rules.querySelector('[data-testid="waste-collect-pickup"]')?.textContent).toBe('Mỗi lần thu tối đa 7 kg');
+    await closeRules();
+    mounted.pop()!.unmount();
+    state.me = makeWasteMe({});
+    c = await mount();
+    rules = await openRules(c);
+    expect(rules.querySelector('[data-testid="waste-collect-pickup"]')).toBeNull();
+    expect(rules.querySelector('[data-testid="waste-collect-guide"]')).not.toBeNull();
+  });
+
+  it('cờ BẬT: món nguy hại chưa ACTIVE (Sắp nhận) không có ở dòng thu gom lẫn mục hướng dẫn', async () => {
+    state.me = makeWasteMe({ laneLimits: { pickup: { minWeightKg: 0.5, maxWeightKg: 10 } }, items: [ITEM_CARTON, { ...ITEM_MILK, id: 'item-pin', name: 'Pin cũ nguy hại', hazardous: true, status: 'COMING_SOON' }] });
+    flagOn();
+    const c = await mount();
+    expect(c.querySelector('[data-testid="waste-collect-line"]')?.textContent).not.toContain('Pin cũ nguy hại');
+    const rules = await openRules(c);
+    expect(rules.querySelector('[data-testid="waste-collect-guide"]')?.textContent).not.toContain('Pin cũ nguy hại');
+  });
+});
+
 describe('/doi-rac trang vào (§4.1)', () => {
   it('thẻ đầu trang: nhãn "Điểm Xanh của bạn", tổng hai lô, quy ra tiền, link "Đổi rác ngay"', async () => {
     const c = await mount();

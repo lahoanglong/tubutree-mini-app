@@ -5,6 +5,10 @@ import type { ReactNode } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
+import { wasteCollectGuideOn, wasteSimplePickOn } from '@tubutree/app-core/refill/refill-api';
+import { formatVnNumber } from '@tubutree/app-core/number-format';
+import { simplePickMethod, simplePickMinLines } from '@tubutree/app-core/waste-simple-pick';
+import { wastePickupCardLine } from '@tubutree/app-core/waste-collect-guide';
 import type {
   WasteCreateRequest,
   WasteLineInput,
@@ -346,6 +350,15 @@ export function RecycleNew() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ready, step, draft.method, pointsQ.data, enabledMethods]);
 
+  // TB-67 (cờ waste.simple_pick_enabled): chọn sẵn cách giao CHỈ khi sau khi bỏ cách bị khoá còn đúng một cách và nó miễn phí; không bao giờ Gửi kho hay Thu tận nhà.
+  const simplePick = wasteSimplePickOn(cfg);
+  const lockedKey = previewMethods.filter((m) => isLocked(previews[m])).join(',');
+  useEffect(() => {
+    if (!simplePick || !ready || step !== 'method' || draft.method !== null || !pointsQ.data || !prefilled.current) return;
+    const only = simplePickMethod(enabledMethods, lockedKey ? (lockedKey.split(',') as WasteMethod[]) : []);
+    if (only) setDraft((d) => (d.method === null ? { ...d, method: only } : d));
+  }, [simplePick, ready, step, draft.method, pointsQ.data, enabledMethods, lockedKey]);
+
   const selected = draft.method && enabledMethods.includes(draft.method) ? draft.method : null;
   const homePickupForm = draft.homePickup ?? EMPTY_HOME_PICKUP_FORM;
   const hp = useHomePickupQuote({
@@ -528,7 +541,14 @@ export function RecycleNew() {
     ) : undefined;
     return shell(
       <>
-        <WasteItemStep items={me.items} lines={draft.lines} onChange={onChange} />
+        <WasteItemStep items={me.items} lines={draft.lines} onChange={onChange} simplePick={simplePick} />
+        {simplePick && enabledMethods.length > 0 && (
+          <ul data-testid="simple-pick-min" className="grid gap-1 rounded-card border border-stone-200 bg-stone-0 p-3 text-xs text-stone-700 tabular-nums">
+            {simplePickMinLines(p && !capBlock ? p.estimatedPoints : null, me.thresholds, formatVnNumber, enabledMethods, METHOD_LABELS).map((l) => (
+              <li key={l.method}>{l.text}</li>
+            ))}
+          </ul>
+        )}
         <Actions label="Tiếp tục đổi rác" summary={summary}>
           <button type="button" className={`${ui.btnPrimary} w-full`} disabled={lineInputs.length === 0 || !!capBlock || previewStale} onClick={next}>
             Tiếp tục
@@ -647,7 +667,10 @@ export function RecycleNew() {
             <p className="text-xs text-stone-600">{`Mỗi kiện tối đa ${me.parcelLimits.maxWeightKg} kg, cạnh dài tối đa ${me.parcelLimits.maxEdgeCm} cm. Hàng gửi về kho không hoàn lại. Kiện còn cước phải trả khi nhận bị kho từ chối ngay ở cửa.`}</p>
           )}
           {m === 'PICKUP' && (
-            <p className="text-xs text-stone-600">{`Mỗi kiện tối đa ${me.parcelLimits.maxWeightKg} kg, cạnh dài tối đa ${me.parcelLimits.maxEdgeCm} cm.`}</p>
+            <p className="text-xs text-stone-600" data-testid="waste-pickup-limit">
+              {/* Cờ `waste.collect_guide_enabled` bật và máy chủ gửi `laneLimits`: cân theo đơn mua, tối đa số của thu tận nhà (không dùng giới hạn kiện bưu kiện `parcelLimits`). Tắt thì chữ cũ. */}
+              {(wasteCollectGuideOn(cfg) ? wastePickupCardLine(me.laneLimits) : null) ?? `Mỗi kiện tối đa ${me.parcelLimits.maxWeightKg} kg, cạnh dài tối đa ${me.parcelLimits.maxEdgeCm} cm.`}
+            </p>
           )}
           {m === 'MAIL_IN' && pv && feeExceedsPoints(pv) && (
             <div className="flex flex-col gap-2">

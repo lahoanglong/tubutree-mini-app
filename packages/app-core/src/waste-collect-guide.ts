@@ -43,6 +43,23 @@ export function wastePickupWeightText(limits: WasteLaneLimits | null | undefined
   return p.minWeightKg > 0 && p.minWeightKg < p.maxWeightKg ? `Mỗi lần thu từ ${kg(p.minWeightKg)} kg đến ${kg(p.maxWeightKg)} kg` : `Mỗi lần thu tối đa ${kg(p.maxWeightKg)} kg`;
 }
 
+/**
+ * Dòng của thẻ "Thu kèm đơn" (PICKUP): cân nặng theo đơn mua, tối đa số máy chủ gửi ("Theo cân nặng đơn mua, tối đa 10 kg."). Thẻ này KHÔNG dùng `parcelLimits` (đó là giới hạn kiện gửi bưu kiện).
+ * Thiếu giới hạn thì null để nơi gọi giữ chữ cũ.
+ */
+export function wastePickupCardLine(limits: WasteLaneLimits | null | undefined): string | null {
+  const max = limits?.pickup?.maxWeightKg;
+  return typeof max === 'number' && max > 0 ? `Theo cân nặng đơn mua, tối đa ${kg(max)} kg.` : null;
+}
+
+/** Dải tóm tắt dưới ba bước: tên tối đa `limit` món đang nhận rồi "và N món nữa"; không món nào thì null. */
+export function wasteCollectStripText(guide: Pick<WasteCollectGuide, 'accepted'>, limit = 4): string | null {
+  const names = guide.accepted.map((i) => i.name);
+  if (names.length === 0) return null;
+  const shown = names.slice(0, limit).join(', ');
+  return names.length > limit ? `${shown} và ${names.length - limit} món nữa` : shown;
+}
+
 export interface WasteCollectGuideItem {
   id: string;
   name: string;

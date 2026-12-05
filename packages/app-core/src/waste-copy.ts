@@ -61,6 +61,14 @@ export const wasteRulesSheetCopy = {
   stripLabel: 'Ba bước đổi rác',
 } as const;
 
+/** Chữ của hướng dẫn thu gom (cờ `waste.collect_guide_enabled`), dùng chung Mini App và web. */
+export const wasteCollectCopy = {
+  title: 'Tubu thu gom những loại này',
+  comingSoon: 'Sắp nhận',
+  /** Dải dưới ba bước: "Tubu thu gom: A, B, C và 3 món nữa". */
+  stripLead: 'Tubu thu gom',
+} as const;
+
 export const wasteStepCopy = {
   items: 'Bước 1/2: Chọn món',
   method: 'Bước 2/2: Chọn cách giao',
