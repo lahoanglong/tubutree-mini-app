@@ -214,7 +214,7 @@ describe('GiftAiComboService', () => {
 
   it('món đang Giờ vàng không vào kho ứng viên (giá thẻ khác giá giỏ)', async () => {
     const { svc, prisma, catalog } = setup();
-    prisma.flashSaleItem.findMany.mockResolvedValue([{ variationId: 'v-mat', soldCount: 0, quota: 10, variation: { productId: 'mat' } }]);
+    prisma.flashSaleItem.findMany.mockResolvedValue([{ variationId: 'v-mat', flashPrice: 250_000, soldCount: 0, quota: 10, variation: { productId: 'mat', salePrice: null, retailPrice: 320_000 } }]);
     fetchMock.mockReturnValue(claudeSays([]));
     await svc.suggest('partner', '500k-1m', 1_000);
     expect(catalog.cardsByIds.mock.calls[0]![0]).not.toContain('mat');

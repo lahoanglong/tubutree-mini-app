@@ -1940,6 +1940,8 @@ export interface AdminVariationHit {
   price: number;
   stock: number;
   isActive: boolean;
+  /** Lý do giá khiến Giờ vàng từ chối thêm tay biến thể này (API cũ không trả: coi là null); null = thêm được. */
+  flashBlock?: string | null;
 }
 export interface AdminProductHit {
   id: string;
@@ -1948,6 +1950,8 @@ export interface AdminProductHit {
   brand: string | null;
   thumbnail: string | null;
   isActive: boolean;
+  /** API cũ không trả: coi là APPROVED. */
+  approvalStatus?: 'APPROVED' | 'PENDING_REVIEW' | 'REJECTED';
   variations: AdminVariationHit[];
 }
 export interface AdminVariationLabel {
@@ -1956,6 +1960,8 @@ export interface AdminVariationLabel {
   sku: string;
   productId: string;
   productName: string;
+  /** Vì sao khách chưa thấy món này (ẩn, chưa duyệt, bị từ chối, phân loại tắt, giá bất thường); null hoặc thiếu = khách thấy. */
+  hiddenFromCustomers?: string | null;
 }
 /** Ô chọn chỉ tìm khi đủ ký tự này — khớp ngưỡng của BE (ngắn hơn trả mảng rỗng). */
 export const PICKER_MIN_CHARS = 2;

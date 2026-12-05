@@ -23,13 +23,16 @@ export interface FlashLinePrice {
  * Đơn giá một dòng: một luật cho giỏ của khách và đơn CTV lên hộ. Giờ vàng còn suất và số lượng không vượt số suất người mua
  * còn mua được → min(giá giờ vàng, giá đang bán); vượt → cả dòng giá thường kèm lý do. `offer` tra theo người mua
  * (FlashSaleService.resolveEffective với userId) để có `allowance`.
+ * Giá Giờ vàng KHÔNG rẻ hơn giá đang bán (giá thường bị hạ sau khi tạo đợt, vd đồng bộ Pancake) không còn là ưu đãi (khớp `isStillDiscounted`, nơi niêm yết ẩn món đó):
+ * dòng tính như dòng thường (coupon, hạng, combo áp), không trừ suất Giờ vàng, không ghi chú "mất giá Giờ vàng".
  */
 export function priceFlashLine(standing: number, quantity: number, offer: EffectivePrice | undefined): FlashLinePrice {
-  const fits = !offer || offer.allowance === undefined || quantity <= offer.allowance;
-  const flash = fits ? (offer ?? null) : null;
+  const deal = offer && offer.flashPrice < standing ? offer : undefined;
+  const fits = !deal || deal.allowance === undefined || quantity <= deal.allowance;
+  const flash = fits ? (deal ?? null) : null;
   return {
     unitPrice: flash ? Math.min(flash.flashPrice, standing) : standing,
     flash,
-    flashLimitNotice: offer && !fits ? flashLimitMessage(offer, quantity) : null,
+    flashLimitNotice: deal && !fits ? flashLimitMessage(deal, quantity) : null,
   };
 }

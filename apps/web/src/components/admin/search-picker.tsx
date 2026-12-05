@@ -14,6 +14,8 @@ export interface PickerOption {
   detail?: string;
   /** Tiêu đề nhóm (vd tên sản phẩm cho các biến thể); hiện một lần cho các dòng liền nhau cùng nhóm. */
   group?: string;
+  /** Không chọn được (vd biến thể giá bất thường không thêm được vào Giờ vàng): hiện mờ, aria-disabled, bấm không làm gì; `detail` nên nói lý do. */
+  disabled?: boolean;
   /** Nhãn hiện sau khi chọn; mặc định bằng `label`. */
   pickedLabel?: string;
   /** Dữ liệu gốc của dòng, trả lại qua `onPickOption` (kết quả nằm trong bộ nhớ đệm truy vấn nên đi cùng dòng, không giữ ở nơi khác). */
@@ -143,12 +145,14 @@ export function SearchPicker({
                     type="button"
                     role="option"
                     aria-selected={false}
+                    aria-disabled={o.disabled || undefined}
                     onClick={() => {
+                      if (o.disabled) return;
                       onChange({ id: o.id, label: o.pickedLabel ?? o.label });
                       onPickOption?.(o);
                       setText('');
                     }}
-                    className="flex min-h-[44px] w-full flex-col items-start justify-center px-2.5 py-1.5 text-left text-sm hover:bg-forest-50 sm:min-h-[36px]"
+                    className={`flex min-h-[44px] w-full flex-col items-start justify-center px-2.5 py-1.5 text-left text-sm sm:min-h-[36px] ${o.disabled ? 'cursor-not-allowed text-stone-500' : 'hover:bg-forest-50'}`}
                   >
                     <span>{o.label}</span>
                     {o.detail && <span className="text-[11px] text-stone-500">{o.detail}</span>}

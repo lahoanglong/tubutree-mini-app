@@ -4,6 +4,13 @@ import { channelAnd } from '../catalog/miniapp-restricted';
 import { channelCacheKey } from '../../common/client-channel';
 import { Prisma } from '@prisma/client';
 import { variationPriceAnomalies } from '@tubutree/shared-types';
+import {
+  FLASH_SALE_ABOVE_LIST_PRICE_MESSAGE,
+  FLASH_SALE_INACTIVE_MESSAGE,
+  FLASH_SALE_LOW_PRICE_MESSAGE,
+  FLASH_SALE_REJECTED_MESSAGE,
+  flashAddBlock,
+} from './flash-sale-messages';
 import { randomUUID } from 'node:crypto';
 import { FLASH_IP_KEY_PREFIX, FLASH_IP_LIMIT_FACTOR, FLASH_PHONE_KEY_PREFIX, flashKeyLimit, isLegacyFlashKey } from './flash-buyer-keys';
 import { PrismaService } from '../../prisma/prisma.service';
@@ -159,13 +166,14 @@ const FLASH_ADMIN_PAGE_MAX = 50;
 export const FLASH_ADMIN_CURSOR_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z\|[A-Za-z0-9_-]{1,64}$/;
 const ADMIN_ITEM_SELECT = { id: true, variationId: true, flashPrice: true, quota: true, soldCount: true, perUserLimit: true, sortOrder: true } as const;
 
-/** Biến thể có giá khuyến mãi >= giá niêm yết: giá "đang bán" không còn đáng tin để tính mức giảm Giờ vàng. */
-export const FLASH_SALE_ABOVE_LIST_PRICE_MESSAGE = 'Giá khuyến mãi đang cao hơn hoặc bằng giá niêm yết, kiểm giá ở Pancake rồi đồng bộ lại.';
+export { FLASH_SALE_ABOVE_LIST_PRICE_MESSAGE, FLASH_SALE_INACTIVE_MESSAGE, FLASH_SALE_LOW_PRICE_MESSAGE, FLASH_SALE_REJECTED_MESSAGE };
 
-/** Phân loại không còn bán được (tắt, sản phẩm ẩn/chưa duyệt, giá bất thường) hoặc của đối tác: không đưa vào Giờ vàng. */
+/** Phân loại không còn bán được (tắt, sản phẩm ẩn/chưa duyệt, giá bất thường) hoặc của đối tác: không đưa vào Giờ vàng (ghi cả đợt từ xem trước hàng loạt). */
 export const FLASH_SALE_NOT_SOLD_MESSAGE = 'Phân loại không còn bán (đã tắt, sản phẩm bị ẩn, chưa duyệt hoặc của đối tác)';
 
-/** Cùng điều kiện cho thêm tay (`addItem`) và ghi cả đợt (`createSaleWithItems`). */
+// Thêm tay (`addItem`) chỉ dùng `flashAddBlock`: chặn giá bất thường, phân loại TẮT và sản phẩm bị TỪ CHỐI duyệt. Sản phẩm ẩn/chưa duyệt và hàng đối tác không bị chặn
+// (admin chuẩn bị Giờ vàng trước ngày mở bán, docs/2026-10-14-merchant-fulfilment-design.md:153-175); danh sách và giỏ vẫn lọc SELLABLE_VARIATION_WHERE nên khách không thấy tới khi sản phẩm mở.
+/** Điều kiện của ghi cả đợt (`createSaleWithItems`, hàng đối tác không vào Giờ vàng hàng loạt). Thêm tay (`addItem`) dùng `flashAddBlock`. */
 function isFlashSellable(v: Parameters<typeof isSellableVariation>[0] & { product: { storefrontId: string | null; fulfilment: string } }): boolean {
   return isSellableVariation(v) && v.product.storefrontId === null && v.product.fulfilment === 'TUBU';
 }
@@ -912,10 +920,12 @@ export class FlashSaleService {
     if (actor?.staff) await this.assertStaffCreated(sale.createdBy);
     const variation = await this.prisma.variation.findUnique({
       where: { id: dto.variationId },
-      include: { product: { select: { isActive: true, approvalStatus: true, storefrontId: true, fulfilment: true } } },
+      include: { product: { select: { approvalStatus: true } } },
     });
     if (!variation) throw new BadRequestException('Biến thể không tồn tại.');
-    if (!isFlashSellable(variation)) throw new BadRequestException(`${FLASH_SALE_NOT_SOLD_MESSAGE}.`);
+    // Một hàm chặn chung với ô chọn của admin (cùng thứ tự, cùng chữ): giá thấp, đã tắt, bị từ chối, rồi KM >= niêm yết.
+    const block = flashAddBlock(variation);
+    if (block) throw new BadRequestException(block);
     const standing = variation.salePrice ?? variation.retailPrice;
     const problem = await this.itemProblem(variation, dto.flashPrice, dto.quota);
     if (problem) throw new BadRequestException(problem);

@@ -12,6 +12,26 @@ afterEach(() => {
 
 const wait = (ms: number) => act(async () => { await new Promise((r) => setTimeout(r, ms)); });
 
+describe('SearchPicker: dòng không chọn được (disabled)', () => {
+  it('dòng disabled: aria-disabled, hiện lý do (detail), bấm không chọn và danh sách giữ nguyên; dòng khác chọn bình thường', async () => {
+    const search = vi.fn(async () => ({ options: [{ id: 'a', label: 'Dòng lỗi', detail: 'Lý do không chọn được', disabled: true }, { id: 'b', label: 'Dòng tốt' }] }));
+    const onChange = vi.fn();
+    mounted = render(<SearchPicker value={null} onChange={onChange} label="Thêm" placeholder="Gõ…" queryKey="w400e-disabled" search={search} debounceMs={0} />);
+    const c = mounted.container;
+    typeInto(c.querySelector('input[type="search"]'), 'dong');
+    await wait(30);
+    await flush();
+    const [bad, good] = Array.from(c.querySelectorAll<HTMLElement>('[role="option"]'));
+    expect(bad!.getAttribute('aria-disabled')).toBe('true');
+    expect(bad!.textContent).toContain('Lý do không chọn được');
+    click(bad!);
+    expect(onChange).not.toHaveBeenCalled();
+    expect(c.querySelectorAll('[role="option"]')).toHaveLength(2);
+    click(good!);
+    expect(onChange).toHaveBeenCalledWith({ id: 'b', label: 'Dòng tốt' });
+  });
+});
+
 describe('SearchPicker: danh sách kết quả không nán lại sau khi chọn hoặc xoá chữ', () => {
   const search = vi.fn(async () => ({ options: [{ id: 'p1', label: 'Nước rửa bình sữa' }] }));
   const mount = (onChange = vi.fn()) => {

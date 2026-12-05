@@ -108,6 +108,8 @@ import { loadCommandCenter } from './command-center';
 import { activeRemovals, matchOf, reviewIdsWithRemovals, suspectReviewIds, type ReviewMatchFilter } from './review-image-moderation';
 import { maskPhone, maskPhoneKeepLast3, maskVnPhonesInText } from '../../common/mask-pii';
 import { staffNoteViews } from './order-staff-note.service';
+import { flashAddBlock } from '../flash-sale/flash-sale-messages';
+import { variationHiddenReason } from '../cart/sellable';
 import { isStaffOwnOrder } from '../../common/staff-own-order';
 import { invoiceIssuedDedupeKey, vatInvoiceUrlError } from '../../common/vat-invoice-url';
 import {
@@ -589,6 +591,7 @@ export class AdminService {
         brand: true,
         thumbnail: true,
         isActive: true,
+        approvalStatus: true,
         variations: {
           orderBy: VARIATION_ORDER_BY,
           select: { id: true, name: true, sku: true, retailPrice: true, salePrice: true, stock: true, isActive: true },
@@ -602,6 +605,7 @@ export class AdminService {
       brand: p.brand,
       thumbnail: p.thumbnail,
       isActive: p.isActive,
+      approvalStatus: p.approvalStatus,
       variations: p.variations.map((v) => ({
         id: v.id,
         name: v.name,
@@ -609,6 +613,8 @@ export class AdminService {
         price: v.salePrice ?? v.retailPrice,
         stock: v.stock,
         isActive: v.isActive,
+        // Lý do Giờ vàng từ chối thêm tay biến thể này (cùng hàm, cùng thứ tự với `FlashSaleService.addItem`); null = thêm được.
+        flashBlock: flashAddBlock({ retailPrice: v.retailPrice, salePrice: v.salePrice, isActive: v.isActive, product: { approvalStatus: p.approvalStatus } }),
       })),
     }));
   }
@@ -619,9 +625,20 @@ export class AdminService {
     if (ids.length === 0) return [];
     const rows = await this.prisma.variation.findMany({
       where: { id: { in: ids } },
-      select: { id: true, name: true, sku: true, productId: true, product: { select: { name: true } } },
+      select: {
+        id: true, name: true, sku: true, productId: true, isActive: true, retailPrice: true, salePrice: true,
+        product: { select: { name: true, isActive: true, approvalStatus: true } },
+      },
     });
-    return rows.map((v) => ({ id: v.id, name: v.name, sku: v.sku, productId: v.productId, productName: v.product.name }));
+    return rows.map((v) => ({
+      id: v.id,
+      name: v.name,
+      sku: v.sku,
+      productId: v.productId,
+      productName: v.product.name,
+      // Vì sao khách chưa thấy món này theo điều kiện bán (cùng `isSellableVariation`); chưa tính trường hợp giá flash không còn rẻ hơn giá hiện tại. null = không vướng.
+      hiddenFromCustomers: variationHiddenReason(v),
+    }));
   }
 
   /** Bậc đại lý để chọn khi duyệt/cấp vai trò DEALER (thay nhập Tier ID). */
