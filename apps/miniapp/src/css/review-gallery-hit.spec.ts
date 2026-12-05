@@ -20,7 +20,8 @@ describe('review-gallery.css: vùng chạm 44px (W208)', () => {
     expect(pressed).toMatch(/font-weight:\s*700/);
     expect(pressed).not.toMatch(/(?:^|[;\s])(?:min-)?(?:width|height):/);
   });
-  it('ô Sắp xếp (W162) vẫn cao tối thiểu 44px', () => {
-    expect(minHeight(rule('tubu-review-sort select'.replace(/\s/g, '\\s+')))).toBeGreaterThanOrEqual(44);
+  it('ô Sắp xếp (W162) cao đúng 44px bằng `height`: ô chọn gốc của WebKit (iOS) bỏ qua min-height và vẽ cao 21px (W495)', () => {
+    const body = rule('tubu-review-sort select'.replace(/\s/g, '\\s+'));
+    expect(Number(/(?:^|[;\s])height:\s*(\d+)px/.exec(body)?.[1] ?? 0)).toBeGreaterThanOrEqual(44);
   });
 });
