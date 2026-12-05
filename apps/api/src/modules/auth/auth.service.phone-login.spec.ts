@@ -6,13 +6,14 @@ import { AuthService } from './auth.service';
 import type { PrismaService } from '../../prisma/prisma.service';
 import type { ZaloService } from './zalo.service';
 import type { RbacService } from '../staff/rbac/rbac.service';
+import type { VouchersService } from '../vouchers/vouchers.service';
 
 const configValues: Record<string, unknown> = { JWT_ACCESS_SECRET: 'access-secret', JWT_ACCESS_TTL: '15m', JWT_REFRESH_TTL_DAYS: 30 };
 const PHONE = '0912345678';
 const P2002 = () => new Prisma.PrismaClientKnownRequestError('dup', { code: 'P2002', clientVersion: 'x' });
 
 type Row = Record<string, unknown>;
-function setup(opts: { owner?: Row | null; grant?: Row | null; createImpl?: jest.Mock; afterRace?: Row | null } = {}) {
+function setup(opts: { owner?: Row | null; grant?: Row | null; createImpl?: jest.Mock; afterRace?: Row | null; grantWelcomeNow?: jest.Mock } = {}) {
   const found: (Row | null)[] = [opts.owner ?? null];
   const user = {
     findUnique: jest.fn(async ({ where }: { where: Row }) => {
@@ -29,8 +30,10 @@ function setup(opts: { owner?: Row | null; grant?: Row | null; createImpl?: jest
   const jwt = { signAsync: jest.fn().mockResolvedValue('access-jwt') } as unknown as JwtService;
   const config = { get: (k: string) => configValues[k] } as unknown as ConfigService<never, true>;
   const rbac = { applyGrants: jest.fn(async (u: unknown) => u) } as unknown as RbacService;
-  const svc = new AuthService(prisma, jwt, config, {} as ZaloService, rbac);
-  return { svc, user, prisma, found };
+  const grantWelcomeNow = opts.grantWelcomeNow ?? jest.fn().mockResolvedValue(true);
+  const vouchers = { grantWelcomeNow } as unknown as VouchersService;
+  const svc = new AuthService(prisma, jwt, config, {} as ZaloService, rbac, undefined, vouchers);
+  return { svc, user, prisma, found, grantWelcomeNow };
 }
 
 describe('AuthService.loginWithVerifiedPhone (W300)', () => {
@@ -158,5 +161,45 @@ describe('AuthService.loginWithVerifiedPhone (W300)', () => {
     await expect(u.svc.loginWithVerifiedPhone(PHONE)).rejects.toMatchObject({ response: { code: 'PHONE_IN_USE_UNVERIFIED' } });
     const c = setup({ createImpl: jest.fn().mockRejectedValue(new Error('db down')) });
     await expect(c.svc.loginWithVerifiedPhone(PHONE)).rejects.toThrow('db down');
+  });
+});
+
+describe('AuthService.loginWithVerifiedPhone: voucher chào mừng như tài khoản Zalo (W300b)', () => {
+  it('tài khoản tạo mới bằng OTP: cấp voucher chào mừng ngay, đúng một lần, cùng đường grantWelcomeNow như tạo tài khoản Zalo', async () => {
+    const { svc, grantWelcomeNow } = setup();
+    await svc.loginWithVerifiedPhone(PHONE);
+    expect(grantWelcomeNow).toHaveBeenCalledTimes(1);
+    expect(grantWelcomeNow).toHaveBeenCalledWith('new-u', { becameRealNow: true, personPhone: PHONE });
+  });
+
+  it('đăng nhập lại vào tài khoản OTP đã có: không cấp lại ở đường đăng nhập', async () => {
+    const owner = { id: 'verified-u', role: 'CUSTOMER', zaloId: null, phone: PHONE, phoneVerifiedAt: new Date('2026-11-01'), isBlocked: false, mergedIntoId: null };
+    const { svc, grantWelcomeNow } = setup({ owner });
+    await svc.loginWithVerifiedPhone(PHONE);
+    expect(grantWelcomeNow).not.toHaveBeenCalled();
+  });
+
+  it('thua đua tạo (P2002): vào tài khoản người thắng, người thắng đã cấp phần của họ nên đường này không cấp thêm', async () => {
+    const created = { id: 'race-u', role: 'CUSTOMER', zaloId: null, phone: PHONE, phoneVerifiedAt: new Date(), isBlocked: false, mergedIntoId: null };
+    const { svc, found, grantWelcomeNow } = setup({ createImpl: jest.fn().mockRejectedValue(P2002()) });
+    found.push(created);
+    await svc.loginWithVerifiedPhone(PHONE);
+    expect(grantWelcomeNow).not.toHaveBeenCalled();
+  });
+
+  it('bị từ chối (số của Zalo thật, số chưa xác minh, grant quyền): không cấp voucher', async () => {
+    const z = setup({ owner: { id: 'z-u', role: 'CUSTOMER', zaloId: 'zalo_real_1', phone: PHONE, phoneVerifiedAt: new Date(), isBlocked: false, mergedIntoId: null } });
+    await expect(z.svc.loginWithVerifiedPhone(PHONE)).rejects.toBeInstanceOf(ForbiddenException);
+    const g = setup({ grant: { phone: PHONE } });
+    await expect(g.svc.loginWithVerifiedPhone(PHONE)).rejects.toBeInstanceOf(ForbiddenException);
+    expect(z.grantWelcomeNow).not.toHaveBeenCalled();
+    expect(g.grantWelcomeNow).not.toHaveBeenCalled();
+  });
+
+  it('cấp voucher lỗi không làm rớt đăng nhập (cron giờ cấp bù, cùng mã tất định)', async () => {
+    const { svc, grantWelcomeNow } = setup({ grantWelcomeNow: jest.fn().mockRejectedValue(new Error('redis down')) });
+    const res = await svc.loginWithVerifiedPhone(PHONE);
+    expect(res.accessToken).toBe('access-jwt');
+    expect(grantWelcomeNow).toHaveBeenCalledTimes(1);
   });
 });

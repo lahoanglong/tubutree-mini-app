@@ -331,7 +331,7 @@ describe('AuthService.loginWithZaloMiniApp: W319b không gộp vào tài khoản
     const config = { get: (k: string) => configValues[k] } as unknown as ConfigService<never, true>;
     const zalo = { getUserInfo: jest.fn().mockResolvedValue({ zaloId: 'z-old-owner', name: 'Chủ cũ' }), resolvePhoneNumber: jest.fn().mockResolvedValue('0901234567') } as unknown as ZaloService;
     const svc = new AuthService(prisma, jwt, config, zalo, mkRbac());
-    jest.spyOn(svc as never, 'grantWelcomeVoucher' as never).mockResolvedValue(undefined as never);
+    const grantSpy = jest.spyOn(svc as never, 'grantWelcomeVoucher' as never).mockResolvedValue(undefined as never);
     jest.spyOn(svc as never, 'generateReferralCode' as never).mockResolvedValue('RC1' as never);
     jest.spyOn(svc as never, 'resolveReferrerId' as never).mockResolvedValue(null as never);
 
@@ -341,6 +341,8 @@ describe('AuthService.loginWithZaloMiniApp: W319b không gộp vào tài khoản
     expect(create).toHaveBeenCalledTimes(1);
     expect(create.mock.calls[0][0].data.phone).toBeUndefined();
     expect(r.user.id).toBe('zalo-new');
+    // W300c: tài khoản Zalo không lưu số, nhưng voucher chào mừng tính theo người nên phải biết số Zalo trả về.
+    expect(grantSpy).toHaveBeenCalledWith('zalo-new', '0901234567');
   });
 });
 
@@ -1655,7 +1657,7 @@ describe('AuthService — voucher chào mừng ngay khi tạo tài khoản thậ
     const res = await svcWith({ findUnique: noUser(), create: echoCreate() }, miniZalo(), vouchers).loginWithZaloMiniApp('c', 'at');
     expect(res.accessToken).toBe('jwt');
     expect(vouchers.grantWelcomeNow).toHaveBeenCalledTimes(1);
-    expect(vouchers.grantWelcomeNow).toHaveBeenCalledWith('newuser', { becameRealNow: true });
+    expect(vouchers.grantWelcomeNow).toHaveBeenCalledWith('newuser', { becameRealNow: true, personPhone: null });
   });
 
   it('Mini App: cấp lỗi (DB, thông báo) không làm rớt đăng nhập; cron giờ sau vẫn cấp', async () => {
@@ -1701,7 +1703,7 @@ describe('AuthService — voucher chào mừng ngay khi tạo tài khoản thậ
       resolvePhoneNumber: jest.fn().mockResolvedValue(null),
     };
     await makeEnsurePhoneSvc(fixture, zalo, vouchers as unknown as VouchersService).ensurePhoneForCurrentUser('guest1', 'code', 'at');
-    expect(vouchers.grantWelcomeNow).toHaveBeenCalledWith('guest1', { becameRealNow: true });
+    expect(vouchers.grantWelcomeNow).toHaveBeenCalledWith('guest1', { becameRealNow: true, personPhone: null });
   });
 
   it('gộp khách vào tài khoản có sẵn (ensurePhone) → không cấp thêm (tài khoản đích đã qua đường đăng ký)', async () => {
