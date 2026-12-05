@@ -79,11 +79,14 @@ async function cheapSellable(request: APIRequestContext): Promise<{ id: string; 
   const list = await request.get(`${API}/products?limit=40`).catch(() => null);
   if (!list?.ok()) return null;
   const slugs = ((await list.json()) as { data?: { slug: string }[] }).data?.map((p) => p.slug) ?? [];
+  // W550b: bỏ phân loại đang có suất Giờ vàng (spec khác gieo đợt Giờ vàng trong cùng DB): hàng Giờ vàng không tính vào điều kiện của mã nên mã báo 0đ hoặc bị từ chối.
+  const active = await request.get(`${API}/flash-sales/active`).catch(() => null);
+  const flashIds = new Set<string>(active?.ok() ? (((await active.json().catch(() => [])) as { variationId?: string }[]) ?? []).map((f) => String(f.variationId)) : []);
   for (const slug of slugs) {
     const d = await request.get(`${API}/products/${encodeURIComponent(slug)}`).catch(() => null);
     if (!d?.ok()) continue;
     const p = (await d.json()) as { variations: Variation[] };
-    const v = p.variations.find((x) => x.stock >= 50 && (x.salePrice ?? x.retailPrice) >= 20_000 && (x.salePrice ?? x.retailPrice) <= 200_000);
+    const v = p.variations.find((x) => !flashIds.has(x.id) && x.stock >= 50 && (x.salePrice ?? x.retailPrice) >= 20_000 && (x.salePrice ?? x.retailPrice) <= 200_000);
     if (v) return { id: v.id, unit: v.salePrice ?? v.retailPrice };
   }
   return null;
@@ -147,14 +150,14 @@ test.describe('API 12.12: áp mã và báo giá', () => {
     await clearCart(request);
     const qty = Math.ceil(target / variation!.unit);
     const add = await call<Cart>(request, 'post', '/cart/items', { variationId: variation!.id, quantity: qty });
-    expect(add.status, 'thêm giỏ').toBeLessThan(300);
+    expect(add.status, `thêm giỏ: ${JSON.stringify(add.body)}`).toBeLessThan(300);
     if (code) {
       const applied = await call<Cart>(request, 'post', '/cart/coupon', { code });
-      expect(applied.status, `áp mã ${code}`).toBeLessThan(300);
+      expect(applied.status, `áp mã ${code}: ${JSON.stringify(applied.body)}`).toBeLessThan(300);
     }
     const cart = (await call<Cart>(request, 'get', '/cart')).body;
     const quote = await call<Quote>(request, 'post', '/checkout/quote', { addressId });
-    expect(quote.status, 'báo giá').toBeLessThan(300);
+    expect(quote.status, `báo giá: ${JSON.stringify(quote.body)}`).toBeLessThan(300);
     return { cart, quote: quote.body, subtotal: variation!.unit * qty };
   }
 
