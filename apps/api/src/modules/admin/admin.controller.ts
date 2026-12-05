@@ -38,7 +38,7 @@ import { AdminService, DEALER_APPLICATION_IMAGE_COLUMNS } from './admin.service'
 import type { DealerApplicationImageField } from './admin.service';
 import { streamCsv } from './admin-export';
 import { assertStaffUserListQuery } from './admin-users-staff-limits';
-import { IsCalendarDate, IsCalendarDateOrMinute } from '../../common/calendar-date';
+import { IsCalendarDateOrMinute } from '../../common/calendar-date';
 import { vnDateKey } from '../../common/vn-time';
 import { CatalogService } from '../catalog/catalog.service';
 import {
