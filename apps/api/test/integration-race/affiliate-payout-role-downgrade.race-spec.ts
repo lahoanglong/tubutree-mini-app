@@ -48,7 +48,7 @@ describe('Hạ quyền CTV chạy song song với rút hoa hồng về Ví (real
   });
 
   async function ctvWithCommission(amount: number) {
-    const ctv = await createUser(prisma, { role: 'AFFILIATE' });
+    const ctv = await createUser(prisma, { role: 'AFFILIATE', zaloId: `zalo_it_${randCode(10)}` });
     const buyer = await createUser(prisma);
     const order = await createOrder(prisma, { userId: buyer.id, status: 'DELIVERED', referrerUserId: ctv.id, total: amount * 10 });
     await prisma.commission.create({

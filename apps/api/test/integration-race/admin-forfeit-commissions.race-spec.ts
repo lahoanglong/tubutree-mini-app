@@ -143,12 +143,13 @@ describe('Huỷ hoa hồng chờ rút của CTV bị thu hồi chạy song song 
     let kept = 0;
     for (let i = 0; i < 20; i++) {
       const { user, phone, commission } = await ctv(true);
-      const [forfeit] = await Promise.allSettled([
+      const [forfeit, regrant] = await Promise.allSettled([
         admin.forfeitRevokedCommissions(boss.id, user.id, 'đua với cấp lại'),
         admin.setUserRole(boss.id, phone, 'AFFILIATE'),
         affiliate.requestPayout(user.id, 100_000, 'WALLET_BALANCE', undefined, `rd-${randCode(10)}`).catch(() => undefined),
         affiliate.autoTransferApprovedToWallet(),
       ]);
+      expect(regrant.status).toBe('fulfilled');
       const s = await snapshot(user.id, commission.id);
       if (forfeit.status === 'fulfilled') {
         cancelled++;
