@@ -3,9 +3,10 @@ import { ArrayMaxSize, IsArray, IsNotEmpty, IsString, MaxLength, ValidateNested 
 import { OptionalNotNull } from '../../../common/decorators/optional-not-null.decorator';
 import { Trim, TrimEach } from '../../../common/decorators/trim.decorator';
 
-// Endpoint upsert CHỈ ADMIN gọi được (content-kit-admin.controller.ts) nên rủi ro thấp, nhưng vẫn
-// giới hạn hợp lý để 1 request lỗi/paste nhầm không tạo payload khổng lồ (JSON column không giới
-// hạn ở DB) làm phình productContentKit hoặc chậm getForCtv (map/substitute trên mảng lớn).
+// Endpoint upsert chỉ ADMIN và nhân viên nhóm MARKETING gọi được (content-kit-admin.controller.ts:
+// @Roles('ADMIN') + @AllowStaff('MARKETING')) nên rủi ro thấp, nhưng vẫn giới hạn hợp lý để 1 request
+// lỗi/paste nhầm không tạo payload khổng lồ (JSON column không giới hạn ở DB) làm phình
+// productContentKit hoặc chậm getForCtv (map/substitute trên mảng lớn).
 const MAX_ITEMS = 20;
 
 /** Một câu hỏi thường gặp của bộ nội dung; CTV đọc nguyên văn nên có trần từng trường. */

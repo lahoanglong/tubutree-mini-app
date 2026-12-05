@@ -75,10 +75,10 @@ suite('RedisEmailOtpStore (Redis thật)', () => {
       const r = await store.start({ ...s, codeHash: `h${i}` });
       if (!r.ok) throw new Error(`lần ${i} bị từ chối: ${r.reason}`);
       got.push(r.cooldownMs);
-      const ttl = await client.pttl(`tubu:auth:eotp:cd:${s.id}`);
+      const ttl = await client.pttl(`tubu:auth:eotp:cd:${s.id}:${s.binding}`);
       expect(ttl).toBeGreaterThan(r.cooldownMs - 5_000);
       expect(ttl).toBeLessThanOrEqual(r.cooldownMs);
-      await client.del(`tubu:auth:eotp:cd:${s.id}`);
+      await client.del(`tubu:auth:eotp:cd:${s.id}:${s.binding}`);
     }
     expect(got).toEqual([1, 2, 3, 4, 5, 6].map(recipientCooldownMs));
   });
@@ -99,7 +99,7 @@ suite('RedisEmailOtpStore (Redis thật)', () => {
     const client = (await queue.client) as unknown as { del(...k: string[]): Promise<number> };
     for (let i = 0; i < EMAIL_OTP_HOURLY_PER_EMAIL; i++) {
       expect((await store.start({ ...s, ip: `ip-${i}-${s.ip}`, codeHash: `h${i}` })).ok).toBe(true);
-      await client.del(`tubu:auth:eotp:cd:${s.id}`);
+      await client.del(`tubu:auth:eotp:cd:${s.id}:${s.binding}`);
     }
     const over = await store.start({ ...s, codeHash: 'x' });
     expect(over).toMatchObject({ ok: false, reason: 'email_hourly' });
@@ -113,7 +113,7 @@ suite('RedisEmailOtpStore (Redis thật)', () => {
     const client = (await queue.client) as unknown as { del(...k: string[]): Promise<number> };
     for (let i = 0; i < EMAIL_OTP_HOURLY_PER_EMAIL; i++) {
       expect((await store.start({ ...s, ip: `ip-${i}-${s.ip}`, binding: `b${i}-${s.binding}`, codeHash: `h${i}` })).ok).toBe(true);
-      await client.del(`tubu:auth:eotp:cd:${s.id}`);
+      await client.del(`tubu:auth:eotp:cd:${s.id}:${s.binding}`);
     }
     expect(await store.start({ ...s, ip: `ip-new-${s.ip}`, binding: `b-new-${s.binding}`, codeHash: 'x' })).toMatchObject({ ok: false, reason: 'email_hourly' });
   });
@@ -124,32 +124,53 @@ suite('RedisEmailOtpStore (Redis thật)', () => {
     for (let k = 0; k < EMAIL_OTP_WRONG_PER_HOUR / EMAIL_OTP_MAX_WRONG; k++) {
       expect((await store.start({ ...s, codeHash: `good${k}` })).ok).toBe(true);
       for (let i = 0; i < EMAIL_OTP_MAX_WRONG; i++) await store.verify(s.id, 'bad', s.binding);
-      await client.del(`tubu:auth:eotp:cd:${s.id}`);
+      await client.del(`tubu:auth:eotp:cd:${s.id}:${s.binding}`);
     }
     expect(await store.start({ ...s, codeHash: 'again' })).toMatchObject({ ok: false, reason: 'email_hourly' });
     expect((await store.start({ ...s, binding: 'b-owner', codeHash: 'owner' })).ok).toBe(true);
     expect(await store.verify(s.id, 'owner', 'b-owner')).toEqual({ kind: 'ok' });
   });
 
-  it('W80-01: trình duyệt khác (cookie khác hoặc không có) → unbound, không so mã, không trừ lượt của mã, không tăng bộ đếm sai', async () => {
+  it('W80-01: trình duyệt khác (cookie khác hoặc không có) không so được mã của ai: ô mã riêng của nó trống → missing, không có cookie → unbound; không trừ lượt của mã, không tăng bộ đếm sai', async () => {
     const s = slot();
     const client = (await queue.client) as unknown as { exists(...k: string[]): Promise<number> };
     await store.start({ ...s, codeHash: 'good' });
-    for (let i = 0; i < 3 * EMAIL_OTP_WRONG_PER_HOUR; i++) expect(await store.verify(s.id, 'bad', 'b-attacker')).toEqual({ kind: 'unbound' });
-    expect(await store.verify(s.id, 'good', 'b-attacker')).toEqual({ kind: 'unbound' });
+    for (let i = 0; i < 3 * EMAIL_OTP_WRONG_PER_HOUR; i++) expect(await store.verify(s.id, 'bad', 'b-attacker')).toEqual({ kind: 'missing' });
+    expect(await store.verify(s.id, 'good', 'b-attacker')).toEqual({ kind: 'missing' });
     expect(await store.verify(s.id, 'good', '')).toEqual({ kind: 'unbound' });
     expect(await client.exists(`tubu:auth:eotp:wh:${s.id}`, `tubu:auth:eotp:wb:${s.id}:b-attacker`)).toBe(0);
     expect(await store.verify(s.id, 'bad', s.binding)).toEqual({ kind: 'wrong', attemptsLeft: EMAIL_OTP_MAX_WRONG - 1 });
     expect(await store.verify(s.id, 'good', s.binding)).toEqual({ kind: 'ok' });
   });
 
-  it('W80-01: mã cấp trước bản cập nhật (không có trường trình duyệt) → unbound, kể cả gõ đúng mã', async () => {
+  it('w556g: mã khoá theo (hộp thư, trình duyệt): trình duyệt khác xin mã cho cùng email không thay mã đang chờ và không dính chờ gửi lại của trình duyệt này', async () => {
+    const s = slot();
+    const other = `b-other-${s.binding}`;
+    expect(await store.start({ ...s, codeHash: 'owner-code' })).toEqual({ ok: true, cooldownMs: 60_000 });
+    expect(await store.start({ ...s, binding: other, ip: `ip2-${s.ip}`, codeHash: 'attacker-code' })).toEqual({ ok: true, cooldownMs: 60_000 });
+    expect(await store.start({ ...s, codeHash: 'owner-again' })).toMatchObject({ ok: false, reason: 'cooldown' });
+    expect(await store.verify(s.id, 'attacker-code', s.binding)).toMatchObject({ kind: 'wrong' });
+    expect(await store.verify(s.id, 'owner-code', s.binding)).toEqual({ kind: 'ok' });
+    expect(await store.verify(s.id, 'attacker-code', other)).toEqual({ kind: 'ok' });
+  });
+
+  it('w556g: cancel chỉ xoá mã và chờ gửi lại của trình duyệt đó', async () => {
+    const s = slot();
+    const other = `b-other-${s.binding}`;
+    await store.start({ ...s, codeHash: 'owner-code' });
+    await store.start({ ...s, binding: other, ip: `ip2-${s.ip}`, codeHash: 'other-code' });
+    await store.cancel({ ...s, binding: other, ip: `ip2-${s.ip}` });
+    expect(await store.verify(s.id, 'other-code', other)).toEqual({ kind: 'missing' });
+    expect(await store.verify(s.id, 'owner-code', s.binding)).toEqual({ kind: 'ok' });
+  });
+
+  it('w556g: mã nằm ở khoá cũ (theo hộp thư, không theo trình duyệt) không còn được nhận: missing', async () => {
     const s = slot();
     const client = (await queue.client) as unknown as { hset(k: string, ...a: string[]): Promise<number>; pexpire(k: string, ms: number): Promise<number> };
-    await client.hset(`tubu:auth:eotp:c:${s.id}`, 'h', 'legacy', 'n', '0');
+    await client.hset(`tubu:auth:eotp:c:${s.id}`, 'h', 'legacy', 'n', '0', 'b', s.binding);
     await client.pexpire(`tubu:auth:eotp:c:${s.id}`, 60_000);
-    expect(await store.verify(s.id, 'legacy', s.binding)).toEqual({ kind: 'unbound' });
-    expect(await store.verify(s.id, 'bad', s.binding)).toEqual({ kind: 'unbound' });
+    expect(await store.verify(s.id, 'legacy', s.binding)).toEqual({ kind: 'missing' });
+    expect(await store.verify(s.id, 'bad', s.binding)).toEqual({ kind: 'missing' });
   });
 
   it(`W80-01: trần chung của hộp thư (${EMAIL_OTP_MAILBOX_WRONG_PER_HOUR} lần sai/giờ, mọi trình duyệt): quá trần thì mỗi lần sai huỷ mã; số lần còn lại tính cả trần này`, async () => {
@@ -158,13 +179,13 @@ suite('RedisEmailOtpStore (Redis thật)', () => {
     for (const [b, tries] of [['b-1', EMAIL_OTP_MAX_WRONG], ['b-2', 3]] as const) {
       await store.start({ ...s, binding: b, codeHash: `g-${b}` });
       for (let i = 0; i < tries; i++) await store.verify(s.id, 'bad', b);
-      await client.del(`tubu:auth:eotp:cd:${s.id}`);
+      await client.del(`tubu:auth:eotp:cd:${s.id}:${s.binding}`);
     }
     await store.start({ ...s, codeHash: 'own' });
     expect(await store.verify(s.id, 'bad', s.binding)).toEqual({ kind: 'wrong', attemptsLeft: 2 });
     expect(await store.verify(s.id, 'bad', s.binding)).toEqual({ kind: 'wrong', attemptsLeft: 1 });
     expect(await store.verify(s.id, 'bad', s.binding)).toEqual({ kind: 'locked' });
-    await client.del(`tubu:auth:eotp:cd:${s.id}`);
+    await client.del(`tubu:auth:eotp:cd:${s.id}:${s.binding}`);
     await store.start({ ...s, codeHash: 'own2' });
     expect(await store.verify(s.id, 'own2', s.binding)).toEqual({ kind: 'ok' });
   });
@@ -183,7 +204,7 @@ suite('RedisEmailOtpStore (Redis thật)', () => {
     const s = slot();
     await store.start({ ...s, codeHash: 'h' });
     const client = (await queue.client) as unknown as { pttl(k: string): Promise<number> };
-    const codeTtl = await client.pttl(`tubu:auth:eotp:c:${s.id}`);
+    const codeTtl = await client.pttl(`tubu:auth:eotp:c:${s.id}:${s.binding}`);
     expect(codeTtl).toBeGreaterThan(9 * 60_000);
     expect(codeTtl).toBeLessThanOrEqual(10 * 60_000);
     expect(await client.pttl(`tubu:auth:eotp:he:${s.id}`)).toBeGreaterThan(0);

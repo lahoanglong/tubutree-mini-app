@@ -63,6 +63,8 @@ export const isClipIndexable = (c: { title: string; caption: string }): boolean 
   c.title.trim().length >= CLIP_INDEXABLE_TITLE_MIN && c.caption.trim().length >= CLIP_INDEXABLE_CAPTION_MIN;
 
 const isP2002 = (e: unknown) => typeof e === 'object' && e !== null && (e as { code?: string }).code === 'P2002';
+const isP2025 = (e: unknown) => typeof e === 'object' && e !== null && (e as { code?: string }).code === 'P2025';
+export const CLIP_STALE_MESSAGE = 'Video vừa được người khác đăng hoặc sửa. Tải lại để xem bản mới.';
 const lowerTrim = (s: string): string => s.trim().toLowerCase();
 
 /** Giờ đăng theo số video mỗi ngày, giờ Việt Nam. */
@@ -257,7 +259,15 @@ export class ClipsService {
     }
     // Lời xác nhận cảnh báo gắn với chữ lúc xác nhận: chữ đổi ở video chưa đăng thì xác nhận cũ hết giá trị (hẹn giờ hàng loạt đọc lại warnAck đã lưu).
     const textChanged = next.title !== cur.title || next.caption !== cur.caption;
-    const row = await this.prisma.shortVideo.update({ where: { id }, data: cur.status !== 'PUBLISHED' && textChanged ? { ...next, warnAck: [] } : next });
+    // Kiểm "đã đăng" ở trên chỉ dựa vào dòng đọc lúc đầu: ADMIN đăng xen giữa lúc đọc và lúc ghi thì nhân viên phải thua ngay trong lệnh ghi.
+    const where = role !== 'ADMIN' ? { id, status: { not: 'PUBLISHED' as const } } : { id };
+    let row;
+    try {
+      row = await this.prisma.shortVideo.update({ where, data: cur.status !== 'PUBLISHED' && textChanged ? { ...next, warnAck: [] } : next });
+    } catch (e) {
+      if (isP2025(e) && role !== 'ADMIN') throw new ConflictException(CLIP_STALE_MESSAGE);
+      throw e;
+    }
     return (await this.withProducts([row]))[0]!;
   }
 

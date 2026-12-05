@@ -240,12 +240,13 @@ describe('EmailOtpService.request', () => {
     for (const t of sentAt) expect(sentAt.filter((u) => u >= t && u < t + EMAIL_OTP_HOUR_MS).length).toBeLessThanOrEqual(EMAIL_OTP_HOURLY_PER_EMAIL);
   });
 
-  it('w81-06: giãn cách gửi lại cũng tính theo email: ngay sau mỗi thư, trình duyệt mới và IP mới vẫn nhận 429, không có thư thêm', async () => {
+  it('w556g: giãn cách gửi lại tính theo trình duyệt: ngay sau mỗi thư, cùng cookie dù đổi IP vẫn nhận 429, không có thư thêm', async () => {
     const { browser, clock, sent, mailer } = makeService();
     for (let i = 0; i < EMAIL_OTP_HOURLY_PER_EMAIL; i++) {
-      const ok = await browser(newEmailOtpBinding()).request('victim@x.com', `ip-${i}`);
+      const cookie = newEmailOtpBinding();
+      const ok = await browser(cookie).request('victim@x.com', `ip-${i}`);
       expect(sent).toHaveLength(i + 1);
-      const r = await rejection(browser(newEmailOtpBinding()).request('victim@x.com', `ip-other-${i}`));
+      const r = await rejection(browser(cookie).request('victim@x.com', `ip-other-${i}`));
       expect(r.status).toBe(429);
       expect(r.body.code).toBe('EMAIL_OTP_COOLDOWN');
       expect(mailer.send).toHaveBeenCalledTimes(i + 1);
@@ -348,8 +349,8 @@ describe('EmailOtpService — khoá HMAC dẫn xuất riêng (W118b)', () => {
     const { svc, lastCode } = makeService({ store });
     await svc.request('khach@gmail.com', 'ip1');
     const code = lastCode();
-    const entries = (store as unknown as { values: Map<string, { v: string; b?: string }> }).values;
-    const stored = [...entries.values()].find((e) => typeof e.b === 'string')!.v; // ô chứa mã (có băm trình duyệt), không phải bộ đếm
+    const entries = (store as unknown as { values: Map<string, { v: string }> }).values;
+    const stored = [...entries].find(([k]) => k.includes(':c:'))![1].v; // ô chứa mã, không phải bộ đếm
     expect(stored).not.toBe(hashEmailOtp(SECRET, 'khach@gmail.com', code)); // không còn băm bằng khoá gốc
     expect(stored).toMatch(/^[0-9a-f]{64}$/);
     await expect(svc.verify('khach@gmail.com', code)).resolves.toBe('khach@gmail.com');
@@ -478,15 +479,16 @@ describe('EmailOtpService — mã gắn với trình duyệt đã xin mã (W80-0
     const { svc, browser, lastCode } = makeService();
     await svc.request('victim@x.com', 'ip-owner');
     const code = lastCode();
-    for (const b of [ATTACKER_BROWSER, undefined, '', 'cookie-gia']) {
+    // Cookie thiếu/sai dạng: từ chối ngay. Cookie đúng dạng nhưng chưa xin mã: ô mã của trình duyệt đó trống (mã của chủ nằm ở ô khác).
+    for (const [b, expected] of [[ATTACKER_BROWSER, 'EMAIL_OTP_EXPIRED'], [undefined, 'EMAIL_OTP_OTHER_BROWSER'], ['', 'EMAIL_OTP_OTHER_BROWSER'], ['cookie-gia', 'EMAIL_OTP_OTHER_BROWSER']] as const) {
       for (let i = 0; i < 2 * EMAIL_OTP_WRONG_PER_HOUR; i++) {
         const r = await rejection(browser(b).verify('victim@x.com', wrongOf(code)));
         expect(r.status).toBe(400);
-        expect(r.body.code).toBe('EMAIL_OTP_OTHER_BROWSER');
+        expect(r.body.code).toBe(expected);
       }
     }
     // Mã đúng gõ từ trình duyệt khác cũng không được thử: không có đường dò mã nào không bị đếm.
-    expect((await rejection(browser(ATTACKER_BROWSER).verify('victim@x.com', code))).body.code).toBe('EMAIL_OTP_OTHER_BROWSER');
+    expect((await rejection(browser(ATTACKER_BROWSER).verify('victim@x.com', code))).body.code).toBe('EMAIL_OTP_EXPIRED');
     // Không lần nào ở trên trừ lượt của mã: chủ hộp thư sai một lần vẫn còn đủ 4 lần.
     expect((await rejection(svc.verify('victim@x.com', wrongOf(code)))).body).toMatchObject({ code: 'EMAIL_OTP_WRONG', attemptsLeft: EMAIL_OTP_MAX_WRONG - 1 });
     await expect(svc.verify('victim@x.com', code)).resolves.toBe('victim@x.com');
@@ -591,6 +593,70 @@ describe('EmailOtpService — mã gắn với trình duyệt đã xin mã (W80-0
     const r = await rejection(browser('x').request('a@x.com', 'ip1'));
     expect(r.status).toBe(400);
     expect(sent).toHaveLength(0);
+  });
+});
+
+describe('EmailOtpService — mã của trình duyệt đang chờ không bị trình duyệt khác thay hay chặn (w556g)', () => {
+  it('kẻ biết email xin mã sau chủ hộp thư: mã của chủ vẫn còn dùng được, mã của kẻ đó chỉ dùng được ở trình duyệt của kẻ đó', async () => {
+    const { svc, browser, sent } = makeService();
+    await svc.request('victim@x.com', 'ip-owner');
+    const ownerCode = sent[0]!.code;
+    await browser(ATTACKER_BROWSER).request('victim@x.com', 'ip-attacker');
+    const attackerCode = sent[1]!.code;
+    expect(sent).toHaveLength(2);
+    if (attackerCode !== ownerCode) {
+      expect((await rejection(browser(ATTACKER_BROWSER).verify('victim@x.com', ownerCode))).body.code).toBe('EMAIL_OTP_WRONG');
+    }
+    await expect(svc.verify('victim@x.com', ownerCode)).resolves.toBe('victim@x.com');
+    await expect(browser(ATTACKER_BROWSER).verify('victim@x.com', attackerCode)).resolves.toBe('victim@x.com');
+  });
+
+  it('kẻ xin mã trước chủ hộp thư: chủ vẫn xin được ngay (chờ gửi lại tính theo trình duyệt) và đăng nhập bằng mã của mình', async () => {
+    const { svc, browser, sent } = makeService();
+    await browser(ATTACKER_BROWSER).request('victim@x.com', 'ip-attacker');
+    await expect(svc.request('victim@x.com', 'ip-owner')).resolves.toBeTruthy();
+    await expect(svc.verify('victim@x.com', sent[1]!.code)).resolves.toBe('victim@x.com');
+  });
+
+  it('chờ gửi lại tính theo trình duyệt: cùng trình duyệt vẫn 429 EMAIL_OTP_COOLDOWN, trình duyệt khác không bị chặn', async () => {
+    const { svc, browser } = makeService();
+    await svc.request('victim@x.com', 'ip-owner');
+    expect((await rejection(svc.request('victim@x.com', 'ip-owner'))).body.code).toBe('EMAIL_OTP_COOLDOWN');
+    await expect(browser(ATTACKER_BROWSER).request('victim@x.com', 'ip-attacker')).resolves.toBeTruthy();
+    expect((await rejection(browser(ATTACKER_BROWSER).request('victim@x.com', 'ip-attacker'))).body.code).toBe('EMAIL_OTP_COOLDOWN');
+  });
+
+  it('cookie mới liên tục không bơm thư được: sau vài thư đầu, hộp thư có giãn cách chung mọi trình duyệt (không để kẻ lạ nhồi 10 thư cùng lúc)', async () => {
+    const { browser, mailer } = makeService();
+    for (let i = 0; i < 3; i++) await browser(newEmailOtpBinding()).request('victim@x.com', `ip-${i}`);
+    const burst = await rejection(browser(newEmailOtpBinding()).request('victim@x.com', 'ip-3'));
+    expect(burst.body.code).toBe('EMAIL_OTP_COOLDOWN');
+    expect(mailer.send).toHaveBeenCalledTimes(3);
+  });
+
+  it('thư của kẻ lạ (cookie khác) không làm mất mã đang chờ của chủ hộp thư, và các thư liên tiếp bị giãn cách chung', async () => {
+    const { svc, browser, sent, mailer, clock } = makeService();
+    await svc.request('victim@x.com', 'ip-owner');
+    const ownerCode = sent[0]!.code;
+    clock.advance(1000);
+    await browser(newEmailOtpBinding()).request('victim@x.com', 'ip-1');
+    await browser(newEmailOtpBinding()).request('victim@x.com', 'ip-2');
+    const over = await rejection(browser(newEmailOtpBinding()).request('victim@x.com', 'ip-3'));
+    expect(over.body.code).toBe('EMAIL_OTP_COOLDOWN');
+    expect(mailer.send).toHaveBeenCalledTimes(3);
+    await expect(svc.verify('victim@x.com', ownerCode)).resolves.toBe('victim@x.com');
+  });
+
+  it('gửi thư hỏng ở một trình duyệt chỉ huỷ mã và thời gian chờ của trình duyệt đó, không đụng mã đang chờ của trình duyệt khác', async () => {
+    const warn = jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+    const store = new MemoryEmailOtpStore();
+    const owner = makeService({ store });
+    await owner.svc.request('victim@x.com', 'ip-owner');
+    const ownerCode = owner.lastCode();
+    const failing = makeService({ store, sendFails: true });
+    expect((await rejection(failing.browser(ATTACKER_BROWSER).request('victim@x.com', 'ip-attacker'))).body.code).toBe('EMAIL_SEND_FAILED');
+    await expect(owner.svc.verify('victim@x.com', ownerCode)).resolves.toBe('victim@x.com');
+    warn.mockRestore();
   });
 });
 

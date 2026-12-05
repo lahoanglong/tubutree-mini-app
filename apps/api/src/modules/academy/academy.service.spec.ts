@@ -13,6 +13,7 @@ function makePrisma(overrides: Record<string, unknown> = {}) {
       delete: jest.fn(),
     },
     lesson: {
+      findFirst: jest.fn().mockResolvedValue({ id: 'l1' }),
       create: jest.fn(),
       update: jest.fn(),
       delete: jest.fn(),
@@ -185,6 +186,25 @@ describe('AcademyService.completeLesson', () => {
 
     expect(out).toEqual({ ok: true });
     expect((prisma as any).userLessonProgress.upsert).toHaveBeenCalledTimes(2);
+  });
+
+  it('bài học không có: 404, không ghi tiến độ', async () => {
+    const prisma = makePrisma();
+    (prisma as any).lesson.findFirst.mockResolvedValue(null);
+
+    const svc = new AcademyService(prisma);
+    await expect(svc.completeLesson('u1', 'khong-co')).rejects.toThrow(NotFoundException);
+    expect((prisma as any).userLessonProgress.upsert).not.toHaveBeenCalled();
+  });
+
+  it('chỉ nhận bài của khoá đã đăng: câu tìm bài lọc course.isPublished=true (bài của khoá nháp cũng 404, không lộ là có)', async () => {
+    const prisma = makePrisma();
+    const svc = new AcademyService(prisma);
+    await svc.completeLesson('u1', 'l1');
+    expect((prisma as any).lesson.findFirst).toHaveBeenCalledWith(expect.objectContaining({ where: { id: 'l1', course: { isPublished: true } } }));
+
+    (prisma as any).lesson.findFirst.mockResolvedValue(null);
+    await expect(svc.completeLesson('u1', 'l-draft')).rejects.toThrow('Không tìm thấy bài học.');
   });
 });
 

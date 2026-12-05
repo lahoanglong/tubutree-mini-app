@@ -444,8 +444,11 @@ describe('CouponClaimService.claim — lý do từ chối (tiếng Việt, mỗi
     for (const [label, message] of Object.entries(reasons)) {
       expect({ label, hasDiacritics: VI.test(message) }).toEqual({ label, hasDiacritics: true });
     }
-    is('mỗi lý do một câu riêng', new Set(Object.values(reasons)).size, Object.keys(reasons).length);
-    expect(reasons['không tồn tại']).toContain('không tồn tại');
+    // "Không có" và "có nhưng không dành cho tài khoản này" dùng chung một câu để khách thử mã không dò được mã nào có thật.
+    is('mã không có và mã của người khác cùng một câu', reasons['mã cá nhân của người khác'], reasons['không tồn tại']);
+    const rest = Object.entries(reasons).filter(([label]) => label !== 'mã cá nhân của người khác');
+    is('mỗi lý do còn lại một câu riêng', new Set(rest.map(([, m]) => m)).size, rest.length);
+    expect(reasons['không tồn tại']).toContain('không dùng được');
     expect(reasons['đã tắt']).toContain('ngừng áp dụng');
     expect(reasons['hết hạn']).toContain('hết hạn');
     expect(reasons['chưa tới ngày']).toContain('áp dụng từ ngày');

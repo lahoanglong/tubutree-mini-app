@@ -83,6 +83,9 @@ export class AcademyService {
 
   /** User: đánh dấu đã học xong 1 bài — idempotent (upsert theo unique [userId, lessonId]). */
   async completeLesson(userId: string, lessonId: string) {
+    // Khoá nháp trả 404 như khoá không có: khách không dò được id bài của khoá chưa đăng.
+    const lesson = await this.prisma.lesson.findFirst({ where: { id: lessonId, course: { isPublished: true } }, select: { id: true } });
+    if (!lesson) throw new NotFoundException('Không tìm thấy bài học.');
     await this.prisma.userLessonProgress.upsert({
       where: { userId_lessonId: { userId, lessonId } },
       create: { userId, lessonId },
