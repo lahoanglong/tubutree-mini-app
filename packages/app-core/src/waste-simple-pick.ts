@@ -60,11 +60,15 @@ export interface SimplePickMinLine {
   min: number;
   /** Số điểm ước tính còn thiếu tới mức tối thiểu; null khi chưa có ước tính. */
   missing: number | null;
+  /** false khi phần điểm còn lại của trần tháng thấp hơn mức tối thiểu: tháng này đường này không thể đủ. */
+  reachable: boolean;
   text: string;
 }
 
 /**
  * Dòng "tối thiểu điểm" theo từng đường giao, từ `me.thresholds`. `estimated` là điểm tạm tính của máy chủ (preview), không tính lại ở khách.
+ * `monthPointsLeft` = điểm còn nhận được trong tháng (`me.monthUsage.pointsCap - pointsUsed`; null = không rõ/không giới hạn): điểm ước tính bị kẹp theo đó
+ * và mức tối thiểu cao hơn nó thì nói thẳng là tháng này chưa đủ, không để khách tưởng cứ khai thêm là đủ.
  * `labels` là chữ của thẻ cách giao. `fmt` định dạng SỐ không kèm đơn vị (câu tự thêm "điểm"). `enabled`: chỉ nêu đường khách thật sự dùng được (bỏ qua thì nêu cả ba).
  */
 export function simplePickMinLines(
@@ -73,11 +77,20 @@ export function simplePickMinLines(
   fmt: (n: number) => string,
   enabled?: readonly WasteMethod[],
   labels: Record<WasteMethod, string> = DEFAULT_LABELS,
+  monthPointsLeft: number | null = null,
 ): SimplePickMinLine[] {
+  const left = monthPointsLeft === null ? null : Math.max(0, monthPointsLeft);
+  const effective = estimated === null ? null : left === null ? estimated : Math.min(estimated, left);
   const line = (method: SimplePickMinLine['method'], min: number, label: string): SimplePickMinLine => {
-    const missing = estimated === null ? null : Math.max(0, min - estimated);
-    const tail = min === 0 ? 'không có mức tối thiểu' : `tối thiểu ${fmt(min)} điểm${missing ? `, còn thiếu ${fmt(missing)} điểm` : ''}`;
-    return { method, min, missing, text: `${label}: ${tail}` };
+    const missing = effective === null ? null : Math.max(0, min - effective);
+    const reachable = left === null || min <= left;
+    const tail =
+      min === 0
+        ? 'không có mức tối thiểu'
+        : !reachable
+          ? `tối thiểu ${fmt(min)} điểm, nhưng tháng này bạn chỉ còn nhận được tối đa ${fmt(left!)} điểm nên chưa đủ`
+          : `tối thiểu ${fmt(min)} điểm${missing ? `, còn thiếu ${fmt(missing)} điểm` : ''}`;
+    return { method, min, missing, reachable, text: `${label}: ${tail}` };
   };
   const has = (...ms: WasteMethod[]) => !enabled || ms.some((m) => enabled.includes(m));
   return [

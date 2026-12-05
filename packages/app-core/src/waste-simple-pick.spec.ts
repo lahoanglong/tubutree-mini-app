@@ -92,6 +92,23 @@ describe('simplePickMinLines (mức tối thiểu điểm theo me.thresholds)', 
     expect(lines[0]!.missing).toBeNull();
     expect(lines[0]!.text).not.toMatch(/thiếu/);
   });
+  it('trần điểm tháng thấp hơn mức tối thiểu: nói rõ tháng này chỉ còn nhận tối đa Y điểm, không bảo "còn thiếu" vô nghĩa', () => {
+    const lines = simplePickMinLines(5_000, th, fmt, undefined, undefined, 4_000);
+    expect(lines[0]!.text).toBe('Gửi về kho Tubu HCM: tối thiểu 15.000 điểm, nhưng tháng này bạn chỉ còn nhận được tối đa 4.000 điểm nên chưa đủ');
+    expect(lines[0]).toMatchObject({ missing: 11_000, reachable: false });
+    expect(lines[1]!.text).toBe('Thu kèm đơn mua hoặc Shipper lấy tận nhà: tối thiểu 3.000 điểm');
+    expect(lines[2]!.text).toBe('Mang tới điểm nhận: không có mức tối thiểu');
+  });
+  it('trần điểm tháng: điểm ước tính bị kẹp theo phần còn lại khi tính còn thiếu', () => {
+    const lines = simplePickMinLines(9_000, th, fmt, undefined, undefined, 3_500);
+    expect(lines[1]!.text).toBe('Thu kèm đơn mua hoặc Shipper lấy tận nhà: tối thiểu 3.000 điểm');
+    expect(lines[1]).toMatchObject({ missing: 0, reachable: true });
+  });
+  it('không truyền trần tháng (null): giữ chữ cũ', () => {
+    expect(simplePickMinLines(5_000, th, fmt, undefined, undefined, null)[0]!.text).toBe(
+      'Gửi về kho Tubu HCM: tối thiểu 15.000 điểm, còn thiếu 10.000 điểm',
+    );
+  });
   it('chữ không có số ngày, không hứa cộng điểm', () => {
     for (const l of simplePickMinLines(1_000, th, fmt)) expect(l.text).not.toMatch(/ngày|chắc chắn|sẽ được cộng/);
   });
