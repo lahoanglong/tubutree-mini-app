@@ -8,7 +8,7 @@ import { coreHttp } from '@/lib/core-http';
 import { Countdown } from '@/components/mini/countdown';
 import { HomeCombos } from './home-combos';
 import { couponLabel } from '@tubutree/app-core/commerce/voucher';
-import { SALE_1212_COPY, type Sale1212View } from '@tubutree/app-core/sale-1212-view';
+import { SALE_1212_COPY, sale1212Title, type Sale1212View } from '@tubutree/app-core/sale-1212-view';
 import { formatDate } from '@/lib/format-date';
 import { formatVnd } from '@/lib/format-vnd';
 import { ui } from '@/lib/guest-ui';
@@ -20,6 +20,7 @@ import { ui } from '@/lib/guest-ui';
 export function Sale1212Strip({ view }: { view: Sale1212View }) {
   const [copy, setCopy] = useState<'idle' | 'copied' | 'failed'>('idle');
   const coupon = view.coupon;
+  const title = sale1212Title(Date.now());
   const doCopy = async () => {
     if (!coupon) return;
     try {
@@ -30,8 +31,8 @@ export function Sale1212Strip({ view }: { view: Sale1212View }) {
     }
   };
   return (
-    <section data-testid="sale1212" aria-label={SALE_1212_COPY.title} className="rounded-card border border-[var(--color-action-secondary-border)] bg-[var(--color-action-secondary-bg)] p-3">
-      <h2 className="font-display text-lg font-semibold text-[color:var(--color-text-brand)]">{SALE_1212_COPY.title}</h2>
+    <section data-testid="sale1212" aria-label={title} className="rounded-card border border-[var(--color-action-secondary-border)] bg-[var(--color-action-secondary-bg)] p-3">
+      <h2 className="font-display text-lg font-semibold text-[color:var(--color-text-brand)]">{title}</h2>
       <p className="text-sm" data-testid="sale1212-countdown">
         <Countdown endAt={new Date(view.endsAtMs).toISOString()} mode="text" tone="green" />
       </p>

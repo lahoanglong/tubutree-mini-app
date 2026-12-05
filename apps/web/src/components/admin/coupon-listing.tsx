@@ -8,7 +8,7 @@ import { BTN_XS_SECONDARY, FIELD_XS } from './ui';
 const TITLE_MAX = 60;
 
 /**
- * Hộp "Hiện ở mục Nhận mã" và ô "Tên hiển thị" của một mã. Chỉ mã nhận qua thẻ (phạm vi CLAIM) không thuộc lô thẻ in mới hiện được ở mục Nhận mã: mã
+ * Hộp "Hiện ở mục Nhận mã" và ô "Tên hiển thị" của một mã. Ô tên sửa được ở MỌI mã (kể cả mã phạm vi công khai như mã chiến dịch); hộp chọn: chỉ mã nhận qua thẻ (phạm vi CLAIM) không thuộc lô thẻ in mới hiện được ở mục Nhận mã: mã
  * khác khoá hộp chọn kèm lý do, vì nếu để bật thì API từ chối (và DB cũng chặn) sau khi admin đã bấm. API vẫn là hàng rào thật; khoá ở đây chỉ để khỏi
  * dẫn admin vào ngõ cụt. Nút Lưu chỉ sáng khi có thay đổi so với giá trị đã lưu; tên rỗng gửi `null` (quay về nhãn tự sinh).
  */
@@ -18,7 +18,7 @@ export function CouponListing({ coupon: c, pending, onSave }: { coupon: AdminCou
   const [title, setTitle] = useState(c.title ?? '');
   const cleanTitle = title.trim() || null;
   const dirty = listed !== Boolean(c.listed) || cleanTitle !== (c.title ?? null);
-  const disabled = !listable || pending || !dirty;
+  const disabled = pending || !dirty;
   return (
     <form
       className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-stone-100 pt-2 text-xs text-stone-600"
@@ -38,7 +38,7 @@ export function CouponListing({ coupon: c, pending, onSave }: { coupon: AdminCou
           aria-label={`Tên hiển thị mã ${c.code}`}
           maxLength={TITLE_MAX}
           value={title}
-          disabled={!listable || pending}
+          disabled={pending}
           onChange={(e) => setTitle(e.target.value)}
           placeholder="Vd: Mừng bạn mới"
           className={`${FIELD_XS} w-44`}
@@ -47,7 +47,7 @@ export function CouponListing({ coupon: c, pending, onSave }: { coupon: AdminCou
       <button type="submit" className={BTN_XS_SECONDARY} disabled={disabled}>
         Lưu
       </button>
-      {!listable && <p className="basis-full text-stone-500">Chỉ mã nhận qua thẻ, không thuộc lô thẻ in, mới hiện ở mục Nhận mã.</p>}
+      {!listable && <p className="basis-full text-stone-500">Chỉ mã nhận qua thẻ, không thuộc lô thẻ in, mới hiện ở mục Nhận mã. Tên hiển thị vẫn sửa được cho mọi mã.</p>}
     </form>
   );
 }
