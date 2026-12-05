@@ -59,13 +59,21 @@ async function foldBottom(page: Page): Promise<number> {
   });
 }
 
-/** Nút và link đang hiện trong vùng: tên đọc được và khung. */
+/**
+ * Nút và link đang hiện trong vùng: tên đọc được và khung. Link nằm GIỮA câu chữ (vd "Chính sách bảo mật" trong đoạn đồng ý nhận tin) không tính:
+ * WCAG 2.5.8 miễn kích thước đích cho link inline trong câu; link đứng riêng và nút vẫn phải ≥ 44px.
+ */
 async function visibleControls(region: Locator) {
   return region.locator('a, button').evaluateAll((els) =>
     els
       .filter((el) => {
         const r = el.getBoundingClientRect();
         return r.width > 0 && r.height > 0 && getComputedStyle(el).visibility !== 'hidden';
+      })
+      .filter((el) => {
+        if (el.tagName !== 'A' || getComputedStyle(el).display !== 'inline') return true;
+        const rest = [...(el.parentElement?.childNodes ?? [])].filter((n) => n !== el).map((n) => n.textContent ?? '').join('').replace(/\s+/g, '');
+        return rest === '';
       })
       .map((el) => ({
         name: (el.getAttribute('aria-label') ?? el.textContent ?? '').replace(/\s+/g, ' ').trim(),
