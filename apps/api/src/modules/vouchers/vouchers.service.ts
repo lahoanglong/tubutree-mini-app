@@ -180,7 +180,7 @@ export class VouchersService {
    * Cùng điều kiện và cùng grant() (code tất định WELCOME-<userId>) với cron nên gọi trùng, hay chạy song song với cron, vẫn
    * chỉ một mã; cron vẫn là lưới khi bước này lỗi. Trả true khi vừa tạo mã mới.
    *
-   * `becameRealNow` chỉ cho hai đường vừa thành khách thật (tạo tài khoản Zalo mới, nâng cấp từ khách vãng lai): khách vãng lai
+   * `becameRealNow` chỉ cho các đường vừa thành khách thật (tạo tài khoản Zalo mới, tạo tài khoản OTP SĐT mới, nâng cấp từ khách vãng lai): khách vãng lai
    * dùng app quá 24h rồi mới đăng nhập Zalo vẫn nhận mã. Cron không truyền nên giữ nguyên cửa sổ 24h.
    */
   async grantWelcomeNow(userId: string, opts: { becameRealNow?: boolean } = {}): Promise<boolean> {
