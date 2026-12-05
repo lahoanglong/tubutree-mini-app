@@ -37,8 +37,9 @@ describe('BridgeEventsController', () => {
   it('body hợp lệ đủ ba loại sự kiện thì chuyển cho service', async () => {
     const { ctl, service } = make('s3cret');
     const state = { type: 'state', state: 'CONNECTED', since: '2026-12-06T00:00:00Z', lastError: null, zaloUid: null, displayName: null };
-    for (const e of [msg, ev, state]) await ctl.events(e as any, 'Bearer s3cret');
-    expect(service.handle).toHaveBeenCalledTimes(3);
+    const quoted = { ...msg, quote: { globalMsgId: 'g1', cliMsgId: 'c0', text: 'câu gốc' }, unsupportedType: 'sticker' };
+    for (const e of [msg, ev, state, quoted, { ...msg, ts: null }]) await ctl.events(e as any, 'Bearer s3cret');
+    expect(service.handle).toHaveBeenCalledTimes(5);
   });
 
   it.each([
@@ -49,6 +50,7 @@ describe('BridgeEventsController', () => {
     ['mảng', []],
     ['isSelf sai kiểu', { ...msg, isSelf: 'yes' }],
     ['ts không phải số', { ...msg, ts: 'now' }],
+    ['since không phải ngày', { type: 'state', state: 'CONNECTED', since: 'abc', lastError: null, zaloUid: null, displayName: null }],
     ['state lạ', { type: 'state', state: 'UNREACHABLE', since: 's', lastError: null, zaloUid: null, displayName: null }],
   ])('Bearer đúng nhưng body sai (%s) thì 400, service không bị gọi', async (_n, body) => {
     const { ctl, service } = make('s3cret');

@@ -22,13 +22,14 @@ export function parseBridgeEvent(raw: unknown): ZaloBridgeEvent {
   }
   if (e.type === 'state') {
     if (!isStr(e.state) || !BRIDGE_STATES.includes(e.state)) return bad('state lạ');
-    if (!isStr(e.since) || !isStrOrNull(e.lastError) || !isStrOrNull(e.zaloUid) || !isStrOrNull(e.displayName)) return bad('state sai kiểu trường');
+    if (!isStr(e.since) || Number.isNaN(new Date(e.since).getTime()) || !isStrOrNull(e.lastError) || !isStrOrNull(e.zaloUid) || !isStrOrNull(e.displayName)) return bad('state sai kiểu trường');
     return raw as ZaloBridgeEvent;
   }
   if (e.type === 'message') {
     if (!isStr(e.groupId) || !isStr(e.msgId) || !isStr(e.cliMsgId) || !isStr(e.uidFrom) || !isStr(e.dName)) return bad('message sai kiểu trường chữ');
     if (typeof e.isSelf !== 'boolean') return bad('isSelf phải là boolean');
-    if (typeof e.ts !== 'number' || !Number.isFinite(e.ts)) return bad('ts phải là số');
+    // ts NaN từ cầu nối thành null qua JSON: service vẫn nhận (kiểm Number.isFinite), nên không chặn ở đây kẻo mất tin trả lời.
+    if (e.ts !== null && typeof e.ts !== 'number') return bad('ts phải là số');
     if (!isStrOrNull(e.text) || !isStrOrNull(e.imageUrl)) return bad('text/imageUrl sai kiểu');
     if (e.unsupportedType !== undefined && !isStr(e.unsupportedType)) return bad('unsupportedType sai kiểu');
     const q = e.quote;

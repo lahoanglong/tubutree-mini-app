@@ -414,13 +414,11 @@ export class UsersService {
 
   /** Webhook Zalo "rút đồng ý": tìm khách theo zaloId rồi đi đúng đường yêu cầu xoá của khách (PENDING, lặp thì không tạo thêm). Không có khách khớp thì không làm gì. */
   async requestAccountDeletionByZaloId(zaloId: string, reason: string, eventAtMs?: number): Promise<{ userId: string | null; alreadyRequested: boolean }> {
-    const user = await this.prisma.user.findUnique({ where: { zaloId }, select: { id: true } });
+    const user = await this.prisma.user.findUnique({ where: { zaloId }, select: { id: true, createdAt: true } });
     if (!user) return { userId: null, alreadyRequested: false };
-    // Chữ ký webhook không có nonce nên một body đã ký gửi lại được: đã có yêu cầu (kể cả đã xử lý) tạo SAU thời điểm sự kiện thì sự kiện này đã được nhận.
-    if (eventAtMs !== undefined) {
-      const seen = await this.prisma.accountDeletionRequest.findFirst({ where: { userId: user.id, createdAt: { gte: new Date(eventAtMs) } }, select: { id: true } });
-      if (seen) return { userId: user.id, alreadyRequested: true };
-    }
+    // Chữ ký webhook không có nonce nên body cũ gửi lại được. Xử lý xong thì tài khoản cũ mất zaloId, khách vào lại sinh tài khoản MỚI cùng zaloId:
+    // sự kiện có trước ngày tạo tài khoản này không nói về nó, bỏ qua (không tạo yêu cầu xoá cho tài khoản mới).
+    if (eventAtMs !== undefined && eventAtMs < user.createdAt.getTime()) return { userId: user.id, alreadyRequested: true };
     const res = await this.requestAccountDeletion(user.id, reason);
     return { userId: user.id, alreadyRequested: res.alreadyRequested };
   }
