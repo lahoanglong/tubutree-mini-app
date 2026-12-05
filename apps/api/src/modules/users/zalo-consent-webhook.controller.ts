@@ -91,7 +91,7 @@ export class ZaloConsentWebhookController {
     await this.replay?.remember(replayKey, CONSENT_REPLAY_TTL_MS).catch((e: Error) => this.replayStoreFailed('ghi', e));
     // Không log userId Zalo, tên, SĐT hay body: chỉ id nội bộ, hoặc 12 ký tự đầu băm sha256 khi không khớp ai.
     if (res.userId) {
-      this.logger.log(`Zalo rút đồng ý: user ${res.userId}, ${res.alreadyRequested ? 'đã có yêu cầu xoá đang chờ' : 'đã tạo yêu cầu xoá'}.`);
+      this.logger.log(`Zalo rút đồng ý: user ${res.userId}, ${res.alreadyRequested ? 'không tạo yêu cầu mới (đã có yêu cầu đang chờ, hoặc sự kiện cũ hơn tài khoản)' : 'đã tạo yêu cầu xoá'}.`);
     } else {
       const h = createHash('sha256').update(zaloUserId).digest('hex').slice(0, 12);
       this.logger.warn(`Zalo rút đồng ý: không có user khớp (userId băm ${h}), cần CSKH xử lý tay nếu đây là yêu cầu xoá thật.`);

@@ -197,6 +197,14 @@ describe('ZaloConsentWebhookController.handle', () => {
       await expect(ctrl.handle(body, sig)).resolves.toEqual({ received: true });
       expect(requestAccountDeletionByZaloId).toHaveBeenCalledTimes(1);
     });
+    it('body ký đúng nhưng sai hình dạng (bị reject) không được nhớ', async () => {
+      const store = { seen: jest.fn().mockResolvedValue(false), remember: jest.fn() };
+      const { ctrl, requestAccountDeletionByZaloId } = make(KEY, undefined, {}, store);
+      const bad = { ...body, userId: 'không-phải-số' };
+      await expect(ctrl.handle(bad, zaloEventSignature(bad, KEY))).resolves.toEqual({ received: true });
+      expect(requestAccountDeletionByZaloId).not.toHaveBeenCalled();
+      expect(store.remember).not.toHaveBeenCalled();
+    });
     it('hai body khác nhau đều được xử lý', async () => {
       const store = new MemoryConsentReplayStore();
       const { ctrl, requestAccountDeletionByZaloId } = make(KEY, undefined, {}, store);
