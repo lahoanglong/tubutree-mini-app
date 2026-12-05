@@ -197,6 +197,39 @@ describe('FlashSaleService.listActive / listUpcoming — giá flash không còn 
     const list = await new FlashSaleService(prisma, config, notifications, lifecycle).listUpcoming('u1', NOW);
     expect(list.map((i) => i.itemId)).toEqual(['ok']);
   });
+
+  describe('W418b: ẩn suất có mức giảm ngoài khung cấu hình theo giá đang bán hiện tại', () => {
+    const cfg = (min: number, max: number) =>
+      ({ get: async <T>(k: string, fb?: T): Promise<T> => (k === 'flashsale.min_discount_pct' ? min : k === 'flashsale.max_discount_pct' ? max : fb) as T }) as unknown as SystemConfigService;
+    const rows = () => [row('ok', 80000, 100000, null), row('tooSmall', 99000, 100000, null), row('tooDeep', 5000, 100000, null)];
+
+    it('listActive bỏ suất giảm dưới mức tối thiểu và quá mức tối đa', async () => {
+      const prisma = { flashSaleItem: { findMany: jest.fn().mockResolvedValue(rows()) }, variation: { groupBy: jest.fn().mockResolvedValue([]) } } as unknown as PrismaService;
+      const list = await new FlashSaleService(prisma, cfg(0.05, 0.9), notifications, lifecycle).listActive(NOW);
+      expect(list.map((i) => i.itemId)).toEqual(['ok']);
+    });
+    it('listUpcoming bỏ cùng các suất đó', async () => {
+      const prisma = { flashSaleItem: { findMany: jest.fn().mockResolvedValue(rows()) } } as unknown as PrismaService;
+      const list = await new FlashSaleService(prisma, cfg(0.05, 0.9), notifications, lifecycle).listUpcoming('u1', NOW);
+      expect(list.map((i) => i.itemId)).toEqual(['ok']);
+    });
+    it('getSale/listSales trả customerHiddenReason cho từng suất để admin biết suất nào khách chưa thấy', async () => {
+      const mk = (id: string, flashPrice: number, retail: number) => ({ id, variationId: `v-${id}`, flashPrice, quota: 5, soldCount: 0, perUserLimit: 1, sortOrder: 0, variation: { retailPrice: retail, salePrice: null } });
+      const sale = { id: 's1', title: 'x', items: [mk('ok', 80000, 100000), mk('same', 100000, 100000), mk('small', 99000, 100000)] };
+      const prisma = { flashSale: { findUnique: jest.fn().mockResolvedValue(sale), findMany: jest.fn().mockResolvedValue([sale]) } } as unknown as PrismaService;
+      const svc = new FlashSaleService(prisma, cfg(0.05, 0.9), notifications, lifecycle);
+      const got = await svc.getSale('s1');
+      expect(got.items.map((i) => i.customerHiddenReason)).toEqual([null, 'Giá Giờ vàng không còn rẻ hơn giá đang bán.', 'Mức giảm so với giá đang bán nằm ngoài khung đã cấu hình.']);
+      expect(got.items[0]).not.toHaveProperty('variation');
+      const all = await svc.listSales();
+      expect(all[0]!.items.map((i) => i.customerHiddenReason)).toEqual(got.items.map((i) => i.customerHiddenReason));
+    });
+    it('hasHiddenReason: hàm công khai trả lý do cho admin', async () => {
+      const svc = new FlashSaleService({} as unknown as PrismaService, cfg(0.05, 0.9), notifications, lifecycle);
+      const bounds = await svc.discountBounds();
+      expect(bounds).toEqual({ minPct: 0.05, maxPct: 0.9 });
+    });
+  });
 });
 
 describe('FlashSaleService.resolveEffective — người mua chưa xác thực (tubu-w6-01 P1-b)', () => {

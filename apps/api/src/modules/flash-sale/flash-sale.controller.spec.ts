@@ -99,7 +99,7 @@ describe('GET /flash-sales/upcoming qua JwtAuthGuard toàn app + OptionalJwtAuth
       row(args.include.reminders?.where.userId === 'u-reminded' ? [{ id: 'r1' }] : []),
     ]);
     const prisma = { flashSaleItem: { findMany } } as unknown as PrismaService;
-    const service = new FlashSaleService(prisma, {} as never, {} as never, {} as never);
+    const service = new FlashSaleService(prisma, { get: async (_k: string, fb?: unknown) => fb } as never, {} as never, {} as never);
     const moduleRef = await Test.createTestingModule({
       imports: [PassportModule, JwtModule.register({ secret: SECRET })],
       controllers: [FlashSaleController],

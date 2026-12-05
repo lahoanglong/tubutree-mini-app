@@ -1216,6 +1216,8 @@ export interface AdminFlashSaleItem {
   perUserLimit: number;
   /** Số nhỏ lên trước trong khung; mặc định 0. */
   sortOrder?: number;
+  /** Lý do khách chưa thấy suất này theo giá đang bán hiện tại (không còn rẻ hơn, hoặc mức giảm ngoài khung); null = đang hiện. */
+  customerHiddenReason?: string | null;
 }
 export interface AdminFlashSale {
   id: string;

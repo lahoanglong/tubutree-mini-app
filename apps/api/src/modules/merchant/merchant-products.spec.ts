@@ -583,7 +583,7 @@ describe('SELLER-5: đơn của gian hàng lọc theo khoá ngoại, không so c
 });
 
 describe('MerchantService — sửa/ngừng bán sản phẩm', () => {
-  function buildEdit(product: Record<string, unknown>, linkable: unknown = PANCAKE_ROW, stale?: { markStale: jest.Mock }) {
+  function buildEdit(product: Record<string, unknown>, linkable: unknown = PANCAKE_ROW, stale?: { markStale: jest.Mock }, flashItem: unknown = null) {
     const variationFindFirst = jest.fn().mockResolvedValue(linkable);
     const productUpdate = jest.fn().mockResolvedValue({});
     const productUpdateMany = jest.fn().mockResolvedValue({ count: 1 });
@@ -591,6 +591,7 @@ describe('MerchantService — sửa/ngừng bán sản phẩm', () => {
     const draftUpsert = jest.fn().mockResolvedValue({});
     const draftDelete = jest.fn().mockResolvedValue({ count: 1 });
     const notify = jest.fn().mockResolvedValue(undefined);
+    const flashItemFindFirst = jest.fn().mockResolvedValue(flashItem);
     const p = {
       user: {
         findUniqueOrThrow: jest.fn().mockResolvedValue({ id: 'u1', role: 'DEALER' }),
@@ -605,6 +606,7 @@ describe('MerchantService — sửa/ngừng bán sản phẩm', () => {
       },
       productEditDraft: { upsert: draftUpsert, deleteMany: draftDelete },
       variation: { update: variationUpdate, findFirst: variationFindFirst },
+      flashSaleItem: { findFirst: flashItemFindFirst },
       $queryRaw: jest.fn().mockResolvedValue([{ type: 'MERCHANT', isPartner: true, isBlocked: false }]),
       $transaction: jest.fn(),
     };
@@ -618,6 +620,7 @@ describe('MerchantService — sửa/ngừng bán sản phẩm', () => {
       draftUpsert,
       draftDelete,
       notify,
+      flashItemFindFirst,
     };
   }
   const OWN = {
@@ -635,6 +638,36 @@ describe('MerchantService — sửa/ngừng bán sản phẩm', () => {
     variations: [{ id: 'v-a' }],
   };
   const DRAFT = { id: 'd1', name: 'Mật ong rừng', description: 'x', shortDesc: null, images: [], thumbnail: null };
+
+  describe('W418b: món có suất Giờ vàng đang mở hoặc sắp mở không đổi giá được', () => {
+    const FLASH = { id: 'fi1', flashSale: { title: 'Giờ vàng 12h' } };
+    it('đổi giá gốc → 400, không ghi gì', async () => {
+      const { svc, variationUpdate, productUpdate } = buildEdit(OWN, PANCAKE_ROW, undefined, FLASH);
+      await expect(svc.updateProduct('u1', 'prod-a', { basePrice: 300_000 })).rejects.toThrow('Giờ vàng');
+      expect(variationUpdate).not.toHaveBeenCalled();
+      expect(productUpdate).not.toHaveBeenCalled();
+    });
+    it('đổi giá khuyến mãi → 400', async () => {
+      const { svc } = buildEdit(OWN, PANCAKE_ROW, undefined, FLASH);
+      await expect(svc.updateProduct('u1', 'prod-a', { salePrice: 150_000 })).rejects.toThrow('Giờ vàng');
+    });
+    it('gửi lại đúng giá cũ → không tính là đổi giá, không bị chặn', async () => {
+      const { svc, variationUpdate } = buildEdit(OWN, PANCAKE_ROW, undefined, FLASH);
+      await svc.updateProduct('u1', 'prod-a', { basePrice: 200_000, stock: 3 });
+      expect(variationUpdate).toHaveBeenCalledTimes(1);
+    });
+    it('đổi tồn kho hoặc tên khi có suất Giờ vàng → vẫn được', async () => {
+      const { svc } = buildEdit(OWN, PANCAKE_ROW, undefined, FLASH);
+      await expect(svc.updateProduct('u1', 'prod-a', { stock: 9, name: 'Mật ong rừng' })).resolves.toBeDefined();
+    });
+    it('không có suất mở hoặc sắp mở → đổi giá bình thường, và truy vấn chỉ tính đợt chưa kết thúc', async () => {
+      const { svc, flashItemFindFirst } = buildEdit(OWN);
+      await svc.updateProduct('u1', 'prod-a', { basePrice: 180_000 });
+      const where = flashItemFindFirst.mock.calls[0]![0].where;
+      expect(where.variation).toEqual({ productId: 'prod-a' });
+      expect(where.flashSale.endAt.gt).toBeInstanceOf(Date);
+    });
+  });
 
   describe('R-182: ảnh ghi thẳng vào sản phẩm thì danh sách ảnh được đổi cỡ bị đánh dấu cũ', () => {
     const NEW_IMG = ['https://res.cloudinary.com/x/new.jpg'];
