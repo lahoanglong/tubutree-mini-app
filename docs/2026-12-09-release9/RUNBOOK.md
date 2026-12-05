@@ -39,6 +39,12 @@ Giống #8: **dep1** `<SHA>` (build, giữ image cũ `:prev-<sha8 của #8>` + `
 | `catalog.qa_customer_answers_enabled` | Hỏi đáp: hiện câu trả lời của khách. Chủ duyệt chữ trước |
 | cờ của W270 (gộp tin Giờ vàng, giỏ bỏ quên 1 tin/24h) | Mẫu CART_ABANDONED chưa có `{{urgency}}` nên cờ "khan hàng" chưa có tác dụng; chủ chốt trước khi bật |
 
+## ZNS: hàng `notifications` và việc quay image (W402b, bản #9 mở rộng)
+Từ w402b, job `zns-send` không còn mang số điện thoại (worker tra số từ log). Image cũ (bản #8 trở xuống) gặp job mới sẽ đóng log `FAILED` và tin của khách MẤT. Nên **trước khi quay image về bản #8, phải xả hàng `notifications`** (hoặc đối soát theo "Đường 2"), chi tiết ở [runbook chính, mục Cảnh báo quay image xuống dưới bản w402b](../launch/deploy-rollback-runbook.md).
+- Xả trước: giữ API #9 chạy tới khi ba lệnh đều ra `0` (ngoài giờ yên tĩnh 21–8 giờ hàng thường về 0 trong vài phút): `redis-cli llen bull:notifications:wait`, `zcard bull:notifications:delayed`, `llen bull:notifications:active` (qua `$DC exec -T redis`).
+- Không xả được (đang giờ yên tĩnh hoặc quay gấp): quay ngay rồi đối soát log ZNS `PENDING/RETRYING` từ giờ deploy (ĐỌC/GHI PROD: cần chủ cho phép).
+- Kiểm sau deploy #9: đọc 3 lệnh trên chỉ để biết hàng đang có bao nhiêu job; không ghi gì.
+
 ## Hoàn tác (từ nhẹ tới nặng; 0 migration nên không đảo lược đồ)
 1. Tắt cờ ở trang Bật/tắt tính năng (hoặc tab Cấu hình): tức thì, không mất dữ liệu.
 2. **Quay image cũ** (runbook chính mục 7.2): `docker tag tubutree-api:prev-<sha8 #8> tubutree-api:latest` và `tubutree-web:prev-<sha8 #8> → latest`, rồi `docker compose -f docker-compose.vietnix.yml up -d --no-build --no-deps api web`. `git -C /opt/tubutree reset --hard <SHA #8>` chỉ khi chủ cho phép (cây VPS phải khớp image). Kiểm `/api/health`. Không cần `rollback.sql`: #9 không thêm bảng/cột.
