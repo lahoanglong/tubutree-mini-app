@@ -69,6 +69,7 @@ test.describe('Admin — Theo dõi 72h sau launch', () => {
     api.get('/admin/config', []);
     api.get('/admin/analytics/launch-watch', SNAPSHOT);
     api.get('/admin/analytics/purchase-funnel', PURCHASE_FUNNEL);
+    api.get('/admin/analytics/funnel-by-source', { generatedAt: PURCHASE_FUNNEL.generatedAt, window: 'h72', dimension: 'source', rows: [], other: null });
   });
 
   test('mở tab: phễu, chống gian lận, đơn thứ hai; đổi cửa sổ sang 7 ngày thì hiện cảnh báo đỏ', async ({ page }) => {
