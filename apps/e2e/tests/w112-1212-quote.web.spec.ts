@@ -1,3 +1,4 @@
+import { createHmac } from 'node:crypto';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import { test, expect, type APIRequestContext } from '@playwright/test';
@@ -9,12 +10,18 @@ import { test, expect, type APIRequestContext } from '@playwright/test';
  * Cần DB tạm: chạy qua apps/e2e/scripts/web-gate.sh; ngoài đó spec tự bỏ qua.
  */
 const API = `http://localhost:${process.env.E2E_API_PORT}/api`;
-const TOKEN = process.env.E2E_API_TOKEN ?? '';
+const SECRET = process.env.JWT_ACCESS_SECRET ?? '';
+// W550: spec dùng NGƯỜI MUA RIÊNG và HAI MÃ RIÊNG (cùng điều khoản TUBU1212/XANH1212). Trước đây dùng chung người mua của E2E_API_TOKEN (giỏ, địa chỉ) và chính mã
+// TUBU1212 với w176-flags-on.web.spec.ts và support/w176-flags-db.ts: chạy chung 2 worker thì spec kia xoá giỏ/mã giữa chừng (400 khi áp mã, 201 khi đơn dưới tối thiểu).
+const BUYER_ID = 'e2e-w112-buyer';
+const CODE_TUBU = 'E2E112TUBU';
+const CODE_XANH = 'E2E112XANH';
 const DB = process.env.DATABASE_URL ?? '';
 const FREESHIP_FROM = 199_000;
 const WINDOW = { startAt: new Date(Date.now() - 86_400_000), endAt: new Date(Date.now() + 7 * 86_400_000) };
 
 interface Prisma {
+  user: { upsert(a: Record<string, unknown>): Promise<unknown>; deleteMany(a: Record<string, unknown>): Promise<unknown> };
   coupon: { upsert(a: Record<string, unknown>): Promise<unknown>; deleteMany(a: Record<string, unknown>): Promise<unknown> };
   couponRedemption: { deleteMany(a: Record<string, unknown>): Promise<unknown> };
   $disconnect(): Promise<void>;
@@ -24,6 +31,16 @@ function prismaClient(): Prisma {
   const { PrismaClient } = req('@prisma/client') as { PrismaClient: new (o: { datasources: { db: { url: string } } }) => Prisma };
   return new PrismaClient({ datasources: { db: { url: DB } } });
 }
+
+const b64 = (v: Buffer | string) => Buffer.from(v).toString('base64url');
+function jwt(sub: string, role: string): string {
+  const now = Math.floor(Date.now() / 1000);
+  const head = b64(JSON.stringify({ alg: 'HS256', typ: 'JWT' }));
+  const body = b64(JSON.stringify({ sub, role, zaloId: `z-${sub}`, iat: now, iatMs: Date.now(), exp: now + 3600 }));
+  return `${head}.${body}.${b64(createHmac('sha256', SECRET).update(`${head}.${body}`).digest())}`;
+}
+
+const TOKEN = SECRET ? jwt(BUYER_ID, 'CUSTOMER') : '';
 
 const headers = { Authorization: `Bearer ${TOKEN}`, 'Content-Type': 'application/json' };
 
@@ -81,16 +98,17 @@ test.describe('API 12.12: áp mã và báo giá', () => {
     if (testInfo.project.name !== 'Web Customer Mobile') return;
     if (!TOKEN || !DB) return;
     prisma = prismaClient();
+    await prisma.user.upsert({ where: { id: BUYER_ID }, update: { isBlocked: false }, create: { id: BUYER_ID, zaloId: `z-${BUYER_ID}`, role: 'CUSTOMER', fullName: 'E2E W112 Buyer', referralCode: 'W112BUY0' } });
     const common = { scope: 'PUBLIC', isActive: true, usageLimit: 50, perUserLimit: 5, listed: false, ...WINDOW };
     await prisma.coupon.upsert({
-      where: { code: 'TUBU1212' },
+      where: { code: CODE_TUBU },
       update: { ...common, usedCount: 0 },
-      create: { code: 'TUBU1212', type: 'AMOUNT', value: 50_000, minOrder: 499_000, ...common },
+      create: { code: CODE_TUBU, type: 'AMOUNT', value: 50_000, minOrder: 499_000, ...common },
     });
     await prisma.coupon.upsert({
-      where: { code: 'XANH1212' },
+      where: { code: CODE_XANH },
       update: { ...common, usedCount: 0 },
-      create: { code: 'XANH1212', type: 'PERCENT', value: 12, minOrder: 299_000, maxDiscount: 60_000, ...common },
+      create: { code: CODE_XANH, type: 'PERCENT', value: 12, minOrder: 299_000, maxDiscount: 60_000, ...common },
     });
     const addr = await call<{ id: string }>(request, 'post', '/me/addresses', {
       recipient: 'Khách E2E 12.12',
@@ -112,8 +130,9 @@ test.describe('API 12.12: áp mã và báo giá', () => {
     if (!prisma) return;
     await clearCart(request).catch(() => undefined);
     if (addressId) await call(request, 'delete', `/me/addresses/${addressId}`).catch(() => undefined);
-    await prisma.couponRedemption.deleteMany({ where: { coupon: { code: { in: ['TUBU1212', 'XANH1212'] } } } }).catch(() => undefined);
-    await prisma.coupon.deleteMany({ where: { code: { in: ['TUBU1212', 'XANH1212'] } } }).catch(() => undefined);
+    await prisma.couponRedemption.deleteMany({ where: { coupon: { code: { in: [CODE_TUBU, CODE_XANH] } } } }).catch(() => undefined);
+    await prisma.coupon.deleteMany({ where: { code: { in: [CODE_TUBU, CODE_XANH] } } }).catch(() => undefined);
+    await prisma.user.deleteMany({ where: { id: BUYER_ID } }).catch(() => undefined);
     await prisma.$disconnect();
   });
 
@@ -146,9 +165,9 @@ test.describe('API 12.12: áp mã và báo giá', () => {
   });
 
   test('TUBU1212: đơn từ 499.000đ giảm đúng 50.000đ và miễn phí giao', async ({ request }) => {
-    const r = await quoteFor(request, 520_000, 'TUBU1212');
+    const r = await quoteFor(request, 520_000, CODE_TUBU);
     expect(r.subtotal).toBeGreaterThanOrEqual(499_000);
-    expect(r.cart.couponCode).toBe('TUBU1212');
+    expect(r.cart.couponCode).toBe(CODE_TUBU);
     expect(r.quote.discount).toBe(50_000);
     expect(r.quote.shippingFee).toBe(0);
     expect(r.quote.total).toBe(r.quote.subtotal - 50_000);
@@ -158,7 +177,7 @@ test.describe('API 12.12: áp mã và báo giá', () => {
     await clearCart(request);
     const qty = Math.ceil(300_000 / variation!.unit);
     expect((await call<Cart>(request, 'post', '/cart/items', { variationId: variation!.id, quantity: qty })).status).toBeLessThan(300);
-    const applied = await call<{ message?: string }>(request, 'post', '/cart/coupon', { code: 'TUBU1212' });
+    const applied = await call<{ message?: string }>(request, 'post', '/cart/coupon', { code: CODE_TUBU });
     expect(variation!.unit * qty).toBeLessThan(499_000);
     expect(applied.status).toBe(400);
     expect(String(applied.body?.message ?? '')).toMatch(/tối thiểu|đơn từ|499/i);
@@ -169,7 +188,7 @@ test.describe('API 12.12: áp mã và báo giá', () => {
   });
 
   test('XANH1212: giảm 12% khi dưới trần', async ({ request }) => {
-    const r = await quoteFor(request, 320_000, 'XANH1212');
+    const r = await quoteFor(request, 320_000, CODE_XANH);
     expect(r.quote.subtotal).toBeGreaterThanOrEqual(299_000);
     const expected = Math.floor((r.quote.subtotal * 12) / 100);
     expect(expected).toBeLessThanOrEqual(60_000);
@@ -177,7 +196,7 @@ test.describe('API 12.12: áp mã và báo giá', () => {
   });
 
   test('XANH1212: đơn lớn chạm trần 60.000đ, không giảm quá', async ({ request }) => {
-    const r = await quoteFor(request, 900_000, 'XANH1212');
+    const r = await quoteFor(request, 900_000, CODE_XANH);
     expect(Math.floor((r.quote.subtotal * 12) / 100)).toBeGreaterThan(60_000);
     expect(r.quote.discount).toBe(60_000);
   });
