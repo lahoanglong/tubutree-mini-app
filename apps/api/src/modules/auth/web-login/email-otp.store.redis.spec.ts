@@ -60,6 +60,16 @@ suite('RedisEmailOtpStore (Redis thật)', () => {
     expect(await store.verify(s.id, 'good', s.binding)).toEqual({ kind: 'missing' });
   });
 
+  it('W556g: cookie mới liên tục chỉ xin được 3 thư đầu, từ thư thứ 4 hộp thư giãn cách chung (khoá cdm); cancel gỡ giãn cách', async () => {
+    const s = slot();
+    const ip = (n: number) => ({ ...s, ip: `${s.ip}-${n}`, binding: `${s.binding}-${n}` });
+    for (let i = 0; i < 3; i++) expect((await store.start({ ...ip(i), codeHash: `h${i}` })).ok).toBe(true);
+    const fourth = await store.start({ ...ip(3), codeHash: 'h3' });
+    expect(fourth).toMatchObject({ ok: false, reason: 'cooldown' });
+    await store.cancel(ip(2));
+    expect((await store.start({ ...ip(4), codeHash: 'h4' })).ok).toBe(true);
+  });
+
   it('xác minh song song cùng mã: đúng một lần ok', async () => {
     const s = slot();
     await store.start({ ...s, codeHash: 'h' });
@@ -78,7 +88,7 @@ suite('RedisEmailOtpStore (Redis thật)', () => {
       const ttl = await client.pttl(`tubu:auth:eotp:cd:${s.id}:${s.binding}`);
       expect(ttl).toBeGreaterThan(r.cooldownMs - 5_000);
       expect(ttl).toBeLessThanOrEqual(r.cooldownMs);
-      await client.del(`tubu:auth:eotp:cd:${s.id}:${s.binding}`);
+      await client.del(`tubu:auth:eotp:cd:${s.id}:${s.binding}`, `tubu:auth:eotp:cdm:${s.id}`);
     }
     expect(got).toEqual([1, 2, 3, 4, 5, 6].map(recipientCooldownMs));
   });
@@ -99,7 +109,7 @@ suite('RedisEmailOtpStore (Redis thật)', () => {
     const client = (await queue.client) as unknown as { del(...k: string[]): Promise<number> };
     for (let i = 0; i < EMAIL_OTP_HOURLY_PER_EMAIL; i++) {
       expect((await store.start({ ...s, ip: `ip-${i}-${s.ip}`, codeHash: `h${i}` })).ok).toBe(true);
-      await client.del(`tubu:auth:eotp:cd:${s.id}:${s.binding}`);
+      await client.del(`tubu:auth:eotp:cd:${s.id}:${s.binding}`, `tubu:auth:eotp:cdm:${s.id}`);
     }
     const over = await store.start({ ...s, codeHash: 'x' });
     expect(over).toMatchObject({ ok: false, reason: 'email_hourly' });
@@ -113,7 +123,7 @@ suite('RedisEmailOtpStore (Redis thật)', () => {
     const client = (await queue.client) as unknown as { del(...k: string[]): Promise<number> };
     for (let i = 0; i < EMAIL_OTP_HOURLY_PER_EMAIL; i++) {
       expect((await store.start({ ...s, ip: `ip-${i}-${s.ip}`, binding: `b${i}-${s.binding}`, codeHash: `h${i}` })).ok).toBe(true);
-      await client.del(`tubu:auth:eotp:cd:${s.id}:${s.binding}`);
+      await client.del(`tubu:auth:eotp:cd:${s.id}:${s.binding}`, `tubu:auth:eotp:cdm:${s.id}`);
     }
     expect(await store.start({ ...s, ip: `ip-new-${s.ip}`, binding: `b-new-${s.binding}`, codeHash: 'x' })).toMatchObject({ ok: false, reason: 'email_hourly' });
   });
@@ -124,7 +134,7 @@ suite('RedisEmailOtpStore (Redis thật)', () => {
     for (let k = 0; k < EMAIL_OTP_WRONG_PER_HOUR / EMAIL_OTP_MAX_WRONG; k++) {
       expect((await store.start({ ...s, codeHash: `good${k}` })).ok).toBe(true);
       for (let i = 0; i < EMAIL_OTP_MAX_WRONG; i++) await store.verify(s.id, 'bad', s.binding);
-      await client.del(`tubu:auth:eotp:cd:${s.id}:${s.binding}`);
+      await client.del(`tubu:auth:eotp:cd:${s.id}:${s.binding}`, `tubu:auth:eotp:cdm:${s.id}`);
     }
     expect(await store.start({ ...s, codeHash: 'again' })).toMatchObject({ ok: false, reason: 'email_hourly' });
     expect((await store.start({ ...s, binding: 'b-owner', codeHash: 'owner' })).ok).toBe(true);
@@ -179,13 +189,13 @@ suite('RedisEmailOtpStore (Redis thật)', () => {
     for (const [b, tries] of [['b-1', EMAIL_OTP_MAX_WRONG], ['b-2', 3]] as const) {
       await store.start({ ...s, binding: b, codeHash: `g-${b}` });
       for (let i = 0; i < tries; i++) await store.verify(s.id, 'bad', b);
-      await client.del(`tubu:auth:eotp:cd:${s.id}:${s.binding}`);
+      await client.del(`tubu:auth:eotp:cd:${s.id}:${s.binding}`, `tubu:auth:eotp:cdm:${s.id}`);
     }
     await store.start({ ...s, codeHash: 'own' });
     expect(await store.verify(s.id, 'bad', s.binding)).toEqual({ kind: 'wrong', attemptsLeft: 2 });
     expect(await store.verify(s.id, 'bad', s.binding)).toEqual({ kind: 'wrong', attemptsLeft: 1 });
     expect(await store.verify(s.id, 'bad', s.binding)).toEqual({ kind: 'locked' });
-    await client.del(`tubu:auth:eotp:cd:${s.id}:${s.binding}`);
+    await client.del(`tubu:auth:eotp:cd:${s.id}:${s.binding}`, `tubu:auth:eotp:cdm:${s.id}`);
     await store.start({ ...s, codeHash: 'own2' });
     expect(await store.verify(s.id, 'own2', s.binding)).toEqual({ kind: 'ok' });
   });
