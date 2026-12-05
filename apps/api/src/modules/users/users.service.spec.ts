@@ -434,7 +434,7 @@ describe('UsersService.requestAccountDeletionByZaloId', () => {
     const prisma = build({ id: 'u1' });
     const res = await new UsersService(prisma).requestAccountDeletionByZaloId('z1', 'lý do');
     expect(res).toEqual({ userId: 'u1', alreadyRequested: false });
-    expect(prisma.user.findUnique).toHaveBeenCalledWith({ where: { zaloId: 'z1' }, select: { id: true } });
+    expect(prisma.user.findUnique).toHaveBeenCalledWith({ where: { zaloId: 'z1' }, select: { id: true, createdAt: true } });
     expect(prisma.accountDeletionRequest.create).toHaveBeenCalledWith({ data: { userId: 'u1', reason: 'lý do' } });
   });
 
