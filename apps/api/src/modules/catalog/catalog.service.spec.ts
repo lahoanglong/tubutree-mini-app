@@ -1180,6 +1180,17 @@ describe('CatalogService.list — bộ lọc "Có bản Refill" và "Đang ưu �
   }
   const whereOf = (listing: jest.Mock) => listing.mock.calls[0][0].where;
 
+  it('W418c: activeFlashOffers bỏ suất giảm ngoài khung cấu hình hoặc không còn rẻ hơn (thẻ, lọc ưu đãi, xếp giá)', async () => {
+    const row = (variationId: string, flashPrice: number, salePrice: number | null = null) => ({
+      flashPrice, soldCount: 0, quota: 5, variationId, variation: { productId: 'p1', retailPrice: 100_000, salePrice },
+    });
+    const findMany = jest.fn().mockResolvedValue([row('ok', 80_000), row('deep', 5_000), row('same', 100_000), row('lower', 90_000, 85_000)]);
+    const cfg = { get: async <T,>(k: string, fb?: T): Promise<T> => (k === 'flashsale.min_discount_pct' ? 0.05 : fb) as T };
+    const svc = new CatalogService({ flashSaleItem: { findMany } } as unknown as PrismaService, cfg as never);
+    const offers = await svc.activeFlashOffers();
+    expect(offers.get('p1')!.map((o) => o.variationId)).toEqual(['ok']);
+  });
+
   it('hasRefill: chỉ chai có gói Refill và chính gói đó (bảng cặp của danh mục công khai), giữ điều kiện công khai', async () => {
     const { svc, listing, catalogRows } = setup();
     await svc.list({ page: 1, limit: 20, sort: 'newest', hasRefill: true });

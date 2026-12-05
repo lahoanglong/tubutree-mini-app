@@ -13,6 +13,7 @@ import { LEGACY_FAKE_PANCAKE_PREFIX } from '../integrations/pancake/pancake-fulf
 import { applyQuantityTiers, effectiveQuantityTiers, loadDefaultQuantityTiers } from '../pricing/quantity-tiers';
 import { ComboService, goodsAfterComboOf } from '../storefront/combo.service';
 import { SystemConfigService } from '../system-config/system-config.service';
+import { readFlashBounds } from '../flash-sale/flash-hidden';
 import { loadFlashFootprint } from './bundle-read';
 import {
   bestGiftCoupon,
@@ -238,7 +239,7 @@ export class GiftAiComboService {
       orderBy: [{ soldApp30d: 'desc' }, { id: 'asc' }],
       take: POOL_SCAN_MAX,
     });
-    const flash = await loadFlashFootprint(this.prisma, new Date(now), products.map((p) => p.id));
+    const flash = await loadFlashFootprint(this.prisma, new Date(now), products.map((p) => p.id), await readFlashBounds(this.systemConfig));
     const ids = products.filter((p) => !flash.productIds.has(p.id)).map((p) => p.id);
     const cardList = await this.catalog.cardsByIds(ids);
     const repIds = cardList.flatMap((c) => (c.inStock !== false && c.repVariationId ? [c.repVariationId] : []));

@@ -46,7 +46,7 @@ function setup(env: Record<string, string> = { ANTHROPIC_API_KEY: 'k-test' }) {
   const catalog = { cardsByIds: jest.fn().mockImplementation((ids: string[]) => Promise.resolve(CARDS.filter((c) => ids.includes(c.id)))) };
   const config = { get: (k: string) => env[k] };
   const combo = { computeWithGroups: jest.fn().mockResolvedValue({ total: 0, perLine: {}, groups: [] }) };
-  const systemConfig = { get: jest.fn().mockResolvedValue([]) };
+  const systemConfig = { get: jest.fn(async (k: string, fb?: unknown) => (k.startsWith('flashsale.') ? fb : [])) };
   return { prisma, catalog, combo, svc: new GiftAiComboService(prisma as never, catalog as never, config as never, combo as never, systemConfig as never) };
 }
 

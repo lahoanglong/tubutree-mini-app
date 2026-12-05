@@ -6,6 +6,7 @@ import { CatalogService } from '../catalog/catalog.service';
 import { PUBLIC_PRODUCT_WHERE } from '../catalog/public-product';
 import { channelProductWhere } from '../catalog/miniapp-restricted';
 import { SystemConfigService } from '../system-config/system-config.service';
+import { readFlashBounds } from '../flash-sale/flash-hidden';
 import { BUNDLE_MIN_PRODUCTS, addonPayPrice, bundleSetSaving, type BundleLine, type LiveBundle } from './bundle-rules';
 import { bundleLiveWhere, isTubuOnlyBundle, loadFlashFootprint, readBundleMaxPct, staffBundlePredicate, type FlashFootprint } from './bundle-read';
 import { loadGreenBoxSettings, type GreenBoxTier } from './green-box';
@@ -245,7 +246,7 @@ export class BundlesService {
       orderBy: [{ soldApp30d: 'desc' }, { id: 'asc' }],
       take: GREEN_BOX_PAGE_MAX * 2,
     });
-    const flash = await loadFlashFootprint(this.prisma, now, rows.map((r) => r.id));
+    const flash = await loadFlashFootprint(this.prisma, now, rows.map((r) => r.id), await readFlashBounds(this.config));
     const picked = rows.filter((r) => !flash.productIds.has(r.id)).slice(0, GREEN_BOX_PAGE_MAX);
     const categoryIds = [...new Set(picked.flatMap((r) => r.categoryIds))];
     const [cards, categories] = await Promise.all([
@@ -296,7 +297,7 @@ export class BundlesService {
           }) as Promise<PinnedVariation[]>)
         : Promise.resolve([] as PinnedVariation[]),
       readBundleMaxPct(this.config),
-      loadFlashFootprint(this.prisma, now, flashProductIds),
+      loadFlashFootprint(this.prisma, now, flashProductIds, await readFlashBounds(this.config)),
     ]);
     const cardById = new Map(cards.map((c) => [c.id, c]));
     const pinnedById = new Map(pinned.map((v) => [v.id, v]));

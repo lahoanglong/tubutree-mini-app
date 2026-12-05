@@ -742,6 +742,19 @@ export class MerchantService {
     if (!pancakePrice && salePrice != null && (touchesPrice ? salePrice >= basePrice : salePrice > basePrice)) {
       throw new BadRequestException(SALE_PRICE_NOT_BELOW_BASE);
     }
+    // Món đang hoặc sắp có suất Giờ vàng: đổi giá đang bán làm lệch mức giảm admin đã duyệt (giá nền tăng thì suất giảm quá sâu, hạ thì hết rẻ hơn).
+    // Chỉ chặn khi giá thật sự đổi; gửi lại đúng giá cũ cùng tồn kho thì vẫn lưu.
+    if (!tubuFulfilled && (basePrice !== product.basePrice || salePrice !== product.salePrice)) {
+      const flash = await this.prisma.flashSaleItem.findFirst({
+        where: { variation: { productId: product.id }, flashSale: { isActive: true, endAt: { gt: new Date() } } },
+        select: { id: true, flashSale: { select: { title: true } } },
+      });
+      if (flash) {
+        throw new BadRequestException(
+          `Món này đang nằm trong Giờ vàng "${flash.flashSale.title}" nên chưa đổi giá được. Chờ Giờ vàng kết thúc, hoặc nhờ Tubu gỡ món khỏi Giờ vàng rồi đổi giá.`,
+        );
+      }
+    }
     // Nội dung so sánh là bản sửa đang chờ (nếu có): sửa tiếp thì gộp vào bản chờ chứ không bắt đầu lại từ nội dung đang bán.
     const draft = product.editDraft;
     const baseline = contentOf(draft ?? product);

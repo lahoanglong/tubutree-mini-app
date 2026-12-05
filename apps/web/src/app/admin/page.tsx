@@ -4024,6 +4024,11 @@ function FlashSaleItemsPanel({ sale, ended }: { sale: AdminFlashSaleSummary; end
                   · khách chưa thấy ({variationLabels.map.get(it.variationId)?.hiddenFromCustomers})
                 </span>
               ) : null}
+              {it.customerHiddenReason ? (
+                <span data-testid="flash-item-price-hidden" className="ml-1 text-amber-700">
+                  · không hiện ở dải Giờ vàng ({it.customerHiddenReason})
+                </span>
+              ) : null}
             </span>
             <FlashItemOrder key={`${it.id}:${it.sortOrder ?? 0}`} itemId={it.id} sortOrder={it.sortOrder} label={variationLabels.labelFor(it.variationId)} onSaved={() => void refresh()} />
             <button

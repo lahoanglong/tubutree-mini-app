@@ -14,7 +14,8 @@ import { CARD_PRODUCT_SELECT, CARD_VARIATION_SELECT, cardInStock, withCoverImage
 import { returnedByVariation, type DeliveredItemRow } from './sold-returns';
 import { SOLD_EXTERNAL_AUDIT_ACTION, SOLD_EXTERNAL_MAX, jumpOf, type HeldSoldChange, type SoldJump, type SoldSourceRow } from './sold-external-guard';
 import { VARIATION_ORDER_BY, cardPriceWithFlash, cardPrices, sortVariationsByPrice, type FlashOffer } from './variation-order';
-import { activeFlashWhere, isStillDiscounted } from '../flash-sale/flash-active';
+import { activeFlashWhere } from '../flash-sale/flash-active';
+import { flashHiddenReason, readFlashBoundsOrDefault } from '../flash-sale/flash-hidden';
 import { PrismaService } from '../../prisma/prisma.service';
 import { paginated, skipTake } from '../../common/pagination';
 import { ProductQuery } from './dto/product-query.dto';
@@ -701,8 +702,9 @@ export class CatalogService {
       },
     });
     const byProduct = new Map<string, FlashOffer[]>();
+    const bounds = await readFlashBoundsOrDefault(this.config);
     for (const r of rows) {
-      if (r.soldCount >= r.quota || !isStillDiscounted(r)) continue;
+      if (r.soldCount >= r.quota || flashHiddenReason(r, bounds) !== null) continue;
       const list = byProduct.get(r.variation.productId) ?? [];
       list.push({ variationId: r.variationId, flashPrice: r.flashPrice, retailPrice: r.variation.retailPrice, salePrice: r.variation.salePrice });
       byProduct.set(r.variation.productId, list);

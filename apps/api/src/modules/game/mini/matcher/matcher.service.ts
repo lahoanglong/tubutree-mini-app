@@ -8,7 +8,8 @@ import { channelProductWhere } from '../../../catalog/miniapp-restricted';
 import { SELLABLE_VARIATION_WHERE } from '../../../cart/sellable';
 import { withCoverImages } from '../../../catalog/card-select';
 import { VARIATION_ORDER_BY, cardPriceWithFlash, cardPrices, type FlashOffer } from '../../../catalog/variation-order';
-import { activeFlashWhere, isStillDiscounted } from '../../../flash-sale/flash-active';
+import { activeFlashWhere } from '../../../flash-sale/flash-active';
+import { flashHiddenReason, readFlashBounds } from '../../../flash-sale/flash-hidden';
 import { publicProductThumb } from '../../../../common/public-image';
 import { isRealUser } from '../../../../common/real-user';
 import { vnDateKey } from '../../../../common/vn-time';
@@ -199,8 +200,9 @@ export class MatcherService {
       select: { flashPrice: true, soldCount: true, quota: true, variationId: true, variation: { select: { productId: true, retailPrice: true, salePrice: true } } },
     });
     const offers = new Map<string, FlashOffer[]>();
+    const bounds = await readFlashBounds(this.config);
     for (const r of flashRows) {
-      if (r.soldCount >= r.quota || !isStillDiscounted(r)) continue;
+      if (r.soldCount >= r.quota || flashHiddenReason(r, bounds) !== null) continue;
       const list = offers.get(r.variation.productId) ?? [];
       list.push({ variationId: r.variationId, flashPrice: r.flashPrice, retailPrice: r.variation.retailPrice, salePrice: r.variation.salePrice });
       offers.set(r.variation.productId, list);

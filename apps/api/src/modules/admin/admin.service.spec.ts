@@ -103,6 +103,7 @@ function makePrisma(over: Record<string, unknown> = {}) {
     order: { findUniqueOrThrow: jest.fn(), findMany: jest.fn().mockResolvedValue([]) },
     orderStatusHistory: { findMany: jest.fn().mockResolvedValue([]) },
     userAdminEvent: { create: jest.fn().mockResolvedValue({}) },
+    flashSaleItem: { findMany: jest.fn().mockResolvedValue([]) },
     $executeRaw: jest.fn().mockResolvedValue(0),
     // Liên kết "Tubu giao hộ" đọc lại gian hàng (FOR SHARE) để từ chối gian hàng không còn là đối tác.
     $queryRaw: jest.fn().mockResolvedValue([{ type: 'MERCHANT', isPartner: true, title: 'Gian hàng IT' }]),
@@ -2303,6 +2304,48 @@ describe('AdminService.listPendingMerchantProducts & reviewMerchantProduct', () 
     (prisma as unknown as { $transaction: jest.Mock }).$transaction = jest.fn((cb: (tx: unknown) => unknown) => cb(prisma));
     const res = await mkAdmin(prisma).reviewMerchantProduct('admin-1', 'p1', true);
     expect(res.approvalStatus).toBe('APPROVED');
+  });
+
+  describe('W418b: duyệt món chạy lại luật giá Giờ vàng cho suất đang hoặc sắp mở', () => {
+    const flashItem = (flashPrice: number, retailPrice: number, salePrice: number | null = null) => ({
+      id: 'fi1', flashPrice, variation: { retailPrice, salePrice }, flashSale: { title: 'Giờ vàng 12h' },
+    });
+    const setup = (items: unknown[], cfg = config) => {
+      const product = { id: 'p1', name: 'Nước giặt', approvalStatus: 'PENDING_REVIEW', thumbnail: null, images: [] };
+      const findMany = jest.fn().mockResolvedValue(items);
+      const prisma = makePrisma({
+        product: {
+          findUnique: jest.fn().mockResolvedValue(product),
+          findUniqueOrThrow: jest.fn().mockResolvedValue({ ...product, approvalStatus: 'APPROVED' }),
+          updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+        },
+        flashSaleItem: { findMany },
+      });
+      (prisma as unknown as { $transaction: jest.Mock }).$transaction = jest.fn((cb: (tx: unknown) => unknown) => cb(prisma));
+      return { svc: mkAdmin(prisma, { config: cfg }), findMany };
+    };
+
+    it('suất mở hoặc sắp mở vẫn hợp lệ → duyệt được, truy vấn chỉ đợt chưa kết thúc của món này', async () => {
+      const { svc, findMany } = setup([flashItem(80_000, 100_000)]);
+      await expect(svc.reviewMerchantProduct('admin-1', 'p1', true)).resolves.toMatchObject({ approvalStatus: 'APPROVED' });
+      const where = findMany.mock.calls[0]![0].where;
+      expect(where.variation).toEqual({ productId: 'p1' });
+      expect(where.flashSale.endAt.gt).toBeInstanceOf(Date);
+    });
+    it('giá Giờ vàng không còn rẻ hơn giá đang bán → 400 nêu tên đợt, món không được duyệt', async () => {
+      const { svc } = setup([flashItem(100_000, 100_000)]);
+      await expect(svc.reviewMerchantProduct('admin-1', 'p1', true)).rejects.toThrow(/Giờ vàng 12h/);
+    });
+    it('mức giảm ngoài khung cấu hình → 400', async () => {
+      const cfg = { get: jest.fn(async (k: string, fb?: unknown) => (k === 'flashsale.min_discount_pct' ? 0.1 : fb)) } as unknown as SystemConfigService;
+      const { svc } = setup([flashItem(95_000, 100_000)], cfg);
+      await expect(svc.reviewMerchantProduct('admin-1', 'p1', true)).rejects.toBeInstanceOf(BadRequestException);
+    });
+    it('từ chối món không chạy luật này (không đọc suất Giờ vàng)', async () => {
+      const { svc, findMany } = setup([flashItem(100_000, 100_000)]);
+      await svc.reviewMerchantProduct('admin-1', 'p1', false, 'x').catch(() => undefined);
+      expect(findMany).not.toHaveBeenCalled();
+    });
   });
 
   describe('duyệt lần đầu sản phẩm đối tác: thumbnail data URL thành đường dẫn khi ảnh bắt đầu được phát (D3)', () => {

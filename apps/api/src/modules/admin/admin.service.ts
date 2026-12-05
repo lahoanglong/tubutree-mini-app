@@ -109,6 +109,7 @@ import { activeRemovals, matchOf, reviewIdsWithRemovals, suspectReviewIds, type 
 import { maskPhone, maskPhoneKeepLast3, maskVnPhonesInText } from '../../common/mask-pii';
 import { staffNoteViews } from './order-staff-note.service';
 import { flashAddBlock } from '../flash-sale/flash-sale-messages';
+import { flashHiddenReason, readFlashBounds } from '../flash-sale/flash-hidden';
 import { variationHiddenReason } from '../cart/sellable';
 import { isStaffOwnOrder } from '../../common/staff-own-order';
 import { invoiceIssuedDedupeKey, vatInvoiceUrlError } from '../../common/vat-invoice-url';
@@ -2567,6 +2568,25 @@ export class AdminService {
   }
 
   /**
+   * Duyệt món lần đầu (giá có thể vừa đổi sang biến thể Pancake) chạy lại luật giá cho các suất Giờ vàng đang hoặc sắp mở của món:
+   * suất đã lệch khung thì không duyệt, rollback cả lần duyệt, để admin sửa hoặc gỡ suất trước (W418b).
+   */
+  private async assertFlashRulesOnApproval(tx: Pick<Prisma.TransactionClient, 'flashSaleItem'>, productId: string): Promise<void> {
+    const items = await tx.flashSaleItem.findMany({
+      where: { variation: { productId }, flashSale: { isActive: true, endAt: { gt: new Date() } } },
+      select: { id: true, flashPrice: true, variation: { select: { retailPrice: true, salePrice: true } }, flashSale: { select: { title: true } } },
+    });
+    if (items.length === 0) return;
+    const bounds = await readFlashBounds(this.config);
+    const bad = items.find((it) => flashHiddenReason(it, bounds) !== null);
+    if (bad) {
+      throw new BadRequestException(
+        `Món có suất trong Giờ vàng "${bad.flashSale.title}" nhưng giá hiện tại không còn khớp mức giảm: ${flashHiddenReason(bad, bounds)} Sửa hoặc gỡ suất đó rồi duyệt lại.`,
+      );
+    }
+  }
+
+  /**
    * Duyệt/từ chối một dòng ở màn "Duyệt SP đối tác". Dòng "Bản sửa chờ duyệt" mang `editVersion` (lần sửa gần nhất admin đã xem)
    * và chỉ xử lý được đúng bản đó: bản đã bị admin khác xử lý, đối tác sửa tiếp hoặc sửa lại về nội dung đang bán đều trả 400 chứ
    * không bao giờ rơi sang duyệt cả sản phẩm — sản phẩm đang bán không thể bị từ chối/gỡ Pancake bởi một cú bấm trên dòng đã cũ.
@@ -2644,7 +2664,9 @@ export class AdminService {
         const live = await tx.product.findUniqueOrThrow({ where: { id: productId }, select: { thumbnail: true, images: true } });
         const thumbnail = storedThumbnailOf(productId, live.thumbnail, live.images[0], true);
         if (thumbnail !== live.thumbnail) await tx.product.update({ where: { id: productId }, data: { thumbnail } });
-        return linkTubuFulfilledVariation(tx, product, { adminId, confirmTakeover, takeoverProductId: seenTakeover });
+        const linkedResult = await linkTubuFulfilledVariation(tx, product, { adminId, confirmTakeover, takeoverProductId: seenTakeover });
+        await this.assertFlashRulesOnApproval(tx, productId);
+        return linkedResult;
       }
       // Từ chối đặt approvedAt về null: sản phẩm hết công khai, endpoint ảnh trả 404 cho đường dẫn thumbnail đã ghi lúc còn công khai,
       // màn duyệt sẽ vỡ ảnh nếu đối tác sửa tiếp mà không đổi nội dung (thumbnail không được ghi lại). Trả thumbnail về data URL ảnh đầu.

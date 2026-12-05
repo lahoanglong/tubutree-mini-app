@@ -23,7 +23,7 @@ function make(rows: unknown[]) {
   const findMany = jest.fn().mockResolvedValue(rows);
   const findUnique = jest.fn();
   const prisma = { flashSale: { findMany, findUnique } } as unknown as PrismaService;
-  const service = new FlashSaleService(prisma, {} as SystemConfigService, {} as NotificationsService, {} as LifecycleService);
+  const service = new FlashSaleService(prisma, { get: async (_k: string, fb?: unknown) => fb } as unknown as SystemConfigService, {} as NotificationsService, {} as LifecycleService);
   return { service, findMany, findUnique };
 }
 
@@ -115,8 +115,8 @@ describe('FlashSaleService.listSalesPage (L4-06)', () => {
 describe('FlashSaleService.getSale (mở một đợt, L4-06)', () => {
   it('trả đợt kèm items', async () => {
     const { service, findUnique } = make([]);
-    findUnique.mockResolvedValue({ id: 's1', items: [{ id: 'i1' }] });
-    await expect(service.getSale('s1')).resolves.toMatchObject({ id: 's1', items: [{ id: 'i1' }] });
+    findUnique.mockResolvedValue({ id: 's1', items: [{ id: 'i1', flashPrice: 80, variation: { retailPrice: 100, salePrice: null } }] });
+    await expect(service.getSale('s1')).resolves.toMatchObject({ id: 's1', items: [{ id: 'i1', customerHiddenReason: null }] });
     expect(findUnique.mock.calls[0]![0].include.items.select).toMatchObject({ variationId: true, flashPrice: true, quota: true, soldCount: true });
   });
 
