@@ -218,7 +218,7 @@ export function warehouseOnlyPointsNote(names: readonly string[], warehouseAvail
 
 /** Dòng nhắc ở quầy với món cần xử lý riêng (pin): chỉ dùng lý do nhận thiếu có sẵn, không thêm lý do mới. */
 export const HAZARDOUS_DESK_NOTES = [
-  'Cất riêng vào thùng kín, không lẫn rác khác',
+  'Cất riêng vào thùng kín, không lẫn đồ khác',
   'Pin phồng, chảy nước: không đếm, không giữ, trả khách; lý do nhận thiếu chọn "Hỏng"',
 ] as const;
 
@@ -273,16 +273,16 @@ export const HOME_PICKUP_BATTERY_TEXT =
 export const homePickupCopy = {
   createButton: 'Tạo đơn thu gom',
   creating: 'Đang tạo…',
-  addressTitle: 'Địa chỉ lấy rác',
+  addressTitle: 'Địa chỉ lấy đồ tái chế',
   addressAdd: 'Thêm địa chỉ',
-  addressEmpty: 'Bạn chưa có địa chỉ nào, thêm địa chỉ để shipper tới lấy rác',
+  addressEmpty: 'Bạn chưa có địa chỉ nào, thêm địa chỉ để shipper tới lấy đồ tái chế',
   addressFix: 'Sửa địa chỉ này',
   addressNotOk: 'Chưa giao được tới địa chỉ này, bạn kiểm tra lại giúp Tubu nhé',
   addressLoadFailed: 'Chưa tải được sổ địa chỉ',
   addressLoading: 'Đang tải địa chỉ…',
   retry: 'Thử lại',
   addressDefault: 'Mặc định',
-  weightTitle: 'Số kg rác ước tính',
+  weightTitle: 'Số kg đồ tái chế ước tính',
   feeLabel: 'Phí shipper thu gom tận nơi',
   estimatedTag: 'Ước tính',
   payFree: 'Phí ship 0đ',
@@ -294,17 +294,17 @@ export const homePickupCopy = {
   estimate: (points: string) => `Điểm tạm tính ${points} điểm`,
   quoteLoading: 'Đang tính phí ship…',
   quoteFailed: 'Chưa tính được phí ship, bạn thử lại nhé',
-  needAddress: 'Chọn địa chỉ lấy rác để tạo đơn thu gom',
+  needAddress: 'Chọn địa chỉ lấy đồ tái chế để tạo đơn thu gom',
   needConsent: 'Tick ô đồng ý ở trên để tạo đơn thu gom',
   minPoints: (min: string) => `Tối thiểu ${min} điểm ước tính`,
   feeShort: {
-    feeRowLabel: 'Phí lấy rác',
+    feeRowLabel: 'Phí lấy tận nơi',
     pointsRowLabel: 'Trừ Điểm Xanh',
     pointsDeductValue: (points: string) => `−${points} điểm`,
     shortRowLabel: 'Còn thiếu',
     attachTitle: 'Gửi kèm đơn mua kế tiếp',
     attachBadge: 'Khuyên dùng',
-    attachSub: 'Miễn phí lấy rác 100%. Shipper giao đơn nhận rác. Giữ 7 ngày.',
+    attachSub: 'Miễn phí lấy 100%. Shipper giao đơn và nhận đồ tái chế. Giữ 7 ngày.',
     attachOpenExisting: 'Xem yêu cầu gửi kèm đang mở',
     walletTitle: (amount: string) => `Trả ${amount} bằng Ví Tubu`,
     walletEnoughSub: (balance: string) => `Số dư ${balance} · Hoàn về ví nếu huỷ hoặc bưu tá không lấy được`,
@@ -312,13 +312,13 @@ export const homePickupCopy = {
     bankTitle: (amount: string) => `Chuyển khoản VietQR ${amount}`,
     bankSub: 'Hoàn về Ví Tubu nếu huỷ hoặc bưu tá không lấy được',
     dropOffLink: 'Mang tới điểm thu gom (miễn phí)',
-    paymentGroupAria: 'Chọn cách trả phần phí lấy rác còn thiếu',
+    paymentGroupAria: 'Chọn cách trả phần phí lấy tận nơi còn thiếu',
     ctaPick: 'Chọn cách trả phí',
-    ctaWallet: (amount: string) => `Trả ${amount} từ Ví và đặt lấy rác`,
+    ctaWallet: (amount: string) => `Trả ${amount} từ Ví và đặt lấy tận nơi`,
     ctaBank: 'Tạo yêu cầu và chuyển khoản',
   },
   detail: {
-    address: 'Địa chỉ lấy rác',
+    address: 'Địa chỉ lấy đồ tái chế',
     weight: 'Cân nặng ước tính',
     fee: 'Phí shipper',
     pointsUsed: 'Đã trừ Điểm Xanh',
@@ -336,13 +336,13 @@ export const homePickupCopy = {
       if (refundPoints && refundCash) tail = ` ${refundPoints} điểm và ${refundCash} phí đã trả sẽ được hoàn về tài khoản & Ví Tubu.`;
       else if (refundPoints) tail = ` ${refundPoints} điểm đã trừ phí ship sẽ được hoàn lại.`;
       else if (refundCash) tail = ` ${refundCash} phí đã trả sẽ được hoàn về Ví Tubu.`;
-      return `Bưu tá sẽ không tới lấy rác của đơn ${code} nữa.${tail}`;
+      return `Bưu tá sẽ không tới lấy đồ tái chế của đơn ${code} nữa.${tail}`;
     },
     cancelDoneRefund: (points: string) => `Đã huỷ đơn thu gom, hoàn ${points} điểm`,
     cancelDoneRefundCash: (points: string | null, cash: string) =>
       points ? `Đã huỷ đơn thu gom, hoàn ${points} điểm và ${cash} về Ví` : `Đã huỷ đơn thu gom, hoàn ${cash} về Ví`,
-    qrTitle: 'Chuyển khoản phí lấy rác',
-    qrHint: 'Kế toán xác nhận xong thì đơn thu gom tự tạo. Huỷ hoặc bưu tá không lấy được rác: hoàn phí về Ví Tubu.',
+    qrTitle: 'Chuyển khoản phí lấy tận nơi',
+    qrHint: 'Kế toán xác nhận xong thì đơn thu gom tự tạo. Huỷ hoặc bưu tá không lấy được đồ: hoàn phí về Ví Tubu.',
     qrBankLabel: 'Ngân hàng',
     qrAccountLabel: 'Số tài khoản',
     qrHolderLabel: 'Chủ tài khoản',

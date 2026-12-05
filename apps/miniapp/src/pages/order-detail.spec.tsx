@@ -971,11 +971,11 @@ describe('OrderDetailPage — dòng yêu cầu thu rác (§12.2)', () => {
     expect(mocks.getWasteRequestByOrder).not.toHaveBeenCalled();
     expect(screen.queryByText(/Yêu cầu thu rác/)).toBeNull();
   });
-  it('đơn thu kèm → dòng "Yêu cầu thu rác TR-…" dẫn tới trang theo dõi', async () => {
+  it('đơn thu kèm → dòng "Yêu cầu thu đồ tái chế TR-…" dẫn tới trang theo dõi', async () => {
     mocks.fetchOrder.mockResolvedValue({ ...ORDER, hasRecyclingPickup: true, recyclingNote: 'TR-PICK1: 12 thùng' });
     mocks.getWasteRequestByOrder.mockResolvedValue(makeRequestDetail({ id: 'req-p', code: 'TR-PICK1', method: 'PICKUP', orderCode: 'TT001', orderId: 'o1' }));
     renderPage();
-    fireEvent.click(await screen.findByRole('button', { name: /Yêu cầu thu rác TR-PICK1/ }));
+    fireEvent.click(await screen.findByRole('button', { name: /Yêu cầu thu đồ tái chế TR-PICK1/ }));
     expect(mocks.getWasteRequestByOrder).toHaveBeenCalledWith('o1');
     expect(mocks.navigate).toHaveBeenCalledWith('/recycle/r/req-p');
   });
@@ -993,7 +993,8 @@ describe('OrderDetailPage — dòng yêu cầu thu rác (§12.2)', () => {
     const { container } = renderPage();
     await screen.findByText('TT001');
     expect(container.querySelector('#order-recycling')).toBeNull();
-    expect(container.textContent).not.toMatch(/tài trợ 100% phí thu gom|Vật dụng gửi|tái chế/);
+    // Dòng "Yêu cầu thu đồ tái chế TR-…" (§12.2) có chữ tái chế: bỏ nó ra trước khi tìm khối cũ.
+    expect((container.textContent ?? '').replace(/Yêu cầu thu đồ tái chế/g, '')).not.toMatch(/tài trợ 100% phí thu gom|Vật dụng gửi|tái chế/);
     expect(within(screen.getByTestId('order-shipping')).getByText('BE123456')).toBeInTheDocument();
   });
 });

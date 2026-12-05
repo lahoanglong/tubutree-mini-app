@@ -1891,7 +1891,7 @@ describe('CheckoutPage — Đổi rác kèm đơn và quà 0đ (W168)', () => {
     expect(within(sheet).getAllByText(note)).toHaveLength(1);
     expect(sheet.querySelector('[data-blocked="true"]')).not.toBeNull();
     expect(within(sheet).getByRole('progressbar', { name: 'Dự kiến 0 / 3.000 điểm' })).toBeInTheDocument();
-    expect(screen.getByText('Chọn ít nhất một món rác')).toBeInTheDocument();
+    expect(screen.getByText('Chọn ít nhất một món tái chế')).toBeInTheDocument();
     const done = screen.getByRole('button', { name: 'Xong' });
     expect(done).toBeDisabled();
     // Chip kg chỉ tới trần theo kiện mua (3 kg), lời nhắc nêu đúng trần.
@@ -1899,7 +1899,7 @@ describe('CheckoutPage — Đổi rác kèm đơn và quà 0đ (W168)', () => {
     expect(within(sheet).queryByRole('button', { name: '5 kg' })).toBeNull();
     expect(within(sheet).getByText(/tối đa 3 kg theo kiện mua/)).toBeInTheDocument();
     await chooseThreeBottles();
-    expect(screen.queryByText('Chọn ít nhất một món rác')).toBeNull();
+    expect(screen.queryByText('Chọn ít nhất một món tái chế')).toBeNull();
     expect(within(sheet).getByRole('progressbar', { name: 'Dự kiến 3.000 / 3.000 điểm' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Xong' })).not.toBeDisabled();
   });

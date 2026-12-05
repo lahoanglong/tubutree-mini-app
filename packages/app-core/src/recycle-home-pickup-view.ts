@@ -207,7 +207,7 @@ export function homePickupShortStatus(r: StatusFacts): string | null {
   const g = r.homePickup?.gomdonStatus ?? null;
   if (r.status === 'EXPIRED') {
     if (r.closeReason === 'FEE_UNPAID') return 'Quá hạn chuyển khoản phí';
-    return g === '10' ? 'Bưu tá chưa lấy được rác' : null;
+    return g === '10' ? 'Bưu tá chưa lấy được đồ' : null;
   }
   if (r.status !== 'OPEN' && r.status !== 'IN_TRANSIT') return null;
   if (r.status === 'OPEN' && r.homePickup?.shipFeeCashMethod === 'BANK_TRANSFER' && r.homePickup.shipFeeCashPaid === false) {
@@ -215,14 +215,14 @@ export function homePickupShortStatus(r: StatusFacts): string | null {
   }
   switch (g) {
     case '3':
-      return 'Bưu tá đã lấy rác';
+      return 'Bưu tá đã lấy đồ';
     case '4':
     case '5':
       return 'Đang về kho Tubu';
     case '7':
       return 'Đã giao tới kho Tubu';
     case '10':
-      return 'Bưu tá chưa lấy được rác';
+      return 'Bưu tá chưa lấy được đồ';
     case '6':
     case '8':
     case '9':
@@ -231,7 +231,7 @@ export function homePickupShortStatus(r: StatusFacts): string | null {
     case 'NEEDS_MANUAL_CHECK':
       return 'Tubu đang xử lý vận đơn';
     default:
-      return r.status === 'IN_TRANSIT' ? 'Đang về kho Tubu' : 'Chờ bưu tá tới lấy rác';
+      return r.status === 'IN_TRANSIT' ? 'Đang về kho Tubu' : 'Chờ bưu tá tới lấy đồ';
   }
 }
 
@@ -302,10 +302,10 @@ export function homePickupListMeta(r: Pick<StatusFacts, 'method'> & { homePickup
  */
 const TIMELINE_ENTRY_STEPS: readonly (readonly [prefix: string, step: number, addsInfo: boolean])[] = [
   ['Đã tạo đơn', 0, false],
-  ['Bưu tá đã lấy rác', 1, false],
+  ['Bưu tá đã lấy đồ', 1, false],
   ['Đang về kho Tubu', 2, false],
   ['Đã giao tới kho Tubu', 2, true],
-  ['Kho Tubu đã nhận rác', 3, true],
+  ['Kho Tubu đã nhận đồ', 3, true],
   ['Kho đã kiểm nhận', 3, true],
 ];
 

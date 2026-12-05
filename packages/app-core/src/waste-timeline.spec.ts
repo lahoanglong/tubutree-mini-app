@@ -6,7 +6,7 @@ describe('TIMELINE_STEPS', () => {
     expect(TIMELINE_STEPS.MAIL_IN).toEqual(['Gửi kiện', 'Vận chuyển', 'Đã nhận ở kho', 'Cộng điểm']);
     expect(TIMELINE_STEPS.DROP_OFF).toEqual(['Đã tạo', 'Mang tới điểm', 'Điểm nhận đếm', 'Cộng điểm']);
     expect(TIMELINE_STEPS.PICKUP).toEqual(['Đã tạo', 'Gắn vào đơn', 'Kho nhận, đếm', 'Cộng điểm']);
-    expect(TIMELINE_STEPS.HOME_PICKUP).toEqual(['Đã tạo đơn', 'Bưu tá lấy rác', 'Về kho Tubu', 'Cộng điểm']);
+    expect(TIMELINE_STEPS.HOME_PICKUP).toEqual(['Đã tạo đơn', 'Bưu tá lấy đồ', 'Về kho Tubu', 'Cộng điểm']);
   });
 });
 

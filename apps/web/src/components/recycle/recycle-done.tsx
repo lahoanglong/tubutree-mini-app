@@ -45,7 +45,7 @@ export function RecycleDone({ id }: { id: string }) {
   const r = q.data;
   const notDone = !!r && r.status !== 'COMPLETED';
 
-  // Yêu cầu đã xong: bấm "Đổi thêm rác" phải vào bước 1, không bị cờ "vừa gửi" đưa về trang Đổi rác.
+  // Yêu cầu đã xong: bấm "Đổi thêm đồ tái chế" phải vào bước 1, không bị cờ "vừa gửi" đưa về trang Đổi rác.
   useEffect(() => clearSubmitted(), []);
 
   useEffect(() => {
@@ -104,7 +104,7 @@ export function RecycleDone({ id }: { id: string }) {
           Đổi quà ngay
         </Link>
         <Link href="/doi-rac/tao" className={`${skin.btnSecondary} w-full`}>
-          Đổi thêm rác
+          Đổi thêm đồ tái chế
         </Link>
       </div>
     </Shell>

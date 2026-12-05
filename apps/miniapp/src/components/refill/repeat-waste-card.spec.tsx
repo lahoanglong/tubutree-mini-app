@@ -102,7 +102,7 @@ describe('Mini RepeatWasteCard: "Gửi lại như lần trước" (waste.repeat_
     expect(JSON.stringify(opts)).not.toMatch(/consent/i);
   });
 
-  it('loại rác nay ngừng nhận và cách gửi lần trước đã tắt: bỏ phần đó, nói ở đúng bước', async () => {
+  it('loại đồ tái chế nay ngừng nhận và cách gửi lần trước đã tắt: bỏ phần đó, nói ở đúng bước', async () => {
     renderCard([item('i1'), item('i2'), item('i3', 'COMING_SOON')], ['MAIL_IN']);
     fireEvent.click(screen.getByText('Gửi lại'));
     await waitFor(() => expect(mocks.navigate).toHaveBeenCalledTimes(1));
@@ -110,7 +110,7 @@ describe('Mini RepeatWasteCard: "Gửi lại như lần trước" (waste.repeat_
     expect(draft.lines).toEqual({ i1: 5, i2: 3 });
     expect(draft.method).toBeNull();
     expect(draft.pointId).toBeNull();
-    expect(draft.repeat).toEqual({ items: 'Đã bỏ 1 loại rác nay không còn nhận', method: 'Cách gửi hoặc điểm nhận lần trước nay tạm đóng, bạn chọn lại nhé' });
+    expect(draft.repeat).toEqual({ items: 'Đã bỏ 1 loại đồ tái chế nay không còn nhận', method: 'Cách gửi hoặc điểm nhận lần trước nay tạm đóng, bạn chọn lại nhé' });
   });
 
   it('không tải được yêu cầu cũ: báo lỗi, không chuyển trang, bấm lại được', async () => {

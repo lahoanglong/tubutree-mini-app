@@ -325,7 +325,7 @@ describe('Shipper lấy tận nhà: sổ địa chỉ', () => {
     atStep2();
     renderPage();
     expect(await screen.findByText(/Bạn chưa có địa chỉ nào/)).toBeInTheDocument();
-    expect(screen.getByText('Chọn địa chỉ lấy rác để tạo đơn thu gom')).toBeInTheDocument();
+    expect(screen.getByText('Chọn địa chỉ lấy đồ tái chế để tạo đơn thu gom')).toBeInTheDocument();
     expect(mocks.getWastePickupQuote).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button', { name: 'Thêm địa chỉ' }));
     expect(screen.getByTestId('address-form')).toHaveAttribute('data-mode', 'add');
@@ -456,7 +456,7 @@ describe('Shipper lấy tận nhà: tạo đơn thu gom', () => {
     expect(screen.getByTestId('home-pickup-pay')).toHaveTextContent('Điểm Xanh dùng được 40.000 · sẽ trừ 25.000 điểm');
   });
 
-  it('W178 thiếu Điểm Xanh (NEED_FEE_PAYMENT): hiện "Miễn phí lấy rác 100%", một chạm đổi sang PICKUP / DROP_OFF giữ nguyên món, và trả phần thiếu bằng Ví Tubu', async () => {
+  it('W178 thiếu Điểm Xanh (NEED_FEE_PAYMENT): hiện "Miễn phí lấy 100%", một chạm đổi sang PICKUP / DROP_OFF giữ nguyên món, và trả phần thiếu bằng Ví Tubu', async () => {
     mocks.getWastePickupQuote.mockResolvedValue(
       short({
         pointsAvailable: 8_000,
@@ -474,7 +474,7 @@ describe('Shipper lấy tận nhà: tạo đơn thu gom', () => {
     atStep2();
     const { unmount } = renderPage();
     const block = await screen.findByTestId('home-pickup-fee-short');
-    expect(block).toHaveTextContent('Miễn phí lấy rác 100%');
+    expect(block).toHaveTextContent('Miễn phí lấy 100%');
     expect(block).toHaveTextContent('Khuyên dùng');
     expect(screen.getByTestId('home-pickup-cash-due')).toHaveTextContent('17.000đ');
     (await consentBox()).click();
@@ -483,9 +483,9 @@ describe('Shipper lấy tận nhà: tạo đơn thu gom', () => {
     const pickBtn = await screen.findByRole('button', { name: 'Chọn cách trả phí' });
     expect(pickBtn).toBeDisabled();
 
-    // Chọn trả bằng Ví -> nhãn nút đổi thành "Trả 17.000đ từ Ví và đặt lấy rác", gửi kèm shipFeePayment + expectedCashVnd
+    // Chọn trả bằng Ví -> nhãn nút đổi thành "Trả 17.000đ từ Ví và đặt lấy tận nơi", gửi kèm shipFeePayment + expectedCashVnd
     fireEvent.click(screen.getByRole('radio', { name: /Trả 17.000đ bằng Ví Tubu/ }));
-    const payBtn = await screen.findByRole('button', { name: 'Trả 17.000đ từ Ví và đặt lấy rác' });
+    const payBtn = await screen.findByRole('button', { name: 'Trả 17.000đ từ Ví và đặt lấy tận nơi' });
     await waitFor(() => expect(payBtn).toBeEnabled());
     fireEvent.click(payBtn);
     await waitFor(() =>

@@ -288,7 +288,7 @@ describe('Shipper lấy tận nhà (web): sổ địa chỉ', () => {
     atStep2();
     const c = await mount();
     expect(c.textContent).toContain('Bạn chưa có địa chỉ nào');
-    expect(c.textContent).toContain('Chọn địa chỉ lấy rác để tạo đơn thu gom');
+    expect(c.textContent).toContain('Chọn địa chỉ lấy đồ tái chế để tạo đơn thu gom');
     expect(quoteCalls()).toHaveLength(0);
     expect(createBtn(c).disabled).toBe(true);
     click(byText(c, 'button', 'Thêm địa chỉ'));
@@ -399,7 +399,7 @@ describe('Shipper lấy tận nhà (web): tạo đơn thu gom', () => {
     expect(kg(c, '5 kg').getAttribute('aria-pressed')).toBe('true');
   });
 
-  it('W178 thiếu Điểm Xanh (NEED_FEE_PAYMENT): hiện "Miễn phí lấy rác 100%", trả phần thiếu bằng Ví Tubu, hoặc một chạm đổi sang PICKUP giữ nguyên món', async () => {
+  it('W178 thiếu Điểm Xanh (NEED_FEE_PAYMENT): hiện "Miễn phí lấy 100%", trả phần thiếu bằng Ví Tubu, hoặc một chạm đổi sang PICKUP giữ nguyên món', async () => {
     state.quote = () =>
       short({
         pointsAvailable: 8_000,
@@ -416,7 +416,7 @@ describe('Shipper lấy tận nhà (web): tạo đơn thu gom', () => {
     atStep2();
     let c = await mount();
     const block = testid(c, 'home-pickup-fee-short')!;
-    expect(block.textContent).toContain('Miễn phí lấy rác 100%');
+    expect(block.textContent).toContain('Miễn phí lấy 100%');
     expect(block.textContent).toContain('Khuyên dùng');
     expect(testid(c, 'home-pickup-cash-due')?.textContent).toBe('17.000đ');
     click(check(c));
@@ -427,7 +427,7 @@ describe('Shipper lấy tận nhà (web): tạo đơn thu gom', () => {
 
     click(c.querySelector('[data-testid="fee-path-wallet"]'));
     await flush(3);
-    const payBtn = byText(bar(c), 'button', 'Trả 17.000đ từ Ví và đặt lấy rác') as HTMLButtonElement;
+    const payBtn = byText(bar(c), 'button', 'Trả 17.000đ từ Ví và đặt lấy tận nơi') as HTMLButtonElement;
     expect(payBtn.disabled).toBe(false);
     click(payBtn);
     await flush(10);

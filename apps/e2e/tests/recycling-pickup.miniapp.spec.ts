@@ -14,7 +14,7 @@ import { mockWasteCustomer, wasteDetail, wastePoint } from './support/waste-mock
  *   - Phiếu PICKUP đang mở của khách (`existingRequest` ở GET /checkout/pickup-options) được chọn sẵn trong tấm;
  *     "Đổi món" hoặc chưa có phiếu thì khách chọn món + kg ngay trong tấm (không còn dòng dẫn sang /recycle/new).
  *   - Thân báo giá và POST /checkout/place-order mang `wasteRequestId` HOẶC `inlinePickup`, kèm `returnWeightGrams`.
- *   - apps/miniapp/src/pages/order-detail.tsx: dòng "Yêu cầu thu rác TR-…" dẫn tới trang theo dõi yêu cầu.
+ *   - apps/miniapp/src/pages/order-detail.tsx: dòng "Yêu cầu thu đồ tái chế TR-…" dẫn tới trang theo dõi yêu cầu.
  *
  * Báo giá do spec tự trả (checkoutQuote nhận lựa chọn rồi báo miễn phí giao), vì thẻ đọc `pickup` từ báo giá chứ không từ cờ cấu hình.
  */
@@ -181,7 +181,7 @@ test.describe('Checkout — Đổi rác kèm đơn', () => {
     await expect(sheet.getByText('1 thùng = 1.000 điểm')).toBeVisible();
     await expect(sheet.getByText(/Pin cũ cần xử lý an toàn riêng/)).toHaveCount(1);
     const done = page.getByRole('button', { name: 'Xong', exact: true });
-    await expect(page.getByText('Chọn ít nhất một món rác')).toBeVisible();
+    await expect(page.getByText('Chọn ít nhất một món tái chế')).toBeVisible();
     await expect(done).toBeDisabled();
 
     const plus = sheet.getByRole('button', { name: 'Tăng số lượng Thùng carton cũ' });
@@ -257,7 +257,7 @@ test.describe('Checkout — Đổi rác kèm đơn', () => {
 
   test('server báo phiếu thu rác đã hết hạn (409): hiện câu cập nhật của Tubu, tải lại danh sách món, không sang màn đơn thành công', async ({ page, api }) => {
     setup(api);
-    api.post('/checkout/place-order', () => reply(409, { statusCode: 409, message: 'Yêu cầu thu rác đã hết hạn hoặc đã huỷ' }));
+    api.post('/checkout/place-order', () => reply(409, { statusCode: 409, message: 'Yêu cầu thu đồ tái chế đã hết hạn hoặc đã huỷ' }));
     await page.goto('/checkout');
     await expect(page.getByRole('button', { name: PLACE_BTN })).toBeEnabled({ timeout: 15_000 });
 
@@ -284,7 +284,7 @@ test.describe('Chi tiết đơn — yêu cầu thu rác gắn kèm', () => {
     api.get('/orders/:code', makeOrder({ code: 'TUBU-PK-1', id: 'ord-pk-1', status: 'CONFIRMED', hasRecyclingPickup: true }));
     api.get('/waste/requests/by-order/:orderId', { ...PICKUP, orderId: 'ord-pk-1', orderCode: 'TUBU-PK-1' });
     await page.goto('/order/TUBU-PK-1');
-    await page.getByRole('button', { name: /Yêu cầu thu rác TR-PK9MV/ }).click();
+    await page.getByRole('button', { name: /Yêu cầu thu đồ tái chế TR-PK9MV/ }).click();
     await expect(page).toHaveURL(/\/recycle\/r\/wr-pk-1/);
   });
 
@@ -311,7 +311,7 @@ test.describe('W178 — Shipper lấy tận nhà khi thiếu Điểm Xanh', () =
       pointName: 'Kho Tubu TP.HCM',
       homePickup: {
         gomdonStatus: '1',
-        statusText: 'Đã tạo đơn, chờ bưu tá tới lấy rác',
+        statusText: 'Đã tạo đơn, chờ bưu tá tới lấy đồ',
         shipFeeVnd: 25_000,
         shipFeePointsUsed: 8_000,
         shipFeeCodVnd: 0,
@@ -366,7 +366,7 @@ test.describe('W178 — Shipper lấy tận nhà khi thiếu Điểm Xanh', () =
     await page.getByRole('radio', { name: /Shipper lấy tận nhà/ }).click();
 
     await expect(page.getByTestId('home-pickup-fee-short')).toBeVisible();
-    await expect(page.getByText('Miễn phí lấy rác 100%')).toBeVisible();
+    await expect(page.getByText('Miễn phí lấy 100%')).toBeVisible();
 
     // Path 1: 1 chạm chuyển sang Gửi kèm đơn mua kế tiếp
     await page.getByTestId('fee-path-attach').click();
@@ -377,7 +377,7 @@ test.describe('W178 — Shipper lấy tận nhà khi thiếu Điểm Xanh', () =
     await page.getByRole('radio', { name: /Shipper lấy tận nhà/ }).click();
     await page.getByText('Tôi đồng ý với Thể lệ Đổi rác và để Tubu Tree xử lý yêu cầu này').click();
     await page.getByTestId('fee-path-wallet').click();
-    await page.getByRole('button', { name: 'Trả 17.000đ từ Ví và đặt lấy rác' }).click();
+    await page.getByRole('button', { name: 'Trả 17.000đ từ Ví và đặt lấy tận nơi' }).click();
     await expect(page.getByText('TR-HP178').first()).toBeVisible();
     const [created] = api.callsTo('POST', '/waste/requests');
     expect(created?.body).toMatchObject({

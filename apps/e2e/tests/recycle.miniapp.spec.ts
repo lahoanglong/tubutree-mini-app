@@ -231,7 +231,7 @@ test.describe('Đổi rác lấy quà — khách', () => {
       pointName: 'Kho Tubu TP.HCM',
       homePickup: {
         gomdonStatus: '1',
-        statusText: 'Đã tạo đơn, chờ bưu tá tới lấy rác',
+        statusText: 'Đã tạo đơn, chờ bưu tá tới lấy đồ',
         shipFeeVnd: 25_000,
         shipFeePointsUsed: 8_000,
         shipFeeCodVnd: 0,
@@ -287,7 +287,7 @@ test.describe('Đổi rác lấy quà — khách', () => {
 
     const shortBlock = page.getByTestId('home-pickup-fee-short');
     await expect(shortBlock).toBeVisible();
-    await expect(shortBlock.getByText('Miễn phí lấy rác 100%')).toBeVisible();
+    await expect(shortBlock.getByText('Miễn phí lấy 100%')).toBeVisible();
     await expect(shortBlock.getByText('Khuyên dùng')).toBeVisible();
     await expect(page.getByTestId('home-pickup-cash-due')).toHaveText('17.000đ');
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
@@ -308,7 +308,7 @@ test.describe('Đổi rác lấy quà — khách', () => {
     await page.getByText('Tôi đồng ý với Thể lệ Đổi rác và để Tubu Tree xử lý yêu cầu này').click();
     await expect(page.getByRole('button', { name: 'Chọn cách trả phí' })).toBeDisabled();
     await page.getByTestId('fee-path-wallet').click();
-    const payBtn = page.getByRole('button', { name: 'Trả 17.000đ từ Ví và đặt lấy rác' });
+    const payBtn = page.getByRole('button', { name: 'Trả 17.000đ từ Ví và đặt lấy tận nơi' });
     await expect(payBtn).toBeEnabled();
     await payBtn.click();
 

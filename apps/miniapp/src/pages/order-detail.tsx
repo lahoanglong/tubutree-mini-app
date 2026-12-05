@@ -700,13 +700,13 @@ export default function OrderDetailPage() {
         </Box>
       )}
 
-      {/* ── Yêu cầu thu rác kèm đơn (§12.2) ── */}
+      {/* ── Yêu cầu thu đồ tái chế kèm đơn (§12.2) ── */}
       {wasteReq && (
         <Box id="order-waste-request" mt={2}>
           <ListRow
             icon={<Icon icon={Recycle} tone="brand" />}
-            title={`Yêu cầu thu rác ${wasteReq.code}`}
-            subtitle="Xem tiến độ thu rác kèm đơn"
+            title={`Yêu cầu thu đồ tái chế ${wasteReq.code}`}
+            subtitle="Xem tiến độ thu đồ kèm đơn"
             trailing="chevron"
             onPress={() => navigate(`/recycle/r/${wasteReq.id}`)}
           />

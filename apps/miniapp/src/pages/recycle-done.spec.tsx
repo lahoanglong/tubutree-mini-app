@@ -170,11 +170,11 @@ describe('/recycle/done/:id (§4.7)', () => {
     expect(screen.getByText('Vỏ hộp sữa cần 5 vỏ mới được 1.000 điểm, kho đếm được 3 vỏ')).toBeInTheDocument();
     expect(screen.queryByText(/Đã cộng/)).toBeNull();
   });
-  it('"Đổi quà ngay" → /offers?tab=rewards; "Đổi thêm rác" → /recycle/new', async () => {
+  it('"Đổi quà ngay" → /offers?tab=rewards; "Đổi thêm đồ tái chế" → /recycle/new', async () => {
     renderPage();
     fireEvent.click(await screen.findByRole('button', { name: 'Đổi quà ngay' }));
     expect(mocks.navigate).toHaveBeenCalledWith('/offers?tab=rewards');
-    fireEvent.click(screen.getByRole('button', { name: 'Đổi thêm rác' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Đổi thêm đồ tái chế' }));
     expect(mocks.navigate).toHaveBeenCalledWith('/recycle/new');
   });
   it('một PageHeader, không lồng nút', async () => {

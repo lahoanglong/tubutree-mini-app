@@ -204,7 +204,7 @@ describe('/recycle/requests (§4.6, §16.1)', () => {
       renderPage();
       const row = await screen.findByRole('button', { name: /TR-HOME1/ });
       expect(row).toHaveTextContent('Shipper lấy tận nhà');
-      expect(row).toHaveTextContent('Bưu tá đã lấy rác');
+      expect(row).toHaveTextContent('Bưu tá đã lấy đồ');
       expect(row).toHaveTextContent('Đã dùng 25.000 điểm trừ phí ship');
     });
     it('đơn đã huỷ có điểm hoàn: nói số điểm đã hoàn, không nói đã dùng', async () => {
