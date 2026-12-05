@@ -13,10 +13,16 @@ import { REAL_USER_SQL, REAL_USER_WHERE } from '../../common/real-user';
 import { OWN_RETAIL_SPEND_SQL } from '../orders/own-retail-spend';
 import { COUNTED_ORDER_WHERE } from '../../common/first-order';
 import { voucherCode } from './voucher-code';
+import { normalizePhoneVn, phoneIdentityHash } from '../auth/web-login/phone-otp.rules';
 import { markCronSkipped, TrackCron } from '../../common/cron-run/track-cron';
 import { runExclusive } from '../../common/cron-leader/run-exclusive';
 
 type GrantFailures = { count: number; first?: unknown };
+
+/** Các số (dạng 0xxxxxxxxx, bỏ trùng) nhận ra một người ở voucher chào mừng: số lưu trên tài khoản + số Zalo vừa trả về (có thể không lưu được). */
+function welcomePhones(...raw: Array<string | null | undefined>): string[] {
+  return [...new Set(raw.map((p) => normalizePhoneVn(p)).filter((p): p is string => p !== null))];
+}
 
 export type CronBatchResult = { skipped: 'RUNNING' | 'LOCKED' | 'ERROR' } | { granted: number; scanned: number };
 
@@ -77,11 +83,14 @@ export class VouchersService {
     /** Hạn cố định thay cho now + validDays. */
     endAt?: Date;
     templateCode: string;
+    /** Chỉ voucher chào mừng: số của khách (đã chuẩn hoá 0xxxxxxxxx) để giữ luật mỗi người một lần. */
+    phones?: string[];
   }): Promise<boolean> {
     // Dùng full userId (không slice 6) để tránh false-skip khi 2 cuid trùng tiền tố.
     const code = voucherCode(opts.reason, opts.userId);
     const existed = await this.prisma.coupon.findUnique({ where: { code } });
     if (existed) return false;
+    if (opts.reason === 'WELCOME' && opts.phones?.length && !(await this.claimWelcomePerson(opts.userId, opts.phones))) return false;
 
     const now = new Date();
     const endAt = opts.endAt ?? new Date(now.getTime() + opts.validDays * 864e5);
@@ -117,6 +126,56 @@ export class VouchersService {
         expires: formatVnDate(endAt),
       });
     return true;
+  }
+
+  /**
+   * Voucher chào mừng mỗi NGƯỜI một lần, không mỗi tài khoản: khách xác minh OTP rồi mở Mini App bằng Zalo (số Zalo trùng số đã xác minh nên
+   * tài khoản Zalo không được lưu số) có hai tài khoản nhưng là một người. Khoá người = băm số (phoneIdentityHash), giữ chỗ bằng
+   * coupon.code @unique nên hai đường cấp chạy song song chỉ một bên thắng. Trả true khi `userId` được cấp.
+   *
+   * - Tài khoản KHÁC cùng số đã có mã chào mừng từ trước (chưa có dòng giữ chỗ): chặn.
+   * - Người thua đua/bị chặn nhận một dòng "đã dùng" mang đúng mã WELCOME-<userId> (lý do WELCOME_DUPLICATE, hết hạn ngay) để grant()
+   *   của cron thấy "đã có mã" và không cấp bù ở giờ sau (tài khoản Zalo không lưu số nên cron không tự nhận ra được).
+   */
+  private async claimWelcomePerson(userId: string, phones: string[]): Promise<boolean> {
+    const others = await this.prisma.user.findMany({ where: { phone: { in: phones }, id: { not: userId } }, select: { id: true } });
+    const received = others.length
+      ? await this.prisma.coupon.findFirst({
+          where: { code: { in: others.map((u) => voucherCode('WELCOME', u.id)) }, scopeMeta: { path: ['reason'], equals: 'WELCOME' } },
+          select: { code: true },
+        })
+      : null;
+    let allowed = !received;
+    if (allowed) {
+      for (const phone of phones) {
+        const claimCode = `WELCOMEP-${phoneIdentityHash(phone)}`.toUpperCase();
+        const holder = await this.createWelcomeMarker(claimCode, { holderUserId: userId, reason: 'WELCOME_PERSON' });
+        if (holder !== null && holder !== userId) {
+          allowed = false;
+          break;
+        }
+      }
+    }
+    if (!allowed) {
+      await this.createWelcomeMarker(voucherCode('WELCOME', userId), { userId, reason: 'WELCOME_DUPLICATE' });
+    }
+    return allowed;
+  }
+
+  /** Tạo dòng đánh dấu hết hạn ngay, không dùng được. Trả null khi vừa tạo, hoặc userId người giữ chỗ trước nếu code đã có. */
+  private async createWelcomeMarker(code: string, scopeMeta: Record<string, string>): Promise<string | null> {
+    const now = new Date();
+    try {
+      await this.prisma.coupon.create({
+        data: { code, type: 'AMOUNT', value: 0, startAt: now, endAt: now, usageLimit: 1, perUserLimit: 1, isActive: false, scope: 'USER_GROUP', scopeMeta },
+      });
+      return null;
+    } catch (err) {
+      if (typeof err !== 'object' || err === null || (err as { code?: string }).code !== 'P2002') throw err;
+      const row = await this.prisma.coupon.findUnique({ where: { code }, select: { scopeMeta: true } });
+      const meta = (row?.scopeMeta ?? {}) as { holderUserId?: string };
+      return meta.holderUserId ?? '';
+    }
   }
 
   /**
@@ -183,13 +242,13 @@ export class VouchersService {
    * `becameRealNow` chỉ cho các đường vừa thành khách thật (tạo tài khoản Zalo mới, tạo tài khoản OTP SĐT mới, nâng cấp từ khách vãng lai): khách vãng lai
    * dùng app quá 24h rồi mới đăng nhập Zalo vẫn nhận mã. Cron không truyền nên giữ nguyên cửa sổ 24h.
    */
-  async grantWelcomeNow(userId: string, opts: { becameRealNow?: boolean } = {}): Promise<boolean> {
+  async grantWelcomeNow(userId: string, opts: { becameRealNow?: boolean; personPhone?: string | null } = {}): Promise<boolean> {
     const eligible = await this.prisma.user.findFirst({
       where: { id: userId, ...this.welcomeWhere(opts.becameRealNow === true) },
-      select: { id: true },
+      select: { id: true, phone: true },
     });
     if (!eligible) return false;
-    return this.grant({ userId, ...(await this.welcomeTerms()) });
+    return this.grant({ userId, ...(await this.welcomeTerms()), phones: welcomePhones(eligible.phone, opts.personPhone) });
   }
 
   /**
@@ -224,12 +283,12 @@ export class VouchersService {
           orderBy: { id: 'asc' }, // khoá cursor ổn định (createdAt có thể trùng nhau hàng loạt)
           take: VouchersService.WELCOME_PAGE,
           ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
-          select: { id: true },
+          select: { id: true, phone: true },
         });
         if (users.length === 0) break;
         scanned += users.length;
         cursor = users[users.length - 1]!.id;
-        granted += await this.grantInChunks('welcomeVouchers', users, (u) => ({ userId: u.id, ...terms }), failures);
+        granted += await this.grantInChunks('welcomeVouchers', users, (u) => ({ userId: u.id, ...terms, phones: welcomePhones(u.phone) }), failures);
         if (users.length < VouchersService.WELCOME_PAGE) break;
       }
       if (granted) this.logger.log(`Welcome vouchers granted: ${granted}/${scanned} user trong cửa sổ 24h.`);

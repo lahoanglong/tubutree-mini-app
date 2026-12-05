@@ -74,11 +74,13 @@ export class AuthService {
    * D2-07a: voucher chào mừng ngay khi tài khoản thật xuất hiện (tạo mới bằng Zalo, tạo mới bằng OTP số điện thoại, hoặc nâng cấp từ khách vãng lai), để lần mở
    * đầu khách đã thấy mã. Lỗi ở đây không được làm rớt đăng nhập: cron mỗi giờ của VouchersService cùng một mã tất định nên vẫn
    * cấp bù trong 24h đầu (với khách vãng lai nâng cấp muộn hơn 24h thì cron không còn thấy họ, nên đường này là đường duy nhất).
+   * `personPhone` là số của khách mà tài khoản này có thể KHÔNG lưu (số Zalo trùng số đã xác minh OTP của tài khoản khác): voucher chào mừng
+   * tính theo người nên cần số này để nhận ra họ đã nhận mã ở tài khoản kia (W300c).
    */
-  private async grantWelcomeVoucher(userId: string): Promise<void> {
+  private async grantWelcomeVoucher(userId: string, personPhone?: string | null): Promise<void> {
     if (!this.vouchers) return;
     try {
-      await this.vouchers.grantWelcomeNow(userId, { becameRealNow: true });
+      await this.vouchers.grantWelcomeNow(userId, { becameRealNow: true, personPhone });
     } catch (err) {
       this.logger.warn(`Cấp voucher chào mừng cho ${userId} lỗi, chờ cron: ${err instanceof Error ? err.message : err}`);
     }
@@ -250,7 +252,7 @@ export class AuthService {
           user = await this.recoverFromZaloIdConflict(err, info.zaloId);
         }
       }
-      await this.grantWelcomeVoucher(user.id);
+      await this.grantWelcomeVoucher(user.id, phone);
       return this.issueTokens(user);
     }
 
@@ -365,7 +367,7 @@ export class AuthService {
         fresh = await this.prisma.user.findUniqueOrThrow({ where: { id: currentUser.id } });
       }
       if (upgraded.count === 1 || fresh.zaloId === info.zaloId) {
-        await this.grantWelcomeVoucher(fresh.id);
+        await this.grantWelcomeVoucher(fresh.id, phone);
         return this.issueTokens(fresh);
       }
       if (fresh.mergedIntoId) throw this.sessionExpired();
@@ -774,7 +776,7 @@ export class AuthService {
    */
   async loginWithVerifiedPhone(phone: string, opts: { referralCode?: string; firstTouch?: unknown } = {}): Promise<LoginResponse> {
     const { user, created } = await this.userForVerifiedPhone(phone, opts);
-    if (created) await this.grantWelcomeVoucher(user.id);
+    if (created) await this.grantWelcomeVoucher(user.id, phone);
     return this.issueTokens(user);
   }
 

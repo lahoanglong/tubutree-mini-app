@@ -169,7 +169,7 @@ describe('AuthService.loginWithVerifiedPhone: voucher chào mừng như tài kho
     const { svc, grantWelcomeNow } = setup();
     await svc.loginWithVerifiedPhone(PHONE);
     expect(grantWelcomeNow).toHaveBeenCalledTimes(1);
-    expect(grantWelcomeNow).toHaveBeenCalledWith('new-u', { becameRealNow: true });
+    expect(grantWelcomeNow).toHaveBeenCalledWith('new-u', { becameRealNow: true, personPhone: PHONE });
   });
 
   it('đăng nhập lại vào tài khoản OTP đã có: không cấp lại ở đường đăng nhập', async () => {
