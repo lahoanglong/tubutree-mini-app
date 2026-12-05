@@ -376,8 +376,9 @@ export class ArticlesService {
       JSON.stringify(next.sources) !== JSON.stringify(readSources(cur.sources));
     // Nhân viên sửa bài đang chờ duyệt thì bài thành nháp: ADMIN không được đăng bản sửa mà mình chưa đọc.
     const backToDraft = cur.status === 'IN_REVIEW' && role !== 'ADMIN';
-    // Kiểm "đã đăng" ở trên chỉ dựa vào dòng đọc lúc đầu: ADMIN đăng xen giữa lúc đọc và lúc ghi thì phải thua ngay trong lệnh ghi.
-    const staffWhere = role !== 'ADMIN' ? { status: { not: 'PUBLISHED' as const } } : {};
+    // Kiểm "đã đăng" và `backToDraft` ở trên chỉ dựa vào status đọc lúc đầu: người khác đổi status xen giữa lúc đọc và lúc ghi (ADMIN đăng, ADMIN trả về nháp)
+    // thì nhân viên phải thua ngay trong lệnh ghi, không đè lên trạng thái mới.
+    const staffWhere = role !== 'ADMIN' ? { status: cur.status } : {};
     try {
       const a = await this.prisma.article.update({
         where: { ...writeWhere(id, cur, dto.expectedUpdatedAt), ...staffWhere },
@@ -437,7 +438,8 @@ export class ArticlesService {
     const now = new Date();
     try {
       const a = await this.prisma.article.update({
-        where: writeWhere(id, cur, expectedUpdatedAt),
+        // Chữ chặn/cảnh báo ở trên kiểm theo bản vừa đọc: status đã đổi xen giữa (nhân viên sửa bài chờ duyệt về nháp) thì không đăng đè.
+        where: { ...writeWhere(id, cur, expectedUpdatedAt), status: cur.status },
         data: {
           status: 'PUBLISHED',
           publishedAt: cur.publishedAt ?? now,
@@ -451,7 +453,7 @@ export class ArticlesService {
       });
       return this.withProductNames(a);
     } catch (e) {
-      if (isP2025(e) && expectedUpdatedAt !== undefined) throw new ConflictException(ARTICLE_STALE_MESSAGE);
+      if (isP2025(e)) throw new ConflictException(ARTICLE_STALE_MESSAGE);
       throw e;
     }
   }

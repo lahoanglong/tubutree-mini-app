@@ -63,6 +63,20 @@ describe('CustomerRefundsAdminController — báo service người bấm là nh�
   });
 });
 
+describe('CustomerRefundsAdminController — trả về hàng chờ cũng báo người bấm là nhân viên (w556h)', () => {
+  const refunds = { release: jest.fn().mockResolvedValue({}) };
+  const ctl = new CustomerRefundsAdminController(refunds as never);
+
+  it.each([
+    ['STAFF', true],
+    ['DEALER', true],
+    ['ADMIN', false],
+  ])('%s → byStaff=%s khi trả về hàng chờ', async (role, byStaff) => {
+    await ctl.release('u', 'r1', { takeOver: true, takeOverReason: 'An nghỉ phép' }, { sub: 'u', role } as never);
+    expect(refunds.release).toHaveBeenLastCalledWith('u', 'r1', expect.objectContaining({ takeOver: true, byStaff }));
+  });
+});
+
 describe('CustomerRefundsAdminController — che SĐT và số trong ghi chú với người không thấy SĐT đầy đủ', () => {
   const row = { id: 'r1', phone: '0911222333', adminNote: 'Khách gọi 0988 777 666 xin hoàn', bankAccountNo: '0099887766', bankAccountName: 'KHACH A' };
   const make = () => {

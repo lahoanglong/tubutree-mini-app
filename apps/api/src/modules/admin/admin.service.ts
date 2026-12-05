@@ -1666,7 +1666,7 @@ export class AdminService {
     const bankRef = dto.bankRef?.trim();
     const adminNote = dto.note?.trim();
     const { outcome, order: current } = await this.orderStatus.markPaid(order.id, {
-      actorType: 'ADMIN',
+      actorType: opts.byStaff ? 'STAFF' : 'ADMIN',
       actorId: adminId,
       note: [opts.byStaff ? 'Kế toán xác nhận' : 'Admin xác nhận', bankRef ? `Mã GD ${bankRef}` : null, adminNote || null].filter(Boolean).join(' · '),
       ...(bankRef ? { bankRef } : {}),

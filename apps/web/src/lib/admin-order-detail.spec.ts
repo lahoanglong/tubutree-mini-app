@@ -39,6 +39,8 @@ describe('actorLabel', () => {
     expect(actorLabel({ actorType: 'CUSTOMER', actor: { id: 'u', fullName: 'Lan', phone: '09' } })).toBe('Khách · Lan');
     expect(actorLabel({ actorType: 'ADMIN', actor: { id: 'u', fullName: null, phone: '0900000009' } })).toBe('Admin · 0900000009');
     expect(actorLabel({ actorType: 'ADMIN', actor: null })).toBe('Admin');
+    expect(actorLabel({ actorType: 'STAFF', actor: null })).toBe('Nhân viên');
+    expect(actorLabel({ actorType: 'STAFF', actor: { id: 'u', fullName: 'Hoa', phone: '09' } })).toBe('Nhân viên · Hoa');
     expect(actorLabel({ actorType: 'LẠ', actor: null })).toBe('LẠ');
   });
 });

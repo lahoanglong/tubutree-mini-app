@@ -3240,7 +3240,7 @@ describe('AdminService.confirmOrderPayment', () => {
   it('Kế toán xác nhận: ghi nhãn "Kế toán" vào lịch sử; đơn của chính mình bị chặn, không lật PAID', async () => {
     const { svc, orderStatus } = make(bankOrder({ userId: 'u-other' }));
     await svc.confirmOrderPayment('kt-1', 'TB-1', { bankRef: 'FT1' }, { byStaff: true });
-    expect(orderStatus.markPaid).toHaveBeenCalledWith('o1', { actorType: 'ADMIN', actorId: 'kt-1', note: 'Kế toán xác nhận · Mã GD FT1', bankRef: 'FT1' });
+    expect(orderStatus.markPaid).toHaveBeenCalledWith('o1', { actorType: 'STAFF', actorId: 'kt-1', note: 'Kế toán xác nhận · Mã GD FT1', bankRef: 'FT1' });
     const own = make(bankOrder({ userId: 'kt-1' }));
     await expect(own.svc.confirmOrderPayment('kt-1', 'TB-1', {}, { byStaff: true })).rejects.toThrow(/của chính mình/);
     expect(own.orderStatus.markPaid).not.toHaveBeenCalled();

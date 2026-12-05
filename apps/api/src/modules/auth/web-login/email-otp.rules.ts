@@ -7,9 +7,11 @@ export const EMAIL_OTP_RESEND_COOLDOWN_MS = 60_000;
 export const EMAIL_OTP_MAX_WRONG = 5;
 
 /**
- * Chờ gửi lại theo người nhận, dài dần theo số thư đã gửi tới hộp thư đó trong giờ: thư 1–2 chờ 60 giây, thư 3–4 chờ 3 phút, từ thư 5
- * chờ 10 phút. Ai biết email của khách mà xin mã liên tục thì hộp thư không bị dội thư, và thư thứ 10 (trần giờ) rơi vào khoảng phút 58,
- * nên khách chờ nhiều nhất 10 phút chứ không bị khoá gần một giờ. Thư mới nhất vẫn tới hộp thư của khách và dùng được.
+ * Độ dài chờ gửi lại, dài dần theo số thư đã gửi tới hộp thư đó trong giờ (đếm chung mọi trình duyệt): thư 1–2 chờ 60 giây, thư 3–4 chờ 3 phút,
+ * từ thư 5 chờ 10 phút. Mã và thời gian chờ nằm ở ô riêng của (hộp thư, trình duyệt) nên người xin mã hộ email của khách không khoá được nút
+ * "Gửi lại mã" của khách. Từ thư thứ 3 trong giờ còn có một khoá giãn cách chung mọi trình duyệt của hộp thư (`cdm` ở kho mã), cùng độ dài,
+ * để đổi cookie liên tục cũng không dội được thư vào hộp thư người khác. Trần giờ chung (EMAIL_OTP_HOURLY_PER_EMAIL) rơi vào thư thứ 10, khoảng
+ * phút 56–58, nên khách chờ nhiều nhất 10 phút chứ không bị khoá gần một giờ. Thư mới nhất vẫn tới hộp thư của khách và dùng được.
  */
 export const EMAIL_OTP_COOLDOWN_MID_AFTER = 2;
 export const EMAIL_OTP_COOLDOWN_MID_MS = 3 * 60_000;
@@ -28,7 +30,7 @@ export function recipientCooldownMs(sentInHour: number): number {
 export const EMAIL_OTP_WRONG_PER_HOUR = 10;
 /**
  * Trần chung chống dò mã: tổng lần sai của một hộp thư trong giờ, mọi trình duyệt. Quá trần thì mỗi lần sai huỷ luôn mã đang chờ, nên kẻ đổi
- * cookie liên tục chỉ được thêm 1 lần đoán cho mỗi mã mới (mã mới vẫn bị trần thư theo email và thời gian chờ gửi lại). Trần này không chặn
+ * cookie liên tục chỉ được thêm 1 lần đoán cho mỗi mã mới (mã mới vẫn bị trần thư giờ chung của hộp thư và, từ thư thứ 3, khoá giãn cách chung). Trần này không chặn
  * xin mã: chủ hộp thư gõ đúng mã trong thư vẫn vào.
  */
 export const EMAIL_OTP_MAILBOX_WRONG_PER_HOUR = 10;

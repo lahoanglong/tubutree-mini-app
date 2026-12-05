@@ -791,7 +791,8 @@ export class OrderStatusService {
   async markPaid(
     orderIdOrCode: string,
     opts: {
-      actorType: StatusActor;
+      /** STAFF: nhân viên (Kế toán) bấm; ghi vào lịch sử đúng người làm, mã GD vẫn được tra như của ADMIN (common/bank-ref). */
+      actorType: StatusActor | 'STAFF';
       actorId?: string;
       note?: string;
       /** Mã giao dịch ngân hàng admin nhập: kiểm chưa dùng cho đơn/khoản nợ khác ngay trong transaction lật PAID (409 nếu đã dùng). */

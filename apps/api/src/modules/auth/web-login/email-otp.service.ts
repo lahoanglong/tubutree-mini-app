@@ -124,8 +124,9 @@ export class EmailOtpService {
   }
 
   /**
-   * `binding`: cookie trình duyệt (controller tự cấp khi thiếu). Mã cất kèm băm của nó; chỉ lần nhập từ đúng trình duyệt này mới được so mã và
-   * mới bị đếm lượt sai (W80-01).
+   * `binding`: cookie trình duyệt (controller tự cấp khi thiếu). Mã và thời gian chờ gửi lại nằm ở ô riêng của (hộp thư, trình duyệt) nên người khác
+   * xin mã cho cùng email không thay được mã của khách; chỉ lần nhập từ đúng trình duyệt này mới được so mã và mới bị đếm lượt sai (W80-01).
+   * Từ thư thứ 3 trong giờ còn có khoá giãn cách chung mọi trình duyệt của hộp thư; trần giờ cũng chung.
    */
   async request(rawEmail: unknown, ipKey: string, binding: string, now = new Date(), captcha: EmailOtpCaptcha = {}): Promise<EmailOtpRequestResult> {
     const email = this.emailOrThrow(rawEmail);
@@ -177,7 +178,7 @@ export class EmailOtpService {
 
   /**
    * Mã đúng thì trả email đã chuẩn hoá (mã bị xoá ngay, dùng một lần); sai/hết hạn thì ném 400 kèm mã lỗi ổn định cho web. Không kèm đúng cookie
-   * của trình duyệt đã xin mã thì 400 EMAIL_OTP_OTHER_BROWSER: không so mã, không trừ lượt, không tính vào khoá hộp thư.
+   * của trình duyệt đã xin mã thì 400 EMAIL_OTP_OTHER_BROWSER: không so mã, không trừ lượt, không tính vào lượt sai của hộp thư hay của trình duyệt.
    */
   async verify(rawEmail: unknown, code: string, binding: string | undefined): Promise<string> {
     const email = this.emailOrThrow(rawEmail);

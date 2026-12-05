@@ -274,7 +274,7 @@ export class CustomerRefundsService {
   }
 
   /** Admin nhận nhầm / chưa chuyển được: trả khoản về hàng chờ, khách lại đổi được nơi nhận. */
-  async release(adminId: string, id: string, opts: { takeOver?: boolean; takeOverReason?: string } = {}) {
+  async release(adminId: string, id: string, opts: { takeOver?: boolean; takeOverReason?: string; byStaff?: boolean } = {}) {
     const row = await this.prisma.orderCustomerRefund.findUnique({ where: { id } });
     if (!row) throw new NotFoundException('Không tìm thấy khoản hoàn tiền.');
     if (row.method !== 'MANUAL_TRANSFER' || row.status !== 'PROCESSING') {
@@ -287,7 +287,7 @@ export class CustomerRefundsService {
         data: { status: 'PENDING', claimedBy: null, claimedAt: null },
       });
       if (res.count === 0) return false;
-      if (guard.takeOverNote) await this.recordOrderNote(tx, adminId, row.orderId, guard.takeOverNote);
+      if (guard.takeOverNote) await this.recordOrderNote(tx, adminId, row.orderId, guard.takeOverNote, opts.byStaff);
       return true;
     });
     if (!won) throw new BadRequestException(await this.notTransferableReason(id, adminId));

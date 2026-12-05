@@ -822,6 +822,19 @@ describe('CustomerRefundsService — dòng lịch sử đơn ghi đúng người
     expect(actorOf(admin.tx)).toBe('ADMIN');
   });
 
+  it('nhân viên tiếp quản rồi trả về hàng chờ: dòng lịch sử ghi STAFF; quản trị viên tiếp quản ghi ADMIN', async () => {
+    const claimed = () => pending({ status: 'PROCESSING', claimedBy: 'a1', claimedAt: new Date('2026-10-14T03:05:00Z') });
+    const takeOver = { takeOver: true, takeOverReason: 'An nghỉ phép, đã kiểm tra sao kê' };
+    const staff = setup(claimed());
+    await staff.service.release('s2', 'r1', { ...takeOver, byStaff: true });
+    expect(staff.tx.orderStatusHistory.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({ actorType: 'STAFF', actorId: 's2', note: expect.stringContaining('trả về hàng chờ') }),
+    });
+    const admin = setup(claimed());
+    await admin.service.release('a2', 'r1', takeOver);
+    expect(actorOf(admin.tx)).toBe('ADMIN');
+  });
+
   it('nhân viên tiếp quản rồi xác nhận đã chuyển: dòng lịch sử ghi STAFF, vẫn giữ nguyên mã GD trong ghi chú', async () => {
     const { service, tx } = setup(pending({ status: 'PROCESSING', claimedBy: 'a1', claimedAt: new Date('2026-10-14T03:05:00Z') }));
     await service.markPaid('s2', 'r1', { bankRef: 'FT999', takeOver: true, takeOverReason: 'An nghỉ phép, đã kiểm tra sao kê', byStaff: true });
