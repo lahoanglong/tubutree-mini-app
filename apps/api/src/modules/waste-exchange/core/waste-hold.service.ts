@@ -5,6 +5,7 @@ import { endOfVnDay, vnDateKey, vnMonthKey } from '../../../common/vn-time';
 import { requestTotals, type WasteRateSnapshot } from '../waste-points';
 import { WASTE_CAP_STATUSES, WASTE_OPEN_STATUSES, WASTE_REQUEST_POINTS_MAX } from '../waste.constants';
 import { checkCaps } from './waste-caps';
+import { readItemCapUsage } from './waste-cap-usage';
 import type { WasteConfigSnapshot } from './waste-config.service';
 import { WasteAccessService } from './waste-access.service';
 import { WASTE_MESSAGES } from './waste-messages';
@@ -106,15 +107,7 @@ export class WasteHoldService {
   ): Promise<WasteCapUsage> {
     const statuses = Prisma.join([...WASTE_CAP_STATUSES]);
     const exclude = excludeRequestId ?? null;
-    const perItem = await db.$queryRaw<{ itemId: string; day: number; month: number }[]>`
-      SELECT l."itemId" AS "itemId",
-        COALESCE(SUM(COALESCE(l."receivedQty", l."declaredQty")) FILTER (WHERE r."capDayKey" = ${capDayKey}), 0)::int AS day,
-        COALESCE(SUM(COALESCE(l."receivedQty", l."declaredQty")) FILTER (WHERE r."capMonthKey" = ${capMonthKey}), 0)::int AS month
-      FROM waste_request_lines l JOIN waste_requests r ON r.id = l."requestId"
-      WHERE r."userId" = ${userId} AND r.status::text IN (${statuses})
-        AND (r."capDayKey" = ${capDayKey} OR r."capMonthKey" = ${capMonthKey})
-        AND (${exclude}::text IS NULL OR r.id <> ${exclude}::text)
-      GROUP BY l."itemId"`;
+    const { itemDay, itemMonth } = await readItemCapUsage(db, userId, capDayKey, capMonthKey, excludeRequestId);
     const [points] = await db.$queryRaw<{ points: number }[]>`
       -- Phiếu tự mang tới được cộng đủ theo số thực nhận (W424b): phần dư so với điểm ước tính không tính vào trần điểm tháng.
       SELECT COALESCE(SUM(CASE WHEN r.method::text = 'DROP_OFF'
@@ -130,8 +123,8 @@ export class WasteHoldService {
       orderBy: { createdAt: 'asc' },
     });
     return {
-      itemDay: new Map(perItem.filter((r) => r.day > 0).map((r) => [r.itemId, r.day])),
-      itemMonth: new Map(perItem.filter((r) => r.month > 0).map((r) => [r.itemId, r.month])),
+      itemDay,
+      itemMonth,
       pointsMonth: points?.points ?? 0,
       openCount,
       pickupPendingCode: pending?.code ?? null,
