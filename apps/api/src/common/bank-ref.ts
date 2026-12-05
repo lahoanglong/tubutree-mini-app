@@ -22,7 +22,7 @@ export async function findOrderUsingBankRef(db: Db, bankRef: string, exceptOrder
   const history = await db.orderStatusHistory.findMany({
     where: {
       note: { contains: `Mã GD ${bankRef}`, mode: 'insensitive' },
-      actorType: 'ADMIN',
+      actorType: { in: ['ADMIN', 'STAFF'] },
       ...(exceptOrderId ? { orderId: { not: exceptOrderId } } : {}),
     },
     select: { orderId: true, note: true },

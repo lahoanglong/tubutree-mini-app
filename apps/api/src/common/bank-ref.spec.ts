@@ -33,6 +33,14 @@ describe('bank-ref: mã giao dịch đã gắn với đơn hoặc phí thu gom',
     expect(msg).not.toContain('xác nhận đơn');
   });
 
+  it('mã do nhân viên ghi (actorType STAFF) cũng tra được, không chỉ dòng của ADMIN', async () => {
+    const tx = db({ history: [{ orderId: 'o1', note: 'tiếp quản khoản Admin An · Mã GD FT6' }], order: { code: 'TB6' } });
+    await findOrderUsingBankRef(tx, 'FT6');
+    expect((tx as unknown as { orderStatusHistory: { findMany: jest.Mock } }).orderStatusHistory.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({ where: expect.objectContaining({ actorType: { in: ['ADMIN', 'STAFF'] } }) }),
+    );
+  });
+
   it('không đâu dùng mã: null', async () => {
     expect(await findOrderUsingBankRef(db({}), 'FT3')).toBeNull();
     expect(await findWasteRequestUsingBankRef(db({}), 'FT3')).toBeNull();

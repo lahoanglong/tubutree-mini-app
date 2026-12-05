@@ -223,11 +223,11 @@ export class CustomerRefundsService {
     if (need.bank && !row.bankAccountNo) throw new ForbiddenException(NO_BANK_FOR_STAFF);
   }
 
-  private async recordOrderNote(tx: Prisma.TransactionClient, adminId: string, orderId: string, note: string): Promise<void> {
+  private async recordOrderNote(tx: Prisma.TransactionClient, adminId: string, orderId: string, note: string, byStaff = false): Promise<void> {
     const order = await tx.order.findUnique({ where: { id: orderId }, select: { status: true } });
     if (!order) return;
     await tx.orderStatusHistory.create({
-      data: { orderId, fromStatus: order.status, toStatus: order.status, actorType: 'ADMIN', actorId: adminId, note },
+      data: { orderId, fromStatus: order.status, toStatus: order.status, actorType: byStaff ? 'STAFF' : 'ADMIN', actorId: adminId, note },
     });
   }
 
@@ -353,7 +353,7 @@ export class CustomerRefundsService {
         },
       });
       if (res.count === 0) return false;
-      if (guard.takeOverNote) await this.recordOrderNote(tx, adminId, row.orderId, `${guard.takeOverNote} · Mã GD ${bankRef}`);
+      if (guard.takeOverNote) await this.recordOrderNote(tx, adminId, row.orderId, `${guard.takeOverNote} · Mã GD ${bankRef}`, opts.byStaff);
       return true;
     });
     if (!won) throw new BadRequestException(await this.notTransferableReason(id, adminId));
@@ -474,6 +474,7 @@ export class CustomerRefundsService {
           : codReturn
           ? `Xác nhận hoàn ${formatVnd(amount)} cho đơn COD trả hàng${amount < row.amount ? ` (tối đa ${formatVnd(row.amount)})` : ''}: hãng vận chuyển đã thu COD${note ? ` · ${note}` : ''}`
           : `Xác nhận tiền trả dư ${formatVnd(amount)}${partial} sau khi đối chiếu sao kê${note ? ` · ${note}` : ''}`,
+        input.byStaff,
       );
       if (codReturn) await this.settleCodReturn(tx, row.orderId);
       if (heldReturn) {
@@ -579,6 +580,7 @@ export class CustomerRefundsService {
           : codReturn
           ? `Không hoàn ${formatVnd(row.amount)} đơn COD trả hàng (hãng chưa thu tiền). Lý do: ${reason}`
           : `Không phải tiền trả dư ${formatVnd(row.amount)} (Pancake báo). Lý do: ${reason}`,
+        input.byStaff,
       );
       if (codReturn) await this.settleCodReturn(tx, row.orderId);
       if (heldReturn) await this.settleHeldReturn(tx, row.orderId);

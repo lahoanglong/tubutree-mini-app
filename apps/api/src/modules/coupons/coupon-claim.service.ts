@@ -10,6 +10,9 @@ import { NEW_CUSTOMER_ONLY_MSG, normalizeCouponCode } from './coupons.service';
 /** Khoá theo mã khi đếm lượt nhận (cặp với hashtext(couponId)); khác dạng khoá (mã, khách) của CouponsService.redeem. */
 const CLAIM_LOCK = 'coupon-claim';
 
+/** Một câu cho cả "mã không có" và "mã có nhưng không dành cho tài khoản này": hai câu khác nhau cho khách thử mã biết mã nào có thật. */
+export const COUPON_CLAIM_UNAVAILABLE_MSG = 'Mã giảm giá không dùng được cho tài khoản này. Bạn kiểm tra lại mã trên thẻ nhé.';
+
 export interface ClaimedCoupon {
   code: string;
   type: CouponType;
@@ -47,7 +50,7 @@ export class CouponClaimService {
   async claim(userId: string, rawCode: string): Promise<ClaimedCoupon> {
     const code = normalizeCouponCode(rawCode);
     const coupon = await this.prisma.coupon.findUnique({ where: { code } });
-    if (!coupon) throw new BadRequestException('Mã giảm giá không tồn tại. Bạn kiểm tra lại mã trên thẻ nhé.');
+    if (!coupon) throw new BadRequestException(COUPON_CLAIM_UNAVAILABLE_MSG);
     if (!coupon.isActive) throw new BadRequestException('Mã giảm giá đã ngừng áp dụng.');
     const now = new Date();
     if (now > coupon.endAt) throw new BadRequestException('Mã giảm giá đã hết hạn.');
@@ -64,7 +67,7 @@ export class CouponClaimService {
     if (coupon.newCustomerOnly && (await hasPriorOrder(this.prisma, userId))) throw new BadRequestException(NEW_CUSTOMER_ONLY_MSG);
 
     if (coupon.scope !== 'CLAIM') {
-      if (!isCouponEligible(coupon, user)) throw new BadRequestException('Mã không áp dụng cho tài khoản này.');
+      if (!isCouponEligible(coupon, user)) throw new BadRequestException(COUPON_CLAIM_UNAVAILABLE_MSG);
       await this.assertNotUsedUp(coupon, userId);
       return view(coupon, false);
     }

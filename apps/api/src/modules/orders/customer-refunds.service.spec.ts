@@ -800,3 +800,33 @@ describe('CustomerRefundsService — nhân viên Kế toán xử lý hoàn tiề
     expect(tx.orderCustomerRefund.updateMany).toHaveBeenCalled();
   });
 });
+
+describe('CustomerRefundsService — dòng lịch sử đơn ghi đúng người làm (w556g)', () => {
+  const actorOf = (tx: { orderStatusHistory: { create: jest.Mock } }) => tx.orderStatusHistory.create.mock.calls[0][0].data.actorType;
+
+  it('xác nhận đã đối chiếu: nhân viên (byStaff) ghi STAFF, quản trị viên ghi ADMIN', async () => {
+    const staff = setup(unverified());
+    await staff.service.verifyOverpayment('s1', 'r1', { byStaff: true });
+    expect(actorOf(staff.tx)).toBe('STAFF');
+    const admin = setup(unverified());
+    await admin.service.verifyOverpayment('a1', 'r1', {});
+    expect(actorOf(admin.tx)).toBe('ADMIN');
+  });
+
+  it('"Không phải tiền dư": nhân viên ghi STAFF, quản trị viên ghi ADMIN', async () => {
+    const staff = setup(unverified());
+    await staff.service.dismissOverpayment('s1', 'r1', { reason: 'Nhân viên thêm phí ship, khách trả đúng', byStaff: true });
+    expect(actorOf(staff.tx)).toBe('STAFF');
+    const admin = setup(unverified());
+    await admin.service.dismissOverpayment('a1', 'r1', { reason: 'Nhân viên thêm phí ship, khách trả đúng' });
+    expect(actorOf(admin.tx)).toBe('ADMIN');
+  });
+
+  it('nhân viên tiếp quản rồi xác nhận đã chuyển: dòng lịch sử ghi STAFF, vẫn giữ nguyên mã GD trong ghi chú', async () => {
+    const { service, tx } = setup(pending({ status: 'PROCESSING', claimedBy: 'a1', claimedAt: new Date('2026-10-14T03:05:00Z') }));
+    await service.markPaid('s2', 'r1', { bankRef: 'FT999', takeOver: true, takeOverReason: 'An nghỉ phép, đã kiểm tra sao kê', byStaff: true });
+    expect(tx.orderStatusHistory.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({ actorType: 'STAFF', actorId: 's2', note: expect.stringContaining('Mã GD FT999') }),
+    });
+  });
+});

@@ -376,9 +376,11 @@ export class ArticlesService {
       JSON.stringify(next.sources) !== JSON.stringify(readSources(cur.sources));
     // Nhân viên sửa bài đang chờ duyệt thì bài thành nháp: ADMIN không được đăng bản sửa mà mình chưa đọc.
     const backToDraft = cur.status === 'IN_REVIEW' && role !== 'ADMIN';
+    // Kiểm "đã đăng" ở trên chỉ dựa vào dòng đọc lúc đầu: ADMIN đăng xen giữa lúc đọc và lúc ghi thì phải thua ngay trong lệnh ghi.
+    const staffWhere = role !== 'ADMIN' ? { status: { not: 'PUBLISHED' as const } } : {};
     try {
       const a = await this.prisma.article.update({
-        where: writeWhere(id, cur, dto.expectedUpdatedAt),
+        where: { ...writeWhere(id, cur, dto.expectedUpdatedAt), ...staffWhere },
         data: {
           ...next,
           ...(warnAck ? { warnAck } : {}),
@@ -389,7 +391,7 @@ export class ArticlesService {
       });
       return this.withProductNames(a);
     } catch (e) {
-      if (isP2025(e) && dto.expectedUpdatedAt !== undefined) throw new ConflictException(ARTICLE_STALE_MESSAGE);
+      if (isP2025(e) && (dto.expectedUpdatedAt !== undefined || role !== 'ADMIN')) throw new ConflictException(ARTICLE_STALE_MESSAGE);
       throw isP2002(e) ? new ConflictException('Slug này đã có bài khác dùng.') : e;
     }
   }

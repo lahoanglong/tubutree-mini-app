@@ -365,6 +365,37 @@ describe('ArticlesService admin: soạn', () => {
     });
   });
 
+  describe('nhân viên ghi: điều kiện ghi chặn bài đã đăng (không chỉ kiểm lúc đọc)', () => {
+    const PUBLISHED_RACE = Object.assign(new Error('not found'), { code: 'P2025' });
+
+    it('nhân viên: where của lệnh ghi có status khác PUBLISHED, kể cả khi kèm expectedUpdatedAt; ADMIN thì không bị thêm điều kiện này', async () => {
+      const { prisma, svc } = setup();
+      prisma.article.findUnique.mockResolvedValue(row({ status: 'DRAFT' }));
+      await svc.update('a1', { title: 'Quà Tết cho ông bà' }, 'u2', 'STAFF');
+      expect(prisma.article.update.mock.calls[0]![0].where).toEqual({ id: 'a1', status: { not: 'PUBLISHED' } });
+      await svc.update('a1', { title: 'Quà Tết cho ông bà', expectedUpdatedAt: NOW.toISOString() }, 'u2', 'STAFF');
+      expect(prisma.article.update.mock.calls[1]![0].where).toEqual({ id: 'a1', updatedAt: NOW, status: { not: 'PUBLISHED' } });
+      await svc.update('a1', { title: 'Quà Tết cho ông bà' }, 'u2', 'ADMIN');
+      expect(prisma.article.update.mock.calls[2]![0].where).toEqual({ id: 'a1' });
+    });
+
+    it('ADMIN đăng bài giữa lúc nhân viên đọc và ghi (không gửi expectedUpdatedAt): lệnh ghi không khớp dòng nào → 409, không âm thầm sửa bài đã đăng', async () => {
+      const { prisma, svc } = setup();
+      prisma.article.findUnique.mockResolvedValue(row({ status: 'IN_REVIEW' }));
+      prisma.article.update.mockRejectedValueOnce(PUBLISHED_RACE);
+      const err = await svc.update('a1', { title: 'Quà Tết cho ông bà' }, 'u2', 'STAFF').catch((e: Error) => e);
+      expect(err).toBeInstanceOf(ConflictException);
+    });
+
+    it('ADMIN gặp P2025 mà không gửi expectedUpdatedAt: giữ nguyên lỗi gốc (không có điều kiện nào để báo 409)', async () => {
+      const { prisma, svc } = setup();
+      prisma.article.findUnique.mockResolvedValue(row());
+      prisma.article.update.mockRejectedValueOnce(PUBLISHED_RACE);
+      const err = await svc.update('a1', { title: 'Quà Tết cho ông bà' }, 'u2', 'ADMIN').catch((e: Error) => e);
+      expect(err).not.toBeInstanceOf(ConflictException);
+    });
+  });
+
   describe('kiểm phiên bản (expectedUpdatedAt)', () => {
     const STALE = 'Bài vừa được người khác sửa. Tải lại để xem bản mới rồi duyệt lại.';
 

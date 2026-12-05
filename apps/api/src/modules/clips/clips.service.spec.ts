@@ -463,6 +463,20 @@ describe('ClipsService soạn và gửi duyệt', () => {
     await expect(svc.update('v1', { title: 'Tiêu đề mới' }, 'ADMIN')).resolves.toMatchObject({ title: 'Tiêu đề mới' });
   });
 
+  it('nhân viên ghi: where của lệnh ghi có status khác PUBLISHED; ADMIN thì chỉ id', async () => {
+    const { svc, prisma } = setup([row({ id: 'v1', status: 'IN_REVIEW' })]);
+    await svc.update('v1', { title: 'Tiêu đề mới' }, 'STAFF');
+    expect(prisma.shortVideo.update.mock.calls[0]![0].where).toEqual({ id: 'v1', status: { not: 'PUBLISHED' } });
+    await svc.update('v1', { title: 'Tiêu đề khác' }, 'ADMIN');
+    expect(prisma.shortVideo.update.mock.calls[1]![0].where).toEqual({ id: 'v1' });
+  });
+
+  it('ADMIN đăng video giữa lúc nhân viên đọc và ghi: lệnh ghi không khớp dòng nào (P2025) → 409, không âm thầm sửa video đã đăng', async () => {
+    const { svc, prisma } = setup([row({ id: 'v1', status: 'IN_REVIEW' })]);
+    prisma.shortVideo.update.mockRejectedValueOnce(Object.assign(new Error('not found'), { code: 'P2025' }));
+    await expect(svc.update('v1', { title: 'Tiêu đề mới' }, 'STAFF')).rejects.toBeInstanceOf(ConflictException);
+  });
+
   it('sửa video đang đăng chạy lại bộ lọc: chữ CHẶN 400, chữ cảnh báo mới bắt đăng lại, bỏ hết sản phẩm và bài 400', async () => {
     const { svc } = setup([live('v1', PAST, { warnAck: [] })]);
     await expect(svc.update('v1', { caption: 'Giúp chữa nứt tay.' }, 'ADMIN')).rejects.toThrow(/chữa/);

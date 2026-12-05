@@ -1,7 +1,7 @@
 import { BadRequestException } from '@nestjs/common';
 import type { PrismaService } from '../../prisma/prisma.service';
 import { REAL_USER_REQUIRED_MSG } from '../../common/real-user';
-import { CouponClaimService } from './coupon-claim.service';
+import { CouponClaimService, COUPON_CLAIM_UNAVAILABLE_MSG } from './coupon-claim.service';
 import { NEW_CUSTOMER_ONLY_MSG } from './coupons.service';
 
 const past = new Date(Date.now() - 864e5);
@@ -108,7 +108,7 @@ describe('CouponClaimService.claim (D2-03: nhận mã từ thẻ trong hộp hà
   });
 
   it.each([
-    ['không tồn tại', null, 'Mã giảm giá không tồn tại'],
+    ['không tồn tại', null, COUPON_CLAIM_UNAVAILABLE_MSG],
     ['đã tắt', coupon({ isActive: false }), 'Mã giảm giá đã ngừng áp dụng.'],
     ['hết hạn', coupon({ startAt: new Date(Date.now() - 2 * 864e5), endAt: past }), 'Mã giảm giá đã hết hạn.'],
     ['chưa tới ngày', coupon({ startAt: future, endAt: new Date(Date.now() + 2 * 864e5) }), 'Mã giảm giá áp dụng từ ngày'],
@@ -145,7 +145,16 @@ describe('CouponClaimService.claim (D2-03: nhận mã từ thẻ trong hộp hà
 
   it('mã cá nhân của người khác → từ chối', async () => {
     const { svc } = make({ coupon: coupon({ scope: 'USER_GROUP', scopeMeta: { userId: 'other' } }) });
-    await expect(svc.claim('u1', 'SHOPEE-AB12CD34')).rejects.toThrow('Mã không áp dụng cho tài khoản này.');
+    await expect(svc.claim('u1', 'SHOPEE-AB12CD34')).rejects.toThrow(COUPON_CLAIM_UNAVAILABLE_MSG);
+  });
+
+  it('mã không tồn tại và mã không áp dụng cho tài khoản này trả CÙNG một lỗi (cùng lời, cùng dạng): không dò được mã nào có thật', async () => {
+    const missing = await make({ coupon: null }).svc.claim('u1', 'KHONG-CO').catch((e: BadRequestException) => e);
+    const foreign = await make({ coupon: coupon({ scope: 'USER_GROUP', scopeMeta: { userId: 'other' } }) }).svc.claim('u1', 'SHOPEE-AB12CD34').catch((e: BadRequestException) => e);
+    expect(missing).toBeInstanceOf(BadRequestException);
+    expect(foreign).toBeInstanceOf(BadRequestException);
+    expect((foreign as BadRequestException).getStatus()).toBe((missing as BadRequestException).getStatus());
+    expect((foreign as BadRequestException).getResponse()).toEqual((missing as BadRequestException).getResponse());
   });
 });
 
