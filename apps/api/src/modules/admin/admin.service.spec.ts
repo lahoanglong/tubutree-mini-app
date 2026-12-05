@@ -3601,6 +3601,51 @@ describe('AdminService coupon — nhân viên Marketing (D1-05)', () => {
       expect(update).not.toHaveBeenCalled();
     });
 
+    describe('mã quản trị viên đã tắt: nhân viên không bật lại', () => {
+      const editingWithUpdater = (coupon: Record<string, unknown>, data: Record<string, unknown>, actor = staff) => {
+        const update = jest.fn().mockResolvedValue({ id: 'c1' });
+        const roles: Record<string, string> = { s2: 'STAFF', s1: 'STAFF', a1: 'ADMIN' };
+        const prisma = makePrisma({
+          coupon: { findUnique: jest.fn().mockResolvedValue(coupon), update },
+          couponRedemption: { count: jest.fn().mockResolvedValue(0) },
+          user: { findMany: jest.fn(async ({ where }: { where: { id: { in: string[] } } }) => where.id.in.filter((id) => roles[id]).map((id) => ({ id, role: roles[id] }))) },
+        });
+        return { update, p: mkAdmin(prisma, { config: cfg() }).updateCoupon('c1', data as never, actor) };
+      };
+
+      it('mã đang tắt, ADMIN là người sửa cuối: nhân viên bật lại 403, không ghi', async () => {
+        const { update, p } = editingWithUpdater(row({ isActive: false, updatedById: 'a1' }), { isActive: true });
+        const err = await p.catch((e) => e);
+        expect(err).toBeInstanceOf(ForbiddenException);
+        expect((err as Error).message).toBe('Quản trị viên đã tắt mã này, nhờ quản trị viên bật lại.');
+        expect(update).not.toHaveBeenCalled();
+      });
+
+      it('nhân viên tự tắt rồi tự bật lại: được', async () => {
+        const { update, p } = editingWithUpdater(row({ isActive: false, updatedById: 's1' }), { isActive: true });
+        await p;
+        expect(update).toHaveBeenCalled();
+      });
+
+      it('mã đang BẬT mà ADMIN sửa cuối: nhân viên chỉnh kèm isActive=true không bị chặn nhầm', async () => {
+        const { update, p } = editingWithUpdater(row({ isActive: true, updatedById: 'a1' }), { isActive: true, endAt: '2099-06-01T00:00:00.000Z' });
+        await p;
+        expect(update).toHaveBeenCalled();
+      });
+
+      it('nhân viên tắt mã mà ADMIN từng sửa: được', async () => {
+        const { update, p } = editingWithUpdater(row({ isActive: true, updatedById: 'a1' }), { isActive: false });
+        await p;
+        expect(update).toHaveBeenCalled();
+      });
+
+      it('updatedById null: như hiện nay', async () => {
+        const { update, p } = editingWithUpdater(row({ isActive: false, updatedById: null }), { isActive: true });
+        await p;
+        expect(update).toHaveBeenCalled();
+      });
+    });
+
     it('nhân viên tắt mã nhân viên tạo đã vượt trần mới → được (tắt là thao tác an toàn)', async () => {
       const { update, p } = editing(row({ value: 300_000, minOrder: 1_000_000 }), 'STAFF', { isActive: false });
       await p;

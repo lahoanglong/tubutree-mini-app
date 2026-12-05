@@ -343,6 +343,63 @@ describe('AdminCouponBatchService — nhân viên Marketing (D1-05)', () => {
     });
   });
 
+  describe('lô quản trị viên đã tắt: nhân viên không bật lại', () => {
+    const usersById = (prisma: Record<string, unknown>, all: Record<string, string>) => {
+      prisma.user = {
+        findMany: jest.fn(async ({ where }: { where: { id: { in: string[] } } }) => where.id.in.filter((id) => all[id]).map((id) => ({ id, role: all[id] }))),
+      };
+    };
+    const updateMany = (prisma: Record<string, unknown>) => (prisma.coupon as { updateMany: jest.Mock }).updateMany;
+
+    it('ADMIN tắt lô do nhân viên tạo: nhân viên bật lại 403 với câu nhờ quản trị viên, không ghi gì', async () => {
+      const { svc, prisma, findMany } = make();
+      findMany.mockResolvedValueOnce([batchRow({ updatedById: 'a1' })]);
+      usersById(prisma, { s2: 'STAFF', a1: 'ADMIN' });
+      const err = await svc.setActive('shopee', true, staff).catch((e) => e);
+      expect(err).toBeInstanceOf(ForbiddenException);
+      expect((err as Error).message).toBe('Quản trị viên đã tắt lô này, nhờ quản trị viên bật lại.');
+      expect(updateMany(prisma)).not.toHaveBeenCalled();
+    });
+
+    it('chỉ cần MỘT mã trong lô có người sửa là ADMIN cũng chặn', async () => {
+      const { svc, prisma, findMany } = make();
+      findMany.mockResolvedValueOnce([batchRow({ updatedById: 's1' }), batchRow({ updatedById: 'a1' })]);
+      usersById(prisma, { s2: 'STAFF', s1: 'STAFF', a1: 'ADMIN' });
+      await expect(svc.setActive('shopee', true, staff)).rejects.toBeInstanceOf(ForbiddenException);
+      expect(updateMany(prisma)).not.toHaveBeenCalled();
+    });
+
+    it('nhân viên tự tắt thì tự bật lại được (người sửa là nhân viên)', async () => {
+      const { svc, prisma, findMany } = make();
+      findMany.mockResolvedValueOnce([batchRow({ updatedById: 's1' })]);
+      usersById(prisma, { s2: 'STAFF', s1: 'STAFF' });
+      await svc.setActive('shopee', true, staff);
+      expect(updateMany(prisma)).toHaveBeenCalledWith({ where: { batch: 'SHOPEE' }, data: { isActive: true, updatedById: 's1' } });
+    });
+
+    it('updatedById null: như hiện nay, bật được', async () => {
+      const { svc, prisma, findMany } = make();
+      findMany.mockResolvedValueOnce([batchRow({ updatedById: null })]);
+      usersById(prisma, { s2: 'STAFF' });
+      await svc.setActive('shopee', true, staff);
+      expect(updateMany(prisma)).toHaveBeenCalled();
+    });
+
+    it('nhân viên TẮT lô mà ADMIN từng sửa: vẫn được (chỉ chặn chiều bật lại)', async () => {
+      const { svc, prisma, findMany } = make();
+      findMany.mockResolvedValueOnce([batchRow({ updatedById: 'a1' })]);
+      usersById(prisma, { s2: 'STAFF', a1: 'ADMIN' });
+      await svc.setActive('shopee', false, staff);
+      expect(updateMany(prisma)).toHaveBeenCalled();
+    });
+
+    it('ADMIN bật lại lô của mình hay của nhân viên: không bị chặn', async () => {
+      const { svc, prisma } = make();
+      await svc.setActive('shopee', true, admin);
+      expect(updateMany(prisma)).toHaveBeenCalledWith({ where: { batch: 'SHOPEE' }, data: { isActive: true, updatedById: 'a1' } });
+    });
+  });
+
   it('quản trị viên tắt/bật mọi lô, ghi người sửa và sổ', async () => {
     const warn = jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
     const { svc, prisma } = make();

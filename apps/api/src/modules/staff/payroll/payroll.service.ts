@@ -313,6 +313,21 @@ export class PayrollService {
     throw new BadRequestException('Tài khoản này không phải nhân viên — cấp quyền nhân viên trước khi tính lương.');
   }
 
+  /**
+   * Admin xem chi tiết lương một nhân viên. `getMyPayroll` tính lại tháng và tạo dòng payrollMonth/payrollDay, nên id phải là nhân viên
+   * (hoặc người đã hạ quyền còn hồ sơ lương đang dùng) trước khi chạm DB: id khách hay id lạ không được sinh dòng lương.
+   */
+  async getStaffPayrollForAdmin(staffId: string, year: number, month: number) {
+    await this.assertStaffMember(staffId, true);
+    return this.getMyPayroll(staffId, year, month);
+  }
+
+  /** Admin tính lại lương tháng: cùng kiểm tra nhân viên như {@link getStaffPayrollForAdmin}. */
+  async recomputeStaffMonthForAdmin(staffId: string, year: number, month: number, opts: { reprice?: boolean } = {}) {
+    await this.assertStaffMember(staffId, true);
+    return this.recomputeStaffMonth(staffId, year, month, opts);
+  }
+
   async setRate(userId: string, hourlyRate: number) {
     if (hourlyRate < 0) throw new BadRequestException('Đơn giá không hợp lệ.');
     await this.assertStaffMember(userId, false);

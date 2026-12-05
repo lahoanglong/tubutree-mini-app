@@ -39,6 +39,8 @@ export const envSchema = z.object({
   ZALO_APP_ID: z.string().default(''), // App ID của Zalo App (developers.zalo.me), không phải ID Mini App
   ZALO_MINIAPP_ID: z.string().default(''), // chỉ để go-live check so với ZALO_APP_ID; link zalo.me/s do web dựng
   ZALO_APP_SECRET: z.string().default(''),
+  // "1" = khi Zalo từ chối appsecret_proof thì thử thêm đúng một lượt không proof (cứu hộ nếu Zalo đổi cách tính proof, bật lại không cần build). Mặc định "0": đóng khi lỗi.
+  ZALO_PROOF_FALLBACK: z.string().default('0'),
   ZALO_OA_ACCESS_TOKEN: z.string().default(''),
   ZALO_OA_REFRESH_TOKEN: z.string().default(''), // bootstrap; sau đó token mới lưu DB (xoay vòng)
   ZALO_OA_ID: z.string().default(''),

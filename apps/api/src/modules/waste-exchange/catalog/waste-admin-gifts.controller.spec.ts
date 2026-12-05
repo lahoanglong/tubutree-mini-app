@@ -37,7 +37,9 @@ describe('WasteAdminGiftsController', () => {
 
   it('declares roles', () => {
     expect(Reflect.getMetadata(ROLES_KEY, proto.queue)).toEqual(['ADMIN', 'STAFF']);
-    expect(Reflect.getMetadata(ROLES_KEY, proto.fulfil)).toEqual(['ADMIN', 'STAFF']);
+    // fulfil: ADMIN + nhân viên nhóm KHO (không để STAFF trong @Roles: RolesGuard cho mọi nhóm qua theo vai trò).
+    expect(Reflect.getMetadata(ROLES_KEY, proto.fulfil)).toEqual(['ADMIN']);
+    expect(Reflect.getMetadata('staffPermissions', proto.fulfil)).toEqual(['KHO']);
     expect(Reflect.getMetadata(ROLES_KEY, proto.cancel)).toEqual(['ADMIN']);
   });
 

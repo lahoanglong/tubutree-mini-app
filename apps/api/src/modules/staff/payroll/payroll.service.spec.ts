@@ -818,3 +818,44 @@ describe('PayrollService: thưởng tách khỏi phạt (TB-30)', () => {
     expect(groupBy.mock.calls[0]![0].where).toMatchObject({ staffId: { in: ['u1', 'u2'] }, amount: { lt: 0 } });
   });
 });
+
+describe('PayrollService — xem/tính lại lương của admin chỉ cho nhân viên (W556f)', () => {
+  const customer = { role: 'CUSTOMER', staffProfile: null };
+  const noWrites = (prisma: PrismaService) => {
+    const p = prisma as unknown as { payrollMonth: { upsert: jest.Mock }; payrollDay: { upsert: jest.Mock } };
+    expect(p.payrollMonth.upsert).not.toHaveBeenCalled();
+    expect(p.payrollDay.upsert).not.toHaveBeenCalled();
+  };
+
+  it.each([
+    ['id của khách', customer],
+    ['id không tồn tại', null],
+  ])('GET chi tiết với %s: 400 và KHÔNG tạo dòng payrollMonth/payrollDay', async (_n, user) => {
+    const prisma = makePrisma({ user: { findMany: jest.fn(), findUnique: jest.fn().mockResolvedValue(user) } });
+    await expect(mk(prisma).getStaffPayrollForAdmin('x1', 2026, 12)).rejects.toBeInstanceOf(BadRequestException);
+    noWrites(prisma);
+  });
+
+  it.each([
+    ['id của khách', customer],
+    ['id không tồn tại', null],
+  ])('POST tính lại với %s: 400 và không ghi', async (_n, user) => {
+    const prisma = makePrisma({ user: { findMany: jest.fn(), findUnique: jest.fn().mockResolvedValue(user) } });
+    await expect(mk(prisma).recomputeStaffMonthForAdmin('x1', 2026, 12)).rejects.toBeInstanceOf(BadRequestException);
+    noWrites(prisma);
+  });
+
+  it('nhân viên (STAFF, ADMIN) và người đã hạ quyền còn hồ sơ lương đang dùng: xem và tính lại được', async () => {
+    for (const user of [{ role: 'STAFF', staffProfile: null }, { role: 'ADMIN', staffProfile: null }, { role: 'CUSTOMER', staffProfile: { active: true } }]) {
+      const prisma = makePrisma({ user: { findMany: jest.fn(), findUnique: jest.fn().mockResolvedValue(user) } });
+      await expect(mk(prisma).getStaffPayrollForAdmin('s1', 2026, 12)).resolves.toBeDefined();
+      await expect(mk(prisma).recomputeStaffMonthForAdmin('s1', 2026, 12)).resolves.toBeDefined();
+    }
+  });
+
+  it('người đã hạ quyền và hồ sơ lương không còn dùng: 400', async () => {
+    const prisma = makePrisma({ user: { findMany: jest.fn(), findUnique: jest.fn().mockResolvedValue({ role: 'CUSTOMER', staffProfile: { active: false } }) } });
+    await expect(mk(prisma).getStaffPayrollForAdmin('s1', 2026, 12)).rejects.toBeInstanceOf(BadRequestException);
+  });
+});
+

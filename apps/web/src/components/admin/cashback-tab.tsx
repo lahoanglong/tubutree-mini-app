@@ -24,7 +24,7 @@ export const CASHBACK_STATUS_LABELS: Record<string, string> = {
  * soát thì tắt khi chưa có API key — postback rớt là giao dịch treo PENDING vĩnh viễn, khách
  * thấy "Chờ duyệt" vô thời hạn và không ai trong tổ chức xử lý được.
  */
-export function CashbackTab() {
+export function CashbackTab({ canReviveRejected = true }: { canReviveRejected?: boolean } = {}) {
   const qc = useQueryClient();
   const { confirm, ask, dialog } = useConfirm();
   const [filter, setFilter] = useState('PENDING');
@@ -114,7 +114,10 @@ export function CashbackTab() {
             </div>
             {t.status !== 'PAID' && (
               <div className="mt-2 flex flex-wrap gap-2">
-                {t.status !== 'CONFIRMED' && (
+                {t.status === 'REJECTED' && !canReviveRejected && (
+                  <p className="text-xs text-stone-500">Sàn đã từ chối, cần quản trị viên duyệt.</p>
+                )}
+                {t.status !== 'CONFIRMED' && !(t.status === 'REJECTED' && !canReviveRejected) && (
                   <button
                     onClick={() => void approve(t)}
                     aria-busy={reviewing(t.id, 'CONFIRMED') || undefined}

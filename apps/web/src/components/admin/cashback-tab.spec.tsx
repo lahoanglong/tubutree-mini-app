@@ -31,13 +31,13 @@ const TXN = {
   merchant: { name: 'Shopee', slug: 'shopee' },
 };
 
-function stub() {
+function stub(txn: typeof TXN = TXN) {
   const calls: { url: string; init?: RequestInit }[] = [];
   vi.stubGlobal(
     'fetch',
     vi.fn(async (url: string, init?: RequestInit) => {
       calls.push({ url, init });
-      const body = url.includes('/review') ? { ...TXN, status: 'CONFIRMED' } : [TXN];
+      const body = url.includes('/review') ? { ...txn, status: 'CONFIRMED' } : [txn];
       return new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' } });
     }),
   );
@@ -130,5 +130,32 @@ describe('CashbackTab (Hoàn tiền sàn ngoài)', () => {
     click(byText(container, 'button', 'Đã cộng vào Ví'));
     await flush();
     expect(api.calls.at(-1)!.url).toContain('status=PAID');
+  });
+
+  describe('dòng sàn đã từ chối: chỉ quản trị viên duyệt lại', () => {
+    const REJECTED = { ...TXN, status: 'REJECTED' };
+
+    it('nhân viên (canReviveRejected=false): không có nút Duyệt hoàn tiền, có lời nhắc; vẫn không có nút Từ chối trên dòng đã từ chối', async () => {
+      stub(REJECTED);
+      const { container } = mount(<CashbackTab canReviveRejected={false} />);
+      await flush();
+      expect(byText(container, 'button', 'Duyệt hoàn tiền')).toBeNull();
+      expect(container.textContent).toContain('Sàn đã từ chối, cần quản trị viên duyệt.');
+    });
+
+    it('quản trị viên (mặc định): vẫn có nút Duyệt hoàn tiền, không có lời nhắc', async () => {
+      stub(REJECTED);
+      const { container } = mount(<CashbackTab />);
+      await flush();
+      expect(byText(container, 'button', 'Duyệt hoàn tiền')).not.toBeNull();
+      expect(container.textContent).not.toContain('cần quản trị viên duyệt');
+    });
+
+    it('nhân viên vẫn duyệt được dòng PENDING', async () => {
+      stub();
+      const { container } = mount(<CashbackTab canReviveRejected={false} />);
+      await flush();
+      expect(byText(container, 'button', 'Duyệt hoàn tiền')).not.toBeNull();
+    });
   });
 });
