@@ -902,6 +902,19 @@ describe('FlashSaleService.addItem (validate)', () => {
     expect((err as Error).message).not.toContain('không còn bán');
     expect(prisma.flashSaleItem.create).not.toHaveBeenCalled();
   });
+  it('W418: sản phẩm đối tác bị TỪ CHỐI duyệt → reject với lý do riêng, không ghi gì (chưa duyệt thì vẫn nhận)', async () => {
+    const prisma = base() as any;
+    prisma.variation.findUnique.mockResolvedValue({ id: 'v1', retailPrice: 100000, salePrice: null, stock: 10, isActive: true, product: { isActive: true, approvalStatus: 'REJECTED', storefrontId: null, fulfilment: 'MERCHANT' } });
+    await expect(new FlashSaleService(prisma, config, notifications, lifecycle).addItem('s1', { variationId: 'v1', flashPrice: 59000, quota: 5 }))
+      .rejects.toThrow('Sản phẩm bị từ chối duyệt');
+    expect(prisma.flashSaleItem.create).not.toHaveBeenCalled();
+  });
+  it('W418: phân loại đã tắt VÀ KM >= niêm yết → báo "đã tắt" (cùng thứ tự với ô chọn: giá thấp, tắt, từ chối, KM >= niêm yết)', async () => {
+    const prisma = base() as any;
+    prisma.variation.findUnique.mockResolvedValue({ id: 'v1', retailPrice: 100000, salePrice: 120000, stock: 10, isActive: false, product: { isActive: true, approvalStatus: 'APPROVED', storefrontId: null, fulfilment: 'TUBU' } });
+    await expect(new FlashSaleService(prisma, config, notifications, lifecycle).addItem('s1', { variationId: 'v1', flashPrice: 80000, quota: 5 }))
+      .rejects.toThrow('Phân loại không còn bán (đã tắt).');
+  });
   it('quota > stock → reject', async () => {
     const prisma = base() as any;
     await expect(new FlashSaleService(prisma, config, notifications, lifecycle).addItem('s1', { variationId: 'v1', flashPrice: 80000, quota: 999 }))

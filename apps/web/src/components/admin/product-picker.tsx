@@ -6,6 +6,8 @@ import { lookupVariations, searchAdminProducts, type AdminProductHit, type Admin
 import { variationLabel, variationOptionLabel } from '@/lib/admin-pickers';
 import { SearchPicker, type PickedItem, type PickerResult } from './search-picker';
 
+const APPROVAL_NOTE: Record<string, string | null> = { APPROVED: null, PENDING_REVIEW: 'chưa duyệt', REJECTED: 'bị từ chối' };
+
 /**
  * Chọn sản phẩm (mode=product → id sản phẩm, cho Content Kit) hoặc biến thể (mode=variation → id biến thể,
  * cho Flash Sale) bằng cách gõ tên không dấu hoặc SKU. Hàng đang ẩn vẫn hiện (kèm nhãn) — admin có thể cần
@@ -58,7 +60,7 @@ export function ProductPicker({
               label: variationOptionLabel(v),
               // Ô chọn này chỉ dùng cho Giờ vàng: biến thể giá bất thường không thêm được, nói lý do ngay thay vì báo 400 sau khi bấm Thêm SP.
               ...(v.flashBlock ? { detail: v.flashBlock, disabled: true } : {}),
-              group: p.isActive ? p.name : `${p.name} · đang ẩn`,
+              group: [p.name, p.isActive ? null : 'đang ẩn', APPROVAL_NOTE[p.approvalStatus ?? 'APPROVED']].filter(Boolean).join(' · '),
               pickedLabel: `${p.name} · ${v.name} (${v.sku})`,
             })),
           ),

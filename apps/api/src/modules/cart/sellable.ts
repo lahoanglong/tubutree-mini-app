@@ -31,6 +31,15 @@ export function isSellableVariation(v: SellableShape): boolean {
   return v.retailPrice === undefined || !variationPriceAnomalies({ retailPrice: v.retailPrice, salePrice: v.salePrice }).includes('low_price');
 }
 
+/** Chữ ngắn nói vì sao một variation không bán được cho khách (cùng điều kiện với `isSellableVariation`); null = bán được. Admin đọc trong danh sách Giờ vàng. */
+export function variationHiddenReason(v: SellableShape): string | null {
+  if (!v.isActive) return 'phân loại đã tắt';
+  if (!v.product.isActive) return 'sản phẩm đang ẩn';
+  if (v.product.approvalStatus === 'REJECTED') return 'sản phẩm bị từ chối duyệt';
+  if (v.product.approvalStatus !== 'APPROVED') return 'sản phẩm chưa duyệt';
+  return isSellableVariation(v) ? null : 'giá bất thường';
+}
+
 export function productDiscontinuedError(productName?: string | null): BadRequestException {
   const message = productName
     ? `Sản phẩm "${productName}" đã ngừng bán, bạn xoá khỏi đơn rồi đặt lại nhé.`

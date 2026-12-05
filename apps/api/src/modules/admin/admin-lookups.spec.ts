@@ -47,6 +47,7 @@ const tx = jest.fn((arr: Promise<unknown>[]) => Promise.all(arr));
 
 describe('AdminService.searchProducts — ô chọn sản phẩm/biến thể', () => {
   const PRODUCT = {
+    approvalStatus: 'APPROVED',
     id: 'p1',
     name: 'Nước rửa chén Tubu',
     slug: 'nuoc-rua-chen',
@@ -86,9 +87,10 @@ describe('AdminService.searchProducts — ô chọn sản phẩm/biến thể', 
         brand: 'Tubu',
         thumbnail: 'https://img/1.jpg',
         isActive: true,
+        approvalStatus: 'APPROVED',
         variations: [
           { id: 'v1', name: 'Chai 500ml', sku: 'NRC-500', price: 49000, stock: 12, isActive: true, flashBlock: null },
-          { id: 'v2', name: 'Can 2L', sku: 'NRC-2000', price: 150000, stock: 0, isActive: false, flashBlock: null },
+          { id: 'v2', name: 'Can 2L', sku: 'NRC-2000', price: 150000, stock: 0, isActive: false, flashBlock: 'Phân loại không còn bán (đã tắt).' },
         ],
       },
     ]);
@@ -114,16 +116,49 @@ describe('AdminService.searchProducts — ô chọn sản phẩm/biến thể', 
       null,
     ]);
   });
+  it('W418: flashBlock theo đúng thứ tự addItem: giá thấp, đã tắt, bị từ chối, KM >= niêm yết; chưa duyệt và ẩn thì KHÔNG chặn', async () => {
+    const v = (id: string, o: object) => ({ id, name: id, sku: id, retailPrice: 100000, salePrice: null, stock: 5, isActive: true, ...o });
+    const findMany = jest.fn().mockResolvedValue([
+      { ...PRODUCT, approvalStatus: 'REJECTED', variations: [v('a', { retailPrice: 900 }), v('b', { isActive: false, salePrice: 120000 }), v('c', { salePrice: 120000 }), v('d', {})] },
+      { ...PRODUCT, id: 'p2', approvalStatus: 'PENDING_REVIEW', isActive: false, variations: [v('e', {}), v('f', { isActive: false, salePrice: 120000 })] },
+    ]);
+    const out = await mkAdmin({ product: { findMany } }).searchProducts('nuoc');
+    const LOW = 'Giá đang bán bất thường (0đ hoặc quá thấp), không đưa vào Giờ vàng.';
+    expect(out[0]!.variations.map((x: { flashBlock: string | null }) => x.flashBlock)).toEqual([
+      LOW, 'Phân loại không còn bán (đã tắt).', 'Sản phẩm bị từ chối duyệt, không đưa vào Giờ vàng.', 'Sản phẩm bị từ chối duyệt, không đưa vào Giờ vàng.',
+    ]);
+    expect(out[1]!.variations.map((x: { flashBlock: string | null }) => x.flashBlock)).toEqual([null, 'Phân loại không còn bán (đã tắt).']);
+    expect(out[0]!.approvalStatus).toBe('REJECTED');
+  });
 });
 
 describe('AdminService.lookupVariations — nhãn cho Variation ID đã lưu', () => {
   it('chuỗi id phân tách bằng dấu phẩy → bỏ trống/trùng, tra một lượt, trả tên SP + biến thể', async () => {
     const findMany = jest.fn().mockResolvedValue([
-      { id: 'v1', name: 'Chai 500ml', sku: 'NRC-500', productId: 'p1', product: { name: 'Nước rửa chén' } },
+      { id: 'v1', name: 'Chai 500ml', sku: 'NRC-500', productId: 'p1', isActive: true, retailPrice: 80000, salePrice: null, product: { name: 'Nước rửa chén', isActive: true, approvalStatus: 'APPROVED' } },
     ]);
     const out = await mkAdmin({ variation: { findMany } }).lookupVariations(' v1, v1 ,, v2 ');
     expect(findMany.mock.calls[0]![0].where).toEqual({ id: { in: ['v1', 'v2'] } });
-    expect(out).toEqual([{ id: 'v1', name: 'Chai 500ml', sku: 'NRC-500', productId: 'p1', productName: 'Nước rửa chén' }]);
+    expect(out).toEqual([{ id: 'v1', name: 'Chai 500ml', sku: 'NRC-500', productId: 'p1', productName: 'Nước rửa chén', hiddenFromCustomers: null }]);
+  });
+
+  it('W418: món khách chưa thấy mang lý do (phân loại tắt, sản phẩm ẩn, chưa duyệt, bị từ chối, giá bất thường); món thấy được thì null', async () => {
+    const row = (id: string, v: object, product: object) => ({
+      id, name: id, sku: id, productId: 'p', isActive: true, retailPrice: 80000, salePrice: null, ...v,
+      product: { name: 'SP', isActive: true, approvalStatus: 'APPROVED', ...product },
+    });
+    const findMany = jest.fn().mockResolvedValue([
+      row('off', { isActive: false }, {}),
+      row('hidden', {}, { isActive: false }),
+      row('pending', {}, { approvalStatus: 'PENDING_REVIEW' }),
+      row('rejected', {}, { approvalStatus: 'REJECTED' }),
+      row('price', { retailPrice: 900 }, {}),
+      row('ok', {}, {}),
+    ]);
+    const out = await mkAdmin({ variation: { findMany } }).lookupVariations('off,hidden,pending,rejected,price,ok');
+    expect(out.map((v: { hiddenFromCustomers: string | null }) => v.hiddenFromCustomers)).toEqual([
+      'phân loại đã tắt', 'sản phẩm đang ẩn', 'sản phẩm chưa duyệt', 'sản phẩm bị từ chối duyệt', 'giá bất thường', null,
+    ]);
   });
 
   it('không có id nào → không truy vấn; quá 100 id → chỉ lấy 100 đầu', async () => {

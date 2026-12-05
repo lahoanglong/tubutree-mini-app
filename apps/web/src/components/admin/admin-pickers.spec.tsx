@@ -110,6 +110,26 @@ describe('ProductPicker', () => {
     expect(onChange).toHaveBeenCalledWith({ id: 'v1', label: 'Nước rửa chén Lá Sả · Chai 500ml (NRC-500)' });
   });
 
+  it('W418: nhóm sản phẩm chưa duyệt / bị từ chối ghi nhãn; món bị từ chối có flashBlock nên không chọn được, món chưa duyệt vẫn chọn được', async () => {
+    const REJ = 'Sản phẩm bị từ chối duyệt, không đưa vào Giờ vàng.';
+    const body = [
+      { ...PRODUCTS[0]!, name: 'Hàng chờ', approvalStatus: 'PENDING_REVIEW', variations: [{ id: 'v1', name: 'A', sku: 'A1', price: 80_000, stock: 5, isActive: true, flashBlock: null }] },
+      { ...PRODUCTS[0]!, id: 'p9', name: 'Hàng trượt', approvalStatus: 'REJECTED', variations: [{ id: 'v2', name: 'B', sku: 'B1', price: 80_000, stock: 5, isActive: true, flashBlock: REJ }] },
+    ];
+    const api = mockFetch({ '/admin/products/search': { body } });
+    vi.stubGlobal('fetch', vi.fn(api.fn));
+    const onChange = vi.fn();
+    const { container } = mount(<ProductPicker mode="variation" value={null} onChange={onChange} label="Chọn biến thể" debounceMs={0} />);
+    typeInto(search(container), 'hang');
+    await flush();
+    expect(container.textContent).toContain('Hàng chờ · chưa duyệt');
+    expect(container.textContent).toContain('Hàng trượt · bị từ chối');
+    const [pending, rejected] = options(container);
+    expect(rejected!.getAttribute('aria-disabled')).toBe('true');
+    expect(rejected!.textContent).toContain(REJ);
+    expect(pending!.getAttribute('aria-disabled')).toBeNull();
+  });
+
   it('chế độ sản phẩm: mỗi sản phẩm một dòng, chọn trả id sản phẩm', async () => {
     const api = mockFetch({ '/admin/products/search': { body: PRODUCTS } });
     vi.stubGlobal('fetch', vi.fn(api.fn));
