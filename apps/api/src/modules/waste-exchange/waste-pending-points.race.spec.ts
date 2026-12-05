@@ -108,7 +108,7 @@ function setup(initialPoints = 0) {
     sysConfig as never,
     notifier as never,
     shipLock as never,
-    { recordBestEffort: async () => undefined } as never,
+    { recordBestEffort: async () => undefined } as never, {} as never,
   );
   const reverseSvc = new WasteReverseService(prisma, wasteCfg as never, notifier as never, shipLock as never);
   const loyaltySvc = new LoyaltyService(prisma, sysConfig as never, {} as never, {} as never);

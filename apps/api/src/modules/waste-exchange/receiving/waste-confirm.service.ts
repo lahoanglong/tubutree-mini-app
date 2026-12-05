@@ -32,10 +32,11 @@ import { WasteConfigService, type WasteConfigSnapshot } from '../core/waste-conf
 import { writeWasteEvent, type WasteDeviceMeta } from '../core/waste-events';
 import { WasteNotifierService } from '../core/waste-notifier.service';
 import { WasteShipLockService } from '../core/waste-ship-lock.service';
-import { WASTE_REQUEST_POINTS_MAX } from '../waste.constants';
-import { lockWasteStaffCap } from '../waste-locks';
+import { WASTE_RECEIVED_CREDIT_KEY, WASTE_REQUEST_POINTS_MAX } from '../waste.constants';
+import { lockWasteCustomer, lockWasteStaffCap } from '../waste-locks';
+import { WasteHoldService } from '../core/waste-hold.service';
 import { loadAdminRequestDetail } from './waste-admin-detail.mapper';
-import { validateConfirmLines } from './waste-confirm-lines';
+import { validateConfirmLines, validateCreditLines, type WasteCreditLine, type WasteCreditRate } from './waste-confirm-lines';
 import { evaluateMatch, matchReasonText, type WasteMatchOutcome } from './waste-match';
 import { incrementPointUsage, pointUsage, staffConfirmedToday } from './waste-quota';
 
@@ -100,6 +101,7 @@ export class WasteConfirmService {
     private readonly notifier: WasteNotifierService,
     private readonly shipLock: WasteShipLockService,
     private readonly analytics: AnalyticsEventsService,
+    private readonly hold: WasteHoldService,
   ) {}
 
   async confirm(call: WasteStaffCall, body: WasteConfirmRequest): Promise<WasteConfirmResultDTO> {
@@ -110,13 +112,18 @@ export class WasteConfirmService {
     const expiresAt = await this.rewards.expiresAt();
     const tankCap = await this.systemConfig.get<number>('game.tank_capacity', 500);
     const ecoImpact = await initialEcoImpact(this.systemConfig);
+    const creditFlag = (await this.systemConfig.get<unknown>(WASTE_RECEIVED_CREDIT_KEY, false)) === true;
     const now = new Date();
 
     await this.assertCallerAccess(call, cfg);
+    const pre = creditFlag ? await this.prisma.wasteRequest.findUnique({ where: { id }, select: { userId: true, method: true } }) : null;
+    const creditUserId = pre?.method === 'DROP_OFF' ? pre.userId : null;
 
     let done: TxResult;
     try {
       done = await this.prisma.$transaction(async (tx): Promise<TxResult> => {
+        // Khoá khách TRƯỚC dòng yêu cầu: cùng thứ tự với đường khách sửa/tạo phiếu, ngược lại thì hai bên khoá chéo nhau.
+        if (creditUserId !== null) await lockWasteCustomer(tx, creditUserId);
         const checked = await this.lockAndCheck(tx, call, body.match, 'CONFIRM', cfg);
         if (checked.replay) {
           const req = checked.req;
@@ -128,18 +135,44 @@ export class WasteConfirmService {
         if (body.receivedWeightGrams !== undefined && pointKind !== 'WAREHOUSE') {
           throw new BadRequestException('Chỉ kho Tubu mới ghi khối lượng cân');
         }
-        const lines = validateConfirmLines(
-          req.lines.map((l) => ({
-            id: l.id,
-            itemId: l.itemId,
-            declaredQty: l.declaredQty,
-            unitsPerPoint: l.unitsPerPoint,
-            pointsPerGroup: l.pointsPerGroup,
-            dropsPerUnit: l.dropsPerUnit,
-            gramsPerUnit: l.gramsPerUnit,
-          })),
-          body.lines,
-        );
+        const storedLines = req.lines.map((l) => ({
+          id: l.id,
+          itemId: l.itemId,
+          declaredQty: l.declaredQty,
+          unitsPerPoint: l.unitsPerPoint,
+          pointsPerGroup: l.pointsPerGroup,
+          dropsPerUnit: l.dropsPerUnit,
+          gramsPerUnit: l.gramsPerUnit,
+        }));
+        const credit = creditUserId !== null && body.oneTap !== true;
+        if (credit && req.userId !== creditUserId) throw new ConflictException(RETRY);
+        let lines: WasteCreditLine[];
+        let monthCapTrimmed = 0;
+        if (credit) {
+          const extraIds = [...new Set(body.lines.map((b) => b.itemId).filter((i) => !storedLines.some((s) => s.itemId === i)))];
+          const creditable = new Map<string, WasteCreditRate>();
+          if (extraIds.length > 0) {
+            const items = await tx.wasteItem.findMany({
+              where: { id: { in: extraIds }, status: 'ACTIVE', ...(pointKind === 'PARTNER' ? { warehouseOnly: false } : {}) },
+              select: { id: true, code: true, name: true, unitLabel: true, unitsPerPoint: true, pointsPerGroup: true, dropsPerUnit: true, gramsPerUnit: true },
+            });
+            for (const i of items) {
+              creditable.set(i.id, { itemId: i.id, itemCode: i.code, itemName: i.name, unitLabel: i.unitLabel, unitsPerPoint: i.unitsPerPoint, pointsPerGroup: i.pointsPerGroup, dropsPerUnit: i.dropsPerUnit, gramsPerUnit: i.gramsPerUnit });
+            }
+          }
+          lines = validateCreditLines(storedLines, body.lines, creditable);
+          const usage = await this.hold.capUsage(tx, req.userId, req.capDayKey, req.capMonthKey, req.id);
+          const monthLeft = Math.max(0, cfg.customerMonthlyCapPoints - usage.pointsMonth);
+          let room = monthLeft;
+          lines = lines.map((l) => {
+            const pointsAwarded = Math.min(l.pointsAwarded, room);
+            room -= pointsAwarded;
+            monthCapTrimmed += l.pointsAwarded - pointsAwarded;
+            return { ...l, pointsAwarded };
+          });
+        } else {
+          lines = validateConfirmLines(storedLines, body.lines).map((l) => ({ ...l, newLine: null }));
+        }
         if (body.oneTap === true) assertOneTapAllowed(req.status, req.lines, lines);
         // After the replay branch on purpose: a request completed before the rule keeps answering its retries.
         // Counted 0 is let through: nothing from the warehouse-only line reaches the partner point, and the customer keeps the other lines.
@@ -150,7 +183,7 @@ export class WasteConfirmService {
         const points = lines.reduce((s, l) => s + l.pointsAwarded, 0);
         const bonus = lines.reduce((s, l) => s + l.drops, 0);
         if (points > WASTE_REQUEST_POINTS_MAX) throw new BadRequestException('Số điểm của một yêu cầu không được vượt 2.000.000');
-        if (points > req.estimatedPoints) {
+        if (!credit && points > req.estimatedPoints) {
           this.logger.error(`Yêu cầu ${req.code}: tính ra ${points} điểm, vượt ${req.estimatedPoints} điểm đã giữ`);
           throw new InternalServerErrorException('Số điểm tính ra vượt số điểm đã giữ, đã báo quản trị viên.');
         }
@@ -189,6 +222,27 @@ export class WasteConfirmService {
         });
         if (res.count !== 1) throw new ConflictException(RETRY);
         for (const l of lines) {
+          if (l.lineId === null) {
+            const r = l.newLine as WasteCreditRate;
+            await tx.wasteRequestLine.create({
+              data: {
+                requestId: id,
+                itemId: l.itemId,
+                itemCode: r.itemCode,
+                itemName: r.itemName,
+                unitLabel: r.unitLabel,
+                unitsPerPoint: r.unitsPerPoint,
+                pointsPerGroup: r.pointsPerGroup,
+                dropsPerUnit: r.dropsPerUnit,
+                gramsPerUnit: r.gramsPerUnit,
+                declaredQty: 0,
+                receivedQty: l.receivedQty,
+                shortfallReason: null,
+                pointsAwarded: l.pointsAwarded,
+              },
+            });
+            continue;
+          }
           await tx.wasteRequestLine.update({
             where: { id: l.lineId },
             data: { receivedQty: l.receivedQty, shortfallReason: l.shortfallReason, pointsAwarded: l.pointsAwarded },
@@ -232,6 +286,7 @@ export class WasteConfirmService {
             lines: lines.map(({ itemId, declaredQty, receivedQty, shortfallReason }) => ({ itemId, declaredQty, receivedQty, shortfallReason })),
             receivedWeightGrams: body.receivedWeightGrams ?? null,
             oneTap: body.oneTap === true,
+            ...(credit ? { receivedCredit: true, monthCapTrimmed } : {}),
           },
         });
 
@@ -492,7 +547,10 @@ export class WasteConfirmService {
   }
 
   /** declaredQty and receivedWeightGrams are ignored on purpose: a retry after the customer edited or the scale changed is still a replay. */
-  private sameAsStored(req: StoredRequest, caller: string, body: ReadonlyArray<WasteConfirmLineInput>): boolean {
+  private sameAsStored(req: StoredRequest, caller: string, sent: ReadonlyArray<WasteConfirmLineInput>): boolean {
+    const known = new Set(req.lines.map((l) => l.itemId));
+    // Món kho thêm mà đếm 0 không thành dòng, nên lần gửi lại vẫn mang nó.
+    const body = sent.filter((b) => known.has(b.itemId) || b.declaredQty !== 0 || b.receivedQty !== 0);
     if (req.confirmedByUserId !== caller || body.length !== req.lines.length) return false;
     const byItem = new Map<string, WasteConfirmLineInput>();
     for (const b of body) {
@@ -502,7 +560,7 @@ export class WasteConfirmService {
     return req.lines.every((s) => {
       const b = byItem.get(s.itemId);
       if (!b || b.receivedQty !== s.receivedQty) return false;
-      const full = s.declaredQty === b.receivedQty;
+      const full = b.receivedQty >= s.declaredQty;
       return (full ? null : (b.shortfallReason ?? null)) === (s.shortfallReason ?? null);
     });
   }

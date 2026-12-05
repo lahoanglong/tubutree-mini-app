@@ -85,10 +85,14 @@ import {
   pausedReason,
   pickupInputOf,
   pickupWeights,
+  pickupWeightNote,
+  declaredWasteGrams,
+  wasteTooHeavyReason,
   returnWeightProblem,
   sameInlineLines,
   type PickupRequestInput,
 } from './checkout-pickup';
+import { WASTE_RECEIVED_CREDIT_KEY } from '../waste-exchange/waste.constants';
 import { lockVariationsInIdOrder, reserveVariationStock } from '../catalog/variation-stock';
 import { assertVariationsSellable, productDiscontinuedError, SELLABLE_PANCAKE_VARIATION_WHERE } from '../cart/sellable';
 import { unpricedCheckoutLine } from '../catalog/price-hygiene';
@@ -236,6 +240,8 @@ interface PickupEvaluation {
   returnWeightGrams: number | null;
   /** Cấu hình giữ chỗ đọc ngoài tx cho đường tạo phiếu ngay trong placeOrder; null khi cổng đóng. */
   prepared: InlinePickupPrepared | null;
+  /** Lý do không được đặt đơn kèm phần thu rác đã chọn (khác `quote.reason`: chưa đủ điểm vẫn đặt được, chỉ không miễn phí giao). */
+  refusal?: string;
 }
 
 /** Dòng hàng của lần đặt như CartService.getCart trả về. */
@@ -647,6 +653,7 @@ export class CheckoutService {
       throw new BadRequestException(PICKUP_NEEDS_TUBU);
     }
     // Cấu hình giữ chỗ của đường tạo phiếu ngay trong đơn đọc NGOÀI tx (compute đã đọc khi cổng mở).
+    if (computed.pickup?.refusal) throw new BadRequestException(computed.pickup.refusal);
     const inlinePrepared = pickupInput.inline ? (computed.pickup?.prepared ?? (await this.pickupDeps().wasteRequests.prepareInlinePickup())) : null;
     const returnWeightGrams = computed.pickup?.returnWeightGrams ?? null;
     const freeShipMinPoints = computed.pickup?.freeShip ? (computed.pickup.quote?.minPoints ?? 0) : null;
@@ -1756,6 +1763,7 @@ export class CheckoutService {
     if (!gateOpen && !requested) return none;
 
     const weights = pickupWeights(tubu.lines, await this.weightFallbackGrams());
+    const weightRule = (await this.config?.get<unknown>(WASTE_RECEIVED_CREDIT_KEY, false)) === true;
     const base: CheckoutPickupQuote = {
       gateOpen,
       eligible: false,
@@ -1767,6 +1775,7 @@ export class CheckoutService {
       shippingFeeWaived: 0,
       ...weights,
       returnWeightGrams: null,
+      ...(weightRule ? { weightNote: pickupWeightNote(weights.maxReturnWeightGrams) } : {}),
     };
     if (!gateOpen) return { ...none, quote: { ...base, reason: PICKUP_GATE_CLOSED } };
 
@@ -1782,17 +1791,19 @@ export class CheckoutService {
       if (problem) throw new BadRequestException(problem);
     }
     const mode = input.wasteRequestId ? 'REQUEST' : 'INLINE';
-    const { estimatedPoints, reason } =
+    const { estimatedPoints, reason, wasteGrams } =
       mode === 'REQUEST'
         ? await this.requestPickupStanding(userId, input.wasteRequestId!, address.province, minPoints)
         : await this.inlinePickupStanding(wasteHold, userId, input.inline!.lines, address.province, prepared);
-    const blocker = paused ?? reason;
+    const tooHeavy = weightRule ? wasteTooHeavyReason(wasteGrams, weights.maxReturnWeightGrams) : null;
+    const blocker = tooHeavy ?? paused ?? reason;
     const eligible = blocker === null;
     return {
       quote: { ...base, mode, minPoints, estimatedPoints, eligible, reason: blocker, freeShip: eligible, returnWeightGrams },
       freeShip: eligible,
       returnWeightGrams,
       prepared,
+      ...(tooHeavy ? { refusal: tooHeavy } : {}),
     };
   }
 
@@ -1802,15 +1813,19 @@ export class CheckoutService {
     wasteRequestId: string,
     province: string,
     minPoints: number,
-  ): Promise<{ estimatedPoints: number; reason: string | null }> {
+  ): Promise<{ estimatedPoints: number; reason: string | null; wasteGrams: number }> {
     const req = await this.prisma.wasteRequest.findFirst({
       where: { id: wasteRequestId, userId, method: 'PICKUP', status: 'OPEN', orderId: null },
-      select: { estimatedPoints: true, lines: { select: { item: { select: { hazardous: true } } } } },
+      select: { estimatedPoints: true, lines: { select: { declaredQty: true, gramsPerUnit: true, item: { select: { hazardous: true } } } } },
     });
-    if (!req) return { estimatedPoints: 0, reason: PICKUP_REQUEST_GONE_MESSAGE };
+    if (!req) return { estimatedPoints: 0, reason: PICKUP_REQUEST_GONE_MESSAGE, wasteGrams: 0 };
     assertPickupItemsAllowedForProvince(req.lines.map((l) => ({ hazardous: l.item.hazardous })), province);
     const missing = minPoints - req.estimatedPoints;
-    return { estimatedPoints: req.estimatedPoints, reason: missing > 0 ? WASTE_MESSAGES.BELOW_MIN('PICKUP', minPoints, missing) : null };
+    return {
+      estimatedPoints: req.estimatedPoints,
+      reason: missing > 0 ? WASTE_MESSAGES.BELOW_MIN('PICKUP', minPoints, missing) : null,
+      wasteGrams: declaredWasteGrams(req.lines.map((l) => ({ qty: l.declaredQty, gramsPerUnit: l.gramsPerUnit }))),
+    };
   }
 
   /**
@@ -1823,9 +1838,10 @@ export class CheckoutService {
     lines: { itemId: string; qty: number }[],
     province: string,
     prepared: InlinePickupPrepared,
-  ): Promise<{ estimatedPoints: number; reason: string | null }> {
-    const items = await this.prisma.wasteItem.findMany({ where: { id: { in: lines.map((l) => l.itemId) } }, select: { hazardous: true } });
+  ): Promise<{ estimatedPoints: number; reason: string | null; wasteGrams: number }> {
+    const items = await this.prisma.wasteItem.findMany({ where: { id: { in: lines.map((l) => l.itemId) } }, select: { id: true, hazardous: true, gramsPerUnit: true } });
     assertPickupItemsAllowedForProvince(items, province);
+    const wasteGrams = declaredWasteGrams(lines.map((l) => ({ qty: l.qty, gramsPerUnit: items.find((i) => i.id === l.itemId)?.gramsPerUnit })));
     const input = {
       path: 'CREATE' as const,
       userId,
@@ -1839,14 +1855,14 @@ export class CheckoutService {
     try {
       const { result, blocks } = await wasteHold.evaluate(this.prisma, input, prepared.holdCfg);
       estimatedPoints = result.estimatedPoints;
-      if (blocks.length === 0) return { estimatedPoints, reason: null };
+      if (blocks.length === 0) return { estimatedPoints, reason: null, wasteGrams };
       // Cùng kiểm tra ở chế độ ném lỗi để lấy đúng câu của vi phạm đầu tiên (khối chỉ mang mã, không mang câu).
       await wasteHold.validateAndHold(this.prisma, input, prepared.holdCfg);
-      return { estimatedPoints, reason: INLINE_PICKUP_NOT_READY };
+      return { estimatedPoints, reason: INLINE_PICKUP_NOT_READY, wasteGrams };
     } catch (e) {
       const reason = refusal(e);
       if (reason === null) throw e;
-      return { estimatedPoints, reason };
+      return { estimatedPoints, reason, wasteGrams };
     }
   }
 

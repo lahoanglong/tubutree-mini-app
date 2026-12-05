@@ -1,5 +1,5 @@
 import { BadRequestException, ConflictException } from '@nestjs/common';
-import { validateConfirmLines, type WasteStoredLine } from './waste-confirm-lines';
+import { validateConfirmLines, validateCreditLines, type WasteStoredLine } from './waste-confirm-lines';
 
 const L = (o: Partial<WasteStoredLine> = {}): WasteStoredLine => ({
   id: 'l1',
@@ -123,5 +123,90 @@ describe('validateConfirmLines (spec 15.5 step 5, 11.2)', () => {
     expect(validateConfirmLines([L()], [{ itemId: 'wi-carton', declaredQty: 10, receivedQty: 0, shortfallReason: 'FOREIGN_OBJECT' }])).toEqual([
       { lineId: 'l1', itemId: 'wi-carton', declaredQty: 10, receivedQty: 0, shortfallReason: 'FOREIGN_OBJECT', pointsAwarded: 0, drops: 0 },
     ]);
+  });
+});
+
+describe('validateCreditLines (W424: khách tự mang tới, cộng theo số thực nhận)', () => {
+  const rate = (o: Record<string, unknown> = {}) => ({
+    itemId: 'wi-new',
+    itemCode: 'NEW',
+    itemName: 'Món mới',
+    unitLabel: 'cái',
+    unitsPerPoint: 1,
+    pointsPerGroup: 500,
+    dropsPerUnit: 0,
+    gramsPerUnit: null,
+    ...o,
+  });
+  const catalogue = new Map([['wi-new', rate()]]);
+
+  it('nhận nhiều hơn khai: cộng theo số nhận, không đòi lý do', () => {
+    const out = validateCreditLines([L()], [{ itemId: 'wi-carton', declaredQty: 10, receivedQty: 25 }], catalogue);
+    expect(out).toEqual([
+      { lineId: 'l1', itemId: 'wi-carton', declaredQty: 10, receivedQty: 25, shortfallReason: null, pointsAwarded: 25_000, drops: 0, newLine: null },
+    ]);
+  });
+
+  it('món khách không khai: thêm dòng mới (khai 0) theo giá của danh mục', () => {
+    const out = validateCreditLines([L()], [
+      { itemId: 'wi-carton', declaredQty: 10, receivedQty: 10 },
+      { itemId: 'wi-new', declaredQty: 0, receivedQty: 4 },
+    ], catalogue);
+    expect(out[1]).toMatchObject({ lineId: null, itemId: 'wi-new', declaredQty: 0, receivedQty: 4, shortfallReason: null, pointsAwarded: 2_000 });
+    expect(out[1]?.newLine).toMatchObject({ itemCode: 'NEW', unitsPerPoint: 1, pointsPerGroup: 500 });
+  });
+
+  it('món không khai mà không có trong danh mục cộng điểm (đã tắt, cấm, không có) thì từ chối', () => {
+    expect(() =>
+      validateCreditLines([L()], [
+        { itemId: 'wi-carton', declaredQty: 10, receivedQty: 10 },
+        { itemId: 'wi-ghost', declaredQty: 0, receivedQty: 1 },
+      ], catalogue),
+    ).toThrow(new BadRequestException('Món này không nhận cộng điểm được, bạn kiểm lại món'));
+  });
+
+  it('thiếu một dòng đã lưu trong thân: 409 như cũ', () => {
+    expect(() => validateCreditLines([L()], [{ itemId: 'wi-new', declaredQty: 0, receivedQty: 1 }], catalogue)).toThrow(new ConflictException(STALE));
+  });
+
+  it('dòng đã lưu nhưng khai sai số: 409', () => {
+    expect(() => validateCreditLines([L()], [{ itemId: 'wi-carton', declaredQty: 9, receivedQty: 9 }], catalogue)).toThrow(new ConflictException(STALE));
+  });
+
+  it('một món hai lần: 409', () => {
+    expect(() =>
+      validateCreditLines([L()], [
+        { itemId: 'wi-carton', declaredQty: 10, receivedQty: 10 },
+        { itemId: 'wi-new', declaredQty: 0, receivedQty: 1 },
+        { itemId: 'wi-new', declaredQty: 0, receivedQty: 2 },
+      ], catalogue),
+    ).toThrow(ConflictException);
+  });
+
+  it('món thêm phải khai 0; khai khác 0 là thân sai: 409', () => {
+    expect(() =>
+      validateCreditLines([L()], [
+        { itemId: 'wi-carton', declaredQty: 10, receivedQty: 10 },
+        { itemId: 'wi-new', declaredQty: 3, receivedQty: 3 },
+      ], catalogue),
+    ).toThrow(ConflictException);
+  });
+
+  it('món thêm nhận 0: không tạo dòng (bỏ qua)', () => {
+    const out = validateCreditLines([L()], [
+      { itemId: 'wi-carton', declaredQty: 10, receivedQty: 10 },
+      { itemId: 'wi-new', declaredQty: 0, receivedQty: 0 },
+    ], catalogue);
+    expect(out.map((l) => l.itemId)).toEqual(['wi-carton']);
+  });
+
+  it('nhận thiếu vẫn cần lý do', () => {
+    expect(() => validateCreditLines([L()], [{ itemId: 'wi-carton', declaredQty: 10, receivedQty: 3 }], catalogue)).toThrow(new BadRequestException(NEED_REASON));
+  });
+
+  it.each([-1, 1.5, Number.NaN, 1_000_001])('số nhận %s: 400', (n) => {
+    expect(() => validateCreditLines([L()], [{ itemId: 'wi-carton', declaredQty: 10, receivedQty: n }], catalogue)).toThrow(
+      new BadRequestException('Số thực nhận phải là số nguyên không âm'),
+    );
   });
 });
