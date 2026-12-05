@@ -27,7 +27,7 @@ Không gồm: W243 (sau 12.12), W264c (để #10), W401 + W442 (ký upload đán
 2. `git fetch origin && git rev-parse origin/main` = SHA phát hành. Chưa đẩy: `git push origin wave/tubu-w383q-r9-ext2:main` (fast-forward, không `--force`), chỉ khi chủ cho phép.
 3. Giờ: tránh ±7 phút quanh :00/:30; KHÔNG trong 20:30–23:30; xong sáng 08/12, KHÔNG gần 12.12.
 4. Đĩa VPS < 85% (`df -h /`); ≥ 80% thì `docker builder prune -f` trước khi build.
-5. **Env PROD, TRƯỚC khi deploy (người giữ khoá ghi):** đặt `PHONE_HMAC_SECRET` (khoá riêng, không đổi về sau). Không đặt thì khoá suy từ `JWT_ACCESS_SECRET`; đặt hoặc đổi SAU deploy làm mất dấu "mỗi người một voucher" đã ghi qua đường Zalo, một người có thể nhận hai voucher chào mừng khi bật OTP.
+5. **Env PROD:** `PHONE_HMAC_SECRET` ĐÃ đặt trên PROD (05/12, coordinator, chủ duyệt). Chỉ KIỂM có (`grep -c '^PHONE_HMAC_SECRET=.' /opt/tubutree/.env` ra `1`, không in giá trị); KHÔNG đặt lại, KHÔNG đổi về sau. Đổi khoá làm khách vãng lai đã mua suất Giờ vàng được đếm lại từ đầu (PROD hiện không có suất nào) và làm mất dấu "mỗi người một voucher" đã ghi qua đường Zalo. Sau deploy phải tạo lại container api (`up -d`) để nhận biến.
 6. W418c không có cờ: muốn biết trước bao nhiêu suất Giờ vàng đang/sắp chạy lệch ngưỡng min/max (sẽ biến mất khỏi danh sách), đếm bằng truy vấn chỉ đọc (cần chủ cho phép đọc PROD). Cron 15 phút gửi thông báo trong app cho ADMIN về suất bị ẩn (tối đa 200/lượt).
 7. 12.12: mã `TUBU1212`, `XANH1212` có `endAt` hiện tại (bản này không đổi dữ liệu mã; ngày kéo tới 05/02/2027 do W264b/W264c, chủ làm riêng).
 
@@ -48,6 +48,12 @@ Không gồm: W243 (sau 12.12), W264c (để #10), W401 + W442 (ký upload đán
 - `catalog.refill_variant_ui_enabled`: còn lỗi đã biết ở "Giới hạn đã biết"; nên bật sau khi sửa ở #10.
 - `waste.received_credit_enabled`: một khi bật thì quay image cũ KHÔNG an toàn (có thể có dòng khai = 0).
 - `admin.campaign_alert_enabled`: đề xuất bật tối 11/12; ngưỡng mặc định (lỗi cổng 20%, 5xx 20, đơn tụt 50%) là ước lượng, chủ chốt trước khi bật. `config.cross_process_invalidate_enabled` và `ops.server_error_store=redis` chỉ cần khi chạy ≥ 2 instance API.
+
+## Biến môi trường PROD khác (mới ở #9; mặc định rỗng = TẮT, không đặt trong cửa sổ deploy)
+| Biến | Mặc định | Ý nghĩa và cảnh báo |
+|---|---|---|
+| `STAFF_SUPER_ADMIN_PHONES` | rỗng | Danh sách SĐT super admin, cách nhau bằng dấu phẩy (`0xxxxxxxxx`, `+84…`, `84…` đều nhận). Rỗng = không ai là super admin. **Gõ sai hoặc không có số hợp lệ nào thì mọi admin bị khoá khỏi route lương** (log API cảnh báo "không ai là super admin"). Đặt xong phải kiểm lại bằng tài khoản super admin thật. |
+| `PHONE_OTP_ZNS_TEMPLATE_ID` | rỗng | Mã mẫu ZNS gửi OTP (tham số `otp`), chỉ dùng khi `PHONE_OTP_CHANNEL=zns`. Rỗng = kênh ZNS không gửi được; không ảnh hưởng gì khi `PHONE_OTP_ENABLED` còn tắt. |
 
 ## ZNS: hàng `notifications` và việc quay image (W402b)
 Từ w402b, job `zns-send` không còn mang số điện thoại (worker tra số từ log). Image cũ (bản #8 trở xuống) gặp job mới sẽ đóng log `FAILED` và tin của khách MẤT. **Trước khi quay image về #8, phải xả hàng `notifications`** (hoặc đối soát theo "Đường 2"), chi tiết ở [runbook chính, mục Cảnh báo quay image xuống dưới bản w402b](../launch/deploy-rollback-runbook.md).
