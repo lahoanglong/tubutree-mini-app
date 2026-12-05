@@ -27,8 +27,10 @@ describe('w176: thẻ Vận hành 12.12 chạy được trên DB thật', () => 
   it('không lỗi cú pháp/kiểu; đơn theo giờ VN đúng, đơn huỷ không tính, đơn chờ đóng gói quá 2 giờ được đếm', async () => {
     const user = await createUser(prisma);
     userIds.push(user.id);
-    // Ngày VN của một mốc cố định xa quá khứ gần (không phụ thuộc giờ chạy thật): 00:00 giờ VN = 17:00 UTC hôm trước.
-    const vnDayStartUtc = Date.UTC(2026, 11, 12) - 7 * 3_600_000;
+    // Ngày VN cố định ở QUÁ KHỨ XA (15/06/2020), không dùng 12/12/2026: câu đơn kẹt lấy đơn CONFIRMED của kho Tubu trong cửa sổ [now - 7 ngày, now - 2 giờ] của
+    // "bây giờ" giả, nên với "bây giờ" 12/12/2026 mọi đơn do spec khác để lại trong cùng DB từ 05/12/2026 trở đi đều lọt cửa sổ và chiếm 10 dòng đầu (danh sách cắt 10
+    // dòng, xếp cũ nhất trước), đẩy đơn của spec ra ngoài. Mốc 2020 không có đơn thật nào; đơn của spec là đơn duy nhất trong cửa sổ. 00:00 giờ VN = 17:00 UTC hôm trước.
+    const vnDayStartUtc = Date.UTC(2020, 5, 15) - 7 * 3_600_000;
     const at = (hourVn: number) => new Date(vnDayStartUtc + hourVn * 3_600_000 + 5 * 60_000);
     const mk = async (createdAt: Date, over: Record<string, unknown> = {}) => {
       const o = await createOrder(prisma, { userId: user.id, createdAt, total: 120_000, ...over } as never);
