@@ -12,11 +12,12 @@ import { bodyParserErrorHandler, createBodyParsers, requestInputGuard } from '..
 const SECRET = 'gomdon-secret-123';
 const body = { order_id: 55, order_code: 'BE55', order_customer_id: 'TUBU1', status: 7 };
 
-function make(secret: string, hmacSecret?: string) {
+function make(secret: string, hmacSecret?: string, allowQueryToken: boolean | string = true) {
   const webhook = { receive: jest.fn().mockResolvedValue({ result: true }) };
   const config = {
     get: jest.fn().mockImplementation((key: string) => {
       if (key === 'GOMDON_WEBHOOK_HMAC_SECRET') return hmacSecret ?? '';
+      if (key === 'GOMDON_WEBHOOK_ALLOW_QUERY_TOKEN') return allowQueryToken;
       return secret;
     }),
   } as unknown as ConfigService<Env, true>;
@@ -192,24 +193,21 @@ describe('GomdonWebhookController — xác thực kép: chữ ký HMAC (X-Gomdon
   });
 
   describe('(b) token song song với chữ ký', () => {
-    it('chữ ký SAI nhưng token hợp lệ (header / ?token= / đường dẫn) → vẫn nhận', async () => {
+    it('chữ ký SAI hoặc lệch giờ nhưng token hợp lệ (header / ?token= / đường dẫn) → vẫn nhận, kể cả đặt khoá HMAC riêng (không rớt event vì khoá ký lệch)', async () => {
       const { controller, webhook } = make(SECRET, HMAC);
-      const ts = nowSec();
-      const wrong = signedReq(ts, 'a'.repeat(64));
+      const wrong = signedReq(nowSec(), 'a'.repeat(64));
       await controller.handle(body, SECRET, undefined, undefined, wrong);
       await controller.handle(body, undefined, SECRET, undefined, wrong);
-      await controller.handleWithPathToken(SECRET, body, undefined, undefined, wrong);
+      const old = nowSec() - 3600;
+      await controller.handleWithPathToken(SECRET, body, undefined, undefined, signedReq(old, sign(old, RAW, HMAC)));
       expect(webhook.receive).toHaveBeenCalledTimes(3);
     });
 
-    it('chữ ký lệch giờ nhưng token đúng → nhận; chữ ký lệch giờ và token sai → 401', async () => {
+    it('chữ ký lệch giờ và token sai → 401', async () => {
       const { controller, webhook } = make(SECRET, HMAC);
       const old = nowSec() - 3600;
-      const req = signedReq(old, sign(old, RAW, HMAC));
-      await controller.handleWithPathToken(SECRET, body, undefined, undefined, req);
-      expect(webhook.receive).toHaveBeenCalledTimes(1);
-      await expect(controller.handleWithPathToken('sai-token', body, undefined, undefined, req)).rejects.toBeInstanceOf(UnauthorizedException);
-      expect(webhook.receive).toHaveBeenCalledTimes(1);
+      await expect(controller.handleWithPathToken('sai-token', body, undefined, undefined, signedReq(old, sign(old, RAW, HMAC)))).rejects.toBeInstanceOf(UnauthorizedException);
+      expect(webhook.receive).not.toHaveBeenCalled();
     });
 
     it('cả chữ ký đúng lẫn token đúng → nhận (một lần)', async () => {
@@ -456,5 +454,49 @@ describe('GomdonWebhookController — đếm lần bị từ chối 401 (W184)',
     const dumped = JSON.stringify(record.mock.calls);
     for (const secret of [SECRET, HMAC, 'token-la-gui-len', 'khoa-sai']) expect(dumped).not.toContain(secret);
     expect(record.mock.calls.every((c) => c.length === 1 && c[0] === 'gomdon')).toBe(true);
+  });
+});
+
+describe('W556b: token trong query ?token= (lộ qua log/Referer) đặt sau cờ GOMDON_WEBHOOK_ALLOW_QUERY_TOKEN', () => {
+  it('cờ mặc định BẬT: ?token= đúng vẫn nhận (Gomdon cũ không đứt)', async () => {
+    const { controller, webhook } = make(SECRET);
+    await controller.handle(body, undefined, SECRET);
+    expect(webhook.receive).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([false, 'false', '0'])('cờ TẮT (%p): ?token= đúng bị 401, header và đường dẫn vẫn nhận', async (flag) => {
+    const { controller, webhook, record } = make(SECRET, undefined, flag);
+    await expect(controller.handle(body, undefined, SECRET)).rejects.toBeInstanceOf(UnauthorizedException);
+    expect(record).toHaveBeenCalledWith('gomdon');
+    await controller.handle(body, SECRET, undefined);
+    await controller.handleWithPathToken(SECRET, body, undefined);
+    expect(webhook.receive).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('W556b: request sai token không được miễn throttle', () => {
+  it('?token=a&token=b (mảng) hoặc ?token[x]=1 (object) → 401 và được đếm, không ném 500', async () => {
+    const { controller, record } = make(SECRET);
+    await expect(controller.handle(body, undefined, ['a', 'b'] as unknown as string)).rejects.toBeInstanceOf(UnauthorizedException);
+    await expect(controller.handle(body, undefined, { x: '1' } as unknown as string)).rejects.toBeInstanceOf(UnauthorizedException);
+    expect(record).toHaveBeenCalledTimes(2);
+  });
+
+  const ipReq = (ip: string) => ({ headers: {}, ip });
+
+  it('quá 20 request sai/phút từ một IP → 429; request ĐÚNG từ cùng IP vẫn nhận', async () => {
+    const { controller, webhook } = make(SECRET);
+    for (let i = 0; i < 20; i++) {
+      await expect(controller.handle(body, 'sai', undefined, undefined, ipReq('9.9.9.9'))).rejects.toBeInstanceOf(UnauthorizedException);
+    }
+    await expect(controller.handle(body, 'sai', undefined, undefined, ipReq('9.9.9.9'))).rejects.toMatchObject({ status: 429 });
+    await controller.handle(body, SECRET, undefined, undefined, ipReq('9.9.9.9'));
+    expect(webhook.receive).toHaveBeenCalledTimes(1);
+  });
+
+  it('IP khác không bị ảnh hưởng', async () => {
+    const { controller } = make(SECRET);
+    for (let i = 0; i < 21; i++) await controller.handle(body, 'sai', undefined, undefined, ipReq('9.9.9.9')).catch(() => undefined);
+    await expect(controller.handle(body, 'sai', undefined, undefined, ipReq('8.8.8.8'))).rejects.toBeInstanceOf(UnauthorizedException);
   });
 });
