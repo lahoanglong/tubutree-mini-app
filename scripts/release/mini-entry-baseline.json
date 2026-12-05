@@ -1,6 +1,6 @@
 {
-  "$comment": "Đo ở tubu-w246 (release #8 trên main 761ea9ce3: #7 + W224 bỏ 43 khoá SHOP_COPY): entry 271.885 B (+0 so với #7), tổng www 2.396.643 B (-2.065 B so với 2.398.708 B của #7), còn 9.757 B tới trần 2350 KiB (2.406.400 B). Đo bằng scripts/perf/measure-mini.mjs (URL API .invalid, lệch chục byte so với gói phát hành).",
-  "entryBytes": 271885,
-  "totalBytes": 2396643,
-  "measuredOn": "tubu-w246-release8"
+  "$comment": "W517 (05/12): baseline nâng +33 B (271.885 → 271.918) cho tiêu đề khối 12.12 theo mốc (hàm sale1212Title + chuỗi 'Ưu đãi 12.12 kéo dài đến Tết'), tổng www 2.396.804 B (còn 9.596 B tới trần 2350 KiB). Khi gộp vào #10 (baseline #9 = 274.495) giữ số của #9 cộng +33. Ghi chú cũ: Đo ở tubu-w246 (release #8 trên main 761ea9ce3: #7 + W224 bỏ 43 khoá SHOP_COPY): entry 271.885 B (+0 so với #7), tổng www 2.396.643 B (-2.065 B so với 2.398.708 B của #7), còn 9.757 B tới trần 2350 KiB (2.406.400 B). Đo bằng scripts/perf/measure-mini.mjs (URL API .invalid, lệch chục byte so với gói phát hành).",
+  "entryBytes": 271918,
+  "totalBytes": 2396804,
+  "measuredOn": "fix/tubu-w485-coupon-copy (từ main 428936e57)"
 }
