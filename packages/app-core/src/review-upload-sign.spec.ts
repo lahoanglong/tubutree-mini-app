@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { ReviewUploadSignError, parseSignedReviewUpload, signedUploadEndpoint, signedUploadFields, trySign, type SignedReviewUpload } from './review-upload-sign';
+import { ReviewUploadSignError, parseSignedReviewUpload, signerWhenEnabled, signedUploadEndpoint, signedUploadFields, trySign, type SignedReviewUpload } from './review-upload-sign';
 
 const OK = { enabled: true, cloudName: 'tubutree', apiKey: '123', timestamp: 1700000000, publicId: 'reviews/tag/o1/abc', signature: 'deadbeef', resourceType: 'image', overwrite: 'false', allowedFormats: 'jpg,png' };
 
@@ -45,5 +45,21 @@ describe('trySign', () => {
       expect(e).toBeInstanceOf(ReviewUploadSignError);
       expect((e as ReviewUploadSignError).limited).toBe(limited);
     }
+  });
+});
+
+describe('signerWhenEnabled (cờ tắt thì không gọi API ký)', () => {
+  const signer = vi.fn(async () => null);
+  it('cấu hình báo false: không có signer, nên không gọi API và tải bằng preset', async () => {
+    expect(signerWhenEnabled(false, signer)).toBeUndefined();
+    expect(await trySign(signerWhenEnabled(false, signer), 'video')).toBeNull();
+    expect(signer).not.toHaveBeenCalled();
+  });
+  it('true hoặc thiếu (API cũ, cấu hình chưa tải): giữ signer như trước', () => {
+    expect(signerWhenEnabled(true, signer)).toBe(signer);
+    expect(signerWhenEnabled(undefined, signer)).toBe(signer);
+  });
+  it('không có signer thì vẫn không có', () => {
+    expect(signerWhenEnabled(true, undefined)).toBeUndefined();
   });
 });

@@ -60,7 +60,7 @@ import { REVIEW_ECO_TAG_MAX, normalizeEcoTags, type ReviewEcoTag } from '@tubutr
 import { usePublicConfig } from '../hooks/use-public-config';
 import { HelpfulRow, ShopReplyBlock, useReviewHelpful } from './review-feedback';
 import { MultiImageUpload, VideoUpload, isCloudinaryConfigured } from './image-upload';
-import { parseSignedReviewUpload, type ReviewUploadSigner } from '@tubutree/app-core/review-upload-sign';
+import { parseSignedReviewUpload, signerWhenEnabled } from '@tubutree/app-core/review-upload-sign';
 import { formatDate, formatNumber } from '../utils/format';
 import { haptic } from '../utils/haptic';
 import { vi } from '../i18n/vi';
@@ -701,8 +701,9 @@ function WriteReview({
   const { openSnackbar } = useSnackbar();
   const qc = useQueryClient();
   const { rating, comment, images, video, ecoTags } = draft;
-  // Chữ ký tải riêng của khách cho ảnh/video đánh giá (W198); cờ tắt hay lỗi thì tải kiểu cũ.
-  const sign: ReviewUploadSigner = async (kind) => parseSignedReviewUpload(await requestReviewUploadSignature(slug, orderId, kind), kind);
+  // Chữ ký tải riêng của khách cho ảnh/video đánh giá (W198). Cấu hình công khai báo tắt (reviewUploadSigned=false): không gọi API ký, tải bằng preset.
+  // Còn lại: API ký trả enabled:false hoặc 404 thì tải kiểu cũ; lỗi khác (429, 5xx, mạng) thì báo khách thử lại, không tải kiểu cũ.
+  const sign = signerWhenEnabled(usePublicConfig().reviewUploadSigned, async (kind) => parseSignedReviewUpload(await requestReviewUploadSignature(slug, orderId, kind), kind));
   // Đánh giá cũ đã có hơn 3 ảnh vẫn sửa được (máy chủ nhận), chỉ không thêm. Lúc mở sửa, nháp mang đúng số ảnh đã lưu.
   const [startPhotos] = useState(images.length);
   const maxPhotos = rules ? Math.max(rules.maxPhotos, isEdit ? startPhotos : 0) : 5;

@@ -5,6 +5,7 @@ import { PUBLIC_PREVIEW_DEFAULT, PUBLIC_PREVIEW_KEY } from '../feed/community-pu
 import { EVENT_REWARD_MAX_POINTS } from '../feed/community-limits';
 import { DEALER_MAX_DISCOUNT_PCT_DEFAULT, DEALER_REVIEW_HOURS_DEFAULT } from '../dealer/dealer-config';
 import { FREE_SHIP_THRESHOLD_DEFAULT, FIRST_ORDER_FREESHIP_ENABLED_DEFAULT, FIRST_ORDER_FREESHIP_ENABLED_KEY, FIRST_ORDER_FREESHIP_MIN_DEFAULT, FIRST_ORDER_FREESHIP_MIN_KEY } from '../pricing/pricing.service';
+import { REVIEW_UPLOAD_SIGNED_ENABLED_KEY, readReviewUploadConfig } from '../reviews/review-upload';
 import { publicCommunityUrl } from './community-links';
 import { isAdvisorAvailable } from '../ai-advisor/advisor-config';
 import { DEFAULT_POINT_EXPIRE_MONTHS, normalizePointExpireMonths } from '../loyalty/points-expiry-date';
@@ -149,6 +150,7 @@ export async function buildPublicConfig(config: SystemConfigService, loadTiers: 
     seasonalTheme,
     zaloLinkPublic,
     sale1212Home,
+    reviewUploadSignedFlag,
   ] = await Promise.all([
     config.get<number>('shipping.free_threshold', FREE_SHIP_THRESHOLD_DEFAULT),
     config.get<number>('subscribe.discount_pct', 0.12),
@@ -212,6 +214,8 @@ export async function buildPublicConfig(config: SystemConfigService, loadTiers: 
     config.get<unknown>(SEASONAL_THEME_KEY, SEASONAL_THEME_FALLBACK),
     config.get<unknown>(ZALO_LINK_PUBLIC_KEY, false),
     config.get<unknown>(SALE_1212_ENABLED_KEY, false),
+    // Như các cờ phụ khác: đọc lỗi thì tắt, phần còn lại của cấu hình công khai vẫn trả.
+    config.get<unknown>(REVIEW_UPLOAD_SIGNED_ENABLED_KEY, false).catch(() => false),
   ]);
   const zaloGate = orderZaloGate?.();
   return {
@@ -330,6 +334,9 @@ export async function buildPublicConfig(config: SystemConfigService, loadTiers: 
     zaloLinkPublic: zaloLinkPublic === true,
     // Khối 12.12 Trang chủ (tubu-w140): chỉ boolean true mới bật; Trang chủ chỉ gọi `GET /campaigns/sale-1212` khi cờ này bật, nên tắt thì không thêm request.
     sale1212Enabled: sale1212Home === true,
+    // Cờ tải có chữ ký VÀ đủ khoá Cloudinary (đúng điều kiện API ký trả enabled:true). `false` thì client bỏ hẳn lệnh xin chữ ký (không tốn lượt 20/giờ, không phụ thuộc API
+    // lúc tải); API cũ không trả thì client giữ cách cũ (xin chữ ký).
+    reviewUploadSigned: reviewUploadSignedFlag === true && readReviewUploadConfig() !== null,
   };
 }
 

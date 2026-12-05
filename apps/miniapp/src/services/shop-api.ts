@@ -358,6 +358,8 @@ export interface PublicConfig {
   tubuZaloPhone?: string;
   /** Góc Sống Xanh: cùng nghĩa với `PublicConfig.reviewGreenCorner` ở app-core. Thiếu khi API cũ → như tắt. */
   reviewGreenCorner?: { enabled: boolean; rewardPoints: number; dailyCap: number; maxPhotos: number };
+  /** Tải ảnh/video đánh giá có chữ ký đang bật; `false` thì không xin chữ ký. Cùng nghĩa với `PublicConfig.reviewUploadSigned` ở app-core. Thiếu khi API cũ → vẫn xin chữ ký. */
+  reviewUploadSigned?: boolean;
   /** Cờ `commerce.freeship_booster_enabled`: dải bù đơn ở đầu giỏ lấy món từ `GET /upsell/freeship`. Thiếu khi API cũ → dải cũ từ kệ Bán chạy nhất. */
   freeshipBoosterEnabled?: boolean;
   /** Cờ `checkout.gift_wrap_enabled`: ô "Gói quà + thiệp" ở thanh toán. Thiếu khi API cũ → không có ô. */
@@ -846,7 +848,7 @@ export const setReviewHelpful = (id: string, on: boolean) =>
 /** Trong `ids` (một trang đánh giá, tối đa 100), những đánh giá khách đã bấm "Hữu ích". Riêng từng khách nên không nằm trong danh sách công khai dùng chung. */
 export const fetchHelpfulMine = (slug: string, ids: readonly string[]) =>
   api.get<{ ids: string[] }>(`/products/${slug}/reviews/helpful-mine?ids=${ids.map(encodeURIComponent).join(',')}`, { cache: 'no-cache' }).then((r) => r.data);
-/** Chữ ký tải ảnh/video đánh giá (W198); `{ enabled: false }` hay lỗi thì nơi gọi tải kiểu cũ. */
+/** Chữ ký tải ảnh/video đánh giá (W198); `{ enabled: false }` hay 404 thì nơi gọi tải kiểu cũ, lỗi khác thì báo khách thử lại. */
 export const requestReviewUploadSignature = (slug: string, orderId: string | undefined, kind: 'image' | 'video') =>
   api.post<unknown>('/reviews/upload-signature', { slug, ...(orderId ? { orderId } : {}), kind }).then((r) => r.data);
 

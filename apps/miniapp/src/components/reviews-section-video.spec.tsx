@@ -12,6 +12,8 @@ const mocks = vi.hoisted(() => ({
   fetchMyReview: vi.fn(),
   login: vi.fn(),
   openSnackbar: vi.fn(),
+  sign: vi.fn(),
+  signedOn: undefined as boolean | undefined,
 }));
 vi.mock('zmp-ui', async (importOriginal) => ({
   ...(await importOriginal<typeof ZmpUi>()),
@@ -23,8 +25,12 @@ vi.mock('../services/shop-api', () => ({
   canReviewProduct: mocks.canReview,
   fetchMyReview: mocks.fetchMyReview,
   // Cờ chữ ký tải tắt: video đi tới Cloudinary (giả) như trước W217.
-  requestReviewUploadSignature: async () => ({ enabled: false }),
+  requestReviewUploadSignature: (...a: unknown[]) => mocks.sign(...a),
 }));
+vi.mock('../hooks/use-public-config', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../hooks/use-public-config')>();
+  return { ...actual, usePublicConfig: () => ({ ...actual.usePublicConfig(), reviewUploadSigned: mocks.signedOn }) };
+});
 vi.mock('../store/auth', () => ({ useAuthStore: () => ({ status: 'authenticated', login: mocks.login }) }));
 vi.mock('./ui/auth-gate', async (importOriginal) => ({ ...(await importOriginal<Record<string, unknown>>()), useLoginWithNotice: () => mocks.login }));
 vi.mock('../utils/haptic', () => ({ haptic: vi.fn() }));
@@ -74,6 +80,8 @@ describe('ReviewsSection với ô video thật: tải video và gửi đánh gi�
     mocks.fetchReviews.mockResolvedValue(DATA);
     mocks.canReview.mockResolvedValue(ELIG);
     mocks.createReview.mockReset().mockResolvedValue({ updated: false, pointsEarned: 0 });
+    mocks.sign.mockReset().mockResolvedValue({ enabled: false });
+    mocks.signedOn = undefined;
   });
   afterEach(() => {
     vi.useRealTimers();
@@ -135,5 +143,31 @@ describe('ReviewsSection với ô video thật: tải video và gửi đánh gi�
     fireEvent.click(screen.getByRole('button', { name: 'Gửi đánh giá' }));
     await waitFor(() => expect(mocks.createReview).toHaveBeenCalledTimes(1));
     expect(mocks.createReview.mock.calls[0]![1].videoUrl).toBeUndefined();
+  });
+
+  it('cấu hình công khai báo reviewUploadSigned=false: video tải bằng preset, KHÔNG gọi API ký (kể cả khi API ký đang 429), gửi kèm đúng URL', async () => {
+    mocks.signedOn = false;
+    mocks.sign.mockRejectedValue({ response: { status: 429 } });
+    const fetchMock = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ secure_url: VIDEO_URL, duration: 12 }) });
+    vi.stubGlobal('fetch', fetchMock);
+    const m = await openForm();
+    m.pickVideo();
+    const ready = await screen.findByRole('button', { name: 'Gửi đánh giá' });
+    expect(mocks.sign).not.toHaveBeenCalled();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(((fetchMock.mock.calls[0]![1] as RequestInit).body as FormData).get('upload_preset')).toBe('unsigned');
+    expect(screen.queryByRole('alert')).toBeNull();
+    fireEvent.click(ready);
+    await waitFor(() => expect(mocks.createReview).toHaveBeenCalledTimes(1));
+    expect(mocks.createReview.mock.calls[0]![1]).toMatchObject({ videoUrl: VIDEO_URL });
+  });
+
+  it('thiếu cờ (API cũ) hoặc true: vẫn xin chữ ký như trước', async () => {
+    const fetchMock = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ secure_url: VIDEO_URL, duration: 12 }) });
+    vi.stubGlobal('fetch', fetchMock);
+    const m = await openForm();
+    m.pickVideo();
+    await screen.findByRole('button', { name: 'Gửi đánh giá' });
+    expect(mocks.sign).toHaveBeenCalledTimes(1);
   });
 });

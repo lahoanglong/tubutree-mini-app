@@ -56,6 +56,14 @@ export class ReviewUploadSignError extends Error {
   }
 }
 
+/**
+ * Cấu hình công khai báo `reviewUploadSigned === false` (cờ tắt hoặc thiếu khoá): không có signer, `trySign` trả null và ảnh/video tải bằng preset như cũ, KHÔNG gọi
+ * `POST /reviews/upload-signature` (không tốn lượt 20/giờ, không phụ thuộc API lúc tải). `true` hoặc thiếu (API cũ, cấu hình chưa tải): giữ signer.
+ */
+export function signerWhenEnabled(reviewUploadSigned: boolean | undefined, signer: ReviewUploadSigner | undefined): ReviewUploadSigner | undefined {
+  return reviewUploadSigned === false ? undefined : signer;
+}
+
 /** Mã HTTP của lỗi từ axios (`response.status`) hoặc ApiError của web (`status`); undefined khi là lỗi mạng. */
 function httpStatusOf(e: unknown): number | undefined {
   const x = e as { status?: unknown; response?: { status?: unknown } } | null;
