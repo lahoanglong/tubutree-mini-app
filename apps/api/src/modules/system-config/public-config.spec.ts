@@ -360,4 +360,16 @@ describe('buildPublicConfig — reviewUploadSigned (client bỏ gọi ký khi t�
     expect((await build({ 'reviews.upload_signed_enabled': true })).reviewUploadSigned).toBe(true);
     expect((await build({ 'reviews.upload_signed_enabled': 'true' })).reviewUploadSigned).toBe(false);
   });
+
+  it('đọc cờ lỗi: undefined (client giữ cách cũ), phần còn lại của cấu hình vẫn trả', async () => {
+    setKeys();
+    const cfg = await buildPublicConfig({
+      get: jest.fn(async (key: string, fallback?: unknown) => {
+        if (key === 'reviews.upload_signed_enabled') throw new Error('db');
+        return fallback;
+      }),
+    } as never);
+    expect(cfg.reviewUploadSigned).toBeUndefined();
+    expect(cfg.chat).toBeDefined();
+  });
 });

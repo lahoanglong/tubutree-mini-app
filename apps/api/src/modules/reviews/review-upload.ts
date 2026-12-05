@@ -5,6 +5,7 @@ export const REVIEW_UPLOAD_SIGNED_ENABLED_KEY = 'reviews.upload_signed_enabled';
 /**
  * Cờ bắt buộc: máy chủ chỉ nhận ảnh/video Cloudinary do CHÍNH khách tải lên bằng chữ ký của họ (public_id mang chủ sở hữu). Mặc định TẮT.
  * Không bật khi bản Mini App cũ (tải bằng preset không ký) còn chạy trên điện thoại khách: họ sẽ bị từ chối ảnh/video.
+ * Bật `reviews.upload_signed_enabled` TRƯỚC, đợi ≥15 phút (cấu hình công khai còn nằm trong cache CDN và trình duyệt tới ~12 phút; client chỉ ký khi cấu hình báo bật), rồi mới bật cờ này.
  */
 export const REVIEW_UPLOAD_SIGNED_REQUIRED_KEY = 'reviews.upload_signed_required';
 
