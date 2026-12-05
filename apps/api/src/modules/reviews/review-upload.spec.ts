@@ -16,6 +16,12 @@ describe('readReviewUploadConfig', () => {
       expect(readReviewUploadConfig({ ...full, [k]: '  ' })).toBeNull();
     }
   });
+  it('W401: REVIEW_UPLOAD_SECRET rỗng (PROD hiện để rỗng) thì tắt êm (null), không ném lỗi', () => {
+    expect(readReviewUploadConfig({ ...full, REVIEW_UPLOAD_SECRET: '' })).toBeNull();
+    expect(readReviewUploadConfig({ ...full, REVIEW_UPLOAD_SECRET: '   ' })).toBeNull();
+    const { REVIEW_UPLOAD_SECRET: _omit, ...without } = full;
+    expect(readReviewUploadConfig(without)).toBeNull();
+  });
   it('khoá băm REVIEW_UPLOAD_SECRET ngắn hơn 32 ký tự thì tắt êm (null); đúng 32 thì dùng được', () => {
     expect(readReviewUploadConfig({ ...full, REVIEW_UPLOAD_SECRET: 'r'.repeat(31) })).toBeNull();
     expect(readReviewUploadConfig({ ...full, REVIEW_UPLOAD_SECRET: 'r'.repeat(32) })?.secret).toBe('r'.repeat(32));
