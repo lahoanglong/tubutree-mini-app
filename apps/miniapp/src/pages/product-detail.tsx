@@ -735,9 +735,11 @@ export default function ProductDetailPage() {
   const refillPair = refillPairQ.data?.[p.id];
   const packFlashPrice = refillPair ? runningFlash(flashQ.data).find((f) => f.variationId === refillPair.variationId)?.flashPrice : undefined;
   const refillBase = unavailable ? null : pdpRefillOffer({ name: p.name, price: p.salePrice ?? p.basePrice }, refillPair, { flash: bottleOnFlash, packFlashPrice });
-  // Giỏ hoặc suất của khách chưa về (hoặc lỗi): chưa biết thêm 1 gói tính giá nào, thẻ giữ giá thường thay vì hứa giá Giờ vàng.
-  const refillLine = refillBase && packAllowanceKnown && (status !== 'authenticated' || cart.isSuccess) ? refillFlashLine(refillBase, packFlashWithAllowance, inCartQuantity(cartLines, refillBase.variationId)) : null;
-  const refillOffer = refillBase ? refillCardView(refillBase, refillLine?.price ?? null, refillLine?.over ?? null) : null;
+  // Giá Giờ vàng chỉ khi biết cả giỏ và suất của khách (đang tải, lỗi hoặc phiên chưa rõ = chưa biết). Giỏ đã biết mà suất chưa: vẫn ghi số giỏ tăng khi đã vượt suất theo danh sách
+  // (danh sách không bao giờ ít hơn suất thật), để thẻ sai về phía cao chứ không hứa giá thấp.
+  const refillCartKnown = status === 'authenticated' ? cart.isSuccess : status === 'idle';
+  const refillLine = refillBase && refillCartKnown ? refillFlashLine(refillBase, packFlashWithAllowance, inCartQuantity(cartLines, refillBase.variationId)) : null;
+  const refillOffer = refillBase ? refillCardView(refillBase, packAllowanceKnown && (status === 'authenticated' || status === 'idle') ? (refillLine?.price ?? null) : null, refillLine?.over ?? null) : null;
   const buyModes = pdpBuyModes({ refill: refillOffer, subscribe: SUBSCRIPTIONS_IN_MINIAPP && !!selected && inStock && !retailOnly, subscribePct: subPct });
   const activeMode = pdpBuyModeOrRetail(buyModes, buyMode);
   const highlights = pdpHighlights({ benefit: benefitText, certifications: p.certifications, eco: ecoFactLines((p as { ecoFacts?: unknown }).ecoFacts, selected?.id) });

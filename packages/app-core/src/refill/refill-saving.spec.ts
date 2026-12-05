@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { RefillOfferDTO } from './refill-api';
-import { REFILL_SAVING_COPY, REFILL_SAVING_COPY_MAX, fetchRefillPair, pdpRefillOffer, refillCardView, refillFlashPrice, refillPairQuery, refillSavingBadge, refillSavingCopy, type RefillSavingCopyKey } from './refill-saving';
+import { REFILL_SAVING_COPY, REFILL_SAVING_COPY_MAX, fetchRefillPair, pdpRefillOffer, refillCardView, refillFlashLine, refillFlashPrice, refillPairQuery, refillSavingBadge, refillSavingCopy, type RefillSavingCopyKey } from './refill-saving';
 import { refillConfirmText, refillSwapOffers } from './refill-swap';
 
 const offer = (over: Partial<RefillOfferDTO> = {}): RefillOfferDTO => ({
@@ -73,6 +73,33 @@ describe('pdpRefillOffer (thẻ so túi/can Refill ở trang chi tiết chai, m�
     expect(refillFlashPrice(v, f({ perUserLeft: 0 }), 0)).toBeNull();
     expect(refillFlashPrice(v, f({ perUserLimit: null }), 5)).toBe(650_000);
     expect(refillFlashPrice(v, [], 0)).toBeNull();
+  });
+
+  it('refillFlashLine: giỏ đã có gói bằng suất → thêm 1 làm cả dòng mất giá, trả số tiền thật và câu nhắc; thẻ ghi số đó, bỏ tiêu đề tiết kiệm', () => {
+    const f = (extra: object = {}) => [{ productSlug: 's', variationId: 'v-refill', flashPrice: 690_000, retailPrice: 890_000, perUserLimit: 1, ...extra }];
+    const v = { variationId: 'v-refill', price: 890_000 };
+    expect(refillFlashLine(v, f(), 0)).toEqual({ price: 690_000, over: null });
+    const one = refillFlashLine(v, f(), 1);
+    expect(one.price).toBeNull();
+    expect(one.over).toEqual({ total: 1_090_000, note: 'Giỏ đã có 1. Thêm 1 thì cả 2 sản phẩm tính giá thường.' });
+    expect(refillFlashLine(v, f(), 2)).toEqual({ price: null, over: null });
+    expect(refillFlashLine(v, f({ perUserLeft: 0 }), 0)).toEqual({ price: null, over: null });
+    expect(refillFlashLine(v, [], 1)).toEqual({ price: null, over: null });
+    const o = pdpRefillOffer(bottle, offer(), { packFlashPrice: 690_000 })!;
+    const card = refillCardView(o, null, one.over);
+    expect(card).toEqual(expect.objectContaining({ price: 1_090_000, meta: '1.090.000đ', title: 'Chọn túi Refill 10L', comparison: null, note: one.over!.note }));
+    expect(card.addAria).toBe('Thêm Refill Nước rửa chén Fuwa3e 10L vào giỏ, 1.090.000đ');
+    expect(refillCardView(pdpRefillOffer(bottle, offer())!, null, one.over).meta).toBe('1.090.000đ');
+  });
+
+  it('refillCardView over: thẻ dựng tay không có plainTitle vẫn bỏ số tiết kiệm; giỏ có suất nhưng danh sách có giới hạn cho ra over như nhau', () => {
+    const o = { ...pdpRefillOffer(bottle, offer())!, plainTitle: undefined };
+    expect(refillCardView(o, null, { total: 1_090_000, note: 'n' }).title).toBe('Chọn túi Refill 10L');
+    const v = { variationId: 'v-refill', price: 890_000 };
+    const list = [{ productSlug: 's', variationId: 'v-refill', flashPrice: 690_000, retailPrice: 890_000, perUserLimit: 3 }];
+    expect(refillFlashLine(v, list, 3).over?.total).toBe(890_000 * 4 - 690_000 * 3);
+    expect(refillFlashLine(v, list, 2).over).toBeNull();
+    expect(refillFlashLine(v, [{ ...list[0]!, quota: 5, soldCount: 4 }], 1).over?.total).toBe(890_000 * 2 - 690_000);
   });
 
   it('chai đang Giờ vàng: vẫn mời chọn Refill nhưng không nêu số tiết kiệm hay số chai (giá khách thấy thấp hơn giá dùng để tính)', () => {

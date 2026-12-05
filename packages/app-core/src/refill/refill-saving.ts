@@ -133,12 +133,18 @@ export function pdpRefillOffer(
  * Thẻ hiển thị: `flashPrice` (từ `refillFlashPrice`, danh sách Giờ vàng hiện tại ở trình duyệt) khác null thì thẻ ghi đúng giá đó, không dùng giá lúc dựng trang
  * (trang cache vài phút, admin có thể đã đổi giá); null thì giữ giá thường như dòng giỏ sẽ tính. Trang dựng lúc gói chưa Giờ vàng (không có `atFlash`) thì giữ giá thường.
  */
+/** Cỡ gói đọc lại từ tiêu đề đã dựng ("Chọn túi Refill 10L …") cho thẻ dựng tay không có `plainTitle`. */
+function sizeOfTitle(title: string): string {
+  const m = /Refill (\S+?)(?: tiết kiệm|$)/u.exec(title);
+  return m ? ` ${m[1]}` : '';
+}
+
 export function refillCardView(view: PdpRefillOfferView, flashPrice: number | null, over: RefillOverLimit | null = null): PdpRefillOfferView {
   if (over) {
     const price = vnd(over.total);
     return {
       ...view,
-      title: view.plainTitle ?? view.title,
+      title: view.plainTitle ?? refillSavingCopy('offerTitle', { pack: view.pack ?? 'túi', size: sizeOfTitle(view.title) }),
       comparison: null,
       price: over.total,
       meta: price,

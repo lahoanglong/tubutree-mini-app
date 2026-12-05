@@ -42,7 +42,7 @@ export function PdpRefillOffer({ view, busy, blocked, onAdd, surface = 'pdp', tr
           <span className="tubu-refill-offer-title">{view.title}</span>
           <span className="tubu-refill-offer-meta">{view.meta}</span>
           {view.note ? (
-            <span className="tubu-refill-offer-meta" data-testid="pdp-refill-note">
+            <span className="tubu-refill-offer-meta" data-testid="pdp-refill-note" id={`pdp-refill-note-${view.variationId}`}>
               {view.note}
             </span>
           ) : null}
@@ -52,6 +52,7 @@ export function PdpRefillOffer({ view, busy, blocked, onAdd, surface = 'pdp', tr
           className="tubu-refill-offer-add"
           data-testid="pdp-refill-add"
           aria-label={view.addAria}
+          aria-describedby={view.note ? `pdp-refill-note-${view.variationId}` : undefined}
           aria-disabled={blocked || undefined}
           loading={busy}
           onPress={() => onAdd(view)}
