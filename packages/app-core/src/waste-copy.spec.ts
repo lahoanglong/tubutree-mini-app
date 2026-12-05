@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   MAX_OPEN_VIEW_CTA,
+  PICKUP_ATTACH_409_RE,
   WASTE_PENDING_POINTS_SUBNOTE,
   createBlockedHint,
   createdTodayVn,
@@ -212,4 +213,15 @@ describe('W179 Điểm tạm tính & Trần 2 yêu cầu mở', () => {
     expect(maxOpenNotice(2)).toBe('Bạn đang có 2 yêu cầu đổi rác chưa xong. Xong hoặc huỷ bớt rồi tạo mới nhé.');
     expect(MAX_OPEN_VIEW_CTA).toBe('Xem yêu cầu đang mở');
   });
+});
+
+describe('PICKUP_ATTACH_409_RE: nhận câu 409 cũ lẫn mới của máy chủ, không nhận câu khác', () => {
+  it.each([
+    'Phiếu thu rác vừa thay đổi nên chưa đủ điều kiện miễn phí vận chuyển.',
+    'Phiếu thu đồ tái chế vừa thay đổi nên chưa đủ điều kiện miễn phí vận chuyển.',
+    'Yêu cầu thu rác đã hết hạn hoặc đã huỷ',
+    'Yêu cầu thu đồ tái chế đã hết hạn hoặc đã huỷ',
+    'YÊU CẦU THU ĐỒ TÁI CHẾ ĐÃ HẾT HẠN',
+  ])('nhận: %s', (msg) => expect(PICKUP_ATTACH_409_RE.test(msg)).toBe(true));
+  it.each(['Giỏ hàng đã thay đổi, bạn tải lại nhé.', 'Thu kèm đơn tạm dừng', 'Đơn không đủ tồn kho.'])('không nhận: %s', (msg) => expect(PICKUP_ATTACH_409_RE.test(msg)).toBe(false));
 });

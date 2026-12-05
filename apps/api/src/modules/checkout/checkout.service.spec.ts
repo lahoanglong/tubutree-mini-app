@@ -1461,7 +1461,7 @@ describe('CheckoutService — flash-sale server-authoritative (Task 5)', () => {
       gateMock.mockResolvedValue(false);
       const { svc, prisma, orderCreate } = build();
       await expect(svc.placeOrder('u1', PICKUP_DTO as never)).rejects.toThrow(
-        new BadRequestException('Thu kèm rác hiện chưa mở, bạn tắt công tắc hoặc tải lại trang nhé.'),
+        new BadRequestException('Thu kèm đồ tái chế hiện chưa mở, bạn tắt công tắc hoặc tải lại trang nhé.'),
       );
       expect(gateMock).toHaveBeenCalledWith(undefined, expect.any(Function));
       expect((prisma.$transaction as unknown as jest.Mock)).not.toHaveBeenCalled();
@@ -2467,7 +2467,7 @@ describe('CheckoutService — tách đơn theo nơi giao (D4)', () => {
   it('thu kèm rác mà đơn không có hàng Tubu → 400, không khoá yêu cầu, không tạo đơn', async () => {
     const { svc, orderCreate } = buildSplit({ cartData: ONLY_SHOP });
     await expect(svc.placeOrder('u1', { addressId: 'addr1', paymentMethod: 'COD', wasteRequestId: 'r1' } as never)).rejects.toThrow(
-      new BadRequestException('Thu kèm rác chỉ đi cùng hàng do Tubu Tree giao. Bạn tắt công tắc thu kèm rác hoặc thêm hàng Tubu Tree vào đơn nhé.'),
+      new BadRequestException('Thu kèm đồ tái chế chỉ đi cùng hàng do Tubu Tree giao. Bạn tắt công tắc thu kèm đồ tái chế hoặc thêm hàng Tubu Tree vào đơn nhé.'),
     );
     expect(lockPickupMock).not.toHaveBeenCalled();
     expect(orderCreate).not.toHaveBeenCalled();
@@ -3082,7 +3082,7 @@ describe('CheckoutService — đổi rác kèm đơn: miễn phí giao, số kg 
       const { svc } = buildPickup();
       const q = await svc.quote('u1', QUOTE as never);
       expect(q.shippingFee).toBe(19_000);
-      expect(q.pickup).toMatchObject({ gateOpen: false, eligible: false, freeShip: false, reason: 'Thu kèm rác hiện chưa mở, bạn tắt công tắc hoặc tải lại trang nhé.' });
+      expect(q.pickup).toMatchObject({ gateOpen: false, eligible: false, freeShip: false, reason: 'Thu kèm đồ tái chế hiện chưa mở, bạn tắt công tắc hoặc tải lại trang nhé.' });
     });
 
     it.each([
@@ -3178,7 +3178,7 @@ describe('CheckoutService — đổi rác kèm đơn: miễn phí giao, số kg 
     it('gửi cả wasteRequestId lẫn inlinePickup → 400 nêu việc cần làm', async () => {
       const { svc } = buildPickup();
       await expect(svc.quote('u1', { ...QUOTE, wasteRequestId: 'r1' } as never)).rejects.toThrow(
-        new BadRequestException('Chọn một trong hai: phiếu thu rác có sẵn hoặc chọn món rác ngay trên đơn, không gửi cả hai.'),
+        new BadRequestException('Chọn một trong hai: phiếu thu đồ tái chế có sẵn hoặc chọn món tái chế ngay trên đơn, không gửi cả hai.'),
       );
     });
 
@@ -3440,7 +3440,7 @@ describe('CheckoutService — đổi rác kèm đơn: miễn phí giao, số kg 
     it('cổng đóng → 400 trước tx với món rác chọn ngay, không tạo phiếu', async () => {
       gateMock.mockResolvedValue(false);
       const { svc, prisma, wasteRequests } = buildPickup();
-      await expect(svc.placeOrder('u1', PLACE as never)).rejects.toThrow('Thu kèm rác hiện chưa mở');
+      await expect(svc.placeOrder('u1', PLACE as never)).rejects.toThrow('Thu kèm đồ tái chế hiện chưa mở');
       expect((prisma.$transaction as unknown as jest.Mock)).not.toHaveBeenCalled();
       expect(wasteRequests.createPickupInTx).not.toHaveBeenCalled();
     });
@@ -3448,7 +3448,7 @@ describe('CheckoutService — đổi rác kèm đơn: miễn phí giao, số kg 
     it('đơn chỉ có hàng đối tác mà gửi món rác → 400, không tạo phiếu', async () => {
       const { svc, wasteRequests, orderCreate } = buildPickup({ cartData: ONLY_SHOP });
       await expect(svc.placeOrder('u1', PLACE as never)).rejects.toThrow(
-        new BadRequestException('Thu kèm rác chỉ đi cùng hàng do Tubu Tree giao. Bạn tắt công tắc thu kèm rác hoặc thêm hàng Tubu Tree vào đơn nhé.'),
+        new BadRequestException('Thu kèm đồ tái chế chỉ đi cùng hàng do Tubu Tree giao. Bạn tắt công tắc thu kèm đồ tái chế hoặc thêm hàng Tubu Tree vào đơn nhé.'),
       );
       expect(wasteRequests.createPickupInTx).not.toHaveBeenCalled();
       expect(orderCreate).not.toHaveBeenCalled();

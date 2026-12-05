@@ -1990,9 +1990,12 @@ describe('CheckoutPage — Đổi rác kèm đơn và quà 0đ (W168)', () => {
     expect(screen.getByRole('switch', { name: '♻️ Đổi rác kèm đơn' })).toBeChecked();
   });
 
-  it('409 phiếu thu rác đổi giữa chừng → báo bằng câu của Tubu, tải lại báo giá và danh sách món', async () => {
+  it.each([
+    ['chữ cũ', 'Phiếu thu rác vừa thay đổi nên chưa đủ điều kiện miễn phí vận chuyển. Bạn tải lại trang thanh toán nhé.'],
+    ['chữ mới', 'Phiếu thu đồ tái chế vừa thay đổi nên chưa đủ điều kiện miễn phí vận chuyển. Bạn tải lại trang thanh toán nhé.'],
+  ])('409 phiếu thu đổi giữa chừng (%s) → báo bằng câu của Tubu, tải lại báo giá và danh sách món', async (_label, apiMessage) => {
     mocks.placeOrder.mockRejectedValue(
-      Object.assign(new Error('x'), { isHttpError: true, response: { status: 409, data: { message: 'Phiếu thu rác vừa thay đổi nên chưa đủ điều kiện miễn phí vận chuyển. Bạn tải lại trang thanh toán nhé.' } } }),
+      Object.assign(new Error('x'), { isHttpError: true, response: { status: 409, data: { message: apiMessage } } }),
     );
     renderPage();
     await openSheet();

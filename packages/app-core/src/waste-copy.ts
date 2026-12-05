@@ -5,6 +5,12 @@
 
 export const WAREHOUSE_ONLY_TEXT = 'Chỉ kho TP.HCM nhận';
 
+/**
+ * Nhận ra câu 409 không mã của máy chủ khi phiếu thu kèm đổi giữa lúc báo giá và lúc đặt ("Phiếu thu … vừa thay đổi", "Yêu cầu thu … đã hết hạn").
+ * Nhận CẢ chữ cũ ("thu rác") lẫn chữ mới ("thu đồ tái chế") để API và app không cần ra cùng lúc; bỏ nhánh cũ khi mọi API đã ra chữ mới.
+ */
+export const PICKUP_ATTACH_409_RE = /thu (rác|đồ tái chế)/i;
+
 export const wasteGuestCopy = {
   introTitle: 'Đổi bao bì lấy Điểm Xanh',
   stepsTitle: 'Cách đổi',

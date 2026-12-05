@@ -10,11 +10,11 @@ import { GOMDON_MAX_PARCEL_GRAMS, recyclingWeight } from '../integrations/gomdon
 import { PICKUP_PAUSED_MESSAGE } from '../waste-exchange/pickup/waste-pickup-attach';
 import type { CheckoutPickupFieldsDto } from './dto/checkout.dto';
 
-export const PICKUP_GATE_CLOSED = 'Thu kèm rác hiện chưa mở, bạn tắt công tắc hoặc tải lại trang nhé.';
+export const PICKUP_GATE_CLOSED = 'Thu kèm đồ tái chế hiện chưa mở, bạn tắt công tắc hoặc tải lại trang nhé.';
 export const PICKUP_NEEDS_TUBU =
-  'Thu kèm rác chỉ đi cùng hàng do Tubu Tree giao. Bạn tắt công tắc thu kèm rác hoặc thêm hàng Tubu Tree vào đơn nhé.';
-export const PICKUP_EXCLUSIVE_MESSAGE = 'Chọn một trong hai: phiếu thu rác có sẵn hoặc chọn món rác ngay trên đơn, không gửi cả hai.';
-export const PICKUP_CHANGED_MESSAGE = 'Phiếu thu rác vừa thay đổi nên chưa đủ điều kiện miễn phí vận chuyển. Bạn tải lại trang thanh toán nhé.';
+  'Thu kèm đồ tái chế chỉ đi cùng hàng do Tubu Tree giao. Bạn tắt công tắc thu kèm đồ tái chế hoặc thêm hàng Tubu Tree vào đơn nhé.';
+export const PICKUP_EXCLUSIVE_MESSAGE = 'Chọn một trong hai: phiếu thu đồ tái chế có sẵn hoặc chọn món tái chế ngay trên đơn, không gửi cả hai.';
+export const PICKUP_CHANGED_MESSAGE = 'Phiếu thu đồ tái chế vừa thay đổi nên chưa đủ điều kiện miễn phí vận chuyển. Bạn tải lại trang thanh toán nhé.';
 
 /** Mã freeship không cần dùng khi phí giao đã được miễn nhờ đổi rác kèm đơn: giữ mã cho đơn sau. */
 export const COUPON_FREESHIP_RECYCLE_REASON =
