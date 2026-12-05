@@ -5,7 +5,7 @@ import axios from 'axios';
 import { MssClient, type MssFetch } from '../../integrations/mss/mss.client';
 import { readMssEnv } from '../../integrations/mss/mss-config';
 import { ZnsClient } from '../../integrations/zns/zns.client';
-import { MSS_OTP_INVITE_TEXT, MssBridgeSender, ZnsOtpSender, localPhoneOf, mssOtpText } from './phone-otp.channels';
+import { MssBridgeSender, mssOtpInviteText, ZnsOtpSender, localPhoneOf, mssOtpText } from './phone-otp.channels';
 import { FakePhoneOtpSender, PhoneOtpDeliveryUncertainError, PhoneOtpSenderUnavailableError, ZnsPhoneOtpSender, phoneOtpChannelOf, phoneOtpSenderFor } from './phone-otp.sender';
 import { phoneLoginConfigured, phoneOtpChannelReady } from './web-login-config';
 
@@ -52,7 +52,7 @@ describe('MssBridgeSender (TB-71)', () => {
     global.fetch = realFetch;
   });
 
-  it('gửi đúng hợp đồng MSS: POST /login-otp/send, số nội địa, text chứa mã liền, inviteText không có chữ số, idempotencyKey hợp lệ', async () => {
+  it('gửi đúng hợp đồng MSS: POST /login-otp/send, số nội địa, text chứa mã liền, inviteText chứa mã liền (người lạ chỉ nhận lời mời kèm mã), hạn mã, idempotencyKey hợp lệ', async () => {
     const fetchImpl = jest.fn<ReturnType<MssFetch>, Parameters<MssFetch>>(async () => json(200, { status: 'processed' }));
     const sender = new MssBridgeSender(mssClient(fetchImpl));
     await expect(sender.send(E164, CODE)).resolves.toEqual({ delivered: true });
@@ -60,14 +60,17 @@ describe('MssBridgeSender (TB-71)', () => {
     expect(url).toBe('https://mss.example.test/api/ext/tubu/v1/login-otp/send');
     expect(init.method).toBe('POST');
     const body = JSON.parse(init.body as string) as Record<'idempotencyKey' | 'inviteText' | 'phone' | 'text', string>;
-    expect(Object.keys(body).sort()).toEqual(['idempotencyKey', 'inviteText', 'phone', 'text']);
+    expect(Object.keys(body).sort()).toEqual(['codeExpiresInSeconds', 'idempotencyKey', 'inviteText', 'phone', 'text']);
+    expect((body as unknown as { codeExpiresInSeconds: number }).codeExpiresInSeconds).toBe(600);
     expect(body.phone).toBe(LOCAL);
     expect(body.text).toBe(mssOtpText(CODE));
     expect(/\p{Nd}{4,}/u.test(body.text)).toBe(true);
     expect(body.text.length).toBeLessThanOrEqual(500);
-    expect(body.inviteText).toBe(MSS_OTP_INVITE_TEXT);
-    expect(/\p{N}/u.test(body.inviteText)).toBe(false);
+    expect(body.inviteText).toBe(mssOtpInviteText(CODE));
+    expect(body.inviteText).toContain(CODE);
+    expect(/\p{Nd}{4,}/u.test(body.inviteText)).toBe(true);
     expect(body.inviteText.length).toBeLessThanOrEqual(150);
+    expect(body.text).toContain('10 phút');
     expect(body.idempotencyKey).toMatch(/^[A-Za-z0-9_.:-]{8,100}$/);
     expect(body.idempotencyKey).not.toContain(CODE);
     expect((init.headers as Record<string, string>)['Idempotency-Key']).toBeUndefined();
