@@ -46,7 +46,7 @@ describe('ZaloConsentWebhookController.handle', () => {
     const { ctrl, requestAccountDeletionByZaloId } = make();
     await expect(ctrl.handle(body, sig)).resolves.toEqual({ received: true });
     expect(requestAccountDeletionByZaloId).toHaveBeenCalledTimes(1);
-    expect(requestAccountDeletionByZaloId).toHaveBeenCalledWith('4047671499938107249', ZALO_REVOKE_REASON);
+    expect(requestAccountDeletionByZaloId).toHaveBeenCalledWith('4047671499938107249', ZALO_REVOKE_REASON, body.timestamp);
   });
 
   it('chữ ký hoa/thừa khoảng trắng vẫn khớp', async () => {

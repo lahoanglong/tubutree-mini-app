@@ -1,4 +1,4 @@
-import { ServiceUnavailableException, UnauthorizedException } from '@nestjs/common';
+import { BadRequestException, ServiceUnavailableException, UnauthorizedException } from '@nestjs/common';
 import { BridgeEventsController } from './bridge-events.controller';
 
 function make(secret: string, result: any = { status: 200, body: { ok: true } }) {
@@ -31,5 +31,33 @@ describe('BridgeEventsController', () => {
     const err = await ctl.events(ev, 'Bearer s3cret').catch((e) => e);
     expect(err).toBeInstanceOf(ServiceUnavailableException);
     expect(err.getResponse()).toMatchObject({ retry: true });
+  });
+
+  const msg = { type: 'message', groupId: 'g', msgId: 'm1', cliMsgId: 'c1', uidFrom: 'u', dName: 'A', isSelf: false, ts: 1, text: 'hi', imageUrl: null, quote: null };
+  it('body hợp lệ đủ ba loại sự kiện thì chuyển cho service', async () => {
+    const { ctl, service } = make('s3cret');
+    const state = { type: 'state', state: 'CONNECTED', since: '2026-12-06T00:00:00Z', lastError: null, zaloUid: null, displayName: null };
+    for (const e of [msg, ev, state]) await ctl.events(e as any, 'Bearer s3cret');
+    expect(service.handle).toHaveBeenCalledTimes(3);
+  });
+
+  it.each([
+    ['msgId là số', { ...msg, msgId: 123 }],
+    ['thiếu groupId', { ...msg, groupId: undefined }],
+    ['type lạ', { type: 'boom' }],
+    ['không phải object', 'x'],
+    ['mảng', []],
+    ['isSelf sai kiểu', { ...msg, isSelf: 'yes' }],
+    ['ts không phải số', { ...msg, ts: 'now' }],
+    ['state lạ', { type: 'state', state: 'UNREACHABLE', since: 's', lastError: null, zaloUid: null, displayName: null }],
+  ])('Bearer đúng nhưng body sai (%s) thì 400, service không bị gọi', async (_n, body) => {
+    const { ctl, service } = make('s3cret');
+    await expect(ctl.events(body as any, 'Bearer s3cret')).rejects.toBeInstanceOf(BadRequestException);
+    expect(service.handle).not.toHaveBeenCalled();
+  });
+
+  it('Bearer sai vẫn 401 trước khi kiểm body', async () => {
+    const { ctl } = make('s3cret');
+    await expect(ctl.events({ type: 'boom' } as any, 'Bearer sai')).rejects.toBeInstanceOf(UnauthorizedException);
   });
 });

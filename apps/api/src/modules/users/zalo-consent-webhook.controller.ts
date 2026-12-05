@@ -77,7 +77,7 @@ export class ZaloConsentWebhookController {
     if (typeof zaloUserId !== 'string' || !ZALO_USER_ID.test(zaloUserId)) return reject('userId sai định dạng');
     if (this.appIds.length > 0 && (typeof appId !== 'string' || !this.appIds.includes(appId))) return reject('appId không khớp');
 
-    const res = await this.users.requestAccountDeletionByZaloId(zaloUserId, ZALO_REVOKE_REASON);
+    const res = await this.users.requestAccountDeletionByZaloId(zaloUserId, ZALO_REVOKE_REASON, timestamp);
     // Không log userId Zalo, tên, SĐT hay body: chỉ id nội bộ, hoặc 12 ký tự đầu băm sha256 khi không khớp ai.
     if (res.userId) {
       this.logger.log(`Zalo rút đồng ý: user ${res.userId}, ${res.alreadyRequested ? 'đã có yêu cầu xoá đang chờ' : 'đã tạo yêu cầu xoá'}.`);
