@@ -144,7 +144,7 @@ export class WasteDeskService {
     if (!visible) return null;
 
     const who = customerView(req.user, false);
-    const receivedCredit = await this.receivedCreditFor(req, points, cfg);
+    const receivedCredit = await this.receivedCreditFor(req, points);
     return {
       type: 'REQUEST',
       request: {
@@ -175,23 +175,18 @@ export class WasteDeskService {
 
   /** Dữ liệu để quầy nhận quá số khai / thêm món (W424): chỉ khi cờ bật và khách tự mang tới, yêu cầu còn mở. */
   private async receivedCreditFor(
-    req: { id: string; method: string; status: string; pointId: string; userId: string; capDayKey: string; capMonthKey: string; lines: { itemId: string }[] },
+    req: { method: string; status: string; pointId: string; lines: { itemId: string }[] },
     points: WastePointAccess[],
-    cfg: WasteConfigSnapshot,
   ): Promise<WasteDeskRequestDTO['receivedCredit']> {
     if (req.method !== 'DROP_OFF' || req.status !== 'OPEN') return undefined;
     if ((await this.systemConfig.get<unknown>(WASTE_RECEIVED_CREDIT_KEY, false)) !== true) return undefined;
     const partner = points.find((p) => p.pointId === req.pointId)?.kind === 'PARTNER';
-    const [usage, items] = await Promise.all([
-      this.hold.capUsage(this.prisma, req.userId, req.capDayKey, req.capMonthKey, req.id),
-      this.prisma.wasteItem.findMany({
-        where: { status: 'ACTIVE', id: { notIn: req.lines.map((l) => l.itemId) }, ...(partner ? { warehouseOnly: false, pointLinks: { some: { pointId: req.pointId } } } : {}) },
-        orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }],
-        select: { id: true, name: true, unitLabel: true, unitsPerPoint: true, pointsPerGroup: true, hazardous: true },
-      }),
-    ]);
+    const items = await this.prisma.wasteItem.findMany({
+      where: { status: 'ACTIVE', id: { notIn: req.lines.map((l) => l.itemId) }, ...(partner ? { warehouseOnly: false, pointLinks: { some: { pointId: req.pointId } } } : {}) },
+      orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }],
+      select: { id: true, name: true, unitLabel: true, unitsPerPoint: true, pointsPerGroup: true, hazardous: true },
+    });
     return {
-      monthPointsLeft: Math.max(0, cfg.customerMonthlyCapPoints - usage.pointsMonth),
       addable: items.map(({ id, name, ...i }) => ({ itemId: id, itemName: name, ...i })),
     };
   }

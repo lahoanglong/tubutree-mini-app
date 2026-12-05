@@ -440,18 +440,17 @@ describe('WasteDeskService.lookup: receivedCredit (W424, cờ waste.received_cre
     }
   });
 
-  it('cờ BẬT, DROP_OFF còn mở: phần điểm tháng còn lại + món thêm được (bỏ món đã khai; điểm đại lý bỏ món chỉ kho nhận)', async () => {
+  it('cờ BẬT, DROP_OFF còn mở: món thêm được, KHÔNG gửi điểm tháng còn lại (bỏ món đã khai; điểm đại lý bỏ món chỉ kho nhận)', async () => {
     const h = setup({ accessList: [partner()], request: open(), creditFlag: true, monthPoints: 45_000, items: [extra] });
     const res = await h.svc.lookup('s1', 'TR-ABCDE');
     expect(res).toMatchObject({
       request: {
         receivedCredit: {
-          monthPointsLeft: 15_000,
           addable: [{ itemId: 'i3', itemName: 'Chai nhựa', unitLabel: 'chai', unitsPerPoint: 1, pointsPerGroup: 500, hazardous: false }],
         },
       },
     });
-    expect(h.hold.capUsage).toHaveBeenCalledWith(h.prisma, 'u1', '2026-12-05', '2026-12', 'r1');
+    expect(JSON.stringify(res)).not.toContain('monthPointsLeft');
     expect(h.prisma.wasteItem.findMany).toHaveBeenCalledWith(expect.objectContaining({ where: { status: 'ACTIVE', id: { notIn: ['i1', 'i2'] }, warehouseOnly: false, pointLinks: { some: { pointId: 'p1' } } } }));
     expect(JSON.stringify(res)).not.toContain('"u1"');
   });

@@ -147,7 +147,6 @@ export class WasteConfirmService {
         const credit = creditUserId !== null && body.oneTap !== true;
         if (credit && req.userId !== creditUserId) throw new ConflictException(RETRY);
         let lines: WasteCreditLine[];
-        let monthCapTrimmed = 0;
         if (credit) {
           const extraIds = [...new Set(body.lines.map((b) => b.itemId).filter((i) => !storedLines.some((s) => s.itemId === i)))];
           const creditable = new Map<string, WasteCreditRate>();
@@ -161,15 +160,7 @@ export class WasteConfirmService {
             }
           }
           lines = validateCreditLines(storedLines, body.lines, creditable);
-          const usage = await this.hold.capUsage(tx, req.userId, req.capDayKey, req.capMonthKey, req.id);
-          const monthLeft = Math.max(0, cfg.customerMonthlyCapPoints - usage.pointsMonth);
-          let room = monthLeft;
-          lines = lines.map((l) => {
-            const pointsAwarded = Math.min(l.pointsAwarded, room);
-            room -= pointsAwarded;
-            monthCapTrimmed += l.pointsAwarded - pointsAwarded;
-            return { ...l, pointsAwarded };
-          });
+          // Khách tự mang tới: cộng đủ theo số thực nhận, KHÔNG áp trần điểm tháng của khách (chủ chọn Bỏ trần 05/12). Trần xác nhận của nhân viên và hạn mức điểm đại lý vẫn giữ ở dưới.
         } else {
           lines = validateConfirmLines(storedLines, body.lines).map((l) => ({ ...l, newLine: null }));
         }
@@ -286,7 +277,7 @@ export class WasteConfirmService {
             lines: lines.map(({ itemId, declaredQty, receivedQty, shortfallReason }) => ({ itemId, declaredQty, receivedQty, shortfallReason })),
             receivedWeightGrams: body.receivedWeightGrams ?? null,
             oneTap: body.oneTap === true,
-            ...(credit ? { receivedCredit: true, monthCapTrimmed } : {}),
+            ...(credit ? { receivedCredit: true } : {}),
           },
         });
 

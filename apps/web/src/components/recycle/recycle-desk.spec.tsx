@@ -1272,7 +1272,6 @@ describe('/doi-rac/quay: gửi duyệt ưu đãi xong, danh sách điểm chưa 
 
 describe('/doi-rac/quay: cộng theo số thực nhận (W424, máy chủ gửi receivedCredit)', () => {
   const credit = {
-    monthPointsLeft: 8_000,
     addable: [{ itemId: 'item-bottle', itemName: 'Chai nhựa', unitLabel: 'chai', unitsPerPoint: 1, pointsPerGroup: 500, hazardous: false }],
   };
   const ADD = 'Khách mang thêm món khác';
@@ -1287,17 +1286,17 @@ describe('/doi-rac/quay: cộng theo số thực nhận (W424, máy chủ gửi 
     expect(c.textContent).toContain('Tối đa 5');
   });
 
-  it('có receivedCredit: nhập quá số khai, điểm tạm tính bị kẹp theo phần còn lại của tháng và nói rõ', async () => {
+  it('có receivedCredit: nhập quá số khai, điểm tạm tính cộng đủ, không câu về trần tháng', async () => {
     lookupReq({ receivedCredit: credit });
     const c = await mount();
     await lookUp(c);
     expect(c.textContent).not.toContain('Tối đa 5');
-    expect(c.textContent).toContain('Nhận nhiều hơn số khai vẫn cộng theo số thực nhận');
+    expect(c.textContent).toContain('Nhận nhiều hơn số khai vẫn cộng theo số thực nhận.');
     expect(c.textContent).toContain('Điểm Tubu sẽ cộng cho khách: 6.000 điểm');
     typeInto(qty(c, 'Thùng carton'), '20');
     await flush();
-    expect(c.textContent).toContain('Điểm Tubu sẽ cộng cho khách: 8.000 điểm');
-    expect(c.textContent).toContain('Khách chỉ còn nhận được 8.000 điểm trong tháng này, phần vượt không cộng.');
+    expect(c.textContent).toContain('Điểm Tubu sẽ cộng cho khách: 21.000 điểm');
+    expect(c.textContent).not.toContain('trong tháng này');
   });
 
   it('thêm món khách không khai: gửi dòng khai 0; món thêm để 0 thì không gửi', async () => {

@@ -74,7 +74,7 @@ export function returnWeightProblem(grams: number, maxGrams: number): string | n
 const kgText = (grams: number) => (grams / 1000).toLocaleString('vi-VN', { maximumFractionDigits: 1 });
 
 export const pickupWeightNote = (maxGrams: number): string =>
-  `Rác gửi kèm đơn không được nặng hơn kiện hàng bạn mua (tối đa ${kgText(maxGrams)} kg) để không bị tính thêm phí.`;
+  `Đồ tái chế gửi kèm đơn không được nặng hơn kiện hàng bạn mua (tối đa ${kgText(maxGrams)} kg) để không bị tính thêm phí.`;
 
 /** Cân rác đã khai, chỉ cộng dòng có cân mỗi đơn vị: món chưa nhập cân thì không đoán. */
 export function declaredWasteGrams(lines: readonly { qty: number; gramsPerUnit: number | null | undefined }[]): number {
@@ -83,7 +83,7 @@ export function declaredWasteGrams(lines: readonly { qty: number; gramsPerUnit: 
 
 export function wasteTooHeavyReason(wasteGrams: number, maxGrams: number): string | null {
   if (wasteGrams <= maxGrams) return null;
-  return `Rác bạn khai nặng khoảng ${kgText(wasteGrams)} kg, vượt mức tối đa ${kgText(maxGrams)} kg theo kiện hàng mua. Bạn bớt số lượng để không bị tính thêm phí nhé.`;
+  return `Đồ tái chế bạn khai nặng khoảng ${kgText(wasteGrams)} kg, vượt mức tối đa ${kgText(maxGrams)} kg theo kiện hàng mua. Bạn bớt số lượng để không bị tính thêm phí nhé.`;
 }
 
 export function pausedReason(flags: { blockedAt: Date | null; shipLockedAt: Date | null } | null): string | null {
