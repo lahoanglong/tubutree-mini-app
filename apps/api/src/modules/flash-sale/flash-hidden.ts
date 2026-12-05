@@ -14,7 +14,7 @@ export interface FlashBounds {
 }
 
 /**
- * Chỉ áp cho các danh sách Giờ vàng; thẻ sản phẩm, lọc "Đang ưu đãi" và giỏ vẫn chỉ xét "rẻ hơn giá đang bán" (xem báo cáo W418b).
+ * Một luật cho mọi chỗ khách thấy hoặc trả tiền theo Giờ vàng (dải Giờ vàng, thẻ, lọc, giỏ, đơn, tin báo).
  * Lý do một suất Giờ vàng không được hiện cho khách (null = hiện). Cùng khung giảm với `itemProblem` lúc thêm suất,
  * nhưng đọc lại trên giá đang bán hiện tại: giá nền đổi sau khi tạo đợt có thể đẩy mức giảm ra ngoài khung.
  */

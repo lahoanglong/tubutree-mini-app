@@ -195,9 +195,31 @@ describe('FlashSaleService.listActive', () => {
   });
 });
 
+describe('FlashSaleService.notifyWishlistOfStartedSales — suất bị ẩn không được báo giá (W418c)', () => {
+  it('suất giảm quá khung không vào tin "giá giảm", suất hợp lệ của cùng sản phẩm thắng', async () => {
+    const mk = (id: string, flashPrice: number) => ({
+      id, flashPrice, quota: 5, soldCount: 0, variation: { retailPrice: 100_000, salePrice: null, product: { id: 'p1', name: 'Nước giặt' } },
+    });
+    const sale = { id: 's1', items: [mk('deep', 5_000), mk('ok', 80_000)] };
+    const prisma = { flashSale: { findMany: jest.fn().mockResolvedValue([sale]) } } as unknown as PrismaService;
+    const drop = jest.fn().mockResolvedValue(undefined);
+    const svc = new FlashSaleService(prisma, config, notifications, { notifyWishlistPriceDrop: drop } as unknown as LifecycleService);
+    await svc.notifyWishlistOfStartedSales(NOW);
+    expect(drop).toHaveBeenCalledTimes(1);
+    expect(drop.mock.calls[0]).toEqual(['p1', 'Nước giặt', { oldPrice: 100_000, newPrice: 80_000 }]);
+  });
+  it('mọi suất của sản phẩm đều bị ẩn → không báo', async () => {
+    const sale = { id: 's1', items: [{ id: 'deep', flashPrice: 5_000, quota: 5, soldCount: 0, variation: { retailPrice: 100_000, salePrice: null, product: { id: 'p1', name: 'X' } } }] };
+    const prisma = { flashSale: { findMany: jest.fn().mockResolvedValue([sale]) } } as unknown as PrismaService;
+    const drop = jest.fn();
+    await new FlashSaleService(prisma, config, notifications, { notifyWishlistPriceDrop: drop } as unknown as LifecycleService).notifyWishlistOfStartedSales(NOW);
+    expect(drop).not.toHaveBeenCalled();
+  });
+});
+
 describe('FlashSaleService.notifyHiddenFlashItems (W418c)', () => {
   const item = (id: string, flashPrice: number, retail = 100_000, sale: number | null = null) => ({
-    id, flashPrice, variation: { retailPrice: retail, salePrice: sale, product: { name: `SP ${id}` } }, flashSale: { title: 'Giờ vàng 12h' },
+    id, flashPrice, quota: 5, soldCount: 0, variation: { retailPrice: retail, salePrice: sale, product: { name: `SP ${id}` } }, flashSale: { title: 'Giờ vàng 12h' },
   });
   const cfg = { get: async <T>(k: string, fb?: T): Promise<T> => (k === 'flashsale.min_discount_pct' ? 0.05 : fb) as T } as unknown as SystemConfigService;
   const setup = (items: unknown[]) => {
@@ -221,6 +243,20 @@ describe('FlashSaleService.notifyHiddenFlashItems (W418c)', () => {
     expect(calls).toHaveLength(4);
     expect(calls.map((c) => c[3].dedupeKey).sort()).toEqual(['flash-hidden:deep', 'flash-hidden:deep', 'flash-hidden:same', 'flash-hidden:same']);
     expect(calls[0]![2].summary).toContain('Giờ vàng 12h');
+  });
+  it('hơn 20 suất bị ẩn: các suất sau vẫn được gửi (suất đã báo chỉ bị bỏ qua ở bước chống trùng, không chiếm chỗ)', async () => {
+    const many = Array.from({ length: 25 }, (_, i) => item(`i${String(i).padStart(2, '0')}`, 5_000));
+    const { svc, notify } = setup(many);
+    await svc.notifyHiddenFlashItems(NOW);
+    const keys = new Set(notify.mock.calls.filter((c) => c[1] === 'OPS_HEALTH_ALERT').map((c) => c[3].dedupeKey));
+    expect(keys.size).toBe(25);
+  });
+  it('suất đã hết số lượng không báo; phân loại đã tắt bị loại ngay trong truy vấn', async () => {
+    const sold = { ...item('sold', 5_000), soldCount: 5, quota: 5 };
+    const { svc, notify, findMany } = setup([sold, item('live', 5_000)]);
+    await svc.notifyHiddenFlashItems(NOW);
+    expect([...new Set(notify.mock.calls.map((c) => c[3]?.dedupeKey))]).toEqual(['flash-hidden:live']);
+    expect(findMany.mock.calls[0]![0].where.variation).toEqual({ isActive: true });
   });
   it('lỗi gửi cho một suất không chặn suất sau', async () => {
     const { svc, notify } = setup([item('a', 5_000), item('b', 5_000)]);

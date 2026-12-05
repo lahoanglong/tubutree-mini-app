@@ -89,8 +89,11 @@ export interface FlashSlotItemDTO {
 // và CronLeader chỉ cho một instance chạy.
 /** Trần số món trả về của /flash-sales/upcoming (và khối trong /home): 2 ngày × ~6 khung × vài chục món vẫn nằm gọn, trước đây không có trần. */
 const UPCOMING_MAX_ITEMS = 200;
-/** Số suất bị ẩn báo admin tối đa mỗi lượt quét (phần còn lại báo ở lượt sau, vì mỗi suất chỉ báo một lần). */
-const HIDDEN_ALERT_MAX_PER_RUN = 20;
+/**
+ * Trần an toàn số suất bị ẩn xử lý mỗi lượt quét. Suất đã báo bị bỏ qua ở bước chống trùng nhưng vẫn tính vào trần, nên trần phải
+ * lớn hơn nhiều số suất bị ẩn cùng lúc có thể có (vài chục) để suất mới không bị bỏ đói.
+ */
+const HIDDEN_ALERT_MAX_PER_RUN = 200;
 /** Chặn số trang đọc khi nhiều món hết giảm liên tiếp: 10 × 200 = 2000 dòng đã vượt xa dữ liệu thật. */
 const UPCOMING_MAX_PAGES = 10;
 const STARTED_REMINDER_PAGE = 500;
@@ -1347,10 +1350,12 @@ export class FlashSaleService {
   async notifyHiddenFlashItems(now: Date = new Date()): Promise<void> {
     const bounds = await this.discountBounds();
     const items = await this.prisma.flashSaleItem.findMany({
-      where: { flashSale: { isActive: true, endAt: { gt: now } } },
+      where: { variation: { isActive: true }, flashSale: { isActive: true, endAt: { gt: now } } },
       select: {
         id: true,
         flashPrice: true,
+        quota: true,
+        soldCount: true,
         variation: { select: { retailPrice: true, salePrice: true, product: { select: { name: true } } } },
         flashSale: { select: { title: true } },
       },
@@ -1359,6 +1364,8 @@ export class FlashSaleService {
     });
     let sent = 0;
     for (const it of items) {
+      // Hết suất hoặc phân loại đã tắt: khách không mua được vì lý do khác, không cần báo "bị ẩn vì giá".
+      if (it.soldCount >= it.quota) continue;
       const reason = flashHiddenReason(it, bounds);
       if (reason === null) continue;
       if (sent >= HIDDEN_ALERT_MAX_PER_RUN) break;
@@ -1405,11 +1412,12 @@ export class FlashSaleService {
         orderBy: { startAt: 'asc' },
         take: 20,
       });
+      const bounds = await this.discountBounds();
       for (const sale of sales) {
         const best = new Map<string, { name: string; oldPrice: number; newPrice: number }>();
         for (const it of sale.items) {
           const base = it.variation.salePrice ?? it.variation.retailPrice;
-          if (it.soldCount >= it.quota || !(it.flashPrice < base)) continue;
+          if (it.soldCount >= it.quota || flashHiddenReason(it, bounds) !== null) continue;
           const cur = best.get(it.variation.product.id);
           if (!cur || (base - it.flashPrice) / base > (cur.oldPrice - cur.newPrice) / cur.oldPrice) {
             best.set(it.variation.product.id, { name: it.variation.product.name, oldPrice: base, newPrice: it.flashPrice });
