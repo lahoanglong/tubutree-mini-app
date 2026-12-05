@@ -112,7 +112,8 @@ describe('ZaloService.getUserInfo — appsecret_proof', () => {
     expect(headersOfLastCall()).toEqual({ access_token: 'tok-123' });
   });
 
-  describe('Zalo từ chối appsecret_proof', () => {
+  describe('Zalo từ chối appsecret_proof (ZALO_PROOF_FALLBACK=1: giữ một lượt thử lại không proof)', () => {
+    const make = (secret: string | null) => new ZaloService({ get: jest.fn((k: string) => (k === 'ZALO_PROOF_FALLBACK' ? '1' : secret)) } as never);
     const httpError = (status: number, data?: unknown) => Object.assign(new Error(`status ${status}`), { isAxiosError: true, response: { status, data } });
     const proofsSent = () => (axios.get as jest.Mock).mock.calls.map((c) => (c[1].headers as Record<string, string>).appsecret_proof);
     let errorLog: jest.SpyInstance;
@@ -204,6 +205,74 @@ describe('ZaloService.getUserInfo — appsecret_proof', () => {
       expect(axios.get).toHaveBeenCalledTimes(1);
       expect(errorLog.mock.calls.map((c) => String(c[0])).join()).not.toContain('appsecret_proof');
     });
+  });
+});
+
+describe('ZaloService.getUserInfo — đóng khi lỗi (ZALO_PROOF_FALLBACK mặc định tắt)', () => {
+  const make = (secret: string | null, env: Record<string, string> = {}) =>
+    new ZaloService({ get: jest.fn((k: string) => (k === 'ZALO_APP_SECRET' ? secret : env[k])) } as never);
+  const httpError = (status: number, data?: unknown) => Object.assign(new Error(`status ${status}`), { isAxiosError: true, response: { status, data } });
+  let errorLog: jest.SpyInstance;
+  beforeEach(() => {
+    (axios.get as jest.Mock).mockReset();
+    errorLog = jest.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
+  });
+  afterEach(() => errorLog.mockRestore());
+  const logged = () => errorLog.mock.calls.map((c) => String(c[0])).join('\n');
+
+  it('proof bị từ chối (HTTP) và cờ tắt: axios gọi ĐÚNG MỘT lần, 401, log error nêu rõ, không chứa token', async () => {
+    (axios.get as jest.Mock).mockRejectedValue(httpError(400));
+    await expect(make('s3cret').getUserInfo('tok-123')).rejects.toBeInstanceOf(UnauthorizedException);
+    expect(axios.get).toHaveBeenCalledTimes(1);
+    expect(logged()).toContain('ZALO_PROOF_FALLBACK');
+    expect(logged()).not.toContain('tok-123');
+  });
+
+  it('proof bị từ chối (body error khác 0) và cờ tắt: một lần, 401', async () => {
+    (axios.get as jest.Mock).mockResolvedValue({ data: { error: -201, message: 'Invalid appsecret_proof' } });
+    await expect(make('s3cret').getUserInfo('tok')).rejects.toBeInstanceOf(UnauthorizedException);
+    expect(axios.get).toHaveBeenCalledTimes(1);
+    expect(logged()).toContain('ZALO_PROOF_FALLBACK');
+  });
+
+  it.each(['0', '', 'true', 'yes'])('cờ = %p (khác "1") vẫn đóng', async (flag) => {
+    (axios.get as jest.Mock).mockRejectedValue(httpError(400));
+    await expect(make('s3cret', { ZALO_PROOF_FALLBACK: flag }).getUserInfo('tok')).rejects.toBeInstanceOf(UnauthorizedException);
+    expect(axios.get).toHaveBeenCalledTimes(1);
+  });
+
+  it('cờ "1": như cũ, lượt hai không proof thành công', async () => {
+    (axios.get as jest.Mock).mockRejectedValueOnce(httpError(400)).mockResolvedValueOnce({ data: { id: 'z1' } });
+    await expect(make('s3cret', { ZALO_PROOF_FALLBACK: '1' }).getUserInfo('tok')).resolves.toMatchObject({ zaloId: 'z1' });
+    expect(axios.get).toHaveBeenCalledTimes(2);
+  });
+
+  it('proof được chấp nhận khi cờ tắt: một lượt, thành công, không log lỗi', async () => {
+    (axios.get as jest.Mock).mockResolvedValue({ data: { id: 'z1' } });
+    await expect(make('s3cret').getUserInfo('tok')).resolves.toMatchObject({ zaloId: 'z1' });
+    expect(axios.get).toHaveBeenCalledTimes(1);
+    expect(errorLog).not.toHaveBeenCalled();
+  });
+
+  it('thiếu ZALO_APP_SECRET khi NODE_ENV=production: log error, 401, KHÔNG gọi Zalo', async () => {
+    for (const secret of ['', null]) {
+      await expect(make(secret, { NODE_ENV: 'production' }).getUserInfo('tok')).rejects.toBeInstanceOf(UnauthorizedException);
+    }
+    expect(axios.get).not.toHaveBeenCalled();
+    expect(logged()).toContain('ZALO_APP_SECRET');
+  });
+
+  it('thiếu ZALO_APP_SECRET ở dev/test: vẫn gọi Zalo không proof như cũ', async () => {
+    (axios.get as jest.Mock).mockResolvedValue({ data: { id: 'z1' } });
+    for (const env of [{ NODE_ENV: 'development' }, { NODE_ENV: 'test' }, {}]) {
+      await expect(make('', env).getUserInfo('tok')).resolves.toMatchObject({ zaloId: 'z1' });
+    }
+    expect(axios.get).toHaveBeenCalledTimes(3);
+  });
+
+  it('thiếu secret ở production không bị cờ fallback mở lại', async () => {
+    await expect(make('', { NODE_ENV: 'production', ZALO_PROOF_FALLBACK: '1' }).getUserInfo('tok')).rejects.toBeInstanceOf(UnauthorizedException);
+    expect(axios.get).not.toHaveBeenCalled();
   });
 });
 

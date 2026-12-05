@@ -97,11 +97,17 @@ export class ZaloService {
    */
   async getUserInfo(accessToken: string): Promise<ZaloUserInfo> {
     const secret = this.config.get('ZALO_APP_SECRET', { infer: true });
+    // Production không có secret thì không còn proof để buộc token vào máy chủ này: từ chối, không gọi Zalo không proof. Dev/test vẫn gọi không proof.
+    if (!secret && this.config.get('NODE_ENV', { infer: true }) === 'production') {
+      this.logger.error('Zalo getUserInfo bị từ chối: thiếu ZALO_APP_SECRET ở production (không gọi Zalo không có appsecret_proof).');
+      throw new UnauthorizedException('Không xác thực được tài khoản Zalo.');
+    }
     try {
       // appsecret_proof buộc access token chỉ dùng được bởi máy chủ giữ app secret: token lộ ra ngoài không đổi được lấy hồ sơ người dùng.
-      // Zalo từ chối lượt có proof (cách tính khác dự kiến) thì thử đúng một lần không proof để không làm hỏng đăng nhập; hàng rào thật
-      // nằm ở Zalo: khi bật "bắt buộc appsecret_proof" thì lượt không proof cũng bị từ chối.
+      // Mặc định đóng khi lỗi: Zalo từ chối lượt có proof thì từ chối đăng nhập, không tự hạ xuống lượt không proof (lượt đó chính là đường
+      // kẻ cầm token lộ sẽ đi). ZALO_PROOF_FALLBACK="1" mới giữ đúng một lượt thử lại không proof, để ops cứu hộ khi Zalo đổi cách tính proof.
       const proof = secret ? createHmac('sha256', secret).update(accessToken).digest('hex') : null;
+      const fallbackOn = this.config.get('ZALO_PROOF_FALLBACK', { infer: true }) === '1';
       let result = await this.fetchMe(accessToken, proof);
       let retried = false;
       let firstDetail = '';
@@ -110,6 +116,10 @@ export class ZaloService {
         if (result.kind === 'unavailable') throw result.error;
         firstDetail = result.kind === 'rejected' ? `HTTP ${result.status}` : `error ${result.code ?? '?'} ${result.message ?? ''}`.trim();
         proofNamed = /appsecret/i.test(result.message ?? '');
+        if (!fallbackOn) {
+          this.logger.error(`Zalo từ chối lượt có appsecret_proof (${firstDetail}); đã từ chối đăng nhập. Kiểm tra ZALO_APP_SECRET và cách tính proof; cần cứu hộ thì đặt ZALO_PROOF_FALLBACK=1.`);
+          throw new UnauthorizedException('Không xác thực được tài khoản Zalo.');
+        }
         retried = true;
         result = await this.fetchMe(accessToken, null);
         if (result.kind === 'ok') {
