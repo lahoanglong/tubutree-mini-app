@@ -592,6 +592,20 @@ describe('LoyaltyService — tính năng CNV Loyalty Parity', () => {
       expect(db.ledger).toHaveLength(0);
     });
 
+    it('voucher đổi điểm hết 23:59:59 giờ VN của ngày thứ validDays (biên 23:59:59 còn hạn, 00:00:00 hết hạn)', async () => {
+      jest.useFakeTimers({ doNotFake: ['setImmediate', 'nextTick', 'queueMicrotask'] });
+      jest.setSystemTime(new Date('2026-12-05T03:00:00.000Z'));
+      try {
+        const { db, prisma } = makeFakeDb([{ id: 'user-abc', pointsBalance: 100_000, referralCode: 'AAAA1111' }]);
+        await new LoyaltyService(prisma, makeConfig()).redeemReward('user-abc', 'reward-discount-50k', 'key-00000077');
+        const endAt = db.coupons[0]!.endAt as Date;
+        expect(endAt.getTime()).toBeGreaterThanOrEqual(new Date('2027-01-04T16:59:59.000Z').getTime());
+        expect(endAt.getTime()).toBeLessThan(new Date('2027-01-04T17:00:00.000Z').getTime());
+      } finally {
+        jest.useRealTimers();
+      }
+    });
+
     it('trừ điểm bằng updateMany có guard gte (atomic) rồi mới tạo coupon cá nhân + ledger REWARD', async () => {
       const { db, prisma } = makeFakeDb([{ id: 'user-abc', pointsBalance: 100_000, referralCode: 'AAAA1111' }]);
       const svc = new LoyaltyService(prisma, makeConfig());
@@ -930,7 +944,8 @@ describe('LoyaltyService — tính năng CNV Loyalty Parity', () => {
       await new LoyaltyService(prisma, makeConfig()).redeemReward('u1', 'reward-freeship', 'key-00000017');
       const days = ((db.coupons[0]!.endAt as Date).getTime() - before) / DAY;
       expect(days).toBeGreaterThan(6.9);
-      expect(days).toBeLessThan(7.1);
+      expect(days).toBeLessThan(7.1 + 0.5); // hết 23:59:59.999 VN của ngày thứ 7: cộng tối đa gần 1 ngày
+      expect(new Date(db.coupons[0]!.endAt as Date).toISOString().slice(11, 23)).toMatch(/^(16:59:59\.999)$/);
     });
     it('cờ waste.enabled tắt và khách bị khoá đổi rác vẫn đổi được mã giảm giá (§8, spec 13.2)', async () => {
       const { db, prisma } = makeFakeDb([{ id: 'u1', pointsBalance: 100_000, referralCode: 'AAAA1111' }]);

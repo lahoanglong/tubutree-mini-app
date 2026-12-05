@@ -17,7 +17,7 @@ import { NO_PARTIAL_RETURNS, partialReturnTotals } from '../orders/return-ledger
 import { remainingPointsBack } from '../orders/refund-allocation';
 import { OWN_RETAIL_SPEND_WHERE } from '../orders/own-retail-spend';
 import { parseVnPhoneStrict } from '../../common/phone';
-import { VN_OFFSET_MS, vnDateKey, vnDateParts } from '../../common/vn-time';
+import { VN_OFFSET_MS, endOfVnDayAfterDays, vnDateKey, vnDateParts } from '../../common/vn-time';
 import { SystemConfigService } from '../system-config/system-config.service';
 import { isCouponEligible, requiresRealUser } from '../coupons/coupon-scope';
 import { hasPriorOrder } from '../../common/first-order';
@@ -1276,8 +1276,7 @@ export class LoyaltyService {
       let coupon: Awaited<ReturnType<typeof tx.coupon.create>> | null = null;
       if (isVoucher) {
         const v = voucherSpecOf(gift);
-        const endAt = new Date(now);
-        endAt.setDate(endAt.getDate() + v.validDays);
+        const endAt = endOfVnDayAfterDays(now, v.validDays);
         coupon = await tx.coupon.create({
           data: {
             code: rewardCouponCode(gift),

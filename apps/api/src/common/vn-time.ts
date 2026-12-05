@@ -23,6 +23,22 @@ export function endOfVnDay(d: Date = new Date()): Date {
   return new Date(Date.UTC(year, month - 1, day + 1) - VN_OFFSET_MS - 1);
 }
 
+/**
+ * Hạn "hết ngày" của ngày VN thứ `days` kể từ ngày VN chứa `from`: dùng được tới 23:59:59 ngày đó, từ 00:00:00 ngày kế là hết.
+ * Ngày in trong tin cho khách (`formatVnDate`) là chính ngày này.
+ */
+export function endOfVnDayAfterDays(from: Date, days: number): Date {
+  const { year, month, day } = vnDateParts(from);
+  return new Date(Date.UTC(year, month - 1, day + days + 1) - VN_OFFSET_MS - 1);
+}
+
+/** Như `endOfVnDayAfterDays` nhưng cộng `months` tháng lịch (tràn ngày cuối tháng theo `setMonth`, như công thức cũ). */
+export function endOfVnDayAfterMonths(from: Date, months: number): Date {
+  const shifted = new Date(from.getTime() + VN_OFFSET_MS);
+  shifted.setUTCMonth(shifted.getUTCMonth() + months);
+  return endOfVnDay(new Date(shifted.getTime() - VN_OFFSET_MS));
+}
+
 /** 00:00 giờ VN ngày 1 của tháng chứa `d`. */
 export function startOfVnMonth(d: Date = new Date()): Date {
   const { year, month } = vnDateParts(d);

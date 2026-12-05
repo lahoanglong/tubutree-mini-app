@@ -10,7 +10,7 @@ import type { SystemConfigService } from '../system-config/system-config.service
  * creditOrderPoints không rơi về 12 tháng khi loyalty.point_expire_months là 0, âm hay không phải số.
  */
 const NOW = new Date('2026-10-11T03:00:00.000Z');
-const TWELVE_MONTHS = new Date('2027-10-11T03:00:00.000Z');
+const TWELVE_MONTHS = new Date('2027-10-11T16:59:59.999Z');
 
 const configWith = (months: unknown) =>
   ({ get: async <T>(k: string, fb?: T): Promise<T> => (k === 'loyalty.point_expire_months' ? (months as T) : (fb as T)) }) as unknown as SystemConfigService;
@@ -68,12 +68,12 @@ describe('hạn điểm Xanh thường: một công thức cho mọi nguồn c�
 
   describe.each(SOURCES)('%s', (_name, expiryOf) => {
     it.each([
-      [1, '2026-11-11T03:00:00.000Z'],
-      [6, '2027-04-11T03:00:00.000Z'],
-      [12, '2027-10-11T03:00:00.000Z'],
-      [24, '2028-10-11T03:00:00.000Z'],
-      [1.9, '2026-11-11T03:00:00.000Z'],
-    ])('loyalty.point_expire_months = %p → bây giờ + số tháng nguyên (cấu hình hợp lệ không đổi)', async (months, expected) => {
+      [1, '2026-11-11T16:59:59.999Z'],
+      [6, '2027-04-11T16:59:59.999Z'],
+      [12, '2027-10-11T16:59:59.999Z'],
+      [24, '2028-10-11T16:59:59.999Z'],
+      [1.9, '2026-11-11T16:59:59.999Z'],
+    ])('loyalty.point_expire_months = %p → hết 23:59:59 giờ VN của ngày (bây giờ + số tháng nguyên)', async (months, expected) => {
       expect(await expiryOf(months)).toEqual(new Date(expected));
     });
 

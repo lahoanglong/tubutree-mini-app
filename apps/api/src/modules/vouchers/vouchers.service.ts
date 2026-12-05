@@ -8,7 +8,7 @@ import { PrismaService } from '../../prisma/prisma.service';
 import { SystemConfigService } from '../system-config/system-config.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { CRON_TZ } from '../../common/cron-tz';
-import { formatVnDate, startOfNextVnMonth, startOfVnMonth, vnDateParts, vnMonthKey } from '../../common/vn-time';
+import { endOfVnDay, endOfVnDayAfterDays, formatVnDate, startOfNextVnMonth, startOfVnMonth, vnDateParts, vnMonthKey } from '../../common/vn-time';
 import { REAL_USER_SQL, REAL_USER_WHERE } from '../../common/real-user';
 import { OWN_RETAIL_SPEND_SQL } from '../orders/own-retail-spend';
 import { COUNTED_ORDER_WHERE } from '../../common/first-order';
@@ -93,7 +93,7 @@ export class VouchersService {
     if (opts.reason === 'WELCOME' && opts.phones?.length && !(await this.claimWelcomePerson(opts.userId, opts.phones))) return false;
 
     const now = new Date();
-    const endAt = opts.endAt ?? new Date(now.getTime() + opts.validDays * 864e5);
+    const endAt = opts.endAt ? endOfVnDay(opts.endAt) : endOfVnDayAfterDays(now, opts.validDays);
     try {
       await this.prisma.coupon.create({
         data: {

@@ -36,7 +36,7 @@ import { ensureGameProfile, initialEcoImpact, sproutAlreadyRewarded } from './ga
 import { GUEST_POINTS_MSG, isRealUser, pointsBlockedFor } from '../../common/real-user';
 import { AnalyticsEventsService } from '../analytics/analytics-events.service';
 import { canRepairStreak } from './checkin-streak';
-import { startOfVnDay, startOfVnMonth, vnDateKey, vnDaysBetween } from '../../common/vn-time';
+import { endOfVnDayAfterDays, startOfVnDay, startOfVnMonth, vnDateKey, vnDaysBetween } from '../../common/vn-time';
 import { maskName } from '../../common/mask-name';
 import { formatPoints } from '../../common/format-points';
 import { missionKindOf } from '../../common/mission-kinds';
@@ -1059,8 +1059,7 @@ export class GameService {
     prefix: string = 'GAME',
   ): Promise<{ code: string; minOrder: number; expiresAt: Date }> {
     const code = `${prefix}${amount}-${userId.slice(-5)}-${Math.floor(Math.random() * 9000 + 1000)}`.toUpperCase();
-    const end = new Date();
-    end.setDate(end.getDate() + 30);
+    const end = endOfVnDayAfterDays(new Date(), 30);
     const effectiveMinOrder = Math.max(amount, minOrder);
     const db = tx ?? this.prisma;
     await db.coupon.create({

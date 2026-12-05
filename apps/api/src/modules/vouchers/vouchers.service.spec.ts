@@ -112,7 +112,40 @@ describe('VouchersService.grant', () => {
 
     const data = (prisma.coupon.create as jest.Mock).mock.calls[0][0].data;
     expect(data.code).toBe(`SECOND-ORDER-${baseOpts.userId}`.toUpperCase());
-    expect(data.endAt).toEqual(endAt);
+    expect(data.endAt).toEqual(new Date('2026-11-09T16:59:59.999Z'));
+  });
+
+  describe('hạn hết cuối ngày VN', () => {
+    const grantAt = async (iso: string, extra: Record<string, unknown> = {}) => {
+      jest.useFakeTimers({ doNotFake: ['setImmediate', 'nextTick', 'queueMicrotask'] });
+      jest.setSystemTime(new Date(iso));
+      try {
+        const prisma = {
+          coupon: { findMany: jest.fn().mockResolvedValue([]), findUnique: jest.fn().mockResolvedValue(null), create: jest.fn().mockResolvedValue({}) },
+        } as unknown as PrismaService;
+        const svc = new VouchersService(prisma, makeConfig(), mockNotifier());
+        await (svc as unknown as { grant(o: GrantOpts & { endAt?: Date }): Promise<boolean> }).grant({ ...baseOpts, ...extra });
+        return (prisma.coupon.create as jest.Mock).mock.calls[0][0].data.endAt as Date;
+      } finally {
+        jest.useRealTimers();
+      }
+    };
+
+    it('cấp 10:00 VN ngày 05/12 + 30 ngày → dùng được tới 23:59:59 VN ngày 04/01, hết từ 00:00:00 VN ngày 05/01', async () => {
+      const endAt = await grantAt('2026-12-05T03:00:00.000Z');
+      expect(endAt.getTime()).toBeGreaterThanOrEqual(new Date('2027-01-04T16:59:59.000Z').getTime());
+      expect(endAt.getTime()).toBeLessThan(new Date('2027-01-04T17:00:00.000Z').getTime());
+    });
+
+    it('cấp 00:30 VN (17:30Z hôm trước) tính theo ngày VN', async () => {
+      const endAt = await grantAt('2026-12-04T17:30:00.000Z');
+      expect(endAt.toISOString()).toBe('2027-01-04T16:59:59.999Z');
+    });
+
+    it('endAt cố định giữa ngày được kéo tới 23:59:59 VN của cùng ngày VN', async () => {
+      const endAt = await grantAt('2026-11-01T00:00:00.000Z', { endAt: new Date('2026-11-09T03:00:00.000Z') });
+      expect(endAt.toISOString()).toBe('2026-11-09T16:59:59.999Z');
+    });
   });
 
   // C-053 (A1-019): tin WELCOME_VOUCHER không nói đơn tối thiểu 199.000đ → khách mở app thấy mã không dùng được.
@@ -513,7 +546,7 @@ describe('VouchersService.secondOrderVouchers — xử lý từng lô song song 
     for (const id of ids(25)) {
       const c = store.get(`SECOND-ORDER-${id}`.toUpperCase());
       expect(c?.value).toBe(30000);
-      expect(c?.endAt.toISOString()).toBe(new Date(FIRST_AT.getTime() + 30 * 864e5).toISOString());
+      expect(c?.endAt.toISOString()).toBe('2026-10-31T16:59:59.999Z'); // hết 23:59:59 VN của ngày thứ 30 kể từ đơn đầu
     }
     expect(log).toHaveBeenCalledWith('Second-order vouchers granted: 25/25');
     expect(maxInFlight()).toBeGreaterThan(1);

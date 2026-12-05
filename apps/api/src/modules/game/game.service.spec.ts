@@ -367,6 +367,22 @@ describe('GameService.spin', () => {
       expect((prisma3.coupon.create as jest.Mock).mock.calls[0][0].data.minOrder).toBe(120000);
     });
 
+    it('voucher vòng quay hết 23:59:59 giờ VN của ngày thứ 30 (biên 23:59:59 còn hạn, 00:00:00 hết hạn)', async () => {
+      const prizes = [{ id: 'v', name: 'Voucher 20k', weight: 1, rewardType: 'COUPON', value: 20000 }];
+      jest.spyOn(Math, 'random').mockReturnValue(0);
+      jest.useFakeTimers({ doNotFake: ['setImmediate', 'nextTick', 'queueMicrotask'] });
+      jest.setSystemTime(new Date('2026-12-05T03:00:00.000Z'));
+      try {
+        const prisma = makePrisma();
+        await spinWith(prisma, loyaltyWithExpiry(0).loyalty, { 'game.spin_prizes': prizes }).spin('u1');
+        const endAt = (prisma.coupon.create as jest.Mock).mock.calls[0][0].data.endAt as Date;
+        expect(endAt.getTime()).toBeGreaterThanOrEqual(new Date('2027-01-04T16:59:59.000Z').getTime());
+        expect(endAt.getTime()).toBeLessThan(new Date('2027-01-04T17:00:00.000Z').getTime());
+      } finally {
+        jest.useRealTimers();
+      }
+    });
+
     // R2-ENGAGE-6: sheet kết quả cần mã, đơn tối thiểu và hạn dùng của voucher vừa trúng để khách biết dùng thế nào.
     it('R2-ENGAGE-6: trúng voucher → kết quả kèm mã, đơn tối thiểu và hạn dùng của chính coupon vừa tạo; giải khác không có coupon', async () => {
       const prizes = [{ id: 'v', name: 'Voucher 20k', weight: 1, rewardType: 'COUPON', value: 20000 }];

@@ -8,7 +8,7 @@ import { isPartnerOwnedProduct, partnerGoodsError } from '../cart/partner-goods'
 import { cardPrices, representativeVariation, sortVariationsByPrice } from '../catalog/variation-order';
 import { isPublicProduct, PUBLIC_PRODUCT_WHERE } from '../catalog/public-product';
 import { RESTRICTION_FACTS_SELECT, channelMssFactsSelect, channelProductWhere, isChannelVisible } from '../catalog/miniapp-restricted';
-import { formatVnDate } from '../../common/vn-time';
+import { endOfVnDayAfterDays, formatVnDate } from '../../common/vn-time';
 import { publicImage } from '../../common/public-image';
 import { PUBLIC_VARIATION_WHERE } from '../catalog/price-hygiene';
 
@@ -491,8 +491,7 @@ export class GroupBuyService {
     productId: string,
   ): Promise<{ code: string; endAt: Date }> {
     const code = groupBuyCouponCode(groupBuyId, userId);
-    const end = new Date();
-    end.setDate(end.getDate() + COUPON_VALID_DAYS);
+    const end = endOfVnDayAfterDays(new Date(), COUPON_VALID_DAYS);
     await this.prisma.coupon.create({
       data: {
         code,

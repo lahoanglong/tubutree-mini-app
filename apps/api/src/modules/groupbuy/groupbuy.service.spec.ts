@@ -89,6 +89,23 @@ describe('GroupBuyService — chống tự làm đủ nhóm bằng tài khoản 
   });
 });
 
+describe('mã nhóm mua chung hết cuối ngày VN', () => {
+  it('nhóm đủ lúc 10:00 VN ngày 05/12 → mã dùng được tới 23:59:59 VN ngày 04/01, hết từ 00:00:00 VN ngày 05/01', async () => {
+    jest.useFakeTimers({ doNotFake: ['setImmediate', 'nextTick', 'queueMicrotask'] });
+    jest.setSystemTime(new Date('2026-12-05T03:00:00.000Z'));
+    try {
+      const prisma = makePrisma();
+      (prisma.groupBuyMember.findMany as jest.Mock).mockResolvedValue([{ userId: 'u1' }]);
+      await new GroupBuyService(prisma, makeConfig({ 'groupbuy.target_size': 1 })).create('u1', 'prod1');
+      const endAt = (prisma.coupon.create as jest.Mock).mock.calls[0][0].data.endAt as Date;
+      expect(endAt.getTime()).toBeGreaterThanOrEqual(new Date('2027-01-04T16:59:59.000Z').getTime());
+      expect(endAt.getTime()).toBeLessThan(new Date('2027-01-04T17:00:00.000Z').getTime());
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+});
+
 describe('GroupBuyService.create', () => {
   it('hàng gian hàng đối tác tự giao (D4) → không mở được nhóm mua chung', async () => {
     const prisma = makePrisma();

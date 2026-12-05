@@ -828,20 +828,20 @@ describe('LoyaltyService.reverseOrderPoints chỉ hoàn phần STANDARD (PD-3, r
         reason: 'ORDER_REFUND_POINTS:C1',
         lot: 'STANDARD',
         delta: 40,
-        expiresAt: new Date('2027-10-11T03:00:00.000Z'),
+        expiresAt: new Date('2027-10-11T16:59:59.999Z'),
       });
     });
 
     it('đọc loyalty.point_expire_months từ cấu hình (6 tháng)', async () => {
       const { prisma, create } = makePrisma(order);
       await new LoyaltyService(prisma, configWith(6)).reverseOrderPoints('o1');
-      expect(create.mock.calls[0][0].data.expiresAt).toEqual(new Date('2027-04-11T03:00:00.000Z'));
+      expect(create.mock.calls[0][0].data.expiresAt).toEqual(new Date('2027-04-11T16:59:59.999Z'));
     });
 
     it.each([[0], [-3], ['abc'], [null], [Number.NaN]])('cấu hình hỏng (%p) → quay về 12 tháng, vẫn có hạn', async (bad) => {
       const { prisma, create } = makePrisma(order);
       await new LoyaltyService(prisma, configWith(bad)).reverseOrderPoints('o1');
-      expect(create.mock.calls[0][0].data.expiresAt).toEqual(new Date('2027-10-11T03:00:00.000Z'));
+      expect(create.mock.calls[0][0].data.expiresAt).toEqual(new Date('2027-10-11T16:59:59.999Z'));
     });
 
     // PE-3: thưởng vòng quay/nhiệm vụ (GameService) và điểm đánh giá (ReviewsService) gọi thẳng helper này.
@@ -849,8 +849,8 @@ describe('LoyaltyService.reverseOrderPoints chỉ hoàn phần STANDARD (PD-3, r
       const from = new Date('2026-10-11T03:00:00.000Z');
       jest.setSystemTime(new Date('2030-01-01T00:00:00.000Z'));
       const { prisma } = makePrisma(order);
-      await expect(new LoyaltyService(prisma, configWith(6)).pointsExpiresAt(from)).resolves.toEqual(new Date('2027-04-11T03:00:00.000Z'));
-      await expect(new LoyaltyService(prisma, configWith('abc')).pointsExpiresAt(from)).resolves.toEqual(new Date('2027-10-11T03:00:00.000Z'));
+      await expect(new LoyaltyService(prisma, configWith(6)).pointsExpiresAt(from)).resolves.toEqual(new Date('2027-04-11T16:59:59.999Z'));
+      await expect(new LoyaltyService(prisma, configWith('abc')).pointsExpiresAt(from)).resolves.toEqual(new Date('2027-10-11T16:59:59.999Z'));
       expect(from).toEqual(new Date('2026-10-11T03:00:00.000Z'));
     });
 
@@ -859,7 +859,7 @@ describe('LoyaltyService.reverseOrderPoints chỉ hoàn phần STANDARD (PD-3, r
       await new LoyaltyService(prisma, makeConfig()).reverseOrderPoints('o1');
       const rows = create.mock.calls.map((c) => c[0].data);
       expect(rows.map((r) => [r.reason, r.delta, r.expiresAt ?? null])).toEqual([
-        ['ORDER_REFUND_POINTS:C1', 40, new Date('2027-10-11T03:00:00.000Z')],
+        ['ORDER_REFUND_POINTS:C1', 40, new Date('2027-10-11T16:59:59.999Z')],
         ['ORDER_REVERSED:C1', -50, null],
       ]);
     });
