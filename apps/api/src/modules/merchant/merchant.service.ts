@@ -746,7 +746,7 @@ export class MerchantService {
     // Chỉ chặn khi giá thật sự đổi; gửi lại đúng giá cũ cùng tồn kho thì vẫn lưu.
     if (!tubuFulfilled && (basePrice !== product.basePrice || salePrice !== product.salePrice)) {
       const flash = await this.prisma.flashSaleItem.findFirst({
-        where: { variation: { productId: product.id }, flashSale: { endAt: { gt: new Date() } } },
+        where: { variation: { productId: product.id }, flashSale: { isActive: true, endAt: { gt: new Date() } } },
         select: { id: true, flashSale: { select: { title: true } } },
       });
       if (flash) {

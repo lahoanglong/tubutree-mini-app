@@ -660,6 +660,11 @@ describe('MerchantService — sửa/ngừng bán sản phẩm', () => {
       const { svc } = buildEdit(OWN, PANCAKE_ROW, undefined, FLASH);
       await expect(svc.updateProduct('u1', 'prod-a', { stock: 9, name: 'Mật ong rừng' })).resolves.toBeDefined();
     });
+    it('truy vấn bỏ qua đợt đã tắt', async () => {
+      const { svc, flashItemFindFirst } = buildEdit(OWN);
+      await svc.updateProduct('u1', 'prod-a', { basePrice: 180_000 });
+      expect(flashItemFindFirst.mock.calls[0]![0].where.flashSale.isActive).toBe(true);
+    });
     it('không có suất mở hoặc sắp mở → đổi giá bình thường, và truy vấn chỉ tính đợt chưa kết thúc', async () => {
       const { svc, flashItemFindFirst } = buildEdit(OWN);
       await svc.updateProduct('u1', 'prod-a', { basePrice: 180_000 });

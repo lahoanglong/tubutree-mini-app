@@ -2570,7 +2570,7 @@ export class AdminService {
    */
   private async assertFlashRulesOnApproval(tx: Pick<Prisma.TransactionClient, 'flashSaleItem'>, productId: string): Promise<void> {
     const items = await tx.flashSaleItem.findMany({
-      where: { variation: { productId }, flashSale: { endAt: { gt: new Date() } } },
+      where: { variation: { productId }, flashSale: { isActive: true, endAt: { gt: new Date() } } },
       select: { id: true, flashPrice: true, variation: { select: { retailPrice: true, salePrice: true } }, flashSale: { select: { title: true } } },
     });
     if (items.length === 0) return;
@@ -2578,7 +2578,7 @@ export class AdminService {
     const bad = items.find((it) => flashHiddenReason(it, bounds) !== null);
     if (bad) {
       throw new BadRequestException(
-        `Món có suất trong Giờ vàng "${bad.flashSale.title}" nhưng giá hiện tại không còn khớp mức giảm (${flashHiddenReason(bad, bounds)}) Sửa hoặc gỡ suất đó rồi duyệt lại.`,
+        `Món có suất trong Giờ vàng "${bad.flashSale.title}" nhưng giá hiện tại không còn khớp mức giảm: ${flashHiddenReason(bad, bounds)} Sửa hoặc gỡ suất đó rồi duyệt lại.`,
       );
     }
   }

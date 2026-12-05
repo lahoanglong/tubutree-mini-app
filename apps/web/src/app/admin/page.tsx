@@ -4025,7 +4025,7 @@ function FlashSaleItemsPanel({ sale, ended }: { sale: AdminFlashSaleSummary; end
               ) : null}
               {it.customerHiddenReason ? (
                 <span data-testid="flash-item-price-hidden" className="ml-1 text-amber-700">
-                  · khách chưa thấy ({it.customerHiddenReason})
+                  · không hiện ở dải Giờ vàng ({it.customerHiddenReason})
                 </span>
               ) : null}
             </span>
