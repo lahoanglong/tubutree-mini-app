@@ -13,7 +13,7 @@ import { SystemConfigService } from '../system-config/system-config.service';
 import { startOfNextVnMonth, startOfVnMonth, VN_OFFSET_MS } from '../../common/vn-time';
 import { getTemplateCached } from './notification-template-cache';
 import { NOTIFICATION_DISMISSED } from './notification-feed.service';
-import { isAllowedByPrefs, type NotificationPrefs } from './notification-categories';
+import { isAllowedByPrefs, notificationCategory, type NotificationPrefs } from './notification-categories';
 import { MARKETING_TEMPLATE_CODES } from './notification-templates-admin.service';
 import { captureServerError } from '../../config/sentry';
 import { ZNS_REVIEW_PREFIX } from './zns-review-prefix';
@@ -635,10 +635,10 @@ export class NotificationsService {
     }
 
     // Luôn tra số HIỆN TẠI, bỏ `job.phone` của job cũ: số đã gỡ (khách xoá tài khoản, số chưa xác minh bị chủ thật lấy lại) thì job cũ cũng không được gửi tới số đó.
-    const phone = await this.phoneOfLog(job.notificationLogId);
+    const { phone, reason } = await this.phoneOfLog(job.notificationLogId);
     if (!phone) {
-      // Khách đã xoá/ẩn danh tài khoản (số bị gỡ) hoặc log mất giữa chừng: không có số thì không gửi được, không thử lại.
-      await this.writeFailure(job.notificationLogId, 'FAILED', 'Không còn số điện thoại của khách để gửi ZNS');
+      // Khách đã xoá/ẩn danh tài khoản (số bị gỡ), log mất giữa chừng, hoặc tin tiếp thị của tài khoản đã gộp: không gửi, không thử lại.
+      await this.writeFailure(job.notificationLogId, 'FAILED', reason);
       return 'FAILED';
     }
     const result = await this.zns.sendTemplate(phone, job.templateId, job.templateData, job.notificationLogId);
@@ -662,17 +662,26 @@ export class NotificationsService {
     return retrying ? 'RETRY' : 'FAILED';
   }
 
-  /** Số điện thoại hiện tại của chủ log ZNS (job không mang số, xem ZnsSendJobData). Null nếu log hay số không còn. */
-  private async phoneOfLog(logId: string): Promise<string | null> {
-    const log = await this.prisma.notificationLog.findUnique({ where: { id: logId }, select: { userId: true } });
-    if (!log) return null;
+  /**
+   * Số điện thoại hiện tại của chủ log ZNS (job không mang số, xem ZnsSendJobData). `phone` null kèm lý do ghi vào log nếu log hay số không còn.
+   * Tài khoản đã gộp: chỉ tin GIAO DỊCH (đơn, hoàn tiền) đi theo gốc gộp. Tin tiếp thị/Vườn Xanh KHÔNG: đồng ý nhận tin nằm ở tài khoản nguồn,
+   * không được chép sang gốc khi gộp, nên gửi tới số của gốc là gửi khi chưa có đồng ý của chủ số đó.
+   */
+  private async phoneOfLog(logId: string): Promise<{ phone: string | null; reason: string }> {
+    const NO_PHONE = 'Không còn số điện thoại của khách để gửi ZNS';
+    const log = await this.prisma.notificationLog.findUnique({ where: { id: logId }, select: { userId: true, templateCode: true } });
+    if (!log) return { phone: null, reason: NO_PHONE };
     const user = await this.prisma.user.findUnique({ where: { id: log.userId }, select: { phone: true, mergedIntoId: true } });
-    if (user?.phone) return user.phone;
-    // Khách bị gộp tài khoản giữa lúc xếp job và lúc gửi (nguồn bị gỡ số): đi theo gốc gộp, kẻo tin mất hẳn.
-    if (!user?.mergedIntoId) return null;
+    if (user?.phone) return { phone: user.phone, reason: NO_PHONE };
+    // Khách bị gộp tài khoản giữa lúc xếp job và lúc gửi (nguồn bị gỡ số): tin giao dịch đi theo gốc gộp, kẻo tin mất hẳn.
+    if (!user?.mergedIntoId) return { phone: null, reason: NO_PHONE };
+    if (notificationCategory(log.templateCode) !== 'TRANSACTIONAL') {
+      return { phone: null, reason: 'Tài khoản đã gộp: tin tiếp thị không gửi sang số của tài khoản gốc (đồng ý nhận tin không được chuyển theo)' };
+    }
     const rootId = await resolveMergedUserId(this.prisma, log.userId);
-    if (!rootId || rootId === log.userId) return null;
-    return (await this.prisma.user.findUnique({ where: { id: rootId }, select: { phone: true } }))?.phone ?? null;
+    if (!rootId || rootId === log.userId) return { phone: null, reason: NO_PHONE };
+    const root = await this.prisma.user.findUnique({ where: { id: rootId }, select: { phone: true } });
+    return { phone: root?.phone ?? null, reason: NO_PHONE };
   }
 
   /**
