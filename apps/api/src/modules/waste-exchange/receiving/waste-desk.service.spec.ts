@@ -44,6 +44,9 @@ interface Setup {
   cap?: number;
   activeOwnerRow?: boolean;
   lockedPending?: string | null;
+  creditFlag?: unknown;
+  monthPoints?: number;
+  items?: Record<string, unknown>[];
 }
 
 function setup(o: Setup = {}) {
@@ -60,7 +63,7 @@ function setup(o: Setup = {}) {
       return found;
     }),
   };
-  const config = { snapshot: jest.fn().mockResolvedValue({ enabled: o.enabled ?? true, staffDailyCapPoints: o.cap ?? 1_000_000 }) };
+  const config = { snapshot: jest.fn().mockResolvedValue({ enabled: o.enabled ?? true, staffDailyCapPoints: o.cap ?? 1_000_000, customerMonthlyCapPoints: 60_000 }) };
   const tx = {
     $queryRaw: jest.fn(async () => {
       if (!inTx) throw new Error('lock outside $transaction');
@@ -79,7 +82,10 @@ function setup(o: Setup = {}) {
       }),
     },
   };
+  const systemConfig = { get: jest.fn(async (_k: string, fb?: unknown) => o.creditFlag ?? fb) };
+  const hold = { capUsage: jest.fn(async () => ({ pointsMonth: o.monthPoints ?? 0 })) };
   const prisma = {
+    wasteItem: { findMany: jest.fn().mockResolvedValue(o.items ?? []) },
     wastePoint: {
       findMany: jest.fn(async () => o.perks ?? list.map((p) => ({ id: p.pointId, perkText: null, perkPendingText: null }))),
       update: tx.wastePoint.update,
@@ -95,8 +101,8 @@ function setup(o: Setup = {}) {
       }
     }),
   };
-  const svc = new WasteDeskService(prisma as never, config as never, access as never);
-  return { svc, prisma, tx, access, config };
+  const svc = new WasteDeskService(prisma as never, config as never, access as never, systemConfig as never, hold as never);
+  return { svc, prisma, tx, access, config, hold, systemConfig };
 }
 
 const missCall = (extra: Record<string, unknown>) =>
@@ -418,5 +424,43 @@ describe('WasteDeskService.submitPerk', () => {
     await expect(svc.submitPerk('s1', 'p1', { perkText: '   ' })).rejects.toThrow(new BadRequestException('Nội dung ưu đãi không được để trống'));
     expect(tx.wastePoint.update).not.toHaveBeenCalled();
     expect(writeWasteEvent).not.toHaveBeenCalled();
+  });
+});
+
+describe('WasteDeskService.lookup: receivedCredit (W424, cờ waste.received_credit_enabled)', () => {
+  const extra = { id: 'i3', name: 'Chai nhựa', unitLabel: 'chai', unitsPerPoint: 1, pointsPerGroup: 500, hazardous: false };
+  const open = () => reqRow({ userId: 'u1', capDayKey: '2026-12-05', capMonthKey: '2026-12' });
+
+  it('cờ TẮT hoặc không phải boolean true: không có receivedCredit, không đọc danh mục', async () => {
+    for (const creditFlag of [undefined, 'true', 1]) {
+      const h = setup({ accessList: [partner()], request: open(), creditFlag });
+      const res = await h.svc.lookup('s1', 'TR-ABCDE');
+      expect(JSON.stringify(res)).not.toContain('receivedCredit');
+      expect(h.prisma.wasteItem.findMany).not.toHaveBeenCalled();
+    }
+  });
+
+  it('cờ BẬT, DROP_OFF còn mở: phần điểm tháng còn lại + món thêm được (bỏ món đã khai; điểm đại lý bỏ món chỉ kho nhận)', async () => {
+    const h = setup({ accessList: [partner()], request: open(), creditFlag: true, monthPoints: 45_000, items: [extra] });
+    const res = await h.svc.lookup('s1', 'TR-ABCDE');
+    expect(res).toMatchObject({
+      request: {
+        receivedCredit: {
+          monthPointsLeft: 15_000,
+          addable: [{ itemId: 'i3', itemName: 'Chai nhựa', unitLabel: 'chai', unitsPerPoint: 1, pointsPerGroup: 500, hazardous: false }],
+        },
+      },
+    });
+    expect(h.hold.capUsage).toHaveBeenCalledWith(h.prisma, 'u1', '2026-12-05', '2026-12', 'r1');
+    expect(h.prisma.wasteItem.findMany).toHaveBeenCalledWith(expect.objectContaining({ where: { status: 'ACTIVE', id: { notIn: ['i1', 'i2'] }, warehouseOnly: false } }));
+    expect(JSON.stringify(res)).not.toContain('"u1"');
+  });
+
+  it('cờ BẬT nhưng không phải DROP_OFF, hoặc yêu cầu đã xong: không có receivedCredit', async () => {
+    for (const request of [open(), open()].map((r, i) => (i === 0 ? { ...r, method: 'MAIL_IN', status: 'RECEIVED' } : { ...r, status: 'COMPLETED', closedAt: new Date() }))) {
+      const h = setup({ accessList: [partner()], request, creditFlag: true });
+      const res = await h.svc.lookup('s1', 'TR-ABCDE');
+      expect(JSON.stringify(res)).not.toContain('receivedCredit');
+    }
   });
 });

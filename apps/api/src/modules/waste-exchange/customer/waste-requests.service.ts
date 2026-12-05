@@ -22,7 +22,7 @@ import { generateWasteCode, normalizeTracking } from '../waste-codes';
 import { lockWasteCustomer, lockWasteTracking } from '../waste-locks';
 import { WasteHomePickupCustomerService } from '../home-pickup/waste-home-pickup-customer.service';
 import { WasteFeeBankService, type WasteFeeBankQrResponse } from '../home-pickup/waste-fee-bank.service';
-import { WASTE_OPEN_STATUSES } from '../waste.constants';
+import { WASTE_OPEN_STATUSES, WASTE_RECEIVED_CREDIT_KEY } from '../waste.constants';
 import { toRequestDetail, toRequestSummary, WASTE_REQUEST_FULL_INCLUDE, WASTE_REQUEST_SUMMARY_INCLUDE, type WasteRequestFull } from './waste-request.mapper';
 
 export interface InlinePickupPrepared {
@@ -393,6 +393,8 @@ export class WasteRequestsService {
     const row: WasteRequestFull | null = await db.wasteRequest.findFirst({ where, include: WASTE_REQUEST_FULL_INCLUDE });
     if (!row) throw new NotFoundException(WASTE_MESSAGES.REQUEST_NOT_FOUND);
     const pointAvailable = (await this.access.availablePointIds(db, [row.pointId])).has(row.pointId);
-    return toRequestDetail(row, pointAvailable);
+    const dto = toRequestDetail(row, pointAvailable);
+    if (row.method !== 'DROP_OFF' || row.status !== 'OPEN') return dto;
+    return (await this.systemConfig.get<unknown>(WASTE_RECEIVED_CREDIT_KEY, false)) === true ? { ...dto, receivedCredit: true } : dto;
   }
 }

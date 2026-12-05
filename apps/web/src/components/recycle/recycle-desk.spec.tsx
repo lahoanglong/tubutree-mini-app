@@ -1269,3 +1269,63 @@ describe('/doi-rac/quay: gửi duyệt ưu đãi xong, danh sách điểm chưa 
     expect((label(dialog()!, 'Nội dung ưu đãi') as HTMLInputElement).value).toBe('Tặng túi vải');
   });
 });
+
+describe('/doi-rac/quay: cộng theo số thực nhận (W424, máy chủ gửi receivedCredit)', () => {
+  const credit = {
+    monthPointsLeft: 8_000,
+    addable: [{ itemId: 'item-bottle', itemName: 'Chai nhựa', unitLabel: 'chai', unitsPerPoint: 1, pointsPerGroup: 500, hazardous: false }],
+  };
+  const ADD = 'Khách mang thêm món khác';
+  const qty = (c: ParentNode, name: string) => lineOf(c, name).querySelector<HTMLInputElement>('input[aria-label^="Số lượng"]');
+  const addSelect = (c: ParentNode) => c.querySelector<HTMLSelectElement>(`select[aria-label="${ADD}"]`);
+
+  it('không có receivedCredit: như cũ, không nhập quá số khai, không có chỗ thêm món', async () => {
+    const c = await mount();
+    await lookUp(c);
+    expect(addSelect(c)).toBeNull();
+    expect(qty(c, 'Thùng carton')).toBeNull();
+    expect(c.textContent).toContain('Tối đa 5');
+  });
+
+  it('có receivedCredit: nhập quá số khai, điểm tạm tính bị kẹp theo phần còn lại của tháng và nói rõ', async () => {
+    lookupReq({ receivedCredit: credit });
+    const c = await mount();
+    await lookUp(c);
+    expect(c.textContent).not.toContain('Tối đa 5');
+    expect(c.textContent).toContain('Nhận nhiều hơn số khai vẫn cộng theo số thực nhận');
+    expect(c.textContent).toContain('Điểm Tubu sẽ cộng cho khách: 6.000 điểm');
+    typeInto(qty(c, 'Thùng carton'), '20');
+    await flush();
+    expect(c.textContent).toContain('Điểm Tubu sẽ cộng cho khách: 8.000 điểm');
+    expect(c.textContent).toContain('Khách chỉ còn nhận được 8.000 điểm trong tháng này, phần vượt không cộng.');
+  });
+
+  it('thêm món khách không khai: gửi dòng khai 0; món thêm để 0 thì không gửi', async () => {
+    lookupReq({ receivedCredit: credit });
+    const c = await mount();
+    await lookUp(c);
+    selectValue(addSelect(c), 'item-bottle');
+    await flush();
+    expect(addSelect(c)).toBeNull();
+    click(button(c, 'Xác nhận đã nhận'));
+    await flush(10);
+    expect((calls('/waste/desk/requests/req-1/confirm')[0]!.body as { lines: unknown[] }).lines).toHaveLength(2);
+
+    lookupReq({ receivedCredit: credit });
+    state.calls = [];
+    click(button(c, 'Nhận yêu cầu khác'));
+    await flush();
+    await lookUp(c);
+    selectValue(addSelect(c), 'item-bottle');
+    await flush();
+    typeInto(qty(c, 'Chai nhựa'), '4');
+    await flush();
+    click(button(c, 'Xác nhận đã nhận'));
+    await flush(10);
+    expect((calls('/waste/desk/requests/req-1/confirm')[0]!.body as { lines: unknown[] }).lines).toEqual([
+      { itemId: 'item-carton', declaredQty: 5, receivedQty: 5 },
+      { itemId: 'item-milk', declaredQty: 5, receivedQty: 5 },
+      { itemId: 'item-bottle', declaredQty: 0, receivedQty: 4 },
+    ]);
+  });
+});

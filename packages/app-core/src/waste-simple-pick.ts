@@ -5,7 +5,7 @@ import { itemQtyMax } from './waste-copy';
  * "Chọn sơ sơ" (cờ `waste.simple_pick_enabled`, TB-67): tick một món là khai SẴN một nhóm đổi điểm (số mặc định thận trọng), khách chỉnh lại được.
  * Chỉ là giá trị đầu cho ô số lượng: body API (`lines`) vẫn do chính ô số lượng ghi, không có đường khai nào khác.
  *
- * Kho chỉ cộng điểm trên số nhận ≤ số khai và không cộng món không khai (G0, docs/2026-12-05-refill-gift-simplify/g0-received-vs-declared.md),
+ * Khi cờ `waste.received_credit_enabled` TẮT, kho chỉ cộng điểm trên số nhận ≤ số khai và không cộng món không khai (G0, docs/2026-12-05-refill-gift-simplify/g0-received-vs-declared.md),
  * nên số mặc định cao thì dễ bị tính hụt, thấp thì khách mất phần mang dư: một nhóm là mức không làm tròn mất điểm ở dòng đó.
  * Trần còn lại ít hơn một nhóm thì số mặc định bị kẹp xuống dưới nhóm và máy chủ tính dòng đó 0 điểm (làm tròn xuống theo nhóm): lúc đó ô tick bị khoá (`simplePickUsable`).
  */
@@ -98,4 +98,11 @@ export function simplePickMinLines(
     ...(has('PICKUP', 'HOME_PICKUP') ? [line('PICKUP', th.pickupMinPoints, `${labels.PICKUP} hoặc ${labels.HOME_PICKUP}`)] : []),
     ...(has('DROP_OFF') ? [line('DROP_OFF', 0, labels.DROP_OFF)] : []),
   ];
+}
+
+/** Câu về cách tính điểm ở phiếu khách tự mang tới; `receivedCredit` do máy chủ báo theo từng phiếu. */
+export function dropOffCreditNote(receivedCredit: boolean | undefined): string {
+  return receivedCredit
+    ? 'Điểm cộng sau khi điểm nhận đếm xong theo số thực nhận, kể cả bạn mang nhiều hơn số đã khai, tới hết trần điểm tháng'
+    : 'Điểm chỉ cộng sau khi điểm nhận đếm xong theo số thực nhận, không vượt số đã khai';
 }

@@ -32,6 +32,20 @@ describe('WasteRequestsService reads (ownership, spec 15.1)', () => {
     await expect(svc.list('u1')).resolves.toEqual([]);
     expect(findMany).toHaveBeenCalledWith({ where: { userId: 'u1' }, include: WASTE_REQUEST_SUMMARY_INCLUDE, orderBy: { createdAt: 'desc' }, take: 100 });
   });
+  it('W424: receivedCredit chỉ khi cờ bật (boolean true), khách tự mang tới và còn mở', async () => {
+    const spy = jest.spyOn(mapper, 'toRequestDetail').mockReturnValue({ id: 'r1' } as never);
+    const run = async (row: Record<string, unknown>, flag: unknown) => {
+      const prisma = { wasteRequest: { findFirst: jest.fn().mockResolvedValue({ id: 'r1', pointId: 'p9', ...row }) } };
+      const access = { availablePointIds: jest.fn().mockResolvedValue(new Set()) };
+      const systemConfig = { get: jest.fn().mockResolvedValue(flag) };
+      return new WasteRequestsService(prisma as never, access as never, {} as never, {} as never, systemConfig as never).detail('u1', 'r1');
+    };
+    await expect(run({ method: 'DROP_OFF', status: 'OPEN' }, true)).resolves.toEqual({ id: 'r1', receivedCredit: true });
+    await expect(run({ method: 'DROP_OFF', status: 'OPEN' }, 'true')).resolves.toEqual({ id: 'r1' });
+    await expect(run({ method: 'MAIL_IN', status: 'OPEN' }, true)).resolves.toEqual({ id: 'r1' });
+    await expect(run({ method: 'DROP_OFF', status: 'COMPLETED' }, true)).resolves.toEqual({ id: 'r1' });
+    spy.mockRestore();
+  });
   it('detail passes pointAvailable = availablePointIds([row.pointId]).has(row.pointId) to the mapper', async () => {
     const row = { id: 'r1', pointId: 'p9' };
     const { svc, access } = make(row);

@@ -291,6 +291,7 @@ function SheetBody({ draft, options, setDraft }: { draft: PickupDraft; options: 
         ))}
       </div>
       <Text variant="caption" tone="secondary" as="p">{weight.note}</Text>
+      {options.weightNote && <Text variant="caption" tone="warning" as="p">{options.weightNote}</Text>}
     </>
   );
 }

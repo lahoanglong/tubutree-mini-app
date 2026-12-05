@@ -1,4 +1,5 @@
 import { homePickupCancelCopy, homePickupCancelDone, homePickupTimelineView, homePickupUnavailableText } from '@tubutree/app-core/recycle-home-pickup-view';
+import { dropOffCreditNote } from '@tubutree/app-core/waste-simple-pick';
 import { WASTE_PENDING_POINTS_SUBNOTE, homePickupCopy, pausedNote, pendingPointsText } from '@tubutree/app-core/waste-copy';
 import { wasteRequestRefetchMs } from '@tubutree/app-core/waste-request-poll';
 import { useEffect, useRef, useState } from 'react';
@@ -502,7 +503,7 @@ export default function RecycleRequestPage() {
             <Text key={p} variant="body-sm">{p}</Text>
           ))}
           <Text variant="body-sm" tone="secondary">
-            Điểm chỉ cộng sau khi điểm nhận đếm xong theo số thực nhận, không vượt số đã khai
+            {dropOffCreditNote(r.receivedCredit)}
           </Text>
         </div>
       </BottomSheet>

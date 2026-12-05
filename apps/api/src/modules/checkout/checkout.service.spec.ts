@@ -3192,19 +3192,20 @@ describe('CheckoutService — đổi rác kèm đơn: miễn phí giao, số kg 
         const { svc } = buildPickup({ wasteItems: waste(1_000), systemConfig: flag(false) });
         const q = await svc.quote('u1', QUOTE as never);
         expect(q.pickup).toMatchObject({ eligible: true, freeShip: true });
-        expect(q.pickup).not.toHaveProperty('weightNote');
+        expect(await svc.pickupOptions('u1', { addressId: 'addr1' } as never)).not.toHaveProperty('weightNote');
       });
 
-      it('cờ BẬT: báo giá nói rõ luật cân nặng, kể cả khi chưa chọn thu rác', async () => {
-        const { svc } = buildPickup({ systemConfig: flag(true) });
-        const q = await svc.quote('u1', { addressId: 'addr1' } as never);
-        expect(q.pickup!.weightNote).toBe(NOTE);
+      it('cờ BẬT: ngăn chọn món rác nói rõ luật cân nặng', async () => {
+        const { svc, prisma } = buildPickup({ systemConfig: flag(true) });
+        (prisma as unknown as { wasteItem: { findMany: jest.Mock } }).wasteItem.findMany.mockResolvedValue([]);
+        const options = await svc.pickupOptions('u1', { addressId: 'addr1' } as never);
+        expect(options.weightNote).toBe(NOTE);
       });
 
       it('cờ BẬT: rác khai 3 × 1 kg nặng hơn kiện 2,4 kg → không đủ điều kiện, không miễn phí giao', async () => {
         const { svc } = buildPickup({ wasteItems: waste(1_000), systemConfig: flag(true) });
         const q = await svc.quote('u1', QUOTE as never);
-        expect(q.pickup).toMatchObject({ eligible: false, freeShip: false, reason: HEAVY_REASON, weightNote: NOTE });
+        expect(q.pickup).toMatchObject({ eligible: false, freeShip: false, reason: HEAVY_REASON });
         expect(q.shippingFee).toBe(19_000);
       });
 

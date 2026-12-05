@@ -1,6 +1,7 @@
 'use client';
 
 import { wasteRequestRefetchMs } from '@tubutree/app-core/waste-request-poll';
+import { dropOffCreditNote } from '@tubutree/app-core/waste-simple-pick';
 import { homePickupCancelCopy, homePickupCancelDone, homePickupTimelineView, homePickupUnavailableText } from '@tubutree/app-core/recycle-home-pickup-view';
 import { WASTE_PENDING_POINTS_SUBNOTE, homePickupCopy, pausedNote, pendingPointsText } from '@tubutree/app-core/waste-copy';
 import { useEffect, useRef, useState } from 'react';
@@ -489,7 +490,7 @@ export function RecycleRequestDetail({ id }: { id: string }) {
               {p}
             </p>
           ))}
-          <p className="text-sm text-stone-600">Điểm chỉ cộng sau khi điểm nhận đếm xong theo số thực nhận, không vượt số đã khai</p>
+          <p className="text-sm text-stone-600">{dropOffCreditNote(r.receivedCredit)}</p>
         </div>
       </Sheet>
 

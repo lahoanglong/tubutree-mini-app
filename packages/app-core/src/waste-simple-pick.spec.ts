@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { WasteMethod } from '@tubutree/shared-types';
-import { simplePickDefaultQty, simplePickMethod, simplePickMinLines, simplePickUsable } from './waste-simple-pick';
+import { simplePickDefaultQty, simplePickMethod, simplePickMinLines, simplePickUsable, dropOffCreditNote } from './waste-simple-pick';
 
 const UNCAPPED = 9999;
 const item = (over: Record<string, unknown> = {}) => ({ unitsPerPoint: 10, monthRemainingQty: null, dayRemainingQty: null, hazardous: false, ...over });
@@ -133,5 +133,12 @@ describe('simplePickUsable (tick chỉ khai được khi đủ MỘT nhóm, khô
       'C hoặc D: tối thiểu 2 điểm',
       'A: không có mức tối thiểu',
     ]);
+  });
+});
+
+describe('dropOffCreditNote', () => {
+  it('cờ tắt hoặc API cũ: giữ câu "không vượt số đã khai"; bật: nói cộng cả phần mang dư, tới hết trần tháng', () => {
+    expect(dropOffCreditNote(undefined)).toBe('Điểm chỉ cộng sau khi điểm nhận đếm xong theo số thực nhận, không vượt số đã khai');
+    expect(dropOffCreditNote(true)).toBe('Điểm cộng sau khi điểm nhận đếm xong theo số thực nhận, kể cả bạn mang nhiều hơn số đã khai, tới hết trần điểm tháng');
   });
 });

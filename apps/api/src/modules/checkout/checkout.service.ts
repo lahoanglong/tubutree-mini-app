@@ -1744,6 +1744,10 @@ export class CheckoutService {
    * cổng mở, tài khoản không bị chặn/khoá đường kho, phiếu (có sẵn hoặc chọn ngay) đạt ngưỡng điểm. Sai cân nặng gửi lại và Pin ngoài
    * TP.HCM là lỗi 400, không phải "chưa đủ điều kiện".
    */
+  private async pickupWeightRuleOn(): Promise<boolean> {
+    return (await this.config?.get<unknown>(WASTE_RECEIVED_CREDIT_KEY, false)) === true;
+  }
+
   private async evaluatePickup(
     userId: string,
     address: { province: string },
@@ -1763,7 +1767,7 @@ export class CheckoutService {
     if (!gateOpen && !requested) return none;
 
     const weights = pickupWeights(tubu.lines, await this.weightFallbackGrams());
-    const weightRule = (await this.config?.get<unknown>(WASTE_RECEIVED_CREDIT_KEY, false)) === true;
+    const weightRule = await this.pickupWeightRuleOn();
     const base: CheckoutPickupQuote = {
       gateOpen,
       eligible: false,
@@ -1775,7 +1779,6 @@ export class CheckoutService {
       shippingFeeWaived: 0,
       ...weights,
       returnWeightGrams: null,
-      ...(weightRule ? { weightNote: pickupWeightNote(weights.maxReturnWeightGrams) } : {}),
     };
     if (!gateOpen) return { ...none, quote: { ...base, reason: PICKUP_GATE_CLOSED } };
 
@@ -1901,6 +1904,7 @@ export class CheckoutService {
     const suggestion = existing ? null : await this.returnSuggestion(userId, address, holdCfg);
     return {
       gateOpen,
+      ...((await this.pickupWeightRuleOn()) ? { weightNote: pickupWeightNote(weights.maxReturnWeightGrams) } : {}),
       minPoints: holdCfg.pickupMinPoints,
       ...weights,
       items: items.map((i) => ({ ...i, blockedReason: i.hazardous && !hcm ? ('BATTERY_OUT_OF_HCM' as const) : null })),
