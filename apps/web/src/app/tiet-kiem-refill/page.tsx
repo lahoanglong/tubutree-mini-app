@@ -19,7 +19,6 @@ import { faqPageJsonLd } from '@/lib/page-seo';
 import { browseCollectionJsonLd, withBrowseSocial } from '@/lib/seo/browse-structured-data';
 import { refillVariantUiOn } from '@tubutree/app-core/refill/refill-api';
 import { readPublicConfigOnServer } from '@/lib/guest-checkout/server-config';
-import { resolvePublicConfig } from '@/lib/use-public-config';
 import RefillLandingView from './refill-landing-view';
 
 export const revalidate = 300;
@@ -83,7 +82,8 @@ function RefillLandingFaq({ items }: { items: readonly { q: string; a: string }[
 export default async function RefillLandingPage() {
   const { data, fetchedAt } = await loadLanding();
   // Hàng gọn (một dòng + "+ Thêm") sau cờ `catalog.refill_variant_ui_enabled`; đọc ở máy chủ để HTML dựng sẵn (ISR) đã đúng dạng. Không đọc được thì dạng đầy đủ như trước.
-  const compact = refillVariantUiOn(resolvePublicConfig((await readPublicConfigOnServer(300)) as Parameters<typeof resolvePublicConfig>[0]));
+  // Không import `resolvePublicConfig`: nó nằm trong tệp 'use client' (use-public-config.ts) nên gọi từ trang máy chủ làm `next build` lỗi lúc dựng sẵn.
+  const compact = refillVariantUiOn((await readPublicConfigOnServer(300)) as object | null | undefined);
   const rows = refillLandingRows(data);
   const faq = refillLandingFaq();
   const ld = rows.length > 0 ? browseCollectionJsonLd(pageMetadata(true), [{ name: 'Trang chủ', href: '/' }, { name: TITLE }], refillLandingItems(rows)) : null;
