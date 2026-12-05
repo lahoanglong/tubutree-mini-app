@@ -39,8 +39,8 @@ export class AccessTradeProvider implements CashbackProvider {
   }
 
   verifyWebhook(headers: Record<string, string | undefined>, _body?: unknown): boolean {
-    // Chưa cấu hình secret: dev cho qua, production từ chối (env.validation cũng ép secret ở prod).
-    if (!this.webhookSecret) return process.env.NODE_ENV !== 'production';
+    // Chưa cấu hình secret thì từ chối ở mọi môi trường: không dựa NODE_ENV (thiếu/sai biến là mở cổng).
+    if (!this.webhookSecret) return false;
     return this.tokenMatches(headers['x-accesstrade-token']);
   }
 

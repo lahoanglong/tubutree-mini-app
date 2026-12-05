@@ -3,6 +3,7 @@ import {
   Controller,
   Headers,
   HttpCode,
+  HttpException,
   HttpStatus,
   Logger,
   Param,
@@ -33,7 +34,13 @@ const SIGNATURE_MAX_SKEW_SEC = 300;
 interface GomdonWebhookRequest {
   rawBody?: Buffer;
   headers?: Record<string, string | string[] | undefined>;
+  ip?: string;
 }
+
+/** Request sai xác thực quá ngưỡng này trong một cửa sổ từ một IP thì bị 429 (request đúng không bao giờ bị chặn). */
+const FAIL_LIMIT = 20;
+const FAIL_WINDOW_MS = 60_000;
+const FAIL_TABLE_MAX = 5_000;
 
 const headerValue = (v: string | string[] | undefined): string | undefined => (Array.isArray(v) ? v[0] : v);
 
@@ -67,6 +74,8 @@ export class GomdonWebhookController {
   private readonly logger = new Logger(GomdonWebhookController.name);
   private readonly secret: string;
   private readonly hmacSecret: string;
+  private readonly allowQueryToken: boolean;
+  private readonly failures = new Map<string, { count: number; resetAt: number }>();
 
   constructor(
     private readonly webhook: GomdonWebhookService,
@@ -74,7 +83,10 @@ export class GomdonWebhookController {
     private readonly rejects: WebhookRejectCounterService,
   ) {
     this.secret = config.get('GOMDON_WEBHOOK_SECRET', { infer: true }) ?? '';
-    this.hmacSecret = config.get('GOMDON_WEBHOOK_HMAC_SECRET', { infer: true }) || this.secret;
+    const explicit = config.get('GOMDON_WEBHOOK_HMAC_SECRET', { infer: true }) || '';
+    this.hmacSecret = explicit || this.secret;
+    const flag = String(config.get('GOMDON_WEBHOOK_ALLOW_QUERY_TOKEN', { infer: true }) ?? 'true').trim().toLowerCase();
+    this.allowQueryToken = !['false', '0', 'off', 'no'].includes(flag);
     if (!this.secret && !this.hmacSecret && process.env.NODE_ENV !== 'production') {
       this.logger.warn(
         '⚠️ GOMDON_WEBHOOK_SECRET chưa đặt — webhook Gomdon đang CHẤP NHẬN MỌI REQUEST (chỉ cho dev/test). Production sẽ từ chối toàn bộ.',
@@ -93,7 +105,10 @@ export class GomdonWebhookController {
     @Headers('content-type') contentType?: string,
     @Req() req?: GomdonWebhookRequest,
   ) {
-    this.assertAuthorized([headerToken, queryToken], req);
+    if (queryToken && this.allowQueryToken) {
+      this.logger.warn('Webhook Gomdon dùng ?token= trên URL (lộ qua log/Referer): đổi sang header x-webhook-token.');
+    }
+    this.assertAuthorized([headerToken, this.allowQueryToken ? queryToken : undefined], req);
     return this.webhook.receive(body ?? {}, { contentType });
   }
 
@@ -128,13 +143,33 @@ export class GomdonWebhookController {
       this.logger.warn(`Webhook Gomdon bị từ chối: chữ ký không hợp lệ (${signatureProblem}) và không có token hợp lệ.`);
     }
     this.rejects.record('gomdon');
+    if (this.tooManyFailures(req?.ip)) {
+      throw new HttpException('Quá nhiều request xác thực sai.', HttpStatus.TOO_MANY_REQUESTS);
+    }
     throw new UnauthorizedException('Xác thực webhook không hợp lệ.');
+  }
+
+  /** Đếm request sai theo IP; chỉ request sai mới bị chặn nên Gomdon (token đúng) không bao giờ dính 429. */
+  private tooManyFailures(ip: string | undefined): boolean {
+    const now = Date.now();
+    const key = ip || 'unknown';
+    if (this.failures.size > FAIL_TABLE_MAX) {
+      for (const [k, v] of this.failures) if (v.resetAt <= now) this.failures.delete(k);
+      if (this.failures.size > FAIL_TABLE_MAX) this.failures.clear();
+    }
+    const cur = this.failures.get(key);
+    if (!cur || cur.resetAt <= now) {
+      this.failures.set(key, { count: 1, resetAt: now + FAIL_WINDOW_MS });
+      return false;
+    }
+    cur.count += 1;
+    return cur.count > FAIL_LIMIT;
   }
 
   /** So token tĩnh chống timing-attack (so băm nên không lộ độ dài secret). Hợp lệ khi BẤT KỲ token nào gửi kèm khớp. */
   private verifyToken(tokens: Array<string | undefined>): boolean {
     if (!this.secret) return false;
-    return tokens.some((token) => !!token && safeEqualStrings(token, this.secret));
+    return tokens.some((token) => typeof token === 'string' && token.length > 0 && safeEqualStrings(token, this.secret));
   }
 
   /** null = chữ ký hợp lệ; ngược lại là lý do (không chứa secret/chữ ký). */

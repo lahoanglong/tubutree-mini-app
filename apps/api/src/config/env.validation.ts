@@ -144,6 +144,9 @@ export const envSchema = z.object({
   GOMDON_PASSWORD: z.string().default(''),
   GOMDON_WEBHOOK_SECRET: z.string().default(''),
   GOMDON_WEBHOOK_HMAC_SECRET: z.string().default(''),
+  // Cờ cho đường cũ ?token=<secret> trên URL (lộ qua log proxy/Referer). Mặc định BẬT để Gomdon đã đăng ký URL cũ không đứt;
+  // tắt ('false') sau khi đổi URL đã đăng ký sang header x-webhook-token hoặc /webhooks/gomdon/<secret>.
+  GOMDON_WEBHOOK_ALLOW_QUERY_TOKEN: z.string().default('true'),
 
   // ZaloPay merchant
   ZALOPAY_APP_ID: z.string().default(''),

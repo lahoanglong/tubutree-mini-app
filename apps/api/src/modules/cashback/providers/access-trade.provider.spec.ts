@@ -92,11 +92,17 @@ describe('AccessTradeProvider.verifyWebhook', () => {
     expect(p.verifyWebhook({}, {})).toBe(false);
   });
 
-  it('chưa cấu hình secret + KHÔNG phải production → true (dev bỏ qua)', () => {
+  it.each(['test', 'development', 'staging', undefined])('chưa cấu hình secret + NODE_ENV=%s → false (từ chối mọi môi trường, kể cả header trống)', (env) => {
     const prev = process.env.NODE_ENV;
-    process.env.NODE_ENV = 'test';
-    expect(makeProvider().verifyWebhook({}, {})).toBe(true);
-    process.env.NODE_ENV = prev;
+    if (env === undefined) delete process.env.NODE_ENV;
+    else process.env.NODE_ENV = env;
+    try {
+      const p = makeProvider();
+      expect(p.verifyWebhook({}, {})).toBe(false);
+      expect(p.verifyWebhook({ 'x-accesstrade-token': '' }, {})).toBe(false);
+    } finally {
+      process.env.NODE_ENV = prev;
+    }
   });
 
   it('chưa cấu hình secret + production → false (fail-closed)', () => {
