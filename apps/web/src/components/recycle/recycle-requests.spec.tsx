@@ -88,7 +88,7 @@ afterEach(() => {
 });
 
 describe('/doi-rac/yeu-cau (§4.6, §16.1)', () => {
-  it('cờ "vừa gửi yêu cầu" bị xoá khi vào trang, để "Đổi thêm rác" vào bước 1', async () => {
+  it('cờ "vừa gửi yêu cầu" bị xoá khi vào trang, để "Đổi thêm đồ tái chế" vào bước 1', async () => {
     markSubmitted();
     state.me = makeWasteMe();
     await mount();
@@ -324,7 +324,7 @@ describe('/doi-rac/yeu-cau: đơn Shipper lấy tận nhà', () => {
     const row = link(c, '/doi-rac/yeu-cau/r-home')!;
     expect(row.textContent).toContain('TR-HOME1');
     expect(row.textContent).toContain('Shipper lấy tận nhà');
-    expect(row.textContent).toContain('Bưu tá đã lấy rác');
+    expect(row.textContent).toContain('Bưu tá đã lấy đồ');
     expect(row.textContent).toContain('Đã dùng 25.000 điểm trừ phí ship');
   });
   it('đơn đã huỷ có điểm hoàn: nói số điểm đã hoàn, không nói đã dùng', async () => {

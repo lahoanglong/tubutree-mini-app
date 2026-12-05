@@ -104,11 +104,11 @@ export function groupProgressText(qty: number, item: WasteItemDTO): string | nul
 
 const EXPIRED_LABELS: Partial<Record<string, string>> = {
   HOLD_EXPIRED: 'Hết hạn giữ chỗ',
-  PICKUP_NO_SHOW: 'Kho chưa nhận được rác thu kèm đơn',
-  PICKUP_NOT_DISPATCHED: 'Tubu chưa sắp xếp được người đến lấy rác thu kèm đơn, xin lỗi bạn',
+  PICKUP_NO_SHOW: 'Kho chưa nhận được đồ thu kèm đơn',
+  PICKUP_NOT_DISPATCHED: 'Tubu chưa sắp xếp được người đến lấy đồ thu kèm đơn, xin lỗi bạn',
   LOST: 'Đã đóng vì thất lạc',
   LOST_AT_WAREHOUSE: 'Kiện bị thất lạc tại kho Tubu, xin lỗi bạn',
-  FEE_UNPAID: 'Quá hạn chuyển khoản phí lấy rác',
+  FEE_UNPAID: 'Quá hạn chuyển khoản phí lấy tận nơi',
 };
 
 const CANCELLED_REASONS: Partial<Record<string, string>> = {

@@ -69,7 +69,7 @@ const field = (c: HTMLElement, key: string) => c.querySelector<HTMLElement>(`[da
 const save = (c: HTMLElement, key: string) => byText(field(c, key), 'button', 'Lưu') as HTMLButtonElement;
 
 describe('WasteConfigCard', () => {
-  it('đủ 24 khoá waste.* theo thứ tự 11.5, số phiên bản thể lệ và 2 khoá phí lấy rác W178', () => {
+  it('đủ 24 khoá waste.* theo thứ tự 11.5, số phiên bản thể lệ và 2 khoá phí lấy tận nơi W178', () => {
     expect(WASTE_CONFIG_FIELDS).toHaveLength(24);
     expect(WASTE_CONFIG_FIELDS.map((f) => f.key)).toEqual(KEYS);
     const { c } = mount();

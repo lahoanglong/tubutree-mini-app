@@ -238,7 +238,7 @@ describe('chi tiết đơn web — dòng hàng và vận chuyển', () => {
     };
     mocks.waste = { id: 'w1', code: 'RC-77' };
     const t = text((await mount()).container);
-    const order = ['Vận chuyển', 'Địa chỉ giao hàng', 'Hoá đơn VAT', 'Yêu cầu thu rác RC-77', 'Cần hỗ trợ'].map((s) => t.indexOf(s));
+    const order = ['Vận chuyển', 'Địa chỉ giao hàng', 'Hoá đơn VAT', 'Yêu cầu thu đồ tái chế RC-77', 'Cần hỗ trợ'].map((s) => t.indexOf(s));
     expect(order.every((i) => i > -1)).toBe(true);
     expect([...order].sort((x, y) => x - y)).toEqual(order);
   });
@@ -311,8 +311,8 @@ describe('chi tiết đơn web — phiếu thu rác kèm đơn', () => {
     const { container } = await mount();
     expect(mocks.wasteCalls).toEqual(['o1']);
     const a = container.querySelector('a[href="/doi-rac/yeu-cau/w1"]')!;
-    expect(a.textContent).toContain('Yêu cầu thu rác RC-77');
-    expect(a.textContent).toContain('Xem tiến độ thu rác kèm đơn');
+    expect(a.textContent).toContain('Yêu cầu thu đồ tái chế RC-77');
+    expect(a.textContent).toContain('Xem tiến độ thu đồ kèm đơn');
   });
 
   it('route phiếu còn pending: ẩn link', async () => {

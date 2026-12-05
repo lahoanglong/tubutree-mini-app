@@ -1891,7 +1891,7 @@ describe('CheckoutPage — Đổi rác kèm đơn và quà 0đ (W168)', () => {
     expect(within(sheet).getAllByText(note)).toHaveLength(1);
     expect(sheet.querySelector('[data-blocked="true"]')).not.toBeNull();
     expect(within(sheet).getByRole('progressbar', { name: 'Dự kiến 0 / 3.000 điểm' })).toBeInTheDocument();
-    expect(screen.getByText('Chọn ít nhất một món rác')).toBeInTheDocument();
+    expect(screen.getByText('Chọn ít nhất một món tái chế')).toBeInTheDocument();
     const done = screen.getByRole('button', { name: 'Xong' });
     expect(done).toBeDisabled();
     // Chip kg chỉ tới trần theo kiện mua (3 kg), lời nhắc nêu đúng trần.
@@ -1899,7 +1899,7 @@ describe('CheckoutPage — Đổi rác kèm đơn và quà 0đ (W168)', () => {
     expect(within(sheet).queryByRole('button', { name: '5 kg' })).toBeNull();
     expect(within(sheet).getByText(/tối đa 3 kg theo kiện mua/)).toBeInTheDocument();
     await chooseThreeBottles();
-    expect(screen.queryByText('Chọn ít nhất một món rác')).toBeNull();
+    expect(screen.queryByText('Chọn ít nhất một món tái chế')).toBeNull();
     expect(within(sheet).getByRole('progressbar', { name: 'Dự kiến 3.000 / 3.000 điểm' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Xong' })).not.toBeDisabled();
   });
@@ -1990,9 +1990,12 @@ describe('CheckoutPage — Đổi rác kèm đơn và quà 0đ (W168)', () => {
     expect(screen.getByRole('switch', { name: '♻️ Đổi rác kèm đơn' })).toBeChecked();
   });
 
-  it('409 phiếu thu rác đổi giữa chừng → báo bằng câu của Tubu, tải lại báo giá và danh sách món', async () => {
+  it.each([
+    ['chữ cũ', 'Phiếu thu rác vừa thay đổi nên chưa đủ điều kiện miễn phí vận chuyển. Bạn tải lại trang thanh toán nhé.'],
+    ['chữ mới', 'Phiếu thu đồ tái chế vừa thay đổi nên chưa đủ điều kiện miễn phí vận chuyển. Bạn tải lại trang thanh toán nhé.'],
+  ])('409 phiếu thu đổi giữa chừng (%s) → báo bằng câu của Tubu, tải lại báo giá và danh sách món', async (_label, apiMessage) => {
     mocks.placeOrder.mockRejectedValue(
-      Object.assign(new Error('x'), { isHttpError: true, response: { status: 409, data: { message: 'Phiếu thu rác vừa thay đổi nên chưa đủ điều kiện miễn phí vận chuyển. Bạn tải lại trang thanh toán nhé.' } } }),
+      Object.assign(new Error('x'), { isHttpError: true, response: { status: 409, data: { message: apiMessage } } }),
     );
     renderPage();
     await openSheet();

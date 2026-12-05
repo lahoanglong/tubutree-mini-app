@@ -761,14 +761,14 @@ describe('/doi-rac/yeu-cau/[id]: sheet Huỷ chỉ chặn đóng trong lúc gử
 describe('/doi-rac/yeu-cau/[id]: đơn Shipper lấy tận nhà', () => {
   const TIMELINE = [
     { at: '2026-10-17T03:00:00.000Z', text: 'Đã tạo đơn thu gom' },
-    { at: '2026-10-17T05:30:00.000Z', text: 'Bưu tá đã lấy rác' },
+    { at: '2026-10-17T05:30:00.000Z', text: 'Bưu tá đã lấy đồ' },
   ];
-  it('dải tiến độ 4 bước, bước "Bưu tá lấy rác" đang diễn ra, mốc "Đã tạo đơn" có giờ', async () => {
+  it('dải tiến độ 4 bước, bước "Bưu tá lấy đồ" đang diễn ra, mốc "Đã tạo đơn" có giờ', async () => {
     state.request = makeHomePickupRequest();
     const c = await mount();
     const tl = c.querySelector('ol[aria-label="Tiến độ yêu cầu"]')!;
     expect(tl.querySelectorAll('li')).toHaveLength(4);
-    expect(tl.querySelector('[data-step="Bưu tá lấy rác"]')?.getAttribute('aria-current')).toBe('step');
+    expect(tl.querySelector('[data-step="Bưu tá lấy đồ"]')?.getAttribute('aria-current')).toBe('step');
     expect(tl.querySelector('[data-step="Đã tạo đơn"]')?.textContent).toContain('10:00');
   });
   it('kho đã nhận: mốc của máy chủ vào đúng bước, bước cộng điểm kèm câu của máy chủ', async () => {
@@ -777,19 +777,19 @@ describe('/doi-rac/yeu-cau/[id]: đơn Shipper lấy tận nhà', () => {
       cancellable: false,
       homePickup: makeHomePickup({
         gomdonStatus: '7',
-        timeline: [...TIMELINE, { at: '2026-10-17T09:00:00.000Z', text: 'Kho Tubu đã nhận rác, đang đếm' }],
+        timeline: [...TIMELINE, { at: '2026-10-17T09:00:00.000Z', text: 'Kho Tubu đã nhận đồ, đang đếm' }],
       }),
     });
     const c = await mount();
     const tl = c.querySelector('ol[aria-label="Tiến độ yêu cầu"]')!;
-    expect(tl.querySelector('[data-step="Bưu tá lấy rác"]')?.textContent).toContain('12:30');
-    expect(tl.querySelector('[data-step="Cộng điểm"]')?.textContent).toContain('Kho Tubu đã nhận rác, đang đếm');
+    expect(tl.querySelector('[data-step="Bưu tá lấy đồ"]')?.textContent).toContain('12:30');
+    expect(tl.querySelector('[data-step="Cộng điểm"]')?.textContent).toContain('Kho Tubu đã nhận đồ, đang đếm');
   });
   it('chi tiết: địa chỉ lấy rác, cân nặng, phí shipper, điểm đã trừ; không có dòng thu hộ / COD', async () => {
     state.request = makeHomePickupRequest();
     const c = await mount();
     const d = c.querySelector('[data-testid="home-pickup-detail"]')!;
-    for (const t of ['Địa chỉ lấy rác', '12 Lê Lợi, Phường Bến Thành, TP. Hồ Chí Minh', 'Cân nặng ước tính', '2 kg', 'Phí shipper', '25.000đ', 'Đã trừ Điểm Xanh', '25.000\u00A0điểm']) {
+    for (const t of ['Địa chỉ lấy đồ tái chế', '12 Lê Lợi, Phường Bến Thành, TP. Hồ Chí Minh', 'Cân nặng ước tính', '2 kg', 'Phí shipper', '25.000đ', 'Đã trừ Điểm Xanh', '25.000\u00A0điểm']) {
       expect(d.textContent).toContain(t);
     }
     expect(d.textContent).not.toMatch(/thu hộ|COD|tiền mặt/i);
@@ -821,7 +821,7 @@ describe('/doi-rac/yeu-cau/[id]: đơn Shipper lấy tận nhà', () => {
     expect(c.textContent).toContain('Đã huỷ đơn thu gom, hoàn 25.000 điểm');
   });
   it.each([
-    [409, 'Bưu tá đã lấy rác nên không huỷ được nữa, bạn liên hệ CSKH nếu cần hỗ trợ'],
+    [409, 'Bưu tá đã lấy đồ nên không huỷ được nữa, bạn liên hệ CSKH nếu cần hỗ trợ'],
     [503, 'Chưa gửi được yêu cầu huỷ tới đơn vị vận chuyển, bạn thử lại sau ít phút nhé'],
   ])('huỷ bị máy chủ từ chối (%i): hiện đúng câu của máy chủ trong hộp xác nhận, không câu chung "Máy chủ đang bận"', async (status, message) => {
     state.request = makeHomePickupRequest();

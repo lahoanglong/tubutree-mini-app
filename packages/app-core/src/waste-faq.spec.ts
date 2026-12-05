@@ -28,7 +28,7 @@ describe('wasteFaq (FAQ trang Đổi rác, dựng từ dữ liệu thật)', () 
       'Khi nào được cộng Điểm Xanh và dùng điểm vào việc gì?',
     ]);
     expect(faq[0]!.a).toContain('chọn cách giao: mang tới kho Tubu hoặc gửi người giao hàng khi nhận đơn Tubu.');
-    expect(faq[2]!.a).toContain('Kho Tubu (TP. Hồ Chí Minh) mở cửa nhận rác T2–T7 08:30–17:30.');
+    expect(faq[2]!.a).toContain('Kho Tubu (TP. Hồ Chí Minh) mở cửa nhận đồ tái chế T2–T7 08:30–17:30.');
     expect(faq[2]!.a).toContain('địa chỉ kho hiện khi bạn chọn điểm nhận');
     expect(faq[3]!.a).toContain('“Thu kèm đơn mua”');
     // Luật thu kèm đơn chỉ chặn món nguy hại ngoài TP.HCM (waste-pickup-rules.ts), nên không được nói chung là "một số món chỉ nhận tận nơi".
@@ -77,13 +77,13 @@ describe('wasteFaq (FAQ trang Đổi rác, dựng từ dữ liệu thật)', () 
 
   it('kho chưa có giờ mở cửa: không nêu giờ; tên kho đã chứa tỉnh thì không lặp tỉnh; nhiều khung giờ gộp bằng dấu chấm phẩy', () => {
     const noHours = wasteFaq({ flags: PROD_FLAGS, warehouses: [{ ...HCM, openingHours: {} }] })[1]!.a;
-    expect(noHours).toContain('Kho Tubu (TP. Hồ Chí Minh) nhận rác; giờ mở cửa hiện khi bạn chọn điểm nhận lúc tạo yêu cầu.');
+    expect(noHours).toContain('Kho Tubu (TP. Hồ Chí Minh) nhận đồ tái chế; giờ mở cửa hiện khi bạn chọn điểm nhận lúc tạo yêu cầu.');
     expect(noHours).not.toMatch(/\d{2}:\d{2}/);
     const split = wasteFaq({
       flags: PROD_FLAGS,
       warehouses: [{ name: 'Kho TP. Hồ Chí Minh', provinceName: 'TP. Hồ Chí Minh', openingHours: { MON: [{ open: '08:30', close: '17:30' }], SAT: [{ open: '08:30', close: '12:00' }] } }],
     })[1]!.a;
-    expect(split).toContain('Kho TP. Hồ Chí Minh mở cửa nhận rác T2 08:30–17:30; T7 08:30–12:00.');
+    expect(split).toContain('Kho TP. Hồ Chí Minh mở cửa nhận đồ tái chế T2 08:30–17:30; T7 08:30–12:00.');
   });
 
   it('gửi kho bật thì có câu tự gửi, không hứa miễn phí; không cách nào mở thì câu đầu không liệt kê cách giao', () => {

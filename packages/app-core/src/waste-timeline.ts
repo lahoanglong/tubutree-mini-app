@@ -5,7 +5,7 @@ export const TIMELINE_STEPS: Record<WasteMethod, readonly string[]> = {
   MAIL_IN: ['Gửi kiện', 'Vận chuyển', 'Đã nhận ở kho', 'Cộng điểm'],
   DROP_OFF: ['Đã tạo', 'Mang tới điểm', 'Điểm nhận đếm', 'Cộng điểm'],
   PICKUP: ['Đã tạo', 'Gắn vào đơn', 'Kho nhận, đếm', 'Cộng điểm'],
-  HOME_PICKUP: ['Đã tạo đơn', 'Bưu tá lấy rác', 'Về kho Tubu', 'Cộng điểm'],
+  HOME_PICKUP: ['Đã tạo đơn', 'Bưu tá lấy đồ', 'Về kho Tubu', 'Cộng điểm'],
 };
 
 export type WasteTimeline = { steps: readonly string[]; current: number };

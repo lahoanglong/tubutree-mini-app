@@ -16,7 +16,7 @@ const FORBIDDEN: [string, RegExp][] = [
   ['voucher', /[Vv]oucher/], ['xu', /(?<![\p{L}\p{N}_])[Xx]u(?![\p{L}\p{N}_])/u], ['TubuXu', /Tubu[\s -]?Xu/iu],
   ['Mã ưu đãi', /mã ưu đãi/iu], ['điểm Xanh', /điểm Xanh/u], ['cây thật', /cây\s+thật/iu], ['mua cây', /\bmua (1 )?cây\b/iu],
   ['CO2', /CO2|CO₂/u], ['hấp thụ', /hấp thụ/iu], ['Mã chứng nhận', /Mã chứng nhận/u], ['PanNature', /PanNature|Rừng Xanh Lên/iu],
-  ['/merchant', /\/merchant/u], ['Cổng đối tác', /Cổng đối tác|Kênh Đối Tác/iu], ['tái chế', /tái chế/iu], ['tái sinh', /tái sinh/iu],
+  ['/merchant', /\/merchant/u], ['Cổng đối tác', /Cổng đối tác|Kênh Đối Tác/iu], ['tái chế ngoài cụm "đồ tái chế" (W424: chữ chủ đặt)', /(?<!đồ )tái chế/iu], ['tái sinh', /tái sinh/iu],
   ['giảm khí thải', /giảm khí thải/iu], ['EPR', /\bEPR\b/u], ['xử lý đúng chuẩn', /xử lý đúng chuẩn/iu],
 ];
 

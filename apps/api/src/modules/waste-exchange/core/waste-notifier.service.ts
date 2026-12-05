@@ -19,13 +19,13 @@ export const WASTE_REJECTION_REASON_TEXT: Record<WasteRejectionReason, string> =
 
 export const WASTE_EXPIRED_DETAIL_TEXT: Record<WasteCloseReason, string> = {
   HOLD_EXPIRED: 'hết hạn giữ chỗ, phần trần của bạn đã được trả lại',
-  PICKUP_NO_SHOW: 'kho chưa nhận được rác thu kèm đơn',
-  PICKUP_NOT_DISPATCHED: 'Tubu chưa sắp xếp được người đến lấy rác thu kèm đơn, xin lỗi bạn. Bạn có thể gửi về kho Tubu ở lần sau',
+  PICKUP_NO_SHOW: 'kho chưa nhận được đồ thu kèm đơn',
+  PICKUP_NOT_DISPATCHED: 'Tubu chưa sắp xếp được người đến lấy đồ thu kèm đơn, xin lỗi bạn. Bạn có thể gửi về kho Tubu ở lần sau',
   LOST: 'kiện thất lạc trên đường gửi. Bạn nhắn Tubu Tree để được hỗ trợ',
   LOST_AT_WAREHOUSE: 'kiện bị thất lạc tại kho Tubu, xin lỗi bạn. Bạn nhắn Tubu Tree để được hỗ trợ',
   SHIP_LOCKED: 'đường gửi kho và thu kèm đơn đang tạm dừng',
   ORDER_CANCELLED: 'đơn mua gắn kèm đã bị huỷ',
-  FEE_UNPAID: 'quá hạn chuyển khoản phần phí lấy rác còn thiếu',
+  FEE_UNPAID: 'quá hạn chuyển khoản phần phí lấy tận nơi còn thiếu',
 };
 
 /**
@@ -35,17 +35,17 @@ export const WASTE_EXPIRED_DETAIL_TEXT: Record<WasteCloseReason, string> = {
 /** Phiếu shipper lấy tận nhà đóng trước khi bưu tá cầm rác: nói rõ điểm trả phí ship (nếu có) đã về lại tài khoản. */
 const HOME_PICKUP_REFUND_TAIL = 'Điểm Xanh dùng để trả phí shipper (nếu có) đã được hoàn lại';
 export const WASTE_HOME_PICKUP_EXPIRED_DETAIL_TEXT: Partial<Record<WasteCloseReason, string>> = {
-  HOLD_EXPIRED: `bưu tá chưa tới lấy rác trong thời hạn giữ chỗ nên Tubu đã đóng yêu cầu. ${HOME_PICKUP_REFUND_TAIL}`,
-  PICKUP_NO_SHOW: `bưu tá không lấy được rác tại địa chỉ của bạn. ${HOME_PICKUP_REFUND_TAIL}`,
+  HOLD_EXPIRED: `bưu tá chưa tới lấy đồ trong thời hạn giữ chỗ nên Tubu đã đóng yêu cầu. ${HOME_PICKUP_REFUND_TAIL}`,
+  PICKUP_NO_SHOW: `bưu tá không lấy được đồ tại địa chỉ của bạn. ${HOME_PICKUP_REFUND_TAIL}`,
   SHIP_LOCKED: `đường thu gom đang tạm dừng với tài khoản của bạn. ${HOME_PICKUP_REFUND_TAIL}`,
-  FEE_UNPAID: `quá hạn chuyển khoản phần phí lấy rác còn thiếu nên Tubu đã đóng yêu cầu. ${HOME_PICKUP_REFUND_TAIL}`,
+  FEE_UNPAID: `quá hạn chuyển khoản phần phí lấy tận nơi còn thiếu nên Tubu đã đóng yêu cầu. ${HOME_PICKUP_REFUND_TAIL}`,
 };
 
 export const WASTE_MAIL_IN_HOLD_EXPIRED_TEXT = 'hết hạn giữ chỗ. Nếu bạn đã gửi kiện, hãy nhắn CSKH kèm mã vận đơn để được hỗ trợ';
 
 /** Việc khách cần làm trước hạn, điền vào mẫu WASTE_REQUEST_EXPIRING. PICKUP không có hạn giữ chỗ nên không nhắc. */
 export const WASTE_EXPIRING_NEXT_STEP: Record<'DROP_OFF' | 'MAIL_IN', string> = {
-  DROP_OFF: 'mang rác tới điểm nhận',
+  DROP_OFF: 'mang đồ tái chế tới điểm nhận',
   MAIL_IN: 'gửi kiện và nhập mã vận đơn',
 };
 

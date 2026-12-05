@@ -113,7 +113,7 @@ describe('buildRepeatDraft', () => {
   it('loại rác ngừng nhận bị bỏ và nói ở bước chọn loại', () => {
     const d = buildRepeatDraft({ detail: detail(), items: [ITEMS[0]!, { id: 'i2', status: 'COMING_SOON' }], enabledMethods: ['DROP_OFF'], points: [point()] });
     expect(d.lines).toEqual({ i1: 5 });
-    expect(d.itemsNote).toBe('Đã bỏ 2 loại rác nay không còn nhận');
+    expect(d.itemsNote).toBe('Đã bỏ 2 loại đồ tái chế nay không còn nhận');
   });
 
   it('cách gửi tạm đóng: bỏ cách gửi và điểm, nói ở bước cách gửi', () => {

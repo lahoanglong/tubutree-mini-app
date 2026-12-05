@@ -98,7 +98,7 @@ describe('tiến độ, kg, lý do chặn', () => {
   });
 
   it('mỗi lần chỉ một lý do chặn nút Xong', () => {
-    expect(pickupConfirmReasonLabel({ ok: false, reason: 'noItems', points: 0, missingPoints: 3000 })).toBe('Chọn ít nhất một món rác');
+    expect(pickupConfirmReasonLabel({ ok: false, reason: 'noItems', points: 0, missingPoints: 3000 })).toBe('Chọn ít nhất một món tái chế');
     expect(pickupConfirmReasonLabel({ ok: false, reason: 'belowMin', points: 200, missingPoints: 2800 })).toBe('Còn thiếu 2.800 điểm');
     expect(pickupConfirmReasonLabel({ ok: false, reason: 'noWeight', points: 3000, missingPoints: 0 })).toBe('Chọn số kg gửi lại');
     expect(pickupConfirmReasonLabel({ ok: true, reason: null, points: 3000, missingPoints: 0 })).toBeNull();
