@@ -3,7 +3,7 @@ import { Prisma } from '@prisma/client';
 import type { WasteConfirmRequest, WasteRejectRequest } from '@tubutree/shared-types';
 import { assertActiveAdmin } from '../../../common/staff-access';
 import { writeWasteEvent } from '../core/waste-events';
-import { lockWasteStaffCap } from '../waste-locks';
+import { lockWasteCustomer, lockWasteStaffCap } from '../waste-locks';
 import { WasteConfirmService, type WasteStaffCall } from './waste-confirm.service';
 import { loadAdminRequestDetail } from './waste-admin-detail.mapper';
 import * as matchModule from './waste-match';
@@ -16,7 +16,7 @@ jest.mock('./waste-admin-detail.mapper');
 jest.mock('../../../common/staff-access');
 
 const EXPIRES_AT = new Date('2027-10-18T00:00:00.000Z');
-const CFG = { enabled: true, staffDailyCapPoints: 1_000_000, shortfallLockPct: 50, shortfallLockStreak: 3 };
+const CFG = { enabled: true, staffDailyCapPoints: 1_000_000, shortfallLockPct: 50, shortfallLockStreak: 3, customerMonthlyCapPoints: 60_000 };
 const noCustomerField = (r: unknown) => expect(JSON.stringify(r)).not.toMatch(/"(userId|customerName|customerPhone|phone|fullName)"/);
 
 const carton = { id: 'l1', itemId: 'wi-carton', declaredQty: 10, receivedQty: null, shortfallReason: null, unitsPerPoint: 1, pointsPerGroup: 1000, dropsPerUnit: 0, gramsPerUnit: null, item: { hazardous: false, warehouseOnly: false } };
@@ -78,6 +78,9 @@ interface Setup {
   txError?: unknown;
   again?: unknown;
   matchOutcome?: matchModule.WasteMatchOutcome;
+  creditFlag?: unknown;
+  monthPoints?: number;
+  catalogue?: Record<string, unknown>[];
 }
 
 function setup(o: Setup = {}) {
@@ -111,7 +114,8 @@ function setup(o: Setup = {}) {
       updateMany: jest.fn(async () => (order.push('request updateMany'), { count: o.updateCount ?? 1 })),
       update: jest.fn(async () => ({})),
     },
-    wasteRequestLine: { update: jest.fn(async () => ({})) },
+    wasteRequestLine: { update: jest.fn(async () => ({})), create: jest.fn(async () => ({})) },
+    wasteItem: { findMany: jest.fn(async () => o.catalogue ?? []) },
     wasteUserFlags: { findUnique: jest.fn(async () => o.flags ?? null) },
     wastePointStaff: { count: jest.fn(async () => o.colleague ?? 0) },
     gameProfile: { upsert: jest.fn(async () => (order.push('game upsert'), {})), update: jest.fn(async () => ({})) },
@@ -133,7 +137,7 @@ function setup(o: Setup = {}) {
       }
     }),
     wastePoint: tx.wastePoint,
-    wasteRequest: { findUnique: jest.fn(async (a: { include?: unknown }) => (a.include ? (o.again ?? data) : { pointId: (data as { pointId: string }).pointId })) },
+    wasteRequest: { findUnique: jest.fn(async (a: { include?: unknown }) => (a.include ? (o.again ?? data) : { pointId: (data as { pointId: string }).pointId, userId: (data as { userId: string }).userId, method: (data as { method: string }).method })) },
   };
   const config = { snapshot: jest.fn().mockResolvedValue(cfg) };
   const access = {
@@ -142,7 +146,8 @@ function setup(o: Setup = {}) {
     warehousePoint: jest.fn().mockResolvedValue({ id: 'wh' }),
   };
   const rewards = { grant: jest.fn(async () => (order.push('grant'), o.grant ?? true)), expiresAt: jest.fn().mockResolvedValue(EXPIRES_AT) };
-  const systemConfig = { get: jest.fn().mockResolvedValue(o.tankCap ?? 500) };
+  const systemConfig = { get: jest.fn(async (key: string) => (key === 'waste.received_credit_enabled' ? (o.creditFlag ?? false) : (o.tankCap ?? 500))) };
+  const hold = { capUsage: jest.fn(async () => ({ pointsMonth: o.monthPoints ?? 0 })) };
   const notifier = {
     pointsCredited: jest.fn(async () => void order.push('notify')),
     requestRejected: jest.fn(async () => void order.push('notify')),
@@ -150,9 +155,9 @@ function setup(o: Setup = {}) {
   };
   const shipLock = { evaluateAndLock: jest.fn(async () => (order.push('shipLock'), { locked: false, shipLockedAt: null, cancelledRequestIds: [] })) };
   const analytics = { recordBestEffort: jest.fn(async () => undefined) };
-  const svc = new WasteConfirmService(prisma as never, config as never, access as never, rewards as never, systemConfig as never, notifier as never, shipLock as never, analytics as never);
+  const svc = new WasteConfirmService(prisma as never, config as never, access as never, rewards as never, systemConfig as never, notifier as never, shipLock as never, analytics as never, hold as never);
   const call: WasteStaffCall = { callerUserId: 's1', requestId: 'r1', route: o.route ?? 'DESK', device: { ip: '10.0.0.0', userAgent: 'jest' } };
-  return { svc, tx, prisma, config, access, rewards, systemConfig, notifier, shipLock, analytics, order, call, evaluate };
+  return { svc, tx, prisma, config, access, rewards, systemConfig, notifier, shipLock, analytics, order, call, evaluate, hold };
 }
 
 const warehouseCase = (o: Setup = {}) => setup({ route: 'ADMIN', ...o });
@@ -919,5 +924,96 @@ describe('WasteConfirmService.closeLost', () => {
     const h = warehouseCase({ row: row({ method: 'MAIL_IN', status: 'IN_TRANSIT', pointId: 'wh' }) });
     h.notifier.requestExpired.mockRejectedValueOnce(new Error('boom'));
     await expect(h.svc.closeLost('a1', 'r1', lost)).resolves.toEqual({ id: 'r1' });
+  });
+});
+
+
+describe('WasteConfirmService.confirm: cộng theo số thực nhận (W424, cờ waste.received_credit_enabled)', () => {
+  const newItem = { id: 'wi-new', code: 'NEW', name: 'Món mới', unitLabel: 'cái', unitsPerPoint: 1, pointsPerGroup: 500, dropsPerUnit: 0, gramsPerUnit: null };
+  const over = [{ itemId: 'wi-carton', declaredQty: 10, receivedQty: 25 }];
+  beforeEach(() => {
+    jest.clearAllMocks();
+    jest.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
+    jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+  });
+  afterEach(() => jest.restoreAllMocks());
+
+  it('cờ TẮT: nhận quá số khai vẫn bị 400 như cũ, không đụng danh mục', async () => {
+    const h = setup();
+    await expect(h.svc.confirm(h.call, body(over))).rejects.toThrow(new BadRequestException('Số thực nhận phải là số nguyên từ 0 tới số khai'));
+    expect(h.tx.wasteItem.findMany).not.toHaveBeenCalled();
+    expect(h.hold.capUsage).not.toHaveBeenCalled();
+  });
+
+  it('cờ BẬT, DROP_OFF: nhận 25 khai 10 thì cộng 25.000, khoá khách, đọc trần tháng, hạn mức điểm tính theo số cộng', async () => {
+    const h = setup({ creditFlag: true, incremented: 25_000 });
+    const result = await h.svc.confirm(h.call, body(over));
+    expect(result.pointsAwarded).toBe(25_000);
+    expect(lockWasteCustomer).toHaveBeenCalledWith(h.tx, 'u1');
+    expect((lockWasteCustomer as jest.Mock).mock.invocationCallOrder[0] as number).toBeLessThan(h.tx.$queryRaw.mock.invocationCallOrder[0] as number);
+    expect(h.hold.capUsage).toHaveBeenCalledWith(h.tx, 'u1', undefined, undefined, 'r1');
+    expect(h.rewards.grant).toHaveBeenCalledWith('u1', 25_000, 'RECYCLE:TR-ABCDE', 'RECYCLE', 'r1', h.tx, EXPIRES_AT);
+    expect(incrementPointUsage).toHaveBeenCalledWith(h.tx, 'p1', expect.any(String), 25_000, 100_000);
+    expect(h.tx.wasteRequestLine.update).toHaveBeenCalledWith({ where: { id: 'l1' }, data: { receivedQty: 25, shortfallReason: null, pointsAwarded: 25_000 } });
+  });
+
+  it('cờ BẬT: món khách không khai được thêm thành dòng mới (khai 0) và cộng điểm', async () => {
+    const h = setup({ creditFlag: true, catalogue: [newItem], incremented: 12_000 });
+    const lines = [
+      { itemId: 'wi-carton', declaredQty: 10, receivedQty: 10 },
+      { itemId: 'wi-new', declaredQty: 0, receivedQty: 4 },
+    ];
+    const result = await h.svc.confirm(h.call, body(lines));
+    expect(result.pointsAwarded).toBe(12_000);
+    expect(h.tx.wasteRequestLine.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({ requestId: 'r1', itemId: 'wi-new', itemCode: 'NEW', declaredQty: 0, receivedQty: 4, pointsAwarded: 2_000, unitsPerPoint: 1, pointsPerGroup: 500 }),
+    });
+  });
+
+  it('cờ BẬT: danh mục chỉ lấy món ĐANG BẬT; điểm đại lý bỏ món chỉ kho nhận', async () => {
+    const h = setup({ creditFlag: true, catalogue: [newItem] });
+    await h.svc.confirm(h.call, body([{ itemId: 'wi-carton', declaredQty: 10, receivedQty: 10 }, { itemId: 'wi-new', declaredQty: 0, receivedQty: 1 }]));
+    expect(h.tx.wasteItem.findMany).toHaveBeenCalledWith(expect.objectContaining({ where: expect.objectContaining({ status: 'ACTIVE', warehouseOnly: false, pointLinks: { some: { pointId: 'p1' } }, id: { in: ['wi-new'] } }) }));
+  });
+
+  it('cờ BẬT: vượt phần trần điểm tháng còn lại thì cắt đúng bằng phần còn lại (trần tháng giữ nguyên)', async () => {
+    const h = setup({ creditFlag: true, monthPoints: 50_000, incremented: 10_000 });
+    const result = await h.svc.confirm(h.call, body(over));
+    expect(result.pointsAwarded).toBe(10_000);
+    expect(h.rewards.grant).toHaveBeenCalledWith('u1', 10_000, 'RECYCLE:TR-ABCDE', 'RECYCLE', 'r1', h.tx, EXPIRES_AT);
+    expect(h.tx.wasteRequestLine.update).toHaveBeenCalledWith({ where: { id: 'l1' }, data: expect.objectContaining({ receivedQty: 25, pointsAwarded: 10_000 }) });
+    const ev = (writeWasteEvent as jest.Mock).mock.calls[0][1];
+    expect(ev.meta.monthCapTrimmed).toBe(15_000);
+  });
+
+  it('cờ BẬT: đã hết trần tháng thì xác nhận được nhưng cộng 0 điểm, không gọi grant', async () => {
+    const h = setup({ creditFlag: true, monthPoints: 60_000 });
+    const result = await h.svc.confirm(h.call, body(over));
+    expect(result.pointsAwarded).toBe(0);
+    expect(h.rewards.grant).not.toHaveBeenCalled();
+  });
+
+  it('cờ BẬT nhưng đường gửi (MAIL_IN): vẫn luật cũ, nhận quá số khai bị 400', async () => {
+    const h = warehouseCase({ creditFlag: true, row: whRow(), access: warehouseAccess });
+    await expect(h.svc.confirm(h.call, body(over))).rejects.toThrow(BadRequestException);
+    expect(h.tx.wasteItem.findMany).not.toHaveBeenCalled();
+    expect(lockWasteCustomer).not.toHaveBeenCalled();
+  });
+
+  it('cờ bật nhưng giá trị không phải boolean true (chuỗi "true"): coi là TẮT', async () => {
+    const h = setup({ creditFlag: 'true' });
+    await expect(h.svc.confirm(h.call, body(over))).rejects.toThrow(BadRequestException);
+  });
+
+  it('thử lại cùng số liệu sau khi đã xác nhận có dòng thêm: nhận lại, không 409 (dòng thêm nhận 0 cũng được bỏ qua)', async () => {
+    const stored = [{ ...carton, receivedQty: 10 }, { id: 'l9', itemId: 'wi-new', declaredQty: 0, receivedQty: 4, shortfallReason: null, unitsPerPoint: 1, pointsPerGroup: 500, dropsPerUnit: 0, gramsPerUnit: null, item: { warehouseOnly: false } }];
+    const h = setup({ creditFlag: true, row: completed({ lines: stored, pointsAwarded: 12_000 }) });
+    const result = await h.svc.confirm(h.call, body([
+      { itemId: 'wi-carton', declaredQty: 10, receivedQty: 10 },
+      { itemId: 'wi-new', declaredQty: 0, receivedQty: 4 },
+      { itemId: 'wi-zero', declaredQty: 0, receivedQty: 0 },
+    ]));
+    expect(result.pointsAwarded).toBe(12_000);
+    expect(h.rewards.grant).not.toHaveBeenCalled();
   });
 });

@@ -18,7 +18,7 @@ export class WasteMatchDto {
 export class WasteConfirmLineDto {
   @IsString() @MaxLength(64) itemId!: string;
   @IsInt() @Min(0) @Max(100000) declaredQty!: number;
-  @IsInt() @Min(0) @Max(100000) receivedQty!: number;
+  @IsInt() @Min(0) @Max(1000000) receivedQty!: number;
   @IsOptional() @IsIn(WASTE_SHORTFALL_REASON_VALUES) shortfallReason?: WasteShortfallReason;
 }
 

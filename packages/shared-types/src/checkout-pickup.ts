@@ -109,6 +109,8 @@ export interface PickupOptionsExistingRequest {
 /** `GET /checkout/pickup-options?addressId=&itemIds=`: dữ liệu dựng ngăn chọn món rác ngay trên thanh toán. */
 export interface PickupOptionsResponse {
   gateOpen: boolean;
+  /** Luật cân nặng rác gửi kèm đơn, câu do máy chủ viết; chỉ có khi cờ `waste.received_credit_enabled` bật. */
+  weightNote?: string;
   minPoints: number;
   orderWeightGrams: number;
   maxReturnWeightGrams: number;

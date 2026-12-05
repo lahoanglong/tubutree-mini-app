@@ -76,6 +76,9 @@ export function deskPreviewPoints(
   }, 0);
 }
 
+/** Trần gõ nhầm khi nhận quá số khai; trùng trần của máy chủ. */
+const RECEIVED_QTY_MAX = 1_000_000;
+
 const isReadOnly = (r: WasteDeskRequestDTO) => r.status === 'COMPLETED' || r.status === 'REJECTED';
 
 const isShort = (l: DeskLine, received: Readonly<Record<string, number>>) => (received[l.itemId] ?? 0) < l.declaredQty;
@@ -209,6 +212,7 @@ function DeskBody({ points }: { points: WasteDeskPointDTO[] }) {
   const [received, setReceived] = useState<Record<string, number>>({});
   const [reasons, setReasons] = useState<Record<string, WasteShortfallReason | ''>>({});
   const [rejectOpen, setRejectOpen] = useState(false);
+  const [extraIds, setExtraIds] = useState<string[]>([]);
   const [notice, setNotice] = useState<Notice | null>(null);
   const [done, setDone] = useState<DeskDone | null>(null);
 
@@ -239,6 +243,7 @@ function DeskBody({ points }: { points: WasteDeskPointDTO[] }) {
       const initial = res.type === 'REQUEST' && !isReadOnly(res.request) ? deskInitialLines(res.request.lines, kindOfRequest(res.request)) : null;
       setReceived(initial?.received ?? {});
       setReasons(initial?.reasons ?? {});
+      setExtraIds([]);
     },
     onError: (e) => setNotice({ text: actErrText(e), ok: false }),
     onSettled: release,
@@ -268,6 +273,10 @@ function DeskBody({ points }: { points: WasteDeskPointDTO[] }) {
           ...(isShort(l, received) && reason ? { shortfallReason: reason } : {}),
         };
       });
+      for (const itemId of extraIds) {
+        const qty = received[itemId] ?? 0;
+        if (qty > 0) lines.push({ itemId, declaredQty: 0, receivedQty: qty });
+      }
       return deskConfirm(coreHttp, req.id, { lines, ...(match ? { match } : {}) });
     },
     onMutate: () => setNotice(null),
@@ -324,7 +333,12 @@ function DeskBody({ points }: { points: WasteDeskPointDTO[] }) {
   const busy = find.isPending || confirm.isPending || reject.isPending || fulfil.isPending;
 
   const missingReason = !!request && request.lines.some((l) => isShort(l, received) && !reasons[l.itemId]);
-  const preview = request ? deskPreviewPoints(request.lines, received, request.lines.map((l) => l.itemId)) : 0;
+  const credit = request?.receivedCredit;
+  const extras = credit ? credit.addable.filter((a) => extraIds.includes(a.itemId)) : [];
+  const unadded = credit ? credit.addable.filter((a) => !extraIds.includes(a.itemId)) : [];
+  const counted = request ? [...request.lines, ...extras] : [];
+  const uncapped = deskPreviewPoints(counted, received, counted.map((l) => l.itemId));
+  const preview = credit ? Math.min(uncapped, credit.monthPointsLeft) : uncapped;
   const search = () => {
     const norm = normalizeWasteLookupCode(code);
     if (norm === '' || deskBusy.current) return;
@@ -447,11 +461,12 @@ function DeskBody({ points }: { points: WasteDeskPointDTO[] }) {
                               size="sm"
                               itemLabel={l.itemName}
                               min={0}
-                              max={l.declaredQty}
+                              max={credit ? RECEIVED_QTY_MAX : l.declaredQty}
+                              editable={!!credit}
                               value={received[l.itemId] ?? 0}
                               onChange={(n) => setReceived((r) => ({ ...r, [l.itemId]: n }))}
                             />
-                            <span className="text-xs text-stone-600">{`Tối đa ${l.declaredQty}`}</span>
+                            {!credit && <span className="text-xs text-stone-600">{`Tối đa ${l.declaredQty}`}</span>}
                           </div>
                           {isShort(l, received) && (
                             <div className="flex flex-col gap-1">
@@ -483,12 +498,60 @@ function DeskBody({ points }: { points: WasteDeskPointDTO[] }) {
                 </div>
               ))}
 
+              {!readOnly && credit && (
+                <div className="flex flex-col gap-2">
+                  <p className="text-sm text-stone-600">Nhận nhiều hơn số khai vẫn cộng theo số thực nhận</p>
+                  {extras.map((a) => (
+                    <div key={a.itemId} data-line className="flex flex-col gap-1.5">
+                      <p className="text-base max-md:text-[length:var(--type-body-md-size)] max-md:leading-[var(--type-body-md-lh)] font-semibold text-stone-900">{a.itemName}</p>
+                      <p className="text-sm text-stone-600">{`Khách không khai · đếm theo ${a.unitLabel}`}</p>
+                      {a.hazardous && HAZARDOUS_DESK_NOTES.map((t) => <p key={t} className="text-sm text-danger-fg">{t}</p>)}
+                      <QuantitySelector
+                        size="sm"
+                        itemLabel={a.itemName}
+                        min={0}
+                        max={RECEIVED_QTY_MAX}
+                        editable
+                        value={received[a.itemId] ?? 0}
+                        onChange={(n) => setReceived((r) => ({ ...r, [a.itemId]: n }))}
+                      />
+                    </div>
+                  ))}
+                  {unadded.length > 0 && (
+                    <div className="relative">
+                      <select
+                        aria-label="Khách mang thêm món khác"
+                        value=""
+                        onChange={(e) => {
+                          const id = e.target.value;
+                          if (!id) return;
+                          setExtraIds((ids) => [...ids, id]);
+                          setReceived((r) => ({ ...r, [id]: 0 }));
+                        }}
+                        className={`${ui.field} appearance-none pr-10`}
+                      >
+                        <option value="">Khách mang thêm món khác</option>
+                        {unadded.map((a) => (
+                          <option key={a.itemId} value={a.itemId}>
+                            {a.itemName}
+                          </option>
+                        ))}
+                      </select>
+                      <ChevronDown className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-stone-500" aria-hidden="true" />
+                    </div>
+                  )}
+                </div>
+              )}
+
               {!readOnly && (
                 <>
                   <ConfirmBar
                     summary={
                       <div className="flex flex-col gap-0.5">
                         <p className="text-base max-md:text-[length:var(--type-body-md-size)] max-md:leading-[var(--type-body-md-lh)] font-semibold text-stone-900">{`Điểm Tubu sẽ cộng cho khách: ${formatPoints(preview)}`}</p>
+                        {credit && uncapped > credit.monthPointsLeft && (
+                          <p className="text-sm text-stone-600">{`Khách chỉ còn nhận được ${formatPoints(credit.monthPointsLeft)} trong tháng này, phần vượt không cộng.`}</p>
+                        )}
                         {missingReason && <p className="text-sm text-stone-600">Chọn lý do cho món nhận thiếu để xác nhận</p>}
                       </div>
                     }

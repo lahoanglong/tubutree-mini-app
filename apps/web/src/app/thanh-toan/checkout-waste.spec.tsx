@@ -155,6 +155,17 @@ describe('/thanh-toan — Đổi rác kèm đơn (W168)', () => {
     expect(document.body.textContent).not.toContain('Chọn ít nhất một món rác');
   });
 
+  it('máy chủ gửi weightNote thì tấm chọn món hiện đúng câu đó một lần; API cũ không gửi thì không có', async () => {
+    const note = 'Rác gửi kèm đơn không được nặng hơn kiện hàng bạn mua (tối đa 3 kg) để không bị tính thêm phí.';
+    const plain = await openSheet(await mount());
+    expect(plain.textContent).not.toContain('không bị tính thêm phí');
+    mounted.forEach((x) => x.unmount());
+    mounted = [];
+    m.options.mockResolvedValue({ ...OPTIONS, weightNote: note });
+    const s = await openSheet(await mount());
+    expect(s.textContent!.split(note)).toHaveLength(2);
+  });
+
   it('chọn món + kg rồi Xong → báo giá gọi lại với inlinePickup + returnWeightGrams, phí giao gạch kèm câu miễn phí, đặt đơn gửi đúng thân', async () => {
     const r = await mount();
     await openSheet(r);

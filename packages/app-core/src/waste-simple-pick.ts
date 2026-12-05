@@ -5,7 +5,7 @@ import { itemQtyMax } from './waste-copy';
  * "Chọn sơ sơ" (cờ `waste.simple_pick_enabled`, TB-67): tick một món là khai SẴN một nhóm đổi điểm (số mặc định thận trọng), khách chỉnh lại được.
  * Chỉ là giá trị đầu cho ô số lượng: body API (`lines`) vẫn do chính ô số lượng ghi, không có đường khai nào khác.
  *
- * Kho chỉ cộng điểm trên số nhận ≤ số khai và không cộng món không khai (G0, docs/2026-12-05-refill-gift-simplify/g0-received-vs-declared.md),
+ * Khi cờ `waste.received_credit_enabled` TẮT, kho chỉ cộng điểm trên số nhận ≤ số khai và không cộng món không khai (G0, docs/2026-12-05-refill-gift-simplify/g0-received-vs-declared.md),
  * nên số mặc định cao thì dễ bị tính hụt, thấp thì khách mất phần mang dư: một nhóm là mức không làm tròn mất điểm ở dòng đó.
  * Trần còn lại ít hơn một nhóm thì số mặc định bị kẹp xuống dưới nhóm và máy chủ tính dòng đó 0 điểm (làm tròn xuống theo nhóm): lúc đó ô tick bị khoá (`simplePickUsable`).
  */
@@ -60,11 +60,15 @@ export interface SimplePickMinLine {
   min: number;
   /** Số điểm ước tính còn thiếu tới mức tối thiểu; null khi chưa có ước tính. */
   missing: number | null;
+  /** false khi phần điểm còn lại của trần tháng thấp hơn mức tối thiểu: tháng này đường này không thể đủ. */
+  reachable: boolean;
   text: string;
 }
 
 /**
  * Dòng "tối thiểu điểm" theo từng đường giao, từ `me.thresholds`. `estimated` là điểm tạm tính của máy chủ (preview), không tính lại ở khách.
+ * `monthPointsLeft` = điểm còn nhận được trong tháng (`me.monthUsage.pointsCap - pointsUsed`; null = không rõ/không giới hạn): điểm ước tính bị kẹp theo đó
+ * và mức tối thiểu cao hơn nó thì nói thẳng là tháng này chưa đủ, không để khách tưởng cứ khai thêm là đủ.
  * `labels` là chữ của thẻ cách giao. `fmt` định dạng SỐ không kèm đơn vị (câu tự thêm "điểm"). `enabled`: chỉ nêu đường khách thật sự dùng được (bỏ qua thì nêu cả ba).
  */
 export function simplePickMinLines(
@@ -73,11 +77,20 @@ export function simplePickMinLines(
   fmt: (n: number) => string,
   enabled?: readonly WasteMethod[],
   labels: Record<WasteMethod, string> = DEFAULT_LABELS,
+  monthPointsLeft: number | null = null,
 ): SimplePickMinLine[] {
+  const left = monthPointsLeft === null ? null : Math.max(0, monthPointsLeft);
+  const effective = estimated === null ? null : left === null ? estimated : Math.min(estimated, left);
   const line = (method: SimplePickMinLine['method'], min: number, label: string): SimplePickMinLine => {
-    const missing = estimated === null ? null : Math.max(0, min - estimated);
-    const tail = min === 0 ? 'không có mức tối thiểu' : `tối thiểu ${fmt(min)} điểm${missing ? `, còn thiếu ${fmt(missing)} điểm` : ''}`;
-    return { method, min, missing, text: `${label}: ${tail}` };
+    const missing = effective === null ? null : Math.max(0, min - effective);
+    const reachable = left === null || min <= left;
+    const tail =
+      min === 0
+        ? 'không có mức tối thiểu'
+        : !reachable
+          ? `tối thiểu ${fmt(min)} điểm, nhưng tháng này bạn chỉ còn nhận được tối đa ${fmt(left!)} điểm nên chưa đủ`
+          : `tối thiểu ${fmt(min)} điểm${missing ? `, còn thiếu ${fmt(missing)} điểm` : ''}`;
+    return { method, min, missing, reachable, text: `${label}: ${tail}` };
   };
   const has = (...ms: WasteMethod[]) => !enabled || ms.some((m) => enabled.includes(m));
   return [
@@ -85,4 +98,11 @@ export function simplePickMinLines(
     ...(has('PICKUP', 'HOME_PICKUP') ? [line('PICKUP', th.pickupMinPoints, `${labels.PICKUP} hoặc ${labels.HOME_PICKUP}`)] : []),
     ...(has('DROP_OFF') ? [line('DROP_OFF', 0, labels.DROP_OFF)] : []),
   ];
+}
+
+/** Câu về cách tính điểm ở phiếu khách tự mang tới; `receivedCredit` do máy chủ báo theo từng phiếu. */
+export function dropOffCreditNote(receivedCredit: boolean | undefined): string {
+  return receivedCredit
+    ? 'Điểm cộng sau khi điểm nhận đếm xong theo số thực nhận, kể cả bạn mang nhiều hơn số đã khai, tới hết trần điểm tháng'
+    : 'Điểm chỉ cộng sau khi điểm nhận đếm xong theo số thực nhận, không vượt số đã khai';
 }

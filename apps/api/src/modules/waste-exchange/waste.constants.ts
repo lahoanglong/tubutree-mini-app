@@ -21,3 +21,9 @@ export const WASTE_EVENT_KINDS = [
   'GIFT_CREATED', 'GIFT_UPDATED', 'GIFTS_REORDERED', 'GIFT_FULFILLED', 'GIFT_CANCELLED', 'GIFT_EXPIRED', 'USER_FLAGS_UPDATED', 'FEE_BANK_PAID',
 ] as const;
 export type WasteEventKind = (typeof WASTE_EVENT_KINDS)[number];
+
+/**
+ * Cờ W424 (chỉ boolean true mới bật): khách tự mang tới thì kho cộng theo số thực nhận (kể cả nhiều hơn số khai, món không khai);
+ * rác gửi kèm đơn mua thì không được nặng hơn kiện hàng mua.
+ */
+export const WASTE_RECEIVED_CREDIT_KEY = 'waste.received_credit_enabled';

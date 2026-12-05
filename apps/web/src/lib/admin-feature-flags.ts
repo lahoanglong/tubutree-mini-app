@@ -93,6 +93,15 @@ export const FEATURE_FLAGS: FeatureFlag[] = [
     onWarning: 'Mini App và web hiện chương trình cho khách.',
   },
   {
+    key: 'waste.received_credit_enabled',
+    label: 'Đổi rác: mang tới điểm thì cộng theo số thực nhận',
+    description:
+      'Khách tự mang rác tới: quầy được nhập nhiều hơn số khai và thêm món khách không khai, điểm cộng theo số đếm, vẫn giữ trần điểm tháng của khách, trần xác nhận của nhân viên và hạn mức điểm đại lý. Rác gửi kèm đơn mua: khối lượng khai không được nặng hơn kiện hàng mua.',
+    fallback: false,
+    onWarning: 'Quầy cộng được nhiều điểm hơn số khách khai (không còn trần theo từng món ở bước xác nhận). Đơn kèm rác nặng hơn kiện mua sẽ không đặt được.',
+    offWarning: 'Quầy trở lại chỉ cộng tối đa số khách khai. Điểm đã cộng không đổi.',
+  },
+  {
     key: 'chat.enabled',
     label: 'Cho khách chat với cửa hàng',
     description: 'Tin khách gửi được chuyển vào nhóm Zalo qua cầu nối. Chỉ bật được khi cầu nối đang kết nối và đã chọn nhóm nhận tin, nên công tắc nằm ở mục Chat CSKH.',
