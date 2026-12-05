@@ -107,7 +107,9 @@ export function expiringPointsNote(
   if (!expiring || !(expiring.amount > 0)) return null;
   const at = new Date(expiring.expiresAt);
   if (Number.isNaN(at.getTime())) return null;
-  const daysLeft = Math.max(0, Math.ceil((at.getTime() - now.getTime()) / DAY_MS));
+  // Đếm theo ngày lịch VN (cùng cách nhãn voucher): lô hết 23:59:59 ngày D không bị đếm dư một ngày vào buổi tối.
+  const vnDayOf = (ms: number) => Math.floor((ms + 7 * 3_600_000) / DAY_MS);
+  const daysLeft = at.getTime() > now.getTime() ? Math.max(1, vnDayOf(at.getTime() - 1) - vnDayOf(now.getTime())) : 0;
   const urgent = daysLeft <= URGENT_WITHIN_DAYS;
   const base = `${fmt.count(expiring.amount)} Điểm Xanh sẽ hết hạn ngày ${fmt.date(at)}`;
   return { text: urgent ? `${base} (còn ${daysLeft} ngày)` : base, urgent };

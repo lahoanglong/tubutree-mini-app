@@ -102,6 +102,11 @@ describe('expiringPointsNote (một luật cho web và Mini)', () => {
   it('xa hạn: chỉ nêu ngày, không urgent', () => {
     expect(expiringPointsNote({ amount: 1000, expiresAt: '2027-01-01T00:00:00Z' }, fmt, now)).toEqual({ text: '#1000 Điểm Xanh sẽ hết hạn ngày 2027-01-01', urgent: false });
   });
+  it('lô hết 23:59:59 VN ngày 10/12: tối 9/12 còn 1 ngày, ngày 10/12 vẫn ghi còn 1 (không đếm dư)', () => {
+    const lot = { amount: 5, expiresAt: '2026-12-10T16:59:59.999Z' };
+    expect(expiringPointsNote(lot, fmt, new Date('2026-12-09T13:00:00Z'))!.text).toContain('(còn 1 ngày)');
+    expect(expiringPointsNote(lot, fmt, new Date('2026-12-10T03:00:00Z'))!.text).toContain('(còn 1 ngày)');
+  });
   it('trong 30 ngày: kèm số ngày còn lại và urgent', () => {
     expect(expiringPointsNote({ amount: 70, expiresAt: '2026-10-29T00:00:00Z' }, fmt, now)).toEqual({ text: '#70 Điểm Xanh sẽ hết hạn ngày 2026-10-29 (còn 28 ngày)', urgent: true });
   });

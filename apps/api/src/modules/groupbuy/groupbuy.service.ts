@@ -8,7 +8,7 @@ import { isPartnerOwnedProduct, partnerGoodsError } from '../cart/partner-goods'
 import { cardPrices, representativeVariation, sortVariationsByPrice } from '../catalog/variation-order';
 import { isPublicProduct, PUBLIC_PRODUCT_WHERE } from '../catalog/public-product';
 import { RESTRICTION_FACTS_SELECT, channelMssFactsSelect, channelProductWhere, isChannelVisible } from '../catalog/miniapp-restricted';
-import { endOfVnDayAfterDays, formatVnDate } from '../../common/vn-time';
+import { endOfVnDayAfterDays, formatVnDate, startOfVnDay } from '../../common/vn-time';
 import { publicImage } from '../../common/public-image';
 import { PUBLIC_VARIATION_WHERE } from '../catalog/price-hygiene';
 
@@ -348,7 +348,7 @@ export class GroupBuyService {
     );
     if (!userId) return open;
     // Nhóm của mình đã đủ người, mã giảm còn hạn: khách phải tìm lại được mã và mua tiếp ngay từ đây.
-    const since = new Date(Date.now() - COUPON_VALID_DAYS * 864e5);
+    const since = startOfVnDay(new Date(Date.now() - COUPON_VALID_DAYS * 864e5));
     const done = await this.prisma.groupBuy.findMany({
       // Mã chỉ dùng được cho đúng sản phẩm: sản phẩm ngừng bán thì không mời "mua tiếp" vào trang 404.
       where: { status: 'SUCCESS', members: { some: { userId } }, expiresAt: { gte: since }, product: PUBLIC_PRODUCT_WHERE },
