@@ -109,7 +109,7 @@ test.describe('Web khách: cộng đồng', () => {
     expect((await sent).body).toEqual({
       kind: 'QUESTION', categoryId: 'c1', title: 'Dùng được cho bình sữa không?', body: 'Mình muốn hỏi thêm', productSlugs: [],
     });
-    await expect(page.getByRole('status')).toContainText('Đã đăng bài');
+    await expect(page.getByRole('status').filter({ hasText: 'Đã đăng bài' })).toBeVisible();
   });
 
   test('đường cũ /cong-dong/xep-hang chuyển về /cong-dong (Mini App đã bỏ bảng xếp hạng)', async ({ page, api }) => {
@@ -150,7 +150,7 @@ test.describe('Web khách: cộng đồng', () => {
     const reported = api.waitForCall('POST', '/feed/p1/report');
     await dialog.getByRole('button', { name: 'Báo cáo', exact: true }).click();
     expect((await reported).body).toEqual({ targetType: 'COMMENT', targetId: 'c1', reason: 'Spam' });
-    await expect(page.getByRole('status')).toContainText('Đã gửi báo cáo');
+    await expect(page.getByRole('status').filter({ hasText: 'Đã gửi báo cáo' })).toBeVisible();
   });
 
   test('chi tiết bài của chủ bài: xoá xong về bảng tin', async ({ page, api }) => {
@@ -166,7 +166,7 @@ test.describe('Web khách: cộng đồng', () => {
     await page.getByRole('dialog', { name: 'Xoá bài viết này?' }).getByRole('button', { name: 'Xoá', exact: true }).click();
     await removed;
     await expect(page).toHaveURL(/\/cong-dong$/);
-    await expect(page.getByRole('status')).toContainText('Đã xoá bài');
+    await expect(page.getByRole('status').filter({ hasText: 'Đã xoá bài' })).toBeVisible();
   });
 
   test('chi tiết bài khi chưa đăng nhập: mời đăng nhập và quay lại đúng bài', async ({ page, api }) => {
@@ -196,7 +196,7 @@ test.describe('Web khách: cộng đồng', () => {
     const sent = api.waitForCall('POST', '/feed');
     await dialog.getByRole('button', { name: 'Đăng', exact: true }).click();
     expect((await sent).body).toMatchObject({ kind: 'SHOWCASE', eventId: 'e1', body: 'Góc vườn của mình' });
-    await expect(page.getByRole('status')).toContainText('Đã đăng bài');
+    await expect(page.getByRole('status').filter({ hasText: 'Đã đăng bài' })).toBeVisible();
   });
 
   test('sự kiện khi chưa đăng nhập: mời đăng nhập và quay lại đúng trang', async ({ page, api }) => {
@@ -225,7 +225,7 @@ test.describe('Web khách: cộng đồng', () => {
     const sent = api.waitForCall('POST', '/academy/lessons/l1/complete');
     await page.getByRole('button', { name: 'Đánh dấu đã học' }).first().click();
     await sent;
-    await expect(page.getByRole('status')).toContainText('Đã đánh dấu hoàn thành bài học 🎉');
+    await expect(page.getByRole('status').filter({ hasText: 'Đã đánh dấu hoàn thành bài học 🎉' })).toBeVisible();
   });
 
   test('học viện khi chưa đăng nhập: mời đăng nhập và quay lại đúng khoá', async ({ page, api }) => {

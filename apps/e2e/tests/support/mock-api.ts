@@ -384,6 +384,8 @@ export const test = base.extend<{ api: MockApi; visualCapture: void }>({
       // Phí giao ước tính (giỏ, Thanh toán chưa có địa chỉ) chỉ là dòng thêm: không trả lời được thì màn giữ cách hiện cũ. Spec kiểm dòng phí tự mock
       // (support/shipping-estimate-mocks.ts).
       api.allowUnmocked('GET /checkout/shipping-estimate');
+      // Trang thương hiệu đọc thêm đánh giá của nhãn: không trả lời được thì khối đánh giá tự ẩn (spec không phải về đánh giá không cần mock).
+      api.allowUnmocked('GET /brand/public/:slug/reviews');
       // Giỏ (web và Mini App) đọc sẵn sổ địa chỉ khi nút Thanh toán bấm được, để Thanh toán mở là hỏi báo giá ngay (tubu-w32-04). Đọc sẵn hỏng
       // thì Thanh toán tự đọc lại như cũ, nên spec giỏ không cần mock; spec Thanh toán vẫn tự mock sổ địa chỉ.
       api.allowUnmocked('GET /me/addresses');
