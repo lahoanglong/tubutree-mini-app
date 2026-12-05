@@ -1,4 +1,5 @@
 import { Body, Controller, Get, Param, Patch, Post } from '@nestjs/common';
+import { Throttle } from '@nestjs/throttler';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { Roles } from '../../common/decorators/roles.decorator';
 import { AllowStaff } from '../../common/staff-permissions';
@@ -32,12 +33,14 @@ export class ArticlesAdminController {
 
   /** AI soạn nháp: không ghi DB, trả bản nháp để người biên tập xem và lưu. */
   @Post('ai-draft')
+  @Throttle({ default: { ttl: 60_000, limit: 6 } })
   aiDraft(@Body() dto: ArticleAiDraftDto) {
     return this.ai.draft(dto);
   }
 
   /** AI soạn bài SEO theo từ khoá: lưu ngay một bài nháp (DRAFT, không đăng) rồi trả bài đó để mở ra sửa. */
   @Post('ai-seo-draft')
+  @Throttle({ default: { ttl: 60_000, limit: 6 } })
   aiSeoDraft(@Body() dto: ArticleSeoDraftDto, @CurrentUser('sub') adminId: string) {
     return this.ai.seoDraft(dto, adminId);
   }

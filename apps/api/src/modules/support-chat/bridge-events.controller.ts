@@ -2,7 +2,7 @@ import { Body, Controller, Headers, HttpCode, Post, ServiceUnavailableException,
 import { ConfigService } from '@nestjs/config';
 import { SkipThrottle } from '@nestjs/throttler';
 import { safeEqualStrings } from '../../common/safe-equal';
-import type { ZaloBridgeEvent } from '@tubutree/shared-types';
+import { parseBridgeEvent } from './parse-bridge-event';
 import { Public } from '../../common/decorators/public.decorator';
 import type { Env } from '../../config/env.validation';
 import { BridgeEventsService } from './bridge-events.service';
@@ -23,9 +23,9 @@ export class BridgeEventsController {
 
   @Post('events')
   @HttpCode(200)
-  async events(@Body() event: ZaloBridgeEvent, @Headers('authorization') auth?: string) {
+  async events(@Body() event: unknown, @Headers('authorization') auth?: string) {
     if (!this.authorized(auth)) throw new UnauthorizedException();
-    const r = await this.service.handle(event);
+    const r = await this.service.handle(parseBridgeEvent(event));
     if (r.status === 503) throw new ServiceUnavailableException(r.body);
     return r.body;
   }

@@ -413,9 +413,12 @@ export class UsersService {
   }
 
   /** Webhook Zalo "rút đồng ý": tìm khách theo zaloId rồi đi đúng đường yêu cầu xoá của khách (PENDING, lặp thì không tạo thêm). Không có khách khớp thì không làm gì. */
-  async requestAccountDeletionByZaloId(zaloId: string, reason: string): Promise<{ userId: string | null; alreadyRequested: boolean }> {
-    const user = await this.prisma.user.findUnique({ where: { zaloId }, select: { id: true } });
+  async requestAccountDeletionByZaloId(zaloId: string, reason: string, eventAtMs?: number): Promise<{ userId: string | null; alreadyRequested: boolean }> {
+    const user = await this.prisma.user.findUnique({ where: { zaloId }, select: { id: true, createdAt: true } });
     if (!user) return { userId: null, alreadyRequested: false };
+    // Lớp phụ sau kho nhớ body đã xử lý (consent-replay.store). Xử lý xong thì tài khoản cũ mất zaloId, khách vào lại thường sinh tài khoản MỚI cùng zaloId:
+    // sự kiện có trước ngày tạo tài khoản này không nói về nó, bỏ qua. Không bao phủ trường hợp zaloId được gắn vào tài khoản cũ hơn (gộp theo SĐT, gắn Zalo cho tài khoản email).
+    if (eventAtMs !== undefined && eventAtMs < user.createdAt.getTime()) return { userId: user.id, alreadyRequested: true };
     const res = await this.requestAccountDeletion(user.id, reason);
     return { userId: user.id, alreadyRequested: res.alreadyRequested };
   }
