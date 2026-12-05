@@ -17,6 +17,8 @@ export interface PhoneOtpSendResult {
 
 export interface PhoneOtpSender {
   readonly name: string;
+  /** true = kênh nhắn từ Zalo cá nhân của shop: Turnstile bắt buộc, fail-closed (phone-otp.service.ts). */
+  readonly requiresCaptcha?: boolean;
   /** Ném lỗi khi nhà gửi hỏng hay chưa cấu hình (không phụ thuộc số); số không nhận được tin thì trả `delivered:false`, không ném. */
   send(phoneE164: string, code: string): Promise<PhoneOtpSendResult>;
 }

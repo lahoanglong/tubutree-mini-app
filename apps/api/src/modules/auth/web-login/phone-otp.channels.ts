@@ -3,6 +3,7 @@ import { Logger } from '@nestjs/common';
 import { MssRequestError, type MssClient } from '../../integrations/mss/mss.client';
 import type { ZnsClient } from '../../integrations/zns/zns.client';
 import { znsRejectedHttpStatus } from '../../integrations/zns/zns-result';
+import { EMAIL_OTP_TTL_MS } from './email-otp.rules';
 import { PhoneOtpDeliveryUncertainError, PhoneOtpSenderUnavailableError, type PhoneOtpSendResult, type PhoneOtpSender } from './phone-otp.sender';
 
 /**
@@ -17,13 +18,20 @@ export function localPhoneOf(phoneE164: string): string {
 
 const OTP_RUN = /\d{4,}/;
 
+const OTP_TTL_MINUTES = Math.round(EMAIL_OTP_TTL_MS / 60_000);
+
 /** Chữ gửi người ĐÃ là bạn của shop. Chứa mã thành một dãy liền (MSS trả 400 nếu không có dãy 4+ chữ số liền). */
 export function mssOtpText(code: string): string {
-  return `Mã đăng nhập Tubu Tree của bạn là ${code}. Mã dùng một lần, có hiệu lực trong 5 phút. Đừng chia sẻ mã này cho bất kỳ ai.`;
+  return `Mã đăng nhập Tubu Tree của bạn là ${code}. Mã dùng một lần, có hiệu lực trong ${OTP_TTL_MINUTES} phút. Đừng chia sẻ mã này cho bất kỳ ai.`;
 }
 
-/** Lời mời kết bạn gửi người CHƯA là bạn: MSS bắt buộc KHÔNG có chữ số nào (lời mời nằm lại trong danh sách chờ của họ). */
-export const MSS_OTP_INVITE_TEXT = 'Tubu Tree xin chào! Bạn kết bạn với shop rồi quay lại trang web để nhận mã đăng nhập nhé.';
+/**
+ * Lời mời kết bạn gửi người CHƯA là bạn: chủ chốt (W423) là người lạ CHỈ nhận lời mời kèm mã, không nhận tin thường. Khi họ đồng ý, MSS gửi lại mã đúng một lần
+ * (nếu mã còn hạn). MSS bắt buộc có dãy 4+ chữ số liền (che mã trong hộp thư) và tối đa 150 ký tự.
+ */
+export function mssOtpInviteText(code: string): string {
+  return `Tubu Tree: mã đăng nhập của bạn là ${code}, dùng trong ${OTP_TTL_MINUTES} phút. Chấp nhận kết bạn để shop gửi lại mã một lần nữa.`;
+}
 
 export const MSS_LOGIN_OTP_PATH = '/login-otp/send';
 
@@ -38,6 +46,7 @@ interface MssAnswer {
  */
 export class MssBridgeSender implements PhoneOtpSender {
   readonly name = 'mss-bridge';
+  readonly requiresCaptcha = true;
 
   constructor(private readonly mss: Pick<MssClient, 'request' | 'isConfigured'>) {}
 
@@ -47,7 +56,9 @@ export class MssBridgeSender implements PhoneOtpSender {
     const body = {
       phone: localPhoneOf(phoneE164),
       text: mssOtpText(code),
-      inviteText: MSS_OTP_INVITE_TEXT,
+      inviteText: mssOtpInviteText(code),
+      // Mã gửi lại khi khách đồng ý kết bạn chỉ còn dùng được trong hạn này.
+      codeExpiresInSeconds: Math.round(EMAIL_OTP_TTL_MS / 1000),
       // Ngẫu nhiên mỗi lần gửi (nút "gửi lại" là một lần gửi mới); không suy từ mã hay số để khoá không lộ gì.
       idempotencyKey: `tubu-otp-${randomUUID()}`,
     };
