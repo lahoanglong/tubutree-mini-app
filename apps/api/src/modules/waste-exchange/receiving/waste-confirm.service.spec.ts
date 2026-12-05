@@ -984,6 +984,13 @@ describe('WasteConfirmService.confirm: cộng theo số thực nhận (W424, c�
     expect(ev.meta).not.toHaveProperty('monthCapTrimmed');
   });
 
+  it('cờ BẬT nhưng bấm một chạm (oneTap): vẫn luật cũ, nhận quá số khai bị 400 và không ghi gì', async () => {
+    const h = setup({ creditFlag: true });
+    await expect(h.svc.confirm(h.call, body(over, { oneTap: true }))).rejects.toThrow(BadRequestException);
+    expect(h.rewards.grant).not.toHaveBeenCalled();
+    expect(h.tx.wasteRequestLine.update).not.toHaveBeenCalled();
+  });
+
   it('cờ BẬT nhưng đường gửi (MAIL_IN): vẫn luật cũ, nhận quá số khai bị 400', async () => {
     const h = warehouseCase({ creditFlag: true, row: whRow(), access: warehouseAccess });
     await expect(h.svc.confirm(h.call, body(over))).rejects.toThrow(BadRequestException);

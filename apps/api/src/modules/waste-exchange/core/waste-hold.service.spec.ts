@@ -373,3 +373,28 @@ describe('WasteHoldService.capUsage: phần mang dư của phiếu tự mang t�
     expect(pointsSql).toMatch(/ELSE\s+COALESCE\(r\."pointsAwarded", r\."estimatedPoints"\)/);
   });
 });
+
+describe('WasteHoldService: cờ received_credit bỏ trần điểm tháng cho phiếu tự mang tới (W424c)', () => {
+  const ON = { ...CFG, receivedCredit: true };
+  const capped = (blocks: { code: string }[]) => blocks.some((b) => b.code === 'POINTS_MONTH_CAP');
+
+  it('cờ BẬT + DROP_OFF: khách đã hết trần tháng (60.000/60.000) vẫn tạo/sửa được phiếu', async () => {
+    const p = setup({ usage: { pointsMonth: 60_000 } });
+    expect(capped((await p.svc.evaluate(p.tx, input(), ON)).blocks)).toBe(false);
+    const e = setup({ usage: { pointsMonth: 60_000 } });
+    expect(capped((await e.svc.evaluate(e.tx, input({ path: 'EDIT', existing }), ON)).blocks)).toBe(false);
+  });
+
+  it('cờ TẮT hoặc thiếu: DROP_OFF vẫn bị trần tháng như cũ', async () => {
+    for (const cfg of [CFG, { ...CFG, receivedCredit: false }]) {
+      const p = setup({ usage: { pointsMonth: 60_000 } });
+      expect(capped((await p.svc.evaluate(p.tx, input(), cfg)).blocks)).toBe(true);
+    }
+  });
+
+  it('cờ BẬT nhưng đường gửi (MAIL_IN): trần tháng vẫn áp', async () => {
+    const p = setup({ usage: { pointsMonth: 58_000 } });
+    const { blocks } = await p.svc.evaluate(p.tx, input({ method: 'MAIL_IN', pointId: null, lines: [{ itemId: 'carton', declaredQty: 12 }] }), ON);
+    expect(capped(blocks)).toBe(true);
+  });
+});
