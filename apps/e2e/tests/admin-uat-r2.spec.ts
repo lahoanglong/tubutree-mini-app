@@ -573,18 +573,24 @@ for (const frame of FRAMES) {
       await shot(page, 'tong-quan', 'the-so');
 
       // Đơn mới nhất: sáu đơn gần nhất trong DB (có thể gồm đơn của spec khác), mỗi dòng có mã, tiền đúng dạng, giờ-ngày VN.
-      const newest: { code: string; total: unknown; createdAt: Date }[] = await withDb((prisma) => prisma.order.findMany({ orderBy: { createdAt: 'desc' }, take: 6, select: { code: true, total: true, createdAt: true } }));
-      expect(newest).toHaveLength(6);
+      const newest: { code: string; total: unknown; createdAt: Date }[] = await withDb((prisma) => prisma.order.findMany({ orderBy: { createdAt: 'desc' }, take: 12, select: { code: true, total: true, createdAt: true } }));
+      expect(newest.length).toBeGreaterThanOrEqual(6);
       const rows = page.locator('table tbody tr');
       await expect(rows).toHaveCount(6);
+      // W550: spec khác chạy chung 2 worker có thể thêm đơn giữa lúc bảng dựng và lúc đọc DB, nên lấy 12 đơn mới nhất: mỗi dòng của bảng phải thuộc 12 đơn đó (đúng 6 dòng khớp),
+      // và mỗi dòng khớp phải đúng tiền, giờ-ngày và mốc seed.
+      let matched = 0;
       for (const o of newest) {
         const row = rows.filter({ hasText: o.code });
-        await expect(row, `đơn ${o.code} có trong bảng đơn mới nhất`).toHaveCount(1);
+        if ((await row.count()) === 0) continue;
+        matched += 1;
+        await expect(row, `đơn ${o.code} có đúng một dòng trong bảng đơn mới nhất`).toHaveCount(1);
         await expect(row).toContainText(vnd(Number(o.total)));
         await expect(row, `${o.code}: giờ-ngày theo giờ Việt Nam, không lệch theo múi giờ ${frame.tz}`).toContainText(vnClock(o.createdAt));
         const mine = ORDERS.find((x) => x.code === o.code);
         if (mine) await expect(row, `${o.code}: đúng mốc ${mine.at} giờ VN đã seed`).toContainText(shown(mine.day, mine.at));
       }
+      expect(matched, 'cả 6 dòng của bảng đơn mới nhất thuộc 12 đơn mới nhất trong DB').toBe(6);
       const wrapped = await page.evaluate(() => {
         const lines = (el: Element) => {
           const r = document.createRange();
