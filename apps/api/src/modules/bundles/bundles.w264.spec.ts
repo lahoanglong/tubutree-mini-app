@@ -79,6 +79,15 @@ describe('W264 bundle: cửa sổ [startAt, endAt) quanh 00:00 giờ VN 12/12', 
     const fp = await loadFlashFootprint({ flashSaleItem: { findMany } } as never, START_1312, ['p1']);
     expect([...fp.variationIds]).toEqual(['ok']);
   });
+
+  it('W418c: loadFlashFootprint bỏ suất giảm ngoài khung cấu hình (giỏ tính dòng thường nên không làm hụt bộ)', async () => {
+    const row = (variationId: string, flashPrice: number) => ({
+      variationId, flashPrice, soldCount: 0, quota: 10, variation: { productId: 'p1', salePrice: null, retailPrice: 100_000 },
+    });
+    const findMany = jest.fn().mockResolvedValue([row('ok', 85_000), row('tooDeep', 5_000), row('tooSmall', 99_000)]);
+    const fp = await loadFlashFootprint({ flashSaleItem: { findMany } } as never, START_1312, ['p1'], { minPct: 0.05, maxPct: 0.9 });
+    expect([...fp.variationIds]).toEqual(['ok']);
+  });
 });
 
 describe('W264 ComboService.computeWithGroups: giảm combo theo giờ VN, DB giả lọc đúng điều kiện bundleLiveWhere', () => {

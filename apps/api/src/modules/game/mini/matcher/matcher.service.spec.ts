@@ -187,6 +187,16 @@ describe('MatcherService: kết quả', () => {
     );
   });
 
+  it('W418c: suất Giờ vàng giảm quá khung cấu hình coi như không chạy, giá về giá thường', async () => {
+    const slug = 'nuoc-giat-do-lot-fuwa3e-500ml-3e76e4';
+    const { svc, catalog } = setup({ flash: [{ slug, flashPrice: 1 }] });
+    const p = catalog.find((x) => x.slug === slug)!;
+    const r = await svc.result(null, { answers: LAUNDRY_REFILL }, NOW);
+    const item = r.items.find((i) => i.slug === slug)!;
+    expect(item.flash).toBe(false);
+    expect(item.price).toBe(p.variations[0]!.salePrice ?? p.variations[0]!.retailPrice);
+  });
+
   it('giá đúng hàm giá thẻ, gồm Giờ vàng: suất rẻ hơn thắng, phân loại thêm vào giỏ là phân loại có suất', async () => {
     const slug = 'nuoc-giat-do-lot-fuwa3e-500ml-3e76e4';
     const { svc, catalog } = setup({ flash: [{ slug, flashPrice: 50_000 }] });

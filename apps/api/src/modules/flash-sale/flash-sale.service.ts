@@ -25,6 +25,7 @@ import { markCronSkipped, TrackCron } from '../../common/cron-run/track-cron';
 import { runExclusive } from '../../common/cron-leader/run-exclusive';
 import { publicImage } from '../../common/public-image';
 import { ACTIVE_FLASH_ORDER_BY, activeFlashWhere } from './flash-active';
+import { notifyAdmins } from '../../common/notify-admins';
 import { FLASH_MAX_DISCOUNT_DEFAULT, FLASH_MAX_DISCOUNT_KEY, flashHiddenReason, readFlashBounds, type FlashBounds } from './flash-hidden';
 import { markCardPricesChanged } from '../catalog/card-price-signal';
 import {
@@ -88,6 +89,8 @@ export interface FlashSlotItemDTO {
 // và CronLeader chỉ cho một instance chạy.
 /** Trần số món trả về của /flash-sales/upcoming (và khối trong /home): 2 ngày × ~6 khung × vài chục món vẫn nằm gọn, trước đây không có trần. */
 const UPCOMING_MAX_ITEMS = 200;
+/** Số suất bị ẩn báo admin tối đa mỗi lượt quét (phần còn lại báo ở lượt sau, vì mỗi suất chỉ báo một lần). */
+const HIDDEN_ALERT_MAX_PER_RUN = 20;
 /** Chặn số trang đọc khi nhiều món hết giảm liên tiếp: 10 × 200 = 2000 dòng đã vượt xa dữ liệu thật. */
 const UPCOMING_MAX_PAGES = 10;
 const STARTED_REMINDER_PAGE = 500;
@@ -232,9 +235,10 @@ export class FlashSaleService {
       ? Prisma.sql`LEFT JOIN flash_sale_purchases p ON p."flashSaleItemId" = i."id" AND p."userId" = ${userId}`
       : Prisma.empty;
     const rows = await this.prisma.$queryRaw<
-      { id: string; variationId: string; flashPrice: number; quota: number; soldCount: number; perUserLimit: number; endAt: Date; createdBy: string; bought: number }[]
+      { id: string; variationId: string; flashPrice: number; quota: number; soldCount: number; perUserLimit: number; endAt: Date; createdBy: string; bought: number; retailPrice: number; salePrice: number | null }[]
     >(Prisma.sql`
       SELECT i."id", i."variationId", i."flashPrice", i."quota", i."soldCount", i."perUserLimit", s."endAt", s."createdBy",
+        v."retailPrice", v."salePrice",
         ${boughtCol} AS "bought"
       FROM flash_sale_items i
       JOIN flash_sales s ON s."id" = i."flashSaleId"
@@ -243,7 +247,11 @@ export class FlashSaleService {
       WHERE i."variationId" IN (${Prisma.join(variationIds)})
         AND v."isActive" = true
         AND s."isActive" = true AND s."startAt" <= ${now} AND s."endAt" > ${now}`);
-    const items = rows.map(({ endAt, createdBy, ...it }) => ({ ...it, flashSale: { endAt, createdBy } }));
+    // Suất ngoài khung giảm cấu hình hoặc không còn rẻ hơn giá đang bán coi như không chạy: giỏ, đơn và đơn CTV tính giá thường, không trừ suất (W418c).
+    const bounds = await this.discountBounds();
+    const items = rows
+      .filter((it) => flashHiddenReason({ flashPrice: it.flashPrice, variation: { retailPrice: it.retailPrice, salePrice: it.salePrice } }, bounds) === null)
+      .map(({ endAt, createdBy, retailPrice: _r, salePrice: _s, ...it }) => ({ ...it, flashSale: { endAt, createdBy } }));
     // Người tạo đợt không mua giá flash của đợt mình (cùng luật mã giảm giá, isOwnStaffCoupon): nhân viên tự đặt giá rồi tự mua.
     // ADMIN được miễn như với mã giảm giá; chỉ tra vai trò khi người mua thật sự là người tạo một đợt đang xét.
     let ownSalesBlocked = false;
@@ -1326,6 +1334,48 @@ export class FlashSaleService {
       this.logger.error(`Nhắc giờ vàng gộp lỗi (user=${userId}, ${ids.length} nhắc): ${err instanceof Error ? err.message : err}`);
       await this.prisma.flashSaleReminder.updateMany({ where: { id: { in: ids }, notifiedAt: now }, data: { notifiedAt: null } }).catch(() => undefined);
       return false;
+    }
+  }
+
+  /**
+   * Cron mỗi 15 phút: suất của đợt đang bật, chưa kết thúc, mà giá đang bán đổi làm mức giảm ngoài khung cấu hình hoặc không còn rẻ hơn
+   * (giá nền đổi do đồng bộ Pancake, sửa tay, hoặc khung cấu hình đổi) bị ẩn khỏi khách ở mọi chỗ (W418c): báo admin, mỗi suất một lần
+   * (`dedupeKey` theo suất). Lỗi gửi của một suất không chặn suất sau.
+   */
+  @Cron('*/15 * * * *', { timeZone: CRON_TZ })
+  @TrackCron()
+  async notifyHiddenFlashItems(now: Date = new Date()): Promise<void> {
+    const bounds = await this.discountBounds();
+    const items = await this.prisma.flashSaleItem.findMany({
+      where: { flashSale: { isActive: true, endAt: { gt: now } } },
+      select: {
+        id: true,
+        flashPrice: true,
+        variation: { select: { retailPrice: true, salePrice: true, product: { select: { name: true } } } },
+        flashSale: { select: { title: true } },
+      },
+      orderBy: { id: 'asc' },
+      take: 2000,
+    });
+    let sent = 0;
+    for (const it of items) {
+      const reason = flashHiddenReason(it, bounds);
+      if (reason === null) continue;
+      if (sent >= HIDDEN_ALERT_MAX_PER_RUN) break;
+      sent++;
+      const standing = it.variation.salePrice ?? it.variation.retailPrice;
+      await notifyAdmins(
+        { prisma: this.prisma, notifications: this.notifications, logger: this.logger },
+        {
+          template: 'OPS_HEALTH_ALERT',
+          subject: `suất Giờ vàng ${it.id} bị ẩn`,
+          dedupeKey: `flash-hidden:${it.id}`,
+          data: () => ({
+            title: 'Suất Giờ vàng đang bị ẩn khỏi khách',
+            summary: `"${it.variation.product.name}" trong "${it.flashSale.title}": giá Giờ vàng ${vnd(it.flashPrice)} so với giá đang bán ${vnd(standing)}. ${reason} Sửa giá Giờ vàng hoặc gỡ suất.`,
+          }),
+        },
+      ).catch((err: unknown) => this.logger.warn(`Báo suất Giờ vàng bị ẩn ${it.id} lỗi: ${(err as Error).message}`));
     }
   }
 

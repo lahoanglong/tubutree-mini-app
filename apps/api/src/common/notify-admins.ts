@@ -3,7 +3,7 @@ import type { Prisma, PrismaClient } from '@prisma/client';
 
 /** Phần của NotificationsService mà helper cần (khai báo cấu trúc để common/ không import ngược module). */
 interface AdminNotifier {
-  notify(userId: string, templateCode: string, data: Record<string, string>): Promise<void>;
+  notify(userId: string, templateCode: string, data: Record<string, string>, opts?: { dedupeKey?: string }): Promise<void>;
 }
 
 export interface NotifyAdminsContext {
@@ -21,6 +21,8 @@ export interface AdminNotice {
   audience?: AdminAudience;
   /** Cụm mô tả sự việc, dùng trong log cảnh báo ("đại lý X đã chuyển khoản"). */
   subject: string;
+  /** Khoá chống trùng theo từng admin: cùng khoá thì mỗi admin chỉ nhận một lần (sự việc chỉ báo một lần, vd một suất Giờ vàng bị ẩn). */
+  dedupeKey?: string;
   /** Chạy song song với truy vấn admin; chỉ dùng khi có admin để báo. */
   data: () => Promise<Record<string, string>> | Record<string, string>;
 }
@@ -62,7 +64,9 @@ export async function notifyAdmins(ctx: NotifyAdminsContext, notice: AdminNotice
     logger.warn(`Không có tài khoản ADMIN nào để báo ${notice.subject}.`);
     return;
   }
-  const results = await Promise.allSettled(admins.map((a) => notifications.notify(a.id, notice.template, data)));
+  const results = await Promise.allSettled(admins.map((a) =>
+      notice.dedupeKey ? notifications.notify(a.id, notice.template, data, { dedupeKey: notice.dedupeKey }) : notifications.notify(a.id, notice.template, data),
+    ));
   const failed = results.filter((r) => r.status === 'rejected').length;
   if (failed > 0) logger.warn(`Báo admin ${notice.subject}: lỗi ${failed}/${admins.length}.`);
 }

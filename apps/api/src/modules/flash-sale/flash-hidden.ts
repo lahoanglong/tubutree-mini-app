@@ -36,3 +36,10 @@ export async function readFlashBounds(config: Pick<SystemConfigService, 'get'>):
     maxPct: await config.get<number>(FLASH_MAX_DISCOUNT_KEY, FLASH_MAX_DISCOUNT_DEFAULT),
   };
 }
+
+/** Khung mặc định khi nơi gọi không có SystemConfigService (test dựng tay, service @Optional): cùng giá trị mặc định của cấu hình. */
+export const DEFAULT_FLASH_BOUNDS: FlashBounds = { minPct: 0, maxPct: FLASH_MAX_DISCOUNT_DEFAULT };
+
+export async function readFlashBoundsOrDefault(config: Pick<SystemConfigService, 'get'> | undefined): Promise<FlashBounds> {
+  return config ? readFlashBounds(config) : DEFAULT_FLASH_BOUNDS;
+}
