@@ -533,7 +533,7 @@ export const SHOP_COPY: Record<string, string> = {
   'checkout.pickup.progress': 'Dự kiến {points} / {min} điểm',
   'checkout.pickup.kgTitle': 'Số kg gửi lại',
   'checkout.pickup.kgChip': '{n} kg',
-  'checkout.pickup.kgNote': 'Bưu tá Best Express giao đơn mới và nhận gói rác đã bọc (tối đa {max} kg theo kiện mua). Điểm Xanh cộng sau khi kho kiểm.',
+  'checkout.pickup.kgNote': 'Bưu tá Best Express giao đơn mới và nhận gói đồ tái chế đã bọc (tối đa {max} kg theo kiện mua). Điểm Xanh cộng sau khi kho kiểm.',
   'checkout.pickup.done': 'Xong',
   'checkout.pickup.needItems': 'Chọn ít nhất một món rác',
   'checkout.pickup.needPoints': 'Còn thiếu {points} điểm',

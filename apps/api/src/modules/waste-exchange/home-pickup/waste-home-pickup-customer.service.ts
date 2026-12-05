@@ -277,6 +277,7 @@ export class WasteHomePickupCustomerService {
       customerMonthlyCapPoints: snap.customerMonthlyCapPoints,
       maxOpenRequests: snap.maxOpenRequests,
       requestHoldDays: snap.requestHoldDays,
+      receivedCredit: snap.receivedCredit === true,
     };
   }
 

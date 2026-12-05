@@ -87,6 +87,7 @@ export class WasteRequestsService {
       customerMonthlyCapPoints: snap.customerMonthlyCapPoints,
       maxOpenRequests: snap.maxOpenRequests,
       requestHoldDays: snap.requestHoldDays,
+      receivedCredit: snap.receivedCredit === true,
     };
     if (body.method === 'PICKUP') holdCfg.lanePickup = (await computeWastePublicFlags(this.systemConfig)).pickup;
     for (let attempt = 0; ; attempt++) {
@@ -123,6 +124,7 @@ export class WasteRequestsService {
       customerMonthlyCapPoints: snap.customerMonthlyCapPoints,
       maxOpenRequests: snap.maxOpenRequests,
       requestHoldDays: snap.requestHoldDays,
+      receivedCredit: snap.receivedCredit === true,
     };
     return { holdCfg, rulesVersion: snap.rulesVersion };
   }
@@ -153,6 +155,7 @@ export class WasteRequestsService {
       customerMonthlyCapPoints: snap.customerMonthlyCapPoints,
       maxOpenRequests: snap.maxOpenRequests,
       requestHoldDays: snap.requestHoldDays,
+      receivedCredit: snap.receivedCredit === true,
     };
     await this.prisma.$transaction((tx) => this.editInTx(tx, userId, id, body, holdCfg));
     return this.loadDetail(this.prisma, userId, id);

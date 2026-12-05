@@ -120,7 +120,7 @@ describe('WasteAdminRequestsService.reopen', () => {
         lines: [{ itemId: 'wi-carton', declaredQty: 10 }],
         existing: { id: 'r1', pointId: 'wh', capDayKey: '2026-10-01', capMonthKey: '2026-10' },
       }),
-      CFG,
+      { ...CFG, receivedCredit: false },
     );
     const call = tx.wasteRequest.updateMany.mock.calls[0] as unknown as [{ where: object; data: object }];
     expect(call[0].where).toEqual({ id: 'r1', status: 'EXPIRED' });

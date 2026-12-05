@@ -4,7 +4,6 @@ import type { WasteDeskLookupDTO, WasteDeskPointDTO, WasteDeskRequestDTO, WasteP
 import { vnMonthKey } from '../../../common/vn-time';
 import { PrismaService } from '../../../prisma/prisma.service';
 import { SystemConfigService } from '../../system-config/system-config.service';
-import { WasteHoldService } from '../core/waste-hold.service';
 import { lockPoint } from '../catalog/waste-admin-points.service';
 import { WasteAccessService, type WastePointAccess } from '../core/waste-access.service';
 import { WasteConfigService, type WasteConfigSnapshot } from '../core/waste-config.service';
@@ -30,7 +29,6 @@ export class WasteDeskService {
     private readonly config: WasteConfigService,
     private readonly access: WasteAccessService,
     private readonly systemConfig: SystemConfigService,
-    private readonly hold: WasteHoldService,
   ) {}
 
   async points(userId: string): Promise<WasteDeskPointDTO[]> {
@@ -47,7 +45,7 @@ export class WasteDeskService {
     const now = new Date();
 
     if (WASTE_LOOKUP_PATTERN.test(norm)) {
-      const found = norm.startsWith('TR-') ? await this.findRequest(norm, points, now, cfg) : await this.findGift(norm, points);
+      const found = norm.startsWith('TR-') ? await this.findRequest(norm, points, now) : await this.findGift(norm, points);
       if (found) return found;
     }
 
@@ -125,7 +123,7 @@ export class WasteDeskService {
     return out;
   }
 
-  private async findRequest(norm: string, points: WastePointAccess[], now: Date, cfg: WasteConfigSnapshot): Promise<WasteDeskLookupDTO | null> {
+  private async findRequest(norm: string, points: WastePointAccess[], now: Date): Promise<WasteDeskLookupDTO | null> {
     const req = await this.prisma.wasteRequest.findUnique({
       where: { code: norm },
       include: {
@@ -144,7 +142,7 @@ export class WasteDeskService {
     if (!visible) return null;
 
     const who = customerView(req.user, false);
-    const receivedCredit = await this.receivedCreditFor(req, points, cfg);
+    const receivedCredit = await this.receivedCreditFor(req, points);
     return {
       type: 'REQUEST',
       request: {
@@ -175,23 +173,18 @@ export class WasteDeskService {
 
   /** Dữ liệu để quầy nhận quá số khai / thêm món (W424): chỉ khi cờ bật và khách tự mang tới, yêu cầu còn mở. */
   private async receivedCreditFor(
-    req: { id: string; method: string; status: string; pointId: string; userId: string; capDayKey: string; capMonthKey: string; lines: { itemId: string }[] },
+    req: { method: string; status: string; pointId: string; lines: { itemId: string }[] },
     points: WastePointAccess[],
-    cfg: WasteConfigSnapshot,
   ): Promise<WasteDeskRequestDTO['receivedCredit']> {
     if (req.method !== 'DROP_OFF' || req.status !== 'OPEN') return undefined;
     if ((await this.systemConfig.get<unknown>(WASTE_RECEIVED_CREDIT_KEY, false)) !== true) return undefined;
     const partner = points.find((p) => p.pointId === req.pointId)?.kind === 'PARTNER';
-    const [usage, items] = await Promise.all([
-      this.hold.capUsage(this.prisma, req.userId, req.capDayKey, req.capMonthKey, req.id),
-      this.prisma.wasteItem.findMany({
-        where: { status: 'ACTIVE', id: { notIn: req.lines.map((l) => l.itemId) }, ...(partner ? { warehouseOnly: false, pointLinks: { some: { pointId: req.pointId } } } : {}) },
-        orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }],
-        select: { id: true, name: true, unitLabel: true, unitsPerPoint: true, pointsPerGroup: true, hazardous: true },
-      }),
-    ]);
+    const items = await this.prisma.wasteItem.findMany({
+      where: { status: 'ACTIVE', id: { notIn: req.lines.map((l) => l.itemId) }, ...(partner ? { warehouseOnly: false, pointLinks: { some: { pointId: req.pointId } } } : {}) },
+      orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }],
+      select: { id: true, name: true, unitLabel: true, unitsPerPoint: true, pointsPerGroup: true, hazardous: true },
+    });
     return {
-      monthPointsLeft: Math.max(0, cfg.customerMonthlyCapPoints - usage.pointsMonth),
       addable: items.map(({ id, name, ...i }) => ({ itemId: id, itemName: name, ...i })),
     };
   }

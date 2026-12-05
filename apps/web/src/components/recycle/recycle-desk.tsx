@@ -337,8 +337,7 @@ function DeskBody({ points }: { points: WasteDeskPointDTO[] }) {
   const extras = credit ? credit.addable.filter((a) => extraIds.includes(a.itemId)) : [];
   const unadded = credit ? credit.addable.filter((a) => !extraIds.includes(a.itemId)) : [];
   const counted = request ? [...request.lines, ...extras] : [];
-  const uncapped = deskPreviewPoints(counted, received, counted.map((l) => l.itemId));
-  const preview = credit ? Math.min(uncapped, credit.monthPointsLeft) : uncapped;
+  const preview = deskPreviewPoints(counted, received, counted.map((l) => l.itemId));
   const search = () => {
     const norm = normalizeWasteLookupCode(code);
     if (norm === '' || deskBusy.current) return;
@@ -500,10 +499,10 @@ function DeskBody({ points }: { points: WasteDeskPointDTO[] }) {
 
               {!readOnly && credit && (
                 <div className="flex flex-col gap-2">
-                  <p className="text-sm text-stone-600">Nhận nhiều hơn số khai vẫn cộng theo số thực nhận</p>
+                  <p className="text-sm text-stone-600">Nhận nhiều hơn số khai vẫn cộng theo số thực nhận.</p>
                   {extras.map((a) => (
                     <div key={a.itemId} data-line className="flex flex-col gap-1.5">
-                      <p className="text-base font-semibold text-stone-900">{a.itemName}</p>
+                      <p className="text-base max-md:text-[length:var(--type-body-md-size)] max-md:leading-[var(--type-body-md-lh)] font-semibold text-stone-900">{a.itemName}</p>
                       <p className="text-sm text-stone-600">{`Khách không khai · đếm theo ${a.unitLabel}`}</p>
                       {a.hazardous && HAZARDOUS_DESK_NOTES.map((t) => <p key={t} className="text-sm text-danger-fg">{t}</p>)}
                       <QuantitySelector
@@ -549,9 +548,6 @@ function DeskBody({ points }: { points: WasteDeskPointDTO[] }) {
                     summary={
                       <div className="flex flex-col gap-0.5">
                         <p className="text-base max-md:text-[length:var(--type-body-md-size)] max-md:leading-[var(--type-body-md-lh)] font-semibold text-stone-900">{`Điểm Tubu sẽ cộng cho khách: ${formatPoints(preview)}`}</p>
-                        {credit && uncapped > credit.monthPointsLeft && (
-                          <p className="text-sm text-stone-600">{`Tháng này khách chỉ nhận thêm tối đa ${formatPoints(credit.monthPointsLeft)}, phần vượt không cộng.`}</p>
-                        )}
                         {missingReason && <p className="text-sm text-stone-600">Chọn lý do cho món nhận thiếu để xác nhận</p>}
                       </div>
                     }

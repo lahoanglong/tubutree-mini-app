@@ -18,6 +18,8 @@ export function checkCaps(a: {
   estimatedPoints: number;
   monthlyCapPoints: number;
   checkDay: boolean;
+  /** Phiếu khách tự mang tới khi cờ received_credit bật: điểm cộng theo số thực nhận nên không áp trần điểm tháng (chủ chọn Bỏ trần). */
+  skipMonthPoints?: boolean;
 }): WasteCapViolation[] {
   const out: WasteCapViolation[] = [];
   const over = (kind: 'ITEM_DAY_CAP' | 'ITEM_MONTH_CAP', cap: (i: WasteCapItem) => number | null, used: Map<string, number>) => {
@@ -32,6 +34,6 @@ export function checkCaps(a: {
   if (a.checkDay) over('ITEM_DAY_CAP', (i) => i.dailyCapQty, a.usage.itemDay);
   over('ITEM_MONTH_CAP', (i) => i.monthlyCapQty, a.usage.itemMonth);
   const pointsLeft = Math.max(0, a.monthlyCapPoints - a.usage.pointsMonth);
-  if (a.estimatedPoints > pointsLeft) out.push({ code: 'POINTS_MONTH_CAP', remaining: pointsLeft });
+  if (!a.skipMonthPoints && a.estimatedPoints > pointsLeft) out.push({ code: 'POINTS_MONTH_CAP', remaining: pointsLeft });
   return out;
 }

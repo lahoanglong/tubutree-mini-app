@@ -3,7 +3,7 @@ import { formatVnDate } from '../../../common/vn-time';
 import { WasteHoldService, type WasteCapUsage, type WasteHoldInput } from './waste-hold.service';
 
 const NOW = new Date('2026-10-17T03:00:00.000Z');
-const CFG = { laneDropoff: true, laneMailin: true, lanePickup: true, mailinMinPoints: 15_000, pickupMinPoints: 10_000, customerMonthlyCapPoints: 60_000, maxOpenRequests: 2, requestHoldDays: 7 };
+const CFG = { laneDropoff: true, laneMailin: true, lanePickup: true, mailinMinPoints: 15_000, pickupMinPoints: 10_000, customerMonthlyCapPoints: 60_000, maxOpenRequests: 2, requestHoldDays: 7, receivedCredit: false };
 const carton = { id: 'carton', code: 'CARTON', name: 'Thùng carton', unitLabel: 'thùng', unitsPerPoint: 1, pointsPerGroup: 1_000, dropsPerUnit: 2, gramsPerUnit: 300, dailyCapQty: 20, monthlyCapQty: 60, status: 'ACTIVE', hazardous: false, warehouseOnly: false };
 const milk = { ...carton, id: 'milk', code: 'MILK_CARTON', name: 'Vỏ hộp sữa', unitLabel: 'vỏ', unitsPerPoint: 5, dailyCapQty: null, monthlyCapQty: null, warehouseOnly: true };
 const battery = { ...carton, id: 'pin', code: 'PIN', name: 'Pin đã dùng', unitLabel: 'viên', status: 'COMING_SOON', hazardous: true };
@@ -352,5 +352,49 @@ describe('WasteHoldService, HOME_PICKUP (shipper lấy rác tận nhà) cùng lu
   it('không dính luật "mỗi khách một phiếu PICKUP chưa gắn đơn" (HOME_PICKUP không gắn vào đơn nào)', async () => {
     const { svc, tx } = setup({ usage: { pickupPendingCode: 'TR-AAAAA' } });
     await expect(svc.validateAndHold(tx, HP(), CFG)).resolves.toMatchObject({ pointId: 'wh' });
+  });
+});
+
+describe('WasteHoldService.capUsage: phần mang dư của phiếu tự mang tới không tính vào trần điểm tháng (W424b)', () => {
+  it('dòng điểm tháng kẹp điểm đã cộng của DROP_OFF ở mức điểm ước tính; đường khác giữ nguyên', async () => {
+    const sqls: string[] = [];
+    const db = {
+      $queryRaw: jest.fn(async (q: readonly string[]) => {
+        sqls.push(q.join(' ?'));
+        return sqls.length === 2 ? [{ points: 0 }] : [];
+      }),
+      wasteRequest: { count: jest.fn().mockResolvedValue(0), findFirst: jest.fn().mockResolvedValue(null) },
+    };
+    const svc = new WasteHoldService({} as never);
+    await svc.capUsage(db as never, 'u1', '2026-12-05', '2026-12');
+    const pointsSql = sqls[1]!;
+    expect(pointsSql).toMatch(/LEAST\(/);
+    expect(pointsSql).toContain('DROP_OFF');
+    expect(pointsSql).toMatch(/ELSE\s+COALESCE\(r\."pointsAwarded", r\."estimatedPoints"\)/);
+  });
+});
+
+describe('WasteHoldService: cờ received_credit bỏ trần điểm tháng cho phiếu tự mang tới (W424c)', () => {
+  const ON = { ...CFG, receivedCredit: true };
+  const capped = (blocks: { code: string }[]) => blocks.some((b) => b.code === 'POINTS_MONTH_CAP');
+
+  it('cờ BẬT + DROP_OFF: khách đã hết trần tháng (60.000/60.000) vẫn tạo/sửa được phiếu', async () => {
+    const p = setup({ usage: { pointsMonth: 60_000 } });
+    expect(capped((await p.svc.evaluate(p.tx, input(), ON)).blocks)).toBe(false);
+    const e = setup({ usage: { pointsMonth: 60_000 } });
+    expect(capped((await e.svc.evaluate(e.tx, input({ path: 'EDIT', existing }), ON)).blocks)).toBe(false);
+  });
+
+  it('cờ TẮT hoặc thiếu: DROP_OFF vẫn bị trần tháng như cũ', async () => {
+    for (const cfg of [CFG, { ...CFG, receivedCredit: false }]) {
+      const p = setup({ usage: { pointsMonth: 60_000 } });
+      expect(capped((await p.svc.evaluate(p.tx, input(), cfg)).blocks)).toBe(true);
+    }
+  });
+
+  it('cờ BẬT nhưng đường gửi (MAIL_IN): trần tháng vẫn áp', async () => {
+    const p = setup({ usage: { pointsMonth: 58_000 } });
+    const { blocks } = await p.svc.evaluate(p.tx, input({ method: 'MAIL_IN', pointId: null, lines: [{ itemId: 'carton', declaredQty: 12 }] }), ON);
+    expect(capped(blocks)).toBe(true);
   });
 });

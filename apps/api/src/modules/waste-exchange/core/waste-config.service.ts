@@ -3,6 +3,7 @@ import type { WasteAlertThresholds, WasteFeeTable } from '@tubutree/shared-types
 import { DEFAULT_POINT_EXPIRE_MONTHS, pointsExpiryFrom } from '../../loyalty/points-expiry-date';
 import { SystemConfigService } from '../../system-config/system-config.service';
 import { WASTE_CONFIG_KEYS, type WasteConfigKey } from '../waste-config.keys';
+import { WASTE_RECEIVED_CREDIT_KEY } from '../waste.constants';
 
 export interface WasteConfigSnapshot {
   enabled: boolean;
@@ -12,6 +13,8 @@ export interface WasteConfigSnapshot {
   mailinMinPoints: number;
   pickupMinPoints: number;
   customerMonthlyCapPoints: number;
+  /** Cờ `waste.received_credit_enabled` (chỉ boolean true): phiếu khách tự mang tới cộng theo số thực nhận, không áp trần điểm tháng. */
+  receivedCredit?: boolean;
   maxOpenRequests: number;
   requestHoldDays: number;
   pickupWaitDays: number;
@@ -65,7 +68,7 @@ export class WasteConfigService {
       enabled, laneDropoff, laneMailin, lanePickup, mailinMinPoints, pickupMinPoints, customerMonthlyCapPoints,
       maxOpenRequests, requestHoldDays, pickupWaitDays, inTransitReviewDays, mailinMaxWeightKg, mailinMaxEdgeCm,
       shortfallLockPct, shortfallLockStreak, staffDailyCapPoints, giftClaimDays, pointInactiveDays,
-      mailinFeeTable, alertThresholds, rulesText, rulesVersion, homePickupBankTransferEnabled, feePaymentTtlHours,
+      mailinFeeTable, alertThresholds, rulesText, rulesVersion, homePickupBankTransferEnabled, feePaymentTtlHours, receivedCredit,
     ] = await Promise.all([
       this.config.get<unknown>('waste.enabled', WASTE_CONFIG_KEYS['waste.enabled'].default),
       this.config.get<unknown>('waste.lane_dropoff_enabled', WASTE_CONFIG_KEYS['waste.lane_dropoff_enabled'].default),
@@ -91,6 +94,7 @@ export class WasteConfigService {
       this.config.get<unknown>('waste.rules_version', WASTE_CONFIG_KEYS['waste.rules_version'].default),
       this.config.get<unknown>('waste.home_pickup_bank_transfer_enabled', WASTE_CONFIG_KEYS['waste.home_pickup_bank_transfer_enabled'].default),
       this.config.get<unknown>('waste.fee_payment_ttl_hours', WASTE_CONFIG_KEYS['waste.fee_payment_ttl_hours'].default),
+      this.config.get<unknown>(WASTE_RECEIVED_CREDIT_KEY, false),
     ]);
 
     return {
@@ -118,6 +122,7 @@ export class WasteConfigService {
       rulesVersion: this.checked('waste.rules_version', rulesVersion, (v): v is string => typeof v === 'string' && v.trim() !== '' && v.length <= 32),
       homePickupBankTransferEnabled: this.bool('waste.home_pickup_bank_transfer_enabled', homePickupBankTransferEnabled),
       feePaymentTtlHours: this.int('waste.fee_payment_ttl_hours', feePaymentTtlHours),
+      receivedCredit: receivedCredit === true,
     };
   }
 

@@ -14,7 +14,7 @@ export type WasteHoldPath = 'CREATE' | 'EDIT' | 'REOPEN';
 export type WasteHoldConfig = Pick<
   WasteConfigSnapshot,
   'laneDropoff' | 'laneMailin' | 'lanePickup' | 'mailinMinPoints' | 'pickupMinPoints' | 'customerMonthlyCapPoints' | 'maxOpenRequests' | 'requestHoldDays'
->;
+> & { receivedCredit: boolean };
 export interface WasteHoldInput {
   path: WasteHoldPath;
   userId: string;
@@ -116,7 +116,10 @@ export class WasteHoldService {
         AND (${exclude}::text IS NULL OR r.id <> ${exclude}::text)
       GROUP BY l."itemId"`;
     const [points] = await db.$queryRaw<{ points: number }[]>`
-      SELECT COALESCE(SUM(COALESCE(r."pointsAwarded", r."estimatedPoints")), 0)::int AS points
+      -- Phiếu tự mang tới được cộng đủ theo số thực nhận (W424b): phần dư so với điểm ước tính không tính vào trần điểm tháng.
+      SELECT COALESCE(SUM(CASE WHEN r.method::text = 'DROP_OFF'
+        THEN LEAST(COALESCE(r."pointsAwarded", r."estimatedPoints"), r."estimatedPoints")
+        ELSE COALESCE(r."pointsAwarded", r."estimatedPoints") END), 0)::int AS points
       FROM waste_requests r
       WHERE r."userId" = ${userId} AND r.status::text IN (${statuses}) AND r."capMonthKey" = ${capMonthKey}
         AND (${exclude}::text IS NULL OR r.id <> ${exclude}::text)`;
@@ -278,6 +281,7 @@ export class WasteHoldService {
       estimatedPoints,
       monthlyCapPoints: cfg.customerMonthlyCapPoints,
       checkDay: method === 'DROP_OFF' && path !== 'REOPEN',
+      skipMonthPoints: method === 'DROP_OFF' && cfg.receivedCredit && cfg.laneDropoff,
     });
     for (const v of violations) {
       if (v.code === 'POINTS_MONTH_CAP') {

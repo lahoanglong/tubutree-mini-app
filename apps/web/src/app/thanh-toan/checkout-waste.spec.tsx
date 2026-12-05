@@ -156,7 +156,7 @@ describe('/thanh-toan — Đổi rác kèm đơn (W168)', () => {
   });
 
   it('máy chủ gửi weightNote thì tấm chọn món hiện đúng câu đó một lần; API cũ không gửi thì không có', async () => {
-    const note = 'Rác gửi kèm đơn không được nặng hơn kiện hàng bạn mua (tối đa 3 kg) để không bị tính thêm phí.';
+    const note = 'Đồ tái chế gửi kèm đơn không được nặng hơn kiện hàng bạn mua (tối đa 3 kg) để không bị tính thêm phí.';
     const plain = await openSheet(await mount());
     expect(plain.textContent).not.toContain('không bị tính thêm phí');
     mounted.forEach((x) => x.unmount());

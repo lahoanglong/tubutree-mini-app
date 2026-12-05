@@ -3184,8 +3184,8 @@ describe('CheckoutService — đổi rác kèm đơn: miễn phí giao, số kg 
 
     describe('W424: rác gửi kèm đơn không nặng hơn kiện mua (cờ waste.received_credit_enabled)', () => {
       const flag = (value: unknown) => ({ get: jest.fn(async (k: string, fb?: unknown) => (k === 'waste.received_credit_enabled' ? value : fb)) });
-      const NOTE = 'Rác gửi kèm đơn không được nặng hơn kiện hàng bạn mua (tối đa 2,4 kg) để không bị tính thêm phí.';
-      const HEAVY_REASON = 'Rác bạn khai nặng khoảng 3 kg, vượt mức tối đa 2,4 kg theo kiện hàng mua. Bạn bớt số lượng để không bị tính thêm phí nhé.';
+      const NOTE = 'Đồ tái chế gửi kèm đơn không được nặng hơn kiện hàng bạn mua (tối đa 2,4 kg) để không bị tính thêm phí.';
+      const HEAVY_REASON = 'Đồ tái chế bạn khai nặng khoảng 3 kg, vượt mức tối đa 2,4 kg theo kiện hàng mua. Bạn bớt số lượng để không bị tính thêm phí nhé.';
       const waste = (gramsPerUnit: number | null) => [{ id: 'w1', hazardous: false, gramsPerUnit }];
 
       it('cờ TẮT: không có weightNote, rác nặng hơn kiện vẫn đủ điều kiện như cũ', async () => {

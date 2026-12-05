@@ -19,13 +19,19 @@ const DEFAULTS = {
   customerMonthlyCapPoints: 60_000, maxOpenRequests: 2, requestHoldDays: 7, pickupWaitDays: 14, inTransitReviewDays: 30,
   mailinMaxWeightKg: 20, mailinMaxEdgeCm: 50, shortfallLockPct: 50, shortfallLockStreak: 2, staffDailyCapPoints: 1_000_000,
   giftClaimDays: 60, pointInactiveDays: 60, mailinFeeTable: FEE, alertThresholds: THRESHOLDS, rulesText: '', rulesVersion: '2026-10-17.1',
-  homePickupBankTransferEnabled: false, feePaymentTtlHours: 24,
+  homePickupBankTransferEnabled: false, feePaymentTtlHours: 24, receivedCredit: false,
 };
 
 describe('WasteConfigService.snapshot', () => {
   afterEach(() => jest.restoreAllMocks());
 
-  it('no stored rows -> the 22 defaults', async () => {
+  it('receivedCredit (W424c): chỉ boolean true mới bật; chuỗi "true" hay số 1 là tắt', async () => {
+    expect((await makeConfig({ 'waste.received_credit_enabled': true }).svc.snapshot()).receivedCredit).toBe(true);
+    expect((await makeConfig({ 'waste.received_credit_enabled': 'true' }).svc.snapshot()).receivedCredit).toBe(false);
+    expect((await makeConfig({ 'waste.received_credit_enabled': 1 }).svc.snapshot()).receivedCredit).toBe(false);
+  });
+
+  it('no stored rows -> the defaults', async () => {
     expect(await makeConfig().svc.snapshot()).toEqual(DEFAULTS);
   });
 
@@ -78,11 +84,14 @@ describe('WasteConfigService.snapshot', () => {
     expect(String(warn.mock.calls[0]![0])).toContain(key);
   });
 
-  it('reads each of the 22 keys once, with an inline string literal and the record default as fallback', async () => {
+  it('reads each registry key once (+ the received_credit flag), with an inline string literal and the record default as fallback', async () => {
     const { svc, get } = makeConfig();
     await svc.snapshot();
-    expect(get.mock.calls.map((c) => c[0]).sort()).toEqual(Object.keys(WASTE_CONFIG_KEYS).sort());
-    for (const [key, fb] of get.mock.calls) expect(fb).toEqual(WASTE_CONFIG_KEYS[key as keyof typeof WASTE_CONFIG_KEYS].default);
+    // Ngoài bảng khoá: cờ `waste.received_credit_enabled` (W424) đọc kèm để phiếu mang tới bỏ trần điểm tháng, mặc định tắt.
+    expect(get.mock.calls.map((c) => c[0]).sort()).toEqual([...Object.keys(WASTE_CONFIG_KEYS), 'waste.received_credit_enabled'].sort());
+    for (const [key, fb] of get.mock.calls) {
+      expect(fb).toEqual(key === 'waste.received_credit_enabled' ? false : WASTE_CONFIG_KEYS[key as keyof typeof WASTE_CONFIG_KEYS].default);
+    }
     const src = readFileSync(join(__dirname, 'waste-config.service.ts'), 'utf-8');
     const literals = [...src.matchAll(/\.get<unknown>\(\s*'(waste\.[a-z_]+)'/g)].map((m) => m[1]);
     expect([...new Set(literals)].sort()).toEqual(Object.keys(WASTE_CONFIG_KEYS).sort());

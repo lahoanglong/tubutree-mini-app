@@ -103,6 +103,6 @@ export function simplePickMinLines(
 /** Câu về cách tính điểm ở phiếu khách tự mang tới; `receivedCredit` do máy chủ báo theo từng phiếu. */
 export function dropOffCreditNote(receivedCredit: boolean | undefined): string {
   return receivedCredit
-    ? 'Điểm cộng sau khi điểm nhận đếm xong theo số thực nhận, kể cả bạn mang nhiều hơn số đã khai, tới hết trần điểm tháng'
+    ? 'Điểm cộng sau khi điểm nhận đếm xong theo số thực nhận, kể cả khi bạn mang nhiều hơn số đã khai.'
     : 'Điểm chỉ cộng sau khi điểm nhận đếm xong theo số thực nhận, không vượt số đã khai';
 }

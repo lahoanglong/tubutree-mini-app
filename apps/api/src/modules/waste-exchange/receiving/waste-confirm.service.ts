@@ -34,7 +34,6 @@ import { WasteNotifierService } from '../core/waste-notifier.service';
 import { WasteShipLockService } from '../core/waste-ship-lock.service';
 import { WASTE_RECEIVED_CREDIT_KEY, WASTE_REQUEST_POINTS_MAX } from '../waste.constants';
 import { lockWasteCustomer, lockWasteStaffCap } from '../waste-locks';
-import { WasteHoldService } from '../core/waste-hold.service';
 import { loadAdminRequestDetail } from './waste-admin-detail.mapper';
 import { validateConfirmLines, validateCreditLines, type WasteCreditLine, type WasteCreditRate } from './waste-confirm-lines';
 import { evaluateMatch, matchReasonText, type WasteMatchOutcome } from './waste-match';
@@ -101,7 +100,6 @@ export class WasteConfirmService {
     private readonly notifier: WasteNotifierService,
     private readonly shipLock: WasteShipLockService,
     private readonly analytics: AnalyticsEventsService,
-    private readonly hold: WasteHoldService,
   ) {}
 
   async confirm(call: WasteStaffCall, body: WasteConfirmRequest): Promise<WasteConfirmResultDTO> {
@@ -122,7 +120,7 @@ export class WasteConfirmService {
     let done: TxResult;
     try {
       done = await this.prisma.$transaction(async (tx): Promise<TxResult> => {
-        // Khoá khách TRƯỚC dòng yêu cầu: cùng thứ tự với đường khách sửa/tạo phiếu, ngược lại thì hai bên khoá chéo nhau.
+        // Khoá khách TRƯỚC dòng yêu cầu (cùng thứ tự với đường khách sửa/tạo phiếu, ngược lại hai bên khoá chéo nhau); cũng tuần tự hoá ghi điểm/hồ sơ game của khách.
         if (creditUserId !== null) await lockWasteCustomer(tx, creditUserId);
         const checked = await this.lockAndCheck(tx, call, body.match, 'CONFIRM', cfg);
         if (checked.replay) {
@@ -147,7 +145,6 @@ export class WasteConfirmService {
         const credit = creditUserId !== null && body.oneTap !== true;
         if (credit && req.userId !== creditUserId) throw new ConflictException(RETRY);
         let lines: WasteCreditLine[];
-        let monthCapTrimmed = 0;
         if (credit) {
           const extraIds = [...new Set(body.lines.map((b) => b.itemId).filter((i) => !storedLines.some((s) => s.itemId === i)))];
           const creditable = new Map<string, WasteCreditRate>();
@@ -161,15 +158,7 @@ export class WasteConfirmService {
             }
           }
           lines = validateCreditLines(storedLines, body.lines, creditable);
-          const usage = await this.hold.capUsage(tx, req.userId, req.capDayKey, req.capMonthKey, req.id);
-          const monthLeft = Math.max(0, cfg.customerMonthlyCapPoints - usage.pointsMonth);
-          let room = monthLeft;
-          lines = lines.map((l) => {
-            const pointsAwarded = Math.min(l.pointsAwarded, room);
-            room -= pointsAwarded;
-            monthCapTrimmed += l.pointsAwarded - pointsAwarded;
-            return { ...l, pointsAwarded };
-          });
+          // Khách tự mang tới: cộng đủ theo số thực nhận, KHÔNG áp trần điểm tháng của khách (chủ chọn Bỏ trần 05/12). Trần xác nhận của nhân viên và hạn mức điểm đại lý vẫn giữ ở dưới.
         } else {
           lines = validateConfirmLines(storedLines, body.lines).map((l) => ({ ...l, newLine: null }));
         }
@@ -286,7 +275,7 @@ export class WasteConfirmService {
             lines: lines.map(({ itemId, declaredQty, receivedQty, shortfallReason }) => ({ itemId, declaredQty, receivedQty, shortfallReason })),
             receivedWeightGrams: body.receivedWeightGrams ?? null,
             oneTap: body.oneTap === true,
-            ...(credit ? { receivedCredit: true, monthCapTrimmed } : {}),
+            ...(credit ? { receivedCredit: true } : {}),
           },
         });
 
