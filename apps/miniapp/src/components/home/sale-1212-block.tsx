@@ -4,7 +4,7 @@ import { comboView } from '@tubutree/app-core/commerce/bundle-combo';
 import { couponLabel } from '@tubutree/app-core/commerce/voucher';
 import { sale1212Query } from '@tubutree/app-core/queries/campaign';
 import { bundleKeys } from '@tubutree/app-core/queries/bundle';
-import { SALE_1212_COPY, sale1212View } from '@tubutree/app-core/sale-1212-view';
+import { SALE_1212_COPY, sale1212Title, sale1212View } from '@tubutree/app-core/sale-1212-view';
 import { coreHttp } from '../../services/core-http';
 import { getHomeCombos } from '../../services/bundle-api';
 import { copyText } from '../../utils/clipboard';
@@ -43,6 +43,7 @@ export function Sale1212Block({ combosShownAbove, shell }: { combosShownAbove: b
   const view = sale1212View(q.data, now);
   if (!view) return null;
   const coupon = view.coupon;
+  const title = sale1212Title(Date.now());
   const doCopy = async () => {
     if (!coupon) return;
     setCopy((await copyText(coupon.code)) ? 'copied' : 'failed');
@@ -51,11 +52,11 @@ export function Sale1212Block({ combosShownAbove, shell }: { combosShownAbove: b
     <div style={{ display: 'grid', gap: 'var(--space-stack-sm)' }} data-testid="sale1212-block">
       <section
         data-testid="sale1212"
-        aria-label={SALE_1212_COPY.title}
+        aria-label={title}
         style={{ margin: '0 var(--space-gutter)', padding: 'var(--space-stack-sm) var(--space-gutter)', background: 'var(--color-action-secondary-bg)', border: '1px solid var(--color-action-secondary-border)', borderRadius: 'var(--radius-card)' }}
       >
         <Heading variant="title-md" as="h2">
-          {SALE_1212_COPY.title}
+          {title}
         </Heading>
         <Text variant="body-sm" as="div" data-testid="sale1212-countdown">
           <Countdown endAt={new Date(view.endsAtMs).toISOString()} mode="text" tone="green" />

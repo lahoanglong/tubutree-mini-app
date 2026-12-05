@@ -6,6 +6,8 @@ import type { Sale1212 } from './api/campaign';
  */
 export const SALE_1212_COPY = {
   title: '12.12 Siêu ưu đãi',
+  /** Sau hết ngày 12/12 (giờ VN) khối còn hiện vì mã và combo kéo dài tới Tết: tiêu đề không được nói "12.12 Siêu ưu đãi" nữa. */
+  titleExtended: 'Ưu đãi 12.12 kéo dài đến Tết',
   countdownLead: 'Kết thúc sau',
   couponLead: 'Mã giảm giá đang dùng được',
   couponMinOrder: (amount: string) => `Cho đơn từ ${amount}`,
@@ -15,6 +17,14 @@ export const SALE_1212_COPY = {
   couponCopyFail: 'Không sao chép được. Bạn chọn mã rồi chép thủ công nhé.',
   units: { d: 'ngày', h: 'giờ', m: 'phút', s: 'giây' },
 } as const;
+
+/** Hết ngày 12/12/2026 giờ Việt Nam (23:59:59.999, tức 16:59:59.999 UTC). */
+export const SALE_1212_DAY_END_MS = Date.parse('2026-12-12T16:59:59.999Z');
+
+/** Tiêu đề khối theo mốc: tới hết 12/12 là "12.12 Siêu ưu đãi", sau đó là bản kéo dài tới Tết. `nowMs` hỏng thì giữ bản gốc. */
+export function sale1212Title(nowMs: number): string {
+  return Number.isFinite(nowMs) && nowMs > SALE_1212_DAY_END_MS ? SALE_1212_COPY.titleExtended : SALE_1212_COPY.title;
+}
 
 export interface Remaining {
   d: number;

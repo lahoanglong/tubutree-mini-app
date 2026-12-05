@@ -69,6 +69,24 @@ describe('CouponListing — bật hiện ở mục Nhận mã và đặt tên hi
     expect(onSave).not.toHaveBeenCalled();
   });
 
+  it('mã PUBLIC (mã chiến dịch): hộp chọn khoá nhưng ô Tên hiển thị SỬA ĐƯỢC, Lưu gửi title và listed false', () => {
+    const { box, onSave } = mount(coupon({ scope: 'PUBLIC', title: 'Mừng 12.12: giảm 50.000đ đơn từ 499.000đ' }));
+    expect(checkbox(box).disabled).toBe(true);
+    expect(titleField(box).disabled).toBe(false);
+    typeInto(titleField(box), 'Ưu đãi kéo dài đến Tết');
+    expect(saveBtn(box).disabled).toBe(false);
+    click(saveBtn(box));
+    expect(onSave).toHaveBeenCalledWith({ listed: false, title: 'Ưu đãi kéo dài đến Tết' });
+  });
+
+  it('mã thuộc lô thẻ in cũng sửa được tên; đang lưu thì ô tên khoá', () => {
+    const { box } = mount(coupon({ batch: 'LOT-1' }));
+    expect(titleField(box).disabled).toBe(false);
+    mounted.pop()!.unmount();
+    const { box: pendingBox } = mount(coupon({ scope: 'PUBLIC' }), true);
+    expect(titleField(pendingBox).disabled).toBe(true);
+  });
+
   it('mã CLAIM thường không có dòng giải thích', () => {
     const { box } = mount(coupon());
     expect(box.textContent).not.toContain('Chỉ mã nhận qua thẻ');

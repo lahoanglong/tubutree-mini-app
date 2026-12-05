@@ -27,6 +27,7 @@
     "price:audit": "tsx scripts/audit-price-hygiene.ts",
     "reviews:audit-match": "tsx scripts/audit-review-product-match.ts",
     "campaign:1212-tet": "tsx scripts/setup-campaign-1212-tet.ts",
+    "campaign:1212-titles": "tsx scripts/set-coupon-titles-1212.ts",
     "clips:import": "tsx scripts/import-shorts.ts",
     "go-live:check": "tsx scripts/go-live-check.ts"
   },
