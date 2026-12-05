@@ -123,7 +123,7 @@ describe('NotificationsService: đóng log ZNS kẹt vì job đã chết', () =>
   it('deliverZns: nhận log thì xoá tiền tố chờ đối soát ở cột error (chỉ log mang tiền tố)', async () => {
     const { svc, updateMany } = setup(1, { data: {} });
     (svc as unknown as { zns: unknown }).zns = { sendTemplate: jest.fn().mockResolvedValue({ ok: false, retryable: true, code: -1, reason: 'x' }) };
-    await svc.deliverZns({ notificationLogId: 'log-1', phone: '0900000000', templateId: 't', templateData: {} }, false).catch(() => undefined);
+    await svc.deliverZns({ notificationLogId: 'log-1', templateId: 't', templateData: {} }, false).catch(() => undefined);
     expect(updateMany).toHaveBeenCalledWith({ where: { id: 'log-1', error: { startsWith: ZNS_REVIEW_PREFIX } }, data: { error: null } });
   });
 });

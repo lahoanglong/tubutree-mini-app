@@ -140,7 +140,7 @@ describe('notify cap + restock alerts (real Postgres)', () => {
       const counters = await prisma.notificationProactiveCounter.findMany({ where: { userId: u.id } });
       expect(counters.map((c) => c.count)).toEqual([1]);
       // Job tới hạn của log đã nhường lượt (nếu gỡ job không được) không gọi Zalo.
-      const outcome = await notifications.deliverZns({ notificationLogId: social!.id, phone: u.phone!, templateId: 'zt-it', templateData: {} }, false);
+      const outcome = await notifications.deliverZns({ notificationLogId: social!.id, templateId: 'zt-it', templateData: {} }, false);
       expect(outcome).toBe('SKIPPED');
       expect(sendTemplate).not.toHaveBeenCalled();
       // Tin kém ưu tiên hơn tới sau không giành lại được lượt.

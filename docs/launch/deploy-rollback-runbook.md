@@ -1379,6 +1379,27 @@ Kỳ vọng: `api=healthy`, log có "No pending migrations to apply" và không 
 
 Bản đợt 29/10 trở đi: đọc mục 1.13 trước (quay image tách tài khoản khách vãng lai và làm Mini App bản mới lỗi đếm đơn).
 
+**Cảnh báo quay image xuống dưới bản w402b (job ZNS không còn mang số điện thoại).** Từ bản w402b, job `zns-send` ở hàng `notifications` chỉ có `notificationLogId`, `templateId`, `templateData`; worker mới tra số hiện tại của khách từ log. Image cũ lấy số từ `job.phone` và không kiểm tra: gặp job mới (không có số) thì Zalo từ chối số rỗng bằng lỗi vĩnh viễn, log đóng `FAILED` và tin của khách MẤT. Job nằm trong Redis thật sự: tin giữ tới hết giờ yên tĩnh (mặc định 21 đến 8 giờ) và tin đang chờ thử lại. Người gửi (`dispatchZns`) và worker cùng chạy trong container `api`, nên không có cách "chỉ dừng xếp job mới" mà vẫn xả hàng: có hai đường.
+
+**Đường 1, xả hàng trước (khi chưa khẩn):** giữ API mới chạy cho tới khi ba lệnh dưới đều ra `0`. Ngoài giờ yên tĩnh hàng thường về 0 trong vài phút; trong giờ yên tĩnh tin mới còn nằm ở `delayed` tới sáng nên không về 0 được, khi đó dùng đường 2.
+
+```bash
+$DC exec -T redis redis-cli llen bull:notifications:wait
+$DC exec -T redis redis-cli zcard bull:notifications:delayed
+$DC exec -T redis redis-cli llen bull:notifications:active
+```
+
+**Đường 2, quay ngay và đối soát (ĐỌC/GHI PROD: cần chủ cho phép):**
+
+1. TRƯỚC khi bật image cũ (API đã dừng ở khối bên dưới), lưu danh sách log ZNS đang chờ làm mốc, kèm id. Cột `sentAt` là `timestamp` KHÔNG múi giờ, lưu UTC: ghi mốc `<giờ deploy w402b, UTC>` (giờ Việt Nam trừ 7), gõ kèm giờ `+07:00` sẽ bị bỏ qua và lệch 7 tiếng.
+
+```bash
+psqlq -c "SELECT id, \"userId\", \"templateCode\", status, \"sentAt\" FROM notification_logs WHERE channel = 'ZNS' AND status IN ('PENDING','RETRYING') AND \"sentAt\" >= '<giờ deploy w402b, UTC>' ORDER BY \"sentAt\"" > /root/zns-pending-before-rollback.txt
+```
+
+2. Sau khi image cũ chạy và hết giờ yên tĩnh, kiểm lại ĐÚNG các id đó, kể cả khi đã thành `FAILED` (image cũ đóng chúng `FAILED` với lỗi số điện thoại sai, nên truy vấn chỉ tìm PENDING/RETRYING sau rollback sẽ không thấy gì). Mọi log trong danh sách đã `FAILED` là tin mất.
+3. Với từng tin mất: chỉ gửi lại nếu còn giá trị (đơn, hoàn tiền); tin tiếp thị đã quá giờ thì bỏ. Log còn `PENDING` mà job `zns-<id>` đã mất mới được đóng `FAILED` kèm lý do (ghi PROD: cần chủ cho phép riêng); đừng đóng log mà job còn sống.
+
 Chỉ đúng khi image cũ khớp schema sau migrate (mục 7.0). Điều kiện 1 luôn BẮT BUỘC; điều kiện 2 chỉ khi `.pending-migrations` có migration đánh giá nhiều lần (nếu không thoả, sang 7.3):
 
 1. Danh sách chờ áp đã áp ở mục 5 bước 7 chỉ gồm tên trong danh sách tương thích image (`IMAGE_COMPATIBLE_MIGRATIONS` trong `apps/api/src/config/go-live/db-checks.ts`), không thêm cái nào khác:
