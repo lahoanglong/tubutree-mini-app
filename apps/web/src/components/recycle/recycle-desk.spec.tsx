@@ -1297,7 +1297,7 @@ describe('/doi-rac/quay: cộng theo số thực nhận (W424, máy chủ gửi 
     typeInto(qty(c, 'Thùng carton'), '20');
     await flush();
     expect(c.textContent).toContain('Điểm Tubu sẽ cộng cho khách: 8.000 điểm');
-    expect(c.textContent).toContain('Khách chỉ còn nhận được 8.000 điểm trong tháng này, phần vượt không cộng.');
+    expect(c.textContent).toContain('Tháng này khách chỉ nhận thêm tối đa 8.000 điểm, phần vượt không cộng.');
   });
 
   it('thêm món khách không khai: gửi dòng khai 0; món thêm để 0 thì không gửi', async () => {

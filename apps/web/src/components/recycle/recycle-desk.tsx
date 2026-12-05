@@ -503,7 +503,7 @@ function DeskBody({ points }: { points: WasteDeskPointDTO[] }) {
                   <p className="text-sm text-stone-600">Nhận nhiều hơn số khai vẫn cộng theo số thực nhận</p>
                   {extras.map((a) => (
                     <div key={a.itemId} data-line className="flex flex-col gap-1.5">
-                      <p className="text-base max-md:text-[length:var(--type-body-md-size)] max-md:leading-[var(--type-body-md-lh)] font-semibold text-stone-900">{a.itemName}</p>
+                      <p className="text-base font-semibold text-stone-900">{a.itemName}</p>
                       <p className="text-sm text-stone-600">{`Khách không khai · đếm theo ${a.unitLabel}`}</p>
                       {a.hazardous && HAZARDOUS_DESK_NOTES.map((t) => <p key={t} className="text-sm text-danger-fg">{t}</p>)}
                       <QuantitySelector
@@ -550,7 +550,7 @@ function DeskBody({ points }: { points: WasteDeskPointDTO[] }) {
                       <div className="flex flex-col gap-0.5">
                         <p className="text-base max-md:text-[length:var(--type-body-md-size)] max-md:leading-[var(--type-body-md-lh)] font-semibold text-stone-900">{`Điểm Tubu sẽ cộng cho khách: ${formatPoints(preview)}`}</p>
                         {credit && uncapped > credit.monthPointsLeft && (
-                          <p className="text-sm text-stone-600">{`Khách chỉ còn nhận được ${formatPoints(credit.monthPointsLeft)} trong tháng này, phần vượt không cộng.`}</p>
+                          <p className="text-sm text-stone-600">{`Tháng này khách chỉ nhận thêm tối đa ${formatPoints(credit.monthPointsLeft)}, phần vượt không cộng.`}</p>
                         )}
                         {missingReason && <p className="text-sm text-stone-600">Chọn lý do cho món nhận thiếu để xác nhận</p>}
                       </div>

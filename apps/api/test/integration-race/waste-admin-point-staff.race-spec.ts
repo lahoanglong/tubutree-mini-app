@@ -8,6 +8,7 @@ import { SystemConfigService } from '../../src/modules/system-config/system-conf
 import { WasteAccessService } from '../../src/modules/waste-exchange/core/waste-access.service';
 import { WasteConfigService } from '../../src/modules/waste-exchange/core/waste-config.service';
 import { WasteNotifierService } from '../../src/modules/waste-exchange/core/waste-notifier.service';
+import { WasteHoldService } from '../../src/modules/waste-exchange/core/waste-hold.service';
 import { WasteDeskService } from '../../src/modules/waste-exchange/receiving/waste-desk.service';
 import { WasteAdminPointsService } from '../../src/modules/waste-exchange/catalog/waste-admin-points.service';
 import { createUser, deleteItData, pinConfig, warmPool } from './helpers';
@@ -48,6 +49,7 @@ describe('waste-admin-point-staff race (real Postgres)', () => {
         WasteAccessService,
         WasteAdminPointsService,
         WasteDeskService,
+        WasteHoldService,
         { provide: WasteNotifierService, useValue: { perkReviewed: jest.fn() } },
       ],
     }).compile();

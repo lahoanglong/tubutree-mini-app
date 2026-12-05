@@ -99,11 +99,14 @@ describe('waste DB constraints (real Postgres)', () => {
 
     const [line] = await prisma.wasteRequestLine.findMany({ where: { requestId: mailin.id } });
     const setLine = (c: string) => setRow('waste_request_lines', line!.id, c);
-    await violates(setLine(`"receivedQty" = 4`), 'waste_request_lines_received_chk');
+    await setLine(`"receivedQty" = 4`);
     await violates(setLine(`"receivedQty" = -1`), 'waste_request_lines_received_chk');
     await setLine(`"receivedQty" = 3`);
     await setLine(`"receivedQty" = 0`);
     await violates(setLine(`"declaredQty" = 0`), 'waste_request_lines_declared_chk');
+    await setLine(`"declaredQty" = 0, "receivedQty" = 2`);
+    await violates(setLine(`"receivedQty" = NULL`), 'waste_request_lines_declared_chk');
+    await setLine(`"declaredQty" = 3, "receivedQty" = 0`);
 
     const partner = await createWastePoint(prisma, { kind: 'PARTNER' });
     reg.pointIds.push(partner.id);

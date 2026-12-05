@@ -103,9 +103,9 @@ export function checkStoryV2Completeness(input: StoryV2Input): StoryV2Check {
       }
     } else if (sc.kind === 'brand_origin') {
       const b = input.brand;
-      const has = (k: 'story' | 'origin' | 'storyImages') => (k === 'storyImages' ? (b?.storyImages ?? []).some((u) => typeof u === 'string' && u.startsWith('https://')) : str(b?.[k]) !== '');
+      const has = (k: 'story' | 'origin' | 'storyImages') => (k === 'storyImages' ? (b?.storyImages ?? []).some((u) => typeof u === 'string' && /^https:\/\//.test(u)) : str(b?.[k]) !== '');
       const lacking = sc.show.filter((k) => !has(k));
-      if (lacking.length > 0) needs.push({ code: 'brand_missing', level: 'review', message: `Cảnh thương hiệu: thiếu ${lacking.join(', ')} của nhãn hàng, cảnh sẽ không hiện. Chủ cung cấp nội dung.` });
+      if (lacking.length > 0) needs.push({ code: 'brand_missing', level: 'review', message: `Cảnh thương hiệu: thiếu ${lacking.join(', ')} của thương hiệu, cảnh sẽ không hiện. Chủ cung cấp nội dung.` });
     } else if (sc.kind === 'variant_arc' || sc.kind === 'ingredient_assembly' || sc.kind === 'hud_callouts') {
       needs.push({ code: 'v1_scene_unused', level: 'review', message: `Cảnh ${sc.kind} (v1) nằm trong cấu hình v2 nhưng bộ vẽ v2 không vẽ. Bỏ khỏi cấu hình hoặc chuyển sang cảnh v2.` });
     }

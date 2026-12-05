@@ -88,7 +88,7 @@ export function simplePickMinLines(
       min === 0
         ? 'không có mức tối thiểu'
         : !reachable
-          ? `tối thiểu ${fmt(min)} điểm, nhưng tháng này bạn chỉ còn nhận được tối đa ${fmt(left!)} điểm nên chưa đủ`
+          ? `tối thiểu ${fmt(min)} điểm, nhưng tháng này bạn chỉ nhận thêm tối đa ${fmt(left!)} điểm nên chưa đủ`
           : `tối thiểu ${fmt(min)} điểm${missing ? `, còn thiếu ${fmt(missing)} điểm` : ''}`;
     return { method, min, missing, reachable, text: `${label}: ${tail}` };
   };

@@ -1112,6 +1112,12 @@
       "name": "WasteStepStrip",
       "miniapp": "apps/miniapp/src/components/waste-steps.tsx",
       "web": "apps/web/src/components/recycle/waste-steps.tsx",
+      "propsDiff": {
+        "webOnly": [
+          "guide"
+        ],
+        "reason": "hướng dẫn "Tubu thu gom những loại này" (cờ `waste.collect_guide_enabled`, mặc định tắt) mới làm ở web; Mini chưa có, chờ đợt Mini sau"
+      },
       "screens": [
         "/recycle"
       ]
@@ -1126,9 +1132,10 @@
           "onFullRules"
         ],
         "webOnly": [
+          "guide",
           "rulesHref"
         ],
-        "reason": "lối sang trang Thể lệ chương trình: Mini đóng sheet rồi điều hướng bằng router zmp (`onFullRules`), web dùng `Link` tới đường dẫn (`rulesHref`)"
+        "reason": "lối sang trang Thể lệ chương trình: Mini đóng sheet rồi điều hướng bằng router zmp (`onFullRules`), web dùng `Link` tới đường dẫn (`rulesHref`); `guide`: hướng dẫn "Tubu thu gom những loại này" (cờ `waste.collect_guide_enabled`, mặc định tắt) mới làm ở web; Mini chưa có, chờ đợt Mini sau"
       },
       "screens": [
         "/recycle"

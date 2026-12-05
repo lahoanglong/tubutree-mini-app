@@ -94,7 +94,7 @@ describe('simplePickMinLines (mức tối thiểu điểm theo me.thresholds)', 
   });
   it('trần điểm tháng thấp hơn mức tối thiểu: nói rõ tháng này chỉ còn nhận tối đa Y điểm, không bảo "còn thiếu" vô nghĩa', () => {
     const lines = simplePickMinLines(5_000, th, fmt, undefined, undefined, 4_000);
-    expect(lines[0]!.text).toBe('Gửi về kho Tubu HCM: tối thiểu 15.000 điểm, nhưng tháng này bạn chỉ còn nhận được tối đa 4.000 điểm nên chưa đủ');
+    expect(lines[0]!.text).toBe('Gửi về kho Tubu HCM: tối thiểu 15.000 điểm, nhưng tháng này bạn chỉ nhận thêm tối đa 4.000 điểm nên chưa đủ');
     expect(lines[0]).toMatchObject({ missing: 11_000, reachable: false });
     expect(lines[1]!.text).toBe('Thu kèm đơn mua hoặc Shipper lấy tận nhà: tối thiểu 3.000 điểm');
     expect(lines[2]!.text).toBe('Mang tới điểm nhận: không có mức tối thiểu');

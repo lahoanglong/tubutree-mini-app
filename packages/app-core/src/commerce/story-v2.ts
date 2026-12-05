@@ -86,7 +86,7 @@ export function resolveStoryV2(input: ResolveStoryV2Input): StoryV2View | null {
       const out: { kind: 'brand_origin'; story?: string; origin?: string; storyImages?: string[] } = { kind: 'brand_origin' };
       const story = sc.show.includes('story') ? text(b.story) : undefined;
       const origin = sc.show.includes('origin') ? text(b.origin) : undefined;
-      const images = sc.show.includes('storyImages') ? (b.storyImages ?? []).filter((u): u is string => typeof u === 'string' && u.startsWith('https://')) : [];
+      const images = sc.show.includes('storyImages') ? (b.storyImages ?? []).filter((u): u is string => typeof u === 'string' && /^https:\/\//.test(u)) : [];
       if (story) out.story = story;
       if (origin) out.origin = origin;
       if (images.length > 0) out.storyImages = images;
