@@ -31,11 +31,11 @@ export function PdpRefillOfferBlock({ view: serverView, blocked = false, trackSh
   const { flash } = useRunningFlash();
   const flashWithAllowance = useFlashAllowance(flash, [serverView.variationId]);
   const lines = phase === 'guest' && guestFlag.enabled ? guestLines : cartLines;
-  // Giá Giờ vàng chỉ khi biết cả giỏ và suất của khách (đang tải, lỗi hoặc phiên chưa rõ = chưa biết). Giỏ đã biết mà suất chưa: vẫn ghi số giỏ tăng khi đã vượt suất theo danh sách
-  // (danh sách không bao giờ ít hơn suất thật), để thẻ sai về phía cao chứ không hứa giá thấp.
-  const cartKnown = phase === 'guest' || (phase === 'authenticated' && cartQuery.isSuccess);
+  // Giá Giờ vàng chỉ khi biết cả giỏ và suất của khách (đang tải, lỗi hoặc phiên chưa rõ = chưa biết). Giỏ đã biết mà suất chưa: ghi trường hợp xấu nhất khi giỏ đã có gói (cả dòng về giá thường).
+  // Giỏ chưa biết (đang tải hoặc lỗi): thẻ ghi giá thường, có thể thấp hơn số tiền thật nếu giỏ đã có gói; chỉ xảy ra khi truy vấn giỏ lỗi hoặc chưa về.
+  const cartKnown = (phase === 'guest' && !guestFlag.pending) || (phase === 'authenticated' && cartQuery.isSuccess);
   const allowanceKnown = useFlashAllowanceKnown(flash, [serverView.variationId]) && phase !== 'loading' && phase !== 'unavailable';
-  const line = cartKnown ? refillFlashLine(serverView, flashWithAllowance, inCartQuantity(lines, serverView.variationId)) : null;
+  const line = cartKnown ? refillFlashLine(serverView, flashWithAllowance, inCartQuantity(lines, serverView.variationId), allowanceKnown) : null;
   const view = refillCardView(serverView, allowanceKnown ? (line?.price ?? null) : null, line?.over ?? null);
   const refill = useRefillOfferAdd('pdp', ['refill-pairs', 'public', view.productId], { onRejected: () => router.refresh() });
   const onAdd = () => {

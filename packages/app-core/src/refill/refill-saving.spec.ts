@@ -102,6 +102,17 @@ describe('pdpRefillOffer (thẻ so túi/can Refill ở trang chi tiết chai, m�
     expect(refillFlashLine(v, [{ ...list[0]!, quota: 5, soldCount: 4 }], 1).over?.total).toBe(890_000 * 2 - 690_000);
   });
 
+  it('refillFlashLine suất chưa biết: giỏ có gói đang giá Giờ vàng thì ghi trường hợp xấu nhất (cả dòng giá thường), giỏ trống thì không có over', () => {
+    const v = { variationId: 'v-refill', price: 890_000 };
+    const list = [{ productSlug: 's', variationId: 'v-refill', flashPrice: 690_000, retailPrice: 890_000, perUserLimit: 3 }];
+    const worst = refillFlashLine(v, list, 1, false);
+    expect(worst.price).toBeNull();
+    expect(worst.over).toEqual({ total: 890_000 * 2 - 690_000, note: 'Giỏ đã có 1. Thêm 1 thì cả 2 sản phẩm tính giá thường.' });
+    expect(refillFlashLine(v, list, 0, false)).toEqual({ price: 690_000, over: null });
+    expect(refillFlashLine(v, [], 2, false)).toEqual({ price: null, over: null });
+    expect(refillFlashLine(v, list, 1, true)).toEqual({ price: 690_000, over: null });
+  });
+
   it('chai đang Giờ vàng: vẫn mời chọn Refill nhưng không nêu số tiết kiệm hay số chai (giá khách thấy thấp hơn giá dùng để tính)', () => {
     const o = pdpRefillOffer(bottle, offer(), { flash: true });
     expect(o).toEqual(expect.objectContaining({ title: 'Chọn túi Refill 10L', meta: '890.000đ', comparison: null }));

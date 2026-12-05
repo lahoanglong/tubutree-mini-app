@@ -177,9 +177,19 @@ export function refillFlashLine(
   pack: { variationId: string; price: number },
   flash: readonly FlashPriceItem[],
   inCart: number,
+  allowanceKnown = true,
 ): { price: number | null; over: RefillOverLimit | null } {
   const line = variationLinePreview({ id: pack.variationId, retailPrice: pack.price }, flash, 1, inCart);
-  if (line.pricing.isFlash && !line.overLimit) return { price: line.pricing.price, over: null };
+  if (line.pricing.isFlash && !line.overLimit) {
+    // Suất của khách chưa biết mà giỏ đã có gói đang giá Giờ vàng: suất thật có thể đúng bằng số đang có, nên ghi trường hợp xấu nhất (cả dòng về giá thường), không hứa giá thấp.
+    if (!allowanceKnown && line.inCart > 0) {
+      const n = line.inCart;
+      const total = pack.price * (n + 1) - line.pricing.price * n;
+      const note = overLimitNote({ overLimit: true, allowance: n, allowanceBy: 'perUser', inCart: n, lineQuantity: n + 1 }, 1);
+      return { price: null, over: note ? { total, note } : null };
+    }
+    return { price: line.pricing.price, over: null };
+  }
   const note = line.pricing.isFlash && line.overLimit && line.inCart > 0 && line.allowance !== null && line.inCart <= line.allowance ? overLimitNote(line, 1) : null;
   return { price: null, over: note ? { total: line.total, note } : null };
 }

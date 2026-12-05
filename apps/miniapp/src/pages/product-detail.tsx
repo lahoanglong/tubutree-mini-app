@@ -735,11 +735,12 @@ export default function ProductDetailPage() {
   const refillPair = refillPairQ.data?.[p.id];
   const packFlashPrice = refillPair ? runningFlash(flashQ.data).find((f) => f.variationId === refillPair.variationId)?.flashPrice : undefined;
   const refillBase = unavailable ? null : pdpRefillOffer({ name: p.name, price: p.salePrice ?? p.basePrice }, refillPair, { flash: bottleOnFlash, packFlashPrice });
-  // Giá Giờ vàng chỉ khi biết cả giỏ và suất của khách (đang tải, lỗi hoặc phiên chưa rõ = chưa biết). Giỏ đã biết mà suất chưa: vẫn ghi số giỏ tăng khi đã vượt suất theo danh sách
-  // (danh sách không bao giờ ít hơn suất thật), để thẻ sai về phía cao chứ không hứa giá thấp.
+  // Giá Giờ vàng chỉ khi biết cả giỏ và suất của khách (đang tải, lỗi hoặc phiên chưa rõ = chưa biết). Giỏ đã biết mà suất chưa: ghi trường hợp xấu nhất khi giỏ đã có gói (cả dòng về giá thường).
+  // Giỏ chưa biết (đang tải hoặc lỗi): thẻ ghi giá thường, có thể thấp hơn số tiền thật nếu giỏ đã có gói; chỉ xảy ra khi truy vấn giỏ lỗi hoặc chưa về.
   const refillCartKnown = status === 'authenticated' ? cart.isSuccess : status === 'idle';
-  const refillLine = refillBase && refillCartKnown ? refillFlashLine(refillBase, packFlashWithAllowance, inCartQuantity(cartLines, refillBase.variationId)) : null;
-  const refillOffer = refillBase ? refillCardView(refillBase, packAllowanceKnown && (status === 'authenticated' || status === 'idle') ? (refillLine?.price ?? null) : null, refillLine?.over ?? null) : null;
+  const refillAllowanceKnown = packAllowanceKnown && (status === 'authenticated' || status === 'idle');
+  const refillLine = refillBase && refillCartKnown ? refillFlashLine(refillBase, packFlashWithAllowance, inCartQuantity(cartLines, refillBase.variationId), refillAllowanceKnown) : null;
+  const refillOffer = refillBase ? refillCardView(refillBase, refillAllowanceKnown ? (refillLine?.price ?? null) : null, refillLine?.over ?? null) : null;
   const buyModes = pdpBuyModes({ refill: refillOffer, subscribe: SUBSCRIPTIONS_IN_MINIAPP && !!selected && inStock && !retailOnly, subscribePct: subPct });
   const activeMode = pdpBuyModeOrRetail(buyModes, buyMode);
   const highlights = pdpHighlights({ benefit: benefitText, certifications: p.certifications, eco: ecoFactLines((p as { ecoFacts?: unknown }).ecoFacts, selected?.id) });
