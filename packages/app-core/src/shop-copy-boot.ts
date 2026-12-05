@@ -34,6 +34,12 @@ export const BOOT_COPY = {
   'flash.sheetBuyMerge': 'Mua ngay sẽ thanh toán cả {total} sản phẩm trong giỏ.',
   'flash.remind': 'Nhắc tôi',
   'flash.nextSlot': '{time} · {n} món sắp mở',
+  // Thẻ vào khu bán riêng (ZoneEntryCards ở Trang chủ nên nằm ở gói đầu)
+  'zone.food': 'Đồ ăn',
+  'zone.gifts': 'Quà tặng',
+  'zone.main': 'Tubu',
+  'zone.cardsLabel': 'Khu mua sắm',
+  'zone.cardSpoken': 'Vào khu {name}',
   // Bán chạy nhất
   'rank.title': 'Bán chạy nhất',
   // Kệ Bán chạy nhất khi chưa đủ số bán thật: chỉ món admin ghim ở tab Xếp kệ, không xếp hạng, không dòng thước đo.

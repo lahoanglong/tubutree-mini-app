@@ -1,5 +1,5 @@
 import { useNavigate } from 'zmp-ui';
-import { fillCopy } from '@tubutree/app-core/shop-copy';
+import { fillBootCopy } from '@tubutree/app-core/shop-copy-boot';
 import { usePublicConfig } from '../../hooks/use-public-config';
 import { haptic } from '../../utils/haptic';
 import { Text } from '../ui/text';
@@ -21,17 +21,17 @@ export function ZoneEntryCards({ withMain = false }: ZoneEntryCardsProps) {
   const zones = (cards ?? []).filter((c) => c.slug && c.key in COPY_KEY);
   if (zones.length === 0) return null;
   const entries = [
-    ...(withMain ? [{ id: 'main', label: fillCopy('zone.main'), to: '/browse' }] : []),
-    ...zones.map((c) => ({ id: c.key, label: fillCopy(COPY_KEY[c.key]), to: `/s/${encodeURIComponent(c.slug)}` })),
+    ...(withMain ? [{ id: 'main', label: fillBootCopy('zone.main'), to: '/browse' }] : []),
+    ...zones.map((c) => ({ id: c.key, label: fillBootCopy(COPY_KEY[c.key]), to: `/s/${encodeURIComponent(c.slug)}` })),
   ];
   return (
-    <nav aria-label={fillCopy('zone.cardsLabel')} data-zone-cards="" style={{ display: 'grid', gridTemplateColumns: `repeat(${entries.length}, minmax(0, 1fr))`, gap: 'var(--space-inline-sm)', padding: '0 var(--space-inset-page) var(--space-inset-card)' }}>
+    <nav aria-label={fillBootCopy('zone.cardsLabel')} data-zone-cards="" style={{ display: 'grid', gridTemplateColumns: `repeat(${entries.length}, minmax(0, 1fr))`, gap: 'var(--space-inline-sm)', padding: '0 var(--space-inset-page) var(--space-inset-card)' }}>
       {entries.map((e) => (
         <button
           key={e.id}
           type="button"
           className="tubu-press"
-          aria-label={fillCopy('zone.cardSpoken', { name: e.label })}
+          aria-label={fillBootCopy('zone.cardSpoken', { name: e.label })}
           onClick={() => {
             haptic('light');
             navigate(e.to);
