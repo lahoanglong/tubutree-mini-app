@@ -2,6 +2,7 @@ import { useMemo } from 'react';
 import { resolveStoryV2, type StoryBrandInput, type StorySceneV2View, type StoryStepView } from '@tubutree/app-core/commerce/story-v2';
 import { ecoFactText, hostOf } from '@tubutree/app-core/eco/fact-lines';
 import { ecoGrams } from '@tubutree/app-core/eco/facts';
+import { hideBrokenImage } from '@tubutree/app-core/image-fallback';
 import { fillCopy } from '@tubutree/app-core/shop-copy';
 import '../../css/story-v2.css';
 
@@ -78,7 +79,7 @@ function renderScene(sc: StorySceneV2View, i: number): React.ReactNode {
         <Block key={i} id="story2-brand" title={fillCopy('story2.brand')}>
           {sc.origin ? <p className="tubu-story2-text">{sc.origin}</p> : null}
           {sc.story ? <p className="tubu-story2-sub">{sc.story}</p> : null}
-          {sc.storyImages?.map((src) => <img key={src} src={src} alt="" loading="lazy" decoding="async" className="tubu-story2-img" />)}
+          {sc.storyImages?.map((src) => <img key={src} src={src} alt="" loading="lazy" decoding="async" className="tubu-story2-img" onError={hideBrokenImage} />)}
         </Block>
       );
     case 'process_timeline':

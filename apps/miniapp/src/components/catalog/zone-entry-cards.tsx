@@ -36,7 +36,7 @@ export function ZoneEntryCards({ withMain = false }: ZoneEntryCardsProps) {
             haptic('light');
             navigate(e.to);
           }}
-          style={{ minHeight: 'calc(var(--space-inset-page) * 3.5)', minWidth: 0, padding: 'var(--space-stack-sm) var(--space-stack-xs)', boxSizing: 'border-box', fontFamily: 'inherit', cursor: 'pointer', border: '1px solid var(--color-border-subtle, rgba(0,0,0,0.08))', borderRadius: 'var(--radius-control)', background: 'var(--color-bg-media)' }}
+          style={{ minHeight: 'calc(var(--space-inset-page) * 3.5)', minWidth: 0, padding: 'var(--space-stack-sm) var(--space-stack-xs)', boxSizing: 'border-box', fontFamily: 'inherit', cursor: 'pointer', border: '1px solid var(--color-border-subtle)', borderRadius: 'var(--radius-control)', background: 'var(--color-bg-media)' }}
         >
           <Text variant="caption">{e.label}</Text>
         </button>

@@ -15,7 +15,7 @@ describe('Giá thẻ có Giờ vàng khi sắp và lọc (real Postgres)', () =>
     await prisma.$connect();
     await warmPool(prisma);
     catalog = new CatalogService(prisma);
-    flash = new FlashSaleService(prisma, {} as never, {} as never, {} as never);
+    flash = new FlashSaleService(prisma, { get: async (_k: string, fallback: unknown) => fallback } as never, {} as never, {} as never);
   });
 
   afterAll(async () => {

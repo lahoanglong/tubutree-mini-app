@@ -157,7 +157,7 @@ test.describe('SEO organic (sitemap, robots, JSON-LD, FAQ)', () => {
     // Canonical mong đợi là NEXT_PUBLIC_SITE_URL của bản build (web-gate.sh không đặt nên là mặc định của lib/site.ts), không đọc lại từ
     // chính robots/sitemap. Bỏ redirects (DB gate không có sản phẩm WordPress cũ nên đích 404), img (ảnh seed trỏ host ngoài) và edge
     // (http trên localhost): ba nhóm đó chỉ có nghĩa trên host thật.
-    const canonical = new URL(process.env.NEXT_PUBLIC_SITE_URL || 'https://app.tubutree.com').origin;
+    const canonical = new URL(process.env.NEXT_PUBLIC_SITE_URL || 'https://tubutree.com').origin;
     const script = path.resolve(__dirname, '../../../scripts/cutover/verify-apex-cutover.mjs');
     const run = spawnSync(process.execPath, [script, '--base', baseURL!, '--canonical', canonical, '--skip', 'redirects,img,edge', '--json'], { encoding: 'utf8', timeout: 100_000 });
     const report = JSON.parse(run.stdout) as { findings: { check: string; level: string; message: string }[] };
