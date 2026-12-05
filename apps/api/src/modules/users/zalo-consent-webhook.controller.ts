@@ -1,10 +1,11 @@
-import { Body, Controller, Headers, HttpCode, HttpStatus, Logger, Post, UnauthorizedException } from '@nestjs/common';
+import { Body, Controller, Headers, HttpCode, HttpStatus, Inject, Logger, Optional, Post, UnauthorizedException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { SkipThrottle } from '@nestjs/throttler';
 import { createHash } from 'node:crypto';
 import { safeEqualStrings } from '../../common/safe-equal';
 import { Public } from '../../common/decorators/public.decorator';
 import type { Env } from '../../config/env.validation';
+import { CONSENT_REPLAY_STORE, CONSENT_REPLAY_TTL_MS, consentReplayKey, type ConsentReplayStore } from './consent-replay.store';
 import { UsersService } from './users.service';
 
 export const ZALO_REVOKE_CONSENT_EVENT = 'user.revoke.consent';
@@ -48,6 +49,8 @@ export class ZaloConsentWebhookController {
   constructor(
     private readonly users: UsersService,
     config: ConfigService<Env, true>,
+    // Không có kho (app dựng không hàng đợi, test cũ): chỉ còn lớp chặn theo ngày tạo tài khoản trong UsersService.
+    @Optional() @Inject(CONSENT_REPLAY_STORE) private readonly replay?: ConsentReplayStore,
   ) {
     this.apiKey = config.get('ZALO_OPEN_API_KEY', { infer: true });
     this.appIds = [config.get('ZALO_MINIAPP_ID', { infer: true }), config.get('ZALO_APP_ID', { infer: true })].filter((v): v is string => !!v);
@@ -77,7 +80,15 @@ export class ZaloConsentWebhookController {
     if (typeof zaloUserId !== 'string' || !ZALO_USER_ID.test(zaloUserId)) return reject('userId sai định dạng');
     if (this.appIds.length > 0 && (typeof appId !== 'string' || !this.appIds.includes(appId))) return reject('appId không khớp');
 
+    // Body đã ký xử lý rồi thì trả 200 như lần đầu, không tạo lại yêu cầu xoá. Kho lỗi thì xử lý như cũ: không để Redis chặn việc rút đồng ý.
+    const replayKey = consentReplayKey(signature!);
+    if (await this.replay?.seen(replayKey).catch((e: Error) => this.replayStoreFailed('đọc', e))) {
+      this.logger.log('Zalo rút đồng ý: body đã ký này đã xử lý trước đó, bỏ qua.');
+      return { received: true };
+    }
     const res = await this.users.requestAccountDeletionByZaloId(zaloUserId, ZALO_REVOKE_REASON, timestamp);
+    // Ghi nhớ SAU khi xử lý xong: lỗi giữa chừng trả 5xx thì Zalo gửi lại vẫn được xử lý.
+    await this.replay?.remember(replayKey, CONSENT_REPLAY_TTL_MS).catch((e: Error) => this.replayStoreFailed('ghi', e));
     // Không log userId Zalo, tên, SĐT hay body: chỉ id nội bộ, hoặc 12 ký tự đầu băm sha256 khi không khớp ai.
     if (res.userId) {
       this.logger.log(`Zalo rút đồng ý: user ${res.userId}, ${res.alreadyRequested ? 'đã có yêu cầu xoá đang chờ' : 'đã tạo yêu cầu xoá'}.`);
@@ -86,6 +97,11 @@ export class ZaloConsentWebhookController {
       this.logger.warn(`Zalo rút đồng ý: không có user khớp (userId băm ${h}), cần CSKH xử lý tay nếu đây là yêu cầu xoá thật.`);
     }
     return { received: true };
+  }
+
+  private replayStoreFailed(op: string, e: Error): false {
+    this.logger.warn(`Kho chống gửi lại webhook rút đồng ý lỗi khi ${op}: ${e.message}`);
+    return false;
   }
 
   private verify(body: ZaloConsentWebhookBody, signature?: string): boolean {

@@ -62,4 +62,30 @@ describe('BridgeEventsController', () => {
     const { ctl } = make('s3cret');
     await expect(ctl.events({ type: 'boom' } as any, 'Bearer sai')).rejects.toBeInstanceOf(UnauthorizedException);
   });
+
+  describe('trường tuỳ chọn thiếu (undefined) coi như null, không 400', () => {
+    const base = { type: 'message', groupId: 'g', msgId: 'm1', cliMsgId: 'c1', uidFrom: 'u', dName: 'A', isSelf: false, ts: 1 };
+    it('message cầu nối cũ: không có text/imageUrl/quote', async () => {
+      const { ctl, service } = make('s3cret');
+      await ctl.events({ ...base } as any, 'Bearer s3cret');
+      expect(service.handle).toHaveBeenCalledWith(expect.objectContaining({ text: null, imageUrl: null, quote: null }));
+    });
+    it('quote không có text (bản types đầu tiên)', async () => {
+      const { ctl, service } = make('s3cret');
+      await ctl.events({ ...base, text: 'x', quote: { globalMsgId: 'g1', cliMsgId: 'c0' } } as any, 'Bearer s3cret');
+      expect(service.handle).toHaveBeenCalledWith(expect.objectContaining({ quote: { globalMsgId: 'g1', cliMsgId: 'c0', text: null } }));
+    });
+    it('state không có lastError/zaloUid/displayName', async () => {
+      const { ctl, service } = make('s3cret');
+      await ctl.events({ type: 'state', state: 'NEED_QR', since: '2026-12-06T00:00:00.000Z' } as any, 'Bearer s3cret');
+      expect(service.handle).toHaveBeenCalledWith(expect.objectContaining({ lastError: null, zaloUid: null, displayName: null }));
+    });
+    it('trường bắt buộc vẫn 400 kể cả khi tuỳ chọn thiếu hết', async () => {
+      const { ctl, service } = make('s3cret');
+      await expect(ctl.events({ ...base, msgId: 7 } as any, 'Bearer s3cret')).rejects.toBeInstanceOf(BadRequestException);
+      await expect(ctl.events({ ...base, text: 5 } as any, 'Bearer s3cret')).rejects.toBeInstanceOf(BadRequestException);
+      await expect(ctl.events({ ...base, quote: { globalMsgId: 1, cliMsgId: 'c' } } as any, 'Bearer s3cret')).rejects.toBeInstanceOf(BadRequestException);
+      expect(service.handle).not.toHaveBeenCalled();
+    });
+  });
 });

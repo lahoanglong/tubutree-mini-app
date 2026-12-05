@@ -6,14 +6,15 @@ import {
   zaloEventSignature,
 } from './zalo-consent-webhook.controller';
 import type { UsersService } from './users.service';
+import { MemoryConsentReplayStore } from './consent-replay.store';
 
 const KEY = 'zalo-open-api-key-for-tests';
 const body = { event: ZALO_REVOKE_CONSENT_EVENT, appId: '2070857098114207963', userId: '4047671499938107249', timestamp: Date.now() };
 
-function make(apiKey = KEY, outcome: { userId: string | null; alreadyRequested: boolean } = { userId: 'u1', alreadyRequested: false }, ids: Record<string, string> = {}) {
+function make(apiKey = KEY, outcome: { userId: string | null; alreadyRequested: boolean } = { userId: 'u1', alreadyRequested: false }, ids: Record<string, string> = {}, store?: any) {
   const requestAccountDeletionByZaloId = jest.fn().mockResolvedValue(outcome);
   const users = { requestAccountDeletionByZaloId } as unknown as UsersService;
-  const ctrl = new ZaloConsentWebhookController(users, { get: (k: string) => (k === 'ZALO_OPEN_API_KEY' ? apiKey : (ids[k] ?? '')) } as never);
+  const ctrl = new ZaloConsentWebhookController(users, { get: (k: string) => (k === 'ZALO_OPEN_API_KEY' ? apiKey : (ids[k] ?? '')) } as never, store);
   return { ctrl, requestAccountDeletionByZaloId };
 }
 
@@ -165,5 +166,44 @@ describe('ZaloConsentWebhookController.handle', () => {
     expect(all).not.toContain(sig);
     expect(all).not.toContain(KEY);
     expect(all).not.toContain('2070857098114207963');
+  });
+
+  describe('chống gửi lại body đã ký', () => {
+    it('lần hai cùng body: 200, không tạo lại yêu cầu xoá', async () => {
+      const store = new MemoryConsentReplayStore();
+      const { ctrl, requestAccountDeletionByZaloId } = make(KEY, undefined, {}, store);
+      await ctrl.handle(body, sig);
+      await expect(ctrl.handle(body, sig)).resolves.toEqual({ received: true });
+      expect(requestAccountDeletionByZaloId).toHaveBeenCalledTimes(1);
+    });
+    it('xử lý lỗi thì chưa nhớ: Zalo gửi lại vẫn được xử lý', async () => {
+      const store = new MemoryConsentReplayStore();
+      const { ctrl, requestAccountDeletionByZaloId } = make(KEY, undefined, {}, store);
+      requestAccountDeletionByZaloId.mockRejectedValueOnce(new Error('db down'));
+      await expect(ctrl.handle(body, sig)).rejects.toThrow('db down');
+      await ctrl.handle(body, sig);
+      expect(requestAccountDeletionByZaloId).toHaveBeenCalledTimes(2);
+    });
+    it('chữ ký sai không được nhớ và không đọc kho', async () => {
+      const store = { seen: jest.fn(), remember: jest.fn() };
+      const { ctrl } = make(KEY, undefined, {}, store);
+      await expect(ctrl.handle(body, 'sai')).rejects.toBeInstanceOf(UnauthorizedException);
+      expect(store.seen).not.toHaveBeenCalled();
+      expect(store.remember).not.toHaveBeenCalled();
+    });
+    it('kho Redis lỗi: vẫn xử lý như cũ (không chặn việc rút đồng ý)', async () => {
+      const store = { seen: jest.fn().mockRejectedValue(new Error('redis')), remember: jest.fn().mockRejectedValue(new Error('redis')) };
+      const { ctrl, requestAccountDeletionByZaloId } = make(KEY, undefined, {}, store);
+      await expect(ctrl.handle(body, sig)).resolves.toEqual({ received: true });
+      expect(requestAccountDeletionByZaloId).toHaveBeenCalledTimes(1);
+    });
+    it('hai body khác nhau đều được xử lý', async () => {
+      const store = new MemoryConsentReplayStore();
+      const { ctrl, requestAccountDeletionByZaloId } = make(KEY, undefined, {}, store);
+      const b2 = { ...body, timestamp: body.timestamp + 1 };
+      await ctrl.handle(body, sig);
+      await ctrl.handle(b2, zaloEventSignature(b2, KEY));
+      expect(requestAccountDeletionByZaloId).toHaveBeenCalledTimes(2);
+    });
   });
 });
