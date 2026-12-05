@@ -773,7 +773,9 @@ export class AuthService {
    * Tài khoản không phải khách hàng, hoặc số có grant quyền (allowlist STAFF/ADMIN, áp ở mọi lần đăng nhập): từ chối. Chiếm SIM không được là đường vào quyền nhân viên.
    */
   async loginWithVerifiedPhone(phone: string, opts: { referralCode?: string; firstTouch?: unknown } = {}): Promise<LoginResponse> {
-    return this.issueTokens(await this.userForVerifiedPhone(phone, opts));
+    const { user, created } = await this.userForVerifiedPhone(phone, opts);
+    if (created) await this.grantWelcomeVoucher(user.id);
+    return this.issueTokens(user);
   }
 
   private phoneLoginNotAllowed(): ForbiddenException {
@@ -794,7 +796,7 @@ export class AuthService {
     });
   }
 
-  private async userForVerifiedPhone(phone: string, opts: { referralCode?: string; firstTouch?: unknown }): Promise<User> {
+  private async userForVerifiedPhone(phone: string, opts: { referralCode?: string; firstTouch?: unknown }): Promise<{ user: User; created: boolean }> {
     const grant = await this.prisma.roleGrant.findFirst({ where: { phone, ...activeGrantWhere() }, select: { phone: true } });
     if (grant) throw this.phoneLoginNotAllowed();
 
@@ -807,8 +809,8 @@ export class AuthService {
         // Chỉ vai trò khách vào bằng OTP: tài khoản chỉ-SĐT không được rời CUSTOMER (đăng ký CTV, duyệt đại lý, setUserRole và grant đều chặn, xem isOtpOnlyAccount), nên không ai bị khoá ngoài vì đổi vai trò, và SIM tái cấp không chạm tiền hoa hồng/công nợ đại lý.
         if (!root || root.zaloId !== null || root.role !== 'CUSTOMER') throw this.phoneLoginNotAllowed();
         // Dòng đã gộp có thể trỏ về gốc mang số khác: chỉ làm mới mốc khi chính số này là số của gốc, kẻo đóng dấu xác minh lên một số chưa ai xác minh (và mở khoá grant cho số đó).
-        if (root.phone !== phone) return root;
-        return this.prisma.user.update({ where: { id: root.id }, data: { phoneVerifiedAt: new Date() } });
+        if (root.phone !== phone) return { user: root, created: false };
+        return { user: await this.prisma.user.update({ where: { id: root.id }, data: { phoneVerifiedAt: new Date() } }), created: false };
       }
       if (owner.role !== 'CUSTOMER' || owner.isBlocked) throw this.phoneLoginNotAllowed();
       if (isZaloAccountId(owner.zaloId)) throw this.phoneLoginNotAllowed();
@@ -816,7 +818,7 @@ export class AuthService {
     }
 
     try {
-      return await this.prisma.user.create({
+      const user = await this.prisma.user.create({
         data: {
           phone,
           phoneVerifiedAt: new Date(),
@@ -825,6 +827,7 @@ export class AuthService {
           ...firstTouchColumns(opts.firstTouch),
         },
       });
+      return { user, created: true };
     } catch (err) {
       // Hai lần xác minh đồng thời cùng số → P2002 trên phone: chỉ lần thắng tạo; lần kia vào lại tài khoản vừa tạo (đã xác minh) hoặc bị từ chối.
       if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2002') {
@@ -833,7 +836,7 @@ export class AuthService {
         if (created && created.role === 'CUSTOMER' && !isZaloAccountId(created.zaloId)) {
           if (created.phoneVerifiedAt !== null) {
             if (created.zaloId !== null) throw this.phoneLoginNotAllowed();
-            return created;
+            return { user: created, created: false };
           }
           throw this.phoneInUseUnverified();
         }
