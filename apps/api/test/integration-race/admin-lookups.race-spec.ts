@@ -54,7 +54,7 @@ describe('AdminService lookups (real Postgres)', () => {
     const byName = await admin.searchProducts(`NUOC rua chen la sa ${tag.toLowerCase()}`);
     expect(byName.map((x) => x.id)).toContain(p.id);
     const hit = byName.find((x) => x.id === p.id)!;
-    expect(hit.variations).toEqual([{ id: v.id, name: 'Chai 500ml', sku: `LK-${tag}`, price: 80_000, stock: 5, isActive: true }]);
+    expect(hit.variations).toEqual([{ id: v.id, name: 'Chai 500ml', sku: `LK-${tag}`, price: 80_000, stock: 5, isActive: true, flashBlock: null }]);
 
     const bySku = await admin.searchProducts(`lk-${tag.toLowerCase()}`);
     expect(bySku.map((x) => x.id)).toContain(p.id);
@@ -67,7 +67,7 @@ describe('AdminService lookups (real Postgres)', () => {
     const tag = randCode(8);
     const { p, v } = await product(`SP lookup ${tag}`, tag);
     const out = await admin.lookupVariations(`${v.id}, id-khong-ton-tai`);
-    expect(out).toEqual([{ id: v.id, name: 'Chai 500ml', sku: `LK-${tag}`, productId: p.id, productName: `SP lookup ${tag}` }]);
+    expect(out).toEqual([{ id: v.id, name: 'Chai 500ml', sku: `LK-${tag}`, productId: p.id, productName: `SP lookup ${tag}`, hiddenFromCustomers: null }]);
   });
 
   it('listUsers search: khớp SĐT chứa / tên không phân biệt hoa thường / id đúng', async () => {

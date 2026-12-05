@@ -168,13 +168,11 @@ const ADMIN_ITEM_SELECT = { id: true, variationId: true, flashPrice: true, quota
 
 export { FLASH_SALE_ABOVE_LIST_PRICE_MESSAGE, FLASH_SALE_INACTIVE_MESSAGE, FLASH_SALE_LOW_PRICE_MESSAGE, FLASH_SALE_REJECTED_MESSAGE };
 
-/**
- * Thêm tay (`addItem`) chỉ dùng `flashAddBlock`: chặn giá bất thường, phân loại TẮT và sản phẩm bị TỪ CHỐI duyệt. Sản phẩm ẩn/chưa duyệt và hàng đối tác không bị chặn
- * (admin chuẩn bị Giờ vàng trước ngày mở bán, docs/2026-10-14-merchant-fulfilment-design.md:153-175); danh sách và giỏ vẫn lọc SELLABLE_VARIATION_WHERE nên khách không thấy tới khi sản phẩm mở.
- */
 /** Phân loại không còn bán được (tắt, sản phẩm ẩn/chưa duyệt, giá bất thường) hoặc của đối tác: không đưa vào Giờ vàng (ghi cả đợt từ xem trước hàng loạt). */
 export const FLASH_SALE_NOT_SOLD_MESSAGE = 'Phân loại không còn bán (đã tắt, sản phẩm bị ẩn, chưa duyệt hoặc của đối tác)';
 
+// Thêm tay (`addItem`) chỉ dùng `flashAddBlock`: chặn giá bất thường, phân loại TẮT và sản phẩm bị TỪ CHỐI duyệt. Sản phẩm ẩn/chưa duyệt và hàng đối tác không bị chặn
+// (admin chuẩn bị Giờ vàng trước ngày mở bán, docs/2026-10-14-merchant-fulfilment-design.md:153-175); danh sách và giỏ vẫn lọc SELLABLE_VARIATION_WHERE nên khách không thấy tới khi sản phẩm mở.
 /** Điều kiện của ghi cả đợt (`createSaleWithItems`, hàng đối tác không vào Giờ vàng hàng loạt). Thêm tay (`addItem`) dùng `flashAddBlock`. */
 function isFlashSellable(v: Parameters<typeof isSellableVariation>[0] & { product: { storefrontId: string | null; fulfilment: string } }): boolean {
   return isSellableVariation(v) && v.product.storefrontId === null && v.product.fulfilment === 'TUBU';

@@ -634,7 +634,7 @@ export class AdminService {
       sku: v.sku,
       productId: v.productId,
       productName: v.product.name,
-      // Vì sao khách chưa thấy món này (cùng điều kiện với danh sách và giỏ); null = khách thấy.
+      // Vì sao khách chưa thấy món này theo điều kiện bán (cùng `isSellableVariation`); chưa tính trường hợp giá flash không còn rẻ hơn giá hiện tại. null = không vướng.
       hiddenFromCustomers: variationHiddenReason(v),
     }));
   }
