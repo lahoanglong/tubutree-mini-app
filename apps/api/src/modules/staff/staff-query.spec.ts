@@ -62,7 +62,7 @@ describe('khoảng ngày/kỳ lương nằm ngoài khoảng Prisma/Postgres xử
 describe('controller nhân sự/lương không chuyển ngày/kỳ cực đoan xuống service', () => {
   const shifts = { listShifts: jest.fn(), listAll: jest.fn() };
   const attendance = { history: jest.fn() };
-  const payroll = { getMyPayroll: jest.fn(), adminMonth: jest.fn(), recomputeStaffMonth: jest.fn(), reopen: jest.fn() };
+  const payroll = { getMyPayroll: jest.fn(), getStaffPayrollForAdmin: jest.fn(), adminMonth: jest.fn(), recomputeStaffMonth: jest.fn(), recomputeStaffMonthForAdmin: jest.fn(), reopen: jest.fn() };
   beforeEach(() => jest.clearAllMocks());
 
   it.each(BAD_DATES)('from=%s → BadRequest ở 3 endpoint lịch ca/chấm công', (bad) => {
@@ -92,20 +92,20 @@ describe('controller nhân sự/lương không chuyển ngày/kỳ cực đoan x
     admin.month({ year: '2026', month: '10' });
     expect(payroll.adminMonth).toHaveBeenCalledWith(2026, 10);
     admin.recompute('s', { year: '2026', month: '10', reprice: 'true' });
-    expect(payroll.recomputeStaffMonth).toHaveBeenCalledWith('s', 2026, 10, { reprice: true });
+    expect(payroll.recomputeStaffMonthForAdmin).toHaveBeenCalledWith('s', 2026, 10, { reprice: true });
   });
 
   // reprice định giá lại cả công đã làm xong (xem chú thích ở recompute): mặc định phải tắt, và chỉ '1'/'true' mới bật.
   it('recompute: không có reprice → tắt; chỉ "1" và "true" mới bật', () => {
     const admin = new AdminPayrollController(payroll as never, attendance as never);
     admin.recompute('s', { year: '2026', month: '10' });
-    expect(payroll.recomputeStaffMonth).toHaveBeenLastCalledWith('s', 2026, 10, { reprice: false });
+    expect(payroll.recomputeStaffMonthForAdmin).toHaveBeenLastCalledWith('s', 2026, 10, { reprice: false });
     for (const off of ['', '0', 'false', 'yes', 'TRUE']) {
       admin.recompute('s', { year: '2026', month: '10', reprice: off });
-      expect(payroll.recomputeStaffMonth).toHaveBeenLastCalledWith('s', 2026, 10, { reprice: false });
+      expect(payroll.recomputeStaffMonthForAdmin).toHaveBeenLastCalledWith('s', 2026, 10, { reprice: false });
     }
     admin.recompute('s', { year: '2026', month: '10', reprice: '1' });
-    expect(payroll.recomputeStaffMonth).toHaveBeenLastCalledWith('s', 2026, 10, { reprice: true });
+    expect(payroll.recomputeStaffMonthForAdmin).toHaveBeenLastCalledWith('s', 2026, 10, { reprice: true });
   });
 
   it('các controller khai báo query bằng DTO (để ValidationPipe chặn mảng/object)', () => {

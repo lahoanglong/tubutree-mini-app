@@ -29,7 +29,7 @@ export class AdminPayrollController {
   @Get('payroll/:staffId/detail')
   async detail(@Param('staffId') staffId: string, @Query() query: YearMonthQuery) {
     const { y, m } = parseYearMonth(query.year, query.month);
-    const base = await this.payroll.getMyPayroll(staffId, y, m);
+    const base = await this.payroll.getStaffPayrollForAdmin(staffId, y, m);
     // Biên tháng theo giờ VN quy đổi sang UTC — attendance.history() lọc theo checkinAt (mốc
     // thời gian thật), khác với workDate (@db.Date, đã là date-key VN) dùng cho payroll ngày/tháng.
     // Biên UTC "trần" (Date.UTC(y, m-1, 1)) lệch tới 7h, làm rơi/nhiễu phiên ở đầu-cuối tháng.
@@ -52,7 +52,7 @@ export class AdminPayrollController {
   @Post('payroll/:staffId/recompute')
   recompute(@Param('staffId') staffId: string, @Query() query: RecomputePayrollQuery) {
     const { y, m } = parseYearMonth(query.year, query.month);
-    return this.payroll.recomputeStaffMonth(staffId, y, m, { reprice: query.reprice === '1' || query.reprice === 'true' });
+    return this.payroll.recomputeStaffMonthForAdmin(staffId, y, m, { reprice: query.reprice === '1' || query.reprice === 'true' });
   }
 
   /** Mở lại tháng đã chốt/đã trả để sửa — trước đây FINALIZED là ngõ cụt, không có đường về. */
