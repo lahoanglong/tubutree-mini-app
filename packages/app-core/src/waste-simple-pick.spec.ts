@@ -137,7 +137,7 @@ describe('simplePickUsable (tick chỉ khai được khi đủ MỘT nhóm, khô
 });
 
 describe('dropOffCreditNote', () => {
-  it('cờ tắt hoặc API cũ: giữ câu "không vượt số đã khai"; bật: nói cộng cả phần mang dư, tới hết trần tháng', () => {
+  it('cờ tắt hoặc API cũ: giữ câu "không vượt số đã khai"; bật: nói cộng cả phần mang dư', () => {
     expect(dropOffCreditNote(undefined)).toBe('Điểm chỉ cộng sau khi điểm nhận đếm xong theo số thực nhận, không vượt số đã khai');
     expect(dropOffCreditNote(true)).toBe('Điểm cộng sau khi điểm nhận đếm xong theo số thực nhận, kể cả khi bạn mang nhiều hơn số đã khai.');
   });

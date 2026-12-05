@@ -4,7 +4,6 @@ import type { WasteDeskLookupDTO, WasteDeskPointDTO, WasteDeskRequestDTO, WasteP
 import { vnMonthKey } from '../../../common/vn-time';
 import { PrismaService } from '../../../prisma/prisma.service';
 import { SystemConfigService } from '../../system-config/system-config.service';
-import { WasteHoldService } from '../core/waste-hold.service';
 import { lockPoint } from '../catalog/waste-admin-points.service';
 import { WasteAccessService, type WastePointAccess } from '../core/waste-access.service';
 import { WasteConfigService, type WasteConfigSnapshot } from '../core/waste-config.service';
@@ -30,7 +29,6 @@ export class WasteDeskService {
     private readonly config: WasteConfigService,
     private readonly access: WasteAccessService,
     private readonly systemConfig: SystemConfigService,
-    private readonly hold: WasteHoldService,
   ) {}
 
   async points(userId: string): Promise<WasteDeskPointDTO[]> {
@@ -47,7 +45,7 @@ export class WasteDeskService {
     const now = new Date();
 
     if (WASTE_LOOKUP_PATTERN.test(norm)) {
-      const found = norm.startsWith('TR-') ? await this.findRequest(norm, points, now, cfg) : await this.findGift(norm, points);
+      const found = norm.startsWith('TR-') ? await this.findRequest(norm, points, now) : await this.findGift(norm, points);
       if (found) return found;
     }
 
@@ -125,7 +123,7 @@ export class WasteDeskService {
     return out;
   }
 
-  private async findRequest(norm: string, points: WastePointAccess[], now: Date, cfg: WasteConfigSnapshot): Promise<WasteDeskLookupDTO | null> {
+  private async findRequest(norm: string, points: WastePointAccess[], now: Date): Promise<WasteDeskLookupDTO | null> {
     const req = await this.prisma.wasteRequest.findUnique({
       where: { code: norm },
       include: {

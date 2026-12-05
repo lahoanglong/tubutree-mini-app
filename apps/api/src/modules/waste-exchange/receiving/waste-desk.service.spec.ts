@@ -45,7 +45,6 @@ interface Setup {
   activeOwnerRow?: boolean;
   lockedPending?: string | null;
   creditFlag?: unknown;
-  monthPoints?: number;
   items?: Record<string, unknown>[];
 }
 
@@ -83,7 +82,6 @@ function setup(o: Setup = {}) {
     },
   };
   const systemConfig = { get: jest.fn(async (_k: string, fb?: unknown) => o.creditFlag ?? fb) };
-  const hold = { capUsage: jest.fn(async () => ({ pointsMonth: o.monthPoints ?? 0 })) };
   const prisma = {
     wasteItem: { findMany: jest.fn().mockResolvedValue(o.items ?? []) },
     wastePoint: {
@@ -101,8 +99,8 @@ function setup(o: Setup = {}) {
       }
     }),
   };
-  const svc = new WasteDeskService(prisma as never, config as never, access as never, systemConfig as never, hold as never);
-  return { svc, prisma, tx, access, config, hold, systemConfig };
+  const svc = new WasteDeskService(prisma as never, config as never, access as never, systemConfig as never);
+  return { svc, prisma, tx, access, config, systemConfig };
 }
 
 const missCall = (extra: Record<string, unknown>) =>
@@ -441,7 +439,7 @@ describe('WasteDeskService.lookup: receivedCredit (W424, cờ waste.received_cre
   });
 
   it('cờ BẬT, DROP_OFF còn mở: món thêm được, KHÔNG gửi điểm tháng còn lại (bỏ món đã khai; điểm đại lý bỏ món chỉ kho nhận)', async () => {
-    const h = setup({ accessList: [partner()], request: open(), creditFlag: true, monthPoints: 45_000, items: [extra] });
+    const h = setup({ accessList: [partner()], request: open(), creditFlag: true, items: [extra] });
     const res = await h.svc.lookup('s1', 'TR-ABCDE');
     expect(res).toMatchObject({
       request: {

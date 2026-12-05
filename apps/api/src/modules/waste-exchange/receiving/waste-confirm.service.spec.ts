@@ -79,7 +79,6 @@ interface Setup {
   again?: unknown;
   matchOutcome?: matchModule.WasteMatchOutcome;
   creditFlag?: unknown;
-  monthPoints?: number;
   catalogue?: Record<string, unknown>[];
 }
 
@@ -147,7 +146,6 @@ function setup(o: Setup = {}) {
   };
   const rewards = { grant: jest.fn(async () => (order.push('grant'), o.grant ?? true)), expiresAt: jest.fn().mockResolvedValue(EXPIRES_AT) };
   const systemConfig = { get: jest.fn(async (key: string) => (key === 'waste.received_credit_enabled' ? (o.creditFlag ?? false) : (o.tankCap ?? 500))) };
-  const hold = { capUsage: jest.fn(async () => ({ pointsMonth: o.monthPoints ?? 0 })) };
   const notifier = {
     pointsCredited: jest.fn(async () => void order.push('notify')),
     requestRejected: jest.fn(async () => void order.push('notify')),
@@ -155,9 +153,9 @@ function setup(o: Setup = {}) {
   };
   const shipLock = { evaluateAndLock: jest.fn(async () => (order.push('shipLock'), { locked: false, shipLockedAt: null, cancelledRequestIds: [] })) };
   const analytics = { recordBestEffort: jest.fn(async () => undefined) };
-  const svc = new WasteConfirmService(prisma as never, config as never, access as never, rewards as never, systemConfig as never, notifier as never, shipLock as never, analytics as never, hold as never);
+  const svc = new WasteConfirmService(prisma as never, config as never, access as never, rewards as never, systemConfig as never, notifier as never, shipLock as never, analytics as never);
   const call: WasteStaffCall = { callerUserId: 's1', requestId: 'r1', route: o.route ?? 'DESK', device: { ip: '10.0.0.0', userAgent: 'jest' } };
-  return { svc, tx, prisma, config, access, rewards, systemConfig, notifier, shipLock, analytics, order, call, evaluate, hold };
+  return { svc, tx, prisma, config, access, rewards, systemConfig, notifier, shipLock, analytics, order, call, evaluate };
 }
 
 const warehouseCase = (o: Setup = {}) => setup({ route: 'ADMIN', ...o });
@@ -942,7 +940,6 @@ describe('WasteConfirmService.confirm: cộng theo số thực nhận (W424, c�
     const h = setup();
     await expect(h.svc.confirm(h.call, body(over))).rejects.toThrow(new BadRequestException('Số thực nhận phải là số nguyên từ 0 tới số khai'));
     expect(h.tx.wasteItem.findMany).not.toHaveBeenCalled();
-    expect(h.hold.capUsage).not.toHaveBeenCalled();
   });
 
   it('cờ BẬT, DROP_OFF: nhận 25 khai 10 thì cộng 25.000, khoá khách, không đọc trần tháng, hạn mức điểm tính theo số cộng', async () => {
@@ -951,7 +948,6 @@ describe('WasteConfirmService.confirm: cộng theo số thực nhận (W424, c�
     expect(result.pointsAwarded).toBe(25_000);
     expect(lockWasteCustomer).toHaveBeenCalledWith(h.tx, 'u1');
     expect((lockWasteCustomer as jest.Mock).mock.invocationCallOrder[0] as number).toBeLessThan(h.tx.$queryRaw.mock.invocationCallOrder[0] as number);
-    expect(h.hold.capUsage).not.toHaveBeenCalled();
     expect(h.rewards.grant).toHaveBeenCalledWith('u1', 25_000, 'RECYCLE:TR-ABCDE', 'RECYCLE', 'r1', h.tx, EXPIRES_AT);
     expect(incrementPointUsage).toHaveBeenCalledWith(h.tx, 'p1', expect.any(String), 25_000, 100_000);
     expect(h.tx.wasteRequestLine.update).toHaveBeenCalledWith({ where: { id: 'l1' }, data: { receivedQty: 25, shortfallReason: null, pointsAwarded: 25_000 } });
@@ -976,23 +972,16 @@ describe('WasteConfirmService.confirm: cộng theo số thực nhận (W424, c�
     expect(h.tx.wasteItem.findMany).toHaveBeenCalledWith(expect.objectContaining({ where: expect.objectContaining({ status: 'ACTIVE', warehouseOnly: false, pointLinks: { some: { pointId: 'p1' } }, id: { in: ['wi-new'] } }) }));
   });
 
-  it('cờ BẬT: tháng gần chạm trần thì vẫn cộng ĐỦ theo số thực nhận (không áp trần điểm tháng cho phần mang tới)', async () => {
-    const h = setup({ creditFlag: true, monthPoints: 50_000, incremented: 25_000 });
-    const result = await h.svc.confirm(h.call, body(over));
-    expect(result.pointsAwarded).toBe(25_000);
-    expect(h.rewards.grant).toHaveBeenCalledWith('u1', 25_000, 'RECYCLE:TR-ABCDE', 'RECYCLE', 'r1', h.tx, EXPIRES_AT);
-    expect(h.tx.wasteRequestLine.update).toHaveBeenCalledWith({ where: { id: 'l1' }, data: expect.objectContaining({ receivedQty: 25, pointsAwarded: 25_000 }) });
+  it('cờ BẬT: điểm cộng vượt cả trần điểm tháng (80.000 > 60.000) vẫn cộng ĐỦ theo số thực nhận', async () => {
+    const h = setup({ creditFlag: true, incremented: 80_000 });
+    const result = await h.svc.confirm(h.call, body([{ itemId: 'wi-carton', declaredQty: 10, receivedQty: 80 }]));
+    expect(80_000).toBeGreaterThan(CFG.customerMonthlyCapPoints);
+    expect(result.pointsAwarded).toBe(80_000);
+    expect(h.rewards.grant).toHaveBeenCalledWith('u1', 80_000, 'RECYCLE:TR-ABCDE', 'RECYCLE', 'r1', h.tx, EXPIRES_AT);
+    expect(h.tx.wasteRequestLine.update).toHaveBeenCalledWith({ where: { id: 'l1' }, data: expect.objectContaining({ receivedQty: 80, pointsAwarded: 80_000 }) });
     const ev = (writeWasteEvent as jest.Mock).mock.calls[0][1];
     expect(ev.meta).toMatchObject({ receivedCredit: true });
     expect(ev.meta).not.toHaveProperty('monthCapTrimmed');
-  });
-
-  it('cờ BẬT: đã hết trần tháng vẫn cộng đủ theo số thực nhận, không đọc mức dùng tháng', async () => {
-    const h = setup({ creditFlag: true, monthPoints: 60_000, incremented: 25_000 });
-    const result = await h.svc.confirm(h.call, body(over));
-    expect(result.pointsAwarded).toBe(25_000);
-    expect(h.rewards.grant).toHaveBeenCalledWith('u1', 25_000, 'RECYCLE:TR-ABCDE', 'RECYCLE', 'r1', h.tx, EXPIRES_AT);
-    expect(h.hold.capUsage).not.toHaveBeenCalled();
   });
 
   it('cờ BẬT nhưng đường gửi (MAIL_IN): vẫn luật cũ, nhận quá số khai bị 400', async () => {

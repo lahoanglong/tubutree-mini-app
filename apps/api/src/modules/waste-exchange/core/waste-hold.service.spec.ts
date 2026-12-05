@@ -354,3 +354,22 @@ describe('WasteHoldService, HOME_PICKUP (shipper lấy rác tận nhà) cùng lu
     await expect(svc.validateAndHold(tx, HP(), CFG)).resolves.toMatchObject({ pointId: 'wh' });
   });
 });
+
+describe('WasteHoldService.capUsage: phần mang dư của phiếu tự mang tới không tính vào trần điểm tháng (W424b)', () => {
+  it('dòng điểm tháng kẹp điểm đã cộng của DROP_OFF ở mức điểm ước tính; đường khác giữ nguyên', async () => {
+    const sqls: string[] = [];
+    const db = {
+      $queryRaw: jest.fn(async (q: readonly string[]) => {
+        sqls.push(q.join(' ?'));
+        return sqls.length === 2 ? [{ points: 0 }] : [];
+      }),
+      wasteRequest: { count: jest.fn().mockResolvedValue(0), findFirst: jest.fn().mockResolvedValue(null) },
+    };
+    const svc = new WasteHoldService({} as never);
+    await svc.capUsage(db as never, 'u1', '2026-12-05', '2026-12');
+    const pointsSql = sqls[1]!;
+    expect(pointsSql).toMatch(/LEAST\(/);
+    expect(pointsSql).toContain('DROP_OFF');
+    expect(pointsSql).toMatch(/ELSE\s+COALESCE\(r\."pointsAwarded", r\."estimatedPoints"\)/);
+  });
+});

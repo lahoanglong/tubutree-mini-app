@@ -90,7 +90,7 @@ export const FEATURE_FLAGS: FeatureFlag[] = [
     description:
       'Khách tự mang rác tới: quầy được nhập nhiều hơn số khai và thêm món khách không khai, điểm cộng đủ theo số đếm, KHÔNG áp trần điểm tháng của khách; vẫn giữ trần xác nhận của nhân viên và hạn mức điểm đại lý. Rác gửi kèm đơn mua: khối lượng khai không được nặng hơn kiện hàng mua.',
     fallback: false,
-    onWarning: 'Quầy cộng được nhiều điểm hơn số khách khai (không còn trần theo từng món ở bước xác nhận). Đơn kèm rác nặng hơn kiện mua sẽ không đặt được.',
+    onWarning: 'Quầy cộng được nhiều điểm hơn số khách khai (không còn trần theo từng món ở bước xác nhận, và không áp trần điểm tháng của khách). Đơn kèm rác nặng hơn kiện mua sẽ không đặt được.',
     offWarning: 'Quầy trở lại chỉ cộng tối đa số khách khai. Điểm đã cộng không đổi.',
   },
   {

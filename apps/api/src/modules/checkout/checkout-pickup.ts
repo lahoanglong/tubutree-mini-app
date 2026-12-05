@@ -63,10 +63,10 @@ export function pickupWeights(
 /** Câu báo khi cân nặng gói rác gửi lại ngoài khoảng cho phép; null = hợp lệ. */
 export function returnWeightProblem(grams: number, maxGrams: number): string | null {
   if (!Number.isInteger(grams) || grams < RETURN_WEIGHT_FLOOR_GRAMS) {
-    return `Cân nặng gói rác gửi lại tối thiểu ${(RETURN_WEIGHT_FLOOR_GRAMS / 1000).toFixed(1)} kg, tối đa ${(maxGrams / 1000).toFixed(1)} kg theo kiện mua.`;
+    return `Cân nặng gói đồ tái chế gửi lại tối thiểu ${(RETURN_WEIGHT_FLOOR_GRAMS / 1000).toFixed(1)} kg, tối đa ${(maxGrams / 1000).toFixed(1)} kg theo kiện mua.`;
   }
   if (grams > maxGrams) {
-    return `Gói rác gửi lại tối đa ${(maxGrams / 1000).toFixed(1)} kg theo kiện mua, bạn chọn ít hơn nhé.`;
+    return `Gói đồ tái chế gửi lại tối đa ${(maxGrams / 1000).toFixed(1)} kg theo kiện mua, bạn chọn ít hơn nhé.`;
   }
   return null;
 }
