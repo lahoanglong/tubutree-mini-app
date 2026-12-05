@@ -6,7 +6,7 @@ jest.mock('../core/waste-public-config', () => ({ computeWastePublicFlags: jest.
 
 const NOW = new Date('2026-10-17T03:00:00.000Z');
 const table = { zones: [{ name: 'Nội thành HCM', provinceCodes: ['79'], low: 20000, high: 35000 }], defaultZone: { name: 'Toàn quốc', low: 30000, high: 85000 } };
-const snap = { laneDropoff: true, laneMailin: true, lanePickup: false, mailinMinPoints: 15_000, pickupMinPoints: 10_000, customerMonthlyCapPoints: 60_000, maxOpenRequests: 3, requestHoldDays: 7, mailinFeeTable: table };
+const snap = { laneDropoff: true, laneMailin: true, lanePickup: false, mailinMinPoints: 15_000, pickupMinPoints: 10_000, customerMonthlyCapPoints: 60_000, maxOpenRequests: 3, requestHoldDays: 7, mailinFeeTable: table, receivedCredit: false };
 const line = { itemId: 'carton', itemCode: 'CARTON', itemName: 'Thùng carton', unitLabel: 'thùng', unitsPerPoint: 1, pointsPerGroup: 1_000, dropsPerUnit: 2, gramsPerUnit: 300, declaredQty: 12, hazardous: false };
 function setup(o: { blocks?: unknown[]; address?: unknown; codeAddress?: unknown; pointProvince?: unknown; snap?: Partial<typeof snap> } = {}) {
   const evaluate = jest.fn().mockResolvedValue({ result: { pointId: 'wh', capDayKey: '2026-10-17', capMonthKey: '2026-10', lines: [line], estimatedPoints: 12_000, estimatedDrops: 24 }, blocks: o.blocks ?? [] });
@@ -26,6 +26,14 @@ afterEach(() => jest.useRealTimers());
 const body = { lines: [{ itemId: 'carton', declaredQty: 12 }] };
 
 describe('WastePreviewService.preview (spec 15.2)', () => {
+  it('W424c: xem trước mang receivedCredit của cấu hình vào cfg đánh giá (bước 1 không chặn nhầm trần tháng khi cờ bật)', async () => {
+    const on = setup({ snap: { receivedCredit: true } });
+    await on.svc.preview('u1', body);
+    expect(on.hold.evaluate.mock.calls[0]![2]).toMatchObject({ receivedCredit: true });
+    const off = setup({});
+    await off.svc.preview('u1', body);
+    expect(off.hold.evaluate.mock.calls[0]![2]).toMatchObject({ receivedCredit: false });
+  });
   it('no method: DROP_OFF evaluation, only month item cap and points cap blocks kept; no fee', async () => {
     const { svc, hold } = setup({ blocks: [{ code: 'LANE_DISABLED' }, { code: 'ITEM_DAY_CAP', itemId: 'carton' }, { code: 'ITEM_MONTH_CAP', itemId: 'carton' }, { code: 'POINTS_MONTH_CAP', pointsRemaining: 10_000 }, { code: 'POINT_UNAVAILABLE' }] });
     const r = await svc.preview('u1', body);

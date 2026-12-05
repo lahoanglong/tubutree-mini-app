@@ -3,7 +3,7 @@ import { formatVnDate } from '../../../common/vn-time';
 import { WasteHoldService, type WasteCapUsage, type WasteHoldInput } from './waste-hold.service';
 
 const NOW = new Date('2026-10-17T03:00:00.000Z');
-const CFG = { laneDropoff: true, laneMailin: true, lanePickup: true, mailinMinPoints: 15_000, pickupMinPoints: 10_000, customerMonthlyCapPoints: 60_000, maxOpenRequests: 2, requestHoldDays: 7 };
+const CFG = { laneDropoff: true, laneMailin: true, lanePickup: true, mailinMinPoints: 15_000, pickupMinPoints: 10_000, customerMonthlyCapPoints: 60_000, maxOpenRequests: 2, requestHoldDays: 7, receivedCredit: false };
 const carton = { id: 'carton', code: 'CARTON', name: 'Thùng carton', unitLabel: 'thùng', unitsPerPoint: 1, pointsPerGroup: 1_000, dropsPerUnit: 2, gramsPerUnit: 300, dailyCapQty: 20, monthlyCapQty: 60, status: 'ACTIVE', hazardous: false, warehouseOnly: false };
 const milk = { ...carton, id: 'milk', code: 'MILK_CARTON', name: 'Vỏ hộp sữa', unitLabel: 'vỏ', unitsPerPoint: 5, dailyCapQty: null, monthlyCapQty: null, warehouseOnly: true };
 const battery = { ...carton, id: 'pin', code: 'PIN', name: 'Pin đã dùng', unitLabel: 'viên', status: 'COMING_SOON', hazardous: true };

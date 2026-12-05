@@ -35,6 +35,7 @@ export class WastePreviewService {
       customerMonthlyCapPoints: snap.customerMonthlyCapPoints,
       maxOpenRequests: snap.maxOpenRequests,
       requestHoldDays: snap.requestHoldDays,
+      receivedCredit: snap.receivedCredit === true,
     };
     if (body.method === 'PICKUP' || body.method === 'HOME_PICKUP') holdCfg.lanePickup = (await computeWastePublicFlags(this.systemConfig)).pickup;
     // Shipper lấy tận nhà: Pin cũ chỉ đi được khi địa chỉ lấy ở TP.HCM, nên xem trước cần biết tỉnh/thành (địa chỉ theo mã tỉnh hoặc địa chỉ mặc định).

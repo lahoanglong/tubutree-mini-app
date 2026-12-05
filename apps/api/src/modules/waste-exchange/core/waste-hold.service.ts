@@ -14,7 +14,7 @@ export type WasteHoldPath = 'CREATE' | 'EDIT' | 'REOPEN';
 export type WasteHoldConfig = Pick<
   WasteConfigSnapshot,
   'laneDropoff' | 'laneMailin' | 'lanePickup' | 'mailinMinPoints' | 'pickupMinPoints' | 'customerMonthlyCapPoints' | 'maxOpenRequests' | 'requestHoldDays'
-> & Partial<Pick<WasteConfigSnapshot, 'receivedCredit'>>;
+> & { receivedCredit: boolean };
 export interface WasteHoldInput {
   path: WasteHoldPath;
   userId: string;
@@ -281,7 +281,7 @@ export class WasteHoldService {
       estimatedPoints,
       monthlyCapPoints: cfg.customerMonthlyCapPoints,
       checkDay: method === 'DROP_OFF' && path !== 'REOPEN',
-      skipMonthPoints: method === 'DROP_OFF' && cfg.receivedCredit === true,
+      skipMonthPoints: method === 'DROP_OFF' && cfg.receivedCredit && cfg.laneDropoff,
     });
     for (const v of violations) {
       if (v.code === 'POINTS_MONTH_CAP') {

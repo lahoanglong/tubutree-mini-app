@@ -31,7 +31,7 @@ describe('WasteConfigService.snapshot', () => {
     expect((await makeConfig({ 'waste.received_credit_enabled': 1 }).svc.snapshot()).receivedCredit).toBe(false);
   });
 
-  it('no stored rows -> the 22 defaults', async () => {
+  it('no stored rows -> the defaults', async () => {
     expect(await makeConfig().svc.snapshot()).toEqual(DEFAULTS);
   });
 
@@ -84,7 +84,7 @@ describe('WasteConfigService.snapshot', () => {
     expect(String(warn.mock.calls[0]![0])).toContain(key);
   });
 
-  it('reads each of the 22 keys once, with an inline string literal and the record default as fallback', async () => {
+  it('reads each registry key once (+ the received_credit flag), with an inline string literal and the record default as fallback', async () => {
     const { svc, get } = makeConfig();
     await svc.snapshot();
     // Ngoài bảng khoá: cờ `waste.received_credit_enabled` (W424) đọc kèm để phiếu mang tới bỏ trần điểm tháng, mặc định tắt.

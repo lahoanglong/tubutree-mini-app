@@ -57,7 +57,7 @@ describe('WasteRequestsService reads (ownership, spec 15.1)', () => {
   });
 });
 
-const SNAP = { enabled: true, rulesVersion: '2026-10-17.1', laneDropoff: true, laneMailin: true, lanePickup: false, mailinMinPoints: 15_000, pickupMinPoints: 10_000, customerMonthlyCapPoints: 60_000, maxOpenRequests: 3, requestHoldDays: 7 };
+const SNAP = { enabled: true, rulesVersion: '2026-10-17.1', laneDropoff: true, laneMailin: true, lanePickup: false, mailinMinPoints: 15_000, pickupMinPoints: 10_000, customerMonthlyCapPoints: 60_000, maxOpenRequests: 3, requestHoldDays: 7, receivedCredit: false };
 type CreatePrior = { id: string; method?: string; pointId?: string; lines?: { itemId: string; declaredQty: number }[] } | null;
 function makeCreate(o: { prior: CreatePrior; hold?: unknown; failWith?: unknown[]; reread?: CreatePrior; codeTaken?: number; snap?: Partial<typeof SNAP> }) {
   const order: string[] = [];
@@ -103,6 +103,14 @@ describe('WasteRequestsService.create (spec 11.2, 15.2)', () => {
     expect(tx.wasteRequest.create.mock.calls[0]![0].data.code).toMatch(/^TR-[2-9A-HJKMNP-TV-Z]{5}$/);
     expect(tx.wasteEvent.create.mock.calls[0]![0].data).toMatchObject({ kind: 'REQUEST_CREATED', actorUserId: 'u1', actorRole: 'CUSTOMER', pointId: 'p1', meta: { before: null, after: { method: 'DROP_OFF', pointId: 'p1', estimatedPoints: 5_000, lines: body.lines } } });
     expect(hold.validateAndHold.mock.calls[0]![1]).toMatchObject({ path: 'CREATE', userId: 'u1', method: 'DROP_OFF', pointId: 'p1' });
+  });
+  it('W424c: cờ received_credit bật trong cấu hình thì cfg đưa vào validateAndHold mang receivedCredit: true (tắt thì false)', async () => {
+    const on = makeCreate({ prior: null, hold: HOLD, snap: { receivedCredit: true } });
+    await on.svc.create('u1', 'key-00000001', body);
+    expect(on.hold.validateAndHold.mock.calls[0]![2]).toMatchObject({ receivedCredit: true });
+    const off = makeCreate({ prior: null, hold: HOLD });
+    await off.svc.create('u1', 'key-00000001', body);
+    expect(off.hold.validateAndHold.mock.calls[0]![2]).toMatchObject({ receivedCredit: false });
   });
   it('consentVersion comes from the admin config, not from a constant', async () => {
     const { svc, tx } = makeCreate({ prior: null, hold: HOLD, snap: { rulesVersion: '2026-11-05.2' } });

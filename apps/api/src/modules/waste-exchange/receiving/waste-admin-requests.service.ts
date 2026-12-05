@@ -159,7 +159,7 @@ export class WasteAdminRequestsService {
           existing: { id, pointId: req.pointId, capDayKey: req.capDayKey, capMonthKey: req.capMonthKey },
           now,
         },
-        cfg,
+        { ...cfg, receivedCredit: cfg.receivedCredit === true },
       );
 
       const res = await tx.wasteRequest.updateMany({
