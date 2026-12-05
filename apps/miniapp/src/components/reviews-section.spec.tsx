@@ -1916,7 +1916,7 @@ describe('ReviewsSection — sắp xếp đánh giá (W162)', () => {
     expect(sortSelect()).toHaveAccessibleName(fillCopy('review.sort.aria'));
     expect(sortSelect().closest('label')!.querySelector('span')).toHaveTextContent(fillCopy('review.sort.label'));
     const css = readFileSync(resolve(__dirname, '../css/review-gallery.css'), 'utf-8');
-    expect(Number(/\.tubu-review-sort select\s*\{[^}]*min-height:\s*(\d+)px/.exec(css)?.[1])).toBeGreaterThanOrEqual(44);
+    expect(Number(/\.tubu-review-sort select\s*\{[^}]*(?:^|[;\s])height:\s*(\d+)px/.exec(css)?.[1])).toBeGreaterThanOrEqual(44);
     expect(findNestedInteractive(container).map(describeNested)).toEqual([]);
   });
 
