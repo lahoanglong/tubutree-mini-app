@@ -80,7 +80,10 @@ export class VouchersService {
     value: number;
     minOrder?: number;
     validDays: number;
-    /** Hạn cố định thay cho now + validDays. */
+    /**
+     * Hạn cố định thay cho now + validDays, là NGÀY DÙNG CUỐI (tính cả ngày đó): mã hết 23:59:59.999 giờ VN của ngày chứa `endAt`.
+     * Không truyền mốc 00:00 kiểu loại trừ (vd startOfNextVnMonth): mã sẽ sống thêm một ngày. Cần "N ngày" thì dùng validDays.
+     */
     endAt?: Date;
     templateCode: string;
     /** Chỉ voucher chào mừng: số của khách (đã chuẩn hoá 0xxxxxxxxx) để giữ luật mỗi người một lần. */

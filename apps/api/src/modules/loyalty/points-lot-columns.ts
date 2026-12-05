@@ -19,6 +19,6 @@ export type PointsLotBalanceColumn = (typeof POINTS_LOT_BALANCE_COLUMN)[PointsLo
 /** Mọi lô, theo thứ tự cố định (đối soát, báo cáo). */
 export const POINTS_LOTS = Object.keys(POINTS_LOT_BALANCE_COLUMN) as PointsLot[];
 
-/** Lô có hạn: dòng cộng mang `expiresAt` và cron 01:00 trừ phần hết hạn (loyalty-expiry.service.ts). */
+/** Lô có hạn: dòng cộng mang `expiresAt` và cron 00:00:30 trừ phần hết hạn (loyalty-expiry.service.ts). */
 export const EXPIRING_POINTS_LOTS = ['STANDARD', 'MARKETPLACE'] as const satisfies readonly PointsLot[];
 export type ExpiringPointsLot = (typeof EXPIRING_POINTS_LOTS)[number];
