@@ -1,6 +1,6 @@
-# Release #8 Tubu: deploy sáng 05/12 (08:00–10:00), 0 migration
+# Release #8 Tubu: deploy sáng 05/12 (08:00–10:00), 1 migration (phương án (a): #8 + vá TB-01)
 
-Nhánh `wave/w246r8-release` (xếp trên `origin/main` 761ea9ce3 = release #7 `c303066f1` + W245). SHA phát hành ghi ở `/tmp/waves/tubu/tubu-w246-release8-prep.done.md` (mục SHA) và PHẢI trùng `git rev-parse origin/main` sau khi đẩy. **0 migration, chỉ cộng thêm, mọi cờ mới TẮT.** Bổ sung cho [docs/launch/deploy-rollback-runbook.md](../launch/deploy-rollback-runbook.md) và [release #7](../2026-12-04-release7/RUNBOOK.md); ở đây chỉ phần riêng của #8.
+Nhánh `wave/w246r8-release` (xếp trên `origin/main` c859ff0f6 = release #7 `c303066f1` + W245 `761ea9ce3` + 2 commit tài liệu sản phẩm; đã merge `origin/main` vào nhánh nên đẩy lên `main` là fast-forward). SHA phát hành ghi ở `/tmp/waves/tubu/tubu-w246-release8-prep.done.md` (mục SHA) và PHẢI trùng `git rev-parse origin/main` sau khi đẩy. **0 migration, chỉ cộng thêm, mọi cờ mới TẮT.** Bổ sung cho [docs/launch/deploy-rollback-runbook.md](../launch/deploy-rollback-runbook.md) và [release #7](../2026-12-04-release7/RUNBOOK.md); ở đây chỉ phần riêng của #8.
 
 ## Gộp gì
 | Wave | Việc | Khách thấy ngay? |
@@ -18,18 +18,20 @@ W243 (rút ngắn giữ khoá kho) CHỈ vào nếu có GO (xem done.md); nếu 
 
 ## Kiểm trước (đọc PROD chỉ đếm/health; hỏi chủ nếu cần thêm)
 1. `git -C /opt/tubutree rev-parse HEAD` = `c303066f1cec90b482e21d6b06840a78d49a0dfc`, `git status --short` rỗng, `docker ps` api/web healthy; sai thì DỪNG, hỏi.
-2. `git fetch origin && git rev-parse origin/main` = SHA phát hành của #8 (sau khi điều phối đẩy). Chưa đẩy thì: `git push origin wave/w246r8-release:main` (fast-forward từ 761ea9ce3; không --force).
+2. `git fetch origin && git rev-parse origin/main` = SHA phát hành của #8 (sau khi điều phối đẩy). Chưa đẩy thì: `git push origin wave/w246r8-release:main` (fast-forward từ c859ff0f6, đã kiểm `git merge-base --is-ancestor origin/main <nhánh>`; không --force; nếu `origin/main` đã đi tiếp thì merge vào nhánh trước, nếu có code thì DỪNG và báo).
 3. Giờ: 08:00–10:00 ngày 05/12, tránh ±7 phút quanh :00/:30 (dùng 08:10–08:23 hoặc 08:38–08:53). KHÔNG trong 20:30–23:30.
 4. Hỏi chủ một câu trước W230: cờ `catalog.qa_enabled` trên PROD đang bật hay tắt (đọc `select value from system_configs where key='catalog.qa_enabled'`, chỉ đọc 1 dòng). Bật + có câu chỉ do STAFF khác nhóm trả lời: những câu đó biến mất khỏi trang món và JSON-LD sau deploy. Chủ chấp nhận thì tiếp tục.
 5. Đĩa VPS < 85% (`df -h /`); ≥ 80% thì `docker builder prune -f` trước khi build.
 
-## Trình tự (0 migration)
+## Trình tự (1 migration, chỉ đổi ràng buộc CHECK của bảng users)
 Ba script nằm ở `docs/2026-10-28-review/tools/deploy/` (`dep1-prepare.sh`, `dep2-window.sh`, `dep3-check.sh`); chạy từng cái qua SSH `ssh -i ~/.ssh/chodeli_vietnix_vps root@14.225.207.177 'bash -s' -- <SHA> [EXPECT] < script`.
-1. **dep1** `<SHA>`: ff-only, giữ image đang chạy (`:prev-c303066f` + `:rollback`), build api + web (~6 phút, API vẫn phục vụ), check-env, go-live pre-deploy (0 FAIL; WARN cũ là bình thường), `.pending-migrations` phải có **0 dòng**.
-2. **dep2** `<SHA> 0`: dừng API, backup `pg_dump` + gunzip OK, `migrate deploy` (không có gì để áp, 364 → 364), seed-reference, bật web rồi API; API ngừng ~25 giây. Đây là bước làm khách gián đoạn: chỉ chạy trong cửa sổ.
+1. **dep1** `<SHA>`: ff-only, giữ image đang chạy (`:prev-c303066f` + `:rollback`), build api + web (~6 phút, API vẫn phục vụ), check-env, go-live pre-deploy (0 FAIL; WARN cũ là bình thường), `.pending-migrations` phải có **1 dòng**.
+2. **dep2** `<SHA> 1`: dừng API, backup `pg_dump` + gunzip OK, `migrate deploy` (áp đúng 1 migration `20261205000100_tubu_w302_notify_consent_source`, 364 → 365; mất chưa tới 1 giây, API đã dừng nên không giao dịch nào chờ khoá `users`), seed-reference, bật web rồi API; API ngừng ~25 giây. Đây là bước làm khách gián đoạn: chỉ chạy trong cửa sổ.
 3. **dep3**: go-live post-deploy, smoke, ảnh /api/img, WELCOME30, log 10 phút. Sau đó `mkdir -p /root/golive-archive/<sha8> && mv .golive-pre.txt .golive-post.txt /root/golive-archive/<sha8>/`.
 
 ## Kiểm sau (cờ mới TẮT, không có gì lạ cho khách)
+- Ràng buộc mới: `select convalidated from pg_constraint where conname='users_notify_consent_source_check'` → `t`; `select migration_name from _prisma_migrations order by 1 desc limit 1` → `20261205000100_tubu_w302_notify_consent_source` (365 dòng).
+- Ô "Đăng ký nhận tin" ở chân trang: đăng ký bằng một tài khoản thử, không còn lỗi lưu (kiểm bằng log API: không có `users_notify_consent_source_check`).
 - `/api/health` ok; web `/`, `/san-pham`, một trang món 200; `GET /products/<slug>/reviews` 200; số dòng bảng không đổi.
 - `GET /admin/dashboard/campaign-watch` (cần token admin) → `{"enabled":false}`; không có token → 401.
 - Trang món có Hỏi đáp: chỉ câu chuyên gia (so với trước deploy nếu có `catalog.qa_enabled`).
@@ -43,9 +45,9 @@ Ba script nằm ở `docs/2026-10-28-review/tools/deploy/` (`dep1-prepare.sh`, `
 | `reviews.shop_reply_bulk_enabled` | cần thêm `reviews.shop_reply_enabled` đã bật; tối đa 20 đánh giá một lượt |
 | `catalog.qa_customer_answers_enabled`, `catalog.qa_expert_groups` | CHƯA có công tắc ở trang cờ (cần ghi dòng cấu hình trực tiếp hoặc thêm công tắc ở wave sau) |
 
-## Hoàn tác (từ nhẹ tới nặng; 0 migration nên không đảo lược đồ)
+## Hoàn tác (từ nhẹ tới nặng; 1 migration chỉ MỞ RỘNG ràng buộc nên image cũ chạy tốt với schema mới, không cần đảo)
 1. Tắt cờ ở trang cờ tính năng: tức thì.
-2. **Quay image cũ** (runbook chính mục 7.2): `docker tag tubutree-api:prev-c303066f tubutree-api:latest` và `tubutree-web:prev-c303066f → latest`, rồi `docker compose -f docker-compose.vietnix.yml up -d --no-build --no-deps api web`, và `git -C /opt/tubutree reset --hard c303066f1cec90b482e21d6b06840a78d49a0dfc` chỉ khi chủ cho phép (cây VPS phải khớp image để lần deploy sau không lệch). Kiểm: `/api/health` ok. Không cần `rollback.sql`: #8 không thêm bảng/cột (schema vẫn của #7, tương thích cả hai image).
+2. **Quay image cũ** (runbook chính mục 7.2): `docker tag tubutree-api:prev-c303066f tubutree-api:latest` và `tubutree-web:prev-c303066f → latest`, rồi `docker compose -f docker-compose.vietnix.yml up -d --no-build --no-deps api web`, và `git -C /opt/tubutree reset --hard c303066f1cec90b482e21d6b06840a78d49a0dfc` chỉ khi chủ cho phép (cây VPS phải khớp image để lần deploy sau không lệch). Kiểm: `/api/health` ok. Không cần `rollback.sql`: #8 không thêm bảng/cột; migration duy nhất chỉ mở rộng CHECK `users_notify_consent_source_check` (thêm `footer_signup`, `post_order`, `account_card`), image cũ vẫn chạy tốt (nó vốn ghi hai giá trị đó và bị từ chối, CHECK mới nhận). KHÔNG đặt lại CHECK về 3 giá trị khi còn hàng đã ghi `footer_signup`/`post_order`: `VALIDATE` sẽ lỗi.
 3. Khôi phục từ backup (runbook chính 7.3): chỉ khi 1–2 không đủ; dùng `.rollback-dump`.
 Lưu ý: hoàn tác #8 KHÔNG hoàn tác #7. Quay #7 xem [RUNBOOK #7](../2026-12-04-release7/RUNBOOK.md) (cần đếm hộp định kỳ ACTIVE).
 
