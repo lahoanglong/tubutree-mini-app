@@ -34,7 +34,12 @@ import { cartStorefrontSlug } from '../services/cart-key';
 import { useAuthStore } from '../store/auth';
 import StorefrontViewPage from './storefront-view';
 
-const title = () => screen.findByRole('heading', { level: 1, name: 'Gian hàng Lan' });
+const heading = () => screen.findByRole('heading', { level: 1, name: 'Gian hàng Lan' });
+/** Đầu gian hàng hiện trước; thân trang chờ cấu hình công khai (W445), nên các ca đọc thân phải đợi hết khung chờ. */
+const title = async () => {
+  await heading();
+  await waitFor(() => expect(document.querySelector('[data-zone-pending]')).toBeNull());
+};
 const FUTURE = { v7_startTransition: true, v7_relativeSplatPath: true } as const;
 
 const storefront = (over: Record<string, unknown>) => ({
@@ -425,7 +430,7 @@ describe('StorefrontViewPage — dải cam kết như web /s/[slug] trên điệ
     mocks.getPublicConfig.mockReturnValue(new Promise((r) => (resolveConfig = r)));
     mocks.getPublicStorefront.mockResolvedValue(storefront(withItems));
     const { qc } = renderPage('abcd1234');
-    await title();
+    await heading();
     expect(qc.getQueryState(['public-config'])?.status).toBe('pending');
     const section = screen.getByRole('region', { name: 'Cam kết của gian hàng' });
     const before = chips(section);

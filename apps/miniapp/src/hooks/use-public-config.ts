@@ -23,15 +23,17 @@ export function resolvePublicConfig(data: PublicConfig | undefined): PublicConfi
 /**
  * `isLoaded` = số liệu đến từ server thật. Màn nào hứa một con số cụ thể với user
  * (ví dụ ngưỡng freeship) nên chờ `isLoaded` rồi mới hiện, thay vì hiện giá trị mặc định.
+ * `isSettled` = đã có lượt trả lời đầu (được hay lỗi). Dùng nó khi giữ khung chờ: sau lỗi, mỗi observer mới gọi lại và `isPending` bật lại,
+ * nên khung chờ theo `isPending` sẽ gỡ nội dung vừa vẽ rồi lặp mãi.
  */
-export function usePublicConfig(): PublicConfig & { isLoaded: boolean; isPending: boolean } {
+export function usePublicConfig(): PublicConfig & { isLoaded: boolean; isPending: boolean; isSettled: boolean } {
   const q = useQuery({
     queryKey: ['public-config'],
     // Gọi trễ như `useCatalogLaunchDate`: tham chiếu trực tiếp làm mọi spec mock một phần `shop-api` vỡ ngay lúc vẽ thẻ.
     queryFn: () => getPublicConfig(),
     staleTime: 5 * 60_000,
   });
-  return { ...resolvePublicConfig(q.data), isLoaded: q.data != null, isPending: q.isPending };
+  return { ...resolvePublicConfig(q.data), isLoaded: q.data != null, isPending: q.isPending, isSettled: q.isFetched };
 }
 
 /**

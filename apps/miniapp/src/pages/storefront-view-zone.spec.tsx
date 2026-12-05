@@ -87,6 +87,42 @@ describe('StorefrontViewPage — gian hàng khu kiểu chợ (TB-84)', () => {
     expect(again.container.querySelector('[data-zone-cutoff]')).toBeNull();
   });
 
+  it('cấu hình công khai chưa về: chỉ khung chờ, không vẽ giao diện thường rồi mới đổi sang lưới chợ (W445)', async () => {
+    let resolve!: (v: unknown) => void;
+    mocks.getPublicConfig.mockReturnValue(new Promise((r) => { resolve = r; }));
+    const { container } = renderPage('an-ngon');
+    await screen.findByRole('heading', { level: 1, name: 'Gian hàng Khu' });
+    expect(container.querySelector('[data-zone-pending]')).not.toBeNull();
+    expect(container.querySelector('[role="tablist"]')).toBeNull();
+    expect(container.querySelector('[data-zone-market]')).toBeNull();
+    resolve({ zoneCards: [{ key: 'food', slug: 'an-ngon' }], zoneCutoff: '10:00' });
+    await waitFor(() => expect(container.querySelector('[data-zone-market]')).not.toBeNull());
+    expect(container.querySelector('[data-zone-pending]')).toBeNull();
+  });
+
+  it('cấu hình công khai treo quá lâu: sau trần chờ vẫn hiện gian hàng thường, không kẹt ở khung chờ (W445)', async () => {
+    mocks.getPublicConfig.mockReturnValue(new Promise(() => undefined));
+    const { container } = renderPage('an-ngon');
+    await screen.findByRole('heading', { level: 1, name: 'Gian hàng Khu' });
+    expect(container.querySelector('[data-zone-pending]')).not.toBeNull();
+    await waitFor(() => expect(container.querySelector('[role="tabpanel"]')).not.toBeNull(), { timeout: 5000 });
+    expect(container.querySelector('[data-zone-pending]')).toBeNull();
+  }, 15000);
+
+  it('cấu hình công khai lỗi: bỏ khung chờ, hiện gian hàng thường (W445)', async () => {
+    mocks.getPublicConfig.mockRejectedValue(new Error('offline'));
+    const { container } = renderPage('an-ngon');
+    await waitFor(() => expect(container.querySelector('[role="tabpanel"]')).not.toBeNull());
+    expect(container.querySelector('[data-zone-pending]')).toBeNull();
+  });
+
+  it('khối khu cách hàng nhãn cam kết một khoảng (W445)', async () => {
+    mocks.getPublicConfig.mockResolvedValue({ zoneCards: [{ key: 'food', slug: 'an-ngon' }], zoneCutoff: '10:00' });
+    const { container } = renderPage('an-ngon');
+    await waitFor(() => expect(container.querySelector('[data-zone-body]')).not.toBeNull());
+    expect((container.querySelector('[data-zone-body]') as HTMLElement).style.paddingTop).toBe('var(--space-inset-card)');
+  });
+
   it('gian hàng thường (cờ tắt hoặc slug không thuộc khu): giao diện cũ, có tab, không lưới chợ, không dải giờ chốt', async () => {
     for (const cfg of [{}, { zoneCards: [{ key: 'food', slug: 'khac' }], zoneCutoff: '10:00' }]) {
       mocks.getPublicConfig.mockResolvedValue(cfg);
