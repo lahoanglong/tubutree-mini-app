@@ -80,6 +80,7 @@ interface Setup {
   matchOutcome?: matchModule.WasteMatchOutcome;
   creditFlag?: unknown;
   catalogue?: Record<string, unknown>[];
+  capRows?: { itemId: string; day: number; month: number }[];
 }
 
 function setup(o: Setup = {}) {
@@ -102,6 +103,7 @@ function setup(o: Setup = {}) {
       const [strings] = args as [TemplateStringsArray, ...unknown[]];
       const sql = strings.join('?');
       if (sql.includes('"waste_requests"')) order.push('request FOR UPDATE');
+      if (sql.includes('waste_request_lines')) return o.capRows ?? [];
       if (sql.includes('"game_profiles"')) {
         order.push('game FOR UPDATE');
         return [{ totalSeeds: o.seeds ?? 0 }];
@@ -1013,5 +1015,72 @@ describe('WasteConfirmService.confirm: cộng theo số thực nhận (W424, c�
     ]));
     expect(result.pointsAwarded).toBe(12_000);
     expect(h.rewards.grant).not.toHaveBeenCalled();
+  });
+});
+
+describe('WasteConfirmService.confirm: trần số lượng theo món khi cộng theo số thực nhận (W510, từ W462 M1)', () => {
+  const carton = { id: 'wi-carton', name: 'Thùng carton', unitLabel: 'thùng', dailyCapQty: null as number | null, monthlyCapQty: null as number | null };
+  const extra = { id: 'wi-new', code: 'NEW', name: 'Món mới', unitLabel: 'cái', unitsPerPoint: 1, pointsPerGroup: 500, dropsPerUnit: 0, gramsPerUnit: null, dailyCapQty: null as number | null, monthlyCapQty: null as number | null };
+  const lines = (received: number, extraQty = 0) => [
+    { itemId: 'wi-carton', declaredQty: 10, receivedQty: received },
+    ...(extraQty > 0 ? [{ itemId: 'wi-new', declaredQty: 0, receivedQty: extraQty }] : []),
+  ];
+  beforeEach(() => {
+    jest.clearAllMocks();
+    jest.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
+    jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+  });
+  afterEach(() => jest.restoreAllMocks());
+
+  it('trần tháng của món: nhận 80 khi trần 50 và chưa dùng → 409 nói còn 50, không cộng điểm, không ghi dòng', async () => {
+    const h = setup({ creditFlag: true, catalogue: [{ ...carton, monthlyCapQty: 50 }] });
+    await expect(h.svc.confirm(h.call, body(lines(80)))).rejects.toThrow(new ConflictException('Thùng carton: tháng này bạn chỉ còn gửi được 50 thùng'));
+    expect(h.rewards.grant).not.toHaveBeenCalled();
+    expect(h.tx.wasteRequestLine.update).not.toHaveBeenCalled();
+    expect(h.tx.wasteRequest.updateMany).not.toHaveBeenCalled();
+  });
+
+  it('trần tháng tính cả phần đã dùng ở phiếu khác: đã dùng 30, trần 50, nhận 25 → còn 20', async () => {
+    const h = setup({ creditFlag: true, catalogue: [{ ...carton, monthlyCapQty: 50 }], capRows: [{ itemId: 'wi-carton', day: 0, month: 30 }] });
+    await expect(h.svc.confirm(h.call, body(lines(25)))).rejects.toThrow(new ConflictException('Thùng carton: tháng này bạn chỉ còn gửi được 20 thùng'));
+  });
+
+  it('trần ngày của món (khách mang tới): nhận 25 khi trần ngày 20 → 409', async () => {
+    const h = setup({ creditFlag: true, catalogue: [{ ...carton, dailyCapQty: 20 }] });
+    await expect(h.svc.confirm(h.call, body(lines(25)))).rejects.toThrow(new ConflictException('Thùng carton: hôm nay bạn chỉ còn mang tới điểm nhận được 20 thùng'));
+    expect(h.rewards.grant).not.toHaveBeenCalled();
+  });
+
+  it('món khách không khai (khai 0) cũng bị trần: nhận thêm 40 khi trần tháng 30 → 409', async () => {
+    const h = setup({ creditFlag: true, catalogue: [carton, { ...extra, monthlyCapQty: 30 }] });
+    await expect(h.svc.confirm(h.call, body(lines(10, 40)))).rejects.toThrow(new ConflictException('Món mới: tháng này bạn chỉ còn gửi được 30 cái'));
+    expect(h.tx.wasteRequestLine.create).not.toHaveBeenCalled();
+  });
+
+  it('phiếu đang xác nhận không tự cộng vào chính nó: truy vấn đã dùng bỏ đúng id phiếu này', async () => {
+    const h = setup({ creditFlag: true, catalogue: [{ ...carton, monthlyCapQty: 50 }], incremented: 25_000 });
+    await h.svc.confirm(h.call, body(lines(25)));
+    const sql = h.tx.$queryRaw.mock.calls.find((c) => (c[0] as unknown as TemplateStringsArray).join('?').includes('waste_request_lines'));
+    expect(sql).toBeDefined();
+    expect(sql).toContain('r1');
+  });
+
+  it('trong trần: nhận 25, trần tháng 50, đã dùng 20 → cộng 25.000 như cũ', async () => {
+    const h = setup({ creditFlag: true, catalogue: [{ ...carton, monthlyCapQty: 50 }], capRows: [{ itemId: 'wi-carton', day: 0, month: 20 }], incremented: 25_000 });
+    const result = await h.svc.confirm(h.call, body(lines(25)));
+    expect(result.pointsAwarded).toBe(25_000);
+  });
+
+  it('món không có trần: không bị chặn dù nhận nhiều; trần điểm tháng vẫn bỏ (chủ chọn Bỏ trần điểm)', async () => {
+    const h = setup({ creditFlag: true, catalogue: [carton], incremented: 80_000 });
+    const result = await h.svc.confirm(h.call, body(lines(80)));
+    expect(result.pointsAwarded).toBe(80_000);
+  });
+
+  it('cờ TẮT: không đọc trần món ở bước xác nhận (luật cũ nhận <= khai đã giữ trần từ lúc giữ chỗ)', async () => {
+    const h = setup({ catalogue: [{ ...carton, monthlyCapQty: 5 }], incremented: 10_000 });
+    await h.svc.confirm(h.call, body([{ itemId: 'wi-carton', declaredQty: 10, receivedQty: 10 }]));
+    const sqls = h.tx.$queryRaw.mock.calls.map((c) => (c[0] as unknown as TemplateStringsArray).join('?'));
+    expect(sqls.some((q) => q.includes('waste_request_lines'))).toBe(false);
   });
 });

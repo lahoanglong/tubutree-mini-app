@@ -28,7 +28,10 @@ import { RewardPointsService } from '../../wallet/reward-points.service';
 import { SystemConfigService } from '../../system-config/system-config.service';
 import { initialEcoImpact } from '../../game/game-profile';
 import { WasteAccessService } from '../core/waste-access.service';
+import { checkCaps, type WasteCapItem } from '../core/waste-caps';
+import { readItemCapUsage } from '../core/waste-cap-usage';
 import { WasteConfigService, type WasteConfigSnapshot } from '../core/waste-config.service';
+import { WASTE_MESSAGES } from '../core/waste-messages';
 import { writeWasteEvent, type WasteDeviceMeta } from '../core/waste-events';
 import { WasteNotifierService } from '../core/waste-notifier.service';
 import { WasteShipLockService } from '../core/waste-ship-lock.service';
@@ -102,6 +105,38 @@ export class WasteConfirmService {
     private readonly analytics: AnalyticsEventsService,
   ) {}
 
+  /**
+   * Cờ received_credit bật: số nhận có thể vượt số khai và có món khách không khai, nên trần ngày/tháng THEO MÓN (chủ chốt 05/12:
+   * "bỏ trần" chỉ bỏ trần ĐIỂM) phải kiểm lại trên số nhận, cùng ngày/tháng với lúc giữ chỗ. Phiếu này bị bỏ khỏi phép đếm (không tự cộng vào chính nó).
+   */
+  private async assertItemCaps(
+    tx: Prisma.TransactionClient,
+    req: { id: string; userId: string; capDayKey: string; capMonthKey: string },
+    lines: ReadonlyArray<{ itemId: string; receivedQty: number }>,
+  ): Promise<void> {
+    const ids = [...new Set(lines.filter((l) => l.receivedQty > 0).map((l) => l.itemId))];
+    if (ids.length === 0) return;
+    const rows = await tx.wasteItem.findMany({ where: { id: { in: ids } }, select: { id: true, name: true, unitLabel: true, dailyCapQty: true, monthlyCapQty: true } });
+    const items = new Map<string, WasteCapItem>();
+    for (const i of rows) items.set(i.id, { id: i.id, name: i.name, unitLabel: i.unitLabel, dailyCapQty: i.dailyCapQty ?? null, monthlyCapQty: i.monthlyCapQty ?? null });
+    if (![...items.values()].some((i) => i.dailyCapQty !== null || i.monthlyCapQty !== null)) return;
+    const usage = await readItemCapUsage(tx, req.userId, req.capDayKey, req.capMonthKey, req.id);
+    const violations = checkCaps({
+      lines: lines.filter((l) => l.receivedQty > 0).map((l) => ({ itemId: l.itemId, declaredQty: l.receivedQty })),
+      items,
+      usage: { ...usage, pointsMonth: 0, openCount: 0, pickupPendingCode: null },
+      estimatedPoints: 0,
+      monthlyCapPoints: 0,
+      checkDay: true,
+      skipMonthPoints: true,
+    });
+    const v = violations[0];
+    if (!v || v.code === 'POINTS_MONTH_CAP') return;
+    const item = items.get(v.itemId) as WasteCapItem;
+    const text = v.code === 'ITEM_DAY_CAP' ? WASTE_MESSAGES.ITEM_DAY_CAP : WASTE_MESSAGES.ITEM_MONTH_CAP;
+    throw new ConflictException(text(item.name, v.remaining, item.unitLabel));
+  }
+
   async confirm(call: WasteStaffCall, body: WasteConfirmRequest): Promise<WasteConfirmResultDTO> {
     const id = call.requestId;
     const caller = call.callerUserId;
@@ -158,6 +193,7 @@ export class WasteConfirmService {
             }
           }
           lines = validateCreditLines(storedLines, body.lines, creditable);
+          await this.assertItemCaps(tx, req, lines);
           // Khách tự mang tới: cộng đủ theo số thực nhận, KHÔNG áp trần điểm tháng của khách (chủ chọn Bỏ trần 05/12). Trần xác nhận của nhân viên và hạn mức điểm đại lý vẫn giữ ở dưới.
         } else {
           lines = validateConfirmLines(storedLines, body.lines).map((l) => ({ ...l, newLine: null }));
