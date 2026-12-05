@@ -1,4 +1,5 @@
 import { Test, type TestingModule } from '@nestjs/testing';
+import { endOfVnDayAfterMonths } from '../../src/common/vn-time';
 import { PrismaModule } from '../../src/prisma/prisma.module';
 import { PrismaService } from '../../src/prisma/prisma.service';
 import { SystemConfigService } from '../../src/modules/system-config/system-config.service';
@@ -80,10 +81,8 @@ describe('điểm hoàn khi huỷ đơn có hạn (real Postgres)', () => {
     const row = await refundRow(order.id);
     expect(row).toMatchObject({ delta: 40, lot: 'STANDARD', refType: 'ORDER' });
     expect(row.expiresAt).toBeInstanceOf(Date);
-    const lo = new Date(before);
-    lo.setMonth(lo.getMonth() + 12);
-    const hi = new Date(after);
-    hi.setMonth(hi.getMonth() + 12);
+    const lo = endOfVnDayAfterMonths(before, 12);
+    const hi = endOfVnDayAfterMonths(after, 12);
     expect(row.expiresAt!.getTime()).toBeGreaterThanOrEqual(lo.getTime());
     expect(row.expiresAt!.getTime()).toBeLessThanOrEqual(hi.getTime());
     expect(await balance(user.id)).toBe(100);

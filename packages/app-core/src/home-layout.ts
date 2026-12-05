@@ -387,10 +387,15 @@ export const COUPON_EXPIRING_DAYS = 3;
 
 export type OffersDotReason = 'check-in' | 'coupon-expiring';
 
-/** Mã còn hạn và hết hạn trong vòng `COUPON_EXPIRING_DAYS` ngày tới. */
+/**
+ * Mã còn hạn và hết hạn trong vòng `COUPON_EXPIRING_DAYS` ngày LỊCH giờ VN (cùng cách đếm chữ "Còn N ngày" của thẻ mã):
+ * mã hết 23:59:59 ngày D phải sáng cờ suốt từ 00:00 ngày D-3, không phải từ 72 giờ trước lúc hết.
+ */
 export function isCouponExpiring(c: Pick<CouponDTO, 'endAt'>, now: number): boolean {
   const end = Date.parse(c.endAt);
-  return Number.isFinite(end) && end >= now && end <= now + COUPON_EXPIRING_DAYS * 24 * 3_600_000;
+  if (!Number.isFinite(end) || end < now) return false;
+  const vnDay = (ms: number) => Math.floor((ms + 7 * 3_600_000) / 86_400_000);
+  return vnDay(end - 1) - vnDay(now) <= COUPON_EXPIRING_DAYS;
 }
 
 /** Khoá `code@endAt` của các phiếu sắp hết hạn, để nhớ khách đã xem trang Ưu đãi với những mã nào; gia hạn (endAt đổi) là một khoá mới. */

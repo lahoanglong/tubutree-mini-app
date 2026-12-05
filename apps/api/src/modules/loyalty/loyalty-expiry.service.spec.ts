@@ -86,6 +86,16 @@ describe('computePointExpiry (pure FIFO helper)', () => {
     expect(r.expiringSoon).toEqual({ amount: 0, earliestExpiresAt: null });
   });
 
+  it('lô hết 23:59:59.999 VN ngày D: cron 01:00 VN ngày D chưa trừ, cron 01:00 VN ngày D+1 trừ hết (hạn dùng được hết ngày D)', () => {
+    const lot = tx('a', 100, '2026-06-01', '2026-12-10T16:59:59.999Z'); // 23:59:59.999 VN 10/12
+    const cron0100VnDayD = new Date('2026-12-09T18:00:00.000Z'); // 01:00 VN 10/12
+    const cron0100VnDayD1 = new Date('2026-12-10T18:00:00.000Z'); // 01:00 VN 11/12
+    expect(computePointExpiry([lot], cron0100VnDayD, WINDOW).expiredNow).toBe(0);
+    expect(computePointExpiry([lot], new Date('2026-12-10T16:59:59.998Z'), WINDOW).expiredNow).toBe(0);
+    expect(computePointExpiry([lot], cron0100VnDayD1, WINDOW).expiredNow).toBe(100);
+    expect(computePointExpiry([lot], new Date('2026-12-10T17:00:00.000Z'), WINDOW).expiredNow).toBe(100);
+  });
+
   it('lô hết hạn đã bị tiêu 1 phần (FIFO) → expiredNow = phần còn lại', () => {
     const r = computePointExpiry(
       [tx('a', 100, '2025-01-01', '2026-01-01'), tx('b', -30, '2025-06-01')],

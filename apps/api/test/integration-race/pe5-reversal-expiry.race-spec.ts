@@ -1,4 +1,5 @@
 import { Test, type TestingModule } from '@nestjs/testing';
+import { endOfVnDayAfterMonths } from '../../src/common/vn-time';
 import { PrismaModule } from '../../src/prisma/prisma.module';
 import { PrismaService } from '../../src/prisma/prisma.service';
 import { SystemConfigService } from '../../src/modules/system-config/system-config.service';
@@ -357,10 +358,8 @@ describe('dòng thu hồi ăn đúng lô gốc khi cron hết hạn chạy (real
 
       const rows = await prisma.pointsTransaction.findMany({ where: { userId: user.id, delta: { gt: 0 } } });
       expect(rows).toHaveLength(2);
-      const lo = new Date(before);
-      lo.setMonth(lo.getMonth() + 12);
-      const hi = new Date(after);
-      hi.setMonth(hi.getMonth() + 12);
+      const lo = endOfVnDayAfterMonths(before, 12);
+      const hi = endOfVnDayAfterMonths(after, 12);
       for (const row of rows) {
         expect(row.expiresAt).toBeInstanceOf(Date);
         expect(row.expiresAt!.getTime()).toBeGreaterThanOrEqual(lo.getTime());
