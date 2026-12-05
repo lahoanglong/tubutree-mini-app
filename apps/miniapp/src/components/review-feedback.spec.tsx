@@ -75,9 +75,10 @@ describe('HelpfulRow / useReviewHelpful trên Mini (W208)', () => {
   it('một lần hỏi "tôi đã bấm" cho cả trang; đã bấm thì aria-pressed; số lượt 0 thì ẩn số', async () => {
     mocks.mine = ['b'];
     await mount(<Harness items={[review('a'), review('b'), review('z', { helpfulCount: 0 })]} />);
+    // Chờ kết quả "tôi đã bấm" về (truy vấn async): một lần setTimeout(0) không đủ khi máy tải cao.
+    await waitFor(() => expect(btn('b')!.getAttribute('aria-pressed')).toBe('true'));
     expect(mocks.mineCalls).toEqual([['a', 'b', 'z']]);
     expect(btn('a')!.getAttribute('aria-pressed')).toBe('false');
-    expect(btn('b')!.getAttribute('aria-pressed')).toBe('true');
     expect(btn('a')!.textContent).toBe('Hữu ích · 5');
     expect(btn('z')!.textContent).toBe('Hữu ích');
   });
