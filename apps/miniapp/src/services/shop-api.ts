@@ -331,6 +331,8 @@ export interface PublicConfig {
   loyalty?: { earnPct?: number; marketplaceEarnPct?: number; marketplaceClaimEnabled?: boolean; marketplaceClaimMaxAgeDays?: number; vndPerPoint: number; vndPerPointRedeem: number; maxRedeemPct?: number; pointExpireMonths?: number; tierMultipliers?: Record<string, number>; tierNames?: Record<string, string> };
   /** AI tư vấn đang bật VÀ có provider dùng được (công tắc tắt khẩn cấp ở API). Thiếu khi API cũ → coi như tắt, ẩn lối vào. */
   aiAdvisorEnabled?: boolean;
+  zoneCards?: { key: 'food' | 'gifts'; slug: string }[];
+  zoneCutoff?: string;
   /** Cờ xem trước công khai bảng tin cộng đồng (community.public_preview). Thiếu khi API cũ → phải đăng nhập mới thấy. */
   communityPublicPreview?: boolean;
   /** Chiết khấu đại lý tối đa (phân số) và số giờ hẹn duyệt hồ sơ; null khi cấu hình hỏng, thiếu khi API cũ → UI bỏ con số. */
@@ -346,6 +348,10 @@ export interface PublicConfig {
     taxCode: string | null;
     address: string | null;
     bctNoticeUrl: string | null;
+    /** Chữ huy hiệu do chủ điền; thiếu hoặc null thì dùng chữ cũ. */
+    bctNoticeLabel?: string | null;
+    /** Ảnh huy hiệu; API chỉ gửi khi cờ legal.bct_badge_image_enabled bật và link là link xác nhận. */
+    bctBadgeImageUrl?: string | null;
     /** Người đại diện theo pháp luật và Giấy chứng nhận ĐKDN (số, ngày cấp dd/mm/yyyy, nơi cấp); thiếu khi API cũ, null khi admin để trống. */
     representative?: string | null;
     registrationNumber?: string | null;
@@ -368,6 +374,8 @@ export interface PublicConfig {
   returnPackagingNudgeEnabled?: boolean;
   /** Cờ `catalog.unit_price_enabled`: cùng nghĩa với `PublicConfig.unitPriceEnabled` ở app-core. Thiếu khi API cũ → tắt. */
   unitPriceEnabled?: boolean;
+  /** Cờ `product_story.v2_enabled`: cùng nghĩa với `PublicConfig.storyV2Enabled` ở app-core. API chỉ trả khoá khi bật; thiếu → tắt. */
+  storyV2Enabled?: boolean;
   /** Cờ `shipping.pdp_eta_enabled`: cùng nghĩa với `PublicConfig.pdpEtaEnabled` ở app-core. Thiếu khi API cũ → tắt. */
   pdpEtaEnabled?: boolean;
   /** Lịch kho của ngày nhận dự kiến: cùng nghĩa với `PublicConfig.deliverySchedule` ở app-core. Thiếu khi API cũ → dùng `shippingEta`. */
@@ -378,6 +386,8 @@ export interface PublicConfig {
   seasonalTheme?: string;
   /** Cờ khối 12.12 Trang chủ: cùng nghĩa với `PublicConfig.sale1212Enabled` ở app-core. Thiếu khi API cũ → như tắt. */
   sale1212Enabled?: boolean;
+  /** Cờ `reviews.image_shrink_enabled`: nén tiếp ảnh đánh giá dự phòng tới dưới trần API. Thiếu khi API cũ → như tắt. */
+  reviewImageShrinkEnabled?: boolean;
 }
 export const getPublicConfig = async () =>
   (await takePublicBlock('publicConfig')) ?? api.get<PublicConfig>('/config/public').then((r) => r.data);

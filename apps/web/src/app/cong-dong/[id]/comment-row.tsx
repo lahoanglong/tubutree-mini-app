@@ -1,7 +1,6 @@
 import { CheckCircle2, Flag, Trash2 } from 'lucide-react';
 import type { FeedComment } from '@tubutree/app-core/api/feed';
 import { AuthorLine, Avatar, timeAgo } from '@/components/community/post-parts';
-import { ui } from '@/lib/guest-ui';
 import { miniBtnSecondary } from '@/components/loyalty/mini-surface';
 
 const ICON_BTN = 'inline-flex h-11 min-h-11 w-11 shrink-0 items-center justify-center rounded-control text-stone-700 hover:bg-stone-100';

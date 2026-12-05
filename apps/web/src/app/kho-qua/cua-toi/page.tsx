@@ -154,7 +154,7 @@ export default function RewardsMinePage() {
       >
         ← Kho quà Điểm Xanh
       </BackLink>
-      <PageHeader title={TITLE} backHref="/kho-qua" backLabel="Quay lại Kho quà" className="md:mt-1" />
+      <PageHeader title={TITLE} parentHref="/kho-qua" className="md:mt-1" />
       <div className="mt-3">
         <RecycleRewardsNavPills />
       </div>

@@ -26,6 +26,8 @@ export async function createUser(
       referralCode: randCode(10),
       fullName: `IT ${randCode(4)}`,
       ...(data.phone && data.phoneVerifiedAt === undefined ? { phoneVerifiedAt: new Date('2026-01-01T00:00:00Z') } : {}),
+      // Có SĐT mà không truyền zaloId: giữ tài khoản có Zalo, không thì isOtpOnlyAccount (zaloId null + SĐT) chặn mọi ca cấp quyền/đổi vai trò. Ca cần tài khoản chỉ OTP truyền `zaloId: null` rõ.
+      ...(data.phone && data.zaloId === undefined ? { zaloId: `zalo_it_${randCode(10)}` } : {}),
       ...data,
     },
   });

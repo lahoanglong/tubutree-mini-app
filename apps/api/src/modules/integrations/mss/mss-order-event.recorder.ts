@@ -41,6 +41,8 @@ export interface MssOrderEventGate {
   /** Thêm điều kiện MSS đã công bố năng lực `order_events`: được ghi sự kiện mới. */
   open: boolean;
   rolloutPct: number;
+  /** Cờ `notify.short_order_links` (không phụ thuộc cổng MSS): link đơn tài khoản dạng `/d/<mã>`. */
+  shortLinks?: boolean;
   /** Thêm `open`, cờ `mss.order_recipient_enabled` bật và MSS công bố `order_events.recipient_role`: được ghi dòng người nhận (PO A1). */
   recipient: boolean;
   /** Thêm `open`, cờ `mss.order_bill_enabled` bật và MSS công bố `order_events.bill_v1`: tin đặt đơn/đã thanh toán của người mua kèm bill. */
@@ -165,6 +167,7 @@ export class MssOrderEventRecorder implements OnModuleInit {
       rolloutPct: snap.orderEventsRolloutPct,
       recipient: capable && recipientOn && recipientCapable,
       bill: capable && billOn && billCapable,
+      shortLinks: snap.shortOrderLinks,
       at: Date.now(),
     };
   }
@@ -275,6 +278,7 @@ export class MssOrderEventRecorder implements OnModuleInit {
       { role: 'buyer', phone: buyer.phone, source: buyer.source, name: greetingName(order.user.fullName) },
       extra,
       gate.bill && buyer.billOpen,
+      gate.shortLinks === true,
     );
     if (bought !== null && bought !== 'duplicate') return skip(bought);
     if (MSS_RECIPIENT_EVENT_TYPES.includes(eventType)) await this.recordRecipient(tx, placed, eventType, buyer.phone, gate);
@@ -338,6 +342,7 @@ export class MssOrderEventRecorder implements OnModuleInit {
     to: { role: 'buyer' | 'recipient'; phone: string; source: MssPhoneSource; name: string | null },
     extra: MssRecordExtra,
     billOpen: boolean,
+    shortLinks = false,
   ): Promise<'duplicate' | 'payment_timeout_unnotified' | 'not_found' | 'body_invalid' | null> {
     const orderId = order.id;
     const existing = await tx.mssOrderEventOutbox.findUnique({
@@ -374,6 +379,7 @@ export class MssOrderEventRecorder implements OnModuleInit {
           secret: this.env.get('JWT_ACCESS_SECRET', { infer: true }) || undefined,
           now: occurredAt.getTime(),
           guestLinks: billOpen,
+          shortLinks,
         })
       : null;
     const bill = buyerRow && billOpen && (eventType === 'order.created' || eventType === 'order.payment_confirmed') ? this.billOf(order) : null;

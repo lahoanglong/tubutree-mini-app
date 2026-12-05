@@ -57,7 +57,6 @@ import { DeferUntilNear } from './defer-until-near';
 import type { HomeInitial } from './home-view';
 
 const STALE = 60_000;
-const withInitial = <T,>(data: T | undefined) => (data !== undefined ? { initialData: data, staleTime: STALE } : {});
 
 /**
  * Trang chủ web, cùng thứ tự khối và hành vi với pages/home.tsx của Mini App (màn đầu gọn, tối đa 9 khối, thẻ sản phẩm lộ trong màn đầu). Ô tìm dính đầu trang, rồi MỘT dải

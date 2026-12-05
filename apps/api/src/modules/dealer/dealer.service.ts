@@ -40,7 +40,7 @@ import { forBuyer } from '../orders/buyer-order-fields';
 import { canonicalUserId } from '../external-points/external-claim-audit';
 import { isStaffOwnOrder } from '../../common/staff-own-order';
 import { assertBankRefUnusedByOrder, bankRefUsedByOrderMessage, bankRefUsedByWasteMessage, findOrderUsingBankRef, findWasteRequestUsingBankRef, isBankRefOnPayment, lockBankRef } from '../../common/bank-ref';
-import { isSignedInUser } from '../../common/real-user';
+import { OTP_ONLY_ROLE_MESSAGE, isOtpOnlyAccount, isSignedInUser } from '../../common/real-user';
 import { formatVndDigits } from '../../common/format-vnd';
 import {
   PAYMENT_DISCOUNT_ACCOUNT_LABEL,
@@ -188,6 +188,7 @@ export class DealerService {
     const applicant = await this.prisma.user.findUnique({ where: { id: userId }, select: { phone: true, zaloId: true } });
     // Đơn đại lý được duyệt tay: tài khoản Email vẫn gửi được như trước PO A3.
     if (!isSignedInUser(applicant)) throw new BadRequestException('Đăng nhập Zalo để đăng ký đại lý.');
+    if (isOtpOnlyAccount(applicant)) throw new BadRequestException(OTP_ONLY_ROLE_MESSAGE);
     const pending = await this.prisma.dealerApplication.findFirst({
       where: { userId, status: 'PENDING' },
     });
@@ -237,6 +238,8 @@ export class DealerService {
     });
     return {
       isDealer: user.role === 'DEALER',
+      // Tài khoản chỉ OTP bị apply từ chối (dealer.service apply): báo trước để màn không mở form hồ sơ có ảnh CCCD.
+      applyBlocked: user.role !== 'DEALER' && isOtpOnlyAccount(user) ? ('OTP_ONLY' as const) : null,
       // Thẻ "Gian hàng đối tác" chỉ hiện khi đại lý thật sự có gian hàng đối tác để quản lý.
       hasPartnerStorefront: partnerStore != null,
       status: application?.status ?? 'NONE',

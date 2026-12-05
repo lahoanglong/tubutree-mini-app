@@ -337,7 +337,8 @@ export class BrandFollowDigestService {
     ];
     const names = brands.slice(0, MAX_BRAND_NAMES).map((b) => b.brandName);
     const more = brands.length - names.length;
-    const who = more > 0 ? `${names.join(', ')} và ${more} thương hiệu khác` : names.join(', ');
+    // Hai nhãn nối bằng "và" ("A và B có …"); từ ba nhãn nêu hai tên đầu rồi "và N thương hiệu khác".
+    const who = more > 0 ? `${names.join(', ')} và ${more} thương hiệu khác` : names.join(' và ');
     const parts = [freshKept.length > 0 ? `${freshKept.length} món mới` : null, onSaleKept.length > 0 ? `${onSaleKept.length} món đang giảm giá` : null].filter(Boolean);
     const voucherText = offerKept.length > 0 ? `mã ${offerKept[0]!.code} ${offerKept[0]!.label} cho người theo dõi (nhập ở giỏ hàng)` : null;
     const data: Record<string, string> = {

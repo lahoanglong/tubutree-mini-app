@@ -9,7 +9,7 @@ import type {
   WasteOpeningHours,
   WasteReorderRequest,
 } from '@tubutree/shared-types';
-import { isRealUser } from '../../../common/real-user';
+import { OTP_ONLY_ROLE_MESSAGE, isOtpOnlyAccount, isRealUser } from '../../../common/real-user';
 import { assertActiveAdmin } from '../../../common/staff-access';
 import { vnMonthKey } from '../../../common/vn-time';
 import { PARTNER_STORE_WHERE } from '../../merchant/partner-store';
@@ -333,6 +333,7 @@ export class WasteAdminPointsService {
         });
         if (!u || u.mergedIntoId) throw new NotFoundException('Không tìm thấy người dùng.');
         if (!isRealUser(u)) throw new BadRequestException('Người này chưa đăng nhập bằng Zalo nên chưa gắn được vào điểm nhận.');
+        if (isOtpOnlyAccount(u)) throw new BadRequestException(OTP_ONLY_ROLE_MESSAGE);
         if (u.isBlocked) throw new BadRequestException('Người này đang bị khoá tài khoản.');
         if ((await tx.wasteUserFlags.findUnique({ where: { userId: u.id } }))?.blockedAt) {
           throw new BadRequestException('Người này đang bị khoá chương trình đổi rác.');

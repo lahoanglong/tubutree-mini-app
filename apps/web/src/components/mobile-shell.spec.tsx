@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { click, flush, render, type Rendered } from '@/test-utils/dom';
+import { render, type Rendered } from '@/test-utils/dom';
 
 // Vỏ trang ở khổ điện thoại (< md) phải là Mini App; từ md trở lên giữ giao diện máy tính. jsdom không có media query nên kiểm bằng lớp `md:`.
 const mocks = vi.hoisted(() => ({

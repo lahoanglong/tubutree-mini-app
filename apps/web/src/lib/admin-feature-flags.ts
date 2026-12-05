@@ -49,6 +49,14 @@ export const FEATURE_FLAGS: FeatureFlag[] = [
     offWarning: 'Ghi chú mới không lên Pancake nữa. Ghi chú đã gửi vẫn còn trên đơn Pancake tới lần cập nhật đơn sau.',
   },
   {
+    key: 'packing.photos_enabled',
+    label: 'Quét đóng gói: tra mã đơn',
+    description: 'Kho quét mã ở bàn đóng gói để tra đơn (đơn web hoặc đơn sàn/chat từ Pancake): loại đơn, mã, kênh, trạng thái, số dòng hàng. Chỉ đọc, không hiện SĐT hay địa chỉ.',
+    fallback: false,
+    onWarning: 'Nhân viên kho tra được đơn theo mã quét. Chỉ xem, không đổi đơn nào.',
+    offWarning: 'Tra mã ở bàn đóng gói ngừng. Không dữ liệu nào bị đổi.',
+  },
+  {
     key: 'loyalty.goodwill_oa_enabled',
     label: 'Báo khách qua Zalo OA khi tặng thiện chí',
     description: 'Khi bạn tặng Điểm Xanh hoặc tiền Ví thiện chí, khách nhận thêm tin Zalo OA nếu đã nhắn OA trong 48 giờ qua. Tin trong app luôn gửi.',
@@ -123,6 +131,14 @@ export const FEATURE_FLAGS: FeatureFlag[] = [
     offWarning: 'Khách chưa đăng nhập bấm đặt hàng bị mời đăng nhập như trước, nút Mua ngay dừng ở giỏ. Trang theo dõi và tra cứu đơn đặt không đăng nhập (/don) ngừng mở được với khách; đơn đã đặt vẫn nằm trong hệ thống, nhân viên xem như thường.',
   },
   {
+    key: 'web.nav_unified_back_enabled',
+    label: 'Một nút lùi ở màn con trên web điện thoại',
+    description: 'Ở Sự kiện cộng đồng, khi mở một sự kiện thì điện thoại chỉ còn một nút lùi (về danh sách sự kiện); link mở thẳng một sự kiện vẫn lùi về danh sách. Mini App không đổi.',
+    fallback: false,
+    onWarning: 'Trên điện thoại, màn một sự kiện chỉ còn một nút lùi và địa chỉ trang có thêm ?su-kien=<mã>.',
+    offWarning: 'Màn một sự kiện trở lại như trước: nút lùi của tiêu đề và nút "Sự kiện" cùng hiện.',
+  },
+  {
     key: 'app.mobile_miniapp_redirect_enabled',
     label: 'Tự mở Mini App trên web điện thoại',
     description:
@@ -139,6 +155,15 @@ export const FEATURE_FLAGS: FeatureFlag[] = [
     fallback: false,
     onWarning: 'Khách Email chưa xác minh thấy ô "Xác minh SĐT để nhận quà" ở Nhiệm vụ tuần và trang hồ sơ. Nếu Zalo chưa duyệt, khách bấm vào sẽ gặp câu "đang chờ Zalo duyệt". Web nhận thay đổi trong tối đa 1 giờ.',
     offWarning: 'Nhiệm vụ tuần ẩn ô "Chơi game xanh" với khách Email chưa xác minh. Trang hồ sơ chỉ hiện nút Zalo cho tài khoản thử nghiệm. Điểm Xanh không đổi. Web nhận thay đổi trong tối đa 1 giờ: trong lúc đó Nhiệm vụ tuần có thể còn trỏ tới trang hồ sơ đã ẩn nút.',
+  },
+  {
+    key: 'auth.login_zalo_first',
+    label: 'Trang đăng nhập web: Zalo lên đầu',
+    description:
+      'Trang /dang-nhap xếp nút Zalo (nút chính) lên đầu, rồi Google, còn Email thu gọn thành liên kết "Dùng email". Khi tắt, Email vẫn là nút chính như cũ. Dù bật, nếu Zalo chưa sẵn sàng (Zalo chưa duyệt, đang báo -14029) thì trang vẫn giữ thứ tự cũ với Email đứng đầu. Chỉ bật khi Zalo đã duyệt đăng nhập Zalo trên web.',
+    fallback: false,
+    onWarning: 'Khách mở /dang-nhap thấy Zalo là nút chính, Email chỉ còn là liên kết "Dùng email". Nếu Zalo chưa duyệt, khách ngoài danh sách thử bấm Zalo sẽ gặp câu "đang chờ Zalo duyệt". Web nhận thay đổi trong tối đa 1 giờ.',
+    offWarning: 'Trang /dang-nhap quay về thứ tự cũ: Email là nút chính, Zalo và Google bên dưới. Web nhận thay đổi trong tối đa 1 giờ.',
   },
   {
     key: 'perf.rum_enabled',
@@ -181,12 +206,52 @@ export const FEATURE_FLAGS: FeatureFlag[] = [
     offWarning: 'Dòng Vận chuyển về lại câu Miễn phí giao hàng cố định như trước (trong vòng khoảng 5 phút). Không dữ liệu nào bị xoá.',
   },
   {
+    key: 'notify.short_order_links',
+    label: 'Link xem đơn rút gọn trong tin Zalo và email',
+    description: 'Đơn của khách có tài khoản: tin Zalo và email gửi link ngắn tubutree.com/d/<mã đơn> thay cho link dài; bấm vào vẫn tới đúng trang đơn (cần đăng nhập đúng chủ đơn). Khách vãng lai không đổi.',
+    fallback: false,
+    onWarning: 'Tin và email gửi từ bây giờ dùng link ngắn. Tin đã gửi trước đó vẫn mở được bằng link dài. Kiểm một đơn thử: mở link /d/<mã> phải về đúng trang đơn.',
+    offWarning: 'Tin và email gửi từ bây giờ lại dùng link dài. Link ngắn đã gửi vẫn mở được.',
+  },
+  {
+    key: 'web.client_error_report_enabled',
+    label: 'Web báo lỗi màn lỗi về thống kê',
+    description: 'Khi khách gặp màn "Có chút trục trặc" hay "Chưa tải được trang này", web gửi một sự kiện thống kê (loại lỗi, mã băm của câu lỗi, trang đã bỏ mã đơn/đường dẫn riêng) để đếm lỗi theo trang. Sự kiện gắn với phiên trình duyệt và, nếu khách đã đăng nhập, với tài khoản đó (như mọi sự kiện web khác). Không gửi câu lỗi gốc, SĐT, email hay phần sau dấu ?. Tối đa 3 lần mỗi phiên. Loại lỗi tải trang (chunk) thường đếm thiếu vì chính việc báo lỗi cũng cần tải trang.',
+    fallback: false,
+    onWarning: 'Web bắt đầu gửi sự kiện client_error khi khách gặp màn lỗi. Khách bật Do Not Track thì không gửi. Xem số lỗi ở báo cáo sự kiện.',
+    offWarning: 'Web ngừng gửi sự kiện client_error. Lỗi vẫn được ghi ở hệ thống giám sát lỗi như trước.',
+  },
+  {
+    key: 'admin.orders_moved_banner_enabled',
+    label: 'Biển báo "Đơn hàng chuyển dần sang MSS" ở tab Đơn',
+    description: 'Hiện một dòng đầu tab Đơn của quản trị kèm nút "Mở MSS" (mở tab mới). Chỉ hiện khi đã nhập đường dẫn https ở khoá admin.mss_orders_url (tab Cấu hình). Không ẩn tab Đơn, không chuyển hướng.',
+    fallback: false,
+    onWarning: 'Dòng báo hiện ở đầu tab Đơn của quản trị viên (cần có đường dẫn https hợp lệ ở admin.mss_orders_url, không thì vẫn không hiện). Tab Đơn vẫn dùng bình thường.',
+    offWarning: 'Dòng báo và nút Mở MSS ở tab Đơn biến mất. Dữ liệu đơn không đổi.',
+  },
+  {
+    key: 'web.nav_labels_v2_enabled',
+    label: 'Nhãn menu đơn giản ở thanh đầu máy tính',
+    description: 'Bỏ dấu "&" ở hai mục ghép của thanh đầu web máy tính: "Đổi rác & Kho quà" thành "Đổi rác lấy quà", "Mua chung & Xoay vòng" thành "Mua chung và ưu đãi". Chỉ đổi chữ, đường dẫn và thứ tự giữ nguyên.',
+    fallback: false,
+    onWarning: 'Chữ ở hai mục menu đổi ngay với khách trên máy tính. Không mục nào bị bớt đi.',
+    offWarning: 'Hai mục menu trở lại nhãn cũ có dấu "&". Không mục nào bị bớt đi.',
+  },
+  {
     key: 'mss.payment_rescue_cancel_enabled',
     label: 'Huỷ đơn chuyển khoản khi MSS báo quá hạn',
     description: 'MSS nhắc khách chuyển khoản và báo Tubu khi đơn quá hạn. Bật thì Tubu huỷ ngay đơn chuyển khoản còn chờ tiền, chưa có khoản nào về và đã qua hạn thanh toán ghi cho khách (mặc định 24 giờ): hoàn kho, mã giảm giá, Điểm Xanh và báo khách một lần như cron tự huỷ.',
     fallback: false,
     onWarning: 'Tin của MSS không huỷ đơn đã trả, đã xác nhận, COD hay chưa tới hạn. Đơn khách chuyển một phần thì tin này bỏ qua, nhưng cron tự huỷ vẫn huỷ ở hạn và ghi hoàn số đã nhận như trước. MSS chỉ gửi tin khi bên MSS đã bật nhắc chuyển khoản.',
     offWarning: 'Tubu bỏ qua tin quá hạn của MSS; cron tự huỷ vẫn huỷ đơn quá hạn mỗi 10 phút như trước.',
+  },
+  {
+    key: 'zones.enabled',
+    label: 'Khu hàng riêng (ẩn khỏi danh sách chung)',
+    description: 'Gian hàng khai báo ở "catalog.zone_storefronts" (thực phẩm, quà tặng) không hiện trong danh sách sản phẩm chung, tìm kiếm, bán chạy và kệ trang chủ; khách chỉ thấy hàng đó khi vào đúng gian hàng. Để trống danh sách gian hàng thì cờ không làm gì.',
+    fallback: false,
+    onWarning: 'Hàng của các gian hàng khu biến khỏi danh sách chung, tìm kiếm, bán chạy và trang chủ. Trang sản phẩm, giỏ hàng và đơn hàng đã có không đổi; liên kết trực tiếp tới một sản phẩm vẫn mở được.',
+    offWarning: 'Hàng của gian hàng khu hiện lại trong danh sách chung như mọi sản phẩm công khai khác.',
   },
   {
     key: 'orders.timeline_v2_enabled',
@@ -243,6 +308,14 @@ export const FEATURE_FLAGS: FeatureFlag[] = [
     fallback: false,
     onWarning: 'Bình luận của khách không qua duyệt trước khi lên trang bán hàng, Mini App và web. Chỉ bật khi đã có người xem Cộng đồng đều đặn và gỡ nhanh câu sai.',
     offWarning: 'Trang sản phẩm chỉ còn câu trả lời của Chuyên gia Tubu. Câu của khách vẫn nằm trong Cộng đồng.',
+  },
+  {
+    key: 'catalog.refill_variant_ui_enabled',
+    label: 'Chip "Túi/Can Refill" cùng hàng chọn Loại ở trang sản phẩm',
+    description: 'Trang chai có cặp Refill: thêm lựa chọn "Túi Refill 1L" cạnh các phân loại của chai; chọn thì giá, tồn và nút mua đổi sang gói đã ghép. Giỏ, đơn và Pancake không đổi (gói vẫn là sản phẩm riêng). Cần bật thêm "Gợi ý gói Refill" (catalog.refill_first_enabled) làm nguồn cặp.',
+    fallback: false,
+    onWarning: 'Khách thấy chip Refill ở hàng chọn Loại và không còn chế độ "Túi Refill" riêng trong dải cách mua. Chai chưa ghép được cặp thì không có chip. Chỉ bật khi cờ "Gợi ý gói Refill" đã bật.',
+    offWarning: 'Trang sản phẩm về giao diện cũ (thẻ "Chọn túi Refill" trong dải cách mua). Giỏ và đơn không bị ảnh hưởng.',
   },
   {
     key: 'catalog.pancake_ignore_zero_stock',
@@ -341,6 +414,22 @@ export const FEATURE_FLAGS: FeatureFlag[] = [
     offWarning: 'Ô gói quà ẩn khỏi thanh toán. Đơn đã đặt kèm gói quà vẫn giữ dòng "Gói quà" trong ghi chú để kho gói.',
   },
   {
+    key: 'reviews.image_shrink_enabled',
+    label: 'Mini App nén ảnh đánh giá tới dưới trần của máy chủ',
+    description: 'Khi Mini App phải lưu ảnh đánh giá dạng nhúng (xin chữ ký lỗi hay chưa cấu hình Cloudinary), ảnh nhiều chi tiết được nén thêm vài bậc tới dưới 690.000 ký tự thay vì bị máy chủ từ chối lúc gửi ("Ảnh đánh giá phải là ảnh đã tải lên từ ứng dụng"). Ảnh đã tải lên Cloudinary không đổi. Chỉ có tác dụng khi bản Mini có mã này (cần dựng ZMP mới).',
+    fallback: false,
+    onWarning: 'Ảnh dự phòng của đánh giá trên Mini App có thể nhỏ và mờ hơn một chút khi ảnh gốc rất nhiều chi tiết. Cần bản Mini mới đã duyệt.',
+    offWarning: 'Mini App giữ cách nén cũ: ảnh quá nặng có thể bị máy chủ từ chối lúc gửi đánh giá.',
+  },
+  {
+    key: 'seo.hide_genuine_claim',
+    label: 'Ẩn chữ "chính hãng" khỏi tiêu đề và mô tả trên Google (web)',
+    description: 'Bật thì tiêu đề trang và mô tả meta (Google, thẻ chia sẻ) của trang sản phẩm, trang thương hiệu và trang danh sách (danh mục, nhãn ở Sản phẩm) không còn chữ "chính hãng", kể cả chữ có sẵn trong tiêu đề hay mô tả đã duyệt. Tên và mô tả sản phẩm gốc không bị sửa; dữ liệu có cấu trúc (JSON-LD) của sản phẩm cũng giữ chữ gốc, còn tên/mô tả của trang thương hiệu và trang danh sách trong JSON-LD đi theo thẻ meta. Tắt (mặc định) giữ như hiện nay: hàng Tubu Tree tự bán và thương hiệu đã xác minh vẫn có chữ đó. Chỉ đổi thẻ meta, không đổi nội dung trang. Web giữ cấu hình công khai tới khoảng 1 giờ nên thẻ meta đổi chậm; Google cập nhật sau đó theo lịch của họ.',
+    fallback: false,
+    onWarning: 'Tiêu đề và mô tả meta không còn chữ "chính hãng". Có thể giảm lượt tìm theo cụm "<tên> chính hãng"; đổi có hiệu lực trên web trong khoảng 1 giờ.',
+    offWarning: 'Thẻ meta về lại có chữ "chính hãng" cho hàng Tubu Tree tự bán và thương hiệu đã xác minh (trong khoảng 1 giờ).',
+  },
+  {
     key: 'reviews.reminder_card_enabled',
     label: 'Thẻ nhắc "Đánh giá món đã mua" trong hộp thông báo',
     description: 'Hộp thông báo (Mini App và web) hiện một thẻ ở đầu danh sách khi có đơn đã giao đủ 3 ngày (không quá 14 ngày) mà khách còn món chưa đánh giá: nêu tối đa 3 món, chạm một món là mở đúng form đánh giá của món đó. Chỉ tính tại chỗ khi khách mở hộp thông báo, KHÔNG gửi Zalo, email hay SMS.',
@@ -364,6 +453,24 @@ export const FEATURE_FLAGS: FeatureFlag[] = [
     fallback: false,
     onWarning: 'Web và Mini App hiện nút "Hữu ích" và mục sắp xếp "Hữu ích nhất". Bản app cũ không có nút nhưng vẫn chạy bình thường.',
     offWarning: 'Nút và số lượt biến mất; thứ tự "Hữu ích nhất" quay về "Mới nhất". Lượt đã bấm vẫn được giữ.',
+  },
+  {
+    key: 'legal.bct_badge_image_enabled',
+    label: 'Ảnh huy hiệu Bộ Công Thương',
+    description:
+      'Hiện ảnh huy hiệu cạnh chữ "Đã thông báo" ở chân trang, trang Về Tubu Tree và Mini App. Chỉ hiện khi "company.bct_notice_url" là link xác nhận (trang chi tiết website trên online.gov.vn) và đã điền địa chỉ ảnh ở "company.bct_badge_image_url".',
+    fallback: false,
+    onWarning: 'Khách thấy ảnh huy hiệu; ảnh sai hoặc không phải của Bộ thì ảnh hưởng uy tín pháp lý. Kiểm link và ảnh trước khi bật.',
+    offWarning: 'Ảnh biến mất; chữ huy hiệu vẫn hiện như cũ.',
+  },
+  {
+    key: 'me.data_export_enabled',
+    label: 'Khách xuất dữ liệu cá nhân',
+    description:
+      'Cho khách tải về dữ liệu của chính mình (hồ sơ, địa chỉ, đơn hàng, đánh giá, lịch sử điểm và ví), mỗi khách một lần mỗi 24 giờ. Hiện mới có API, chưa có nút ở Cài đặt.',
+    fallback: false,
+    onWarning: 'API xuất dữ liệu trả dữ liệu cá nhân đầy đủ của khách đang đăng nhập. Mỗi lần xuất được ghi vào lịch sử tài khoản.',
+    offWarning: 'API xuất dữ liệu trả 404; lượt xuất đã ghi vẫn được giữ.',
   },
   {
     key: 'reviews.shop_reply_enabled',

@@ -3,7 +3,6 @@
 import { useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
-  ADMIN_QUIZ_PAGE_SIZE,
   createAdminQuiz,
   listAdminQuizzes,
   pageRange,
@@ -11,8 +10,7 @@ import {
   QUIZ_DIFFICULTY_OPTIONS,
   updateAdminQuiz,
   type AdminQuiz,
-  type AdminQuizInput,
-} from '@/lib/admin-client';
+  type AdminQuizInput } from '@/lib/admin-client';
 import { categoryLabel } from '@/components/game/game-utils';
 import { AdminPagination } from './admin-pagination';
 import { BTN_PRIMARY, BTN_XS_SECONDARY, INPUT_CLASS, ListSkeleton, LoadError } from './ui';

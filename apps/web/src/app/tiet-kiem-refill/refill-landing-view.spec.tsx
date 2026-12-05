@@ -46,8 +46,8 @@ const LANDING = {
 const CART = { items: [], couponCode: null, subtotal: 0, discount: 0, freeship: false, freeshipThreshold: 199000, itemCount: 1 };
 
 let mounted: Rendered[] = [];
-const mount = async (initial: unknown = LANDING) => {
-  const r = render(<RefillLandingView initial={initial as never} initialFetchedAt={Date.now()} />);
+const mount = async (initial: unknown = LANDING, compact = false) => {
+  const r = render(<RefillLandingView initial={initial as never} initialFetchedAt={Date.now()} compact={compact} />);
   mounted.push(r);
   await flush(4);
   return r.container;
@@ -127,5 +127,55 @@ describe('RefillLandingView (tubu-w17-01)', () => {
     expect(c.querySelector('a[href="/san-pham"]')).not.toBeNull();
     expect(c.querySelector('[data-testid="refill-landing-list"]')).toBeNull();
     expect(mocks.track).not.toHaveBeenCalledWith('refill_swap_shown', expect.anything());
+  });
+});
+
+describe('RefillLandingView: hàng gọn sau cờ catalog.refill_variant_ui_enabled (W369)', () => {
+  const rowsOf = (c: Element) => [...c.querySelectorAll<HTMLElement>('[data-testid="refill-landing-row"]')];
+
+  it('cờ tắt (compact=false): hàng đầy đủ như trước: dòng "Thay cho", tiêu đề thẻ có số tiết kiệm, dòng phụ, liên kết mở trang gói', async () => {
+    const c = await mount(LANDING, false);
+    const row = rowsOf(c)[0]!;
+    expect(row.querySelector('[data-testid="refill-landing-bottle"]')?.textContent).toContain('Thay cho');
+    expect(row.querySelector('[data-testid="pdp-refill-open"]')).not.toBeNull();
+    expect(row.querySelector('[data-testid="pdp-refill-line"]')).toBeNull();
+    expect(row.textContent).toContain('tiết kiệm');
+  });
+
+  it('cờ BẬT (compact): mỗi hàng chỉ còn MỘT dòng "Thay cho <chai> · <giá gói>" và MỘT nút "+ Thêm"; không dòng phụ, không số tiết kiệm, không liên kết mở trang gói', async () => {
+    const c = await mount(LANDING, true);
+    const rows = rowsOf(c);
+    expect(rows).toHaveLength(2);
+    expect(rows[0]!.querySelector('[data-testid="pdp-refill-line-bottle"]')?.textContent).toBe('Thay cho Nước rửa chén a 500ml');
+    expect(rows[0]!.querySelector('[data-testid="pdp-refill-line-price"]')?.textContent).toBe('200.000đ');
+    expect(rows[1]!.querySelector('[data-testid="pdp-refill-line-bottle"]')?.textContent).toBe('Thay cho Nước rửa chén c 500ml');
+    expect(rows[1]!.querySelector('[data-testid="pdp-refill-line-price"]')?.textContent).toBe('230.000đ');
+    for (const row of rows) {
+      expect(row.querySelectorAll('button')).toHaveLength(1);
+      expect(row.querySelector('button')?.textContent).toBe('+ Thêm');
+      expect(row.querySelectorAll('a')).toHaveLength(0);
+      expect(row.querySelector('[data-testid="refill-landing-bottle"]')).toBeNull();
+      expect(row.querySelector('.tubu-refill-offer-meta')).toBeNull();
+      expect(row.textContent).not.toContain('tiết kiệm');
+    }
+  });
+
+  it('cờ BẬT: "+ Thêm" vẫn thêm đúng gói, số lượng 1, nguồn landing; nhãn đọc của nút nêu tên gói và giá; vùng chạm đạt', async () => {
+    const c = await mount(LANDING, true);
+    expect(adds(c)).toHaveLength(2);
+    expect(adds(c)[0]!.getAttribute('aria-label')).toContain('200.000đ');
+    expect(smallTouchTargets(c)).toEqual([]);
+    expect(unnamedControls(c)).toEqual([]);
+    click(adds(c)[0]!);
+    await flush(4);
+    expect(mocks.post).toHaveBeenCalledTimes(1);
+    expect(mocks.post.mock.calls[0]![1]).toMatchObject({ variationId: 'v-a', quantity: 1 });
+  });
+
+  it('cờ BẬT: tiêu đề, câu mở đầu và thẻ "Mua lại" không đổi; báo đã hiện một lần', async () => {
+    const c = await mount(LANDING, true);
+    expect(c.querySelectorAll('h1')).toHaveLength(1);
+    expect(c.querySelector('[data-testid="repurchase-due-card-slot"]')).not.toBeNull();
+    expect(mocks.track.mock.calls.filter((x) => x[0] === 'refill_swap_shown')).toHaveLength(1);
   });
 });

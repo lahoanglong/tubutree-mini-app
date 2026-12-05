@@ -702,6 +702,8 @@ function WriteReview({
   const qc = useQueryClient();
   const { rating, comment, images, video, ecoTags } = draft;
   // Chữ ký tải riêng của khách cho ảnh/video đánh giá (W198); cờ tắt hay lỗi thì tải kiểu cũ.
+  // Cờ `reviews.image_shrink_enabled` (mặc định tắt): ảnh base64 dự phòng nén tiếp tới dưới trần của API.
+  const shrinkImages = usePublicConfig().reviewImageShrinkEnabled === true;
   const sign: ReviewUploadSigner = async (kind) => parseSignedReviewUpload(await requestReviewUploadSignature(slug, orderId, kind), kind);
   // Đánh giá cũ đã có hơn 3 ảnh vẫn sửa được (máy chủ nhận), chỉ không thêm. Lúc mở sửa, nháp mang đúng số ảnh đã lưu.
   const [startPhotos] = useState(images.length);
@@ -909,7 +911,7 @@ function WriteReview({
           </div>
         </fieldset>
       )}
-      <MultiImageUpload value={images} onChange={(v) => onDraftChange({ images: v })} onBusyChange={onImagesBusyChange} disabled={submit.isPending} max={maxPhotos} sign={sign} />
+      <MultiImageUpload value={images} onChange={(v) => onDraftChange({ images: v })} onBusyChange={onImagesBusyChange} disabled={submit.isPending} max={maxPhotos} sign={sign} shrinkToLimit={shrinkImages} />
       <VideoUpload value={video} onChange={(v) => onDraftChange({ video: v })} onBusyChange={onVideoBusyChange} disabled={submit.isPending} sign={sign} />
       {(purchaseCount > 1 || isEdit) && orderCode && (
         <Text variant="caption" tone="tertiary" as="p" style={{ marginTop: 8 }}>

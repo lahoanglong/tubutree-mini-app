@@ -62,7 +62,7 @@ export function zaloParamsNotApproved(params: URLSearchParams): boolean {
 
 /** Lỗi khi xin mã, nhập mã email hoặc đổi mã Google: API viết sẵn câu tiếng Việt kèm mã EMAIL_* / GOOGLE_* / CAPTCHA_*; còn lại như lỗi đăng nhập chung. */
 export function webLoginErrorMessage(e: unknown): string {
-  if (e instanceof ApiError && e.code && /^(?:EMAIL|GOOGLE|CAPTCHA)_/.test(e.code) && VIETNAMESE_CHARS.test(e.message)) return e.message;
+  if (e instanceof ApiError && e.code && /^(?:EMAIL|GOOGLE|CAPTCHA|PHONE)_/.test(e.code) && VIETNAMESE_CHARS.test(e.message)) return e.message;
   return loginFailureMessage(e);
 }
 

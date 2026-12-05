@@ -8,6 +8,7 @@ import {
   MSS_FLAGS,
   MSS_ORDER_CONSENT_PRECHECKED_KEY,
   MSS_ORDER_EVENTS_ROLLOUT_PCT_KEY,
+  NOTIFY_SHORT_ORDER_LINKS_KEY,
   parseCatalogSource,
   type MssCatalogSource,
   type MssFlag,
@@ -20,6 +21,8 @@ export interface MssFlagsSnapshot {
   raw: Record<MssFlag, boolean>;
   orderEventsRolloutPct: number;
   orderConsentPrechecked: boolean;
+  /** `notify.short_order_links` (`=== true`): link đơn tài khoản dạng `/d/<mã>`. */
+  shortOrderLinks: boolean;
   catalogSource: MssCatalogSource;
 }
 
@@ -52,16 +55,18 @@ export class MssFlagsService {
   }
 
   async snapshot(): Promise<MssFlagsSnapshot> {
-    const [raw, pct, prechecked, source] = await Promise.all([
+    const [raw, pct, prechecked, source, shortLinks] = await Promise.all([
       Promise.all(MSS_FLAGS.map(async (f) => [f, isOn(await this.config.get<unknown>(MSS_FLAG_KEYS[f], false))] as const)),
       this.config.get<unknown>(MSS_ORDER_EVENTS_ROLLOUT_PCT_KEY, 0),
       this.config.get<unknown>(MSS_ORDER_CONSENT_PRECHECKED_KEY, false),
       this.config.get<unknown>(MSS_CATALOG_SOURCE_KEY, 'pancake'),
+      this.config.get<unknown>(NOTIFY_SHORT_ORDER_LINKS_KEY, false),
     ]);
     return {
       raw: Object.fromEntries(raw) as Record<MssFlag, boolean>,
       orderEventsRolloutPct: clampRolloutPct(pct),
       orderConsentPrechecked: isOn(prechecked),
+      shortOrderLinks: isOn(shortLinks),
       catalogSource: parseCatalogSource(source),
     };
   }

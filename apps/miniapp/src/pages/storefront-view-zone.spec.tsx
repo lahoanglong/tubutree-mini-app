@@ -1,0 +1,101 @@
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import type { ReactNode } from 'react';
+import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+const mocks = vi.hoisted(() => ({ getPublicStorefront: vi.fn(), navigate: vi.fn(), getPublicConfig: vi.fn(), fetchFlash: vi.fn() }));
+vi.mock('zmp-ui', async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
+  Page: ({ children }: { children: ReactNode }) => <div data-testid="page">{children}</div>,
+  useNavigate: () => mocks.navigate,
+}));
+vi.mock('../services/shop-api', async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
+  fetchActiveFlashSales: mocks.fetchFlash,
+  getPublicConfig: mocks.getPublicConfig,
+}));
+vi.mock('../services/storefront-api', () => ({ getPublicStorefront: mocks.getPublicStorefront }));
+vi.mock('../utils/haptic', () => ({ haptic: vi.fn() }));
+
+import StorefrontViewPage from './storefront-view';
+
+/** Ảnh fixture tự sinh (SVG nội tuyến, không tải ảnh ngoài, không ảnh của đối thủ). */
+const fixtureImage = (label: string, color: string) =>
+  `data:image/svg+xml;utf8,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="200" height="200"><rect width="200" height="200" fill="${color}"/><text x="100" y="105" text-anchor="middle" font-size="24">${label}</text></svg>`)}`;
+
+const P = (id: string, name: string, basePrice: number, salePrice: number | null = null) => ({
+  id, slug: id, brand: 'Chodeli', name, thumbnail: fixtureImage(id, '#cfe8cf'), basePrice, salePrice, isFeatured: false, inStock: true,
+});
+const storefront = (slug: string) => ({
+  id: 'sf1', slug, type: 'MERCHANT', isPartner: true, title: 'Gian hàng Khu', headerNote: null, ownerTier: null,
+  avatarUrl: null, coverUrl: null, theme: 'default', referralCode: null,
+  collections: [{ id: 'c1', title: 'Rau củ', kind: 'NORMAL', layout: 'GRID', comboDiscountPct: null, items: [{ product: P('p1', 'Rau muống 500g', 25000) }, { product: P('p2', 'Cà chua', 40000, 30000) }] }],
+});
+
+function renderPage(slug: string) {
+  const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  return render(
+    <QueryClientProvider client={qc}>
+      <MemoryRouter initialEntries={[`/s/${slug}`]} future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+        <Routes><Route path="/s/:slug" element={<StorefrontViewPage />} /></Routes>
+      </MemoryRouter>
+    </QueryClientProvider>,
+  );
+}
+
+describe('StorefrontViewPage — gian hàng khu kiểu chợ (TB-84)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mocks.fetchFlash.mockResolvedValue([]);
+    mocks.getPublicStorefront.mockImplementation(async (slug: string) => storefront(slug));
+  });
+
+  it('gian hàng khu: lưới 2 cột, ảnh khung 1:1 hiện trọn (contain), giá kèm đơn vị khi tên có, giá khuyến mãi thắng giá gốc', async () => {
+    mocks.getPublicConfig.mockResolvedValue({ zoneCards: [{ key: 'food', slug: 'an-ngon' }] });
+    const { container } = renderPage('an-ngon');
+    await waitFor(() => expect(container.querySelector('[data-zone-market]')).not.toBeNull());
+    const grid = container.querySelector('[data-zone-market]') as HTMLElement;
+    expect(grid.style.gridTemplateColumns).toBe('repeat(2, minmax(0, 1fr))');
+    const frames = Array.from(container.querySelectorAll<HTMLElement>('[data-market-image]'));
+    expect(frames).toHaveLength(2);
+    for (const f of frames) expect(f.style.aspectRatio).toBe('1 / 1');
+    const imgs = Array.from(container.querySelectorAll<HTMLImageElement>('[data-market-image] img'));
+    expect(imgs).toHaveLength(2);
+    for (const img of imgs) expect(img.style.objectFit).toBe('contain');
+    const prices = Array.from(container.querySelectorAll('[data-market-price]')).map((n) => n.textContent);
+    expect(prices[0]).toBe('25.000đ/ 500g');
+    expect(prices[1]).toBe('30.000đ');
+    expect(container.querySelector('[role="tablist"]')).toBeNull();
+  });
+
+  it('bấm thẻ mở trang sản phẩm', async () => {
+    mocks.getPublicConfig.mockResolvedValue({ zoneCards: [{ key: 'food', slug: 'an-ngon' }] });
+    renderPage('an-ngon');
+    fireEvent.click(await screen.findByLabelText('Rau muống 500g, 25.000đ mỗi 500g'));
+    expect(mocks.navigate).toHaveBeenLastCalledWith('/product/p1');
+  });
+
+  it('dải giờ chốt chỉ có khi cấu hình trả giờ hợp lệ', async () => {
+    mocks.getPublicConfig.mockResolvedValue({ zoneCards: [{ key: 'food', slug: 'an-ngon' }], zoneCutoff: '10:00' });
+    const { container, unmount } = renderPage('an-ngon');
+    await waitFor(() => expect(container.querySelector('[data-zone-cutoff]')).not.toBeNull());
+    unmount();
+    mocks.getPublicConfig.mockResolvedValue({ zoneCards: [{ key: 'food', slug: 'an-ngon' }] });
+    const again = renderPage('an-ngon');
+    await waitFor(() => expect(again.container.querySelector('[data-zone-market]')).not.toBeNull());
+    expect(again.container.querySelector('[data-zone-cutoff]')).toBeNull();
+  });
+
+  it('gian hàng thường (cờ tắt hoặc slug không thuộc khu): giao diện cũ, có tab, không lưới chợ, không dải giờ chốt', async () => {
+    for (const cfg of [{}, { zoneCards: [{ key: 'food', slug: 'khac' }], zoneCutoff: '10:00' }]) {
+      mocks.getPublicConfig.mockResolvedValue(cfg);
+      const { container, unmount } = renderPage('an-ngon');
+      await screen.findByRole('heading', { level: 1, name: 'Gian hàng Khu' });
+      await waitFor(() => expect(container.querySelector('[role="tabpanel"]')).not.toBeNull());
+      expect(container.querySelector('[data-zone-market]')).toBeNull();
+      expect(container.querySelector('[data-zone-cutoff]')).toBeNull();
+      unmount();
+    }
+  });
+});

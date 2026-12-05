@@ -63,6 +63,7 @@ case "$url" in
   *) code=200 ;;
 esac
 printf '%s' "$code"
+case "$*" in *redirect_url*) [ -n "${CURL_LOC_APP:-}" ] && case "$url" in *app.tubutree.com*) printf ' %s' "$CURL_LOC_APP" ;; esac ;; esac
 [ "$code" = 000 ] && exit 7
 exit 0
 STUB
@@ -309,6 +310,17 @@ setup t7b; run_pc CURL_CODE_API=000
 expect_action api-health "000"
 setup t7c; run_pc CURL_CODE_APP=301
 expect_action app-http "301"
+echo "--- 7a. cờ LEGACY_APP_HOST_REDIRECT bật: 301/308 sang đúng tubutree.com đạt; sang chỗ khác hoặc không có Location thì không"
+setup t7c1; run_pc CURL_CODE_APP=301 CURL_LOC_APP=https://tubutree.com/
+expect_ready app-http "301 sang https://tubutree.com/"
+setup t7c2; run_pc CURL_CODE_APP=308 CURL_LOC_APP=https://tubutree.com/san-pham?ref=A
+expect_ready app-http "308"
+setup t7c3; run_pc CURL_CODE_APP=301 CURL_LOC_APP=https://evil.example/
+expect_action app-http "301"
+setup t7c4; run_pc CURL_CODE_APP=301 CURL_LOC_APP=https://tubutree.com.evil.example/
+expect_action app-http "301"
+setup t7c5; run_pc CURL_CODE_APP=302 CURL_LOC_APP=https://tubutree.com/
+expect_action app-http "302"
 
 echo "--- 7b. điều kiện chặn thật: SITE_URL, CORS_ORIGINS của container api, luật chuyển hướng mới đã chạy trên Next"
 setup t7d; run_pc SITEMAP_MODE=old

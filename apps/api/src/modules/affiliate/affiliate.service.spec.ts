@@ -1665,6 +1665,17 @@ describe('AffiliateService.requestPayout (money safety)', () => {
       expect(updateMany).not.toHaveBeenCalled();
     });
 
+    it('W319c: tài khoản chỉ-OTP (zaloId null) không đăng ký CTV được: BadRequest, không đổi vai trò', async () => {
+      const prisma = withUserLockTx({
+        user: {
+          findUniqueOrThrow: jest.fn().mockResolvedValue({ id: 'u1', role: 'CUSTOMER', zaloId: null, phone: '0900000001', phoneVerifiedAt: new Date(), referralCode: 'R', affiliateRevokedAt: null, walletBalance: 0 }),
+          update: jest.fn(),
+        },
+      });
+      await expect(svcOf(prisma).register('u1')).rejects.toThrow(/chỉ đăng nhập bằng mã SMS/);
+      expect(prisma.user.update as jest.Mock).not.toHaveBeenCalled();
+    });
+
     it('register: có dấu → 403; getMe canRegister=false', async () => {
       const mk = (affiliateRevokedAt: Date | null) =>
         withUserLockTx({
@@ -1680,6 +1691,20 @@ describe('AffiliateService.requestPayout (money safety)', () => {
       expect((revoked.user.update as jest.Mock)).not.toHaveBeenCalled();
       const ok = mk(null);
       await expect(svcOf(ok).register('u1')).resolves.toMatchObject({ ok: true });
+    });
+
+    it('getMe: tài khoản chỉ OTP (zaloId null + SĐT) → canRegister false + registerBlockedReason OTP_ONLY; có Zalo thì null', async () => {
+      const mk = (zaloId: string | null) =>
+        withUserLockTx({
+          user: {
+            findUniqueOrThrow: jest.fn().mockResolvedValue({ id: 'u1', role: 'CUSTOMER', zaloId, phone: '0900000001', referralCode: 'R', affiliateRevokedAt: null, walletBalance: 0 }),
+            update: jest.fn(),
+          },
+          commission: { aggregate: jest.fn().mockResolvedValue({ _sum: { amount: 0 } }), findFirst: jest.fn().mockResolvedValue(null) },
+          storefront: { findFirst: jest.fn().mockResolvedValue(null) },
+        });
+      expect(await svcOf(mk(null)).getMe('u1')).toMatchObject({ canRegister: false, registerBlockedReason: 'OTP_ONLY' });
+      expect(await svcOf(mk('z1')).getMe('u1')).toMatchObject({ canRegister: true, registerBlockedReason: null });
     });
 
     it('createLink: khách thường 403 và không tạo link; CTV qua', async () => {

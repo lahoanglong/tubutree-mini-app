@@ -290,6 +290,16 @@ describe('DealerService.payoutQuarterlyBonuses (cron trả thưởng quý)', () 
 });
 
 describe('DealerService.apply (Việc 3 — TOCTOU khi đăng ký đại lý)', () => {
+  it('W319c: tài khoản chỉ-OTP (zaloId null) không nộp đơn đại lý được, không tạo đơn', async () => {
+    const create = jest.fn();
+    const prisma = {
+      user: { findUnique: jest.fn().mockResolvedValue({ phone: '0900000000', zaloId: null }) },
+      dealerApplication: { findFirst: jest.fn().mockResolvedValue(null), create },
+    } as unknown as PrismaService;
+    await expect(new DealerService(prisma, makeConfig()).apply('u1', { businessName: 'A' } as never)).rejects.toThrow(/chỉ đăng nhập bằng mã SMS/);
+    expect(create).not.toHaveBeenCalled();
+  });
+
   it('race 2 request apply() đồng thời (P2002 khi create) → message thân thiện, không lộ lỗi DB thô', async () => {
     const { Prisma } = jest.requireActual('@prisma/client');
     const p2002 = new Prisma.PrismaClientKnownRequestError('dup', { code: 'P2002', clientVersion: 'test' });

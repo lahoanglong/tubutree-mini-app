@@ -1,7 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { byText, click, flush, render, type Rendered } from '@/test-utils/dom';
-import { ApiError } from '@/lib/client-api';
+import { byText, flush, render, type Rendered } from '@/test-utils/dom';
 
 const ADDR = {
   id: 'a1', recipient: 'An', phone: '0912345678', province: 'Hà Nội', district: '', ward: 'Ba Đình', street: '1 Phố Huế',

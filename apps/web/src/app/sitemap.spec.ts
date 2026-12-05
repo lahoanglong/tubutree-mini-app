@@ -58,9 +58,9 @@ describe('sitemap', () => {
     ]);
     const out = await sitemap();
     const urls = out.filter((e) => e.url.includes('?category=')).map((e) => e.url);
-    expect(urls).toEqual(['https://app.tubutree.com/san-pham?category=cat-tay-rua', 'https://app.tubutree.com/san-pham?category=cat-nuoc-giat']);
+    expect(urls).toEqual(['https://tubutree.com/san-pham?category=cat-tay-rua', 'https://tubutree.com/san-pham?category=cat-nuoc-giat']);
     const { browseCanonicalPath } = await import('@/lib/home-seo');
-    expect(urls[1]).toBe(`https://app.tubutree.com${browseCanonicalPath({ category: { id: 'cat-nuoc-giat', name: 'Nước giặt' } })}`);
+    expect(urls[1]).toBe(`https://tubutree.com${browseCanonicalPath({ category: { id: 'cat-nuoc-giat', name: 'Nước giặt' } })}`);
   });
 
   it('không nộp trang riêng tư (giỏ, thanh toán, theo dõi đơn, quản trị) dù dùng route map thật', async () => {
@@ -76,22 +76,22 @@ describe('sitemap', () => {
   it('thêm route công khai tĩnh của route map, trang chủ không bị lặp', async () => {
     routeMocks.publicStaticRoutes.mockReturnValueOnce(['/', '/gioi-thieu']);
     const urls = (await sitemap()).map((e) => e.url);
-    expect(urls).toContain('https://app.tubutree.com/gioi-thieu');
-    expect(urls.filter((u) => u === 'https://app.tubutree.com/')).toHaveLength(1);
+    expect(urls).toContain('https://tubutree.com/gioi-thieu');
+    expect(urls.filter((u) => u === 'https://tubutree.com/')).toHaveLength(1);
   });
 
   it('không nộp /ds-gallery: trang dev trả 404 khi production (dùng route map thật)', async () => {
     const actual = await vi.importActual<typeof import('@/lib/route-map')>('@/lib/route-map');
     routeMocks.publicStaticRoutes.mockReturnValueOnce(actual.publicStaticRoutes());
     const urls = (await sitemap()).map((e) => e.url);
-    expect(urls).toContain('https://app.tubutree.com/gioi-thieu');
+    expect(urls).toContain('https://tubutree.com/gioi-thieu');
     expect(urls.filter((u) => u.includes('ds-gallery'))).toEqual([]);
   });
 
   it('nộp /bo-qua-tang (trang Bộ quà tặng & combo khởi đầu, lập chỉ mục) theo route map thật', async () => {
     const actual = await vi.importActual<typeof import('@/lib/route-map')>('@/lib/route-map');
     routeMocks.publicStaticRoutes.mockReturnValueOnce(actual.publicStaticRoutes());
-    const entry = (await sitemap()).find((e) => e.url === 'https://app.tubutree.com/bo-qua-tang');
+    const entry = (await sitemap()).find((e) => e.url === 'https://tubutree.com/bo-qua-tang');
     expect(entry).toMatchObject({ changeFrequency: 'weekly', priority: 0.6 });
   });
 
@@ -99,9 +99,9 @@ describe('sitemap', () => {
     const actual = await vi.importActual<typeof import('@/lib/route-map')>('@/lib/route-map');
     routeMocks.publicStaticRoutes.mockReturnValueOnce([...actual.publicStaticRoutes(), '/uu-dai', '/ma-giam-gia']);
     const urls = (await sitemap()).map((e) => e.url);
-    expect(urls).toContain('https://app.tubutree.com/gioi-thieu');
-    expect(urls).not.toContain('https://app.tubutree.com/uu-dai');
-    expect(urls).not.toContain('https://app.tubutree.com/ma-giam-gia');
+    expect(urls).toContain('https://tubutree.com/gioi-thieu');
+    expect(urls).not.toContain('https://tubutree.com/uu-dai');
+    expect(urls).not.toContain('https://tubutree.com/ma-giam-gia');
   });
 
   it('/hop-xanh (trang ghép Hộp Xanh, noindex) có dòng route map nhưng không vào sitemap', async () => {
@@ -110,8 +110,8 @@ describe('sitemap', () => {
     expect(routes).toContain('/hop-xanh');
     routeMocks.publicStaticRoutes.mockReturnValueOnce(routes);
     const urls = (await sitemap()).map((e) => e.url);
-    expect(urls).toContain('https://app.tubutree.com/bo-qua-tang');
-    expect(urls).not.toContain('https://app.tubutree.com/hop-xanh');
+    expect(urls).toContain('https://tubutree.com/bo-qua-tang');
+    expect(urls).not.toContain('https://tubutree.com/hop-xanh');
   });
 
   it('/tiet-kiem-refill chỉ vào sitemap khi trang có thẻ gói bán được (cùng luật noindex của trang)', async () => {
@@ -124,7 +124,7 @@ describe('sitemap', () => {
 
     routeMocks.publicStaticRoutes.mockReturnValueOnce(routes);
     http.get.mockImplementation(landing({ enabled: true, pairs: [{ bottle, refill: offer, savingPct: 26 }] }));
-    expect(entryOf(await sitemap(), '/tiet-kiem-refill')).toMatchObject({ url: 'https://app.tubutree.com/tiet-kiem-refill', changeFrequency: 'weekly', priority: 0.6 });
+    expect(entryOf(await sitemap(), '/tiet-kiem-refill')).toMatchObject({ url: 'https://tubutree.com/tiet-kiem-refill', changeFrequency: 'weekly', priority: 0.6 });
     expect(http.get).toHaveBeenCalledWith('/catalog/refill-pairs/landing', { anonymous: true });
 
     for (const body of [
@@ -168,7 +168,7 @@ describe('sitemap', () => {
 
     routeMocks.publicStaticRoutes.mockReturnValueOnce(routes);
     http.get.mockImplementation(status({ enabled: true }));
-    expect(entryOf(await sitemap(), '/vuon-xanh/chon-chuan-xanh')).toMatchObject({ url: 'https://app.tubutree.com/vuon-xanh/chon-chuan-xanh', changeFrequency: 'weekly', priority: 0.6 });
+    expect(entryOf(await sitemap(), '/vuon-xanh/chon-chuan-xanh')).toMatchObject({ url: 'https://tubutree.com/vuon-xanh/chon-chuan-xanh', changeFrequency: 'weekly', priority: 0.6 });
     expect(http.get).toHaveBeenCalledWith('/game/matcher/status');
 
     for (const body of [{ enabled: false }, {}, null]) {
@@ -204,9 +204,9 @@ describe('sitemap', () => {
     routeMocks.publicStaticRoutes.mockReturnValue(['/', '/hoan-tien']);
     try {
       flags.cashback = false;
-      expect((await sitemap()).map((e) => e.url)).not.toContain('https://app.tubutree.com/hoan-tien');
+      expect((await sitemap()).map((e) => e.url)).not.toContain('https://tubutree.com/hoan-tien');
       flags.cashback = true;
-      expect((await sitemap()).map((e) => e.url)).toContain('https://app.tubutree.com/hoan-tien');
+      expect((await sitemap()).map((e) => e.url)).toContain('https://tubutree.com/hoan-tien');
     } finally {
       routeMocks.publicStaticRoutes.mockImplementation(() => ['/']);
     }
@@ -215,14 +215,14 @@ describe('sitemap', () => {
   it('thêm /brand/<slug> cho nhãn đã công khai, bỏ nhãn không có slug', async () => {
     mocks.getBrands.mockResolvedValue([{ brand: 'A', count: 2, slug: 'nhan-a' }, { brand: 'B', count: 1, slug: null }, { brand: 'C', count: 1 }]);
     const urls = (await sitemap()).map((e) => e.url);
-    expect(urls).toContain('https://app.tubutree.com/brand/nhan-a');
+    expect(urls).toContain('https://tubutree.com/brand/nhan-a');
     expect(urls.filter((u) => u.includes('/brand/'))).toHaveLength(1);
   });
 
   it('chỉ nộp trang chính sách đã có nội dung duyệt; bản nháp (content null) thì không', async () => {
     mocks.getLegalDoc.mockImplementation(async (slug: string) => ({ content: slug === 'doi-tra' || slug === 'bao-mat' ? '# nội dung' : null, vars: {} }));
     const urls = (await sitemap()).map((e) => e.url).filter((u) => u.includes('/chinh-sach/'));
-    expect(urls.sort()).toEqual(['https://app.tubutree.com/chinh-sach/bao-mat', 'https://app.tubutree.com/chinh-sach/doi-tra']);
+    expect(urls.sort()).toEqual(['https://tubutree.com/chinh-sach/bao-mat', 'https://tubutree.com/chinh-sach/doi-tra']);
   });
 
   it('lúc build: chính sách có nội dung vẫn nộp (không chờ revalidate); trang lỗi API thì bỏ riêng trang đó; lỗi khác vẫn ném', async () => {
@@ -234,7 +234,7 @@ describe('sitemap', () => {
         return { content: slug === 'thanh-toan' ? null : '# nội dung', vars: {} };
       });
       const urls = (await sitemap()).map((e) => e.url).filter((u) => u.includes('/chinh-sach/'));
-      expect(urls.sort()).toEqual(['bao-mat', 'dieu-khoan', 'doi-tra'].map((slug) => `https://app.tubutree.com/chinh-sach/${slug}`));
+      expect(urls.sort()).toEqual(['bao-mat', 'dieu-khoan', 'doi-tra'].map((slug) => `https://tubutree.com/chinh-sach/${slug}`));
       mocks.getLegalDoc.mockRejectedValueOnce(new Error('legal hỏng khuôn'));
       await expect(sitemap()).rejects.toThrow('legal hỏng khuôn');
     } finally {
@@ -266,7 +266,7 @@ describe('sitemap', () => {
 
   it('món không còn phân loại bán được (thẻ thiếu repVariationId) không vào sitemap vì trang của nó noindex', async () => {
     mocks.getProducts.mockResolvedValueOnce([{ slug: 'ban-duoc', repVariationId: 'v1' }, { slug: 'het-phan-loai' }, { slug: 'ban-duoc-2', repVariationId: 'v2' }]);
-    expect(productUrls(await sitemap()).map((e) => e.url)).toEqual(['https://app.tubutree.com/san-pham/ban-duoc', 'https://app.tubutree.com/san-pham/ban-duoc-2']);
+    expect(productUrls(await sitemap()).map((e) => e.url)).toEqual(['https://tubutree.com/san-pham/ban-duoc', 'https://tubutree.com/san-pham/ban-duoc-2']);
   });
 
   it('API bản cũ không trả repVariationId ở dòng nào: giữ nguyên mọi sản phẩm, không đoán', async () => {
@@ -279,7 +279,7 @@ describe('sitemap', () => {
     const out = await sitemap();
     expect(mocks.getProducts).toHaveBeenCalledTimes(7);
     expect(productUrls(out)).toHaveLength(630);
-    expect(productUrls(out).map((e) => e.url)).toContain('https://app.tubutree.com/san-pham/sp-600');
+    expect(productUrls(out).map((e) => e.url)).toContain('https://tubutree.com/san-pham/sp-600');
   });
 
   it('dừng ở trần số trang dù API vẫn trả trang đầy', async () => {
@@ -339,8 +339,8 @@ describe('sitemap trang chiến dịch (/chien-dich/[slug])', () => {
     const out = await sitemap();
     expect(http.get).toHaveBeenCalledWith('/campaigns/public-slugs', undefined);
     expect(campaignEntries(out)).toEqual([
-      { url: 'https://app.tubutree.com/chien-dich/giua-thu', lastModified: new Date('2026-11-09T02:00:00.000Z'), changeFrequency: 'daily', priority: 0.6 },
-      { url: 'https://app.tubutree.com/chien-dich/black-friday', lastModified: new Date('2026-11-15T10:00:00.000Z'), changeFrequency: 'daily', priority: 0.6 },
+      { url: 'https://tubutree.com/chien-dich/giua-thu', lastModified: new Date('2026-11-09T02:00:00.000Z'), changeFrequency: 'daily', priority: 0.6 },
+      { url: 'https://tubutree.com/chien-dich/black-friday', lastModified: new Date('2026-11-15T10:00:00.000Z'), changeFrequency: 'daily', priority: 0.6 },
     ]);
   });
 
@@ -356,13 +356,13 @@ describe('sitemap trang chiến dịch (/chien-dich/[slug])', () => {
     http.get.mockRejectedValue(new ApiNotFoundError('/campaigns/public-slugs'));
     const out = await sitemap();
     expect(campaignEntries(out)).toEqual([]);
-    expect(out[0]!.url).toBe('https://app.tubutree.com/');
+    expect(out[0]!.url).toBe('https://tubutree.com/');
   });
 
   it('dữ liệu hỏng: bỏ dòng thiếu slug, slug trùng chỉ nộp một lần, ngày hỏng thì bỏ lastModified, thân không phải mảng thì coi như rỗng', async () => {
     http.get.mockResolvedValue([{ slug: 'giua-thu', updatedAt: 'xxx' }, { slug: '' }, { updatedAt: '2026-11-09T02:00:00.000Z' }, null, { slug: 'giua-thu', updatedAt: '2026-11-09T02:00:00.000Z' }]);
     const out = campaignEntries(await sitemap());
-    expect(out.map((e) => e.url)).toEqual(['https://app.tubutree.com/chien-dich/giua-thu']);
+    expect(out.map((e) => e.url)).toEqual(['https://tubutree.com/chien-dich/giua-thu']);
     expect('lastModified' in out[0]!).toBe(false);
     http.get.mockResolvedValue({ data: [] });
     expect(campaignEntries(await sitemap())).toEqual([]);
@@ -370,7 +370,7 @@ describe('sitemap trang chiến dịch (/chien-dich/[slug])', () => {
 
   it('slug lạ được mã hoá như canonical của trang (encodeURIComponent)', async () => {
     http.get.mockResolvedValue([{ slug: 'a b/c', updatedAt: '2026-11-09T02:00:00.000Z' }]);
-    expect(campaignEntries(await sitemap()).map((e) => e.url)).toEqual(['https://app.tubutree.com/chien-dich/a%20b%2Fc']);
+    expect(campaignEntries(await sitemap()).map((e) => e.url)).toEqual(['https://tubutree.com/chien-dich/a%20b%2Fc']);
   });
 
   it('API lỗi tạm (5xx) lúc chạy: ném như mọi danh sách khác để Next giữ sitemap đầy đủ lần trước', async () => {
@@ -386,7 +386,7 @@ describe('sitemap trang landing Tết (/tet, cờ mặc định tắt)', () => {
 
   it('cờ bật: nộp đúng một URL /tet', async () => {
     answer({ enabled: true, countdownTo: '2026-12-12T16:59:59.000Z', coupon: null });
-    expect(tetEntries(await sitemap())).toEqual([{ url: 'https://app.tubutree.com/tet', changeFrequency: 'daily', priority: 0.8 }]);
+    expect(tetEntries(await sitemap())).toEqual([{ url: 'https://tubutree.com/tet', changeFrequency: 'daily', priority: 0.8 }]);
   });
 
   it('cờ tắt hoặc thân lạ: không có URL /tet', async () => {
@@ -403,6 +403,6 @@ describe('sitemap trang landing Tết (/tet, cờ mặc định tắt)', () => {
     });
     const out = await sitemap();
     expect(tetEntries(out)).toEqual([]);
-    expect(out[0]!.url).toBe('https://app.tubutree.com/');
+    expect(out[0]!.url).toBe('https://tubutree.com/');
   });
 });

@@ -99,10 +99,10 @@ describe('/ban-chay — og/twitter và JSON-LD CollectionPage (w21-01)', () => {
     catalog = () => pageOf([PRODUCT, { ...PRODUCT, id: 'p2', slug: 'sua-tam', name: 'Sữa tắm' }], 2);
     const [ld] = ldOf(await render({}));
     const [page, crumbs] = ld['@graph'];
-    expect(page).toMatchObject({ '@type': 'CollectionPage', url: 'https://app.tubutree.com/ban-chay', name: 'Bán chạy nhất' });
+    expect(page).toMatchObject({ '@type': 'CollectionPage', url: 'https://tubutree.com/ban-chay', name: 'Bán chạy nhất' });
     expect(page.mainEntity.itemListElement.map((i: { position: number; url: string }) => [i.position, i.url])).toEqual([
-      [1, 'https://app.tubutree.com/san-pham/dau-goi'],
-      [2, 'https://app.tubutree.com/san-pham/sua-tam'],
+      [1, 'https://tubutree.com/san-pham/dau-goi'],
+      [2, 'https://tubutree.com/san-pham/sua-tam'],
     ]);
     expect(crumbs.itemListElement.map((i: { name: string }) => i.name)).toEqual(['Trang chủ', 'Bán chạy nhất']);
   });
@@ -111,7 +111,7 @@ describe('/ban-chay — og/twitter và JSON-LD CollectionPage (w21-01)', () => {
     catalog = () => pageOf([PRODUCT], 21, 2);
     const [ld] = ldOf(await render({ page: '2' }));
     expect(ld['@graph'][0].mainEntity.itemListElement[0].position).toBe(21);
-    expect(ld['@graph'][0].url).toBe('https://app.tubutree.com/ban-chay?page=2');
+    expect(ld['@graph'][0].url).toBe('https://tubutree.com/ban-chay?page=2');
     catalog = () => pageOf([PRODUCT], 1);
     expect(ldOf(await render({ category: 'c-goi' }))).toEqual([]);
   });
@@ -121,8 +121,8 @@ describe('/ban-chay — og/twitter và JSON-LD CollectionPage (w21-01)', () => {
     catalog = () => pageOf([pin('ghim-a'), pin('ghim-b'), { ...PRODUCT, id: 'p3', slug: 'xep-hang' }], 3);
     const [ld] = ldOf(await render({}));
     expect(ld['@graph'][0].mainEntity.itemListElement.map((i: { position: number; url: string }) => [i.position, i.url])).toEqual([
-      [1, 'https://app.tubutree.com/san-pham/ghim-a'],
-      [2, 'https://app.tubutree.com/san-pham/ghim-b'],
+      [1, 'https://tubutree.com/san-pham/ghim-a'],
+      [2, 'https://tubutree.com/san-pham/ghim-b'],
     ]);
   });
 });

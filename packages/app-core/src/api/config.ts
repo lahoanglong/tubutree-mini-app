@@ -45,6 +45,10 @@ export interface PublicConfig {
     taxCode: string | null;
     address: string | null;
     bctNoticeUrl: string | null;
+    /** Chữ huy hiệu do chủ điền; thiếu hoặc null thì dùng chữ cũ. */
+    bctNoticeLabel?: string | null;
+    /** Ảnh huy hiệu; API chỉ gửi khi cờ legal.bct_badge_image_enabled bật và link là link xác nhận. */
+    bctBadgeImageUrl?: string | null;
     /** Người đại diện theo pháp luật và Giấy chứng nhận ĐKDN (số, ngày cấp dd/mm/yyyy, nơi cấp); thiếu khi API cũ, null khi admin để trống. */
     representative?: string | null;
     registrationNumber?: string | null;
@@ -63,6 +67,10 @@ export interface PublicConfig {
   loyalty?: { earnPct?: number; marketplaceEarnPct?: number; marketplaceClaimEnabled?: boolean; marketplaceClaimMaxAgeDays?: number; vndPerPoint: number; vndPerPointRedeem: number; maxRedeemPct?: number; pointExpireMonths?: number; tierMultipliers?: Record<string, number>; tierNames?: Record<string, string> };
   /** AI tư vấn đang bật VÀ có provider dùng được (công tắc tắt khẩn cấp ở API). Thiếu khi API cũ → coi như tắt, ẩn lối vào. */
   aiAdvisorEnabled?: boolean;
+  /** Lối vào các khu bán riêng (TB-83): chỉ có khi `zones.enabled` bật VÀ khu đó có gian hàng mở được. Thiếu/rỗng → không vẽ thẻ nào (API cũ cũng vậy). */
+  zoneCards?: { key: 'food' | 'gifts'; slug: string }[];
+  /** Giờ chốt đơn của khu (HH:MM giờ Việt Nam) cho dải giờ chốt (TB-84); chỉ có khi có `zoneCards`. Chỉ là chữ nhắc, không chặn đặt hàng. */
+  zoneCutoff?: string;
   /** Cờ xem trước công khai bảng tin cộng đồng (community.public_preview). Thiếu khi API cũ → phải đăng nhập mới thấy. */
   communityPublicPreview?: boolean;
   /** Chiết khấu đại lý tối đa (phân số) và số giờ hẹn duyệt hồ sơ; null khi cấu hình hỏng, thiếu khi API cũ → UI bỏ con số. */
@@ -83,20 +91,32 @@ export interface PublicConfig {
   freeshipBoosterEnabled?: boolean;
   /** Cờ `checkout.gift_wrap_enabled`: ô "Gói quà + thiệp lời chúc" ở bước thanh toán (miễn phí). Thiếu khi API cũ → không có ô. */
   giftWrapEnabled?: boolean;
+  /** Cờ `seo.hide_genuine_claim`: bật thì thẻ meta (tiêu đề, mô tả) của web không có chữ "chính hãng". Thiếu khi API cũ → như tắt. */
+  seoHideGenuineClaim?: boolean;
   /** Cờ `perf.rum_enabled` và `perf.rum_sample_pct`: đo tốc độ trên máy khách. Thiếu khi API cũ → không đo. */
   perfRum?: { enabled: boolean; samplePct: number };
   /** Cờ `checkout.return_packaging_nudge_enabled`: thẻ đổi rác kèm đơn điền sẵn bao bì của đơn đã giao. Thiếu khi API cũ → thẻ như trước. */
   returnPackagingNudgeEnabled?: boolean;
   /** Cờ `catalog.unit_price_enabled`: trang chi tiết hiện giá theo đơn vị và nhãn "Lợi hơn" giữa các cỡ. Thiếu khi API cũ → tắt. */
   unitPriceEnabled?: boolean;
+  /** Cờ `web.nav_unified_back_enabled`: màn con của web chỉ một nút lùi (Sự kiện cộng đồng). Thiếu khi API cũ → tắt. */
+  webNavUnifiedBackEnabled?: boolean;
+  /** Cờ `product_story.v2_enabled`: trang chi tiết vẽ thêm cảnh câu chuyện v2. API chỉ trả khoá này khi bật; thiếu → tắt. */
+  storyV2Enabled?: boolean;
   /** Cờ `shipping.pdp_eta_enabled`: trang chi tiết hiện "Nhận dự kiến …" và câu còn thiếu để miễn phí giao hàng. Thiếu khi API cũ → tắt. */
   pdpEtaEnabled?: boolean;
   /** Lịch kho của ngày nhận dự kiến; thiếu khi API cũ → trang chi tiết và thanh toán dùng `shippingEta` như trước. */
   deliverySchedule?: DeliverySchedule;
   /** Cờ `catalog.refill_first_enabled`: gợi ý gói Refill cho chai khách đã có ở giỏ và kệ Mua lại (`GET /catalog/refill-pairs/mine`). Thiếu khi API cũ → tắt, không gọi. */
   refillFirstEnabled?: boolean;
+  /** Cờ `catalog.refill_variant_ui_enabled`: chip "Túi/Can Refill" chung hàng chọn Loại ở trang sản phẩm (cần cả `refillFirstEnabled`). Thiếu khi API cũ → tắt. */
+  refillVariantUiEnabled?: boolean;
   /** Cờ `waste.repeat_request_enabled`: thẻ "Gửi lại như lần trước" ở màn Đổi rác. Thiếu khi API cũ → tắt, màn như trước. */
   wasteRepeatRequestEnabled?: boolean;
+  /** Cờ `waste.collect_guide_enabled`: hướng dẫn "Tubu thu gom những loại này" ở Đổi rác. API cũ chưa trả → tắt. */
+  wasteCollectGuideEnabled?: boolean;
+  /** Cờ `waste.simple_pick_enabled`: bước chọn món Đổi rác gọn. API cũ chưa trả → tắt. */
+  wasteSimplePickEnabled?: boolean;
   /** Cờ `growth.referral_viral_enabled`: thẻ thành tích Sổ tay Xanh (`GET /me/green-card`) và thưởng đơn đầu cho cả hai phía. API cũ chưa trả. */
   referralViralEnabled?: boolean;
   /** Cờ `app.mobile_miniapp_redirect_enabled`: web điện thoại tự mở Zalo Mini App 1 lần mỗi 24 giờ. API cũ chưa trả → không tự mở. */
@@ -107,6 +127,10 @@ export interface PublicConfig {
   emailLoginConfigured?: boolean;
   /** Đăng nhập web bằng Google (máy chủ có GOOGLE_CLIENT_ID + GOOGLE_CLIENT_SECRET). API cũ chưa trả → ẩn nút. */
   googleLoginConfigured?: boolean;
+  /** Cờ `auth.login_zalo_first`: /dang-nhap xếp Zalo (nút chính) > Google > liên kết "Dùng email" khi Zalo sẵn sàng. Thiếu khi API cũ → thứ tự cũ (Email đầu). */
+  loginZaloFirst?: boolean;
+  /** Đăng nhập web bằng mã gửi tới SĐT (cờ PHONE_OTP_ENABLED bật và có nhà gửi thật). API cũ chưa trả → ẩn. */
+  phoneLoginConfigured?: boolean;
   /** Khoá công khai Cloudflare Turnstile: web hiện ô kiểm tra chống spam trước khi gửi mã email. null/thiếu (API cũ) → không kiểm tra. */
   turnstileSiteKey?: string | null;
   /**
@@ -133,6 +157,14 @@ export interface PublicConfig {
   seasonalTheme?: string;
   /** Cờ `campaign.sale1212_home_enabled`: Trang chủ mới gọi `/campaigns/sale-1212` và vẽ khối 12.12. Thiếu khi API cũ → như tắt. */
   sale1212Enabled?: boolean;
+  /** Cờ `reviews.image_shrink_enabled`: Mini nén ảnh đánh giá (đường base64 dự phòng) tới dưới trần 700.000 ký tự của API. Thiếu khi API cũ → như tắt. */
+  reviewImageShrinkEnabled?: boolean;
+  /** W346: cờ `web.client_error_report_enabled`, web gửi `client_error` (mã băm, route mẫu) khi màn lỗi hiện. Thiếu khi API cũ → tắt. */
+  webClientErrorReportEnabled?: boolean;
+  /** W323: đường dẫn https mở màn đơn ở MSS khi cờ `admin.orders_moved_banner_enabled` bật và `admin.mss_orders_url` hợp lệ; null hay API cũ không trả → admin web không hiện biển báo. */
+  adminOrdersMssUrl?: string | null;
+  /** W327: cờ `web.nav_labels_v2_enabled`, bộ nhãn đơn (không dấu "&") ở thanh đầu máy tính web. Thiếu khi API cũ → tắt. */
+  webNavLabelsV2Enabled?: boolean;
 }
 
 export const getPublicConfig = (http: HttpClient) => http.get<PublicConfig>('/config/public');

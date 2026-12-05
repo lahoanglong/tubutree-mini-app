@@ -65,17 +65,17 @@ describe('buildPublicConfig — catalogLaunchDate (mốc ngày mở bán)', () =
 
 describe('buildPublicConfig — đơn vị vận hành', () => {
   it('mặc định: mọi trường null', async () => {
-    expect((await build({})).company).toEqual({ legalName: null, taxCode: null, address: null, bctNoticeUrl: null, representative: null, registrationNumber: null, registrationDate: null, registrationPlace: null });
+    expect((await build({})).company).toEqual({ legalName: null, taxCode: null, address: null, bctNoticeUrl: null, bctNoticeLabel: null, bctBadgeImageUrl: null, representative: null, registrationNumber: null, registrationDate: null, registrationPlace: null });
   });
 
   it('trường chỉ có ký tự vô hình là null để chân trang ẩn dòng; ký tự vô hình ở hai đầu chữ thật bị cắt', async () => {
     const cfg = await build({ 'company.legal_name': '\u200b\ufeff\u2060', 'company.tax_code': '\u200b0312345678\ufeff', 'company.address': ' \u200b ' });
-    expect(cfg.company).toEqual({ legalName: null, taxCode: '0312345678', address: null, bctNoticeUrl: null, representative: null, registrationNumber: null, registrationDate: null, registrationPlace: null });
+    expect(cfg.company).toEqual({ legalName: null, taxCode: '0312345678', address: null, bctNoticeUrl: null, bctNoticeLabel: null, bctBadgeImageUrl: null, representative: null, registrationNumber: null, registrationDate: null, registrationPlace: null });
   });
 
   it('trả tên, MST, địa chỉ đã cắt khoảng trắng; trường rỗng hoặc sai kiểu là null', async () => {
     const cfg = await build({ 'company.legal_name': ' Công ty A ', 'company.tax_code': '0312345678', 'company.address': '   ', 'company.bct_notice_url': 5 });
-    expect(cfg.company).toEqual({ legalName: 'Công ty A', taxCode: '0312345678', address: null, bctNoticeUrl: null, representative: null, registrationNumber: null, registrationDate: null, registrationPlace: null });
+    expect(cfg.company).toEqual({ legalName: 'Công ty A', taxCode: '0312345678', address: null, bctNoticeUrl: null, bctNoticeLabel: null, bctBadgeImageUrl: null, representative: null, registrationNumber: null, registrationDate: null, registrationPlace: null });
   });
 
   it('người đại diện và ĐKDN: trả đã chuẩn hoá; ngày dd/mm/yyyy từ nhiều dạng; ngày vô lý, số lạ, chuỗi quá dài hoặc sai kiểu là null', async () => {
@@ -149,12 +149,30 @@ describe('buildPublicConfig — referralShareCardEnabled (trang đích link mờ
   });
 });
 
+describe('buildPublicConfig — webNavUnifiedBackEnabled (một nút lùi ở màn con)', () => {
+  it('mặc định tắt; chỉ boolean true thật mới bật', async () => {
+    expect((await build({})).webNavUnifiedBackEnabled).toBe(false);
+    expect((await build({ 'web.nav_unified_back_enabled': true })).webNavUnifiedBackEnabled).toBe(true);
+    expect((await build({ 'web.nav_unified_back_enabled': 'true' })).webNavUnifiedBackEnabled).toBe(false);
+    expect((await build({ 'web.nav_unified_back_enabled': 1 })).webNavUnifiedBackEnabled).toBe(false);
+  });
+});
+
 describe('buildPublicConfig — returnPackagingNudgeEnabled (gợi ý gửi lại bao bì)', () => {
   it('mặc định tắt; chỉ boolean true thật mới bật', async () => {
     expect((await build({})).returnPackagingNudgeEnabled).toBe(false);
     expect((await build({ 'checkout.return_packaging_nudge_enabled': true })).returnPackagingNudgeEnabled).toBe(true);
     expect((await build({ 'checkout.return_packaging_nudge_enabled': 'true' })).returnPackagingNudgeEnabled).toBe(false);
     expect((await build({ 'checkout.return_packaging_nudge_enabled': 1 })).returnPackagingNudgeEnabled).toBe(false);
+  });
+});
+
+describe('buildPublicConfig — reviewImageShrinkEnabled (Mini nén ảnh đánh giá dự phòng, W294)', () => {
+  it('mặc định tắt; chỉ boolean true thật mới bật', async () => {
+    expect((await build({})).reviewImageShrinkEnabled).toBe(false);
+    expect((await build({ 'reviews.image_shrink_enabled': true })).reviewImageShrinkEnabled).toBe(true);
+    expect((await build({ 'reviews.image_shrink_enabled': 'true' })).reviewImageShrinkEnabled).toBe(false);
+    expect((await build({ 'reviews.image_shrink_enabled': 1 })).reviewImageShrinkEnabled).toBe(false);
   });
 });
 
@@ -241,6 +259,11 @@ describe('buildPublicConfig — đăng nhập web không cần Zalo (Email, Goog
     'EMAIL_OTP_PROVIDER',
     'RESEND_API_KEY',
     'EMAIL_OTP_FROM',
+    'PHONE_OTP_ENABLED',
+    'PHONE_OTP_SENDER',
+    'PHONE_OTP_CHANNEL',
+    'PHONE_OTP_ZNS_TEMPLATE_ID',
+    'NODE_ENV',
   ] as const;
   let saved: Record<string, string | undefined>;
   beforeEach(() => {
@@ -268,6 +291,20 @@ describe('buildPublicConfig — đăng nhập web không cần Zalo (Email, Goog
     expect(cfg.googleLoginConfigured).toBe(true);
     expect(JSON.stringify(cfg)).not.toContain('gsecret-should-not-leak');
     expect(JSON.stringify(cfg)).not.toContain('cid.apps.googleusercontent.com');
+  });
+
+  it('phoneLoginConfigured: mặc định false; bật cờ nhưng chỉ có ZNS nháp → false; cờ + nhà gửi giả (không production) → true; production không bao giờ nhận gửi giả', async () => {
+    expect((await build({})).phoneLoginConfigured).toBe(false);
+    process.env.PHONE_OTP_ENABLED = 'true';
+    expect((await build({})).phoneLoginConfigured).toBe(false);
+    process.env.PHONE_OTP_SENDER = 'fake';
+    process.env.NODE_ENV = 'test';
+    expect((await build({})).phoneLoginConfigured).toBe(true);
+    process.env.NODE_ENV = 'production';
+    expect((await build({})).phoneLoginConfigured).toBe(false);
+    process.env.NODE_ENV = 'test';
+    delete process.env.PHONE_OTP_ENABLED;
+    expect((await build({})).phoneLoginConfigured).toBe(false);
   });
 
   it('SMTP Gmail đủ (như PROD) → emailLoginConfigured true, không lộ mật khẩu', async () => {
@@ -330,5 +367,128 @@ describe('buildPublicConfig — zaloLinkPublic (tubu-w80-01, auth.zalo_link_publ
     const cfg = await build({ 'auth.zalo_link_tester_ids': ['cmh8x2k9p0001qz7l3v5a1b2c'] });
     expect(cfg.zaloLinkPublic).toBe(false);
     expect(JSON.stringify(cfg)).not.toContain('cmh8x2k9p0001qz7l3v5a1b2c');
+  });
+});
+
+describe('buildPublicConfig — loginZaloFirst (tubu-w299, auth.login_zalo_first)', () => {
+  it('chưa có dòng: false (Zalo chưa duyệt đăng nhập web, Email vẫn là nút chính); chỉ boolean true thật mới bật', async () => {
+    expect((await build({})).loginZaloFirst).toBe(false);
+    expect((await build({ 'auth.login_zalo_first': true })).loginZaloFirst).toBe(true);
+    expect((await build({ 'auth.login_zalo_first': false })).loginZaloFirst).toBe(false);
+    expect((await build({ 'auth.login_zalo_first': 'true' })).loginZaloFirst).toBe(false);
+    expect((await build({ 'auth.login_zalo_first': 1 })).loginZaloFirst).toBe(false);
+  });
+});
+
+describe('buildPublicConfig — huy hiệu Bộ Công Thương (nhãn và ảnh)', () => {
+  const CONFIRM = 'https://online.gov.vn/Home/WebDetails/123';
+  const IMG = 'https://online.gov.vn/Content/logo-bct.png';
+  const on = { 'legal.bct_badge_image_enabled': true, 'company.bct_notice_url': CONFIRM, 'company.bct_badge_image_url': IMG };
+
+  it('mặc định: không nhãn, không ảnh', async () => {
+    const c = (await build({})).company;
+    expect(c.bctNoticeLabel).toBeNull();
+    expect(c.bctBadgeImageUrl).toBeNull();
+  });
+
+  it('nhãn do chủ điền được trả đã cắt khoảng trắng; trống, nhiều dòng hoặc quá 80 ký tự thì null', async () => {
+    expect((await build({ 'company.bct_notice_label': ' Đã thông báo website thương mại điện tử ' })).company.bctNoticeLabel).toBe('Đã thông báo website thương mại điện tử');
+    for (const bad of ['', '  ', 'a\nb', 'a'.repeat(81), 5, null]) expect((await build({ 'company.bct_notice_label': bad })).company.bctNoticeLabel).toBeNull();
+  });
+
+  it('cờ bật + link xác nhận + ảnh hợp lệ thì có ảnh', async () => {
+    expect((await build(on)).company.bctBadgeImageUrl).toBe(IMG);
+    expect((await build({ ...on, 'company.bct_badge_image_url': '/brand/bct.png' })).company.bctBadgeImageUrl).toBe('/brand/bct.png');
+  });
+
+  it('cờ tắt, thiếu hoặc không đúng boolean thì không ảnh dù có đủ link và ảnh', async () => {
+    for (const flag of [false, undefined, 'true', 1, null]) {
+      expect((await build({ ...on, 'legal.bct_badge_image_enabled': flag })).company.bctBadgeImageUrl).toBeNull();
+    }
+  });
+
+  it('link không phải link xác nhận (theo dõi hồ sơ, tra cứu, trang *.gov.vn khác) thì không ảnh', async () => {
+    for (const url of ['https://online.gov.vn/Home/AppDetail/9', 'https://online.gov.vn/HoSo/TraCuu?id=5', 'https://tmdt.gov.vn/x', 'https://online.gov.vn/Home/WebDetails/123?x=1', '']) {
+      expect((await build({ ...on, 'company.bct_notice_url': url })).company.bctBadgeImageUrl).toBeNull();
+    }
+  });
+
+  it('ảnh sai nguồn (http, tên miền lạ, //, có ..) thì null', async () => {
+    for (const img of ['http://online.gov.vn/x.png', 'https://evil.com/x.png', '//evil.com/x.png', '/a/../b.png', 'javascript:alert(1)', '']) {
+      expect((await build({ ...on, 'company.bct_badge_image_url': img })).company.bctBadgeImageUrl).toBeNull();
+    }
+  });
+});
+
+describe('buildPublicConfig — seoHideGenuineClaim (TB-39, seo.hide_genuine_claim)', () => {
+  it('mặc định tắt; chỉ boolean true thật mới bật', async () => {
+    expect((await build({})).seoHideGenuineClaim).toBe(false);
+    expect((await build({ 'seo.hide_genuine_claim': true })).seoHideGenuineClaim).toBe(true);
+    expect((await build({ 'seo.hide_genuine_claim': 'true' })).seoHideGenuineClaim).toBe(false);
+    expect((await build({ 'seo.hide_genuine_claim': 1 })).seoHideGenuineClaim).toBe(false);
+  });
+});
+
+describe('buildPublicConfig — storyV2Enabled (TB-73)', () => {
+  it('tắt hay thiếu: không có khoá nào trong cấu hình công khai (payload y như cũ)', async () => {
+    expect('storyV2Enabled' in (await build({}))).toBe(false);
+    expect('storyV2Enabled' in (await build({ 'product_story.v2_enabled': false }))).toBe(false);
+    expect('storyV2Enabled' in (await build({ 'product_story.v2_enabled': 'true' }))).toBe(false);
+    expect('storyV2Enabled' in (await build({ 'product_story.v2_enabled': 1 }))).toBe(false);
+  });
+  it('chỉ boolean true thật mới thêm khoá', async () => {
+    expect((await build({ 'product_story.v2_enabled': true })).storyV2Enabled).toBe(true);
+  });
+});
+
+describe('buildPublicConfig — zoneCards (TB-83)', () => {
+  const ON = { 'zones.enabled': true, 'catalog.zone_storefronts': { food: 'sf_food', gifts: 'sf_gifts' } };
+  const slugs = (m: Record<string, string>) => jest.fn(async (ids: string[]) => new Map(Object.entries(m).filter(([id]) => ids.includes(id))));
+  const withZones = (stored: Record<string, unknown>, loader: ReturnType<typeof slugs>) =>
+    buildPublicConfig({ get: jest.fn(async (key: string, fallback?: unknown) => (key in stored ? stored[key] : fallback)) } as never, undefined, undefined, loader);
+
+  it('cờ tắt hoặc cấu hình rỗng: không có khoá zoneCards, không đọc gian hàng, phần còn lại y như khi không truyền loader', async () => {
+    const baseline = await build({});
+    expect(baseline).not.toHaveProperty('zoneCards');
+    for (const stored of [{}, { 'zones.enabled': false, 'catalog.zone_storefronts': { food: 'sf_food' } }, { 'zones.enabled': 'true', 'catalog.zone_storefronts': { food: 'sf_food' } }, { 'zones.enabled': true }, { 'zones.enabled': true, 'catalog.zone_storefronts': {} }]) {
+      const loader = slugs({ sf_food: 'an-ngon' });
+      const cfg = await withZones(stored, loader);
+      expect(cfg).not.toHaveProperty('zoneCards');
+      expect(loader).not.toHaveBeenCalled();
+    }
+  });
+
+  it('cờ bật: một thẻ cho mỗi khu có gian hàng mở được; khu thiếu slug không có thẻ', async () => {
+    const cfg = await withZones(ON, slugs({ sf_food: 'an-ngon', sf_gifts: 'qua-tang' }));
+    expect(cfg.zoneCards).toEqual([{ key: 'food', slug: 'an-ngon' }, { key: 'gifts', slug: 'qua-tang' }]);
+    const partial = await withZones(ON, slugs({ sf_gifts: 'qua-tang' }));
+    expect(partial.zoneCards).toEqual([{ key: 'gifts', slug: 'qua-tang' }]);
+  });
+
+  it('không gian hàng nào mở được: không có khoá zoneCards; danh sách nhiều mã lấy mã đầu tiên có slug', async () => {
+    expect(await withZones(ON, slugs({}))).not.toHaveProperty('zoneCards');
+    const cfg = await withZones({ 'zones.enabled': true, 'catalog.zone_storefronts': { food: ['sf_x', 'sf_food'] } }, slugs({ sf_food: 'an-ngon' }));
+    expect(cfg.zoneCards).toEqual([{ key: 'food', slug: 'an-ngon' }]);
+  });
+
+  it('chỉ lộ key và slug, không lộ mã gian hàng', async () => {
+    const cfg = await withZones(ON, slugs({ sf_food: 'an-ngon' }));
+    expect(JSON.stringify(cfg.zoneCards)).not.toContain('sf_food');
+  });
+});
+
+describe('buildPublicConfig — zoneCutoff (TB-84)', () => {
+  const stored = (extra: Record<string, unknown>) => ({ 'zones.enabled': true, 'catalog.zone_storefronts': { food: 'sf_food' }, ...extra });
+  const withCutoff = (s: Record<string, unknown>) =>
+    buildPublicConfig({ get: jest.fn(async (key: string, fallback?: unknown) => (key in s ? s[key] : fallback)) } as never, undefined, undefined, async () => new Map([['sf_food', 'an-ngon']]));
+
+  it('có giờ hợp lệ và có thẻ khu: trả zoneCutoff', async () => {
+    expect((await withCutoff(stored({ 'zones.cutoff_time': '10:00' }))).zoneCutoff).toBe('10:00');
+  });
+
+  it('trống, sai dạng, cờ tắt, hoặc không có thẻ khu: không có khoá zoneCutoff', async () => {
+    for (const s of [stored({}), stored({ 'zones.cutoff_time': '' }), stored({ 'zones.cutoff_time': '25:00' }), stored({ 'zones.cutoff_time': '9:00' }), stored({ 'zones.cutoff_time': 1000 }), stored({ 'zones.cutoff_time': '10:00', 'zones.enabled': false }), { 'zones.enabled': true, 'zones.cutoff_time': '10:00' }]) {
+      expect(await withCutoff(s)).not.toHaveProperty('zoneCutoff');
+    }
   });
 });

@@ -18,6 +18,8 @@ export const REFILL_SAVING_COPY = {
   offerTitle: 'Chọn {pack} Refill{size}',
   offerTitleSave: 'Chọn {pack} Refill{size} tiết kiệm {amount} (~{pct}%)',
   offerMeta: 'Thay thế {n} chai nhựa · {price}',
+  variantLabel: '{Pack} Refill{size}',
+  variantSaveLine: 'Tiết kiệm {amount} so với chai cùng lượng',
 } as const;
 
 export type RefillSavingCopyKey = keyof typeof REFILL_SAVING_COPY;
@@ -29,6 +31,8 @@ export const REFILL_SAVING_COPY_MAX: Record<RefillSavingCopyKey, number> = {
   offerTitle: 28,
   offerTitleSave: 52,
   offerMeta: 36,
+  variantLabel: 20,
+  variantSaveLine: 44,
 };
 
 export function refillSavingCopy(key: RefillSavingCopyKey, vars: Record<string, string | number> = {}): string {

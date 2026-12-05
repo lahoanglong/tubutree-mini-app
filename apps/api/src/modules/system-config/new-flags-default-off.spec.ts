@@ -22,6 +22,7 @@ const FLAG_KEYS = [
   'remarketing.cart_abandon_low_stock_wording_enabled',
   'catalog.viewed_price_notice_enabled',
   'reviews.helpful_enabled',
+  'reviews.image_shrink_enabled',
   'reviews.reminder_card_enabled',
   'reviews.shop_reply_bulk_enabled',
   'reviews.shop_reply_enabled',

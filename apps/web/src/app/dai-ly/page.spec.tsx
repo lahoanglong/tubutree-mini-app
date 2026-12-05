@@ -209,6 +209,16 @@ describe('/dai-ly — khách, phiên và trạng thái hồ sơ, luôn đúng m�
     expect(c.textContent).not.toMatch(/\d+%/);
   });
 
+  it('tài khoản chỉ OTP (applyBlocked OTP_ONLY): giải thích trước, KHÔNG mở form hồ sơ (không có ô tải ảnh), không hứa CSKH', async () => {
+    setup({ '/dealer/me': { isDealer: false, status: 'NONE', tier: null, currentDebt: 0, applyBlocked: 'OTP_ONLY' } });
+    const c = await mount();
+    expect(c.textContent).toContain('chỉ đăng nhập bằng mã SMS');
+    expect(c.textContent).not.toContain('CSKH');
+    expect(c.textContent).not.toContain('Chọn ');
+    expect(c.querySelector('form')).toBeNull();
+    expect(headingProblems(c)).toEqual([]);
+  });
+
   it('REJECTED: hiện lý do admin ghi để nộp lại đúng chỗ', async () => {
     setup({ '/dealer/me': { isDealer: false, status: 'REJECTED', tier: null, currentDebt: 0, rejectionReason: 'Ảnh CCCD mờ' } });
     const c = await mount();

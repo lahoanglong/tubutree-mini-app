@@ -358,6 +358,9 @@ describe('seed-reference trên DB trống sau migrate deploy (real Postgres)', (
         'campaign.tet_landing_coupon_code',
         'coupon.abuse_guard_mode',
         'remarketing.cart_abandon_enabled',
+        'admin.mss_orders_url',
+        'packing.photos_enabled',
+        'me.data_export_enabled',
       ];
       // So theo tên trước (lỗi chỉ ra đúng khoá lệch), rồi mới so số đếm.
       expect((await configKeys()).filter((k) => !keysBefore.has(k)).sort()).toEqual([...extraKeys].sort());

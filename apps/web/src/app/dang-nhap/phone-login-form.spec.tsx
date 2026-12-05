@@ -1,0 +1,333 @@
+// @vitest-environment jsdom
+import { act } from 'react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { byText, click, flush, render, typeInto, type Rendered } from '@/test-utils/dom';
+import { ApiError } from '@/lib/client-api';
+import { loginPhoneText } from '@/lib/login-phone-text';
+import { ui } from '@/lib/guest-ui';
+
+// TB-29: form đăng nhập SĐT trên /dang-nhap, chỉ khi phoneLoginConfigured và loginZaloFirst cùng bật.
+
+const mocks = vi.hoisted(() => ({
+  auth: {
+    status: 'idle' as string,
+    initialized: true,
+    zaloLoginConfigured: true,
+    user: null as { id: string } | null,
+    startZaloLogin: vi.fn(),
+    handleCallback: vi.fn(),
+    completeZaloLink: vi.fn(),
+    startGoogleLogin: vi.fn(),
+    completeGoogleLogin: vi.fn(),
+    loginWithEmailOtp: vi.fn(),
+    loginWithPhoneOtp: vi.fn(),
+  },
+  search: new URLSearchParams(),
+  replace: vi.fn(),
+  config: vi.fn(),
+  apiFetch: vi.fn(),
+}));
+vi.mock('@/lib/auth-context', () => ({ useAuth: () => mocks.auth }));
+vi.mock('@/lib/client-api', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/client-api')>()),
+  apiFetch: (...a: unknown[]) => mocks.apiFetch(...a),
+}));
+vi.mock('@/lib/core-http', () => ({ coreHttp: { get: (...a: unknown[]) => mocks.config(...a) } }));
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ push: vi.fn(), replace: mocks.replace }),
+  useSearchParams: () => mocks.search,
+}));
+vi.mock('@/lib/api', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/api')>()),
+  getPublicSupport: async () => ({ hotline: '1900 1234', email: 'a@b.vn' }),
+}));
+
+import LoginPage from './page';
+
+let mounted: Rendered[] = [];
+const mount = (el: Parameters<typeof render>[0]) => {
+  const r = render(el);
+  mounted.push(r);
+  return r;
+};
+
+beforeEach(() => {
+  sessionStorage.clear();
+  mocks.auth.status = 'idle';
+  mocks.auth.initialized = true;
+  mocks.auth.user = null;
+  mocks.auth.zaloLoginConfigured = true;
+  mocks.auth.loginWithPhoneOtp.mockReset().mockResolvedValue(undefined);
+  mocks.apiFetch.mockReset();
+  mocks.search = new URLSearchParams();
+  mocks.replace.mockReset();
+  mocks.config.mockReset().mockResolvedValue({});
+  vi.spyOn(console, 'error').mockImplementation(() => undefined);
+});
+afterEach(() => {
+  mounted.forEach((m) => m.unmount());
+  mounted = [];
+  vi.restoreAllMocks();
+});
+
+const ON = { googleLoginConfigured: true, loginZaloFirst: true, phoneLoginConfigured: true };
+const phoneInput = (c: HTMLElement) => c.querySelector<HTMLInputElement>('input[type="tel"]');
+const codeInput = (c: HTMLElement) => c.querySelector<HTMLInputElement>('input[autocomplete="one-time-code"]');
+const resendButton = (c: HTMLElement) => byText(c, 'button', /^Gửi lại mã/) as HTMLButtonElement;
+const alertText = (c: HTMLElement) => c.querySelector('[role="alert"]')?.textContent ?? null;
+const SENT = { phone: '0912345678', resendAfterSec: 60, expiresInSec: 600 };
+
+async function openCodeStep(c: HTMLElement, phone = ' 0912 345 678 ') {
+  typeInto(phoneInput(c), phone);
+  click(byText(c, 'button', loginPhoneText.sendButton));
+  await flush();
+}
+
+describe('chữ đăng nhập SĐT (chờ chủ duyệt): chốt nguyên văn', () => {
+  it('khớp bản đề xuất', () => {
+    expect({ ...loginPhoneText, codeShort: loginPhoneText.codeShort(6), sentTo: loginPhoneText.sentTo(6), ttlHint: loginPhoneText.ttlHint(10) }).toMatchInlineSnapshot(`
+      {
+        "changePhone": "Đổi số",
+        "codeLabel": "Mã đăng nhập",
+        "codeShort": "Mã gồm 6 chữ số Tubu Tree gửi qua Zalo.",
+        "consentAfter": ".",
+        "consentBefore": "Khi bấm gửi mã, bạn đồng ý để Tubu Tree dùng số điện thoại này để tìm tài khoản Zalo, gửi lời mời kết bạn và mã xác thực đăng nhập, theo ",
+        "consentLink": "Chính sách bảo mật",
+        "description": "Tubu Tree gửi mã đăng nhập qua Zalo tới số này. Nếu thấy lời mời kết bạn từ Tubu Tree, hãy đồng ý rồi bấm "Gửi lại mã" để nhận mã, sau đó nhập mã vào đây.",
+        "phoneEmpty": "Bạn nhập số điện thoại để nhận mã đăng nhập nhé.",
+        "phoneInvalid": "Số điện thoại chưa đúng. Bạn nhập 10 số, bắt đầu bằng 0 (hoặc +84) nhé.",
+        "phoneLabel": "Số điện thoại",
+        "phonePlaceholder": "0912 345 678",
+        "resentNotice": "Đã gửi mã mới. Mã cũ không còn dùng được.",
+        "sendButton": "Gửi mã qua Zalo",
+        "sendFailed": "Chưa gửi được mã qua Zalo tới số này. Bạn thử lại sau ít phút, hoặc đăng nhập bằng Google hoặc Email nhé.",
+        "sending": "Đang gửi mã…",
+        "sentTo": "Mã 6 số đã gửi qua Zalo tới",
+        "serverTexts": {
+          "codeMessage": "Mã đăng nhập Tubu Tree của bạn là {code}, dùng trong 10 phút. Không chia sẻ mã này với ai, kể cả nhân viên Tubu Tree.",
+          "friendRequest": "Tubu Tree gửi lời mời để chuyển mã đăng nhập bạn vừa yêu cầu trên tubutree.com.",
+        },
+        "title": "Đăng nhập bằng số điện thoại có Zalo",
+        "ttlHint": "Mã có hạn 10 phút. Chưa thấy mã? Đồng ý lời mời kết bạn của Tubu Tree trên Zalo rồi bấm "Gửi lại mã".",
+        "verifyButton": "Đăng nhập",
+        "verifying": "Đang đăng nhập…",
+      }
+    `);
+  });
+});
+
+describe('/dang-nhap — form SĐT sau cờ (TB-29)', () => {
+  it('phoneLoginConfigured khác true thật (thiếu, false, chuỗi "true") hoặc loginZaloFirst tắt: không render, DOM y như Zalo-first không có SĐT / như cũ', async () => {
+    mocks.config.mockResolvedValue({ googleLoginConfigured: true, loginZaloFirst: true });
+    const base = mount(<LoginPage />);
+    await flush();
+    const zaloFirstHtml = base.container.innerHTML;
+    base.unmount();
+    mounted = [];
+    for (const cfg of [
+      { googleLoginConfigured: true, loginZaloFirst: true, phoneLoginConfigured: false },
+      { googleLoginConfigured: true, loginZaloFirst: true, phoneLoginConfigured: 'true' },
+    ]) {
+      mocks.config.mockResolvedValue(cfg);
+      const r = mount(<LoginPage />);
+      await flush();
+      expect(r.container.innerHTML).toBe(zaloFirstHtml);
+      expect(phoneInput(r.container)).toBeNull();
+      r.unmount();
+      mounted = [];
+    }
+    // Cờ Zalo-first TẮT dù phoneLoginConfigured bật: thứ tự cũ, không có form SĐT.
+    mocks.config.mockResolvedValue({ googleLoginConfigured: true, phoneLoginConfigured: true });
+    const old = mount(<LoginPage />);
+    await flush();
+    expect(phoneInput(old.container)).toBeNull();
+    expect(byText(old.container, 'button', loginPhoneText.sendButton)).toBeNull();
+    expect(old.container.querySelector('input[type="email"]')).not.toBeNull();
+  });
+
+  it('cả hai bật: Zalo, rồi form SĐT, rồi Google, rồi liên kết "Dùng email"', async () => {
+    mocks.config.mockResolvedValue(ON);
+    const { container } = mount(<LoginPage />);
+    await flush();
+    const pos = (el: Element | null) => {
+      expect(el).not.toBeNull();
+      return el!;
+    };
+    const zalo = pos(byText(container, 'button', 'Đăng nhập với Zalo'));
+    const phone = pos(phoneInput(container));
+    const google = pos(byText(container, 'button', 'Đăng nhập với Google'));
+    const email = pos(byText(container, 'button', 'Dùng email'));
+    const before = (a: Element, b: Element) => !!(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(before(zalo, phone)).toBe(true);
+    expect(before(phone, google)).toBe(true);
+    expect(before(google, email)).toBe(true);
+    expect(container.textContent).toContain(loginPhoneText.title);
+    expect(container.textContent).toContain(loginPhoneText.description);
+    expect(container.textContent).toContain(`${loginPhoneText.consentBefore}${loginPhoneText.consentLink}${loginPhoneText.consentAfter}`);
+    expect(container.querySelector('a[href="/chinh-sach/bao-mat"]')).not.toBeNull();
+  });
+
+  it('ô số: bàn phím số điện thoại, có nhãn', async () => {
+    mocks.config.mockResolvedValue(ON);
+    const { container } = mount(<LoginPage />);
+    await flush();
+    const input = phoneInput(container)!;
+    expect(input.getAttribute('inputmode')).toBe('tel');
+    expect(input.getAttribute('autocomplete')).toBe('tel');
+    expect(container.querySelector(`label[for="${input.id}"]`)?.textContent).toBe(loginPhoneText.phoneLabel);
+  });
+
+  it('số sai hoặc trống: báo lỗi ngay, không gọi API', async () => {
+    mocks.config.mockResolvedValue(ON);
+    const { container } = mount(<LoginPage />);
+    await flush();
+    click(byText(container, 'button', loginPhoneText.sendButton));
+    await flush();
+    expect(alertText(container)).toBe(loginPhoneText.phoneEmpty);
+    for (const bad of ['12345', '0012345678', '0212345678', '0612345678', '09123456789', 'abc', '+8501234567']) {
+      typeInto(phoneInput(container), bad);
+      click(byText(container, 'button', loginPhoneText.sendButton));
+      await flush();
+      expect(alertText(container), bad).toBe(loginPhoneText.phoneInvalid);
+    }
+    expect(mocks.apiFetch).not.toHaveBeenCalled();
+  });
+
+  it('số hợp lệ (0 / 84 / +84, có khoảng trắng) gửi lên dạng gọn; sang bước mã với số API chuẩn hoá; gửi lại bị khoá 60 giây', async () => {
+    mocks.config.mockResolvedValue(ON);
+    mocks.apiFetch.mockResolvedValue(SENT);
+    const { container } = mount(<LoginPage />);
+    await flush();
+    await openCodeStep(container, ' +84 912 345 678 ');
+    expect(mocks.apiFetch).toHaveBeenCalledWith('/auth/phone-otp/request', { method: 'POST', body: { phone: '+84912345678' }, auth: false, timeoutMs: 35_000 });
+    const input = codeInput(container)!;
+    expect(input.hasAttribute('maxlength')).toBe(false);
+    expect(container.querySelector(`label[for="${input.id}"]`)?.textContent).toBe(loginPhoneText.codeLabel);
+    expect(container.textContent).toContain(`${loginPhoneText.sentTo(6)} 0912345678`);
+    expect(container.textContent).toContain(loginPhoneText.ttlHint(10));
+    expect(resendButton(container).textContent).toBe('Gửi lại mã (60 giây)');
+    expect(resendButton(container).disabled).toBe(true);
+  });
+
+  it('đếm ngược: khoá trong lúc đếm, hết thì gửi lại được, báo mã mới và đếm lại', async () => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'] });
+    try {
+      mocks.config.mockResolvedValue(ON);
+      mocks.apiFetch.mockResolvedValue(SENT);
+      const { container } = mount(<LoginPage />);
+      await flush();
+      await openCodeStep(container);
+      act(() => vi.advanceTimersByTime(30_000));
+      expect(resendButton(container).textContent).toBe('Gửi lại mã (30 giây)');
+      expect(resendButton(container).disabled).toBe(true);
+      act(() => vi.advanceTimersByTime(30_000));
+      expect(resendButton(container).disabled).toBe(false);
+      click(resendButton(container));
+      await flush();
+      expect(mocks.apiFetch).toHaveBeenCalledTimes(2);
+      expect(container.querySelector('[role="status"]')?.textContent).toBe(loginPhoneText.resentNotice);
+      expect(resendButton(container).disabled).toBe(true);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('đủ 6 số là tự đăng nhập bằng số API đã chuẩn hoá; chưa đủ thì chưa gửi', async () => {
+    mocks.config.mockResolvedValue(ON);
+    mocks.apiFetch.mockResolvedValue(SENT);
+    const { container } = mount(<LoginPage />);
+    await flush();
+    await openCodeStep(container);
+    typeInto(codeInput(container), '12 34 5');
+    await flush();
+    expect(mocks.auth.loginWithPhoneOtp).not.toHaveBeenCalled();
+    typeInto(codeInput(container), '12 34 56');
+    await flush();
+    expect(mocks.auth.loginWithPhoneOtp).toHaveBeenCalledTimes(1);
+    expect(mocks.auth.loginWithPhoneOtp).toHaveBeenCalledWith('0912345678', '123456');
+    expect((byText(container, 'button', loginPhoneText.verifying) as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it('dán nguyên tin Zalo: lấy 6 số đầu của mã rồi tự đăng nhập', async () => {
+    mocks.config.mockResolvedValue(ON);
+    mocks.apiFetch.mockResolvedValue(SENT);
+    const { container } = mount(<LoginPage />);
+    await flush();
+    await openCodeStep(container);
+    typeInto(codeInput(container), 'Mã đăng nhập Tubu Tree của bạn là 123456, dùng trong 10 phút. Không chia sẻ mã này với ai.');
+    await flush();
+    expect(mocks.auth.loginWithPhoneOtp).toHaveBeenCalledWith('0912345678', '123456');
+  });
+
+  it('403/409 sau khi nhập đúng mã: xoá ô, giữ nguyên câu hướng dẫn của API', async () => {
+    mocks.config.mockResolvedValue(ON);
+    mocks.apiFetch.mockResolvedValue(SENT);
+    mocks.auth.loginWithPhoneOtp.mockRejectedValue(new ApiError('Số này cần đăng nhập bằng Zalo.', 403, 'PHONE_LOGIN_NOT_ALLOWED'));
+    const { container } = mount(<LoginPage />);
+    await flush();
+    await openCodeStep(container);
+    typeInto(codeInput(container), '123456');
+    await flush();
+    expect(alertText(container)).toBe('Số này cần đăng nhập bằng Zalo.');
+    expect(codeInput(container)!.value).toBe('');
+  });
+
+  it('sai mã: câu của API, xoá ô, vẫn ở bước mã', async () => {
+    mocks.config.mockResolvedValue(ON);
+    mocks.apiFetch.mockResolvedValue(SENT);
+    mocks.auth.loginWithPhoneOtp.mockRejectedValue(new ApiError('Mã chưa đúng. Bạn còn 4 lần thử.', 400, 'PHONE_OTP_WRONG', { attemptsLeft: 4 }));
+    const { container } = mount(<LoginPage />);
+    await flush();
+    await openCodeStep(container);
+    typeInto(codeInput(container), '000000');
+    await flush();
+    expect(alertText(container)).toBe('Mã chưa đúng. Bạn còn 4 lần thử.');
+    expect(codeInput(container)!.value).toBe('');
+  });
+
+  it('số nằm ở tài khoản chưa xác minh (409): hiện câu của API, không in mã kỹ thuật', async () => {
+    mocks.config.mockResolvedValue(ON);
+    mocks.apiFetch.mockResolvedValue(SENT);
+    mocks.auth.loginWithPhoneOtp.mockRejectedValue(new ApiError('Số này đang gắn với một tài khoản khác chưa xác minh. Bạn liên hệ CSKH Tubu Tree để được hỗ trợ nhé.', 409, 'PHONE_IN_USE_UNVERIFIED'));
+    const { container } = mount(<LoginPage />);
+    await flush();
+    await openCodeStep(container);
+    typeInto(codeInput(container), '123456');
+    await flush();
+    expect(alertText(container)).toContain('liên hệ CSKH');
+    expect(alertText(container)).not.toContain('PHONE_IN_USE');
+  });
+
+  it('vừa xin mã chưa tới một phút (429 PHONE_OTP_COOLDOWN): sang bước mã, đếm theo retryAfterSec, không báo lỗi', async () => {
+    mocks.config.mockResolvedValue(ON);
+    mocks.apiFetch.mockRejectedValue(new ApiError('Bạn vừa xin mã.', 429, 'PHONE_OTP_COOLDOWN', { retryAfterSec: 42 }));
+    const { container } = mount(<LoginPage />);
+    await flush();
+    await openCodeStep(container);
+    expect(codeInput(container)).not.toBeNull();
+    expect(alertText(container)).toBeNull();
+    expect(resendButton(container).textContent).toBe('Gửi lại mã (42 giây)');
+  });
+
+  it('máy chủ lỗi (503): một câu hướng dẫn chung kèm lối Google/Email, ở lại bước số', async () => {
+    mocks.config.mockResolvedValue(ON);
+    mocks.apiFetch.mockRejectedValue(new ApiError('Service Unavailable', 503, undefined));
+    const { container } = mount(<LoginPage />);
+    await flush();
+    await openCodeStep(container);
+    expect(alertText(container)).toBe(loginPhoneText.sendFailed);
+    expect(phoneInput(container)).not.toBeNull();
+  });
+
+  it('"Đổi số" quay lại bước 1, giữ số đã gõ', async () => {
+    mocks.config.mockResolvedValue(ON);
+    mocks.apiFetch.mockResolvedValue(SENT);
+    const { container } = mount(<LoginPage />);
+    await flush();
+    await openCodeStep(container);
+    click(byText(container, 'button', loginPhoneText.changePhone));
+    await flush();
+    expect(phoneInput(container)!.value).toBe(' 0912 345 678 ');
+    expect(byText(container, 'button', loginPhoneText.sendButton)!.className).toContain(ui.btnPrimary);
+  });
+});

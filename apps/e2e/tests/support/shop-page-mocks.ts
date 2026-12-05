@@ -96,6 +96,8 @@ export function mockBrandPage(api: MockApi): void {
     return { data: range(from, count).map(brandProduct), meta: { page, limit, total: 45 } };
   });
   api.get('/brand/:slug/follow-state', { following: false, followerCount: 1200 });
+  // Trang thương hiệu đọc thêm đánh giá của nhãn (không phải chủ đề của các spec dùng mockBrandPage): không trả lời được thì khối đánh giá tự ẩn.
+  api.allowUnmocked('GET /brand/public/:slug/reviews');
   api.get('/brand/:slug/share-to-earn', { eligible: false });
   api.get('/flash-sales/active', []);
   api.get('/me/wishlist/ids', []);

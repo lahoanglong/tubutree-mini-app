@@ -145,9 +145,9 @@ describe('siteJsonLd', () => {
   const graph = (ld: Record<string, unknown>) => ld['@graph'] as Record<string, unknown>[];
   it('Organization + WebSite trong một @graph; SearchAction trỏ /san-pham?q=', () => {
     const [org, site] = graph(siteJsonLd({ hotline: '0984 606 774', email: 'a@b.vn' }));
-    expect(org).toMatchObject({ '@type': 'Organization', name: 'Tubu Tree', url: 'https://app.tubutree.com', logo: 'https://app.tubutree.com/icon.png' });
-    expect(site).toMatchObject({ '@type': 'WebSite', url: 'https://app.tubutree.com' });
-    expect((site!.potentialAction as { target: string }).target).toBe('https://app.tubutree.com/san-pham?q={search_term_string}');
+    expect(org).toMatchObject({ '@type': 'Organization', name: 'Tubu Tree', url: 'https://tubutree.com', logo: 'https://tubutree.com/icon.png' });
+    expect(site).toMatchObject({ '@type': 'WebSite', url: 'https://tubutree.com' });
+    expect((site!.potentialAction as { target: string }).target).toBe('https://tubutree.com/san-pham?q={search_term_string}');
   });
 
   it('contactPoint đổi hotline sang +84; sameAs gồm link cộng đồng đã có rồi tới kênh mang tên Tubu Tree, không trùng', () => {
@@ -190,5 +190,25 @@ describe('siteJsonLd', () => {
     const [org] = graph(siteJsonLd(undefined));
     expect(org!.sameAs).toEqual([...TUBU_SAME_AS_URLS]);
     expect(org).not.toHaveProperty('contactPoint');
+  });
+});
+
+describe('browseMetadata — cờ seo.hide_genuine_claim (TB-39)', () => {
+  const cat = { category: { id: 'c1', name: 'Mỹ phẩm thiên nhiên' } };
+
+  it('tắt hoặc không truyền: giữ "chính hãng" như trước', () => {
+    expect(browseMetadata(cat, true).title).toContain('chính hãng');
+    expect(String(browseMetadata(cat, true).description)).toContain('chính hãng');
+    expect(String(browseMetadata({ brand: 'Visante' }, true).description)).toContain('chính hãng');
+    expect(browseMetadata(cat, true, { hideGenuineClaim: false })).toEqual(browseMetadata(cat, true));
+  });
+
+  it('bật: danh mục và nhãn không còn chữ đó ở tiêu đề lẫn mô tả', () => {
+    const hide = { hideGenuineClaim: true };
+    for (const m of [browseMetadata(cat, true, hide), browseMetadata({ brand: 'Visante' }, true, hide), browseMetadata({ brand: 'Visante', page: 2 }, true, hide)]) {
+      expect(`${String(m.title ?? '')} ${String(m.description ?? '')}`).not.toMatch(/chính hãng/i);
+    }
+    expect(browseMetadata(cat, true, hide).title).toBe('Mỹ phẩm thiên nhiên: sản phẩm thiên nhiên');
+    expect(String(browseMetadata({ brand: 'Visante' }, true, hide).description)).toContain('Mua sản phẩm Visante tại Tubu Tree');
   });
 });

@@ -51,6 +51,23 @@ export interface EmailOtpStore {
   verify(id: string, codeHash: string, binding: string, legacyCodeHash?: string): Promise<EmailOtpVerifyResult>;
 }
 
+/**
+ * Trần gửi mã của một kho. Mặc định là trần email; kho mã SĐT (phone-otp) truyền trần chặt hơn vì mỗi tin Zalo tốn phí. Mọi giá trị khác
+ * (thời hạn mã, lượt sai, giãn cách gửi lại) dùng chung luật email-otp.rules.
+ */
+export interface OtpStoreLimits {
+  hourlyPerId: number;
+  hourlyPerIp: number;
+  dailyPerIp: number;
+  dailyTotal: number;
+}
+export const EMAIL_OTP_STORE_LIMITS: OtpStoreLimits = {
+  hourlyPerId: EMAIL_OTP_HOURLY_PER_EMAIL,
+  hourlyPerIp: EMAIL_OTP_HOURLY_PER_IP,
+  dailyPerIp: EMAIL_OTP_DAILY_PER_IP,
+  dailyTotal: EMAIL_OTP_DAILY_TOTAL,
+};
+
 export const EMAIL_OTP_STORE = Symbol('EMAIL_OTP_STORE');
 
 const PREFIX = 'tubu:auth:eotp';
@@ -170,7 +187,10 @@ function pair(raw: unknown): [string, number] {
 
 /** Chạy trên kết nối Redis sẵn có của BullMQ (không mở kết nối mới), mỗi lệnh có hạn chờ như mọi lệnh Redis trên đường request. */
 export class RedisEmailOtpStore implements EmailOtpStore {
-  constructor(private readonly queue: Pick<Queue, 'client'>) {}
+  constructor(
+    private readonly queue: Pick<Queue, 'client'>,
+    private readonly limits: OtpStoreLimits = EMAIL_OTP_STORE_LIMITS,
+  ) {}
 
   private run(label: string, script: string, keyList: string[], args: (string | number)[]): Promise<unknown> {
     return withQueueTimeout(
@@ -188,10 +208,10 @@ export class RedisEmailOtpStore implements EmailOtpStore {
         EMAIL_OTP_RESEND_COOLDOWN_MS,
         EMAIL_OTP_HOUR_MS,
         EMAIL_OTP_DAY_MS,
-        EMAIL_OTP_HOURLY_PER_EMAIL,
-        EMAIL_OTP_HOURLY_PER_IP,
-        EMAIL_OTP_DAILY_TOTAL,
-        EMAIL_OTP_DAILY_PER_IP,
+        this.limits.hourlyPerId,
+        this.limits.hourlyPerIp,
+        this.limits.dailyTotal,
+        this.limits.dailyPerIp,
         EMAIL_OTP_WRONG_PER_HOUR,
         EMAIL_OTP_COOLDOWN_MID_AFTER,
         EMAIL_OTP_COOLDOWN_MID_MS,
@@ -233,7 +253,10 @@ export class RedisEmailOtpStore implements EmailOtpStore {
 export class MemoryEmailOtpStore implements EmailOtpStore {
   private readonly values = new Map<string, { v: string; n: number; until: number; b?: string }>();
 
-  constructor(private readonly now: () => number = () => Date.now()) {}
+  constructor(
+    private readonly now: () => number = () => Date.now(),
+    private readonly limits: OtpStoreLimits = EMAIL_OTP_STORE_LIMITS,
+  ) {}
 
   private live(key: string) {
     const e = this.values.get(key);
@@ -264,10 +287,10 @@ export class MemoryEmailOtpStore implements EmailOtpStore {
     const wait = this.ttl(cd);
     if (wait > 0) return { ok: false, reason: 'cooldown', retryAfterMs: wait };
     if (this.count(wb) >= EMAIL_OTP_WRONG_PER_HOUR) return { ok: false, reason: 'email_hourly', retryAfterMs: this.ttl(wb) };
-    if (this.count(he) >= EMAIL_OTP_HOURLY_PER_EMAIL) return { ok: false, reason: 'email_hourly', retryAfterMs: this.ttl(he) };
-    if (this.count(hi) >= EMAIL_OTP_HOURLY_PER_IP) return { ok: false, reason: 'ip_hourly', retryAfterMs: this.ttl(hi) };
-    if (this.count(di) >= EMAIL_OTP_DAILY_PER_IP) return { ok: false, reason: 'ip_daily', retryAfterMs: this.ttl(di) };
-    if (this.count(d) >= EMAIL_OTP_DAILY_TOTAL) return { ok: false, reason: 'daily_cap', retryAfterMs: this.ttl(d) };
+    if (this.count(he) >= this.limits.hourlyPerId) return { ok: false, reason: 'email_hourly', retryAfterMs: this.ttl(he) };
+    if (this.count(hi) >= this.limits.hourlyPerIp) return { ok: false, reason: 'ip_hourly', retryAfterMs: this.ttl(hi) };
+    if (this.count(di) >= this.limits.dailyPerIp) return { ok: false, reason: 'ip_daily', retryAfterMs: this.ttl(di) };
+    if (this.count(d) >= this.limits.dailyTotal) return { ok: false, reason: 'daily_cap', retryAfterMs: this.ttl(d) };
     this.bump(he, EMAIL_OTP_HOUR_MS);
     this.bump(hi, EMAIL_OTP_HOUR_MS);
     this.bump(d, EMAIL_OTP_DAY_MS);

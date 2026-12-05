@@ -5,7 +5,6 @@ import { Camera, Loader2, RefreshCw } from 'lucide-react';
 import { uploadToCloudinary } from '@/components/account/cloudinary-upload';
 import { MAX_IMAGE_BYTES, isUsableImageFile, readAndCompressImage } from '@/lib/image-compress';
 import { ui } from '@/lib/guest-ui';
-import { skin } from '@/components/pro-shared/mini-skin';
 
 /** Tên ngắn đọc cho trình đọc màn hình: bỏ dấu * bắt buộc và chữ "Ảnh" đầu nhãn (đã có sẵn trong câu), giữ nguyên chữ viết tắt như CCCD. */
 function spokenSubject(label: string): string {

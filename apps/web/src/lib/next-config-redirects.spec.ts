@@ -8,8 +8,8 @@ import { CSP_REPORT_GROUP, buildCsp, cspReportUrl } from './csp.mjs';
 describe('next.config redirects()', () => {
   it('chuyển hướng danh mục cũ của trang chủ rồi đến danh sách sinh từ route map; chỉ 3 đường trùng URL WooCommerce cũ là 301, còn lại 307', async () => {
     const list = await nextConfig.redirects!();
-    expect(list.slice(0, -1)).toEqual([...buildCatalogRedirects(), ...miniappRedirects()]);
-    const rows = list.slice(0, -1);
+    expect(list.slice(0, -2)).toEqual([...buildCatalogRedirects(), ...miniappRedirects()]);
+    const rows = list.slice(0, -2);
     expect(rows.filter((r) => 'statusCode' in r).map((r) => r.source).sort()).toEqual([...MINIAPP_PERMANENT_SOURCES].sort());
     for (const r of rows) {
       if ('statusCode' in r) expect(r.statusCode, r.source).toBe(301);
@@ -36,6 +36,27 @@ describe('next.config redirects()', () => {
   it('đường Mini App /feed/leaderboard đi cùng đích với bản chuyển hướng của Mini App', async () => {
     const list = await nextConfig.redirects!();
     expect(list).toContainEqual({ source: '/feed/leaderboard', destination: '/cong-dong', permanent: false });
+  });
+});
+
+describe('next.config redirects(): link đơn rút gọn /d/<mã> (W322)', () => {
+  const find = async () => (await nextConfig.redirects!()).find((r) => r.source.startsWith('/d/'))!;
+
+  it('/d/<mã> chuyển 307 (permanent:false) về /tai-khoan/don-hang/<mã>', async () => {
+    const r = await find();
+    expect(r).toEqual({ source: '/d/:code([A-Za-z0-9_-]{1,40})', destination: '/tai-khoan/don-hang/:code', permanent: false });
+  });
+
+  it('chỉ khớp mã có ký tự an toàn, 1–40 ký tự; mã lạ không khớp (ra 404, không chuyển)', async () => {
+    // Cùng bộ so khớp đường dẫn Next dùng cho `source` (mô-đun biên dịch sẵn, không có khai báo kiểu).
+    const mod = 'next/dist/compiled/path-to-regexp';
+    const { match } = (await import(/* @vite-ignore */ mod)) as { match: (src: string, opts: { decode: (v: string) => string }) => (path: string) => false | { params: Record<string, string> } };
+    const m = match((await find()).source, { decode: decodeURIComponent });
+    expect(m('/d/ABC123')).toMatchObject({ params: { code: 'ABC123' } });
+    expect(m('/d/TB7K4M')).not.toBe(false);
+    expect(m('/d/a-b_C9')).not.toBe(false);
+    for (const bad of ['/d/', '/d/ten%20la', '/d/a.b', '/d/a%2Fb', '/d/..', '/d/a/b', `/d/${'A'.repeat(41)}`, '/d/<script>']) expect(m(bad), bad).toBe(false);
+    expect(m(`/d/${'A'.repeat(40)}`)).not.toBe(false);
   });
 });
 

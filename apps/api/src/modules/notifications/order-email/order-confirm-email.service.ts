@@ -15,7 +15,7 @@ import {
 } from '../../ops/smtp-transport';
 import { SystemConfigService } from '../../system-config/system-config.service';
 import { TUBU_ZALO_PHONE_DEFAULT, TUBU_ZALO_PHONE_KEY, tubuZaloPhoneOf } from '../../system-config/order-zalo-config';
-import { MSS_FLAG_KEYS } from '../../integrations/mss/mss-flag-keys';
+import { MSS_FLAG_KEYS, NOTIFY_SHORT_ORDER_LINKS_KEY } from '../../integrations/mss/mss-flag-keys';
 import {
   MSS_EMAIL_EVENT_TYPES,
   MSS_FALLBACK_ZNS_GRACE_MS,
@@ -222,9 +222,10 @@ export class OrderConfirmEmailService {
     },
     now: number,
   ): Promise<OrderConfirmEmail> {
-    const [billOn, zalo] = await Promise.all([
+    const [billOn, zalo, shortLinks] = await Promise.all([
       this.config.get<unknown>(MSS_FLAG_KEYS.orderBill, false),
       this.config.get<unknown>(TUBU_ZALO_PHONE_KEY, TUBU_ZALO_PHONE_DEFAULT),
+      this.config.get<unknown>(NOTIFY_SHORT_ORDER_LINKS_KEY, false),
     ]);
     // Link khoá dài hạn của khách vãng lai đi theo cùng công tắc với tin Zalo (`mss.order_bill_enabled`); tắt thì trỏ trang tra cứu (khách gõ SĐT).
     const link =
@@ -236,6 +237,7 @@ export class OrderConfirmEmailService {
         secret: this.env.get('JWT_ACCESS_SECRET', { infer: true }) || undefined,
         now,
         guestLinks: billOn === true,
+        shortLinks: shortLinks === true,
       }) ?? (order.guestTokenHash && isLiveGuestOwner(order.user) ? `${MSS_ORDER_LINK_ORIGIN}/don?ma=${encodeURIComponent(order.code)}` : null);
     return buildOrderConfirmEmail({
       code: order.code,

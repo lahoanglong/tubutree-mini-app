@@ -297,9 +297,9 @@ describe('Điều khoản & Chính sách hiện trong app, không mở web (Zalo
   it('admin chưa nhập nội dung: hiện bản tóm tắt kèm biển BẢN NHÁP và địa chỉ bản đầy đủ (chỉ chữ, không mở web)', async () => {
     renderPage();
     fireEvent.click(await screen.findByRole('button', { name: /Chính sách vận chuyển/ }));
-    expect(await screen.findByTestId('legal-draft-banner')).toHaveTextContent('bản đầy đủ đăng tại app.tubutree.com/chinh-sach/van-chuyen');
+    expect(await screen.findByTestId('legal-draft-banner')).toHaveTextContent('bản đầy đủ đăng tại tubutree.com/chinh-sach/van-chuyen');
     expect(screen.getByText('1. Phạm vi giao hàng')).toBeInTheDocument();
-    expect(screen.getByTestId('legal-markdown').textContent).toContain('Bản đầy đủ đăng tại app.tubutree.com/chinh-sach/van-chuyen.');
+    expect(screen.getByTestId('legal-markdown').textContent).toContain('Bản đầy đủ đăng tại tubutree.com/chinh-sach/van-chuyen.');
     expect(mocks.openExternal).not.toHaveBeenCalled();
   });
 
@@ -395,6 +395,20 @@ describe('Đơn vị vận hành trên trang Về Tubu Tree', () => {
     renderPage();
     expect(await screen.findByText('Đơn vị vận hành: CÔNG TY TNHH TUBU TREE · MST 0319585995 · Số 33, đường 1B, phường Long Bình, Thành phố Hồ Chí Minh')).toBeInTheDocument();
     expect(screen.queryByText('Đã thông báo Bộ Công Thương')).toBeNull();
+  });
+
+  it('huy hiệu BCT: nhãn chủ điền thay chữ cũ; ảnh chỉ hiện khi API gửi ảnh cùng link xác nhận', async () => {
+    const company = { legalName: 'Công ty TNHH Tubu', taxCode: '0312345678', address: null };
+    mocks.getPublicConfig.mockResolvedValue({ support: SUPPORT, company: { ...company, bctNoticeUrl: 'https://online.gov.vn/Home/WebDetails/123', bctNoticeLabel: 'Đã thông báo website thương mại điện tử', bctBadgeImageUrl: 'https://online.gov.vn/Content/logo-bct.png' } });
+    const { container, unmount } = renderPage();
+    expect(await screen.findByText('Đã thông báo website thương mại điện tử')).toBeInTheDocument();
+    expect(screen.queryByText('Đã thông báo Bộ Công Thương')).toBeNull();
+    expect(container.querySelector('[data-testid="about-bct-badge-image"]')).not.toBeNull();
+    unmount();
+    mocks.getPublicConfig.mockResolvedValue({ support: SUPPORT, company: { ...company, bctNoticeUrl: 'https://online.gov.vn/Home/AppDetail/9', bctBadgeImageUrl: 'https://online.gov.vn/Content/logo-bct.png' } });
+    const second = renderPage();
+    expect(await screen.findByText('Đã thông báo Bộ Công Thương')).toBeInTheDocument();
+    expect(second.container.querySelector('[data-testid="about-bct-badge-image"]')).toBeNull();
   });
 
   it.each([

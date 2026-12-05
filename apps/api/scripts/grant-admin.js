@@ -25,6 +25,11 @@ function normalizeAdminPhone(raw) {
   return /^0\d{9}$/.test(formatted) ? formatted : null;
 }
 
+/** Cùng luật isOtpOnlyAccount (src/common/real-user.ts) cho hàng đã xác minh SĐT; hàng bootstrap chưa xác minh vẫn cho nâng. */
+function refusesOtpOnly(u) {
+  return !!u && u.zaloId === null && !!u.phone && u.phoneVerifiedAt != null;
+}
+
 async function main(prisma) {
   const raw = process.env.ADMIN_PHONE;
   if (!raw) throw new Error('Thiếu env ADMIN_PHONE');
@@ -33,6 +38,11 @@ async function main(prisma) {
 
   const existing = await prisma.user.findUnique({ where: { phone } });
   if (existing) {
+    if (refusesOtpOnly(existing)) {
+      throw new Error(
+        `User id=${existing.id} chỉ đăng nhập bằng mã SMS (không Zalo): nâng ADMIN sẽ giao quyền cho người giữ SIM. Cách đúng: người đó xoá tài khoản OTP (ẩn danh hoá giải phóng số), đăng nhập Zalo, rồi được mời qua Admin → Nhân sự (RoleGrant).`,
+      );
+    }
     await prisma.user.update({ where: { phone }, data: { role: 'ADMIN' } });
     console.log(`OK: user hiện có (id=${existing.id}) đã set role=ADMIN.`);
     return;
@@ -61,4 +71,4 @@ if (require.main === module || module.id === '[stdin]') {
     .finally(() => prisma.$disconnect());
 }
 
-module.exports = { normalizeAdminPhone };
+module.exports = { normalizeAdminPhone, refusesOtpOnly };

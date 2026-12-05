@@ -1,11 +1,16 @@
 import { trimInvisible } from '../../common/text-trim';
 import type { SystemConfigService } from './system-config.service';
 
+/** Cờ hiện ảnh huy hiệu Bộ Công Thương. Mặc định TẮT: tắt thì chân trang và trang Về Tubu Tree y như cũ. */
+export const BCT_BADGE_IMAGE_ENABLED_KEY = 'legal.bct_badge_image_enabled';
+
 export const COMPANY_KEYS = {
   legalName: 'company.legal_name',
   taxCode: 'company.tax_code',
   address: 'company.address',
   bctNoticeUrl: 'company.bct_notice_url',
+  bctNoticeLabel: 'company.bct_notice_label',
+  bctBadgeImageUrl: 'company.bct_badge_image_url',
   representative: 'company.representative',
   registrationNumber: 'company.business_registration_number',
   registrationDate: 'company.business_registration_date',
@@ -27,6 +32,42 @@ function text(v: unknown): string | null {
 function bctNoticeUrl(v: unknown): string | null {
   const t = text(v);
   if (!t || t.length > 500) return null;
+  try {
+    const u = new URL(t);
+    if (u.protocol !== 'https:' || u.username || u.password || u.port) return null;
+    return u.hostname === 'online.gov.vn' || u.hostname.endsWith('.gov.vn') ? t : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Link XÁC NHẬN đã thông báo (trang chi tiết website trên cổng online.gov.vn), không phải link theo dõi hồ sơ hay tra cứu: chỉ link này mới đủ
+ * điều kiện để hiện ảnh huy hiệu. Danh sách cho phép, nên dạng link lạ không hiện ảnh. Cùng luật với isBctConfirmationUrl của app-core.
+ */
+export function isBctConfirmationUrl(v: unknown): boolean {
+  if (typeof v !== 'string') return false;
+  try {
+    const u = new URL(v);
+    if (u.protocol !== 'https:' || u.username || u.password || u.port || u.search || u.hash) return false;
+    return (u.hostname === 'online.gov.vn' || u.hostname === 'www.online.gov.vn') && /^\/Home\/WebDetails\/\d{1,12}\/?$/i.test(u.pathname);
+  } catch {
+    return false;
+  }
+}
+
+/** Nhãn huy hiệu do chủ điền (vd chữ trung tính): ngắn, một dòng. Trống hoặc quá dài thì null để dùng chữ hiện tại. */
+const BCT_LABEL_MAX = 80;
+function bctNoticeLabel(v: unknown): string | null {
+  const t = text(v);
+  return t && t.length <= BCT_LABEL_MAX && !/[\r\n]/.test(t) ? t : null;
+}
+
+/** Ảnh huy hiệu: https tới online.gov.vn hoặc *.gov.vn, hoặc đường dẫn tuyệt đối trong chính site (/…). Không http, không tên miền lạ. */
+function bctBadgeImageUrl(v: unknown): string | null {
+  const t = text(v);
+  if (!t || t.length > 500) return null;
+  if (t.startsWith('/')) return !t.startsWith('//') && !t.includes('..') && !/[\s\\?#]/.test(t) ? t : null;
   try {
     const u = new URL(t);
     if (u.protocol !== 'https:' || u.username || u.password || u.port) return null;
@@ -71,6 +112,10 @@ export interface CompanyIdentity {
   taxCode: string | null;
   address: string | null;
   bctNoticeUrl: string | null;
+  /** Chữ huy hiệu do chủ điền; null = dùng chữ hiện tại "Đã thông báo Bộ Công Thương". */
+  bctNoticeLabel: string | null;
+  /** Có giá trị CHỈ khi cờ legal.bct_badge_image_enabled bật, link là link xác nhận và ảnh hợp lệ; ngược lại null (không ảnh). */
+  bctBadgeImageUrl: string | null;
   /** Người đại diện theo pháp luật. */
   representative: string | null;
   /** Giấy chứng nhận đăng ký doanh nghiệp: số, ngày cấp (dd/mm/yyyy), nơi cấp. Trường chưa nhập hoặc không hợp lệ là null, không bao giờ suy ra từ trường khác (kể cả MST). */
@@ -84,6 +129,10 @@ export function toCompanyIdentity(raw: {
   taxCode: unknown;
   address: unknown;
   bctNoticeUrl: unknown;
+  bctNoticeLabel?: unknown;
+  bctBadgeImageUrl?: unknown;
+  /** Cờ hiện ảnh: toCompanyIdentity chỉ giữ ảnh khi bằng đúng true. */
+  bctBadgeImageEnabled?: unknown;
   representative?: unknown;
   registrationNumber?: unknown;
   registrationDate?: unknown;
@@ -94,6 +143,8 @@ export function toCompanyIdentity(raw: {
     taxCode: text(raw.taxCode),
     address: text(raw.address),
     bctNoticeUrl: bctNoticeUrl(raw.bctNoticeUrl),
+    bctNoticeLabel: bctNoticeLabel(raw.bctNoticeLabel),
+    bctBadgeImageUrl: raw.bctBadgeImageEnabled === true && bctNoticeUrl(raw.bctNoticeUrl) && isBctConfirmationUrl(bctNoticeUrl(raw.bctNoticeUrl)) ? bctBadgeImageUrl(raw.bctBadgeImageUrl) : null,
     representative: legalText(raw.representative),
     registrationNumber: registrationNumber(raw.registrationNumber),
     registrationDate: registrationDate(raw.registrationDate),
@@ -102,15 +153,18 @@ export function toCompanyIdentity(raw: {
 }
 
 export async function readCompanyIdentity(config: SystemConfigService): Promise<CompanyIdentity> {
-  const [legalName, taxCode, address, bctNoticeUrl, representative, regNumber, regDate, regPlace] = await Promise.all([
+  const [legalName, taxCode, address, bctNoticeUrl, bctNoticeLabelRaw, bctBadgeImageUrlRaw, bctBadgeImageEnabled, representative, regNumber, regDate, regPlace] = await Promise.all([
     config.get<unknown>(COMPANY_KEYS.legalName, ''),
     config.get<unknown>(COMPANY_KEYS.taxCode, ''),
     config.get<unknown>(COMPANY_KEYS.address, ''),
     config.get<unknown>(COMPANY_KEYS.bctNoticeUrl, ''),
+    config.get<unknown>(COMPANY_KEYS.bctNoticeLabel, ''),
+    config.get<unknown>(COMPANY_KEYS.bctBadgeImageUrl, ''),
+    config.get<unknown>(BCT_BADGE_IMAGE_ENABLED_KEY, false),
     config.get<unknown>(COMPANY_KEYS.representative, ''),
     config.get<unknown>(COMPANY_KEYS.registrationNumber, ''),
     config.get<unknown>(COMPANY_KEYS.registrationDate, ''),
     config.get<unknown>(COMPANY_KEYS.registrationPlace, ''),
   ]);
-  return toCompanyIdentity({ legalName, taxCode, address, bctNoticeUrl, representative, registrationNumber: regNumber, registrationDate: regDate, registrationPlace: regPlace });
+  return toCompanyIdentity({ legalName, taxCode, address, bctNoticeUrl, bctNoticeLabel: bctNoticeLabelRaw, bctBadgeImageUrl: bctBadgeImageUrlRaw, bctBadgeImageEnabled, representative, registrationNumber: regNumber, registrationDate: regDate, registrationPlace: regPlace });
 }

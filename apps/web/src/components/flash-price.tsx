@@ -19,8 +19,13 @@ type PdpVariation = { id: string; retailPrice: number; salePrice?: number | null
 export function PdpPrice({ product }: { product: PricedProduct & { variations: PdpVariation[] } }) {
   const { flash, now } = useRunningFlash();
   useFlashListExpiry(flash);
-  const selectedId = usePdpSelection()?.selectedId;
+  const selection = usePdpSelection();
+  const selectedId = selection?.selectedId;
   const selected = product.variations.find((v) => v.id === selectedId);
+  // Chip Refill đang chọn (W301/R2): giá lớn là giá gói đang hiển thị (giỏ vẫn tự tính lại), không giảm gạch.
+  if (selection?.refillPrice != null) {
+    return <PriceRow pricing={{ price: selection.refillPrice, originalPrice: selection.refillPrice, hasSale: false, isFlash: false, salePct: 0 }} flash={false} />;
+  }
   if (!selected) {
     const pricing = cardPricing(product, flash, now);
     return (

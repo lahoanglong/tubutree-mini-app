@@ -1,0 +1,98 @@
+import type { Prisma } from '@prisma/client';
+
+/**
+ * Zone storefronts (TB-82): partner storefronts that sell a separate "zone" (food, gifts) and must not appear in the shared catalog
+ * (list, search, best-sellers, home shelves) unless the shopper is filtering by exactly that storefront.
+ *
+ * Config only, no service import (SystemConfigService reads the rule from here; importing it back would be a cycle).
+ * Everything is off until BOTH `zones.enabled` is the boolean true AND `catalog.zone_storefronts` names at least one storefront:
+ * with either missing, the catalog query is byte-for-byte the one it was before this change.
+ */
+export const ZONES_ENABLED_KEY = 'zones.enabled';
+export const ZONE_STOREFRONTS_KEY = 'catalog.zone_storefronts';
+export const ZONE_NAMES = ['food', 'gifts'] as const;
+export const ZONE_CUTOFF_KEY = 'zones.cutoff_time';
+const HHMM = /^([01]\d|2[0-3]):[0-5]\d$/;
+
+const ID = /^[A-Za-z0-9_-]{1,64}$/;
+const MAX_PER_ZONE = 20;
+
+const idsOf = (v: unknown): string[] | null => {
+  if (v === undefined || v === null || v === '') return [];
+  const list = Array.isArray(v) ? v : [v];
+  if (list.length > MAX_PER_ZONE) return null;
+  return list.every((x) => typeof x === 'string' && ID.test(x)) ? (list as string[]) : null;
+};
+
+/** Storefront ids to hide from the shared catalog. A malformed value reads as "none": a bad config must never hide the whole catalog. */
+export function zoneStorefrontIds(value: unknown): string[] {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return [];
+  const out = new Set<string>();
+  for (const zone of ZONE_NAMES) for (const id of idsOf((value as Record<string, unknown>)[zone]) ?? []) out.add(id);
+  return [...out];
+}
+
+/** Write rule: an object with only `food` / `gifts`, each a storefront id (or a short list of ids) or empty. */
+export const ZONE_JSON_RULES: Record<string, (value: unknown) => string | null> = {
+  [ZONES_ENABLED_KEY]: (value) => (typeof value === 'boolean' ? null : 'phải là true hoặc false'),
+  [ZONE_STOREFRONTS_KEY]: (value) => {
+    if (!value || typeof value !== 'object' || Array.isArray(value)) return 'phải là đối tượng {"food": "<mã gian hàng>", "gifts": "<mã gian hàng>"}';
+    for (const [k, v] of Object.entries(value)) {
+      if (!(ZONE_NAMES as readonly string[]).includes(k)) return `khoá lạ "${k}": chỉ nhận ${ZONE_NAMES.join(', ')}`;
+      if (idsOf(v) === null) return `"${k}" phải là mã gian hàng (chữ, số, gạch, tối đa 64 ký tự) hoặc danh sách tối đa ${MAX_PER_ZONE} mã, hoặc để trống`;
+    }
+    return null;
+  },
+  [ZONE_CUTOFF_KEY]: (value) => (value === '' || (typeof value === 'string' && HHMM.test(value)) ? null : 'phải là giờ dạng HH:MM (00:00–23:59) hoặc để trống'),
+};
+
+/**
+ * The extra `where` for the shared catalog, or null when nothing is excluded (so the caller adds nothing).
+ * `filteredStorefrontId` is the storefront the shopper is browsing: it stays visible. `notIn` alone would drop rows with a null
+ * storefrontId (SQL three-valued logic), so Tubu's own products are kept with an explicit OR.
+ */
+export function zoneExclusionWhere(excluded: readonly string[], filteredStorefrontId?: string | null): Prisma.ProductWhereInput | null {
+  const hide = excluded.filter((id) => id !== filteredStorefrontId);
+  if (hide.length === 0) return null;
+  return { OR: [{ storefrontId: null }, { storefrontId: { notIn: hide } }] };
+}
+
+export type ZoneCard = { key: (typeof ZONE_NAMES)[number]; slug: string };
+/** Storefront ids -> slugs of the storefronts a shopper can really open (published, not taken down, partner). Missing ids simply have no entry. */
+export type ZoneSlugLoader = (ids: string[]) => Promise<Map<string, string>>;
+
+export const zoneSlugLoaderOf = (prisma: {
+  storefront: { findMany: (args: { where: object; select: { id: true; slug: true } }) => Promise<{ id: string; slug: string }[]> };
+}): ZoneSlugLoader => async (ids) => {
+  const rows = await prisma.storefront.findMany({ where: { id: { in: ids }, isPublished: true, takenDownAt: null, type: 'MERCHANT', isPartner: true }, select: { id: true, slug: true } });
+  return new Map(rows.map((r) => [r.id, r.slug]));
+};
+
+/**
+ * Entry cards for the Mini App: one per zone that has a storefront the shopper can open (a zone without a usable slug has NO card).
+ * Empty unless `zones.enabled` is the boolean true. With the flag off nothing is read from the database.
+ */
+export async function zoneCardsOf(config: { get<T>(key: string, fallback?: T): Promise<T> }, loadSlugs: ZoneSlugLoader): Promise<ZoneCard[]> {
+  if ((await config.get<unknown>(ZONES_ENABLED_KEY, false)) !== true) return [];
+  const value = await config.get<unknown>(ZONE_STOREFRONTS_KEY, {});
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return [];
+  const byZone = ZONE_NAMES.map((key) => ({ key, ids: idsOf((value as Record<string, unknown>)[key]) ?? [] })).filter((z) => z.ids.length > 0);
+  if (byZone.length === 0) return [];
+  const slugs = await loadSlugs([...new Set(byZone.flatMap((z) => z.ids))]);
+  const cards: ZoneCard[] = [];
+  for (const z of byZone) {
+    const slug = z.ids.map((id) => slugs.get(id)).find((s): s is string => typeof s === 'string' && s !== '');
+    if (slug) cards.push({ key: z.key, slug });
+  }
+  return cards;
+}
+
+/**
+ * Giờ chốt đơn của các khu (HH:MM giờ Việt Nam) cho dải giờ chốt ở trang gian hàng khu. Rỗng (mặc định), sai dạng, hoặc `zones.enabled` không phải
+ * boolean true thì null: Mini App không vẽ dải. Chỉ là chữ hiển thị, KHÔNG chặn đặt hàng.
+ */
+export async function zoneCutoffOf(config: { get<T>(key: string, fallback?: T): Promise<T> }): Promise<string | null> {
+  if ((await config.get<unknown>(ZONES_ENABLED_KEY, false)) !== true) return null;
+  const v = await config.get<unknown>(ZONE_CUTOFF_KEY, '');
+  return typeof v === 'string' && HHMM.test(v) ? v : null;
+}

@@ -5,6 +5,7 @@ import type { PublicConfig } from '@tubutree/app-core/api/config';
 import { pdpBuyModeOrRetail, pdpBuyModes, type PdpBuyModeKey } from '@tubutree/app-core/commerce/pdp-buy-modes';
 import type { PdpRefillOfferView } from '@tubutree/app-core/refill/refill-saving';
 import { PdpBuyModes } from '@/components/mini/pdp-buy-modes';
+import { usePdpSelection } from '@/components/pdp-selection';
 import { trackWebEvent } from '@/lib/analytics';
 import { PdpSubscribeRow, subscribeResumeRequested, usePdpSubscribeOffer } from './pdp-extras';
 import { PdpRefillOfferBlock } from './pdp-refill-offer';
@@ -23,6 +24,7 @@ export function PdpBuyModeStrip({
   refill,
   retailOnly,
   refillExtra,
+  refillAsChip = false,
 }: {
   slug: string;
   variations: PdpVariation[];
@@ -32,9 +34,16 @@ export function PdpBuyModeStrip({
   retailOnly: boolean;
   /** Lối sang trang mọi gói Refill (thành phần máy chủ), ngay dưới dải khi có nút Túi Refill. */
   refillExtra?: ReactNode;
+  /**
+   * Cờ `catalog.refill_variant_ui_enabled` (W301/R2): gói Refill đã là chip ở hàng chọn Loại (khối mua), nên dải này bỏ nút "Túi Refill" và thẻ dày (còn Mua lẻ / Định kỳ);
+   * lối sang trang mọi gói Refill (`refillExtra`, HTML máy chủ) vẫn ở lại khi chai có gói. Tắt: dải y như trước.
+   */
+  refillAsChip?: boolean;
 }) {
   const subscribe = usePdpSubscribeOffer(slug, variations, initialConfig);
-  const modes = pdpBuyModes({ refill, subscribe: !retailOnly && !!subscribe.selected, subscribePct: subscribe.pct });
+  // Chip Refill đang chọn (W301b): đăng ký định kỳ là của chai, không áp cho gói nên bỏ mục "Định kỳ" tới khi khách chọn lại cỡ chai.
+  const refillChosen = usePdpSelection()?.refillPrice != null;
+  const modes = pdpBuyModes({ refill, hideRefill: refillAsChip, subscribe: !retailOnly && !!subscribe.selected && !refillChosen, subscribePct: subscribe.pct });
   const [picked, setPicked] = useState<PdpBuyModeKey>('retail');
   const mode = pdpBuyModeOrRetail(modes, picked);
 
@@ -47,8 +56,13 @@ export function PdpBuyModeStrip({
   useEffect(() => {
     if (refillShown) trackWebEvent('refill_swap_shown', { surface: 'pdp' });
   }, [refillShown, refill?.productId]);
+  // Chip Refill ở hàng chọn Loại: lượt hiện chip đếm một lần mỗi trang (nguồn `pdp`, như thẻ cũ), cùng điều kiện có gói còn hàng như thẻ cũ.
+  const chipShown = refillAsChip && refill !== null;
+  useEffect(() => {
+    if (chipShown) trackWebEvent('refill_swap_shown', { surface: 'pdp' });
+  }, [chipShown, refill?.productId]);
 
-  if (!modes) return null;
+  if (!modes) return chipShown && refillExtra ? <>{refillExtra}</> : null;
   return (
     <>
       <PdpBuyModes modes={modes} mode={mode} onModeChange={setPicked}>
@@ -56,7 +70,7 @@ export function PdpBuyModeStrip({
         {mode === 'subscribe' && <PdpSubscribeRow slug={slug} variations={variations} initialConfig={initialConfig} />}
       </PdpBuyModes>
       {/* Ngoài phần theo chế độ: link nội bộ có sẵn trong HTML máy chủ dựng (dựng trang luôn là "Mua lẻ"), không đợi khách chọn Túi Refill. */}
-      {refillShown && refillExtra}
+      {(refillShown || chipShown) && refillExtra}
     </>
   );
 }

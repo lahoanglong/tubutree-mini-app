@@ -184,6 +184,19 @@ describe('SiteFooter', () => {
       expect(out).not.toContain('footer-bct-badge');
     });
 
+    it('huy hiệu BCT: nhãn chủ điền thay chữ cũ; ảnh chỉ hiện khi API gửi ảnh cùng link xác nhận', async () => {
+      const confirm = 'https://online.gov.vn/Home/WebDetails/123';
+      mocks.getPublicSupport.mockResolvedValue({ ...base, company: { ...company, bctNoticeUrl: confirm, bctNoticeLabel: 'Đã thông báo website thương mại điện tử', bctBadgeImageUrl: 'https://online.gov.vn/Content/logo-bct.png' } });
+      const withImg = await html();
+      expect(withImg.split('Đã thông báo website thương mại điện tử')).toHaveLength(3);
+      expect(withImg).not.toContain('Đã thông báo Bộ Công Thương');
+      expect(withImg.split('data-testid="footer-bct-badge-image"')).toHaveLength(3);
+      mocks.getPublicSupport.mockResolvedValue({ ...base, company: { ...company, bctNoticeUrl: 'https://online.gov.vn/Home/AppDetail/9', bctBadgeImageUrl: 'https://online.gov.vn/Content/logo-bct.png' } });
+      const tracking = await html();
+      expect(tracking).not.toContain('footer-bct-badge-image');
+      expect(tracking.split('Đã thông báo Bộ Công Thương')).toHaveLength(3);
+    });
+
     it('đủ thông tin: "tên · MST mã · địa chỉ" ở cả hai chân trang, kèm huy hiệu BCT mở tab mới', async () => {
       mocks.getPublicSupport.mockResolvedValue({ ...base, company });
       const out = await html();

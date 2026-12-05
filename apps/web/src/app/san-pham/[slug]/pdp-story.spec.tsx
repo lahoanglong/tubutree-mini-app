@@ -27,10 +27,10 @@ const Probe = () => {
   latest = usePdpSelection();
   return <p data-testid="probe">{latest?.selectedId}</p>;
 };
-const mount = async (product: ProductDetail) => {
+const mount = async (product: ProductDetail, extra: { storyV2?: boolean } = {}) => {
   const r = render(
     <PdpSelectionProvider initialId="v1">
-      <PdpStory product={product} />
+      <PdpStory product={product} {...extra} />
       <Probe />
     </PdpSelectionProvider>,
   );
@@ -100,5 +100,64 @@ describe('PdpStory', () => {
     const srcs = Array.from(c.querySelectorAll('[data-testid="pdp-story"] img')).map((i) => i.getAttribute('src') ?? '');
     expect(srcs.some((s) => s.includes('b.jpg'))).toBe(true);
     expect(srcs.some((s) => s.includes('a.jpg'))).toBe(false);
+  });
+});
+
+const V2_CONFIG = {
+  version: 2,
+  enabled: true,
+  scenes: [
+    { kind: 'process_timeline', steps: [{ title: 'Ép lạnh', body: 'Ép ở nhiệt độ phòng.', source: { kind: 'packaging_image', url: 'https://cdn.test/p.jpg', rightsNote: 'Hợp đồng số 12' } }] },
+    { kind: 'facts_infographic', display: 'number', facts: [{ ecoFactKind: 'CERTIFICATION' }] },
+  ],
+};
+const WITH_V2 = {
+  ...PRODUCT,
+  storyConfig: V2_CONFIG,
+  slug: 'khong-co-preset-v2',
+  ecoFacts: [{ id: 'f1', kind: 'CERTIFICATION', variationId: null, valueGrams: null, baselineText: null, co2Grams: null, label: 'Giấy ABC', sourceUrl: 'https://abc.example.org/g' }],
+} as unknown as ProductDetail;
+
+describe('PdpStory: câu chuyện v2 (cờ product_story.v2_enabled)', () => {
+  it('cờ tắt (mặc định): sản phẩm có cấu hình v2 không dựng gì, y như sản phẩm chưa có câu chuyện', async () => {
+    const off = await mount(WITH_V2);
+    expect(off.innerHTML).toBe((await mount({ ...WITH_V2, storyConfig: null } as unknown as ProductDetail)).innerHTML);
+    expect(off.querySelector('[data-testid="pdp-story"]')).toBeNull();
+    expect((await mount(WITH_V2, { storyV2: false })).innerHTML).toBe(off.innerHTML);
+  });
+
+  it('cờ tắt: sản phẩm có câu chuyện v1 vẽ giống hệt khi truyền hay không truyền storyV2', async () => {
+    const a = await mount(PRODUCT);
+    const b = await mount(PRODUCT, { storyV2: false });
+    expect(b.innerHTML).toBe(a.innerHTML);
+    expect(a.querySelector('[data-testid="story2-root"]')).toBeNull();
+  });
+
+  it('cờ bật: cấu hình v2 vẽ khối mới với chữ, và không lộ ghi chú quyền dùng', async () => {
+    const c = await mount(WITH_V2, { storyV2: true });
+    expect(c.querySelector('[data-testid="pdp-story"]')).not.toBeNull();
+    expect(c.querySelector('[data-testid="story2-process"]')!.textContent).toContain('Ép lạnh');
+    expect(c.innerHTML).not.toMatch(/Hợp đồng|rightsNote/);
+  });
+
+  it('cờ bật nhưng sản phẩm chỉ có v1: không thêm khối v2', async () => {
+    const c = await mount(PRODUCT, { storyV2: true });
+    expect(c.querySelector('[data-testid="story2-root"]')).toBeNull();
+    expect(c.querySelector('[data-testid="pdp-story"]')).not.toBeNull();
+  });
+
+  it('cờ bật: số liệu cùng loại đã có ở Điểm nổi bật bị bỏ (khỏi lặp), loại chưa hiện thì ra', async () => {
+    const c = await mount(WITH_V2, { storyV2: true });
+    expect(c.querySelector('[data-testid="story2-facts"]')).toBeNull();
+    const mk = (id: string, kind: string, label: string | null) => ({ id, kind, variationId: null, valueGrams: kind === 'PLASTIC_AVOIDED' ? 100 : null, baselineText: null, co2Grams: null, label, sourceUrl: `https://src.example.org/${id}` });
+    // Năm loại: Điểm nổi bật chỉ vẽ 3 dòng (trần), nên chỉ 3 loại đầu coi là đã hiện; CERTIFICATION và INGREDIENT_ORIGIN bị cắt ở đó nên vẫn ra ở cảnh số liệu.
+    const five = [mk('a', 'REFILL_PACK', null), mk('b', 'PLASTIC_AVOIDED', null), mk('c', 'RETURNABLE_PACKAGING', null), mk('d', 'CERTIFICATION', 'Giấy ABC'), mk('e', 'INGREDIENT_ORIGIN', 'Vùng nguyên liệu A')];
+    const cfg = { ...V2_CONFIG, scenes: [{ kind: 'facts_infographic', display: 'number', facts: [{ ecoFactKind: 'REFILL_PACK' }, { ecoFactKind: 'CERTIFICATION' }, { ecoFactKind: 'INGREDIENT_ORIGIN' }] }] };
+    const d = await mount({ ...WITH_V2, ecoFacts: five, storyConfig: cfg } as unknown as ProductDetail, { storyV2: true });
+    const text = d.querySelector('[data-testid="story2-facts"]')!.textContent!;
+    expect(text).toContain('Vùng nguyên liệu A');
+    expect(text).toContain('Giấy ABC');
+    expect(text).not.toContain('Xem nguồn · src.example.org/a');
+    expect(d.querySelectorAll('[data-testid="story2-facts"] li, [data-testid="story2-facts"] [data-fact]').length).toBeLessThanOrEqual(2);
   });
 });

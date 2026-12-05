@@ -3,6 +3,7 @@
 import type { ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { dealerMeQuery } from '@tubutree/app-core/queries/dealer';
+import { OTP_ONLY_ROLE_TEXT } from '@tubutree/app-core/api/affiliate';
 import { coreHttp } from '@/lib/core-http';
 import { useAuthPhase } from '@/lib/auth-phase';
 import { usePublicConfig } from '@/lib/use-public-config';
@@ -73,6 +74,13 @@ export default function DealerPage({ guestLanding }: { guestLanding?: ReactNode 
     else if (me.status === 'PENDING') {
       title = DEALER_PENDING_TITLE;
       body = <DealerPending />;
+    } else if (me.applyBlocked === 'OTP_ONLY') {
+      title = DEALER_APPLY_TITLE;
+      body = (
+        <p role="status" className="mx-auto max-w-md py-12 text-center text-sm text-stone-600">
+          {OTP_ONLY_ROLE_TEXT}
+        </p>
+      );
     } else {
       title = DEALER_APPLY_TITLE;
       body = <DealerApply rejected={me.status === 'REJECTED'} rejectionReason={me.rejectionReason ?? null} />;

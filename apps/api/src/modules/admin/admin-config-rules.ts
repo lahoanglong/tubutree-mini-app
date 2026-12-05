@@ -1,4 +1,5 @@
 import { BadRequestException } from '@nestjs/common';
+import { PACKING_PHOTOS_ENABLED_KEY } from '../system-config/packing-photos';
 import { MAX_TTL_HOURS, MIN_TTL_HOURS, PENDING_PAYMENT_TTL_KEY } from '../orders/pending-payment-expiry.cron';
 import { STAFF_PERMISSIONS } from '../../common/staff-permissions';
 import { QA_CUSTOMER_ANSWERS_KEY, QA_EXPERT_GROUPS_KEY } from '../feed/product-questions.service';
@@ -24,6 +25,7 @@ import { SEARCH_FUZZY_FLAG } from '../catalog/search-fuzzy';
 import { REFILL_REMINDER_ENABLED_KEY, REFILL_REMINDER_ZNS_KEY } from '../notifications/refill-reminder.rules';
 import { REPURCHASE_DUE_CARD_ENABLED_KEY } from '../orders/repurchase-due.rules';
 import { MOBILE_MINIAPP_REDIRECT_KEY } from '../system-config/mobile-miniapp-redirect';
+import { LOGIN_ZALO_FIRST_KEY } from '../system-config/login-zalo-first';
 import { ZALO_LINK_PUBLIC_KEY, ZALO_LINK_TESTER_ID, ZALO_LINK_TESTER_IDS_KEY, ZALO_LINK_TESTER_IDS_MAX } from '../system-config/zalo-link-public';
 import { CONFIG_CROSS_INVALIDATE_KEY } from '../system-config/config-invalidation-bus';
 import {
@@ -288,9 +290,12 @@ const RULES: Record<string, (key: string, v: unknown) => void> = {
   'waste.lane_pickup_enabled': assertBoolean,
   'waste.home_pickup_bank_transfer_enabled': assertBoolean,
   'web.guest_cart_enabled': assertBoolean,
+  'web.nav_unified_back_enabled': assertBoolean,
   // Máy chủ đọc đúng boolean true (guest-checkout.config.ts); chuỗi "true" sẽ lặng lẽ thành tắt nên chặn ngay lúc lưu.
   'web.guest_checkout_enabled': assertBoolean,
   'catalog.pdp_compare_enabled': assertBoolean,
+  'web.client_error_report_enabled': assertBoolean,
+  'web.nav_labels_v2_enabled': assertBoolean,
   'cart.waiting_card_enabled': assertBoolean,
   'wishlist.saved_price_enabled': assertBoolean,
   'coupons.claim_expiry_notice_enabled': assertBoolean,
@@ -304,13 +309,17 @@ const RULES: Record<string, (key: string, v: unknown) => void> = {
   'checkout.gift_wrap_enabled': assertBoolean,
   'reviews.reminder_card_enabled': assertBoolean,
   'reviews.helpful_enabled': assertBoolean,
+  'reviews.image_shrink_enabled': assertBoolean,
   'reviews.shop_reply_enabled': assertBoolean,
   'reviews.upload_signed_enabled': assertBoolean,
   'reviews.upload_signed_required': assertBoolean,
+  'legal.bct_badge_image_enabled': assertBoolean,
+  'me.data_export_enabled': assertBoolean,
   'admin.review_funnel_enabled': assertBoolean,
   'reviews.shop_reply_bulk_enabled': assertBoolean,
   'admin.campaign_watch_enabled': assertBoolean,
   'admin.orders_flash_filter_enabled': assertBoolean,
+  'seo.hide_genuine_claim': assertBoolean,
   // Chưa có dòng seed: API mặc định bật (ẩn) khi khoá chưa có; công tắc ở tab Cấu hình tạo dòng ở lần lưu đầu.
   'miniapp.hide_restricted_products': assertBoolean,
   'perf.rum_enabled': assertBoolean,
@@ -325,6 +334,8 @@ const RULES: Record<string, (key: string, v: unknown) => void> = {
   [MOBILE_MINIAPP_REDIRECT_KEY]: assertBoolean,
   // Web đọc đúng boolean true (public-config.ts). Chưa có dòng DB (mặc định trong mã là tắt): luật ở đây cho admin bật được khi Zalo đã duyệt.
   [ZALO_LINK_PUBLIC_KEY]: assertBoolean,
+  // Web đọc đúng boolean true (public-config.ts); chưa có dòng DB (mặc định trong mã là tắt): luật ở đây cho admin bật khi Zalo đã duyệt đăng nhập web.
+  [LOGIN_ZALO_FIRST_KEY]: assertBoolean,
   // Chưa có dòng DB (mặc định trong mã là []): luật ở đây cho admin thêm tài khoản thử nghiệm khi cờ trên còn tắt.
   [ZALO_LINK_TESTER_IDS_KEY]: assertZaloTesterIds,
   // Công tắc tin Zalo OA báo tặng thiện chí: chưa có dòng DB (mặc định trong mã là bật); API chỉ coi đúng false là tắt nên chặn chuỗi "false" lúc lưu.
@@ -361,7 +372,9 @@ const RULES: Record<string, (key: string, v: unknown) => void> = {
   [CAMPAIGN_ALERT_ORDER_MIN_BASELINE_KEY]: (k, v) => assertIntInRange(k, v, 1, 100_000, 'đơn'),
   [QA_CUSTOMER_ANSWERS_KEY]: assertBoolean,
   [QA_EXPERT_GROUPS_KEY]: assertQaExpertGroups,
+  'catalog.refill_variant_ui_enabled': assertBoolean,
   'catalog.pancake_ignore_zero_stock': assertBoolean,
+  [PACKING_PHOTOS_ENABLED_KEY]: assertBoolean,
   [SEARCH_FUZZY_FLAG]: assertBoolean,
   [SEARCH_POPULAR_FLAG]: assertBoolean,
   [SEARCH_POPULAR_TERMS_KEY]: assertPopularTerms,

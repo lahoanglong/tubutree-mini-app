@@ -4,7 +4,7 @@ import { describe, it, expect, vi, afterEach } from 'vitest';
 import { OpsHealthTab } from './ops-health-tab';
 import { recomputeSoldMessage } from './ops-health-crons';
 import { AttendanceTab } from './attendance-tab';
-import { answerConfirm, byText, click, confirmDialog, flush, mockFetch, render, typeInto, type Rendered } from '@/test-utils/dom';
+import { answerConfirm, byText, click, confirmDialog, flush, mockFetch, render, type Rendered } from '@/test-utils/dom';
 import { formatDateTime } from '@/lib/format-date';
 import { scrollRegionProblems, smallTouchTargets } from '@/test-utils/a11y';
 

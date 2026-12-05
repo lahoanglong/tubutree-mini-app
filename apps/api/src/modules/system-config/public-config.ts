@@ -1,3 +1,4 @@
+import { zoneCardsOf, zoneCutoffOf, type ZoneSlugLoader } from '../catalog/zone-storefronts';
 import type { SystemConfigService } from './system-config.service';
 import { WAREHOUSE_SCHEDULE_KEY, toShippingEta, toWarehouseSchedule } from './shipping-eta';
 import { DEFAULT_PIT_WITHHOLD_PCT, DEFAULT_PIT_WITHHOLD_THRESHOLD } from '../affiliate/affiliate.service';
@@ -21,20 +22,36 @@ import { FREESHIP_BOOSTER_ENABLED_KEY } from '../catalog/upsell/freeship-upsell'
 import { RETURN_PACKAGING_NUDGE_KEY } from '../waste-exchange/customer/waste-return-packaging';
 import { WEB_GUEST_CHECKOUT_ENABLED_KEY } from '../checkout/guest/guest-checkout.config';
 import { PERF_RUM_ENABLED_KEY, PERF_RUM_SAMPLE_PCT_DEFAULT, PERF_RUM_SAMPLE_PCT_KEY, normalizeSamplePct } from '../analytics/vitals/vitals-rules';
-import { REFILL_FIRST_ENABLED_KEY } from '../catalog/refill/refill-pairs';
+import { REFILL_FIRST_ENABLED_KEY, REFILL_VARIANT_UI_ENABLED_KEY } from '../catalog/refill/refill-pairs';
 import { MSS_ORDER_CONSENT_PRECHECKED_KEY, TUBU_ZALO_PHONE_DEFAULT, TUBU_ZALO_PHONE_KEY, orderZaloGateOpen, tubuZaloPhoneOf, type OrderZaloGate } from './order-zalo-config';
 import { REFERRAL_VIRAL_ENABLED_KEY } from '../referral/viral-config';
 import { MOBILE_MINIAPP_REDIRECT_KEY } from './mobile-miniapp-redirect';
+import { LOGIN_ZALO_FIRST_KEY } from './login-zalo-first';
 import { ZALO_LINK_PUBLIC_KEY } from './zalo-link-public';
-import { emailLoginConfigured, googleLoginConfigured, turnstileSiteKey } from '../auth/web-login/web-login-config';
+import { emailLoginConfigured, googleLoginConfigured, phoneLoginConfigured, turnstileSiteKey } from '../auth/web-login/web-login-config';
+import { STORY_V2_FLAG } from '@tubutree/shared-types';
 import { SALE_1212_ENABLED_KEY } from '../campaigns/sale-1212';
+
+import { ADMIN_MSS_ORDERS_URL_KEY, ADMIN_ORDERS_MOVED_BANNER_KEY, httpsUrlOrNull } from './admin-orders-banner';
+/** Cờ `web.nav_labels_v2_enabled` (W327): bộ nhãn đơn ở thanh đầu máy tính. Mặc định tắt, không seed (công tắc ở trang cờ tính năng tạo dòng ở lần lưu đầu). */
+export const WEB_NAV_LABELS_V2_KEY = 'web.nav_labels_v2_enabled';
+/** Cờ ẩn chữ "chính hãng" khỏi thẻ meta của web (mặc định tắt). Chỉ boolean true thật mới bật. */
+export const SEO_HIDE_GENUINE_CLAIM_KEY = 'seo.hide_genuine_claim';
 import { SEASONAL_THEME_FALLBACK, SEASONAL_THEME_KEY, normalizeSeasonalTheme } from './seasonal-theme';
+
+/** Cờ Mini nén ảnh đánh giá dự phòng tới dưới trần API (mặc định tắt). */
+export const REVIEW_IMAGE_SHRINK_KEY = 'reviews.image_shrink_enabled';
+/** Cờ `web.client_error_report_enabled` (W346): web báo lỗi màn lỗi về analytics. Mặc định tắt, không seed (công tắc ở trang cờ tính năng tạo dòng ở lần lưu đầu). */
+export const WEB_CLIENT_ERROR_REPORT_KEY = 'web.client_error_report_enabled';
+
 
 /** Giỏ cho khách chưa đăng nhập trên web; mặc định tắt (seed createOnly + migration 20261117030000_web_guest_cart_flag). */
 /** Cờ Giờ Xanh Ưu Đãi (tubu-w3-06): chỉ đổi cách vẽ khối Giờ vàng ở Trang chủ và Ưu đãi, giá và suất vẫn của Giờ vàng. */
 export const FLASH_GREEN_HOUR_KEY = 'flashsale.green_hour_enabled';
 /** Trang chi tiết: giá theo đơn vị giữa các cỡ và nhãn "Lợi hơn" (tubu-w4-02). */
 export const UNIT_PRICE_ENABLED_KEY = 'catalog.unit_price_enabled';
+/** Web: một cách lùi duy nhất ở màn con (Sự kiện cộng đồng); mặc định tắt, không cần migration. */
+export const WEB_NAV_UNIFIED_BACK_KEY = 'web.nav_unified_back_enabled';
 /** Trang chi tiết: dòng "Nhận dự kiến" và phần còn thiếu để miễn phí giao hàng (tubu-w4-02). */
 export const PDP_ETA_ENABLED_KEY = 'shipping.pdp_eta_enabled';
 
@@ -42,6 +59,9 @@ export const WEB_GUEST_CART_ENABLED_KEY = 'web.guest_cart_enabled';
 
 /** Thẻ "Gửi lại như lần trước" ở màn Đổi rác (tubu-w4-04): chỉ là lối tắt điền sẵn luồng tạo yêu cầu có sẵn, máy chủ đổi rác không đổi. */
 export const WASTE_REPEAT_REQUEST_KEY = 'waste.repeat_request_enabled';
+/** Cờ giao diện Đổi rác (TB-08, wave Đổi rác dùng sau): hướng dẫn "Tubu thu gom những loại này" và chọn món gọn. Mặc định tắt, KHÔNG thuộc seed hay WASTE_CONFIG_KEYS; công tắc ở trang cờ tính năng tạo dòng ở lần lưu đầu (như catalog.qa_enabled). */
+export const WASTE_COLLECT_GUIDE_KEY = 'waste.collect_guide_enabled';
+export const WASTE_SIMPLE_PICK_KEY = 'waste.simple_pick_enabled';
 
 /** Trang đích link mời và tiến độ mời; mặc định tắt (seed createOnly + migration 20261118015753). */
 export const REFERRAL_SHARE_CARD_KEY = 'referral.share_card_enabled';
@@ -88,7 +108,9 @@ function tierTables(rows: TierRow[]) {
 }
 
 /** `orderZaloGate`: cổng tin đơn qua MSS đọc trong bộ nhớ (`MssOrderEventRecorder.gate`); không truyền thì `orderZaloEnabled` là false. */
-export async function buildPublicConfig(config: SystemConfigService, loadTiers: TierLoader = async () => [], orderZaloGate?: () => OrderZaloGate | null | undefined) {
+export async function buildPublicConfig(config: SystemConfigService, loadTiers: TierLoader = async () => [], orderZaloGate?: () => OrderZaloGate | null | undefined, loadZoneSlugs: ZoneSlugLoader = async () => new Map()) {
+  const zoneCards = await zoneCardsOf(config, loadZoneSlugs);
+  const zoneCutoff = zoneCards.length > 0 ? await zoneCutoffOf(config) : null;
   const [
     freeshipThreshold,
     subscribeDiscountPct,
@@ -143,12 +165,24 @@ export async function buildPublicConfig(config: SystemConfigService, loadTiers: 
     perfRumEnabled,
     perfRumSamplePct,
     refillFirst,
+    refillVariantUi,
     wasteRepeatRequest,
+    wasteCollectGuide,
+    wasteSimplePick,
     referralViral,
     mobileMiniappRedirect,
     seasonalTheme,
     zaloLinkPublic,
     sale1212Home,
+    reviewImageShrink,
+    loginZaloFirst,
+    clientErrorReport,
+    adminOrdersMovedBanner,
+    adminMssOrdersUrl,
+    webNavLabelsV2,
+    navUnifiedBack,
+    seoHideGenuineClaim,
+    storyV2,
   ] = await Promise.all([
     config.get<number>('shipping.free_threshold', FREE_SHIP_THRESHOLD_DEFAULT),
     config.get<number>('subscribe.discount_pct', 0.12),
@@ -205,13 +239,29 @@ export async function buildPublicConfig(config: SystemConfigService, loadTiers: 
     config.get<unknown>(PERF_RUM_ENABLED_KEY, false),
     config.get<unknown>(PERF_RUM_SAMPLE_PCT_KEY, PERF_RUM_SAMPLE_PCT_DEFAULT),
     config.get<unknown>(REFILL_FIRST_ENABLED_KEY, false),
+    // Như các cờ giao diện mới khác: đọc lỗi thì tắt, phần còn lại của cấu hình công khai vẫn trả.
+    config.get<unknown>(REFILL_VARIANT_UI_ENABLED_KEY, false).catch(() => false),
     // Như các cờ đổi rác khác: đọc lỗi thì tắt, phần còn lại của cấu hình công khai vẫn trả.
     config.get<unknown>(WASTE_REPEAT_REQUEST_KEY, false).catch(() => false),
+    config.get<unknown>(WASTE_COLLECT_GUIDE_KEY, false).catch(() => false),
+    config.get<unknown>(WASTE_SIMPLE_PICK_KEY, false).catch(() => false),
     config.get<unknown>(REFERRAL_VIRAL_ENABLED_KEY, false),
     config.get<unknown>(MOBILE_MINIAPP_REDIRECT_KEY, false),
     config.get<unknown>(SEASONAL_THEME_KEY, SEASONAL_THEME_FALLBACK),
     config.get<unknown>(ZALO_LINK_PUBLIC_KEY, false),
     config.get<unknown>(SALE_1212_ENABLED_KEY, false),
+    config.get<unknown>(REVIEW_IMAGE_SHRINK_KEY, false),
+    config.get<unknown>(LOGIN_ZALO_FIRST_KEY, false),
+    // Web báo lỗi màn lỗi về analytics (W346); đọc lỗi thì tắt, phần còn lại của cấu hình công khai vẫn trả.
+    config.get<unknown>(WEB_CLIENT_ERROR_REPORT_KEY, false).catch(() => false),
+    // Biển báo tab Đơn của admin (W323): đọc lỗi thì tắt, phần còn lại của cấu hình công khai vẫn trả.
+    config.get<unknown>(ADMIN_ORDERS_MOVED_BANNER_KEY, false).catch(() => false),
+    config.get<unknown>(ADMIN_MSS_ORDERS_URL_KEY, '').catch(() => ''),
+    // Bộ nhãn đơn (bỏ dấu "&") ở thanh đầu máy tính web; đọc lỗi thì tắt, phần còn lại của cấu hình công khai vẫn trả.
+    config.get<unknown>(WEB_NAV_LABELS_V2_KEY, false).catch(() => false),
+    config.get<unknown>(WEB_NAV_UNIFIED_BACK_KEY, false),
+    config.get<unknown>(SEO_HIDE_GENUINE_CLAIM_KEY, false),
+    config.get<unknown>(STORY_V2_FLAG, false),
   ]);
   const zaloGate = orderZaloGate?.();
   return {
@@ -258,6 +308,9 @@ export async function buildPublicConfig(config: SystemConfigService, loadTiers: 
     catalogLaunchDate: publicCatalogLaunchDate(catalogLaunchDate),
     // Chỉ boolean: true khi AI bật VÀ có provider dùng được. Miniapp ẩn mọi lối vào AI khi không phải true (kể cả API cũ không trả).
     aiAdvisorEnabled: isAdvisorAvailable((k) => process.env[k]),
+    // Thẻ lối vào khu hàng (TB-83): chỉ có khi `zones.enabled` bật và khu có gian hàng mở được. Cờ tắt thì KHÔNG có khoá này, phản hồi y như trước.
+    ...(zoneCards.length > 0 ? { zoneCards } : {}),
+  ...(zoneCutoff ? { zoneCutoff } : {}),
     // Miniapp chỉ gọi /feed/public-preview khi cờ này true (API vẫn tự kiểm cờ và trả 404 khi tắt).
     communityPublicPreview: communityPublicPreview === true,
     // Góc Sống Xanh: app đổi lời mời thưởng ở form đánh giá, giới hạn 3 ảnh, hiện chọn thẻ cảm nhận và dải Trang chủ. Tắt (hoặc API cũ không
@@ -302,6 +355,8 @@ export async function buildPublicConfig(config: SystemConfigService, loadTiers: 
     webGuestCheckoutEnabled: webGuestCheckout === true,
     // Trang chi tiết (Mini App và web): giá theo đơn vị ("≈ 12.300đ / 100ml", "Lợi hơn 18% mỗi 100ml"). Chỉ boolean true mới bật; API cũ không trả thì như cũ.
     unitPriceEnabled: unitPrice === true,
+    // Web: màn con chỉ một nút lùi. Chỉ boolean true mới bật; API cũ không trả thì như cũ.
+    webNavUnifiedBackEnabled: navUnifiedBack === true,
     // Trang chi tiết: "Nhận dự kiến …" theo `shippingEta` và câu còn thiếu để miễn phí giao hàng theo giỏ. Chỉ boolean true mới bật.
     pdpEtaEnabled: pdpEta === true,
     // Lịch kho (cắt đơn, ngày làm, ngày lễ, số ngày giao TP.HCM / tỉnh khác): khi cờ trên bật, trang chi tiết và thanh toán tính ngày nhận theo lịch này
@@ -311,8 +366,13 @@ export async function buildPublicConfig(config: SystemConfigService, loadTiers: 
     perfRum: { enabled: perfRumEnabled === true, samplePct: normalizeSamplePct(perfRumSamplePct) },
     // Gợi ý đổi chai sang gói Refill ở giỏ và kệ Mua lại (`GET /catalog/refill-pairs/mine`); tắt hay API cũ thì app không gọi endpoint đó.
     refillFirstEnabled: refillFirst === true,
+    // Chip "Túi/Can Refill" chung hàng chọn Loại ở trang sản phẩm (cần thêm refillFirstEnabled); tắt hay API cũ thì trang sản phẩm như trước.
+    refillVariantUiEnabled: refillVariantUi === true,
     // Thẻ "Gửi lại như lần trước" ở màn Đổi rác; tắt hay API cũ thì màn như trước, không đọc danh sách yêu cầu.
     wasteRepeatRequestEnabled: wasteRepeatRequest === true,
+    // Hướng dẫn thu gom và chọn món gọn của Đổi rác (wave Đổi rác); tắt hay API cũ thì màn như trước.
+    wasteCollectGuideEnabled: wasteCollectGuide === true,
+    wasteSimplePickEnabled: wasteSimplePick === true,
     // Thẻ thành tích Sổ tay Xanh kèm link mời (`GET /me/green-card`) và thưởng đơn đầu cho cả hai phía; tắt hay API cũ thì app không gọi endpoint đó.
     referralViralEnabled: referralViral === true,
     // Web điện thoại tự mở Zalo Mini App 1 lần mỗi 24 giờ (có lối ở lại web); chỉ boolean true mới bật, API cũ không trả thì web không tự mở.
@@ -321,6 +381,8 @@ export async function buildPublicConfig(config: SystemConfigService, loadTiers: 
     // Chỉ boolean, không lộ khoá nào. API cũ không trả thì web coi như tắt.
     emailLoginConfigured: emailLoginConfigured(),
     googleLoginConfigured: googleLoginConfigured(),
+    // Đăng nhập bằng mã gửi tới SĐT: chỉ true khi PHONE_OTP_ENABLED bật và có nhà gửi gửi được thật. Chỉ boolean.
+    phoneLoginConfigured: phoneLoginConfigured(),
     // Khoá công khai Cloudflare Turnstile cho ô kiểm tra chống spam trước khi gửi mã email; null khi máy chủ không bắt kiểm tra
     // (TURNSTILE_ENABLED tắt hoặc thiếu khoá) thì web không tải script Cloudflare. Khoá bí mật không bao giờ ra đây.
     turnstileSiteKey: turnstileSiteKey(),
@@ -330,6 +392,20 @@ export async function buildPublicConfig(config: SystemConfigService, loadTiers: 
     zaloLinkPublic: zaloLinkPublic === true,
     // Khối 12.12 Trang chủ (tubu-w140): chỉ boolean true mới bật; Trang chủ chỉ gọi `GET /campaigns/sale-1212` khi cờ này bật, nên tắt thì không thêm request.
     sale1212Enabled: sale1212Home === true,
+    // Mini nén ảnh đánh giá dự phòng tới dưới trần API; tắt hoặc API cũ thì như trước.
+    reviewImageShrinkEnabled: reviewImageShrink === true,
+    // Trang /dang-nhap xếp Zalo (nút chính) > Google > liên kết "Dùng email" khi Zalo sẵn sàng (tubu-w299). Chỉ boolean true mới bật; API cũ không trả thì thứ tự cũ (Email đầu).
+    loginZaloFirst: loginZaloFirst === true,
+    // Web gửi sự kiện client_error (kind, messageHash, route đã thành mẫu) khi màn lỗi hiện. Chỉ boolean true mới bật; API cũ không trả thì web không gửi.
+    webClientErrorReportEnabled: clientErrorReport === true,
+    // Biển báo "Đơn hàng chuyển dần sang MSS" ở tab Đơn của admin web: có đường dẫn khi cờ bật VÀ đường dẫn là https hợp lệ, không thì null. Chỉ là một đường dẫn tới màn đăng nhập MSS (không bí mật).
+    adminOrdersMssUrl: adminOrdersMovedBanner === true ? httpsUrlOrNull(adminMssOrdersUrl) : null,
+    // Thanh đầu máy tính web: nhãn đơn không dấu "&" (chỉ đổi chữ, không đổi đường dẫn). Chỉ boolean true mới bật; API cũ không trả thì nhãn như cũ.
+    webNavLabelsV2Enabled: webNavLabelsV2 === true,
+    // Thẻ meta của web không hứa "chính hãng" khi bật; tắt thì giữ như trước.
+    seoHideGenuineClaim: seoHideGenuineClaim === true,
+    // Câu chuyện sản phẩm v2 (TB-73): chỉ thêm khoá khi bật, nên cờ tắt thì cấu hình công khai không đổi một byte. Thiếu khoá = tắt.
+    ...(storyV2 === true ? { storyV2Enabled: true as const } : {}),
   };
 }
 

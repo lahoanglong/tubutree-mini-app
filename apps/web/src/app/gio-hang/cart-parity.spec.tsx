@@ -1,8 +1,7 @@
 // @vitest-environment jsdom
 import { act } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { click, flush, render, typeInto, type Rendered } from '@/test-utils/dom';
-import { recallCheckoutSelection } from '@/lib/checkout-selection';
+import { click, flush, render, type Rendered } from '@/test-utils/dom';
 import { cartComboBlocks, comboHeadingText } from '@tubutree/app-core/commerce/cart-combo';
 
 // BUYERWEB-10: bấm "+" trên dòng hết hàng làm dòng bị xoá (quantity kẹp về 0) mà không báo gì.

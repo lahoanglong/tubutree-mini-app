@@ -20,8 +20,9 @@ export const metadata: Metadata = {
   openGraph: { type: 'website', siteName: 'Tubu Tree', locale: 'vi_VN' },
 };
 
+// themeColor: màu thương hiệu (forest-600, trùng `theme_color` của manifest.ts) cho thanh địa chỉ/thanh trạng thái của trình duyệt điện thoại.
 // viewport-fit=cover để env(safe-area-inset-bottom) có giá trị: thanh dính đáy chừa chỗ cho thanh home của iPhone.
-export const viewport: Viewport = { width: 'device-width', initialScale: 1, viewportFit: 'cover' };
+export const viewport: Viewport = { width: 'device-width', initialScale: 1, viewportFit: 'cover', themeColor: '#245E3E' };
 
 // Hai bản Inter dùng nhiều nhất (400 chữ thường, 600 nhãn và tiêu đề) tải trước để chữ không đổi phông giữa chừng; `new URL` ra đúng tệp mà
 // @font-face của design-tokens (globals.css) trỏ tới, nên không tải trùng. 500 và 700 vẫn tải khi cần.

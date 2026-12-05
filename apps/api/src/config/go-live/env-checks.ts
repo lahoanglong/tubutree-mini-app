@@ -111,7 +111,7 @@ function corsCheck(env: Env): CheckResult {
     .map((o) => o.trim())
     .filter(Boolean);
   if (list.length === 0) {
-    return fail(G_CORE, 'env.cors', title, 'rỗng', 'Đặt danh sách origin được phép, ví dụ https://app.tubutree.com,https://tubutree.com (cách nhau bằng dấu phẩy).');
+    return fail(G_CORE, 'env.cors', title, 'rỗng', 'Đặt danh sách origin được phép, ví dụ https://tubutree.com,https://app.tubutree.com (cách nhau bằng dấu phẩy).');
   }
   const bad = list.filter((o) => o.includes('*') || o.endsWith('/') || !o.startsWith('https://') || LOCAL_HOSTS.has(parseUrl(o)?.hostname ?? ''));
   if (bad.length > 0) {
@@ -153,7 +153,7 @@ function cookieDomainCheck(env: Env): CheckResult {
     .map((o) => parseUrl(o.trim())?.hostname.toLowerCase())
     .filter((h): h is string => Boolean(h));
   if (hosts.length > 0 && !hosts.some((h) => h === bare || h.endsWith(`.${bare}`))) {
-    return warn(G_CORE, 'env.cookie_domain', title, `${v} không khớp host nào trong CORS_ORIGINS`, 'Domain cookie phải là đuôi của host web (ví dụ .tubutree.com cho app.tubutree.com), nếu không trình duyệt bỏ cookie.');
+    return warn(G_CORE, 'env.cookie_domain', title, `${v} không khớp host nào trong CORS_ORIGINS`, 'Domain cookie phải là đuôi của host web (ví dụ .tubutree.com cho tubutree.com), nếu không trình duyệt bỏ cookie.');
   }
   return pass(G_CORE, 'env.cookie_domain', title, v);
 }
@@ -166,7 +166,7 @@ function phoneHmacCheck(env: Env): CheckResult {
   const title = 'PHONE_HMAC_SECRET cho mã băm số điện thoại';
   const v = envValue(env, 'PHONE_HMAC_SECRET').trim();
   const hint =
-    'Sinh bằng `openssl rand -hex 32`, đặt trong .env của api rồi tạo lại container. Đặt ngoài khung Giờ vàng: đổi khoá là đổi mã băm SĐT, khách vãng lai đã mua trong đợt đang chạy được đếm lại từ đầu. Sau khi đặt thì giữ nguyên, không xoay như khoá JWT.';
+    'Sinh bằng `openssl rand -hex 32`, đặt trong .env của api rồi tạo lại container. Đặt ngoài khung Giờ vàng: đổi khoá là đổi mã băm SĐT, khách vãng lai đã mua trong đợt đang chạy được đếm lại từ đầu. Sau khi đặt thì giữ nguyên, không xoay như khoá JWT. Đặt TRƯỚC khi bật PHONE_OTP_ENABLED: đổi khoá về sau thì mã đăng nhập bằng SĐT đã gửi trong 10 phút trước bị từ chối (khách xin mã lại) và bộ đếm gửi theo từng số về 0.';
   if (!v) {
     return warn(G_CORE, 'env.phone_hmac', title, 'chưa đặt: mã băm SĐT dùng khoá suy ra từ JWT_ACCESS_SECRET (an toàn, nhưng xoay khoá JWT sẽ đổi luôn mã băm SĐT)', hint);
   }

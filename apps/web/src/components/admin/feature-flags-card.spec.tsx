@@ -54,6 +54,14 @@ describe('FeatureFlagsCard', () => {
     expect(sw(container, flag!.label).getAttribute('aria-checked')).toBe('false');
   });
 
+  it('auth.login_zalo_first (w299): có công tắc, mặc định tắt khi chưa có dòng, khớp mặc định trong mã của API', () => {
+    const flag = FEATURE_FLAGS.find((f) => f.key === 'auth.login_zalo_first');
+    expect(flag).toBeDefined();
+    expect(flag!.fallback).toBe(false);
+    const { container } = setup([]);
+    expect(sw(container, flag!.label).getAttribute('aria-checked')).toBe('false');
+  });
+
   it('loyalty.goodwill_oa_enabled (w81-06): có công tắc, mặc định bật khi chưa có dòng, khớp mặc định trong mã của API', () => {
     const flag = FEATURE_FLAGS.find((f) => f.key === 'loyalty.goodwill_oa_enabled');
     expect(flag).toBeDefined();

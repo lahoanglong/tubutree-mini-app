@@ -19,7 +19,6 @@ import type {
   AdminAttachAttemptResponse,
   AdminExternalClaimAttentionFilter,
   AdminExternalClaimDetail,
-  AdminExternalClaimRow,
   AdminReverseClaimResponse,
   ExternalClaimFunnel,
   ExternalClaimFunnelPeriod,
@@ -30,8 +29,7 @@ import type {
   ZaloBridgeState,
   LaunchWatchDTO,
   NoelMetricsDTO,
-  NoelWindowDays,
-} from '@tubutree/shared-types';
+  NoelWindowDays } from '@tubutree/shared-types';
 
 export interface DealerApp {
   id: string;

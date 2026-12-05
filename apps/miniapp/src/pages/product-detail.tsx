@@ -93,6 +93,7 @@ import { useFlashAllowance } from '../hooks/use-flash-allowance';
 import { useFlashListExpiry } from '../hooks/use-flash-expiry';
 import { isLowStock, qtyPickMax } from '@tubutree/app-core/commerce/stock-text';
 import { usePublicConfig } from '../hooks/use-public-config';
+import { wantsStoryV2 } from '../components/ui/story-v2-gate';
 import { shareDescription, welcomeOfferOf } from '@tubutree/app-core/commerce/share-offer';
 import { useRecordRecentlyViewed } from '../hooks/use-record-recently-viewed';
 import { rememberCheckoutSelection } from '../utils/checkout-selection';
@@ -134,7 +135,8 @@ import { PdpCompare } from '../components/product/pdp-compare';
 import { PdpQa } from '../components/product/pdp-qa';
 import { PdpRebuyRow } from '../components/product/pdp-rebuy';
 import { PdpRefillOffer } from '../components/product/pdp-refill-offer';
-import { refillFirstOn } from '@tubutree/app-core/refill/refill-api';
+import { refillFirstOn, refillVariantUiOn } from '@tubutree/app-core/refill/refill-api';
+import { packFlashLine, pdpRefillVariantChip, refillBottleOfVariation } from '@tubutree/app-core/refill/refill-variant-chip';
 import { pdpRefillOffer, refillPairQuery, type PdpRefillOfferView } from '@tubutree/app-core/refill/refill-saving';
 import { coreHttp } from '../services/core-http';
 import { PdpDescription, PdpIngredients } from '../components/product/pdp-info-blocks';
@@ -143,6 +145,8 @@ import { ListRow } from '../components/ui/list-row';
 
 // Cảnh câu chuyện kéo theo sprite, CSS và ảnh: nạp lười để gói đầu của trang không phải gánh khi khách không mở tới.
 const ProductStoryShowcase = lazy(() => import('../components/ui/product-story-showcase').then((m) => ({ default: m.ProductStoryShowcase })));
+// Cảnh câu chuyện v2 (cờ product_story.v2_enabled): chunk riêng, chỉ tải khi `wantsStoryV2` đúng.
+const StoryScenesV2 = lazy(() => import('../components/ui/story-scenes-v2').then((m) => ({ default: m.StoryScenesV2 })));
 
 type CartLines = readonly { variationId: string; quantity: number }[] | undefined;
 
@@ -215,6 +219,8 @@ export default function ProductDetailPage() {
   const [showSubscribe, setShowSubscribe] = useState(false);
   // Dải chọn cách mua: "Mua lẻ" mặc định; về lại Mua lẻ khi chế độ đang chọn không còn (đổi sang phân loại hết hàng, gói Refill hết).
   const [buyMode, setBuyMode] = useState<PdpBuyModeKey>('retail');
+  // Chip "Túi/Can Refill" ở hàng chọn phân loại (cờ `catalog.refill_variant_ui_enabled`): nhớ chai nào đang chọn lúc bấm chip; đổi chai thì chip tự bỏ chọn (xem `refillActive`).
+  const [refillPickedFor, setRefillPickedFor] = useState<string | null>(null);
   // Chính sách mở ngay trong trang: dòng Vận chuyển, nút chính sách vận chuyển và lối xem của dải cam kết dùng chung một sheet.
   const [policySlug, setPolicySlug] = useState<LegalSlug | null>(null);
   const [sheetMode, setSheetMode] = useState<VariationSheetMode | null>(null);
@@ -347,7 +353,9 @@ export default function ProductDetailPage() {
   const restockOn = useRestockStatus(product.data?.id, variations.some((v) => v.stock <= 0)).data?.enabled === true;
 
   // Số suất Giờ vàng khách còn mua được (đã trừ các đơn trước): một request cho các suất của sản phẩm này, chỉ khi đã đăng nhập; chỉ nút, tổng và ghi chú đọc nó.
-  const flashWithAllowance = useFlashAllowance(flashQ.data, variations.map((v) => v.id));
+  // Cả suất của gói Refill đã ghép: nút thêm gói và giá đầu trang theo suất còn lại của khách cho phân loại gói (hết suất thì giá thường như máy chủ tính).
+  const refillPackVariationId = refillPairQ.data?.[pdpProductId]?.variationId;
+  const flashWithAllowance = useFlashAllowance(flashQ.data, refillPackVariationId ? [...variations.map((v) => v.id), refillPackVariationId] : variations.map((v) => v.id));
   // Flash sale đang chạy cho ĐÚNG phân loại đang chọn (BE re-resolve giá thật lúc thêm giỏ/checkout).
   const flashItem = selected ? runningFlash(flashQ.data).find((f) => f.variationId === selected.id) : undefined;
 
@@ -729,9 +737,21 @@ export default function ProductDetailPage() {
   const bottleOnFlash = runningFlash(flashQ.data).some((f) => variations.some((v) => v.id === f.variationId));
   // Thẻ gói Refill cho mọi khách (tubu-w13-01); gian hàng tạm nghỉ thì không mời mua gì trên trang này.
   const refillPair = refillPairQ.data?.[p.id];
-  const packFlashPrice = refillPair ? runningFlash(flashQ.data).find((f) => f.variationId === refillPair.variationId)?.flashPrice : undefined;
+  const packLine = refillPair ? packFlashLine(refillPair, flashList, inCartQuantity(cartLines, refillPair.variationId)) : null;
+  const packFlashPrice = packLine?.price ?? undefined;
   const refillOffer = unavailable ? null : pdpRefillOffer({ name: p.name, price: p.salePrice ?? p.basePrice }, refillPair, { flash: bottleOnFlash, packFlashPrice });
-  const buyModes = pdpBuyModes({ refill: refillOffer, subscribe: SUBSCRIPTIONS_IN_MINIAPP && !!selected && inStock && !retailOnly, subscribePct: subPct });
+  // Chip Refill chung hàng chọn phân loại (W353, cần cả cờ cặp Refill và `catalog.refill_variant_ui_enabled`): gói vẫn là sản phẩm riêng (giỏ, đơn như cũ); số tiết kiệm so với phân loại ĐANG CHỌN.
+  // Gói hết hàng hay gian hàng tạm nghỉ thì không chip. Chọn chip: giá, nút mua và các khối của chai (Số lượng, Giờ vàng, điểm, mã giảm giá, Định kỳ) chuyển sang gói.
+  const refillAsChip = refillFirstOn(config) && refillVariantUiOn(config);
+  const refillChip =
+    refillAsChip && !unavailable && refillPair?.inStock
+      ? pdpRefillVariantChip(refillBottleOfVariation(p.name, selected, selected ? (selected.salePrice ?? selected.retailPrice) : (p.salePrice ?? p.basePrice)), refillPair, {
+          flash: priceView.isFlash,
+          packFlashPrice,
+        })
+      : null;
+  const refillActive = refillChip !== null && selected !== undefined && refillPickedFor === selected.id;
+  const buyModes = pdpBuyModes({ refill: refillOffer, hideRefill: refillAsChip, subscribe: SUBSCRIPTIONS_IN_MINIAPP && !!selected && inStock && !retailOnly && !refillActive, subscribePct: subPct });
   const activeMode = pdpBuyModeOrRetail(buyModes, buyMode);
   const highlights = pdpHighlights({ benefit: benefitText, certifications: p.certifications, eco: ecoFactLines((p as { ecoFacts?: unknown }).ecoFacts, selected?.id) });
   const descriptionLead = pdpDescriptionLead(benefitText);
@@ -829,7 +849,8 @@ export default function ProductDetailPage() {
     );
   }
   const infoRows: { key: string; icon: ReactNode; title: string; subtitle: ReactNode; onPress?: () => void }[] = [];
-  if (pdpCoupons.length > 0) {
+  // Chip Refill đang chọn: mã giảm giá này là của chai, không áp cho gói nên ẩn.
+  if (pdpCoupons.length > 0 && !refillActive) {
     infoRows.push({
       key: 'offers',
       icon: <Icon icon={Ticket} size="md" tone="brand" />,
@@ -902,7 +923,7 @@ export default function ProductDetailPage() {
       <div data-pdp-block="gallery">
         {/* `selectedId` chỉ có sau khi khách tự chọn phân loại (chỉ có từ 2 phân loại): lúc mở trang (phân loại mặc định) thư viện không nhảy, ảnh đầu vẫn là ảnh LCP. */}
         <Gallery key={p.slug} images={p.images.length > 0 ? p.images : p.thumbnail ? [p.thumbnail] : []} videos={p.videos} clips={playableClips(clipsQ.data?.items ?? [])} alt={p.name} focusSrc={selectedId && variations.length > 1 ? selected?.imageUrl : null} />
-        {flashItem && priceView.isFlash && (
+        {flashItem && priceView.isFlash && !refillActive && (
           <FlashPriceBar
             price={price}
             compareAt={originalPrice}
@@ -981,7 +1002,7 @@ export default function ProductDetailPage() {
         <h1 style={PRODUCT_NAME_STYLE}>{p.name}</h1>
 
         {/* Giờ vàng: dòng giá trống (giá nằm ở FlashPriceBar dưới ảnh) nên "Đã bán" dời lên dòng đánh giá, không để một dòng gần như trống. */}
-        {(ratingData || (priceView.isFlash && soldText)) && (
+        {(ratingData || (priceView.isFlash && !refillActive && soldText)) && (
           <Box flex alignItems="center" style={{ gap: 6, marginTop: 6 }}>
             {ratingData && (
               <>
@@ -991,7 +1012,7 @@ export default function ProductDetailPage() {
                 </Text>
               </>
             )}
-            {priceView.isFlash && soldText && (
+            {priceView.isFlash && !refillActive && soldText && (
               <Text variant="caption" tone="tertiary" style={{ marginLeft: ratingData ? 'auto' : 0 }}>
                 {soldText}
               </Text>
@@ -999,7 +1020,25 @@ export default function ProductDetailPage() {
           </Box>
         )}
 
-        {!priceView.isFlash && (
+        {refillActive && refillChip && (
+          <Box data-testid="pdp-refill-price" flex alignItems="baseline" style={{ gap: 'var(--space-inline-sm)', rowGap: 'var(--space-stack-xs)', flexWrap: 'wrap', marginTop: 'var(--space-stack-sm)' }}>
+            <PriceTag value={refillChip.price} size="xl" tone="default" />
+          </Box>
+        )}
+        {refillActive && refillChip?.saveLine && (
+          <Text variant="caption" tone="secondary" as="div" data-testid="pdp-refill-save-line" style={{ marginTop: 'var(--space-stack-xs)' }}>
+            {refillChip.saveLine}
+          </Text>
+        )}
+        {refillActive && packLine?.note && (
+          <div role="status" data-testid="pdp-refill-flash-note" style={{ marginTop: 'var(--space-stack-xs)' }}>
+            <Text variant="caption" tone="secondary" as="div">
+              {packLine.note}
+            </Text>
+          </div>
+        )}
+
+        {!priceView.isFlash && !refillActive && (
           // wrap: ở 320px giá + giá gốc + nhãn % + "Đã bán" không vừa một hàng, giá gốc bị cắt "320.0…" và mất số đã bán.
           <Box flex alignItems="baseline" style={{ gap: 8, rowGap: 'var(--space-stack-xs)', flexWrap: 'wrap', marginTop: 8 }}>
             <PriceTag value={price} compareAt={originalPrice} size="xl" tone={originalPrice ? 'deal' : 'default'} />
@@ -1016,7 +1055,7 @@ export default function ProductDetailPage() {
           </Box>
         )}
 
-        {p.quantityTiers && p.quantityTiers.length > 0 && (
+        {p.quantityTiers && p.quantityTiers.length > 0 && !refillActive && (
           <QuantityTierStrip
             tiers={p.quantityTiers}
             currentQty={quantity}
@@ -1030,11 +1069,11 @@ export default function ProductDetailPage() {
           />
         )}
 
-        {units && <UnitPriceLine text={units.line} />}
+        {units && !refillActive && <UnitPriceLine text={units.line} />}
 
-        <PointsEarnLine goods={line.total} authStatus={status} tierId={user?.tierId} />
+        {!refillActive && <PointsEarnLine goods={line.total} authStatus={status} tierId={user?.tierId} />}
 
-        {inStock && !unavailable && (
+        {inStock && !unavailable && !refillActive && (
           <Text variant="caption" tone={lowStock ? 'warning' : 'secondary'} as="div" data-testid={lowStock ? 'pdp-low-stock' : 'pdp-stock-label'} style={{ marginTop: 4 }}>
             {vi.product.lowStock(selected!.stock)}
           </Text>
@@ -1043,7 +1082,7 @@ export default function ProductDetailPage() {
 
       {/* ── Chip phân loại, Số lượng và lưu ý Giờ vàng liền nhau. Không có dòng "Phân loại ›": chip đã nêu đủ tên, giá, hết hàng ── */}
       <div data-pdp-block="variations" style={{ marginTop: 'var(--space-stack-sm)', background: 'var(--color-bg-surface)' }}>
-        {variations.length > 1 && (
+        {(variations.length > 1 || (refillChip && selected)) && (
           <div
             role="group"
             aria-label="Phân loại nhanh"
@@ -1054,18 +1093,33 @@ export default function ProductDetailPage() {
                 key={v.id}
                 variation={v}
                 pricing={variationPricing(v, flashList)}
-                active={selected?.id === v.id}
+                active={!refillActive && selected?.id === v.id}
                 outSelectable={restockOn}
                 unit={units?.chips?.[v.id]}
                 better={units?.better?.id === v.id ? units.better.text : null}
                 onClick={() => {
                   haptic('light');
+                  setRefillPickedFor(null);
                   setSelectedId(v.id);
                 }}
               />
             ))}
+            {refillChip && selected && (
+              <VariationChip
+                variation={{ name: refillChip.label, stock: 1 }}
+                pricing={{ price: refillChip.price, isFlash: packFlashPrice !== undefined }}
+                active={refillActive}
+                onClick={() => {
+                  haptic('light');
+                  // Chốt luôn chai đang hiển thị (có thể mới là chai tự chọn chờ danh sách Giờ vàng): danh sách về muộn không được đổi chai làm chip tự bỏ chọn dưới tay khách.
+                  setSelectedId(selected.id);
+                  setRefillPickedFor(selected.id);
+                }}
+              />
+            )}
           </div>
         )}
+        {!refillActive && (
         <Box p={4} flex alignItems="center" justifyContent="space-between">
           <Text variant="body-sm" style={{ fontWeight: 600 }}>
             {vi.product.quantity}
@@ -1079,7 +1133,9 @@ export default function ProductDetailPage() {
             }}
           />
         </Box>
+        )}
         {/* Mua quá giới hạn Giờ vàng mỗi khách (máy chủ tính cả dòng giá thường) hoặc giỏ đã có sẵn phân loại này (Mua ngay thanh toán cả dòng): nói trước ở đây, nút Mua ngay đã ghi đúng số đó. Chỉ đẩy phần bên dưới, không dịch ô Số lượng. */}
+        {!refillActive && (
         <div
           role="status"
           data-section="pdp-flash-limit"
@@ -1102,6 +1158,7 @@ export default function ProductDetailPage() {
             </p>
           )}
         </div>
+        )}
       </div>
 
       {rebuy && rebuyVariation && (
@@ -1148,6 +1205,8 @@ export default function ProductDetailPage() {
         </PdpBuyModes>
       )}
       {buyModes?.some((m) => m.key === 'refill') && refillOffer && <RefillShownTracker productId={refillOffer.productId} />}
+      {/* Chip Refill thay nút Refill của dải: lượt hiện chip đếm một lần mỗi sản phẩm, cùng nguồn `pdp` như thẻ cũ. */}
+      {refillChip && selected && <RefillShownTracker productId={refillChip.productId} />}
 
       {/* ── Ưu đãi, Vận chuyển › và lưu ý giao hàng ── */}
       {(infoRows.length > 0 || shippingNotes.length > 0) && (
@@ -1206,6 +1265,13 @@ export default function ProductDetailPage() {
                 setSelectedId(id);
               }}
             />
+          </Suspense>
+        </div>
+      )}
+      {wantsStoryV2(config.storyV2Enabled, p.storyConfig) && (
+        <div data-pdp-block="story-v2">
+          <Suspense fallback={null}>
+            <StoryScenesV2 config={p.storyConfig} ecoFacts={(p as { ecoFacts?: unknown }).ecoFacts} brand={null} variationId={selected?.id} shownEcoKinds={highlights.flatMap((r) => (r.kind === 'eco' ? [r.ecoKind] : []))} />
           </Suspense>
         </div>
       )}
@@ -1382,6 +1448,23 @@ export default function ProductDetailPage() {
           // 'idle' = khách chưa đăng nhập, giỏ không bao giờ về nên bảng Mua ngay không giữ dải ghi chú trống; 'loading' và 'error' thì giỏ vẫn có thể về.
           cartMayArrive={status !== 'idle'}
           unitOn={units !== null}
+          refillChip={
+            refillChip
+              ? {
+                  label: refillChip.label,
+                  price: refillChip.price,
+                  onPick: (variationId) => {
+                    const bottleId = variationId ?? selected?.id ?? null;
+                    if (bottleId === null) return;
+                    setSelectedId(bottleId);
+                    setRefillPickedFor(bottleId);
+                    setSheetMode(null);
+                    // Nút đã mở bảng bị gỡ (nút thêm gói thay vào): đưa focus tới nút thêm gói, không để rơi về đầu trang.
+                    requestAnimationFrame(() => document.querySelector<HTMLElement>('[data-testid="pdp-refill-add"]')?.focus());
+                  },
+                }
+              : null
+          }
           onConfirm={(v, qty) => confirmVariation(v as VariationDetail, qty)}
         />
       )}
@@ -1425,7 +1508,21 @@ export default function ProductDetailPage() {
           </Box>
         }
         primary={
-          unavailable ? (
+          refillActive && refillChip ? (
+            // Chip Refill đang chọn: MỘT nút thêm GÓI (đúng phân loại gói, qua `handleRefillAdd` và khoá ghi giỏ chung); không "Mua ngay" (gói chỉ thêm giỏ).
+            <Button
+              variant="primary"
+              size="lg"
+              fullWidth
+              data-testid="pdp-refill-add"
+              loading={addMutation.isPending && addMutation.variables?.source === 'refill'}
+              aria-disabled={cartWriting || undefined}
+              aria-label={`Thêm vào giỏ · ${formatVnd(packLine?.total ?? refillChip.price)}, ${refillChip.name}`}
+              onPress={() => handleRefillAdd(refillChip.view)}
+            >
+              {`Thêm vào giỏ · ${formatVnd(packLine?.total ?? refillChip.price)}`}
+            </Button>
+          ) : unavailable ? (
             <Button variant="primary" size="lg" fullWidth disabled>
               Tạm thời chưa mua được
             </Button>

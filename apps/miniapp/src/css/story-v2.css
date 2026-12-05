@@ -1,0 +1,75 @@
+/* Cảnh câu chuyện v2 (cờ product_story.v2_enabled): bốn khối chữ ở trang chi tiết Mini App. Không có link hay nút (webview Zalo chặn link ngoài). */
+.tubu-story2 {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-stack-md);
+  min-width: 0;
+  margin-top: var(--space-stack-sm);
+  padding: var(--space-inset-card) var(--space-inset-page);
+  background: var(--color-bg-surface);
+}
+.tubu-story2-block {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-stack-sm);
+  min-width: 0;
+}
+.tubu-story2-title {
+  margin: 0;
+  color: var(--color-text-primary);
+  font-size: var(--type-body-size);
+  line-height: var(--type-body-lh);
+  font-weight: 700;
+}
+.tubu-story2-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-stack-sm);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+ol.tubu-story2-list { counter-reset: story2-step; }
+.tubu-story2-item {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.tubu-story2-big {
+  margin: 0;
+  color: var(--color-text-brand);
+  font-size: var(--type-body-size);
+  line-height: var(--type-body-lh);
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+.tubu-story2-text {
+  margin: 0;
+  color: var(--color-text-primary);
+  font-size: var(--type-body-sm-size);
+  line-height: var(--type-body-sm-lh);
+  overflow-wrap: anywhere;
+}
+.tubu-story2-sub {
+  margin: 0;
+  color: var(--color-text-secondary);
+  font-size: var(--type-body-sm-size);
+  line-height: var(--type-body-sm-lh);
+  overflow-wrap: anywhere;
+}
+.tubu-story2-source {
+  margin: 0;
+  color: var(--color-text-tertiary);
+  font-size: var(--type-caption-size);
+  line-height: var(--type-caption-lh);
+  overflow-wrap: anywhere;
+}
+.tubu-story2-img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  border-radius: var(--radius-card);
+}

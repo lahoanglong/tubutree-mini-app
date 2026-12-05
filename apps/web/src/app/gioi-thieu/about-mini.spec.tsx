@@ -1,7 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { byText, click, flush, render, type Rendered } from '@/test-utils/dom';
-import { headingProblems, smallTouchTargets, unnamedControls } from '@/test-utils/a11y';
+import { byText, flush, render, type Rendered } from '@/test-utils/dom';
 
 // mv-order: giới thiệu giống Mini App ở điện thoại. Gốc: chép ý about.spec.tsx (Mini App): hotline/email từ cấu hình, FAQ admin hoặc bản dự phòng, nhóm lọc, accordion, xoá tài khoản
 // có xác nhận, đăng xuất. Khác Mini App: chính sách là link sang /chinh-sach/<loai> (không sheet tóm tắt), liên hệ là tel:/mailto:,
@@ -29,7 +28,7 @@ vi.mock('@/lib/platform-bridge', () => ({
   },
 }));
 
-import AboutPage, { metadata } from './page';
+import AboutPage from './page';
 
 const SUPPORT = { hotline: '0984 606 774', email: 'tubutree@gmail.com', zaloOaName: null as string | null };
 const FAQS = [

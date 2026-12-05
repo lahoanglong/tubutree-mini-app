@@ -1,7 +1,9 @@
 import { CONFIG_CROSS_INVALIDATE_KEY, CONFIG_INVALIDATE_ALL, ConfigInvalidationBus } from './config-invalidation-bus';
 import { BadRequestException, Inject, Injectable, NotFoundException, Optional } from '@nestjs/common';
+import { PACKING_PHOTOS_ENABLED_KEY } from './packing-photos';
 import { Prisma } from '@prisma/client';
 import { isDeepStrictEqual } from 'node:util';
+import { STORY_V2_FLAG } from '@tubutree/shared-types';
 import { PrismaService } from '../../prisma/prisma.service';
 import { formatPoints } from '../../common/format-points';
 import { COMMUNITY_LINK_KEYS, communityUrlProblem } from './community-links';
@@ -15,10 +17,14 @@ import { AFFILIATE_DEFAULT_RATE_KEY, DEFAULT_AFFILIATE_DEFAULT_RATE_PCT, sanitiz
 import { AFFILIATE_MAX_RATE_KEY, DEFAULT_AFFILIATE_MAX_RATE_PCT, sanitizeMaxRate } from '../affiliate/commission-rate-csv';
 import { AFFILIATE_AUTO_WALLET_TRANSFER_KEY } from '../affiliate/affiliate-auto-transfer-config';
 import { STOREFRONT_REQUIRE_APPROVAL_KEY, STOREFRONT_SUBDOMAIN_ENABLED_KEY } from '../storefront/storefront-config';
+import { BCT_BADGE_IMAGE_ENABLED_KEY } from './company-config';
 import { DEALER_BONUS_TIERS_KEY, dealerBonusTiersProblem } from './dealer-bonus-tiers-rule';
 import { WASTE_JSON_RULES, WASTE_RANGES } from '../waste-exchange/waste-config.keys';
 import { MSS_CONFIG_RANGES, MSS_JSON_RULES } from '../integrations/mss/mss-flag-keys';
+import { ADMIN_ORDERS_BANNER_JSON_RULES } from './admin-orders-banner';
+import { ZONE_JSON_RULES } from '../catalog/zone-storefronts';
 import { TET_LANDING_RULES } from '../campaigns/tet-landing';
+import { DATA_EXPORT_RULES } from '../data-export/data-export-config';
 import { COUPON_ABUSE_RULES } from '../coupons/coupon-abuse';
 import { SALE_1212_RULES } from '../campaigns/sale-1212';
 import { GIFT_TRIAL_ENABLED_KEY, GIFT_TRIAL_MIN_ORDER_KEY, GIFT_TRIAL_OPTIONS_KEY, giftTrialOptionsProblem } from '../gift-tiers/gift-trial';
@@ -338,6 +344,7 @@ export class SystemConfigService {
     // Cờ tự chuyển hoa hồng vào Ví: chuỗi "false" là truthy ở chỗ đọc lỏng, nên chỉ nhận đúng boolean (đây là đường ghi tiền).
     [AFFILIATE_AUTO_WALLET_TRANSFER_KEY]: (value) => (typeof value === 'boolean' ? null : 'phải là true hoặc false'),
     [STOREFRONT_REQUIRE_APPROVAL_KEY]: (value) => (typeof value === 'boolean' ? null : 'phải là true hoặc false'),
+    [BCT_BADGE_IMAGE_ENABLED_KEY]: (value) => (typeof value === 'boolean' ? null : 'phải là true hoặc false'),
     [STOREFRONT_SUBDOMAIN_ENABLED_KEY]: (value) => (typeof value === 'boolean' ? null : 'phải là true hoặc false'),
     'payment.bank_bin': (value) =>
       typeof value === 'string' && /^\d{6}$/.test(value) ? null : 'phải là mã BIN Napas gồm đúng 6 chữ số (vd "970407")',
@@ -348,10 +355,13 @@ export class SystemConfigService {
     'shipping.first_order_free_enabled': (value) => (typeof value === 'boolean' ? null : 'phải là true hoặc false'),
     // Cờ Góc Sống Xanh: bật thì bảng thưởng đánh giá lúc gửi ngừng, nên chuỗi "false" (truthy ở chỗ đọc lỏng) không được lưu.
     'reviews.green_corner_enabled': (value) => (typeof value === 'boolean' ? null : 'phải là true hoặc false'),
+    [PACKING_PHOTOS_ENABLED_KEY]: (value) => (typeof value === 'boolean' ? null : 'phải là true hoặc false'),
     'remarketing.cart_abandon_enabled': (value) => (typeof value === 'boolean' ? null : 'phải là true hoặc false'),
     [GIFT_TRIAL_ENABLED_KEY]: (value) => (typeof value === 'boolean' ? null : 'phải là true hoặc false'),
     'flashsale.green_hour_enabled': (value) => (typeof value === 'boolean' ? null : 'phải là true hoặc false'),
     'catalog.unit_price_enabled': (value) => (typeof value === 'boolean' ? null : 'phải là true hoặc false'),
+    // Cờ story v2: chuỗi "false" là truthy ở chỗ đọc lỏng, nên chỉ nhận đúng boolean (bật nhầm là cảnh story mới lên trang khách).
+    [STORY_V2_FLAG]: (value) => (typeof value === 'boolean' ? null : 'phải là true hoặc false'),
     'shipping.pdp_eta_enabled': (value) => (typeof value === 'boolean' ? null : 'phải là true hoặc false'),
     // Công tắc kiểm lệch tổng Pancake (PANCAKE_TOTAL_CHECK_KEY): chỉ `false` mới tắt, nên chuỗi "false" phải bị từ chối chứ không được lưu.
     // Nhóm hàng Pancake → danh mục Tubu (PancakeSyncService.mappedCategoryIds): sai dạng thì đồng bộ lặng lẽ không gán danh mục nào.
@@ -507,9 +517,12 @@ export class SystemConfigService {
     [REFILL_PAIRS_BLOCK_KEY]: refillBlockProblem,
     ...WASTE_JSON_RULES,
     ...MSS_JSON_RULES,
+    ...ADMIN_ORDERS_BANNER_JSON_RULES,
+    ...ZONE_JSON_RULES,
     ...TET_LANDING_RULES,
     ...COUPON_ABUSE_RULES,
     ...SALE_1212_RULES,
+    ...DATA_EXPORT_RULES,
   };
 
   /** Khoá có luật ghi riêng (biên số hoặc luật JSON): hệ thống biết khoá này, dù DB chưa có dòng. */

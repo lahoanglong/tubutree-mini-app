@@ -283,6 +283,20 @@ check_http_200() {
   if [ "$code" = 200 ]; then ready "$id" "$url trả 200"; else action "$id" "$url trả $code (cần 200)"; fi
 }
 
+# app.*: 200, hoặc (cờ LEGACY_APP_HOST_REDIRECT của web đang bật) 301/308 sang đúng https://$CANON_HOST/. Chuyển hướng sang chỗ khác vẫn là ACTION_NEEDED.
+check_app_http() {
+  local id="$1" url="$2" out code loc
+  out="$(curl -s -o /dev/null -w '%{http_code} %{redirect_url}' --max-time "$CURL_TIMEOUT" "$url" 2>/dev/null || true)"
+  code="${out%% *}"
+  loc=""
+  case "$out" in *" "*) loc="${out#* }" ;; esac
+  [ -n "$code" ] || code=000
+  if [ "$code" = 200 ]; then ready "$id" "$url trả 200"
+  elif { [ "$code" = 301 ] || [ "$code" = 308 ]; } && case "$loc" in "https://$CANON_HOST/"*) true ;; *) false ;; esac; then
+    ready "$id" "$url trả $code sang $loc (cờ LEGACY_APP_HOST_REDIRECT đang bật, chủ đã chọn)"
+  else action "$id" "$url trả $code (cần 200, hoặc 301 sang https://$CANON_HOST/ khi cờ bật)"; fi
+}
+
 check_disk() {
   local path line used free mount seen="" problems="" okmsg="" p
   for p in $DISK_PATHS; do
@@ -409,7 +423,7 @@ check_cert_file
 for h in $LIVE_TLS_HOSTS; do check_cert_live "$h"; done
 check_dns01_tool
 check_cf_token
-check_http_200 app-http "$APP_URL"
+check_app_http app-http "$APP_URL"
 check_http_200 api-health "$API_HEALTH_URL"
 check_site_url
 check_cors_origins

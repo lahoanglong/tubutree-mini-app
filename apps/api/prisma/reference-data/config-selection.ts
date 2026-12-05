@@ -10,7 +10,9 @@ import type { ConfigSeed } from '../../src/modules/system-config/config-seed';
  * reference-config-selection.spec.ts đỏ để buộc người thêm khoá quyết định nạp hay loại.
  */
 export const REFERENCE_CONFIG_PREFIXES: readonly string[] = [
+  'admin',
   'campaign',
+  'me',
   'loyalty',
   'voucher',
   'coupon',
@@ -45,6 +47,7 @@ export const REFERENCE_CONFIG_PREFIXES: readonly string[] = [
   'catalog',
   'chat',
   'staff',
+  'packing',
 ];
 
 /**
@@ -75,6 +78,14 @@ export const EXCLUDED_CONFIG_KEYS: Readonly<Record<string, string>> = {
   'catalog.qa_customer_answers_enabled': 'cờ tắt mặc định trong mã (câu "hay nhất" của khách ở Hỏi đáp, W230): chưa có dòng seed, công tắc ở trang cờ tính năng tạo dòng ở lần lưu đầu (W279), nên nạp ở seed-reference là thừa',
   'ops.server_error_store': 'nơi đếm lỗi 5xx cho trang Theo dõi 12.12 (tubu-w286): "memory" (mặc định trong mã, từng instance đếm riêng) hoặc "redis" (cộng mọi instance). Chỉ cần đặt "redis" khi chạy nhiều hơn một instance API; mặc định trong mã nên không nạp dòng nào, không cần migration',
   'catalog.qa_expert_groups': 'mặc định nằm trong mã (CSKH + MARKETING, W230): chưa có dòng seed, chỉ tạo khi admin chỉnh nhóm',
+  'web.client_error_report_enabled': 'cờ tắt mặc định trong mã (web báo lỗi màn lỗi về analytics, W346): chưa có dòng seed, công tắc ở trang cờ tính năng tạo dòng ở lần lưu đầu (như catalog.qa_enabled)',
+  'admin.orders_moved_banner_enabled': 'cờ tắt mặc định trong mã (biển báo "Đơn hàng chuyển dần sang MSS" ở tab Đơn admin, W323): chưa có dòng seed, công tắc ở trang cờ tính năng tạo dòng ở lần lưu đầu (như catalog.qa_enabled)',
+  'web.nav_labels_v2_enabled': 'cờ tắt mặc định trong mã (bộ nhãn đơn ở thanh đầu máy tính web, W327): chưa có dòng seed, công tắc ở trang cờ tính năng tạo dòng ở lần lưu đầu (như catalog.qa_enabled)',
+  'product_story.v2_enabled': 'cờ tắt mặc định trong mã (STORY_V2_FLAG ở shared-types, TB-72): chưa có dòng seed, công tắc ở trang cờ tính năng tạo dòng ở lần lưu đầu, nên nạp ở seed-reference là thừa',
+  'catalog.refill_variant_ui_enabled': 'cờ tắt mặc định trong mã (chip "Túi/Can Refill" chung hàng chọn Loại ở trang sản phẩm, W301): chưa có dòng seed, công tắc ở trang cờ tính năng tạo dòng ở lần lưu đầu (như catalog.qa_enabled); cần cả catalog.refill_first_enabled làm nguồn cặp',
+  'zones.enabled': 'cờ khu hàng riêng (TB-82) tắt mặc định trong mã (ZONES_ENABLED_KEY ở catalog/zone-storefronts.ts), không có migration: công tắc ở trang cờ tính năng tạo dòng ở lần lưu đầu, nên nạp ở seed-reference là thừa',
+  'zones.cutoff_time': 'giờ chốt hiển thị của khu (TB-84) là quyết định của chủ, mặc định rỗng thì không có dải giờ chốt; seed createOnly, không có migration nên không nạp giá trị',
+  'catalog.zone_storefronts': 'mã gian hàng của từng khu là quyết định của chủ (gian hàng thật chưa tạo): mặc định rỗng thì không ẩn gì, nên không nạp giá trị',
   'catalog.qa_enabled': 'cờ tắt mặc định trong mã (khối Hỏi đáp trang món, W161): chưa có dòng seed, công tắc ở trang cờ tính năng tạo dòng ở lần lưu đầu, nên nạp ở seed-reference là thừa',
   'wishlist.saved_price_enabled': 'cờ tắt mặc định trong mã (WISHLIST_SAVED_PRICE_ENABLED_KEY ở shared-types, W166): chưa có dòng seed, công tắc ở trang cờ tính năng tạo dòng ở lần lưu đầu.',
   'cart.waiting_card_enabled': 'cờ tắt mặc định trong mã (CART_WAITING_ENABLED_KEY ở shared-types): chưa có dòng seed, công tắc ở trang cờ tính năng tạo dòng ở lần lưu đầu, nên nạp ở seed-reference là thừa',
@@ -94,6 +105,7 @@ export const EXCLUDED_CONFIG_KEYS: Readonly<Record<string, string>> = {
   'remarketing.cart_abandon_daily_cap_enabled': 'cờ tắt mặc định trong mã (CART_ABANDON_DAILY_CAP_ENABLED_KEY ở remarketing.service.ts): chưa có dòng seed, công tắc ở trang cờ tính năng tạo dòng ở lần lưu đầu',
   'remarketing.cart_abandon_low_stock_wording_enabled': 'cờ tắt mặc định trong mã (CART_ABANDON_LOW_STOCK_WORDING_ENABLED_KEY ở remarketing.service.ts): chưa có dòng seed, công tắc ở trang cờ tính năng tạo dòng ở lần lưu đầu',
   'remarketing.cart_abandon_low_stock_threshold': 'mặc định 10 trong mã (CART_ABANDON_DEFAULT_LOW_STOCK_THRESHOLD ở remarketing.service.ts), chỉ đọc khi cờ câu "hết hàng" bật: chưa có dòng seed, admin đặt khi cần',
+  'seo.hide_genuine_claim': 'cờ tắt mặc định trong mã (SEO_HIDE_GENUINE_CLAIM_KEY ở public-config.ts): chưa có dòng seed, công tắc ở trang cờ tính năng tạo dòng ở lần lưu đầu, nên nạp ở seed-reference là thừa',
   'catalog.viewed_price_notice_enabled': 'cờ tắt mặc định trong mã (VIEWED_PRICE_NOTICE_ENABLED_KEY ở viewed-price-notice.service.ts): chưa có dòng seed, công tắc ở trang cờ tính năng tạo dòng ở lần lưu đầu, nên nạp ở seed-reference là thừa',
   'loyalty.external_since': 'mặc định null (chỉ áp tuổi đơn tối đa) mà EXTRA_CONFIGS không nạp được null; migration 20261019130000_external_claims đã tạo dòng với giá trị null (ON CONFLICT DO NOTHING) nên nạp lại ở seed-reference là thừa',
   'loyalty.chat_order_earn_pct': 'mặc định null (dùng loyalty.earn_pct của đơn app) mà EXTRA_CONFIGS không nạp được null; migration 20261019160000_chat_order_points đã tạo dòng với giá trị null (ON CONFLICT DO NOTHING) nên nạp lại ở seed-reference là thừa',
@@ -121,6 +133,7 @@ export const EXCLUDED_CONFIG_KEYS: Readonly<Record<string, string>> = {
   'retention.repurchase_due_card_enabled': 'cờ thẻ Mua lại hàng tiêu hao ở Tài khoản và giỏ trống: migration 20261125090000_w36_01_mss_cart_events đã tạo dòng bằng mặc định trong mã (false, ON CONFLICT DO NOTHING), nên nạp lại ở seed-reference là thừa; bật tắt ở thẻ Bật/tắt tính năng',
   'app.miniapp_base_url': 'như shipping.first_order_free_enabled (mặc định rỗng, không rơi về biến môi trường: link thiếu thì QR dùng đường dẫn tương đối)',
   'auth.zalo_link_public': 'cờ mở "Xác minh bằng Zalo" cho mọi khách (tubu-w80-01): mặc định trong mã là tắt và không nạp dòng nào, vì Zalo chưa duyệt đăng nhập web (-14029); admin bật ở thẻ Bật/tắt tính năng sau khi Zalo duyệt (luật ghi cho phép ghi khi chưa có dòng)',
+  'auth.login_zalo_first': 'cờ xếp Zalo lên đầu trang /dang-nhap (tubu-w299): mặc định trong mã là tắt và không nạp dòng nào, vì Zalo chưa duyệt đăng nhập web (-14029); admin bật ở thẻ Bật/tắt tính năng sau khi Zalo duyệt (luật ghi cho phép ghi khi chưa có dòng)',
   'auth.zalo_link_tester_ids': 'danh sách mã tài khoản thử "Xác minh bằng Zalo" khi auth.zalo_link_public còn tắt (tubu-w81-03): mặc định trong mã là [] và không nạp dòng nào, vì mã tài khoản khác nhau giữa các DB; admin thêm bằng PUT /admin/config (luật ghi cho phép ghi khi chưa có dòng)',
   'app.mobile_miniapp_redirect_enabled': 'cờ tự mở Zalo Mini App trên web điện thoại: migration 20261127100000_w42_01_marketplace_lot_phone_mask đã tạo dòng bằng mặc định trong mã (false, ON CONFLICT DO NOTHING), nên nạp lại ở seed-reference là thừa; bật tắt ở thẻ Bật/tắt tính năng sau khi thử máy thật',
   'miniapp.hide_restricted_products': 'cờ ẩn Mỹ phẩm và thực phẩm bảo vệ sức khoẻ trên Mini App khi chờ Zalo duyệt: mặc định trong mã là true (ẩn) nên thiếu dòng vẫn đúng, không cần migration; bật tắt ở thẻ Bật/tắt tính năng, lần ghi đầu tạo dòng',
@@ -158,6 +171,7 @@ const TET_LANDING = 'src/modules/campaigns/tet-landing.ts';
 const REMARKETING = 'src/modules/lifecycle/remarketing.service.ts';
 const COUPON_ABUSE = 'src/modules/coupons/coupon-abuse.ts';
 const SALE_1212 = 'src/modules/campaigns/sale-1212.ts';
+const DATA_EXPORT = 'src/modules/data-export/data-export.service.ts';
 const FEED = 'src/modules/feed/community-feed.service.ts';
 const PUBLIC_CONFIG = 'src/modules/system-config/public-config.ts';
 const COMMISSION_RATE = 'src/modules/affiliate/commission-rate-csv.ts';
@@ -173,12 +187,19 @@ const EXTERNAL_CLAIM_CONFIG = 'src/modules/external-points/external-claim.config
 const EARN_RATES = 'src/modules/loyalty/earn-rates.ts';
 const EXTERNAL_CHAT_CONFIG = 'src/modules/external-points/external-chat.config.ts';
 const GOODWILL_NOTICE = 'src/modules/loyalty/goodwill-notice.service.ts';
+const PACKING_LOOKUP = 'src/modules/staff/packing/packing-lookup.service.ts';
 const GAME_ARCADE_CONFIG = 'src/modules/game/game-arcade.constants.ts';
 
 export const EXTRA_CONFIGS: readonly ExtraConfig[] = [
+  // Biển báo "Đơn hàng chuyển dần sang MSS" ở tab Đơn admin (W323): trống mặc định để chủ thấy khoá ở tab Cấu hình và tự nhập đường dẫn https; cờ bật/tắt ở thẻ Bật/tắt tính năng.
+  { key: 'admin.mss_orders_url', value: '', category: 'admin', description: 'Đường dẫn https mở màn đơn ở MSS cho dòng báo "Đơn hàng chuyển dần sang MSS" ở tab Đơn của quản trị (nút Mở MSS). Để trống hoặc không phải https thì dòng báo không hiện. Chỉ có tác dụng khi cờ admin.orders_moved_banner_enabled bật.', fallbackSource: { file: 'src/modules/system-config/public-config.ts', text: "config.get<unknown>(ADMIN_MSS_ORDERS_URL_KEY, '')" } },
+  // Tra mã đơn ở bàn đóng gói (tubu-w317, TB-25): mặc định TẮT; tắt thì route trả 404.
+  { key: 'packing.photos_enabled', value: false, category: 'packing', description: 'Bật cho nhân viên kho quét mã ở bàn đóng gói để tra đơn (chỉ đọc: loại đơn, mã, kênh, trạng thái, số dòng hàng; không SĐT, địa chỉ). Tắt thì route trả 404.', fallbackSource: { file: PACKING_LOOKUP, text: 'config.get<unknown>(PACKING_PHOTOS_ENABLED_KEY, false)' } },
   // Công tắc tắt khẩn cấp nhắc giỏ bỏ dở (tubu-w109-01): mặc định BẬT, đúng hành vi cũ; chủ tắt ở tab Cấu hình khi cần.
   { key: 'remarketing.cart_abandon_enabled', value: true, category: 'remarketing', description: 'Bật nhắc giỏ hàng bỏ dở (công tắc tắt khẩn cấp). Tắt thì cron nhắc giỏ không gửi gì; báo cáo bỏ giỏ vẫn đọc được.', fallbackSource: { file: REMARKETING, text: 'config.get<unknown>(CART_ABANDON_ENABLED_KEY, true)' } },
   { key: 'coupon.abuse_guard_mode', value: 'report', category: 'coupon', description: 'Chống một người dùng mã "mỗi khách N lần" bằng nhiều tài khoản cùng số điện thoại hoặc địa chỉ giao. "off": tắt. "report" (mặc định): ghi nhận và hiện ở thẻ báo cáo của tab Mã giảm giá, KHÔNG chặn. "block": từ chối đặt đơn kèm lời nhắn bỏ mã (khách vẫn đặt được khi bỏ mã). Bật "block" sau khi xem báo cáo vài ngày để chắc không chặn nhầm người cùng nhà.', fallbackSource: { file: COUPON_ABUSE, text: "export const COUPON_ABUSE_DEFAULT_MODE: CouponAbuseMode = 'report';" } },
+  // Xuất dữ liệu cá nhân của khách (tubu-w357, TB-91): mặc định TẮT; tắt thì GET /me/data-export trả 404.
+  { key: 'me.data_export_enabled', value: false, category: 'me', description: 'Bật xuất dữ liệu cá nhân của khách (GET /me/data-export): hồ sơ, địa chỉ, đơn hàng, đánh giá, lịch sử điểm và ví của CHÍNH khách, mỗi khách một lần mỗi 24 giờ. Tắt thì API trả 404.', fallbackSource: { file: DATA_EXPORT, text: 'config.get<boolean>(DATA_EXPORT_ENABLED_KEY, false)' } },
   // Trang landing Tết /tet (tubu-w99): mặc định TẮT, chữ mùa chờ chủ duyệt; khoá chưa bật thì /tet trả 404 và không vào sitemap.
   { key: 'campaign.tet_landing_enabled', value: false, category: 'campaign', description: 'Bật trang landing Tết /tet trên web (khối combo Tết, đếm ngược, banner mã giảm giá). Tắt thì /tet trả 404 và không có trong sitemap. Chỉ bật sau khi chủ duyệt chữ mùa.', fallbackSource: { file: TET_LANDING, text: 'config.get<unknown>(TET_LANDING_ENABLED_KEY, false)' } },
   { key: 'campaign.tet_landing_countdown_to', value: '2026-12-12T16:59:59.000Z', category: 'campaign', description: 'Mốc đếm ngược trên /tet, dạng ISO (UTC). Mặc định 23:59:59 ngày 12/12/2026 giờ Việt Nam. Qua mốc thì khối đếm ngược ẩn.', fallbackSource: { file: TET_LANDING, text: "export const TET_DEFAULT_COUNTDOWN_TO = '2026-12-12T16:59:59.000Z';" } },

@@ -47,6 +47,12 @@ export function interpretZnsBody(body: unknown): ZnsSendResult {
   return znsFailure(RETRYABLE_ZNS_CODES.has(parsed.code), parsed.code, parsed.message);
 }
 
+/** Mã HTTP 4xx ZNS đã trả mà không kèm mã lỗi Zalo (từ `interpretZnsException`): Zalo đã từ chối nên chắc chắn chưa gửi. null nếu không phải dạng đó. */
+export function znsRejectedHttpStatus(f: ZnsFailure): number | null {
+  const m = f.code === null ? /^ZNS trả HTTP (4\d\d)\.$/.exec(f.reason) : null;
+  return m ? Number(m[1]) : null;
+}
+
 export function interpretZnsException(err: unknown): ZnsFailure {
   if (!isAxiosError(err) || !err.response) {
     return znsFailure(true, null, `Không gọi được ZNS: ${err instanceof Error ? err.message : String(err)}`);

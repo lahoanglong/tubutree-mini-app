@@ -100,7 +100,7 @@ function FormFooter({ onClose, busy, submitLabel }: { onClose: () => void; busy:
         onClick={onClose}
         className={`${TOUCH_H} rounded-control border border-stone-450 bg-stone-0 px-4 py-1.5 text-xs font-medium text-stone-700 hover:bg-stone-50`}
       >
-        Hủy
+        Huỷ
       </button>
       <button
         type="submit"

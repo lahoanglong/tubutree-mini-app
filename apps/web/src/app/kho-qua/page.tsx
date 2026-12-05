@@ -14,7 +14,7 @@ export default function RewardsPage() {
       <BackLink href="/" crumbs={[{ label: 'Trang chủ', href: '/' }, { label: TITLE }]}>
         ← Trang chủ
       </BackLink>
-      <PageHeader title={TITLE} backHref="/" backLabel="Về trang chủ" className="md:mt-1" />
+      <PageHeader title={TITLE} parentHref="/" className="md:mt-1" />
       <div className="mt-3">
         <RecycleRewardsNavPills />
       </div>

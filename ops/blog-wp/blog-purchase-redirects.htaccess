@@ -1,0 +1,275 @@
+# Apache (.htaccess): chuyển hướng các đường MUA HÀNG WooCommerce của blog.tubutree.com sang https://tubutree.com (mã 302).
+# TỆP SINH TỰ ĐỘNG bởi scripts/ops/build-blog-pure-redirects.mjs từ apps/web/src/lib/legacy-wp-redirects.ts. KHÔNG sửa tay; sinh lại bằng
+#   node scripts/ops/build-blog-pure-redirects.mjs [--status 301]        (kiểm trùng byte: thêm --check)
+# *** CHƯA CÀI. Loại máy chủ ZenCloud (Apache hay nginx) CHƯA kiểm; chủ/người quản trị chọn đúng bản và cài. Không gọi mạng khi sinh. ***
+# Không khớp: bài viết /YYYY/MM/DD/..., /category, /tag, /author, /feed, /wp-json, /wp-content (kể cả uploads), /wp-admin, /wp-login.php.
+# Query: sản phẩm, danh mục, thẻ, kệ hàng GIỮ query (utm, ref cho hoa hồng CTV). Giỏ hàng, thanh toán, tài khoản, theo dõi đơn BỎ query (có thể mang
+# khoá đơn, khoá đặt lại mật khẩu, _wpnonce). Đích luôn cố định: không rule nào chép đường dẫn của request vào địa chỉ đích.
+# Mã 302: lần cài đầu dùng 302 (trình duyệt không nhớ vĩnh viễn, gỡ khối là hết chuyển); đổi 301 bằng --status 301 sau khi danh sách URL đã kiểm sạch.
+# Cache-Control: public, max-age=3600 CHỈ trên câu trả lời chuyển hướng của khối này.
+# Chỉ kiểm bằng URL trình duyệt bình thường; %3F, %2F, CR/LF trong đường dẫn là ca biên không bảo đảm.
+# VỊ TRÍ: khối này PHẢI nằm TRÊN dòng "# BEGIN WordPress". Dán dưới "# END WordPress" thì mọi luật đường dẫn chết (chỉ /?add-to-cart còn chạy),
+# nên sau khi cài hãy gọi /shop/, một /product/<slug>/ và /gio-hang/, không chỉ add-to-cart. Gỡ = xoá khối này.
+# Bản dùng cài đặt: tệp trong repo là bản 302 (mặc định). Bản 301 sinh bằng --status 301 để cài, KHÔNG commit đè (test so tệp commit với bản 302).
+
+<IfModule mod_rewrite.c>
+RewriteEngine On
+
+# sản phẩm banh-mam-gao-lut-bh-nong
+RewriteRule ^product/banh-mam-gao-lut-bh-nong(/.*)?$ https://tubutree.com/san-pham?q=banh+mam [NC,NE,R=302,L,QSA,E=BLOGREDIR:1]
+# sản phẩm bot-rua-binh-sua-cho-be-pineboo-500ml
+RewriteRule ^product/bot-rua-binh-sua-cho-be-pineboo-500ml(/.*)?$ https://tubutree.com/san-pham/bot-rua-binh-sua-cho-be-pineboo-500ml-91e8c5 [NC,NE,R=302,L,QSA,E=BLOGREDIR:1]
+# sản phẩm bot-rua-tay-pineboo-cho-be
+RewriteRule ^product/bot-rua-tay-pineboo-cho-be(/.*)?$ https://tubutree.com/san-pham/bot-rua-tay-cho-be-pineboo-300ml-de31c8 [NC,NE,R=302,L,QSA,E=BLOGREDIR:1]
+# sản phẩm bot-tam-goi-cho-be-pineboo-500ml
+RewriteRule ^product/bot-tam-goi-cho-be-pineboo-500ml(/.*)?$ https://tubutree.com/san-pham/bot-tam-goi-cho-be-pineboo-500ml-47e6e4 [NC,NE,R=302,L,QSA,E=BLOGREDIR:1]
+# sản phẩm ca-phe-muoi-csea
+RewriteRule ^product/ca-phe-muoi-csea(/.*)?$ https://tubutree.com/san-pham/ca-phe-muoi-c-sea-dam-da-thom-beo-chuan-gu-hue-hop-16g-x-10-goi-a50737 [NC,NE,R=302,L,QSA,E=BLOGREDIR:1]
+# sản phẩm ca-phe-sau-rieng-durica
+RewriteRule ^product/ca-phe-sau-rieng-durica(/.*)?$ https://tubutree.com/san-pham/ca-phe-sau-rieng-thom-beo-durica-le-plateau-hop-g-x-10-goi-2c9db2 [NC,NE,R=302,L,QSA,E=BLOGREDIR:1]
+# sản phẩm ca-phe-sua-dua-kafedua
+RewriteRule ^product/ca-phe-sua-dua-kafedua(/.*)?$ https://tubutree.com/san-pham/ca-phe-sua-dua-hoa-tan-kafedua-le-plateau-thom-beo-16g-x-10-goi-7aecb7 [NC,NE,R=302,L,QSA,E=BLOGREDIR:1]
+# sản phẩm ca-phe-trung
+RewriteRule ^product/ca-phe-trung(/.*)?$ https://tubutree.com/san-pham/ca-phe-trung-ahano-chuan-vi-ha-noi-thom-ngay-kho-cuong-4f0d97 [NC,NE,R=302,L,QSA,E=BLOGREDIR:1]
+# sản phẩm combo-dau-goi-bo-bac-ha-gel-tam
+RewriteRule ^product/combo-dau-goi-bo-bac-ha-gel-tam(/.*)?$ https://tubutree.com/san-pham?q=po+lang [NC,NE,R=302,L,QSA,E=BLOGREDIR:1]
+# sản phẩm dau-gac-nguyen-chat-po-lang-30ml
+RewriteRule ^product/dau-gac-nguyen-chat-po-lang-30ml(/.*)?$ https://tubutree.com/san-pham?q=po+lang [NC,NE,R=302,L,QSA,E=BLOGREDIR:1]
+# sản phẩm dau-goi-dau-thao-duoc-tu-trai-bo-po-lang
+RewriteRule ^product/dau-goi-dau-thao-duoc-tu-trai-bo-po-lang(/.*)?$ https://tubutree.com/san-pham/dau-goi-dau-xa-qua-bo-po-lang-300g-bef378 [NC,NE,R=302,L,QSA,E=BLOGREDIR:1]
+# sản phẩm dau-goi-thao-duoc-chiet-xuat-sam-visante
+RewriteRule ^product/dau-goi-thao-duoc-chiet-xuat-sam-visante(/.*)?$ https://tubutree.com/san-pham/dau-goi-thao-duoc-sam-visante-giam-gay-rung-500ml-cho-toc-yeu-gay-rung-chiet-xuat-sam-viet-nam-c21c23 [NC,NE,R=302,L,QSA,E=BLOGREDIR:1]
+# sản phẩm dau-goi-thao-duoc-sam-visante-tri-gau
+RewriteRule ^product/dau-goi-thao-duoc-sam-visante-tri-gau(/.*)?$ https://tubutree.com/san-pham/dau-goi-thao-duoc-sam-visante-tri-gau-giam-bet-dau-500ml-cho-toc-gau-bet-dau-chiet-xuat-sam-29bafc [NC,NE,R=302,L,QSA,E=BLOGREDIR:1]
+# sản phẩm dau-qua-bo-ep-lanh-po-lang
+RewriteRule ^product/dau-qua-bo-ep-lanh-po-lang(/.*)?$ https://tubutree.com/san-pham/dau-bo-tuoi-po-lang-30ml-10ml-40349e [NC,NE,R=302,L,QSA,E=BLOGREDIR:1]
+# sản phẩm dau-tay-trang-rua-mat-polang
+RewriteRule ^product/dau-tay-trang-rua-mat-polang(/.*)?$ https://tubutree.com/san-pham/dau-rua-mat-po-lang-100ml-55ml-8478ee [NC,NE,R=302,L,QSA,E=BLOGREDIR:1]
+# sản phẩm dau-u-toc-bo-po-lang-50ml
+RewriteRule ^product/dau-u-toc-bo-po-lang-50ml(/.*)?$ https://tubutree.com/san-pham/dau-u-toc-po-lang-50ml-867391 [NC,NE,R=302,L,QSA,E=BLOGREDIR:1]
+# sản phẩm dau-xa-thao-duoc-chiet-xuat-sam-visante
+RewriteRule ^product/dau-xa-thao-duoc-chiet-xuat-sam-visante(/.*)?$ https://tubutree.com/san-pham/dau-xa-thao-duoc-visante-chiet-xuat-sam-duong-toc-mem-muot-500ml-1314dc [NC,NE,R=302,L,QSA,E=BLOGREDIR:1]
+# sản phẩm dong-trung-ha-thao-hector-lite
+RewriteRule ^product/dong-trung-ha-thao-hector-lite(/.*)?$ https://tubutree.com/san-pham/nuoc-dong-trung-ha-thao-hector-lite-thanh-loc-co-the-70ml-x-10-chai-dieu-hoa-duong-huyet-db096e [NC,NE,R=302,L,QSA,E=BLOGREDIR:1]
+# sản phẩm dung-dich-rua-binh-sua-cho-be-fuwa3e
+RewriteRule ^product/dung-dich-rua-binh-sua-cho-be-fuwa3e(/.*)?$ https://tubutree.com/san-pham?q=binh+sua [NC,NE,R=302,L,QSA,E=BLOGREDIR:1]
+# sản phẩm dung-dich-sat-khuan-do-choi-tre-em-fuwa3e
+RewriteRule ^product/dung-dich-sat-khuan-do-choi-tre-em-fuwa3e(/.*)?$ https://tubutree.com/san-pham?q=fuwa3e [NC,NE,R=302,L,QSA,E=BLOGREDIR:1]
+# sản phẩm duong-hoa-dua-organic-sokfarm
+RewriteRule ^product/duong-hoa-dua-organic-sokfarm(/.*)?$ https://tubutree.com/san-pham/duong-hoa-dua-sokfarm-d6c685 [NC,NE,R=302,L,QSA,E=BLOGREDIR:1]
+# sản phẩm duong-hoa-dua-organic-sokfarm-5kg
+RewriteRule ^product/duong-hoa-dua-organic-sokfarm-5kg(/.*)?$ https://tubutree.com/san-pham/duong-hoa-dua-sokfarm-d6c685 [NC,NE,R=302,L,QSA,E=BLOGREDIR:1]
+# sản phẩm gel-rua-chen-cho-may
+RewriteRule ^product/gel-rua-chen-cho-may(/.*)?$ https://tubutree.com/san-pham/gel-rua-chen-cho-may-fuwa3e-500ml-f9915e [NC,NE,R=302,L,QSA,E=BLOGREDIR:1]
+# sản phẩm gel-rua-chen-cho-may-fuwa3e-10l
+RewriteRule ^product/gel-rua-chen-cho-may-fuwa3e-10l(/.*)?$ https://tubutree.com/san-pham/refill-gel-rua-chen-cho-may-fuwa3e-10l-13467d [NC,NE,R=302,L,QSA,E=BLOGREDIR:1]
+# sản phẩm gel-tam-thao-duoc-po-lang-300ml
+RewriteRule ^product/gel-tam-thao-duoc-po-lang-300ml(/.*)?$ https://tubutree.com/san-pham?q=po+lang [NC,NE,R=302,L,QSA,E=BLOGREDIR:1]
+# sản phẩm giam-mat-hoa-dua-huu-co-sokfarm-256ml
+RewriteRule ^product/giam-mat-hoa-dua-huu-co-sokfarm-256ml(/.*)?$ https://tubutree.com/san-pham?q=sokfarm [NC,NE,R=302,L,QSA,E=BLOGREDIR:1]
+# sản phẩm granola-mix-trai-cay-say-bh-nong
+RewriteRule ^product/granola-mix-trai-cay-say-bh-nong(/.*)?$ https://tubutree.com/san-pham/granola-mix-trai-cay-say-bh-nong-lon-450g-1f07d6 [NC,NE,R=302,L,QSA,E=BLOGREDIR:1]
+# sản phẩm granola-sieu-hat-bh-nong
+RewriteRule ^product/granola-sieu-hat-bh-nong(/.*)?$ https://tubutree.com/san-pham/granola-mix-nuts-tui-tien-loi-bh-nong-3b8792 [NC,NE,R=302,L,QSA,E=BLOGREDIR:1]
+# sản phẩm hector-collagen-dong-trung-ha-thao
+RewriteRule ^product/hector-collagen-dong-trung-ha-thao(/.*)?$ https://tubutree.com/san-pham/nuoc-nam-dong-trung-ha-thao-hector-collagen-50ml-x-10-bo-sung-collagen-ho-tro-dep-da-93445f [NC,NE,R=302,L,QSA,E=BLOGREDIR:1]
+# sản phẩm lau-da-nang-fuwa3e-500ml
+RewriteRule ^product/lau-da-nang-fuwa3e-500ml(/.*)?$ https://tubutree.com/san-pham/nuoc-lau-da-nang-fuwa3e-500ml-cbb309 [NC,NE,R=302,L,QSA,E=BLOGREDIR:1]
+# sản phẩm mat-hoa-dua-co-dac-organic-sokfarm
+RewriteRule ^product/mat-hoa-dua-co-dac-organic-sokfarm(/.*)?$ https://tubutree.com/san-pham/mat-hoa-dua-co-dac-sokfarm-b0d1de [NC,NE,R=302,L,QSA,E=BLOGREDIR:1]
+# sản phẩm mat-hoa-dua-co-dac-organic-sokfarm-7kg
+RewriteRule ^product/mat-hoa-dua-co-dac-organic-sokfarm-7kg(/.*)?$ https://tubutree.com/san-pham/mat-hoa-dua-co-dac-sokfarm-b0d1de [NC,NE,R=302,L,QSA,E=BLOGREDIR:1]
+# sản phẩm mat-hoa-dua-tuoi-organic-sokfarm
+RewriteRule ^product/mat-hoa-dua-tuoi-organic-sokfarm(/.*)?$ https://tubutree.com/san-pham/nuoc-uong-mat-hoa-dua-tuoi-sokfarm-330ml-b68b8c [NC,NE,R=302,L,QSA,E=BLOGREDIR:1]
+# sản phẩm mat-na-bo-tuoi-po-lang
+RewriteRule ^product/mat-na-bo-tuoi-po-lang(/.*)?$ https://tubutree.com/san-pham/mat-na-bo-tuoi-po-lang-e3ccce [NC,NE,R=302,L,QSA,E=BLOGREDIR:1]
+# sản phẩm mat-na-ngu-po-lang
+RewriteRule ^product/mat-na-ngu-po-lang(/.*)?$ https://tubutree.com/san-pham/mat-na-ngu-po-lang-30g-7a51db [NC,NE,R=302,L,QSA,E=BLOGREDIR:1]
+# sản phẩm muoi-rua-chen-cho-may
+RewriteRule ^product/muoi-rua-chen-cho-may(/.*)?$ https://tubutree.com/san-pham/muoi-rua-chen-cho-may-fuwa3e-2kg-484ca1 [NC,NE,R=302,L,QSA,E=BLOGREDIR:1]
+# sản phẩm muoi-tam-po-lang-tinh-chat-bo-ca-phe
+RewriteRule ^product/muoi-tam-po-lang-tinh-chat-bo-ca-phe(/.*)?$ https://tubutree.com/san-pham?q=po+lang [NC,NE,R=302,L,QSA,E=BLOGREDIR:1]
+# sản phẩm nap-diem
+RewriteRule ^product/nap-diem(/.*)?$ https://tubutree.com/san-pham [NC,NE,R=302,L,QSA,E=BLOGREDIR:1]
+# sản phẩm nuoc-dong-trung-ha-thao-hector-sam
+RewriteRule ^product/nuoc-dong-trung-ha-thao-hector-sam(/.*)?$ https://tubutree.com/san-pham/nuoc-dong-trung-ha-thao-hector-sam-tang-cuong-suc-khoe-70ml-x-10-chai-192b87 [NC,NE,R=302,L,QSA,E=BLOGREDIR:1]
+# sản phẩm nuoc-giat-fuwa3e-10l
+RewriteRule ^product/nuoc-giat-fuwa3e-10l(/.*)?$ https://tubutree.com/san-pham/refill-nuoc-giat-cam-fuwa3e-10l-dc4433 [NC,NE,R=302,L,QSA,E=BLOGREDIR:1]
+# sản phẩm nuoc-giat-fuwa3e-500ml-100ml
+RewriteRule ^product/nuoc-giat-fuwa3e-500ml-100ml(/.*)?$ https://tubutree.com/san-pham/nuoc-giat-huong-bac-ha-fuwa3e-500ml-751754 [NC,NE,R=302,L,QSA,E=BLOGREDIR:1]
+# sản phẩm nuoc-giat-huu-co-cho-be-pineboo-500ml
+RewriteRule ^product/nuoc-giat-huu-co-cho-be-pineboo-500ml(/.*)?$ https://tubutree.com/san-pham/nuoc-giat-cho-be-pineboo-500ml-3952e8 [NC,NE,R=302,L,QSA,E=BLOGREDIR:1]
+# sản phẩm nuoc-giat-huu-co-fuwa3e
+RewriteRule ^product/nuoc-giat-huu-co-fuwa3e(/.*)?$ https://tubutree.com/san-pham/nuoc-giat-huong-bac-ha-fuwa3e-3-5l-1aa0a7 [NC,NE,R=302,L,QSA,E=BLOGREDIR:1]
+# sản phẩm nuoc-lam-bong-chen-bat-fuwa3e
+RewriteRule ^product/nuoc-lam-bong-chen-bat-fuwa3e(/.*)?$ https://tubutree.com/san-pham/nuoc-ho-tro-xa-lam-bong-fuwa3e-500ml-fb40eb [NC,NE,R=302,L,QSA,E=BLOGREDIR:1]
+# sản phẩm nuoc-lau-da-nang-huu-co-fuwa3e-10l-2
+RewriteRule ^product/nuoc-lau-da-nang-huu-co-fuwa3e-10l-2(/.*)?$ https://tubutree.com/san-pham/refill-lau-da-nang-fuwa3e-10l-a08433 [NC,NE,R=302,L,QSA,E=BLOGREDIR:1]
+# sản phẩm nuoc-lau-san-fuwa3e
+RewriteRule ^product/nuoc-lau-san-fuwa3e(/.*)?$ https://tubutree.com/san-pham/nuoc-lau-san-sa-chanh-fuwa3e-1l-51b16f [NC,NE,R=302,L,QSA,E=BLOGREDIR:1]
+# sản phẩm nuoc-lau-san-fuwa3e-10l
+RewriteRule ^product/nuoc-lau-san-fuwa3e-10l(/.*)?$ https://tubutree.com/san-pham/refill-nuoc-lau-san-sa-chanh-fuwa3e-10l-b63811 [NC,NE,R=302,L,QSA,E=BLOGREDIR:1]
+# sản phẩm nuoc-nam-dong-trung-ha-thao
+RewriteRule ^product/nuoc-nam-dong-trung-ha-thao(/.*)?$ https://tubutree.com/san-pham/nuoc-dong-trung-ha-thao-hector-collagen-plus-dep-da-chong-lao-hoa-70ml-x-10-chai-d0c0e1 [NC,NE,R=302,L,QSA,E=BLOGREDIR:1]
+# sản phẩm nuoc-nam-dong-trung-ha-thao-hector-basic
+RewriteRule ^product/nuoc-nam-dong-trung-ha-thao-hector-basic(/.*)?$ https://tubutree.com/san-pham/nuoc-nam-dong-trung-ha-thao-hector-basic-dang-tui-25ml-x-10-goi-34b72c [NC,NE,R=302,L,QSA,E=BLOGREDIR:1]
+# sản phẩm nuoc-ngam-rua-thuc-pham-fuwa3e-10l
+RewriteRule ^product/nuoc-ngam-rua-thuc-pham-fuwa3e-10l(/.*)?$ https://tubutree.com/san-pham/refill-nuoc-ngam-rua-thuc-pham-fuwa3e-10l-fbbea5 [NC,NE,R=302,L,QSA,E=BLOGREDIR:1]
+# sản phẩm nuoc-ngam-rua-thuc-pham-fuwa3e-big-size
+RewriteRule ^product/nuoc-ngam-rua-thuc-pham-fuwa3e-big-size(/.*)?$ https://tubutree.com/san-pham/nuoc-ngam-rua-thuc-pham-fuwa3e-3-8l-7ececb [NC,NE,R=302,L,QSA,E=BLOGREDIR:1]
+# sản phẩm nuoc-ngam-rua-thuc-pham-fuwa3e-size-nho
+RewriteRule ^product/nuoc-ngam-rua-thuc-pham-fuwa3e-size-nho(/.*)?$ https://tubutree.com/san-pham/nuoc-ngam-rua-thuc-pham-fuwa3e-1l-809601 [NC,NE,R=302,L,QSA,E=BLOGREDIR:1]
+# sản phẩm nuoc-rua-chen-fuwa3e-10l
+RewriteRule ^product/nuoc-rua-chen-fuwa3e-10l(/.*)?$ https://tubutree.com/san-pham/refill-nuoc-rua-chen-fuwa3e-10l-69f244 [NC,NE,R=302,L,QSA,E=BLOGREDIR:1]
+# sản phẩm nuoc-rua-chen-fuwa3e-sinh-hoc
+RewriteRule ^product/nuoc-rua-chen-fuwa3e-sinh-hoc(/.*)?$ https://tubutree.com/san-pham/nuoc-rua-chen-fuwa3e-3-8l-ef3979 [NC,NE,R=302,L,QSA,E=BLOGREDIR:1]
+# sản phẩm nuoc-rua-chen-fuwa3e-size-nho
+RewriteRule ^product/nuoc-rua-chen-fuwa3e-size-nho(/.*)?$ https://tubutree.com/san-pham/nuoc-rua-chen-fuwa3e-500ml-185d77 [NC,NE,R=302,L,QSA,E=BLOGREDIR:1]
+# sản phẩm nuoc-rua-tay-fuwa3e-big-size
+RewriteRule ^product/nuoc-rua-tay-fuwa3e-big-size(/.*)?$ https://tubutree.com/san-pham?q=nuoc+rua+tay+fuwa3e [NC,NE,R=302,L,QSA,E=BLOGREDIR:1]
+# sản phẩm nuoc-tay-bon-cau-huu-co-fuwa3e
+RewriteRule ^product/nuoc-tay-bon-cau-huu-co-fuwa3e(/.*)?$ https://tubutree.com/san-pham?q=bon+cau [NC,NE,R=302,L,QSA,E=BLOGREDIR:1]
+# sản phẩm nuoc-tay-trang-po-lang
+RewriteRule ^product/nuoc-tay-trang-po-lang(/.*)?$ https://tubutree.com/san-pham/nuoc-tay-trang-po-lang-300ml-97f185 [NC,NE,R=302,L,QSA,E=BLOGREDIR:1]
+# sản phẩm nuoc-tay-trang-thien-nhien-tu-sam-visante
+RewriteRule ^product/nuoc-tay-trang-thien-nhien-tu-sam-visante(/.*)?$ https://tubutree.com/san-pham/nuoc-tay-trang-visante-chiet-xuat-sam-thien-nhien-diu-nhe-250ml-97377b [NC,NE,R=302,L,QSA,E=BLOGREDIR:1]
+# sản phẩm nuoc-tuong-mat-hoa-dua-organic-sokfarm
+RewriteRule ^product/nuoc-tuong-mat-hoa-dua-organic-sokfarm(/.*)?$ https://tubutree.com/san-pham/nuoc-tuong-mat-hoa-dua-sokfarm-cham-034cc1 [NC,NE,R=302,L,QSA,E=BLOGREDIR:1]
+# sản phẩm nuoc-tuong-mat-hoa-dua-organic-sokfarm-1l
+RewriteRule ^product/nuoc-tuong-mat-hoa-dua-organic-sokfarm-1l(/.*)?$ https://tubutree.com/san-pham/nuoc-tuong-mat-hoa-dua-sokfarm-nau-2dc907 [NC,NE,R=302,L,QSA,E=BLOGREDIR:1]
+# sản phẩm nuoc-tuong-mat-hoa-dua-organic-sokfarm-5l
+RewriteRule ^product/nuoc-tuong-mat-hoa-dua-organic-sokfarm-5l(/.*)?$ https://tubutree.com/san-pham/nuoc-tuong-mat-hoa-dua-sokfarm-nau-2dc907 [NC,NE,R=302,L,QSA,E=BLOGREDIR:1]
+# sản phẩm nuoc-uong-dong-trung-ha-thao-hector-thao-moc
+RewriteRule ^product/nuoc-uong-dong-trung-ha-thao-hector-thao-moc(/.*)?$ https://tubutree.com/san-pham/nuoc-uong-dong-trung-ha-thao-hector-thao-moc-25ml-x-10-goi-boi-bo-co-the-tang-suc-de-khang-ea3d0e [NC,NE,R=302,L,QSA,E=BLOGREDIR:1]
+# sản phẩm nuoc-uong-sang-da-hector-white
+RewriteRule ^product/nuoc-uong-sang-da-hector-white(/.*)?$ https://tubutree.com/san-pham/nuoc-uong-sang-da-hector-white-collagen-dong-trung-ha-thao-50ml-x-10-lo-22ada5 [NC,NE,R=302,L,QSA,E=BLOGREDIR:1]
+# sản phẩm phan-lanh-khu-mui-po-lang-huong-thao
+RewriteRule ^product/phan-lanh-khu-mui-po-lang-huong-thao(/.*)?$ https://tubutree.com/san-pham?q=po+lang [NC,NE,R=302,L,QSA,E=BLOGREDIR:1]
+# sản phẩm socola-hoa-tan-uong-lien-choco-oke
+RewriteRule ^product/socola-hoa-tan-uong-lien-choco-oke(/.*)?$ https://tubutree.com/san-pham/socola-hoa-tan-uong-lien-choco-oke-4d912d [NC,NE,R=302,L,QSA,E=BLOGREDIR:1]
+# sản phẩm son-duong-moi-co-mau-bo-tuoi-po-lang
+RewriteRule ^product/son-duong-moi-co-mau-bo-tuoi-po-lang(/.*)?$ https://tubutree.com/san-pham/son-duong-co-mau-po-lang-a01-a03-a04-a05-ef066b [NC,NE,R=302,L,QSA,E=BLOGREDIR:1]
+# sản phẩm son-duong-moi-gac-tuoi-po-lang
+RewriteRule ^product/son-duong-moi-gac-tuoi-po-lang(/.*)?$ https://tubutree.com/san-pham/son-duong-gac-tuoi-a07-1c1b67 [NC,NE,R=302,L,QSA,E=BLOGREDIR:1]
+# sản phẩm son-duong-moi-khong-mau-bo-tuoi-po-lang
+RewriteRule ^product/son-duong-moi-khong-mau-bo-tuoi-po-lang(/.*)?$ https://tubutree.com/san-pham/son-duong-bo-tuoi-po-lang-a08-b6ae3f [NC,NE,R=302,L,QSA,E=BLOGREDIR:1]
+# sản phẩm sua-hat-gao-lut-nay-mam-bh-nong
+RewriteRule ^product/sua-hat-gao-lut-nay-mam-bh-nong(/.*)?$ https://tubutree.com/san-pham/sua-hat-gao-lut-nay-mam-bh-nong-lon-400g-e0cafb [NC,NE,R=302,L,QSA,E=BLOGREDIR:1]
+# sản phẩm sua-hat-gao-lut-nay-mam-thuan-chay-bh-nong
+RewriteRule ^product/sua-hat-gao-lut-nay-mam-thuan-chay-bh-nong(/.*)?$ https://tubutree.com/san-pham/sua-hat-gao-lut-nay-mam-bh-nong-khong-duong-400g-gom-18-loai-hat-thuan-chay-d149a9 [NC,NE,R=302,L,QSA,E=BLOGREDIR:1]
+# sản phẩm sua-rua-mat-tao-bot-rau-ma-po-lang
+RewriteRule ^product/sua-rua-mat-tao-bot-rau-ma-po-lang(/.*)?$ https://tubutree.com/san-pham/sua-rua-mat-tao-bot-po-lang-150ml-f15f0c [NC,NE,R=302,L,QSA,E=BLOGREDIR:1]
+# sản phẩm sua-rua-mat-tao-bot-tu-sam-visante
+RewriteRule ^product/sua-rua-mat-tao-bot-tu-sam-visante(/.*)?$ https://tubutree.com/san-pham/sua-rua-mat-tao-bot-visante-chiet-xuat-sam-lam-sach-diu-nhe-150ml-af8c13 [NC,NE,R=302,L,QSA,E=BLOGREDIR:1]
+# sản phẩm sua-tam-goi-ngua-rom-say-cho-be-sam-visante
+RewriteRule ^product/sua-tam-goi-ngua-rom-say-cho-be-sam-visante(/.*)?$ https://tubutree.com/san-pham?q=visante [NC,NE,R=302,L,QSA,E=BLOGREDIR:1]
+# sản phẩm sua-tam-ngua-mun-tu-sam-visante
+RewriteRule ^product/sua-tam-ngua-mun-tu-sam-visante(/.*)?$ https://tubutree.com/san-pham?q=visante [NC,NE,R=302,L,QSA,E=BLOGREDIR:1]
+# sản phẩm tam-goi-3in1-cho-nam-tu-sam-visante
+RewriteRule ^product/tam-goi-3in1-cho-nam-tu-sam-visante(/.*)?$ https://tubutree.com/san-pham?q=visante [NC,NE,R=302,L,QSA,E=BLOGREDIR:1]
+# sản phẩm tay-bon-cau-size-lon-10l
+RewriteRule ^product/tay-bon-cau-size-lon-10l(/.*)?$ https://tubutree.com/san-pham/refill-ve-sinh-bon-cau-fuwa3e-10l-9a032c [NC,NE,R=302,L,QSA,E=BLOGREDIR:1]
+# sản phẩm tay-te-bao-chet-da-dau-thao-duoc-visante
+RewriteRule ^product/tay-te-bao-chet-da-dau-thao-duoc-visante(/.*)?$ https://tubutree.com/san-pham/tay-te-bao-chet-da-dau-thao-duoc-visante-lam-sach-nhe-nhang-150g-4500ef [NC,NE,R=302,L,QSA,E=BLOGREDIR:1]
+# sản phẩm thanh-gao-lut-rong-bien-an-vat-bh-nong-180g
+RewriteRule ^product/thanh-gao-lut-rong-bien-an-vat-bh-nong-180g(/.*)?$ https://tubutree.com/san-pham/thanh-gao-lut-rong-bien-bh-nong-180g-da009b [NC,NE,R=302,L,QSA,E=BLOGREDIR:1]
+# sản phẩm tinh-dau-treo-xe-o-to-thien-nhienfuwa3e
+RewriteRule ^product/tinh-dau-treo-xe-o-to-thien-nhienfuwa3e(/.*)?$ https://tubutree.com/san-pham?q=o+to [NC,NE,R=302,L,QSA,E=BLOGREDIR:1]
+# sản phẩm to-yen-anbinest-diet-nhung-huou
+RewriteRule ^product/to-yen-anbinest-diet-nhung-huou(/.*)?$ https://tubutree.com/san-pham [NC,NE,R=302,L,QSA,E=BLOGREDIR:1]
+# sản phẩm to-yen-nhung-huou-anbinest-gold
+RewriteRule ^product/to-yen-nhung-huou-anbinest-gold(/.*)?$ https://tubutree.com/san-pham [NC,NE,R=302,L,QSA,E=BLOGREDIR:1]
+# sản phẩm to-yen-nhung-huou-anbinest-queen
+RewriteRule ^product/to-yen-nhung-huou-anbinest-queen(/.*)?$ https://tubutree.com/san-pham [NC,NE,R=302,L,QSA,E=BLOGREDIR:1]
+# sản phẩm tra-gao-lut-dong-trung-bh-nong
+RewriteRule ^product/tra-gao-lut-dong-trung-bh-nong(/.*)?$ https://tubutree.com/san-pham?q=tra+gao+lut [NC,NE,R=302,L,QSA,E=BLOGREDIR:1]
+# sản phẩm tra-gao-lut-ray-bh-nong
+RewriteRule ^product/tra-gao-lut-ray-bh-nong(/.*)?$ https://tubutree.com/san-pham/tra-gao-lut-ray-dau-den-bh-nong-500g-0d8278 [NC,NE,R=302,L,QSA,E=BLOGREDIR:1]
+# sản phẩm xit-duong-toc-thao-duoc-visante
+RewriteRule ^product/xit-duong-toc-thao-duoc-visante(/.*)?$ https://tubutree.com/san-pham/xit-duong-toc-visante-thao-duoc-chiet-xuat-sam-ngan-rung-toc-100ml-010849 [NC,NE,R=302,L,QSA,E=BLOGREDIR:1]
+# sản phẩm xit-lau-do-choi-pineboo-cho-be-500ml
+RewriteRule ^product/xit-lau-do-choi-pineboo-cho-be-500ml(/.*)?$ https://tubutree.com/san-pham?q=pineboo [NC,NE,R=302,L,QSA,E=BLOGREDIR:1]
+# sản phẩm xit-tram-cho-be-pineboo-150ml
+RewriteRule ^product/xit-tram-cho-be-pineboo-150ml(/.*)?$ https://tubutree.com/san-pham/xit-tram-cho-be-pineboo-150ml-b70d1d [NC,NE,R=302,L,QSA,E=BLOGREDIR:1]
+# sản phẩm xit-ve-sinh-noi-that
+RewriteRule ^product/xit-ve-sinh-noi-that(/.*)?$ https://tubutree.com/san-pham?q=noi+that [NC,NE,R=302,L,QSA,E=BLOGREDIR:1]
+# sản phẩm yen-nhung-huou-anbinest-kids
+RewriteRule ^product/yen-nhung-huou-anbinest-kids(/.*)?$ https://tubutree.com/san-pham [NC,NE,R=302,L,QSA,E=BLOGREDIR:1]
+# sản phẩm yen-nhung-huou-anbinest-king
+RewriteRule ^product/yen-nhung-huou-anbinest-king(/.*)?$ https://tubutree.com/san-pham [NC,NE,R=302,L,QSA,E=BLOGREDIR:1]
+# sản phẩm ngoài bảng: về kệ hàng
+RewriteRule ^product/[^/]+(/.*)?$ https://tubutree.com/san-pham [NC,NE,R=302,L,QSA,E=BLOGREDIR:1]
+# danh sách sản phẩm
+RewriteRule ^product/?$ https://tubutree.com/san-pham [NC,NE,R=302,L,QSA,E=BLOGREDIR:1]
+# danh mục chứa "pineboo"
+RewriteRule ^product-category/(?:.*/)?[^/]*pineboo[^/]*(/.*)?$ https://tubutree.com/san-pham?q=pineboo [NC,NE,R=302,L,QSA,E=BLOGREDIR:1]
+# danh mục chứa "fuwa3e"
+RewriteRule ^product-category/(?:.*/)?[^/]*fuwa3e[^/]*(/.*)?$ https://tubutree.com/san-pham?q=fuwa3e [NC,NE,R=302,L,QSA,E=BLOGREDIR:1]
+# danh mục chứa "fuwa"
+RewriteRule ^product-category/(?:.*/)?[^/]*fuwa[^/]*(/.*)?$ https://tubutree.com/san-pham?q=fuwa3e [NC,NE,R=302,L,QSA,E=BLOGREDIR:1]
+# danh mục chứa "po-lang"
+RewriteRule ^product-category/(?:.*/)?[^/]*po-lang[^/]*(/.*)?$ https://tubutree.com/san-pham?q=po+lang [NC,NE,R=302,L,QSA,E=BLOGREDIR:1]
+# danh mục chứa "polang"
+RewriteRule ^product-category/(?:.*/)?[^/]*polang[^/]*(/.*)?$ https://tubutree.com/san-pham?q=po+lang [NC,NE,R=302,L,QSA,E=BLOGREDIR:1]
+# danh mục chứa "visante"
+RewriteRule ^product-category/(?:.*/)?[^/]*visante[^/]*(/.*)?$ https://tubutree.com/san-pham?q=visante [NC,NE,R=302,L,QSA,E=BLOGREDIR:1]
+# danh mục chứa "hector"
+RewriteRule ^product-category/(?:.*/)?[^/]*hector[^/]*(/.*)?$ https://tubutree.com/san-pham?q=hector [NC,NE,R=302,L,QSA,E=BLOGREDIR:1]
+# danh mục chứa "sokfarm"
+RewriteRule ^product-category/(?:.*/)?[^/]*sokfarm[^/]*(/.*)?$ https://tubutree.com/san-pham?q=sokfarm [NC,NE,R=302,L,QSA,E=BLOGREDIR:1]
+# danh mục chứa "bh-nong"
+RewriteRule ^product-category/(?:.*/)?[^/]*bh-nong[^/]*(/.*)?$ https://tubutree.com/san-pham?q=bh+nong [NC,NE,R=302,L,QSA,E=BLOGREDIR:1]
+# danh mục khác: cả kệ hàng
+RewriteRule ^product-category(/.*)?$ https://tubutree.com/san-pham [NC,NE,R=302,L,QSA,E=BLOGREDIR:1]
+# thẻ sản phẩm
+RewriteRule ^product-tag(/.*)?$ https://tubutree.com/san-pham [NC,NE,R=302,L,QSA,E=BLOGREDIR:1]
+# phân trang kệ hàng
+RewriteRule ^(?:shop|cua-hang)/page/[0-9]+/?$ https://tubutree.com/san-pham [NC,NE,R=302,L,QSA,E=BLOGREDIR:1]
+# đường con khác của kệ hàng
+RewriteRule ^(?:shop|cua-hang)/.+$ https://tubutree.com/san-pham [NC,NE,R=302,L,QSA,E=BLOGREDIR:1]
+# trang /cart
+RewriteRule ^cart/?$ https://tubutree.com/gio-hang [NC,NE,R=302,L,QSD,E=BLOGREDIR:1]
+# trang /checkout
+RewriteRule ^checkout/?$ https://tubutree.com/thanh-toan [NC,NE,R=302,L,QSD,E=BLOGREDIR:1]
+# trang /cua-hang
+RewriteRule ^cua-hang/?$ https://tubutree.com/san-pham [NC,NE,R=302,L,QSA,E=BLOGREDIR:1]
+# trang /my-account
+RewriteRule ^my-account/?$ https://tubutree.com/tai-khoan [NC,NE,R=302,L,QSD,E=BLOGREDIR:1]
+# trang /my-account/edit-account
+RewriteRule ^my-account/edit-account/?$ https://tubutree.com/tai-khoan/ho-so [NC,NE,R=302,L,QSD,E=BLOGREDIR:1]
+# trang /my-account/edit-address
+RewriteRule ^my-account/edit-address/?$ https://tubutree.com/tai-khoan/dia-chi [NC,NE,R=302,L,QSD,E=BLOGREDIR:1]
+# trang /my-account/orders
+RewriteRule ^my-account/orders/?$ https://tubutree.com/tai-khoan/don-hang [NC,NE,R=302,L,QSD,E=BLOGREDIR:1]
+# trang /my-account/wishlist
+RewriteRule ^my-account/wishlist/?$ https://tubutree.com/tai-khoan/yeu-thich [NC,NE,R=302,L,QSD,E=BLOGREDIR:1]
+# trang /refill
+RewriteRule ^refill/?$ https://tubutree.com/doi-rac [NC,NE,R=302,L,QSA,E=BLOGREDIR:1]
+# trang /shop
+RewriteRule ^shop/?$ https://tubutree.com/san-pham [NC,NE,R=302,L,QSA,E=BLOGREDIR:1]
+# trang /track-order
+RewriteRule ^track-order/?$ https://tubutree.com/tai-khoan/don-hang [NC,NE,R=302,L,QSD,E=BLOGREDIR:1]
+# con của /my-account
+RewriteRule ^my-account/.+$ https://tubutree.com/tai-khoan [NC,NE,R=302,L,QSD,E=BLOGREDIR:1]
+# con của /checkout
+RewriteRule ^checkout/.+$ https://tubutree.com/thanh-toan [NC,NE,R=302,L,QSD,E=BLOGREDIR:1]
+# con của /track-order
+RewriteRule ^track-order/.+$ https://tubutree.com/tai-khoan/don-hang [NC,NE,R=302,L,QSD,E=BLOGREDIR:1]
+# con của /cart
+RewriteRule ^cart/.+$ https://tubutree.com/gio-hang [NC,NE,R=302,L,QSD,E=BLOGREDIR:1]
+# trang gio-hang của WordPress cũ
+RewriteRule ^gio-hang(/.*)?$ https://tubutree.com/gio-hang [NC,NE,R=302,L,QSD,E=BLOGREDIR:1]
+# trang thanh-toan của WordPress cũ
+RewriteRule ^thanh-toan(/.*)?$ https://tubutree.com/thanh-toan [NC,NE,R=302,L,QSD,E=BLOGREDIR:1]
+# trang tai-khoan của WordPress cũ
+RewriteRule ^tai-khoan(/.*)?$ https://tubutree.com/tai-khoan [NC,NE,R=302,L,QSD,E=BLOGREDIR:1]
+
+# WooCommerce thêm giỏ bằng /?add-to-cart=ID
+RewriteCond %{QUERY_STRING} (^|&)add-to-cart=
+RewriteRule ^$ https://tubutree.com/gio-hang [NE,R=302,L,QSA,E=BLOGREDIR:1]
+</IfModule>
+
+# Chỉ câu trả lời chuyển hướng của khối trên có Cache-Control; bọc IfModule để host thiếu mod_headers không bị lỗi 500.
+<IfModule mod_headers.c>
+Header always set Cache-Control "public, max-age=3600" env=BLOGREDIR
+</IfModule>

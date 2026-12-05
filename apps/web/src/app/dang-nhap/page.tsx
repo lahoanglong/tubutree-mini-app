@@ -21,6 +21,7 @@ import { formatPhoneDisplay } from '@/lib/phone-display';
 import { miniAppLink } from '@/lib/zalo-mini-app';
 import { QrCode } from '@/components/ui/qr-code';
 import { LoginSkeleton } from './login-skeleton';
+import { PhoneLoginForm } from './phone-login-form';
 import { EmailLoginForm } from './email-login-form';
 
 /** Link giữa câu chữ nhỏ: hộp chạm 44px là hộp thật của link (dòng chứa link cao theo), không phải đệm inline tràn sang dòng và đoạn kề,
@@ -38,6 +39,8 @@ function LoginInner() {
   const { status, startZaloLogin, startGoogleLogin, zaloLoginConfigured } = useAuth();
   const [error, setError] = useState<string | null>(null);
   const [redirecting, setRedirecting] = useState<Redirecting>(null);
+  // Thứ tự Zalo đầu: Email thu gọn thành liên kết, bấm mới mở form.
+  const [emailOpen, setEmailOpen] = useState(false);
   // Cùng cache với Trang chủ; lỗi hay thiếu số thì không hứa gì (không có số dự phòng), các nút đăng nhập vẫn dùng bình thường.
   const cfgQ = useQuery({ ...publicConfigQuery(coreHttp), staleTime: 5 * 60_000, retry: false });
   const cfg = cfgQ.data;
@@ -46,6 +49,10 @@ function LoginInner() {
   const emailOn = cfg?.emailLoginConfigured !== false;
   const googleOn = cfg?.googleLoginConfigured === true;
   const zaloOn = zaloLoginConfigured !== false && !zaloPending;
+  // Cờ loginZaloFirst chỉ có tác dụng khi Zalo sẵn sàng; Zalo chưa duyệt (zalo_unavailable=1) hay chưa cấu hình thì giữ Email là nút chính như cũ.
+  const zaloFirst = cfg?.loginZaloFirst === true && zaloOn;
+  // Form SĐT chỉ khi máy chủ báo đã sẵn sàng gửi mã VÀ cờ Zalo-first bật: tắt một trong hai thì DOM y như thứ tự Zalo-first không có SĐT.
+  const phoneOn = zaloFirst && cfg?.phoneLoginConfigured === true;
   const unavailable = !emailOn && !googleOn && !zaloOn;
   const supportQ = useQuery({
     queryKey: ['public-support'],
@@ -140,12 +147,39 @@ function LoginInner() {
               {ZALO_UNAVAILABLE_NOTICE}
             </p>
           )}
-          {emailOn && (
+          {zaloFirst && (
+            <div className="mt-8 flex w-full flex-col gap-3">
+              <button type="button" onClick={() => void leaveFor('zalo', startZaloLogin)} disabled={redirecting !== null} className={`${ui.btnPrimary} w-full`}>
+                {redirecting === 'zalo' ? 'Đang chuyển tới Zalo…' : 'Đăng nhập với Zalo'}
+              </button>
+              {phoneOn && (
+                <div className="w-full rounded-card border border-stone-200 p-3">
+                  <PhoneLoginForm onStart={trackStart} onLoggedIn={onEmailLoggedIn} captchaSiteKey={cfg?.turnstileSiteKey ?? null} />
+                </div>
+              )}
+              {googleOn && (
+                <button type="button" onClick={() => void leaveFor('google', startGoogleLogin)} disabled={redirecting !== null} className={`${ui.btnSecondary} w-full`}>
+                  {redirecting === 'google' ? 'Đang chuyển tới Google…' : 'Đăng nhập với Google'}
+                </button>
+              )}
+              {emailOn &&
+                (emailOpen ? (
+                  <div className="mt-2 w-full">
+                    <EmailLoginForm onStart={trackStart} onLoggedIn={onEmailLoggedIn} captchaSiteKey={cfg?.turnstileSiteKey ?? null} />
+                  </div>
+                ) : (
+                  <button type="button" onClick={() => setEmailOpen(true)} className={`${INLINE_LINK} self-center`}>
+                    Dùng email
+                  </button>
+                ))}
+            </div>
+          )}
+          {!zaloFirst && emailOn && (
             <div className="mt-6 w-full">
               <EmailLoginForm onStart={trackStart} onLoggedIn={onEmailLoggedIn} captchaSiteKey={cfg?.turnstileSiteKey ?? null} />
             </div>
           )}
-          {(zaloOn || googleOn) && (
+          {!zaloFirst && (zaloOn || googleOn) && (
             <>
               {emailOn && (
                 <div className="mt-5 flex w-full items-center gap-3 text-xs text-stone-600">
@@ -168,6 +202,7 @@ function LoginInner() {
               </div>
             </>
           )}
+
 
           {error && (
             <p role="alert" className={`mt-4 ${ui.error}`}>

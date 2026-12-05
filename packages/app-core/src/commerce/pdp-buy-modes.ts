@@ -18,6 +18,8 @@ export interface PdpBuyModeOption {
 export interface PdpBuyModesInput {
   /** Thẻ gói Refill (`pdpRefillOffer`); null khi chai chưa ghép gói, gói hết hàng hay gian hàng chưa nhận đơn. */
   refill: Pick<PdpRefillOfferView, 'comparison' | 'pack'> | null;
+  /** Cờ `catalog.refill_variant_ui_enabled`: gói Refill đã là chip ở hàng chọn phân loại nên dải bỏ mục "Túi/Can Refill" (liên kết sang trang gói do nơi đặt tự giữ). Không đặt thì như cũ. */
+  hideRefill?: boolean;
   /** Đặt định kỳ dùng được cho phân loại đang chọn (còn hàng, không phải hàng chỉ bán giá lẻ). */
   subscribe: boolean;
   /** `subscribePct` của cấu hình; null thì nút không nêu số. */
@@ -31,7 +33,7 @@ function option(key: PdpBuyModeKey, label: string, tag: string | null): PdpBuyMo
 /** Các nút của dải; null khi chỉ có "Mua lẻ" (không vẽ dải: một lựa chọn thì không phải chọn). */
 export function pdpBuyModes(input: PdpBuyModesInput): PdpBuyModeOption[] | null {
   const modes: PdpBuyModeOption[] = [option('retail', fillCopy('pdp.modeRetail'), null)];
-  if (input.refill) {
+  if (input.refill && !input.hideRefill) {
     const pct = input.refill.comparison?.savedPct;
     modes.push(
       option(

@@ -497,3 +497,29 @@ describe('VariationSheet web: phân loại không có tên (86/154 phân loại 
     expect(stockLine().textContent).toBe('Gói 80 tờ · Còn hàng');
   });
 });
+
+describe('VariationSheet web: chip Refill cùng lưới (W301b, cờ catalog.refill_variant_ui_enabled)', () => {
+  const chipBtn = () => byText(dialog(), 'button', /Túi Refill 10L/) as HTMLButtonElement | null;
+
+  it('không truyền refillChip: lưới y như bản Mini App, không chip Refill', () => {
+    mountSheet();
+    expect(chipBtn()).toBeNull();
+  });
+
+  it('có refillChip: chip nằm trong lưới Phân loại; bấm thì gọi onPick với phân loại chai đang chọn trong bảng (không phải phân loại lúc mở)', () => {
+    const onPick = vi.fn();
+    mountSheet({ refillChip: { label: 'Túi Refill 10L', price: 890_000, onPick } });
+    expect(dialog().querySelector('[role="group"][aria-label="Phân loại"]')!.contains(chipBtn())).toBe(true);
+    click(byText(dialog(), 'button', /Gói 40 tờ/));
+    click(chipBtn());
+    expect(onPick).toHaveBeenCalledTimes(1);
+    expect(onPick).toHaveBeenCalledWith('v3');
+  });
+
+  it('đang gửi yêu cầu (busy): bấm chip không làm gì', () => {
+    const onPick = vi.fn();
+    mountSheet({ busy: true, refillChip: { label: 'Túi Refill 10L', price: 890_000, onPick } });
+    click(chipBtn());
+    expect(onPick).not.toHaveBeenCalled();
+  });
+});

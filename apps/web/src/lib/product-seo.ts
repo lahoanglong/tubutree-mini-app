@@ -87,6 +87,27 @@ const OWN_BRAND_SUFFIX = new RegExp(`\\s*[|—–-]\\s*${BRAND_NAME}\\s*$`, 'i')
 const GENUINE = 'chính hãng';
 /** Tiêu đề hay mô tả đã có chữ "chính hãng" (cả dạng không dấu, cả chữ ghép dấu kiểu NFD từ nguồn nhập ngoài) thì không nối thêm. */
 const hasGenuine = (s: string): boolean => /chính hãng|chinh hang/i.test(s.normalize('NFC'));
+
+/** Cờ `seo.hide_genuine_claim` (mặc định tắt = như cũ): bật thì mọi tiêu đề và mô tả meta của sản phẩm/thương hiệu không còn chữ "chính hãng". */
+export interface SeoClaimOptions {
+  hideGenuineClaim?: boolean;
+}
+
+/** Bỏ mọi chữ "chính hãng" (và dạng không dấu) kèm khoảng trắng đứng trước, rồi gọn lại khoảng trắng và dấu câu bị hở. "Hàng chính hãng tại X" → "Hàng tại X". */
+function stripGenuine(text: string): string {
+  // "không chính hãng" (cảnh báo hàng giả) không phải lời hứa nên giữ nguyên. Chữ không có lời hứa thì trả đúng bản gốc, không chỉnh gì khác.
+  const claim = /\s*(?<!(?:không|khong)\s+(?:phải\s+)?)(?:chính\s+hãng|chinh\s+hang)/giu;
+  const nfc = text.normalize('NFC');
+  if (!claim.test(nfc)) return text;
+  return nfc
+    .replace(claim, '')
+    .replace(/\(\s*\)|\[\s*\]/g, '')
+    .replace(/\s+([,.;:!?…])/g, '$1')
+    .replace(/[ \t]{2,}/g, ' ')
+    .replace(/^[\s,.;:—–-]+/, '')
+    .replace(/[\s,;:—–-]+$/, '')
+    .trim();
+}
 /**
  * Tiêu đề (chưa gồm " — Tubu Tree", 12 ký tự) dài tối đa bao nhiêu thì còn chỗ nối " chính hãng" mà cả <title> không quá 65 ký tự, mức Google
  * thường hiện đủ ở kết quả tìm kiếm. Tên dài hơn thì giữ nguyên tên: tên và công dụng quan trọng hơn chữ "chính hãng".
@@ -136,7 +157,7 @@ const isCutOffTitle = (t: string | null | undefined): boolean => {
  * cắt an toàn nếu vượt trần); không thì dựng từ tên + nhãn, không lặp tên nhãn khi tên đã có hoặc nhãn là Tubu Tree. Hàng Tubu Tree tự bán thì
  * nối " chính hãng" khi còn chỗ và tiêu đề chưa có chữ đó.
  */
-export function productTitle(p: Pick<ProductDetail, 'name' | 'brand'> & Partial<SellerInfo> & ApprovedSeo): string {
+export function productTitle(p: Pick<ProductDetail, 'name' | 'brand'> & Partial<SellerInfo> & ApprovedSeo, opts: SeoClaimOptions = {}): string {
   const approved = isCutOffTitle(p.metaTitle) ? undefined : p.metaTitle?.trim();
   const brand = p.brand?.trim();
   let core: string;
@@ -145,6 +166,7 @@ export function productTitle(p: Pick<ProductDetail, 'name' | 'brand'> & Partial<
   } else {
     core = !isOwnBrand(brand) && !containsWord(p.name, brand!) ? `${p.name} — ${brand}` : p.name;
   }
+  if (opts.hideGenuineClaim) return stripGenuine(core) || core;
   if (!tubuSells(p) || hasGenuine(core) || core.endsWith('…') || core.length > GENUINE_TITLE_MAX) return core;
   return `${core} ${GENUINE}`;
 }
@@ -168,8 +190,15 @@ function appendSentence(text: string, tail: string, max: number): string {
 }
 
 /** Mô tả quá ngắn của hàng Tubu Tree tự bán: bỏ câu "Mua tại Tubu Tree." cũ rồi nối câu nơi bán. Hàng khác giữ nguyên mô tả. */
-function withShopSentence(text: string, max: number, promise: boolean): string {
+function withShopSentence(text: string, max: number, promise: boolean, hideGenuine = false): string {
   const flat = text.replace(/\s+/g, ' ').trim();
+  if (hideGenuine) {
+    // Cờ bật: không hứa "chính hãng"; câu nơi bán vẫn nối như hàng đối tác (không có chữ đó).
+    const clean = stripGenuine(flat);
+    if (!promise || clean.length >= META_DESCRIPTION_MIN) return clean;
+    const joined = appendSentence(clean.replace(SHOP_SENTENCE, '$1').trim(), 'Mua tại Tubu Tree, giao nhanh toàn quốc.', max);
+    return joined === clean.replace(SHOP_SENTENCE, '$1').trim() ? clean : joined;
+  }
   if (!promise || flat.length >= META_DESCRIPTION_MIN) return flat;
   const core = flat.replace(SHOP_SENTENCE, '$1').trim();
   const tail = hasGenuine(core) ? 'Mua tại Tubu Tree, giao nhanh toàn quốc.' : `Hàng ${GENUINE} tại Tubu Tree, giao nhanh toàn quốc.`;
@@ -201,9 +230,9 @@ function baseDescription(p: DescribedProduct): [text: string, max: number] {
 }
 
 /** Mô tả meta: mô tả gốc (`baseDescription`); hàng Tubu Tree tự bán mà mô tả dưới 120 ký tự thì nối câu nơi bán (`withShopSentence`). */
-export function productMetaDescription(p: DescribedProduct): string {
+export function productMetaDescription(p: DescribedProduct, opts: SeoClaimOptions = {}): string {
   const [text, max] = baseDescription(p);
-  return withShopSentence(text, max, tubuSells(p));
+  return withShopSentence(text, max, tubuSells(p), opts.hideGenuineClaim === true);
 }
 
 const SHARE_CARD_MAX = 200;
@@ -238,11 +267,16 @@ export function productAvailability(p: Pick<ProductDetail, 'variations' | 'fulfi
  * Mô tả meta của trang thương hiệu: khẩu hiệu, rồi câu giới thiệu, cuối cùng dựng từ tên (+ xuất xứ nếu có). Bản ngắn dưới 120 ký tự (khẩu hiệu
  * thường chỉ vài chữ) thì nối câu mời mua tại Tubu Tree khi vừa 160 ký tự; chữ "chính hãng" chỉ có khi thương hiệu đã được xác minh.
  */
-export function brandMetaDescription(b: { name: string; tagline?: string | null; story?: string | null; origin?: string | null; isVerified?: boolean }): string {
+export function brandMetaDescription(b: { name: string; tagline?: string | null; story?: string | null; origin?: string | null; isVerified?: boolean }, opts: SeoClaimOptions = {}): string {
+  const out = brandMetaDescriptionRaw(b, opts.hideGenuineClaim === true);
+  return opts.hideGenuineClaim ? stripGenuine(out) || out : out;
+}
+
+function brandMetaDescriptionRaw(b: { name: string; tagline?: string | null; story?: string | null; origin?: string | null; isVerified?: boolean }, hide: boolean): string {
   const tagline = plainText(b.tagline);
   const story = plainText(b.story);
   const origin = b.origin?.trim();
-  const tail = `Mua sản phẩm ${b.name}${b.isVerified ? ` ${GENUINE}` : ''} tại Tubu Tree, giao nhanh toàn quốc.`;
+  const tail = `Mua sản phẩm ${b.name}${b.isVerified && !hide ? ` ${GENUINE}` : ''} tại Tubu Tree, giao nhanh toàn quốc.`;
   // Câu giới thiệu chỉ nói "trên Tubu Tree" khi không có câu nối (câu nối đã có tên Tubu Tree).
   const short = trimAtWord(tagline || (story ? `${b.name}: ${story}` : `${b.name}${origin ? ` đến từ ${origin}` : ''} — thương hiệu sống xanh.`));
   const joined = appendSentence(short, tail, META_DESCRIPTION_MAX);

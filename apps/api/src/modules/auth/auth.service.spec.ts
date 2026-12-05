@@ -317,6 +317,33 @@ describe('AuthService.loginWithZaloMiniApp (phone)', () => {
   });
 });
 
+describe('AuthService.loginWithZaloMiniApp: W319b không gộp vào tài khoản OTP', () => {
+  it('byPhone là tài khoản OTP (zaloId null, phoneVerifiedAt có) → KHÔNG gắn zaloId, KHÔNG cấp token cho nó; tạo tài khoản Zalo riêng không mang SĐT', async () => {
+    const update = jest.fn();
+    const created = { ...USER, id: 'zalo-new', zaloId: 'z-old-owner', phone: null };
+    const create = jest.fn().mockResolvedValue(created);
+    const findUnique = jest.fn(async (a: { where: { zaloId?: string; phone?: string } }) => {
+      if (a.where.zaloId) return null;
+      return { id: 'otp1', phone: '0901234567', zaloId: null, fullName: 'OTP', phoneVerifiedAt: new Date('2026-12-01') };
+    });
+    const prisma = { refreshToken: { create: jest.fn().mockResolvedValue({}) }, user: { findUnique, update, create, updateMany: jest.fn() }, welcomeVoucher: {} } as unknown as PrismaService;
+    const jwt = { signAsync: jest.fn().mockResolvedValue('access-jwt') } as unknown as JwtService;
+    const config = { get: (k: string) => configValues[k] } as unknown as ConfigService<never, true>;
+    const zalo = { getUserInfo: jest.fn().mockResolvedValue({ zaloId: 'z-old-owner', name: 'Chủ cũ' }), resolvePhoneNumber: jest.fn().mockResolvedValue('0901234567') } as unknown as ZaloService;
+    const svc = new AuthService(prisma, jwt, config, zalo, mkRbac());
+    jest.spyOn(svc as never, 'grantWelcomeVoucher' as never).mockResolvedValue(undefined as never);
+    jest.spyOn(svc as never, 'generateReferralCode' as never).mockResolvedValue('RC1' as never);
+    jest.spyOn(svc as never, 'resolveReferrerId' as never).mockResolvedValue(null as never);
+
+    const r = await svc.loginWithZaloMiniApp('code', 'at', 'ptoken');
+
+    expect(update).not.toHaveBeenCalled();
+    expect(create).toHaveBeenCalledTimes(1);
+    expect(create.mock.calls[0][0].data.phone).toBeUndefined();
+    expect(r.user.id).toBe('zalo-new');
+  });
+});
+
 describe('AuthService.loginWithZaloMiniApp: mốc xác minh SĐT (phoneVerifiedAt) cho điểm đơn chat', () => {
   function mk(existing: Record<string, unknown> | null, owner: Record<string, unknown> | null, zaloPhone: string | null, grant: Record<string, unknown> | null = null) {
     let currentOwner = owner;
@@ -935,6 +962,23 @@ describe('AuthService.ensurePhoneForCurrentUser (A7-01: không bao giờ âm th�
 
       expect(res.user.id).toBe('web1');
       expect(fixture.state.users.get('web1')!.zaloId).toBe('z-brand-new');
+    });
+
+    it('W319b: SĐT trùng nhưng target đã xác minh SĐT bằng OTP (zaloId null, phoneVerifiedAt có) → KHÔNG gộp, khách nâng cấp tại chỗ, target giữ nguyên', async () => {
+      const otpTarget = { ...TARGET, id: 'otp1', zaloId: null, phone: '0944444444', phoneVerifiedAt: new Date('2026-12-01') };
+      const fixture = makeGuestMergeFixture({ guest: GUEST, target: otpTarget });
+      const zalo = {
+        getUserInfo: jest.fn().mockResolvedValue({ zaloId: 'z-old-owner', name: 'Chủ cũ' }),
+        resolvePhoneNumber: jest.fn().mockResolvedValue('0944444444'),
+      };
+      const svc = makeEnsurePhoneSvc(fixture, zalo);
+
+      const res = await svc.ensurePhoneForCurrentUser('guest1', 'code', 'at', 'ptoken');
+
+      expect(res.user.id).toBe('guest1');
+      expect(fixture.state.users.get('otp1')!.zaloId).toBeNull();
+      expect(fixture.state.users.get('otp1')!.phone).toBe('0944444444');
+      expect(fixture.state.users.get('guest1')!.phone ?? null).toBeNull();
     });
 
     it('dòng khách cũ vừa được /auth/guest đổi sang khoá băm giữa lúc đọc và lúc khoá → vẫn gộp, không bỏ lại điểm trên dòng khách', async () => {

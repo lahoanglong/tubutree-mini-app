@@ -2,6 +2,7 @@
 
 import { useState, type ReactNode } from 'react';
 import { ABOUT_MISSION } from '@tubutree/app-core/client-copy';
+import { bctBadgeView } from '@tubutree/app-core/bct-badge';
 import Link from 'next/link';
 import { useQuery } from '@tanstack/react-query';
 import { ChevronDown, ChevronRight, TreePine } from 'lucide-react';
@@ -17,6 +18,7 @@ import { formatPhoneDisplay } from '@/lib/phone-display';
 import { platformBridge } from '@/lib/platform-bridge';
 import { usePressLock } from '@/lib/use-press-lock';
 import { PAGE_WIDE } from '@/lib/page-frame';
+import { footerCompanyLine, isBctNoticeUrl } from '@/lib/legal';
 
 const ALL_CATS = 'Tất cả';
 const FAQ_SKELETON_ROWS = 4;
@@ -66,6 +68,7 @@ export function AboutView({ initialFaqs, initialConfig, initialSupport }: { init
               <ChevronRight className="h-4 w-4 text-stone-500" aria-hidden="true" />
             </Link>
           ))}
+          <CompanyNote initialConfig={initialConfig} />
         </Section>
       </div>
     </main>
@@ -159,6 +162,31 @@ function OaChatButton() {
     <button type="button" onClick={press} aria-busy={busy || undefined} aria-disabled={busy || undefined} className={ui.btnSecondary}>
       Nhắn Zalo OA
     </button>
+  );
+}
+
+/** Đơn vị vận hành dưới khối chính sách, cùng chữ với chân trang và trang Về Tubu Tree của Mini App; huy hiệu chỉ hiện khi link là link thật của Hệ thống quản lý hoạt động TMĐT. */
+function CompanyNote({ initialConfig }: { initialConfig?: PublicConfig }) {
+  const configQ = useQuery({ ...publicConfigQuery(coreHttp), staleTime: STALE_MS, initialData: initialConfig });
+  const company = configQ.data?.company;
+  const line = footerCompanyLine(company);
+  const bct = company?.bctNoticeUrl;
+  const bctUrl = isBctNoticeUrl(bct) ? bct : null;
+  const badge = bctBadgeView(company);
+  if (!line && !bctUrl) return null;
+  return (
+    <div data-testid="about-company" className="mt-3 border-t border-stone-200 pt-3">
+      {line && <p className="text-xs leading-relaxed text-stone-600 [text-wrap:pretty]">{line}</p>}
+      {bctUrl && (
+        <a href={bctUrl} target="_blank" rel="noopener noreferrer" data-testid="about-bct-badge" className="mt-1 inline-flex min-h-11 items-center text-xs font-semibold text-forest-700 underline">
+          {badge.imageUrl && (
+            // eslint-disable-next-line @next/next/no-img-element -- ảnh huy hiệu do chủ cấu hình, tên miền gov.vn hoặc trong site; kích thước cố định
+            <img src={badge.imageUrl} alt="" width={96} height={36} className="mr-2 h-9 w-auto" data-testid="about-bct-badge-image" />
+          )}
+          {badge.label}
+        </a>
+      )}
+    </div>
   );
 }
 

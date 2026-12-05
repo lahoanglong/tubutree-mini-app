@@ -35,7 +35,7 @@ ${operator(support, vars)}
 ## 3. Đặt hàng và thanh toán
 
 - Đơn hàng được xác nhận khi bạn nhận được thông báo xác nhận từ Tubu Tree. Chúng tôi có thể từ chối hoặc huỷ đơn khi hết hàng, sai giá rõ ràng hoặc có dấu hiệu gian lận, và hoàn lại số tiền bạn đã trả.
-- Giá hiển thị là giá bán lẻ đã gồm thuế (nếu có), chưa gồm phí vận chuyển. Phí vận chuyển được hiển thị trước khi bạn bấm đặt hàng.
+- Giá hiển thị là giá bán lẻ bằng đồng Việt Nam. Phí vận chuyển hiện riêng, và tổng số tiền bạn phải trả hiện ở bước thanh toán, trước khi bạn bấm đặt hàng.
 - Các cách thanh toán: thanh toán khi nhận hàng (COD), chuyển khoản ngân hàng (quét mã QR) và Ví Tubu. Cách khả dụng có thể khác nhau theo từng đơn và được hiển thị ở bước thanh toán.
 - Với chuyển khoản, vui lòng ghi đúng nội dung chuyển khoản được hiển thị để đơn được ghi nhận nhanh.
 - Chi tiết hình thức thanh toán, hoàn tiền và bảo mật giao dịch xem tại [Chính sách và hình thức thanh toán](/chinh-sach/thanh-toan).
@@ -70,11 +70,15 @@ Chúng tôi cố gắng để dịch vụ hoạt động ổn định nhưng kh�
 
 Chúng tôi có thể cập nhật điều khoản và sẽ đăng bản mới tại trang này. Việc bạn tiếp tục sử dụng dịch vụ sau khi bản mới có hiệu lực được hiểu là bạn đồng ý với thay đổi.
 
-## 11. Luật áp dụng và giải quyết tranh chấp
+## 11. Khiếu nại
 
-Điều khoản này tuân theo pháp luật Việt Nam. Khi có tranh chấp, hai bên ưu tiên thương lượng; nếu không đạt được thoả thuận, tranh chấp được giải quyết tại Toà án có thẩm quyền theo quy định pháp luật.
+Khiếu nại gửi qua hotline hoặc email ở mục Liên hệ bên dưới, kèm mã đơn và mô tả vấn đề. Khiếu nại được tiếp nhận và phản hồi, thời gian xử lý dự kiến được báo ngay khi tiếp nhận. Nếu hai bên không tự thoả thuận được, có thể nhờ tổ chức bảo vệ người tiêu dùng hoặc cơ quan quản lý nhà nước hỗ trợ.
 
-## 12. Liên hệ
+## 12. Luật áp dụng và giải quyết tranh chấp
+
+Điều khoản này tuân theo pháp luật Việt Nam, gồm Luật Thương mại điện tử 2025 (số 122/2025/QH15) và Nghị định 248/2026/NĐ-CP. Khi có tranh chấp, hai bên ưu tiên thương lượng; nếu không đạt được thoả thuận, tranh chấp được giải quyết tại Toà án có thẩm quyền theo quy định pháp luật.
+
+## 13. Liên hệ
 
 Mọi thắc mắc về điều khoản này, vui lòng liên hệ hotline ${support.hotline} hoặc email ${support.email}.`;
 }
@@ -82,7 +86,7 @@ Mọi thắc mắc về điều khoản này, vui lòng liên hệ hotline ${sup
 function baoMat(vars: LegalVars, support: LegalSupport): string {
   return `## 1. Phạm vi
 
-Chính sách này giải thích cách ${companyName(vars)} ("Tubu Tree") thu thập, sử dụng, chia sẻ và bảo vệ thông tin cá nhân của bạn khi dùng website và mini app Zalo của Tubu Tree. Chính sách được xây dựng theo quy định về bảo vệ thông tin cá nhân trong thương mại điện tử tại Nghị định 52/2013/NĐ-CP, Nghị định 85/2021/NĐ-CP và các văn bản sửa đổi, bổ sung, thay thế, cùng pháp luật về bảo vệ dữ liệu cá nhân.
+Chính sách này giải thích cách ${companyName(vars)} ("Tubu Tree") thu thập, sử dụng, chia sẻ và bảo vệ thông tin cá nhân của bạn khi dùng website và mini app Zalo của Tubu Tree. Chính sách được xây dựng theo quy định về bảo vệ thông tin cá nhân trong thương mại điện tử tại Luật Thương mại điện tử 2025 (số 122/2025/QH15), Nghị định 248/2026/NĐ-CP và các văn bản sửa đổi, bổ sung, thay thế, cùng pháp luật về bảo vệ dữ liệu cá nhân.
 
 ${operator(support, vars)}
 
@@ -121,7 +125,7 @@ Chúng tôi áp dụng các biện pháp kỹ thuật và quản lý hợp lý n
 
 ## 7. Quyền của bạn
 
-Theo quy định về bảo vệ dữ liệu cá nhân (Nghị định 13/2023/NĐ-CP), bạn có quyền được biết, đồng ý hoặc rút lại sự đồng ý, truy cập, chỉnh sửa, yêu cầu xoá dữ liệu và khiếu nại. Bạn có thể tự sửa họ tên trong mục Tài khoản. Muốn đổi số điện thoại hoặc thực hiện các quyền còn lại, vui lòng gửi yêu cầu cho chúng tôi qua thông tin liên hệ bên dưới.
+Theo pháp luật về bảo vệ dữ liệu cá nhân (Luật Bảo vệ dữ liệu cá nhân 2025, số 91/2025/QH15), bạn có quyền được biết, đồng ý hoặc rút lại sự đồng ý, truy cập, chỉnh sửa, yêu cầu xoá dữ liệu và khiếu nại. Bạn có thể tự sửa họ tên trong mục Tài khoản. Muốn đổi số điện thoại hoặc thực hiện các quyền còn lại, vui lòng gửi yêu cầu cho chúng tôi qua thông tin liên hệ bên dưới.
 
 ## 8. Cookie và công nghệ tương tự
 

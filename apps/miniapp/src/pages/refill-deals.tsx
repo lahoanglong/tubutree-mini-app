@@ -18,6 +18,9 @@ import { trackEvent } from '../services/analytics';
 import { getLoadErrorMessage } from '../services/api';
 import { coreHttp } from '../services/core-http';
 import { haptic } from '../utils/haptic';
+import { formatVnd } from '../utils/format';
+import { usePublicConfig } from '../hooks/use-public-config';
+import { refillVariantUiOn } from '@tubutree/app-core/refill/refill-api';
 
 const RepurchaseDueCard = lazy(() => import('../components/refill/repurchase-due-card'));
 
@@ -81,6 +84,8 @@ function RefillDealsFaq() {
 export default function RefillDealsPage() {
   const navigate = useNavigate();
   const goSmart = useSmartNavigate();
+  // Hàng gọn (một dòng + "+ Thêm") sau cờ `catalog.refill_variant_ui_enabled`; cờ tắt hay cấu hình chưa về thì thẻ đầy đủ như trước.
+  const compact = refillVariantUiOn(usePublicConfig());
   const query = refillLandingQuery(coreHttp);
   const q = useQuery(query);
   const rows = refillLandingRows(q.data);
@@ -122,18 +127,21 @@ export default function RefillDealsPage() {
               <ul style={LIST}>
                 {rows.map((row, i) => (
                   <li key={row.key} data-refill-row={i} data-testid="refill-landing-row" style={{ minWidth: 0 }}>
-                    <Text
-                      variant="caption"
-                      tone="secondary"
-                      as="p"
-                      data-testid="refill-landing-bottle"
-                      style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}
-                    >
-                      {refillLandingBottleCaption(row)}
-                    </Text>
+                    {!compact && (
+                      <Text
+                        variant="caption"
+                        tone="secondary"
+                        as="p"
+                        data-testid="refill-landing-bottle"
+                        style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}
+                      >
+                        {refillLandingBottleCaption(row)}
+                      </Text>
+                    )}
                     <PdpRefillOffer
                       view={row.view}
                       surface="landing"
+                      compactLine={compact ? { bottle: refillLandingBottleCaption(row), price: formatVnd(row.view.price) } : undefined}
                       busy={busy === row.view.variationId}
                       blocked={busy !== null && busy !== row.view.variationId}
                       onAdd={(v) => void refill.add(v, addButtonOf(i))}

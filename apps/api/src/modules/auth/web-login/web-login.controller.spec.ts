@@ -36,7 +36,7 @@ function setup(opts: { googleOn?: boolean; env?: Record<string, unknown> } = {})
   };
   const env: Record<string, unknown> = { NODE_ENV: 'production', CORS_ORIGINS: 'https://tubutree.com,https://app.tubutree.com', JWT_REFRESH_TTL_DAYS: 30, ...opts.env };
   const config = { get: (k: string) => env[k] };
-  const c = new WebLoginController(auth as never, otp as never, google as never, config as never);
+  const c = new WebLoginController(auth as never, otp as never, {} as never, google as never, config as never);
   return { c, auth, otp, google };
 }
 

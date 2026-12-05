@@ -1,3 +1,4 @@
+import { toPublicProductDetail, withoutStoryRightsNotes } from './catalog-public';
 import { CatalogController } from './catalog.controller';
 import type { CatalogService } from './catalog.service';
 
@@ -107,5 +108,42 @@ describe('GET /products/:slug — ecoFacts', () => {
     expect(on.ecoFacts).toEqual(facts);
     const off = (await new CatalogController({ getBySlug: jest.fn().mockResolvedValue(base) } as unknown as CatalogService).detail('s')) as Record<string, unknown>;
     expect(off).not.toHaveProperty('ecoFacts');
+  });
+});
+
+describe('storyConfig công khai: ghi chú quyền dùng không ra khách', () => {
+  const v2 = {
+    version: 2,
+    enabled: true,
+    scenes: [
+      { kind: 'process_timeline', steps: [{ title: 'Ép', body: '', source: { kind: 'document', url: 'https://x.vn/a.pdf', rightsNote: 'Hợp đồng số 12' } }] },
+      { kind: 'usage_steps', steps: [{ title: 'Lắc', body: '', source: { kind: 'packaging_image', url: 'https://x.vn/b.jpg', rightsNote: 'Nhãn cho phép' } }] },
+      { kind: 'brand_origin', show: ['story'] },
+    ],
+  };
+
+  it('bỏ rightsNote ở mọi bước, giữ phần còn lại', () => {
+    const out = withoutStoryRightsNotes(v2);
+    expect(JSON.stringify(out)).not.toMatch(/rightsNote|Hợp đồng|Nhãn cho phép/);
+    expect(out).toMatchObject({ version: 2, scenes: [{ steps: [{ title: 'Ép', source: { kind: 'document', url: 'https://x.vn/a.pdf' } }] }, { kind: 'usage_steps' }, { kind: 'brand_origin', show: ['story'] }] });
+  });
+
+  it('không sửa đối tượng gốc', () => {
+    withoutStoryRightsNotes(v2);
+    expect(JSON.stringify(v2)).toContain('Hợp đồng số 12');
+  });
+
+  it('v1, null và giá trị lạ đi qua nguyên vẹn (cùng tham chiếu)', () => {
+    const v1 = { version: 1, enabled: true, scenes: [{ kind: 'variant_arc', items: [] }] };
+    expect(withoutStoryRightsNotes(v1)).toBe(v1);
+    expect(withoutStoryRightsNotes(null)).toBeNull();
+    expect(withoutStoryRightsNotes('x')).toBe('x');
+  });
+
+  it('toPublicProductDetail áp bộ lọc; sản phẩm không có storyConfig không thêm khoá', () => {
+    expect(JSON.stringify(toPublicProductDetail({ id: 'p', storyConfig: v2 }))).not.toContain('rightsNote');
+    expect('storyConfig' in toPublicProductDetail({ id: 'p' })).toBe(false);
+    const v1 = { version: 1, enabled: true, scenes: [] };
+    expect(toPublicProductDetail({ id: 'p', storyConfig: v1 }).storyConfig).toBe(v1);
   });
 });

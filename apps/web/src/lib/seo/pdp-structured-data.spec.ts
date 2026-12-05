@@ -7,7 +7,7 @@ import { shownProductQuestions } from '@tubutree/app-core/api/product-questions'
 import { checkProductJsonLd } from './rich-results-check';
 import { pdpCategoryCrumbs, pdpCrumbs, pdpJsonLd, vnDateOf } from './pdp-structured-data';
 
-const URL = 'https://app.tubutree.com/san-pham/dau-goi';
+const URL = 'https://tubutree.com/san-pham/dau-goi';
 const NOW = Date.parse('2026-11-21T05:00:00Z');
 
 const BASE: ProductDetail = {
@@ -125,9 +125,9 @@ describe('pdpJsonLd — BreadcrumbList', () => {
   it('Trang chủ › nhãn (canonical của trang nhãn) › sản phẩm, URL tuyệt đối', () => {
     const crumbs = byType(blocks(BASE), 'BreadcrumbList')!;
     expect(crumbs.itemListElement.map((i: { name: string; item: string }) => [i.name, i.item])).toEqual([
-      ['Trang chủ', 'https://app.tubutree.com/'],
-      ['Xanh Việt', 'https://app.tubutree.com/san-pham?brand=Xanh+Vi%E1%BB%87t'],
-      ['Dầu gội bồ kết', 'https://app.tubutree.com/san-pham/dau-goi'],
+      ['Trang chủ', 'https://tubutree.com/'],
+      ['Xanh Việt', 'https://tubutree.com/san-pham?brand=Xanh+Vi%E1%BB%87t'],
+      ['Dầu gội bồ kết', 'https://tubutree.com/san-pham/dau-goi'],
     ]);
   });
 
@@ -141,11 +141,11 @@ describe('pdpJsonLd — BreadcrumbList', () => {
     const list = pdpJsonLd({ product: BASE, url: URL, now: NOW, categoryTrail: trail });
     expect(list.map((b) => b['@type'])).toEqual(['Product', 'BreadcrumbList', 'BreadcrumbList']);
     expect((list[2] as Record<string, any>).itemListElement.map((i: { position: number; name: string; item: string }) => [i.position, i.name, i.item])).toEqual([
-      [1, 'Trang chủ', 'https://app.tubutree.com/'],
-      [2, 'Danh mục', 'https://app.tubutree.com/san-pham'],
-      [3, 'Nhà cửa', 'https://app.tubutree.com/san-pham?category=c-nha'],
-      [4, 'Gội & xả', 'https://app.tubutree.com/san-pham?category=c%20g%E1%BB%99i'],
-      [5, 'Dầu gội bồ kết', 'https://app.tubutree.com/san-pham/dau-goi'],
+      [1, 'Trang chủ', 'https://tubutree.com/'],
+      [2, 'Danh mục', 'https://tubutree.com/san-pham'],
+      [3, 'Nhà cửa', 'https://tubutree.com/san-pham?category=c-nha'],
+      [4, 'Gội & xả', 'https://tubutree.com/san-pham?category=c%20g%E1%BB%99i'],
+      [5, 'Dầu gội bồ kết', 'https://tubutree.com/san-pham/dau-goi'],
     ]);
   });
 

@@ -16,6 +16,7 @@ import {
   companyLegalLine,
   footerCompanyLine,
   legalHeadingIds,
+  legalSummary,
   legalDeliveryOf,
   merchantIdentityOrDefault,
   normalizeRegistrationDate,
@@ -424,10 +425,12 @@ describe('legal — thời gian giao theo lịch kho đang chạy (w11-02)', () 
 });
 
 describe('legal — căn cứ bảo vệ thông tin cá nhân trong TMĐT (w11-02)', () => {
-  it('bản nháp chính sách bảo mật nêu Nghị định 52/2013/NĐ-CP và 85/2021/NĐ-CP', () => {
+  it('bản nháp chính sách bảo mật nêu Luật TMĐT 122/2025/QH15 và Nghị định 248/2026/NĐ-CP, không dẫn NĐ 52/2013, 85/2021 đã hết hiệu lực', () => {
     const text = defaultLegalContent('bao-mat', VARS, SUPPORT);
-    expect(text).toContain('Nghị định 52/2013/NĐ-CP');
-    expect(text).toContain('Nghị định 85/2021/NĐ-CP');
+    expect(text).toContain('Luật Thương mại điện tử 2025 (số 122/2025/QH15)');
+    expect(text).toContain('Nghị định 248/2026/NĐ-CP');
+    expect(text).not.toContain('52/2013');
+    expect(text).not.toContain('85/2021');
   });
 });
 
@@ -535,5 +538,44 @@ describe('mô tả meta trang chính sách', () => {
       expect(len, slug).toBeGreaterThanOrEqual(100);
       expect(len, slug).toBeLessThanOrEqual(160);
     }
+  });
+});
+
+describe('legal — căn cứ Luật TMĐT 122/2025 và NĐ 248/2026 (W107)', () => {
+  const REPEALED = [/52\/2013/, /85\/2021/, /13\/2023/];
+  const WEB = 'https://app.tubutree.com';
+
+  it('mọi bản mặc định và bản tóm tắt không dẫn nghị định đã hết hiệu lực', () => {
+    for (const slug of LEGAL_SLUGS) {
+      for (const text of [defaultLegalContent(slug, VARS, SUPPORT), legalSummary(slug, VARS, SUPPORT, WEB), legalSummary(slug, VARS, SUPPORT, WEB, false)]) {
+        for (const re of REPEALED) expect(text, `${slug} ${re}`).not.toMatch(re);
+      }
+    }
+  });
+
+  it('bản nháp trong docs/legal-drafts không dẫn nghị định đã hết hiệu lực', () => {
+    for (const f of ['dieu-khoan', 'bao-mat', 'doi-tra', 'van-chuyen']) {
+      const text = readFileSync(resolve(__dirname, `../../../docs/legal-drafts/${f}.md`), 'utf8');
+      for (const re of REPEALED) expect(text, `${f}.md ${re}`).not.toMatch(re);
+    }
+  });
+
+  it('điều khoản mặc định không khẳng định giá đã/chưa gồm thuế, nêu tổng tiền ở bước thanh toán và có mục Khiếu nại', () => {
+    const dk = defaultLegalContent('dieu-khoan', VARS, SUPPORT);
+    expect(dk).not.toMatch(/đã gồm thuế|đã bao gồm thuế|chưa gồm thuế/i);
+    expect(dk).toContain('tổng số tiền bạn phải trả hiện ở bước thanh toán');
+    expect(dk).toContain('## 11. Khiếu nại');
+    expect(dk).toContain('Khiếu nại gửi qua hotline hoặc email ở mục Liên hệ');
+    expect(dk).toContain('Luật Thương mại điện tử 2025 (số 122/2025/QH15)');
+    expect(dk).toContain('Nghị định 248/2026/NĐ-CP');
+    expect(legalSummary('dieu-khoan', VARS, SUPPORT, WEB)).not.toMatch(/đã gồm thuế/i);
+  });
+
+  it('chỗ chủ phải điền chỉ nằm ở điều khoản nháp, mỗi chỗ ghi rõ "CHỦ ĐIỀN"; ba bài còn lại không có', () => {
+    const read = (f: string) => readFileSync(resolve(__dirname, `../../../docs/legal-drafts/${f}.md`), 'utf8');
+    const dk = read('dieu-khoan');
+    expect(dk.match(/\[CHỦ ĐIỀN:/g)?.length).toBeGreaterThanOrEqual(4);
+    expect(dk).not.toMatch(/\[(?!CHỦ ĐIỀN:)[^\]\n]*\](?!\()/); // không có chỗ giữ [ ] nào khác kiểu cũ
+    for (const f of ['bao-mat', 'doi-tra', 'van-chuyen']) expect(read(f)).not.toContain('CHỦ ĐIỀN');
   });
 });

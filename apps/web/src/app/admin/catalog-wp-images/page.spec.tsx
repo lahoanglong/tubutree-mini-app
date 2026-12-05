@@ -47,7 +47,10 @@ describe('Trang /admin/catalog-wp-images', () => {
     mocks.auth = { user: { role: 'ADMIN' }, status: 'authenticated', initialized: true };
     const { container } = mount();
     expect(container.querySelector('h1')?.textContent).toBe('Duyệt ảnh WordPress cho sản phẩm');
-    expect(container.querySelector('a[href="/admin"]')?.className).toContain('min-h-[44px]');
+    const back = container.querySelector('a[href="/admin"]');
+    expect(back?.className).toContain('min-h-11');
+    expect(back?.className).not.toContain('max-md:hidden');
+    expect(back?.textContent).toBe('← Trang quản trị');
     expect(container.querySelector('[data-testid="triage"]')).not.toBeNull();
   });
 });

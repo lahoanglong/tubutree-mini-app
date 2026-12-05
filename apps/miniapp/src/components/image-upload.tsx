@@ -87,12 +87,27 @@ const KEEP_RASTER_BYTES = 400 * 1024;
  * Nén ảnh client-side bằng HTMLCanvasElement + FileReader.
  * Chuyển đổi tệp ảnh bất kỳ sang chuỗi Base64 Data URL JPEG dung lượng nhẹ (~150-250KB).
  */
-export async function readAndCompressImage(file: File, maxDim = 1200, quality = 0.82): Promise<string> {
+export async function readAndCompressImage(file: File, maxDim = 1200, quality = 0.82, maxLength?: number): Promise<string> {
   const { src, img } = await decodeImage(file);
   // PNG/WebP nhỏ và vừa cỡ giữ nguyên: qua JPEG sẽ mất độ trong suốt (logo, QR). API nhận png/webp và tự kiểm chữ ký.
   if (KEEP_TYPES.has(file.type) && file.size <= KEEP_RASTER_BYTES && Math.max(img.width, img.height) <= maxDim) return src;
-  return renderJpeg(img, maxDim, quality) ?? src;
+  const first = renderJpeg(img, maxDim, quality);
+  if (!maxLength || first === null || first.length <= maxLength) return first ?? src;
+  for (const [dim, q] of SHRINK_STEPS) {
+    const next = renderJpeg(img, Math.min(dim, maxDim), q);
+    if (next !== null && next.length <= maxLength) return next;
+  }
+  throw new Error('Ảnh quá nặng sau khi nén');
 }
+
+/** Trần ký tự ảnh base64 trong nội dung công khai (đánh giá): API nhận tối đa 700.000, chừa lề cho phần đầu `data:`. */
+export const PUBLIC_IMAGE_MAX_LENGTH = 690_000;
+/** Các bậc nén thêm (cạnh dài, chất lượng) khi ảnh nhiều chi tiết vẫn vượt trần sau lần nén đầu. */
+const SHRINK_STEPS: ReadonlyArray<readonly [number, number]> = [
+  [1000, 0.72],
+  [800, 0.6],
+  [640, 0.5],
+];
 
 /** Cạnh dài khi nén ảnh trước khi tải lên Cloudinary: ảnh chụp điện thoại vài MB không cần gửi nguyên bản qua mạng di động. */
 const UPLOAD_MAX_DIM = 1600;
@@ -428,6 +443,7 @@ export function MultiImageUpload({
   max = 6,
   label = 'Ảnh đính kèm',
   sign,
+  shrinkToLimit = false,
 }: {
   /** Xin chữ ký tải riêng của khách (đánh giá, W198); thiếu thì tải bằng preset như cũ. */
   sign?: ReviewUploadSigner;
@@ -439,6 +455,8 @@ export function MultiImageUpload({
   disabled?: boolean;
   max?: number;
   label?: string;
+  /** Cờ `reviews.image_shrink_enabled`: ảnh base64 dự phòng nén tiếp tới dưới trần của API (700.000 ký tự) thay vì để API từ chối lúc gửi. Tắt: như trước. */
+  shrinkToLimit?: boolean;
 }) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [uploading, setUploading] = useState(false);
@@ -469,7 +487,7 @@ export function MultiImageUpload({
           oversizedCount += 1;
           continue;
         }
-        const uploadedUrl = (await uploadToCloudinary(file, sign)) || (await readAndCompressImage(file));
+        const uploadedUrl = (await uploadToCloudinary(file, sign)) || (await readAndCompressImage(file, undefined, undefined, shrinkToLimit ? PUBLIC_IMAGE_MAX_LENGTH : undefined));
         if (uploadedUrl) newUrls.push(uploadedUrl);
       }
       if (newUrls.length > 0) {

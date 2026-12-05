@@ -27,6 +27,11 @@ describe.each(COMPOSE_FILES)('%s', (file) => {
     expect(Object.keys(svc)).toEqual(expect.arrayContaining(['postgres', 'redis', 'api', 'web']));
   });
 
+  it('web nhận LEGACY_APP_HOST_REDIRECT lúc chạy (web không có env_file, thiếu dòng này thì cờ 301 app.* không bao giờ tới middleware); mặc định trống = tắt', () => {
+    expect(svc.web).toMatch(/\n {6}LEGACY_APP_HOST_REDIRECT: \$\{LEGACY_APP_HOST_REDIRECT:-\}\n/);
+    expect(svc.web).not.toMatch(/NEXT_PUBLIC_LEGACY_APP_HOST_REDIRECT/);
+  });
+
   it('zalo-bridge không mở cổng ra ngoài, giữ phiên Zalo trong volume riêng và không đọc cả .env', () => {
     const block = svc['zalo-bridge'] ?? '';
     expect(block).not.toMatch(/\n {4}ports:/);
@@ -290,5 +295,48 @@ describe('docker-compose.vietnix.yml — trần heap Node theo mem_limit', () =>
     expect(Number(heap(name))).toBe(mb);
     expect(Number(heap(name)) / limit(name)).toBeGreaterThan(0.6);
     expect(Number(heap(name)) / limit(name)).toBeLessThan(0.75);
+  });
+});
+
+describe('cờ build NEXT_PUBLIC_REF_CROSS_HOST_COOKIE (W324) phải tới được bundle web', () => {
+  it('Dockerfile web có ARG + ENV, hai file compose truyền build arg (biến BUILD, không phải runtime)', () => {
+    const df = repoFile('apps/web/Dockerfile');
+    expect(df).toContain('ARG NEXT_PUBLIC_REF_CROSS_HOST_COOKIE');
+    expect(df).toContain('ENV NEXT_PUBLIC_REF_CROSS_HOST_COOKIE=$NEXT_PUBLIC_REF_CROSS_HOST_COOKIE');
+    for (const f of ['docker-compose.vietnix.yml', 'docker-compose.prod.yml']) {
+      expect({ f, ok: repoFile(f).includes('NEXT_PUBLIC_REF_CROSS_HOST_COOKIE: ${NEXT_PUBLIC_REF_CROSS_HOST_COOKIE:-}') }).toEqual({ f, ok: true });
+    }
+  });
+});
+
+describe('ops/vietnix-vhost-app.conf.redirect — vhost 301 dự phòng app.* → tubutree.com', () => {
+  const raw = repoFile('ops/vietnix-vhost-app.conf.redirect');
+  const code = raw
+    .split('\n')
+    .filter((l) => !l.trim().startsWith('#'))
+    .join('\n');
+
+  it('đầu tệp ghi rõ DỰ PHÒNG và không cài cùng cờ middleware', () => {
+    expect(raw.split('\n')[0]).toMatch(/^# DỰ PHÒNG, không cài cùng cờ LEGACY_APP_HOST_REDIRECT/);
+  });
+
+  it('301 giữ query (QSA) sang https://tubutree.com/, loại trừ acme-challenge, opengraph-image và callback đăng nhập', () => {
+    expect(code).toMatch(/RewriteRule \^\/\?\(\.\*\)\$ https:\/\/tubutree\.com\/\$1 \[QSA,L,R=301\]/);
+    for (const cond of ['!^/\\.well-known/acme-challenge/', '!^/opengraph-image', '!^/dang-nhap/(callback|google)']) {
+      expect(code).toContain(`RewriteCond %{REQUEST_URI} ${cond}`);
+    }
+  });
+
+  it('dùng cert app.* và không còn ProxyPass gốc "/" về 14000 (chỉ ProxyPass từng đường miễn)', () => {
+    expect(code).toContain('SSLCertificateFile /etc/letsencrypt/live/app.tubutree.com/fullchain.pem');
+    expect(code).toContain('SSLCertificateKeyFile /etc/letsencrypt/live/app.tubutree.com/privkey.pem');
+    const proxyPass = code.split('\n').filter((l) => /^\s*ProxyPass\s/.test(l));
+    expect(proxyPass.length).toBeGreaterThan(0);
+    for (const l of proxyPass) expect(l).not.toMatch(/^\s*ProxyPass \/ /);
+    expect(code).not.toMatch(/ProxyPassReverse \/ /);
+  });
+
+  it('tệp phase2 của app không bị đổi: vẫn ProxyPass / về 14000', () => {
+    expect(repoFile('ops/vietnix-vhost-app.conf.phase2')).toMatch(/^\s*ProxyPass \/ http:\/\/127\.0\.0\.1:14000\/ ttl=30$/m);
   });
 });

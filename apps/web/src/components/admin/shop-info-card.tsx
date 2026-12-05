@@ -6,9 +6,11 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { setConfig, type ConfigRow } from '@/lib/admin-client';
 import { LEGAL_PAGES, LEGAL_SLUGS, isBctNoticeUrl, normalizeRegistrationDate, type LegalSlug } from '@/lib/legal';
 import { LegalMarkdown } from '@/components/legal-markdown';
+import { buildNotificationForm, countNotificationFormGaps } from '@tubutree/app-core/notification-form';
 import { BTN_PRIMARY, BTN_SECONDARY, Field, INPUT_CLASS, Notice } from './ui';
 import { actionErrorText } from '@/lib/admin-error-text';
 import { trimVisible } from '@/lib/admin-visible-text';
+import { SITE_URL } from '@/lib/site';
 
 const COMPANY_FIELDS = [
   { key: 'company.legal_name', label: 'Tên công ty', hint: 'Đúng tên trên giấy đăng ký kinh doanh. Hiện ở chân trang và các trang chính sách.', placeholder: 'Công ty TNHH ...' },
@@ -18,7 +20,7 @@ const COMPANY_FIELDS = [
   { key: 'company.business_registration_number', label: 'Số giấy chứng nhận đăng ký doanh nghiệp', hint: 'Nhập đúng số trên giấy. Để trống: doanh nghiệp dùng mã số thuế 10 số (mã số doanh nghiệp), hộ kinh doanh thì ẩn.', placeholder: 'Số ghi trên giấy chứng nhận' },
   { key: 'company.business_registration_date', label: 'Ngày cấp giấy chứng nhận', hint: 'Dạng ngày/tháng/năm, ví dụ 12/03/2020. Ngày không có thật hoặc chưa tới thì chân trang ẩn dòng này.', placeholder: 'dd/mm/yyyy' },
   { key: 'company.business_registration_place', label: 'Nơi cấp giấy chứng nhận', hint: 'Cơ quan đăng ký kinh doanh đã cấp giấy. Để trống thì ẩn.', placeholder: 'Sở Tài chính Thành phố ...' },
-  { key: 'company.bct_notice_url', label: 'Link thông báo Bộ Công Thương', hint: 'Chỉ dán khi Bộ Công Thương đã duyệt hồ sơ: link https do cổng online.gov.vn cấp. Để trống thì ẩn huy hiệu "Đã thông báo Bộ Công Thương".', placeholder: 'https://online.gov.vn/...' },
+  { key: 'company.bct_notice_url', label: 'Link thông báo Bộ Công Thương', hint: 'Chỉ dán khi hồ sơ thông báo đã được xác nhận: link https tới Hệ thống quản lý hoạt động thương mại điện tử (online.gov.vn) gắn với biểu tượng xác nhận. Để trống thì ẩn huy hiệu "Đã thông báo Bộ Công Thương".', placeholder: 'https://online.gov.vn/...' },
 ] as const;
 
 const LEGAL_MAX = 50_000;
@@ -88,6 +90,34 @@ export function ShopInfoCard({ rows }: { rows: ConfigRow[] | undefined }) {
   const companyDirty = companyKeys.some(dirty);
   const bct = valueOf('company.bct_notice_url').trim();
   const bctProblem = bct === '' ? null : bctLinkProblem(bct);
+  const [formInfo, setFormInfo] = useState<string | null>(null);
+  /** Tải tờ khai Mẫu 01 điền sẵn từ các ô đã LƯU ở trên (không lấy chữ đang gõ dở), để tệp khớp với cái khách thấy. */
+  const downloadForm = () => {
+    const md = buildNotificationForm({
+      siteUrl: SITE_URL,
+      hotline: textOf(rows, 'support.hotline'),
+      email: textOf(rows, 'support.email'),
+      company: {
+        legalName: textOf(rows, 'company.legal_name'),
+        taxCode: textOf(rows, 'company.tax_code'),
+        address: textOf(rows, 'company.address'),
+        representative: textOf(rows, 'company.representative'),
+        registrationNumber: textOf(rows, 'company.business_registration_number'),
+        registrationDate: textOf(rows, 'company.business_registration_date'),
+        registrationPlace: textOf(rows, 'company.business_registration_place'),
+      },
+    });
+    const url = URL.createObjectURL(new Blob([md], { type: 'text/markdown;charset=utf-8' }));
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'to-khai-thong-bao-mau-01.md';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    // Thu hồi chậm một nhịp: một số trình duyệt bắt đầu tải sau lệnh click, thu hồi ngay sẽ được tệp rỗng.
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    setFormInfo(`Đã tải tờ khai. Còn ${countNotificationFormGaps(md)} ô chờ điền, đối chiếu với tờ khai trên Cổng dịch vụ công quốc gia trước khi nộp.`);
+  };
   const registrationProblems = companyKeys.map((k) => ({ key: k, problem: registrationProblem(k, savedValueOf(k)) })).filter((p): p is { key: string; problem: string } => p.problem !== null);
 
   return (
@@ -122,6 +152,16 @@ export function ShopInfoCard({ rows }: { rows: ConfigRow[] | undefined }) {
           )}
         </div>
         <p className="text-xs text-stone-500">Trang khách cập nhật sau tối đa 5 phút, chân trang tối đa 1 giờ.</p>
+        <div className="flex flex-wrap items-center gap-3 border-t border-stone-100 pt-3">
+          <button type="button" onClick={downloadForm} className={BTN_SECONDARY}>
+            Tải tờ khai thông báo (Mẫu 01)
+          </button>
+          {formInfo && (
+            <span role="status" className="text-xs text-stone-600">
+              {formInfo}
+            </span>
+          )}
+        </div>
       </div>
 
       <div className="mt-6 space-y-5">

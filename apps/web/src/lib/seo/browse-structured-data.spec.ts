@@ -18,7 +18,7 @@ const graphOf = (ld: Record<string, unknown> | null) => (ld?.['@graph'] ?? []) a
 describe('browseCollectionJsonLd — CollectionPage + ItemList + BreadcrumbList cho trang danh mục', () => {
   it('một @graph: CollectionPage cùng tên, mô tả và canonical với metadata; ItemList là đúng các sản phẩm đang hiện; BreadcrumbList nối bằng @id', () => {
     const ld = browseCollectionJsonLd(META, CRUMBS, ITEMS)!;
-    const url = 'https://app.tubutree.com/san-pham?category=c-goi';
+    const url = 'https://tubutree.com/san-pham?category=c-goi';
     expect(ld['@context']).toBe('https://schema.org');
     const [page, crumbs] = graphOf(ld);
     expect(page).toEqual({
@@ -28,19 +28,19 @@ describe('browseCollectionJsonLd — CollectionPage + ItemList + BreadcrumbList 
       name: 'Dầu gội',
       description: 'Dầu gội tại Tubu Tree: sản phẩm thiên nhiên.',
       inLanguage: 'vi',
-      isPartOf: { '@id': 'https://app.tubutree.com/#website' },
+      isPartOf: { '@id': 'https://tubutree.com/#website' },
       breadcrumb: { '@id': `${url}#breadcrumb` },
       mainEntity: {
         '@type': 'ItemList',
         numberOfItems: 2,
         itemListElement: [
-          { '@type': 'ListItem', position: 1, url: 'https://app.tubutree.com/san-pham/dau-goi-bo-ket', name: 'Dầu gội bồ kết' },
-          { '@type': 'ListItem', position: 2, url: 'https://app.tubutree.com/san-pham/dau-xa', name: 'Dầu xả </script>' },
+          { '@type': 'ListItem', position: 1, url: 'https://tubutree.com/san-pham/dau-goi-bo-ket', name: 'Dầu gội bồ kết' },
+          { '@type': 'ListItem', position: 2, url: 'https://tubutree.com/san-pham/dau-xa', name: 'Dầu xả </script>' },
         ],
       },
     });
     expect(crumbs).toMatchObject({ '@type': 'BreadcrumbList', '@id': `${url}#breadcrumb` });
-    expect((crumbs!.itemListElement as { item: string }[]).map((i) => i.item)).toEqual(['https://app.tubutree.com/', 'https://app.tubutree.com/san-pham', url]);
+    expect((crumbs!.itemListElement as { item: string }[]).map((i) => i.item)).toEqual(['https://tubutree.com/', 'https://tubutree.com/san-pham', url]);
   });
 
   it('trang N của danh sách: vị trí nối tiếp các trang trước', () => {

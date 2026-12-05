@@ -86,6 +86,9 @@ export const SYSTEM_CONFIGS: ConfigSeed[] = [
   { key: 'company.tax_code', value: '', category: 'company', description: 'Mã số thuế của đơn vị vận hành, hiển thị cho khách', createOnly: true },
   { key: 'company.address', value: '', category: 'company', description: 'Địa chỉ trụ sở đã đăng ký, hiển thị cho khách', createOnly: true },
   { key: 'company.bct_notice_url', value: '', category: 'company', description: 'Link https do cổng online.gov.vn cấp sau khi Bộ Công Thương duyệt thông báo (host online.gov.vn hoặc *.gov.vn). Để trống = ẩn huy hiệu "Đã thông báo Bộ Công Thương"; chỉ điền khi hồ sơ đã được duyệt', createOnly: true },
+  { key: 'company.bct_notice_label', value: '', category: 'company', description: 'Chữ ở ô huy hiệu Bộ Công Thương (tối đa 80 ký tự, một dòng). Để trống thì dùng chữ hiện tại "Đã thông báo Bộ Công Thương".', createOnly: true },
+  { key: 'company.bct_badge_image_url', value: '', category: 'company', description: 'Địa chỉ ảnh huy hiệu Bộ Công Thương: https tới online.gov.vn hoặc *.gov.vn, hoặc đường dẫn trong site bắt đầu bằng /. Chỉ hiện khi cờ legal.bct_badge_image_enabled bật và company.bct_notice_url là link xác nhận.', createOnly: true },
+  { key: 'legal.bct_badge_image_enabled', value: false, category: 'legal', description: 'Bật ảnh huy hiệu Bộ Công Thương ở chân trang, trang Về Tubu Tree và Mini App. Chỉ hiện khi company.bct_notice_url là link xác nhận (trang chi tiết website trên online.gov.vn) và có địa chỉ ảnh. Tắt thì không đổi gì.' },
   { key: 'company.representative', value: '', category: 'company', description: 'Họ tên người đại diện theo pháp luật, hiển thị ở chân trang web và trang Về Tubu Tree. Để trống = ẩn dòng', createOnly: true },
   { key: 'company.business_registration_number', value: '', category: 'company', description: 'Số Giấy chứng nhận đăng ký doanh nghiệp, hiển thị ở chân trang. Để trống: doanh nghiệp có mã số thuế 10 số thì hiện số đó (mã số doanh nghiệp theo Luật Doanh nghiệp 2020), hộ kinh doanh thì ẩn', createOnly: true },
   { key: 'company.business_registration_date', value: '', category: 'company', description: 'Ngày cấp Giấy chứng nhận đăng ký doanh nghiệp, dạng dd/mm/yyyy. Sai định dạng hoặc ngày không có thật thì chân trang ẩn dòng', createOnly: true },
@@ -450,6 +453,9 @@ export const SYSTEM_CONFIGS: ConfigSeed[] = [
   { key: 'mss.catalog_shadow_enabled', value: false, category: 'mss', description: 'Đọc thử danh mục từ MSS để so với Pancake, không hiện cho khách.', createOnly: true },
   { key: 'mss.stock_sync_enabled', value: false, category: 'mss', description: 'Nhận tồn kho Pancake do MSS đẩy sang (POST /api/integrations/mss/catalog-sync) và áp ngay: hết hàng thì trang sản phẩm hiện "Báo tôi khi có hàng", về hàng thì gửi tin báo hàng về. Đồng bộ Pancake của Tubu vẫn chạy song song; số cũ hơn số đã áp bị bỏ. Tắt thì bỏ qua phần tồn MSS gửi.', createOnly: true },
   { key: 'mss.payment_rescue_cancel_enabled', value: false, category: 'mss', description: 'Huỷ đơn chuyển khoản chưa trả khi MSS báo quá hạn (webhook order-status, khối payment_rescue, hợp đồng W4-02): chỉ đơn BANK_TRANSFER đang chờ thanh toán, chưa có khoản tiền nào Pancake báo về và đã qua hạn thanh toán Tubu ghi cho khách. Hoàn kho, mã giảm giá, Điểm Xanh và báo khách một lần như cron tự huỷ. Tắt thì Tubu bỏ qua tin của MSS, cron tự huỷ vẫn chạy.', createOnly: true },
+  { key: 'zones.enabled', value: false, category: 'zones', description: 'Bật các khu hàng riêng (thực phẩm, quà tặng): gian hàng khai báo ở "catalog.zone_storefronts" bị ẩn khỏi danh sách chung, tìm kiếm, bán chạy và kệ trang chủ, chỉ hiện khi khách lọc đúng gian hàng đó. Tắt, hoặc để trống danh sách gian hàng, thì danh mục y như trước.', createOnly: true },
+  { key: 'zones.cutoff_time', value: '', category: 'zones', description: 'Giờ chốt đơn hiển thị ở trang gian hàng khu (HH:MM giờ Việt Nam), ví dụ "10:00". Chỉ là chữ nhắc khách, không chặn đặt hàng. Để trống thì không có dải giờ chốt. Chỉ có tác dụng khi "zones.enabled" bật.', createOnly: true },
+  { key: 'catalog.zone_storefronts', value: {}, category: 'zones', description: 'Gian hàng của từng khu, dạng {"food": "<mã gian hàng>", "gifts": "<mã gian hàng>"}. Chỉ có tác dụng khi "zones.enabled" bật. Để trống thì không ẩn gì.', createOnly: true },
   { key: 'mss.catalog_source', value: 'pancake', category: 'mss', description: 'Nguồn SKU, giá, tồn kho: pancake (hiện tại) hoặc mss.', createOnly: true },
 ];
 assertWasteConfigSeedRows(SYSTEM_CONFIGS);
@@ -518,7 +524,7 @@ const CATEGORIES = [
   { id: 'cat-food', name: 'Nông sản & Thực phẩm', slug: 'nong-san-thuc-pham', sortOrder: 7 },
 ];
 
-type SeedProduct = {
+export type SeedProduct = {
   id: string;
   brand: string;
   slug: string;
@@ -538,7 +544,7 @@ type SeedProduct = {
 // Fuwa3e, Cobote, Le Plateau Coffee, BH.Nong, Sokfarm, Hector. KHÔNG dùng ảnh demo picsum
 // (trông giả/rẻ tiền) — để rỗng cho FE hiện placeholder lá; Pancake sync ghi đè ảnh THẬT khi có.
 // ≥40 SP để demo "đa thương hiệu".
-const PRODUCTS: SeedProduct[] = [
+export const PRODUCTS: SeedProduct[] = [
   // ── Visante — mỹ phẩm thiên nhiên ─────────────────────────────
   {
     id: 'p-visante-serum', brand: 'Visante', slug: 'serum-duong-am-visante', name: 'Serum dưỡng ẩm Visante',

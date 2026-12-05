@@ -50,6 +50,10 @@ jobs:
       - name: Biến CSS chưa định nghĩa
         run: pnpm lint:vars
 
+      - name: Chặn link app.tubutree.com mới
+        # Tên cũ của web là app.*: mặc định, link và chữ gửi khách phải dùng tubutree.com. Ngoại lệ cố ý nằm ở ALLOW trong scripts/ops/check-no-app-host.mjs. Chỉ đọc, không cần DB.
+        run: node scripts/ops/check-no-app-host.mjs
+
       - name: Test
         # Unit test (loại @tubutree/e2e — Playwright cần DB + dev server, chạy riêng ở e2e.yml).
         run: pnpm test:ci

@@ -1,5 +1,10 @@
 # Bộ hồ sơ thông báo website TMĐT với Bộ Công Thương (online.gov.vn) - Tubu Tree
 
+> **LỖI THỜI, ĐỌC CẢNH BÁO NÀY TRƯỚC (cập nhật 05/12/2026).** Bộ hồ sơ này soạn ngày 15/11/2026 theo NĐ 52/2013 và NĐ 85/2021. Theo NĐ 248/2026 (đọc từ nguồn phụ, chưa đối chiếu bản gốc) hai nghị định đó hết hiệu lực từ 01/07/2026 và cơ quan xác nhận là UBND cấp tỉnh qua Cổng dịch vụ công quốc gia, KHÔNG còn là Bộ Công Thương trên online.gov.vn.
+> - KHÔNG dùng mục 4 (hướng dẫn thủ tục trên cổng) và mục 5 (cảnh báo/mức phạt) của tài liệu này.
+> - Chỉ còn dùng được: bảng khai báo (mục 1), 5 đường link chính sách (mục 2), phần checklist đối chiếu (mục 6) và phải chạy lại các lệnh kiểm theo `docs/2026-12-03-bo-cong-thuong/README.md` mục 4.3 (lệnh kiểm chữ NĐ 52/2013 trong bộ này nay ĐẢO: phải ra 0).
+> - Việc của chủ đã đánh số, mỗi bước có mức xác minh: `docs/2026-12-03-bo-cong-thuong/README.md` mục 4.
+
 Ngày soạn: 15/11/2026. Mục đích: chủ dự án mở cổng http://online.gov.vn và copy-paste từng ô, chỉ phải điền nốt 3 trường ở mục 3 trước khi ký số.
 
 Tài liệu này không phải tư vấn pháp lý. Mức phạt, thời hạn xử lý và tên các bước trên cổng lấy từ spec W168 (căn cứ Nghị định 52/2013/NĐ-CP và Nghị định 85/2021/NĐ-CP) và chưa đối chiếu văn bản gốc; cổng có thể đổi giao diện, nên đối chiếu màn hình thật khi nộp.

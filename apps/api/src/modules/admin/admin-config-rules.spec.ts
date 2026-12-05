@@ -48,7 +48,7 @@ describe('validateAdminConfigValue', () => {
   });
 
   it('cờ web.guest_cart_enabled và web.guest_checkout_enabled: chỉ nhận boolean (máy chủ đọc đúng true, chuỗi "true" sẽ lặng lẽ thành tắt)', () => {
-    for (const key of ['web.guest_cart_enabled', 'web.guest_checkout_enabled']) {
+    for (const key of ['web.guest_cart_enabled', 'web.guest_checkout_enabled', 'web.nav_unified_back_enabled']) {
       expect(hasAdminConfigRule(key)).toBe(true);
       ok(key, true);
       ok(key, false);
@@ -56,6 +56,15 @@ describe('validateAdminConfigValue', () => {
       bad(key, 1);
       bad(key, null);
     }
+  });
+
+  it('cờ auth.login_zalo_first (w299): ghi được khi chưa có dòng DB, chỉ nhận boolean (web đọc đúng true)', () => {
+    expect(hasAdminConfigRule('auth.login_zalo_first')).toBe(true);
+    ok('auth.login_zalo_first', true);
+    ok('auth.login_zalo_first', false);
+    bad('auth.login_zalo_first', 'true');
+    bad('auth.login_zalo_first', 1);
+    bad('auth.login_zalo_first', null);
   });
 
   it('cờ auth.zalo_link_public (w80-01): ghi được khi chưa có dòng DB, chỉ nhận boolean (web đọc đúng true)', () => {
@@ -232,5 +241,13 @@ describe('validateAdminConfigValue', () => {
   it('khoá khác: không can thiệp (SystemConfigService tự giữ kiểu/khoảng)', () => {
     ok('shipping.free_threshold', 200000);
     ok('misc.anything', { a: 1 });
+  });
+
+  it('cờ packing.photos_enabled (TB-25): chỉ nhận boolean', () => {
+    expect(hasAdminConfigRule('packing.photos_enabled')).toBe(true);
+    ok('packing.photos_enabled', true);
+    ok('packing.photos_enabled', false);
+    bad('packing.photos_enabled', 'true');
+    bad('packing.photos_enabled', 1);
   });
 });

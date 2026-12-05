@@ -177,6 +177,13 @@ describe('BrandFollowDigestService: bản tin nhãn đã theo dõi (chỉ trong 
     expect(data).not.toHaveProperty('brand_slug');
   });
 
+  it('đúng hai nhãn: nối bằng "và" ("A và B có …"), không để hai tên dính nhau bằng dấu phẩy', async () => {
+    const c = [fresh('p1', 'A'), { ...fresh('p2', 'A'), brandId: 'brandB', brandName: 'Hector', brandSlug: 'hector' }];
+    const { svc, notify } = setup({ flag: true, candidates: c, followerPages: [[{ userId: 'u1', brandIds: ['brandA', 'brandB'] }]] });
+    await svc.processAll(NOW);
+    expect((notify.mock.calls[0]![2] as Record<string, string>).summary).toBe('Visante và Hector có 2 món mới');
+  });
+
   it('log cũ hơn 7 ngày không còn chặn món (nhưng mã thì chặn mãi)', async () => {
     const { svc, notify } = setup({
       flag: true,

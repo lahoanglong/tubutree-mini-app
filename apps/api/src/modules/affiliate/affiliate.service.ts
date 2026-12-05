@@ -17,7 +17,7 @@ import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import type { Env } from '../../config/env.validation';
 import { hashIp } from '../../common/ip-hash';
 import { notifyAdmins } from '../../common/notify-admins';
-import { isRealUser } from '../../common/real-user';
+import { OTP_ONLY_ROLE_MESSAGE, isOtpOnlyAccount, isRealUser } from '../../common/real-user';
 import { PrismaService } from '../../prisma/prisma.service';
 import { SystemConfigService } from '../system-config/system-config.service';
 import { ImageRegistryStale } from '../catalog/image-registry-stale';
@@ -191,6 +191,7 @@ export class AffiliateService {
         throw new BadRequestException('Tài khoản này không thể đăng ký CTV.');
       }
       if (user.affiliateRevokedAt) throw new ForbiddenException(AFFILIATE_REVOKED_MESSAGE);
+      if (user.role === 'CUSTOMER' && isOtpOnlyAccount(user)) throw new BadRequestException(OTP_ONLY_ROLE_MESSAGE);
       // Khách theo deviceId tạo được vô hạn: hoa hồng và Ví chỉ dành cho tài khoản đã có Zalo thật hoặc SĐT.
       if (!isRealUser(user)) throw new BadRequestException(AFFILIATE_REAL_USER_REQUIRED_MSG);
       const data: Prisma.UserUpdateInput = {};
@@ -228,7 +229,9 @@ export class AffiliateService {
 
     return {
       isAffiliate: access.hasAccess,
-      canRegister: canRegisterAsAffiliate(user.role) && !user.affiliateRevokedAt,
+      // Tài khoản chỉ OTP bị register từ chối: báo trước để web không mở form (chữ nhập sẽ mất).
+      canRegister: canRegisterAsAffiliate(user.role) && !user.affiliateRevokedAt && !(user.role === 'CUSTOMER' && isOtpOnlyAccount(user)),
+      registerBlockedReason: user.role === 'CUSTOMER' && isOtpOnlyAccount(user) ? ('OTP_ONLY' as const) : null,
       canOrderForCustomer: canPlaceOrderForCustomer(user.role),
       canOpenStorefront: access.canOpenStorefront,
       referralCode: user.referralCode,
