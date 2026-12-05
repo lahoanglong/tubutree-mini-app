@@ -102,6 +102,22 @@ export const FEATURE_FLAGS: FeatureFlag[] = [
     offWarning: 'Quầy trở lại chỉ cộng tối đa số khách khai. Điểm đã cộng không đổi.',
   },
   {
+    key: 'waste.simple_pick_enabled',
+    label: 'Đổi rác: chọn nhanh một nhóm rác',
+    description: 'Mỗi món có ô "chọn nhanh" để khai sẵn một nhóm đổi điểm; cách giao chỉ được chọn sẵn khi chỉ còn một cách và cách đó miễn phí. Khách vẫn sửa được số khai.',
+    fallback: false,
+    onWarning: 'Màn tạo yêu cầu Đổi rác của khách có thêm ô chọn nhanh.',
+    offWarning: 'Màn tạo yêu cầu Đổi rác trở lại như trước.',
+  },
+  {
+    key: 'waste.collect_guide_enabled',
+    label: 'Đổi rác: hướng dẫn "Tubu thu gom những loại này"',
+    description: 'Hiện hướng dẫn các loại rác Tubu thu và giới hạn cân theo đơn mua ở màn Đổi rác. Chưa có danh sách món thì không hiện gì.',
+    fallback: false,
+    onWarning: 'Màn Đổi rác của khách có thêm phần hướng dẫn thu gom.',
+    offWarning: 'Màn Đổi rác trở lại như trước.',
+  },
+  {
     key: 'chat.enabled',
     label: 'Cho khách chat với cửa hàng',
     description: 'Tin khách gửi được chuyển vào nhóm Zalo qua cầu nối. Chỉ bật được khi cầu nối đang kết nối và đã chọn nhóm nhận tin, nên công tắc nằm ở mục Chat CSKH.',
