@@ -321,8 +321,8 @@ describe('trang gian hàng /s/[slug] — canonical và thẻ chia sẻ (D3-10)',
 
   it('canonical là /s/<slug> trên gốc web, dù khách vào bằng subdomain hay chữ hoa/thường khác', async () => {
     const m = await meta('LINH');
-    expect(m.alternates?.canonical).toBe('https://app.tubutree.com/s/linh');
-    expect((m.openGraph as { url?: string }).url).toBe('https://app.tubutree.com/s/linh');
+    expect(m.alternates?.canonical).toBe('https://tubutree.com/s/linh');
+    expect((m.openGraph as { url?: string }).url).toBe('https://tubutree.com/s/linh');
   });
 
   it('gian hàng mẫu: noindex; gian hàng thật: không chặn công cụ tìm kiếm', async () => {

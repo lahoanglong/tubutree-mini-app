@@ -24,7 +24,7 @@ export default function BackLink({
   href: string;
   children: ReactNode;
   crumbs?: Crumb[];
-  /** Trang không có nút lùi nổi ở điện thoại (cổng `/admin`, `/merchant`: `HideOnPortals`) giữ link chữ ở mọi cỡ màn hình. */
+  /** Trang không có nút lùi nổi ở điện thoại (cổng quản trị và khu đối tác: `HideOnPortals`) giữ link chữ ở mọi cỡ màn hình. */
   showOnPhone?: boolean;
 }) {
   if (crumbs && crumbs.length > 0) {

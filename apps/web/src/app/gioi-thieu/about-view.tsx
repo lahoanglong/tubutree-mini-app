@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, type ReactNode } from 'react';
+import { hideBrokenImage } from '@tubutree/app-core/image-fallback';
 import { ABOUT_MISSION } from '@tubutree/app-core/client-copy';
 import { bctBadgeView } from '@tubutree/app-core/bct-badge';
 import Link from 'next/link';
@@ -181,7 +182,7 @@ function CompanyNote({ initialConfig }: { initialConfig?: PublicConfig }) {
         <a href={bctUrl} target="_blank" rel="noopener noreferrer" data-testid="about-bct-badge" className="mt-1 inline-flex min-h-11 items-center text-xs font-semibold text-forest-700 underline">
           {badge.imageUrl && (
             // eslint-disable-next-line @next/next/no-img-element -- ảnh huy hiệu do chủ cấu hình, tên miền gov.vn hoặc trong site; kích thước cố định
-            <img src={badge.imageUrl} alt="" width={96} height={36} className="mr-2 h-9 w-auto" data-testid="about-bct-badge-image" />
+            <img src={badge.imageUrl} alt="" width={96} height={36} className="mr-2 h-9 w-auto" data-testid="about-bct-badge-image" onError={hideBrokenImage} />
           )}
           {badge.label}
         </a>

@@ -4020,12 +4020,12 @@ function FlashSaleItemsPanel({ sale, ended }: { sale: AdminFlashSaleSummary; end
             <span className="min-w-0 break-words">
               {variationLabels.labelFor(it.variationId)} · {formatVnd(it.flashPrice)} · đã bán {it.soldCount}/{it.quota} · giới hạn {it.perUserLimit}/khách
               {variationLabels.map.get(it.variationId)?.hiddenFromCustomers ? (
-                <span data-testid="flash-item-hidden" className="ml-1 text-amber-700">
+                <span data-testid="flash-item-hidden" className="ml-1 text-[color:var(--color-status-warning-fg)]">
                   · khách chưa thấy ({variationLabels.map.get(it.variationId)?.hiddenFromCustomers})
                 </span>
               ) : null}
               {it.customerHiddenReason ? (
-                <span data-testid="flash-item-price-hidden" className="ml-1 text-amber-700">
+                <span data-testid="flash-item-price-hidden" className="ml-1 text-[color:var(--color-status-warning-fg)]">
                   · không hiện ở dải Giờ vàng ({it.customerHiddenReason})
                 </span>
               ) : null}

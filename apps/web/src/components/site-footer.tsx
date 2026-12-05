@@ -1,5 +1,6 @@
 import Image from 'next/image';
 import Link from 'next/link';
+import { BadgeImage } from '@/components/badge-image';
 import { BadgeCheck, ExternalLink, Mail, Phone } from 'lucide-react';
 import { getFooterBrands, getPublicSupport, type SupportContact } from '@/lib/api';
 import { formatPhoneDisplay } from '@/lib/phone-display';
@@ -79,8 +80,7 @@ function LegalBlock({ company, contact, className, dense = false }: { company: S
           className="mt-1 inline-flex min-h-11 items-center gap-1.5 rounded-control border border-stone-200 px-3 text-xs font-semibold text-stone-700 transition-colors hover:border-forest-600 hover:text-forest-800"
         >
           {badge.imageUrl ? (
-            // eslint-disable-next-line @next/next/no-img-element -- ảnh huy hiệu do chủ cấu hình, tên miền gov.vn hoặc trong site; kích thước cố định
-            <img src={badge.imageUrl} alt="" width={96} height={36} className="h-9 w-auto" data-testid="footer-bct-badge-image" />
+            <BadgeImage src={badge.imageUrl} className="h-9 w-auto" testId="footer-bct-badge-image" />
           ) : (
             <BadgeCheck className="h-4 w-4 text-forest-700" aria-hidden="true" />
           )}

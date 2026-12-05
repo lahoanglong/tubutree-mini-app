@@ -502,7 +502,7 @@ function DeskBody({ points }: { points: WasteDeskPointDTO[] }) {
                   <p className="text-sm text-stone-600">Nhận nhiều hơn số khai vẫn cộng theo số thực nhận.</p>
                   {extras.map((a) => (
                     <div key={a.itemId} data-line className="flex flex-col gap-1.5">
-                      <p className="text-base max-md:text-[length:var(--type-body-md-size)] max-md:leading-[var(--type-body-md-lh)] font-semibold text-stone-900">{a.itemName}</p>
+                      <p className="text-base font-semibold text-stone-900">{a.itemName}</p>
                       <p className="text-sm text-stone-600">{`Khách không khai · đếm theo ${a.unitLabel}`}</p>
                       {a.hazardous && HAZARDOUS_DESK_NOTES.map((t) => <p key={t} className="text-sm text-danger-fg">{t}</p>)}
                       <QuantitySelector

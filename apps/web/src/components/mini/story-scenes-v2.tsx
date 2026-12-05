@@ -1,3 +1,6 @@
+'use client';
+
+import { hideBrokenImage } from '@tubutree/app-core/image-fallback';
 import type { StoryFactView, StorySceneV2View, StoryStepView, StoryV2View } from '@tubutree/app-core/commerce/story-v2';
 import { ecoFactText, hostOf } from '@tubutree/app-core/eco/fact-lines';
 import { ecoGrams } from '@tubutree/app-core/eco/facts';
@@ -75,7 +78,7 @@ function scene(sc: StorySceneV2View, i: number): React.ReactNode {
             <div className="grid min-w-0 grid-cols-1 gap-2 md:grid-cols-2">
               {sc.storyImages.map((src) => (
                 // eslint-disable-next-line @next/next/no-img-element -- ảnh nhãn hàng ngoài miền next/image, https đã kiểm ở resolver.
-                <img key={src} src={src} alt="" loading="lazy" decoding="async" className="h-auto max-w-full rounded-card" />
+                <img key={src} src={src} alt="" loading="lazy" decoding="async" className="h-auto max-w-full rounded-card" onError={hideBrokenImage} />
               ))}
             </div>
           ) : null}
