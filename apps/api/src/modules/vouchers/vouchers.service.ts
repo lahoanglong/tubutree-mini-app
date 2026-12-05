@@ -138,7 +138,11 @@ export class VouchersService {
    *   của cron thấy "đã có mã" và không cấp bù ở giờ sau (tài khoản Zalo không lưu số nên cron không tự nhận ra được).
    */
   private async claimWelcomePerson(userId: string, phones: string[]): Promise<boolean> {
-    const others = await this.prisma.user.findMany({ where: { phone: { in: phones }, id: { not: userId } }, select: { id: true } });
+    // Chỉ số đã xác minh mới tính là "cùng một người": số tự gõ ở hồ sơ có thể sai hay của người lạ.
+    const others = await this.prisma.user.findMany({
+      where: { phone: { in: phones }, phoneVerifiedAt: { not: null }, id: { not: userId } },
+      select: { id: true },
+    });
     const received = others.length
       ? await this.prisma.coupon.findFirst({
           where: { code: { in: others.map((u) => voucherCode('WELCOME', u.id)) }, scopeMeta: { path: ['reason'], equals: 'WELCOME' } },
@@ -245,10 +249,10 @@ export class VouchersService {
   async grantWelcomeNow(userId: string, opts: { becameRealNow?: boolean; personPhone?: string | null } = {}): Promise<boolean> {
     const eligible = await this.prisma.user.findFirst({
       where: { id: userId, ...this.welcomeWhere(opts.becameRealNow === true) },
-      select: { id: true, phone: true },
+      select: { id: true, phone: true, phoneVerifiedAt: true },
     });
     if (!eligible) return false;
-    return this.grant({ userId, ...(await this.welcomeTerms()), phones: welcomePhones(eligible.phone, opts.personPhone) });
+    return this.grant({ userId, ...(await this.welcomeTerms()), phones: welcomePhones(eligible.phoneVerifiedAt ? eligible.phone : null, opts.personPhone) });
   }
 
   /**
@@ -283,12 +287,12 @@ export class VouchersService {
           orderBy: { id: 'asc' }, // khoá cursor ổn định (createdAt có thể trùng nhau hàng loạt)
           take: VouchersService.WELCOME_PAGE,
           ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
-          select: { id: true, phone: true },
+          select: { id: true, phone: true, phoneVerifiedAt: true },
         });
         if (users.length === 0) break;
         scanned += users.length;
         cursor = users[users.length - 1]!.id;
-        granted += await this.grantInChunks('welcomeVouchers', users, (u) => ({ userId: u.id, ...terms, phones: welcomePhones(u.phone) }), failures);
+        granted += await this.grantInChunks('welcomeVouchers', users, (u) => ({ userId: u.id, ...terms, phones: welcomePhones(u.phoneVerifiedAt ? u.phone : null) }), failures);
         if (users.length < VouchersService.WELCOME_PAGE) break;
       }
       if (granted) this.logger.log(`Welcome vouchers granted: ${granted}/${scanned} user trong cửa sổ 24h.`);

@@ -1002,6 +1002,7 @@ export class LoyaltyService {
       this.prisma.$queryRaw<{ id: string }[]>`
         SELECT id FROM coupons
         WHERE scope = 'USER_GROUP' AND "scopeMeta" ->> 'userId' = ${userId}
+          AND COALESCE("scopeMeta" ->> 'reason', '') <> 'WELCOME_DUPLICATE'
           AND "endAt" < ${now} AND "endAt" >= ${since}`,
     ]);
     const byId = (ids: string[], extra: Prisma.CouponWhereInput = {}) =>

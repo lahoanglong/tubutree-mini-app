@@ -9,6 +9,8 @@ jest.mock('../../common/cron-leader/run-exclusive');
 interface FakeUser {
   id: string;
   phone: string | null;
+  /** Mặc định đã xác minh khi có số. */
+  verified?: boolean;
 }
 interface FakeCoupon {
   code: string;
@@ -27,11 +29,11 @@ function makeWorld(users: FakeUser[], seed: FakeCoupon[] = []) {
     user: {
       findFirst: jest.fn(async ({ where }: { where: { id: string } }) => {
         const u = users.find((x) => x.id === where.id);
-        return u ? { id: u.id, phone: u.phone } : null;
+        return u ? { id: u.id, phone: u.phone, phoneVerifiedAt: u.phone && u.verified !== false ? new Date() : null } : null;
       }),
       findMany: jest.fn(async ({ where }: { where: { phone?: { in: string[] }; id?: { not: string } } }) => {
-        if (where.phone) return users.filter((u) => u.phone && where.phone!.in.includes(u.phone) && u.id !== where.id?.not).map((u) => ({ id: u.id }));
-        return users.map((u) => ({ id: u.id, phone: u.phone }));
+        if (where.phone) return users.filter((u) => u.phone && u.verified !== false && where.phone!.in.includes(u.phone) && u.id !== where.id?.not).map((u) => ({ id: u.id }));
+        return users.map((u) => ({ id: u.id, phone: u.phone, phoneVerifiedAt: u.phone && u.verified !== false ? new Date() : null }));
       }),
     },
     coupon: {
@@ -122,6 +124,12 @@ describe('voucher chào mừng: mỗi NGƯỜI một lần (W300c)', () => {
     );
     await w.svc.welcomeVouchers();
     expect(w.live().map((c) => c.scopeMeta?.userId)).toEqual(['a']);
+  });
+
+  it('số tự gõ chưa xác minh không giữ chỗ cũng không chặn: chủ thật của số vẫn nhận mã', async () => {
+    const w = makeWorld([{ id: 'typo', phone: PHONE, verified: false }, { id: 'real', phone: PHONE }]);
+    expect(await w.svc.grantWelcomeNow('typo', { becameRealNow: true })).toBe(true);
+    expect(await w.svc.grantWelcomeNow('real', { becameRealNow: true, personPhone: PHONE })).toBe(true);
   });
 
   it('số khác nhau: hai người khác nhau đều nhận mã', async () => {
