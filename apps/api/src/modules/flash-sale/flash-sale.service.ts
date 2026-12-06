@@ -1389,7 +1389,7 @@ export class FlashSaleService {
             summary: `"${it.variation.product.name}" trong "${it.flashSale.title}": giá Giờ vàng ${vnd(it.flashPrice)} so với giá đang bán ${vnd(standing)}. ${reason} Sửa giá Giờ vàng hoặc gỡ suất.`,
           }),
         },
-      ).catch((err: unknown) => this.logger.warn(`Báo suất Giờ vàng bị ẩn ${it.id} lỗi: ${(err as Error).message}`));
+      ).catch((err: unknown) => this.logger.warn(`Báo suất Giờ vàng bị ẩn ${it.id} lỗi: ${safeErrorText(err)}`));
     }
   }
 

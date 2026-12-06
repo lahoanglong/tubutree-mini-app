@@ -240,4 +240,9 @@ describe('capturePrismaError', () => {
     expect((sdk.captureException.mock.calls[0]![0] as Error).message).toContain(' on server');
     expect((sdk.captureException.mock.calls[1]![0] as Error).message).toContain('cron:flash-reminder');
   });
+
+  it('unhandledRejection (main.ts) gọi captureServerError với ngữ cảnh "unhandled"', () => {
+    const main = require('fs').readFileSync(require('path').join(__dirname, '..', 'main.ts'), 'utf8') as string;
+    expect(main).toContain("captureServerError(reason, undefined, 'unhandled')");
+  });
 });

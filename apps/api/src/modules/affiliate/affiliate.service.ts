@@ -23,6 +23,7 @@ import { SystemConfigService } from '../system-config/system-config.service';
 import { ImageRegistryStale } from '../catalog/image-registry-stale';
 import { PricingService } from '../pricing/pricing.service';
 import { PancakeOrderService } from '../integrations/pancake/pancake-order.service';
+import { safeErrorText } from '../../common/prisma-log-safe';
 import { PlaceOrderForCustomerDto, QuoteOrderForCustomerDto } from './dto/place-order-for-customer.dto';
 import {
   FlashQuotaLineError,
@@ -920,7 +921,7 @@ export class AffiliateService {
     } catch (e) {
       const original = e instanceof FlashQuotaLineError ? e.original : e;
       const line = flash[e instanceof FlashQuotaLineError ? e.lineIndex : 0]!;
-      const detail = `đơn hộ ${code}, flashSaleItemId=${line.flashSaleItemId}: ${original instanceof Error ? original.message : original}`;
+      const detail = `đơn hộ ${code}, flashSaleItemId=${line.flashSaleItemId}: ${safeErrorText(original)}`;
       if (isLockBusy(original)) {
         this.logger.warn(`consumeQuotas thua tranh khoá cho ${detail}`);
         throw new ServiceUnavailableException(LOCK_BUSY_MESSAGE);

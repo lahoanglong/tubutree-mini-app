@@ -2,7 +2,7 @@ import * as Sentry from '@sentry/node';
 import type { ErrorEvent } from '@sentry/node';
 import { HttpException } from '@nestjs/common';
 import { redactUrl } from '../common/filters/redact-url';
-import { isPrismaError } from '../common/prisma-log-safe';
+import { isPrismaError, stackFrames } from '../common/prisma-log-safe';
 
 /** Phần SDK mà module này dùng: test truyền bản giả, chạy thật dùng `@sentry/node`. */
 export type SentrySdk = Pick<typeof Sentry, 'init' | 'captureException' | 'getDefaultIntegrations'>;
@@ -100,10 +100,7 @@ export function capturePrismaError(err: unknown, route: string, sdk: SentrySdk =
   const safe = new Error(`${cls}${code}${model} on ${redactUrl(route.split(/[?#]/)[0]!)}`);
   safe.name = cls;
   // Giữ các dòng `at ...` của lỗi gốc (đường dẫn mã, không có giá trị cột) để Sentry vẫn chỉ ra chỗ gọi; dòng đầu của stack là message đã lọc ở trên.
-  const frames = (typeof (err as { stack?: unknown } | null)?.stack === 'string' ? (err as { stack: string }).stack : '')
-    .split('\n')
-    .filter((l) => /^\s+at /.test(l))
-    .join('\n');
+  const frames = err instanceof Error ? stackFrames(err) : '';
   if (frames) safe.stack = `${cls}: ${safe.message}\n${frames}`;
   sdk.captureException(safe);
 }
