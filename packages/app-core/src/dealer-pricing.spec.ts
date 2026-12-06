@@ -85,13 +85,19 @@ describe('dealer-pricing: bộ lọc bảng giá', () => {
 });
 
 describe('dealer-pricing: file CSV', () => {
-  it('có BOM UTF-8, tiêu đề, CRLF, số nguyên trần, % giảm từ giá thật, tồn âm thành 0', () => {
+  it('cột Giảm (%) ghi đúng chữ màn hình hiện: giá lẻ 20.000, đại lý 13.500 → 32,5% (không làm tròn thành 33)', () => {
+    const csv = dealerPricelistCsv([row({ retailPrice: 20_000, dealerPrice: 13_500 })]);
+    expect(csv.slice(1).split('\r\n')[1]).toContain(',20000,13500,"32,5%",');
+    expect(formatTierPct(realDiscountPct(20_000, 13_500))).toBe('32,5%');
+  });
+
+  it('có BOM UTF-8, tiêu đề, CRLF, giá và tồn là số nguyên trần, % giảm từ giá thật (chữ như màn hình), tồn âm thành 0', () => {
     const csv = dealerPricelistCsv([row(), row({ sku: 'B', product: 'Hết hàng', stock: -2, retailPrice: 10_000, dealerPrice: 10_000 })]);
     expect(csv.charCodeAt(0)).toBe(0xfeff);
     const lines = csv.slice(1).split('\r\n');
     expect(lines[0]).toBe('"SKU","Sản phẩm","Phân loại","Thương hiệu","Giá lẻ (đ)","Giá đại lý (đ)","Giảm (%)","Tồn kho"');
-    expect(lines[1]).toBe('"FUWA-DW-500","Nước rửa chén Fuwa","500ml","Fuwa",59000,45000,24,12');
-    expect(lines[2]).toBe('"B","Hết hàng","500ml","Fuwa",10000,10000,0,0');
+    expect(lines[1]).toBe('"FUWA-DW-500","Nước rửa chén Fuwa","500ml","Fuwa",59000,45000,"23,73%",12');
+    expect(lines[2]).toBe('"B","Hết hàng","500ml","Fuwa",10000,10000,"0%",0');
     expect(lines[3]).toBe('');
     expect(csv).not.toMatch(/[^\r]\n/);
   });
@@ -111,7 +117,7 @@ describe('dealer-pricing: file CSV', () => {
 
   it('nhãn phân loại qua hàm của app; số không hữu hạn để trống', () => {
     const csv = dealerPricelistCsv([row({ variation: '[object Object]', retailPrice: Number.NaN })], () => null);
-    expect(csv.split('\r\n')[1]).toBe('"FUWA-DW-500","Nước rửa chén Fuwa","","Fuwa",,45000,0,12');
+    expect(csv.split('\r\n')[1]).toBe('"FUWA-DW-500","Nước rửa chén Fuwa","","Fuwa",,45000,"0%",12');
     expect(dealerPricelistFileName('2026-11-23')).toBe('bang-gia-dai-ly-tubu-2026-11-23.csv');
   });
 });
