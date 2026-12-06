@@ -141,6 +141,8 @@ function setup(o: Setup = {}) {
 }
 
 const eventsOf = (kind: string) => (writeWasteEvent as jest.Mock).mock.calls.map((c) => c[1]).filter((e: { kind: string }) => e.kind === kind);
+const lockSql = (queryRaw: jest.Mock): string =>
+  queryRaw.mock.calls.map((c) => (c[0] as TemplateStringsArray).join('?').trim()).find((sql) => sql.includes('"trackingNorm" =')) ?? '';
 
 describe('WasteReceiveService.receive', () => {
   beforeEach(() => {
@@ -406,6 +408,22 @@ describe('WasteReceiveService unmatched parcels', () => {
       description: 'kiện nhỏ',
       reason: 'MANUAL_ENTRY',
     });
+  });
+
+  it('closeLost-2: createUnmatched locks every request with the same tracking code that closeLost can still change, RECEIVED included', async () => {
+    const h = setup();
+    await h.svc.createUnmatched('s1', { trackingCode: ' spx 123 ', description: 'x' });
+    const lock = lockSql(h.tx.$queryRaw);
+    expect(lock).toContain(`"status" IN ('OPEN', 'IN_TRANSIT', 'RECEIVED')`);
+    expect(lock).toMatch(/ORDER BY "id" FOR UPDATE$/);
+  });
+
+  it('closeLost-2: the tracking-code lock before recording a scan parcel covers RECEIVED requests too', async () => {
+    const h = setup({ row: row({ status: 'EXPIRED', trackingNorm: 'SPX123' }) });
+    await h.svc.receive('s1', 'r1', body());
+    const lock = lockSql(h.tx.$queryRaw);
+    expect(lock).toContain(`"status" IN ('OPEN', 'IN_TRANSIT', 'RECEIVED')`);
+    expect(lock).toMatch(/ORDER BY "id" FOR UPDATE$/);
   });
 
   it('2. listUnmatched defaults to OPEN, takes a status filter and returns ISO dates', async () => {

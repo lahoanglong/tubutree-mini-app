@@ -22,7 +22,6 @@ async function openConflictParcelNames(db: Prisma.TransactionClient, requestId: 
   return rows.length > 0;
 }
 
-
 /** Còn kiện «hàng không rõ chủ» mở thuộc yêu cầu (gắn yêu cầu, cùng mã vận đơn, hoặc tranh chấp mã TR-): dùng chung cho đóng thất lạc từng yêu cầu và hàng loạt. */
 export async function hasOpenParcelForRequest(db: Prisma.TransactionClient, r: { id: string; trackingNorm: string | null }): Promise<boolean> {
   const parcel = await db.wasteUnmatchedParcel.findFirst({ where: openParcelForRequestWhere(r), select: { id: true } });
