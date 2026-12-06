@@ -267,7 +267,7 @@ export function GroupBuyView({ invitedId }: { invitedId?: string }) {
             Nhóm này không còn hoặc đã đóng. Bạn xem các nhóm khác nhé.
           </p>
         ) : (
-          <ErrorState variant="inline" message={errorText(invitedQ.error)} onRetry={() => invitedQ.refetch()} />
+          <ErrorState variant="inline" title="Chưa tải được nhóm bạn được mời" message={errorText(invitedQ.error)} onRetry={() => invitedQ.refetch()} />
         ))}
 
       <div className="mt-4">

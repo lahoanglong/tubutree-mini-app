@@ -78,7 +78,7 @@ describe('startZaloLogin dùng App ID của Zalo App', () => {
     vi.stubEnv('NEXT_PUBLIC_ZALO_MINIAPP_ID', MINIAPP_ID);
     const log = vi.spyOn(console, 'error').mockImplementation(() => undefined);
     const err = (await startLogin().then(() => null, (e: unknown) => e)) as Error;
-    expect(err.message).toBe('Đăng nhập Zalo chưa được cấu hình.');
+    expect(err.message).toBe('Đăng nhập Zalo đang tạm ngưng. Bạn đăng nhập bằng Email hoặc SĐT nhé.');
     expect(err.message).not.toContain('NEXT_PUBLIC');
     expect(log).toHaveBeenCalledWith(expect.stringContaining('NEXT_PUBLIC_ZALO_APP_ID'));
     log.mockRestore();

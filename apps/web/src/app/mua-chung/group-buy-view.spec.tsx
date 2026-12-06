@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { click, flush, render, type Rendered } from '@/test-utils/dom';
 import { headingProblems, smallTouchTargets, unnamedControls } from '@/test-utils/a11y';
 import { formatVnd } from '@/lib/format-vnd';
-import { ApiError } from '@/lib/client-api';
+import { ApiError, NetworkError } from '@/lib/client-api';
 
 // Cùng ý nghĩa group-buy.tsx của Mini App: danh sách nhóm, nhóm được mời, tham gia cần đăng nhập, chia sẻ có ref, nút theo trạng thái.
 
@@ -466,6 +466,35 @@ describe('/mua-chung/[id] — nhóm được mời', () => {
     expect(c.textContent).not.toContain('không còn hoặc đã đóng');
     const retry = Array.from(c.querySelectorAll('button')).filter((b) => b.textContent === 'Thử lại');
     expect(retry.length).toBeGreaterThanOrEqual(1);
+  });
+
+  it('link mời lỗi 503: khối lỗi có tiêu đề riêng; bấm Thử lại gọi lại GET /group-buy/<mã> rồi thẻ nhóm hiện kèm "Bạn được mời vào nhóm này" (C20)', async () => {
+    mocks.phase = 'guest';
+    mocks.oneError = new ApiError('Máy chủ lỗi', 503);
+    const c = await mount('zzz');
+    expect(c.textContent).toContain('Chưa tải được nhóm bạn được mời');
+    expect(c.textContent).not.toContain('Bạn được mời vào nhóm này');
+    const before = mocks.get.mock.calls.filter((a) => a[0] === '/group-buy/zzz').length;
+    mocks.oneError = false;
+    mocks.one = GROUP('zzz');
+    const retry = Array.from(c.querySelectorAll('button')).find((b) => b.textContent === 'Thử lại')!;
+    click(retry);
+    await flush(5);
+    expect(mocks.get.mock.calls.filter((a) => a[0] === '/group-buy/zzz').length).toBe(before + 1);
+    expect(c.textContent).toContain('Bạn được mời vào nhóm này');
+    expect(c.textContent).toContain('Sản phẩm zzz');
+    expect(c.textContent).not.toContain('Chưa tải được nhóm bạn được mời');
+  });
+
+  it('link mời gặp NetworkError (mất mạng/hết giờ, không có status): KHÔNG hiện "không còn hoặc đã đóng", hiện lỗi tải kèm Thử lại (C20)', async () => {
+    mocks.phase = 'guest';
+    for (const timedOut of [false, true]) {
+      mocks.oneError = new NetworkError(timedOut);
+      const c = await mount(`net${timedOut ? 't' : 'f'}`);
+      expect(c.textContent).not.toContain('không còn hoặc đã đóng');
+      expect(c.textContent).toContain('Chưa tải được nhóm bạn được mời');
+      expect(Array.from(c.querySelectorAll('button')).some((b) => b.textContent === 'Thử lại')).toBe(true);
+    }
   });
 
   it('link mời trả 410/400: báo nhóm không còn', async () => {
