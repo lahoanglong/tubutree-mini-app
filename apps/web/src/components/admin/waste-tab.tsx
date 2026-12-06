@@ -39,7 +39,7 @@ const readWasteUser = (isAdmin: boolean): string | null => {
   return v !== null && WASTE_USER_PARAM.test(v) ? v : null;
 };
 
-export function WasteTab({ isAdmin, seed }: { isAdmin: boolean; seed?: WasteSeed | null }) {
+export function WasteTab({ isAdmin, seed, canFulfil = true }: { isAdmin: boolean; seed?: WasteSeed | null; canFulfil?: boolean }) {
   const sections = isAdmin ? WASTE_ADMIN_SECTIONS : WASTE_STAFF_SECTIONS;
   const [wasteUserId] = useState<string | null>(() => readWasteUser(isAdmin));
   const [section, setSection] = useState<WasteSection>(() =>
@@ -60,7 +60,7 @@ export function WasteTab({ isAdmin, seed }: { isAdmin: boolean; seed?: WasteSeed
           </button>
         ))}
       </div>
-      <div data-waste-section={section}>{section === 'items' && <WasteItemsSection />}{section === 'points' && <WastePointsSection seed={seed} />}{section === 'requests' && <WasteRequestsSection isAdmin={isAdmin} seed={seed} initialUserId={wasteUserId} />}{section === 'gifts' && <WasteGiftsSection isAdmin={isAdmin} seed={seed} />}{section === 'config' && isAdmin && <WasteConfigCard rows={config.data} loyaltyRows={loyaltyConfig.data} />}</div>
+      <div data-waste-section={section}>{section === 'items' && <WasteItemsSection />}{section === 'points' && <WastePointsSection seed={seed} />}{section === 'requests' && <WasteRequestsSection isAdmin={isAdmin} seed={seed} initialUserId={wasteUserId} />}{section === 'gifts' && <WasteGiftsSection isAdmin={isAdmin} seed={seed} canFulfil={canFulfil} />}{section === 'config' && isAdmin && <WasteConfigCard rows={config.data} loyaltyRows={loyaltyConfig.data} />}</div>
     </>
   );
 

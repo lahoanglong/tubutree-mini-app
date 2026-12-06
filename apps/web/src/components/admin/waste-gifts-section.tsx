@@ -145,10 +145,10 @@ const initialQueueKey = (isAdmin: boolean, seed?: WasteSeed | null): QueueKey =>
 
 const CANCEL_REASON_MAX = 500;
 
-export function WasteGiftsSection({ isAdmin, seed }: { isAdmin: boolean; seed?: WasteSeed | null }) {
+export function WasteGiftsSection({ isAdmin, seed, canFulfil = true }: { isAdmin: boolean; seed?: WasteSeed | null; canFulfil?: boolean }) {
   return (
     <div className="space-y-6">
-      <GiftQueue isAdmin={isAdmin} seed={seed} />
+      <GiftQueue isAdmin={isAdmin} seed={seed} canFulfil={canFulfil} />
       {isAdmin && <GiftCatalogue />}
     </div>
   );
@@ -156,7 +156,7 @@ export function WasteGiftsSection({ isAdmin, seed }: { isAdmin: boolean; seed?: 
 
 type RowAction = { id: string; kind: 'fulfil' | 'cancel' };
 
-function GiftQueue({ isAdmin, seed }: { isAdmin: boolean; seed?: WasteSeed | null }) {
+function GiftQueue({ isAdmin, seed, canFulfil }: { isAdmin: boolean; seed?: WasteSeed | null; canFulfil: boolean }) {
   const qc = useQueryClient();
   const [filterKey, setFilterKey] = useState<QueueKey>(() => initialQueueKey(isAdmin, seed));
   const [action, setAction] = useState<RowAction | null>(null);
@@ -214,7 +214,7 @@ function GiftQueue({ isAdmin, seed }: { isAdmin: boolean; seed?: WasteSeed | nul
             <RedemptionSummary row={r} />
             {r.status === 'READY' && (
               <div className="flex flex-wrap gap-2">
-                <button type="button" className={BTN_XS_SECONDARY} aria-pressed={action?.id === r.id && action.kind === 'fulfil'} onClick={() => open(r.id, 'fulfil')}>Trao</button>
+                {canFulfil && <button type="button" className={BTN_XS_SECONDARY} aria-pressed={action?.id === r.id && action.kind === 'fulfil'} onClick={() => open(r.id, 'fulfil')}>Trao</button>}
                 {isAdmin && <button type="button" className={BTN_XS_SECONDARY} aria-pressed={action?.id === r.id && action.kind === 'cancel'} onClick={() => open(r.id, 'cancel')}>Huỷ</button>}
               </div>
             )}

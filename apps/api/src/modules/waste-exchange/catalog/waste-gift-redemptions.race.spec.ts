@@ -26,7 +26,7 @@ function setup(opts: WasteRaceOptions & { claimExpiresAt?: Date } = {}) {
   const { db, prisma } = createWasteRaceDb(opts);
   db.seed('user', [
     user('u1', '0900000001', { pointsBalance: 0 }),
-    user('s1', '0900000002', { role: 'STAFF' }),
+    user('s1', '0900000002', { role: 'STAFF', staffPermissions: ['KHO'] }),
     user('a1', '0900000004', { role: 'ADMIN' }),
     user('a2', '0900000005', { role: 'ADMIN' }),
   ]);

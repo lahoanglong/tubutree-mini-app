@@ -338,7 +338,7 @@ describe('AdminCouponBatchService — nhân viên Marketing (D1-05)', () => {
     expect((prisma.coupon as { updateMany: jest.Mock }).updateMany).not.toHaveBeenCalled();
     await svc.setActive('shopee', false, staff);
     expect((prisma.coupon as { updateMany: jest.Mock }).updateMany).toHaveBeenCalledWith({
-      where: { batch: 'SHOPEE' },
+      where: { batch: 'SHOPEE', isActive: true },
       data: { isActive: false, updatedById: 's1' },
     });
   });
@@ -399,6 +399,24 @@ describe('AdminCouponBatchService — nhân viên Marketing (D1-05)', () => {
       usersById(prisma, { s2: 'STAFF', a1: 'ADMIN' });
       await svc.setActive('shopee', false, staff);
       expect(updateMany(prisma)).toHaveBeenCalled();
+    });
+
+    it('hai bước: lô có mã ADMIN đã tắt thì nhân viên không tắt lại cũng không bật lại (403 ở cả hai bước, không ghi gì)', async () => {
+      const { svc, prisma, findMany } = make();
+      usersById(prisma, { s2: 'STAFF', a1: 'ADMIN' });
+      findMany.mockResolvedValueOnce([batchRow({ updatedById: 'a1' })]);
+      await expect(svc.setActive('shopee', false, staff)).rejects.toBeInstanceOf(ForbiddenException);
+      findMany.mockResolvedValueOnce([batchRow({ updatedById: 'a1' })]);
+      await expect(svc.setActive('shopee', true, staff)).rejects.toBeInstanceOf(ForbiddenException);
+      expect(updateMany(prisma)).not.toHaveBeenCalled();
+    });
+
+    it('ADMIN tắt lô: không giới hạn theo mã đang bật, lô không tồn tại vẫn 404', async () => {
+      const { svc, prisma } = make();
+      await svc.setActive('shopee', false, admin);
+      expect(updateMany(prisma)).toHaveBeenLastCalledWith({ where: { batch: 'SHOPEE' }, data: { isActive: false, updatedById: 'a1' } });
+      updateMany(prisma).mockResolvedValueOnce({ count: 0 });
+      await expect(svc.setActive('khong-co', false, admin)).rejects.toThrow('Không tìm thấy lô mã.');
     });
 
     it('ADMIN bật lại lô của mình hay của nhân viên: không bị chặn', async () => {

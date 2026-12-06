@@ -2247,7 +2247,7 @@ export class AdminService {
     let staffCaps: StaffCouponCaps | null = null;
     if (actor.staff) {
       await assertStaffCreatedCoupons(this.prisma, [coupon.createdById]);
-      // Mọi lệnh ghi, không chỉ bật lại: lệnh ghi khác của nhân viên đè `updatedById` rồi lượt bật sau sẽ lọt.
+      // Mã đang tắt mà người sửa cuối là ADMIN: nhân viên không sửa gì cả. Chỉ chặn việc bật lại thì nhân viên sửa tên/tắt-lại để ghi đè updatedById rồi tự bật.
       if (!coupon.isActive) await assertNotDisabledByAdmin(this.prisma, [coupon.updatedById], 'mã');
       const turningOffOnly = data.isActive === false && data.endAt === undefined && data.usageLimit === undefined;
       if (!turningOffOnly) {

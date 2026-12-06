@@ -440,9 +440,15 @@ export class PayrollService {
     );
   }
 
+  /** Chốt/trả có bước tính lại (upsert): chặn id khách, nhưng tháng đã có vẫn xử lý được cho người đã nghỉ. */
+  private async assertPayrollTarget(db: Db, staffId: string, year: number, month: number): Promise<void> {
+    const existing = await db.payrollMonth.findUnique({ where: { staffId_year_month: { staffId, year, month } } });
+    if (!existing) await this.assertStaffMember(staffId, true);
+  }
+
   async finalize(staffId: string, year: number, month: number) {
-    await this.assertStaffMember(staffId, true);
     return this.withMonthLock(staffId, year, month, async (tx) => {
+      await this.assertPayrollTarget(tx, staffId, year, month);
       await this.assertNoOpenSessions(tx, staffId, year, month);
       await this.recomputeMonthIn(tx, staffId, year, month);
       const r = await tx.payrollMonth.updateMany({
@@ -463,12 +469,12 @@ export class PayrollService {
     adminId: string,
   ) {
     if (!proofImageUrl) throw new BadRequestException('Cần ảnh xác nhận đã chuyển khoản.');
-    await this.assertStaffMember(staffId, true);
     // Tính lại TRƯỚC khi đóng băng: tháng OPEN có thể vừa nhận thêm phiên chấm công vài phút
     // trước. Đóng băng số cũ là phần công đó không bao giờ được trả (PAID chặn recompute vĩnh
     // viễn). recomputeMonthIn tự bỏ qua tháng đã FINALIZED nên gọi luôn là an toàn.
     // Tính lại và đóng băng trong CÙNG khoá tháng: recompute của nơi khác không chen vào giữa hai bước được.
     await this.withMonthLock(staffId, year, month, async (tx) => {
+      await this.assertPayrollTarget(tx, staffId, year, month);
       await this.assertNoOpenSessions(tx, staffId, year, month);
       await this.recomputeMonthIn(tx, staffId, year, month);
       const r = await tx.payrollMonth.updateMany({

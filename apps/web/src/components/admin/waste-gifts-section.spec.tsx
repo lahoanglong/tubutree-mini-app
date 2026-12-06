@@ -188,7 +188,7 @@ describe('WasteGiftsSection', () => {
 });
 
 type Queue = Parameters<typeof giftRedemptionRow>[0];
-async function mountQueue(opts: { rows?: ReturnType<typeof giftRedemptionRow>[]; isAdmin?: boolean; seed?: WasteSeed; fulfil?: { status?: number; body: unknown }; cancel?: { status?: number; body: unknown } } = {}) {
+async function mountQueue(opts: { rows?: ReturnType<typeof giftRedemptionRow>[]; isAdmin?: boolean; canFulfil?: boolean; seed?: WasteSeed; fulfil?: { status?: number; body: unknown }; cancel?: { status?: number; body: unknown } } = {}) {
   const api = mockFetch({
     '/admin/waste/gift-redemptions/gr1/fulfil': opts.fulfil ?? { body: { id: 'gr1' } },
     '/admin/waste/gift-redemptions/gr1/cancel': opts.cancel ?? { body: { id: 'gr1' } },
@@ -196,7 +196,7 @@ async function mountQueue(opts: { rows?: ReturnType<typeof giftRedemptionRow>[];
     '/admin/waste/gifts': { body: [wasteGift()] },
   });
   vi.stubGlobal('fetch', vi.fn(api.fn));
-  const r = render(<WasteGiftsSection isAdmin={opts.isAdmin ?? true} seed={opts.seed} />);
+  const r = render(<WasteGiftsSection isAdmin={opts.isAdmin ?? true} seed={opts.seed} canFulfil={opts.canFulfil} />);
   mounted.push(r);
   await flush();
   return { api, c: r.container };
@@ -216,6 +216,13 @@ describe('hàng đợi quà chờ nhận', () => {
     ['Bình nước Tubu', 'L** V** An', '091****678', 'QG-…CD', 'Hạn nhận 01/12/2026', 'Trao'].forEach((t) => expect(r.textContent).toContain(t));
     expect(r.textContent).not.toContain('Huỷ');
     expect(api.calls.some((x) => x.url.includes('overdue=true'))).toBe(false);
+  });
+
+  it('nhân viên không thuộc nhóm Kho: không thấy nút Trao', async () => {
+    const { c } = await mountQueue({ isAdmin: false, canFulfil: false });
+    const r = c.querySelector<HTMLElement>('[data-redemption="gr1"]')!;
+    expect(r.textContent).toContain('Bình nước Tubu');
+    expect(r.textContent).not.toContain('Trao');
   });
 
   it('Trao: nhập mã QG- khách đưa rồi gửi', async () => {

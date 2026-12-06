@@ -261,8 +261,10 @@ export class AdminCouponBatchService {
       }
     }
     const by = actorUserId(actor);
-    const res = await this.prisma.coupon.updateMany({ where: { batch }, data: { isActive, ...(by ? { updatedById: by } : {}) } });
-    if (res.count === 0) throw new NotFoundException('Không tìm thấy lô mã.');
+    // Nhân viên tắt lô: chỉ đụng mã đang bật, để mã quản trị viên đã tắt giữ nguyên người sửa cuối (nếu không nhân viên tắt lại rồi bật lại là ghi đè xong tự bật).
+    const staffDisabling = !!actor.staff && !isActive;
+    const res = await this.prisma.coupon.updateMany({ where: { batch, ...(staffDisabling ? { isActive: true } : {}) }, data: { isActive, ...(by ? { updatedById: by } : {}) } });
+    if (res.count === 0 && !staffDisabling) throw new NotFoundException('Không tìm thấy lô mã.');
     this.logger.warn(`${actorLabel(actor)} ${isActive ? 'bật' : 'tắt'} lô mã ${batch} (${res.count} mã).`);
     return { batch, updated: res.count };
   }

@@ -865,9 +865,33 @@ describe('PayrollService — chốt/đã chi/mở lại chỉ cho nhân viên (R
     ['finalize', (s: ReturnType<typeof mk>) => s.finalize('x1', 2026, 12)],
     ['markPaid', (s: ReturnType<typeof mk>) => s.markPaid('x1', 2026, 12, 'https://x/p.jpg', undefined, 'a1')],
     ['reopen', (s: ReturnType<typeof mk>) => s.reopen('x1', 2026, 12, 'a1')],
-  ])('%s với id của khách: 400, không mở giao dịch', async (_n, run) => {
+  ])('%s với id của khách: 400', async (_n, run) => {
     const prisma = makePrisma({ user: { findMany: jest.fn(), findUnique: jest.fn().mockResolvedValue({ role: 'CUSTOMER', staffProfile: null }) } });
     await expect(run(mk(prisma))).rejects.toBeInstanceOf(BadRequestException);
-    expect((prisma as unknown as { $transaction: jest.Mock }).$transaction).not.toHaveBeenCalled();
+  });
+});
+
+describe('PayrollService.markPaid / finalize — không tạo bảng lương cho người không phải nhân viên', () => {
+  const calls = [
+    ['finalize', (svc: PayrollService) => svc.finalize('c1', 2026, 7)],
+    ['markPaid', (svc: PayrollService) => svc.markPaid('c1', 2026, 7, 'http://img/p.jpg', undefined, 'a1')],
+  ] as const;
+
+  it.each(calls)('%s với id khách: BadRequest, không upsert', async (_name, call) => {
+    const prisma = makePrisma();
+    (prisma.user.findUnique as jest.Mock).mockResolvedValue({ role: 'CUSTOMER', staffProfile: null });
+
+    await expect(call(mk(prisma))).rejects.toBeInstanceOf(BadRequestException);
+
+    expect(prisma.payrollMonth.upsert).not.toHaveBeenCalled();
+    expect(prisma.payrollMonth.updateMany).not.toHaveBeenCalled();
+  });
+
+  it.each(calls)('%s tháng đã có của người đã nghỉ vẫn làm được', async (_name, call) => {
+    const prisma = makePrisma();
+    (prisma.user.findUnique as jest.Mock).mockResolvedValue({ role: 'CUSTOMER', staffProfile: { active: false } });
+    (prisma.payrollMonth.findUnique as jest.Mock).mockResolvedValue({ id: 'm1', status: 'FINALIZED' });
+
+    await expect(call(mk(prisma))).resolves.toBeDefined();
   });
 });
