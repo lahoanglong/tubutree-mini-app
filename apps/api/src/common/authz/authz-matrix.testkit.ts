@@ -19,6 +19,12 @@ export interface RouteRow {
   roles: string[];
   allowStaff: string[];
   guards: string[];
+  /** Trần @Throttle khai riêng trên route/class: tên bộ đếm → {limit, ttl}. Rỗng = chỉ chịu trần chung 300/phút. */
+  throttle: Record<string, { limit: number | null; ttl: number | null }>;
+  /** Tên bộ đếm bị @SkipThrottle (route/class). */
+  skipThrottle: string[];
+  /** Cờ riêng của repo: @AuthThrottle, @LookupThrottle, @StaffLookupThrottle. */
+  customThrottle: string[];
 }
 
 const SRC = join(__dirname, '..', '..');
@@ -35,6 +41,13 @@ export function controllerFiles(dir = SRC): string[] {
 
 const joinPath = (...parts: unknown[]): string =>
   '/' + parts.flatMap((p) => (Array.isArray(p) ? p : [p])).filter((p): p is string => typeof p === 'string' && p !== '').map((p) => p.replace(/^\/+|\/+$/g, '')).filter(Boolean).join('/');
+
+const THROTTLER_NAMES = ['default', 'authIp', 'lookupPhone', 'staffLookup', 'ssr'];
+const CUSTOM_THROTTLE_KEYS: Record<string, string> = {
+  'tubu:auth-ip-throttle': 'AuthThrottle',
+  'tubu:lookup-phone-throttle': 'LookupThrottle',
+  'tubu:staff-lookup-throttle': 'StaffLookupThrottle',
+};
 
 const guardNames = (target: object): string[] => ((Reflect.getMetadata(GUARDS_METADATA, target) as { name?: string }[] | undefined) ?? []).map((g) => g.name ?? '?');
 
@@ -64,6 +77,15 @@ export async function collectRoutes(): Promise<{ rows: RouteRow[]; failed: { fil
         const isPublic = pick<boolean>(IS_PUBLIC_KEY) === true;
         const roles = pick<string[]>(ROLES_KEY) ?? [];
         const allowStaff = pick<string[]>(STAFF_PERMISSIONS_KEY) ?? [];
+        const throttle: RouteRow['throttle'] = {};
+        const skipThrottle: string[] = [];
+        for (const name of THROTTLER_NAMES) {
+          const limit = pick<number>(`THROTTLER:LIMIT${name}`);
+          const ttl = pick<number>(`THROTTLER:TTL${name}`);
+          if (limit !== undefined || ttl !== undefined) throttle[name] = { limit: limit ?? null, ttl: ttl ?? null };
+          if (pick<boolean>(`THROTTLER:SKIP${name}`) === true) skipThrottle.push(name);
+        }
+        const customThrottle = Object.entries(CUSTOM_THROTTLE_KEYS).filter(([k]) => pick<unknown>(k) !== undefined).map(([, v]) => v);
         rows.push({
           file,
           controller: cls.name,
@@ -74,6 +96,9 @@ export async function collectRoutes(): Promise<{ rows: RouteRow[]; failed: { fil
           roles,
           allowStaff,
           guards: [...guardNames(cls), ...guardNames(fn)],
+          throttle,
+          skipThrottle,
+          customThrottle,
         });
       }
     }
