@@ -231,7 +231,9 @@ export class RestockAlertsDispatcher {
       await this.prisma.restockAlert.updateMany({ where: { id: alert.id, roundId: alert.roundId }, data: { notifiedAt: null, roundId: null } });
     } catch (err) {
       if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2002') {
-        await this.prisma.restockAlert.deleteMany({ where: { id: alert.id, roundId: alert.roundId } }).catch(() => undefined);
+        await this.prisma.restockAlert.deleteMany({ where: { id: alert.id, roundId: alert.roundId } }).catch((delErr: unknown) => {
+          this.logger.warn(`Không xoá được đăng ký báo hàng cũ ${alert.id} sau khi khách đăng ký lại: ${delErr instanceof Error ? delErr.message : String(delErr)}`);
+        });
         return;
       }
       this.logger.warn(`Không trả được đăng ký báo hàng ${alert.id} về chờ: ${err instanceof Error ? err.message : String(err)}`);
