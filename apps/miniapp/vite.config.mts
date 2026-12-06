@@ -82,6 +82,9 @@ export default defineConfig(({ command, mode }) => {
     },
     build: {
       target: ['es2020', 'safari13.1'],
+      // Dấu logo 60x90 (3,2 KB) nhúng base64 thành 4,3 KB nằm trong entry (gói khởi động) và nặng hơn tệp thật 1,1 KB. Xuất tệp riêng: entry nhẹ đi, tổng nhẹ đi.
+      // Các ảnh khác giữ ngưỡng mặc định (undefined).
+      assetsInlineLimit: (file) => (file.endsWith('/assets/tubu-logo-mark.png') ? false : undefined),
       // Zalo cân tổng dung lượng thô của bản build. terser (đã có trong lockfile qua peer của vite) nén JS gọn hơn esbuild ~16 KB;
       // `module: true` vì mọi chunk là ES module nên đổi tên được cả biến cấp cao nhất.
       // Bản đồ preload không ghi lại chunk khởi động (đã chạy xong trước mọi import động): xem build-preload-trim.ts.
