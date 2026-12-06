@@ -70,3 +70,55 @@ describe('PrismaExceptionFilter — quá tải (W245)', () => {
     expect(res.json).toHaveBeenCalledWith({ statusCode: 503, message: 'Hệ thống đang bận, bạn thử lại sau ít giây nhé.', code });
   });
 });
+
+describe('PrismaExceptionFilter — lỗi Prisma không mã không đưa giá trị cột vào log (P-T-288 B1)', () => {
+  const PHONE = '0912345678';
+  const ADDR = '12 Đường Giả Số 9, Quận Thử';
+  const validationMessage = [
+    'Invalid `prisma.user.update()` invocation in',
+    '/app/dist/modules/x.js:10:30',
+    '',
+    '  update({',
+    `    data: { phone: "${PHONE}", address: "${ADDR}", email: "khach@example.com" }`,
+    '  })',
+    '',
+    'Argument `phone`: Invalid value provided. Expected String, provided Int.',
+    'Argument `address` is missing.',
+  ].join('\n');
+
+  let error: jest.SpyInstance;
+  beforeEach(() => {
+    jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+    error = jest.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
+    jest.spyOn(sentry, 'capturePrismaError').mockImplementation(() => undefined);
+  });
+  afterEach(() => jest.restoreAllMocks());
+
+  it('Validation: chuỗi log (message + stack) không chứa SĐT/địa chỉ/email giả, vẫn có mã lỗi + model + tên trường, vẫn trả 500', () => {
+    const { host, res } = makeHost({ method: 'PATCH', originalUrl: '/api/me' });
+    const err = new Prisma.PrismaClientValidationError(validationMessage, { clientVersion: 'test' });
+    err.stack = `PrismaClientValidationError: ${validationMessage}\n    at UserService.update (/app/dist/user.service.js:1:1)`;
+    new PrismaExceptionFilter().catch(err, host);
+
+    expect(res.status).toHaveBeenCalledWith(500);
+    const all = error.mock.calls.flat().map(String).join('\n');
+    expect(all).not.toContain(PHONE);
+    expect(all).not.toContain('Đường Giả');
+    expect(all).not.toContain('khach@example.com');
+    expect(all).toContain('PrismaClientValidationError');
+    expect(all).toContain('PATCH /api/me');
+    expect(all).toContain('user');
+    expect(all).toContain('phone');
+    expect(all).toContain('address');
+    expect(all).toContain('UserService.update');
+  });
+
+  it('Unknown: dòng đầu thông điệp có số giống SĐT thì bị che', () => {
+    const { host } = makeHost({ method: 'POST', originalUrl: '/api/x' });
+    const err = new Prisma.PrismaClientUnknownRequestError(`Raw query failed: value ${PHONE} too long`, { clientVersion: 'test' });
+    new PrismaExceptionFilter().catch(err, host);
+    const all = error.mock.calls.flat().map(String).join('\n');
+    expect(all).not.toContain(PHONE);
+    expect(all).toContain('PrismaClientUnknownRequestError');
+  });
+});

@@ -1,3 +1,4 @@
+import { Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { AccessTradeProvider } from './access-trade.provider';
 
@@ -126,5 +127,26 @@ describe('AccessTradeProvider.buildDeeplink / isReconcileEnabled', () => {
 
   it('fetchTransactions khi chưa có token → [] (không gọi API)', async () => {
     expect(await makeProvider().fetchTransactions(new Date(0))).toEqual([]);
+  });
+});
+
+describe('AccessTradeProvider.parseWebhook — log postback thiếu trường không lộ SĐT/email (P-T-288 B3)', () => {
+  afterEach(() => jest.restoreAllMocks());
+
+  it('postback thiếu order_id kèm SĐT, email thô: dòng log che cả hai, vẫn giữ các khoá để gỡ lỗi', () => {
+    const warn = jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+    const out = makeProvider().parseWebhook({
+      utm_content: 'click-1',
+      customer_phone: '0912345678',
+      customer_email: 'khach.gia@example.com',
+      note: 'goi 0987 654 321',
+    });
+    expect(out).toBeNull();
+    const line = warn.mock.calls.map((c) => String(c[0])).join('\n');
+    expect(line).not.toContain('0912345678');
+    expect(line).not.toContain('0987 654 321');
+    expect(line).not.toContain('khach.gia');
+    expect(line).toContain('customer_phone');
+    expect(line).toContain('click-1');
   });
 });

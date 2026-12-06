@@ -2,6 +2,7 @@ import { ArgumentsHost, Catch, ExceptionFilter, HttpStatus, Logger } from '@nest
 import { Prisma } from '@prisma/client';
 import type { Response } from 'express';
 import { capturePrismaError } from '../../config/sentry';
+import { maskPhoneLikeRuns } from '../mask-pii';
 import { LOCK_BUSY_MESSAGE } from '../lock-busy';
 import { redactUrl } from './redact-url';
 
@@ -22,6 +23,25 @@ import { redactUrl } from './redact-url';
  * rơi về handler mặc định của Nest, mất format {statusCode,code,message} nhất quán và mất log
  * qua logger riêng của filter này.
  */
+/**
+ * Thông điệp Prisma Validation/Unknown chèn cả đoạn mã gọi kèm giá trị đối số (SĐT, địa chỉ khách đang ghi), nên không log nguyên văn:
+ * chỉ model, tên trường và dòng đầu (đã che số giống SĐT), cùng các dòng "at ..." của stack.
+ */
+function safePrismaLogText(exception: Error): { summary: string; frames: string } {
+  const msg = exception.message ?? '';
+  const model = /prisma\.(\w+)\./.exec(msg)?.[1];
+  const fields = [...new Set([...msg.matchAll(/Argument `(\w+)`/g)].map((m) => m[1]))];
+  const firstLine = maskPhoneLikeRuns((msg.split('\n')[0] ?? '').slice(0, 200));
+  const parts = [firstLine];
+  if (model) parts.push(`model=${model}`);
+  if (fields.length > 0) parts.push(`fields=${fields.join(',')}`);
+  const frames = (exception.stack ?? '')
+    .split('\n')
+    .filter((l) => /^\s+at /.test(l))
+    .join('\n');
+  return { summary: parts.join(' | '), frames };
+}
+
 @Catch(
   Prisma.PrismaClientKnownRequestError,
   Prisma.PrismaClientValidationError,
@@ -50,7 +70,8 @@ export class PrismaExceptionFilter implements ExceptionFilter {
     if (!(exception instanceof Prisma.PrismaClientKnownRequestError)) {
       // Không có `code` ổn định để phân loại (Init/Validation/Unknown/RustPanic) — log đầy đủ,
       // trả 500 chung, không lộ chi tiết lỗi thật ra ngoài.
-      this.logger.error(`Prisma ${exception.constructor.name} on ${route}: ${exception.message}`, exception.stack);
+      const safe = safePrismaLogText(exception);
+      this.logger.error(`Prisma ${exception.constructor.name} on ${route}: ${safe.summary}`, safe.frames);
       capturePrismaError(exception, route);
       res.status(HttpStatus.INTERNAL_SERVER_ERROR).json({
         statusCode: HttpStatus.INTERNAL_SERVER_ERROR,
