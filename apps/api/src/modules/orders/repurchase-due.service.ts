@@ -236,20 +236,38 @@ export class RepurchaseDueService {
       subscribedProductIds: new Set(subs.map((s) => s.variation.productId)),
     });
 
+    if (picks.length === 0) return null;
+    // Một lượt đọc cho mọi ứng viên (trước đây tới 3 truy vấn mỗi vòng): biến thể Refill rẻ nhất của từng sản phẩm cặp, biến thể đã mua, và những biến thể đã nằm trong giỏ.
+    const refillProductIds = [...new Set(picks.map((p) => pairs.get(p.line.productId)).filter((id): id is string => !!id))];
+    const boughtVariationIds = [...new Set(picks.map((p) => p.line.variationId))];
+    const offerable = await this.prisma.variation.findMany({
+      where: {
+        AND: [
+          OFFERABLE_WHERE,
+          { OR: [...(refillProductIds.length ? [{ productId: { in: refillProductIds } }] : []), { id: { in: boughtVariationIds } }] },
+        ],
+      },
+      orderBy: [{ retailPrice: 'asc' }, { id: 'asc' }],
+      select: { ...OFFER_SELECT, productId: true },
+    });
+    const cheapestOfProduct = new Map<string, OfferVariation>();
+    for (const v of offerable) if (!cheapestOfProduct.has(v.productId)) cheapestOfProduct.set(v.productId, v);
+    const offerableById = new Map(offerable.map((v) => [v.id, v as OfferVariation]));
+    const inCartIds = new Set(
+      (await this.prisma.cartItem.findMany({ where: { cart: { userId }, variationId: { in: offerable.map((v) => v.id) } }, select: { variationId: true } })).map((c) => c.variationId),
+    );
+
     // Đơn sàn mới giao sau đơn trực tiếp và chưa tới nhịp là chu kỳ mới: đọc một lần, chỉ khi đã có món để mời.
     let latestScan: Date | null | undefined;
     for (const pick of picks) {
       latestScan ??= await this.latestScanDelivery(userId, now);
       if (newerScanResetsCycle(latestScan, pick.line.deliveredAt, now)) continue;
       const refillId = pairs.get(pick.line.productId);
-      const refill = refillId
-        ? await this.prisma.variation.findFirst({ where: { productId: refillId, ...OFFERABLE_WHERE }, orderBy: [{ retailPrice: 'asc' }, { id: 'asc' }], select: OFFER_SELECT })
-        : null;
-      const offer = refill ?? (await this.prisma.variation.findFirst({ where: { id: pick.line.variationId, ...OFFERABLE_WHERE }, select: OFFER_SELECT }));
+      const refill = refillId ? (cheapestOfProduct.get(refillId) ?? null) : null;
+      const offer = refill ?? offerableById.get(pick.line.variationId);
       if (!offer) continue;
       // Món đã nằm trong giỏ thì thẻ chỉ lặp lại cái khách đã có.
-      const inCart = await this.prisma.cartItem.findFirst({ where: { cart: { userId }, variationId: offer.id }, select: { id: true } });
-      if (inCart) continue;
+      if (inCartIds.has(offer.id)) continue;
       return this.toItem(userId, pick.line, pick.days, refill ? 'refill' : 'same', offer, now);
     }
     return null;
