@@ -485,6 +485,7 @@ export class AccountMergeService {
     if (commissions + storefronts + (seller?.n ?? 0) > 0) add('SOURCE_SELLER', sellerMessage);
     const deletion = await tx.accountDeletionRequest.count({ where: { userId: { in: [sid, tid] }, status: 'PENDING' } });
     if (deletion > 0) add('DELETION_PENDING', 'Một trong hai tài khoản đang có yêu cầu xoá. Xử lý yêu cầu xoá trước.');
+    // Đường admin từ chối khi còn nhóm MỞ; đường đăng nhập (account-merge-core) thì chuyển dòng/initiatorId của nhóm MỞ và để yên nhóm đã SUCCESS/FAILED. Nên lõi chung không bao giờ đụng nhóm đã chốt.
     const groupBuys = await tx.groupBuy.count({ where: { status: 'OPEN', OR: [{ initiatorId: sid }, { members: { some: { userId: sid } } }] } });
     if (groupBuys > 0) add('OPEN_GROUP_BUY', 'Tài khoản Email đang trong một nhóm mua chung chưa xong. Chờ nhóm kết thúc rồi gộp.');
     const refunds = await tx.orderCustomerRefund.count({ where: { userId: sid, status: { in: ['PENDING', 'PROCESSING', 'UNVERIFIED'] } } });

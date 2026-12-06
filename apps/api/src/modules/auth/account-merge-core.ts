@@ -281,6 +281,37 @@ export async function moveAccountRows(tx: Tx, gid: string, tid: string): Promise
        AND EXISTS (SELECT 1 FROM "restock_alerts" t
                     WHERE t."userId" = ${tid} AND t."variationId" = g."variationId" AND t."notifiedAt" IS NULL)`;
 
+  // Mua chung: CHỈ nhóm còn MỞ. Thành viên (unique (groupBuyId, userId)) chuyển sang đích; nhóm mà cả nguồn lẫn đích đã vào (một người hai tài khoản) giữ dòng đích,
+  // bỏ dòng nguồn và trừ currentSize để số chỗ khớp số thành viên. Nhóm đã SUCCESS/FAILED để dòng nguồn YÊN: mã thưởng đã cấp là mã thật theo (nhóm, id nguồn)
+  // và moveVouchers đã chuyển coupon USER_GROUP sang đích; chuyển dòng thì toView hiện mã GBUY-...-<id đích> không tồn tại (Mini tự áp mã đó thì lỗi) và cron
+  // reconcileSuccessfulGroups có thể cấp mã THỨ HAI cho đích (nhân đôi tiền giảm).
+  // Khoá hàng các nhóm OPEN có dòng của nguồn (hoặc do nguồn mở), theo thứ tự id: lượt UPDATE status/currentSize của nhóm (chốt đủ người, hết hạn) sẽ đợi giao dịch này xong,
+  // nên bước dưới không đọc 'OPEN' cũ rồi chuyển/xoá dòng của nhóm vừa chốt. Dùng FOR NO KEY UPDATE: INSERT group_buy_members (khoá ngoại) lấy FOR KEY SHARE trên hàng nhóm,
+  // FOR UPDATE sẽ xung đột với nó và gây deadlock khi khách vào đúng nhóm lúc đang gộp; NO KEY UPDATE vẫn chặn đổi status/currentSize mà không chặn thêm thành viên.
+  // Phạm vi: chỉ khoá cửa sổ trong giao dịch gộp. Mã GBUY được cấp ở ngoài giao dịch (onSuccess/reconcile) nên một nhóm chốt ngay trước giao dịch này mà chưa cấp
+  // xong mã vẫn có thể cấp theo dòng thành viên cũ; trường hợp đó nhóm đã SUCCESS nên dòng được để yên (xem trên).
+  await tx.$queryRaw`
+    SELECT gb."id" FROM "group_buys" gb
+     WHERE gb."status" = 'OPEN'
+       AND (gb."initiatorId" = ${gid} OR gb."id" IN (SELECT m."groupBuyId" FROM "group_buy_members" m WHERE m."userId" = ${gid}))
+     ORDER BY gb."id" FOR NO KEY UPDATE`;
+  await tx.$executeRaw`
+    UPDATE "group_buy_members" g SET "userId" = ${tid} WHERE g."userId" = ${gid}
+       AND EXISTS (SELECT 1 FROM "group_buys" gb WHERE gb."id" = g."groupBuyId" AND gb."status" = 'OPEN')
+       AND NOT EXISTS (SELECT 1 FROM "group_buy_members" t WHERE t."userId" = ${tid} AND t."groupBuyId" = g."groupBuyId")`;
+  await tx.$executeRaw`
+    UPDATE "group_buys" gb SET "currentSize" = GREATEST(gb."currentSize" - 1, 0)
+     WHERE gb."status" = 'OPEN' AND gb."id" IN (SELECT m."groupBuyId" FROM "group_buy_members" m WHERE m."userId" = ${gid})`;
+  await tx.$executeRaw`
+    DELETE FROM "group_buy_members" m WHERE m."userId" = ${gid}
+       AND EXISTS (SELECT 1 FROM "group_buys" gb WHERE gb."id" = m."groupBuyId" AND gb."status" = 'OPEN')`;
+  // Nhóm đã SUCCESS/FAILED giữ initiatorId cũ: nhóm đã chốt, không còn gì phụ thuộc người mở (cờ isOwner chỉ có nghĩa với nhóm còn mở).
+  await tx.$executeRaw`UPDATE "group_buys" SET "initiatorId" = ${tid} WHERE "initiatorId" = ${gid} AND "status" = 'OPEN'`;
+
+  // Sổ nhắc mua lại (refill_reminders): khoá duy nhất chỉ theo orderId nên chuyển hết, không trùng. Đơn đã chuyển sang đích; dòng SENT của nguồn mà ở lại
+  // thì luật "mỗi khách một nhắc trong cửa sổ" (refill-reminder.service.ts, userGapSince) không thấy nhắc vừa gửi và khách có thể bị nhắc dồn.
+  await tx.$executeRaw`UPDATE "refill_reminders" SET "userId" = ${tid} WHERE "userId" = ${gid}`;
+
   // 6b) Đổi rác lấy quà. Khoá users của cả hai bên đã giữ từ trên nên không cần khoá thêm. Khoá duy nhất (userId, idempotencyKey):
   //     đổi tên khoá của dòng khách trùng khoá với target TRƯỚC khi chuyển, một updateMany đụng khoá duy nhất sẽ huỷ cả tx và
   //     chặn mọi lần đăng nhập sau của khách.

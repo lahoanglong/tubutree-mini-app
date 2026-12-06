@@ -107,8 +107,10 @@ export class RestockAlertsDispatcher {
         FROM "variations" v
         JOIN "products" p ON p."id" = v."productId"
        WHERE v."stock" > 0 AND v."isActive" AND p."isActive" AND p."approvalStatus" = 'APPROVED'
-         AND EXISTS (SELECT 1 FROM "restock_alerts" ra WHERE ra."variationId" = v."id" AND ra."notifiedAt" IS NULL)
-       ORDER BY (SELECT MIN(ra."createdAt") FROM "restock_alerts" ra WHERE ra."variationId" = v."id" AND ra."notifiedAt" IS NULL), v."id"
+         AND EXISTS (SELECT 1 FROM "restock_alerts" ra WHERE ra."variationId" = v."id" AND ra."notifiedAt" IS NULL
+                        AND NOT EXISTS (SELECT 1 FROM "users" u WHERE u."id" = ra."userId" AND u."mergedIntoId" IS NOT NULL))
+       ORDER BY (SELECT MIN(ra."createdAt") FROM "restock_alerts" ra WHERE ra."variationId" = v."id" AND ra."notifiedAt" IS NULL
+                    AND NOT EXISTS (SELECT 1 FROM "users" u WHERE u."id" = ra."userId" AND u."mergedIntoId" IS NOT NULL)), v."id"
        LIMIT ${VARIATIONS_PER_TICK}`;
     for (const { id } of variations) {
       if (budget <= 0) break;
@@ -151,6 +153,7 @@ export class RestockAlertsDispatcher {
        WHERE ra."notifiedAt" < ${new Date(now.getTime() - RESTOCK_STALE_CLAIM_MS)}
          AND ra."notifiedAt" > ${new Date(now.getTime() - RESTOCK_RECOVER_WINDOW_MS)}
          AND ra."roundId" IS NOT NULL
+         AND NOT EXISTS (SELECT 1 FROM "users" u WHERE u."id" = ra."userId" AND u."mergedIntoId" IS NOT NULL)
          AND NOT EXISTS (
                SELECT 1 FROM "notification_logs" nl
                 WHERE nl."userId" = ra."userId" AND nl."channel" = 'INAPP' AND nl."templateCode" = 'RESTOCK_AVAILABLE'
@@ -180,7 +183,10 @@ export class RestockAlertsDispatcher {
     return { attempted: rows.length, sent };
   }
 
-  /** Mở đợt (nếu biến thể không có đợt nào trong 24 giờ) và nhận tối đa `limit` đăng ký của đợt đang mở, dưới khoá advisory theo biến thể. */
+  /**
+   * Mở đợt (nếu biến thể không có đợt nào trong 24 giờ) và nhận tối đa `limit` đăng ký của đợt đang mở, dưới khoá advisory theo biến thể.
+   * Bỏ qua đăng ký của tài khoản ĐÃ GỘP (users.mergedIntoId): tin vào id đó khách không nhận, mà dòng vẫn chiếm suất của đợt.
+   */
   private claim(variationId: string, limit: number, now: Date): Promise<ClaimedAlert[]> {
     return this.prisma.$transaction(async (tx) => {
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`restock-round:${variationId}`}))`;
@@ -192,13 +198,15 @@ export class RestockAlertsDispatcher {
       }
       // CTE MATERIALIZED: tập dòng được chọn và khoá đúng một lần. `WHERE id IN (SELECT … LIMIT … FOR UPDATE SKIP LOCKED)` để planner
       // tự do đặt lớp con bên trong nested loop, LockRows có thể chạy trước LIMIT và UPDATE nhận quá trần (đo được 130 trên trần 100).
+      // Lọc tài khoản đã gộp nằm TRONG CTE, trước LIMIT: đặt ngoài thì dòng của id đã gộp vẫn chiếm suất của đợt.
       const claimed = await tx.$queryRaw<ClaimedAlert[]>`
         WITH picked AS MATERIALIZED (
           SELECT ra."id" FROM "restock_alerts" ra
            WHERE ra."variationId" = ${variationId} AND ra."notifiedAt" IS NULL AND ra."createdAt" <= ${round.startedAt}
+             AND NOT EXISTS (SELECT 1 FROM "users" u WHERE u."id" = ra."userId" AND u."mergedIntoId" IS NOT NULL)
            ORDER BY ra."createdAt", ra."id"
            LIMIT ${limit}
-           FOR UPDATE SKIP LOCKED)
+           FOR UPDATE OF ra SKIP LOCKED)
         UPDATE "restock_alerts" ra SET "notifiedAt" = ${now}, "roundId" = ${round.id}
           FROM picked
          WHERE ra."id" = picked."id"

@@ -68,8 +68,14 @@ describe('restock claim: trần số dòng mỗi lượt (real Postgres)', () =>
     const { variationId, total } = await seed(130);
     expect(total).toBe(130);
     const d = new RestockAlertsDispatcher(forcedNestedLoop(prisma), {} as RestockAlertsService, {} as NotificationsService);
+    const warn = jest.spyOn((d as unknown as { logger: { warn(m: string): void } }).logger, 'warn');
     const first = await claimOnce(d, variationId, 100);
     expect(first).toHaveLength(100);
+    // Không dựa vào bước cắt dòng dư: CTE đã giới hạn đúng 100 (không có cảnh báo "trả dòng dư về chờ"),
+    expect(warn).not.toHaveBeenCalled();
+    // DB đang có đúng 100 dòng bị nhận và 30 dòng còn chờ.
+    expect(await prisma.restockAlert.count({ where: { variationId, notifiedAt: { not: null } } })).toBe(100);
+    expect(await prisma.restockAlert.count({ where: { variationId, notifiedAt: null } })).toBe(30);
     const second = await claimOnce(d, variationId, 100);
     expect(second).toHaveLength(30);
     expect(new Set([...first, ...second].map((r) => r.id)).size).toBe(130);

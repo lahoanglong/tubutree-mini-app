@@ -57,6 +57,8 @@ export const MOVED_TABLES: readonly MovedTable[] = [
   },
   byUser('subscription_boxes', 'Hộp định kỳ'),
   byUser('subscriptions', 'Gói định kỳ'),
+  byUser('group_buy_members', 'Mua chung'),
+  byUser('refill_reminders', 'Nhắc refill'),
   // Chuyển cả dòng đã báo (roundId về NULL để cron cứu dòng không báo lại), dòng chờ trùng biến thể với dòng chờ của đích thì bỏ (xem account-merge-core).
   byUser('restock_alerts', 'Báo có hàng'),
   byUser('payouts', 'Lệnh rút tiền'),
@@ -93,6 +95,13 @@ export const MOVED_TABLES: readonly MovedTable[] = [
       FROM "users" x WHERE x."mergedIntoId" IN (${s}, ${d}) AND x."id" NOT IN (${s}, ${d})`,
   },
   {
+    // Người mở nhóm mua chung (cột initiatorId, không phải userId): chuyển sang đích khi gộp, chỉ nhóm còn MỞ.
+    table: 'group_buys:initiator',
+    label: 'Nhóm mua chung do khách mở',
+    select: (s, d) => Prisma.sql`SELECT 'group_buys:initiator'::text AS "t", x."id"::text AS "k", x."initiatorId"::text AS "o", md5(x."id" || ':' || x."initiatorId") AS "h"
+      FROM "group_buys" x WHERE x."initiatorId" IN (${s}, ${d}) AND x."status" = 'OPEN'`,
+  },
+  {
     table: 'users:referees',
     label: 'Người được giới thiệu',
     select: (s, d) => Prisma.sql`SELECT 'users:referees'::text AS "t", x."id"::text AS "k", x."referredById"::text AS "o", md5(x."id" || ':' || x."referredById") AS "h"
@@ -123,14 +132,12 @@ export const KEPT_TABLES: readonly KeptTable[] = [
   // Bảng chết C-108 (beta_testers, beta_feedbacks, bottle_returns) cố ý không có ở đây: không code nào được gọi tới chúng
   // (schema-deprecated.spec), dòng cũ của nguồn nằm yên. Spec của sổ này liệt kê chúng riêng.
   kept('account_deletion_requests', 'Yêu cầu xoá tài khoản'),
-  kept('group_buy_members', 'Mua chung'),
   kept('xu_points_conversions', 'Lần quy xu sang điểm'),
   kept('referral_touches', 'Lượt chạm mã giới thiệu'),
   kept('support_conversations', 'Hội thoại CSKH'),
   kept('community_profiles', 'Hồ sơ cộng đồng'),
   kept('community_contributions', 'Đóng góp cộng đồng'),
   kept('reputation_events', 'Điểm uy tín cộng đồng'),
-  kept('refill_reminders', 'Nhắc refill'),
   kept('user_lesson_progress', 'Học viện'),
   kept('user_badges', 'Huy hiệu'),
   kept('game_play_rounds', 'Ván chơi'),
