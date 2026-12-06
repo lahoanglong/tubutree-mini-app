@@ -417,7 +417,7 @@ describe('AdminCouponBatchService — nhân viên Marketing (D1-05)', () => {
       usersById(prisma, { s2: 'STAFF', a1: 'ADMIN' });
       updateMany(prisma).mockResolvedValueOnce({ count: 0 });
       await expect(svc.setActive('shopee', true, staff)).rejects.toBeInstanceOf(ConflictException);
-      expect(updateMany(prisma)).toHaveBeenLastCalledWith({ where: { batch: 'SHOPEE', OR: [{ updatedById: null }, { updatedById: { notIn: ['a1'] } }] }, data: { isActive: true, updatedById: 's1' } });
+      expect(updateMany(prisma)).toHaveBeenLastCalledWith({ where: { batch: 'SHOPEE', NOT: { isActive: false, updatedById: { in: ['a1'] } } }, data: { isActive: true, updatedById: 's1' } });
     });
 
     it('nhân viên TẮT lô đang bật mà ADMIN từng sửa: vẫn được', async () => {
