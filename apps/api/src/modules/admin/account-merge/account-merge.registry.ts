@@ -143,6 +143,7 @@ export const KEPT_TABLES: readonly KeptTable[] = [
   kept('game_play_rounds', 'Ván chơi'),
   kept('game_album_reviews', 'Đánh giá album Vườn'),
   kept('game_daily_ledger', 'Sổ Vườn theo ngày'),
+  kept('game_action_keys', 'Khoá chống quay/hành động game trùng'),
   kept('notification_proactive_counters', 'Bộ đếm tin chủ động'),
   kept('external_claim_attempts', 'Lượt thử tích điểm đơn sàn'),
   kept('feed_posts', 'Bài cộng đồng', false),

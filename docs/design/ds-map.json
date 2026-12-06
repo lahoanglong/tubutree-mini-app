@@ -1162,6 +1162,16 @@
       "name": "MissionsCard",
       "miniapp": "apps/miniapp/src/components/game/missions-card.tsx",
       "web": "apps/web/src/components/game/missions-card.tsx",
+      "propsDiff": {
+        "miniOnly": [
+          "loading",
+          "failed",
+          "error",
+          "retrying",
+          "onRetry"
+        ],
+        "reason": "trạng thái tải/lỗi của thẻ Nhiệm vụ Mini (fix/tubu-missions-empty-vs-error + c23-missions-error): đang tải, lỗi tải kèm lý do và nút Thử lại; thẻ web chưa nhận các prop này"
+      },
       "screens": [
         "/game"
       ]

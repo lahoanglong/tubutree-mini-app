@@ -222,10 +222,8 @@ export default function GamePage() {
 
           <MissionsCard
             missions={missions}
-            loading={missionsQ.isLoading}
-            failed={missionsQ.isError}
-            error={missionsQ.error}
-            retrying={missionsQ.isFetching}
+            loading={missionsQ.isLoading} failed={missionsQ.isError}
+            error={missionsQ.error} retrying={missionsQ.isFetching}
             onRetry={() => missionsQ.refetch()}
             streakDays={profile?.streakDays}
             claimPending={claimMissionM.isPending}

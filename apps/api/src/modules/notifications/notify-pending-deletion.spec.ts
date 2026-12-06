@@ -23,7 +23,7 @@ function setup(opts: { pending: boolean }) {
     notificationTemplate: {
       findUnique: jest.fn().mockResolvedValue({ code: 'X', channel: 'ZNS', bodyTemplate: 'x', zaloTemplateId: 'zt-1' }),
     },
-    user: { findUnique: jest.fn().mockResolvedValue({ id: 'u1', phone: '0900000000', isBlocked: false, notifyPromo: true, notifyGarden: true, notifySocial: true }) },
+    user: { findUnique: jest.fn().mockResolvedValue({ id: 'u1', phone: '0900000000', isBlocked: false, notifyPromo: true, notifyGarden: true, notifySocial: true }), findMany: jest.fn().mockResolvedValue([]) },
     accountDeletionRequest: { findFirst: findPending },
     notificationLog: { create, count: jest.fn().mockResolvedValue(0), findFirst: jest.fn().mockResolvedValue(null), findMany: jest.fn(), updateMany: jest.fn().mockResolvedValue({}) },
   } as unknown as PrismaService;
