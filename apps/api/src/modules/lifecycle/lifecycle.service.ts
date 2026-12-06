@@ -4,8 +4,8 @@ import { PrismaService } from '../../prisma/prisma.service';
 import { SystemConfigService } from '../system-config/system-config.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { CRON_TZ } from '../../common/cron-tz';
-import { mergedFamilies } from '../../common/merged-family';
 import { SIGNED_IN_ACTIVE_USER_SQL } from '../../common/real-user';
+import { mergedFamilies } from '../../common/merged-family';
 import { isPublicProduct } from '../catalog/public-product';
 import { TrackCron } from '../../common/cron-run/track-cron';
 
@@ -37,6 +37,8 @@ interface ReorderRow {
 export class LifecycleService {
   /** Trần người nhận mỗi lần báo giảm giá — hàm chạy trong cron đồng bộ nên không được kéo dài. */
   private static readonly PRICE_DROP_MAX_RECIPIENTS = 2_000;
+  /** Số trang wishlist tối đa đọc mỗi lần báo giảm giá (mỗi trang PRICE_DROP_MAX_RECIPIENTS dòng): chặn quét vô hạn khi nhiều người đã ở cooldown. */
+  private static readonly PRICE_DROP_MAX_PAGES = 10;
 
   /**
    * Trần số cặp (user×variation) THỰC SỰ xử lý (claim+notify)/lượt chạy — giữ nguyên 500 như cũ.
@@ -243,18 +245,50 @@ export class LifecycleService {
       .catch(() => null);
     // Đồng bộ Pancake vẫn cập nhật giá của hàng admin đã tắt: báo "giảm giá" cho hàng không mua được là sai.
     if (product && !isPublicProduct(product)) return;
-    const items = await this.prisma.wishlist.findMany({
-      where: { productId },
-      orderBy: { id: 'asc' },
-      take: LifecycleService.PRICE_DROP_MAX_RECIPIENTS,
-      select: { userId: true },
-    });
-    if (items.length === 0) return;
-    const alerted = await this.recentlyAlertedUsers(
-      productId,
-      items.map((w) => w.userId),
-    );
-    const recipients = items.filter((w) => !alerted.has(w.userId));
+    // Lọc cooldown TRƯỚC khi cắt trần: đọc từng trang theo id, bỏ người đang trong cooldown, gom tới đủ trần người CHƯA được báo (nếu cắt 2000 dòng đầu
+    // rồi mới lọc thì 2000 người đầu ở trong cooldown sẽ chặn mãi người thứ 2001 trở đi). Số trang đọc có trần để cron không quét vô hạn.
+    const cooldownMs = await this.priceDropCooldownMs();
+    const recipients: { userId: string }[] = [];
+    const seenOwners = new Set<string>();
+    let scanned = 0;
+    let cursor: string | undefined;
+    let reachedEnd = false;
+    for (let page = 0; page < LifecycleService.PRICE_DROP_MAX_PAGES && recipients.length < LifecycleService.PRICE_DROP_MAX_RECIPIENTS; page++) {
+      const items = await this.prisma.wishlist.findMany({
+        where: { productId, ...(cursor ? { id: { gt: cursor } } : {}) },
+        orderBy: { id: 'asc' },
+        take: LifecycleService.PRICE_DROP_MAX_RECIPIENTS,
+        select: { id: true, userId: true },
+      });
+      if (items.length === 0) {
+        reachedEnd = true;
+        break;
+      }
+      scanned += items.length;
+      const { alertedOwners, owner } = await this.recentlyAlertedUsers(
+        productId,
+        items.map((w) => w.userId),
+        cooldownMs,
+      );
+      for (const w of items) {
+        if (recipients.length >= LifecycleService.PRICE_DROP_MAX_RECIPIENTS) break;
+        // Dòng yêu thích trùng còn ở tài khoản nguồn sau gộp: một khách (id đích) chỉ nhận một tin dù có mặt ở nhiều dòng, kể cả khác trang.
+        const target = owner.get(w.userId) ?? w.userId;
+        if (alertedOwners.has(target) || seenOwners.has(target)) continue;
+        seenOwners.add(target);
+        recipients.push({ userId: target });
+      }
+      cursor = items[items.length - 1]!.id;
+      if (items.length < LifecycleService.PRICE_DROP_MAX_RECIPIENTS) {
+        reachedEnd = true;
+        break;
+      }
+    }
+    if (!reachedEnd && recipients.length < LifecycleService.PRICE_DROP_MAX_RECIPIENTS) {
+      this.logger.warn(
+        `Price-drop alert: ${productName} (${productId}) chạm trần ${LifecycleService.PRICE_DROP_MAX_PAGES} trang wishlist (${scanned} dòng) mà mới gom ${recipients.length}/${LifecycleService.PRICE_DROP_MAX_RECIPIENTS} người chưa được báo — phần wishlist còn lại chưa được đọc.`,
+      );
+    }
     if (recipients.length === 0) return;
     const data: Record<string, string> = {
       product: productName,
@@ -263,23 +297,27 @@ export class LifecycleService {
     };
     if (product?.slug) data.product_slug = product.slug;
     for (const w of recipients) {
-      await this.notifications.notifySafe(w.userId, 'PRICE_DROP_ALERT', data);
+      // Bước đọc cooldown không khoá nên hai lượt chạy chồng đều thấy "chưa báo"; khoá của notify (kiểm-và-ghi dưới advisory lock) cho đúng một lượt thắng.
+      // Cooldown tắt (0) thì không gắn khoá: dedupeWithinMs 0 bị notify hiểu là chặn vĩnh viễn.
+      const dedupe = cooldownMs > 0 ? { dedupeKey: `price-drop:${productId}`, dedupeWithinMs: cooldownMs } : undefined;
+      await this.notifications.notifySafe(w.userId, 'PRICE_DROP_ALERT', data, dedupe);
     }
-    const capped = items.length === LifecycleService.PRICE_DROP_MAX_RECIPIENTS ? ' (đã chạm trần)' : '';
+    const capped = recipients.length === LifecycleService.PRICE_DROP_MAX_RECIPIENTS ? ' (đã chạm trần)' : '';
     this.logger.log(
-      `Price-drop alert: ${productName} → ${recipients.length}/${items.length} user${capped} (còn lại đang trong cooldown).`,
+      `Price-drop alert: ${productName} → ${recipients.length}/${scanned} user${capped} (còn lại đang trong cooldown).`,
     );
   }
 
-  /** User đã nhận PRICE_DROP_ALERT của đúng sản phẩm này trong cửa sổ cooldown (đọc từ notification_logs). */
-  private async recentlyAlertedUsers(productId: string, userIds: string[]): Promise<Set<string>> {
-    const raw = await this.config.get<unknown>('wishlist.price_drop_cooldown_days', DEFAULT_PRICE_DROP_COOLDOWN_DAYS);
-    const days =
-      typeof raw === 'number' && Number.isFinite(raw) && raw >= 0 && raw <= 90 ? raw : DEFAULT_PRICE_DROP_COOLDOWN_DAYS;
-    if (days === 0) return new Set();
-    const since = new Date(Date.now() - days * 864e5);
-    // notification_logs của tài khoản nguồn đã gộp nằm lại ở nguồn: tra cả họ, kết quả quy về id của khách đang xét.
+  /** Id đích đã nhận PRICE_DROP_ALERT của đúng sản phẩm này trong cửa sổ cooldown (đọc từ notification_logs, cả họ gộp), kèm bản đồ id → id đích. */
+  private async recentlyAlertedUsers(
+    productId: string,
+    userIds: string[],
+    cooldownMs: number,
+  ): Promise<{ alertedOwners: Set<string>; owner: Map<string, string> }> {
+    // notification_logs của tài khoản nguồn đã gộp nằm lại ở nguồn: tra cả họ; kết quả tính theo id ĐÍCH (owner).
     const { family, owner } = await mergedFamilies(this.prisma, userIds);
+    if (cooldownMs === 0) return { alertedOwners: new Set(), owner };
+    const since = new Date(Date.now() - cooldownMs);
     const logs = await this.prisma.notificationLog.findMany({
       where: {
         templateCode: 'PRICE_DROP_ALERT',
@@ -289,8 +327,15 @@ export class LifecycleService {
       },
       select: { userId: true },
     });
-    const alertedOwners = new Set(logs.map((l) => owner.get(l.userId) ?? l.userId));
-    return new Set(userIds.filter((u) => alertedOwners.has(owner.get(u) ?? u)));
+    return { alertedOwners: new Set(logs.map((l) => owner.get(l.userId) ?? l.userId)), owner };
+  }
+
+  /** Cửa sổ cooldown báo giảm giá (mili giây) từ `wishlist.price_drop_cooldown_days`; 0 = tắt, giá trị sai rơi về mặc định. */
+  private async priceDropCooldownMs(): Promise<number> {
+    const raw = await this.config.get<unknown>('wishlist.price_drop_cooldown_days', DEFAULT_PRICE_DROP_COOLDOWN_DAYS);
+    const days =
+      typeof raw === 'number' && Number.isFinite(raw) && raw >= 0 && raw <= 90 ? raw : DEFAULT_PRICE_DROP_COOLDOWN_DAYS;
+    return days * 864e5;
   }
 
   private async fractionConfig(key: string, fallback: number): Promise<number> {
