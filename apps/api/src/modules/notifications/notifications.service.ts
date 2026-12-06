@@ -221,14 +221,16 @@ export class NotificationsService {
   ): Promise<void> {
     // Tài khoản đã gộp không còn ai đăng nhập: tin (in-app, ZNS, dedupe) đi theo tài khoản đích, tối đa 8 bước mergedIntoId.
     const userId = await canonicalUserId(this.prisma, toUserId);
+    // Log cũ của id nguồn (gửi trước khi gộp) vẫn tính là "đã gửi": tra cả hai id; khoá advisory và log mới theo id đích.
+    const dedupeIds = userId === toUserId ? userId : [userId, toUserId];
     const dedupeKey = opts.dedupeKey;
     const withinMs = opts.dedupeWithinMs != null && opts.dedupeWithinMs > 0 ? opts.dedupeWithinMs : null;
     // Đọc nhanh ngoài transaction: bài viral có hàng trăm lượt tương tác/phút mà chỉ một tin được ghi, nên các lượt còn lại
     // phải rời đi sau đúng một truy vấn thay vì mỗi lượt giữ một kết nối chờ khoá advisory. Kiểm lại trong transaction bên
     // dưới vẫn là cổng quyết định khi hai lượt cùng thấy "chưa có tin".
     let znsOnly = false;
-    if (dedupeKey && (await this.prisma.notificationLog.findFirst({ where: this.dedupeWhere(userId, dedupeKey, withinMs), select: { id: true } }))) {
-      if (!opts.retryZns || (await this.prisma.notificationLog.findFirst({ where: this.dedupeWhere(userId, dedupeKey, withinMs, 'ZNS'), select: { id: true } }))) {
+    if (dedupeKey && (await this.prisma.notificationLog.findFirst({ where: this.dedupeWhere(dedupeIds, dedupeKey, withinMs), select: { id: true } }))) {
+      if (!opts.retryZns || (await this.prisma.notificationLog.findFirst({ where: this.dedupeWhere(dedupeIds, dedupeKey, withinMs, 'ZNS'), select: { id: true } }))) {
         this.logger.debug(`Bỏ qua ${templateCode} cho ${userId}: đã gửi tin cho sự kiện này.`);
         return;
       }
@@ -255,7 +257,7 @@ export class NotificationsService {
       : dedupeKey
       ? await this.prisma.$transaction(async (tx) => {
           await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`notify:${userId}:${dedupeKey}`}))`;
-          const seen = await tx.notificationLog.findFirst({ where: this.dedupeWhere(userId, dedupeKey, withinMs), select: { id: true } });
+          const seen = await tx.notificationLog.findFirst({ where: this.dedupeWhere(dedupeIds, dedupeKey, withinMs), select: { id: true } });
           if (seen) return null;
           return tx.notificationLog.create({
             data: { userId, templateCode, channel: 'INAPP', payload: { body, data, dedupeKey }, status: 'SENT' },
@@ -294,8 +296,10 @@ export class NotificationsService {
    * đây chỉ có ZNS; `dedupeKey` riêng của sự kiện MSS chặn gửi lần hai. Lỗi xếp hàng ZNS thì ném cho nơi gọi ghi log.
    * Trả NO_PHONE (khách không có SĐT) hay PREFS (khách tắt nhóm tin) khi không có ZNS nào đi, để đường lui gửi email thay.
    */
-  async sendHeldZns(userId: string, templateCode: string, data: Record<string, string>, znsTemplateId: string, dedupeKey: string): Promise<HeldZnsOutcome> {
-    if (await this.prisma.notificationLog.findFirst({ where: this.dedupeWhere(userId, dedupeKey, null, 'ZNS'), select: { id: true } })) return 'DUPLICATE';
+  async sendHeldZns(toUserId: string, templateCode: string, data: Record<string, string>, znsTemplateId: string, dedupeKey: string): Promise<HeldZnsOutcome> {
+    // Như notify(): tin đã hoãn từ trước lúc gộp vẫn đi theo tài khoản đích; log ZNS cũ ở id nguồn vẫn chặn gửi lần hai.
+    const userId = await canonicalUserId(this.prisma, toUserId);
+    if (await this.prisma.notificationLog.findFirst({ where: this.dedupeWhere(userId === toUserId ? userId : [userId, toUserId], dedupeKey, null, 'ZNS'), select: { id: true } })) return 'DUPLICATE';
     const user = await this.prisma.user.findUnique({ where: { id: userId }, select: { phone: true, isBlocked: true, notifyPromo: true, notifyGarden: true, notifySocial: true } });
     if (!user?.phone) return 'NO_PHONE';
     if (!isAllowedByPrefs(templateCode, user)) return 'PREFS';
@@ -378,9 +382,11 @@ export class NotificationsService {
     }
   }
 
-  private dedupeWhere(userId: string, dedupeKey: string, withinMs: number | null, channel: 'INAPP' | 'ZNS' = 'INAPP') {
+  /** `userIds`: id đích đứng đầu, kèm id nguồn khi tài khoản đã gộp (notification_logs nằm lại ở nguồn: dedupe phải thấy cả hai). */
+  private dedupeWhere(userIds: string | readonly string[], dedupeKey: string, withinMs: number | null, channel: 'INAPP' | 'ZNS' = 'INAPP') {
+    const ids = typeof userIds === 'string' ? [userIds] : [...new Set(userIds)];
     return {
-      userId,
+      userId: ids.length === 1 ? ids[0]! : { in: ids },
       channel,
       payload: { path: ['dedupeKey'], equals: dedupeKey },
       // Log ZNS FAILED không chặn lượt gửi lại: chỉ log đang chờ, đang thử lại hay đã gửi mới tính là "đã gửi ZNS cho sự kiện này".
