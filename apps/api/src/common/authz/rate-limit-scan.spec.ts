@@ -24,9 +24,7 @@ const SKIP_THROTTLE_ALLOWED = [
 ];
 
 /** Route ghi (không phải GET) công khai chỉ chịu trần chung 300/phút. */
-const WRITE_ON_GLOBAL_ONLY = [
-  'POST /auth/logout',
-];
+const WRITE_ON_GLOBAL_ONLY: string[] = [];
 
 /** Route GET công khai chỉ chịu trần chung 300/phút (đọc dữ liệu công khai, tìm kiếm, ảnh): bản chụp đã duyệt. */
 const GET_ON_GLOBAL_ONLY = [
@@ -117,7 +115,7 @@ describe('quét giới hạn tốc độ route công khai', () => {
     expect([...new Set(pub.filter((r) => r.skipThrottle.includes('default')).map(key))].sort()).toEqual([...SKIP_THROTTLE_ALLOWED].sort());
   });
 
-  it('route ghi công khai chỉ chịu trần chung khớp bản chụp (hiện chỉ đăng xuất)', () => {
+  it('route ghi công khai chỉ chịu trần chung khớp bản chụp (hiện không còn route nào: đăng xuất đã có trần riêng)', () => {
     const now = pub.filter((r) => r.httpMethod !== 'GET' && !r.throttle.default && !r.skipThrottle.includes('default')).map(key);
     expect([...new Set(now)].sort()).toEqual([...WRITE_ON_GLOBAL_ONLY].sort());
   });

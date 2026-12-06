@@ -685,7 +685,7 @@ export class OrderStatusService {
         try {
           receivedBack = Math.max(receivedBack, await recordedPancakeUnderpayment(this.prisma, order.id));
         } catch (err) {
-          const error = err instanceof Error ? err.message : String(err);
+          const error = safeErrorText(err);
           this.logger.warn(`Đơn ${order.code}: không tra được tổng khoản hoàn đã ghi, hoãn tin huỷ cho khách tới lần chạy lại — ${error}`);
           return { outcome: 'INCOMPLETE', error };
         }

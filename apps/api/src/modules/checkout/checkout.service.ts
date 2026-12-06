@@ -1734,7 +1734,7 @@ export class CheckoutService {
     try {
       return (await loadGomdonConfig(this.config)).defaultWeightFallback;
     } catch (err) {
-      warnThrottled(this.logger, 'checkout-weight-fallback', `Không đọc được cân nặng dự phòng (cấu hình Gomdon), dùng mặc định ${DEFAULT_GOMDON_WEIGHT_FALLBACK} g: ${err instanceof Error ? err.message : String(err)}`);
+      warnThrottled(this.logger, 'checkout-weight-fallback', `Không đọc được cân nặng dự phòng (cấu hình Gomdon), dùng mặc định ${DEFAULT_GOMDON_WEIGHT_FALLBACK} g: ${safeErrorText(err)}`);
       return DEFAULT_GOMDON_WEIGHT_FALLBACK;
     }
   }
