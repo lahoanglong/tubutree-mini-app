@@ -79,6 +79,15 @@ describe('ZaloVerifyCard: ô "Xác minh SĐT để nhận quà" ở trang hồ s
     expect(button(r)).not.toBeNull();
   });
 
+  it('mở Zalo lỗi chữ kỹ thuật tiếng Anh: khách chỉ thấy câu tiếng Việt chung', async () => {
+    mocks.auth.startZaloLink.mockRejectedValue(new TypeError("Failed to execute 'setItem' on 'Storage': quota"));
+    const r = mount(EMAIL_ME);
+    await flush();
+    click(button(r));
+    await flush();
+    expect(r.container.querySelector('[role="alert"]')?.textContent).toBe(zaloVerifyCopy.generic);
+  });
+
   it('quay về khi Zalo thuộc tài khoản khác: hiện nguyên câu, vẫn giữ nút để thử Zalo khác', async () => {
     saveZaloLinkResult({ kind: 'conflict', message: 'Tài khoản Zalo này đang dùng cho một tài khoản Tubu Tree khác.' });
     const r = mount(EMAIL_ME);

@@ -703,6 +703,15 @@ describe('Dashboard CTV — chuyển hoa hồng vào Ví', () => {
     expect(requestPayout).toHaveBeenCalledWith(200000, expect.any(String));
   });
 
+  it('dashboard lỗi: nút gửi không hứa "Nhận 0đ", chỉ ghi "Nhận vào Ví"', async () => {
+    vi.mocked(getAffiliateDashboard).mockRejectedValue(new Error('boom'));
+    renderPage();
+    await openTransfer();
+    expect(await screen.findByText(/Chưa tải được số hoa hồng/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Nhận 0/ })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Nhận vào Ví' })).toBeDisabled();
+  });
+
   describe('khoá nút Chuyển vào Ví trong lúc làm mới sau khi chuyển', () => {
     const newClient = () => new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
     const transferBtn = () => screen.getByRole('button', { name: 'Chuyển vào Ví Tubu' });

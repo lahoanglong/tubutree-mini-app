@@ -1254,7 +1254,7 @@ function TransferForm({
         onPress={() => mut.mutate()}
         style={{ marginTop: 20 }}
       >
-        {`Nhận ${formatVnd(amountNum - tax)} vào Ví`}
+        {knownMax ? `Nhận ${formatVnd(amountNum - tax)} vào Ví` : 'Nhận vào Ví'}
       </Button>
     </div>
   );

@@ -7,6 +7,7 @@ import { ProfileAvatar } from '@/components/account/profile-avatar';
 import { useAuth } from '@/lib/auth-context';
 import { ui } from '@/lib/guest-ui';
 import { needsPhoneForPlay } from '@/lib/play-account';
+import { customerErrorText } from '@/lib/login-errors';
 import { takeZaloLinkResult, ZALO_VERIFY_ANCHOR, ZALO_VERIFY_PATH, zaloVerifyCopy, type ZaloLinkResult } from '@/lib/zalo-link';
 
 type LinkedZalo = { name: string | null; avatarUrl: string | null };
@@ -107,7 +108,7 @@ export function ZaloVerifyCard({ me }: { me: AccountIds | undefined }) {
     setOpenError(null);
     startZaloLink(ZALO_VERIFY_PATH).catch((e: unknown) => {
       setOpening(false);
-      setOpenError(e instanceof Error && e.message ? e.message : zaloVerifyCopy.generic);
+      setOpenError(customerErrorText(e, zaloVerifyCopy.generic));
     });
   };
 

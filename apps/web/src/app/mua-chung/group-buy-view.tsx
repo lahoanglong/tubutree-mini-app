@@ -33,6 +33,7 @@ import { ProgressBar } from '@/components/ui/progress-bar';
 import { LineItemSkeleton, Skeleton } from '@/components/ui/skeleton';
 import { useAuth } from '@/lib/auth-context';
 import { useAuthPhase } from '@/lib/auth-phase';
+import { ApiError } from '@/lib/client-api';
 import { coreHttp } from '@/lib/core-http';
 import { formatVnd } from '@/lib/format-vnd';
 import { ui } from '@/lib/guest-ui';
@@ -50,6 +51,9 @@ type Note = { text: string; error: boolean } | null;
 
 const JUST_CREATED_PARAM = 'moi';
 const errorText = loadErrorText;
+
+/** Máy chủ nói thẳng nhóm không có/đã đóng; mất mạng hay 5xx thì chưa biết, không được báo nhóm đã đóng. */
+const inviteGone = (e: unknown): boolean => e instanceof ApiError && [400, 404, 410].includes(e.status);
 const SHARE_COPY_FAILED = 'Không sao chép được. Bạn chép liên kết trên thanh địa chỉ nhé.';
 const JOIN_KEY = ['group-buy-join'] as const;
 const START_KEY = ['group-buy-start'] as const;
@@ -257,6 +261,14 @@ export function GroupBuyView({ invitedId }: { invitedId?: string }) {
         </p>
       )}
       <GameNoticeBar notice={shareNotice} />
+      {invitedId && invitedQ.isError &&
+        (inviteGone(invitedQ.error) ? (
+          <p role="alert" className="mt-3 text-sm text-danger-fg">
+            Nhóm này không còn hoặc đã đóng. Bạn xem các nhóm khác nhé.
+          </p>
+        ) : (
+          <ErrorState variant="inline" message={errorText(invitedQ.error)} onRetry={() => invitedQ.refetch()} />
+        ))}
 
       <div className="mt-4">
         {listQ.isLoading ? (
