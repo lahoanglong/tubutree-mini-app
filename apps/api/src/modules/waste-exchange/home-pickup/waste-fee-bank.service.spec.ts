@@ -6,7 +6,10 @@ jest.mock('../../../common/staff-access', () => ({ assertActiveAdmin: (...a: unk
 const mockAssertBankRef = jest.fn();
 jest.mock('../../../common/bank-ref', () => ({ assertBankRefUnusedByWasteFee: (...a: unknown[]) => mockAssertBankRef(...a) }));
 const mockCreditWallet = jest.fn();
-jest.mock('../../wallet/wallet-anonymized-guard', () => ({ creditWalletUnlessAnonymized: (...a: unknown[]) => mockCreditWallet(...a) }));
+jest.mock('../../wallet/wallet-anonymized-guard', () => ({
+  ...jest.requireActual('../../wallet/wallet-anonymized-guard'),
+  creditWalletUnlessAnonymized: (...a: unknown[]) => mockCreditWallet(...a),
+}));
 const mockEvent = jest.fn();
 jest.mock('../core/waste-events', () => ({ writeWasteEvent: (...a: unknown[]) => mockEvent(...a) }));
 const mockAdminDetail = jest.fn();
@@ -27,11 +30,12 @@ const BASE_REQ = {
   shipFeeCashPaidAt: null as Date | null,
   shipFeeCashRefundedVnd: null as number | null,
   shipFeeBankRef: null as string | null,
+  closedAt: null as Date | null,
 };
 
 function setup(
   over: Partial<typeof BASE_REQ> | null = {},
-  opts: { flip?: number; bankConfigured?: boolean } = {},
+  opts: { flip?: number; bankConfigured?: boolean; anonymizedAt?: string } = {},
 ) {
   const row = over === null ? null : { ...BASE_REQ, ...over };
   const tx = {
@@ -41,6 +45,7 @@ function setup(
       updateMany: jest.fn().mockResolvedValue({ count: opts.flip ?? 1 }),
       update: jest.fn().mockResolvedValue({}),
     },
+    user: { findUnique: jest.fn().mockResolvedValue({ metadata: opts.anonymizedAt ? { anonymizedAt: opts.anonymizedAt } : {} }) },
   };
   const prisma = {
     wasteRequest: { findFirst: jest.fn().mockResolvedValue(row) },
@@ -140,6 +145,41 @@ describe('WasteFeeBankService.confirmFeeBankPaid', () => {
     });
     expect(mockCreditWallet).toHaveBeenCalledWith(tx, expect.objectContaining({ userId: 'u1', delta: 17000, type: 'WASTE_FEE_REFUND', refId: 'r1' }));
     expect(mockEnqueuePush).not.toHaveBeenCalled();
+  });
+
+  it('P-T2-511: tiền về muộn cho tài khoản đã ẩn danh: KHÔNG cộng Ví nên outcome là HELD_ANONYMIZED (không nói đã cộng Ví), phiếu vẫn giữ PaidAt + bankRef, chưa hoàn', async () => {
+    mockCreditWallet.mockResolvedValue({ credited: false, balanceAfter: null, anonymizedAt: '2026-11-01T00:00:00.000Z' });
+    const { svc, tx } = setup({ status: 'CANCELLED' });
+    const res = await svc.confirmFeeBankPaid('r1', { amount: 17000, bankRef: 'FT-LATE', actorId: 'a1' });
+    expect(res.outcome).toBe('HELD_ANONYMIZED');
+    expect(tx.wasteRequest.update).toHaveBeenCalledWith({ where: { id: 'r1' }, data: { shipFeeCashRefundedVnd: null } });
+    expect(mockEnqueuePush).not.toHaveBeenCalled();
+  });
+
+  it('P-T2-511: phát lại cùng bankRef cho phiếu đóng: đã cộng Ví (RefundedVnd có số) → CREDITED_LATE_TO_WALLET; chưa hoàn (tài khoản ẩn danh, RefundedVnd null) → HELD_ANONYMIZED', async () => {
+    const credited = setup({ status: 'CANCELLED', shipFeeCashPaidAt: new Date(), shipFeeBankRef: 'FT-L', shipFeeCashRefundedVnd: 17000 });
+    await expect(credited.svc.confirmFeeBankPaid('r1', { amount: 17000, bankRef: 'ft-l', actorId: 'a1' })).resolves.toMatchObject({ outcome: 'CREDITED_LATE_TO_WALLET' });
+    const held = setup({ status: 'CANCELLED', shipFeeCashPaidAt: new Date(), shipFeeBankRef: 'FT-L', shipFeeCashRefundedVnd: null }, { anonymizedAt: '2026-11-11T00:00:00.000Z' });
+    await expect(held.svc.confirmFeeBankPaid('r1', { amount: 17000, bankRef: 'ft-l', actorId: 'a1' })).resolves.toMatchObject({ outcome: 'HELD_ANONYMIZED' });
+  });
+
+  const CLOSED = new Date('2026-11-10T00:00:00.000Z');
+  const AFTER = new Date('2026-11-12T00:00:00.000Z');
+  const BEFORE = new Date('2026-11-08T00:00:00.000Z');
+
+  it('C-T-WASTE-FEE-2: phát lại phiếu đóng, trả SAU khi đóng, chưa hoàn, tài khoản THẬT SỰ ẩn danh → HELD_ANONYMIZED', async () => {
+    const t = setup({ status: 'CANCELLED', closedAt: CLOSED, shipFeeCashPaidAt: AFTER, shipFeeBankRef: 'FT-L', shipFeeCashRefundedVnd: null }, { anonymizedAt: '2026-11-11T00:00:00.000Z' });
+    await expect(t.svc.confirmFeeBankPaid('r1', { amount: 17000, bankRef: 'ft-l', actorId: 'a1' })).resolves.toMatchObject({ outcome: 'HELD_ANONYMIZED' });
+  });
+
+  it('C-T-WASTE-FEE-2: trả sau khi đóng, chưa hoàn nhưng tài khoản KHÔNG ẩn danh (không có dấu hiệu giữ tiền) → ALREADY_PAID, không báo kế toán hoàn tay', async () => {
+    const t = setup({ status: 'CANCELLED', closedAt: CLOSED, shipFeeCashPaidAt: AFTER, shipFeeBankRef: 'FT-L', shipFeeCashRefundedVnd: null });
+    await expect(t.svc.confirmFeeBankPaid('r1', { amount: 17000, bankRef: 'ft-l', actorId: 'a1' })).resolves.toMatchObject({ outcome: 'ALREADY_PAID' });
+  });
+
+  it('C-T-WASTE-FEE-2: trả ĐÚNG HẠN (PaidAt trước closedAt) rồi phiếu đóng LOST, chưa hoàn → ALREADY_PAID (kế toán không hoàn sai), kể cả khi tài khoản đã ẩn danh', async () => {
+    const t = setup({ status: 'EXPIRED', closedAt: CLOSED, shipFeeCashPaidAt: BEFORE, shipFeeBankRef: 'FT-L', shipFeeCashRefundedVnd: null }, { anonymizedAt: '2026-11-11T00:00:00.000Z' });
+    await expect(t.svc.confirmFeeBankPaid('r1', { amount: 17000, bankRef: 'ft-l', actorId: 'a1' })).resolves.toMatchObject({ outcome: 'ALREADY_PAID' });
   });
 
   it('phát lại cùng bankRef -> ALREADY_PAID không đẩy lại; khác bankRef trên phiếu đã thu -> 409', async () => {

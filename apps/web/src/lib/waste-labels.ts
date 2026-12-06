@@ -250,6 +250,10 @@ export function wasteEventMetaLines(kind: string, meta: Record<string, unknown> 
     if (typeof meta.bankRef === 'string' && meta.bankRef.trim() !== '') lines.push(`Mã GD: ${meta.bankRef.trim()}`);
     if (meta.lateRefundedToWallet === true) lines.push('Phiếu đã đóng nên hoàn thẳng vào Ví Tubu');
   }
+  // Phiếu đóng/xác nhận phí mà chủ tài khoản đã xoá (ẩn danh): Ví không nhận được, tiền còn giữ ở Tubu. Áp cho mọi sự kiện mang cờ (đóng phiếu, xác nhận phí).
+  if (typeof meta.cashRefundSkippedAnonymized === 'string' && meta.cashRefundSkippedAnonymized !== '') {
+    lines.push('Tài khoản khách đã xoá: không cộng Ví, tiền đang giữ chờ kế toán hoàn tay');
+  }
   return lines;
 }
 

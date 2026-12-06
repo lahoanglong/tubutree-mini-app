@@ -224,7 +224,7 @@ export interface WasteCostRequest { carrierCostVnd?: number; receivedWeightGrams
 export interface WasteCloseLostRequest { reason: string }
 export interface WasteReopenRequest { reason: string; unmatchedId?: string }
 export interface WasteFeeBankConfirmRequest { amount: number; bankRef: string }
-export interface WasteFeeBankConfirmResultDTO { outcome: 'PAID' | 'ALREADY_PAID' | 'CREDITED_LATE_TO_WALLET'; request: WasteRequestAdminDetailDTO }
+export interface WasteFeeBankConfirmResultDTO { outcome: 'PAID' | 'ALREADY_PAID' | 'CREDITED_LATE_TO_WALLET' | 'HELD_ANONYMIZED'; request: WasteRequestAdminDetailDTO }
 export interface WasteUserFlagsDTO { userId: string; shipLockedAt: string | null; shipUnlockedAt: string | null; blockedAt: string | null; reason: string | null; setByUserId: string | null; updatedAt: string | null }
 export interface WasteUserFlagsUpdateRequest { shipLocked?: boolean; blocked?: boolean; reason: string }
 export interface AdminWasteGiftDTO { id: string; kind: WasteGiftKind; name: string; description: string | null; label: string | null; pointsCost: number; status: WasteGiftStatus; sortOrder: number; imageUrl: string | null; stock: number | null; claimInstructions: string | null; voucher: WasteVoucherSpec | null; redemptionCount: number; fundTreeTotal?: number; treePointsPrice?: number }
