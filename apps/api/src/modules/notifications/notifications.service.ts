@@ -684,11 +684,15 @@ export class NotificationsService {
    * Số điện thoại hiện tại của chủ log ZNS (job không mang số, xem ZnsSendJobData). `phone` null kèm lý do ghi vào log nếu log hay số không còn.
    * Tài khoản đã gộp: chỉ tin GIAO DỊCH (đơn, hoàn tiền) đi theo gốc gộp. Tin tiếp thị/Vườn Xanh KHÔNG: đồng ý nhận tin nằm ở tài khoản nguồn,
    * không được chép sang gốc khi gộp, nên gửi tới số của gốc là gửi khi chưa có đồng ý của chủ số đó.
+   * Tin tiếp thị đã xếp hàng/hoãn giờ yên tĩnh mà khách vừa gửi yêu cầu xoá tài khoản (PENDING) lúc chờ: không gửi, như notify() lúc tạo tin.
    */
   private async phoneOfLog(logId: string): Promise<{ phone: string | null; reason: string }> {
     const NO_PHONE = 'Không còn số điện thoại của khách để gửi ZNS';
     const log = await this.prisma.notificationLog.findUnique({ where: { id: logId }, select: { userId: true, templateCode: true } });
     if (!log) return { phone: null, reason: NO_PHONE };
+    if (await this.suppressedByPendingDeletion(log.userId, log.templateCode)) {
+      return { phone: null, reason: 'Khách có yêu cầu xoá tài khoản đang chờ xử lý: tin tiếp thị không gửi' };
+    }
     const user = await this.prisma.user.findUnique({ where: { id: log.userId }, select: { phone: true, mergedIntoId: true } });
     if (user?.phone) return { phone: user.phone, reason: NO_PHONE };
     // Khách bị gộp tài khoản giữa lúc xếp job và lúc gửi (nguồn bị gỡ số): tin giao dịch đi theo gốc gộp, kẻo tin mất hẳn.
