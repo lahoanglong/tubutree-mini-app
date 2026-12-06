@@ -276,16 +276,24 @@ describe('DataRetentionService (C-046)', () => {
     function makeDry(counts: number[]) {
       const m = make();
       const q = [...counts];
-      const queryRaw = jest.fn(async () => [{ n: BigInt(q.shift() ?? 0) }]);
+      const setCalls: unknown[][] = [];
+      const queryRaw = jest.fn(async (strings: TemplateStringsArray, ...vals: unknown[]) => {
+        if (strings.join('?').includes('set_config')) { setCalls.push(vals); return []; }
+        const next = q.shift();
+        if (next === -1) throw Object.assign(new Error('canceling statement due to statement timeout'), { meta: { code: '57014' } });
+        return [{ n: BigInt(next ?? 0) }];
+      });
+      const tx = { $queryRaw: queryRaw };
       (m.prisma as unknown as { $queryRaw: jest.Mock }).$queryRaw = queryRaw;
-      return { ...m, queryRaw };
+      (m.prisma as unknown as { $transaction: jest.Mock }).$transaction = jest.fn(async (cb: (t: unknown) => unknown) => cb(tx));
+      return { ...m, queryRaw, setCalls };
     }
 
     it('chỉ đếm: 0 lệnh ghi, trả số dòng từng mục, đánh dấu dryRun', async () => {
       const { svc, prisma, queryRaw } = makeDry([5, 4, 3]);
       const res = await svc.runAll({ now: NOW, dryRun: true });
       expect(prisma.$executeRaw).not.toHaveBeenCalled();
-      expect(queryRaw).toHaveBeenCalledTimes(14);
+      expect(queryRaw.mock.calls.filter((c) => !c[0].join('?').includes('set_config'))).toHaveLength(14);
       expect(res).toMatchObject({ dryRun: true, truncated: false });
       const deleted = (res as { deleted: Record<string, number> }).deleted;
       expect(deleted.analytics_events).toBe(5);
@@ -300,8 +308,41 @@ describe('DataRetentionService (C-046)', () => {
       const dry = makeDry([]);
       await dry.svc.runAll({ now: NOW, dryRun: true });
       const realSql = real.prisma.$executeRaw.mock.calls.map((c) => (c as unknown as [TemplateStringsArray, ...unknown[]])).map(([, ...v]) => datesIn(v).map((d) => d.toISOString()));
-      const drySql = dry.queryRaw.mock.calls.map((c) => (c as unknown as [TemplateStringsArray, ...unknown[]])).map(([, ...v]) => datesIn(v).map((d) => d.toISOString()));
+      const drySql = dry.queryRaw.mock.calls.filter((c) => !c[0].join('?').includes('set_config')).map((c) => (c as unknown as [TemplateStringsArray, ...unknown[]])).map(([, ...v]) => datesIn(v).map((d) => d.toISOString()));
       expect(drySql).toEqual(realSql);
+    });
+
+    it('mỗi lệnh đếm đặt statement_timeout 20 giây trong giao dịch riêng (SET LOCAL), không dùng $executeRaw', async () => {
+      const { svc, prisma, setCalls } = makeDry([]);
+      await svc.runAll({ now: NOW, dryRun: true });
+      expect(setCalls).toHaveLength(14);
+      expect(setCalls.every((v) => v[0] === '20000')).toBe(true);
+      expect((prisma as unknown as { $transaction: jest.Mock }).$transaction).toHaveBeenCalledTimes(14);
+      expect(prisma.$executeRaw).not.toHaveBeenCalled();
+    });
+
+    it('một mục đếm quá thời hạn: ghi "timeout" cho mục đó, các mục khác vẫn có số, không ném lỗi', async () => {
+      const { svc } = makeDry([5, -1, 3]);
+      const res = await svc.runAll({ now: NOW, dryRun: true });
+      const deleted = (res as { deleted: Record<string, number | 'timeout'> }).deleted;
+      expect(deleted.analytics_events).toBe(5);
+      expect(deleted['analytics_events.perf_vitals']).toBe('timeout');
+      expect(deleted.notification_logs).toBe(3);
+    });
+
+    it('lỗi khác (không phải timeout) không bị che thành "timeout": mục đó không có số, lượt chạy vẫn tiếp', async () => {
+      const m = makeDry([5]);
+      (m.prisma as unknown as { $transaction: jest.Mock }).$transaction.mockRejectedValueOnce(new Error('connection reset'));
+      const res = await m.svc.runAll({ now: NOW, dryRun: true });
+      const deleted = (res as { deleted: Record<string, number | 'timeout'> }).deleted;
+      expect(Object.values(deleted)).not.toContain('timeout');
+      expect('analytics_events' in deleted).toBe(false);
+    });
+
+    it('ghi chú: hai mục analytics_events cùng bảng, không cộng hai số', async () => {
+      const { svc } = makeDry([]);
+      const res = await svc.runAll({ now: NOW, dryRun: true });
+      expect((res as { notes?: string[] }).notes?.[0]).toMatch(/perf_vitals.*cùng một bảng/);
     });
 
     it('không lấy khoá lượt chạy và không chiếm cờ running: chạy được khi lượt thật đang giữ khoá', async () => {
