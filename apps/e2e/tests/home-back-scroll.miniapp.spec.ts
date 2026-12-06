@@ -47,18 +47,21 @@ test.describe('Mini App: Trang chủ — Back giữ vị trí cuộn', () => {
     const y = await scrollTop(page);
     expect(y).toBeGreaterThan(1500);
     await page.waitForTimeout(400);
-    // click() của Playwright tự cuộn món vào tầm nhìn (thanh đầu/đáy che): vị trí lưu thành y+Δ và phép so với y báo sai. Chạm bằng DOM click để không cuộn.
+    // click() của Playwright tự cuộn món vào tầm nhìn nên chạm bằng DOM click. Sau chạm, trang đã đo được tự nhích vài trăm px trước khi rời đi,
+    // nên đích đúng là vị trí hook đã lưu lúc rời trang, không phải y đọc trước chạm.
     await tile.evaluate((el) => (el as HTMLElement).click());
     await expect(page).toHaveURL(/\/product\//, { timeout: 15_000 });
     // Trang '/' còn trượt ra trong 400ms của AnimationRoutes; Back lúc đó nhận lại DOM cũ và scrollTop còn nguyên dù không có hook.
     await expect(page.locator('.zaui-page')).toHaveCount(1, { timeout: 5_000 });
+    const saved = Number(await page.evaluate(() => sessionStorage.getItem('tubu_scroll:home')));
+    expect(saved).toBeGreaterThan(1500);
     await page.goBack();
     await expect(page).toHaveURL(/\/$/, { timeout: 15_000 });
     await expect(page.getByRole('region', { name: 'Gợi ý cho bạn' })).toBeVisible({ timeout: 15_000 });
     // Vòng khôi phục thử lại tới 1 s khi máy chậm: chờ tới khi đạt thay vì đọc một lần sau mốc cứng.
-    await expect.poll(async () => Math.abs((await scrollTop(page)) - y), { timeout: 5_000 }).toBeLessThanOrEqual(2);
+    await expect.poll(async () => Math.abs((await scrollTop(page)) - saved), { timeout: 5_000 }).toBeLessThanOrEqual(2);
     const after = await scrollTop(page);
-    test.info().annotations.push({ type: 'after', description: `scrollTop=${after} (trước khi chạm ${y})` });
+    test.info().annotations.push({ type: 'after', description: `scrollTop=${after} (lưu ${saved}, trước khi chạm ${y})` });
   });
 
   test('mở Trang chủ bằng thanh đáy (PUSH) sau khi đã cuộn sâu: về đầu trang', async ({ page }) => {
