@@ -124,6 +124,16 @@ export class CashbackService {
   listTransactions(userId: string) {
     return this.prisma.cashbackTransaction.findMany({
       where: { userId },
+      // Khách chỉ nhận trường màn hoàn tiền đọc; hoa hồng sàn, payload postback/xung đột, người duyệt tay không ra ngoài.
+      select: {
+        id: true,
+        merchantOrderId: true,
+        orderAmount: true,
+        userReward: true,
+        status: true,
+        confirmedAt: true,
+        paidAt: true,
+      },
       // nulls: 'last' — không có createdAt trên model; mặc định Postgres DESC đặt NULL
       // (giao dịch PENDING chưa confirm) lên ĐẦU, đẩy giao dịch mới CONFIRMED xuống dưới.
       orderBy: { confirmedAt: { sort: 'desc', nulls: 'last' } },
