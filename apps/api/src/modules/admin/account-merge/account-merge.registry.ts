@@ -143,7 +143,9 @@ export const KEPT_TABLES: readonly KeptTable[] = [
   kept('game_play_rounds', 'Ván chơi'),
   kept('game_album_reviews', 'Đánh giá album Vườn'),
   kept('game_daily_ledger', 'Sổ Vườn theo ngày'),
-  kept('game_action_keys', 'Khoá chống quay/hành động game trùng'),
+  // Khoá chống quay/đổi băng trùng (userId, action, key) + kết quả đã trả: dòng ngắn hạn (dọn theo TTL), chỉ phục vụ phát lại cùng khoá trong vài phút. Để lại nguồn,
+  // KHÔNG chuyển: chuyển phải chống va unique (userId, action, key) với khoá cùng tên của đích mà lợi không đáng kể (đổi tài khoản giữa lúc thử lại là hiếm).
+  kept('game_action_keys', 'Khoá chống quay/hành động game trùng', false),
   kept('notification_proactive_counters', 'Bộ đếm tin chủ động'),
   kept('external_claim_attempts', 'Lượt thử tích điểm đơn sàn'),
   kept('feed_posts', 'Bài cộng đồng', false),
