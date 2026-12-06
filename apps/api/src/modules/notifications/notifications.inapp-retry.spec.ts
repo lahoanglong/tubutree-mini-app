@@ -172,6 +172,31 @@ describe('C-T-ZALOPAY-NOTIFY-RETRY-2: job thử lại của tin gắn đơn đ�
     expect(notify).not.toHaveBeenCalled();
   });
 
+  it('đọc đơn ném ở lượt cuối (attemptsMade=5, attempts=6) → ghi error + Sentry và ném lại; không gửi tin', async () => {
+    const { svc, notify } = setup();
+    const boom = new Error('db down');
+    (svc as unknown as { prisma: unknown }).prisma = { order: { findUnique: jest.fn().mockRejectedValue(boom) } };
+    const error = jest.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
+    captureServerError.mockClear();
+    const processor = new InAppRetryProcessor(svc);
+    await expect(processor.process({ name: INAPP_RETRY_JOB, data: JOB, opts: { attempts: 6 }, attemptsMade: 5 } as unknown as Job<InAppRetryJobData>)).rejects.toBe(boom);
+    expect(error).toHaveBeenCalledWith(expect.stringMatching(/ORDER_CONFIRMED.*THẤT BẠI sau 6 lượt/));
+    expect(captureServerError).toHaveBeenCalledTimes(1);
+    expect(captureServerError).toHaveBeenCalledWith(boom);
+    expect(notify).not.toHaveBeenCalled();
+  });
+
+  it('đọc đơn ném khi còn lượt → chỉ ném lại cho BullMQ, chưa ghi error/Sentry', async () => {
+    const { svc } = setup();
+    (svc as unknown as { prisma: unknown }).prisma = { order: { findUnique: jest.fn().mockRejectedValue(new Error('db down')) } };
+    const error = jest.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
+    captureServerError.mockClear();
+    const processor = new InAppRetryProcessor(svc);
+    await expect(processor.process({ name: INAPP_RETRY_JOB, data: JOB, opts: { attempts: 6 }, attemptsMade: 1 } as unknown as Job<InAppRetryJobData>)).rejects.toThrow('db down');
+    expect(error).not.toHaveBeenCalled();
+    expect(captureServerError).not.toHaveBeenCalled();
+  });
+
   it.each(['CONFIRMED', 'PACKED'])('đơn còn %s → vẫn gửi như cũ', async (status) => {
     const { svc, notify } = setup();
     (svc as unknown as { prisma: unknown }).prisma = { order: { findUnique: jest.fn().mockResolvedValue({ status }) } };
