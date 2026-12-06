@@ -22,6 +22,8 @@ import { Icon } from '../ui/icon';
 import { ProgressBar } from '../ui/progress-bar';
 import { SR_ONLY } from '../ui/sr-only';
 import { Text } from '../ui/text';
+import { Skeleton } from '../ui/skeleton';
+import { ErrorState } from '../ui/empty-state';
 import { GuestPointsNote } from '../loyalty/guest-points-note';
 import { GameCard } from './game-card';
 
@@ -32,7 +34,14 @@ export function MissionsCard({
   claimVariables,
   onClaim,
   onGo,
+  loading = false,
+  failed = false,
+  onRetry,
 }: {
+  /** Nhiệm vụ một lần chưa về: `loading` (đang tải) hoặc `failed` (lỗi) cho biết vì sao, không phải "chưa có nhiệm vụ". */
+  loading?: boolean;
+  failed?: boolean;
+  onRetry?: () => unknown;
   missions: MissionItem[] | undefined;
   streakDays: number | undefined;
   claimPending: boolean;
@@ -137,7 +146,14 @@ export function MissionsCard({
             </div>
           );
         })
-      ) : daily ? null : (
+      ) : daily ? null : failed && !missions ? (
+        <ErrorState variant="inline" title="Chưa tải được nhiệm vụ." message="Kiểm tra mạng rồi thử lại." onRetry={() => onRetry?.()} />
+      ) : loading && !missions ? (
+        <div role="status" aria-busy="true" aria-label="Đang tải nhiệm vụ" style={{ display: 'grid', gap: 8, padding: '12px 0' }}>
+          <Skeleton height={16} width="60%" />
+          <Skeleton height={8} />
+        </div>
+      ) : (
         <Text variant="body-sm" tone="tertiary" as="div">
           Chưa có nhiệm vụ.
         </Text>

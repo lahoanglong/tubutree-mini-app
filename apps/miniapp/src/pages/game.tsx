@@ -65,7 +65,7 @@ export default function GamePage() {
   const authed = phase === 'authenticated';
 
   const [tab, setTab] = useGameTab();
-  const { profileQ, quizQ, quiz, missions, forest, community, codex, season, garden, gardenQ, seasonPass } =
+  const { profileQ, quizQ, quiz, missionsQ, missions, forest, community, codex, season, garden, gardenQ, seasonPass } =
     useGameData(authed, tab === 'garden');
   const { data: profile, isLoading, isError, error: profileError, refetch } = profileQ;
 
@@ -222,6 +222,9 @@ export default function GamePage() {
 
           <MissionsCard
             missions={missions}
+            loading={missionsQ.isLoading}
+            failed={missionsQ.isError}
+            onRetry={() => missionsQ.refetch()}
             streakDays={profile?.streakDays}
             claimPending={claimMissionM.isPending}
             claimVariables={claimMissionM.variables}

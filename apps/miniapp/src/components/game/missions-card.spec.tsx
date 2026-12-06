@@ -57,6 +57,37 @@ describe('MissionsCard: khách vãng lai không được hứa Điểm Xanh', ()
   });
 });
 
+describe('MissionsCard: "Chưa có nhiệm vụ." chỉ khi đã tải xong và rỗng (P-T3-474)', () => {
+  beforeEach(() => {
+    mocks.status = 'authenticated';
+    mocks.get.mockReset();
+    mocks.get.mockResolvedValue({ data: { enabled: false } });
+  });
+  const props = { streakDays: 0, claimPending: false, claimVariables: undefined, onClaim: vi.fn(), onGo: vi.fn() };
+
+  it('đang tải (missions chưa về): khung chờ, KHÔNG có chữ "Chưa có nhiệm vụ."', () => {
+    render(wrap(<MissionsCard missions={undefined} loading {...props} />));
+    expect(screen.queryByText('Chưa có nhiệm vụ.')).not.toBeInTheDocument();
+    expect(screen.getByRole('status', { name: 'Đang tải nhiệm vụ' })).toHaveAttribute('aria-busy', 'true');
+  });
+
+  it('tải lỗi: câu báo + nút Thử lại gọi onRetry, KHÔNG có chữ "Chưa có nhiệm vụ."', () => {
+    const onRetry = vi.fn();
+    render(wrap(<MissionsCard missions={undefined} failed onRetry={onRetry} {...props} />));
+    expect(screen.queryByText('Chưa có nhiệm vụ.')).not.toBeInTheDocument();
+    expect(screen.getByText('Chưa tải được nhiệm vụ.')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Thử lại' }));
+    expect(onRetry).toHaveBeenCalledTimes(1);
+  });
+
+  it('đã tải xong và rỗng: "Chưa có nhiệm vụ.", không khung chờ, không nút Thử lại', () => {
+    render(wrap(<MissionsCard missions={[]} {...props} />));
+    expect(screen.getByText('Chưa có nhiệm vụ.')).toBeInTheDocument();
+    expect(screen.queryByRole('status', { name: 'Đang tải nhiệm vụ' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Thử lại' })).not.toBeInTheDocument();
+  });
+});
+
 const DAILY: DailyMissionsResponse = {
   enabled: true,
   dayKey: '2026-11-17',
