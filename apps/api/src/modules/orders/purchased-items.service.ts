@@ -99,6 +99,9 @@ export class PurchasedItemsService {
   async list(userId: string, opts: PurchasedItemsOptions = {}): Promise<PurchasedItemsPage> {
     const limit = Math.min(Math.max(Math.floor(opts.limit ?? DEFAULT_LIMIT), 1), MAX_LIMIT);
     const cursor = opts.cursor ? decodePurchasedCursor(opts.cursor) : null;
+    // Vòng 1: câu SQL chính và cờ báo hàng về chạy chồng nhau (cờ không phụ thuộc kết quả câu chính).
+    const restockFlag = this.config?.get<unknown>(RESTOCK_ALERT_ENABLED_KEY, false);
+    restockFlag?.catch(() => undefined); // câu chính ném lỗi trước khi tới `await restockFlag` thì không để lại lời hứa bị từ chối không ai nghe
     const rows = await this.prisma.$queryRaw<PurchasedRow[]>(Prisma.sql`
       SELECT oi."variationId" AS "variationId",
              COUNT(DISTINCT o.id)::int AS "timesBought",
@@ -132,7 +135,7 @@ export class PurchasedItemsService {
       LIMIT ${limit + 1}`);
 
     const page = rows.slice(0, limit);
-    const restockAlertsEnabled = (await this.config?.get<unknown>(RESTOCK_ALERT_ENABLED_KEY, false)) === true;
+    const restockAlertsEnabled = (await restockFlag) === true;
     if (page.length === 0) return { items: [], nextCursor: null, restockAlertsEnabled };
 
     const variations = await this.prisma.variation.findMany({
@@ -147,15 +150,16 @@ export class PurchasedItemsService {
         product: { select: { id: true, slug: true, name: true, brand: true, thumbnail: true, fulfilment: true, storefrontId: true } },
       },
     });
+    // Vòng 3: ảnh bìa dự phòng, giá Giờ vàng và danh sách chờ báo hàng về chạy chồng nhau (cùng chờ kết quả vòng 2, không phụ thuộc nhau).
     // Ảnh đầu chỉ cần cho sản phẩm không có thumbnail (dự phòng) và chỉ đọc phần tử đầu, không kéo cả mảng base64.
-    const [covered, offers] = await Promise.all([
+    const [covered, offers, waiting] = await Promise.all([
       withCoverImages(this.prisma, variations.map((v) => v.product)),
       // Cùng nguồn giá với giỏ: suất còn lại và số suất của chính khách này.
       this.flashSale?.resolveEffective(page.map((r) => r.variationId), new Date(), userId) ?? new Map<string, EffectivePrice>(),
+      this.waitingRestock(userId, restockAlertsEnabled ? variations.filter((v) => v.stock <= 0).map((v) => v.id) : []),
     ]);
     const coverOf = new Map(covered.map((p) => [p.id, p.images]));
     const byId = new Map(variations.map((v) => [v.id, v]));
-    const waiting = await this.waitingRestock(userId, restockAlertsEnabled ? variations.filter((v) => v.stock <= 0).map((v) => v.id) : []);
     const items: PurchasedItem[] = [];
     for (const r of page) {
       const v = byId.get(r.variationId);
