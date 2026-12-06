@@ -1,4 +1,5 @@
 import { Test, type TestingModule } from '@nestjs/testing';
+import { mergedFamilies } from '../../src/common/merged-family';
 import { PrismaModule } from '../../src/prisma/prisma.module';
 import { PrismaService } from '../../src/prisma/prisma.service';
 import { AnalyticsEventsService } from '../../src/modules/analytics/analytics-events.service';
@@ -95,16 +96,16 @@ describe('tin gửi khách theo họ tài khoản đã gộp (real Postgres)', (
   it('4b: món đã báo giá cho NGUỒN: seenProducts của đích có món đó', async () => {
     const { target, source } = await pair();
     await prisma.notificationLog.create({ data: { userId: source.id, templateCode: VIEWED_PRICE_NOTICE_TEMPLATE, channel: 'INAPP', payload: { data: { product_id: 'prod-x' } }, status: 'SENT' } });
-    const seen = (ViewedPriceNoticeService.prototype as unknown as { seenProducts: (this: unknown, ids: string[], now: Date) => Promise<Map<string, Set<string>>> }).seenProducts;
-    const out = await seen.call({ prisma }, [target.id], new Date());
+    const seen = (ViewedPriceNoticeService.prototype as unknown as { seenProducts: (this: unknown, ids: string[], families: Awaited<ReturnType<typeof mergedFamilies>>, now: Date) => Promise<Map<string, Set<string>>> }).seenProducts;
+    const out = await seen.call({ prisma }, [target.id], await mergedFamilies(prisma, [target.id]), new Date());
     expect([...(out.get(target.id) ?? [])]).toEqual(['prod-x']);
   });
 
   it("4b': seenProducts([nguồn, đích]) (dòng xem ở cả hai): log báo ở NGUỒN được ghi nhận về ĐÍCH", async () => {
     const { target, source } = await pair();
     await prisma.notificationLog.create({ data: { userId: source.id, templateCode: VIEWED_PRICE_NOTICE_TEMPLATE, channel: 'INAPP', payload: { data: { product_id: 'prod-y' } }, status: 'SENT' } });
-    const seen = (ViewedPriceNoticeService.prototype as unknown as { seenProducts: (this: unknown, ids: string[], now: Date) => Promise<Map<string, Set<string>>> }).seenProducts;
-    const out = await seen.call({ prisma }, [source.id, target.id], new Date());
+    const seen = (ViewedPriceNoticeService.prototype as unknown as { seenProducts: (this: unknown, ids: string[], families: Awaited<ReturnType<typeof mergedFamilies>>, now: Date) => Promise<Map<string, Set<string>>> }).seenProducts;
+    const out = await seen.call({ prisma }, [target.id], await mergedFamilies(prisma, [source.id, target.id]), new Date());
     expect([...(out.get(target.id) ?? [])]).toEqual(['prod-y']);
   });
 
