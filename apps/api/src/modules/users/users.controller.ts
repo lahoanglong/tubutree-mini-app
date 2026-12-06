@@ -8,8 +8,8 @@ import { ContactPhoneDto } from './dto/contact-phone.dto';
 import { CreateAddressDto, UpdateAddressDto } from './dto/address.dto';
 import { Trim } from '../../common/decorators/trim.decorator';
 
-class OnboardingDto {
-  @IsArray() @ArrayMaxSize(20) @IsString({ each: true }) segments!: string[];
+export class OnboardingDto {
+  @IsArray() @ArrayMaxSize(20) @IsString({ each: true }) @MaxLength(40, { each: true }) segments!: string[];
 }
 
 class OrderZaloUpdatesDto {
