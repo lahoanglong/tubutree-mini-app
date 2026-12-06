@@ -45,10 +45,33 @@ export function resolveRetentionDays(target: RetentionTargetKey, raw: unknown): 
  * `key`: cột khoá chính để chọn lô, mặc định `id`; bảng khoá theo cột khác phải khai ở đây.
  */
 type Cleanup = { table: string; where: Prisma.Sql; set?: Prisma.Sql; label?: string; key?: string };
-type RunOpts = { now?: Date; batchSize?: number; pauseMs?: number; maxRunMs?: number };
+type RunOpts = {
+  now?: Date;
+  batchSize?: number;
+  pauseMs?: number;
+  maxRunMs?: number;
+  /** Chỉ đếm số dòng sẽ bị xoá/ghi đè ở mỗi mục, không sửa dòng nào; không lấy khoá lượt chạy nên chạy được lúc cron đang chạy thật. */
+  dryRun?: boolean;
+};
+/** Trần thời gian cho một lệnh đếm của dryRun. */
+const DRY_RUN_COUNT_TIMEOUT_MS = 20_000;
+/**
+ * Số đếm của các mục KHÔNG cộng được với nhau: analytics_events (đã chốt snapshot, quá hạn chung) và analytics_events.perf_vitals
+ * (cùng bảng, quá hạn riêng ngắn hơn) có thể cùng đếm một dòng; tổng thật bé hơn tổng hai mục.
+ */
+const DRY_RUN_NOTES = ['analytics_events và analytics_events.perf_vitals cùng một bảng: một dòng có thể nằm trong cả hai số, đừng cộng hai mục.'];
+
+/** Postgres 57014 (query_canceled) do statement_timeout; Prisma ghi mã trong meta hoặc trong chữ lỗi. */
+function isStatementTimeout(err: unknown): boolean {
+  const e = err as { code?: string; meta?: { code?: string; message?: string }; message?: string } | null;
+  if (!e) return false;
+  if (e.meta?.code === '57014' || e.code === '57014') return true;
+  return /statement timeout|canceling statement/i.test(`${e.message ?? ''} ${e.meta?.message ?? ''}`);
+}
+
 export type RetentionResult =
   | { skipped: 'RUNNING' | 'LOCKED' }
-  | { deleted: Record<string, number>; truncated: boolean };
+  | { deleted: Record<string, number | 'timeout'>; truncated: boolean; dryRun?: true; notes?: string[] };
 
 /**
  * Dọn bảng log phình vô hạn theo lô nhỏ (C-046, Q-21). Mỗi lô là một câu DELETE riêng có LIMIT rồi nghỉ ngắn,
@@ -84,6 +107,8 @@ export class DataRetentionService {
   }
 
   async runAll(opts: RunOpts = {}): Promise<RetentionResult> {
+    // Chỉ đọc: không cần khoá lượt chạy, và không được chiếm cờ `running` của lượt chạy thật.
+    if (opts.dryRun) return { ...(await this.cleanupAll(opts)), dryRun: true, notes: DRY_RUN_NOTES };
     if (this.running) { markCronSkipped('RUNNING'); return { skipped: 'RUNNING' }; }
     this.running = true;
     try {
@@ -96,13 +121,13 @@ export class DataRetentionService {
     }
   }
 
-  private async cleanupAll(opts: RunOpts): Promise<{ deleted: Record<string, number>; truncated: boolean }> {
+  private async cleanupAll(opts: RunOpts): Promise<{ deleted: Record<string, number | 'timeout'>; truncated: boolean }> {
     const now = opts.now ?? new Date();
     const batchSize = opts.batchSize ?? BATCH_SIZE;
     const pauseMs = opts.pauseMs ?? BATCH_PAUSE_MS;
     const deadline = Date.now() + (opts.maxRunMs ?? MAX_RUN_MS);
     const targets = Object.keys(RETENTION_POLICY) as RetentionTargetKey[];
-    const deleted: Record<string, number> = {};
+    const deleted: Record<string, number | 'timeout'> = {};
     let truncated = false;
 
     for (const [i, target] of targets.entries()) {
@@ -114,9 +139,17 @@ export class DataRetentionService {
         const days = await this.days(target);
         const cutoff = new Date(now.getTime() - days * 86_400_000);
         for (const c of this.cleanups(target, cutoff, now)) {
-          const res = await this.deleteInBatches(c, batchSize, pauseMs, targetDeadline);
           const key = c.label ?? c.table;
-          deleted[key] = (deleted[key] ?? 0) + res.count;
+          if (opts.dryRun) {
+            const n = await this.countMatching(c);
+            // Một mục đếm quá lâu thì ghi 'timeout' (không đoán số), các mục khác vẫn đếm tiếp.
+            const prev = deleted[key];
+            deleted[key] = n === 'timeout' || prev === 'timeout' ? 'timeout' : (prev ?? 0) + n;
+            continue;
+          }
+          const res = await this.deleteInBatches(c, batchSize, pauseMs, targetDeadline);
+          const prev = deleted[key];
+          deleted[key] = (typeof prev === 'number' ? prev : 0) + res.count;
           if (res.truncated) truncated = true;
         }
       } catch (err) {
@@ -231,6 +264,22 @@ export class DataRetentionService {
             where: Prisma.sql`"createdAt" < ${new Date(now.getTime() - RECALL_TOMBSTONE_TTL_MS)}`,
           },
         ];
+    }
+  }
+
+  /** Số dòng mà `deleteInBatches` sẽ đụng tới (cùng điều kiện `where`), đọc một lần, không sửa gì. */
+  private async countMatching(c: Cleanup): Promise<number | 'timeout'> {
+    const table = Prisma.raw(`"${c.table}"`);
+    try {
+      // COUNT(*) không LIMIT trên bảng lớn có thể chạy rất lâu và giữ kết nối: chặn bằng statement_timeout chỉ trong giao dịch đếm này (set_config(..., true) = SET LOCAL).
+      return await this.prisma.$transaction(async (tx) => {
+        await tx.$queryRaw`SELECT set_config('statement_timeout', ${String(DRY_RUN_COUNT_TIMEOUT_MS)}, true)`;
+        const rows = await tx.$queryRaw<Array<{ n: bigint | number }>>`SELECT COUNT(*) AS n FROM ${table} WHERE ${c.where}`;
+        return Number(rows[0]?.n ?? 0);
+      });
+    } catch (err) {
+      if (isStatementTimeout(err)) return 'timeout';
+      throw err;
     }
   }
 
