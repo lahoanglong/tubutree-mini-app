@@ -9,7 +9,7 @@ const JOB = { notificationLogId: 'log-2', templateId: 'zt-1', templateData: {} }
 /** Job xếp trước tubu-w402b còn mang số thô trong dữ liệu job. */
 const LEGACY_JOB = { ...JOB, phone: '0911111111' };
 
-function setup(opts: { queueAdd?: jest.Mock; sendTemplate?: jest.Mock; status?: string; payload?: unknown; userPhone?: string | null; templateCode?: string } = {}) {
+function setup(opts: { queueAdd?: jest.Mock; sendTemplate?: jest.Mock; status?: string; payload?: unknown; userPhone?: string | null; templateCode?: string; pendingDeletion?: boolean } = {}) {
   let seq = 0;
   const create = jest.fn().mockImplementation(async () => ({ id: `log-${++seq}` }));
   const update = jest.fn().mockResolvedValue({});
@@ -22,9 +22,11 @@ function setup(opts: { queueAdd?: jest.Mock; sendTemplate?: jest.Mock; status?: 
   }));
   const findUnique = jest.fn().mockResolvedValue({ userId: 'u1', templateCode: opts.templateCode ?? 'ORDER_CONFIRMED', status: opts.status ?? 'PENDING', payload: opts.payload ?? { data: {} } });
   const userFindUnique = jest.fn().mockResolvedValue({ id: 'u1', phone: opts.userPhone === undefined ? '0900000000' : opts.userPhone });
+  const findPendingDeletion = jest.fn().mockResolvedValue(opts.pendingDeletion ? { id: 'adr-1' } : null);
   const prisma = {
     notificationTemplate: { findUnique: jest.fn().mockResolvedValue(ZNS_TEMPLATE) },
     user: { findUnique: userFindUnique },
+    accountDeletionRequest: { findFirst: findPendingDeletion },
     notificationLog: { create, update, updateMany, findUnique },
     $executeRaw: executeRaw,
   } as unknown as PrismaService;
@@ -32,7 +34,7 @@ function setup(opts: { queueAdd?: jest.Mock; sendTemplate?: jest.Mock; status?: 
   const sendTemplate = opts.sendTemplate ?? jest.fn().mockResolvedValue({ ok: true });
   const analytics = { recordBestEffort: jest.fn().mockResolvedValue(undefined) } as unknown as AnalyticsEventsService;
   const svc = new NotificationsService(prisma, { sendTemplate } as unknown as ZnsClient, analytics, { add } as never);
-  return { svc, create, update, updateMany, add, sendTemplate, executeRaw, findUnique, userFindUnique };
+  return { svc, create, update, updateMany, add, sendTemplate, executeRaw, findUnique, userFindUnique, findPendingDeletion };
 }
 
 /** Chuỗi SQL của lần gọi $executeRaw thứ n (tagged template). */
@@ -143,6 +145,43 @@ describe('NotificationsService.deliverZns', () => {
     userFindUnique.mockImplementation(mergedInto(null));
     expect(await svc.deliverZns(JOB, false)).toBe('FAILED');
     expect(sendTemplate).not.toHaveBeenCalled();
+  });
+
+  describe('khách gửi yêu cầu xoá tài khoản sau khi tin đã xếp hàng (hoãn giờ yên tĩnh)', () => {
+    it.each(['VOUCHER_EXPIRING', 'GAME_TREE_THIRSTY', 'POINTS_EXPIRING'])(
+      '%s: có yêu cầu PENDING lúc giao → FAILED có lý do, không gọi Zalo, không thử lại, không in SĐT',
+      async (templateCode) => {
+        const { svc, sendTemplate, executeRaw, findPendingDeletion } = setup({ templateCode, pendingDeletion: true });
+        expect(await svc.deliverZns(JOB, false)).toBe('FAILED');
+        expect(sendTemplate).not.toHaveBeenCalled();
+        expect(findPendingDeletion).toHaveBeenCalledTimes(1);
+        expect(findPendingDeletion.mock.calls[0][0].where).toEqual({ userId: 'u1', status: 'PENDING' });
+        const call = executeRaw.mock.calls.find((c) => String(c[1]) === 'FAILED');
+        expect(call?.[2]).toEqual(expect.stringContaining('yêu cầu xoá tài khoản'));
+        expect(JSON.stringify(executeRaw.mock.calls)).not.toContain('0900000000');
+        expect(sqlOf(executeRaw, executeRaw.mock.calls.indexOf(call!))).toContain(':failed:');
+      },
+    );
+
+    it('tin tiếp thị, lượt cuối hay không đều FAILED (không RETRY)', async () => {
+      const { svc, sendTemplate } = setup({ templateCode: 'VOUCHER_EXPIRING', pendingDeletion: true });
+      expect(await svc.deliverZns(JOB, true)).toBe('FAILED');
+      expect(sendTemplate).not.toHaveBeenCalled();
+    });
+
+    it('tin tiếp thị, không có yêu cầu PENDING → gửi như trước', async () => {
+      const { svc, sendTemplate, findPendingDeletion } = setup({ templateCode: 'VOUCHER_EXPIRING', pendingDeletion: false });
+      expect(await svc.deliverZns(JOB, false)).toBe('SENT');
+      expect(sendTemplate).toHaveBeenCalledTimes(1);
+      expect(findPendingDeletion).toHaveBeenCalledTimes(1);
+    });
+
+    it.each(['ORDER_CONFIRMED', 'RETURN_APPROVED', 'ACCOUNT_DELETION_REQUESTED'])('%s: tin giao dịch vẫn gửi và không tốn thêm truy vấn', async (templateCode) => {
+      const { svc, sendTemplate, findPendingDeletion } = setup({ templateCode, pendingDeletion: true });
+      expect(await svc.deliverZns(JOB, false)).toBe('SENT');
+      expect(sendTemplate).toHaveBeenCalledTimes(1);
+      expect(findPendingDeletion).not.toHaveBeenCalled();
+    });
   });
 
   it('R-181: nhận log (PENDING/RETRYING) bằng một câu có điều kiện TRƯỚC khi gọi Zalo', async () => {
