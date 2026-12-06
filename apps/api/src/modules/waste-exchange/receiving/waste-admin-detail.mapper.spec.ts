@@ -37,6 +37,14 @@ describe('toAdminRequestDetail', () => {
     expect(JSON.stringify(dto)).not.toMatch(/Nguyễn|0901234567/);
   });
 
+  it('DTO admin và nhân viên đọc lý do thu hồi THẬT (khác DTO khách chỉ có chữ cố định)', () => {
+    const typed = 'Nguyễn A ăn gian 0900123456';
+    for (const admin of [true, false]) {
+      const dto = toAdminRequestDetail(row({ status: 'REVERSED', reversalReason: typed }), admin, true);
+      expect(dto.reversalReason).toBe(typed);
+    }
+  });
+
   it('an ADMIN view shows the customer, the userId and the events', () => {
     const dto = toAdminRequestDetail(row(), true, true, events);
     expect(dto).toMatchObject({ customerName: 'Nguyễn Văn An', customerPhone: '0901234567', userId: 'u1', events });

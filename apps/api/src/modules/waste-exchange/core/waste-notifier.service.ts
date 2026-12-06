@@ -3,6 +3,7 @@ import type { WasteCloseReason, WasteMethod, WasteRejectionReason } from '@tubut
 import { formatPoints } from '../../../common/format-points';
 import { formatVnDate } from '../../../common/vn-time';
 import { NotificationsService } from '../../notifications/notifications.service';
+import { WASTE_REVERSED_CUSTOMER_REASON } from './waste-reversal-text';
 
 export const WASTE_REJECTION_REASON_TEXT: Record<WasteRejectionReason, string> = {
   WET: 'hàng bị ướt',
@@ -48,16 +49,6 @@ export const WASTE_EXPIRING_NEXT_STEP: Record<'DROP_OFF' | 'MAIL_IN', string> = 
   DROP_OFF: 'mang đồ tái chế tới điểm nhận',
   MAIL_IN: 'gửi kiện và nhập mã vận đơn',
 };
-
-/** Lý do admin gõ tay: mẫu thông báo đã tự thêm dấu chấm cuối câu. */
-/**
- * Chữ khách đọc ở "Lý do: ..." của tin thu hồi điểm. CHỮ ĐỀ XUẤT, chờ chủ duyệt. Ghép sau "Lý do: " và trước dấu chấm của mẫu tin.
- */
-export const WASTE_REVERSED_CUSTOMER_REASON = 'Tubu kiểm tra lại và điều chỉnh điểm cho đúng số lượng thực nhận, bạn cần biết thêm thì liên hệ CSKH';
-
-export function stripTrailingStop(s: string): string {
-  return s.trim().replace(/[.\s]+$/u, '');
-}
 
 type RequestRef = { id: string; code: string };
 

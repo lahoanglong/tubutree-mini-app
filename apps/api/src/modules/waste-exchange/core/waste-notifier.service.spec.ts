@@ -2,7 +2,8 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { Logger } from '@nestjs/common';
 import { WASTE_CLOSE_REASON_VALUES, WASTE_REJECTION_REASON_VALUES } from '@tubutree/shared-types';
-import { WASTE_EXPIRED_DETAIL_TEXT, WASTE_HOME_PICKUP_EXPIRED_DETAIL_TEXT, WASTE_MAIL_IN_HOLD_EXPIRED_TEXT, WASTE_REJECTION_REASON_TEXT, WASTE_REVERSED_CUSTOMER_REASON, WasteNotifierService, stripTrailingStop } from './waste-notifier.service';
+import { WASTE_EXPIRED_DETAIL_TEXT, WASTE_HOME_PICKUP_EXPIRED_DETAIL_TEXT, WASTE_MAIL_IN_HOLD_EXPIRED_TEXT, WASTE_REJECTION_REASON_TEXT, WasteNotifierService } from './waste-notifier.service';
+import { WASTE_REVERSED_CUSTOMER_REASON } from './waste-reversal-text';
 import type { NotificationsService } from '../../notifications/notifications.service';
 
 const make = (fail = false) => {
@@ -95,11 +96,6 @@ describe('WasteNotifierService (spec 10.2, 11.6; registry 4.4)', () => {
     expect(WASTE_MAIL_IN_HOLD_EXPIRED_TEXT).toBe('hết hạn giữ chỗ. Nếu bạn đã gửi kiện, hãy nhắn CSKH kèm mã vận đơn để được hỗ trợ');
     expect(WASTE_MAIL_IN_HOLD_EXPIRED_TEXT.endsWith('.')).toBe(false);
     expect(WASTE_MAIL_IN_HOLD_EXPIRED_TEXT).not.toMatch(/mở lại|cộng|hoàn|điểm/iu);
-  });
-
-  it('stripTrailingStop removes trailing dots and spaces only', () => {
-    expect(stripTrailingStop(' Gian lận số lượng... ')).toBe('Gian lận số lượng');
-    expect(stripTrailingStop('Đã kiểm 3.5 kg')).toBe('Đã kiểm 3.5 kg');
   });
 
   it('passes each of the twelve codes as a string literal to notify (notification-templates-seed gate)', () => {
