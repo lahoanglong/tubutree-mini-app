@@ -70,9 +70,15 @@ export class ApplyDealerDto {
   @IsOptional() @Trim() @IsString() @MaxLength(1000) notes?: string;
 }
 
+/** Trần số lượng một dòng đơn đại lý, cùng trần với ô số lượng bảng giá (`DEALER_MAX_QTY` ở app-core). */
+export const DEALER_ORDER_LINE_MAX_QTY = 9999;
+/** Mã trong sổ (phân loại, địa chỉ) là chuỗi ngắn; trần rộng hơn cuid để không chặn nhầm, đủ nhỏ để body 10mb của /dealer/* không chứa được rác. */
+export const DEALER_ID_MAX = 64;
+const DEALER_ORDER_NOTE_MAX = 500;
+
 export class DealerOrderLine {
-  @IsString() @MaxLength(64) variationId!: string;
-  @IsInt() @Min(1) quantity!: number;
+  @IsString() @MaxLength(DEALER_ID_MAX) variationId!: string;
+  @IsInt() @Min(1) @Max(DEALER_ORDER_LINE_MAX_QTY) quantity!: number;
 }
 
 export class DealerOrderDto {
@@ -85,9 +91,9 @@ export class DealerOrderDto {
   items!: DealerOrderLine[];
 
   @IsIn(['CREDIT', 'PREPAID']) paymentMethod!: string;
-  @IsOptional() @Trim() @IsString() note?: string;
+  @IsOptional() @Trim() @IsString() @MaxLength(DEALER_ORDER_NOTE_MAX) note?: string;
   /** Địa chỉ nhận trong sổ địa chỉ của đại lý. Bỏ trống → địa chỉ mặc định, rồi tới địa chỉ trong hồ sơ đại lý. */
-  @IsOptional() @IsString() addressId?: string;
+  @IsOptional() @IsString() @MaxLength(DEALER_ID_MAX) addressId?: string;
   /** Yêu cầu xuất hoá đơn VAT cho đơn này, cùng luật với thanh toán lẻ. */
   @IsOptional() @ValidateNested() @Type(() => InvoiceRequestDto) invoiceRequest?: InvoiceRequestDto;
 }

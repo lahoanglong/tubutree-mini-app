@@ -1,7 +1,7 @@
 import 'reflect-metadata';
 import { validate } from 'class-validator';
 import { plainToInstance } from 'class-transformer';
-import { ApplyDealerDto } from './dealer.dto';
+import { ApplyDealerDto, DealerOrderDto } from './dealer.dto';
 import { createValidationPipe } from '../../../common/validation-pipe';
 
 async function errorKeys(plain: Record<string, unknown>): Promise<string[]> {
@@ -152,5 +152,31 @@ describe('ApplyDealerDto — sửa sau review (M1, M2, SĐT bàn)', () => {
   });
   it.each([['12345'], ['abc'], ['091234567'], ['09123456789'], ['+840912345678'], ['0212345678'], ['0212345678901'], ['1912345678'], ['0912a45678'], ['0112345678']])('SĐT %s → lỗi', async (phone) => {
     expect((await keys({ ...base, phone })).length).toBeGreaterThan(0);
+  });
+});
+
+// P-T2-602: /api/dealer/* nhận body tới 10mb (ảnh CCCD) nên đơn đại lý không được để số lượng, ghi chú, mã không chặn trên.
+describe('DealerOrderDto — chặn trên', () => {
+  const line = { variationId: 'ckabc123def456ghi789jkl01', quantity: 1 };
+  const base = { items: [line], paymentMethod: 'PREPAID' };
+  const keysOf = async (plain: Record<string, unknown>): Promise<string[]> => {
+    const errs = await validate(plainToInstance(DealerOrderDto, plain), { whitelist: true });
+    const walk = (e: import('class-validator').ValidationError[]): string[] =>
+      e.flatMap((x) => [...Object.keys(x.constraints ?? {}), ...walk(x.children ?? [])]);
+    return walk(errs);
+  };
+
+  it('đơn bình thường hợp lệ: số lượng 9999, ghi chú 500 ký tự', async () => {
+    expect(await keysOf({ ...base, items: [{ ...line, quantity: 9999 }], note: 'x'.repeat(500) })).toEqual([]);
+  });
+  it('số lượng một dòng quá 9999 → max', async () => {
+    expect(await keysOf({ ...base, items: [{ ...line, quantity: 10_000 }] })).toContain('max');
+  });
+  it('ghi chú quá 500 ký tự → maxLength', async () => {
+    expect(await keysOf({ ...base, note: 'x'.repeat(501) })).toContain('maxLength');
+  });
+  it('mã phân loại hoặc mã địa chỉ quá dài → maxLength', async () => {
+    expect(await keysOf({ ...base, items: [{ ...line, variationId: 'x'.repeat(65) }] })).toContain('maxLength');
+    expect(await keysOf({ ...base, addressId: 'x'.repeat(65) })).toContain('maxLength');
   });
 });
