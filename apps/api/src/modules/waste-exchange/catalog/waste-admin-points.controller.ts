@@ -23,6 +23,9 @@ import { WASTE_POINTS_MAX_PER_SITE } from '../waste.constants';
 import { WasteAdminPointsService } from './waste-admin-points.service';
 import { Trim } from '../../../common/decorators/trim.decorator';
 
+/** Mã trong sổ (cuid 25 ký tự): trần rộng hơn để không chặn nhầm, đủ nhỏ để body 10MB của /api/admin không chứa được rác. */
+const WASTE_ID_MAX = 64;
+
 export class AdminWastePointQueryDto implements AdminWastePointQuery {
   @IsOptional()
   @IsIn(WASTE_POINT_STATUS_VALUES)
@@ -111,6 +114,7 @@ export class WastePointCreateDto implements WastePointUpsertRequest {
   @IsArray()
   @ArrayMaxSize(100)
   @IsString({ each: true })
+  @MaxLength(WASTE_ID_MAX, { each: true })
   itemIds?: string[];
 }
 
@@ -202,6 +206,7 @@ export class WastePointUpdateDto implements Partial<WastePointUpsertRequest> {
   @IsArray()
   @ArrayMaxSize(100)
   @IsString({ each: true })
+  @MaxLength(WASTE_ID_MAX, { each: true })
   itemIds?: string[];
 }
 
@@ -210,6 +215,7 @@ export class WasteReorderDto implements WasteReorderRequest {
   @ArrayMinSize(1)
   @ArrayMaxSize(WASTE_POINTS_MAX_PER_SITE)
   @IsString({ each: true })
+  @MaxLength(WASTE_ID_MAX, { each: true })
   ids!: string[];
 }
 

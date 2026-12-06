@@ -9,6 +9,9 @@ import { Roles } from '../../../common/decorators/roles.decorator';
 import { WasteAdminItemsService } from './waste-admin-items.service';
 import { Trim } from '../../../common/decorators/trim.decorator';
 
+/** Mã trong sổ (cuid 25 ký tự): trần rộng hơn để không chặn nhầm, đủ nhỏ để body 10MB của /api/admin không chứa được rác. */
+const WASTE_ID_MAX = 64;
+
 const CODE_RULE = /^[A-Z0-9_]{2,40}$/;
 const CODE_MESSAGE = 'Mã món chỉ gồm chữ in hoa, số và dấu gạch dưới, 2 đến 40 ký tự.';
 
@@ -177,6 +180,7 @@ export class WasteReorderDto implements WasteReorderRequest {
   @ArrayMinSize(1)
   @ArrayMaxSize(500)
   @IsString({ each: true })
+  @MaxLength(WASTE_ID_MAX, { each: true })
   ids!: string[];
 }
 

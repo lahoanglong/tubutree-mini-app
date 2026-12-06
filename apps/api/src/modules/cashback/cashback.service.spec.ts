@@ -675,6 +675,15 @@ describe('CashbackService.adminListTransactions — che SĐT cho người không
       registry,
     );
 
+  it('P-T2-705: take lẻ (10.5) hoặc ngoài khoảng được kẹp thành số nguyên 1..200 trước khi vào Prisma', async () => {
+    const findMany = jest.fn().mockResolvedValue([]);
+    const svc = new CashbackService({ cashbackTransaction: { findMany } } as unknown as PrismaService, config, notifications, registry);
+    await svc.adminListTransactions(undefined, 10.5);
+    await svc.adminListTransactions(undefined, 9999);
+    await svc.adminListTransactions(undefined, 0.2);
+    expect(findMany.mock.calls.map((c) => c[0].take)).toEqual([10, 200, 1]);
+  });
+
   it('select có adminReviewedAt và conflictNotifiedAt để Kế toán thấy dòng đang lệch', async () => {
     const findMany = jest.fn().mockResolvedValue([]);
     const svc = new CashbackService({ cashbackTransaction: { findMany } } as unknown as PrismaService, config, notifications, registry);
