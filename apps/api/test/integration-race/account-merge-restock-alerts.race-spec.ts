@@ -4,9 +4,9 @@ import { PrismaService } from '../../src/prisma/prisma.service';
 import { lockMergeRows, moveAccountRows } from '../../src/modules/auth/account-merge-core';
 import { RestockAlertsService } from '../../src/modules/restock-alerts/restock-alerts.service';
 import { SystemConfigService } from '../../src/modules/system-config/system-config.service';
+import { AccountMergeService } from '../../src/modules/admin/account-merge/account-merge.service';
 import { GroupBuyService } from '../../src/modules/groupbuy/groupbuy.service';
 import { RestockAlertsDispatcher } from '../../src/modules/restock-alerts/restock-alerts.dispatcher';
-import type { RestockAlertsService } from '../../src/modules/restock-alerts/restock-alerts.service';
 import type { NotificationsService } from '../../src/modules/notifications/notifications.service';
 import { createUser, deleteItData, pinConfig, randCode, sleep, warmPool } from './helpers';
 
@@ -375,7 +375,7 @@ describe('Gộp tài khoản: restock_alerts (real Postgres)', () => {
       expect((await prisma.groupBuy.findUniqueOrThrow({ where: { id: done.id } })).currentSize).toBe(5);
     });
 
-    it('nhóm SUCCESS đã cấp mã, đi qua lõi gộp + câu chuyển coupon của moveVouchers: scopeMeta.userId = đích, reconcile không tạo mã GBUY-...-đích', async () => {
+    it('nhóm SUCCESS đã cấp mã, đi qua lõi gộp + moveVouchers thật: scopeMeta.userId = đích, reconcile không tạo mã GBUY-...-đích', async () => {
       const g = await user();
       const t = await user();
       const other = await user();
@@ -389,10 +389,10 @@ describe('Gộp tài khoản: restock_alerts (real Postgres)', () => {
         async (tx) => {
           await lockMergeRows(tx, g.id, t.id);
           await moveAccountRows(tx, g.id, t.id);
-          // y hệt AccountMergeService.moveVouchers (UPDATE coupons USER_GROUP)
-          await tx.$executeRaw`
-            UPDATE "coupons" c SET "scopeMeta" = jsonb_set(c."scopeMeta"::jsonb, '{userId}', to_jsonb(${t.id}::text))
-             WHERE c."scope" = 'USER_GROUP' AND (c."scopeMeta" ->> 'userId') = ${g.id}`;
+          // moveVouchers thật (private, chỉ dùng tx + config.get cửa sổ trả hàng), không chép lại câu SQL.
+          const svc = Object.create(AccountMergeService.prototype) as { config: unknown; moveVouchers(tx: unknown, s: string, d: string, keepWelcome: boolean): Promise<void> };
+          svc.config = { get: async (_k: string, d?: unknown) => d ?? 7 };
+          await svc.moveVouchers(tx, g.id, t.id, false);
         },
         { timeout: 30_000 },
       );
@@ -413,6 +413,31 @@ describe('Gộp tài khoản: restock_alerts (real Postgres)', () => {
       await merge(g.id, t.id);
       expect((await prisma.groupBuy.findUniqueOrThrow({ where: { id: done.id } })).initiatorId).toBe(g.id);
       expect((await prisma.groupBuy.findUniqueOrThrow({ where: { id: open.id } })).initiatorId).toBe(t.id);
+    });
+
+    it('khoá nhóm OPEN không chặn khách vào nhóm: INSERT group_buy_members (KEY SHARE) xong ngay khi gộp đang giữ khoá, không deadlock', async () => {
+      const g = await user();
+      const t = await user();
+      const joiner = await user();
+      const other = await user();
+      const open = await group(other.id, { currentSize: 2 });
+      await member(open.id, g.id);
+      let joined = false;
+      let joinDone: Promise<unknown> | undefined;
+      await prisma.$transaction(
+        async (tx) => {
+          await lockMergeRows(tx, g.id, t.id);
+          await moveAccountRows(tx, g.id, t.id);
+          joinDone = member(open.id, joiner.id).then(() => {
+            joined = true;
+          });
+          await sleep(400);
+          expect(joined).toBe(true);
+        },
+        { timeout: 30_000 },
+      );
+      await joinDone;
+      expect((await membersOf(open.id)).map((m) => m.userId).sort()).toEqual([joiner.id, t.id].sort());
     });
 
     it('khoá nhóm OPEN: nhóm lật SUCCESS giữa lúc gộp phải ĐỢI giao dịch gộp (không lật được khi gộp đang giữ khoá hàng nhóm)', async () => {

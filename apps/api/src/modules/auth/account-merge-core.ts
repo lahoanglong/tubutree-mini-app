@@ -285,13 +285,16 @@ export async function moveAccountRows(tx: Tx, gid: string, tid: string): Promise
   // bỏ dòng nguồn và trừ currentSize để số chỗ khớp số thành viên. Nhóm đã SUCCESS/FAILED để dòng nguồn YÊN: mã thưởng đã cấp là mã thật theo (nhóm, id nguồn)
   // và moveVouchers đã chuyển coupon USER_GROUP sang đích; chuyển dòng thì toView hiện mã GBUY-...-<id đích> không tồn tại (Mini tự áp mã đó thì lỗi) và cron
   // reconcileSuccessfulGroups có thể cấp mã THỨ HAI cho đích (nhân đôi tiền giảm).
-  // Khoá hàng các nhóm OPEN có dòng của nguồn (hoặc do nguồn mở), theo thứ tự id: nhóm lật SUCCESS giữa lúc gộp (cron/join chốt đủ người) sẽ đợi giao dịch này xong,
-  // nếu không thì bước dưới đọc 'OPEN' cũ, chuyển/xoá dòng của nhóm vừa cấp mã và mã GBUY kẹt ở nguồn.
+  // Khoá hàng các nhóm OPEN có dòng của nguồn (hoặc do nguồn mở), theo thứ tự id: lượt UPDATE status/currentSize của nhóm (chốt đủ người, hết hạn) sẽ đợi giao dịch này xong,
+  // nên bước dưới không đọc 'OPEN' cũ rồi chuyển/xoá dòng của nhóm vừa chốt. Dùng FOR NO KEY UPDATE: INSERT group_buy_members (khoá ngoại) lấy FOR KEY SHARE trên hàng nhóm,
+  // FOR UPDATE sẽ xung đột với nó và gây deadlock khi khách vào đúng nhóm lúc đang gộp; NO KEY UPDATE vẫn chặn đổi status/currentSize mà không chặn thêm thành viên.
+  // Phạm vi: chỉ khoá cửa sổ trong giao dịch gộp. Mã GBUY được cấp ở ngoài giao dịch (onSuccess/reconcile) nên một nhóm chốt ngay trước giao dịch này mà chưa cấp
+  // xong mã vẫn có thể cấp theo dòng thành viên cũ; trường hợp đó nhóm đã SUCCESS nên dòng được để yên (xem trên).
   await tx.$queryRaw`
     SELECT gb."id" FROM "group_buys" gb
      WHERE gb."status" = 'OPEN'
        AND (gb."initiatorId" = ${gid} OR gb."id" IN (SELECT m."groupBuyId" FROM "group_buy_members" m WHERE m."userId" = ${gid}))
-     ORDER BY gb."id" FOR UPDATE`;
+     ORDER BY gb."id" FOR NO KEY UPDATE`;
   await tx.$executeRaw`
     UPDATE "group_buy_members" g SET "userId" = ${tid} WHERE g."userId" = ${gid}
        AND EXISTS (SELECT 1 FROM "group_buys" gb WHERE gb."id" = g."groupBuyId" AND gb."status" = 'OPEN')
