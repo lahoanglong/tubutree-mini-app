@@ -20,9 +20,29 @@ describe('maskFreeTextForCustomer: che SĐT trong biến chữ tự do của tin
     expect(maskFreeTextForCustomer('ORDER_CANCELLED', data)).toBe(data);
   });
 
-  it.each(['OPS_PANCAKE_ALERT', 'MERCHANT_ORDER_CANCELLED', 'DEALER_APPLICATION_REJECTED', 'ACCOUNT_DELETION_REQUESTED', 'SUPPORT_NEW_MESSAGE'])('mẫu vận hành/đối tác %s: giữ nguyên văn (người nhận cần thấy)', (code) => {
+  it.each([
+    'OPS_PANCAKE_ALERT',
+    'MERCHANT_ORDER_CANCELLED',
+    'MERCHANT_PRODUCT_UNLINKED',
+    'DEALER_APPLICATION_REJECTED',
+    'DEALER_REWARD_CLAIM_REJECTED',
+    'ACCOUNT_DELETION_REQUESTED',
+    'SUPPORT_CHAT_REPLY',
+  ])('mẫu vận hành/đối tác %s (người nhận KHÔNG phải người mua): giữ nguyên văn', (code) => {
     const data = { reason: 'khách 0900000000' };
     expect(maskFreeTextForCustomer(code, data)).toBe(data);
+  });
+
+  it('MERCHANT_ORDER_CANCELLED_BY_SELLER gửi NGƯỜI MUA (lý do gian hàng gõ): bị che dù mã bắt đầu bằng MERCHANT_', () => {
+    const out = maskFreeTextForCustomer('MERCHANT_ORDER_CANCELLED_BY_SELLER', { store: 'Gian A', order_code: 'TB1', reason: 'gọi 0900000000 nhé' });
+    expect(out.reason).not.toContain('0900000000');
+    expect(out.reason).toContain('000');
+  });
+
+  it('mã MỚI cùng tiền tố nhưng chưa có trong danh sách (OPS_/MERCHANT_/DEALER_ tương lai) mặc định coi là tin cho khách và bị che', () => {
+    for (const code of ['OPS_FUTURE_ALERT', 'MERCHANT_FUTURE_NOTICE', 'DEALER_FUTURE_NOTICE']) {
+      expect(maskFreeTextForCustomer(code, { reason: 'gọi 0900000000' }).reason).not.toContain('0900000000');
+    }
   });
 
   it('không sửa đối tượng đầu vào', () => {
