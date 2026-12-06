@@ -123,6 +123,16 @@ describe('/tai-khoan/vi-tubu — thẻ số dư và nguồn tiền', () => {
     expect(c.textContent).toContain('45.000đ');
   });
 
+  it('Điểm Xanh lỗi tải: số dư Ví vẫn hiện, ô điểm ghi "—", KHÔNG ghi "0 điểm"', async () => {
+    state.fail.add('/me/loyalty');
+    const c = await mount();
+    expect(c.textContent).toContain('1.250.000đ');
+    expect(c.textContent).toContain('Điểm Xanh (đổi giảm giá)');
+    const spans = Array.from(c.querySelectorAll('span')).map((e) => e.textContent);
+    expect(spans).not.toContain('0 điểm');
+    expect(spans).toContain('—');
+  });
+
   it('lịch sử Ví hiện giờ dạng dd/MM HH:mm theo giờ Việt Nam như Mini App, không có năm', async () => {
     const c = await mount();
     expect(c.textContent).toContain('05/10 14:04');

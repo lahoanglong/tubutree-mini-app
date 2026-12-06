@@ -135,7 +135,7 @@ export default function WalletPage() {
               <span className="min-w-0 flex-1">
                 <span className="block text-sm text-stone-600">Điểm Xanh (đổi giảm giá)</span>
                 {/* Hạng nằm dưới số, không cùng hàng: ở 390px cột số chỉ còn ~120px nên số bị gãy "130.000 / điểm". */}
-                <span className="block whitespace-nowrap text-xl font-bold tabular-nums text-stone-900">{formatCount(points?.total ?? 0)} điểm</span>
+                <span className="block whitespace-nowrap text-xl font-bold tabular-nums text-stone-900">{points ? `${formatCount(points.total)} điểm` : '—'}</span>
                 {tierName && (
                   <span className="mt-1 block min-w-0">
                     <Badge tone="brand" className="max-w-full !inline-block truncate align-top">{tierName}</Badge>
