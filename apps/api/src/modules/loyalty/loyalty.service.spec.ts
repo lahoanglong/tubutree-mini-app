@@ -169,12 +169,12 @@ describe('LoyaltyService.getAvailableCoupons: tổng lượt dùng của mã (us
   }
   const limited = (code: string, usageLimit: number | null) => ({ ...coupon(code, 'PUBLIC', null), usageLimit });
 
-  it('usageLimit 2 đã dùng 2 → vắng; usageLimit 2 đã dùng 1, không giới hạn (null/0), mã không đặt trần → vẫn hiện', async () => {
+  it('usageLimit 2 đã dùng 2 → vắng; usageLimit 2 đã dùng 1, không giới hạn (null), mã không đặt trần → vẫn hiện; usageLimit 0 → vắng (như coupons.service: 0 >= 0 là hết lượt)', async () => {
     const { svc } = setup(
       [limited('FULL', 2), limited('HALF', 2), limited('NULL', null), limited('ZERO', 0), coupon('PLAIN', 'PUBLIC', null)],
       { FULL: 2, HALF: 1, NULL: 99, ZERO: 99 },
     );
-    expect((await svc.getAvailableCoupons('me')).map((c) => c.code).sort()).toEqual(['HALF', 'NULL', 'PLAIN', 'ZERO']);
+    expect((await svc.getAvailableCoupons('me')).map((c) => c.code).sort()).toEqual(['HALF', 'NULL', 'PLAIN']);
   });
 
   it('đếm theo lượt dùng của MỌI khách (cùng nguồn couponRedemption với coupons.service), chỉ cho mã có trần', async () => {

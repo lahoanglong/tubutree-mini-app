@@ -928,7 +928,7 @@ export class LoyaltyService {
     // Mã chỉ khách mới bị từ chối khi khách đã có đơn chưa huỷ: ẩn luôn khỏi ví.
     const claimIds = coupons.filter((c) => c.scope === 'CLAIM').map((c) => c.id);
     // Mã đặt trần tổng lượt: đếm lượt dùng của MỌI khách trên couponRedemption, đúng nguồn CouponsService.previewMany.
-    const limitedIds = coupons.filter((c) => (c.usageLimit ?? 0) > 0).map((c) => c.id);
+    const limitedIds = coupons.filter((c) => c.usageLimit != null).map((c) => c.id);
     const [claims, priorOrder, grouped, groupedAll] = await Promise.all([
       claimIds.length
         ? this.prisma.couponClaim.findMany({ where: { userId, couponId: { in: claimIds } }, select: { couponId: true } })
@@ -970,9 +970,9 @@ export class LoyaltyService {
       // perUserLimit <= 0 = không giới hạn (nhất quán với coupons.service.ts validateAndCompute
       // và redeem()) — thiếu guard này trước đây ẩn vĩnh viễn coupon perUserLimit=0 khỏi danh sách.
       if (c.perUserLimit > 0 && used >= c.perUserLimit) continue;
-      // Hết tổng lượt thì validate/previewMany từ chối ("hết lượt sử dụng"): ẩn luôn khỏi ví. usageLimit null/0 = không trần.
-      const cap = c.usageLimit ?? 0;
-      if (cap > 0 && (totalUsedMap.get(c.id) ?? 0) >= cap) continue;
+      // Cùng luật với coupons.service (assertUsageLimit): chỉ null là không trần; usageLimit 0 = hết lượt ngay, validate/previewMany từ chối nên ẩn khỏi ví.
+      const cap = c.usageLimit;
+      if (cap != null && (totalUsedMap.get(c.id) ?? 0) >= cap) continue;
       result.push({
         code: c.code,
         type: c.type,
