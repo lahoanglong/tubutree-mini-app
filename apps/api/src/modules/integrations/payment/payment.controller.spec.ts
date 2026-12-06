@@ -40,7 +40,7 @@ describe('POST /webhooks/zalopay qua ValidationPipe toàn cục', () => {
       providers: [
         ZalopayService,
         { provide: PrismaService, useValue: prisma },
-        { provide: NotificationsService, useValue: { notify } },
+        { provide: NotificationsService, useValue: { notify, notifyWithRetry: (u: string, c: string, d: unknown) => notify(u, c, d) } },
         { provide: ConfigService, useValue: config },
         { provide: BankTransferService, useValue: {} },
       ],

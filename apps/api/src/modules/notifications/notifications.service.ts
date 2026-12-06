@@ -80,6 +80,8 @@ export interface InAppRetryJobData {
   context?: string;
   /** Lượt thử lại cũng không gửi ZNS (xem `inAppOnly` của notify). Job cũ xếp trước khi có trường này không mang nó. */
   inAppOnly?: boolean;
+  /** Tin gắn với một đơn (vd "đã xác nhận"): lượt thử lại đọc lại trạng thái đơn và bỏ qua khi đơn đã huỷ/trả. Job cũ không mang trường này. */
+  orderId?: string;
 }
 
 export const INAPP_RETRY_JOB = 'inapp-retry';
@@ -328,6 +330,12 @@ export class NotificationsService {
     return hasPendingDeletionRequest(this.prisma, userId);
   }
 
+  /** Đơn đã huỷ hoặc trả: tin "đã xác nhận" xếp thử lại không còn đúng. Đọc lỗi thì ném, job thử lại theo lượt của hàng (không gửi mù). */
+  async isOrderClosedForRetry(orderId: string): Promise<boolean> {
+    const order = await this.prisma.order.findUnique({ where: { id: orderId }, select: { status: true } });
+    return order?.status === 'CANCELLED' || order?.status === 'RETURNED';
+  }
+
   /**
    * Như notifySafe nhưng tin không được mất (vd "đã xuất hoá đơn": nút admin không bấm lại được sau ISSUED): lỗi thì xếp
    * job thử lại vào QUEUE_NOTIFICATIONS_INAPP_RETRY cùng `dedupeKey`, nên lượt thử lại và mọi nơi khác gọi cùng khoá chỉ ghi một tin. Không ném.
@@ -341,7 +349,7 @@ export class NotificationsService {
     userId: string,
     templateCode: string,
     data: Record<string, string>,
-    opts: { dedupeKey: string; inAppOnly?: boolean },
+    opts: { dedupeKey: string; inAppOnly?: boolean; orderId?: string },
     context?: string,
   ): Promise<'SENT' | 'QUEUED' | 'LOST'> {
     const inAppOnly = opts.inAppOnly === true;
@@ -361,6 +369,7 @@ export class NotificationsService {
           dedupeKey: opts.dedupeKey,
           ...(context ? { context } : {}),
           ...(inAppOnly ? { inAppOnly } : {}),
+          ...(opts.orderId ? { orderId: opts.orderId } : {}),
         };
         try {
           await withQueueTimeout(queue.add(INAPP_RETRY_JOB, job, INAPP_RETRY_JOB_OPTIONS), `${QUEUE_NOTIFICATIONS_INAPP_RETRY} ${INAPP_RETRY_JOB}`);

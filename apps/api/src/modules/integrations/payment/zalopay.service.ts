@@ -313,7 +313,7 @@ export class ZalopayService {
       if (r.count > 0) await this.mssOrderEvents?.onPaid(tx, order.id);
       return r;
     });
-    // Đã commit PAID: lỗi đóng lần thử không được chặn tin xác nhận và các bước sau. Ném ra thì ZaloPay gọi lại, lượt sau thấy lần thử đã ghi nhận
+    // Đã commit PAID (trong cửa sổ 48h, đơn ZALOPAY): lỗi đóng lần thử không được chặn tin xác nhận và các bước sau. Ném ra thì ZaloPay gọi lại, lượt sau thấy lần thử đã ghi nhận
     // (flip.count 0) và bỏ qua hết, khách mất tin. Lần thử chưa đóng thì cron đối soát đóng nốt.
     await this.resolveAttempt(attempt?.id).catch((err) =>
       this.logger.warn(`Không đóng được lần thử ZaloPay ${appTransId} sau khi ghi nhận thanh toán đơn ${order.code}: ${safeErrorText(err)}`),
@@ -328,7 +328,15 @@ export class ZalopayService {
         );
       }
       await this.pancakeHooks?.afterPaid(order.id);
-      await this.notifications.notify(order.userId, 'ORDER_CONFIRMED', orderConfirmedData({ code: order.code, paymentStatus: 'PAID' }));
+      // Sau commit PAID: ném ở đây thì ZaloPay gọi lại vào nhánh count 0 và khách mất tin (cron source=query cũng vậy). notifyWithRetry không ném,
+      // lỗi thì xếp job thử lại, dedupeKey chặn gửi đôi giữa lần gọi đầu và job thử lại; job mang orderId để bỏ qua khi đơn đã huỷ/trả.
+      await this.notifications.notifyWithRetry(
+        order.userId,
+        'ORDER_CONFIRMED',
+        orderConfirmedData({ code: order.code, paymentStatus: 'PAID' }),
+        { dedupeKey: `ORDER_CONFIRMED:${order.id}`, orderId: order.id },
+        `order=${order.code}`,
+      );
     } else {
       // Guard thua: callback trùng, lệnh khác của cùng đơn đã trả trước (khách trả hai lần), hoặc khách/cron vừa huỷ đơn
       // giữa lần đọc và lần lật.

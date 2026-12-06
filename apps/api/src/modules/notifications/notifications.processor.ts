@@ -93,8 +93,14 @@ export class NotificationsProcessor extends WorkerHost {
 
 /** Tin trong app không dời theo giờ yên tĩnh ZNS. Chỉ bù tin trong app: tin đã lưu thì notify() dừng ở khoá, ZNS lỗi trước đó không gửi nốt. */
 async function retryInApp(notifications: NotificationsService, logger: Logger, job: Job<InAppRetryJobData>): Promise<void> {
-  const { userId, templateCode, data, dedupeKey, context, inAppOnly } = job.data;
+  const { userId, templateCode, data, dedupeKey, context, inAppOnly, orderId } = job.data;
   try {
+    // Tin gắn đơn xếp thử lại có thể chạy sau khi đơn bị huỷ/trả: gửi "đã xác nhận" lúc đó là sai. Bước đọc đơn nằm TRONG try: lỗi đọc
+    // ở lượt cuối cũng phải ghi log + Sentry như lỗi gửi, không để job failed mà khách mất tin âm thầm.
+    if (orderId && (await notifications.isOrderClosedForRetry(orderId))) {
+      logger.warn(`Bỏ qua tin ${templateCode} thử lại cho ${userId}${context ? ` (${context})` : ''}: đơn đã huỷ hoặc trả.`);
+      return;
+    }
     await notifications.notify(userId, templateCode, data, { dedupeKey, ...(inAppOnly === true ? { inAppOnly: true } : {}) });
   } catch (err) {
     const attempts = job.opts.attempts ?? 1;
