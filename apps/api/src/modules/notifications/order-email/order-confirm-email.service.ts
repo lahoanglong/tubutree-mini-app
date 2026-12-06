@@ -204,7 +204,10 @@ export class OrderConfirmEmailService {
       this.logger.log(`order_confirm_email SENT order=${order.code} event=${row.eventId}`);
       return 'SENT';
     }
-    await this.prisma.notificationLog.update({ where: { id: claim.logId }, data: { status: 'FAILED', error: sent.error } }).catch(() => undefined);
+    await this.prisma.notificationLog.update({ where: { id: claim.logId }, data: { status: 'FAILED', error: sent.error } }).catch((err: unknown) => {
+      // Dòng còn PENDING và vẫn chặn gửi lại (thà thiếu email còn hơn gửi đôi: không biết thư đã tới chưa); ghi lỗi để vận hành thấy dòng kẹt và xử lý tay.
+      this.logger.error(`Email đơn ${order.code} gửi lỗi (${sent.error}) và ghi FAILED lỗi (log ${claim.logId}): ${err instanceof Error ? err.message : String(err)}`);
+    });
     this.logger.warn(`order_confirm_email FAILED order=${order.code} event=${row.eventId}: ${sent.error}`);
     return 'FAILED';
   }

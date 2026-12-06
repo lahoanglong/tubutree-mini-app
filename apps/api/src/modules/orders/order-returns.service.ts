@@ -973,15 +973,16 @@ export class OrderReturnsService {
     return decoded;
   }
 
-  /** Fallback cho đơn chưa có deliveredAt: lần lật DELIVERED cuối trong sổ lịch sử trạng thái. */
+  /**
+   * Fallback cho đơn chưa có deliveredAt: lần lật DELIVERED cuối trong sổ lịch sử trạng thái. Lỗi đọc sổ phải nổi lên: nuốt thành null làm
+   * hạn đổi/trả rơi về `updatedAt` (trôi theo mọi lần ghi sau khi giao) nên yêu cầu quá hạn thật có thể được nhận.
+   */
   private async lastDeliveredAt(orderId: string, db: Prisma.TransactionClient | PrismaService = this.prisma): Promise<Date | null> {
-    const h = await db.orderStatusHistory
-      ?.findFirst({
-        where: { orderId, toStatus: 'DELIVERED', fromStatus: { not: 'DELIVERED' } },
-        orderBy: { createdAt: 'desc' },
-        select: { createdAt: true },
-      })
-      .catch(() => null);
+    const h = await db.orderStatusHistory?.findFirst({
+      where: { orderId, toStatus: 'DELIVERED', fromStatus: { not: 'DELIVERED' } },
+      orderBy: { createdAt: 'desc' },
+      select: { createdAt: true },
+    });
     return h?.createdAt ?? null;
   }
 }
