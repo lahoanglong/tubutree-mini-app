@@ -637,7 +637,11 @@ export class NotificationsService {
     }
 
     // Luôn tra số HIỆN TẠI, bỏ `job.phone` của job cũ: số đã gỡ (khách xoá tài khoản, số chưa xác minh bị chủ thật lấy lại) thì job cũ cũng không được gửi tới số đó.
-    const { phone, reason } = await this.phoneOfLog(job.notificationLogId);
+    const { phone, reason, declined } = await this.phoneOfLog(job.notificationLogId);
+    if (declined) {
+      await this.writeFailure(job.notificationLogId, 'FAILED', reason);
+      return 'SKIPPED';
+    }
     if (!phone) {
       // Khách đã xoá/ẩn danh tài khoản (số bị gỡ), log mất giữa chừng, hoặc tin tiếp thị của tài khoản đã gộp: không gửi, không thử lại.
       await this.writeFailure(job.notificationLogId, 'FAILED', reason);
@@ -669,11 +673,16 @@ export class NotificationsService {
    * Tài khoản đã gộp: chỉ tin GIAO DỊCH (đơn, hoàn tiền) đi theo gốc gộp. Tin tiếp thị/Vườn Xanh KHÔNG: đồng ý nhận tin nằm ở tài khoản nguồn,
    * không được chép sang gốc khi gộp, nên gửi tới số của gốc là gửi khi chưa có đồng ý của chủ số đó.
    */
-  private async phoneOfLog(logId: string): Promise<{ phone: string | null; reason: string }> {
+  private async phoneOfLog(logId: string): Promise<{ phone: string | null; reason: string; declined?: true }> {
     const NO_PHONE = 'Không còn số điện thoại của khách để gửi ZNS';
     const log = await this.prisma.notificationLog.findUnique({ where: { id: logId }, select: { userId: true, templateCode: true } });
     if (!log) return { phone: null, reason: NO_PHONE };
-    const user = await this.prisma.user.findUnique({ where: { id: log.userId }, select: { phone: true, mergedIntoId: true } });
+    const user = await this.prisma.user.findUnique({
+      where: { id: log.userId },
+      select: { phone: true, mergedIntoId: true, isBlocked: true, notifyPromo: true, notifyGarden: true, notifySocial: true },
+    });
+    // Khách có thể tắt nhóm tin sau lúc xếp job (job hẹn 08:00 hay lượt retry): tin tiếp thị không được gửi khi không còn đồng ý. Tin giao dịch không bị chặn.
+    if (user && !isAllowedByPrefs(log.templateCode, user)) return { phone: null, reason: 'Khách đã tắt nhóm tin này sau khi tin được xếp hàng', declined: true };
     if (user?.phone) return { phone: user.phone, reason: NO_PHONE };
     // Khách bị gộp tài khoản giữa lúc xếp job và lúc gửi (nguồn bị gỡ số): tin giao dịch đi theo gốc gộp, kẻo tin mất hẳn.
     if (!user?.mergedIntoId) return { phone: null, reason: NO_PHONE };
