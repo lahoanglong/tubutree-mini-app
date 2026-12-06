@@ -866,6 +866,8 @@ export class LoyaltyService {
       where: { userId, NOT: { delta: 0, reason: { startsWith: 'ORDER_REVERSED:' } }, ...after },
       orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
       take,
+      // Không trả refId: quà thiện chí lưu `<id admin>:<khoá>` ở đó, và client không dùng nó (chỉ refType).
+      select: { id: true, delta: true, reason: true, refType: true, lot: true, expiresAt: true, createdAt: true },
     });
   }
 

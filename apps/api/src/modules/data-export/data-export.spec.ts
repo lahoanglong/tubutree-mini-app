@@ -84,6 +84,23 @@ describe('DataExportService', () => {
     expect(f.events).toHaveLength(0);
   });
 
+  it('P-T2-701: dòng điểm quà thiện chí không mang refId (chứa id admin người tặng); dòng khác giữ refId', async () => {
+    const f = fake({
+      rows: {
+        pointsTransaction: [
+          { userId: 'a', createdAt: at(4), delta: 50, refType: 'GOODWILL', refId: 'admin-77:key-1' },
+          { userId: 'a', createdAt: at(5), delta: 10, refType: 'ORDER', refId: 'order-9' },
+        ],
+      },
+    });
+    const out = await svc(f).export('a', NOW);
+    expect(JSON.stringify(out)).not.toContain('admin-77');
+    expect(out.pointsTransactions).toEqual([
+      expect.objectContaining({ delta: 50, refType: 'GOODWILL', refId: null }),
+      expect.objectContaining({ delta: 10, refType: 'ORDER', refId: 'order-9' }),
+    ]);
+  });
+
   it('khách A chỉ nhận dữ liệu của A, không có gì của B', async () => {
     const f = fake();
     const out = await svc(f).export('a', NOW);

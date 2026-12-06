@@ -451,6 +451,7 @@ function reverseHarness(order: ReverseOrder, opts: { reversed?: unknown; deliver
  */
 describe('LoyaltyService.getPointsTransactions (lịch sử điểm của khách)', () => {
   const NOT_ZERO_REVERSAL = { NOT: { delta: 0, reason: { startsWith: 'ORDER_REVERSED:' } } };
+  const POINTS_TXN_SELECT = { id: true, delta: true, reason: true, refType: true, lot: true, expiresAt: true, createdAt: true };
 
   it('không tham số (client cũ): loại dòng ORDER_REVERSED delta 0, mới nhất trước, tối đa 100 dòng, trả mảng', async () => {
     const findMany = jest.fn().mockResolvedValue([]);
@@ -460,6 +461,7 @@ describe('LoyaltyService.getPointsTransactions (lịch sử điểm của khách
       where: { userId: 'u1', ...NOT_ZERO_REVERSAL },
       orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
       take: 100,
+      select: POINTS_TXN_SELECT,
     });
   });
 
@@ -474,6 +476,7 @@ describe('LoyaltyService.getPointsTransactions (lịch sử điểm của khách
       where: { userId: 'u1', ...NOT_ZERO_REVERSAL, OR: [{ createdAt: { lt: before } }, { createdAt: before, id: { lt: 'tx9' } }] },
       orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
       take: 20,
+      select: POINTS_TXN_SELECT,
     });
 
     await svc.getPointsTransactions('u1', { before, limit: 5000 });
@@ -2023,5 +2026,16 @@ describe('LoyaltyService chi tiêu xét hạng: chỉ đơn khách tự mua lẻ
     const { service, update } = setup(orders(5_000_000, 50_000_000, 6_000_000));
     await service.recalcTier('u1');
     expect(update.mock.calls[0][0].data.tierId).toBe('loc');
+  });
+});
+
+describe('P-T2-701: lịch sử điểm của khách không trả refId', () => {
+  it('select đúng các trường client dùng, không có refId (quà thiện chí lưu id admin trong refId)', async () => {
+    const findMany = jest.fn().mockResolvedValue([]);
+    const prisma = { pointsTransaction: { findMany } } as unknown as PrismaService;
+    await new LoyaltyService(prisma, makeConfig()).getPointsTransactions('u1');
+    const select = (findMany.mock.calls[0]![0] as { select: Record<string, boolean> }).select;
+    expect(select).toEqual({ id: true, delta: true, reason: true, refType: true, lot: true, expiresAt: true, createdAt: true });
+    expect(select).not.toHaveProperty('refId');
   });
 });
