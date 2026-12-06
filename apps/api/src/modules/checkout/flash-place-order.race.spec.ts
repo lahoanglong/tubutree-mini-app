@@ -152,7 +152,7 @@ function setup(opts: Opts) {
 
   const place = async (userId: string, skew = 0, key?: string) => {
     await ticks(skew);
-    return svc.placeOrder(userId, { addressId: `addr-${userId}`, paymentMethod: 'COD' } as PlaceOrderDto, key) as Promise<{ id: string }>;
+    return svc.placeOrder(userId, { addressId: `addr-${userId}`, paymentMethod: 'COD' } as PlaceOrderDto, key && key.length < 8 ? `idem-key-${key}` : key) as Promise<{ id: string }>;
   };
   const item = (id = 'fi1') => db.row('flashSaleItem', id)!;
   const stockOf = (id = 'v1') => db.row('variation', id)!;

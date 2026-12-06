@@ -355,6 +355,28 @@ describe('CheckoutService.quote — số vòng chờ DB', () => {
   });
 });
 
+describe('CheckoutService.placeOrder — Idempotency-Key (P-T2-513)', () => {
+  it('khoá rỗng hoặc khoảng trắng: đơn tạo KHÔNG mang khoá (null), không tra đơn theo khoá rỗng', async () => {
+    for (const raw of ['', '   ']) {
+      const { svc, orderCreate, prisma } = build({ walletBalance: 1000, total: 100 });
+      await svc.placeOrder('u1', { addressId: 'addr1', paymentMethod: 'WALLET' } as never, raw);
+      expect(orderCreate.mock.calls[0]![0].data.idempotencyKey).toBeNull();
+      expect((prisma as unknown as { order: { findUnique: jest.Mock } }).order.findUnique).not.toHaveBeenCalledWith({ where: { idempotencyKey: '' } });
+    }
+  });
+
+  it('khoá hợp lệ: lưu đúng khoá; khoá quá dài hay ký tự lạ → 400, không tạo đơn', async () => {
+    const { svc, orderCreate } = build({ walletBalance: 1000, total: 100 });
+    await svc.placeOrder('u1', { addressId: 'addr1', paymentMethod: 'WALLET' } as never, 'idk-lq3x9a-k2j4h8s1d0');
+    expect(orderCreate.mock.calls[0]![0].data.idempotencyKey).toBe('idk-lq3x9a-k2j4h8s1d0');
+    orderCreate.mockClear();
+    for (const bad of ['x'.repeat(3000), 'khoá có dấu cách']) {
+      await expect(svc.placeOrder('u1', { addressId: 'addr1', paymentMethod: 'WALLET' } as never, bad)).rejects.toBeInstanceOf(BadRequestException);
+    }
+    expect(orderCreate).not.toHaveBeenCalled();
+  });
+});
+
 describe('CheckoutService.placeOrder — money safety', () => {
   it('WALLET số dư không đủ (check sớm) → BadRequest', async () => {
     const { svc, orderCreate } = build({ walletBalance: 50, total: 100 });
@@ -485,7 +507,7 @@ describe('CheckoutService.placeOrder — money safety', () => {
         wardCode: '84_VN01_00003', recipient: 'A', districtCode: '2', provinceCode: '84_VN01',
       },
     });
-    await svc.placeOrder('u1', { addressId: 'addr1', paymentMethod: 'COD' } as never, 'key-123');
+    await svc.placeOrder('u1', { addressId: 'addr1', paymentMethod: 'COD' } as never, 'idem-key-key-123');
     expect(orderCreate).not.toHaveBeenCalled();
   });
 
@@ -516,7 +538,7 @@ describe('CheckoutService.placeOrder — money safety', () => {
     });
     // Lần gọi lại đổi sang WALLET với CÙNG key (client tưởng lần trước fail).
     await expect(
-      svc.placeOrder('u1', { addressId: 'addr1', paymentMethod: 'WALLET' } as never, 'key-123'),
+      svc.placeOrder('u1', { addressId: 'addr1', paymentMethod: 'WALLET' } as never, 'idem-key-key-123'),
     ).rejects.toThrow('thông tin khác đã được xử lý');
     expect(orderCreate).not.toHaveBeenCalled();
   });
@@ -538,7 +560,7 @@ describe('CheckoutService.placeOrder — money safety', () => {
       ward: 'W2', street: 'S2', provinceCode: '9', districtCode: '8', wardCode: '7',
     });
     await expect(
-      svc.placeOrder('u1', { addressId: 'addr2', paymentMethod: 'COD' } as never, 'key-123'),
+      svc.placeOrder('u1', { addressId: 'addr2', paymentMethod: 'COD' } as never, 'idem-key-key-123'),
     ).rejects.toThrow('thông tin khác đã được xử lý');
     expect(orderCreate).not.toHaveBeenCalled();
   });
@@ -556,14 +578,14 @@ describe('CheckoutService.placeOrder — money safety', () => {
       },
     });
     const history = (prisma as unknown as { orderStatusHistory: { findFirst: jest.Mock } }).orderStatusHistory.findFirst;
-    await expect(svc.placeOrder('u1', { addressId: 'addr1', paymentMethod: 'COD' } as never, 'key-123')).rejects.toThrow('thông tin khác');
+    await expect(svc.placeOrder('u1', { addressId: 'addr1', paymentMethod: 'COD' } as never, 'idem-key-key-123')).rejects.toThrow('thông tin khác');
     history.mockResolvedValue({ id: 'h1' });
-    await expect(svc.placeOrder('u1', { addressId: 'addr1', paymentMethod: 'COD' } as never, 'key-123')).resolves.toBeDefined();
+    await expect(svc.placeOrder('u1', { addressId: 'addr1', paymentMethod: 'COD' } as never, 'idem-key-key-123')).resolves.toBeDefined();
     expect(history).toHaveBeenCalledWith({
       where: { orderId: 'existing', actorType: 'CUSTOMER', note: { startsWith: 'Khách tự sửa đơn' } },
       select: { id: true },
     });
-    await expect(svc.placeOrder('u1', { addressId: 'addr1', paymentMethod: 'WALLET' } as never, 'key-123')).rejects.toThrow('thông tin khác');
+    await expect(svc.placeOrder('u1', { addressId: 'addr1', paymentMethod: 'WALLET' } as never, 'idem-key-key-123')).rejects.toThrow('thông tin khác');
     expect(orderCreate).not.toHaveBeenCalled();
   });
 
@@ -583,7 +605,7 @@ describe('CheckoutService.placeOrder — money safety', () => {
     });
     (prisma as unknown as { orderStatusHistory: { findFirst: jest.Mock } }).orderStatusHistory.findFirst.mockResolvedValue({ id: 'h1' });
     (prisma.address.findUnique as jest.Mock).mockResolvedValue({ ...ADDRESS, ...other });
-    await expect(svc.placeOrder('u1', { addressId: String(other.id), paymentMethod: 'COD' } as never, 'key-123')).rejects.toThrow('thông tin khác');
+    await expect(svc.placeOrder('u1', { addressId: String(other.id), paymentMethod: 'COD' } as never, 'idem-key-key-123')).rejects.toThrow('thông tin khác');
     expect(orderCreate).not.toHaveBeenCalled();
   });
 });
@@ -598,7 +620,7 @@ describe('CheckoutService.placeOrder — giỏ đổi khi chờ khoá giỏ (R2-
     const { svc, cart, orderCreate } = build({ cartData: CART_I1 });
     (cart.lockForCheckout as jest.Mock).mockResolvedValueOnce([{ id: 'i1', variationId: 'v1', quantity: 3 }]);
     ledger.mockClear();
-    const err = await svc.placeOrder('u1', { addressId: 'addr1', paymentMethod: 'WALLET' } as never, 'k1').catch((e: unknown) => e);
+    const err = await svc.placeOrder('u1', { addressId: 'addr1', paymentMethod: 'WALLET' } as never, 'idem-key-k1').catch((e: unknown) => e);
     expect(err).toBeInstanceOf(BadRequestException);
     expect(((err as BadRequestException).getResponse() as { code?: string }).code).toBe('CART_CHANGED');
     expect(orderCreate).not.toHaveBeenCalled();
@@ -609,7 +631,7 @@ describe('CheckoutService.placeOrder — giỏ đổi khi chờ khoá giỏ (R2-
     const { svc, cart, prisma, orderCreate } = build({ cartData: CART_I1 });
     (cart.lockForCheckout as jest.Mock).mockResolvedValueOnce([]);
     (prisma.order as unknown as { findFirst: jest.Mock }).findFirst = jest.fn().mockResolvedValue(null);
-    const err = await svc.placeOrder('u1', { addressId: 'addr1', paymentMethod: 'COD' } as never, 'k2').catch((e: unknown) => e);
+    const err = await svc.placeOrder('u1', { addressId: 'addr1', paymentMethod: 'COD' } as never, 'idem-key-k2').catch((e: unknown) => e);
     expect(((err as BadRequestException).getResponse() as { code?: string }).code).toBe('CART_CHANGED');
     expect(orderCreate).not.toHaveBeenCalled();
   });
@@ -622,7 +644,7 @@ describe('CheckoutService.placeOrder — giỏ đổi khi chờ khoá giỏ (R2-
       id: 'o-prev', code: 'TUBU1', checkoutGroup: null, paymentMethod: 'COD', total: 100, shippingAddress: snapshot, hasRecyclingPickup: false,
     });
     (prisma.order.findUniqueOrThrow as jest.Mock).mockResolvedValue({ id: 'o-prev', items: [] });
-    const res = await svc.placeOrder('u1', { addressId: 'addr1', paymentMethod: 'COD' } as never, 'k3');
+    const res = await svc.placeOrder('u1', { addressId: 'addr1', paymentMethod: 'COD' } as never, 'idem-key-k3');
     expect(res.id).toBe('o-prev');
     expect(orderCreate).not.toHaveBeenCalled();
   });
@@ -633,14 +655,14 @@ describe('CheckoutService.placeOrder — giỏ đổi khi chờ khoá giỏ (R2-
     it('P2028 khi mở/giữ giao dịch đặt đơn → 503 kèm câu "thử lại", không phải 500', async () => {
       const { svc, prisma } = build({ cartData: CART_I1 });
       (prisma as unknown as { $transaction: jest.Mock }).$transaction.mockRejectedValueOnce(p2028());
-      const err = await svc.placeOrder('u1', { addressId: 'addr1', paymentMethod: 'COD' } as never, 'k-busy').catch((e: unknown) => e);
+      const err = await svc.placeOrder('u1', { addressId: 'addr1', paymentMethod: 'COD' } as never, 'idem-key-k-busy').catch((e: unknown) => e);
       expect(err).toBeInstanceOf(ServiceUnavailableException);
       expect((err as ServiceUnavailableException).message).toBe(LOCK_BUSY_MESSAGE);
     });
 
     it('giao dịch đặt đơn dùng hạn chờ dài hơn mặc định (maxWait 10 s, timeout 15 s)', async () => {
       const { svc, prisma } = build({ cartData: CART_I1 });
-      await svc.placeOrder('u1', { addressId: 'addr1', paymentMethod: 'COD' } as never, 'k-opts').catch(() => undefined);
+      await svc.placeOrder('u1', { addressId: 'addr1', paymentMethod: 'COD' } as never, 'idem-key-k-opts').catch(() => undefined);
       const call = (prisma as unknown as { $transaction: jest.Mock }).$transaction.mock.calls[0]!;
       expect(call[1]).toEqual({ maxWait: 10_000, timeout: 15_000 });
     });
@@ -649,7 +671,7 @@ describe('CheckoutService.placeOrder — giỏ đổi khi chờ khoá giỏ (R2-
       const { svc, prisma } = build({ cartData: CART_I1 });
       const boom = new Error('boom');
       (prisma as unknown as { $transaction: jest.Mock }).$transaction.mockRejectedValueOnce(boom);
-      const err = await svc.placeOrder('u1', { addressId: 'addr1', paymentMethod: 'COD' } as never, 'k-boom').catch((e: unknown) => e);
+      const err = await svc.placeOrder('u1', { addressId: 'addr1', paymentMethod: 'COD' } as never, 'idem-key-k-boom').catch((e: unknown) => e);
       expect(err).toBe(boom);
     });
   });
@@ -1508,7 +1530,7 @@ describe('CheckoutService — flash-sale server-authoritative (Task 5)', () => {
       it('lần trước không gắn yêu cầu, lần này gửi wasteRequestId → 400 "thông tin khác"', async () => {
         const { svc, prisma, orderCreate } = build();
         (prisma.order.findUnique as jest.Mock).mockResolvedValue(EXISTING);
-        await expect(svc.placeOrder('u1', PICKUP_DTO as never, 'key-r')).rejects.toThrow('thông tin khác');
+        await expect(svc.placeOrder('u1', PICKUP_DTO as never, 'idem-key-key-r')).rejects.toThrow('thông tin khác');
         expect(orderCreate).not.toHaveBeenCalled();
         expect((prisma as unknown as { wasteRequest: { findFirst: jest.Mock } }).wasteRequest.findFirst).toHaveBeenCalledWith({ where: { orderId: 'existing' }, select: { id: true } });
       });
@@ -1518,9 +1540,9 @@ describe('CheckoutService — flash-sale server-authoritative (Task 5)', () => {
         (prisma.order.findUnique as jest.Mock).mockResolvedValue({ ...EXISTING, checkoutGroup: 'TB-G1' });
         const findFirst = (prisma as unknown as { wasteRequest: { findFirst: jest.Mock } }).wasteRequest.findFirst;
         findFirst.mockResolvedValue({ id: 'r1' });
-        await expect(svc.placeOrder('u1', { addressId: 'addr1', paymentMethod: 'COD' } as never, 'key-r')).rejects.toThrow('thông tin khác');
-        await expect(svc.placeOrder('u1', { ...PICKUP_DTO, wasteRequestId: 'r2' } as never, 'key-r')).rejects.toThrow('thông tin khác');
-        await expect(svc.placeOrder('u1', PICKUP_DTO as never, 'key-r')).resolves.toBeDefined();
+        await expect(svc.placeOrder('u1', { addressId: 'addr1', paymentMethod: 'COD' } as never, 'idem-key-key-r')).rejects.toThrow('thông tin khác');
+        await expect(svc.placeOrder('u1', { ...PICKUP_DTO, wasteRequestId: 'r2' } as never, 'idem-key-key-r')).rejects.toThrow('thông tin khác');
+        await expect(svc.placeOrder('u1', PICKUP_DTO as never, 'idem-key-key-r')).resolves.toBeDefined();
         expect(findFirst).toHaveBeenCalledWith({ where: { order: { checkoutGroup: 'TB-G1' } }, select: { id: true } });
         expect(orderCreate).not.toHaveBeenCalled();
       });
@@ -1946,7 +1968,7 @@ describe('CheckoutService — PD-3 tiêu Điểm Xanh hai lô, bỏ XU, đơn 0�
           provinceCode: '84_VN01', districtCode: '2', wardCode: '84_VN01_00003',
         },
       });
-      await svc.placeOrder('u1', { addressId: 'addr1', paymentMethod: 'BANK_TRANSFER' } as never, 'key-0d');
+      await svc.placeOrder('u1', { addressId: 'addr1', paymentMethod: 'BANK_TRANSFER' } as never, 'idem-key-key-0d');
       expect(orderCreate).not.toHaveBeenCalled();
       expect(prisma.order.findUniqueOrThrow).toHaveBeenCalledWith({ where: { id: 'existing' }, include: { items: true } });
     });
@@ -2250,7 +2272,7 @@ describe('CheckoutService — tách đơn theo nơi giao (D4)', () => {
 
     it('chỉ đơn Tubu mang dòng gói quà; đơn của gian hàng đối tác chỉ có ghi chú thường của khách', async () => {
       const { svc, orderCreate } = buildSplit({ systemConfig: giftConfig });
-      await svc.placeOrder('u1', { addressId: 'addr1', paymentMethod: 'COD', note: 'Gọi trước', giftWrap: { message: 'Chúc Tết' } } as never, 'idem-g1');
+      await svc.placeOrder('u1', { addressId: 'addr1', paymentMethod: 'COD', note: 'Gọi trước', giftWrap: { message: 'Chúc Tết' } } as never, 'idem-key-idem-g1');
       const [tubu, shop] = orderCreate.mock.calls.map((c) => c[0].data);
       expect(tubu.note).toBe('[Gói quà] Thiệp: Chúc Tết\nGọi trước');
       expect(shop.note).toBe('Gọi trước');
@@ -2258,14 +2280,14 @@ describe('CheckoutService — tách đơn theo nơi giao (D4)', () => {
 
     it('giỏ toàn hàng đối tác mà vẫn xin gói quà → 400, không tạo đơn', async () => {
       const { svc, orderCreate } = buildSplit({ systemConfig: giftConfig, cartData: ONLY_SHOP });
-      await expect(svc.placeOrder('u1', { addressId: 'addr1', paymentMethod: 'COD', giftWrap: {} } as never, 'idem-g2')).rejects.toThrow('Gói quà chưa dùng được cho món của đối tác');
+      await expect(svc.placeOrder('u1', { addressId: 'addr1', paymentMethod: 'COD', giftWrap: {} } as never, 'idem-key-idem-g2')).rejects.toThrow('Gói quà chưa dùng được cho món của đối tác');
       expect(orderCreate).not.toHaveBeenCalled();
     });
   });
 
   it('hàng Tubu + hàng đối tác → 2 đơn: Tubu trước, cùng checkoutGroup, phí giao từng kiện, giảm giá chia theo tỉ lệ', async () => {
     const { svc, orderCreate, coupons } = buildSplit();
-    await svc.placeOrder('u1', { addressId: 'addr1', paymentMethod: 'COD' } as never, 'idem-1');
+    await svc.placeOrder('u1', { addressId: 'addr1', paymentMethod: 'COD' } as never, 'idem-key-1');
     expect(orderCreate).toHaveBeenCalledTimes(2);
     const [tubu, shop] = orderCreate.mock.calls.map((c) => c[0].data);
     expect(tubu.fulfiller).toBe('TUBU');
@@ -2285,7 +2307,7 @@ describe('CheckoutService — tách đơn theo nơi giao (D4)', () => {
     expect(tubu.discount).toBe(10_000);
     expect(shop.discount).toBe(20_000);
     expect(tubu.total + shop.total).toBe(300_000 - 30_000 + 20_000 + 30_000);
-    expect(tubu.idempotencyKey).toBe('idem-1');
+    expect(tubu.idempotencyKey).toBe('idem-key-1');
     expect(shop.idempotencyKey).toBeNull();
     expect(tubu.couponCode).toBe('GIAM30');
     expect(shop.couponCode).toBeNull();
@@ -2522,7 +2544,7 @@ describe('CheckoutService — không lộ trường nội bộ cho khách (R3-ME
     merchantCommissionPct: 0.15,
     commission: 0,
     endCustomerKey: '0912345678',
-    idempotencyKey: 'idem-1',
+    idempotencyKey: 'idem-key-1',
     pancakeOrderId: 'pk-1',
     pancakePushStatus: 'SYNCED',
     pancakeSyncError: 'lỗi',
@@ -3362,9 +3384,9 @@ describe('CheckoutService — đổi rác kèm đơn: miễn phí giao, số kg 
     it('món rác chọn ngay: phiếu tạo TRONG tx với khoá dẫn xuất từ Idempotency-Key, rồi khoá + gắn như phiếu có sẵn; phí giao 0', async () => {
       lockPickupMock.mockResolvedValue({ ...LOCKED_PICKUP, id: 'r-inline' });
       const { svc, prisma, orderCreate, wasteRequests } = buildPickup();
-      await svc.placeOrder('u1', PLACE as never, 'idem-1');
+      await svc.placeOrder('u1', PLACE as never, 'idem-key-1');
       expect(wasteRequests.createPickupInTx).toHaveBeenCalledTimes(1);
-      expect(wasteRequests.createPickupInTx).toHaveBeenCalledWith(prisma, 'u1', 'ck:idem-1', [{ itemId: 'w1', declaredQty: 3 }], PREPARED_INLINE, expect.any(String));
+      expect(wasteRequests.createPickupInTx).toHaveBeenCalledWith(prisma, 'u1', 'ck:idem-key-1', [{ itemId: 'w1', declaredQty: 3 }], PREPARED_INLINE, expect.any(String));
       expect(lockPickupMock).toHaveBeenCalledWith(prisma, 'u1', 'r-inline', 'HN');
       const data = orderCreate.mock.calls[0][0].data;
       expect(attachMock).toHaveBeenCalledWith(prisma, 'u1', 'r-inline', `id-${data.code}`);
@@ -3382,7 +3404,7 @@ describe('CheckoutService — đổi rác kèm đơn: miễn phí giao, số kg 
 
     it('thứ tự trong tx: khoá giỏ → tạo phiếu → khoá phiếu → giữ kho → tạo đơn → gắn phiếu', async () => {
       const { svc, cart, wasteRequests, orderCreate, executeRaw } = buildPickup();
-      await svc.placeOrder('u1', PLACE as never, 'idem-1');
+      await svc.placeOrder('u1', PLACE as never, 'idem-key-1');
       const at = (m: jest.Mock) => m.mock.invocationCallOrder[0]!;
       expect(at(cart.lockForCheckout as jest.Mock)).toBeLessThan(at(wasteRequests.createPickupInTx));
       expect(at(wasteRequests.createPickupInTx)).toBeLessThan(at(lockPickupMock));
@@ -3393,7 +3415,7 @@ describe('CheckoutService — đổi rác kèm đơn: miễn phí giao, số kg 
 
     it('cân nặng khách chọn lưu vào Order.recyclingWeightGrams và ghi chú "gửi lại ~2.0kg" (server dựng)', async () => {
       const { svc, orderCreate } = buildPickup();
-      await svc.placeOrder('u1', { ...PLACE, returnWeightGrams: 2_000 } as never, 'idem-1');
+      await svc.placeOrder('u1', { ...PLACE, returnWeightGrams: 2_000 } as never, 'idem-key-1');
       const data = orderCreate.mock.calls[0][0].data;
       expect(data.recyclingWeightGrams).toBe(2_000);
       expect(data.recyclingNote).toBe('Thu kèm rác TR-ABC23: Vỏ hộp sữa: 12 vỏ; gửi lại ~2.0kg');
@@ -3401,7 +3423,7 @@ describe('CheckoutService — đổi rác kèm đơn: miễn phí giao, số kg 
 
     it('không khai cân nặng → recyclingWeightGrams null, ghi chú như cũ', async () => {
       const { svc, orderCreate } = buildPickup();
-      await svc.placeOrder('u1', PLACE as never, 'idem-1');
+      await svc.placeOrder('u1', PLACE as never, 'idem-key-1');
       const data = orderCreate.mock.calls[0][0].data;
       expect(data.recyclingWeightGrams).toBeNull();
       expect(data.recyclingNote).toBe('Thu kèm rác TR-ABC23: Vỏ hộp sữa: 12 vỏ');
@@ -3433,7 +3455,7 @@ describe('CheckoutService — đổi rác kèm đơn: miễn phí giao, số kg 
     it('gửi cả wasteRequestId lẫn inlinePickup → 400, kể cả lần gửi lại cùng Idempotency-Key', async () => {
       const { svc, prisma, orderCreate } = buildPickup();
       (prisma.order.findUnique as jest.Mock).mockResolvedValue({ id: 'existing', userId: 'u1', paymentMethod: 'COD' });
-      await expect(svc.placeOrder('u1', { ...PLACE, wasteRequestId: 'r1' } as never, 'key-x')).rejects.toThrow('Chọn một trong hai');
+      await expect(svc.placeOrder('u1', { ...PLACE, wasteRequestId: 'r1' } as never, 'idem-key-key-x')).rejects.toThrow('Chọn một trong hai');
       expect(orderCreate).not.toHaveBeenCalled();
     });
 
@@ -3457,13 +3479,13 @@ describe('CheckoutService — đổi rác kèm đơn: miễn phí giao, số kg 
     it('chưa đủ điểm tối thiểu: vẫn đặt được, phiếu vẫn tạo, nhưng phí giao giữ nguyên', async () => {
       const { wasteHold } = belowMin();
       const { svc, orderCreate } = buildPickup({ wasteHold });
-      await svc.placeOrder('u1', PLACE as never, 'idem-1');
+      await svc.placeOrder('u1', PLACE as never, 'idem-key-1');
       expect(orderCreate.mock.calls[0][0].data).toMatchObject({ shippingFee: 19_000, total: 219_000 });
     });
 
     it('tài khoản bị khoá đường kho → phí giao giữ nguyên, đơn vẫn đặt', async () => {
       const { svc, orderCreate } = buildPickup({ wasteFlags: { blockedAt: null, shipLockedAt: new Date('2026-11-01') } });
-      await svc.placeOrder('u1', PLACE as never, 'idem-1');
+      await svc.placeOrder('u1', PLACE as never, 'idem-key-1');
       expect(orderCreate.mock.calls[0][0].data).toMatchObject({ shippingFee: 19_000 });
     });
 
@@ -3487,7 +3509,7 @@ describe('CheckoutService — đổi rác kèm đơn: miễn phí giao, số kg 
         createPickupInTx: jest.fn().mockRejectedValue(new ConflictException('Món rác vừa tạm ngưng nhận.')),
       };
       const { svc, orderCreate, gomdon, pancake } = buildPickup({ wasteRequests });
-      await expect(svc.placeOrder('u1', PLACE as never, 'idem-1')).rejects.toThrow('Món rác vừa tạm ngưng nhận.');
+      await expect(svc.placeOrder('u1', PLACE as never, 'idem-key-1')).rejects.toThrow('Món rác vừa tạm ngưng nhận.');
       expect(orderCreate).not.toHaveBeenCalled();
       expect((gomdon as unknown as { enqueuePush: jest.Mock }).enqueuePush).not.toHaveBeenCalled();
       expect((pancake as unknown as { enqueuePush: jest.Mock }).enqueuePush).not.toHaveBeenCalled();
@@ -3495,13 +3517,13 @@ describe('CheckoutService — đổi rác kèm đơn: miễn phí giao, số kg 
 
     it('Điểm Xanh từ rác chỉ cộng khi kho kiểm nhận: đặt đơn kèm rác không ghi sổ điểm nào', async () => {
       const { svc, prisma } = buildPickup();
-      await svc.placeOrder('u1', PLACE as never, 'idem-1');
+      await svc.placeOrder('u1', PLACE as never, 'idem-key-1');
       expect(prisma.pointsTransaction.create).not.toHaveBeenCalled();
     });
 
     it('đơn tách: phiếu và phí giao chỉ áp cho đơn Tubu, đơn đối tác giữ phí giao riêng', async () => {
       const { svc, orderCreate } = buildPickup({ cartData: MIXED });
-      await svc.placeOrder('u1', PLACE as never, 'idem-1');
+      await svc.placeOrder('u1', PLACE as never, 'idem-key-1');
       const [tubu, shop] = orderCreate.mock.calls.map((c) => c[0].data);
       expect(tubu).toMatchObject({ fulfiller: 'TUBU', shippingFee: 0, hasRecyclingPickup: true });
       expect(shop).toMatchObject({ fulfiller: 'MERCHANT', shippingFee: 30_000, hasRecyclingPickup: false, recyclingWeightGrams: null });
@@ -3522,7 +3544,7 @@ describe('CheckoutService — đổi rác kèm đơn: miễn phí giao, số kg 
           lines: [{ itemId: 'w2', declaredQty: 1 }, { itemId: 'w1', declaredQty: 3 }],
         });
         const body = { addressId: 'addr1', paymentMethod: 'COD', inlinePickup: { lines: [{ itemId: 'w1', qty: 3 }, { itemId: 'w2', qty: 1 }] } };
-        await expect(svc.placeOrder('u1', body as never, 'key-r')).resolves.toBeDefined();
+        await expect(svc.placeOrder('u1', body as never, 'idem-key-key-r')).resolves.toBeDefined();
         expect(orderCreate).not.toHaveBeenCalled();
         expect(wasteRequests.createPickupInTx).not.toHaveBeenCalled();
       });
@@ -3531,15 +3553,15 @@ describe('CheckoutService — đổi rác kèm đơn: miễn phí giao, số kg 
         const { svc, prisma, orderCreate } = buildPickup();
         (prisma.order.findUnique as jest.Mock).mockResolvedValue(EXISTING);
         (prisma as unknown as { wasteRequest: { findFirst: jest.Mock } }).wasteRequest.findFirst.mockResolvedValue({ id: 'r-inline', lines: [{ itemId: 'w1', declaredQty: 3 }] });
-        await expect(svc.placeOrder('u1', { ...PLACE, inlinePickup: { lines: [{ itemId: 'w1', qty: 4 }] } } as never, 'key-r')).rejects.toThrow('thông tin khác');
-        await expect(svc.placeOrder('u1', { ...PLACE, inlinePickup: { lines: [{ itemId: 'w9', qty: 3 }] } } as never, 'key-r')).rejects.toThrow('thông tin khác');
+        await expect(svc.placeOrder('u1', { ...PLACE, inlinePickup: { lines: [{ itemId: 'w1', qty: 4 }] } } as never, 'idem-key-key-r')).rejects.toThrow('thông tin khác');
+        await expect(svc.placeOrder('u1', { ...PLACE, inlinePickup: { lines: [{ itemId: 'w9', qty: 3 }] } } as never, 'idem-key-key-r')).rejects.toThrow('thông tin khác');
         expect(orderCreate).not.toHaveBeenCalled();
       });
 
       it('lần trước không gắn phiếu, lần này gửi món rác → 400 "thông tin khác"', async () => {
         const { svc, prisma } = buildPickup();
         (prisma.order.findUnique as jest.Mock).mockResolvedValue(EXISTING);
-        await expect(svc.placeOrder('u1', PLACE as never, 'key-r')).rejects.toThrow('thông tin khác');
+        await expect(svc.placeOrder('u1', PLACE as never, 'idem-key-key-r')).rejects.toThrow('thông tin khác');
       });
     });
   });
@@ -3547,7 +3569,7 @@ describe('CheckoutService — đổi rác kèm đơn: miễn phí giao, số kg 
   describe('quà hiện vật 0đ gắn vào đơn', () => {
     it('đơn có kiện Tubu >= 99k & SĐT đã xác minh → chỉ gắn ĐÚNG 1 quà đầu tiên vào đơn Tubu trong chính tx đặt đơn', async () => {
       const { svc, prisma, orderCreate, giftAttach } = buildPickup({ pendingGifts: GIFTS });
-      await svc.placeOrder('u1', { addressId: 'addr1', paymentMethod: 'COD' } as never, 'idem-1');
+      await svc.placeOrder('u1', { addressId: 'addr1', paymentMethod: 'COD' } as never, 'idem-key-1');
       const code = orderCreate.mock.calls[0][0].data.code;
       expect(giftAttach.listPending).toHaveBeenCalledWith('u1', prisma);
       expect(giftAttach.attachInTx).toHaveBeenCalledTimes(1);
@@ -3561,24 +3583,24 @@ describe('CheckoutService — đổi rác kèm đơn: miễn phí giao, số kg 
         couponCode: null,
       };
       const low = buildPickup({ cartData: LOW_CART, pendingGifts: GIFTS });
-      await low.svc.placeOrder('u1', { addressId: 'addr1', paymentMethod: 'COD' } as never, 'idem-low');
+      await low.svc.placeOrder('u1', { addressId: 'addr1', paymentMethod: 'COD' } as never, 'idem-key-low');
       expect(low.giftAttach.attachInTx).not.toHaveBeenCalled();
 
       const unv = buildPickup({ pendingGifts: GIFTS, phoneVerified: false });
-      await unv.svc.placeOrder('u1', { addressId: 'addr1', paymentMethod: 'COD' } as never, 'idem-unv');
+      await unv.svc.placeOrder('u1', { addressId: 'addr1', paymentMethod: 'COD' } as never, 'idem-key-unv');
       expect(unv.giftAttach.attachInTx).not.toHaveBeenCalled();
     });
 
     it('quà khách bỏ ra không được gắn, ở lại ví cho đơn sau', async () => {
       const { svc, prisma, orderCreate, giftAttach } = buildPickup({ pendingGifts: GIFTS });
-      await svc.placeOrder('u1', { addressId: 'addr1', paymentMethod: 'COD', excludeGiftRedemptionIds: ['g1'] } as never, 'idem-1');
+      await svc.placeOrder('u1', { addressId: 'addr1', paymentMethod: 'COD', excludeGiftRedemptionIds: ['g1'] } as never, 'idem-key-1');
       const code = orderCreate.mock.calls[0][0].data.code;
       expect(giftAttach.attachInTx).toHaveBeenCalledWith(prisma, 'u1', ['g2'], `id-${code}`);
     });
 
     it('bỏ ra hết quà → không gọi gắn', async () => {
       const { svc, giftAttach } = buildPickup({ pendingGifts: GIFTS });
-      await svc.placeOrder('u1', { addressId: 'addr1', paymentMethod: 'COD', excludeGiftRedemptionIds: ['g1', 'g2'] } as never, 'idem-1');
+      await svc.placeOrder('u1', { addressId: 'addr1', paymentMethod: 'COD', excludeGiftRedemptionIds: ['g1', 'g2'] } as never, 'idem-key-1');
       expect(giftAttach.attachInTx).not.toHaveBeenCalled();
     });
 
@@ -3591,7 +3613,7 @@ describe('CheckoutService — đổi rác kèm đơn: miễn phí giao, số kg 
 
     it('lần đặt bị tách: quà chỉ gắn vào đơn Tubu, không vào đơn đối tác', async () => {
       const { svc, orderCreate, giftAttach } = buildPickup({ cartData: MIXED, pendingGifts: GIFTS });
-      await svc.placeOrder('u1', { addressId: 'addr1', paymentMethod: 'COD' } as never, 'idem-1');
+      await svc.placeOrder('u1', { addressId: 'addr1', paymentMethod: 'COD' } as never, 'idem-key-1');
       const tubu = orderCreate.mock.calls.map((c) => c[0].data).find((d) => d.fulfiller === 'TUBU');
       expect(giftAttach.attachInTx).toHaveBeenCalledTimes(1);
       expect((giftAttach.attachInTx as jest.Mock).mock.calls[0]![3]).toBe(`id-${tubu.code}`);
@@ -3609,7 +3631,7 @@ describe('CheckoutService — đổi rác kèm đơn: miễn phí giao, số kg 
         attachInTx: jest.fn().mockRejectedValue(new ConflictException('Quà vừa được nhận.')),
       };
       const { svc, pancake } = buildPickup({ giftAttach });
-      await expect(svc.placeOrder('u1', { addressId: 'addr1', paymentMethod: 'COD' } as never, 'idem-1')).rejects.toThrow('Quà vừa được nhận.');
+      await expect(svc.placeOrder('u1', { addressId: 'addr1', paymentMethod: 'COD' } as never, 'idem-key-1')).rejects.toThrow('Quà vừa được nhận.');
       expect((pancake as unknown as { enqueuePush: jest.Mock }).enqueuePush).not.toHaveBeenCalled();
     });
   });
