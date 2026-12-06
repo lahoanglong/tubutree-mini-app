@@ -127,7 +127,7 @@ describe('NotificationsService.deliverZns', () => {
   });
 
   const mergedInto = (root: { phone: string | null } | null) => async ({ where }: { where: { id: string } }) =>
-    where.id === 'u1' ? { phone: null, mergedIntoId: 'u-root', metadata: null } : root ? { ...root, mergedIntoId: null, metadata: null } : null;
+    where.id === 'u1' ? { phone: null, mergedIntoId: 'u-root', metadata: null, notifyPromo: true } : root ? { ...root, mergedIntoId: null, metadata: null } : null;
 
   it('tubu-w402d: tài khoản đã gộp + tin TIẾP THỊ → FAILED có lý do, KHÔNG gửi sang số của gốc (đồng ý nhận tin không chép sang gốc)', async () => {
     const { svc, sendTemplate, userFindUnique, executeRaw } = setup({ templateCode: 'PRICE_DROP_ALERT' });

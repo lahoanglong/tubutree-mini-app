@@ -24,6 +24,7 @@ import {
   claimProactiveSlot,
   isPreemptedZnsLog,
   proactiveDayKey,
+  proactiveMarkOf,
   readProactiveCap,
   type ProactiveCapLimits,
   type ProactiveMark,
@@ -158,7 +159,7 @@ interface ProactiveCtx {
 }
 
 /** Lý do bản ZNS bị bỏ: ba lý do của trần tin chủ động, và `promo_monthly` của trần tin khuyến mãi ZNS theo tháng. */
-type SuppressReason = 'day_cap' | 'week_cap' | 'preempted' | 'promo_monthly';
+type SuppressReason = 'day_cap' | 'week_cap' | 'preempted' | 'promo_monthly' | 'prefs_at_send';
 
 /** Kết quả ghi log ZNS dưới khoá trần: log mới, hoặc lý do không ghi; kèm log tin kém ưu tiên vừa nhường lượt (nếu có). */
 type GuardedZnsLog =
@@ -592,6 +593,20 @@ export class NotificationsService {
     await this.recordSuppressed(userId, preempted.templateCode, delivery.kind === 'PROACTIVE' ? delivery.group : 'promo', 'preempted');
   }
 
+  /** Tin bị bỏ vì khách tắt nhóm tin sau khi xếp job: trả lượt tin chủ động đã giành (nếu có) và ghi sự kiện để đo. Lỗi ở đây không ảnh hưởng kết cục gửi. */
+  private async afterDeclinedAtSend(logId: string): Promise<void> {
+    try {
+      const log = await this.prisma.notificationLog.findUnique({ where: { id: logId }, select: { userId: true, templateCode: true, payload: true } });
+      if (!log) return;
+      const mark = proactiveMarkOf(log.payload);
+      if (mark) await this.returnProactiveSlot(log.userId, mark.dayKey);
+      const delivery = notificationDelivery(log.templateCode);
+      await this.recordSuppressed(log.userId, log.templateCode, mark?.group ?? (delivery.kind === 'PROACTIVE' ? delivery.group : 'promo'), 'prefs_at_send');
+    } catch (err) {
+      this.logger.warn(`Không ghi được kết cục tin bỏ vì tắt nhóm tin (log ${logId}): ${err instanceof Error ? err.message : String(err)}`);
+    }
+  }
+
   private async returnProactiveSlot(userId: string, dayKey: string): Promise<void> {
     try {
       await this.prisma.$executeRaw`
@@ -639,7 +654,12 @@ export class NotificationsService {
     }
 
     // Luôn tra số HIỆN TẠI, bỏ `job.phone` của job cũ: số đã gỡ (khách xoá tài khoản, số chưa xác minh bị chủ thật lấy lại) thì job cũ cũng không được gửi tới số đó.
-    const { phone, reason } = await this.phoneOfLog(job.notificationLogId);
+    const { phone, reason, declined } = await this.phoneOfLog(job.notificationLogId);
+    if (declined) {
+      const closed = await this.writeFailure(job.notificationLogId, 'FAILED', reason);
+      if (closed > 0) await this.afterDeclinedAtSend(job.notificationLogId);
+      return 'SKIPPED';
+    }
     if (!phone) {
       // Khách đã xoá/ẩn danh tài khoản (số bị gỡ), log mất giữa chừng, hoặc tin tiếp thị của tài khoản đã gộp: không gửi, không thử lại.
       await this.writeFailure(job.notificationLogId, 'FAILED', reason);
@@ -671,11 +691,20 @@ export class NotificationsService {
    * Tài khoản đã gộp: chỉ tin GIAO DỊCH (đơn, hoàn tiền) đi theo gốc gộp. Tin tiếp thị/Vườn Xanh KHÔNG: đồng ý nhận tin nằm ở tài khoản nguồn,
    * không được chép sang gốc khi gộp, nên gửi tới số của gốc là gửi khi chưa có đồng ý của chủ số đó.
    */
-  private async phoneOfLog(logId: string): Promise<{ phone: string | null; reason: string }> {
+  private async phoneOfLog(logId: string): Promise<{ phone: string | null; reason: string; declined?: true }> {
     const NO_PHONE = 'Không còn số điện thoại của khách để gửi ZNS';
     const log = await this.prisma.notificationLog.findUnique({ where: { id: logId }, select: { userId: true, templateCode: true } });
     if (!log) return { phone: null, reason: NO_PHONE };
-    const user = await this.prisma.user.findUnique({ where: { id: log.userId }, select: { phone: true, mergedIntoId: true } });
+    const user = await this.prisma.user.findUnique({
+      where: { id: log.userId },
+      select: { phone: true, mergedIntoId: true, isBlocked: true, notifyPromo: true, notifyGarden: true, notifySocial: true },
+    });
+    // Khách có thể tắt nhóm tin sau lúc xếp job (job hẹn 08:00 hay lượt retry): tin tiếp thị không được gửi khi không còn đồng ý. Tin giao dịch không bị chặn.
+    if (user && !isAllowedByPrefs(log.templateCode, user)) {
+      // Tài khoản khoá/xoá ẩn danh không phải là khách "tắt nhóm tin": không ghi lý do rút đồng ý không có thật vào log.
+      const reason = user.isBlocked ? 'Tài khoản đã bị khoá: tin tiếp thị không gửi' : 'Khách đã tắt nhóm tin này sau khi tin được xếp hàng';
+      return { phone: null, reason, declined: true };
+    }
     if (user?.phone) return { phone: user.phone, reason: NO_PHONE };
     // Khách bị gộp tài khoản giữa lúc xếp job và lúc gửi (nguồn bị gỡ số): tin giao dịch đi theo gốc gộp, kẻo tin mất hẳn.
     if (!user?.mergedIntoId) return { phone: null, reason: NO_PHONE };

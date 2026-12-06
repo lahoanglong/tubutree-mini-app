@@ -80,7 +80,7 @@ export class NotificationsProcessor extends WorkerHost {
     const outcome = await this.notifications.deliverZns(job.data, job.attemptsMade + 1 >= attempts);
     if (outcome === 'SENT') return 'SENT';
     if (outcome === 'SKIPPED') {
-      this.logger.warn(`Bỏ qua job ZNS đến muộn của notificationLog ${job.data.notificationLogId}: log đã đóng (khoá đã nhả để gửi lại, hoặc đã có tin cho cùng sự kiện).`);
+      this.logger.warn(`Bỏ qua job ZNS đến muộn của notificationLog ${job.data.notificationLogId}: không gửi (log đã đóng, đã có tin cho cùng sự kiện, hoặc khách đã tắt nhóm tin / bị khoá).`);
       return;
     }
     if (outcome === 'FAILED') {
