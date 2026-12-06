@@ -193,6 +193,30 @@ describe('/dang-nhap — form SĐT sau cờ (TB-29)', () => {
     expect(mocks.apiFetch).not.toHaveBeenCalled();
   });
 
+  it('Cloudflare ném lỗi thô tiếng Anh khi chạy: khách thấy câu tiếng Việt, không gọi API', async () => {
+    mocks.config.mockResolvedValue({ ...ON, turnstileSiteKey: '0xSITE' });
+    window.turnstile = {
+      render: vi.fn(() => 'w1'),
+      execute: vi.fn(() => {
+        throw new Error('Cannot read properties of undefined (reading postMessage)');
+      }),
+      reset: vi.fn(),
+      remove: vi.fn(),
+    } as never;
+    try {
+      const { container } = mount(<LoginPage />);
+      await flush();
+      typeInto(phoneInput(container), '0912345678');
+      click(byText(container, 'button', loginPhoneText.sendButton));
+      await flush(8);
+      expect(alertText(container)).toContain('Chưa kiểm tra được bạn không phải máy');
+      expect(alertText(container)).not.toContain('postMessage');
+      expect(mocks.apiFetch.mock.calls.filter(([path]) => path === '/auth/phone-otp/request')).toHaveLength(0);
+    } finally {
+      delete window.turnstile;
+    }
+  });
+
   it('số hợp lệ (0 / 84 / +84, có khoảng trắng) gửi lên dạng gọn; sang bước mã với số API chuẩn hoá; gửi lại bị khoá 60 giây', async () => {
     mocks.config.mockResolvedValue(ON);
     mocks.apiFetch.mockResolvedValue(SENT);

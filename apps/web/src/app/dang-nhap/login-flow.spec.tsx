@@ -974,6 +974,7 @@ describe('/dang-nhap — Email kèm Cloudflare Turnstile (w75-02)', () => {
     await sendEmail(container);
     expect(alertText(container)).toContain('Chưa kiểm tra được bạn không phải máy');
     expect(alertText(container)).not.toContain('postMessage');
+    expect(mocks.apiFetch.mock.calls.filter(([path]) => path === '/auth/email-otp/request')).toHaveLength(0);
   });
 
   it('API từ chối token (CAPTCHA_FAILED): hiện đúng câu của API, vẫn ở bước nhập email', async () => {

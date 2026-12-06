@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { click, flush, render, type Rendered } from '@/test-utils/dom';
 import { headingProblems, smallTouchTargets, unnamedControls } from '@/test-utils/a11y';
 import { formatVnd } from '@/lib/format-vnd';
+import { ApiError } from '@/lib/client-api';
 
 // Cùng ý nghĩa group-buy.tsx của Mini App: danh sách nhóm, nhóm được mời, tham gia cần đăng nhập, chia sẻ có ref, nút theo trạng thái.
 
@@ -18,7 +19,7 @@ const mocks = vi.hoisted(() => ({
   share: vi.fn(),
   list: [] as unknown[],
   one: null as unknown,
-  oneError: false,
+  oneError: false as false | Error,
   flash: [] as unknown[],
   offer: null as null | { amount: number; minOrder: number },
 }));
@@ -76,7 +77,7 @@ beforeEach(() => {
   mocks.share.mockReset().mockResolvedValue('shared');
   mocks.get.mockReset().mockImplementation(async (path: string) => {
     if (path === '/group-buy') return mocks.list;
-    if (mocks.oneError) throw new Error('không thấy nhóm');
+    if (mocks.oneError) throw mocks.oneError;
     return mocks.one;
   });
   mocks.post.mockReset().mockResolvedValue({ joined: true, currentSize: 3, status: 'OPEN' });
@@ -444,7 +445,7 @@ describe('/mua-chung/[id] — nhóm được mời', () => {
 
   it('E-44: link mời không tìm thấy nhóm (404) thì vẫn hiện danh sách chung, không vỡ trang', async () => {
     mocks.phase = 'guest';
-    mocks.oneError = true;
+    mocks.oneError = new ApiError('Không tìm thấy nhóm', 404);
     const c = await mount('zzz');
     expect(c.textContent).toContain('Sản phẩm a');
     expect(c.textContent).not.toContain('Bạn được mời vào nhóm này');
@@ -452,16 +453,34 @@ describe('/mua-chung/[id] — nhóm được mời', () => {
 
   it('link mời hết hạn/sai: báo nhóm không còn, kể cả khi danh sách chung có nhóm khác', async () => {
     mocks.phase = 'guest';
-    mocks.oneError = true;
+    mocks.oneError = new ApiError('Không tìm thấy nhóm', 404);
     const c = await mount('zzz');
     expect(c.querySelector('[role="alert"]')?.textContent).toContain('Nhóm này không còn hoặc đã đóng');
     expect(c.textContent).toContain('Sản phẩm a');
   });
 
+  it('link mời gặp lỗi mạng/5xx: KHÔNG kết luận nhóm đã đóng, hiện lỗi tải kèm nút Thử lại', async () => {
+    mocks.phase = 'guest';
+    mocks.oneError = new ApiError('Máy chủ lỗi', 503);
+    const c = await mount('zzz');
+    expect(c.textContent).not.toContain('không còn hoặc đã đóng');
+    const retry = Array.from(c.querySelectorAll('button')).filter((b) => b.textContent === 'Thử lại');
+    expect(retry.length).toBeGreaterThanOrEqual(1);
+  });
+
+  it('link mời trả 410/400: báo nhóm không còn', async () => {
+    mocks.phase = 'guest';
+    for (const status of [410, 400]) {
+      mocks.oneError = new ApiError('x', status);
+      const c = await mount(`zzz${status}`);
+      expect(c.querySelector('[role="alert"]')?.textContent).toContain('Nhóm này không còn hoặc đã đóng');
+    }
+  });
+
   it('link mời hết hạn và danh sách chung trống: vẫn báo nhóm không còn, không chỉ "Chưa có nhóm mua chung nào"', async () => {
     mocks.phase = 'guest';
     mocks.list = [];
-    mocks.oneError = true;
+    mocks.oneError = new ApiError('Không tìm thấy nhóm', 404);
     const c = await mount('zzz');
     expect(c.querySelector('[role="alert"]')?.textContent).toContain('Nhóm này không còn hoặc đã đóng');
   });
