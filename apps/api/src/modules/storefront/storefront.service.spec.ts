@@ -1,5 +1,5 @@
 import 'reflect-metadata';
-import { BadRequestException, ForbiddenException } from '@nestjs/common';
+import { BadRequestException, ForbiddenException, ServiceUnavailableException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { ImageRegistryStale } from '../catalog/image-registry-stale';
 import { StorefrontService } from './storefront.service';
@@ -395,8 +395,21 @@ describe('StorefrontService collections', () => {
     });
     const svc = new StorefrontService(prisma, config, affiliate);
     await svc.reorderCollections('u1', ['b', 'a']);
-    expect(prisma.storefrontCollection.update).toHaveBeenCalledWith({ where: { id: 'b' }, data: { sortOrder: 0 } });
-    expect(prisma.storefrontCollection.update).toHaveBeenCalledWith({ where: { id: 'a' }, data: { sortOrder: 1 } });
+    // Một câu UPDATE ... FROM unnest sau khoá gian hàng: id theo thứ tự mới, sortOrder 0..n-1.
+    const calls = (prisma.$executeRaw as jest.Mock).mock.calls;
+    expect(calls).toHaveLength(2);
+    expect(calls[1]!.slice(1)).toEqual([['b', 'a'], [0, 1]]);
+    expect(prisma.storefrontCollection.update).not.toHaveBeenCalled();
+    expect(prisma.$transaction).toHaveBeenCalledWith(expect.any(Function), { maxWait: 5_000, timeout: 15_000 });
+  });
+
+  it('reorderCollections: hết hạn giao dịch (P2028) → 503 "đang bận", không lỗi thô', async () => {
+    const prisma = makePrisma({
+      storefront: { findFirst: jest.fn().mockResolvedValue({ id: 's1', ownerUserId: 'u1' }) },
+      $transaction: jest.fn().mockRejectedValue(new Prisma.PrismaClientKnownRequestError('Transaction already closed', { code: 'P2028', clientVersion: 'x' })),
+    });
+    const svc = new StorefrontService(prisma, config, affiliate);
+    await expect(svc.reorderCollections('u1', ['a'])).rejects.toBeInstanceOf(ServiceUnavailableException);
   });
 
   it('updateCollection: owner sửa được', async () => {
