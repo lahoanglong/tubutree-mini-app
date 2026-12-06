@@ -29,6 +29,12 @@ import {
   type ProactiveMark,
 } from './notification-proactive-cap';
 
+/**
+ * Mẫu chịu trần ZNS khuyến mãi theo tháng: mẫu Marketing sửa được TRỪ mẫu khai là giao dịch (MILESTONE_VOUCHER, COMMUNITY_POST_*: tin khách phải được báo).
+ * MARKETING_TEMPLATE_CODES là danh sách "ai được sửa chữ", không phải danh sách "tin kéo khách quay lại".
+ */
+const PROMO_CAPPED_CODES: ReadonlySet<string> = new Set([...MARKETING_TEMPLATE_CODES].filter((code) => notificationDelivery(code).kind !== 'TRANSACTIONAL'));
+
 /** Nguồn của một lần khách đổi công tắc nhận tin (cột `notify*Source`). */
 /** `footer_signup` / `post_order`: ô "Đăng ký nhận tin ưu đãi" ở chân trang web và sau đặt đơn (tubu-w142), khách bấm nút đăng ký có câu đồng ý rõ ràng. */
 export const NOTIFY_CONSENT_SOURCES = ['settings', 'onboarding', 'unsubscribe_link', 'footer_signup', 'post_order'] as const;
@@ -407,10 +413,10 @@ export class NotificationsService {
     // khuyến mãi vẫn bị đếm vào trần). Không có queue thì gửi ngay, không trễ.
     const delay = queue ? await this.quietDelayMs() : 0;
     const deliverAt = new Date(Date.now() + delay);
-    // Trần chỉ áp cho tin khuyến mãi/hậu mãi (cùng danh sách mẫu Marketing được sửa); bỏ ZNS thì tin trong app vẫn đã lưu.
+    // Trần chỉ áp cho tin khuyến mãi/hậu mãi (mẫu Marketing được sửa, trừ mẫu khai là giao dịch); bỏ ZNS thì tin trong app vẫn đã lưu.
     // Tin tạo trong giờ yên tĩnh tới tay khách sau nửa đêm: tính vào tháng của lúc tới, nếu không khách nhận 3 tin trong một
     // tháng dương lịch khi tin tạo ngày cuối tháng.
-    const cap = MARKETING_TEMPLATE_CODES.has(templateCode) ? await this.promoCap(userId, deliverAt) : null;
+    const cap = PROMO_CAPPED_CODES.has(templateCode) ? await this.promoCap(userId, deliverAt) : null;
     if (cap && (await this.promoZnsCount(this.prisma, cap)) >= cap.limit) {
       this.logger.debug(`Bỏ ZNS ${templateCode} cho ${userId}: đủ ${cap.limit} tin khuyến mãi ZNS trong tháng.`);
       return this.recordPromoMonthlyCapped(userId, templateCode);
@@ -520,7 +526,7 @@ export class NotificationsService {
       where: {
         userId: cap.userId,
         channel: 'ZNS',
-        templateCode: { in: [...MARKETING_TEMPLATE_CODES] },
+        templateCode: { in: [...PROMO_CAPPED_CODES] },
         status: { in: ['PENDING', 'RETRYING', 'SENT'] },
         sentAt: { gte: cap.from, lt: cap.to },
       },
