@@ -248,6 +248,45 @@ describe('LifecycleService.notifyWishlistPriceDrop (§6.14.10)', () => {
     }
   });
 
+  // P-T2-514: cooldown phải lọc TRƯỚC khi cắt trần người nhận, nếu không 2000 người đầu (đang cooldown) chặn mãi người thứ 2001 trở đi.
+  it('2500 người yêu thích, 2000 người đầu đang trong cooldown: người 2001..2500 vẫn được báo (đọc tiếp trang sau, không dừng ở 2000 dòng đầu)', async () => {
+    const all = Array.from({ length: 2500 }, (_, i) => ({ id: `w${String(i + 1).padStart(5, '0')}`, userId: `u${i + 1}` }));
+    const alerted = new Set(all.slice(0, 2000).map((r) => r.userId));
+    const findMany = jest.fn(async (args: { where: { id?: { gt: string } }; take: number }) => {
+      const after = args.where.id?.gt;
+      return all.filter((r) => (after === undefined ? true : r.id > after)).slice(0, args.take);
+    });
+    const logFindMany = jest.fn(async (args: { where: { userId: { in: string[] } } }) => args.where.userId.in.filter((u) => alerted.has(u)).map((userId) => ({ userId })));
+    const prisma = {
+      wishlist: { findMany },
+      product: { findUnique: jest.fn().mockResolvedValue({ slug: 'tinh-dau-tram', isActive: true, approvalStatus: 'APPROVED' }) },
+      notificationLog: { findMany: logFindMany },
+    } as unknown as PrismaService;
+    const notify = jest.fn().mockResolvedValue(undefined);
+    const cfg = { get: async <T>(_k: string, fb?: T): Promise<T> => fb as T } as unknown as SystemConfigService;
+    const svc = new LifecycleService(prisma, cfg, { notify, notifySafe: notify } as unknown as NotificationsService);
+    await svc.notifyWishlistPriceDrop('p1', 'Tinh dầu tràm');
+    expect(notify).toHaveBeenCalledTimes(500);
+    expect(notify.mock.calls.map((c) => c[0] as string).sort()).toEqual(all.slice(2000).map((r) => r.userId).sort());
+  });
+
+  it('nhiều hơn trần người chưa được báo: chỉ gửi tối đa PRICE_DROP_MAX_RECIPIENTS (2000) mỗi lần, không dựa vào việc cắt trước', async () => {
+    const all = Array.from({ length: 2600 }, (_, i) => ({ id: `w${String(i + 1).padStart(5, '0')}`, userId: `u${i + 1}` }));
+    const findMany = jest.fn(async (args: { where: { id?: { gt: string } }; take: number }) => {
+      const after = args.where.id?.gt;
+      return all.filter((r) => (after === undefined ? true : r.id > after)).slice(0, args.take);
+    });
+    const prisma = {
+      wishlist: { findMany },
+      product: { findUnique: jest.fn().mockResolvedValue({ slug: 's', isActive: true, approvalStatus: 'APPROVED' }) },
+      notificationLog: { findMany: jest.fn().mockResolvedValue([]) },
+    } as unknown as PrismaService;
+    const notify = jest.fn().mockResolvedValue(undefined);
+    const cfg = { get: async <T>(_k: string, fb?: T): Promise<T> => fb as T } as unknown as SystemConfigService;
+    await new LifecycleService(prisma, cfg, { notify, notifySafe: notify } as unknown as NotificationsService).notifyWishlistPriceDrop('p1', 'X');
+    expect(notify).toHaveBeenCalledTimes(2000);
+  });
+
   describe('giá cũ/mới, ngưỡng giảm tối thiểu và cooldown (ENGAGE-18)', () => {
     it('có giá → nội dung ghi giá cũ và giá mới', async () => {
       const { svc, notify } = setupWishlist(['u1']);

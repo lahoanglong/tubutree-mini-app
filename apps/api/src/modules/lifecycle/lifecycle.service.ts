@@ -36,6 +36,8 @@ interface ReorderRow {
 export class LifecycleService {
   /** Trần người nhận mỗi lần báo giảm giá — hàm chạy trong cron đồng bộ nên không được kéo dài. */
   private static readonly PRICE_DROP_MAX_RECIPIENTS = 2_000;
+  /** Số trang wishlist tối đa đọc mỗi lần báo giảm giá (mỗi trang PRICE_DROP_MAX_RECIPIENTS dòng): chặn quét vô hạn khi nhiều người đã ở cooldown. */
+  private static readonly PRICE_DROP_MAX_PAGES = 10;
 
   /**
    * Trần số cặp (user×variation) THỰC SỰ xử lý (claim+notify)/lượt chạy — giữ nguyên 500 như cũ.
@@ -242,18 +244,31 @@ export class LifecycleService {
       .catch(() => null);
     // Đồng bộ Pancake vẫn cập nhật giá của hàng admin đã tắt: báo "giảm giá" cho hàng không mua được là sai.
     if (product && !isPublicProduct(product)) return;
-    const items = await this.prisma.wishlist.findMany({
-      where: { productId },
-      orderBy: { id: 'asc' },
-      take: LifecycleService.PRICE_DROP_MAX_RECIPIENTS,
-      select: { userId: true },
-    });
-    if (items.length === 0) return;
-    const alerted = await this.recentlyAlertedUsers(
-      productId,
-      items.map((w) => w.userId),
-    );
-    const recipients = items.filter((w) => !alerted.has(w.userId));
+    // Lọc cooldown TRƯỚC khi cắt trần: đọc từng trang theo id, bỏ người đang trong cooldown, gom tới đủ trần người CHƯA được báo (nếu cắt 2000 dòng đầu
+    // rồi mới lọc thì 2000 người đầu ở trong cooldown sẽ chặn mãi người thứ 2001 trở đi). Số trang đọc có trần để cron không quét vô hạn.
+    const recipients: { userId: string }[] = [];
+    let scanned = 0;
+    let cursor: string | undefined;
+    for (let page = 0; page < LifecycleService.PRICE_DROP_MAX_PAGES && recipients.length < LifecycleService.PRICE_DROP_MAX_RECIPIENTS; page++) {
+      const items = await this.prisma.wishlist.findMany({
+        where: { productId, ...(cursor ? { id: { gt: cursor } } : {}) },
+        orderBy: { id: 'asc' },
+        take: LifecycleService.PRICE_DROP_MAX_RECIPIENTS,
+        select: { id: true, userId: true },
+      });
+      if (items.length === 0) break;
+      scanned += items.length;
+      const alerted = await this.recentlyAlertedUsers(
+        productId,
+        items.map((w) => w.userId),
+      );
+      for (const w of items) {
+        if (recipients.length >= LifecycleService.PRICE_DROP_MAX_RECIPIENTS) break;
+        if (!alerted.has(w.userId)) recipients.push({ userId: w.userId });
+      }
+      cursor = items[items.length - 1]!.id;
+      if (cursor === undefined || items.length < LifecycleService.PRICE_DROP_MAX_RECIPIENTS) break;
+    }
     if (recipients.length === 0) return;
     const data: Record<string, string> = {
       product: productName,
@@ -264,9 +279,9 @@ export class LifecycleService {
     for (const w of recipients) {
       await this.notifications.notifySafe(w.userId, 'PRICE_DROP_ALERT', data);
     }
-    const capped = items.length === LifecycleService.PRICE_DROP_MAX_RECIPIENTS ? ' (đã chạm trần)' : '';
+    const capped = recipients.length === LifecycleService.PRICE_DROP_MAX_RECIPIENTS ? ' (đã chạm trần)' : '';
     this.logger.log(
-      `Price-drop alert: ${productName} → ${recipients.length}/${items.length} user${capped} (còn lại đang trong cooldown).`,
+      `Price-drop alert: ${productName} → ${recipients.length}/${scanned} user${capped} (còn lại đang trong cooldown).`,
     );
   }
 
