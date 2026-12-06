@@ -1390,4 +1390,20 @@ describe('SubscriptionsPanel: sheet giữ chân bỏ kỳ theo "Lần kế" lúc
     renderPanel();
     expect(await screen.findByRole('button', { name: /Thử lại/ })).toBeTruthy();
   });
+
+  it('C-T-KPI-UNKNOWN-2: dải lỗi nhẹ báo đang tải lại (aria-busy) khi bấm Thử lại, hết bận khi danh sách về', async () => {
+    mocks.getSubscriptions.mockResolvedValueOnce([SUB]).mockRejectedValueOnce(new Error('mạng'));
+    mocks.setSubscriptionStatus.mockResolvedValue({ ...SUB, status: 'PAUSED' });
+    renderPanel();
+    fireEvent.click(await screen.findByRole('button', { name: 'Tạm dừng' }));
+    const retry = await screen.findByRole('button', { name: /Thử lại/ });
+    expect(retry).not.toHaveAttribute('aria-busy', 'true');
+    let release!: (v: unknown[]) => void;
+    mocks.getSubscriptions.mockImplementationOnce(() => new Promise((r) => (release = r)));
+    fireEvent.click(retry);
+    await waitFor(() => expect(screen.getByRole('button', { name: /Thử lại|Đang tải/ })).toHaveAttribute('aria-busy', 'true'));
+    await act(async () => release([SUB]));
+    await waitFor(() => expect(screen.queryByRole('button', { name: /Thử lại/ })).toBeNull());
+  });
 });
+
