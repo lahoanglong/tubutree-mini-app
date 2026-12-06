@@ -9,7 +9,7 @@ const AT_0200_VN = new Date('2026-10-20T19:00:00.000Z');
 const AT_1200_VN = new Date('2026-10-20T05:00:00.000Z');
 const HOUR = 3_600_000;
 
-function setup(opts: { templateCode: string; promoCountThisMonth?: number; config?: Record<string, unknown>; template?: Record<string, unknown> | null }) {
+function setup(opts: { mergedSources?: string[]; templateCode: string; promoCountThisMonth?: number; config?: Record<string, unknown>; template?: Record<string, unknown> | null }) {
   let seq = 0;
   const create = jest.fn().mockImplementation(async () => ({ id: `log-${++seq}` }));
   const count = jest.fn().mockResolvedValue(opts.promoCountThisMonth ?? 0);
@@ -17,7 +17,10 @@ function setup(opts: { templateCode: string; promoCountThisMonth?: number; confi
     notificationTemplate: {
       findUnique: jest.fn().mockResolvedValue(opts.template !== undefined ? opts.template : { code: opts.templateCode, channel: 'ZNS', bodyTemplate: 'x', zaloTemplateId: 'zt-1' }),
     },
-    user: { findUnique: jest.fn().mockResolvedValue({ id: 'u1', phone: '0900000000', notifyPromo: true, notifyGarden: true }) },
+    user: {
+      findUnique: jest.fn().mockResolvedValue({ id: 'u1', phone: '0900000000', notifyPromo: true, notifyGarden: true }),
+      findMany: jest.fn(async ({ where }: { where: { mergedIntoId: { in: string[] } } }) => (where.mergedIntoId.in.includes('u1') ? (opts.mergedSources ?? []).map((id) => ({ id })) : [])),
+    },
     accountDeletionRequest: { findFirst: jest.fn().mockResolvedValue(null) },
     notificationLog: { create, count, findFirst: jest.fn().mockResolvedValue(null), update: jest.fn() },
     $executeRaw: jest.fn().mockResolvedValue(1),
@@ -145,6 +148,18 @@ describe('NotificationsService: trần tin ZNS khuyến mãi/hậu mãi mỗi kh
     });
     await svc.notify('u1', 'WINBACK_VOUCHER', {});
     expect(channels()).toEqual(['INAPP']);
+  });
+
+  it('C-T-NOTIFY-DEDUPE-ALL: trần tháng đếm cả tin của tài khoản đã gộp vào đích (tập nguồn + đích), không chỉ id đích', async () => {
+    const { svc, count } = setup({ templateCode: 'WINBACK_VOUCHER', mergedSources: ['src1', 'src2'], promoCountThisMonth: 0 });
+    await svc.notify('u1', 'WINBACK_VOUCHER', {});
+    expect(count.mock.calls[0][0].where.userId).toEqual({ in: ['u1', 'src1', 'src2'] });
+  });
+
+  it('không có ai gộp vào: trần tháng đếm đúng một id như cũ', async () => {
+    const { svc, count } = setup({ templateCode: 'WINBACK_VOUCHER' });
+    await svc.notify('u1', 'WINBACK_VOUCHER', {});
+    expect(count.mock.calls[0][0].where.userId).toBe('u1');
   });
 
   it('bản ZNS bị trần tháng bỏ: ghi notification_suppressed lý do promo_monthly để bảng "Tin nào ra đơn" đếm được', async () => {

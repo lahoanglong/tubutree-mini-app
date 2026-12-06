@@ -1,4 +1,4 @@
-import type { Prisma } from '@prisma/client';
+import { Prisma } from '@prisma/client';
 import { vnDateKey } from '../../common/vn-time';
 import type { SystemConfigService } from '../system-config/system-config.service';
 import { proactivePriority, type ProactiveGroup } from './notification-delivery';
@@ -68,14 +68,16 @@ export function isPreemptedZnsLog(payload: unknown): boolean {
  */
 export async function claimProactiveSlot(
   tx: Prisma.TransactionClient,
-  args: { userId: string; dayKey: string; group: ProactiveGroup; templateCode: string; limits: ProactiveCapLimits; releasedPayload: ReleasePayload },
+  args: { userId: string; userIds?: readonly string[]; dayKey: string; group: ProactiveGroup; templateCode: string; limits: ProactiveCapLimits; releasedPayload: ReleasePayload },
 ): Promise<ProactiveSlot> {
   const { userId, dayKey, limits } = args;
+  // Đếm cả bộ đếm của tài khoản nguồn đã gộp vào đích (ghi thêm vẫn vào id đích).
+  const countIds = args.userIds && args.userIds.length > 1 ? args.userIds : [userId];
   const rows = await tx.$queryRaw<Array<{ day: number; week: number }>>`
     SELECT COALESCE(SUM("count") FILTER (WHERE "dayKey" = ${dayKey}::date), 0)::int AS day,
            COALESCE(SUM("count"), 0)::int AS week
       FROM "notification_proactive_counters"
-     WHERE "userId" = ${userId}
+     WHERE "userId" IN (${Prisma.join(countIds)})
        AND "dayKey" > (${dayKey}::date - ${WEEK_DAYS}::int)
        AND "dayKey" <= ${dayKey}::date`;
   const day = rows[0]?.day ?? 0;

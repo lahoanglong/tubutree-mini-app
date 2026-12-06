@@ -11,7 +11,7 @@ const AT_2059_VN = new Date('2026-11-17T13:59:00.000Z');
 const AT_2130_VN = new Date('2026-11-17T14:30:00.000Z');
 const AT_0759_VN = new Date('2026-11-17T00:59:00.000Z');
 
-function setup(opts: { templateCode: string; capOn?: boolean; usedToday?: number; usedWeek?: number; pending?: unknown[] }) {
+function setup(opts: { mergedSources?: string[]; templateCode: string; capOn?: boolean; usedToday?: number; usedWeek?: number; pending?: unknown[] }) {
   let seq = 0;
   const create = jest.fn().mockImplementation(async () => ({ id: `log-${++seq}` }));
   const queryRaw = jest.fn().mockImplementation(async (strings: TemplateStringsArray) => {
@@ -25,7 +25,7 @@ function setup(opts: { templateCode: string; capOn?: boolean; usedToday?: number
     notificationTemplate: {
       findUnique: jest.fn().mockResolvedValue({ code: opts.templateCode, channel: 'ZNS', bodyTemplate: 'x', zaloTemplateId: 'zt-1' }),
     },
-    user: { findUnique: jest.fn().mockResolvedValue({ id: 'u1', phone: '0900000000', notifyPromo: true, notifyGarden: true, notifySocial: true }) },
+    user: { findUnique: jest.fn().mockResolvedValue({ id: 'u1', phone: '0900000000', notifyPromo: true, notifyGarden: true, notifySocial: true }), findMany: jest.fn(async ({ where }: { where: { mergedIntoId: { in: string[] } } }) => (where.mergedIntoId.in.includes('u1') ? (opts.mergedSources ?? []).map((id) => ({ id })) : [])) },
     accountDeletionRequest: { findFirst: jest.fn().mockResolvedValue(null) },
     notificationLog: {
       create,
@@ -68,6 +68,30 @@ describe('trần tin chủ động: cờ notify.proactive_cap_enabled tắt (m�
     expect(t.queryRaw).not.toHaveBeenCalled();
     expect(t.suppressed()).toEqual([]);
     expect(t.add).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('trần tin chủ động: đếm cả bộ đếm của tài khoản đã gộp (C-T-NOTIFY-DEDUPE-ALL)', () => {
+  beforeEach(() => jest.useFakeTimers().setSystemTime(AT_1200_VN));
+  afterEach(() => jest.useRealTimers());
+
+  it('đọc bộ đếm ngày/tuần theo tập đích + nguồn (IN), ghi thêm vẫn vào đích', async () => {
+    const t = setup({ templateCode: 'CART_ABANDONED', capOn: true, mergedSources: ['src1'] });
+    await t.svc.notify('u1', 'CART_ABANDONED', { product: 'X' });
+    const sumCall = t.queryRaw.mock.calls.find((c) => (c[0] as TemplateStringsArray).join('?').includes('SUM("count")'))!;
+    const flat = sumCall.slice(1).flatMap((v) => (v && typeof v === 'object' && 'values' in (v as object) ? (v as { values: unknown[] }).values : [v]));
+    expect(flat).toEqual(expect.arrayContaining(['u1', 'src1']));
+    const insert = t.queryRaw.mock.calls.find((c) => (c[0] as TemplateStringsArray).join('?').includes('INSERT INTO "notification_proactive_counters"'))!;
+    expect(insert.slice(1)[0]).toBe('u1');
+  });
+
+  it('không ai gộp vào: truy vấn đếm chỉ có đúng id đích', async () => {
+    const t = setup({ templateCode: 'CART_ABANDONED', capOn: true });
+    await t.svc.notify('u1', 'CART_ABANDONED', { product: 'X' });
+    const sumCall = t.queryRaw.mock.calls.find((c) => (c[0] as TemplateStringsArray).join('?').includes('SUM("count")'))!;
+    const flat = sumCall.slice(1).flatMap((v) => (v && typeof v === 'object' && 'values' in (v as object) ? (v as { values: unknown[] }).values : [v]));
+    expect(flat).toContain('u1');
+    expect(flat).not.toContain('src1');
   });
 });
 
