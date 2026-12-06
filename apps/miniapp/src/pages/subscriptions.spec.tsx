@@ -8,6 +8,7 @@ const mocks = vi.hoisted(() => ({
   phase: 'guest' as 'guest' | 'authenticated' | 'loading',
   subscriptions: [] as { status: string }[],
   getSubscriptions: vi.fn(),
+  onRefresh: null as null | (() => unknown),
   getSuggestions: vi.fn(),
   trackEvent: vi.fn(),
   subscribeDiscountPct: 0.12 as unknown,
@@ -36,7 +37,12 @@ vi.mock('../components/subscribe-sheet', () => ({
   ),
 }));
 vi.mock('../hooks/use-public-config', () => ({ usePublicConfig: () => ({ isLoaded: true, subscribeDiscountPct: mocks.subscribeDiscountPct }) }));
-vi.mock('../components/pull-to-refresh', () => ({ PullToRefresh: () => null }));
+vi.mock('../components/pull-to-refresh', () => ({
+  PullToRefresh: (p: { onRefresh: () => unknown }) => {
+    mocks.onRefresh = p.onRefresh;
+    return null;
+  },
+}));
 vi.mock('../components/subscriptions-panel', () => ({
   SubscriptionsPanel: () => <div data-testid="subscriptions-panel-mock">Gói đang chạy của tôi</div>,
 }));
@@ -188,5 +194,38 @@ describe('SubscriptionsPage (/subscriptions — W171)', () => {
     } finally {
       mocks.bestSellers = prev;
     }
+  });
+
+  it('P-T2-505: đăng nhập, tải danh sách gói lỗi: hiện khung lỗi có Thử lại thay vì lặng lẽ mất lịch; bấm Thử lại tải lại', async () => {
+    mocks.phase = 'authenticated';
+    mocks.getSubscriptions.mockRejectedValueOnce(new Error('mạng')).mockResolvedValue([{ status: 'ACTIVE' }]);
+    mount();
+    const retry = await screen.findByRole('button', { name: /Thử lại/ });
+    expect(screen.queryByTestId('subscriptions-panel-mock')).toBeNull();
+    fireEvent.click(retry);
+    expect(await screen.findByTestId('subscriptions-panel-mock')).toBeInTheDocument();
+    expect(mocks.getSubscriptions).toHaveBeenCalledTimes(2);
+  });
+
+  it('P-T2-505: kéo để làm mới tải lại cả danh sách gói (không chỉ kệ sản phẩm)', async () => {
+    mocks.phase = 'authenticated';
+    mocks.subscriptions = [{ status: 'ACTIVE' }];
+    mount();
+    await screen.findByTestId('subscriptions-panel-mock');
+    const before = mocks.getSubscriptions.mock.calls.length;
+    await act(async () => {
+      await mocks.onRefresh!();
+    });
+    expect(mocks.getSubscriptions.mock.calls.length).toBe(before + 1);
+  });
+
+  it('khách chưa đăng nhập: không có khung lỗi gói và kéo làm mới không gọi danh sách gói', async () => {
+    mount();
+    await screen.findByText('Nước rửa chén sinh học');
+    await act(async () => {
+      await mocks.onRefresh!();
+    });
+    expect(mocks.getSubscriptions).not.toHaveBeenCalled();
+    expect(screen.queryByRole('button', { name: /Thử lại/ })).toBeNull();
   });
 });
