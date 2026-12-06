@@ -1,8 +1,10 @@
-import { Component, useEffect, useState, useSyncExternalStore, type ComponentProps, type ReactNode } from 'react';
+import { Component, useEffect, useState, useSyncExternalStore, type ComponentProps, type ErrorInfo, type ReactNode } from 'react';
 import { HOME_SETTLING_HEIGHTS, purchasedSkeletonHeight, readPurchasedHint, type HomeInterleaveCard } from '@tubutree/app-core/home-layout';
 import { PURCHASED_RAIL_LIMIT, usePurchasedItems } from '../../hooks/use-purchased-items';
 import { isChunkError } from '../../utils/chunk-error';
 import { browserStorage } from '../../utils/browser-storage';
+import { trackEvent } from '../../services/analytics';
+import { hashMessage } from '../error-boundary';
 import { PurchasedRailSkeleton } from '../reorder/purchased-rail-skeleton';
 import { BestSellerRail } from './best-seller-rail';
 import type * as BelowModule from './home-below';
@@ -105,6 +107,15 @@ class QuietBoundary extends Component<{ children: ReactNode }, { bad: boolean }>
   override state = { bad: false };
   static getDerivedStateFromError() {
     return { bad: true };
+  }
+  override componentDidCatch(error: unknown, info: ErrorInfo) {
+    // Nuốt lỗi nhưng không mất dấu: cùng dấu vết với ErrorBoundary toàn app (messageHash, không lộ nội dung lỗi).
+    console.error('[QuietBoundary] Lỗi render khối phụ:', error, info);
+    void trackEvent('client_error', 'miniapp', {
+      kind: 'render',
+      route: window.location.pathname,
+      messageHash: hashMessage(error instanceof Error ? error.message : String(error)),
+    });
   }
   override render() {
     return this.state.bad ? null : this.props.children;
