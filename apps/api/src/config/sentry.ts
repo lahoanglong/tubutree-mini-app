@@ -74,10 +74,11 @@ export function initSentry(env: Record<string, string | undefined> = process.env
 }
 
 /** Gửi lỗi phía server; 4xx (HttpException dưới 500) là lỗi của khách, không báo. Không làm gì khi Sentry tắt. */
-export function captureServerError(err: unknown, sdk: SentrySdk = Sentry): void {
+/** `context` là nhãn nơi bắt lỗi (vào dòng gửi Sentry khi lỗi là lỗi Prisma), mặc định 'server'. */
+export function captureServerError(err: unknown, sdk: SentrySdk = Sentry, context = 'server'): void {
   if (!on) return;
   // Message lỗi Prisma mang giá trị cột (SĐT, địa chỉ): luôn đi đường đã lọc, kể cả khi lỗi lọt tới unhandledRejection.
-  if (isPrismaError(err)) return capturePrismaError(err, 'unhandled', sdk);
+  if (isPrismaError(err)) return capturePrismaError(err, context, sdk);
   if (err instanceof HttpException && err.getStatus() < 500) return;
   // http-errors của body-parser/raw-body (413, 415, 400 request aborted) mang statusCode/status và expose=true, không phải HttpException.
   // AxiosError cũng có .status (của phản hồi từ bên thứ ba) nhưng khi không bắt thì khách nhận 500, nên không được bỏ qua.
@@ -98,5 +99,11 @@ export function capturePrismaError(err: unknown, route: string, sdk: SentrySdk =
   const model = typeof e?.meta?.modelName === 'string' ? ` model=${e.meta.modelName}` : '';
   const safe = new Error(`${cls}${code}${model} on ${redactUrl(route.split(/[?#]/)[0]!)}`);
   safe.name = cls;
+  // Giữ các dòng `at ...` của lỗi gốc (đường dẫn mã, không có giá trị cột) để Sentry vẫn chỉ ra chỗ gọi; dòng đầu của stack là message đã lọc ở trên.
+  const frames = (typeof (err as { stack?: unknown } | null)?.stack === 'string' ? (err as { stack: string }).stack : '')
+    .split('\n')
+    .filter((l) => /^\s+at /.test(l))
+    .join('\n');
+  if (frames) safe.stack = `${cls}: ${safe.message}\n${frames}`;
   sdk.captureException(safe);
 }

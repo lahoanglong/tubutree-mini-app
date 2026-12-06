@@ -123,7 +123,7 @@ export class FlashQuotaLineError extends Error {
     readonly lineIndex: number,
     readonly original: unknown,
   ) {
-    super(original instanceof Error ? original.message : String(original));
+    super(safeErrorText(original));
     this.name = 'FlashQuotaLineError';
   }
 }
@@ -1287,7 +1287,7 @@ export class FlashSaleService {
         } catch (err) {
           // Claim đã ghi trước khi gửi: nuốt lỗi ở đây là mất luôn cơ hội giờ vàng của khách đó,
           // và không có dấu vết nào. Trả cờ về để lượt cron sau thử lại.
-          this.logger.error(`Nhắc giờ vàng lỗi (reminder=${r.id}): ${err instanceof Error ? err.message : err}`);
+          this.logger.error(`Nhắc giờ vàng lỗi (reminder=${r.id}): ${safeErrorText(err)}`);
           await this.prisma.flashSaleReminder
             .updateMany({ where: { id: r.id, notifiedAt: now }, data: { notifiedAt: null } })
             .catch((releaseErr: unknown) =>
@@ -1337,7 +1337,7 @@ export class FlashSaleService {
       await this.notifications.notify(userId, 'FLASH_STARTING', flashStartingData(used));
       return true;
     } catch (err) {
-      this.logger.error(`Nhắc giờ vàng gộp lỗi (user=${userId}, ${ids.length} nhắc): ${err instanceof Error ? err.message : err}`);
+      this.logger.error(`Nhắc giờ vàng gộp lỗi (user=${userId}, ${ids.length} nhắc): ${safeErrorText(err)}`);
       await this.prisma.flashSaleReminder
         .updateMany({ where: { id: { in: ids }, notifiedAt: now }, data: { notifiedAt: null } })
         .catch((releaseErr: unknown) =>
@@ -1434,7 +1434,7 @@ export class FlashSaleService {
           await this.lifecycle
             .notifyWishlistPriceDrop(productId, b.name, { oldPrice: b.oldPrice, newPrice: b.newPrice })
             .catch((err) =>
-              this.logger.error(`Báo wishlist flash sale lỗi (product=${productId}): ${err instanceof Error ? err.message : err}`),
+              this.logger.error(`Báo wishlist flash sale lỗi (product=${productId}): ${safeErrorText(err)}`),
             );
         }
       }

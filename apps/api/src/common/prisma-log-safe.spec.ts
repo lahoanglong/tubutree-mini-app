@@ -66,3 +66,23 @@ describe('safeErrorText / describeRejection / isPrismaError', () => {
     expect(describeRejection(42)).toBe('42');
   });
 });
+
+describe('isPrismaError: dự phòng theo tên lớp (P-T-302c)', () => {
+  it('lỗi mang tên lớp PrismaClient*Error nhưng không phải instanceof (bản @prisma/client khác) vẫn bị coi là lỗi Prisma và không in message thô', () => {
+    class PrismaClientKnownRequestError extends Error {
+      code = 'P2010';
+      meta = { modelName: 'User' };
+    }
+    const foreign = new PrismaClientKnownRequestError(`Key (phone)=(${PHONE}) đã có`);
+    expect(foreign instanceof Prisma.PrismaClientKnownRequestError).toBe(false);
+    expect(isPrismaError(foreign)).toBe(true);
+    expect(safeErrorText(foreign)).not.toContain(PHONE);
+  });
+
+  it('lỗi thường tên giống nhưng không đúng dạng PrismaClient*Error, hoặc không phải Error: không bị coi là Prisma', () => {
+    class PrismaClientLike extends Error {}
+    expect(isPrismaError(new PrismaClientLike('x'))).toBe(false);
+    expect(isPrismaError({ constructor: { name: 'PrismaClientKnownRequestError' }, message: 'x' })).toBe(false);
+    expect(isPrismaError(new TypeError('x'))).toBe(false);
+  });
+});

@@ -16,7 +16,9 @@ const PRISMA_ERROR_CLASSES = [
 ];
 
 export function isPrismaError(err: unknown): err is Error {
-  return PRISMA_ERROR_CLASSES.some((c) => err instanceof c);
+  if (PRISMA_ERROR_CLASSES.some((c) => err instanceof c)) return true;
+  // Dự phòng theo tên lớp: hai bản @prisma/client trong cùng tiến trình (hoặc lỗi qua ranh giới module) làm instanceof trượt, và lỗi lọt qua sẽ in message mang giá trị cột.
+  return err instanceof Error && /^PrismaClient\w*Error$/.test(err.constructor?.name ?? '');
 }
 
 function stackFrames(err: Error): string {
