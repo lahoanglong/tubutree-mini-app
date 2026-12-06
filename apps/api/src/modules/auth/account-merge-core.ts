@@ -254,6 +254,18 @@ export async function moveAccountRows(tx: Tx, gid: string, tid: string): Promise
     UPDATE "reorder_reminders" g SET "userId" = ${tid} WHERE g."userId" = ${gid}
        AND NOT EXISTS (SELECT 1 FROM "reorder_reminders" t
                         WHERE t."userId" = ${tid} AND t."variationId" = g."variationId")`;
+  // Báo có hàng: khoá duy nhất MỘT PHẦN (userId, variationId) WHERE notifiedAt IS NULL (một đăng ký đang chờ cho mỗi khách và biến thể). Dòng đã báo
+  // (notifiedAt có giá trị) không vướng khoá nên chuyển hết; dòng đang chờ chuyển khi đích chưa có dòng chờ cùng biến thể. Dòng chờ còn lại của nguồn
+  // là bản trùng của dòng đích: bỏ đi, nếu để lại thì cron báo hàng gửi tin vào tài khoản đã gộp và khách không nhận.
+  await tx.$executeRaw`
+    UPDATE "restock_alerts" g SET "userId" = ${tid} WHERE g."userId" = ${gid}
+       AND (g."notifiedAt" IS NOT NULL
+            OR NOT EXISTS (SELECT 1 FROM "restock_alerts" t
+                            WHERE t."userId" = ${tid} AND t."variationId" = g."variationId" AND t."notifiedAt" IS NULL))`;
+  await tx.$executeRaw`
+    DELETE FROM "restock_alerts" g WHERE g."userId" = ${gid} AND g."notifiedAt" IS NULL
+       AND EXISTS (SELECT 1 FROM "restock_alerts" t
+                    WHERE t."userId" = ${tid} AND t."variationId" = g."variationId" AND t."notifiedAt" IS NULL)`;
 
   // 6b) Đổi rác lấy quà. Khoá users của cả hai bên đã giữ từ trên nên không cần khoá thêm. Khoá duy nhất (userId, idempotencyKey):
   //     đổi tên khoá của dòng khách trùng khoá với target TRƯỚC khi chuyển, một updateMany đụng khoá duy nhất sẽ huỷ cả tx và
