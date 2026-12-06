@@ -134,10 +134,11 @@ function makeFakePrisma(state: { db: Db }) {
       },
     },
     lesson: {
-      findUnique: async ({ where }: Args) => {
+      findFirst: async ({ where }: Args) => {
         const l = state.db.lessons.find((r) => r.id === where.id);
         if (!l) return null;
         const c = state.db.courses.find((r) => r.id === l.courseId);
+        if (where.course?.isPublished !== undefined && c?.isPublished !== where.course.isPublished) return null;
         return { ...l, course: c ? { id: c.id, isPublished: c.isPublished } : null };
       },
       findMany: async ({ where }: Args) => state.db.lessons.filter((l) => l.courseId === where.courseId).map((l) => ({ id: l.id })),
