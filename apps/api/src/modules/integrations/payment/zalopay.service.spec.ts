@@ -114,7 +114,7 @@ describe('ZalopayService.handleCallback (verify MAC §10.1)', () => {
     const r = await svc.handleCallback(raw, sign(raw));
     expect(r.return_code).toBe(1);
     expect(notifyWithRetry).toHaveBeenCalledTimes(1);
-    expect(notifyWithRetry).toHaveBeenCalledWith('u1', 'ORDER_CONFIRMED', expect.objectContaining({ order_code: 'TUBU1' }), { dedupeKey: 'ORDER_CONFIRMED:o1' }, expect.stringContaining('TUBU1'));
+    expect(notifyWithRetry).toHaveBeenCalledWith('u1', 'ORDER_CONFIRMED', expect.objectContaining({ order_code: 'TUBU1' }), { dedupeKey: 'ORDER_CONFIRMED:o1', orderId: 'o1' }, expect.stringContaining('TUBU1'));
     expect(t.notify).not.toHaveBeenCalled();
   });
 

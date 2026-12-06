@@ -151,3 +151,44 @@ describe('NotificationsService.renderBody: lời tin cho kênh ngoài app nơi g
     await expect(svc.renderBody('GOODWILL_MISSING_X', {})).resolves.toBeNull();
   });
 });
+
+describe('C-T-ZALOPAY-NOTIFY-RETRY-2: job thử lại của tin gắn đơn đọc lại trạng thái đơn trước khi gửi', () => {
+  it('notifyWithRetry với orderId đưa orderId vào job thử lại; không có orderId thì job không mang trường này', async () => {
+    const { svc, notify, add } = setup();
+    notify.mockRejectedValue(new Error('db down'));
+    await svc.notifyWithRetry('u1', 'ORDER_CONFIRMED', { order_code: 'T1' }, { dedupeKey: 'ORDER_CONFIRMED:o1', orderId: 'o1' }, 'order=T1');
+    expect(add).toHaveBeenLastCalledWith(INAPP_RETRY_JOB, expect.objectContaining({ orderId: 'o1' }), INAPP_RETRY_JOB_OPTIONS);
+    await svc.notifyWithRetry('u1', 'INVOICE_ISSUED', { order_code: 'T1' }, { dedupeKey: KEY });
+    expect(add.mock.calls[1][1]).not.toHaveProperty('orderId');
+  });
+
+  const JOB: InAppRetryJobData = { userId: 'u1', templateCode: 'ORDER_CONFIRMED', data: { order_code: 'T1' }, dedupeKey: 'ORDER_CONFIRMED:o1', orderId: 'o1' };
+  it.each(['CANCELLED', 'RETURNED'])('đơn đã %s ngay lúc thử lại → bỏ qua, không gửi "đã xác nhận"', async (status) => {
+    const { svc, notify } = setup();
+    (svc as unknown as { prisma: unknown }).prisma = { order: { findUnique: jest.fn().mockResolvedValue({ status }) } };
+    notify.mockResolvedValue(undefined);
+    const processor = new InAppRetryProcessor(svc);
+    await expect(processor.process({ name: INAPP_RETRY_JOB, data: JOB, opts: { attempts: 6 }, attemptsMade: 1 } as unknown as Job<InAppRetryJobData>)).resolves.toBeUndefined();
+    expect(notify).not.toHaveBeenCalled();
+  });
+
+  it.each(['CONFIRMED', 'PACKED'])('đơn còn %s → vẫn gửi như cũ', async (status) => {
+    const { svc, notify } = setup();
+    (svc as unknown as { prisma: unknown }).prisma = { order: { findUnique: jest.fn().mockResolvedValue({ status }) } };
+    notify.mockResolvedValue(undefined);
+    const processor = new InAppRetryProcessor(svc);
+    await processor.process({ name: INAPP_RETRY_JOB, data: JOB, opts: { attempts: 6 }, attemptsMade: 1 } as unknown as Job<InAppRetryJobData>);
+    expect(notify).toHaveBeenCalledWith('u1', 'ORDER_CONFIRMED', { order_code: 'T1' }, { dedupeKey: 'ORDER_CONFIRMED:o1' });
+  });
+
+  it('job không mang orderId (tin cũ) → không đọc đơn, gửi như trước', async () => {
+    const { svc, notify } = setup();
+    const findUnique = jest.fn();
+    (svc as unknown as { prisma: unknown }).prisma = { order: { findUnique } };
+    notify.mockResolvedValue(undefined);
+    const processor = new InAppRetryProcessor(svc);
+    await processor.process({ name: INAPP_RETRY_JOB, data: { ...JOB, orderId: undefined }, opts: { attempts: 6 }, attemptsMade: 1 } as unknown as Job<InAppRetryJobData>);
+    expect(findUnique).not.toHaveBeenCalled();
+    expect(notify).toHaveBeenCalledTimes(1);
+  });
+});

@@ -318,12 +318,12 @@ export class ZalopayService {
       }
       await this.pancakeHooks?.afterPaid(order.id);
       // Sau commit PAID: ném ở đây thì ZaloPay gọi lại vào nhánh count 0 và khách mất tin (cron source=query cũng vậy). notifyWithRetry không ném,
-      // lỗi thì xếp job thử lại, dedupeKey chặn gửi đôi giữa lượt thử lại và mọi nơi khác gửi cùng tin.
+      // lỗi thì xếp job thử lại, dedupeKey chặn gửi đôi giữa lần gọi đầu và job thử lại; job mang orderId để bỏ qua khi đơn đã huỷ/trả.
       await this.notifications.notifyWithRetry(
         order.userId,
         'ORDER_CONFIRMED',
         orderConfirmedData({ code: order.code, paymentStatus: 'PAID' }),
-        { dedupeKey: `ORDER_CONFIRMED:${order.id}` },
+        { dedupeKey: `ORDER_CONFIRMED:${order.id}`, orderId: order.id },
         `order=${order.code}`,
       );
     } else {
