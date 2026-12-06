@@ -694,4 +694,37 @@ describe('C-T-DEALER-CK-NITS — gõ dở nhóm nghìn và lỗi không trùng c
     typeInto(container.querySelector(DISCOUNT), '20.000');
     expect(container.querySelector('[role="alert"]')).toBeNull();
   });
+
+  it('C-T-DEALER-CK-NITS-2: thực thu "1.5" bấm xác nhận: không hộp xác nhận, không POST, lỗi đúng một lần', async () => {
+    const { api, container } = await open();
+    typeInto(container.querySelector(AMOUNT), '1.5');
+    click(byText(container, 'button', 'Xác nhận đã nhận, giảm nợ'));
+    await flush();
+    expect(confirmDialog()).toBeNull();
+    expect(api.calls.filter((c) => c.init?.method === 'POST')).toHaveLength(0);
+    expect(occurrences(container.textContent, BAD_AMOUNT)).toBe(1);
+  });
+
+  it('C-T-DEALER-CK-NITS-2: thực thu "80.000" + CK gõ dở "20." bấm xác nhận: không POST, báo CK đúng một lần, ô CK aria-invalid', async () => {
+    const { api, container } = await open();
+    typeInto(container.querySelector(AMOUNT), '80.000');
+    typeInto(container.querySelector(DISCOUNT), '20.');
+    click(byText(container, 'button', 'Xác nhận đã nhận, giảm nợ'));
+    await flush();
+    expect(confirmDialog()).toBeNull();
+    expect(api.calls.filter((c) => c.init?.method === 'POST')).toHaveLength(0);
+    expect(occurrences(container.textContent, BAD_DISCOUNT)).toBe(1);
+    expect(container.querySelector(DISCOUNT)?.getAttribute('aria-invalid')).toBe('true');
+  });
+
+  it('C-T-DEALER-CK-NITS-2: gõ ghi chú sau câu lỗi "Ghi lý do…" thì câu lỗi cũ mất', async () => {
+    const { container } = await open();
+    typeInto(container.querySelector(AMOUNT), '80.000');
+    typeInto(container.querySelector(DISCOUNT), '10.000');
+    click(byText(container, 'button', 'Xác nhận đã nhận, giảm nợ'));
+    await flush();
+    expect(container.querySelector('[role="alert"]')?.textContent).toContain('Ghi lý do');
+    typeInto(Array.from(container.querySelectorAll('input[maxlength]')).pop() ?? null, 'trả sớm theo hợp đồng'); // ô ghi chú là ô maxlength cuối
+    expect(container.textContent).not.toContain('Ghi lý do');
+  });
 });
