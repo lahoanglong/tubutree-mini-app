@@ -127,3 +127,25 @@ describe('DealerService.tierProgress', () => {
     await expect(new DealerService(p, config()).tierProgress('u1')).rejects.toThrow('Tài khoản chưa được duyệt làm đại lý.');
   });
 });
+
+// P-T2-603: admin nhập chiết khấu tới 2 chữ số thập phân (12,5% → 0,125); hiển thị và so bậc kế không được làm tròn nguyên.
+describe('chiết khấu bậc lẻ (2 chữ số thập phân)', () => {
+  it('tierDiscountPct giữ 2 chữ số thập phân, không dính sai số nổi (0,145 → 14,5)', () => {
+    expect(tierDiscountPct({ default: 0.125 }, 0.45)).toBe(12.5);
+    expect(tierDiscountPct({ default: 0.145 }, 0.45)).toBe(14.5);
+    expect(tierDiscountPct({ default: 0.1234 }, 0.45)).toBe(12.34);
+    expect(tierDiscountPct({ default: 0.3 }, 0.45)).toBe(30);
+  });
+
+  it('nextTierOf: bậc 13,4% cao hơn bậc 12,6% là bậc kế dù cả hai làm tròn nguyên đều 13', () => {
+    const a: TierRow = { id: 'A', name: 'A', minOrderVolume: 10_000_000, discountRules: { default: 0.126 } };
+    const b: TierRow = { id: 'B', name: 'B', minOrderVolume: 30_000_000, discountRules: { default: 0.134 } };
+    expect(nextTierOf([a, b], a, 0.45)).toMatchObject({ id: 'B', discountPct: 13.4 });
+  });
+
+  it('nextTierOf: hai bậc cùng chiết khấu lẻ vẫn không phải bậc kế', () => {
+    const a: TierRow = { id: 'A', name: 'A', minOrderVolume: 10_000_000, discountRules: { default: 0.125 } };
+    const b: TierRow = { id: 'B', name: 'B', minOrderVolume: 30_000_000, discountRules: { default: 0.125 } };
+    expect(nextTierOf([a, b], a, 0.45)).toBeNull();
+  });
+});

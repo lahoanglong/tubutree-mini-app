@@ -61,6 +61,17 @@ describe('DealerService.pricelist', () => {
     expect(rows[0]!.discountPct).toBe(45);
   });
 
+  it('P-T2-603: bậc chiết khấu lẻ 12,5% → discountPct 12,5 (không làm tròn thành 13), giá vẫn tính theo 12,5%', async () => {
+    const prisma = prismaForPricelist(
+      { id: 'd1', role: 'DEALER', metadata: { dealerTierId: 't1' } },
+      { id: 't1', discountRules: { default: 0.125 } },
+      [variation('v1', 200000)],
+    );
+    const rows = await new DealerService(prisma, makeConfig()).pricelist('d1');
+    expect(rows[0]!.dealerPrice).toBe(175000);
+    expect(rows[0]!.discountPct).toBe(12.5);
+  });
+
   it('chặn user không phải DEALER', async () => {
     const prisma = prismaForPricelist({ id: 'u1', role: 'CUSTOMER', metadata: null }, null, []);
     await expect(new DealerService(prisma, makeConfig()).pricelist('u1')).rejects.toThrow();
