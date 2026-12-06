@@ -50,13 +50,16 @@ describe('AdjustDto — số tiền khác 0, lý do đủ để đối chiếu',
 describe('PayrollService — chỉ áp cho nhân viên', () => {
   const config = { get: jest.fn(async (_k: string, d: unknown) => d) } as unknown as SystemConfigService;
   const prismaWith = (user: { role: string; staffProfile: { active: boolean } | null } | null) => {
-    const prisma = {
+    const prisma: Record<string, unknown> = {
       user: { findUnique: jest.fn().mockResolvedValue(user) },
       payrollMonth: { findUnique: jest.fn().mockResolvedValue(null) },
+      payrollAdjustment: { create: jest.fn(), findFirst: jest.fn().mockResolvedValue(null) },
       staffProfile: { upsert: jest.fn().mockResolvedValue({}) },
-      $transaction: jest.fn(),
+      $executeRaw: jest.fn().mockResolvedValue(0),
     };
-    return prisma;
+    // Kiểm đối tượng lương nằm TRONG giao dịch dưới khoá tháng (R10-LOWS-POST-FIX): giao dịch giả chạy callback với chính prisma giả.
+    prisma.$transaction = jest.fn(async (cb: (t: unknown) => unknown) => cb(prisma));
+    return prisma as typeof prisma & { staffProfile: { upsert: jest.Mock }; payrollAdjustment: { create: jest.Mock } };
   };
 
   it('điều chỉnh lương cho tài khoản khách (không phải nhân viên, không có hồ sơ lương) → 400, không ghi', async () => {
@@ -65,13 +68,14 @@ describe('PayrollService — chỉ áp cho nhân viên', () => {
     await expect(svc.adjust('u_cust', new Date('2026-02-10T00:00:00Z'), 500_000, 'x', 'a1')).rejects.toBeInstanceOf(
       BadRequestException,
     );
-    expect(prisma.$transaction).not.toHaveBeenCalled();
+    expect(prisma.payrollAdjustment.create).not.toHaveBeenCalled();
   });
 
   it('người không tồn tại → 400', async () => {
     const prisma = prismaWith(null);
     const svc = new PayrollService(prisma as unknown as PrismaService, config);
     await expect(svc.adjust('nope', new Date('2026-02-10T00:00:00Z'), 1, 'x', 'a1')).rejects.toBeInstanceOf(BadRequestException);
+    expect(prisma.payrollAdjustment.create).not.toHaveBeenCalled();
   });
 
   it('đặt đơn giá cho khách → 400, không tạo hồ sơ lương', async () => {
@@ -90,7 +94,8 @@ describe('PayrollService — chỉ áp cho nhân viên', () => {
 
   it('cựu nhân viên đã hạ quyền nhưng còn hồ sơ lương active → vẫn điều chỉnh được kỳ cũ', async () => {
     const prisma = prismaWith({ role: 'CUSTOMER', staffProfile: { active: true } });
-    prisma.$transaction.mockResolvedValue(null);
+    // Kiểm đối tượng lương nay nằm trong giao dịch: ca này chỉ giữ đường không lỗi; luật cho cựu nhân viên được kiểm đầy đủ ở payroll.service.spec (adjust).
+    (prisma.$transaction as jest.Mock).mockResolvedValue(null);
     const svc = new PayrollService(prisma as unknown as PrismaService, config);
     await expect(svc.adjust('u_old', new Date('2026-02-10T00:00:00Z'), 1, 'x', 'a1')).resolves.toMatchObject({ adjusted: true });
   });

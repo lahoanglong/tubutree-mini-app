@@ -167,6 +167,38 @@ describe('PayrollService — khoá tháng (D4-03)', () => {
   });
 });
 
+describe('PayrollService.adjust: kiểm đối tượng lương dưới khoá tháng (R10-LOWS-POST-FIX)', () => {
+  it('khoá advisory (staffId, năm, tháng) lấy TRƯỚC, rồi mới kiểm tài khoản có phải đối tượng lương không (đọc dưới khoá, cùng cách chốt/trả/mở lại)', async () => {
+    const order: string[] = [];
+    const prisma = makePrisma({
+      $executeRaw: jest.fn().mockImplementation(async () => {
+        order.push('lock');
+      }),
+    });
+    (prisma.user.findUnique as jest.Mock).mockImplementation(async () => {
+      order.push('kiem-doi-tuong');
+      return { role: 'STAFF', staffProfile: null };
+    });
+    await mk(prisma).adjust('u1', new Date('2026-07-10T00:00:00Z'), 50_000, 'thưởng', 'a1');
+    expect(order.slice(0, 2)).toEqual(['lock', 'kiem-doi-tuong']);
+  });
+
+  it('cựu nhân viên (đã hạ quyền, còn hồ sơ lương, kể cả không active): điều chỉnh kỳ cũ được, cùng luật với chốt/trả/mở lại', async () => {
+    for (const staffProfile of [{ active: true }, { active: false }]) {
+      const prisma = makePrisma();
+      (prisma.user.findUnique as jest.Mock).mockResolvedValue({ role: 'CUSTOMER', staffProfile });
+      await expect(mk(prisma).adjust('x1', new Date('2026-07-10T00:00:00Z'), 50_000, 'thưởng', 'a1')).resolves.toMatchObject({ adjusted: true });
+    }
+  });
+
+  it('khách không có hồ sơ lương: 400 và KHÔNG ghi khoản điều chỉnh', async () => {
+    const prisma = makePrisma();
+    (prisma.user.findUnique as jest.Mock).mockResolvedValue({ role: 'CUSTOMER', staffProfile: null });
+    await expect(mk(prisma).adjust('x1', new Date('2026-07-10T00:00:00Z'), 50_000, 'x', 'a1')).rejects.toBeInstanceOf(BadRequestException);
+    expect((prisma as unknown as { payrollAdjustment: { create: jest.Mock } }).payrollAdjustment.create).not.toHaveBeenCalled();
+  });
+});
+
 describe('PayrollService.markPaid / finalize', () => {
   it('markPaid thiếu proof → BadRequest', async () => {
     await expect(mk(makePrisma()).markPaid('u1', 2026, 7, '', undefined, 'a1')).rejects.toBeInstanceOf(

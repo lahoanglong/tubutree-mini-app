@@ -439,7 +439,7 @@ export class PayrollService {
    * id khách khi xem chi tiết). Đọc qua `tx` trong khoá tháng.
    */
   private async assertPayrollTarget(db: Db, staffId: string): Promise<void> {
-    const user = await db.user.findUnique({ where: { id: staffId }, select: { role: true, staffProfile: { select: { active: true } } } });
+    const user = await db.user.findUnique({ where: { id: staffId }, select: { role: true, staffProfile: { select: { userId: true } } } });
     if (!user) throw new BadRequestException('Không tìm thấy nhân viên.');
     if (user.role === 'STAFF' || user.role === 'ADMIN' || user.staffProfile) return;
     throw new BadRequestException('Tài khoản này không phải nhân viên — cấp quyền nhân viên trước khi tính lương.');
@@ -531,7 +531,6 @@ export class PayrollService {
     adminId: string,
     opts: { allowDuplicate?: boolean } = {},
   ) {
-    await this.assertPayrollTarget(this.prisma, staffId);
     // Chống gửi trùng: unique (shiftId, type) không áp cho MANUAL vì shiftId là NULL, mà Postgres
     // coi mỗi NULL là một giá trị riêng. findFirst() dưới đây chỉ là HEURISTIC — KHÔNG phải
     // constraint DB thật — nên hai request gần nhau (double-click, retry mạng khi gửi khoản trừ
@@ -547,6 +546,8 @@ export class PayrollService {
       staffId,
       workDate,
       async (tx) => {
+        // Dưới khoá tháng, cùng cách chốt/trả/mở lại: đối tượng lương đọc cùng giao dịch với lần ghi.
+        await this.assertPayrollTarget(tx, staffId);
         if (!opts.allowDuplicate) {
           const recent = await tx.payrollAdjustment.findFirst({
             where: {
