@@ -9,6 +9,7 @@ import { formatVnDate } from '../../common/vn-time';
 import { SELLABLE_VARIATION_WHERE } from '../cart/sellable';
 import { TrackCron } from '../../common/cron-run/track-cron';
 import { SIGNED_IN_ACTIVE_USER_WHERE } from '../../common/real-user';
+import { safeErrorText } from '../../common/prisma-log-safe';
 import { MssCartEventRecorder } from '../integrations/mss/mss-cart-event.recorder';
 
 /** Khung giờ nhắc giỏ bỏ quên — admin-config-rules so chéo hai khoá này (và mặc định) lúc ghi. */
@@ -145,14 +146,16 @@ export class RemarketingService {
           // `abandonRemindedAt >= updatedAt` chặn mọi lượt sau, và `.catch(() => undefined)` xoá
           // sạch dấu vết. Trả cờ về để lượt sau thử lại, và ghi log để lỗi gửi được phát hiện.
           this.logger.error(
-            `Nhắc bỏ quên giỏ lỗi (cart=${cart.id}): ${err instanceof Error ? err.message : err}`,
+            `Nhắc bỏ quên giỏ lỗi (cart=${cart.id}): ${safeErrorText(err)}`,
           );
           await this.prisma.cart
             .updateMany({
               where: { id: cart.id, abandonRemindedAt: claimedAt },
               data: { abandonRemindedAt: cart.abandonRemindedAt, updatedAt: cart.updatedAt },
             })
-            .catch(() => undefined);
+            .catch((revertErr: unknown) => {
+              this.logger.error(`Không trả được cờ nhắc bỏ quên giỏ (cart=${cart.id}), lần nhắc này mất: ${safeErrorText(revertErr)}`);
+            });
           continue;
         }
         // Tin trong app đã đi: ghi thêm sự kiện để MSS nhắc qua Zalo (cờ mss.cart_abandoned_zalo_enabled). abandonedAt là updatedAt
@@ -174,14 +177,14 @@ export class RemarketingService {
             }),
           ]);
         } catch (err) {
-          this.logger.warn(`Ghi sự kiện giỏ MSS lỗi (cart=${cart.id}): ${err instanceof Error ? err.message : err}`);
+          this.logger.warn(`Ghi sự kiện giỏ MSS lỗi (cart=${cart.id}): ${safeErrorText(err)}`);
         } finally {
           clearTimeout(timer);
         }
       }
       if (sent) this.logger.log(`Cart abandon reminders sent: ${sent}`);
     } catch (err) {
-      this.logger.error(`sendCartAbandonReminders lỗi: ${err instanceof Error ? err.message : err}`);
+      this.logger.error(`sendCartAbandonReminders lỗi: ${safeErrorText(err)}`);
     }
   }
 
@@ -242,16 +245,18 @@ export class RemarketingService {
           // lần nhắc đó: query đầu hàm lọc `remindedAt: null` nên voucher này không bao giờ được
           // xét lại. Trả cờ về null để lượt sau thử lại, và log để lỗi gửi được phát hiện.
           this.logger.error(
-            `Nhắc voucher sắp hết hạn lỗi (coupon=${c.id}): ${err instanceof Error ? err.message : err}`,
+            `Nhắc voucher sắp hết hạn lỗi (coupon=${c.id}): ${safeErrorText(err)}`,
           );
           await this.prisma.coupon
             .updateMany({ where: { id: c.id, remindedAt: claimedAt }, data: { remindedAt: null } })
-            .catch(() => undefined);
+            .catch((revertErr: unknown) => {
+              this.logger.error(`Không trả được cờ nhắc voucher sắp hết hạn (coupon=${c.id}), lần nhắc này mất: ${safeErrorText(revertErr)}`);
+            });
         }
       }
       if (sent) this.logger.log(`Voucher expiry reminders sent: ${sent}`);
     } catch (err) {
-      this.logger.error(`sendVoucherExpiryReminders lỗi: ${err instanceof Error ? err.message : err}`);
+      this.logger.error(`sendVoucherExpiryReminders lỗi: ${safeErrorText(err)}`);
     }
   }
 }
