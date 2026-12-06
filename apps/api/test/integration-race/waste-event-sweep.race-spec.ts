@@ -613,6 +613,21 @@ const SWEEP: ReadonlyArray<SweepRow> = [
     (c) => ({ giftRedemptionId: c.red.id }),
     (c) => redemptions.fulfilAtDesk(c.staff.id, { code: c.red.code!, pointId: wh.id }),
   ),
+  // Dòng nhật ký của lượt trao quà BỊ CHẶN (không phải lần ghi thành công): act nuốt 403; không có replay vì mỗi lần bị chặn là một lần thử riêng, không khử trùng.
+  sweepRow(
+    'GIFT_FULFIL_DENIED',
+    async () => {
+      const customer = await newUser();
+      const gift = await createWasteGift(prisma);
+      reg.giftIds.push(gift.id);
+      const red = await createGiftRedemption(prisma, { userId: customer.id, giftId: gift.id });
+      return { staff: await newUser({ role: 'STAFF', staffPermissions: ['CSKH'] }), red };
+    },
+    (c) => redemptions.fulfilAtDesk(c.staff.id, { code: c.red.code!, pointId: wh.id }).catch((e: unknown) => {
+      if (!(e instanceof ForbiddenException)) throw e;
+    }),
+    (c) => byActor(c.staff),
+  ),
   sweepRow(
     'GIFT_CANCELLED',
     async () => {
@@ -813,7 +828,8 @@ describe('Exactly one WasteEvent per successful write, across all routes (real P
     }
 
     const meta = rows[0]!.meta as Record<string, unknown> | null;
-    if (kind !== 'LOOKUP_MISS') expect(Object.keys(meta as object)).toEqual(expect.arrayContaining(['before', 'after']));
+    if (kind !== 'LOOKUP_MISS' && kind !== 'GIFT_FULFIL_DENIED') expect(Object.keys(meta as object)).toEqual(expect.arrayContaining(['before', 'after']));
+    if (kind === 'GIFT_FULFIL_DENIED') expect(meta).toEqual({ reason: 'NO_WAREHOUSE_GROUP', via: 'desk' });
     if (kind === 'POINT_STAFF_ADDED' || kind === 'POINT_STAFF_REMOVED') expect(rows[0]!.meta).toHaveProperty('staffUserId');
     if (kind === 'GIFT_FULFILLED' || kind === 'GIFT_CANCELLED' || kind === 'GIFT_EXPIRED') {
       expect(rows[0]!.meta).toHaveProperty('giftId');

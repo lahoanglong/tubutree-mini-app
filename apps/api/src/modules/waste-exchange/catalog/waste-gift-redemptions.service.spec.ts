@@ -304,6 +304,44 @@ describe('WasteGiftRedemptionsService.fulfilById', () => {
   });
 });
 
+describe('Trao quà bị chặn vì thiếu nhóm KHO: nhật ký và câu báo rõ (P-T-293)', () => {
+  const staffWith = (staffPermissions: string[]) => h.prisma.user.findUnique.mockResolvedValue({ role: 'STAFF', staffPermissions } as never);
+  const denied = () => writeEvent.mock.calls.map((c) => c[1] as { kind: string; actorUserId: string; actorRole: string; meta?: Record<string, unknown> }).filter((e) => e.kind === 'GIFT_FULFIL_DENIED');
+
+  beforeEach(() => writeEvent.mockClear());
+
+  it('quầy kho: ghi một dòng GIFT_FULFIL_DENIED (ai, vai trò, đường quầy, lý do), không ghi SĐT hay mã quà; câu báo nói rõ cần được gán nhóm Kho', async () => {
+    staffWith(['CSKH']);
+    const err = await h.svc.fulfilAtDesk('s1', { code: 'QG-ABCDEFGH', pointId: 'wh' }).then(() => new Error('không ném'), (e: unknown) => e as Error);
+    expect(err).toBeInstanceOf(ForbiddenException);
+    expect(err.message).toBe('Tài khoản chưa được gán nhóm Kho. Nhờ quản trị viên gán nhóm Kho rồi thử lại.');
+    expect(denied()).toHaveLength(1);
+    const [e] = denied();
+    expect(e).toMatchObject({ actorUserId: 's1', actorRole: 'STAFF', meta: { reason: 'NO_WAREHOUSE_GROUP', via: 'desk' } });
+    const dump = JSON.stringify(e);
+    expect(dump).not.toMatch(/0900000000|QG-ABCDEFGH|phone/i);
+  });
+
+  it('hàng chờ admin (fulfilById): cùng nhật ký, via = queue', async () => {
+    staffWith([]);
+    await expect(h.svc.fulfilById('s1', 'r1', { code: 'qg-abcdefgh' })).rejects.toBeInstanceOf(ForbiddenException);
+    expect(denied()).toHaveLength(1);
+    expect(denied()[0]).toMatchObject({ actorUserId: 's1', actorRole: 'STAFF', meta: { reason: 'NO_WAREHOUSE_GROUP', via: 'queue' } });
+  });
+
+  it('nhân viên có nhóm KHO hoặc ADMIN: không ghi dòng chặn', async () => {
+    staffWith(['KHO']);
+    await h.svc.fulfilById('s1', 'r1', { code: 'qg-abcdefgh' });
+    expect(denied()).toHaveLength(0);
+  });
+
+  it('ghi nhật ký lỗi thì VẪN trả 403 (nhật ký không được che quyết định chặn)', async () => {
+    staffWith([]);
+    writeEvent.mockRejectedValueOnce(new Error('db'));
+    await expect(h.svc.fulfilById('s1', 'r1', { code: 'qg-abcdefgh' })).rejects.toBeInstanceOf(ForbiddenException);
+  });
+});
+
 describe('WasteGiftRedemptionsService.fulfilById — cùng luật KHO với quầy kho', () => {
   const staffWith = (staffPermissions: string[]) => h.prisma.user.findUnique.mockResolvedValue({ role: 'STAFF', staffPermissions } as never);
 
