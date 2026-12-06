@@ -262,6 +262,16 @@ describe('BrandFollowDigestService: bản tin nhãn đã theo dõi (chỉ trong 
   });
 
   it('chạy chồng trong cùng tiến trình: lượt sau báo RUNNING; không giữ được khoá lượt chạy: LOCKED; lỗi DB không ném ra ngoài cron: ERROR', async () => {
+    // sendDigests() dùng đồng hồ thật; món "mới" của ca này tính theo NOW cố định nên phải cố định cả đồng hồ, nếu không ca đỏ khi quá 3 ngày sau NOW.
+    jest.useFakeTimers({ now: NOW, doNotFake: ['setImmediate', 'nextTick', 'queueMicrotask'] });
+    try {
+      await runOverlapCase();
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  async function runOverlapCase() {
     let release: () => void = () => undefined;
     const gate = new Promise<void>((r) => (release = r));
     const slow = setup({ flag: true, candidates: [fresh('p1')], followerPages: [[{ userId: 'u1', brandIds: ['brandA'] }]], notify: jest.fn(async () => gate) });
@@ -278,7 +288,7 @@ describe('BrandFollowDigestService: bản tin nhãn đã theo dõi (chỉ trong 
     const broken = setup({ flag: true });
     broken.queryRaw.mockRejectedValueOnce(new Error('mất kết nối'));
     await expect(broken.svc.sendDigests()).resolves.toEqual({ skipped: 'ERROR' });
-  });
+  }
 
   it('Mini App đang ẩn nhóm hạn chế (cờ mặc định bật): bỏ món thuộc thương hiệu/danh mục/slug bị ẩn; thương hiệu Visante không có tin nào (trang của nó 404 ở Mini)', async () => {
     const { svc, notify, productFind } = setup({
