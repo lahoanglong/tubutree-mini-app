@@ -338,6 +338,7 @@ describe('seed mẫu thông báo', () => {
       const prisma = {
         notificationTemplate: { findUnique: jest.fn().mockResolvedValue({ ...tpl, zaloTemplateId: null }) },
         user: { findUnique: jest.fn().mockResolvedValue({ id: 'u1', phone: null, notifyPromo: true, notifyGarden: true }) },
+        accountDeletionRequest: { findFirst: jest.fn().mockResolvedValue(null) },
         notificationLog: { create },
       } as unknown as PrismaService;
       const analytics = { recordBestEffort: jest.fn().mockResolvedValue(undefined) } as unknown as AnalyticsEventsService;

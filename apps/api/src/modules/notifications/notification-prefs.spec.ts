@@ -20,6 +20,7 @@ function setup(user: Record<string, unknown> | null) {
       findUniqueOrThrow: jest.fn().mockResolvedValue(user),
       update,
     },
+    accountDeletionRequest: { findFirst: jest.fn().mockResolvedValue(null) },
     notificationLog: { create, count: jest.fn().mockResolvedValue(0) },
   } as unknown as PrismaService;
   const sendTemplate = jest.fn().mockResolvedValue({ ok: true });
