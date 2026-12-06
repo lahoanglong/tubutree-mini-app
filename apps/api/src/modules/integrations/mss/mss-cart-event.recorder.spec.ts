@@ -31,7 +31,7 @@ const input = (over: Partial<CartAbandonRemindedInput> = {}): CartAbandonReminde
   ...over,
 });
 
-function setup(opts: { capability?: boolean; user?: unknown; template?: { channel: string; zaloTemplateId: string | null } | null; live?: number; created?: number } = {}) {
+function setup(opts: { capability?: boolean; user?: unknown; template?: { channel: string; zaloTemplateId: string | null } | null; live?: number; created?: number; pendingDeletion?: boolean } = {}) {
   const tx = {
     $executeRaw: jest.fn(async () => 1),
     mssCartEvent: {
@@ -43,6 +43,7 @@ function setup(opts: { capability?: boolean; user?: unknown; template?: { channe
     user: { findUnique: jest.fn(async () => (opts.user === undefined ? okUser : opts.user)) },
     notificationTemplate: { findUnique: jest.fn(async () => (opts.template === undefined ? { channel: 'INAPP', zaloTemplateId: null } : opts.template)) },
     order: { findFirst: jest.fn(async () => ({ platform: 'miniapp' })) },
+    accountDeletionRequest: { findFirst: jest.fn(async (_args: unknown) => (opts.pendingDeletion ? { id: 'adr1' } : null)) },
     $transaction: jest.fn(async (fn: (t: typeof tx) => unknown) => fn(tx)),
   };
   const assertCapability = jest.fn(async () => opts.capability ?? true);
@@ -118,6 +119,20 @@ describe('MssCartEventRecorder.onCartAbandonReminded', () => {
     const { recorder, tx } = setup({ user });
     await expect(recorder.onCartAbandonReminded(input(), NOW)).resolves.toBe(out);
     expect(tx.mssCartEvent.createMany).not.toHaveBeenCalled();
+  });
+
+  it('khách có yêu cầu xoá tài khoản PENDING: deletion_pending, không chèn dòng, không mở giao dịch', async () => {
+    const { recorder, prisma, tx } = setup({ pendingDeletion: true });
+    await expect(recorder.onCartAbandonReminded(input(), NOW)).resolves.toBe('deletion_pending');
+    expect(prisma.accountDeletionRequest.findFirst).toHaveBeenCalledWith(expect.objectContaining({ where: { userId: 'u1', status: 'PENDING' } }));
+    expect(prisma.$transaction).not.toHaveBeenCalled();
+    expect(tx.mssCartEvent.createMany).not.toHaveBeenCalled();
+  });
+
+  it('khách không có yêu cầu xoá PENDING: ghi như trước', async () => {
+    const { recorder, prisma } = setup({ pendingDeletion: false });
+    await expect(recorder.onCartAbandonReminded(input(), NOW)).resolves.toBe('recorded');
+    expect(prisma.accountDeletionRequest.findFirst).toHaveBeenCalledTimes(1);
   });
 
   it('SĐT chưa xác minh mà đọc được: phone_source checkout_contact', async () => {

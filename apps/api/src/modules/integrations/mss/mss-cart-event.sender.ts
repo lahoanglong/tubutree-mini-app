@@ -19,6 +19,7 @@ import {
   type MssCartStatus,
 } from './mss-cart-event-types';
 import { MSS_CLAIM_STALE_MS, nextRetryAt } from './mss-order-event-types';
+import { hasPendingDeletionRequest } from '../../notifications/pending-deletion';
 
 const ERROR_MAX = 300;
 const RECOVERY_BATCH = 100;
@@ -137,7 +138,7 @@ export class MssCartEventSender {
 
   /**
    * Lần nhắc MSS đã nhận (đang chờ, đã gửi, có thể đã gửi, hay 2xx không đọc được mã) trong 48 giờ mà khách đã đặt đơn sau lúc bỏ giỏ, giỏ đã
-   * trống, hoặc khách thôi đủ điều kiện nhận tin (tắt khuyến mãi hay tin đơn qua Zalo, từ chối qua MSS, bị khoá, xoá tài khoản, mất SĐT): ghi
+   * trống, hoặc khách thôi đủ điều kiện nhận tin (tắt khuyến mãi hay tin đơn qua Zalo, từ chối qua MSS, bị khoá, gửi yêu cầu xoá tài khoản, mất SĐT): ghi
    * `cart.recovered` (khoá duy nhất `(cartRef, type)` nên mỗi giỏ một lần). MSS huỷ lần nhắc chưa gửi và nhớ mốc này 7 ngày.
    */
   async detectRecoveries(now: Date): Promise<number> {
@@ -160,6 +161,7 @@ export class MssCartEventSender {
                 AND (u."isBlocked" OR u."phone" IS NULL OR u."notifyOrderZaloSource" = 'mss_opt_out'
                      OR u."notifyOrderZalo" IS NOT TRUE OR u."notifyPromo" IS NOT TRUE)
            )
+           OR EXISTS (SELECT 1 FROM "account_deletion_requests" d WHERE d."userId" = e."userId" AND d."status" = 'PENDING')
          )
        ORDER BY e."createdAt" ASC
        LIMIT ${RECOVERY_BATCH}`;
@@ -212,9 +214,9 @@ export class MssCartEventSender {
 
   /**
    * Trước khi gửi `cart.abandoned`: khách đã quay lại giỏ sau lần nhắc trong app, đã đặt đơn sau lúc bỏ giỏ, hay không còn đồng ý (hoặc
-   * đổi SĐT) thì không gửi.
+   * đổi SĐT), hay đang có yêu cầu xoá tài khoản chờ xử lý thì không gửi.
    */
-  private async recheck(row: MssCartClaimedRow): Promise<'cart_changed' | 'recovered' | 'consent_changed' | null> {
+  private async recheck(row: MssCartClaimedRow): Promise<'cart_changed' | 'recovered' | 'consent_changed' | 'deletion_pending' | null> {
     const cart = await this.prisma.cart.findUnique({ where: { id: row.cartId }, select: { updatedAt: true, items: { select: { id: true }, take: 1 } } });
     if (!cart || cart.items.length === 0) return 'cart_changed';
     if (row.cartRemindedAt && cart.updatedAt.getTime() > row.cartRemindedAt.getTime()) return 'cart_changed';
@@ -236,6 +238,7 @@ export class MssCartEventSender {
     const consent = user ? cartConsentOf(user, new Date()) : 'no_consent';
     if (typeof consent === 'string') return 'consent_changed';
     if (bodyPhone(row.body) !== consent.phone) return 'consent_changed';
+    if (await hasPendingDeletionRequest(this.prisma, row.userId)) return 'deletion_pending';
     return null;
   }
 

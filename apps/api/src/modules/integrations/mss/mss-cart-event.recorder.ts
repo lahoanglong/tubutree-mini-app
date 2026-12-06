@@ -13,6 +13,7 @@ import {
   type MssCartConsentSkip,
 } from './mss-cart-event-types';
 import { newEventId } from './mss-order-event-body';
+import { hasPendingDeletionRequest } from '../../notifications/pending-deletion';
 
 export interface CartAbandonRemindedInput {
   userId: string;
@@ -32,6 +33,7 @@ export type MssCartRecordOutcome =
   | 'empty'
   | 'not_found'
   | MssCartConsentSkip
+  | 'deletion_pending'
   | 'zns_channel'
   | 'deduped'
   | 'duplicate'
@@ -87,6 +89,7 @@ export class MssCartEventRecorder {
     if (!user) return 'not_found';
     const consent = cartConsentOf(user, now);
     if (typeof consent === 'string') return consent;
+    if (await hasPendingDeletionRequest(this.prisma, input.userId)) return 'deletion_pending';
 
     const tpl = await this.prisma.notificationTemplate.findUnique({ where: { code: CART_ABANDONED_TEMPLATE }, select: { channel: true, zaloTemplateId: true } });
     if (tpl?.channel === 'ZNS' && tpl.zaloTemplateId) return 'zns_channel';

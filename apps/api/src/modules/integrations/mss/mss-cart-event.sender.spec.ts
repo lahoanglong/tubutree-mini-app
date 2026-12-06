@@ -35,7 +35,7 @@ const row = (over: Partial<MssCartClaimedRow> = {}): MssCartClaimedRow => ({
   ...over,
 });
 
-function setup(opts: { capability?: boolean; cart?: unknown; order?: unknown; user?: unknown; claimed?: MssCartClaimedRow[] } = {}) {
+function setup(opts: { capability?: boolean; cart?: unknown; order?: unknown; user?: unknown; claimed?: MssCartClaimedRow[]; pendingDeletion?: boolean } = {}) {
   const updateMany = jest.fn(async (_args: unknown) => ({ count: 1 }));
   const prisma = {
     mssCartEvent: { updateMany, createMany: jest.fn(async () => ({ count: 0 })) },
@@ -44,6 +44,7 @@ function setup(opts: { capability?: boolean; cart?: unknown; order?: unknown; us
     cart: { findUnique: jest.fn(async () => (opts.cart === undefined ? { updatedAt: REMINDED, items: [{ id: 'ci1' }] } : opts.cart)) },
     order: { findFirst: jest.fn(async () => opts.order ?? null) },
     user: { findUnique: jest.fn(async () => (opts.user === undefined ? okUser : opts.user)) },
+    accountDeletionRequest: { findFirst: jest.fn(async (_args: unknown) => (opts.pendingDeletion ? { id: 'adr1' } : null)) },
   };
   const request = jest.fn();
   const assertCapability = jest.fn(async () => opts.capability ?? true);
@@ -152,6 +153,7 @@ describe('MssCartEventSender.deliver: kiểm lại trước khi gửi cart.aband
     ['khách tắt khuyến mãi', { user: { ...okUser, notifyPromo: false } }, 'consent_changed'],
     ['MSS báo khách từ chối', { user: { ...okUser, notifyOrderZaloSource: 'mss_opt_out' } }, 'consent_changed'],
     ['khách đổi SĐT', { user: { ...okUser, phone: '0912345678' } }, 'consent_changed'],
+    ['khách có yêu cầu xoá tài khoản PENDING', { pendingDeletion: true }, 'deletion_pending'],
   ])('%s: SKIPPED %s, không gọi MSS', async (_l, opts, reason) => {
     const { sender, request, lastData } = setup(opts);
     await expect(sender.deliver(row(), NOW)).resolves.toBe('SKIPPED');
@@ -159,11 +161,46 @@ describe('MssCartEventSender.deliver: kiểm lại trước khi gửi cart.aband
     expect(request).not.toHaveBeenCalled();
   });
 
+  it('hỏi đúng yêu cầu xoá PENDING của đúng khách; không có thì vẫn gửi', async () => {
+    const { sender, request, prisma } = setup();
+    request.mockResolvedValue({ status: 202, data: { status: 'queued' } });
+    await expect(sender.deliver(row(), NOW)).resolves.toBe('ACCEPTED');
+    expect(prisma.accountDeletionRequest.findFirst).toHaveBeenCalledWith(expect.objectContaining({ where: { userId: 'u1', status: 'PENDING' } }));
+  });
+
   it('cart.recovered không kiểm giỏ hay đồng ý', async () => {
-    const { sender, request, prisma } = setup({ user: null, cart: null });
+    const { sender, request, prisma } = setup({ user: null, cart: null, pendingDeletion: true });
     request.mockResolvedValue({ status: 200, data: { status: 'cancelled', cancelled: 1 } });
     await expect(sender.deliver(row({ type: 'cart.recovered', body: '{}' }), NOW)).resolves.toBe('ACCEPTED');
     expect(prisma.cart.findUnique).not.toHaveBeenCalled();
+    expect(prisma.accountDeletionRequest.findFirst).not.toHaveBeenCalled();
+  });
+});
+
+describe('MssCartEventSender.detectRecoveries: huỷ lần nhắc MSS đang giữ', () => {
+  beforeEach(() => {
+    for (const level of ['log', 'warn', 'error'] as const) jest.spyOn(Logger.prototype, level).mockImplementation(() => undefined);
+  });
+  afterEach(() => jest.restoreAllMocks());
+
+  const sqlOf = (call: unknown[]) => (call[0] as unknown as readonly string[]).join('?').replace(/\s+/g, ' ');
+
+  it('truy vấn dò coi khách có yêu cầu xoá PENDING là lý do huỷ, cùng bảng và cột với hàm kiểm chung', async () => {
+    const queryRaw = jest.fn(async (..._args: unknown[]) => [] as unknown[]);
+    const prisma = { $queryRaw: queryRaw, mssCartEvent: { createMany: jest.fn(async () => ({ count: 0 })) } };
+    const sender = new MssCartEventSender(prisma as unknown as PrismaService, {} as unknown as MssClient, {} as unknown as MssHealthService);
+    await sender.detectRecoveries(NOW);
+    expect(sqlOf(queryRaw.mock.calls[0]!)).toContain(
+      `EXISTS (SELECT 1 FROM "account_deletion_requests" d WHERE d."userId" = e."userId" AND d."status" = 'PENDING')`,
+    );
+  });
+
+  it('có dòng cần huỷ: ghi cart.recovered cho dòng đó', async () => {
+    const due = [{ userId: 'u1', cartRef: 'c_c1_1', cartId: 'c1', cartUpdatedAt: new Date('2026-11-24T20:00:00Z') }];
+    const prisma = { $queryRaw: jest.fn(async () => due), mssCartEvent: { createMany: jest.fn(async (_a: unknown) => ({ count: 1 })) } };
+    const sender = new MssCartEventSender(prisma as unknown as PrismaService, {} as unknown as MssClient, {} as unknown as MssHealthService);
+    await expect(sender.detectRecoveries(NOW)).resolves.toBe(1);
+    expect(prisma.mssCartEvent.createMany).toHaveBeenCalledWith(expect.objectContaining({ skipDuplicates: true, data: [expect.objectContaining({ type: 'cart.recovered', cartRef: 'c_c1_1' })] }));
   });
 });
 

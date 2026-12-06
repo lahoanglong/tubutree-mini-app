@@ -16,6 +16,7 @@ import { startOfNextVnMonth, startOfVnMonth, VN_OFFSET_MS } from '../../common/v
 import { getTemplateCached } from './notification-template-cache';
 import { NOTIFICATION_DISMISSED } from './notification-feed.service';
 import { isAllowedByPrefs, isSuppressedWhileDeletionPending, notificationCategory, type NotificationPrefs } from './notification-categories';
+import { hasPendingDeletionRequest } from './pending-deletion';
 import { MARKETING_TEMPLATE_CODES } from './notification-templates-admin.service';
 import { captureServerError } from '../../config/sentry';
 import { ZNS_REVIEW_PREFIX } from './zns-review-prefix';
@@ -311,8 +312,7 @@ export class NotificationsService {
   /** Chỉ tin tiếp thị mới tốn thêm một truy vấn; tin giao dịch đi thẳng. Yêu cầu xoá nằm bảng riêng (không có quan hệ với users) nên không gộp vào select hồ sơ. */
   private async suppressedByPendingDeletion(userId: string, templateCode: string): Promise<boolean> {
     if (!isSuppressedWhileDeletionPending(templateCode)) return false;
-    const pending = await this.prisma.accountDeletionRequest.findFirst({ where: { userId, status: 'PENDING' }, select: { id: true } });
-    return pending !== null;
+    return hasPendingDeletionRequest(this.prisma, userId);
   }
 
   /**
