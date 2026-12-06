@@ -1,3 +1,5 @@
+import { Logger } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
 import type { PrismaService } from '../../prisma/prisma.service';
 import type { NotificationsService } from '../notifications/notifications.service';
 import { RESTOCK_SENDS_PER_TICK, RestockAlertsDispatcher } from './restock-alerts.dispatcher';
@@ -68,5 +70,38 @@ describe('RestockAlertsDispatcher.kick (lượt sớm khi MSS đẩy tồn về 
     dispatchRun.mockResolvedValueOnce(spent(1));
     await d.kick(at('2026-11-18T09:00:06Z'));
     expect(dispatchRun).toHaveBeenCalledWith(at('2026-11-18T09:00:06Z'), RESTOCK_SENDS_PER_TICK);
+  });
+});
+
+describe('RestockAlertsDispatcher.release: nhánh P2002 xoá dòng cũ lỗi (P-T2-424)', () => {
+  afterEach(() => jest.restoreAllMocks());
+  const alert = { id: 'a1', userId: 'u1', roundId: 'round1' };
+  function build(deleteFails: boolean) {
+    const p2002 = new Prisma.PrismaClientKnownRequestError('Unique constraint failed', { code: 'P2002', clientVersion: 'test' });
+    const prisma = {
+      restockAlert: {
+        updateMany: jest.fn().mockRejectedValue(p2002),
+        deleteMany: deleteFails ? jest.fn().mockRejectedValue(new Error('delete down')) : jest.fn().mockResolvedValue({ count: 1 }),
+      },
+    };
+    const d = new RestockAlertsDispatcher(prisma as unknown as PrismaService, {} as RestockAlertsService, {} as NotificationsService);
+    return { d, prisma, release: () => (d as unknown as { release(a: typeof alert): Promise<void> }).release(alert) };
+  }
+
+  it('khách đã đăng ký lại (P2002): xoá dòng cũ được thì im lặng như cũ, không log', async () => {
+    const warn = jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+    const t = build(false);
+    await t.release();
+    expect(t.prisma.restockAlert.deleteMany).toHaveBeenCalledWith({ where: { id: 'a1', roundId: 'round1' } });
+    expect(warn).not.toHaveBeenCalled();
+  });
+
+  it('P2002 rồi xoá dòng cũ cũng lỗi: không ném nhưng log warn có alert id và lỗi xoá', async () => {
+    const warn = jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+    const t = build(true);
+    await expect(t.release()).resolves.toBeUndefined();
+    const logged = warn.mock.calls.map((c) => String(c[0])).join('\n');
+    expect(logged).toContain('a1');
+    expect(logged).toContain('delete down');
   });
 });
