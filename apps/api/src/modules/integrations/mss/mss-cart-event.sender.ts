@@ -173,18 +173,21 @@ export class MssCartEventSender {
   async claim(now: Date): Promise<MssCartClaimedRow[]> {
     // Giờ của API, không phải now() của Postgres: nextAttemptAt/claimedAt đều ghi bằng giờ API.
     const staleBefore = new Date(now.getTime() - MSS_CLAIM_STALE_MS);
+    // CTE MATERIALIZED, không dùng `id IN (SELECT … LIMIT … FOR UPDATE SKIP LOCKED)`: planner có thể chạy khoá trước LIMIT và nhận quá lô.
     return this.prisma.$queryRaw<MssCartClaimedRow[]>`
-      UPDATE "mss_cart_events"
-         SET "status" = 'SENDING', "claimedAt" = ${now}, "attempts" = "attempts" + 1, "updatedAt" = ${now}
-       WHERE "id" IN (
-         SELECT "id" FROM "mss_cart_events"
-          WHERE ("status" = 'PENDING' AND "nextAttemptAt" <= ${now})
-             OR ("status" = 'SENDING' AND "claimedAt" < ${staleBefore})
-          ORDER BY "nextAttemptAt" ASC
-          LIMIT ${MSS_CART_SEND_BATCH}
-          FOR UPDATE SKIP LOCKED)
-         AND (("status" = 'PENDING' AND "nextAttemptAt" <= ${now}) OR ("status" = 'SENDING' AND "claimedAt" < ${staleBefore}))
-      RETURNING "id", "eventId", "type", "userId", "cartId", "cartUpdatedAt", "cartRemindedAt", "body", "attempts", "expiresAt"`;
+      WITH picked AS MATERIALIZED (
+        SELECT "id" FROM "mss_cart_events"
+         WHERE ("status" = 'PENDING' AND "nextAttemptAt" <= ${now})
+            OR ("status" = 'SENDING' AND "claimedAt" < ${staleBefore})
+         ORDER BY "nextAttemptAt" ASC
+         LIMIT ${MSS_CART_SEND_BATCH}
+         FOR UPDATE SKIP LOCKED)
+      UPDATE "mss_cart_events" e
+         SET "status" = 'SENDING', "claimedAt" = ${now}, "attempts" = e."attempts" + 1, "updatedAt" = ${now}
+        FROM picked
+       WHERE e."id" = picked."id"
+         AND ((e."status" = 'PENDING' AND e."nextAttemptAt" <= ${now}) OR (e."status" = 'SENDING' AND e."claimedAt" < ${staleBefore}))
+      RETURNING e."id", e."eventId", e."type", e."userId", e."cartId", e."cartUpdatedAt", e."cartRemindedAt", e."body", e."attempts", e."expiresAt"`;
   }
 
   async deliver(row: MssCartClaimedRow, now: Date): Promise<DeliverOutcome> {

@@ -107,8 +107,10 @@ export class RestockAlertsDispatcher {
         FROM "variations" v
         JOIN "products" p ON p."id" = v."productId"
        WHERE v."stock" > 0 AND v."isActive" AND p."isActive" AND p."approvalStatus" = 'APPROVED'
-         AND EXISTS (SELECT 1 FROM "restock_alerts" ra WHERE ra."variationId" = v."id" AND ra."notifiedAt" IS NULL)
-       ORDER BY (SELECT MIN(ra."createdAt") FROM "restock_alerts" ra WHERE ra."variationId" = v."id" AND ra."notifiedAt" IS NULL), v."id"
+         AND EXISTS (SELECT 1 FROM "restock_alerts" ra WHERE ra."variationId" = v."id" AND ra."notifiedAt" IS NULL
+                        AND NOT EXISTS (SELECT 1 FROM "users" u WHERE u."id" = ra."userId" AND u."mergedIntoId" IS NOT NULL))
+       ORDER BY (SELECT MIN(ra."createdAt") FROM "restock_alerts" ra WHERE ra."variationId" = v."id" AND ra."notifiedAt" IS NULL
+                    AND NOT EXISTS (SELECT 1 FROM "users" u WHERE u."id" = ra."userId" AND u."mergedIntoId" IS NOT NULL)), v."id"
        LIMIT ${VARIATIONS_PER_TICK}`;
     for (const { id } of variations) {
       if (budget <= 0) break;
@@ -194,18 +196,30 @@ export class RestockAlertsDispatcher {
         if (!current || current.stock <= 0) return [];
         round = await tx.restockAlertRound.create({ data: { variationId, startedAt: now, stockAtStart: current.stock }, select: { id: true, startedAt: true } });
       }
-      return tx.$queryRaw<ClaimedAlert[]>`
-        UPDATE "restock_alerts" SET "notifiedAt" = ${now}, "roundId" = ${round.id}
-         WHERE "id" IN (
-                 SELECT ra."id" FROM "restock_alerts" ra
-                  WHERE ra."variationId" = ${variationId} AND ra."notifiedAt" IS NULL AND ra."createdAt" <= ${round.startedAt}
-                    AND NOT EXISTS (SELECT 1 FROM "users" u WHERE u."id" = ra."userId" AND u."mergedIntoId" IS NOT NULL)
-                  ORDER BY ra."createdAt", ra."id"
-                  LIMIT ${limit}
-                  FOR UPDATE SKIP LOCKED)
-           AND "notifiedAt" IS NULL
+      // CTE MATERIALIZED: tập dòng được chọn và khoá đúng một lần. `WHERE id IN (SELECT … LIMIT … FOR UPDATE SKIP LOCKED)` để planner
+      // tự do đặt lớp con bên trong nested loop, LockRows có thể chạy trước LIMIT và UPDATE nhận quá trần (đo được 130 trên trần 100).
+      // Lọc tài khoản đã gộp nằm TRONG CTE, trước LIMIT: đặt ngoài thì dòng của id đã gộp vẫn chiếm suất của đợt.
+      const claimed = await tx.$queryRaw<ClaimedAlert[]>`
+        WITH picked AS MATERIALIZED (
+          SELECT ra."id" FROM "restock_alerts" ra
+           WHERE ra."variationId" = ${variationId} AND ra."notifiedAt" IS NULL AND ra."createdAt" <= ${round.startedAt}
+             AND NOT EXISTS (SELECT 1 FROM "users" u WHERE u."id" = ra."userId" AND u."mergedIntoId" IS NOT NULL)
+           ORDER BY ra."createdAt", ra."id"
+           LIMIT ${limit}
+           FOR UPDATE OF ra SKIP LOCKED)
+        UPDATE "restock_alerts" ra SET "notifiedAt" = ${now}, "roundId" = ${round.id}
+          FROM picked
+         WHERE ra."id" = picked."id"
+           AND ra."notifiedAt" IS NULL
            AND EXISTS (SELECT 1 FROM "variations" v WHERE v."id" = ${variationId} AND v."stock" > 0)
-        RETURNING "id", "userId", "roundId"`;
+        RETURNING ra."id", ra."userId", ra."roundId"`;
+      if (claimed.length <= limit) return claimed;
+      // Phòng thủ: không bao giờ giữ quá trần tin gửi mỗi lượt; phần dư trả về chờ ngay trong giao dịch này.
+      const kept = claimed.slice(0, limit);
+      const extra = claimed.slice(limit).map((a) => a.id);
+      this.logger.warn(`claim báo hàng nhận ${claimed.length} dòng, trần ${limit}: trả ${extra.length} dòng dư về chờ.`);
+      await tx.restockAlert.updateMany({ where: { id: { in: extra }, roundId: round.id }, data: { notifiedAt: null, roundId: null } });
+      return kept;
     });
   }
 
