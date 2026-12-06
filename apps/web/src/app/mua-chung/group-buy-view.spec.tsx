@@ -450,6 +450,22 @@ describe('/mua-chung/[id] — nhóm được mời', () => {
     expect(c.textContent).not.toContain('Bạn được mời vào nhóm này');
   });
 
+  it('link mời hết hạn/sai: báo nhóm không còn, kể cả khi danh sách chung có nhóm khác', async () => {
+    mocks.phase = 'guest';
+    mocks.oneError = true;
+    const c = await mount('zzz');
+    expect(c.querySelector('[role="alert"]')?.textContent).toContain('Nhóm này không còn hoặc đã đóng');
+    expect(c.textContent).toContain('Sản phẩm a');
+  });
+
+  it('link mời hết hạn và danh sách chung trống: vẫn báo nhóm không còn, không chỉ "Chưa có nhóm mua chung nào"', async () => {
+    mocks.phase = 'guest';
+    mocks.list = [];
+    mocks.oneError = true;
+    const c = await mount('zzz');
+    expect(c.querySelector('[role="alert"]')?.textContent).toContain('Nhóm này không còn hoặc đã đóng');
+  });
+
   it('nhóm của mình đã đủ người: mục riêng, hiện mã giảm và nút mua ngay sang trang sản phẩm', async () => {
     mocks.list = [GROUP('a'), GROUP('done', { joined: true, isOwner: true, status: 'SUCCESS', currentSize: 5, couponCode: 'GBUY-DONE-ME' })];
     const c = await mount();

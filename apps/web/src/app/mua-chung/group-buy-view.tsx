@@ -257,6 +257,11 @@ export function GroupBuyView({ invitedId }: { invitedId?: string }) {
         </p>
       )}
       <GameNoticeBar notice={shareNotice} />
+      {invitedId && invitedQ.isError && (
+        <p role="alert" className="mt-3 text-sm text-danger-fg">
+          Nhóm này không còn hoặc đã đóng. Bạn xem các nhóm khác nhé.
+        </p>
+      )}
 
       <div className="mt-4">
         {listQ.isLoading ? (
