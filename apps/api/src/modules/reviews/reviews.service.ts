@@ -830,14 +830,18 @@ export class ReviewsService {
 
   /**
    * Admin ẩn/hiện review vi phạm (§6.13: ẩn KHÔNG xóa) — rating tính lại loại review ẩn. Ẩn cũng rút đánh giá khỏi hàng chờ duyệt.
-   * "Hiện lại" một đánh giá đang chờ duyệt là duyệt nó (đi qua `approve` để thưởng đúng một lần), không bỏ qua bước thưởng, và cần
-   * `mediaKey` của dòng admin đang xem. Hiện lại đánh giá đã ẩn kèm `mediaKey` thì khách vừa đổi ảnh trong lúc bị ẩn sẽ ra 409.
+   * "Hiện lại" một đánh giá đang chờ duyệt, hay đã qua hàng chờ (`photoQueuedAt`) có ảnh/video mà chưa từng được duyệt (admin ẩn ngay trong
+   * hàng chờ), là duyệt nó (đi qua `approve` để ghi `approvedAt` và thưởng đúng một lần), không bỏ qua bước thưởng, và cần `mediaKey` của
+   * dòng admin đang xem. Đã có `approvedAt` thì chỉ đặt lại cờ hiện, không thưởng thêm. Hiện lại đánh giá đã ẩn kèm `mediaKey` thì khách vừa
+   * đổi ảnh trong lúc bị ẩn sẽ ra 409.
    */
   async setVisibility(id: string, isVisible: boolean, mediaKey?: string) {
     const review = await this.prisma.review.findUnique({ where: { id } });
     if (!review) throw new NotFoundException('Không tìm thấy đánh giá.');
-    if (isVisible && review.awaitingApproval) {
-      if (mediaKey === undefined) throw new ConflictException('Đánh giá này đang chờ duyệt. Bạn tải lại danh sách rồi bấm Duyệt.');
+    const queuedNotApproved =
+      review.photoQueuedAt != null && !review.approvedAt && (review.imageVersions.length > 0 || review.videoUrl != null);
+    if (isVisible && (review.awaitingApproval || queuedNotApproved)) {
+      if (mediaKey === undefined) throw new ConflictException('Đánh giá này chưa được duyệt. Bạn tải lại danh sách rồi bấm Duyệt.');
       await this.approve(id, mediaKey);
       return { ok: true, isVisible };
     }
