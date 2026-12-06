@@ -1,3 +1,4 @@
+import { safeErrorText } from '../../common/prisma-log-safe';
 import { BadGatewayException, ConflictException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import type { Prisma, SupportForward, SupportMessage } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
@@ -183,7 +184,7 @@ export class SupportChatAdminService {
       await this.prisma.supportConversation.update({ where: { id: conversationId }, data: { lastMessageAt: new Date() } });
       await this.notifier.scheduleReplyBell(conv, created);
     } catch (err) {
-      this.logger.warn(`Bước phụ sau trả lời của admin ${created.id} lỗi: ${(err as Error).message}`);
+      this.logger.warn(`Bước phụ sau trả lời của admin ${created.id} lỗi: ${safeErrorText(err)}`);
     }
     return toAdminMessage(created, null, new Date());
   }
@@ -222,10 +223,10 @@ export class SupportChatAdminService {
       await sendAndSettle(this.prisma, this.bridge, forward, text, false);
     } catch (err) {
       // Không để lần chuyển kẹt PENDING vì đường admin: chốt FAILED (nếu còn PENDING) rồi ném tiếp.
-      const lastError = `ADMIN_RESEND: ${(err as Error).message}`.slice(0, 500);
+      const lastError = `ADMIN_RESEND: ${safeErrorText(err)}`.slice(0, 500);
       await this.prisma.supportForward
         .updateMany({ where: { id: forwardId, status: 'PENDING' }, data: { status: 'FAILED', lastError } })
-        .catch((e: unknown) => this.logger.warn(`Không chốt được FAILED cho lần chuyển ${forwardId}: ${(e as Error).message}`));
+        .catch((e: unknown) => this.logger.warn(`Không chốt được FAILED cho lần chuyển ${forwardId}: ${safeErrorText(e)}`));
       if ((err as { code?: string }).code === 'P2025') throw new NotFoundException('Lần chuyển đã bị xoá.');
       throw err;
     }

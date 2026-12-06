@@ -1,3 +1,4 @@
+import { safeErrorText } from '../../common/prisma-log-safe';
 import { BadRequestException, ConflictException, ForbiddenException, HttpException, HttpStatus, Injectable, Logger } from '@nestjs/common';
 import { InjectQueue } from '@nestjs/bullmq';
 import type { Queue } from 'bullmq';
@@ -181,14 +182,14 @@ export class SupportChatService {
       await this.scheduleForward(conv.id);
     } catch (e) {
       // Tin đã lưu; chỉ mất lịch chuyển. Bộ quét tin chưa chuyển sẽ nhặt lại.
-      this.logger.warn(`Không đặt được lịch chuyển hội thoại ${conv.id}: ${(e as Error).message}`);
+      this.logger.warn(`Không đặt được lịch chuyển hội thoại ${conv.id}: ${safeErrorText(e)}`);
     }
     try {
       await this.prisma.supportConversation.update({ where: { id: conv.id }, data: { lastMessageAt: created.createdAt } });
       await this.maybeOffHoursNotice(conv, now);
     } catch (e) {
       // Lời nhắn ngoài giờ chỉ là phụ: lỗi ở đây không được làm hỏng tin đã lưu.
-      this.logger.warn(`Bước phụ sau khi lưu tin hội thoại ${conv.id} lỗi: ${(e as Error).message}`);
+      this.logger.warn(`Bước phụ sau khi lưu tin hội thoại ${conv.id} lỗi: ${safeErrorText(e)}`);
     }
     return toCustomerDTO(created);
   }
@@ -247,7 +248,7 @@ export class SupportChatService {
         where: { userId, channel: 'INAPP', templateCode: 'SUPPORT_CHAT_REPLY', status: { notIn: ['READ', NOTIFICATION_DISMISSED] }, sentAt: { lte: now } },
         data: { status: 'READ' },
       })
-      .catch((err: unknown) => this.logger.warn(`Không đánh dấu đã đọc chuông trả lời CSKH của ${userId}: ${err instanceof Error ? err.message : err}`));
+      .catch((err: unknown) => this.logger.warn(`Không đánh dấu đã đọc chuông trả lời CSKH của ${userId}: ${safeErrorText(err)}`));
     return { ok: true };
   }
 
