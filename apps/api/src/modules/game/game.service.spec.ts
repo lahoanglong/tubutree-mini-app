@@ -1604,10 +1604,33 @@ describe('GameService.getMissions', () => {
     const res = await new GameService(prisma, makeConfig(), analytics).getMissions('u1');
     expect(findMany).toHaveBeenCalledWith({
       // Đánh giá ảnh đã qua hàng chờ Góc Sống Xanh chỉ tính khi đã duyệt (đang chờ hay bị ẩn khỏi hàng chờ thì không).
-      where: { userId: 'u1', NOT: { images: { isEmpty: true } }, OR: [{ photoQueuedAt: null }, { approvedAt: { not: null } }] },
+      where: { userId: 'u1', isVisible: true, NOT: { images: { isEmpty: true } }, OR: [{ photoQueuedAt: null }, { approvedAt: { not: null } }] },
       select: { productId: true, orderId: true, createdAt: true },
     });
     expect(res.find((m) => m.code === 'REVIEW_3')).toMatchObject({ progress: 1, goal: 3, completed: false, claimed: false });
+  });
+
+  it('REVIEW_3 không đếm đánh giá ảnh admin đã ẩn: 3 đánh giá ảnh, 1 bị ẩn → 2/3, chưa xong, chưa nhận được', async () => {
+    const rows = [
+      { productId: 'p1', orderId: 'o1', createdAt: new Date('2026-01-01'), isVisible: true },
+      { productId: 'p2', orderId: 'o2', createdAt: new Date('2026-01-02'), isVisible: false },
+      { productId: 'p3', orderId: 'o3', createdAt: new Date('2026-01-03'), isVisible: true },
+    ];
+    const findMany = jest.fn(async (args: { where: { isVisible?: boolean } }) =>
+      rows.filter((r) => args.where.isVisible === undefined || r.isVisible === args.where.isVisible),
+    );
+    const prisma = makePrisma({
+      gameProfile: { findUnique: jest.fn().mockResolvedValue({ streakDays: 0 }) },
+      order: settledOrders(3),
+      review: { findMany },
+      user: { count: jest.fn().mockResolvedValue(0) },
+      mission: { findMany: jest.fn().mockResolvedValue(MISSIONS), findUnique: jest.fn().mockResolvedValue(MISSIONS[2]) },
+      missionProgress: { findMany: jest.fn().mockResolvedValue([]), findFirst: jest.fn().mockResolvedValue(null) },
+    });
+    const svc = new GameService(prisma, makeConfig(), analytics);
+    const res = await svc.getMissions('u1');
+    expect(res.find((m) => m.code === 'REVIEW_3')).toMatchObject({ progress: 2, goal: 3, completed: false, claimed: false });
+    await expect(svc.claimMission('u1', 'REVIEW_3')).rejects.toThrow('Chưa đủ điều kiện để nhận thưởng nhiệm vụ này.');
   });
 
   it('REVIEW_3 đủ 3 sản phẩm khác nhau → xong, chưa nhận thì nhận được', async () => {
