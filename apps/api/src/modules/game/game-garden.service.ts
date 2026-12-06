@@ -1,9 +1,10 @@
-import { BadRequestException, GoneException, Injectable, NotFoundException, Optional } from '@nestjs/common';
+import { BadRequestException, GoneException, Injectable, Logger, NotFoundException, Optional } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { randomUUID } from 'node:crypto';
 import { PrismaService } from '../../prisma/prisma.service';
 import { SystemConfigService } from '../system-config/system-config.service';
 import { GameCommunityService } from './game-community.service';
+import { bestEffort } from './game-best-effort';
 import { GameCollectionService } from './game-collection.service';
 import { CommunityFeedService } from '../feed/community-feed.service';
 import {
@@ -53,6 +54,8 @@ interface EcoImpact {
  */
 @Injectable()
 export class GameGardenService {
+  private readonly logger = new Logger(GameGardenService.name);
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly config: SystemConfigService,
@@ -295,13 +298,13 @@ export class GameGardenService {
     // Phase 3: thu hoạch → sưu tập 1 loài. Lỗi sưu tập không chặn thu hoạch (ngoài tx, best-effort).
     let species: { name: string; emoji: string; rarity: string; ecoFact: string | null } | undefined;
     if (harvested && this.collection) {
-      const got = await this.collection.collectOnHarvest(userId).catch(() => null);
+      const got = (await bestEffort(this.logger, 'Sưu tập loài khi thu hoạch', userId, this.collection.collectOnHarvest(userId))) ?? null;
       if (got) species = { name: got.name, emoji: got.emoji, rarity: got.rarity, ecoFact: got.ecoFact };
     }
 
     // Phase 2: thu hoạch → 💧 đã nuôi cây góp vào hồ cộng đồng. Lỗi góp hồ không chặn thu hoạch.
     if (harvested && this.community) {
-      await this.community.contribute(userId, harvestCount * target).catch(() => undefined);
+      await bestEffort(this.logger, 'Góp hồ cộng đồng', userId, this.community.contribute(userId, harvestCount * target));
     }
 
     const reward: {

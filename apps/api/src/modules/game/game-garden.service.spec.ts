@@ -1,4 +1,4 @@
-import { BadRequestException, GoneException, NotFoundException } from '@nestjs/common';
+import { BadRequestException, GoneException, Logger, NotFoundException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { GameGardenService } from './game-garden.service';
 import type { PrismaService } from '../../prisma/prisma.service';
@@ -417,6 +417,20 @@ describe('GameGardenService.waterPlot', () => {
     expect(collection.collectOnHarvest).toHaveBeenCalledWith('u1');
     expect(community.contribute).toHaveBeenCalledWith('u1', 600); // 1 cây × target
     expect(r.reward.species).toMatchObject({ name: 'Lim' });
+  });
+
+  it('sưu tập và góp hồ cùng ném lỗi → thu hoạch vẫn xong, không có loài, mỗi hook 1 dòng log cảnh báo', async () => {
+    const warn = jest.spyOn(Logger.prototype, 'warn').mockImplementation();
+    const prisma = makePrisma();
+    (prisma.gardenPlot.findFirst as jest.Mock).mockResolvedValue(plotRow({ progress: 590, target: 600 }));
+    const collection = { collectOnHarvest: jest.fn().mockRejectedValue(new Error('collection down')) };
+    const community = { contribute: jest.fn().mockRejectedValue(new Error('community down')) };
+    const svc = new GameGardenService(prisma, makeConfig(), community as never, collection as never);
+    const r = await svc.waterPlot('u1', 'p1', 20);
+    expect(r.reward.species).toBeUndefined();
+    expect(warn).toHaveBeenCalledTimes(2);
+    expect(warn.mock.calls.map((c) => String(c[0])).join('\n')).toMatch(/Sưu tập.*user=u1[\s\S]*Góp hồ.*user=u1/);
+    warn.mockRestore();
   });
 
   it('thu hoạch lô phụ KHÔNG tự đăng bài Community Feed', async () => {
