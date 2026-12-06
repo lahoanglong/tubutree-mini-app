@@ -655,3 +655,108 @@ describe('(W118A) vòng quay (handleSpin): lỗi thì tải lại điểm và l�
     expect(mocks.openSnackbar).not.toHaveBeenCalled();
   });
 });
+
+describe('Idempotency-Key của vòng quay và vé giữ lửa: MỘT khoá cho mỗi ý định (T-SPIN-KEY-REUSE)', () => {
+  const keyOf = (mock: { mock: { calls: unknown[][] } }, i: number) => mock.mock.calls[i]![0] as string;
+  beforeEach(() => {
+    mocks.spin.mockReset();
+    mocks.buyStreakFreeze.mockReset();
+  });
+
+  it('spin: mất mạng rồi bấm lại gửi ĐÚNG khoá cũ (lần trước có thể đã trừ điểm); thành công thì lần sau là khoá mới', async () => {
+    mocks.spin.mockRejectedValueOnce(new HttpError('Network Error', 'ERR_NETWORK')).mockResolvedValue({ prize: { id: 'a' } });
+    const { hook } = setup();
+    const first = startSpin(hook);
+    await waitFor(() => expect(first.settled).toBe(true));
+    expect(first.rejected).toBe(true);
+    const retry = startSpin(hook);
+    await waitFor(() => expect(retry.settled).toBe(true));
+    expect(keyOf(mocks.spin, 1)).toBe(keyOf(mocks.spin, 0));
+    const next = startSpin(hook);
+    await waitFor(() => expect(next.settled).toBe(true));
+    expect(keyOf(mocks.spin, 2)).not.toBe(keyOf(mocks.spin, 0));
+    expect(keyOf(mocks.spin, 0)).toMatch(/^[A-Za-z0-9_-]{8,128}$/);
+  });
+
+  it.each([ [400], [409] ])('spin: máy chủ từ chối hẳn (%i) thì lần bấm sau dùng khoá MỚI', async (status) => {
+    mocks.spin.mockRejectedValueOnce(httpError(status)).mockResolvedValue({ prize: { id: 'a' } });
+    const { hook } = setup();
+    const first = startSpin(hook);
+    await waitFor(() => expect(first.settled).toBe(true));
+    const again = startSpin(hook);
+    await waitFor(() => expect(again.settled).toBe(true));
+    expect(keyOf(mocks.spin, 1)).not.toBe(keyOf(mocks.spin, 0));
+  });
+
+  it.each([[500], [401]])('spin: lỗi tạm %i giữ khoá để thử lại', async (status) => {
+    mocks.spin.mockRejectedValueOnce(httpError(status)).mockResolvedValue({ prize: { id: 'a' } });
+    const { hook } = setup();
+    const first = startSpin(hook);
+    await waitFor(() => expect(first.settled).toBe(true));
+    const again = startSpin(hook);
+    await waitFor(() => expect(again.settled).toBe(true));
+    expect(keyOf(mocks.spin, 1)).toBe(keyOf(mocks.spin, 0));
+  });
+
+  it('vé giữ lửa: mất mạng giữ khoá, thành công đổi khoá', async () => {
+    mocks.buyStreakFreeze.mockRejectedValueOnce(new HttpError('Network Error', 'ERR_NETWORK')).mockResolvedValue({ streakFreezes: 1, totalSeeds: 5 });
+    const { hook } = setup();
+    await act(async () => hook.result.current.freezeM.mutate());
+    await waitFor(() => expect(mocks.buyStreakFreeze).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(hook.result.current.freezeM.isPending).toBe(false));
+    await act(async () => hook.result.current.freezeM.mutate());
+    await waitFor(() => expect(mocks.buyStreakFreeze).toHaveBeenCalledTimes(2));
+    expect(keyOf(mocks.buyStreakFreeze, 1)).toBe(keyOf(mocks.buyStreakFreeze, 0));
+    await waitFor(() => expect(hook.result.current.freezeM.isPending).toBe(false));
+    await act(async () => hook.result.current.freezeM.mutate());
+    await waitFor(() => expect(mocks.buyStreakFreeze).toHaveBeenCalledTimes(3));
+    expect(keyOf(mocks.buyStreakFreeze, 2)).not.toBe(keyOf(mocks.buyStreakFreeze, 0));
+  });
+
+  it('spin: khoá giữ quá 15 phút thì bỏ, lần bấm sau dùng khoá MỚI; dưới 15 phút vẫn giữ (T-SPIN-KEY-TTL)', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+      mocks.spin.mockRejectedValueOnce(new HttpError('Network Error', 'ERR_NETWORK')).mockRejectedValueOnce(new HttpError('Network Error', 'ERR_NETWORK')).mockResolvedValue({ prize: { id: 'a' } });
+      const { hook } = setup();
+      const first = startSpin(hook);
+      await waitFor(() => expect(first.settled).toBe(true));
+      vi.setSystemTime(Date.now() + 14 * 60 * 1000);
+      const within = startSpin(hook);
+      await waitFor(() => expect(within.settled).toBe(true));
+      expect(keyOf(mocks.spin, 1)).toBe(keyOf(mocks.spin, 0));
+      vi.setSystemTime(Date.now() + 16 * 60 * 1000);
+      const late = startSpin(hook);
+      await waitFor(() => expect(late.settled).toBe(true));
+      expect(keyOf(mocks.spin, 2)).not.toBe(keyOf(mocks.spin, 0));
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('spin: máy chủ trả kết quả đã lưu (replayed) thì báo "lượt trước đã được ghi nhận"', async () => {
+    mocks.spin.mockResolvedValueOnce({ prize: { id: 'a' }, replayed: true });
+    mocks.openSnackbar.mockClear();
+    const { hook } = setup();
+    const out = startSpin(hook);
+    await waitFor(() => expect(out.settled).toBe(true));
+    expect(mocks.openSnackbar).toHaveBeenCalledWith({ text: 'Lượt trước đã được ghi nhận.', type: 'warning' });
+  });
+
+  it('spin mới (không replayed): không hiện lời báo ghi nhận', async () => {
+    mocks.spin.mockResolvedValueOnce({ prize: { id: 'a' } });
+    mocks.openSnackbar.mockClear();
+    const { hook } = setup();
+    const out = startSpin(hook);
+    await waitFor(() => expect(out.settled).toBe(true));
+    expect(mocks.openSnackbar).not.toHaveBeenCalledWith(expect.objectContaining({ text: 'Lượt trước đã được ghi nhận.' }));
+  });
+
+  it('vé giữ lửa replayed: báo "lượt trước đã được ghi nhận", không báo "Đã mua vé"', async () => {
+    mocks.buyStreakFreeze.mockResolvedValueOnce({ streakFreezes: 2, totalSeeds: 5, replayed: true });
+    mocks.openSnackbar.mockClear();
+    const { hook } = setup();
+    await act(async () => hook.result.current.freezeM.mutate());
+    await waitFor(() => expect(mocks.openSnackbar).toHaveBeenCalledWith({ text: 'Lượt trước đã được ghi nhận.', type: 'warning' }));
+    expect(mocks.openSnackbar).not.toHaveBeenCalledWith(expect.objectContaining({ text: expect.stringContaining('Đã mua vé') }));
+  });
+});

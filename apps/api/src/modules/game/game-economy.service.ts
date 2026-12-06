@@ -5,6 +5,7 @@ import { SeasonPassService } from './season-pass.service';
 import { clampTankKeepingOverflow, ensureGameProfile } from './game-profile';
 import { AnalyticsEventsService } from '../analytics/analytics-events.service';
 import { vnDateKey } from '../../common/vn-time';
+import { parseTreeBuyKey } from './tree-purchase-key';
 import { DEW_SEEDS_DEFAULT, configInt, GAME_TANK_CAPACITY_DEFAULT, GAME_STREAK_FREEZE_COST_DEFAULT, GAME_STREAK_REPAIR_COST_DEFAULT } from './game.constants';
 import { canRepairStreak, planCheckInSeeds, projectCheckIn } from './checkin-streak';
 
@@ -225,15 +226,33 @@ export class GameEconomyService {
     throw new BadRequestException(`Cần ${cost} 💧 để hồi sinh chuỗi.`);
   }
 
-  async buyStreakFreeze(userId: string) {
+  async buyStreakFreeze(userId: string, idempotencyKey?: string) {
+    const key = parseTreeBuyKey(idempotencyKey);
+    // Tra khoá đã dùng TRƯỚC ensure/config như spin: lượt đã ghi nhận phải trả lại kết quả cũ dù cấu hình giá vừa đổi hay hồ sơ chưa tạo lại.
+    if (key) {
+      const done = await this.prisma.gameActionKey.findUnique({ where: { userId_action_key: { userId, action: 'streak-freeze', key } }, select: { result: true } });
+      if (done) return { ...(done.result as unknown as { streakFreezes: number; totalSeeds: number }), replayed: true as const };
+    }
     await this.ensure(userId);
     const cost = await this.config.get<number>('game.streak_freeze_cost', GAME_STREAK_FREEZE_COST_DEFAULT);
-    const dec = await this.prisma.gameProfile.updateMany({
-      where: { userId, totalSeeds: { gte: cost } },
-      data: { totalSeeds: { decrement: cost }, streakFreezes: { increment: 1 } },
+    const buy = async (db: Pick<PrismaService, 'gameProfile'>) => {
+      const dec = await db.gameProfile.updateMany({
+        where: { userId, totalSeeds: { gte: cost } },
+        data: { totalSeeds: { decrement: cost }, streakFreezes: { increment: 1 } },
+      });
+      if (dec.count === 0) throw new BadRequestException(`Cần ${cost} 💧 để mua vé giữ lửa.`);
+      const p = await db.gameProfile.findUnique({ where: { userId } });
+      return { streakFreezes: p?.streakFreezes ?? 1, totalSeeds: p?.totalSeeds ?? 0 };
+    };
+    // Idempotency-Key TUỲ CHỌN: không gửi thì như cũ. Có khoá: khoá advisory theo người chơi xếp hàng các lượt cùng khoá, đọc khoá dưới khoá, rồi trừ và ghi khoá cùng giao dịch.
+    if (!key) return buy(this.prisma);
+    return this.prisma.$transaction(async (tx) => {
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`game-freeze:${userId}`}))`;
+      const prior = await tx.gameActionKey.findUnique({ where: { userId_action_key: { userId, action: 'streak-freeze', key } }, select: { result: true } });
+      if (prior) return { ...(prior.result as unknown as { streakFreezes: number; totalSeeds: number }), replayed: true as const };
+      const out = await buy(tx);
+      await tx.gameActionKey.create({ data: { userId, action: 'streak-freeze', key, result: out } });
+      return out;
     });
-    if (dec.count === 0) throw new BadRequestException(`Cần ${cost} 💧 để mua vé giữ lửa.`);
-    const p = await this.prisma.gameProfile.findUnique({ where: { userId } });
-    return { streakFreezes: p?.streakFreezes ?? 1, totalSeeds: p?.totalSeeds ?? 0 };
   }
 }

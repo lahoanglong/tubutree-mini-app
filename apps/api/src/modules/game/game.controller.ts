@@ -70,13 +70,13 @@ export class GameController {
   dew(@CurrentUser('sub') userId: string) { return this.economy.collectDew(userId); }
 
   @Post('streak-freeze/buy')
-  buyFreeze(@CurrentUser('sub') userId: string) { return this.economy.buyStreakFreeze(userId); }
+  buyFreeze(@CurrentUser('sub') userId: string, @Headers('idempotency-key') idempotencyKey?: string) { return this.economy.buyStreakFreeze(userId, idempotencyKey); }
 
   @Post('streak/repair')
   repairStreak(@CurrentUser('sub') userId: string) { return this.economy.repairStreak(userId); }
 
   @Post('spin')
-  spin(@CurrentUser('sub') userId: string) { return this.game.spin(userId); }
+  spin(@CurrentUser('sub') userId: string, @Headers('idempotency-key') idempotencyKey?: string) { return this.game.spin(userId, idempotencyKey); }
 
   @Get('quiz/today')
   quizToday(@CurrentUser('sub') userId: string) { return this.quiz.getTodayQuiz(userId); }

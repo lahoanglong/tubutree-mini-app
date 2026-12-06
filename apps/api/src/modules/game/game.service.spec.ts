@@ -229,6 +229,112 @@ describe('GameService.spin', () => {
     expect(prisma.$transaction).not.toHaveBeenCalled(); // chưa trừ điểm
   });
 
+  // Idempotency-Key TUỲ CHỌN (T-SPIN-IDEMPOTENCY): gửi lại cùng khoá không trừ thêm, không quay thêm.
+  describe('Idempotency-Key tuỳ chọn', () => {
+    afterEach(() => jest.restoreAllMocks());
+    const KEY = 'spin-key-0001';
+    const keyed = () => {
+      const store = new Map<string, unknown>();
+      const gameActionKey = {
+        findUnique: jest.fn(async ({ where }: { where: { userId_action_key: { userId: string; action: string; key: string } } }) => {
+          const k = where.userId_action_key;
+          const hit = store.get(`${k.userId}|${k.action}|${k.key}`);
+          return hit === undefined ? null : { result: hit };
+        }),
+        create: jest.fn(async ({ data }: { data: { userId: string; action: string; key: string; result: unknown } }) => {
+          store.set(`${data.userId}|${data.action}|${data.key}`, data.result);
+          return data;
+        }),
+      };
+      const prisma = makePrisma({ gameActionKey });
+      withBalance(prisma, 100);
+      return { prisma, gameActionKey };
+    };
+
+    it('lần đầu: trừ điểm và ghi lượt quay đúng một lần, ghi khoá cùng giao dịch với kết quả', async () => {
+      const { prisma, gameActionKey } = keyed();
+      jest.spyOn(Math, 'random').mockReturnValue(0.9); // giải 'b'
+      const out = await spinWith(prisma, loyaltyWithExpiry().loyalty).spin('u1', KEY);
+      expect(prisma.user.updateMany).toHaveBeenCalledTimes(1);
+      expect(prisma.gameSpin.create).toHaveBeenCalledTimes(1);
+      expect(gameActionKey.create).toHaveBeenCalledWith({ data: { userId: 'u1', action: 'spin', key: KEY, result: JSON.parse(JSON.stringify(out)) } });
+    });
+
+    it('gửi lại CÙNG khoá: trả đúng kết quả lượt cũ, KHÔNG trừ điểm, KHÔNG ghi sổ, KHÔNG quay thêm (dù lần này random ra giải khác)', async () => {
+      const { prisma } = keyed();
+      const svc = spinWith(prisma, loyaltyWithExpiry().loyalty);
+      jest.spyOn(Math, 'random').mockReturnValue(0.1); // giải 'a' (POINTS)
+      const first = await svc.spin('u1', KEY);
+      jest.spyOn(Math, 'random').mockReturnValue(0.9); // lần thử lại random ra 'b' nếu bị quay thật
+      (prisma.user.updateMany as jest.Mock).mockClear();
+      (prisma.pointsTransaction.create as jest.Mock).mockClear();
+      (prisma.gameSpin.create as jest.Mock).mockClear();
+      const again = await svc.spin('u1', KEY);
+      expect(again).toEqual({ ...first, replayed: true });
+      expect(first).not.toHaveProperty('replayed');
+      expect(prisma.user.updateMany).not.toHaveBeenCalled();
+      expect(prisma.pointsTransaction.create).not.toHaveBeenCalled();
+      expect(prisma.gameSpin.create).not.toHaveBeenCalled();
+    });
+
+    it('KHÁC khoá: hai lượt quay thật, hai lần trừ', async () => {
+      const { prisma } = keyed();
+      const svc = spinWith(prisma, loyaltyWithExpiry().loyalty);
+      jest.spyOn(Math, 'random').mockReturnValue(0.9);
+      await svc.spin('u1', 'spin-key-AAAA');
+      await svc.spin('u1', 'spin-key-BBBB');
+      expect(prisma.user.updateMany).toHaveBeenCalledTimes(2);
+      expect(prisma.gameSpin.create).toHaveBeenCalledTimes(2);
+    });
+
+    it('khoá của người dùng KHÁC không trả kết quả của họ: tra theo (userId, action, key)', async () => {
+      const { prisma, gameActionKey } = keyed();
+      jest.spyOn(Math, 'random').mockReturnValue(0.9);
+      await spinWith(prisma, loyaltyWithExpiry().loyalty).spin('u1', KEY);
+      await spinWith(prisma, loyaltyWithExpiry().loyalty).spin('u2', KEY);
+      // Mỗi lượt tra hai lần (trước giao dịch và dưới khoá dòng user), luôn theo đúng người gọi: người sau không bao giờ nhận kết quả của người trước.
+      expect(gameActionKey.findUnique.mock.calls.map((c) => c[0].where.userId_action_key.userId)).toEqual(['u1', 'u1', 'u2', 'u2']);
+      expect(prisma.gameSpin.create).toHaveBeenCalledTimes(2);
+    });
+
+    it('khoá đã dùng + giải đã bị gỡ khỏi cấu hình sau đó: gửi lại cùng khoá vẫn trả kết quả cũ (tra khoá TRƯỚC kiểm "Vòng quay chưa cấu hình")', async () => {
+      const { prisma } = keyed();
+      jest.spyOn(Math, 'random').mockReturnValue(0.1);
+      const first = await spinWith(prisma, loyaltyWithExpiry().loyalty).spin('u1', KEY);
+      (prisma.user.updateMany as jest.Mock).mockClear();
+      const again = await spinWith(prisma, loyaltyWithExpiry().loyalty, { 'game.spin_prizes': [] }).spin('u1', KEY);
+      expect(again).toEqual({ ...first, replayed: true });
+      expect(prisma.user.updateMany).not.toHaveBeenCalled();
+    });
+
+    it('khoá chưa dùng + chưa cấu hình giải: vẫn 400 "Vòng quay chưa cấu hình", không trừ gì', async () => {
+      const { prisma } = keyed();
+      await expect(spinWith(prisma, loyaltyWithExpiry().loyalty, { 'game.spin_prizes': [] }).spin('u1', KEY)).rejects.toThrow('Vòng quay chưa cấu hình');
+      expect(prisma.user.updateMany).not.toHaveBeenCalled();
+    });
+
+    it('KHÔNG gửi khoá: hành vi cũ, không đụng bảng khoá', async () => {
+      const { prisma, gameActionKey } = keyed();
+      jest.spyOn(Math, 'random').mockReturnValue(0.9);
+      await spinWith(prisma, loyaltyWithExpiry().loyalty).spin('u1');
+      expect(gameActionKey.findUnique).not.toHaveBeenCalled();
+      expect(gameActionKey.create).not.toHaveBeenCalled();
+    });
+
+    it('khoá sai dạng: 400, không trừ gì', async () => {
+      const { prisma } = keyed();
+      await expect(spinWith(prisma, loyaltyWithExpiry().loyalty).spin('u1', 'ngan')).rejects.toBeInstanceOf(BadRequestException);
+      expect(prisma.user.updateMany).not.toHaveBeenCalled();
+    });
+
+    it('lượt lỗi (không đủ điểm) KHÔNG ghi khoá: thử lại cùng khoá sau khi có điểm vẫn quay được', async () => {
+      const { prisma, gameActionKey } = keyed();
+      withBalance(prisma, 5);
+      await expect(spinWith(prisma, loyaltyWithExpiry().loyalty).spin('u1', KEY)).rejects.toBeInstanceOf(BadRequestException);
+      expect(gameActionKey.create).not.toHaveBeenCalled();
+    });
+  });
+
   // PF-5a: spin tiêu điểm thường nên phải chặn điểm đơn còn trong hạn đổi/trả như checkout, đổi voucher, góp quỹ.
   describe('điểm đang khoá của đơn còn trong hạn đổi/trả (PF-5a)', () => {
     afterEach(() => jest.restoreAllMocks());

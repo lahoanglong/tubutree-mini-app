@@ -1,3 +1,4 @@
+import { useRef } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useSnackbar } from 'zmp-ui';
 import { checkInSuccessText } from '@tubutree/app-core/daily-check-in-copy';
@@ -19,8 +20,9 @@ import {
   type HarvestReward,
 } from '../../services/game-api';
 import { haptic } from '../../utils/haptic';
-import { getErrorMessage, isStaleStateError } from '../../services/api';
+import { getErrorMessage, isServerRejection, isStaleStateError } from '../../services/api';
 import { isHttpError } from '../../services/http';
+import { newIdempotencyKey } from '../../utils/idempotency';
 import { gameMoreCopy, isStaleQuizMessage } from '@tubutree/app-core/game-more-copy';
 import { viGame } from '../../i18n/vi-game';
 import { formatDrops, formatPoints } from '../../utils/format';
@@ -28,6 +30,13 @@ import { settleWithin } from '../../utils/settle-within';
 import { useLockedMutation } from './use-locked-mutation';
 
 export type { HarvestReward };
+
+interface HeldKey {
+  key: string;
+  at: number;
+}
+/** Hạn giữ một Idempotency-Key của một ý định chưa rõ kết quả. */
+const KEY_HOLD_MS = 15 * 60 * 1000;
 
 /** Phần của phản hồi tưới mà hộp chúc mừng cần ngoài `reward`. */
 export interface HarvestMeta {
@@ -132,13 +141,32 @@ export function useGameActions({
     },
     onError: onRejectedOnce,
   });
+  // Một ý định = một Idempotency-Key: giữ qua lần bấm lại sau lỗi tạm (mạng, quá hạn, 401, 5xx: lần trước có thể đã trừ rồi, máy chủ trả lại kết quả cũ),
+  // đổi sau khi thành công hoặc khi máy chủ từ chối hẳn (400/404/409/422: bấm lại là ý định mới trên dữ liệu mới).
+  // Khoá có hạn 15 phút: giữ vô thời hạn thì một lần lỗi mạng từ hôm trước làm lần bấm hôm sau nhận lại kết quả cũ (máy chủ giữ khoá 30 ngày).
+  const freezeKey = useRef<HeldKey | null>(null);
+  const spinKey = useRef<HeldKey | null>(null);
+  const keyFor = (ref: { current: HeldKey | null }) => {
+    if (!ref.current || Date.now() - ref.current.at > KEY_HOLD_MS) ref.current = { key: newIdempotencyKey(), at: Date.now() };
+    return ref.current.key;
+  };
+  const alreadyRecorded = () => openSnackbar({ text: viGame.idempotentReplay, type: 'warning' });
   const freezeM = useLockedMutation({
-    mutationFn: buyStreakFreeze,
+    mutationFn: () => buyStreakFreeze(keyFor(freezeKey)),
     onSuccess: (r) => {
+      freezeKey.current = null;
+      if (r.replayed) {
+        alreadyRecorded();
+        void refresh();
+        return;
+      }
       openSnackbar({ text: `Đã mua vé giữ lửa 🧊 (còn ${r.streakFreezes} vé)`, type: 'success' });
       void refresh();
     },
-    onError: onRejectedOnce,
+    onError: (e) => {
+      if (isServerRejection(e)) freezeKey.current = null;
+      return onRejectedOnce(e);
+    },
   });
   const repairM = useLockedMutation({
     mutationFn: repairStreak,
@@ -151,10 +179,13 @@ export function useGameActions({
   });
   const handleSpin = async () => {
     try {
-      const r = await spin();
+      const r = await spin(keyFor(spinKey));
+      spinKey.current = null;
+      if (r.replayed) alreadyRecorded();
       void refresh();
       return r;
     } catch (e) {
+      if (isServerRejection(e)) spinKey.current = null;
       // Bánh xe giữ khoá quay tới khi Promise này xong: bị từ chối thì điểm và lượt quay đang hiện đã cũ nên tải lại trước khi nhả.
       await onRejectedOnce(e);
       throw e;

@@ -362,3 +362,15 @@ describe('WheelOfFortune — lỗi', () => {
     expect(screen.getByText('Chúc mừng!')).toBeInTheDocument();
   });
 });
+
+describe('WheelOfFortune — kết quả đã lưu của lượt trước (replayed)', () => {
+  it('replayed: không hiện hộp "Chúc mừng!" như trúng mới, nút quay mở lại ngay', async () => {
+    const onSpin = vi.fn().mockResolvedValue({ ...POINTS_PRIZE, replayed: true });
+    render(<WheelOfFortune cost={20} onSpin={onSpin} />);
+    fireEvent.click(spinButton());
+    await advance(0);
+    expect(screen.queryByText('Chúc mừng!')).not.toBeInTheDocument();
+    expect(spinButton()).toBeEnabled();
+    expect(spinButton()).toHaveTextContent('Quay ngay (20 Điểm Xanh)');
+  });
+});

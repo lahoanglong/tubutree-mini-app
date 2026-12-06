@@ -38,6 +38,8 @@ export function WheelOfFortune({
     try {
       // Chờ giải thật của máy chủ rồi mới quay, để kim dừng đúng ô trúng. Lỗi thì bánh xe đứng yên.
       const result = await onSpin();
+      // Kết quả lưu của lượt trước (khoá cũ): đã báo ở caller, không quay như trúng mới.
+      if (result.replayed) return;
       const slot = pickWheelSlot(result.prize);
       setRotation((r) => wheelRotationFor(r, slot, 5, Math.random() - 0.5));
       await new Promise((r) => setTimeout(r, SPIN_MS));

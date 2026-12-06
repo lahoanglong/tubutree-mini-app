@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 vi.mock('./api', () => ({ api: { post: vi.fn() } }));
 
 import { api } from './api';
-import { buyTree, unlockPlot } from './game-api';
+import { buyStreakFreeze, buyTree, spin, unlockPlot } from './game-api';
 
 const post = vi.mocked(api.post);
 
@@ -32,5 +32,24 @@ describe('unlockPlot — mở lô đất', () => {
   it('không có slot thì body như cũ', async () => {
     await unlockPlot();
     expect(post).toHaveBeenCalledWith('/game/garden/unlock', { currency: 'SEEDS' });
+  });
+});
+
+describe('spin và buyStreakFreeze — Idempotency-Key do nơi gọi giữ', () => {
+  it('spin gửi đúng khoá truyền vào ở header, không body', async () => {
+    await spin('spin-key-0001');
+    expect(post).toHaveBeenCalledWith('/game/spin', undefined, { headers: { 'Idempotency-Key': 'spin-key-0001' } });
+  });
+
+  it('buyStreakFreeze gửi đúng khoá truyền vào ở header, không body', async () => {
+    await buyStreakFreeze('freeze-key-0001');
+    expect(post).toHaveBeenCalledWith('/game/streak-freeze/buy', undefined, { headers: { 'Idempotency-Key': 'freeze-key-0001' } });
+  });
+
+  it('hai lần gọi cùng khoá gửi cùng khoá (không tự sinh khoá mới trong lần gọi)', async () => {
+    await spin('same-key-0001');
+    await spin('same-key-0001');
+    const keys = post.mock.calls.map((c) => (c[2] as { headers: Record<string, string> }).headers['Idempotency-Key']);
+    expect(keys).toEqual(['same-key-0001', 'same-key-0001']);
   });
 });

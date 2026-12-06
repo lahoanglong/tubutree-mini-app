@@ -4,6 +4,7 @@ import { GameService } from './game.service';
 import { GameEconomyService } from './game-economy.service';
 import { GameQuizService } from './game-quiz.service';
 import { GameReminderService } from './game-reminder.service';
+import { GameActionKeysPruneCron } from './game-action-keys-prune.cron';
 import { GameCommunityService } from './game-community.service';
 import { GameCollectionService } from './game-collection.service';
 import { GameSeasonService } from './game-season.service';
@@ -36,6 +37,7 @@ import { FeedModule } from '../feed/feed.module';
     GameEconomyService,
     GameQuizService,
     GameReminderService,
+    GameActionKeysPruneCron,
     GameCommunityService,
     GameCollectionService,
     GameSeasonService,

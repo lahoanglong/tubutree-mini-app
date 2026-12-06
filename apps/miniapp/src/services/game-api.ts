@@ -58,6 +58,8 @@ export interface DewResult {
   totalSeeds: number;
 }
 export interface StreakFreezeResult {
+  /** true: máy chủ trả lại kết quả đã lưu của khoá cũ (lượt trước đã ghi nhận). */
+  replayed?: boolean;
   streakFreezes: number;
   totalSeeds: number;
 }
@@ -67,6 +69,8 @@ export interface StreakRepairResult {
   totalSeeds: number;
 }
 export interface SpinResult {
+  /** true: kết quả của lượt trước (khoá cũ), không phải lượt quay mới. */
+  replayed?: boolean;
   prize: {
     id: string;
     name: string;
@@ -105,11 +109,13 @@ export interface ClaimMissionResult {
 export const getGameProfile = () => api.get<GameProfile>('/game/profile').then((r) => r.data);
 export const checkIn = () => api.post<CheckInResult>('/me/daily-check-in').then((r) => r.data);
 export const collectDew = () => api.post<DewResult>('/game/dew/collect').then((r) => r.data);
-export const buyStreakFreeze = () =>
-  api.post<StreakFreezeResult>('/game/streak-freeze/buy').then((r) => r.data);
+// Idempotency-Key do NƠI GỌI giữ (một khoá cho mỗi ý định, xem use-game-actions): bấm lại sau lỗi mạng hay quá hạn phải gửi ĐÚNG khoá cũ vì lần trước có thể
+// đã trừ rồi; máy chủ trả lại kết quả cũ thay vì trừ lần hai. Sinh khoá mới trong lần gọi sẽ không bảo vệ gì.
+export const buyStreakFreeze = (idempotencyKey: string) =>
+  api.post<StreakFreezeResult>('/game/streak-freeze/buy', undefined, { headers: { 'Idempotency-Key': idempotencyKey } }).then((r) => r.data);
 export const repairStreak = () =>
   api.post<StreakRepairResult>('/game/streak/repair').then((r) => r.data);
-export const spin = () => api.post<SpinResult>('/game/spin').then((r) => r.data);
+export const spin = (idempotencyKey: string) => api.post<SpinResult>('/game/spin', undefined, { headers: { 'Idempotency-Key': idempotencyKey } }).then((r) => r.data);
 export const getTodayQuiz = () => api.get<QuizItem[]>('/game/quiz/today').then((r) => r.data);
 export const answerQuiz = (id: string, choice: number) =>
   api.post<AnswerResult>(`/game/quiz/${id}/answer`, { choice }).then((r) => r.data);
