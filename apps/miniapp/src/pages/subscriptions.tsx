@@ -49,7 +49,7 @@ export default function SubscriptionsPage() {
 
   return (
     <Page className="tubu-subs-page">
-      <PullToRefresh onRefresh={() => products.refetch()} />
+      <PullToRefresh onRefresh={() => Promise.all([products.refetch(), authed ? subsQ.refetch() : undefined])} />
       <PageHeader title="Mua xoay vòng" />
 
       <div className="tubu-subs-body">
@@ -61,6 +61,10 @@ export default function SubscriptionsPage() {
           </button>
         </section>
         {noOpenSub && suggestion && <SubscriptionSuggestionRow suggestion={suggestion} discountFraction={discountFraction} onAccept={setSubscribeTo} />}
+
+        {authed && subsQ.isError && !subsQ.data && (
+          <ErrorState variant="inline" message={getLoadErrorMessage(subsQ.error)} retrying={subsQ.isFetching} onRetry={() => subsQ.refetch()} />
+        )}
 
         {authed && hasSubscription && (
           <section aria-label="Lịch định kỳ của tôi" className="tubu-subs-section">
