@@ -104,11 +104,12 @@ export class AdminReportsService {
    */
   async reviewFunnel(weeksRaw?: number) {
     const weeks = Math.min(REVIEW_FUNNEL_MAX_WEEKS, Math.max(1, Math.floor(Number(weeksRaw) || REVIEW_FUNNEL_DEFAULT_WEEKS)));
-    const since = Prisma.sql`((date_trunc('week', now() AT TIME ZONE 'Asia/Ho_Chi_Minh') - ${(weeks - 1) * 7} * interval '1 day') AT TIME ZONE 'Asia/Ho_Chi_Minh')`;
+    // deliveredAt là timestamp không múi giờ lưu UTC: mốc cắt cũng phải ở dạng timestamp UTC (không so với timestamptz qua TimeZone của phiên).
+    const since = Prisma.sql`(((date_trunc('week', now() AT TIME ZONE 'Asia/Ho_Chi_Minh') - ${(weeks - 1) * 7} * interval '1 day') AT TIME ZONE 'Asia/Ho_Chi_Minh') AT TIME ZONE 'UTC')`;
     const delivered = Prisma.sql`o.status::text = 'DELIVERED' AND o.type::text = 'RETAIL' AND o."placedForCustomer" = false AND o."deliveredAt" >= ${since}`;
     const [weekRows, productRows] = await Promise.all([
       this.prisma.$queryRaw<FunnelWeekRow[]>(Prisma.sql`
-        SELECT (date_trunc('week', o."deliveredAt" AT TIME ZONE 'Asia/Ho_Chi_Minh'))::date::text AS week,
+        SELECT (date_trunc('week', (o."deliveredAt" AT TIME ZONE 'UTC') AT TIME ZONE 'Asia/Ho_Chi_Minh'))::date::text AS week,
                COUNT(*)::int AS delivered,
                COUNT(*) FILTER (WHERE EXISTS (SELECT 1 FROM users u WHERE u.id = o."userId" AND ${SIGNED_IN_ACTIVE_USER_SQL}))::int AS eligible,
                COUNT(*) FILTER (WHERE o."reviewInvitedAt" IS NOT NULL)::int AS invited,
