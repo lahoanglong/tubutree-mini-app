@@ -6,6 +6,7 @@ import { NotificationsService } from '../notifications/notifications.service';
 import { CRON_TZ } from '../../common/cron-tz';
 import { SIGNED_IN_ACTIVE_USER_SQL } from '../../common/real-user';
 import { mergedFamilies } from '../../common/merged-family';
+import { isAllowedByPrefs } from '../notifications/notification-categories';
 import { isPublicProduct } from '../catalog/public-product';
 import { TrackCron } from '../../common/cron-run/track-cron';
 
@@ -254,12 +255,15 @@ export class LifecycleService {
     let cursor: string | undefined;
     let reachedEnd = false;
     for (let page = 0; page < LifecycleService.PRICE_DROP_MAX_PAGES && recipients.length < LifecycleService.PRICE_DROP_MAX_RECIPIENTS; page++) {
-      const items = await this.prisma.wishlist.findMany({
+      // Đọc dư một dòng để biết còn trang sau hay không (trang cuối đúng bằng trần không bị báo nhầm là "còn nữa").
+      const fetched = await this.prisma.wishlist.findMany({
         where: { productId, ...(cursor ? { id: { gt: cursor } } : {}) },
         orderBy: { id: 'asc' },
-        take: LifecycleService.PRICE_DROP_MAX_RECIPIENTS,
+        take: LifecycleService.PRICE_DROP_MAX_RECIPIENTS + 1,
         select: { id: true, userId: true },
       });
+      const hasMore = fetched.length > LifecycleService.PRICE_DROP_MAX_RECIPIENTS;
+      const items = hasMore ? fetched.slice(0, LifecycleService.PRICE_DROP_MAX_RECIPIENTS) : fetched;
       if (items.length === 0) {
         reachedEnd = true;
         break;
@@ -270,16 +274,22 @@ export class LifecycleService {
         items.map((w) => w.userId),
         cooldownMs,
       );
+      // Dòng yêu thích trùng còn ở tài khoản nguồn sau gộp: một khách (id đích) chỉ nhận một tin dù có mặt ở nhiều dòng, kể cả khác trang.
+      const candidates: string[] = [];
       for (const w of items) {
-        if (recipients.length >= LifecycleService.PRICE_DROP_MAX_RECIPIENTS) break;
-        // Dòng yêu thích trùng còn ở tài khoản nguồn sau gộp: một khách (id đích) chỉ nhận một tin dù có mặt ở nhiều dòng, kể cả khác trang.
         const target = owner.get(w.userId) ?? w.userId;
-        if (alertedOwners.has(target) || seenOwners.has(target)) continue;
+        if (alertedOwners.has(target) || seenOwners.has(target) || candidates.includes(target)) continue;
+        candidates.push(target);
+      }
+      // Khách đã tắt khuyến mãi hay bị khoá không có log nào để cooldown thấy, nhưng notify() sẽ bỏ họ: lọc ở đây để họ không chiếm trần người nhận.
+      const allowed = await this.allowedForPriceDrop(candidates);
+      for (const target of candidates) {
+        if (recipients.length >= LifecycleService.PRICE_DROP_MAX_RECIPIENTS) break;
         seenOwners.add(target);
-        recipients.push({ userId: target });
+        if (allowed.has(target)) recipients.push({ userId: target });
       }
       cursor = items[items.length - 1]!.id;
-      if (items.length < LifecycleService.PRICE_DROP_MAX_RECIPIENTS) {
+      if (!hasMore) {
         reachedEnd = true;
         break;
       }
@@ -328,6 +338,16 @@ export class LifecycleService {
       select: { userId: true },
     });
     return { alertedOwners: new Set(logs.map((l) => owner.get(l.userId) ?? l.userId)), owner };
+  }
+
+  /** Trong các id đích, những khách còn nhận tin PRICE_DROP_ALERT (cờ khuyến mãi bật, chưa bị khoá); theo lô một truy vấn. */
+  private async allowedForPriceDrop(userIds: string[]): Promise<Set<string>> {
+    if (userIds.length === 0) return new Set();
+    const users = await this.prisma.user.findMany({
+      where: { id: { in: userIds } },
+      select: { id: true, isBlocked: true, notifyPromo: true },
+    });
+    return new Set(users.filter((u) => isAllowedByPrefs('PRICE_DROP_ALERT', u)).map((u) => u.id));
   }
 
   /** Cửa sổ cooldown báo giảm giá (mili giây) từ `wishlist.price_drop_cooldown_days`; 0 = tắt, giá trị sai rơi về mặc định. */

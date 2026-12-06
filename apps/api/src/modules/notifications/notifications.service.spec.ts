@@ -165,6 +165,30 @@ describe('NotificationsService.notify — tài khoản đã gộp (P-T4-482)', (
     expect(await svc.sendHeldZns('dst', 'ORDER_CONFIRMED', { order_code: 'X1' }, 'zt1', 'X')).toBe('DUPLICATE');
   });
 
+  it('cùng khoá price-drop:p1 cho hai khách khác nhau → hai log; lần gọi thứ hai của u1 bị chặn (khoá không cần mang userId)', async () => {
+    const { prisma, create } = withUsers({ u1: { mergedIntoId: null }, u2: { mergedIntoId: null } });
+    const stored: { userId: string; key: string }[] = [];
+    create.mockImplementation(async ({ data }: { data: { userId: string; payload: { dedupeKey?: string } } }) => {
+      stored.push({ userId: data.userId, key: data.payload.dedupeKey ?? '' });
+      return { id: `log-${stored.length}` };
+    });
+    (prisma as unknown as { notificationLog: Record<string, unknown> }).notificationLog.findFirst = jest.fn(
+      async ({ where }: { where: { userId: string | { in: string[] }; payload: { equals: string } } }) => {
+        const ids = typeof where.userId === 'string' ? [where.userId] : where.userId.in;
+        return stored.find((l) => ids.includes(l.userId) && l.key === where.payload.equals) ?? null;
+      },
+    );
+    Object.assign(prisma as unknown as Record<string, unknown>, {
+      $executeRaw: jest.fn().mockResolvedValue(1),
+      $transaction: jest.fn((fn: (t: unknown) => unknown) => fn(prisma)),
+    });
+    const opts = { dedupeKey: 'price-drop:p1', dedupeWithinMs: 7 * 864e5 };
+    await run(prisma, 'u1', opts);
+    await run(prisma, 'u2', opts);
+    await run(prisma, 'u1', opts);
+    expect(stored.map((l) => l.userId)).toEqual(['u1', 'u2']);
+  });
+
   it('id không gộp: dedupe vẫn tra đúng một id (không IN thừa)', async () => {
     const { prisma } = withUsers({ u1: { mergedIntoId: null } });
     const findFirst = jest.fn().mockResolvedValue({ id: 'old' });
