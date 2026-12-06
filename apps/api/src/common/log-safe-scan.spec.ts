@@ -38,6 +38,11 @@ const FILES = [
   'merchant/merchant.service.ts',
   'groupbuy/groupbuy.service.ts',
   'dealer/dealer.service.ts',
+  'integrations/gomdon/gomdon.client.ts',
+  'integrations/gomdon/gomdon-order.service.ts',
+  'integrations/gomdon/gomdon-reconcile.service.ts',
+  'integrations/gomdon/gomdon-waste-pickup.service.ts',
+  'integrations/gomdon/gomdon-alert.service.ts',
 ];
 
 const RAW = [

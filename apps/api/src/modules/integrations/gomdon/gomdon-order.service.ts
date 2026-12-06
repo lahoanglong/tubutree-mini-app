@@ -1,3 +1,4 @@
+import { safeErrorText } from '../../../common/prisma-log-safe';
 import {
   BadRequestException,
   ConflictException,
@@ -277,7 +278,7 @@ export class GomdonOrderService {
         );
         return null;
       }
-      await this.markNeedsManualCheck(order, `Không rõ Gomdon đã tạo vận đơn chưa: ${err instanceof Error ? err.message : err}`);
+      await this.markNeedsManualCheck(order, `Không rõ Gomdon đã tạo vận đơn chưa: ${safeErrorText(err)}`);
       return null;
     }
 
@@ -341,7 +342,7 @@ export class GomdonOrderService {
   async markFinalPushFailure(orderId: string, lastError: unknown): Promise<void> {
     const order = await this.prisma.order.findUnique({ where: { id: orderId } });
     if (!order || !order.hasRecyclingPickup) return;
-    const reason = lastError instanceof Error ? lastError.message : String(lastError);
+    const reason = safeErrorText(lastError);
 
     if (order.gomdonOrderId || order.gomdonPartnerCode) {
       if (!order.pancakeOrderId && !isDead(order.status)) await this.pancakeOrder.enqueuePush(order.id);
@@ -530,7 +531,7 @@ export class GomdonOrderService {
         await this.alerts.alert(
           order.code,
           `Không huỷ được vận đơn Gomdon ${order.gomdonPartnerCode ?? order.gomdonOrderId ?? ''} cho đơn đã huỷ (${
-            err instanceof Error ? err.message : err
+            safeErrorText(err)
           }) — hệ thống còn tự thử lại; huỷ tay trên Gomdon để bưu tá không tới lấy hàng rồi bấm "Đã xử lý tay".`,
           GOMDON_ALERT_TEMPLATE,
           GOMDON_ALERT_KIND.CANCEL_NEEDED,
@@ -693,7 +694,7 @@ export class GomdonOrderService {
     try {
       res = await this.gomdonClient.cancelOrder(order.gomdonOrderId);
     } catch (err) {
-      throw new ServiceUnavailableException(`Không gọi được Gomdon để huỷ vận đơn: ${err instanceof Error ? err.message : err}`);
+      throw new ServiceUnavailableException(`Không gọi được Gomdon để huỷ vận đơn: ${safeErrorText(err)}`);
     }
     if (!res.ok) throw new BadRequestException(`Gomdon không huỷ được vận đơn: ${res.message ?? 'không rõ lý do'}`);
 
@@ -874,7 +875,7 @@ export class GomdonOrderService {
       // Không ghi được → để job 'failed' (KHÔNG retry: retry sẽ lại thấy CREATING, không tạo trùng,
       // nhưng cũng vô ích). Cron cứu hộ chuyển CREATING quá hạn sang NEEDS_MANUAL_CHECK sau.
       throw new UnrecoverableError(
-        `Không ghi được NEEDS_MANUAL_CHECK cho đơn ${order.code} (${reason}): ${err instanceof Error ? err.message : err}`,
+        `Không ghi được NEEDS_MANUAL_CHECK cho đơn ${order.code} (${reason}): ${safeErrorText(err)}`,
       );
     }
     if (isDead(order.status)) {
@@ -965,7 +966,7 @@ export class GomdonOrderService {
     }
     this.logger.error(
       `ĐÃ TẠO vận đơn Gomdon cho đơn ${order.code} (id=${gomdonId}, mã=${partnerCode}) nhưng KHÔNG GHI ĐƯỢC DB: ${
-        lastErr instanceof Error ? lastErr.message : lastErr
+        safeErrorText(lastErr)
       }`,
     );
     throw new UnrecoverableError(`Không ghi được mã vận đơn Gomdon ${partnerCode} cho đơn ${order.code}`);

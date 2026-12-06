@@ -1,3 +1,4 @@
+import { safeErrorText } from '../../../common/prisma-log-safe';
 import { Injectable, Logger } from '@nestjs/common';
 import { Cron } from '@nestjs/schedule';
 import { InjectQueue } from '@nestjs/bullmq';
@@ -67,7 +68,7 @@ export class GomdonReconcileService {
       try {
         await step();
       } catch (err) {
-        this.logger.error(`Gomdon reconcile (${name}) lỗi: ${err instanceof Error ? err.message : err}`);
+        this.logger.error(`Gomdon reconcile (${name}) lỗi: ${safeErrorText(err)}`);
       }
     }
   }
@@ -92,7 +93,7 @@ export class GomdonReconcileService {
       try {
         await addGomdonJob(this.eventsQueue, GOMDON_JOB_EVENT, { eventId: e.id }, e.id);
       } catch (err) {
-        this.logger.error(`Enqueue lại event Gomdon ${e.id} lỗi: ${err instanceof Error ? err.message : err}`);
+        this.logger.error(`Enqueue lại event Gomdon ${e.id} lỗi: ${safeErrorText(err)}`);
       }
     }
     if (events.length > 0) this.logger.warn(`Enqueue lại ${events.length} webhook Gomdon kẹt.`);
@@ -119,7 +120,7 @@ export class GomdonReconcileService {
       try {
         await this.gomdonOrder.enqueuePush(o.id);
       } catch (err) {
-        this.logger.error(`Enqueue lại vận đơn Gomdon cho đơn ${o.code} lỗi: ${err instanceof Error ? err.message : err}`);
+        this.logger.error(`Enqueue lại vận đơn Gomdon cho đơn ${o.code} lỗi: ${safeErrorText(err)}`);
       }
     }
     if (orders.length > 0) this.logger.warn(`Enqueue lại tạo vận đơn Gomdon cho ${orders.length} đơn thu gom.`);
@@ -148,7 +149,7 @@ export class GomdonReconcileService {
         // pushOrder thấy CREATING → NEEDS_MANUAL_CHECK (không gọi tạo lại) + Pancake + báo CSKH.
         await this.gomdonOrder.enqueuePush(o.id);
       } catch (err) {
-        this.logger.error(`Xử lý CREATING kẹt cho đơn ${o.code} lỗi: ${err instanceof Error ? err.message : err}`);
+        this.logger.error(`Xử lý CREATING kẹt cho đơn ${o.code} lỗi: ${safeErrorText(err)}`);
       }
     }
   }
@@ -193,7 +194,7 @@ export class GomdonReconcileService {
       try {
         await this.gomdonOrder.enqueueCancel(o.id);
       } catch (err) {
-        this.logger.error(`Enqueue huỷ vận đơn Gomdon cho đơn ${o.code} lỗi: ${err instanceof Error ? err.message : err}`);
+        this.logger.error(`Enqueue huỷ vận đơn Gomdon cho đơn ${o.code} lỗi: ${safeErrorText(err)}`);
       }
     }
   }
