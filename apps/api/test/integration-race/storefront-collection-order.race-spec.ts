@@ -60,4 +60,52 @@ describe('StorefrontService — thứ tự bộ sưu tập (real Postgres)', () 
     expect(o).toHaveLength(9);
     expect(new Set(o).size).toBe(9);
   });
+
+  async function templateCategory(tag: string) {
+    const cat = await prisma.category.create({ data: { name: `Mẫu ${tag}`, slug: `itco-cat-${tag}` } });
+    const p = await prisma.product.create({
+      data: {
+        brand: 'IT', slug: `itco-p-${tag}`, name: `Món mẫu ${tag}`, description: 'IT', basePrice: 60_000, categoryIds: [cat.id],
+        variations: { create: { sku: `itco-${tag}`, name: 'M', attributes: {}, retailPrice: 60_000, stock: 5 } },
+      },
+    });
+    return { cat, p };
+  }
+
+  it('C-T-COLLECTION-ORDER-2: applyTemplate song song createCollection trên gian hàng trống (lặp 6 gian hàng): sortOrder luôn khác nhau, mẫu chỉ áp khi bộ còn trống', async () => {
+    const { cat } = await templateCategory(randCode(6).toLowerCase());
+    const shops = await Promise.all(Array.from({ length: 6 }, () => shop(0)));
+    await Promise.all(
+      shops.map(async ({ owner, sf }) => {
+        await Promise.allSettled([
+          svc.applyTemplate(owner.id, cat.id),
+          svc.createCollection(owner.id, { title: 'A' }),
+          svc.createCollection(owner.id, { title: 'B' }),
+        ]);
+        const o = await orders(sf.id);
+        expect(new Set(o).size).toBe(o.length);
+        // mẫu đã áp (còn trống lúc áp) thì nằm ở đầu danh sách: không có bộ nào trước nó
+        const tpl = await prisma.storefrontCollection.findFirst({ where: { storefrontId: sf.id, title: { startsWith: 'Mẫu ' } } });
+        if (tpl) expect(Math.min(...o)).toBe(tpl.sortOrder);
+      }),
+    );
+  });
+
+  it('C-T-COLLECTION-ORDER-2: sắp xếp lại xen xoá + tạo song song (lặp 6 gian hàng): sortOrder khác nhau, không mất bộ nào ngoài bộ bị xoá', async () => {
+    const shops = await Promise.all(Array.from({ length: 6 }, () => shop(6)));
+    await Promise.all(
+      shops.map(async ({ owner, sf }) => {
+        const cols = await prisma.storefrontCollection.findMany({ where: { storefrontId: sf.id }, orderBy: { sortOrder: 'asc' } });
+        await Promise.allSettled([
+          svc.reorderCollections(owner.id, cols.map((c) => c.id).reverse()),
+          svc.deleteCollection(owner.id, cols[2]!.id),
+          svc.createCollection(owner.id, { title: 'N1' }),
+          svc.createCollection(owner.id, { title: 'N2' }),
+        ]);
+        const o = await orders(sf.id);
+        expect(o).toHaveLength(7);
+        expect(new Set(o).size).toBe(7);
+      }),
+    );
+  });
 });

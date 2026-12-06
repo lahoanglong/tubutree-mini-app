@@ -345,16 +345,6 @@ describe('StorefrontService collections', () => {
     expect(prisma.$executeRaw).toHaveBeenCalled();
   });
 
-  it('createCollection: race sortOrder đụng Serializable (P2034) → báo thân thiện, không phải lỗi thô', async () => {
-    const prisma = makePrisma({
-      storefront: { findFirst: jest.fn().mockResolvedValue({ id: 's1', ownerUserId: 'u1' }) },
-      $transaction: jest.fn().mockRejectedValue({ code: 'P2034', message: 'serialization failure' }),
-    });
-    const svc = new StorefrontService(prisma, config, affiliate);
-    await expect(svc.createCollection('u1', { title: 'Skincare' })).rejects.toThrow(
-      'Hệ thống đang bận xử lý, bạn thử lại nhé.',
-    );
-  });
 
   // P0 (docs/2026-09-08-review-progress.md): comboDiscountPct chỉ bị chặn ở DTO (Max 100) —
   // CTV tự đăng ký (POST /affiliate/register không cần duyệt) đặt combo 100% trên gian hàng
@@ -559,12 +549,17 @@ describe('StorefrontService.applyTemplate', () => {
     expect(prisma.storefrontCollection.create).not.toHaveBeenCalled();
   });
 
-  it('race sortOrder đụng Serializable (P2034) → báo thân thiện, không phải lỗi thô', async () => {
+  it('applyTemplate: khoá gian hàng lấy TRƯỚC khi đếm bộ, không Serializable', async () => {
+    const order: string[] = [];
     const prisma = makeTemplatePrisma({
-      $transaction: jest.fn().mockRejectedValue({ code: 'P2034' }),
+      storefrontCollection: { count: jest.fn(async () => { order.push('count'); return 0; }), create: jest.fn(async () => { order.push('create'); return { id: 'c9', title: 'Danh mục' }; }) },
+      storefrontItem: { createMany: jest.fn(async () => { order.push('items'); return { count: 1 }; }) },
+      $executeRaw: jest.fn(async () => { order.push('lock'); return 1; }),
     });
     const svc = new StorefrontService(prisma, config, affiliate);
-    await expect(svc.applyTemplate('u1', 'cat1')).rejects.toBeInstanceOf(BadRequestException);
+    await svc.applyTemplate('u1', 'cat1');
+    expect(order).toEqual(['lock', 'count', 'create', 'items']);
+    expect(prisma.$transaction).not.toHaveBeenCalledWith(expect.any(Function), expect.objectContaining({ isolationLevel: expect.anything() }));
   });
 });
 
