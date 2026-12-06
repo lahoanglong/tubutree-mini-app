@@ -389,6 +389,17 @@ describe('UsersService.requestAccountDeletion', () => {
     expect(notify).not.toHaveBeenCalled();
   });
 
+  it('hợp đồng DTO khách (P-T2-426): phản hồi cho khách không chứa adminNote hay lý do nội bộ của yêu cầu xoá', async () => {
+    const internal = 'NỘI BỘ 0900000000';
+    const existing = { id: 'req0', createdAt: new Date('2026-09-01T00:00:00Z'), status: 'PENDING', adminNote: internal, reason: internal, walletForfeitAmount: 0 };
+    const prisma = makePrisma({ accountDeletionRequest: { findFirst: jest.fn().mockResolvedValue(existing), create: jest.fn() } });
+    const svc = new UsersService(prisma, { notify: jest.fn() } as unknown as NotificationsService);
+    const res = await svc.requestAccountDeletion('u1');
+    expect(JSON.stringify(res)).not.toContain('NỘI BỘ');
+    expect(JSON.stringify(res)).not.toContain('0900000000');
+    expect(Object.keys(res).sort()).toEqual(['alreadyRequested', 'createdAt', 'message']);
+  });
+
   it('không có NotificationsService wiring → vẫn ghi nhận yêu cầu thành công (không throw)', async () => {
     const prisma = makePrisma();
     const svc = new UsersService(prisma); // không truyền notifications (Optional)
