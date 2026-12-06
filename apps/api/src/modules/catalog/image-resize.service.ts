@@ -1,5 +1,5 @@
 import { HttpException, BadRequestException, BadGatewayException, Injectable, Optional, Logger, NotFoundException, PayloadTooLargeException, ServiceUnavailableException } from '@nestjs/common';
-import { createHash } from 'node:crypto';
+import { randomBytes } from 'node:crypto';
 import { promises as fs } from 'node:fs';
 import { request as httpsRequest } from 'node:https';
 import { tmpdir } from 'node:os';
@@ -442,13 +442,14 @@ export class ImageResizeService {
     if ((this.cacheBytes ?? 0) + data.length > this.maxBytes) {
       if (Date.now() - this.lastPrune > PRUNE_MIN_GAP_WHEN_FULL_MS) {
         this.lastPrune = Date.now();
-        await this.prune(true).catch(() => undefined);
+        // Dọn lỗi thì ảnh vẫn được trả (chỉ không vào cache): ghi cảnh báo để biết cache đầy mà không dọn được, đừng nuốt im lặng.
+        await this.prune(true).catch((e: Error) => this.log.warn(`Dọn cache ảnh khi đầy lỗi: ${e.message}`));
       }
       if ((this.cacheBytes ?? 0) + data.length > this.maxBytes) return;
     }
     try {
       await fs.mkdir(join(this.dir, key.slice(0, 2)), { recursive: true });
-      const tmp = `${file}.${createHash('md5').update(String(Math.random())).digest('hex').slice(0, 8)}.tmp`;
+      const tmp = `${file}.${randomBytes(4).toString('hex')}.tmp`;
       await fs.writeFile(tmp, data);
       await fs.rename(tmp, file);
       this.cacheBytes = (this.cacheBytes ?? 0) + data.length;

@@ -414,6 +414,41 @@ describe('ImageResizeService', () => {
     expect(total).toBeLessThanOrEqual(1024 * 1024);
   });
 
+  it('cache đầy mà dọn nhanh lỗi: vẫn trả ảnh (không ghi cache) và ghi cảnh báo, không nuốt im lặng (P-T-407)', async () => {
+    process.env.IMAGE_CACHE_MAX_MB = '1';
+    const sub = join(dir, 'cc');
+    require('node:fs').mkdirSync(sub);
+    for (let i = 0; i < 4; i++) writeFileSync(join(sub, `f${i}`), Buffer.alloc(262_140));
+    const { svc } = make();
+    const warn = jest.spyOn((svc as unknown as { log: { warn: (m: string) => void } }).log, 'warn').mockImplementation(() => undefined);
+    const realPrune = svc.prune.bind(svc);
+    jest.spyOn(svc, 'prune').mockImplementation(async (low?: boolean) => {
+      if (low) throw new Error('EACCES: permission denied, unlink');
+      return realPrune(low);
+    });
+    const out = await svc.get('/public-image/product/w9/0', 960, 'jpeg');
+    expect(out.data.length).toBeGreaterThan(0);
+    expect(warn.mock.calls.map((c) => String(c[0])).some((m) => m.includes('Dọn cache ảnh khi đầy lỗi') && m.includes('EACCES'))).toBe(true);
+  });
+
+  it('tên tệp tạm khi ghi cache không dựa Math.random: Math.random cố định vẫn ra tên khác nhau (P-T-407)', async () => {
+    jest.spyOn(Math, 'random').mockReturnValue(0.5);
+    const names: string[] = [];
+    const realWrite = require('node:fs').promises.writeFile;
+    jest.spyOn(require('node:fs').promises, 'writeFile').mockImplementation(async (...args: unknown[]) => {
+      names.push(String(args[0]));
+      return realWrite(...args);
+    });
+    const { svc } = make();
+    await svc.get('/public-image/product/t1/0', 960, 'jpeg');
+    await svc.get('/public-image/product/t2/0', 640, 'jpeg');
+    const tmps = names.filter((n) => n.endsWith('.tmp')).map((n) => n.split('.').slice(-2)[0]);
+    expect(tmps).toHaveLength(2);
+    expect(new Set(tmps).size).toBe(2);
+    expect(tmps.every((t) => /^[0-9a-f]{8}$/.test(t!))).toBe(true);
+    jest.restoreAllMocks();
+  });
+
   it('prune: khi vượt trần dọn xuống còn tối đa 80% trần', async () => {
     process.env.IMAGE_CACHE_MAX_MB = '1';
     const { svc } = make();
