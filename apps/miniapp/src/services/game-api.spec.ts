@@ -35,25 +35,21 @@ describe('unlockPlot — mở lô đất', () => {
   });
 });
 
-describe('spin và buyStreakFreeze — Idempotency-Key mỗi lần bấm', () => {
-  const keyOf = (i: number) => (post.mock.calls[i]![2] as { headers: Record<string, string> }).headers['Idempotency-Key']!;
-
-  it('spin gửi khoá hợp lệ (8-128 ký tự chữ, số, _ -) ở header, không body', async () => {
-    await spin();
-    expect(post).toHaveBeenCalledWith('/game/spin', undefined, { headers: { 'Idempotency-Key': expect.stringMatching(/^[A-Za-z0-9_-]{8,128}$/) } });
+describe('spin và buyStreakFreeze — Idempotency-Key do nơi gọi giữ', () => {
+  it('spin gửi đúng khoá truyền vào ở header, không body', async () => {
+    await spin('spin-key-0001');
+    expect(post).toHaveBeenCalledWith('/game/spin', undefined, { headers: { 'Idempotency-Key': 'spin-key-0001' } });
   });
 
-  it('hai lần bấm là hai khoá khác nhau (không dùng lại khoá của lượt trước)', async () => {
-    await spin();
-    await spin();
-    expect(keyOf(0)).not.toBe(keyOf(1));
+  it('buyStreakFreeze gửi đúng khoá truyền vào ở header, không body', async () => {
+    await buyStreakFreeze('freeze-key-0001');
+    expect(post).toHaveBeenCalledWith('/game/streak-freeze/buy', undefined, { headers: { 'Idempotency-Key': 'freeze-key-0001' } });
   });
 
-  it('buyStreakFreeze cũng gửi khoá hợp lệ, mỗi lần bấm một khoá', async () => {
-    await buyStreakFreeze();
-    await buyStreakFreeze();
-    expect(post.mock.calls[0]![0]).toBe('/game/streak-freeze/buy');
-    expect(keyOf(0)).toMatch(/^[A-Za-z0-9_-]{8,128}$/);
-    expect(keyOf(0)).not.toBe(keyOf(1));
+  it('hai lần gọi cùng khoá gửi cùng khoá (không tự sinh khoá mới trong lần gọi)', async () => {
+    await spin('same-key-0001');
+    await spin('same-key-0001');
+    const keys = post.mock.calls.map((c) => (c[2] as { headers: Record<string, string> }).headers['Idempotency-Key']);
+    expect(keys).toEqual(['same-key-0001', 'same-key-0001']);
   });
 });

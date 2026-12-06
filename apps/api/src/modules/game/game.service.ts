@@ -208,6 +208,12 @@ export class GameService {
   async spin(userId: string, idempotencyKey?: string) {
     // Idempotency-Key TUỲ CHỌN: không gửi thì giữ hành vi cũ; gửi lại cùng khoá trả đúng lượt cũ, không trừ thêm, không quay thêm.
     const key = parseTreeBuyKey(idempotencyKey);
+    // Gửi lại cùng khoá phải trả kết quả cũ kể cả khi cấu hình giải đã đổi/gỡ sau lượt đầu: tra TRƯỚC mọi kiểm cấu hình. Kết quả đã lưu không đổi
+    // nên đọc không khoá an toàn; lượt song song cùng khoá vẫn được chốt lại dưới khoá dòng user trong giao dịch bên dưới.
+    if (key) {
+      const prior = await this.prisma.gameActionKey.findUnique({ where: { userId_action_key: { userId, action: 'spin', key } }, select: { result: true } });
+      if (prior) return prior.result as unknown as SpinOutcome;
+    }
     if (!this.loyalty) throw new Error('GameService.spin cần LoyaltyService để đọc điểm đang khoá');
     const loyalty = this.loyalty;
     const cost = await this.config.get<number>('game.spin_buy_cost_points', 10_000);

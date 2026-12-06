@@ -291,8 +291,25 @@ describe('GameService.spin', () => {
       jest.spyOn(Math, 'random').mockReturnValue(0.9);
       await spinWith(prisma, loyaltyWithExpiry().loyalty).spin('u1', KEY);
       await spinWith(prisma, loyaltyWithExpiry().loyalty).spin('u2', KEY);
-      expect(gameActionKey.findUnique.mock.calls.map((c) => c[0].where.userId_action_key.userId)).toEqual(['u1', 'u2']);
+      // Mỗi lượt tra hai lần (trước giao dịch và dưới khoá dòng user), luôn theo đúng người gọi: người sau không bao giờ nhận kết quả của người trước.
+      expect(gameActionKey.findUnique.mock.calls.map((c) => c[0].where.userId_action_key.userId)).toEqual(['u1', 'u1', 'u2', 'u2']);
       expect(prisma.gameSpin.create).toHaveBeenCalledTimes(2);
+    });
+
+    it('khoá đã dùng + giải đã bị gỡ khỏi cấu hình sau đó: gửi lại cùng khoá vẫn trả kết quả cũ (tra khoá TRƯỚC kiểm "Vòng quay chưa cấu hình")', async () => {
+      const { prisma } = keyed();
+      jest.spyOn(Math, 'random').mockReturnValue(0.1);
+      const first = await spinWith(prisma, loyaltyWithExpiry().loyalty).spin('u1', KEY);
+      (prisma.user.updateMany as jest.Mock).mockClear();
+      const again = await spinWith(prisma, loyaltyWithExpiry().loyalty, { 'game.spin_prizes': [] }).spin('u1', KEY);
+      expect(again).toEqual(first);
+      expect(prisma.user.updateMany).not.toHaveBeenCalled();
+    });
+
+    it('khoá chưa dùng + chưa cấu hình giải: vẫn 400 "Vòng quay chưa cấu hình", không trừ gì', async () => {
+      const { prisma } = keyed();
+      await expect(spinWith(prisma, loyaltyWithExpiry().loyalty, { 'game.spin_prizes': [] }).spin('u1', KEY)).rejects.toThrow('Vòng quay chưa cấu hình');
+      expect(prisma.user.updateMany).not.toHaveBeenCalled();
     });
 
     it('KHÔNG gửi khoá: hành vi cũ, không đụng bảng khoá', async () => {
