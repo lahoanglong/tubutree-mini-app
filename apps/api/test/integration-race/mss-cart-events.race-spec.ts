@@ -6,6 +6,7 @@ import { MssClient } from '../../src/modules/integrations/mss/mss.client';
 import type { MssHealthService } from '../../src/modules/integrations/mss/mss-health.service';
 import { MssCartEventRecorder } from '../../src/modules/integrations/mss/mss-cart-event.recorder';
 import { MssCartEventSender } from '../../src/modules/integrations/mss/mss-cart-event.sender';
+import { MSS_CART_SEND_BATCH } from '../../src/modules/integrations/mss/mss-cart-event-types';
 import { AccountDeletionService } from '../../src/modules/users/account-deletion.service';
 import { UsersService } from '../../src/modules/users/users.service';
 import { SystemConfigService } from '../../src/modules/system-config/system-config.service';
@@ -183,6 +184,48 @@ describe('MSS cart events (real Postgres)', () => {
     await seed(1, 'REJECTED', null);
     await seed(2, 'ACCEPTED', 'suppressed');
     expect(await remind(c)).toBe('recorded');
+  });
+
+  it('claim() nhận ĐÚNG MSS_CART_SEND_BATCH dòng dù có nhiều hơn (planner bị ép nested loop như restock-claim-cap)', async () => {
+    const u = await createUser(prisma, {});
+    userIds.push(u.id);
+    const cart = await prisma.cart.create({ data: { userId: u.id } });
+    const due = new Date(Date.now() - HOUR);
+    const total = MSS_CART_SEND_BATCH + 10;
+    await prisma.mssCartEvent.createMany({
+      data: Array.from({ length: total }, (_, i) => ({
+        eventId: `01CAP${randCode(20).toUpperCase()}`,
+        type: 'cart.abandoned',
+        userId: u.id,
+        cartId: cart.id,
+        cartRef: `c_cap_${randCode(12)}`,
+        cartUpdatedAt: new Date(Date.now() - 3 * HOUR),
+        occurredAt: new Date(Date.now() - 2 * HOUR),
+        body: '{}',
+        bodySha256: '0'.repeat(64),
+        status: 'PENDING',
+        nextAttemptAt: new Date(due.getTime() + i),
+        expiresAt: new Date(Date.now() + 40 * HOUR),
+      })),
+    });
+    // PrismaService giả chỉ đổi $queryRaw: đặt cờ planner (SET LOCAL, sống trong transaction này) rồi chạy đúng câu lệnh của claim().
+    const forced = {
+      $queryRaw: (strings: TemplateStringsArray, ...values: unknown[]) =>
+        prisma.$transaction(async (tx) => {
+          await tx.$executeRawUnsafe('SET LOCAL enable_hashjoin = off');
+          await tx.$executeRawUnsafe('SET LOCAL enable_material = off');
+          await tx.$executeRawUnsafe('SET LOCAL enable_hashagg = off');
+          await tx.$executeRawUnsafe('SET LOCAL enable_mergejoin = off');
+          await tx.$executeRawUnsafe('SET LOCAL enable_sort = off');
+          return tx.$queryRaw(strings, ...values);
+        }),
+    } as unknown as PrismaService;
+    const forcedSender = new MssCartEventSender(forced, new MssClient(() => env, fetchFake as never), health);
+    const claimed = await forcedSender.claim(new Date());
+    expect(claimed).toHaveLength(MSS_CART_SEND_BATCH);
+    const sending = await prisma.mssCartEvent.count({ where: { userId: u.id, status: 'SENDING' } });
+    expect(sending).toBe(MSS_CART_SEND_BATCH);
+    expect(await prisma.mssCartEvent.count({ where: { userId: u.id, status: 'PENDING' } })).toBe(total - MSS_CART_SEND_BATCH);
   });
 
   it('hai lượt gửi chồng nhau: SKIP LOCKED, đúng MỘT POST /cart-events, dòng ACCEPTED với kết quả MSS', async () => {

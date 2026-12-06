@@ -206,7 +206,7 @@ export class RestockAlertsDispatcher {
            AND EXISTS (SELECT 1 FROM "variations" v WHERE v."id" = ${variationId} AND v."stock" > 0)
         RETURNING ra."id", ra."userId", ra."roundId"`;
       if (claimed.length <= limit) return claimed;
-      // Phòng thủ: không bao giờ giữ quá trần tin gửi mỗi lượt; phần dư trả về chờ ngay trong giao dịch này.
+      // Lưới an toàn, không phải đường thường: CTE MATERIALIZED ở trên đã chặn trần nên nhánh này không chạy; nếu planner/phiên bản Postgres làm nó chạy thì không bao giờ giữ quá trần tin gửi mỗi lượt, phần dư trả về chờ ngay trong giao dịch này.
       const kept = claimed.slice(0, limit);
       const extra = claimed.slice(limit).map((a) => a.id);
       this.logger.warn(`claim báo hàng nhận ${claimed.length} dòng, trần ${limit}: trả ${extra.length} dòng dư về chờ.`);
