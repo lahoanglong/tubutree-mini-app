@@ -57,6 +57,7 @@ export const MOVED_TABLES: readonly MovedTable[] = [
   },
   byUser('subscription_boxes', 'Hộp định kỳ'),
   byUser('subscriptions', 'Gói định kỳ'),
+  // Chuyển cả dòng đã báo (roundId về NULL để cron cứu dòng không báo lại), dòng chờ trùng biến thể với dòng chờ của đích thì bỏ (xem account-merge-core).
   byUser('restock_alerts', 'Báo có hàng'),
   byUser('payouts', 'Lệnh rút tiền'),
   byUser('loyalty_check_ins', 'Ngày điểm danh'),

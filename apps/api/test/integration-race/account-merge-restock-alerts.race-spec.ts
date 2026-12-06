@@ -2,6 +2,9 @@ import { Test, type TestingModule } from '@nestjs/testing';
 import { PrismaModule } from '../../src/prisma/prisma.module';
 import { PrismaService } from '../../src/prisma/prisma.service';
 import { moveAccountRows } from '../../src/modules/auth/account-merge-core';
+import { RestockAlertsDispatcher } from '../../src/modules/restock-alerts/restock-alerts.dispatcher';
+import type { RestockAlertsService } from '../../src/modules/restock-alerts/restock-alerts.service';
+import type { NotificationsService } from '../../src/modules/notifications/notifications.service';
 import { createUser, deleteItData, randCode, warmPool } from './helpers';
 
 /**
@@ -123,4 +126,29 @@ describe('Gộp tài khoản: restock_alerts (real Postgres)', () => {
     expect(await rows(t.id)).toHaveLength(1);
     expect(await rows(g.id)).toEqual([]);
   });
+
+  it('dòng ĐÃ BÁO mang roundId của nguồn: sau gộp roundId về NULL, cron cứu dòng (recoverStale) KHÔNG báo lại khách (tin nằm ở nhật ký của nguồn)', async () => {
+    const [v] = await variations(1);
+    await prisma.variation.update({ where: { id: v! }, data: { stock: 5 } });
+    const g = await user();
+    const t = await user();
+    const claimedAt = new Date(Date.now() - 60 * 60_000); // nhận cách đây 1 giờ: quá RESTOCK_STALE_CLAIM_MS (10 phút), còn trong cửa sổ cứu
+    const sent = await prisma.restockAlert.create({ data: { userId: g.id, variationId: v!, notifiedAt: claimedAt, roundId: `it-round-${randCode(6)}` } });
+    // Khách đã nhận tin này ở tài khoản NGUỒN (khoá chống trùng restock:<id> nằm ở nhật ký của nguồn).
+    await prisma.notificationLog.create({
+      data: { userId: g.id, templateCode: 'RESTOCK_AVAILABLE', channel: 'INAPP', payload: { body: 'Hàng đã về', data: {}, dedupeKey: `restock:${sent.id}` }, status: 'SENT' },
+    });
+    await merge(g.id, t.id);
+    const moved = await prisma.restockAlert.findUniqueOrThrow({ where: { id: sent.id } });
+    expect(moved.userId).toBe(t.id);
+    expect(moved.notifiedAt).not.toBeNull(); // vẫn là dòng đã báo
+    expect(moved.roundId).toBeNull();
+
+    const notifySafe = jest.fn().mockResolvedValue(true);
+    const dispatcher = new RestockAlertsDispatcher(prisma, {} as RestockAlertsService, { notifySafe, notify: notifySafe } as unknown as NotificationsService);
+    await dispatcher.dispatchRun(new Date(), 50);
+    const toTarget = notifySafe.mock.calls.filter((c) => c[0] === t.id);
+    expect(toTarget).toEqual([]); // không gửi lại tin cho đích
+  });
 });
+

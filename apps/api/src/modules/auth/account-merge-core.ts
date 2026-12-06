@@ -257,8 +257,15 @@ export async function moveAccountRows(tx: Tx, gid: string, tid: string): Promise
   // Báo có hàng: khoá duy nhất MỘT PHẦN (userId, variationId) WHERE notifiedAt IS NULL (một đăng ký đang chờ cho mỗi khách và biến thể). Dòng đã báo
   // (notifiedAt có giá trị) không vướng khoá nên chuyển hết; dòng đang chờ chuyển khi đích chưa có dòng chờ cùng biến thể. Dòng chờ còn lại của nguồn
   // là bản trùng của dòng đích: bỏ đi, nếu để lại thì cron báo hàng gửi tin vào tài khoản đã gộp và khách không nhận.
+  // Khoá advisory theo khách cùng khoá với RestockAlertsService.subscribe (restock-sub:<userId>), lấy theo thứ tự id để hai lượt gộp ngược chiều không
+  // chờ nhau: một lượt đăng ký song song không chen vào giữa lúc kiểm dòng chờ của đích và lúc chuyển (khoá duy nhất một phần vẫn là chốt cuối).
+  for (const id of [gid, tid].sort()) await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`restock-sub:${id}`}))`;
+  // Dòng ĐÃ BÁO chuyển sang đích với roundId = NULL: nhật ký tin (notification_logs, dedupeKey restock:<id>) ở lại tài khoản nguồn, nên dòng mang
+  // roundId ở đích bị recoverStale coi là "đã nhận mà chưa gửi" và báo lại khách một lần nữa. Dòng chờ không có roundId nên không đổi.
+  // Số đăng ký chờ của đích có thể vượt RESTOCK_MAX_PENDING_PER_USER (20) sau gộp: chấp nhận (chỉ chặn đăng ký MỚI, không xoá đăng ký có sẵn của khách).
   await tx.$executeRaw`
-    UPDATE "restock_alerts" g SET "userId" = ${tid} WHERE g."userId" = ${gid}
+    UPDATE "restock_alerts" g SET "userId" = ${tid}, "roundId" = CASE WHEN g."notifiedAt" IS NOT NULL THEN NULL ELSE g."roundId" END
+     WHERE g."userId" = ${gid}
        AND (g."notifiedAt" IS NOT NULL
             OR NOT EXISTS (SELECT 1 FROM "restock_alerts" t
                             WHERE t."userId" = ${tid} AND t."variationId" = g."variationId" AND t."notifiedAt" IS NULL))`;
