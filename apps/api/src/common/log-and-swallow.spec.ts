@@ -27,4 +27,10 @@ describe('logAndSwallow', () => {
     await logAndSwallow(logger, 'Ghi', 'u=1', Promise.reject(err));
     expect(String(warn.mock.calls[0]![0])).not.toContain('0912345678');
   });
+
+  it('việc phụ của game (đã gộp từ bestEffort): ngữ cảnh user=<id>, đúng chuỗi log cũ', async () => {
+    await expect(logAndSwallow(logger, 'Góp hồ cộng đồng', 'user=u1', Promise.reject(new Error('redis down')))).resolves.toBeUndefined();
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect(warn.mock.calls[0]![0]).toBe('Góp hồ cộng đồng lỗi (user=u1): redis down');
+  });
 });

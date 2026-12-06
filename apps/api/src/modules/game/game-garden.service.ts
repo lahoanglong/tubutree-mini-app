@@ -4,7 +4,7 @@ import { randomUUID } from 'node:crypto';
 import { PrismaService } from '../../prisma/prisma.service';
 import { SystemConfigService } from '../system-config/system-config.service';
 import { GameCommunityService } from './game-community.service';
-import { bestEffort } from './game-best-effort';
+import { logAndSwallow } from '../../common/log-and-swallow';
 import { GameCollectionService } from './game-collection.service';
 import { CommunityFeedService } from '../feed/community-feed.service';
 import {
@@ -299,13 +299,13 @@ export class GameGardenService {
     // Phase 3: thu hoạch → sưu tập 1 loài. Lỗi sưu tập không chặn thu hoạch (ngoài tx, best-effort).
     let species: { name: string; emoji: string; rarity: string; ecoFact: string | null } | undefined;
     if (harvested && this.collection) {
-      const got = (await bestEffort(this.logger, 'Sưu tập loài khi thu hoạch', userId, this.collection.collectOnHarvest(userId))) ?? null;
+      const got = (await logAndSwallow(this.logger, 'Sưu tập loài khi thu hoạch', `user=${userId}`, this.collection.collectOnHarvest(userId))) ?? null;
       if (got) species = { name: got.name, emoji: got.emoji, rarity: got.rarity, ecoFact: got.ecoFact };
     }
 
     // Phase 2: thu hoạch → 💧 đã nuôi cây góp vào hồ cộng đồng. Lỗi góp hồ không chặn thu hoạch.
     if (harvested && this.community) {
-      await bestEffort(this.logger, 'Góp hồ cộng đồng', userId, this.community.contribute(userId, harvestCount * target));
+      await logAndSwallow(this.logger, 'Góp hồ cộng đồng', `user=${userId}`, this.community.contribute(userId, harvestCount * target));
     }
 
     const reward: {

@@ -1,5 +1,5 @@
 import { BadRequestException, Injectable, Logger } from '@nestjs/common';
-import { bestEffort } from './game-best-effort';
+import { logAndSwallow } from '../../common/log-and-swallow';
 import { PrismaService } from '../../prisma/prisma.service';
 import { SystemConfigService } from '../system-config/system-config.service';
 import { SeasonPassService } from './season-pass.service';
@@ -59,7 +59,7 @@ export class GameEconomyService {
         await clampTankKeepingOverflow(this.prisma, userId, tankCap, seeds);
 
         // Hook Season Pass: cộng XP chặng mùa (side-effect an toàn, không ảnh hưởng streak math).
-        await bestEffort(this.logger, 'Cộng XP Season Pass khi điểm danh', userId, this.seasonPass.addXp(userId, await this.config.get<number>('seasonpass.checkin_xp', 10)));
+        await logAndSwallow(this.logger, 'Cộng XP Season Pass khi điểm danh', `user=${userId}`, this.seasonPass.addXp(userId, await this.config.get<number>('seasonpass.checkin_xp', 10)));
 
         const after = await this.prisma.gameProfile.findUnique({ where: { userId }, select: { totalSeeds: true } });
         const totalSeeds = after?.totalSeeds ?? Math.min(tankCap, p.totalSeeds + seeds);
