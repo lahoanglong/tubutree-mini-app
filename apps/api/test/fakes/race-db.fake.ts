@@ -121,7 +121,7 @@ export class RaceDb {
 
   seed(table: string, rows: Row[]): void {
     for (const r of rows) {
-      const row = { id: r.id ?? `${table}-${++this.seq}`, ...clone(r) };
+      const row: Row = { id: r.id ?? `${table}-${++this.seq}`, ...clone(r) };
       if (table === 'pointsTransaction' && row.createdAt === undefined) row.createdAt = new Date(this.seq);
       this.committed.get(table)!.set(row.id, row);
     }
