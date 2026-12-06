@@ -1,5 +1,6 @@
 import { PrismaService } from '../../src/prisma/prisma.service';
 import { MerchantService } from '../../src/modules/merchant/merchant.service';
+import { StorefrontService } from '../../src/modules/storefront/storefront.service';
 import type { OrderStatusService } from '../../src/modules/orders/order-status.service';
 import type { NotificationsService } from '../../src/modules/notifications/notifications.service';
 import { createUser, randCode, warmPool } from './helpers';
@@ -11,6 +12,7 @@ import { createUser, randCode, warmPool } from './helpers';
 describe('Merchant listMyProducts — món Tubu bán lại (real Postgres)', () => {
   let prisma: PrismaService;
   let merchant: MerchantService;
+  let storefront: StorefrontService;
 
   beforeAll(async () => {
     prisma = new PrismaService();
@@ -18,6 +20,7 @@ describe('Merchant listMyProducts — món Tubu bán lại (real Postgres)', () 
     await warmPool(prisma);
     const notifications = { notify: jest.fn(), notifySafe: jest.fn() } as unknown as NotificationsService;
     merchant = new MerchantService(prisma, {} as OrderStatusService, notifications);
+    storefront = new StorefrontService(prisma, {} as never, {} as never);
   });
 
   afterAll(async () => {
@@ -142,5 +145,41 @@ describe('Merchant listMyProducts — món Tubu bán lại (real Postgres)', () 
     }
     expect(new Set(seen).size).toBe(25);
     expect(seen).toEqual(Array.from({ length: 25 }, (_, i) => `itop-${tag}-${String(24 - i).padStart(2, '0')}`));
+  });
+
+  it('addItem (CTV/storefront) trộn với addResellProduct: bộ 97 món, 6 lệnh song song: đúng 100, 3 lệnh bị từ chối', async () => {
+    const owner = await createUser(prisma, { role: 'DEALER' });
+    const tag = randCode(6).toLowerCase();
+    await merchant.listMyProducts(owner.id);
+    const store = await prisma.storefront.findFirstOrThrow({ where: { ownerUserId: owner.id }, include: { collections: true } });
+    const col = store.collections[0]!;
+    const filler = await Promise.all(Array.from({ length: 97 }, (_, i) => tubuProduct(`${tag}m${i}`)));
+    await prisma.storefrontItem.createMany({ data: filler.map((p, i) => ({ collectionId: col.id, productId: p.id, sortOrder: i })) });
+    const extra = await Promise.all(Array.from({ length: 6 }, (_, i) => tubuProduct(`${tag}n${i}`)));
+    const settled = await Promise.allSettled(
+      extra.map((p, i) => (i % 2 === 0 ? storefront.addItem(owner.id, col.id, { productId: p.id }) : merchant.addResellProduct(owner.id, p.id, col.id))),
+    );
+    expect(settled.filter((r) => r.status === 'fulfilled')).toHaveLength(3);
+    expect(await prisma.storefrontItem.count({ where: { collectionId: col.id } })).toBe(100);
+    const orders = (await prisma.storefrontItem.findMany({ where: { collectionId: col.id }, select: { sortOrder: true } })).map((r) => r.sortOrder);
+    expect(new Set(orders).size).toBe(100);
+  });
+
+  it('addItem trộn với addResellProduct, bộ còn nhiều chỗ (90 món): 6 lệnh song song đều thành công, không trùng sortOrder (không bị đẩy lỗi "đang bận")', async () => {
+    const owner = await createUser(prisma, { role: 'DEALER' });
+    const tag = randCode(6).toLowerCase();
+    await merchant.listMyProducts(owner.id);
+    const store = await prisma.storefront.findFirstOrThrow({ where: { ownerUserId: owner.id }, include: { collections: true } });
+    const col = store.collections[0]!;
+    const filler = await Promise.all(Array.from({ length: 90 }, (_, i) => tubuProduct(`${tag}p${i}`)));
+    await prisma.storefrontItem.createMany({ data: filler.map((p, i) => ({ collectionId: col.id, productId: p.id, sortOrder: i })) });
+    const extra = await Promise.all(Array.from({ length: 6 }, (_, i) => tubuProduct(`${tag}q${i}`)));
+    const settled = await Promise.allSettled(
+      extra.map((p, i) => (i % 2 === 0 ? storefront.addItem(owner.id, col.id, { productId: p.id }) : merchant.addResellProduct(owner.id, p.id, col.id))),
+    );
+    expect(settled.map((r) => r.status)).toEqual(Array(6).fill('fulfilled'));
+    const orders = (await prisma.storefrontItem.findMany({ where: { collectionId: col.id }, select: { sortOrder: true } })).map((r) => r.sortOrder);
+    expect(orders).toHaveLength(96);
+    expect(new Set(orders).size).toBe(96);
   });
 });

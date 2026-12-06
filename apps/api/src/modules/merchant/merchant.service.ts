@@ -696,12 +696,15 @@ export class MerchantService {
     // sản phẩm vẫn được tạo (khách thêm tay vào bộ khác sau). Cùng khoá với đường thêm tay để không vượt trần khi hai lệnh chạy cùng lúc.
     const defaultCollection = store.collections.find((c) => c.kind !== 'COMBO');
     if (defaultCollection) {
-      await this.prisma.$transaction(async (tx) => {
-        await lockCollection(tx, defaultCollection.id);
-        const count = await tx.storefrontItem.count({ where: { collectionId: defaultCollection.id } });
-        if (count >= MAX_ITEMS_PER_COLLECTION) return;
-        await tx.storefrontItem.create({ data: { collectionId: defaultCollection.id, productId: product.id, sortOrder: count } });
-      });
+      // Gắn mặc định là việc phụ: lỗi ở đây (kết nối, khoá) không được làm mất sản phẩm đã tạo; ghi cảnh báo, khách thêm tay vào bộ sau.
+      await this.prisma
+        .$transaction(async (tx) => {
+          await lockCollection(tx, defaultCollection.id);
+          const count = await tx.storefrontItem.count({ where: { collectionId: defaultCollection.id } });
+          if (count >= MAX_ITEMS_PER_COLLECTION) return;
+          await tx.storefrontItem.create({ data: { collectionId: defaultCollection.id, productId: product.id, sortOrder: count } });
+        })
+        .catch((e) => this.logger.warn(`Tự gắn sản phẩm đối tác ${product.id} vào bộ sưu tập lỗi (${e instanceof Error ? e.name : 'unknown'}; không in nội dung lỗi vì có thể mang giá trị cột).`));
     }
 
     return product;

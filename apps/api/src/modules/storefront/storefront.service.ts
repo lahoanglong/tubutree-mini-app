@@ -657,9 +657,10 @@ export class StorefrontService {
       }
     }
     try {
-      // count() rồi create() không atomic — 2 request thêm item đồng thời vào CÙNG collection
-      // (2 tab) có thể cùng đọc count=N rồi cùng tạo sortOrder=N → 2 item trùng sortOrder.
-      // Serializable buộc 1 trong 2 tx fail (P2034) thay vì âm thầm trùng (mirror createCollection).
+      // count() rồi create() không atomic — 2 request thêm item đồng thời vào CÙNG collection (2 tab) có thể cùng đọc count=N rồi
+      // cùng tạo sortOrder=N. Khoá advisory theo bộ sưu tập (cùng khoá với đường bán lại và tạo món) xếp hai lệnh lần lượt. KHÔNG dùng
+      // Serializable: snapshot của nó chụp ở câu đọc đầu, trước khi chờ khoá xong, nên lệnh sau đọc count cũ và khoá vô tác dụng.
+      // READ COMMITTED: count chạy sau khi lấy khoá nên thấy dòng của lệnh trước. P2034 (nếu còn) vẫn báo "đang bận".
       return await this.prisma.$transaction(
         async (tx) => {
           await lockCollection(tx, collectionId);
@@ -688,7 +689,6 @@ export class StorefrontService {
             },
           });
         },
-        { isolationLevel: 'Serializable' },
       );
     } catch (err) {
       if (typeof err === 'object' && err !== null && (err as { code?: string }).code === 'P2034') {
