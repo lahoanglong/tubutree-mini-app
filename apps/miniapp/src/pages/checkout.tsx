@@ -228,6 +228,10 @@ export default function CheckoutPage() {
     draftRef.current = draft;
     if (!draft) return;
     if (draft.note) setNote(draft.note);
+    if (draft.giftWrap) setGiftWrap(true);
+    if (draft.giftMessage) setGiftMessage(draft.giftMessage);
+    if (draft.wantInvoice) setWantInvoice(true);
+    if (draft.invoice) setInvoice(draft.invoice);
     const restored = addresses.data ? draftAddressId(draft, addresses.data) : null;
     if (restored) setAddressId(restored);
   }, [userId]);
@@ -259,7 +263,8 @@ export default function CheckoutPage() {
   // Số nhận hàng của địa chỉ đang chọn: ô Zalo dùng nó khi tài khoản chưa có số, và hiện công tắc người nhận khi nó khác số tài khoản.
   const zalo = useOrderZaloConsent(addresses.data?.find((a) => a.id === addressId) ?? null);
   // Mọi lối "về giỏ hàng" của màn này (sửa món, giá đổi) ghi lại lựa chọn đang có để lúc quay lại không phải chọn lại.
-  const keepChoices = () => saveCheckoutDraft(tabStorage(), userId, { addressId, note }, Date.now());
+  // Gồm lời chúc gói quà và tick + 4 ô hoá đơn VAT (gõ tay dễ mất); KHÔNG gồm SĐT/địa chỉ giao (chỉ id địa chỉ) hay cách trả tiền.
+  const keepChoices = () => saveCheckoutDraft(tabStorage(), userId, { addressId, note, giftWrap, giftMessage, wantInvoice, invoice }, Date.now());
 
   // Checkout TẬP CON: itemIds do trang Giỏ / "Mua ngay" truyền qua navigation state.
   // Zalo Mini App có thể tải lại trang (back-forward, khôi phục phiên, deep link) — state mất
