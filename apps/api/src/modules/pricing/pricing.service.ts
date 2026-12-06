@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { floorMoneyByRate } from '../../common/money-rate';
 import type { PrismaService } from '../../prisma/prisma.service';
 import { SystemConfigService } from '../system-config/system-config.service';
 import { isRealUser } from '../../common/real-user';
@@ -74,7 +75,7 @@ export async function tierDiscountPctOf(prisma: Pick<PrismaService, 'membershipT
 /** Giảm theo hạng trên phần hàng còn lại sau combo và mã; làm tròn XUỐNG, không âm. Giỏ và checkout cùng dùng hàm này. */
 export function calcTierDiscount(goodsValue: number, discountPct: number): number {
   if (discountPct <= 0 || goodsValue <= 0) return 0;
-  return Math.floor(goodsValue * discountPct);
+  return floorMoneyByRate(goodsValue, discountPct);
 }
 
 /**
@@ -106,7 +107,7 @@ export class PricingService {
   /** Số VND tối đa có thể trừ bằng điểm cho 1 đơn. */
   async calcMaxRedeemableValue(orderValue: number): Promise<number> {
     const maxPct = await this.config.get<number>('loyalty.max_redeem_pct', 0.2);
-    return Math.floor(orderValue * maxPct);
+    return floorMoneyByRate(orderValue, maxPct);
   }
 
   /** Tỉ lệ của trần giảm gộp voucher + Điểm Xanh (redeem-cap.ts). */
