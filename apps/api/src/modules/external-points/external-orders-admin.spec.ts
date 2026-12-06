@@ -1,6 +1,7 @@
 import 'reflect-metadata';
 import { METHOD_METADATA, PATH_METADATA } from '@nestjs/common/constants';
-import { RequestMethod, NotFoundException } from '@nestjs/common';
+import { Logger, RequestMethod, NotFoundException } from '@nestjs/common';
+import { resetWarnThrottleForTest } from '../../common/warn-throttled';
 import { plainToInstance } from 'class-transformer';
 import { validateSync } from 'class-validator';
 import { ROLES_KEY } from '../../common/decorators/roles.decorator';
@@ -171,5 +172,22 @@ describe('ExternalOrdersAdminService.sources', () => {
     t.prisma.externalOrder.groupBy.mockResolvedValue([group('-4|lazada|-4', 'UNKNOWN', 1)]);
     const { sources } = await t.service.sources();
     expect(sources[0]).toMatchObject({ currentKind: 'MARKETPLACE', currentChannel: 'lazada' });
+  });
+});
+
+describe('ExternalOrdersAdminService: đọc bản đồ nguồn đơn lỗi (P-T2-421)', () => {
+  afterEach(() => {
+    jest.restoreAllMocks();
+    resetWarnThrottleForTest();
+  });
+  it('config ném: màn admin vẫn có dữ liệu theo bản đồ mặc định nhưng log warn có lỗi, gọi lại chỉ một dòng mỗi phút', async () => {
+    resetWarnThrottleForTest();
+    const warn = jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+    const t = setup();
+    (t.service as unknown as { config: { get: jest.Mock } }).config.get = jest.fn().mockRejectedValue(new Error('cfg down'));
+    await expect(t.service.sources()).resolves.toMatchObject({ truncated: false });
+    await expect(t.service.sources()).resolves.toMatchObject({ truncated: false });
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect(String(warn.mock.calls[0]![0])).toContain('cfg down');
   });
 });

@@ -1,8 +1,9 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { Injectable, Logger, NotFoundException } from '@nestjs/common';
 import type { ExternalOrderSource, ExternalOrderStatus, Prisma } from '@prisma/client';
 import { parseTypedVnPhone } from '../../common/phone';
 import { maskPhoneOrNull } from '../../common/mask-pii';
 import { paginated, skipTake } from '../../common/pagination';
+import { warnThrottled } from '../../common/warn-throttled';
 import { PrismaService } from '../../prisma/prisma.service';
 import { SystemConfigService } from '../system-config/system-config.service';
 import {
@@ -30,6 +31,8 @@ const SOURCE_KEY_LIMIT = 300;
  */
 @Injectable()
 export class ExternalOrdersAdminService {
+  private readonly logger = new Logger(ExternalOrdersAdminService.name);
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly config: SystemConfigService,
@@ -107,7 +110,9 @@ export class ExternalOrdersAdminService {
   private async currentMap(): Promise<OrderSourceMap> {
     try {
       return resolveOrderSourceMap(await this.config.get<unknown>(ORDER_SOURCE_MAP_KEY, DEFAULT_ORDER_SOURCE_MAP));
-    } catch {
+    } catch (err) {
+      // Lỗi đọc thì dùng bản đồ mặc định: màn admin vẫn chạy nhưng nhãn nguồn có thể lệch bảng cấu hình thật, nên để lại dấu vết (có giới hạn).
+      warnThrottled(this.logger, 'external-order-source-map', `Không đọc được bản đồ nguồn đơn sàn (${ORDER_SOURCE_MAP_KEY}), dùng bản đồ mặc định: ${err instanceof Error ? err.message : String(err)}`);
       return DEFAULT_ORDER_SOURCE_MAP;
     }
   }
