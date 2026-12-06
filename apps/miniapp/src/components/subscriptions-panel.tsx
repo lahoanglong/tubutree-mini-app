@@ -152,13 +152,13 @@ export function SubscriptionsPanel({ showIntro = true }: { showIntro?: boolean }
   return (
     <div style={{ padding: '4px 16px 24px', display: 'flex', flexDirection: 'column', gap: 12 }}>
       <div>
-        {showIntro && subscribePct > 0 && (
+        {showIntro && introPct != null && (
           <Text variant="body-sm" tone="secondary" as="p" numeric>
             {viSubscriptions.intro(introPct)}
           </Text>
         )}
         {subs[0] && subs[0].effectiveDiscountPct > 0 && (
-          <Text variant="caption" tone="brand" as="p" numeric style={{ marginTop: showIntro && subscribePct > 0 ? 4 : 0 }}>
+          <Text variant="caption" tone="brand" as="p" numeric style={{ marginTop: showIntro && introPct != null ? 4 : 0 }}>
             {viSubscriptions.discountLine(Math.round(subs[0].effectiveDiscountPct * 100))}
           </Text>
         )}

@@ -535,7 +535,7 @@ describe('BrandViewPage — Theo dõi khoá chạm đúp (W79A)', () => {
   });
 
   it('chạm đúp "Theo dõi" trong cùng một nhịp vẽ: một lời gọi followBrand, nút báo bận, xong thì báo một lần và đổi sang "Đang theo dõi"', async () => {
-    const pending = deferred<{ following: boolean; followerCount: number }>();
+    const pending = deferred();
     mocks.followBrand.mockReturnValue(pending.promise);
     renderPage();
     await followLoaded();
@@ -558,7 +558,7 @@ describe('BrandViewPage — Theo dõi khoá chạm đúp (W79A)', () => {
 
   it('đang theo dõi, chạm đúp cùng nhịp: chỉ một lần bỏ theo dõi, không có lần theo dõi lại', async () => {
     mocks.getBrandFollowState.mockResolvedValue({ following: true, followerCount: 12 });
-    const pending = deferred<{ following: boolean; followerCount: number }>();
+    const pending = deferred();
     mocks.unfollowBrand.mockReturnValue(pending.promise);
     renderPage();
     await followLoaded();
@@ -708,7 +708,7 @@ describe('BrandViewPage — Theo dõi bị từ chối thì giữ khoá tới kh
   });
 
   it('lượt tải trạng thái theo dõi ĐẦU còn treo: nút aria-busy, chạm không gọi followBrand/unfollowBrand (không đoán chiều); trạng thái về thì chạm gọi đúng chiều', async () => {
-    const pending = deferred<{ following: boolean; followerCount: number }>();
+    const pending = deferred();
     mocks.getBrandFollowState.mockReturnValue(pending.promise);
     renderLive(() => Promise.resolve());
     await waitFor(() => expect(mocks.getBrandFollowState).toHaveBeenCalledTimes(1));
@@ -726,7 +726,7 @@ describe('BrandViewPage — Theo dõi bị từ chối thì giữ khoá tới kh
   });
 
   it('lỗi tải trạng thái theo dõi, tải lại đang treo: nút aria-busy, chạm lần hai không gọi followBrand/unfollowBrand và không refetch thêm', async () => {
-    const pending = deferred<{ following: boolean; followerCount: number }>();
+    const pending = deferred();
     mocks.getBrandFollowState.mockRejectedValueOnce(serverError('Service Unavailable', 503)).mockReturnValue(pending.promise);
     renderLive(() => Promise.resolve());
     await followLoaded();
