@@ -2,7 +2,7 @@ import { BadRequestException, ConflictException, ForbiddenException, Injectable,
 import { Cron } from '@nestjs/schedule';
 import { CashbackStatus, Prisma } from '@prisma/client';
 import { randomUUID } from 'node:crypto';
-import { floorMoneyByRate } from '@tubutree/shared-types';
+import { floorMoneyByRateChecked } from '@tubutree/shared-types';
 import { PrismaService } from '../../prisma/prisma.service';
 import { SystemConfigService } from '../system-config/system-config.service';
 import { NotificationsService } from '../notifications/notifications.service';
@@ -148,8 +148,8 @@ export class CashbackService {
       return { ok: false };
     }
     const userShare = await this.config.get<number>('cashback.merchant_user_share', 0.7);
-    // floorMoneyByRate: 90 × 0,7 ra 62,99999… nếu nhân số thực thẳng (Math.floor → 62, lệch 1đ); hàm dùng chung cộng sai số trước khi cắt.
-    const userReward = floorMoneyByRate(event.commission, userShare, () =>
+    // floorMoneyByRateChecked (shared-types/money-rate-checked.ts): 90 × 0,7 ra 62,99999… nếu nhân số thực thẳng (Math.floor → 62, lệch 1đ); hàm dùng chung cộng sai số trước khi cắt.
+    const userReward = floorMoneyByRateChecked(event.commission, userShare, () =>
       this.logger.warn('Khoá cashback.merchant_user_share có hơn 4 chữ số thập phân: cắt thẳng, không cộng sai số (kết quả có thể lệch 1đ).'),
     );
     const status = event.status;

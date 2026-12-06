@@ -1,5 +1,5 @@
 import type { SystemConfigService } from '../system-config/system-config.service';
-import { floorMoneyByRate } from '@tubutree/shared-types';
+import { floorMoneyByRateChecked } from '@tubutree/shared-types';
 
 /**
  * Trần giảm gộp của một đơn (luật A6): giảm theo voucher/mã + giảm bằng Điểm Xanh (lô thường) cộng lại không vượt
@@ -23,7 +23,7 @@ export async function loadRedeemPct(config: Pick<SystemConfigService, 'get'>): P
 /** Số đồng tối đa voucher + Điểm Xanh được giảm cho đơn có tạm tính `subtotal`; làm tròn xuống. */
 export function combinedRedeemCap(subtotal: number, pct: number): number {
   if (!(subtotal > 0) || !(pct > 0)) return 0;
-  return floorMoneyByRate(subtotal, pct);
+  return floorMoneyByRateChecked(subtotal, pct);
 }
 
 const vnd = (n: number) => `${n.toLocaleString('vi-VN')}đ`;
