@@ -255,7 +255,9 @@ describe('AdminCouponBatchService — nhân viên Marketing (D1-05)', () => {
   const staff = { id: 's1', staff: true };
   const admin = { id: 'a1', staff: false };
   const withUsers = (prisma: Record<string, unknown>, users: { id: string; role: string }[]) => {
-    prisma.user = { findMany: jest.fn().mockResolvedValue(users) };
+    prisma.user = {
+      findMany: jest.fn(async ({ where }: { where: { role?: string } }) => (where.role === 'ADMIN' ? users.filter((u) => u.role === 'ADMIN').map((u) => ({ id: u.id })) : users)),
+    };
   };
 
   it('nhân viên tạo lô vượt trần (mỗi thẻ giảm quá 100.000đ) → 403, không sinh mã', async () => {
@@ -325,7 +327,7 @@ describe('AdminCouponBatchService — nhân viên Marketing (D1-05)', () => {
     withUsers(prisma, [{ id: 's2', role: 'STAFF' }]);
     await svc.setActive('shopee', true, staff);
     expect((prisma.coupon as { updateMany: jest.Mock }).updateMany).toHaveBeenCalledWith({
-      where: { batch: 'SHOPEE' },
+      where: { batch: 'SHOPEE', OR: [{ updatedById: null }, { updatedById: { notIn: [] } }] },
       data: { isActive: true, updatedById: 's1' },
     });
   });
@@ -346,7 +348,11 @@ describe('AdminCouponBatchService — nhân viên Marketing (D1-05)', () => {
   describe('lô quản trị viên đã tắt: nhân viên không bật lại', () => {
     const usersById = (prisma: Record<string, unknown>, all: Record<string, string>) => {
       prisma.user = {
-        findMany: jest.fn(async ({ where }: { where: { id: { in: string[] } } }) => where.id.in.filter((id) => all[id]).map((id) => ({ id, role: all[id] }))),
+        findMany: jest.fn(async ({ where }: { where: { id?: { in: string[] }; role?: string } }) =>
+          where.role === 'ADMIN'
+            ? Object.keys(all).filter((id) => all[id] === 'ADMIN').map((id) => ({ id }))
+            : where.id!.in.filter((id) => all[id]).map((id) => ({ id, role: all[id] })),
+        ),
       };
     };
     const updateMany = (prisma: Record<string, unknown>) => (prisma.coupon as { updateMany: jest.Mock }).updateMany;
@@ -374,7 +380,7 @@ describe('AdminCouponBatchService — nhân viên Marketing (D1-05)', () => {
       findMany.mockResolvedValueOnce([batchRow({ updatedById: 's1' })]);
       usersById(prisma, { s2: 'STAFF', s1: 'STAFF' });
       await svc.setActive('shopee', true, staff);
-      expect(updateMany(prisma)).toHaveBeenCalledWith({ where: { batch: 'SHOPEE' }, data: { isActive: true, updatedById: 's1' } });
+      expect(updateMany(prisma)).toHaveBeenCalledWith({ where: { batch: 'SHOPEE', OR: [{ updatedById: null }, { updatedById: { notIn: [] } }] }, data: { isActive: true, updatedById: 's1' } });
     });
 
     it('updatedById null: như hiện nay, bật được', async () => {
@@ -385,12 +391,22 @@ describe('AdminCouponBatchService — nhân viên Marketing (D1-05)', () => {
       expect(updateMany(prisma)).toHaveBeenCalled();
     });
 
-    it('lách 2 bước: nhân viên "tắt" lại lô ADMIN đã tắt để ghi đè người sửa cuối: 403, không ghi', async () => {
+    it('lô bị lộ mà ADMIN đã tắt riêng một mã: nhân viên vẫn tắt được phần còn bật, không đè người sửa của mã ADMIN đã tắt', async () => {
       const { svc, prisma, findMany } = make();
-      findMany.mockResolvedValueOnce([batchRow({ isActive: false, updatedById: 'a1' })]);
+      findMany.mockResolvedValueOnce([batchRow({ isActive: false, updatedById: 'a1' }), batchRow({ isActive: true, updatedById: 's2' })]);
       usersById(prisma, { s2: 'STAFF', a1: 'ADMIN' });
-      await expect(svc.setActive('shopee', false, staff)).rejects.toBeInstanceOf(ForbiddenException);
-      expect(updateMany(prisma)).not.toHaveBeenCalled();
+      updateMany(prisma).mockResolvedValueOnce({ count: 499 });
+      await expect(svc.setActive('shopee', false, staff)).resolves.toEqual({ batch: 'SHOPEE', updated: 499 });
+      expect(updateMany(prisma)).toHaveBeenLastCalledWith({ where: { batch: 'SHOPEE', isActive: true }, data: { isActive: false, updatedById: 's1' } });
+    });
+
+    it('nhân viên bật lô: quản trị viên vừa tắt một mã giữa lúc đọc và ghi bị loại ngay trong where; không mã nào ghi được thì 409', async () => {
+      const { svc, prisma, findMany } = make();
+      findMany.mockResolvedValueOnce([batchRow({ isActive: false, updatedById: 's2' })]);
+      usersById(prisma, { s2: 'STAFF', a1: 'ADMIN' });
+      updateMany(prisma).mockResolvedValueOnce({ count: 0 });
+      await expect(svc.setActive('shopee', true, staff)).rejects.toBeInstanceOf(ConflictException);
+      expect(updateMany(prisma)).toHaveBeenLastCalledWith({ where: { batch: 'SHOPEE', OR: [{ updatedById: null }, { updatedById: { notIn: ['a1'] } }] }, data: { isActive: true, updatedById: 's1' } });
     });
 
     it('nhân viên TẮT lô đang bật mà ADMIN từng sửa: vẫn được', async () => {
@@ -401,14 +417,15 @@ describe('AdminCouponBatchService — nhân viên Marketing (D1-05)', () => {
       expect(updateMany(prisma)).toHaveBeenCalled();
     });
 
-    it('hai bước: lô có mã ADMIN đã tắt thì nhân viên không tắt lại cũng không bật lại (403 ở cả hai bước, không ghi gì)', async () => {
+    it('hai bước: nhân viên tắt lô bị lộ được (chỉ mã đang bật), rồi bật lại thì 403 vì còn mã ADMIN đã tắt', async () => {
       const { svc, prisma, findMany } = make();
       usersById(prisma, { s2: 'STAFF', a1: 'ADMIN' });
       findMany.mockResolvedValueOnce([batchRow({ updatedById: 'a1' })]);
-      await expect(svc.setActive('shopee', false, staff)).rejects.toBeInstanceOf(ForbiddenException);
+      updateMany(prisma).mockResolvedValueOnce({ count: 0 });
+      await expect(svc.setActive('shopee', false, staff)).resolves.toEqual({ batch: 'SHOPEE', updated: 0 });
+      expect(updateMany(prisma)).toHaveBeenLastCalledWith({ where: { batch: 'SHOPEE', isActive: true }, data: { isActive: false, updatedById: 's1' } });
       findMany.mockResolvedValueOnce([batchRow({ updatedById: 'a1' })]);
       await expect(svc.setActive('shopee', true, staff)).rejects.toBeInstanceOf(ForbiddenException);
-      expect(updateMany(prisma)).not.toHaveBeenCalled();
     });
 
     it('ADMIN tắt lô: không giới hạn theo mã đang bật, lô không tồn tại vẫn 404', async () => {

@@ -865,9 +865,32 @@ describe('PayrollService — chốt/đã chi/mở lại chỉ cho nhân viên (R
     ['finalize', (s: ReturnType<typeof mk>) => s.finalize('x1', 2026, 12)],
     ['markPaid', (s: ReturnType<typeof mk>) => s.markPaid('x1', 2026, 12, 'https://x/p.jpg', undefined, 'a1')],
     ['reopen', (s: ReturnType<typeof mk>) => s.reopen('x1', 2026, 12, 'a1')],
-  ])('%s với id của khách: 400', async (_n, run) => {
-    const prisma = makePrisma({ user: { findMany: jest.fn(), findUnique: jest.fn().mockResolvedValue({ role: 'CUSTOMER', staffProfile: null }) } });
+  ])('%s với id của khách: 400, không ghi gì', async (_n, run) => {
+    const prisma = makePrisma();
+    (prisma.user.findUnique as jest.Mock).mockResolvedValue({ role: 'CUSTOMER', staffProfile: null });
     await expect(run(mk(prisma))).rejects.toBeInstanceOf(BadRequestException);
+    expect(prisma.payrollMonth.upsert).not.toHaveBeenCalled();
+    expect(prisma.payrollMonth.updateMany).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['finalize', (s: ReturnType<typeof mk>) => s.finalize('x1', 2026, 12)],
+    ['markPaid', (s: ReturnType<typeof mk>) => s.markPaid('x1', 2026, 12, 'https://x/p.jpg', undefined, 'a1')],
+    ['reopen', (s: ReturnType<typeof mk>) => s.reopen('x1', 2026, 12, 'a1')],
+  ])('%s với id của khách đã có dòng lương từ bản #9: vẫn 400, không ghi gì', async (_n, run) => {
+    const prisma = makePrisma();
+    (prisma.user.findUnique as jest.Mock).mockResolvedValue({ role: 'CUSTOMER', staffProfile: null });
+    (prisma.payrollMonth.findUnique as jest.Mock).mockResolvedValue({ id: 'm1', status: 'OPEN' });
+    await expect(run(mk(prisma))).rejects.toBeInstanceOf(BadRequestException);
+    expect(prisma.payrollMonth.upsert).not.toHaveBeenCalled();
+    expect(prisma.payrollMonth.updateMany).not.toHaveBeenCalled();
+  });
+
+  it('reopen của người đã nghỉ (có hồ sơ lương, không còn active): làm được, cùng luật với chốt/trả', async () => {
+    const prisma = makePrisma();
+    (prisma.user.findUnique as jest.Mock).mockResolvedValue({ role: 'CUSTOMER', staffProfile: { active: false } });
+    (prisma.payrollMonth.findUnique as jest.Mock).mockResolvedValue({ id: 'm1', status: 'PAID' });
+    await expect(mk(prisma).reopen('x1', 2026, 12, 'a1')).resolves.toBeDefined();
   });
 });
 

@@ -2277,6 +2277,16 @@ export class AdminService {
     const by = actorUserId(actor);
     if (by) patch.updatedById = by;
     const limitChanged = data.usageLimit !== undefined && data.usageLimit !== null;
+    // Nhân viên ghi có điều kiện theo đúng trạng thái đã đọc (isActive + người sửa cuối): quản trị viên vừa tắt mã giữa lúc đọc và ghi thì lệnh này 409, không bật lại đè lên.
+    const writeCoupon = async (db: Prisma.TransactionClient | PrismaService) => {
+      if (!actor.staff) return db.coupon.update({ where: { id }, data: patch });
+      try {
+        return await db.coupon.update({ where: { id, isActive: coupon.isActive, updatedById: coupon.updatedById }, data: patch });
+      } catch (err) {
+        if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2025') throw new ConflictException('Mã vừa được người khác sửa, tải lại rồi thử lại.');
+        throw err;
+      }
+    };
     const updated =
       (staffCaps && raise > 0) || limitChanged
         ? await this.prisma.$transaction(async (tx) => {
@@ -2296,9 +2306,9 @@ export class AdminService {
               }
               patch.usedCount = redeemed;
             }
-            return tx.coupon.update({ where: { id }, data: patch });
+            return writeCoupon(tx);
           }, { maxWait: 15_000, timeout: 60_000 }).catch(throwIfLockBusy)
-        : await this.prisma.coupon.update({ where: { id }, data: patch });
+        : await writeCoupon(this.prisma);
     this.logger.warn(`${actorLabel(actor)} cập nhật mã giảm giá ${coupon.code}: ${JSON.stringify(data)}`);
     return updated;
   }

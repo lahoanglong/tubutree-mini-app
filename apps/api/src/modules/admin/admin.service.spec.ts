@@ -3631,6 +3631,25 @@ describe('AdminService coupon — nhân viên Marketing (D1-05)', () => {
         expect(update).not.toHaveBeenCalled();
       });
 
+      it('nhân viên ghi có điều kiện theo đúng trạng thái đã đọc (isActive + người sửa cuối)', async () => {
+        const { update, p } = editingWithUpdater(row({ isActive: false, updatedById: 's1' }), { isActive: true });
+        await p;
+        expect(update).toHaveBeenCalledWith({ where: { id: 'c1', isActive: false, updatedById: 's1' }, data: expect.objectContaining({ isActive: true }) });
+      });
+
+      it('quản trị viên vừa tắt mã giữa lúc đọc và ghi (không còn dòng khớp điều kiện): 409, không bật lại đè', async () => {
+        const { Prisma } = jest.requireActual('@prisma/client');
+        const { update, p } = editingWithUpdater(row({ isActive: false, updatedById: 's1' }), { isActive: true });
+        update.mockRejectedValueOnce(new Prisma.PrismaClientKnownRequestError('x', { code: 'P2025', clientVersion: 'test' }));
+        await expect(p).rejects.toBeInstanceOf(ConflictException);
+      });
+
+      it('quản trị viên ghi không có điều kiện thêm', async () => {
+        const { update, p } = editingWithUpdater(row({ isActive: false, updatedById: 'a1' }), { isActive: true }, { id: 'a9', staff: false } as never);
+        await p;
+        expect(update).toHaveBeenCalledWith({ where: { id: 'c1' }, data: expect.anything() });
+      });
+
       it('nhân viên tự tắt rồi tự bật lại: được', async () => {
         const { update, p } = editingWithUpdater(row({ isActive: false, updatedById: 's1' }), { isActive: true });
         await p;

@@ -793,6 +793,14 @@ describe('/doi-rac/quay: trao quà ở kho (§8, §15.3)', () => {
     expect(c.textContent).toContain('Điểm này không trao quà');
     expect(button(c, 'Trao quà')).toBeNull();
   });
+  it('quầy kho mà nhân viên không có nhóm KHO (giftHandoverAllowed=false): không có nút, có câu nói rõ vì sao', async () => {
+    state.points = [{ ...WAREHOUSE_DESK, giftHandoverAllowed: false }];
+    const c = await mount();
+    await lookUp(c, 'QG-8K2M9P4T');
+    expect(c.textContent).toContain('Chỉ nhân viên nhóm Kho hoặc quản trị viên trao quà tại kho');
+    expect(button(c, 'Trao quà')).toBeNull();
+    expect(calls('/waste/desk/gifts/fulfil')).toHaveLength(0);
+  });
   it.each([
     ['FULFILLED', 'Quà đã được trao'],
     ['CANCELLED', 'Lượt đổi quà đã huỷ'],

@@ -593,6 +593,8 @@ function DeskBody({ points }: { points: WasteDeskPointDTO[] }) {
               </div>
               {!point.giftHandoverEnabled ? (
                 <p className="text-base max-md:text-[length:var(--type-body-md-size)] max-md:leading-[var(--type-body-md-lh)] text-stone-900">Điểm này không trao quà</p>
+              ) : point.giftHandoverAllowed === false ? (
+                <p className="text-base max-md:text-[length:var(--type-body-md-size)] max-md:leading-[var(--type-body-md-lh)] text-stone-900">Chỉ nhân viên nhóm Kho hoặc quản trị viên trao quà tại kho</p>
               ) : giftReadOnly ? (
                 <div className="flex flex-col gap-0.5">
                   <p className="text-base max-md:text-[length:var(--type-body-md-size)] max-md:leading-[var(--type-body-md-lh)] font-semibold text-stone-900">{giftReadOnly.heading}</p>
