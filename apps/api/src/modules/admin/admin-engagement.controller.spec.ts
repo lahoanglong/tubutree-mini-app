@@ -35,6 +35,12 @@ describe('AdminEngagementController — nhiệm vụ & quà đổi điểm (ENGA
     expect(validateSync(plainToInstance(UpdateMissionDto, body), { whitelist: true, forbidNonWhitelisted: true }).length).toBeGreaterThan(0);
   });
 
+  it('PATCH missions/:id truyền người đang đăng nhập (sub) xuống service', async () => {
+    const updateMission = jest.fn().mockResolvedValue({});
+    await new AdminEngagementController({ updateMission } as unknown as AdminEngagementService).updateMission('admin7', 'm1', { rewardPoints: 99000 });
+    expect(updateMission).toHaveBeenCalledWith('admin7', 'm1', { rewardPoints: 99000 });
+  });
+
   it('UpdateMissionDto nhận sửa tiêu đề/mô tả/điểm thưởng', () => {
     const dto = plainToInstance(UpdateMissionDto, { title: ' Mua đơn đầu ', description: 'Mô tả', rewardPoints: 40_000 });
     expect(validateSync(dto, { whitelist: true, forbidNonWhitelisted: true })).toEqual([]);
@@ -43,7 +49,7 @@ describe('AdminEngagementController — nhiệm vụ & quà đổi điểm (ENGA
 });
 
 const withTx = (client: Record<string, unknown>) => {
-  const c = { ...client, $executeRaw: jest.fn().mockResolvedValue(1) } as Record<string, unknown>;
+  const c = { adminAuditLog: { create: jest.fn().mockResolvedValue({}) }, ...client, $executeRaw: jest.fn().mockResolvedValue(1) } as Record<string, unknown>;
   c.$transaction = (cb: (tx: unknown) => unknown) => cb(c);
   return c as never;
 };
@@ -70,9 +76,9 @@ describe('AdminEngagementService', () => {
       mission: { findUnique: jest.fn().mockResolvedValueOnce(mission()).mockResolvedValueOnce(null), update },
     };
     const svc = make(prisma);
-    await svc.updateMission('m1', { rewardPoints: 40 });
+    await svc.updateMission('admin1', 'm1', { rewardPoints: 40 });
     expect(update).toHaveBeenCalledWith({ where: { id: 'm1' }, data: { rewardPoints: 40 } });
-    await expect(svc.updateMission('nope', { title: 'X' })).rejects.toBeInstanceOf(NotFoundException);
+    await expect(svc.updateMission('admin1', 'nope', { title: 'X' })).rejects.toBeInstanceOf(NotFoundException);
   });
 });
 
@@ -136,11 +142,11 @@ describe('AdminEngagementService — thêm và tạm dừng nhiệm vụ', () =>
     const update = jest.fn().mockResolvedValue({});
     const findUnique = jest.fn().mockResolvedValueOnce(mission()).mockResolvedValueOnce(mission({ disabledAt: before })).mockResolvedValueOnce(mission({ disabledAt: before }));
     const svc = make({ mission: { findUnique, update } });
-    await svc.updateMission('m1', { disabled: true });
+    await svc.updateMission('admin1', 'm1', { disabled: true });
     expect(update.mock.calls[0][0].data.disabledAt).toBeInstanceOf(Date);
-    await svc.updateMission('m1', { disabled: true });
+    await svc.updateMission('admin1', 'm1', { disabled: true });
     expect(update.mock.calls[1][0].data.disabledAt).toBe(before);
-    await svc.updateMission('m1', { disabled: false });
+    await svc.updateMission('admin1', 'm1', { disabled: false });
     expect(update.mock.calls[2][0].data).toEqual({ disabledAt: null });
   });
 
@@ -181,9 +187,9 @@ describe('AdminEngagementService — chặn nhiệm vụ trùng và mốc bắt 
     const update = jest.fn().mockResolvedValue({});
     const mk = (active: unknown[]) =>
       new AdminEngagementService(withTx({ mission: { findUnique: jest.fn().mockResolvedValue(paused), findMany: jest.fn().mockResolvedValue(active), update } }));
-    await expect(mk([{ id: 'm1', code: 'FIRST_ORDER', kind: null, goal: 1, title: 'Đơn hàng đầu tiên' }]).updateMission('m9', { disabled: false })).rejects.toBeInstanceOf(ConflictException);
+    await expect(mk([{ id: 'm1', code: 'FIRST_ORDER', kind: null, goal: 1, title: 'Đơn hàng đầu tiên' }]).updateMission('admin1', 'm9', { disabled: false })).rejects.toBeInstanceOf(ConflictException);
     expect(update).not.toHaveBeenCalled();
-    await mk([{ id: 'm1', code: 'FIRST_ORDER', kind: null, goal: 2, title: 'x' }]).updateMission('m9', { disabled: false });
+    await mk([{ id: 'm1', code: 'FIRST_ORDER', kind: null, goal: 2, title: 'x' }]).updateMission('admin1', 'm9', { disabled: false });
     expect(update).toHaveBeenCalledTimes(1);
   });
 

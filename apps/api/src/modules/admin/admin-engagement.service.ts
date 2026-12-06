@@ -20,6 +20,27 @@ export interface NewMission {
 }
 
 const MISSION_TWIN_LOCK = 'mission.twin';
+export const MISSION_UPDATE_AUDIT_ACTION = 'MISSION_UPDATE';
+
+type MissionAuditFields = { title: string; description: string; rewardPoints: number; disabledAt: Date | null };
+
+/** Chỉ các trường thật sự đổi; `null` khi không đổi gì để khỏi ghi dòng trống. */
+function missionAuditDiff(found: MissionAuditFields, data: Partial<MissionAuditFields>) {
+  const before: Record<string, string | number | null> = {};
+  const after: Record<string, string | number | null> = {};
+  const iso = (d: Date | null) => (d ? d.toISOString() : null);
+  for (const key of ['title', 'description', 'rewardPoints'] as const) {
+    if (data[key] !== undefined && data[key] !== found[key]) {
+      before[key] = found[key];
+      after[key] = data[key];
+    }
+  }
+  if (data.disabledAt !== undefined && iso(data.disabledAt) !== iso(found.disabledAt)) {
+    before.disabledAt = iso(found.disabledAt);
+    after.disabledAt = iso(data.disabledAt);
+  }
+  return Object.keys(after).length ? { before, after } : null;
+}
 
 /**
  * Màn admin "Nhiệm vụ & quà đổi điểm" (ENGAGE-22). Cách tính tiến độ gắn với loại nhiệm vụ (GameService.missionRawProgress) và `goal`
@@ -87,7 +108,7 @@ export class AdminEngagementService {
     if (same) throw new ConflictException(`Đã có nhiệm vụ đang bật cùng loại và cùng mục tiêu: "${same.title}". Tạm dừng nhiệm vụ đó trước hoặc đổi mục tiêu.`);
   }
 
-  async updateMission(id: string, patch: MissionPatch) {
+  async updateMission(adminId: string, id: string, patch: MissionPatch) {
     const found = await this.prisma.mission.findUnique({ where: { id } });
     if (!found || isDailyTemplate(found)) throw new NotFoundException('Không tìm thấy nhiệm vụ.');
     const data: { title?: string; description?: string; rewardPoints?: number; disabledAt?: Date | null } = {};
@@ -96,12 +117,16 @@ export class AdminEngagementService {
     if (patch.rewardPoints !== undefined) data.rewardPoints = patch.rewardPoints;
     if (patch.disabled !== undefined) data.disabledAt = patch.disabled ? (found.disabledAt ?? new Date()) : null;
     const kind = missionKindOf(found);
-    if (patch.disabled === false && found.disabledAt && kind) {
-      return this.prisma.$transaction(async (tx) => {
-        await this.assertNoActiveTwin(tx, kind, found.goal, found.id);
-        return tx.mission.update({ where: { id }, data });
-      });
-    }
-    return this.prisma.mission.update({ where: { id }, data });
+    return this.prisma.$transaction(async (tx) => {
+      if (patch.disabled === false && found.disabledAt && kind) await this.assertNoActiveTwin(tx, kind, found.goal, found.id);
+      const updated = await tx.mission.update({ where: { id }, data });
+      const diff = missionAuditDiff(found, data);
+      if (diff) {
+        await tx.adminAuditLog.create({
+          data: { actorId: adminId, action: MISSION_UPDATE_AUDIT_ACTION, targetType: 'MISSION', targetIds: [id], payload: { code: found.code, ...diff } },
+        });
+      }
+      return updated;
+    });
   }
 }
