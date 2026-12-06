@@ -5,6 +5,7 @@ import { validate } from 'class-validator';
 import { plainToInstance } from 'class-transformer';
 import { NOT_NULL_CONSTRAINT } from '../../../common/decorators/optional-not-null.decorator';
 import { ROLES_KEY } from '../../../common/decorators/roles.decorator';
+import { STAFF_PERMISSIONS_KEY } from '../../../common/staff-permissions';
 import {
   GiftFulfilByIdDto,
   GiftRedemptionsQueryDto,
@@ -37,7 +38,9 @@ describe('WasteAdminGiftsController', () => {
 
   it('declares roles', () => {
     expect(Reflect.getMetadata(ROLES_KEY, proto.queue)).toEqual(['ADMIN', 'STAFF']);
-    expect(Reflect.getMetadata(ROLES_KEY, proto.fulfil)).toEqual(['ADMIN', 'STAFF']);
+    // Trao quà là việc kho: ADMIN hoặc nhân viên nhóm KHO (@Roles có STAFF sẽ cho mọi nhóm vào).
+    expect(Reflect.getMetadata(ROLES_KEY, proto.fulfil)).toEqual(['ADMIN']);
+    expect(Reflect.getMetadata(STAFF_PERMISSIONS_KEY, proto.fulfil)).toEqual(['KHO']);
     expect(Reflect.getMetadata(ROLES_KEY, proto.cancel)).toEqual(['ADMIN']);
   });
 

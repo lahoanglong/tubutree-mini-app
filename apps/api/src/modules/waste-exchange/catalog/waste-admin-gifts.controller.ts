@@ -1,3 +1,4 @@
+import { AllowStaff } from '../../../common/staff-permissions';
 import { Body, Controller, Get, HttpCode, Param, Patch, Post, Put, Query } from '@nestjs/common';
 import { Throttle } from '@nestjs/throttler';
 import { Transform, Type } from 'class-transformer';
@@ -271,7 +272,9 @@ export class WasteAdminGiftsController {
 
   @Post('gift-redemptions/:id/fulfil')
   @HttpCode(200)
-  @Roles('ADMIN', 'STAFF')
+  // Trao quà là việc kho: ADMIN hoặc nhân viên nhóm KHO. `@Roles` có STAFF sẽ cho mọi nhóm vào (RolesGuard cho qua theo vai trò trước khi xét nhóm).
+  @Roles('ADMIN')
+  @AllowStaff('KHO')
   @Throttle({ default: { ttl: 60_000, limit: 30 } })
   fulfil(@CurrentUser('sub') userId: string, @Param('id') id: string, @Body() body: GiftFulfilByIdDto) {
     return this.redemptions.fulfilById(userId, id, body);

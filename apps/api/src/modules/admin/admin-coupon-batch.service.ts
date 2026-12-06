@@ -253,8 +253,8 @@ export class AdminCouponBatchService {
       });
       if (rows.length === 0) throw new NotFoundException('Không tìm thấy lô mã.');
       await assertStaffCreatedCoupons(this.prisma, rows.map((r) => r.createdById));
-      // Cả lệnh tắt: tắt lại mã đã tắt sẽ đè `updatedById` rồi lượt bật sau sẽ lọt.
-      await assertNotDisabledByAdmin(this.prisma, rows.filter((r) => !r.isActive).map((r) => r.updatedById), 'lô');
+      // Chỉ lệnh bật lại bị chặn. Lệnh tắt chỉ đụng mã đang bật (where bên dưới) nên không đè `updatedById` của mã quản trị viên đã tắt: lô bị lộ vẫn tắt được dù đã có một mã bị admin tắt riêng.
+      if (isActive) await assertNotDisabledByAdmin(this.prisma, rows.filter((r) => !r.isActive).map((r) => r.updatedById), 'lô');
       if (isActive) {
         const caps = await loadStaffCouponCaps(this.config);
         for (const r of rows) assertStaffCouponCaps(r, caps);
@@ -263,7 +263,18 @@ export class AdminCouponBatchService {
     const by = actorUserId(actor);
     // Nhân viên tắt lô: chỉ đụng mã đang bật, để mã quản trị viên đã tắt giữ nguyên người sửa cuối (nếu không nhân viên tắt lại rồi bật lại là ghi đè xong tự bật).
     const staffDisabling = !!actor.staff && !isActive;
-    const res = await this.prisma.coupon.updateMany({ where: { batch, ...(staffDisabling ? { isActive: true } : {}) }, data: { isActive, ...(by ? { updatedById: by } : {}) } });
+    const staffEnabling = !!actor.staff && isActive;
+    // Nhân viên bật lô: loại ngay trong where các mã mà người sửa cuối là ADMIN, để quản trị viên vừa tắt một mã giữa lúc đọc và ghi không bị đè.
+    const adminIds = staffEnabling ? (await this.prisma.user.findMany({ where: { role: 'ADMIN' }, select: { id: true } })).map((u) => u.id) : [];
+    const res = await this.prisma.coupon.updateMany({
+      where: {
+        batch,
+        ...(staffDisabling ? { isActive: true } : {}),
+        ...(staffEnabling ? { OR: [{ updatedById: null }, { updatedById: { notIn: adminIds } }] } : {}),
+      },
+      data: { isActive, ...(by ? { updatedById: by } : {}) },
+    });
+    if (res.count === 0 && staffEnabling) throw new ConflictException('Lô vừa được quản trị viên sửa, tải lại rồi thử lại.');
     if (res.count === 0 && !staffDisabling) throw new NotFoundException('Không tìm thấy lô mã.');
     this.logger.warn(`${actorLabel(actor)} ${isActive ? 'bật' : 'tắt'} lô mã ${batch} (${res.count} mã).`);
     return { batch, updated: res.count };

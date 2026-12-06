@@ -440,15 +440,21 @@ export class PayrollService {
     );
   }
 
-  /** Chốt/trả có bước tính lại (upsert): chặn id khách, nhưng tháng đã có vẫn xử lý được cho người đã nghỉ. */
-  private async assertPayrollTarget(db: Db, staffId: string, year: number, month: number): Promise<void> {
-    const existing = await db.payrollMonth.findUnique({ where: { staffId_year_month: { staffId, year, month } } });
-    if (!existing) await this.assertStaffMember(staffId, true);
+  /**
+   * Chốt/trả/mở lại một tháng lương: một luật cho cả ba. Được khi là nhân viên (STAFF/ADMIN) hoặc có hồ sơ lương (trạng thái nào cũng được,
+   * để sửa kỳ cũ của người đã nghỉ). Id khách không có hồ sơ lương bị từ chối kể cả khi đã có dòng payrollMonth (bản #9 từng sinh dòng cho
+   * id khách khi xem chi tiết). Đọc qua `tx` trong khoá tháng.
+   */
+  private async assertPayrollTarget(db: Prisma.TransactionClient, staffId: string): Promise<void> {
+    const user = await db.user.findUnique({ where: { id: staffId }, select: { role: true, staffProfile: { select: { active: true } } } });
+    if (!user) throw new BadRequestException('Không tìm thấy nhân viên.');
+    if (user.role === 'STAFF' || user.role === 'ADMIN' || user.staffProfile) return;
+    throw new BadRequestException('Tài khoản này không phải nhân viên — cấp quyền nhân viên trước khi tính lương.');
   }
 
   async finalize(staffId: string, year: number, month: number) {
     return this.withMonthLock(staffId, year, month, async (tx) => {
-      await this.assertPayrollTarget(tx, staffId, year, month);
+      await this.assertPayrollTarget(tx, staffId);
       await this.assertNoOpenSessions(tx, staffId, year, month);
       await this.recomputeMonthIn(tx, staffId, year, month);
       const r = await tx.payrollMonth.updateMany({
@@ -474,7 +480,7 @@ export class PayrollService {
     // viễn). recomputeMonthIn tự bỏ qua tháng đã FINALIZED nên gọi luôn là an toàn.
     // Tính lại và đóng băng trong CÙNG khoá tháng: recompute của nơi khác không chen vào giữa hai bước được.
     await this.withMonthLock(staffId, year, month, async (tx) => {
-      await this.assertPayrollTarget(tx, staffId, year, month);
+      await this.assertPayrollTarget(tx, staffId);
       await this.assertNoOpenSessions(tx, staffId, year, month);
       await this.recomputeMonthIn(tx, staffId, year, month);
       const r = await tx.payrollMonth.updateMany({
@@ -504,7 +510,6 @@ export class PayrollService {
    * không còn cách nào sửa trong app.
    */
   async reopen(staffId: string, year: number, month: number, adminId: string) {
-    await this.assertStaffMember(staffId, true);
     // Xoá luôn dấu vết ĐÃ TRẢ. Mở lại một tháng PAID rồi sửa giờ sẽ làm `net` đổi, trong khi
     // paidAt/paidBy/proofImageUrl vẫn là của lần chuyển khoản CŨ — sổ sách nói "đã chuyển X đồng
     // lúc T, ảnh chứng từ Y" cho một số tiền không còn là X, và màn "Lương của tôi" vẫn hiện ảnh
@@ -513,6 +518,7 @@ export class PayrollService {
     // Chuyển OPEN và tính lại nằm trong khoá tháng như chốt/đã chi: ngoài khoá thì "Đã chi" của admin khác chen vào giữa,
     // tháng thành PAID mà lần mở lại vẫn báo thành công và trả về bảng lương PAID.
     const row = await this.withMonthLock(staffId, year, month, async (tx) => {
+      await this.assertPayrollTarget(tx, staffId);
       const r = await tx.payrollMonth.updateMany({
         where: { staffId, year, month, status: { in: ['FINALIZED', 'PAID'] } },
         data: { status: 'OPEN', finalizedAt: null, paidAt: null, paidBy: null, proofImageUrl: null },

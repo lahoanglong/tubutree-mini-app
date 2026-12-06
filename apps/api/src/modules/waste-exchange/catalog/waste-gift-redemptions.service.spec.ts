@@ -304,6 +304,29 @@ describe('WasteGiftRedemptionsService.fulfilById', () => {
   });
 });
 
+describe('WasteGiftRedemptionsService.fulfilById — cùng luật KHO với quầy kho', () => {
+  const staffWith = (staffPermissions: string[]) => h.prisma.user.findUnique.mockResolvedValue({ role: 'STAFF', staffPermissions } as never);
+
+  it.each([[[]], [['MARKETING']], [['CSKH', 'KE_TOAN']]] as const)('nhân viên nhóm %j: 403, chưa đọc lượt đổi quà, không mở giao dịch', async (groups) => {
+    staffWith([...groups]);
+    await expect(h.svc.fulfilById('s1', 'r1', { code: 'qg-abcdefgh' })).rejects.toBeInstanceOf(ForbiddenException);
+    expect(h.prisma.wasteGiftRedemption.findUnique).not.toHaveBeenCalled();
+    expect(h.prisma.$transaction).not.toHaveBeenCalled();
+  });
+
+  it('nhân viên có nhóm KHO: trao được', async () => {
+    staffWith(['KHO']);
+    await expect(h.svc.fulfilById('s1', 'r1', { code: 'qg-abcdefgh' })).resolves.toBeDefined();
+  });
+
+  it('ADMIN: không cần đọc nhóm', async () => {
+    h.access.assertWarehouseActor.mockResolvedValue({ id: 's1', role: 'ADMIN', phone: null });
+    h.prisma.user.findUnique.mockClear();
+    await expect(h.svc.fulfilById('s1', 'r1', { code: 'qg-abcdefgh' })).resolves.toBeDefined();
+    expect(h.prisma.user.findUnique).not.toHaveBeenCalled();
+  });
+});
+
 describe('WasteGiftRedemptionsService.cancel', () => {
   const cancelledRow = { ...ready, status: 'CANCELLED', cancelledAt: new Date('2026-10-18T00:00:00Z'), cancelReason: 'Khách đổi ý', refundedPoints: 30_000 };
 
