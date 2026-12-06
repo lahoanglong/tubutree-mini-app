@@ -2044,3 +2044,53 @@ describe('cổng đối tác — thứ bậc heading của các tab', () => {
     expect(root.querySelectorAll('h5').length).toBe(0);
   });
 });
+
+describe('P-T2-504: thẻ KPI không đoán số khi truy vấn đang tải hoặc lỗi', () => {
+  const kpi = (root: ParentNode, label: string) => {
+    const card = Array.from(root.querySelectorAll('span')).find((e) => e.textContent === label)!.closest('div.rounded-card') as HTMLElement;
+    return card.querySelector('p')!.textContent;
+  };
+
+  it('gian hàng chưa về: "Trạng thái shop" là "…", không nói "Đang ẩn"', async () => {
+    mocks.store = new Promise(() => undefined);
+    const root = await mount();
+    expect(kpi(root, 'Trạng thái shop')).toBe('…');
+  });
+
+  it('gian hàng lỗi: "Trạng thái shop" là "—", không nói "Đang ẩn"', async () => {
+    mocks.store = new ApiError('boom', 500);
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      const root = await mount();
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(15_000);
+      });
+      expect(kpi(root, 'Trạng thái shop')).toBe('—');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('danh sách sản phẩm + đơn cần giao lỗi: số là "—" (không "0"), khung xem trước không nói chưa có sản phẩm', async () => {
+    mocks.getProducts = vi.fn(async () => {
+      throw new ApiError('boom', 500);
+    });
+    mocks.listFulfil = vi.fn(async () => {
+      throw new ApiError('boom', 500);
+    });
+    const root = await mount();
+    expect(kpi(root, 'Sản phẩm riêng')).toBe('—');
+    expect(kpi(root, 'Sản phẩm bán lại')).toBe('—');
+    expect(kpi(root, 'Đơn cần giao')).toBe('—');
+    expect(root.textContent).not.toContain('Gian hàng chưa có sản phẩm nào đang bán');
+  });
+
+  it('có dữ liệu: vẫn đọc số thật (4 / 2 / 5) và trạng thái "Hoạt động công khai"', async () => {
+    const root = await mount();
+    expect(kpi(root, 'Sản phẩm riêng')).toBe('4');
+    expect(kpi(root, 'Sản phẩm bán lại')).toBe('2');
+    expect(kpi(root, 'Đơn cần giao')).toBe('5');
+    expect(kpi(root, 'Trạng thái shop')).toBe('Hoạt động công khai');
+  });
+});
+
