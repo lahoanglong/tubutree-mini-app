@@ -1,3 +1,4 @@
+import { safeErrorText } from '../../../common/prisma-log-safe';
 import {
   BadRequestException,
   ConflictException,
@@ -357,12 +358,12 @@ export class WasteConfirmService {
       try {
         await this.notifier.pointsCredited(done.userId, { id, code: done.code }, done.result.pointsAwarded, done.result.dropsAwarded);
       } catch (e) {
-        this.logger.warn(`Không gửi được tin cộng điểm của ${done.code}: ${e instanceof Error ? e.message : String(e)}`);
+        this.logger.warn(`Không gửi được tin cộng điểm của ${done.code}: ${safeErrorText(e)}`);
       }
       try {
         await this.shipLock.evaluateAndLock(done.userId, { shortfallLockPct: cfg.shortfallLockPct, shortfallLockStreak: cfg.shortfallLockStreak });
       } catch (e) {
-        this.logger.warn(`Không đánh giá được khoá gửi của user ${done.userId}: ${e instanceof Error ? e.message : String(e)}`);
+        this.logger.warn(`Không đánh giá được khoá gửi của user ${done.userId}: ${safeErrorText(e)}`);
       }
     }
     return done.result;
@@ -420,13 +421,13 @@ export class WasteConfirmService {
       try {
         await this.notifier.requestRejected(done.userId, { id, code: done.code }, done.reason);
       } catch (e) {
-        this.logger.warn(`Không gửi được tin từ chối của ${done.code}: ${e instanceof Error ? e.message : String(e)}`);
+        this.logger.warn(`Không gửi được tin từ chối của ${done.code}: ${safeErrorText(e)}`);
       }
       if (done.method === 'MAIL_IN' || done.method === 'PICKUP' || done.method === 'HOME_PICKUP') {
         try {
           await this.shipLock.evaluateAndLock(done.userId, { shortfallLockPct: cfg.shortfallLockPct, shortfallLockStreak: cfg.shortfallLockStreak });
         } catch (e) {
-          this.logger.warn(`Không đánh giá được khoá gửi của user ${done.userId}: ${e instanceof Error ? e.message : String(e)}`);
+          this.logger.warn(`Không đánh giá được khoá gửi của user ${done.userId}: ${safeErrorText(e)}`);
         }
       }
     }
@@ -479,7 +480,7 @@ export class WasteConfirmService {
     try {
       await this.notifier.requestExpired(done.userId, { id: requestId, code: done.code }, done.closeReason, now);
     } catch (e) {
-      this.logger.warn(`Không gửi được tin đóng thất lạc của ${done.code}: ${e instanceof Error ? e.message : String(e)}`);
+      this.logger.warn(`Không gửi được tin đóng thất lạc của ${done.code}: ${safeErrorText(e)}`);
     }
     return loadAdminRequestDetail(this.prisma, this.access, requestId, true);
   }

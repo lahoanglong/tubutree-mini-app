@@ -1,3 +1,4 @@
+import { safeErrorText } from '../../common/prisma-log-safe';
 import { Injectable, Logger, Optional } from '@nestjs/common';
 import type { GoodwillKind } from '@tubutree/shared-types';
 import { formatVndDigits, formatVndText } from '../../common/format-vnd';
@@ -102,7 +103,7 @@ export class GoodwillNoticeService {
   }
 
   private fail(what: string, g: GoodwillNoticeInput, err: unknown): void {
-    this.logger.error(`${what} báo tặng thiện chí ${g.grantId} lỗi: ${err instanceof Error ? err.message : String(err)}`);
+    this.logger.error(`${what} báo tặng thiện chí ${g.grantId} lỗi: ${safeErrorText(err)}`);
     captureServerError(err);
   }
 

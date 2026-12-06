@@ -1,3 +1,4 @@
+import { safeErrorText } from '../../common/prisma-log-safe';
 import { Injectable, Logger } from '@nestjs/common';
 import { Cron } from '@nestjs/schedule';
 import { Prisma } from '@prisma/client';
@@ -444,7 +445,7 @@ export class LoyaltyExpiryService {
           cursor = candidates[candidates.length - 1]!.userId;
           for (const c of candidates) {
             const expired = await this.expireUser(c.userId, now, lot).catch((e) => {
-              this.logger.error(`expirePoints lỗi user=${c.userId} lô=${lot}: ${(e as Error).message}`);
+              this.logger.error(`expirePoints lỗi user=${c.userId} lô=${lot}: ${safeErrorText(e)}`);
               return 0;
             });
             if (expired > 0) {
@@ -457,7 +458,7 @@ export class LoyaltyExpiryService {
       }
       if (affected) this.logger.log(`Điểm hết hạn: trừ ${totalExpired} điểm của ${affected} user.`);
     } catch (err) {
-      this.logger.error(`expirePoints lỗi: ${err instanceof Error ? err.message : err}`);
+      this.logger.error(`expirePoints lỗi: ${safeErrorText(err)}`);
     }
   }
 
@@ -494,7 +495,7 @@ export class LoyaltyExpiryService {
       const run = await this.prisma.cronRun.findUnique({ where: { job: EXPIRE_POINTS_JOB }, select: { lastSuccessAt: true } });
       return run?.lastSuccessAt ? new Date(run.lastSuccessAt.getTime() - EXPIRY_SCAN_MARGIN_MS) : undefined;
     } catch (err) {
-      this.logger.warn(`expirePoints không đọc được mốc lần chạy trước, quét đủ: ${err instanceof Error ? err.message : err}`);
+      this.logger.warn(`expirePoints không đọc được mốc lần chạy trước, quét đủ: ${safeErrorText(err)}`);
       return undefined;
     }
   }
@@ -571,7 +572,7 @@ export class LoyaltyExpiryService {
         cursor = candidates[candidates.length - 1]!.userId;
         for (const c of candidates) {
           const ok = await this.remindUser(c.userId, now, windowMs, reminderDays).catch((e) => {
-            this.logger.warn(`remindExpiringPoints lỗi user=${c.userId}: ${(e as Error).message}`);
+            this.logger.warn(`remindExpiringPoints lỗi user=${c.userId}: ${safeErrorText(e)}`);
             return false;
           });
           if (ok) sent++;
@@ -580,7 +581,7 @@ export class LoyaltyExpiryService {
       }
       if (sent) this.logger.log(`Nhắc điểm sắp hết hạn: ${sent} user.`);
     } catch (err) {
-      this.logger.error(`remindExpiringPoints lỗi: ${err instanceof Error ? err.message : err}`);
+      this.logger.error(`remindExpiringPoints lỗi: ${safeErrorText(err)}`);
     }
   }
 

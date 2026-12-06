@@ -1,6 +1,7 @@
       // Phân trang keyset theo userId, không dùng LIMIT cố định: LIMIT không ORDER BY lấy lại đúng nhóm đầu mỗi lượt nên khách
       // ngoài nhóm đó không bao giờ được xét. HAVING loại người dưới mốc thấp nhất ngay trong SQL để trang không bị chiếm bởi
       // khách không đủ điều kiện; kết quả cấp không đổi vì chỉ có hit khi spent >= mốc thấp nhất.
+import { safeErrorText } from '../../common/prisma-log-safe';
 import { Injectable, Logger } from '@nestjs/common';
 import { Cron, CronExpression } from '@nestjs/schedule';
 import type { Prisma } from '@prisma/client';
@@ -300,7 +301,7 @@ export class VouchersService {
       }
       if (granted) this.logger.log(`Welcome vouchers granted: ${granted}/${scanned} user trong cửa sổ 24h.`);
     } catch (err) {
-      this.logger.error(`welcomeVouchers lỗi: ${err instanceof Error ? err.message : err}`);
+      this.logger.error(`welcomeVouchers lỗi: ${safeErrorText(err)}`);
     } finally {
       this.reportGrantFailures('welcomeVouchers', failures, granted);
     }
@@ -349,7 +350,7 @@ export class VouchersService {
       }
       if (granted) this.logger.log(`Birthday vouchers granted: ${granted}`);
     } catch (err) {
-      this.logger.error(`birthdayVouchers lỗi: ${err instanceof Error ? err.message : err}`);
+      this.logger.error(`birthdayVouchers lỗi: ${safeErrorText(err)}`);
     } finally {
       this.reportGrantFailures('birthdayVouchers', failures, granted);
     }
@@ -391,7 +392,7 @@ export class VouchersService {
       }
       if (granted) this.logger.log(`Win-back vouchers granted: ${granted}`);
     } catch (err) {
-      this.logger.error(`winbackVouchers lỗi: ${err instanceof Error ? err.message : err}`);
+      this.logger.error(`winbackVouchers lỗi: ${safeErrorText(err)}`);
     } finally {
       this.reportGrantFailures('winbackVouchers', failures, granted);
     }
@@ -497,7 +498,7 @@ export class VouchersService {
       }
       if (granted) this.logger.log(`Milestone vouchers granted: ${granted}`);
     } catch (err) {
-      this.logger.error(`milestoneVouchers lỗi: ${err instanceof Error ? err.message : err}`);
+      this.logger.error(`milestoneVouchers lỗi: ${safeErrorText(err)}`);
     } finally {
       this.reportGrantFailures('milestoneVouchers', failures, granted);
     }
@@ -550,7 +551,7 @@ export class VouchersService {
       if (!run.acquired) { markCronSkipped('LOCKED'); return { skipped: 'LOCKED' as const }; }
       return run.value;
     } catch (err) {
-      this.logger.error(`secondOrderVouchers lỗi: ${err instanceof Error ? err.message : err}`);
+      this.logger.error(`secondOrderVouchers lỗi: ${safeErrorText(err)}`);
       return { skipped: 'ERROR' };
     } finally {
       this.secondOrderRunning = false;

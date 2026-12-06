@@ -1,3 +1,4 @@
+import { safeErrorText } from '../../common/prisma-log-safe';
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import type { Prisma } from '@prisma/client';
 import {
@@ -191,7 +192,7 @@ export class GoodwillCreditService {
   /** GoodwillNoticeService không ném; chặn thêm ở đây để một lỗi lạ không thành unhandled rejection. */
   private dispatchOa(g: GoodwillNoticeInput): void {
     void this.notice.sendOa(g).catch((err: unknown) => {
-      this.logger.error(`Tin Zalo OA báo tặng thiện chí ${g.grantId} lỗi: ${err instanceof Error ? err.message : String(err)}`);
+      this.logger.error(`Tin Zalo OA báo tặng thiện chí ${g.grantId} lỗi: ${safeErrorText(err)}`);
       captureServerError(err);
     });
   }

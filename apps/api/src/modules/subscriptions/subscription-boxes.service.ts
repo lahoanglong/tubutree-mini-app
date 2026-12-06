@@ -1,3 +1,4 @@
+import { safeErrorText } from '../../common/prisma-log-safe';
 import { BadRequestException, ConflictException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { Cron } from '@nestjs/schedule';
 import type { Prisma } from '@prisma/client';
@@ -689,7 +690,7 @@ export class SubscriptionBoxesService {
           try {
             claim = await this.claimDueBox(boxId, dueBefore, claimBase);
           } catch (err) {
-            this.logger.error(`Box ${boxId} claim lỗi: ${err instanceof Error ? err.message : err}`);
+            this.logger.error(`Box ${boxId} claim lỗi: ${safeErrorText(err)}`);
             continue;
           }
           if (!claim) continue;
@@ -697,14 +698,14 @@ export class SubscriptionBoxesService {
           try {
             if (await this.runBoxCycle(boxId, claim, claimBase)) created++;
           } catch (err) {
-            this.logger.error(`Box ${boxId} lỗi: ${err instanceof Error ? err.message : err}`);
+            this.logger.error(`Box ${boxId} lỗi: ${safeErrorText(err)}`);
           }
         }
         if (due.length < DUE_PAGE_SIZE || !progressed) break;
       }
       if (created) this.logger.log(`Subscription box orders created: ${created}`);
     } catch (err) {
-      this.logger.error(`processDueBoxes lỗi: ${err instanceof Error ? err.message : err}`);
+      this.logger.error(`processDueBoxes lỗi: ${safeErrorText(err)}`);
     }
   }
 
@@ -761,7 +762,7 @@ export class SubscriptionBoxesService {
         );
         return false;
       }
-      this.logger.error(`Box ${boxId} lỗi: ${err instanceof Error ? err.message : err}`);
+      this.logger.error(`Box ${boxId} lỗi: ${safeErrorText(err)}`);
       const written = await this.prisma.order.findUnique({
         where: { idempotencyKey: `subscription-box:${boxId}:${claim.cycleAt.toISOString()}` },
         select: { id: true },

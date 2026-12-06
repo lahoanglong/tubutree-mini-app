@@ -1,3 +1,4 @@
+import { safeErrorText } from '../../common/prisma-log-safe';
 import { Injectable, Logger, Optional } from '@nestjs/common';
 import { Cron } from '@nestjs/schedule';
 import { PrismaService } from '../../prisma/prisma.service';
@@ -67,7 +68,7 @@ export class SubscriptionUpcomingService {
       }
       return run.value;
     } catch (err) {
-      this.logger.error(`Nhắc gói định kỳ ngày mai lỗi: ${err instanceof Error ? err.message : err}`);
+      this.logger.error(`Nhắc gói định kỳ ngày mai lỗi: ${safeErrorText(err)}`);
       return { skipped: 'ERROR' };
     } finally {
       this.running = false;

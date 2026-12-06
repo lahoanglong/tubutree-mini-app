@@ -1,3 +1,4 @@
+import { describeRejection } from '../../common/prisma-log-safe';
 import { Injectable, Logger } from '@nestjs/common';
 import { Cron } from '@nestjs/schedule';
 import { LoyaltyService } from './loyalty.service';
@@ -26,7 +27,7 @@ export class LoyaltyCron {
       const n = await this.loyalty.recalcAllTiers();
       this.logger.log(`Đã tính lại hạng cho ${n} thành viên.`);
     } catch (err) {
-      this.logger.error(`Cron tính lại hạng lỗi: ${err instanceof Error ? err.stack ?? err.message : err}`);
+      this.logger.error(`Cron tính lại hạng lỗi: ${describeRejection(err)}`);
     } finally {
       this.running = false;
     }

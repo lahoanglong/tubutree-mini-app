@@ -1,3 +1,4 @@
+import { describeRejection, safeErrorText } from '../../common/prisma-log-safe';
 import { Injectable, Logger, Optional } from '@nestjs/common';
 import { Cron } from '@nestjs/schedule';
 import { Prisma } from '@prisma/client';
@@ -76,7 +77,7 @@ export class ReferralNoticeReconcileCron {
         );
       }
     } catch (err) {
-      this.logger.error(`Cron gửi bù tin giới thiệu lỗi: ${err instanceof Error ? (err.stack ?? err.message) : err}`);
+      this.logger.error(`Cron gửi bù tin giới thiệu lỗi: ${describeRejection(err)}`);
     }
   }
 
@@ -154,14 +155,14 @@ export class ReferralNoticeReconcileCron {
         return at;
       }
     } catch (err) {
-      this.logger.warn(`Không đọc được mốc migration ${TEMPLATES_MIGRATION}: ${err instanceof Error ? err.message : err}`);
+      this.logger.warn(`Không đọc được mốc migration ${TEMPLATES_MIGRATION}: ${safeErrorText(err)}`);
     }
     let fallback: Date | null = null;
     try {
       const first = await this.prisma.notificationLog.aggregate({ where: { templateCode: { in: [...REFERRAL_TEMPLATE_CODES] } }, _min: { sentAt: true } });
       fallback = first._min.sentAt;
     } catch (err) {
-      this.logger.warn(`Không đọc được tin giới thiệu đầu tiên: ${err instanceof Error ? err.message : err}`);
+      this.logger.warn(`Không đọc được tin giới thiệu đầu tiên: ${safeErrorText(err)}`);
     }
     if (!fallback) fallback = this.failClosedSince ??= now;
     if (!this.warnedFloor) {
@@ -191,7 +192,7 @@ export class ReferralNoticeReconcileCron {
       } catch (err) {
         res.missing += 1;
         res.failed += 1;
-        this.logger.error(`Dựng lại tin giới thiệu cho dòng sổ ${row.id} (${row.reason}) lỗi: ${err instanceof Error ? err.message : err}`);
+        this.logger.error(`Dựng lại tin giới thiệu cho dòng sổ ${row.id} (${row.reason}) lỗi: ${safeErrorText(err)}`);
       }
     }
     if (notices.length > 0) {
