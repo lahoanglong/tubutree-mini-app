@@ -1,4 +1,5 @@
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException, Optional } from '@nestjs/common';
+import { IDEMPOTENCY_KEY_RE } from '../idempotency-key';
 import { ConfigService } from '@nestjs/config';
 import { Prisma, type User } from '@prisma/client';
 import { createHash } from 'node:crypto';
@@ -43,7 +44,6 @@ const OPEN_LOOKBACK_DAYS = 90;
 const RECENT_REPLAY_MS = 2 * 60_000;
 /** Dòng địa chỉ của một khách vãng lai: giữ vài dòng gần nhất (đơn lưu bản chụp địa chỉ nên xoá dòng cũ không ảnh hưởng đơn). */
 const MAX_GUEST_ADDRESSES = 5;
-const IDEMPOTENCY_KEY_RE = /^[A-Za-z0-9_:-]{8,128}$/;
 
 export const GUEST_LIMIT = 'GUEST_LIMIT';
 export const GUEST_LOGIN_REQUIRED = 'GUEST_LOGIN_REQUIRED';

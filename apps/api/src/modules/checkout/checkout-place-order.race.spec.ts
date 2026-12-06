@@ -237,7 +237,7 @@ function setup(opts: Options) {
 
   const dto = (userId: string, over: Partial<PlaceOrderDto> = {}): PlaceOrderDto =>
     ({ addressId: `addr-${userId}`, paymentMethod: 'WALLET', ...over }) as PlaceOrderDto;
-  const place = (userId: string, over: Partial<PlaceOrderDto> = {}, key?: string) => svc.placeOrder(userId, dto(userId, over), key) as Promise<{ id: string }>;
+  const place = (userId: string, over: Partial<PlaceOrderDto> = {}, key?: string) => svc.placeOrder(userId, dto(userId, over), key && key.length < 8 ? `idem-key-${key}` : key) as Promise<{ id: string }>;
 
   const user = (id: string) => db.row('user', id)!;
   const ledgerOf = (id: string) => db.rows('walletTransaction').filter((r) => r.userId === id);
@@ -510,10 +510,10 @@ describe('CheckoutService.placeOrder — race: Idempotency-Key và đơn trùng'
       coupons: [{ id: 'c1', code: 'ONCE', scope: 'PUBLIC', perUserLimit: 1, usageLimit: 5, usedCount: 0, newCustomerOnly: false, createdById: null }],
       uniqueIdempotencyKey,
     });
-    const results = await Promise.all([place('u1', {}, 'key-1'), place('u1', {}, 'key-1'), place('u1', {}, 'key-1')]);
+    const results = await Promise.all([place('u1', {}, 'idem-key-1'), place('u1', {}, 'idem-key-1'), place('u1', {}, 'idem-key-1')]);
     expect(orders()).toHaveLength(1);
     expect(new Set(results.map((r) => r.id))).toEqual(new Set([orders()[0]!.id]));
-    expect(orders()[0]!.idempotencyKey).toBe('key-1');
+    expect(orders()[0]!.idempotencyKey).toBe('idem-key-1');
     expect(user('u1').walletBalance).toBe(200_000 - (60_000 - COUPON_OFF));
     expect(ledgerOf('u1')).toHaveLength(1);
     expect(variation('v1')).toMatchObject({ stock: 9, reservedStock: 1 });

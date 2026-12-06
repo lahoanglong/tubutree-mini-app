@@ -8,6 +8,7 @@ import {
   Optional,
   ServiceUnavailableException,
 } from '@nestjs/common';
+import { parseIdempotencyKey } from './idempotency-key';
 import { Prisma } from '@prisma/client';
 import {
   GIFT_WRAP_ENABLED_KEY,
@@ -516,8 +517,10 @@ export class CheckoutService {
     /** IP đã băm của lần gọi (xem `quote`); khách web vãng lai mang IP trong `guest`. */
     buyerIpHash: string | null = null,
   ) {
+    // Khoá rỗng → không khoá (không lưu '' vào cột duy nhất toàn cục); sai định dạng/quá dài → 400 trước mọi việc khác.
+    const key = parseIdempotencyKey(idempotencyKey);
     try {
-      return await this.placeOrderInner(userId, dto, idempotencyKey, platform, guest, buyerIpHash);
+      return await this.placeOrderInner(userId, dto, key, platform, guest, buyerIpHash);
     } catch (err) {
       if (err instanceof BadRequestException) {
         const message = typeof err.getResponse() === 'string'
