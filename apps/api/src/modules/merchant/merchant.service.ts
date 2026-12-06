@@ -1015,21 +1015,17 @@ export class MerchantService {
     const targetCol = store.collections.find((c) => c.id === targetColId);
     if (targetCol?.kind === 'COMBO' && isPartnerOwnedProduct(product)) throw partnerGoodsError('COMBO', product.name);
 
-    const existing = await this.prisma.storefrontItem.findFirst({
-      where: { collectionId: targetColId, productId },
-    });
-    if (existing) return existing;
-
-    const count = await this.prisma.storefrontItem.count({ where: { collectionId: targetColId } });
-    if (count >= MAX_ITEMS_PER_COLLECTION) {
-      throw new BadRequestException(`Mỗi bộ sưu tập chỉ được thêm tối đa ${MAX_ITEMS_PER_COLLECTION} sản phẩm.`);
-    }
-    return this.prisma.storefrontItem.create({
-      data: {
-        collectionId: targetColId,
-        productId,
-        sortOrder: count,
-      },
+    // Không có unique (collectionId, productId) và không muốn thêm migration: khoá advisory theo bộ sưu tập để kiểm trùng, đếm và tạo
+    // thành một khối. Bấm đúp thì lệnh sau thấy dòng của lệnh trước và trả đúng dòng đó (không tạo trùng, không trùng sortOrder).
+    return this.prisma.$transaction(async (tx) => {
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`resell-item:${targetColId}`}))`;
+      const existing = await tx.storefrontItem.findFirst({ where: { collectionId: targetColId, productId } });
+      if (existing) return existing;
+      const count = await tx.storefrontItem.count({ where: { collectionId: targetColId } });
+      if (count >= MAX_ITEMS_PER_COLLECTION) {
+        throw new BadRequestException(`Mỗi bộ sưu tập chỉ được thêm tối đa ${MAX_ITEMS_PER_COLLECTION} sản phẩm.`);
+      }
+      return tx.storefrontItem.create({ data: { collectionId: targetColId, productId, sortOrder: count } });
     });
   }
 
