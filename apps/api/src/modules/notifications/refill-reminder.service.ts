@@ -1,3 +1,4 @@
+import { mergedFamilies } from '../../common/merged-family';
 import { randomUUID } from 'node:crypto';
 import { Injectable, Logger, Optional } from '@nestjs/common';
 import { Cron } from '@nestjs/schedule';
@@ -225,7 +226,12 @@ export class RefillReminderService {
     // Trần 7 ngày mỗi khách và việc nhận đơn nằm chung một khoá theo khách: hai lượt (hai instance) không cùng thấy "chưa nhắc".
     const claimed = await this.prisma.$transaction(async (tx) => {
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`refill21d:user:${o.userId}`}))`;
-      const recent = await tx.refillReminder.findFirst({ where: { userId: o.userId, outcome: 'SENT', createdAt: { gte: w.userGapSince } }, select: { id: true } });
+      // refill_reminders của tài khoản nguồn đã gộp nằm lại ở nguồn: trần 7 ngày phải tra cả họ, không chỉ id đích.
+      const { family } = await mergedFamilies(tx, [o.userId]);
+      const recent = await tx.refillReminder.findFirst({
+        where: { userId: { in: family.get(o.userId) ?? [o.userId] }, outcome: 'SENT', createdAt: { gte: w.userGapSince } },
+        select: { id: true },
+      });
       const d = pickRefillReminder({ ...input, recentlyReminded: recent !== null });
       if (d.outcome !== 'SEND') return d.outcome;
       return (await this.record(tx, o, d.bottleId, d.refillId, 'SENT', now)) ? 'CLAIMED' : 'TAKEN';

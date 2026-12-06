@@ -209,8 +209,9 @@ describe('LifecycleService.sendReorderReminders — FIX 2 (A2-07=A3-03=A6-31): c
 
 describe('LifecycleService.notifyWishlistPriceDrop (§6.14.10)', () => {
   const COOLDOWN_7D_MS = 7 * 864e5;
-  const dedupe = (productId: string, userId: string, withinMs = COOLDOWN_7D_MS) => ({
-    dedupeKey: `price-drop:${productId}:${userId}`,
+  // Khoá theo sản phẩm, không mang userId: notify so log theo cả họ tài khoản đã gộp của người nhận.
+  const dedupe = (productId: string, _userId?: string, withinMs = COOLDOWN_7D_MS) => ({
+    dedupeKey: `price-drop:${productId}`,
     dedupeWithinMs: withinMs,
   });
 
@@ -218,6 +219,10 @@ describe('LifecycleService.notifyWishlistPriceDrop (§6.14.10)', () => {
     users: string[],
     slug: string | null = 'tinh-dau-tram',
     opts: {
+      merged?: { id: string; mergedIntoId: string }[];
+      /** Khách đã tắt khuyến mãi / bị khoá. */
+      promoOff?: string[];
+      blocked?: string[];
       recentlyAlerted?: string[];
       cfg?: Record<string, unknown>;
       product?: { isActive: boolean; approvalStatus: string };
@@ -228,7 +233,19 @@ describe('LifecycleService.notifyWishlistPriceDrop (§6.14.10)', () => {
     const state = opts.product ?? { isActive: true, approvalStatus: 'APPROVED' };
     const product = { findUnique: jest.fn().mockResolvedValue(slug === null ? null : { slug, ...state }) };
     const logFindMany = jest.fn().mockResolvedValue((opts.recentlyAlerted ?? []).map((userId) => ({ userId })));
+    const userFindMany = jest.fn(async ({ where }: { where: { id?: { in: string[] }; mergedIntoId?: { in: string[] } } }) => {
+      const merged = opts.merged ?? [];
+      if (where.id)
+        return where.id.in.map((id) => ({
+          id,
+          mergedIntoId: merged.find((m) => m.id === id)?.mergedIntoId ?? null,
+          notifyPromo: !(opts.promoOff ?? []).includes(id),
+          isBlocked: (opts.blocked ?? []).includes(id),
+        }));
+      return merged.filter((m) => where.mergedIntoId!.in.includes(m.mergedIntoId));
+    });
     const prisma = {
+      user: { findMany: userFindMany },
       wishlist: { findMany },
       product,
       notificationLog: { findMany: logFindMany },
@@ -295,6 +312,7 @@ describe('LifecycleService.notifyWishlistPriceDrop (§6.14.10)', () => {
     });
     const logFindMany = jest.fn(async (args: { where: { userId: { in: string[] } } }) => args.where.userId.in.filter((u) => alerted.has(u)).map((userId) => ({ userId })));
     const prisma = {
+      user: { findMany: jest.fn(async ({ where }: { where: { id?: { in: string[] } } }) => (where.id?.in ?? []).map((id) => ({ id, mergedIntoId: null, notifyPromo: true, isBlocked: false }))) },
       wishlist: { findMany },
       product: { findUnique: jest.fn().mockResolvedValue({ slug: 'tinh-dau-tram', isActive: true, approvalStatus: 'APPROVED' }) },
       notificationLog: { findMany: logFindMany },
@@ -314,6 +332,7 @@ describe('LifecycleService.notifyWishlistPriceDrop (§6.14.10)', () => {
       return all.filter((r) => (after === undefined ? true : r.id > after)).slice(0, args.take);
     });
     const prisma = {
+      user: { findMany: jest.fn(async ({ where }: { where: { id?: { in: string[] } } }) => (where.id?.in ?? []).map((id) => ({ id, mergedIntoId: null, notifyPromo: true, isBlocked: false }))) },
       wishlist: { findMany },
       product: { findUnique: jest.fn().mockResolvedValue({ slug: 's', isActive: true, approvalStatus: 'APPROVED' }) },
       notificationLog: { findMany: jest.fn().mockResolvedValue([]) },
@@ -359,6 +378,52 @@ describe('LifecycleService.notifyWishlistPriceDrop (§6.14.10)', () => {
       const { svc, notify } = setupWishlist(['u1']);
       await svc.notifyWishlistPriceDrop('p1', 'X', { oldPrice: 90_000, newPrice: 100_000 });
       expect(notify).not.toHaveBeenCalled();
+    });
+
+    it('đã báo ở tài khoản NGUỒN đã gộp → khách đích vẫn trong cooldown, không báo lại', async () => {
+      const { svc, notify, logFindMany } = setupWishlist(['u1', 'u2'], 'x', { merged: [{ id: 'old1', mergedIntoId: 'u1' }], recentlyAlerted: ['old1'] });
+      await svc.notifyWishlistPriceDrop('p1', 'X');
+      expect(notify).toHaveBeenCalledTimes(1);
+      expect(notify).toHaveBeenCalledWith('u2', 'PRICE_DROP_ALERT', expect.anything(), expect.anything());
+      expect([...logFindMany.mock.calls[0][0].where.userId.in].sort()).toEqual(['old1', 'u1', 'u2']);
+    });
+
+    it('u1 và tài khoản nguồn old1 cùng yêu thích, chưa ai được báo → chỉ báo MỘT lần, bằng id đích u1', async () => {
+      const { svc, notify } = setupWishlist(['u1', 'old1'], 'x', { merged: [{ id: 'old1', mergedIntoId: 'u1' }] });
+      await svc.notifyWishlistPriceDrop('p1', 'X');
+      expect(notify).toHaveBeenCalledTimes(1);
+      expect(notify.mock.calls[0]![0]).toBe('u1');
+    });
+
+    it('khách đã gộp có dòng yêu thích ở hai trang khác nhau → vẫn chỉ nhận một tin (seenOwners dùng chung mọi trang)', async () => {
+      const page1 = Array.from({ length: 2000 }, (_, i) => ({ id: `w${String(i).padStart(5, '0')}`, userId: i === 0 ? 'u1' : `x${i}` }));
+      const page2 = [{ id: 'w99999', userId: 'old1' }];
+      const { svc, notify, findMany, logFindMany } = setupWishlist([], 'x', { merged: [{ id: 'old1', mergedIntoId: 'u1' }] });
+      findMany.mockReset().mockResolvedValueOnce(page1).mockResolvedValueOnce(page2);
+      // 1999 người của trang 1 đang cooldown nên vòng lặp còn chỗ và đọc sang trang 2 (nơi old1 nằm).
+      logFindMany.mockReset().mockImplementation(async ({ where }: { where: { userId: { in: string[] } } }) => where.userId.in.filter((u) => u.startsWith('x')).map((userId) => ({ userId })));
+      await svc.notifyWishlistPriceDrop('p1', 'X');
+      expect(notify.mock.calls.filter((c) => c[0] === 'u1')).toHaveLength(1);
+      expect(notify.mock.calls.some((c) => c[0] === 'old1')).toBe(false);
+    });
+
+    it('khách tắt khuyến mãi hoặc bị khoá không chiếm trần người nhận và không được gọi notify', async () => {
+      const { svc, notify } = setupWishlist(['u1', 'u2', 'u3'], 'x', { promoOff: ['u1'], blocked: ['u2'] });
+      await svc.notifyWishlistPriceDrop('p1', 'X');
+      expect(notify.mock.calls.map((c) => c[0])).toEqual(['u3']);
+    });
+
+    it('2000 người đầu tắt khuyến mãi: người ở trang sau vẫn được báo (người tắt không chiếm trần)', async () => {
+      const page1 = Array.from({ length: 2001 }, (_, i) => ({ id: `w${String(i).padStart(5, '0')}`, userId: `off${i}` }));
+      const page2 = [{ id: 'w99999', userId: 'late' }];
+      const { svc, notify, findMany } = setupWishlist([], 'x');
+      findMany.mockReset().mockResolvedValueOnce(page1).mockResolvedValueOnce(page2);
+      const userFindMany = (svc as unknown as { prisma: { user: { findMany: jest.Mock } } }).prisma.user.findMany;
+      userFindMany.mockImplementation(async ({ where }: { where: { id?: { in: string[] } } }) =>
+        (where.id?.in ?? []).map((id) => ({ id, mergedIntoId: null, notifyPromo: !id.startsWith('off'), isBlocked: false })),
+      );
+      await svc.notifyWishlistPriceDrop('p1', 'X');
+      expect(notify.mock.calls.map((c) => c[0])).toEqual(['late']);
     });
 
     it('user đã được báo sản phẩm này trong cooldown → bỏ qua, người khác vẫn được báo', async () => {
@@ -441,7 +506,7 @@ describe('LifecycleService.notifyWishlistPriceDrop (§6.14.10)', () => {
       await Promise.all([svc.notifyWishlistPriceDrop('p1', 'X'), svc.notifyWishlistPriceDrop('p2', 'Y')]);
       expect(delivered.sort()).toEqual(['u1|p1', 'u1|p2', 'u2|p1', 'u2|p2']);
       const keys = notify.mock.calls.map((c) => (c[3] as { dedupeKey: string }).dedupeKey);
-      expect(new Set(keys)).toEqual(new Set(['price-drop:p1:u1', 'price-drop:p1:u2', 'price-drop:p2:u1', 'price-drop:p2:u2']));
+      expect(new Set(keys)).toEqual(new Set(['price-drop:p1', 'price-drop:p2']));
     });
   });
 
@@ -458,6 +523,7 @@ describe('LifecycleService.notifyWishlistPriceDrop (§6.14.10)', () => {
         alertedAll ? args.where.userId.in.map((userId) => ({ userId })) : [],
       );
       const prisma = {
+        user: { findMany: jest.fn(async ({ where }: { where: { id?: { in: string[] } } }) => (where.id?.in ?? []).map((id) => ({ id, mergedIntoId: null, notifyPromo: true, isBlocked: false }))) },
         wishlist: { findMany },
         product: { findUnique: jest.fn().mockResolvedValue({ slug: 's', isActive: true, approvalStatus: 'APPROVED' }) },
         notificationLog: { findMany: logFindMany },
@@ -468,6 +534,15 @@ describe('LifecycleService.notifyWishlistPriceDrop (§6.14.10)', () => {
     }
 
     afterEach(() => jest.restoreAllMocks());
+
+    it('đúng 20.000 dòng wishlist (hết ở biên trang cuối): không ghi warn "chạm trần" nhầm', async () => {
+      const warn = jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+      jest.spyOn(Logger.prototype, 'log').mockImplementation(() => undefined);
+      const { svc, findMany } = setupPaged(rows(20_000), true);
+      await svc.notifyWishlistPriceDrop('p1', 'X');
+      expect(findMany).toHaveBeenCalledTimes(10);
+      expect(warn).not.toHaveBeenCalled();
+    });
 
     it('đọc hết PRICE_DROP_MAX_PAGES trang mà người chưa được báo chưa đủ: ghi warn (không im lặng bỏ phần còn lại)', async () => {
       const warn = jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);

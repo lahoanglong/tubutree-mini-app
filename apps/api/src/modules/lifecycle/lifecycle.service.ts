@@ -5,6 +5,8 @@ import { SystemConfigService } from '../system-config/system-config.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { CRON_TZ } from '../../common/cron-tz';
 import { SIGNED_IN_ACTIVE_USER_SQL } from '../../common/real-user';
+import { mergedFamilies } from '../../common/merged-family';
+import { isAllowedByPrefs } from '../notifications/notification-categories';
 import { isPublicProduct } from '../catalog/public-product';
 import { TrackCron } from '../../common/cron-run/track-cron';
 import { logAndSwallow } from '../../common/log-and-swallow';
@@ -267,32 +269,48 @@ export class LifecycleService {
     // rồi mới lọc thì 2000 người đầu ở trong cooldown sẽ chặn mãi người thứ 2001 trở đi). Số trang đọc có trần để cron không quét vô hạn.
     const cooldownMs = await this.priceDropCooldownMs();
     const recipients: { userId: string }[] = [];
+    const seenOwners = new Set<string>();
     let scanned = 0;
     let cursor: string | undefined;
     let reachedEnd = false;
     for (let page = 0; page < LifecycleService.PRICE_DROP_MAX_PAGES && recipients.length < LifecycleService.PRICE_DROP_MAX_RECIPIENTS; page++) {
-      const items = await this.prisma.wishlist.findMany({
+      // Đọc dư một dòng để biết còn trang sau hay không (trang cuối đúng bằng trần không bị báo nhầm là "còn nữa").
+      const fetched = await this.prisma.wishlist.findMany({
         where: { productId, ...(cursor ? { id: { gt: cursor } } : {}) },
         orderBy: { id: 'asc' },
-        take: LifecycleService.PRICE_DROP_MAX_RECIPIENTS,
+        take: LifecycleService.PRICE_DROP_MAX_RECIPIENTS + 1,
         select: { id: true, userId: true },
       });
+      const hasMore = fetched.length > LifecycleService.PRICE_DROP_MAX_RECIPIENTS;
+      const items = hasMore ? fetched.slice(0, LifecycleService.PRICE_DROP_MAX_RECIPIENTS) : fetched;
       if (items.length === 0) {
         reachedEnd = true;
         break;
       }
       scanned += items.length;
-      const alerted = await this.recentlyAlertedUsers(
+      const { alertedOwners, owner } = await this.recentlyAlertedUsers(
         productId,
         items.map((w) => w.userId),
         cooldownMs,
       );
+      // Dòng yêu thích trùng còn ở tài khoản nguồn sau gộp: một khách (id đích) chỉ nhận một tin dù có mặt ở nhiều dòng, kể cả khác trang.
+      const candidates: string[] = [];
+      const candidateSet = new Set<string>();
       for (const w of items) {
+        const target = owner.get(w.userId) ?? w.userId;
+        if (alertedOwners.has(target) || seenOwners.has(target) || candidateSet.has(target)) continue;
+        candidateSet.add(target);
+        candidates.push(target);
+      }
+      // Khách đã tắt khuyến mãi hay bị khoá không có log nào để cooldown thấy, nhưng notify() sẽ bỏ họ: lọc ở đây để họ không chiếm trần người nhận.
+      const allowed = await this.allowedForPriceDrop(candidates);
+      for (const target of candidates) {
         if (recipients.length >= LifecycleService.PRICE_DROP_MAX_RECIPIENTS) break;
-        if (!alerted.has(w.userId)) recipients.push({ userId: w.userId });
+        seenOwners.add(target);
+        if (allowed.has(target)) recipients.push({ userId: target });
       }
       cursor = items[items.length - 1]!.id;
-      if (items.length < LifecycleService.PRICE_DROP_MAX_RECIPIENTS) {
+      if (!hasMore) {
         reachedEnd = true;
         break;
       }
@@ -312,29 +330,45 @@ export class LifecycleService {
     for (const w of recipients) {
       // Bước đọc cooldown không khoá nên hai lượt chạy chồng đều thấy "chưa báo"; khoá của notify (kiểm-và-ghi dưới advisory lock) cho đúng một lượt thắng.
       // Cooldown tắt (0) thì không gắn khoá: dedupeWithinMs 0 bị notify hiểu là chặn vĩnh viễn.
-      const dedupe = cooldownMs > 0 ? { dedupeKey: `price-drop:${productId}:${w.userId}`, dedupeWithinMs: cooldownMs } : undefined;
+      const dedupe = cooldownMs > 0 ? { dedupeKey: `price-drop:${productId}`, dedupeWithinMs: cooldownMs } : undefined;
       await this.notifications.notifySafe(w.userId, 'PRICE_DROP_ALERT', data, dedupe);
     }
     const capped = recipients.length === LifecycleService.PRICE_DROP_MAX_RECIPIENTS ? ' (đã chạm trần)' : '';
     this.logger.log(
-      `Price-drop alert: ${productName} → ${recipients.length}/${scanned} user${capped} (còn lại đang trong cooldown).`,
+      `Price-drop alert: ${productName} → ${recipients.length}/${scanned} user${capped} (còn lại: đang cooldown, tắt khuyến mãi hoặc bị khoá).`,
     );
   }
 
-  /** User đã nhận PRICE_DROP_ALERT của đúng sản phẩm này trong cửa sổ cooldown (đọc từ notification_logs). */
-  private async recentlyAlertedUsers(productId: string, userIds: string[], cooldownMs: number): Promise<Set<string>> {
-    if (cooldownMs === 0) return new Set();
+  /** Id đích đã nhận PRICE_DROP_ALERT của đúng sản phẩm này trong cửa sổ cooldown (đọc từ notification_logs, cả họ gộp), kèm bản đồ id → id đích. */
+  private async recentlyAlertedUsers(
+    productId: string,
+    userIds: string[],
+    cooldownMs: number,
+  ): Promise<{ alertedOwners: Set<string>; owner: Map<string, string> }> {
+    // notification_logs của tài khoản nguồn đã gộp nằm lại ở nguồn: tra cả họ; kết quả tính theo id ĐÍCH (owner).
+    const { family, owner } = await mergedFamilies(this.prisma, userIds);
+    if (cooldownMs === 0) return { alertedOwners: new Set(), owner };
     const since = new Date(Date.now() - cooldownMs);
     const logs = await this.prisma.notificationLog.findMany({
       where: {
         templateCode: 'PRICE_DROP_ALERT',
-        userId: { in: userIds },
+        userId: { in: [...new Set([...family.values()].flat())] },
         sentAt: { gte: since },
         payload: { path: ['data', 'product_id'], equals: productId },
       },
       select: { userId: true },
     });
-    return new Set(logs.map((l) => l.userId));
+    return { alertedOwners: new Set(logs.map((l) => owner.get(l.userId) ?? l.userId)), owner };
+  }
+
+  /** Trong các id đích, những khách còn nhận tin PRICE_DROP_ALERT (cờ khuyến mãi bật, chưa bị khoá); theo lô một truy vấn. */
+  private async allowedForPriceDrop(userIds: string[]): Promise<Set<string>> {
+    if (userIds.length === 0) return new Set();
+    const users = await this.prisma.user.findMany({
+      where: { id: { in: userIds } },
+      select: { id: true, isBlocked: true, notifyPromo: true },
+    });
+    return new Set(users.filter((u) => isAllowedByPrefs('PRICE_DROP_ALERT', u)).map((u) => u.id));
   }
 
   /** Cửa sổ cooldown báo giảm giá (mili giây) từ `wishlist.price_drop_cooldown_days`; 0 = tắt, giá trị sai rơi về mặc định. */
