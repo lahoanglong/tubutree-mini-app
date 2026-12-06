@@ -386,6 +386,12 @@ describe('Sự kiện website (khách ẩn danh được gửi)', () => {
     expect(recordManyBestEffort).not.toHaveBeenCalled();
   });
 
+  it.each(['null', '1', '[]', '"x"', '{}'])('beacon: payload JSON không phải đối tượng sự kiện (%s) → 400 payload sai khuôn, không ghi gì', async (payload) => {
+    const { ctrl, recordManyBestEffort } = setup();
+    await expect(ctrl.ingestWebBeacon({ payload })).rejects.toThrow('payload sai khuôn');
+    expect(recordManyBestEffort).not.toHaveBeenCalled();
+  });
+
   it('beacon: JSON nhiều khoá hoặc lồng sâu bị từ chối trước khi dựng DTO; payload quá 32 KB không qua DTO', async () => {
     const { ctrl, recordManyBestEffort } = setup();
     const wide = Object.fromEntries(Array.from({ length: 300 }, (_, i) => [`a${i}`, 0]));
