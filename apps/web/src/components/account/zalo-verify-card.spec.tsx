@@ -70,12 +70,12 @@ describe('ZaloVerifyCard: ô "Xác minh SĐT để nhận quà" ở trang hồ s
   });
 
   it('mở Zalo lỗi: hiện lỗi, nút bấm lại được', async () => {
-    mocks.auth.startZaloLink.mockRejectedValue(new Error('Đăng nhập Zalo chưa được cấu hình.'));
+    mocks.auth.startZaloLink.mockRejectedValue(new Error('Đăng nhập Zalo đang tạm ngưng. Bạn chọn cách đăng nhập khác nhé.'));
     const r = mount(EMAIL_ME);
     await flush();
     click(button(r));
     await flush();
-    expect(r.container.querySelector('[role="alert"]')?.textContent).toBe('Đăng nhập Zalo chưa được cấu hình.');
+    expect(r.container.querySelector('[role="alert"]')?.textContent).toBe('Đăng nhập Zalo đang tạm ngưng. Bạn chọn cách đăng nhập khác nhé.');
     expect(button(r)).not.toBeNull();
   });
 
