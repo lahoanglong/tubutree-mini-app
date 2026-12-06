@@ -333,8 +333,8 @@ describe('danh sách đơn — nút Mua lại', () => {
     ];
     const c = await mount();
     const links = Array.from(c.querySelectorAll<HTMLAnchorElement>('a[data-testid="order-review"]'));
-    expect(links.map((a) => a.getAttribute('aria-label'))).toEqual(['Đánh giá (2 sản phẩm) của đơn TB-1']);
-    expect(links[0]!.textContent).toBe('Đánh giá (2 sản phẩm)');
+    expect(links.map((a) => a.getAttribute('aria-label'))).toEqual(['Đánh giá (2 món) của đơn TB-1']);
+    expect(links[0]!.textContent).toBe('Đánh giá (2 món)');
     expect(links[0]!.getAttribute('href')).toMatch(/TB-1\?review=1$/);
     expect(links[0]!.parentElement).toBe(c.querySelector('a[aria-label="Xem chi tiết đơn TB-1"]')!.parentElement);
     expect(unnamedControls(c)).toEqual([]);

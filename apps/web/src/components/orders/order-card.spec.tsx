@@ -124,8 +124,8 @@ describe('tubu-w21-02: OrderCard nút "Đánh giá (n SP)"', () => {
   it('đơn đã nhận còn sản phẩm chờ đánh giá: liên kết tới chi tiết đơn (?review=1 cuộn tới món chờ đánh giá), cùng hàng với "Mua lại", tên đọc rõ số sản phẩm và mã đơn', () => {
     const c = mount(<OrderCard order={{ ...(ORDER as object), pendingReviewCount: 2 } as never} onReorder={() => {}} />);
     const link = reviewLink(c)!;
-    expect(link.textContent).toBe('Đánh giá (2 sản phẩm)');
-    expect(link.getAttribute('aria-label')).toBe('Đánh giá (2 sản phẩm) của đơn TUBU1');
+    expect(link.textContent).toBe('Đánh giá (2 món)');
+    expect(link.getAttribute('aria-label')).toBe('Đánh giá (2 món) của đơn TUBU1');
     expect(link.getAttribute('href')).toBe('/tai-khoan/don-hang/TUBU1?review=1');
     const actions = c.querySelectorAll('[data-testid="order-card-actions"]');
     expect(actions).toHaveLength(1);
@@ -148,7 +148,7 @@ describe('tubu-w21-02: OrderCard nút "Đánh giá (n SP)"', () => {
 
   it('không truyền onReorder vẫn có nút đánh giá (hàng hành động chỉ còn một nút)', () => {
     const c = mount(<OrderCard order={{ ...(ORDER as object), pendingReviewCount: 1 } as never} />);
-    expect(reviewLink(c)?.textContent).toBe('Đánh giá (1 sản phẩm)');
+    expect(reviewLink(c)?.textContent).toBe('Đánh giá (1 món)');
     expect(c.querySelector('[data-testid="order-card-actions"]')?.querySelectorAll('button')).toHaveLength(0);
   });
 });

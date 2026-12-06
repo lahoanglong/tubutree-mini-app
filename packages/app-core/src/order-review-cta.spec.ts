@@ -4,8 +4,8 @@ import { orderReviewCta } from './order-review-cta';
 describe('orderReviewCta (tubu-w21-02)', () => {
   it('đơn đã nhận còn sản phẩm chờ đánh giá: nhãn gọn; tên truy cập bắt đầu bằng đúng nhãn hiện trên nút rồi thêm mã đơn', () => {
     expect(orderReviewCta({ code: 'TUBU12345', status: 'DELIVERED', pendingReviewCount: 2 })).toEqual({
-      label: 'Đánh giá (2 sản phẩm)',
-      ariaLabel: 'Đánh giá (2 sản phẩm) của đơn TUBU12345',
+      label: 'Đánh giá (2 món)',
+      ariaLabel: 'Đánh giá (2 món) của đơn TUBU12345',
     });
   });
 

@@ -16,7 +16,7 @@ export interface OrderReviewCta {
 export function orderReviewCta(o: { code: string; status: string; pendingReviewCount?: number | null }): OrderReviewCta | null {
   const n = o.pendingReviewCount ?? 0;
   if (o.status !== 'DELIVERED' || !Number.isInteger(n) || n <= 0) return null;
-  return { label: `Đánh giá (${n} sản phẩm)`, ariaLabel: `Đánh giá (${n} sản phẩm) của đơn ${o.code}` };
+  return { label: `Đánh giá (${n} món)`, ariaLabel: `Đánh giá (${n} món) của đơn ${o.code}` };
 }
 
 /**
