@@ -11,6 +11,7 @@ import { QUEUE_NOTIFICATIONS, QUEUE_NOTIFICATIONS_INAPP_RETRY } from '../../jobs
 import { withQueueTimeout } from '../../jobs/queue-timeout';
 import { AnalyticsEventsService } from '../analytics/analytics-events.service';
 import { SystemConfigService } from '../system-config/system-config.service';
+import { maskFreeTextForCustomer } from './notification-free-text';
 import { startOfNextVnMonth, startOfVnMonth, VN_OFFSET_MS } from '../../common/vn-time';
 import { getTemplateCached } from './notification-template-cache';
 import { NOTIFICATION_DISMISSED } from './notification-feed.service';
@@ -218,6 +219,8 @@ export class NotificationsService {
     data: Record<string, string>,
     opts: { dedupeKey?: string; dedupeWithinMs?: number; znsTemplateId?: string; retryZns?: boolean; inAppOnly?: boolean } = {},
   ): Promise<void> {
+    // Chữ tự do do người vận hành gõ (reason, note, detail, message) không mang số điện thoại tới khách (in-app, ZNS và nhật ký tin).
+    data = maskFreeTextForCustomer(templateCode, data);
     const dedupeKey = opts.dedupeKey;
     const withinMs = opts.dedupeWithinMs != null && opts.dedupeWithinMs > 0 ? opts.dedupeWithinMs : null;
     // Đọc nhanh ngoài transaction: bài viral có hàng trăm lượt tương tác/phút mà chỉ một tin được ghi, nên các lượt còn lại
