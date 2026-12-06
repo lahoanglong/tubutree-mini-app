@@ -26,6 +26,8 @@ const CODE_NOT_FOUND = 'Không tìm thấy mã';
 const ALREADY_HANDLED = 'Lượt đổi quà này đã được trao hoặc đã huỷ.';
 const CLAIM_OVERDUE = 'Quà đã quá hạn nhận, quầy không trao được nữa. Tubu sẽ xử lý lượt đổi này và báo khách.';
 // Quà đang nằm trong một đơn mua chưa chốt: trao ở quầy thì khách nhận hai lần (quầy và trong thùng hàng), nên chặn thay vì tự nhả gắn.
+/** Admin huỷ quà đang gửi kèm một đơn: chặn, vì ghi chú quà trên đơn Pancake dựng lúc đẩy đơn không cập nhật khi huỷ (khách vừa nhận quà vừa được hoàn điểm, kho lệch). Chữ cho admin, không gửi khách. */
+const CANCEL_ATTACHED_TO_ORDER = 'Quà này đang gửi kèm một đơn hàng của khách nên chưa huỷ được. Chờ đơn giao xong hoặc huỷ đơn trước rồi huỷ quà.';
 const ATTACHED_TO_ORDER = 'Quà này đang gửi kèm một đơn hàng của khách nên quầy chưa trao trực tiếp được. Chờ đơn giao xong hoặc huỷ rồi trao tiếp.';
 export { GIFT_EXPIRED_CANCEL_REASON };
 const EXPIRE_PAGE = 200;
@@ -94,6 +96,7 @@ export class WasteGiftRedemptionsService {
     const row = await this.prisma.wasteGiftRedemption.findUnique({ where: { id } });
     if (!row) throw new NotFoundException('Không tìm thấy lượt đổi quà.');
     if (row.status !== 'READY') throw new ConflictException('Chỉ huỷ được lượt đổi quà đang chờ nhận.');
+    if (row.attachedOrderId) throw new ConflictException(CANCEL_ATTACHED_TO_ORDER);
 
     if (body.refundPoints === undefined && (await this.refundNeedsAdminChoice(this.prisma, row.userId))) {
       throw new BadRequestException('Khách đang bị khoá hoặc từng bị thu hồi điểm đổi rác: hãy chọn rõ có hoàn điểm hay không.');
@@ -105,10 +108,15 @@ export class WasteGiftRedemptionsService {
 
     const dto = await this.prisma.$transaction(async (tx) => {
       const { count } = await tx.wasteGiftRedemption.updateMany({
-        where: { id, status: 'READY' },
-        data: { status: 'CANCELLED', cancelledAt: new Date(), cancelledByUserId: admin.id, cancelReason: body.reason, refundedPoints, attachedOrderId: null },
+        where: { id, status: 'READY', attachedOrderId: null },
+        data: { status: 'CANCELLED', cancelledAt: new Date(), cancelledByUserId: admin.id, cancelReason: body.reason, refundedPoints },
       });
-      if (count !== 1) throw new ConflictException(ALREADY_HANDLED);
+      if (count !== 1) {
+        // Đơn vừa gắn quà giữa lúc đọc và lúc huỷ: nói đúng lý do thay vì "đã trao hoặc đã huỷ".
+        const cur = await tx.wasteGiftRedemption.findUnique({ where: { id }, select: { status: true, attachedOrderId: true } });
+        if (cur && cur.status === 'READY' && cur.attachedOrderId) throw new ConflictException(CANCEL_ATTACHED_TO_ORDER);
+        throw new ConflictException(ALREADY_HANDLED);
+      }
       await this.refundAndRestock(tx, row, refund, expiresAt);
       await writeWasteEvent(tx, {
         kind: 'GIFT_CANCELLED',

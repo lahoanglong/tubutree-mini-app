@@ -13,6 +13,7 @@ jest.mock('../core/waste-events', () => ({
 
 const writeEvent = writeWasteEvent as unknown as jest.Mock;
 
+const CANCEL_ATTACHED = 'Quà này đang gửi kèm một đơn hàng của khách nên chưa huỷ được. Chờ đơn giao xong hoặc huỷ đơn trước rồi huỷ quà.';
 const ALREADY = 'Lượt đổi quà này đã được trao hoặc đã huỷ.';
 const NOT_FOUND_CODE = 'Không tìm thấy mã';
 const OVERDUE = 'Quà đã quá hạn nhận, quầy không trao được nữa. Tubu sẽ xử lý lượt đổi này và báo khách.';
@@ -396,8 +397,8 @@ describe('WasteGiftRedemptionsService.cancel', () => {
     const res = await h.svc.cancel('a1', 'r1', { reason: 'Khách đổi ý' });
 
     expect(h.tx.wasteGiftRedemption.updateMany).toHaveBeenCalledWith({
-      where: { id: 'r1', status: 'READY' },
-      data: { status: 'CANCELLED', cancelledAt: expect.any(Date), cancelledByUserId: 'a1', cancelReason: 'Khách đổi ý', refundedPoints: 30_000, attachedOrderId: null },
+      where: { id: 'r1', status: 'READY', attachedOrderId: null },
+      data: { status: 'CANCELLED', cancelledAt: expect.any(Date), cancelledByUserId: 'a1', cancelReason: 'Khách đổi ý', refundedPoints: 30_000 },
     });
     expect(h.rewards.grant).toHaveBeenCalledWith('u1', 30_000, 'GIFT_REFUND:QG-ABCDEFGH', 'GIFT_REFUND', 'r1', h.tx, new Date('2027-10-17T00:00:00Z'));
     expect(h.rewards.expiresAt.mock.invocationCallOrder[0]).toBeLessThan(h.prisma.$transaction.mock.invocationCallOrder[0]!);
@@ -493,6 +494,28 @@ describe('WasteGiftRedemptionsService.cancel', () => {
     );
 
     expect(h.notifier.giftCancelled).not.toHaveBeenCalled();
+  });
+
+  it('quà đang gắn một đơn (attachedOrderId): admin KHÔNG huỷ được, không hoàn điểm, không cộng kho, không mở giao dịch (P-T1-461)', async () => {
+    h.prisma.wasteGiftRedemption.findUnique.mockResolvedValue({ ...ready, attachedOrderId: 'o1' });
+
+    await expect(h.svc.cancel('a1', 'r1', { reason: 'Khách đổi ý' })).rejects.toThrow(new ConflictException(CANCEL_ATTACHED));
+
+    expect(h.prisma.$transaction).not.toHaveBeenCalled();
+    expect(h.tx.wasteGiftRedemption.updateMany).not.toHaveBeenCalled();
+    expect(h.rewards.grant).not.toHaveBeenCalled();
+    expect(h.tx.$executeRaw).not.toHaveBeenCalled();
+    expect(h.notifier.giftCancelled).not.toHaveBeenCalled();
+  });
+
+  it('đơn vừa gắn quà SAU lúc đọc (count 0 và dòng hiện gắn đơn): báo đúng lý do gắn đơn, không hoàn điểm (P-T1-461)', async () => {
+    h.tx.wasteGiftRedemption.updateMany.mockResolvedValue({ count: 0 });
+    h.tx.wasteGiftRedemption.findUnique.mockResolvedValue({ status: 'READY', attachedOrderId: 'o1' });
+
+    await expect(h.svc.cancel('a1', 'r1', { reason: 'Khách đổi ý' })).rejects.toThrow(new ConflictException(CANCEL_ATTACHED));
+
+    expect(h.rewards.grant).not.toHaveBeenCalled();
+    expect(h.tx.$executeRaw).not.toHaveBeenCalled();
   });
 
   it('a FULFILLED row is not cancellable; a row changed after the pre-read hits count 0 and writes nothing', async () => {
