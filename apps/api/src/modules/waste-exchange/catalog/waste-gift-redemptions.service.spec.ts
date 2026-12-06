@@ -306,7 +306,7 @@ describe('WasteGiftRedemptionsService.fulfilById', () => {
 
 describe('Trao quà bị chặn vì thiếu nhóm KHO: nhật ký và câu báo rõ (P-T-293)', () => {
   const staffWith = (staffPermissions: string[]) => h.prisma.user.findUnique.mockResolvedValue({ role: 'STAFF', staffPermissions } as never);
-  const denied = () => writeEvent.mock.calls.map((c) => c[1] as { kind: string; actorUserId: string; actorRole: string; meta?: Record<string, unknown> }).filter((e) => e.kind === 'GIFT_FULFIL_DENIED');
+  const denied = () => writeEvent.mock.calls.map((c) => c[1] as { kind: string; actorUserId: string; actorRole: string; meta?: Record<string, unknown>; pointId?: string }).filter((e) => e.kind === 'GIFT_FULFIL_DENIED');
 
   beforeEach(() => writeEvent.mockClear());
 
@@ -339,6 +339,28 @@ describe('Trao quà bị chặn vì thiếu nhóm KHO: nhật ký và câu báo 
     staffWith([]);
     writeEvent.mockRejectedValueOnce(new Error('db'));
     await expect(h.svc.fulfilById('s1', 'r1', { code: 'qg-abcdefgh' })).rejects.toBeInstanceOf(ForbiddenException);
+  });
+
+  it('ghi nhật ký lỗi: để lại một dòng log cảnh báo (mã người dùng, đường vào), không SĐT, không mã quà, không nuốt im lặng (P-T-296)', async () => {
+    staffWith([]);
+    writeEvent.mockRejectedValueOnce(new Error('db 0900000000'));
+    const warn = jest.spyOn((h.svc as unknown as { logger: { warn: (m: string) => void } }).logger, 'warn').mockImplementation(() => undefined);
+    await expect(h.svc.fulfilAtDesk('s1', { code: 'QG-ABCDEFGH', pointId: 'wh' })).rejects.toBeInstanceOf(ForbiddenException);
+    expect(warn).toHaveBeenCalledTimes(1);
+    const line = String(warn.mock.calls[0][0]);
+    expect(line).toContain('s1');
+    expect(line).toContain('desk');
+    expect(line).not.toMatch(/0900000000|QG-ABCDEFGH/);
+    warn.mockRestore();
+  });
+
+  it('đường quầy ghi pointId của quầy vào dòng GIFT_FULFIL_DENIED; hàng chờ không có quầy thì không có pointId (P-T-296)', async () => {
+    staffWith([]);
+    await expect(h.svc.fulfilAtDesk('s1', { code: 'QG-ABCDEFGH', pointId: 'wh' })).rejects.toBeInstanceOf(ForbiddenException);
+    expect(denied()[0]).toMatchObject({ pointId: 'wh' });
+    writeEvent.mockClear();
+    await expect(h.svc.fulfilById('s1', 'r1', { code: 'qg-abcdefgh' })).rejects.toBeInstanceOf(ForbiddenException);
+    expect(denied()[0]).not.toHaveProperty('pointId');
   });
 });
 

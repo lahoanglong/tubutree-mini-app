@@ -53,7 +53,7 @@ export class WasteGiftRedemptionsService {
     if (access.kind === 'PARTNER' && !access.giftHandoverEnabled) {
       throw new ForbiddenException('Điểm nhận này chưa được bật trao quà; khách nhận quà tại kho Tubu.');
     }
-    if (access.kind === 'WAREHOUSE' && access.actorRole !== 'ADMIN') await this.assertWarehouseHandover(callerUserId, 'desk');
+    if (access.kind === 'WAREHOUSE' && access.actorRole !== 'ADMIN') await this.assertWarehouseHandover(callerUserId, 'desk', body.pointId);
     const code = canonicalWasteLookup(body.code);
     const row = await this.prisma.wasteGiftRedemption.findUnique({ where: { code } });
     if (!row) {
@@ -64,12 +64,14 @@ export class WasteGiftRedemptionsService {
   }
 
   /** Cùng một luật cho quầy kho và hàng chờ admin (`canHandOverWarehouseGift`); đọc lại DB để không tin phiên cũ. */
-  private async assertWarehouseHandover(userId: string, via: 'desk' | 'queue'): Promise<void> {
+  private async assertWarehouseHandover(userId: string, via: 'desk' | 'queue', pointId?: string): Promise<void> {
     const user = await this.prisma.user.findUnique({ where: { id: userId }, select: { role: true, staffPermissions: true } });
     if (canHandOverWarehouseGift(user)) return;
     // Để lại dấu vết để admin thấy ai đang thử trao quà mà chưa có nhóm Kho (chỉ mã người dùng, vai trò, đường vào, lý do: KHÔNG SĐT, KHÔNG mã quà).
     // Lỗi ghi nhật ký không được che quyết định chặn.
-    await writeWasteEvent(this.prisma, { kind: 'GIFT_FULFIL_DENIED', actorUserId: userId, actorRole: 'STAFF', meta: { reason: 'NO_WAREHOUSE_GROUP', via } }).catch(() => undefined);
+    await writeWasteEvent(this.prisma, { kind: 'GIFT_FULFIL_DENIED', actorUserId: userId, actorRole: 'STAFF', ...(pointId ? { pointId } : {}), meta: { reason: 'NO_WAREHOUSE_GROUP', via } }).catch((err: unknown) => {
+      this.logger.warn(`Không ghi được GIFT_FULFIL_DENIED (user=${userId}, via=${via}): ${err instanceof Error ? err.name : 'lỗi'}`);
+    });
     throw new ForbiddenException('Tài khoản chưa được gán nhóm Kho. Nhờ quản trị viên gán nhóm Kho rồi thử lại.');
   }
 
