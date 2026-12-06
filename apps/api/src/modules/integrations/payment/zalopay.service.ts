@@ -275,6 +275,9 @@ export class ZalopayService {
       // paidAt (cột DB) và occurredAt (event) phải là CÙNG một mốc thời gian — 1 `new Date()`
       // duy nhất, không phải 2 lời gọi riêng có thể lệch vài mili-giây.
       const paidAt = new Date();
+      // Khoá dòng rồi đọc lại status: `order` ở trên đọc ngoài tx, có thể cũ nếu đường khác vừa chuyển đơn khỏi PENDING_PAYMENT.
+      const locked = await tx.$queryRaw<{ status: string }[]>`SELECT "status" FROM "orders" WHERE "id" = ${order.id} FOR UPDATE`;
+      const liveStatus = locked[0]?.status ?? order.status;
       const r = await tx.order.updateMany({
         where: {
           id: order.id,
@@ -284,13 +287,13 @@ export class ZalopayService {
         data: {
           paymentStatus: 'PAID',
           paidAt,
-          ...(order.status === 'PENDING_PAYMENT' ? { status: 'CONFIRMED' } : {}),
+          ...(liveStatus === 'PENDING_PAYMENT' ? { status: 'CONFIRMED' } : {}),
         },
       });
       // Như OrderStatusService.markPaid: lật trạng thái thì ghi lịch sử trong CÙNG transaction, để dòng thời gian của khách có mốc "Đã xác nhận".
-      if (r.count > 0 && order.status === 'PENDING_PAYMENT') {
+      if (r.count > 0 && liveStatus === 'PENDING_PAYMENT') {
         await tx.orderStatusHistory.create({
-          data: { orderId: order.id, fromStatus: 'PENDING_PAYMENT', toStatus: 'CONFIRMED', actorType: 'SYSTEM', note: 'ZaloPay xác nhận thanh toán (UNPAID → PAID)' },
+          data: { orderId: order.id, fromStatus: liveStatus, toStatus: 'CONFIRMED', actorType: 'SYSTEM', note: 'ZaloPay xác nhận thanh toán (UNPAID → PAID)' },
         });
       }
       if (r.count > 0 && attempt) {

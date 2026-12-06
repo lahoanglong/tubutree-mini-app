@@ -53,6 +53,14 @@ function setup(attempts: Record<string, unknown>[], orderOver: Record<string, un
       return [{ '?column?': 1 }];
     },
   });
+  db.handlers.push({
+    match: /SELECT "status" FROM "orders" WHERE "id"/,
+    run: async (c) => {
+      const id = c.params[0] as string;
+      if (c.locking) await c.lockRow('order', id);
+      return [{ status: db.rows('order').find((o) => o.id === id)?.status }];
+    },
+  });
   const notifications = { notify: jest.fn().mockResolvedValue(undefined), notifySafe: jest.fn().mockResolvedValue(true) };
   const afterPaid = jest.fn().mockResolvedValue(undefined);
   const analytics = {
