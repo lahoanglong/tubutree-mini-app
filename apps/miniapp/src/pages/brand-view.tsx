@@ -9,7 +9,7 @@ import {
 } from '../services/brand-api';
 import { useStorefrontContext } from '../store/storefront-context';
 import { useAuthStore } from '../store/auth';
-import { getErrorMessage, getLoadErrorMessage, isNotFoundError, isStaleStateError } from '../services/api';
+import { getErrorMessage, getLoadErrorMessage, isHttpError, isNotFoundError, isStaleStateError } from '../services/api';
 import { settleWithin } from '../utils/settle-within';
 import { formatVnd } from '../utils/format';
 import { Skeleton } from '../components/ui/skeleton';
@@ -96,12 +96,14 @@ export default function BrandViewPage() {
       notify({ text: r.following ? 'Đã theo dõi thương hiệu 💚' : 'Đã bỏ theo dõi', type: 'success' });
     },
     onError: (e) => {
-      if (!isStaleStateError(e)) {
+      // Chỉ chưa đăng nhập hoặc máy chủ trả 401 mới nhắc đăng nhập; mất mạng, quá hạn, 5xx của khách đã đăng nhập nói đúng lý do.
+      if (!authed || (isHttpError(e) && e.response?.status === 401)) {
         notify({ text: 'Cần đăng nhập để theo dõi thương hiệu.', type: 'warning' });
         return undefined;
       }
-      // Máy chủ từ chối vì trạng thái theo dõi/thương hiệu đã đổi (400/404/409): đây không phải lỗi đăng nhập. Tải lại cả hai truy vấn và giữ khoá tới khi dữ liệu về (tối đa `settleWithin`), kẻo chạm lại đọc `followQ.data` cũ và gửi cùng chiều.
       notify({ text: getErrorMessage(e), type: 'error' });
+      if (!isStaleStateError(e)) return undefined;
+      // Máy chủ từ chối vì trạng thái theo dõi/thương hiệu đã đổi (400/404/409): tải lại cả hai truy vấn và giữ khoá tới khi dữ liệu về (tối đa `settleWithin`), kẻo chạm lại đọc `followQ.data` cũ và gửi cùng chiều.
       return settleWithin(
         Promise.all([
           qc.invalidateQueries({ queryKey: ['brand-follow', slug] }),
@@ -212,7 +214,7 @@ export default function BrandViewPage() {
               variant="secondary"
               icon={followQ.data?.following ? Check : Plus}
               loading={followMut.isPending}
-              onPress={() => followMut.mutate()}
+              onPress={() => (followQ.isError ? void followQ.refetch() : followMut.mutate())}
             >
               {followQ.data?.following ? fillCopy('shop.following') : fillCopy('shop.follow')}
             </Button>
