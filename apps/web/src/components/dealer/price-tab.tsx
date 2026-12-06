@@ -503,7 +503,7 @@ export function PriceTab({
                   <button
                     type="button"
                     className={`${PILL_BUTTON} pl-3 pr-1`}
-                    onClick={() => setQty(Object.fromEntries(t.items.map((i) => [i.variationId, i.quantity])))}
+                    onClick={() => setQty(Object.fromEntries(t.items.map((i) => [i.variationId, Math.min(DEALER_MAX_QTY, i.quantity)])))}
                   >
                     <ClipboardList className="h-4 w-4 flex-none" aria-hidden="true" />
                     {t.name} ({t.items.length})
