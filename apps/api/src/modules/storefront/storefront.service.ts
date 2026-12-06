@@ -17,7 +17,7 @@ import { decodeServedImage } from '../../common/served-image';
 import { cardPrices, pinnedCardPrices } from '../catalog/variation-order';
 import { publicDisplayName } from '../../common/mask-name';
 import { assertStorefrontImagesAllowed, isStorefrontImageKind, matchesStorefrontImageVersion, publicStorefrontImage } from './storefront-images';
-import { lockCollection, nextSortOrder } from './storefront-collection-lock';
+import { lockCollection, lockStorefrontCollections, nextSortOrder } from './storefront-collection-lock';
 import { isStorefrontApprovalRequired, isStorefrontSubdomainEnabled, MAX_ITEMS_PER_COLLECTION, withSubdomainFlag } from './storefront-config';
 import { isStorefrontApproved, ownerStorefrontState, publicStorefrontWhere } from './storefront-visibility';
 import { assertCanPublish, isLostToTakeDown, PUBLISH_WHERE_NOT_TAKEN_DOWN, takenDownError } from './storefront-publish';
@@ -516,36 +516,29 @@ export class StorefrontService {
   ) {
     const sf = await this.assertOwnedStorefront(userId);
     const comboDiscountPct = await this.clampComboPct(dto.comboDiscountPct);
-    try {
-      // count() rồi create() không atomic — 2 request tạo collection đồng thời (2 tab) có thể
-      // cùng đọc count=N rồi cùng tạo sortOrder=N → 2 collection trùng sortOrder, thứ tự hiển thị
-      // lộn xộn (không sai dữ liệu nghiêm trọng nhưng UX gian hàng bị xáo). Serializable buộc 1
-      // trong 2 tx fail (P2034) thay vì âm thầm trùng (mirror users.service.ts createAddress).
-      return await this.prisma.$transaction(
-        async (tx) => {
-          const count = await tx.storefrontCollection.count({ where: { storefrontId: sf.id } });
-          if (count >= MAX_COLLECTIONS_PER_STORE) {
-            throw new BadRequestException(`Mỗi gian hàng chỉ được tạo tối đa ${MAX_COLLECTIONS_PER_STORE} bộ sưu tập.`);
-          }
-          return tx.storefrontCollection.create({
-            data: {
-              storefrontId: sf.id,
-              title: dto.title,
-              kind: dto.kind ?? 'NORMAL',
-              layout: dto.layout ?? 'CAROUSEL',
-              comboDiscountPct: dto.kind === 'COMBO' ? comboDiscountPct ?? 0 : null,
-              sortOrder: count,
-            },
-          });
-        },
-        { isolationLevel: 'Serializable' },
-      );
-    } catch (err) {
-      if (typeof err === 'object' && err !== null && (err as { code?: string }).code === 'P2034') {
-        throw new BadRequestException('Hệ thống đang bận xử lý, bạn thử lại nhé.');
-      }
-      throw err;
-    }
+    // count() rồi create() không atomic — 2 request tạo collection đồng thời (2 tab) có thể cùng đọc count=N và cùng tạo
+    // sortOrder. Khoá advisory theo gian hàng (cùng khoá với xoá và sắp xếp lại bộ) xếp các lệnh lần lượt; sortOrder = max+1
+    // (không phải count: xoá một bộ giữa chừng làm count nhỏ hơn max và trùng sortOrder bộ cuối). READ COMMITTED, không
+    // Serializable: snapshot Serializable chụp trước khi chờ khoá nên khoá vô tác dụng (xem addItem).
+    return await this.prisma.$transaction(
+      async (tx) => {
+        await lockStorefrontCollections(tx, sf.id);
+        const count = await tx.storefrontCollection.count({ where: { storefrontId: sf.id } });
+        if (count >= MAX_COLLECTIONS_PER_STORE) {
+          throw new BadRequestException(`Mỗi gian hàng chỉ được tạo tối đa ${MAX_COLLECTIONS_PER_STORE} bộ sưu tập.`);
+        }
+        return tx.storefrontCollection.create({
+          data: {
+            storefrontId: sf.id,
+            title: dto.title,
+            kind: dto.kind ?? 'NORMAL',
+            layout: dto.layout ?? 'CAROUSEL',
+            comboDiscountPct: dto.kind === 'COMBO' ? comboDiscountPct ?? 0 : null,
+            sortOrder: ((await tx.storefrontCollection.aggregate({ where: { storefrontId: sf.id }, _max: { sortOrder: true } }))._max.sortOrder ?? -1) + 1,
+          },
+        });
+      },
+    );
   }
 
   /**
@@ -570,31 +563,24 @@ export class StorefrontService {
     if (products.length === 0) {
       throw new BadRequestException('Danh mục này chưa có sản phẩm gợi ý — hãy chọn danh mục khác hoặc tự tạo bộ sưu tập.');
     }
-    try {
-      // Serializable + đếm lại collection TRONG transaction (mirror createCollection) — chặn
-      // race 2 request "áp mẫu" cùng lúc tạo 2 collection trùng cho cùng 1 gian hàng trống.
-      return await this.prisma.$transaction(
-        async (tx) => {
-          const existing = await tx.storefrontCollection.count({ where: { storefrontId: sf.id } });
-          if (existing > 0) {
-            throw new BadRequestException('Gian hàng đã có bộ sưu tập — mẫu chỉ áp dụng được cho gian hàng còn trống.');
-          }
-          const collection = await tx.storefrontCollection.create({
-            data: { storefrontId: sf.id, title: category.name, kind: 'NORMAL', layout: 'CAROUSEL', sortOrder: 0 },
-          });
-          await tx.storefrontItem.createMany({
-            data: products.map((p, i) => ({ collectionId: collection.id, productId: p.id, sortOrder: i })),
-          });
-          return { collectionId: collection.id, title: collection.title, itemCount: products.length };
-        },
-        { isolationLevel: 'Serializable' },
-      );
-    } catch (err) {
-      if (typeof err === 'object' && err !== null && (err as { code?: string }).code === 'P2034') {
-        throw new BadRequestException('Hệ thống đang bận xử lý, bạn thử lại nhé.');
-      }
-      throw err;
-    }
+    // Khoá gian hàng (cùng khoá với createCollection/xoá/sắp xếp lại) rồi đếm lại TRONG giao dịch: hai "áp mẫu" cùng lúc, hay "áp mẫu" cùng
+    // lúc với tạo bộ tay, chỉ một lệnh thấy gian hàng còn trống. READ COMMITTED, không Serializable (snapshot chụp trước khi chờ khoá).
+    return await this.prisma.$transaction(
+      async (tx) => {
+        await lockStorefrontCollections(tx, sf.id);
+        const existing = await tx.storefrontCollection.count({ where: { storefrontId: sf.id } });
+        if (existing > 0) {
+          throw new BadRequestException('Gian hàng đã có bộ sưu tập — mẫu chỉ áp dụng được cho gian hàng còn trống.');
+        }
+        const collection = await tx.storefrontCollection.create({
+          data: { storefrontId: sf.id, title: category.name, kind: 'NORMAL', layout: 'CAROUSEL', sortOrder: 0 },
+        });
+        await tx.storefrontItem.createMany({
+          data: products.map((p, i) => ({ collectionId: collection.id, productId: p.id, sortOrder: i })),
+        });
+        return { collectionId: collection.id, title: collection.title, itemCount: products.length };
+      },
+    );
   }
 
   async updateCollection(
@@ -611,26 +597,36 @@ export class StorefrontService {
   }
 
   async deleteCollection(userId: string, collectionId: string) {
-    await this.assertOwnedCollection(userId, collectionId);
-    await this.prisma.storefrontCollection.delete({ where: { id: collectionId } });
+    const col = await this.assertOwnedCollection(userId, collectionId);
+    await this.prisma.$transaction(async (tx) => {
+      await lockStorefrontCollections(tx, col.storefrontId);
+      await tx.storefrontCollection.deleteMany({ where: { id: collectionId } });
+    });
     return { ok: true };
   }
 
   async reorderCollections(userId: string, orderedIds: string[]) {
     const sf = await this.assertOwnedStorefront(userId);
-    const owned = await this.prisma.storefrontCollection.findMany({
-      where: { storefrontId: sf.id }, select: { id: true }, orderBy: { sortOrder: 'asc' },
-    });
-    const ownedIds = owned.map((c) => c.id);
-    const ownedSet = new Set(ownedIds);
-    const included = orderedIds.filter((id) => ownedSet.has(id));
-    const includedSet = new Set(included);
-    // Collection sở hữu nhưng KHÔNG có trong orderedIds (payload thiếu) → nối vào cuối theo
-    // đúng thứ tự sortOrder cũ, để KHÔNG bị bỏ sót và KHÔNG trùng sortOrder với phần vừa sắp lại.
-    const remaining = ownedIds.filter((id) => !includedSet.has(id));
-    const finalOrder = [...included, ...remaining];
-    const ops = finalOrder.map((id, i) => this.prisma.storefrontCollection.update({ where: { id }, data: { sortOrder: i } }));
-    await this.prisma.$transaction(ops);
+    // Đọc danh sách và ghi thứ tự cùng một giao dịch giữ khoá gian hàng: bộ tạo/xoá giữa chừng không bị bỏ sót hay trùng sortOrder.
+    await this.prisma.$transaction(async (tx) => {
+      await lockStorefrontCollections(tx, sf.id);
+      const owned = await tx.storefrontCollection.findMany({ where: { storefrontId: sf.id }, select: { id: true }, orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }] });
+      const ownedIds = owned.map((c) => c.id);
+      const ownedSet = new Set(ownedIds);
+      const included = orderedIds.filter((id) => ownedSet.has(id));
+      const includedSet = new Set(included);
+      // Collection sở hữu nhưng KHÔNG có trong orderedIds (payload thiếu) → nối vào cuối theo
+      // đúng thứ tự sortOrder cũ, để KHÔNG bị bỏ sót và KHÔNG trùng sortOrder với phần vừa sắp lại.
+      const remaining = ownedIds.filter((id) => !includedSet.has(id));
+      const finalOrder = [...included, ...remaining];
+      // Một câu UPDATE cho cả danh sách, giao dịch có hạn chờ; khoá bận/hết hạn → 503 "đang bận, thử lại" (như reorderItems).
+      if (finalOrder.length > 0) {
+        await tx.$executeRaw`
+          UPDATE "storefront_collections" c SET "sortOrder" = v."ord"
+            FROM unnest(${finalOrder}::text[], ${finalOrder.map((_, i) => i)}::int[]) AS v("id", "ord")
+           WHERE c."id" = v."id"`;
+      }
+    }, { maxWait: 5_000, timeout: 15_000 }).catch(throwIfLockBusy);
     return { ok: true };
   }
 
