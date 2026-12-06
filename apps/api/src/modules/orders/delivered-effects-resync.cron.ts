@@ -1,4 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
+import { safeErrorText } from '../../common/prisma-log-safe';
 import { Cron } from '@nestjs/schedule';
 import { PrismaService } from '../../prisma/prisma.service';
 import { CRON_TZ } from '../../common/cron-tz';
@@ -100,7 +101,7 @@ export class DeliveredEffectsResyncCron {
           }
         } catch (err) {
           failed += 1;
-          this.logger.error(`Đơn ${o.code}: chạy lại việc sau giao lỗi — ${err instanceof Error ? err.message : err}`);
+          this.logger.error(`Đơn ${o.code}: chạy lại việc sau giao lỗi — ${safeErrorText(err)}`);
         }
       }
       const last = page[page.length - 1];

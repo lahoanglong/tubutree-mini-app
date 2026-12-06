@@ -1,4 +1,5 @@
 import type { Logger } from '@nestjs/common';
+import { safeErrorText } from '../../common/prisma-log-safe';
 import type { PrismaClient } from '@prisma/client';
 
 interface Notifier {
@@ -27,6 +28,6 @@ export async function notifyMerchantOwner(
     if (!ownerId) return;
     await notifications.notify(ownerId, template, data);
   } catch (err) {
-    logger.error(`Báo đối tác ${template} lỗi cho đơn ${orderId}: ${err instanceof Error ? err.message : err}`);
+    logger.error(`Báo đối tác ${template} lỗi cho đơn ${orderId}: ${safeErrorText(err)}`);
   }
 }

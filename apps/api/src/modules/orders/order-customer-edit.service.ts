@@ -1,4 +1,5 @@
 import { BadRequestException, ConflictException, Injectable, Logger, NotFoundException, Optional } from '@nestjs/common';
+import { safeErrorText } from '../../common/prisma-log-safe';
 import type { Order, Prisma } from '@prisma/client';
 import type { OrderEditResultDTO } from '@tubutree/shared-types';
 import { PrismaService } from '../../prisma/prisma.service';
@@ -173,6 +174,6 @@ export class OrderCustomerEditService {
   private async afterEdit(order: Order): Promise<void> {
     await this.pancakeHooks
       ?.afterCustomerEdit(order.id)
-      .catch((err: unknown) => this.logger.error(`Không xếp được việc sửa đơn Pancake cho ${order.code}: ${err instanceof Error ? err.message : String(err)}`));
+      .catch((err: unknown) => this.logger.error(`Không xếp được việc sửa đơn Pancake cho ${order.code}: ${safeErrorText(err)}`));
   }
 }

@@ -1,4 +1,5 @@
 import { BadRequestException, ConflictException, Injectable, Logger, ServiceUnavailableException } from '@nestjs/common';
+import { safeErrorText } from '../../common/prisma-log-safe';
 import { PrismaService } from '../../prisma/prisma.service';
 import { SystemConfigService } from '../system-config/system-config.service';
 import { MSS_PAYMENT_RESCUE_CANCEL_KEY } from '../integrations/mss/mss-flag-keys';
@@ -72,7 +73,7 @@ export class MssPaymentRescueService {
         });
       }
     } catch (err) {
-      this.logger.warn(`Không ghi được số lần MSS nhắc chuyển khoản đơn ${orderCode}: ${err instanceof Error ? err.message : String(err)}`);
+      this.logger.warn(`Không ghi được số lần MSS nhắc chuyển khoản đơn ${orderCode}: ${safeErrorText(err)}`);
     }
   }
 
