@@ -196,7 +196,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const goToZaloOAuth = useCallback(async () => {
     if (!ZALO_APP_ID) {
       console.error('Thiếu NEXT_PUBLIC_ZALO_APP_ID: chưa thể đăng nhập bằng Zalo.');
-      throw new Error('Đăng nhập Zalo đang tạm ngưng. Bạn đăng nhập bằng Email hoặc SĐT nhé.');
+      throw new Error('Đăng nhập Zalo đang tạm ngưng. Bạn chọn cách đăng nhập khác nhé.');
     }
     const verifier = randomString(48);
     sessionStorage.setItem(PKCE_KEY, verifier);
