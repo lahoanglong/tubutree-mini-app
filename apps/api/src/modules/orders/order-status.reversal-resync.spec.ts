@@ -244,22 +244,20 @@ describe('OrderStatusService.resyncReversalEffects (Q19)', () => {
       expect((cancelled[0]![2] as Record<string, string>).refund_note).toContain('100.000');
     });
 
-    it('đọc tổng khoản hoàn đã ghi lỗi (T-SILENT-CATCH-FIX 2): vẫn gửi tin huỷ nhưng KHÔNG có dòng số tiền (không ghi 0 như thật) và PHẢI log cảnh báo nêu mã đơn', async () => {
+    it('tra tổng khoản hoàn đã ghi lỗi: KHÔNG gửi tin huỷ thiếu dòng tiền, INCOMPLETE + log có mã đơn; lần sau tra được thì gửi đúng số (P-T-410)', async () => {
       const warn = jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
       try {
         const b = withUnderpayment(false);
-        const tx = {
-          $queryRaw: jest.fn(),
-          orderCustomerRefund: { findFirst: jest.fn().mockResolvedValue(null), aggregate: jest.fn().mockResolvedValue({ _sum: { amount: 100_000 } }), createMany: jest.fn() },
-        };
-        (b.prisma as unknown as { $transaction: jest.Mock }).$transaction.mockImplementation(async (cb: (t: typeof tx) => unknown) => cb(tx));
-        b.prisma.orderCustomerRefund.aggregate.mockRejectedValue(new Error('db chết'));
+        b.prisma.orderCustomerRefund.aggregate.mockRejectedValue(new Error('db down'));
+        await expect(b.svc.resyncReversalEffects('o1')).resolves.toMatchObject({ outcome: 'INCOMPLETE', error: expect.stringContaining('db down') });
+        expect(sentTo(b.notifications, 'ORDER_CANCELLED')).toHaveLength(0);
+        expect(warn.mock.calls.map((c) => String(c[0])).join('\n')).toContain('TUBU1');
+
+        b.prisma.orderCustomerRefund.aggregate.mockResolvedValue({ _sum: { amount: 100_000 } });
         await expect(b.svc.resyncReversalEffects('o1')).resolves.toEqual({ outcome: 'DONE' });
         const cancelled = sentTo(b.notifications, 'ORDER_CANCELLED');
         expect(cancelled).toHaveLength(1);
-        expect((cancelled[0]![2] as Record<string, string>).refund_note).not.toContain('100.000');
-        expect((cancelled[0]![2] as Record<string, string>).refund_note).not.toMatch(/0đ|đã nhận/);
-        expect(warn.mock.calls.map((c) => String(c[0])).join('\n')).toMatch(/TUBU1.*khoản hoàn|khoản hoàn.*TUBU1/);
+        expect((cancelled[0]![2] as Record<string, string>).refund_note).toContain('100.000');
       } finally {
         warn.mockRestore();
       }
