@@ -1,5 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { mergedFamilies } from '../../common/merged-family';
+import { canonicalIds, mergedFamilies } from '../../common/merged-family';
 import { Cron } from '@nestjs/schedule';
 import { PRICE_ANOMALY_MAX_VND } from '@tubutree/shared-types';
 import { PrismaService } from '../../prisma/prisma.service';
@@ -92,10 +92,14 @@ export class ViewedPriceNoticeService {
     if (rows.length === 0) return { users: 0, notified: 0 };
     const hide = (await this.config.get<boolean>(MINIAPP_HIDE_RESTRICTED_KEY, true)) !== false;
     const restricted = hide ? await this.restrictedIds(rows) : new Set<string>();
-    const seen = await this.seenProducts([...new Set(rows.map((r) => r.userId))], now);
+    // Sự kiện xem của tài khoản nguồn đã gộp quy về đích: một khách một dòng "tốt nhất", tin đã báo tra theo họ của đích.
+    const canon = await canonicalIds(this.prisma, [...new Set(rows.map((r) => r.userId))]);
+    const rootOf = (id: string) => canon.get(id) ?? id;
+    const seen = await this.seenProducts([...new Set(rows.map((r) => rootOf(r.userId)))], now);
     // Mỗi khách giữ món giảm sâu nhất chưa báo (hoà thì theo slug cho ổn định).
     const best = new Map<string, ViewedCandidate>();
-    for (const r of rows) {
+    for (const row of rows) {
+      const r = { ...row, userId: rootOf(row.userId) };
       if (restricted.has(r.productId) || seen.get(r.userId)?.has(r.productId)) continue;
       const cur = best.get(r.userId);
       if (!cur || r.discountPct > cur.discountPct || (r.discountPct === cur.discountPct && r.slug < cur.slug)) best.set(r.userId, r);

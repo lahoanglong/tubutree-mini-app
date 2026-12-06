@@ -35,4 +35,13 @@ describe('merged-family', () => {
     await expect(canonicalIds(dbOf(loop), ['A'])).resolves.toBeInstanceOf(Map);
     await expect(mergedFamilies(dbOf(loop), ['A'])).resolves.toBeTruthy();
   });
+
+  it('roots lẫn nguồn và đích: nguồn quy về đích, family của nguồn là họ của đích, owner nguồn → đích', async () => {
+    const { family, owner } = await mergedFamilies(dbOf(rows), ['S2', 'T', 'U']);
+    expect(family.get('T')!.sort()).toEqual(['S1', 'S2', 'T']);
+    expect(family.get('S2')!.sort()).toEqual(['S1', 'S2', 'T']);
+    expect(family.get('U')).toEqual(['U']);
+    expect(owner.get('S2')).toBe('T');
+    expect(owner.get('S1')).toBe('T');
+  });
 });

@@ -100,6 +100,14 @@ describe('tin gửi khách theo họ tài khoản đã gộp (real Postgres)', (
     expect([...(out.get(target.id) ?? [])]).toEqual(['prod-x']);
   });
 
+  it("4b': seenProducts([nguồn, đích]) (dòng xem ở cả hai): log báo ở NGUỒN được ghi nhận về ĐÍCH", async () => {
+    const { target, source } = await pair();
+    await prisma.notificationLog.create({ data: { userId: source.id, templateCode: VIEWED_PRICE_NOTICE_TEMPLATE, channel: 'INAPP', payload: { data: { product_id: 'prod-y' } }, status: 'SENT' } });
+    const seen = (ViewedPriceNoticeService.prototype as unknown as { seenProducts: (this: unknown, ids: string[], now: Date) => Promise<Map<string, Set<string>>> }).seenProducts;
+    const out = await seen.call({ prisma }, [source.id, target.id], new Date());
+    expect([...(out.get(target.id) ?? [])]).toEqual(['prod-y']);
+  });
+
   it('4c: tin nhắc giỏ trong ngày đã gửi cho NGUỒN: danh sách trần có cả id đích', async () => {
     const { target, source } = await pair();
     await prisma.notificationLog.create({ data: { userId: source.id, templateCode: 'CART_ABANDONED', channel: 'INAPP', payload: { data: {} }, status: 'SENT' } });

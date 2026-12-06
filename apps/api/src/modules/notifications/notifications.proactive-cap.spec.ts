@@ -225,6 +225,12 @@ describe('trần tin chủ động: không có hàng đợi (gửi ZNS ngay) và
     expect(findMany).not.toHaveBeenCalled();
   });
 
+  it('mẫu tin chủ động KHÔNG thuộc nhóm khuyến mãi, cờ trần tắt: KHÔNG tìm họ tài khoản đã gộp', async () => {
+    const t = setup({ templateCode: 'RESTOCK_AVAILABLE', capOn: false });
+    await t.svc.notify('u1', 'RESTOCK_AVAILABLE', { product: 'X' });
+    expect((t.prisma.user as { findMany: jest.Mock }).findMany).not.toHaveBeenCalled();
+  });
+
   it('trần tin chủ động bật: họ đã gộp tìm đúng một lần cho cả trần khuyến mãi lẫn trần tin chủ động', async () => {
     const t = setup({ templateCode: 'CART_ABANDONED', capOn: true, mergedSources: ['src1'] });
     await t.svc.notify('u1', 'CART_ABANDONED', { product: 'X' });

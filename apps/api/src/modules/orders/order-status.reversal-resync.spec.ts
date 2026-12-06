@@ -36,7 +36,7 @@ function build(order: Record<string, unknown> | null, over: { actor?: string; no
     },
     orderStatusHistory: { findFirst: jest.fn().mockResolvedValue({ actorType: over.actor ?? 'ADMIN', createdAt: CLOSED_AT }) },
     notificationLog: { findFirst: jest.fn().mockResolvedValue(over.noticeSent ? { id: 'n1' } : null) },
-    user: { findMany: jest.fn().mockResolvedValue([]) },
+    user: { findMany: jest.fn().mockResolvedValue([]), findUnique: jest.fn().mockResolvedValue({ mergedIntoId: null }) },
     orderCustomerRefund: { aggregate: jest.fn().mockResolvedValue({ _sum: { amount: null } }) },
     gomdonAlert: { updateMany: jest.fn().mockResolvedValue({ count: 0 }) },
   };
@@ -204,7 +204,7 @@ describe('OrderStatusService.resyncReversalEffects (Q19)', () => {
           createMany: jest.fn().mockResolvedValue({ count: 1 }),
         },
       };
-      Object.assign(b.prisma, { $transaction: jest.fn(async (cb: (t: typeof tx) => unknown) => cb(tx)), user: { findMany: jest.fn().mockResolvedValue([]) } });
+      Object.assign(b.prisma, { $transaction: jest.fn(async (cb: (t: typeof tx) => unknown) => cb(tx)), user: { findMany: jest.fn().mockResolvedValue([]), findUnique: jest.fn().mockResolvedValue({ mergedIntoId: null }) } });
       return b;
     }
     const sentTo = (n: { notify: jest.Mock }, tpl: string) => n.notify.mock.calls.filter((c) => c[1] === tpl);
@@ -265,5 +265,32 @@ describe('OrderStatusService.resyncReversalEffects (Q19)', () => {
       expect(sentTo(b.notifications, 'REFUND_LATE_PAYMENT')).toHaveLength(0);
       expect(tx.orderCustomerRefund.createMany).not.toHaveBeenCalled();
     });
+  });
+});
+
+describe('closureNoticeSent: tra log theo họ đã gộp về người nhận (C-T-NOTIFY-FOLLOW-2)', () => {
+  const run = async (callerId: string, merged: Record<string, string>) => {
+    const findFirst = jest.fn().mockResolvedValue(null);
+    const user = {
+      findUnique: jest.fn(async ({ where }: { where: { id: string } }) => ({ mergedIntoId: merged[where.id] ?? null })),
+      findMany: jest.fn(async ({ where }: { where: { id?: { in: string[] }; mergedIntoId?: { in: string[] } } }) =>
+        where.id ? where.id.in.map((id) => ({ id, mergedIntoId: merged[id] ?? null })) : Object.entries(merged).filter(([, to]) => where.mergedIntoId!.in.includes(to)).map(([id, to]) => ({ id, mergedIntoId: to })),
+      ),
+    };
+    const fn = (OrderStatusService.prototype as unknown as { closureNoticeSent: (this: unknown, u: string, c: string, s: Date) => Promise<boolean> }).closureNoticeSent;
+    await fn.call({ prisma: { notificationLog: { findFirst }, user } }, callerId, 'DH1', new Date());
+    return findFirst.mock.calls[0]![0].where.userId;
+  };
+
+  it('người nhận là ĐÍCH có nguồn đã gộp: tra theo [đích, nguồn]', async () => {
+    expect(await run('T', { S: 'T' })).toEqual({ in: ['T', 'S'] });
+  });
+
+  it('người nhận là NGUỒN đã gộp: quy về đích rồi tra cả họ (không chỉ id nguồn)', async () => {
+    expect(await run('S', { S: 'T' })).toEqual({ in: ['T', 'S'] });
+  });
+
+  it('không ai gộp: tra đúng một id', async () => {
+    expect(await run('U', {})).toBe('U');
   });
 });

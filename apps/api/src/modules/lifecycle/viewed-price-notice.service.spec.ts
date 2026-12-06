@@ -29,13 +29,15 @@ interface Opts {
   hideRestricted?: boolean;
   facts?: { id: string; slug?: string; brand?: string; categoryIds?: string[] }[];
   notify?: jest.Mock;
+  /** nguồn → đích đã gộp (user.mergedIntoId). */
+  merged?: Record<string, string>;
 }
 function setup(o: Opts = {}) {
   (runExclusive as jest.Mock).mockImplementation(holdsLease(o.lease ?? true));
   const queryRaw = jest.fn(async (..._a: unknown[]) => o.rows ?? []);
   const logFind = jest.fn(async (..._a: unknown[]) => o.logs ?? []);
   const productFind = jest.fn(async (..._a: unknown[]) => (o.facts ?? []).map((f) => ({ slug: 'x', brand: 'Khác', categoryIds: [], mssEnrichment: null, ...f })));
-  const prisma = { $queryRaw: queryRaw, notificationLog: { findMany: logFind }, user: { findMany: jest.fn().mockResolvedValue([]) }, product: { findMany: productFind } } as unknown as PrismaService;
+  const prisma = { $queryRaw: queryRaw, notificationLog: { findMany: logFind }, user: { findMany: jest.fn(async ({ where }: { where: { id?: { in: string[] }; mergedIntoId?: { in: string[] } } }) => (where.id ? where.id.in.map((id) => ({ id, mergedIntoId: o.merged?.[id] ?? null })) : Object.entries(o.merged ?? {}).filter(([, to]) => where.mergedIntoId!.in.includes(to)).map(([id, to]) => ({ id, mergedIntoId: to })))) }, product: { findMany: productFind } } as unknown as PrismaService;
   const config = { get: jest.fn(async (k: string, fb?: unknown) => (k === 'miniapp.hide_restricted_products' ? o.hideRestricted ?? true : o.flag === undefined ? fb : o.flag)) };
   const notify = o.notify ?? jest.fn().mockResolvedValue(undefined);
   const svc = new ViewedPriceNoticeService(prisma, config as unknown as SystemConfigService, { notify } as unknown as NotificationsService);
@@ -144,5 +146,25 @@ describe('ViewedPriceNoticeService: báo giá món chỉ xem (chỉ trong app)',
     const bad = setup({ flag: true });
     bad.queryRaw.mockRejectedValueOnce(new Error('db down'));
     await expect(bad.svc.sendNotices()).resolves.toEqual({ skipped: 'ERROR' });
+  });
+
+  it('C-T-NOTIFY-FOLLOW-2: dòng xem của NGUỒN đã gộp quy về ĐÍCH: món đã báo cho nguồn không báo lại cho đích, một khách một tin', async () => {
+    const { svc, notify } = setup({
+      flag: true,
+      merged: { S: 'T' },
+      rows: [row('S', 'p1', 40), row('T', 'p2', 30), row('S', 'p3', 20)],
+      logs: [{ userId: 'S', payload: { data: { product_id: 'p1' } } }],
+    });
+    await svc.processAll(NOW);
+    expect(notify).toHaveBeenCalledTimes(1);
+    expect(notify.mock.calls[0]![0]).toBe('T');
+    expect(notify.mock.calls[0]![2]).toMatchObject({ product_id: 'p2' });
+  });
+
+  it('seenProducts: log ở NGUỒN tính cho ĐÍCH (ghi nhận về id đích); id không gộp giữ nguyên', async () => {
+    const { svc } = setup({ merged: { S: 'T' }, logs: [{ userId: 'S', payload: { data: { product_id: 'p1' } } }, { userId: 'U', payload: { data: { product_id: 'p9' } } }] });
+    const out = await (svc as unknown as { seenProducts: (ids: string[], now: Date) => Promise<Map<string, Set<string>>> }).seenProducts(['T', 'U'], NOW);
+    expect([...(out.get('T') ?? [])]).toEqual(['p1']);
+    expect([...(out.get('U') ?? [])]).toEqual(['p9']);
   });
 });

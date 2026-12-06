@@ -1436,7 +1436,7 @@ describe('LoyaltyExpiryService.remindExpiringPoints (cron)', () => {
     const prisma = {
       pointsTransaction: { findMany },
       notificationLog: { findFirst: notifFindFirst },
-      user: { findMany: jest.fn().mockResolvedValue([]) },
+      user: { findMany: jest.fn().mockResolvedValue([]), findUnique: jest.fn().mockResolvedValue({ mergedIntoId: null }) },
       $queryRaw: queryRaw,
     } as unknown as PrismaService;
     const notifications = { notify, notifySafe: notify } as unknown as NotificationsService;
@@ -1697,7 +1697,7 @@ describe('LoyaltyExpiryService.remindUser: tin nhắc đã gửi cho tài khoả
     const findFirst = jest.fn().mockResolvedValue({ id: 'old-log' });
     const prisma = {
       notificationLog: { findFirst },
-      user: { findMany: jest.fn(async ({ where }: { where: { mergedIntoId: { in: string[] } } }) => (where.mergedIntoId.in.includes('u1') ? [{ id: 'src1', mergedIntoId: 'u1' }] : [])) },
+      user: { findMany: jest.fn(async ({ where }: { where: { id?: { in: string[] }; mergedIntoId?: { in: string[] } } }) => (where.id ? where.id.in.map((id) => ({ id, mergedIntoId: null })) : where.mergedIntoId!.in.includes('u1') ? [{ id: 'src1', mergedIntoId: 'u1' }] : [])), findUnique: jest.fn().mockResolvedValue({ mergedIntoId: null }) },
     } as unknown as PrismaService;
     const svc = new LoyaltyExpiryService(prisma, { get: jest.fn() } as never, { notify: jest.fn(), notifySafe: jest.fn() } as unknown as NotificationsService);
     const sent = await (svc as unknown as { remindUser: (u: string, now: Date, w: number, d: number) => Promise<boolean> }).remindUser('u1', new Date('2026-11-17T01:00:00Z'), 7 * 864e5, 7);

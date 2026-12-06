@@ -1,4 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
+import { canonicalUserId } from '../external-points/external-claim-audit';
 import { mergedFamilies } from '../../common/merged-family';
 import { Cron } from '@nestjs/schedule';
 import { Prisma } from '@prisma/client';
@@ -595,9 +596,10 @@ export class LoyaltyExpiryService {
     // trượt vài giây so với lúc ghi log tin trước, khiến tin kế dời sang ngày thứ reminderDays+1 và bỏ sót lô hết hạn trong ngày đó.
     const since = new Date(startOfVnDay(now).getTime() - (reminderDays - 1) * DAY);
     // Tin nhắc đã gửi cho tài khoản nguồn trước khi gộp nằm lại ở id nguồn: tra cả họ đã gộp về khách này.
-    const family = (await mergedFamilies(this.prisma, [userId])).family.get(userId)!;
+    const root = await canonicalUserId(this.prisma, userId);
+    const family = (await mergedFamilies(this.prisma, [root])).family.get(root)!;
     const recent = await this.prisma.notificationLog.findFirst({
-      where: { userId: family.length > 1 ? { in: family } : userId, templateCode: 'POINTS_EXPIRING', sentAt: { gte: since } },
+      where: { userId: family.length > 1 ? { in: family } : root, templateCode: 'POINTS_EXPIRING', sentAt: { gte: since } },
       select: { id: true },
     });
     if (recent) return false;
