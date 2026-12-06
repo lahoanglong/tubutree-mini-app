@@ -53,6 +53,14 @@ function setup(attempts: Record<string, unknown>[], orderOver: Record<string, un
       return [{ '?column?': 1 }];
     },
   });
+  db.handlers.push({
+    match: /SELECT "status" FROM "orders" WHERE "id"/,
+    run: async (c) => {
+      const id = c.params[0] as string;
+      if (c.locking) await c.lockRow('order', id);
+      return [{ status: db.rows('order').find((o) => o.id === id)?.status }];
+    },
+  });
   const notifications = { notify: jest.fn().mockResolvedValue(undefined), notifySafe: jest.fn().mockResolvedValue(true) };
   const afterPaid = jest.fn().mockResolvedValue(undefined);
   const analytics = {
@@ -122,6 +130,33 @@ describe('ZalopayService.applyGatewayPayment — race', () => {
     expect(afterPaid).not.toHaveBeenCalled();
     expect(refunds()).toHaveLength(1);
     expect(refunds()[0]).toMatchObject({ kind: 'LATE_PAYMENT', refKey: 'ZALOPAY:T1', amount: 100_000 });
+    expect(db.stats.lockWaits).toBeGreaterThan(0);
+  });
+
+  it('setStatus PENDING_PAYMENT → PACKED đã giữ khoá dòng trước khi callback tới: đơn PACKED + PAID, KHÔNG dòng lịch sử PENDING_PAYMENT → CONFIRMED giả, callback gửi lại không đổi gì thêm', async () => {
+    const { db, svc, notifications, afterPaid, refunds, paidEvents } = setup([attempt('a1', 'T1')]);
+    let moved!: () => void;
+    const applied = new Promise<void>((resolve) => (moved = resolve));
+    const move = db.client.$transaction(async (tx: any) => {
+      const res = await tx.order.updateMany({ where: { id: 'o1', status: 'PENDING_PAYMENT' }, data: { status: 'PACKED' } });
+      moved();
+      // Như setStatus: sau câu lật còn ghi lịch sử trong cùng tx, khoá dòng đơn được giữ qua nhiều câu.
+      await tx.orderStatusHistory.create({ data: { orderId: 'o1', fromStatus: 'PENDING_PAYMENT', toStatus: 'PACKED', actorType: 'ADMIN' } });
+      for (let i = 0; i < 5; i++) await tick();
+      return res.count;
+    });
+    await applied;
+    // Callback đọc đơn khi lần chuyển CHƯA commit (vẫn thấy PENDING_PAYMENT) rồi mới đụng khoá ở câu đọc lại status trong tx.
+    await Promise.all([move, svc.applyGatewayPayment('T1', 100_000, 'callback'), svc.applyGatewayPayment('T1', 100_000, 'query')]);
+    expect(db.row('order', 'o1')).toMatchObject({ status: 'PACKED', paymentStatus: 'PAID' });
+    const history = db.rows('orderStatusHistory');
+    expect(history).toHaveLength(1);
+    expect(history[0]).toMatchObject({ fromStatus: 'PENDING_PAYMENT', toStatus: 'PACKED' });
+    expect(history.some((h) => h.toStatus === 'CONFIRMED')).toBe(false);
+    expect(paidEvents()).toHaveLength(1);
+    expect(notifications.notify).toHaveBeenCalledTimes(1);
+    expect(afterPaid).toHaveBeenCalledTimes(1);
+    expect(refunds()).toHaveLength(0);
     expect(db.stats.lockWaits).toBeGreaterThan(0);
   });
 

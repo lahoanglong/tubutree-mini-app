@@ -36,7 +36,7 @@ function sign(rawData: string): string {
 function withTx<T extends object>(prismaLike: T): T {
   const p = prismaLike as unknown as Record<string, unknown> & { orderCustomerRefund?: Record<string, unknown> };
   p.$transaction = jest.fn((cb: (tx: unknown) => unknown) => cb(prismaLike));
-  p.$queryRaw ??= jest.fn().mockResolvedValue([{ '?column?': 1 }]);
+  p.$queryRaw ??= jest.fn().mockResolvedValue([{ status: 'PENDING_PAYMENT' }]);
   p.orderStatusHistory ??= { create: jest.fn().mockResolvedValue({}) };
   if (p.orderCustomerRefund) p.orderCustomerRefund.findFirst ??= jest.fn().mockResolvedValue(null);
   return prismaLike;
@@ -119,6 +119,27 @@ describe('ZalopayService.handleCallback (verify MAC §10.1)', () => {
     });
   });
 
+  it('C-T-ZALOPAY-HIST-2: order đọc cũ là PENDING_PAYMENT nhưng khoá dòng thấy đã CONFIRMED (đường khác vừa xác nhận) → vẫn lật PAID, KHÔNG ghi dòng lịch sử PENDING_PAYMENT → CONFIRMED giả, KHÔNG ép status', async () => {
+    const t = setup();
+    (t.prisma as unknown as { $queryRaw: jest.Mock }).$queryRaw.mockResolvedValue([{ status: 'CONFIRMED' }]);
+    const raw = JSON.stringify({ app_trans_id: '250101_TUBU1', amount: 250000 });
+    await t.svc.handleCallback(raw, sign(raw));
+    const call = (t.updateMany as jest.Mock).mock.calls[0][0];
+    expect(call.data.paymentStatus).toBe('PAID');
+    expect(call.data).not.toHaveProperty('status');
+    expect(t.statusHistoryCreate).not.toHaveBeenCalled();
+  });
+
+  it('C-T-ZALOPAY-HIST-2: khoá dòng FOR NO KEY UPDATE đơn trước khi lật, status thật PENDING_PAYMENT → ghi lịch sử với fromStatus thật', async () => {
+    const t = setup();
+    (t.prisma as unknown as { $queryRaw: jest.Mock }).$queryRaw.mockResolvedValue([{ status: 'PENDING_PAYMENT' }]);
+    const raw = JSON.stringify({ app_trans_id: '250101_TUBU1', amount: 250000 });
+    await t.svc.handleCallback(raw, sign(raw));
+    const q = (t.prisma as unknown as { $queryRaw: jest.Mock }).$queryRaw.mock.calls[0];
+    expect(String(q[0].join('?'))).toMatch(/FOR NO KEY UPDATE/);
+    expect(t.statusHistoryCreate).toHaveBeenCalledWith({ data: expect.objectContaining({ fromStatus: 'PENDING_PAYMENT', toStatus: 'CONFIRMED' }) });
+  });
+
   it('P-T2-516: callback trùng (guard thua, count 0) KHÔNG ghi thêm dòng lịch sử', async () => {
     const t = setup();
     (t.updateMany as jest.Mock).mockResolvedValue({ count: 0 });
@@ -161,7 +182,7 @@ describe('ZalopayService.handleCallback (verify MAC §10.1)', () => {
     // gọi record(tx, ...) bên trong callback $transaction, không phải record(this.prisma, ...)
     // ngoài transaction (thứ mà nếu code xoá $transaction đi vẫn "trông giống" chạy được).
     const updateMany = jest.fn().mockResolvedValue({ count: 1 });
-    const txMarker = { order: { updateMany }, orderStatusHistory: { create: jest.fn().mockResolvedValue({}) } };
+    const txMarker = { $queryRaw: jest.fn().mockResolvedValue([{ status: 'PENDING_PAYMENT' }]), order: { updateMany }, orderStatusHistory: { create: jest.fn().mockResolvedValue({}) } };
     const $transaction = jest.fn((cb: (tx: unknown) => unknown) => cb(txMarker));
     const prisma = {
       order: { findFirst: jest.fn().mockResolvedValue(order), update: jest.fn() },

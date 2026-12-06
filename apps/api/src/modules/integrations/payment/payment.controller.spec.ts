@@ -28,6 +28,7 @@ describe('POST /webhooks/zalopay qua ValidationPipe toàn cục', () => {
       order: { findFirst: jest.fn().mockResolvedValue(null), findUnique: jest.fn().mockResolvedValue(order), updateMany },
       paymentAttempt: { findUnique: jest.fn().mockResolvedValue(attempt), updateMany: attemptUpdateMany, update: jest.fn().mockResolvedValue({}) },
       orderStatusHistory: { create: jest.fn().mockResolvedValue({}) },
+      $queryRaw: jest.fn().mockResolvedValue([{ status: 'PENDING_PAYMENT' }]),
       $transaction: jest.fn((cb: (tx: unknown) => unknown): unknown => cb(prisma)),
     };
     const config = {
