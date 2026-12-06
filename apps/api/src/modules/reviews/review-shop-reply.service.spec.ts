@@ -1,4 +1,4 @@
-import { BadRequestException, NotFoundException } from '@nestjs/common';
+import { BadRequestException, Logger, NotFoundException } from '@nestjs/common';
 import { ReviewShopReplyService, REVIEW_SHOP_REPLY_AUDIT_ACTION, REVIEW_SHOP_REPLY_TEMPLATE, shopReplyDedupeKey } from './review-shop-reply.service';
 import { REVIEW_SHOP_REPLY_BULK_ENABLED_KEY, REVIEW_SHOP_REPLY_ENABLED_KEY } from './review-feedback';
 import type { PrismaService } from '../../prisma/prisma.service';
@@ -71,6 +71,32 @@ describe('ReviewShopReplyService (W208)', () => {
   it('tin cho khách lỗi: câu trả lời vẫn lưu và trả về bình thường', async () => {
     const { svc } = setup({ flag: true, notify: jest.fn().mockRejectedValue(new Error('redis down')) });
     await expect(svc.put('a1', 'r1', 'Cảm ơn')).resolves.toMatchObject({ text: 'Cảm ơn' });
+  });
+
+  it('tin cho khách lỗi: câu trả lời vẫn lưu NHƯNG log warn có reviewId và lỗi (P-T2-422)', async () => {
+    const warn = jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+    try {
+      const { svc } = setup({ flag: true, notify: jest.fn().mockRejectedValue(new Error('redis down')) });
+      await svc.put('a1', 'r1', 'Cảm ơn');
+      const logged = warn.mock.calls.map((c) => String(c[0])).join('\n');
+      expect(logged).toContain('r1');
+      expect(logged).toContain('redis down');
+    } finally {
+      warn.mockRestore();
+    }
+  });
+
+  it('đọc sản phẩm lỗi trước khi gửi tin: cũng không ném và có log warn (P-T2-422)', async () => {
+    const warn = jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+    try {
+      const { svc, notify, prisma } = setup({ flag: true });
+      (prisma as unknown as { product: { findUnique: jest.Mock } }).product.findUnique = jest.fn().mockRejectedValue(new Error('db down'));
+      await expect(svc.put('a1', 'r1', 'Cảm ơn')).resolves.toMatchObject({ text: 'Cảm ơn' });
+      expect(notify).not.toHaveBeenCalled();
+      expect(warn.mock.calls.map((c) => String(c[0])).join('\n')).toContain('db down');
+    } finally {
+      warn.mockRestore();
+    }
   });
 
   it('khách đã xoá tài khoản (userId null) không có tin để gửi', async () => {

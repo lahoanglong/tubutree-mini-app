@@ -127,8 +127,9 @@ export class ReviewShopReplyService {
         { product: product?.name ?? 'sản phẩm', ...(product?.slug ? { product_slug: product.slug } : {}) },
         { dedupeKey: shopReplyDedupeKey(reviewId), inAppOnly: true },
       );
-    } catch {
-      /* câu trả lời đã lưu; tin chỉ là báo thêm */
+    } catch (err) {
+      // Câu trả lời đã lưu; tin chỉ là báo thêm, nên không ném. Nhưng khách không được báo thì phải để lại dấu vết.
+      this.logger.warn(`Tin "shop trả lời đánh giá" ${reviewId} cho khách lỗi, khách không được báo: ${err instanceof Error ? err.message : String(err)}`);
     }
   }
 }
