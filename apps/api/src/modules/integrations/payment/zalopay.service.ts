@@ -312,7 +312,11 @@ export class ZalopayService {
       if (r.count > 0) await this.mssOrderEvents?.onPaid(tx, order.id);
       return r;
     });
-    await this.resolveAttempt(attempt?.id);
+    // Đã commit PAID: lỗi đóng lần thử không được chặn tin xác nhận và các bước sau. Ném ra thì ZaloPay gọi lại, lượt sau thấy lần thử đã ghi nhận
+    // (flip.count 0) và bỏ qua hết, khách mất tin. Lần thử chưa đóng thì cron đối soát đóng nốt.
+    await this.resolveAttempt(attempt?.id).catch((err) =>
+      this.logger.warn(`Không đóng được lần thử ZaloPay ${appTransId} sau khi ghi nhận thanh toán đơn ${order.code}: ${err instanceof Error ? err.message : err}`),
+    );
     if (flip.count > 0) {
       this.logger.log(`ZaloPay (${source}) xác nhận thanh toán đơn ${order.code} → PAID`);
       if (order.hasRecyclingPickup && this.gomdonQueue) {
