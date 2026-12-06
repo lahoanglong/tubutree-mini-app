@@ -1,6 +1,6 @@
 'use client';
 
-import { useRef, useState } from 'react';
+import { useId, useRef, useState } from 'react';
 import { Landmark, ChevronDown, ChevronUp } from 'lucide-react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
@@ -39,6 +39,9 @@ function parseVndAmount(raw: string): number | null {
   const n = Number(s.replace(/\./g, ''));
   return Number.isSafeInteger(n) ? n : null;
 }
+
+const AMOUNT_ERROR = 'Nhập số tiền hợp lệ (đơn vị đồng, số nguyên dương).';
+const DISCOUNT_ERROR = `${PAYMENT_DISCOUNT_LABEL} phải là số nguyên không âm (đồng).`;
 
 const sentStorageKey = (userId: string) => `dealer-credit-idem:${userId}`;
 const readSent = (userId: string): SentSet | null => {
@@ -106,6 +109,10 @@ export function DealerCreditPanel({
 
   const amountVnd = parseVndAmount(amount);
   const discountVnd = discount.trim() === '' ? 0 : parseVndAmount(discount);
+  const amountBad = amountVnd === null && amount.trim() !== '';
+  const discountBad = discountVnd === null;
+  const amountErrorId = useId();
+  const discountErrorId = useId();
 
   const userId = order.user?.id;
   const enabled = open && order.type === 'DEALER' && !!userId;
@@ -175,12 +182,12 @@ export function DealerCreditPanel({
     if (inFlight.current || payMut.isPending) return;
     const amt = amountVnd;
     if (!amt || amt <= 0) {
-      setMsg({ ok: false, text: 'Nhập số tiền hợp lệ (đơn vị đồng, số nguyên dương).' });
+      setMsg(amountBad ? null : { ok: false, text: AMOUNT_ERROR });
       return;
     }
     const disc = discountVnd;
     if (disc === null) {
-      setMsg({ ok: false, text: `${PAYMENT_DISCOUNT_LABEL} phải là số nguyên không âm (đồng).` });
+      setMsg(null);
       return;
     }
     if (disc > 0) {
@@ -216,7 +223,7 @@ export function DealerCreditPanel({
   // Bảng đối chiếu: phải thu = thực thu + chiết khấu thanh toán (chi phí tài chính TK 635), cùng luật settlePayment với máy chủ.
   const cashNum = amountVnd ?? 0;
   const discNum = discountVnd ?? 0;
-  const settlement = cashNum > 0 && balance > 0 ? settlePayment({ receivable: balance, cashCollected: cashNum, paymentDiscount: discNum }) : null;
+  const settlement = !amountBad && !discountBad && cashNum > 0 && balance > 0 ? settlePayment({ receivable: balance, cashCollected: cashNum, paymentDiscount: discNum }) : null;
   const suggested = suggestPaymentDiscount(balance, cashNum);
   const clearRest = suggested > 0 && settlePayment({ receivable: balance, cashCollected: cashNum, paymentDiscount: suggested }).ok ? suggested : 0;
 
@@ -262,6 +269,8 @@ export function DealerCreditPanel({
                     inputMode="numeric"
                     aria-label="Số tiền đã nhận (đ)"
                     value={amount}
+                    aria-invalid={amountBad || undefined}
+                    aria-describedby={amountBad ? amountErrorId : undefined}
                     onChange={(e) => setAmount(e.target.value)}
                     disabled={busy}
                     className={`${FIELD_XS} w-full`}
@@ -273,6 +282,8 @@ export function DealerCreditPanel({
                     inputMode="numeric"
                     aria-label="CK thanh toán (đ, tuỳ chọn)"
                     value={discount}
+                    aria-invalid={discountBad || undefined}
+                    aria-describedby={discountBad ? discountErrorId : undefined}
                     onChange={(e) => setDiscount(e.target.value)}
                     disabled={busy}
                     className={`${FIELD_XS} w-full`}
@@ -308,6 +319,20 @@ export function DealerCreditPanel({
                   {busy ? 'Đang xác nhận…' : 'Xác nhận đã nhận, giảm nợ'}
                 </button>
               </div>
+              {(amountBad || discountBad) && (
+                <div data-payment-settlement className="space-y-1 rounded-control border border-stone-200 bg-stone-50 p-2 text-[11px]">
+                  {amountBad && (
+                    <p id={amountErrorId} role="alert" className="text-danger-fg">
+                      {AMOUNT_ERROR}
+                    </p>
+                  )}
+                  {discountBad && (
+                    <p id={discountErrorId} role="alert" className="text-danger-fg">
+                      {DISCOUNT_ERROR}
+                    </p>
+                  )}
+                </div>
+              )}
               {settlement && (
                 <div data-payment-settlement className="space-y-1 rounded-control border border-stone-200 bg-stone-50 p-2 text-[11px] text-stone-700">
                   {settlement.ok ? (
