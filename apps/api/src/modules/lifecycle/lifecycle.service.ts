@@ -33,6 +33,8 @@ interface ReorderRow {
  * chống spam (nhắc lại chỉ khi có đơn mới hơn). Push qua NotificationsService
  * (luôn lưu INAPP; ZNS khi OA cấu hình).
  */
+const PRODUCT_LOOKUP_FAILED = Symbol('product-lookup-failed');
+
 @Injectable()
 export class LifecycleService {
   /** Trần người nhận mỗi lần báo giảm giá — hàm chạy trong cron đồng bộ nên không được kéo dài. */
@@ -246,8 +248,10 @@ export class LifecycleService {
       'Tra sản phẩm trước khi báo giảm giá',
       `product=${productId}`,
       this.prisma.product.findUnique({ where: { id: productId }, select: { slug: true, isActive: true, approvalStatus: true } }),
-      null,
+      PRODUCT_LOOKUP_FAILED,
     );
+    // Không biết hàng còn bán hay không thì không báo: gửi nhầm cho cả nghìn người yêu thích tệ hơn bỏ lỡ một lượt (lượt đồng bộ sau báo lại).
+    if (product === PRODUCT_LOOKUP_FAILED) return;
     // Đồng bộ Pancake vẫn cập nhật giá của hàng admin đã tắt: báo "giảm giá" cho hàng không mua được là sai.
     if (product && !isPublicProduct(product)) return;
     const items = await this.prisma.wishlist.findMany({

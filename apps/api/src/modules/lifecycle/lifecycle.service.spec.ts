@@ -227,12 +227,13 @@ describe('LifecycleService.notifyWishlistPriceDrop (§6.14.10)', () => {
     expect(notify).toHaveBeenCalledWith('u2', 'PRICE_DROP_ALERT', data);
   });
 
-  it('tra sản phẩm lỗi → vẫn báo như cũ nhưng có 1 dòng log cảnh báo (không còn nuốt im lặng)', async () => {
+  it('tra sản phẩm lỗi → KHÔNG báo (không biết hàng còn bán không), 1 dòng log cảnh báo có productId', async () => {
     const warn = jest.spyOn(Logger.prototype, 'warn').mockImplementation();
-    const { svc, notify } = setupWishlist(['u1']);
+    const { svc, notify, findMany } = setupWishlist(['u1']);
     (svc as unknown as { prisma: { product: { findUnique: jest.Mock } } }).prisma.product.findUnique.mockRejectedValue(new Error('db down'));
     await svc.notifyWishlistPriceDrop('p1', 'Tinh dầu tràm');
-    expect(notify).toHaveBeenCalledTimes(1);
+    expect(notify).not.toHaveBeenCalled();
+    expect(findMany).not.toHaveBeenCalled();
     expect(warn).toHaveBeenCalledTimes(1);
     expect(String(warn.mock.calls[0]![0])).toContain('product=p1');
     warn.mockRestore();
