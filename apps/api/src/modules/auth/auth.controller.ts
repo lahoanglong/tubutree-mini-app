@@ -127,6 +127,8 @@ export class AuthController {
     }
   }
 
+  // Công khai (thu hồi phiên bằng refresh token): trần riêng 30/phút, đủ cho nhiều tab/thiết bị chung IP nhưng chặn bão gọi.
+  @Throttle({ default: { ttl: 60_000, limit: 30 } })
   @Public()
   @Post('logout')
   @HttpCode(HttpStatus.NO_CONTENT)
