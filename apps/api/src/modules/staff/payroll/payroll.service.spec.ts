@@ -853,9 +853,16 @@ describe('PayrollService — xem/tính lại lương của admin chỉ cho nhân
     }
   });
 
-  it('người đã hạ quyền và hồ sơ lương không còn dùng: 400', async () => {
+  it('R10-LOWS-POST: người đã nghỉ (còn hồ sơ lương, không active) xem và tính lại được, cùng MỘT luật với chốt/trả/mở lại (assertPayrollTarget)', async () => {
     const prisma = makePrisma({ user: { findMany: jest.fn(), findUnique: jest.fn().mockResolvedValue({ role: 'CUSTOMER', staffProfile: { active: false } }) } });
-    await expect(mk(prisma).getStaffPayrollForAdmin('s1', 2026, 12)).rejects.toBeInstanceOf(BadRequestException);
+    await expect(mk(prisma).getStaffPayrollForAdmin('s1', 2026, 12)).resolves.toBeDefined();
+    await expect(mk(prisma).recomputeStaffMonthForAdmin('s1', 2026, 12)).resolves.toBeDefined();
+  });
+
+  it('R10-LOWS-POST: khách không có hồ sơ lương vẫn bị từ chối ở mọi thao tác, kể cả điều chỉnh', async () => {
+    const prisma = makePrisma({ user: { findMany: jest.fn(), findUnique: jest.fn().mockResolvedValue({ role: 'CUSTOMER', staffProfile: null }) } });
+    await expect(mk(prisma).adjust('x1', new Date('2026-12-05T00:00:00Z'), 50_000, 'thưởng', 'a1')).rejects.toBeInstanceOf(BadRequestException);
+    noWrites(prisma);
   });
 });
 
