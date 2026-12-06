@@ -274,6 +274,24 @@ describe('Gộp tài khoản: restock_alerts (real Postgres)', () => {
       expect(notifySafe.mock.calls.filter((c) => c[0] === retired.id)).toEqual([]);
     });
 
+    it('biến thể chỉ có đăng ký của id đã gộp không chiếm chỗ trong lượt chọn biến thể (trần 200): khách thường ở biến thể sau vẫn được báo', async () => {
+      const retired = await user();
+      const target = await user();
+      await prisma.user.update({ where: { id: retired.id }, data: { mergedIntoId: target.id } });
+      const many = await variations(205); // nhiều hơn VARIATIONS_PER_TICK (200)
+      await prisma.variation.updateMany({ where: { id: { in: many } }, data: { stock: 5 } });
+      await prisma.restockAlert.createMany({ data: many.map((variationId) => ({ userId: retired.id, variationId })) }); // đăng ký sớm hơn
+      await sleep(20);
+      const [v] = await variations(1);
+      await prisma.variation.update({ where: { id: v! }, data: { stock: 5 } });
+      const normal = await user();
+      await alert(normal.id, v!);
+      const { dispatcher, notifySafe } = makeDispatcher();
+      await dispatcher.dispatchRun(new Date(), 10_000);
+      expect(notifySafe.mock.calls.filter((c) => c[0] === normal.id)).toHaveLength(1);
+      expect(notifySafe.mock.calls.filter((c) => c[0] === retired.id)).toEqual([]);
+    });
+
     it('tài khoản KHÔNG gộp vẫn được báo như thường (không lọc nhầm)', async () => {
       const [v] = await variations(1);
       const u = await user();
@@ -323,7 +341,28 @@ describe('Gộp tài khoản: restock_alerts (real Postgres)', () => {
       expect((await prisma.groupBuy.findUniqueOrThrow({ where: { id: open.id } })).currentSize).toBe(2);
     });
 
-    it('nhóm đã SUCCESS (mã đã cấp theo từng dòng): trùng thì bỏ dòng nguồn nhưng currentSize giữ nguyên', async () => {
+    it('nhóm đã SUCCESS đã cấp mã: dòng thành viên của nguồn ĐỂ YÊN; mã thật của nguồn không đổi; không có dòng cho đích nên reconcile không cấp mã thứ hai', async () => {
+      const g = await user();
+      const t = await user();
+      const other = await user();
+      const done = await group(other.id, { status: 'SUCCESS', currentSize: 5 });
+      await member(done.id, g.id);
+      const code = `GBUY-${done.id.slice(-8)}-${g.id.slice(-8)}`.toUpperCase();
+      await prisma.coupon.create({
+        data: { code, type: 'PERCENT', value: 20, minOrder: 0, startAt: new Date(), endAt: new Date(Date.now() + 864e5), perUserLimit: 1, scope: 'USER_GROUP', scopeMeta: { userId: g.id, groupBuyId: done.id } as object },
+      });
+      await merge(g.id, t.id);
+      expect((await membersOf(done.id)).map((m) => m.userId)).toEqual([g.id]);
+      expect((await prisma.groupBuy.findUniqueOrThrow({ where: { id: done.id } })).currentSize).toBe(5);
+      // coupon USER_GROUP đi theo lõi gộp (moveVouchers): mã thật thuộc đích, tồn tại đúng 1 bản
+      expect(await prisma.coupon.count({ where: { code } })).toBe(1);
+      // không có dòng thành viên nào mang id đích => cron reconcile (cấp mã theo m.userId) không tạo mã GBUY-...-<đích>
+      const targetCode = `GBUY-${done.id.slice(-8)}-${t.id.slice(-8)}`.toUpperCase();
+      expect(await prisma.groupBuyMember.count({ where: { groupBuyId: done.id, userId: t.id } })).toBe(0);
+      expect(await prisma.coupon.count({ where: { code: targetCode } })).toBe(0);
+    });
+
+    it('nhóm SUCCESS cả nguồn lẫn đích cùng vào: cả hai dòng để yên (mỗi dòng đã có mã riêng), currentSize giữ nguyên', async () => {
       const g = await user();
       const t = await user();
       const other = await user();
@@ -331,7 +370,7 @@ describe('Gộp tài khoản: restock_alerts (real Postgres)', () => {
       await member(done.id, g.id);
       await member(done.id, t.id);
       await merge(g.id, t.id);
-      expect((await membersOf(done.id)).map((m) => m.userId)).toEqual([t.id]);
+      expect((await membersOf(done.id)).map((m) => m.userId).sort()).toEqual([g.id, t.id].sort());
       expect((await prisma.groupBuy.findUniqueOrThrow({ where: { id: done.id } })).currentSize).toBe(5);
     });
 

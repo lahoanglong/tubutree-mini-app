@@ -95,6 +95,13 @@ export const MOVED_TABLES: readonly MovedTable[] = [
       FROM "users" x WHERE x."mergedIntoId" IN (${s}, ${d}) AND x."id" NOT IN (${s}, ${d})`,
   },
   {
+    // Người mở nhóm mua chung (cột initiatorId, không phải userId): chuyển sang đích khi gộp.
+    table: 'group_buys:initiator',
+    label: 'Nhóm mua chung do khách mở',
+    select: (s, d) => Prisma.sql`SELECT 'group_buys:initiator'::text AS "t", x."id"::text AS "k", x."initiatorId"::text AS "o", md5(x."id" || ':' || x."initiatorId") AS "h"
+      FROM "group_buys" x WHERE x."initiatorId" IN (${s}, ${d})`,
+  },
+  {
     table: 'users:referees',
     label: 'Người được giới thiệu',
     select: (s, d) => Prisma.sql`SELECT 'users:referees'::text AS "t", x."id"::text AS "k", x."referredById"::text AS "o", md5(x."id" || ':' || x."referredById") AS "h"
