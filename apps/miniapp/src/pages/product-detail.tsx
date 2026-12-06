@@ -1070,11 +1070,11 @@ export default function ProductDetailPage() {
             tiers={p.quantityTiers}
             currentQty={quantity}
             unitPrice={price}
-            maxQty={selected?.stock}
+            maxQty={selected ? qtyPickMax(selected.stock) : undefined}
             isFlash={priceView.isFlash}
             onSelectQty={(n) => {
               haptic('light');
-              setQuantity(selected?.stock ? Math.min(n, selected.stock) : n);
+              setQuantity(selected ? Math.min(n, qtyPickMax(selected.stock)) : n);
             }}
           />
         )}
