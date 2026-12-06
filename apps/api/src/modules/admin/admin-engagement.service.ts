@@ -109,15 +109,17 @@ export class AdminEngagementService {
   }
 
   async updateMission(adminId: string, id: string, patch: MissionPatch) {
-    const found = await this.prisma.mission.findUnique({ where: { id } });
-    if (!found || isDailyTemplate(found)) throw new NotFoundException('Không tìm thấy nhiệm vụ.');
-    const data: { title?: string; description?: string; rewardPoints?: number; disabledAt?: Date | null } = {};
-    if (patch.title !== undefined) data.title = patch.title;
-    if (patch.description !== undefined) data.description = patch.description;
-    if (patch.rewardPoints !== undefined) data.rewardPoints = patch.rewardPoints;
-    if (patch.disabled !== undefined) data.disabledAt = patch.disabled ? (found.disabledAt ?? new Date()) : null;
-    const kind = missionKindOf(found);
     return this.prisma.$transaction(async (tx) => {
+      // Khoá dòng trước khi đọc: hai quản trị sửa cùng nhiệm vụ thì lần sau đọc đúng giá trị lần trước đã ghi.
+      await tx.$queryRaw`SELECT "id" FROM "missions" WHERE "id" = ${id} FOR UPDATE`;
+      const found = await tx.mission.findUnique({ where: { id } });
+      if (!found || isDailyTemplate(found)) throw new NotFoundException('Không tìm thấy nhiệm vụ.');
+      const data: { title?: string; description?: string; rewardPoints?: number; disabledAt?: Date | null } = {};
+      if (patch.title !== undefined) data.title = patch.title;
+      if (patch.description !== undefined) data.description = patch.description;
+      if (patch.rewardPoints !== undefined) data.rewardPoints = patch.rewardPoints;
+      if (patch.disabled !== undefined) data.disabledAt = patch.disabled ? (found.disabledAt ?? new Date()) : null;
+      const kind = missionKindOf(found);
       if (patch.disabled === false && found.disabledAt && kind) await this.assertNoActiveTwin(tx, kind, found.goal, found.id);
       const updated = await tx.mission.update({ where: { id }, data });
       const diff = missionAuditDiff(found, data);

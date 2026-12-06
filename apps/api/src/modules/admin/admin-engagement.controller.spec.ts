@@ -49,7 +49,7 @@ describe('AdminEngagementController — nhiệm vụ & quà đổi điểm (ENGA
 });
 
 const withTx = (client: Record<string, unknown>) => {
-  const c = { adminAuditLog: { create: jest.fn().mockResolvedValue({}) }, ...client, $executeRaw: jest.fn().mockResolvedValue(1) } as Record<string, unknown>;
+  const c = { adminAuditLog: { create: jest.fn().mockResolvedValue({}) }, ...client, $executeRaw: jest.fn().mockResolvedValue(1), $queryRaw: jest.fn().mockResolvedValue([]) } as Record<string, unknown>;
   c.$transaction = (cb: (tx: unknown) => unknown) => cb(c);
   return c as never;
 };

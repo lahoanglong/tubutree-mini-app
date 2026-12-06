@@ -90,9 +90,27 @@ describe('Nhiệm vụ quản trị thêm (real Postgres)', () => {
         },
       });
     const [a, b] = await Promise.all([mkPaused(), mkPaused()]);
-    const results = await Promise.allSettled([admin.updateMission(a.id, { disabled: false }), admin.updateMission(b.id, { disabled: false })]);
+    const results = await Promise.allSettled([admin.updateMission('it-admin', a.id, { disabled: false }), admin.updateMission('it-admin', b.id, { disabled: false })]);
     expect(results.filter((r) => r.status === 'fulfilled')).toHaveLength(1);
     expect(await prisma.mission.count({ where: { id: { in: [a.id, b.id] }, disabledAt: null } })).toBe(1);
+  });
+
+  it('hai quản trị sửa điểm thưởng cùng lúc: hai dòng dấu vết nối tiếp nhau (trước của dòng sau = sau của dòng trước), điểm cuối là giá trị lần ghi sau', async () => {
+    await prisma.mission.updateMany({ where: { title: { startsWith: 'IT ' }, code: { startsWith: 'CUSTOM_' } }, data: { disabledAt: new Date() } });
+    const mission = await create();
+    const [r1, r2] = await Promise.allSettled([
+      admin.updateMission('it-admin-a', mission.id, { rewardPoints: 800 }),
+      admin.updateMission('it-admin-b', mission.id, { rewardPoints: 900 }),
+    ]);
+    expect([r1.status, r2.status]).toEqual(['fulfilled', 'fulfilled']);
+    const logs = await prisma.adminAuditLog.findMany({ where: { action: 'MISSION_UPDATE', targetType: 'MISSION', targetIds: { has: mission.id } } });
+    const rows = logs.map((l) => l.payload as { before: { rewardPoints: number }; after: { rewardPoints: number } });
+    expect(rows).toHaveLength(2);
+    const first = rows.find((r) => r.before.rewardPoints === 777);
+    const second = rows.find((r) => r !== first);
+    expect(first).toBeDefined();
+    expect(second!.before.rewardPoints).toBe(first!.after.rewardPoints);
+    expect((await prisma.mission.findUniqueOrThrow({ where: { id: mission.id } })).rewardPoints).toBe(second!.after.rewardPoints);
   });
 
   async function buyers(n: number) {
@@ -130,7 +148,7 @@ describe('Nhiệm vụ quản trị thêm (real Postgres)', () => {
     const first = users.slice(0, 20);
     const later = users.slice(20);
     const [pause, ...claims] = await Promise.allSettled([
-      admin.updateMission(mission.id, { disabled: true }),
+      admin.updateMission('it-admin', mission.id, { disabled: true }),
       ...first.map((u) => game.claimMission(u.id, mission.code)),
     ]);
     expect(pause.status).toBe('fulfilled');
@@ -159,7 +177,7 @@ describe('Nhiệm vụ quản trị thêm (real Postgres)', () => {
     );
     await holding;
     const t0 = Date.now();
-    const pause = admin.updateMission(mission.id, { disabled: true }).then(() => Date.now() - t0);
+    const pause = admin.updateMission('it-admin', mission.id, { disabled: true }).then(() => Date.now() - t0);
     await new Promise((r) => setTimeout(r, 100));
     const c0 = Date.now();
     await game.claimMission(buyer!.id, mission.code);
