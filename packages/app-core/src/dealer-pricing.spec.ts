@@ -8,6 +8,7 @@ import {
   dealerPricelistFileName,
   dealerQuoteText,
   filterDealerPricelist,
+  formatTierPct,
   preorderQty,
   realDiscountPct,
 } from './dealer-pricing';
@@ -24,9 +25,16 @@ describe('dealer-pricing', () => {
   it('realDiscountPct: tính từ giá thật, làm tròn, không âm', () => {
     expect(realDiscountPct(100_000, 70_000)).toBe(30);
     expect(realDiscountPct(100_000, 80_000)).toBe(20);
-    expect(realDiscountPct(3, 2)).toBe(33);
+    expect(realDiscountPct(3, 2)).toBe(33.33);
+    expect(realDiscountPct(100_000, 87_500)).toBe(12.5);
     expect(realDiscountPct(100_000, 100_000)).toBe(0);
     expect(realDiscountPct(100_000, 120_000)).toBe(0);
+  });
+
+  it('formatTierPct: kiểu vi-VN, tối đa 2 chữ số thập phân', () => {
+    expect(formatTierPct(12.5)).toBe('12,5%');
+    expect(formatTierPct(30)).toBe('30%');
+    expect(formatTierPct(33.333)).toBe('33,33%');
   });
 
   it('realDiscountPct: giá lẻ không hợp lệ thì 0, không NaN', () => {
@@ -77,13 +85,19 @@ describe('dealer-pricing: bộ lọc bảng giá', () => {
 });
 
 describe('dealer-pricing: file CSV', () => {
-  it('có BOM UTF-8, tiêu đề, CRLF, số nguyên trần, % giảm từ giá thật, tồn âm thành 0', () => {
+  it('cột Giảm (%) ghi đúng chữ màn hình hiện: giá lẻ 20.000, đại lý 13.500 → 32,5% (không làm tròn thành 33)', () => {
+    const csv = dealerPricelistCsv([row({ retailPrice: 20_000, dealerPrice: 13_500 })]);
+    expect(csv.slice(1).split('\r\n')[1]).toContain(',20000,13500,"32,5%",');
+    expect(formatTierPct(realDiscountPct(20_000, 13_500))).toBe('32,5%');
+  });
+
+  it('có BOM UTF-8, tiêu đề, CRLF, giá và tồn là số nguyên trần, % giảm từ giá thật (chữ như màn hình), tồn âm thành 0', () => {
     const csv = dealerPricelistCsv([row(), row({ sku: 'B', product: 'Hết hàng', stock: -2, retailPrice: 10_000, dealerPrice: 10_000 })]);
     expect(csv.charCodeAt(0)).toBe(0xfeff);
     const lines = csv.slice(1).split('\r\n');
     expect(lines[0]).toBe('"SKU","Sản phẩm","Phân loại","Thương hiệu","Giá lẻ (đ)","Giá đại lý (đ)","Giảm (%)","Tồn kho"');
-    expect(lines[1]).toBe('"FUWA-DW-500","Nước rửa chén Fuwa","500ml","Fuwa",59000,45000,24,12');
-    expect(lines[2]).toBe('"B","Hết hàng","500ml","Fuwa",10000,10000,0,0');
+    expect(lines[1]).toBe('"FUWA-DW-500","Nước rửa chén Fuwa","500ml","Fuwa",59000,45000,"23,73%",12');
+    expect(lines[2]).toBe('"B","Hết hàng","500ml","Fuwa",10000,10000,"0%",0');
     expect(lines[3]).toBe('');
     expect(csv).not.toMatch(/[^\r]\n/);
   });
@@ -103,7 +117,7 @@ describe('dealer-pricing: file CSV', () => {
 
   it('nhãn phân loại qua hàm của app; số không hữu hạn để trống', () => {
     const csv = dealerPricelistCsv([row({ variation: '[object Object]', retailPrice: Number.NaN })], () => null);
-    expect(csv.split('\r\n')[1]).toBe('"FUWA-DW-500","Nước rửa chén Fuwa","","Fuwa",,45000,0,12');
+    expect(csv.split('\r\n')[1]).toBe('"FUWA-DW-500","Nước rửa chén Fuwa","","Fuwa",,45000,"0%",12');
     expect(dealerPricelistFileName('2026-11-23')).toBe('bang-gia-dai-ly-tubu-2026-11-23.csv');
   });
 });
@@ -118,7 +132,7 @@ describe('dealer-pricing: báo giá chép nhanh', () => {
     });
     expect(text.split('\n')).toEqual([
       'Báo giá đại lý Tubu Tree (23/11/2026)',
-      '- Nước rửa chén Fuwa · 500ml (FUWA-DW-500): 45.000đ (giá lẻ 59.000đ, -24%)',
+      '- Nước rửa chén Fuwa · 500ml (FUWA-DW-500): 45.000đ (giá lẻ 59.000đ, -23,73%)',
       '- Sữa tắm (P-1): 30.000đ · hết hàng, nhận đặt trước',
     ]);
   });

@@ -1,3 +1,5 @@
+import { discountFractionToPct } from './dealer-tier-input';
+
 /** Giờ VN so với UTC (VN không đổi giờ theo mùa). */
 const VN_OFFSET_MS = 7 * 60 * 60 * 1000;
 
@@ -13,7 +15,7 @@ export interface TierView {
   id: string;
   name: string;
   minOrderVolume: number;
-  /** Chiết khấu chung của bậc (phần trăm nguyên), đã kẹp theo trần `dealer.max_discount_pct`. */
+  /** Chiết khấu chung của bậc (phần trăm, tối đa 2 chữ số thập phân), đã kẹp theo trần `dealer.max_discount_pct`. */
   discountPct: number;
 }
 
@@ -33,7 +35,7 @@ export function vnMonthBounds(now: Date): { label: string; start: Date; end: Dat
 export function tierDiscountPct(discountRules: unknown, maxDiscount: number): number {
   const raw = (discountRules as { default?: unknown } | null)?.default;
   const pct = typeof raw === 'number' && Number.isFinite(raw) ? raw : 0.2;
-  return Math.round(Math.max(0, Math.min(pct, maxDiscount)) * 100);
+  return discountFractionToPct(Math.max(0, Math.min(pct, maxDiscount)));
 }
 
 export const tierView = (t: TierRow, maxDiscount: number): TierView => ({

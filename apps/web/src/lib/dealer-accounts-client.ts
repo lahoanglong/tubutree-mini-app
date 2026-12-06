@@ -1,5 +1,6 @@
 'use client';
 
+import { formatTierPct } from '@tubutree/app-core/dealer-pricing';
 import { apiFetch } from './client-api';
 import { formatVnd } from './format-vnd';
 
@@ -154,8 +155,8 @@ export function formatTerms(terms: string | null | undefined): string {
   return m ? `Công nợ ${m[1]} ngày` : terms;
 }
 
-/** Phần trăm chiết khấu bậc, vd 32,5%. */
-export const formatTierPct = (n: number) => `${n.toLocaleString('vi-VN', { maximumFractionDigits: 2 })}%`;
+/** Phần trăm chiết khấu bậc (vd 32,5%): dùng chung với tab giá và chữ tiến độ bậc, định nghĩa ở app-core. */
+export { formatTierPct };
 
 /** Các trường khác nhau giữa hai ảnh chụp bậc (`before` null = tạo mới), mỗi dòng một câu tiếng Việt. */
 export function diffTier(before: TierValues | null, after: TierValues): string[] {

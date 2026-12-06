@@ -52,6 +52,7 @@ import {
 import { DEALER_APPLICATION_LIST_SELECT } from './dealer-application-select';
 import { plainOrderNote } from '@tubutree/shared-types';
 import { nextTierOf, tierView, vnMonthBounds } from './dealer-tier-progress';
+import { discountFractionToPct } from './dealer-tier-input';
 import {
   aggregateReorderLines,
   creditAfterOrder,
@@ -280,7 +281,7 @@ export class DealerService {
         variation: v.name,
         retailPrice: v.retailPrice,
         dealerPrice,
-        discountPct: Math.round(discountPct * 100),
+        discountPct: discountFractionToPct(discountPct),
         stock: v.stock,
       };
     });

@@ -7,13 +7,16 @@ export function preorderQty(qty: number, stock: number): number {
 }
 
 /**
- * % giảm tính từ giá thật. `discountPct` máy chủ trả chỉ là mức giảm mặc định của bậc, trong khi
- * giá của từng phân loại có thể được đặt riêng cho bậc (dealerPrices) nên hai con số lệch nhau.
+ * % giảm tính từ giá thật, tối đa 2 chữ số thập phân (12,5% không bị làm tròn thành 13%). `discountPct` máy chủ trả chỉ là mức giảm
+ * mặc định của bậc, trong khi giá của từng phân loại có thể được đặt riêng cho bậc (dealerPrices) nên hai con số lệch nhau.
  */
 export function realDiscountPct(retailPrice: number, dealerPrice: number): number {
   if (!(retailPrice > 0) || dealerPrice >= retailPrice) return 0;
-  return Math.round((1 - dealerPrice / retailPrice) * 100);
+  return Math.round((1 - dealerPrice / retailPrice) * 10000) / 100;
 }
+
+/** Phần trăm chiết khấu kiểu vi-VN, tối đa 2 chữ số thập phân, vd 12,5%. Một kiểu duy nhất cho admin, tab giá và chữ tiến độ bậc đại lý. */
+export const formatTierPct = (n: number) => `${n.toLocaleString('vi-VN', { maximumFractionDigits: 2 })}%`;
 
 /** Phần của một dòng bảng giá đại lý (`PricelistRow`) mà bộ lọc, file CSV và lời báo giá cần. */
 export interface DealerPriceRowLike {
@@ -68,14 +71,14 @@ export function csvTextCell(value: string | null | undefined): string {
   return `"${s.replace(/"/g, '""')}"`;
 }
 
-/** Ô số: chỉ số nguyên hữu hạn, còn lại để trống (không bao giờ ghi chữ lạ vào cột số). */
+/** Ô số nguyên (giá, tồn): chỉ số hữu hạn, còn lại để trống (không bao giờ ghi chữ lạ vào cột số). */
 const csvNumberCell = (n: number): string => (Number.isFinite(n) ? String(Math.round(n)) : '');
 
 export const DEALER_CSV_HEADERS = ['SKU', 'Sản phẩm', 'Phân loại', 'Thương hiệu', 'Giá lẻ (đ)', 'Giá đại lý (đ)', 'Giảm (%)', 'Tồn kho'] as const;
 
 /**
  * Bảng giá đại lý thành file CSV mở thẳng bằng Excel: có BOM UTF-8 (Excel mới đọc đúng dấu tiếng Việt), xuống dòng CRLF, mọi ô chữ chống công thức
- * (tên sản phẩm, SKU do đối tác nhập có thể bắt đầu bằng `=`/`+`/`-`/`@`). % giảm tính từ giá thật như màn hình (`realDiscountPct`).
+ * (tên sản phẩm, SKU do đối tác nhập có thể bắt đầu bằng `=`/`+`/`-`/`@`). % giảm tính từ giá thật như màn hình (`realDiscountPct`), ghi đúng chữ màn hình hiện (tối đa 2 chữ số thập phân, vd 32,5%), không làm tròn lần hai.
  */
 export function dealerPricelistCsv(rows: readonly DealerPriceRowLike[], variationName: (raw: string) => string | null = (v) => v?.trim() || null): string {
   const lines = [DEALER_CSV_HEADERS.map(csvTextCell).join(',')];
@@ -88,7 +91,8 @@ export function dealerPricelistCsv(rows: readonly DealerPriceRowLike[], variatio
         csvTextCell(r.brand),
         csvNumberCell(r.retailPrice),
         csvNumberCell(r.dealerPrice),
-        csvNumberCell(realDiscountPct(r.retailPrice, r.dealerPrice)),
+        // Ô chữ cùng giá trị với màn hình (vd 32,5%): ô số làm tròn nguyên sẽ lệch màn hình, và dấu thập phân của số tuỳ locale Excel.
+        csvTextCell(formatTierPct(realDiscountPct(r.retailPrice, r.dealerPrice))),
         csvNumberCell(Math.max(0, r.stock)),
       ].join(','),
     );
@@ -117,7 +121,7 @@ export function dealerQuoteText(
     const variation = name(r.variation);
     const title = variation ? `${r.product} · ${variation}` : r.product;
     const pct = realDiscountPct(r.retailPrice, r.dealerPrice);
-    const retail = r.retailPrice > r.dealerPrice ? ` (giá lẻ ${opts.money(r.retailPrice)}${pct > 0 ? `, -${pct}%` : ''})` : '';
+    const retail = r.retailPrice > r.dealerPrice ? ` (giá lẻ ${opts.money(r.retailPrice)}${pct > 0 ? `, -${formatTierPct(pct)}` : ''})` : '';
     const stock = r.stock > 0 ? '' : ' · hết hàng, nhận đặt trước';
     return `- ${title} (${r.sku}): ${opts.money(r.dealerPrice)}${retail}${stock}`;
   });
