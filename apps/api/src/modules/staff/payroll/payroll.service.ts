@@ -298,18 +298,11 @@ export class PayrollService {
 
   // ─────────────── Admin ───────────────
 
-  /**
-   * Lương chỉ áp cho nhân viên (STAFF/ADMIN). `allowFormer`: người đã hạ quyền nhưng còn hồ sơ lương đang dùng vẫn được
-   * điều chỉnh kỳ cũ. Trước đây đặt đơn giá cho khách là tạo luôn hồ sơ lương, bảng lương có dòng của người không làm.
-   */
-  private async assertStaffMember(userId: string, allowFormer: boolean): Promise<void> {
-    const user = await this.prisma.user.findUnique({
-      where: { id: userId },
-      select: { role: true, staffProfile: { select: { active: true } } },
-    });
+  /** Đặt đơn giá MỚI: chỉ nhân viên hiện tại (STAFF/ADMIN). Người đã hạ quyền không nhận đơn giá mới; xem/sửa kỳ cũ của họ đi qua `assertPayrollTarget`. */
+  private async assertCurrentStaff(userId: string): Promise<void> {
+    const user = await this.prisma.user.findUnique({ where: { id: userId }, select: { role: true } });
     if (!user) throw new BadRequestException('Không tìm thấy nhân viên.');
     if (user.role === 'STAFF' || user.role === 'ADMIN') return;
-    if (allowFormer && user.staffProfile?.active) return;
     throw new BadRequestException('Tài khoản này không phải nhân viên — cấp quyền nhân viên trước khi tính lương.');
   }
 
@@ -318,19 +311,19 @@ export class PayrollService {
    * (hoặc người đã hạ quyền còn hồ sơ lương đang dùng) trước khi chạm DB: id khách hay id lạ không được sinh dòng lương.
    */
   async getStaffPayrollForAdmin(staffId: string, year: number, month: number) {
-    await this.assertStaffMember(staffId, true);
+    await this.assertPayrollTarget(this.prisma, staffId);
     return this.getMyPayroll(staffId, year, month);
   }
 
   /** Admin tính lại lương tháng: cùng kiểm tra nhân viên như {@link getStaffPayrollForAdmin}. */
   async recomputeStaffMonthForAdmin(staffId: string, year: number, month: number, opts: { reprice?: boolean } = {}) {
-    await this.assertStaffMember(staffId, true);
+    await this.assertPayrollTarget(this.prisma, staffId);
     return this.recomputeStaffMonth(staffId, year, month, opts);
   }
 
   async setRate(userId: string, hourlyRate: number) {
     if (hourlyRate < 0) throw new BadRequestException('Đơn giá không hợp lệ.');
-    await this.assertStaffMember(userId, false);
+    await this.assertCurrentStaff(userId);
     return this.prisma.staffProfile.upsert({
       where: { userId },
       update: { hourlyRate },
@@ -441,12 +434,12 @@ export class PayrollService {
   }
 
   /**
-   * Chốt/trả/mở lại một tháng lương: một luật cho cả ba. Được khi là nhân viên (STAFF/ADMIN) hoặc có hồ sơ lương (trạng thái nào cũng được,
+   * MỘT luật cho mọi thao tác lương trên một nhân viên (xem, tính lại, điều chỉnh, chốt, trả, mở lại; `db` là `tx` trong khoá tháng hoặc prisma). Được khi là nhân viên (STAFF/ADMIN) hoặc có hồ sơ lương (trạng thái nào cũng được,
    * để sửa kỳ cũ của người đã nghỉ). Id khách không có hồ sơ lương bị từ chối kể cả khi đã có dòng payrollMonth (bản #9 từng sinh dòng cho
    * id khách khi xem chi tiết). Đọc qua `tx` trong khoá tháng.
    */
-  private async assertPayrollTarget(db: Prisma.TransactionClient, staffId: string): Promise<void> {
-    const user = await db.user.findUnique({ where: { id: staffId }, select: { role: true, staffProfile: { select: { active: true } } } });
+  private async assertPayrollTarget(db: Db, staffId: string): Promise<void> {
+    const user = await db.user.findUnique({ where: { id: staffId }, select: { role: true, staffProfile: { select: { userId: true } } } });
     if (!user) throw new BadRequestException('Không tìm thấy nhân viên.');
     if (user.role === 'STAFF' || user.role === 'ADMIN' || user.staffProfile) return;
     throw new BadRequestException('Tài khoản này không phải nhân viên — cấp quyền nhân viên trước khi tính lương.');
@@ -538,7 +531,6 @@ export class PayrollService {
     adminId: string,
     opts: { allowDuplicate?: boolean } = {},
   ) {
-    await this.assertStaffMember(staffId, true);
     // Chống gửi trùng: unique (shiftId, type) không áp cho MANUAL vì shiftId là NULL, mà Postgres
     // coi mỗi NULL là một giá trị riêng. findFirst() dưới đây chỉ là HEURISTIC — KHÔNG phải
     // constraint DB thật — nên hai request gần nhau (double-click, retry mạng khi gửi khoản trừ
@@ -554,6 +546,8 @@ export class PayrollService {
       staffId,
       workDate,
       async (tx) => {
+        // Dưới khoá tháng, cùng cách chốt/trả/mở lại: đối tượng lương đọc cùng giao dịch với lần ghi.
+        await this.assertPayrollTarget(tx, staffId);
         if (!opts.allowDuplicate) {
           const recent = await tx.payrollAdjustment.findFirst({
             where: {

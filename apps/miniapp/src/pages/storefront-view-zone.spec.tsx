@@ -87,6 +87,15 @@ describe('StorefrontViewPage — gian hàng khu kiểu chợ (TB-84)', () => {
     expect(again.container.querySelector('[data-zone-cutoff]')).toBeNull();
   });
 
+  it('R10-LOWS-POST: khung chờ có minHeight dự phòng (WebView cũ không hỗ trợ aspect-ratio thì khung không xẹp về 0 rồi bật cao làm trang nhảy)', async () => {
+    mocks.getPublicConfig.mockReturnValue(new Promise(() => undefined));
+    const { container } = renderPage('an-ngon');
+    await screen.findByRole('heading', { level: 1, name: 'Gian hàng Khu' });
+    const sk = container.querySelector('[data-zone-pending]')!.firstElementChild as HTMLElement;
+    expect(parseInt(sk.style.minHeight, 10)).toBeGreaterThanOrEqual(180);
+    expect(sk.style.aspectRatio).toBe('3 / 2');
+  });
+
   it('cấu hình công khai chưa về: chỉ khung chờ, không vẽ giao diện thường rồi mới đổi sang lưới chợ (W445)', async () => {
     let resolve!: (v: unknown) => void;
     mocks.getPublicConfig.mockReturnValue(new Promise((r) => { resolve = r; }));

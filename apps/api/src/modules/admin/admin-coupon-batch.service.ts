@@ -245,6 +245,7 @@ export class AdminCouponBatchService {
   /** Tắt cả lô khi thẻ bị lộ (hoặc bật lại). Lượt đã dùng giữ nguyên. */
   async setActive(rawBatch: string, isActive: boolean, actor: CouponActor = SYSTEM_ACTOR) {
     const batch = rawBatch.trim().toUpperCase();
+    let anyInactive = true;
     if (actor.staff) {
       const rows = await this.prisma.coupon.findMany({
         where: { batch },
@@ -252,6 +253,7 @@ export class AdminCouponBatchService {
         select: { createdById: true, updatedById: true, isActive: true, type: true, value: true, maxDiscount: true, usageLimit: true },
       });
       if (rows.length === 0) throw new NotFoundException('Không tìm thấy lô mã.');
+      anyInactive = rows.some((r) => !r.isActive);
       await assertStaffCreatedCoupons(this.prisma, rows.map((r) => r.createdById));
       // Chỉ lệnh bật lại bị chặn. Lệnh tắt chỉ đụng mã đang bật (where bên dưới) nên không đè `updatedById` của mã quản trị viên đã tắt: lô bị lộ vẫn tắt được dù đã có một mã bị admin tắt riêng.
       if (isActive) await assertNotDisabledByAdmin(this.prisma, rows.filter((r) => !r.isActive).map((r) => r.updatedById), 'lô');
@@ -264,13 +266,16 @@ export class AdminCouponBatchService {
     // Nhân viên tắt lô: chỉ đụng mã đang bật, để mã quản trị viên đã tắt giữ nguyên người sửa cuối (nếu không nhân viên tắt lại rồi bật lại là ghi đè xong tự bật).
     const staffDisabling = !!actor.staff && !isActive;
     const staffEnabling = !!actor.staff && isActive;
-    // Nhân viên bật lô: loại ngay trong where các mã mà người sửa cuối là ADMIN, để quản trị viên vừa tắt một mã giữa lúc đọc và ghi không bị đè.
+    // Nhân viên bật lô: loại ngay trong where các mã ĐANG TẮT mà người sửa cuối là ADMIN, để quản trị viên vừa tắt một mã giữa lúc đọc và ghi không bị đè (mã đang bật thì không có gì để đè).
+    // Lô đã bật hết thì nhân viên bật lại không có gì để ghi (và không được ghi đè người sửa cuối của mã đang bật): trả 0, không báo lỗi giả.
+    if (staffEnabling && !anyInactive) return { batch, updated: 0 };
     const adminIds = staffEnabling ? (await this.prisma.user.findMany({ where: { role: 'ADMIN' }, select: { id: true } })).map((u) => u.id) : [];
     const res = await this.prisma.coupon.updateMany({
       where: {
         batch,
         ...(staffDisabling ? { isActive: true } : {}),
-        ...(staffEnabling ? { OR: [{ updatedById: null }, { updatedById: { notIn: adminIds } }] } : {}),
+        // Chỉ mã ĐANG TẮT, và bỏ mã tắt do ADMIN sửa cuối. OR viết rõ vế `updatedById: null` vì `NOT IN` với NULL ra NULL trong SQL và làm rơi mã chưa ai sửa.
+        ...(staffEnabling ? { isActive: false, OR: [{ updatedById: null }, { updatedById: { notIn: adminIds } }] } : {}),
       },
       data: { isActive, ...(by ? { updatedById: by } : {}) },
     });

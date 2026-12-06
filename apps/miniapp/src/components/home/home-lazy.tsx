@@ -1,8 +1,10 @@
-import { useEffect, useState, useSyncExternalStore, type ComponentProps, type ReactNode } from 'react';
+import { Component, useEffect, useState, useSyncExternalStore, type ComponentProps, type ErrorInfo, type ReactNode } from 'react';
 import { HOME_SETTLING_HEIGHTS, purchasedSkeletonHeight, readPurchasedHint, type HomeInterleaveCard } from '@tubutree/app-core/home-layout';
 import { PURCHASED_RAIL_LIMIT, usePurchasedItems } from '../../hooks/use-purchased-items';
 import { isChunkError } from '../../utils/chunk-error';
 import { browserStorage } from '../../utils/browser-storage';
+import { trackEvent } from '../../services/analytics';
+import { hashMessage } from '../error-boundary';
 import { PurchasedRailSkeleton } from '../reorder/purchased-rail-skeleton';
 import { BestSellerRail } from './best-seller-rail';
 import type * as BelowModule from './home-below';
@@ -100,8 +102,31 @@ export const HomePurchasedRail = (p: PurchasedRailProps) => (
 );
 /** Dải "Đã xem gần đây" dưới kệ Mua lại. Chunk chưa về thì không giữ chỗ: dải chỉ có khi máy có lịch sử xem và nằm trong khối chỉ khách cũ thấy. */
 export const HomeRecentlyViewedRail = () => <Block>{(m) => <m.RecentlyViewedRail />}</Block>;
+/** Lỗi vẽ của MỘT khối phụ thì khối biến mất, không để ErrorBoundary toàn app thay cả Trang chủ bằng màn lỗi. */
+class QuietBoundary extends Component<{ children: ReactNode }, { bad: boolean }> {
+  override state = { bad: false };
+  static getDerivedStateFromError() {
+    return { bad: true };
+  }
+  override componentDidCatch(error: unknown, info: ErrorInfo) {
+    // Nuốt lỗi nhưng không mất dấu: cùng dấu vết với ErrorBoundary toàn app (messageHash, không lộ nội dung lỗi).
+    console.error('[QuietBoundary] Lỗi render khối phụ:', error, info);
+    void trackEvent('client_error', 'miniapp', {
+      kind: 'render',
+      route: window.location.pathname,
+      messageHash: hashMessage(error instanceof Error ? error.message : String(error)),
+    });
+  }
+  override render() {
+    return this.state.bad ? null : this.props.children;
+  }
+}
 /** Khối 12.12: chunk chưa về thì không giữ chỗ (khối nằm dưới màn đầu, ngay trên lưới Gợi ý, và chỉ có khi chủ bật cờ). */
-export const HomeSale1212 = (p: ComponentProps<Below['Sale1212Block']>) => <Block>{(m) => <m.Sale1212Block {...p} />}</Block>;
+export const HomeSale1212 = (p: ComponentProps<Below['Sale1212Block']>) => (
+  <QuietBoundary>
+    <Block>{(m) => <m.Sale1212Block {...p} />}</Block>
+  </QuietBoundary>
+);
 export const HomeBestSellerRail = (p: ComponentProps<typeof BestSellerRail>) => <BestSellerRail {...p} />;
 /**
  * Thẻ chen của lưới Gợi ý (W47): dải "Khách hàng sống xanh" là dải bằng chứng xã hội duy nhất của Trang chủ, đứng đó mỗi ngày khi Góc Sống Xanh bật và đủ
