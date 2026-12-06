@@ -550,7 +550,7 @@ export class NotificationsService {
       // công, nên không ném; nếu ném, nơi gọi trả phần việc và đêm sau tính lại một khách đã được báo.
       if (dedupeKey && closed.count > 0) throw err;
       // Tin thường (không khoá) không ném và không có lượt xếp lại: báo Sentry để ops thấy khách không nhận được ZNS, kèm log + mẫu tin.
-      if (closed.count > 0) captureServerError(new Error(`Không xếp được hàng đợi ZNS (log ${log.id}, mẫu ${templateCode}): ${err instanceof Error ? err.message : String(err)}`));
+      if (closed.count > 0) captureServerError(new Error(`Không xếp được hàng đợi ZNS (log ${log.id}, mẫu ${templateCode}): ${safeErrorText(err)}`));
     }
   }
 
@@ -661,7 +661,7 @@ export class NotificationsService {
       const delivery = notificationDelivery(log.templateCode);
       await this.recordSuppressed(log.userId, log.templateCode, mark?.group ?? (delivery.kind === 'PROACTIVE' ? delivery.group : 'promo'), 'prefs_at_send');
     } catch (err) {
-      this.logger.warn(`Không ghi được kết cục tin bỏ vì tắt nhóm tin (log ${logId}): ${err instanceof Error ? err.message : String(err)}`);
+      this.logger.warn(`Không ghi được kết cục tin bỏ vì tắt nhóm tin (log ${logId}): ${safeErrorText(err)}`);
     }
   }
 
