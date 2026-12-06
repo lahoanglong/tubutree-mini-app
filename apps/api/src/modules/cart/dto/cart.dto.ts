@@ -8,7 +8,7 @@ export const MAX_ITEM_QUANTITY = 999;
 const ADD_SOURCES = ['pdp', 'buy_now', 'repurchase', 'wishlist', 'ctv_sheet', 'reorder_notification', 'repurchase_due'] as const;
 
 export class AddItemDto {
-  @IsString() variationId!: string;
+  @IsString() @MaxLength(64) variationId!: string;
   @IsInt() @Min(1) @Max(999) quantity!: number;
   @IsOptional()
   @IsIn(ADD_SOURCES)
@@ -16,7 +16,7 @@ export class AddItemDto {
 }
 
 export class BatchItemDto {
-  @IsString() variationId!: string;
+  @IsString() @MaxLength(64) variationId!: string;
   @IsInt() @Min(1) @Max(MAX_ITEM_QUANTITY) quantity!: number;
 }
 
@@ -40,7 +40,7 @@ export class GiftTrialChoiceDto {
 }
 
 export class ApplyCouponDto {
-  @Trim() @IsString() code!: string;
+  @Trim() @IsString() @MaxLength(64) code!: string;
 }
 
 /** `?itemIds=a,b` hoặc lặp tham số (`itemIds=a&itemIds=b,c`): tách dấu phẩy ở từng phần tử, bỏ rỗng và trùng. Giá trị lạ để validator từ chối. */
@@ -59,5 +59,6 @@ export class CartQueryDto {
   @IsArray()
   @ArrayMaxSize(200)
   @IsString({ each: true })
+  @MaxLength(64, { each: true })
   itemIds?: string[];
 }
