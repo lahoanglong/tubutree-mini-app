@@ -207,3 +207,23 @@ describe('PriceTab: lọc thương hiệu, còn hàng, tải CSV và chép báo 
     }
   });
 });
+
+describe('C-T-DEALER-TPL-CLAMP: áp mẫu đơn kẹp số lượng', () => {
+  it('mẫu cũ lưu số lượng vượt trần (20000) → áp mẫu rồi đặt: đơn gửi lên đúng 9999, không bị máy chủ từ chối cả đơn', async () => {
+    const { fn, calls } = mockFetch({
+      '/dealer/pricelist': { body: [{ ...ROW, stock: 99999 }] },
+      '/dealer/templates': { body: [{ id: 't1', name: 'Mẫu cũ', items: [{ variationId: 'v1', quantity: 20_000 }] }] },
+      '/dealer/orders': { body: { code: 'TUBU9', status: 'PENDING_PAYMENT', paymentMethod: 'BANK_TRANSFER', items: [{ variationId: 'v1', quantity: 9999, backorderedQty: 0 }] } },
+    });
+    vi.stubGlobal('fetch', fn);
+    mounted = render(<PriceTab creditLimit={50_000_000} debt={0} />);
+    await flush();
+    click(byText(mounted.container, 'button', 'Mẫu cũ'));
+    await flush();
+    click(byText(mounted.container, 'button', 'Trả trước'));
+    await flush();
+    const post = calls.find((c) => c.init?.method === 'POST' && c.url.includes('/dealer/orders'));
+    const body = JSON.parse(String(post?.init?.body ?? '{}')) as { items: { quantity: number }[] };
+    expect(body.items).toEqual([expect.objectContaining({ variationId: 'v1', quantity: 9999 })]);
+  });
+});
