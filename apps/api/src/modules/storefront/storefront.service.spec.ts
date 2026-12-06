@@ -26,6 +26,8 @@ function makePrisma(over: Record<string, any> = {}) {
     ...over,
   };
   merged.user = { findFirst: jest.fn().mockResolvedValue(null), ...merged.user };
+  // addItem tra dòng trùng trước khi tạo: mock storefrontItem không khai findFirst thì coi như chưa có.
+  if (merged.storefrontItem && !merged.storefrontItem.findFirst) merged.storefrontItem.findFirst = jest.fn().mockResolvedValue(null);
   // nextSortOrder đọc _max(sortOrder): mock storefrontItem không khai aggregate thì suy từ count() (max = count - 1, rỗng thì null).
   if (merged.storefrontItem?.count && !merged.storefrontItem.aggregate) {
     const item = merged.storefrontItem;
@@ -569,6 +571,22 @@ describe('StorefrontService items', () => {
     // (snapshot Serializable chụp trước khi chờ khoá nên khoá vô tác dụng).
     expect(prisma.$transaction).toHaveBeenCalledWith(expect.any(Function));
     expect(prisma.$transaction).not.toHaveBeenCalledWith(expect.any(Function), expect.objectContaining({ isolationLevel: expect.anything() }));
+  });
+
+  it('addItem: món đã có trong bộ (cùng biến thể): trả dòng cũ, không đếm, không tạo dòng thứ hai (P-T4-510)', async () => {
+    const existing = { id: 'i-old', collectionId: 'c1', productId: 'p1', variationId: null, sortOrder: 3 };
+    const create = jest.fn();
+    const findFirst = jest.fn().mockResolvedValue(existing);
+    const prisma = makePrisma({
+      storefrontCollection: { findUnique: jest.fn().mockResolvedValue({ id: 'c1', storefront: { ownerUserId: 'u1' } }) },
+      product: { findUnique: jest.fn().mockResolvedValue({ id: 'p1', isActive: true, affiliateBlocked: false, approvalStatus: 'APPROVED' }) },
+      storefrontItem: { findFirst, count: jest.fn(), create },
+    });
+    const svc = new StorefrontService(prisma, config, affiliate);
+    await expect(svc.addItem('u1', 'c1', { productId: 'p1' })).resolves.toBe(existing);
+    expect(findFirst.mock.calls[0]![0].where).toEqual({ collectionId: 'c1', productId: 'p1', variationId: null });
+    expect(create).not.toHaveBeenCalled();
+    expect(prisma.storefrontItem.count).not.toHaveBeenCalled();
   });
 
   it('addItem: khoá bộ sưu tập được lấy TRƯỚC khi đếm và tạo', async () => {

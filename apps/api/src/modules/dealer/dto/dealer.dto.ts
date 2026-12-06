@@ -71,7 +71,7 @@ export class ApplyDealerDto {
 }
 
 export class DealerOrderLine {
-  @IsString() variationId!: string;
+  @IsString() @MaxLength(64) variationId!: string;
   @IsInt() @Min(1) quantity!: number;
 }
 

@@ -255,4 +255,15 @@ describe('Merchant listMyProducts — món Tubu bán lại (real Postgres)', () 
     expect(orders).toHaveLength(13);
     expect(new Set(orders).size).toBe(13);
   });
+
+  it('P-T4-510: addItem (CTV) bấm đúp cùng món: đúng 1 dòng, cả hai lệnh trả cùng id', async () => {
+    const owner = await createUser(prisma, { role: 'DEALER' });
+    const tag = randCode(6).toLowerCase();
+    const { col } = await seedCollection(owner, 3, tag);
+    const p = await tubuProduct(`${tag}d`);
+    const [a, b] = await Promise.all([storefront.addItem(owner.id, col.id, { productId: p.id }), storefront.addItem(owner.id, col.id, { productId: p.id })]);
+    expect(a.id).toBe(b.id);
+    expect(await prisma.storefrontItem.count({ where: { collectionId: col.id, productId: p.id } })).toBe(1);
+    expect(await prisma.storefrontItem.count({ where: { collectionId: col.id } })).toBe(4);
+  });
 });

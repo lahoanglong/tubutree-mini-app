@@ -136,10 +136,12 @@ export class UpdateMerchantProductDto {
 export class AddResellProductDto {
   @IsNotEmpty()
   @IsString()
+  @MaxLength(64)
   productId!: string;
 
   @IsOptional()
   @IsString()
+  @MaxLength(64)
   collectionId?: string;
 }
 
