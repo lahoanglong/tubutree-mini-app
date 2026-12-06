@@ -1,6 +1,7 @@
 import { CART_ABANDON_URGENCY_TEXT, MSS_CART_RECORD_TIMEOUT_MS, RemarketingService } from './remarketing.service';
 import type { MssCartEventRecorder } from '../integrations/mss/mss-cart-event.recorder';
 import { SIGNED_IN_USER_WHERE } from '../../common/real-user';
+import { Prisma } from '@prisma/client';
 import type { PrismaService } from '../../prisma/prisma.service';
 import type { SystemConfigService } from '../system-config/system-config.service';
 import type { NotificationsService } from '../notifications/notifications.service';
@@ -496,5 +497,46 @@ describe('RemarketingService.sendCartAbandonReminders: trần 24 giờ và câu 
     const broken = setup([row([20])], { 'remarketing.cart_abandon_low_stock_wording_enabled': true, 'remarketing.cart_abandon_low_stock_threshold': 'x' }, false);
     await broken.svc.sendCartAbandonReminders();
     expect(broken.notify.mock.calls[0]![2]).toMatchObject({ urgency: '' });
+  });
+});
+
+describe('Trả cờ nhắc sau lỗi gửi: không nuốt im lặng, không lộ giá trị cột (P-T-404)', () => {
+  const PHONE = '0912345678';
+  const prismaErr = () => new Prisma.PrismaClientValidationError(`Invalid \`prisma.user.update()\` invocation:\n  data: { phone: "${PHONE}" }`, { clientVersion: 'test' });
+  const errorLog = (svc: RemarketingService) => jest.spyOn((svc as unknown as { logger: { error: (m: string) => void } }).logger, 'error').mockImplementation(() => undefined);
+
+  it('giỏ: gửi lỗi rồi trả cờ cũng lỗi → log lỗi có mã giỏ, và không lộ SĐT trong message Prisma', async () => {
+    const cart = cartRow();
+    const updateMany = jest.fn().mockResolvedValueOnce({ count: 1 }).mockRejectedValueOnce(prismaErr());
+    const prisma = { cart: { findMany: jest.fn().mockResolvedValue([cart]), updateMany, fields: CART_FIELDS } } as unknown as PrismaService;
+    const notify = jest.fn().mockRejectedValue(prismaErr());
+    const svc = new RemarketingService(prisma, makeConfig(), { notify } as unknown as NotificationsService);
+    const error = errorLog(svc);
+    await expect(svc.sendCartAbandonReminders()).resolves.toBeUndefined();
+    const lines = error.mock.calls.map((c) => String(c[0]));
+    expect(lines.some((l) => l.includes('Không trả được cờ nhắc bỏ quên giỏ') && l.includes(`cart=${cart.id}`))).toBe(true);
+    expect(lines.join('\n')).not.toContain(PHONE);
+    expect(lines.some((l) => l.includes('Nhắc bỏ quên giỏ lỗi'))).toBe(true);
+  });
+
+  it('voucher: gửi lỗi rồi trả cờ cũng lỗi → log lỗi có mã coupon, không lộ SĐT', async () => {
+    const updateMany = jest.fn().mockResolvedValueOnce({ count: 1 }).mockRejectedValueOnce(prismaErr());
+    const prisma = { coupon: { findMany: jest.fn().mockResolvedValue([couponRow()]), updateMany } } as unknown as PrismaService;
+    const notify = jest.fn().mockRejectedValue(prismaErr());
+    const svc = new RemarketingService(prisma, makeConfig(), { notify } as unknown as NotificationsService);
+    const error = errorLog(svc);
+    await expect(svc.sendVoucherExpiryReminders()).resolves.toBeUndefined();
+    const lines = error.mock.calls.map((c) => String(c[0]));
+    expect(lines.some((l) => l.includes('Không trả được cờ nhắc voucher sắp hết hạn') && l.includes('coupon=c1'))).toBe(true);
+    expect(lines.join('\n')).not.toContain(PHONE);
+  });
+
+  it('trả cờ thành công: không có dòng "Không trả được cờ"', async () => {
+    const updateMany = jest.fn().mockResolvedValue({ count: 1 });
+    const prisma = { coupon: { findMany: jest.fn().mockResolvedValue([couponRow()]), updateMany } } as unknown as PrismaService;
+    const svc = new RemarketingService(prisma, makeConfig(), { notify: jest.fn().mockRejectedValue(new Error('x')) } as unknown as NotificationsService);
+    const error = errorLog(svc);
+    await svc.sendVoucherExpiryReminders();
+    expect(error.mock.calls.map((c) => String(c[0])).some((l) => l.includes('Không trả được cờ'))).toBe(false);
   });
 });
