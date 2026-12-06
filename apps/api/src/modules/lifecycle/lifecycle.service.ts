@@ -7,6 +7,7 @@ import { CRON_TZ } from '../../common/cron-tz';
 import { SIGNED_IN_ACTIVE_USER_SQL } from '../../common/real-user';
 import { isPublicProduct } from '../catalog/public-product';
 import { TrackCron } from '../../common/cron-run/track-cron';
+import { logAndSwallow } from '../../common/log-and-swallow';
 
 /** Giảm dưới 5% không đáng báo; admin đổi bằng SystemConfig wishlist.price_drop_min_pct (phân số 0..1). */
 const DEFAULT_PRICE_DROP_MIN_PCT = 0.05;
@@ -189,12 +190,15 @@ export class LifecycleService {
           this.logger.error(
             `Nhắc mua lại lỗi (user=${r.userId}, variation=${r.variationId}): ${err instanceof Error ? err.message : err}`,
           );
-          await this.prisma.reorderReminder
-            .updateMany({
+          await logAndSwallow(
+            this.logger,
+            'Trả cờ nhắc mua lại',
+            `user=${r.userId}, variation=${r.variationId}`,
+            this.prisma.reorderReminder.updateMany({
               where: { userId: r.userId, variationId: r.variationId, remindedAt: claimedAt },
               data: { remindedAt: null },
-            })
-            .catch(() => undefined);
+            }),
+          );
         }
       }
       // A2-07=A3-03=A6-31: lý do lỗi cũ không ai phát hiện là "không log gì cả" khi backlog vượt
@@ -237,9 +241,13 @@ export class LifecycleService {
     // Trần số người nhận: hàm này chạy NGAY TRONG cron đồng bộ Pancake (15 phút/lần). Một sản
     // phẩm hot giảm giá với 20 nghìn lượt yêu thích sẽ gửi 20 nghìn thông báo tuần tự, chặn
     // đứng phần còn lại của lượt đồng bộ và có thể để lượt kế chạy chồng lên.
-    const product = await this.prisma.product
-      .findUnique({ where: { id: productId }, select: { slug: true, isActive: true, approvalStatus: true } })
-      .catch(() => null);
+    const product = await logAndSwallow(
+      this.logger,
+      'Tra sản phẩm trước khi báo giảm giá',
+      `product=${productId}`,
+      this.prisma.product.findUnique({ where: { id: productId }, select: { slug: true, isActive: true, approvalStatus: true } }),
+      null,
+    );
     // Đồng bộ Pancake vẫn cập nhật giá của hàng admin đã tắt: báo "giảm giá" cho hàng không mua được là sai.
     if (product && !isPublicProduct(product)) return;
     const items = await this.prisma.wishlist.findMany({

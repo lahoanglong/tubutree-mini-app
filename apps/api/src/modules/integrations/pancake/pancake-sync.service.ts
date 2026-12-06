@@ -40,6 +40,7 @@ import {
   zeroPriceLogLine,
   type ZeroPriceSummary,
 } from './pancake-zero-price';
+import { logAndSwallow } from '../../../common/log-and-swallow';
 
 /** Lý do đồng bộ tự tắt (Variation/Product.pancakeHold). */
 export const PANCAKE_HOLD = { REMOVED: 'REMOVED', NO_PRICE: 'NO_PRICE' } as const;
@@ -727,7 +728,7 @@ export class PancakeSyncService implements OnModuleInit {
 
     // Giá giảm → báo cho user đã wishlist (không chặn sync nếu notify lỗi).
     if (bestDrop) {
-      await this.lifecycle.notifyWishlistPriceDrop(product.id, product.name, bestDrop).catch(() => undefined);
+      await logAndSwallow(this.logger, 'Báo giảm giá cho người đã yêu thích', `product=${product.id}`, this.lifecycle.notifyWishlistPriceDrop(product.id, product.name, bestDrop));
     }
     if (productError ?? variationError) throw productError ?? variationError;
     return true;
