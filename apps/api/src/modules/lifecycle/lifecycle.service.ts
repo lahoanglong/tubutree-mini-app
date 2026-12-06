@@ -276,9 +276,11 @@ export class LifecycleService {
       );
       // Dòng yêu thích trùng còn ở tài khoản nguồn sau gộp: một khách (id đích) chỉ nhận một tin dù có mặt ở nhiều dòng, kể cả khác trang.
       const candidates: string[] = [];
+      const candidateSet = new Set<string>();
       for (const w of items) {
         const target = owner.get(w.userId) ?? w.userId;
-        if (alertedOwners.has(target) || seenOwners.has(target) || candidates.includes(target)) continue;
+        if (alertedOwners.has(target) || seenOwners.has(target) || candidateSet.has(target)) continue;
+        candidateSet.add(target);
         candidates.push(target);
       }
       // Khách đã tắt khuyến mãi hay bị khoá không có log nào để cooldown thấy, nhưng notify() sẽ bỏ họ: lọc ở đây để họ không chiếm trần người nhận.
@@ -314,7 +316,7 @@ export class LifecycleService {
     }
     const capped = recipients.length === LifecycleService.PRICE_DROP_MAX_RECIPIENTS ? ' (đã chạm trần)' : '';
     this.logger.log(
-      `Price-drop alert: ${productName} → ${recipients.length}/${scanned} user${capped} (còn lại đang trong cooldown).`,
+      `Price-drop alert: ${productName} → ${recipients.length}/${scanned} user${capped} (còn lại: đang cooldown, tắt khuyến mãi hoặc bị khoá).`,
     );
   }
 
