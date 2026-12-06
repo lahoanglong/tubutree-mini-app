@@ -25,7 +25,7 @@ export interface WastePointAccess {
   monthlyQuotaPoints: number | null;
   actorRole: 'POINT_STAFF' | 'STAFF' | 'ADMIN';
   myRole: WastePointStaffRole;
-  caller: { id: string; phone: string | null; role: string };
+  caller: { id: string; phone: string | null; role: string; staffPermissions: readonly string[] };
 }
 
 export function eligibilityOf(u: { phone: string | null; zaloId: string | null }): WasteEligibility {
@@ -36,10 +36,10 @@ export function eligibilityOf(u: { phone: string | null; zaloId: string | null }
 }
 
 const POINT_SELECT = { id: true, kind: true, name: true, status: true, giftHandoverEnabled: true, monthlyQuotaPoints: true } as const;
-const CALLER_SELECT = { id: true, role: true, phone: true, isBlocked: true, mergedIntoId: true, wasteFlags: { select: { blockedAt: true } } } as const;
+const CALLER_SELECT = { id: true, role: true, phone: true, staffPermissions: true, isBlocked: true, mergedIntoId: true, wasteFlags: { select: { blockedAt: true } } } as const;
 
 type PointRow = { id: string; kind: WastePointKind; name: string; status: WastePointStatus; giftHandoverEnabled: boolean; monthlyQuotaPoints: number | null };
-type Caller = { id: string; role: string; phone: string | null };
+type Caller = { id: string; role: string; phone: string | null; staffPermissions?: readonly string[] | null };
 
 function accessOf(point: PointRow, caller: Caller, actorRole: WastePointAccess['actorRole'], myRole: WastePointStaffRole): WastePointAccess {
   return {
@@ -51,7 +51,7 @@ function accessOf(point: PointRow, caller: Caller, actorRole: WastePointAccess['
     monthlyQuotaPoints: point.monthlyQuotaPoints,
     actorRole,
     myRole,
-    caller: { id: caller.id, phone: caller.phone, role: caller.role },
+    caller: { id: caller.id, phone: caller.phone, role: caller.role, staffPermissions: caller.staffPermissions ?? [] },
   };
 }
 

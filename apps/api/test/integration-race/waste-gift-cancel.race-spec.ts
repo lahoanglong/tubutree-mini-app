@@ -83,8 +83,8 @@ describe('waste-gift-cancel race (real Postgres)', () => {
     warehouseId = (await createWarehouse(prisma)).id;
     adminA = await createUser(prisma, { role: 'ADMIN' });
     adminB = await createUser(prisma, { role: 'ADMIN' });
-    staff1 = await createUser(prisma, { role: 'STAFF' });
-    staff2 = await createUser(prisma, { role: 'STAFF' });
+    staff1 = await createUser(prisma, { role: 'STAFF', staffPermissions: ['KHO'] });
+    staff2 = await createUser(prisma, { role: 'STAFF', staffPermissions: ['KHO'] });
     userIds.push(adminA.id, adminB.id, staff1.id, staff2.id);
   });
 

@@ -1,3 +1,4 @@
+import { canHandOverWarehouseGift } from '../core/waste-gift-handover';
 import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { cashWordingMessage, findCashWording } from '@tubutree/shared-types';
 import type { WasteDeskLookupDTO, WasteDeskPointDTO, WasteDeskRequestDTO, WastePerkSubmitRequest } from '@tubutree/shared-types';
@@ -113,6 +114,7 @@ export class WasteDeskService {
         kind: p.kind,
         name: p.name,
         giftHandoverEnabled: p.kind === 'WAREHOUSE' ? true : p.giftHandoverEnabled,
+        giftHandoverAllowed: p.kind === 'WAREHOUSE' ? canHandOverWarehouseGift(p.caller) : true,
         myRole: p.myRole,
         quota,
         perkText: perk?.perkText ?? null,

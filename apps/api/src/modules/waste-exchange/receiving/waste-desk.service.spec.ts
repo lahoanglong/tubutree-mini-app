@@ -12,11 +12,11 @@ const HOUR = 3_600_000;
 
 const wh = (o: Record<string, unknown> = {}) => ({
   pointId: 'wh', kind: 'WAREHOUSE', name: 'Kho Tubu', status: 'ACTIVE', giftHandoverEnabled: false, monthlyQuotaPoints: null,
-  actorRole: 'STAFF', myRole: 'STAFF', caller: { id: 's1', phone: null, role: 'STAFF' }, ...o,
+  actorRole: 'STAFF', myRole: 'STAFF', caller: { id: 's1', phone: null, role: 'STAFF', staffPermissions: ['KHO'] }, ...o,
 });
 const partner = (o: Record<string, unknown> = {}) => ({
   pointId: 'p1', kind: 'PARTNER', name: 'Cửa hàng An', status: 'ACTIVE', giftHandoverEnabled: true, monthlyQuotaPoints: 100_000,
-  actorRole: 'POINT_STAFF', myRole: 'OWNER', caller: { id: 's1', phone: null, role: 'CUSTOMER' }, ...o,
+  actorRole: 'POINT_STAFF', myRole: 'OWNER', caller: { id: 's1', phone: null, role: 'CUSTOMER', staffPermissions: [] }, ...o,
 });
 
 const USER = { id: 'u1', fullName: 'Nguyễn Văn An', phone: '0901234567' };
@@ -115,11 +115,22 @@ describe('WasteDeskService.points', () => {
     expect(pointUsage).not.toHaveBeenCalledWith(expect.anything(), 'wh', expect.anything());
     expect(staffConfirmedToday).toHaveBeenCalledWith(expect.anything(), 's1', expect.any(Date));
     expect(out[0]).toEqual({
-      id: 'p1', kind: 'PARTNER', name: 'Cửa hàng An', giftHandoverEnabled: true, myRole: 'OWNER',
+      id: 'p1', kind: 'PARTNER', name: 'Cửa hàng An', giftHandoverEnabled: true, giftHandoverAllowed: true, myRole: 'OWNER',
       quota: { limit: 100_000, used: 30_000, remaining: 70_000 }, perkText: null, perkPendingText: null, staffDailyCapRemaining: 990_000,
     });
     expect(out[1]!.giftHandoverEnabled).toBe(false);
     expect(out[2]).toMatchObject({ id: 'wh', kind: 'WAREHOUSE', myRole: 'STAFF', quota: null, staffDailyCapRemaining: 990_000 });
+  });
+
+  it.each([
+    ['STAFF nhóm KHO', { role: 'STAFF', staffPermissions: ['KHO'] }, true],
+    ['STAFF nhóm khác', { role: 'STAFF', staffPermissions: ['MARKETING'] }, false],
+    ['STAFF chưa có nhóm', { role: 'STAFF', staffPermissions: [] }, false],
+    ['ADMIN', { role: 'ADMIN', staffPermissions: [] }, true],
+  ])('quầy kho: %s thì giftHandoverAllowed = %s', async (_n, caller, allowed) => {
+    const { svc } = setup({ accessList: [wh({ caller: { id: 's1', phone: null, ...caller } })] });
+    const out = await svc.points('s1');
+    expect(out[0]!.giftHandoverAllowed).toBe(allowed);
   });
 
   it('reports the warehouse as handing over gifts whatever its column says', async () => {

@@ -5,7 +5,7 @@ jest.mock('../../src/modules/integrations/gomdon/gomdon-config', () => ({
 
 import { randomInt } from 'node:crypto';
 import { Test, type TestingModule } from '@nestjs/testing';
-import { ConflictException } from '@nestjs/common';
+import { ConflictException, ForbiddenException } from '@nestjs/common';
 import type { Prisma, WasteRequestStatus } from '@prisma/client';
 import { PrismaModule } from '../../src/prisma/prisma.module';
 import { PrismaService } from '../../src/prisma/prisma.service';
@@ -607,7 +607,7 @@ const SWEEP: ReadonlyArray<SweepRow> = [
       const gift = await createWasteGift(prisma);
       reg.giftIds.push(gift.id);
       const red = await createGiftRedemption(prisma, { userId: customer.id, giftId: gift.id });
-      return { staff: await newStaff(), red };
+      return { staff: await newUser({ role: 'STAFF', staffPermissions: ['KHO'] }), red };
     },
     (c) => redemptions.fulfilAtDesk(c.staff.id, { code: c.red.code!, pointId: wh.id }),
     (c) => ({ giftRedemptionId: c.red.id }),
@@ -823,6 +823,16 @@ describe('Exactly one WasteEvent per successful write, across all routes (real P
     if (kind === 'ITEM_UPDATED') expect(rows[0]!.meta).toHaveProperty('itemId');
     if (kind === 'SHIP_LOCKED') expect(rows[0]!.meta).toHaveProperty('subjectUserId');
     if (kind === 'HOOK_ANOMALY') expect((meta as { before: unknown }).before).toEqual((meta as { after: unknown }).after);
+  });
+
+  it('GIFT_FULFILLED: nhân viên không thuộc nhóm KHO bị từ chối tại quầy kho, không ghi sự kiện', async () => {
+    const customer = await newUser();
+    const gift = await createWasteGift(prisma);
+    reg.giftIds.push(gift.id);
+    const red = await createGiftRedemption(prisma, { userId: customer.id, giftId: gift.id });
+    const staff = await newUser({ role: 'STAFF', staffPermissions: ['CSKH'] });
+    await expect(redemptions.fulfilAtDesk(staff.id, { code: red.code!, pointId: wh.id })).rejects.toBeInstanceOf(ForbiddenException);
+    expect(await prisma.wasteEvent.count({ where: { kind: 'GIFT_FULFILLED', giftRedemptionId: red.id } })).toBe(0);
   });
 
   it('SHIP_LOCKED và REQUEST_CANCELLED_SHIP_LOCK là hai dòng riêng của một lần evaluateAndLock', async () => {

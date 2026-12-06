@@ -1,3 +1,4 @@
+import { canHandOverWarehouseGift } from '../core/waste-gift-handover';
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, InternalServerErrorException, Logger, NotFoundException } from '@nestjs/common';
 import type { Prisma, WasteGiftRedemption } from '@prisma/client';
 import type {
@@ -62,15 +63,16 @@ export class WasteGiftRedemptionsService {
     return this.markFulfilled({ code, status: 'READY' }, row, callerUserId, access.actorRole, body.pointId);
   }
 
-  /** Quầy kho đi route không có `@AllowStaff`, nên nhóm KHO phải được kiểm ở đây (đọc lại DB). */
+  /** Cùng một luật cho quầy kho và hàng chờ admin (`canHandOverWarehouseGift`); đọc lại DB để không tin phiên cũ. */
   private async assertWarehouseHandover(userId: string): Promise<void> {
     const user = await this.prisma.user.findUnique({ where: { id: userId }, select: { role: true, staffPermissions: true } });
-    if (user?.role === 'ADMIN' || user?.staffPermissions?.includes('KHO')) return;
+    if (canHandOverWarehouseGift(user)) return;
     throw new ForbiddenException('Chỉ nhân viên nhóm Kho hoặc quản trị viên mới trao quà tại kho.');
   }
 
   async fulfilById(callerUserId: string, id: string, body: { code: string }): Promise<GiftRedemptionDTO> {
     const staff = await this.access.assertWarehouseActor(callerUserId);
+    if (staff.role !== 'ADMIN') await this.assertWarehouseHandover(callerUserId);
     const wh = await this.access.warehousePoint();
     if (!wh) throw new ConflictException('Chưa có kho Tubu đang hoạt động.');
     const row = await this.prisma.wasteGiftRedemption.findUnique({ where: { id } });
