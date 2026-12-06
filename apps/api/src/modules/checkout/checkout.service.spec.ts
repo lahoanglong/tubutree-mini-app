@@ -3732,6 +3732,23 @@ describe('CheckoutService — đổi rác kèm đơn: miễn phí giao, số kg 
         }
       });
 
+      it('kiểm tra giữ chỗ ném lỗi Prisma mang SĐT trong message: log cảnh báo không chứa SĐT', async () => {
+        const warn = jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+        try {
+          const leak = new Prisma.PrismaClientKnownRequestError('Raw query failed. DETAIL: Key (phone)=(0912345678) already exists.', { code: 'P2010', clientVersion: 'test', meta: { modelName: 'User' } });
+          const returnPackaging = { forAddress: jest.fn().mockResolvedValue(SUGGESTION) };
+          const { svc, prisma } = buildPickup({ returnPackaging, wasteHold: { evaluate: jest.fn().mockRejectedValue(leak), validateAndHold: jest.fn() } });
+          withItems(prisma);
+          await svc.pickupOptions('u1', { addressId: 'addr1' } as never);
+          const logged = warn.mock.calls.map((c) => String(c[0])).join('\n');
+          expect(logged).not.toContain('0912345678');
+          expect(logged).toContain('khách u1');
+          expect(logged).toContain('P2010');
+        } finally {
+          warn.mockRestore();
+        }
+      });
+
       it('khách có phiếu thu kèm đang mở → phiếu thắng, không đọc gợi ý', async () => {
         const returnPackaging = { forAddress: jest.fn().mockResolvedValue(SUGGESTION) };
         const { svc, prisma } = buildPickup({ returnPackaging });

@@ -22,6 +22,7 @@ import {
 } from '@tubutree/shared-types';
 import { ORDER_PLACE_TRANSACTION_OPTIONS, PrismaService } from '../../prisma/prisma.service';
 import { generateUniqueOrderCode } from '../../common/order-code';
+import { safeErrorText } from '../../common/prisma-log-safe';
 import { CartService } from '../cart/cart.service';
 import { CouponMinOrderError, CouponsService } from '../coupons/coupons.service';
 import { CouponAbuseGuard } from '../coupons/coupon-abuse.service';
@@ -1950,7 +1951,7 @@ export class CheckoutService {
       );
       return blocks.length === 0;
     } catch (err) {
-      this.logger.warn(`Kiểm tra giữ chỗ thu rác cho gợi ý gửi lại lỗi (khách ${userId}), thẻ không hứa miễn phí một chạm: ${err instanceof Error ? err.message : err}`);
+      this.logger.warn(`Kiểm tra giữ chỗ thu rác cho gợi ý gửi lại lỗi (khách ${userId}), thẻ không hứa miễn phí một chạm: ${safeErrorText(err)}`);
       return false;
     }
   }

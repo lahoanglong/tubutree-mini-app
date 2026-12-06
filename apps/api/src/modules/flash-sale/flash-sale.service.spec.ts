@@ -1,5 +1,6 @@
 import 'reflect-metadata';
 import { Logger } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
 import { SCHEDULE_CRON_OPTIONS } from '@nestjs/schedule/dist/schedule.constants';
 import { FlashQuotaLineError, FlashSaleService } from './flash-sale.service';
 import type { PrismaService } from '../../prisma/prisma.service';
@@ -1934,7 +1935,7 @@ describe('FlashSaleService.notifyStartedFlashes: lỗi khi TRẢ cờ nhắc ph�
   });
   afterEach(() => jest.restoreAllMocks());
 
-  function build(rows: ReturnType<typeof row>[], cfg: SystemConfigService) {
+  function build(rows: ReturnType<typeof row>[], cfg: SystemConfigService, releaseError: Error = new Error('db chết lúc trả cờ')) {
     const findMany = jest.fn(async (args: { where: { userId?: string; id?: { gt: string } | { in: string[] } } }) => {
       if (args.where.userId) return rows.filter((r) => r.userId === args.where.userId);
       const w = args.where.id;
@@ -1944,7 +1945,7 @@ describe('FlashSaleService.notifyStartedFlashes: lỗi khi TRẢ cờ nhắc ph�
     });
     // Claim thành công, nhưng lần trả cờ (data.notifiedAt = null) thì DB lỗi.
     const updateMany = jest.fn(async (args: { where: { id?: string | { in: string[] } }; data: { notifiedAt: Date | null } }) => {
-      if (args.data.notifiedAt === null) throw new Error('db chết lúc trả cờ');
+      if (args.data.notifiedAt === null) throw releaseError;
       return { count: typeof args.where.id === 'string' ? 1 : (args.where.id?.in.length ?? 0) };
     });
     const notify = jest.fn().mockRejectedValue(new Error('ZNS timeout'));
@@ -1958,6 +1959,17 @@ describe('FlashSaleService.notifyStartedFlashes: lỗi khi TRẢ cờ nhắc ph�
     await expect(build([row('r1', 'u1')], config).notifyStartedFlashSales(now)).resolves.not.toThrow();
     expect(logged()).toContain('Trả cờ nhắc giờ vàng lỗi (reminder=r1)');
     expect(logged()).toContain('db chết lúc trả cờ');
+  });
+
+  it('lỗi trả cờ là lỗi Prisma mang SĐT trong message (một nhắc và gộp): log không chứa SĐT', async () => {
+    const leak = new Prisma.PrismaClientKnownRequestError('Raw query failed. DETAIL: Key (phone)=(0912345678) already exists.', { code: 'P2010', clientVersion: 'test', meta: { modelName: 'FlashSaleReminder' } });
+    await build([row('r1', 'u1')], config, leak).notifyStartedFlashSales(now);
+    const groupConfig = { get: async <T>(k: string, fb?: T): Promise<T> => (k === 'notify.flash_starting_group_enabled' ? true : fb) as T } as unknown as SystemConfigService;
+    await build([row('r1', 'u1'), row('r2', 'u1')], groupConfig, leak).notifyStartedFlashSales(now);
+    expect(logged()).not.toContain('0912345678');
+    expect(logged()).toContain('P2010');
+    expect(logged()).toContain('Trả cờ nhắc giờ vàng lỗi (reminder=r1)');
+    expect(logged()).toContain('Trả cờ nhắc giờ vàng gộp lỗi (user=u1, 2 nhắc)');
   });
 
   it('gộp theo khách (cờ bật): gửi lỗi rồi trả cờ lỗi: log nêu user và số nhắc', async () => {

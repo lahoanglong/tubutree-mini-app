@@ -18,6 +18,7 @@ import { SystemConfigService } from '../system-config/system-config.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { LifecycleService } from '../lifecycle/lifecycle.service';
 import { CRON_TZ } from '../../common/cron-tz';
+import { safeErrorText } from '../../common/prisma-log-safe';
 import { isSellableVariation, SELLABLE_VARIATION_WHERE } from '../cart/sellable';
 import { FLASH_STARTING_GROUP_ENABLED_KEY, flashStartingData } from './flash-starting-group';
 import { assertStaffDailyBudget, loadStaffCouponCaps, type CouponActor } from '../admin/coupon-input-rules';
@@ -1290,7 +1291,7 @@ export class FlashSaleService {
           await this.prisma.flashSaleReminder
             .updateMany({ where: { id: r.id, notifiedAt: now }, data: { notifiedAt: null } })
             .catch((releaseErr: unknown) =>
-              this.logger.error(`Trả cờ nhắc giờ vàng lỗi (reminder=${r.id}), khách có thể không được nhắc nữa: ${releaseErr instanceof Error ? releaseErr.message : releaseErr}`),
+              this.logger.error(`Trả cờ nhắc giờ vàng lỗi (reminder=${r.id}), khách có thể không được nhắc nữa: ${safeErrorText(releaseErr)}`),
             );
         }
       }
@@ -1340,7 +1341,7 @@ export class FlashSaleService {
       await this.prisma.flashSaleReminder
         .updateMany({ where: { id: { in: ids }, notifiedAt: now }, data: { notifiedAt: null } })
         .catch((releaseErr: unknown) =>
-          this.logger.error(`Trả cờ nhắc giờ vàng gộp lỗi (user=${userId}, ${ids.length} nhắc), khách có thể không được nhắc nữa: ${releaseErr instanceof Error ? releaseErr.message : releaseErr}`),
+          this.logger.error(`Trả cờ nhắc giờ vàng gộp lỗi (user=${userId}, ${ids.length} nhắc), khách có thể không được nhắc nữa: ${safeErrorText(releaseErr)}`),
         );
       return false;
     }
