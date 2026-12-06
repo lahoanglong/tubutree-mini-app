@@ -1,4 +1,5 @@
 import { Injectable, Logger, Optional } from '@nestjs/common';
+import { safeErrorText } from '../../common/prisma-log-safe';
 import { InjectQueue } from '@nestjs/bullmq';
 import { Cron } from '@nestjs/schedule';
 import type { Queue } from 'bullmq';
@@ -75,7 +76,7 @@ export class ZnsStuckLogCron {
       if (!run.acquired) { markCronSkipped('LOCKED'); return { skipped: 'LOCKED' }; }
       return run.value;
     } catch (err) {
-      this.logger.error(`sweepStuckZnsLogs lỗi: ${err instanceof Error ? err.message : err}`);
+      this.logger.error(`sweepStuckZnsLogs lỗi: ${safeErrorText(err)}`);
       return { skipped: 'ERROR' };
     } finally {
       this.running = false;
@@ -98,7 +99,7 @@ export class ZnsStuckLogCron {
       if (!run.acquired) { markCronSkipped('LOCKED'); return { skipped: 'LOCKED' }; }
       return run.value;
     } catch (err) {
-      this.logger.error(`expireStaleRetryingZnsLogs lỗi: ${err instanceof Error ? err.message : err}`);
+      this.logger.error(`expireStaleRetryingZnsLogs lỗi: ${safeErrorText(err)}`);
       return { skipped: 'ERROR' };
     } finally {
       this.expiring = false;
@@ -123,7 +124,7 @@ export class ZnsStuckLogCron {
           if (error?.startsWith(ZNS_REVIEW_PREFIX)) reviewExpired.push(id);
         }
       } catch (err) {
-        this.logger.error(`Hết hạn log ZNS RETRYING: ghi log ${id} lỗi: ${err instanceof Error ? err.message : err}`);
+        this.logger.error(`Hết hạn log ZNS RETRYING: ghi log ${id} lỗi: ${safeErrorText(err)}`);
         captureServerError(err);
       }
     }
@@ -173,7 +174,7 @@ export class ZnsStuckLogCron {
     try {
       for (const log of logs) verdicts.push({ id: log.id, status: log.status, ...(await this.judge(queue, log.id, log.status)) });
     } catch (err) {
-      this.logger.warn(`Quét log ZNS kẹt: đọc Redis lỗi, bỏ lượt này (${err instanceof Error ? err.message : err})`);
+      this.logger.warn(`Quét log ZNS kẹt: đọc Redis lỗi, bỏ lượt này (${safeErrorText(err)})`);
       markCronSkipped('REDIS');
       return { skipped: 'REDIS' };
     }
@@ -200,7 +201,7 @@ export class ZnsStuckLogCron {
           if (await this.notifications.closeStuckZnsLog(id, reason, verdict === 'CLOSE_GONE' ? ['PENDING'] : ['PENDING', 'RETRYING'])) result.closed++;
         }
       } catch (err) {
-        this.logger.error(`Quét log ZNS kẹt: ghi log ${id} lỗi: ${err instanceof Error ? err.message : err}`);
+        this.logger.error(`Quét log ZNS kẹt: ghi log ${id} lỗi: ${safeErrorText(err)}`);
         captureServerError(err);
       }
     }
@@ -228,7 +229,7 @@ export class ZnsStuckLogCron {
       if (typeof parsed.sentAt !== 'string' || typeof parsed.id !== 'string' || Number.isNaN(new Date(parsed.sentAt).getTime())) return null;
       return { sentAt: parsed.sentAt, id: parsed.id };
     } catch (err) {
-      this.logger.warn(`Quét log ZNS kẹt: không đọc được con trỏ trong Redis, dùng bản trong bộ nhớ (${err instanceof Error ? err.message : err})`);
+      this.logger.warn(`Quét log ZNS kẹt: không đọc được con trỏ trong Redis, dùng bản trong bộ nhớ (${safeErrorText(err)})`);
       return this.memCursor;
     }
   }
@@ -241,7 +242,7 @@ export class ZnsStuckLogCron {
       if (cursor) await withQueueTimeout(Promise.resolve(client.set(ZnsStuckLogCron.CURSOR_KEY, JSON.stringify(cursor), { EX: ZnsStuckLogCron.CURSOR_TTL_S })), `${QUEUE_NOTIFICATIONS} cursor set`, undefined, { breaker: false });
       else await withQueueTimeout(Promise.resolve(client.del(ZnsStuckLogCron.CURSOR_KEY)), `${QUEUE_NOTIFICATIONS} cursor del`, undefined, { breaker: false });
     } catch (err) {
-      this.logger.warn(`Quét log ZNS kẹt: không ghi được con trỏ vào Redis (${err instanceof Error ? err.message : err})`);
+      this.logger.warn(`Quét log ZNS kẹt: không ghi được con trỏ vào Redis (${safeErrorText(err)})`);
     }
   }
 

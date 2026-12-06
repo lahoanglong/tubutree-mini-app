@@ -1,4 +1,5 @@
 import { ConflictException, Inject, Injectable, Logger, Optional, ServiceUnavailableException, type OnModuleInit } from '@nestjs/common';
+import { safeErrorText } from '../../../common/prisma-log-safe';
 import type { Prisma, Product } from '@prisma/client';
 import { GENERIC_CATALOG_BRAND, GENERIC_CATALOG_BRANDS, PRICE_ANOMALY_MAX_VND, effectiveCatalogBrand, inferCatalogBrandFromTitle, isBlankHtmlText } from '@tubutree/shared-types';
 import { Cron } from '@nestjs/schedule';
@@ -169,7 +170,7 @@ export class PancakeSyncService implements OnModuleInit {
       if (!map || Object.keys(map).length === 0) return [];
       return mapPancakeCategories(p, map, await this.validCategoryIds());
     } catch (e) {
-      this.logger.warn(`Không ánh xạ được nhóm hàng Pancake cho ${p.id}: ${e instanceof Error ? e.message : e}`);
+      this.logger.warn(`Không ánh xạ được nhóm hàng Pancake cho ${p.id}: ${safeErrorText(e)}`);
       return [];
     }
   }
@@ -214,7 +215,7 @@ export class PancakeSyncService implements OnModuleInit {
       this.logger.warn(`${what}: một lượt đồng bộ danh mục khác đang chạy — bỏ qua lượt này.`);
       return;
     }
-    this.logger.error(`${what} lỗi: ${err instanceof Error ? err.message : err}`);
+    this.logger.error(`${what} lỗi: ${safeErrorText(err)}`);
   }
 
   @Cron('0 */15 * * * *', { timeZone: CRON_TZ }) // mỗi 15 phút
@@ -348,7 +349,7 @@ export class PancakeSyncService implements OnModuleInit {
           else skipped++;
         } catch (err) {
           failed++;
-          this.logger.error(`Upsert sản phẩm Pancake ${pid ?? '?'} lỗi: ${err instanceof Error ? err.message : err}`);
+          this.logger.error(`Upsert sản phẩm Pancake ${pid ?? '?'} lỗi: ${safeErrorText(err)}`);
         }
       }
       page++;
@@ -415,7 +416,7 @@ export class PancakeSyncService implements OnModuleInit {
       const replace = sweep.complete && unread === 0;
       await recordZeroPrice(this.prisma, { replace, found, resolved: zero.resolved, ...(sweep.complete && !replace && sweep.seen ? { present: sweep.seen } : {}) });
     } catch (e) {
-      this.logger.warn(`Không ghi được danh sách SKU giá 0đ của Pancake: ${e instanceof Error ? e.message : e}`);
+      this.logger.warn(`Không ghi được danh sách SKU giá 0đ của Pancake: ${safeErrorText(e)}`);
     }
     return summary;
   }
@@ -425,7 +426,7 @@ export class PancakeSyncService implements OnModuleInit {
     try {
       await recordCatalogRun(this.prisma, run);
     } catch (e) {
-      this.logger.warn(`Không ghi được trạng thái đồng bộ danh mục: ${e instanceof Error ? e.message : e}`);
+      this.logger.warn(`Không ghi được trạng thái đồng bộ danh mục: ${safeErrorText(e)}`);
     }
   }
 
@@ -677,7 +678,7 @@ export class PancakeSyncService implements OnModuleInit {
       } catch (err) {
         productError = err;
         product = existing;
-        this.logger.error(`Ghi hàng sản phẩm Pancake ${pancakeId} lỗi, vẫn đồng bộ biến thể của nó: ${err instanceof Error ? err.message : err}`);
+        this.logger.error(`Ghi hàng sản phẩm Pancake ${pancakeId} lỗi, vẫn đồng bộ biến thể của nó: ${safeErrorText(err)}`);
       }
     } else {
       product = await this.prisma.product.create({
@@ -721,7 +722,7 @@ export class PancakeSyncService implements OnModuleInit {
         }
       } catch (err) {
         variationError ??= err;
-        this.logger.error(`Upsert biến thể Pancake ${vid} lỗi: ${err instanceof Error ? err.message : err}`);
+        this.logger.error(`Upsert biến thể Pancake ${vid} lỗi: ${safeErrorText(err)}`);
       }
     }
 

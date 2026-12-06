@@ -1,4 +1,5 @@
 import { Injectable, Logger, Optional } from '@nestjs/common';
+import { safeErrorText, describeRejection } from '../../../common/prisma-log-safe';
 import { InjectQueue } from '@nestjs/bullmq';
 import { Cron } from '@nestjs/schedule';
 import type { Prisma, WasteMethod } from '@prisma/client';
@@ -69,7 +70,7 @@ export class WasteExpiryCron {
       const res = await this.run();
       if (res.expired > 0) this.logger.log(`Hết hạn yêu cầu đổi rác: đóng ${res.expired} yêu cầu.`);
     } catch (err) {
-      this.logger.error(`Cron hết hạn yêu cầu đổi rác lỗi: ${err instanceof Error ? (err.stack ?? err.message) : err}`);
+      this.logger.error(`Cron hết hạn yêu cầu đổi rác lỗi: ${describeRejection(err)}`);
     }
   }
 
@@ -110,7 +111,7 @@ export class WasteExpiryCron {
           await this.notifier.requestExpired(row.userId, { id: row.id, code: row.code, method: row.method }, closed, now);
           if (closed === 'PICKUP_NO_SHOW') noShowUsers.add(row.userId);
         } catch (err) {
-          this.logger.error(`Đóng yêu cầu hết hạn ${row.id} lỗi: ${err instanceof Error ? (err.stack ?? err.message) : err}`);
+          this.logger.error(`Đóng yêu cầu hết hạn ${row.id} lỗi: ${describeRejection(err)}`);
         }
       }
       if (page.length < PAGE) break;
@@ -120,7 +121,7 @@ export class WasteExpiryCron {
       try {
         await this.shipLock.evaluateAndLock(userId, { shortfallLockPct: cfg.shortfallLockPct, shortfallLockStreak: cfg.shortfallLockStreak });
       } catch (err) {
-        this.logger.error(`Xét khoá giao hàng cho ${userId} lỗi: ${err instanceof Error ? (err.stack ?? err.message) : err}`);
+        this.logger.error(`Xét khoá giao hàng cho ${userId} lỗi: ${describeRejection(err)}`);
       }
     }
     await this.remindExpiring(now, cfg.enabled);
@@ -161,14 +162,14 @@ export class WasteExpiryCron {
           try {
             await this.notifier.requestExpiring(row.userId, { id: row.id, code: row.code }, row.method, row.expiresAt);
           } catch (err) {
-            this.logger.error(`Nhắc yêu cầu sắp hết hạn ${row.id} lỗi: ${err instanceof Error ? (err.stack ?? err.message) : err}`);
+            this.logger.error(`Nhắc yêu cầu sắp hết hạn ${row.id} lỗi: ${describeRejection(err)}`);
           }
         }
         if (page.length < PAGE) break;
         lastId = page[page.length - 1]!.id;
       }
     } catch (err) {
-      this.logger.error(`Quét nhắc yêu cầu sắp hết hạn lỗi: ${err instanceof Error ? (err.stack ?? err.message) : err}`);
+      this.logger.error(`Quét nhắc yêu cầu sắp hết hạn lỗi: ${describeRejection(err)}`);
     }
   }
 
@@ -221,7 +222,7 @@ export class WasteExpiryCron {
     if (!closed) return null;
     if (row.gomdonOrderId && this.gomdonQueue) {
       await enqueueGomdonWasteCancel(this.gomdonQueue, row.id, row.code).catch((err) =>
-        this.logger.error(`Xếp lệnh huỷ vận đơn Gomdon của phiếu hết hạn ${row.code} lỗi: ${err instanceof Error ? err.message : err}`),
+        this.logger.error(`Xếp lệnh huỷ vận đơn Gomdon của phiếu hết hạn ${row.code} lỗi: ${safeErrorText(err)}`),
       );
     }
     return closeReason;

@@ -1,4 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
+import { safeErrorText } from '../../../common/prisma-log-safe';
 import { Cron } from '@nestjs/schedule';
 import { PrismaService } from '../../../prisma/prisma.service';
 import { PancakeClient } from './pancake.client';
@@ -79,7 +80,7 @@ export class PancakePushReconcileService {
     try {
       if (!this.client.isConfigured()) { markCronSkipped('NOT_CONFIGURED'); return; } // dev: Pancake chưa cấu hình, bỏ qua như pushOrder()
     } catch (err) {
-      this.logger.error(`reconcile lỗi: ${err instanceof Error ? err.message : err}`);
+      this.logger.error(`reconcile lỗi: ${safeErrorText(err)}`);
       return;
     }
     await this.pushStale();
@@ -199,11 +200,11 @@ export class PancakePushReconcileService {
           // Báo SAU khi đã đẩy Pancake (kho có đơn để tạo tay); lỗi gửi báo động tự nuốt trong alert().
           if (giveUpAlert) await this.alerts.alert(order.code, giveUpAlert, GOMDON_ALERT_TEMPLATE, GOMDON_ALERT_KIND.WAYBILL_NEEDED);
         } catch (err) {
-          this.logger.error(`Re-enqueue lỗi cho đơn ${order.code}: ${err instanceof Error ? err.message : err}`);
+          this.logger.error(`Re-enqueue lỗi cho đơn ${order.code}: ${safeErrorText(err)}`);
         }
       }
     } catch (err) {
-      this.logger.error(`reconcile lỗi: ${err instanceof Error ? err.message : err}`);
+      this.logger.error(`reconcile lỗi: ${safeErrorText(err)}`);
     }
   }
 
@@ -239,7 +240,7 @@ export class PancakePushReconcileService {
       await this.pancakeOrder.enqueuePush(probe.id);
       this.logger.warn(`Khoá API Pancake đang bị từ chối: dò lại bằng đơn ${probe.code}.`);
     } catch (err) {
-      this.logger.error(`Dò lại lỗi cấu hình Pancake lỗi: ${err instanceof Error ? err.message : err}`);
+      this.logger.error(`Dò lại lỗi cấu hình Pancake lỗi: ${safeErrorText(err)}`);
     }
   }
 
@@ -249,7 +250,7 @@ export class PancakePushReconcileService {
       const n = await this.pancakeOrder.sweepSettledFailedJobs();
       if (n > 0) this.logger.log(`Đã gỡ ${n} job đẩy Pancake lỗi của đơn đã có kết cục.`);
     } catch (err) {
-      this.logger.error(`Dọn job đẩy Pancake lỗi lỗi: ${err instanceof Error ? err.message : err}`);
+      this.logger.error(`Dọn job đẩy Pancake lỗi lỗi: ${safeErrorText(err)}`);
     }
   }
 
@@ -291,7 +292,7 @@ export class PancakePushReconcileService {
         );
       }
     } catch (err) {
-      this.logger.error(`Đánh dấu đơn quá hạn đẩy Pancake lỗi: ${err instanceof Error ? err.message : err}`);
+      this.logger.error(`Đánh dấu đơn quá hạn đẩy Pancake lỗi: ${safeErrorText(err)}`);
     }
   }
 
@@ -321,10 +322,10 @@ export class PancakePushReconcileService {
       for (const o of due) {
         await this.pancakeOrder
           .enqueueCancel(o.id)
-          .catch((err) => this.logger.error(`Re-enqueue huỷ Pancake lỗi cho đơn ${o.code}: ${err instanceof Error ? err.message : err}`));
+          .catch((err) => this.logger.error(`Re-enqueue huỷ Pancake lỗi cho đơn ${o.code}: ${safeErrorText(err)}`));
       }
     } catch (err) {
-      this.logger.error(`Thử lại huỷ Pancake lỗi: ${err instanceof Error ? err.message : err}`);
+      this.logger.error(`Thử lại huỷ Pancake lỗi: ${safeErrorText(err)}`);
     }
   }
 
@@ -351,10 +352,10 @@ export class PancakePushReconcileService {
       for (const o of due) {
         await this.pancakeOrder
           .enqueuePayment(o.id)
-          .catch((err) => this.logger.error(`Re-enqueue cập nhật thanh toán Pancake lỗi cho đơn ${o.code}: ${err instanceof Error ? err.message : err}`));
+          .catch((err) => this.logger.error(`Re-enqueue cập nhật thanh toán Pancake lỗi cho đơn ${o.code}: ${safeErrorText(err)}`));
       }
     } catch (err) {
-      this.logger.error(`Thử lại cập nhật thanh toán Pancake lỗi: ${err instanceof Error ? err.message : err}`);
+      this.logger.error(`Thử lại cập nhật thanh toán Pancake lỗi: ${safeErrorText(err)}`);
     }
   }
 }
