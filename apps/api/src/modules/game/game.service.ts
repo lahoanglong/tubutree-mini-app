@@ -45,6 +45,7 @@ import { parseTreeBuyKey, treeCertificateCodeFor } from './tree-purchase-key';
 import { returnedProductsByOrder, REVIEWABLE_ORDER, returnWindowClosed } from '../reviews/review-eligibility';
 import { isSerializationFailure } from '../../common/lock-busy';
 import { withMarketplaceNote } from '../loyalty/marketplace-points-note';
+import { gameCouponCode } from './game-coupon-code';
 
 interface SpinPrize {
   id: string;
@@ -1084,7 +1085,7 @@ export class GameService {
     minOrder: number = amount,
     prefix: string = 'GAME',
   ): Promise<{ code: string; minOrder: number; expiresAt: Date }> {
-    const code = `${prefix}${amount}-${userId.slice(-5)}-${Math.floor(Math.random() * 9000 + 1000)}`.toUpperCase();
+    const code = gameCouponCode(prefix, amount, userId);
     const end = endOfVnDayAfterDays(new Date(), 30);
     const effectiveMinOrder = Math.max(amount, minOrder);
     const db = tx ?? this.prisma;
