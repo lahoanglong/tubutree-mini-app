@@ -1,8 +1,11 @@
 import { Logger } from '@nestjs/common';
 import { NotificationsService } from './notifications.service';
+import { captureServerError } from '../../config/sentry';
 import type { PrismaService } from '../../prisma/prisma.service';
 import type { ZnsClient } from '../integrations/zns/zns.client';
 import type { AnalyticsEventsService } from '../analytics/analytics-events.service';
+
+jest.mock('../../config/sentry', () => ({ ...jest.requireActual('../../config/sentry'), captureServerError: jest.fn() }));
 
 const ZNS_TEMPLATE = { code: 'ORDER_CONFIRMED', channel: 'ZNS', bodyTemplate: 'x', zaloTemplateId: 'zt-1' };
 const JOB = { notificationLogId: 'log-2', templateId: 'zt-1', templateData: {} };
@@ -62,6 +65,14 @@ describe('NotificationsService: ZNS đi qua hàng đợi', () => {
       where: { id: 'log-2', status: 'PENDING' },
       data: { status: 'FAILED', error: expect.stringContaining('redis down') },
     });
+  });
+
+  it('xếp job lỗi với tin thường (không khoá): báo Sentry một lần kèm id log và mẫu tin', async () => {
+    (captureServerError as jest.Mock).mockClear();
+    const { svc } = setup({ queueAdd: jest.fn().mockRejectedValue(new Error('redis down')) });
+    await svc.notify('u1', 'ORDER_CONFIRMED', {});
+    expect(captureServerError).toHaveBeenCalledTimes(1);
+    expect((captureServerError as jest.Mock).mock.calls[0]![0].message).toEqual(expect.stringMatching(/log log-2.*ORDER_CONFIRMED.*redis down/));
   });
 });
 

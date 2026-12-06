@@ -490,6 +490,8 @@ export class NotificationsService {
       // Không đóng được log nào (count 0) nghĩa là worker đã nhận log: kết cục (SENT/FAILED) do worker ghi, như khi xếp hàng thành
       // công, nên không ném; nếu ném, nơi gọi trả phần việc và đêm sau tính lại một khách đã được báo.
       if (dedupeKey && closed.count > 0) throw err;
+      // Tin thường (không khoá) không ném và không có lượt xếp lại: báo Sentry để ops thấy khách không nhận được ZNS, kèm log + mẫu tin.
+      if (closed.count > 0) captureServerError(new Error(`Không xếp được hàng đợi ZNS (log ${log.id}, mẫu ${templateCode}): ${err instanceof Error ? err.message : String(err)}`));
     }
   }
 
