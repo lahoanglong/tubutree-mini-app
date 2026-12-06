@@ -294,6 +294,10 @@ export async function moveAccountRows(tx: Tx, gid: string, tid: string): Promise
   await tx.$executeRaw`DELETE FROM "group_buy_members" WHERE "userId" = ${gid}`;
   await tx.$executeRaw`UPDATE "group_buys" SET "initiatorId" = ${tid} WHERE "initiatorId" = ${gid}`;
 
+  // Sổ nhắc mua lại (refill_reminders): khoá duy nhất chỉ theo orderId nên chuyển hết, không trùng. Đơn đã chuyển sang đích; dòng SENT của nguồn mà ở lại
+  // thì luật "mỗi khách một nhắc trong cửa sổ" (refill-reminder.service.ts, userGapSince) không thấy nhắc vừa gửi và khách có thể bị nhắc dồn.
+  await tx.$executeRaw`UPDATE "refill_reminders" SET "userId" = ${tid} WHERE "userId" = ${gid}`;
+
   // 6b) Đổi rác lấy quà. Khoá users của cả hai bên đã giữ từ trên nên không cần khoá thêm. Khoá duy nhất (userId, idempotencyKey):
   //     đổi tên khoá của dòng khách trùng khoá với target TRƯỚC khi chuyển, một updateMany đụng khoá duy nhất sẽ huỷ cả tx và
   //     chặn mọi lần đăng nhập sau của khách.

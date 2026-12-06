@@ -58,6 +58,7 @@ export const MOVED_TABLES: readonly MovedTable[] = [
   byUser('subscription_boxes', 'Hộp định kỳ'),
   byUser('subscriptions', 'Gói định kỳ'),
   byUser('group_buy_members', 'Mua chung'),
+  byUser('refill_reminders', 'Nhắc refill'),
   // Chuyển cả dòng đã báo (roundId về NULL để cron cứu dòng không báo lại), dòng chờ trùng biến thể với dòng chờ của đích thì bỏ (xem account-merge-core).
   byUser('restock_alerts', 'Báo có hàng'),
   byUser('payouts', 'Lệnh rút tiền'),
@@ -130,7 +131,6 @@ export const KEPT_TABLES: readonly KeptTable[] = [
   kept('community_profiles', 'Hồ sơ cộng đồng'),
   kept('community_contributions', 'Đóng góp cộng đồng'),
   kept('reputation_events', 'Điểm uy tín cộng đồng'),
-  kept('refill_reminders', 'Nhắc refill'),
   kept('user_lesson_progress', 'Học viện'),
   kept('user_badges', 'Huy hiệu'),
   kept('game_play_rounds', 'Ván chơi'),

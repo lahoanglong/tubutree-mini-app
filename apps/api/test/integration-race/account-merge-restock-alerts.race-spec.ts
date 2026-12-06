@@ -345,5 +345,30 @@ describe('Gộp tài khoản: restock_alerts (real Postgres)', () => {
       expect((await membersOf(mine.id)).map((m) => m.userId)).toEqual([t.id]);
     });
   });
+
+  describe('sổ nhắc mua lại đi theo tài khoản gộp (P-T4-484)', () => {
+    const orderIdFor = () => `it-refill-${randCode(8)}`;
+
+    it('dòng nhắc của nguồn chuyển sang đích (giữ nguyên id và kết quả), nguồn không còn dòng; dòng của đích không đổi', async () => {
+      const g = await user();
+      const t = await user();
+      const mine = await prisma.refillReminder.create({ data: { orderId: orderIdFor(), userId: g.id, outcome: 'SENT' } });
+      const kept = await prisma.refillReminder.create({ data: { orderId: orderIdFor(), userId: t.id, outcome: 'OPTED_OUT' } });
+      await merge(g.id, t.id);
+      const after = await prisma.refillReminder.findMany({ where: { id: { in: [mine.id, kept.id] } }, orderBy: { id: 'asc' } });
+      expect(after.every((r) => r.userId === t.id)).toBe(true);
+      expect(after.find((r) => r.id === mine.id)!.outcome).toBe('SENT');
+      expect(await prisma.refillReminder.count({ where: { userId: g.id } })).toBe(0);
+    });
+
+    it('luật mỗi khách một nhắc trong cửa sổ: sau gộp dòng SENT gần đây của nguồn đếm cho đích', async () => {
+      const g = await user();
+      const t = await user();
+      await prisma.refillReminder.create({ data: { orderId: orderIdFor(), userId: g.id, outcome: 'SENT' } });
+      await merge(g.id, t.id);
+      const since = new Date(Date.now() - 3_600_000);
+      expect(await prisma.refillReminder.count({ where: { userId: t.id, outcome: 'SENT', createdAt: { gte: since } } })).toBe(1);
+    });
+  });
 });
 
