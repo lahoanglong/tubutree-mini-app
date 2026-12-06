@@ -1,3 +1,4 @@
+import { safeErrorText } from '../../../common/prisma-log-safe';
 import { BadRequestException, Injectable, Logger, ServiceUnavailableException } from '@nestjs/common';
 import { PancakeClient } from './pancake.client';
 import { isNewGeoCode } from './geo-code';
@@ -98,7 +99,7 @@ export class GeoService {
       communes = await this.communes(provinceCode as string);
     } catch (err) {
       if (err instanceof BadRequestException) return 'invalid';
-      this.logger.warn(`Chưa đối chiếu được phường ${wardCode} / tỉnh ${provinceCode}: ${err instanceof Error ? err.message : err}`);
+      this.logger.warn(`Chưa đối chiếu được phường ${wardCode} / tỉnh ${provinceCode}: ${safeErrorText(err)}`);
       return 'unknown';
     }
     return communes.some((c) => c.code === wardCode) ? 'ok' : 'invalid';
@@ -114,7 +115,7 @@ export class GeoService {
       return name ? name : null;
     } catch (err) {
       if (!(err instanceof BadRequestException)) {
-        this.logger.warn(`Chưa tra được tên phường ${ward} / tỉnh ${province}: ${err instanceof Error ? err.message : err}`);
+        this.logger.warn(`Chưa tra được tên phường ${ward} / tỉnh ${province}: ${safeErrorText(err)}`);
       }
       return null;
     }
@@ -136,7 +137,7 @@ export class GeoService {
       }
       reason = 'danh sách rỗng';
     } catch (err) {
-      reason = err instanceof Error ? err.message : String(err);
+      reason = safeErrorText(err);
     }
     if (stale) {
       this.logger.warn(`Làm mới ${what} từ Pancake lỗi (${reason}) — dùng tiếp bản đã cache.`);

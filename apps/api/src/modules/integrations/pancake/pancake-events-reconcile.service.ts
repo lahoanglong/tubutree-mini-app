@@ -1,3 +1,4 @@
+import { safeErrorText } from '../../../common/prisma-log-safe';
 import { Injectable, Logger } from '@nestjs/common';
 import { Cron } from '@nestjs/schedule';
 import { InjectQueue } from '@nestjs/bullmq';
@@ -55,7 +56,7 @@ export class PancakeEventsReconcileService {
     try {
       await this.redriveEvents();
     } catch (err) {
-      this.logger.error(`Cứu webhook Pancake kẹt lỗi: ${err instanceof Error ? err.message : err}`);
+      this.logger.error(`Cứu webhook Pancake kẹt lỗi: ${safeErrorText(err)}`);
     }
   }
 
@@ -106,7 +107,7 @@ export class PancakeEventsReconcileService {
         await addGomdonJob(this.queue, PANCAKE_JOB_EVENT, { eventId: e.id }, e.id);
         enqueued += 1;
       } catch (err) {
-        this.logger.error(`Enqueue lại webhook Pancake ${e.id} lỗi: ${err instanceof Error ? err.message : err}`);
+        this.logger.error(`Enqueue lại webhook Pancake ${e.id} lỗi: ${safeErrorText(err)}`);
       }
     }
     if (enqueued > 0) this.logger.warn(`Enqueue lại ${enqueued} webhook Pancake kẹt.`);

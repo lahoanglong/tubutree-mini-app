@@ -1,3 +1,4 @@
+import { safeErrorText } from '../../../common/prisma-log-safe';
 import type { PancakeCreateOrderResponse, PancakeOrderDTO } from './pancake.types';
 import { NOTE_ORDER_CODE } from './pancake-webhook-dedupe';
 import { payloadId } from './pancake-payload';
@@ -113,6 +114,6 @@ export function pancakeOrderHasCode(o: PancakeOrderDTO, code: string): boolean {
 
 /** Rút gọn lỗi để lưu DB/hiện cho admin. */
 export function pancakeErrorText(err: unknown): string {
-  const msg = err instanceof Error ? err.message : String(err);
+  const msg = safeErrorText(err);
   return msg.length > 300 ? `${msg.slice(0, 297)}...` : msg;
 }

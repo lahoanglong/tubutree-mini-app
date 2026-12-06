@@ -1,3 +1,4 @@
+import { safeErrorText } from '../../../common/prisma-log-safe';
 import {
   Body,
   Controller,
@@ -92,7 +93,7 @@ export class PancakeWebhookController {
       await addGomdonJob(this.queue, PANCAKE_JOB_EVENT, { eventId }, eventId);
     } catch (err) {
       // Sự kiện đã lưu RECEIVED — PancakeEventsReconcileService enqueue lại, không cần Pancake gửi lại.
-      this.logger.error(`Enqueue webhook Pancake ${eventId} lỗi: ${err instanceof Error ? err.message : err}`);
+      this.logger.error(`Enqueue webhook Pancake ${eventId} lỗi: ${safeErrorText(err)}`);
     }
     return { received: true };
   }

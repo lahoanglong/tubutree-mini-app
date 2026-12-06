@@ -38,6 +38,13 @@ const FILES = [
   'merchant/merchant.service.ts',
   'groupbuy/groupbuy.service.ts',
   'dealer/dealer.service.ts',
+  'integrations/pancake/geo.service.ts',
+  'integrations/pancake/pancake-events-reconcile.service.ts',
+  'integrations/pancake/pancake-order.service.ts',
+  'integrations/pancake/pancake-outbound.ts',
+  'integrations/pancake/pancake-webhook.controller.ts',
+  'integrations/pancake/pancake.client.ts',
+  'integrations/pancake/pancake.processor.ts',
 ];
 
 const RAW = [
