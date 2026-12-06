@@ -28,11 +28,14 @@ function outcomeOf(prize: Prize): Outcome {
 export function WheelPrizeSheet({
   prize,
   open,
+  replayed = false,
   onClose,
   onUseCoupon,
 }: {
   prize: Prize | null;
   open: boolean;
+  /** Kết quả đã lưu của lượt trước (gửi lại cùng khoá): ghi rõ để khách không tưởng vừa trúng thêm. */
+  replayed?: boolean;
   onClose: () => void;
   onUseCoupon: () => void;
 }) {
@@ -70,7 +73,7 @@ export function WheelPrizeSheet({
     );
 
   return (
-    <BottomSheet open={open} onClose={onClose} title={won ? 'Chúc mừng!' : 'Tiếc quá!'} footer={footer}>
+    <BottomSheet open={open} onClose={onClose} title={replayed ? 'Kết quả lượt trước' : won ? 'Chúc mừng!' : 'Tiếc quá!'} footer={footer}>
       {prize && (
         <div style={{ textAlign: 'center' }}>
           <div aria-hidden="true" style={{ fontSize: 56, lineHeight: 1.2 }}>
@@ -79,6 +82,11 @@ export function WheelPrizeSheet({
           <Text variant="body-md" tone={won ? 'brand' : 'primary'} as="div" style={{ fontWeight: 600, marginTop: 4 }}>
             {prize.name}
           </Text>
+          {replayed && (
+            <Text variant="caption" tone="tertiary" as="div" style={{ marginTop: 4 }}>
+              Lượt này đã được ghi nhận trước đó, không trừ thêm Điểm Xanh.
+            </Text>
+          )}
           {outcome === 'POINTS' && (
             <Text variant="body-sm" tone="secondary" as="div" numeric style={{ marginTop: 4 }}>
               +{formatNumber(prize.value)} Điểm Xanh đã vào tài khoản
