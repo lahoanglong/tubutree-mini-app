@@ -40,3 +40,6 @@ export function withSubdomainFlag<T extends { subdomain?: string | null; customD
     subdomainEnabled: enabled,
   };
 }
+
+/** Trần số món mỗi bộ sưu tập gian hàng: dùng chung cho CTV (storefront.service) và đối tác bán lại (merchant.service). */
+export const MAX_ITEMS_PER_COLLECTION = 100;
