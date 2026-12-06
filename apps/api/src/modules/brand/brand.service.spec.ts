@@ -431,11 +431,47 @@ describe('BrandService gán sản phẩm vào nhãn', () => {
   it('attachProducts set brandId cho các productId (sau khi brand tồn tại)', async () => {
     const prisma = makePrisma();
     prisma.brand.findUniqueOrThrow.mockResolvedValue({ id: 'b1' });
+    prisma.product.findMany.mockResolvedValue([{ id: 'p1', brandId: null }, { id: 'p2', brandId: 'b1' }]);
     prisma.product.updateMany.mockResolvedValue({ count: 2 });
     const svc = new BrandService(prisma, brandConfig, noPairs);
     const out = await svc.attachProducts('b1', ['p1', 'p2']);
-    expect(prisma.product.updateMany).toHaveBeenCalledWith({ where: { id: { in: ['p1', 'p2'] } }, data: { brandId: 'b1' } });
+    expect(prisma.product.updateMany).toHaveBeenCalledWith({ where: { id: { in: ['p1', 'p2'] }, OR: [{ brandId: null }, { brandId: 'b1' }] }, data: { brandId: 'b1' } });
     expect(out).toEqual({ attached: 2 });
+  });
+
+  it('attachProducts ném 409 kèm id chưa ghi khi updateMany ghi ít hơn số sản phẩm hợp lệ (đua với admin khác)', async () => {
+    const prisma = makePrisma();
+    prisma.brand.findUniqueOrThrow.mockResolvedValue({ id: 'b1' });
+    prisma.product.findMany
+      .mockResolvedValueOnce([{ id: 'p1', brandId: null }, { id: 'p2', brandId: null }])
+      .mockResolvedValueOnce([{ id: 'p1', brandId: 'b1' }, { id: 'p2', brandId: 'b2' }]);
+    prisma.product.updateMany.mockResolvedValue({ count: 1 });
+    const svc = new BrandService(prisma, brandConfig, noPairs);
+    const err = await svc.attachProducts('b1', ['p1', 'p2']).catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(ConflictException);
+    expect((err as ConflictException).getResponse()).toMatchObject({ productIds: ['p2'] });
+  });
+
+  it('listBrandProducts không phân trang: trần 500 và thumbnail base64 thành đường dẫn ảnh, link thường giữ nguyên', async () => {
+    const prisma = makePrisma();
+    prisma.product.findMany.mockResolvedValue([
+      { id: 'p1', name: 'A', slug: 'a', thumbnail: 'data:image/png;base64,iVBORw0KGgo=', brand: 'X', isActive: true },
+      { id: 'p2', name: 'B', slug: 'b', thumbnail: 'https://cdn.example/b.jpg', brand: 'X', isActive: true },
+    ]);
+    const svc = new BrandService(prisma, brandConfig, noPairs);
+    const out = (await svc.listBrandProducts('b1')) as { thumbnail: string }[];
+    expect(prisma.product.findMany).toHaveBeenCalledWith(expect.objectContaining({ take: 500 }));
+    expect(JSON.stringify(out)).not.toContain('base64');
+    expect(out[1]!.thumbnail).toBe('https://cdn.example/b.jpg');
+  });
+
+  it('attachProducts ném 409 và không ghi nếu có sản phẩm đang thuộc nhãn khác', async () => {
+    const prisma = makePrisma();
+    prisma.brand.findUniqueOrThrow.mockResolvedValue({ id: 'b1' });
+    prisma.product.findMany.mockResolvedValue([{ id: 'p1', brandId: null }, { id: 'p2', brandId: 'b2' }]);
+    const svc = new BrandService(prisma, brandConfig, noPairs);
+    await expect(svc.attachProducts('b1', ['p1', 'p2'])).rejects.toBeInstanceOf(ConflictException);
+    expect(prisma.product.updateMany).not.toHaveBeenCalled();
   });
 
   it('attachProducts ném BadRequest nếu danh sách rỗng', async () => {
@@ -461,7 +497,7 @@ describe('BrandService gán sản phẩm vào nhãn', () => {
     prisma.product.updateMany.mockResolvedValue({ count: 5 });
     const svc = new BrandService(prisma, brandConfig, noPairs);
     const out = await svc.linkProductsByName('b1');
-    expect(prisma.product.updateMany).toHaveBeenCalledWith({ where: { brand: 'Sachi' }, data: { brandId: 'b1' } });
+    expect(prisma.product.updateMany).toHaveBeenCalledWith({ where: { brand: 'Sachi', brandId: null }, data: { brandId: 'b1' } });
     expect(out).toEqual({ linked: 5 });
   });
 

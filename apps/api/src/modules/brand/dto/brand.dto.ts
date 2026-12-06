@@ -113,6 +113,11 @@ export class DealerRewardDto {
   @IsOptional() @IsInt() @Min(0) sortOrder?: number;
 }
 
+export class BrandProductsQuery {
+  @IsOptional() @Type(() => Number) @IsInt() @Min(1) page?: number;
+  @IsOptional() @Type(() => Number) @IsInt() @Min(1) @Max(50) limit?: number;
+}
+
 export class ProductIdsDto {
   @IsArray() @ArrayNotEmpty() @ArrayMaxSize(500) @IsString({ each: true }) @MaxLength(ID_MAX, { each: true }) productIds!: string[];
 }

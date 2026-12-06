@@ -14,6 +14,7 @@ import { refillPairProductIds } from '../catalog/refill/refill-pair-table';
 import { isStorefrontImageValue } from '../../common/uploaded-image';
 import { brandCatalogHealth, type BrandCatalogHealthView } from './brand-catalog-health';
 import { PUBLIC_VARIATION_WHERE } from '../catalog/price-hygiene';
+import { couponProductIds } from '../coupons/coupons.service';
 
 /** Trần slug Refill của một nhãn trả về trang thương hiệu: trang "Tiết kiệm với Refill" có tối đa 60 cặp (120 sản phẩm), dư cho mọi nhãn. */
 const BRAND_REFILL_SLUGS_MAX = 200;
@@ -52,10 +53,11 @@ export function slugifyVi(input: string): string {
     .replace(/^-+|-+$/g, '');
 }
 
-type PromotableCoupon = { scope: string | null; startAt: Date; endAt: Date; usageLimit: number | null; usedCount: number };
+type PromotableCoupon = { isActive?: boolean; scope: string | null; startAt: Date; endAt: Date; usageLimit: number | null; usedCount: number };
 
 /** Khách chạm sao chép mã trên trang nhãn rồi dán ở thanh toán: chỉ mã công khai, trong hạn, còn lượt mới dùng được. */
 function couponUsableNow(c: PromotableCoupon, now: Date): boolean {
+  if (c.isActive === false) return false;
   if (c.scope != null && c.scope !== 'PUBLIC') return false;
   if (now < c.startAt || now > c.endAt) return false;
   return c.usageLimit == null || c.usedCount < c.usageLimit;
@@ -64,6 +66,8 @@ function couponUsableNow(c: PromotableCoupon, now: Date): boolean {
 const VN_OFFSET_MS = 7 * 3600e3;
 const DAY_MS = 864e5;
 const SALES_TOP_PRODUCTS = 10;
+/** Trần số sản phẩm khi màn quản lý không phân trang (nhãn lớn vẫn không kéo cả bảng). */
+export const BRAND_PRODUCTS_UNPAGED_MAX = 500;
 
 // Đơn nào tính là doanh thu của nhãn: đã qua bước chờ thanh toán, chưa huỷ/trả, chưa hoàn tiền/lỗi thanh toán.
 // Đơn COD vào thẳng CONFIRMED nên được tính ngay; đơn chuyển khoản chỉ tính sau khi đã trả.
@@ -371,7 +375,7 @@ export class BrandService {
    * hết hạn/hết lượt. Trả về đúng chuỗi `Coupon.code` (checkout so khớp chính xác), không phải chuỗi người nhập.
    * Mã có hiệu lực từ ngày mai vẫn được gắn — chủ nhãn lên lịch chiến dịch trước.
    */
-  private async resolvePromotionCoupon(raw: string | undefined | null, now: Date): Promise<string | null> {
+  private async resolvePromotionCoupon(raw: string | undefined | null, now: Date, brandId: string): Promise<string | null> {
     const typed = raw?.trim();
     if (!typed) return null;
     const coupon = await this.prisma.coupon.findFirst({ where: { code: { in: [typed, typed.toUpperCase()] } } });
@@ -381,9 +385,16 @@ export class BrandService {
     if (coupon.scope !== 'PUBLIC') {
       throw new BadRequestException('Mã giảm giá này chỉ dành riêng cho một nhóm khách nên không thể đăng công khai trên trang nhãn.');
     }
+    if (coupon.isActive === false) throw new BadRequestException('Mã giảm giá này đã ngừng áp dụng.');
     if (now > coupon.endAt) throw new BadRequestException('Mã giảm giá này đã hết hạn.');
     if (coupon.usageLimit != null && coupon.usedCount >= coupon.usageLimit) {
       throw new BadRequestException('Mã giảm giá này đã hết lượt sử dụng.');
+    }
+    // Mã chỉ áp cho một số sản phẩm (applyTo.productIds) mà không có sản phẩm nào của nhãn này: nhãn không được quảng bá mã của nhãn khác.
+    const scopedIds = couponProductIds(coupon.applyTo) ?? [];
+    if (scopedIds.length > 0) {
+      const own = await this.prisma.product.count({ where: { id: { in: scopedIds }, brandId } });
+      if (own === 0) throw new BadRequestException('Mã giảm giá này chỉ áp cho sản phẩm của nhãn khác nên không gắn được vào khuyến mãi của nhãn này.');
     }
     return coupon.code;
   }
@@ -398,7 +409,7 @@ export class BrandService {
     if (typed.length === 0) return promotions;
     const rows = await this.prisma.coupon.findMany({
       where: { code: { in: [...new Set(typed.flatMap((c) => [c, c.toUpperCase()]))] } },
-      select: { code: true, scope: true, startAt: true, endAt: true, usageLimit: true, usedCount: true },
+      select: { code: true, isActive: true, scope: true, startAt: true, endAt: true, usageLimit: true, usedCount: true },
     });
     const usable = new Map(rows.filter((r) => couponUsableNow(r, now)).map((r) => [r.code, r.code]));
     return promotions.map((p) => ({
@@ -413,7 +424,7 @@ export class BrandService {
     now: Date = new Date(),
   ) {
     assertPromotionWindow(new Date(dto.startAt), new Date(dto.endAt));
-    const couponCode = await this.resolvePromotionCoupon(dto.couponCode, now);
+    const couponCode = await this.resolvePromotionCoupon(dto.couponCode, now, brandId);
     return this.prisma.brandPromotion.create({
       data: {
         brandId,
@@ -456,11 +467,12 @@ export class BrandService {
         data.couponCode = null;
       } else {
         // Giữ nguyên mã đang lưu thì không kiểm lại: sửa tiêu đề không được bị chặn chỉ vì mã đã hết hạn.
-        const current = await this.prisma.brandPromotion.findUnique({ where: { id }, select: { couponCode: true } });
+        const current = await this.prisma.brandPromotion.findUnique({ where: { id }, select: { couponCode: true, brandId: true } });
+        if (!current) throw new NotFoundException('Không tìm thấy khuyến mãi.');
         data.couponCode =
-          current?.couponCode && current.couponCode.toUpperCase() === wanted.toUpperCase()
+          current.couponCode && current.couponCode.toUpperCase() === wanted.toUpperCase()
             ? current.couponCode
-            : await this.resolvePromotionCoupon(wanted, now);
+            : await this.resolvePromotionCoupon(wanted, now, current.brandId);
       }
     }
     return this.prisma.brandPromotion.update({ where: { id }, data });
@@ -524,16 +536,19 @@ export class BrandService {
    * SP của nhãn (admin xem để quản lý). Phân trang (take/skip) — trước đây trả toàn bộ SP của
    * nhãn không giới hạn, nhãn nhiều SP → payload lớn, chậm (mirror pattern StorefrontService.pickerProducts).
    */
-  listBrandProducts(brandId: string, query: { page?: number; limit?: number } = {}) {
+  async listBrandProducts(brandId: string, query: { page?: number; limit?: number } = {}) {
+    // Không truyền page/limit thì trả đủ (màn quản lý cần thấy hết để gỡ được sản phẩm thứ 21 trở đi); có thì phân trang.
+    const paged = query.page != null || query.limit != null;
     const take = Math.min(query.limit ?? 20, 50);
     const skip = ((query.page ?? 1) - 1) * take;
-    return this.prisma.product.findMany({
+    const rows = await this.prisma.product.findMany({
       where: { brandId },
-      orderBy: [{ isActive: 'desc' }, { name: 'asc' }],
-      take,
-      skip,
+      orderBy: [{ isActive: 'desc' }, { name: 'asc' }, { id: 'asc' }],
+      ...(paged ? { take, skip } : { take: BRAND_PRODUCTS_UNPAGED_MAX }),
       select: { id: true, name: true, slug: true, thumbnail: true, brand: true, isActive: true },
     });
+    // Ảnh tải thẳng là base64 tới ~1,5 MB: đi ra bằng đường dẫn tới endpoint ảnh để danh sách không nặng hàng chục MB.
+    return rows.map((p) => ({ ...p, thumbnail: publicImage('product', p.id, 'thumb', p.thumbnail) }));
   }
 
   /** Gán 1 danh sách SP vào nhãn (set brandId). */
@@ -542,10 +557,21 @@ export class BrandService {
     if (!Array.isArray(productIds) || productIds.length === 0) {
       throw new BadRequestException('Cần ít nhất một sản phẩm để gán.');
     }
+    const found = await this.prisma.product.findMany({ where: { id: { in: productIds } }, select: { id: true, brandId: true } });
+    const taken = found.filter((p) => p.brandId != null && p.brandId !== brandId).map((p) => p.id);
+    if (taken.length > 0) {
+      throw new ConflictException({ message: 'Có sản phẩm đang thuộc nhãn khác. Gỡ khỏi nhãn đó trước rồi mới gán.', productIds: taken });
+    }
     const res = await this.prisma.product.updateMany({
-      where: { id: { in: productIds } },
+      where: { id: { in: productIds }, OR: [{ brandId: null }, { brandId }] },
       data: { brandId },
     });
+    if (res.count < found.length) {
+      // Có sản phẩm đổi nhãn giữa lúc đọc và lúc ghi: báo đúng id chưa ghi thay vì trả số thành công thấp hơn mà không nói gì.
+      const now = await this.prisma.product.findMany({ where: { id: { in: found.map((p) => p.id) } }, select: { id: true, brandId: true } });
+      const unwritten = now.filter((p) => p.brandId !== brandId).map((p) => p.id);
+      throw new ConflictException({ message: 'Một số sản phẩm vừa đổi nhãn nên chưa được gán. Tải lại danh sách rồi thử lại.', productIds: unwritten });
+    }
     return { attached: res.count };
   }
 
@@ -565,7 +591,7 @@ export class BrandService {
   async linkProductsByName(brandId: string) {
     const brand = await this.prisma.brand.findUniqueOrThrow({ where: { id: brandId } });
     const res = await this.prisma.product.updateMany({
-      where: { brand: brand.name },
+      where: { brand: brand.name, brandId: null },
       data: { brandId },
     });
     return { linked: res.count };
