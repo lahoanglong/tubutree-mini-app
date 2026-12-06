@@ -57,6 +57,7 @@ export const MOVED_TABLES: readonly MovedTable[] = [
   },
   byUser('subscription_boxes', 'Hộp định kỳ'),
   byUser('subscriptions', 'Gói định kỳ'),
+  byUser('group_buy_members', 'Mua chung'),
   // Chuyển cả dòng đã báo (roundId về NULL để cron cứu dòng không báo lại), dòng chờ trùng biến thể với dòng chờ của đích thì bỏ (xem account-merge-core).
   byUser('restock_alerts', 'Báo có hàng'),
   byUser('payouts', 'Lệnh rút tiền'),
@@ -123,7 +124,6 @@ export const KEPT_TABLES: readonly KeptTable[] = [
   // Bảng chết C-108 (beta_testers, beta_feedbacks, bottle_returns) cố ý không có ở đây: không code nào được gọi tới chúng
   // (schema-deprecated.spec), dòng cũ của nguồn nằm yên. Spec của sổ này liệt kê chúng riêng.
   kept('account_deletion_requests', 'Yêu cầu xoá tài khoản'),
-  kept('group_buy_members', 'Mua chung'),
   kept('xu_points_conversions', 'Lần quy xu sang điểm'),
   kept('referral_touches', 'Lượt chạm mã giới thiệu'),
   kept('support_conversations', 'Hội thoại CSKH'),

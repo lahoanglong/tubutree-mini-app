@@ -281,6 +281,19 @@ export async function moveAccountRows(tx: Tx, gid: string, tid: string): Promise
        AND EXISTS (SELECT 1 FROM "restock_alerts" t
                     WHERE t."userId" = ${tid} AND t."variationId" = g."variationId" AND t."notifiedAt" IS NULL)`;
 
+  // Mua chung: thành viên (unique (groupBuyId, userId)) và người mở nhóm. Nhóm kết thúc cấp mã cho m.userId (scopeMeta {userId}) và cờ isOwner so với
+  // initiatorId, nên dòng ở lại id đã gộp làm khách mất mã và mất quyền chủ nhóm. Dòng không trùng chuyển sang đích; nhóm mà cả nguồn lẫn đích đã vào
+  // (một người hai tài khoản) thì giữ dòng đích, bỏ dòng nguồn và trừ currentSize của nhóm còn MỞ để số chỗ khớp số thành viên (nhóm đã đủ/đóng giữ nguyên:
+  // mã đã cấp theo từng dòng).
+  await tx.$executeRaw`
+    UPDATE "group_buy_members" g SET "userId" = ${tid} WHERE g."userId" = ${gid}
+       AND NOT EXISTS (SELECT 1 FROM "group_buy_members" t WHERE t."userId" = ${tid} AND t."groupBuyId" = g."groupBuyId")`;
+  await tx.$executeRaw`
+    UPDATE "group_buys" gb SET "currentSize" = GREATEST(gb."currentSize" - 1, 0)
+     WHERE gb."status" = 'OPEN' AND gb."id" IN (SELECT m."groupBuyId" FROM "group_buy_members" m WHERE m."userId" = ${gid})`;
+  await tx.$executeRaw`DELETE FROM "group_buy_members" WHERE "userId" = ${gid}`;
+  await tx.$executeRaw`UPDATE "group_buys" SET "initiatorId" = ${tid} WHERE "initiatorId" = ${gid}`;
+
   // 6b) Đổi rác lấy quà. Khoá users của cả hai bên đã giữ từ trên nên không cần khoá thêm. Khoá duy nhất (userId, idempotencyKey):
   //     đổi tên khoá của dòng khách trùng khoá với target TRƯỚC khi chuyển, một updateMany đụng khoá duy nhất sẽ huỷ cả tx và
   //     chặn mọi lần đăng nhập sau của khách.

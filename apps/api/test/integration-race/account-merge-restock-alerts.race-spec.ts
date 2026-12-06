@@ -284,5 +284,66 @@ describe('Gộp tài khoản: restock_alerts (real Postgres)', () => {
       expect(notifySafe.mock.calls.filter((c) => c[0] === u.id)).toHaveLength(1);
     });
   });
+
+  describe('mua chung: thành viên và người mở nhóm đi theo tài khoản gộp (P-T4-481)', () => {
+    const group = async (initiatorId: string, over: { status?: 'OPEN' | 'SUCCESS'; currentSize?: number } = {}) => {
+      await variations(1);
+      const productId = productIds[productIds.length - 1]!;
+      return prisma.groupBuy.create({
+        data: { productId, initiatorId, targetSize: 5, currentSize: over.currentSize ?? 0, unitPrice: 80_000, basePrice: 100_000, status: over.status ?? 'OPEN', expiresAt: new Date(Date.now() + 3 * 3_600_000) },
+      });
+    };
+    const member = (groupBuyId: string, userId: string) => prisma.groupBuyMember.create({ data: { groupBuyId, userId } });
+    const membersOf = (groupBuyId: string) => prisma.groupBuyMember.findMany({ where: { groupBuyId }, select: { userId: true } });
+
+    it('nhóm chỉ nguồn vào: thành viên chuyển sang đích; nhóm đích đã vào giữ nguyên; nguồn không còn dòng; currentSize không đổi', async () => {
+      const g = await user();
+      const t = await user();
+      const other = await user();
+      const g1 = await group(other.id, { currentSize: 2 });
+      const g2 = await group(other.id, { currentSize: 1 });
+      await member(g1.id, g.id);
+      await member(g2.id, t.id);
+      await merge(g.id, t.id);
+      expect((await membersOf(g1.id)).map((m) => m.userId)).toEqual([t.id]);
+      expect((await membersOf(g2.id)).map((m) => m.userId)).toEqual([t.id]);
+      expect(await prisma.groupBuyMember.count({ where: { userId: g.id } })).toBe(0);
+      expect((await prisma.groupBuy.findUniqueOrThrow({ where: { id: g1.id } })).currentSize).toBe(2);
+    });
+
+    it('cả nguồn và đích cùng vào một nhóm MỞ: giữ dòng đích, bỏ dòng nguồn (không vỡ khoá duy nhất), currentSize giảm 1 cho khớp số thành viên', async () => {
+      const g = await user();
+      const t = await user();
+      const other = await user();
+      const open = await group(other.id, { currentSize: 3 });
+      await member(open.id, g.id);
+      await member(open.id, t.id);
+      await merge(g.id, t.id);
+      expect((await membersOf(open.id)).map((m) => m.userId)).toEqual([t.id]);
+      expect((await prisma.groupBuy.findUniqueOrThrow({ where: { id: open.id } })).currentSize).toBe(2);
+    });
+
+    it('nhóm đã SUCCESS (mã đã cấp theo từng dòng): trùng thì bỏ dòng nguồn nhưng currentSize giữ nguyên', async () => {
+      const g = await user();
+      const t = await user();
+      const other = await user();
+      const done = await group(other.id, { status: 'SUCCESS', currentSize: 5 });
+      await member(done.id, g.id);
+      await member(done.id, t.id);
+      await merge(g.id, t.id);
+      expect((await membersOf(done.id)).map((m) => m.userId)).toEqual([t.id]);
+      expect((await prisma.groupBuy.findUniqueOrThrow({ where: { id: done.id } })).currentSize).toBe(5);
+    });
+
+    it('người mở nhóm là nguồn: initiatorId chuyển sang đích (cờ isOwner và hạn mức nhóm mở theo tài khoản đích)', async () => {
+      const g = await user();
+      const t = await user();
+      const mine = await group(g.id, { currentSize: 1 });
+      await member(mine.id, g.id);
+      await merge(g.id, t.id);
+      expect((await prisma.groupBuy.findUniqueOrThrow({ where: { id: mine.id } })).initiatorId).toBe(t.id);
+      expect((await membersOf(mine.id)).map((m) => m.userId)).toEqual([t.id]);
+    });
+  });
 });
 
