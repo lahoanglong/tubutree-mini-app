@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { ApiError, apiFetch } from '@/lib/client-api';
 import { useAuth } from '@/lib/auth-context';
-import { retryAfterSec, webLoginErrorMessage } from '@/lib/login-errors';
+import { customerErrorText, retryAfterSec, webLoginErrorMessage } from '@/lib/login-errors';
 import { ui } from '@/lib/guest-ui';
 import { Field } from '@/components/ui/field';
 import { TURNSTILE_FAILED, useTurnstile } from './use-turnstile';
@@ -93,7 +93,7 @@ export function EmailLoginForm({ onStart, onLoggedIn, captchaSiteKey }: { onStar
       try {
         captchaToken = await captcha.getToken();
       } catch (e) {
-        setError(e instanceof Error && e.message ? e.message : TURNSTILE_FAILED);
+        setError(customerErrorText(e, TURNSTILE_FAILED));
         return false;
       }
       try {

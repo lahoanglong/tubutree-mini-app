@@ -12,6 +12,12 @@ const CODE_REJECTED = 'Mã đăng nhập Zalo không hợp lệ hoặc đã hế
 
 const GENERIC = 'Không đăng nhập được lúc này. Thử lại sau ít phút; nếu vẫn lỗi, liên hệ hotline để được hỗ trợ.';
 
+/** Lời của lỗi nếu đã viết cho khách (có dấu tiếng Việt); chữ kỹ thuật tiếng Anh của trình duyệt/thư viện thì dùng câu dự phòng. */
+export function customerErrorText(e: unknown, fallback: string): string {
+  const message = e instanceof Error ? e.message.trim() : '';
+  return message && VIETNAMESE_CHARS.test(message) ? message : fallback;
+}
+
 /** Lỗi Zalo trả về qua ?error=… ở trang callback. */
 export function oauthErrorMessage(code: string | null | undefined): string {
   switch ((code ?? '').toLowerCase()) {
