@@ -1358,7 +1358,7 @@ export class PancakeOrderService {
   /** Không cần pushLeaseFreeWhere: STALE chặn mọi claim (NOT_STALE_WHERE) nên ghi đè PUSHING không mở khoá cho lượt thứ hai; lượt đang bay thành công vẫn về SYNCED. */
   private async markStale(order: Pick<Order, 'id' | 'code' | 'status'>, why: string): Promise<void> {
     const r = await this.prisma.order.updateMany({
-      where: { id: order.id, pancakeOrderId: null, NOT: { pancakePushStatus: PANCAKE_PUSH.STALE } },
+      where: { id: order.id, pancakeOrderId: null, AND: [NOT_STALE_WHERE] },
       data: { pancakePushStatus: PANCAKE_PUSH.STALE },
     });
     if (r.count === 0) return;
