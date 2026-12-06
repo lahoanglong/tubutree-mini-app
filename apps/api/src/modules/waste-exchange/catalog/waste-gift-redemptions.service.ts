@@ -20,13 +20,14 @@ import { WasteNotifierService } from '../core/waste-notifier.service';
 import { wasteGiftOverdueWhere } from '../core/waste-queue-filters';
 import { customerView } from '../core/waste-mask';
 import { canonicalWasteLookup, lookupMissMeta } from '../waste-codes';
+import { GIFT_EXPIRED_CANCEL_REASON } from './gift-cancel-text';
 
 const CODE_NOT_FOUND = 'Không tìm thấy mã';
 const ALREADY_HANDLED = 'Lượt đổi quà này đã được trao hoặc đã huỷ.';
 const CLAIM_OVERDUE = 'Quà đã quá hạn nhận, quầy không trao được nữa. Tubu sẽ xử lý lượt đổi này và báo khách.';
 // Quà đang nằm trong một đơn mua chưa chốt: trao ở quầy thì khách nhận hai lần (quầy và trong thùng hàng), nên chặn thay vì tự nhả gắn.
 const ATTACHED_TO_ORDER = 'Quà này đang gửi kèm một đơn hàng của khách nên quầy chưa trao trực tiếp được. Chờ đơn giao xong hoặc huỷ rồi trao tiếp.';
-export const GIFT_EXPIRED_CANCEL_REASON = 'Quá hạn nhận';
+export { GIFT_EXPIRED_CANCEL_REASON };
 const EXPIRE_PAGE = 200;
 
 /** Còn trong hạn nhận (hoặc quà không có hạn): điều kiện chung của mọi đường trao quà, đối xứng với wasteGiftOverdueWhere. */
@@ -280,6 +281,6 @@ export class WasteGiftRedemptionsService {
 
   private async reload(tx: Prisma.TransactionClient, id: string): Promise<GiftRedemptionDTO> {
     const r = await tx.wasteGiftRedemption.findUniqueOrThrow({ where: { id } });
-    return toGiftRedemptionDTO(r, { claimPoint: null, couponCode: null });
+    return toGiftRedemptionDTO(r, { claimPoint: null, couponCode: null, staffView: true });
   }
 }

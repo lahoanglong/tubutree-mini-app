@@ -37,6 +37,7 @@ import { maskPhoneOrNull } from '../../common/mask-pii';
 import { formatPoints } from '../../common/format-points';
 import { assertActiveStaff } from '../../common/staff-access';
 import { generateWasteCode } from '../waste-exchange/waste-codes';
+import { GIFT_CANCEL_CUSTOMER_TEXT, GIFT_EXPIRED_CANCEL_REASON } from '../waste-exchange/catalog/gift-cancel-text';
 import { loadPointExpiryTxns, lotRecoverable, nextPointExpiry, orderLotKey } from './loyalty-expiry.service';
 import { resolveMergedUserId } from '../wallet/referral-reward';
 import { withMarketplaceNote } from './marketplace-points-note';
@@ -2014,9 +2015,19 @@ export function voucherSpecOf(
   };
 }
 
+/**
+ * Lý do huỷ khách được đọc: lý do admin gõ tay (có thể có tên, SĐT, nghi ngờ gian lận) không ra khỏi DB trừ DTO nhân viên.
+ * Chỉ lý do hệ thống cố định (hết hạn nhận, không có người huỷ) giữ nguyên; huỷ tay thì chữ dựng sẵn.
+ */
+function customerCancelReason(r: WasteGiftRedemption): string | null {
+  if (r.cancelReason === null) return null;
+  if (r.cancelledByUserId === null && r.cancelReason === GIFT_EXPIRED_CANCEL_REASON) return GIFT_EXPIRED_CANCEL_REASON;
+  return GIFT_CANCEL_CUSTOMER_TEXT;
+}
+
 export function toGiftRedemptionDTO(
   r: WasteGiftRedemption,
-  extra: { claimPoint: RewardCatalogDTO['claimPoint']; couponCode: string | null; couponEndAt?: Date | null; couponUsed?: boolean },
+  extra: { claimPoint: RewardCatalogDTO['claimPoint']; couponCode: string | null; couponEndAt?: Date | null; couponUsed?: boolean; staffView?: boolean },
 ): GiftRedemptionDTO {
   const ready = r.status === 'READY';
   return {
@@ -2031,7 +2042,7 @@ export function toGiftRedemptionDTO(
     claimPoint: ready ? extra.claimPoint : null,
     fulfilledAt: r.fulfilledAt?.toISOString() ?? null,
     cancelledAt: r.cancelledAt?.toISOString() ?? null,
-    cancelReason: r.cancelReason,
+    cancelReason: extra.staffView ? r.cancelReason : customerCancelReason(r),
     refundedPoints: r.refundedPoints,
     couponCode: extra.couponCode,
     couponEndAt: extra.couponEndAt?.toISOString() ?? null,
