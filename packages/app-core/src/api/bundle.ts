@@ -27,6 +27,11 @@ export interface BundleDTO {
   endAt: string;
   anchorProductId: string | null;
   items: BundleItemDTO[];
+  /**
+   * Chỉ BUNDLE_PCT. Số giỏ trừ khi mua đúng bộ này, mỗi món một đơn vị: máy chủ tính bằng đúng hàm của giỏ (floor từng dòng, `maxQty`, trần tiền nhân viên).
+   * API cũ chưa trả thì máy khách tự tính như trước (`comboView`).
+   */
+  saving?: number;
 }
 
 /** `GET /products/:slug/bundles`: combo (≤2) có sản phẩm này và bộ mua kèm (≤3) mà sản phẩm này là sản phẩm chính. */
@@ -48,14 +53,8 @@ export const fetchProductBundles = (http: HttpClient, slug: string) =>
 export const fetchHomeCombos = (http: HttpClient, limit?: number) =>
   http.get<BundleDTO[]>('/bundles/combos', { query: limit ? { limit } : {}, anonymous: true });
 
-/** Combo của trang Bộ quà tặng. */
-export interface GiftComboDTO extends BundleDTO {
-  /**
-   * Số giỏ trừ khi mua đúng bộ này, mỗi món một đơn vị: máy chủ tính bằng đúng hàm của giỏ (floor từng dòng, `maxQty`, trần tiền nhân viên).
-   * API cũ chưa trả thì máy khách tự tính như trước (`comboView`).
-   */
-  saving?: number;
-}
+/** Combo của trang Bộ quà tặng (cùng dạng với combo của trang sản phẩm và Trang chủ, đều mang `saving`). */
+export type GiftComboDTO = BundleDTO;
 
 /** `GET /bundles/gift-landing`: trang Bộ quà tặng & combo khởi đầu (web `/bo-qua-tang`, Mini App `/gift-combos`). */
 export interface GiftLanding {

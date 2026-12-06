@@ -1,4 +1,4 @@
-import type { GiftComboDTO, GiftLanding } from '../api/bundle';
+import type { GiftLanding } from '../api/bundle';
 import type { GiftTrialSummaryDTO } from '@tubutree/shared-types';
 import { fillTemplate } from '../copy-template';
 import { fillCopy } from '../shop-copy';
@@ -20,23 +20,7 @@ export const GIFT_COMBOS_MAX = 8;
  */
 export function giftCombosViews(landing: GiftLanding | null | undefined, now: number, liveAt: number = now): ComboView[] {
   if (!landing) return [];
-  return landing.combos.flatMap((b) => withServerSaving(comboView(b, now, liveAt), b.saving)).slice(0, GIFT_COMBOS_MAX);
-}
-
-/**
- * Giá cả bộ theo số máy chủ (`GiftComboDTO.saving`, cùng hàm giỏ trừ) thay cho phép tính ở máy khách, nên "Tiết kiệm Xđ" của thẻ bằng đúng số giỏ
- * trừ. Máy chủ báo 0 thì bỏ bộ (không quảng cáo "mua cả bộ" mà giỏ không giảm). Số bị kẹp thấp hơn mức % (trần tiền của bộ nhân viên tạo) thì nhãn
- * "Combo -n%" đổi theo mức thật, làm tròn xuống, và bộ mang `clamped` (không chia được giá từng món). API cũ (thiếu số hay số hỏng) thì giữ phép
- * tính ở máy khách.
- */
-function withServerSaving(v: ComboView | null, saving: GiftComboDTO['saving']): ComboView[] {
-  if (!v) return [];
-  if (typeof saving !== 'number' || !Number.isInteger(saving)) return [v];
-  if (saving <= 0) return [];
-  const save = Math.min(saving, v.total);
-  const clientSave = v.total - v.comboTotal;
-  const pct = save < clientSave && v.total > 0 ? Math.floor((save * 100) / v.total) : v.pct;
-  return [{ ...v, pct, comboTotal: v.total - save, ...(save !== clientSave ? { clamped: true as const } : {}) }];
+  return landing.combos.flatMap((b) => comboView(b, now, liveAt) ?? []).slice(0, GIFT_COMBOS_MAX);
 }
 
 export interface GiftCombosCallout {

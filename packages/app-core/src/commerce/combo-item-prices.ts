@@ -4,7 +4,7 @@
  *
  * Giá trong bộ của mỗi món là giá lẻ trừ phần giảm làm tròn xuống từng món, đúng phép của `comboTotals` và `allocateBundleDiscounts` (giỏ).
  * Chỉ nêu giá trong bộ của từng món khi tổng các giá đó khớp đúng `comboTotal` của thẻ; máy chủ kẹp mức giảm (trần tiền của bộ, xem
- * `withServerSaving`) thì phần giảm không còn chia đều theo % nên từng món chỉ hiện giá lẻ, tổng cả bộ vẫn là số máy chủ. Dữ liệu lệch
+ * `comboView` (kẹp theo `BundleDTO.saving`)) thì phần giảm không còn chia đều theo % nên từng món chỉ hiện giá lẻ, tổng cả bộ vẫn là số máy chủ. Dữ liệu lệch
  * (tổng giá lẻ khác `total`, giá hỏng, bộ không giảm) thì null: thẻ giữ danh sách tên như cũ.
  */
 export interface ComboItemPrice {

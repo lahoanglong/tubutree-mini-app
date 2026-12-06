@@ -6,7 +6,9 @@ const mocks = vi.hoisted(() => ({ coreGet: vi.fn(), getHomeCombos: vi.fn(), copy
 vi.mock('../../services/core-http', () => ({ coreHttp: { get: (...a: unknown[]) => mocks.coreGet(...a) } }));
 vi.mock('../../services/bundle-api', () => ({ getHomeCombos: () => mocks.getHomeCombos() }));
 vi.mock('../../utils/clipboard', () => ({ copyText: (...a: unknown[]) => mocks.copyText(...a) }));
-vi.mock('./home-combos', () => ({ HomeCombos: ({ views }: { views: unknown[] }) => <section aria-label="Kệ combo" data-count={views.length} /> }));
+vi.mock('./home-combos', () => ({
+  HomeCombos: ({ views }: { views: { total: number; comboTotal: number }[] }) => <section aria-label="Kệ combo" data-count={views.length} data-saving={views.map((v) => v.total - v.comboTotal).join()} />,
+}));
 
 import { describeNested, findNestedInteractive } from '../ui/nested-interactive';
 import { Sale1212Block } from './sale-1212-block';
@@ -101,6 +103,16 @@ describe('Sale1212Block — khối 12.12 Mini (tubu-w140)', () => {
     await screen.findByTestId('sale1212');
     // comboView bỏ combo không đủ món: kệ chỉ hiện khi thật sự có ≥ 2 combo hợp lệ.
     expect(mocks.getHomeCombos).toHaveBeenCalled();
+  });
+
+  it('combo nổi bật ghi đúng số giỏ trừ của máy chủ (trần bộ nhân viên), không phải phép % ở máy khách', async () => {
+    const product = (id: string) => ({ id, slug: `sp-${id}`, name: id, brand: 'B', thumbnail: null, basePrice: 500_000, salePrice: null, isFeatured: false, inStock: true, repVariationId: `v-${id}` });
+    const line = (id: string) => ({ productId: id, variationId: `v-${id}`, maxQty: 1, addonPrice: null, inStock: true, product: product(id) });
+    const trio = (id: string, saving?: number) => ({ id, kind: 'BUNDLE_PCT', title: id, pct: 10, endAt: ENDS(), anchorProductId: null, items: ['a', 'b', 'c'].map((k) => line(`${id}${k}`)), saving });
+    mocks.coreGet.mockResolvedValue({ enabled: true, endsAt: ENDS(), coupon: null });
+    mocks.getHomeCombos.mockResolvedValue([trio('x', 100_000), trio('y')]);
+    renderBlock(false);
+    expect((await screen.findByRole('region', { name: 'Kệ combo' })).getAttribute('data-saving')).toBe('100000,150000');
   });
 
   it('đếm ngược là role="timer": tên đọc theo phút (không có giây), chữ nhìn thấy ẩn khỏi trình đọc', async () => {
