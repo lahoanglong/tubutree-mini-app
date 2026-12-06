@@ -1,0 +1,234 @@
+import { Test, type TestingModule } from '@nestjs/testing';
+import { PrismaModule } from '../../src/prisma/prisma.module';
+import { PrismaService } from '../../src/prisma/prisma.service';
+import { lockMergeRows, moveAccountRows } from '../../src/modules/auth/account-merge-core';
+import { RestockAlertsService } from '../../src/modules/restock-alerts/restock-alerts.service';
+import { SystemConfigService } from '../../src/modules/system-config/system-config.service';
+import { RestockAlertsDispatcher } from '../../src/modules/restock-alerts/restock-alerts.dispatcher';
+import type { RestockAlertsService } from '../../src/modules/restock-alerts/restock-alerts.service';
+import type { NotificationsService } from '../../src/modules/notifications/notifications.service';
+import { createUser, deleteItData, pinConfig, randCode, sleep, warmPool } from './helpers';
+
+/**
+ * P-T1-465 (Postgres thật): gộp tài khoản chuyển cả đăng ký "Báo có hàng" (restock_alerts). Trước đây bảng này ở lại tài khoản nguồn đã gộp,
+ * cron báo hàng gửi tin vào id đã gộp và khách không nhận. Khoá duy nhất MỘT PHẦN (userId, variationId) WHERE notifiedAt IS NULL:
+ * dòng chờ trùng biến thể với dòng chờ của đích không được làm vỡ giao dịch gộp, và không được để lại bản trùng ở nguồn.
+ */
+describe('Gộp tài khoản: restock_alerts (real Postgres)', () => {
+  let moduleRef: TestingModule;
+  let prisma: PrismaService;
+  const userIds: string[] = [];
+  const productIds: string[] = [];
+
+  beforeAll(async () => {
+    moduleRef = await Test.createTestingModule({ imports: [PrismaModule], providers: [SystemConfigService] }).compile();
+    await moduleRef.init();
+    prisma = moduleRef.get(PrismaService);
+    await warmPool(prisma);
+  });
+
+  afterAll(async () => {
+    await deleteItData(prisma, { userIds, productIds });
+    await moduleRef?.close();
+  });
+
+  const user = async () => {
+    const u = await createUser(prisma);
+    userIds.push(u.id);
+    return u;
+  };
+
+  async function variations(n: number) {
+    const tag = randCode(6);
+    const p = await prisma.product.create({
+      data: {
+        brand: 'IT',
+        slug: `itmr-${tag.toLowerCase()}`,
+        name: `Gộp báo hàng ${tag}`,
+        description: 'IT',
+        basePrice: 100_000,
+        variations: { create: Array.from({ length: n }, (_, i) => ({ sku: `ITMR-${tag}-${i}`, name: `Loại ${i}`, attributes: {}, retailPrice: 100_000, stock: 0 })) },
+      },
+      include: { variations: { orderBy: { sku: 'asc' } } },
+    });
+    productIds.push(p.id);
+    return p.variations.map((v) => v.id);
+  }
+
+  const alert = (userId: string, variationId: string, notifiedAt: Date | null = null) => prisma.restockAlert.create({ data: { userId, variationId, notifiedAt } });
+
+  /** Gộp nguồn g vào đích t đúng như auth.service: một giao dịch, lockMergeRows (khoá chung, khoá restock-sub, khoá dòng) rồi moveAccountRows. */
+  const merge = (gid: string, tid: string) =>
+    prisma.$transaction(
+      async (tx) => {
+        await lockMergeRows(tx, gid, tid);
+        await moveAccountRows(tx, gid, tid);
+      },
+      { timeout: 30_000 },
+    );
+
+  const rows = (userId: string) => prisma.restockAlert.findMany({ where: { userId }, orderBy: [{ variationId: 'asc' }, { createdAt: 'asc' }] });
+
+  it('nguồn và đích cùng chờ một biến thể: đích còn đúng 1 dòng chờ, nguồn không còn dòng nào (không vỡ khoá duy nhất một phần)', async () => {
+    const [v] = await variations(1);
+    const g = await user();
+    const t = await user();
+    const keep = await alert(t.id, v!);
+    await alert(g.id, v!);
+    await merge(g.id, t.id);
+    const mine = await rows(t.id);
+    expect(mine.map((r) => [r.variationId, r.notifiedAt])).toEqual([[v, null]]);
+    expect(mine[0]!.id).toBe(keep.id);
+    expect(await rows(g.id)).toEqual([]);
+  });
+
+  it('đăng ký của nguồn cho biến thể đích chưa chờ: chuyển sang đích, giữ nguyên id', async () => {
+    const [v1, v2] = await variations(2);
+    const g = await user();
+    const t = await user();
+    await alert(t.id, v1!);
+    const moved = await alert(g.id, v2!);
+    await merge(g.id, t.id);
+    const mine = await rows(t.id);
+    expect(mine.map((r) => r.variationId).sort()).toEqual([v1, v2].sort());
+    expect(mine.find((r) => r.variationId === v2)!.id).toBe(moved.id);
+    expect(await rows(g.id)).toEqual([]);
+  });
+
+  it('dòng đã báo (notifiedAt có giá trị) của nguồn chuyển hết dù đích đang chờ cùng biến thể; dòng chờ của đích giữ nguyên', async () => {
+    const [v] = await variations(1);
+    const g = await user();
+    const t = await user();
+    const pending = await alert(t.id, v!);
+    const sent = await alert(g.id, v!, new Date('2026-12-01T00:00:00Z'));
+    await merge(g.id, t.id);
+    const mine = await rows(t.id);
+    expect(mine.map((r) => r.id).sort()).toEqual([pending.id, sent.id].sort());
+    expect(mine.filter((r) => r.notifiedAt === null)).toHaveLength(1);
+    expect(await rows(g.id)).toEqual([]);
+  });
+
+  it('nguồn đang chờ, đích đã báo xong biến thể đó: dòng chờ chuyển sang đích (đích không có dòng chờ để vướng)', async () => {
+    const [v] = await variations(1);
+    const g = await user();
+    const t = await user();
+    await alert(t.id, v!, new Date('2026-12-01T00:00:00Z'));
+    const waiting = await alert(g.id, v!);
+    await merge(g.id, t.id);
+    const mine = await rows(t.id);
+    expect(mine).toHaveLength(2);
+    expect(mine.find((r) => r.id === waiting.id)!.notifiedAt).toBeNull();
+    expect(await rows(g.id)).toEqual([]);
+  });
+
+  it('gộp lặp lại cùng cặp: không lỗi, không nhân đôi dòng', async () => {
+    const [v] = await variations(1);
+    const g = await user();
+    const t = await user();
+    await alert(g.id, v!);
+    await merge(g.id, t.id);
+    await merge(g.id, t.id);
+    expect(await rows(t.id)).toHaveLength(1);
+    expect(await rows(g.id)).toEqual([]);
+  });
+
+  it('dòng ĐÃ BÁO mang roundId của nguồn: sau gộp roundId về NULL, cron cứu dòng (recoverStale) KHÔNG báo lại khách (tin nằm ở nhật ký của nguồn)', async () => {
+    const [v] = await variations(1);
+    await prisma.variation.update({ where: { id: v! }, data: { stock: 5 } });
+    const g = await user();
+    const t = await user();
+    const claimedAt = new Date(Date.now() - 60 * 60_000); // nhận cách đây 1 giờ: quá RESTOCK_STALE_CLAIM_MS (10 phút), còn trong cửa sổ cứu
+    const sent = await prisma.restockAlert.create({ data: { userId: g.id, variationId: v!, notifiedAt: claimedAt, roundId: `it-round-${randCode(6)}` } });
+    // Khách đã nhận tin này ở tài khoản NGUỒN (khoá chống trùng restock:<id> nằm ở nhật ký của nguồn).
+    await prisma.notificationLog.create({
+      data: { userId: g.id, templateCode: 'RESTOCK_AVAILABLE', channel: 'INAPP', payload: { body: 'Hàng đã về', data: {}, dedupeKey: `restock:${sent.id}` }, status: 'SENT' },
+    });
+    await merge(g.id, t.id);
+    const moved = await prisma.restockAlert.findUniqueOrThrow({ where: { id: sent.id } });
+    expect(moved.userId).toBe(t.id);
+    expect(moved.notifiedAt).not.toBeNull(); // vẫn là dòng đã báo
+    expect(moved.roundId).toBeNull();
+
+    const notifySafe = jest.fn().mockResolvedValue(true);
+    const dispatcher = new RestockAlertsDispatcher(prisma, {} as RestockAlertsService, { notifySafe, notify: notifySafe } as unknown as NotificationsService);
+    await dispatcher.dispatchRun(new Date(), 10_000); // limit lớn: dòng rác của spec khác trong DB dùng chung không chiếm hết ngân sách (lọc theo id đích ở dưới)
+    const toTarget = notifySafe.mock.calls.filter((c) => c[0] === t.id);
+    expect(toTarget).toEqual([]); // không gửi lại tin cho đích
+  });
+
+  it('dòng đã nhận mà cron chết TRƯỚC khi gửi (nguồn KHÔNG có log restock:<id>): gộp giữ roundId, recoverStale gửi nốt đúng 1 tin cho đích', async () => {
+    const [v] = await variations(1);
+    await prisma.variation.update({ where: { id: v! }, data: { stock: 5 } });
+    const g = await user();
+    const t = await user();
+    const claimedAt = new Date(Date.now() - 60 * 60_000);
+    const roundId = `it-round-${randCode(6)}`;
+    const claimed = await prisma.restockAlert.create({ data: { userId: g.id, variationId: v!, notifiedAt: claimedAt, roundId } });
+    await merge(g.id, t.id);
+    const moved = await prisma.restockAlert.findUniqueOrThrow({ where: { id: claimed.id } });
+    expect(moved.userId).toBe(t.id);
+    expect(moved.roundId).toBe(roundId); // chưa có tin nào: giữ roundId để cứu
+
+    const notifySafe = jest.fn().mockResolvedValue(true);
+    const dispatcher = new RestockAlertsDispatcher(prisma, {} as RestockAlertsService, { notifySafe, notify: notifySafe } as unknown as NotificationsService);
+    await dispatcher.dispatchRun(new Date(), 10_000); // limit lớn: dòng rác của spec khác trong DB dùng chung không chiếm hết ngân sách (lọc theo id đích ở dưới)
+    const toTarget = notifySafe.mock.calls.filter((c) => c[0] === t.id);
+    expect(toTarget).toHaveLength(1);
+    expect(toTarget[0]![1]).toBe('RESTOCK_AVAILABLE');
+    expect(toTarget[0]![3]).toEqual({ dedupeKey: `restock:${claimed.id}` });
+  });
+
+  describe('khoá restock-sub lấy TRƯỚC khoá dòng users (không 40P01 với đăng ký song song)', () => {
+    it('đăng ký đang giữ khoá restock-sub:<đích> rồi mới INSERT (đúng thứ tự của subscribe) trong lúc gộp chạy: cả hai xong, không 40P01, đích đúng 1 dòng chờ', async () => {
+      const [v1, v2] = await variations(2);
+      const g = await user();
+      const t = await user();
+      await alert(g.id, v2!); // dòng chờ của nguồn sẽ chuyển sang đích
+      let locked!: () => void;
+      const gotLock = new Promise<void>((r) => (locked = r));
+      // Mô phỏng RestockAlertsService.subscribe: khoá advisory theo khách TRƯỚC, INSERT sau (INSERT cần FOR KEY SHARE trên users đích).
+      const subscribing = prisma.$transaction(
+        async (tx) => {
+          await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`restock-sub:${t.id}`}))`;
+          locked();
+          await sleep(600); // đủ lâu để gộp chạy tới chỗ chờ khoá (bản cũ: gộp đã giữ users FOR UPDATE và chờ khoá này)
+          await tx.restockAlert.create({ data: { userId: t.id, variationId: v1! } });
+        },
+        { timeout: 30_000 },
+      );
+      await gotLock;
+      const merging = merge(g.id, t.id);
+      const [a, b] = await Promise.allSettled([subscribing, merging]);
+      expect(a.status === 'rejected' ? String((a as PromiseRejectedResult).reason) : 'ok').toBe('ok');
+      expect(b.status === 'rejected' ? String((b as PromiseRejectedResult).reason) : 'ok').toBe('ok');
+      const mine = await rows(t.id);
+      expect(mine.map((r) => r.variationId).sort()).toEqual([v1, v2].sort());
+      expect(mine.every((r) => r.notifiedAt === null)).toBe(true);
+      expect(await rows(g.id)).toEqual([]);
+    });
+
+    it('RestockAlertsService.subscribe THẬT song song với gộp thật (nhiều vòng, đích và nguồn): không lỗi, đích không có hai dòng chờ cùng biến thể', async () => {
+      const restore = await pinConfig(prisma, 'catalog.restock_alert_enabled', true);
+      try {
+        const restock = new RestockAlertsService(prisma, moduleRef.get(SystemConfigService));
+        for (let i = 0; i < 12; i++) {
+          const [v] = await variations(1);
+          const g = await user();
+          const t = await user();
+          await alert(g.id, v!);
+          const subscribeOn = i % 2 === 0 ? t.id : g.id;
+          const results = await Promise.allSettled([restock.subscribe(subscribeOn, v!), merge(g.id, t.id)]);
+          const failed = results.filter((r) => r.status === 'rejected').map((r) => String((r as PromiseRejectedResult).reason));
+          expect(failed).toEqual([]);
+          const pendingT = await prisma.restockAlert.count({ where: { userId: t.id, variationId: v!, notifiedAt: null } });
+          expect(pendingT).toBeLessThanOrEqual(1);
+          const pendingG = await prisma.restockAlert.count({ where: { userId: g.id, variationId: v!, notifiedAt: null } });
+          expect(pendingT + pendingG).toBeGreaterThanOrEqual(1); // đăng ký không biến mất
+        }
+      } finally {
+        await restore();
+      }
+    });
+  });
+});
+
