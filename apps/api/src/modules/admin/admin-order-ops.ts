@@ -50,7 +50,11 @@ export interface OrderCancellationView {
   overdue: boolean;
 }
 
-/** Dòng lịch sử huỷ mới nhất của từng đơn trong trang (một câu cho cả trang). */
+/**
+ * Dòng lịch sử huỷ mới nhất của từng đơn trong trang (một câu cho cả trang). Bỏ dòng ghi chú cùng trạng thái (CANCELLED → CANCELLED:
+ * dấu Pancake, "Đã xử lý" của admin): đó không phải lần huỷ, nên không nói được ai huỷ, huỷ lúc nào hay vì sao. Đơn chỉ có dòng ghi chú
+ * thì không có mặt trong Map.
+ */
 export async function latestCancellations(
   prisma: Pick<PrismaService, 'orderStatusHistory'>,
   orderIds: readonly string[],
@@ -58,12 +62,12 @@ export async function latestCancellations(
   const out = new Map<string, OrderCancellationView>();
   if (orderIds.length === 0) return out;
   const rows = await prisma.orderStatusHistory.findMany({
-    where: { orderId: { in: [...orderIds] }, toStatus: 'CANCELLED' },
+    where: { orderId: { in: [...orderIds] }, toStatus: 'CANCELLED', fromStatus: { not: 'CANCELLED' } },
     orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
     select: { orderId: true, createdAt: true, note: true, actorType: true, fromStatus: true },
   });
   for (const r of rows) {
-    if (out.has(r.orderId)) continue;
+    if (r.fromStatus === 'CANCELLED' || out.has(r.orderId)) continue;
     out.set(r.orderId, {
       at: r.createdAt.toISOString(),
       note: r.note,
