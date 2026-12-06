@@ -323,7 +323,10 @@ export function DealerCreditPanel({
                     type="text"
                     maxLength={DEALER_PAYMENT_NOTE_MAX}
                     value={note}
-                    onChange={(e) => setNote(e.target.value)}
+                    onChange={(e) => {
+                      setNote(e.target.value);
+                      setMsg((m) => (m && !m.ok ? null : m));
+                    }}
                     disabled={busy}
                     className={`${FIELD_XS} w-full`}
                   />
