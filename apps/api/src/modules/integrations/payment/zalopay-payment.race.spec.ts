@@ -52,7 +52,8 @@ function setup(attempts: Record<string, unknown>[], orderOver: Record<string, un
       return [{ '?column?': 1 }];
     },
   });
-  const notifications = { notify: jest.fn().mockResolvedValue(undefined), notifySafe: jest.fn().mockResolvedValue(true) };
+  const notifyMock = jest.fn().mockResolvedValue(undefined);
+  const notifications = { notify: notifyMock, notifySafe: jest.fn().mockResolvedValue(true), notifyWithRetry: (u: string, c: string, d: unknown) => notifyMock(u, c, d) };
   const afterPaid = jest.fn().mockResolvedValue(undefined);
   const analytics = {
     record: async (tx: any, e: { eventName: string; props: Record<string, unknown> }) => {
