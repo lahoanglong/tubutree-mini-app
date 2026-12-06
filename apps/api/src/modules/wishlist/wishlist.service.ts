@@ -4,6 +4,7 @@ import { PrismaService } from '../../prisma/prisma.service';
 import { SystemConfigService } from '../system-config/system-config.service';
 import { PUBLIC_VARIATION_WHERE } from '../catalog/price-hygiene';
 import { PUBLIC_PRODUCT_WHERE, isPublicProduct } from '../catalog/public-product';
+import { RESTRICTION_FACTS_SELECT, channelProductWhere, isChannelVisible } from '../catalog/miniapp-restricted';
 import { CARD_VARIATION_SELECT } from '../catalog/card-select';
 import { cardPrices, representativeVariation } from '../catalog/variation-order';
 import { CARD_PRODUCT_SELECT, cardInStock, withCoverImages } from '../catalog/card-select';
@@ -34,7 +35,7 @@ export class WishlistService {
     const products = await withCoverImages(
       this.prisma,
       await this.prisma.product.findMany({
-        where: { id: { in: rows.map((r) => r.productId) }, ...PUBLIC_PRODUCT_WHERE },
+        where: channelProductWhere({ id: { in: rows.map((r) => r.productId) }, ...PUBLIC_PRODUCT_WHERE }),
         select: CARD_PRODUCT_SELECT,
       }),
     );
@@ -43,7 +44,7 @@ export class WishlistService {
       const saved = savedById.get(p.id);
       return saved?.price != null && saved.variationId != null && saved.variationId === cardPrices({ basePrice: 0, salePrice: null }, p.variations).repVariationId ? saved.price : null;
     };
-    // Giữ thứ tự thêm gần nhất, bỏ sản phẩm đã ẩn/xóa.
+    // Giữ thứ tự thêm gần nhất, bỏ sản phẩm đã ẩn/xóa hoặc thuộc nhóm hạn chế trên Mini App.
     return rows
       .map((r) => byId.get(r.productId))
       .filter((p): p is NonNullable<typeof p> => p != null)
@@ -76,9 +77,9 @@ export class WishlistService {
       take: MAX_WISHLIST_ITEMS,
     });
     if (rows.length === 0) return [];
-    // Lọc theo sản phẩm còn active — khớp với list() (tránh 2 endpoint bất nhất về cùng 1 sản phẩm).
+    // Cùng điều kiện với list() (công khai + hợp kênh): hai endpoint không bất nhất về cùng một sản phẩm.
     const active = await this.prisma.product.findMany({
-      where: { id: { in: rows.map((r) => r.productId) }, ...PUBLIC_PRODUCT_WHERE },
+      where: channelProductWhere({ id: { in: rows.map((r) => r.productId) }, ...PUBLIC_PRODUCT_WHERE }),
       select: { id: true },
     });
     return active.map((p) => p.id);
@@ -87,10 +88,11 @@ export class WishlistService {
   async add(userId: string, productId: string) {
     const product = await this.prisma.product.findUnique({
       where: { id: productId },
-      select: { id: true, isActive: true, approvalStatus: true, variations: { where: PUBLIC_VARIATION_WHERE, select: CARD_VARIATION_SELECT } },
+      select: { id: true, isActive: true, approvalStatus: true, ...RESTRICTION_FACTS_SELECT, variations: { where: PUBLIC_VARIATION_WHERE, select: CARD_VARIATION_SELECT } },
     });
     // SP đối tác chưa duyệt/bị từ chối vẫn isActive: chỉ SP công khai mới thích được (cùng điều kiện với catalog).
-    if (!product || !isPublicProduct(product)) throw new NotFoundException('Không tìm thấy sản phẩm.');
+    // Mini App ẩn nhóm hạn chế: SP đó coi như không có, khớp PDP.
+    if (!product || !isPublicProduct(product) || !isChannelVisible(product)) throw new NotFoundException('Không tìm thấy sản phẩm.');
     // Mốc do máy chủ tính (không nhận từ client): giá đang bán của phân loại đại diện của thẻ (cùng luật với thẻ), không tính Giờ vàng.
     // Dòng đã có thì update rỗng giữ mốc cũ.
     const rep = representativeVariation(product.variations ?? []);
