@@ -453,9 +453,11 @@ describe('thu hồi thưởng giới thiệu sau khi lô thưởng bị chi tiê
     await revokeOnly('O2');
     const taken = -reasons('REFERRAL_ORDER2_PARTIAL_REVOKE:').concat(reasons('REFERRAL_ORDER2_REVOKE:')).reduce((sum, r) => sum + (r.delta as number), 0);
     const debts = ledger().filter((r) => r.refType === 'REFERRAL_DEBT');
-    is('tổng thu hồi ≤ phần chưa hết hạn', taken <= 50, true);
+    const finalRevoke = reasons('REFERRAL_ORDER2_REVOKE:E');
+    is('dòng thu hồi cả đơn: đúng 1 dòng, delta −10 (50 chưa hết hạn − 40 đã thu từng phần)', finalRevoke.map((r) => r.delta), [-10]);
+    is('tổng thu hồi đúng bằng phần chưa hết hạn (100 − 50 hết hạn = 50)', taken, 50);
     is('không ghi nợ cho phần đã hết hạn', debts, []);
     is('số dư khớp sổ', balance(), ledgerSum());
-    is('số dư người mời giữ ≥ 500 − 50 (chỉ mất phần thưởng còn lại)', balance() >= 450, true);
+    is('số dư người mời đúng 450 (500 − 50 thu hồi)', balance(), 450);
   });
 });
