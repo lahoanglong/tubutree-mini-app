@@ -1,6 +1,8 @@
 import { ComboService, allocateComboDiscounts, allocateComboDiscountsOwned, comboKeyVariationIds, buildComboGroups, type ComboGroup } from './combo.service';
 import { publicStorefrontWhere } from './storefront-visibility';
 
+const LIVE = { isActive: true, affiliateBlocked: false, approvalStatus: 'APPROVED', storefrontId: null };
+
 describe('allocateComboDiscounts (thuần)', () => {
   it('không có combo → không giảm', () => {
     const out = allocateComboDiscounts([], [{ variationId: 'v1', productId: 'p1', total: 100 }]);
@@ -120,7 +122,7 @@ describe('ComboService.computeForStorefront', () => {
 
   it('chỉ lấy collection COMBO, bỏ item ẩn, áp giảm đúng', async () => {
     const prisma = makePrisma([
-      { comboDiscountPct: 10, items: [{ productId: 'p1', isHidden: false }, { productId: 'p2', isHidden: false }] },
+      { comboDiscountPct: 10, items: [{ productId: 'p1', isHidden: false, product: LIVE }, { productId: 'p2', isHidden: false, product: LIVE }] },
     ]);
     const svc = new ComboService(prisma, config);
     const out = await svc.computeForStorefront('linh-shop', [
@@ -136,7 +138,7 @@ describe('ComboService.computeForStorefront', () => {
 
   it('gian hàng bị ẩn với khách (gỡ, chủ khoá, chủ hết vai trò CTV) bị loại ngay ở truy vấn, nên không có combo', async () => {
     const prisma = makePrisma([
-      { comboDiscountPct: 10, items: [{ productId: 'p1', isHidden: false }, { productId: 'p2', isHidden: false }] },
+      { comboDiscountPct: 10, items: [{ productId: 'p1', isHidden: false, product: LIVE }, { productId: 'p2', isHidden: false, product: LIVE }] },
     ]);
     await new ComboService(prisma, config).computeForStorefront('linh-shop', [{ variationId: 'v1', productId: 'p1', total: 100 }]);
     const where = prisma.storefront.findFirst.mock.calls[0][0].where;
@@ -159,7 +161,7 @@ describe('ComboService.computeForStorefront', () => {
   // vẫn PHẢI tự clamp theo config hiện hành, không tin nguyên giá trị lưu trong DB.
   it('comboDiscountPct trong DB vượt trần cấu hình → clamp lại khi tính (defense in depth)', async () => {
     const prisma = makePrisma([
-      { comboDiscountPct: 100, items: [{ productId: 'p1', isHidden: false }, { productId: 'p2', isHidden: false }] },
+      { comboDiscountPct: 100, items: [{ productId: 'p1', isHidden: false, product: LIVE }, { productId: 'p2', isHidden: false, product: LIVE }] },
     ]);
     const cappedConfig = { get: async (k: string, fb?: unknown) => (k === 'storefront.max_combo_pct' ? 20 : fb) } as any;
     const svc = new ComboService(prisma, cappedConfig);
@@ -174,7 +176,7 @@ describe('ComboService.computeForStorefront', () => {
     const prisma = makePrisma([
       {
         comboDiscountPct: 10,
-        items: [{ productId: 'p1', isHidden: false }, { productId: 'p2', isHidden: true }, { productId: 'p3', isHidden: false }],
+        items: [{ productId: 'p1', isHidden: false, product: LIVE }, { productId: 'p2', isHidden: true, product: LIVE }, { productId: 'p3', isHidden: false, product: LIVE }],
       },
     ]);
     const svc = new ComboService(prisma, config);
@@ -188,7 +190,7 @@ describe('ComboService.computeForStorefront', () => {
 
   it('item ẩn làm combo chỉ còn 1 sản phẩm hiện → không còn là combo', async () => {
     const prisma = makePrisma([
-      { comboDiscountPct: 10, items: [{ productId: 'p1', isHidden: false }, { productId: 'p2', isHidden: true }] },
+      { comboDiscountPct: 10, items: [{ productId: 'p1', isHidden: false, product: LIVE }, { productId: 'p2', isHidden: true, product: LIVE }] },
     ]);
     const out = await new ComboService(prisma, config).computeForStorefront('linh-shop', [{ variationId: 'v1', productId: 'p1', total: 100 }]);
     expect(out.total).toBe(0);
@@ -199,9 +201,9 @@ describe('ComboService.computeForStorefront', () => {
       {
         comboDiscountPct: 10,
         items: [
-          { productId: 'p1', isHidden: false, product: { storefrontId: null } },
-          { productId: 'p2', isHidden: false, product: { storefrontId: null } },
-          { productId: 'p3', isHidden: false, product: { storefrontId: 'sf-doi-tac' } },
+          { productId: 'p1', isHidden: false, product: { ...LIVE, storefrontId: null } },
+          { productId: 'p2', isHidden: false, product: { ...LIVE, storefrontId: null } },
+          { productId: 'p3', isHidden: false, product: { ...LIVE, storefrontId: 'sf-doi-tac' } },
         ],
       },
     ]);
@@ -217,10 +219,10 @@ describe('ComboService.computeForStorefront', () => {
       { variationId: 'v2', productId: 'p2', total: 100 },
     ]);
     expect(withoutPartner.total).toBe(20);
-    expect((prisma.storefront.findFirst as jest.Mock).mock.calls[0][0].select.collections.select.items.select).toEqual({
+    expect((prisma.storefront.findFirst as jest.Mock).mock.calls[0][0].select.collections.select.items.select).toMatchObject({
       productId: true,
       isHidden: true,
-      product: { select: { storefrontId: true } },
+      product: { select: { storefrontId: true, isActive: true, affiliateBlocked: true, approvalStatus: true } },
     });
   });
 
@@ -229,8 +231,8 @@ describe('ComboService.computeForStorefront', () => {
       {
         comboDiscountPct: 15,
         items: [
-          { productId: 'p1', isHidden: false, product: { storefrontId: null } },
-          { productId: 'p3', isHidden: false, product: { storefrontId: 'sf-doi-tac' } },
+          { productId: 'p1', isHidden: false, product: { ...LIVE, storefrontId: null } },
+          { productId: 'p3', isHidden: false, product: { ...LIVE, storefrontId: 'sf-doi-tac' } },
         ],
       },
     ]);
@@ -246,7 +248,7 @@ describe('ComboService.computeForStorefront', () => {
       storefront: {
         findFirst: jest.fn().mockResolvedValue({
           ownerUserId: 'ctv1',
-          collections: [{ comboDiscountPct: 30, items: [{ productId: 'p1', isHidden: false }, { productId: 'p2', isHidden: false }] }],
+          collections: [{ comboDiscountPct: 30, items: [{ productId: 'p1', isHidden: false, product: LIVE }, { productId: 'p2', isHidden: false, product: LIVE }] }],
         }),
       },
       bundle: { findMany: jest.fn().mockResolvedValue([]) },
@@ -271,15 +273,15 @@ describe('ComboService.computeForStorefront: combo toàn sàn (bundle)', () => {
     anchorProduct: null,
     createdById,
     items: [
-      { productId: 'p1', variationId: null, addonPrice: null, refPrice: null, maxQty: 1, product: { storefrontId: null } },
-      { productId: 'p2', variationId: null, addonPrice: null, refPrice: null, maxQty: 1, product: { storefrontId: null } },
+      { productId: 'p1', variationId: null, addonPrice: null, refPrice: null, maxQty: 1, product: { ...LIVE, storefrontId: null } },
+      { productId: 'p2', variationId: null, addonPrice: null, refPrice: null, maxQty: 1, product: { ...LIVE, storefrontId: null } },
     ],
   });
   const lines = [
     { variationId: 'v1', productId: 'p1', total: 100_000, quantity: 1 },
     { variationId: 'v2', productId: 'p2', total: 100_000, quantity: 1 },
   ];
-  const storeCombo = (pct: number) => [{ comboDiscountPct: pct, items: [{ productId: 'p1', isHidden: false, product: { storefrontId: null } }, { productId: 'p2', isHidden: false, product: { storefrontId: null } }] }];
+  const storeCombo = (pct: number) => [{ comboDiscountPct: pct, items: [{ productId: 'p1', isHidden: false, product: { ...LIVE, storefrontId: null } }, { productId: 'p2', isHidden: false, product: { ...LIVE, storefrontId: null } }] }];
   const makePrisma = (collections: any[] | null, bundles: any[], ownerUserId: string | null = null, buyerRole: string | null = 'STAFF', adminIds: string[] = []) =>
     ({
       storefront: { findFirst: jest.fn().mockResolvedValue(collections === null ? null : { ownerUserId, collections }) },
@@ -333,7 +335,7 @@ describe('ComboService.computeForStorefront: combo toàn sàn (bundle)', () => {
 
 describe('ComboService.computeForStorefront: nhân viên không hưởng bộ do chính mình tạo', () => {
   const config = { get: async (k: string, fb?: unknown) => (k === 'storefront.require_approval' ? false : fb) } as any;
-  const item = (productId: string, o: Record<string, unknown> = {}) => ({ productId, variationId: null, addonPrice: null, refPrice: null, maxQty: 1, product: { storefrontId: null }, ...o });
+  const item = (productId: string, o: Record<string, unknown> = {}) => ({ productId, variationId: null, addonPrice: null, refPrice: null, maxQty: 1, product: { ...LIVE, storefrontId: null }, ...o });
   const pct = (id: string, createdById: string | null, p = 10) => ({ id, kind: 'BUNDLE_PCT', pct: p, anchorProductId: null, anchorProduct: null, createdById, items: [item('p1'), item('p2')] });
   const addon = (id: string, createdById: string | null) => ({
     id,
@@ -387,7 +389,7 @@ describe('ComboService.computeForStorefront: nhân viên không hưởng bộ do
 
 describe('ComboService.computeForStorefront: thứ tự dòng giỏ không đổi khoản giảm', () => {
   const config = { get: async (k: string, fb?: unknown) => (k === 'storefront.require_approval' ? false : fb) } as any;
-  const item = (productId: string) => ({ productId, variationId: null, addonPrice: null, refPrice: null, maxQty: 1, product: { storefrontId: null } });
+  const item = (productId: string) => ({ productId, variationId: null, addonPrice: null, refPrice: null, maxQty: 1, product: { ...LIVE, storefrontId: null } });
   const bundle = { id: 'b1', kind: 'BUNDLE_PCT', pct: 10, anchorProductId: null, anchorProduct: null, createdById: null, items: [item('p1'), item('p2')] };
   const prismaOf = () => ({ bundle: { findMany: jest.fn().mockResolvedValue([bundle]) } }) as any;
   // Hai phân loại khác giá của cùng một món, maxQty=1: chỉ một trong hai được giảm, phải luôn là cùng một dòng.
@@ -417,7 +419,7 @@ describe('ComboService.computeForStorefront: trần tổng của bộ do nhân v
     anchorProductId: 'P',
     anchorProduct: { storefrontId: null },
     createdById,
-    items: [{ productId, variationId: `v${productId}`, addonPrice: 240_000, refPrice: 340_000, maxQty: 1, product: { storefrontId: null } }],
+    items: [{ productId, variationId: `v${productId}`, addonPrice: 240_000, refPrice: 340_000, maxQty: 1, product: { ...LIVE, storefrontId: null } }],
   });
   const pctBundle = (id: string, p: number, createdById: string | null) => ({
     id,
@@ -426,7 +428,7 @@ describe('ComboService.computeForStorefront: trần tổng của bộ do nhân v
     anchorProductId: null,
     anchorProduct: null,
     createdById,
-    items: ['pA', 'pB'].map((productId) => ({ productId, variationId: null, addonPrice: null, refPrice: null, maxQty: 1, product: { storefrontId: null } })),
+    items: ['pA', 'pB'].map((productId) => ({ productId, variationId: null, addonPrice: null, refPrice: null, maxQty: 1, product: { ...LIVE, storefrontId: null } })),
   });
   const cartPXY = [
     { variationId: 'vP', productId: 'P', total: 80_000, quantity: 1 },
@@ -500,7 +502,7 @@ describe('ComboService.computeForStorefront: trần tổng của bộ do nhân v
     const prisma = makePrisma([addonOn('B1', 'X', 's1'), addonOn('B2', 'Y', 's2')]);
     prisma.storefront.findFirst.mockResolvedValue({
       ownerUserId: null,
-      collections: [{ comboDiscountPct: 20, items: ['X', 'Y'].map((productId) => ({ productId, isHidden: false, product: { storefrontId: null } })) }],
+      collections: [{ comboDiscountPct: 20, items: ['X', 'Y'].map((productId) => ({ productId, isHidden: false, product: { ...LIVE, storefrontId: null } })) }],
     });
     const out = await new ComboService(prisma, config).computeForStorefront('linh-shop', cartPXY);
     expect(out.perLine).toEqual({ vX: 100_000, vY: 68_000 }); // vY: bộ nhân viên bị cắt về 0 nên combo gian hàng 20% × 340.000đ giữ nguyên, không bị trần nhân viên cắt theo
@@ -518,9 +520,9 @@ describe('ComboService.computeForStorefront: trần tổng của bộ do nhân v
 describe('ComboService.computeWithGroups: nhóm combo của giỏ lấy từ cùng lần khớp (K5)', () => {
   const config = { get: async (k: string, fb?: unknown) => (k === 'storefront.require_approval' ? false : fb) } as any;
   const withCap = (maxAmount: number) => ({ get: async (k: string, fb?: unknown) => (k === 'coupon.staff_max_amount_vnd' ? maxAmount : k === 'storefront.require_approval' ? false : fb) }) as any;
-  const sfItem = (productId: string) => ({ productId, isHidden: false, product: { storefrontId: null } });
+  const sfItem = (productId: string) => ({ productId, isHidden: false, product: { ...LIVE, storefrontId: null } });
   const collection = (id: string, title: string, pct: number, products: string[]) => ({ id, title, comboDiscountPct: pct, items: products.map(sfItem) });
-  const bItem = (productId: string, o: Record<string, unknown> = {}) => ({ productId, variationId: null, addonPrice: null, refPrice: null, maxQty: 1, product: { storefrontId: null }, ...o });
+  const bItem = (productId: string, o: Record<string, unknown> = {}) => ({ productId, variationId: null, addonPrice: null, refPrice: null, maxQty: 1, product: { ...LIVE, storefrontId: null }, ...o });
   const bundle = (id: string, title: string, pct: number, products: string[], o: Record<string, unknown> = {}) => ({
     id, kind: 'BUNDLE_PCT', title, pct, anchorProductId: null, anchorProduct: null, createdById: null, items: products.map((p) => bItem(p)), ...o,
   });
@@ -634,5 +636,35 @@ describe('ComboService.computeWithGroups: nhóm combo của giỏ lấy từ cù
       const groups = buildComboGroups({ total: 30, perLine: { v1: 10, v2: 20 }, owner: { v1: 'bundle:x', v2: 'bundle:y' } }, new Map([['bundle:x', { kind: 'BUNDLE_PCT' as const, title: 'X', keyVariationIds: ['v1'] }]]));
       expect(groups.map((g) => [g.id, g.title, g.discount])).toEqual([['bundle:x', 'X', 10], ['bundle:y', 'Combo', 20]]);
     });
+  });
+});
+
+describe('ComboService: giỏ dùng cùng luật "món còn bán" với trang gian hàng', () => {
+  const config = { get: async (k: string, fb?: unknown) => (k === 'storefront.require_approval' ? false : fb) } as any;
+  const item = (productId: string, product: Record<string, unknown> = {}) => ({ productId, isHidden: false, product: { ...LIVE, ...product } });
+  const run = async (items: ReturnType<typeof item>[], cart: string[]) => {
+    const prisma = {
+      storefront: { findFirst: jest.fn().mockResolvedValue({ ownerUserId: null, collections: [{ id: 'c1', title: 'Combo', comboDiscountPct: 20, items }] }) },
+      bundle: { findMany: jest.fn().mockResolvedValue([]) },
+      user: { findUnique: jest.fn(), findMany: jest.fn().mockResolvedValue([]) },
+    } as any;
+    const lines = cart.map((p) => ({ variationId: `v${p}`, productId: p, total: 100_000, quantity: 1 }));
+    return new ComboService(prisma, config).computeWithGroups('linh-shop', lines);
+  };
+
+  it('món thứ 3 đã ngừng bán: combo còn A+B vẫn giảm (trang gian hàng cũng đang hiện combo với A+B)', async () => {
+    const out = await run([item('A'), item('B'), item('C', { isActive: false })], ['A', 'B']);
+    expect(out.total).toBe(40_000);
+  });
+
+  it('món bị khoá bán lại (affiliateBlocked) không tính vào combo: C không được giảm', async () => {
+    const out = await run([item('A'), item('B'), item('C', { affiliateBlocked: true })], ['A', 'B', 'C']);
+    expect(out.perLine.vC).toBeUndefined();
+    expect(out.total).toBe(40_000);
+  });
+
+  it('món chưa duyệt bán không tính vào combo; chỉ còn 1 món hợp lệ thì không còn là combo', async () => {
+    const out = await run([item('A'), item('B', { approvalStatus: 'PENDING' })], ['A', 'B']);
+    expect(out.total).toBe(0);
   });
 });
