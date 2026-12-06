@@ -89,7 +89,6 @@ const ROW_BUTTON: CSSProperties = {
   cursor: 'pointer',
 };
 
-const HERO_GRADIENT = 'linear-gradient(135deg, var(--color-action-primary-bg), var(--color-action-primary-bg-pressed))';
 const BLOCK_GAP = { margin: '0 16px 12px' } as const;
 const BOLD = { fontWeight: 600 } as const;
 
@@ -232,9 +231,9 @@ function RegisterGate() {
       <PartnerEarnPills active="affiliate" />
       <div style={{ padding: 16 }}>
         <div
+          className="tubu-hero-grad"
           style={{
             padding: 20,
-            background: HERO_GRADIENT,
             borderRadius: 'var(--radius-card)',
             textAlign: 'center',
             boxShadow: 'var(--elevation-2)',
@@ -428,9 +427,9 @@ function Dashboard() {
           </div>
         ) : (
           <div
+            className="tubu-hero-grad"
             style={{
               padding: 20,
-              background: HERO_GRADIENT,
               borderRadius: 'var(--radius-card)',
               boxShadow: 'var(--elevation-2)',
             }}

@@ -312,8 +312,8 @@ export default function ProfilePage() {
       <h1 style={SR_ONLY}>{PAGE_TITLE}</h1>
 
       <div
+        className="tubu-hero-grad"
         style={{
-          background: 'linear-gradient(135deg, var(--color-action-primary-bg), var(--color-action-primary-bg-pressed))',
           color: 'var(--color-text-inverse)',
           padding: '16px 16px 28px',
         }}

@@ -12,7 +12,7 @@ export const CHECKOUT_DRAFT_KEY = 'tubu_checkout_draft';
 export const CHECKOUT_DRAFT_TTL_MS = 10 * 60_000;
 /** Bằng trần ô ghi chú của đơn (máy chủ cắt ở 500 ký tự). */
 const NOTE_MAX = 500;
-/** Trần từng ô hoá đơn theo thứ tự INVOICE_KEYS, bằng INPUT_LIMITS.invoice* của Mini và web. */
+/** Trần từng ô hoá đơn theo thứ tự INVOICE_KEYS, bằng INPUT_LIMITS.invoice* của Mini (= trần DTO). */
 const INVOICE_MAX = [28, 255, 500, 254];
 const INVOICE_KEYS = ['taxCode', 'companyName', 'address', 'email'] as const;
 
@@ -29,13 +29,15 @@ export interface CheckoutDraft {
 }
 
 /**
- * Các trường mở rộng đã làm sạch (sai kiểu thì bỏ, chuỗi cắt theo trần); chỉ có khoá khi có giá trị hợp lệ. Ô hoá đơn chỉ được giữ khi khách đang
+ * Các trường mở rộng đã làm sạch (sai kiểu thì bỏ, chuỗi cắt theo trần); chỉ có khoá khi có giá trị hợp lệ. Lời chúc chỉ được giữ khi đang bật gói quà. Ô hoá đơn chỉ được giữ khi khách đang
  * bật "lấy hoá đơn": tắt rồi thì MST/email/địa chỉ công ty không nằm lại trong sessionStorage.
  */
 function extras(v: Record<string, unknown>): Partial<CheckoutDraft> {
   const out: Partial<CheckoutDraft> = {};
-  if (v.giftWrap === true) out.giftWrap = true;
-  if (typeof v.giftMessage === 'string') out.giftMessage = v.giftMessage.slice(0, GIFT_WRAP_MESSAGE_MAX);
+  if (v.giftWrap === true) {
+    out.giftWrap = true;
+    if (typeof v.giftMessage === 'string') out.giftMessage = v.giftMessage.slice(0, GIFT_WRAP_MESSAGE_MAX);
+  }
   const inv = v.invoice as Record<string, unknown> | null;
   if (v.wantInvoice === true) {
     out.wantInvoice = true;

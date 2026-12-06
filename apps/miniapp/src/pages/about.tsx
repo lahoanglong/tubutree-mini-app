@@ -105,8 +105,8 @@ export default function AboutPage() {
       {/* Brand story */}
       <div style={{ margin: '12px 16px 0' }}>
         <div
+          className="tubu-hero-grad"
           style={{
-            background: 'linear-gradient(135deg, var(--color-action-primary-bg), var(--color-action-primary-bg-pressed))',
             borderRadius: 'var(--radius-card)',
             padding: 20,
           }}

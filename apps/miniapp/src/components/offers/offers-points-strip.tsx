@@ -31,10 +31,10 @@ export function OffersPointsStrip({ loyalty }: { loyalty: PointsStripQuery }) {
   return (
     <section aria-label={homeCopy.offers.pointsTitle} style={{ padding: '12px 16px 0' }}>
       <div
+        className="tubu-hero-grad"
         style={{
           padding: '12px 16px',
           color: 'var(--color-text-inverse)',
-          background: 'linear-gradient(135deg, var(--color-action-primary-bg), var(--color-action-primary-bg-pressed))',
           borderRadius: 'var(--radius-card)',
           boxShadow: 'var(--elevation-1)',
         }}

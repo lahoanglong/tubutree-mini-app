@@ -51,8 +51,16 @@ describe('checkout-draft — giữ lựa chọn thanh toán qua một lần sang
     const s = memory();
     saveCheckoutDraft(s, 'u1', { addressId: null, note: '', giftWrap: true, giftMessage: 'x'.repeat(GIFT_WRAP_MESSAGE_MAX + 50) }, T0);
     expect(JSON.parse(s.map.get(`${CHECKOUT_DRAFT_KEY}:u1`)!).giftMessage).toHaveLength(GIFT_WRAP_MESSAGE_MAX);
-    s.map.set(`${CHECKOUT_DRAFT_KEY}:u1`, JSON.stringify({ addressId: null, note: '', giftMessage: 'y'.repeat(999), at: T0 }));
+    s.map.set(`${CHECKOUT_DRAFT_KEY}:u1`, JSON.stringify({ addressId: null, note: '', giftWrap: true, giftMessage: 'y'.repeat(999), at: T0 }));
     expect(takeCheckoutDraft(s, 'u1', T0 + 1000)!.giftMessage).toHaveLength(GIFT_WRAP_MESSAGE_MAX);
+  });
+
+  it('C-T-DRAFT-BYTES-2: lời chúc chỉ được giữ khi đang bật gói quà (khi ghi và khi đọc)', () => {
+    const s = memory();
+    saveCheckoutDraft(s, 'u1', { addressId: null, note: '', giftWrap: false, giftMessage: 'chúc mừng' }, T0);
+    expect(JSON.parse(s.map.get(`${CHECKOUT_DRAFT_KEY}:u1`)!)).not.toHaveProperty('giftMessage');
+    s.map.set(`${CHECKOUT_DRAFT_KEY}:u1`, JSON.stringify({ addressId: null, note: '', giftMessage: 'còn sót', at: T0 }));
+    expect(takeCheckoutDraft(s, 'u1', T0 + 1000)).toEqual({ addressId: null, note: '' });
   });
 
   it('P-T1-501: ô hoá đơn bị cắt theo trần từng ô; nháp cũ không có trường mới vẫn đọc được (không gói quà, không VAT)', () => {
