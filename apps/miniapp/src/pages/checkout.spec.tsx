@@ -4498,6 +4498,37 @@ describe('CheckoutPage — giữ địa chỉ và ghi chú qua một lần sang 
     expect(saved).not.toHaveProperty('payment');
   });
 
+  it('P-T1-501: sang giỏ rồi quay lại: lời chúc gói quà, tick VAT và 4 ô hoá đơn còn nguyên (ghi khi bấm Về giỏ hàng, dựng lại từ nháp)', async () => {
+    mocks.publicConfig.giftWrapEnabled = true;
+    mocks.placeOrder.mockRejectedValue(
+      Object.assign(new Error('x'), { isHttpError: true, response: { status: 400, data: { code: 'FLASH_LIMIT', limit: 2, message: 'Vượt giới hạn.' } } }),
+    );
+    const first = renderPage();
+    fireEvent.click(await screen.findByText('Gói quà + thiệp lời chúc'));
+    fireEvent.change(await screen.findByLabelText('Lời chúc trên thiệp (không bắt buộc)'), { target: { value: 'Chúc mẹ khoẻ' } });
+    fireEvent.click(screen.getByText('Yêu cầu xuất hoá đơn VAT'));
+    fireEvent.change(await screen.findByLabelText('Mã số thuế'), { target: { value: '0312345678' } });
+    fireEvent.change(screen.getByLabelText('Tên công ty'), { target: { value: 'Cty ABC' } });
+    fireEvent.change(screen.getByLabelText('Địa chỉ xuất hoá đơn'), { target: { value: '1 Lê Lợi' } });
+    fireEvent.change(screen.getByLabelText('Email nhận hoá đơn'), { target: { value: 'kt@abc.vn' } });
+    await placeOrderClick();
+    const banner = await screen.findByTestId('checkout-cart-issue');
+    fireEvent.click(within(banner).getByRole('button', { name: 'Về giỏ hàng' }));
+    const saved = JSON.parse(sessionStorage.getItem(DRAFT)!) as Record<string, unknown>;
+    expect(saved).toMatchObject({ giftWrap: true, giftMessage: 'Chúc mẹ khoẻ', wantInvoice: true, invoice: { taxCode: '0312345678', companyName: 'Cty ABC', address: '1 Lê Lợi', email: 'kt@abc.vn' } });
+    first.unmount();
+
+    mocks.placeOrder.mockReset().mockResolvedValue({ id: 'o1', code: 'TT001' });
+    renderPage();
+    expect(await screen.findByDisplayValue('Chúc mẹ khoẻ')).toBeInTheDocument();
+    expect(await screen.findByDisplayValue('0312345678')).toBeInTheDocument();
+    expect(screen.getByDisplayValue('Cty ABC')).toBeInTheDocument();
+    const body = await placeOrderClick();
+    expect(body.giftWrap).toEqual({ message: 'Chúc mẹ khoẻ' });
+    expect(body.invoiceRequest).toMatchObject({ taxCode: '0312345678', companyName: 'Cty ABC' });
+    mocks.publicConfig.giftWrapEnabled = false;
+  });
+
   it('dòng phụ là mô tả của radio, tên giữ ngắn; cách bị khoá thì lý do khoá thay dòng phụ', async () => {
     const reason = 'Thanh toán khi nhận hàng (COD) chỉ nhận đơn tối đa 5.000.000đ.';
     mocks.checkoutQuote.mockResolvedValue({ ...QUOTE, blockedPaymentMethods: { COD: reason } });

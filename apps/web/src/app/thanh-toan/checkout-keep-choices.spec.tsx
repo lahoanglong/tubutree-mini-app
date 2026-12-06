@@ -140,6 +140,32 @@ describe('/thanh-toan — giữ lựa chọn qua một lần sang giỏ sửa h�
     expect(sentBody()).toMatchObject({ addressId: 'a2', note: 'Để ở bảo vệ', paymentMethod: 'COD' });
   });
 
+  const byLabel = (r: Rendered, label: string) =>
+    [...r.container.querySelectorAll('label')].find((l) => l.textContent?.includes(label))!.querySelector('input,textarea') as HTMLInputElement;
+
+  it('P-T1-501: tick VAT + 4 ô hoá đơn được ghi khi "Về giỏ hàng để sửa"; mở lại màn thì tick và 4 ô còn nguyên', async () => {
+    failWithFlashLimit();
+    const r = await mount();
+    click(byLabel(r, 'Yêu cầu xuất hoá đơn VAT'));
+    await flush(2);
+    typeInto(byLabel(r, 'Mã số thuế'), '0312345678');
+    typeInto(byLabel(r, 'Tên công ty'), 'Cty ABC');
+    typeInto(byLabel(r, 'Địa chỉ xuất hoá đơn'), '1 Lê Lợi');
+    typeInto(byLabel(r, 'Email nhận hoá đơn'), 'kt@abc.vn');
+    click(placeButton(r));
+    await flush(8);
+    clickWithoutNavigating(r.container.querySelector<HTMLAnchorElement>('[data-testid="checkout-cart-issue"] a')!);
+    const saved = JSON.parse(sessionStorage.getItem(KEY)!) as Record<string, unknown>;
+    expect(saved).toMatchObject({ wantInvoice: true, invoice: { taxCode: '0312345678', companyName: 'Cty ABC', address: '1 Lê Lợi', email: 'kt@abc.vn' } });
+    unmountAll();
+    const again = await mount();
+    expect(byLabel(again, 'Yêu cầu xuất hoá đơn VAT').checked).toBe(true);
+    expect(byLabel(again, 'Mã số thuế').value).toBe('0312345678');
+    expect(byLabel(again, 'Tên công ty').value).toBe('Cty ABC');
+    expect(byLabel(again, 'Địa chỉ xuất hoá đơn').value).toBe('1 Lê Lợi');
+    expect(byLabel(again, 'Email nhận hoá đơn').value).toBe('kt@abc.vn');
+  });
+
   it('Ctrl/Cmd-click "Về giỏ hàng để sửa" (mở tab khác): tab này vẫn ở Thanh toán nên không ghi nháp', async () => {
     failWithFlashLimit();
     const r = await mount();
