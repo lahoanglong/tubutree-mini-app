@@ -27,7 +27,6 @@ const RAW = [/\b(\w+) instanceof Error \? \(?\1\.(?:message|stack)/, /\((\w+) as
 const ALLOWED: Array<{ file: string; snippet: string; why: string }> = [
   { file: 'ops/ops-health.service.ts', snippet: 'return { ok: false, error:', why: 'kết quả trả cho màn admin, không vào log' },
   { file: 'ops/ops-health.service.ts', snippet: 'scrubWebhookUrl(', why: 'lỗi gọi webhook ngoài, đã lọc URL, ghi trạng thái webhook' },
-  { file: 'integrations/pancake/pancake-sync.service.ts', snippet: 'noteRun(', why: 'ghi trạng thái lần chạy của chính job' },
 ];
 
 describe('log không ghép message lỗi thô ở luồng tiền/đơn/admin', () => {

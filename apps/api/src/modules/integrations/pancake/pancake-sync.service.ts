@@ -397,7 +397,7 @@ export class PancakeSyncService implements OnModuleInit {
       await this.noteRun({ ok: true, count, failed, skipped, ...(zeroSummary.count ? { zeroPriceAnomalies: zeroSummary.count } : {}) });
       return count;
     } catch (err) {
-      await this.noteRun({ ok: false, error: err instanceof Error ? err.message : String(err) });
+      await this.noteRun({ ok: false, error: safeErrorText(err) });
       throw err;
     }
   }
