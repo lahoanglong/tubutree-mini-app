@@ -66,7 +66,8 @@ export class ZalopayReconcileCron {
           order: { paymentMethod: 'ZALOPAY' },
         },
         select: { id: true, appTransId: true },
-        orderBy: { createdAt: 'asc' },
+        // Chưa từng hỏi trước, rồi tới lệnh hỏi lâu nhất: chỉ theo createdAt thì 50 lệnh cũ nhất chiếm hết mọi lượt và lệnh mới hơn không bao giờ được hỏi.
+        orderBy: [{ lastQueriedAt: { sort: 'asc', nulls: 'first' } }, { createdAt: 'asc' }],
         take: ZalopayReconcileCron.BATCH_SIZE,
       });
       const result = { scanned: attempts.length, paid: 0, failed: 0, pending: 0, errors: 0 };
