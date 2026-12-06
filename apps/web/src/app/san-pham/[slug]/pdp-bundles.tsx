@@ -188,7 +188,7 @@ export function PdpBundles({
                     total={v.total}
                     comboTotal={v.comboTotal}
                     busy={busyId === v.id}
-                    itemPrices
+                    itemPrices={!v.clamped}
                     onAddAll={() => {
                       if (combosHeld === null) add({ id: v.id, lines: comboBundleLines(v), errorKey: 'shop.comboError', successText: fillCopy('shop.comboAdded') });
                     }}

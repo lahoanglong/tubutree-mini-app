@@ -418,6 +418,13 @@ describe('PdpBundles (web): Combo ưu đãi', () => {
       expect(exact).toContain('450.000đ');
       expect(await cardText(undefined)).toContain('Tiết kiệm 150.000đ');
     });
+
+    it('bộ 2 món 500.000đ giảm 20% bị kẹp còn 100.000đ: tổng giá từng món vẫn khớp nhưng giỏ cắt theo dòng, nên KHÔNG ghi giá trong bộ từng món', async () => {
+      const duo = combo('c2', ['a', 'b'].map((k) => item(k, { product: card(k, { basePrice: 500_000 }) })), { saving: 100_000, pct: 20 });
+      const text = (await mount({ combos: [duo], addons: [] })).querySelector('[data-testid="pdp-combos"]')!.textContent ?? '';
+      expect(text).toContain('Tiết kiệm 100.000đ');
+      expect(text).not.toContain('450.000đ');
+    });
   });
 
   it('chỉ hai combo đầu được hiện', async () => {
