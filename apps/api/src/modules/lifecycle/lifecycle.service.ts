@@ -118,6 +118,12 @@ export class LifecycleService {
           AND v."isActive" = true
           AND p."isActive" = true
           AND p."approvalStatus"::text = 'APPROVED'
+          -- Khách đã đặt lại món này (đơn mới hơn còn đang xử lý/giao): không nhắc mua lại món đã mua lại.
+          AND NOT EXISTS (
+            SELECT 1 FROM order_items oi2 JOIN orders o2 ON o2.id = oi2."orderId"
+            WHERE o2."userId" = o."userId" AND oi2."variationId" = oi."variationId" AND o2."createdAt" > o."createdAt"
+              AND o2.status::text IN ('PENDING_PAYMENT', 'CONFIRMED', 'PACKED', 'SHIPPING')
+          )
         GROUP BY o."userId", oi."variationId"
         HAVING MAX(o."createdAt") <= ${threshold}
            AND (MAX(rr."remindedAt") IS NULL OR MAX(rr."remindedAt") < MAX(o."createdAt"))

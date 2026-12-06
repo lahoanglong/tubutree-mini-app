@@ -86,6 +86,15 @@ describe('LifecycleService.sendReorderReminders (§6.14.7)', () => {
     expect(sql).toContain(`p."approvalStatus"::text = 'APPROVED'`);
   });
 
+  it('khách đã đặt lại món (đơn mới hơn còn đang xử lý/giao) → truy vấn loại món đó khỏi tập nhắc', async () => {
+    const { svc, queryRaw } = setup([]);
+    await svc.sendReorderReminders();
+    const sql = (queryRaw.mock.calls[0]![0] as readonly string[]).join('?');
+    expect(sql).toContain('AND NOT EXISTS (');
+    expect(sql).toContain('o2."createdAt" > o."createdAt"');
+    expect(sql).toContain(`o2.status::text IN ('PENDING_PAYMENT', 'CONFIRMED', 'PACKED', 'SHIPPING')`);
+  });
+
   it('đã nhắc sau đơn cuối (remindedAt >= lastOrderAt) → KHÔNG nhắc lại (chống spam)', async () => {
     const { svc, notify, create, updateMany } = setup([row({ lastOrderAt: new Date('2026-04-01') })], {
       remindedAt: new Date('2026-04-20'), // đã nhắc sau đơn cuối
