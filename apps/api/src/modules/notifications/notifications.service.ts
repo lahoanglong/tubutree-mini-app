@@ -682,7 +682,11 @@ export class NotificationsService {
       select: { phone: true, mergedIntoId: true, isBlocked: true, notifyPromo: true, notifyGarden: true, notifySocial: true },
     });
     // Khách có thể tắt nhóm tin sau lúc xếp job (job hẹn 08:00 hay lượt retry): tin tiếp thị không được gửi khi không còn đồng ý. Tin giao dịch không bị chặn.
-    if (user && !isAllowedByPrefs(log.templateCode, user)) return { phone: null, reason: 'Khách đã tắt nhóm tin này sau khi tin được xếp hàng', declined: true };
+    if (user && !isAllowedByPrefs(log.templateCode, user)) {
+      // Tài khoản khoá/xoá ẩn danh không phải là khách "tắt nhóm tin": không ghi lý do rút đồng ý không có thật vào log.
+      const reason = user.isBlocked ? 'Tài khoản đã bị khoá: tin tiếp thị không gửi' : 'Khách đã tắt nhóm tin này sau khi tin được xếp hàng';
+      return { phone: null, reason, declined: true };
+    }
     if (user?.phone) return { phone: user.phone, reason: NO_PHONE };
     // Khách bị gộp tài khoản giữa lúc xếp job và lúc gửi (nguồn bị gỡ số): tin giao dịch đi theo gốc gộp, kẻo tin mất hẳn.
     if (!user?.mergedIntoId) return { phone: null, reason: NO_PHONE };

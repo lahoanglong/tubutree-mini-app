@@ -45,4 +45,18 @@ describe('deliverZns: tuỳ chọn nhận tin kiểm lại lúc gửi', () => {
     expect(await svc.deliverZns(job, false)).toBe('SENT');
     expect(sendTemplate).toHaveBeenCalledTimes(1);
   });
+  it('nhóm Vườn Xanh: tắt notifyGarden → không gửi', async () => {
+    const { svc, sendTemplate } = setup('GAME_TREE_THIRSTY', { notifyGarden: false });
+    expect(await svc.deliverZns(job, false)).toBe('SKIPPED');
+    expect(sendTemplate).not.toHaveBeenCalled();
+  });
+
+  it('tài khoản khoá + tin tiếp thị: không gửi, lý do là khoá chứ không phải khách tắt tin; tin giao dịch vẫn gửi', async () => {
+    const a = setup('REORDER_REMINDER', { isBlocked: true });
+    expect(await a.svc.deliverZns(job, false)).toBe('SKIPPED');
+    expect(a.sendTemplate).not.toHaveBeenCalled();
+    expect(JSON.stringify(a.executeRaw.mock.calls)).toContain('Tài khoản đã bị khoá');
+    const b = setup('ORDER_CONFIRMED', { isBlocked: true });
+    expect(await b.svc.deliverZns(job, false)).toBe('SENT');
+  });
 });
