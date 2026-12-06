@@ -242,7 +242,10 @@ export class RefillReminderService {
     } catch (err) {
       // Đã nhận đơn trước khi gửi: bỏ dòng để lượt sau (còn trong cửa sổ) thử lại; khoá chống trùng của tin chặn gửi hai lần.
       this.logger.error(`Gửi tin nhắc Refill lỗi (order=${o.id}): ${err instanceof Error ? err.message : err}`);
-      await this.prisma.refillReminder.deleteMany({ where: { orderId: o.id, outcome: 'SENT' } }).catch(() => undefined);
+      await this.prisma.refillReminder.deleteMany({ where: { orderId: o.id, outcome: 'SENT' } }).catch((releaseErr: unknown) => {
+        // Dòng SENT còn nguyên thì lượt sau coi là đã nhắc: khách có thể không được nhắc Refill nữa.
+        this.logger.error(`Xoá dòng nhắc Refill đã nhận lỗi (order=${o.id}), khách có thể không được nhắc nữa: ${releaseErr instanceof Error ? releaseErr.message : String(releaseErr)}`);
+      });
       return 'FAILED';
     }
     await this.markGenericReminded(o, kept.filter((i) => i.productId === bottle.id), now);
