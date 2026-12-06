@@ -1,3 +1,6 @@
+import { Logger } from '@nestjs/common';
+import { maskPhoneLikeRuns } from '../common/mask-pii';
+
 /**
  * Hạn chờ cho một lệnh BullMQ trên đường request (checkout, webhook, health).
  *
@@ -9,6 +12,24 @@
  * BullMQ tự chặn trùng.
  */
 export const QUEUE_COMMAND_TIMEOUT_MS = 2000;
+
+const logger = new Logger('QueueTimeout');
+/** Cùng một label chỉ log lỗi muộn một lần mỗi cửa sổ này: Redis sập có thể làm hàng trăm lệnh cùng reject một lúc. */
+const LATE_ERROR_LOG_WINDOW_MS = 60_000;
+const lateErrorLoggedAt = new Map<string, number>();
+
+/**
+ * Lệnh gốc reject khi caller đã nhận QueueTimeoutError (hoặc QueueBreakerOpenError): lỗi thật không còn đường nào tới ai, nên ghi
+ * một dòng warn theo label. Không in giá trị job: chỉ label do caller đặt và message lỗi (số giống SĐT bị che).
+ */
+function logLateError(label: string, err: unknown): void {
+  const now = Date.now();
+  const last = lateErrorLoggedAt.get(label);
+  if (last !== undefined && now - last < LATE_ERROR_LOG_WINDOW_MS) return;
+  if (lateErrorLoggedAt.size > 200) lateErrorLoggedAt.clear();
+  lateErrorLoggedAt.set(label, now);
+  logger.warn(`Lệnh Redis (${label}) lỗi sau khi đã quá hạn/ngắt, caller đã rơi về đường dự phòng: ${maskPhoneLikeRuns(err instanceof Error ? err.message : String(err)).slice(0, 200)}`);
+}
 
 export class QueueTimeoutError extends Error {
   constructor(label: string, ms: number) {
@@ -38,10 +59,16 @@ export class QueueBreakerOpenError extends QueueTimeoutError {
 
 function withPlainTimeout<T>(command: Promise<T>, label: string, ms: number): Promise<T> {
   let timer: NodeJS.Timeout | undefined;
+  let expired = false;
   const timeout = new Promise<never>((_, reject) => {
-    timer = setTimeout(() => reject(new QueueTimeoutError(label, ms)), ms);
+    timer = setTimeout(() => {
+      expired = true;
+      reject(new QueueTimeoutError(label, ms));
+    }, ms);
   });
-  command.catch(() => undefined);
+  command.catch((err: unknown) => {
+    if (expired) logLateError(label, err);
+  });
   return Promise.race([command, timeout])
     .then((value) => {
       // Redis trả lời được: đóng breaker để enqueue thường không còn bị chặn trong khi /health báo Redis đã lên. Lỗi/quá hạn của lời gọi này không đếm.
@@ -57,6 +84,7 @@ let breakerOpenUntil = 0;
 let breakerProbing = false;
 
 export function resetQueueBreaker(): void {
+  lateErrorLoggedAt.clear();
   breakerFailures = 0;
   breakerOpenUntil = 0;
   breakerProbing = false;
@@ -70,16 +98,22 @@ export function withQueueTimeout<T>(command: Promise<T>, label: string, ms = QUE
   if (opts.breaker === false) return withPlainTimeout(command, label, ms);
   let probe = false;
   if (breakerFailures >= QUEUE_BREAKER_THRESHOLD) {
-    command.catch(() => undefined);
+    command.catch((err: unknown) => logLateError(label, err));
     if (Date.now() < breakerOpenUntil || breakerProbing) return Promise.reject(new QueueBreakerOpenError(label));
     breakerProbing = true;
     probe = true;
   }
   let timer: NodeJS.Timeout | undefined;
+  let expired = false;
   const timeout = new Promise<never>((_, reject) => {
-    timer = setTimeout(() => reject(new QueueTimeoutError(label, ms)), ms);
+    timer = setTimeout(() => {
+      expired = true;
+      reject(new QueueTimeoutError(label, ms));
+    }, ms);
   });
-  command.catch(() => undefined);
+  command.catch((err: unknown) => {
+    if (expired) logLateError(label, err);
+  });
   return Promise.race([command, timeout])
     .then(
       (value) => {
