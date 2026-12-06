@@ -1,5 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { canonicalIds, mergedFamilies } from '../../common/merged-family';
+import { mergedFamilies } from '../../common/merged-family';
 import { Cron } from '@nestjs/schedule';
 import { PRICE_ANOMALY_MAX_VND } from '@tubutree/shared-types';
 import { PrismaService } from '../../prisma/prisma.service';
@@ -11,6 +11,8 @@ import { vnDateKey } from '../../common/vn-time';
 import { MINIAPP_HIDE_RESTRICTED_KEY, RESTRICTION_FACTS_SELECT, isMiniappRestricted } from '../catalog/miniapp-restricted';
 import { markCronSkipped, TrackCron } from '../../common/cron-run/track-cron';
 import { runExclusive } from '../../common/cron-leader/run-exclusive';
+
+type Families = Awaited<ReturnType<typeof mergedFamilies>>;
 
 /** Cờ bật báo giá món chỉ xem (tin trong app, KHÔNG gửi ZNS/email/SMS). Mặc định TẮT. */
 export const VIEWED_PRICE_NOTICE_ENABLED_KEY = 'catalog.viewed_price_notice_enabled';
@@ -93,11 +95,11 @@ export class ViewedPriceNoticeService {
     const hide = (await this.config.get<boolean>(MINIAPP_HIDE_RESTRICTED_KEY, true)) !== false;
     const restricted = hide ? await this.restrictedIds(rows) : new Set<string>();
     // Sự kiện xem của tài khoản nguồn đã gộp quy về đích: một khách một dòng "tốt nhất", tin đã báo tra theo họ của đích.
-    const canon = await canonicalIds(this.prisma, [...new Set(rows.map((r) => r.userId))]);
-    const rootOf = (id: string) => canon.get(id) ?? id;
+    const families = await mergedFamilies(this.prisma, [...new Set(rows.map((r) => r.userId))]);
+    const rootOf = (id: string) => families.owner.get(id) ?? id;
     const roots = [...new Set(rows.map((r) => rootOf(r.userId)))];
-    const seen = await this.seenProducts(roots, now);
-    const taken = await this.wishedOrBought(roots, rows, now);
+    const seen = await this.seenProducts(roots, families, now);
+    const taken = await this.wishedOrBought(rows, rootOf, families, now);
     // Mỗi khách giữ món giảm sâu nhất chưa báo (hoà thì theo slug cho ổn định).
     const best = new Map<string, ViewedCandidate>();
     for (const row of rows) {
@@ -177,12 +179,18 @@ export class ViewedPriceNoticeService {
    * SQL loại món đã yêu thích hay đã mua theo id của người xem; sau gộp, yêu thích/đơn nằm ở tài khoản đích (hoặc nguồn khác trong họ) nên ở đây tra lại
    * theo cả họ đã gộp: "khách|món" nào cả họ đã yêu thích hoặc đã mua trong `VIEWED_NOTICE_BOUGHT_DAYS` ngày thì không báo. Họ không có gộp thì SQL đã đủ, khỏi tra.
    */
-  private async wishedOrBought(roots: string[], rows: ViewedCandidate[], now: Date): Promise<Set<string>> {
+  private async wishedOrBought(
+    rows: ViewedCandidate[],
+    rootOf: (id: string) => string,
+    { family, owner }: Families,
+    now: Date,
+  ): Promise<Set<string>> {
     const out = new Set<string>();
-    const { family, owner } = await mergedFamilies(this.prisma, roots);
-    if (![...family.values()].some((f) => f.length > 1)) return out;
-    const userIds = [...new Set([...family.values()].flat())];
-    const productIds = [...new Set(rows.map((r) => r.productId))];
+    const merged = (id: string) => (family.get(rootOf(id))?.length ?? 1) > 1;
+    const mergedRows = rows.filter((r) => merged(r.userId));
+    if (mergedRows.length === 0) return out;
+    const userIds = [...new Set(mergedRows.flatMap((r) => family.get(rootOf(r.userId))!))];
+    const productIds = [...new Set(mergedRows.map((r) => r.productId))];
     const boughtSince = new Date(now.getTime() - VIEWED_NOTICE_BOUGHT_DAYS * 864e5);
     const variations = await this.prisma.variation.findMany({ where: { productId: { in: productIds } }, select: { id: true, productId: true } });
     const productOf = new Map(variations.map((v) => [v.id, v.productId]));
@@ -205,13 +213,12 @@ export class ViewedPriceNoticeService {
   }
 
   /** Món đã báo cho từng khách trong `VIEWED_NOTICE_SEEN_DAYS` ngày (đọc `data.product_id` của log trong app). */
-  private async seenProducts(userIds: string[], now: Date): Promise<Map<string, Set<string>>> {
+  private async seenProducts(userIds: string[], { family, owner }: Families, now: Date): Promise<Map<string, Set<string>>> {
     const out = new Map<string, Set<string>>();
     if (userIds.length === 0) return out;
     // Log của tài khoản nguồn đã gộp tính cho khách đích: tra cả họ, ghi nhận về id đích.
-    const { family, owner } = await mergedFamilies(this.prisma, userIds);
     const logs = await this.prisma.notificationLog.findMany({
-      where: { userId: { in: [...new Set([...family.values()].flat())] }, templateCode: VIEWED_PRICE_NOTICE_TEMPLATE, sentAt: { gte: new Date(now.getTime() - VIEWED_NOTICE_SEEN_DAYS * 864e5) } },
+      where: { userId: { in: [...new Set(userIds.flatMap((id) => family.get(id) ?? [id]))] }, templateCode: VIEWED_PRICE_NOTICE_TEMPLATE, sentAt: { gte: new Date(now.getTime() - VIEWED_NOTICE_SEEN_DAYS * 864e5) } },
       select: { userId: true, payload: true },
     });
     for (const l0 of logs) {

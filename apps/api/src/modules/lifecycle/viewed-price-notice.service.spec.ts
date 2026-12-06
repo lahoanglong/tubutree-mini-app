@@ -12,6 +12,7 @@ import {
 import type { PrismaService } from '../../prisma/prisma.service';
 import type { SystemConfigService } from '../system-config/system-config.service';
 import type { NotificationsService } from '../notifications/notifications.service';
+import { mergedFamilies } from '../../common/merged-family';
 import { runExclusive } from '../../common/cron-leader/run-exclusive';
 import { holdsLease } from '../../common/cron-leader/run-exclusive.fixtures';
 
@@ -165,7 +166,8 @@ describe('ViewedPriceNoticeService: báo giá món chỉ xem (chỉ trong app)',
 
   it('seenProducts: log ở NGUỒN tính cho ĐÍCH (ghi nhận về id đích); id không gộp giữ nguyên', async () => {
     const { svc } = setup({ merged: { S: 'T' }, logs: [{ userId: 'S', payload: { data: { product_id: 'p1' } } }, { userId: 'U', payload: { data: { product_id: 'p9' } } }] });
-    const out = await (svc as unknown as { seenProducts: (ids: string[], now: Date) => Promise<Map<string, Set<string>>> }).seenProducts(['T', 'U'], NOW);
+    const families = await mergedFamilies((svc as unknown as { prisma: PrismaService }).prisma, ['T', 'U']);
+    const out = await (svc as unknown as { seenProducts: (ids: string[], f: typeof families, now: Date) => Promise<Map<string, Set<string>>> }).seenProducts(['T', 'U'], families, NOW);
     expect([...(out.get('T') ?? [])]).toEqual(['p1']);
     expect([...(out.get('U') ?? [])]).toEqual(['p9']);
   });
@@ -195,6 +197,26 @@ describe('ViewedPriceNoticeService: báo giá món chỉ xem (chỉ trong app)',
     const { svc, notify } = setup({ rows: [row('u1', 'p1')], bought: [{ userId: 'u1', productId: 'p1' }] });
     await svc.processAll(NOW);
     expect(notify).toHaveBeenCalledTimes(1);
+  });
+
+  it('C-T-VIEWED-NITS: một lần mergedFamilies cho cả lô; khách không gộp không bị tra yêu thích/đơn, chỉ họ có >1 tài khoản mới bị tra, theo đúng món của họ', async () => {
+    const wishFind = jest.fn(async (..._a: unknown[]) => [] as { userId: string; productId: string }[]);
+    const ctx = setup({ merged: { S: 'T' }, rows: [row('S', 'p1'), row('U', 'p7')] });
+    const prisma = (ctx.svc as unknown as { prisma: { wishlist: { findMany: jest.Mock }; user: { findMany: jest.Mock } } }).prisma;
+    prisma.wishlist.findMany = wishFind;
+    const userFind = prisma.user.findMany;
+    await ctx.svc.processAll(NOW);
+    const arg = wishFind.mock.calls[0]![0] as { where: { userId: { in: string[] }; productId: { in: string[] } } };
+    expect([...arg.where.userId.in].sort()).toEqual(['S', 'T']);
+    expect(arg.where.productId.in).toEqual(['p1']);
+    // chỉ một lượt quy id nguồn → đích cho cả processAll (tầng đầu: tra id; các tầng sau tra mergedIntoId): không có lượt tra id lặp lại
+    const idLookups = userFind.mock.calls.filter((c: unknown[]) => (c[0] as { where: { id?: unknown } }).where.id !== undefined);
+    expect(idLookups.length).toBeLessThanOrEqual(2);
+    const solo = setup({ rows: [row('U', 'p7')] });
+    const soloWish = jest.fn(async () => []);
+    (solo.svc as unknown as { prisma: { wishlist: { findMany: jest.Mock } } }).prisma.wishlist.findMany = soloWish;
+    await solo.svc.processAll(NOW);
+    expect(soloWish).not.toHaveBeenCalled();
   });
 });
 
