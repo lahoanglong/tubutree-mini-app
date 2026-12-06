@@ -1,3 +1,4 @@
+import { describeRejection, safeErrorText } from '../../common/prisma-log-safe';
 import { Injectable, Logger } from '@nestjs/common';
 import { Cron } from '@nestjs/schedule';
 import { PrismaService } from '../../prisma/prisma.service';
@@ -48,7 +49,7 @@ export class TierDropNoticeService {
       const n = await this.sendNotices();
       if (n > 0) this.logger.log(`Đã báo trước hạ hạng cho ${n} khách.`);
     } catch (err) {
-      this.logger.error(`Cron báo trước hạ hạng lỗi: ${err instanceof Error ? err.stack ?? err.message : err}`);
+      this.logger.error(`Cron báo trước hạ hạng lỗi: ${describeRejection(err)}`);
     } finally {
       this.running = false;
     }
@@ -89,7 +90,7 @@ export class TierDropNoticeService {
         try {
           if (await this.noticeOne(u.id, u.tier, until, u.tierDropNoticeFor, znsTemplateId)) sent++;
         } catch (err) {
-          this.logger.error(`Báo trước hạ hạng cho ${u.id} lỗi: ${err instanceof Error ? err.message : err}`);
+          this.logger.error(`Báo trước hạ hạng cho ${u.id} lỗi: ${safeErrorText(err)}`);
         }
       }
       if (users.length < PAGE) break;

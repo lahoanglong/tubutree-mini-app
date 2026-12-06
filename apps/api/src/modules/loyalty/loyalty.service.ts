@@ -1,3 +1,4 @@
+import { safeErrorText } from '../../common/prisma-log-safe';
 import {
   BadRequestException,
   ConflictException,
@@ -505,7 +506,7 @@ export class LoyaltyService {
       if (users.length === 0) break;
       cursor = users[users.length - 1]!.id;
       for (const u of users) {
-        await this.recalcTier(u.id, tiers).catch((e) => this.logger.error(`recalcTier lỗi user=${u.id}: ${(e as Error).message}`));
+        await this.recalcTier(u.id, tiers).catch((e) => this.logger.error(`recalcTier lỗi user=${u.id}: ${safeErrorText(e)}`));
         processed++;
       }
       if (users.length < LoyaltyService.RECALC_PAGE) break;

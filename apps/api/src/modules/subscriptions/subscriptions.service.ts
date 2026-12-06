@@ -1,3 +1,4 @@
+import { safeErrorText } from '../../common/prisma-log-safe';
 import { BadRequestException, ConflictException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { Cron } from '@nestjs/schedule';
 import type { Order, Prisma } from '@prisma/client';
@@ -833,21 +834,21 @@ export class SubscriptionsService {
             claim = await this.claimDue(sub, claimBase);
           } catch (err) {
             // Chờ khoá quá hạn tx (khách đang giữ dòng gói), DB chập chờn: bỏ gói này đêm nay, các gói sau vẫn chạy.
-            this.logger.error(`Subscription ${sub.id} claim lỗi: ${err instanceof Error ? err.message : err}`);
+            this.logger.error(`Subscription ${sub.id} claim lỗi: ${safeErrorText(err)}`);
             continue;
           }
           if (!claim) continue; // instance khác đã claim, hoặc khách vừa đổi lịch/trạng thái
           try {
             if (await this.runCycle(claim.sub, sub.nextRunAt, claim.nextRunAt, claimBase)) created++;
           } catch (err) {
-            this.logger.error(`Subscription ${sub.id} lỗi: ${err instanceof Error ? err.message : err}`);
+            this.logger.error(`Subscription ${sub.id} lỗi: ${safeErrorText(err)}`);
           }
         }
         if (due.length < DUE_PAGE_SIZE) break;
       }
       if (created) this.logger.log(`Subscription orders created: ${created}`);
     } catch (err) {
-      this.logger.error(`processDue lỗi: ${err instanceof Error ? err.message : err}`);
+      this.logger.error(`processDue lỗi: ${safeErrorText(err)}`);
     }
   }
 
@@ -921,7 +922,7 @@ export class SubscriptionsService {
       }
       // Lỗi còn lại (P2034, DB chập chờn...): tx đã rollback nên không có đơn dở — trừ khi đơn kỳ này đã ghi xong và lỗi
       // đến sau đó, khi đó không thử lại kẻo đẻ đơn thứ hai.
-      this.logger.error(`Subscription ${sub.id} lỗi: ${err instanceof Error ? err.message : err}`);
+      this.logger.error(`Subscription ${sub.id} lỗi: ${safeErrorText(err)}`);
       const written = await this.prisma.order.findUnique({
         where: { idempotencyKey: `subscription:${sub.id}:${cycleAt.toISOString()}` },
         select: { id: true },
@@ -1143,7 +1144,7 @@ export class SubscriptionsService {
     await this.pancakeOrder
       .enqueuePush(order.id)
       .catch((err) =>
-        this.logger.error(`Xếp hàng đẩy Pancake lỗi cho đơn ${order.code}: ${err instanceof Error ? err.message : err}`),
+        this.logger.error(`Xếp hàng đẩy Pancake lỗi cho đơn ${order.code}: ${safeErrorText(err)}`),
       );
     if (order.status === 'PENDING_PAYMENT') {
       const hours = await this.pendingPaymentTtlHours();

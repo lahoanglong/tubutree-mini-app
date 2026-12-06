@@ -1,3 +1,4 @@
+import { safeErrorText } from '../../common/prisma-log-safe';
 import { createHash } from 'node:crypto';
 import type { Logger } from '@nestjs/common';
 import type { PrismaClient } from '@prisma/client';
@@ -115,7 +116,7 @@ export async function sendReferralNotices(ctx: ReferralNotifyContext, notices: r
       await ctx.notifications.notify(n.referrerId, templateCode, data, { dedupeKey: referralDedupeKey(n.key) });
     } catch (err) {
       failed += 1;
-      ctx.logger.warn(`Chưa báo được người mời ${n.referrerId} về ${n.kind} (${n.key}): ${err instanceof Error ? err.message : String(err)}`);
+      ctx.logger.warn(`Chưa báo được người mời ${n.referrerId} về ${n.kind} (${n.key}): ${safeErrorText(err)}`);
     }
   }
   return failed;

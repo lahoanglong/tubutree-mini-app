@@ -1,3 +1,4 @@
+import { safeErrorText } from '../../common/prisma-log-safe';
 import { Inject, Injectable, Logger, Optional } from '@nestjs/common';
 import { znsTemplateData } from './notification-variables';
 import { InjectQueue } from '@nestjs/bullmq';
@@ -322,7 +323,7 @@ export class NotificationsService {
       return 'SENT';
     } catch (err) {
       const what = `${templateCode} cho ${userId}${context ? ` (${context})` : ''}`;
-      const reason = err instanceof Error ? err.message : String(err);
+      const reason = safeErrorText(err);
       const queue = this.inAppRetryQueue;
       if (queue) {
         const job: InAppRetryJobData = {
@@ -339,7 +340,7 @@ export class NotificationsService {
           return 'QUEUED';
         } catch (queueErr) {
           this.logger.error(
-            `Gửi tin ${what} lỗi: ${reason}; xếp hàng thử lại cũng lỗi: ${queueErr instanceof Error ? queueErr.message : String(queueErr)}`,
+            `Gửi tin ${what} lỗi: ${reason}; xếp hàng thử lại cũng lỗi: ${safeErrorText(queueErr)}`,
           );
           captureServerError(err);
           return 'LOST';
@@ -368,7 +369,7 @@ export class NotificationsService {
       return true;
     } catch (err) {
       this.logger.error(
-        `Gửi tin ${templateCode} cho ${userId}${context ? ` (${context})` : ''} lỗi: ${err instanceof Error ? err.message : String(err)}`,
+        `Gửi tin ${templateCode} cho ${userId}${context ? ` (${context})` : ''} lỗi: ${safeErrorText(err)}`,
       );
       captureServerError(err);
       return false;
@@ -471,7 +472,7 @@ export class NotificationsService {
         `${QUEUE_NOTIFICATIONS} ${log.id}`,
       );
     } catch (err) {
-      const reason = `Không xếp được hàng đợi gửi ZNS: ${err instanceof Error ? err.message : String(err)}`;
+      const reason = `Không xếp được hàng đợi gửi ZNS: ${safeErrorText(err)}`;
       this.logger.error(`${reason} (log ${log.id})`);
       // Chỉ đóng log còn PENDING: job vào Redis trước khi báo lỗi quá hạn có thể đã được worker nhận (deliverZns đổi PENDING thành
       // RETRYING trước khi gọi Zalo), đã gửi (SENT) hoặc đang thử lại; đóng đè lên đó rồi nhả khoá sẽ làm đêm sau gửi đôi.
@@ -583,7 +584,7 @@ export class NotificationsService {
       try {
         await withQueueTimeout(queue.remove(`zns-${preempted.id}`), `${QUEUE_NOTIFICATIONS} remove ${preempted.id}`);
       } catch (err) {
-        this.logger.warn(`Không gỡ được job ZNS ${preempted.id} đã nhường lượt cho ${byTemplate}: ${err instanceof Error ? err.message : String(err)}`);
+        this.logger.warn(`Không gỡ được job ZNS ${preempted.id} đã nhường lượt cho ${byTemplate}: ${safeErrorText(err)}`);
       }
     }
     const delivery = notificationDelivery(preempted.templateCode);
@@ -596,7 +597,7 @@ export class NotificationsService {
         UPDATE "notification_proactive_counters" SET "count" = "count" - 1
          WHERE "userId" = ${userId} AND "dayKey" = ${dayKey}::date AND "count" > 0`;
     } catch (err) {
-      this.logger.warn(`Không trả được lượt tin chủ động của ${userId} ngày ${dayKey}: ${err instanceof Error ? err.message : String(err)}`);
+      this.logger.warn(`Không trả được lượt tin chủ động của ${userId} ngày ${dayKey}: ${safeErrorText(err)}`);
     }
   }
 
@@ -648,14 +649,14 @@ export class NotificationsService {
       await this.markZnsSent(job.notificationLogId);
       return 'SENT';
     }
-    const error = znsFailureText(result);
+    const failureText = znsFailureText(result);
     const retrying = result.retryable && !finalAttempt;
     // Một câu UPDATE có điều kiện status <> 'SENT' (xem writeFailure): worker khác có thể đã ghi SENT cho log này trong lúc ta chờ Zalo.
     // Khi đó log đã đúng là "đã gửi": trả SENT (processor không ném nên BullMQ không thử lại), không đè FAILED/RETRYING và không nhả khoá.
-    if ((await this.writeFailure(job.notificationLogId, retrying ? 'RETRYING' : 'FAILED', error)) === 0) {
+    if ((await this.writeFailure(job.notificationLogId, retrying ? 'RETRYING' : 'FAILED', failureText)) === 0) {
       const now = await this.prisma.notificationLog.findUnique({ where, select: { status: true } });
       if (now?.status === 'SENT') {
-        this.logger.warn(`ZNS log ${job.notificationLogId} đã SENT bởi lượt khác; kết quả lỗi của lượt này bị bỏ qua: ${error}`);
+        this.logger.warn(`ZNS log ${job.notificationLogId} đã SENT bởi lượt khác; kết quả lỗi của lượt này bị bỏ qua: ${failureText}`);
         return 'SENT';
       }
       // Lượt RETRYING muộn gặp log đã đóng FAILED (sự kiện failed/cron, đã nhả khoá): không còn gì để thử lại, đừng tốn lượt của BullMQ.
@@ -840,7 +841,7 @@ export class NotificationsService {
         return;
       } catch (err) {
         if (attempt >= delays.length) {
-          this.logger.error(`ZNS log ${logId} đã gửi thành công nhưng ghi SENT lỗi sau ${attempt + 1} lần: ${err instanceof Error ? err.message : err}`);
+          this.logger.error(`ZNS log ${logId} đã gửi thành công nhưng ghi SENT lỗi sau ${attempt + 1} lần: ${safeErrorText(err)}`);
           return;
         }
         await new Promise((resolve) => setTimeout(resolve, delays[attempt]));

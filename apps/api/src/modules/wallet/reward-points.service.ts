@@ -1,3 +1,4 @@
+import { safeErrorText } from '../../common/prisma-log-safe';
 import { Injectable, InternalServerErrorException, Logger, Optional } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
@@ -333,7 +334,7 @@ export class RewardPointsService {
     // giao không phải chạy lại vì một dòng thống kê.
     if (outcome.status === 'BLOCKED') {
       await recordFirstOrderBlocked(this.prisma, orderId, outcome.reason, new Date()).catch((e: unknown) =>
-        this.logger.warn(`Không ghi được số đếm chặn thưởng đơn đầu cho đơn ${orderId}: ${e instanceof Error ? e.message : String(e)}`),
+        this.logger.warn(`Không ghi được số đếm chặn thưởng đơn đầu cho đơn ${orderId}: ${safeErrorText(e)}`),
       );
     }
     return outcome;

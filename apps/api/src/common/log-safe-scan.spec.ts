@@ -38,6 +38,21 @@ const FILES = [
   'merchant/merchant.service.ts',
   'groupbuy/groupbuy.service.ts',
   'dealer/dealer.service.ts',
+  'cashback/cashback.service.ts',
+  'loyalty/goodwill-credit.service.ts',
+  'loyalty/goodwill-notice.service.ts',
+  'loyalty/loyalty-expiry.service.ts',
+  'loyalty/loyalty.cron.ts',
+  'loyalty/loyalty.service.ts',
+  'loyalty/tier-drop-notice.service.ts',
+  'subscriptions/subscription-boxes.service.ts',
+  'subscriptions/subscription-upcoming.service.ts',
+  'subscriptions/subscriptions.service.ts',
+  'vouchers/vouchers.service.ts',
+  'wallet/referral-notice-reconcile.cron.ts',
+  'wallet/referral-notify.ts',
+  'wallet/reward-points.service.ts',
+  'waste-exchange/receiving/waste-confirm.service.ts',
 ];
 
 const RAW = [

@@ -1,3 +1,4 @@
+import { safeErrorText } from '../../common/prisma-log-safe';
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { Cron } from '@nestjs/schedule';
 import { CashbackStatus, Prisma } from '@prisma/client';
@@ -382,7 +383,7 @@ export class CashbackService {
         { template: 'OPS_HEALTH_ALERT', subject: `hoàn tiền sàn ${order} lệch`, data: () => ({ title: 'Hoàn tiền sàn ngoài báo khác quyết định', summary }) },
       );
     } catch (err) {
-      this.logger.error(`Báo lệch cashback ${row.id} lỗi: ${err instanceof Error ? err.message : err}`);
+      this.logger.error(`Báo lệch cashback ${row.id} lỗi: ${safeErrorText(err)}`);
     }
   }
 
@@ -476,7 +477,7 @@ export class CashbackService {
         if (settled === 'credited') {
           await this.notifications
             .notify(tx.userId, 'CASHBACK_PAID', { amount: reward.toLocaleString('vi-VN') })
-            .catch((err) => this.logger.error(`Notify CASHBACK_PAID lỗi: ${err instanceof Error ? err.message : err}`));
+            .catch((err) => this.logger.error(`Notify CASHBACK_PAID lỗi: ${safeErrorText(err)}`));
         }
       }
       if (due.length > 0) this.logger.log(`Settle ${due.length} cashback → Ví Tubu.`);
@@ -511,7 +512,7 @@ export class CashbackService {
           } catch (err) {
             failed++;
             this.logger.error(
-              `Reconcile ${provider.key} — đơn ${e.merchantOrderId} lỗi: ${err instanceof Error ? err.message : err}`,
+              `Reconcile ${provider.key} — đơn ${e.merchantOrderId} lỗi: ${safeErrorText(err)}`,
             );
           }
         }
@@ -521,7 +522,7 @@ export class CashbackService {
           );
         }
       } catch (err) {
-        this.logger.error(`Reconcile ${provider.key} lỗi: ${err instanceof Error ? err.message : err}`);
+        this.logger.error(`Reconcile ${provider.key} lỗi: ${safeErrorText(err)}`);
       }
     }
   }
