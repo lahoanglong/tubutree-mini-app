@@ -1,4 +1,4 @@
-import { safeErrorText, isPrismaError } from '../../common/prisma-log-safe';
+import { safeErrorStack, safeErrorText } from '../../common/prisma-log-safe';
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, Logger, NotFoundException, Optional, ServiceUnavailableException } from '@nestjs/common';
 import { createHash } from 'node:crypto';
 import { Prisma } from '@prisma/client';
@@ -1932,7 +1932,7 @@ export class DealerService {
         }
         // Lỗi của một đại lý không được chặn các đại lý sau trong cùng lượt; đại lý lỗi chạy tay lại được vì chưa có dòng thưởng.
         failed += 1;
-        this.logger.error(`Trả thưởng quý ${quarter} lỗi cho đại lý ${d.id}: ${safeErrorText(err)}`, err instanceof Error && !isPrismaError(err) ? err.stack : undefined);
+        this.logger.error(`Trả thưởng quý ${quarter} lỗi cho đại lý ${d.id}: ${safeErrorText(err)}`, safeErrorStack(err));
         continue;
       }
       if (!outcome) continue;
@@ -2104,7 +2104,7 @@ export class DealerService {
           // sau hạn: quý đó không còn được quét nữa nên phải chạy tay hoặc đối soát.
           failed += 1;
           const after = pastExpiry ? ' Đã hết cửa sổ trả bù: cần chạy tay hoặc đối soát.' : '';
-          this.logger.error(`Trả bù thưởng ${period.key} lỗi cho đại lý ${d.id}: ${safeErrorText(err)}.${after}`, err instanceof Error && !isPrismaError(err) ? err.stack : undefined);
+          this.logger.error(`Trả bù thưởng ${period.key} lỗi cho đại lý ${d.id}: ${safeErrorText(err)}.${after}`, safeErrorStack(err));
           continue;
         }
         if (!outcome) continue;

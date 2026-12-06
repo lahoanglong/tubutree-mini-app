@@ -1,5 +1,5 @@
 import { Prisma } from '@prisma/client';
-import { describeRejection, isPrismaError, safeErrorText, safePrismaLogText, safePrismaMessage } from './prisma-log-safe';
+import { describeRejection, isPrismaError, safeErrorStack, safeErrorText, safePrismaLogText, safePrismaMessage } from './prisma-log-safe';
 
 const PHONE = '0912345678';
 
@@ -64,5 +64,24 @@ describe('safeErrorText / describeRejection / isPrismaError', () => {
     const e = new Error('lỗi thường');
     expect(describeRejection(e)).toContain('lỗi thường');
     expect(describeRejection(42)).toBe('42');
+  });
+});
+
+describe('safeErrorStack (C-T4-RATCHET-2WAY 4): ngăn xếp cho tham số thứ hai của logger.error', () => {
+  it('lỗi Prisma: chỉ các dòng "at ..." (giữ frame để gỡ lỗi), KHÔNG có message mang giá trị cột', () => {
+    const err = new Prisma.PrismaClientValidationError(`Argument \`phone\`: ${PHONE}`, { clientVersion: 'test' });
+    err.stack = `PrismaClientValidationError: Argument \`phone\`: ${PHONE}\n    at DealerService.pay (/app/dist/dealer.js:1:1)\n    at runCron (/app/dist/cron.js:2:2)`;
+    const out = safeErrorStack(err)!;
+    expect(out).toContain('at DealerService.pay');
+    expect(out).toContain('at runCron');
+    expect(out).not.toContain(PHONE);
+    expect(out).not.toContain('PrismaClientValidationError');
+  });
+
+  it('lỗi thường: nguyên stack; giá trị không phải Error: undefined', () => {
+    const e = new Error('boom');
+    expect(safeErrorStack(e)).toBe(e.stack);
+    expect(safeErrorStack('chuỗi')).toBeUndefined();
+    expect(safeErrorStack(undefined)).toBeUndefined();
   });
 });
