@@ -327,7 +327,7 @@ describe('AdminCouponBatchService — nhân viên Marketing (D1-05)', () => {
     withUsers(prisma, [{ id: 's2', role: 'STAFF' }]);
     await svc.setActive('shopee', true, staff);
     expect((prisma.coupon as { updateMany: jest.Mock }).updateMany).toHaveBeenCalledWith({
-      where: { batch: 'SHOPEE', NOT: { isActive: false, updatedById: { in: [] } } },
+      where: { batch: 'SHOPEE', isActive: false, OR: [{ updatedById: null }, { updatedById: { notIn: [] } }] },
       data: { isActive: true, updatedById: 's1' },
     });
   });
@@ -380,18 +380,26 @@ describe('AdminCouponBatchService — nhân viên Marketing (D1-05)', () => {
       findMany.mockResolvedValueOnce([batchRow({ updatedById: 's1' })]);
       usersById(prisma, { s2: 'STAFF', s1: 'STAFF' });
       await svc.setActive('shopee', true, staff);
-      expect(updateMany(prisma)).toHaveBeenCalledWith({ where: { batch: 'SHOPEE', NOT: { isActive: false, updatedById: { in: [] } } }, data: { isActive: true, updatedById: 's1' } });
+      expect(updateMany(prisma)).toHaveBeenCalledWith({ where: { batch: 'SHOPEE', isActive: false, OR: [{ updatedById: null }, { updatedById: { notIn: [] } }] }, data: { isActive: true, updatedById: 's1' } });
     });
 
-    it('R10-LOWS-POST: nhân viên bật lô chỉ loại mã ĐANG TẮT do ADMIN sửa cuối; mã đang bật mà ADMIN sửa cuối không bị loại khỏi where', async () => {
+    it('R10-LOWS-POST-FIX: nhân viên bật lô chỉ ghi mã ĐANG TẮT, bỏ mã tắt do ADMIN sửa cuối; vế updatedById rỗng viết rõ (NOT IN với NULL làm rơi mã)', async () => {
       const { svc, prisma, findMany } = make();
-      findMany.mockResolvedValueOnce([batchRow({ isActive: true, updatedById: 'a1' })]);
+      findMany.mockResolvedValueOnce([batchRow({ isActive: false, updatedById: null }), batchRow({ isActive: true, updatedById: 'a1' })]);
       usersById(prisma, { s2: 'STAFF', a1: 'ADMIN' });
       await svc.setActive('shopee', true, staff);
       expect(updateMany(prisma)).toHaveBeenCalledWith({
-        where: { batch: 'SHOPEE', NOT: { isActive: false, updatedById: { in: ['a1'] } } },
+        where: { batch: 'SHOPEE', isActive: false, OR: [{ updatedById: null }, { updatedById: { notIn: ['a1'] } }] },
         data: { isActive: true, updatedById: 's1' },
       });
+    });
+
+    it('R10-LOWS-POST-FIX: lô đã bật hết (kể cả mã do ADMIN sửa cuối): nhân viên bật lại trả updated 0, không ghi, không báo lỗi giả 409', async () => {
+      const { svc, prisma, findMany } = make();
+      findMany.mockResolvedValueOnce([batchRow({ isActive: true, updatedById: 'a1' })]);
+      usersById(prisma, { s2: 'STAFF', a1: 'ADMIN' });
+      await expect(svc.setActive('shopee', true, staff)).resolves.toEqual({ batch: 'SHOPEE', updated: 0 });
+      expect(updateMany(prisma)).not.toHaveBeenCalled();
     });
 
     it('updatedById null: như hiện nay, bật được', async () => {
@@ -417,7 +425,7 @@ describe('AdminCouponBatchService — nhân viên Marketing (D1-05)', () => {
       usersById(prisma, { s2: 'STAFF', a1: 'ADMIN' });
       updateMany(prisma).mockResolvedValueOnce({ count: 0 });
       await expect(svc.setActive('shopee', true, staff)).rejects.toBeInstanceOf(ConflictException);
-      expect(updateMany(prisma)).toHaveBeenLastCalledWith({ where: { batch: 'SHOPEE', NOT: { isActive: false, updatedById: { in: ['a1'] } } }, data: { isActive: true, updatedById: 's1' } });
+      expect(updateMany(prisma)).toHaveBeenLastCalledWith({ where: { batch: 'SHOPEE', isActive: false, OR: [{ updatedById: null }, { updatedById: { notIn: ['a1'] } }] }, data: { isActive: true, updatedById: 's1' } });
     });
 
     it('nhân viên TẮT lô đang bật mà ADMIN từng sửa: vẫn được', async () => {
