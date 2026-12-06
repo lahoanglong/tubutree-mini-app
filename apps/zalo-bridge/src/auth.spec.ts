@@ -17,6 +17,14 @@ describe('isAuthorized', () => {
     expect(isAuthorized(`Bearer ${secret}x`, secret)).toBe(false);
     expect(isAuthorized('Bearer ', secret)).toBe(false);
   });
+  it('secret rỗng không mở cổng: "Bearer " (token rỗng) và token bất kỳ đều false', () => {
+    expect(isAuthorized('Bearer ', '')).toBe(false);
+    expect(isAuthorized('Bearer x', '')).toBe(false);
+    expect(isAuthorized(`Bearer ${secret}`, '')).toBe(false);
+  });
+  it('token rỗng với secret có thật: false', () => {
+    expect(isAuthorized('Bearer ', secret)).toBe(false);
+  });
   it('không có tiền tố Bearer thì false', () => {
     expect(isAuthorized(secret, secret)).toBe(false);
   });

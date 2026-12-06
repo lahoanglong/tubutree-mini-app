@@ -7,5 +7,8 @@ function digest(s: string): Buffer {
 
 export function isAuthorized(header: string | undefined, secret: string): boolean {
   if (!header || !header.startsWith('Bearer ')) return false;
-  return timingSafeEqual(digest(header.slice(7)), digest(secret));
+  const given = header.slice(7);
+  // Secret chưa đặt hoặc token rỗng không bao giờ khớp: cùng luật safeEqualStrings của API (env.ts chặn thêm lúc khởi động).
+  if (given.length === 0 || secret.length === 0) return false;
+  return timingSafeEqual(digest(given), digest(secret));
 }
