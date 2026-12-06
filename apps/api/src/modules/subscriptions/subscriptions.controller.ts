@@ -1,5 +1,5 @@
 import { Body, Controller, Get, Param, Patch, Post, Query } from '@nestjs/common';
-import { IsIn, IsInt, IsISO8601, IsOptional, IsString, Matches, Max, Min } from 'class-validator';
+import { IsIn, IsInt, IsISO8601, IsOptional, IsString, Matches, Max, MaxLength, Min } from 'class-validator';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { CursorPageQuery } from '../../common/cursor-page-query.dto';
 import { clampTake } from '../../common/pagination';
@@ -12,8 +12,8 @@ import {
 } from './subscriptions.service';
 import { OptionalNotNull } from '../../common/decorators/optional-not-null.decorator';
 
-class CreateSubDto {
-  @IsString() variationId!: string;
+export class CreateSubDto {
+  @IsString() @MaxLength(64) variationId!: string;
   @IsInt() @Min(1) @Max(MAX_SUBSCRIPTION_QUANTITY) quantity!: number;
   @IsIn(SUBSCRIPTION_INTERVAL_WEEKS) intervalWeeks!: number;
   @IsString() addressId!: string;

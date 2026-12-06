@@ -1,7 +1,7 @@
 import { Body, Controller, Delete, Get, Param, Patch, Post, Query, Res, StreamableFile } from '@nestjs/common';
 import { Throttle } from '@nestjs/throttler';
 import type { Response } from 'express';
-import { IsArray, IsBoolean, IsIn, IsInt, IsNotEmpty, IsOptional, IsString, Matches, Max, MaxLength, Min } from 'class-validator';
+import { ArrayMaxSize, IsArray, IsBoolean, IsIn, IsInt, IsNotEmpty, IsOptional, IsString, Matches, Max, MaxLength, Min } from 'class-validator';
 import { Type } from 'class-transformer';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { Public } from '../../common/decorators/public.decorator';
@@ -41,7 +41,7 @@ export class UpdateStorefrontDto {
   @OptionalNotNull() @Trim() @IsString() @MaxLength(200) warehousePhone?: string;
 }
 class PublishDto { @IsBoolean() isPublished!: boolean; }
-class ApplyTemplateDto { @IsString() categoryId!: string; }
+export class ApplyTemplateDto { @IsString() @MaxLength(64) categoryId!: string; }
 class CreateCollectionDto {
   @Trim() @IsString() @MaxLength(80) title!: string;
   @IsOptional() @IsIn(['NORMAL', 'COMBO']) kind?: 'NORMAL' | 'COMBO';
@@ -53,9 +53,9 @@ class UpdateCollectionDto {
   @OptionalNotNull() @IsIn(['GRID', 'CAROUSEL', 'STACK']) layout?: 'GRID' | 'CAROUSEL' | 'STACK';
   @OptionalNotNull() @IsInt() @Min(0) @Max(100) comboDiscountPct?: number;
 }
-class AddItemDto {
-  @IsString() productId!: string;
-  @IsOptional() @IsString() variationId?: string;
+export class AddItemDto {
+  @IsString() @MaxLength(64) productId!: string;
+  @IsOptional() @IsString() @MaxLength(64) variationId?: string;
   @IsOptional() @Trim() @IsString() @MaxLength(200) note?: string;
 }
 class UpdateItemDto {
@@ -63,7 +63,7 @@ class UpdateItemDto {
   @OptionalNotNull() @IsBoolean() isPinned?: boolean;
   @OptionalNotNull() @IsBoolean() isHidden?: boolean;
 }
-class ReorderDto { @IsArray() @IsString({ each: true }) orderedIds!: string[]; }
+export class ReorderDto { @IsArray() @ArrayMaxSize(200) @IsString({ each: true }) @MaxLength(64, { each: true }) orderedIds!: string[]; }
 export class PickerQuery {
   @IsOptional() @Trim() @IsString() search?: string;
   @IsOptional() @Type(() => Number) @IsInt() @Min(1) @Max(MAX_PAGE, { message: PAGE_TOO_DEEP_MSG }) page?: number;

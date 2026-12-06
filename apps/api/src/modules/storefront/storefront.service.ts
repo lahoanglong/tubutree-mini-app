@@ -44,6 +44,24 @@ export function buyerHiddenReason(item: {
   return null;
 }
 
+const ITEM_VIEW_INCLUDE = {
+  product: {
+    select: {
+      id: true,
+      name: true,
+      slug: true,
+      thumbnail: true,
+      brand: true,
+      basePrice: true,
+      salePrice: true,
+      ratingAvg: true,
+      reviewCount: true,
+      isActive: true,
+      affiliateBlocked: true,
+    },
+  },
+} as const;
+
 @Injectable()
 export class StorefrontService {
   constructor(
@@ -655,29 +673,16 @@ export class StorefrontService {
       return await this.prisma.$transaction(
         async (tx) => {
           await lockCollection(tx, collectionId);
+          // Bấm "Thêm" hai lần: lệnh sau thấy dòng của lệnh trước (trong khoá) và trả đúng dòng đó, không tạo dòng thứ hai cho cùng món.
+          const existing = await tx.storefrontItem.findFirst({ where: { collectionId, productId: dto.productId, variationId: dto.variationId ?? null }, include: ITEM_VIEW_INCLUDE });
+          if (existing) return existing;
           const count = await tx.storefrontItem.count({ where: { collectionId } });
           if (count >= MAX_ITEMS_PER_COLLECTION) {
             throw new BadRequestException(`Mỗi bộ sưu tập chỉ được thêm tối đa ${MAX_ITEMS_PER_COLLECTION} sản phẩm.`);
           }
           return tx.storefrontItem.create({
             data: { collectionId, productId: dto.productId, variationId: dto.variationId ?? null, note: dto.note ?? null, sortOrder: await nextSortOrder(tx, collectionId) },
-            include: {
-              product: {
-                select: {
-                  id: true,
-                  name: true,
-                  slug: true,
-                  thumbnail: true,
-                  brand: true,
-                  basePrice: true,
-                  salePrice: true,
-                  ratingAvg: true,
-                  reviewCount: true,
-                  isActive: true,
-                  affiliateBlocked: true,
-                },
-              },
-            },
+            include: ITEM_VIEW_INCLUDE,
           });
         },
       );

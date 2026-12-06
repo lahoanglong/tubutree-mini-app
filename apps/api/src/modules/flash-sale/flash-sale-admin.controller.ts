@@ -29,8 +29,8 @@ export class UpdateSaleDto {
   @OptionalNotNull() @IsDateString() @IsZonedDateString() endAt?: string;
   @OptionalNotNull() @IsBoolean() isActive?: boolean;
 }
-class AddItemDto {
-  @IsString() variationId!: string;
+export class AddItemDto {
+  @IsString() @MaxLength(64) variationId!: string;
   @IsInt() @Min(1) flashPrice!: number;
   @IsInt() @Min(1) quota!: number;
   @IsOptional() @IsInt() @Min(1) perUserLimit?: number;

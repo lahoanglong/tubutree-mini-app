@@ -29,8 +29,8 @@ export class ClaimRewardDto {
   @IsOptional() @Trim() @IsString() @MaxLength(500) note?: string;
 }
 
-class TemplateItemDto {
-  @IsString() variationId!: string;
+export class TemplateItemDto {
+  @IsString() @MaxLength(64) variationId!: string;
   @IsInt() @Min(1) quantity!: number;
 }
 /** Đặt lại đơn tháng trước: `quote` là dấu của bản xem trước (GET reorder-last-month) mà đại lý vừa thấy. */
