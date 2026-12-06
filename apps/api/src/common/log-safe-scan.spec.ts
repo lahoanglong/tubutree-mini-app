@@ -57,6 +57,13 @@ const FILES = [
   'integrations/gomdon/gomdon-reconcile.service.ts',
   'integrations/gomdon/gomdon-waste-pickup.service.ts',
   'integrations/gomdon/gomdon-alert.service.ts',
+  'integrations/pancake/geo.service.ts',
+  'integrations/pancake/pancake-events-reconcile.service.ts',
+  'integrations/pancake/pancake-order.service.ts',
+  'integrations/pancake/pancake-outbound.ts',
+  'integrations/pancake/pancake-webhook.controller.ts',
+  'integrations/pancake/pancake.client.ts',
+  'integrations/pancake/pancake.processor.ts',
 ];
 
 const RAW = [

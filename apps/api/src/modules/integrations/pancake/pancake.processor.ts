@@ -1,3 +1,4 @@
+import { safeErrorText } from '../../../common/prisma-log-safe';
 import { Processor, WorkerHost } from '@nestjs/bullmq';
 import { Logger, Optional } from '@nestjs/common';
 import type { Job } from 'bullmq';
@@ -221,7 +222,7 @@ export class PancakeProcessor extends WorkerHost {
         where: { id: event.id },
         data: {
           status: PANCAKE_EVENT_STATUS.FAILED,
-          error: err instanceof Error ? err.message : String(err),
+          error: safeErrorText(err),
         },
       });
       throw err; // BullMQ retry
@@ -317,7 +318,7 @@ export class PancakeProcessor extends WorkerHost {
     try {
       await this.reconcileTotal(data);
     } catch (err) {
-      this.logger.warn(`Không so được tổng tiền Pancake: ${err instanceof Error ? err.message : err}`);
+      this.logger.warn(`Không so được tổng tiền Pancake: ${safeErrorText(err)}`);
     }
   }
 
@@ -357,7 +358,7 @@ export class PancakeProcessor extends WorkerHost {
     try {
       await this.prisma.externalOrder.deleteMany({ where: { pancakeOrderId, source: 'UNKNOWN', claim: { is: null } } });
     } catch (err) {
-      this.logger.warn(`Không dọn được dòng đơn ngoài UNKNOWN của đơn Pancake #${pancakeOrderId}: ${err instanceof Error ? err.message : err}`);
+      this.logger.warn(`Không dọn được dòng đơn ngoài UNKNOWN của đơn Pancake #${pancakeOrderId}: ${safeErrorText(err)}`);
     }
   }
 
@@ -686,7 +687,7 @@ export class PancakeProcessor extends WorkerHost {
     try {
       await this.alerts.alert(order.code, reason, PANCAKE_ALERT_TEMPLATE);
     } catch (alertErr) {
-      this.logger.error(`Không báo được ADMIN khoản chờ Kế toán đối soát của đơn ${order.code}: ${alertErr instanceof Error ? alertErr.message : alertErr}`);
+      this.logger.error(`Không báo được ADMIN khoản chờ Kế toán đối soát của đơn ${order.code}: ${safeErrorText(alertErr)}`);
     }
   }
 
@@ -894,7 +895,7 @@ export class PancakeProcessor extends WorkerHost {
         missing: formatVnd(missing),
         total: formatVnd(order.total),
       })
-      .catch((err) => this.logger.warn(`Không báo được khách chuyển thiếu đơn ${order.code}: ${err instanceof Error ? err.message : err}`));
+      .catch((err) => this.logger.warn(`Không báo được khách chuyển thiếu đơn ${order.code}: ${safeErrorText(err)}`));
   }
 
   private async onShippingUpdated(data: Record<string, unknown>): Promise<void> {
@@ -1069,7 +1070,7 @@ export class PancakeProcessor extends WorkerHost {
           subject: `link hoá đơn VAT đơn ${order.code}`,
           data: () => ({ order_code: order.code, message }),
         },
-      ).catch((err) => this.logger.warn(`Không báo được admin về link hoá đơn đơn ${order.code}: ${err instanceof Error ? err.message : err}`));
+      ).catch((err) => this.logger.warn(`Không báo được admin về link hoá đơn đơn ${order.code}: ${safeErrorText(err)}`));
     }
     await this.notifications.notify(order.userId, 'INVOICE_ISSUED', { order_code: order.code }, notice);
   }

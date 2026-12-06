@@ -1,3 +1,4 @@
+import { safeErrorText } from '../../../common/prisma-log-safe';
 import { Injectable, Logger, ServiceUnavailableException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import axios, { isAxiosError, type AxiosInstance } from 'axios';
@@ -197,7 +198,7 @@ export class PancakeClient {
         shopTags = await this.fetchOrderTags();
         this.tagCache = { at: Date.now(), tags: shopTags };
       } catch (err) {
-        this.logger.warn(`Không đọc được thẻ đơn Pancake, đẩy đơn không kèm thẻ: ${err instanceof Error ? err.message : String(err)}`);
+        this.logger.warn(`Không đọc được thẻ đơn Pancake, đẩy đơn không kèm thẻ: ${safeErrorText(err)}`);
         return [];
       }
     }

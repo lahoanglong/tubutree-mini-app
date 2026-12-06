@@ -1,4 +1,5 @@
-import { extractPancakeOrderId, isPancakeCancelled, isPancakeHandedOver, pancakeOrderHasCode, pancakeOrderIdOf } from './pancake-outbound';
+import { Prisma } from '@prisma/client';
+import { extractPancakeOrderId, pancakeErrorText, isPancakeCancelled, isPancakeHandedOver, pancakeOrderHasCode, pancakeOrderIdOf } from './pancake-outbound';
 
 describe('extractPancakeOrderId', () => {
   it('phản hồi phẳng (Open API) hoặc bọc data (bản thật)', () => {
@@ -61,5 +62,18 @@ describe('isPancakeHandedOver / isPancakeCancelled — kiểu lạ', () => {
   it.each([[[6]], [[2]], [true], [{}], [''], [null], [undefined], [6.5], ['6.5'], ['abc'], [NaN]])('%j không phải mã trạng thái: cả hai đều false', (v) => {
     expect(isPancakeCancelled(v)).toBe(false);
     expect(isPancakeHandedOver(v)).toBe(false);
+  });
+});
+
+describe('pancakeErrorText (P-T4-486)', () => {
+  it('lỗi Prisma kèm giá trị cột (SĐT) → bản lưu DB/hiện admin chỉ có tóm tắt, không có giá trị', () => {
+    const err = new Prisma.PrismaClientValidationError('Invalid `prisma.order.update()` invocation: Argument `phone`: 0900123456 sai kiểu', { clientVersion: 'x' });
+    const out = pancakeErrorText(err);
+    expect(out).not.toContain('0900123456');
+    expect(out).toContain('fields=phone');
+  });
+  it('lỗi thường giữ message, cắt ở 300 ký tự', () => {
+    expect(pancakeErrorText(new Error('Pancake 500'))).toBe('Pancake 500');
+    expect(pancakeErrorText('x'.repeat(400))).toHaveLength(300);
   });
 });

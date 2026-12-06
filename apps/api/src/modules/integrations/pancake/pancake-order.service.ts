@@ -1,3 +1,4 @@
+import { safeErrorText } from '../../../common/prisma-log-safe';
 import { createHash } from 'node:crypto';
 import { BadRequestException, ConflictException, HttpException, Injectable, Logger, NotFoundException, Optional } from '@nestjs/common';
 import { InjectQueue } from '@nestjs/bullmq';
@@ -802,7 +803,7 @@ export class PancakeOrderService {
         } else if (err instanceof HttpException) {
           results.push({ id, ok: false, message: err.message });
         } else {
-          this.logger.error(`Đẩy lại hàng loạt: lỗi khi xếp lệnh đơn ${id}: ${err instanceof Error ? err.message : String(err)}`);
+          this.logger.error(`Đẩy lại hàng loạt: lỗi khi xếp lệnh đơn ${id}: ${safeErrorText(err)}`);
           results.push({ id, ok: false, message: `Đơn ${id}: lỗi hệ thống khi xếp lệnh, thử lại sau ít phút.` });
         }
       }
