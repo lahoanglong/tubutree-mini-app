@@ -43,6 +43,10 @@ export default function RecycleDonePage() {
     if (notDone) navigate(`/recycle/r/${id}`, { replace: true });
   }, [notDone, navigate, id]);
 
+  useEffect(() => {
+    if (phase === 'guest') navigate('/recycle', { replace: true });
+  }, [phase, navigate]);
+
   const shell = (content: ReactNode, subtitle?: string) => (
     <Page style={{ background: 'var(--color-bg-canvas)' }}>
       <PageHeader title="Kết quả đổi rác" subtitle={subtitle} />

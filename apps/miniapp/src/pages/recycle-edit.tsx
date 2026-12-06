@@ -42,6 +42,10 @@ export default function RecycleEditPage() {
   const cfg = usePublicConfig();
 
   const authed = phase === 'authenticated';
+
+  useEffect(() => {
+    if (phase === 'guest') navigate('/recycle', { replace: true });
+  }, [phase, navigate]);
   const q = useQuery({ queryKey: WASTE_QUERY_KEYS.request(id), queryFn: () => getWasteRequest(id), enabled: authed });
   const meQ = useQuery({ queryKey: WASTE_QUERY_KEYS.me, queryFn: getWasteMe, enabled: authed });
   const r = q.data;

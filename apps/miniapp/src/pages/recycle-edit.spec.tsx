@@ -80,6 +80,7 @@ async function itemRules(name: string): Promise<HTMLElement> {
 }
 
 beforeEach(() => {
+  mocks.auth.status = 'authenticated';
   vi.clearAllMocks();
   mocks.location.state = null;
   mocks.getWasteMe.mockResolvedValue(makeWasteMe());
@@ -327,5 +328,11 @@ describe('/recycle/r/:id/edit: Lưu bị máy chủ từ chối thì tải lại
     await waitFor(() => expect(errorToasts('Yêu cầu này không còn sửa được')).toHaveLength(1));
     await waitFor(() => expect(mocks.navigate).toHaveBeenCalledWith('/recycle/r/req-1', { replace: true }));
     expect(errorToasts('Yêu cầu này không còn sửa được')).toHaveLength(1);
+  });
+  it('khách chưa đăng nhập: về /recycle, không kẹt khung chờ', async () => {
+    mocks.auth.status = 'idle';
+    renderPage();
+    await waitFor(() => expect(mocks.navigate).toHaveBeenCalledWith('/recycle', { replace: true }));
+    expect(mocks.getWasteRequest).not.toHaveBeenCalled();
   });
 });

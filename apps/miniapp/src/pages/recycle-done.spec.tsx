@@ -68,6 +68,7 @@ const LINE = makeRequestDetail().lines[0] as WasteRequestLineDTO;
 const DONE = (over: Partial<WasteRequestDetailDTO> = {}) => makeRequestDetail({ status: 'COMPLETED', editable: false, cancellable: false, pointsAwarded: 4000, dropsAwarded: null, completedAt: '2026-10-18T03:00:00.000Z', lines: [{ ...LINE, receivedQty: 4, shortfallReason: 'DIRTY', pointsAwarded: 4000 }], ...over });
 
 beforeEach(() => {
+  mocks.auth.status = 'authenticated';
   vi.clearAllMocks();
   mocks.getWasteRequest.mockResolvedValue(DONE());
   mocks.getWasteMe.mockResolvedValue(makeWasteMe({ balance: { pointsBalance: 9000, pointsConvertedBalance: 5000, redeemablePoints: 14_000 } }));
@@ -182,5 +183,11 @@ describe('/recycle/done/:id (§4.7)', () => {
     await screen.findByText('Đã cộng 4.000 điểm');
     expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
     expect(findNestedInteractive(container).map(describeNested)).toEqual([]);
+  });
+  it('khách chưa đăng nhập: về /recycle, không kẹt khung chờ', async () => {
+    mocks.auth.status = 'idle';
+    renderPage();
+    await waitFor(() => expect(mocks.navigate).toHaveBeenCalledWith('/recycle', { replace: true }));
+    expect(mocks.getWasteRequest).not.toHaveBeenCalled();
   });
 });
