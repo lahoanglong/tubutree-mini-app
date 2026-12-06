@@ -107,19 +107,24 @@ export class ContentKitService {
     return this.prisma.productContentKit.findUnique({ where: { productId } });
   }
 
-  /** Admin: tạo/cập nhật content kit cho 1 sản phẩm. */
-  upsert(productId: string, dto: UpsertContentKitInput) {
-    const data = {
-      captions: dto.captions ?? [],
-      usps: dto.usps ?? [],
+  /**
+   * Admin: tạo/cập nhật content kit cho 1 sản phẩm. Cập nhật MỘT PHẦN: chỉ trường có trong body mới được ghi đè; trường không gửi giữ nguyên bản cũ,
+   * gửi `[]` tường minh mới xoá. Kit tạo mới thì trường không gửi là mảng rỗng. Sản phẩm không tồn tại thì 404 (không để lỗi khoá ngoại thành 500).
+   */
+  async upsert(productId: string, dto: UpsertContentKitInput) {
+    const product = await this.prisma.product.findUnique({ where: { id: productId }, select: { id: true } });
+    if (!product) throw new NotFoundException('Không tìm thấy sản phẩm.');
+    const patch = {
+      ...(dto.captions !== undefined ? { captions: dto.captions } : {}),
+      ...(dto.usps !== undefined ? { usps: dto.usps } : {}),
       // Lưu object thuần {q, a}: dto.faqs qua ValidationPipe là thể hiện lớp DTO.
-      faqs: (dto.faqs?.map((f) => ({ q: f.q, a: f.a })) as object | undefined) ?? undefined,
-      videoUrls: dto.videoUrls ?? [],
+      ...(dto.faqs !== undefined ? { faqs: dto.faqs.map((f) => ({ q: f.q, a: f.a })) as object } : {}),
+      ...(dto.videoUrls !== undefined ? { videoUrls: dto.videoUrls } : {}),
     };
     return this.prisma.productContentKit.upsert({
       where: { productId },
-      create: { productId, ...data },
-      update: data,
+      create: { productId, captions: [], usps: [], videoUrls: [], ...patch },
+      update: patch,
     });
   }
 }

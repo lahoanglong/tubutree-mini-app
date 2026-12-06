@@ -289,8 +289,9 @@ describe('ContentKitService.getForCtv', () => {
 });
 
 describe('ContentKitService.upsert (admin)', () => {
-  it('upsert với default mảng rỗng khi không truyền captions/usps/videoUrls', async () => {
+  it('trường KHÔNG gửi thì GIỮ nguyên: body rỗng không ghi trường nào lên bản cũ; tạo mới thì mảng rỗng', async () => {
     const prisma = makePrisma();
+    (prisma.product.findUnique as jest.Mock).mockResolvedValue({ id: 'p1' });
     (prisma as any).productContentKit.upsert.mockResolvedValue({ id: 'k1', productId: 'p1' });
 
     const svc = new ContentKitService(prisma, makeConfig());
@@ -298,14 +299,42 @@ describe('ContentKitService.upsert (admin)', () => {
 
     expect((prisma as any).productContentKit.upsert).toHaveBeenCalledWith({
       where: { productId: 'p1' },
-      create: { productId: 'p1', captions: [], usps: [], faqs: undefined, videoUrls: [] },
-      update: { captions: [], usps: [], faqs: undefined, videoUrls: [] },
+      create: { productId: 'p1', captions: [], usps: [], videoUrls: [] },
+      update: {},
     });
+  });
+
+  it('chỉ gửi faqs: chỉ faqs được ghi đè, bài mẫu, điểm bán hàng và video của kit cũ không bị xoá', async () => {
+    const prisma = makePrisma();
+    (prisma.product.findUnique as jest.Mock).mockResolvedValue({ id: 'p1' });
+    (prisma as any).productContentKit.upsert.mockResolvedValue({ id: 'k1' });
+    await new ContentKitService(prisma, makeConfig()).upsert('p1', { faqs: [{ q: 'Q', a: 'A' }] });
+    const arg = (prisma as any).productContentKit.upsert.mock.calls[0][0];
+    expect(arg.update).toEqual({ faqs: [{ q: 'Q', a: 'A' }] });
+    expect(arg.update).not.toHaveProperty('captions');
+    expect(arg.update).not.toHaveProperty('usps');
+    expect(arg.update).not.toHaveProperty('videoUrls');
+  });
+
+  it('gửi [] tường minh mới xoá trường đó; các trường không gửi vẫn giữ', async () => {
+    const prisma = makePrisma();
+    (prisma.product.findUnique as jest.Mock).mockResolvedValue({ id: 'p1' });
+    (prisma as any).productContentKit.upsert.mockResolvedValue({ id: 'k1' });
+    await new ContentKitService(prisma, makeConfig()).upsert('p1', { captions: [] });
+    expect((prisma as any).productContentKit.upsert.mock.calls[0][0].update).toEqual({ captions: [] });
+  });
+
+  it('productId lạ: 404 (NotFoundException), không ghi gì, không để lỗi khoá ngoại thành 500', async () => {
+    const prisma = makePrisma();
+    (prisma.product.findUnique as jest.Mock).mockResolvedValue(null);
+    await expect(new ContentKitService(prisma, makeConfig()).upsert('nope', { captions: ['x'] })).rejects.toBeInstanceOf(NotFoundException);
+    expect((prisma as any).productContentKit.upsert).not.toHaveBeenCalled();
   });
 
   it('upsert giữ nguyên dữ liệu truyền vào (captions/usps/faqs/videoUrls)', async () => {
     const prisma = makePrisma();
     (prisma as any).productContentKit.upsert.mockResolvedValue({ id: 'k1', productId: 'p1' });
+    (prisma.product.findUnique as jest.Mock).mockResolvedValue({ id: 'p1' });
     const dto = {
       captions: ['A', 'B'],
       usps: ['Sạch'],
@@ -348,6 +377,7 @@ describe('ContentKitService.upsert: faqs lưu dạng object thuần', () => {
       a = '2 ngày';
     }
     const prisma = makePrisma();
+    (prisma.product.findUnique as jest.Mock).mockResolvedValue({ id: 'p1' });
     (prisma as any).productContentKit.upsert.mockResolvedValue({ id: 'k1' });
     const svc = new ContentKitService(prisma, makeConfig());
     await svc.upsert('p1', { faqs: [new FaqDto()] });
