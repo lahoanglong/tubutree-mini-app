@@ -4,10 +4,17 @@ import { ImageRegistryStale } from '../catalog/image-registry-stale';
 import type { PrismaService } from '../../prisma/prisma.service';
 import type { OrderStatusService } from '../orders/order-status.service';
 
+/** nextSortOrder đọc _max(sortOrder): mock storefrontItem không khai aggregate thì suy từ count() (max = count - 1, rỗng thì null). */
+function withSortOrderAggregate(merged: Record<string, unknown>): void {
+  const item = merged.storefrontItem as { count?: (...a: unknown[]) => Promise<number>; aggregate?: unknown } | undefined;
+  if (item?.count && !item.aggregate) item.aggregate = jest.fn(async () => ({ _max: { sortOrder: ((await item.count!()) ?? 0) > 0 ? (await item.count!()) - 1 : null } }));
+}
+
 function makePrisma(overrides: Record<string, unknown> = {}): PrismaService {
   const merged: Record<string, unknown> = { $executeRaw: jest.fn().mockResolvedValue(0), ...overrides };
   // updateStore đổi định danh trong transaction: tx chính là prisma giả để các mock findFirst/update đặt sẵn vẫn dùng được.
   merged.user = { findFirst: jest.fn().mockResolvedValue(null), ...(overrides.user as object) };
+  withSortOrderAggregate(merged);
   merged.$transaction ??= jest.fn((arg: unknown) => (typeof arg === 'function' ? (arg as (tx: unknown) => unknown)(merged) : Promise.all(arg as unknown[])));
   return merged as unknown as PrismaService;
 }
@@ -566,7 +573,7 @@ describe('MerchantService', () => {
       const prisma = makePrisma({
         user: { findUniqueOrThrow: jest.fn().mockResolvedValue({ id: 'u1', role: 'DEALER' }) },
         storefront: { findFirst: jest.fn().mockResolvedValue(store) },
-        storefrontItem: { count: jest.fn(async () => { order.push('count'); return 0; }), create: jest.fn(async () => { order.push('create'); return {}; }) },
+        storefrontItem: { count: jest.fn(async () => { order.push('count'); return 0; }), aggregate: jest.fn(async () => { order.push('max'); return { _max: { sortOrder: null } }; }), create: jest.fn(async () => { order.push('create'); return {}; }) },
         product: { create: jest.fn().mockImplementation(({ data }) => ({ id: 'prod-new', ...data })) },
         $queryRaw: jest.fn().mockResolvedValue([{ type: 'MERCHANT', isPartner: true }]),
         $executeRaw: jest.fn(async () => { order.push('lock'); return 1; }),
@@ -574,7 +581,7 @@ describe('MerchantService', () => {
       });
       const svc = new MerchantService(prisma, orderStatus);
       await svc.createProduct('u1', { name: 'Trà', description: 'Mô tả đủ dài', basePrice: 120000, images: ['https://example.com/a.jpg'] });
-      expect(order.slice(-3)).toEqual(['lock', 'count', 'create']);
+      expect(order.slice(-4)).toEqual(['lock', 'count', 'max', 'create']);
     });
 
     it('tx gắn bộ lỗi: ghi cảnh báo, createProduct vẫn trả sản phẩm đã tạo (không ném)', async () => {

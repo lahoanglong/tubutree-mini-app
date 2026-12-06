@@ -16,7 +16,7 @@ import { decodeServedImage } from '../../common/served-image';
 import { cardPrices, pinnedCardPrices } from '../catalog/variation-order';
 import { publicDisplayName } from '../../common/mask-name';
 import { assertStorefrontImagesAllowed, isStorefrontImageKind, matchesStorefrontImageVersion, publicStorefrontImage } from './storefront-images';
-import { lockCollection } from './storefront-collection-lock';
+import { lockCollection, nextSortOrder } from './storefront-collection-lock';
 import { isStorefrontApprovalRequired, isStorefrontSubdomainEnabled, MAX_ITEMS_PER_COLLECTION, withSubdomainFlag } from './storefront-config';
 import { isStorefrontApproved, ownerStorefrontState, publicStorefrontWhere } from './storefront-visibility';
 import { assertCanPublish, isLostToTakeDown, PUBLISH_WHERE_NOT_TAKEN_DOWN, takenDownError } from './storefront-publish';
@@ -660,7 +660,7 @@ export class StorefrontService {
             throw new BadRequestException(`Mỗi bộ sưu tập chỉ được thêm tối đa ${MAX_ITEMS_PER_COLLECTION} sản phẩm.`);
           }
           return tx.storefrontItem.create({
-            data: { collectionId, productId: dto.productId, variationId: dto.variationId ?? null, note: dto.note ?? null, sortOrder: count },
+            data: { collectionId, productId: dto.productId, variationId: dto.variationId ?? null, note: dto.note ?? null, sortOrder: await nextSortOrder(tx, collectionId) },
             include: {
               product: {
                 select: {
@@ -699,25 +699,30 @@ export class StorefrontService {
   }
 
   async removeItem(userId: string, itemId: string) {
-    await this.assertOwnedItem(userId, itemId);
-    await this.prisma.storefrontItem.delete({ where: { id: itemId } });
+    const item = await this.assertOwnedItem(userId, itemId);
+    // Cùng khoá với thêm/sắp xếp: xoá giữa lúc lệnh khác đang đếm/đặt sortOrder làm kết quả lệch.
+    await this.prisma.$transaction(async (tx) => {
+      await lockCollection(tx, item.collectionId);
+      await tx.storefrontItem.deleteMany({ where: { id: itemId } });
+    });
     return { ok: true };
   }
 
   async reorderItems(userId: string, collectionId: string, orderedItemIds: string[]) {
     await this.assertOwnedCollection(userId, collectionId);
-    const owned = await this.prisma.storefrontItem.findMany({
-      where: { collectionId }, select: { id: true }, orderBy: { sortOrder: 'asc' },
+    // Đọc danh sách và ghi thứ tự cùng trong một giao dịch giữ khoá bộ sưu tập: món thêm/xoá giữa chừng không bị bỏ sót hay trùng sortOrder.
+    await this.prisma.$transaction(async (tx) => {
+      await lockCollection(tx, collectionId);
+      const owned = await tx.storefrontItem.findMany({ where: { collectionId }, select: { id: true }, orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }] });
+      const ownedIds = owned.map((i) => i.id);
+      const ownedSet = new Set(ownedIds);
+      const included = orderedItemIds.filter((id) => ownedSet.has(id));
+      const includedSet = new Set(included);
+      // Item sở hữu nhưng thiếu trong payload → nối cuối theo sortOrder cũ (tránh trùng sortOrder).
+      const remaining = ownedIds.filter((id) => !includedSet.has(id));
+      const finalOrder = [...included, ...remaining];
+      for (const [i, id] of finalOrder.entries()) await tx.storefrontItem.update({ where: { id }, data: { sortOrder: i } });
     });
-    const ownedIds = owned.map((i) => i.id);
-    const ownedSet = new Set(ownedIds);
-    const included = orderedItemIds.filter((id) => ownedSet.has(id));
-    const includedSet = new Set(included);
-    // Item sở hữu nhưng thiếu trong payload → nối cuối theo sortOrder cũ (tránh trùng sortOrder).
-    const remaining = ownedIds.filter((id) => !includedSet.has(id));
-    const finalOrder = [...included, ...remaining];
-    const ops = finalOrder.map((id, i) => this.prisma.storefrontItem.update({ where: { id }, data: { sortOrder: i } }));
-    await this.prisma.$transaction(ops);
     return { ok: true };
   }
 

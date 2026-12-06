@@ -8,3 +8,12 @@ import type { Prisma } from '@prisma/client';
 export async function lockCollection(tx: Pick<Prisma.TransactionClient, '$executeRaw'>, collectionId: string): Promise<void> {
   await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('resell-item'), hashtext(${collectionId}))`;
 }
+
+/**
+ * sortOrder kế tiếp của bộ sưu tập: max(sortOrder)+1 (bộ rỗng thì 0). Gọi SAU lockCollection. Không dùng count: xoá một món giữa bộ rồi thêm món mới
+ * làm count nhỏ hơn max và sortOrder trùng với món cuối.
+ */
+export async function nextSortOrder(tx: Pick<Prisma.TransactionClient, 'storefrontItem'>, collectionId: string): Promise<number> {
+  const agg = await tx.storefrontItem.aggregate({ where: { collectionId }, _max: { sortOrder: true } });
+  return (agg._max.sortOrder ?? -1) + 1;
+}

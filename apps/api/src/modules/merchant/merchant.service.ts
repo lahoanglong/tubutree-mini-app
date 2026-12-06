@@ -34,7 +34,7 @@ import { recordUserAdminEvent } from '../../common/user-admin-events';
 import { isLockBusy, LOCK_BUSY_MESSAGE, throwIfLockBusy } from '../../common/lock-busy';
 import { DEFAULT_STOREFRONT_SUBDOMAIN_ENABLED, isStorefrontSubdomainEnabled, MAX_ITEMS_PER_COLLECTION, withSubdomainFlag } from '../storefront/storefront-config';
 import { isPartnerOwnedProduct, partnerGoodsError } from '../cart/partner-goods';
-import { lockCollection } from '../storefront/storefront-collection-lock';
+import { lockCollection, nextSortOrder } from '../storefront/storefront-collection-lock';
 import { assertCanPublish, isLostToTakeDown, PUBLISH_WHERE_NOT_TAKEN_DOWN, takenDownError } from '../storefront/storefront-publish';
 import { ImageRegistryStale } from '../catalog/image-registry-stale';
 import { markCardPricesChanged } from '../catalog/card-price-signal';
@@ -703,7 +703,7 @@ export class MerchantService {
           await lockCollection(tx, defaultCollection.id);
           const count = await tx.storefrontItem.count({ where: { collectionId: defaultCollection.id } });
           if (count >= MAX_ITEMS_PER_COLLECTION) return;
-          await tx.storefrontItem.create({ data: { collectionId: defaultCollection.id, productId: product.id, sortOrder: count } });
+          await tx.storefrontItem.create({ data: { collectionId: defaultCollection.id, productId: product.id, sortOrder: await nextSortOrder(tx, defaultCollection.id) } });
         })
         .catch((e) => this.logger.warn(`Tự gắn sản phẩm đối tác ${product.id} vào bộ sưu tập lỗi (${e instanceof Error ? e.name : 'unknown'}; không in nội dung lỗi vì có thể mang giá trị cột).`));
     }
@@ -1035,7 +1035,7 @@ export class MerchantService {
       if (count >= MAX_ITEMS_PER_COLLECTION) {
         throw new BadRequestException(`Mỗi bộ sưu tập chỉ được thêm tối đa ${MAX_ITEMS_PER_COLLECTION} sản phẩm.`);
       }
-      return tx.storefrontItem.create({ data: { collectionId: targetColId, productId, sortOrder: count } });
+      return tx.storefrontItem.create({ data: { collectionId: targetColId, productId, sortOrder: await nextSortOrder(tx, targetColId) } });
     });
   }
 
