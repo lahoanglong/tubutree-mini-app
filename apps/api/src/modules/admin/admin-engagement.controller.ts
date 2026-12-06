@@ -45,7 +45,7 @@ export class AdminEngagementController {
   }
 
   @Patch('missions/:id')
-  updateMission(@Param('id') id: string, @Body() dto: UpdateMissionDto) {
-    return this.engagement.updateMission(id, dto);
+  updateMission(@CurrentUser('sub') adminId: string, @Param('id') id: string, @Body() dto: UpdateMissionDto) {
+    return this.engagement.updateMission(adminId, id, dto);
   }
 }
