@@ -20,6 +20,18 @@ describe('BridgeEventsController', () => {
     for (const h of [undefined, 'Bearer ', 'Bearer']) await expect(ctl.events(ev, h)).rejects.toBeInstanceOf(UnauthorizedException);
   });
 
+  it('Bearer phải đứng ĐẦU header: "x Bearer s3cret" hay "Basic Bearer s3cret" bị từ chối', async () => {
+    const { ctl, service } = make('s3cret');
+    for (const h of ['x Bearer s3cret', 'Basic Bearer s3cret', ' Bearer s3cret']) await expect(ctl.events(ev, h)).rejects.toBeInstanceOf(UnauthorizedException);
+    expect(service.handle).not.toHaveBeenCalled();
+  });
+
+  it('secret trống: Bearer có khoảng trắng hay chuỗi bất kỳ cũng không qua (không có chế độ mở)', async () => {
+    const { ctl, service } = make('');
+    for (const h of ['Bearer  ', 'Bearer x', 'Bearer ']) await expect(ctl.events(ev, h)).rejects.toBeInstanceOf(UnauthorizedException);
+    expect(service.handle).not.toHaveBeenCalled();
+  });
+
   it('Bearer đúng thì chuyển cho service', async () => {
     const { ctl, service } = make('s3cret');
     expect(await ctl.events(ev, 'Bearer s3cret')).toEqual({ ok: true });
