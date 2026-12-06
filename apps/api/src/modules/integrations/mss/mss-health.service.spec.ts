@@ -218,6 +218,25 @@ describe('MssHealthService', () => {
     expect(fetchImpl).toHaveBeenCalledTimes(2);
   });
 
+  it('kho Redis đọc/ghi lỗi: dò vẫn chạy bằng bộ nhớ, để lại dấu tối đa 1 dòng mỗi phút (không im lặng, không tràn log)', async () => {
+    const store = new MemoryStore();
+    store.get = async () => {
+      throw new Error('redis down');
+    };
+    store.set = async () => {
+      throw new Error('redis down');
+    };
+    const warn = Logger.prototype.warn as unknown as jest.Mock;
+    const { svc } = setup({ configs: { [MSS_FLAG_KEYS.orderStatus]: true }, store });
+    await svc.poll();
+    await svc.current();
+    await svc.current();
+    expect(warn.mock.calls.filter((c) => String(c[0]).includes('Kho trạng thái dò MSS'))).toHaveLength(1);
+    now += 61_000;
+    await svc.current();
+    expect(warn.mock.calls.filter((c) => String(c[0]).includes('Kho trạng thái dò MSS'))).toHaveLength(2);
+  });
+
   it('các lần dò đồng thời dùng chung một lời gọi', async () => {
     const { svc, fetchImpl } = setup({ configs: { [MSS_FLAG_KEYS.orderStatus]: true } });
     await Promise.all([svc.refresh(), svc.refresh(), svc.refresh()]);

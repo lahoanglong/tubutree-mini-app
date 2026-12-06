@@ -1,3 +1,4 @@
+import { Logger } from '@nestjs/common';
 import { LifecycleService } from './lifecycle.service';
 import type { PrismaService } from '../../prisma/prisma.service';
 import type { SystemConfigService } from '../system-config/system-config.service';
@@ -224,6 +225,17 @@ describe('LifecycleService.notifyWishlistPriceDrop (§6.14.10)', () => {
     const data = { product: 'Tinh dầu tràm', product_slug: 'tinh-dau-tram', product_id: 'p1', price_note: '' };
     expect(notify).toHaveBeenCalledWith('u1', 'PRICE_DROP_ALERT', data);
     expect(notify).toHaveBeenCalledWith('u2', 'PRICE_DROP_ALERT', data);
+  });
+
+  it('tra sản phẩm lỗi → vẫn báo như cũ nhưng có 1 dòng log cảnh báo (không còn nuốt im lặng)', async () => {
+    const warn = jest.spyOn(Logger.prototype, 'warn').mockImplementation();
+    const { svc, notify } = setupWishlist(['u1']);
+    (svc as unknown as { prisma: { product: { findUnique: jest.Mock } } }).prisma.product.findUnique.mockRejectedValue(new Error('db down'));
+    await svc.notifyWishlistPriceDrop('p1', 'Tinh dầu tràm');
+    expect(notify).toHaveBeenCalledTimes(1);
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect(String(warn.mock.calls[0]![0])).toContain('product=p1');
+    warn.mockRestore();
   });
 
   it('không tìm thấy slug → vẫn báo, chỉ thiếu product_slug', async () => {

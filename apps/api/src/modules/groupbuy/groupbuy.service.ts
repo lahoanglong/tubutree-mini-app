@@ -11,6 +11,7 @@ import { RESTRICTION_FACTS_SELECT, channelMssFactsSelect, channelProductWhere, i
 import { endOfVnDayAfterDays, formatVnDate, startOfVnDay } from '../../common/vn-time';
 import { publicImage } from '../../common/public-image';
 import { PUBLIC_VARIATION_WHERE } from '../catalog/price-hygiene';
+import { logAndSwallow } from '../../common/log-and-swallow';
 
 /** Số nhóm hết hạn xử lý mỗi lần quét (15 phút/lần): chặn một đợt tồn đọng làm cron chạy quá lâu; phần dư để lần quét sau. */
 const EXPIRE_BATCH = 200;
@@ -239,9 +240,13 @@ export class GroupBuyService {
     const members = await this.prisma.groupBuyMember.findMany({ where: { groupBuyId: group.id } });
     const terms = await this.couponTerms(group);
     // Tên và slug sản phẩm chỉ để điền tin: tra lỗi không được chặn việc cấp mã.
-    const product = await this.prisma.product
-      .findUnique({ where: { id: group.productId }, select: { name: true, slug: true } })
-      .catch(() => null);
+    const product = await logAndSwallow(
+      this.logger,
+      'Tra tên sản phẩm của nhóm mua chung',
+      `group=${group.id}, product=${group.productId}`,
+      this.prisma.product.findUnique({ where: { id: group.productId }, select: { name: true, slug: true } }),
+      null,
+    );
     let allGranted = true;
     for (const m of members) {
       let granted: { code: string; endAt: Date } | null = null;

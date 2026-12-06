@@ -10,6 +10,7 @@ import { isMssConfigured, MSS_REQUIRED_ENV_KEYS, type MssEnvStatus } from './mss
 import { MSS_SHARED_STORE, type MssCircuitSnapshot, type MssSharedStore } from './mss-circuit';
 import { MSS_FLAG_CAPABILITY, MSS_FLAG_KEYS, MSS_FLAGS, MssFlagsService, type MssCatalogSource, type MssFlag } from './mss-flags';
 import { MssClient, MssRequestError } from './mss.client';
+import { safeErrorText } from '../../../common/prisma-log-safe';
 
 /** Đọc `/health` của MSS 5 phút một lần, chỉ khi có ít nhất một cờ MSS bật và đủ biến (cờ tắt: không gọi MSS, chỉ ghi lượt bỏ qua vào cron_runs như mọi cron). */
 export const MSS_HEALTH_POLL_CRON = '0 */5 * * * *';
@@ -72,6 +73,15 @@ function parseState(raw: string | null): MssHealthState | null {
 @Injectable()
 export class MssHealthService {
   private readonly logger = new Logger(MssHealthService.name);
+  private storeWarnAt = 0;
+
+  /** Kho chia sẻ giữa các replica lỗi thì dùng bản trong bộ nhớ, nhưng phải để lại dấu: tối đa một dòng mỗi phút (current() được màn admin gọi liên tục). */
+  private warnStore(op: 'đọc' | 'ghi', err: unknown): void {
+    const now = Date.now();
+    if (now - this.storeWarnAt < 60_000) return;
+    this.storeWarnAt = now;
+    this.logger.warn(`Kho trạng thái dò MSS ${op} lỗi, dùng bản trong bộ nhớ: ${safeErrorText(err)}`);
+  }
   private last: MssHealthState | null = null;
   private lastAttemptAt = 0;
   private inflight: Promise<MssHealthState> | null = null;
@@ -122,7 +132,7 @@ export class MssHealthService {
     }
     this.last = state;
     if (this.store) {
-      await this.store.set(HEALTH_KEY, JSON.stringify(state), MSS_HEALTH_STALE_MS).catch(() => undefined);
+      await this.store.set(HEALTH_KEY, JSON.stringify(state), MSS_HEALTH_STALE_MS).catch((err: unknown) => this.warnStore('ghi', err));
     }
     return state;
   }
@@ -131,7 +141,7 @@ export class MssHealthService {
   async current(now = Date.now()): Promise<MssHealthState | null> {
     let best = this.last;
     if (this.store) {
-      const shared = parseState(await this.store.get(HEALTH_KEY).catch(() => null));
+      const shared = parseState(await this.store.get(HEALTH_KEY).catch((err: unknown) => (this.warnStore('đọc', err), null)));
       if (shared && (!best || Date.parse(shared.checkedAt) > Date.parse(best.checkedAt))) best = shared;
     }
     if (!best || now - Date.parse(best.checkedAt) > MSS_HEALTH_STALE_MS) return null;
