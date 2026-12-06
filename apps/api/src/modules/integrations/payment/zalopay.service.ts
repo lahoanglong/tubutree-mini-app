@@ -287,6 +287,12 @@ export class ZalopayService {
           ...(order.status === 'PENDING_PAYMENT' ? { status: 'CONFIRMED' } : {}),
         },
       });
+      // Như OrderStatusService.markPaid: lật trạng thái thì ghi lịch sử trong CÙNG transaction, để dòng thời gian của khách có mốc "Đã xác nhận".
+      if (r.count > 0 && order.status === 'PENDING_PAYMENT') {
+        await tx.orderStatusHistory.create({
+          data: { orderId: order.id, fromStatus: 'PENDING_PAYMENT', toStatus: 'CONFIRMED', actorType: 'SYSTEM', note: 'ZaloPay xác nhận thanh toán (UNPAID → PAID)' },
+        });
+      }
       if (r.count > 0 && attempt) {
         await tx.paymentAttempt.update({ where: { id: attempt.id }, data: { succeededAt: paidAt } });
       }

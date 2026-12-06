@@ -37,6 +37,7 @@ function withTx<T extends object>(prismaLike: T): T {
   const p = prismaLike as unknown as Record<string, unknown> & { orderCustomerRefund?: Record<string, unknown> };
   p.$transaction = jest.fn((cb: (tx: unknown) => unknown) => cb(prismaLike));
   p.$queryRaw ??= jest.fn().mockResolvedValue([{ '?column?': 1 }]);
+  p.orderStatusHistory ??= { create: jest.fn().mockResolvedValue({}) };
   if (p.orderCustomerRefund) p.orderCustomerRefund.findFirst ??= jest.fn().mockResolvedValue(null);
   return prismaLike;
 }
@@ -51,9 +52,11 @@ describe('ZalopayService.handleCallback (verify MAC §10.1)', () => {
     const updateMany = jest.fn().mockResolvedValue({ count: 1 });
     const findFirst = jest.fn().mockResolvedValue(order);
     const attemptFindUnique = jest.fn().mockResolvedValue(null);
+    const statusHistoryCreate = jest.fn().mockResolvedValue({});
     const prisma = withTx({
       order: { findFirst, update, updateMany },
       paymentAttempt: { findUnique: attemptFindUnique, create: jest.fn().mockResolvedValue({}) },
+      orderStatusHistory: { create: statusHistoryCreate },
     }) as unknown as PrismaService;
     const notify = jest.fn().mockResolvedValue(undefined);
     const notifications = { notify, notifySafe: notify } as unknown as NotificationsService;
@@ -61,7 +64,7 @@ describe('ZalopayService.handleCallback (verify MAC §10.1)', () => {
     // if(this.analytics) luôn no-op; giờ wiring thật để có assert flip⇒event có xảy ra.
     const analytics = { record: jest.fn().mockResolvedValue(undefined) };
     const svc = new ZalopayService(prisma, notifications, makeConfig(true) as never, undefined, analytics as never);
-    return { svc, update, updateMany, findFirst, notify, attemptFindUnique, prisma, analytics, ...over };
+    return { svc, update, updateMany, findFirst, notify, attemptFindUnique, prisma, analytics, statusHistoryCreate, ...over };
   }
 
   it('chưa cấu hình → return_code 2, không xử lý', async () => {
@@ -106,6 +109,25 @@ describe('ZalopayService.handleCallback (verify MAC §10.1)', () => {
     expect(eventArg.occurredAt).toEqual(call.data.paidAt);
   });
 
+  it('P-T2-516: lật PENDING_PAYMENT → CONFIRMED thì ghi MỘT dòng orderStatusHistory trong cùng transaction (dòng thời gian khách có mốc Đã xác nhận)', async () => {
+    const { svc, statusHistoryCreate } = setup();
+    const raw = JSON.stringify({ app_trans_id: '250101_TUBU1', amount: 250000 });
+    await svc.handleCallback(raw, sign(raw));
+    expect(statusHistoryCreate).toHaveBeenCalledTimes(1);
+    expect(statusHistoryCreate).toHaveBeenCalledWith({
+      data: expect.objectContaining({ orderId: 'o1', fromStatus: 'PENDING_PAYMENT', toStatus: 'CONFIRMED', actorType: 'SYSTEM', note: expect.stringContaining('ZaloPay') }),
+    });
+  });
+
+  it('P-T2-516: callback trùng (guard thua, count 0) KHÔNG ghi thêm dòng lịch sử', async () => {
+    const t = setup();
+    (t.updateMany as jest.Mock).mockResolvedValue({ count: 0 });
+    (t.prisma as unknown as { order: Record<string, unknown> }).order.findUnique = jest.fn().mockResolvedValue(null);
+    const raw = JSON.stringify({ app_trans_id: '250101_TUBU1', amount: 250000 });
+    await t.svc.handleCallback(raw, sign(raw));
+    expect(t.statusHistoryCreate).not.toHaveBeenCalled();
+  });
+
   it('MAC đúng nhưng đơn đã PAID → không xử lý lại (idempotent)', async () => {
     // Guard atomic where:{paymentStatus:'UNPAID'} không khớp đơn đã PAID → updateMany VẪN được
     // gọi (code không tự kiểm tra paymentStatus trước, để DB làm trọng tài) nhưng count:0 →
@@ -139,7 +161,7 @@ describe('ZalopayService.handleCallback (verify MAC §10.1)', () => {
     // gọi record(tx, ...) bên trong callback $transaction, không phải record(this.prisma, ...)
     // ngoài transaction (thứ mà nếu code xoá $transaction đi vẫn "trông giống" chạy được).
     const updateMany = jest.fn().mockResolvedValue({ count: 1 });
-    const txMarker = { order: { updateMany } };
+    const txMarker = { order: { updateMany }, orderStatusHistory: { create: jest.fn().mockResolvedValue({}) } };
     const $transaction = jest.fn((cb: (tx: unknown) => unknown) => cb(txMarker));
     const prisma = {
       order: { findFirst: jest.fn().mockResolvedValue(order), update: jest.fn() },

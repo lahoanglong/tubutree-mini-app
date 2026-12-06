@@ -41,6 +41,7 @@ function setup(attempts: Record<string, unknown>[], orderOver: Record<string, un
     paymentAttempt: { unique: [{ fields: ['appTransId'] }], relations: { order: { table: 'order', fk: 'orderId' } } },
     orderCustomerRefund: { unique: [{ fields: ['orderId', 'kind', 'refKey'] }] },
     analyticsEvent: {},
+    orderStatusHistory: {},
     user: {},
   });
   db.seed('order', [order(orderOver)]);
