@@ -1,0 +1,15 @@
+-- Danh sách hoa hồng của CTV (affiliate.service.ts listCommissions): WHERE affiliateUserId ORDER BY createdAt DESC, id DESC LIMIT n. Chỉ mục cũ
+-- (affiliateUserId, status) buộc sắp xếp lại toàn bộ hoa hồng của CTV; chỉ mục này đọc đúng n dòng đầu theo thứ tự.
+-- Một câu lệnh duy nhất trong tệp: CREATE INDEX CONCURRENTLY không chạy được trong khối giao dịch, nên không được thêm câu nào khác (kể cả SET LOCAL
+-- lock_timeout; muốn giới hạn chờ khoá thì đặt ở phiên psql chạy tay hoặc ở role chạy migrate).
+-- CONCURRENTLY không chặn ghi `commissions` (chỉ chặn DDL/VACUUM khác trên bảng này); dựng hai lượt quét bảng, thời gian tỉ lệ số dòng.
+-- Số đo trên DB tạm dữ liệu giả (docs/tubu-1212-hot-routes): 150.000 hoa hồng (200 CTV) dựng ~0,4 s, chỉ mục ~6 MB. CHƯA đo trên PROD; đếm trước:
+-- SELECT count(*) FROM commissions;
+-- Kiểm sau khi chạy (phải 0 dòng): SELECT indexrelid::regclass FROM pg_index WHERE NOT indisvalid;
+-- Nếu dựng dở rồi lỗi, Postgres để lại chỉ mục INVALID cùng tên và IF NOT EXISTS sẽ bỏ qua nó (vẫn tốn chi phí ghi, không dùng được):
+-- DROP INDEX CONCURRENTLY IF EXISTS "commissions_affiliateUserId_createdAt_id_idx"; rồi chạy lại (prisma migrate resolve --rolled-back trước nếu Prisma
+-- đã ghi migration là lỗi).
+-- Rollback (ngoài giao dịch, không chặn ghi): DROP INDEX CONCURRENTLY IF EXISTS "commissions_affiliateUserId_createdAt_id_idx"; và PHẢI gỡ dòng
+-- @@index([affiliateUserId, createdAt(sort: Desc), id(sort: Desc)]) của model Commission trong schema.prisma (hoặc thêm migration tạo lại chỉ mục),
+-- nếu không `prisma migrate diff` báo lệch giữa schema và DB.
+CREATE INDEX CONCURRENTLY IF NOT EXISTS "commissions_affiliateUserId_createdAt_id_idx" ON "commissions"("affiliateUserId", "createdAt" DESC, "id" DESC);
