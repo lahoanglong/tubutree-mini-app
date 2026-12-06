@@ -97,7 +97,9 @@ export class MssOrderEventFallback implements OnModuleDestroy {
           // Nhả phần việc để cron quét bù thử lại; khoá chống trùng mss:<eventId> của sendHeldZns giữ đúng một tin nếu lần này đã kịp gửi.
           await this.prisma.mssOrderEventOutbox
             .updateMany({ where: { id: row.id, fallbackAt: claimedAt, fallbackChannel: 'ZNS' }, data: { fallbackAt: null, fallbackChannel: null } })
-            .catch(() => undefined);
+            .catch((releaseErr: unknown) =>
+              this.logger.error(`Nhả phần việc đường lui đơn ${row.orderCode} (sự kiện ${row.eventId}) lỗi, cron quét có thể không thử lại: ${releaseErr instanceof Error ? releaseErr.message : String(releaseErr)}`),
+            );
           return null;
         }
       }
