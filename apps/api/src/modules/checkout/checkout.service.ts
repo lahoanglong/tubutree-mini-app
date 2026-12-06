@@ -1949,7 +1949,8 @@ export class CheckoutService {
         holdCfg,
       );
       return blocks.length === 0;
-    } catch {
+    } catch (err) {
+      this.logger.warn(`Kiểm tra giữ chỗ thu rác cho gợi ý gửi lại lỗi (khách ${userId}), thẻ không hứa miễn phí một chạm: ${err instanceof Error ? err.message : err}`);
       return false;
     }
   }

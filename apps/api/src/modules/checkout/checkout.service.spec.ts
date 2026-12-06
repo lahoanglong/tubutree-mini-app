@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { buyerFlashLimitKeys, flashLimitKeys } from '../flash-sale/flash-buyer-keys';
 import { join } from 'node:path';
-import { BadRequestException, ConflictException, ServiceUnavailableException } from '@nestjs/common';
+import { BadRequestException, ConflictException, Logger, ServiceUnavailableException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { CheckoutService } from './checkout.service';
 import { FlashQuotaLineError } from '../flash-sale/flash-sale.service';
@@ -3713,6 +3713,22 @@ describe('CheckoutService — đổi rác kèm đơn: miễn phí giao, số kg 
           withItems(prisma);
           const out = await svc.pickupOptions('u1', { addressId: 'addr1' } as never);
           expect(out.suggestion).toEqual({ ...SUGGESTION, oneTapReady: false });
+        }
+      });
+
+      it('kiểm tra giữ chỗ lỗi → oneTapReady false và LOG cảnh báo nêu khách + lỗi (không nuốt im)', async () => {
+        const warn = jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+        try {
+          const returnPackaging = { forAddress: jest.fn().mockResolvedValue(SUGGESTION) };
+          const { svc, prisma } = buildPickup({ returnPackaging, wasteHold: { evaluate: jest.fn().mockRejectedValue(new Error('hold db down')), validateAndHold: jest.fn() } });
+          withItems(prisma);
+          const out = await svc.pickupOptions('u1', { addressId: 'addr1' } as never);
+          expect(out.suggestion).toEqual({ ...SUGGESTION, oneTapReady: false });
+          const logged = warn.mock.calls.map((c) => String(c[0])).join('\n');
+          expect(logged).toContain('khách u1');
+          expect(logged).toContain('hold db down');
+        } finally {
+          warn.mockRestore();
         }
       });
 

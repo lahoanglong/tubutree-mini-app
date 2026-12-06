@@ -106,3 +106,52 @@ describe('MssOrderEventFallback: tắt ứng dụng', () => {
     expect(warn).not.toHaveBeenCalled();
   });
 });
+
+describe('MssOrderEventFallback: lỗi khi nhả phần việc sau ZNS lỗi để lại dấu vết (P-T-289 A6)', () => {
+  let logError: jest.SpyInstance;
+  beforeEach(() => {
+    logError = jest.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
+    for (const level of ['log', 'warn', 'debug'] as const) jest.spyOn(Logger.prototype, level).mockImplementation(() => undefined);
+  });
+  afterEach(() => jest.restoreAllMocks());
+
+  it('sendHeldZns ném lỗi rồi updateMany nhả cũng ném: run trả null, không throw, log có cả hai lỗi', async () => {
+    const row = {
+      id: 'row-1',
+      eventId: 'evt-1',
+      eventType: 'order.created',
+      recipientRole: 'buyer',
+      orderCode: 'TB1A2B',
+      status: 'RESULT_FAILED',
+      resultReason: null,
+      lastHttpStatus: null,
+      expiresAt: new Date(Date.now() + 3_600_000),
+      fallbackAt: null,
+      znsHeldTemplate: 'order_created',
+      znsHeldData: { znsTemplateId: 'tpl-1', data: { order_code: 'TB1A2B' } },
+      order: { userId: 'u1' },
+    };
+    let calls = 0;
+    const prisma = {
+      mssOrderEventOutbox: {
+        findUnique: jest.fn(async () => row),
+        // lần 1 là claim (thành công), lần 2 là nhả phần việc (DB lỗi)
+        updateMany: jest.fn(async () => {
+          calls += 1;
+          if (calls === 2) throw new Error('db chết lúc nhả');
+          return { count: 1 };
+        }),
+      },
+    } as unknown as PrismaService;
+    const notifications = { sendHeldZns: jest.fn().mockRejectedValue(new Error('ZNS 500')) } as unknown as NotificationsService;
+    const fallback = new MssOrderEventFallback(prisma, notifications, { sendForEvent: jest.fn() } as unknown as OrderConfirmEmailService);
+
+    await expect(fallback.run('evt-1')).resolves.toBeNull();
+
+    const logged = logError.mock.calls.map((c) => String(c[0])).join('\n');
+    expect(logged).toContain('Gửi ZNS đường lui đơn TB1A2B');
+    expect(logged).toContain('ZNS 500');
+    expect(logged).toContain('Nhả phần việc đường lui đơn TB1A2B');
+    expect(logged).toContain('db chết lúc nhả');
+  });
+});

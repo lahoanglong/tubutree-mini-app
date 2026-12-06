@@ -1289,7 +1289,9 @@ export class FlashSaleService {
           this.logger.error(`Nhắc giờ vàng lỗi (reminder=${r.id}): ${err instanceof Error ? err.message : err}`);
           await this.prisma.flashSaleReminder
             .updateMany({ where: { id: r.id, notifiedAt: now }, data: { notifiedAt: null } })
-            .catch(() => undefined);
+            .catch((releaseErr: unknown) =>
+              this.logger.error(`Trả cờ nhắc giờ vàng lỗi (reminder=${r.id}), khách có thể không được nhắc nữa: ${releaseErr instanceof Error ? releaseErr.message : releaseErr}`),
+            );
         }
       }
       if (outOfTime || reminders.length < STARTED_REMINDER_PAGE || Date.now() >= deadline) break;
@@ -1335,7 +1337,11 @@ export class FlashSaleService {
       return true;
     } catch (err) {
       this.logger.error(`Nhắc giờ vàng gộp lỗi (user=${userId}, ${ids.length} nhắc): ${err instanceof Error ? err.message : err}`);
-      await this.prisma.flashSaleReminder.updateMany({ where: { id: { in: ids }, notifiedAt: now }, data: { notifiedAt: null } }).catch(() => undefined);
+      await this.prisma.flashSaleReminder
+        .updateMany({ where: { id: { in: ids }, notifiedAt: now }, data: { notifiedAt: null } })
+        .catch((releaseErr: unknown) =>
+          this.logger.error(`Trả cờ nhắc giờ vàng gộp lỗi (user=${userId}, ${ids.length} nhắc), khách có thể không được nhắc nữa: ${releaseErr instanceof Error ? releaseErr.message : releaseErr}`),
+        );
       return false;
     }
   }

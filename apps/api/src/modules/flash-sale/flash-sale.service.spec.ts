@@ -1,4 +1,5 @@
 import 'reflect-metadata';
+import { Logger } from '@nestjs/common';
 import { SCHEDULE_CRON_OPTIONS } from '@nestjs/schedule/dist/schedule.constants';
 import { FlashQuotaLineError, FlashSaleService } from './flash-sale.service';
 import type { PrismaService } from '../../prisma/prisma.service';
@@ -1916,5 +1917,53 @@ describe('FlashSaleService.notifyStartedFlashSales: gộp theo (khách, khung) s
     updateMany.mockResolvedValue({ count: 0 });
     await svc.notifyStartedFlashSales(now);
     expect(notify).not.toHaveBeenCalled();
+  });
+});
+
+
+describe('FlashSaleService.notifyStartedFlashes: lỗi khi TRẢ cờ nhắc phải để lại dấu vết (P-T-289 A5)', () => {
+  const now = new Date('2026-07-05T10:00:00Z');
+  const sale = { isActive: true, startAt: new Date('2026-07-05T09:00:00Z'), endAt: new Date('2026-07-05T12:00:00Z') };
+  const row = (id: string, userId: string) => ({
+    id, userId, notifiedAt: null,
+    item: { flashSaleId: 's12', flashSale: sale, variation: { product: { name: 'Dầu gội A', slug: 'dau-goi-a' } } },
+  });
+  let logError: jest.SpyInstance;
+  beforeEach(() => {
+    logError = jest.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
+  });
+  afterEach(() => jest.restoreAllMocks());
+
+  function build(rows: ReturnType<typeof row>[], cfg: SystemConfigService) {
+    const findMany = jest.fn(async (args: { where: { userId?: string; id?: { gt: string } | { in: string[] } } }) => {
+      if (args.where.userId) return rows.filter((r) => r.userId === args.where.userId);
+      const w = args.where.id;
+      if (w && 'in' in w) return rows.filter((r) => w.in.includes(r.id));
+      const after = (w as { gt: string } | undefined)?.gt;
+      return rows.filter((r) => !after || r.id > after);
+    });
+    // Claim thành công, nhưng lần trả cờ (data.notifiedAt = null) thì DB lỗi.
+    const updateMany = jest.fn(async (args: { where: { id?: string | { in: string[] } }; data: { notifiedAt: Date | null } }) => {
+      if (args.data.notifiedAt === null) throw new Error('db chết lúc trả cờ');
+      return { count: typeof args.where.id === 'string' ? 1 : (args.where.id?.in.length ?? 0) };
+    });
+    const notify = jest.fn().mockRejectedValue(new Error('ZNS timeout'));
+    const prisma = { flashSaleReminder: { findMany, updateMany } } as any;
+    return new FlashSaleService(prisma, cfg, { notify } as unknown as NotificationsService, lifecycle);
+  }
+
+  const logged = () => logError.mock.calls.map((c) => String(c[0])).join('\n');
+
+  it('gửi lỗi rồi trả cờ cũng lỗi (một nhắc): không throw, log nêu id nhắc và lỗi DB', async () => {
+    await expect(build([row('r1', 'u1')], config).notifyStartedFlashSales(now)).resolves.not.toThrow();
+    expect(logged()).toContain('Trả cờ nhắc giờ vàng lỗi (reminder=r1)');
+    expect(logged()).toContain('db chết lúc trả cờ');
+  });
+
+  it('gộp theo khách (cờ bật): gửi lỗi rồi trả cờ lỗi: log nêu user và số nhắc', async () => {
+    const groupConfig = { get: async <T>(k: string, fb?: T): Promise<T> => (k === 'notify.flash_starting_group_enabled' ? true : fb) as T } as unknown as SystemConfigService;
+    await expect(build([row('r1', 'u1'), row('r2', 'u1')], groupConfig).notifyStartedFlashSales(now)).resolves.not.toThrow();
+    expect(logged()).toContain('Trả cờ nhắc giờ vàng gộp lỗi (user=u1, 2 nhắc)');
+    expect(logged()).toContain('db chết lúc trả cờ');
   });
 });
