@@ -156,10 +156,14 @@ export class BundlesService {
 
   /** Combo đang chạy mà MỌI món còn hàng (Trang chủ không quảng cáo combo không mua được). */
   async homeCombos(limit: number = HOME_COMBOS_DEFAULT, now: Date = new Date()): Promise<GiftComboDTO[]> {
-    return this.withSetSaving(await this.liveCombos(limit, now));
+    return this.liveCombos(limit, now);
   }
 
-  private async liveCombos(limit: number, now: Date): Promise<PublicPair[]> {
+  /**
+   * Combo đang chạy, đủ hàng, có `saving` > 0 (bộ saving 0 bị bỏ NGAY ở đây, trước khi cắt `take`: bộ đứng đầu mà giỏ không giảm không được chiếm
+   * chỗ của bộ khác, kẻo limit 2 chỉ còn 1 thẻ). Đọc dư `take * 3` dòng để còn bộ thay thế.
+   */
+  private async liveCombos(limit: number, now: Date): Promise<GiftComboDTO[]> {
     const take = Math.min(HOME_COMBOS_MAX, Math.max(1, Math.trunc(limit) || 1));
     const rows = await this.prisma.bundle.findMany({
       where: { ...bundleLiveWhere(now), kind: 'BUNDLE_PCT' },
@@ -168,7 +172,8 @@ export class BundlesService {
       take: take * 3,
     });
     const shown = await this.toPublicPairs(rows, now);
-    return shown.filter((p) => p.dto.items.every((i) => i.inStock)).slice(0, take);
+    const withSaving = await this.withSetSaving(shown.filter((p) => p.dto.items.every((i) => i.inStock)));
+    return withSaving.slice(0, take);
   }
 
   /**
@@ -177,7 +182,7 @@ export class BundlesService {
    */
   async giftLanding(now: Date = new Date()): Promise<GiftLandingDTO> {
     const [combos, freeship, giftTrialMinOrder] = await Promise.all([
-      this.liveCombos(HOME_COMBOS_MAX, now).then((pairs) => this.withSetSaving(pairs)),
+      this.liveCombos(HOME_COMBOS_MAX, now),
       this.config.get<unknown>('shipping.free_threshold', FREE_SHIP_THRESHOLD_DEFAULT),
       this.giftTrialFloor(),
     ]);

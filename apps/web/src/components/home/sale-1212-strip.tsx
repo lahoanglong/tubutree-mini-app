@@ -3,7 +3,6 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { comboView } from '@tubutree/app-core/commerce/bundle-combo';
-import { withServerSaving } from '@tubutree/app-core/commerce/combo-saving';
 import { homeCombosQuery } from '@tubutree/app-core/queries/bundle';
 import { coreHttp } from '@/lib/core-http';
 import { Countdown } from '@/components/mini/countdown';
@@ -71,7 +70,7 @@ function FeaturedCombos({ skip }: { skip: boolean }) {
   const q = useQuery({ ...homeCombosQuery(coreHttp), staleTime: 60_000, retry: 0, enabled: !skip });
   if (skip) return null;
   const now = Date.now();
-  const views = (q.data ?? []).flatMap((b) => withServerSaving(comboView(b, now, now), b.saving)).slice(0, SALE_1212_COMBO_MAX);
+  const views = (q.data ?? []).flatMap((b) => comboView(b, now, now) ?? []).slice(0, SALE_1212_COMBO_MAX);
   // Kệ combo chỉ nhận từ hai combo (như Trang chủ): ít hơn thì không vẽ, không giữ chỗ.
   return views.length >= 2 ? <HomeCombos views={views} /> : null;
 }

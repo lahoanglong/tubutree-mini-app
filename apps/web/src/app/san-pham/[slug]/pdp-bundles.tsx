@@ -16,7 +16,6 @@ import {
   type AddonRow,
   type BundleHold,
 } from '@tubutree/app-core/commerce/bundle-view';
-import { withServerSaving } from '@tubutree/app-core/commerce/combo-saving';
 import { vnd } from '@tubutree/app-core/commerce/money';
 import { bundleKeys, productBundlesQuery } from '@tubutree/app-core/queries/bundle';
 import { serverNow } from '@tubutree/app-core/server-clock';
@@ -140,7 +139,7 @@ export function PdpBundles({
   // của trình duyệt lệch HTML ("Hydration failed") và khối biến mất. Sau hydrate mới lọc theo giờ đã đồng bộ với máy chủ.
   const hydrated = useHydrated();
   const now = hydrated ? serverNow() : (initialFetchedAt ?? serverNow());
-  const liveCombos = (query.data?.combos ?? []).flatMap((b) => withServerSaving(comboView(b, now), b.saving)).slice(0, PDP_COMBO_MAX);
+  const liveCombos = (query.data?.combos ?? []).flatMap((b) => comboView(b, now) ?? []).slice(0, PDP_COMBO_MAX);
   const liveRows = addonRows(query.data?.addons ?? [], now);
   const comboSide = useLatched(liveCombos, (held) => bundleHoldReason('combos', query.data, now, held.map((c) => c.id)));
   const addonSide = useLatched(liveRows, (held) => bundleHoldReason('addons', query.data, now, held.map((r) => r.bundleId)));

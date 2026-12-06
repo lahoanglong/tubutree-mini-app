@@ -7,7 +7,6 @@ import type { ProductCard } from '@tubutree/app-core/api/catalog';
 import type { FlashSaleActiveItem } from '@tubutree/app-core/api/flash-sale';
 import type { BundleDTO } from '@tubutree/app-core/api/bundle';
 import { comboView, type ComboView } from '@tubutree/app-core/commerce/bundle-combo';
-import { withServerSaving } from '@tubutree/app-core/commerce/combo-saving';
 import { quickReorderShelfItems } from '@tubutree/app-core/commerce/quick-reorder';
 import { homePromoPick, readFlashHint, type HomeKindState, type HomePromoKind } from '@tubutree/app-core/home-layout';
 import { comboShelfEntry, composeHomeShelves, flashExcludedVariations, flashShelfEntry, bestSellerShelfItems, purchasedShelfEntry } from '@tubutree/app-core/merch/home-shelves';
@@ -123,7 +122,7 @@ export function useHomeShelves(kind: HomeKindState, initial: HomeShelvesInitial 
       bestSellers: bestSellerShelfItems(bestData ?? [], bestPins).map((x) => ({ id: x.product.slug, item: x })),
     });
     // Trước hydrate không kiểm hạn combo (`liveAt` -∞): HTML dựng sẵn đã lọc theo giờ máy chủ lúc dựng, nên hydrate vẽ đúng các combo đó rồi mới kiểm hạn thật.
-    const liveCombos = (combosData ?? []).flatMap((b) => withServerSaving(comboView(b, now, hydrated ? now : Number.NEGATIVE_INFINITY), b.saving));
+    const liveCombos = (combosData ?? []).flatMap((b) => comboView(b, now, hydrated ? now : Number.NEGATIVE_INFINITY) ?? []);
     let composed = composeHomeShelves(build(liveCombos));
     // Giờ vàng đứng đầu thứ tự ưu tiên nên không phụ thuộc combo: chọn ô trước, rồi chỉ giữ combo khi nó là ô được vẽ.
     const promo = homePromoPick({

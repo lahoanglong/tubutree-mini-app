@@ -3,7 +3,6 @@ import type { GiftTrialSummaryDTO } from '@tubutree/shared-types';
 import { fillTemplate } from '../copy-template';
 import { fillCopy } from '../shop-copy';
 import { comboView, type ComboView } from './bundle-combo';
-import { withServerSaving } from './combo-saving';
 import { cartGiftThreshold, computeCartThresholdProgress } from './cart-progress';
 import { vnd } from './money';
 
@@ -21,7 +20,7 @@ export const GIFT_COMBOS_MAX = 8;
  */
 export function giftCombosViews(landing: GiftLanding | null | undefined, now: number, liveAt: number = now): ComboView[] {
   if (!landing) return [];
-  return landing.combos.flatMap((b) => withServerSaving(comboView(b, now, liveAt), b.saving)).slice(0, GIFT_COMBOS_MAX);
+  return landing.combos.flatMap((b) => comboView(b, now, liveAt) ?? []).slice(0, GIFT_COMBOS_MAX);
 }
 
 export interface GiftCombosCallout {

@@ -50,5 +50,20 @@ export function comboView(b: BundleDTO, now: number, liveAt: number = now): Comb
   const items = b.items.map((i) =>
     productCardView({ product: { ...i.product, inStock: i.inStock && i.product.inStock !== false }, flash: null, variant: 'line', now, showBrand: false }),
   );
-  return { id: b.id, title: b.title, pct: b.pct, items, lines, total, comboTotal };
+  return withServerSaving({ id: b.id, title: b.title, pct: b.pct, items, lines, total, comboTotal }, b.saving);
+}
+
+/**
+ * Giá cả bộ theo số máy chủ (`BundleDTO.saving`, cùng hàm giỏ trừ) thay cho phép tính ở máy khách, nên "Tiết kiệm Xđ" của thẻ bằng đúng số giỏ
+ * trừ ở MỌI nơi vẽ thẻ (Trang chủ Mini dùng thẳng comboView). Máy chủ báo 0 thì bỏ bộ (không quảng cáo "mua cả bộ" mà giỏ không giảm). Số bị kẹp
+ * thấp hơn mức % (trần tiền của bộ nhân viên tạo) thì nhãn "Combo -n%" đổi theo mức thật, làm tròn xuống, và bộ mang `clamped` (không chia được giá
+ * từng món). API cũ (thiếu số hay số hỏng) thì giữ phép tính ở máy khách.
+ */
+function withServerSaving(v: ComboView, saving: BundleDTO['saving']): ComboView | null {
+  if (typeof saving !== 'number' || !Number.isInteger(saving)) return v;
+  if (saving <= 0) return null;
+  const save = Math.min(saving, v.total);
+  const clientSave = v.total - v.comboTotal;
+  const pct = save < clientSave && v.total > 0 ? Math.floor((save * 100) / v.total) : v.pct;
+  return { ...v, pct, comboTotal: v.total - save, ...(save !== clientSave ? { clamped: true as const } : {}) };
 }

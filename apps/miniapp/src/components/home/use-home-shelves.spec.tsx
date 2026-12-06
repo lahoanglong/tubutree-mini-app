@@ -243,6 +243,22 @@ describe('useHomeShelves — chống trùng bốn kệ hàng của Trang chủ',
       expect(result.current.seen.has('p1')).toBe(true);
     });
 
+    it('C-T-COMBO-SAVING-2: bộ bị kẹp trần (saving máy chủ 100.000đ, phép % cho 150.000đ): thẻ Trang chủ ghi 100.000đ như giỏ trừ, không phải số thô', async () => {
+      const trio = ['a', 'b', 'c'].map((n) => ({ productId: `t${n}`, variationId: `v-t${n}`, maxQty: 1, addonPrice: null, inStock: true, product: { ...card('p1'), basePrice: 500_000, salePrice: null } }));
+      mocks.fetchCombos.mockResolvedValue([bundleOf('c1', { items: trio, saving: 100_000 }), bundleOf('c2')]);
+      const { result } = setup('returning');
+      await waitFor(() => expect(result.current.combos.map((v) => v.id)).toEqual(['c1', 'c2']));
+      const v = result.current.combos[0]!;
+      expect(v.total - v.comboTotal).toBe(100_000);
+      expect(v.clamped).toBe(true);
+    });
+
+    it('C-T-COMBO-SAVING-2: máy chủ báo saving 0 → bộ không lên kệ Trang chủ Mini', async () => {
+      mocks.fetchCombos.mockResolvedValue([bundleOf('c1', { saving: 0 }), bundleOf('c2'), bundleOf('c3')]);
+      const { result } = setup('returning');
+      await waitFor(() => expect(result.current.combos.map((v) => v.id)).toEqual(['c2', 'c3']));
+    });
+
     it('Giờ vàng đang chạy thì ô là Giờ vàng: combo bị ẩn nên KHÔNG chiếm món, p1 vẫn ở Bán chạy nhất và không giữ khung chờ chờ combo chậm', async () => {
       mocks.fetchFlash.mockResolvedValue(['a', 'b', 'c'].map(flash));
       mocks.fetchProducts.mockResolvedValue(page(['p1', 'p2', 'p3', 'p4']));

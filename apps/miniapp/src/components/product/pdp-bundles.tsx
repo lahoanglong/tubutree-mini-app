@@ -12,7 +12,6 @@ import {
   type BundleHold,
 } from '@tubutree/app-core/commerce/bundle-view';
 import type { ProductBundles } from '@tubutree/app-core/api/bundle';
-import { withServerSaving } from '@tubutree/app-core/commerce/combo-saving';
 import { vnd } from '@tubutree/app-core/commerce/money';
 import { fillCopy } from '@tubutree/app-core/shop-copy';
 import { haptic } from '../../utils/haptic';
@@ -80,7 +79,7 @@ function useLatched<T>(live: T[], why: (held: T[]) => BundleHold): { items: T[];
 /** Combo và dòng mua kèm còn chạy mà khối vẽ ra. Trang sản phẩm dùng đúng hàm này để chọn nguồn của khối mua kèm duy nhất, nên không bao giờ chọn nguồn mà khối tự ẩn. */
 export function liveBundleViews(data: ProductBundles | undefined, now: number) {
   return {
-    combos: (data?.combos ?? []).flatMap((b) => withServerSaving(comboView(b, now), b.saving)).slice(0, PDP_COMBO_MAX),
+    combos: (data?.combos ?? []).flatMap((b) => comboView(b, now) ?? []).slice(0, PDP_COMBO_MAX),
     rows: addonRows(data?.addons ?? [], now),
   };
 }

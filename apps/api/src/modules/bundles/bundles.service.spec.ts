@@ -295,6 +295,18 @@ describe('BundlesService.homeCombos', () => {
     expect(prisma.bundle.findMany.mock.calls[0][0].where).toMatchObject({ ...bundleLiveWhere(NOW), kind: 'BUNDLE_PCT' });
   });
 
+  it('C-T-COMBO-SAVING-2: bộ đứng đầu có saving 0 (bị bỏ) không chiếm chỗ: limit 2 vẫn trả đủ 2 bộ có saving > 0', async () => {
+    const rows = [
+      row({ id: 'zero', pct: 1, items: [item('p1'), item('p2')] }),
+      row({ id: 'b1', items: [item('p3'), item('p4')] }),
+      row({ id: 'b2', items: [item('p5'), item('p6')] }),
+    ];
+    const cards = [card('p1', { basePrice: 50 }), card('p2', { basePrice: 50 }), card('p3'), card('p4'), card('p5'), card('p6')];
+    const out = await setup({ rows, cards }).svc.homeCombos(2, NOW);
+    expect(out.map((b) => b.id)).toEqual(['b1', 'b2']);
+    expect(out.every((b) => (b.saving ?? 0) > 0)).toBe(true);
+  });
+
   it('limit kẹp trong 1..8', async () => {
     const rows = Array.from({ length: 12 }, (_, i) => row({ id: `b${i}` }));
     expect((await setup({ rows }).svc.homeCombos(99, NOW))).toHaveLength(8);

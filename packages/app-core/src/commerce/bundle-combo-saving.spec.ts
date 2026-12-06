@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 import type { BundleDTO } from '../api/bundle';
 import type { ProductCard } from '../api/catalog';
 import { comboView } from './bundle-combo';
-import { withServerSaving } from './combo-saving';
 
 const NOW = Date.parse('2026-12-07T10:00:00Z');
 const product = (id: string, price: number): ProductCard =>
@@ -17,9 +16,12 @@ const trio = (over: Partial<BundleDTO> = {}): BundleDTO => ({
   items: ['a', 'b', 'c'].map((k) => ({ productId: k, variationId: `v-${k}`, maxQty: 1, addonPrice: null, inStock: true, product: product(k, 500_000) })),
   ...over,
 });
-const view = (b: BundleDTO) => withServerSaving(comboView(b, NOW), b.saving);
+const view = (b: BundleDTO) => {
+  const v = comboView(b, NOW);
+  return v ? [v] : [];
+};
 
-describe('withServerSaving: thẻ combo ghi đúng số giỏ trừ', () => {
+describe('comboView kẹp theo BundleDTO.saving: thẻ combo ghi đúng số giỏ trừ (mọi nơi vẽ, kể cả Trang chủ Mini)', () => {
   it('bộ nhân viên bị kẹp trần (thô 150.000đ, giỏ trừ 100.000đ): thẻ ghi 100.000đ, khách trả 1.400.000đ, không chia giá từng món', () => {
     const [v] = view(trio({ saving: 100_000 }));
     expect(v!.total - v!.comboTotal).toBe(100_000);
@@ -42,6 +44,6 @@ describe('withServerSaving: thẻ combo ghi đúng số giỏ trừ', () => {
 
   it('máy chủ báo 0đ thì bỏ bộ; bộ đã hỏng ở bước dựng thẻ vẫn là rỗng', () => {
     expect(view(trio({ saving: 0 }))).toEqual([]);
-    expect(withServerSaving(null, 100_000)).toEqual([]);
+    expect(comboView(trio({ saving: 100_000, kind: 'BUNDLE_PCT', endAt: '2000-01-01T00:00:00Z' }), NOW)).toBeNull();
   });
 });
