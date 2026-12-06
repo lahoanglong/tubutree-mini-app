@@ -202,6 +202,7 @@ import { OrderCancellationLine, OrderGuestBadge, OrderOpsStrip, OrderPaymentDead
 import { actionErrorText, loadErrorText } from '@/lib/admin-error-text';
 import { hasVisibleText, isPhoneInput, stripInvisible } from '@/lib/admin-visible-text';
 import { STAFF_USER_MAX_PAGE, staffUserSearchProblem } from '@/lib/staff-user-search';
+import { VND_AMOUNT_ERROR, vndInvalid, vndNum, vndNumOpt } from '@/lib/vnd-amount';
 
 type Tab =
   | 'inbox'
@@ -3079,7 +3080,7 @@ function CouponsTab({ onOpenConfig }: { onOpenConfig?: () => void } = {}) {
   const [f, setF] = useState({
     code: '',
     type: 'PERCENT',
-    value: 10,
+    value: '10',
     startAt: '',
     endAt: '',
     scope: 'PUBLIC',
@@ -3090,6 +3091,8 @@ function CouponsTab({ onOpenConfig }: { onOpenConfig?: () => void } = {}) {
   });
   const [msg, setMsg] = useState<string | null>(null);
   const num = (v: string) => (v.trim() === '' ? undefined : Number(v));
+  const money = vndNumOpt;
+  const moneyBad = vndInvalid(f.value) || vndInvalid(f.minOrder) || vndInvalid(f.maxDiscount);
   const [startPending, setStartPending] = useState(false);
   const [endPending, setEndPending] = useState(false);
   const endBeforeStart = !!f.endAt && !!f.startAt && f.endAt < f.startAt;
@@ -3101,12 +3104,12 @@ function CouponsTab({ onOpenConfig }: { onOpenConfig?: () => void } = {}) {
       createCoupon({
         code: f.code,
         type: f.type as 'PERCENT' | 'AMOUNT' | 'FREESHIP',
-        value: Number(f.value),
+        value: vndNum(f.value),
         // BE coi các trường này thiếu = KHÔNG GIỚI HẠN: một mã PERCENT 30 không trần giảm và
         // không giới hạn lượt dùng nghĩa là đơn 10 triệu được giảm 3 triệu, lặp lại bao nhiêu
         // lần cũng được. Form cũ không thu bốn trường này nên mọi voucher tạo từ web đều vậy.
-        minOrder: num(f.minOrder),
-        maxDiscount: num(f.maxDiscount),
+        minOrder: money(f.minOrder),
+        maxDiscount: money(f.maxDiscount),
         usageLimit: num(f.usageLimit),
         perUserLimit: num(f.perUserLimit),
         startAt: localDateIso(f.startAt, false, Date.now()),
@@ -3171,21 +3174,22 @@ function CouponsTab({ onOpenConfig }: { onOpenConfig?: () => void } = {}) {
           </select>
         </Field>
         <Field label="Giá trị">
-          <input type="number" placeholder="Giá trị" value={f.value} onChange={(e) => setF({ ...f, value: Number(e.target.value) })} className={`${FIELD_CLASS} ${TOUCH_H} w-28`} />
+          <input type="text" inputMode="numeric" placeholder="Giá trị" value={f.value} onChange={(e) => setF({ ...f, value: e.target.value })} className={`${FIELD_CLASS} ${TOUCH_H} w-28`} />
         </Field>
       </div>
       <div className="flex gap-2">
         <div className="min-w-0 flex-1">
           <Field label="Đơn tối thiểu (đ)">
-            <input type="number" placeholder="Đơn tối thiểu (đ)" value={f.minOrder} onChange={(e) => setF({ ...f, minOrder: e.target.value })} className={field} />
+            <input type="text" inputMode="numeric" placeholder="Đơn tối thiểu (đ)" value={f.minOrder} onChange={(e) => setF({ ...f, minOrder: e.target.value })} className={field} />
           </Field>
         </div>
         <div className="min-w-0 flex-1">
           <Field label="Giảm tối đa (đ)">
-            <input type="number" placeholder="Giảm tối đa (đ)" value={f.maxDiscount} onChange={(e) => setF({ ...f, maxDiscount: e.target.value })} className={field} />
+            <input type="text" inputMode="numeric" placeholder="Giảm tối đa (đ)" value={f.maxDiscount} onChange={(e) => setF({ ...f, maxDiscount: e.target.value })} className={field} />
           </Field>
         </div>
       </div>
+      {moneyBad && <p role="alert" className="text-xs text-danger-fg">{VND_AMOUNT_ERROR}</p>}
       <div className="flex gap-2">
         <div className="min-w-0 flex-1">
           <Field label="Tổng lượt dùng">
@@ -3215,7 +3219,7 @@ function CouponsTab({ onOpenConfig }: { onOpenConfig?: () => void } = {}) {
       </div>
       <button
         onClick={() => create.mutate()}
-        disabled={(!hasVisibleText(f.code) || startPending || endPending || endBeforeStart || endAlreadyPast) && !create.isPending}
+        disabled={(!hasVisibleText(f.code) || moneyBad || startPending || endPending || endBeforeStart || endAlreadyPast) && !create.isPending}
         aria-busy={create.isPending || undefined}
         aria-disabled={create.isPending || undefined}
         className={`${BTN_PRIMARY} ${BUSY_CLASS} w-full`}
@@ -3645,13 +3649,13 @@ function DealerRewardsSection() {
   const { askDelete, dialog } = useDeleteConfirm();
   const qc = useQueryClient();
   const q = useQuery({ queryKey: ['admin-dealer-rewards'], queryFn: listDealerRewards });
-  const [f, setF] = useState({ type: 'TOUR', title: '', description: '', threshold: 50000000, period: 'QUARTER' });
+  const [f, setF] = useState({ type: 'TOUR', title: '', description: '', threshold: '50000000', period: 'QUARTER' });
   const create = useMutation({
     mutationFn: () => createDealerReward({
       type: f.type as 'TOUR' | 'GIFT' | 'OTHER', title: f.title.trim(),
-      description: f.description.trim() || undefined, threshold: Number(f.threshold), period: f.period,
+      description: f.description.trim() || undefined, threshold: vndNum(f.threshold), period: f.period,
     }),
-    onSuccess: () => { setF({ type: 'TOUR', title: '', description: '', threshold: 50000000, period: 'QUARTER' }); void qc.invalidateQueries({ queryKey: ['admin-dealer-rewards'] }); },
+    onSuccess: () => { setF({ type: 'TOUR', title: '', description: '', threshold: '50000000', period: 'QUARTER' }); void qc.invalidateQueries({ queryKey: ['admin-dealer-rewards'] }); },
   });
   const del = useMutation({
     mutationFn: (id: string) => deleteDealerReward(id),
@@ -3700,9 +3704,10 @@ function DealerRewardsSection() {
           </Field>
         </div>
         <Field label="Mốc doanh số (đ)">
-          <input type="number" placeholder="Mốc doanh số" value={f.threshold} onChange={(e) => setF({ ...f, threshold: Number(e.target.value) })} className={`${field} w-36`} />
+          <input type="text" inputMode="numeric" placeholder="Mốc doanh số" value={f.threshold} onChange={(e) => setF({ ...f, threshold: e.target.value })} className={`${field} w-36`} />
         </Field>
-        <button onClick={() => create.mutate()} disabled={!f.title.trim()} className={BTN_PRIMARY}>Thêm</button>
+        <button onClick={() => create.mutate()} disabled={!f.title.trim() || vndInvalid(f.threshold)} className={BTN_PRIMARY}>Thêm</button>
+        {vndInvalid(f.threshold) && <p role="alert" className="text-xs text-danger-fg">{VND_AMOUNT_ERROR}</p>}
       </div>
       {create.isError && <p className="mt-1 text-xs text-danger-fg">{actionErrorText(create.error)}</p>}
       {dialog}
@@ -3992,7 +3997,7 @@ function FlashSaleItemsPanel({ sale, ended }: { sale: AdminFlashSaleSummary; end
     mutationFn: () =>
       addFlashSaleItem(sale.id, {
         variationId: item.variationId.trim(),
-        flashPrice: Number(item.flashPrice),
+        flashPrice: vndNum(item.flashPrice),
         quota: Number(item.quota),
         perUserLimit: item.perUserLimit ? Number(item.perUserLimit) : undefined,
       }),
@@ -4004,7 +4009,7 @@ function FlashSaleItemsPanel({ sale, ended }: { sale: AdminFlashSaleSummary; end
     },
     onError: (e) => setItemErr(actionErrorText(e)),
   });
-  const itemReady = !!item.variationId.trim() && Number(item.flashPrice) >= 1 && Number(item.quota) >= 1;
+  const itemReady = !!item.variationId.trim() && vndNum(item.flashPrice) >= 1 && Number(item.quota) >= 1;
 
   const field = `${FIELD_CLASS} ${TOUCH_H}`;
 
@@ -4066,7 +4071,7 @@ function FlashSaleItemsPanel({ sale, ended }: { sale: AdminFlashSaleSummary; end
             />
             <div className="w-28">
               <Field label="Giá flash (đ)">
-                <input type="number" min={1} step={1} inputMode="numeric" placeholder="vd 59000" value={item.flashPrice} onChange={(e) => setItem({ ...item, flashPrice: e.target.value })} className={`${field} w-full`} />
+                <input type="text" inputMode="numeric" placeholder="vd 59000" value={item.flashPrice} onChange={(e) => setItem({ ...item, flashPrice: e.target.value })} className={`${field} w-full`} />
               </Field>
             </div>
             <div className="w-32">

@@ -1681,6 +1681,32 @@ describe('admin/page — tab Voucher', () => {
     expect(create.disabled).toBe(false);
   });
 
+  it('P-T1-513: ô tiền của mã giảm giá đọc dấu chấm VN là ngăn nhóm ("59.000" = 59000, không phải 59)', async () => {
+    const { container } = await openCoupons();
+    const create = [...container.querySelectorAll('button')].find((b) => b.textContent === 'Tạo mã giảm giá')!;
+    typeInto(container.querySelector('input[placeholder^="Mã"]'), 'GIAM50K');
+    typeInto(container.querySelector('input[placeholder="Giá trị"]'), '50.000');
+    typeInto(container.querySelector('input[placeholder="Đơn tối thiểu (đ)"]'), '59.000');
+    typeInto(container.querySelector('input[placeholder="Giảm tối đa (đ)"]'), '1.000.000');
+    mocks.createCoupon.mockResolvedValueOnce({});
+    act(() => create.click());
+    await flush();
+    expect(mocks.createCoupon).toHaveBeenCalledWith(expect.objectContaining({ value: 50000, minOrder: 59000, maxDiscount: 1000000 }));
+  });
+
+  it('P-T1-513: số tiền có phần thập phân ("59.5") không được gửi thành 59 hay 59,5', async () => {
+    const { container } = await openCoupons();
+    const create = [...container.querySelectorAll('button')].find((b) => b.textContent === 'Tạo mã giảm giá')!;
+    typeInto(container.querySelector('input[placeholder^="Mã"]'), 'GIAM50K');
+    typeInto(container.querySelector('input[placeholder="Đơn tối thiểu (đ)"]'), '59.5');
+    mocks.createCoupon.mockResolvedValueOnce({});
+    act(() => create.click());
+    await flush();
+    expect(mocks.createCoupon).not.toHaveBeenCalled();
+    expect(create.disabled).toBe(true);
+    expect(container.textContent).toContain('Nhập số tiền hợp lệ');
+  });
+
   it('Tạo voucher khoá tới khi có mã, gửi đúng dữ liệu; thành công báo success, lỗi báo danger', async () => {
     const { container } = await openCoupons();
     const create = [...container.querySelectorAll('button')].find((b) => b.textContent === 'Tạo mã giảm giá')!;
@@ -2013,6 +2039,22 @@ describe('admin/page — tab Nhãn hàng', () => {
       threshold: 50_000_000,
       period: 'QUARTER',
     });
+  });
+
+  it('P-T1-513: mốc doanh số gõ "30.000.000" gửi 30000000', async () => {
+    mocks.rewards = [];
+    const { container } = await openBrands();
+    const heading = [...container.querySelectorAll('div')].find((d) => d.textContent === 'Chương trình đại lý (thưởng doanh số)')!;
+    const section = heading.parentElement!;
+    typeInto(section.querySelector('input[placeholder^="Tiêu đề"]'), 'Quà quý');
+    typeInto(section.querySelector('input[placeholder="Mốc doanh số"]'), '30.000.000');
+    mocks.createDealerReward.mockResolvedValue({});
+    click(btn(section, 'Thêm'));
+    await flush();
+    expect(mocks.createDealerReward).toHaveBeenCalledWith(expect.objectContaining({ threshold: 30_000_000 }));
+    typeInto(section.querySelector('input[placeholder^="Tiêu đề"]'), 'Quà năm');
+    typeInto(section.querySelector('input[placeholder="Mốc doanh số"]'), '30.5');
+    expect(btn(section, 'Thêm').disabled).toBe(true);
   });
 });
 
@@ -2374,6 +2416,29 @@ describe('admin/page — tab Flash Sale: nhập liệu rõ ràng, sửa và xoá
     expect(mocks.addFlashSaleItem).toHaveBeenCalledWith('s9', { variationId: 'v1', flashPrice: 59000, quota: 20, perUserLimit: undefined });
     expect(labelledInput(container, 'Giá flash (đ)').value).toBe('');
     expect(labelledInput(container, 'Số lượng bán').value).toBe('');
+  });
+
+  it('P-T1-513: giá flash gõ "59.000" gửi 59000 (không phải 59)', async () => {
+    mocks.flashSales = [upcoming()];
+    const { container } = await openSalesWithItems();
+    const add = btn(container, 'Thêm SP');
+    await pickVariation(container);
+    typeInto(labelledInput(container, 'Giá flash (đ)'), '59.000');
+    typeInto(labelledInput(container, 'Số lượng bán'), '20');
+    mocks.addFlashSaleItem.mockResolvedValue({});
+    click(add);
+    await flush();
+    expect(mocks.addFlashSaleItem).toHaveBeenCalledWith('s9', { variationId: 'v1', flashPrice: 59000, quota: 20, perUserLimit: undefined });
+  });
+
+  it('P-T1-513: giá flash "59.5" khoá nút Thêm SP (không gửi giá lệch)', async () => {
+    mocks.flashSales = [upcoming()];
+    const { container } = await openSalesWithItems();
+    const add = btn(container, 'Thêm SP');
+    await pickVariation(container);
+    typeInto(labelledInput(container, 'Giá flash (đ)'), '59.5');
+    typeInto(labelledInput(container, 'Số lượng bán'), '20');
+    expect(add.disabled).toBe(true);
   });
 
   it('Sửa đợt: điền sẵn tên + giờ, chỉ gửi trường đã đổi (sửa tên không đụng tới giờ)', async () => {

@@ -95,6 +95,26 @@ describe('ClaimCampaignPanel — đợt thẻ hộp hàng sàn (D2-03)', () => {
     expect(r.container.textContent).toContain('Đã tạo 2 mã lô SHOPEE11');
   });
 
+  it('P-T1-513: ô tiền gõ "30.000" / "99.000" gửi 30000 / 99000, không phải 30 / 99', async () => {
+    const created = { prefix: 'SHOPEE11', created: 1, claimUrlBase: BASE, codes: [{ code: 'SHOPEE11-AAAA2222', url: `${BASE}/?claim=SHOPEE11-AAAA2222`, claimed: false, used: false, isActive: true }] };
+    const { r, api } = mount({
+      '/admin/coupon-batches/claim-url-base': configRoute(BASE),
+      '/admin/coupon-batches': (init) => (init?.method === 'POST' ? { body: created } : { body: [] }),
+    });
+    await flush();
+    typeInto(input(r, 'Tiền tố lô'), 'shopee 11');
+    typeInto(input(r, 'Số thẻ'), '1');
+    typeInto(input(r, 'Mức giảm'), '30.000');
+    typeInto(input(r, 'Đơn tối thiểu'), '99.000');
+    click(byText(r.container, 'button', 'Tạo lô và tải CSV'));
+    await flush();
+    const post = api.calls.find((c) => c.init?.method === 'POST');
+    expect(bodyOf(post)).toMatchObject({ value: 30000, minOrder: 99000 });
+    typeInto(input(r, 'Đơn tối thiểu'), '99.5');
+    expect((byText(r.container, 'button', 'Tạo lô và tải CSV') as HTMLButtonElement).disabled).toBe(true);
+    expect(r.container.textContent).toContain('Nhập số tiền hợp lệ');
+  });
+
   // U5-B05: luật đã chốt thẻ hộp hàng sàn có hạn 60 ngày; thẻ còn nằm trong kho trước khi tới tay khách nên 30 ngày dễ hết sớm.
   it('U5-B05: để trống "Hết hạn ngày" thì hạn thẻ là 60 ngày kể từ hôm nay, và gợi ý ghi 60 ngày', async () => {
     const { r, api } = mount({

@@ -19,6 +19,7 @@ import { skin } from '@/components/pro-shared/mini-skin';
 import { ErrorState } from '@/components/ui/error-state';
 import { Field } from '@/components/ui/field';
 import { Skeleton } from '@/components/ui/skeleton';
+import { parseVndAmount } from '@/lib/vnd-amount';
 import { errText } from './dealer-shell';
 import { dealerCreditLedgerCsv, dealerCreditLedgerFileName, downloadCsv } from './dealer-order-tools';
 
@@ -74,7 +75,9 @@ export function CreditTab() {
     },
   });
   const submit = () => {
-    pay.mutate({ amount: Number(amount), typed: amount, key: payKey.current });
+    const value = parseVndAmount(amount);
+    if (value === null) return;
+    pay.mutate({ amount: value, typed: amount, key: payKey.current });
   };
 
   if (ledgerQ.isLoading) return <Skeleton height={140} />;
@@ -83,8 +86,9 @@ export function CreditTab() {
   const balance = ledgerQ.data?.balance ?? 0;
   const entries = ledgerQ.data?.entries ?? [];
   const exportLedger = () => downloadCsv(dealerCreditLedgerCsv(entries, balance, formatDateTime), dealerCreditLedgerFileName(vnDateKey(new Date())));
-  const notWhole = amount.trim() !== '' && Number.isFinite(Number(amount)) && !Number.isInteger(Number(amount));
-  const payDisabled = !Number.isFinite(Number(amount)) || Number(amount) <= 0 || Number(amount) > balance || notWhole;
+  const amountVnd = parseVndAmount(amount);
+  const notWhole = amount.trim() !== '' && amountVnd === null;
+  const payDisabled = amountVnd === null || amountVnd <= 0 || amountVnd > balance;
 
   return (
     <div className="grid gap-4 pb-6 lg:grid-cols-2 lg:items-start">
@@ -95,7 +99,7 @@ export function CreditTab() {
           <div className="min-w-0 flex-1">
             <Field label={DEALER_PAY_AMOUNT_LABEL}>
               <input
-                type="number"
+                type="text"
                 inputMode="numeric"
                 className={ui.field}
                 value={amount}
@@ -115,7 +119,7 @@ export function CreditTab() {
             {pay.isPending ? 'Đang gửi…' : 'Báo đã chuyển khoản'}
           </button>
         </div>
-        {Number(amount) > balance && (
+        {amountVnd !== null && amountVnd > balance && (
           <p className="mt-1.5 flex items-center gap-1 text-xs text-danger-fg">
             <AlertTriangle className="h-4 w-4 flex-none" aria-hidden="true" />
             Số tiền vượt dư nợ hiện tại ({formatVnd(balance)}).

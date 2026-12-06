@@ -686,6 +686,26 @@ describe('cổng đối tác — tab Giao hàng & liên hệ (SELLER-8)', () => 
   });
 });
 
+describe('cổng đối tác — ô tiền giao hàng đọc dấu chấm VN (P-T1-513)', () => {
+  it('"25.000" gửi 25000, "300.000" gửi 300000 (không phải 25 và 300)', async () => {
+    const root = await mount();
+    await openTab('Giao hàng & liên hệ');
+    typeInto(inputByLabel(root, 'Phí giao mỗi đơn'), '25.000');
+    typeInto(inputByLabel(root, 'Miễn phí giao cho đơn từ'), '300.000');
+    typeInto(inputByLabel(root, 'Số điện thoại khách liên hệ'), '0912345678');
+    typeInto(inputByLabel(root, 'Địa chỉ gửi hàng'), '45 Đường số 8');
+    click(byText(root, 'button', 'Lưu cài đặt giao hàng'));
+    await flush();
+    expect(mocks.updateStore).toHaveBeenCalledWith(expect.objectContaining({ shippingFee: 25000, freeShipFrom: 300000 }));
+    mocks.updateStore.mockClear();
+    typeInto(inputByLabel(root, 'Miễn phí giao cho đơn từ'), '300.5');
+    click(byText(root, 'button', 'Lưu cài đặt giao hàng'));
+    await flush();
+    expect(mocks.updateStore).not.toHaveBeenCalled();
+    expect(root.textContent).toContain('Nhập số tiền hợp lệ');
+  });
+});
+
 describe('cổng đối tác — tab Đơn cần giao (D4)', () => {
   it('đủ người nhận, địa chỉ, tiền thu hộ; quá hạn hiện huy hiệu; nút theo bước gọi đúng API', async () => {
     const root = await mount();
