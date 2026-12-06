@@ -105,6 +105,7 @@ export class AnalyticsController {
     // Bộ chặn thân request chỉ thấy một chuỗi trong form: kiểm số nút/độ sâu của JSON bên trong trước khi class-transformer dựng đối tượng
     // (chi phí tăng gần bình phương theo số khoá).
     if (inspectBody(parsed, MAX_BODY_NODES)) throw new BadRequestException(BODY_TOO_COMPLEX_MESSAGE);
+    if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) throw new BadRequestException('payload sai khuôn');
     const body = plainToInstance(WebIngestEventsDto, parsed);
     const errors = await validate(body, { whitelist: true, forbidNonWhitelisted: true });
     if (errors.length > 0) throw new BadRequestException('payload sai khuôn');
