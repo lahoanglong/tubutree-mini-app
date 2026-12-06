@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { Logger } from '@nestjs/common';
 import { WASTE_CLOSE_REASON_VALUES, WASTE_REJECTION_REASON_VALUES } from '@tubutree/shared-types';
-import { WASTE_EXPIRED_DETAIL_TEXT, WASTE_HOME_PICKUP_EXPIRED_DETAIL_TEXT, WASTE_MAIL_IN_HOLD_EXPIRED_TEXT, WASTE_REJECTION_REASON_TEXT, WasteNotifierService, stripTrailingStop } from './waste-notifier.service';
+import { WASTE_EXPIRED_DETAIL_TEXT, WASTE_HOME_PICKUP_EXPIRED_DETAIL_TEXT, WASTE_MAIL_IN_HOLD_EXPIRED_TEXT, WASTE_REJECTION_REASON_TEXT, WASTE_REVERSED_CUSTOMER_REASON, WasteNotifierService, stripTrailingStop } from './waste-notifier.service';
 import type { NotificationsService } from '../../notifications/notifications.service';
 
 const make = (fail = false) => {
@@ -35,7 +35,7 @@ describe('WasteNotifierService (spec 10.2, 11.6; registry 4.4)', () => {
     ['requestExpiring MAIL_IN', (s) => s.requestExpiring('u1', req, 'MAIL_IN', new Date('2026-10-20T17:30:00.000Z')), 'u1', 'WASTE_REQUEST_EXPIRING', { code: 'TR-A2C4E', until: '21/10/2026', next_step: 'gửi kiện và nhập mã vận đơn', request_id: 'r1' }, 'waste:r1:EXPIRING'],
     ['pickupStarted', (s) => s.pickupStarted('u1', req, new Date('2026-10-20T17:30:00.000Z')), 'u1', 'WASTE_PICKUP_STARTED', { code: 'TR-A2C4E', until: '21/10/2026', request_id: 'r1' }, 'waste:r1:IN_TRANSIT'],
     ['pickupCancelled', (s) => s.pickupCancelled('u1', req), 'u1', 'WASTE_PICKUP_CANCELLED', { code: 'TR-A2C4E', request_id: 'r1' }, 'waste:r1:CANCELLED'],
-    ['pointsReversed', (s) => s.pointsReversed('u1', req, 7_000, 'Gian lận số lượng.'), 'u1', 'WASTE_POINTS_REVERSED', { code: 'TR-A2C4E', points: '7.000', reason: 'Gian lận số lượng', request_id: 'r1' }, 'waste:r1:REVERSED'],
+    ['pointsReversed', (s) => s.pointsReversed('u1', req, 7_000), 'u1', 'WASTE_POINTS_REVERSED', { code: 'TR-A2C4E', points: '7.000', reason: WASTE_REVERSED_CUSTOMER_REASON, request_id: 'r1' }, 'waste:r1:REVERSED'],
     ['shipLocked', (s) => s.shipLocked('u1', new Date('2026-10-18T01:02:03.000Z')), 'u1', 'WASTE_SHIP_LOCKED', {}, 'waste-lock:u1:2026-10-18T01:02:03.000Z'],
     ['giftCancelled refunded', (s) => s.giftCancelled('u1', { id: 'g1', giftName: 'Hạt giống rau' }, 50_000), 'u1', 'WASTE_GIFT_CANCELLED', { gift: 'Hạt giống rau', points_note: ' Tubu đã hoàn 50.000 Điểm Xanh vào tài khoản của bạn.', redemption_id: 'g1' }, 'waste-gift:g1:CANCELLED'],
     ['giftCancelled not refunded', (s) => s.giftCancelled('u1', { id: 'g1', giftName: 'Hạt giống rau' }, 0), 'u1', 'WASTE_GIFT_CANCELLED', { gift: 'Hạt giống rau', points_note: ' Lượt đổi này không được hoàn điểm.', redemption_id: 'g1' }, 'waste-gift:g1:CANCELLED'],

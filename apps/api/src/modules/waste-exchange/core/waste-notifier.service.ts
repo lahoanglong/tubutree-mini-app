@@ -50,6 +50,11 @@ export const WASTE_EXPIRING_NEXT_STEP: Record<'DROP_OFF' | 'MAIL_IN', string> = 
 };
 
 /** Lý do admin gõ tay: mẫu thông báo đã tự thêm dấu chấm cuối câu. */
+/**
+ * Chữ khách đọc ở "Lý do: ..." của tin thu hồi điểm. CHỮ ĐỀ XUẤT, chờ chủ duyệt. Ghép sau "Lý do: " và trước dấu chấm của mẫu tin.
+ */
+export const WASTE_REVERSED_CUSTOMER_REASON = 'Tubu kiểm tra lại và điều chỉnh điểm cho đúng số lượng thực nhận, bạn cần biết thêm thì liên hệ CSKH';
+
 export function stripTrailingStop(s: string): string {
   return s.trim().replace(/[.\s]+$/u, '');
 }
@@ -123,9 +128,10 @@ export class WasteNotifierService {
       .catch((e: unknown) => this.logger.warn(`notify WASTE_PICKUP_CANCELLED failed: ${String(e)}`));
   }
 
-  async pointsReversed(userId: string, req: RequestRef, taken: number, reason: string): Promise<void> {
+  /** Lý do admin gõ tay (tên, SĐT, nghi ngờ gian lận) chỉ vào sổ kiểm toán; khách luôn nhận câu cố định. */
+  async pointsReversed(userId: string, req: RequestRef, taken: number): Promise<void> {
     await this.notifications
-      .notify(userId, 'WASTE_POINTS_REVERSED', { code: req.code, points: formatPoints(taken), reason: stripTrailingStop(reason), request_id: req.id }, { dedupeKey: `waste:${req.id}:REVERSED` })
+      .notify(userId, 'WASTE_POINTS_REVERSED', { code: req.code, points: formatPoints(taken), reason: WASTE_REVERSED_CUSTOMER_REASON, request_id: req.id }, { dedupeKey: `waste:${req.id}:REVERSED` })
       .catch((e: unknown) => this.logger.warn(`notify WASTE_POINTS_REVERSED failed: ${String(e)}`));
   }
 
