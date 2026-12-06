@@ -147,6 +147,7 @@ describe('ZalopayService.handleCallback (verify MAC §10.1)', () => {
     const raw = JSON.stringify({ app_trans_id: '250101_TUBU1', amount: 250000 });
     await t.svc.handleCallback(raw, sign(raw));
     expect(t.statusHistoryCreate).not.toHaveBeenCalled();
+  });
 
   it('P-T2-604: lật PAID xong mà đóng lần thử (resolveAttempt) lỗi → callback vẫn gửi tin xác nhận và không ném lỗi (không đợi ZaloPay gọi lại để rồi bị bỏ qua)', async () => {
     const t = setup();
