@@ -3,7 +3,7 @@ import { BadRequestException, Inject, Injectable, NotFoundException, Optional } 
 import { PACKING_PHOTOS_ENABLED_KEY } from './packing-photos';
 import { Prisma } from '@prisma/client';
 import { isDeepStrictEqual } from 'node:util';
-import { STORY_V2_FLAG } from '@tubutree/shared-types';
+import { hasAtMost4Decimals, STORY_V2_FLAG } from '@tubutree/shared-types';
 import { PrismaService } from '../../prisma/prisma.service';
 import { formatPoints } from '../../common/format-points';
 import { COMMUNITY_LINK_KEYS, communityUrlProblem } from './community-links';
@@ -68,10 +68,7 @@ function legalDocProblem(value: unknown): string | null {
   return null;
 }
 
-/** Tỉ lệ cấu hình có tối đa 4 chữ số thập phân: floorMoneyByRate chỉ đúng với tỉ lệ dạng này. */
-export function hasAtMost4Decimals(v: number): boolean {
-  return Math.abs(v * 1e4 - Math.round(v * 1e4)) < 1e-7;
-}
+export { hasAtMost4Decimals };
 
 @Injectable()
 export class SystemConfigService {
