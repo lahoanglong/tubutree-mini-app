@@ -19,6 +19,20 @@ const FILES = [
   'integrations/pancake/pancake-sync.service.ts',
   'waste-exchange/pickup/waste-expiry.cron.ts',
   'admin/admin.service.ts',
+  'checkout/checkout.service.ts',
+  'flash-sale/flash-sale.service.ts',
+  'integrations/mss/mss-health.service.ts',
+  'integrations/mss/mss-order-event.fallback.ts',
+  'lifecycle/remarketing.service.ts',
+  'orders/delivered-effects-resync.cron.ts',
+  'orders/merchant-order-notify.ts',
+  'orders/mss-payment-rescue.service.ts',
+  'orders/order-customer-edit.service.ts',
+  'orders/pending-payment-expiry.cron.ts',
+  'orders/repurchase-due.service.ts',
+  'orders/reversal-effects-resync.cron.ts',
+  'orders/reversal-effects.ts',
+  'support-chat/bridge-health.cron.ts',
 ];
 
 const RAW = [/\b(\w+) instanceof Error \? \(?\1\.(?:message|stack)/, /\((\w+) as Error\)\.message/];

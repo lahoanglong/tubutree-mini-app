@@ -45,7 +45,7 @@ export class DeliveredEffectsResyncCron {
         this.logger.log(`Chạy lại việc sau giao: quét ${res.scanned}, sửa ${res.repaired}, lỗi ${res.failed}.`);
       }
     } catch (err) {
-      this.logger.error(`Cron chạy lại việc sau giao lỗi: ${err instanceof Error ? (err.stack ?? err.message) : err}`);
+      this.logger.error(`Cron chạy lại việc sau giao lỗi: ${safeErrorText(err)}`);
     }
   }
 

@@ -67,7 +67,7 @@ export class BridgeHealthCron {
     try {
       await fn();
     } catch (err) {
-      this.logger.error(`Cron cầu nối Zalo, bước ${name} lỗi: ${err instanceof Error ? err.message : err}`);
+      this.logger.error(`Cron cầu nối Zalo, bước ${name} lỗi: ${safeErrorText(err)}`);
     }
   }
 

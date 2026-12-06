@@ -47,7 +47,7 @@ export class ReversalEffectsResyncCron {
         this.logger.log(`Chạy lại phần đảo sau huỷ/trả: quét ${res.scanned}, xong ${res.repaired}, lỗi ${res.failed}.`);
       }
     } catch (err) {
-      this.logger.error(`Cron chạy lại phần đảo sau huỷ/trả lỗi: ${err instanceof Error ? (err.stack ?? err.message) : err}`);
+      this.logger.error(`Cron chạy lại phần đảo sau huỷ/trả lỗi: ${safeErrorText(err)}`);
     }
   }
 

@@ -78,7 +78,7 @@ export class PendingPaymentExpiryCron {
       }
       if ('scanned' in res && res.reminded) this.logger.log(`Nhắc chuyển khoản trước hạn: ${res.reminded} đơn.`);
     } catch (err) {
-      this.logger.error(`Cron huỷ đơn quá hạn thanh toán lỗi: ${err instanceof Error ? err.stack ?? err.message : err}`);
+      this.logger.error(`Cron huỷ đơn quá hạn thanh toán lỗi: ${safeErrorText(err)}`);
     }
   }
 

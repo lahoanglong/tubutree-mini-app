@@ -106,7 +106,7 @@ export class MssHealthService {
       const state = await this.refresh();
       if (!state.ok) noteCronError(`MSS /health không đạt: ${state.error ?? 'không rõ'}`);
     } catch (err) {
-      const msg = `Dò sức khoẻ MSS lỗi: ${err instanceof Error ? err.message : err}`;
+      const msg = `Dò sức khoẻ MSS lỗi: ${safeErrorText(err)}`;
       noteCronError(msg);
       this.logger.error(msg);
     }
@@ -212,7 +212,7 @@ export class MssHealthService {
         },
       );
     } catch (err) {
-      this.logger.warn(`Không báo được Ops về cờ MSS ${MSS_FLAG_KEYS[flag]}: ${err instanceof Error ? err.message : err}`);
+      this.logger.warn(`Không báo được Ops về cờ MSS ${MSS_FLAG_KEYS[flag]}: ${safeErrorText(err)}`);
     }
   }
 
