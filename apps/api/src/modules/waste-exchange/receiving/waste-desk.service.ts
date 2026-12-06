@@ -200,7 +200,7 @@ export class WasteDeskService {
     if (!r) return null;
     if (!points.some((p) => p.status === 'ACTIVE' && (p.kind === 'WAREHOUSE' || p.giftHandoverEnabled))) return null;
     // Lý do huỷ do admin gõ tay (tên, SĐT, nghi ngờ gian lận): chỉ nhân viên Tubu (kho, admin) đọc được; điểm đối tác là người ngoài và khách hay đứng xem màn hình.
-    const tubuStaff = points.some((p) => p.kind === 'WAREHOUSE' || p.actorRole !== 'POINT_STAFF');
+    const tubuStaff = points.some((p) => p.kind === 'WAREHOUSE' && (p.actorRole === 'STAFF' || p.actorRole === 'ADMIN'));
     return {
       type: 'GIFT',
       redemption: {

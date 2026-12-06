@@ -361,6 +361,13 @@ describe('WasteDeskService.lookup', () => {
       }
     });
 
+    it('danh sách cho phép: điểm kho nhưng actorRole POINT_STAFF (không phải STAFF/ADMIN) vẫn chỉ thấy câu chung', async () => {
+      const { svc } = setup({ accessList: [wh({ actorRole: 'POINT_STAFF' })], gift: cancelled() });
+      const res = await svc.lookup('s1', 'QG-23456789');
+      expect(res).toMatchObject({ redemption: { cancelReason: GIFT_CANCEL_CUSTOMER_TEXT } });
+      expect(JSON.stringify(res)).not.toContain('ăn gian');
+    });
+
     it('quà hết hạn do hệ thống huỷ: điểm đối tác vẫn thấy "Quá hạn nhận"', async () => {
       const { svc } = setup({ accessList: [partner()], gift: cancelled({ cancelledByUserId: null, cancelReason: 'Quá hạn nhận' }) });
       expect(await svc.lookup('s1', 'QG-23456789')).toMatchObject({ redemption: { cancelReason: 'Quá hạn nhận' } });
