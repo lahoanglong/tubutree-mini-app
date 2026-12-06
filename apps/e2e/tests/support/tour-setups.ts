@@ -264,7 +264,7 @@ export const SETUPS: Record<string, (api: MockApi) => void> = {
       { id: 'm1', slug: 'shopee', name: 'Shopee', logoUrl: '', category: 'Sàn thương mại', baseRate: '3.5', terms: null },
       { id: 'm2', slug: 'lazada', name: 'Lazada', logoUrl: '', category: 'Sàn thương mại', baseRate: '2.8', terms: null },
     ]);
-    api.get('/cashback/transactions', [{ id: 't1', merchantOrderId: 'SP-1001', orderAmount: 420_000, commission: 21_000, userReward: 14_700, status: 'CONFIRMED', confirmedAt: NOW, paidAt: null }]);
+    api.get('/cashback/transactions', [{ id: 't1', merchantOrderId: 'SP-1001', orderAmount: 420_000, userReward: 14_700, status: 'CONFIRMED', confirmedAt: NOW, paidAt: null }]);
   },
   '/game': mockGame,
   '/ai-advisor': (api) => api.allowUnmocked('POST /ai-advisor/chat'),

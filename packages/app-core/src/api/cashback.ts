@@ -15,7 +15,6 @@ export interface CashbackTxn {
   id: string;
   merchantOrderId: string;
   orderAmount: number;
-  commission: number;
   userReward: number;
   status: CashbackStatus;
   confirmedAt: string | null;

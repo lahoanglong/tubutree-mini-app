@@ -743,6 +743,37 @@ describe('CashbackService.adminListTransactions — che SĐT cho người không
   });
 });
 
+describe('CashbackService.listTransactions — khách chỉ nhận trường màn hoàn tiền đọc', () => {
+  const run = async () => {
+    const findMany = jest.fn().mockResolvedValue([]);
+    const svc = new CashbackService({ cashbackTransaction: { findMany } } as unknown as PrismaService, config, notifications, registry);
+    await svc.listTransactions('u1');
+    return findMany.mock.calls[0][0] as { where: unknown; select?: Record<string, unknown> };
+  };
+
+  it('select giữ đủ trường Mini/web đọc', async () => {
+    const arg = await run();
+    expect(arg.where).toEqual({ userId: 'u1' });
+    expect(arg.select).toEqual({
+      id: true,
+      merchantOrderId: true,
+      orderAmount: true,
+      userReward: true,
+      status: true,
+      confirmedAt: true,
+      paidAt: true,
+    });
+  });
+
+  it('select không chứa biên hoa hồng, payload sàn, dấu duyệt tay, nhà cung cấp, clickId', async () => {
+    const select = (await run()).select;
+    expect(select).toBeDefined();
+    for (const k of ['commission', 'postbackPayload', 'conflictPayload', 'adminReviewedBy', 'adminReviewedAt', 'conflictNotifiedAt', 'provider', 'clickId', 'userId']) {
+      expect(select).not.toHaveProperty(k);
+    }
+  });
+});
+
 describe('CashbackService.adminReview', () => {
   function mk(existing: Record<string, unknown> | null) {
     const userUpdate = jest.fn().mockResolvedValue({});
