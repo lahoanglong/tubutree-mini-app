@@ -83,7 +83,7 @@ describe('waste-gift-expiry race (real Postgres)', () => {
     clearConfigCache();
     warehouseId = (await createWarehouse(prisma)).id;
     itemId = (await createWasteItem(prisma, { unitsPerPoint: 1, pointsPerGroup: 1000 })).id;
-    staff = await createUser(prisma, { role: 'STAFF' });
+    staff = await createUser(prisma, { role: 'STAFF', staffPermissions: ['KHO'] });
     userIds.push(staff.id);
   });
 
