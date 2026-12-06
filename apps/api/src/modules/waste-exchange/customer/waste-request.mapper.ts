@@ -1,4 +1,5 @@
 import type { Prisma } from '@prisma/client';
+import { WASTE_REVERSED_CUSTOMER_REASON } from '../core/waste-reversal-text';
 import type { WasteOpeningHours, WasteRequestDetailDTO, WasteRequestSummaryDTO } from '@tubutree/shared-types';
 import { toHomePickupDto } from '../home-pickup/waste-home-pickup-text';
 
@@ -86,7 +87,8 @@ export function toRequestDetail(row: WasteRequestFull, pointAvailable: boolean):
     dropsAwarded: row.dropsAwarded,
     impactGrams: weighed ? row.lines.reduce((sum, l) => sum + (l.receivedQty ?? 0) * (l.gramsPerUnit as number), 0) : null,
     reversedPoints: row.status === 'REVERSED' ? (row.pointsAwarded ?? 0) - (row.reversalShortfallPoints ?? 0) : null,
-    reversalReason: row.reversalReason,
+    // Lý do thu hồi do admin gõ tay (tên, SĐT, nghi ngờ gian lận): khách chỉ thấy chữ cố định; toAdminRequestDetail đặt lại lý do thật.
+    reversalReason: row.status === 'REVERSED' && row.reversalReason !== null ? WASTE_REVERSED_CUSTOMER_REASON : null,
     // HOME_PICKUP đã khoá cân nặng, địa chỉ và phí trên vận đơn Gomdon nên không sửa được, chỉ huỷ.
     editable: row.method !== 'HOME_PICKUP' && row.status === 'OPEN' && row.orderId === null && row.trackingCode === null,
     cancellable: row.status === 'OPEN' && row.orderId === null,

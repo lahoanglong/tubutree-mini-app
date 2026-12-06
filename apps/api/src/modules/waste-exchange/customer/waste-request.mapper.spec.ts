@@ -1,4 +1,5 @@
 import { toRequestDetail, toRequestSummary, type WasteRequestFull } from './waste-request.mapper';
+import { WASTE_REVERSED_CUSTOMER_REASON } from '../core/waste-reversal-text';
 
 const D = (s: string) => new Date(s);
 const line = (o: Record<string, unknown> = {}) => ({ id: 'l1', requestId: 'r1', itemId: 'carton', itemCode: 'CARTON', itemName: 'Thùng carton', unitLabel: 'thùng', unitsPerPoint: 1, pointsPerGroup: 1_000, dropsPerUnit: 2, gramsPerUnit: 300, declaredQty: 10, receivedQty: 8, shortfallReason: 'WET', pointsAwarded: 8_000, ...o });
@@ -39,8 +40,17 @@ describe('waste request mapper (allow-list, spec 15.1)', () => {
     expect(toRequestDetail(row({ lines: [line(), line({ id: 'l2', itemId: 'film', gramsPerUnit: null })] }), true).impactGrams).toBeNull();
     expect(toRequestDetail(row({ status: 'REVERSED' }), true).impactGrams).toBeNull();
   });
+  it('DTO khách KHÔNG lộ lý do thu hồi admin gõ tay (P-T-C04); chưa thu hồi hoặc không có lý do: null', () => {
+    const typed = 'Nguyễn A ăn gian 0900123456';
+    const dto = toRequestDetail(row({ status: 'REVERSED', reversalShortfallPoints: 0, reversalReason: typed }), true);
+    expect(dto.reversalReason).toBe(WASTE_REVERSED_CUSTOMER_REASON);
+    expect(JSON.stringify(dto)).not.toContain('ăn gian');
+    expect(JSON.stringify(dto)).not.toContain('0900123456');
+    expect(toRequestDetail(row({ status: 'REVERSED', reversalReason: null }), true).reversalReason).toBeNull();
+    expect(toRequestDetail(row(), true).reversalReason).toBeNull();
+  });
   it('reversedPoints = pointsAwarded - reversalShortfallPoints, only when REVERSED', () => {
-    expect(toRequestDetail(row({ status: 'REVERSED', reversalShortfallPoints: 3_000, reversalReason: 'Gian lận' }), true)).toMatchObject({ reversedPoints: 5_000, reversalReason: 'Gian lận' });
+    expect(toRequestDetail(row({ status: 'REVERSED', reversalShortfallPoints: 3_000, reversalReason: 'Gian lận' }), true)).toMatchObject({ reversedPoints: 5_000, reversalReason: WASTE_REVERSED_CUSTOMER_REASON });
     expect(toRequestDetail(row(), true).reversedPoints).toBeNull();
   });
   it.each<[string, Record<string, unknown>, boolean, boolean]>([

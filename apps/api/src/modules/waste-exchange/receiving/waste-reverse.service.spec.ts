@@ -144,12 +144,21 @@ describe('WasteReverseService.reverse', () => {
     });
   });
 
+  it('lý do admin gõ tay chỉ vào sổ kiểm toán, KHÔNG vào thông báo gửi khách (P-T-C04)', async () => {
+    const typed = 'Nguyễn A ăn gian 0900123456, nghi tài khoản ảo';
+    const { svc, tx, notifier } = setup();
+    await svc.reverse('a1', 'r1', { reason: typed });
+    expect(JSON.stringify(notifier.pointsReversed.mock.calls)).not.toContain('ăn gian');
+    expect(JSON.stringify(notifier.pointsReversed.mock.calls)).not.toContain('0900123456');
+    expect(writeWasteEvent).toHaveBeenCalledWith(tx, expect.objectContaining({ meta: expect.objectContaining({ reason: typed }) }));
+  });
+
   it('takes only the balance when it is lower and reports the points actually taken', async () => {
     const { svc, tx, notifier } = setup({ balance: 15_000 });
     await expect(svc.reverse('a1', 'r1', BODY)).resolves.toEqual({ requestId: 'r1', status: 'REVERSED', pointsTaken: 15_000, shortfallPoints: 5_000 });
     expect(tx.wasteRequest.updateMany.mock.calls[0]![0].data.reversalShortfallPoints).toBe(5_000);
     expect(applyPointsDelta).toHaveBeenCalledWith(tx, expect.objectContaining({ delta: -15_000 }));
-    expect(notifier.pointsReversed).toHaveBeenCalledWith('u1', { id: 'r1', code: 'TR-ABCDE' }, 15_000, 'gian lận');
+    expect(notifier.pointsReversed).toHaveBeenCalledWith('u1', { id: 'r1', code: 'TR-ABCDE' }, 15_000);
   });
 
   it('writes no ledger row when nothing is recoverable but still marks the request REVERSED', async () => {
@@ -234,7 +243,7 @@ describe('WasteReverseService.reverse', () => {
   it('notifies and evaluates the ship lock after the transaction, for MAIL_IN', async () => {
     const { svc, notifier, shipLock, order } = setup();
     await svc.reverse('a1', 'r1', BODY);
-    expect(notifier.pointsReversed).toHaveBeenCalledWith('u1', { id: 'r1', code: 'TR-ABCDE' }, 20_000, 'gian lận');
+    expect(notifier.pointsReversed).toHaveBeenCalledWith('u1', { id: 'r1', code: 'TR-ABCDE' }, 20_000);
     expect(shipLock.evaluateAndLock).toHaveBeenCalledTimes(1);
     expect(shipLock.evaluateAndLock).toHaveBeenCalledWith('u1', CFG);
     expect(order.indexOf('tx end')).toBeLessThan(order.indexOf('notify'));

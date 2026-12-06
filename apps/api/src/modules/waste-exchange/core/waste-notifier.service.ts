@@ -3,6 +3,7 @@ import type { WasteCloseReason, WasteMethod, WasteRejectionReason } from '@tubut
 import { formatPoints } from '../../../common/format-points';
 import { formatVnDate } from '../../../common/vn-time';
 import { NotificationsService } from '../../notifications/notifications.service';
+import { WASTE_REVERSED_CUSTOMER_REASON } from './waste-reversal-text';
 
 export const WASTE_REJECTION_REASON_TEXT: Record<WasteRejectionReason, string> = {
   WET: 'hàng bị ướt',
@@ -48,11 +49,6 @@ export const WASTE_EXPIRING_NEXT_STEP: Record<'DROP_OFF' | 'MAIL_IN', string> = 
   DROP_OFF: 'mang đồ tái chế tới điểm nhận',
   MAIL_IN: 'gửi kiện và nhập mã vận đơn',
 };
-
-/** Lý do admin gõ tay: mẫu thông báo đã tự thêm dấu chấm cuối câu. */
-export function stripTrailingStop(s: string): string {
-  return s.trim().replace(/[.\s]+$/u, '');
-}
 
 type RequestRef = { id: string; code: string };
 
@@ -123,9 +119,10 @@ export class WasteNotifierService {
       .catch((e: unknown) => this.logger.warn(`notify WASTE_PICKUP_CANCELLED failed: ${String(e)}`));
   }
 
-  async pointsReversed(userId: string, req: RequestRef, taken: number, reason: string): Promise<void> {
+  /** Lý do admin gõ tay (tên, SĐT, nghi ngờ gian lận) chỉ vào sổ kiểm toán; khách luôn nhận câu cố định. */
+  async pointsReversed(userId: string, req: RequestRef, taken: number): Promise<void> {
     await this.notifications
-      .notify(userId, 'WASTE_POINTS_REVERSED', { code: req.code, points: formatPoints(taken), reason: stripTrailingStop(reason), request_id: req.id }, { dedupeKey: `waste:${req.id}:REVERSED` })
+      .notify(userId, 'WASTE_POINTS_REVERSED', { code: req.code, points: formatPoints(taken), reason: WASTE_REVERSED_CUSTOMER_REASON, request_id: req.id }, { dedupeKey: `waste:${req.id}:REVERSED` })
       .catch((e: unknown) => this.logger.warn(`notify WASTE_POINTS_REVERSED failed: ${String(e)}`));
   }
 

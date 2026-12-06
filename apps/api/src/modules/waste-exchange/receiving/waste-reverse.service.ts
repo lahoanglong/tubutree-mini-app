@@ -116,7 +116,7 @@ export class WasteReverseService {
     // Thu được 0 điểm thì tin "đã thu hồi 0 Điểm Xanh" vô nghĩa với khách: không gửi.
     if (done.taken > 0) {
       try {
-        await this.notifier.pointsReversed(done.userId, { id, code: done.code }, done.taken, body.reason);
+        await this.notifier.pointsReversed(done.userId, { id, code: done.code }, done.taken);
       } catch (e) {
         this.logger.warn(`pointsReversed failed for ${id}: ${String(e)}`);
       }
