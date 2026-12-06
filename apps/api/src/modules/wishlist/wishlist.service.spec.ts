@@ -1,4 +1,4 @@
-import { NotFoundException } from '@nestjs/common';
+import { ConflictException, NotFoundException } from '@nestjs/common';
 import { WishlistService } from './wishlist.service';
 import type { PrismaService } from '../../prisma/prisma.service';
 import type { SystemConfigService } from '../system-config/system-config.service';
@@ -136,7 +136,7 @@ describe('WishlistService.add', () => {
     const upsert = jest.fn().mockResolvedValue({});
     const prisma = {
       product: { findUnique: jest.fn().mockResolvedValue({ id: 'p1', isActive: true, approvalStatus: 'APPROVED' }) },
-      wishlist: { upsert },
+      wishlist: { upsert, count: jest.fn().mockResolvedValue(0) },
     } as unknown as PrismaService;
     const out = await new WishlistService(prisma, cfg()).add('user1', 'p1');
     expect(out).toEqual({ ok: true });
@@ -153,7 +153,7 @@ describe('WishlistService.add', () => {
     const upsert = jest.fn().mockRejectedValue(raceLost);
     const prisma = {
       product: { findUnique: jest.fn().mockResolvedValue({ id: 'p1', isActive: true, approvalStatus: 'APPROVED' }) },
-      wishlist: { upsert },
+      wishlist: { upsert, count: jest.fn().mockResolvedValue(0) },
     } as unknown as PrismaService;
     await expect(new WishlistService(prisma, cfg()).add('user1', 'p1')).resolves.toEqual({ ok: true });
   });
@@ -162,7 +162,7 @@ describe('WishlistService.add', () => {
     const upsert = jest.fn().mockRejectedValue(Object.assign(new Error('connection lost'), { code: 'P1001' }));
     const prisma = {
       product: { findUnique: jest.fn().mockResolvedValue({ id: 'p1', isActive: true, approvalStatus: 'APPROVED' }) },
-      wishlist: { upsert },
+      wishlist: { upsert, count: jest.fn().mockResolvedValue(0) },
     } as unknown as PrismaService;
     await expect(new WishlistService(prisma, cfg()).add('user1', 'p1')).rejects.toThrow('connection lost');
   });
@@ -171,7 +171,7 @@ describe('WishlistService.add', () => {
     const upsert = jest.fn();
     const prisma = {
       product: { findUnique: jest.fn().mockResolvedValue(null) },
-      wishlist: { upsert },
+      wishlist: { upsert, count: jest.fn().mockResolvedValue(0) },
     } as unknown as PrismaService;
     await expect(new WishlistService(prisma, cfg()).add('user1', 'ghost')).rejects.toBeInstanceOf(NotFoundException);
     expect(upsert).not.toHaveBeenCalled();
@@ -181,7 +181,7 @@ describe('WishlistService.add', () => {
     const upsert = jest.fn();
     const prisma = {
       product: { findUnique: jest.fn().mockResolvedValue({ id: 'p1', isActive: false }) },
-      wishlist: { upsert },
+      wishlist: { upsert, count: jest.fn().mockResolvedValue(0) },
     } as unknown as PrismaService;
     await expect(new WishlistService(prisma, cfg()).add('user1', 'p1')).rejects.toBeInstanceOf(NotFoundException);
     expect(upsert).not.toHaveBeenCalled();
@@ -194,7 +194,7 @@ describe('WishlistService: chỉ sản phẩm công khai (isActive + APPROVED)',
       const upsert = jest.fn();
       const prisma = {
         product: { findUnique: jest.fn().mockResolvedValue({ id: 'p1', isActive: true, approvalStatus, variations: [] }) },
-        wishlist: { upsert },
+        wishlist: { upsert, count: jest.fn().mockResolvedValue(0) },
       } as unknown as PrismaService;
       await expect(new WishlistService(prisma, cfg()).add('user1', 'p1')).rejects.toBeInstanceOf(NotFoundException);
       expect(upsert).not.toHaveBeenCalled();
@@ -222,7 +222,7 @@ describe('WishlistService.add — giá lúc lưu (W166)', () => {
   const run = async (variations: ReturnType<typeof v>[]) => {
     const upsert = jest.fn().mockResolvedValue({});
     const findUnique = jest.fn().mockResolvedValue({ id: 'p1', isActive: true, approvalStatus: 'APPROVED', variations });
-    const prisma = { product: { findUnique }, wishlist: { upsert } } as unknown as PrismaService;
+    const prisma = { product: { findUnique }, wishlist: { upsert, count: jest.fn().mockResolvedValue(0) } } as unknown as PrismaService;
     await new WishlistService(prisma, cfg()).add('user1', 'p1');
     return { upsert, findUnique, create: upsert.mock.calls[0][0].create };
   };
@@ -330,7 +330,7 @@ describe('WishlistService: kênh Mini App ẩn nhóm hạn chế (khớp catalog
       const upsert = jest.fn();
       const prisma = {
         product: { findUnique: jest.fn().mockResolvedValue({ id: 'p1', isActive: true, approvalStatus: 'APPROVED', variations: [], ...facts }) },
-        wishlist: { upsert },
+        wishlist: { upsert, count: jest.fn().mockResolvedValue(0) },
       } as unknown as PrismaService;
       await expect(runInClientChannel(MINI, () => new WishlistService(prisma, cfg()).add('user1', 'p1'))).rejects.toBeInstanceOf(NotFoundException);
       expect(upsert).not.toHaveBeenCalled();
@@ -341,7 +341,7 @@ describe('WishlistService: kênh Mini App ẩn nhóm hạn chế (khớp catalog
     const upsert = jest.fn().mockResolvedValue({});
     const prisma = {
       product: { findUnique: jest.fn().mockResolvedValue({ id: 'p1', slug: RESTRICTED_SLUG, isActive: true, approvalStatus: 'APPROVED', variations: [] }) },
-      wishlist: { upsert },
+      wishlist: { upsert, count: jest.fn().mockResolvedValue(0) },
     } as unknown as PrismaService;
     await runInClientChannel(WEB, () => new WishlistService(prisma, cfg()).add('user1', 'p1'));
     expect(upsert).toHaveBeenCalledTimes(1);
@@ -349,8 +349,54 @@ describe('WishlistService: kênh Mini App ẩn nhóm hạn chế (khớp catalog
 
   it('add: truy vấn sản phẩm chọn đủ trường để xét nhóm hạn chế', async () => {
     const findUnique = jest.fn().mockResolvedValue({ id: 'p1', isActive: true, approvalStatus: 'APPROVED', variations: [] });
-    const prisma = { product: { findUnique }, wishlist: { upsert: jest.fn().mockResolvedValue({}) } } as unknown as PrismaService;
+    const prisma = { product: { findUnique }, wishlist: { upsert: jest.fn().mockResolvedValue({}), count: jest.fn().mockResolvedValue(0) } } as unknown as PrismaService;
     await runInClientChannel(MINI, () => new WishlistService(prisma, cfg()).add('user1', 'p1'));
     expect(findUnique.mock.calls[0][0].select).toMatchObject({ slug: true, brand: true, categoryIds: true, mssEnrichment: { select: { categoryIds: true } } });
+  });
+});
+
+describe('WishlistService: trần 500 (WISHLIST_FULL)', () => {
+  const okProduct = { id: 'p1', isActive: true, approvalStatus: 'APPROVED', variations: [] };
+  const mk = (count: number, existing: unknown = null) => {
+    const upsert = jest.fn().mockResolvedValue({});
+    const findUnique = jest.fn().mockResolvedValue(existing);
+    const prisma = {
+      product: { findUnique: jest.fn().mockResolvedValue(okProduct) },
+      wishlist: { upsert, count: jest.fn().mockResolvedValue(count), findUnique },
+    } as unknown as PrismaService;
+    return { svc: new WishlistService(prisma, cfg()), upsert, findUnique };
+  };
+
+  it('đã đủ 500 dòng: thêm SP mới bị 409 mã WISHLIST_FULL + câu chốt, không ghi', async () => {
+    const { svc, upsert } = mk(500);
+    const err = await svc.add('user1', 'p1').catch((e) => e);
+    expect(err).toBeInstanceOf(ConflictException);
+    expect(err.getResponse()).toMatchObject({ code: 'WISHLIST_FULL', message: 'Danh sách Yêu thích đã đủ 500 sản phẩm. Bỏ bớt rồi thêm lại nhé.' });
+    expect(upsert).not.toHaveBeenCalled();
+  });
+
+  it('đã đủ 500 nhưng SP đã có trong danh sách: vẫn thành công (idempotent), không ghi', async () => {
+    const { svc, upsert } = mk(500, { id: 'w1' });
+    await expect(svc.add('user1', 'p1')).resolves.toEqual({ ok: true });
+    expect(upsert).not.toHaveBeenCalled();
+  });
+
+  it('499 dòng: thêm được', async () => {
+    const { svc, upsert } = mk(499);
+    await svc.add('user1', 'p1');
+    expect(upsert).toHaveBeenCalledTimes(1);
+  });
+
+  it('ids lấy cùng tập với list: orderBy createdAt desc, take 500', async () => {
+    const findMany = jest.fn().mockResolvedValue([]);
+    const prisma = { wishlist: { findMany } } as unknown as PrismaService;
+    const svc = new WishlistService(prisma, cfg());
+    await svc.ids('user1');
+    await svc.list('user1');
+    const [a, b] = findMany.mock.calls.map((c) => c[0]);
+    expect(a.orderBy).toEqual({ createdAt: 'desc' });
+    expect(a.take).toBe(500);
+    expect(a.orderBy).toEqual(b.orderBy);
+    expect(a.take).toBe(b.take);
   });
 });
