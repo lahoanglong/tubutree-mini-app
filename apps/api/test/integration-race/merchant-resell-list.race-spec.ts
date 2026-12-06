@@ -267,4 +267,18 @@ describe('Merchant listMyProducts — món Tubu bán lại (real Postgres)', () 
     expect(await prisma.storefrontItem.count({ where: { collectionId: col.id, productId: p.id } })).toBe(1);
     expect(await prisma.storefrontItem.count({ where: { collectionId: col.id } })).toBe(4);
   });
+
+  it('C-T-ADDITEM-HIDDEN: món đã có trong bộ nhưng đang ẩn: addItem bỏ ẩn, vẫn đúng 1 dòng', async () => {
+    const owner = await createUser(prisma, { role: 'DEALER' });
+    const tag = randCode(6).toLowerCase();
+    const { col } = await seedCollection(owner, 2, tag);
+    const p = await tubuProduct(`${tag}h`);
+    const first = await storefront.addItem(owner.id, col.id, { productId: p.id });
+    await storefront.updateItem(owner.id, first.id, { isHidden: true });
+    const again = await storefront.addItem(owner.id, col.id, { productId: p.id });
+    expect(again.id).toBe(first.id);
+    expect(again.isHidden).toBe(false);
+    expect((await prisma.storefrontItem.findUniqueOrThrow({ where: { id: first.id } })).isHidden).toBe(false);
+    expect(await prisma.storefrontItem.count({ where: { collectionId: col.id, productId: p.id } })).toBe(1);
+  });
 });

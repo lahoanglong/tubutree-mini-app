@@ -607,6 +607,22 @@ describe('StorefrontService items', () => {
     expect(prisma.storefrontItem.count).not.toHaveBeenCalled();
   });
 
+  it('addItem: món đã có nhưng đang ẩn → bỏ ẩn trong giao dịch và trả dòng đã hiện, không tạo dòng mới (C-T-ADDITEM-HIDDEN)', async () => {
+    const hidden = { id: 'i-old', collectionId: 'c1', productId: 'p1', variationId: null, isHidden: true };
+    const update = jest.fn().mockImplementation(({ data }) => ({ ...hidden, ...data }));
+    const create = jest.fn();
+    const prisma = makePrisma({
+      storefrontCollection: { findUnique: jest.fn().mockResolvedValue({ id: 'c1', storefront: { ownerUserId: 'u1' } }) },
+      product: { findUnique: jest.fn().mockResolvedValue({ id: 'p1', isActive: true, affiliateBlocked: false, approvalStatus: 'APPROVED' }) },
+      storefrontItem: { findFirst: jest.fn().mockResolvedValue(hidden), count: jest.fn(), create, update },
+    });
+    const svc = new StorefrontService(prisma, config, affiliate);
+    const r = await svc.addItem('u1', 'c1', { productId: 'p1' });
+    expect(update).toHaveBeenCalledWith(expect.objectContaining({ where: { id: 'i-old' }, data: { isHidden: false } }));
+    expect(r.isHidden).toBe(false);
+    expect(create).not.toHaveBeenCalled();
+  });
+
   it('addItem: khoá bộ sưu tập được lấy TRƯỚC khi đếm và tạo', async () => {
     const order: string[] = [];
     const prisma = makePrisma({

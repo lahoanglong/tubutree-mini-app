@@ -672,7 +672,10 @@ export class StorefrontService {
           await lockCollection(tx, collectionId);
           // Bấm "Thêm" hai lần: lệnh sau thấy dòng của lệnh trước (trong khoá) và trả đúng dòng đó, không tạo dòng thứ hai cho cùng món.
           const existing = await tx.storefrontItem.findFirst({ where: { collectionId, productId: dto.productId, variationId: dto.variationId ?? null }, include: ITEM_VIEW_INCLUDE });
-          if (existing) return existing;
+          if (existing) {
+            // Món đã có mà đang ẩn: người bán bấm "Thêm" là muốn nó hiện, nên bỏ ẩn trong cùng khoá (không trả lại dòng ẩn như thể đã thêm xong).
+            return existing.isHidden ? tx.storefrontItem.update({ where: { id: existing.id }, data: { isHidden: false }, include: ITEM_VIEW_INCLUDE }) : existing;
+          }
           const count = await tx.storefrontItem.count({ where: { collectionId } });
           if (count >= MAX_ITEMS_PER_COLLECTION) {
             throw new BadRequestException(`Mỗi bộ sưu tập chỉ được thêm tối đa ${MAX_ITEMS_PER_COLLECTION} sản phẩm.`);
