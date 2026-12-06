@@ -1,0 +1,68 @@
+import { Prisma } from '@prisma/client';
+import { maskPhoneLikeRuns } from './mask-pii';
+
+/**
+ * Lỗi Prisma hay chèn GIÁ TRỊ cột vào `message` (đoạn mã gọi của Validation, `Key (phone)=(...)` của P2010, giá trị sai kiểu của P2005-P2007/P2023),
+ * nên log và Sentry không dùng message thô. Chỉ các mã dưới đây có message không mang giá trị khách (tên ràng buộc/trường, không có giá trị).
+ */
+const MESSAGE_SAFE_CODES = new Set(['P2002', 'P2025', 'P2003', 'P2034', 'P2028', 'P2024']);
+
+const PRISMA_ERROR_CLASSES = [
+  Prisma.PrismaClientKnownRequestError,
+  Prisma.PrismaClientValidationError,
+  Prisma.PrismaClientInitializationError,
+  Prisma.PrismaClientUnknownRequestError,
+  Prisma.PrismaClientRustPanicError,
+];
+
+export function isPrismaError(err: unknown): err is Error {
+  return PRISMA_ERROR_CLASSES.some((c) => err instanceof c);
+}
+
+function stackFrames(err: Error): string {
+  return (err.stack ?? '')
+    .split('\n')
+    .filter((l) => /^\s+at /.test(l))
+    .join('\n');
+}
+
+/** Tóm tắt không có giá trị cột: mã, model, tên trường, target, mã Postgres; với Validation/Unknown thêm dòng đầu đã che số giống SĐT. */
+export function safePrismaLogText(err: Error): { summary: string; frames: string } {
+  const msg = err.message ?? '';
+  const meta = (err as { meta?: { modelName?: unknown; target?: unknown } }).meta;
+  const code = typeof (err as { code?: unknown }).code === 'string' ? (err as { code: string }).code : undefined;
+  const model = (typeof meta?.modelName === 'string' ? meta.modelName : undefined) ?? /prisma\.(\w+)\./.exec(msg)?.[1];
+  const targets = Array.isArray(meta?.target) ? meta.target.filter((t): t is string => typeof t === 'string') : typeof meta?.target === 'string' ? [meta.target] : [];
+  const fields = [...new Set([...msg.matchAll(/(?:Argument|argument|field) `(\w+)`/g)].map((m) => m[1]!))];
+  const pg = /[Cc]ode:\s*[`"](\w{5})[`"]/.exec(msg)?.[1];
+  const parts: string[] = [];
+  if (code) parts.push(`${err.constructor.name} ${code}`);
+  else parts.push(maskPhoneLikeRuns((msg.split('\n')[0] ?? '').slice(0, 200)));
+  if (model) parts.push(`model=${model}`);
+  if (targets.length > 0) parts.push(`target=${targets.join(',')}`);
+  if (fields.length > 0) parts.push(`fields=${fields.join(',')}`);
+  if (pg) parts.push(`pg=${pg}`);
+  return { summary: parts.join(' | '), frames: stackFrames(err) };
+}
+
+/** Message dùng để log lỗi Prisma CÓ mã: giữ nguyên cho mã an toàn, còn lại chỉ bản tóm tắt. */
+export function safePrismaMessage(err: Error): string {
+  const code = (err as { code?: unknown }).code;
+  if (typeof code === 'string' && MESSAGE_SAFE_CODES.has(code)) return err.message;
+  return safePrismaLogText(err).summary;
+}
+
+/** Chuỗi lỗi để ghép vào log ở bất kỳ chỗ nào: lỗi Prisma không bao giờ in message thô. */
+export function safeErrorText(err: unknown): string {
+  if (isPrismaError(err)) return safePrismaLogText(err).summary;
+  return err instanceof Error ? err.message : String(err);
+}
+
+/** Dùng cho handler unhandledRejection: stack cho lỗi thường, tóm tắt + frame cho lỗi Prisma, chuỗi cho giá trị khác. */
+export function describeRejection(reason: unknown): string {
+  if (isPrismaError(reason)) {
+    const { summary, frames } = safePrismaLogText(reason);
+    return frames ? `${summary}\n${frames}` : summary;
+  }
+  return reason instanceof Error ? (reason.stack ?? reason.message) : String(reason);
+}
