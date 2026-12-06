@@ -1,17 +1,14 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { describe, expect, it, vi } from 'vitest';
-import type { HttpClient } from '../http';
+import { describe, expect, it } from 'vitest';
 import {
   ORDER_ECO_COPY,
-  ORDER_ECO_COPY_MAX,
   ecoImpactHeadline,
   ecoImpactInviteLine,
   ecoImpactShareLead,
   ecoImpactShareText,
   hasEcoImpact,
   orderEcoImpactGate,
-  orderEcoImpactQuery,
   parseOrderEcoImpact,
   type OrderEcoImpact,
 } from './order-impact';
@@ -57,15 +54,13 @@ describe('order-impact-gate', () => {
   });
 });
 
-describe('orderEcoImpactQuery', () => {
-  it('gọi đúng route, mã đơn được mã hoá', async () => {
-    const get = vi.fn().mockResolvedValue(impact());
-    const q = orderEcoImpactQuery({ get } as unknown as HttpClient, 'TU BU/1');
-    expect(q.queryKey).toEqual(['eco-impact', 'order', 'TU BU/1']);
-    await expect(q.queryFn()).resolves.toEqual(impact());
-    expect(get).toHaveBeenCalledWith('/me/eco-impact/orders/TU%20BU%2F1');
-  });
-});
+/** Trần độ dài sau khi điền số (dòng hiển thị ở khổ 360; câu dẫn chia sẻ là mô tả thẻ Zalo). */
+const ORDER_ECO_COPY_MAX: Record<keyof typeof ORDER_ECO_COPY, number> = {
+  bottles: 46,
+  grams: 46,
+  shareBottles: 72,
+  shareGrams: 72,
+};
 
 describe('chữ của thẻ', () => {
   it('chai nhựa là tiêu đề; không có chai thì gram nhựa; không có gì thì không vẽ', () => {

@@ -4,7 +4,7 @@ import { formatVnNumber } from '../number-format';
 import { vnd, vndShort } from '../commerce/money';
 import { greenCardCopy } from '../referral/copy';
 import { ecoGrams } from './facts';
-import { hasEcoImpact, orderEcoImpactBase, orderEcoImpactGate } from './order-impact-gate';
+import { hasEcoImpact, orderEcoImpactGate } from './order-impact-gate';
 
 export { hasEcoImpact, orderEcoImpactGate };
 
@@ -36,14 +36,6 @@ export const ORDER_ECO_COPY = {
 } as const;
 
 export type OrderEcoCopyKey = keyof typeof ORDER_ECO_COPY;
-
-/** Trần độ dài sau khi điền số (dòng hiển thị ở khổ 360; câu dẫn chia sẻ là mô tả thẻ Zalo). */
-export const ORDER_ECO_COPY_MAX: Record<OrderEcoCopyKey, number> = {
-  bottles: 46,
-  grams: 46,
-  shareBottles: 72,
-  shareGrams: 72,
-};
 
 const orderEcoCopy = (key: OrderEcoCopyKey, vars: Record<string, string | number>) => fillTemplate(ORDER_ECO_COPY[key], vars, key);
 
@@ -82,11 +74,6 @@ export function parseOrderEcoImpact(body: unknown): OrderEcoImpact {
 
 export const getOrderEcoImpact = async (http: HttpClient, code: string): Promise<OrderEcoImpact> =>
   parseOrderEcoImpact(await http.get<unknown>(`/me/eco-impact/orders/${encodeURIComponent(code)}`));
-
-export const orderEcoImpactQuery = (http: HttpClient, code: string) => ({
-  ...orderEcoImpactBase(code),
-  queryFn: () => getOrderEcoImpact(http, code),
-});
 
 function savedPart(i: OrderEcoImpact): { key: 'bottles' | 'grams'; vars: Record<string, string | number> } {
   return i.bottlesSaved > 0

@@ -38,7 +38,7 @@ export const CATALOG_BRAND_RULES: readonly BrandRule[] = [
 ];
 
 /** Mọi nhãn mà `inferCatalogBrandFromTitle` có thể trả về. */
-export const INFERRABLE_CATALOG_BRANDS: readonly string[] = CATALOG_BRAND_RULES.map((r) => r.brand);
+export const INFERRABLE_CATALOG_BRANDS: readonly string[] = /*#__PURE__*/ CATALOG_BRAND_RULES.map((r) => r.brand);
 
 /**
  * Chính tả cũ của cột `products.brand` còn nằm trong DB và trong link đã chia sẻ (`?brand=Sokfram`), theo tên chuẩn. Khớp không phân biệt hoa thường.

@@ -17,10 +17,11 @@ export interface VoucherRow {
   unverified?: true;
 }
 
+// `/*#__PURE__*/`: Mini App không đọc bảng này; không đánh dấu thì Rollup giữ ba lời gọi fillCopy trong chunk dù bảng không ai dùng.
 export const VOUCHER_TABS: readonly { key: VoucherTab; label: string }[] = [
-  { key: 'claim', label: fillCopy('coupon.tabClaim') },
-  { key: 'mine', label: fillCopy('coupon.tabMine') },
-  { key: 'history', label: fillCopy('coupon.tabHistory') },
+  { key: 'claim', label: /*#__PURE__*/ fillCopy('coupon.tabClaim') },
+  { key: 'mine', label: /*#__PURE__*/ fillCopy('coupon.tabMine') },
+  { key: 'history', label: /*#__PURE__*/ fillCopy('coupon.tabHistory') },
 ];
 
 const FILTER_LABEL: Record<VoucherFilter, string> = {
