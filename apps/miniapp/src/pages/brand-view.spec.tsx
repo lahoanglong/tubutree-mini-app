@@ -80,9 +80,7 @@ function renderPage() {
 /** Đã đăng nhập thì nút Theo dõi bỏ qua chạm cho tới khi trạng thái theo dõi về (không đoán chiều): chờ nó về trước khi chạm. */
 const followLoaded = async () => {
   await waitFor(() => expect(mocks.getBrandFollowState).toHaveBeenCalled());
-  await act(async () => {
-    await new Promise((r) => setTimeout(r, 30));
-  });
+  await waitFor(() => expect(screen.getByRole('button', { name: /Theo dõi|Đang theo dõi/ })).not.toHaveAttribute('aria-busy'));
 };
 
 describe('BrandViewPage — nội dung và hành vi giữ nguyên', () => {
