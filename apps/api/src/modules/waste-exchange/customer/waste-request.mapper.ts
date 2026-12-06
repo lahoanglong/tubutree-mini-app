@@ -83,7 +83,8 @@ export function toRequestDetail(row: WasteRequestFull, pointAvailable: boolean):
     completedAt: iso(row.completedAt),
     closedAt: iso(row.closedAt),
     rejectionReason: row.rejectionReason,
-    rejectionNote: row.rejectionNote,
+    // Ghi chú từ chối do nhân viên điểm nhận (kể cả điểm đối tác) gõ tay: khách chỉ thấy enum rejectionReason và nhãn có sẵn; toAdminRequestDetail đặt lại ghi chú thật.
+    rejectionNote: null,
     dropsAwarded: row.dropsAwarded,
     impactGrams: weighed ? row.lines.reduce((sum, l) => sum + (l.receivedQty ?? 0) * (l.gramsPerUnit as number), 0) : null,
     reversedPoints: row.status === 'REVERSED' ? (row.pointsAwarded ?? 0) - (row.reversalShortfallPoints ?? 0) : null,

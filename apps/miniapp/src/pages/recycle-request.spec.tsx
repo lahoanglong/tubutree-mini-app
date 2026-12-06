@@ -316,7 +316,8 @@ describe('/recycle/r/:id — trạng thái đóng và kết quả (§4.6)', () =
     mocks.getWasteRequest.mockResolvedValue(makeRequestDetail({ status: 'REJECTED', rejectionReason: 'WET', rejectionNote: 'thùng ướt', editable: false, cancellable: false }));
     renderPage();
     expect(await screen.findByText('Bị từ chối')).toBeInTheDocument();
-    expect(screen.getByText('Ướt: thùng ướt')).toBeInTheDocument();
+    expect(screen.getByText('Ướt')).toBeInTheDocument();
+    expect(screen.queryByText(/thùng ướt/)).toBeNull();
     expect(screen.queryByRole('list', { name: 'Tiến độ yêu cầu' })).toBeNull();
     expect(screen.queryByText('Cần hỗ trợ? Nhắn Tubu Tree')).toBeNull();
     expect(screen.queryAllByText(/Cần hỗ trợ/)).toHaveLength(0);

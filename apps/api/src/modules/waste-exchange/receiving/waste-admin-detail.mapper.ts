@@ -36,6 +36,7 @@ export function toAdminRequestDetail(
     confirmedByUserId: row.confirmedByUserId,
     receivedWeightGrams: row.receivedWeightGrams,
     carrierCostVnd: row.carrierCostVnd,
+    rejectionNote: row.rejectionNote,
     reversalReason: row.reversalReason,
     reversedAt: iso(row.reversedAt),
     reversedByUserId: row.reversedByUserId,
