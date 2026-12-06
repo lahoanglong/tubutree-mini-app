@@ -13,7 +13,7 @@ const mission = (over: Record<string, unknown> = {}) => ({
   ...over,
 });
 
-const make = (found: Record<string, unknown> | null, active: unknown[] = []) => {
+const make = (found: Record<string, unknown> | null, active: unknown[] = [], stale: Record<string, unknown> | null = found) => {
   const calls: string[] = [];
   const update = jest.fn().mockImplementation(async ({ data }) => {
     calls.push('update');
@@ -23,13 +23,23 @@ const make = (found: Record<string, unknown> | null, active: unknown[] = []) => 
     calls.push('audit');
     return {};
   });
-  const client: Record<string, unknown> = {
-    mission: { findUnique: jest.fn().mockResolvedValue(found), findMany: jest.fn().mockResolvedValue(active), update },
+  const txFind = jest.fn().mockImplementation(async () => {
+    calls.push('find');
+    return found;
+  });
+  const lock = jest.fn().mockImplementation(async () => {
+    calls.push('lock');
+    return [];
+  });
+  const tx = {
+    mission: { findUnique: txFind, findMany: jest.fn().mockResolvedValue(active), update },
     adminAuditLog: { create: auditCreate },
     $executeRaw: jest.fn().mockResolvedValue(1),
+    $queryRaw: lock,
   };
-  client.$transaction = (cb: (tx: unknown) => unknown) => cb(client);
-  return { svc: new AdminEngagementService(client as never), update, auditCreate, calls };
+  const outsideFind = jest.fn().mockResolvedValue(stale);
+  const root = { mission: { findUnique: outsideFind }, $transaction: (cb: (t: unknown) => unknown) => cb(tx) };
+  return { svc: new AdminEngagementService(root as never), update, auditCreate, calls, lock, txFind, outsideFind };
 };
 
 describe('AdminEngagementService.updateMission — dấu vết người sửa', () => {
@@ -50,7 +60,7 @@ describe('AdminEngagementService.updateMission — dấu vết người sửa', 
   it('ghi dấu vết cùng giao dịch với lần sửa, sau lần sửa', async () => {
     const { svc, calls } = make(mission());
     await svc.updateMission('admin1', 'm1', { rewardPoints: 99000 });
-    expect(calls).toEqual(['update', 'audit']);
+    expect(calls.slice(-2)).toEqual(['update', 'audit']);
   });
 
   it('đổi tiêu đề và mô tả: chỉ ghi trường đổi, trước và sau', async () => {
@@ -107,6 +117,42 @@ describe('AdminEngagementService.updateMission — dấu vết người sửa', 
   it('nhiệm vụ không tồn tại: 404, không ghi dấu vết', async () => {
     const { svc, auditCreate } = make(null);
     await expect(svc.updateMission('admin1', 'nope', { rewardPoints: 1 })).rejects.toThrow('Không tìm thấy nhiệm vụ.');
+    expect(auditCreate).not.toHaveBeenCalled();
+  });
+
+  it('khoá dòng nhiệm vụ (FOR UPDATE) trước khi đọc, cùng giao dịch; không đọc nhiệm vụ ngoài giao dịch', async () => {
+    const { svc, calls, lock, outsideFind } = make(mission());
+    await svc.updateMission('admin1', 'm1', { rewardPoints: 99000 });
+    expect(calls).toEqual(['lock', 'find', 'update', 'audit']);
+    expect(outsideFind).not.toHaveBeenCalled();
+    const [strings, ...values] = lock.mock.calls[0];
+    expect(strings.join('?')).toMatch(/FROM "missions" WHERE "id" = \? FOR UPDATE/);
+    expect(values).toEqual(['m1']);
+  });
+
+  it('nhiệm vụ không tồn tại: vẫn khoá rồi đọc trong giao dịch, 404, không sửa', async () => {
+    const { svc, calls, outsideFind } = make(null);
+    await expect(svc.updateMission('admin1', 'nope', { rewardPoints: 1 })).rejects.toThrow('Không tìm thấy nhiệm vụ.');
+    expect(calls).toEqual(['lock', 'find']);
+    expect(outsideFind).not.toHaveBeenCalled();
+  });
+
+  it('hai quản trị sửa cùng lúc: dấu vết lấy giá trị "trước" từ bản đọc sau khoá, không từ bản đọc cũ', async () => {
+    const afterFirstAdmin = mission({ rewardPoints: 20000 });
+    const { svc, auditCreate } = make(afterFirstAdmin, [], mission({ rewardPoints: 15000 }));
+    await svc.updateMission('admin2', 'm1', { rewardPoints: 30000 });
+    expect(auditCreate.mock.calls[0][0].data.payload).toEqual({
+      code: 'FIRST_ORDER',
+      before: { rewardPoints: 20000 },
+      after: { rewardPoints: 30000 },
+    });
+  });
+
+  it('hai quản trị tạm dừng cùng lúc: lần sau giữ giờ tạm dừng của lần trước, không ghi đè và không ghi dấu vết', async () => {
+    const pausedByFirst = new Date('2026-12-01T00:00:00Z');
+    const { svc, update, auditCreate } = make(mission({ disabledAt: pausedByFirst }), [], mission());
+    await svc.updateMission('admin2', 'm1', { disabled: true });
+    expect(update).toHaveBeenCalledWith({ where: { id: 'm1' }, data: { disabledAt: pausedByFirst } });
     expect(auditCreate).not.toHaveBeenCalled();
   });
 });
