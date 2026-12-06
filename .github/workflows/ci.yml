@@ -54,6 +54,13 @@ jobs:
         # Tên cũ của web là app.*: mặc định, link và chữ gửi khách phải dùng tubutree.com. Ngoại lệ cố ý nằm ở ALLOW trong scripts/ops/check-no-app-host.mjs. Chỉ đọc, không cần DB.
         run: node scripts/ops/check-no-app-host.mjs
 
+      - name: Chốt an toàn migration mới
+        # Chỉ quét migration MỚI của PR so với main: CHECK/FK thiếu NOT VALID, UPDATE không chia lô, CREATE INDEX không CONCURRENTLY trên bảng lớn, DROP TABLE/COLUMN. Ngoại lệ có lý do: xem đầu scripts/ci/check-migrations.mjs. Chỉ đọc, không cần DB.
+        if: github.event_name == 'pull_request'
+        run: |
+          git fetch --no-tags --depth=400 origin "${{ github.base_ref }}"
+          node scripts/ci/check-migrations.mjs --base "origin/${{ github.base_ref }}"
+
       - name: Test
         # Unit test (loại @tubutree/e2e — Playwright cần DB + dev server, chạy riêng ở e2e.yml).
         run: pnpm test:ci
