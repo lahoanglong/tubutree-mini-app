@@ -97,6 +97,12 @@ export function staffErrorNote(err: unknown): string {
   return err instanceof Error ? err.message : String(err);
 }
 
+/** Ngăn xếp cho tham số thứ hai của logger.error: lỗi Prisma chỉ các dòng "at ..." (stack gốc bắt đầu bằng message mang giá trị cột), lỗi thường nguyên stack. */
+export function safeErrorStack(err: unknown): string | undefined {
+  if (!(err instanceof Error)) return undefined;
+  return isPrismaError(err) ? safePrismaLogText(err).frames : err.stack;
+}
+
 /** Dùng cho handler unhandledRejection: stack cho lỗi thường, tóm tắt + frame cho lỗi Prisma, chuỗi cho giá trị khác. */
 export function describeRejection(reason: unknown): string {
   if (isPrismaError(reason)) {

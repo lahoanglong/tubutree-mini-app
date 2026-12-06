@@ -1,5 +1,5 @@
 import { Prisma } from '@prisma/client';
-import { describeRejection, isPrismaError, safeErrorText, safePrismaLogText, safePrismaMessage, staffErrorNote } from './prisma-log-safe';
+import { describeRejection, isPrismaError, safeErrorStack, safeErrorText, safePrismaLogText, safePrismaMessage, staffErrorNote } from './prisma-log-safe';
 
 const PHONE = '0912345678';
 
@@ -188,5 +188,24 @@ describe('mã an toàn chỉ trả dòng cuối của message (C-T4-SAFECODES-LI
     const text = safeErrorText(known('P2028', `Transaction API error: custom detail for ${PHONE}`));
     expect(text).not.toContain(PHONE);
     expect(text).toContain('P2028');
+  });
+});
+
+describe('safeErrorStack (C-T4-RATCHET-2WAY 4): ngăn xếp cho tham số thứ hai của logger.error', () => {
+  it('lỗi Prisma: chỉ các dòng "at ..." (giữ frame để gỡ lỗi), KHÔNG có message mang giá trị cột', () => {
+    const err = new Prisma.PrismaClientValidationError(`Argument \`phone\`: ${PHONE}`, { clientVersion: 'test' });
+    err.stack = `PrismaClientValidationError: Argument \`phone\`: ${PHONE}\n    at DealerService.pay (/app/dist/dealer.js:1:1)\n    at runCron (/app/dist/cron.js:2:2)`;
+    const out = safeErrorStack(err)!;
+    expect(out).toContain('at DealerService.pay');
+    expect(out).toContain('at runCron');
+    expect(out).not.toContain(PHONE);
+    expect(out).not.toContain('PrismaClientValidationError');
+  });
+
+  it('lỗi thường: nguyên stack; giá trị không phải Error: undefined', () => {
+    const e = new Error('boom');
+    expect(safeErrorStack(e)).toBe(e.stack);
+    expect(safeErrorStack('chuỗi')).toBeUndefined();
+    expect(safeErrorStack(undefined)).toBeUndefined();
   });
 });
