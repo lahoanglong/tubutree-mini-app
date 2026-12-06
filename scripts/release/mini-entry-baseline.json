@@ -1,6 +1,6 @@
 {
-  "$comment": "W457 (05/12, #9 mở rộng, chủ duyệt nâng trần cho #9, giảm ở #10): baseline nâng từ entry 271.885 B / tổng 2.396.643 B (#8) lên entry 274.495 B / tổng 2.423.366 B, đo trên f91ce6f0f; trần tổng nâng từ 2350 KiB (2.406.400 B) lên 2367 KiB (2.423.808 B). Phải giảm lại ở #10 (W458). Ghi chú cũ: Đo ở tubu-w246 (release #8 trên main 761ea9ce3: #7 + W224 bỏ 43 khoá SHOP_COPY): entry 271.885 B (+0 so với #7), tổng www 2.396.643 B (-2.065 B so với 2.398.708 B của #7), còn 9.757 B tới trần 2350 KiB (2.406.400 B). Đo bằng scripts/perf/measure-mini.mjs (URL API .invalid, lệch chục byte so với gói phát hành).",
-  "entryBytes": 274495,
-  "totalBytes": 2423366,
-  "measuredOn": "tubu-w383q-r9-ext2 f91ce6f0f"
+  "$comment": "W458-R10 (06/12, #10): baseline HẠ từ entry 274.495 B / tổng 2.423.366 B (#9, W457) xuống entry 270.455 B / tổng 2.423.708 B, đo bằng gate thật (env production) trên 926299a2d. Nguyên nhân hạ: logo tubu-logo-mark.png (3,2 KB) xuất tệp riêng thay vì nhúng base64 4,3 KB trong entry (vite.config.mts assetsInlineLimit theo tệp): entry −4.197 B, tổng −1.018 B so với d84c0dfdb (#10 trước cắt: entry 274.652, tổng 2.424.726). So với #9: entry −4.040 B, tổng +342 B (W509 chữ khách, W517 tiêu đề 12.12 +33 B, W401/W442, W445, W508). Trần tổng GIỮ 2367 KiB = 2.423.808 B, còn 100 B. Phải giảm tiếp ở đợt sau (W458). Ghi chú cũ #9: W457 (05/12, #9 mở rộng, chủ duyệt nâng trần cho #9, giảm ở #10): baseline nâng từ entry 271.885 B / tổng 2.396.643 B (#8) lên entry 274.495 B / tổng 2.423.366 B, đo trên f91ce6f0f; trần tổng nâng từ 2350 KiB (2.406.400 B) lên 2367 KiB (2.423.808 B). Phải giảm lại ở #10 (W458). Ghi chú cũ: Đo ở tubu-w246 (release #8 trên main 761ea9ce3: #7 + W224 bỏ 43 khoá SHOP_COPY): entry 271.885 B (+0 so với #7), tổng www 2.396.643 B (-2.065 B so với 2.398.708 B của #7), còn 9.757 B tới trần 2350 KiB (2.406.400 B). Đo bằng scripts/perf/measure-mini.mjs (URL API .invalid, lệch chục byte so với gói phát hành).",
+  "entryBytes": 270455,
+  "totalBytes": 2423708,
+  "measuredOn": "perf/tubu-r10-mini2-logo 926299a2d (gate thật, env production)"
 }
