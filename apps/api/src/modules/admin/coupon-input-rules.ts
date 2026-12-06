@@ -51,9 +51,19 @@ export function cleanCouponTitle(title: string | null | undefined): string | nul
  */
 const DATE_ONLY = /^\d{4}-\d{2}-\d{2}$/;
 const LOCAL_DATETIME = /^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(:\d{2}(\.\d{1,3})?)?$/;
+/** 'YYYY-MM-DD' có phải ngày lịch có thật (đọc xuôi rồi in ngược ra đúng chuỗi cũ). */
+function isRealCalendarDate(ymd: string): boolean {
+  const t = new Date(`${ymd}T00:00:00.000Z`);
+  return !Number.isNaN(t.getTime()) && t.toISOString().slice(0, 10) === ymd;
+}
+
 export function parseCouponInstant(input: string, edge: 'start' | 'end'): Date {
   const s = input.trim();
   let d: Date;
+  // V8 đọc lỏng ngày cuối tháng ('2026-02-30' thành 02/03): mã hết hạn lệch vài ngày mà không báo lỗi. Ngày phải là ngày lịch có thật.
+  if (/^\d{4}-\d{2}-\d{2}/.test(s) && !isRealCalendarDate(s.slice(0, 10))) {
+    throw new BadRequestException('Ngày giờ không đọc được. Nhập theo dạng 2026-12-12 hoặc 2026-12-12T23:59:59+07:00.');
+  }
   if (DATE_ONLY.test(s)) {
     const dayStart = new Date(`${s}T00:00:00.000Z`);
     d = new Date(dayStart.getTime() - VN_OFFSET_MS);
