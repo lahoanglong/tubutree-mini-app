@@ -24,7 +24,6 @@ import { SystemConfigService } from '../system-config/system-config.service';
 import { ImageRegistryStale } from '../catalog/image-registry-stale';
 import { PricingService } from '../pricing/pricing.service';
 import { PancakeOrderService } from '../integrations/pancake/pancake-order.service';
-import { safeErrorText } from '../../common/prisma-log-safe';
 import { PlaceOrderForCustomerDto, QuoteOrderForCustomerDto } from './dto/place-order-for-customer.dto';
 import {
   FlashQuotaLineError,
