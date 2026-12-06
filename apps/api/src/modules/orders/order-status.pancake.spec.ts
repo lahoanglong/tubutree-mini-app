@@ -1,3 +1,5 @@
+import { BadRequestException } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
 import { OrderStatusService } from './order-status.service';
 import type { OrderReversalService } from './order-reversal.service';
 import type { PrismaService } from '../../prisma/prisma.service';
@@ -346,6 +348,28 @@ describe('OrderStatusService — Pancake đã huỷ nhưng lần huỷ ở Tubu 
     await expect(ctx.svc.setStatus('o1', 'CANCELLED' as never, cron)).rejects.toThrow('deadlock detected');
     const [reason] = attention(ctx.prisma.order.updateMany);
     expect(reason).toContain('lần huỷ ở Tubu lỗi: deadlock detected');
+  });
+
+  it('lần lật ném lỗi Prisma P2010 có SĐT trong message → ghi chú cho nhân viên có mã lỗi, KHÔNG có SĐT; lỗi ném tiếp nguyên vẹn', async () => {
+    const live = expiring();
+    const ctx = make(live, { precheckCancel: jest.fn().mockResolvedValue(decision) });
+    const leak = new Prisma.PrismaClientKnownRequestError('Raw query failed. DETAIL: Key (phone)=(0912345678) already exists.', { code: 'P2010', clientVersion: 'test', meta: { modelName: 'User' } });
+    (ctx.prisma.$transaction as jest.Mock).mockRejectedValue(leak);
+    (ctx.prisma.order as unknown as { findUnique: jest.Mock }).findUnique = jest.fn().mockResolvedValue(live);
+    await expect(ctx.svc.setStatus('o1', 'CANCELLED' as never, cron)).rejects.toBe(leak);
+    const [reason] = attention(ctx.prisma.order.updateMany);
+    expect(reason).toContain('lần huỷ ở Tubu lỗi:');
+    expect(reason).toContain('P2010');
+    expect(reason).not.toContain('0912345678');
+  });
+
+  it('lần lật ném BadRequestException (lỗi nghiệp vụ) → ghi chú giữ nguyên message', async () => {
+    const live = expiring();
+    const ctx = make(live, { precheckCancel: jest.fn().mockResolvedValue(decision) });
+    (ctx.prisma.$transaction as jest.Mock).mockRejectedValue(new BadRequestException('Đơn không huỷ được lúc này'));
+    (ctx.prisma.order as unknown as { findUnique: jest.Mock }).findUnique = jest.fn().mockResolvedValue(live);
+    await expect(ctx.svc.setStatus('o1', 'CANCELLED' as never, cron)).rejects.toBeInstanceOf(BadRequestException);
+    expect(attention(ctx.prisma.order.updateMany)[0]).toContain('lần huỷ ở Tubu lỗi: Đơn không huỷ được lúc này');
   });
 
   it('request khác (hay webhook Pancake "Đã huỷ") đã huỷ đơn xong → không còn lệch, không ghi dấu', async () => {

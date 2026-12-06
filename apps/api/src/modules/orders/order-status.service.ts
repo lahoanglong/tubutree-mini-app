@@ -1,4 +1,5 @@
 import { BadRequestException, ConflictException, Injectable, Logger, NotFoundException, Optional } from '@nestjs/common';
+import { safeErrorText } from '../../common/prisma-log-safe';
 import { assertBankRefUnusedByOrder } from '../../common/bank-ref';
 import { formatPoints } from '../../common/format-points';
 import type { Order, Prisma } from '@prisma/client';
@@ -267,7 +268,7 @@ export class OrderStatusService {
       // nốt — best-effort như lần gọi lặp vẫn luôn êm; còn sót thì DeliveredEffectsResyncCron làm.
       if (targetStatus === 'DELIVERED' && !order.deliveredEffectsAt) {
         await this.runDeliveredEffects(order).catch((err: unknown) =>
-          this.logger.warn(`Gọi lại DELIVERED cho đơn ${order.code}: việc sau giao vẫn lỗi (${err instanceof Error ? err.message : err}) — cron sẽ chạy lại.`),
+          this.logger.warn(`Gọi lại DELIVERED cho đơn ${order.code}: việc sau giao vẫn lỗi (${safeErrorText(err)}) — cron sẽ chạy lại.`),
         );
       }
       // Huỷ/trả lặp lại: lần trước có thể đã commit nhưng đảo điểm/hoa hồng lỗi (người gọi nhận lỗi và gọi lại). Hai việc này
@@ -456,7 +457,7 @@ export class OrderStatusService {
       }
       return true;
     }).catch(async (err: unknown) => {
-      await this.flagPancakeCancelDivergence(order.id, pancakeDecision, `lần huỷ ở Tubu lỗi: ${err instanceof Error ? err.message : String(err)}`);
+      await this.flagPancakeCancelDivergence(order.id, pancakeDecision, `lần huỷ ở Tubu lỗi: ${safeErrorText(err)}`);
       throw err;
     });
     if (opts.outcome) {
@@ -479,10 +480,10 @@ export class OrderStatusService {
       return current;
     }
     if (targetStatus === 'CANCELLED') {
-      await this.wastePickupHooks?.onOrderCancelled(order.id).catch((err: unknown) => this.logger.error(`Hook thu kèm rác (huỷ) lỗi cho đơn ${order.code}: ${err instanceof Error ? err.message : err}`));
+      await this.wastePickupHooks?.onOrderCancelled(order.id).catch((err: unknown) => this.logger.error(`Hook thu kèm rác (huỷ) lỗi cho đơn ${order.code}: ${safeErrorText(err)}`));
     }
     if (targetStatus === 'DELIVERED') {
-      await this.wastePickupHooks?.onOrderDelivered(order.id).catch((err: unknown) => this.logger.error(`Hook thu kèm rác (giao) lỗi cho đơn ${order.code}: ${err instanceof Error ? err.message : err}`));
+      await this.wastePickupHooks?.onOrderDelivered(order.id).catch((err: unknown) => this.logger.error(`Hook thu kèm rác (giao) lỗi cho đơn ${order.code}: ${safeErrorText(err)}`));
     }
     await sendReferralNotices(
       { prisma: this.prisma, notifications: this.notifications, logger: this.logger },
@@ -521,7 +522,7 @@ export class OrderStatusService {
         { notifyCustomer: !noteCarriesRefund },
       ).catch((err: unknown) => {
         swallowedFailure = true;
-        this.logger.error(`Chưa ghi được khoản hoàn số tiền khách chuyển thiếu của đơn ${order.code}: ${err instanceof Error ? err.message : err}`);
+        this.logger.error(`Chưa ghi được khoản hoàn số tiền khách chuyển thiếu của đơn ${order.code}: ${safeErrorText(err)}`);
         return 0;
       });
       await this.enqueueGomdonCancel(order);
@@ -580,19 +581,19 @@ export class OrderStatusService {
       standardPointsBack = (await this.loyalty.reverseOrderPoints(order.id)) || 0;
     } catch (err) {
       failure ??= err;
-      this.logger.error(`Đảo điểm của đơn ${order.code} sau khi huỷ/trả lỗi: ${err instanceof Error ? err.message : err} — gọi lại setStatus cùng trạng thái để làm nốt.`);
+      this.logger.error(`Đảo điểm của đơn ${order.code} sau khi huỷ/trả lỗi: ${safeErrorText(err)} — gọi lại setStatus cùng trạng thái để làm nốt.`);
     }
     try {
       await this.affiliate.reverseCommissionsForOrder(order.id);
     } catch (err) {
       failure ??= err;
-      this.logger.error(`Thu hồi hoa hồng của đơn ${order.code} sau khi huỷ/trả lỗi: ${err instanceof Error ? err.message : err} — gọi lại setStatus cùng trạng thái để làm nốt.`);
+      this.logger.error(`Thu hồi hoa hồng của đơn ${order.code} sau khi huỷ/trả lỗi: ${safeErrorText(err)} — gọi lại setStatus cùng trạng thái để làm nốt.`);
     }
     try {
       await this.gameWater?.reverseForOrder(order.id);
     } catch (err) {
       failure ??= err;
-      this.logger.error(`Đảo nước game của đơn ${order.code} sau khi huỷ/trả lỗi: ${err instanceof Error ? err.message : err} — cron chạy lại phần đảo sẽ làm nốt.`);
+      this.logger.error(`Đảo nước game của đơn ${order.code} sau khi huỷ/trả lỗi: ${safeErrorText(err)} — cron chạy lại phần đảo sẽ làm nốt.`);
     }
     return { standardPointsBack, failure };
   }
@@ -661,7 +662,7 @@ export class OrderStatusService {
         notifyCustomer: noticeAlreadySent,
       }).catch((err: unknown) => {
         failure ??= err;
-        this.logger.error(`Chưa ghi được khoản hoàn số tiền khách chuyển thiếu của đơn ${order.code}: ${err instanceof Error ? err.message : err}`);
+        this.logger.error(`Chưa ghi được khoản hoàn số tiền khách chuyển thiếu của đơn ${order.code}: ${safeErrorText(err)}`);
         return 0;
       });
       await this.enqueueGomdonCancel(order);
@@ -672,7 +673,7 @@ export class OrderStatusService {
     }
     if (!(await this.settleClosedOrderAlerts(order))) failure ??= new Error('Chưa đóng được việc tồn trong hàng đợi "Cần xử lý"');
     if (failure !== null) {
-      const error = failure instanceof Error ? failure.message : String(failure);
+      const error = safeErrorText(failure);
       this.logger.warn(`Đơn ${order.code}: chạy lại phần đảo sau huỷ/trả chưa xong — ${error}`);
       return { outcome: 'INCOMPLETE', error };
     }
@@ -730,7 +731,7 @@ export class OrderStatusService {
     const referralError = await this.affiliate.grantReferralReward(order.id).then(
       () => null,
       (e: unknown) => {
-        const msg = e instanceof Error ? e.message : String(e);
+        const msg = safeErrorText(e);
         this.logger.error(`Xét thưởng giới thiệu cho đơn ${order.code} lỗi: ${msg}`);
         return msg;
       },
@@ -740,7 +741,7 @@ export class OrderStatusService {
     const gameError = await (this.gameWater?.grantForOrder(order.id) ?? Promise.resolve(null)).then(
       () => null,
       (e: unknown) => {
-        const msg = e instanceof Error ? e.message : String(e);
+        const msg = safeErrorText(e);
         this.logger.error(`Cộng nước thưởng cho đơn ${order.code} lỗi: ${msg}`);
         return msg;
       },
@@ -751,7 +752,7 @@ export class OrderStatusService {
     try {
       await this.prisma.order.updateMany({ where: { id: order.id, deliveredEffectsAt: null }, data: { deliveredEffectsAt: new Date() } });
     } catch (err) {
-      const msg = err instanceof Error ? err.message : String(err);
+      const msg = safeErrorText(err);
       this.logger.warn(`Không ghi được mốc xong việc sau giao cho đơn ${order.code}: ${msg} — cron sẽ chạy lại (idempotent).`);
       return { outcome: 'INCOMPLETE', ...effects, error: `Ghi mốc lỗi: ${msg}` };
     }
@@ -775,7 +776,7 @@ export class OrderStatusService {
       alreadySent = row !== null;
     } catch (err) {
       // Không đọc được thì cứ gửi: khoá chống gửi đôi của NotificationsService vẫn chặn trùng với tin cùng khoá.
-      this.logger.warn(`Không kiểm được tin "Đã giao" cũ của đơn ${order.code}, gửi theo khoá chống gửi đôi: ${err instanceof Error ? err.message : err}`);
+      this.logger.warn(`Không kiểm được tin "Đã giao" cũ của đơn ${order.code}, gửi theo khoá chống gửi đôi: ${safeErrorText(err)}`);
     }
     if (alreadySent) return true;
     // Điểm Xanh chỉ được cộng khi đơn có pointsEarned > 0 (đơn XU cũ, đơn CTV lên hộ thì không): lời tin chỉ nhắc điểm khi thật sự có, qua {{points_note}}.
@@ -896,7 +897,7 @@ export class OrderStatusService {
     // Lỗi enqueue không được làm hỏng việc đã lật PAID — GomdonReconcileService quét AWAITING_PAYMENT + PAID và
     // enqueue lại.
     await enqueueGomdonPush(this.gomdonQueue, order.id).catch((err) =>
-      this.logger.error(`Enqueue vận đơn Gomdon sau thanh toán lỗi cho đơn ${order.code}: ${err instanceof Error ? err.message : err}`),
+      this.logger.error(`Enqueue vận đơn Gomdon sau thanh toán lỗi cho đơn ${order.code}: ${safeErrorText(err)}`),
     );
   }
 
@@ -918,7 +919,7 @@ export class OrderStatusService {
         WHERE "id" = ${orderId} AND ("pancakeAttention" IS NULL OR position(${marker} in "pancakeAttention") = 0)`;
       this.logger.warn(`Đơn ${code} chưa thanh toán nhưng vận chuyển báo ${target} — đã đưa vào hàng đợi để admin đẩy tay sau khi nhận tiền.`);
     } catch (err) {
-      this.logger.error(`Không ghi được dấu trạng thái bị chặn cho đơn ${code}: ${err instanceof Error ? err.message : err}`);
+      this.logger.error(`Không ghi được dấu trạng thái bị chặn cho đơn ${code}: ${safeErrorText(err)}`);
     }
   }
 
@@ -1010,7 +1011,7 @@ export class OrderStatusService {
         this.logger,
       );
     } catch (err) {
-      this.logger.error(`Không ghi được nhắc kiểm vận đơn cho đơn ${order.code} vừa về lại chuyển khoản: ${err instanceof Error ? err.message : err}`);
+      this.logger.error(`Không ghi được nhắc kiểm vận đơn cho đơn ${order.code} vừa về lại chuyển khoản: ${safeErrorText(err)}`);
     }
   }
 
@@ -1039,7 +1040,7 @@ export class OrderStatusService {
       await replaceAttentionReasonsByPrefix(this.prisma, order.id, PANCAKE_PARTIAL_RETURN_PREFIX, ATTENTION_PARTIAL_RETURN_SETTLED);
       return true;
     } catch (err) {
-      this.logger.warn(`Không đóng được việc tồn của đơn ${order.code} sau khi huỷ/trả: ${err instanceof Error ? err.message : err}`);
+      this.logger.warn(`Không đóng được việc tồn của đơn ${order.code} sau khi huỷ/trả: ${safeErrorText(err)}`);
       return false;
     }
   }
@@ -1064,7 +1065,7 @@ export class OrderStatusService {
     const settled = (await this.pancakeHooks?.afterLocalCancel(orderId, decision)) !== false;
     // Lần huỷ trước của khách có thể đã để dấu lệch Pancake–Tubu (xem flagPancakeCancelDivergence); lần này huỷ xong thì hết lệch.
     await clearPancakeAttention(this.prisma, orderId, ATTENTION_CANCELLED_ON_PANCAKE_ONLY).catch((err: unknown) =>
-      this.logger.warn(`Không đóng dấu lệch huỷ Pancake của đơn ${orderId}: ${err instanceof Error ? err.message : err}`),
+      this.logger.warn(`Không đóng dấu lệch huỷ Pancake của đơn ${orderId}: ${safeErrorText(err)}`),
     );
     return settled;
   }
@@ -1097,7 +1098,7 @@ export class OrderStatusService {
         this.logger,
       );
     } catch (err) {
-      this.logger.error(`Không ghi được dấu lệch huỷ Pancake cho đơn ${orderId}: ${err instanceof Error ? err.message : err}`);
+      this.logger.error(`Không ghi được dấu lệch huỷ Pancake cho đơn ${orderId}: ${safeErrorText(err)}`);
     }
   }
 
@@ -1114,7 +1115,7 @@ export class OrderStatusService {
       await this.setStatus(order.id, action.status, { actorType: 'PANCAKE', note: 'Đồng bộ trạng thái Pancake khi yêu cầu huỷ' });
       return true;
     } catch (err) {
-      this.logger.warn(`Không đồng bộ được trạng thái Pancake ${pancakeStatus} cho đơn ${order.code}: ${err instanceof Error ? err.message : err}`);
+      this.logger.warn(`Không đồng bộ được trạng thái Pancake ${pancakeStatus} cho đơn ${order.code}: ${safeErrorText(err)}`);
       return false;
     }
   }
@@ -1153,7 +1154,7 @@ export class OrderStatusService {
     try {
       await enqueueGomdonCancel(this.gomdonQueue, order.id);
     } catch (err) {
-      this.logger.error(`Enqueue huỷ vận đơn Gomdon lỗi cho đơn ${order.code}: ${err instanceof Error ? err.message : err}`);
+      this.logger.error(`Enqueue huỷ vận đơn Gomdon lỗi cho đơn ${order.code}: ${safeErrorText(err)}`);
     }
   }
 }

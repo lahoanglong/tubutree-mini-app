@@ -1,4 +1,5 @@
 import { Injectable, Logger, Optional } from '@nestjs/common';
+import { safeErrorText } from '../../common/prisma-log-safe';
 import { Cron } from '@nestjs/schedule';
 import { PrismaService } from '../../prisma/prisma.service';
 import { SystemConfigService } from '../system-config/system-config.service';
@@ -91,7 +92,7 @@ export class PendingPaymentExpiryCron {
         if (!this.notifications) return res;
         // Nhắc là việc phụ: lỗi ở đây không được làm mất kết quả huỷ của lượt.
         const reminded = await this.remindBeforeExpiry(now).catch((err: unknown) => {
-          this.logger.error(`Nhắc chuyển khoản trước hạn lỗi: ${err instanceof Error ? err.message : err}`);
+          this.logger.error(`Nhắc chuyển khoản trước hạn lỗi: ${safeErrorText(err)}`);
           return 0;
         });
         return { ...res, reminded };
@@ -154,7 +155,7 @@ export class PendingPaymentExpiryCron {
         }
       } catch (err) {
         failed += 1;
-        this.logger.error(`Không tự huỷ được đơn ${o.code} quá hạn thanh toán: ${err instanceof Error ? err.message : err}`);
+        this.logger.error(`Không tự huỷ được đơn ${o.code} quá hạn thanh toán: ${safeErrorText(err)}`);
       }
     }
     return { scanned: stale.length, cancelled, failed };

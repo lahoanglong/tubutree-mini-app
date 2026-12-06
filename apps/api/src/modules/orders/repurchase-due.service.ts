@@ -1,4 +1,5 @@
 import { Injectable, Logger, Optional } from '@nestjs/common';
+import { safeErrorText } from '../../common/prisma-log-safe';
 import { Prisma, type ExternalOrderStatus } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
 import { publicProductThumb } from '../../common/public-image';
@@ -111,7 +112,7 @@ export class RepurchaseDueService {
       const scanDays = await this.scanAnchor(userId, now);
       return scanDays === null ? NONE : { item: null, scanDays };
     } catch (err) {
-      this.logger.warn(`Không đọc được thẻ mua lại (user=${userId}): ${err instanceof Error ? err.message : String(err)}`);
+      this.logger.warn(`Không đọc được thẻ mua lại (user=${userId}): ${safeErrorText(err)}`);
       return NONE;
     }
   }
