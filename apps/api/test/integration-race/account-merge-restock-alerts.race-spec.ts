@@ -1,11 +1,13 @@
 import { Test, type TestingModule } from '@nestjs/testing';
 import { PrismaModule } from '../../src/prisma/prisma.module';
 import { PrismaService } from '../../src/prisma/prisma.service';
-import { moveAccountRows } from '../../src/modules/auth/account-merge-core';
+import { lockMergeRows, moveAccountRows } from '../../src/modules/auth/account-merge-core';
+import { RestockAlertsService } from '../../src/modules/restock-alerts/restock-alerts.service';
+import { SystemConfigService } from '../../src/modules/system-config/system-config.service';
 import { RestockAlertsDispatcher } from '../../src/modules/restock-alerts/restock-alerts.dispatcher';
 import type { RestockAlertsService } from '../../src/modules/restock-alerts/restock-alerts.service';
 import type { NotificationsService } from '../../src/modules/notifications/notifications.service';
-import { createUser, deleteItData, randCode, warmPool } from './helpers';
+import { createUser, deleteItData, pinConfig, randCode, sleep, warmPool } from './helpers';
 
 /**
  * P-T1-465 (Postgres thật): gộp tài khoản chuyển cả đăng ký "Báo có hàng" (restock_alerts). Trước đây bảng này ở lại tài khoản nguồn đã gộp,
@@ -19,7 +21,7 @@ describe('Gộp tài khoản: restock_alerts (real Postgres)', () => {
   const productIds: string[] = [];
 
   beforeAll(async () => {
-    moduleRef = await Test.createTestingModule({ imports: [PrismaModule] }).compile();
+    moduleRef = await Test.createTestingModule({ imports: [PrismaModule], providers: [SystemConfigService] }).compile();
     await moduleRef.init();
     prisma = moduleRef.get(PrismaService);
     await warmPool(prisma);
@@ -55,12 +57,15 @@ describe('Gộp tài khoản: restock_alerts (real Postgres)', () => {
 
   const alert = (userId: string, variationId: string, notifiedAt: Date | null = null) => prisma.restockAlert.create({ data: { userId, variationId, notifiedAt } });
 
-  /** Gộp nguồn g vào đích t đúng như lõi gộp: trong một giao dịch, khoá cả hai dòng users trước khi chuyển. */
+  /** Gộp nguồn g vào đích t đúng như auth.service: một giao dịch, lockMergeRows (khoá chung, khoá restock-sub, khoá dòng) rồi moveAccountRows. */
   const merge = (gid: string, tid: string) =>
-    prisma.$transaction(async (tx) => {
-      await tx.$queryRaw`SELECT "id" FROM "users" WHERE "id" IN (${gid}, ${tid}) ORDER BY "id" FOR UPDATE`;
-      await moveAccountRows(tx, gid, tid);
-    });
+    prisma.$transaction(
+      async (tx) => {
+        await lockMergeRows(tx, gid, tid);
+        await moveAccountRows(tx, gid, tid);
+      },
+      { timeout: 30_000 },
+    );
 
   const rows = (userId: string) => prisma.restockAlert.findMany({ where: { userId }, orderBy: [{ variationId: 'asc' }, { createdAt: 'asc' }] });
 
@@ -146,7 +151,7 @@ describe('Gộp tài khoản: restock_alerts (real Postgres)', () => {
 
     const notifySafe = jest.fn().mockResolvedValue(true);
     const dispatcher = new RestockAlertsDispatcher(prisma, {} as RestockAlertsService, { notifySafe, notify: notifySafe } as unknown as NotificationsService);
-    await dispatcher.dispatchRun(new Date(), 50);
+    await dispatcher.dispatchRun(new Date(), 10_000); // limit lớn: dòng rác của spec khác trong DB dùng chung không chiếm hết ngân sách (lọc theo id đích ở dưới)
     const toTarget = notifySafe.mock.calls.filter((c) => c[0] === t.id);
     expect(toTarget).toEqual([]); // không gửi lại tin cho đích
   });
@@ -166,11 +171,64 @@ describe('Gộp tài khoản: restock_alerts (real Postgres)', () => {
 
     const notifySafe = jest.fn().mockResolvedValue(true);
     const dispatcher = new RestockAlertsDispatcher(prisma, {} as RestockAlertsService, { notifySafe, notify: notifySafe } as unknown as NotificationsService);
-    await dispatcher.dispatchRun(new Date(), 50);
+    await dispatcher.dispatchRun(new Date(), 10_000); // limit lớn: dòng rác của spec khác trong DB dùng chung không chiếm hết ngân sách (lọc theo id đích ở dưới)
     const toTarget = notifySafe.mock.calls.filter((c) => c[0] === t.id);
     expect(toTarget).toHaveLength(1);
     expect(toTarget[0]![1]).toBe('RESTOCK_AVAILABLE');
     expect(toTarget[0]![3]).toEqual({ dedupeKey: `restock:${claimed.id}` });
+  });
+
+  describe('khoá restock-sub lấy TRƯỚC khoá dòng users (không 40P01 với đăng ký song song)', () => {
+    it('đăng ký đang giữ khoá restock-sub:<đích> rồi mới INSERT (đúng thứ tự của subscribe) trong lúc gộp chạy: cả hai xong, không 40P01, đích đúng 1 dòng chờ', async () => {
+      const [v1, v2] = await variations(2);
+      const g = await user();
+      const t = await user();
+      await alert(g.id, v2!); // dòng chờ của nguồn sẽ chuyển sang đích
+      let locked!: () => void;
+      const gotLock = new Promise<void>((r) => (locked = r));
+      // Mô phỏng RestockAlertsService.subscribe: khoá advisory theo khách TRƯỚC, INSERT sau (INSERT cần FOR KEY SHARE trên users đích).
+      const subscribing = prisma.$transaction(
+        async (tx) => {
+          await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`restock-sub:${t.id}`}))`;
+          locked();
+          await sleep(600); // đủ lâu để gộp chạy tới chỗ chờ khoá (bản cũ: gộp đã giữ users FOR UPDATE và chờ khoá này)
+          await tx.restockAlert.create({ data: { userId: t.id, variationId: v1! } });
+        },
+        { timeout: 30_000 },
+      );
+      await gotLock;
+      const merging = merge(g.id, t.id);
+      const [a, b] = await Promise.allSettled([subscribing, merging]);
+      expect(a.status === 'rejected' ? String((a as PromiseRejectedResult).reason) : 'ok').toBe('ok');
+      expect(b.status === 'rejected' ? String((b as PromiseRejectedResult).reason) : 'ok').toBe('ok');
+      const mine = await rows(t.id);
+      expect(mine.map((r) => r.variationId).sort()).toEqual([v1, v2].sort());
+      expect(mine.every((r) => r.notifiedAt === null)).toBe(true);
+      expect(await rows(g.id)).toEqual([]);
+    });
+
+    it('RestockAlertsService.subscribe THẬT song song với gộp thật (nhiều vòng, đích và nguồn): không lỗi, đích không có hai dòng chờ cùng biến thể', async () => {
+      const restore = await pinConfig(prisma, 'catalog.restock_alert_enabled', true);
+      try {
+        const restock = new RestockAlertsService(prisma, moduleRef.get(SystemConfigService));
+        for (let i = 0; i < 12; i++) {
+          const [v] = await variations(1);
+          const g = await user();
+          const t = await user();
+          await alert(g.id, v!);
+          const subscribeOn = i % 2 === 0 ? t.id : g.id;
+          const results = await Promise.allSettled([restock.subscribe(subscribeOn, v!), merge(g.id, t.id)]);
+          const failed = results.filter((r) => r.status === 'rejected').map((r) => String((r as PromiseRejectedResult).reason));
+          expect(failed).toEqual([]);
+          const pendingT = await prisma.restockAlert.count({ where: { userId: t.id, variationId: v!, notifiedAt: null } });
+          expect(pendingT).toBeLessThanOrEqual(1);
+          const pendingG = await prisma.restockAlert.count({ where: { userId: g.id, variationId: v!, notifiedAt: null } });
+          expect(pendingT + pendingG).toBeGreaterThanOrEqual(1); // đăng ký không biến mất
+        }
+      } finally {
+        await restore();
+      }
+    });
   });
 });
 

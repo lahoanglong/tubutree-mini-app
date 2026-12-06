@@ -75,6 +75,11 @@ export async function lockMergeRows(tx: Tx, gid: string, tid: string): Promise<v
   // thứ tự khoá dòng bên dưới mới chống vòng chờ.
   await tx.$queryRaw`SELECT set_config('lock_timeout', ${MERGE_LOCK_TIMEOUT}, true), set_config('statement_timeout', ${MERGE_STATEMENT_TIMEOUT}, true)`;
   await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${GUEST_MERGE_LOCK_KEY}))`;
+  // Khoá advisory theo khách của RestockAlertsService.subscribe (restock-sub:<userId>), lấy theo thứ tự id đã sort và TRƯỚC mọi khoá dòng bên dưới:
+  // subscribe lấy khoá này rồi mới INSERT restock_alerts (khoá ngoại cần FOR KEY SHARE trên dòng users), nên gộp giữ users FOR UPDATE rồi mới chờ khoá
+  // này là chờ ngược chiều (40P01). Giữ cả hai khoá tới hết giao dịch để một lượt đăng ký song song không chen vào giữa lúc kiểm dòng chờ của đích
+  // và lúc chuyển ở moveAccountRows (khoá duy nhất một phần vẫn là chốt cuối).
+  for (const id of [gid, tid].sort()) await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`restock-sub:${id}`}))`;
   // Thứ tự khoá như đường đảo tiền (yêu cầu trả → đơn → suất giờ vàng → users): khoá dòng khách trước rồi mới chuyển
   // đơn/yêu cầu trả thì đảo chiều với lần duyệt đang giữ yêu cầu + đơn và chờ ví/điểm của khách ⇒ 40P01 (UAT R6-SYNC-2).
   await tx.$queryRaw`SELECT "id" FROM "return_requests" WHERE "userId" = ${gid} ORDER BY "id" FOR NO KEY UPDATE`;
@@ -254,12 +259,9 @@ export async function moveAccountRows(tx: Tx, gid: string, tid: string): Promise
     UPDATE "reorder_reminders" g SET "userId" = ${tid} WHERE g."userId" = ${gid}
        AND NOT EXISTS (SELECT 1 FROM "reorder_reminders" t
                         WHERE t."userId" = ${tid} AND t."variationId" = g."variationId")`;
-  // Báo có hàng: khoá duy nhất MỘT PHẦN (userId, variationId) WHERE notifiedAt IS NULL (một đăng ký đang chờ cho mỗi khách và biến thể). Dòng đã báo
+  // Báo có hàng (khoá advisory restock-sub đã lấy ở lockMergeRows): khoá duy nhất MỘT PHẦN (userId, variationId) WHERE notifiedAt IS NULL (một đăng ký đang chờ cho mỗi khách và biến thể). Dòng đã báo
   // (notifiedAt có giá trị) không vướng khoá nên chuyển hết; dòng đang chờ chuyển khi đích chưa có dòng chờ cùng biến thể. Dòng chờ còn lại của nguồn
   // là bản trùng của dòng đích: bỏ đi, nếu để lại thì cron báo hàng gửi tin vào tài khoản đã gộp và khách không nhận.
-  // Khoá advisory theo khách cùng khoá với RestockAlertsService.subscribe (restock-sub:<userId>), lấy theo thứ tự id để hai lượt gộp ngược chiều không
-  // chờ nhau: một lượt đăng ký song song không chen vào giữa lúc kiểm dòng chờ của đích và lúc chuyển (khoá duy nhất một phần vẫn là chốt cuối).
-  for (const id of [gid, tid].sort()) await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`restock-sub:${id}`}))`;
   // Dòng ĐÃ BÁO mà tin THẬT SỰ đã gửi (nguồn có log INAPP restock:<id>) chuyển sang đích với roundId = NULL; dòng đã nhận mà cron chết trước khi gửi (không có log) GIỮ roundId để recoverStale gửi nốt cho đích. Lý do: nhật ký tin (notification_logs, dedupeKey restock:<id>) ở lại tài khoản nguồn, nên dòng mang
   // roundId ở đích bị recoverStale coi là "đã nhận mà chưa gửi" và báo lại khách một lần nữa. Dòng chờ không có roundId nên không đổi.
   // Số đăng ký chờ của đích có thể vượt RESTOCK_MAX_PENDING_PER_USER (20) sau gộp: chấp nhận (chỉ chặn đăng ký MỚI, không xoá đăng ký có sẵn của khách).
