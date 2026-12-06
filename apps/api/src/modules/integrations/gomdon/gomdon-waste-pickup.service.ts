@@ -1,3 +1,4 @@
+import { safeErrorText } from '../../../common/prisma-log-safe';
 import { InjectQueue } from '@nestjs/bullmq';
 import { Injectable, Logger } from '@nestjs/common';
 import type { Prisma } from '@prisma/client';
@@ -126,7 +127,7 @@ export class GomdonWastePickupService {
         );
         return null;
       }
-      await this.markNeedsManualCheck(req, `Không rõ Gomdon đã tạo vận đơn chưa: ${err instanceof Error ? err.message : err}`);
+      await this.markNeedsManualCheck(req, `Không rõ Gomdon đã tạo vận đơn chưa: ${safeErrorText(err)}`);
       return null;
     }
 
@@ -157,7 +158,7 @@ export class GomdonWastePickupService {
     if (!req || req.method !== 'HOME_PICKUP') return;
     if (req.gomdonOrderId || req.gomdonPartnerCode || req.status !== 'OPEN') return;
     if ((req.shipFeeCashVnd ?? 0) > 0 && req.shipFeeCashPaidAt == null) return;
-    const reason = lastError instanceof Error ? lastError.message : String(lastError);
+    const reason = safeErrorText(lastError);
     if (req.gomdonStatus === HOME_PICKUP_STATE.CREATING) {
       // CREATING lúc này nghĩa là không rõ đã tạo chưa: không hoàn điểm, không huỷ phiếu.
       await this.markNeedsManualCheck(req, `Không rõ Gomdon đã tạo vận đơn chưa (${reason})`);
@@ -228,7 +229,7 @@ export class GomdonWastePickupService {
       if (!isLastAttempt) throw err;
       await this.alerts.alert(
         id,
-        `Phiếu thu gom ${req.code} đã đóng, vận đơn ${req.gomdonPartnerCode ?? req.gomdonOrderId ?? ''}: huỷ tay trên Gomdon để bưu tá không tới lấy rác (lỗi khi huỷ: ${err instanceof Error ? err.message : err})`,
+        `Phiếu thu gom ${req.code} đã đóng, vận đơn ${req.gomdonPartnerCode ?? req.gomdonOrderId ?? ''}: huỷ tay trên Gomdon để bưu tá không tới lấy rác (lỗi khi huỷ: ${safeErrorText(err)})`,
         GOMDON_ALERT_TEMPLATE,
       );
     }
@@ -246,7 +247,7 @@ export class GomdonWastePickupService {
         data: { gomdonStatus: HOME_PICKUP_STATE.NEEDS_MANUAL_CHECK },
       });
     } catch (err) {
-      throw new UnrecoverableError(`Không ghi được NEEDS_MANUAL_CHECK cho phiếu ${req.code} (${reason}): ${err instanceof Error ? err.message : err}`);
+      throw new UnrecoverableError(`Không ghi được NEEDS_MANUAL_CHECK cho phiếu ${req.code} (${reason}): ${safeErrorText(err)}`);
     }
     const id = wasteGomdonCustomerId(req.code);
     const todo = advice ?? `KIỂM TRA GOMDON (mã ${id}) trước khi tạo vận đơn tay.`;
@@ -291,7 +292,7 @@ export class GomdonWastePickupService {
         if (attempt < 3 && this.persistRetryDelayMs > 0) await new Promise((r) => setTimeout(r, this.persistRetryDelayMs * attempt));
       }
     }
-    this.logger.error(`ĐÃ TẠO vận đơn Gomdon cho phiếu ${req.code} (id=${gomdonId}, mã=${partnerCode}) nhưng KHÔNG GHI ĐƯỢC DB: ${lastErr instanceof Error ? lastErr.message : lastErr}`);
+    this.logger.error(`ĐÃ TẠO vận đơn Gomdon cho phiếu ${req.code} (id=${gomdonId}, mã=${partnerCode}) nhưng KHÔNG GHI ĐƯỢC DB: ${safeErrorText(lastErr)}`);
     throw new UnrecoverableError(`Không ghi được mã vận đơn Gomdon ${partnerCode} cho phiếu ${req.code}`);
   }
 

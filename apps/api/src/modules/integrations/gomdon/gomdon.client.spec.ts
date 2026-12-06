@@ -514,6 +514,18 @@ describe('GomdonClient', () => {
       expect(await c.checkAddress('Hà Nội', 'x')).toEqual({ ok: false, message: 'The ward field is required.' });
     });
 
+    it('P-T4-485: lỗi 5xx kèm message của Gomdon có SĐT người nhận → log cảnh báo che số, vẫn bỏ qua bước kiểm tra', async () => {
+      const warn = jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+      const c = makeClient();
+      mockHttp.post
+        .mockResolvedValueOnce(LOGIN_OK)
+        .mockRejectedValueOnce(axiosErr({ status: 500, data: { message: 'Lỗi xử lý người nhận 0900123456 tại Hà Nội' } }));
+      expect(await c.checkAddress('Hà Nội', 'x')).toEqual({ ok: true, skipped: true });
+      const logged = warn.mock.calls.map((x) => String(x[0])).join('\n');
+      expect(logged).toContain('Lỗi xử lý người nhận');
+      expect(logged).not.toContain('0900123456');
+    });
+
     it('401 → đăng nhập lại 1 lần rồi kiểm tra lại', async () => {
       const c = makeClient();
       mockHttp.post

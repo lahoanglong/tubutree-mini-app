@@ -1,3 +1,5 @@
+import { maskPhoneLikeRuns } from '../../../common/mask-pii';
+import { safeErrorText } from '../../../common/prisma-log-safe';
 import { Injectable, Logger, type OnApplicationBootstrap, Optional, ServiceUnavailableException } from '@nestjs/common';
 import axios, { type AxiosInstance, type AxiosResponse } from 'axios';
 import { SystemConfigService } from '../../system-config/system-config.service';
@@ -72,9 +74,10 @@ function validGomdonId(v: unknown): string | null {
 function describeHttpError(err: unknown): string {
   if (axios.isAxiosError(err)) {
     const message = (err.response?.data as { message?: unknown } | undefined)?.message;
-    return `HTTP ${err.response?.status ?? err.code ?? 'ERR'}${typeof message === 'string' ? `: ${message}` : ''}`;
+    // Gomdon có thể nhắc lại SĐT người nhận trong lời báo lỗi: che trước khi vào log/ghi chú.
+    return `HTTP ${err.response?.status ?? err.code ?? 'ERR'}${typeof message === 'string' ? `: ${maskPhoneLikeRuns(message)}` : ''}`;
   }
-  return err instanceof Error ? err.message : String(err);
+  return safeErrorText(err);
 }
 
 /** Lỗi đăng nhập mà Gomdon đã trả lời rõ là TỪ CHỐI tài khoản (khác lỗi mạng/quá tải). */
@@ -168,14 +171,14 @@ export class GomdonClient implements OnApplicationBootstrap {
     try {
       await this.assertConfigured();
     } catch (err) {
-      return { ok: false, message: err instanceof Error ? err.message : String(err), checkedAt };
+      return { ok: false, message: safeErrorText(err), checkedAt };
     }
     this.invalidateToken();
     try {
       await this.login({ force: true });
       return { ok: true, message: 'Đăng nhập Gomdon thành công.', checkedAt };
     } catch (err) {
-      return { ok: false, message: err instanceof Error ? err.message : String(err), checkedAt };
+      return { ok: false, message: safeErrorText(err), checkedAt };
     }
   }
 
@@ -213,7 +216,7 @@ export class GomdonClient implements OnApplicationBootstrap {
       await this.login({ force: true });
       this.logger.log('Gomdon đã nhận tài khoản khi khởi động — gỡ trạng thái bị từ chối cho mọi replica.');
     } catch (err) {
-      this.logger.warn(`Thử đăng nhập Gomdon lúc khởi động không được: ${err instanceof Error ? err.message : err}`);
+      this.logger.warn(`Thử đăng nhập Gomdon lúc khởi động không được: ${safeErrorText(err)}`);
     }
   }
 
@@ -264,7 +267,7 @@ export class GomdonClient implements OnApplicationBootstrap {
         await this.health.recordError(message, { credentialsRejected: rejected });
         throw rejected ? new GomdonLoginRejectedError(message) : new Error(message);
       }
-      await this.health.recordError(err instanceof Error ? err.message : String(err));
+      await this.health.recordError(safeErrorText(err));
       throw err;
     }
 
@@ -311,7 +314,7 @@ export class GomdonClient implements OnApplicationBootstrap {
     } catch (err) {
       // Chưa gửi request tạo đơn nào → retry an toàn. Đăng nhập lỗi (kể cả sai tài khoản) là lỗi TẠM: admin
       // sửa tài khoản / Gomdon hết sự cố thì đơn đang chờ tự tạo được, không cần kho tạo tay.
-      throw new GomdonRejectedError(err instanceof Error ? err.message : String(err), { transient: true });
+      throw new GomdonRejectedError(safeErrorText(err), { transient: true });
     }
 
     const sendRequest = (authToken: string): Promise<AxiosResponse<GomdonCreateOrderResponse>> => {
@@ -331,7 +334,7 @@ export class GomdonClient implements OnApplicationBootstrap {
       try {
         return await this.login();
       } catch (err) {
-        throw new GomdonRejectedError(err instanceof Error ? err.message : String(err), { transient: true });
+        throw new GomdonRejectedError(safeErrorText(err), { transient: true });
       }
     };
 
@@ -341,7 +344,7 @@ export class GomdonClient implements OnApplicationBootstrap {
       return created;
     } catch (err) {
       if (!(err instanceof GomdonDuplicateOrderError) && (!(err instanceof GomdonRejectedError) || err.transient)) {
-        await this.health.recordError(err instanceof Error ? err.message : String(err));
+        await this.health.recordError(safeErrorText(err));
       }
       throw err;
     }

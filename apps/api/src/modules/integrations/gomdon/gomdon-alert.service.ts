@@ -1,3 +1,4 @@
+import { safeErrorText } from '../../../common/prisma-log-safe';
 import { Injectable, Logger } from '@nestjs/common';
 import { PrismaService } from '../../../prisma/prisma.service';
 import { NotificationsService } from '../../notifications/notifications.service';
@@ -77,7 +78,7 @@ export class GomdonAlertService {
         if (!created) return;
       }
     } catch (err) {
-      this.logger.warn(`Không lưu được báo động Gomdon cho đơn ${orderCode}: ${err instanceof Error ? err.message : err}`);
+      this.logger.warn(`Không lưu được báo động Gomdon cho đơn ${orderCode}: ${safeErrorText(err)}`);
     }
     try {
       const admins = await this.prisma.user.findMany({
@@ -93,11 +94,11 @@ export class GomdonAlertService {
         await this.notifications
           .notify(a.id, template, { order_code: orderCode, message: short })
           .catch((err) =>
-            this.logger.warn(`Gửi báo động Gomdon tới admin ${a.id} lỗi: ${err instanceof Error ? err.message : err}`),
+            this.logger.warn(`Gửi báo động Gomdon tới admin ${a.id} lỗi: ${safeErrorText(err)}`),
           );
       }
     } catch (err) {
-      this.logger.warn(`Không gửi được báo động Gomdon cho đơn ${orderCode}: ${err instanceof Error ? err.message : err}`);
+      this.logger.warn(`Không gửi được báo động Gomdon cho đơn ${orderCode}: ${safeErrorText(err)}`);
     }
   }
 
