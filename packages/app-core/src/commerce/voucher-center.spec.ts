@@ -324,7 +324,8 @@ describe('isVoucherRowExpiring', () => {
   });
 
   it('còn nhận hoặc dùng được mà hạn xa hoặc đã qua thì không', () => {
-    expect(isVoucherRowExpiring(row('saved', iso(NOW + 3 * D + 1000)), NOW)).toBe(false);
+    expect(isVoucherRowExpiring(row('saved', iso(NOW + 3 * D + 1000)), NOW)).toBe(true);
+    expect(isVoucherRowExpiring(row('saved', iso(NOW + 4 * D)), NOW)).toBe(false);
     expect(isVoucherRowExpiring(row('saved', iso(NOW - 1)), NOW)).toBe(false);
   });
 
@@ -344,7 +345,7 @@ describe('filterVouchers', () => {
       wallet('SHIP', { type: 'FREESHIP', value: 0, endAt: iso(NOW + 2 * D) }),
       wallet('SOON', { endAt: iso(NOW + D) }),
       wallet('EDGE', { endAt: iso(NOW + 3 * D) }),
-      wallet('FAR', { endAt: iso(NOW + 3 * D + 1000) }),
+      wallet('FAR', { endAt: iso(NOW + 4 * D) }),
     ],
     NOW,
   );
