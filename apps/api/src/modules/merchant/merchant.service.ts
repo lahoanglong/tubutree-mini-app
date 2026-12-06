@@ -924,7 +924,8 @@ export class MerchantService {
       this.prisma.product.count({ where: ownWhere }),
       this.prisma.product.findMany({
         where: ownWhere,
-        orderBy: { createdAt: 'desc' },
+        // Cùng createdAt (nhập lô, createMany) thì id phân định: nếu không trang sau lặp hoặc sót.
+        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
         include: { variations: { orderBy: VARIATION_ORDER_BY }, editDraft: true },
         skip,
         take,

@@ -113,4 +113,34 @@ describe('Merchant listMyProducts — món Tubu bán lại (real Postgres)', () 
     expect(settled.filter((r) => r.status === 'fulfilled')).toHaveLength(3);
     expect(await prisma.storefrontItem.count({ where: { collectionId: col.id } })).toBe(100);
   });
+
+  it('C-T-OWNPRODUCTS-ORDER: 25 sản phẩm tự đăng cùng createdAt, limit 10: ba trang hợp lại đủ 25, không trùng, đúng thứ tự id giảm', async () => {
+    const owner = await createUser(prisma, { role: 'DEALER' });
+    const tag = randCode(6).toLowerCase();
+    await merchant.listMyProducts(owner.id);
+    const store = await prisma.storefront.findFirstOrThrow({ where: { ownerUserId: owner.id } });
+    const same = new Date('2026-11-01T00:00:00Z');
+    await prisma.product.createMany({
+      data: Array.from({ length: 25 }, (_, i) => ({
+        id: `itop-${tag}-${String(i).padStart(2, '0')}`,
+        storefrontId: store.id,
+        fulfilment: 'MERCHANT' as const,
+        approvalStatus: 'APPROVED' as const,
+        brand: 'IT',
+        slug: `itop-${tag}-${i}`,
+        name: `Own ${tag} ${i}`,
+        description: 'IT',
+        basePrice: 10_000,
+        createdAt: same,
+      })),
+    });
+    const seen: string[] = [];
+    for (const page of [1, 2, 3]) {
+      const res = await merchant.listMyProducts(owner.id, page, 10);
+      expect(res.meta.ownTotal).toBe(25);
+      seen.push(...res.ownProducts.map((p) => p.id));
+    }
+    expect(new Set(seen).size).toBe(25);
+    expect(seen).toEqual(Array.from({ length: 25 }, (_, i) => `itop-${tag}-${String(24 - i).padStart(2, '0')}`));
+  });
 });
