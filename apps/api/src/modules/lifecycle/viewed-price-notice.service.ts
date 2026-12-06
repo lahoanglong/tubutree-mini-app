@@ -95,12 +95,14 @@ export class ViewedPriceNoticeService {
     // Sự kiện xem của tài khoản nguồn đã gộp quy về đích: một khách một dòng "tốt nhất", tin đã báo tra theo họ của đích.
     const canon = await canonicalIds(this.prisma, [...new Set(rows.map((r) => r.userId))]);
     const rootOf = (id: string) => canon.get(id) ?? id;
-    const seen = await this.seenProducts([...new Set(rows.map((r) => rootOf(r.userId)))], now);
+    const roots = [...new Set(rows.map((r) => rootOf(r.userId)))];
+    const seen = await this.seenProducts(roots, now);
+    const taken = await this.wishedOrBought(roots, rows, now);
     // Mỗi khách giữ món giảm sâu nhất chưa báo (hoà thì theo slug cho ổn định).
     const best = new Map<string, ViewedCandidate>();
     for (const row of rows) {
       const r = { ...row, userId: rootOf(row.userId) };
-      if (restricted.has(r.productId) || seen.get(r.userId)?.has(r.productId)) continue;
+      if (restricted.has(r.productId) || seen.get(r.userId)?.has(r.productId) || taken.has(`${r.userId}|${r.productId}`)) continue;
       const cur = best.get(r.userId);
       if (!cur || r.discountPct > cur.discountPct || (r.discountPct === cur.discountPct && r.slug < cur.slug)) best.set(r.userId, r);
     }
@@ -169,6 +171,31 @@ export class ViewedPriceNoticeService {
         )
       ORDER BY v."userId", p.slug
       LIMIT ${ViewedPriceNoticeService.ROW_CAP}`;
+  }
+
+  /**
+   * SQL loại món đã yêu thích hay đã mua theo id của người xem; sau gộp, yêu thích/đơn nằm ở tài khoản đích (hoặc nguồn khác trong họ) nên ở đây tra lại
+   * theo cả họ đã gộp: "khách|món" nào cả họ đã yêu thích hoặc đã mua trong `VIEWED_NOTICE_BOUGHT_DAYS` ngày thì không báo. Họ không có gộp thì SQL đã đủ, khỏi tra.
+   */
+  private async wishedOrBought(roots: string[], rows: ViewedCandidate[], now: Date): Promise<Set<string>> {
+    const out = new Set<string>();
+    const { family, owner } = await mergedFamilies(this.prisma, roots);
+    if (![...family.values()].some((f) => f.length > 1)) return out;
+    const userIds = [...new Set([...family.values()].flat())];
+    const productIds = [...new Set(rows.map((r) => r.productId))];
+    const boughtSince = new Date(now.getTime() - VIEWED_NOTICE_BOUGHT_DAYS * 864e5);
+    const variations = await this.prisma.variation.findMany({ where: { productId: { in: productIds } }, select: { id: true, productId: true } });
+    const productOf = new Map(variations.map((v) => [v.id, v.productId]));
+    const [wished, bought] = await Promise.all([
+      this.prisma.wishlist.findMany({ where: { userId: { in: userIds }, productId: { in: productIds } }, select: { userId: true, productId: true } }),
+      this.prisma.orderItem.findMany({
+        where: { variationId: { in: [...productOf.keys()] }, order: { userId: { in: userIds }, status: { not: 'CANCELLED' }, createdAt: { gte: boughtSince } } },
+        select: { variationId: true, order: { select: { userId: true } } },
+      }),
+    ]);
+    for (const w of wished) out.add(`${owner.get(w.userId) ?? w.userId}|${w.productId}`);
+    for (const b of bought) out.add(`${owner.get(b.order.userId) ?? b.order.userId}|${productOf.get(b.variationId)}`);
+    return out;
   }
 
   private async restrictedIds(rows: ViewedCandidate[]): Promise<Set<string>> {

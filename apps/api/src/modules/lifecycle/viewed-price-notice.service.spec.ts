@@ -31,13 +31,15 @@ interface Opts {
   notify?: jest.Mock;
   /** nguồn → đích đã gộp (user.mergedIntoId). */
   merged?: Record<string, string>;
+  wishlists?: { userId: string; productId: string }[];
+  bought?: { userId: string; productId: string }[];
 }
 function setup(o: Opts = {}) {
   (runExclusive as jest.Mock).mockImplementation(holdsLease(o.lease ?? true));
   const queryRaw = jest.fn(async (..._a: unknown[]) => o.rows ?? []);
   const logFind = jest.fn(async (..._a: unknown[]) => o.logs ?? []);
   const productFind = jest.fn(async (..._a: unknown[]) => (o.facts ?? []).map((f) => ({ slug: 'x', brand: 'Khác', categoryIds: [], mssEnrichment: null, ...f })));
-  const prisma = { $queryRaw: queryRaw, notificationLog: { findMany: logFind }, user: { findMany: jest.fn(async ({ where }: { where: { id?: { in: string[] }; mergedIntoId?: { in: string[] } } }) => (where.id ? where.id.in.map((id) => ({ id, mergedIntoId: o.merged?.[id] ?? null })) : Object.entries(o.merged ?? {}).filter(([, to]) => where.mergedIntoId!.in.includes(to)).map(([id, to]) => ({ id, mergedIntoId: to })))) }, product: { findMany: productFind } } as unknown as PrismaService;
+  const prisma = { $queryRaw: queryRaw, notificationLog: { findMany: logFind }, wishlist: { findMany: jest.fn(async () => o.wishlists ?? []) }, variation: { findMany: jest.fn(async () => [...new Set((o.bought ?? []).map((b) => b.productId))].map((productId) => ({ id: `v-${productId}`, productId }))) }, orderItem: { findMany: jest.fn(async () => (o.bought ?? []).map((b) => ({ variationId: `v-${b.productId}`, order: { userId: b.userId } }))) }, user: { findMany: jest.fn(async ({ where }: { where: { id?: { in: string[] }; mergedIntoId?: { in: string[] } } }) => (where.id ? where.id.in.map((id) => ({ id, mergedIntoId: o.merged?.[id] ?? null })) : Object.entries(o.merged ?? {}).filter(([, to]) => where.mergedIntoId!.in.includes(to)).map(([id, to]) => ({ id, mergedIntoId: to })))) }, product: { findMany: productFind } } as unknown as PrismaService;
   const config = { get: jest.fn(async (k: string, fb?: unknown) => (k === 'miniapp.hide_restricted_products' ? o.hideRestricted ?? true : o.flag === undefined ? fb : o.flag)) };
   const notify = o.notify ?? jest.fn().mockResolvedValue(undefined);
   const svc = new ViewedPriceNoticeService(prisma, config as unknown as SystemConfigService, { notify } as unknown as NotificationsService);
@@ -167,4 +169,32 @@ describe('ViewedPriceNoticeService: báo giá món chỉ xem (chỉ trong app)',
     expect([...(out.get('T') ?? [])]).toEqual(['p1']);
     expect([...(out.get('U') ?? [])]).toEqual(['p9']);
   });
+
+  it('C-T-VIEWED-MERGED-SQL: nguồn S (đã gộp vào T) xem p1, đích T vừa mua p1 → không gửi; món khác vẫn gửi', async () => {
+    const { svc, notify } = setup({
+      merged: { S: 'T' },
+      rows: [row('S', 'p1', 40), row('S', 'p2', 20)],
+      bought: [{ userId: 'T', productId: 'p1' }],
+    });
+    await svc.processAll(NOW);
+    expect(notify).toHaveBeenCalledTimes(1);
+    expect(notify.mock.calls[0]![0]).toBe('T');
+    expect(notify.mock.calls[0]![2]).toMatchObject({ product_id: 'p2' });
+  });
+
+  it('nguồn S xem p1, đích T đã yêu thích p1 → không gửi; đơn ở một nguồn khác trong họ cũng tính cho đích', async () => {
+    const wish = setup({ merged: { S: 'T' }, rows: [row('S', 'p1')], wishlists: [{ userId: 'T', productId: 'p1' }] });
+    await wish.svc.processAll(NOW);
+    expect(wish.notify).not.toHaveBeenCalled();
+    const sib = setup({ merged: { S: 'T', S2: 'T' }, rows: [row('S', 'p1')], bought: [{ userId: 'S2', productId: 'p1' }] });
+    await sib.svc.processAll(NOW);
+    expect(sib.notify).not.toHaveBeenCalled();
+  });
+
+  it('không có tài khoản gộp: không tra thêm yêu thích/đơn (SQL đã lọc), vẫn gửi', async () => {
+    const { svc, notify } = setup({ rows: [row('u1', 'p1')], bought: [{ userId: 'u1', productId: 'p1' }] });
+    await svc.processAll(NOW);
+    expect(notify).toHaveBeenCalledTimes(1);
+  });
 });
+
