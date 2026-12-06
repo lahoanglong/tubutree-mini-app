@@ -22,7 +22,8 @@ export function useGameData(authed: boolean, gardenTab: boolean) {
   const profileQ = useQuery({ queryKey: ['game', 'profile'], queryFn: getGameProfile, enabled: authed });
   const quizQ = useQuery({ queryKey: ['game', 'quiz'], queryFn: getTodayQuiz, enabled: authed });
   const quiz = quizQ.data;
-  const { data: missions } = useQuery({ queryKey: ['game', 'missions'], queryFn: getMissions, enabled: authed });
+  const missionsQ = useQuery({ queryKey: ['game', 'missions'], queryFn: getMissions, enabled: authed });
+  const missions = missionsQ.data;
   const { data: forest } = useQuery({ queryKey: ['game', 'forest'], queryFn: getForest, enabled: authed && gardenTab });
   const { data: community } = useQuery({ queryKey: ['game', 'community'], queryFn: getCommunity, enabled: authed && gardenTab });
   const { data: codex } = useQuery({ queryKey: ['game', 'collection'], queryFn: getCollection, enabled: authed && gardenTab });
@@ -31,5 +32,5 @@ export function useGameData(authed: boolean, gardenTab: boolean) {
   const garden = gardenQ.data;
   const { data: seasonPass } = useQuery({ queryKey: ['game', 'seasonPass'], queryFn: fetchSeasonPass, enabled: authed && gardenTab && SEASON_PASS_ENABLED });
 
-  return { profileQ, quizQ, quiz, missions, forest, community, codex, season, garden, gardenQ, seasonPass };
+  return { profileQ, quizQ, quiz, missionsQ, missions, forest, community, codex, season, garden, gardenQ, seasonPass };
 }
