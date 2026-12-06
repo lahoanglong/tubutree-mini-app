@@ -136,7 +136,7 @@ export default function WalletPage() {
                 </Text>
                 {/* Hạng nằm dưới số, không cùng hàng: ở 390px cột số chỉ còn ~120px nên số bị gãy "130.000 / điểm". */}
                 <Text variant="price-xl" as="div" style={{ whiteSpace: 'nowrap' }}>
-                  {formatPoints(points?.total ?? 0)}
+                  {points ? formatPoints(points.total) : '—'}
                 </Text>
                 {loyalty?.tier && (
                   <Badge tone="brand" style={{ marginTop: 4, display: 'block', maxWidth: '100%', overflow: 'hidden', textOverflow: 'ellipsis', boxSizing: 'border-box', width: 'fit-content' }}>

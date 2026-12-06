@@ -52,7 +52,7 @@ export const viSuccess = {
     { title: 'Giao hàng', body: 'Đơn vị vận chuyển giao tới địa chỉ của bạn.' },
   ],
   subscribeTitle: (name: string) => `Đặt định kỳ ${name}`,
-  subscribeBody: (pct: number) => `Tự động giao lại theo chu kỳ, tiết kiệm ${pct}% mỗi đơn.`,
+  subscribeBody: (pct: number | null) => (pct == null ? 'Tự động giao lại theo chu kỳ, tiết kiệm hơn mỗi đơn.' : `Tự động giao lại theo chu kỳ, tiết kiệm ${pct}% mỗi đơn.`),
   /** Nhóm gợi ý phụ dưới hai nút chính (kết bạn Zalo, Đặt định kỳ, mời bạn), cùng tên vùng với web. */
   extrasLabel: 'Thêm cho đơn này',
   trackOrder: 'Theo dõi đơn',

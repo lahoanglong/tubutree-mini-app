@@ -198,6 +198,26 @@ describe('WalletPage — hiển thị (hành vi giữ nguyên khi chuyển DS v2
     expect(await screen.findByText('Ví Tubu (số dư khả dụng)')).toBeInTheDocument();
   });
 
+  it('điểm Xanh chưa về (đang tải hoặc lỗi): thẻ KHÔNG hiện "0 điểm", chỉ hiện "—"; số về rồi mới hiện số', async () => {
+    stubLoaded();
+    let resolveLoyalty: (v: object) => void = () => undefined;
+    mocks.getLoyalty.mockReturnValue(new Promise((r) => { resolveLoyalty = r; }));
+    renderPage();
+    expect(await screen.findByText('Ví Tubu (số dư khả dụng)')).toBeInTheDocument();
+    expect(screen.queryByText('0 điểm')).toBeNull();
+    resolveLoyalty(LOYALTY);
+    expect(await screen.findByText('50.000 điểm')).toBeInTheDocument();
+  });
+
+  it('lỗi tải điểm Xanh: không hiện "0 điểm"', async () => {
+    stubLoaded();
+    mocks.getLoyalty.mockRejectedValue(new Error('mất mạng'));
+    renderPage();
+    expect(await screen.findByText('Ví Tubu (số dư khả dụng)')).toBeInTheDocument();
+    await waitFor(() => expect(mocks.getLoyalty).toHaveBeenCalled());
+    expect(screen.queryByText('0 điểm')).toBeNull();
+  });
+
   it('sao kê phân trang: "Xem thêm" nạp trang 2', async () => {
     stubLoaded();
     renderPage();

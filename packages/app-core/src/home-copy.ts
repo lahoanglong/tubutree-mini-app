@@ -39,7 +39,7 @@ export const homeCopy = {
    * "Tất cả" của hàng Danh mục (đi tới tab Danh mục): hai ô không được cùng nhãn. Tên đọc bắt đầu bằng chữ nhìn thấy (WCAG 2.5.3).
    */
   shortcuts: { title: 'Lối tắt', more: 'Thêm', moreAria: 'Thêm lối tắt' },
-  reorder: { buy: 'Mua lại', subscribe: (pct: number) => `Định kỳ -${pct}%`, seeAll: 'Xem đơn hàng' },
+  reorder: { buy: 'Mua lại', subscribe: (pct: number | null) => (pct == null ? 'Định kỳ' : `Định kỳ -${pct}%`), seeAll: 'Xem đơn hàng' },
   categories: { title: 'Danh mục', all: 'Tất cả', allAria: 'Tất cả danh mục', brands: 'Thương hiệu' },
   journey: {
     title: 'Hành trình nguyên liệu',

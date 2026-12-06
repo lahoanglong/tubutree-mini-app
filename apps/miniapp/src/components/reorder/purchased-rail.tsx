@@ -1,4 +1,5 @@
 import { lazy, Suspense, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { subscribePct } from '@tubutree/app-core/commerce/pdp-info';
 import { useQuery } from '@tanstack/react-query';
 import type { ProductCard as ProductCardData } from '@tubutree/app-core/api/catalog';
 import { cartUnitsByVariation } from '@tubutree/app-core/commerce/reorder-notice';
@@ -127,7 +128,7 @@ export function PurchasedRail({ source, restoring = false, excludeVariations }: 
     setTarget(itemReorderTarget(p));
   };
   const cfg = usePublicConfig();
-  const discountPct = Math.round(cfg.subscribeDiscountPct * 100);
+  const discountPct = cfg.isLoaded ? subscribePct(cfg.subscribeDiscountPct) : null;
   const onHome = source === 'home_rail';
   // Cờ báo hàng về (đi cùng trang món đã mua): món hết hàng ở Trang chủ có nút "Báo khi có". Tab Đơn hàng giữ chữ "Tạm hết hàng" như cũ.
   const restockOn = onHome && q.data?.restockAlertsEnabled === true;
@@ -400,7 +401,7 @@ function CompactRebuyCard({
   onOpen,
 }: {
   item: PurchasedItem;
-  discountPct: number;
+  discountPct: number | null;
   pricing: { price: number; compareAt: number | null };
   onRebuy: () => void;
   onSubscribe: () => void;

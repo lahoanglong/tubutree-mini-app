@@ -5,7 +5,7 @@ import type * as ZmpUi from 'zmp-ui';
 
 const mocks = vi.hoisted(() => ({
   navigate: vi.fn(), openSnackbar: vi.fn(), fetchPurchasedItems: vi.fn(), addToCart: vi.fn(), repurchaseOrder: vi.fn(), fetchActiveFlashSales: vi.fn(), fetchProducts: vi.fn(), fetchCombos: vi.fn(), addAllToCart: vi.fn(), getCart: vi.fn().mockResolvedValue({ items: [] }),
-  status: 'authenticated', subs: true,
+  status: 'authenticated', subs: true, configLoaded: true,
   subscribeRestock: vi.fn(), unsubscribeRestock: vi.fn(),
 }));
 vi.mock('@tubutree/app-core/api/restock-alerts', async (importOriginal) => ({
@@ -25,7 +25,7 @@ vi.mock('../../services/shop-api', () => ({
 }));
 vi.mock('../../services/bundle-api', () => ({ getHomeCombos: mocks.fetchCombos }));
 vi.mock('../../services/cart-batch', () => ({ addAllToCart: mocks.addAllToCart }));
-vi.mock('../../hooks/use-public-config', () => ({ usePublicConfig: () => ({ subscribeDiscountPct: 0.1 }) }));
+vi.mock('../../hooks/use-public-config', () => ({ usePublicConfig: () => ({ subscribeDiscountPct: 0.1, isLoaded: mocks.configLoaded }) }));
 vi.mock('../../store/auth', () => ({ useAuthStore: (sel: (s: { status: string }) => unknown) => sel({ status: mocks.status }) }));
 vi.mock('../../services/buy-flow-events', () => ({ trackReorderClicked: vi.fn(), trackReorderCompleted: vi.fn() }));
 vi.mock('../../utils/features', () => ({ get SUBSCRIPTIONS_IN_MINIAPP() { return mocks.subs; } }));
@@ -62,6 +62,7 @@ describe('PurchasedRail', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mocks.subs = true;
+    mocks.configLoaded = true;
     mocks.status = 'authenticated';
     mocks.fetchActiveFlashSales.mockResolvedValue([]);
     mocks.fetchProducts.mockResolvedValue({ data: [], meta: { page: 1, limit: 12, total: 0 } });
@@ -228,6 +229,15 @@ describe('PurchasedRail', () => {
       expect(within(region).getByRole('button', { name: 'Định kỳ -10%' })).toBeEnabled();
     });
 
+    it('cấu hình chung chưa tải: nút chỉ ghi "Định kỳ", KHÔNG hứa số % mặc định', async () => {
+      mocks.configLoaded = false;
+      mocks.fetchPurchasedItems.mockResolvedValue({ items: [ITEM], nextCursor: null });
+      renderRail('orders_tab');
+      const region = await screen.findByRole('region', { name: 'Mua lại' });
+      expect(within(region).getByRole('button', { name: 'Định kỳ' })).toBeEnabled();
+      expect(region).not.toHaveTextContent('%');
+    });
+
     it('cờ SUBSCRIPTIONS_IN_MINIAPP tắt: không mời "Định kỳ" dù hàng thường, vẫn có "Mua lại"', async () => {
       mocks.subs = false;
       mocks.fetchPurchasedItems.mockResolvedValue({ items: [{ ...ITEM, retailOnly: false }], nextCursor: null });
@@ -271,6 +281,7 @@ describe('kệ cuộn ở tab Đơn hàng (3 món trở lên)', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mocks.subs = true;
+    mocks.configLoaded = true;
     mocks.status = 'authenticated';
     mocks.fetchActiveFlashSales.mockResolvedValue([]);
   });
@@ -298,6 +309,7 @@ describe('Mua lại ở Trang chủ (Q6)', () => {
     vi.clearAllMocks();
     localStorage.clear();
     mocks.subs = true;
+    mocks.configLoaded = true;
     mocks.status = 'authenticated';
     mocks.fetchActiveFlashSales.mockResolvedValue([]);
   });
@@ -538,6 +550,7 @@ describe('Dải "Mua lại món quen" ở Trang chủ (W43A)', () => {
     vi.clearAllMocks();
     localStorage.clear();
     mocks.subs = true;
+    mocks.configLoaded = true;
     mocks.status = 'authenticated';
     mocks.fetchActiveFlashSales.mockResolvedValue([]);
   });
@@ -690,6 +703,7 @@ describe('Dải "Mua lại món quen": một lệnh bay mỗi lúc kể cả khi
     vi.clearAllMocks();
     localStorage.clear();
     mocks.subs = true;
+    mocks.configLoaded = true;
     mocks.status = 'authenticated';
     mocks.fetchActiveFlashSales.mockResolvedValue([]);
     mocks.fetchProducts.mockResolvedValue({ data: [], meta: { page: 1, limit: 12, total: 0 } });
@@ -755,6 +769,7 @@ describe('PurchasedRail Mini: phân loại không có tên', () => {
     vi.clearAllMocks();
     localStorage.clear();
     mocks.subs = true;
+    mocks.configLoaded = true;
     mocks.status = 'authenticated';
     mocks.fetchActiveFlashSales.mockResolvedValue([]);
   });
