@@ -250,3 +250,14 @@ describe('maskPhoneLikeRuns: ngày đủ năm không bị coi là số tài kho�
     expect(maskPhoneLikeRuns('0912.01.2026')).toBe('****.**.*026');
   });
 });
+
+describe('maskVnPhonesInText: không đổi chữ khi không có số để che (C-T4-MASK-FOLLOW 3)', () => {
+  it.each(['Hết hàng… sẽ báo lại', 'Giá ① hộp ½ lít', 'ｆｕｌｌ ｗｉｄｔｈ không có số', 'Hoàn 1.250.000đ ngày 07/12/2026', ''])('%p: trả đúng chuỗi vào, không chuẩn hoá NFKC', (text) => {
+    expect(maskVnPhonesInText(text)).toBe(text);
+  });
+
+  it('có số bị che: trả bản che (đã chuẩn hoá), số dạng toàn chiều rộng vẫn bị che', () => {
+    expect(maskVnPhonesInText('Gọi ０９０００００１２３ nhé')).not.toMatch(/0900000123|０９０００００１２３/);
+    expect(maskVnPhonesInText('Chờ… gọi 0900000123')).toContain('123');
+  });
+});
