@@ -544,7 +544,7 @@ export class BrandService {
     const rows = await this.prisma.product.findMany({
       where: { brandId },
       orderBy: [{ isActive: 'desc' }, { name: 'asc' }, { id: 'asc' }],
-      ...(paged ? { take, skip } : { take: BRAND_PRODUCTS_UNPAGED_MAX }),
+      ...(paged ? { take, skip } : { take: BRAND_PRODUCTS_UNPAGED_MAX, skip: 0 }),
       select: { id: true, name: true, slug: true, thumbnail: true, brand: true, isActive: true },
     });
     // Ảnh tải thẳng là base64 tới ~1,5 MB: đi ra bằng đường dẫn tới endpoint ảnh để danh sách không nặng hàng chục MB.

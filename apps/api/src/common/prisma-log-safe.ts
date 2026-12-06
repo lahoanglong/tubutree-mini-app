@@ -44,7 +44,8 @@ export function stackFrames(err: Error): string {
 export function safePrismaLogText(err: Error): { summary: string; frames: string } {
   const msg = err.message ?? '';
   const meta = (err as { meta?: { modelName?: unknown; target?: unknown } }).meta;
-  const code = typeof (err as { code?: unknown }).code === 'string' ? (err as { code: string }).code : undefined;
+  const rawCode = (err as { code?: unknown }).code;
+  const code = typeof rawCode === 'string' ? rawCode : undefined;
   const model = (typeof meta?.modelName === 'string' ? meta.modelName : undefined) ?? /prisma\.(\w+)\./.exec(msg)?.[1];
   const targets = Array.isArray(meta?.target) ? meta.target.filter((t): t is string => typeof t === 'string') : typeof meta?.target === 'string' ? [meta.target] : [];
   const fields = [...new Set([...msg.matchAll(/(?:Argument|argument|field) `(\w+)`/g)].map((m) => m[1]!))];

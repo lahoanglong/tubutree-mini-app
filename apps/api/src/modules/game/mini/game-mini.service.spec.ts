@@ -163,7 +163,7 @@ function makeWorld(opts: WorldOpts = {}) {
     gameProfile: { findUnique: jest.fn().mockResolvedValue({ userId: 'u1', streakDays: 5 }), create: jest.fn() },
     $transaction: jest.fn(async (fn: (t: typeof tx) => unknown) => fn(tx)),
   };
-  const content = {
+  const content: { pool: jest.Mock; pools: jest.Mock; byIds: jest.Mock; products: jest.Mock } = {
     pool: jest.fn(async (game: MiniGameId) => ({
       rows: fx[game].rows,
       products: fx[game].products,

@@ -347,7 +347,7 @@ describe('Trao quà bị chặn vì thiếu nhóm KHO: nhật ký và câu báo 
     const warn = jest.spyOn((h.svc as unknown as { logger: { warn: (m: string) => void } }).logger, 'warn').mockImplementation(() => undefined);
     await expect(h.svc.fulfilAtDesk('s1', { code: 'QG-ABCDEFGH', pointId: 'wh' })).rejects.toBeInstanceOf(ForbiddenException);
     expect(warn).toHaveBeenCalledTimes(1);
-    const line = String(warn.mock.calls[0][0]);
+    const line = String(warn.mock.calls[0]![0]);
     expect(line).toContain('s1');
     expect(line).toContain('desk');
     expect(line).not.toMatch(/0900000000|QG-ABCDEFGH/);
