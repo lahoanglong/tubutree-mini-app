@@ -726,7 +726,8 @@ export class StorefrontService {
       const owned = await tx.storefrontItem.findMany({ where: { collectionId }, select: { id: true }, orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }] });
       const ownedIds = owned.map((i) => i.id);
       const ownedSet = new Set(ownedIds);
-      const included = orderedItemIds.filter((id) => ownedSet.has(id));
+      // Id trùng trong payload chỉ tính lần đầu: nếu không UPDATE ... FROM unnest gặp một id hai lần và sortOrder có khoảng trống/lệch.
+      const included = [...new Set(orderedItemIds)].filter((id) => ownedSet.has(id));
       const includedSet = new Set(included);
       // Item sở hữu nhưng thiếu trong payload → nối cuối theo sortOrder cũ (tránh trùng sortOrder).
       const remaining = ownedIds.filter((id) => !includedSet.has(id));
@@ -736,7 +737,7 @@ export class StorefrontService {
         await tx.$executeRaw`
           UPDATE "storefront_items" i SET "sortOrder" = v."ord"
             FROM unnest(${finalOrder}::text[], ${finalOrder.map((_, i) => i)}::int[]) AS v("id", "ord")
-           WHERE i."id" = v."id"`;
+           WHERE i."id" = v."id" AND i."collectionId" = ${collectionId}`;
       }
     }, { maxWait: 5_000, timeout: 15_000 }).catch(throwIfLockBusy);
     return { ok: true };
