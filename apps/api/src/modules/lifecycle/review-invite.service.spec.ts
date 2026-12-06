@@ -69,6 +69,22 @@ describe('ReviewInviteService: dữ liệu tin REVIEW_REQUEST', () => {
     expect(notify.mock.calls[0]![2]).toMatchObject({ product: 'A và 1 sản phẩm khác', product_slug: 'a', order_id: 'o1' });
   });
 
+  it('không còn món nào để mời (đã đánh giá hoặc đã trả hết): đánh dấu đơn, không gửi', async () => {
+    const { svc, notify, updateMany } = setup({ items: [] });
+    await expect(svc.sendReviewInvites()).resolves.toEqual({ sent: 0, claimed: 1 });
+    expect(notify).not.toHaveBeenCalled();
+    expect(updateMany).toHaveBeenCalledTimes(1);
+  });
+
+  it('truy vấn món chưa đánh giá loại dòng có yêu cầu trả đã duyệt (mọi số lượng), cùng luật thẻ nhắc trong app', async () => {
+    const { svc, queryRaw } = setup({ items: [] });
+    await svc.sendReviewInvites();
+    const itemSql = queryRaw.mock.calls.map((c) => (c[0] as readonly string[]).join('?')).find((t) => t.includes('FROM order_items'));
+    expect(itemSql).toMatch(
+      /NOT EXISTS \(\s*SELECT 1 FROM return_request_items rri\s+JOIN return_requests rr ON rr\.id = rri\."returnRequestId"\s+WHERE rri\."orderItemId" = oi\.id AND rri\.quantity > 0 AND rr\.status::text = 'APPROVED'\)/,
+    );
+  });
+
   it('gửi lỗi: trả cờ reviewInvitedAt để lượt sau mời lại', async () => {
     const { svc, updateMany } = setup({ items: [{ productName: 'A', productSlug: 'a', onSale: true }], notify: jest.fn().mockRejectedValue(new Error('down')) });
     await expect(svc.sendReviewInvites()).resolves.toEqual({ sent: 0, claimed: 0 });

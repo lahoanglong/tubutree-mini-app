@@ -26,7 +26,8 @@ interface UnreviewedItem {
 /**
  * Tin mời đánh giá sau giao (C-017). Tin giao dịch (REVIEW_REQUEST không thuộc nhóm PROMO) về đúng đơn khách đã nhận,
  * gửi một lần mỗi đơn sau `review.invite_delay_hours` giờ để khách kịp dùng thử. Chỉ nêu SP khách CHƯA đánh giá
- * (Q-30: một đánh giá/SP, điểm chỉ thưởng lần đầu); đơn đã đánh giá hết thì đánh dấu và không gửi.
+ * (Q-30: một đánh giá/SP, điểm chỉ thưởng lần đầu) và bỏ dòng đã có yêu cầu trả được duyệt (trả một phần cũng bỏ, vì đánh giá
+ * viết sau lần duyệt không được thưởng); đơn không còn món nào để mời thì đánh dấu và không gửi.
  *
  * Chỉ xét đơn giao trong `review.invite_max_age_days` ngày gần nhất: cột reviewInvitedAt mới thêm nên mọi đơn cũ đều
  * NULL, không có trần này thì lần chạy đầu sau deploy gửi tin cho toàn bộ lịch sử đơn.
@@ -119,6 +120,11 @@ export class ReviewInviteService {
       JOIN products p ON p.id = v."productId"
       WHERE oi."orderId" = ${o.id}
         AND oi."isGift" = false
+        -- Dòng có yêu cầu trả đã duyệt (mọi số lượng): cùng luật orderLineReviews của thẻ nhắc trong app, đánh giá viết sau đó không được thưởng điểm.
+        AND NOT EXISTS (
+          SELECT 1 FROM return_request_items rri
+          JOIN return_requests rr ON rr.id = rri."returnRequestId"
+          WHERE rri."orderItemId" = oi.id AND rri.quantity > 0 AND rr.status::text = 'APPROVED')
         AND NOT EXISTS (SELECT 1 FROM reviews r WHERE r."userId" = ${o.userId} AND r."productId" = v."productId")
       ORDER BY v."productId", oi.id`;
     const items = unreviewed.filter((i) => i.onSale);
