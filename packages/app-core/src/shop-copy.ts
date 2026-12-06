@@ -323,6 +323,7 @@ export const SHOP_COPY: Record<string, string> = {
   'addon.added': 'Đã thêm vào giỏ',
   'addon.pickHint': 'Chọn món muốn mua kèm',
   'addon.pickSpoken': 'Chọn mua kèm {name}, {price}, giảm {pct}%',
+  'addon.pickSpokenFlat': 'Chọn mua kèm {name}, {price}',
   'pdp.boughtTogether': 'Khách thường mua cùng',
   // Khối Hỏi đáp (cờ catalog.qa_enabled): câu hỏi cộng đồng gắn món, đã có trả lời.
   'pdp.qa.title': 'Hỏi đáp',

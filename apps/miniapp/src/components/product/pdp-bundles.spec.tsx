@@ -119,6 +119,15 @@ describe('PdpBundles: Mua kèm giá tốt', () => {
     expect(within(region).getByRole('checkbox', { name: 'Chọn mua kèm Sản phẩm y, 70.000đ, giảm 13%' })).toBeInTheDocument();
   });
 
+  it('tiết kiệm dưới 0,5%: dòng vẫn có nhưng không có nhãn %, tên đọc không ghi "giảm"', async () => {
+    renderBlock({ combos: [], addons: [addon('a1', [item('x', { addonPrice: 99_950 })])] });
+    const region = await screen.findByRole('region', { name: 'Mua kèm giá tốt' });
+    const row = within(region).getByRole('checkbox', { name: 'Chọn mua kèm Sản phẩm x, 99.950đ' });
+    expect(row).toBeInTheDocument();
+    expect(region.textContent).not.toMatch(/-\d+%/);
+    expect(row.getAttribute('aria-label')).not.toContain('giảm');
+  });
+
   it('chưa chọn: nút nhắc chọn món và bị khoá', async () => {
     renderBlock(data());
     const btn = await screen.findByRole('button', { name: 'Chọn món muốn mua kèm' });

@@ -597,6 +597,13 @@ describe('PdpBundles (web): Mua kèm giá tốt', () => {
     expect(c.querySelector('[data-testid="pdp-addons"]')!.textContent).toContain('-50%');
   });
 
+  it('tiết kiệm dưới 0,5%: dòng vẫn có nhưng không có nhãn %, tên đọc không ghi "giảm"', async () => {
+    const c = await mount({ combos: [], addons: [addon('a1', [item('x', { addonPrice: 99_950 })])] });
+    expect(rows(c)).toHaveLength(1);
+    expect(c.querySelector('[data-testid="pdp-addons"]')!.textContent).not.toMatch(/-\d+%/);
+    expect(rows(c)[0]!.getAttribute('aria-label')).toBe('Chọn mua kèm Sản phẩm x, 99.950đ');
+  });
+
   it('dòng mua kèm có tên đọc được và vùng chạm 44px; không nút/ô thiếu tên', async () => {
     const c = await mount({ combos: ONE_COMBO, addons: TWO_ADDONS });
     expect(rows(c)[0]!.getAttribute('aria-label')).toBe('Chọn mua kèm Sản phẩm x, 60.000đ, giảm 40%');

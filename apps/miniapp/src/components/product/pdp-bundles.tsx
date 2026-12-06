@@ -40,7 +40,7 @@ function AddonRowView({ row, on, onToggle }: { row: AddonRow; on: boolean; onTog
     <div
       role="checkbox"
       aria-checked={on}
-      aria-label={fillCopy('addon.pickSpoken', { name: row.name, price: vnd(row.addonPrice), pct: row.savingPct })}
+      aria-label={row.savingPct > 0 ? fillCopy('addon.pickSpoken', { name: row.name, price: vnd(row.addonPrice), pct: row.savingPct }) : fillCopy('addon.pickSpokenFlat', { name: row.name, price: vnd(row.addonPrice) })}
       data-testid="addon-row"
       {...rowKeyboardProps()}
       className="tubu-press"
@@ -58,9 +58,11 @@ function AddonRowView({ row, on, onToggle }: { row: AddonRow; on: boolean; onTog
         </Text>
         <PriceTag value={row.addonPrice} compareAt={row.listPrice} size="md" tone="deal" />
       </div>
-      <span style={{ flex: '0 0 auto' }}>
-        <Badge tone="promo" size="sm">{`-${row.savingPct}%`}</Badge>
-      </span>
+      {row.savingPct > 0 && (
+        <span style={{ flex: '0 0 auto' }}>
+          <Badge tone="promo" size="sm">{`-${row.savingPct}%`}</Badge>
+        </span>
+      )}
     </div>
   );
 }

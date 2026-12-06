@@ -48,7 +48,7 @@ function AddonRowView({ row, on, onToggle }: { row: AddonRow; on: boolean; onTog
         <span className={miniCheckboxWrap}>
           <input
             type="checkbox"
-            aria-label={fillCopy('addon.pickSpoken', { name: row.name, price: vnd(row.addonPrice), pct: row.savingPct })}
+            aria-label={row.savingPct > 0 ? fillCopy('addon.pickSpoken', { name: row.name, price: vnd(row.addonPrice), pct: row.savingPct }) : fillCopy('addon.pickSpokenFlat', { name: row.name, price: vnd(row.addonPrice) })}
             checked={on}
             onChange={onToggle}
             className={miniCheckbox}
@@ -61,9 +61,11 @@ function AddonRowView({ row, on, onToggle }: { row: AddonRow; on: boolean; onTog
         <span className="line-clamp-2 text-sm text-stone-900">{row.name}</span>
         <PriceTag value={row.addonPrice} compareAt={row.listPrice} size="md" tone="deal" />
       </span>
-      <span className="flex-none">
-        <Badge tone="promo" size="sm">{`-${row.savingPct}%`}</Badge>
-      </span>
+      {row.savingPct > 0 && (
+        <span className="flex-none">
+          <Badge tone="promo" size="sm">{`-${row.savingPct}%`}</Badge>
+        </span>
+      )}
     </label>
   );
 }

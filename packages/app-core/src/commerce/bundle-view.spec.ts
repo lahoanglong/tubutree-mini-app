@@ -109,6 +109,13 @@ describe('addonRows', () => {
     expect(rows[0]).toMatchObject({ listPrice: 50_000, savingPct: 40 });
   });
 
+  it('tiết kiệm dưới 0,5%: giữ dòng, savingPct 0 (không phóng đại thành 1%)', () => {
+    const rows = addonRows([addon('a1', [deal('p2', 59_950)])], NOW);
+    expect(rows).toHaveLength(1);
+    expect(rows[0]!.listPrice).toBe(60_000);
+    expect(rows[0]!.savingPct).toBe(0);
+  });
+
   it('bỏ món hết hàng, thiếu phân loại, giá kèm không thấp hơn giá bán, và bộ hết hạn', () => {
     const rows = addonRows(
       [

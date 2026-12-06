@@ -49,6 +49,7 @@ export function addonRows(bundles: readonly BundleDTO[], now: number, max: numbe
         thumbnail: it.product.thumbnail,
         listPrice,
         addonPrice: it.addonPrice,
+        // Tiết kiệm dưới 0,5% làm tròn về 0: giao diện ẩn nhãn %, không phóng đại thành 1%.
         savingPct: Math.round(((listPrice - it.addonPrice) / listPrice) * 100),
         maxQty: it.maxQty,
       };

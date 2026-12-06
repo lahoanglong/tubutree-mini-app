@@ -395,6 +395,7 @@ export const SHOP_COPY_MAX: Record<string, number | null> = {
   'addon.added': 16,
   'addon.pickHint': 24,
   'addon.pickSpoken': null,
+  'addon.pickSpokenFlat': null,
   'addon.error': null,
   'bundle.ended': 12,
   'pdp.boughtTogether': null,
