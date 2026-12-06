@@ -331,7 +331,8 @@ export class NotificationsService {
         const job: InAppRetryJobData = {
           userId,
           templateCode,
-          data,
+          // Che chữ tự do TRƯỚC khi vào hàng đợi: job nằm trong Redis (và log BullMQ) tới khi chạy, không để SĐT thô ở đó. Chạy lại qua notify() che thêm lần nữa (idempotent).
+          data: maskFreeTextForCustomer(templateCode, data),
           dedupeKey: opts.dedupeKey,
           ...(context ? { context } : {}),
           ...(inAppOnly ? { inAppOnly } : {}),

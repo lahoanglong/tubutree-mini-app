@@ -53,6 +53,20 @@ describe('NotificationsService.notifyWithRetry: tin phụ sau thao tác đã xon
     expect(captureServerError).not.toHaveBeenCalled();
   });
 
+  it('C-T4-MASK-FOLLOW 6: tin gửi khách có chữ tự do mang SĐT → job vào BullMQ (Redis) đã che SĐT, không nằm thô trong hàng đợi; tin vận hành giữ nguyên', async () => {
+    const { svc, notify, add } = setup();
+    notify.mockRejectedValue(new Error('db down'));
+    await svc.notifyWithRetry('u1', 'RETURN_REJECTED', { order_code: 'T1', reason: 'gọi 0900000000 nhé' }, { dedupeKey: KEY });
+    const job = add.mock.calls[0]![1] as InAppRetryJobData;
+    expect(job.data.reason).not.toContain('0900000000');
+    expect(job.data.reason).toContain('000');
+    expect(job.data.order_code).toBe('T1');
+
+    add.mockClear();
+    await svc.notifyWithRetry('admin1', 'OPS_PANCAKE_ALERT', { reason: 'khách 0900000000' }, { dedupeKey: 'ops:1' });
+    expect((add.mock.calls[0]![1] as InAppRetryJobData).data.reason).toBe('khách 0900000000');
+  });
+
   it('xếp hàng cũng lỗi (Redis) → LOST: ghi error kèm ngữ cảnh và báo Sentry, vẫn không ném', async () => {
     const { svc, notify, error } = setup({ add: jest.fn().mockRejectedValue(new Error('redis down')) });
     notify.mockRejectedValue(new Error('db down'));
