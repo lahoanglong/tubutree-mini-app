@@ -5,7 +5,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import type { PhoneOtpRequestBody, PhoneOtpRequestResponse } from '@tubutree/app-core/api/phone-otp';
 import { ApiError, apiFetch } from '@/lib/client-api';
 import { useAuth } from '@/lib/auth-context';
-import { retryAfterSec, webLoginErrorMessage } from '@/lib/login-errors';
+import { customerErrorText, retryAfterSec, webLoginErrorMessage } from '@/lib/login-errors';
 import { loginPhoneText as T } from '@/lib/login-phone-text';
 import { ui } from '@/lib/guest-ui';
 import { Field } from '@/components/ui/field';
@@ -69,7 +69,7 @@ export function PhoneLoginForm({ onStart, onLoggedIn, captchaSiteKey }: { onStar
       try {
         captchaToken = await captcha.getToken();
       } catch (e) {
-        setError(e instanceof Error && e.message ? e.message : TURNSTILE_FAILED);
+        setError(customerErrorText(e, TURNSTILE_FAILED));
         return false;
       }
       try {

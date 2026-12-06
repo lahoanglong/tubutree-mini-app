@@ -963,6 +963,19 @@ describe('/dang-nhap — Email kèm Cloudflare Turnstile (w75-02)', () => {
     expect(otpRequests()).toHaveLength(1);
   });
 
+  it('Cloudflare ném lỗi thô tiếng Anh khi chạy: khách thấy câu tiếng Việt, không gọi API', async () => {
+    mocks.config.mockResolvedValue({ turnstileSiteKey: '0xSITE' });
+    mocks.apiFetch.mockResolvedValue(SENT);
+    api.execute.mockImplementationOnce(() => {
+      throw new Error('Cannot read properties of undefined (reading postMessage)');
+    });
+    const { container } = mount(<LoginPage />);
+    await flush();
+    await sendEmail(container);
+    expect(alertText(container)).toContain('Chưa kiểm tra được bạn không phải máy');
+    expect(alertText(container)).not.toContain('postMessage');
+  });
+
   it('API từ chối token (CAPTCHA_FAILED): hiện đúng câu của API, vẫn ở bước nhập email', async () => {
     mocks.config.mockResolvedValue({ turnstileSiteKey: '0xSITE' });
     mocks.apiFetch.mockRejectedValue(new ApiError('Chưa kiểm tra được bạn không phải máy. Bạn thử lại, hoặc đăng nhập bằng Zalo nhé.', 400, 'CAPTCHA_FAILED'));
