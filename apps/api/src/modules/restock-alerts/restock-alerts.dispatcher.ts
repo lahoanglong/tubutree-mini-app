@@ -151,6 +151,7 @@ export class RestockAlertsDispatcher {
        WHERE ra."notifiedAt" < ${new Date(now.getTime() - RESTOCK_STALE_CLAIM_MS)}
          AND ra."notifiedAt" > ${new Date(now.getTime() - RESTOCK_RECOVER_WINDOW_MS)}
          AND ra."roundId" IS NOT NULL
+         AND NOT EXISTS (SELECT 1 FROM "users" u WHERE u."id" = ra."userId" AND u."mergedIntoId" IS NOT NULL)
          AND NOT EXISTS (
                SELECT 1 FROM "notification_logs" nl
                 WHERE nl."userId" = ra."userId" AND nl."channel" = 'INAPP' AND nl."templateCode" = 'RESTOCK_AVAILABLE'
@@ -180,7 +181,10 @@ export class RestockAlertsDispatcher {
     return { attempted: rows.length, sent };
   }
 
-  /** Mở đợt (nếu biến thể không có đợt nào trong 24 giờ) và nhận tối đa `limit` đăng ký của đợt đang mở, dưới khoá advisory theo biến thể. */
+  /**
+   * Mở đợt (nếu biến thể không có đợt nào trong 24 giờ) và nhận tối đa `limit` đăng ký của đợt đang mở, dưới khoá advisory theo biến thể.
+   * Bỏ qua đăng ký của tài khoản ĐÃ GỘP (users.mergedIntoId): tin vào id đó khách không nhận, mà dòng vẫn chiếm suất của đợt.
+   */
   private claim(variationId: string, limit: number, now: Date): Promise<ClaimedAlert[]> {
     return this.prisma.$transaction(async (tx) => {
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`restock-round:${variationId}`}))`;
@@ -195,6 +199,7 @@ export class RestockAlertsDispatcher {
          WHERE "id" IN (
                  SELECT ra."id" FROM "restock_alerts" ra
                   WHERE ra."variationId" = ${variationId} AND ra."notifiedAt" IS NULL AND ra."createdAt" <= ${round.startedAt}
+                    AND NOT EXISTS (SELECT 1 FROM "users" u WHERE u."id" = ra."userId" AND u."mergedIntoId" IS NOT NULL)
                   ORDER BY ra."createdAt", ra."id"
                   LIMIT ${limit}
                   FOR UPDATE SKIP LOCKED)

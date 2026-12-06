@@ -230,5 +230,59 @@ describe('Gộp tài khoản: restock_alerts (real Postgres)', () => {
       }
     });
   });
+
+  describe('dispatcher bỏ qua đăng ký của tài khoản ĐÃ GỘP (P-T4-480)', () => {
+    // Ca trước trong cùng tệp để lại dòng đã nhận mà chưa gửi (mock không ghi log): recoverStale của lượt này sẽ nhặt chúng và ăn hết ngân sách 1 suất.
+    beforeEach(async () => {
+      await prisma.restockAlert.deleteMany({ where: { userId: { in: userIds }, notifiedAt: { not: null } } });
+    });
+
+    const makeDispatcher = () => {
+      const notifySafe = jest.fn().mockResolvedValue(true);
+      const dispatcher = new RestockAlertsDispatcher(prisma, {} as RestockAlertsService, { notifySafe, notify: notifySafe } as unknown as NotificationsService);
+      return { dispatcher, notifySafe };
+    };
+
+    it('dòng chờ của tài khoản đã gộp KHÔNG chiếm suất duy nhất của đợt: khách bình thường (đăng ký sau) vẫn được báo, id đã gộp không nhận tin', async () => {
+      const [v] = await variations(1);
+      const retired = await user();
+      const target = await user();
+      const normal = await user();
+      await prisma.user.update({ where: { id: retired.id }, data: { mergedIntoId: target.id } });
+      await alert(retired.id, v!); // đăng ký sớm hơn
+      await sleep(15);
+      await alert(normal.id, v!);
+      await prisma.variation.update({ where: { id: v! }, data: { stock: 5 } });
+      const { dispatcher, notifySafe } = makeDispatcher();
+      await dispatcher.dispatchRun(new Date(), 1); // chỉ một suất
+      expect(notifySafe.mock.calls.filter((c) => c[0] === retired.id)).toEqual([]);
+      expect(notifySafe.mock.calls.filter((c) => c[0] === normal.id)).toHaveLength(1);
+      // dòng của id đã gộp nguyên trạng (chưa nhận), để dọn dữ liệu cũ sau
+      const left = await prisma.restockAlert.findFirstOrThrow({ where: { userId: retired.id, variationId: v! } });
+      expect(left.notifiedAt).toBeNull();
+    });
+
+    it('dòng đã nhận mà chưa gửi của tài khoản đã gộp: recoverStale KHÔNG gửi lại cho id đã gộp', async () => {
+      const [v] = await variations(1);
+      const retired = await user();
+      const target = await user();
+      await prisma.user.update({ where: { id: retired.id }, data: { mergedIntoId: target.id } });
+      await prisma.variation.update({ where: { id: v! }, data: { stock: 5 } });
+      await prisma.restockAlert.create({ data: { userId: retired.id, variationId: v!, notifiedAt: new Date(Date.now() - 60 * 60_000), roundId: `it-round-${randCode(6)}` } });
+      const { dispatcher, notifySafe } = makeDispatcher();
+      await dispatcher.dispatchRun(new Date(), 10_000);
+      expect(notifySafe.mock.calls.filter((c) => c[0] === retired.id)).toEqual([]);
+    });
+
+    it('tài khoản KHÔNG gộp vẫn được báo như thường (không lọc nhầm)', async () => {
+      const [v] = await variations(1);
+      const u = await user();
+      await alert(u.id, v!);
+      await prisma.variation.update({ where: { id: v! }, data: { stock: 5 } });
+      const { dispatcher, notifySafe } = makeDispatcher();
+      await dispatcher.dispatchRun(new Date(), 10_000);
+      expect(notifySafe.mock.calls.filter((c) => c[0] === u.id)).toHaveLength(1);
+    });
+  });
 });
 
