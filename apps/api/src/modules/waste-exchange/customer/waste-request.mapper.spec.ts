@@ -49,6 +49,14 @@ describe('waste request mapper (allow-list, spec 15.1)', () => {
     expect(toRequestDetail(row({ status: 'REVERSED', reversalReason: null }), true).reversalReason).toBeNull();
     expect(toRequestDetail(row(), true).reversalReason).toBeNull();
   });
+  it('DTO khách KHÔNG lộ ghi chú từ chối do nhân viên điểm nhận gõ (P-T-C10); vẫn có enum rejectionReason', () => {
+    const typed = 'Khách Nguyễn A 0900123456 lẫn đá, đã báo công an';
+    const dto = toRequestDetail(row({ status: 'REJECTED', rejectionReason: 'OTHER', rejectionNote: typed }), true);
+    expect(dto.rejectionReason).toBe('OTHER');
+    expect(dto.rejectionNote).toBeNull();
+    expect(JSON.stringify(dto)).not.toContain('công an');
+    expect(JSON.stringify(dto)).not.toContain('0900123456');
+  });
   it('reversedPoints = pointsAwarded - reversalShortfallPoints, only when REVERSED', () => {
     expect(toRequestDetail(row({ status: 'REVERSED', reversalShortfallPoints: 3_000, reversalReason: 'Gian lận' }), true)).toMatchObject({ reversedPoints: 5_000, reversalReason: WASTE_REVERSED_CUSTOMER_REASON });
     expect(toRequestDetail(row(), true).reversedPoints).toBeNull();

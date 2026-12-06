@@ -177,9 +177,8 @@ export function closedLabel(
   switch (r.status) {
     case 'REJECTED': {
       const why = r.rejectionReason ? REJECTION_LABELS[r.rejectionReason] : null;
-      const note = r.rejectionNote?.trim();
-      const reason = why && note && r.rejectionReason !== 'HAZARDOUS' ? `${why}: ${note}` : why;
-      return { label: 'Bị từ chối', reason };
+      // Ghi chú của nhân viên điểm nhận không tới khách (API trả null): chỉ nhãn có sẵn của rejectionReason.
+      return { label: 'Bị từ chối', reason: why };
     }
     case 'EXPIRED':
       // Tin báo hết hạn của đường gửi kiện đã nói khách nhắn CSKH; màn mà tin dẫn tới phải còn lối đi đó.

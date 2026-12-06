@@ -37,6 +37,13 @@ describe('toAdminRequestDetail', () => {
     expect(JSON.stringify(dto)).not.toMatch(/Nguyễn|0901234567/);
   });
 
+  it('DTO admin và nhân viên đọc ghi chú từ chối THẬT (khác DTO khách luôn null)', () => {
+    for (const admin of [true, false]) {
+      const dto = toAdminRequestDetail(row({ status: 'REJECTED', rejectionReason: 'OTHER', rejectionNote: 'Lẫn đá' }), admin, true);
+      expect(dto.rejectionNote).toBe('Lẫn đá');
+    }
+  });
+
   it('DTO admin và nhân viên đọc lý do thu hồi THẬT (khác DTO khách chỉ có chữ cố định)', () => {
     const typed = 'Nguyễn A ăn gian 0900123456';
     for (const admin of [true, false]) {

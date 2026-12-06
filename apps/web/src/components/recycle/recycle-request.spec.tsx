@@ -395,7 +395,8 @@ describe('/doi-rac/yeu-cau/[id]: trạng thái đóng và kết quả (§4.6)', 
     state.request = makeRequestDetail({ status: 'REJECTED', rejectionReason: 'WET', rejectionNote: 'thùng ướt', editable: false, cancellable: false });
     const c = await mount();
     expect(c.textContent).toContain('Bị từ chối');
-    expect(c.textContent).toContain('Ướt: thùng ướt');
+    expect(c.textContent).toContain('Ướt');
+    expect(c.textContent).not.toContain('thùng ướt');
     expect(c.querySelector('ol[aria-label="Tiến độ yêu cầu"]')).toBeNull();
     expect(c.textContent).toContain('Cần hỗ trợ?');
     expect(c.querySelector('a[href^="tel:"]')?.getAttribute('href')).toBe('tel:0984606774');

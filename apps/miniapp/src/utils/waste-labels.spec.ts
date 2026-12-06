@@ -50,7 +50,7 @@ describe('nhãn trạng thái đóng (§4.6, §14.1)', () => {
   const base = { closeReason: null, rejectionReason: null, rejectionNote: null, reversedPoints: null, reversalReason: null };
   it.each([
     [{ status: 'REJECTED', rejectionReason: 'HAZARDOUS' }, 'Bị từ chối', 'có vật không nhận'],
-    [{ status: 'REJECTED', rejectionReason: 'WET', rejectionNote: 'thùng ướt hết' }, 'Bị từ chối', 'Ướt: thùng ướt hết'],
+    [{ status: 'REJECTED', rejectionReason: 'WET', rejectionNote: 'thùng ướt hết' }, 'Bị từ chối', 'Ướt'],
     [{ status: 'REJECTED', rejectionReason: 'OVERSIZE' }, 'Bị từ chối', 'Quá khổ'],
     [{ status: 'REJECTED', rejectionReason: 'UNPAID_POSTAGE' }, 'Bị từ chối', 'Kiện còn cước phải trả khi nhận'],
     [{ status: 'EXPIRED', closeReason: 'HOLD_EXPIRED' }, 'Hết hạn giữ chỗ', null],
