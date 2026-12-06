@@ -932,6 +932,8 @@ export class MerchantService {
       this.prisma.storefrontItem.count({ where: resellWhere }),
       this.prisma.storefrontItem.findMany({
         where: resellWhere,
+        // Có skip/take thì phải có thứ tự ổn định, nếu không trang sau lặp hoặc sót món.
+        orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }],
         include: {
           product: {
             include: { variations: { orderBy: VARIATION_ORDER_BY } },

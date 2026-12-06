@@ -67,4 +67,23 @@ describe('Merchant listMyProducts — món Tubu bán lại (real Postgres)', () 
     expect(res.resellProducts.map((p) => p.id)).toEqual([foreign.id]);
     expect(res.meta.resellTotal).toBe(1);
   });
+
+  it('P-T4-506: 25 món bán lại, limit 10: ba trang hợp lại đủ 25 món, không trùng, đúng thứ tự sortOrder', async () => {
+    const owner = await createUser(prisma, { role: 'DEALER' });
+    const tag = randCode(6).toLowerCase();
+    await merchant.listMyProducts(owner.id);
+    const store = await prisma.storefront.findFirstOrThrow({ where: { ownerUserId: owner.id }, include: { collections: true } });
+    const col = store.collections[0]!;
+    const products = await Promise.all(Array.from({ length: 25 }, (_, i) => tubuProduct(`${tag}${String(i).padStart(2, '0')}`)));
+    // chèn lệch thứ tự id so với sortOrder để thứ tự mặc định của Postgres không trùng sortOrder
+    await prisma.storefrontItem.createMany({ data: products.map((p, i) => ({ collectionId: col.id, productId: p.id, sortOrder: 24 - i })) });
+    const seen: string[] = [];
+    for (const page of [1, 2, 3]) {
+      const res = await merchant.listMyProducts(owner.id, page, 10);
+      expect(res.meta.resellTotal).toBe(25);
+      seen.push(...res.resellProducts.map((p) => p.id));
+    }
+    expect(new Set(seen).size).toBe(25);
+    expect(seen).toEqual([...products].reverse().map((p) => p.id));
+  });
 });
