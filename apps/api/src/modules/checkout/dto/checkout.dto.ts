@@ -56,13 +56,13 @@ export abstract class CheckoutPickupFieldsDto {
 }
 
 export class QuoteDto extends CheckoutPickupFieldsDto {
-  @IsString() addressId!: string;
+  @IsString() @MaxLength(64) addressId!: string;
   @IsOptional() @IsInt() @Min(0) pointsToUse?: number;
   /** Slug gian hàng — để tính giảm combo (nếu mua qua gian hàng). */
-  @IsOptional() @IsString() storefrontSlug?: string;
+  @IsOptional() @IsString() @MaxLength(200) storefrontSlug?: string;
   /** ID các dòng giỏ được CHỌN để thanh toán. Rỗng/thiếu = toàn giỏ (tương thích ngược). */
   // Giới hạn để 1 request không ép server duyệt mảng vô hạn (giỏ thật tối đa vài chục dòng).
-  @IsOptional() @IsArray() @ArrayMaxSize(200) @IsString({ each: true }) itemIds?: string[];
+  @IsOptional() @IsArray() @ArrayMaxSize(200) @IsString({ each: true }) @MaxLength(64, { each: true }) itemIds?: string[];
 }
 
 /**
@@ -70,9 +70,9 @@ export class QuoteDto extends CheckoutPickupFieldsDto {
  * không tính phí giao nên mã freeship không có số tiền miễn.
  */
 export class CouponPreviewDto {
-  @IsOptional() @IsString() addressId?: string;
-  @IsOptional() @IsString() storefrontSlug?: string;
-  @IsOptional() @IsArray() @ArrayMaxSize(200) @IsString({ each: true }) itemIds?: string[];
+  @IsOptional() @IsString() @MaxLength(64) addressId?: string;
+  @IsOptional() @IsString() @MaxLength(200) storefrontSlug?: string;
+  @IsOptional() @IsArray() @ArrayMaxSize(200) @IsString({ each: true }) @MaxLength(64, { each: true }) itemIds?: string[];
 }
 
 /**
@@ -92,7 +92,7 @@ export class GiftWrapDto {
 }
 
 export class PlaceOrderDto extends CheckoutPickupFieldsDto {
-  @IsString() addressId!: string;
+  @IsString() @MaxLength(64) addressId!: string;
 
   @IsIn(CHECKOUT_PAYMENT_METHODS)
   paymentMethod!: PaymentMethod;
@@ -124,10 +124,10 @@ export class PlaceOrderDto extends CheckoutPickupFieldsDto {
   @IsOptional() @IsString() @MaxLength(64) giftVariationId?: string | null;
 
   /** Mã giới thiệu CTV (nếu mua qua link chia sẻ). */
-  @IsOptional() @Trim() @IsString() referralCode?: string;
+  @IsOptional() @Trim() @IsString() @MaxLength(64) referralCode?: string;
 
   /** Slug gian hàng CTV (attribution — lưu vào Order.storefrontSlug). */
-  @IsOptional() @IsString() storefrontSlug?: string;
+  @IsOptional() @IsString() @MaxLength(200) storefrontSlug?: string;
 
   /**
    * Mã link CTV (`?l=` của link sâu) khách mở trước khi đặt. Sai khuôn, không có thật hay của CTV khác người giới thiệu thì máy chủ bỏ qua
@@ -143,7 +143,7 @@ export class PlaceOrderDto extends CheckoutPickupFieldsDto {
 
   /** ID các dòng giỏ được CHỌN để thanh toán. Rỗng/thiếu = toàn giỏ (tương thích ngược). */
   // Giới hạn để 1 request không ép server duyệt mảng vô hạn (giỏ thật tối đa vài chục dòng).
-  @IsOptional() @IsArray() @ArrayMaxSize(200) @IsString({ each: true }) itemIds?: string[];
+  @IsOptional() @IsArray() @ArrayMaxSize(200) @IsString({ each: true }) @MaxLength(64, { each: true }) itemIds?: string[];
 
   @IsOptional()
   @IsObject()
@@ -166,11 +166,12 @@ export class PlaceOrderDto extends CheckoutPickupFieldsDto {
 
 /** `GET /checkout/pickup-options?addressId=&itemIds=a,b`: cùng địa chỉ và phần giỏ đang thanh toán như báo giá. */
 export class PickupOptionsQueryDto {
-  @IsString() addressId!: string;
+  @IsString() @MaxLength(64) addressId!: string;
   @IsOptional()
   @Transform(({ value }: { value: unknown }) => splitIds(value))
   @IsArray()
   @ArrayMaxSize(200)
   @IsString({ each: true })
+  @MaxLength(64, { each: true })
   itemIds?: string[];
 }

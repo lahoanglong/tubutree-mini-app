@@ -1,13 +1,13 @@
 import { BadRequestException, Body, Controller, Get, HttpCode, Param, Post } from '@nestjs/common';
 import { SkipThrottle } from '@nestjs/throttler';
-import { IsString } from 'class-validator';
+import { IsString, MaxLength } from 'class-validator';
 import { CurrentUser } from '../../../common/decorators/current-user.decorator';
 import { Public } from '../../../common/decorators/public.decorator';
 import { ZalopayService } from './zalopay.service';
 import { BankTransferService } from './bank-transfer.service';
 
-class CreatePaymentDto {
-  @IsString() orderCode!: string;
+export class CreatePaymentDto {
+  @IsString() @MaxLength(64) orderCode!: string;
 }
 
 @Controller()
