@@ -14,6 +14,7 @@ import { refillPairProductIds } from '../catalog/refill/refill-pair-table';
 import { isStorefrontImageValue } from '../../common/uploaded-image';
 import { brandCatalogHealth, type BrandCatalogHealthView } from './brand-catalog-health';
 import { PUBLIC_VARIATION_WHERE } from '../catalog/price-hygiene';
+import { couponProductIds } from '../coupons/coupons.service';
 
 /** Trần slug Refill của một nhãn trả về trang thương hiệu: trang "Tiết kiệm với Refill" có tối đa 60 cặp (120 sản phẩm), dư cho mọi nhãn. */
 const BRAND_REFILL_SLUGS_MAX = 200;
@@ -65,6 +66,8 @@ function couponUsableNow(c: PromotableCoupon, now: Date): boolean {
 const VN_OFFSET_MS = 7 * 3600e3;
 const DAY_MS = 864e5;
 const SALES_TOP_PRODUCTS = 10;
+/** Trần số sản phẩm khi màn quản lý không phân trang (nhãn lớn vẫn không kéo cả bảng). */
+export const BRAND_PRODUCTS_UNPAGED_MAX = 500;
 
 // Đơn nào tính là doanh thu của nhãn: đã qua bước chờ thanh toán, chưa huỷ/trả, chưa hoàn tiền/lỗi thanh toán.
 // Đơn COD vào thẳng CONFIRMED nên được tính ngay; đơn chuyển khoản chỉ tính sau khi đã trả.
@@ -388,8 +391,7 @@ export class BrandService {
       throw new BadRequestException('Mã giảm giá này đã hết lượt sử dụng.');
     }
     // Mã chỉ áp cho một số sản phẩm (applyTo.productIds) mà không có sản phẩm nào của nhãn này: nhãn không được quảng bá mã của nhãn khác.
-    const scoped = (coupon.applyTo as { productIds?: unknown } | null)?.productIds;
-    const scopedIds = Array.isArray(scoped) ? scoped.filter((x): x is string => typeof x === 'string' && x.length > 0) : [];
+    const scopedIds = couponProductIds(coupon.applyTo) ?? [];
     if (scopedIds.length > 0) {
       const own = await this.prisma.product.count({ where: { id: { in: scopedIds }, brandId } });
       if (own === 0) throw new BadRequestException('Mã giảm giá này chỉ áp cho sản phẩm của nhãn khác nên không gắn được vào khuyến mãi của nhãn này.');
@@ -534,17 +536,19 @@ export class BrandService {
    * SP của nhãn (admin xem để quản lý). Phân trang (take/skip) — trước đây trả toàn bộ SP của
    * nhãn không giới hạn, nhãn nhiều SP → payload lớn, chậm (mirror pattern StorefrontService.pickerProducts).
    */
-  listBrandProducts(brandId: string, query: { page?: number; limit?: number } = {}) {
+  async listBrandProducts(brandId: string, query: { page?: number; limit?: number } = {}) {
     // Không truyền page/limit thì trả đủ (màn quản lý cần thấy hết để gỡ được sản phẩm thứ 21 trở đi); có thì phân trang.
     const paged = query.page != null || query.limit != null;
     const take = Math.min(query.limit ?? 20, 50);
     const skip = ((query.page ?? 1) - 1) * take;
-    return this.prisma.product.findMany({
+    const rows = await this.prisma.product.findMany({
       where: { brandId },
       orderBy: [{ isActive: 'desc' }, { name: 'asc' }, { id: 'asc' }],
-      ...(paged ? { take, skip } : {}),
+      ...(paged ? { take, skip } : { take: BRAND_PRODUCTS_UNPAGED_MAX }),
       select: { id: true, name: true, slug: true, thumbnail: true, brand: true, isActive: true },
     });
+    // Ảnh tải thẳng là base64 tới ~1,5 MB: đi ra bằng đường dẫn tới endpoint ảnh để danh sách không nặng hàng chục MB.
+    return rows.map((p) => ({ ...p, thumbnail: publicImage('product', p.id, 'thumb', p.thumbnail) }));
   }
 
   /** Gán 1 danh sách SP vào nhãn (set brandId). */
@@ -562,6 +566,12 @@ export class BrandService {
       where: { id: { in: productIds }, OR: [{ brandId: null }, { brandId }] },
       data: { brandId },
     });
+    if (res.count < found.length) {
+      // Có sản phẩm đổi nhãn giữa lúc đọc và lúc ghi: báo đúng id chưa ghi thay vì trả số thành công thấp hơn mà không nói gì.
+      const now = await this.prisma.product.findMany({ where: { id: { in: found.map((p) => p.id) } }, select: { id: true, brandId: true } });
+      const unwritten = now.filter((p) => p.brandId !== brandId).map((p) => p.id);
+      throw new ConflictException({ message: 'Một số sản phẩm vừa đổi nhãn nên chưa được gán. Tải lại danh sách rồi thử lại.', productIds: unwritten });
+    }
     return { attached: res.count };
   }
 
