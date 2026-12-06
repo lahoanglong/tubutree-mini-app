@@ -195,7 +195,7 @@ describe('DealerAccountsTab — đại lý báo đã chuyển khoản (E-25)', (
     const block = container.querySelector<HTMLElement>('[data-dealer-credit-reports]')!;
     click(byText(block, 'button', 'Ghi nhận'));
     await flush();
-    typeInto(block.querySelector('input[type="text"]'), 'FT777');
+    typeInto(Array.from(block.querySelectorAll('label')).find((l) => l.querySelector('span')?.textContent === 'Mã giao dịch (tuỳ chọn)')?.querySelector('input') ?? null, 'FT777');
     click(byText(block, 'button', 'Xác nhận đã nhận, giảm nợ'));
     await flush();
     answerConfirm(true);
