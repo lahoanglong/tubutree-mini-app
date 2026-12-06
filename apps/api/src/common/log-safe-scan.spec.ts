@@ -20,6 +20,12 @@ const FILES = [
   'waste-exchange/pickup/waste-expiry.cron.ts',
   'admin/admin.service.ts',
   'feed/community-feed.service.ts',
+  'support-chat/support-chat-forward.processor.ts',
+  'support-chat/support-chat.service.ts',
+  'support-chat/support-chat-admin.service.ts',
+  'merchant/merchant.service.ts',
+  'groupbuy/groupbuy.service.ts',
+  'dealer/dealer.service.ts',
 ];
 
 const RAW = [/\b(\w+) instanceof Error \? \(?\1\.(?:message|stack)/, /\((\w+) as Error\)\.message/];
