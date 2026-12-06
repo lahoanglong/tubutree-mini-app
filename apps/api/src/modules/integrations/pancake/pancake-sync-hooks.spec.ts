@@ -359,3 +359,47 @@ describe('PancakeSyncHooks.afterCodSwitch', () => {
     expect(notYet.row().pancakeAttention ?? null).toBeNull();
   });
 });
+
+describe('PancakeSyncHooks: đọc đơn lỗi không làm mất lệnh im lặng (P-T-409)', () => {
+  const failLookup = (t: ReturnType<typeof setup>) => {
+    const log = {
+      error: jest.spyOn((t.hooks as unknown as { logger: { error: (m: string) => void } }).logger, 'error').mockImplementation(() => undefined),
+      warn: jest.spyOn((t.hooks as unknown as { logger: { warn: (m: string) => void } }).logger, 'warn').mockImplementation(() => undefined),
+    };
+    (t.prisma as unknown as { order: { findUnique: jest.Mock } }).order.findUnique = jest.fn().mockRejectedValue(new Error('connection reset'));
+    return log;
+  };
+
+  it('afterCodSwitch: đọc đơn lỗi → log lỗi có mã đơn, KHÔNG xếp lệnh, không ném (trước đây im lặng)', async () => {
+    const t = setup({ pancakeOrderId: 'pk-1' });
+    const log = failLookup(t);
+    await expect(t.hooks.afterCodSwitch('o1')).resolves.toBeUndefined();
+    expect(t.queue.added).toEqual([]);
+    expect(log.error.mock.calls.map((c) => String(c[0])).some((m) => m.includes('o1') && m.includes('sửa ghi chú COD') && m.includes('cần xử lý tay'))).toBe(true);
+    expect(t.alerts.alert).toHaveBeenCalledWith('o1', expect.stringContaining('không đọc được đơn'), expect.anything());
+  });
+
+  it('afterCustomerEdit: đọc đơn lỗi → log lỗi có mã đơn, không xếp lệnh, không ném', async () => {
+    const t = setup({ pancakeOrderId: 'pk-1' });
+    const log = failLookup(t);
+    await expect(t.hooks.afterCustomerEdit('o1')).resolves.toBeUndefined();
+    expect(t.queue.added).toEqual([]);
+    expect(log.error.mock.calls.map((c) => String(c[0])).some((m) => m.includes('o1') && m.includes('sửa địa chỉ/ghi chú'))).toBe(true);
+  });
+
+  it('afterPaid: đọc đơn lỗi → ghi cảnh báo nhưng VẪN xếp job thanh toán (cron cứu hộ/job tự kiểm lại)', async () => {
+    const t = setup();
+    const log = failLookup(t);
+    await t.hooks.afterPaid('o1');
+    expect(t.queue.added.map((j) => j.name)).toEqual(['payment']);
+    expect(log.warn.mock.calls.map((c) => String(c[0])).some((m) => m.includes('o1') && m.includes('kiểm gian hàng tự giao'))).toBe(true);
+  });
+
+  it('đọc đơn thành công: không có dòng log lỗi đọc đơn', async () => {
+    const t = setup({ pancakeOrderId: 'pk-1' });
+    const error = jest.spyOn((t.hooks as unknown as { logger: { error: (m: string) => void } }).logger, 'error').mockImplementation(() => undefined);
+    await t.hooks.afterCodSwitch('o1');
+    expect(error).not.toHaveBeenCalled();
+    expect(t.queue.added.map((j) => j.name)).toEqual(['cod-switch']);
+  });
+});

@@ -207,13 +207,31 @@ export class PancakeSyncHooks {
   }
 
   /**
+   * Đọc đơn cho hai hook "không có cron quét lại" (đổi COD, khách sửa đơn). Đọc lỗi không được nuốt im lặng: lệnh sửa Pancake sẽ không bao giờ
+   * được xếp và kho giao theo ghi chú/địa chỉ cũ. Ghi log kèm mã đơn và (cố gắng) đưa đơn vào "Cần xử lý Pancake" để người sửa tay.
+   */
+  private async orderForHook(orderId: string, attention: string, what: string) {
+    try {
+      return await this.prisma.order.findUnique({ where: { id: orderId }, select: { id: true, code: true, fulfiller: true, pancakeOrderId: true } });
+    } catch (err) {
+      this.logger.error(`Không đọc được đơn ${orderId} để xếp lệnh ${what} lên Pancake: ${pancakeErrorText(err)}. Lệnh KHÔNG được xếp, cần xử lý tay.`);
+      await flagPancakeAttention(
+        this.prisma,
+        this.alerts,
+        { id: orderId, code: orderId },
+        `${attention}: không đọc được đơn lúc xếp lệnh ${what} (${pancakeErrorText(err)}). Sửa tay trên Pancake theo đơn Tubu rồi giao.`,
+        this.logger,
+      ).catch((e: unknown) => this.logger.error(`Không ghi được cờ cần xử lý cho đơn ${orderId}: ${pancakeErrorText(e)}`));
+      return null;
+    }
+  }
+
+  /**
    * Khách vừa đổi đơn chuyển khoản chưa trả sang COD: xếp lệnh sửa ghi chú/thẻ đơn Pancake ("chờ chuyển khoản, chưa giao" → "thu COD"). Không có
    * cron nào quét lại việc này, nên xếp lệnh lỗi thì đưa đơn vào "Cần xử lý Pancake" để người sửa tay, kẻo kho giữ đơn mãi không giao.
    */
   async afterCodSwitch(orderId: string): Promise<void> {
-    const order = await this.prisma.order
-      .findUnique({ where: { id: orderId }, select: { id: true, code: true, fulfiller: true, pancakeOrderId: true } })
-      .catch(() => null);
+    const order = await this.orderForHook(orderId, ATTENTION_COD_SWITCH_PENDING, 'sửa ghi chú COD');
     if (!order || isMerchantFulfilledOrder(order)) return;
     try {
       await enqueuePancakeCodSwitch(this.queue, orderId);
@@ -256,9 +274,7 @@ export class PancakeSyncHooks {
    * đưa đơn vào "Cần xử lý Pancake" để người sửa tay, kẻo kho giao theo địa chỉ cũ.
    */
   async afterCustomerEdit(orderId: string): Promise<void> {
-    const order = await this.prisma.order
-      .findUnique({ where: { id: orderId }, select: { id: true, code: true, fulfiller: true, pancakeOrderId: true } })
-      .catch(() => null);
+    const order = await this.orderForHook(orderId, ATTENTION_CUSTOMER_EDIT_PENDING, 'sửa địa chỉ/ghi chú');
     if (!order || isMerchantFulfilledOrder(order) || !order.pancakeOrderId) return;
     try {
       await enqueuePancakeCustomerEdit(this.queue, orderId);
@@ -276,7 +292,11 @@ export class PancakeSyncHooks {
 
   /** Đơn vừa PAID: đã lên Pancake thì báo "đã thanh toán, không thu COD"; chưa lên (chờ tiền) thì đẩy. */
   async afterPaid(orderId: string): Promise<void> {
-    const order = await this.prisma.order.findUnique({ where: { id: orderId }, select: { fulfiller: true } }).catch(() => null);
+    const order = await this.prisma.order.findUnique({ where: { id: orderId }, select: { fulfiller: true } }).catch((err: unknown) => {
+      // Vẫn xếp job thanh toán (cron cứu hộ và job tự kiểm lại đơn); chỉ để lại dấu vết là bước kiểm gian hàng tự giao bị bỏ qua.
+      this.logger.warn(`Không đọc được đơn ${orderId} để kiểm gian hàng tự giao trước khi xếp job thanh toán Pancake: ${pancakeErrorText(err)}`);
+      return null;
+    });
     if (order && isMerchantFulfilledOrder(order)) return; // D4: gian hàng tự giao, kho Tubu không có đơn này
     await enqueuePancakePayment(this.queue, orderId).catch((err) =>
       this.logger.error(`Xếp lệnh cập nhật thanh toán Pancake lỗi cho đơn ${orderId}: ${pancakeErrorText(err)} — cron cứu hộ thử lại.`),
