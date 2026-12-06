@@ -108,7 +108,7 @@ Dùng cho: gửi **ZNS** (mời đánh giá, mua chung thành công/thất bại
 
    **Giờ gửi và trần tin ZNS** (đọc từ Cấu hình, đổi được ở Quản trị):
    - `notifications.zns_quiet_start_hour` = 21 và `notifications.zns_quiet_end_hour` = 8 (giờ VN): tin ZNS phát sinh từ 21:00 tới 08:00 được hoãn tới 08:00, không bỏ. Tin trong app vẫn lưu ngay. Hai giá trị bằng nhau là tắt giờ yên tĩnh.
-   - `notifications.zns_promo_monthly_cap` = 2: mỗi khách tối đa 2 tin ZNS khuyến mãi/hậu mãi mỗi tháng (theo tháng giờ VN, đếm tin chờ gửi, đang thử lại và đã gửi). Đủ thì bỏ kênh ZNS, tin trong app vẫn gửi. 0 = không giới hạn. Nhóm tính trần là các mẫu Marketing được sửa (`MARKETING_TEMPLATE_CODES`, gồm cả `REVIEW_REQUEST`); `GROUP_BUY_SUCCESS` và `GROUP_BUY_FAILED` không bị trần.
+   - `notifications.zns_promo_monthly_cap` = 2: mỗi khách tối đa 2 tin ZNS khuyến mãi/hậu mãi mỗi tháng (theo tháng giờ VN, đếm tin chờ gửi, đang thử lại và đã gửi). Đủ thì bỏ kênh ZNS, tin trong app vẫn gửi. 0 = không giới hạn. Nhóm tính trần là các mẫu Marketing được sửa (`MARKETING_TEMPLATE_CODES`, gồm cả `REVIEW_REQUEST` và `MILESTONE_VOUCHER`) trừ `COMMUNITY_POST_APPROVED`, `COMMUNITY_POST_REJECTED`, `COMMUNITY_POST_HIDDEN` (tin kiểm duyệt bài của chính khách, không bị trần); `GROUP_BUY_SUCCESS` và `GROUP_BUY_FAILED` không bị trần.
 7. Mỗi template Zalo duyệt sẽ cấp **Template ID**. Báo lại các Template ID này để map vào hệ thống (cấu hình `system_configs` hoặc `notification_templates`).
 
 ### Bước E — Đăng nhập web bằng Zalo (BẮT BUỘC để khách mua được trên web)

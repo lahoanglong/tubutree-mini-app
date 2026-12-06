@@ -30,10 +30,13 @@ import {
 } from './notification-proactive-cap';
 
 /**
- * Mẫu chịu trần ZNS khuyến mãi theo tháng: mẫu Marketing sửa được TRỪ mẫu khai là giao dịch (MILESTONE_VOUCHER, COMMUNITY_POST_*: tin khách phải được báo).
- * MARKETING_TEMPLATE_CODES là danh sách "ai được sửa chữ", không phải danh sách "tin kéo khách quay lại".
+ * Mẫu KHÔNG chịu trần ZNS khuyến mãi theo tháng dù nằm trong danh sách Marketing sửa được: tin kiểm duyệt bài viết của chính khách, khách phải được báo.
+ * Khai tường minh, không suy từ NOTIFICATION_DELIVERY: MILESTONE_VOUCHER ("Tặng voucher tri ân", voucher mốc chi tiêu do cron cấp) là tin hậu mãi và
+ * GIỮ trong trần 2 tin/khách/tháng theo luật chủ (docs/2026-10-18-launch-review/03-cau-hoi-sang.md:127).
  */
-const PROMO_CAPPED_CODES: ReadonlySet<string> = new Set([...MARKETING_TEMPLATE_CODES].filter((code) => notificationDelivery(code).kind !== 'TRANSACTIONAL'));
+const PROMO_CAP_EXEMPT_CODES: ReadonlySet<string> = new Set(['COMMUNITY_POST_APPROVED', 'COMMUNITY_POST_REJECTED', 'COMMUNITY_POST_HIDDEN']);
+/** Mẫu chịu trần ZNS khuyến mãi theo tháng (áp ở notify và đếm ở promoZnsCount): mẫu Marketing sửa được trừ PROMO_CAP_EXEMPT_CODES. */
+const PROMO_CAPPED_CODES: ReadonlySet<string> = new Set([...MARKETING_TEMPLATE_CODES].filter((code) => !PROMO_CAP_EXEMPT_CODES.has(code)));
 
 /** Nguồn của một lần khách đổi công tắc nhận tin (cột `notify*Source`). */
 /** `footer_signup` / `post_order`: ô "Đăng ký nhận tin ưu đãi" ở chân trang web và sau đặt đơn (tubu-w142), khách bấm nút đăng ký có câu đồng ý rõ ràng. */
@@ -413,7 +416,7 @@ export class NotificationsService {
     // khuyến mãi vẫn bị đếm vào trần). Không có queue thì gửi ngay, không trễ.
     const delay = queue ? await this.quietDelayMs() : 0;
     const deliverAt = new Date(Date.now() + delay);
-    // Trần chỉ áp cho tin khuyến mãi/hậu mãi (mẫu Marketing được sửa, trừ mẫu khai là giao dịch); bỏ ZNS thì tin trong app vẫn đã lưu.
+    // Trần chỉ áp cho tin khuyến mãi/hậu mãi (mẫu Marketing được sửa, trừ PROMO_CAP_EXEMPT_CODES); bỏ ZNS thì tin trong app vẫn đã lưu.
     // Tin tạo trong giờ yên tĩnh tới tay khách sau nửa đêm: tính vào tháng của lúc tới, nếu không khách nhận 3 tin trong một
     // tháng dương lịch khi tin tạo ngày cuối tháng.
     const cap = PROMO_CAPPED_CODES.has(templateCode) ? await this.promoCap(userId, deliverAt) : null;
