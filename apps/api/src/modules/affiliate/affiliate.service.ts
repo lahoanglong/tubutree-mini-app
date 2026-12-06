@@ -1948,18 +1948,27 @@ export class AffiliateService {
       where: { ownerUserId: userId }, select: { slug: true, title: true },
     });
     const out = [] as Array<{ slug: string; title?: string; orders: number; revenue: number; commission: number }>;
-    const revenueOf = await storefrontSalesByStore(this.prisma, userId, myStores.map((s) => s.slug));
+    const slugs = myStores.map((s) => s.slug);
+    const revenueOf = await storefrontSalesByStore(this.prisma, userId, slugs);
+    // Một câu GROUP BY cho mọi gian hàng (trước đây một commission.aggregate mỗi gian hàng). Loại commission đã REJECTED (đơn huỷ/trả):
+    // P0 A5-11, trước đây cộng cả REJECTED nên hoa hồng theo gian hàng không giảm khi đơn bị huỷ.
+    const commissionRows =
+      slugs.length === 0
+        ? []
+        : await this.prisma.$queryRaw<{ slug: string; amount: bigint | number | null }[]>`
+            SELECT o."storefrontSlug" AS slug, COALESCE(SUM(c."amount"), 0) AS amount
+              FROM commissions c
+              JOIN orders o ON o.id = c."orderId"
+             WHERE c."affiliateUserId" = ${userId}
+               AND c."status"::text <> 'REJECTED'
+               AND o."storefrontSlug" IN (${Prisma.join(slugs)})
+             GROUP BY o."storefrontSlug"`;
+    const commissionOf = new Map(commissionRows.map((r) => [r.slug, Number(r.amount ?? 0)]));
     for (const s of myStores) {
-      // P0 A5-11 (cùng họ lỗi với dashboard()): loại commission đã REJECTED (đơn huỷ/trả) —
-      // trước đây cộng cả REJECTED nên hoa hồng theo gian hàng không giảm khi đơn bị huỷ.
-      const commAgg = await this.prisma.commission.aggregate({
-        where: { affiliateUserId: userId, order: { storefrontSlug: s.slug }, status: { not: CommissionStatus.REJECTED } },
-        _sum: { amount: true },
-      });
       out.push({
         slug: s.slug, title: s.title,
         orders: revenueOf.get(s.slug)?.orders ?? 0, revenue: Math.max(0, revenueOf.get(s.slug)?.revenue ?? 0),
-        commission: commAgg._sum.amount ?? 0,
+        commission: commissionOf.get(s.slug) ?? 0,
       });
     }
     return { storefronts: out };

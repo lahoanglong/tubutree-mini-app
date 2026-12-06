@@ -171,6 +171,8 @@ function makeWorld(opts: WorldOpts = {}) {
       available: true,
       sortHazardous: fx[game].sortHazardous,
     })),
+    // Gom nhiều game trong một lượt: mỗi game vẫn lấy kho qua `content.pool` để các ca hiện có (mockImplementation, not.toHaveBeenCalledWith) giữ nguyên.
+    pools: jest.fn(async (games: readonly MiniGameId[], day: string) => new Map(await Promise.all(games.map(async (g) => [g, await content.pool(g, day)] as const)))),
     byIds: jest.fn(async (game: MiniGameId, ids: readonly string[]) => {
       const out: MiniContentRow[] = [];
       for (const id of ids) {

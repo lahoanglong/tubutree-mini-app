@@ -117,8 +117,8 @@ export class GameMiniService {
     const settings = await this.settingsFor();
     const dayKey = vnDateKey(now);
     const on = MINI_GAME_IDS.filter((g) => settings.games[g]);
-    const pools = await Promise.all(on.map((g) => this.content.pool(g, dayKey)));
-    const visible = on.filter((_, i) => pools[i]!.available);
+    const poolOf = await this.content.pools(on, dayKey);
+    const visible = on.filter((g) => poolOf.get(g)!.available);
     const [user, rounds, ledger, global] = await Promise.all([
       userId ? this.user(userId) : Promise.resolve(null),
       userId
