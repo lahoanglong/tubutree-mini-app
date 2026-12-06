@@ -1,5 +1,6 @@
 import type { DealerInvoiceRequestResult, DealerTierProgress, PricelistRow } from '@tubutree/app-core/api/dealer';
 import type { OrderDTO } from '@tubutree/shared-types';
+import { formatTierPct } from '@tubutree/app-core/dealer-pricing';
 
 type Money = (n: number) => string;
 
@@ -17,11 +18,11 @@ export function tierProgressLines(p: DealerTierProgress, money: Money): { headli
   if (!p.currentTier) return null;
   const pending = p.pendingVolume > 0 ? `+ ${money(p.pendingVolume)} đơn chờ thanh toán/đóng gói, chưa tính.` : null;
   const next = p.nextTier;
-  if (!next) return { headline: `Bạn đang ở bậc chiết khấu cao nhất (${p.currentTier.discountPct}%).`, pending };
+  if (!next) return { headline: `Bạn đang ở bậc chiết khấu cao nhất (${formatTierPct(p.currentTier.discountPct)}).`, pending };
   if (next.toGo > 0) {
-    return { headline: `Còn ${money(next.toGo)} trong tháng ${p.month} để được xét lên ${next.name} (chiết khấu ${next.discountPct}%).`, pending };
+    return { headline: `Còn ${money(next.toGo)} trong tháng ${p.month} để được xét lên ${next.name} (chiết khấu ${formatTierPct(next.discountPct)}).`, pending };
   }
-  return { headline: `Tháng ${p.month} đã đủ mốc ${next.name} (chiết khấu ${next.discountPct}%). Bạn liên hệ Tubu Tree để được xét nâng bậc.`, pending };
+  return { headline: `Tháng ${p.month} đã đủ mốc ${next.name} (chiết khấu ${formatTierPct(next.discountPct)}). Bạn liên hệ Tubu Tree để được xét nâng bậc.`, pending };
 }
 
 /**

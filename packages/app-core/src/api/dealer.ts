@@ -86,7 +86,7 @@ export interface DealerTierView {
   name: string;
   /** Doanh số tiền hàng một tháng để được xét vào bậc. */
   minOrderVolume: number;
-  /** Chiết khấu chung của bậc, phần trăm nguyên. */
+  /** Chiết khấu chung của bậc, phần trăm, tối đa 2 chữ số thập phân. */
   discountPct: number;
 }
 export interface DealerTierProgress {

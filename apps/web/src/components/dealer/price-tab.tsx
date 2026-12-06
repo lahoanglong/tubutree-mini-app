@@ -21,6 +21,7 @@ import {
   dealerPricelistFileName,
   dealerQuoteText,
   filterDealerPricelist,
+  formatTierPct,
   preorderQty,
   realDiscountPct,
 } from '@tubutree/app-core/dealer-pricing';
@@ -97,7 +98,7 @@ function PriceRow({ row, qty, onQty }: { row: PricelistRow; qty: number; onQty: 
         <div className="flex items-baseline gap-1.5">
           <span className="text-sm font-bold tabular-nums text-stone-900 max-md:text-[var(--color-dealer-ink)]">{formatVnd(row.dealerPrice)}</span>
           <span className="text-xs tabular-nums text-stone-600 line-through">{formatVnd(row.retailPrice)}</span>
-          {discountPct > 0 && <span className="text-xs font-semibold text-forest-700 max-md:font-normal max-md:text-[var(--color-text-brand)]">-{discountPct}%</span>}
+          {discountPct > 0 && <span className="text-xs font-semibold text-forest-700 max-md:font-normal max-md:text-[var(--color-text-brand)]">-{formatTierPct(discountPct)}</span>}
         </div>
         {preorder > 0 && (
           <div className="mt-1">

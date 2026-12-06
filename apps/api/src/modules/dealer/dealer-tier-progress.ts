@@ -15,7 +15,7 @@ export interface TierView {
   id: string;
   name: string;
   minOrderVolume: number;
-  /** Chiết khấu chung của bậc (phần trăm nguyên), đã kẹp theo trần `dealer.max_discount_pct`. */
+  /** Chiết khấu chung của bậc (phần trăm, tối đa 2 chữ số thập phân), đã kẹp theo trần `dealer.max_discount_pct`. */
   discountPct: number;
 }
 

@@ -7,13 +7,16 @@ export function preorderQty(qty: number, stock: number): number {
 }
 
 /**
- * % giảm tính từ giá thật. `discountPct` máy chủ trả chỉ là mức giảm mặc định của bậc, trong khi
- * giá của từng phân loại có thể được đặt riêng cho bậc (dealerPrices) nên hai con số lệch nhau.
+ * % giảm tính từ giá thật, tối đa 2 chữ số thập phân (12,5% không bị làm tròn thành 13%). `discountPct` máy chủ trả chỉ là mức giảm
+ * mặc định của bậc, trong khi giá của từng phân loại có thể được đặt riêng cho bậc (dealerPrices) nên hai con số lệch nhau.
  */
 export function realDiscountPct(retailPrice: number, dealerPrice: number): number {
   if (!(retailPrice > 0) || dealerPrice >= retailPrice) return 0;
-  return Math.round((1 - dealerPrice / retailPrice) * 100);
+  return Math.round((1 - dealerPrice / retailPrice) * 10000) / 100;
 }
+
+/** Phần trăm chiết khấu kiểu vi-VN, tối đa 2 chữ số thập phân, vd 12,5%. Một kiểu duy nhất cho admin, tab giá và chữ tiến độ bậc đại lý. */
+export const formatTierPct = (n: number) => `${n.toLocaleString('vi-VN', { maximumFractionDigits: 2 })}%`;
 
 /** Phần của một dòng bảng giá đại lý (`PricelistRow`) mà bộ lọc, file CSV và lời báo giá cần. */
 export interface DealerPriceRowLike {
@@ -117,7 +120,7 @@ export function dealerQuoteText(
     const variation = name(r.variation);
     const title = variation ? `${r.product} · ${variation}` : r.product;
     const pct = realDiscountPct(r.retailPrice, r.dealerPrice);
-    const retail = r.retailPrice > r.dealerPrice ? ` (giá lẻ ${opts.money(r.retailPrice)}${pct > 0 ? `, -${pct}%` : ''})` : '';
+    const retail = r.retailPrice > r.dealerPrice ? ` (giá lẻ ${opts.money(r.retailPrice)}${pct > 0 ? `, -${formatTierPct(pct)}` : ''})` : '';
     const stock = r.stock > 0 ? '' : ' · hết hàng, nhận đặt trước';
     return `- ${title} (${r.sku}): ${opts.money(r.dealerPrice)}${retail}${stock}`;
   });

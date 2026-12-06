@@ -51,6 +51,12 @@ describe('tierProgressPct / tierProgressLines', () => {
     );
   });
 
+  it('chiết khấu lẻ hiện kiểu vi-VN (12,5%), cả bậc kế, bậc hiện tại và dòng đủ mốc', () => {
+    expect(tierProgressLines(progress({ nextTier: { ...NEXT, discountPct: 12.5, toGo: 1 } }), money)?.headline).toContain('(chiết khấu 12,5%)');
+    expect(tierProgressLines(progress({ volume: 31_000_000, nextTier: { ...NEXT, discountPct: 12.5, toGo: 0 } }), money)?.headline).toContain('(chiết khấu 12,5%)');
+    expect(tierProgressLines(progress({ nextTier: null, currentTier: { ...CUR, discountPct: 12.5 } }), money)?.headline).toBe('Bạn đang ở bậc chiết khấu cao nhất (12,5%).');
+  });
+
   it('bậc cao nhất: không có bậc kế; chưa được gán bậc: không có dòng nào', () => {
     expect(tierProgressLines(progress({ nextTier: null, currentTier: { ...CUR, discountPct: 45 } }), money)?.headline).toBe(
       'Bạn đang ở bậc chiết khấu cao nhất (45%).',

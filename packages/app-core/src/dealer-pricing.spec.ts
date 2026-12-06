@@ -8,6 +8,7 @@ import {
   dealerPricelistFileName,
   dealerQuoteText,
   filterDealerPricelist,
+  formatTierPct,
   preorderQty,
   realDiscountPct,
 } from './dealer-pricing';
@@ -24,9 +25,16 @@ describe('dealer-pricing', () => {
   it('realDiscountPct: tính từ giá thật, làm tròn, không âm', () => {
     expect(realDiscountPct(100_000, 70_000)).toBe(30);
     expect(realDiscountPct(100_000, 80_000)).toBe(20);
-    expect(realDiscountPct(3, 2)).toBe(33);
+    expect(realDiscountPct(3, 2)).toBe(33.33);
+    expect(realDiscountPct(100_000, 87_500)).toBe(12.5);
     expect(realDiscountPct(100_000, 100_000)).toBe(0);
     expect(realDiscountPct(100_000, 120_000)).toBe(0);
+  });
+
+  it('formatTierPct: kiểu vi-VN, tối đa 2 chữ số thập phân', () => {
+    expect(formatTierPct(12.5)).toBe('12,5%');
+    expect(formatTierPct(30)).toBe('30%');
+    expect(formatTierPct(33.333)).toBe('33,33%');
   });
 
   it('realDiscountPct: giá lẻ không hợp lệ thì 0, không NaN', () => {
@@ -118,7 +126,7 @@ describe('dealer-pricing: báo giá chép nhanh', () => {
     });
     expect(text.split('\n')).toEqual([
       'Báo giá đại lý Tubu Tree (23/11/2026)',
-      '- Nước rửa chén Fuwa · 500ml (FUWA-DW-500): 45.000đ (giá lẻ 59.000đ, -24%)',
+      '- Nước rửa chén Fuwa · 500ml (FUWA-DW-500): 45.000đ (giá lẻ 59.000đ, -23,73%)',
       '- Sữa tắm (P-1): 30.000đ · hết hàng, nhận đặt trước',
     ]);
   });
