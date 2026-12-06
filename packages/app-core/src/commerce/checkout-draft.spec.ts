@@ -35,6 +35,18 @@ describe('checkout-draft — giữ lựa chọn thanh toán qua một lần sang
     expect(takeCheckoutDraft(s, 'u1', T0 + 1000)).toEqual({ addressId: 'a2', note: 'Giao sáng', giftWrap: true, giftMessage: 'Chúc mừng sinh nhật', wantInvoice: true, invoice });
   });
 
+  it('C-T-DRAFT-BYTES: không bật lấy hoá đơn thì 4 ô hoá đơn KHÔNG nằm trong sessionStorage (khi ghi) và bị bỏ (khi đọc nháp cũ)', () => {
+    const s = memory();
+    const invoice = { taxCode: '0312345678', companyName: 'Cty ABC', address: '1 Lê Lợi', email: 'kt@abc.vn' };
+    saveCheckoutDraft(s, 'u1', { addressId: null, note: '', wantInvoice: false, invoice }, T0);
+    const raw = s.map.get(`${CHECKOUT_DRAFT_KEY}:u1`)!;
+    expect(raw).not.toContain('0312345678');
+    expect(raw).not.toContain('kt@abc.vn');
+    expect(JSON.parse(raw)).not.toHaveProperty('invoice');
+    s.map.set(`${CHECKOUT_DRAFT_KEY}:u1`, JSON.stringify({ addressId: null, note: '', invoice, at: T0 }));
+    expect(takeCheckoutDraft(s, 'u1', T0 + 1000)).toEqual({ addressId: null, note: '' });
+  });
+
   it('P-T1-501: lời chúc cắt ở GIFT_WRAP_MESSAGE_MAX khi ghi và khi đọc (nháp sửa tay)', () => {
     const s = memory();
     saveCheckoutDraft(s, 'u1', { addressId: null, note: '', giftWrap: true, giftMessage: 'x'.repeat(GIFT_WRAP_MESSAGE_MAX + 50) }, T0);

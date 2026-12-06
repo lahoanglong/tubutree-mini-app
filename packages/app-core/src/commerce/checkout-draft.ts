@@ -12,15 +12,11 @@ export const CHECKOUT_DRAFT_KEY = 'tubu_checkout_draft';
 export const CHECKOUT_DRAFT_TTL_MS = 10 * 60_000;
 /** Bằng trần ô ghi chú của đơn (máy chủ cắt ở 500 ký tự). */
 const NOTE_MAX = 500;
-/** Trần từng ô hoá đơn, bằng INPUT_LIMITS.invoice* của Mini và web. */
-const INVOICE_MAX = { taxCode: 28, companyName: 255, address: 500, email: 254 } as const;
+/** Trần từng ô hoá đơn theo thứ tự INVOICE_KEYS, bằng INPUT_LIMITS.invoice* của Mini và web. */
+const INVOICE_MAX = [28, 255, 500, 254];
+const INVOICE_KEYS = ['taxCode', 'companyName', 'address', 'email'] as const;
 
-export interface DraftInvoice {
-  taxCode: string;
-  companyName: string;
-  address: string;
-  email: string;
-}
+export type DraftInvoice = Record<(typeof INVOICE_KEYS)[number], string>;
 
 export interface CheckoutDraft {
   addressId: string | null;
@@ -32,23 +28,19 @@ export interface CheckoutDraft {
   invoice?: DraftInvoice;
 }
 
-const INVOICE_KEYS = ['taxCode', 'companyName', 'address', 'email'] as const;
-
-function cleanInvoice(v: unknown): DraftInvoice | undefined {
-  if (!v || typeof v !== 'object') return undefined;
-  const o = v as Record<string, unknown>;
-  if (!INVOICE_KEYS.every((k) => typeof o[k] === 'string')) return undefined;
-  return Object.fromEntries(INVOICE_KEYS.map((k) => [k, (o[k] as string).slice(0, INVOICE_MAX[k])])) as unknown as DraftInvoice;
-}
-
-/** Các trường mở rộng đã làm sạch (sai kiểu thì bỏ, chuỗi cắt theo trần); chỉ có khoá khi có giá trị hợp lệ. */
+/**
+ * Các trường mở rộng đã làm sạch (sai kiểu thì bỏ, chuỗi cắt theo trần); chỉ có khoá khi có giá trị hợp lệ. Ô hoá đơn chỉ được giữ khi khách đang
+ * bật "lấy hoá đơn": tắt rồi thì MST/email/địa chỉ công ty không nằm lại trong sessionStorage.
+ */
 function extras(v: Record<string, unknown>): Partial<CheckoutDraft> {
   const out: Partial<CheckoutDraft> = {};
-  if (typeof v.giftWrap === 'boolean') out.giftWrap = v.giftWrap;
+  if (v.giftWrap === true) out.giftWrap = true;
   if (typeof v.giftMessage === 'string') out.giftMessage = v.giftMessage.slice(0, GIFT_WRAP_MESSAGE_MAX);
-  if (typeof v.wantInvoice === 'boolean') out.wantInvoice = v.wantInvoice;
-  const invoice = cleanInvoice(v.invoice);
-  if (invoice) out.invoice = invoice;
+  const inv = v.invoice as Record<string, unknown> | null;
+  if (v.wantInvoice === true) {
+    out.wantInvoice = true;
+    if (inv && INVOICE_KEYS.every((k) => typeof inv[k] === 'string')) out.invoice = Object.fromEntries(INVOICE_KEYS.map((k, i) => [k, (inv[k] as string).slice(0, INVOICE_MAX[i])])) as DraftInvoice;
+  }
   return out;
 }
 
