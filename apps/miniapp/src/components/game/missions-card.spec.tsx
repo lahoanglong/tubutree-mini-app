@@ -75,9 +75,15 @@ describe('MissionsCard: "Chưa có nhiệm vụ." chỉ khi đã tải xong và 
     const onRetry = vi.fn();
     render(wrap(<MissionsCard missions={undefined} failed onRetry={onRetry} {...props} />));
     expect(screen.queryByText('Chưa có nhiệm vụ.')).not.toBeInTheDocument();
-    expect(screen.getByText('Chưa tải được nhiệm vụ.')).toBeInTheDocument();
+    expect(screen.getByText('Chưa tải được nhiệm vụ')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Thử lại' }));
     expect(onRetry).toHaveBeenCalledTimes(1);
+  });
+
+  it('tải lỗi: câu báo theo lỗi thật (getLoadErrorMessage), nút Thử lại báo đang tải khi refetch', () => {
+    render(wrap(<MissionsCard missions={undefined} failed error={{ message: 'timeout of 8000ms exceeded', code: 'ECONNABORTED' }} retrying onRetry={vi.fn()} {...props} />));
+    expect(screen.queryByText('Kiểm tra mạng rồi thử lại.')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Thử lại/ })).toHaveAttribute('aria-busy', 'true');
   });
 
   it('đã tải xong và rỗng: "Chưa có nhiệm vụ.", không khung chờ, không nút Thử lại', () => {
