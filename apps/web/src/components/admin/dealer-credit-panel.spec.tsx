@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { act } from 'react';
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { DealerCreditPanel } from './dealer-credit-panel';
 import { answerConfirm, byText, click, confirmDialog, flush, mockFetch, render, typeInto, type Rendered } from '@/test-utils/dom';
@@ -521,7 +522,7 @@ describe('DealerCreditPanel — ô gõ sai dạng báo lỗi ngay, không tính 
     return { api, ...view };
   }
 
-  it.each(['1.5', '20,5', '-1', 'abc'])('CK "%s" → câu lỗi hiện ngay trong bảng đối chiếu, không dòng nào tính từ CK 0đ', async (typed) => {
+  it.each(['1,5', '20,5', '-1', 'abc'])('CK "%s" → câu lỗi hiện ngay trong bảng đối chiếu, không dòng nào tính từ CK 0đ', async (typed) => {
     const { container } = await open();
     typeInto(container.querySelector(AMOUNT), '80.000');
     expect(block(container)?.textContent).toContain('Công nợ còn lại');
@@ -537,7 +538,7 @@ describe('DealerCreditPanel — ô gõ sai dạng báo lỗi ngay, không tính 
   it('CK sai dạng: ô CK gắn aria-invalid + aria-describedby trỏ tới câu lỗi; ô khác không bị đánh dấu', async () => {
     const { container } = await open();
     typeInto(container.querySelector(AMOUNT), '80.000');
-    typeInto(container.querySelector(DISCOUNT), '1.5');
+    typeInto(container.querySelector(DISCOUNT), '1,5');
     const ck = container.querySelector(DISCOUNT);
     expect(ck?.getAttribute('aria-invalid')).toBe('true');
     const described = document.getElementById(ck?.getAttribute('aria-describedby') ?? '');
@@ -548,7 +549,7 @@ describe('DealerCreditPanel — ô gõ sai dạng báo lỗi ngay, không tính 
   it('CK sai dạng rồi bấm xác nhận: vẫn chặn (không hộp xác nhận, không POST), câu lỗi chỉ hiện một lần', async () => {
     const { api, container } = await open();
     typeInto(container.querySelector(AMOUNT), '80.000');
-    typeInto(container.querySelector(DISCOUNT), '1.5');
+    typeInto(container.querySelector(DISCOUNT), '1,5');
     click(byText(container, 'button', 'Xác nhận đã nhận, giảm nợ'));
     await flush();
     expect(confirmDialog()).toBeNull();
@@ -564,7 +565,7 @@ describe('DealerCreditPanel — ô gõ sai dạng báo lỗi ngay, không tính 
     expect(container.textContent).not.toContain(BAD_DISCOUNT);
     expect(container.querySelector(DISCOUNT)?.getAttribute('aria-invalid')).toBeNull();
 
-    typeInto(container.querySelector(DISCOUNT), '1.5');
+    typeInto(container.querySelector(DISCOUNT), '1,5');
     expect(container.textContent).toContain(BAD_DISCOUNT);
 
     typeInto(container.querySelector(DISCOUNT), '20.000');
@@ -574,7 +575,7 @@ describe('DealerCreditPanel — ô gõ sai dạng báo lỗi ngay, không tính 
     expect(block(container)?.textContent).toContain('Công nợ còn lại0đ');
   });
 
-  it.each(['1.5', '500,5', '5a', '-500'])('thực thu "%s" → câu lỗi hiện ngay trong bảng đối chiếu, không tính bảng như 0đ, kể cả khi CK đúng', async (typed) => {
+  it.each(['1,5', '500,5', '5a', '-500'])('thực thu "%s" → câu lỗi hiện ngay trong bảng đối chiếu, không tính bảng như 0đ, kể cả khi CK đúng', async (typed) => {
     const { container } = await open();
     typeInto(container.querySelector(DISCOUNT), '20.000');
     typeInto(container.querySelector(AMOUNT), typed);
@@ -589,7 +590,7 @@ describe('DealerCreditPanel — ô gõ sai dạng báo lỗi ngay, không tính 
 
   it('thực thu sai dạng rồi bấm xác nhận: vẫn chặn, câu lỗi chỉ hiện một lần; sửa lại cho đúng thì lỗi mất và bảng quay lại', async () => {
     const { api, container } = await open();
-    typeInto(container.querySelector(AMOUNT), '1.5');
+    typeInto(container.querySelector(AMOUNT), '1,5');
     click(byText(container, 'button', 'Xác nhận đã nhận, giảm nợ'));
     await flush();
     expect(confirmDialog()).toBeNull();
@@ -613,11 +614,84 @@ describe('DealerCreditPanel — ô gõ sai dạng báo lỗi ngay, không tính 
 
   it('cả hai ô sai dạng: hiện cả hai câu lỗi, thực thu trước', async () => {
     const { container } = await open();
-    typeInto(container.querySelector(AMOUNT), '1.5');
+    typeInto(container.querySelector(AMOUNT), '1,5');
     typeInto(container.querySelector(DISCOUNT), '20,5');
     const text = block(container)?.textContent ?? '';
     expect(text).toContain(BAD_AMOUNT);
     expect(text).toContain(BAD_DISCOUNT);
     expect(text.indexOf(BAD_AMOUNT)).toBeLessThan(text.indexOf(BAD_DISCOUNT));
+  });
+});
+
+describe('C-T-DEALER-CK-NITS — gõ dở nhóm nghìn và lỗi không trùng câu', () => {
+  const AMOUNT = 'input[aria-label="Số tiền đã nhận (đ)"]';
+  const DISCOUNT = 'input[aria-label="CK thanh toán (đ, tuỳ chọn)"]';
+  const BAD_AMOUNT = 'Nhập số tiền hợp lệ (đơn vị đồng, số nguyên dương).';
+  const BAD_DISCOUNT = 'Chiết khấu thanh toán phải là số nguyên không âm (đồng).';
+  const occurrences = (text: string | null | undefined, part: string) => (text ?? '').split(part).length - 1;
+  const blur = (el: Element | null) => act(() => { el?.dispatchEvent(new FocusEvent('focusout', { bubbles: true })); });
+
+  async function open() {
+    const api = mockFetch({ '/credit-ledger': { body: { ...LEDGER_BODY, balance: 100_000 } }, '/credit-payment': { body: { balance: 0 } } });
+    vi.stubGlobal('fetch', vi.fn(api.fn));
+    const view = mount(<DealerCreditPanel order={dealerOrder()} />);
+    click(byText(view.container, 'button', 'Công nợ đại lý'));
+    await flush();
+    return { api, ...view };
+  }
+
+  it.each(['80.', '80.0', '80.00'])('thực thu đang gõ dở "%s": chưa báo lỗi, chưa tính bảng; rời ô thì mới báo; gõ đủ "80.000" thì hết lỗi', async (typed) => {
+    const { container } = await open();
+    typeInto(container.querySelector(AMOUNT), typed);
+    expect(container.textContent).not.toContain(BAD_AMOUNT);
+    expect(container.querySelector(AMOUNT)?.getAttribute('aria-invalid')).toBeNull();
+    expect(container.textContent).not.toContain('Công nợ còn lại');
+    blur(container.querySelector(AMOUNT));
+    expect(container.textContent).toContain(BAD_AMOUNT);
+    expect(container.querySelector(AMOUNT)?.getAttribute('aria-invalid')).toBe('true');
+    typeInto(container.querySelector(AMOUNT), '80.000');
+    expect(container.textContent).not.toContain(BAD_AMOUNT);
+    expect(container.textContent).toContain('Thực thu tiền80.000đ');
+  });
+
+  it('CK đang gõ dở "20.": chưa báo lỗi và KHÔNG tính bảng như CK 0đ; rời ô thì báo', async () => {
+    const { container } = await open();
+    typeInto(container.querySelector(AMOUNT), '80.000');
+    typeInto(container.querySelector(DISCOUNT), '20.');
+    expect(container.textContent).not.toContain(BAD_DISCOUNT);
+    expect(container.textContent).not.toContain('Công nợ còn lại');
+    blur(container.querySelector(DISCOUNT));
+    expect(container.textContent).toContain(BAD_DISCOUNT);
+  });
+
+  it('thực thu gõ dở "80." rồi bấm xác nhận: chặn, không POST, báo lỗi đúng một lần', async () => {
+    const { api, container } = await open();
+    typeInto(container.querySelector(AMOUNT), '80.');
+    click(byText(container, 'button', 'Xác nhận đã nhận, giảm nợ'));
+    await flush();
+    expect(confirmDialog()).toBeNull();
+    expect(api.calls.filter((c) => c.init?.method === 'POST')).toHaveLength(0);
+    expect(occurrences(container.textContent, BAD_AMOUNT)).toBe(1);
+  });
+
+  it('gõ lại sau khi đã báo lỗi dạng: lại coi là đang gõ dở, tới khi rời ô', async () => {
+    const { container } = await open();
+    typeInto(container.querySelector(AMOUNT), '80.');
+    blur(container.querySelector(AMOUNT));
+    expect(container.textContent).toContain(BAD_AMOUNT);
+    typeInto(container.querySelector(AMOUNT), '80.0');
+    expect(container.textContent).not.toContain(BAD_AMOUNT);
+  });
+
+  it('câu lỗi cũ từ lần bấm xác nhận bị xoá khi gõ lại ô số tiền / CK: không hiện hai câu lỗi giống nhau', async () => {
+    const { container } = await open();
+    click(byText(container, 'button', 'Xác nhận đã nhận, giảm nợ'));
+    await flush();
+    expect(occurrences(container.textContent, BAD_AMOUNT)).toBe(1);
+    typeInto(container.querySelector(AMOUNT), 'abc');
+    expect(occurrences(container.textContent, BAD_AMOUNT)).toBe(1);
+    typeInto(container.querySelector(AMOUNT), '80.000');
+    typeInto(container.querySelector(DISCOUNT), '20.000');
+    expect(container.querySelector('[role="alert"]')).toBeNull();
   });
 });

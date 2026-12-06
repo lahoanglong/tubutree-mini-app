@@ -40,6 +40,8 @@ function parseVndAmount(raw: string): number | null {
   return Number.isSafeInteger(n) ? n : null;
 }
 
+/** Chuỗi gõ dở nhóm nghìn: dấu chấm cuối kèm 0–2 chữ số ('80.', '80.0', '80.00'). */
+const TYPING_THOUSANDS = /^\d{1,3}(\.\d{3})*\.\d{0,2}$/;
 const AMOUNT_ERROR = 'Nhập số tiền hợp lệ (đơn vị đồng, số nguyên dương).';
 const DISCOUNT_ERROR = `${PAYMENT_DISCOUNT_LABEL} phải là số nguyên không âm (đồng).`;
 
@@ -109,8 +111,13 @@ export function DealerCreditPanel({
 
   const amountVnd = parseVndAmount(amount);
   const discountVnd = discount.trim() === '' ? 0 : parseVndAmount(discount);
-  const amountBad = amountVnd === null && amount.trim() !== '';
-  const discountBad = discountVnd === null;
+  // Đang gõ dở nhóm nghìn ("80.", "80.0", "80.00") chưa phải sai dạng: chỉ báo khi rời ô hoặc bấm xác nhận, gõ tiếp thì coi là đang gõ lại.
+  const [leftAmount, setLeftAmount] = useState(false);
+  const [leftDiscount, setLeftDiscount] = useState(false);
+  const amountInvalid = amountVnd === null && amount.trim() !== '';
+  const discountInvalid = discountVnd === null;
+  const amountBad = amountInvalid && (leftAmount || !TYPING_THOUSANDS.test(amount.trim()));
+  const discountBad = discountInvalid && (leftDiscount || !TYPING_THOUSANDS.test(discount.trim()));
   const amountErrorId = useId();
   const discountErrorId = useId();
 
@@ -182,11 +189,13 @@ export function DealerCreditPanel({
     if (inFlight.current || payMut.isPending) return;
     const amt = amountVnd;
     if (!amt || amt <= 0) {
-      setMsg(amountBad ? null : { ok: false, text: AMOUNT_ERROR });
+      setLeftAmount(true);
+      setMsg(amountInvalid ? null : { ok: false, text: AMOUNT_ERROR });
       return;
     }
     const disc = discountVnd;
     if (disc === null) {
+      setLeftDiscount(true);
       setMsg(null);
       return;
     }
@@ -223,7 +232,7 @@ export function DealerCreditPanel({
   // Bảng đối chiếu: phải thu = thực thu + chiết khấu thanh toán (chi phí tài chính TK 635), cùng luật settlePayment với máy chủ.
   const cashNum = amountVnd ?? 0;
   const discNum = discountVnd ?? 0;
-  const settlement = !amountBad && !discountBad && cashNum > 0 && balance > 0 ? settlePayment({ receivable: balance, cashCollected: cashNum, paymentDiscount: discNum }) : null;
+  const settlement = !amountInvalid && !discountInvalid && cashNum > 0 && balance > 0 ? settlePayment({ receivable: balance, cashCollected: cashNum, paymentDiscount: discNum }) : null;
   const suggested = suggestPaymentDiscount(balance, cashNum);
   const clearRest = suggested > 0 && settlePayment({ receivable: balance, cashCollected: cashNum, paymentDiscount: suggested }).ok ? suggested : 0;
 
@@ -271,7 +280,12 @@ export function DealerCreditPanel({
                     value={amount}
                     aria-invalid={amountBad || undefined}
                     aria-describedby={amountBad ? amountErrorId : undefined}
-                    onChange={(e) => setAmount(e.target.value)}
+                    onChange={(e) => {
+                      setAmount(e.target.value);
+                      setLeftAmount(false);
+                      setMsg((m) => (m && !m.ok ? null : m));
+                    }}
+                    onBlur={() => setLeftAmount(true)}
                     disabled={busy}
                     className={`${FIELD_XS} w-full`}
                   />
@@ -284,7 +298,12 @@ export function DealerCreditPanel({
                     value={discount}
                     aria-invalid={discountBad || undefined}
                     aria-describedby={discountBad ? discountErrorId : undefined}
-                    onChange={(e) => setDiscount(e.target.value)}
+                    onChange={(e) => {
+                      setDiscount(e.target.value);
+                      setLeftDiscount(false);
+                      setMsg((m) => (m && !m.ok ? null : m));
+                    }}
+                    onBlur={() => setLeftDiscount(true)}
                     disabled={busy}
                     className={`${FIELD_XS} w-full`}
                   />
