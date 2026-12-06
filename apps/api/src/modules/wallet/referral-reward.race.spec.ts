@@ -431,3 +431,31 @@ describe('lỗi hiển thị cho khách và quản trị', () => {
     is('sổ và số dư', [ledger().length, balance()], [0, 0]);
   });
 });
+
+// C-T-REFERRAL-DEBIT-2: chuỗi đầy đủ cấp thưởng → khách chi tiêu (FIFO ăn lô thưởng) → cron hết hạn → trả một phần → trả cả đơn. Dòng thu từng phần ăn sang lô khác
+// (lô thưởng đã cạn) nên trần theo lô phải trừ TỔNG đã thu cùng khoá; nếu không lần thu cả đơn lấy thêm phần đã hết hạn của người mời.
+describe('thu hồi thưởng giới thiệu sau khi lô thưởng bị chi tiêu và hết hạn (chuỗi đầy đủ)', () => {
+  const D = (iso: string) => new Date(iso);
+  const chain = () =>
+    setup({
+      balance: 500, // 100 thưởng + 500 lô khác − 50 chi tiêu − 50 hết hạn
+      ledger: [
+        rewardRow('E', 'O1:O2', { createdAt: D('2026-10-01T00:00:00Z'), expiresAt: D('2026-10-20T00:00:00Z') }),
+        { userId: 'R', delta: 500, lot: 'STANDARD', reason: 'GAME_REWARD', refType: 'GAME', refId: 'g1', createdAt: D('2026-10-02T00:00:00Z'), expiresAt: null },
+        { userId: 'R', delta: -50, lot: 'STANDARD', reason: 'SPEND:s1', refType: 'ORDER', refId: 's1', createdAt: D('2026-10-10T00:00:00Z'), expiresAt: null },
+        { userId: 'R', delta: -50, lot: 'STANDARD', reason: 'POINTS_EXPIRED', refType: 'POINTS_EXPIRED', refId: null, createdAt: D('2026-10-21T00:00:00Z'), expiresAt: null },
+      ],
+    });
+
+  it('trả một phần 40 (ăn sang lô khác) rồi trả cả đơn: tổng thu hồi + nợ không vượt phần chưa hết hạn (100 − 50 = 50), người mời không mất điểm lô khác', async () => {
+    const { partialReturn, revokeOnly, balance, ledger, reasons, ledgerSum } = chain();
+    await partialReturn('O2', 'req-1', 120_000); // mục tiêu luỹ kế floor(100 × 120/300) = 40
+    await revokeOnly('O2');
+    const taken = -reasons('REFERRAL_ORDER2_PARTIAL_REVOKE:').concat(reasons('REFERRAL_ORDER2_REVOKE:')).reduce((sum, r) => sum + (r.delta as number), 0);
+    const debts = ledger().filter((r) => r.refType === 'REFERRAL_DEBT');
+    is('tổng thu hồi ≤ phần chưa hết hạn', taken <= 50, true);
+    is('không ghi nợ cho phần đã hết hạn', debts, []);
+    is('số dư khớp sổ', balance(), ledgerSum());
+    is('số dư người mời giữ ≥ 500 − 50 (chỉ mất phần thưởng còn lại)', balance() >= 450, true);
+  });
+});

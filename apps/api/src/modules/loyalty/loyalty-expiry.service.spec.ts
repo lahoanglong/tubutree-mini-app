@@ -922,6 +922,47 @@ describe('đơn ngoài app: MARKETPLACE_ORDER ghép MARKETPLACE_ORDER_REVERSED t
     expect(externalLotKey('c1')).toBe('EXTERNAL:c1');
   });
 
+  describe('lotRecoverable: dòng thu hồi tính theo tổng đã thu cùng khoá, kể cả khi ăn vào lô khác (C-T-REFERRAL-DEBIT-2)', () => {
+    const D = (iso: string) => new Date(iso);
+    const grant = { id: 'g', delta: 100, expiresAt: D('2026-03-01T00:00:00Z'), createdAt: D('2026-01-01T00:00:00Z'), reason: 'REFERRAL_ORDER2:ref1', refType: 'REFERRAL' };
+    const other = { id: 'o', delta: 500, expiresAt: null, createdAt: D('2026-01-02T00:00:00Z'), reason: 'GAME', refType: 'GAME' };
+    const KEY = 'REFERRAL_ORDER2:ref1';
+
+    it('không có thu hồi, không hết hạn: nguyên 100', () => {
+      expect(lotRecoverable([grant, other], KEY)).toBe(100);
+    });
+
+    it('lô thưởng đã bị chi tiêu FIFO ăn hết (-100), rồi thu hồi từng phần -40 ăn vào lô khác: còn 60, KHÔNG 100 (dòng thu hồi đã lấy 40)', () => {
+      const txns = [
+        grant,
+        other,
+        { id: 's', delta: -100, expiresAt: null, createdAt: D('2026-01-10T00:00:00Z'), reason: 'SPEND', refType: 'ORDER' },
+        { id: 'p', delta: -40, expiresAt: null, createdAt: D('2026-01-20T00:00:00Z'), reason: 'REFERRAL_ORDER2_PARTIAL_REVOKE:ref1:req1', refType: 'REFERRAL' },
+      ];
+      expect(lotRecoverable(txns, KEY)).toBe(60);
+    });
+
+    it('thu hồi từng phần ăn đúng lô thưởng (-30) rồi cron trừ phần hết hạn còn lại (-70): hết (0), không âm', () => {
+      const txns = [
+        grant,
+        other,
+        { id: 'p', delta: -30, expiresAt: null, createdAt: D('2026-01-20T00:00:00Z'), reason: 'REFERRAL_ORDER2_PARTIAL_REVOKE:ref1:req1', refType: 'REFERRAL' },
+        { id: 'x', delta: -70, expiresAt: null, createdAt: D('2026-03-02T00:00:00Z'), reason: 'POINTS_EXPIRED', refType: 'POINTS_EXPIRED' },
+      ];
+      expect(lotRecoverable(txns, KEY)).toBe(0);
+    });
+
+    it('tổng thu hồi + phần hết hạn vượt lô thì kẹp ở 0 (không trả số âm)', () => {
+      const txns = [
+        grant,
+        other,
+        { id: 'x', delta: -100, expiresAt: null, createdAt: D('2026-03-02T00:00:00Z'), reason: 'POINTS_EXPIRED', refType: 'POINTS_EXPIRED' },
+        { id: 'p', delta: -40, expiresAt: null, createdAt: D('2026-03-03T00:00:00Z'), reason: 'REFERRAL_ORDER2_REVOKE:ref1', refType: 'REFERRAL' },
+      ];
+      expect(lotRecoverable(txns, KEY)).toBe(0);
+    });
+  });
+
   it('lotRecoverable trả phần lô chưa mất; null khi không có lô', () => {
     const txns = [credit('a', 100, '2026-06-01', FUTURE, 'c1')];
     expect(lotRecoverable(txns, externalLotKey('c1'))).toBe(100);

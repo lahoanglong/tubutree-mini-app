@@ -236,19 +236,22 @@ interface ExpiryLot {
    * lô không tính vào đây: xem lotRecoverable.
    */
   lost: number;
+  /** Phần của lô cron hết hạn đã trừ (chỉ POINTS_EXPIRED), tách khỏi `lost`: dòng thu hồi tính riêng theo khoá, xem lotRecoverable. */
+  expiredLost: number;
   expiresAt: Date | null;
   /** Khoá cặp của khoản cộng đã tạo lô (xem ReversalRule); rỗng nếu khoản cộng không thể bị thu hồi. */
   keys: string[];
 }
 
 /** Trừ `amount` từ các lô theo thứ tự mảng; trả phần chưa trừ được. `asLost`: phần trừ được ghi vào `lost` của lô. */
-function consumeFifo(lots: ExpiryLot[], amount: number, asLost = false): number {
+function consumeFifo(lots: ExpiryLot[], amount: number, asLost: false | 'expired' | 'reversed' = false): number {
   let left = amount;
   for (const lot of lots) {
     if (left <= 0) break;
     const take = Math.min(lot.remaining, left);
     lot.remaining -= take;
     if (asLost) lot.lost += take;
+    if (asLost === 'expired') lot.expiredLost += take;
     left -= take;
   }
   return left;
@@ -269,15 +272,15 @@ function replayLots(txns: PointExpiryTxn[]): ExpiryLot[] {
   const lots: ExpiryLot[] = [];
   for (const t of sorted) {
     if (t.delta > 0) {
-      lots.push({ initial: t.delta, remaining: t.delta, lost: 0, expiresAt: t.expiresAt, keys: lotKeys(t) });
+      lots.push({ initial: t.delta, remaining: t.delta, lost: 0, expiredLost: 0, expiresAt: t.expiresAt, keys: lotKeys(t) });
     } else if (t.delta < 0) {
       let toConsume = -t.delta;
       if (t.reason === EXPIRY_REASON) {
         const expiredAtThatTime = lots.filter((l) => l.expiresAt != null && l.expiresAt.getTime() <= t.createdAt.getTime());
-        toConsume = consumeFifo(expiredAtThatTime, toConsume, true);
+        toConsume = consumeFifo(expiredAtThatTime, toConsume, 'expired');
       } else {
         const reversed = firstKey(t, (rule) => rule.reversedLotKey);
-        if (reversed) toConsume = consumeFifo(lots.filter((l) => l.keys.includes(reversed)), toConsume, true);
+        if (reversed) toConsume = consumeFifo(lots.filter((l) => l.keys.includes(reversed)), toConsume, 'reversed');
       }
       // Nếu còn dư (toConsume>0): lô đã cạn — bất biến vỡ, bỏ qua (không tạo remaining âm).
       consumeFifo(lots, toConsume);
@@ -302,7 +305,18 @@ function replayLots(txns: PointExpiryTxn[]): ExpiryLot[] {
  */
 export function lotRecoverable(txns: PointExpiryTxn[], key: string): number | null {
   const matching = replayLots(txns).filter((l) => l.keys.includes(key));
-  return matching.length === 0 ? null : matching.reduce((sum, l) => sum + l.initial - l.lost, 0);
+  if (matching.length === 0) return null;
+  // Phần đã thu hồi tính theo TỔNG -delta của mọi dòng thu hồi cùng khoá, KHÔNG theo phần dòng đó ăn được ở lô này: khi lô đã bị chi tiêu FIFO ăn
+  // trước thì dòng thu hồi (vd thu từng phần) ăn sang lô khác, `lost` của lô không tăng và trần không giảm, nên lần thu cả khoản sau đó lấy thêm cả
+  // phần đã hết hạn. Chi tiêu FIFO thường vẫn không tính (xem trên); chỉ cron hết hạn (expiredLost) và các dòng thu hồi cùng khoá.
+  // Một lô có thể mang nhiều khoá (ORDER_RULE và trả một phần): dòng thu hồi nào có khoá thu hồi thuộc tập khoá của lô thì tính, mỗi dòng một lần.
+  const lotKeysOfMatching = new Set(matching.flatMap((l) => l.keys));
+  const revoked = txns.reduce((sum, t) => {
+    if (t.delta >= 0 || t.reason === EXPIRY_REASON) return sum;
+    const rk = firstKey(t, (rule) => rule.reversedLotKey);
+    return rk !== null && lotKeysOfMatching.has(rk) ? sum - t.delta : sum;
+  }, 0);
+  return Math.max(0, matching.reduce((sum, l) => sum + l.initial - l.expiredLost, 0) - revoked);
 }
 
 /**
