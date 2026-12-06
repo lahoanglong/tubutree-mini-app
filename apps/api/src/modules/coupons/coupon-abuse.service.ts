@@ -1,4 +1,5 @@
 import { BadRequestException, Injectable, Logger } from '@nestjs/common';
+import { warnThrottled } from '../../common/warn-throttled';
 import { PrismaService } from '../../prisma/prisma.service';
 import { SystemConfigService } from '../system-config/system-config.service';
 import { AnalyticsEventsService } from '../analytics/analytics-events.service';
@@ -47,7 +48,9 @@ export class CouponAbuseGuard {
   async mode(): Promise<CouponAbuseMode> {
     try {
       return couponAbuseModeOf(await this.config.get<unknown>(COUPON_ABUSE_MODE_KEY, COUPON_ABUSE_DEFAULT_MODE));
-    } catch {
+    } catch (err) {
+      // Đọc cấu hình lỗi thì dùng chế độ mặc định: ghi dấu vết (bộ chặn lạm dụng có thể đang chạy sai chế độ), có giới hạn vì lặp mỗi lần đặt đơn.
+      warnThrottled(this.logger, 'coupon-abuse-mode', `Không đọc được chế độ chặn lạm dụng mã giảm giá, dùng mặc định: ${err instanceof Error ? err.message : String(err)}`);
       return couponAbuseModeOf(undefined);
     }
   }
