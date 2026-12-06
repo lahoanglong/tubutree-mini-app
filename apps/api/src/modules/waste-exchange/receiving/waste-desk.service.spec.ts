@@ -1,4 +1,5 @@
 import { BadRequestException, ForbiddenException, NotFoundException } from '@nestjs/common';
+import { GIFT_CANCEL_CUSTOMER_TEXT } from '../catalog/gift-cancel-text';
 import { writeWasteEvent } from '../core/waste-events';
 import { vnMonthKey } from '../../../common/vn-time';
 import { lookupMissMeta } from '../waste-codes';
@@ -337,6 +338,37 @@ describe('WasteDeskService.lookup', () => {
         id: 'g1', giftName: 'Miễn phí vận chuyển', customerName: 'An***', status: 'CANCELLED', claimExpiresAt: null,
         cancelledAt: '2026-10-21T03:00:00.000Z', cancelReason: 'Quá hạn nhận', pointsCost: 30_000, refundedPoints: 30_000,
       },
+    });
+  });
+
+  describe('lý do huỷ quà admin gõ tay (P-T-C03)', () => {
+    const ADMIN_REASON = 'Nguyễn A ăn gian 0900123456';
+    const cancelled = (o: Record<string, unknown> = {}) =>
+      giftRow({ status: 'CANCELLED', cancelledAt: new Date('2026-10-21T03:00:00.000Z'), cancelledByUserId: 'admin1', cancelReason: ADMIN_REASON, refundedPoints: 0, pointsCost: 30_000, ...o });
+
+    it('nhân viên điểm ĐỐI TÁC thấy câu chung, không có lý do gõ tay hay SĐT', async () => {
+      const { svc } = setup({ accessList: [partner()], gift: cancelled() });
+      const res = await svc.lookup('s1', 'QG-23456789');
+      expect(JSON.stringify(res)).not.toContain('ăn gian');
+      expect(JSON.stringify(res)).not.toContain('0900123456');
+      expect(res).toMatchObject({ redemption: { cancelReason: GIFT_CANCEL_CUSTOMER_TEXT } });
+    });
+
+    it('kho Tubu (STAFF) và admin thấy lý do thật', async () => {
+      for (const access of [wh(), wh({ actorRole: 'ADMIN', caller: { id: 'a1', phone: null, role: 'ADMIN', staffPermissions: [] } })]) {
+        const { svc } = setup({ accessList: [access], gift: cancelled() });
+        expect(await svc.lookup('s1', 'QG-23456789')).toMatchObject({ redemption: { cancelReason: ADMIN_REASON } });
+      }
+    });
+
+    it('quà hết hạn do hệ thống huỷ: điểm đối tác vẫn thấy "Quá hạn nhận"', async () => {
+      const { svc } = setup({ accessList: [partner()], gift: cancelled({ cancelledByUserId: null, cancelReason: 'Quá hạn nhận' }) });
+      expect(await svc.lookup('s1', 'QG-23456789')).toMatchObject({ redemption: { cancelReason: 'Quá hạn nhận' } });
+    });
+
+    it('người dùng vừa là nhân viên điểm đối tác vừa làm kho Tubu: được xem lý do thật', async () => {
+      const { svc } = setup({ accessList: [partner(), wh()], gift: cancelled() });
+      expect(await svc.lookup('s1', 'QG-23456789')).toMatchObject({ redemption: { cancelReason: ADMIN_REASON } });
     });
   });
 
