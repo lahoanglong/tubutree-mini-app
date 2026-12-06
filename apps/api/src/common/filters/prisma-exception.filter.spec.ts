@@ -122,3 +122,39 @@ describe('PrismaExceptionFilter — lỗi Prisma không mã không đưa giá tr
     expect(all).toContain('PrismaClientUnknownRequestError');
   });
 });
+
+describe('PrismaExceptionFilter: nhánh KnownRequest không log message thô của mã có thể mang giá trị (P-T-298)', () => {
+  const PHONE = '0912345678';
+  let warn: jest.SpyInstance;
+  let error: jest.SpyInstance;
+  beforeEach(() => {
+    warn = jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+    error = jest.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
+    jest.spyOn(sentry, 'capturePrismaError').mockImplementation(() => undefined);
+  });
+  afterEach(() => jest.restoreAllMocks());
+  const logged = () => [...warn.mock.calls, ...error.mock.calls].map((c) => String(c[0])).join('\n');
+
+  it('P2010 không map: log có mã + model + target, không có SĐT trong message; vẫn trả 500 kèm code', () => {
+    const { host, res } = makeHost({ method: 'POST', originalUrl: '/api/x' });
+    const err = new Prisma.PrismaClientKnownRequestError(`Raw query failed. Code: \`23505\`. DETAIL: Key (phone)=(${PHONE}) already exists.`, {
+      code: 'P2010',
+      clientVersion: 'test',
+      meta: { modelName: 'User', target: ['phone'] },
+    });
+    new PrismaExceptionFilter().catch(err, host);
+    expect(res.status).toHaveBeenCalledWith(500);
+    expect(logged()).not.toContain(PHONE);
+    expect(logged()).toContain('P2010');
+    expect(logged()).toContain('model=User');
+    expect(logged()).toContain('target=phone');
+  });
+
+  it('P2002 (mã an toàn) giữ message gốc để gỡ lỗi, trả 409', () => {
+    const { host, res } = makeHost({ method: 'POST', originalUrl: '/api/x' });
+    const err = new Prisma.PrismaClientKnownRequestError('Unique constraint failed on the fields: (`phone`)', { code: 'P2002', clientVersion: 'test' });
+    new PrismaExceptionFilter().catch(err, host);
+    expect(res.status).toHaveBeenCalledWith(409);
+    expect(logged()).toContain('Unique constraint failed on the fields');
+  });
+});

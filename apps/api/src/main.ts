@@ -2,6 +2,7 @@ import 'reflect-metadata';
 import { Logger } from '@nestjs/common';
 import { AppModule } from './app.module';
 import { bootstrap } from './bootstrap';
+import { describeRejection } from './common/prisma-log-safe';
 import { captureServerError, initSentry } from './config/sentry';
 
 // Trước khi Nest được dựng (AppModule đã import xong nhưng NestFactory.create chưa chạy): SDK vá http/pg lúc này.
@@ -14,7 +15,7 @@ initSentry();
 // rơi sót ở nơi khác. Lỗi khởi động không đi qua đây: bootstrap tự thoát mã 1.
 process.on('unhandledRejection', (reason) => {
   captureServerError(reason);
-  new Logger('UnhandledRejection').error(`Unhandled rejection: ${reason instanceof Error ? reason.stack ?? reason.message : reason}`);
+  new Logger('UnhandledRejection').error(`Unhandled rejection: ${describeRejection(reason)}`);
 });
 
 void bootstrap(AppModule, { port: Number(process.env.PORT ?? 3001) });

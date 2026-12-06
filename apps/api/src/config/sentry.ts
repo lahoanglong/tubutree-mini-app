@@ -2,6 +2,7 @@ import * as Sentry from '@sentry/node';
 import type { ErrorEvent } from '@sentry/node';
 import { HttpException } from '@nestjs/common';
 import { redactUrl } from '../common/filters/redact-url';
+import { isPrismaError } from '../common/prisma-log-safe';
 
 /** Phần SDK mà module này dùng: test truyền bản giả, chạy thật dùng `@sentry/node`. */
 export type SentrySdk = Pick<typeof Sentry, 'init' | 'captureException' | 'getDefaultIntegrations'>;
@@ -75,6 +76,8 @@ export function initSentry(env: Record<string, string | undefined> = process.env
 /** Gửi lỗi phía server; 4xx (HttpException dưới 500) là lỗi của khách, không báo. Không làm gì khi Sentry tắt. */
 export function captureServerError(err: unknown, sdk: SentrySdk = Sentry): void {
   if (!on) return;
+  // Message lỗi Prisma mang giá trị cột (SĐT, địa chỉ): luôn đi đường đã lọc, kể cả khi lỗi lọt tới unhandledRejection.
+  if (isPrismaError(err)) return capturePrismaError(err, 'unhandled', sdk);
   if (err instanceof HttpException && err.getStatus() < 500) return;
   // http-errors của body-parser/raw-body (413, 415, 400 request aborted) mang statusCode/status và expose=true, không phải HttpException.
   // AxiosError cũng có .status (của phản hồi từ bên thứ ba) nhưng khi không bắt thì khách nhận 500, nên không được bỏ qua.

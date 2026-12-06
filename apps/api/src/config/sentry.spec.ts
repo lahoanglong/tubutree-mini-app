@@ -1,5 +1,6 @@
 import type { ErrorEvent } from '@sentry/node';
 import { HttpException, HttpStatus } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
 import { captureServerError, capturePrismaError, initSentry, isSentryOn, resetSentryForTest, scrubEvent, type SentrySdk } from './sentry';
 
 function fakeSdk(): jest.Mocked<SentrySdk> {
@@ -55,6 +56,17 @@ describe('captureServerError', () => {
     initSentry({ SENTRY_DSN: 'https://k@o.example.com/1' }, sdk);
     return sdk;
   };
+
+  it('lỗi Prisma lọt tới đây (unhandledRejection): chỉ gửi bản đã lọc, message thô có SĐT không rời máy', () => {
+    const sdk = on();
+    const err = new Prisma.PrismaClientKnownRequestError('Key (phone)=(0912345678) already exists', { code: 'P2010', clientVersion: 'test', meta: { modelName: 'User' } });
+    captureServerError(err, sdk);
+    expect(sdk.captureException).toHaveBeenCalledTimes(1);
+    const sent = sdk.captureException.mock.calls[0]![0] as Error;
+    expect(sent).not.toBe(err);
+    expect(sent.message).not.toContain('0912345678');
+    expect(sent.message).toContain('P2010');
+  });
 
   it('lỗi thường và HttpException 5xx được gửi', () => {
     const sdk = on();
