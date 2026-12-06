@@ -1,4 +1,5 @@
 import { BadRequestException, ConflictException, Injectable, Logger, NotFoundException, Optional } from '@nestjs/common';
+import { maskVnPhonesInText } from '../../common/mask-pii';
 import { assertBankRefUnusedByOrder } from '../../common/bank-ref';
 import { formatPoints } from '../../common/format-points';
 import type { Order, Prisma } from '@prisma/client';
@@ -546,7 +547,8 @@ export class OrderStatusService {
       }
       const reason = opts.customerReason?.trim();
       notifyData.refund_note =
-        (reason ? ` Lý do: ${reason.replace(/[.\s]+$/, '')}.` : '') +
+        // Lý do do admin gõ: che SĐT ngay chỗ dựng (không chỉ dựa vào lớp che chung của NotificationsService, vì refund_note không thuộc biến chữ tự do).
+        (reason ? ` Lý do: ${maskVnPhonesInText(reason.replace(/[.\s]+$/, ''))}.` : '') +
         refundNote(r?.refund ?? null, null, (r?.pointsRefunded ?? 0) + standardPointsBack) +
         // Đơn trả trước bị giữ tiền chờ Kế toán: khách đã trả tiền nên không để im, nhưng chưa được nói "đã hoàn".
         ((r?.withheldRefund ?? 0) > 0 ? withheldRefundNote(order) : '') +
