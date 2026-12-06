@@ -3214,6 +3214,21 @@ model GameSpin {
   @@map("game_spins")
 }
 
+/// Khoá chống gửi trùng của các thao tác game tốn điểm/nước (spin, streak-freeze/buy): Idempotency-Key TUỲ CHỌN. Cùng (userId, action, key) gửi lại
+/// trả đúng `result` đã lưu, không trừ thêm. Ghi trong CÙNG transaction với lần trừ nên không có khoá mồ côi.
+model GameActionKey {
+  id        String   @id @default(cuid())
+  userId    String
+  action    String
+  key       String
+  result    Json
+  createdAt DateTime @default(now())
+
+  @@unique([userId, action, key])
+  @@index([createdAt])
+  @@map("game_action_keys")
+}
+
 model GameQuiz {
   id          String  @id
   question    String

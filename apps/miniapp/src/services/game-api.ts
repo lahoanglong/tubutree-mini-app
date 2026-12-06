@@ -1,4 +1,5 @@
 import type { CheckInResult } from '@tubutree/app-core/api/loyalty';
+import { newIdempotencyKey } from '../utils/idempotency';
 import { api } from './api';
 
 export interface GameProfile {
@@ -105,11 +106,12 @@ export interface ClaimMissionResult {
 export const getGameProfile = () => api.get<GameProfile>('/game/profile').then((r) => r.data);
 export const checkIn = () => api.post<CheckInResult>('/me/daily-check-in').then((r) => r.data);
 export const collectDew = () => api.post<DewResult>('/game/dew/collect').then((r) => r.data);
+// Mỗi lần bấm một Idempotency-Key mới, tạo TRONG lần gọi: bấm đúp hay tự thử lại sau timeout trong cùng lần gọi gửi đúng khoá đó nên máy chủ không trừ lần hai.
 export const buyStreakFreeze = () =>
-  api.post<StreakFreezeResult>('/game/streak-freeze/buy').then((r) => r.data);
+  api.post<StreakFreezeResult>('/game/streak-freeze/buy', undefined, { headers: { 'Idempotency-Key': newIdempotencyKey() } }).then((r) => r.data);
 export const repairStreak = () =>
   api.post<StreakRepairResult>('/game/streak/repair').then((r) => r.data);
-export const spin = () => api.post<SpinResult>('/game/spin').then((r) => r.data);
+export const spin = () => api.post<SpinResult>('/game/spin', undefined, { headers: { 'Idempotency-Key': newIdempotencyKey() } }).then((r) => r.data);
 export const getTodayQuiz = () => api.get<QuizItem[]>('/game/quiz/today').then((r) => r.data);
 export const answerQuiz = (id: string, choice: number) =>
   api.post<AnswerResult>(`/game/quiz/${id}/answer`, { choice }).then((r) => r.data);

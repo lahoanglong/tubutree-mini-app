@@ -354,6 +354,111 @@ describe('GameEconomyService.buyStreakFreeze', () => {
   });
 });
 
+describe('GameEconomyService.buyStreakFreeze: Idempotency-Key tuỳ chọn (T-SPIN-IDEMPOTENCY)', () => {
+  const KEY = 'freeze-key-0001';
+  // DB giả có trạng thái: trừ 💧 nguyên tử theo số dư thật, bảng khoá theo (userId, action, key); $transaction chạy callback với chính DB giả.
+  function freezeDb(seeds = 500) {
+    const st = { totalSeeds: seeds, streakFreezes: 0 };
+    const keys = new Map<string, unknown>();
+    const db: Record<string, unknown> = {
+      gameProfile: {
+        findUnique: jest.fn(async () => ({ userId: 'u1', totalSeeds: st.totalSeeds, streakFreezes: st.streakFreezes, ecoImpact: {} })),
+        create: jest.fn(),
+        updateMany: jest.fn(async ({ where, data }: { where: { totalSeeds: { gte: number } }; data: { totalSeeds: { decrement: number }; streakFreezes: { increment: number } } }) => {
+          if (st.totalSeeds < where.totalSeeds.gte) return { count: 0 };
+          st.totalSeeds -= data.totalSeeds.decrement;
+          st.streakFreezes += data.streakFreezes.increment;
+          return { count: 1 };
+        }),
+      },
+      gameActionKey: {
+        findUnique: jest.fn(async ({ where }: { where: { userId_action_key: { userId: string; action: string; key: string } } }) => {
+          const k = where.userId_action_key;
+          const hit = keys.get(`${k.userId}|${k.action}|${k.key}`);
+          return hit === undefined ? null : { result: hit };
+        }),
+        create: jest.fn(async ({ data }: { data: { userId: string; action: string; key: string; result: unknown } }) => {
+          keys.set(`${data.userId}|${data.action}|${data.key}`, data.result);
+          return data;
+        }),
+      },
+      $executeRaw: jest.fn().mockResolvedValue(0),
+    };
+    // Khoá advisory giả: lượt nào gọi $executeRaw (pg_advisory_xact_lock) thì các lượt sau đợi tới khi giao dịch đó kết thúc, như khoá thật.
+    let chain: Promise<void> = Promise.resolve();
+    db.$transaction = jest.fn(async (cb: (t: unknown) => unknown) => {
+      let release!: () => void;
+      const mine = new Promise<void>((r) => (release = r));
+      const tx = {
+        ...db,
+        $executeRaw: async () => {
+          const prev = chain;
+          chain = prev.then(() => mine);
+          await prev;
+          return 0;
+        },
+      };
+      try {
+        return await cb(tx);
+      } finally {
+        release();
+      }
+    });
+    return { db: db as unknown as PrismaService, st, keys };
+  }
+  const svcOf = (db: PrismaService) => new GameEconomyService(db, cfg({ 'game.streak_freeze_cost': 80 }), sp(), analytics);
+
+  it('cùng khoá gửi hai lần: chỉ trừ 💧 và cộng vé MỘT lần, lần hai trả đúng kết quả lần đầu', async () => {
+    const { db, st } = freezeDb(500);
+    const svc = svcOf(db);
+    const first = await svc.buyStreakFreeze('u1', KEY);
+    const again = await svc.buyStreakFreeze('u1', KEY);
+    expect(again).toEqual(first);
+    expect(st).toEqual({ totalSeeds: 420, streakFreezes: 1 });
+  });
+
+  it('hai lượt SONG SONG cùng khoá: một lần trừ (khoá advisory theo người chơi xếp hàng, lượt sau thấy khoá của lượt trước)', async () => {
+    const { db, st } = freezeDb(500);
+    const svc = svcOf(db);
+    // DB giả chạy tuần tự trong cùng tick; ép thứ tự "lượt 2 đọc sau lượt 1 ghi" bằng chuỗi Promise như khoá thật.
+    const [a, b] = await Promise.all([svc.buyStreakFreeze('u1', KEY), svc.buyStreakFreeze('u1', KEY)]);
+    expect(a).toEqual(b);
+    expect(st.streakFreezes).toBe(1);
+    expect(st.totalSeeds).toBe(420);
+  });
+
+  it('khác khoá: hai vé, hai lần trừ', async () => {
+    const { db, st } = freezeDb(500);
+    const svc = svcOf(db);
+    await svc.buyStreakFreeze('u1', 'freeze-key-AAAA');
+    await svc.buyStreakFreeze('u1', 'freeze-key-BBBB');
+    expect(st).toEqual({ totalSeeds: 340, streakFreezes: 2 });
+  });
+
+  it('không gửi khoá: hành vi cũ (không đụng bảng khoá, không mở giao dịch)', async () => {
+    const { db, st } = freezeDb(500);
+    await svcOf(db).buyStreakFreeze('u1');
+    expect(st.streakFreezes).toBe(1);
+    expect((db as unknown as { gameActionKey: { findUnique: jest.Mock } }).gameActionKey.findUnique).not.toHaveBeenCalled();
+    expect((db as unknown as { $transaction: jest.Mock }).$transaction).not.toHaveBeenCalled();
+  });
+
+  it('không đủ 💧 với khoá: 400 và KHÔNG ghi khoá (nạp thêm rồi thử lại cùng khoá vẫn mua được)', async () => {
+    const { db, st, keys } = freezeDb(10);
+    const svc = svcOf(db);
+    await expect(svc.buyStreakFreeze('u1', KEY)).rejects.toBeInstanceOf(BadRequestException);
+    expect(keys.size).toBe(0);
+    st.totalSeeds = 200;
+    await expect(svc.buyStreakFreeze('u1', KEY)).resolves.toMatchObject({ streakFreezes: 1 });
+  });
+
+  it('khoá sai dạng: 400 trước mọi thao tác', async () => {
+    const { db, st } = freezeDb(500);
+    await expect(svcOf(db).buyStreakFreeze('u1', 'ngan')).rejects.toBeInstanceOf(BadRequestException);
+    expect(st.streakFreezes).toBe(0);
+  });
+});
+
 /**
  * DB giả có ngữ nghĩa thật của các điều kiện ghi mà checkIn dựa vào (lastCheckInAt null hoặc trước hôm nay, streakDays,
  * streakFreezes, brokenStreakAt, totalSeeds > cap) và của increment, để kiểm nhịp người mới mà không cần Postgres.

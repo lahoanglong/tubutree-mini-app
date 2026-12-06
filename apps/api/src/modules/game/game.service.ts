@@ -82,6 +82,11 @@ function referralNeeds(missions: { code: string; kind?: string | null; startsAt:
   return { rows: invite.some((m) => m.startsAt), total: invite.some((m) => !m.startsAt) };
 }
 
+/** Phản hồi của một lượt quay (cũng là nội dung khoá chống trùng lưu lại). */
+export interface SpinOutcome {
+  prize: { id: string; name: string; rewardType: string; value: number | null; coupon?: { code: string; minOrder: number; expiresAt: Date | string } };
+}
+
 @Injectable()
 export class GameService {
   private readonly logger = new Logger(GameService.name);
@@ -200,7 +205,9 @@ export class GameService {
    * (số dư − lockedOrderPoints, cùng luật checkout/đổi voucher/góp quỹ): điểm đơn vừa giao còn trong hạn đổi/trả mà
    * bị quay hết thì trả đơn không thu hồi được (thu hồi không làm số dư âm), khách giữ điểm của đơn đã trả.
    */
-  async spin(userId: string) {
+  async spin(userId: string, idempotencyKey?: string) {
+    // Idempotency-Key TUỲ CHỌN: không gửi thì giữ hành vi cũ; gửi lại cùng khoá trả đúng lượt cũ, không trừ thêm, không quay thêm.
+    const key = parseTreeBuyKey(idempotencyKey);
     if (!this.loyalty) throw new Error('GameService.spin cần LoyaltyService để đọc điểm đang khoá');
     const loyalty = this.loyalty;
     const cost = await this.config.get<number>('game.spin_buy_cost_points', 10_000);
@@ -227,6 +234,11 @@ export class GameService {
       // user rồi mới tới sổ): trả hàng song song xếp hàng ở đây thay vì chen giữa lúc đã đọc "dùng được" và lúc trừ.
       const [bal] = await tx.$queryRaw<{ pointsBalance: number; pointsMarketplaceBalance: number }[]>`
         SELECT "pointsBalance", "pointsMarketplaceBalance" FROM "users" WHERE "id" = ${userId} FOR UPDATE`;
+      // Đã giữ khoá dòng user: lượt song song cùng khoá xếp hàng ở đây rồi thấy kết quả của lượt đầu.
+      if (key) {
+        const prior = await tx.gameActionKey.findUnique({ where: { userId_action_key: { userId, action: 'spin', key } }, select: { result: true } });
+        if (prior) return prior.result as unknown as SpinOutcome;
+      }
       const lock = await loyalty.lockedOrderPoints(userId, new Date(), tx, windowDays);
       if (Math.max(0, (bal?.pointsBalance ?? 0) - lock.locked) < cost) {
         // Điểm sàn (W42) không quay thưởng được: khách thấy tổng đủ mà bị từ chối thì câu báo nói rõ.
@@ -300,9 +312,14 @@ export class GameService {
         props: { action: 'spin', prizeId: prize.id, rewardType: prize.rewardType, rewardRefId },
       });
 
-      return {
+      const outcome: SpinOutcome = {
         prize: { id: prize.id, name: prize.name, rewardType: prize.rewardType, value: prize.value, ...(coupon ? { coupon } : {}) },
       };
+      // Ghi khoá cùng giao dịch với lần trừ điểm: lưu đúng phản hồi (dạng JSON, hạn mã thành chuỗi ISO như lúc gửi HTTP).
+      if (key) {
+        await tx.gameActionKey.create({ data: { userId, action: 'spin', key, result: JSON.parse(JSON.stringify(outcome)) } });
+      }
+      return outcome;
     });
   }
 
