@@ -114,9 +114,41 @@ describe('latestCancellations — lý do huỷ và lúc nhả kho', () => {
       { orderId: 'o2', createdAt: new Date('2026-11-19T02:00:00Z'), note: 'Khách đổi ý', actorType: 'CUSTOMER', fromStatus: 'PENDING_PAYMENT' },
     ]);
     const m = await latestCancellations({ orderStatusHistory: { findMany } } as never, ['o1', 'o2']);
-    expect(findMany.mock.calls[0][0].where).toEqual({ orderId: { in: ['o1', 'o2'] }, toStatus: 'CANCELLED' });
+    expect(findMany.mock.calls[0][0].where).toEqual({ orderId: { in: ['o1', 'o2'] }, toStatus: 'CANCELLED', fromStatus: { not: 'CANCELLED' } });
     expect(m.get('o1')).toEqual({ at: '2026-11-19T03:00:00.000Z', note: 'Tự huỷ: quá 24 giờ chưa thanh toán', actorType: 'SYSTEM', overdue: true });
     expect(m.get('o2')?.overdue).toBe(false);
+  });
+
+  const t1 = new Date('2026-11-19T03:00:00Z');
+  const t2 = new Date('2026-11-20T09:00:00Z');
+  const sysNote = 'Tự huỷ: quá 24 giờ chưa thanh toán';
+  const run = (rows: unknown[], ids: string[] = ['o1']) =>
+    latestCancellations({ orderStatusHistory: { findMany: jest.fn().mockResolvedValue(rows) } } as never, ids);
+
+  it('bỏ dòng ghi chú CANCELLED → CANCELLED ("Đã xử lý" của admin mới hơn): vẫn lấy lần tự huỷ quá hạn thật', async () => {
+    const m = await run([
+      { orderId: 'o1', createdAt: t2, note: 'Đã xử lý', actorType: 'ADMIN', fromStatus: 'CANCELLED' },
+      { orderId: 'o1', createdAt: t1, note: sysNote, actorType: 'SYSTEM', fromStatus: 'PENDING_PAYMENT' },
+    ]);
+    expect(m.get('o1')).toEqual({ at: t1.toISOString(), note: sysNote, actorType: 'SYSTEM', overdue: true });
+  });
+
+  it('đơn chỉ có dòng ghi chú CANCELLED → CANCELLED (dữ liệu cũ, không có dòng huỷ thật): không vào Map, không lấy chữ ghi chú làm lý do', async () => {
+    const m = await run([{ orderId: 'o1', createdAt: t2, note: 'Đã xử lý', actorType: 'ADMIN', fromStatus: 'CANCELLED' }]);
+    expect(m.has('o1')).toBe(false);
+    expect(m.size).toBe(0);
+  });
+
+  it('khách tự huỷ không bị ảnh hưởng; dòng ghi chú của đơn khác không chen vào', async () => {
+    const m = await run(
+      [
+        { orderId: 'o2', createdAt: t2, note: 'Đã xử lý', actorType: 'ADMIN', fromStatus: 'CANCELLED' },
+        { orderId: 'o1', createdAt: t1, note: 'Khách đổi ý', actorType: 'CUSTOMER', fromStatus: 'PENDING_PAYMENT' },
+      ],
+      ['o1', 'o2'],
+    );
+    expect(m.get('o1')).toEqual({ at: t1.toISOString(), note: 'Khách đổi ý', actorType: 'CUSTOMER', overdue: false });
+    expect(m.has('o2')).toBe(false);
   });
 
   it('không có đơn huỷ trong trang thì không hỏi DB', async () => {
@@ -190,6 +222,15 @@ describe('AdminService.listOrders — dòng đơn cho màn vận hành', () => {
     expect(o2!.guestSource).toBeNull();
     expect(o2!.paymentDeadline).toBeNull();
     expect(o2!.cancellation).toEqual({ at: '2026-11-19T01:00:00.000Z', note: 'Tự huỷ: quá 24 giờ chưa thanh toán, gọi 0912345678', actorType: 'SYSTEM', overdue: true });
+  });
+
+  it('đơn huỷ chỉ có dòng ghi chú CANCELLED → CANCELLED: cancellation = null, danh sách không lỗi', async () => {
+    const prisma = prismaFor();
+    prisma.orderStatusHistory.findMany.mockResolvedValue([
+      { orderId: 'o2', createdAt: new Date('2026-11-20T01:00:00Z'), note: 'Đã xử lý', actorType: 'ADMIN', fromStatus: 'CANCELLED' },
+    ]);
+    const data = ((await mkAdmin(prisma).listOrders(1, 20, undefined, undefined, undefined, undefined, undefined, undefined, undefined, ADMIN as never)) as unknown as { data: Row[] }).data;
+    expect(data[1]!.cancellation).toBeNull();
   });
 
   it('Kế toán (bị che SĐT): SĐT vãng lai và SĐT trong lý do huỷ đều bị che', async () => {
