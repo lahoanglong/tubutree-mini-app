@@ -697,6 +697,7 @@ export class AdminService {
           ecoTags: true,
           awaitingApproval: true,
           approvedAt: true,
+          photoQueuedAt: true,
           photoRewardPoints: true,
           shopReplyText: true,
           shopReplyAt: true,

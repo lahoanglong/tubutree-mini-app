@@ -323,7 +323,7 @@ describe('ReviewsService.approve', () => {
     prisma.review.findUnique
       .mockResolvedValueOnce({ id: 'r1', productId: 'p1', awaitingApproval: true })
       .mockResolvedValueOnce({ userId: 'u1', productId: 'p1', orderId: 'o1' });
-    await expect(svc(prisma).setVisibility('r1', true, KEY)).resolves.toEqual({ ok: true, isVisible: true });
+    await expect(svc(prisma).setVisibility('r1', true, KEY)).resolves.toEqual({ ok: true, isVisible: true, alreadyApproved: false, rewardPoints: 100, rewardSkipped: null });
     expect(prisma.pointsTransaction.create).toHaveBeenCalledTimes(1);
     const blind = makePrisma();
     blind.review.findUnique.mockResolvedValue({ id: 'r1', productId: 'p1', awaitingApproval: true });
@@ -369,7 +369,7 @@ describe('ReviewsService.approve', () => {
 
     it('(a) chưa có approvedAt → đi qua approve: ghi approvedAt, thưởng đúng một dòng sổ REVIEW_PHOTO', async () => {
       const prisma = reshow(hiddenInQueue(), lockedRow());
-      await expect(svc(prisma).setVisibility('r1', true, KEY)).resolves.toEqual({ ok: true, isVisible: true });
+      await expect(svc(prisma).setVisibility('r1', true, KEY)).resolves.toEqual({ ok: true, isVisible: true, alreadyApproved: false, rewardPoints: 100, rewardSkipped: null });
       expect(prisma.review.update).toHaveBeenCalledWith({
         where: { id: 'r1' },
         data: { isVisible: true, awaitingApproval: false, approvedAt: expect.any(Date), pointsEarned: { increment: 100 }, photoRewardPoints: 100 },
@@ -379,6 +379,25 @@ describe('ReviewsService.approve', () => {
         data: { userId: 'u1', delta: 100, reason: 'REVIEW_PHOTO:li1', refType: 'REVIEW', refId: 'r1', expiresAt: EXPIRES },
       });
       expect(prisma.user.update).toHaveBeenCalledTimes(1);
+    });
+
+    it('(a) duyệt qua hiện lại mà không đủ điều kiện thưởng → trả nguyên lý do approve (rewardSkipped), vẫn hiện, không ghi sổ', async () => {
+      const capped = reshow(hiddenInQueue(), lockedRow());
+      capped.review.count.mockResolvedValue(3);
+      await expect(svc(capped).setVisibility('r1', true, KEY)).resolves.toEqual({
+        ok: true,
+        isVisible: true,
+        alreadyApproved: false,
+        rewardPoints: 0,
+        rewardSkipped: 'DAILY_CAP',
+      });
+      expect(capped.review.update).toHaveBeenCalledWith({ where: { id: 'r1' }, data: { isVisible: true, awaitingApproval: false, approvedAt: expect.any(Date) } });
+      expect(capped.pointsTransaction.create).not.toHaveBeenCalled();
+      const zero = reshow(hiddenInQueue(), lockedRow());
+      await expect(svc(zero, configOf({ 'reviews.green_corner_enabled': true, 'reviews.photo_reward_points': 0 })).setVisibility('r1', true, KEY)).resolves.toMatchObject({
+        rewardPoints: 0,
+        rewardSkipped: 'ZERO',
+      });
     });
 
     it('(a) không có dấu ảnh → 409, không hiện, không thưởng; dấu ảnh lệch → 409', async () => {
@@ -419,8 +438,8 @@ describe('ReviewsService.approve', () => {
 
     it('(e) hai lần hiện lại cùng đọc dòng cũ (approvedAt null): lần sau thấy đã duyệt, tổng thưởng đúng một lần', async () => {
       const prisma = reshow(hiddenInQueue(), lockedRow(), lockedRow({ isVisible: true, approvedAt: new Date(), pointsEarned: 100, photoRewardPoints: 100 }));
-      await svc(prisma).setVisibility('r1', true, KEY);
-      await svc(prisma).setVisibility('r1', true, KEY);
+      await expect(svc(prisma).setVisibility('r1', true, KEY)).resolves.toMatchObject({ alreadyApproved: false, rewardPoints: 100 });
+      await expect(svc(prisma).setVisibility('r1', true, KEY)).resolves.toEqual({ ok: true, isVisible: true, alreadyApproved: true, rewardPoints: 0, rewardSkipped: null });
       expect(prisma.pointsTransaction.create).toHaveBeenCalledTimes(1);
       expect(prisma.user.update).toHaveBeenCalledTimes(1);
       expect(prisma.review.update).toHaveBeenCalledTimes(1);

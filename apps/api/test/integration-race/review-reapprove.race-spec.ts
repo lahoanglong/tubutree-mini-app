@@ -85,7 +85,7 @@ describe('Review: hiện lại đánh giá ảnh chưa duyệt đi qua approve, 
   it('(a) hiện lại đánh giá ảnh đã qua hàng chờ mà chưa duyệt → ghi approvedAt, thưởng một lần', async () => {
     const { u, review, key } = await hiddenInQueue();
 
-    await expect(reviews.setVisibility(review.id, true, key)).resolves.toEqual({ ok: true, isVisible: true });
+    await expect(reviews.setVisibility(review.id, true, key)).resolves.toEqual({ ok: true, isVisible: true, alreadyApproved: false, rewardPoints: REWARD, rewardSkipped: null });
 
     const { balance, txs, row } = await state(u.id, review.id);
     expect(row.isVisible).toBe(true);

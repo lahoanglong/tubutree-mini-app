@@ -60,6 +60,9 @@ const SKIP_TEXT: Record<NonNullable<ApproveReviewResult['rewardSkipped']>, strin
   ZERO: 'cấu hình thưởng đang là 0 điểm',
 };
 
+/** Hiện lại một đánh giá chờ duyệt hay chưa duyệt là duyệt nó (đi qua approve ở máy chủ), nên hộp Ẩn và hộp Hiện lại nói cùng một câu. */
+const REAPPROVE_NOTE = 'Hiện lại = Duyệt: lên Trang chủ, cộng Điểm Xanh nếu đủ điều kiện.';
+
 /** Câu báo sau khi duyệt: admin trả lời khách được vì sao có hay không có điểm. */
 export function approveResultText(who: string, res: ApproveReviewResult): string {
   if (res.alreadyApproved) return `Đánh giá của ${who} đã được duyệt trước đó, không đổi gì.`;
@@ -220,7 +223,10 @@ function ReviewRow({ review: r, onNotice, selection }: { review: AdminReview; on
   const mut = useMutation({
     mutationFn: (isVisible: boolean) => setReviewVisibility(r.id, isVisible, r.mediaKey),
     onMutate: () => onNotice(null),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['admin-reviews'] }),
+    onSuccess: (res) => {
+      if ('rewardPoints' in res) onNotice(approveResultText(who, res));
+      return qc.invalidateQueries({ queryKey: ['admin-reviews'] });
+    },
     onSettled: () => {
       inFlight.current = false;
     },
@@ -263,6 +269,7 @@ function ReviewRow({ review: r, onNotice, selection }: { review: AdminReview; on
   });
   const busy = mut.isPending || approve.isPending || removeImg.isPending || restoreImg.isPending;
   const pending = r.awaitingApproval === true;
+  const queuedNotApproved = r.photoQueuedAt != null && !r.approvedAt && (r.images.length > 0 || r.videoUrl != null);
   const removed = r.removedImages ?? [];
   const canRemoveImage = (r.imageKeys?.length ?? 0) === r.images.length;
   const runRemove = async (index: number) => {
@@ -317,7 +324,7 @@ function ReviewRow({ review: r, onNotice, selection }: { review: AdminReview; on
         ? {
             title: 'Ẩn đánh giá',
             message: pending
-              ? `Ẩn ${subject}?\n\nĐánh giá rời hàng chờ, ảnh không hiện công khai và khách không được cộng Điểm Xanh. Bạn có thể hiện lại sau.`
+              ? `Ẩn ${subject}?\n\nĐánh giá rời hàng chờ và ảnh không hiện công khai. Khách chưa được cộng Điểm Xanh lúc này.\n\nLưu ý: ${REAPPROVE_NOTE}`
               : `Ẩn ${subject}?\n\nĐánh giá sẽ biến mất khỏi trang sản phẩm và không còn tính vào điểm sao. Bạn có thể hiện lại sau.`,
             confirmLabel: 'Ẩn đánh giá',
             cancelLabel: 'Giữ nguyên',
@@ -325,7 +332,9 @@ function ReviewRow({ review: r, onNotice, selection }: { review: AdminReview; on
           }
         : {
             title: 'Hiện lại đánh giá',
-            message: `Hiện lại ${subject}?\n\nĐánh giá sẽ hiện công khai và tính vào điểm sao của sản phẩm.`,
+            message: queuedNotApproved
+              ? `Hiện lại ${subject}?\n\n${REAPPROVE_NOTE}`
+              : `Hiện lại ${subject}?\n\nĐánh giá sẽ hiện công khai và tính vào điểm sao của sản phẩm.`,
             confirmLabel: 'Hiện lại',
           },
     );
