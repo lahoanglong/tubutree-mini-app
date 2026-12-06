@@ -1,4 +1,5 @@
 import type { Logger } from '@nestjs/common';
+import { safeErrorText } from '../../common/prisma-log-safe';
 import type { CustomerRefundKind, CustomerRefundStatus, Order, Prisma, PrismaClient } from '@prisma/client';
 import { assertBankRefUnusedByOrder, noteHasBankRef } from '../../common/bank-ref';
 import { notifyAdmins } from '../../common/notify-admins';
@@ -209,7 +210,7 @@ export async function announceDeletedAccountRefund(
         message: opsAlertSlot(`tài khoản đã xoá, chờ khách liên hệ CSKH để chuyển khoản ${amount}`, OPS_WHERE.refunds),
       }),
     },
-  ).catch((err) => ctx.logger.warn(`Không báo được admin khoản hoàn đơn ${refund.orderCode}: ${err instanceof Error ? err.message : err}`));
+  ).catch((err) => ctx.logger.warn(`Không báo được admin khoản hoàn đơn ${refund.orderCode}: ${safeErrorText(err)}`));
 }
 
 /**
@@ -272,7 +273,7 @@ export async function announceBankRefund(
         ),
       }),
     },
-  ).catch((err) => ctx.logger.warn(`Không báo được admin khoản hoàn đơn ${refund.orderCode}: ${err instanceof Error ? err.message : err}`));
+  ).catch((err) => ctx.logger.warn(`Không báo được admin khoản hoàn đơn ${refund.orderCode}: ${safeErrorText(err)}`));
 }
 
 type LateCtx = {
@@ -524,7 +525,7 @@ async function announceOverpayment(ctx: LateCtx, order: OverOrder, rawAmount: nu
         ),
       }),
     },
-  ).catch((err) => ctx.logger.warn(`Không báo được admin tiền trả dư đơn ${order.code}: ${err instanceof Error ? err.message : err}`));
+  ).catch((err) => ctx.logger.warn(`Không báo được admin tiền trả dư đơn ${order.code}: ${safeErrorText(err)}`));
 }
 
 async function announceUnverifiedOverpayment(ctx: LateCtx, order: OverOrder, rawAmount: number, reportedTotal: number) {
@@ -546,7 +547,7 @@ async function announceUnverifiedOverpayment(ctx: LateCtx, order: OverOrder, raw
         ),
       }),
     },
-  ).catch((err) => ctx.logger.warn(`Không báo được admin tiền trả dư đơn ${order.code}: ${err instanceof Error ? err.message : err}`));
+  ).catch((err) => ctx.logger.warn(`Không báo được admin tiền trả dư đơn ${order.code}: ${safeErrorText(err)}`));
 }
 
 export async function lockOrderRow(tx: Prisma.TransactionClient, orderId: string): Promise<void> {
@@ -602,7 +603,7 @@ async function announceLatePayment(ctx: LateCtx, order: LateOrder, rawAmount: nu
         ),
       }),
     },
-  ).catch((err) => ctx.logger.warn(`Không báo được admin tiền về muộn đơn ${order.code}: ${err instanceof Error ? err.message : err}`));
+  ).catch((err) => ctx.logger.warn(`Không báo được admin tiền về muộn đơn ${order.code}: ${safeErrorText(err)}`));
 }
 
 /** Ghi vào "Cần xử lý Pancake" (trùng lý do thì thôi — webhook gửi lại không báo lại) và báo admin lần đầu. */
@@ -618,5 +619,5 @@ export async function flagRefundAttention(
     { prisma: ctx.prisma, notifications: ctx.notifications, logger: ctx.logger },
     // Lý do đủ (cách đối soát từng bước) nằm ở ô "Cần xử lý Pancake" của đơn; tin chỉ mang câu đầu và chỗ xử lý.
     { template: OPS_REFUND_TEMPLATE, subject, data: () => ({ order_code: order.code, message: opsAlertSlot(reason, OPS_WHERE.pancakeQueue) }) },
-  ).catch((err) => ctx.logger.warn(`Không báo được admin tiền về muộn đơn ${order.code}: ${err instanceof Error ? err.message : err}`));
+  ).catch((err) => ctx.logger.warn(`Không báo được admin tiền về muộn đơn ${order.code}: ${safeErrorText(err)}`));
 }

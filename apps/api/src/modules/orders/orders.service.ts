@@ -1,4 +1,5 @@
 import { BadRequestException, ConflictException, Injectable, Logger, NotFoundException, Optional } from '@nestjs/common';
+import { safeErrorText } from '../../common/prisma-log-safe';
 import { InjectQueue } from '@nestjs/bullmq';
 import type { Queue } from 'bullmq';
 import { Prisma } from '@prisma/client';
@@ -677,14 +678,14 @@ export class OrdersService {
       return true;
     }).catch(async (err: unknown) => {
       // Pancake đã huỷ đơn ở bước trên mà tx này không huỷ được (vừa PAID/giao vận, hay lỗi DB): để lại dấu cho CSKH; lỗi trả khách giữ nguyên.
-      await this.orderStatus?.flagPancakeCancelDivergence(order.id, pancakeDecision, `khách bấm huỷ nhưng lần huỷ ở Tubu lỗi: ${err instanceof Error ? err.message : String(err)}`);
+      await this.orderStatus?.flagPancakeCancelDivergence(order.id, pancakeDecision, `khách bấm huỷ nhưng lần huỷ ở Tubu lỗi: ${safeErrorText(err)}`);
       throw err;
     });
     if (!won) {
       await this.orderStatus?.flagPancakeCancelDivergence(order.id, pancakeDecision, 'đơn đổi trạng thái trong lúc khách bấm huỷ');
       return this.detail(userId, code); // đã bị huỷ bởi request khác → không hoàn lần 2
     }
-    await this.wastePickupHooks?.onOrderCancelled(order.id).catch((err: unknown) => this.logger.error(`Hook thu kèm rác (huỷ) lỗi cho đơn ${code}: ${err instanceof Error ? err.message : err}`));
+    await this.wastePickupHooks?.onOrderCancelled(order.id).catch((err: unknown) => this.logger.error(`Hook thu kèm rác (huỷ) lỗi cho đơn ${code}: ${safeErrorText(err)}`));
     let swallowedFailure = (await this.orderStatus?.afterPancakeCancel(order.id, pancakeDecision)) === false;
     // reverseOrderPoints/reverseCommissionsForOrder idempotent (guard riêng + $transaction nội bộ) nên để ngoài tx được; khách tự huỷ
     // cũng phải thu hồi hoa hồng PENDING của CTV như admin/pancake. Đơn đã CANCELLED nên bấm huỷ lại thoát sớm ở đầu hàm: lỗi đảo ở
@@ -695,27 +696,27 @@ export class OrdersService {
       standardPointsBack = (await this.loyalty.reverseOrderPoints(order.id)) || 0;
     } catch (err) {
       reversalFailure ??= err;
-      this.logger.error(`Đảo điểm của đơn ${code} sau khi khách huỷ lỗi: ${err instanceof Error ? err.message : err}`);
+      this.logger.error(`Đảo điểm của đơn ${code} sau khi khách huỷ lỗi: ${safeErrorText(err)}`);
     }
     try {
       await this.affiliate.reverseCommissionsForOrder(order.id);
     } catch (err) {
       reversalFailure ??= err;
-      this.logger.error(`Thu hồi hoa hồng của đơn ${code} sau khi khách huỷ lỗi: ${err instanceof Error ? err.message : err}`);
+      this.logger.error(`Thu hồi hoa hồng của đơn ${code} sau khi khách huỷ lỗi: ${safeErrorText(err)}`);
     }
     const receivedBack = await refundReportedUnderpayment(
       { prisma: this.prisma, notifications: this.notifications, logger: this.logger },
       order.id,
     ).catch((err: unknown) => {
       swallowedFailure = true;
-      this.logger.error(`Chưa ghi được khoản hoàn số tiền khách chuyển thiếu của đơn ${code}: ${err instanceof Error ? err.message : err}`);
+      this.logger.error(`Chưa ghi được khoản hoàn số tiền khách chuyển thiếu của đơn ${code}: ${safeErrorText(err)}`);
       return 0;
     });
     // Đơn thu gom tái chế: huỷ luôn vận đơn Gomdon (job có retry). Best-effort — lỗi enqueue chỉ log,
     // cron GomdonReconcileService quét đơn CANCELLED còn vận đơn chưa huỷ và enqueue lại.
     if (order.hasRecyclingPickup && this.gomdonQueue) {
       await enqueueGomdonCancel(this.gomdonQueue, order.id).catch((err) =>
-        this.logger.error(`Enqueue huỷ vận đơn Gomdon lỗi cho đơn ${code}: ${err instanceof Error ? err.message : err}`),
+        this.logger.error(`Enqueue huỷ vận đơn Gomdon lỗi cho đơn ${code}: ${safeErrorText(err)}`),
       );
     }
     // Không để lỗi gửi thông báo (best-effort) làm 500 hoá cả response — đơn đã CANCELLED +

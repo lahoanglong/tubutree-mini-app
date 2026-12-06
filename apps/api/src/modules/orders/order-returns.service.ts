@@ -1,4 +1,5 @@
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, Logger, NotFoundException, Optional } from '@nestjs/common';
+import { safeErrorText } from '../../common/prisma-log-safe';
 import { Prisma, type Order, type OrderItem, type ReturnRequest, type ReturnRequestItem } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
 import { paginated, skipTake } from '../../common/pagination';
@@ -545,19 +546,19 @@ export class OrderReturnsService {
         await this.loyalty.reverseOrderPoints(order.id);
       } catch (err) {
         reversalFailure ??= err;
-        this.logger.error(`Đảo điểm của đơn ${order.code} sau khi duyệt trả cả đơn lỗi: ${err instanceof Error ? err.message : err}`);
+        this.logger.error(`Đảo điểm của đơn ${order.code} sau khi duyệt trả cả đơn lỗi: ${safeErrorText(err)}`);
       }
       try {
         await this.affiliate.reverseCommissionsForOrder(order.id);
       } catch (err) {
         reversalFailure ??= err;
-        this.logger.error(`Thu hồi hoa hồng của đơn ${order.code} sau khi duyệt trả cả đơn lỗi: ${err instanceof Error ? err.message : err}`);
+        this.logger.error(`Thu hồi hoa hồng của đơn ${order.code} sau khi duyệt trả cả đơn lỗi: ${safeErrorText(err)}`);
       }
       try {
         await this.gameWater?.reverseForOrder(order.id);
       } catch (err) {
         reversalFailure ??= err;
-        this.logger.error(`Đảo nước game của đơn ${order.code} sau khi duyệt trả cả đơn lỗi: ${err instanceof Error ? err.message : err}`);
+        this.logger.error(`Đảo nước game của đơn ${order.code} sau khi duyệt trả cả đơn lỗi: ${safeErrorText(err)}`);
       }
     } else {
       // Phần cắt của hoa hồng đã vào Ví đã trừ Ví CTV trong commit; kế toán cần biết khi khoản đó đã kê là thu nhập, Ví CTV âm hoặc phần không tự trừ được.
@@ -591,7 +592,7 @@ export class OrderReturnsService {
         shares.isFull ? ATTENTION_PARTIAL_RETURN_SETTLED : ATTENTION_PARTIAL_RETURN_APPROVED_ON_TUBU,
       );
     } catch (err) {
-      this.logger.error(`Không thay được lời "hoàn tay" của Pancake 15 trên đơn ${order.code}: ${err instanceof Error ? err.message : err}`);
+      this.logger.error(`Không thay được lời "hoàn tay" của Pancake 15 trên đơn ${order.code}: ${safeErrorText(err)}`);
     }
     await this.flagPancakeReturn(order, shares);
     // D4: hàng của đơn gian hàng tự giao trả về gian hàng — báo chủ gian hàng chờ nhận và xác nhận trong Cổng người bán.
@@ -739,7 +740,7 @@ export class OrderReturnsService {
       WHERE "id" = ${req.orderId}
         AND starts_with("pancakeAttention", ${ATTENTION_PARTIAL_RETURN_ACK})
         AND NOT EXISTS (SELECT 1 FROM "return_requests" rr WHERE rr."orderId" = ${req.orderId} AND rr."status" = 'APPROVED' AND rr."receivedAt" IS NULL)`.catch(
-      (err: unknown) => this.logger.error(`Không gỡ được việc chờ nhận hàng về của đơn ${req.orderId}: ${err instanceof Error ? err.message : err}`),
+      (err: unknown) => this.logger.error(`Không gỡ được việc chờ nhận hàng về của đơn ${req.orderId}: ${safeErrorText(err)}`),
     );
     const order = await this.prisma.order.findUnique({ where: { id: req.orderId }, select: { code: true } });
     this.logger.log(
@@ -867,7 +868,7 @@ export class OrderReturnsService {
         { template: PANCAKE_ALERT_TEMPLATE, subject: `trả hàng đơn ${order.code} trên Pancake`, data: () => ({ order_code: order.code, message: reason }) },
       );
     } catch (err) {
-      this.logger.error(`Không ghi được việc cần xử lý Pancake cho lần trả đơn ${order.code}: ${err instanceof Error ? err.message : err}`);
+      this.logger.error(`Không ghi được việc cần xử lý Pancake cho lần trả đơn ${order.code}: ${safeErrorText(err)}`);
     }
   }
 
