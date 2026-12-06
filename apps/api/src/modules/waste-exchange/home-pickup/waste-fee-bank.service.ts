@@ -154,10 +154,10 @@ export class WasteFeeBankService {
       if (req.shipFeeCashPaidAt !== null) {
         if (req.shipFeeBankRef && req.shipFeeBankRef.toLowerCase() === bankRef.toLowerCase()) {
           // "Muộn" = tiền về SAU khi phiếu đóng. Trả đúng hạn rồi phiếu đóng LOST (đường đóng không hoàn tiền) thì ALREADY_PAID, kế toán không hoàn.
-          // Phiếu đóng qua closeHomePickupRequest (mọi lý do trừ LOST) luôn thử hoàn Ví: RefundedVnd null + tài khoản ẩn danh = hoàn bị bỏ qua, tiền đang giữ, kể cả khi trả đúng hạn.
+          // Phiếu đóng qua closeHomePickupRequest (mọi lý do trừ LOST, kể cả closeReason null như khách huỷ / failAfterRejected / webhook Gomdon huỷ) luôn thử hoàn Ví: RefundedVnd null + tài khoản ẩn danh = hoàn bị bỏ qua, tiền đang giữ, kể cả khi trả đúng hạn.
           const closed = req.status === 'CANCELLED' || req.status === 'EXPIRED';
           const late = closed && (req.closedAt === null || req.shipFeeCashPaidAt >= req.closedAt);
-          const closedByRefundPath = closed && req.closeReason !== null && req.closeReason !== 'LOST' && req.closeReason !== 'LOST_AT_WAREHOUSE';
+          const closedByRefundPath = closed && req.closeReason !== 'LOST' && req.closeReason !== 'LOST_AT_WAREHOUSE';
           let lateOutcome: WasteFeeBankConfirmResultDTO['outcome'] = 'ALREADY_PAID';
           if (late || closedByRefundPath) {
             if (req.shipFeeCashRefundedVnd !== null) lateOutcome = late ? 'CREDITED_LATE_TO_WALLET' : 'ALREADY_PAID';
