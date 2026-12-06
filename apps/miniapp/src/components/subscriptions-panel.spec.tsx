@@ -1356,4 +1356,22 @@ describe('SubscriptionsPanel: sheet giữ chân bỏ kỳ theo "Lần kế" lúc
     fireEvent.click(inSheet('Bỏ qua kỳ này'));
     await waitFor(() => expect(mocks.skipSubscriptionCycle).toHaveBeenCalledWith('s1', SUB.nextRunAt));
   });
+
+  it('P-T2-503: làm mới nền hỏng sau khi đã có lịch (Tạm dừng → tải lại lỗi) thì thẻ lịch vẫn còn, lỗi báo nhẹ phía trên kèm Thử lại', async () => {
+    mocks.getSubscriptions.mockResolvedValueOnce([SUB]).mockRejectedValue(new Error('mạng'));
+    mocks.setSubscriptionStatus.mockResolvedValue({ ...SUB, status: 'PAUSED' });
+    renderPanel();
+    fireEvent.click(await screen.findByRole('button', { name: 'Tạm dừng' }));
+    await waitFor(() => expect(mocks.getSubscriptions).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(mocks.setSubscriptionStatus).toHaveBeenCalled());
+    await new Promise((r) => setTimeout(r, 20));
+    expect(screen.getByRole('button', { name: 'Tạm dừng' })).toBeTruthy();
+    expect(await screen.findByRole('button', { name: /Thử lại/ })).toBeTruthy();
+  });
+
+  it('P-T2-503: lần tải đầu hỏng (chưa có dữ liệu) vẫn hiện khung lỗi có nút Thử lại', async () => {
+    mocks.getSubscriptions.mockRejectedValue(new Error('mạng'));
+    renderPanel();
+    expect(await screen.findByRole('button', { name: /Thử lại/ })).toBeTruthy();
+  });
 });

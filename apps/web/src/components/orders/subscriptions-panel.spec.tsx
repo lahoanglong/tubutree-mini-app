@@ -295,6 +295,23 @@ describe('SubscriptionsPanel', () => {
     expect(document.body.textContent).toContain('Sửa gói định kỳ');
   });
 
+  it('P-T2-503: làm mới nền hỏng sau Tạm dừng thì thẻ lịch vẫn còn, lỗi báo nhẹ kèm Thử lại', async () => {
+    const c = await mount();
+    listFailsOnce = true;
+    click(btn('Tạm dừng', c));
+    await flush(10);
+    expect(sent('GET', '/me/subscriptions').length).toBeGreaterThanOrEqual(2);
+    expect(c.textContent).toContain('Nước xả vải Tubu');
+    expect(btn('Thử lại', c)).toBeTruthy();
+  });
+
+  it('P-T2-503: lần tải đầu hỏng (chưa có dữ liệu) vẫn là khung lỗi, không có thẻ', async () => {
+    listFailsOnce = true;
+    const c = await mount();
+    expect(c.textContent).not.toContain('Nước xả vải Tubu');
+    expect(btn('Thử lại', c)).toBeTruthy();
+  });
+
   it('"Tạm dừng" gọi POST /status PAUSED; "Tiếp tục" ở gói đang dừng gọi ACTIVE', async () => {
     const c = await mount();
     click(btn('Tạm dừng', c));

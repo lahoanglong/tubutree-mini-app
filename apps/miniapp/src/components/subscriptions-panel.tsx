@@ -173,12 +173,13 @@ export function SubscriptionsPanel({ showIntro = true }: { showIntro?: boolean }
       {suggestion && <SubscriptionSuggestionRow suggestion={suggestion} discountFraction={discountFraction} onAccept={setSubscribeTo} />}
       {subscribeTo && <SuggestedSubscribe suggestion={subscribeTo} onDone={() => setSubscribeTo(null)} />}
 
+      {authed && subsQ.isError && subsQ.data && <ErrorState variant="inline" message={getLoadErrorMessage(subsQ.error)} onRetry={() => subsQ.refetch()} />}
       {!authed || subsQ.isLoading ? (
         <>
           <LineItemSkeleton />
           <LineItemSkeleton />
         </>
-      ) : subsQ.isError ? (
+      ) : subsQ.isError && !subsQ.data ? (
         <ErrorState variant="inline" message={getLoadErrorMessage(subsQ.error)} onRetry={() => subsQ.refetch()} />
       ) : subs.length > 0 ? (
         subs.map((s) => (

@@ -203,12 +203,13 @@ export function SubscriptionsPanel() {
       {suggestion && <SubscriptionSuggestionRow suggestion={suggestion} discountFraction={discountFraction} onAccept={setSubscribeTo} />}
       {subscribeTo && <SuggestedSubscribe suggestion={subscribeTo} onDone={() => setSubscribeTo(null)} />}
 
+      {authed && subsQ.isError && subsQ.data && <ErrorState variant="inline" message={errText(subsQ.error)} onRetry={() => subsQ.refetch()} />}
       {!authed || subsQ.isLoading ? (
         <>
           <LineItemSkeleton />
           <LineItemSkeleton />
         </>
-      ) : subsQ.isError ? (
+      ) : subsQ.isError && !subsQ.data ? (
         <ErrorState variant="inline" message={errText(subsQ.error)} onRetry={() => subsQ.refetch()} />
       ) : subs.length > 0 ? (
         // Từ md hai cột: một gói đứng một mình không dãn hết khung rộng 1150px, thẻ vẫn vừa dòng chữ. Dưới md giữ một cột như Mini App.
