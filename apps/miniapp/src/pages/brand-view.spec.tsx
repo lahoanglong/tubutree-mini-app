@@ -50,7 +50,7 @@ vi.mock('../components/share-sheet', () => ({
 }));
 
 import { HttpError } from '../services/http';
-import { getErrorMessage } from '../services/api';
+import { getErrorMessage, getLoadErrorMessage } from '../services/api';
 import { LOCK_REFRESH_WAIT_MS } from '../utils/settle-within';
 import BrandViewPage from './brand-view';
 
@@ -76,6 +76,14 @@ function renderPage() {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
   return render(<QueryClientProvider client={qc}><BrandViewPage /></QueryClientProvider>);
 }
+
+/** Đã đăng nhập thì nút Theo dõi bỏ qua chạm cho tới khi trạng thái theo dõi về (không đoán chiều): chờ nó về trước khi chạm. */
+const followLoaded = async () => {
+  await waitFor(() => expect(mocks.getBrandFollowState).toHaveBeenCalled());
+  await act(async () => {
+    await new Promise((r) => setTimeout(r, 30));
+  });
+};
 
 describe('BrandViewPage — nội dung và hành vi giữ nguyên', () => {
   beforeEach(() => {
@@ -153,6 +161,7 @@ describe('BrandViewPage — nội dung và hành vi giữ nguyên', () => {
 
   it('Theo dõi gọi followBrand theo slug', async () => {
     renderPage();
+    await followLoaded();
     fireEvent.click(await screen.findByRole('button', { name: /Theo dõi/ }));
     await waitFor(() => expect(mocks.followBrand).toHaveBeenCalledWith('sachi'));
     expect(mocks.openSnackbar).toHaveBeenCalledWith(expect.objectContaining({ type: 'success', text: expect.stringContaining('Đã theo dõi thương hiệu') }));
@@ -531,6 +540,7 @@ describe('BrandViewPage — Theo dõi khoá chạm đúp (W79A)', () => {
     const pending = deferred<{ following: boolean; followerCount: number }>();
     mocks.followBrand.mockReturnValue(pending.promise);
     renderPage();
+    await followLoaded();
     const follow = await screen.findByRole('button', { name: 'Theo dõi' });
     await act(async () => {
       fireEvent.click(follow);
@@ -553,6 +563,7 @@ describe('BrandViewPage — Theo dõi khoá chạm đúp (W79A)', () => {
     const pending = deferred<{ following: boolean; followerCount: number }>();
     mocks.unfollowBrand.mockReturnValue(pending.promise);
     renderPage();
+    await followLoaded();
     const following = await screen.findByRole('button', { name: /Đang theo dõi/ });
     await act(async () => {
       fireEvent.click(following);
@@ -569,6 +580,7 @@ describe('BrandViewPage — Theo dõi khoá chạm đúp (W79A)', () => {
     const err = new Error('mạng');
     mocks.followBrand.mockRejectedValueOnce(err).mockResolvedValueOnce({ following: true, followerCount: 13 });
     renderPage();
+    await followLoaded();
     fireEvent.click(await screen.findByRole('button', { name: 'Theo dõi' }));
     await waitFor(() => expect(mocks.openSnackbar).toHaveBeenCalledWith({ type: 'error', text: getErrorMessage(err) }));
     expect(mocks.openSnackbar).not.toHaveBeenCalledWith(expect.objectContaining({ text: 'Cần đăng nhập để theo dõi thương hiệu.' }));
@@ -625,6 +637,7 @@ describe('BrandViewPage — Theo dõi bị từ chối thì giữ khoá tới kh
     mocks.followBrand.mockRejectedValueOnce(serverError(message, status)).mockResolvedValue({ following: true, followerCount: 13 });
     const refresh = deferred();
     const invalidate = renderLive(() => refresh.promise);
+    await followLoaded();
     await screen.findByRole('button', { name: 'Theo dõi' });
     fireEvent.click(followBtn());
     await waitFor(() => expect(toastCount({ text: message, type: 'error' })).toBe(1));
@@ -650,6 +663,7 @@ describe('BrandViewPage — Theo dõi bị từ chối thì giữ khoá tới kh
   it('hết phiên 401 (đã đăng nhập): mới nhắc đăng nhập, nhả khoá ngay, không tải lại', async () => {
     mocks.followBrand.mockRejectedValueOnce(serverError('Unauthorized', 401)).mockResolvedValue({ following: true, followerCount: 13 });
     const invalidate = renderLive(() => new Promise(() => undefined));
+    await followLoaded();
     await screen.findByRole('button', { name: 'Theo dõi' });
     fireEvent.click(followBtn());
     await waitFor(() => expect(toastCount(LOGIN_WARNING)).toBe(1));
@@ -668,6 +682,7 @@ describe('BrandViewPage — Theo dõi bị từ chối thì giữ khoá tới kh
   ])('%s (đã đăng nhập): báo lỗi đúng lý do, KHÔNG nói "đăng nhập", nhả khoá ngay, không tải lại', async (_label, error) => {
     mocks.followBrand.mockRejectedValueOnce(error).mockResolvedValue({ following: true, followerCount: 13 });
     const invalidate = renderLive(() => new Promise(() => undefined));
+    await followLoaded();
     await screen.findByRole('button', { name: 'Theo dõi' });
     fireEvent.click(followBtn());
     const text = getErrorMessage(error);
@@ -683,6 +698,7 @@ describe('BrandViewPage — Theo dõi bị từ chối thì giữ khoá tới kh
   it('lỗi tải trạng thái theo dõi (followQ): bấm KHÔNG đoán "chưa theo dõi" để gửi followBrand/unfollowBrand, mà tải lại trạng thái', async () => {
     mocks.getBrandFollowState.mockRejectedValueOnce(serverError('Service Unavailable', 503)).mockResolvedValue({ following: true, followerCount: 13 });
     renderLive(() => Promise.resolve());
+    await followLoaded();
     await waitFor(() => expect(mocks.getBrandFollowState).toHaveBeenCalledTimes(1));
     await screen.findByRole('button', { name: 'Theo dõi' });
     await settle();
@@ -693,9 +709,61 @@ describe('BrandViewPage — Theo dõi bị từ chối thì giữ khoá tới kh
     expect(toastCount(LOGIN_WARNING)).toBe(0);
   });
 
+  it('lượt tải trạng thái theo dõi ĐẦU còn treo: nút aria-busy, chạm không gọi followBrand/unfollowBrand (không đoán chiều); trạng thái về thì chạm gọi đúng chiều', async () => {
+    const pending = deferred<{ following: boolean; followerCount: number }>();
+    mocks.getBrandFollowState.mockReturnValue(pending.promise);
+    renderLive(() => Promise.resolve());
+    await waitFor(() => expect(mocks.getBrandFollowState).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(followBtn()).toHaveAttribute('aria-busy', 'true'));
+    fireEvent.click(followBtn());
+    await settle();
+    expect(mocks.followBrand).not.toHaveBeenCalled();
+    expect(mocks.unfollowBrand).not.toHaveBeenCalled();
+    pending.resolve({ following: true, followerCount: 13 });
+    const following = await screen.findByRole('button', { name: /Đang theo dõi/ });
+    expect(following).not.toHaveAttribute('aria-busy');
+    fireEvent.click(following);
+    await waitFor(() => expect(mocks.unfollowBrand).toHaveBeenCalledTimes(1));
+    expect(mocks.followBrand).not.toHaveBeenCalled();
+  });
+
+  it('lỗi tải trạng thái theo dõi, tải lại đang treo: nút aria-busy, chạm lần hai không gọi followBrand/unfollowBrand và không refetch thêm', async () => {
+    const pending = deferred<{ following: boolean; followerCount: number }>();
+    mocks.getBrandFollowState.mockRejectedValueOnce(serverError('Service Unavailable', 503)).mockReturnValue(pending.promise);
+    renderLive(() => Promise.resolve());
+    await followLoaded();
+    await waitFor(() => expect(mocks.getBrandFollowState).toHaveBeenCalledTimes(1));
+    await screen.findByRole('button', { name: 'Theo dõi' });
+    await settle();
+    fireEvent.click(followBtn());
+    await waitFor(() => expect(mocks.getBrandFollowState).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(followBtn()).toHaveAttribute('aria-busy', 'true'));
+    fireEvent.click(followBtn());
+    await settle();
+    expect(mocks.followBrand).not.toHaveBeenCalled();
+    expect(mocks.unfollowBrand).not.toHaveBeenCalled();
+    expect(mocks.getBrandFollowState).toHaveBeenCalledTimes(2);
+    pending.resolve({ following: true, followerCount: 13 });
+    expect(await screen.findByRole('button', { name: /Đang theo dõi/ })).not.toHaveAttribute('aria-busy');
+  });
+
+  it('lỗi tải trạng thái theo dõi: bấm tải lại vẫn lỗi thì báo lý do thật, không im lặng', async () => {
+    mocks.getBrandFollowState.mockRejectedValue(serverError('Service Unavailable', 503));
+    renderLive(() => Promise.resolve());
+    await followLoaded();
+    await waitFor(() => expect(mocks.getBrandFollowState).toHaveBeenCalledTimes(1));
+    await screen.findByRole('button', { name: 'Theo dõi' });
+    await settle();
+    fireEvent.click(followBtn());
+    await waitFor(() => expect(mocks.getBrandFollowState).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(toastCount({ text: getLoadErrorMessage(serverError('Service Unavailable', 503)), type: 'error' })).toBe(1));
+    expect(mocks.followBrand).not.toHaveBeenCalled();
+  });
+
   it('tải lại treo mãi: khoá nhả đúng sau LOCK_REFRESH_WAIT_MS', async () => {
     mocks.followBrand.mockRejectedValueOnce(serverError('Trạng thái theo dõi vừa đổi', 409)).mockResolvedValue({ following: true, followerCount: 13 });
     renderLive(() => new Promise(() => undefined));
+    await followLoaded();
     await screen.findByRole('button', { name: 'Theo dõi' });
     vi.useFakeTimers({ shouldAdvanceTime: true });
     try {
