@@ -99,11 +99,18 @@ export class CouponClaimExpiryService {
           -- Đã gộp vào tài khoản khác hoặc đã tắt tin khuyến mãi (VOUCHER_EXPIRING thuộc nhóm PROMO): notify() bỏ qua nên không bao giờ có tin, mà dòng cũng không bao giờ "đã nhắc",
           -- nên chúng chiếm mãi chỗ trong 2.000 dòng/lượt và dồn khách còn lại ra ngoài.
           AND EXISTS (SELECT 1 FROM users u WHERE u.id = cc."userId" AND ${SIGNED_IN_ACTIVE_USER_SQL} AND u."mergedIntoId" IS NULL AND u."notifyPromo" = true)
-          -- Log nhắc của tài khoản nguồn đã gộp nằm lại ở nguồn (dòng ví đã dời về đích): tra cả nguồn, khớp với dedupe của notify() (tra cả họ).
           -- Cặp đã được nhắc (dedupeKey của tin trong app) thì bỏ khỏi truy vấn, nếu không mỗi lượt cron đọc lại đúng 2.000 dòng đầu và dòng thứ 2.001 trở đi không bao giờ tới lượt.
+          -- Hai NOT EXISTS riêng, không gộp bằng OR: OR giữa cột và truy vấn con khiến Postgres không dùng được index của notification_logs.
           AND NOT EXISTS (
             SELECT 1 FROM notification_logs n
-            WHERE (n."userId" = cc."userId" OR n."userId" IN (SELECT m.id FROM users m WHERE m."mergedIntoId" = cc."userId"))
+            WHERE n."userId" = cc."userId"
+              AND n.channel = 'INAPP' AND n.payload->>'dedupeKey' = 'coupon-claim-expiring:' || cc."couponId"
+          )
+          -- Log nhắc của tài khoản nguồn đã gộp nằm lại ở nguồn (dòng ví đã dời về đích): tra thêm nguồn, MỘT tầng gộp.
+          -- notify() hiện chỉ dedupe đúng userId; dedupe theo cả họ (nhiều tầng) chỉ có sau khi gộp nhánh dedupe-merged-family, nên SQL này và notify() chưa khớp hẳn.
+          AND NOT EXISTS (
+            SELECT 1 FROM users m JOIN notification_logs n ON n."userId" = m.id
+            WHERE m."mergedIntoId" = cc."userId"
               AND n.channel = 'INAPP' AND n.payload->>'dedupeKey' = 'coupon-claim-expiring:' || cc."couponId"
           )
           AND cc.id > ${cursor}
