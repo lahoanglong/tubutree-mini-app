@@ -1,4 +1,5 @@
 import { BadRequestException, ForbiddenException, Inject, Injectable, NotFoundException } from '@nestjs/common';
+import { lockStorefrontCollections } from './storefront-collections-lock';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
 import { SystemConfigService } from '../system-config/system-config.service';
@@ -507,12 +508,13 @@ export class StorefrontService {
     const sf = await this.assertOwnedStorefront(userId);
     const comboDiscountPct = await this.clampComboPct(dto.comboDiscountPct);
     try {
-      // count() rồi create() không atomic — 2 request tạo collection đồng thời (2 tab) có thể
-      // cùng đọc count=N rồi cùng tạo sortOrder=N → 2 collection trùng sortOrder, thứ tự hiển thị
-      // lộn xộn (không sai dữ liệu nghiêm trọng nhưng UX gian hàng bị xáo). Serializable buộc 1
-      // trong 2 tx fail (P2034) thay vì âm thầm trùng (mirror users.service.ts createAddress).
+      // count() rồi create() không atomic — 2 request tạo collection đồng thời (2 tab) có thể cùng đọc count=N và cùng tạo
+      // sortOrder. Khoá advisory theo gian hàng (cùng khoá với xoá và sắp xếp lại bộ) xếp các lệnh lần lượt; sortOrder = max+1
+      // (không phải count: xoá một bộ giữa chừng làm count nhỏ hơn max và trùng sortOrder bộ cuối). READ COMMITTED, không
+      // Serializable: snapshot Serializable chụp trước khi chờ khoá nên khoá vô tác dụng (xem addItem).
       return await this.prisma.$transaction(
         async (tx) => {
+          await lockStorefrontCollections(tx, sf.id);
           const count = await tx.storefrontCollection.count({ where: { storefrontId: sf.id } });
           if (count >= MAX_COLLECTIONS_PER_STORE) {
             throw new BadRequestException(`Mỗi gian hàng chỉ được tạo tối đa ${MAX_COLLECTIONS_PER_STORE} bộ sưu tập.`);
@@ -524,11 +526,10 @@ export class StorefrontService {
               kind: dto.kind ?? 'NORMAL',
               layout: dto.layout ?? 'CAROUSEL',
               comboDiscountPct: dto.kind === 'COMBO' ? comboDiscountPct ?? 0 : null,
-              sortOrder: count,
+              sortOrder: ((await tx.storefrontCollection.aggregate({ where: { storefrontId: sf.id }, _max: { sortOrder: true } }))._max.sortOrder ?? -1) + 1,
             },
           });
         },
-        { isolationLevel: 'Serializable' },
       );
     } catch (err) {
       if (typeof err === 'object' && err !== null && (err as { code?: string }).code === 'P2034') {
@@ -601,26 +602,30 @@ export class StorefrontService {
   }
 
   async deleteCollection(userId: string, collectionId: string) {
-    await this.assertOwnedCollection(userId, collectionId);
-    await this.prisma.storefrontCollection.delete({ where: { id: collectionId } });
+    const col = await this.assertOwnedCollection(userId, collectionId);
+    await this.prisma.$transaction(async (tx) => {
+      await lockStorefrontCollections(tx, col.storefrontId);
+      await tx.storefrontCollection.deleteMany({ where: { id: collectionId } });
+    });
     return { ok: true };
   }
 
   async reorderCollections(userId: string, orderedIds: string[]) {
     const sf = await this.assertOwnedStorefront(userId);
-    const owned = await this.prisma.storefrontCollection.findMany({
-      where: { storefrontId: sf.id }, select: { id: true }, orderBy: { sortOrder: 'asc' },
+    // Đọc danh sách và ghi thứ tự cùng một giao dịch giữ khoá gian hàng: bộ tạo/xoá giữa chừng không bị bỏ sót hay trùng sortOrder.
+    await this.prisma.$transaction(async (tx) => {
+      await lockStorefrontCollections(tx, sf.id);
+      const owned = await tx.storefrontCollection.findMany({ where: { storefrontId: sf.id }, select: { id: true }, orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }] });
+      const ownedIds = owned.map((c) => c.id);
+      const ownedSet = new Set(ownedIds);
+      const included = orderedIds.filter((id) => ownedSet.has(id));
+      const includedSet = new Set(included);
+      // Collection sở hữu nhưng KHÔNG có trong orderedIds (payload thiếu) → nối vào cuối theo
+      // đúng thứ tự sortOrder cũ, để KHÔNG bị bỏ sót và KHÔNG trùng sortOrder với phần vừa sắp lại.
+      const remaining = ownedIds.filter((id) => !includedSet.has(id));
+      const finalOrder = [...included, ...remaining];
+      for (const [i, id] of finalOrder.entries()) await tx.storefrontCollection.update({ where: { id }, data: { sortOrder: i } });
     });
-    const ownedIds = owned.map((c) => c.id);
-    const ownedSet = new Set(ownedIds);
-    const included = orderedIds.filter((id) => ownedSet.has(id));
-    const includedSet = new Set(included);
-    // Collection sở hữu nhưng KHÔNG có trong orderedIds (payload thiếu) → nối vào cuối theo
-    // đúng thứ tự sortOrder cũ, để KHÔNG bị bỏ sót và KHÔNG trùng sortOrder với phần vừa sắp lại.
-    const remaining = ownedIds.filter((id) => !includedSet.has(id));
-    const finalOrder = [...included, ...remaining];
-    const ops = finalOrder.map((id, i) => this.prisma.storefrontCollection.update({ where: { id }, data: { sortOrder: i } }));
-    await this.prisma.$transaction(ops);
     return { ok: true };
   }
 

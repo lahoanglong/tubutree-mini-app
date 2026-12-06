@@ -26,6 +26,14 @@ function makePrisma(over: Record<string, any> = {}) {
     ...over,
   };
   merged.user = { findFirst: jest.fn().mockResolvedValue(null), ...merged.user };
+  // createCollection đọc _max(sortOrder): mock storefrontCollection không khai aggregate thì suy từ count() (max = count - 1, rỗng thì null).
+  if (merged.storefrontCollection?.count && !merged.storefrontCollection.aggregate) {
+    const col = merged.storefrontCollection;
+    col.aggregate = jest.fn(async () => {
+      const c = (await col.count()) as number | undefined;
+      return { _max: { sortOrder: c && c > 0 ? c - 1 : null } };
+    });
+  }
   // Việc 6: createCollection/addItem giờ bọc count()+create() trong $transaction (Serializable) —
   // mock mặc định hỗ trợ CẢ 2 dạng $transaction Prisma dùng trong service: callback (chạy với
   // chính `merged`, tức tx === prisma trong test, giữ nguyên mọi mock count/create đã set qua
@@ -331,9 +339,10 @@ describe('StorefrontService collections', () => {
     expect(c.storefrontId).toBe('s1');
     expect(c.sortOrder).toBe(2);
     expect(c.kind).toBe('NORMAL');
-    // Việc 6: count()+create() phải chạy TRONG $transaction Serializable (chống 2 request tạo
-    // collection đồng thời trùng sortOrder), không còn gọi count()/create() trực tiếp trên prisma.
-    expect(prisma.$transaction).toHaveBeenCalledWith(expect.any(Function), { isolationLevel: 'Serializable' });
+    // count()+create() chạy TRONG $transaction sau khoá advisory theo gian hàng, không Serializable (snapshot chụp trước khi chờ khoá).
+    expect(prisma.$transaction).toHaveBeenCalledWith(expect.any(Function));
+    expect(prisma.$transaction).not.toHaveBeenCalledWith(expect.any(Function), expect.objectContaining({ isolationLevel: expect.anything() }));
+    expect(prisma.$executeRaw).toHaveBeenCalled();
   });
 
   it('createCollection: race sortOrder đụng Serializable (P2034) → báo thân thiện, không phải lỗi thô', async () => {
@@ -383,7 +392,6 @@ describe('StorefrontService collections', () => {
     const prisma = makePrisma({
       storefront: { findFirst: jest.fn().mockResolvedValue({ id: 's1', ownerUserId: 'u1' }) },
       storefrontCollection: { findMany: jest.fn().mockResolvedValue([{ id: 'a' }, { id: 'b' }]), update: jest.fn() },
-      $transaction: jest.fn((ops) => Promise.all(ops)),
     });
     const svc = new StorefrontService(prisma, config, affiliate);
     await svc.reorderCollections('u1', ['b', 'a']);
@@ -435,14 +443,16 @@ describe('StorefrontService collections', () => {
   it('deleteCollection: owner xoá được', async () => {
     const prisma = makePrisma({
       storefrontCollection: {
-        findUnique: jest.fn().mockResolvedValue({ id: 'c1', storefront: { ownerUserId: 'u1' } }),
-        delete: jest.fn().mockResolvedValue({ id: 'c1' }),
+        findUnique: jest.fn().mockResolvedValue({ id: 'c1', storefrontId: 's1', storefront: { ownerUserId: 'u1' } }),
+        deleteMany: jest.fn().mockResolvedValue({ count: 1 }),
       },
     });
     const svc = new StorefrontService(prisma, config, affiliate);
     const r = await svc.deleteCollection('u1', 'c1');
     expect(r).toEqual({ ok: true });
-    expect(prisma.storefrontCollection.delete).toHaveBeenCalledWith({ where: { id: 'c1' } });
+    expect(prisma.storefrontCollection.deleteMany).toHaveBeenCalledWith({ where: { id: 'c1' } });
+    // khoá gian hàng lấy trước câu xoá
+    expect((prisma.$executeRaw as jest.Mock).mock.invocationCallOrder[0]).toBeLessThan((prisma.storefrontCollection.deleteMany as jest.Mock).mock.invocationCallOrder[0]!);
   });
 
   it('deleteCollection: non-owner bị reject, không gọi delete', async () => {
