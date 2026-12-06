@@ -276,7 +276,8 @@ export class ZalopayService {
       // duy nhất, không phải 2 lời gọi riêng có thể lệch vài mili-giây.
       const paidAt = new Date();
       // Khoá dòng rồi đọc lại status: `order` ở trên đọc ngoài tx, có thể cũ nếu đường khác vừa chuyển đơn khỏi PENDING_PAYMENT.
-      const locked = await tx.$queryRaw<{ status: string }[]>`SELECT "status" FROM "orders" WHERE "id" = ${order.id} FOR UPDATE`;
+      // NO KEY UPDATE đủ chặn mọi UPDATE/DELETE đơn khác mà không chặn việc ghi dòng con (lịch sử, outbox) trỏ vào đơn.
+      const locked = await tx.$queryRaw<{ status: string }[]>`SELECT "status" FROM "orders" WHERE "id" = ${order.id} FOR NO KEY UPDATE`;
       const liveStatus = locked[0]?.status ?? order.status;
       const r = await tx.order.updateMany({
         where: {

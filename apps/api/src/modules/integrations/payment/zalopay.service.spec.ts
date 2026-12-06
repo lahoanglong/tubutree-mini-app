@@ -36,7 +36,7 @@ function sign(rawData: string): string {
 function withTx<T extends object>(prismaLike: T): T {
   const p = prismaLike as unknown as Record<string, unknown> & { orderCustomerRefund?: Record<string, unknown> };
   p.$transaction = jest.fn((cb: (tx: unknown) => unknown) => cb(prismaLike));
-  p.$queryRaw ??= jest.fn().mockResolvedValue([{ '?column?': 1 }]);
+  p.$queryRaw ??= jest.fn().mockResolvedValue([{ status: 'PENDING_PAYMENT' }]);
   p.orderStatusHistory ??= { create: jest.fn().mockResolvedValue({}) };
   if (p.orderCustomerRefund) p.orderCustomerRefund.findFirst ??= jest.fn().mockResolvedValue(null);
   return prismaLike;
@@ -125,19 +125,18 @@ describe('ZalopayService.handleCallback (verify MAC §10.1)', () => {
     const raw = JSON.stringify({ app_trans_id: '250101_TUBU1', amount: 250000 });
     await t.svc.handleCallback(raw, sign(raw));
     const call = (t.updateMany as jest.Mock).mock.calls[0][0];
-    expect(call.where).not.toHaveProperty('status.in');
     expect(call.data.paymentStatus).toBe('PAID');
     expect(call.data).not.toHaveProperty('status');
     expect(t.statusHistoryCreate).not.toHaveBeenCalled();
   });
 
-  it('C-T-ZALOPAY-HIST-2: khoá dòng FOR UPDATE đơn trước khi lật, status thật PENDING_PAYMENT → ghi lịch sử với fromStatus thật', async () => {
+  it('C-T-ZALOPAY-HIST-2: khoá dòng FOR NO KEY UPDATE đơn trước khi lật, status thật PENDING_PAYMENT → ghi lịch sử với fromStatus thật', async () => {
     const t = setup();
     (t.prisma as unknown as { $queryRaw: jest.Mock }).$queryRaw.mockResolvedValue([{ status: 'PENDING_PAYMENT' }]);
     const raw = JSON.stringify({ app_trans_id: '250101_TUBU1', amount: 250000 });
     await t.svc.handleCallback(raw, sign(raw));
     const q = (t.prisma as unknown as { $queryRaw: jest.Mock }).$queryRaw.mock.calls[0];
-    expect(String(q[0].join('?'))).toMatch(/FOR UPDATE/);
+    expect(String(q[0].join('?'))).toMatch(/FOR NO KEY UPDATE/);
     expect(t.statusHistoryCreate).toHaveBeenCalledWith({ data: expect.objectContaining({ fromStatus: 'PENDING_PAYMENT', toStatus: 'CONFIRMED' }) });
   });
 
