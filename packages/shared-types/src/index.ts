@@ -48,3 +48,4 @@ export * from './campaign-readiness';
 export * from './product-facets';
 export * from './wishlist-saved-price';
 export * from './money-rate';
+export * from './money-rate-checked';

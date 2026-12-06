@@ -2,7 +2,7 @@ import { safeErrorText } from '../../common/prisma-log-safe';
 import { BadRequestException, ConflictException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { Cron } from '@nestjs/schedule';
 import type { Order, Prisma } from '@prisma/client';
-import { floorMoneyByRate } from '@tubutree/shared-types';
+import { floorMoneyByRateChecked } from '@tubutree/shared-types';
 import { PrismaService } from '../../prisma/prisma.service';
 import { SystemConfigService } from '../system-config/system-config.service';
 import { PricingService } from '../pricing/pricing.service';
@@ -203,7 +203,7 @@ export interface LockedSubRow {
  */
 export function subscriptionCycleAmounts(unitPrice: number, quantity: number, discountPct: number) {
   const subtotal = unitPrice * quantity;
-  const discount = floorMoneyByRate(subtotal, discountPct);
+  const discount = floorMoneyByRateChecked(subtotal, discountPct);
   return { subtotal, discount, goods: Math.max(0, subtotal - discount) };
 }
 

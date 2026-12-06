@@ -1,4 +1,4 @@
-import { floorMoneyByRate } from '@tubutree/shared-types';
+import { floorMoneyByRate, floorMoneyByRateChecked } from '@tubutree/shared-types';
 import { hasAtMost4Decimals } from '../modules/system-config/system-config.service';
 import { subscriptionCycleAmounts } from '../modules/subscriptions/subscriptions.service';
 import { postScanMinOrderVnd } from '../../../../packages/app-core/src/refill/post-scan-offer';
@@ -31,23 +31,29 @@ describe('floorMoneyByRate dùng chung API + client', () => {
   });
 });
 
-describe('floorMoneyByRate với tỉ lệ quá 4 chữ số thập phân (C-T-MONEY-NITS-0052 1)', () => {
+describe('floorMoneyByRateChecked với tỉ lệ quá 4 chữ số thập phân (C-T-MONEY-NITS-0052 1)', () => {
   it('3 × 0,333333 = 0 (không cộng 1e-6 làm vượt ranh nguyên), và báo qua onInexactRate đúng 1 lần', () => {
     const warn = jest.fn();
-    expect(floorMoneyByRate(3, 0.333333, warn)).toBe(0);
+    expect(floorMoneyByRateChecked(3, 0.333333, warn)).toBe(0);
     expect(warn).toHaveBeenCalledTimes(1);
   });
   it('tỉ lệ ≤ 4 chữ số vẫn cộng sai số (90 × 0,7 = 63) và không báo', () => {
     const warn = jest.fn();
-    expect(floorMoneyByRate(90, 0.7, warn)).toBe(63);
+    expect(floorMoneyByRateChecked(90, 0.7, warn)).toBe(63);
     expect(warn).not.toHaveBeenCalled();
   });
   it('không truyền onInexactRate thì không ném lỗi', () => {
-    expect(floorMoneyByRate(3, 0.333333)).toBe(0);
+    expect(floorMoneyByRateChecked(3, 0.333333)).toBe(0);
   });
 });
 
 describe('hasAtMost4Decimals', () => {
   it.each([0, 1, 0.1, 0.0333, 0.145, 0.1234, 0.9999])('%p hợp lệ', (v) => expect(hasAtMost4Decimals(v)).toBe(true));
   it.each([0.12345, 0.03333, 1 / 3, 0.00001])('%p bị từ chối', (v) => expect(hasAtMost4Decimals(v)).toBe(false));
+});
+
+describe('floorMoneyByRateChecked khớp floorMoneyByRate với mọi tỉ lệ ≤ 4 chữ số (bản client và bản máy chủ cùng kết quả)', () => {
+  it.each([0.05, 0.12, 0.145, 0.29, 0.7, 0.9999])('tỉ lệ %p', (r) => {
+    for (const v of [0, 1, 3_000, 90, 1_234_567, 99_999_999]) expect(floorMoneyByRateChecked(v, r)).toBe(floorMoneyByRate(v, r));
+  });
 });
