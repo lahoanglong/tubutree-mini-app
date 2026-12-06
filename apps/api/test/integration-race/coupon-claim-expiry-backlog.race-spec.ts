@@ -25,6 +25,12 @@ describe('w176: nhắc mã sắp hết hạn trên DB thật', () => {
     notifications = new NotificationsService(prisma, {} as never, analytics as never);
   });
 
+  // Cron chọn mọi mã CLAIM còn hạn trong cửa sổ 48 giờ, không riêng mã của ca này. DB race dùng chung giữa các spec: ví CLAIM spec khác để lại chiếm chỗ
+  // trong trần 2.000 dòng của lượt đầu nên `sent(c.id)` và các số due/sent thiếu hoặc dư đúng số đó.
+  beforeEach(async () => {
+    await prisma.couponClaim.deleteMany({ where: { coupon: { scope: 'CLAIM', id: { notIn: couponIds } } } });
+  });
+
   // Mỗi ca tự dọn: dòng ví còn lại của ca trước vẫn "sắp hết hạn" và chiếm trần 2.000 dòng của ca sau.
   afterEach(async () => {
     await prisma.couponClaim.deleteMany({ where: { couponId: { in: couponIds } } });

@@ -26,7 +26,8 @@ async function fakeCloudinary(page: Page): Promise<Seen> {
     const body = route.request().postData() ?? '';
     seen.raw.push(body.slice(0, 4000));
     const signed = /name="signature"/.test(body) && /name="api_key"/.test(body);
-    signed ? (seen.signed += 1) : (seen.unsigned += 1);
+    if (signed) seen.signed += 1;
+    else seen.unsigned += 1;
     const kind = route.request().url().includes('/video/') ? 'video' : 'image';
     await route.fulfill({
       status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' },

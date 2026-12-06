@@ -49,6 +49,8 @@ describe('claim-first-order: mã thẻ hộp hàng + freeship đơn đầu (real
   let config: SystemConfigService;
   let batches: AdminCouponBatchService;
 
+  const startedAt = new Date();
+
   beforeAll(async () => {
     moduleRef = await Test.createTestingModule({
       imports: [PrismaModule],
@@ -98,6 +100,8 @@ describe('claim-first-order: mã thẻ hộp hàng + freeship đơn đầu (real
   afterAll(async () => {
     // DB race dùng chung giữa các spec: trả cờ về mặc định (tắt) để spec khác tính phí giao như cũ.
     await config?.set('shipping.first_order_free_enabled', false, 'it-claim');
+    // Ví mã CLAIM của spec này còn hạn 24 giờ: spec khác quét cả DB (cron nhắc mã sắp hết hạn) sẽ lẫn các dòng này vào kết quả.
+    await prisma?.couponClaim.deleteMany({ where: { coupon: { scope: 'CLAIM', createdAt: { gte: startedAt } } } });
     await moduleRef?.close();
   });
 
