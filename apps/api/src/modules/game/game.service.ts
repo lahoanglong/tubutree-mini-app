@@ -5,6 +5,7 @@ import { PrismaService } from '../../prisma/prisma.service';
 import { SystemConfigService } from '../system-config/system-config.service';
 import { spinPrizeProblem } from '../system-config/spin-prizes';
 import { GameCommunityService } from './game-community.service';
+import { bestEffort } from './game-best-effort';
 import { GameCollectionService } from './game-collection.service';
 import { applyPointsDelta } from '../loyalty/points-ledger';
 import { LoyaltyService } from '../loyalty/loyalty.service';
@@ -523,7 +524,7 @@ export class GameService {
     // Phase 3: thu hoạch → sưu tập 1 loài (weighted theo rarity). Lấy loài cuối để hiện.
     let species: { name: string; emoji: string; rarity: string; ecoFact: string | null } | undefined;
     if (harvested && this.collection) {
-      const got = await this.collection.collectOnHarvest(userId).catch(() => null);
+      const got = (await bestEffort(this.logger, 'Sưu tập loài khi thu hoạch', userId, this.collection.collectOnHarvest(userId))) ?? null;
       if (got) species = { name: got.name, emoji: got.emoji, rarity: got.rarity, ecoFact: got.ecoFact };
     }
 
@@ -547,7 +548,7 @@ export class GameService {
     // Phase 2: thu hoạch → 💧 đã nuôi cây góp vào hồ cộng đồng (Ant Forest gom batch).
     // Lỗi góp hồ không được chặn thu hoạch của user.
     if (harvested && this.community) {
-      await this.community.contribute(userId, harvestedDrops).catch(() => undefined);
+      await bestEffort(this.logger, 'Góp hồ cộng đồng', userId, this.community.contribute(userId, harvestedDrops));
     }
 
     return {

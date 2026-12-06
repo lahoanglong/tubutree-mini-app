@@ -1,4 +1,4 @@
-import { BadRequestException } from '@nestjs/common';
+import { BadRequestException, Logger } from '@nestjs/common';
 import { GameEconomyService } from './game-economy.service';
 import type { PrismaService } from '../../prisma/prisma.service';
 import type { SystemConfigService } from '../system-config/system-config.service';
@@ -162,6 +162,16 @@ describe('GameEconomyService.checkIn — hook Season Pass', () => {
     const pass = sp();
     await new GameEconomyService(p, cfg({ 'seasonpass.checkin_xp': 25 }), pass, analytics).checkIn('u1');
     expect(pass.addXp as unknown as jest.Mock).toHaveBeenCalledWith('u1', 25);
+  });
+
+  it('addXp ném lỗi → điểm danh vẫn thành công và có đúng 1 dòng log cảnh báo (không còn nuốt im lặng)', async () => {
+    const warn = jest.spyOn(Logger.prototype, 'warn').mockImplementation();
+    const p = prisma(prof());
+    const pass = { addXp: jest.fn().mockRejectedValue(new Error('pass down')) } as unknown as SeasonPassService;
+    await expect(new GameEconomyService(p, cfg(), pass, analytics).checkIn('u1')).resolves.toBeDefined();
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect(String(warn.mock.calls[0]![0])).toContain('user=u1');
+    warn.mockRestore();
   });
 
   it('mặc định 10 XP khi chưa cấu hình', async () => {
