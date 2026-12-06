@@ -260,11 +260,16 @@ export async function moveAccountRows(tx: Tx, gid: string, tid: string): Promise
   // Khoá advisory theo khách cùng khoá với RestockAlertsService.subscribe (restock-sub:<userId>), lấy theo thứ tự id để hai lượt gộp ngược chiều không
   // chờ nhau: một lượt đăng ký song song không chen vào giữa lúc kiểm dòng chờ của đích và lúc chuyển (khoá duy nhất một phần vẫn là chốt cuối).
   for (const id of [gid, tid].sort()) await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`restock-sub:${id}`}))`;
-  // Dòng ĐÃ BÁO chuyển sang đích với roundId = NULL: nhật ký tin (notification_logs, dedupeKey restock:<id>) ở lại tài khoản nguồn, nên dòng mang
+  // Dòng ĐÃ BÁO mà tin THẬT SỰ đã gửi (nguồn có log INAPP restock:<id>) chuyển sang đích với roundId = NULL; dòng đã nhận mà cron chết trước khi gửi (không có log) GIỮ roundId để recoverStale gửi nốt cho đích. Lý do: nhật ký tin (notification_logs, dedupeKey restock:<id>) ở lại tài khoản nguồn, nên dòng mang
   // roundId ở đích bị recoverStale coi là "đã nhận mà chưa gửi" và báo lại khách một lần nữa. Dòng chờ không có roundId nên không đổi.
   // Số đăng ký chờ của đích có thể vượt RESTOCK_MAX_PENDING_PER_USER (20) sau gộp: chấp nhận (chỉ chặn đăng ký MỚI, không xoá đăng ký có sẵn của khách).
   await tx.$executeRaw`
-    UPDATE "restock_alerts" g SET "userId" = ${tid}, "roundId" = CASE WHEN g."notifiedAt" IS NOT NULL THEN NULL ELSE g."roundId" END
+    UPDATE "restock_alerts" g SET "userId" = ${tid},
+           "roundId" = CASE WHEN g."notifiedAt" IS NOT NULL
+                             AND EXISTS (SELECT 1 FROM "notification_logs" nl
+                                          WHERE nl."userId" = ${gid} AND nl."channel" = 'INAPP' AND nl."templateCode" = 'RESTOCK_AVAILABLE'
+                                            AND nl."payload"->>'dedupeKey' = 'restock:' || g."id")
+                            THEN NULL ELSE g."roundId" END
      WHERE g."userId" = ${gid}
        AND (g."notifiedAt" IS NOT NULL
             OR NOT EXISTS (SELECT 1 FROM "restock_alerts" t

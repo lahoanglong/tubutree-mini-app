@@ -150,5 +150,27 @@ describe('Gộp tài khoản: restock_alerts (real Postgres)', () => {
     const toTarget = notifySafe.mock.calls.filter((c) => c[0] === t.id);
     expect(toTarget).toEqual([]); // không gửi lại tin cho đích
   });
+
+  it('dòng đã nhận mà cron chết TRƯỚC khi gửi (nguồn KHÔNG có log restock:<id>): gộp giữ roundId, recoverStale gửi nốt đúng 1 tin cho đích', async () => {
+    const [v] = await variations(1);
+    await prisma.variation.update({ where: { id: v! }, data: { stock: 5 } });
+    const g = await user();
+    const t = await user();
+    const claimedAt = new Date(Date.now() - 60 * 60_000);
+    const roundId = `it-round-${randCode(6)}`;
+    const claimed = await prisma.restockAlert.create({ data: { userId: g.id, variationId: v!, notifiedAt: claimedAt, roundId } });
+    await merge(g.id, t.id);
+    const moved = await prisma.restockAlert.findUniqueOrThrow({ where: { id: claimed.id } });
+    expect(moved.userId).toBe(t.id);
+    expect(moved.roundId).toBe(roundId); // chưa có tin nào: giữ roundId để cứu
+
+    const notifySafe = jest.fn().mockResolvedValue(true);
+    const dispatcher = new RestockAlertsDispatcher(prisma, {} as RestockAlertsService, { notifySafe, notify: notifySafe } as unknown as NotificationsService);
+    await dispatcher.dispatchRun(new Date(), 50);
+    const toTarget = notifySafe.mock.calls.filter((c) => c[0] === t.id);
+    expect(toTarget).toHaveLength(1);
+    expect(toTarget[0]![1]).toBe('RESTOCK_AVAILABLE');
+    expect(toTarget[0]![3]).toEqual({ dedupeKey: `restock:${claimed.id}` });
+  });
 });
 
