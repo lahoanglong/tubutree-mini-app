@@ -69,7 +69,20 @@ export function safePrismaMessage(err: Error): string {
 
 /** Chuỗi lỗi để ghép vào log ở bất kỳ chỗ nào: lỗi Prisma không bao giờ in message thô. */
 export function safeErrorText(err: unknown): string {
-  if (isPrismaError(err)) return safePrismaLogText(err).summary;
+  // Mã có message an toàn (P2002, P2025, P2003, P2034, P2028, P2024): giữ chữ đọc được trong log; mã khác và lỗi không mã chỉ ra bản tóm tắt.
+  if (isPrismaError(err)) return safePrismaMessage(err);
+  return err instanceof Error ? err.message : String(err);
+}
+
+/**
+ * Câu cho GHI CHÚ mà nhân viên đọc (ghi chú đơn, lastError hiển thị trong admin): không tên lớp Prisma, không message; chỉ "lỗi hệ thống (P2034)"
+ * khi có mã, "lỗi hệ thống" khi không. Lỗi thường giữ message.
+ */
+export function staffErrorNote(err: unknown): string {
+  if (isPrismaError(err)) {
+    const code = (err as { code?: unknown }).code;
+    return typeof code === 'string' ? `lỗi hệ thống (${code})` : 'lỗi hệ thống';
+  }
   return err instanceof Error ? err.message : String(err);
 }
 

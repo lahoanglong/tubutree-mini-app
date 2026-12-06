@@ -1,5 +1,5 @@
 import { Prisma } from '@prisma/client';
-import { describeRejection, isPrismaError, safeErrorText, safePrismaLogText, safePrismaMessage } from './prisma-log-safe';
+import { describeRejection, isPrismaError, safeErrorText, safePrismaLogText, safePrismaMessage, staffErrorNote } from './prisma-log-safe';
 
 const PHONE = '0912345678';
 
@@ -114,5 +114,43 @@ describe('dòng đầu message lỗi Prisma không mã chỉ giữ khi là đầ
     const text = safePrismaLogText(e).summary;
     expect(text).not.toContain(PHONE);
     expect(text).toContain('message đã ẩn');
+  });
+});
+
+describe('safeErrorText giữ chữ đọc được cho mã có message an toàn (P-T-C01)', () => {
+  it.each([
+    ['P2034', 'Transaction failed due to a write conflict or a deadlock. Please retry your transaction'],
+    ['P2025', 'An operation failed because it depends on one or more records that were required but not found.'],
+    ['P2002', 'Unique constraint failed on the fields: (`phone`)'],
+    ['P2003', 'Foreign key constraint failed on the field: `orders_userId_fkey (index)`'],
+  ])('%s: log giữ nguyên chữ, không chỉ còn tên lớp', (code, msg) => {
+    const text = safeErrorText(known(code, msg));
+    expect(text).toBe(msg);
+    expect(text).not.toContain('PrismaClientKnownRequestError');
+  });
+
+  it.each(['P2010', 'P2005', 'P2023'])('%s (mã không nằm trong danh sách an toàn): vẫn ẩn message có SĐT', (code) => {
+    const text = safeErrorText(known(code, `Invalid value ${PHONE} provided`, { modelName: 'User' }));
+    expect(text).not.toContain(PHONE);
+    expect(text).toContain(code);
+  });
+
+  it('lỗi không mã (Validation) vẫn ẩn; lỗi thường giữ message', () => {
+    const v = new Prisma.PrismaClientValidationError(`Argument phone: ${PHONE}`, { clientVersion: 'test' });
+    expect(safeErrorText(v)).not.toContain(PHONE);
+    expect(safeErrorText(new Error('boom'))).toBe('boom');
+  });
+});
+
+describe('staffErrorNote: câu cho ghi chú nhân viên đọc', () => {
+  it('lỗi Prisma có mã: "lỗi hệ thống (P2034)", không tên lớp, không message', () => {
+    const note = staffErrorNote(known('P2034', `conflict for ${PHONE}`));
+    expect(note).toBe('lỗi hệ thống (P2034)');
+  });
+
+  it('lỗi Prisma không mã: "lỗi hệ thống"; lỗi thường giữ message; giá trị không phải Error ra chuỗi', () => {
+    expect(staffErrorNote(new Prisma.PrismaClientValidationError(`x ${PHONE}`, { clientVersion: 'test' }))).toBe('lỗi hệ thống');
+    expect(staffErrorNote(new Error('hết hàng'))).toBe('hết hàng');
+    expect(staffErrorNote(42)).toBe('42');
   });
 });
