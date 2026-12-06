@@ -1,3 +1,4 @@
+import { safeErrorText } from '../../common/prisma-log-safe';
 import { trimInvisible } from '../../common/text-trim';
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, Logger, NotFoundException, Optional } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
@@ -238,7 +239,7 @@ export class CommunityFeedService {
       // "không cộng lần này" đúng ý đồ, không phải lỗi cần báo.
       const code = (err as { code?: string } | null)?.code;
       if (code === 'P2002' || code === 'P2034') return;
-      this.logger.warn(`bumpReputation failed for ${userId}: ${(err as Error).message}`);
+      this.logger.warn(`bumpReputation failed for ${userId}: ${safeErrorText(err)}`);
     }
   }
 
@@ -265,7 +266,7 @@ export class CommunityFeedService {
       const code = (err as { code?: string } | null)?.code;
       if (code === 'P2002') return; // đã đảo rồi (gỡ lần 2)
       // Bài đã REMOVED thì các lần gọi sau thoát sớm, nên lỗi ở đây là điểm kẹt vĩnh viễn: phải có dấu vết để dò.
-      this.logger.error(`reverseReputation failed refId=${refId} user=${userId} reason=${reason}: ${(err as Error).message}`);
+      this.logger.error(`reverseReputation failed refId=${refId} user=${userId} reason=${reason}: ${safeErrorText(err)}`);
     }
   }
 
@@ -749,13 +750,13 @@ export class CommunityFeedService {
       try {
         await this.reward.rewardPost(userId, post.id);
       } catch (err) {
-        this.logger.warn(`rewardPost failed for post ${post.id}: ${(err as Error).message}`);
+        this.logger.warn(`rewardPost failed for post ${post.id}: ${safeErrorText(err)}`);
       }
       try {
         const amount = await this.config.get<number>('community.rep_post', 5);
         await this.bumpReputation(userId, amount, 'POST', post.id);
       } catch (err) {
-        this.logger.warn(`bumpReputation(post) failed for ${userId}: ${(err as Error).message}`);
+        this.logger.warn(`bumpReputation(post) failed for ${userId}: ${safeErrorText(err)}`);
       }
     }
     return { id: post.id, status };
@@ -780,18 +781,18 @@ export class CommunityFeedService {
         update: { isTrusted: true },
       });
     } catch (err) {
-      this.logger.warn(`approve upsert profile failed ${post.userId}: ${(err as Error).message}`);
+      this.logger.warn(`approve upsert profile failed ${post.userId}: ${safeErrorText(err)}`);
     }
     try {
       await this.reward.rewardPost(post.userId, post.id);
     } catch (err) {
-      this.logger.warn(`rewardPost(approve) failed ${post.id}: ${(err as Error).message}`);
+      this.logger.warn(`rewardPost(approve) failed ${post.id}: ${safeErrorText(err)}`);
     }
     try {
       const amount = await this.config.get<number>('community.rep_post', 5);
       await this.bumpReputation(post.userId, amount, 'POST', post.id);
     } catch (err) {
-      this.logger.warn(`bumpReputation(approve) failed for ${post.userId}: ${(err as Error).message}`);
+      this.logger.warn(`bumpReputation(approve) failed for ${post.userId}: ${safeErrorText(err)}`);
     }
     // Các bước trên (tin cậy, thưởng, uy tín) không nằm chung transaction với việc đổi trạng thái, nên ẩn/xoá có thể chen vào
     // giữa: lúc đó chưa có gì để đảo và tác giả giữ điểm + tin cậy của một bài đã bị gỡ. Đọc lại trạng thái SAU khi đã cộng
@@ -807,7 +808,7 @@ export class CommunityFeedService {
     try {
       await this.notifications?.notify(post.userId, 'COMMUNITY_POST_APPROVED', { post_id: post.id });
     } catch (err) {
-      this.logger.warn(`notify(approve) failed ${post.id}: ${(err as Error).message}`);
+      this.logger.warn(`notify(approve) failed ${post.id}: ${safeErrorText(err)}`);
     }
     return { ok: true };
   }
@@ -859,7 +860,7 @@ export class CommunityFeedService {
     try {
       await this.prisma.communityProfile.updateMany({ where: { userId }, data: { isTrusted: false } });
     } catch (err) {
-      this.logger.error(`revokeTrust failed user=${userId}: ${(err as Error).message}`);
+      this.logger.error(`revokeTrust failed user=${userId}: ${safeErrorText(err)}`);
     }
   }
 
@@ -953,7 +954,7 @@ export class CommunityFeedService {
         dedupeWithinMs: windowMs,
       });
     } catch (err) {
-      this.logger.warn(`notify(${template}) failed for post ${post.id}: ${(err as Error).message}`);
+      this.logger.warn(`notify(${template}) failed for post ${post.id}: ${safeErrorText(err)}`);
     }
   }
 
@@ -993,7 +994,7 @@ export class CommunityFeedService {
       try {
         await this.reward.rewardAnswer(userId, post.userId, comment.id);
       } catch (err) {
-        this.logger.warn(`rewardAnswer failed for comment ${comment.id}: ${(err as Error).message}`);
+        this.logger.warn(`rewardAnswer failed for comment ${comment.id}: ${safeErrorText(err)}`);
       }
       if (userId !== post.userId) {
         try {
@@ -1013,13 +1014,13 @@ export class CommunityFeedService {
             await this.notifications?.notify(post.userId, template, data);
           }
         } catch (err) {
-          this.logger.warn(`notify(answer) failed for comment ${comment.id}: ${(err as Error).message}`);
+          this.logger.warn(`notify(answer) failed for comment ${comment.id}: ${safeErrorText(err)}`);
         }
         try {
           const amount = await this.config.get<number>('community.rep_answer', 2);
           await this.bumpReputation(userId, amount, 'ANSWER', comment.id);
         } catch (err) {
-          this.logger.warn(`bumpReputation(answer) failed for ${userId}: ${(err as Error).message}`);
+          this.logger.warn(`bumpReputation(answer) failed for ${userId}: ${safeErrorText(err)}`);
         }
       }
     } else {
@@ -1105,7 +1106,7 @@ export class CommunityFeedService {
     try {
       rewardedPoints = (await this.reward.rewardBestAnswer(comment.userId, post.userId, postId)) ?? 0;
     } catch (err) {
-      this.logger.warn(`rewardBestAnswer failed for comment ${commentId}: ${(err as Error).message}`);
+      this.logger.warn(`rewardBestAnswer failed for comment ${commentId}: ${safeErrorText(err)}`);
     }
     // Chỉ cộng rep + notify khi (a) câu trả lời KHÔNG phải của chính chủ bài — chống farm hạng
     // (chủ bài tự trả lời rồi tự chọn best sẽ không được +rep_best) — VÀ (b) đây là lần chọn
@@ -1118,7 +1119,7 @@ export class CommunityFeedService {
         const amount = await this.config.get<number>('community.rep_best', 10);
         await this.bumpReputation(comment.userId, amount, 'BEST_ANSWER', postId);
       } catch (err) {
-        this.logger.warn(`bumpReputation(best-answer) failed for ${comment.userId}: ${(err as Error).message}`);
+        this.logger.warn(`bumpReputation(best-answer) failed for ${comment.userId}: ${safeErrorText(err)}`);
       }
       try {
         await this.notifications?.notify(comment.userId, 'COMMUNITY_BEST_ANSWER', {
@@ -1126,7 +1127,7 @@ export class CommunityFeedService {
           reward_note: rewardedPoints > 0 ? ` Bạn nhận thêm ${formatPoints(rewardedPoints)} Điểm Xanh thưởng.` : '',
         });
       } catch (err) {
-        this.logger.warn(`notify(best-answer) failed for comment ${commentId}: ${(err as Error).message}`);
+        this.logger.warn(`notify(best-answer) failed for comment ${commentId}: ${safeErrorText(err)}`);
       }
     }
     return { ok: true };
@@ -1311,7 +1312,7 @@ export class CommunityFeedService {
         reason: trimInvisible(reason ?? '') || DEFAULT_REJECT_REASON,
       });
     } catch (err) {
-      this.logger.warn(`notify(reject) failed ${postId}: ${(err as Error).message}`);
+      this.logger.warn(`notify(reject) failed ${postId}: ${safeErrorText(err)}`);
     }
   }
 
@@ -1322,7 +1323,7 @@ export class CommunityFeedService {
         reason: trimInvisible(reason ?? '') || DEFAULT_REJECT_REASON,
       });
     } catch (err) {
-      this.logger.warn(`notify(hidden) failed ${postId}: ${(err as Error).message}`);
+      this.logger.warn(`notify(hidden) failed ${postId}: ${safeErrorText(err)}`);
     }
   }
 
@@ -1666,7 +1667,7 @@ export class CommunityFeedService {
         title: event.title,
         reward: rewarded ? ` Bạn được thưởng ${formatPoints(event.rewardPoints)} Điểm Xanh.` : '',
       })
-      .catch((e: unknown) => this.logger.warn(`Không báo được người thắng sự kiện ${eventId}/${userId}: ${(e as Error).message}`));
+      .catch((e: unknown) => this.logger.warn(`Không báo được người thắng sự kiện ${eventId}/${userId}: ${safeErrorText(e)}`));
     return { ok: true, rewarded };
   }
 }

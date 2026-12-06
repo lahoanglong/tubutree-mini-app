@@ -19,6 +19,7 @@ const FILES = [
   'integrations/pancake/pancake-sync.service.ts',
   'waste-exchange/pickup/waste-expiry.cron.ts',
   'admin/admin.service.ts',
+  'feed/community-feed.service.ts',
 ];
 
 const RAW = [/\b(\w+) instanceof Error \? \(?\1\.(?:message|stack)/, /\((\w+) as Error\)\.message/];
