@@ -112,6 +112,7 @@ function fixtures(): Db {
       coupon('THE-IN-TRONG-HOP', { scope: 'CLAIM' }),
       coupon('DA-TAT', { isActive: false }),
       coupon('CHI-SP-NHAN-B', { applyTo: { productIds: ['pb1'] } }),
+      coupon('CHI-SP-CA-HAI', { applyTo: { productIds: ['pb1', 'pa1'] } }),
     ],
     products: [
       product('pa1', 'brand-a', 'Fuwa3e', { ratingAvg: 4.8, reviewCount: 9, ingredients: [{ name: 'Aqua' }], basePrice: 1 }),
@@ -1120,6 +1121,8 @@ describe('Brand qua HTTP (RolesGuard, ValidationPipe, filter thật; DB giả tr
       ['mã sinh nhật', 'RIENG-SINHNHAT'],
       ['mã dành cho người được mời', 'RIENG-MOI'],
       ['mã thẻ in bỏ trong hộp hàng (chỉ khách nhận qua thẻ mới có)', 'THE-IN-TRONG-HOP'],
+      ['mã đã bị admin TẮT (Coupon.isActive = false)', 'DA-TAT'],
+      ['mã chỉ áp cho sản phẩm của nhãn khác', 'CHI-SP-NHAN-B'],
     ];
     for (const via of ['owner', 'admin'] as const) {
       it.each(rejected)(`${via === 'owner' ? 'chủ nhãn' : 'admin'}: %s bị từ chối 400, không tạo khuyến mãi`, async (_name, code) => {
@@ -1158,9 +1161,26 @@ describe('Brand qua HTTP (RolesGuard, ValidationPipe, filter thật; DB giả tr
       expect(promoOf('promo-a1')).toMatchObject({ title: 'Đổi tiêu đề', couponCode: 'TUBU20' });
     });
 
-    it.todo('mã đã bị admin TẮT (Coupon.isActive = false) không được gắn vào khuyến mãi: thanh toán trả "Mã giảm giá đã ngừng áp dụng" nên nhãn không được quảng bá mã đó');
-    it.todo('trang nhãn công khai phải ẩn mã đã bị admin TẮT (Coupon.isActive = false), như mã hết hạn/hết lượt: khách chạm chép rồi dán vào giỏ sẽ bị từ chối');
-    it.todo('mã chỉ áp cho sản phẩm của nhãn KHÁC (Coupon.applyTo.productIds không có sản phẩm nào của nhãn này) không được gắn vào khuyến mãi của nhãn này, cả đường chủ nhãn lẫn admin');
+    it('trang nhãn công khai ẩn mã đã bị admin TẮT như mã hết hạn (khuyến mãi vẫn hiện, chỉ mất mã)', async () => {
+      state.db.promotions.find((x) => x.id === 'promo-a1')!.couponCode = 'DA-TAT';
+      const res = await call(null, 'GET', '/brand/public/fuwa3e');
+      const promo = res.body.promotions.find((x: { id: string }) => x.id === 'promo-a1');
+      expect(promo).toBeDefined();
+      expect(promo.couponCode).toBeNull();
+    });
+
+    it.each(['owner', 'admin'] as const)('%s: mã áp cho nhiều sản phẩm mà CÓ sản phẩm của nhãn này thì gắn được', async (via) => {
+      expect((await attach(via, 'CHI-SP-CA-HAI')).status).toBe(201);
+    });
+
+    it('sửa khuyến mãi sang mã đã TẮT hoặc mã của nhãn khác bị 400, mã cũ giữ nguyên', async () => {
+      for (const code of ['DA-TAT', 'CHI-SP-NHAN-B']) {
+        const res = await call(OWNER_A, 'PATCH', '/brand/owner/me/promotions/promo-a2', { couponCode: code });
+        expect({ code, status: res.status }).toEqual({ code, status: 400 });
+        expect(promoOf('promo-a2')!.couponCode).toBeNull();
+      }
+    });
+
     it.todo('đường chủ nhãn phải trả CÙNG một câu cho mã không tồn tại và mã riêng/thẻ in (hiện câu khác nhau cho phép mọi chủ nhãn dò xem một chuỗi có phải mã thật không; câu chi tiết chỉ giữ cho admin)');
   });
 
@@ -1389,9 +1409,31 @@ describe('Brand qua HTTP (RolesGuard, ValidationPipe, filter thật; DB giả tr
   });
 
   describe('đã biết là SAI hoặc thiếu, chưa ghim xanh', () => {
-    it.todo('gán sản phẩm đang thuộc nhãn KHÁC vào nhãn này phải bị từ chối hoặc báo rõ số sản phẩm bị chuyển: hiện updateMany đổi brandId âm thầm nên sản phẩm biến khỏi nhãn kia, khỏi doanh thu và trang nhãn của họ');
-    it.todo('gán theo tên không được lấy sản phẩm đang thuộc nhãn khác chỉ vì cột brand trùng chữ: hiện sản phẩm của nhãn Sachi có brand "Fuwa3e" bị chuyển sang Fuwa3e');
-    it.todo('quản trị xem sản phẩm của nhãn phải xem được hết (hoặc có phân trang dùng được): hiện controller không truyền page/limit nên chỉ thấy 20 sản phẩm đầu, không gỡ được sản phẩm thứ 21 trở đi');
+    it('gán sản phẩm đang thuộc nhãn KHÁC bị 409 và KHÔNG ghi gì (kể cả sản phẩm tự do đi cùng)', async () => {
+      const before = snap();
+      const res = await call(ADMIN, 'POST', '/admin/brands/brand-a/products', { productIds: ['p-free', 'pb1'] });
+      expect(res.status).toBe(409);
+      expect(snap()).toBe(before);
+      expect(productOf('pb1').brandId).toBe('brand-b');
+      expect(productOf('p-free').brandId).toBeNull();
+    });
+
+    it('gán theo tên không lấy sản phẩm đang thuộc nhãn khác dù cột brand trùng chữ', async () => {
+      const res = await call(ADMIN, 'POST', '/admin/brands/brand-a/link-by-name');
+      expect(res.status).toBe(201);
+      expect(productOf('p-steal').brandId).toBe('brand-b');
+      expect(productOf('p-free').brandId).toBe('brand-a');
+    });
+
+    it('xem sản phẩm của nhãn thấy hết khi nhãn có hơn 20 sản phẩm; có page/limit thì phân trang đúng', async () => {
+      for (let i = 0; i < 25; i++) state.db.products.push({ ...productOf('pb1'), id: `pb-extra-${i}`, slug: `sp-pb-extra-${i}`, name: `Sản phẩm thêm ${i}` });
+      const all = await call(ADMIN, 'GET', '/admin/brands/brand-b/products');
+      expect(idsOf(all.body)).toHaveLength(27);
+      const p2 = await call(ADMIN, 'GET', '/admin/brands/brand-b/products?page=2&limit=10');
+      expect(idsOf(p2.body)).toHaveLength(10);
+      const p1 = await call(ADMIN, 'GET', '/admin/brands/brand-b/products?page=1&limit=10');
+      expect(idsOf(p1.body).filter((id) => idsOf(p2.body).includes(id))).toEqual([]);
+    });
     it.todo('bỏ theo dõi phải nguyên tử: nếu giảm followerCount lỗi sau khi đã xoá dòng theo dõi thì dòng theo dõi phải còn (hiện hai câu lệnh riêng nên số đếm lệch cao)');
   });
 });

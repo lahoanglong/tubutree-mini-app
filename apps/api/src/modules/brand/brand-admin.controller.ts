@@ -1,7 +1,8 @@
-import { Body, Controller, Delete, Get, Param, Patch, Post } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Param, Patch, Post, Query } from '@nestjs/common';
 import { Roles } from '../../common/decorators/roles.decorator';
 import { BrandService } from './brand.service';
 import {
+  BrandProductsQuery,
   CreateBrandDto,
   DealerRewardDto,
   ProductIdsDto,
@@ -31,8 +32,8 @@ export class BrandAdminController {
   }
 
   // Gán/gỡ sản phẩm vào nhãn (Product.brandId).
-  @Get('brands/:id/products') listProducts(@Param('id') id: string) {
-    return this.svc.listBrandProducts(id);
+  @Get('brands/:id/products') listProducts(@Param('id') id: string, @Query() q: BrandProductsQuery) {
+    return this.svc.listBrandProducts(id, q);
   }
   @Post('brands/:id/products') attachProducts(@Param('id') id: string, @Body() dto: ProductIdsDto) {
     return this.svc.attachProducts(id, dto.productIds);

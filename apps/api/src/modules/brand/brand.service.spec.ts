@@ -431,11 +431,21 @@ describe('BrandService gán sản phẩm vào nhãn', () => {
   it('attachProducts set brandId cho các productId (sau khi brand tồn tại)', async () => {
     const prisma = makePrisma();
     prisma.brand.findUniqueOrThrow.mockResolvedValue({ id: 'b1' });
+    prisma.product.findMany.mockResolvedValue([{ id: 'p1', brandId: null }, { id: 'p2', brandId: 'b1' }]);
     prisma.product.updateMany.mockResolvedValue({ count: 2 });
     const svc = new BrandService(prisma, brandConfig, noPairs);
     const out = await svc.attachProducts('b1', ['p1', 'p2']);
-    expect(prisma.product.updateMany).toHaveBeenCalledWith({ where: { id: { in: ['p1', 'p2'] } }, data: { brandId: 'b1' } });
+    expect(prisma.product.updateMany).toHaveBeenCalledWith({ where: { id: { in: ['p1', 'p2'] }, OR: [{ brandId: null }, { brandId: 'b1' }] }, data: { brandId: 'b1' } });
     expect(out).toEqual({ attached: 2 });
+  });
+
+  it('attachProducts ném 409 và không ghi nếu có sản phẩm đang thuộc nhãn khác', async () => {
+    const prisma = makePrisma();
+    prisma.brand.findUniqueOrThrow.mockResolvedValue({ id: 'b1' });
+    prisma.product.findMany.mockResolvedValue([{ id: 'p1', brandId: null }, { id: 'p2', brandId: 'b2' }]);
+    const svc = new BrandService(prisma, brandConfig, noPairs);
+    await expect(svc.attachProducts('b1', ['p1', 'p2'])).rejects.toBeInstanceOf(ConflictException);
+    expect(prisma.product.updateMany).not.toHaveBeenCalled();
   });
 
   it('attachProducts ném BadRequest nếu danh sách rỗng', async () => {
@@ -461,7 +471,7 @@ describe('BrandService gán sản phẩm vào nhãn', () => {
     prisma.product.updateMany.mockResolvedValue({ count: 5 });
     const svc = new BrandService(prisma, brandConfig, noPairs);
     const out = await svc.linkProductsByName('b1');
-    expect(prisma.product.updateMany).toHaveBeenCalledWith({ where: { brand: 'Sachi' }, data: { brandId: 'b1' } });
+    expect(prisma.product.updateMany).toHaveBeenCalledWith({ where: { brand: 'Sachi', brandId: null }, data: { brandId: 'b1' } });
     expect(out).toEqual({ linked: 5 });
   });
 
