@@ -86,4 +86,31 @@ describe('Merchant listMyProducts — món Tubu bán lại (real Postgres)', () 
     expect(new Set(seen).size).toBe(25);
     expect(seen).toEqual([...products].reverse().map((p) => p.id));
   });
+
+  it('C-T-RESELL-FOLLOW: món nằm ở hai bộ sưu tập chỉ hiện và chỉ tính một lần', async () => {
+    const owner = await createUser(prisma, { role: 'DEALER' });
+    const tag = randCode(8).toLowerCase();
+    const product = await tubuProduct(tag);
+    await merchant.listMyProducts(owner.id);
+    const store = await prisma.storefront.findFirstOrThrow({ where: { ownerUserId: owner.id }, include: { collections: true } });
+    const second = await prisma.storefrontCollection.create({ data: { storefrontId: store.id, title: 'Bộ hai', sortOrder: 1 } });
+    await prisma.storefrontItem.createMany({ data: [{ collectionId: store.collections[0]!.id, productId: product.id }, { collectionId: second.id, productId: product.id }] });
+    const res = await merchant.listMyProducts(owner.id);
+    expect(res.resellProducts.map((p) => p.id)).toEqual([product.id]);
+    expect(res.meta.resellTotal).toBe(1);
+  });
+
+  it('C-T-RESELL-FOLLOW: bộ đang 97 món, 6 lệnh thêm song song: đúng 100 món, 3 lệnh bị từ chối vì trần', async () => {
+    const owner = await createUser(prisma, { role: 'DEALER' });
+    const tag = randCode(6).toLowerCase();
+    await merchant.listMyProducts(owner.id);
+    const store = await prisma.storefront.findFirstOrThrow({ where: { ownerUserId: owner.id }, include: { collections: true } });
+    const col = store.collections[0]!;
+    const filler = await Promise.all(Array.from({ length: 97 }, (_, i) => tubuProduct(`${tag}f${i}`)));
+    await prisma.storefrontItem.createMany({ data: filler.map((p, i) => ({ collectionId: col.id, productId: p.id, sortOrder: i })) });
+    const extra = await Promise.all(Array.from({ length: 6 }, (_, i) => tubuProduct(`${tag}x${i}`)));
+    const settled = await Promise.allSettled(extra.map((p) => merchant.addResellProduct(owner.id, p.id, col.id)));
+    expect(settled.filter((r) => r.status === 'fulfilled')).toHaveLength(3);
+    expect(await prisma.storefrontItem.count({ where: { collectionId: col.id } })).toBe(100);
+  });
 });

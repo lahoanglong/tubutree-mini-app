@@ -16,6 +16,7 @@ import { decodeServedImage } from '../../common/served-image';
 import { cardPrices, pinnedCardPrices } from '../catalog/variation-order';
 import { publicDisplayName } from '../../common/mask-name';
 import { assertStorefrontImagesAllowed, isStorefrontImageKind, matchesStorefrontImageVersion, publicStorefrontImage } from './storefront-images';
+import { lockCollection } from './storefront-collection-lock';
 import { isStorefrontApprovalRequired, isStorefrontSubdomainEnabled, MAX_ITEMS_PER_COLLECTION, withSubdomainFlag } from './storefront-config';
 import { isStorefrontApproved, ownerStorefrontState, publicStorefrontWhere } from './storefront-visibility';
 import { assertCanPublish, isLostToTakeDown, PUBLISH_WHERE_NOT_TAKEN_DOWN, takenDownError } from './storefront-publish';
@@ -661,6 +662,7 @@ export class StorefrontService {
       // Serializable buộc 1 trong 2 tx fail (P2034) thay vì âm thầm trùng (mirror createCollection).
       return await this.prisma.$transaction(
         async (tx) => {
+          await lockCollection(tx, collectionId);
           const count = await tx.storefrontItem.count({ where: { collectionId } });
           if (count >= MAX_ITEMS_PER_COLLECTION) {
             throw new BadRequestException(`Mỗi bộ sưu tập chỉ được thêm tối đa ${MAX_ITEMS_PER_COLLECTION} sản phẩm.`);

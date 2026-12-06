@@ -538,6 +538,34 @@ describe('MerchantService', () => {
     });
   });
 
+  describe('createProduct tự gắn vào bộ sưu tập (C-T-RESELL-FOLLOW)', () => {
+    const run = async (collections: Array<{ id: string; kind?: string }>, count: number) => {
+      const store = { id: 's1', type: 'MERCHANT', ownerUserId: 'u1', title: 'Xanh Shop', collections };
+      const create = jest.fn().mockResolvedValue({});
+      const prisma = makePrisma({
+        user: { findUniqueOrThrow: jest.fn().mockResolvedValue({ id: 'u1', role: 'DEALER' }) },
+        storefront: { findFirst: jest.fn().mockResolvedValue(store) },
+        storefrontItem: { count: jest.fn().mockResolvedValue(count), create },
+        product: { create: jest.fn().mockImplementation(({ data }) => ({ id: 'prod-new', ...data })) },
+        $queryRaw: jest.fn().mockResolvedValue([{ type: 'MERCHANT', isPartner: true }]),
+        $transaction: jest.fn().mockImplementation((fn: (tx: unknown) => unknown) => fn(prisma)),
+      });
+      const svc = new MerchantService(prisma, orderStatus);
+      await svc.createProduct('u1', { name: 'Trà', description: 'Mô tả đủ dài', basePrice: 120000, images: ['https://example.com/a.jpg'] });
+      return create;
+    };
+
+    it('bộ đầu là COMBO: gắn vào bộ thường đầu tiên', async () => {
+      const create = await run([{ id: 'combo1', kind: 'COMBO' }, { id: 'normal1', kind: 'NORMAL' }], 3);
+      expect(create.mock.calls[0]![0].data).toMatchObject({ collectionId: 'normal1', productId: 'prod-new', sortOrder: 3 });
+    });
+
+    it('chỉ có bộ COMBO: không gắn; bộ thường đã đủ 100 món: không gắn, sản phẩm vẫn được tạo', async () => {
+      expect((await run([{ id: 'combo1', kind: 'COMBO' }], 0)).mock.calls).toHaveLength(0);
+      expect((await run([{ id: 'normal1', kind: 'NORMAL' }], 100)).mock.calls).toHaveLength(0);
+    });
+  });
+
   describe('addResellProduct & removeResellProduct', () => {
     it('chặn bán lại nếu sản phẩm chưa được duyệt', async () => {
       const store = { id: 's1', ownerUserId: 'u1', collections: [{ id: 'col1' }] };
