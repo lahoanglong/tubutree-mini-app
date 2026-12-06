@@ -84,6 +84,8 @@ function referralNeeds(missions: { code: string; kind?: string | null; startsAt:
 
 /** Phản hồi của một lượt quay (cũng là nội dung khoá chống trùng lưu lại). */
 export interface SpinOutcome {
+  /** Chỉ có (true) khi trả lại kết quả đã lưu của khoá cũ: lượt trước đã được ghi nhận, không trừ lần hai. */
+  replayed?: true;
   prize: { id: string; name: string; rewardType: string; value: number | null; coupon?: { code: string; minOrder: number; expiresAt: Date | string } };
 }
 
@@ -212,7 +214,7 @@ export class GameService {
     // nên đọc không khoá an toàn; lượt song song cùng khoá vẫn được chốt lại dưới khoá dòng user trong giao dịch bên dưới.
     if (key) {
       const prior = await this.prisma.gameActionKey.findUnique({ where: { userId_action_key: { userId, action: 'spin', key } }, select: { result: true } });
-      if (prior) return prior.result as unknown as SpinOutcome;
+      if (prior) return { ...(prior.result as unknown as SpinOutcome), replayed: true as const };
     }
     if (!this.loyalty) throw new Error('GameService.spin cần LoyaltyService để đọc điểm đang khoá');
     const loyalty = this.loyalty;
@@ -243,7 +245,7 @@ export class GameService {
       // Đã giữ khoá dòng user: lượt song song cùng khoá xếp hàng ở đây rồi thấy kết quả của lượt đầu.
       if (key) {
         const prior = await tx.gameActionKey.findUnique({ where: { userId_action_key: { userId, action: 'spin', key } }, select: { result: true } });
-        if (prior) return prior.result as unknown as SpinOutcome;
+        if (prior) return { ...(prior.result as unknown as SpinOutcome), replayed: true as const };
       }
       const lock = await loyalty.lockedOrderPoints(userId, new Date(), tx, windowDays);
       if (Math.max(0, (bal?.pointsBalance ?? 0) - lock.locked) < cost) {

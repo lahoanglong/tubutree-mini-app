@@ -2,6 +2,8 @@
 import { formatDrops, formatNumber, formatPoints } from '../utils/format';
 
 export const viGame = {
+  /** Máy chủ trả lại kết quả đã lưu của một lượt gửi trước (cùng khoá): không trừ lần hai. */
+  idempotentReplay: 'Lượt trước đã được ghi nhận.',
   streakRepair: {
     title: (n: number) => `Bạn vừa mất chuỗi ${formatNumber(n)} ngày`,
     body: 'Hồi sinh ngay để giữ lại thành tích trước khi hết hạn.',

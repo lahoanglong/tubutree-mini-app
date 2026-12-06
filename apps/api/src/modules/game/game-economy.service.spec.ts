@@ -413,8 +413,25 @@ describe('GameEconomyService.buyStreakFreeze: Idempotency-Key tuỳ chọn (T-SP
     const svc = svcOf(db);
     const first = await svc.buyStreakFreeze('u1', KEY);
     const again = await svc.buyStreakFreeze('u1', KEY);
-    expect(again).toEqual(first);
+    expect(first).not.toHaveProperty('replayed');
+    expect(again).toEqual({ ...first, replayed: true });
     expect(st).toEqual({ totalSeeds: 420, streakFreezes: 1 });
+  });
+
+  it('khoá đã dùng: tra khoá TRƯỚC ensure/config; hồ sơ bị xoá và giá đổi vẫn trả kết quả cũ (replayed), không đọc giá, không trừ (P-T-299)', async () => {
+    const { db, st } = freezeDb(500);
+    const first = await svcOf(db).buyStreakFreeze('u1', KEY);
+    const profile = (db as unknown as { gameProfile: { findUnique: jest.Mock; create: jest.Mock } }).gameProfile;
+    profile.findUnique.mockClear();
+    profile.create.mockClear();
+    const get = jest.fn().mockRejectedValue(new Error('config không được đọc'));
+    const svc = new GameEconomyService(db, { get } as never, sp(), analytics);
+    const again = await svc.buyStreakFreeze('u1', KEY);
+    expect(again).toEqual({ ...first, replayed: true });
+    expect(get).not.toHaveBeenCalled();
+    expect(profile.findUnique).not.toHaveBeenCalled();
+    expect(profile.create).not.toHaveBeenCalled();
+    expect(st.totalSeeds).toBe(420);
   });
 
   it('hai lượt SONG SONG cùng khoá: một lần trừ (khoá advisory theo người chơi xếp hàng, lượt sau thấy khoá của lượt trước)', async () => {
@@ -422,7 +439,10 @@ describe('GameEconomyService.buyStreakFreeze: Idempotency-Key tuỳ chọn (T-SP
     const svc = svcOf(db);
     // DB giả chạy tuần tự trong cùng tick; ép thứ tự "lượt 2 đọc sau lượt 1 ghi" bằng chuỗi Promise như khoá thật.
     const [a, b] = await Promise.all([svc.buyStreakFreeze('u1', KEY), svc.buyStreakFreeze('u1', KEY)]);
-    expect(a).toEqual(b);
+    const { replayed: _ra, ...ra } = a as typeof a & { replayed?: true };
+    const { replayed: _rb, ...rb } = b as typeof b & { replayed?: true };
+    expect(ra).toEqual(rb);
+    expect([a, b].filter((x) => (x as { replayed?: true }).replayed)).toHaveLength(1);
     expect(st.streakFreezes).toBe(1);
     expect(st.totalSeeds).toBe(420);
   });

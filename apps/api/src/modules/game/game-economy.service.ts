@@ -228,6 +228,11 @@ export class GameEconomyService {
 
   async buyStreakFreeze(userId: string, idempotencyKey?: string) {
     const key = parseTreeBuyKey(idempotencyKey);
+    // Tra khoá đã dùng TRƯỚC ensure/config như spin: lượt đã ghi nhận phải trả lại kết quả cũ dù cấu hình giá vừa đổi hay hồ sơ chưa tạo lại.
+    if (key) {
+      const done = await this.prisma.gameActionKey.findUnique({ where: { userId_action_key: { userId, action: 'streak-freeze', key } }, select: { result: true } });
+      if (done) return { ...(done.result as unknown as { streakFreezes: number; totalSeeds: number }), replayed: true as const };
+    }
     await this.ensure(userId);
     const cost = await this.config.get<number>('game.streak_freeze_cost', GAME_STREAK_FREEZE_COST_DEFAULT);
     const buy = async (db: Pick<PrismaService, 'gameProfile'>) => {
@@ -244,7 +249,7 @@ export class GameEconomyService {
     return this.prisma.$transaction(async (tx) => {
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`game-freeze:${userId}`}))`;
       const prior = await tx.gameActionKey.findUnique({ where: { userId_action_key: { userId, action: 'streak-freeze', key } }, select: { result: true } });
-      if (prior) return prior.result as unknown as { streakFreezes: number; totalSeeds: number };
+      if (prior) return { ...(prior.result as unknown as { streakFreezes: number; totalSeeds: number }), replayed: true as const };
       const out = await buy(tx);
       await tx.gameActionKey.create({ data: { userId, action: 'streak-freeze', key, result: out } });
       return out;

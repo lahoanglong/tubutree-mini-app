@@ -58,6 +58,8 @@ export interface DewResult {
   totalSeeds: number;
 }
 export interface StreakFreezeResult {
+  /** true: máy chủ trả lại kết quả đã lưu của khoá cũ (lượt trước đã ghi nhận). */
+  replayed?: boolean;
   streakFreezes: number;
   totalSeeds: number;
 }
@@ -67,6 +69,8 @@ export interface StreakRepairResult {
   totalSeeds: number;
 }
 export interface SpinResult {
+  /** true: kết quả của lượt trước (khoá cũ), không phải lượt quay mới. */
+  replayed?: boolean;
   prize: {
     id: string;
     name: string;

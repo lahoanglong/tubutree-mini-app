@@ -270,7 +270,8 @@ describe('GameService.spin', () => {
       (prisma.pointsTransaction.create as jest.Mock).mockClear();
       (prisma.gameSpin.create as jest.Mock).mockClear();
       const again = await svc.spin('u1', KEY);
-      expect(again).toEqual(first);
+      expect(again).toEqual({ ...first, replayed: true });
+      expect(first).not.toHaveProperty('replayed');
       expect(prisma.user.updateMany).not.toHaveBeenCalled();
       expect(prisma.pointsTransaction.create).not.toHaveBeenCalled();
       expect(prisma.gameSpin.create).not.toHaveBeenCalled();
@@ -302,7 +303,7 @@ describe('GameService.spin', () => {
       const first = await spinWith(prisma, loyaltyWithExpiry().loyalty).spin('u1', KEY);
       (prisma.user.updateMany as jest.Mock).mockClear();
       const again = await spinWith(prisma, loyaltyWithExpiry().loyalty, { 'game.spin_prizes': [] }).spin('u1', KEY);
-      expect(again).toEqual(first);
+      expect(again).toEqual({ ...first, replayed: true });
       expect(prisma.user.updateMany).not.toHaveBeenCalled();
     });
 

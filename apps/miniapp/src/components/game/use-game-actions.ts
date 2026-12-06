@@ -31,6 +31,13 @@ import { useLockedMutation } from './use-locked-mutation';
 
 export type { HarvestReward };
 
+interface HeldKey {
+  key: string;
+  at: number;
+}
+/** Hạn giữ một Idempotency-Key của một ý định chưa rõ kết quả. */
+const KEY_HOLD_MS = 15 * 60 * 1000;
+
 /** Phần của phản hồi tưới mà hộp chúc mừng cần ngoài `reward`. */
 export interface HarvestMeta {
   couponCapped: HarvestCouponCap | null;
@@ -136,13 +143,23 @@ export function useGameActions({
   });
   // Một ý định = một Idempotency-Key: giữ qua lần bấm lại sau lỗi tạm (mạng, quá hạn, 401, 5xx: lần trước có thể đã trừ rồi, máy chủ trả lại kết quả cũ),
   // đổi sau khi thành công hoặc khi máy chủ từ chối hẳn (400/404/409/422: bấm lại là ý định mới trên dữ liệu mới).
-  const freezeKey = useRef<string | null>(null);
-  const spinKey = useRef<string | null>(null);
-  const keyFor = (ref: { current: string | null }) => (ref.current ??= newIdempotencyKey());
+  // Khoá có hạn 15 phút: giữ vô thời hạn thì một lần lỗi mạng từ hôm trước làm lần bấm hôm sau nhận lại kết quả cũ (máy chủ giữ khoá 30 ngày).
+  const freezeKey = useRef<HeldKey | null>(null);
+  const spinKey = useRef<HeldKey | null>(null);
+  const keyFor = (ref: { current: HeldKey | null }) => {
+    if (!ref.current || Date.now() - ref.current.at > KEY_HOLD_MS) ref.current = { key: newIdempotencyKey(), at: Date.now() };
+    return ref.current.key;
+  };
+  const alreadyRecorded = () => openSnackbar({ text: viGame.idempotentReplay, type: 'warning' });
   const freezeM = useLockedMutation({
     mutationFn: () => buyStreakFreeze(keyFor(freezeKey)),
     onSuccess: (r) => {
       freezeKey.current = null;
+      if (r.replayed) {
+        alreadyRecorded();
+        void refresh();
+        return;
+      }
       openSnackbar({ text: `Đã mua vé giữ lửa 🧊 (còn ${r.streakFreezes} vé)`, type: 'success' });
       void refresh();
     },
@@ -164,6 +181,7 @@ export function useGameActions({
     try {
       const r = await spin(keyFor(spinKey));
       spinKey.current = null;
+      if (r.replayed) alreadyRecorded();
       void refresh();
       return r;
     } catch (e) {
