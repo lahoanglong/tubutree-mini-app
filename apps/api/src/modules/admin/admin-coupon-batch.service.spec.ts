@@ -327,7 +327,7 @@ describe('AdminCouponBatchService — nhân viên Marketing (D1-05)', () => {
     withUsers(prisma, [{ id: 's2', role: 'STAFF' }]);
     await svc.setActive('shopee', true, staff);
     expect((prisma.coupon as { updateMany: jest.Mock }).updateMany).toHaveBeenCalledWith({
-      where: { batch: 'SHOPEE', OR: [{ updatedById: null }, { updatedById: { notIn: [] } }] },
+      where: { batch: 'SHOPEE', NOT: { isActive: false, updatedById: { in: [] } } },
       data: { isActive: true, updatedById: 's1' },
     });
   });
@@ -380,7 +380,18 @@ describe('AdminCouponBatchService — nhân viên Marketing (D1-05)', () => {
       findMany.mockResolvedValueOnce([batchRow({ updatedById: 's1' })]);
       usersById(prisma, { s2: 'STAFF', s1: 'STAFF' });
       await svc.setActive('shopee', true, staff);
-      expect(updateMany(prisma)).toHaveBeenCalledWith({ where: { batch: 'SHOPEE', OR: [{ updatedById: null }, { updatedById: { notIn: [] } }] }, data: { isActive: true, updatedById: 's1' } });
+      expect(updateMany(prisma)).toHaveBeenCalledWith({ where: { batch: 'SHOPEE', NOT: { isActive: false, updatedById: { in: [] } } }, data: { isActive: true, updatedById: 's1' } });
+    });
+
+    it('R10-LOWS-POST: nhân viên bật lô chỉ loại mã ĐANG TẮT do ADMIN sửa cuối; mã đang bật mà ADMIN sửa cuối không bị loại khỏi where', async () => {
+      const { svc, prisma, findMany } = make();
+      findMany.mockResolvedValueOnce([batchRow({ isActive: true, updatedById: 'a1' })]);
+      usersById(prisma, { s2: 'STAFF', a1: 'ADMIN' });
+      await svc.setActive('shopee', true, staff);
+      expect(updateMany(prisma)).toHaveBeenCalledWith({
+        where: { batch: 'SHOPEE', NOT: { isActive: false, updatedById: { in: ['a1'] } } },
+        data: { isActive: true, updatedById: 's1' },
+      });
     });
 
     it('updatedById null: như hiện nay, bật được', async () => {

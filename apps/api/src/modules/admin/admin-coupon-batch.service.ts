@@ -264,13 +264,13 @@ export class AdminCouponBatchService {
     // Nhân viên tắt lô: chỉ đụng mã đang bật, để mã quản trị viên đã tắt giữ nguyên người sửa cuối (nếu không nhân viên tắt lại rồi bật lại là ghi đè xong tự bật).
     const staffDisabling = !!actor.staff && !isActive;
     const staffEnabling = !!actor.staff && isActive;
-    // Nhân viên bật lô: loại ngay trong where các mã mà người sửa cuối là ADMIN, để quản trị viên vừa tắt một mã giữa lúc đọc và ghi không bị đè.
+    // Nhân viên bật lô: loại ngay trong where các mã ĐANG TẮT mà người sửa cuối là ADMIN, để quản trị viên vừa tắt một mã giữa lúc đọc và ghi không bị đè (mã đang bật thì không có gì để đè).
     const adminIds = staffEnabling ? (await this.prisma.user.findMany({ where: { role: 'ADMIN' }, select: { id: true } })).map((u) => u.id) : [];
     const res = await this.prisma.coupon.updateMany({
       where: {
         batch,
         ...(staffDisabling ? { isActive: true } : {}),
-        ...(staffEnabling ? { OR: [{ updatedById: null }, { updatedById: { notIn: adminIds } }] } : {}),
+        ...(staffEnabling ? { NOT: { isActive: false, updatedById: { in: adminIds } } } : {}),
       },
       data: { isActive, ...(by ? { updatedById: by } : {}) },
     });
