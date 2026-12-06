@@ -280,5 +280,28 @@ describe('Merchant listMyProducts — món Tubu bán lại (real Postgres)', () 
     expect(again.isHidden).toBe(false);
     expect((await prisma.storefrontItem.findUniqueOrThrow({ where: { id: first.id } })).isHidden).toBe(false);
     expect(await prisma.storefrontItem.count({ where: { collectionId: col.id, productId: p.id } })).toBe(1);
+
+  it('C-T-REORDER-UNIQUE: reorderItems đơn lẻ trên DB thật: đọc lại đúng thứ tự mảng đảo, sortOrder 0..n-1; id trùng và id lạ không làm lệch', async () => {
+    const owner = await createUser(prisma, { role: 'DEALER' });
+    const tag = randCode(6).toLowerCase();
+    const { col } = await seedCollection(owner, 6, tag, 3);
+    const items = await prisma.storefrontItem.findMany({ where: { collectionId: col.id }, orderBy: { sortOrder: 'asc' } });
+    const reversed = items.map((x) => x.id).reverse();
+    await storefront.reorderItems(owner.id, col.id, [reversed[0]!, reversed[0]!, 'id-la', ...reversed.slice(1), reversed[2]!]);
+    const after = await prisma.storefrontItem.findMany({ where: { collectionId: col.id }, orderBy: { sortOrder: 'asc' } });
+    expect(after.map((x) => x.id)).toEqual(reversed);
+    expect(after.map((x) => x.sortOrder)).toEqual([0, 1, 2, 3, 4, 5]);
+  });
+
+  it('C-T-REORDER-UNIQUE: reorderItems không chạm món của bộ khác (id món của bộ khác trong payload bị bỏ)', async () => {
+    const owner = await createUser(prisma, { role: 'DEALER' });
+    const tag = randCode(6).toLowerCase();
+    const { col } = await seedCollection(owner, 3, tag);
+    const other = await prisma.storefrontCollection.create({ data: { storefrontId: col.storefrontId, title: 'Bộ khác', sortOrder: 5 } });
+    const foreignProduct = await tubuProduct(`${tag}f`);
+    const foreign = await prisma.storefrontItem.create({ data: { collectionId: other.id, productId: foreignProduct.id, sortOrder: 7 } });
+    const items = await prisma.storefrontItem.findMany({ where: { collectionId: col.id }, orderBy: { sortOrder: 'asc' } });
+    await storefront.reorderItems(owner.id, col.id, [foreign.id, ...items.map((x) => x.id).reverse()]);
+    expect((await prisma.storefrontItem.findUniqueOrThrow({ where: { id: foreign.id } })).sortOrder).toBe(7);
   });
 });
