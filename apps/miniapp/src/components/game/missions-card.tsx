@@ -154,7 +154,7 @@ export function MissionsCard({
       ) : daily ? null : failed && !missions ? (
         <ErrorState variant="inline" title="Chưa tải được nhiệm vụ" message={getLoadErrorMessage(error)} retrying={retrying} onRetry={() => onRetry?.()} />
       ) : loading && !missions ? (
-        <div role="status" aria-busy="true" aria-label="Đang tải nhiệm vụ" style={{ display: 'grid', gap: 8, padding: '12px 0' }}>
+        <div role="status" aria-busy="true" aria-label="Đang tải nhiệm vụ" style={{ display: 'grid', gap: 'var(--space-stack-sm)', padding: 'var(--space-inset-card) 0' }}>
           <Skeleton height={16} width="60%" />
           <Skeleton height={8} />
         </div>
