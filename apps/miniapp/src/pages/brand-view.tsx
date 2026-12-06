@@ -84,6 +84,9 @@ export default function BrandViewPage() {
   // Chỉ hỏi sau khi nhãn đã tải xong và khách đã đăng nhập: nhãn không có thì không bắn thêm request 404/401.
   const brandLoaded = !!q.data;
   const followQ = useQuery({ queryKey: ['brand-follow', slug], queryFn: () => getBrandFollowState(slug), retry: false, enabled: authed && brandLoaded });
+  // Tải trạng thái theo dõi đã lỗi mà chưa có `data` (kể cả lúc đang tải lại): react-query v5 xoá `error` ngay khi refetch nên `isError` tắt giữa chừng; `errorUpdateCount` thì giữ. Không đoán chiều theo dõi khi `data` undefined.
+  const awaitingFollowState = authed && !followQ.data && (followQ.isError || followQ.errorUpdateCount > 0);
+  const followLoading = awaitingFollowState && followQ.isFetching;
   // Theo dõi/bỏ theo dõi là một công tắc đọc `followQ.data` lúc gọi: hai cú chạm cùng nhịp (dữ liệu chưa kịp vẽ lại) đều gửi cùng một chiều, nên khoá bằng ref chứ không dựa `isPending`.
   const followMut = useLockedMutation({
     mutationFn: () => (followQ.data?.following ? unfollowBrand(slug) : followBrand(slug)),
@@ -213,9 +216,10 @@ export default function BrandViewPage() {
             <Button
               variant="secondary"
               icon={followQ.data?.following ? Check : Plus}
-              loading={followMut.isPending || (followQ.isError && followQ.isFetching)}
+              loading={followMut.isPending || followLoading}
               onPress={() => {
-                if (!followQ.isError) return followMut.mutate();
+                if (!awaitingFollowState) return followMut.mutate();
+                if (followQ.isFetching) return;
                 void followQ.refetch().then((r) => {
                   if (r.isError) notify({ text: getLoadErrorMessage(r.error), type: 'error' });
                 });
