@@ -3,6 +3,10 @@ import { viSubscriptions } from './vi-subscriptions';
 import { viCheckout } from './vi-checkout';
 import { vi } from './vi';
 import { homeCopy } from '@tubutree/app-core/home-copy';
+import { gameNewbieCopy } from '@tubutree/app-core/game-newbie';
+import { PHONE_CONFIRM_COPY } from '@tubutree/app-core/marketplace-claim-copy';
+import { christmasCopy } from '@tubutree/app-core/seasonal/christmas-copy';
+import { homePickupCopy } from '@tubutree/app-core/waste-copy';
 
 /** D8-18: hai câu `${n} điểm` thô không qua formatPoints, không màn nào dùng (nhãn thật ở utils/checkout-rules.ts). */
 describe('viCheckout không giữ câu điểm chết (D8-18)', () => {
@@ -33,5 +37,21 @@ describe('gói đầu không giữ khoá chữ chết', () => {
     ['offers', ['rewardsTitle', 'rewardsHint', 'myRewards', 'myRewardsHint', 'couponsTitle', 'couponsCount', 'couponExpiring', 'loginTitle', 'loginBody']],
   ] as const)('homeCopy.%s đã xoá các khoá chết', (group, keys) => {
     for (const key of keys) expect(Object.keys(homeCopy[group])).not.toContain(key);
+  });
+});
+
+describe('chunk lười không giữ khoá chữ chết', () => {
+  it('christmasCopy bỏ adventTitle, adventStartsIn', () => {
+    expect(Object.keys(christmasCopy)).not.toContain('adventTitle');
+    expect(Object.keys(christmasCopy)).not.toContain('adventStartsIn');
+  });
+  it('gameNewbieCopy.checkin bỏ dayReward', () => {
+    expect(Object.keys(gameNewbieCopy.checkin)).not.toContain('dayReward');
+  });
+  it('homePickupCopy.detail bỏ qrHolderLabel', () => {
+    expect(Object.keys(homePickupCopy.detail)).not.toContain('qrHolderLabel');
+  });
+  it('PHONE_CONFIRM_COPY bỏ retryRow', () => {
+    expect(Object.keys(PHONE_CONFIRM_COPY)).not.toContain('retryRow');
   });
 });

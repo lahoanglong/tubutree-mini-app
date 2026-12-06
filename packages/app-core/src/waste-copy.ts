@@ -348,7 +348,6 @@ export const homePickupCopy = {
     qrHint: 'Kế toán xác nhận xong thì đơn thu gom tự tạo. Huỷ hoặc bưu tá không lấy được đồ: hoàn phí về Ví Tubu.',
     qrBankLabel: 'Ngân hàng',
     qrAccountLabel: 'Số tài khoản',
-    qrHolderLabel: 'Chủ tài khoản',
     qrAmountLabel: 'Số tiền',
     qrMemoLabel: 'Nội dung CK',
     qrMemoWarn: 'Ghi đúng nội dung chuyển khoản để khớp nhanh với yêu cầu này',

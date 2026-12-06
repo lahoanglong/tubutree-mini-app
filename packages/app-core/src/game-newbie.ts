@@ -96,7 +96,6 @@ export const gameNewbieCopy = {
           ? `Lần đầu nhận +${drops(daily + first)}, các ngày sau +${drops(daily)}, kèm Điểm Xanh`
           : `Nhận +${drops(daily)} và Điểm Xanh mỗi ngày`,
     dew: (v: number | null) => (v == null ? 'Hứng giọt sương' : `Hứng giọt sương (+${drops(v)})`),
-    dayReward: (v: number) => `+${n(v)}`,
   },
   fund: {
     hint: 'Góp quỹ bằng Điểm Xanh của bạn.',

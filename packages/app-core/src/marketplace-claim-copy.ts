@@ -89,7 +89,6 @@ export const PHONE_CONFIRM_COPY = {
   later: 'Đơn này chưa tích điểm. Có phiếu giao thì chạm đơn ở lịch sử để nhập 4 số cuối.',
   /** W59: nhóm dòng lịch sử chờ khách nhập 4 số cuối (lượt quét dừng ở hộp xác nhận). */
   retryTitle: 'Chờ bạn nhập 4 số cuối',
-  retryRow: (channelName: string, code: string) => `Nhập 4 số cuối SĐT nhận hàng cho đơn ${channelName} ${code}`,
   retryDone: (channelName: string, code: string) => `Đã ghi nhận đơn ${channelName} ${code}`,
 } as const;
 

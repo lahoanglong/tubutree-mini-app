@@ -26,7 +26,6 @@ export const christmasCopy = {
   openFailed: 'Chưa mở được, thử lại',
   /** Tên đọc của nút ❄️ (aria-pressed = tuyết đang rơi). */
   snow: 'Tuyết rơi',
-  adventTitle: 'Lịch quà 12 ngày',
   /** Dòng phụ ngày 13/12, trước ô đầu của lịch. */
   adventFrom: (firstLabel: string) => `Lịch quà mở từ ${firstLabel}`,
   /** Dòng dưới của thẻ trước 13/12 (tubu-w68-03): nhắc dịp 12/12 và dẫn tới mã giảm giá đang phát, không hứa mức giảm. */
@@ -36,8 +35,6 @@ export const christmasCopy = {
   tet: 'Quà Tết xanh',
   tetCta: 'Xem bộ quà',
   adventLabel: (claimed: number, total: number) => `Lịch quà ${total} ngày, đã mở ${claimed}/${total}`,
-  /** Trước ngày đầu của lịch: ô đầu ghi số ngày còn lại. */
-  adventStartsIn: (days: number) => `còn ${num(days)} ngày`,
   tileAria: (day: number, date: string, state: 'claimed' | 'missed' | 'open' | 'locked') =>
     `Ngày ${day}, ${date}: ${state === 'claimed' ? 'đã mở quà' : state === 'missed' ? 'đã qua' : state === 'open' ? 'mở quà hôm nay' : 'chưa tới ngày'}`,
 } as const;
