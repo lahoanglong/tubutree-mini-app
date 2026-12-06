@@ -147,6 +147,7 @@ describe('ZalopayService.handleCallback (verify MAC §10.1)', () => {
     const raw = JSON.stringify({ app_trans_id: '250101_TUBU1', amount: 250000 });
     await t.svc.handleCallback(raw, sign(raw));
     expect(t.statusHistoryCreate).not.toHaveBeenCalled();
+  });
 
   it('C-T-ZALOPAY-NOTIFY-RETRY: tin ORDER_CONFIRMED đi qua notifyWithRetry với dedupeKey ORDER_CONFIRMED:<orderId> (không ném, lỗi thì xếp job thử lại), không gọi notify trần', async () => {
     const t = setup();
