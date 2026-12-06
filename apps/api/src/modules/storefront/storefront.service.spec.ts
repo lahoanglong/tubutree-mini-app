@@ -388,9 +388,42 @@ describe('StorefrontService collections', () => {
     // Một câu UPDATE ... FROM unnest sau khoá gian hàng: id theo thứ tự mới, sortOrder 0..n-1.
     const calls = (prisma.$executeRaw as jest.Mock).mock.calls;
     expect(calls).toHaveLength(2);
-    expect(calls[1]!.slice(1)).toEqual([['b', 'a'], [0, 1]]);
+    // tham số thứ ba là storefrontId: câu UPDATE chỉ chạm bộ của đúng gian hàng
+    expect(calls[1]!.slice(1)).toEqual([['b', 'a'], [0, 1], 's1']);
     expect(prisma.storefrontCollection.update).not.toHaveBeenCalled();
     expect(prisma.$transaction).toHaveBeenCalledWith(expect.any(Function), { maxWait: 5_000, timeout: 15_000 });
+  });
+
+  it('reorderCollections: id trùng trong payload chỉ tính lần đầu', async () => {
+    const prisma = makePrisma({
+      storefront: { findFirst: jest.fn().mockResolvedValue({ id: 's1', ownerUserId: 'u1' }) },
+      storefrontCollection: { findMany: jest.fn().mockResolvedValue([{ id: 'a' }, { id: 'b' }, { id: 'c' }]), update: jest.fn() },
+    });
+    const svc = new StorefrontService(prisma, config, affiliate);
+    await svc.reorderCollections('u1', ['b', 'b', 'a', 'b']);
+    expect((prisma.$executeRaw as jest.Mock).mock.calls[1]!.slice(1)).toEqual([['b', 'a', 'c'], [0, 1, 2], 's1']);
+  });
+
+  it.each([
+    ['55P03 lock timeout', new Error('canceling statement due to lock timeout (55P03)')],
+    ['40P01 deadlock', new Error('deadlock detected (40P01)')],
+  ])('reorderCollections: %s → 503 "đang bận"', async (_n, err) => {
+    const prisma = makePrisma({
+      storefront: { findFirst: jest.fn().mockResolvedValue({ id: 's1', ownerUserId: 'u1' }) },
+      $transaction: jest.fn().mockRejectedValue(err),
+    });
+    const svc = new StorefrontService(prisma, config, affiliate);
+    await expect(svc.reorderCollections('u1', ['a'])).rejects.toBeInstanceOf(ServiceUnavailableException);
+  });
+
+  it('reorderCollections: lỗi không phải khoá (P2002) ném nguyên, không đổi thành 503', async () => {
+    const p2002 = new Prisma.PrismaClientKnownRequestError('Unique constraint failed', { code: 'P2002', clientVersion: 'x' });
+    const prisma = makePrisma({
+      storefront: { findFirst: jest.fn().mockResolvedValue({ id: 's1', ownerUserId: 'u1' }) },
+      $transaction: jest.fn().mockRejectedValue(p2002),
+    });
+    const svc = new StorefrontService(prisma, config, affiliate);
+    await expect(svc.reorderCollections('u1', ['a'])).rejects.toBe(p2002);
   });
 
   it('reorderCollections: hết hạn giao dịch (P2028) → 503 "đang bận", không lỗi thô', async () => {
