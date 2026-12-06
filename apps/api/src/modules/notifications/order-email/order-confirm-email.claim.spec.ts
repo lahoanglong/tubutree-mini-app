@@ -4,7 +4,7 @@ import type { Env } from '../../../config/env.validation';
 import type { PrismaService } from '../../../prisma/prisma.service';
 import type { MailTransportFactory } from '../../ops/smtp-transport';
 import type { SystemConfigService } from '../../system-config/system-config.service';
-import { ORDER_CONFIRM_EMAIL_PENDING_STALE_MS, ORDER_EMAIL_FALLBACK_FLAG, OrderConfirmEmailService } from './order-confirm-email.service';
+import { ORDER_EMAIL_FALLBACK_FLAG, OrderConfirmEmailService } from './order-confirm-email.service';
 
 const SMTP: Record<string, string> = {
   SMTP_HOST: 'smtp.example.test',
@@ -63,22 +63,34 @@ describe('OrderConfirmEmailService: dòng log kẹt PENDING (T-SILENT-CATCH-FIX 
     expect(error).not.toHaveBeenCalled();
   });
 
-  it('PENDING chỉ chặn gửi lại khi còn mới: câu kiểm trùng đếm PENDING trong hạn, PENDING cũ hơn ngưỡng không chặn', async () => {
-    const { service, txLog } = setup({ delivered: { ok: true } });
-    const before = Date.now();
-    await service.sendForEvent('row-1');
-    const where = txLog.findFirst.mock.calls[0]![0].where as { AND: Record<string, unknown>[] };
-    const clause = where.AND.find((c) => 'OR' in c) as { OR: { status: string; sentAt?: { gte: Date } }[] };
-    const sent = clause.OR.find((c) => c.status === 'SENT')!;
-    const pending = clause.OR.find((c) => c.status === 'PENDING')!;
-    expect(sent.sentAt).toBeUndefined();
-    const cutoff = pending.sentAt!.gte.getTime();
-    expect(before - cutoff).toBeGreaterThanOrEqual(ORDER_CONFIRM_EMAIL_PENDING_STALE_MS - 1_000);
-    expect(before - cutoff).toBeLessThanOrEqual(ORDER_CONFIRM_EMAIL_PENDING_STALE_MS + 5_000);
-  });
-
-  it('ngưỡng PENDING cũ là 30 phút (SMTP hết giờ sau 30 giây, nên lâu hơn nữa là tiến trình đã chết)', () => {
-    expect(ORDER_CONFIRM_EMAIL_PENDING_STALE_MS).toBe(30 * 60_000);
+  it('thư đã gửi nhưng ghi SENT lỗi: dòng kẹt PENDING (dù đã rất cũ) vẫn chặn, lần sau là DUPLICATE và KHÔNG gửi lại (thà thiếu còn hơn gửi đôi)', async () => {
+    const { service, txLog, update } = setup({ delivered: { ok: true } });
+    update.mockRejectedValue(new Error('db chết khi ghi SENT'));
+    const rows: { id: string; status: string; sentAt: Date }[] = [];
+    txLog.create.mockImplementation(async () => {
+      rows.push({ id: 'log-9', status: 'PENDING', sentAt: new Date(Date.now() - 2 * 3_600_000) });
+      return { id: 'log-9' };
+    });
+    // Giả lập câu kiểm trùng: trả dòng nếu nó khớp điều kiện trạng thái của câu hỏi (PENDING/SENT, kể cả dạng AND/OR có ngưỡng thời gian).
+    txLog.findFirst.mockImplementation(async ({ where }: { where: Record<string, unknown> }) => {
+      const clause = Array.isArray(where.AND) ? (where.AND as Record<string, unknown>[]).find((c) => 'OR' in c) : undefined;
+      const alts = clause ? (clause.OR as { status: string; sentAt?: { gte: Date } }[]) : [{ status: '*' }];
+      const direct = (where.status as { in?: string[] } | undefined)?.in;
+      return (
+        rows.find((r) =>
+          direct
+            ? direct.includes(r.status)
+            : alts.some((a) => (a.status === '*' || a.status === r.status) && (!a.sentAt || r.sentAt >= a.sentAt.gte)),
+        ) ?? null
+      );
+    });
+    expect(await service.sendForEvent('row-1')).toBe('SENT');
+    const deliver = (service as unknown as { deliver: jest.Mock }).deliver;
+    expect(deliver).toHaveBeenCalledTimes(1);
+    expect(error.mock.calls.map((c) => String(c[0])).join('\n')).toMatch(/ghi SENT lỗi.*log-9/);
+    expect(await service.sendForEvent('row-1')).toBe('DUPLICATE');
+    expect(deliver).toHaveBeenCalledTimes(1);
+    expect(txLog.create).toHaveBeenCalledTimes(1);
   });
 
   it('thấy PENDING còn mới hoặc SENT (findFirst trả dòng): DUPLICATE, không tạo dòng mới', async () => {

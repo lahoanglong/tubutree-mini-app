@@ -53,11 +53,6 @@ const ERROR_MAX = 300;
 const RETRYABLE_SMTP_CODES = ['EDNS', 'ETLS', 'EAUTH', 'EENVELOPE'] as const;
 /** Khoá chống trùng tìm log từ trước lúc tạo đơn một ngày (đồng hồ Node và Postgres có thể lệch): giới hạn quét theo chỉ mục (templateCode, sentAt). */
 const DEDUPE_LOOKBACK_MS = 86_400_000;
-/**
- * Dòng PENDING cũ hơn ngưỡng này không còn chặn gửi lại: một lượt gửi hết giờ sau 30 giây (SMTP), nên PENDING quá 30 phút là tiến trình đã chết
- * giữa chừng (hoặc ghi FAILED/SENT lỗi), không phải thư đang gửi. Không có ngưỡng thì dòng kẹt chặn email của đơn đó mãi.
- */
-export const ORDER_CONFIRM_EMAIL_PENDING_STALE_MS = 30 * 60_000;
 
 const retryableSmtpError = (error: string | null) => !!error && RETRYABLE_SMTP_CODES.some((c) => error.startsWith(`${c}:`));
 
@@ -187,15 +182,7 @@ export class OrderConfirmEmailService {
         await tx.notificationLog.create({ data: { ...base, status: 'SKIPPED', error: 'no_email', payload: { dedupeKey: key, eventId: row.eventId } } });
         return { kind: 'NO_EMAIL' as const };
       }
-      const pendingFrom = new Date(now - ORDER_CONFIRM_EMAIL_PENDING_STALE_MS);
-      if (
-        await tx.notificationLog.findFirst({
-          where: { AND: [mine, { OR: [{ status: 'SENT' }, { status: 'PENDING', sentAt: { gte: pendingFrom } }] }] },
-          select: { id: true },
-        })
-      ) {
-        return { kind: 'DUPLICATE' as const };
-      }
+      if (await tx.notificationLog.findFirst({ where: { ...mine, status: { in: ['PENDING', 'SENT'] } }, select: { id: true } })) return { kind: 'DUPLICATE' as const };
       // Lần lỗi trước không chắc thư chưa tới (hết 30 giây, mất kết nối giữa chừng): không gửi lại, thà thiếu còn hơn gửi đôi.
       const prior = await tx.notificationLog.findMany({ where: { ...mine, status: 'FAILED' }, select: { error: true } });
       if (prior.some((f) => !retryableSmtpError(f.error))) return { kind: 'DUPLICATE' as const };
@@ -218,7 +205,7 @@ export class OrderConfirmEmailService {
       return 'SENT';
     }
     await this.prisma.notificationLog.update({ where: { id: claim.logId }, data: { status: 'FAILED', error: sent.error } }).catch((err: unknown) => {
-      // Dòng còn PENDING: hết ngưỡng ORDER_CONFIRM_EMAIL_PENDING_STALE_MS thì lượt sau mới gửi lại được; ghi lỗi để vận hành thấy.
+      // Dòng còn PENDING và vẫn chặn gửi lại (thà thiếu email còn hơn gửi đôi: không biết thư đã tới chưa); ghi lỗi để vận hành thấy dòng kẹt và xử lý tay.
       this.logger.error(`Email đơn ${order.code} gửi lỗi (${sent.error}) và ghi FAILED lỗi (log ${claim.logId}): ${err instanceof Error ? err.message : String(err)}`);
     });
     this.logger.warn(`order_confirm_email FAILED order=${order.code} event=${row.eventId}: ${sent.error}`);
