@@ -5,7 +5,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { listMerchantReturns, markMerchantReturnReceived, type MerchantReturn } from '@/lib/merchant-client';
 import { formatDateTime } from '@/lib/format-date';
 import { joinVariationLine, variationLabel } from '@/lib/variation-label';
-import { BTN_XS_PRIMARY, ToneBadge } from '@/components/admin/ui';
+import { BTN_XS_PRIMARY, LoadError, ToneBadge } from '@/components/admin/ui';
 import { EvidenceImages } from '@/components/admin/evidence-images';
 import { actionErrorText } from '@/lib/error-text';
 import { useLockedMutation } from '@/components/game/use-locked-mutation';
@@ -43,7 +43,7 @@ export function MerchantReturnsSection({ showEmpty = false }: { showEmpty?: bool
       return reloadWhenStale(e, refresh);
     },
   });
-  if (q.isError) return <p className="text-sm text-danger-fg">Không tải được danh sách hàng trả về.</p>;
+  if (q.isError) return <LoadError message="Không tải được danh sách hàng trả về." onRetry={() => q.refetch()} retrying={q.isFetching} />;
   const rows = q.data ?? [];
   if (rows.length === 0) return showEmpty && !q.isLoading ? <p className="text-sm text-stone-600">Chưa có hàng khách trả về.</p> : null;
   const waiting = rows.filter((r) => r.status === 'APPROVED' && !r.receivedAt).length;

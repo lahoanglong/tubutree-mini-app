@@ -26,6 +26,7 @@ import {
   BTN_XS_PRIMARY,
   BTN_XS_SECONDARY,
   FIELD_XS,
+  LoadError,
   Notice,
   ToneBadge,
   TOUCH_H,
@@ -116,7 +117,7 @@ export function FulfilOrdersTab() {
         </p>
       )}
       {q.isLoading && <p className="text-sm text-stone-500">Đang tải đơn cần giao…</p>}
-      {q.isError && <p className="text-sm text-danger-fg">Không tải được đơn cần giao.</p>}
+      {q.isError && <LoadError message="Không tải được đơn cần giao." onRetry={() => q.refetch()} retrying={q.isFetching} />}
       {q.data && orders.length === 0 && (
         <p className="rounded-card border border-stone-200 bg-stone-0 p-6 text-center text-sm text-stone-500">
           {status ? 'Không có đơn nào ở trạng thái này.' : 'Gian hàng chưa có đơn tự giao nào.'}
