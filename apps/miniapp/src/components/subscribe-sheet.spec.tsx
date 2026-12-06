@@ -41,6 +41,7 @@ vi.mock('../services/subscriptions-api', async (importOriginal) => ({
 }));
 vi.mock('../utils/haptic', () => ({ haptic: vi.fn() }));
 
+import { getPublicConfig } from '../services/shop-api';
 import { SubscribeSheet } from './subscribe-sheet';
 
 const ADDR = (id: string, isDefault: boolean, street: string) => ({
@@ -841,5 +842,17 @@ describe('SubscribeSheet: đóng khi đích không còn hoặc vừa đổi, gi�
     vi.useRealTimers();
     fireEvent.click(createBtn()!);
     await waitFor(() => expect(mocks.createSubscription).toHaveBeenCalledTimes(2));
+  });
+
+  it('cấu hình chung chưa tải được: tiêu đề KHÔNG hứa số % (không lấy số mặc định 12%)', async () => {
+    vi.mocked(getPublicConfig).mockRejectedValue(new Error('mất mạng'));
+    try {
+      renderSheet();
+      expect(await screen.findByRole('heading', { name: 'Đặt định kỳ — tiết kiệm hơn' })).toBeInTheDocument();
+      await waitFor(() => expect(getPublicConfig).toHaveBeenCalled());
+      expect(screen.queryByRole('heading', { name: /\d+%/ })).toBeNull();
+    } finally {
+      vi.mocked(getPublicConfig).mockResolvedValue({ subscribeDiscountPct: 0.12 } as never);
+    }
   });
 });

@@ -1,4 +1,5 @@
 import { tierAfterOrderLine } from '@tubutree/app-core/tier-progress';
+import { subscribePct } from '@tubutree/app-core/commerce/pdp-info';
 import type { LoyaltyOverview } from '../../services/account-api';
 import { lazy, Suspense, useState } from 'react';
 import { useNavigate } from 'zmp-ui';
@@ -71,7 +72,7 @@ export function useSubscribeCandidate(order: OrderDTO): SubscribeCandidate | nul
 }
 
 /** Gợi ý phụ sau khi đặt: MỘT dòng chạm mở sheet (cùng kiểu dòng mời bạn bên dưới), không thêm nút cỡ lớn tranh vai "Theo dõi đơn". */
-export function SubscribeRow({ candidate, discountPct, onOpen }: { candidate: SubscribeCandidate; discountPct: number; onOpen: () => void }) {
+export function SubscribeRow({ candidate, discountPct, onOpen }: { candidate: SubscribeCandidate; discountPct: number | null; onOpen: () => void }) {
   return (
     <button type="button" className="tubu-press touch-target tubu-order-success-row" onClick={onOpen}>
       <Icon icon={Repeat} tone="brand" style={{ flex: 'none' }} />
@@ -267,7 +268,7 @@ export function OrderSuccess({
       <section aria-label={viSuccess.extrasLabel} className="tubu-order-success-extras">
         {showOrderZaloFriend(cfg.orderZaloEnabled, order, friendKnown) && <OrderZaloFriend code={order.code} from="success" />}
         {candidate && (
-          <SubscribeRow candidate={candidate} discountPct={Math.round(cfg.subscribeDiscountPct * 100)} onOpen={() => setSubscribeOpen(true)} />
+          <SubscribeRow candidate={candidate} discountPct={cfg.isLoaded ? subscribePct(cfg.subscribeDiscountPct) : null} onOpen={() => setSubscribeOpen(true)} />
         )}
         {referralViralOn(cfg) && (
           <Suspense fallback={null}>

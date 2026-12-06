@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { subscribePct } from '@tubutree/app-core/commerce/pdp-info';
 import { useNavigate, useSnackbar } from 'zmp-ui';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { getAddresses } from '../services/shop-api';
@@ -56,7 +57,8 @@ export function SubscribeSheet({
   const [startDate, setStartDate] = useState('');
   const [payment, setPayment] = useState<SubscriptionPaymentMethod>('COD');
   const [addressId, setAddressId] = useState<string | undefined>();
-  const discountPct = Math.round(usePublicConfig().subscribeDiscountPct * 100);
+  const cfg = usePublicConfig();
+  const discountPct = cfg.isLoaded ? subscribePct(cfg.subscribeDiscountPct) : null;
   const addrQ = useQuery({ queryKey: ['addresses'], queryFn: getAddresses, enabled: visible });
   const walletQ = useQuery({ queryKey: ['wallet'], queryFn: getWallet, enabled: visible });
   // Truy vấn lỗi mà chưa có dữ liệu bị react-query đặt về pending lúc tải lại và xoá lỗi; giữ vùng lỗi + nút Thử lại đứng yên

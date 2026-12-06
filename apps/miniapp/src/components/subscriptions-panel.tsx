@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react';
+import { subscribePct } from '@tubutree/app-core/commerce/pdp-info';
 import { useSnackbar } from 'zmp-ui';
 import { useSmartNavigate } from '../lib/smart-nav';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -56,7 +57,7 @@ export function SubscriptionsPanel({ showIntro = true }: { showIntro?: boolean }
   const cfg = usePublicConfig();
   const subs = subsQ.data ?? [];
   // % thực tế đang áp (thang bậc) thắng % cấu hình chung khi đã có lịch.
-  const subscribePct = Math.round((subs[0]?.effectiveDiscountPct ?? cfg.subscribeDiscountPct) * 100);
+  const introPct = subscribePct(subs[0]?.effectiveDiscountPct ?? (cfg.isLoaded ? cfg.subscribeDiscountPct : null));
   const [cancelTarget, setCancelTarget] = useState<string | null>(null);
   // "Lần kế" của thẻ lúc mở sheet giữ chân: sheet không hiện ngày, danh sách tải lại nền qua 03:00 thì `targetSub` đã sang kỳ sau và skip sẽ bỏ nhầm kỳ đó.
   const cancelShownRunAt = useRef<string | null>(null);
@@ -153,7 +154,7 @@ export function SubscriptionsPanel({ showIntro = true }: { showIntro?: boolean }
       <div>
         {showIntro && (
           <Text variant="body-sm" tone="secondary" as="p" numeric>
-            {viSubscriptions.intro(subscribePct)}
+            {viSubscriptions.intro(introPct)}
           </Text>
         )}
         {subs[0] && (
