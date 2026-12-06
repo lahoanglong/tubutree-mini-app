@@ -1,3 +1,4 @@
+import { floorMoneyByRate } from '@tubutree/shared-types';
 import { fillTemplate } from '../copy-template';
 import { formatVnNumber } from '../number-format';
 import { refillLandingRows, type RefillLandingDTO } from './refill-landing';
@@ -53,7 +54,7 @@ export function postScanMinOrderVnd(vnd: number, maxRedeemPct?: number | null): 
   const goods = Math.ceil(vnd / maxRedeemPct - 1e-6);
   let min = Math.ceil(goods / 1000) * 1000;
   // Máy chủ tính trần bằng floor(tạm tính × trần) (combinedRedeemCap), mà 11.000 × 0,35 ra 3.849,99…: nâng tới mức máy chủ cho dùng đủ.
-  while (Math.floor(min * maxRedeemPct) < vnd) min += 1000;
+  while (floorMoneyByRate(min, maxRedeemPct) < vnd) min += 1000;
   return min;
 }
 
