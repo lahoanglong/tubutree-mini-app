@@ -213,8 +213,13 @@ export default function BrandViewPage() {
             <Button
               variant="secondary"
               icon={followQ.data?.following ? Check : Plus}
-              loading={followMut.isPending}
-              onPress={() => (followQ.isError ? void followQ.refetch() : followMut.mutate())}
+              loading={followMut.isPending || (followQ.isError && followQ.isFetching)}
+              onPress={() => {
+                if (!followQ.isError) return followMut.mutate();
+                void followQ.refetch().then((r) => {
+                  if (r.isError) notify({ text: getLoadErrorMessage(r.error), type: 'error' });
+                });
+              }}
             >
               {followQ.data?.following ? fillCopy('shop.following') : fillCopy('shop.follow')}
             </Button>

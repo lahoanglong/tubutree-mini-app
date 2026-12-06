@@ -50,7 +50,7 @@ vi.mock('../components/share-sheet', () => ({
 }));
 
 import { HttpError } from '../services/http';
-import { getErrorMessage } from '../services/api';
+import { getErrorMessage, getLoadErrorMessage } from '../services/api';
 import { LOCK_REFRESH_WAIT_MS } from '../utils/settle-within';
 import BrandViewPage from './brand-view';
 
@@ -691,6 +691,18 @@ describe('BrandViewPage — Theo dõi bị từ chối thì giữ khoá tới kh
     expect(mocks.followBrand).not.toHaveBeenCalled();
     expect(mocks.unfollowBrand).not.toHaveBeenCalled();
     expect(toastCount(LOGIN_WARNING)).toBe(0);
+  });
+
+  it('lỗi tải trạng thái theo dõi: bấm tải lại vẫn lỗi thì báo lý do thật, không im lặng', async () => {
+    mocks.getBrandFollowState.mockRejectedValue(serverError('Service Unavailable', 503));
+    renderLive(() => Promise.resolve());
+    await waitFor(() => expect(mocks.getBrandFollowState).toHaveBeenCalledTimes(1));
+    await screen.findByRole('button', { name: 'Theo dõi' });
+    await settle();
+    fireEvent.click(followBtn());
+    await waitFor(() => expect(mocks.getBrandFollowState).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(toastCount({ text: getLoadErrorMessage(serverError('Service Unavailable', 503)), type: 'error' })).toBe(1));
+    expect(mocks.followBrand).not.toHaveBeenCalled();
   });
 
   it('tải lại treo mãi: khoá nhả đúng sau LOCK_REFRESH_WAIT_MS', async () => {
