@@ -355,7 +355,7 @@ describe('DealerCreditPanel — trạng thái dư nợ', () => {
     const onPaid = vi.fn();
     const { container } = mount(<DealerCreditPanel order={dealerOrder()} defaultOpen defaultAmount={1_500_000} reportId="rp1" onPaid={onPaid} />);
     await flush();
-    typeInto(container.querySelector('input[type="text"]'), 'FT777');
+    typeInto(field(container, 'Mã giao dịch (tuỳ chọn)'), 'FT777');
     click(byText(container, 'button', 'Xác nhận đã nhận, giảm nợ'));
     await flush();
     answerConfirm(true);
@@ -418,5 +418,88 @@ describe('DealerCreditPanel — DS v2', () => {
     click(byText(container, 'button', 'Xác nhận đã nhận, giảm nợ'));
     await flush();
     expect(container.querySelector('[role="alert"]')?.className).toContain('text-danger-fg');
+  });
+});
+
+describe('DealerCreditPanel — số tiền gõ có dấu chấm ngăn nghìn', () => {
+  const AMOUNT = 'input[aria-label="Số tiền đã nhận (đ)"]';
+  const DISCOUNT = 'input[aria-label="CK thanh toán (đ, tuỳ chọn)"]';
+  const BAD_AMOUNT = /^Nhập số tiền hợp lệ \(đơn vị đồng, số nguyên dương\)\.$/;
+  const confirmBtn = (root: ParentNode) => byText(root, 'button', 'Xác nhận đã nhận, giảm nợ');
+  const posts = (calls: { url: string; init?: RequestInit }[]) => calls.filter((c) => c.init?.method === 'POST');
+  const bodyOf = (call: { init?: RequestInit } | undefined) => JSON.parse(String(call?.init?.body)) as Record<string, unknown>;
+
+  async function open(balance = 3_000_000) {
+    const api = mockFetch({ '/credit-ledger': { body: { ...LEDGER_BODY, balance } }, '/credit-payment': { body: { balance: 0 } } });
+    vi.stubGlobal('fetch', vi.fn(api.fn));
+    const view = mount(<DealerCreditPanel order={dealerOrder()} />);
+    click(byText(view.container, 'button', 'Công nợ đại lý'));
+    await flush();
+    return { api, ...view };
+  }
+
+  it.each([
+    ['500.000', 500_000],
+    ['1.500.000', 1_500_000],
+    ['500000', 500_000],
+    [' 2000000 ', 2_000_000],
+  ])('gõ "%s" → hộp xác nhận và lệnh ghi cùng là %i đồng', async (typed, expected) => {
+    const { api, container } = await open();
+    typeInto(container.querySelector(AMOUNT), typed);
+    click(confirmBtn(container));
+    await flush();
+    expect(confirmDialog()?.textContent).toContain(`${expected.toLocaleString('vi-VN')}đ`);
+    answerConfirm(true);
+    await flush();
+    expect(posts(api.calls)).toHaveLength(1);
+    expect(bodyOf(posts(api.calls)[0]).amount).toBe(expected);
+  });
+
+  it('gõ 500.000 rồi xác nhận → không bao giờ ghi 500 đồng', async () => {
+    const { api, container } = await open();
+    typeInto(container.querySelector(AMOUNT), '500.000');
+    click(confirmBtn(container));
+    await flush();
+    expect(confirmDialog()?.textContent).not.toMatch(/\b500đ/);
+    answerConfirm(true);
+    await flush();
+    expect(posts(api.calls).map((c) => bodyOf(c).amount)).not.toContain(500);
+  });
+
+  it('CK thanh toán gõ 20.000 và thực thu 80.000 → ghi 80000 + CK 20000, không thành 80 và 20', async () => {
+    const { api, container } = await open(100_000);
+    typeInto(container.querySelector(AMOUNT), '80.000');
+    typeInto(container.querySelector(DISCOUNT), '20.000');
+    typeInto(field(container, 'Lý do chiết khấu thanh toán (bắt buộc)'), 'Trả sớm');
+    expect(container.querySelector('[data-payment-settlement]')?.textContent).toContain('Thực thu tiền80.000đ');
+    click(confirmBtn(container));
+    await flush();
+    expect(confirmDialog()?.textContent).toMatch(/80\.000đ/);
+    expect(confirmDialog()?.textContent).toMatch(/20\.000đ/);
+    answerConfirm(true);
+    await flush();
+    expect(posts(api.calls)).toHaveLength(1);
+    expect(bodyOf(posts(api.calls)[0])).toMatchObject({ amount: 80_000, paymentDiscount: 20_000 });
+  });
+
+  it.each(['1.5', '500,5', '5a', '1.50', '500.00', '1..000', '.500', '-500', '1e6', '0'])('số tiền "%s" bị từ chối bằng câu lỗi cũ, không gọi API ghi', async (typed) => {
+    const { api, container } = await open();
+    typeInto(container.querySelector(AMOUNT), typed);
+    click(confirmBtn(container));
+    await flush();
+    expect(confirmDialog()).toBeNull();
+    expect(container.querySelector('[role="alert"]')?.textContent).toMatch(BAD_AMOUNT);
+    expect(posts(api.calls)).toHaveLength(0);
+  });
+
+  it.each(['1.5', '20,5', '-1', 'abc'])('CK thanh toán "%s" bị từ chối, không gọi API ghi', async (typed) => {
+    const { api, container } = await open(100_000);
+    typeInto(container.querySelector(AMOUNT), '80.000');
+    typeInto(container.querySelector(DISCOUNT), typed);
+    click(confirmBtn(container));
+    await flush();
+    expect(confirmDialog()).toBeNull();
+    expect(container.querySelector('[role="alert"]')?.textContent).toMatch(/số nguyên không âm/);
+    expect(posts(api.calls)).toHaveLength(0);
   });
 });

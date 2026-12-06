@@ -29,6 +29,17 @@ const newIdempotencyKey = () =>
 type SentSet = { key: string; amount: number; paymentDiscount?: number; bankRef: string; reportId: string | null; sentAt: number };
 // Quá hạn này thì coi lần gửi trước đã xong hoặc hỏng hẳn: dùng lại khoá sẽ trả bản ghi cũ và nuốt khoản thật mới cùng số tiền.
 const SENT_TTL_MS = 15 * 60 * 1000;
+
+const VND_PLAIN = /^\d+$/;
+const VND_GROUPED = /^\d{1,3}(\.\d{3})+$/;
+// Chỉ nhận số nguyên thuần ("500000") hoặc nhóm 3 chữ số kiểu Việt ("500.000"); mọi chuỗi khác ("1.5", "500,5", chữ) trả null để không bao giờ đọc lệch số tiền.
+function parseVndAmount(raw: string): number | null {
+  const s = raw.trim();
+  if (!VND_PLAIN.test(s) && !VND_GROUPED.test(s)) return null;
+  const n = Number(s.replace(/\./g, ''));
+  return Number.isSafeInteger(n) ? n : null;
+}
+
 const sentStorageKey = (userId: string) => `dealer-credit-idem:${userId}`;
 const readSent = (userId: string): SentSet | null => {
   try {
@@ -93,6 +104,9 @@ export function DealerCreditPanel({
   const sent = useRef<SentSet | null>(null);
   const { confirm, dialog } = useConfirm();
 
+  const amountVnd = parseVndAmount(amount);
+  const discountVnd = discount.trim() === '' ? 0 : parseVndAmount(discount);
+
   const userId = order.user?.id;
   const enabled = open && order.type === 'DEALER' && !!userId;
 
@@ -103,9 +117,7 @@ export function DealerCreditPanel({
   });
 
   const payMut = useMutation({
-    mutationFn: () => {
-      const amt = Math.trunc(Number(amount));
-      const disc = Math.trunc(Number(discount)) || 0;
+    mutationFn: ({ amt, disc }: { amt: number; disc: number }) => {
       // Mã giao dịch được máy chủ kiểm trùng riêng, không dùng làm khoá.
       const ref = bankRef.trim();
       const stored = sent.current ?? readSent(userId as string);
@@ -161,13 +173,13 @@ export function DealerCreditPanel({
 
   const onConfirm = async () => {
     if (inFlight.current || payMut.isPending) return;
-    const amt = Math.trunc(Number(amount));
+    const amt = amountVnd;
     if (!amt || amt <= 0) {
       setMsg({ ok: false, text: 'Nhập số tiền hợp lệ (đơn vị đồng, số nguyên dương).' });
       return;
     }
-    const disc = discount.trim() === '' ? 0 : Number(discount);
-    if (!Number.isInteger(disc) || disc < 0) {
+    const disc = discountVnd;
+    if (disc === null) {
       setMsg({ ok: false, text: `${PAYMENT_DISCOUNT_LABEL} phải là số nguyên không âm (đồng).` });
       return;
     }
@@ -195,15 +207,15 @@ export function DealerCreditPanel({
     if (!ok || inFlight.current || payMut.isPending) return;
     inFlight.current = true;
     setMsg(null);
-    payMut.mutate();
+    payMut.mutate({ amt, disc });
   };
 
   // Quy ước của sổ (DealerService): tổng delta dương = đang nợ; đơn ghi công nợ cộng, khoản đã trả trừ.
   const balance = ledgerQ.data?.balance ?? 0;
   const busy = payMut.isPending;
   // Bảng đối chiếu: phải thu = thực thu + chiết khấu thanh toán (chi phí tài chính TK 635), cùng luật settlePayment với máy chủ.
-  const cashNum = Math.trunc(Number(amount)) || 0;
-  const discNum = discount.trim() === '' ? 0 : Number(discount);
+  const cashNum = amountVnd ?? 0;
+  const discNum = discountVnd ?? 0;
   const settlement = cashNum > 0 && balance > 0 ? settlePayment({ receivable: balance, cashCollected: cashNum, paymentDiscount: discNum }) : null;
   const suggested = suggestPaymentDiscount(balance, cashNum);
   const clearRest = suggested > 0 && settlePayment({ receivable: balance, cashCollected: cashNum, paymentDiscount: suggested }).ok ? suggested : 0;
@@ -246,8 +258,8 @@ export function DealerCreditPanel({
               <div className="flex flex-wrap items-end gap-2">
                 <Field label="Số tiền đã nhận (đ)" className="w-32">
                   <input
-                    type="number"
-                    min={1}
+                    type="text"
+                    inputMode="numeric"
                     aria-label="Số tiền đã nhận (đ)"
                     value={amount}
                     onChange={(e) => setAmount(e.target.value)}
@@ -257,8 +269,8 @@ export function DealerCreditPanel({
                 </Field>
                 <Field label="CK thanh toán (đ, tuỳ chọn)" className="w-40">
                   <input
-                    type="number"
-                    min={0}
+                    type="text"
+                    inputMode="numeric"
                     aria-label="CK thanh toán (đ, tuỳ chọn)"
                     value={discount}
                     onChange={(e) => setDiscount(e.target.value)}
