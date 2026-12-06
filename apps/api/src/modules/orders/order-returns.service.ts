@@ -235,7 +235,13 @@ export class OrderReturnsService {
         if (order.status !== 'DELIVERED') throw new BadRequestException('Chỉ yêu cầu đổi/trả với đơn đã giao.');
         // Mốc giao THẬT (OrderStatusService ghi deliveredAt; đơn cũ lấy lần lật DELIVERED trong sổ). updatedAt trôi theo mọi
         // lần ghi sau khi giao (webhook vận chuyển, hoá đơn) nên không dùng được.
-        const deliveredAt = order.deliveredAt ?? (await this.lastDeliveredAt(order.id, tx)) ?? order.updatedAt ?? order.createdAt;
+        let deliveredAt = order.deliveredAt ?? (await this.lastDeliveredAt(order.id, tx));
+        if (!deliveredAt) {
+          // Không có mốc giao thật (đơn cũ, sổ lịch sử không có dòng DELIVERED): mốc thay thế KHÔNG chính xác (updatedAt trôi theo mọi lần ghi),
+          // nên ghi dấu vết để biết khách nào được tính hạn theo mốc xấp xỉ.
+          deliveredAt = order.updatedAt ?? order.createdAt;
+          this.logger.warn(`Đơn ${code}: không có mốc giao thật, tính hạn đổi/trả theo ${order.updatedAt ? 'updatedAt' : 'createdAt'}.`);
+        }
         if (Date.now() - new Date(deliveredAt).getTime() > windowDays * 864e5) {
           throw new BadRequestException(`Quá hạn đổi/trả (${windowDays} ngày từ khi nhận hàng).`);
         }
@@ -975,13 +981,12 @@ export class OrderReturnsService {
 
   /** Fallback cho đơn chưa có deliveredAt: lần lật DELIVERED cuối trong sổ lịch sử trạng thái. */
   private async lastDeliveredAt(orderId: string, db: Prisma.TransactionClient | PrismaService = this.prisma): Promise<Date | null> {
-    const h = await db.orderStatusHistory
-      ?.findFirst({
-        where: { orderId, toStatus: 'DELIVERED', fromStatus: { not: 'DELIVERED' } },
-        orderBy: { createdAt: 'desc' },
-        select: { createdAt: true },
-      })
-      .catch(() => null);
+    // Không nuốt lỗi: đọc lịch sử hỏng mà rơi xuống mốc khác (updatedAt/createdAt) làm hạn đổi/trả tính sai im lặng. Để lỗi nổi lên (giao dịch dừng, khách thử lại).
+    const h = await db.orderStatusHistory?.findFirst({
+      where: { orderId, toStatus: 'DELIVERED', fromStatus: { not: 'DELIVERED' } },
+      orderBy: { createdAt: 'desc' },
+      select: { createdAt: true },
+    });
     return h?.createdAt ?? null;
   }
 }

@@ -286,6 +286,30 @@ describe('OrderReturnsService.request — hạn đổi/trả tính từ mốc gi
     expect(create).not.toHaveBeenCalled();
   });
 
+  it('đọc sổ lịch sử lỗi → yêu cầu thất bại (không rơi xuống updatedAt/createdAt để tính hạn sai im lặng), không tạo phiếu (P-T-414)', async () => {
+    const { svc, create } = makeService(deliveredOrder({ deliveredAt: null }));
+    (svc as unknown as { prisma: { orderStatusHistory: { findFirst: jest.Mock } } }).prisma.orderStatusHistory.findFirst.mockRejectedValue(new Error('connection reset'));
+    await expect(svc.request('u1', 'TUBU1', { reason: 'lỗi sản phẩm' })).rejects.toThrow('connection reset');
+    expect(create).not.toHaveBeenCalled();
+  });
+
+  it('không có mốc giao thật (không deliveredAt, sổ lịch sử rỗng): vẫn tính theo updatedAt nhưng GHI CẢNH BÁO có mã đơn (P-T-414)', async () => {
+    const { svc } = makeService(deliveredOrder({ deliveredAt: null }));
+    const warn = jest.spyOn((svc as unknown as { logger: { warn: (m: string) => void } }).logger, 'warn').mockImplementation(() => undefined);
+    await svc.request('u1', 'TUBU1', { reason: 'lỗi sản phẩm' });
+    expect(warn.mock.calls.map((c) => String(c[0])).some((m) => m.includes('TUBU1') && m.includes('không có mốc giao thật') && m.includes('updatedAt'))).toBe(true);
+  });
+
+  it('có deliveredAt hoặc dòng lịch sử: không cảnh báo mốc thay thế (P-T-414)', async () => {
+    const a = makeService(deliveredOrder());
+    const warnA = jest.spyOn((a.svc as unknown as { logger: { warn: (m: string) => void } }).logger, 'warn').mockImplementation(() => undefined);
+    await a.svc.request('u1', 'TUBU1', { reason: 'lỗi sản phẩm' });
+    const b = makeService(deliveredOrder({ deliveredAt: null }), { history: { createdAt: new Date(Date.now() - 1 * DAY) } });
+    const warnB = jest.spyOn((b.svc as unknown as { logger: { warn: (m: string) => void } }).logger, 'warn').mockImplementation(() => undefined);
+    await b.svc.request('u1', 'TUBU1', { reason: 'lỗi sản phẩm' });
+    for (const w of [warnA, warnB]) expect(w.mock.calls.map((c) => String(c[0])).some((m) => m.includes('không có mốc giao thật'))).toBe(false);
+  });
+
   it('đơn chưa giao → 400; đơn của người khác → 404', async () => {
     await expect(makeService(deliveredOrder({ status: 'SHIPPING' })).svc.request('u1', 'TUBU1', { reason: 'lỗi sản phẩm' })).rejects.toBeInstanceOf(
       BadRequestException,
