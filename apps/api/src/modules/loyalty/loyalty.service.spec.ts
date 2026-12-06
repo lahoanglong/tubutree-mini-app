@@ -463,6 +463,18 @@ describe('LoyaltyService.getPointsTransactions (lịch sử điểm của khách
     });
   });
 
+  it('reason REFERRAL_* chỉ trả phần mã (không lộ id người được mời); dòng khác giữ nguyên', async () => {
+    const findMany = jest.fn().mockResolvedValue([
+      { id: 't1', reason: 'REFERRAL_FIRST_ORDER_REFERRER:cmfriend99', refType: 'REFERRAL', refId: 'cmfriend99', delta: 50 },
+      { id: 't2', reason: 'ORDER_DELIVERED:TUBU1', refType: 'ORDER', refId: 'o1', delta: 7 },
+    ]);
+    const prisma = { pointsTransaction: { findMany } } as unknown as PrismaService;
+    const out = await new LoyaltyService(prisma, makeConfig()).getPointsTransactions('u1');
+    expect(out.map((r) => r.reason)).toEqual(['REFERRAL_FIRST_ORDER_REFERRER', 'ORDER_DELIVERED:TUBU1']);
+    expect(out.map((r) => r.refId)).toEqual([null, 'o1']);
+    expect(JSON.stringify(out)).not.toContain('cmfriend99');
+  });
+
   it('trang kế: lấy dòng cũ hơn mốc (createdAt, id) theo đúng thứ tự sắp, limit bị chặn trong 1..100', async () => {
     const findMany = jest.fn().mockResolvedValue([]);
     const prisma = { pointsTransaction: { findMany } } as unknown as PrismaService;
@@ -486,9 +498,9 @@ describe('LoyaltyService.getPointsTransactions (lịch sử điểm của khách
   it('ba trang liên tiếp không trùng, không sót, ổn định khi nhiều dòng cùng createdAt', async () => {
     const T = (s: number) => new Date(Date.UTC(2026, 9, 20, 3, 0, s));
     const rows = [
-      ...Array.from({ length: 5 }, (_, i) => ({ id: `a${i}`, createdAt: T(10) })), // 5 dòng cùng một mili giây
-      ...Array.from({ length: 4 }, (_, i) => ({ id: `b${i}`, createdAt: T(9 - i) })),
-      { id: 'c0', createdAt: T(1) },
+      ...Array.from({ length: 5 }, (_, i) => ({ id: `a${i}`, reason: 'X', refType: null, refId: null, createdAt: T(10) })), // 5 dòng cùng một mili giây
+      ...Array.from({ length: 4 }, (_, i) => ({ id: `b${i}`, reason: 'X', refType: null, refId: null, createdAt: T(9 - i) })),
+      { id: 'c0', reason: 'X', refType: null, refId: null, createdAt: T(1) },
     ];
     const sorted = [...rows].sort((x, y) => y.createdAt.getTime() - x.createdAt.getTime() || (x.id < y.id ? 1 : -1));
     type W = { OR?: { createdAt: Date | { lt: Date }; id?: { lt: string } }[]; createdAt?: { lt: Date } };

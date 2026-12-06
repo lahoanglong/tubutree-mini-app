@@ -1,3 +1,4 @@
+import { publicPointsRow } from './points-reason-public';
 import {
   BadRequestException,
   ConflictException,
@@ -853,20 +854,21 @@ export class LoyaltyService {
    * của dòng cuối trang trước) lấy trang kế theo đúng thứ tự (createdAt, id) giảm dần nên nhiều dòng cùng mili giây không bị
    * trùng hay sót.
    */
-  getPointsTransactions(userId: string, page: { before?: Date; beforeId?: string; limit?: number } = {}) {
+  async getPointsTransactions(userId: string, page: { before?: Date; beforeId?: string; limit?: number } = {}) {
     const take = Math.min(Math.max(Math.trunc(page.limit ?? POINTS_HISTORY_MAX_PAGE), 1), POINTS_HISTORY_MAX_PAGE);
     const after: Prisma.PointsTransactionWhereInput = !page.before
       ? {}
       : page.beforeId
         ? { OR: [{ createdAt: { lt: page.before } }, { createdAt: page.before, id: { lt: page.beforeId } }] }
         : { createdAt: { lt: page.before } };
-    return this.prisma.pointsTransaction.findMany({
+    const rows = await this.prisma.pointsTransaction.findMany({
       // ORDER_REVERSED delta 0 chỉ là dấu "đã xử lý" của reverseOrderPoints (khi không còn gì để thu hồi), không phải
       // biến động điểm: hiện nó thành dòng "Hoàn ngược điểm 0" trong lịch sử khách.
       where: { userId, NOT: { delta: 0, reason: { startsWith: 'ORDER_REVERSED:' } }, ...after },
       orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
       take,
     });
+    return rows.map(publicPointsRow);
   }
 
   /**

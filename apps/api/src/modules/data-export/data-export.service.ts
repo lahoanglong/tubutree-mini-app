@@ -3,6 +3,7 @@ import { PrismaService } from '../../prisma/prisma.service';
 import { SystemConfigService } from '../system-config/system-config.service';
 import { recordUserAdminEvent } from '../../common/user-admin-events';
 import { DATA_EXPORT_ENABLED_KEY } from './data-export-config';
+import { publicPointsReason, publicPointsRefId } from '../loyalty/points-reason-public';
 
 export { DATA_EXPORT_ENABLED_KEY };
 
@@ -108,7 +109,10 @@ export class DataExportService {
         const cut = <T>(rows: T[], name: DataExportList) => ({ rows: rows.slice(0, cap[name]), truncated: rows.length > cap[name] });
         const o = cut(orders, 'orders');
         const r = cut(reviews, 'reviews');
-        const p = cut(pointsTransactions, 'pointsTransactions');
+        const p = cut(
+          pointsTransactions.map((t) => ({ ...t, reason: publicPointsReason(t.reason), refId: publicPointsRefId(t.refType, t.refId) })),
+          'pointsTransactions',
+        );
         const w = cut(walletTransactions, 'walletTransactions');
         return {
           generatedAt: now.toISOString(),
