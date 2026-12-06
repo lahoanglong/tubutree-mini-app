@@ -12,7 +12,7 @@ import {
   type MerchantProduct,
   type UpdateMerchantProductInput,
 } from '@/lib/merchant-client';
-import { merchantPriceError, parseMerchantPrice } from '@/lib/merchant-price';
+import { MERCHANT_PRICE_FLOOR_TEXT, merchantPriceError, parseMerchantPrice } from '@/lib/merchant-price';
 import { safeAreaPadX } from '@/lib/safe-area';
 import { formatVnd } from '@/lib/shop-client';
 import { useModalA11y } from '@/lib/use-modal-a11y';
@@ -331,7 +331,7 @@ export function CreateProductModal({
               <input id="merchant-product-stock" type="number" inputMode="numeric" value={stock} onChange={(e) => setStock(e.target.value)} required min={0} max={MAX_STOCK} className={INPUT} />
             </div>
             <p id="merchant-product-price-hint" className="col-span-2 text-xs text-stone-600">
-              Giá ghi bằng đồng, ví dụ 120000 (dán 120.000 cũng được). Tối thiểu 1.000đ.
+              Giá ghi bằng đồng, ví dụ 120000 (dán 120.000 cũng được). Giá phải trên {MERCHANT_PRICE_FLOOR_TEXT}.
             </p>
           </div>
         )}

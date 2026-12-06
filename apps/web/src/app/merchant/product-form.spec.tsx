@@ -3,6 +3,7 @@ import { act } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { byText, click, flush, render, typeInto, type Rendered } from '@/test-utils/dom';
 import type { MerchantProduct } from '@/lib/merchant-client';
+import { MERCHANT_PRICE_FLOOR_TEXT, MERCHANT_PRICE_MIN } from '@/lib/merchant-price';
 import { CreateProductModal, EditProductModal, MerchantProductPrice } from './product-form';
 
 const mocks = vi.hoisted(() => ({ updateProduct: vi.fn(), createProduct: vi.fn() }));
@@ -193,6 +194,17 @@ describe('W24: ô giá nhận dấu chấm ngăn nghìn', () => {
     expect(input.inputMode).toBe('numeric');
     const hint = document.getElementById(input.getAttribute('aria-describedby')!);
     expect(hint?.textContent).toContain('120.000');
+  });
+
+  it('P-T2-502: gợi ý mức tối thiểu cùng nguồn với câu báo lỗi (gõ đúng mức gợi ý thì không bị từ chối)', async () => {
+    mount(<CreateProductModal onClose={() => undefined} onSuccess={() => undefined} />);
+    const hint = document.getElementById('merchant-product-price-hint')!.textContent!;
+    expect(hint).toContain(`Giá phải trên ${MERCHANT_PRICE_FLOOR_TEXT}`);
+    expect(hint).not.toContain('Tối thiểu');
+    fillCreate(String(MERCHANT_PRICE_MIN - 1));
+    await send();
+    expect(document.querySelector('[role="alert"]')?.textContent).toContain(MERCHANT_PRICE_FLOOR_TEXT);
+    expect(mocks.createProduct).not.toHaveBeenCalled();
   });
 
   const OWN_SHIP = () => PRODUCT({ pancakeLinkCode: null, linkState: null, isActive: true });
