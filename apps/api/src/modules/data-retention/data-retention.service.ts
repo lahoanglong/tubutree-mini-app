@@ -45,10 +45,17 @@ export function resolveRetentionDays(target: RetentionTargetKey, raw: unknown): 
  * `key`: cột khoá chính để chọn lô, mặc định `id`; bảng khoá theo cột khác phải khai ở đây.
  */
 type Cleanup = { table: string; where: Prisma.Sql; set?: Prisma.Sql; label?: string; key?: string };
-type RunOpts = { now?: Date; batchSize?: number; pauseMs?: number; maxRunMs?: number };
+type RunOpts = {
+  now?: Date;
+  batchSize?: number;
+  pauseMs?: number;
+  maxRunMs?: number;
+  /** Chỉ đếm số dòng sẽ bị xoá/ghi đè ở mỗi mục, không sửa dòng nào; không lấy khoá lượt chạy nên chạy được lúc cron đang chạy thật. */
+  dryRun?: boolean;
+};
 export type RetentionResult =
   | { skipped: 'RUNNING' | 'LOCKED' }
-  | { deleted: Record<string, number>; truncated: boolean };
+  | { deleted: Record<string, number>; truncated: boolean; dryRun?: true };
 
 /**
  * Dọn bảng log phình vô hạn theo lô nhỏ (C-046, Q-21). Mỗi lô là một câu DELETE riêng có LIMIT rồi nghỉ ngắn,
@@ -84,6 +91,8 @@ export class DataRetentionService {
   }
 
   async runAll(opts: RunOpts = {}): Promise<RetentionResult> {
+    // Chỉ đọc: không cần khoá lượt chạy, và không được chiếm cờ `running` của lượt chạy thật.
+    if (opts.dryRun) return { ...(await this.cleanupAll(opts)), dryRun: true };
     if (this.running) { markCronSkipped('RUNNING'); return { skipped: 'RUNNING' }; }
     this.running = true;
     try {
@@ -114,7 +123,7 @@ export class DataRetentionService {
         const days = await this.days(target);
         const cutoff = new Date(now.getTime() - days * 86_400_000);
         for (const c of this.cleanups(target, cutoff, now)) {
-          const res = await this.deleteInBatches(c, batchSize, pauseMs, targetDeadline);
+          const res = opts.dryRun ? { count: await this.countMatching(c), truncated: false } : await this.deleteInBatches(c, batchSize, pauseMs, targetDeadline);
           const key = c.label ?? c.table;
           deleted[key] = (deleted[key] ?? 0) + res.count;
           if (res.truncated) truncated = true;
@@ -232,6 +241,13 @@ export class DataRetentionService {
           },
         ];
     }
+  }
+
+  /** Số dòng mà `deleteInBatches` sẽ đụng tới (cùng điều kiện `where`), đọc một lần, không sửa gì. */
+  private async countMatching(c: Cleanup): Promise<number> {
+    const table = Prisma.raw(`"${c.table}"`);
+    const rows = await this.prisma.$queryRaw<Array<{ n: bigint | number }>>`SELECT COUNT(*) AS n FROM ${table} WHERE ${c.where}`;
+    return Number(rows[0]?.n ?? 0);
   }
 
   private async deleteInBatches(

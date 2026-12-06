@@ -272,6 +272,48 @@ describe('DataRetentionService (C-046)', () => {
     error.mockRestore();
   });
 
+  describe('dryRun', () => {
+    function makeDry(counts: number[]) {
+      const m = make();
+      const q = [...counts];
+      const queryRaw = jest.fn(async () => [{ n: BigInt(q.shift() ?? 0) }]);
+      (m.prisma as unknown as { $queryRaw: jest.Mock }).$queryRaw = queryRaw;
+      return { ...m, queryRaw };
+    }
+
+    it('chỉ đếm: 0 lệnh ghi, trả số dòng từng mục, đánh dấu dryRun', async () => {
+      const { svc, prisma, queryRaw } = makeDry([5, 4, 3]);
+      const res = await svc.runAll({ now: NOW, dryRun: true });
+      expect(prisma.$executeRaw).not.toHaveBeenCalled();
+      expect(queryRaw).toHaveBeenCalledTimes(14);
+      expect(res).toMatchObject({ dryRun: true, truncated: false });
+      const deleted = (res as { deleted: Record<string, number> }).deleted;
+      expect(deleted.analytics_events).toBe(5);
+      expect(deleted['analytics_events.perf_vitals']).toBe(4);
+      expect(deleted.notification_logs).toBe(3);
+      expect(Object.keys(deleted)).toHaveLength(14);
+    });
+
+    it('đếm cùng điều kiện where và cùng mốc cắt với lượt xoá thật', async () => {
+      const real = make();
+      await real.svc.runAll({ now: NOW, pauseMs: 0 });
+      const dry = makeDry([]);
+      await dry.svc.runAll({ now: NOW, dryRun: true });
+      const realSql = real.prisma.$executeRaw.mock.calls.map((c) => (c as unknown as [TemplateStringsArray, ...unknown[]])).map(([, ...v]) => datesIn(v).map((d) => d.toISOString()));
+      const drySql = dry.queryRaw.mock.calls.map((c) => (c as unknown as [TemplateStringsArray, ...unknown[]])).map(([, ...v]) => datesIn(v).map((d) => d.toISOString()));
+      expect(drySql).toEqual(realSql);
+    });
+
+    it('không lấy khoá lượt chạy và không chiếm cờ running: chạy được khi lượt thật đang giữ khoá', async () => {
+      const { svc, prisma } = makeDry([1]);
+      (runExclusive as jest.Mock).mockClear();
+      const res = await svc.runAll({ now: NOW, dryRun: true });
+      expect(runExclusive).not.toHaveBeenCalled();
+      expect('deleted' in res).toBe(true);
+      expect(prisma.$executeRaw).not.toHaveBeenCalled();
+    });
+  });
+
   it('handleCron không bao giờ ném lỗi ra ngoài', async () => {
     const { svc } = make();
     (runExclusive as jest.Mock).mockRejectedValueOnce(new Error('db down'));
