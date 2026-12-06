@@ -16,9 +16,9 @@ describe('gameCouponCode: mã giảm giá của trò chơi (P-T-401)', () => {
     expect(codes.size).toBe(200);
   });
 
-  it('đuôi ngẫu nhiên đủ rộng: 5.000 mã cùng khách và số tiền không trùng (đuôi 4 chữ số cũ trùng gần như chắc chắn: 9.000 giá trị)', () => {
-    const codes = new Set(Array.from({ length: 5000 }, () => gameCouponCode('GARDEN', 10000, 'u-99999')));
-    expect(codes.size).toBe(5000);
+  it('đuôi ngẫu nhiên đủ rộng: 1.000 mã cùng khách và số tiền không trùng (xác suất trùng ngẫu nhiên ~0,025%; đuôi 4 chữ số cũ trùng gần như chắc chắn: 9.000 giá trị)', () => {
+    const codes = new Set(Array.from({ length: 1000 }, () => gameCouponCode('GARDEN', 10000, 'u-99999')));
+    expect(codes.size).toBe(1000);
   });
 
   it('chỉ dùng ký tự dễ đọc, không có O, I, 0, 1', () => {

@@ -7,7 +7,7 @@ const TAIL_LENGTH = 6;
 /**
  * Mã giảm giá cấp từ trò chơi (quay thưởng, thu hoạch, vườn): TIỀN TỐ + số tiền + 5 ký tự cuối mã khách + đuôi ngẫu nhiên.
  * Đuôi cũ là 4 chữ số `Math.random` (9.000 giá trị) nên cùng một khách cùng số tiền trùng mã sau vài chục lần cấp, `coupons.code` unique
- * ném P2002 và cả lượt quay/thu hoạch lỗi 500 (bên trong giao dịch Postgres không thử lại được). Đuôi mật mã 6 ký tự (32^6 ≈ 10^9)
+ * ném P2002 (bộ lọc trả 409 'Dữ liệu trùng', cả lượt quay/thu hoạch bị huỷ; bên trong giao dịch Postgres không thử lại được). Đuôi mật mã 6 ký tự (32^6 ≈ 10^9)
  * làm trùng gần như không xảy ra.
  */
 export function gameCouponCode(prefix: string, amount: number, userId: string): string {
