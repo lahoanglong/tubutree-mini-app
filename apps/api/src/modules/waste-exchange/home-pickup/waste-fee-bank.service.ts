@@ -152,8 +152,10 @@ export class WasteFeeBankService {
       if (req.shipFeeCashPaidAt !== null) {
         if (req.shipFeeBankRef && req.shipFeeBankRef.toLowerCase() === bankRef.toLowerCase()) {
           const late = req.status === 'CANCELLED' || req.status === 'EXPIRED';
+          // Phiếu đóng đã thu mà CHƯA hoàn (RefundedVnd null): tài khoản đã ẩn danh nên Ví không nhận, tiền còn giữ: không nói "đã cộng Ví".
+          const lateOutcome = req.shipFeeCashRefundedVnd !== null ? 'CREDITED_LATE_TO_WALLET' : 'HELD_ANONYMIZED';
           return {
-            outcome: (late ? 'CREDITED_LATE_TO_WALLET' : 'ALREADY_PAID') as WasteFeeBankConfirmResultDTO['outcome'],
+            outcome: (late ? lateOutcome : 'ALREADY_PAID') as WasteFeeBankConfirmResultDTO['outcome'],
             shouldPush: false,
             code: req.code,
           };
@@ -240,7 +242,7 @@ export class WasteFeeBankService {
             },
           },
         });
-        return { outcome: 'CREDITED_LATE_TO_WALLET' as const, shouldPush: false, code: req.code };
+        return { outcome: credit.credited ? ('CREDITED_LATE_TO_WALLET' as const) : ('HELD_ANONYMIZED' as const), shouldPush: false, code: req.code };
       }
 
       throw new ConflictException('Trạng thái phiếu không cho phép xác nhận phí.');
