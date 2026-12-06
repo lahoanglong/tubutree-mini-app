@@ -11,6 +11,7 @@ import {
   ServiceUnavailableException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { safeErrorText } from '../../common/prisma-log-safe';
 import { Cron } from '@nestjs/schedule';
 import { CommissionStatus, Prisma, type PayoutStatus, type UserRole } from '@prisma/client';
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
@@ -1096,7 +1097,7 @@ export class AffiliateService {
     try {
       await this.pancakeOrder.enqueuePush(order.id);
     } catch (err) {
-      this.logger.error(`Xếp hàng đẩy Pancake lỗi cho đơn ${code}: ${err instanceof Error ? err.message : err}`);
+      this.logger.error(`Xếp hàng đẩy Pancake lỗi cho đơn ${code}: ${safeErrorText(err)}`);
     }
     return this.orderForCtv(order.id);
   }
@@ -1287,7 +1288,7 @@ export class AffiliateService {
       if (amount <= 0 || !this.notifications) continue;
       await this.notifications
         .notify(uid, CTV_NOTIFICATION.REVERSED, { amount: vnd(amount) })
-        .catch((e: unknown) => this.logger.warn(`Báo thu hồi hoa hồng đơn ${orderId} lỗi: ${(e as Error).message}`));
+        .catch((e: unknown) => this.logger.warn(`Báo thu hồi hoa hồng đơn ${orderId} lỗi: ${safeErrorText(e)}`));
     }
     await this.notifyMilestoneRevokes();
     await this.alertPaidCommissionOfReversedOrder(orderId, order.code, {
@@ -1344,10 +1345,10 @@ export class AffiliateService {
             },
             { dedupeKey: `ctv-milestone-revoke:${key}` },
           )
-          .catch((e: unknown) => this.logger.warn(`Báo thu hồi thưởng mốc ${first.id} lỗi: ${(e as Error).message}`));
+          .catch((e: unknown) => this.logger.warn(`Báo thu hồi thưởng mốc ${first.id} lỗi: ${safeErrorText(e)}`));
       }
     } catch (err) {
-      this.logger.warn(`Quét báo thu hồi thưởng mốc lỗi: ${err instanceof Error ? err.message : err}`);
+      this.logger.warn(`Quét báo thu hồi thưởng mốc lỗi: ${safeErrorText(err)}`);
     }
   }
 
@@ -1470,7 +1471,7 @@ export class AffiliateService {
         { template: 'OPS_REFUND_ALERT', subject: `hoa hồng của đơn ${orderCode} bị trả cần theo dõi`, data: () => ({ order_code: orderCode, message: alertMessage }) },
       );
     } catch (e) {
-      this.logger.warn(`Báo kế toán hoa hồng đơn ${orderCode} lỗi: ${(e as Error).message}`);
+      this.logger.warn(`Báo kế toán hoa hồng đơn ${orderCode} lỗi: ${safeErrorText(e)}`);
     }
   }
 
@@ -1683,7 +1684,7 @@ export class AffiliateService {
       if (!run.acquired) markCronSkipped('LOCKED');
       await this.notifyMilestoneRevokes(now);
     } catch (err) {
-      this.logger.error(`approveDueCommissions lỗi: ${err instanceof Error ? err.message : err}`);
+      this.logger.error(`approveDueCommissions lỗi: ${safeErrorText(err)}`);
     } finally {
       this.approveRunning = false;
     }
@@ -1717,7 +1718,7 @@ export class AffiliateService {
     });
     if (res.count > 0) this.logger.log(`Duyệt ${res.count} commission hết hold.`);
     await this.runDailyWalletTransferIfDue(now, new Date(Math.max(now.getTime(), Date.now()))).catch((err: unknown) => {
-      this.logger.error(`Lượt chuyển hoa hồng vào Ví lỗi: ${err instanceof Error ? err.message : err}`);
+      this.logger.error(`Lượt chuyển hoa hồng vào Ví lỗi: ${safeErrorText(err)}`);
     });
   }
 
@@ -1802,7 +1803,7 @@ export class AffiliateService {
           await this.notifyAutoWalletCredited(userId, net, total, ('count' in result ? result.count : undefined) ?? ids.length, key);
         } catch (err) {
           const code = (err as { response?: { code?: string } }).response?.code;
-          const msg = err instanceof Error ? err.message : String(err);
+          const msg = safeErrorText(err);
           if (code === PIT_TAX_ID_REQUIRED) {
             this.logger.log(`Chưa tự chuyển hoa hồng của ${userId} vào Ví: cần mã số thuế, chờ CTV bấm Chuyển vào Ví.`);
             await this.notifyTaxIdNeeded(userId, total);
@@ -1823,7 +1824,7 @@ export class AffiliateService {
         return { credited, ok: false };
       }
     } catch (err) {
-      this.logger.error(`autoTransferApprovedToWallet lỗi: ${err instanceof Error ? err.message : err}`);
+      this.logger.error(`autoTransferApprovedToWallet lỗi: ${safeErrorText(err)}`);
       return { credited, ok: false };
     }
     return { credited, ok: true };
@@ -1841,7 +1842,7 @@ export class AffiliateService {
         { dedupeKey: `commission-tax-id:${userId}:${month}` },
       );
     } catch (err) {
-      this.logger.warn(`Báo CTV ${userId} cần mã số thuế lỗi: ${err instanceof Error ? err.message : err}`);
+      this.logger.warn(`Báo CTV ${userId} cần mã số thuế lỗi: ${safeErrorText(err)}`);
     }
   }
 
@@ -1862,7 +1863,7 @@ export class AffiliateService {
         { dedupeKey: key },
       );
     } catch (err) {
-      this.logger.error(`Gửi thông báo tự cộng hoa hồng vào Ví cho ${userId} lỗi: ${err instanceof Error ? err.message : err}`);
+      this.logger.error(`Gửi thông báo tự cộng hoa hồng vào Ví cho ${userId} lỗi: ${safeErrorText(err)}`);
     }
   }
 
@@ -1894,12 +1895,12 @@ export class AffiliateService {
           );
         } catch (err) {
           ok = false;
-          this.logger.error(`Gửi thông báo hoa hồng được duyệt cho ${userId} lỗi: ${err instanceof Error ? err.message : err}`);
+          this.logger.error(`Gửi thông báo hoa hồng được duyệt cho ${userId} lỗi: ${safeErrorText(err)}`);
         }
       }
     } catch (err) {
       ok = false;
-      this.logger.error(`notifyCommissionsApproved lỗi: ${err instanceof Error ? err.message : err}`);
+      this.logger.error(`notifyCommissionsApproved lỗi: ${safeErrorText(err)}`);
     }
     return ok;
   }
@@ -1923,7 +1924,7 @@ export class AffiliateService {
         amount: vnd(commission.amount),
       });
     } catch (err) {
-      this.logger.error(`Gửi thông báo hoa hồng mới cho đơn ${orderId} lỗi: ${err instanceof Error ? err.message : err}`);
+      this.logger.error(`Gửi thông báo hoa hồng mới cho đơn ${orderId} lỗi: ${safeErrorText(err)}`);
     }
   }
 
@@ -2356,7 +2357,7 @@ export class AffiliateService {
     const payout = await this.prisma.payout.findUniqueOrThrow({ where: { id } });
     await this.notifications
       ?.notify(payout.userId, CTV_NOTIFICATION.PAYOUT_APPROVED, { amount: vnd(payout.amount) })
-      .catch((e: unknown) => this.logger.warn(`Báo duyệt lệnh rút ${id} lỗi: ${(e as Error).message}`));
+      .catch((e: unknown) => this.logger.warn(`Báo duyệt lệnh rút ${id} lỗi: ${safeErrorText(e)}`));
     return payout;
   }
 
@@ -2443,14 +2444,14 @@ export class AffiliateService {
     });
     await this.notifications
       ?.notify(rejected.userId, CTV_NOTIFICATION.PAYOUT_REJECTED, { amount: vnd(rejected.grossAmount ?? rejected.amount), reason: why })
-      .catch((e: unknown) => this.logger.warn(`Báo từ chối lệnh rút ${id} lỗi: ${(e as Error).message}`));
+      .catch((e: unknown) => this.logger.warn(`Báo từ chối lệnh rút ${id} lỗi: ${safeErrorText(e)}`));
     // Phần hoa hồng của đơn đã huỷ/trả không về số dư khả dụng: báo CTV như mọi lần thu hồi.
     const revokedTotal = revoked.reduce((sum, c) => sum + c.amount, 0);
     if (revokedTotal > 0) {
       this.logger.warn(`Từ chối lệnh rút ${id}: ${revoked.length} hoa hồng của đơn đã huỷ/trả (${vnd(revokedTotal)}) đổi REJECTED, không trả về số dư khả dụng.`);
       await this.notifications
         ?.notify(rejected.userId, CTV_NOTIFICATION.REVERSED, { amount: vnd(revokedTotal) })
-        .catch((e: unknown) => this.logger.warn(`Báo thu hồi hoa hồng của lệnh rút ${id} lỗi: ${(e as Error).message}`));
+        .catch((e: unknown) => this.logger.warn(`Báo thu hồi hoa hồng của lệnh rút ${id} lỗi: ${safeErrorText(e)}`));
       await this.notifyMilestoneRevokes();
     }
     return rejected;
@@ -2507,7 +2508,7 @@ export class AffiliateService {
           ref: payout.bankRef ? ` (mã giao dịch ${payout.bankRef})` : '',
         });
       } catch (err) {
-        this.logger.error(`Gửi thông báo đã chuyển khoản lệnh rút ${id} lỗi: ${err instanceof Error ? err.message : err}`);
+        this.logger.error(`Gửi thông báo đã chuyển khoản lệnh rút ${id} lỗi: ${safeErrorText(err)}`);
       }
     }
     return payout;

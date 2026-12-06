@@ -1,4 +1,5 @@
 import { Inject, Injectable, Logger, Optional } from '@nestjs/common';
+import { safeErrorText, describeRejection } from '../../common/prisma-log-safe';
 import { ConfigService } from '@nestjs/config';
 import { Cron } from '@nestjs/schedule';
 import { Prisma } from '@prisma/client';
@@ -233,7 +234,7 @@ export class OpsHealthService {
     try {
       return (await this.mss?.opsCard()) ?? null;
     } catch (err) {
-      this.logger.warn(`Không đọc được trạng thái kết nối MSS: ${err instanceof Error ? err.message : err}`);
+      this.logger.warn(`Không đọc được trạng thái kết nối MSS: ${safeErrorText(err)}`);
       return null;
     }
   }
@@ -254,7 +255,7 @@ export class OpsHealthService {
     try {
       return (await this.cronRuns?.list()) ?? [];
     } catch (err) {
-      this.logger.warn(`Không đọc được sổ tác vụ nền: ${err instanceof Error ? err.message : err}`);
+      this.logger.warn(`Không đọc được sổ tác vụ nền: ${safeErrorText(err)}`);
       return [];
     }
   }
@@ -343,7 +344,7 @@ export class OpsHealthService {
             });
       return [{ key: 'zalo.oa_token', message }];
     } catch (e) {
-      this.logger.warn(`Không đọc được hạn token Zalo OA: ${e instanceof Error ? e.message : String(e)}`);
+      this.logger.warn(`Không đọc được hạn token Zalo OA: ${safeErrorText(e)}`);
       return [];
     }
   }
@@ -373,7 +374,7 @@ export class OpsHealthService {
         lastErrorHint: lastErrorKind === 'PERMANENT' ? WEBHOOK_PERMANENT_HINT : null,
       };
     } catch (e) {
-      this.logger.warn(`Không đọc được trạng thái gửi webhook báo động: ${e instanceof Error ? e.message : String(e)}`);
+      this.logger.warn(`Không đọc được trạng thái gửi webhook báo động: ${safeErrorText(e)}`);
       return { ...DISABLED_WEBHOOK_STATE, state: 'READY' };
     }
   }
@@ -382,7 +383,7 @@ export class OpsHealthService {
     try {
       await recordWebhookDelivery(this.prisma, res, now);
     } catch (e) {
-      this.logger.warn(`Không ghi được trạng thái gửi webhook báo động: ${e instanceof Error ? e.message : String(e)}`);
+      this.logger.warn(`Không ghi được trạng thái gửi webhook báo động: ${safeErrorText(e)}`);
     }
   }
 
@@ -648,7 +649,7 @@ export class OpsHealthService {
       ]);
       return { failed24h, topError: top[0]?.error ? top[0].error.slice(0, 160) : null };
     } catch (e) {
-      this.logger.warn(`Không đọc được số tin ZNS hỏng: ${e instanceof Error ? e.message : String(e)}`);
+      this.logger.warn(`Không đọc được số tin ZNS hỏng: ${safeErrorText(e)}`);
       return { failed24h: 0, topError: null };
     }
   }
@@ -715,7 +716,7 @@ export class OpsHealthService {
       const res = await this.checkAndAlert();
       if (res.sent) this.logger.warn(`Sức khoẻ vận hành: ${res.sent} — ${res.problems.map((p) => p.key).join(', ') || 'hết sự cố'}.`);
     } catch (err) {
-      this.logger.error(`Cron sức khoẻ vận hành lỗi: ${err instanceof Error ? (err.stack ?? err.message) : err}`);
+      this.logger.error(`Cron sức khoẻ vận hành lỗi: ${describeRejection(err)}`);
     } finally {
       this.running = false;
     }
@@ -797,7 +798,7 @@ export class OpsHealthService {
     await notifyAdmins(
       { prisma: this.prisma, notifications: this.notifications, logger: this.logger },
       { template: 'OPS_HEALTH_ALERT', subject: `sức khoẻ vận hành (${kind})`, data: () => ({ title, summary }) },
-    ).catch((e: unknown) => this.logger.warn(`Báo admin sức khoẻ vận hành lỗi: ${e instanceof Error ? e.message : e}`));
+    ).catch((e: unknown) => this.logger.warn(`Báo admin sức khoẻ vận hành lỗi: ${safeErrorText(e)}`));
   }
 
   /** true = đã gửi được, không cần gửi (chưa đặt URL), hoặc bị từ chối vĩnh viễn (4xx trừ 408/429) nên không có gì để gửi lại. */
@@ -825,7 +826,7 @@ export class OpsHealthService {
       this.logger.warn(`Webhook báo động vận hành trả HTTP ${res.status} — gửi lại ở lượt kiểm sau.`);
     } catch (e) {
       await this.recordWebhook({ ok: false, error: scrubWebhookUrl(e instanceof Error ? e.message : String(e), url), kind: 'TRANSIENT' }, now);
-      this.logger.warn(`Webhook báo động vận hành lỗi: ${e instanceof Error ? e.message : e} — gửi lại ở lượt kiểm sau.`);
+      this.logger.warn(`Webhook báo động vận hành lỗi: ${safeErrorText(e)} — gửi lại ở lượt kiểm sau.`);
     }
     return false;
   }
@@ -836,7 +837,7 @@ export class OpsHealthService {
     try {
       return await this.email.sendAlert(this.message(kind, problems, since, now));
     } catch (e) {
-      this.logger.warn(`Email báo động vận hành lỗi: ${e instanceof Error ? e.message : e} — gửi lại ở lượt kiểm sau.`);
+      this.logger.warn(`Email báo động vận hành lỗi: ${safeErrorText(e)} — gửi lại ở lượt kiểm sau.`);
       return 'RETRY';
     }
   }

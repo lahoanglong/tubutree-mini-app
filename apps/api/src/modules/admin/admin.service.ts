@@ -1,4 +1,5 @@
 import { affiliateRevocationPatch } from '../affiliate/affiliate-revocation';
+import { safeErrorText } from '../../common/prisma-log-safe';
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { nextPushRetryAt } from '../integrations/pancake/pancake-push-error';
@@ -502,7 +503,7 @@ export class AdminService {
       // Như setUserRole: grant STAFF/ADMIN còn hiệu lực sẽ được applyGrants nâng lại ở lần refresh token kế tiếp (chỉ nâng, không hạ).
       const revoked = applicantPhone
         ? await this.rbac.revokeGrantsAbove(applicantPhone, 'DEALER').catch((err) => {
-            this.logger.error(`revokeGrantsAbove lỗi khi duyệt đại lý ${id}: ${err instanceof Error ? err.message : err}`);
+            this.logger.error(`revokeGrantsAbove lỗi khi duyệt đại lý ${id}: ${safeErrorText(err)}`);
             return 0;
           })
         : 0;
@@ -523,7 +524,7 @@ export class AdminService {
         tier: tierName,
         reason: reason?.trim() || 'Hồ sơ chưa đủ điều kiện',
       })
-      .catch((e: unknown) => this.logger.warn(`Báo kết quả hồ sơ đại lý ${id} lỗi: ${(e as Error).message}`));
+      .catch((e: unknown) => this.logger.warn(`Báo kết quả hồ sơ đại lý ${id} lỗi: ${safeErrorText(e)}`));
     return this.prisma.dealerApplication.findUnique({ where: { id }, select: DEALER_APPLICATION_LIST_SELECT });
   }
 
@@ -1127,7 +1128,7 @@ export class AdminService {
     try {
       await this.prisma.adminExportLog.create({ data: { actorId, route, filters: clean as Prisma.InputJsonObject, rowCount } });
     } catch (err) {
-      this.logger.error(`Không ghi được nhật ký xuất ${route} của ${actorId}: ${err instanceof Error ? err.message : String(err)}`);
+      this.logger.error(`Không ghi được nhật ký xuất ${route} của ${actorId}: ${safeErrorText(err)}`);
     }
   }
 
@@ -1778,7 +1779,7 @@ export class AdminService {
     // Nút này không bấm lại được sau ISSUED: lỗi gửi thì xếp hàng thử lại (cùng khoá với webhook Pancake, khách nhận đúng một tin).
     await this.notifications
       .notifyWithRetry(order.userId, 'INVOICE_ISSUED', { order_code: order.code }, { dedupeKey: invoiceIssuedDedupeKey(order.id) }, `order=${order.code}`)
-      .catch((e) => this.logger.error(`notify INVOICE_ISSUED lỗi (${order.userId}): ${(e as Error).message}`));
+      .catch((e) => this.logger.error(`notify INVOICE_ISSUED lỗi (${order.userId}): ${safeErrorText(e)}`));
     return {
       ok: true,
       message: `Đã ghi nhận xuất hoá đơn VAT cho đơn ${order.code}.`,
@@ -1825,7 +1826,7 @@ export class AdminService {
         },
       });
     } catch (err) {
-      this.logger.warn(`Không ghi được lịch sử "đã xử lý" của đơn ${order.code}: ${err instanceof Error ? err.message : err}`);
+      this.logger.warn(`Không ghi được lịch sử "đã xử lý" của đơn ${order.code}: ${safeErrorText(err)}`);
     }
   }
 
@@ -1840,7 +1841,7 @@ export class AdminService {
       return res;
     } catch (err) {
       this.logger.warn(
-        `Admin ${adminId} tạo lại vận đơn Gomdon đơn ${order.code} bị từ chối: ${err instanceof Error ? err.message : err}`,
+        `Admin ${adminId} tạo lại vận đơn Gomdon đơn ${order.code} bị từ chối: ${safeErrorText(err)}`,
       );
       throw err;
     }
@@ -1856,7 +1857,7 @@ export class AdminService {
       return res;
     } catch (err) {
       this.logger.warn(
-        `Admin ${adminId} huỷ vận đơn Gomdon đơn ${order.code} bị từ chối: ${err instanceof Error ? err.message : err}`,
+        `Admin ${adminId} huỷ vận đơn Gomdon đơn ${order.code} bị từ chối: ${safeErrorText(err)}`,
       );
       throw err;
     }
@@ -1974,7 +1975,7 @@ export class AdminService {
       return res;
     } catch (err) {
       this.logger.warn(
-        `Admin ${adminId} đánh dấu "Đã xử lý tay" đơn ${order.code} bị từ chối: ${err instanceof Error ? err.message : err}`,
+        `Admin ${adminId} đánh dấu "Đã xử lý tay" đơn ${order.code} bị từ chối: ${safeErrorText(err)}`,
       );
       throw err;
     }
@@ -2575,7 +2576,7 @@ export class AdminService {
     if (ownerId) {
       await this.notifications
         .notify(ownerId, 'MERCHANT_PRODUCT_UNLINKED', { product_name: product.name, reason: why })
-        .catch((e: unknown) => this.logger.warn(`Báo đối tác gỡ liên kết ${productId} lỗi: ${(e as Error).message}`));
+        .catch((e: unknown) => this.logger.warn(`Báo đối tác gỡ liên kết ${productId} lỗi: ${safeErrorText(e)}`));
     }
     return { ok: true, originProductId: link.originProductId };
   }
@@ -2721,7 +2722,7 @@ export class AdminService {
           product_name: product.name,
           reason: reason ?? '',
         })
-        .catch((e: unknown) => this.logger.warn(`Báo đối tác kết quả duyệt ${productId} lỗi: ${(e as Error).message}`));
+        .catch((e: unknown) => this.logger.warn(`Báo đối tác kết quả duyệt ${productId} lỗi: ${safeErrorText(e)}`));
     }
 
     return updated;
@@ -2768,7 +2769,7 @@ export class AdminService {
           product_name: approve ? draft.name : product.name,
           reason: reason ?? '',
         })
-        .catch((e: unknown) => this.logger.warn(`Báo đối tác kết quả duyệt bản sửa ${product.id} lỗi: ${(e as Error).message}`));
+        .catch((e: unknown) => this.logger.warn(`Báo đối tác kết quả duyệt bản sửa ${product.id} lỗi: ${safeErrorText(e)}`));
     }
     return updated;
   }
