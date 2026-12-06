@@ -57,11 +57,11 @@ export interface GreenBoxPageGroup {
   products: CardOf[];
 }
 
-/** Combo của trang Bộ quà tặng: kèm số tiền giỏ sẽ giảm khi mua đúng bộ đó. */
+/** Combo kèm số tiền giỏ sẽ giảm khi mua đúng bộ đó: trang Bộ quà tặng, trang sản phẩm và Trang chủ. */
 export interface GiftComboDTO extends BundleDTO {
   /**
    * Số giỏ trừ khi giỏ có đúng các món của bộ, mỗi món một đơn vị (thứ "Thêm cả combo" gửi lên): cùng `allocateBundleDiscounts`, cùng phép floor
-   * từng dòng, cùng `maxQty` và trần tiền nhân viên với giỏ (`bundleSetSaving`). Luôn > 0: bộ không giảm được đồng nào bị bỏ khỏi trang.
+   * từng dòng, cùng `maxQty` và trần tiền nhân viên với giỏ (`bundleSetSaving`). Luôn > 0: bộ không giảm được đồng nào bị bỏ khỏi danh sách.
    */
   saving: number;
 }
@@ -129,7 +129,7 @@ export class BundlesService {
    * hàng gian hàng đối tác → rỗng (hàng đó chỉ bán giá lẻ). Sản phẩm chính hết hàng thì không có bộ mua kèm: khách thêm được món kèm
    * mà không bỏ được món chính vào giỏ, giỏ sẽ tính món kèm giá thường. Combo vẫn hiện (thẻ báo "tạm hết" theo từng món).
    */
-  async forProduct(slug: string, now: Date = new Date()): Promise<{ combos: BundleDTO[]; addons: BundleDTO[]; addonsSoldOut?: true }> {
+  async forProduct(slug: string, now: Date = new Date()): Promise<{ combos: GiftComboDTO[]; addons: BundleDTO[]; addonsSoldOut?: true }> {
     const product = await this.prisma.product.findFirst({
       where: channelProductWhere({ slug, ...PUBLIC_PRODUCT_WHERE }),
       select: { id: true, storefrontId: true, variations: { where: { isActive: true, stock: { gt: 0 } }, select: { id: true }, take: 1 } },
@@ -142,12 +142,12 @@ export class BundlesService {
       orderBy: BUNDLE_ORDER,
       take: FETCH_CAP,
     });
-    const shown = await this.toPublic(
+    const shown = await this.toPublicPairs(
       rows.filter((r) => (r.kind === 'ADDON' ? r.anchorProductId === product.id : true)),
       now,
     );
-    const combos = shown.filter((b) => b.kind === 'BUNDLE_PCT').slice(0, PDP_COMBO_MAX);
-    const addons = shown.filter((b) => b.kind === 'ADDON').slice(0, PDP_ADDON_MAX);
+    const combos = (await this.withSetSaving(shown.filter((p) => p.dto.kind === 'BUNDLE_PCT'))).slice(0, PDP_COMBO_MAX);
+    const addons = shown.filter((p) => p.dto.kind === 'ADDON').map((p) => p.dto).slice(0, PDP_ADDON_MAX);
     if (product.variations.length > 0) return { combos, addons };
     // Sản phẩm chính hết hàng: không bán được món chính nên không mời Mua kèm. Báo riêng để khách đang xem trang thấy "Tạm hết hàng", không
     // phải "Đã kết thúc" (danh sách rỗng thường nghĩa là bộ đã kết thúc).
@@ -155,8 +155,8 @@ export class BundlesService {
   }
 
   /** Combo đang chạy mà MỌI món còn hàng (Trang chủ không quảng cáo combo không mua được). */
-  async homeCombos(limit: number = HOME_COMBOS_DEFAULT, now: Date = new Date()): Promise<BundleDTO[]> {
-    return (await this.liveCombos(limit, now)).map((p) => p.dto);
+  async homeCombos(limit: number = HOME_COMBOS_DEFAULT, now: Date = new Date()): Promise<GiftComboDTO[]> {
+    return this.withSetSaving(await this.liveCombos(limit, now));
   }
 
   private async liveCombos(limit: number, now: Date): Promise<PublicPair[]> {
@@ -274,14 +274,9 @@ export class BundlesService {
   }
 
   /**
-   * Dựng DTO; bộ thiếu món công khai, có hàng đối tác, ghim phân loại đã tắt, đang dính Giờ vàng hay không còn đúng luật thì bỏ cả bộ
-   * (không quảng cáo bộ không đủ, và giá hiện ra phải bằng giá giỏ tính).
+   * Dựng DTO kèm dòng gốc (người tạo, món chưa ghim) cho nơi cần tính lại số tiền theo đúng luật giỏ; bộ thiếu món công khai, có hàng đối tác,
+   * ghim phân loại đã tắt, đang dính Giờ vàng hay không còn đúng luật thì bỏ cả bộ (không quảng cáo bộ không đủ, và giá hiện ra phải bằng giá giỏ tính).
    */
-  private async toPublic(rows: readonly Row[], now: Date): Promise<BundleDTO[]> {
-    return (await this.toPublicPairs(rows, now)).map((p) => p.dto);
-  }
-
-  /** Như `toPublic`, giữ kèm dòng gốc (người tạo, món chưa ghim) cho nơi cần tính lại số tiền theo đúng luật giỏ. */
   private async toPublicPairs(rows: readonly Row[], now: Date): Promise<PublicPair[]> {
     const candidates = rows.filter(isTubuOnlyBundle);
     if (candidates.length === 0) return [];

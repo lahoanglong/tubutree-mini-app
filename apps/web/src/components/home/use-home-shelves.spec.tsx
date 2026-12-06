@@ -306,6 +306,13 @@ describe('useHomeShelves (web)', () => {
       expect((await mount('new', { slides: 0, pending: true, remembered: true })).promo).toBe('banner');
     });
 
+    it('combo có saving của máy chủ (trần bộ nhân viên thấp hơn phép %): thẻ ghi đúng số giỏ trừ; combo không có saving giữ phép % ở máy khách', async () => {
+      withCombosAndSix([{ ...comboDto('c1', 'x', 'y'), saving: 150 }, comboDto('c2', 'x', 'z')]);
+      const s = await mount('new');
+      // Mỗi món 1.000đ, giảm 10%: máy khách tự tính 200đ, máy chủ báo giỏ chỉ trừ 150đ.
+      expect(s.combos.map((v) => [v.id, v.total - v.comboTotal, v.pct])).toEqual([['c1', 150, 7], ['c2', 200, 10]]);
+    });
+
     it('chỉ còn combo thì ô khuyến mãi là combo (và combo chiếm món); không có gì thì không có ô nào (`promo` null)', async () => {
       withCombosAndSix([comboDto('c1', 'x', 'y'), comboDto('c2', 'x', 'z')]);
       const s = await mount('new');

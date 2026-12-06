@@ -400,6 +400,26 @@ describe('PdpBundles (web): Combo ưu đãi', () => {
     expect(c.querySelector('[role="status"]')!.textContent).toContain('giỏ vẫn như cũ');
   });
 
+  describe('"Tiết kiệm" là số giỏ trừ thật khi máy chủ kẹp trần bộ nhân viên (thô 150.000đ, giỏ trừ 100.000đ)', () => {
+    const trio = (saving?: number) => combo('c1', ['a', 'b', 'c'].map((k) => item(k, { product: card(k, { basePrice: 500_000 }) })), { saving });
+    const cardText = async (saving?: number) => (await mount({ combos: [trio(saving)], addons: [] })).querySelector('[data-testid="pdp-combos"]')!.textContent ?? '';
+
+    it('DTO có saving 100.000đ: thẻ ghi Tiết kiệm 100.000đ và giá cả bộ 1.400.000đ, không ghi 150.000đ, không ghi giá trong bộ từng món (450.000đ)', async () => {
+      const text = await cardText(100_000);
+      expect(text).toContain('Tiết kiệm 100.000đ');
+      expect(text).toContain('1.400.000đ');
+      expect(text).not.toContain('150.000đ');
+      expect(text).not.toContain('450.000đ');
+    });
+
+    it('bộ không bị kẹp (saving bằng phép %): vẫn ghi giá trong bộ từng món; API cũ thiếu saving: giữ phép tính ở máy khách', async () => {
+      const exact = await cardText(150_000);
+      expect(exact).toContain('Tiết kiệm 150.000đ');
+      expect(exact).toContain('450.000đ');
+      expect(await cardText(undefined)).toContain('Tiết kiệm 150.000đ');
+    });
+  });
+
   it('chỉ hai combo đầu được hiện', async () => {
     const three = ['c1', 'c2', 'c3'].map((id) => combo(id, [item(`${id}a`), item(`${id}b`)]));
     const c = await mount({ combos: three, addons: [] });

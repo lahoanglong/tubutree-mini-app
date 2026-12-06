@@ -1,6 +1,7 @@
 import { useEffect, useState, type CSSProperties } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { comboView } from '@tubutree/app-core/commerce/bundle-combo';
+import { withServerSaving } from '@tubutree/app-core/commerce/combo-saving';
 import { couponLabel } from '@tubutree/app-core/commerce/voucher';
 import { sale1212Query } from '@tubutree/app-core/queries/campaign';
 import { bundleKeys } from '@tubutree/app-core/queries/bundle';
@@ -23,7 +24,7 @@ function FeaturedCombos({ skip }: { skip: boolean }) {
   const q = useQuery({ queryKey: bundleKeys.homeCombos, queryFn: getHomeCombos, staleTime: 60_000, retry: false, enabled: !skip });
   if (skip) return null;
   const now = Date.now();
-  const views = (q.data ?? []).flatMap((b) => comboView(b, now) ?? []).slice(0, SALE_1212_COMBO_MAX);
+  const views = (q.data ?? []).flatMap((b) => withServerSaving(comboView(b, now), b.saving)).slice(0, SALE_1212_COMBO_MAX);
   return views.length >= 2 ? <HomeCombos views={views} /> : null;
 }
 

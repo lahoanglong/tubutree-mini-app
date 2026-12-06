@@ -78,6 +78,16 @@ describe('PdpBundles: Combo ưu đãi', () => {
     expect(within(region).getAllByText('180.000đ')[0]).toBeInTheDocument();
   });
 
+  it('máy chủ kẹp trần bộ nhân viên (thô 150.000đ, giỏ trừ 100.000đ): thẻ ghi Tiết kiệm 100.000đ, cả bộ 1.400.000đ, không ghi giá trong bộ từng món', async () => {
+    const dear = (k: string) => item(k, { product: card(k, { basePrice: 500_000 }) });
+    renderBlock({ combos: [combo('c1', [dear('a'), dear('b'), dear('c')], { saving: 100_000 })], addons: [] });
+    const region = await screen.findByRole('region', { name: 'Combo ưu đãi' });
+    expect(within(region).getByText('Tiết kiệm 100.000đ')).toBeInTheDocument();
+    expect(within(region).getAllByText('1.400.000đ').length).toBeGreaterThan(0);
+    expect(region.textContent).not.toContain('150.000đ');
+    expect(region.textContent).not.toContain('450.000đ');
+  });
+
   it('"Thêm cả combo" gửi đủ món mỗi món một đơn vị, rồi làm mới giỏ và báo thành công', async () => {
     const { qc } = renderBlock({ combos: [combo('c1', [item('a'), item('b')])], addons: [] });
     const spy = vi.spyOn(qc, 'invalidateQueries');

@@ -302,6 +302,50 @@ describe('BundlesService.homeCombos', () => {
   });
 });
 
+describe('BundlesService: "Tiết kiệm" của thẻ combo ở trang sản phẩm và Trang chủ = số giỏ trừ thật (trần tiền bộ nhân viên tạo)', () => {
+  const trio = [card('p1', { basePrice: 500_000 }), card('p2', { basePrice: 500_000 }), card('p3', { basePrice: 500_000 })];
+  const trioItems = [item('p1'), item('p2'), item('p3')];
+  const clampSetup = (o: { rows: unknown[]; cards?: ReturnType<typeof card>[]; admins?: string[]; variations?: unknown[] }) => {
+    const base = setup({ rows: o.rows, cards: o.cards ?? trio, variations: o.variations });
+    const user = { findMany: jest.fn().mockImplementation(async (a: { where: { id: { in: string[] } } }) => a.where.id.in.filter((id) => (o.admins ?? []).includes(id)).map((id) => ({ id }))) };
+    return { svc: new BundlesService({ ...base.prisma, user } as never, base.catalog as never, { get: jest.fn().mockImplementation(async (_k: string, fb: unknown) => fb) } as never), user };
+  };
+
+  it('trang sản phẩm: bộ nhân viên tạo, tổng giảm thô 150.000đ vượt trần 100.000đ: saving là 100.000đ, không phải số thô', async () => {
+    const { svc } = clampSetup({ rows: [row({ pct: 10, createdById: 'u-staff', items: trioItems })] });
+    const out = await svc.forProduct('sp-p1', NOW);
+    expect(out.combos[0]!.saving).toBe(100_000);
+  });
+
+  it('Trang chủ: cùng số đã kẹp', async () => {
+    const { svc } = clampSetup({ rows: [row({ pct: 10, createdById: 'u-staff', items: trioItems })] });
+    expect((await svc.homeCombos(4, NOW))[0]!.saving).toBe(100_000);
+  });
+
+  it('bộ do ADMIN tạo không bị kẹp: saving bằng số thô 150.000đ; bộ chưa vượt trần không tra vai trò người tạo', async () => {
+    const admin = clampSetup({ rows: [row({ pct: 10, createdById: 'u-admin', items: trioItems })], admins: ['u-admin'] });
+    expect((await admin.svc.forProduct('sp-p1', NOW)).combos[0]!.saving).toBe(150_000);
+    const small = clampSetup({ rows: [row({ createdById: 'u-staff' })], cards: [card('p1'), card('p2')] });
+    expect((await small.svc.forProduct('sp-p1', NOW)).combos[0]!.saving).toBe(10_000);
+    expect(small.user.findMany).not.toHaveBeenCalled();
+  });
+
+  it('bộ không giảm được đồng nào (giỏ không trừ): không hiện ở trang sản phẩm lẫn Trang chủ, không chiếm chỗ hai combo', async () => {
+    const free = row({ id: 'free', items: [item('p1', { maxQty: 0 }), item('p2', { maxQty: 0 })] });
+    const { svc } = clampSetup({ rows: [free, row({ id: 'ok' })], cards: [card('p1'), card('p2')] });
+    expect((await svc.forProduct('sp-p1', NOW)).combos.map((c) => c.id)).toEqual(['ok']);
+    expect((await svc.homeCombos(4, NOW)).map((c) => c.id)).toEqual(['ok']);
+  });
+
+  it('Mua kèm không mang saving (giá kèm đã là giá khách trả)', async () => {
+    const addonRow = row({ id: 'a1', kind: 'ADDON', pct: null, anchorProductId: 'p1', anchorProduct: { storefrontId: null }, items: [item('p2', { variationId: 'v2a', addonPrice: 39_000, refPrice: 50_000 })] });
+    const { svc } = clampSetup({ rows: [addonRow], cards: [card('p1'), card('p2')], variations: [pin('v2a', 'p2')] });
+    const out = await svc.forProduct('sp-p1', NOW);
+    expect(out.addons).toHaveLength(1);
+    expect(out.addons[0]).not.toHaveProperty('saving');
+  });
+});
+
 describe('BundlesService.giftLanding (trang Bộ quà tặng)', () => {
   const GIFT_KEYS: Record<string, unknown> = {
     'commerce.gift_trial_enabled': true,
