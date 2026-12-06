@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs';
+import { resetWarnThrottleForTest } from '../../common/warn-throttled';
 import { buyerFlashLimitKeys, flashLimitKeys } from '../flash-sale/flash-buyer-keys';
 import { join } from 'node:path';
 import { BadRequestException, ConflictException, Logger, ServiceUnavailableException } from '@nestjs/common';
@@ -3016,6 +3017,25 @@ describe('CheckoutService — đổi rác kèm đơn: miễn phí giao, số kg 
       },
     };
   };
+
+  describe('cân nặng dự phòng (P-T-415)', () => {
+    afterEach(() => {
+      jest.restoreAllMocks();
+      resetWarnThrottleForTest();
+    });
+    it('đọc cấu hình Gomdon lỗi: vẫn trả cân nặng mặc định (không đổi hành vi khách) nhưng log warn, lặp lại chỉ một dòng mỗi phút', async () => {
+      resetWarnThrottleForTest();
+      const warn = jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+      const { svc } = buildPickup();
+      Object.assign(svc as object, { config: { get: jest.fn().mockRejectedValue(new Error('cfg down')) } });
+      const weight = (svc as unknown as { weightFallbackGrams(): Promise<number> }).weightFallbackGrams.bind(svc);
+      const out = await Promise.all([weight(), weight()]);
+      expect(out[0]).toBe(out[1]);
+      expect(out[0]).toBeGreaterThan(0);
+      expect(warn).toHaveBeenCalledTimes(1);
+      expect(String(warn.mock.calls[0]![0])).toContain('cfg down');
+    });
+  });
 
   describe('báo giá', () => {
     it('món rác chọn ngay đủ điểm tối thiểu → phí giao kiện Tubu 19.000đ về 0, lý do RECYCLE_PICKUP, tổng giảm đúng phần phí', async () => {

@@ -22,6 +22,7 @@ import {
 } from '@tubutree/shared-types';
 import { ORDER_PLACE_TRANSACTION_OPTIONS, PrismaService } from '../../prisma/prisma.service';
 import { generateUniqueOrderCode } from '../../common/order-code';
+import { warnThrottled } from '../../common/warn-throttled';
 import { CartService } from '../cart/cart.service';
 import { CouponMinOrderError, CouponsService } from '../coupons/coupons.service';
 import { CouponAbuseGuard } from '../coupons/coupon-abuse.service';
@@ -1731,7 +1732,8 @@ export class CheckoutService {
     if (!this.config) return DEFAULT_GOMDON_WEIGHT_FALLBACK;
     try {
       return (await loadGomdonConfig(this.config)).defaultWeightFallback;
-    } catch {
+    } catch (err) {
+      warnThrottled(this.logger, 'checkout-weight-fallback', `Không đọc được cân nặng dự phòng (cấu hình Gomdon), dùng mặc định ${DEFAULT_GOMDON_WEIGHT_FALLBACK} g: ${err instanceof Error ? err.message : String(err)}`);
       return DEFAULT_GOMDON_WEIGHT_FALLBACK;
     }
   }

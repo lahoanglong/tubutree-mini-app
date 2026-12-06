@@ -1,4 +1,5 @@
-import { BadRequestException } from '@nestjs/common';
+import { BadRequestException, Logger } from '@nestjs/common';
+import { resetWarnThrottleForTest } from '../../common/warn-throttled';
 import type { PrismaService } from '../../prisma/prisma.service';
 import type { SystemConfigService } from '../system-config/system-config.service';
 import type { AnalyticsEventsService } from '../analytics/analytics-events.service';
@@ -100,5 +101,21 @@ describe('CouponAbuseGuard.enforce', () => {
     const { guard, prisma } = setup({ mode: 'report', priors: [] });
     await guard.enforce(input);
     expect(prisma.couponRedemption.findMany).toHaveBeenCalledWith(expect.objectContaining({ where: { couponId: 'c1', userId: { not: 'u1' }, orderId: { not: null } }, take: 3000 }));
+  });
+});
+
+describe('CouponAbuseGuard.mode: đọc cấu hình lỗi (P-T-415)', () => {
+  afterEach(() => {
+    jest.restoreAllMocks();
+    resetWarnThrottleForTest();
+  });
+  it('lỗi đọc cấu hình: vẫn trả chế độ mặc định (không đổi hành vi khách) nhưng log warn; lặp nhiều lần chỉ một dòng mỗi phút', async () => {
+    resetWarnThrottleForTest();
+    const warn = jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+    const { guard } = setup({ configFails: true });
+    const modes = await Promise.all([guard.mode(), guard.mode(), guard.mode()]);
+    expect(modes).toEqual(['report', 'report', 'report']);
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect(String(warn.mock.calls[0]![0])).toContain('db');
   });
 });
