@@ -55,10 +55,10 @@ const MERCHANTS = [
   { id: 'm2', slug: 'lazada', name: 'Lazada', logoUrl: 'https://img.example/lazada.png', category: 'mall', baseRate: '0.035', terms: null },
 ];
 const TXNS = [
-  { id: 'c1', merchantOrderId: 'ABCDEFGHIJKLMN', orderAmount: 500_000, commission: 0, userReward: 25_000, status: 'PENDING', confirmedAt: null, paidAt: null },
-  { id: 'c2', merchantOrderId: '', orderAmount: 200_000, commission: 0, userReward: 7_000, status: 'CONFIRMED', confirmedAt: null, paidAt: null },
-  { id: 'c3', merchantOrderId: 'X1', orderAmount: 100_000, commission: 0, userReward: 5_000, status: 'PAID', confirmedAt: null, paidAt: null },
-  { id: 'c4', merchantOrderId: 'X2', orderAmount: 100_000, commission: 0, userReward: 0, status: 'REJECTED', confirmedAt: null, paidAt: null },
+  { id: 'c1', merchantOrderId: 'ABCDEFGHIJKLMN', orderAmount: 500_000, userReward: 25_000, status: 'PENDING', confirmedAt: null, paidAt: null },
+  { id: 'c2', merchantOrderId: '', orderAmount: 200_000, userReward: 7_000, status: 'CONFIRMED', confirmedAt: null, paidAt: null },
+  { id: 'c3', merchantOrderId: 'X1', orderAmount: 100_000, userReward: 5_000, status: 'PAID', confirmedAt: null, paidAt: null },
+  { id: 'c4', merchantOrderId: 'X2', orderAmount: 100_000, userReward: 0, status: 'REJECTED', confirmedAt: null, paidAt: null },
 ];
 
 let mounted: Rendered[] = [];
