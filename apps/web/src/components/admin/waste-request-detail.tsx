@@ -658,7 +658,7 @@ function FeeBankConfirmForm({ r, onFlash, onDone }: { r: WasteRequestAdminDetail
         res.outcome === 'CREDITED_LATE_TO_WALLET'
           ? 'Phiếu đã đóng nên khoản chuyển khoản muộn đã được cộng thẳng vào Ví Tubu của khách.'
           : res.outcome === 'HELD_ANONYMIZED'
-            ? 'Phiếu đã đóng và tài khoản khách đã xoá nên KHÔNG cộng được vào Ví Tubu: khoản chuyển khoản muộn đang được giữ, kế toán hoàn tay cho khách.'
+            ? 'Phiếu đã đóng và tài khoản khách đã xoá nên KHÔNG cộng được vào Ví Tubu: khoản chuyển khoản muộn đang được giữ, CHỜ kế toán hoàn tay cho khách (báo kế toán kèm mã phiếu và mã GD).'
             : 'Đã xác nhận nhận phí chuyển khoản và xếp hàng tạo vận đơn Gomdon.',
       );
       onDone();

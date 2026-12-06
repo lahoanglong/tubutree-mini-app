@@ -10,7 +10,7 @@ import { PrismaService } from '../../../prisma/prisma.service';
 import { enqueueGomdonWastePush } from '../../integrations/gomdon/gomdon-queue';
 import { buildVietQrPayload } from '../../integrations/payment/vietqr';
 import { SystemConfigService } from '../../system-config/system-config.service';
-import { creditWalletUnlessAnonymized } from '../../wallet/wallet-anonymized-guard';
+import { anonymizedAtOf, creditWalletUnlessAnonymized } from '../../wallet/wallet-anonymized-guard';
 import { WasteAccessService } from '../core/waste-access.service';
 import { WasteConfigService } from '../core/waste-config.service';
 import { writeWasteEvent } from '../core/waste-events';
@@ -142,6 +142,7 @@ export class WasteFeeBankService {
           shipFeeCashPaidAt: true,
           shipFeeCashRefundedVnd: true,
           shipFeeBankRef: true,
+          closedAt: true,
         },
       });
       if (!req) throw new NotFoundException('Không tìm thấy mã');
@@ -151,11 +152,20 @@ export class WasteFeeBankService {
 
       if (req.shipFeeCashPaidAt !== null) {
         if (req.shipFeeBankRef && req.shipFeeBankRef.toLowerCase() === bankRef.toLowerCase()) {
-          const late = req.status === 'CANCELLED' || req.status === 'EXPIRED';
-          // Phiếu đóng đã thu mà CHƯA hoàn (RefundedVnd null): tài khoản đã ẩn danh nên Ví không nhận, tiền còn giữ: không nói "đã cộng Ví".
-          const lateOutcome = req.shipFeeCashRefundedVnd !== null ? 'CREDITED_LATE_TO_WALLET' : 'HELD_ANONYMIZED';
+          // "Muộn" = tiền về SAU khi phiếu đóng. Trả đúng hạn rồi phiếu đóng (vd thất lạc LOST) thì không phải khoản muộn: ALREADY_PAID, kế toán không hoàn.
+          const closed = req.status === 'CANCELLED' || req.status === 'EXPIRED';
+          const late = closed && (req.closedAt === null || req.shipFeeCashPaidAt >= req.closedAt);
+          let lateOutcome: WasteFeeBankConfirmResultDTO['outcome'] = 'ALREADY_PAID';
+          if (late) {
+            if (req.shipFeeCashRefundedVnd !== null) lateOutcome = 'CREDITED_LATE_TO_WALLET';
+            else {
+              // Chưa hoàn: chỉ HELD_ANONYMIZED khi tài khoản THẬT SỰ ẩn danh (đúng lý do tiền bị giữ), không suy từ RefundedVnd null.
+              const owner = await tx.user.findUnique({ where: { id: req.userId }, select: { metadata: true } });
+              if (anonymizedAtOf(owner?.metadata) !== null) lateOutcome = 'HELD_ANONYMIZED';
+            }
+          }
           return {
-            outcome: (late ? lateOutcome : 'ALREADY_PAID') as WasteFeeBankConfirmResultDTO['outcome'],
+            outcome: lateOutcome,
             shouldPush: false,
             code: req.code,
           };

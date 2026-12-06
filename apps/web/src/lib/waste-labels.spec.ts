@@ -82,6 +82,16 @@ describe('waste-labels', () => {
       'Mã GD: FT99',
       'Phiếu đã đóng nên hoàn thẳng vào Ví Tubu',
     ]);
+    // C-T-WASTE-FEE-2: tài khoản đã xoá nên không cộng Ví: dòng thời gian nói tiền đang GIỮ chờ kế toán hoàn tay (cả sự kiện đóng phiếu mang cờ này).
+    const HELD_LINE = 'Tài khoản khách đã xoá: không cộng Ví, tiền đang giữ chờ kế toán hoàn tay';
+    expect(wasteEventMetaLines('FEE_BANK_PAID', { amount: 17000, bankRef: 'FT99', lateRefundedToWallet: false, cashRefundSkippedAnonymized: '2026-11-01T00:00:00.000Z' })).toEqual([
+      'Số tiền: 17.000đ',
+      'Mã GD: FT99',
+      HELD_LINE,
+    ]);
+    expect(wasteEventMetaLines('REQUEST_EXPIRED', { cashRefundSkippedAnonymized: '2026-11-01T00:00:00.000Z' })).toContain(HELD_LINE);
+    expect(wasteEventMetaLines('REQUEST_EXPIRED', {})).not.toContain(HELD_LINE);
+    expect(wasteEventMetaLines('FEE_BANK_PAID', { amount: 17000, bankRef: 'FT99', lateRefundedToWallet: false })).not.toContain(HELD_LINE);
     expect(wasteEventKindLabel('NOPE')).toBe('Sự kiện khác');
     expect(wasteEventKindLabel('toString')).toBe('Sự kiện khác');
     expect(wasteActorRoleLabel('SYSTEM')).toBe('Hệ thống');
