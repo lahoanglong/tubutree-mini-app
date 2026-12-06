@@ -1,3 +1,4 @@
+import { safeErrorText, isPrismaError } from '../../common/prisma-log-safe';
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, Logger, NotFoundException, Optional, ServiceUnavailableException } from '@nestjs/common';
 import { createHash } from 'node:crypto';
 import { Prisma } from '@prisma/client';
@@ -202,7 +203,7 @@ export class DealerService {
           subject: `hồ sơ đại lý ${created.id}`,
           data: () => ({ business: created.businessName, owner: created.ownerName, phone: created.phone }),
         },
-      ).catch((e) => this.logger.warn(`Báo admin hồ sơ đại lý ${created.id} lỗi: ${(e as Error).message}`));
+      ).catch((e) => this.logger.warn(`Báo admin hồ sơ đại lý ${created.id} lỗi: ${safeErrorText(e)}`));
       return created;
     } catch (err) {
       // TOCTOU: findFirst rồi create không transaction — 2 request apply() đồng thời có thể cùng
@@ -489,7 +490,7 @@ export class DealerService {
       await this.pancakeOrder
         .enqueuePush(order.id)
         .catch((err) =>
-          this.logger.error(`Xếp hàng đẩy Pancake lỗi cho đơn đại lý ${order.id}: ${err instanceof Error ? err.message : err}`),
+          this.logger.error(`Xếp hàng đẩy Pancake lỗi cho đơn đại lý ${order.id}: ${safeErrorText(err)}`),
         );
     } else {
       this.logger.warn(`PancakeOrderService chưa wiring — đơn đại lý ${order.id} KHÔNG được đẩy sang kho.`);
@@ -804,7 +805,7 @@ export class DealerService {
           note: note?.trim() ?? '',
         }),
       },
-    ).catch((e) => this.logger.warn(`Báo admin đại lý ${userId} đã chuyển khoản lỗi: ${(e as Error).message}`));
+    ).catch((e) => this.logger.warn(`Báo admin đại lý ${userId} đã chuyển khoản lỗi: ${safeErrorText(e)}`));
     return {
       ok: true,
       message: `Đã báo cho quản trị viên là bạn đã chuyển khoản ${vnd(amount)}. Sổ công nợ sẽ CHỈ cập nhật sau khi admin xác nhận đã nhận được tiền.`,
@@ -1000,10 +1001,10 @@ export class DealerService {
                 discount: formatVndDigits(paymentDiscount),
                 cleared: formatVndDigits(amount + paymentDiscount),
               })
-              .catch((e) => this.logger.warn(`notify DEALER_CREDIT_PAYMENT_CONFIRMED_DISCOUNT lỗi (${dealerUserId}): ${(e as Error).message}`))
+              .catch((e) => this.logger.warn(`notify DEALER_CREDIT_PAYMENT_CONFIRMED_DISCOUNT lỗi (${dealerUserId}): ${safeErrorText(e)}`))
           : this.notifications
               .notify(dealerUserId, 'DEALER_CREDIT_PAYMENT_CONFIRMED', { amount: formatVndDigits(amount) })
-              .catch((e) => this.logger.warn(`notify DEALER_CREDIT_PAYMENT_CONFIRMED lỗi (${dealerUserId}): ${(e as Error).message}`));
+              .catch((e) => this.logger.warn(`notify DEALER_CREDIT_PAYMENT_CONFIRMED lỗi (${dealerUserId}): ${safeErrorText(e)}`));
       await sent;
     }
     const ledger = await this.creditLedger(dealerUserId);
@@ -1510,7 +1511,7 @@ export class DealerService {
           volume: claim.volumeAtClaim.toLocaleString('vi-VN'),
         }),
       },
-    ).catch((e) => this.logger.warn(`Báo admin yêu cầu nhận thưởng ${claim.id} lỗi: ${(e as Error).message}`));
+    ).catch((e) => this.logger.warn(`Báo admin yêu cầu nhận thưởng ${claim.id} lỗi: ${safeErrorText(e)}`));
     return this.claimResponse(claim, period, false);
   }
 
@@ -1796,11 +1797,11 @@ export class DealerService {
     // Đơn đã lên kho kèm "CHỜ CHUYỂN KHOẢN": báo Pancake đã thanh toán (chưa lên thì đẩy luôn).
     await this.pancakeOrder
       ?.enqueuePayment(order.id)
-      .catch((e) => this.logger.error(`Xếp cập nhật thanh toán Pancake lỗi cho đơn ${order.code}: ${(e as Error).message}`));
+      .catch((e) => this.logger.error(`Xếp cập nhật thanh toán Pancake lỗi cho đơn ${order.code}: ${safeErrorText(e)}`));
     if (this.notifications) {
       await this.notifications
         .notify(order.userId, 'ORDER_CONFIRMED', orderConfirmedData({ code: order.code, paymentStatus: 'PAID' }))
-        .catch((e) => this.logger.warn(`notify ORDER_CONFIRMED lỗi (${order.userId}): ${(e as Error).message}`));
+        .catch((e) => this.logger.warn(`notify ORDER_CONFIRMED lỗi (${order.userId}): ${safeErrorText(e)}`));
     }
     return {
       ok: true,
@@ -1831,7 +1832,7 @@ export class DealerService {
     const label = period?.label ?? DealerService.parsePeriodKey(claim.rewardPeriod, claim.periodKey)?.label ?? claim.periodKey;
     await this.notifications
       .notify(claim.userId, code, { reward: claim.rewardTitle, period: label, ...extra })
-      .catch((e) => this.logger.warn(`notify ${code} lỗi (${claim.userId}): ${(e as Error).message}`));
+      .catch((e) => this.logger.warn(`notify ${code} lỗi (${claim.userId}): ${safeErrorText(e)}`));
   }
 
   private async bonusTiers(): Promise<BonusTier[]> {
@@ -1931,7 +1932,7 @@ export class DealerService {
         }
         // Lỗi của một đại lý không được chặn các đại lý sau trong cùng lượt; đại lý lỗi chạy tay lại được vì chưa có dòng thưởng.
         failed += 1;
-        this.logger.error(`Trả thưởng quý ${quarter} lỗi cho đại lý ${d.id}: ${(err as Error).message}`, (err as Error).stack);
+        this.logger.error(`Trả thưởng quý ${quarter} lỗi cho đại lý ${d.id}: ${safeErrorText(err)}`, err instanceof Error && !isPrismaError(err) ? err.stack : undefined);
         continue;
       }
       if (!outcome) continue;
@@ -1943,7 +1944,7 @@ export class DealerService {
             amount: bonusAmount.toLocaleString('vi-VN'),
             revenue: revenue.toLocaleString('vi-VN'),
           })
-          .catch((e) => this.logger.warn(`notify thưởng quý lỗi (${d.id}): ${(e as Error).message}`));
+          .catch((e) => this.logger.warn(`notify thưởng quý lỗi (${d.id}): ${safeErrorText(e)}`));
       }
       paid += 1;
     }
@@ -2103,7 +2104,7 @@ export class DealerService {
           // sau hạn: quý đó không còn được quét nữa nên phải chạy tay hoặc đối soát.
           failed += 1;
           const after = pastExpiry ? ' Đã hết cửa sổ trả bù: cần chạy tay hoặc đối soát.' : '';
-          this.logger.error(`Trả bù thưởng ${period.key} lỗi cho đại lý ${d.id}: ${(err as Error).message}.${after}`, (err as Error).stack);
+          this.logger.error(`Trả bù thưởng ${period.key} lỗi cho đại lý ${d.id}: ${safeErrorText(err)}.${after}`, err instanceof Error && !isPrismaError(err) ? err.stack : undefined);
           continue;
         }
         if (!outcome) continue;
@@ -2116,7 +2117,7 @@ export class DealerService {
               amount: outcome.amount.toLocaleString('vi-VN'),
               revenue: outcome.revenue.toLocaleString('vi-VN'),
             })
-            .catch((e) => this.logger.warn(`notify trả bù thưởng lỗi (${d.id}): ${(e as Error).message}`));
+            .catch((e) => this.logger.warn(`notify trả bù thưởng lỗi (${d.id}): ${safeErrorText(e)}`));
         }
       }
     }
@@ -2317,12 +2318,12 @@ export class DealerService {
               select: { id: true },
             }));
           } catch (e) {
-            this.logger.warn(`Kiểm tra điều chỉnh thưởng ${refId} lỗi: ${(e as Error).message}`);
+            this.logger.warn(`Kiểm tra điều chỉnh thưởng ${refId} lỗi: ${safeErrorText(e)}`);
           }
           if (committed) {
             await this.notifications!
               .notify(userId, 'DEALER_BONUS_ADJUSTED', data)
-              .catch((e) => this.logger.warn(`notify DEALER_BONUS_ADJUSTED lỗi (${userId}): ${(e as Error).message}`));
+              .catch((e) => this.logger.warn(`notify DEALER_BONUS_ADJUSTED lỗi (${userId}): ${safeErrorText(e)}`));
             return;
           }
           if (i + 1 < delays.length) attempt(i + 1);

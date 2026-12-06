@@ -1,3 +1,4 @@
+import { safeErrorText } from '../../common/prisma-log-safe';
 import { BadRequestException, Injectable, Logger, NotFoundException, Optional } from '@nestjs/common';
 import type { Prisma } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
@@ -256,7 +257,7 @@ export class GroupBuyService {
         // P2002: đã cấp ở lần trước → coi như đã có, KHÔNG thông báo lại.
         if (!this.isAlreadyGranted(e)) {
           allGranted = false;
-          this.logger.warn(`grantCoupon lỗi (nhóm ${group.id}, user ${m.userId}): ${(e as Error).message}`);
+          this.logger.warn(`grantCoupon lỗi (nhóm ${group.id}, user ${m.userId}): ${safeErrorText(e)}`);
         }
       }
       // Chỉ thông báo khi coupon vừa được cấp mới (tránh spam khi reconcile chạy lại).
@@ -271,7 +272,7 @@ export class GroupBuyService {
             code: granted.code,
             expires: formatVnDate(granted.endAt),
           })
-          .catch((e) => this.logger.warn(`notify lỗi: ${(e as Error).message}`));
+          .catch((e) => this.logger.warn(`notify lỗi: ${safeErrorText(e)}`));
       }
     }
     return allGranted;
@@ -280,7 +281,7 @@ export class GroupBuyService {
   private async markGranted(groupBuyId: string): Promise<void> {
     await this.prisma.groupBuy
       .update({ where: { id: groupBuyId }, data: { couponsGrantedAt: new Date() } })
-      .catch((e) => this.logger.warn(`markGranted lỗi (${groupBuyId}): ${(e as Error).message}`));
+      .catch((e) => this.logger.warn(`markGranted lỗi (${groupBuyId}): ${safeErrorText(e)}`));
   }
 
   /** P2002 (unique violation trên coupon.code tất định) = coupon đã tồn tại → idempotent OK. */
@@ -398,13 +399,13 @@ export class GroupBuyService {
     const members = await this.prisma.groupBuyMember
       .findMany({ where: { groupBuyId } })
       .catch((e: unknown) => {
-        this.logger.warn(`Không lấy được thành viên nhóm ${groupBuyId} để báo hết hạn: ${(e as Error).message}`);
+        this.logger.warn(`Không lấy được thành viên nhóm ${groupBuyId} để báo hết hạn: ${safeErrorText(e)}`);
         return [];
       });
     for (const m of members) {
       await this.notifications
         .notify(m.userId, 'GROUP_BUY_FAILED', { product: product.name, product_slug: product.slug })
-        .catch((e: unknown) => this.logger.warn(`notify hết hạn lỗi (nhóm ${groupBuyId}, user ${m.userId}): ${(e as Error).message}`));
+        .catch((e: unknown) => this.logger.warn(`notify hết hạn lỗi (nhóm ${groupBuyId}, user ${m.userId}): ${safeErrorText(e)}`));
     }
   }
 
@@ -422,7 +423,7 @@ export class GroupBuyService {
         select: { id: true, sku: true, productId: true, retailPrice: true, salePrice: true, stock: true },
       })
       .catch((e: unknown) => {
-        this.logger.warn(`Không tra được biến thể để tính đơn tối thiểu: ${(e as Error).message}`);
+        this.logger.warn(`Không tra được biến thể để tính đơn tối thiểu: ${safeErrorText(e)}`);
         return [];
       });
     for (const g of groups) {

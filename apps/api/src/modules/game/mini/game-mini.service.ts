@@ -1,3 +1,4 @@
+import { safeErrorText } from '../../../common/prisma-log-safe';
 import { HttpException, HttpStatus, Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { randomInt } from 'node:crypto';
@@ -290,7 +291,7 @@ export class GameMiniService {
         null;
       return { done: result.pending.length === 0, newlyCheckedIn: result.points !== null || result.water !== null, streakDays };
     } catch (err) {
-      this.logger.warn(`Đố Xanh của ${userId}: điểm danh chưa xong (${String(err)})`);
+      this.logger.warn(`Đố Xanh của ${userId}: điểm danh chưa xong (${safeErrorText(err)})`);
       return { done: false, newlyCheckedIn: false, streakDays: null };
     }
   }

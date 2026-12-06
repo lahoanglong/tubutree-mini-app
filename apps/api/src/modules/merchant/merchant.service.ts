@@ -1,3 +1,4 @@
+import { safeErrorText } from '../../common/prisma-log-safe';
 import { randomBytes } from 'crypto';
 import { BadRequestException, ConflictException, ForbiddenException, Inject, Injectable, Logger, NotFoundException, Optional, ServiceUnavailableException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
@@ -688,7 +689,7 @@ export class MerchantService {
         subject: `sản phẩm đối tác ${product.id} chờ duyệt`,
         data: () => ({ store: store.title, product_name: product.name, mode: linkModeLabel(link) }),
       },
-    ).catch((e) => this.logger.warn(`Báo admin sản phẩm đối tác ${product.id} lỗi: ${(e as Error).message}`));
+    ).catch((e) => this.logger.warn(`Báo admin sản phẩm đối tác ${product.id} lỗi: ${safeErrorText(e)}`));
 
     // Tự động gắn vào bộ sưu tập đầu tiên của gian hàng
     const defaultCollection = store.collections[0];
@@ -862,7 +863,7 @@ export class MerchantService {
             mode: tubuFulfilled || awaitingLink ? 'Tubu giao hộ' : 'Đối tác tự giao',
           }),
         },
-      ).catch((e) => this.logger.warn(`Báo admin sản phẩm đối tác ${product.id} lỗi: ${(e as Error).message}`));
+      ).catch((e) => this.logger.warn(`Báo admin sản phẩm đối tác ${product.id} lỗi: ${safeErrorText(e)}`));
     }
     return withPendingEdit(
       await this.prisma.product.findUniqueOrThrow({ where: { id: product.id }, include: { variations: { orderBy: VARIATION_ORDER_BY }, editDraft: true } }),

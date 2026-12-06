@@ -1,3 +1,4 @@
+import { safeErrorText } from '../../../../common/prisma-log-safe';
 import { Injectable, Logger, Optional } from '@nestjs/common';
 import { ModuleRef } from '@nestjs/core';
 import { Prisma } from '@prisma/client';
@@ -213,7 +214,7 @@ export class MssCatalogService {
         if (cursor) error = `Dừng ở ${MSS_CATALOG_MAX_PAGES} trang, còn trang sau`;
       }
     } catch (err) {
-      error = err instanceof MssRequestError ? `${err.kind}${err.status ? ` HTTP ${err.status}` : ''}` : err instanceof Error ? err.message.slice(0, 300) : 'lỗi không rõ';
+      error = err instanceof MssRequestError ? `${err.kind}${err.status ? ` HTTP ${err.status}` : ''}` : err instanceof Error ? safeErrorText(err).slice(0, 300) : 'lỗi không rõ';
       this.logger.warn(`Kéo nội dung MSS (${kind}, ${trigger}) dừng: ${error}`);
     }
     const res: MssCatalogRunResult = { status: error ? (stats.received === 0 ? 'failed' : 'partial') : 'ok', stats, error };
@@ -333,7 +334,7 @@ export class MssCatalogService {
         }
       } catch (err) {
         bump(stats.skipped, 'apply_failed');
-        this.logger.warn(`Không ghi được nội dung MSS của sản phẩm ${productId}: ${err instanceof Error ? err.message.slice(0, 200) : err}`);
+        this.logger.warn(`Không ghi được nội dung MSS của sản phẩm ${productId}: ${safeErrorText(err).slice(0, 200)}`);
       }
     }
   }
@@ -349,7 +350,7 @@ export class MssCatalogService {
   ): Promise<void> {
     if (doc.state !== 'published' || !payload.ecoFacts?.length) return;
     const eco = await proposeMssEcoFacts(this.prisma, { productId, pancakeProductId: doc.pancakeProductId, version: doc.version, facts: payload.ecoFacts, variations }).catch((err: unknown) => {
-      this.logger.warn(`Không tạo được nhãn xanh nháp từ MSS cho sản phẩm ${productId}: ${err instanceof Error ? err.message.slice(0, 200) : err}`);
+      this.logger.warn(`Không tạo được nhãn xanh nháp từ MSS cho sản phẩm ${productId}: ${safeErrorText(err).slice(0, 200)}`);
       return null;
     });
     if (!eco) return;

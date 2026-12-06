@@ -1,3 +1,4 @@
+import { safeErrorText } from '../../common/prisma-log-safe';
 import { Processor, WorkerHost } from '@nestjs/bullmq';
 import { Logger } from '@nestjs/common';
 import type { Job } from 'bullmq';
@@ -124,7 +125,7 @@ export class SupportChatForwardProcessor extends WorkerHost {
       // Lỗi DB tạm thời (mất kết nối, hết giờ) phải để BullMQ thử lại, không được biến thành FAILED vĩnh viễn.
       if (isPrismaRuntimeError(e)) throw e;
       // Lỗi dựng nội dung (ví dụ dòng khách không đọc được) không phải lỗi tạm: chốt FAILED để admin thấy, không để job thử lại mỗi phút.
-      await settle(this.prisma, forward.id, { status: 'FAILED', lastError: `BUILD_FAILED: ${(e as Error).message}`.slice(0, 500) });
+      await settle(this.prisma, forward.id, { status: 'FAILED', lastError: `BUILD_FAILED: ${safeErrorText(e)}`.slice(0, 500) });
       return null;
     }
     return sendAndSettle(this.prisma, this.bridge, forward, text, !final);
@@ -135,7 +136,7 @@ export class SupportChatForwardProcessor extends WorkerHost {
       const left = await this.prisma.supportMessage.count({ where: { conversationId, sender: 'CUSTOMER', forwardId: null } });
       if (left > 0) await this.chat.scheduleForward(conversationId);
     } catch (e) {
-      this.logger.warn(`Không đặt lại lịch chuyển hội thoại ${conversationId}: ${(e as Error).message}`);
+      this.logger.warn(`Không đặt lại lịch chuyển hội thoại ${conversationId}: ${safeErrorText(e)}`);
     }
   }
 }

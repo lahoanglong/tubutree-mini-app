@@ -1,3 +1,4 @@
+import { safeErrorText } from '../../../common/prisma-log-safe';
 import { BadRequestException, ConflictException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import type { Prisma } from '@prisma/client';
 import type {
@@ -196,7 +197,7 @@ export class WasteAdminRequestsService {
     try {
       await this.notifier.parcelReceived(done.userId, { id, code: done.code }, done.eventId);
     } catch (e) {
-      this.logger.warn(`parcelReceived notify failed for ${id}: ${String(e)}`);
+      this.logger.warn(`parcelReceived notify failed for ${id}: ${safeErrorText(e)}`);
     }
     return loadAdminRequestDetail(this.prisma, this.access, id, true);
   }

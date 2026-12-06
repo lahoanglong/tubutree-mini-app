@@ -1,3 +1,4 @@
+import { safeErrorText } from '../../../common/prisma-log-safe';
 import { Injectable, Logger } from '@nestjs/common';
 import type { WasteCloseReason, WasteMethod, WasteRejectionReason } from '@tubutree/shared-types';
 import { formatPoints } from '../../../common/format-points';
@@ -61,7 +62,7 @@ export class WasteNotifierService {
   async parcelReceived(userId: string, req: RequestRef, receiveEventId: string): Promise<void> {
     await this.notifications
       .notify(userId, 'WASTE_PARCEL_RECEIVED', { code: req.code, request_id: req.id }, { dedupeKey: `waste:${req.id}:RECEIVED:${receiveEventId}` })
-      .catch((e: unknown) => this.logger.warn(`notify WASTE_PARCEL_RECEIVED failed: ${String(e)}`));
+      .catch((e: unknown) => this.logger.warn(`notify WASTE_PARCEL_RECEIVED failed: ${safeErrorText(e)}`));
   }
 
   async pointsCredited(userId: string, req: RequestRef, points: number, drops: number): Promise<void> {
@@ -71,13 +72,13 @@ export class WasteNotifierService {
         : `Số đếm được chưa đủ để cộng Điểm Xanh${drops > 0 ? `, Tubu đã thêm ${drops} giọt nước vào bình của bạn` : ''}`;
     await this.notifications
       .notify(userId, 'WASTE_POINTS_CREDITED', { code: req.code, result, request_id: req.id }, { dedupeKey: `waste:${req.id}:COMPLETED` })
-      .catch((e: unknown) => this.logger.warn(`notify WASTE_POINTS_CREDITED failed: ${String(e)}`));
+      .catch((e: unknown) => this.logger.warn(`notify WASTE_POINTS_CREDITED failed: ${safeErrorText(e)}`));
   }
 
   async requestRejected(userId: string, req: RequestRef, reason: WasteRejectionReason): Promise<void> {
     await this.notifications
       .notify(userId, 'WASTE_REQUEST_REJECTED', { code: req.code, reason: WASTE_REJECTION_REASON_TEXT[reason], request_id: req.id }, { dedupeKey: `waste:${req.id}:REJECTED` })
-      .catch((e: unknown) => this.logger.warn(`notify WASTE_REQUEST_REJECTED failed: ${String(e)}`));
+      .catch((e: unknown) => this.logger.warn(`notify WASTE_REQUEST_REJECTED failed: ${safeErrorText(e)}`));
   }
 
   async requestExpired(userId: string, req: RequestRef & { method?: WasteMethod }, closeReason: WasteCloseReason, closedAt: Date): Promise<void> {
@@ -86,14 +87,14 @@ export class WasteNotifierService {
       (closeReason === 'HOLD_EXPIRED' && req.method === 'MAIL_IN' ? WASTE_MAIL_IN_HOLD_EXPIRED_TEXT : WASTE_EXPIRED_DETAIL_TEXT[closeReason]);
     await this.notifications
       .notify(userId, 'WASTE_REQUEST_EXPIRED', { code: req.code, detail, request_id: req.id }, { dedupeKey: `waste:${req.id}:EXPIRED:${closedAt.toISOString()}` })
-      .catch((e: unknown) => this.logger.warn(`notify WASTE_REQUEST_EXPIRED failed: ${String(e)}`));
+      .catch((e: unknown) => this.logger.warn(`notify WASTE_REQUEST_EXPIRED failed: ${safeErrorText(e)}`));
   }
 
   /** Phiếu HOME_PICKUP tự huỷ (Gomdon từ chối tạo vận đơn, đơn vị vận chuyển huỷ): cùng mẫu "đã đóng", lý do tự điền. */
   async homePickupClosed(userId: string, req: RequestRef, detail: string, closedAt: Date): Promise<void> {
     await this.notifications
       .notify(userId, 'WASTE_REQUEST_EXPIRED', { code: req.code, detail, request_id: req.id }, { dedupeKey: `waste:${req.id}:EXPIRED:${closedAt.toISOString()}` })
-      .catch((e: unknown) => this.logger.warn(`notify WASTE_REQUEST_EXPIRED failed: ${String(e)}`));
+      .catch((e: unknown) => this.logger.warn(`notify WASTE_REQUEST_EXPIRED failed: ${safeErrorText(e)}`));
   }
 
   async requestExpiring(userId: string, req: RequestRef, method: 'DROP_OFF' | 'MAIL_IN', expiresAt: Date): Promise<void> {
@@ -104,50 +105,50 @@ export class WasteNotifierService {
         { code: req.code, until: formatVnDate(expiresAt), next_step: WASTE_EXPIRING_NEXT_STEP[method], request_id: req.id },
         { dedupeKey: `waste:${req.id}:EXPIRING` },
       )
-      .catch((e: unknown) => this.logger.warn(`notify WASTE_REQUEST_EXPIRING failed: ${String(e)}`));
+      .catch((e: unknown) => this.logger.warn(`notify WASTE_REQUEST_EXPIRING failed: ${safeErrorText(e)}`));
   }
 
   async pickupStarted(userId: string, req: RequestRef, expiresAt: Date): Promise<void> {
     await this.notifications
       .notify(userId, 'WASTE_PICKUP_STARTED', { code: req.code, until: formatVnDate(expiresAt), request_id: req.id }, { dedupeKey: `waste:${req.id}:IN_TRANSIT` })
-      .catch((e: unknown) => this.logger.warn(`notify WASTE_PICKUP_STARTED failed: ${String(e)}`));
+      .catch((e: unknown) => this.logger.warn(`notify WASTE_PICKUP_STARTED failed: ${safeErrorText(e)}`));
   }
 
   async pickupCancelled(userId: string, req: RequestRef): Promise<void> {
     await this.notifications
       .notify(userId, 'WASTE_PICKUP_CANCELLED', { code: req.code, request_id: req.id }, { dedupeKey: `waste:${req.id}:CANCELLED` })
-      .catch((e: unknown) => this.logger.warn(`notify WASTE_PICKUP_CANCELLED failed: ${String(e)}`));
+      .catch((e: unknown) => this.logger.warn(`notify WASTE_PICKUP_CANCELLED failed: ${safeErrorText(e)}`));
   }
 
   /** Lý do admin gõ tay (tên, SĐT, nghi ngờ gian lận) chỉ vào sổ kiểm toán; khách luôn nhận câu cố định. */
   async pointsReversed(userId: string, req: RequestRef, taken: number): Promise<void> {
     await this.notifications
       .notify(userId, 'WASTE_POINTS_REVERSED', { code: req.code, points: formatPoints(taken), reason: WASTE_REVERSED_CUSTOMER_REASON, request_id: req.id }, { dedupeKey: `waste:${req.id}:REVERSED` })
-      .catch((e: unknown) => this.logger.warn(`notify WASTE_POINTS_REVERSED failed: ${String(e)}`));
+      .catch((e: unknown) => this.logger.warn(`notify WASTE_POINTS_REVERSED failed: ${safeErrorText(e)}`));
   }
 
   async shipLocked(userId: string, shipLockedAt: Date): Promise<void> {
     await this.notifications
       .notify(userId, 'WASTE_SHIP_LOCKED', {}, { dedupeKey: `waste-lock:${userId}:${shipLockedAt.toISOString()}` })
-      .catch((e: unknown) => this.logger.warn(`notify WASTE_SHIP_LOCKED failed: ${String(e)}`));
+      .catch((e: unknown) => this.logger.warn(`notify WASTE_SHIP_LOCKED failed: ${safeErrorText(e)}`));
   }
 
   async giftCancelled(userId: string, r: { id: string; giftName: string }, refundedPoints: number): Promise<void> {
     const pointsNote = refundedPoints > 0 ? ` Tubu đã hoàn ${formatPoints(refundedPoints)} Điểm Xanh vào tài khoản của bạn.` : ' Lượt đổi này không được hoàn điểm.';
     await this.notifications
       .notify(userId, 'WASTE_GIFT_CANCELLED', { gift: r.giftName, points_note: pointsNote, redemption_id: r.id }, { dedupeKey: `waste-gift:${r.id}:CANCELLED` })
-      .catch((e: unknown) => this.logger.warn(`notify WASTE_GIFT_CANCELLED failed: ${String(e)}`));
+      .catch((e: unknown) => this.logger.warn(`notify WASTE_GIFT_CANCELLED failed: ${safeErrorText(e)}`));
   }
 
   async giftExpired(userId: string, r: { id: string; giftName: string }, refundedPoints: number): Promise<void> {
     await this.notifications
       .notify(userId, 'WASTE_GIFT_EXPIRED', { gift_name: r.giftName, points: formatPoints(refundedPoints), redemption_id: r.id }, { dedupeKey: `waste-gift:${r.id}:EXPIRED` })
-      .catch((e: unknown) => this.logger.warn(`notify WASTE_GIFT_EXPIRED failed: ${String(e)}`));
+      .catch((e: unknown) => this.logger.warn(`notify WASTE_GIFT_EXPIRED failed: ${safeErrorText(e)}`));
   }
 
   async perkReviewed(ownerUserId: string, p: { id: string; name: string }, approved: boolean, reviewEventId: string): Promise<void> {
     await this.notifications
       .notify(ownerUserId, 'WASTE_PERK_REVIEWED', { point: p.name, result: approved ? 'đã được duyệt' : 'chưa được duyệt', point_id: p.id }, { dedupeKey: `waste-perk:${p.id}:${reviewEventId}` })
-      .catch((e: unknown) => this.logger.warn(`notify WASTE_PERK_REVIEWED failed: ${String(e)}`));
+      .catch((e: unknown) => this.logger.warn(`notify WASTE_PERK_REVIEWED failed: ${safeErrorText(e)}`));
   }
 }

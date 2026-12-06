@@ -1,3 +1,4 @@
+import { safeErrorText } from '../../../common/prisma-log-safe';
 import { ConflictException, Injectable, InternalServerErrorException, Logger, NotFoundException } from '@nestjs/common';
 import type { WasteMethod } from '@prisma/client';
 import type { WasteReverseRequest, WasteReverseResultDTO } from '@tubutree/shared-types';
@@ -105,7 +106,7 @@ export class WasteReverseService {
       });
     } catch (e) {
       if (isUniqueViolation(e)) {
-        this.logger.error(`Thu hồi yêu cầu ${id}: vi phạm khoá duy nhất ${String(e)}`);
+        this.logger.error(`Thu hồi yêu cầu ${id}: vi phạm khoá duy nhất ${safeErrorText(e)}`);
         throw new InternalServerErrorException('Trạng thái thu hồi không nhất quán, đã báo quản trị viên.');
       }
       throw e;
@@ -118,14 +119,14 @@ export class WasteReverseService {
       try {
         await this.notifier.pointsReversed(done.userId, { id, code: done.code }, done.taken);
       } catch (e) {
-        this.logger.warn(`pointsReversed failed for ${id}: ${String(e)}`);
+        this.logger.warn(`pointsReversed failed for ${id}: ${safeErrorText(e)}`);
       }
     }
     if (done.method === 'MAIL_IN' || done.method === 'PICKUP' || done.method === 'HOME_PICKUP') {
       try {
         await this.shipLock.evaluateAndLock(done.userId, { shortfallLockPct: cfg.shortfallLockPct, shortfallLockStreak: cfg.shortfallLockStreak });
       } catch (e) {
-        this.logger.warn(`evaluateAndLock failed for ${done.userId}: ${String(e)}`);
+        this.logger.warn(`evaluateAndLock failed for ${done.userId}: ${safeErrorText(e)}`);
       }
     }
     return done.result;

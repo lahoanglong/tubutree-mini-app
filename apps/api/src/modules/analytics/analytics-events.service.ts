@@ -1,3 +1,4 @@
+import { safeErrorText } from '../../common/prisma-log-safe';
 import { Injectable, Logger } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import type { Prisma } from '@prisma/client';
@@ -63,7 +64,7 @@ export class AnalyticsEventsService {
     try {
       await this.record(this.prisma, input);
     } catch (err) {
-      this.logger.warn(`Ghi analytics event thất bại (bỏ qua): ${input.eventName} — ${err}`);
+      this.logger.warn(`Ghi analytics event thất bại (bỏ qua): ${input.eventName} — ${safeErrorText(err)}`);
     }
   }
 
@@ -72,7 +73,7 @@ export class AnalyticsEventsService {
     try {
       await this.recordMany(this.prisma, inputs);
     } catch (err) {
-      this.logger.warn(`Ghi lô ${inputs.length} analytics event thất bại, ghi lại từng dòng: ${err}`);
+      this.logger.warn(`Ghi lô ${inputs.length} analytics event thất bại, ghi lại từng dòng: ${safeErrorText(err)}`);
       for (const input of inputs) await this.recordBestEffort(input);
     }
   }
