@@ -71,6 +71,51 @@ describe('ZalopayReconcileCron', () => {
     expect(zalopay.applyGatewayPayment).toHaveBeenCalledWith('t2', 100, 'query');
   });
 
+  it('P-T2-601: hơn 50 lệnh chưa có kết quả → lượt sau hỏi tới lệnh chưa từng được hỏi, không hỏi lại 50 lệnh cũ nhất mãi', async () => {
+    const GAP_MS = ZalopayReconcileCron.REQUERY_GAP_MINUTES * 60_000;
+    type Row = { id: string; appTransId: string; createdAt: Date; lastQueriedAt: Date | null };
+    const rows: Row[] = Array.from({ length: 60 }, (_, i) => ({
+      id: `a${i + 1}`,
+      appTransId: `t${i + 1}`,
+      createdAt: new Date(now.getTime() - 3_600_000 + i * 1000),
+      lastQueriedAt: null,
+    }));
+    // Fake findMany áp đúng OR(lastQueriedAt), orderBy và take như Postgres; where còn lại (provider, cửa sổ) đã đúng với mọi hàng.
+    const findMany = jest.fn(async (args: { where: { OR: Record<string, unknown>[] }; orderBy: unknown; take: number }) => {
+      const cutoff = (args.where.OR[1] as { lastQueriedAt: { lte: Date } }).lastQueriedAt.lte;
+      const eligible = rows.filter((r) => r.lastQueriedAt === null || r.lastQueriedAt <= cutoff);
+      const keys = (Array.isArray(args.orderBy) ? args.orderBy : [args.orderBy]) as Record<string, unknown>[];
+      const val = (r: Row, k: string, nullsFirst: boolean): number => {
+        const v = r[k as 'createdAt' | 'lastQueriedAt'];
+        return v === null ? (nullsFirst ? -Infinity : Infinity) : v.getTime();
+      };
+      eligible.sort((x, y) => {
+        for (const key of keys) {
+          const [field, spec] = Object.entries(key)[0] as [string, 'asc' | { sort: 'asc'; nulls?: 'first' | 'last' }];
+          const nullsFirst = typeof spec === 'object' && spec.nulls === 'first';
+          const d = val(x, field, nullsFirst) - val(y, field, nullsFirst);
+          if (d !== 0 && !Number.isNaN(d)) return d;
+        }
+        return 0;
+      });
+      return eligible.slice(0, args.take).map((r) => ({ id: r.id, appTransId: r.appTransId }));
+    });
+    const update = jest.fn(async ({ where, data }: { where: { id: string }; data: { lastQueriedAt: Date } }) => {
+      rows.find((r) => r.id === where.id)!.lastQueriedAt = data.lastQueriedAt;
+      return {};
+    });
+    const query = jest.fn().mockResolvedValue({ return_code: 3 });
+    const zalopay = { configured: true, queryOrderStatus: query, applyGatewayPayment: jest.fn(), resolveAttempt: jest.fn() };
+    const cron = new ZalopayReconcileCron({ paymentAttempt: { findMany, update } } as unknown as PrismaService, zalopay as unknown as ZalopayService);
+
+    await cron.reconcile(now);
+    await cron.reconcile(new Date(now.getTime() + 5 * 60_000));
+
+    expect(5 * 60_000).toBeGreaterThan(GAP_MS);
+    const asked = new Set(query.mock.calls.map((c) => c[0]));
+    for (let i = 51; i <= 60; i++) expect(asked.has(`t${i}`)).toBe(true);
+  });
+
   it('chưa cấu hình ZaloPay → không hỏi gì', async () => {
     const { cron, findMany } = setup([], jest.fn(), false);
     await expect(cron.reconcile(now)).resolves.toEqual({ skipped: 'NOT_CONFIGURED' });
