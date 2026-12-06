@@ -24,7 +24,7 @@ describe('walletTxLabel (sao kê Ví)', () => {
     expect(walletTxLabel('WASTE_FEE_REFUND')).toBe('Hoàn phí lấy tận nơi');
     expect(walletTxLabel('WITHDRAW')).toBe('Rút về ngân hàng');
     expect(walletTxLabel('WITHDRAW_REFUND')).toBe('Hoàn lệnh rút bị từ chối');
-    expect(walletTxLabel('PIT_REFUND')).toBe('Hoàn thuế TNCN giữ dư');
+    expect(walletTxLabel('PIT_REFUND')).toBe('Hoàn thuế thu nhập cá nhân giữ dư');
     expect(walletTxLabel('COMMISSION_REVERSAL')).toBe('Thu hồi hoa hồng');
     // Dòng sao kê cũ của lần đổi Ví → xu trước khi xu gộp vào Điểm Xanh.
     expect(walletTxLabel('XU_CONVERT')).toBe('Đổi sang xu cũ (nay là Điểm Xanh)');

@@ -58,7 +58,7 @@ describe('PHONE_CONFIRM_COPY (W46): xác nhận 4 số cuối SĐT người nh�
     expect(PHONE_CONFIRM_COPY.label(marketplaceChannelName('shopee'))).toBe('Nhập 4 số cuối SĐT nhận hàng trên đơn Shopee');
     expect(PHONE_CONFIRM_COPY.label(marketplaceChannelName('tiktok'))).toBe('Nhập 4 số cuối SĐT nhận hàng trên đơn TikTok Shop');
     expect(PHONE_CONFIRM_COPY.label(marketplaceChannelName('lazada'))).toBe('Nhập 4 số cuối SĐT nhận hàng trên đơn Lazada');
-    expect(PHONE_CONFIRM_COPY.label(marketplaceChannelName(null))).toBe('Nhập 4 số cuối SĐT nhận hàng trên đơn sàn TMĐT');
+    expect(PHONE_CONFIRM_COPY.label(marketplaceChannelName(null))).toBe('Nhập 4 số cuối SĐT nhận hàng trên đơn sàn thương mại điện tử');
     expect(PHONE_CONFIRM_COPY.note('Shopee')).toBe(
       'Đây là số người nhận ghi trên đơn Shopee, có thể khác số tài khoản của bạn.',
     );
@@ -67,8 +67,8 @@ describe('PHONE_CONFIRM_COPY (W46): xác nhận 4 số cuối SĐT người nh�
   });
 
   it('sàn lạ (không có trong bảng) dùng tên chung, không in nguyên giá trị API', () => {
-    expect(marketplaceChannelName('tiki')).toBe('sàn TMĐT');
-    expect(marketplaceChannelName(undefined)).toBe('sàn TMĐT');
+    expect(marketplaceChannelName('tiki')).toBe('sàn thương mại điện tử');
+    expect(marketplaceChannelName(undefined)).toBe('sàn thương mại điện tử');
   });
 
   it('câu lỗi theo mã: sai kèm lượt còn lại, khoá, lần hỏi đầu không báo lỗi', () => {

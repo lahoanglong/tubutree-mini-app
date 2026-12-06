@@ -1279,7 +1279,7 @@ function PayoutRow({ p }: { p: AffiliatePayout }) {
       {(p.taxWithheld > 0 || (p.taxRefunded ?? 0) > 0) && (
         <Text variant="caption" tone="tertiary" as="div">
           Hoa hồng {formatVnd(p.grossAmount ?? p.amount + p.taxWithheld)}
-          {p.taxWithheld > 0 ? ` · đã khấu trừ thuế TNCN ${formatVnd(p.taxWithheld)}` : ''}
+          {p.taxWithheld > 0 ? ` · đã khấu trừ thuế thu nhập cá nhân ${formatVnd(p.taxWithheld)}` : ''}
           {(p.taxRefunded ?? 0) > 0 ? ` · đã hoàn ${formatVnd(p.taxRefunded ?? 0)} thuế giữ dư vào Ví` : ''}
         </Text>
       )}

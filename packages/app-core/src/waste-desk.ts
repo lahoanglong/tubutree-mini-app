@@ -1,7 +1,7 @@
 import type { WasteDeskGiftDTO, WasteDeskRequestDTO, WastePointKind, WasteShortfallReason } from '@tubutree/shared-types';
 
 /** Chữ cho dòng món chỉ kho TP.HCM nhận khi quầy là điểm đối tác. */
-export const WAREHOUSE_ONLY_RETURN_NOTE = 'Chỉ kho HCMC nhận, trả lại khách';
+export const WAREHOUSE_ONLY_RETURN_NOTE = 'Chỉ kho TP.HCM nhận, trả lại khách';
 
 type DeskLineLike = { itemId: string; declaredQty: number; warehouseOnly?: boolean };
 

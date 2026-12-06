@@ -19,7 +19,7 @@ describe('deskInitialLines: số nhận mặc định của quầy', () => {
     expect(isPartnerWarehouseOnly(LINES[0]!, 'WAREHOUSE')).toBe(false);
     expect(isPartnerWarehouseOnly(LINES[1]!, 'PARTNER')).toBe(false);
   });
-  it('câu giải thích cho nhân viên', () => expect(WAREHOUSE_ONLY_RETURN_NOTE).toBe('Chỉ kho HCMC nhận, trả lại khách'));
+  it('câu giải thích cho nhân viên', () => expect(WAREHOUSE_ONLY_RETURN_NOTE).toBe('Chỉ kho TP.HCM nhận, trả lại khách'));
 });
 
 describe('deskDoneCopy: chữ sau khi duyệt', () => {

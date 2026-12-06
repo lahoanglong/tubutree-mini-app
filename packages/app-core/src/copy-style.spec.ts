@@ -70,6 +70,35 @@ describe('kiểu chữ hiện ra ở web, Mini App, gói dùng chung', () => {
     }
   });
 
+  /**
+   * Nhóm A của kiểm chữ (chủ duyệt): bảy chuỗi khách thấy không dùng viết tắt khó hiểu. Chốt theo ĐÚNG tệp và cụm đã sửa, không quét cả kho:
+   * "TNCN" còn ở nhiều màn khác chưa được duyệt (CTV, quản trị) nên chưa cấm trên toàn bộ.
+   */
+  const ABBREV_GUARD: { file: string; forbid: RegExp }[] = [
+    { file: 'packages/app-core/src/order-review-cta.ts', forbid: /\bSP\)/ },
+    { file: 'packages/app-core/src/shop-copy.ts', forbid: /TMĐT/ },
+    { file: 'packages/app-core/src/marketplace-claim-copy.ts', forbid: /TMĐT/ },
+    { file: 'packages/app-core/src/wallet-rules.ts', forbid: /TNCN/ },
+    { file: 'apps/miniapp/src/pages/affiliate.tsx', forbid: /đã khấu trừ thuế TNCN \$\{formatVnd\(p\.taxWithheld\)\}/ },
+    { file: 'packages/app-core/src/waste-desk.ts', forbid: /HCMC/ },
+  ];
+
+  it.each(ABBREV_GUARD)('$file không còn viết tắt đã duyệt bỏ ($forbid) trong chữ khách thấy', ({ file, forbid }) => {
+    expect(forbid.test(stripComments(readFileSync(join(ROOT, file), 'utf8')))).toBe(false);
+  });
+
+  it('bảy chuỗi nhóm A đúng chữ đã duyệt (không sửa thêm chữ nào khác)', () => {
+    const read = (f: string) => stripComments(readFileSync(join(ROOT, f), 'utf8'));
+    expect(read('packages/app-core/src/order-review-cta.ts')).toContain('`Đánh giá (${n} sản phẩm)`');
+    expect(read('packages/app-core/src/order-review-cta.ts')).toContain('`Đánh giá (${n} sản phẩm) của đơn ${o.code}`');
+    expect(read('packages/app-core/src/shop-copy.ts')).toContain("'review.filterMarketplace': 'Từ sàn thương mại điện tử'");
+    expect(read('packages/app-core/src/shop-copy.ts')).toContain("'review.sourceGeneric': 'Đã mua trên sàn thương mại điện tử'");
+    expect(read('packages/app-core/src/marketplace-claim-copy.ts')).toContain("|| 'sàn thương mại điện tử'");
+    expect(read('packages/app-core/src/wallet-rules.ts')).toContain("PIT_REFUND: 'Hoàn thuế thu nhập cá nhân giữ dư'");
+    expect(read('apps/miniapp/src/pages/affiliate.tsx')).toContain('đã khấu trừ thuế thu nhập cá nhân ${formatVnd(p.taxWithheld)}');
+    expect(read('packages/app-core/src/waste-desk.ts')).toContain("'Chỉ kho TP.HCM nhận, trả lại khách'");
+  });
+
   it('mẫu quét bắt kiểu cũ/giờ viết tắt và bỏ qua kiểu mới (đối chứng)', () => {
     for (const bad of ['Hủy', 'xóa', 'tích lũy', 'Tùy sàn', 'thủy tinh', 'hóa đơn']) expect(OLD_STYLE_TONE.test(bad)).toBe(true);
     for (const ok of ['Huỷ', 'xoá', 'tích luỹ', 'Tuỳ sàn', 'thuỷ tinh', 'hoá đơn', 'hoạt', 'khoản', 'Hủ tiếu']) expect(OLD_STYLE_TONE.test(ok)).toBe(false);

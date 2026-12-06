@@ -622,7 +622,7 @@ describe('Dashboard CTV — số tiền hiển thị giữ nguyên khi đổi gi
     expect(await screen.findByRole('heading', { level: 2, name: 'Lịch sử chuyển vào Ví' })).toBeInTheDocument();
     expect(await screen.findByText('Đã chuyển')).toBeInTheDocument();
     expect(screen.getByText('Mã giao dịch: FT2610')).toBeInTheDocument();
-    expect(screen.getByText(/đã khấu trừ thuế TNCN 300\.000đ/)).toBeInTheDocument();
+    expect(screen.getByText(/đã khấu trừ thuế thu nhập cá nhân 300\.000đ/)).toBeInTheDocument();
     expect(screen.getByText('Bị từ chối')).toBeInTheDocument();
     expect(screen.getByText(/Lý do: Thiếu số tài khoản/)).toBeInTheDocument();
   });
@@ -636,7 +636,7 @@ describe('Dashboard CTV — số tiền hiển thị giữ nguyên khi đổi gi
     openTab('Hoa hồng');
     expect(await screen.findByText('Đã chuyển')).toBeInTheDocument();
     expect(screen.getByText(/đã hoàn 250\.000đ thuế giữ dư vào Ví/)).toBeInTheDocument();
-    expect(screen.queryByText(/đã khấu trừ thuế TNCN 0đ/)).toBeNull();
+    expect(screen.queryByText(/đã khấu trừ thuế thu nhập cá nhân 0đ/)).toBeNull();
   });
 
   it('SELLER-11: có khấu trừ trong năm → tổng thu nhập và thuế đã khấu trừ năm nay, cách nhận chứng từ khấu trừ', async () => {

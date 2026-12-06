@@ -97,7 +97,7 @@ const CHANNEL_NAMES: Record<string, string> = { shopee: 'Shopee', tiktok: 'TikTo
 
 /** Tên sàn khách đọc được từ `channel` của API (`shopee`, `tiktok`, `lazada`); sàn khác hay không rõ thì "sàn TMĐT". */
 export function marketplaceChannelName(channel: string | null | undefined): string {
-  return (channel && CHANNEL_NAMES[channel]) || 'sàn TMĐT';
+  return (channel && CHANNEL_NAMES[channel]) || 'sàn thương mại điện tử';
 }
 
 /** Câu báo lỗi trong màn xác nhận theo mã API; null khi không có lỗi để báo (lần hỏi đầu). */

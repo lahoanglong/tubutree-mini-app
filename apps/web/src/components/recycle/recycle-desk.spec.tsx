@@ -355,10 +355,10 @@ describe('/doi-rac/quay: món chỉ kho HCMC nhận', () => {
     lookupReq({ lines: [LINE0, MILK_ONLY] });
     const c = await mount();
     await lookUp(c);
-    expect(lineOf(c, 'Vỏ chai Tubu').textContent).toContain('Chỉ kho HCMC nhận, trả lại khách');
+    expect(lineOf(c, 'Vỏ chai Tubu').textContent).toContain('Chỉ kho TP.HCM nhận, trả lại khách');
     expect(lineOf(c, 'Vỏ chai Tubu').querySelector('[aria-label^="Tăng số lượng"]')).toBeNull();
     expect(lineOf(c, 'Vỏ chai Tubu').querySelector('select')).toBeNull();
-    expect(lineOf(c, 'Thùng carton').textContent).not.toContain('Chỉ kho HCMC nhận');
+    expect(lineOf(c, 'Thùng carton').textContent).not.toContain('Chỉ kho TP.HCM nhận');
     expect(c.textContent).toContain('Điểm Tubu sẽ cộng cho khách: 5.000 điểm');
     expect(button(c, 'Xác nhận đã nhận')!.disabled).toBe(false);
     click(button(c, 'Xác nhận đã nhận'));
@@ -375,7 +375,7 @@ describe('/doi-rac/quay: món chỉ kho HCMC nhận', () => {
     lookupReq({ pointId: 'wh-1', lines: [LINE0, MILK_ONLY] });
     const c = await mount();
     await lookUp(c);
-    expect(c.textContent).not.toContain('Chỉ kho HCMC nhận, trả lại khách');
+    expect(c.textContent).not.toContain('Chỉ kho TP.HCM nhận, trả lại khách');
     expect(lineOf(c, 'Vỏ chai Tubu').querySelector('[aria-label^="Tăng số lượng"]')).not.toBeNull();
     expect(c.textContent).toContain('Điểm Tubu sẽ cộng cho khách: 6.000 điểm');
   });
@@ -392,7 +392,7 @@ describe('/doi-rac/quay: món chỉ kho HCMC nhận', () => {
     lookupReq({ method: 'MAIL_IN', pointId: 'wh-1', lines: [LINE0, MILK_ONLY] });
     const c = await mount();
     await lookUp(c);
-    expect(c.textContent).not.toContain('Chỉ kho HCMC nhận, trả lại khách');
+    expect(c.textContent).not.toContain('Chỉ kho TP.HCM nhận, trả lại khách');
     expect(lineOf(c, 'Vỏ chai Tubu').querySelector('[aria-label^="Tăng số lượng"]')).not.toBeNull();
   });
 });

@@ -951,9 +951,9 @@ export const SHOP_COPY: Record<string, string> = {
   // Đánh giá có nguồn sàn TMĐT & dải ảnh từ khách đã mua (W85).
   'review.galleryTitle': 'Ảnh từ khách đã mua',
   'review.galleryOpenAria': 'Xem ảnh đánh giá của {author}',
-  'review.filterMarketplace': 'Từ sàn TMĐT',
+  'review.filterMarketplace': 'Từ sàn thương mại điện tử',
   'review.sourceShop': 'Đã mua trên sàn · {shop}',
-  'review.sourceGeneric': 'Đã mua trên sàn TMĐT',
+  'review.sourceGeneric': 'Đã mua trên sàn thương mại điện tử',
   'review.variantLabel': 'Phân loại: {variant}',
   // Mua nhiều giảm sâu: bậc giảm theo số lượng ở PDP, giỏ và thanh toán (W85).
   'qtyTier.title': 'Mua nhiều giảm sâu',

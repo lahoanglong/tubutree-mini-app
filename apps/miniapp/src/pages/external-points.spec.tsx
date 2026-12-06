@@ -1235,7 +1235,7 @@ describe('Trang Tích điểm đơn sàn — W46: xác nhận 4 số cuối SĐT
     mocks.submitExternalClaim.mockRejectedValueOnce(confirmRejection('PHONE_CONFIRM_REQUIRED', 403, { channel: null }));
     renderPage();
     await typeAndSend();
-    expect(await screen.findByTestId('phone-confirm-sheet')).toHaveTextContent('trên đơn sàn TMĐT');
+    expect(await screen.findByTestId('phone-confirm-sheet')).toHaveTextContent('trên đơn sàn thương mại điện tử');
     await confirmWith('83');
     expect(await screen.findByText('Bạn nhập đủ 4 chữ số nhé.')).toBeTruthy();
     expect(mocks.submitExternalClaim).toHaveBeenCalledTimes(1);

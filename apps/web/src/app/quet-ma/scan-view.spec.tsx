@@ -514,7 +514,7 @@ describe('/quet-ma — xác nhận 4 số cuối SĐT người nhận (W46)', ()
     mocks.post.mockRejectedValueOnce(required(null));
     const c = await mount();
     await typeCode(c);
-    expect(sheet()!.textContent).toContain('trên đơn sàn TMĐT');
+    expect(sheet()!.textContent).toContain('trên đơn sàn thương mại điện tử');
     typeInto(last4Input(), '8a3');
     expect(last4Input()!.value).toBe('83');
     act(() => void buttonByText(sheet()!, PHONE_CONFIRM_COPY.submit)!.click());
