@@ -1,3 +1,4 @@
+import { Logger } from '@nestjs/common';
 import { OrderStatusService } from './order-status.service';
 import type { OrderReversalService } from './order-reversal.service';
 import type { PrismaService } from '../../prisma/prisma.service';
@@ -241,6 +242,25 @@ describe('OrderStatusService.resyncReversalEffects (Q19)', () => {
       const cancelled = sentTo(b.notifications, 'ORDER_CANCELLED');
       expect(cancelled).toHaveLength(1);
       expect((cancelled[0]![2] as Record<string, string>).refund_note).toContain('100.000');
+    });
+
+    it('tra tổng khoản hoàn đã ghi lỗi: KHÔNG gửi tin huỷ thiếu dòng tiền, INCOMPLETE + log có mã đơn; lần sau tra được thì gửi đúng số (P-T-410)', async () => {
+      const warn = jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+      try {
+        const b = withUnderpayment(false);
+        b.prisma.orderCustomerRefund.aggregate.mockRejectedValue(new Error('db down'));
+        await expect(b.svc.resyncReversalEffects('o1')).resolves.toMatchObject({ outcome: 'INCOMPLETE', error: expect.stringContaining('db down') });
+        expect(sentTo(b.notifications, 'ORDER_CANCELLED')).toHaveLength(0);
+        expect(warn.mock.calls.map((c) => String(c[0])).join('\n')).toContain('TUBU1');
+
+        b.prisma.orderCustomerRefund.aggregate.mockResolvedValue({ _sum: { amount: 100_000 } });
+        await expect(b.svc.resyncReversalEffects('o1')).resolves.toEqual({ outcome: 'DONE' });
+        const cancelled = sentTo(b.notifications, 'ORDER_CANCELLED');
+        expect(cancelled).toHaveLength(1);
+        expect((cancelled[0]![2] as Record<string, string>).refund_note).toContain('100.000');
+      } finally {
+        warn.mockRestore();
+      }
     });
 
     it('đơn CTV lên hộ: tin huỷ đã đi thì khoản hoàn không mời CTV chọn nơi nhận', async () => {
