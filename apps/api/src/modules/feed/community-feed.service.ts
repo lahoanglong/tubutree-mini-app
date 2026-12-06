@@ -1,3 +1,4 @@
+import { maskVnPhonesInText } from '../../common/mask-pii';
 import { trimInvisible } from '../../common/text-trim';
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, Logger, NotFoundException, Optional } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
@@ -72,6 +73,8 @@ export function slugifyTag(label: string): string {
 export { containsBannedContent } from './content-filter';
 
 const DEFAULT_REJECT_REASON = 'nội dung chưa phù hợp với nội quy cộng đồng';
+/** Lý do kiểm duyệt gửi tác giả tối đa chừng này ký tự (tham số ZNS có giới hạn độ dài; chữ dài hơn bị cắt, kèm dấu …). */
+export const MODERATION_REASON_MAX = 200;
 const REJECT_TITLE_PREVIEW = 40;
 
 /** Tin "bài của bạn có người thích/bình luận" gộp theo bài trong chừng này phút (0 = tắt). Khoá chỉnh được ở SystemConfig. */
@@ -1304,11 +1307,20 @@ export class CommunityFeedService {
     return { ok: true };
   }
 
+  /** Lý do admin gõ gửi tác giả: bỏ ký tự ẩn, che SĐT, cắt ở MODERATION_REASON_MAX (ghi cảnh báo khi cắt); trống thì lý do mặc định về nội quy. */
+  private moderationReasonText(postId: string, reason?: string): string {
+    const text = maskVnPhonesInText(trimInvisible(reason ?? ''));
+    if (!text) return DEFAULT_REJECT_REASON;
+    if (text.length <= MODERATION_REASON_MAX) return text;
+    this.logger.warn(`Lý do kiểm duyệt bài ${postId} dài ${text.length} ký tự, cắt còn ${MODERATION_REASON_MAX} khi gửi tác giả.`);
+    return `${text.slice(0, MODERATION_REASON_MAX - 1).trimEnd()}…`;
+  }
+
   private async notifyPostRejected(postId: string, post: { userId: string; title: string | null; body: string }, reason?: string) {
     try {
       await this.notifications?.notify(post.userId, 'COMMUNITY_POST_REJECTED', {
         title: previewTitle(post.title, post.body),
-        reason: trimInvisible(reason ?? '') || DEFAULT_REJECT_REASON,
+        reason: this.moderationReasonText(postId, reason),
       });
     } catch (err) {
       this.logger.warn(`notify(reject) failed ${postId}: ${(err as Error).message}`);
@@ -1319,7 +1331,7 @@ export class CommunityFeedService {
     try {
       await this.notifications?.notify(post.userId, 'COMMUNITY_POST_HIDDEN', {
         title: previewTitle(post.title, post.body),
-        reason: trimInvisible(reason ?? '') || DEFAULT_REJECT_REASON,
+        reason: this.moderationReasonText(postId, reason),
       });
     } catch (err) {
       this.logger.warn(`notify(hidden) failed ${postId}: ${(err as Error).message}`);
