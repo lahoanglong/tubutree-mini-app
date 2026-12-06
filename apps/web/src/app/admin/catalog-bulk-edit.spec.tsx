@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { describe, it, expect, vi, afterEach } from 'vitest';
+import { describe, it, expect, vi, afterEach, beforeAll, afterAll } from 'vitest';
 import { CatalogBulkEdit, buildOp, localToIso } from './catalog-bulk-edit';
 import { answerConfirm, byText, click, flush, mockFetch, render, typeInto, type Rendered } from '@/test-utils/dom';
 import type { BulkPlan } from './catalog-quality-api';
@@ -65,6 +65,32 @@ describe('buildOp', () => {
     expect(f.problem).toBeNull();
     expect(f.op).toMatchObject({ kind: 'FLASH', title: 'Mừng 12.12', discountPct: 20, quota: 5 });
     expect(f.op!.startAt).toBe(localToIso('2026-12-12T00:00'));
+    expect(localToIso('')).toBeUndefined();
+    expect(localToIso('xx')).toBeUndefined();
+  });
+});
+
+describe('buildOp: giờ nhập là giờ Việt Nam dù máy admin ở múi giờ khác', () => {
+  const F = { isActive: false, add: '', remove: '', title: '', startAt: '', endAt: '', discountPct: '10', quota: '10' };
+  // Máy admin ở UTC-5: mã tính theo giờ máy sẽ đổi 00:00 ngày 12/12 thành 05:00Z (12:00 VN) thay vì 17:00Z ngày 11/12.
+  const realTz = process.env.TZ;
+  beforeAll(() => {
+    process.env.TZ = 'America/New_York';
+  });
+  afterAll(() => {
+    if (realTz === undefined) delete process.env.TZ;
+    else process.env.TZ = realTz;
+  });
+
+  it('00:00–02:00 ngày 12/12 (VN) đổi đúng sang 17:00Z–19:00Z ngày 11/12', () => {
+    const r = buildOp('FLASH', ['p1'], { ...F, title: 'Test', startAt: '2026-12-12T00:00', endAt: '2026-12-12T02:00', discountPct: '10', quota: '5' });
+    expect(r.problem).toBeNull();
+    expect(r.op!.startAt).toBe('2026-12-11T17:00:00.000Z');
+    expect(r.op!.endAt).toBe('2026-12-11T19:00:00.000Z');
+  });
+
+  it('localToIso: giờ VN, rỗng/sai vẫn undefined', () => {
+    expect(localToIso('2026-12-12T08:30')).toBe('2026-12-12T01:30:00.000Z');
     expect(localToIso('')).toBeUndefined();
     expect(localToIso('xx')).toBeUndefined();
   });
