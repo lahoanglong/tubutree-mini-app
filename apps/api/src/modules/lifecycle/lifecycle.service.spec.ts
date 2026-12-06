@@ -197,13 +197,19 @@ describe('LifecycleService.notifyWishlistPriceDrop (§6.14.10)', () => {
   function setupWishlist(
     users: string[],
     slug: string | null = 'tinh-dau-tram',
-    opts: { recentlyAlerted?: string[]; cfg?: Record<string, unknown>; product?: { isActive: boolean; approvalStatus: string } } = {},
+    opts: { merged?: { id: string; mergedIntoId: string }[]; recentlyAlerted?: string[]; cfg?: Record<string, unknown>; product?: { isActive: boolean; approvalStatus: string } } = {},
   ) {
     const findMany = jest.fn().mockResolvedValue(users.map((userId) => ({ userId })));
     const state = opts.product ?? { isActive: true, approvalStatus: 'APPROVED' };
     const product = { findUnique: jest.fn().mockResolvedValue(slug === null ? null : { slug, ...state }) };
     const logFindMany = jest.fn().mockResolvedValue((opts.recentlyAlerted ?? []).map((userId) => ({ userId })));
+    const userFindMany = jest.fn(async ({ where }: { where: { id?: { in: string[] }; mergedIntoId?: { in: string[] } } }) => {
+      const merged = opts.merged ?? [];
+      if (where.id) return where.id.in.map((id) => ({ id, mergedIntoId: merged.find((m) => m.id === id)?.mergedIntoId ?? null }));
+      return merged.filter((m) => where.mergedIntoId!.in.includes(m.mergedIntoId));
+    });
     const prisma = {
+      user: { findMany: userFindMany },
       wishlist: { findMany },
       product,
       notificationLog: { findMany: logFindMany },
@@ -282,6 +288,14 @@ describe('LifecycleService.notifyWishlistPriceDrop (§6.14.10)', () => {
       const { svc, notify } = setupWishlist(['u1']);
       await svc.notifyWishlistPriceDrop('p1', 'X', { oldPrice: 90_000, newPrice: 100_000 });
       expect(notify).not.toHaveBeenCalled();
+    });
+
+    it('đã báo ở tài khoản NGUỒN đã gộp → khách đích vẫn trong cooldown, không báo lại', async () => {
+      const { svc, notify, logFindMany } = setupWishlist(['u1', 'u2'], 'x', { merged: [{ id: 'old1', mergedIntoId: 'u1' }], recentlyAlerted: ['old1'] });
+      await svc.notifyWishlistPriceDrop('p1', 'X');
+      expect(notify).toHaveBeenCalledTimes(1);
+      expect(notify).toHaveBeenCalledWith('u2', 'PRICE_DROP_ALERT', expect.anything());
+      expect([...logFindMany.mock.calls[0][0].where.userId.in].sort()).toEqual(['old1', 'u1', 'u2']);
     });
 
     it('user đã được báo sản phẩm này trong cooldown → bỏ qua, người khác vẫn được báo', async () => {

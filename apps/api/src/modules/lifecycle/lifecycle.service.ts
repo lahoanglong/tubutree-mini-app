@@ -4,6 +4,7 @@ import { PrismaService } from '../../prisma/prisma.service';
 import { SystemConfigService } from '../system-config/system-config.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { CRON_TZ } from '../../common/cron-tz';
+import { mergedFamilies } from '../../common/merged-family';
 import { SIGNED_IN_ACTIVE_USER_SQL } from '../../common/real-user';
 import { isPublicProduct } from '../catalog/public-product';
 import { TrackCron } from '../../common/cron-run/track-cron';
@@ -277,16 +278,19 @@ export class LifecycleService {
       typeof raw === 'number' && Number.isFinite(raw) && raw >= 0 && raw <= 90 ? raw : DEFAULT_PRICE_DROP_COOLDOWN_DAYS;
     if (days === 0) return new Set();
     const since = new Date(Date.now() - days * 864e5);
+    // notification_logs của tài khoản nguồn đã gộp nằm lại ở nguồn: tra cả họ, kết quả quy về id của khách đang xét.
+    const { family, owner } = await mergedFamilies(this.prisma, userIds);
     const logs = await this.prisma.notificationLog.findMany({
       where: {
         templateCode: 'PRICE_DROP_ALERT',
-        userId: { in: userIds },
+        userId: { in: [...new Set([...family.values()].flat())] },
         sentAt: { gte: since },
         payload: { path: ['data', 'product_id'], equals: productId },
       },
       select: { userId: true },
     });
-    return new Set(logs.map((l) => l.userId));
+    const alertedOwners = new Set(logs.map((l) => owner.get(l.userId) ?? l.userId));
+    return new Set(userIds.filter((u) => alertedOwners.has(owner.get(u) ?? u)));
   }
 
   private async fractionConfig(key: string, fallback: number): Promise<number> {
