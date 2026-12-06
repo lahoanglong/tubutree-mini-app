@@ -81,6 +81,8 @@ interface Setup {
   creditFlag?: unknown;
   catalogue?: Record<string, unknown>[];
   capRows?: { itemId: string; day: number; month: number }[];
+  openParcel?: { id: string } | null;
+  conflictParcel?: boolean;
 }
 
 function setup(o: Setup = {}) {
@@ -104,6 +106,7 @@ function setup(o: Setup = {}) {
       const sql = strings.join('?');
       if (sql.includes('"waste_requests"')) order.push('request FOR UPDATE');
       if (sql.includes('waste_request_lines')) return o.capRows ?? [];
+      if (sql.includes('waste_unmatched_parcels')) return o.conflictParcel ? [{ id: 'up2' }] : [];
       if (sql.includes('"game_profiles"')) {
         order.push('game FOR UPDATE');
         return [{ totalSeeds: o.seeds ?? 0 }];
@@ -116,6 +119,7 @@ function setup(o: Setup = {}) {
       update: jest.fn(async () => ({})),
     },
     wasteRequestLine: { update: jest.fn(async () => ({})), create: jest.fn(async () => ({})) },
+    wasteUnmatchedParcel: { findFirst: jest.fn(async () => o.openParcel ?? null) },
     wasteItem: { findMany: jest.fn(async () => o.catalogue ?? []) },
     wasteUserFlags: { findUnique: jest.fn(async () => o.flags ?? null) },
     wastePointStaff: { count: jest.fn(async () => o.colleague ?? 0) },
@@ -889,6 +893,27 @@ describe('WasteConfirmService.closeLost', () => {
     const b = warehouseCase({ row: row({ method: 'HOME_PICKUP', status: 'RECEIVED', pointId: 'wh' }) });
     await b.svc.closeLost('a1', 'r1', lost);
     expect(updateArg(b.tx)).toEqual(expect.objectContaining({ where: { id: 'r1', status: 'RECEIVED', method: 'HOME_PICKUP' }, data: expect.objectContaining({ closeReason: 'LOST_AT_WAREHOUSE' }) }));
+  });
+
+  it('P-T2-702: kiện «hàng không rõ chủ» còn mở gắn yêu cầu / cùng mã vận đơn → 409, không đóng thất lạc, không báo khách', async () => {
+    const h = warehouseCase({ row: row({ method: 'MAIL_IN', status: 'IN_TRANSIT', pointId: 'wh', trackingNorm: 'SPX123' }), openParcel: { id: 'up1' } });
+    await expect(h.svc.closeLost('a1', 'r1', lost)).rejects.toThrow('Kho đang có kiện «Hàng không rõ chủ» chưa xử lý');
+    expect(h.tx.wasteRequest.updateMany).not.toHaveBeenCalled();
+    expect(writeWasteEvent).not.toHaveBeenCalled();
+    expect(h.notifier.requestExpired).not.toHaveBeenCalled();
+    const where = h.tx.wasteUnmatchedParcel.findFirst.mock.calls[0]![0].where;
+    expect(where).toEqual(expect.objectContaining({ status: 'OPEN', OR: [{ relatedRequestId: 'r1' }, { trackingNorm: 'SPX123' }] }));
+  });
+
+  it('P-T2-702: kiện tranh chấp mã TR- (yêu cầu khác quét ra kiện mang mã của yêu cầu này) cũng chặn đóng thất lạc', async () => {
+    const h = warehouseCase({ row: row({ method: 'MAIL_IN', status: 'IN_TRANSIT', pointId: 'wh' }), conflictParcel: true });
+    await expect(h.svc.closeLost('a1', 'r1', lost)).rejects.toThrow('Kho đang có kiện «Hàng không rõ chủ» chưa xử lý');
+    expect(h.tx.wasteRequest.updateMany).not.toHaveBeenCalled();
+  });
+
+  it('P-T2-702: không có kiện mở → đóng thất lạc như cũ', async () => {
+    const h = warehouseCase({ row: row({ method: 'MAIL_IN', status: 'IN_TRANSIT', pointId: 'wh' }) });
+    await expect(h.svc.closeLost('a1', 'r1', lost)).resolves.toEqual({ id: 'r1' });
   });
 
   it('j. a DROP_OFF OPEN cannot be closed as lost', async () => {

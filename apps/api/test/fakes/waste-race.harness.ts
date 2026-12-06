@@ -56,6 +56,11 @@ function installHandlers(db: RaceDb, selectForUpdate: boolean, advisoryLocks: bo
 
   db.handlers.push(
     {
+      // openConflictParcelNames (đóng thất lạc): kiện tranh chấp mã TR- đi qua waste_events; các test đua chưa dựng kiện loại này.
+      match: /FROM "waste_unmatched_parcels" p\s+JOIN "waste_events" e/,
+      run: async () => [],
+    },
+    {
       // lockPickupRequestForCheckout: điều kiện WHERE xét lại trên bản mới nhất sau khi giành được khoá (EvalPlanQual).
       match: /FROM "waste_requests"\s+WHERE "id" = \? AND "userId" = \? AND "method" = 'PICKUP'/,
       run: async (c) => {

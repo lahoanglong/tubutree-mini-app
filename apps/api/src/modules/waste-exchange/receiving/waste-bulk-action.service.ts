@@ -5,10 +5,10 @@ import { describeError } from '../../../config/go-live/secrets';
 import { PrismaService } from '../../../prisma/prisma.service';
 import { WasteAccessService } from '../core/waste-access.service';
 import { WasteConfigService } from '../core/waste-config.service';
-import { WASTE_UNMATCHED_OPEN_WHERE } from '../core/waste-queue-filters';
 import { writeWasteEvent } from '../core/waste-events';
 import { WasteNotifierService } from '../core/waste-notifier.service';
 import { lockWasteCustomer } from '../waste-locks';
+import { hasOpenParcelForRequest } from './waste-open-parcel';
 import {
   BULK_TEXT,
   WASTE_BULK_ACTIONS,
@@ -88,27 +88,6 @@ function errorText(err: unknown): string {
   return `Lỗi máy chủ khi xử lý yêu cầu này (${describeError(err)}). Mở chi tiết để xem lại.`;
 }
 
-/**
- * Kiện "hàng không rõ chủ" còn mở có thể chính là kiện của yêu cầu: kiện gắn yêu cầu (nút Nhận kiện ghi lại khi không đối chiếu được) hoặc kiện cùng
- * mã vận đơn đã chuẩn hoá (nhân viên nhập tay từ nhãn kiện). Còn kiện như vậy thì đóng thất lạc sẽ báo khách "thất lạc" trong khi kiện đang ở kho.
- */
-export function openParcelForRequestWhere(r: { id: string; trackingNorm: string | null }): Prisma.WasteUnmatchedParcelWhereInput {
-  return { ...WASTE_UNMATCHED_OPEN_WHERE, OR: [{ relatedRequestId: r.id }, ...(r.trackingNorm ? [{ trackingNorm: r.trackingNorm }] : [])] };
-}
-
-/**
- * Kiện tranh chấp mã TR- (quét yêu cầu A nhưng kiện mang mã của yêu cầu B): dòng kiện gắn A, còn B chỉ nằm ở `meta.parcelRequestId` của sự kiện
- * PARCEL_UNMATCHED. Đi từ các kiện đang mở (ít) sang sự kiện theo `requestId` của kiện (có chỉ mục), không quét cả bảng sự kiện.
- */
-async function openConflictParcelNames(db: Prisma.TransactionClient, requestId: string): Promise<boolean> {
-  const rows = await db.$queryRaw<{ id: string }[]>`
-    SELECT p."id" FROM "waste_unmatched_parcels" p
-    JOIN "waste_events" e ON e."requestId" = p."relatedRequestId" AND e."kind" = 'PARCEL_UNMATCHED' AND e."meta"->>'unmatchedId' = p."id"
-    WHERE p."status" = 'OPEN' AND p."relatedRequestId" IS NOT NULL AND e."meta"->>'parcelRequestId' = ${requestId}
-    LIMIT 1`;
-  return rows.length > 0;
-}
-
 /** Ném trong transaction để rollback và mang kết quả SKIP/FAIL ra ngoài mà không đổi gì. */
 class RowStop extends Error {
   constructor(readonly decision: Exclude<WasteBulkDecision, { kind: 'OK' }>) {
@@ -160,8 +139,7 @@ export class WasteBulkActionService {
       if (action === 'CLOSE_LOST') {
         const d = closeLostDecision(rowOf(r), { now, reviewDays });
         if (d.kind !== 'OK') return d;
-        const parcel = await db.wasteUnmatchedParcel.findFirst({ where: openParcelForRequestWhere(r), select: { id: true } });
-        return parcel || (await openConflictParcelNames(db, r.id)) ? { kind: 'FAIL', reason: BULK_TEXT.OPEN_UNMATCHED_PARCEL } : d;
+        return (await hasOpenParcelForRequest(db, r)) ? { kind: 'FAIL', reason: BULK_TEXT.OPEN_UNMATCHED_PARCEL } : d;
       }
       const d = receiveDecision(rowOf(r), { phoneMatchConfirmed, dryRun: asDry });
       if (d.kind !== 'OK') return d;
