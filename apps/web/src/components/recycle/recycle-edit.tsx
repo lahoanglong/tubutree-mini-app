@@ -22,6 +22,8 @@ import { formatCount } from '@/lib/checkout-points';
 import { AuthLoading, LoginRequired, SessionUnavailable } from '@/components/login-required';
 import { StickyActionBar } from '@/components/sticky-action-bar';
 import { ErrorState } from '@/components/ui/error-state';
+import { errorStatus } from '@tubutree/app-core/api/error-status';
+import { NOT_FOUND_TITLE } from '@tubutree/app-core/client-copy';
 import { PageHeader } from '@/components/ui/page-header';
 import { Skeleton } from '@/components/ui/skeleton';
 import { WasteItemStep } from './waste-item-step';
@@ -138,6 +140,10 @@ export function RecycleEdit({ id }: { id: string }) {
   if (phase === 'loading') return <Shell id={id}><AuthLoading /></Shell>;
   if (phase === 'unavailable') return <Shell id={id}><SessionUnavailable /></Shell>;
   if (phase === 'guest') return <Shell id={id}><LoginRequired message="Đăng nhập để sửa yêu cầu đổi rác của bạn." returnTo={editPath} /></Shell>;
+  // 404 (yêu cầu của người khác hoặc mã lạ): thử lại không đổi được gì, đưa khách về danh sách như trang chi tiết yêu cầu.
+  if (q.isError && errorStatus(q.error) === 404) {
+    return <Shell id={id}><ErrorState title={NOT_FOUND_TITLE} message="Không tìm thấy yêu cầu này." retryLabel="Xem yêu cầu của tôi" onRetry={() => router.push('/doi-rac/yeu-cau')} /></Shell>;
+  }
   if (q.isError) return <Shell id={id}><ErrorState message={errText(q.error)} onRetry={() => q.refetch()} /></Shell>;
   if (meQ.isError && !me) return <Shell id={id}><ErrorState message={errText(meQ.error)} onRetry={() => meQ.refetch()} /></Shell>;
   if (!r || !draft || !ready || leave || !me) return <Shell id={id} subtitle={r?.code}><Skeleton height={120} rounded="rounded-card" /></Shell>;

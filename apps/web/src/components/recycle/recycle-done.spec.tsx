@@ -4,8 +4,9 @@ import { createRoot } from 'react-dom/client';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { WASTE_QUERY_KEYS } from '@tubutree/app-core/api/waste';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { ApiError } from '@/lib/client-api';
 import type { WasteRequestDetailDTO, WasteRequestLineDTO } from '@tubutree/shared-types';
-import { byText, flush, render, type Rendered } from '@/test-utils/dom';
+import { byText, flush, render, type Rendered, click } from '@/test-utils/dom';
 import { headingProblems, unnamedControls } from '@/test-utils/a11y';
 import { makeRewardCatalog } from '@/components/loyalty/reward-fixtures';
 import { makeRequestDetail, makeWasteMe } from './recycle-fixtures';
@@ -16,6 +17,7 @@ import { markSubmitted, takeSubmitted } from '@/lib/recycle-wizard';
 const state = vi.hoisted(() => ({
   phase: 'authenticated' as string,
   replace: vi.fn(),
+  push: vi.fn(),
   request: null as unknown,
   requestError: null as unknown,
   me: null as unknown,
@@ -25,7 +27,7 @@ const state = vi.hoisted(() => ({
 }));
 
 vi.mock('next/navigation', () => ({
-  useRouter: () => ({ push: vi.fn(), replace: state.replace }),
+  useRouter: () => ({ push: state.push, replace: state.replace }),
   usePathname: () => '/doi-rac/xong/req-1',
 }));
 vi.mock('@/lib/auth-phase', () => ({ useAuthPhase: () => state.phase }));
@@ -74,6 +76,7 @@ const mount = async () => {
 beforeEach(() => {
   state.phase = 'authenticated';
   state.replace = vi.fn();
+  state.push = vi.fn();
   state.request = DONE();
   state.requestError = null;
   state.me = makeWasteMe({ balance: { pointsBalance: 9000, pointsConvertedBalance: 5000, redeemablePoints: 14_000 } });
@@ -209,6 +212,15 @@ describe('/doi-rac/xong/[id] (§4.7)', () => {
     const c = await mount();
     expect(c.textContent).toContain('Máy chủ bận');
     expect(byText(c, 'button', 'Thử lại')).not.toBeNull();
+  });
+
+  it('404 (yêu cầu của người khác hoặc mã lạ): báo không tìm thấy, KHÔNG có Thử lại, nút về danh sách (P-T3-475)', async () => {
+    state.requestError = new ApiError('Not found', 404);
+    const c = await mount();
+    expect(c.textContent).toContain('Không tìm thấy yêu cầu này.');
+    expect(byText(c, 'button', 'Thử lại')).toBeNull();
+    click(byText(c, 'button', 'Xem yêu cầu của tôi'));
+    expect(state.push).toHaveBeenCalledWith('/doi-rac/yeu-cau');
   });
 
   it('khách chưa đăng nhập: mời đăng nhập quay lại đúng trang, không gọi API', async () => {

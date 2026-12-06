@@ -13,6 +13,7 @@ const state = vi.hoisted(() => ({
   calls: [] as string[],
 }));
 
+vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn() }), useParams: () => ({ courseId: 'c1' }) }));
 vi.mock('@/lib/auth-context', () => ({ useAuth: () => ({ user: { id: 'u1', role: 'AFFILIATE' }, status: 'authenticated', initialized: true, sessionUnavailable: false, retrySession: vi.fn() }) }));
 vi.mock('@/lib/core-http', () => ({
   coreHttp: {

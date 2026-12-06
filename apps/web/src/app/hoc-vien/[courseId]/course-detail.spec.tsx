@@ -13,7 +13,9 @@ const mocks = vi.hoisted(() => ({
   auth: { user: { id: 'u1', role: 'AFFILIATE' } as Record<string, unknown> | null, status: 'authenticated' as string, initialized: true, sessionUnavailable: false, retrySession: vi.fn() },
   get: vi.fn(),
   post: vi.fn(),
+  push: vi.fn(),
 }));
+vi.mock('next/navigation', () => ({ useRouter: () => ({ push: mocks.push, replace: vi.fn() }) }));
 vi.mock('@/lib/auth-context', () => ({ useAuth: () => mocks.auth }));
 vi.mock('@/lib/core-http', () => ({ coreHttp: { get: mocks.get, post: mocks.post } }));
 
@@ -155,6 +157,16 @@ describe('/hoc-vien/[courseId] — chi tiết khoá học', () => {
     click(byText(container, 'button', 'Thử lại'));
     await flush(6);
     expect(container.textContent).toContain('Khoá bán hàng');
+  });
+
+  it('khoá không tồn tại (404): báo không tìm thấy, KHÔNG có Thử lại, nút "Về Học viện" đưa về /hoc-vien (P-T3-475)', async () => {
+    mocks.get.mockReset().mockRejectedValue(new ApiError('Not found', 404));
+    mocks.push.mockReset();
+    const { container } = await mount();
+    expect(container.textContent).toContain('Không tìm thấy khoá học này.');
+    expect(byText(container, 'button', 'Thử lại')).toBeNull();
+    click(byText(container, 'button', 'Về Học viện'));
+    expect(mocks.push).toHaveBeenCalledWith('/hoc-vien');
   });
 
   it('khoá không xem được (403): giải thích Học viện CTV dành cho CTV, lối tới /ctv, không Thử lại', async () => {

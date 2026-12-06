@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { act } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { ApiError } from '@/lib/client-api';
 import type { WastePreviewDTO } from '@tubutree/shared-types';
 import { byText, click, flush, render, type Rendered } from '@/test-utils/dom';
 import { headingProblems, unnamedControls } from '@/test-utils/a11y';
@@ -13,6 +14,8 @@ import { ITEM_BATTERY, ITEM_CARTON, ITEM_MILK, makeRequestDetail, makeWasteMe, m
 const state = vi.hoisted(() => ({
   phase: 'authenticated' as string,
   replace: vi.fn(),
+  push: vi.fn(),
+  requestError: null as unknown,
   request: null as unknown,
   me: null as unknown,
   meFail: false,
@@ -23,7 +26,7 @@ const state = vi.hoisted(() => ({
 }));
 
 vi.mock('next/navigation', () => ({
-  useRouter: () => ({ push: vi.fn(), replace: state.replace }),
+  useRouter: () => ({ push: state.push, replace: state.replace }),
   usePathname: () => '/doi-rac/yeu-cau/req-1/sua',
 }));
 vi.mock('@/lib/auth-phase', () => ({ useAuthPhase: () => state.phase }));
@@ -34,7 +37,10 @@ vi.mock('@/lib/core-http', () => ({
   coreHttp: {
     get: async (path: string) => {
       state.calls.push({ method: 'GET', path });
-      if (path === '/waste/requests/req-1') return state.request;
+      if (path === '/waste/requests/req-1') {
+        if (state.requestError) throw state.requestError;
+        return state.request;
+      }
       if (path === '/waste/me') {
         if (state.meFail) {
           state.meFail = false;
@@ -92,6 +98,8 @@ beforeEach(() => {
   state.request = makeRequestDetail();
   state.me = makeWasteMe();
   state.meFail = false;
+  state.requestError = null;
+  state.push = vi.fn();
   state.config = { isLoaded: true, waste: { enabled: true, dropoff: true, mailin: true, pickup: true } };
   state.calls = [];
   state.preview = () => preview();
@@ -120,6 +128,15 @@ describe('/doi-rac/yeu-cau/[id]/sua (§4.5, §7.4)', () => {
     state.config = { isLoaded: true, waste: { enabled: false, dropoff: false, mailin: false, pickup: false } };
     await mount();
     expect(state.replace).toHaveBeenCalledWith(DETAIL);
+  });
+
+  it('404 (yêu cầu của người khác hoặc mã lạ): báo không tìm thấy, KHÔNG có Thử lại, nút về danh sách (P-T3-475)', async () => {
+    state.requestError = new ApiError('Not found', 404);
+    const c = await mount();
+    expect(c.textContent).toContain('Không tìm thấy yêu cầu này.');
+    expect(Array.from(c.querySelectorAll('button')).some((b) => b.textContent === 'Thử lại')).toBe(false);
+    click(button(c, 'Xem yêu cầu của tôi'));
+    expect(state.push).toHaveBeenCalledWith('/doi-rac/yeu-cau');
   });
 
   it('/waste/me lỗi: câu lỗi + "Thử lại", bấm thì tải lại', async () => {

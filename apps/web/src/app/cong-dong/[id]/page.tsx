@@ -21,6 +21,8 @@ import { AuthorLine, Avatar, KIND_ICON, KIND_LABEL, safeMediaUrl, timeAgo } from
 import { AuthLoading, LoginRequired, SessionUnavailable } from '@/components/login-required';
 import { useLockedMutation } from '@/components/game/use-locked-mutation';
 import { ErrorState } from '@/components/ui/error-state';
+import { errorStatus } from '@tubutree/app-core/api/error-status';
+import { NOT_FOUND_TITLE } from '@tubutree/app-core/client-copy';
 import { PageHeader } from '@/components/ui/page-header';
 import { miniBleed, miniBtnSecondary } from '@/components/loyalty/mini-surface';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -248,6 +250,14 @@ export default function PostDetailPage() {
     );
   }
   if (!post.data) {
+    // 404 (bài đã xoá hoặc gỡ): thử lại vô ích, đưa về Cộng đồng.
+    if (errorStatus(post.error) === 404) {
+      return (
+        <Shell>
+          <ErrorState title={NOT_FOUND_TITLE} message="Bài viết không tồn tại hoặc đã bị gỡ." retryLabel="Về Cộng đồng" onRetry={() => router.push('/cong-dong')} />
+        </Shell>
+      );
+    }
     return (
       <Shell>
         <ErrorState message={errorText(post.error)} onRetry={() => post.refetch()} />

@@ -1,5 +1,6 @@
 'use client';
 
+import { useRouter } from 'next/navigation';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { CheckCircle2, FileText, PlayCircle } from 'lucide-react';
 import { completeLesson, type AcademyCourseDetail } from '@tubutree/app-core/api/academy';
@@ -13,6 +14,7 @@ import { ui } from '@/lib/guest-ui';
 import { AcademyAuthGate } from '../academy-auth';
 import { CtvOnlyNotice, errorText } from '../course-list';
 import { errorStatus } from '@tubutree/app-core/api/error-status';
+import { NOT_FOUND_TITLE } from '@tubutree/app-core/client-copy';
 import { isAuthError } from '@/lib/friendly-error';
 import { miniBtnSecondary, miniCard } from '@/components/loyalty/mini-surface';
 
@@ -78,6 +80,7 @@ function CourseBody({
 
 function Detail({ courseId }: { courseId: string }) {
   const qc = useQueryClient();
+  const router = useRouter();
   const q = useQuery(academyCourseQuery(coreHttp, courseId));
   // Một bài tại một lúc (giao diện đã khoá các bài khác khi một bài đang gửi), khoá đồng bộ bằng ref: `isPending` chỉ đúng sau lần vẽ kế.
   // `onSuccess` trả lời hứa tải lại: khoá nhả sau khi khoá học mới về, nếu không bài vừa gửi còn hiện "chưa học" và bấm được lần hai.
@@ -105,6 +108,8 @@ function Detail({ courseId }: { courseId: string }) {
         <Skeleton height={200} rounded="rounded-card" />
       ) : q.isError && errorStatus(q.error) === 403 ? (
         <CtvOnlyNotice />
+      ) : q.isError && errorStatus(q.error) === 404 ? (
+        <ErrorState title={NOT_FOUND_TITLE} message="Không tìm thấy khoá học này." retryLabel="Về Học viện" onRetry={() => router.push('/hoc-vien')} />
       ) : q.isError ? (
         <ErrorState message={errorText(q.error)} onRetry={isAuthError(q.error) ? undefined : () => q.refetch()} />
       ) : q.data ? (

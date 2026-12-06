@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { act } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { ApiError } from '@/lib/client-api';
 import type { FeedComment, FeedItem } from '@tubutree/app-core/api/feed';
 import { byText, click, flush, render, typeInto, type Rendered } from '@/test-utils/dom';
 import { smallTouchTargets, unnamedControls } from '@/test-utils/a11y';
@@ -174,6 +175,18 @@ describe('/cong-dong/[id] — hiển thị', () => {
     click(btn(container, 'Thử lại'));
     await flush(6);
     expect(container.textContent).toContain('Lan Anh');
+  });
+
+  it('bài đã xoá (404): báo không còn, KHÔNG có Thử lại, nút "Về Cộng đồng" đưa về /cong-dong (P-T3-475)', async () => {
+    mocks.get.mockImplementation(async (path: string) => {
+      if (path === '/feed/p1') throw new ApiError('Not found', 404);
+      return { items: [], nextCursor: null };
+    });
+    const { container } = await mount();
+    expect(container.textContent).toContain('Bài viết không tồn tại hoặc đã bị gỡ.');
+    expect(btn(container, 'Thử lại')).toBeUndefined();
+    click(btn(container, 'Về Cộng đồng'));
+    expect(mocks.push).toHaveBeenCalledWith('/cong-dong');
   });
 
   it('không có câu trả lời: câu mời chia sẻ đầu tiên', async () => {
