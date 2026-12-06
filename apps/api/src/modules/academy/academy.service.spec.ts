@@ -4,7 +4,7 @@ import { AcademyService } from './academy.service';
 import type { PrismaService } from '../../prisma/prisma.service';
 
 function makePrisma(overrides: Record<string, unknown> = {}) {
-  return {
+  const prisma: Record<string, unknown> = {
     course: {
       findMany: jest.fn().mockResolvedValue([]),
       findUnique: jest.fn(),
@@ -14,6 +14,7 @@ function makePrisma(overrides: Record<string, unknown> = {}) {
     },
     lesson: {
       findFirst: jest.fn().mockResolvedValue({ id: 'l1' }),
+      findMany: jest.fn().mockResolvedValue([]),
       create: jest.fn(),
       update: jest.fn(),
       delete: jest.fn(),
@@ -21,9 +22,12 @@ function makePrisma(overrides: Record<string, unknown> = {}) {
     userLessonProgress: {
       findMany: jest.fn().mockResolvedValue([]),
       upsert: jest.fn(),
+      deleteMany: jest.fn().mockResolvedValue({ count: 0 }),
     },
     ...overrides,
-  } as unknown as PrismaService;
+  };
+  prisma.$transaction = jest.fn(async (cb: (tx: unknown) => unknown) => cb(prisma));
+  return prisma as unknown as PrismaService;
 }
 
 describe('AcademyService.listCourses', () => {
@@ -296,8 +300,10 @@ describe('AcademyService — admin CRUD course', () => {
     (prisma as any).course.delete.mockResolvedValue({});
     const svc = new AcademyService(prisma);
 
+    (prisma as any).lesson.findMany.mockResolvedValue([{ id: 'l1' }, { id: 'l2' }]);
     const out = await svc.deleteCourse('c1');
 
+    expect((prisma as any).userLessonProgress.deleteMany).toHaveBeenCalledWith({ where: { lessonId: { in: ['l1', 'l2'] } } });
     expect((prisma as any).course.delete).toHaveBeenCalledWith({ where: { id: 'c1' } });
     expect(out).toEqual({ ok: true });
   });
@@ -364,6 +370,7 @@ describe('AcademyService — admin CRUD lesson', () => {
 
     const out = await svc.deleteLesson('l1');
 
+    expect((prisma as any).userLessonProgress.deleteMany).toHaveBeenCalledWith({ where: { lessonId: 'l1' } });
     expect((prisma as any).lesson.delete).toHaveBeenCalledWith({ where: { id: 'l1' } });
     expect(out).toEqual({ ok: true });
   });

@@ -142,7 +142,12 @@ export class AcademyService {
   }
 
   async deleteCourse(id: string) {
-    await this.prisma.course.delete({ where: { id } });
+    // Dọn tiến độ cùng giao dịch (bảng tiến độ không có cascade): course.delete lỗi (không có khoá) thì deleteMany cũng được huỷ.
+    await this.prisma.$transaction(async (tx) => {
+      const lessons = await tx.lesson.findMany({ where: { courseId: id }, select: { id: true } });
+      await tx.userLessonProgress.deleteMany({ where: { lessonId: { in: lessons.map((l) => l.id) } } });
+      await tx.course.delete({ where: { id } });
+    });
     return { ok: true };
   }
 
@@ -164,7 +169,10 @@ export class AcademyService {
   }
 
   async deleteLesson(id: string) {
-    await this.prisma.lesson.delete({ where: { id } });
+    await this.prisma.$transaction(async (tx) => {
+      await tx.userLessonProgress.deleteMany({ where: { lessonId: id } });
+      await tx.lesson.delete({ where: { id } });
+    });
     return { ok: true };
   }
 }
