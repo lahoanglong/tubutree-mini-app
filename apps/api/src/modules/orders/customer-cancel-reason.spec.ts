@@ -146,3 +146,27 @@ describe('customerCancelReason: che SĐT trong lý do gõ tay (P-T4-441)', () =>
   });
 });
 
+describe('customerCancelReason: che TRƯỚC rồi mới cắt, và các dạng SĐT/ngày (C-T4-MASK-FOLLOW 4, 7)', () => {
+  const PHONE = '0911222333';
+  it.each([
+    ['ADMIN', 500, (t: string) => ({ actorType: 'ADMIN' as const, note: `Admin: ${t}` })],
+    ['MERCHANT', 500, (t: string) => ({ actorType: 'MERCHANT' as const, note: t })],
+    ['CUSTOMER', 300, (t: string) => ({ actorType: 'CUSTOMER' as const, note: `${CUSTOMER_CANCEL_NOTE_PREFIX}${t}` })],
+  ])('%s: số điện thoại nằm đúng chỗ cắt (%i ký tự) không lộ 7 số đầu còn sót lại sau khi cắt', (_who, max, mk) => {
+    // Cắt trước rồi che thì chỉ còn 7 chữ số (dưới ngưỡng 8) nên không bị che và lộ đầu số; che trước rồi cắt thì không lộ.
+    const out = customerCancelReason([row(mk(`${'a'.repeat(max - 8)} ${PHONE} hết`))])!;
+    expect(out).not.toContain('0911222');
+    expect(out).not.toContain(PHONE);
+  });
+
+  it.each(['0911 222 333', '0911.222.333', '0911-222-333', '+84 911 222 333', '+84911222333', '84911222333'])('dạng SĐT %p bị che', (phone) => {
+    const out = customerCancelReason([row({ actorType: 'ADMIN', note: `Admin: gọi ${phone} nhé` })])!;
+    expect(out.replace(/\D/g, '')).not.toContain('911222333');
+    expect(out).toContain('gọi');
+  });
+
+  it('ngày tháng, mã đơn, số tiền trong lý do không bị coi là SĐT', () => {
+    const note = 'Admin: huỷ ngày 07/12/2026 (2026-12-07 10:30), đơn TB1A2B, hoàn 1.250.000đ';
+    expect(customerCancelReason([row({ actorType: 'ADMIN', note })])).toBe('Tubu Tree đã huỷ đơn này. Lý do: huỷ ngày 07/12/2026 (2026-12-07 10:30), đơn TB1A2B, hoàn 1.250.000đ');
+  });
+});

@@ -26,6 +26,8 @@ const CUSTOMER_TEXT_MAX = 300;
 const REASON_MAX = 500;
 /** Số điện thoại trong lý do admin/gian hàng gõ không hiện cho khách (cùng luật che với tin gửi khách). */
 const safeText = (text: string) => maskVnPhonesInText(text);
+/** Che SĐT TRƯỚC rồi mới cắt độ dài: cắt trước thì số nằm đúng chỗ cắt chỉ còn dưới 8 chữ số, không bị che và lộ đầu số. */
+const maskThenCap = (text: string, max: number) => safeText(text).slice(0, max);
 
 const withReason = (lead: string, reason: string | null) => (reason ? `${lead} Lý do: ${reason}` : `${lead} ${CONTACT}`);
 
@@ -33,7 +35,7 @@ const withReason = (lead: string, reason: string | null) => (reason ? `${lead} L
 function sentReason(note: string | null, prefix: string): string | null {
   if (note === null || !note.startsWith(prefix)) return null;
   const text = trimInvisible(note.slice(prefix.length)).replace(/[.\s]+$/, '');
-  return text ? safeText(text.slice(0, REASON_MAX)) : null;
+  return text ? maskThenCap(text, REASON_MAX) : null;
 }
 
 /**
@@ -56,14 +58,14 @@ export function customerCancelReason(history: readonly CancelHistoryRow[]): stri
     case 'CUSTOMER': {
       if (note === null || !note.startsWith(CUSTOMER_CANCEL_NOTE_PREFIX)) return CUSTOMER_PLAIN;
       const text = trimInvisible(note.slice(CUSTOMER_CANCEL_NOTE_PREFIX.length));
-      return text ? `Bạn đã huỷ: ${safeText(text.slice(0, CUSTOMER_TEXT_MAX))}` : CUSTOMER_PLAIN;
+      return text ? `Bạn đã huỷ: ${maskThenCap(text, CUSTOMER_TEXT_MAX)}` : CUSTOMER_PLAIN;
     }
     case 'SYSTEM':
       return note !== null && SYSTEM_EXPIRY_NOTE.test(note) ? SYSTEM_EXPIRED : GENERIC;
     case 'ADMIN':
       return withReason('Tubu Tree đã huỷ đơn này.', sentReason(note, ADMIN_ORDER_NOTE_PREFIX));
     case 'MERCHANT': {
-      const reason = note === null ? null : safeText(trimInvisible(note).replace(/[.\s]+$/, '').slice(0, REASON_MAX));
+      const reason = note === null ? null : maskThenCap(trimInvisible(note).replace(/[.\s]+$/, ''), REASON_MAX);
       return reason ? `Gian hàng đã huỷ đơn này. Lý do: ${reason}` : MERCHANT_FIXED;
     }
     case 'PANCAKE':
