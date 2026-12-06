@@ -156,6 +156,38 @@ describe('BridgeHealthCron', () => {
     });
   });
 
+  describe('forward lỗi khi gửi lại và chốt FAILED lỗi (P-T-408)', () => {
+    const fwd = (id: string) => ({ id, conversationId: `c-${id}` });
+    beforeEach(() => (sendAndSettle as jest.Mock).mockClear());
+    const PHONE = '0912345678';
+    const prismaErr = () => new (jest.requireActual('@prisma/client').Prisma.PrismaClientValidationError)(`Invalid \`prisma.x.y()\` invocation:\n  data: { phone: "${PHONE}" }`, { clientVersion: 'test' });
+
+    it('gửi lại lỗi rồi chốt FAILED cũng lỗi: log lỗi có mã forward, lastError và log không lộ SĐT', async () => {
+      const { cron, prisma } = setup({ failed: [fwd('f1')] });
+      prisma.supportConversation.findUnique = jest.fn(async ({ where }: any) => ({ id: where.id, userId: 'u', code: 'K7Q2' }));
+      (sendAndSettle as jest.Mock).mockRejectedValueOnce(prismaErr());
+      prisma.supportForward.updateMany = jest.fn().mockResolvedValueOnce({ count: 1 }).mockRejectedValueOnce(prismaErr());
+      const logger = (cron as any).logger;
+      const error = jest.spyOn(logger, 'error').mockImplementation(() => undefined);
+      const warn = jest.spyOn(logger, 'warn').mockImplementation(() => undefined);
+      await cron.everyMinute();
+      const errLines = error.mock.calls.map((c: any[]) => String(c[0]));
+      expect(errLines.some((l: string) => l.includes('Không chốt lại FAILED cho forward f1'))).toBe(true);
+      expect([...errLines, ...warn.mock.calls.map((c: any[]) => String(c[0]))].join('\n')).not.toContain(PHONE);
+      const mark = prisma.supportForward.updateMany.mock.calls[1][0];
+      expect(mark.data.lastError).not.toContain(PHONE);
+    });
+
+    it('chốt FAILED thành công: không có dòng "Không chốt lại FAILED"', async () => {
+      const { cron, prisma } = setup({ failed: [fwd('f1')] });
+      prisma.supportConversation.findUnique = jest.fn(async ({ where }: any) => ({ id: where.id, userId: 'u', code: 'K7Q2' }));
+      (sendAndSettle as jest.Mock).mockRejectedValueOnce(new Error('db'));
+      const error = jest.spyOn((cron as any).logger, 'error').mockImplementation(() => undefined);
+      await cron.everyMinute();
+      expect(error.mock.calls.map((c: any[]) => String(c[0])).some((l: string) => l.includes('Không chốt lại FAILED'))).toBe(false);
+    });
+  });
+
   describe('điếc và outbox bỏ tin', () => {
   const deafHealth = (o: Record<string, unknown> = {}) => health({ lastSentAt: min(6).toISOString(), lastEventAt: min(30).toISOString(), ...o });
   const opsCalls = (n: any) => n.notify.mock.calls.filter((c: any[]) => c[1] === 'OPS_ZALO_BRIDGE_ALERT');
