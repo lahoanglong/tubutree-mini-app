@@ -91,18 +91,19 @@ export async function claimProactiveSlot(
       RETURNING "count"`;
     if (bumped.length > 0) return { ok: true, preempted: null };
   }
-  const preempted = await preemptLowerPriority(tx, args);
+  const preempted = await preemptLowerPriority(tx, { ...args, userIds: countIds });
   if (preempted) return { ok: true, preempted };
   return { ok: false, reason: day >= limits.perDay ? 'day_cap' : 'week_cap' };
 }
 
 async function preemptLowerPriority(
   tx: Prisma.TransactionClient,
-  args: { userId: string; dayKey: string; group: ProactiveGroup; templateCode: string; releasedPayload: ReleasePayload },
+  args: { userId: string; userIds: readonly string[]; dayKey: string; group: ProactiveGroup; templateCode: string; releasedPayload: ReleasePayload },
 ): Promise<{ id: string; templateCode: string } | null> {
   const mine = proactivePriority(args.group);
   const pending = await tx.notificationLog.findMany({
-    where: { userId: args.userId, channel: 'ZNS', status: 'PENDING', payload: { path: ['proactive', 'dayKey'], equals: args.dayKey } },
+    // Tin chủ động đang chờ của tài khoản nguồn đã gộp cũng chiếm lượt của khách (bộ đếm đã tính cả họ), nên cũng được nhường.
+    where: { userId: args.userIds.length > 1 ? { in: [...args.userIds] } : args.userId, channel: 'ZNS', status: 'PENDING', payload: { path: ['proactive', 'dayKey'], equals: args.dayKey } },
     select: { id: true, templateCode: true, payload: true, sentAt: true },
   });
   const candidates = pending

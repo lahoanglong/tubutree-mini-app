@@ -1,4 +1,5 @@
 import { BadRequestException, ConflictException, Injectable, Logger, NotFoundException, Optional } from '@nestjs/common';
+import { mergedFamilies } from '../../common/merged-family';
 import { assertBankRefUnusedByOrder } from '../../common/bank-ref';
 import { formatPoints } from '../../common/format-points';
 import type { Order, Prisma } from '@prisma/client';
@@ -706,8 +707,10 @@ export class OrderStatusService {
 
   /** Người nhận đã có tin về đơn này kể từ lúc đóng đơn (tin huỷ/trả/hoàn tiền, đường nào gửi cũng tính) thì không gửi bù thêm. */
   private async closureNoticeSent(userId: string, orderCode: string, since: Date): Promise<boolean> {
+    // Tin đã gửi cho tài khoản nguồn trước khi gộp nằm lại ở id nguồn: tra cả họ đã gộp về người nhận.
+    const family = (await mergedFamilies(this.prisma, [userId])).family.get(userId)!;
     const sent = await this.prisma.notificationLog.findFirst({
-      where: { userId, sentAt: { gte: since }, payload: { path: ['data', 'order_code'], equals: orderCode } },
+      where: { userId: family.length > 1 ? { in: family } : userId, sentAt: { gte: since }, payload: { path: ['data', 'order_code'], equals: orderCode } },
       select: { id: true },
     });
     return sent !== null;

@@ -1436,6 +1436,7 @@ describe('LoyaltyExpiryService.remindExpiringPoints (cron)', () => {
     const prisma = {
       pointsTransaction: { findMany },
       notificationLog: { findFirst: notifFindFirst },
+      user: { findMany: jest.fn().mockResolvedValue([]) },
       $queryRaw: queryRaw,
     } as unknown as PrismaService;
     const notifications = { notify, notifySafe: notify } as unknown as NotificationsService;
@@ -1688,5 +1689,19 @@ describe('RECYCLE_RULE (đổi rác, theo mẫu ORDER_RULE)', () => {
   });
   it('a lot of another request is not touched', () => {
     expect(lotRecoverable([RC('c', 20_000, '2026-06-01', null, 'r2'), RV('v', -5_000, '2026-06-05', 'r1')], recycleLotKey('r2'))).toBe(20_000);
+  });
+});
+
+describe('LoyaltyExpiryService.remindUser: tin nhắc đã gửi cho tài khoản nguồn đã gộp (C-T-NOTIFY-FOLLOW)', () => {
+  it('tra log POINTS_EXPIRING theo cả họ đã gộp về khách; thấy log ở nguồn thì không nhắc lại', async () => {
+    const findFirst = jest.fn().mockResolvedValue({ id: 'old-log' });
+    const prisma = {
+      notificationLog: { findFirst },
+      user: { findMany: jest.fn(async ({ where }: { where: { mergedIntoId: { in: string[] } } }) => (where.mergedIntoId.in.includes('u1') ? [{ id: 'src1', mergedIntoId: 'u1' }] : [])) },
+    } as unknown as PrismaService;
+    const svc = new LoyaltyExpiryService(prisma, { get: jest.fn() } as never, { notify: jest.fn(), notifySafe: jest.fn() } as unknown as NotificationsService);
+    const sent = await (svc as unknown as { remindUser: (u: string, now: Date, w: number, d: number) => Promise<boolean> }).remindUser('u1', new Date('2026-11-17T01:00:00Z'), 7 * 864e5, 7);
+    expect(sent).toBe(false);
+    expect(findFirst.mock.calls[0]![0].where.userId).toEqual({ in: ['u1', 'src1'] });
   });
 });

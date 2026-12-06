@@ -35,7 +35,7 @@ function setup(o: Opts = {}) {
   const queryRaw = jest.fn(async (..._a: unknown[]) => o.rows ?? []);
   const logFind = jest.fn(async (..._a: unknown[]) => o.logs ?? []);
   const productFind = jest.fn(async (..._a: unknown[]) => (o.facts ?? []).map((f) => ({ slug: 'x', brand: 'Khác', categoryIds: [], mssEnrichment: null, ...f })));
-  const prisma = { $queryRaw: queryRaw, notificationLog: { findMany: logFind }, product: { findMany: productFind } } as unknown as PrismaService;
+  const prisma = { $queryRaw: queryRaw, notificationLog: { findMany: logFind }, user: { findMany: jest.fn().mockResolvedValue([]) }, product: { findMany: productFind } } as unknown as PrismaService;
   const config = { get: jest.fn(async (k: string, fb?: unknown) => (k === 'miniapp.hide_restricted_products' ? o.hideRestricted ?? true : o.flag === undefined ? fb : o.flag)) };
   const notify = o.notify ?? jest.fn().mockResolvedValue(undefined);
   const svc = new ViewedPriceNoticeService(prisma, config as unknown as SystemConfigService, { notify } as unknown as NotificationsService);

@@ -1,4 +1,5 @@
 import { Injectable, Logger, Optional } from '@nestjs/common';
+import { canonicalIds } from '../../common/merged-family';
 import { Cron } from '@nestjs/schedule';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
@@ -55,7 +56,10 @@ export class RemarketingService {
       select: { userId: true },
       distinct: ['userId'],
     });
-    return rows.map((r) => r.userId);
+    // Log của tài khoản nguồn đã gộp: quy về đích, vì giỏ nằm ở đích; nếu không khách vừa nhận tin ở id nguồn vẫn bị nhắc lại trong ngày.
+    const ids = rows.map((r) => r.userId);
+    const canonical = await canonicalIds(this.prisma, ids);
+    return [...new Set([...ids, ...canonical.values()])];
   }
 
   /**

@@ -91,6 +91,7 @@ function makeExpireSim(ledger: Record<string, PointExpiryTxn[]>, opts: { lastSuc
     notificationLog: {
       findFirst: jest.fn(async (args: { where: { sentAt: { gte: Date } } }) => ((opts.sentLogs ?? []).some((d) => d >= args.where.sentAt.gte) ? { id: 'log' } : null)),
     },
+    user: { findMany: jest.fn().mockResolvedValue([]) },
     $queryRaw: queryRaw,
     $transaction: jest.fn(async (cb: (t: typeof txObj) => Promise<unknown>) => cb(txObj)),
   } as unknown as PrismaService;

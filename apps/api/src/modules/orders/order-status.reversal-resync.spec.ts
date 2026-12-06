@@ -36,6 +36,7 @@ function build(order: Record<string, unknown> | null, over: { actor?: string; no
     },
     orderStatusHistory: { findFirst: jest.fn().mockResolvedValue({ actorType: over.actor ?? 'ADMIN', createdAt: CLOSED_AT }) },
     notificationLog: { findFirst: jest.fn().mockResolvedValue(over.noticeSent ? { id: 'n1' } : null) },
+    user: { findMany: jest.fn().mockResolvedValue([]) },
     orderCustomerRefund: { aggregate: jest.fn().mockResolvedValue({ _sum: { amount: null } }) },
     gomdonAlert: { updateMany: jest.fn().mockResolvedValue({ count: 0 }) },
   };

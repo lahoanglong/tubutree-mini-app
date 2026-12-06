@@ -447,7 +447,7 @@ describe('RemarketingService.sendCartAbandonReminders: trần 24 giờ và câu 
     const findMany = jest.fn().mockResolvedValue(rows);
     const updateMany = jest.fn().mockResolvedValue({ count: 1 });
     const logFind = jest.fn().mockResolvedValue(recentNotice ? [{ userId: 'u1' }] : []);
-    const prisma = { cart: { findMany, updateMany, fields: CART_FIELDS }, notificationLog: { findMany: logFind } } as unknown as PrismaService;
+    const prisma = { cart: { findMany, updateMany, fields: CART_FIELDS }, notificationLog: { findMany: logFind }, user: { findMany: jest.fn().mockResolvedValue([]) } } as unknown as PrismaService;
     const notify = jest.fn().mockResolvedValue(undefined);
     const svc = new RemarketingService(prisma, makeConfig(flags), { notify } as unknown as NotificationsService);
     return { svc, notify, updateMany, logFind, findMany };
