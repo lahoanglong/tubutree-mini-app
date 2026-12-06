@@ -1,4 +1,4 @@
-import { CANCEL_REASONS, cancelReasonNote } from './cancel-reasons';
+import { CANCEL_REASONS, CUSTOMER_CANCEL_NOTE_PREFIX, cancelReasonNote } from './cancel-reasons';
 import { customerCancelReason, type CancelHistoryRow } from './customer-cancel-reason';
 
 const row = (over: Partial<CancelHistoryRow>): CancelHistoryRow => ({
@@ -117,3 +117,32 @@ describe('customerCancelReason', () => {
     });
   });
 });
+
+describe('customerCancelReason: che SĐT trong lý do gõ tay (P-T4-441)', () => {
+  const PHONE = '0911222333';
+  it('ADMIN: lý do có SĐT hiện cho khách đã che; chữ còn lại giữ nguyên', () => {
+    const out = customerCancelReason([row({ actorType: 'ADMIN', note: `Admin: Hết hàng, gọi ${PHONE} để đổi.` })])!;
+    expect(out).not.toContain(PHONE);
+    expect(out).toContain('Hết hàng, gọi');
+    expect(out.startsWith('Tubu Tree đã huỷ đơn này. Lý do: ')).toBe(true);
+  });
+
+  it('MERCHANT: lý do gian hàng có SĐT bị che', () => {
+    const out = customerCancelReason([row({ actorType: 'MERCHANT', note: `Liên hệ ${PHONE} nhé` })])!;
+    expect(out).not.toContain(PHONE);
+    expect(out.startsWith('Gian hàng đã huỷ đơn này. Lý do: ')).toBe(true);
+  });
+
+  it('CUSTOMER: chữ khách tự gõ cũng không in lại số điện thoại thô', () => {
+    const out = customerCancelReason([row({ actorType: 'CUSTOMER', note: `${CUSTOMER_CANCEL_NOTE_PREFIX}đổi ý, gọi ${PHONE}` })])!;
+    expect(out).not.toContain(PHONE);
+    expect(out.startsWith('Bạn đã huỷ: đổi ý')).toBe(true);
+  });
+
+  it('lý do thường, số tiền và mã đơn không bị đổi', () => {
+    expect(customerCancelReason([row({ actorType: 'ADMIN', note: 'Admin: Hoàn 1.250.000đ cho đơn TUBU20261207' })])).toBe(
+      'Tubu Tree đã huỷ đơn này. Lý do: Hoàn 1.250.000đ cho đơn TUBU20261207',
+    );
+  });
+});
+
