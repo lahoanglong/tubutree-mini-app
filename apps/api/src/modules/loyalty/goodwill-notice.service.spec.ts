@@ -1,4 +1,5 @@
 import { Logger } from '@nestjs/common';
+import { resetWarnThrottleForTest } from '../../common/warn-throttled';
 import type { PrismaService } from '../../prisma/prisma.service';
 import type { NotificationsService } from '../notifications/notifications.service';
 import type { ZaloOaMessageClient, ZaloOaFollowStatus } from '../integrations/zalo-oa/zalo-oa-message.client';
@@ -197,6 +198,21 @@ describe('GoodwillNoticeService.sendOa — công tắc loyalty.goodwill_oa_enabl
       const t = setup({ oaEnabled: v });
       await expect(t.svc.sendOa(POINTS)).resolves.toBe('SENT');
       expect(t.oa.sendText).toHaveBeenCalledTimes(1);
+    }
+  });
+
+  it('đọc cờ OA lỗi: vẫn gửi (giữ hành vi) nhưng log warn có lỗi, lặp nhiều lần chỉ một dòng mỗi phút (P-T2-420)', async () => {
+    resetWarnThrottleForTest();
+    const warn = jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+    try {
+      const t = setup({ oaEnabled: 'throws' });
+      await expect(t.svc.sendOa(POINTS)).resolves.toBe('SENT');
+      await expect(t.svc.sendOa(POINTS)).resolves.toBe('SENT');
+      expect(warn).toHaveBeenCalledTimes(1);
+      expect(String(warn.mock.calls[0]![0])).toContain('config down');
+    } finally {
+      warn.mockRestore();
+      resetWarnThrottleForTest();
     }
   });
 });
