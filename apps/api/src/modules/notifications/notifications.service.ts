@@ -28,6 +28,7 @@ import {
   claimProactiveSlot,
   isPreemptedZnsLog,
   proactiveDayKey,
+  proactiveMarkOf,
   readProactiveCap,
   type ProactiveCapLimits,
   type ProactiveMark,
@@ -166,7 +167,7 @@ interface ProactiveCtx {
 }
 
 /** Lý do bản ZNS bị bỏ: ba lý do của trần tin chủ động, và `promo_monthly` của trần tin khuyến mãi ZNS theo tháng. */
-type SuppressReason = 'day_cap' | 'week_cap' | 'preempted' | 'promo_monthly';
+type SuppressReason = 'day_cap' | 'week_cap' | 'preempted' | 'promo_monthly' | 'prefs_at_send';
 
 /** Kết quả ghi log ZNS dưới khoá trần: log mới, hoặc lý do không ghi; kèm log tin kém ưu tiên vừa nhường lượt (nếu có). */
 type GuardedZnsLog =
@@ -650,6 +651,20 @@ export class NotificationsService {
     await this.recordSuppressed(userId, preempted.templateCode, delivery.kind === 'PROACTIVE' ? delivery.group : 'promo', 'preempted');
   }
 
+  /** Tin bị bỏ vì khách tắt nhóm tin sau khi xếp job: trả lượt tin chủ động đã giành (nếu có) và ghi sự kiện để đo. Lỗi ở đây không ảnh hưởng kết cục gửi. */
+  private async afterDeclinedAtSend(logId: string): Promise<void> {
+    try {
+      const log = await this.prisma.notificationLog.findUnique({ where: { id: logId }, select: { userId: true, templateCode: true, payload: true } });
+      if (!log) return;
+      const mark = proactiveMarkOf(log.payload);
+      if (mark) await this.returnProactiveSlot(log.userId, mark.dayKey);
+      const delivery = notificationDelivery(log.templateCode);
+      await this.recordSuppressed(log.userId, log.templateCode, mark?.group ?? (delivery.kind === 'PROACTIVE' ? delivery.group : 'promo'), 'prefs_at_send');
+    } catch (err) {
+      this.logger.warn(`Không ghi được kết cục tin bỏ vì tắt nhóm tin (log ${logId}): ${err instanceof Error ? err.message : String(err)}`);
+    }
+  }
+
   private async returnProactiveSlot(userId: string, dayKey: string): Promise<void> {
     try {
       await this.prisma.$executeRaw`
@@ -699,7 +714,8 @@ export class NotificationsService {
     // Luôn tra số HIỆN TẠI, bỏ `job.phone` của job cũ: số đã gỡ (khách xoá tài khoản, số chưa xác minh bị chủ thật lấy lại) thì job cũ cũng không được gửi tới số đó.
     const { phone, reason, declined } = await this.phoneOfLog(job.notificationLogId);
     if (declined) {
-      await this.writeFailure(job.notificationLogId, 'FAILED', reason);
+      const closed = await this.writeFailure(job.notificationLogId, 'FAILED', reason);
+      if (closed > 0) await this.afterDeclinedAtSend(job.notificationLogId);
       return 'SKIPPED';
     }
     if (!phone) {
