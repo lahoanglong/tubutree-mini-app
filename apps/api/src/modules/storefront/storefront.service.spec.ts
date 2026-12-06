@@ -1,5 +1,5 @@
 import 'reflect-metadata';
-import { BadRequestException, ForbiddenException } from '@nestjs/common';
+import { BadRequestException, ForbiddenException, ServiceUnavailableException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { ImageRegistryStale } from '../catalog/image-registry-stale';
 import { StorefrontService } from './storefront.service';
@@ -698,13 +698,22 @@ describe('StorefrontService items', () => {
     const svc = new StorefrontService(prisma, config, affiliate);
     // 'STRANGER' không thuộc collection → phải bị loại
     await svc.reorderItems('u1', 'c1', ['i2', 'STRANGER', 'i1']);
-    expect(prisma.storefrontItem.update).toHaveBeenCalledWith({ where: { id: 'i2' }, data: { sortOrder: 0 } });
-    expect(prisma.storefrontItem.update).toHaveBeenCalledWith({ where: { id: 'i1' }, data: { sortOrder: 1 } });
-    // id lạ KHÔNG được cập nhật, và chỉ có đúng 2 lần update
-    expect(prisma.storefrontItem.update).not.toHaveBeenCalledWith(
-      expect.objectContaining({ where: { id: 'STRANGER' } }),
-    );
-    expect(prisma.storefrontItem.update).toHaveBeenCalledTimes(2);
+    // Một câu UPDATE ... FROM unnest sau khoá: id theo thứ tự mới, id lạ bị loại, sortOrder 0..n-1.
+    const calls = (prisma.$executeRaw as jest.Mock).mock.calls;
+    expect(calls).toHaveLength(2); // khoá + một câu UPDATE
+    expect(calls[1]!.slice(1)).toEqual([['i2', 'i1'], [0, 1]]);
+    expect(prisma.storefrontItem.update).not.toHaveBeenCalled();
+    // giao dịch có hạn chờ/thời gian
+    expect(prisma.$transaction).toHaveBeenCalledWith(expect.any(Function), { maxWait: 5_000, timeout: 15_000 });
+  });
+
+  it('reorderItems: hết hạn giao dịch (P2028) hoặc khoá bận → 503 "đang bận", không lỗi thô', async () => {
+    const prisma = makePrisma({
+      storefrontCollection: { findUnique: jest.fn().mockResolvedValue({ id: 'c1', storefront: { ownerUserId: 'u1' } }) },
+      $transaction: jest.fn().mockRejectedValue(new Prisma.PrismaClientKnownRequestError('Transaction already closed', { code: 'P2028', clientVersion: 'x' })),
+    });
+    const svc = new StorefrontService(prisma, config, affiliate);
+    await expect(svc.reorderItems('u1', 'c1', ['a'])).rejects.toBeInstanceOf(ServiceUnavailableException);
   });
 });
 

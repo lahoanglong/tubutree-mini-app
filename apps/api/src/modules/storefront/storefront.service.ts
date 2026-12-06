@@ -1,4 +1,5 @@
 import { BadRequestException, ForbiddenException, Inject, Injectable, NotFoundException } from '@nestjs/common';
+import { throwIfLockBusy } from '../../common/lock-busy';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
 import { SystemConfigService } from '../system-config/system-config.service';
@@ -730,8 +731,14 @@ export class StorefrontService {
       // Item sở hữu nhưng thiếu trong payload → nối cuối theo sortOrder cũ (tránh trùng sortOrder).
       const remaining = ownedIds.filter((id) => !includedSet.has(id));
       const finalOrder = [...included, ...remaining];
-      for (const [i, id] of finalOrder.entries()) await tx.storefrontItem.update({ where: { id }, data: { sortOrder: i } });
-    });
+      // Một câu UPDATE cho cả bộ (không phải N câu một): giữ khoá ngắn. Hết hạn chờ khoá/giao dịch thì báo "đang bận, thử lại" (503).
+      if (finalOrder.length > 0) {
+        await tx.$executeRaw`
+          UPDATE "storefront_items" i SET "sortOrder" = v."ord"
+            FROM unnest(${finalOrder}::text[], ${finalOrder.map((_, i) => i)}::int[]) AS v("id", "ord")
+           WHERE i."id" = v."id"`;
+      }
+    }, { maxWait: 5_000, timeout: 15_000 }).catch(throwIfLockBusy);
     return { ok: true };
   }
 

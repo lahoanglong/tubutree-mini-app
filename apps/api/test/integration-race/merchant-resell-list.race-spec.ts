@@ -183,12 +183,12 @@ describe('Merchant listMyProducts — món Tubu bán lại (real Postgres)', () 
     expect(new Set(orders).size).toBe(96);
   });
 
-  async function seedCollection(owner: { id: string }, size: number, tag: string) {
+  async function seedCollection(owner: { id: string }, size: number, tag: string, gap = 1) {
     await merchant.listMyProducts(owner.id);
     const store = await prisma.storefront.findFirstOrThrow({ where: { ownerUserId: owner.id }, include: { collections: true } });
     const col = store.collections[0]!;
     const filler = await Promise.all(Array.from({ length: size }, (_, i) => tubuProduct(`${tag}s${i}`)));
-    await prisma.storefrontItem.createMany({ data: filler.map((p, i) => ({ collectionId: col.id, productId: p.id, sortOrder: i })) });
+    await prisma.storefrontItem.createMany({ data: filler.map((p, i) => ({ collectionId: col.id, productId: p.id, sortOrder: i * gap })) });
     return { col, filler };
   }
   const orderOf = async (collectionId: string) => (await prisma.storefrontItem.findMany({ where: { collectionId }, select: { sortOrder: true } })).map((r) => r.sortOrder);
@@ -196,7 +196,8 @@ describe('Merchant listMyProducts — món Tubu bán lại (real Postgres)', () 
   it('C-T-SORTORDER: bộ 98 món, createProduct + addItem + addResellProduct song song (6 lệnh): đúng 100 món, sortOrder không trùng', async () => {
     const owner = await createUser(prisma, { role: 'DEALER' });
     const tag = randCode(6).toLowerCase();
-    const { col } = await seedCollection(owner, 98, tag);
+    // sortOrder có khoảng trống (0,2,4..): count (98) sẽ rơi trúng một số chẵn có sẵn, max+1 thì không, nên ca này phân biệt hai cách.
+    const { col } = await seedCollection(owner, 98, tag, 2);
     const extra = await Promise.all(Array.from({ length: 4 }, (_, i) => tubuProduct(`${tag}x${i}`)));
     const dto = (n: number) => ({ name: `Own ${tag} ${n}`, description: 'Mô tả đủ dài cho sản phẩm', basePrice: 50_000, images: ['https://example.com/a.jpg'] });
     await Promise.allSettled([
