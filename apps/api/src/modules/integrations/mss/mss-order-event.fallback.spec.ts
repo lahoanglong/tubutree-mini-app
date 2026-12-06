@@ -1,4 +1,5 @@
 import { Logger } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
 import type { PrismaService } from '../../../prisma/prisma.service';
 import type { NotificationsService } from '../../notifications/notifications.service';
 import type { OrderConfirmEmailService } from '../../notifications/order-email/order-confirm-email.service';
@@ -116,6 +117,24 @@ describe('MssOrderEventFallback: lỗi khi nhả phần việc sau ZNS lỗi đ�
   afterEach(() => jest.restoreAllMocks());
 
   it('sendHeldZns ném lỗi rồi updateMany nhả cũng ném: run trả null, không throw, log có cả hai lỗi', async () => {
+    await runCase(new Error('db chết lúc nhả'), (logged) => {
+      expect(logged).toContain('Gửi ZNS đường lui đơn TB1A2B');
+      expect(logged).toContain('ZNS 500');
+      expect(logged).toContain('Nhả phần việc đường lui đơn TB1A2B');
+      expect(logged).toContain('db chết lúc nhả');
+    });
+  });
+
+  it('lỗi nhả là lỗi Prisma mang SĐT trong message: log không chứa SĐT', async () => {
+    const leak = new Prisma.PrismaClientKnownRequestError('Raw query failed. DETAIL: Key (phone)=(0912345678) already exists.', { code: 'P2010', clientVersion: 'test', meta: { modelName: 'MssOrderEventOutbox' } });
+    await runCase(leak, (logged) => {
+      expect(logged).not.toContain('0912345678');
+      expect(logged).toContain('Nhả phần việc đường lui đơn TB1A2B');
+      expect(logged).toContain('P2010');
+    });
+  });
+
+  async function runCase(releaseError: Error, check: (logged: string) => void): Promise<void> {
     const row = {
       id: 'row-1',
       eventId: 'evt-1',
@@ -138,7 +157,7 @@ describe('MssOrderEventFallback: lỗi khi nhả phần việc sau ZNS lỗi đ�
         // lần 1 là claim (thành công), lần 2 là nhả phần việc (DB lỗi)
         updateMany: jest.fn(async () => {
           calls += 1;
-          if (calls === 2) throw new Error('db chết lúc nhả');
+          if (calls === 2) throw releaseError;
           return { count: 1 };
         }),
       },
@@ -148,10 +167,6 @@ describe('MssOrderEventFallback: lỗi khi nhả phần việc sau ZNS lỗi đ�
 
     await expect(fallback.run('evt-1')).resolves.toBeNull();
 
-    const logged = logError.mock.calls.map((c) => String(c[0])).join('\n');
-    expect(logged).toContain('Gửi ZNS đường lui đơn TB1A2B');
-    expect(logged).toContain('ZNS 500');
-    expect(logged).toContain('Nhả phần việc đường lui đơn TB1A2B');
-    expect(logged).toContain('db chết lúc nhả');
-  });
+    check(logError.mock.calls.map((c) => String(c[0])).join('\n'));
+  }
 });

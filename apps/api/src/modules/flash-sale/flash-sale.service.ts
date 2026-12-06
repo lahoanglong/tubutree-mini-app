@@ -18,6 +18,7 @@ import { SystemConfigService } from '../system-config/system-config.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { LifecycleService } from '../lifecycle/lifecycle.service';
 import { CRON_TZ } from '../../common/cron-tz';
+import { safeErrorText } from '../../common/prisma-log-safe';
 import { isSellableVariation, SELLABLE_VARIATION_WHERE } from '../cart/sellable';
 import { FLASH_STARTING_GROUP_ENABLED_KEY, flashStartingData } from './flash-starting-group';
 import { assertStaffDailyBudget, loadStaffCouponCaps, type CouponActor } from '../admin/coupon-input-rules';
@@ -122,7 +123,7 @@ export class FlashQuotaLineError extends Error {
     readonly lineIndex: number,
     readonly original: unknown,
   ) {
-    super(original instanceof Error ? original.message : String(original));
+    super(safeErrorText(original));
     this.name = 'FlashQuotaLineError';
   }
 }
@@ -1286,11 +1287,11 @@ export class FlashSaleService {
         } catch (err) {
           // Claim đã ghi trước khi gửi: nuốt lỗi ở đây là mất luôn cơ hội giờ vàng của khách đó,
           // và không có dấu vết nào. Trả cờ về để lượt cron sau thử lại.
-          this.logger.error(`Nhắc giờ vàng lỗi (reminder=${r.id}): ${err instanceof Error ? err.message : err}`);
+          this.logger.error(`Nhắc giờ vàng lỗi (reminder=${r.id}): ${safeErrorText(err)}`);
           await this.prisma.flashSaleReminder
             .updateMany({ where: { id: r.id, notifiedAt: now }, data: { notifiedAt: null } })
             .catch((releaseErr: unknown) =>
-              this.logger.error(`Trả cờ nhắc giờ vàng lỗi (reminder=${r.id}), khách có thể không được nhắc nữa: ${releaseErr instanceof Error ? releaseErr.message : releaseErr}`),
+              this.logger.error(`Trả cờ nhắc giờ vàng lỗi (reminder=${r.id}), khách có thể không được nhắc nữa: ${safeErrorText(releaseErr)}`),
             );
         }
       }
@@ -1336,11 +1337,11 @@ export class FlashSaleService {
       await this.notifications.notify(userId, 'FLASH_STARTING', flashStartingData(used));
       return true;
     } catch (err) {
-      this.logger.error(`Nhắc giờ vàng gộp lỗi (user=${userId}, ${ids.length} nhắc): ${err instanceof Error ? err.message : err}`);
+      this.logger.error(`Nhắc giờ vàng gộp lỗi (user=${userId}, ${ids.length} nhắc): ${safeErrorText(err)}`);
       await this.prisma.flashSaleReminder
         .updateMany({ where: { id: { in: ids }, notifiedAt: now }, data: { notifiedAt: null } })
         .catch((releaseErr: unknown) =>
-          this.logger.error(`Trả cờ nhắc giờ vàng gộp lỗi (user=${userId}, ${ids.length} nhắc), khách có thể không được nhắc nữa: ${releaseErr instanceof Error ? releaseErr.message : releaseErr}`),
+          this.logger.error(`Trả cờ nhắc giờ vàng gộp lỗi (user=${userId}, ${ids.length} nhắc), khách có thể không được nhắc nữa: ${safeErrorText(releaseErr)}`),
         );
       return false;
     }
@@ -1388,7 +1389,7 @@ export class FlashSaleService {
             summary: `"${it.variation.product.name}" trong "${it.flashSale.title}": giá Giờ vàng ${vnd(it.flashPrice)} so với giá đang bán ${vnd(standing)}. ${reason} Sửa giá Giờ vàng hoặc gỡ suất.`,
           }),
         },
-      ).catch((err: unknown) => this.logger.warn(`Báo suất Giờ vàng bị ẩn ${it.id} lỗi: ${(err as Error).message}`));
+      ).catch((err: unknown) => this.logger.warn(`Báo suất Giờ vàng bị ẩn ${it.id} lỗi: ${safeErrorText(err)}`));
     }
   }
 
@@ -1433,7 +1434,7 @@ export class FlashSaleService {
           await this.lifecycle
             .notifyWishlistPriceDrop(productId, b.name, { oldPrice: b.oldPrice, newPrice: b.newPrice })
             .catch((err) =>
-              this.logger.error(`Báo wishlist flash sale lỗi (product=${productId}): ${err instanceof Error ? err.message : err}`),
+              this.logger.error(`Báo wishlist flash sale lỗi (product=${productId}): ${safeErrorText(err)}`),
             );
         }
       }

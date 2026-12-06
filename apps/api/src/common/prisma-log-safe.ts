@@ -16,10 +16,22 @@ const PRISMA_ERROR_CLASSES = [
 ];
 
 export function isPrismaError(err: unknown): err is Error {
-  return PRISMA_ERROR_CLASSES.some((c) => err instanceof c);
+  if (PRISMA_ERROR_CLASSES.some((c) => err instanceof c)) return true;
+  // Dự phòng theo tên lớp: hai bản @prisma/client trong cùng tiến trình (hoặc lỗi qua ranh giới module) làm instanceof trượt, và lỗi lọt qua sẽ in message mang giá trị cột.
+  return err instanceof Error && /^PrismaClient\w*Error$/.test(err.constructor?.name ?? '');
 }
 
-function stackFrames(err: Error): string {
+/** Dòng đầu của message không mang giá trị cột (chỉ đầu mục lỗi chung của Prisma); dòng khác bị ẩn. */
+const SAFE_FIRST_LINE = [
+  /^Invalid `prisma\.\w+\.\w+\(\)` invocation:?$/,
+  /^Can't reach database server at/,
+  /^Timed out fetching a new connection from the connection pool/,
+  /^Server has closed the connection/,
+  /^Error querying the database/,
+  /^Unable to start a transaction in the given time/,
+];
+
+export function stackFrames(err: Error): string {
   return (err.stack ?? '')
     .split('\n')
     .filter((l) => /^\s+at /.test(l))
@@ -37,7 +49,10 @@ export function safePrismaLogText(err: Error): { summary: string; frames: string
   const pg = /[Cc]ode:\s*[`"](\w{5})[`"]/.exec(msg)?.[1];
   const parts: string[] = [];
   if (code) parts.push(`${err.constructor.name} ${code}`);
-  else parts.push(maskPhoneLikeRuns((msg.split('\n')[0] ?? '').slice(0, 200)));
+  else {
+    const first = (msg.split('\n')[0] ?? '').trim();
+    parts.push(SAFE_FIRST_LINE.some((re) => re.test(first)) ? maskPhoneLikeRuns(first.slice(0, 200)) : `${err.constructor?.name ?? 'PrismaError'} (message đã ẩn)`);
+  }
   if (model) parts.push(`model=${model}`);
   if (targets.length > 0) parts.push(`target=${targets.join(',')}`);
   if (fields.length > 0) parts.push(`fields=${fields.join(',')}`);

@@ -14,7 +14,7 @@ initSentry();
 // try/catch riêng từng cron (đã bọc ở dealer/loyalty/groupbuy/cashback/flash-sale) — chỉ chặn
 // rơi sót ở nơi khác. Lỗi khởi động không đi qua đây: bootstrap tự thoát mã 1.
 process.on('unhandledRejection', (reason) => {
-  captureServerError(reason);
+  captureServerError(reason, undefined, 'unhandled');
   new Logger('UnhandledRejection').error(`Unhandled rejection: ${describeRejection(reason)}`);
 });
 

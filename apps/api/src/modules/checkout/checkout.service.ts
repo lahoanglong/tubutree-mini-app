@@ -22,6 +22,7 @@ import {
 } from '@tubutree/shared-types';
 import { ORDER_PLACE_TRANSACTION_OPTIONS, PrismaService } from '../../prisma/prisma.service';
 import { generateUniqueOrderCode } from '../../common/order-code';
+import { safeErrorText } from '../../common/prisma-log-safe';
 import { CartService } from '../cart/cart.service';
 import { CouponMinOrderError, CouponsService } from '../coupons/coupons.service';
 import { CouponAbuseGuard } from '../coupons/coupon-abuse.service';
@@ -575,7 +576,7 @@ export class CheckoutService {
     const affiliateLinkCode = await this.linkCodeFor(dto.affiliateLinkCode, referrerUserId);
     // Dấu nguồn Cẩm nang: tra trước giao dịch; hỏng/quá hạn/nội dung đã gỡ/DB trục trặc thì đơn vẫn đặt, chỉ không mang dấu.
     const contentSource = await resolveContentSource(this.prisma, dto.contentSource, new Date()).catch((err: unknown) => {
-      this.logger.warn(`Bỏ dấu nguồn nội dung của đơn vì tra lỗi: ${err instanceof Error ? err.message : err}`);
+      this.logger.warn(`Bỏ dấu nguồn nội dung của đơn vì tra lỗi: ${safeErrorText(err)}`);
       return null;
     });
     // Chủ gian hàng đối tác không hưởng hoa hồng giới thiệu trên đơn con do chính gian hàng của mình giao (mua hàng của anh ta qua
@@ -1030,7 +1031,7 @@ export class CheckoutService {
       }
       // Hết hạn chờ kết nối/khoá (P2028, 55P03...): giao dịch đã rollback, đơn chưa tạo. 503 kèm câu "thử lại" thay vì 500; app gửi lại cùng Idempotency-Key.
       if (isLockBusy(err)) {
-        this.logger.warn(`placeOrder thua tranh khoá/pool cho user ${userId}: ${err instanceof Error ? err.message : err}`);
+        this.logger.warn(`placeOrder thua tranh khoá/pool cho user ${userId}: ${safeErrorText(err)}`);
         throw new ServiceUnavailableException(LOCK_BUSY_MESSAGE);
       }
       throw err;
@@ -1049,7 +1050,7 @@ export class CheckoutService {
               total: order.total.toLocaleString('vi-VN'),
             });
           } catch (err) {
-            this.logger.error(`Báo đối tác đơn mới ${order.code} lỗi: ${err instanceof Error ? err.message : err}`);
+            this.logger.error(`Báo đối tác đơn mới ${order.code} lỗi: ${safeErrorText(err)}`);
           }
         }
         continue;
@@ -1070,13 +1071,13 @@ export class CheckoutService {
         try {
           await this.gomdonOrder.enqueuePush(order.id);
         } catch (err) {
-          this.logger.error(`Xếp hàng đẩy Gomdon lỗi cho đơn ${order.code}: ${err instanceof Error ? err.message : err}`);
+          this.logger.error(`Xếp hàng đẩy Gomdon lỗi cho đơn ${order.code}: ${safeErrorText(err)}`);
         }
       } else {
         try {
           await this.pancakeOrder.enqueuePush(order.id);
         } catch (err) {
-          this.logger.error(`Xếp hàng đẩy Pancake lỗi cho đơn ${order.code}: ${err instanceof Error ? err.message : err}`);
+          this.logger.error(`Xếp hàng đẩy Pancake lỗi cho đơn ${order.code}: ${safeErrorText(err)}`);
         }
       }
     }
@@ -1095,14 +1096,14 @@ export class CheckoutService {
           await this.notifications.notify(userId, 'ORDER_CONFIRMED', orderConfirmedData(order));
         }
       } catch (err) {
-        this.logger.error(`Gửi thông báo lỗi cho đơn ${order.code}: ${err instanceof Error ? err.message : err}`);
+        this.logger.error(`Gửi thông báo lỗi cho đơn ${order.code}: ${safeErrorText(err)}`);
       }
       // CTV nhận tin có đơn mới từ link của mình — gửi sau commit vì hoa hồng được tạo trong tx của đơn.
       if (order.referrerUserId) {
         try {
           await this.affiliate.notifyCommissionCreated(order.id);
         } catch (err) {
-          this.logger.error(`Báo hoa hồng mới cho CTV lỗi, đơn ${order.code}: ${err instanceof Error ? err.message : err}`);
+          this.logger.error(`Báo hoa hồng mới cho CTV lỗi, đơn ${order.code}: ${safeErrorText(err)}`);
         }
       }
     }
@@ -1288,7 +1289,7 @@ export class CheckoutService {
     } catch (e) {
       const original = e instanceof FlashQuotaLineError ? e.original : e;
       const fid = e instanceof FlashQuotaLineError ? lines[e.lineIndex]?.flashSaleItemId : undefined;
-      const detail = `đơn ${code}, flashSaleItemId=${fid}: ${original instanceof Error ? original.message : original}`;
+      const detail = `đơn ${code}, flashSaleItemId=${fid}: ${safeErrorText(original)}`;
       if (isLockBusy(original)) {
         this.logger.warn(`consumeQuotas thua tranh khoá cho ${detail}`);
         throw new ServiceUnavailableException(LOCK_BUSY_MESSAGE);
@@ -1925,7 +1926,7 @@ export class CheckoutService {
       if (!suggestion) return null;
       return { ...suggestion, oneTapReady: await this.suggestionPassesHold(userId, suggestion, holdCfg) };
     } catch (err) {
-      this.logger.warn(`Gợi ý bao bì gửi lại lỗi cho khách ${userId}: ${err instanceof Error ? err.message : err}`);
+      this.logger.warn(`Gợi ý bao bì gửi lại lỗi cho khách ${userId}: ${safeErrorText(err)}`);
       return null;
     }
   }
@@ -1950,7 +1951,7 @@ export class CheckoutService {
       );
       return blocks.length === 0;
     } catch (err) {
-      this.logger.warn(`Kiểm tra giữ chỗ thu rác cho gợi ý gửi lại lỗi (khách ${userId}), thẻ không hứa miễn phí một chạm: ${err instanceof Error ? err.message : err}`);
+      this.logger.warn(`Kiểm tra giữ chỗ thu rác cho gợi ý gửi lại lỗi (khách ${userId}), thẻ không hứa miễn phí một chạm: ${safeErrorText(err)}`);
       return false;
     }
   }

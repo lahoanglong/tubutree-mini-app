@@ -1,5 +1,6 @@
 import { Injectable, Logger, OnModuleDestroy, Optional } from '@nestjs/common';
 import { PrismaService } from '../../../prisma/prisma.service';
+import { safeErrorText } from '../../../common/prisma-log-safe';
 import { NotificationsService } from '../../notifications/notifications.service';
 import { OrderConfirmEmailService } from '../../notifications/order-email/order-confirm-email.service';
 import {
@@ -93,12 +94,12 @@ export class MssOrderEventFallback implements OnModuleDestroy {
             return 'IN_APP_ONLY';
           }
         } catch (err) {
-          this.logger.error(`Gửi ZNS đường lui đơn ${row.orderCode} (sự kiện ${row.eventId}) lỗi, lượt quét sau thử lại: ${err instanceof Error ? err.message : String(err)}`);
+          this.logger.error(`Gửi ZNS đường lui đơn ${row.orderCode} (sự kiện ${row.eventId}) lỗi, lượt quét sau thử lại: ${safeErrorText(err)}`);
           // Nhả phần việc để cron quét bù thử lại; khoá chống trùng mss:<eventId> của sendHeldZns giữ đúng một tin nếu lần này đã kịp gửi.
           await this.prisma.mssOrderEventOutbox
             .updateMany({ where: { id: row.id, fallbackAt: claimedAt, fallbackChannel: 'ZNS' }, data: { fallbackAt: null, fallbackChannel: null } })
             .catch((releaseErr: unknown) =>
-              this.logger.error(`Nhả phần việc đường lui đơn ${row.orderCode} (sự kiện ${row.eventId}) lỗi, cron quét có thể không thử lại: ${releaseErr instanceof Error ? releaseErr.message : String(releaseErr)}`),
+              this.logger.error(`Nhả phần việc đường lui đơn ${row.orderCode} (sự kiện ${row.eventId}) lỗi, cron quét có thể không thử lại: ${safeErrorText(releaseErr)}`),
             );
           return null;
         }
@@ -119,7 +120,7 @@ export class MssOrderEventFallback implements OnModuleDestroy {
       .sendForEvent(outboxRowId)
       .then(
         () => undefined,
-        (err: unknown) => this.logger.error(`Email xác nhận đơn (đường lui, dòng ${outboxRowId}) lỗi: ${err instanceof Error ? err.message : String(err)}`),
+        (err: unknown) => this.logger.error(`Email xác nhận đơn (đường lui, dòng ${outboxRowId}) lỗi: ${safeErrorText(err)}`),
       )
       .finally(() => this.emails.delete(job));
     this.emails.add(job);

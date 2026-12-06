@@ -208,4 +208,41 @@ describe('capturePrismaError', () => {
     expect(`${sent.message} ${sent.stack}`).not.toContain('0901234567');
     expect(sent.message).toContain('GET /x');
   });
+
+  it('frame gốc của lỗi vẫn nằm trong stack gửi Sentry, giá trị cột thì không (P-T-302c)', () => {
+    const { Prisma } = jest.requireActual('@prisma/client');
+    const sdk = fakeSdk();
+    initSentry({ SENTRY_DSN: 'https://k@o.example.com/1' }, sdk);
+    const err = new Prisma.PrismaClientKnownRequestError('Invalid invocation phone: "0901234567"', { code: 'P2000', clientVersion: 't', meta: { modelName: 'User' } });
+    err.stack = `PrismaClientKnownRequestError: Invalid invocation phone: "0901234567"\n    at OrdersService.create (/app/dist/orders.service.js:10:5)\n    at async Object.run (/app/dist/x.js:1:1)`;
+    capturePrismaError(err, 'GET /x', sdk);
+    const sent = sdk.captureException.mock.calls[0]![0] as Error;
+    expect(sent.stack).toContain('at OrdersService.create (/app/dist/orders.service.js:10:5)');
+    expect(sent.stack).toContain('at async Object.run');
+    expect(sent.stack).not.toContain('0901234567');
+    expect(sent.stack!.split('\n')[0]).toBe(`PrismaClientKnownRequestError: ${sent.message}`);
+  });
+
+  it('lỗi không có stack: vẫn gửi, không ném', () => {
+    const sdk = fakeSdk();
+    initSentry({ SENTRY_DSN: 'https://k@o.example.com/1' }, sdk);
+    capturePrismaError({ constructor: { name: 'PrismaClientKnownRequestError' }, code: 'P2000' }, 'GET /x', sdk);
+    expect(sdk.captureException).toHaveBeenCalledTimes(1);
+  });
+
+  it('captureServerError: ngữ cảnh mặc định "server", truyền ngữ cảnh khác thì vào dòng gửi (lỗi Prisma)', () => {
+    const { Prisma } = jest.requireActual('@prisma/client');
+    const sdk = fakeSdk();
+    initSentry({ SENTRY_DSN: 'https://k@o.example.com/1' }, sdk);
+    const mk = () => new Prisma.PrismaClientValidationError('x', { clientVersion: 't' });
+    captureServerError(mk(), sdk);
+    captureServerError(mk(), sdk, 'cron:flash-reminder');
+    expect((sdk.captureException.mock.calls[0]![0] as Error).message).toContain(' on server');
+    expect((sdk.captureException.mock.calls[1]![0] as Error).message).toContain('cron:flash-reminder');
+  });
+
+  it('unhandledRejection (main.ts) gọi captureServerError với ngữ cảnh "unhandled"', () => {
+    const main = require('fs').readFileSync(require('path').join(__dirname, '..', 'main.ts'), 'utf8') as string;
+    expect(main).toContain("captureServerError(reason, undefined, 'unhandled')");
+  });
 });

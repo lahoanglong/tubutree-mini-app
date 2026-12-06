@@ -66,3 +66,53 @@ describe('safeErrorText / describeRejection / isPrismaError', () => {
     expect(describeRejection(42)).toBe('42');
   });
 });
+
+describe('isPrismaError: dự phòng theo tên lớp (P-T-302c)', () => {
+  it('lỗi mang tên lớp PrismaClient*Error nhưng không phải instanceof (bản @prisma/client khác) vẫn bị coi là lỗi Prisma và không in message thô', () => {
+    class PrismaClientKnownRequestError extends Error {
+      code = 'P2010';
+      meta = { modelName: 'User' };
+    }
+    const foreign = new PrismaClientKnownRequestError(`Key (phone)=(${PHONE}) đã có`);
+    expect(foreign instanceof Prisma.PrismaClientKnownRequestError).toBe(false);
+    expect(isPrismaError(foreign)).toBe(true);
+    expect(safeErrorText(foreign)).not.toContain(PHONE);
+  });
+
+  it('lỗi thường tên giống nhưng không đúng dạng PrismaClient*Error, hoặc không phải Error: không bị coi là Prisma', () => {
+    class PrismaClientLike extends Error {}
+    expect(isPrismaError(new PrismaClientLike('x'))).toBe(false);
+    expect(isPrismaError({ constructor: { name: 'PrismaClientKnownRequestError' }, message: 'x' })).toBe(false);
+    expect(isPrismaError(new TypeError('x'))).toBe(false);
+  });
+});
+
+describe('dòng đầu message lỗi Prisma không mã chỉ giữ khi là đầu mục chung (P-T-302c-PORT)', () => {
+  it('đầu mục chung "Invalid `prisma.x.y()` invocation" được giữ', () => {
+    const header = new Prisma.PrismaClientValidationError('Invalid `prisma.user.update()` invocation:\n  data: { phone: "x" }', { clientVersion: 'test' });
+    expect(safePrismaLogText(header).summary).toContain('Invalid `prisma.user.update()` invocation');
+  });
+
+  it('dòng đầu khác (có thể kèm giá trị): ẩn, chỉ còn tên lớp', () => {
+    const odd = new Prisma.PrismaClientValidationError(`Argument phone: giá trị ${PHONE} sai kiểu`, { clientVersion: 'test' });
+    const text = safePrismaLogText(odd).summary;
+    expect(text).not.toContain(PHONE);
+    expect(text).not.toContain('giá trị');
+    expect(text).toContain('PrismaClientValidationError (message đã ẩn)');
+  });
+
+  it.each([
+    ["Can't reach database server at `db.internal:5432`", /Can't reach database server/],
+    ['Timed out fetching a new connection from the connection pool. More info', /Timed out fetching/],
+    ['Error querying the database: connection reset', /Error querying the database/],
+  ])('lỗi hạ tầng quen thuộc %s: giữ dòng đầu', (msg, re) => {
+    expect(safePrismaLogText(new Prisma.PrismaClientUnknownRequestError(msg, { clientVersion: 'test' })).summary).toMatch(re);
+  });
+
+  it('dòng đầu trùng đầu mục nhưng kèm đuôi lạ ("invocation: phone=...") bị ẩn', () => {
+    const e = new Prisma.PrismaClientValidationError(`Invalid \`prisma.user.update()\` invocation: phone ${PHONE}`, { clientVersion: 'test' });
+    const text = safePrismaLogText(e).summary;
+    expect(text).not.toContain(PHONE);
+    expect(text).toContain('message đã ẩn');
+  });
+});
