@@ -503,3 +503,121 @@ describe('DealerCreditPanel — số tiền gõ có dấu chấm ngăn nghìn', 
     expect(posts(api.calls)).toHaveLength(0);
   });
 });
+
+describe('DealerCreditPanel — ô gõ sai dạng báo lỗi ngay, không tính bảng như 0đ', () => {
+  const AMOUNT = 'input[aria-label="Số tiền đã nhận (đ)"]';
+  const DISCOUNT = 'input[aria-label="CK thanh toán (đ, tuỳ chọn)"]';
+  const BAD_AMOUNT = 'Nhập số tiền hợp lệ (đơn vị đồng, số nguyên dương).';
+  const BAD_DISCOUNT = 'Chiết khấu thanh toán phải là số nguyên không âm (đồng).';
+  const occurrences = (text: string | null | undefined, part: string) => (text ?? '').split(part).length - 1;
+  const block = (root: ParentNode) => root.querySelector('[data-payment-settlement]');
+
+  async function open(balance = 100_000) {
+    const api = mockFetch({ '/credit-ledger': { body: { ...LEDGER_BODY, balance } }, '/credit-payment': { body: { balance: 0 } } });
+    vi.stubGlobal('fetch', vi.fn(api.fn));
+    const view = mount(<DealerCreditPanel order={dealerOrder()} />);
+    click(byText(view.container, 'button', 'Công nợ đại lý'));
+    await flush();
+    return { api, ...view };
+  }
+
+  it.each(['1.5', '20,5', '-1', 'abc'])('CK "%s" → câu lỗi hiện ngay trong bảng đối chiếu, không dòng nào tính từ CK 0đ', async (typed) => {
+    const { container } = await open();
+    typeInto(container.querySelector(AMOUNT), '80.000');
+    expect(block(container)?.textContent).toContain('Công nợ còn lại');
+    typeInto(container.querySelector(DISCOUNT), typed);
+    expect(block(container)?.textContent).toContain(BAD_DISCOUNT);
+    expect(container.querySelectorAll('[data-payment-settlement]')).toHaveLength(1);
+    expect(container.querySelector('[data-payment-settlement] dl')).toBeNull();
+    expect(container.textContent).not.toContain('Thực thu tiền');
+    expect(container.textContent).not.toContain('Công nợ còn lại');
+    expect(container.textContent).not.toContain('Xoá nợ phần còn lại');
+  });
+
+  it('CK sai dạng: ô CK gắn aria-invalid + aria-describedby trỏ tới câu lỗi; ô khác không bị đánh dấu', async () => {
+    const { container } = await open();
+    typeInto(container.querySelector(AMOUNT), '80.000');
+    typeInto(container.querySelector(DISCOUNT), '1.5');
+    const ck = container.querySelector(DISCOUNT);
+    expect(ck?.getAttribute('aria-invalid')).toBe('true');
+    const described = document.getElementById(ck?.getAttribute('aria-describedby') ?? '');
+    expect(described?.textContent).toBe(BAD_DISCOUNT);
+    expect(container.querySelector(AMOUNT)?.getAttribute('aria-invalid')).toBeNull();
+  });
+
+  it('CK sai dạng rồi bấm xác nhận: vẫn chặn (không hộp xác nhận, không POST), câu lỗi chỉ hiện một lần', async () => {
+    const { api, container } = await open();
+    typeInto(container.querySelector(AMOUNT), '80.000');
+    typeInto(container.querySelector(DISCOUNT), '1.5');
+    click(byText(container, 'button', 'Xác nhận đã nhận, giảm nợ'));
+    await flush();
+    expect(confirmDialog()).toBeNull();
+    expect(api.calls.filter((c) => c.init?.method === 'POST')).toHaveLength(0);
+    expect(container.querySelector('[role="alert"]')?.textContent).toBe(BAD_DISCOUNT);
+    expect(occurrences(container.textContent, BAD_DISCOUNT)).toBe(1);
+  });
+
+  it('CK sửa lại cho đúng → lỗi mất, bảng tính lại theo CK mới; CK rỗng và "20.000" vẫn hiện bảng đúng, không lỗi', async () => {
+    const { container } = await open();
+    typeInto(container.querySelector(AMOUNT), '80.000');
+    expect(block(container)?.textContent).toContain('Công nợ còn lại20.000đ');
+    expect(container.textContent).not.toContain(BAD_DISCOUNT);
+    expect(container.querySelector(DISCOUNT)?.getAttribute('aria-invalid')).toBeNull();
+
+    typeInto(container.querySelector(DISCOUNT), '1.5');
+    expect(container.textContent).toContain(BAD_DISCOUNT);
+
+    typeInto(container.querySelector(DISCOUNT), '20.000');
+    expect(container.textContent).not.toContain(BAD_DISCOUNT);
+    expect(container.querySelector(DISCOUNT)?.getAttribute('aria-invalid')).toBeNull();
+    expect(block(container)?.textContent).toContain('Thực thu tiền80.000đ');
+    expect(block(container)?.textContent).toContain('Công nợ còn lại0đ');
+  });
+
+  it.each(['1.5', '500,5', '5a', '-500'])('thực thu "%s" → câu lỗi hiện ngay trong bảng đối chiếu, không tính bảng như 0đ, kể cả khi CK đúng', async (typed) => {
+    const { container } = await open();
+    typeInto(container.querySelector(DISCOUNT), '20.000');
+    typeInto(container.querySelector(AMOUNT), typed);
+    expect(block(container)?.textContent).toContain(BAD_AMOUNT);
+    expect(container.querySelectorAll('[data-payment-settlement]')).toHaveLength(1);
+    expect(container.querySelector('[data-payment-settlement] dl')).toBeNull();
+    expect(container.textContent).not.toContain('Công nợ còn lại');
+    expect(container.querySelector(AMOUNT)?.getAttribute('aria-invalid')).toBe('true');
+    expect(document.getElementById(container.querySelector(AMOUNT)?.getAttribute('aria-describedby') ?? '')?.textContent).toBe(BAD_AMOUNT);
+    expect(container.querySelector(DISCOUNT)?.getAttribute('aria-invalid')).toBeNull();
+  });
+
+  it('thực thu sai dạng rồi bấm xác nhận: vẫn chặn, câu lỗi chỉ hiện một lần; sửa lại cho đúng thì lỗi mất và bảng quay lại', async () => {
+    const { api, container } = await open();
+    typeInto(container.querySelector(AMOUNT), '1.5');
+    click(byText(container, 'button', 'Xác nhận đã nhận, giảm nợ'));
+    await flush();
+    expect(confirmDialog()).toBeNull();
+    expect(api.calls.filter((c) => c.init?.method === 'POST')).toHaveLength(0);
+    expect(container.querySelector('[role="alert"]')?.textContent).toBe(BAD_AMOUNT);
+    expect(occurrences(container.textContent, BAD_AMOUNT)).toBe(1);
+
+    typeInto(container.querySelector(AMOUNT), '80.000');
+    expect(container.textContent).not.toContain(BAD_AMOUNT);
+    expect(container.querySelector(AMOUNT)?.getAttribute('aria-invalid')).toBeNull();
+    expect(block(container)?.textContent).toContain('Thực thu tiền80.000đ');
+  });
+
+  it('thực thu rỗng hoặc "0": chưa báo lỗi trong bảng (chỉ báo khi bấm xác nhận như cũ)', async () => {
+    const { container } = await open();
+    expect(container.textContent).not.toContain(BAD_AMOUNT);
+    typeInto(container.querySelector(AMOUNT), '0');
+    expect(container.textContent).not.toContain(BAD_AMOUNT);
+    expect(container.querySelector(AMOUNT)?.getAttribute('aria-invalid')).toBeNull();
+  });
+
+  it('cả hai ô sai dạng: hiện cả hai câu lỗi, thực thu trước', async () => {
+    const { container } = await open();
+    typeInto(container.querySelector(AMOUNT), '1.5');
+    typeInto(container.querySelector(DISCOUNT), '20,5');
+    const text = block(container)?.textContent ?? '';
+    expect(text).toContain(BAD_AMOUNT);
+    expect(text).toContain(BAD_DISCOUNT);
+    expect(text.indexOf(BAD_AMOUNT)).toBeLessThan(text.indexOf(BAD_DISCOUNT));
+  });
+});
