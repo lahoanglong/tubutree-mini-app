@@ -168,7 +168,7 @@ describe('LoyaltyController.transactions — phân trang lịch sử điểm', (
   it('DTO: before phải là ngày giờ ISO, limit 1..100 và là số nguyên', async () => {
     expect(await errorKeys(PointsTransactionsQuery, { before: '2026-10-20T03:00:00.123Z', beforeId: 'tx9', limit: '20' })).toEqual([]);
     expect(await errorKeys(PointsTransactionsQuery, {})).toEqual([]);
-    expect(await errorKeys(PointsTransactionsQuery, { before: 'hôm qua' })).toContain('isDateString');
+    expect(await errorKeys(PointsTransactionsQuery, { before: 'hôm qua' })).toContain('isParseableTimestamp');
     expect(await errorKeys(PointsTransactionsQuery, { limit: '0' })).toContain('min');
     expect(await errorKeys(PointsTransactionsQuery, { limit: '101' })).toContain('max');
     expect(await errorKeys(PointsTransactionsQuery, { limit: '1.5' })).toContain('isInt');
