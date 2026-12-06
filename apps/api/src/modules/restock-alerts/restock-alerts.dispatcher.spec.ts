@@ -70,3 +70,42 @@ describe('RestockAlertsDispatcher.kick (lượt sớm khi MSS đẩy tồn về 
     expect(dispatchRun).toHaveBeenCalledWith(at('2026-11-18T09:00:06Z'), RESTOCK_SENDS_PER_TICK);
   });
 });
+
+describe('RestockAlertsDispatcher.claim: phòng thủ quá trần', () => {
+  it('truy vấn trả nhiều hơn trần: giữ đúng `limit` dòng, trả phần dư về chờ trong cùng giao dịch', async () => {
+    const startedAt = new Date('2026-11-18T08:00:00Z');
+    const updateMany = jest.fn(async () => ({ count: 1 }));
+    const tx = {
+      $executeRaw: jest.fn(async () => 0),
+      restockAlertRound: { findFirst: jest.fn(async () => ({ id: 'rd1', startedAt })) },
+      $queryRaw: jest.fn(async () => [
+        { id: 'a1', userId: 'u1', roundId: 'rd1' },
+        { id: 'a2', userId: 'u2', roundId: 'rd1' },
+        { id: 'a3', userId: 'u3', roundId: 'rd1' },
+      ]),
+      restockAlert: { updateMany },
+    };
+    const prisma = { $transaction: async (fn: (t: typeof tx) => Promise<unknown>) => fn(tx) } as unknown as PrismaService;
+    const d = new RestockAlertsDispatcher(prisma, {} as RestockAlertsService, {} as NotificationsService);
+    const claim = (d as unknown as { claim(v: string, l: number, n: Date): Promise<Array<{ id: string }>> }).claim.bind(d);
+    const kept = await claim('v1', 2, new Date('2026-11-18T09:00:00Z'));
+    expect(kept.map((r) => r.id)).toEqual(['a1', 'a2']);
+    expect(updateMany).toHaveBeenCalledWith({ where: { id: { in: ['a3'] }, roundId: 'rd1' }, data: { notifiedAt: null, roundId: null } });
+  });
+
+  it('truy vấn trả đúng trần: không trả dòng nào về chờ', async () => {
+    const updateMany = jest.fn();
+    const tx = {
+      $executeRaw: jest.fn(async () => 0),
+      restockAlertRound: { findFirst: jest.fn(async () => ({ id: 'rd1', startedAt: new Date('2026-11-18T08:00:00Z') })) },
+      $queryRaw: jest.fn(async () => [{ id: 'a1', userId: 'u1', roundId: 'rd1' }]),
+      restockAlert: { updateMany },
+    };
+    const prisma = { $transaction: async (fn: (t: typeof tx) => Promise<unknown>) => fn(tx) } as unknown as PrismaService;
+    const d = new RestockAlertsDispatcher(prisma, {} as RestockAlertsService, {} as NotificationsService);
+    const claim = (d as unknown as { claim(v: string, l: number, n: Date): Promise<Array<{ id: string }>> }).claim.bind(d);
+    expect(await claim('v1', 1, new Date('2026-11-18T09:00:00Z'))).toHaveLength(1);
+    expect(updateMany).not.toHaveBeenCalled();
+  });
+});
+
