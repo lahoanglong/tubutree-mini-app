@@ -2092,5 +2092,27 @@ describe('P-T2-504: thẻ KPI không đoán số khi truy vấn đang tải ho�
     expect(kpi(root, 'Đơn cần giao')).toBe('5');
     expect(kpi(root, 'Trạng thái shop')).toBe('Hoạt động công khai');
   });
+
+  it('C-T-KPI-UNKNOWN-2: chưa có gian hàng (store null, truy vấn đếm đơn bị tắt): "Đơn đang xử lý" và "Trạng thái shop" là "—", không "…" mãi', async () => {
+    mocks.store = null;
+    const root = await mount();
+    expect(kpi(root, 'Đơn đang xử lý')).toBe('—');
+    expect(kpi(root, 'Trạng thái shop')).toBe('—');
+  });
+
+  it('C-T-KPI-UNKNOWN-2: làm mới nền lỗi khi đã có số thì giữ số cũ, không đổi thành "—"', async () => {
+    const root = await mount();
+    expect(kpi(root, 'Sản phẩm riêng')).toBe('4');
+    mocks.getProducts = vi.fn(async () => {
+      throw new ApiError('boom', 500);
+    });
+    await act(async () => {
+      window.dispatchEvent(new Event('visibilitychange'));
+      await flush();
+    });
+    expect(mocks.getProducts).toHaveBeenCalled();
+    expect(kpi(root, 'Sản phẩm riêng')).toBe('4');
+    expect(kpi(root, 'Sản phẩm bán lại')).toBe('2');
+  });
 });
 

@@ -123,9 +123,9 @@ function writeTabToUrl(tab: MerchantTab) {
   window.history.replaceState(window.history.state, '', `${window.location.pathname}${qs ? `?${qs}` : ''}`);
 }
 
-/** Số trên thẻ KPI chưa biết: "…" đang tải, "—" lỗi. Biết rồi thì null để nơi gọi dùng số thật (không đoán 0 hay "Đang ẩn"). */
+/** Số trên thẻ KPI chưa biết: "…" đang tải, "—" lỗi. Đã có dữ liệu (kể cả cũ, lần làm mới sau lỗi) thì null để nơi gọi dùng số thật (không đoán 0 hay "Đang ẩn"). */
 function unknownKpi(q: { isError: boolean; data: unknown }): string | null {
-  return q.isError ? '—' : q.data === undefined ? '…' : null;
+  return q.data !== undefined ? null : q.isError ? '—' : '…';
 }
 
 function KpiCard({
@@ -286,7 +286,8 @@ export default function MerchantPage() {
   const fulfilCounts = fulfilQ.data?.counts;
   const toShip = (fulfilCounts?.CONFIRMED ?? 0) + (fulfilCounts?.PACKED ?? 0);
   const toShipKpi = unknownKpi(fulfilQ) ?? toShip;
-  const processingKpi = storeQ.isError ? '—' : (unknownKpi(tubuProcessingQ) ?? tubuProcessingQ.data);
+  // Chưa có gian hàng (không lỗi, không đang tải) thì truy vấn đếm đơn bị tắt: hiện "—", không để "…" mãi.
+  const processingKpi = storeQ.isLoading ? '…' : storeQ.isError || !store ? '—' : (unknownKpi(tubuProcessingQ) ?? tubuProcessingQ.data);
   const storeStatusKpi = storeQ.isLoading ? '…' : storeQ.isError || !store ? '—' : store.isPublished ? 'Hoạt động công khai' : 'Đang ẩn';
   const canCreateProducts = selfFulfils;
 
