@@ -31,7 +31,7 @@ describe('safePrismaLogText / safePrismaMessage: không đưa giá trị cột v
     expect(safePrismaMessage(err)).toContain(code);
   });
 
-  it.each(['P2002', 'P2025', 'P2003', 'P2034', 'P2028', 'P2024'])('%s: mã an toàn giữ nguyên message để gỡ lỗi', (code) => {
+  it.each(['P2002', 'P2025', 'P2003', 'P2034', 'P2024'])('%s: mã an toàn giữ nguyên message để gỡ lỗi', (code) => {
     const err = known(code, `thông điệp gốc ${code}`);
     expect(safePrismaMessage(err)).toBe(`thông điệp gốc ${code}`);
   });
@@ -152,5 +152,41 @@ describe('staffErrorNote: câu cho ghi chú nhân viên đọc', () => {
     expect(staffErrorNote(new Prisma.PrismaClientValidationError(`x ${PHONE}`, { clientVersion: 'test' }))).toBe('lỗi hệ thống');
     expect(staffErrorNote(new Error('hết hàng'))).toBe('hết hàng');
     expect(staffErrorNote(42)).toBe('42');
+  });
+});
+
+describe('mã an toàn chỉ trả dòng cuối của message (C-T4-SAFECODES-LINE)', () => {
+  const HEADER = 'Invalid `prisma.user.create()` invocation in\n/app/dist/users.service.js:42:30\n\n  39 const u = await prisma.user.create({\n  40   data: { phone: "' + PHONE + '" }\n  41 })\n\n';
+
+  it('header nhiều dòng + đường dẫn + khung mã (có SĐT) bị bỏ, chỉ còn lý do ở dòng cuối', () => {
+    const err = known('P2002', HEADER + 'Unique constraint failed on the fields: (`phone`)');
+    const text = safeErrorText(err);
+    expect(text).toBe('Unique constraint failed on the fields: (`phone`)');
+    expect(safePrismaMessage(err)).toBe(text);
+    expect(text).not.toContain(PHONE);
+    expect(text).not.toContain('invocation');
+    expect(text).not.toContain('/app/dist');
+  });
+
+  it('dòng cuối trống và khoảng trắng thừa: lấy dòng cuối không rỗng, đã cắt', () => {
+    expect(safeErrorText(known('P2025', 'Invalid `prisma.x.update()` invocation:\n\n  An operation failed because it depends on one or more records.  \n\n'))).toBe('An operation failed because it depends on one or more records.');
+  });
+
+  it('message rỗng ở mã an toàn: về bản tóm tắt, không trả chuỗi rỗng', () => {
+    expect(safeErrorText(known('P2034', ''))).toContain('P2034');
+  });
+
+  it.each([
+    'Transaction API error: Transaction already closed: A query cannot be executed on an expired transaction.',
+    'Transaction API error: Unable to start a transaction in the given time.',
+    'Transaction API error: Transaction not found. Transaction ID is invalid, refers to an old closed transaction.',
+  ])('P2028 ba lý do quen được giữ: %s', (line) => {
+    expect(safeErrorText(known('P2028', 'Invalid `prisma.$transaction()` invocation:\n\n' + line))).toBe(line);
+  });
+
+  it('P2028 lý do lạ (có thể chứa chữ tự do) về bản tóm tắt, không in chữ đó', () => {
+    const text = safeErrorText(known('P2028', `Transaction API error: custom detail for ${PHONE}`));
+    expect(text).not.toContain(PHONE);
+    expect(text).toContain('P2028');
   });
 });

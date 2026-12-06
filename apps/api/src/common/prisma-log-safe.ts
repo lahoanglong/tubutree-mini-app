@@ -7,6 +7,8 @@ import { maskPhoneLikeRuns } from './mask-pii';
  */
 const MESSAGE_SAFE_CODES = new Set(['P2002', 'P2025', 'P2003', 'P2034', 'P2028', 'P2024']);
 
+const SAFE_P2028 = /^Transaction API error: (Transaction already closed|Unable to start a transaction|Transaction not found)/;
+
 const PRISMA_ERROR_CLASSES = [
   Prisma.PrismaClientKnownRequestError,
   Prisma.PrismaClientValidationError,
@@ -63,7 +65,15 @@ export function safePrismaLogText(err: Error): { summary: string; frames: string
 /** Message dùng để log lỗi Prisma CÓ mã: giữ nguyên cho mã an toàn, còn lại chỉ bản tóm tắt. */
 export function safePrismaMessage(err: Error): string {
   const code = (err as { code?: unknown }).code;
-  if (typeof code === 'string' && MESSAGE_SAFE_CODES.has(code)) return err.message;
+  if (typeof code === 'string' && MESSAGE_SAFE_CODES.has(code)) {
+    // Chỉ DÒNG CUỐI không rỗng: phần đầu của message Prisma là header "Invalid `prisma.x.y()` invocation", đường dẫn tệp và khung mã nguồn
+    // (có thể kèm đối số ở bản chạy thử), lý do thật nằm ở dòng cuối.
+    const lines = err.message.split('\n').map((l) => l.trim()).filter(Boolean);
+    const last = lines[lines.length - 1] ?? '';
+    // P2028 còn mang chữ tự do của lớp giao dịch: chỉ giữ ba lý do quen, còn lại về bản tóm tắt.
+    if (code === 'P2028' && !SAFE_P2028.test(last)) return safePrismaLogText(err).summary;
+    if (last) return last;
+  }
   return safePrismaLogText(err).summary;
 }
 
