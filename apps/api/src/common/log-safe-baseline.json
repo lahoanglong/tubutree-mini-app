@@ -72,7 +72,6 @@
  "modules/integrations/pancake/pancake.client.ts": 1,
  "modules/integrations/pancake/pancake.processor.ts": 1,
  "modules/integrations/payment/zalopay-reconcile.cron.ts": 2,
- "modules/integrations/payment/zalopay.service.ts": 3,
  "modules/integrations/zalo-oa/zalo-oa-events-reconcile.service.ts": 2,
  "modules/integrations/zalo-oa/zalo-oa-events.processor.ts": 1,
  "modules/integrations/zalo-oa/zalo-oa-message.client.ts": 2,

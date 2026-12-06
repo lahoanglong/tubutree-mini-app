@@ -8,14 +8,14 @@ import { RefillReminderService } from './refill-reminder.service';
  * vĩnh viễn, nên phải có dấu vết riêng cho lần xoá hỏng.
  */
 function setup(o: { notifyFails?: boolean; deleteFails?: boolean } = {}) {
-  const tx = { $executeRaw: jest.fn().mockResolvedValue(1), refillReminder: { findFirst: jest.fn().mockResolvedValue(null) } };
+  const tx = { $executeRaw: jest.fn().mockResolvedValue(1), refillReminder: { findFirst: jest.fn().mockResolvedValue(null) }, user: { findMany: jest.fn().mockResolvedValue([]) } };
   const prisma = {
     $queryRaw: jest
       .fn()
       .mockResolvedValueOnce([{ id: 'oi1', productId: 'b1', variationId: 'v1', productName: 'Chai', quantity: 1 }])
       .mockResolvedValue([]),
     returnRequestItem: { findMany: jest.fn().mockResolvedValue([]) },
-    user: { findUnique: jest.fn().mockResolvedValue({ notifyPromo: true, notifyOrderZalo: true, notifyOrderZaloSource: null, isBlocked: false }) },
+    user: { findUnique: jest.fn().mockResolvedValue({ notifyPromo: true, notifyOrderZalo: true, notifyOrderZaloSource: null, isBlocked: false }), findMany: jest.fn().mockResolvedValue([]) },
     reorderReminder: { count: jest.fn().mockResolvedValue(0), upsert: jest.fn().mockResolvedValue({}) },
     order: { count: jest.fn().mockResolvedValue(0) },
     product: {

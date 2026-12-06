@@ -81,8 +81,6 @@ const KNOWN_NO_MAX = new Set([
   'modules/dealer/dealer-admin.controller.ts:RecordDealerCreditPaymentDto.amount',
   'modules/dealer/dealer-admin.controller.ts:RecordDealerCreditPaymentDto.paymentDiscount',
   'modules/dealer/dealer.controller.ts:CreditPaymentDto.amount',
-  'modules/dealer/dealer.controller.ts:TemplateItemDto.quantity',
-  'modules/dealer/dto/dealer.dto.ts:DealerOrderLine.quantity',
   'modules/faq/dto/faq.dto.ts:CreateFaqDto.sortOrder',
   'modules/faq/dto/faq.dto.ts:UpdateFaqDto.sortOrder',
   'modules/flash-sale/flash-sale-admin.controller.ts:AddItemDto.flashPrice',
