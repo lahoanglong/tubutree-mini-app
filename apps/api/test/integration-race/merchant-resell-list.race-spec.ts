@@ -1,0 +1,70 @@
+import { PrismaService } from '../../src/prisma/prisma.service';
+import { MerchantService } from '../../src/modules/merchant/merchant.service';
+import type { OrderStatusService } from '../../src/modules/orders/order-status.service';
+import type { NotificationsService } from '../../src/modules/notifications/notifications.service';
+import { createUser, randCode, warmPool } from './helpers';
+
+/**
+ * P-T1-502 trên Postgres THẬT: món Tubu (Product.storefrontId NULL) mà đối tác đã chọn bán lại phải hiện ở resellProducts.
+ * `storefrontId <> id` ra NULL với món Tubu nên trước đây bị loại: tab bán lại trống dù addResellProduct đã thành công.
+ */
+describe('Merchant listMyProducts — món Tubu bán lại (real Postgres)', () => {
+  let prisma: PrismaService;
+  let merchant: MerchantService;
+
+  beforeAll(async () => {
+    prisma = new PrismaService();
+    await prisma.$connect();
+    await warmPool(prisma);
+    const notifications = { notify: jest.fn(), notifySafe: jest.fn() } as unknown as NotificationsService;
+    merchant = new MerchantService(prisma, {} as OrderStatusService, notifications);
+  });
+
+  afterAll(async () => {
+    await prisma?.$disconnect();
+  });
+
+  async function tubuProduct(tag: string) {
+    return prisma.product.create({
+      data: {
+        brand: 'IT',
+        slug: `itrs-${tag}`,
+        name: `Món Tubu IT ${tag}`,
+        description: 'IT',
+        basePrice: 70_000,
+        variations: { create: { sku: `itrs-${tag}`, name: 'Mặc định', attributes: {}, retailPrice: 70_000, stock: 9 } },
+      },
+    });
+  }
+
+  it('món Tubu (storefrontId NULL) đã thêm bán lại hiện ở resellProducts, resellTotal = 1', async () => {
+    const owner = await createUser(prisma, { role: 'DEALER' });
+    const tag = randCode(8).toLowerCase();
+    const product = await tubuProduct(tag);
+    expect(product.storefrontId).toBeNull();
+    await merchant.addResellProduct(owner.id, product.id);
+    const res = await merchant.listMyProducts(owner.id);
+    expect(res.resellProducts.map((p) => p.id)).toEqual([product.id]);
+    expect(res.meta.resellTotal).toBe(1);
+  });
+
+  it('món của chính gian hàng đó nằm trong bộ sưu tập KHÔNG tính là bán lại; món của đối tác khác vẫn tính', async () => {
+    const owner = await createUser(prisma, { role: 'DEALER' });
+    const other = await createUser(prisma, { role: 'DEALER' });
+    const tag = randCode(8).toLowerCase();
+    await merchant.listMyProducts(owner.id);
+    const myStore = await prisma.storefront.findFirstOrThrow({ where: { ownerUserId: owner.id }, include: { collections: true } });
+    const otherStore = await prisma.storefront.create({ data: { type: 'MERCHANT', slug: `itrs-o-${tag}`, title: `Shop khác ${tag}`, ownerUserId: other.id, commissionPct: 0.15 } });
+    const own = await prisma.product.create({
+      data: { storefrontId: myStore.id, fulfilment: 'MERCHANT', approvalStatus: 'APPROVED', brand: 'IT', slug: `itrs-own-${tag}`, name: `Của mình ${tag}`, description: 'IT', basePrice: 50_000, variations: { create: { sku: `itrs-own-${tag}`, name: 'M', attributes: {}, retailPrice: 50_000, stock: 5 } } },
+    });
+    const foreign = await prisma.product.create({
+      data: { storefrontId: otherStore.id, fulfilment: 'MERCHANT', approvalStatus: 'APPROVED', brand: 'IT', slug: `itrs-for-${tag}`, name: `Của shop khác ${tag}`, description: 'IT', basePrice: 60_000, variations: { create: { sku: `itrs-for-${tag}`, name: 'M', attributes: {}, retailPrice: 60_000, stock: 5 } } },
+    });
+    const col = myStore.collections[0]!;
+    await prisma.storefrontItem.createMany({ data: [{ collectionId: col.id, productId: own.id }, { collectionId: col.id, productId: foreign.id, sortOrder: 1 }] });
+    const res = await merchant.listMyProducts(owner.id);
+    expect(res.resellProducts.map((p) => p.id)).toEqual([foreign.id]);
+    expect(res.meta.resellTotal).toBe(1);
+  });
+});

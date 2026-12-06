@@ -16,7 +16,7 @@ import { decodeServedImage } from '../../common/served-image';
 import { cardPrices, pinnedCardPrices } from '../catalog/variation-order';
 import { publicDisplayName } from '../../common/mask-name';
 import { assertStorefrontImagesAllowed, isStorefrontImageKind, matchesStorefrontImageVersion, publicStorefrontImage } from './storefront-images';
-import { isStorefrontApprovalRequired, isStorefrontSubdomainEnabled, withSubdomainFlag } from './storefront-config';
+import { isStorefrontApprovalRequired, isStorefrontSubdomainEnabled, MAX_ITEMS_PER_COLLECTION, withSubdomainFlag } from './storefront-config';
 import { isStorefrontApproved, ownerStorefrontState, publicStorefrontWhere } from './storefront-visibility';
 import { assertCanPublish, isLostToTakeDown, PUBLISH_WHERE_NOT_TAKEN_DOWN, takenDownError } from './storefront-publish';
 import { contentChangedPatch } from './storefront-content-change';
@@ -27,7 +27,6 @@ import { PUBLIC_VARIATION_WHERE } from '../catalog/price-hygiene';
 // Chặn CTV tạo vô hạn bộ sưu tập/sản phẩm trong 1 gian hàng (không ai cần vượt số này để
 // bán hàng bình thường) — mirror MAX_WISHLIST_ITEMS ở wishlist.service.ts.
 const MAX_COLLECTIONS_PER_STORE = 30;
-const MAX_ITEMS_PER_COLLECTION = 100;
 // Trần hostname DNS (RFC 1035): dài hơn không thể là host thật.
 const HOST_MAX_LENGTH = 253;
 const PLATFORM_HOST_SUFFIX = '.tubutree.com';

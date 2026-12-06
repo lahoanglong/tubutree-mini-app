@@ -585,6 +585,49 @@ describe('MerchantService', () => {
       expect(create).not.toHaveBeenCalled();
     });
 
+    describe('luật như đường CTV (P-T4-503/504/507)', () => {
+      const setup = (product: Record<string, unknown>, opts: { collections?: Array<{ id: string; kind?: string }>; count?: number } = {}) => {
+        const store = { id: 's1', ownerUserId: 'u1', collections: opts.collections ?? [{ id: 'col1', kind: 'NORMAL' }] };
+        const create = jest.fn().mockResolvedValue({ id: 'item-x', productId: 'p9' });
+        const prisma = makePrisma({
+          user: { findUniqueOrThrow: jest.fn().mockResolvedValue({ id: 'u1', role: 'DEALER' }) },
+          storefront: { findFirst: jest.fn().mockResolvedValue(store) },
+          product: { findUnique: jest.fn().mockResolvedValue({ id: 'p9', name: 'Món', isActive: true, approvalStatus: 'APPROVED', affiliateBlocked: false, storefrontId: null, ...product }) },
+          storefrontItem: { findFirst: jest.fn().mockResolvedValue(null), count: jest.fn().mockResolvedValue(opts.count ?? 0), create },
+        });
+        return { svc: new MerchantService(prisma, orderStatus), create };
+      };
+
+      it('món affiliateBlocked → BadRequest, không chèn', async () => {
+        const { svc, create } = setup({ affiliateBlocked: true });
+        await expect(svc.addResellProduct('u1', 'p9')).rejects.toBeInstanceOf(BadRequestException);
+        expect(create).not.toHaveBeenCalled();
+      });
+
+      it('bộ sưu tập đã đủ 100 món → BadRequest, không chèn; 99 món vẫn thêm được', async () => {
+        const full = setup({}, { count: 100 });
+        await expect(full.svc.addResellProduct('u1', 'p9')).rejects.toBeInstanceOf(BadRequestException);
+        expect(full.create).not.toHaveBeenCalled();
+        const ok = setup({}, { count: 99 });
+        await expect(ok.svc.addResellProduct('u1', 'p9')).resolves.toBeTruthy();
+      });
+
+      it('bộ COMBO + hàng của gian hàng đối tác khác → lỗi hàng đối tác, không chèn; hàng Tubu vào COMBO vẫn được', async () => {
+        const cols = [{ id: 'combo1', kind: 'COMBO' }];
+        const partner = setup({ storefrontId: 'other-store' }, { collections: cols });
+        await expect(partner.svc.addResellProduct('u1', 'p9', 'combo1')).rejects.toBeInstanceOf(BadRequestException);
+        expect(partner.create).not.toHaveBeenCalled();
+        const tubu = setup({}, { collections: cols });
+        await expect(tubu.svc.addResellProduct('u1', 'p9', 'combo1')).resolves.toBeTruthy();
+      });
+
+      it('không chọn bộ: bỏ qua bộ COMBO, lấy bộ thường đầu tiên', async () => {
+        const { svc, create } = setup({}, { collections: [{ id: 'combo1', kind: 'COMBO' }, { id: 'normal1', kind: 'NORMAL' }] });
+        await svc.addResellProduct('u1', 'p9');
+        expect(create.mock.calls[0]![0].data.collectionId).toBe('normal1');
+      });
+    });
+
     it('collectionId thuộc đúng gian hàng của mình → thêm được bình thường', async () => {
       const store = { id: 's1', ownerUserId: 'u1', collections: [{ id: 'col-mine' }, { id: 'col-2' }] };
       const create = jest.fn().mockResolvedValue({ id: 'item-2', productId: 'p2' });
