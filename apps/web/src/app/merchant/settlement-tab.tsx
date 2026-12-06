@@ -6,7 +6,7 @@ import { getMerchantSettlement, type MerchantPayout, type MerchantSettlement } f
 import { payoutStatus, payoutToTubu } from '@/lib/merchant-payout';
 import { formatVnd } from '@/lib/shop-client';
 import { formatDate } from '@/lib/format-date';
-import { Notice, ToneBadge } from '@/components/admin/ui';
+import { LoadError, Notice, ToneBadge } from '@/components/admin/ui';
 import { ConsignmentExcludedList, SettlementTable, consignmentFeesText, signedVnd } from '@/components/settlement-table';
 
 export { isPartialReturnLine, signedVnd } from '@/components/settlement-table';
@@ -18,7 +18,7 @@ export { isPartialReturnLine, signedVnd } from '@/components/settlement-table';
 export function SettlementTab() {
   const q = useQuery({ queryKey: ['merchant-settlement'], queryFn: getMerchantSettlement });
   if (q.isLoading) return <p className="text-sm text-stone-500">Đang tải bảng kê đối soát…</p>;
-  if (q.isError || !q.data) return <p className="text-sm text-danger-fg">Không tải được bảng kê đối soát.</p>;
+  if (q.isError || !q.data) return <LoadError message="Không tải được bảng kê đối soát." onRetry={() => q.refetch()} retrying={q.isFetching} />;
   const s = q.data;
   const terms = s.consignmentTerms ?? null;
 

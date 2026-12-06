@@ -2044,3 +2044,83 @@ describe('cổng đối tác — thứ bậc heading của các tab', () => {
     expect(root.querySelectorAll('h5').length).toBe(0);
   });
 });
+
+// P-T2-501: lỗi tải ở cổng người bán phải có nút "Thử lại" (đối soát tiền, đơn, sản phẩm, hàng trả), không bắt F5 cả trang.
+describe('MerchantPage — lỗi tải có nút Thử lại (P-T2-501)', () => {
+  const retryButton = (root: ParentNode) => byText(root, 'button', 'Thử lại') as HTMLButtonElement | null;
+  const SETTLED = { holdDays: 7, lines: [], total: 0, upcoming: [], payouts: [] };
+  /** Hàm giả lỗi cho tới khi `heal()` được gọi (react-query của trang tự thử lại, nên không thể chỉ lỗi một lần). */
+  const flaky = <T,>(ok: (...a: never[]) => Promise<T>) => {
+    let broken = true;
+    const fn = vi.fn(async (...a: never[]) => {
+      if (broken) throw new Error('boom');
+      return ok(...a);
+    });
+    return { fn, heal: () => void (broken = false) };
+  };
+
+  it('đối soát: lỗi → có Thử lại; sau khi máy chủ sống lại bấm Thử lại thì bảng kê hiện', async () => {
+    const f = flaky(async () => SETTLED);
+    mocks.settlement = f.fn as never;
+    window.history.replaceState(null, '', '/merchant?tab=settlement');
+    const root = await mount();
+    expect(root.textContent).toContain('Không tải được bảng kê đối soát.');
+    f.heal();
+    click(retryButton(root));
+    await flush();
+    expect(root.textContent).not.toContain('Không tải được bảng kê đối soát.');
+    expect(root.textContent).toContain('Chờ lập phiếu');
+  });
+
+  it('danh sách sản phẩm: lỗi → có Thử lại và gọi lại getMerchantProducts', async () => {
+    const f = flaky(mocks.getProducts as never);
+    mocks.getProducts = f.fn as never;
+    window.history.replaceState(null, '', '/merchant');
+    const root = await mount();
+    await openTab('Sản phẩm');
+    expect(root.textContent).toContain('Không tải được danh sách sản phẩm.');
+    f.heal();
+    click(retryButton(root));
+    await flush();
+    expect(root.textContent).not.toContain('Không tải được danh sách sản phẩm.');
+  });
+
+  it('danh sách đơn qua gian hàng: lỗi → có Thử lại', async () => {
+    const f = flaky(mocks.listOrders as never);
+    mocks.listOrders = f.fn as never;
+    window.history.replaceState(null, '', '/merchant');
+    const root = await mount();
+    await openTab('Đơn qua gian hàng');
+    expect(root.textContent).toContain('Không tải được danh sách đơn hàng.');
+    f.heal();
+    click(retryButton(root));
+    await flush();
+    expect(root.textContent).not.toContain('Không tải được danh sách đơn hàng.');
+  });
+
+  it('đơn cần giao: lỗi → có Thử lại', async () => {
+    const f = flaky(mocks.listFulfil as never);
+    mocks.listFulfil = f.fn as never;
+    window.history.replaceState(null, '', '/merchant?tab=fulfil');
+    const root = await mount();
+    expect(root.textContent).toContain('Không tải được đơn cần giao.');
+    f.heal();
+    click(retryButton(root));
+    await flush();
+    expect(root.textContent).not.toContain('Không tải được đơn cần giao.');
+  });
+
+  it('hàng trả về: lỗi → có Thử lại', async () => {
+    const f = flaky(async () => [] as unknown[]);
+    mocks.returns = f.fn as never;
+    mocks.auth = { user: { role: 'AFFILIATE' }, status: 'authenticated', initialized: true };
+    mocks.store = { ...STORE, type: 'CTV', isPartner: false, hasPayouts: true };
+    window.history.replaceState(null, '', '/merchant?tab=fulfil');
+    const root = await mount();
+    expect(root.textContent).toContain('Không tải được danh sách hàng trả về.');
+    f.heal();
+    click(retryButton(root));
+    await flush();
+    expect(root.textContent).not.toContain('Không tải được danh sách hàng trả về.');
+  });
+});

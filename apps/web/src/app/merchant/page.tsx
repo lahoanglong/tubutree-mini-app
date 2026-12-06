@@ -44,7 +44,7 @@ import {
 } from '@/lib/merchant-client';
 import { pageRange } from '@/lib/admin-client';
 import { ORDER_STATUS_LABELS } from '@/lib/export-csv';
-import { BTN_LINK_DANGER, BTN_PRIMARY, BTN_SMALL, FIELD_CLASS, INPUT_CLASS, ScrollRegion, TOUCH_H } from '@/components/admin/ui';
+import { BTN_LINK_DANGER, BTN_PRIMARY, BTN_SMALL, FIELD_CLASS, INPUT_CLASS, LoadError, ScrollRegion, TOUCH_H } from '@/components/admin/ui';
 import { DEFAULT_THEME_COLOR, THEME_COLORS } from './theme-colors';
 import { formatDate } from '@/lib/format-date';
 import { isPartnerStore } from '@/lib/partner-store';
@@ -1127,7 +1127,7 @@ function ProductsTab({ canCreate }: { canCreate: boolean }) {
       )}
 
       {q.isLoading && <p className="text-sm text-stone-500">Đang tải danh sách sản phẩm…</p>}
-      {q.isError && <p className="text-sm text-danger-fg">Không tải được danh sách sản phẩm.</p>}
+      {q.isError && <LoadError message="Không tải được danh sách sản phẩm." onRetry={() => q.refetch()} retrying={q.isFetching} />}
 
       {subTab === 'own' && q.data && (
         <ScrollRegion label="Sản phẩm do tôi đăng" className="rounded-card border border-stone-200 bg-stone-0 shadow-card">
@@ -1431,7 +1431,7 @@ function OrdersTab({ selfFulfils, onOpenFulfil }: { selfFulfils: boolean; onOpen
       </div>
 
       {q.isLoading && <p className="text-sm text-stone-500">Đang tải đơn hàng…</p>}
-      {q.isError && <p className="text-sm text-danger-fg">Không tải được danh sách đơn hàng.</p>}
+      {q.isError && <LoadError message="Không tải được danh sách đơn hàng." onRetry={() => q.refetch()} retrying={q.isFetching} />}
 
       {q.data && (
         <ScrollRegion label="Đơn qua gian hàng" className="rounded-card border border-stone-200 bg-stone-0 shadow-card">
