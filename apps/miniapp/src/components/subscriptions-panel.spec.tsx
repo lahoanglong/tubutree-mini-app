@@ -165,6 +165,22 @@ describe('SubscriptionsPanel', () => {
     expect(screen.queryByText(/Tiết kiệm/)).toBeNull();
   });
 
+  it('chỉ còn gói tạm dừng (máy chủ trả 0%): không ghi "Đang giảm 0%" và không hứa "tiết kiệm 0% mỗi đơn"', async () => {
+    mocks.getSubscriptions.mockResolvedValue([{ ...SUB, status: 'PAUSED' as const, effectiveDiscountPct: 0 }]);
+    renderPanel();
+    expect(await screen.findByText('Mỗi 4 tuần · 160.000đ')).toBeInTheDocument();
+    expect(screen.queryByText(/Đang giảm/)).toBeNull();
+    expect(screen.queryByText(/tiết kiệm \d+%/)).toBeNull();
+    expect(document.body.textContent).not.toMatch(/\b0%/);
+  });
+
+  it('còn % giảm (14%): vẫn ghi câu giới thiệu và "Đang giảm 14%"', async () => {
+    mocks.getSubscriptions.mockResolvedValue([{ ...SUB, effectiveDiscountPct: 0.14 }]);
+    renderPanel();
+    expect(await screen.findByText('Đang giảm 14% cho đơn định kỳ')).toBeInTheDocument();
+    expect(screen.getByText(/tiết kiệm 14% mỗi đơn/)).toBeInTheDocument();
+  });
+
   it('thẻ hiện cách trả + địa chỉ giao (phân biệt các gói cùng SP khác địa chỉ)', async () => {
     mocks.getSubscriptions.mockResolvedValue([SUB, { ...SUB, id: 's2', addressId: 'a2', paymentMethod: 'WALLET' }]);
     renderPanel();
