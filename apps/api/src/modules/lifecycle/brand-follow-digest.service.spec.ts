@@ -50,6 +50,8 @@ interface Opts {
   /** Số người đã nhận mỗi mã (coupon_claims) để so với usageLimit. */
   claimCounts?: { couponId: string; _count: { _all: number } }[];
   redemptions?: { userId: string; couponId: string; _count: { _all: number } }[];
+  /** Tài khoản đã gộp (nguồn → đích) cho mergedFamilies. */
+  merged?: { id: string; mergedIntoId: string }[];
   facts?: { id: string; slug?: string; brand?: string; categoryIds?: string[]; mssEnrichment?: { categoryIds: string[] } | null }[];
 }
 function setup(o: Opts = {}) {
@@ -73,6 +75,13 @@ function setup(o: Opts = {}) {
   const prisma = {
     $queryRaw: queryRaw,
     notificationLog: { findMany: logFind },
+    user: {
+      findMany: jest.fn(async ({ where }: { where: { id?: { in: string[] }; mergedIntoId?: { in: string[] } } }) => {
+        const all = o.merged ?? [];
+        if (where.id) return where.id.in.map((id) => ({ id, mergedIntoId: all.find((m) => m.id === id)?.mergedIntoId ?? null }));
+        return all.filter((m) => where.mergedIntoId!.in.includes(m.mergedIntoId)).map((m) => ({ id: m.id, mergedIntoId: m.mergedIntoId }));
+      }),
+    },
     product: { findMany: productFind },
     brand: { findMany: brandFind },
     coupon: { findMany: couponFind },
@@ -222,6 +231,22 @@ describe('BrandFollowDigestService: bản tin nhãn đã theo dõi (chỉ trong 
     const where = (logFind.mock.calls[0] as unknown as [{ where: { templateCode: string; userId: { in: string[] } } }])[0].where;
     expect(where.templateCode).toBe(BRAND_FOLLOW_DIGEST_TEMPLATE);
     expect(where.userId.in).toEqual(['u1', 'u2']);
+  });
+
+  it('log của tài khoản NGUỒN đã gộp tính cho khách đích: món đã nêu cho nguồn không nêu lại', async () => {
+    const { svc, notify, logFind } = setup({
+      flag: true,
+      candidates: [onSale('p1'), onSale('p2')],
+      followerPages: [[{ userId: 'u1', brandIds: ['brandA'] }]],
+      merged: [{ id: 'old1', mergedIntoId: 'u1' }],
+      logs: [{ userId: 'old1', payload: { body: 'x', data: { product_ids: 'p1' } } }],
+    });
+    await svc.processAll(NOW);
+    expect(notify).toHaveBeenCalledTimes(1);
+    expect(notify.mock.calls[0]![0]).toBe('u1');
+    expect((notify.mock.calls[0]![2] as Record<string, string>).product_ids).toBe('p2');
+    const where = (logFind.mock.calls[0] as unknown as [{ where: { userId: { in: string[] } } }])[0].where;
+    expect([...where.userId.in].sort()).toEqual(['old1', 'u1']);
   });
 
   it('payload log lạ (thiếu data, product_ids không phải chuỗi) bị bỏ qua, không làm hỏng lô', async () => {

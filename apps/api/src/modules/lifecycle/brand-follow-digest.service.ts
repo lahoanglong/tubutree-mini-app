@@ -8,6 +8,7 @@ import { NotificationsService } from '../notifications/notifications.service';
 import { CRON_TZ } from '../../common/cron-tz';
 import { SIGNED_IN_USER_SQL } from '../../common/real-user';
 import { vnDateKey } from '../../common/vn-time';
+import { mergedFamilies } from '../../common/merged-family';
 import { MINIAPP_HIDE_RESTRICTED_KEY, RESTRICTION_FACTS_SELECT, isMiniappRestricted } from '../catalog/miniapp-restricted';
 import { markCronSkipped, TrackCron } from '../../common/cron-run/track-cron';
 import { runExclusive } from '../../common/cron-leader/run-exclusive';
@@ -276,21 +277,26 @@ export class BrandFollowDigestService {
       out.set(userId, e);
       return e;
     };
+    // Log của tài khoản nguồn đã gộp (giữ nguyên ở nguồn khi gộp) tính cho khách đích: tra cả họ, ghi nhận về id đích.
+    const { family, owner } = await mergedFamilies(this.prisma, userIds);
+    const familyIds = [...new Set([...family.values()].flat())];
     const logs = await this.prisma.notificationLog.findMany({
-      where: { userId: { in: userIds }, templateCode: BRAND_FOLLOW_DIGEST_TEMPLATE, sentAt: { gte: new Date(now.getTime() - BRAND_DIGEST_SEEN_DAYS * 864e5) } },
+      where: { userId: { in: familyIds }, templateCode: BRAND_FOLLOW_DIGEST_TEMPLATE, sentAt: { gte: new Date(now.getTime() - BRAND_DIGEST_SEEN_DAYS * 864e5) } },
       select: { userId: true, payload: true },
     });
-    for (const l of logs) {
+    for (const l0 of logs) {
+      const l = { ...l0, userId: owner.get(l0.userId) ?? l0.userId };
       const ids = (l.payload as { data?: { product_ids?: unknown } } | null)?.data?.product_ids;
       if (typeof ids === 'string') for (const id of ids.split(',')) if (id) entry(l.userId).products.add(id);
     }
     // Mã đã nêu: không giới hạn ngày (tới hết thời gian giữ nhật ký), nhưng chỉ đọc khi có mã cấu hình và chỉ các log có coupon_ids.
     if (withCoupons) {
       const couponLogs = await this.prisma.notificationLog.findMany({
-        where: { userId: { in: userIds }, templateCode: BRAND_FOLLOW_DIGEST_TEMPLATE, payload: { path: ['data', 'coupon_ids'], string_contains: '' } },
+        where: { userId: { in: familyIds }, templateCode: BRAND_FOLLOW_DIGEST_TEMPLATE, payload: { path: ['data', 'coupon_ids'], string_contains: '' } },
         select: { userId: true, payload: true },
       });
-      for (const l of couponLogs) {
+      for (const l0 of couponLogs) {
+        const l = { ...l0, userId: owner.get(l0.userId) ?? l0.userId };
         const ids = (l.payload as { data?: { coupon_ids?: unknown } } | null)?.data?.coupon_ids;
         if (typeof ids === 'string') for (const id of ids.split(',')) if (id) entry(l.userId).coupons.add(id);
       }
