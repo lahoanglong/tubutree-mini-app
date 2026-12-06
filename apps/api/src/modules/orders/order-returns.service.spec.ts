@@ -308,6 +308,16 @@ describe('OrderReturnsService.request — hạn đổi/trả tính từ mốc gi
     expect(warn.mock.calls.map((c) => String(c[0])).some((m) => m.includes('TUBU1') && m.includes('không có mốc giao thật') && m.includes('updatedAt'))).toBe(true);
   });
 
+  it('không có mốc giao thật: hạn tính theo updatedAt trước (updatedAt 10 ngày trước, createdAt 5 ngày → quá hạn); thiếu cả updatedAt thì createdAt (P-T-414)', async () => {
+    const old = makeService(deliveredOrder({ deliveredAt: null, updatedAt: new Date(Date.now() - 10 * DAY), createdAt: new Date(Date.now() - 5 * DAY) }));
+    jest.spyOn((old.svc as unknown as { logger: { warn: (m: string) => void } }).logger, 'warn').mockImplementation(() => undefined);
+    await expect(old.svc.request('u1', 'TUBU1', { reason: 'lỗi sản phẩm' })).rejects.toThrow('Quá hạn đổi/trả');
+    const noUpdated = makeService(deliveredOrder({ deliveredAt: null, updatedAt: null, createdAt: new Date(Date.now() - 10 * DAY) }));
+    const warn = jest.spyOn((noUpdated.svc as unknown as { logger: { warn: (m: string) => void } }).logger, 'warn').mockImplementation(() => undefined);
+    await expect(noUpdated.svc.request('u1', 'TUBU1', { reason: 'lỗi sản phẩm' })).rejects.toThrow('Quá hạn đổi/trả');
+    expect(warn.mock.calls.map((c) => String(c[0])).some((m) => m.includes('createdAt'))).toBe(true);
+  });
+
   it('có deliveredAt hoặc dòng lịch sử: không cảnh báo mốc thay thế (P-T-414)', async () => {
     const a = makeService(deliveredOrder());
     const warnA = jest.spyOn((a.svc as unknown as { logger: { warn: (m: string) => void } }).logger, 'warn').mockImplementation(() => undefined);
