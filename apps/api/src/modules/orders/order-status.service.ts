@@ -680,7 +680,13 @@ export class OrderStatusService {
     if (!(await this.closureNoticeSent(order.userId, order.code, since))) {
       // Lần chạy trước có thể đã ghi khoản hoàn rồi hỏng ở bước sau (lần này ghi được 0): lấy tổng đã ghi để tin huỷ vẫn có dòng đó.
       if (cancelled) {
-        receivedBack = Math.max(receivedBack, await recordedPancakeUnderpayment(this.prisma, order.id).catch(() => 0));
+        // Lỗi đọc KHÔNG được thành 0 như "chưa có khoản hoàn": tin huỷ vẫn đi (chờ tin còn tệ hơn) nhưng không kèm số tiền, và ghi log để vận hành biết
+        // khách có thể đang thiếu dòng "đã nhận … chuyển khoản" dù khoản hoàn đã ghi.
+        const recorded = await recordedPancakeUnderpayment(this.prisma, order.id).catch((err: unknown) => {
+          this.logger.warn(`Đơn ${order.code}: không đọc được tổng khoản hoàn đã ghi, tin huỷ gửi khách KHÔNG kèm số khoản hoàn: ${err instanceof Error ? err.message : String(err)}`);
+          return null;
+        });
+        if (recorded !== null) receivedBack = Math.max(receivedBack, recorded);
       }
       await this.notifications.notifySafe(
         order.userId,

@@ -272,6 +272,14 @@ describe('OrderReturnsService.request — hạn đổi/trả tính từ mốc gi
     expect(create).not.toHaveBeenCalled();
   });
 
+  it('đọc sổ trạng thái lỗi (đơn cũ chưa có deliveredAt): ném lỗi, KHÔNG tính hạn từ updatedAt và KHÔNG tạo yêu cầu (T-SILENT-CATCH-FIX 1)', async () => {
+    // updatedAt = hôm nay nên nếu lỗi bị nuốt, hạn tính từ updatedAt sẽ "còn hạn" và yêu cầu quá hạn thật vẫn được tạo.
+    const { svc, create } = makeService(deliveredOrder({ deliveredAt: null }));
+    (svc as unknown as { prisma: { orderStatusHistory: { findFirst: jest.Mock } } }).prisma.orderStatusHistory.findFirst.mockRejectedValue(new Error('db chết'));
+    await expect(svc.request('u1', 'TUBU1', { reason: 'lỗi sản phẩm' })).rejects.toThrow('db chết');
+    expect(create).not.toHaveBeenCalled();
+  });
+
   it('dòng ghi chú DELIVERED→DELIVERED mới hơn không làm lệch mốc giao: vẫn tính từ lần lật thật (9 ngày → quá hạn)', async () => {
     const rows = [
       { fromStatus: 'SHIPPING', toStatus: 'DELIVERED', createdAt: new Date(Date.now() - 9 * DAY) },

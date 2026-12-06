@@ -1,3 +1,4 @@
+import { Logger } from '@nestjs/common';
 import { OrderStatusService } from './order-status.service';
 import type { OrderReversalService } from './order-reversal.service';
 import type { PrismaService } from '../../prisma/prisma.service';
@@ -241,6 +242,27 @@ describe('OrderStatusService.resyncReversalEffects (Q19)', () => {
       const cancelled = sentTo(b.notifications, 'ORDER_CANCELLED');
       expect(cancelled).toHaveLength(1);
       expect((cancelled[0]![2] as Record<string, string>).refund_note).toContain('100.000');
+    });
+
+    it('đọc tổng khoản hoàn đã ghi lỗi (T-SILENT-CATCH-FIX 2): vẫn gửi tin huỷ nhưng KHÔNG có dòng số tiền (không ghi 0 như thật) và PHẢI log cảnh báo nêu mã đơn', async () => {
+      const warn = jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+      try {
+        const b = withUnderpayment(false);
+        const tx = {
+          $queryRaw: jest.fn(),
+          orderCustomerRefund: { findFirst: jest.fn().mockResolvedValue(null), aggregate: jest.fn().mockResolvedValue({ _sum: { amount: 100_000 } }), createMany: jest.fn() },
+        };
+        (b.prisma as unknown as { $transaction: jest.Mock }).$transaction.mockImplementation(async (cb: (t: typeof tx) => unknown) => cb(tx));
+        b.prisma.orderCustomerRefund.aggregate.mockRejectedValue(new Error('db chết'));
+        await expect(b.svc.resyncReversalEffects('o1')).resolves.toEqual({ outcome: 'DONE' });
+        const cancelled = sentTo(b.notifications, 'ORDER_CANCELLED');
+        expect(cancelled).toHaveLength(1);
+        expect((cancelled[0]![2] as Record<string, string>).refund_note).not.toContain('100.000');
+        expect((cancelled[0]![2] as Record<string, string>).refund_note).not.toMatch(/0đ|đã nhận/);
+        expect(warn.mock.calls.map((c) => String(c[0])).join('\n')).toMatch(/TUBU1.*khoản hoàn|khoản hoàn.*TUBU1/);
+      } finally {
+        warn.mockRestore();
+      }
     });
 
     it('đơn CTV lên hộ: tin huỷ đã đi thì khoản hoàn không mời CTV chọn nơi nhận', async () => {
