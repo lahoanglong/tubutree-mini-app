@@ -133,7 +133,7 @@ describe('WishlistService.add', () => {
   it('sản phẩm tồn tại + active → upsert wishlist', async () => {
     const upsert = jest.fn().mockResolvedValue({});
     const prisma = {
-      product: { findUnique: jest.fn().mockResolvedValue({ id: 'p1', isActive: true }) },
+      product: { findUnique: jest.fn().mockResolvedValue({ id: 'p1', isActive: true, approvalStatus: 'APPROVED' }) },
       wishlist: { upsert },
     } as unknown as PrismaService;
     const out = await new WishlistService(prisma, cfg()).add('user1', 'p1');
@@ -150,7 +150,7 @@ describe('WishlistService.add', () => {
     const raceLost = Object.assign(new Error('Unique constraint failed on the fields: (`userId`,`productId`)'), { code: 'P2002' });
     const upsert = jest.fn().mockRejectedValue(raceLost);
     const prisma = {
-      product: { findUnique: jest.fn().mockResolvedValue({ id: 'p1', isActive: true }) },
+      product: { findUnique: jest.fn().mockResolvedValue({ id: 'p1', isActive: true, approvalStatus: 'APPROVED' }) },
       wishlist: { upsert },
     } as unknown as PrismaService;
     await expect(new WishlistService(prisma, cfg()).add('user1', 'p1')).resolves.toEqual({ ok: true });
@@ -159,7 +159,7 @@ describe('WishlistService.add', () => {
   it('lỗi DB khác P2002 vẫn nổi lên (không nuốt lỗi thật)', async () => {
     const upsert = jest.fn().mockRejectedValue(Object.assign(new Error('connection lost'), { code: 'P1001' }));
     const prisma = {
-      product: { findUnique: jest.fn().mockResolvedValue({ id: 'p1', isActive: true }) },
+      product: { findUnique: jest.fn().mockResolvedValue({ id: 'p1', isActive: true, approvalStatus: 'APPROVED' }) },
       wishlist: { upsert },
     } as unknown as PrismaService;
     await expect(new WishlistService(prisma, cfg()).add('user1', 'p1')).rejects.toThrow('connection lost');
@@ -186,11 +186,40 @@ describe('WishlistService.add', () => {
   });
 });
 
+describe('WishlistService: chỉ sản phẩm công khai (isActive + APPROVED)', () => {
+  it('add: SP đang bật nhưng chờ duyệt/bị từ chối → NotFound, không tạo dòng yêu thích', async () => {
+    for (const approvalStatus of ['PENDING_REVIEW', 'REJECTED']) {
+      const upsert = jest.fn();
+      const prisma = {
+        product: { findUnique: jest.fn().mockResolvedValue({ id: 'p1', isActive: true, approvalStatus, variations: [] }) },
+        wishlist: { upsert },
+      } as unknown as PrismaService;
+      await expect(new WishlistService(prisma, cfg()).add('user1', 'p1')).rejects.toBeInstanceOf(NotFoundException);
+      expect(upsert).not.toHaveBeenCalled();
+    }
+  });
+
+  it('list và ids: truy vấn sản phẩm đòi cả isActive lẫn approvalStatus APPROVED', async () => {
+    const productFindMany = jest.fn().mockResolvedValue([]);
+    const prisma = {
+      wishlist: { findMany: jest.fn().mockResolvedValue([{ productId: 'p1' }]) },
+      product: { findMany: productFindMany },
+    } as unknown as PrismaService;
+    const svc = new WishlistService(prisma, cfg());
+    await svc.list('user1');
+    await svc.ids('user1');
+    for (const call of productFindMany.mock.calls) {
+      expect(call[0].where).toMatchObject({ isActive: true, approvalStatus: 'APPROVED' });
+    }
+    expect(productFindMany).toHaveBeenCalledTimes(2);
+  });
+});
+
 describe('WishlistService.add — giá lúc lưu (W166)', () => {
   const v = (id: string, retailPrice: number, salePrice: number | null = null, stock = 5) => ({ id, sku: id, retailPrice, salePrice, stock });
   const run = async (variations: ReturnType<typeof v>[]) => {
     const upsert = jest.fn().mockResolvedValue({});
-    const findUnique = jest.fn().mockResolvedValue({ id: 'p1', isActive: true, variations });
+    const findUnique = jest.fn().mockResolvedValue({ id: 'p1', isActive: true, approvalStatus: 'APPROVED', variations });
     const prisma = { product: { findUnique }, wishlist: { upsert } } as unknown as PrismaService;
     await new WishlistService(prisma, cfg()).add('user1', 'p1');
     return { upsert, findUnique, create: upsert.mock.calls[0][0].create };
