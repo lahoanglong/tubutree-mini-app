@@ -7,6 +7,7 @@ import type { SystemConfigService } from '../system-config/system-config.service
 import type { AnalyticsEventsService } from '../analytics/analytics-events.service';
 import type { LoyaltyService } from '../loyalty/loyalty.service';
 import { startOfVnDay, startOfVnMonth } from '../../common/vn-time';
+import { COUNTABLE_PHOTO_REVIEW_WHERE } from './missions/countable-photo-review';
 
 /** Câu đếm mã thu hoạch ($queryRaw trên coupons): nhận theo SQL để không lẫn với các $queryRaw khác. */
 const isHarvestCountSql = (q: unknown): q is Prisma.Sql =>
@@ -1496,9 +1497,10 @@ describe('GameService.getMissions', () => {
       missionProgress: { findMany: jest.fn().mockResolvedValue([]) },
     });
     const res = await new GameService(prisma, makeConfig(), analytics).getMissions('u1');
+    expect(COUNTABLE_PHOTO_REVIEW_WHERE).toMatchObject({ isVisible: true, NOT: { images: { isEmpty: true } }, OR: [{ photoQueuedAt: null }, { approvedAt: { not: null } }] });
     expect(findMany).toHaveBeenCalledWith({
       // Đánh giá ảnh đã qua hàng chờ Góc Sống Xanh chỉ tính khi đã duyệt (đang chờ hay bị ẩn khỏi hàng chờ thì không).
-      where: { userId: 'u1', NOT: { images: { isEmpty: true } }, OR: [{ photoQueuedAt: null }, { approvedAt: { not: null } }] },
+      where: { userId: 'u1', ...COUNTABLE_PHOTO_REVIEW_WHERE },
       select: { productId: true, orderId: true, createdAt: true },
     });
     expect(res.find((m) => m.code === 'REVIEW_3')).toMatchObject({ progress: 1, goal: 3, completed: false, claimed: false });

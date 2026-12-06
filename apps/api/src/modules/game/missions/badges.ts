@@ -1,5 +1,6 @@
 import { Prisma } from '@prisma/client';
 import type { BadgeId } from '@tubutree/shared-types';
+import { countablePhotoReviewSql } from './countable-photo-review';
 import { LEGACY_REFERRAL_CASHBACK_PREFIX, REFERRAL_ORDER2_PREFIX, REFERRAL_ORDER2_REVOKE_PREFIX } from '../../wallet/referral-reward';
 
 /**
@@ -44,7 +45,7 @@ export const BADGE_RULES: Record<BadgeId, Rule> = {
      WHERE r.game = 'daily_quiz' AND r."submittedAt" IS NOT NULL AND r.total >= 3 AND r.correct = r.total ${user}
      GROUP BY r."userId" HAVING COUNT(DISTINCT r."dayKey") >= 10`,
   PHOTO_REVIEW: (user) => Prisma.sql`
-    SELECT DISTINCT v."userId" FROM reviews v WHERE cardinality(v.images) > 0 AND v."isVisible" = true AND v."userId" IS NOT NULL ${user}`,
+    SELECT DISTINCT v."userId" FROM reviews v WHERE ${countablePhotoReviewSql()} AND v."userId" IS NOT NULL ${user}`,
   INVITE_1: (user) => Prisma.sql`
     SELECT t."userId" FROM (${REFERRAL_ROWS}) t WHERE true ${user}
      GROUP BY t."userId"
