@@ -24,7 +24,7 @@ function setup(opts: { queueAdd?: jest.Mock; sendTemplate?: jest.Mock; status?: 
   const userFindUnique = jest.fn().mockResolvedValue({ id: 'u1', phone: opts.userPhone === undefined ? '0900000000' : opts.userPhone });
   const prisma = {
     notificationTemplate: { findUnique: jest.fn().mockResolvedValue(ZNS_TEMPLATE) },
-    user: { findUnique: userFindUnique },
+    user: { findUnique: userFindUnique, findMany: jest.fn().mockResolvedValue([]) },
     notificationLog: { create, update, updateMany, findUnique },
     $executeRaw: executeRaw,
   } as unknown as PrismaService;
@@ -320,7 +320,7 @@ describe('NotificationsService: tin báo trước hạ hạng gửi lại ZNS sa
     };
     const prisma = {
       notificationTemplate: { findUnique: jest.fn().mockResolvedValue(ZNS_TEMPLATE) },
-      user: { findUnique: jest.fn().mockResolvedValue({ id: 'u1', phone: '0900000000' }) },
+      user: { findUnique: jest.fn().mockResolvedValue({ id: 'u1', phone: '0900000000' }), findMany: jest.fn().mockResolvedValue([]) },
       notificationLog,
       $transaction: jest.fn(async (fn: (tx: unknown) => unknown) => fn({ $executeRaw: jest.fn(), notificationLog })),
     } as unknown as PrismaService;

@@ -14,7 +14,7 @@ function makePrisma(over: Record<string, unknown> = {}) {
   const create = jest.fn().mockImplementation(async () => ({ id: `log-${++seq}` }));
   const base = {
     notificationTemplate: { findUnique: jest.fn().mockResolvedValue(null) },
-    user: { findUnique: jest.fn().mockResolvedValue({ id: 'u1', phone: '0900000000' }) },
+    user: { findUnique: jest.fn().mockResolvedValue({ id: 'u1', phone: '0900000000' }), findMany: jest.fn().mockResolvedValue([]) },
     notificationLog: { create, findMany: jest.fn(), updateMany: jest.fn().mockResolvedValue({}) },
   };
   return { prisma: { ...base, ...over } as unknown as PrismaService, create };
@@ -33,6 +33,9 @@ describe('NotificationsService.notify — tài khoản đã gộp (P-T4-482)', (
           const u = table[where.id];
           return u ? { phone: null, isBlocked: false, notifyPromo: true, notifyGarden: true, notifySocial: true, ...u } : null;
         }),
+        findMany: jest.fn().mockImplementation(async ({ where }: { where: { mergedIntoId: { in: string[] } } }) =>
+          Object.entries(table).filter(([, u]) => u.mergedIntoId != null && where.mergedIntoId.in.includes(u.mergedIntoId)).map(([id]) => ({ id })),
+        ),
       },
     });
   const run = async (prisma: PrismaService, userId: string, opts?: { dedupeKey?: string }) =>
@@ -54,8 +57,8 @@ describe('NotificationsService.notify — tài khoản đã gộp (P-T4-482)', (
     );
     await run(prisma, 'a', { dedupeKey: 'ev1' });
     expect(create.mock.calls[0][0].data).toMatchObject({ userId: 'c', payload: expect.objectContaining({ dedupeKey: 'ev1' }) });
-    // dedupe tra đích c và id gọi vào a (log cũ nằm lại ở nguồn); id trung gian b không được biết.
-    expect(findFirst.mock.calls.every(([arg]) => JSON.stringify(arg.where.userId) === '{"in":["c","a"]}')).toBe(true);
+    // dedupe tra cả tập đã gộp về c: c, b (trung gian) và a (id gọi vào).
+    expect(findFirst.mock.calls.every(([arg]) => JSON.stringify(arg.where.userId) === '{"in":["c","b","a"]}')).toBe(true);
   });
 
   it('chuỗi vòng a→b→a không lặp vô hạn: dừng, ghi cho một id trong vòng', async () => {
@@ -121,6 +124,45 @@ describe('NotificationsService.notify — tài khoản đã gộp (P-T4-482)', (
     (prisma as unknown as { notificationLog: Record<string, unknown> }).notificationLog.findFirst = jest.fn().mockResolvedValue(null);
     const svc = new NotificationsService(prisma, { sendTemplate: jest.fn().mockResolvedValue({ ok: true }) } as unknown as ZnsClient, makeAnalytics());
     expect(await svc.sendHeldZns('src', 'ORDER_CONFIRMED', { order_code: 'X1' }, 'zt1', 'X')).toBe('DISPATCHED');
+  });
+
+  // C-T-NOTIFY-DEDUPE-ALL: nơi gọi truyền id ĐÍCH (đơn đã sang đích) mà log cũ nằm ở nguồn.
+  it('notify(đích, X) khi log dedupeKey X nằm ở NGUỒN (đã gộp về đích): không ghi log mới; dedupe tra cả tập nguồn + đích', async () => {
+    const { prisma, create } = withUsers({ src: { mergedIntoId: 'dst' }, dst: { mergedIntoId: null } });
+    const findFirst = logOf(['src']);
+    (prisma as unknown as { notificationLog: Record<string, unknown> }).notificationLog.findFirst = findFirst;
+    await run(prisma, 'dst', { dedupeKey: 'X' });
+    expect(create).not.toHaveBeenCalled();
+    expect(findFirst.mock.calls[0][0].where.userId).toEqual({ in: ['dst', 'src'] });
+  });
+
+  it('chuỗi gộp a→b→c, log nằm ở b (trung gian): notify(c, X) cũng không gửi lại', async () => {
+    const { prisma, create } = withUsers({ a: { mergedIntoId: 'b' }, b: { mergedIntoId: 'c' }, c: { mergedIntoId: null } });
+    (prisma as unknown as { notificationLog: Record<string, unknown> }).notificationLog.findFirst = logOf(['b']);
+    await run(prisma, 'c', { dedupeKey: 'X' });
+    expect(create).not.toHaveBeenCalled();
+  });
+
+  it('không có ai gộp vào id này: dedupe tra đúng một id, và chỉ tốn một truy vấn tìm người gộp (không IN thừa)', async () => {
+    const { prisma } = withUsers({ u1: { mergedIntoId: null } });
+    const findFirst = jest.fn().mockResolvedValue({ id: 'old' });
+    (prisma as unknown as { notificationLog: Record<string, unknown> }).notificationLog.findFirst = findFirst;
+    await run(prisma, 'u1', { dedupeKey: 'X' });
+    expect(findFirst.mock.calls[0][0].where.userId).toBe('u1');
+    expect((prisma.user.findMany as jest.Mock).mock.calls).toHaveLength(1);
+  });
+
+  it('notify không có dedupeKey: KHÔNG tìm tập người gộp (không thêm chi phí cho tin thường)', async () => {
+    const { prisma } = withUsers({ u1: { mergedIntoId: null } });
+    await run(prisma, 'u1');
+    expect((prisma.user.findMany as jest.Mock).mock.calls).toHaveLength(0);
+  });
+
+  it('sendHeldZns(đích, X): log ZNS ở nguồn đã gộp chặn gửi lần hai', async () => {
+    const { prisma } = withUsers({ src: { mergedIntoId: 'dst', phone: null }, dst: { mergedIntoId: null, phone: '0900000000' } });
+    (prisma as unknown as { notificationLog: Record<string, unknown> }).notificationLog.findFirst = logOf(['src']);
+    const svc = new NotificationsService(prisma, { sendTemplate: jest.fn() } as unknown as ZnsClient, makeAnalytics());
+    expect(await svc.sendHeldZns('dst', 'ORDER_CONFIRMED', { order_code: 'X1' }, 'zt1', 'X')).toBe('DUPLICATE');
   });
 
   it('id không gộp: dedupe vẫn tra đúng một id (không IN thừa)', async () => {
@@ -239,7 +281,7 @@ describe('NotificationsService.notify', () => {
           zaloTemplateId: 'zt-123',
         }),
       },
-      user: { findUnique: jest.fn().mockResolvedValue({ id: 'u1', phone: null }) },
+      user: { findUnique: jest.fn().mockResolvedValue({ id: 'u1', phone: null }), findMany: jest.fn().mockResolvedValue([]) },
     });
     const sendTemplate = jest.fn();
     const analytics = makeAnalytics();
@@ -479,7 +521,7 @@ describe('NotificationsService.notifySafe', () => {
 describe('NotificationsService.notify: ZNS chỉ nhận biến mẫu có khai báo (W295)', () => {
   const run = async (bodyTemplate: string, code: string) => {
     const { prisma } = makePrisma({
-      user: { findUnique: jest.fn().mockResolvedValue({ phone: '0900000000', notifyPromo: true, notifyGarden: true, notifySocial: true, isBlocked: false }) },
+      user: { findUnique: jest.fn().mockResolvedValue({ phone: '0900000000', notifyPromo: true, notifyGarden: true, notifySocial: true, isBlocked: false }), findMany: jest.fn().mockResolvedValue([]) },
       notificationTemplate: {
         findUnique: jest.fn().mockResolvedValue({ code, channel: 'ZNS', bodyTemplate, zaloTemplateId: 'zt-cart' }),
       },

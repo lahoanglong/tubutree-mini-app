@@ -147,6 +147,8 @@ export function znsQuietDelayMs(now: Date, startHour: number, endHour: number): 
 
 interface PromoCap {
   userId: string;
+  /** Tài khoản đích + mọi tài khoản đã gộp vào nó (log ZNS cũ nằm lại ở nguồn khi gộp). */
+  userIds?: string[];
   limit: number;
   from: Date;
   to: Date;
@@ -156,6 +158,8 @@ interface PromoCap {
 interface ProactiveCtx {
   limits: ProactiveCapLimits;
   mark: ProactiveMark;
+  /** Tài khoản đích + mọi tài khoản đã gộp vào nó: bộ đếm tin chủ động của các id nguồn vẫn tính. */
+  userIds: string[];
 }
 
 /** Lý do bản ZNS bị bỏ: ba lý do của trần tin chủ động, và `promo_monthly` của trần tin khuyến mãi ZNS theo tháng. */
@@ -222,8 +226,9 @@ export class NotificationsService {
     // Tài khoản đã gộp không còn ai đăng nhập: tin (in-app, ZNS, dedupe) đi theo tài khoản đích, tối đa 8 bước mergedIntoId.
     const userId = await canonicalUserId(this.prisma, toUserId);
     // Log cũ của id nguồn (gửi trước khi gộp) vẫn tính là "đã gửi": tra cả hai id; khoá advisory và log mới theo id đích.
-    const dedupeIds = userId === toUserId ? userId : [userId, toUserId];
     const dedupeKey = opts.dedupeKey;
+    // Cả tập tài khoản đã gộp về đích (log cũ nằm lại ở nguồn): nơi gọi truyền id đích hay id nguồn đều thấy log cũ. Chỉ tìm khi có dedupeKey.
+    const dedupeIds = dedupeKey ? await this.dedupeUserIds(userId, toUserId) : userId;
     const withinMs = opts.dedupeWithinMs != null && opts.dedupeWithinMs > 0 ? opts.dedupeWithinMs : null;
     // Đọc nhanh ngoài transaction: bài viral có hàng trăm lượt tương tác/phút mà chỉ một tin được ghi, nên các lượt còn lại
     // phải rời đi sau đúng một truy vấn thay vì mỗi lượt giữ một kết nối chờ khoá advisory. Kiểm lại trong transaction bên
@@ -299,7 +304,7 @@ export class NotificationsService {
   async sendHeldZns(toUserId: string, templateCode: string, data: Record<string, string>, znsTemplateId: string, dedupeKey: string): Promise<HeldZnsOutcome> {
     // Như notify(): tin đã hoãn từ trước lúc gộp vẫn đi theo tài khoản đích; log ZNS cũ ở id nguồn vẫn chặn gửi lần hai.
     const userId = await canonicalUserId(this.prisma, toUserId);
-    if (await this.prisma.notificationLog.findFirst({ where: this.dedupeWhere(userId === toUserId ? userId : [userId, toUserId], dedupeKey, null, 'ZNS'), select: { id: true } })) return 'DUPLICATE';
+    if (await this.prisma.notificationLog.findFirst({ where: this.dedupeWhere(await this.dedupeUserIds(userId, toUserId), dedupeKey, null, 'ZNS'), select: { id: true } })) return 'DUPLICATE';
     const user = await this.prisma.user.findUnique({ where: { id: userId }, select: { phone: true, isBlocked: true, notifyPromo: true, notifyGarden: true, notifySocial: true } });
     if (!user?.phone) return 'NO_PHONE';
     if (!isAllowedByPrefs(templateCode, user)) return 'PREFS';
@@ -382,6 +387,27 @@ export class NotificationsService {
     }
   }
 
+  /**
+   * Đích + mọi tài khoản có chuỗi mergedIntoId về đích (tối đa 8 bước, duyệt từng tầng: một truy vấn khi không ai gộp vào, như WITH RECURSIVE nhưng
+   * không cần SQL thô). Trả đúng `canonical` (chuỗi) khi không có ai, để truy vấn dedupe giữ nguyên dạng cũ.
+   */
+  private async mergedFamily(canonical: string): Promise<string[]> {
+    const seen = new Set<string>([canonical]);
+    let frontier = [canonical];
+    for (let depth = 0; depth < 8 && frontier.length > 0; depth++) {
+      const rows = await this.prisma.user.findMany({ where: { mergedIntoId: { in: frontier } }, select: { id: true } });
+      frontier = rows.map((r) => r.id).filter((id) => !seen.has(id));
+      frontier.forEach((id) => seen.add(id));
+    }
+    return [...seen];
+  }
+
+  private async dedupeUserIds(canonical: string, called: string): Promise<string | string[]> {
+    const ids = new Set(await this.mergedFamily(canonical));
+    ids.add(called);
+    return ids.size === 1 ? canonical : [canonical, ...[...ids].filter((id) => id !== canonical)];
+  }
+
   /** `userIds`: id đích đứng đầu, kèm id nguồn khi tài khoản đã gộp (notification_logs nằm lại ở nguồn: dedupe phải thấy cả hai). */
   private dedupeWhere(userIds: string | readonly string[], dedupeKey: string, withinMs: number | null, channel: 'INAPP' | 'ZNS' = 'INAPP') {
     const ids = typeof userIds === 'string' ? [userIds] : [...new Set(userIds)];
@@ -419,17 +445,21 @@ export class NotificationsService {
     // Trần chỉ áp cho tin khuyến mãi/hậu mãi (cùng danh sách mẫu Marketing được sửa); bỏ ZNS thì tin trong app vẫn đã lưu.
     // Tin tạo trong giờ yên tĩnh tới tay khách sau nửa đêm: tính vào tháng của lúc tới, nếu không khách nhận 3 tin trong một
     // tháng dương lịch khi tin tạo ngày cuối tháng.
+    // Trần tính cả tin đã gửi cho tài khoản nguồn đã gộp vào đích; chỉ tìm tập đó với mẫu có trần.
+    const capped = MARKETING_TEMPLATE_CODES.has(templateCode) || notificationDelivery(templateCode).kind === 'PROACTIVE';
+    const family = capped ? await this.mergedFamily(userId) : [userId];
     const cap = MARKETING_TEMPLATE_CODES.has(templateCode) ? await this.promoCap(userId, deliverAt) : null;
+    if (cap) cap.userIds = family;
     if (cap && (await this.promoZnsCount(this.prisma, cap)) >= cap.limit) {
       this.logger.debug(`Bỏ ZNS ${templateCode} cho ${userId}: đủ ${cap.limit} tin khuyến mãi ZNS trong tháng.`);
       return this.recordPromoMonthlyCapped(userId, templateCode);
     }
-    const proactive = await this.proactiveCtx(templateCode, deliverAt);
+    const proactive = await this.proactiveCtx(templateCode, deliverAt, family);
     // Không có hàng đợi thì ZNS gửi ngay bên dưới, trước khi có log: giành lượt trước khi gọi Zalo.
     if (proactive && !queue) {
       const slot = await this.prisma.$transaction(async (tx) => {
         await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`zns-cap:${userId}`}))`;
-        return claimProactiveSlot(tx, { userId, dayKey: proactive.mark.dayKey, group: proactive.mark.group, templateCode, limits: proactive.limits, releasedPayload });
+        return claimProactiveSlot(tx, { userId, userIds: proactive.userIds, dayKey: proactive.mark.dayKey, group: proactive.mark.group, templateCode, limits: proactive.limits, releasedPayload });
       });
       if (!slot.ok) return this.recordSuppressed(userId, templateCode, proactive.mark.group, slot.reason);
       if (slot.preempted) await this.afterPreempt(userId, slot.preempted, templateCode);
@@ -527,7 +557,7 @@ export class NotificationsService {
   private promoZnsCount(db: Pick<PrismaService, 'notificationLog'>, cap: PromoCap): Promise<number> {
     return db.notificationLog.count({
       where: {
-        userId: cap.userId,
+        userId: cap.userIds && cap.userIds.length > 1 ? { in: cap.userIds } : cap.userId,
         channel: 'ZNS',
         templateCode: { in: [...MARKETING_TEMPLATE_CODES] },
         status: { in: ['PENDING', 'RETRYING', 'SENT'] },
@@ -552,7 +582,7 @@ export class NotificationsService {
       if (cap && (await this.promoZnsCount(tx, cap)) >= cap.limit) return { log: null, reason: 'promo_monthly' };
       let preempted: { id: string; templateCode: string } | null = null;
       if (proactive) {
-        const slot = await claimProactiveSlot(tx, { userId, dayKey: proactive.mark.dayKey, group: proactive.mark.group, templateCode, limits: proactive.limits, releasedPayload });
+        const slot = await claimProactiveSlot(tx, { userId, userIds: proactive.userIds, dayKey: proactive.mark.dayKey, group: proactive.mark.group, templateCode, limits: proactive.limits, releasedPayload });
         if (!slot.ok) return { log: null, reason: slot.reason };
         preempted = slot.preempted;
       }
@@ -561,11 +591,11 @@ export class NotificationsService {
   }
 
   /** null khi trần tin chủ động tắt (mặc định) hoặc mẫu là tin giao dịch: tin đi đường cũ, không đếm. */
-  private async proactiveCtx(templateCode: string, deliverAt: Date): Promise<ProactiveCtx | null> {
+  private async proactiveCtx(templateCode: string, deliverAt: Date, userIds: string[]): Promise<ProactiveCtx | null> {
     const delivery = notificationDelivery(templateCode);
     if (delivery.kind !== 'PROACTIVE') return null;
     const limits = await readProactiveCap(this.config);
-    return limits ? { limits, mark: { dayKey: proactiveDayKey(deliverAt), group: delivery.group } } : null;
+    return limits ? { limits, mark: { dayKey: proactiveDayKey(deliverAt), group: delivery.group }, userIds } : null;
   }
 
   /** Trần tin khuyến mãi ZNS theo tháng bỏ bản ZNS: ghi cùng sự kiện với trần tin chủ động để bảng "Tin nào ra đơn" đếm được. */

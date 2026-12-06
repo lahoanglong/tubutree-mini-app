@@ -17,7 +17,7 @@ function setup(opts: { templateCode: string; failQuietConfig?: boolean }) {
     notificationTemplate: {
       findUnique: jest.fn().mockResolvedValue({ code: opts.templateCode, channel: 'ZNS', bodyTemplate: 'x', zaloTemplateId: 'zt-1' }),
     },
-    user: { findUnique: jest.fn().mockResolvedValue({ id: 'u1', phone: '0900000000', notifyPromo: true, notifyGarden: true }) },
+    user: { findUnique: jest.fn().mockResolvedValue({ id: 'u1', phone: '0900000000', notifyPromo: true, notifyGarden: true }), findMany: jest.fn().mockResolvedValue([]) },
     notificationLog: { create, count, findFirst: jest.fn().mockResolvedValue(null), update: jest.fn() },
     $executeRaw: jest.fn().mockResolvedValue(1),
   } as Record<string, unknown>;

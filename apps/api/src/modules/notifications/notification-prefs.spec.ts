@@ -18,6 +18,7 @@ function setup(user: Record<string, unknown> | null) {
     user: {
       findUnique: jest.fn().mockResolvedValue(user),
       findUniqueOrThrow: jest.fn().mockResolvedValue(user),
+      findMany: jest.fn().mockResolvedValue([]),
       update,
     },
     notificationLog: { create, count: jest.fn().mockResolvedValue(0) },
