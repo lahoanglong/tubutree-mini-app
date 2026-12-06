@@ -9,7 +9,7 @@ import { useRouter } from 'next/navigation';
 import { Sprout } from 'lucide-react';
 import { useQuery, useMutation, useMutationState, useQueryClient, useIsMutating } from '@tanstack/react-query';
 import { WASTE_QUERY_KEYS } from '@tubutree/app-core/api/waste';
-import { PICKUP_ATTACH_409_RE } from '@tubutree/app-core/waste-copy';
+import { PICKUP_ATTACH_409_RE } from '@tubutree/app-core/pickup-attach-409';
 import type { QuotePendingGiftDTO } from '@tubutree/shared-types';
 import { useAuth } from '@/lib/auth-context';
 import { rememberActiveOrder } from '@tubutree/app-core/home-todo-rows';

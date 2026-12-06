@@ -1,5 +1,6 @@
 'use client';
 
+import dynamic from 'next/dynamic';
 import { Fragment, useEffect, useLayoutEffect, useMemo, useState, type CSSProperties, type ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
 import { smartPush } from '@/lib/root-link-guard';
@@ -34,7 +35,9 @@ import { GreenCornerStrip } from './green-corner-strip';
 import { HomeContextStrip, useHomeContextVariant } from './context-strip';
 import { HomeQuickAddProvider } from './home-quick-add';
 import { HomeCombos } from './home-combos';
-import { Sale1212Block } from './sale-1212-strip';
+// The 12.12 block only draws when its flag is on (the default is off), so its code (strip, featured combos, title logic) is fetched on demand, not in the
+// first-load chunk of every Trang chủ visit. It is still rendered on the server, so nothing shifts when it is on.
+const Sale1212Block = dynamic(() => import('./sale-1212-strip').then((m) => m.Sale1212Block));
 import { useSale1212 } from './use-sale-1212';
 import { FlashSale } from './flash-sale';
 import { refreshHomeQueries } from './home-blocks';
