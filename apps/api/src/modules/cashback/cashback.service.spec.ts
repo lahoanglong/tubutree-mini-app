@@ -167,6 +167,61 @@ describe('CashbackService.ingest', () => {
     );
   });
 
+  it('hoa hồng 90, tỉ lệ 0,7 → userReward 63 (Math.floor(90 * 0,7) ra 62 do số thực), cộng cashbackPending 63 (P-T1-463)', async () => {
+    const create = jest.fn().mockResolvedValue({});
+    const userUpdate = jest.fn().mockResolvedValue({});
+    const prisma = {
+      cashbackClick: { findUnique: jest.fn().mockResolvedValue({ id: 'c1', userId: 'u1' }) },
+      cashbackTransaction: { findFirst: jest.fn().mockResolvedValue(null), create },
+      user: { update: userUpdate },
+      $transaction: jest.fn().mockResolvedValue([]),
+    } as unknown as PrismaService;
+    expect(Math.floor(90 * 0.7)).toBe(62); // chứng minh lỗi số thực của bản cũ
+    await new CashbackService(prisma, config, notifications, registry).ingest(event({ commission: 90 }), 'accesstrade');
+    expect(create.mock.calls[0][0].data.userReward).toBe(63);
+    expect(userUpdate).toHaveBeenCalledWith(expect.objectContaining({ data: { cashbackPending: { increment: 63 } } }));
+  });
+
+  it('quét hoa hồng 0..5000, tỉ lệ 0,7: userReward luôn bằng floor(commission × 70 / 100) tính bằng số nguyên (P-T1-463)', async () => {
+    const seen: number[] = [];
+    const create = jest.fn(async ({ data }: { data: { userReward: number } }) => (seen.push(data.userReward), {}));
+    const prisma = {
+      cashbackClick: { findUnique: jest.fn().mockResolvedValue({ id: 'c1', userId: 'u1' }) },
+      cashbackTransaction: { findFirst: jest.fn().mockResolvedValue(null), create },
+      user: { update: jest.fn().mockResolvedValue({}) },
+      $transaction: jest.fn().mockResolvedValue([]),
+    } as unknown as PrismaService;
+    const svc = new CashbackService(prisma, config, notifications, registry);
+    const wrong: number[] = [];
+    for (let c = 0; c <= 5000; c++) {
+      await svc.ingest(event({ commission: c, merchantOrderId: `o${c}` }), 'accesstrade');
+      const exact = Math.floor((c * 70) / 100);
+      if (seen[c] !== exact) wrong.push(c);
+    }
+    expect(seen).toHaveLength(5001);
+    expect(wrong).toEqual([]);
+  });
+
+  it('tỉ lệ cấu hình khác 0,58 (admin đổi): hoa hồng 50 → 29, 100 → 58, 200 → 116 (Math.floor số thực ra 28, 57, 115) (P-T1-463)', async () => {
+    const make = (share: number) => {
+      const create = jest.fn().mockResolvedValue({});
+      const prisma = {
+        cashbackClick: { findUnique: jest.fn().mockResolvedValue({ id: 'c1', userId: 'u1' }) },
+        cashbackTransaction: { findFirst: jest.fn().mockResolvedValue(null), create },
+        user: { update: jest.fn().mockResolvedValue({}) },
+        $transaction: jest.fn().mockResolvedValue([]),
+      } as unknown as PrismaService;
+      const cfg = { get: async () => share } as unknown as SystemConfigService;
+      return { svc: new CashbackService(prisma, cfg, notifications, registry), create };
+    };
+    const t = make(0.58);
+    for (const [c, want] of [[50, 29], [100, 58], [200, 116]] as const) {
+      await t.svc.ingest(event({ commission: c, merchantOrderId: `m${c}` }), 'accesstrade');
+      expect(t.create.mock.calls[t.create.mock.calls.length - 1]![0].data.userReward).toBe(want);
+    }
+    expect(Math.floor(50 * 0.58)).toBe(28);
+  });
+
   it('pending → tạo giao dịch nhưng KHÔNG cộng cashbackPending', async () => {
     const create = jest.fn().mockResolvedValue({});
     const userUpdate = jest.fn();
