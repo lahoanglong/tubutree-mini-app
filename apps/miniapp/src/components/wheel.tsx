@@ -22,7 +22,7 @@ export function WheelOfFortune({
   onEarnPoints?: () => void;
   onSpin: () => Promise<SpinResult>;
   /** `null` = vừa bắt đầu lượt quay mới; có `prize` = kết quả thật của backend. Hộp kết quả do cấp trang dựng (xem WheelPrizeSheet). */
-  onResult: (prize: SpinResult['prize'] | null) => void;
+  onResult: (prize: SpinResult['prize'] | null, replayed?: boolean) => void;
 }) {
   const [rotation, setRotation] = useState(0);
   const [spinning, setSpinning] = useState(false);
@@ -38,8 +38,11 @@ export function WheelOfFortune({
     try {
       // Chờ giải thật của máy chủ rồi mới quay, để kim dừng đúng ô trúng. Lỗi thì bánh xe đứng yên.
       const result = await onSpin();
-      // Kết quả lưu của lượt trước (khoá cũ): đã báo ở caller, không quay như trúng mới.
-      if (result.replayed) return;
+      // Kết quả lưu của lượt trước (khoá cũ): không quay như trúng mới, chỉ mở hộp để khách thấy giải đã trúng (hộp ghi rõ là kết quả lượt trước).
+      if (result.replayed) {
+        onResult(result.prize, true);
+        return;
+      }
       const slot = pickWheelSlot(result.prize);
       setRotation((r) => wheelRotationFor(r, slot, 5, Math.random() - 0.5));
       await new Promise((r) => setTimeout(r, SPIN_MS));

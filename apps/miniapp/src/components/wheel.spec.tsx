@@ -364,13 +364,28 @@ describe('WheelOfFortune — lỗi', () => {
 });
 
 describe('WheelOfFortune — kết quả đã lưu của lượt trước (replayed)', () => {
-  it('replayed: không hiện hộp "Chúc mừng!" như trúng mới, nút quay mở lại ngay', async () => {
+  it('replayed: không quay như trúng mới, mở hộp "Kết quả lượt trước" với giải đã trúng và dòng đã ghi nhận; nút quay mở lại', async () => {
     const onSpin = vi.fn().mockResolvedValue({ ...POINTS_PRIZE, replayed: true });
     render(<WheelOfFortune cost={20} onSpin={onSpin} />);
     fireEvent.click(spinButton());
     await advance(0);
+    expect(screen.getByText('Kết quả lượt trước')).toBeInTheDocument();
     expect(screen.queryByText('Chúc mừng!')).not.toBeInTheDocument();
+    expect(screen.getByText('Thưởng 50 Điểm Xanh')).toBeInTheDocument();
+    expect(screen.getByText(/đã được ghi nhận trước đó/)).toBeInTheDocument();
     expect(spinButton()).toBeEnabled();
-    expect(spinButton()).toHaveTextContent('Quay ngay (20 Điểm Xanh)');
+  });
+
+  it('lượt mới sau replayed: hộp trở lại "Chúc mừng!", không còn dòng ghi nhận', async () => {
+    const onSpin = vi.fn().mockResolvedValueOnce({ ...POINTS_PRIZE, replayed: true }).mockResolvedValue(POINTS_PRIZE);
+    render(<WheelOfFortune cost={20} onSpin={onSpin} />);
+    fireEvent.click(spinButton());
+    await advance(0);
+    fireEvent.click(screen.getByRole('button', { name: 'Tuyệt vời!' }));
+    await advance(500);
+    fireEvent.click(spinButton());
+    await advance(SPIN_MS);
+    expect(screen.getByText('Chúc mừng!')).toBeInTheDocument();
+    expect(screen.queryByText(/đã được ghi nhận trước đó/)).not.toBeInTheDocument();
   });
 });
