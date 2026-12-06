@@ -1,3 +1,4 @@
+import { safeErrorText } from '../../../common/prisma-log-safe';
 import { ConflictException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { Prisma, type WasteActorRole, type WasteRequestStatus } from '@prisma/client';
 import type {
@@ -266,7 +267,7 @@ export class WasteReceiveService {
       try {
         await this.notifier.parcelReceived(done.req.userId, { id: done.req.id, code: done.req.code }, done.eventId);
       } catch (e) {
-        this.logger.warn(`parcelReceived notify failed for ${done.req.id}: ${String(e)}`);
+        this.logger.warn(`parcelReceived notify failed for ${done.req.id}: ${safeErrorText(e)}`);
       }
       return { outcome: 'RECEIVED', requestId: id, receivedAt: done.receivedAt.toISOString() };
     }
@@ -566,7 +567,7 @@ export class WasteReceiveService {
     try {
       await this.notifier.parcelReceived(done.req.userId, { id: done.req.id, code: done.req.code }, done.eventId);
     } catch (e) {
-      this.logger.warn(`parcelReceived notify failed for ${done.req.id}: ${String(e)}`);
+      this.logger.warn(`parcelReceived notify failed for ${done.req.id}: ${safeErrorText(e)}`);
     }
     return done.unmatched;
   }

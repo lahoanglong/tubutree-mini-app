@@ -1,3 +1,4 @@
+import { safeErrorText } from '../../common/prisma-log-safe';
 import { ConflictException, ForbiddenException, Injectable, Logger, Optional, ServiceUnavailableException, UnauthorizedException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
@@ -82,7 +83,7 @@ export class AuthService {
     try {
       await this.vouchers.grantWelcomeNow(userId, { becameRealNow: true, personPhone });
     } catch (err) {
-      this.logger.warn(`Cấp voucher chào mừng cho ${userId} lỗi, chờ cron: ${err instanceof Error ? err.message : err}`);
+      this.logger.warn(`Cấp voucher chào mừng cho ${userId} lỗi, chờ cron: ${safeErrorText(err)}`);
     }
   }
 
@@ -699,7 +700,7 @@ export class AuthService {
         ]);
       }
     } catch (err) {
-      this.logger.warn(`Ghi sổ admin cho lượt gắn Zalo bị từ chối lỗi: ${err instanceof Error ? err.message : err}`);
+      this.logger.warn(`Ghi sổ admin cho lượt gắn Zalo bị từ chối lỗi: ${safeErrorText(err)}`);
     }
     throw zaloLinkedElsewhere();
   }
@@ -958,7 +959,7 @@ export class AuthService {
     if (!parent || parent.rotatedAt === null || markMoved || (mark && parent.createdAt <= mark)) {
       await this.prisma.refreshToken
         .updateMany({ where: { tokenHash: this.hashToken(res.refreshToken), revokedAt: null }, data: { revokedAt: new Date() } })
-        .catch((err) => this.logger.warn(`Thu hồi token con sau khi phiên bị cắt thất bại: ${err}`));
+        .catch((err) => this.logger.warn(`Thu hồi token con sau khi phiên bị cắt thất bại: ${safeErrorText(err)}`));
       throw new UnauthorizedException('Refresh token không hợp lệ hoặc đã hết hạn.');
     }
     return res;
@@ -1005,7 +1006,7 @@ export class AuthService {
         UPDATE refresh_tokens SET "revokedAt" = COALESCE("revokedAt", ${now}), "rotatedAt" = NULL
         WHERE id IN (SELECT id FROM d)`;
     } catch (err) {
-      this.logger.warn(`Revoke refresh token thất bại khi logout: ${err}`);
+      this.logger.warn(`Revoke refresh token thất bại khi logout: ${safeErrorText(err)}`);
     }
   }
 
@@ -1066,7 +1067,7 @@ export class AuthService {
     try {
       await this.externalChat.linkByPhone(user);
     } catch (err) {
-      this.logger.warn(`Liên kết điểm đơn chat cho ${user.id} lỗi, chờ cron: ${err instanceof Error ? err.message : err}`);
+      this.logger.warn(`Liên kết điểm đơn chat cho ${user.id} lỗi, chờ cron: ${safeErrorText(err)}`);
     }
   }
 

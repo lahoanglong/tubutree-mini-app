@@ -1,3 +1,4 @@
+import { safeErrorText } from '../../common/prisma-log-safe';
 import { createHmac } from 'node:crypto';
 import { deriveKey } from '../../common/crypto/derived-key';
 import { Inject, Injectable, Logger, Optional } from '@nestjs/common';
@@ -128,7 +129,7 @@ export class OpsEmailService {
       );
       return 'BLOCKED';
     } catch (e) {
-      this.logger.warn(`Email báo động vận hành lỗi không lường trước: ${e instanceof Error ? e.message : String(e)}`);
+      this.logger.warn(`Email báo động vận hành lỗi không lường trước: ${safeErrorText(e)}`);
       return 'RETRY';
     }
   }
@@ -152,7 +153,7 @@ export class OpsEmailService {
       const failedWith = (block.detail as { fingerprint?: unknown } | null)?.fingerprint;
       return failedWith !== this.fingerprint(cfg);
     } catch (e) {
-      this.logger.warn(`Không đọc được trạng thái gửi email báo động: ${e instanceof Error ? e.message : String(e)}`);
+      this.logger.warn(`Không đọc được trạng thái gửi email báo động: ${safeErrorText(e)}`);
       return false;
     }
   }
@@ -180,7 +181,7 @@ export class OpsEmailService {
       this.logger.warn(`Bản tin sáng không gửi được (${res.kind}): ${res.error}`);
       return res.kind === 'TRANSIENT' ? 'RETRY' : 'BLOCKED';
     } catch (e) {
-      this.logger.warn(`Bản tin sáng lỗi không lường trước: ${e instanceof Error ? e.message : String(e)}`);
+      this.logger.warn(`Bản tin sáng lỗi không lường trước: ${safeErrorText(e)}`);
       return 'RETRY';
     }
   }
@@ -199,7 +200,7 @@ export class OpsEmailService {
       this.logger.warn(`Email thử báo động vận hành lỗi (${res.kind}): ${res.error}`);
       return { ok: false, reason: 'SEND_FAILED', error: res.error, kind: res.kind };
     } catch (e) {
-      this.logger.warn(`Email thử báo động vận hành lỗi không lường trước: ${e instanceof Error ? e.message : String(e)}`);
+      this.logger.warn(`Email thử báo động vận hành lỗi không lường trước: ${safeErrorText(e)}`);
       return { ok: false, reason: 'SEND_FAILED', error: 'Lỗi không lường trước khi gửi email thử.', kind: 'TRANSIENT' };
     }
   }
@@ -263,7 +264,7 @@ export class OpsEmailService {
   /** Một dòng, đã che tài khoản/mật khẩu SMTP — an toàn để log và lưu cho màn admin. */
   private describeError(e: unknown, cfg: Ready): string {
     const code = typeof (e as { code?: unknown } | null)?.code === 'string' ? (e as { code: string }).code : '';
-    const message = e instanceof Error ? e.message : String(e);
+    const message = safeErrorText(e);
     const secrets = [cfg.smtp.auth?.user ?? '', cfg.smtp.auth?.pass ?? ''];
     const line = scrubSecrets(`${code ? `${code}: ` : ''}${message}`, secrets).replace(/\s+/g, ' ').trim();
     return line.length > ERROR_MAX ? `${line.slice(0, ERROR_MAX - 1)}…` : line;
@@ -273,7 +274,7 @@ export class OpsEmailService {
     try {
       await recordEmailDelivery(this.prisma, res);
     } catch (e) {
-      this.logger.warn(`Không ghi được trạng thái gửi email báo động: ${e instanceof Error ? e.message : String(e)}`);
+      this.logger.warn(`Không ghi được trạng thái gửi email báo động: ${safeErrorText(e)}`);
     }
   }
 }

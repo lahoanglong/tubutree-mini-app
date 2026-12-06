@@ -1,3 +1,4 @@
+import { safeErrorText } from '../../../common/prisma-log-safe';
 import { InjectQueue } from '@nestjs/bullmq';
 import { Injectable, Logger, Optional } from '@nestjs/common';
 import type { Prisma, WasteCloseReason, WasteMethod, WasteRequestStatus } from '@prisma/client';
@@ -132,11 +133,11 @@ export class WasteShipLockService {
         cancelledRequestIds.push(row.id);
         if (row.method === 'HOME_PICKUP' && row.gomdonOrderId && this.gomdonQueue) {
           await enqueueGomdonWasteCancel(this.gomdonQueue, row.id, row.code).catch((e) =>
-            this.logger.error(`ship-lock: xếp lệnh huỷ vận đơn Gomdon của ${row.code} lỗi: ${String(e)}`),
+            this.logger.error(`ship-lock: xếp lệnh huỷ vận đơn Gomdon của ${row.code} lỗi: ${safeErrorText(e)}`),
           );
         }
       } catch (e) {
-        this.logger.warn(`ship-lock cancel of request ${row.id} failed: ${String(e)}`);
+        this.logger.warn(`ship-lock cancel of request ${row.id} failed: ${safeErrorText(e)}`);
       }
     }
     return { locked: true, shipLockedAt: at, cancelledRequestIds };

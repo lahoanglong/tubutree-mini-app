@@ -1,3 +1,4 @@
+import { safeErrorText } from '../../../../common/prisma-log-safe';
 import { HttpException, HttpStatus, Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { MINI_ERROR_CODES, type MiniErrorCode } from '@tubutree/shared-types';
@@ -284,7 +285,7 @@ export class MatcherService {
       });
       return settled.water;
     } catch (err) {
-      this.logger.warn(`Chọn Chuẩn Xanh của ${userId}: chưa cộng được 💧 (${String(err)})`);
+      this.logger.warn(`Chọn Chuẩn Xanh của ${userId}: chưa cộng được 💧 (${safeErrorText(err)})`);
       return 0;
     }
   }

@@ -1,3 +1,4 @@
+import { safeErrorText } from '../../common/prisma-log-safe';
 import { BadRequestException, Injectable, Logger } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service';
 import { SystemConfigService } from '../system-config/system-config.service';
@@ -62,7 +63,7 @@ export class DailyCheckInService {
       });
       return rows.map((r) => r.dayKey);
     } catch (e) {
-      this.log.warn(`Không đọc được ngày điểm danh của ${userId}: ${String(e)}`);
+      this.log.warn(`Không đọc được ngày điểm danh của ${userId}: ${safeErrorText(e)}`);
       return [];
     }
   }

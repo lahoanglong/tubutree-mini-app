@@ -20,6 +20,18 @@ const FILES = [
   'waste-exchange/pickup/waste-expiry.cron.ts',
   'admin/admin.service.ts',
   'feed/community-feed.service.ts',
+  'waste-exchange/core/waste-notifier.service.ts',
+  'waste-exchange/receiving/waste-reverse.service.ts',
+  'waste-exchange/receiving/waste-receive.service.ts',
+  'waste-exchange/core/waste-ship-lock.service.ts',
+  'waste-exchange/receiving/waste-admin-requests.service.ts',
+  'auth/auth.service.ts',
+  'analytics/analytics-events.service.ts',
+  'daily-check-in/daily-check-in.service.ts',
+  'game/mini/game-mini.service.ts',
+  'game/mini/matcher/matcher.service.ts',
+  'ops/ops-email.service.ts',
+  'integrations/mss/catalog/mss-catalog.service.ts',
   'support-chat/support-chat-forward.processor.ts',
   'support-chat/support-chat.service.ts',
   'support-chat/support-chat-admin.service.ts',
@@ -28,10 +40,19 @@ const FILES = [
   'dealer/dealer.service.ts',
 ];
 
-const RAW = [/\b(\w+) instanceof Error \? \(?\1\.(?:message|stack)/, /\((\w+) as Error\)\.message/];
+const RAW = [
+  /\b(\w+) instanceof Error \? \(?\1\.(?:message|stack)/,
+  /\((\w+) as Error\)\.message/,
+  // `${String(e)}` và `${err}` in cả message của lỗi Prisma (kể cả giá trị cột).
+  /\$\{String\((\w+)\)\}/,
+  /\$\{(?:err|error|e)\}/,
+];
 
 /** Dòng chứa đoạn này được phép: lý do ở cuối mỗi mục. */
 const ALLOWED: Array<{ file: string; snippet: string; why: string }> = [
+  { file: 'orders/order-status.service.ts', snippet: 'chạy lại phần đảo sau huỷ/trả chưa xong — ${error}', why: 'error đã là safeErrorText(failure) ở dòng trên' },
+  { file: 'ops/ops-email.service.ts', snippet: 'Email báo động vận hành không gửi được: ${error}', why: 'error là chuỗi tự dựng từ lỗi cấu hình, không phải đối tượng lỗi' },
+  { file: 'integrations/mss/catalog/mss-catalog.service.ts', snippet: 'dừng: ${error}', why: 'error đã qua safeErrorText ở dòng trên (hoặc tên lỗi MSS/chuỗi cố định)' },
   { file: 'ops/ops-health.service.ts', snippet: 'return { ok: false, error:', why: 'kết quả trả cho màn admin, không vào log' },
   { file: 'ops/ops-health.service.ts', snippet: 'scrubWebhookUrl(', why: 'lỗi gọi webhook ngoài, đã lọc URL, ghi trạng thái webhook' },
 ];
@@ -49,6 +70,8 @@ describe('log không ghép message lỗi thô ở luồng tiền/đơn/admin', (
   it('bộ quét thật sự bắt được mẫu xấu (không phải cái vỏ rỗng)', () => {
     expect(RAW.some((r) => r.test('this.logger.warn(`x: ${err instanceof Error ? err.message : err}`)'))).toBe(true);
     expect(RAW.some((r) => r.test('this.logger.warn(`x: ${(e as Error).message}`)'))).toBe(true);
+    expect(RAW.some((r) => r.test('this.logger.warn(`x: ${String(e)}`)'))).toBe(true);
+    expect(RAW.some((r) => r.test('this.logger.warn(`x: ${err}`)'))).toBe(true);
     expect(RAW.some((r) => r.test('this.logger.warn(`x: ${safeErrorText(err)}`)'))).toBe(false);
   });
 });
