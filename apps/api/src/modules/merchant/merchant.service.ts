@@ -913,7 +913,8 @@ export class MerchantService {
     const ownWhere: Prisma.ProductWhereInput = { storefrontId: store.id };
     const resellWhere: Prisma.StorefrontItemWhereInput = {
       collection: { storefrontId: store.id },
-      product: { storefrontId: { not: store.id } },
+      // `storefrontId <> id` ra NULL với món Tubu (storefrontId NULL) nên phải cho NULL qua rõ ràng.
+      product: { OR: [{ storefrontId: null }, { storefrontId: { not: store.id } }] },
     };
 
     // 1. Sản phẩm do merchant tự đăng
