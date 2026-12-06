@@ -24,6 +24,54 @@ function makeAnalytics() {
   return { recordBestEffort: jest.fn().mockResolvedValue(undefined) } as unknown as AnalyticsEventsService;
 }
 
+describe('NotificationsService.notify — tài khoản đã gộp (P-T4-482)', () => {
+  /** user.findUnique giả theo bảng id → { mergedIntoId, phone }. */
+  const withUsers = (table: Record<string, { mergedIntoId: string | null; phone?: string | null }>) =>
+    makePrisma({
+      user: {
+        findUnique: jest.fn().mockImplementation(async ({ where }: { where: { id: string } }) => {
+          const u = table[where.id];
+          return u ? { phone: null, isBlocked: false, notifyPromo: true, notifyGarden: true, notifySocial: true, ...u } : null;
+        }),
+      },
+    });
+  const run = async (prisma: PrismaService, userId: string, opts?: { dedupeKey?: string }) =>
+    new NotificationsService(prisma, { sendTemplate: jest.fn() } as unknown as ZnsClient, makeAnalytics()).notify(userId, 'ORDER_CONFIRMED', { order_code: 'X1' }, opts);
+
+  it('id có mergedIntoId: tin in-app ghi cho tài khoản ĐÍCH, không phải nguồn', async () => {
+    const { prisma, create } = withUsers({ src: { mergedIntoId: 'dst' }, dst: { mergedIntoId: null } });
+    await run(prisma, 'src');
+    expect(create).toHaveBeenCalledTimes(1);
+    expect(create.mock.calls[0][0].data.userId).toBe('dst');
+  });
+
+  it('chuỗi gộp nhiều bước a→b→c: ghi cho c; dedupeKey giữ nguyên và tra theo c', async () => {
+    const { prisma, create } = withUsers({ a: { mergedIntoId: 'b' }, b: { mergedIntoId: 'c' }, c: { mergedIntoId: null } });
+    const findFirst = jest.fn().mockResolvedValue(null);
+    (prisma as unknown as { notificationLog: Record<string, unknown> }).notificationLog.findFirst = findFirst;
+    (prisma as unknown as { $transaction: unknown }).$transaction = jest.fn(async (fn: (tx: unknown) => unknown) =>
+      fn({ $executeRaw: jest.fn(), notificationLog: { findFirst, create } }),
+    );
+    await run(prisma, 'a', { dedupeKey: 'ev1' });
+    expect(create.mock.calls[0][0].data).toMatchObject({ userId: 'c', payload: expect.objectContaining({ dedupeKey: 'ev1' }) });
+    expect(JSON.stringify(findFirst.mock.calls)).toContain('"c"');
+    expect(JSON.stringify(findFirst.mock.calls)).not.toContain('"a"');
+  });
+
+  it('chuỗi vòng a→b→a không lặp vô hạn: dừng, ghi cho một id trong vòng', async () => {
+    const { prisma, create } = withUsers({ a: { mergedIntoId: 'b' }, b: { mergedIntoId: 'a' } });
+    await run(prisma, 'a');
+    expect(create).toHaveBeenCalledTimes(1);
+    expect(['a', 'b']).toContain(create.mock.calls[0][0].data.userId);
+  });
+
+  it('id không gộp: giữ nguyên userId', async () => {
+    const { prisma, create } = withUsers({ u1: { mergedIntoId: null } });
+    await run(prisma, 'u1');
+    expect(create.mock.calls[0][0].data.userId).toBe('u1');
+  });
+});
+
 describe('NotificationsService.notify', () => {
   /**
    * Thiếu template thì fallback CŨ in nguyên văn mã code cho khách — họ nhận được một thông báo

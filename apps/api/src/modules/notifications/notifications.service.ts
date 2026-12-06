@@ -1,3 +1,4 @@
+import { canonicalUserId } from '../external-points/external-claim-audit';
 import { Inject, Injectable, Logger, Optional } from '@nestjs/common';
 import { znsTemplateData } from './notification-variables';
 import { InjectQueue } from '@nestjs/bullmq';
@@ -213,11 +214,13 @@ export class NotificationsService {
    * `inAppOnly`: chỉ lưu tin trong app, không gửi ZNS kể cả khi mẫu đã gắn mã ZNS (nơi gọi giữ cờ riêng cho kênh ngoài app).
    */
   async notify(
-    userId: string,
+    toUserId: string,
     templateCode: string,
     data: Record<string, string>,
     opts: { dedupeKey?: string; dedupeWithinMs?: number; znsTemplateId?: string; retryZns?: boolean; inAppOnly?: boolean } = {},
   ): Promise<void> {
+    // Tài khoản đã gộp không còn ai đăng nhập: tin (in-app, ZNS, dedupe) đi theo tài khoản đích, tối đa 8 bước mergedIntoId.
+    const userId = await canonicalUserId(this.prisma, toUserId);
     const dedupeKey = opts.dedupeKey;
     const withinMs = opts.dedupeWithinMs != null && opts.dedupeWithinMs > 0 ? opts.dedupeWithinMs : null;
     // Đọc nhanh ngoài transaction: bài viral có hàng trăm lượt tương tác/phút mà chỉ một tin được ghi, nên các lượt còn lại
