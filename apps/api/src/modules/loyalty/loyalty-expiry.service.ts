@@ -13,7 +13,7 @@ import {
   REFERRAL_ORDER2_PARTIAL_REVOKE_PREFIX,
   REFERRAL_ORDER2_PREFIX,
   REFERRAL_ORDER2_REVOKE_PREFIX,
-} from '../wallet/referral-reward';
+} from '../wallet/referral-reasons';
 import { FIRST_ORDER_REFEREE_PREFIX, FIRST_ORDER_REFERRER_PREFIX, FIRST_ORDER_REVOKE_PREFIX } from '../referral/first-order-reasons';
 import { TrackCron } from '../../common/cron-run/track-cron';
 import { CTV_MILESTONE_REF_TYPE, CTV_MILESTONE_REVOKE_REF_TYPE, ctvMilestoneLotKey } from '../affiliate/ctv-milestone-ref';

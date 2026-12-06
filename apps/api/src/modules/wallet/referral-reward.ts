@@ -2,6 +2,21 @@ import type { PointsLot, Prisma } from '@prisma/client';
 import { returnedGoods } from '../orders/refund-allocation';
 import { partialReturnTotals } from '../orders/return-ledger';
 import type { ReferralNotice } from './referral-notify';
+import {
+  MILESTONE_PREFIX,
+  MILESTONE_REVOKE_PREFIX,
+  REFERRAL_ORDER2_PARTIAL_REVOKE_PREFIX,
+  REFERRAL_ORDER2_PREFIX,
+  REFERRAL_ORDER2_REVOKE_PREFIX,
+} from './referral-reasons';
+
+export {
+  MILESTONE_PREFIX,
+  MILESTONE_REVOKE_PREFIX,
+  REFERRAL_ORDER2_PARTIAL_REVOKE_PREFIX,
+  REFERRAL_ORDER2_PREFIX,
+  REFERRAL_ORDER2_REVOKE_PREFIX,
+};
 
 /**
  * Chương trình giới thiệu duy nhất (Q-05): người mời (users.referredById của người được mời) nhận
@@ -40,9 +55,6 @@ import type { ReferralNotice } from './referral-notify';
  * cầu trả dưới cùng partial unique index theo reason ⇒ chạy lại cùng yêu cầu không trừ lần hai), refId = đơn bị trả; phần
  * thiếu ghi REFERRAL_DEBT reason REFERRAL_ORDER2_PARTIAL_DEBT:<refereeId>:<yêu cầu trả>:<số điểm thiếu>.
  */
-export const REFERRAL_ORDER2_PREFIX = 'REFERRAL_ORDER2:';
-export const REFERRAL_ORDER2_REVOKE_PREFIX = 'REFERRAL_ORDER2_REVOKE:';
-export const REFERRAL_ORDER2_PARTIAL_REVOKE_PREFIX = 'REFERRAL_ORDER2_PARTIAL_REVOKE:';
 export const REFERRAL_ORDER2_PARTIAL_DEBT_PREFIX = 'REFERRAL_ORDER2_PARTIAL_DEBT:';
 /** Thưởng của luồng cũ gắn cashback sàn ngoài (đã gỡ) — vẫn tính là "đã thưởng" để không trả 2 lần. */
 export const LEGACY_REFERRAL_CASHBACK_PREFIX = 'REFERRAL_CASHBACK:';
@@ -55,8 +67,6 @@ export const REFERRAL_DEBT_REF_TYPE = 'REFERRAL_DEBT';
  * REFERRAL_MILESTONE:<referrerId>:<count>#<n>. Thu hồi đời n: REFERRAL_MILESTONE_REVOKE:<referrerId>:<count>#<n>.
  * Reason duy nhất theo đời nên cùng partial unique index chặn cấp/thu hồi trùng khi chạy song song.
  */
-export const MILESTONE_PREFIX = 'REFERRAL_MILESTONE:';
-export const MILESTONE_REVOKE_PREFIX = 'REFERRAL_MILESTONE_REVOKE:';
 
 type Db = Prisma.TransactionClient;
 
@@ -272,11 +282,22 @@ export async function debitReferralReward(
   reason: string,
   refId: string,
   debtReason: string,
-  due: number = referralGrantDue(grant),
+  dueIn: number = referralGrantDue(grant),
+  lotKey?: string,
 ): Promise<{ revoked: number; shortfall: number } | null> {
   const balances = await lockReferrer(tx, referrerId);
   if (await hasReferralEntry(tx, [reason])) return null;
   const lot: PointsLot = grant.ledger === 'COIN' ? 'CONVERTED' : 'STANDARD';
+  // `lotKey` (khoá lô của khoản thưởng, xem REVERSAL_RULES ở loyalty-expiry): chỉ thu phần lô còn lại theo sổ lô, phần cron đã trừ vì hết hạn không
+  // thu lần hai từ điểm khác (như thưởng đơn đầu); hết sạch thì dòng đối ứng 0 điểm, không ghi nợ. Sổ không có lô mang khoá đó thì giữ chặn theo số dư.
+  let due = dueIn;
+  if (lotKey && lot === 'STANDARD') {
+    // Import lười: loyalty-expiry.service kéo NotificationsService và cả chuỗi phụ thuộc quay lại wallet; import đầu tệp tạo vòng làm một tham số
+    // constructor của LoyaltyExpiryService thành undefined (di-paramtypes.spec bắt được). Lúc gọi hàm này mọi mô-đun đã nạp xong.
+    const { loadPointExpiryTxns, lotRecoverable } = await import('../loyalty/loyalty-expiry.service');
+    const recoverable = lotRecoverable(await loadPointExpiryTxns(tx, referrerId), lotKey);
+    if (recoverable !== null) due = Math.max(0, Math.min(dueIn, recoverable));
+  }
   const balance = lot === 'CONVERTED' ? balances.converted : balances.standard;
   const take = Math.min(Math.max(balance, 0), due);
   const inserted = await tx.pointsTransaction.createMany({
@@ -333,6 +354,8 @@ async function revokeLostMilestones(
         `${MILESTONE_REVOKE_PREFIX}${referrerId}:${count}#${gen}`,
         refId,
         `REFERRAL_MILESTONE_DEBT:${referrerId}:${count}#${gen}`,
+        undefined,
+        `REFERRAL_MILESTONE:${referrerId}:${count}#${gen}`,
       );
       if (res) {
         total.revoked += res.revoked;
@@ -506,6 +529,7 @@ export async function revokeReferralRewardPartially(
         order.id,
         `${REFERRAL_ORDER2_PARTIAL_DEBT_PREFIX}${refereeId}:${input.requestId}`,
         due,
+        `REFERRAL_ORDER2:${refereeId}`,
       );
       if (!res) continue;
       anyRevoked = true;
@@ -650,6 +674,7 @@ async function revokeGrantFully(
     refId,
     `REFERRAL_ORDER2_DEBT:${g.refereeId}`,
     Math.max(0, referralGrantDue(g.grant) - partial.total),
+    `REFERRAL_ORDER2:${g.refereeId}`,
   );
   if (!main) return null;
   const milestones = await revokeLostMilestones(tx, g.referrerId, refId);

@@ -122,6 +122,7 @@ export class RaceDb {
   seed(table: string, rows: Row[]): void {
     for (const r of rows) {
       const row = { id: r.id ?? `${table}-${++this.seq}`, ...clone(r) };
+      if (table === 'pointsTransaction' && row.createdAt === undefined) row.createdAt = new Date(this.seq);
       this.committed.get(table)!.set(row.id, row);
     }
   }
@@ -277,6 +278,8 @@ export class RaceDb {
   /** Trả true nếu đã chèn. `skipDuplicates` = ON CONFLICT DO NOTHING; ngược lại trùng → P2002 và transaction aborted. */
   private async insert(tx: Tx, table: string, data: Row, skipDuplicates: boolean): Promise<Row | null> {
     const row: Row = { ...clone(this.specs[table]?.defaults ?? {}), ...clone(data), id: data.id ?? `${table}-${++this.seq}` };
+    // Như cột createdAt DEFAULT now() của Postgres: replay sổ lô (lotRecoverable) sắp theo createdAt nên dòng thiếu mốc sẽ làm sập sort.
+    if (table === 'pointsTransaction' && row.createdAt === undefined) row.createdAt = new Date(this.seq);
     for (const u of this.specs[table]?.unique ?? []) {
       if (u.when && !u.when(row)) continue;
       const vals = u.fields.map((f) => row[f]);
