@@ -7,6 +7,7 @@ import {
   IsOptional,
   IsString,
   Matches,
+  Max,
   MaxLength,
   Min,
   ValidateNested,
@@ -14,7 +15,7 @@ import {
 import { Type } from 'class-transformer';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { DealerService } from './dealer.service';
-import { ApplyDealerDto, DealerOrderDto } from './dto/dealer.dto';
+import { ApplyDealerDto, DEALER_ID_MAX, DEALER_ORDER_LINE_MAX_QTY, DealerOrderDto } from './dto/dealer.dto';
 import { Trim } from '../../common/decorators/trim.decorator';
 
 export class CreditPaymentDto {
@@ -30,8 +31,8 @@ export class ClaimRewardDto {
 }
 
 class TemplateItemDto {
-  @IsString() variationId!: string;
-  @IsInt() @Min(1) quantity!: number;
+  @IsString() @MaxLength(DEALER_ID_MAX) variationId!: string;
+  @IsInt() @Min(1) @Max(DEALER_ORDER_LINE_MAX_QTY) quantity!: number;
 }
 /** Đặt lại đơn tháng trước: `quote` là dấu của bản xem trước (GET reorder-last-month) mà đại lý vừa thấy. */
 export class LastMonthReorderDto {
