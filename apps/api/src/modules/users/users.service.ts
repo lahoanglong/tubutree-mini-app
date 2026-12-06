@@ -249,7 +249,8 @@ export class UsersService {
         await lockAddressBook(tx, userId);
         const count = await tx.address.count({ where: { userId } });
         if (count >= MAX_ADDRESSES_PER_USER) throw new BadRequestException(ADDRESS_LIMIT_MESSAGE);
-        const makeDefault = dto.isDefault ?? count === 0;
+        // Địa chỉ đầu tiên luôn là mặc định, kể cả khi client gửi isDefault=false (checkout và đổi rác dựa vào địa chỉ mặc định).
+        const makeDefault = count === 0 || dto.isDefault === true;
         if (makeDefault) {
           await tx.address.updateMany({ where: { userId }, data: { isDefault: false } });
         }
@@ -266,6 +267,9 @@ export class UsersService {
         provinceCode: dto.provinceCode ?? current.provinceCode,
         wardCode: dto.wardCode ?? current.wardCode,
       });
+    }
+    if (dto.isDefault === false && current.isDefault) {
+      throw new BadRequestException('Hãy chọn một địa chỉ khác làm địa chỉ mặc định.');
     }
     return this.prisma.$transaction(
       async (tx) => {

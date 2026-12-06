@@ -196,6 +196,19 @@ describe('UsersService.createAddress', () => {
     expect(create).toHaveBeenCalledWith({ data: expect.objectContaining({ isDefault: false }) });
   });
 
+  it('địa chỉ ĐẦU TIÊN gửi isDefault=false → vẫn là mặc định (sổ luôn có một địa chỉ mặc định)', async () => {
+    const { prisma, create } = prismaForAddress({ count: 0 });
+    await new UsersService(prisma).createAddress('u1', { line1: 'A', isDefault: false, ...GEO } as never);
+    expect(create).toHaveBeenCalledWith({ data: expect.objectContaining({ isDefault: true }) });
+  });
+
+  it('địa chỉ thứ hai gửi isDefault=false → giữ false, không đụng địa chỉ khác', async () => {
+    const { prisma, create, updateMany } = prismaForAddress({ count: 1 });
+    await new UsersService(prisma).createAddress('u1', { line1: 'B', isDefault: false, ...GEO } as never);
+    expect(updateMany).not.toHaveBeenCalled();
+    expect(create).toHaveBeenCalledWith({ data: expect.objectContaining({ isDefault: false }) });
+  });
+
   it('mở transaction bằng khoá advisory theo khách (U6-2), trước khi đếm địa chỉ, không Serializable', async () => {
     const { prisma, txSpy } = prismaForAddress({ count: 0 });
     await new UsersService(prisma).createAddress('u1', { line1: 'A', ...GEO } as never);
@@ -213,6 +226,19 @@ describe('UsersService.updateAddress', () => {
     await svc.updateAddress('u1', 'a1', { isDefault: true } as never);
     expect(updateMany).toHaveBeenCalledWith({ where: { userId: 'u1' }, data: { isDefault: false } });
     expect(update).toHaveBeenCalledWith({ where: { id: 'a1' }, data: { isDefault: true } });
+  });
+
+  it('bỏ cờ mặc định của địa chỉ đang mặc định (isDefault=false) → 400, không ghi gì (sổ phải còn một mặc định)', async () => {
+    const { prisma, update, updateMany } = prismaForAddress({ findUnique: { id: 'a1', userId: 'u1', isDefault: true } });
+    await expect(new UsersService(prisma).updateAddress('u1', 'a1', { isDefault: false } as never)).rejects.toThrow(BadRequestException);
+    expect(update).not.toHaveBeenCalled();
+    expect(updateMany).not.toHaveBeenCalled();
+  });
+
+  it('isDefault=false trên địa chỉ KHÔNG mặc định → cho qua như thường', async () => {
+    const { prisma, update } = prismaForAddress({ findUnique: { id: 'a1', userId: 'u1', isDefault: false } });
+    await new UsersService(prisma).updateAddress('u1', 'a1', { isDefault: false } as never);
+    expect(update).toHaveBeenCalledWith({ where: { id: 'a1' }, data: { isDefault: false } });
   });
 
   it('dto.isDefault không gửi → KHÔNG đụng địa chỉ khác', async () => {
