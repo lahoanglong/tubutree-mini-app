@@ -69,6 +69,9 @@ type Tx = Prisma.TransactionClient;
  * (UPDATE cần khoá mạnh hơn) và cho các đường đọc đơn song song đi cùng nhau; claim FOR UPDATE xếp hàng các đường đổi claim. Đảo
  * thứ tự ở bất kỳ đâu sẽ deadlock với cron cộng điểm.
  */
+/** Chữ trong tin EXTERNAL_POINTS_VOIDED khi claim chưa cộng bị huỷ: cố định cho khách (lý do admin gõ không đi vào tin, chỉ ở nhật ký/voidReason cho admin). */
+export const VOID_NOTICE_DETAIL = 'điểm chờ không được cộng';
+
 /**
  * Lý do khi claim quay lại REVIEW. Claim của SĐT tự gõ trên Web (W45) giữ cờ đó qua lần huỷ rồi giao lại (huỷ tự động không xoá `reviewReason`),
  * để người duyệt vẫn biết SĐT chưa xác minh.
@@ -211,7 +214,7 @@ export async function applyStatusToClaim(
             });
             if (res.count !== 1) return { retry: true, notice: null };
             await recordClaimEvent(tx, { claimId: claim.id, action: 'AUTO_VOID', fromState: claim.state, toState: 'VOIDED', userIdBefore: claim.userId, userIdAfter: claim.userId, note: AUTO_VOID_REASON });
-            return { retry: false, notice: { ...base, detail: 'điểm chờ không được cộng', dedupeKey: `ext-void:${claim.id}` } };
+            return { retry: false, notice: { ...base, detail: VOID_NOTICE_DETAIL, dedupeKey: `ext-void:${claim.id}` } };
           }
           case 'REVERSE': {
             const res = await reverseCreditedClaimTx(tx, claim.id, { reason: AUTO_REVERSE_REASON, actorId: null });
