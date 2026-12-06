@@ -18,12 +18,12 @@ export const SALE_1212_COPY = {
   units: { d: 'ngày', h: 'giờ', m: 'phút', s: 'giây' },
 } as const;
 
-/** Hết ngày 12/12/2026 giờ Việt Nam (23:59:59.999, tức 16:59:59.999 UTC). */
-export const SALE_1212_DAY_END_MS = Date.parse('2026-12-12T16:59:59.999Z');
+/** Hết ngày 12/12/2026 giờ Việt Nam (23:59:59.999, tức 16:59:59.999 UTC = 2026-12-12T16:59:59.999Z). */
+export const SALE_1212_DAY_END_MS = 1797094799999;
 
 /** Tiêu đề khối theo mốc: tới hết 12/12 là "12.12 Siêu ưu đãi", sau đó là bản kéo dài tới Tết. `nowMs` hỏng thì giữ bản gốc. */
 export function sale1212Title(nowMs: number): string {
-  return Number.isFinite(nowMs) && nowMs > SALE_1212_DAY_END_MS ? SALE_1212_COPY.titleExtended : SALE_1212_COPY.title;
+  return nowMs > SALE_1212_DAY_END_MS ? SALE_1212_COPY.titleExtended : SALE_1212_COPY.title;
 }
 
 export interface Remaining {
