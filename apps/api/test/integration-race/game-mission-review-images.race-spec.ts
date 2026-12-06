@@ -5,6 +5,7 @@ import { SystemConfigService } from '../../src/modules/system-config/system-conf
 import { AnalyticsEventsService } from '../../src/modules/analytics/analytics-events.service';
 import { LoyaltyService } from '../../src/modules/loyalty/loyalty.service';
 import { GameService } from '../../src/modules/game/game.service';
+import { ReviewsService } from '../../src/modules/reviews/reviews.service';
 import { createOrder, createRealUser, createUser, randCode, summarize, warmPool } from './helpers';
 
 /**
@@ -15,18 +16,20 @@ describe('Nhiệm vụ REVIEW_3 đếm sản phẩm khác nhau đã đánh giá 
   let moduleRef: TestingModule;
   let prisma: PrismaService;
   let game: GameService;
+  let reviews: ReviewsService;
   const tag = randCode(6).toLowerCase();
   const productIds: string[] = [];
 
   beforeAll(async () => {
     moduleRef = await Test.createTestingModule({
       imports: [PrismaModule],
-      providers: [SystemConfigService, AnalyticsEventsService, LoyaltyService, GameService],
+      providers: [SystemConfigService, AnalyticsEventsService, LoyaltyService, GameService, ReviewsService],
     }).compile();
     await moduleRef.init();
     prisma = moduleRef.get(PrismaService);
     await warmPool(prisma);
     game = moduleRef.get(GameService);
+    reviews = moduleRef.get(ReviewsService);
     await prisma.mission.upsert({
       where: { code: 'REVIEW_3' },
       update: { goal: 3, isRepeatable: false },
@@ -81,6 +84,25 @@ describe('Nhiệm vụ REVIEW_3 đếm sản phẩm khác nhau đã đánh giá 
     await photoReview(user.id, productIds[1]!);
     expect(await progress(user.id)).toBe(2);
     expect(await prisma.pointsTransaction.count({ where: { userId: user.id, reason: { startsWith: 'MISSION:REVIEW_3' } } })).toBe(0);
+  });
+
+  it('admin ẩn một trong ba đánh giá ảnh → tiến độ 2, chưa nhận được, không cộng điểm; hiện lại → 3 và nhận được đúng một lần', async () => {
+    const user = await createRealUser(prisma);
+    const rows = [];
+    for (const productId of productIds.slice(0, 3)) rows.push(await photoReview(user.id, productId));
+    expect(await progress(user.id)).toBe(3);
+
+    await reviews.setVisibility(rows[0]!.id, false);
+    expect(await review3(user.id)).toMatchObject({ progress: 2, goal: 3, completed: false, claimed: false });
+    await expect(game.claimMission(user.id, 'REVIEW_3')).rejects.toThrow('Chưa đủ điều kiện để nhận thưởng nhiệm vụ này.');
+    expect(await prisma.pointsTransaction.count({ where: { userId: user.id, reason: { startsWith: 'MISSION:REVIEW_3' } } })).toBe(0);
+    expect((await prisma.user.findUniqueOrThrow({ where: { id: user.id } })).pointsBalance).toBe(0);
+
+    await reviews.setVisibility(rows[0]!.id, true);
+    expect(await review3(user.id)).toMatchObject({ progress: 3, goal: 3, completed: true, claimed: false });
+    const mission = await prisma.mission.findUniqueOrThrow({ where: { code: 'REVIEW_3' } });
+    await game.claimMission(user.id, 'REVIEW_3');
+    expect((await prisma.user.findUniqueOrThrow({ where: { id: user.id } })).pointsBalance).toBe(mission.rewardPoints);
   });
 
   it('ba sản phẩm khác nhau → tiến độ 3; năm lượt nhận đồng thời chỉ cộng thưởng một lần', async () => {

@@ -729,7 +729,8 @@ export class GameService {
       this.prisma.review.findMany({
         // Đánh giá ảnh đã qua hàng chờ Góc Sống Xanh chỉ tính khi đã được duyệt: đang chờ, hay bị admin ẩn khỏi hàng chờ (ảnh không phù hợp),
         // không ăn thưởng nhiệm vụ. Đánh giá chưa từng qua hàng chờ (cờ tắt, đánh giá cũ) tính như trước.
-        where: { userId, NOT: { images: { isEmpty: true } }, OR: [{ photoQueuedAt: null }, { approvedAt: { not: null } }] },
+        // Đánh giá admin đã ẩn (kể cả đã duyệt rồi mới ẩn) không tính, cùng cách huy hiệu PHOTO_REVIEW lọc `isVisible`.
+        where: { userId, isVisible: true, NOT: { images: { isEmpty: true } }, OR: [{ photoQueuedAt: null }, { approvedAt: { not: null } }] },
         select: { productId: true, orderId: true, createdAt: true },
       }),
       referral.rows ? readReferralSuccessRows(this.prisma, userId) : Promise.resolve([]),
