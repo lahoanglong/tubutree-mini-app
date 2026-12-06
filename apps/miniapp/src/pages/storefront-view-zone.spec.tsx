@@ -92,7 +92,9 @@ describe('StorefrontViewPage — gian hàng khu kiểu chợ (TB-84)', () => {
     const { container } = renderPage('an-ngon');
     await screen.findByRole('heading', { level: 1, name: 'Gian hàng Khu' });
     const sk = container.querySelector('[data-zone-pending]')!.firstElementChild as HTMLElement;
-    expect(parseInt(sk.style.minHeight, 10)).toBeGreaterThanOrEqual(180);
+    const minHeight = sk.style.minHeight;
+    const minPx = minHeight.endsWith('rem') ? parseFloat(minHeight) * 16 : parseInt(minHeight, 10);
+    expect(minPx).toBeGreaterThanOrEqual(180);
     expect(sk.style.aspectRatio).toBe('3 / 2');
   });
 
