@@ -52,6 +52,7 @@ export class WasteGiftRedemptionsService {
     if (access.kind === 'PARTNER' && !access.giftHandoverEnabled) {
       throw new ForbiddenException('Điểm nhận này chưa được bật trao quà; khách nhận quà tại kho Tubu.');
     }
+    if (access.kind === 'WAREHOUSE' && access.actorRole !== 'ADMIN') await this.assertWarehouseHandover(callerUserId);
     const code = canonicalWasteLookup(body.code);
     const row = await this.prisma.wasteGiftRedemption.findUnique({ where: { code } });
     if (!row) {
@@ -59,6 +60,13 @@ export class WasteGiftRedemptionsService {
       throw new NotFoundException(CODE_NOT_FOUND);
     }
     return this.markFulfilled({ code, status: 'READY' }, row, callerUserId, access.actorRole, body.pointId);
+  }
+
+  /** Quầy kho đi route không có `@AllowStaff`, nên nhóm KHO phải được kiểm ở đây (đọc lại DB). */
+  private async assertWarehouseHandover(userId: string): Promise<void> {
+    const user = await this.prisma.user.findUnique({ where: { id: userId }, select: { role: true, staffPermissions: true } });
+    if (user?.role === 'ADMIN' || user?.staffPermissions?.includes('KHO')) return;
+    throw new ForbiddenException('Chỉ nhân viên nhóm Kho hoặc quản trị viên mới trao quà tại kho.');
   }
 
   async fulfilById(callerUserId: string, id: string, body: { code: string }): Promise<GiftRedemptionDTO> {

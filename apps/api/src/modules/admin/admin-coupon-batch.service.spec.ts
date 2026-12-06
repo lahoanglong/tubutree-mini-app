@@ -338,7 +338,7 @@ describe('AdminCouponBatchService — nhân viên Marketing (D1-05)', () => {
     expect((prisma.coupon as { updateMany: jest.Mock }).updateMany).not.toHaveBeenCalled();
     await svc.setActive('shopee', false, staff);
     expect((prisma.coupon as { updateMany: jest.Mock }).updateMany).toHaveBeenCalledWith({
-      where: { batch: 'SHOPEE' },
+      where: { batch: 'SHOPEE', isActive: true },
       data: { isActive: false, updatedById: 's1' },
     });
   });
@@ -391,6 +391,27 @@ describe('AdminCouponBatchService — nhân viên Marketing (D1-05)', () => {
       usersById(prisma, { s2: 'STAFF', a1: 'ADMIN' });
       await svc.setActive('shopee', false, staff);
       expect(updateMany(prisma)).toHaveBeenCalled();
+    });
+
+    it('hai bước: ADMIN tắt lô, nhân viên tắt lại (không đụng mã đã tắt), rồi bật: vẫn 403', async () => {
+      const { svc, prisma, findMany } = make();
+      usersById(prisma, { s2: 'STAFF', a1: 'ADMIN' });
+      // Bước 1: tắt lại chỉ nhắm mã đang bật; mọi mã đã tắt nên không dòng nào bị ghi đè updatedById.
+      findMany.mockResolvedValueOnce([batchRow({ updatedById: 'a1' })]);
+      updateMany(prisma).mockResolvedValueOnce({ count: 0 });
+      await expect(svc.setActive('shopee', false, staff)).resolves.toEqual({ batch: 'SHOPEE', updated: 0 });
+      expect(updateMany(prisma)).toHaveBeenLastCalledWith({ where: { batch: 'SHOPEE', isActive: true }, data: { isActive: false, updatedById: 's1' } });
+      // Bước 2: updatedById vẫn là ADMIN nên bật lại bị chặn.
+      findMany.mockResolvedValueOnce([batchRow({ updatedById: 'a1' })]);
+      await expect(svc.setActive('shopee', true, staff)).rejects.toBeInstanceOf(ForbiddenException);
+    });
+
+    it('ADMIN tắt lô: không giới hạn theo mã đang bật, lô không tồn tại vẫn 404', async () => {
+      const { svc, prisma } = make();
+      await svc.setActive('shopee', false, admin);
+      expect(updateMany(prisma)).toHaveBeenLastCalledWith({ where: { batch: 'SHOPEE' }, data: { isActive: false, updatedById: 'a1' } });
+      updateMany(prisma).mockResolvedValueOnce({ count: 0 });
+      await expect(svc.setActive('khong-co', false, admin)).rejects.toThrow('Không tìm thấy lô mã.');
     });
 
     it('ADMIN bật lại lô của mình hay của nhân viên: không bị chặn', async () => {

@@ -344,7 +344,7 @@ function zaloChecks(env: Env): CheckResult[] {
           'env.zalo.login',
           loginTitle,
           `thiếu ${loginMissing.join(', ')}`,
-          'Lấy ở developers.zalo.me, mục Ứng dụng. Đăng nhập trong Mini App chỉ dùng token của khách nên vẫn chạy khi thiếu; secret cần cho lấy số điện thoại (/me/info), vị trí, đăng nhập Zalo trên web (đổi mã OAuth) và làm mới token OA.',
+          'Lấy ở developers.zalo.me, mục Ứng dụng. Trên production, thiếu ZALO_APP_SECRET thì đăng nhập Mini App bị từ chối; secret còn cần cho lấy số điện thoại (/me/info), vị trí, đăng nhập Zalo trên web (đổi mã OAuth) và làm mới token OA.',
         ),
   );
   out.push(...zaloBridgeSecretRow(env));

@@ -409,8 +409,15 @@ export class PayrollService {
     );
   }
 
+  /** Chốt/trả có bước tính lại (upsert): chặn id khách, nhưng tháng đã có vẫn xử lý được cho người đã nghỉ. */
+  private async assertPayrollTarget(db: Db, staffId: string, year: number, month: number): Promise<void> {
+    const existing = await db.payrollMonth.findUnique({ where: { staffId_year_month: { staffId, year, month } } });
+    if (!existing) await this.assertStaffMember(staffId, true);
+  }
+
   async finalize(staffId: string, year: number, month: number) {
     return this.withMonthLock(staffId, year, month, async (tx) => {
+      await this.assertPayrollTarget(tx, staffId, year, month);
       await this.assertNoOpenSessions(tx, staffId, year, month);
       await this.recomputeMonthIn(tx, staffId, year, month);
       const r = await tx.payrollMonth.updateMany({
@@ -436,6 +443,7 @@ export class PayrollService {
     // viễn). recomputeMonthIn tự bỏ qua tháng đã FINALIZED nên gọi luôn là an toàn.
     // Tính lại và đóng băng trong CÙNG khoá tháng: recompute của nơi khác không chen vào giữa hai bước được.
     await this.withMonthLock(staffId, year, month, async (tx) => {
+      await this.assertPayrollTarget(tx, staffId, year, month);
       await this.assertNoOpenSessions(tx, staffId, year, month);
       await this.recomputeMonthIn(tx, staffId, year, month);
       const r = await tx.payrollMonth.updateMany({

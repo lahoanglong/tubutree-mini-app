@@ -59,7 +59,7 @@ function setup() {
     wasteGiftRedemption: { findUnique: jest.fn().mockResolvedValue(ready), findMany: jest.fn().mockResolvedValue([]) },
     wasteUserFlags: { findUnique: jest.fn().mockResolvedValue(null) },
     wasteRequest: { count: jest.fn().mockResolvedValue(0) },
-    user: { findUnique: jest.fn().mockResolvedValue({ id: 'a1', role: 'ADMIN', isBlocked: false, mergedIntoId: null, phone: '0900000000' }) },
+    user: { findUnique: jest.fn().mockResolvedValue({ id: 'a1', role: 'ADMIN', isBlocked: false, mergedIntoId: null, phone: '0900000000', staffPermissions: ['KHO'] }) },
     $transaction: jest.fn(async (cb: (t: unknown) => unknown) => {
       const r = await cb(tx);
       order.push('tx end');
@@ -84,7 +84,7 @@ function setup() {
   };
   const svc = new WasteGiftRedemptionsService(prisma as never, access as never, config as never, rewards as never, notifier as never);
   const setRole = (role: 'STAFF' | 'ADMIN' | 'CUSTOMER') =>
-    prisma.user.findUnique.mockResolvedValue({ id: 'a1', role, isBlocked: false, mergedIntoId: null, phone: '0900000000' });
+    prisma.user.findUnique.mockResolvedValue({ id: 'a1', role, isBlocked: false, mergedIntoId: null, phone: '0900000000', staffPermissions: ['KHO'] });
   return { svc, prisma, tx, access, config, rewards, notifier, order, setRole };
 }
 
@@ -100,6 +100,24 @@ afterEach(() => {
 });
 
 describe('WasteGiftRedemptionsService.fulfilAtDesk', () => {
+  const staffWith = (staffPermissions: string[]) => h.prisma.user.findUnique.mockResolvedValue({ role: 'STAFF', staffPermissions } as never);
+
+  it.each(['CSKH', 'MARKETING', 'KE_TOAN'])('quầy kho: nhân viên chỉ có nhóm %s bị 403, không đọc mã, không ghi', async (group) => {
+    staffWith([group]);
+
+    await expect(h.svc.fulfilAtDesk('s1', { code: 'QG-ABCDEFGH', pointId: 'wh' })).rejects.toThrow(ForbiddenException);
+
+    expect(h.prisma.wasteGiftRedemption.findUnique).not.toHaveBeenCalled();
+    expect(h.prisma.$transaction).not.toHaveBeenCalled();
+  });
+
+  it('điểm đối tác được bật trao quà: không đòi nhóm KHO', async () => {
+    staffWith([]);
+    h.access.assertPointAccess.mockResolvedValue({ ...warehouseAccess, pointId: 'p1', kind: 'PARTNER', giftHandoverEnabled: true, actorRole: 'PARTNER' });
+
+    await expect(h.svc.fulfilAtDesk('s1', { code: 'QG-ABCDEFGH', pointId: 'p1' })).resolves.toMatchObject({ status: 'FULFILLED' });
+  });
+
   it('hands over at the warehouse: normalises the code, one guarded updateMany, one GIFT_FULFILLED event', async () => {
     const res = await h.svc.fulfilAtDesk('s1', { code: ' qg-abcd efgh ', pointId: 'wh' });
 

@@ -304,7 +304,7 @@ export class CashbackService {
           if (!opts.manual && status === 'REJECTED') conflict = { row: cur, kind: 'PAID_REJECTED', atStatus: 'PAID' };
           return 'skipped';
         }
-        // Kiểm lại trên dòng đọc TRONG tx: dòng có thể vừa bị sàn/tab khác đổi sang REJECTED sau lần đọc ngoài tx.
+        // Kiểm lại ở từng lượt: sau khi thua CAS, `cur` được đọc lại và có thể đã bị sàn/tab khác đổi sang REJECTED.
         if (opts.manual && opts.byStaff && cur.status === 'REJECTED' && status === 'CONFIRMED') throw new ForbiddenException(STAFF_REVIVE_REJECTED);
         // Dòng đã có quyết định tay của Kế toán: sàn báo khác thì giữ nguyên quyết định, chỉ báo ADMIN (PENDING là sàn chưa có ý kiến, không báo).
         if (!opts.manual && cur.adminReviewedAt) {

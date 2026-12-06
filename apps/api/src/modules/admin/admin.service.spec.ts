@@ -3568,6 +3568,16 @@ describe('AdminService coupon — nhân viên Marketing (D1-05)', () => {
         expect(update).not.toHaveBeenCalled();
       });
 
+      it.each([
+        ['sửa tên', { title: 'Tên mới' }],
+        ['tắt lại', { isActive: false }],
+        ['đổi hiển thị', { listed: false }],
+      ])('hai bước: mã ADMIN đã tắt, nhân viên %s cũng 403 (không ghi đè người sửa cuối để rồi tự bật)', async (_n, data) => {
+        const { update, p } = editingWithUpdater(row({ isActive: false, updatedById: 'a1' }), data);
+        await expect(p).rejects.toBeInstanceOf(ForbiddenException);
+        expect(update).not.toHaveBeenCalled();
+      });
+
       it('nhân viên tự tắt rồi tự bật lại: được', async () => {
         const { update, p } = editingWithUpdater(row({ isActive: false, updatedById: 's1' }), { isActive: true });
         await p;

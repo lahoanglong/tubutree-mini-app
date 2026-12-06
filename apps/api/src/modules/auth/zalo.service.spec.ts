@@ -264,7 +264,8 @@ describe('ZaloService.getUserInfo — đóng khi lỗi (ZALO_PROOF_FALLBACK mặ
 
   it('thiếu ZALO_APP_SECRET ở dev/test: vẫn gọi Zalo không proof như cũ', async () => {
     (axios.get as jest.Mock).mockResolvedValue({ data: { id: 'z1' } });
-    for (const env of [{ NODE_ENV: 'development' }, { NODE_ENV: 'test' }, {}]) {
+    const envs: Record<string, string>[] = [{ NODE_ENV: 'development' }, { NODE_ENV: 'test' }, {}];
+    for (const env of envs) {
       await expect(make('', env).getUserInfo('tok')).resolves.toMatchObject({ zaloId: 'z1' });
     }
     expect(axios.get).toHaveBeenCalledTimes(3);
