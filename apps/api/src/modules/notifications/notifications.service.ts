@@ -462,15 +462,18 @@ export class NotificationsService {
     // Tin tạo trong giờ yên tĩnh tới tay khách sau nửa đêm: tính vào tháng của lúc tới, nếu không khách nhận 3 tin trong một
     // tháng dương lịch khi tin tạo ngày cuối tháng.
     // Trần tính cả tin đã gửi cho tài khoản nguồn đã gộp vào đích; chỉ tìm tập đó với mẫu có trần.
-    const capped = MARKETING_TEMPLATE_CODES.has(templateCode) || notificationDelivery(templateCode).kind === 'PROACTIVE';
-    const family = capped ? await this.mergedFamily(userId) : [userId];
+    // Cấu hình trần (promoCap, proactiveCtx) đọc trước; chỉ tìm họ tài khoản đã gộp khi có ít nhất một trần đang bật.
     const cap = MARKETING_TEMPLATE_CODES.has(templateCode) ? await this.promoCap(userId, deliverAt) : null;
-    if (cap) cap.userIds = family;
+    const proactive = await this.proactiveCtx(templateCode, deliverAt, [userId]);
+    if (cap || proactive) {
+      const family = await this.mergedFamily(userId);
+      if (cap) cap.userIds = family;
+      if (proactive) proactive.userIds = family;
+    }
     if (cap && (await this.promoZnsCount(this.prisma, cap)) >= cap.limit) {
       this.logger.debug(`Bỏ ZNS ${templateCode} cho ${userId}: đủ ${cap.limit} tin khuyến mãi ZNS trong tháng.`);
       return this.recordPromoMonthlyCapped(userId, templateCode);
     }
-    const proactive = await this.proactiveCtx(templateCode, deliverAt, family);
     // Không có hàng đợi thì ZNS gửi ngay bên dưới, trước khi có log: giành lượt trước khi gọi Zalo.
     if (proactive && !queue) {
       const slot = await this.prisma.$transaction(async (tx) => {
@@ -780,11 +783,14 @@ export class NotificationsService {
     if (!mine || typeof key !== 'string' || /:failed:[^:]+$/.test(key) || !['PENDING', 'RETRYING'].includes(mine.status)) return 'NONE';
     const withinMs = typeof payload?.dedupeWithinMs === 'number' && payload.dedupeWithinMs > 0 ? payload.dedupeWithinMs : null;
     const closable = { id: logId, status: { in: ['PENDING', 'RETRYING'] } };
+    // Log có thể mang id nguồn (xếp trước khi gộp) trong khi log cùng sự kiện nằm ở id đích hoặc ngược lại: khoá và so theo tài khoản đích + cả họ đã gộp.
+    const canonical = await canonicalUserId(this.prisma, mine.userId);
+    const family = await this.mergedFamily(canonical);
     return this.prisma.$transaction(async (tx) => {
-      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`zns-send:${mine.userId}:${key}`}))`;
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`zns-send:${canonical}:${key}`}))`;
       const others = await tx.notificationLog.findMany({
         where: {
-          userId: mine.userId,
+          userId: family.length > 1 ? { in: family } : canonical,
           channel: 'ZNS',
           id: { not: logId },
           payload: { path: ['dedupeKey'], equals: key },

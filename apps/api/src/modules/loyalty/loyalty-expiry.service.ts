@@ -1,5 +1,7 @@
 import { safeErrorText } from '../../common/prisma-log-safe';
 import { Injectable, Logger } from '@nestjs/common';
+import { canonicalUserId } from '../external-points/external-claim-audit';
+import { mergedFamilies } from '../../common/merged-family';
 import { Cron } from '@nestjs/schedule';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
@@ -594,8 +596,11 @@ export class LoyaltyExpiryService {
     // Dedup theo ngày VN: đã nhắc trong (reminderDays - 1) ngày trước hôm nay hoặc hôm nay thì bỏ qua. Mốc `now - reminderDays*DAY`
     // trượt vài giây so với lúc ghi log tin trước, khiến tin kế dời sang ngày thứ reminderDays+1 và bỏ sót lô hết hạn trong ngày đó.
     const since = new Date(startOfVnDay(now).getTime() - (reminderDays - 1) * DAY);
+    // Tin nhắc đã gửi cho tài khoản nguồn trước khi gộp nằm lại ở id nguồn: tra cả họ đã gộp về khách này.
+    const root = await canonicalUserId(this.prisma, userId);
+    const family = (await mergedFamilies(this.prisma, [root])).family.get(root)!;
     const recent = await this.prisma.notificationLog.findFirst({
-      where: { userId, templateCode: 'POINTS_EXPIRING', sentAt: { gte: since } },
+      where: { userId: family.length > 1 ? { in: family } : root, templateCode: 'POINTS_EXPIRING', sentAt: { gte: since } },
       select: { id: true },
     });
     if (recent) return false;

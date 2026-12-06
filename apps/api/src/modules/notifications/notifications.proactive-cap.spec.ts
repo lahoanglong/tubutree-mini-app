@@ -11,7 +11,7 @@ const AT_2059_VN = new Date('2026-11-17T13:59:00.000Z');
 const AT_2130_VN = new Date('2026-11-17T14:30:00.000Z');
 const AT_0759_VN = new Date('2026-11-17T00:59:00.000Z');
 
-function setup(opts: { mergedSources?: string[]; templateCode: string; capOn?: boolean; usedToday?: number; usedWeek?: number; pending?: unknown[] }) {
+function setup(opts: { mergedSources?: string[]; templateCode: string; capOn?: boolean; usedToday?: number; usedWeek?: number; pending?: unknown[]; noQueue?: boolean }) {
   let seq = 0;
   const create = jest.fn().mockImplementation(async () => ({ id: `log-${++seq}` }));
   const queryRaw = jest.fn().mockImplementation(async (strings: TemplateStringsArray) => {
@@ -44,16 +44,17 @@ function setup(opts: { mergedSources?: string[]; templateCode: string; capOn?: b
   const record = jest.fn().mockResolvedValue(undefined);
   const values: Record<string, unknown> = { 'notify.proactive_cap_enabled': opts.capOn ?? false };
   const config = { get: async <T>(k: string, fb?: T): Promise<T> => (k in values ? (values[k] as T) : (fb as T)) } as unknown as SystemConfigService;
+  const send = jest.fn().mockResolvedValue({ ok: true });
   const svc = new NotificationsService(
     prisma as unknown as PrismaService,
-    { sendTemplate: jest.fn() } as unknown as ZnsClient,
+    { sendTemplate: send } as unknown as ZnsClient,
     { recordBestEffort: record } as unknown as AnalyticsEventsService,
-    { add, remove } as never,
+    opts.noQueue ? undefined : ({ add, remove } as never),
     config,
   );
   const logs = (channel: string) => create.mock.calls.map((c) => c[0].data).filter((d) => d.channel === channel);
   const suppressed = () => record.mock.calls.map((c) => c[0]).filter((e) => e.eventName === 'notification_suppressed');
-  return { svc, add, remove, queryRaw, updateMany, logs, suppressed };
+  return { svc, add, remove, send, prisma, queryRaw, updateMany, logs, suppressed };
 }
 
 describe('trần tin chủ động: cờ notify.proactive_cap_enabled tắt (mặc định)', () => {
@@ -193,5 +194,48 @@ describe('deliverZns: log đã nhường lượt', () => {
     expect(sendTemplate).not.toHaveBeenCalled();
     expect(isPreemptedZnsLog(payload)).toBe(true);
     expect(isPreemptedZnsLog({ data: {}, proactive: { dayKey: '2026-11-17', group: 'social' } })).toBe(false);
+  });
+});
+
+describe('trần tin chủ động: không có hàng đợi (gửi ZNS ngay) và thứ tự đọc cấu hình trần (C-T-NOTIFY-FOLLOW)', () => {
+  beforeEach(() => jest.useFakeTimers().setSystemTime(AT_1200_VN));
+  afterEach(() => jest.useRealTimers());
+
+  it('không có queue, hết lượt: không gọi Zalo, ghi notification_suppressed day_cap, tin trong app vẫn lưu', async () => {
+    const t = setup({ templateCode: 'CART_ABANDONED', capOn: true, usedToday: 1, noQueue: true });
+    await t.svc.notify('u1', 'CART_ABANDONED', { product: 'X' });
+    expect(t.send).not.toHaveBeenCalled();
+    expect(t.logs('ZNS')).toEqual([]);
+    expect(t.logs('INAPP')).toHaveLength(1);
+    expect(t.suppressed()[0]!.props.reason).toBe('day_cap');
+  });
+
+  it('không có queue, còn lượt: giành lượt (tăng bộ đếm) TRƯỚC khi gọi Zalo, rồi ghi log ZNS SENT mang dấu nhóm', async () => {
+    const t = setup({ templateCode: 'CART_ABANDONED', capOn: true, noQueue: true });
+    await t.svc.notify('u1', 'CART_ABANDONED', { product: 'X' });
+    const insertOrder = t.queryRaw.mock.invocationCallOrder[t.queryRaw.mock.calls.findIndex((c) => (c[0] as TemplateStringsArray).join('?').includes('INSERT INTO "notification_proactive_counters"'))]!;
+    expect(t.send).toHaveBeenCalledTimes(1);
+    expect(insertOrder).toBeLessThan(t.send.mock.invocationCallOrder[0]!);
+    expect(t.logs('ZNS')[0]).toMatchObject({ status: 'SENT', payload: expect.objectContaining({ proactive: { dayKey: '2026-11-17', group: 'cart' } }) });
+  });
+
+  it('tin giao dịch (không có trần nào áp): KHÔNG tìm họ tài khoản đã gộp (không truy vấn user.findMany)', async () => {
+    const t = setup({ templateCode: 'ORDER_CONFIRMED', capOn: true });
+    await t.svc.notify('u1', 'ORDER_CONFIRMED', { order_code: 'T1' });
+    const findMany = (t.prisma.user as { findMany: jest.Mock }).findMany;
+    expect(findMany).not.toHaveBeenCalled();
+  });
+
+  it('mẫu tin chủ động KHÔNG thuộc nhóm khuyến mãi, cờ trần tắt: KHÔNG tìm họ tài khoản đã gộp', async () => {
+    const t = setup({ templateCode: 'RESTOCK_AVAILABLE', capOn: false });
+    await t.svc.notify('u1', 'RESTOCK_AVAILABLE', { product: 'X' });
+    expect((t.prisma.user as { findMany: jest.Mock }).findMany).not.toHaveBeenCalled();
+  });
+
+  it('trần tin chủ động bật: họ đã gộp tìm đúng một lần cho cả trần khuyến mãi lẫn trần tin chủ động', async () => {
+    const t = setup({ templateCode: 'CART_ABANDONED', capOn: true, mergedSources: ['src1'] });
+    await t.svc.notify('u1', 'CART_ABANDONED', { product: 'X' });
+    const findMany = (t.prisma.user as { findMany: jest.Mock }).findMany;
+    expect(findMany.mock.calls.filter(([a]) => a.where.mergedIntoId.in.includes('u1')).length).toBe(1);
   });
 });

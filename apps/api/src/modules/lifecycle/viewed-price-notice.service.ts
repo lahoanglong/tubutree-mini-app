@@ -1,4 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
+import { canonicalIds, mergedFamilies } from '../../common/merged-family';
 import { Cron } from '@nestjs/schedule';
 import { PRICE_ANOMALY_MAX_VND } from '@tubutree/shared-types';
 import { PrismaService } from '../../prisma/prisma.service';
@@ -91,10 +92,14 @@ export class ViewedPriceNoticeService {
     if (rows.length === 0) return { users: 0, notified: 0 };
     const hide = (await this.config.get<boolean>(MINIAPP_HIDE_RESTRICTED_KEY, true)) !== false;
     const restricted = hide ? await this.restrictedIds(rows) : new Set<string>();
-    const seen = await this.seenProducts([...new Set(rows.map((r) => r.userId))], now);
+    // Sự kiện xem của tài khoản nguồn đã gộp quy về đích: một khách một dòng "tốt nhất", tin đã báo tra theo họ của đích.
+    const canon = await canonicalIds(this.prisma, [...new Set(rows.map((r) => r.userId))]);
+    const rootOf = (id: string) => canon.get(id) ?? id;
+    const seen = await this.seenProducts([...new Set(rows.map((r) => rootOf(r.userId)))], now);
     // Mỗi khách giữ món giảm sâu nhất chưa báo (hoà thì theo slug cho ổn định).
     const best = new Map<string, ViewedCandidate>();
-    for (const r of rows) {
+    for (const row of rows) {
+      const r = { ...row, userId: rootOf(row.userId) };
       if (restricted.has(r.productId) || seen.get(r.userId)?.has(r.productId)) continue;
       const cur = best.get(r.userId);
       if (!cur || r.discountPct > cur.discountPct || (r.discountPct === cur.discountPct && r.slug < cur.slug)) best.set(r.userId, r);
@@ -176,11 +181,14 @@ export class ViewedPriceNoticeService {
   private async seenProducts(userIds: string[], now: Date): Promise<Map<string, Set<string>>> {
     const out = new Map<string, Set<string>>();
     if (userIds.length === 0) return out;
+    // Log của tài khoản nguồn đã gộp tính cho khách đích: tra cả họ, ghi nhận về id đích.
+    const { family, owner } = await mergedFamilies(this.prisma, userIds);
     const logs = await this.prisma.notificationLog.findMany({
-      where: { userId: { in: userIds }, templateCode: VIEWED_PRICE_NOTICE_TEMPLATE, sentAt: { gte: new Date(now.getTime() - VIEWED_NOTICE_SEEN_DAYS * 864e5) } },
+      where: { userId: { in: [...new Set([...family.values()].flat())] }, templateCode: VIEWED_PRICE_NOTICE_TEMPLATE, sentAt: { gte: new Date(now.getTime() - VIEWED_NOTICE_SEEN_DAYS * 864e5) } },
       select: { userId: true, payload: true },
     });
-    for (const l of logs) {
+    for (const l0 of logs) {
+      const l = { ...l0, userId: owner.get(l0.userId) ?? l0.userId };
       const id = (l.payload as { data?: { product_id?: unknown } } | null)?.data?.product_id;
       if (typeof id !== 'string' || !id) continue;
       out.set(l.userId, (out.get(l.userId) ?? new Set<string>()).add(id));
