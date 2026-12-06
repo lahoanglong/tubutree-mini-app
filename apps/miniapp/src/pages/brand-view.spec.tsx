@@ -50,6 +50,7 @@ vi.mock('../components/share-sheet', () => ({
 }));
 
 import { HttpError } from '../services/http';
+import { getErrorMessage } from '../services/api';
 import { LOCK_REFRESH_WAIT_MS } from '../utils/settle-within';
 import BrandViewPage from './brand-view';
 
@@ -564,11 +565,13 @@ describe('BrandViewPage — Theo dõi khoá chạm đúp (W79A)', () => {
     expect(mocks.openSnackbar).toHaveBeenCalledWith(expect.objectContaining({ type: 'success', text: 'Đã bỏ theo dõi' }));
   });
 
-  it('theo dõi lỗi: báo cảnh báo, nhả khoá nên chạm lại gọi followBrand lần nữa và lần này thành công', async () => {
-    mocks.followBrand.mockRejectedValueOnce(new Error('mạng')).mockResolvedValueOnce({ following: true, followerCount: 13 });
+  it('theo dõi lỗi (đã đăng nhập): báo đúng lỗi (không nhắc đăng nhập), nhả khoá nên chạm lại gọi followBrand lần nữa và lần này thành công', async () => {
+    const err = new Error('mạng');
+    mocks.followBrand.mockRejectedValueOnce(err).mockResolvedValueOnce({ following: true, followerCount: 13 });
     renderPage();
     fireEvent.click(await screen.findByRole('button', { name: 'Theo dõi' }));
-    await waitFor(() => expect(mocks.openSnackbar).toHaveBeenCalledWith(expect.objectContaining({ type: 'warning', text: 'Cần đăng nhập để theo dõi thương hiệu.' })));
+    await waitFor(() => expect(mocks.openSnackbar).toHaveBeenCalledWith({ type: 'error', text: getErrorMessage(err) }));
+    expect(mocks.openSnackbar).not.toHaveBeenCalledWith(expect.objectContaining({ text: 'Cần đăng nhập để theo dõi thương hiệu.' }));
     await waitFor(() => expect(screen.getByRole('button', { name: 'Theo dõi' })).not.toHaveAttribute('aria-busy'));
     fireEvent.click(screen.getByRole('button', { name: 'Theo dõi' }));
     await waitFor(() => expect(mocks.followBrand).toHaveBeenCalledTimes(2));
@@ -577,7 +580,7 @@ describe('BrandViewPage — Theo dõi khoá chạm đúp (W79A)', () => {
   });
 });
 
-// W113A: Theo dõi bị máy chủ từ chối vì trạng thái đã đổi (400/404/409) thì tải lại trạng thái theo dõi + thương hiệu và giữ khoá tới khi dữ liệu về (tối đa LOCK_REFRESH_WAIT_MS); mất mạng, quá hạn, 401, 5xx nhả ngay, vẫn là lời nhắc đăng nhập như trước, không tải lại.
+// W113A: Theo dõi bị máy chủ từ chối vì trạng thái đã đổi (400/404/409) thì tải lại trạng thái theo dõi + thương hiệu và giữ khoá tới khi dữ liệu về (tối đa LOCK_REFRESH_WAIT_MS); mất mạng, quá hạn, 5xx nhả ngay, báo đúng lỗi (chỉ 401 hoặc chưa đăng nhập mới nhắc đăng nhập), không tải lại.
 describe('BrandViewPage — Theo dõi bị từ chối thì giữ khoá tới khi dữ liệu về (W113A)', () => {
   const serverError = (message: string, status: number) => new HttpError(message, undefined, { status, data: { message }, headers: {} });
   const deferred = () => {
@@ -644,13 +647,8 @@ describe('BrandViewPage — Theo dõi bị từ chối thì giữ khoá tới kh
     await waitFor(() => expect(mocks.followBrand).toHaveBeenCalledTimes(2));
   });
 
-  it.each([
-    ['mất mạng', new HttpError('Network Error', 'ERR_NETWORK')],
-    ['hết thời gian', new HttpError('timeout', 'ECONNABORTED')],
-    ['máy chủ lỗi 503', serverError('Service Unavailable', 503)],
-    ['hết phiên 401', serverError('Unauthorized', 401)],
-  ])('%s: vẫn là lời nhắc đăng nhập như trước, nhả khoá ngay, không tải lại', async (_label, error) => {
-    mocks.followBrand.mockRejectedValueOnce(error).mockResolvedValue({ following: true, followerCount: 13 });
+  it('hết phiên 401 (đã đăng nhập): mới nhắc đăng nhập, nhả khoá ngay, không tải lại', async () => {
+    mocks.followBrand.mockRejectedValueOnce(serverError('Unauthorized', 401)).mockResolvedValue({ following: true, followerCount: 13 });
     const invalidate = renderLive(() => new Promise(() => undefined));
     await screen.findByRole('button', { name: 'Theo dõi' });
     fireEvent.click(followBtn());
@@ -659,6 +657,40 @@ describe('BrandViewPage — Theo dõi bị từ chối thì giữ khoá tới kh
     expect(invalidate).not.toHaveBeenCalled();
     fireEvent.click(followBtn());
     await waitFor(() => expect(mocks.followBrand).toHaveBeenCalledTimes(2));
+  });
+
+  // P-T3-473: mất mạng, quá hạn, 5xx không liên quan đăng nhập: báo đúng lý do (khách ĐÃ đăng nhập), không tải lại, nhả khoá ngay.
+  it.each([
+    ['mất mạng', new HttpError('Network Error', 'ERR_NETWORK')],
+    ['hết thời gian', new HttpError('timeout', 'ECONNABORTED')],
+    ['máy chủ lỗi 503', serverError('Service Unavailable', 503)],
+    ['máy chủ lỗi 500', serverError('Internal Server Error', 500)],
+  ])('%s (đã đăng nhập): báo lỗi đúng lý do, KHÔNG nói "đăng nhập", nhả khoá ngay, không tải lại', async (_label, error) => {
+    mocks.followBrand.mockRejectedValueOnce(error).mockResolvedValue({ following: true, followerCount: 13 });
+    const invalidate = renderLive(() => new Promise(() => undefined));
+    await screen.findByRole('button', { name: 'Theo dõi' });
+    fireEvent.click(followBtn());
+    const text = getErrorMessage(error);
+    await waitFor(() => expect(toastCount({ text, type: 'error' })).toBe(1));
+    expect(text).not.toMatch(/đăng nhập/i);
+    expect(toastCount(LOGIN_WARNING)).toBe(0);
+    await waitFor(() => expect(followBtn()).not.toHaveAttribute('aria-busy'));
+    expect(invalidate).not.toHaveBeenCalled();
+    fireEvent.click(followBtn());
+    await waitFor(() => expect(mocks.followBrand).toHaveBeenCalledTimes(2));
+  });
+
+  it('lỗi tải trạng thái theo dõi (followQ): bấm KHÔNG đoán "chưa theo dõi" để gửi followBrand/unfollowBrand, mà tải lại trạng thái', async () => {
+    mocks.getBrandFollowState.mockRejectedValueOnce(serverError('Service Unavailable', 503)).mockResolvedValue({ following: true, followerCount: 13 });
+    renderLive(() => Promise.resolve());
+    await waitFor(() => expect(mocks.getBrandFollowState).toHaveBeenCalledTimes(1));
+    await screen.findByRole('button', { name: 'Theo dõi' });
+    await settle();
+    fireEvent.click(followBtn());
+    await waitFor(() => expect(mocks.getBrandFollowState).toHaveBeenCalledTimes(2));
+    expect(mocks.followBrand).not.toHaveBeenCalled();
+    expect(mocks.unfollowBrand).not.toHaveBeenCalled();
+    expect(toastCount(LOGIN_WARNING)).toBe(0);
   });
 
   it('tải lại treo mãi: khoá nhả đúng sau LOCK_REFRESH_WAIT_MS', async () => {
