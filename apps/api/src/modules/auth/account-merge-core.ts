@@ -285,6 +285,13 @@ export async function moveAccountRows(tx: Tx, gid: string, tid: string): Promise
   // bỏ dòng nguồn và trừ currentSize để số chỗ khớp số thành viên. Nhóm đã SUCCESS/FAILED để dòng nguồn YÊN: mã thưởng đã cấp là mã thật theo (nhóm, id nguồn)
   // và moveVouchers đã chuyển coupon USER_GROUP sang đích; chuyển dòng thì toView hiện mã GBUY-...-<id đích> không tồn tại (Mini tự áp mã đó thì lỗi) và cron
   // reconcileSuccessfulGroups có thể cấp mã THỨ HAI cho đích (nhân đôi tiền giảm).
+  // Khoá hàng các nhóm OPEN có dòng của nguồn (hoặc do nguồn mở), theo thứ tự id: nhóm lật SUCCESS giữa lúc gộp (cron/join chốt đủ người) sẽ đợi giao dịch này xong,
+  // nếu không thì bước dưới đọc 'OPEN' cũ, chuyển/xoá dòng của nhóm vừa cấp mã và mã GBUY kẹt ở nguồn.
+  await tx.$queryRaw`
+    SELECT gb."id" FROM "group_buys" gb
+     WHERE gb."status" = 'OPEN'
+       AND (gb."initiatorId" = ${gid} OR gb."id" IN (SELECT m."groupBuyId" FROM "group_buy_members" m WHERE m."userId" = ${gid}))
+     ORDER BY gb."id" FOR UPDATE`;
   await tx.$executeRaw`
     UPDATE "group_buy_members" g SET "userId" = ${tid} WHERE g."userId" = ${gid}
        AND EXISTS (SELECT 1 FROM "group_buys" gb WHERE gb."id" = g."groupBuyId" AND gb."status" = 'OPEN')
@@ -295,7 +302,8 @@ export async function moveAccountRows(tx: Tx, gid: string, tid: string): Promise
   await tx.$executeRaw`
     DELETE FROM "group_buy_members" m WHERE m."userId" = ${gid}
        AND EXISTS (SELECT 1 FROM "group_buys" gb WHERE gb."id" = m."groupBuyId" AND gb."status" = 'OPEN')`;
-  await tx.$executeRaw`UPDATE "group_buys" SET "initiatorId" = ${tid} WHERE "initiatorId" = ${gid}`;
+  // Nhóm đã SUCCESS/FAILED giữ initiatorId cũ: nhóm đã chốt, không còn gì phụ thuộc người mở (cờ isOwner chỉ có nghĩa với nhóm còn mở).
+  await tx.$executeRaw`UPDATE "group_buys" SET "initiatorId" = ${tid} WHERE "initiatorId" = ${gid} AND "status" = 'OPEN'`;
 
   // Sổ nhắc mua lại (refill_reminders): khoá duy nhất chỉ theo orderId nên chuyển hết, không trùng. Đơn đã chuyển sang đích; dòng SENT của nguồn mà ở lại
   // thì luật "mỗi khách một nhắc trong cửa sổ" (refill-reminder.service.ts, userGapSince) không thấy nhắc vừa gửi và khách có thể bị nhắc dồn.

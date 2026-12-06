@@ -95,11 +95,11 @@ export const MOVED_TABLES: readonly MovedTable[] = [
       FROM "users" x WHERE x."mergedIntoId" IN (${s}, ${d}) AND x."id" NOT IN (${s}, ${d})`,
   },
   {
-    // Người mở nhóm mua chung (cột initiatorId, không phải userId): chuyển sang đích khi gộp.
+    // Người mở nhóm mua chung (cột initiatorId, không phải userId): chuyển sang đích khi gộp, chỉ nhóm còn MỞ.
     table: 'group_buys:initiator',
     label: 'Nhóm mua chung do khách mở',
     select: (s, d) => Prisma.sql`SELECT 'group_buys:initiator'::text AS "t", x."id"::text AS "k", x."initiatorId"::text AS "o", md5(x."id" || ':' || x."initiatorId") AS "h"
-      FROM "group_buys" x WHERE x."initiatorId" IN (${s}, ${d})`,
+      FROM "group_buys" x WHERE x."initiatorId" IN (${s}, ${d}) AND x."status" = 'OPEN'`,
   },
   {
     table: 'users:referees',

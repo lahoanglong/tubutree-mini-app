@@ -4,6 +4,7 @@ import { PrismaService } from '../../src/prisma/prisma.service';
 import { lockMergeRows, moveAccountRows } from '../../src/modules/auth/account-merge-core';
 import { RestockAlertsService } from '../../src/modules/restock-alerts/restock-alerts.service';
 import { SystemConfigService } from '../../src/modules/system-config/system-config.service';
+import { GroupBuyService } from '../../src/modules/groupbuy/groupbuy.service';
 import { RestockAlertsDispatcher } from '../../src/modules/restock-alerts/restock-alerts.dispatcher';
 import type { RestockAlertsService } from '../../src/modules/restock-alerts/restock-alerts.service';
 import type { NotificationsService } from '../../src/modules/notifications/notifications.service';
@@ -372,6 +373,71 @@ describe('Gộp tài khoản: restock_alerts (real Postgres)', () => {
       await merge(g.id, t.id);
       expect((await membersOf(done.id)).map((m) => m.userId).sort()).toEqual([g.id, t.id].sort());
       expect((await prisma.groupBuy.findUniqueOrThrow({ where: { id: done.id } })).currentSize).toBe(5);
+    });
+
+    it('nhóm SUCCESS đã cấp mã, đi qua lõi gộp + câu chuyển coupon của moveVouchers: scopeMeta.userId = đích, reconcile không tạo mã GBUY-...-đích', async () => {
+      const g = await user();
+      const t = await user();
+      const other = await user();
+      const done = await group(other.id, { status: 'SUCCESS', currentSize: 5 });
+      await member(done.id, g.id);
+      const code = `GBUY-${done.id.slice(-8)}-${g.id.slice(-8)}`.toUpperCase();
+      await prisma.coupon.create({
+        data: { code, type: 'PERCENT', value: 20, minOrder: 0, startAt: new Date(), endAt: new Date(Date.now() + 864e5), perUserLimit: 1, scope: 'USER_GROUP', scopeMeta: { userId: g.id, groupBuyId: done.id } as object },
+      });
+      await prisma.$transaction(
+        async (tx) => {
+          await lockMergeRows(tx, g.id, t.id);
+          await moveAccountRows(tx, g.id, t.id);
+          // y hệt AccountMergeService.moveVouchers (UPDATE coupons USER_GROUP)
+          await tx.$executeRaw`
+            UPDATE "coupons" c SET "scopeMeta" = jsonb_set(c."scopeMeta"::jsonb, '{userId}', to_jsonb(${t.id}::text))
+             WHERE c."scope" = 'USER_GROUP' AND (c."scopeMeta" ->> 'userId') = ${g.id}`;
+        },
+        { timeout: 30_000 },
+      );
+      const moved = await prisma.coupon.findUniqueOrThrow({ where: { code } });
+      expect((moved.scopeMeta as { userId: string }).userId).toBe(t.id);
+      const svc = new GroupBuyService(prisma, {} as SystemConfigService);
+      await svc.reconcileSuccessfulGroups();
+      const targetCode = `GBUY-${done.id.slice(-8)}-${t.id.slice(-8)}`.toUpperCase();
+      expect(await prisma.coupon.count({ where: { code: targetCode } })).toBe(0);
+      expect(await prisma.coupon.count({ where: { code: { startsWith: `GBUY-${done.id.slice(-8)}-`.toUpperCase() } } })).toBe(1);
+    });
+
+    it('người mở nhóm đã SUCCESS là nguồn: initiatorId giữ nguyên (chỉ nhóm MỞ mới chuyển)', async () => {
+      const g = await user();
+      const t = await user();
+      const done = await group(g.id, { status: 'SUCCESS', currentSize: 5 });
+      const open = await group(g.id, { currentSize: 1 });
+      await merge(g.id, t.id);
+      expect((await prisma.groupBuy.findUniqueOrThrow({ where: { id: done.id } })).initiatorId).toBe(g.id);
+      expect((await prisma.groupBuy.findUniqueOrThrow({ where: { id: open.id } })).initiatorId).toBe(t.id);
+    });
+
+    it('khoá nhóm OPEN: nhóm lật SUCCESS giữa lúc gộp phải ĐỢI giao dịch gộp (không lật được khi gộp đang giữ khoá hàng nhóm)', async () => {
+      const g = await user();
+      const t = await user();
+      const other = await user();
+      const open = await group(other.id, { currentSize: 2 });
+      await member(open.id, g.id);
+      let flipped = false;
+      let flipDone: Promise<unknown> | undefined;
+      await prisma.$transaction(
+        async (tx) => {
+          await lockMergeRows(tx, g.id, t.id);
+          await moveAccountRows(tx, g.id, t.id);
+          flipDone = prisma.$executeRaw`UPDATE "group_buys" SET "status" = 'SUCCESS' WHERE "id" = ${open.id}`.then(() => {
+            flipped = true;
+          });
+          await sleep(400);
+          expect(flipped).toBe(false);
+        },
+        { timeout: 30_000 },
+      );
+      await flipDone;
+      expect(flipped).toBe(true);
+      expect((await membersOf(open.id)).map((m) => m.userId)).toEqual([t.id]);
     });
 
     it('người mở nhóm là nguồn: initiatorId chuyển sang đích (cờ isOwner và hạn mức nhóm mở theo tài khoản đích)', async () => {
