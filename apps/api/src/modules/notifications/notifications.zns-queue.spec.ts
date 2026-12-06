@@ -21,7 +21,7 @@ function setup(opts: { queueAdd?: jest.Mock; sendTemplate?: jest.Mock; status?: 
     count: typeof where.status === 'string' || claimable ? 1 : 0,
   }));
   const findUnique = jest.fn().mockResolvedValue({ userId: 'u1', templateCode: opts.templateCode ?? 'ORDER_CONFIRMED', status: opts.status ?? 'PENDING', payload: opts.payload ?? { data: {} } });
-  const userFindUnique = jest.fn().mockResolvedValue({ id: 'u1', phone: opts.userPhone === undefined ? '0900000000' : opts.userPhone });
+  const userFindUnique = jest.fn().mockResolvedValue({ id: 'u1', phone: opts.userPhone === undefined ? '0900000000' : opts.userPhone, isBlocked: false, notifyPromo: true, notifyGarden: true, notifySocial: true });
   const findPendingDeletion = jest.fn().mockResolvedValue(opts.pendingDeletion ? { id: 'adr-1' } : null);
   const prisma = {
     notificationTemplate: { findUnique: jest.fn().mockResolvedValue(ZNS_TEMPLATE) },

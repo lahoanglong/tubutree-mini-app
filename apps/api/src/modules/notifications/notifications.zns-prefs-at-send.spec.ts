@@ -13,6 +13,7 @@ function setup(templateCode: string, user: Record<string, unknown>) {
       update: jest.fn().mockResolvedValue({}),
     },
     user: { findUnique: jest.fn().mockResolvedValue({ phone: '0900000000', mergedIntoId: null, isBlocked: false, notifyPromo: true, notifyGarden: true, notifySocial: true, ...user }) },
+    accountDeletionRequest: { findFirst: jest.fn().mockResolvedValue(null) },
     $executeRaw: executeRaw,
   } as Record<string, unknown>;
   prisma.$transaction = jest.fn((fn: (t: unknown) => unknown) => fn(prisma));
