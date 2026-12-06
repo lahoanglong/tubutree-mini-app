@@ -214,6 +214,22 @@ describe('DealerService.getMe — luật đơn sỉ trả kèm để màn đại
   });
 });
 
+describe('DealerService.getMe — hợp đồng DTO đại lý (P-T2-427)', () => {
+  it('adminNote nội bộ của hồ sơ không có trong JSON trả đại lý; rejectionReason (gửi đại lý theo chủ ý) vẫn có khi bị từ chối', async () => {
+    const { prisma } = build({ unitPrice: 1 });
+    const internal = 'NỘI BỘ 0900000000';
+    (prisma as unknown as { dealerApplication: { findFirst: jest.Mock } }).dealerApplication.findFirst = jest.fn().mockResolvedValue({
+      id: 'app1', status: 'REJECTED', rejectionReason: 'Thiếu giấy phép kinh doanh', adminNote: internal, reviewedBy: 'admin1', reviewedAt: new Date('2026-12-01T00:00:00Z'),
+    });
+    const me = await new DealerService(prisma, makeConfig()).getMe('d1');
+    expect(me.rejectionReason).toBe('Thiếu giấy phép kinh doanh');
+    expect(JSON.stringify(me)).not.toContain('NỘI BỘ');
+    expect(JSON.stringify(me)).not.toContain('0900000000');
+    expect(JSON.stringify(me)).not.toContain('adminNote');
+    expect(JSON.stringify(me)).not.toContain('resolveNote');
+  });
+});
+
 describe('DealerService.getMe — applyBlocked (tài khoản chỉ OTP chưa nộp hồ sơ được)', () => {
   it('OTP_ONLY khi zaloId null + có SĐT và chưa phải đại lý; null khi có Zalo', async () => {
     const { prisma } = build({ unitPrice: 1 });
