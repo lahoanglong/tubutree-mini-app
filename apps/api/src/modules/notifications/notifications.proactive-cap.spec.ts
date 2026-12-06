@@ -26,6 +26,7 @@ function setup(opts: { templateCode: string; capOn?: boolean; usedToday?: number
       findUnique: jest.fn().mockResolvedValue({ code: opts.templateCode, channel: 'ZNS', bodyTemplate: 'x', zaloTemplateId: 'zt-1' }),
     },
     user: { findUnique: jest.fn().mockResolvedValue({ id: 'u1', phone: '0900000000', notifyPromo: true, notifyGarden: true, notifySocial: true }) },
+    accountDeletionRequest: { findFirst: jest.fn().mockResolvedValue(null) },
     notificationLog: {
       create,
       count: jest.fn().mockResolvedValue(0),

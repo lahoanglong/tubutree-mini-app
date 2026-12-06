@@ -48,6 +48,14 @@ export function notificationCategory(templateCode: string): NotificationCategory
   return 'TRANSACTIONAL';
 }
 
+/** Nhắc điểm sắp hết hạn vẫn là tin giao dịch với công tắc ở Cài đặt, nhưng vô nghĩa với tài khoản đang chờ xoá. */
+const PENDING_DELETION_EXTRA_CODES = new Set(['POINTS_EXPIRING']);
+
+/** Tin dừng khi khách có yêu cầu xoá tài khoản đang chờ xử lý: mọi tin không phải giao dịch, cộng POINTS_EXPIRING. Tin đơn, hoàn tiền, tài khoản vẫn đi. */
+export function isSuppressedWhileDeletionPending(templateCode: string): boolean {
+  return notificationCategory(templateCode) !== 'TRANSACTIONAL' || PENDING_DELETION_EXTRA_CODES.has(templateCode);
+}
+
 export interface NotificationPrefs {
   notifyPromo: boolean;
   notifyGarden: boolean;

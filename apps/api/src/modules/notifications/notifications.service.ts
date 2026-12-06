@@ -15,7 +15,7 @@ import { maskFreeTextForCustomer } from './notification-free-text';
 import { startOfNextVnMonth, startOfVnMonth, VN_OFFSET_MS } from '../../common/vn-time';
 import { getTemplateCached } from './notification-template-cache';
 import { NOTIFICATION_DISMISSED } from './notification-feed.service';
-import { isAllowedByPrefs, notificationCategory, type NotificationPrefs } from './notification-categories';
+import { isAllowedByPrefs, isSuppressedWhileDeletionPending, notificationCategory, type NotificationPrefs } from './notification-categories';
 import { MARKETING_TEMPLATE_CODES } from './notification-templates-admin.service';
 import { captureServerError } from '../../config/sentry';
 import { ZNS_REVIEW_PREFIX } from './zns-review-prefix';
@@ -241,6 +241,10 @@ export class NotificationsService {
       this.logger.debug(`Bỏ qua ${templateCode} cho ${userId}: khách đã tắt nhóm tin này.`);
       return;
     }
+    if (await this.suppressedByPendingDeletion(userId, templateCode)) {
+      this.logger.debug(`Bỏ qua ${templateCode} cho ${userId}: khách có yêu cầu xoá tài khoản đang chờ.`);
+      return;
+    }
 
     // In-app luôn lưu để hiển thị danh sách thông báo.
     // Thiếu template KHÔNG được in mã code ra cho khách (họ nhận thông báo nội dung là
@@ -299,8 +303,16 @@ export class NotificationsService {
     const user = await this.prisma.user.findUnique({ where: { id: userId }, select: { phone: true, isBlocked: true, notifyPromo: true, notifyGarden: true, notifySocial: true } });
     if (!user?.phone) return 'NO_PHONE';
     if (!isAllowedByPrefs(templateCode, user)) return 'PREFS';
+    if (await this.suppressedByPendingDeletion(userId, templateCode)) return 'PREFS';
     await this.dispatchZns(userId, templateCode, user.phone, znsTemplateId, data, dedupeKey, null);
     return 'DISPATCHED';
+  }
+
+  /** Chỉ tin tiếp thị mới tốn thêm một truy vấn; tin giao dịch đi thẳng. Yêu cầu xoá nằm bảng riêng (không có quan hệ với users) nên không gộp vào select hồ sơ. */
+  private async suppressedByPendingDeletion(userId: string, templateCode: string): Promise<boolean> {
+    if (!isSuppressedWhileDeletionPending(templateCode)) return false;
+    const pending = await this.prisma.accountDeletionRequest.findFirst({ where: { userId, status: 'PENDING' }, select: { id: true } });
+    return pending !== null;
   }
 
   /**

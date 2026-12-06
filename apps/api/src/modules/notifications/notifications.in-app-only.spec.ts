@@ -13,6 +13,7 @@ describe('NotificationsService.notify inAppOnly', () => {
         findUnique: jest.fn().mockResolvedValue({ code: 'REORDER_REMINDER_REFILL', channel: 'ZNS', bodyTemplate: 'Châm lại {{product}}', zaloTemplateId: 'zt-refill' }),
       },
       user: { findUnique: jest.fn().mockResolvedValue({ id: 'u1', phone: '0900000000', notifyPromo: true, notifyGarden: true, notifySocial: true }) },
+      accountDeletionRequest: { findFirst: jest.fn().mockResolvedValue(null) },
       notificationLog: { create, count: jest.fn().mockResolvedValue(0), findFirst: jest.fn().mockResolvedValue(null), findMany: jest.fn(), updateMany: jest.fn().mockResolvedValue({}) },
     } as unknown as PrismaService;
     const sendTemplate = jest.fn().mockResolvedValue({ ok: true });
