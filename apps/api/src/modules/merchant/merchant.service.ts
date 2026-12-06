@@ -34,6 +34,7 @@ import { recordUserAdminEvent } from '../../common/user-admin-events';
 import { isLockBusy, LOCK_BUSY_MESSAGE, throwIfLockBusy } from '../../common/lock-busy';
 import { DEFAULT_STOREFRONT_SUBDOMAIN_ENABLED, isStorefrontSubdomainEnabled, MAX_ITEMS_PER_COLLECTION, withSubdomainFlag } from '../storefront/storefront-config';
 import { isPartnerOwnedProduct, partnerGoodsError } from '../cart/partner-goods';
+import { lockCollection } from '../storefront/storefront-collection-lock';
 import { assertCanPublish, isLostToTakeDown, PUBLISH_WHERE_NOT_TAKEN_DOWN, takenDownError } from '../storefront/storefront-publish';
 import { ImageRegistryStale } from '../catalog/image-registry-stale';
 import { markCardPricesChanged } from '../catalog/card-price-signal';
@@ -692,17 +693,19 @@ export class MerchantService {
       },
     ).catch((e) => this.logger.warn(`Báo admin sản phẩm đối tác ${product.id} lỗi: ${safeErrorText(e)}`));
 
-    // Tự động gắn vào bộ sưu tập đầu tiên của gian hàng
-    const defaultCollection = store.collections[0];
+    // Tự động gắn vào bộ sưu tập thường đầu tiên của gian hàng (bộ COMBO không làm mặc định); bộ đã đủ MAX_ITEMS_PER_COLLECTION thì bỏ qua gắn,
+    // sản phẩm vẫn được tạo (khách thêm tay vào bộ khác sau). Cùng khoá với đường thêm tay để không vượt trần khi hai lệnh chạy cùng lúc.
+    const defaultCollection = store.collections.find((c) => c.kind !== 'COMBO');
     if (defaultCollection) {
-      const count = await this.prisma.storefrontItem.count({ where: { collectionId: defaultCollection.id } });
-      await this.prisma.storefrontItem.create({
-        data: {
-          collectionId: defaultCollection.id,
-          productId: product.id,
-          sortOrder: count,
-        },
-      });
+      // Gắn mặc định là việc phụ: lỗi ở đây (kết nối, khoá) không được làm mất sản phẩm đã tạo; ghi cảnh báo, khách thêm tay vào bộ sau.
+      await this.prisma
+        .$transaction(async (tx) => {
+          await lockCollection(tx, defaultCollection.id);
+          const count = await tx.storefrontItem.count({ where: { collectionId: defaultCollection.id } });
+          if (count >= MAX_ITEMS_PER_COLLECTION) return;
+          await tx.storefrontItem.create({ data: { collectionId: defaultCollection.id, productId: product.id, sortOrder: count } });
+        })
+        .catch((e) => this.logger.warn(`Tự gắn sản phẩm đối tác ${product.id} vào bộ sưu tập lỗi (${e instanceof Error ? e.name : 'unknown'}; không in nội dung lỗi vì có thể mang giá trị cột).`));
     }
 
     return product;
@@ -925,14 +928,17 @@ export class MerchantService {
       this.prisma.product.count({ where: ownWhere }),
       this.prisma.product.findMany({
         where: ownWhere,
-        orderBy: { createdAt: 'desc' },
+        // Cùng createdAt (nhập lô, createMany) thì id phân định: nếu không trang sau lặp hoặc sót.
+        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
         include: { variations: { orderBy: VARIATION_ORDER_BY }, editDraft: true },
         skip,
         take,
       }),
-      this.prisma.storefrontItem.count({ where: resellWhere }),
+      // Món nằm ở hai bộ sưu tập chỉ tính và hiện một lần: đếm và lấy theo productId, không theo dòng.
+      this.prisma.storefrontItem.findMany({ where: resellWhere, distinct: ['productId'], select: { productId: true } }).then((rows) => rows.length),
       this.prisma.storefrontItem.findMany({
         where: resellWhere,
+        distinct: ['productId'],
         // Có skip/take thì phải có thứ tự ổn định, nếu không trang sau lặp hoặc sót món.
         orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }],
         include: {
@@ -1022,7 +1028,7 @@ export class MerchantService {
     // Không có unique (collectionId, productId) và không muốn thêm migration: khoá advisory theo bộ sưu tập để kiểm trùng, đếm và tạo
     // thành một khối. Bấm đúp thì lệnh sau thấy dòng của lệnh trước và trả đúng dòng đó (không tạo trùng, không trùng sortOrder).
     return this.prisma.$transaction(async (tx) => {
-      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`resell-item:${targetColId}`}))`;
+      await lockCollection(tx, targetColId);
       const existing = await tx.storefrontItem.findFirst({ where: { collectionId: targetColId, productId } });
       if (existing) return existing;
       const count = await tx.storefrontItem.count({ where: { collectionId: targetColId } });

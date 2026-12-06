@@ -557,9 +557,26 @@ describe('StorefrontService items', () => {
     expect(it.collectionId).toBe('c1');
     expect(it.productId).toBe('p1');
     expect(it.sortOrder).toBe(1);
-    // Việc 6: count()+create() phải chạy TRONG $transaction Serializable (chống 2 request thêm
-    // item đồng thời vào cùng collection trùng sortOrder).
-    expect(prisma.$transaction).toHaveBeenCalledWith(expect.any(Function), { isolationLevel: 'Serializable' });
+    // Việc 6: count()+create() chạy TRONG $transaction, sau khoá advisory theo bộ sưu tập, và KHÔNG Serializable
+    // (snapshot Serializable chụp trước khi chờ khoá nên khoá vô tác dụng).
+    expect(prisma.$transaction).toHaveBeenCalledWith(expect.any(Function));
+    expect(prisma.$transaction).not.toHaveBeenCalledWith(expect.any(Function), expect.objectContaining({ isolationLevel: expect.anything() }));
+  });
+
+  it('addItem: khoá bộ sưu tập được lấy TRƯỚC khi đếm và tạo', async () => {
+    const order: string[] = [];
+    const prisma = makePrisma({
+      storefrontCollection: { findUnique: jest.fn().mockResolvedValue({ id: 'c1', storefront: { ownerUserId: 'u1' } }) },
+      product: { findUnique: jest.fn().mockResolvedValue({ id: 'p1', isActive: true, affiliateBlocked: false, approvalStatus: 'APPROVED' }) },
+      storefrontItem: {
+        count: jest.fn(async () => { order.push('count'); return 1; }),
+        create: jest.fn(async ({ data }: { data: object }) => { order.push('create'); return { id: 'i2', ...data }; }),
+      },
+      $executeRaw: jest.fn(async () => { order.push('lock'); return 1; }),
+    });
+    const svc = new StorefrontService(prisma, config, affiliate);
+    await svc.addItem('u1', 'c1', { productId: 'p1' });
+    expect(order).toEqual(['lock', 'count', 'create']);
   });
 
   it('addItem: race sortOrder đụng Serializable (P2034) → báo thân thiện, không phải lỗi thô', async () => {
