@@ -7,6 +7,7 @@ import { notifyAdmins } from '../../common/notify-admins';
 import { isDeadlock } from '../../common/lock-busy';
 import { findSearchUserIds, normalizeAdminOrderSearch, orderCodeVariants } from '../admin/admin-order-filter';
 import { formatPoints } from '../../common/format-points';
+import { maskVnPhonesInText } from '../../common/mask-pii';
 import { SystemConfigService } from '../system-config/system-config.service';
 import { LoyaltyService } from '../loyalty/loyalty.service';
 import { AffiliateService } from '../affiliate/affiliate.service';
@@ -327,7 +328,11 @@ export class OrderReturnsService {
       select: BUYER_RETURN_SELECT,
     });
     const refs = await this.imageRefsFor(rows.map((r) => r.id));
-    return rows.map((r) => ({ ...r, images: refs.get(r.id) ?? [] }));
+    return rows.map((r) => ({
+      ...r,
+      adminNote: r.adminNote == null ? r.adminNote : maskVnPhonesInText(r.adminNote),
+      images: refs.get(r.id) ?? [],
+    }));
   }
 
   // ── Admin ──

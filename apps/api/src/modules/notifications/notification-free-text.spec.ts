@@ -1,4 +1,5 @@
-import { maskFreeTextForCustomer } from './notification-free-text';
+import { maskFreeTextForCustomer, UNMASKED_TEMPLATE_CODES } from './notification-free-text';
+import { TEMPLATE_VARIABLES } from './notification-variables';
 
 describe('maskFreeTextForCustomer: che SĐT trong biến chữ tự do của tin gửi khách (P-T4-440)', () => {
   it.each(['reason', 'note', 'detail', 'message'])('biến %s: số điện thoại bị che (giữ 3 số cuối), chữ còn lại giữ nguyên', (key) => {
@@ -24,13 +25,23 @@ describe('maskFreeTextForCustomer: che SĐT trong biến chữ tự do của tin
     'OPS_PANCAKE_ALERT',
     'MERCHANT_ORDER_CANCELLED',
     'MERCHANT_PRODUCT_UNLINKED',
-    'DEALER_APPLICATION_REJECTED',
     'DEALER_REWARD_CLAIM_REJECTED',
     'ACCOUNT_DELETION_REQUESTED',
     'SUPPORT_CHAT_REPLY',
   ])('mẫu vận hành/đối tác %s (người nhận KHÔNG phải người mua): giữ nguyên văn', (code) => {
     const data = { reason: 'khách 0900000000' };
     expect(maskFreeTextForCustomer(code, data)).toBe(data);
+  });
+
+  it('DEALER_APPLICATION_REJECTED gửi người nộp đơn (chưa là đại lý): lý do admin bị che SĐT', () => {
+    const out = maskFreeTextForCustomer('DEALER_APPLICATION_REJECTED', { reason: 'Gọi 0900000000 bổ sung giấy tờ' });
+    expect(out.reason).not.toContain('0900000000');
+    expect(out.reason).toContain('Gọi');
+  });
+
+  it('mọi mã trong danh sách không che đều là mã có thật trong TEMPLATE_VARIABLES (gõ nhầm tên thì đỏ)', () => {
+    const unknown = [...UNMASKED_TEMPLATE_CODES].filter((c) => !(c in TEMPLATE_VARIABLES));
+    expect(unknown).toEqual([]);
   });
 
   it('MERCHANT_ORDER_CANCELLED_BY_SELLER gửi NGƯỜI MUA (lý do gian hàng gõ): bị che dù mã bắt đầu bằng MERCHANT_', () => {

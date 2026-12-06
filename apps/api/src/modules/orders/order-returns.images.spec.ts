@@ -58,6 +58,20 @@ describe('OrderReturnsService — ảnh minh chứng không nhúng base64 trong 
     expect(JSON.stringify(out)).not.toContain('base64');
   });
 
+  it('listMine: adminNote che SĐT (khách đọc "Đổi/trả bị từ chối: …"), null giữ null, câu không SĐT giữ nguyên', async () => {
+    const rows = [
+      row({ id: 'r1', adminNote: 'Hết hàng, gọi 0900 000 123 hoặc +84 900 000 124' }),
+      row({ id: 'r2', adminNote: null }),
+      row({ id: 'r3', adminNote: 'Quá hạn 7 ngày' }),
+    ];
+    const svc = build({ returnRequest: { findMany: jest.fn().mockResolvedValue(rows) }, $queryRaw: jest.fn().mockResolvedValue([]) });
+    const out = await svc.listMine('u1');
+    expect(out[0]!.adminNote).toContain('Hết hàng, gọi');
+    expect(out[0]!.adminNote).not.toMatch(/0900 000 123|900 000 124/);
+    expect(out[1]!.adminNote).toBeNull();
+    expect(out[2]!.adminNote).toBe('Quá hạn 7 ngày');
+  });
+
   it('listMine: yêu cầu không có ảnh → images rỗng', async () => {
     const svc = build({ returnRequest: { findMany: jest.fn().mockResolvedValue([row()]) }, $queryRaw: jest.fn().mockResolvedValue([]) });
     expect((await svc.listMine('u1'))[0]!.images).toEqual([]);

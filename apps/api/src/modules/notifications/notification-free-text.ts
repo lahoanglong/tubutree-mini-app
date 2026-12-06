@@ -10,9 +10,10 @@ export const FREE_TEXT_VARIABLES: readonly string[] = ['reason', 'note', 'detail
  * Mẫu KHÔNG che, liệt kê TỪNG MÃ: tin cho vận hành/admin (cần thấy nguyên văn để xử lý), chủ gian hàng, đại lý (đối tác nhận chữ admin gửi chủ ý) và
  * chat hỗ trợ (CSKH trả lời khách, có thể nêu số hotline). Mọi mã KHÔNG có trong danh sách, kể cả mã mới cùng tiền tố, coi là tin cho khách và bị che.
  * Cố ý không miễn theo tiền tố: MERCHANT_ORDER_CANCELLED_BY_SELLER gửi NGƯỜI MUA (lý do gian hàng gõ) nên phải che. Thêm mã mới vào đây chỉ sau khi
- * soát người nhận không phải khách.
+ * soát người nhận không phải khách. DEALER_APPLICATION_REJECTED không có ở đây: gửi người nộp đơn (chưa là đại lý), lý do admin gõ phải che.
+ * SUPPORT_CHAT_REPLY giữ không che có chủ ý (hotline); bỏ khỏi danh sách nếu chủ muốn che.
  */
-const UNMASKED_TEMPLATE_CODES: ReadonlySet<string> = new Set([
+export const UNMASKED_TEMPLATE_CODES: ReadonlySet<string> = new Set([
   'OPS_CRON_FAILED',
   'OPS_DEALER_APPLICATION_PENDING',
   'OPS_GOMDON_ALERT',
@@ -27,7 +28,6 @@ const UNMASKED_TEMPLATE_CODES: ReadonlySet<string> = new Set([
   'ACCOUNT_DELETION_REQUESTED',
   'SUPPORT_CHAT_REPLY',
   'DEALER_APPLICATION_APPROVED',
-  'DEALER_APPLICATION_REJECTED',
   'DEALER_BONUS_ADJUSTED',
   'DEALER_BONUS_PAID',
   'DEALER_BONUS_TOPUP',
