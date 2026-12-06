@@ -6,7 +6,7 @@ import type { ArcadeCompleteResult } from '@tubutree/app-core/api/game';
 import type { ArcadeMountOptions, ArcadeResult } from '@tubutree/app-core/arcade/arcade-canvas';
 import { click, flush, render, type Rendered } from '@/test-utils/dom';
 import { headingLevels, smallTouchTargets, unnamedControls } from '@/test-utils/a11y';
-import { fillCopy } from '@tubutree/app-core/shop-copy';
+import { fillArc } from '@tubutree/app-core/arcade-game-copy';
 import { readRunCounts } from '@tubutree/app-core/game-weekly-eco';
 import { ApiError } from '@/lib/client-api';
 import { ARCADE_PENDING_KEY } from './arcade-pending';
@@ -556,8 +556,8 @@ describe('ArcadeGameOverlay: lỗi máy chủ theo mã HTTP', () => {
     await play();
     await finish(dewRun(640));
     expect(text()).toContain('Bạn đạt 640 điểm');
-    expect(text()).toContain(fillCopy('arcade.result.invalid'));
-    expect(text()).not.toContain(fillCopy('arcade.result.error'));
+    expect(text()).toContain(fillArc('arcade.result.invalid'));
+    expect(text()).not.toContain(fillArc('arcade.result.error'));
     expect(retryButton()).toBeNull();
     await flush(4);
     expect(m.post).toHaveBeenCalledTimes(1);
@@ -573,7 +573,7 @@ describe('ArcadeGameOverlay: lỗi máy chủ theo mã HTTP', () => {
     await finish(dewRun(700));
     expect(m.post).toHaveBeenCalledTimes(2);
     expect(text()).toContain('Nhận 8 Giọt nước vào Vườn');
-    expect(text()).not.toContain(fillCopy('arcade.result.invalid'));
+    expect(text()).not.toContain(fillArc('arcade.result.invalid'));
   });
 
   it.each([503, 500])('HTTP %i (lỗi phía máy chủ): vẫn mời Thử lại và gửi lại đúng ván đó', async (status) => {
@@ -581,8 +581,8 @@ describe('ArcadeGameOverlay: lỗi máy chủ theo mã HTTP', () => {
     await open();
     await play();
     await finish(dewRun(640));
-    expect(text()).toContain(fillCopy('arcade.result.error'));
-    expect(text()).not.toContain(fillCopy('arcade.result.invalid'));
+    expect(text()).toContain(fillArc('arcade.result.error'));
+    expect(text()).not.toContain(fillArc('arcade.result.invalid'));
     click(retryButton());
     await flush(4);
     expect(m.post).toHaveBeenCalledTimes(2);
@@ -595,7 +595,7 @@ describe('ArcadeGameOverlay: lỗi máy chủ theo mã HTTP', () => {
     await play();
     await finish();
     expect(retryButton()).not.toBeNull();
-    expect(text()).toContain(fillCopy('arcade.result.error'));
+    expect(text()).toContain(fillArc('arcade.result.error'));
   });
 
   it('lý do LOW_SCORE: nói điểm chưa đủ để thưởng, không khoe Giọt nước', async () => {
@@ -603,7 +603,7 @@ describe('ArcadeGameOverlay: lỗi máy chủ theo mã HTTP', () => {
     await open();
     await play();
     await finish(dewRun(120));
-    expect(text()).toContain(fillCopy('arcade.result.lowScore'));
+    expect(text()).toContain(fillArc('arcade.result.lowScore'));
     expect(text()).toContain('Kỷ lục 700');
     expect(text()).not.toContain('Giọt nước vào Vườn');
   });
@@ -684,8 +684,8 @@ describe('ArcadeGameOverlay: mã ván (arcade-start) cho mỗi ván', () => {
       await finish(dewRun(640));
       expect(text()).toContain('Bạn đạt 640 điểm');
       expect(resultBox().getAttribute('aria-busy')).toBe('true');
-      expect(text()).not.toContain(fillCopy('arcade.result.invalid'));
-      expect(text()).not.toContain(fillCopy('arcade.result.error'));
+      expect(text()).not.toContain(fillArc('arcade.result.invalid'));
+      expect(text()).not.toContain(fillArc('arcade.result.error'));
       expect(btn('Chơi lại')!.disabled).toBe(true);
       expect(m.post).not.toHaveBeenCalled();
       await act(async () => lateStart(START('run-late')));
@@ -694,7 +694,7 @@ describe('ArcadeGameOverlay: mã ván (arcade-start) cho mỗi ván', () => {
       expect(m.post).toHaveBeenCalledWith('/game/arcade-complete', { gameId: 'dew_catcher', score: 640, durationMs: 40_000, runId: 'run-late' });
       expect(resultBox().getAttribute('aria-busy')).toBeNull();
       expect(text()).toContain('Nhận 8 Giọt nước vào Vườn');
-      expect(text()).not.toContain(fillCopy('arcade.result.invalid'));
+      expect(text()).not.toContain(fillArc('arcade.result.invalid'));
       expect(btn('Chơi lại')!.disabled).toBe(false);
     });
 
@@ -704,10 +704,10 @@ describe('ArcadeGameOverlay: mã ván (arcade-start) cho mỗi ván', () => {
       await play();
       await finish(dewRun(640));
       expect(resultBox().getAttribute('aria-busy')).toBe('true');
-      expect(text()).not.toContain(fillCopy('arcade.result.invalid'));
+      expect(text()).not.toContain(fillArc('arcade.result.invalid'));
       await act(async () => failStart(new TypeError('Failed to fetch')));
       await flush(4);
-      expect(text()).toContain(fillCopy('arcade.result.invalid'));
+      expect(text()).toContain(fillArc('arcade.result.invalid'));
       expect(resultBox().getAttribute('aria-busy')).toBeNull();
       expect(Array.from(resultBox().querySelectorAll('button')).some((b) => b.textContent === 'Thử lại')).toBe(false);
       expect(m.post).not.toHaveBeenCalled();
@@ -751,7 +751,7 @@ describe('ArcadeGameOverlay: mã ván (arcade-start) cho mỗi ván', () => {
     await play();
     await finish(dewRun(640));
     expect(text()).toContain('Bạn đạt 640 điểm');
-    expect(text()).toContain(fillCopy('arcade.result.invalid'));
+    expect(text()).toContain(fillArc('arcade.result.invalid'));
     expect(retryButton()).toBeNull();
     expect(m.post).not.toHaveBeenCalled();
   });
@@ -762,7 +762,7 @@ describe('ArcadeGameOverlay: mã ván (arcade-start) cho mỗi ván', () => {
     await play();
     await finish(dewRun(640));
     expect(text()).toContain('Chưa lưu được ván này. Bạn thử lại nhé.');
-    expect(text()).not.toContain(fillCopy('arcade.result.invalid'));
+    expect(text()).not.toContain(fillArc('arcade.result.invalid'));
     click(retryButton());
     await flush(4);
     expect(m.post.mock.calls.map((c) => (c[1] as { runId: string }).runId)).toEqual([RUN_ID, RUN_ID]);
@@ -776,9 +776,9 @@ describe('ArcadeGameOverlay: mã ván (arcade-start) cho mỗi ván', () => {
     await play();
     await finish(dewRun(640));
     expect(text()).toContain('Bạn đạt 640 điểm');
-    expect(text()).toContain(fillCopy('arcade.result.replayed'));
-    expect(text()).not.toContain(fillCopy('arcade.result.invalid'));
-    expect(text()).not.toContain(fillCopy('arcade.result.error'));
+    expect(text()).toContain(fillArc('arcade.result.replayed'));
+    expect(text()).not.toContain(fillArc('arcade.result.invalid'));
+    expect(text()).not.toContain(fillArc('arcade.result.error'));
     expect(retryButton()).toBeNull();
     expect(btn('Chơi lại')!.disabled).toBe(false);
     await flush(4);

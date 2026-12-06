@@ -8,7 +8,7 @@ import { buildHubCards, hubCardLabel, type HubCard } from '@tubutree/app-core/ga
 import { browserSessionStore, markHubReturn } from '@tubutree/app-core/game-hub/hub-return';
 import { miniPlayPath } from '@tubutree/app-core/game-mini/format';
 import { MATCHER_MINI_PATH, matcherOn, matcherStatusQuery } from '@tubutree/app-core/game-mini/matcher-status';
-import { fillCopy } from '@tubutree/app-core/shop-copy';
+import { fillArc } from '@tubutree/app-core/arcade-game-copy';
 import { usePublicConfig } from '../../hooks/use-public-config';
 import { useRealUser } from '../../hooks/use-real-user';
 import { useSmartNavigate } from '../../lib/smart-nav';
@@ -138,7 +138,7 @@ export function ArcadeHub({ mini }: { mini: MiniTodayResponse | null }) {
 
   return (
     <section aria-labelledby={headingId} className="tubu-arcade-hub" data-testid="arcade-hub">
-      <SectionHeader id={headingId} title={fillCopy('arcade.hub.title')} subtitle={fillCopy('arcade.hub.sub')} />
+      <SectionHeader id={headingId} title={fillArc('arcade.hub.title')} subtitle={fillArc('arcade.hub.sub')} />
       <div role="note" className="tubu-arcade-badge" data-active={badge.activeWindow !== null} data-testid="arcade-window-badge">
         <Text variant="caption" tone="primary" as="p">
           {badge.label}
@@ -149,7 +149,7 @@ export function ArcadeHub({ mini }: { mini: MiniTodayResponse | null }) {
       </div>
       {!real && (
         <Text variant="caption" tone="secondary" as="p">
-          {fillCopy('arcade.guest.demo')}
+          {fillArc('arcade.guest.demo')}
         </Text>
       )}
       <ul className="tubu-hub-grid">

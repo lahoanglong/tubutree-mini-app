@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 import { Pause, Play, X } from 'lucide-react';
 import type { ArcadeGameId } from '@tubutree/app-core/arcade/arcade-config';
 import type { ArcadeResult, mountArcade } from '@tubutree/app-core/arcade/arcade-canvas';
-import { fillCopy } from '@tubutree/app-core/shop-copy';
+import { fillArc } from '@tubutree/app-core/arcade-game-copy';
 import { useLoginWithNotice } from '../../hooks/use-login-notice';
 import { useRealUser } from '../../hooks/use-real-user';
 import { getLoadErrorMessage } from '../../services/api';
@@ -54,7 +54,7 @@ export function ArcadeGameOverlay({ gameId, xmas = false, onClose }: ArcadeGameO
   const key = COPY_KEY[gameId];
   // Chốt áo lúc mở lớp phủ: cấu hình mùa về muộn (hay đổi giữa ván) không được đổi `skin`, vì effect dựng engine phụ thuộc nó và sẽ huỷ ván đang chơi.
   const [skin] = useState(() => xmas && gameId === 'dew_catcher');
-  const title = fillCopy(skin ? 'arcade.dew.xmasTitle' : `arcade.${key}.title`);
+  const title = fillArc(skin ? 'arcade.dew.xmasTitle' : `arcade.${key}.title`);
   const titleId = useId();
   const rootRef = useRef<HTMLDivElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
@@ -240,10 +240,10 @@ export function ArcadeGameOverlay({ gameId, xmas = false, onClose }: ArcadeGameO
   return createPortal(
     <div ref={rootRef} role="dialog" aria-modal="true" aria-labelledby={titleId} tabIndex={-1} className="tubu-arcade" data-testid="arcade-overlay" data-phase={phase}>
       <div className="tubu-arcade-bar">
-        <IconButton icon={X} label={fillCopy('arcade.close')} onPress={onClose} />
+        <IconButton icon={X} label={fillArc('arcade.close')} onPress={onClose} />
         <IconButton
           icon={phase === 'paused' ? Play : Pause}
-          label={fillCopy(phase === 'paused' ? 'arcade.resume' : 'arcade.pause')}
+          label={fillArc(phase === 'paused' ? 'arcade.resume' : 'arcade.pause')}
           onPress={togglePause}
           style={{ visibility: pausable ? 'visible' : 'hidden' }}
         />
@@ -252,7 +252,7 @@ export function ArcadeGameOverlay({ gameId, xmas = false, onClose }: ArcadeGameO
         </Heading>
       </div>
       <div ref={stageRef} className="tubu-arcade-stage">
-        <canvas ref={canvasRef} tabIndex={0} aria-label={fillCopy(`arcade.${key}.aria`)} className="tubu-arcade-canvas" data-testid="arcade-canvas" />
+        <canvas ref={canvasRef} tabIndex={0} aria-label={fillArc(`arcade.${key}.aria`)} className="tubu-arcade-canvas" data-testid="arcade-canvas" />
         {phase === 'ready' && (
           <div className="tubu-arcade-cover" data-testid="arcade-ready">
             {loadError ? (
@@ -260,17 +260,17 @@ export function ArcadeGameOverlay({ gameId, xmas = false, onClose }: ArcadeGameO
             ) : (
               <>
                 <Text variant="body-md" as="p">
-                  {fillCopy(skin ? 'arcade.dew.xmasHow' : `arcade.${key}.how`)}
+                  {fillArc(skin ? 'arcade.dew.xmasHow' : `arcade.${key}.how`)}
                 </Text>
                 <Text variant="caption" tone="secondary" as="p" className="tubu-arcade-keys">
-                  {fillCopy(`arcade.${key}.keys`)}
+                  {fillArc(`arcade.${key}.keys`)}
                 </Text>
                 <Button loading={!loaded} onPress={begin}>
-                  {fillCopy(real ? 'arcade.play' : 'arcade.tryPlay')}
+                  {fillArc(real ? 'arcade.play' : 'arcade.tryPlay')}
                 </Button>
                 {!real && (
                   <Text variant="caption" tone="secondary" as="p">
-                    {fillCopy('arcade.guest.demo')}
+                    {fillArc('arcade.guest.demo')}
                   </Text>
                 )}
               </>
@@ -280,7 +280,7 @@ export function ArcadeGameOverlay({ gameId, xmas = false, onClose }: ArcadeGameO
         {phase === 'paused' && (
           <div className="tubu-arcade-cover" data-testid="arcade-paused">
             <Button icon={Play} onPress={togglePause}>
-              {fillCopy('arcade.resume')}
+              {fillArc('arcade.resume')}
             </Button>
           </div>
         )}

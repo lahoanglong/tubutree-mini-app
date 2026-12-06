@@ -1,7 +1,7 @@
 import { copyFileSync, mkdirSync, statSync } from 'node:fs';
 import path from 'node:path';
 import type { Page } from '@playwright/test';
-import { fillCopy } from '../../../packages/app-core/src/shop-copy';
+import { fillArc } from '../../../packages/app-core/src/arcade-game-copy';
 import { xmasTreeCopy } from '../../../packages/app-core/src/seasonal/xmas-tree';
 import { test, expect, makeUser, mockSession, publicConfig, type MockApi } from './support/mock-api';
 import { xmasShot } from './support/christmas-home';
@@ -88,7 +88,7 @@ test('Sảnh Game mùa Noel 375px: Hứng Bông Tuyết, 2048 bậc Noel, Xưở
   arcadeWorld(api);
   await signedIn(page);
   await page.goto('/vuon-xanh?tab=games');
-  await expect(page.getByTestId('arcade-card-dew_catcher')).toContainText(fillCopy('arcade.dew.xmasTitle'), { timeout: 20_000 });
+  await expect(page.getByTestId('arcade-card-dew_catcher')).toContainText(fillArc('arcade.dew.xmasTitle'), { timeout: 20_000 });
 
   await page.goto('/vuon-xanh/choi/eco_merge');
   await startRound(page);

@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 import { xmasTierName } from '../../../packages/app-core/src/seasonal/xmas-arcade';
-import { fillCopy } from '../../../packages/app-core/src/shop-copy';
+import { fillArc } from '../../../packages/app-core/src/arcade-game-copy';
 import { xmasTreeCopy } from '../../../packages/app-core/src/seasonal/xmas-tree';
 import { test, expect, makeUser, mockSession, publicConfig, type MockApi } from './support/mock-api';
 import { xmasShot } from './support/christmas-home';
@@ -112,7 +112,7 @@ test.describe('Sảnh Game mùa Noel (Mini App)', () => {
       await page.setViewportSize(viewport);
       const { submits } = arcadeWorld(api);
       await openMiniGameHub(page);
-      await expect(page.getByTestId('arcade-game-dew_catcher')).toContainText(fillCopy('arcade.dew.xmasTitle'), { timeout: 15_000 });
+      await expect(page.getByTestId('arcade-game-dew_catcher')).toContainText(fillArc('arcade.dew.xmasTitle'), { timeout: 15_000 });
       if (viewport.width === 375) await xmasShot(page, 'mini-375-xmas-hub');
       await page.getByTestId('mini-play-row-eco_merge').click();
       await startRound(page);

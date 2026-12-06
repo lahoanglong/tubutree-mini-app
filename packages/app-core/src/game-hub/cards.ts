@@ -3,7 +3,7 @@ import type { ArcadeStatus } from '../api/game';
 import { ARCADE_GAME_IDS, type ArcadeGameId } from '../arcade/arcade-config';
 import { gameCopy } from '../game-mini/copy';
 import { miniGameTitle, miniRowStatus, playableToday, type PlayableMiniGame } from '../game-mini/format';
-import { fillCopy } from '../shop-copy';
+import { fillArc } from '../arcade-game-copy';
 import { hubCopy } from './copy';
 
 /** Hình minh hoạ của thẻ (mỗi app vẽ SVG theo khoá này). Game chưa có hình riêng dùng `leaf`. */
@@ -80,7 +80,7 @@ function arcadeCard(input: HubInput, id: ArcadeGameId): HubCard {
   const best = input.real ? input.arcade?.games[id]?.bestScore ?? 0 : input.guestBest?.[id] ?? 0;
   return {
     id,
-    title: fillCopy(input.xmas && id === 'dew_catcher' ? 'arcade.dew.xmasTitle' : `arcade.${meta.copy}.title`),
+    title: fillArc(input.xmas && id === 'dew_catcher' ? 'arcade.dew.xmasTitle' : `arcade.${meta.copy}.title`),
     art: meta.art,
     tone: meta.tone,
     reward: hubCopy('reward.water'),

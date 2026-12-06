@@ -4,7 +4,7 @@ import type { ArcadeCompleteResult } from '@tubutree/app-core/api/game';
 import { arcadeWaterFor } from '@tubutree/app-core/arcade/arcade-config';
 import { endTip } from '@tubutree/app-core/arcade/arcade-tips';
 import type { ArcadeResult } from '@tubutree/app-core/arcade/arcade-canvas';
-import { fillCopy } from '@tubutree/app-core/shop-copy';
+import { fillArc } from '@tubutree/app-core/arcade-game-copy';
 import { vi } from '../../i18n/vi';
 import { haptic } from '../../utils/haptic';
 import { sfx } from '../../utils/sfx';
@@ -64,39 +64,39 @@ export function ArcadeResultPanel({ run, real, save, local, onRetrySave, onLogin
       {win && <Burst />}
       <div className="tubu-arcade-live" aria-live="polite">
         <Heading as="h3" id={headingId} variant="title-sm" font="ui">
-          {fillCopy('arcade.result.title')}
+          {fillArc('arcade.result.title')}
         </Heading>
         <Heading as="p" variant="title-lg" style={{ fontVariantNumeric: 'tabular-nums' }}>
-          {fillCopy('arcade.result.score', { n: run.score })}
+          {fillArc('arcade.result.score', { n: run.score })}
         </Heading>
         {best && best.best > 0 && (
           <div className="tubu-arcade-best-row">
             <Text variant="body-sm" tone="secondary" numeric>
-              {fillCopy('arcade.best', { n: best.best })}
+              {fillArc('arcade.best', { n: best.best })}
             </Text>
-            {best.isNewBest && <Badge tone="brand">{fillCopy('arcade.newBest')}</Badge>}
+            {best.isNewBest && <Badge tone="brand">{fillArc('arcade.newBest')}</Badge>}
           </div>
         )}
         {real && save.status === 'saving' && <div className="tubu-skeleton tubu-arcade-saving" aria-hidden data-testid="arcade-saving" />}
         {real && save.status === 'error' && (
           <Text variant="body-sm" tone="danger" as="p">
-            {fillCopy('arcade.result.error')}
+            {fillArc('arcade.result.error')}
           </Text>
         )}
         {real && save.status === 'invalid' && (
           <Text variant="body-sm" tone="danger" as="p">
-            {fillCopy('arcade.result.invalid')}
+            {fillArc('arcade.result.invalid')}
           </Text>
         )}
         {real && save.status === 'replayed' && (
           <Text variant="body-sm" tone="secondary" as="p">
-            {fillCopy('arcade.result.replayed')}
+            {fillArc('arcade.result.replayed')}
           </Text>
         )}
         {saved && <SavedRewards saved={saved} />}
         {!real && (
           <Text variant="caption" tone="secondary" as="p">
-            {fillCopy('arcade.guest.demo')}
+            {fillArc('arcade.guest.demo')}
           </Text>
         )}
       </div>
@@ -113,7 +113,7 @@ export function ArcadeResultPanel({ run, real, save, local, onRetrySave, onLogin
             return onLogin();
           }}
         >
-          {fillCopy('arcade.guest.login', { n: arcadeWaterFor(run.gameId, run.score) })}
+          {fillArc('arcade.guest.login', { n: arcadeWaterFor(run.gameId, run.score) })}
         </Button>
       )}
 
@@ -136,10 +136,10 @@ export function ArcadeResultPanel({ run, real, save, local, onRetrySave, onLogin
 
       <div className="tubu-arcade-actions">
         <Button onPress={onPlayAgain} disabled={busy}>
-          {fillCopy('arcade.playAgain')}
+          {fillArc('arcade.playAgain')}
         </Button>
         <Button variant="secondary" onPress={onClose}>
-          {fillCopy('arcade.close')}
+          {fillArc('arcade.close')}
         </Button>
       </div>
     </div>
@@ -153,35 +153,35 @@ function SavedRewards({ saved }: { saved: ArcadeCompleteResult }) {
       {saved.waterEarned > 0 && (
         <li>
           <Text variant="body-md" tone="brand" numeric>
-            {fillCopy('arcade.result.water', { n: saved.waterEarned })}
+            {fillArc('arcade.result.water', { n: saved.waterEarned })}
           </Text>
         </li>
       )}
       {saved.pointsEarned > 0 && (
         <li>
           <Text variant="body-sm" tone="brand" numeric>
-            {fillCopy('arcade.result.points', { n: saved.pointsEarned })}
+            {fillArc('arcade.result.points', { n: saved.pointsEarned })}
           </Text>
         </li>
       )}
       {reason && (
         <li>
           <Text variant="body-sm" tone="secondary">
-            {fillCopy(reason)}
+            {fillArc(reason)}
           </Text>
         </li>
       )}
       {(saved.reason === null || saved.reason === 'DAILY_CAP' || saved.reason === 'LOW_SCORE') && saved.cap > 0 && (
         <li>
           <Text variant="caption" tone="secondary" numeric>
-            {fillCopy('arcade.result.used', { n: saved.used, m: saved.cap })}
+            {fillArc('arcade.result.used', { n: saved.used, m: saved.cap })}
           </Text>
         </li>
       )}
       {saved.windowBonus && (
         <li>
           <Text variant="caption" tone="secondary">
-            {fillCopy('arcade.result.window')}
+            {fillArc('arcade.result.window')}
           </Text>
         </li>
       )}

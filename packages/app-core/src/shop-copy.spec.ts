@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { homeCopy } from './home-copy';
 import { FORBIDDEN_TERMS, SHOP_COPY, fillCopy } from './shop-copy';
+import { ARCADE_COPY, fillArc } from './arcade-game-copy';
 import { SHOP_COPY_MAX } from './shop-copy-budget';
 import { BOOT_COPY, fillBootCopy, type BootCopyKey } from './shop-copy-boot';
 import { TILE_COPY } from './commerce/tile-copy';
@@ -77,23 +78,27 @@ const WORST_BY_KEY: Record<string, Record<string, string>> = {
   'checkout.pointsToggleNoAmount': { n: '999.999' },
 };
 
+/** `arcade.*` nằm ở `ARCADE_COPY` (tách khỏi gói đầu) nhưng cùng luật chữ và ngân sách với `SHOP_COPY`. */
+const ALL_COPY: Record<string, string> = { ...SHOP_COPY, ...ARCADE_COPY };
+const fillAny = (key: string, vars?: Record<string, string | number>): string => (key.startsWith('arcade.') ? fillArc(key, vars) : fillCopy(key, vars));
+
 const hit = (text: string) => FORBIDDEN_TERMS.filter((t) => t.pattern.test(text)).map((t) => t.use);
 
 describe('SHOP_COPY', () => {
   it('SHOP_COPY và SHOP_COPY_MAX cùng tập khoá, không có chữ rỗng', () => {
-    expect(Object.keys(SHOP_COPY).sort()).toEqual(Object.keys(SHOP_COPY_MAX).sort());
-    for (const [key, text] of Object.entries(SHOP_COPY)) expect(text.trim(), key).not.toBe('');
+    expect(Object.keys(ALL_COPY).sort()).toEqual(Object.keys(SHOP_COPY_MAX).sort());
+    for (const [key, text] of Object.entries(ALL_COPY)) expect(text.trim(), key).not.toBe('');
   });
 
   it('mọi khoá có ngân sách thì chữ điền giá trị xấu nhất vẫn trong ngân sách', () => {
     for (const [key, max] of Object.entries(SHOP_COPY_MAX)) {
       if (max === null) continue;
-      expect(fillCopy(key, { ...WORST, ...WORST_BY_KEY[key] }).length, key).toBeLessThanOrEqual(max);
+      expect(fillAny(key, { ...WORST, ...WORST_BY_KEY[key] }).length, key).toBeLessThanOrEqual(max);
     }
   });
 
   it('không chữ nào dính thuật ngữ cấm hay dấu chấm than', () => {
-    for (const [key, text] of Object.entries(SHOP_COPY)) {
+    for (const [key, text] of Object.entries(ALL_COPY)) {
       expect(hit(text), key).toEqual([]);
       expect(text, key).not.toContain('!');
     }

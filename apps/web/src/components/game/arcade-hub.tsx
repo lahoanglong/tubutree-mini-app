@@ -14,7 +14,7 @@ import { MATCHER_PATH } from '@tubutree/app-core/game-mini/matcher';
 import { matcherOn, matcherStatusQuery } from '@tubutree/app-core/game-mini/matcher-status';
 import { gameNewbieCopy } from '@tubutree/app-core/game-newbie';
 import { gameArcadeStatusQuery } from '@tubutree/app-core/queries/game';
-import { fillCopy } from '@tubutree/app-core/shop-copy';
+import { fillArc } from '@tubutree/app-core/arcade-game-copy';
 import { useAuthPhase } from '@/lib/auth-phase';
 import { coreHttp } from '@/lib/core-http';
 import { sfx } from '@/lib/sfx';
@@ -50,7 +50,7 @@ function PendingSaved({ state, retry }: { state: PendingSaveState; retry: () => 
     return (
       <div data-testid="arcade-pending-replayed" role="status" className={box}>
         <Text variant="body-sm" tone="secondary" as="p">
-          {fillCopy('arcade.result.replayed')}
+          {fillArc('arcade.result.replayed')}
         </Text>
       </div>
     );
@@ -59,7 +59,7 @@ function PendingSaved({ state, retry }: { state: PendingSaveState; retry: () => 
     return (
       <div data-testid="arcade-pending-error" role="alert" className={box}>
         <Text variant="body-sm" tone="danger" as="p">
-          {fillCopy(state.kind === 'invalid' ? 'arcade.result.invalid' : 'arcade.result.error')}
+          {fillArc(state.kind === 'invalid' ? 'arcade.result.invalid' : 'arcade.result.error')}
         </Text>
         {state.kind === 'retry' && (
           <Button variant="secondary" onPress={retry}>
@@ -72,7 +72,7 @@ function PendingSaved({ state, retry }: { state: PendingSaveState; retry: () => 
   return (
     <div data-testid="arcade-pending-saved" role="status" className={box}>
       <Text variant="body-sm" tone="primary" as="p" numeric style={{ fontWeight: 600 }}>
-        {fillCopy('arcade.pending.saved', { n: state.run.score })}
+        {fillArc('arcade.pending.saved', { n: state.run.score })}
       </Text>
       {rewardLines(state.data).map((line) => (
         <Text key={line} variant="body-sm" tone="secondary" as="p" numeric>
@@ -200,7 +200,7 @@ export function ArcadeHub({ mini }: { mini: MiniTodayResponse | null }) {
 
   return (
     <section aria-labelledby={headingId} className="flex flex-col gap-3" data-testid="arcade-hub">
-      <SectionHeader id={headingId} title={fillCopy('arcade.hub.title')} subtitle={fillCopy('arcade.hub.sub')} />
+      <SectionHeader id={headingId} title={fillArc('arcade.hub.title')} subtitle={fillArc('arcade.hub.sub')} />
       {/* Cùng kiểu với bản Mini (arcade.css `.tubu-arcade-badge`): nền dịu, khung đang chạy thì nền xanh nhạt kèm viền trong. */}
       <div
         role="note"
@@ -218,7 +218,7 @@ export function ArcadeHub({ mini }: { mini: MiniTodayResponse | null }) {
       <PendingSaved state={pending.state} retry={pending.retry} />
       {!authed && (
         <Text variant="caption" tone="secondary" as="p">
-          {fillCopy('arcade.guest.demo')}
+          {fillArc('arcade.guest.demo')}
         </Text>
       )}
       <ul className="tubu-hub-grid">

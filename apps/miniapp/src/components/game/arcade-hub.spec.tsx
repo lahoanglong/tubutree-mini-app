@@ -4,7 +4,7 @@ import type { MiniTodayResponse } from '@tubutree/shared-types';
 import type { ArcadeStatus } from '@tubutree/app-core/api/game';
 import type { ArcadeMountOptions } from '@tubutree/app-core/arcade/arcade-canvas';
 import { gameCopy } from '@tubutree/app-core/game-mini/copy';
-import { fillCopy } from '@tubutree/app-core/shop-copy';
+import { fillArc } from '@tubutree/app-core/arcade-game-copy';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
@@ -96,8 +96,8 @@ afterEach(() => {
 describe('ArcadeHub: sảnh mini game', () => {
   it('có tiêu đề h2 "Mini game", danh sách đúng hai game, mỗi game một h3 chứa nút có tên rõ và dòng thưởng', async () => {
     renderHub();
-    expect(screen.getByRole('heading', { level: 2, name: fillCopy('arcade.hub.title') })).toBeInTheDocument();
-    expect(screen.getByText(fillCopy('arcade.hub.sub'))).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 2, name: fillArc('arcade.hub.title') })).toBeInTheDocument();
+    expect(screen.getByText(fillArc('arcade.hub.sub'))).toBeInTheDocument();
     const items = within(screen.getByRole('list')).getAllByRole('listitem');
     expect(items).toHaveLength(2);
     expect(game('dew_catcher').getByRole('heading', { level: 3, name: /Hứng Sương Tinh Khiết/ })).toBeInTheDocument();
@@ -105,17 +105,17 @@ describe('ArcadeHub: sảnh mini game', () => {
     expect(game('dew_catcher').getByText('+💧 Giọt nước')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Chơi Hứng Sương Tinh Khiết' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Chơi Phân Loại Vỏ Chai Thần Tốc' })).toBeInTheDocument();
-    await game('dew_catcher').findByText(fillCopy('arcade.best', { n: 240 }));
+    await game('dew_catcher').findByText(fillArc('arcade.best', { n: 240 }));
   });
 
   it('đã đăng nhập: kỷ lục và lượt thưởng còn lại lấy từ máy chủ; game chưa chơi chỉ có lượt', async () => {
     renderHub();
-    expect(await game('dew_catcher').findByText(fillCopy('arcade.best', { n: 240 }))).toBeInTheDocument();
+    expect(await game('dew_catcher').findByText(fillArc('arcade.best', { n: 240 }))).toBeInTheDocument();
     expect(game('dew_catcher').getByTestId('arcade-status-dew_catcher')).toHaveTextContent(gameCopy('row.left', { n: 1 }));
     expect(await game('refill_rush').findByText(gameCopy('row.left', { n: 3 }))).toBeInTheDocument();
     expect(game('refill_rush').queryByText(/^Kỷ lục/)).toBeNull();
     expect(mocks.status).toHaveBeenCalledTimes(1);
-    expect(screen.queryByText(fillCopy('arcade.guest.demo'))).toBeNull();
+    expect(screen.queryByText(fillArc('arcade.guest.demo'))).toBeNull();
   });
 
   it('đang tải trạng thái: khung chờ thay số liệu; máy chủ lỗi thì sảnh vẫn dùng được, không báo số bịa', async () => {
@@ -134,8 +134,8 @@ describe('ArcadeHub: sảnh mini game', () => {
     renderHub();
     expect(screen.getByRole('button', { name: 'Chơi thử Hứng Sương Tinh Khiết' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Chơi thử Phân Loại Vỏ Chai Thần Tốc' })).toBeInTheDocument();
-    expect(screen.getAllByText(fillCopy('arcade.guest.demo'))).toHaveLength(1);
-    expect(game('refill_rush').getByText(fillCopy('arcade.best', { n: 310 }))).toBeInTheDocument();
+    expect(screen.getAllByText(fillArc('arcade.guest.demo'))).toHaveLength(1);
+    expect(game('refill_rush').getByText(fillArc('arcade.best', { n: 310 }))).toBeInTheDocument();
     expect(game('dew_catcher').queryByText(/^Kỷ lục/)).toBeNull();
     expect(screen.queryByText(/Còn \d+ lượt thưởng/)).toBeNull();
     expect(mocks.status).not.toHaveBeenCalled();
@@ -146,8 +146,8 @@ describe('ArcadeHub: sảnh mini game', () => {
     window.localStorage.setItem('tubu.arcade.best.dew_catcher', '120');
     renderHub();
     expect(screen.getByRole('button', { name: 'Chơi thử Hứng Sương Tinh Khiết' })).toBeInTheDocument();
-    expect(screen.getAllByText(fillCopy('arcade.guest.demo'))).toHaveLength(1);
-    expect(game('dew_catcher').getByText(fillCopy('arcade.best', { n: 120 }))).toBeInTheDocument();
+    expect(screen.getAllByText(fillArc('arcade.guest.demo'))).toHaveLength(1);
+    expect(game('dew_catcher').getByText(fillArc('arcade.best', { n: 120 }))).toBeInTheDocument();
     expect(screen.queryByText(/Còn \d+ lượt thưởng/)).toBeNull();
     expect(mocks.status).not.toHaveBeenCalled();
   });
@@ -210,8 +210,8 @@ describe('ArcadeHub: huy hiệu khung giờ thưởng', () => {
     renderHub();
     const badge = screen.getByTestId('arcade-window-badge');
     expect(badge).toHaveAttribute('data-active', 'true');
-    expect(within(badge).getByText(fillCopy('arcade.badge.label'))).toBeInTheDocument();
-    expect(within(badge).getByText(fillCopy('arcade.badge.active.SUONG_SOM'))).toBeInTheDocument();
+    expect(within(badge).getByText(fillArc('arcade.badge.label'))).toBeInTheDocument();
+    expect(within(badge).getByText(fillArc('arcade.badge.active.SUONG_SOM'))).toBeInTheDocument();
     expect(badge).toHaveAttribute('role', 'note');
   });
 
@@ -219,32 +219,32 @@ describe('ArcadeHub: huy hiệu khung giờ thưởng', () => {
     at('2026-11-14T14:00:00Z');
     renderHub();
     expect(screen.getByTestId('arcade-window-badge')).toHaveAttribute('data-active', 'true');
-    expect(screen.getByText(fillCopy('arcade.badge.active.MUA_RAO'))).toBeInTheDocument();
+    expect(screen.getByText(fillArc('arcade.badge.active.MUA_RAO'))).toBeInTheDocument();
   });
 
   it('ngoài khung (12:00 giờ VN): huy hiệu tắt và nói khung kế tiếp', () => {
     at('2026-11-14T05:00:00Z');
     renderHub();
     expect(screen.getByTestId('arcade-window-badge')).toHaveAttribute('data-active', 'false');
-    expect(screen.getByText(fillCopy('arcade.badge.next.MUA_RAO'))).toBeInTheDocument();
+    expect(screen.getByText(fillArc('arcade.badge.next.MUA_RAO'))).toBeInTheDocument();
   });
 
   it('sau 22:00 giờ VN khung kế tiếp là Sương Sớm hôm sau', () => {
     at('2026-11-14T16:00:00Z');
     renderHub();
-    expect(screen.getByText(fillCopy('arcade.badge.next.SUONG_SOM'))).toBeInTheDocument();
+    expect(screen.getByText(fillArc('arcade.badge.next.SUONG_SOM'))).toBeInTheDocument();
   });
 
   it('sang khung mới khi đang xem thì huy hiệu đổi theo nhịp phút', () => {
     vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'], now: new Date('2026-11-13T23:29:30Z') });
     renderHub();
     expect(screen.getByTestId('arcade-window-badge')).toHaveAttribute('data-active', 'false');
-    expect(screen.getByText(fillCopy('arcade.badge.next.SUONG_SOM'))).toBeInTheDocument();
+    expect(screen.getByText(fillArc('arcade.badge.next.SUONG_SOM'))).toBeInTheDocument();
     act(() => {
       vi.advanceTimersByTime(60_000);
     });
     expect(screen.getByTestId('arcade-window-badge')).toHaveAttribute('data-active', 'true');
-    expect(screen.getByText(fillCopy('arcade.badge.active.SUONG_SOM'))).toBeInTheDocument();
+    expect(screen.getByText(fillArc('arcade.badge.active.SUONG_SOM'))).toBeInTheDocument();
   });
 });
 

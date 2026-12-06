@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { fillCopy, FORBIDDEN_TERMS } from '../shop-copy';
+import { FORBIDDEN_TERMS } from '../shop-copy';
+import { fillArc } from '../arcade-game-copy';
 import { arcadeWindowAt } from './arcade-config';
 import { arcadeWindowBadge } from './badge';
 
@@ -15,7 +16,7 @@ describe('arcadeWindowBadge', () => {
   it('label cố định, nêu cả hai khung và giờ theo đúng hợp đồng', () => {
     const { label } = arcadeWindowBadge(vn('12:00:00'));
     expect(label).toBe('🌤️ Khung Giờ Sương Sớm (06:30–09:00) & 🌧️ Mưa Rào Tối (20:00–22:00): +1 lượt thưởng Game');
-    expect(label).toBe(fillCopy('arcade.badge.label'));
+    expect(label).toBe(fillArc('arcade.badge.label'));
   });
 
   it.each([
@@ -32,7 +33,7 @@ describe('arcadeWindowBadge', () => {
   ])('%s -> khung %s, gợi ý %s', (time, active, hintKey) => {
     const badge = arcadeWindowBadge(vn(time));
     expect(badge.activeWindow).toBe(active);
-    expect(badge.hint).toBe(fillCopy(hintKey));
+    expect(badge.hint).toBe(fillArc(hintKey));
   });
 
   it('gợi ý ngoài khung nêu giờ mở của khung kế, trong khung nói đang có thêm lượt', () => {
@@ -49,7 +50,7 @@ describe('arcadeWindowBadge', () => {
     expect(arcadeWindowBadge(vn('22:00:00')).activeWindow).toBeNull();
     expect(arcadeWindowBadge(new Date('2026-11-14T23:30:00Z')).activeWindow).toBe('SUONG_SOM');
     expect(arcadeWindowBadge(new Date('2026-11-15T13:00:00Z')).activeWindow).toBe('MUA_RAO');
-    expect(arcadeWindowBadge(vn('10:00:00')).hint).toBe(fillCopy('arcade.badge.next.MUA_RAO'));
+    expect(arcadeWindowBadge(vn('10:00:00')).hint).toBe(fillArc('arcade.badge.next.MUA_RAO'));
   });
 
   it('khớp arcadeWindowAt từng phút trong một ngày và chữ không dính từ cấm', () => {

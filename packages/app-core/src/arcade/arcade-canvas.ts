@@ -1,4 +1,4 @@
-import { fillCopy } from '../shop-copy';
+import { fillArc } from '../arcade-game-copy';
 import type { ArcadeSkin } from '../seasonal/xmas-dew';
 import type { ArcadeGameId } from './arcade-config';
 import { createDewCatcher, DEW_CATCH_Y, DEW_HEARTS, DEW_ITEMS, type DewCatcherState, type DewCatcherStats, type DewEvent } from './dew-catcher';
@@ -74,8 +74,8 @@ export function mountArcade(o: ArcadeMountOptions) {
   };
   const hudTop = (score: number, timeLeftMs: number) => {
     const secs = Math.ceil(timeLeftMs / 1000);
-    txt(fillCopy('arcade.hud.score', { n: score }), 0.04, 0.05, 0.055, theme.forest, 'left');
-    txt(fillCopy('arcade.hud.time', { n: secs }), 0.5, 0.05, 0.055, secs <= 5 ? theme.danger : theme.ink);
+    txt(fillArc('arcade.hud.score', { n: score }), 0.04, 0.05, 0.055, theme.forest, 'left');
+    txt(fillArc('arcade.hud.time', { n: secs }), 0.5, 0.05, 0.055, secs <= 5 ? theme.danger : theme.ink);
   };
   const bar = (x: number, y: number, w: number, frac: number, color: string) => {
     box(x, y, w, 0.013, theme.cream);
@@ -85,8 +85,8 @@ export function mountArcade(o: ArcadeMountOptions) {
   const drawDew = (s: DewCatcherState) => {
     hudTop(s.score, s.timeLeftMs);
     for (let i = 0; i < DEW_HEARTS; i++) txt(i < s.hearts ? '❤️' : '🤍', 0.84 + i * 0.055, 0.05, 0.045);
-    if (s.combo > 0) txt(fillCopy('arcade.hud.combo', { n: s.multiplier }), 0.04, 0.1, 0.04, theme.accent, 'left');
-    if (s.magnetMs > 0) txt(fillCopy('arcade.hud.magnet', { n: Math.ceil(s.magnetMs / 1000) }), 0.5, 0.1, 0.04, theme.accent);
+    if (s.combo > 0) txt(fillArc('arcade.hud.combo', { n: s.multiplier }), 0.04, 0.1, 0.04, theme.accent, 'left');
+    if (s.magnetMs > 0) txt(fillArc('arcade.hud.magnet', { n: Math.ceil(s.magnetMs / 1000) }), 0.5, 0.1, 0.04, theme.accent);
     for (const it of s.items) {
       if (DEW_ITEMS[it.kind].hazard) txt('○', it.x, it.y, 0.13, theme.danger);
       txt(DEW_ITEMS[it.kind].emoji, it.x, it.y, 0.07);
@@ -100,7 +100,7 @@ export function mountArcade(o: ArcadeMountOptions) {
     const fever = s.feverMs > 0;
     hudTop(s.score, s.timeLeftMs);
     bar(0.04, 0.09, 0.92, fever ? 1 : s.bar / s.barMax, fever ? theme.accent : theme.forest);
-    if (fever) txt(fillCopy('arcade.hud.fever'), 0.5, 0.13, 0.04, theme.accent);
+    if (fever) txt(fillArc('arcade.hud.fever'), 0.5, 0.13, 0.04, theme.accent);
     box(0, 0.3, 1, 0.18, theme.surface);
     if (s.item) {
       const left = Math.max(0, s.item.leftMs / s.item.limitMs);
@@ -112,7 +112,7 @@ export function mountArcade(o: ArcadeMountOptions) {
       const b = bay(i);
       box(b.x, b.y, b.w, b.h, theme.surface);
       txt(arrow, b.x + b.w / 2, b.y + b.h * 0.42, 0.09, theme.forest);
-      txt(fillCopy(`arcade.station.${station}.short`), b.x + b.w / 2, b.y + b.h * 0.68, 0.04);
+      txt(fillArc(`arcade.station.${station}.short`), b.x + b.w / 2, b.y + b.h * 0.68, 0.04);
     });
   };
 
@@ -124,7 +124,7 @@ export function mountArcade(o: ArcadeMountOptions) {
       cue = { text, x: ev.x, y: DEW_CATCH_Y - 0.04, age: 0, color: ev.type === 'hit' ? theme.danger : theme.forest, rise: 0.12, fade: 1 };
     } else {
       const b = bay(BAYS.findIndex(([st]) => st === ev.station));
-      cue = { text: ev.type === 'correct' ? `+${ev.points}` : fillCopy(`arcade.hud.${ev.type}`), x: b.x + b.w / 2, y: b.y - 0.03, age: 0, color: ev.type === 'correct' ? theme.forest : theme.danger, rise: 0.02, fade: 3 };
+      cue = { text: ev.type === 'correct' ? `+${ev.points}` : fillArc(`arcade.hud.${ev.type}`), x: b.x + b.w / 2, y: b.y - 0.03, age: 0, color: ev.type === 'correct' ? theme.forest : theme.danger, rise: 0.02, fade: 3 };
     }
   };
 

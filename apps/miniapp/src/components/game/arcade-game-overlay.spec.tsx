@@ -4,7 +4,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { ArcadeCompleteResult } from '@tubutree/app-core/api/game';
 import type { ArcadeMountOptions, ArcadeResult } from '@tubutree/app-core/arcade/arcade-canvas';
 import { arcadeWaterFor } from '@tubutree/app-core/arcade/arcade-config';
-import { fillCopy } from '@tubutree/app-core/shop-copy';
+import { fillArc } from '@tubutree/app-core/arcade-game-copy';
 import { readRunCounts } from '@tubutree/app-core/game-weekly-eco';
 import { HttpError } from '../../services/http';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -133,7 +133,7 @@ describe('ArcadeGameOverlay: dựng canvas và màn bắt đầu', () => {
     expect(within(dialog).getByRole('heading', { level: 2, name: 'Hứng Sương Tinh Khiết' })).toBeInTheDocument();
     const canvas = screen.getByTestId('arcade-canvas');
     expect(canvas.tagName).toBe('CANVAS');
-    expect(canvas).toHaveAttribute('aria-label', fillCopy('arcade.dew.aria'));
+    expect(canvas).toHaveAttribute('aria-label', fillArc('arcade.dew.aria'));
     await ready();
     expect(mocks.mount).toHaveBeenCalledTimes(1);
     const options = mocks.options!;
@@ -151,14 +151,14 @@ describe('ArcadeGameOverlay: dựng canvas và màn bắt đầu', () => {
     await ready();
     expect(mocks.options!.game).toBe('refill_rush');
     expect(screen.getByRole('heading', { level: 2, name: 'Phân Loại Vỏ Chai Thần Tốc' })).toBeInTheDocument();
-    expect(within(screen.getByTestId('arcade-ready')).getByText(fillCopy('arcade.rush.how'))).toBeInTheDocument();
-    expect(screen.getByTestId('arcade-canvas')).toHaveAttribute('aria-label', fillCopy('arcade.rush.aria'));
+    expect(within(screen.getByTestId('arcade-ready')).getByText(fillArc('arcade.rush.how'))).toBeInTheDocument();
+    expect(screen.getByTestId('arcade-canvas')).toHaveAttribute('aria-label', fillArc('arcade.rush.aria'));
   });
 
   it('gợi ý phím mũi tên luôn có trong DOM (trình đọc màn hình) với class để CSS ẩn trên màn cảm ứng', async () => {
     mountOverlay({ gameId: 'dew_catcher' });
     await ready();
-    const hint = within(screen.getByTestId('arcade-ready')).getByText(fillCopy('arcade.dew.keys'));
+    const hint = within(screen.getByTestId('arcade-ready')).getByText(fillArc('arcade.dew.keys'));
     expect(hint).toHaveClass('tubu-arcade-keys');
     expect(hint).not.toHaveAttribute('hidden');
     expect(hint).not.toHaveAttribute('aria-hidden');
@@ -169,14 +169,14 @@ describe('ArcadeGameOverlay: dựng canvas và màn bắt đầu', () => {
     const guest = mountOverlay();
     await ready();
     expect(screen.getByRole('button', { name: 'Chơi thử' })).toBeInTheDocument();
-    expect(within(screen.getByTestId('arcade-ready')).getByText(fillCopy('arcade.guest.demo'))).toBeInTheDocument();
+    expect(within(screen.getByTestId('arcade-ready')).getByText(fillArc('arcade.guest.demo'))).toBeInTheDocument();
     guest.unmount();
     mocks.mount.mockClear();
     mocks.phase = 'authenticated';
     mountOverlay();
     await ready();
     expect(screen.getByRole('button', { name: 'Chơi' })).toBeInTheDocument();
-    expect(screen.queryByText(fillCopy('arcade.guest.demo'))).toBeNull();
+    expect(screen.queryByText(fillArc('arcade.guest.demo'))).toBeNull();
   });
 
   it('nút Chơi báo bận cho tới khi engine nạp xong, bấm lúc đó không bắt đầu ván', async () => {
@@ -313,14 +313,14 @@ describe('ArcadeGameOverlay: kết quả khi đã đăng nhập', () => {
       mocks.options!.onEnd(run);
     });
     const panel = await screen.findByTestId('arcade-result');
-    await within(panel).findByText(fillCopy('arcade.result.water', { n: 8 }));
+    await within(panel).findByText(fillArc('arcade.result.water', { n: 8 }));
     expect(mocks.submit).toHaveBeenCalledTimes(1);
     expect(mocks.submit).toHaveBeenCalledWith({ gameId: 'dew_catcher', score: 120, durationMs: 40_000, runId: RUN_ID });
     expect(phase()).toBe('result');
-    expect(within(panel).getByText(fillCopy('arcade.result.score', { n: 120 }))).toBeInTheDocument();
-    expect(within(panel).getByText(fillCopy('arcade.result.points', { n: 2 }))).toBeInTheDocument();
-    expect(within(panel).getByText(fillCopy('arcade.result.used', { n: 2, m: 5 }))).toBeInTheDocument();
-    expect(within(panel).getByText(fillCopy('arcade.newBest'))).toBeInTheDocument();
+    expect(within(panel).getByText(fillArc('arcade.result.score', { n: 120 }))).toBeInTheDocument();
+    expect(within(panel).getByText(fillArc('arcade.result.points', { n: 2 }))).toBeInTheDocument();
+    expect(within(panel).getByText(fillArc('arcade.result.used', { n: 2, m: 5 }))).toBeInTheDocument();
+    expect(within(panel).getByText(fillArc('arcade.newBest'))).toBeInTheDocument();
     expect(within(panel).queryByRole('button', { name: /Đăng nhập/ })).toBeNull();
     expect(mocks.login).not.toHaveBeenCalled();
   });
@@ -331,7 +331,7 @@ describe('ArcadeGameOverlay: kết quả khi đã đăng nhập', () => {
     mountOverlay();
     await playToEnd(dewRun(90));
     const panel = screen.getByTestId('arcade-result');
-    expect(within(panel).getByRole('heading', { level: 3, name: fillCopy('arcade.result.title') })).toBeInTheDocument();
+    expect(within(panel).getByRole('heading', { level: 3, name: fillArc('arcade.result.title') })).toBeInTheDocument();
     expect(panel.querySelector('[aria-live="polite"]')).not.toBeNull();
     expect(screen.getByTestId('arcade-saving')).toBeInTheDocument();
     await act(async () => finish(saved({ score: 90 })));
@@ -344,11 +344,11 @@ describe('ArcadeGameOverlay: kết quả khi đã đăng nhập', () => {
     mountOverlay();
     await playToEnd(dewRun(100));
     const panel = screen.getByTestId('arcade-result');
-    expect(await within(panel).findByText(fillCopy('arcade.result.capped'))).toBeInTheDocument();
-    expect(within(panel).getByText(fillCopy('arcade.result.used', { n: 5, m: 5 }))).toBeInTheDocument();
-    expect(within(panel).getByText(fillCopy('arcade.best', { n: 150 }))).toBeInTheDocument();
+    expect(await within(panel).findByText(fillArc('arcade.result.capped'))).toBeInTheDocument();
+    expect(within(panel).getByText(fillArc('arcade.result.used', { n: 5, m: 5 }))).toBeInTheDocument();
+    expect(within(panel).getByText(fillArc('arcade.best', { n: 150 }))).toBeInTheDocument();
     expect(within(panel).queryByText(/Nhận \d+ Giọt nước/)).toBeNull();
-    expect(within(panel).queryByText(fillCopy('arcade.newBest'))).toBeNull();
+    expect(within(panel).queryByText(fillArc('arcade.newBest'))).toBeNull();
   });
 
   it.each([
@@ -359,7 +359,7 @@ describe('ArcadeGameOverlay: kết quả khi đã đăng nhập', () => {
     mocks.submit.mockResolvedValue(saved({ rewarded: false, reason, waterEarned: 0, pointsEarned: 0, used: 0, cap: 5 }));
     mountOverlay();
     await playToEnd(dewRun(100));
-    expect(await within(screen.getByTestId('arcade-result')).findByText(fillCopy(key))).toBeInTheDocument();
+    expect(await within(screen.getByTestId('arcade-result')).findByText(fillArc(key))).toBeInTheDocument();
     expect(screen.queryByText(/Đã dùng \d+\/\d+ lượt thưởng/)).toBeNull();
   });
 
@@ -379,7 +379,7 @@ describe('ArcadeGameOverlay: kết quả khi đã đăng nhập', () => {
     mocks.submit.mockResolvedValue(saved({ window: 'SUONG_SOM', windowBonus: true }));
     mountOverlay();
     await playToEnd(dewRun(100));
-    expect(await screen.findByText(fillCopy('arcade.result.window'))).toBeInTheDocument();
+    expect(await screen.findByText(fillArc('arcade.result.window'))).toBeInTheDocument();
   });
 
   it('lỗi mạng: bảng điểm còn nguyên, báo lỗi, Thử lại gửi lại ĐÚNG ván đó một lần và hết nút khi đã lưu', async () => {
@@ -387,17 +387,17 @@ describe('ArcadeGameOverlay: kết quả khi đã đăng nhập', () => {
     mountOverlay();
     await playToEnd(dewRun(120));
     const panel = screen.getByTestId('arcade-result');
-    expect(await within(panel).findByText(fillCopy('arcade.result.error'))).toBeInTheDocument();
-    expect(within(panel).getByText(fillCopy('arcade.result.score', { n: 120 }))).toBeInTheDocument();
+    expect(await within(panel).findByText(fillArc('arcade.result.error'))).toBeInTheDocument();
+    expect(within(panel).getByText(fillArc('arcade.result.score', { n: 120 }))).toBeInTheDocument();
     expect(mocks.submit).toHaveBeenCalledTimes(1);
     fireEvent.click(within(panel).getByRole('button', { name: 'Thử lại' }));
-    await within(panel).findByText(fillCopy('arcade.result.water', { n: 8 }));
+    await within(panel).findByText(fillArc('arcade.result.water', { n: 8 }));
     expect(mocks.submit).toHaveBeenCalledTimes(2);
     expect(mocks.submit.mock.calls[1]).toEqual(mocks.submit.mock.calls[0]);
     expect(mocks.submit.mock.calls[1]![0]).toMatchObject({ runId: RUN_ID });
     expect(mocks.start).toHaveBeenCalledTimes(1);
     expect(within(panel).queryByRole('button', { name: 'Thử lại' })).toBeNull();
-    expect(within(panel).queryByText(fillCopy('arcade.result.error'))).toBeNull();
+    expect(within(panel).queryByText(fillArc('arcade.result.error'))).toBeNull();
   });
 
   it('hai cú chạm Thử lại cùng nhịp chỉ gửi lại MỘT lần', async () => {
@@ -422,7 +422,7 @@ describe('ArcadeGameOverlay: kết quả khi đã đăng nhập', () => {
     mountOverlay();
     await playToEnd(dewRun(120));
     const panel = screen.getByTestId('arcade-result');
-    await within(panel).findByText(fillCopy('arcade.result.error'));
+    await within(panel).findByText(fillArc('arcade.result.error'));
     fireEvent.click(within(panel).getByRole('button', { name: 'Thử lại' }));
     await waitFor(() => expect(mocks.submit).toHaveBeenCalledTimes(2));
     expect(await within(panel).findByRole('button', { name: 'Thử lại' })).toBeInTheDocument();
@@ -437,10 +437,10 @@ describe('ArcadeGameOverlay: kết quả khi đã đăng nhập', () => {
     const invalidate = vi.spyOn(qc, 'invalidateQueries');
     await playToEnd(dewRun(120));
     const panel = screen.getByTestId('arcade-result');
-    expect(await within(panel).findByText(fillCopy('arcade.result.invalid'))).toBeInTheDocument();
+    expect(await within(panel).findByText(fillArc('arcade.result.invalid'))).toBeInTheDocument();
     expect(within(panel).queryByRole('button', { name: 'Thử lại' })).toBeNull();
-    expect(within(panel).queryByText(fillCopy('arcade.result.error'))).toBeNull();
-    expect(within(panel).getByText(fillCopy('arcade.result.score', { n: 120 }))).toBeInTheDocument();
+    expect(within(panel).queryByText(fillArc('arcade.result.error'))).toBeNull();
+    expect(within(panel).getByText(fillArc('arcade.result.score', { n: 120 }))).toBeInTheDocument();
     expect(within(panel).getByRole('button', { name: 'Chơi lại' })).toBeInTheDocument();
     expect(mocks.submit).toHaveBeenCalledTimes(1);
     expect(invalidate).not.toHaveBeenCalled();
@@ -452,9 +452,9 @@ describe('ArcadeGameOverlay: kết quả khi đã đăng nhập', () => {
     const invalidate = vi.spyOn(qc, 'invalidateQueries');
     await playToEnd(dewRun(120));
     const panel = screen.getByTestId('arcade-result');
-    expect(await within(panel).findByText(fillCopy('arcade.result.error'))).toBeInTheDocument();
+    expect(await within(panel).findByText(fillArc('arcade.result.error'))).toBeInTheDocument();
     expect(within(panel).getByRole('button', { name: 'Thử lại' })).toBeInTheDocument();
-    expect(within(panel).queryByText(fillCopy('arcade.result.invalid'))).toBeNull();
+    expect(within(panel).queryByText(fillArc('arcade.result.invalid'))).toBeNull();
     expect(invalidate).not.toHaveBeenCalled();
   });
 
@@ -473,11 +473,11 @@ describe('ArcadeGameOverlay: kết quả khi đã đăng nhập', () => {
     const invalidate = vi.spyOn(qc, 'invalidateQueries');
     await playToEnd(dewRun(120));
     const panel = screen.getByTestId('arcade-result');
-    expect(await within(panel).findByText(fillCopy('arcade.result.replayed'))).toBeInTheDocument();
-    expect(within(panel).queryByText(fillCopy('arcade.result.invalid'))).toBeNull();
+    expect(await within(panel).findByText(fillArc('arcade.result.replayed'))).toBeInTheDocument();
+    expect(within(panel).queryByText(fillArc('arcade.result.invalid'))).toBeNull();
     expect(within(panel).queryByRole('button', { name: 'Thử lại' })).toBeNull();
-    expect(within(panel).queryByText(fillCopy('arcade.result.error'))).toBeNull();
-    expect(within(panel).getByText(fillCopy('arcade.result.score', { n: 120 }))).toBeInTheDocument();
+    expect(within(panel).queryByText(fillArc('arcade.result.error'))).toBeNull();
+    expect(within(panel).getByText(fillArc('arcade.result.score', { n: 120 }))).toBeInTheDocument();
     expect((within(panel).getByRole('button', { name: 'Chơi lại' }) as HTMLButtonElement).disabled).toBe(false);
     expect(mocks.submit).toHaveBeenCalledTimes(1);
     await waitFor(() => expect(invalidate).toHaveBeenCalledTimes(3));
@@ -489,9 +489,9 @@ describe('ArcadeGameOverlay: kết quả khi đã đăng nhập', () => {
     mountOverlay();
     await playToEnd(dewRun(120));
     const panel = screen.getByTestId('arcade-result');
-    expect(await within(panel).findByText(fillCopy('arcade.result.error'))).toBeInTheDocument();
+    expect(await within(panel).findByText(fillArc('arcade.result.error'))).toBeInTheDocument();
     expect(within(panel).getByRole('button', { name: 'Thử lại' })).toBeInTheDocument();
-    expect(within(panel).queryByText(fillCopy('arcade.result.invalid'))).toBeNull();
+    expect(within(panel).queryByText(fillArc('arcade.result.invalid'))).toBeNull();
   });
 
   it('lý do LOW_SCORE: hiện câu điểm thấp chưa tính thưởng, kèm lượt đã dùng đúng như máy chủ trả', async () => {
@@ -499,8 +499,8 @@ describe('ArcadeGameOverlay: kết quả khi đã đăng nhập', () => {
     mountOverlay();
     await playToEnd(dewRun(30));
     const panel = screen.getByTestId('arcade-result');
-    expect(await within(panel).findByText(fillCopy('arcade.result.lowScore'))).toBeInTheDocument();
-    expect(within(panel).getByText(fillCopy('arcade.result.used', { n: 1, m: 4 }))).toBeInTheDocument();
+    expect(await within(panel).findByText(fillArc('arcade.result.lowScore'))).toBeInTheDocument();
+    expect(within(panel).getByText(fillArc('arcade.result.used', { n: 1, m: 4 }))).toBeInTheDocument();
     expect(within(panel).queryByText(/Nhận \d+ Giọt nước/)).toBeNull();
   });
 
@@ -510,7 +510,7 @@ describe('ArcadeGameOverlay: kết quả khi đã đăng nhập', () => {
       mocks.mount.mockClear();
       const view = mountOverlay();
       await playToEnd(dewRun(120));
-      expect(await screen.findByText(fillCopy('arcade.result.used', { n: used, m: cap }))).toBeInTheDocument();
+      expect(await screen.findByText(fillArc('arcade.result.used', { n: used, m: cap }))).toBeInTheDocument();
       view.unmount();
     }
   });
@@ -533,7 +533,7 @@ describe('ArcadeGameOverlay: kết quả khi đã đăng nhập', () => {
   it('Chơi lại: start lần hai, bảng điểm cũ biến mất; ván thứ hai gửi riêng một lần (tổng hai lần, không nhân đôi)', async () => {
     mountOverlay();
     await playToEnd(dewRun(120));
-    await screen.findByText(fillCopy('arcade.result.water', { n: 8 }));
+    await screen.findByText(fillArc('arcade.result.water', { n: 8 }));
     fireEvent.click(within(screen.getByTestId('arcade-result')).getByRole('button', { name: 'Chơi lại' }));
     await act(async () => {});
     expect(mocks.controller.start).toHaveBeenCalledTimes(2);
@@ -588,8 +588,8 @@ describe('ArcadeGameOverlay: khách chơi thử', () => {
     await playToEnd(dewRun(130));
     const panel = screen.getByTestId('arcade-result');
     const water = arcadeWaterFor('dew_catcher', 130);
-    expect(within(panel).getByRole('button', { name: fillCopy('arcade.guest.login', { n: water }) })).toBeInTheDocument();
-    expect(within(panel).getByText(fillCopy('arcade.guest.demo'))).toBeInTheDocument();
+    expect(within(panel).getByRole('button', { name: fillArc('arcade.guest.login', { n: water }) })).toBeInTheDocument();
+    expect(within(panel).getByText(fillArc('arcade.guest.demo'))).toBeInTheDocument();
     expect(mocks.submit).not.toHaveBeenCalled();
     expect(within(panel).queryByText(/Nhận \d+ Giọt nước/)).toBeNull();
   });
@@ -613,13 +613,13 @@ describe('ArcadeGameOverlay: khách chơi thử', () => {
   it('kỷ lục của khách lưu trên máy: ván cao hơn là Kỷ lục mới, ván thấp hơn thì không', async () => {
     mountOverlay();
     await playToEnd(dewRun(100));
-    expect(within(screen.getByTestId('arcade-result')).getByText(fillCopy('arcade.newBest'))).toBeInTheDocument();
+    expect(within(screen.getByTestId('arcade-result')).getByText(fillArc('arcade.newBest'))).toBeInTheDocument();
     expect(window.localStorage.getItem('tubu.arcade.best.dew_catcher')).toBe('100');
     fireEvent.click(screen.getByRole('button', { name: 'Chơi lại' }));
     act(() => mocks.options!.onEnd(dewRun(40)));
     const panel = await screen.findByTestId('arcade-result');
-    expect(within(panel).getByText(fillCopy('arcade.best', { n: 100 }))).toBeInTheDocument();
-    expect(within(panel).queryByText(fillCopy('arcade.newBest'))).toBeNull();
+    expect(within(panel).getByText(fillArc('arcade.best', { n: 100 }))).toBeInTheDocument();
+    expect(within(panel).queryByText(fillArc('arcade.newBest'))).toBeNull();
     expect(window.localStorage.getItem('tubu.arcade.best.dew_catcher')).toBe('100');
   });
 
@@ -632,7 +632,7 @@ describe('ArcadeGameOverlay: khách chơi thử', () => {
     mocks.phase = 'authenticated';
     const again = () => rerender(<QueryClientProvider client={qc}><ArcadeGameOverlay gameId="dew_catcher" onClose={onClose} /></QueryClientProvider>);
     again();
-    await screen.findByText(fillCopy('arcade.result.water', { n: 8 }));
+    await screen.findByText(fillArc('arcade.result.water', { n: 8 }));
     expect(mocks.submit).toHaveBeenCalledTimes(1);
     expect(mocks.submit).toHaveBeenCalledWith({ gameId: 'dew_catcher', score: 130, durationMs: 40_000, runId: RUN_ID });
     expect(mocks.start).toHaveBeenCalledTimes(1);
@@ -647,7 +647,7 @@ describe('ArcadeGameOverlay: khách chơi thử', () => {
     });
     mountOverlay();
     await playToEnd(dewRun(100));
-    expect(within(screen.getByTestId('arcade-result')).getByText(fillCopy('arcade.result.score', { n: 100 }))).toBeInTheDocument();
+    expect(within(screen.getByTestId('arcade-result')).getByText(fillArc('arcade.result.score', { n: 100 }))).toBeInTheDocument();
   });
 });
 
@@ -660,16 +660,16 @@ describe('ArcadeGameOverlay: tài khoản khách theo thiết bị (guest_)', ()
     mountOverlay();
     await ready();
     expect(screen.getByRole('button', { name: 'Chơi thử' })).toBeInTheDocument();
-    expect(within(screen.getByTestId('arcade-ready')).getByText(fillCopy('arcade.guest.demo'))).toBeInTheDocument();
+    expect(within(screen.getByTestId('arcade-ready')).getByText(fillArc('arcade.guest.demo'))).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Chơi thử' }));
     act(() => mocks.options!.onEnd(dewRun(900)));
     const panel = await screen.findByTestId('arcade-result');
     expect(mocks.submit).not.toHaveBeenCalled();
     expect(window.localStorage.getItem('tubu.arcade.best.dew_catcher')).toBe('900');
-    expect(within(panel).getByText(fillCopy('arcade.newBest'))).toBeInTheDocument();
+    expect(within(panel).getByText(fillArc('arcade.newBest'))).toBeInTheDocument();
     fireEvent.click(within(panel).getByRole('button', { name: 'Đăng nhập để lưu kỷ lục và nhận ngay 10 Giọt nước vào Vườn' }));
     expect(mocks.login).toHaveBeenCalledTimes(1);
-    expect(within(panel).queryByText(fillCopy('arcade.result.notReal'))).toBeNull();
+    expect(within(panel).queryByText(fillArc('arcade.result.notReal'))).toBeNull();
   });
 
   it('đăng nhập xong thành khách thật ngay trên bảng điểm thì ván tự được gửi đúng một lần', async () => {
@@ -682,7 +682,7 @@ describe('ArcadeGameOverlay: tài khoản khách theo thiết bị (guest_)', ()
         <ArcadeGameOverlay gameId="dew_catcher" onClose={onClose} />
       </QueryClientProvider>,
     );
-    await screen.findByText(fillCopy('arcade.result.water', { n: 8 }));
+    await screen.findByText(fillArc('arcade.result.water', { n: 8 }));
     expect(mocks.submit).toHaveBeenCalledTimes(1);
     expect(mocks.submit).toHaveBeenCalledWith({ gameId: 'dew_catcher', score: 130, durationMs: 40_000, runId: RUN_ID });
   });
@@ -705,7 +705,7 @@ describe('ArcadeGameOverlay: mã ván (arcade-start)', () => {
     mocks.start.mockResolvedValueOnce(started('r1.dew_catcher.1.x.sig')).mockResolvedValueOnce(started('r2.dew_catcher.2.y.sig'));
     mountOverlay();
     await playToEnd(dewRun(120));
-    await screen.findByText(fillCopy('arcade.result.water', { n: 8 }));
+    await screen.findByText(fillArc('arcade.result.water', { n: 8 }));
     fireEvent.click(within(screen.getByTestId('arcade-result')).getByRole('button', { name: 'Chơi lại' }));
     await act(async () => {});
     expect(mocks.start).toHaveBeenCalledTimes(2);
@@ -721,10 +721,10 @@ describe('ArcadeGameOverlay: mã ván (arcade-start)', () => {
     mountOverlay();
     await playToEnd(dewRun(120));
     const panel = screen.getByTestId('arcade-result');
-    expect(await within(panel).findByText(fillCopy('arcade.result.invalid'))).toBeInTheDocument();
-    expect(within(panel).getByText(fillCopy('arcade.result.score', { n: 120 }))).toBeInTheDocument();
+    expect(await within(panel).findByText(fillArc('arcade.result.invalid'))).toBeInTheDocument();
+    expect(within(panel).getByText(fillArc('arcade.result.score', { n: 120 }))).toBeInTheDocument();
     expect(within(panel).queryByRole('button', { name: 'Thử lại' })).toBeNull();
-    expect(within(panel).queryByText(fillCopy('arcade.result.error'))).toBeNull();
+    expect(within(panel).queryByText(fillArc('arcade.result.error'))).toBeNull();
     expect(within(panel).getByRole('button', { name: 'Chơi lại' })).toBeInTheDocument();
     expect(screen.queryByTestId('arcade-saving')).toBeNull();
     expect(mocks.submit).not.toHaveBeenCalled();
@@ -734,13 +734,13 @@ describe('ArcadeGameOverlay: mã ván (arcade-start)', () => {
     mocks.start.mockRejectedValueOnce(new Error('mạng')).mockResolvedValueOnce(started('r2.dew_catcher.2.y.sig'));
     mountOverlay();
     await playToEnd(dewRun(120));
-    await within(screen.getByTestId('arcade-result')).findByText(fillCopy('arcade.result.invalid'));
+    await within(screen.getByTestId('arcade-result')).findByText(fillArc('arcade.result.invalid'));
     fireEvent.click(within(screen.getByTestId('arcade-result')).getByRole('button', { name: 'Chơi lại' }));
     await act(async () => {});
     act(() => mocks.options!.onEnd(dewRun(60)));
     const panel = await screen.findByTestId('arcade-result');
-    await within(panel).findByText(fillCopy('arcade.result.water', { n: 8 }));
-    expect(within(panel).queryByText(fillCopy('arcade.result.invalid'))).toBeNull();
+    await within(panel).findByText(fillArc('arcade.result.water', { n: 8 }));
+    expect(within(panel).queryByText(fillArc('arcade.result.invalid'))).toBeNull();
     expect(mocks.submit).toHaveBeenCalledTimes(1);
     expect(mocks.submit).toHaveBeenCalledWith({ gameId: 'dew_catcher', score: 60, durationMs: 40_000, runId: 'r2.dew_catcher.2.y.sig' });
   });
@@ -756,7 +756,7 @@ describe('ArcadeGameOverlay: mã ván (arcade-start)', () => {
     await screen.findByTestId('arcade-result');
     expect(mocks.submit).not.toHaveBeenCalled();
     await act(async () => lateFirst(started('r1.dew_catcher.1.late.sig')));
-    await within(screen.getByTestId('arcade-result')).findByText(fillCopy('arcade.result.water', { n: 8 }));
+    await within(screen.getByTestId('arcade-result')).findByText(fillArc('arcade.result.water', { n: 8 }));
     fireEvent.click(within(screen.getByTestId('arcade-result')).getByRole('button', { name: 'Chơi lại' }));
     await act(async () => {});
     act(() => mocks.options!.onEnd(dewRun(60)));
@@ -776,16 +776,16 @@ describe('ArcadeGameOverlay: mã ván (arcade-start)', () => {
       await act(async () => {});
       expect(panel).toHaveAttribute('aria-busy', 'true');
       expect(screen.getByTestId('arcade-saving')).toBeInTheDocument();
-      expect(within(panel).queryByText(fillCopy('arcade.result.invalid'))).toBeNull();
-      expect(within(panel).queryByText(fillCopy('arcade.result.error'))).toBeNull();
+      expect(within(panel).queryByText(fillArc('arcade.result.invalid'))).toBeNull();
+      expect(within(panel).queryByText(fillArc('arcade.result.error'))).toBeNull();
       expect((within(panel).getByRole('button', { name: 'Chơi lại' }) as HTMLButtonElement).disabled).toBe(true);
       expect(mocks.submit).not.toHaveBeenCalled();
       await act(async () => lateStart(started('r1.dew_catcher.1.late.sig')));
-      await within(panel).findByText(fillCopy('arcade.result.water', { n: 8 }));
+      await within(panel).findByText(fillArc('arcade.result.water', { n: 8 }));
       expect(mocks.submit).toHaveBeenCalledTimes(1);
       expect(mocks.submit).toHaveBeenCalledWith({ gameId: 'dew_catcher', score: 120, durationMs: 40_000, runId: 'r1.dew_catcher.1.late.sig' });
       expect(panel).not.toHaveAttribute('aria-busy');
-      expect(within(panel).queryByText(fillCopy('arcade.result.invalid'))).toBeNull();
+      expect(within(panel).queryByText(fillArc('arcade.result.invalid'))).toBeNull();
       expect((within(panel).getByRole('button', { name: 'Chơi lại' }) as HTMLButtonElement).disabled).toBe(false);
     });
 
@@ -798,9 +798,9 @@ describe('ArcadeGameOverlay: mã ván (arcade-start)', () => {
       const panel = await screen.findByTestId('arcade-result');
       await act(async () => {});
       expect(panel).toHaveAttribute('aria-busy', 'true');
-      expect(within(panel).queryByText(fillCopy('arcade.result.invalid'))).toBeNull();
+      expect(within(panel).queryByText(fillArc('arcade.result.invalid'))).toBeNull();
       await act(async () => failStart(new Error('mạng')));
-      expect(await within(panel).findByText(fillCopy('arcade.result.invalid'))).toBeInTheDocument();
+      expect(await within(panel).findByText(fillArc('arcade.result.invalid'))).toBeInTheDocument();
       expect(panel).not.toHaveAttribute('aria-busy');
       expect(within(panel).queryByRole('button', { name: 'Thử lại' })).toBeNull();
       expect(mocks.submit).not.toHaveBeenCalled();
@@ -829,14 +829,14 @@ describe('ArcadeGameOverlay: mã ván (arcade-start)', () => {
     expect(mocks.start).toHaveBeenCalledTimes(1);
     expect(mocks.start).toHaveBeenCalledWith('dew_catcher');
     expect(mocks.submit).not.toHaveBeenCalled();
-    expect(screen.queryByText(fillCopy('arcade.result.invalid'))).toBeNull();
+    expect(screen.queryByText(fillArc('arcade.result.invalid'))).toBeNull();
     mocks.phase = 'authenticated';
     rerender(
       <QueryClientProvider client={qc}>
         <ArcadeGameOverlay gameId="dew_catcher" onClose={onClose} />
       </QueryClientProvider>,
     );
-    await screen.findByText(fillCopy('arcade.result.water', { n: 8 }));
+    await screen.findByText(fillArc('arcade.result.water', { n: 8 }));
     expect(mocks.start).toHaveBeenCalledTimes(1);
     expect(mocks.submit).toHaveBeenCalledTimes(1);
     expect(mocks.submit).toHaveBeenCalledWith({ gameId: 'dew_catcher', score: 130, durationMs: 40_000, runId: RUN_ID });
@@ -854,7 +854,7 @@ describe('ArcadeGameOverlay: giữ focus trong lớp phủ (aria-modal)', () => 
     mountOverlay();
     await ready();
     const items = focusables();
-    expect(items.map((el) => el.getAttribute('aria-label') ?? el.textContent)).toEqual(['Đóng', fillCopy('arcade.dew.aria'), 'Chơi']);
+    expect(items.map((el) => el.getAttribute('aria-label') ?? el.textContent)).toEqual(['Đóng', fillArc('arcade.dew.aria'), 'Chơi']);
     items[items.length - 1]!.focus();
     tab();
     expect(document.activeElement).toBe(items[0]);
@@ -893,7 +893,7 @@ describe('ArcadeGameOverlay: giữ focus trong lớp phủ (aria-modal)', () => 
   it('vòng Tab theo pha: đang chơi thì nút Tạm dừng hiện nên nằm trong vòng; bảng kết quả quay vòng giữa Đóng (thanh trên) và Đóng (cuối bảng)', async () => {
     mountOverlay();
     await play();
-    expect(focusables().map((el) => el.getAttribute('aria-label') ?? el.textContent)).toEqual(['Đóng', 'Tạm dừng', fillCopy('arcade.dew.aria')]);
+    expect(focusables().map((el) => el.getAttribute('aria-label') ?? el.textContent)).toEqual(['Đóng', 'Tạm dừng', fillArc('arcade.dew.aria')]);
     act(() => mocks.options!.onEnd(dewRun(120)));
     await screen.findByTestId('arcade-result');
     const items = focusables();

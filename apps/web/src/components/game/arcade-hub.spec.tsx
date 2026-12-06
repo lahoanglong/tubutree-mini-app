@@ -4,7 +4,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { MiniTodayResponse } from '@tubutree/shared-types';
 import type { ArcadeCompleteResult, ArcadeStatus } from '@tubutree/app-core/api/game';
-import { fillCopy } from '@tubutree/app-core/shop-copy';
+import { fillArc } from '@tubutree/app-core/arcade-game-copy';
 import { readRunCounts } from '@tubutree/app-core/game-weekly-eco';
 import { ApiError } from '@/lib/client-api';
 import type { ArcadeMountOptions } from '@tubutree/app-core/arcade/arcade-canvas';
@@ -86,11 +86,11 @@ describe('ArcadeHub: mùa Noel (theme.seasonal = christmas)', () => {
   it('thẻ Hứng Giọt Sương mang tên Noel; hết mùa thì về tên thường', async () => {
     m.season = 'christmas';
     await mountHub();
-    expect(card('dew_catcher').textContent).toContain(fillCopy('arcade.dew.xmasTitle'));
+    expect(card('dew_catcher').textContent).toContain(fillArc('arcade.dew.xmasTitle'));
     mounted!.unmount();
     m.season = null;
     await mountHub();
-    expect(card('dew_catcher').textContent).not.toContain(fillCopy('arcade.dew.xmasTitle'));
+    expect(card('dew_catcher').textContent).not.toContain(fillArc('arcade.dew.xmasTitle'));
     expect(card('dew_catcher').textContent).toContain('Hứng Sương Tinh Khiết');
   });
 });
@@ -504,7 +504,7 @@ describe('ArcadeHub: gửi nốt ván khách chơi trước khi đăng nhập', 
     m.post.mockResolvedValue(SAVED({ rewarded: false, reason: 'LOW_SCORE', waterEarned: 0, pointsEarned: 0, isNewBest: false }));
     putPending();
     await mountHub();
-    expect(q('[data-testid="arcade-pending-saved"]')!.textContent).toContain(fillCopy('arcade.result.lowScore'));
+    expect(q('[data-testid="arcade-pending-saved"]')!.textContent).toContain(fillArc('arcade.result.lowScore'));
   });
 
   it('lỗi mạng: báo chưa lưu được, ghi lại khoá chờ (giữ mốc giờ gốc và giờ hết hạn của mã), Thử lại gửi lại đúng ván đó một lần rồi xoá khoá', async () => {
@@ -514,7 +514,7 @@ describe('ArcadeHub: gửi nốt ván khách chơi trước khi đăng nhập', 
     m.post.mockRejectedValueOnce(new TypeError('Failed to fetch'));
     await mountHub();
     expect(completes()).toHaveLength(1);
-    expect(q('[data-testid="arcade-pending-error"]')!.textContent).toContain(fillCopy('arcade.result.error'));
+    expect(q('[data-testid="arcade-pending-error"]')!.textContent).toContain(fillArc('arcade.result.error'));
     expect(JSON.parse(pendingRaw()!)).toEqual({ ...RUN, endedAt, expiresAt });
     const retry = retryBtn()!;
     act(() => {
@@ -546,7 +546,7 @@ describe('ArcadeHub: gửi nốt ván khách chơi trước khi đăng nhập', 
     putPending();
     m.post.mockRejectedValueOnce(new ApiError('Bad Request', 400));
     await mountHub();
-    expect(q('[data-testid="arcade-pending-error"]')!.textContent).toContain(fillCopy('arcade.result.invalid'));
+    expect(q('[data-testid="arcade-pending-error"]')!.textContent).toContain(fillArc('arcade.result.invalid'));
     expect(retryBtn()).toBeNull();
     expect(pendingRaw()).toBeNull();
     mounted!.unmount();
@@ -569,8 +569,8 @@ describe('ArcadeHub: gửi nốt ván khách chơi trước khi đăng nhập', 
     m.post.mockRejectedValueOnce(new ApiError('Conflict', 409, 'ARCADE_RUN_USED'));
     await mountHub();
     const note = q('[data-testid="arcade-pending-replayed"]')!;
-    expect(note.textContent).toContain(fillCopy('arcade.result.replayed'));
-    expect(note.textContent).not.toContain(fillCopy('arcade.result.invalid'));
+    expect(note.textContent).toContain(fillArc('arcade.result.replayed'));
+    expect(note.textContent).not.toContain(fillArc('arcade.result.invalid'));
     expect(note.getAttribute('role')).toBe('status');
     expect(q('[data-testid="arcade-pending-error"]')).toBeNull();
     expect(retryBtn()).toBeNull();

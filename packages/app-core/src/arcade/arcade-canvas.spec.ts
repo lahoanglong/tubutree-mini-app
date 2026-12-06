@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { fillCopy } from '../shop-copy';
+import { fillArc } from '../arcade-game-copy';
 import { ARCADE_MAX_DT_MS, mountArcade, type ArcadeCanvasLike, type ArcadeCtx2D, type ArcadeHud, type ArcadeMountOptions, type ArcadeResult, type ArcadeTheme } from './arcade-canvas';
 import type { ArcadeGameId } from './arcade-config';
 import { DEW_PADDLE_W } from './dew-catcher';
@@ -149,8 +149,8 @@ describe('khởi động và vẽ', () => {
     const h = setup('dew_catcher');
     h.api.start();
     const texts = h.texts().map((o) => o.text);
-    expect(texts).toContain(fillCopy('arcade.hud.score', { n: 0 }));
-    expect(texts).toContain(fillCopy('arcade.hud.time', { n: 40 }));
+    expect(texts).toContain(fillArc('arcade.hud.score', { n: 0 }));
+    expect(texts).toContain(fillArc('arcade.hud.time', { n: 40 }));
     expect(h.textOf('❤️')).toHaveLength(3);
     expect(texts).toContain('🍃');
   });
@@ -159,8 +159,8 @@ describe('khởi động và vẽ', () => {
     const h = setup('refill_rush');
     h.api.start();
     const texts = h.texts().map((o) => o.text);
-    expect(texts).toContain(fillCopy('arcade.hud.time', { n: 45 }));
-    for (const st of RUSH_STATIONS) expect(texts).toContain(fillCopy(`arcade.station.${st}.short`));
+    expect(texts).toContain(fillArc('arcade.hud.time', { n: 45 }));
+    for (const st of RUSH_STATIONS) expect(texts).toContain(fillArc(`arcade.station.${st}.short`));
     expect(h.ops().some((o) => o.op === 'rect' && o.fill === THEME.cream)).toBe(true);
   });
 
@@ -516,7 +516,7 @@ describe('vòng đời', () => {
 
 const LABEL_STATION = new Map<string, RushStation>(RUSH_STATIONS.flatMap((st) => RUSH_ITEMS[st].map(([, label]) => [label, st] as const)));
 const KEY_OF: Record<RushStation, string> = { return: 'ArrowLeft', refill: 'ArrowRight', compost: 'ArrowDown' };
-const TIME_TEXT = new Map(Array.from({ length: 46 }, (_, n) => [fillCopy('arcade.hud.time', { n }), n] as const));
+const TIME_TEXT = new Map(Array.from({ length: 46 }, (_, n) => [fillArc('arcade.hud.time', { n }), n] as const));
 
 describe('Rush: người chơi máy trả lời đúng mọi vật', () => {
   function playPerfect() {
@@ -530,7 +530,7 @@ describe('Rush: người chơi máy trả lời đúng mọi vật', () => {
       h.frame();
       for (const o of h.texts()) {
         if (TIME_TEXT.has(o.text!)) time.push({ n: TIME_TEXT.get(o.text!)!, fill: o.fill });
-        if (o.text === fillCopy('arcade.hud.fever')) fever.push(o.fill);
+        if (o.text === fillArc('arcade.hud.fever')) fever.push(o.fill);
       }
       const item = h.texts().find((o) => LABEL_STATION.has(o.text!));
       if (item) {
@@ -625,7 +625,7 @@ describe('Rush: bố cục không đè chữ (khung 360 x 756)', () => {
     const h = playing(seed);
     h.keys('keydown', KEY_OF[other(firstStation(seed))]);
     h.frame(16);
-    const wrong = fillCopy('arcade.hud.wrong');
+    const wrong = fillArc('arcade.hud.wrong');
     const first = h.textOf(wrong)[0]!;
     expect(first.fill).toBe(THEME.danger);
     expect(first.alpha).toBe(1);
@@ -646,7 +646,7 @@ describe('Rush: bố cục không đè chữ (khung 360 x 756)', () => {
     h.frame();
     const bays: [RushStation, string][] = [['return', '⬅'], ['compost', '⬇'], ['refill', '➡']];
     for (const [station, glyph] of bays) {
-      const label = h.textOf(fillCopy(`arcade.station.${station}.short`))[0]!;
+      const label = h.textOf(fillArc(`arcade.station.${station}.short`))[0]!;
       const arrow = h.textOf(glyph)[0]!;
       expect(px(arrow), station).toBeGreaterThanOrEqual(0.085 * W);
       expect(label.args[1]! - arrow.args[1]!, station).toBeLessThan(0.07 * H);

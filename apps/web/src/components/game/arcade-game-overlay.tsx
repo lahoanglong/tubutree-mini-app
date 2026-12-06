@@ -9,7 +9,7 @@ import type { ArcadeResult, ArcadeTheme, mountArcade } from '@tubutree/app-core/
 import { endTip } from '@tubutree/app-core/arcade/arcade-tips';
 import { startArcade, type ArcadeCompleteResult } from '@tubutree/app-core/api/game';
 import { gameNewbieCopy } from '@tubutree/app-core/game-newbie';
-import { fillCopy } from '@tubutree/app-core/shop-copy';
+import { fillArc } from '@tubutree/app-core/arcade-game-copy';
 import { coreHttp } from '@/lib/core-http';
 import { useAuthPhase } from '@/lib/auth-phase';
 import { loadErrorText } from '@/lib/error-text';
@@ -80,17 +80,17 @@ const REASON_COPY: Record<string, string> = {
 
 /** Các dòng thưởng của ván đã lưu: ván được thưởng nêu Giọt nước, Điểm Xanh và số lượt (đúng số máy chủ trả, trần có thể hơn 3); hết lượt vẫn nêu số lượt; lý do khác chỉ nói lý do. */
 export function rewardLines(d: ArcadeCompleteResult): string[] {
-  const used = fillCopy('arcade.result.used', { n: d.used, m: d.cap });
+  const used = fillArc('arcade.result.used', { n: d.used, m: d.cap });
   if (d.rewarded) {
     return [
-      d.waterEarned > 0 ? fillCopy('arcade.result.water', { n: d.waterEarned }) : '',
-      d.pointsEarned > 0 ? fillCopy('arcade.result.points', { n: d.pointsEarned }) : '',
+      d.waterEarned > 0 ? fillArc('arcade.result.water', { n: d.waterEarned }) : '',
+      d.pointsEarned > 0 ? fillArc('arcade.result.points', { n: d.pointsEarned }) : '',
       used,
-      d.windowBonus ? fillCopy('arcade.result.window') : '',
+      d.windowBonus ? fillArc('arcade.result.window') : '',
     ].filter(Boolean);
   }
   const reasonKey = d.reason ? REASON_COPY[d.reason] : undefined;
-  const reason = reasonKey ? fillCopy(reasonKey) : '';
+  const reason = reasonKey ? fillArc(reasonKey) : '';
   return [reason, d.reason === 'DAILY_CAP' ? used : ''].filter(Boolean);
 }
 
@@ -101,17 +101,17 @@ interface Line {
 
 function summaryLines(end: End, authed: boolean, save: ArcadeSaveState): Line[] {
   const plain = (texts: string[]): Line[] => texts.map((text) => ({ text }));
-  const lines: Line[] = [{ text: fillCopy('arcade.result.score', { n: end.result.score }) }];
+  const lines: Line[] = [{ text: fillArc('arcade.result.score', { n: end.result.score }) }];
   if (!authed) {
-    if (end.guestNew) lines.push({ text: fillCopy('arcade.newBest'), kind: 'best' });
-    lines.push(...plain([fillCopy('arcade.best', { n: end.guestBest }), fillCopy('arcade.guest.demo')]));
+    if (end.guestNew) lines.push({ text: fillArc('arcade.newBest'), kind: 'best' });
+    lines.push(...plain([fillArc('arcade.best', { n: end.guestBest }), fillArc('arcade.guest.demo')]));
   } else if (save.status === 'done') {
-    if (save.data.isNewBest) lines.push({ text: fillCopy('arcade.newBest'), kind: 'best' });
-    lines.push(...plain([fillCopy('arcade.best', { n: save.data.bestScore }), ...rewardLines(save.data)]));
+    if (save.data.isNewBest) lines.push({ text: fillArc('arcade.newBest'), kind: 'best' });
+    lines.push(...plain([fillArc('arcade.best', { n: save.data.bestScore }), ...rewardLines(save.data)]));
   } else if (save.status === 'error') {
     // Mã đã dùng: ván đã được ghi, nên đây là thông báo trung tính chứ không phải lỗi.
-    if (save.kind === 'replayed') lines.push({ text: fillCopy('arcade.result.replayed') });
-    else lines.push({ text: fillCopy(save.kind === 'invalid' ? 'arcade.result.invalid' : 'arcade.result.error'), kind: 'error' });
+    if (save.kind === 'replayed') lines.push({ text: fillArc('arcade.result.replayed') });
+    else lines.push({ text: fillArc(save.kind === 'invalid' ? 'arcade.result.invalid' : 'arcade.result.error'), kind: 'error' });
   }
   return lines;
 }
@@ -274,7 +274,7 @@ export function ArcadeGameOverlay({ gameId, xmas = false, onClose }: ArcadeGameO
     });
   };
 
-  const title = fillCopy(skin ? 'arcade.dew.xmasTitle' : `arcade.${k}.title`);
+  const title = fillArc(skin ? 'arcade.dew.xmasTitle' : `arcade.${k}.title`);
   const lines = useMemo(() => (end ? summaryLines(end, authed, save.state) : []), [end, authed, save.state]);
   // Kỷ lục mới hoặc ván được thưởng: chùm lấp lánh trên màn kết quả và một tiếng "thắng" (tắt được bằng nút âm thanh của trang).
   const win = phase === 'ended' && end !== null && (end.guestNew || (save.state.status === 'done' && (save.state.data.isNewBest || save.state.data.rewarded)));
@@ -302,8 +302,8 @@ export function ArcadeGameOverlay({ gameId, xmas = false, onClose }: ArcadeGameO
             {title}
           </h2>
           <div className="flex flex-none items-center">
-            {phase === 'playing' && <IconButton icon={paused ? Play : Pause} label={fillCopy(paused ? 'arcade.resume' : 'arcade.pause')} onPress={togglePause} />}
-            <IconButton icon={X} label={fillCopy('arcade.close')} onPress={onClose} />
+            {phase === 'playing' && <IconButton icon={paused ? Play : Pause} label={fillArc(paused ? 'arcade.resume' : 'arcade.pause')} onPress={togglePause} />}
+            <IconButton icon={X} label={fillArc('arcade.close')} onPress={onClose} />
           </div>
         </div>
 
@@ -312,7 +312,7 @@ export function ArcadeGameOverlay({ gameId, xmas = false, onClose }: ArcadeGameO
             ref={canvasRef}
             data-testid="arcade-canvas"
             role="application"
-            aria-label={fillCopy(`arcade.${k}.aria`)}
+            aria-label={fillArc(`arcade.${k}.aria`)}
             tabIndex={0}
             className="absolute inset-0 h-full w-full touch-none outline-none focus-visible:[box-shadow:inset_0_0_0_0.125rem_var(--color-border-focus)]"
           />
@@ -333,14 +333,14 @@ export function ArcadeGameOverlay({ gameId, xmas = false, onClose }: ArcadeGameO
               ) : (
                 <>
                   <Text variant="body-md" as="p">
-                    {fillCopy(skin ? 'arcade.dew.xmasHow' : `arcade.${k}.how`)}
+                    {fillArc(skin ? 'arcade.dew.xmasHow' : `arcade.${k}.how`)}
                   </Text>
                   {/* Gợi ý phím chỉ có nghĩa với bàn phím: màn chạm (pointer: coarse) ẩn bằng CSS, vẫn nằm trong DOM. */}
                   <Text variant="caption" tone="tertiary" as="p" className="[@media(pointer:coarse)]:hidden" data-testid="arcade-keys">
-                    {fillCopy(`arcade.${k}.keys`)}
+                    {fillArc(`arcade.${k}.keys`)}
                   </Text>
                   <Button data-testid="arcade-start" size="lg" loading={!mounted} onPress={start}>
-                    {fillCopy(authed ? 'arcade.play' : 'arcade.tryPlay')}
+                    {fillArc(authed ? 'arcade.play' : 'arcade.tryPlay')}
                   </Button>
                 </>
               )}
@@ -358,7 +358,7 @@ export function ArcadeGameOverlay({ gameId, xmas = false, onClose }: ArcadeGameO
             >
               {win && <Burst />}
               <Heading id="arcade-result-title" variant="title-sm" font="ui" as="h3">
-                {fillCopy('arcade.result.title')}
+                {fillArc('arcade.result.title')}
               </Heading>
               <Heading variant="title-md" as="p" className="tabular-nums">
                 {scoreLine?.text}
@@ -391,7 +391,7 @@ export function ArcadeGameOverlay({ gameId, xmas = false, onClose }: ArcadeGameO
                   onClick={rememberRun}
                   onAuxClick={rememberRun}
                 >
-                  {fillCopy('arcade.guest.login', { n: arcadeWaterFor(gameId, end.result.score) })}
+                  {fillArc('arcade.guest.login', { n: arcadeWaterFor(gameId, end.result.score) })}
                 </Link>
               )}
               {tip && (
@@ -408,10 +408,10 @@ export function ArcadeGameOverlay({ gameId, xmas = false, onClose }: ArcadeGameO
               )}
               <div className="mt-auto flex flex-wrap gap-2 pt-2">
                 <Button size="lg" onPress={start} disabled={saving}>
-                  {fillCopy('arcade.playAgain')}
+                  {fillArc('arcade.playAgain')}
                 </Button>
                 <Button size="lg" variant="secondary" onPress={onClose}>
-                  {fillCopy('arcade.close')}
+                  {fillArc('arcade.close')}
                 </Button>
               </div>
             </div>
