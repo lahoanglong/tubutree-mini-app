@@ -123,6 +123,11 @@ function writeTabToUrl(tab: MerchantTab) {
   window.history.replaceState(window.history.state, '', `${window.location.pathname}${qs ? `?${qs}` : ''}`);
 }
 
+/** Số trên thẻ KPI chưa biết: "…" đang tải, "—" lỗi. Đã có dữ liệu (kể cả cũ, lần làm mới sau lỗi) thì null để nơi gọi dùng số thật (không đoán 0 hay "Đang ẩn"). */
+function unknownKpi(q: { isError: boolean; data: unknown }): string | null {
+  return q.data !== undefined ? null : q.isError ? '—' : '…';
+}
+
 function KpiCard({
   label,
   value,
@@ -276,10 +281,14 @@ export default function MerchantPage() {
     );
   }
 
-  const ownCount = productsQ.data?.meta?.ownTotal ?? 0;
-  const resellCount = productsQ.data?.meta?.resellTotal ?? 0;
+  const ownCount = unknownKpi(productsQ) ?? productsQ.data?.meta?.ownTotal ?? 0;
+  const resellCount = unknownKpi(productsQ) ?? productsQ.data?.meta?.resellTotal ?? 0;
   const fulfilCounts = fulfilQ.data?.counts;
   const toShip = (fulfilCounts?.CONFIRMED ?? 0) + (fulfilCounts?.PACKED ?? 0);
+  const toShipKpi = unknownKpi(fulfilQ) ?? toShip;
+  // Chưa có gian hàng (không lỗi, không đang tải) thì truy vấn đếm đơn bị tắt: hiện "—", không để "…" mãi.
+  const processingKpi = storeQ.isLoading ? '…' : storeQ.isError || !store ? '—' : (unknownKpi(tubuProcessingQ) ?? tubuProcessingQ.data);
+  const storeStatusKpi = storeQ.isLoading ? '…' : storeQ.isError || !store ? '—' : store.isPublished ? 'Hoạt động công khai' : 'Đang ẩn';
   const canCreateProducts = selfFulfils;
 
   return (
@@ -348,11 +357,11 @@ export default function MerchantPage() {
         )}
         <KpiCard label="Sản phẩm bán lại" value={resellCount} hint="Từ kho Tubu Tree" icon={Sparkles} iconClass="text-honey-600" />
         {selfFulfils ? (
-          <KpiCard label="Đơn cần giao" value={toShip} hint="Bạn tự đóng gói và gửi" icon={Truck} iconClass="text-info-fg" />
+          <KpiCard label="Đơn cần giao" value={toShipKpi} hint="Bạn tự đóng gói và gửi" icon={Truck} iconClass="text-info-fg" />
         ) : (
           <KpiCard
             label="Đơn đang xử lý"
-            value={tubuProcessingQ.data ?? 0}
+            value={processingKpi}
             hint="Kho Tubu đóng gói và giao"
             icon={ShoppingBag}
             iconClass="text-info-fg"
@@ -360,7 +369,7 @@ export default function MerchantPage() {
         )}
         <KpiCard
           label="Trạng thái shop"
-          value={store?.isPublished ? 'Hoạt động công khai' : 'Đang ẩn'}
+          value={storeStatusKpi}
           textValue
           hint={`Mã: ${store?.slug ?? '—'}`}
           icon={Store}
@@ -426,6 +435,7 @@ export default function MerchantPage() {
                   ...(productsQ.data?.ownProducts ?? []).filter((p) => p.approvalStatus === 'APPROVED' && p.isActive !== false),
                   ...(productsQ.data?.resellProducts ?? []),
                 ]}
+                previewUnknown={unknownKpi(productsQ)}
                 onUpdated={() => storeQ.refetch()}
               />
             )}
@@ -492,10 +502,13 @@ function OrdersPauseControl({ store, onUpdated }: { store: MerchantStore; onUpda
 function StoreSettingsTab({
   store,
   previewProducts,
+  previewUnknown,
   onUpdated,
 }: {
   store: MerchantStore;
   previewProducts: MerchantProduct[];
+  /** Danh sách chưa biết (đang tải hoặc lỗi): hiện dấu thay vì nói gian hàng chưa có sản phẩm. */
+  previewUnknown: string | null;
   onUpdated: () => void;
 }) {
   const [title, setTitle] = useState(store.title ?? '');
@@ -730,7 +743,7 @@ function StoreSettingsTab({
                 </div>
               ) : (
                 <p className="mt-3 rounded-card border border-dashed border-stone-300 p-3 text-center text-[11px] text-stone-500">
-                  Gian hàng chưa có sản phẩm nào đang bán.
+                  {previewUnknown ?? 'Gian hàng chưa có sản phẩm nào đang bán.'}
                 </p>
               )}
             </div>
