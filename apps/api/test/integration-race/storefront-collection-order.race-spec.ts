@@ -108,4 +108,23 @@ describe('StorefrontService — thứ tự bộ sưu tập (real Postgres)', () 
       }),
     );
   });
+
+  it('C-T-REORDER-UNIQUE: reorderCollections đơn lẻ trên DB thật: đọc lại đúng thứ tự mảng đảo, sortOrder 0..n-1; id trùng và id lạ không làm lệch', async () => {
+    const { owner, sf } = await shop(6);
+    const cols = await prisma.storefrontCollection.findMany({ where: { storefrontId: sf.id }, orderBy: { sortOrder: 'asc' } });
+    const reversed = cols.map((c) => c.id).reverse();
+    await svc.reorderCollections(owner.id, [reversed[0]!, reversed[0]!, 'id-la', ...reversed.slice(1), reversed[2]!]);
+    const after = await prisma.storefrontCollection.findMany({ where: { storefrontId: sf.id }, orderBy: { sortOrder: 'asc' } });
+    expect(after.map((c) => c.id)).toEqual(reversed);
+    expect(after.map((c) => c.sortOrder)).toEqual([0, 1, 2, 3, 4, 5]);
+  });
+
+  it('C-T-REORDER-UNIQUE: reorderCollections không chạm bộ của gian hàng khác (id bộ gian hàng khác trong payload bị bỏ)', async () => {
+    const mine = await shop(3);
+    const theirs = await shop(2);
+    const foreign = await prisma.storefrontCollection.findFirstOrThrow({ where: { storefrontId: theirs.sf.id, sortOrder: 1 } });
+    const cols = await prisma.storefrontCollection.findMany({ where: { storefrontId: mine.sf.id }, orderBy: { sortOrder: 'asc' } });
+    await svc.reorderCollections(mine.owner.id, [foreign.id, ...cols.map((c) => c.id).reverse()]);
+    expect((await prisma.storefrontCollection.findUniqueOrThrow({ where: { id: foreign.id } })).sortOrder).toBe(1);
+  });
 });
