@@ -83,7 +83,7 @@ export function WheelPrizeSheet({
             {prize.name}
           </Text>
           {replayed && (
-            <Text variant="caption" tone="tertiary" as="div" style={{ marginTop: 4 }}>
+            <Text variant="caption" tone="tertiary" as="div" style={{ marginTop: 'var(--space-stack-xs)' }}>
               Lượt này đã được ghi nhận trước đó, không trừ thêm Điểm Xanh.
             </Text>
           )}
