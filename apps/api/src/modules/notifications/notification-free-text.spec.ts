@@ -50,4 +50,16 @@ describe('maskFreeTextForCustomer: che SĐT trong biến chữ tự do của tin
     maskFreeTextForCustomer('RETURN_REJECTED', data);
     expect(data.reason).toBe('gọi 0900000000');
   });
+
+  it.each(['0900 000 123', '0900.000.123', '0900-000-123', '+84 900 000 123', '+84900000123', '84900000123', '0084 900 000 123'])('C-T4-MASK-FOLLOW 7: dạng SĐT %p trong lý do bị che', (phone) => {
+    const out = maskFreeTextForCustomer('RETURN_REJECTED', { reason: `Gọi ${phone} để đổi` });
+    expect(out.reason!.replace(/\D/g, '')).not.toContain('900000123');
+    expect(out.reason).toContain('Gọi');
+    expect(out.reason).toContain('123');
+  });
+
+  it('C-T4-MASK-FOLLOW 7: ngày (dd/mm/yyyy, yyyy-mm-dd, giờ), mã đơn, số tiền trong lý do giữ nguyên', () => {
+    const data = { reason: 'Huỷ ngày 07/12/2026 lúc 10:30 (2026-12-07), đơn TB1A2B, hoàn 1.250.000đ' };
+    expect(maskFreeTextForCustomer('ORDER_CANCELLED', data)).toBe(data);
+  });
 });
