@@ -76,7 +76,7 @@ export class GoodwillNoticeService {
       return (await this.config.get<unknown>(GOODWILL_OA_ENABLED_KEY, true)) !== false;
     } catch (err) {
       // Mặc định true: nếu admin đã TẮT tin OA mà đọc cờ lỗi, tin vẫn đi, nên để lại dấu vết (có giới hạn, lặp theo từng lượt tặng).
-      warnThrottled(this.logger, 'goodwill-oa-flag', `Không đọc được cờ tin Zalo OA báo tặng thiện chí, giữ mặc định bật: ${err instanceof Error ? err.message : String(err)}`);
+      warnThrottled(this.logger, 'goodwill-oa-flag', `Không đọc được cờ tin Zalo OA báo tặng thiện chí, giữ mặc định bật: ${safeErrorText(err)}`);
       return true;
     }
   }
