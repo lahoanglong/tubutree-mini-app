@@ -5,6 +5,7 @@ import { useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { PICKER_MIN_CHARS, searchAdminProducts, type AdminProductHit } from '@/lib/admin-client';
 import { actionErrorText } from '@/lib/admin-error-text';
+import { vnLocalToIso } from '@/lib/admin-campaign-form';
 import { useConfirm } from '@/components/admin/confirm-dialog';
 import { BTN_PRIMARY, BTN_SECONDARY, INPUT_CLASS, Notice, ToneBadge } from '@/components/admin/ui';
 import { postBulkApply, postBulkPreview, type BulkKind, type BulkOp, type BulkPlan, type BulkApplyResult } from './catalog-quality-api';
@@ -20,11 +21,9 @@ const KINDS: { key: BulkKind; label: string; hint: string }[] = [
 
 const splitTags = (raw: string): string[] => raw.split(/[,\n]/).map((t) => t.trim()).filter(Boolean);
 
-/** `datetime-local` (giờ máy admin, tức giờ Việt Nam) → ISO UTC; rỗng hoặc sai → undefined. */
+/** `datetime-local` hiểu là giờ Việt Nam (không theo múi giờ máy admin, như mọi form khuyến mãi khác) → ISO UTC; rỗng hoặc sai → undefined. */
 export function localToIso(value: string): string | undefined {
-  if (!value) return undefined;
-  const d = new Date(value);
-  return Number.isNaN(d.getTime()) ? undefined : d.toISOString();
+  return vnLocalToIso(value) ?? undefined;
 }
 
 /** Dựng lệnh gửi máy chủ từ biểu mẫu; thiếu thông tin thì trả lý do (null = đủ). */
