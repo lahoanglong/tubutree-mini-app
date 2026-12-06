@@ -143,6 +143,7 @@ export class WasteFeeBankService {
           shipFeeCashRefundedVnd: true,
           shipFeeBankRef: true,
           closedAt: true,
+          closeReason: true,
         },
       });
       if (!req) throw new NotFoundException('Không tìm thấy mã');
@@ -152,12 +153,14 @@ export class WasteFeeBankService {
 
       if (req.shipFeeCashPaidAt !== null) {
         if (req.shipFeeBankRef && req.shipFeeBankRef.toLowerCase() === bankRef.toLowerCase()) {
-          // "Muộn" = tiền về SAU khi phiếu đóng. Trả đúng hạn rồi phiếu đóng (vd thất lạc LOST) thì không phải khoản muộn: ALREADY_PAID, kế toán không hoàn.
+          // "Muộn" = tiền về SAU khi phiếu đóng. Trả đúng hạn rồi phiếu đóng LOST (đường đóng không hoàn tiền) thì ALREADY_PAID, kế toán không hoàn.
+          // Phiếu đóng qua closeHomePickupRequest (mọi lý do trừ LOST) luôn thử hoàn Ví: RefundedVnd null + tài khoản ẩn danh = hoàn bị bỏ qua, tiền đang giữ, kể cả khi trả đúng hạn.
           const closed = req.status === 'CANCELLED' || req.status === 'EXPIRED';
           const late = closed && (req.closedAt === null || req.shipFeeCashPaidAt >= req.closedAt);
+          const closedByRefundPath = closed && req.closeReason !== null && req.closeReason !== 'LOST' && req.closeReason !== 'LOST_AT_WAREHOUSE';
           let lateOutcome: WasteFeeBankConfirmResultDTO['outcome'] = 'ALREADY_PAID';
-          if (late) {
-            if (req.shipFeeCashRefundedVnd !== null) lateOutcome = 'CREDITED_LATE_TO_WALLET';
+          if (late || closedByRefundPath) {
+            if (req.shipFeeCashRefundedVnd !== null) lateOutcome = late ? 'CREDITED_LATE_TO_WALLET' : 'ALREADY_PAID';
             else {
               // Chưa hoàn: chỉ HELD_ANONYMIZED khi tài khoản THẬT SỰ ẩn danh (đúng lý do tiền bị giữ), không suy từ RefundedVnd null.
               const owner = await tx.user.findUnique({ where: { id: req.userId }, select: { metadata: true } });

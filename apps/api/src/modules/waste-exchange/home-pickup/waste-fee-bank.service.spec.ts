@@ -31,6 +31,7 @@ const BASE_REQ = {
   shipFeeCashRefundedVnd: null as number | null,
   shipFeeBankRef: null as string | null,
   closedAt: null as Date | null,
+  closeReason: null as string | null,
 };
 
 function setup(
@@ -177,8 +178,18 @@ describe('WasteFeeBankService.confirmFeeBankPaid', () => {
     await expect(t.svc.confirmFeeBankPaid('r1', { amount: 17000, bankRef: 'ft-l', actorId: 'a1' })).resolves.toMatchObject({ outcome: 'ALREADY_PAID' });
   });
 
+  it('C-T-WASTE-FEE-3: phiếu đóng qua closeHomePickupRequest (HOLD_EXPIRED), trả ĐÚNG HẠN, chưa hoàn, tài khoản ẩn danh (hoàn Ví bị bỏ qua) → HELD_ANONYMIZED', async () => {
+    const t = setup({ status: 'EXPIRED', closedAt: CLOSED, closeReason: 'HOLD_EXPIRED', shipFeeCashPaidAt: BEFORE, shipFeeBankRef: 'FT-L', shipFeeCashRefundedVnd: null }, { anonymizedAt: '2026-11-11T00:00:00.000Z' });
+    await expect(t.svc.confirmFeeBankPaid('r1', { amount: 17000, bankRef: 'ft-l', actorId: 'a1' })).resolves.toMatchObject({ outcome: 'HELD_ANONYMIZED' });
+  });
+
+  it('C-T-WASTE-FEE-3: cùng ca đóng đúng hạn nhưng tài khoản KHÔNG ẩn danh → ALREADY_PAID', async () => {
+    const t = setup({ status: 'CANCELLED', closedAt: CLOSED, closeReason: 'ORDER_CANCELLED', shipFeeCashPaidAt: BEFORE, shipFeeBankRef: 'FT-L', shipFeeCashRefundedVnd: null });
+    await expect(t.svc.confirmFeeBankPaid('r1', { amount: 17000, bankRef: 'ft-l', actorId: 'a1' })).resolves.toMatchObject({ outcome: 'ALREADY_PAID' });
+  });
+
   it('C-T-WASTE-FEE-2: trả ĐÚNG HẠN (PaidAt trước closedAt) rồi phiếu đóng LOST, chưa hoàn → ALREADY_PAID (kế toán không hoàn sai), kể cả khi tài khoản đã ẩn danh', async () => {
-    const t = setup({ status: 'EXPIRED', closedAt: CLOSED, shipFeeCashPaidAt: BEFORE, shipFeeBankRef: 'FT-L', shipFeeCashRefundedVnd: null }, { anonymizedAt: '2026-11-11T00:00:00.000Z' });
+    const t = setup({ status: 'EXPIRED', closedAt: CLOSED, closeReason: 'LOST', shipFeeCashPaidAt: BEFORE, shipFeeBankRef: 'FT-L', shipFeeCashRefundedVnd: null }, { anonymizedAt: '2026-11-11T00:00:00.000Z' });
     await expect(t.svc.confirmFeeBankPaid('r1', { amount: 17000, bankRef: 'ft-l', actorId: 'a1' })).resolves.toMatchObject({ outcome: 'ALREADY_PAID' });
   });
 
