@@ -74,4 +74,25 @@ describe('Nhắc mua lại chỉ cho đơn bán lẻ khách tự mua (real Postg
     expect(rows.map((r) => r.userId)).toEqual([customer.id]);
     expect(rows.some((r) => [ctvVariation, dealerVariation].includes(r.variationId))).toBe(false);
   });
+  it('khách đã đặt lại món (đơn mới hơn đang giao) không bị nhắc mua lại; đơn mới đã huỷ thì vẫn nhắc', async () => {
+    const reordered = await createRealUser(prisma, { role: 'CUSTOMER' });
+    const cancelled = await createRealUser(prisma, { role: 'CUSTOMER' });
+    const vA = await delivered(reordered.id);
+    const vB = await delivered(cancelled.id);
+    const again = (userId: string, variationId: string, status: 'SHIPPING' | 'CANCELLED') =>
+      createOrder(prisma, {
+        userId,
+        status,
+        createdAt: new Date(Date.now() - 5 * DAY),
+        items: { create: { variationId, productName: 'SP IT', variationName: 'Hũ', unitPrice: 100_000, quantity: 1, total: 100_000 } },
+      });
+    await again(reordered.id, vA, 'SHIPPING');
+    await again(cancelled.id, vB, 'CANCELLED');
+
+    await lifecycle.sendReorderReminders();
+
+    const mine = new Set([reordered.id, cancelled.id]);
+    const reminded = notify.mock.calls.filter((c: unknown[]) => mine.has(c[0] as string) && c[1] === 'REORDER_REMINDER');
+    expect(reminded.map((c: unknown[]) => c[0])).toEqual([cancelled.id]);
+  });
 });
