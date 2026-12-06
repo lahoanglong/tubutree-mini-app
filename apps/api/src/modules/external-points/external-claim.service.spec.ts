@@ -851,6 +851,30 @@ describe('W59: listMine trả dòng "cần nhập 4 số" cho lịch sử', () =
     const res = await svc.listMine('u1', 1, 10, 'SCAN', now);
     expect(res.needsPhone?.map((n) => n.attemptId)).toEqual(['a2']);
   });
+  it('hợp đồng DTO khách (P-T2-425): reviewReason và voidReason chữ nội bộ không có trong JSON "Đơn ngoài app của bạn"', async () => {
+    const { svc, tx } = build({ config: flagOn });
+    const now = new Date('2026-11-28T10:00:00Z');
+    const internal = 'NỘI BỘ 0900000000';
+    (tx.externalPointsClaim.findMany as jest.Mock).mockImplementation(async (args: { where: { userId?: string } }) =>
+      args.where.userId
+        ? [
+            {
+              id: 'c1', kind: 'SCAN', state: 'REVERSED', points: 3_000, decidedById: 'admin1', reviewReason: internal, voidReason: internal,
+              creditedAt: null, holdUntil: null, createdAt: now,
+              externalOrder: { channel: 'shopee', trackingCode: 'SPXVN0123456789', status: 'OPEN', deliveredAt: null, phone: null, phoneMask: '******11' },
+            },
+          ]
+        : [],
+    );
+    (tx.externalClaimAttempt.findMany as jest.Mock).mockResolvedValue([]);
+    tx.externalOrder.findMany.mockResolvedValue([]);
+    const res = await svc.listMine('u1', 1, 10, 'SCAN', now);
+    expect(res.data).toHaveLength(1);
+    expect(JSON.stringify(res)).not.toContain('NỘI BỘ');
+    expect(JSON.stringify(res)).not.toContain('0900000000');
+    expect(JSON.stringify(res)).not.toContain('reviewReason');
+    expect(JSON.stringify(res)).not.toContain('voidReason');
+  });
   it('trang 2 hay danh sách PHONE: không đọc needsPhone', async () => {
     const { svc, tx } = build({ config: flagOn });
     const res = await svc.listMine('u1', 2, 10, 'SCAN');
