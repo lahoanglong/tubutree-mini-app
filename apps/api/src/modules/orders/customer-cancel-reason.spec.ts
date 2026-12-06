@@ -1,4 +1,4 @@
-import { CANCEL_REASONS, cancelReasonNote } from './cancel-reasons';
+import { CANCEL_REASONS, CUSTOMER_CANCEL_NOTE_PREFIX, cancelReasonNote } from './cancel-reasons';
 import { customerCancelReason, type CancelHistoryRow } from './customer-cancel-reason';
 
 const row = (over: Partial<CancelHistoryRow>): CancelHistoryRow => ({
@@ -115,5 +115,58 @@ describe('customerCancelReason', () => {
     it('chỉ có dòng đánh dấu CANCELLED → CANCELLED (không rõ ai huỷ) → null', () => {
       expect(customerCancelReason([row({ actorType: 'PANCAKE', fromStatus: 'CANCELLED', note: 'x' })])).toBeNull();
     });
+  });
+});
+
+describe('customerCancelReason: che SĐT trong lý do gõ tay (P-T4-441)', () => {
+  const PHONE = '0911222333';
+  it('ADMIN: lý do có SĐT hiện cho khách đã che; chữ còn lại giữ nguyên', () => {
+    const out = customerCancelReason([row({ actorType: 'ADMIN', note: `Admin: Hết hàng, gọi ${PHONE} để đổi.` })])!;
+    expect(out).not.toContain(PHONE);
+    expect(out).toContain('Hết hàng, gọi');
+    expect(out.startsWith('Tubu Tree đã huỷ đơn này. Lý do: ')).toBe(true);
+  });
+
+  it('MERCHANT: lý do gian hàng có SĐT bị che', () => {
+    const out = customerCancelReason([row({ actorType: 'MERCHANT', note: `Liên hệ ${PHONE} nhé` })])!;
+    expect(out).not.toContain(PHONE);
+    expect(out.startsWith('Gian hàng đã huỷ đơn này. Lý do: ')).toBe(true);
+  });
+
+  it('CUSTOMER: chữ khách tự gõ cũng không in lại số điện thoại thô', () => {
+    const out = customerCancelReason([row({ actorType: 'CUSTOMER', note: `${CUSTOMER_CANCEL_NOTE_PREFIX}đổi ý, gọi ${PHONE}` })])!;
+    expect(out).not.toContain(PHONE);
+    expect(out.startsWith('Bạn đã huỷ: đổi ý')).toBe(true);
+  });
+
+  it('lý do thường, số tiền và mã đơn không bị đổi', () => {
+    expect(customerCancelReason([row({ actorType: 'ADMIN', note: 'Admin: Hoàn 1.250.000đ cho đơn TUBU20261207' })])).toBe(
+      'Tubu Tree đã huỷ đơn này. Lý do: Hoàn 1.250.000đ cho đơn TUBU20261207',
+    );
+  });
+});
+
+describe('customerCancelReason: che TRƯỚC rồi mới cắt, và các dạng SĐT/ngày (C-T4-MASK-FOLLOW 4, 7)', () => {
+  const PHONE = '0911222333';
+  it.each([
+    ['ADMIN', 500, (t: string) => ({ actorType: 'ADMIN' as const, note: `Admin: ${t}` })],
+    ['MERCHANT', 500, (t: string) => ({ actorType: 'MERCHANT' as const, note: t })],
+    ['CUSTOMER', 300, (t: string) => ({ actorType: 'CUSTOMER' as const, note: `${CUSTOMER_CANCEL_NOTE_PREFIX}${t}` })],
+  ])('%s: số điện thoại nằm đúng chỗ cắt (%i ký tự) không lộ 7 số đầu còn sót lại sau khi cắt', (_who, max, mk) => {
+    // Cắt trước rồi che thì chỉ còn 7 chữ số (dưới ngưỡng 8) nên không bị che và lộ đầu số; che trước rồi cắt thì không lộ.
+    const out = customerCancelReason([row(mk(`${'a'.repeat(max - 8)} ${PHONE} hết`))])!;
+    expect(out).not.toContain('0911222');
+    expect(out).not.toContain(PHONE);
+  });
+
+  it.each(['0911 222 333', '0911.222.333', '0911-222-333', '+84 911 222 333', '+84911222333', '84911222333'])('dạng SĐT %p bị che', (phone) => {
+    const out = customerCancelReason([row({ actorType: 'ADMIN', note: `Admin: gọi ${phone} nhé` })])!;
+    expect(out.replace(/\D/g, '')).not.toContain('911222333');
+    expect(out).toContain('gọi');
+  });
+
+  it('ngày tháng, mã đơn, số tiền trong lý do không bị coi là SĐT', () => {
+    const note = 'Admin: huỷ ngày 07/12/2026 (2026-12-07 10:30), đơn TB1A2B, hoàn 1.250.000đ';
+    expect(customerCancelReason([row({ actorType: 'ADMIN', note })])).toBe('Tubu Tree đã huỷ đơn này. Lý do: huỷ ngày 07/12/2026 (2026-12-07 10:30), đơn TB1A2B, hoàn 1.250.000đ');
   });
 });

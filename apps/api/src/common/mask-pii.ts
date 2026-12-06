@@ -141,7 +141,8 @@ const BEFORE_WINDOW = 64;
  */
 export function maskVnPhonesInText(text: string, opts: { strict?: boolean } = {}): string {
   const strict = opts.strict === true;
-  return maskKeepingDates(text.normalize('NFKC'), (t) => {
+  const normalized = text.normalize('NFKC');
+  const masked = maskKeepingDates(normalized, (t) => {
     const re = new RegExp(VN_PHONE_IN_TEXT.source, VN_PHONE_IN_TEXT.flags);
     let out = '';
     let last = 0;
@@ -159,6 +160,8 @@ export function maskVnPhonesInText(text: string, opts: { strict?: boolean } = {}
     }
     return out + t.slice(last);
   });
+  // Không có số nào bị che thì trả CHÍNH chuỗi vào: chuẩn hoá NFKC chỉ để dò số, không được đổi chữ của người viết ("…" thành "...", "①" thành "1").
+  return masked === normalized ? text : masked;
 }
 
 /**

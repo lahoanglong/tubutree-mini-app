@@ -219,6 +219,20 @@ describe('OrderStatusService', () => {
     }, undefined, expect.stringMatching(/^order=/));
   });
 
+  it.each([['CANCELLED'], ['RETURNED']])('C-T4-MASK-FOLLOW 1: lý do admin có SĐT (%s) → refund_note gửi khách đã che SĐT ngay chỗ dựng, vẫn nêu lý do và tiền hoàn', async (to) => {
+    const order = makeOrder({ status: to === 'RETURNED' ? 'DELIVERED' : 'CONFIRMED', paymentStatus: 'PAID' });
+    prisma.order.findFirst.mockResolvedValue(order);
+    prisma.order.findUniqueOrThrow.mockResolvedValue({ ...order, status: to });
+    (prisma.order as unknown as { findUnique: jest.Mock }).findUnique = jest.fn().mockResolvedValue(null);
+    reversal.reverseFinancials.mockResolvedValue({ moneyRefunded: true, pointsRefunded: 0, refund: { amount: 95_000, to: 'WALLET' } });
+    mockTx();
+    await service.setStatus('o1', to as never, { actorType: 'ADMIN', note: 'Admin: x', customerReason: 'Hết hàng, gọi 0900 000 123 hoặc +84 900 000 123 để đổi.' });
+    const note = (notifications.notify.mock.calls.find((c) => c[1] === `ORDER_${to}`)![2] as { refund_note: string }).refund_note;
+    expect(note.replace(/\D/g, '')).not.toContain('900000123');
+    expect(note).toContain('Lý do: Hết hàng, gọi');
+    expect(note).toContain('Đã hoàn 95.000đ vào Ví Tubu.');
+  });
+
   it('đơn chưa thu tiền bị huỷ → refund_note rỗng (không nói gì về tiền)', async () => {
     const order = makeOrder({ status: 'CONFIRMED' });
     prisma.order.findFirst.mockResolvedValue(order);

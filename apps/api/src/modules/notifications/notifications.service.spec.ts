@@ -389,3 +389,41 @@ describe('NotificationsService.notify: ZNS chỉ nhận biến mẫu có khai b�
     expect(send).toHaveBeenCalledWith('0900000000', 'zt-cart', { item_count: '2', product: 'Nước rửa chén', urgency: ' Hoàn tất đơn hôm nay nhé.' });
   });
 });
+
+describe('NotificationsService.notify: chữ tự do gửi khách được che SĐT ở mọi kênh (P-T4-440)', () => {
+  const PHONE = '0911222333';
+  const setup = (channel: 'INAPP' | 'ZNS') => {
+    const { prisma, create } = makePrisma({
+      user: { findUnique: jest.fn().mockResolvedValue({ phone: '0900000000', notifyPromo: true, notifyGarden: true, notifySocial: true, isBlocked: false }) },
+      notificationTemplate: {
+        findUnique: jest.fn().mockResolvedValue({ code: 'RETURN_REJECTED', channel, bodyTemplate: 'Đơn {{order_code}} chưa được chấp nhận. Lý do: "{{reason}}".', zaloTemplateId: 'zt-rr' }),
+      },
+    });
+    const sendTemplate = jest.fn().mockResolvedValue({ ok: true });
+    const svc = new NotificationsService(prisma, { sendTemplate } as unknown as ZnsClient, makeAnalytics());
+    return { svc, create, sendTemplate };
+  };
+
+  it('in-app: thân tin và dữ liệu lưu trong nhật ký không còn SĐT', async () => {
+    const { svc, create } = setup('INAPP');
+    await svc.notify('u1', 'RETURN_REJECTED', { order_code: 'TUBU1', reason: `liên hệ ${PHONE} nhé` });
+    const payload = create.mock.calls[0][0].data.payload as { body: string; data?: unknown };
+    expect(JSON.stringify(payload)).not.toContain(PHONE);
+    expect(payload.body).toContain('Đơn TUBU1 chưa được chấp nhận');
+  });
+
+  it('ZNS: template_data gửi Zalo và nhật ký không còn SĐT', async () => {
+    const { svc, create, sendTemplate } = setup('ZNS');
+    await svc.notify('u1', 'RETURN_REJECTED', { order_code: 'TUBU1', reason: `liên hệ ${PHONE} nhé` });
+    expect(JSON.stringify(sendTemplate.mock.calls)).not.toContain(PHONE);
+    expect(sendTemplate.mock.calls[0]![2].order_code).toBe('TUBU1');
+    expect(JSON.stringify(create.mock.calls.map((c) => c[0].data.payload))).not.toContain(PHONE);
+  });
+
+  it('mẫu OPS_ (admin cần nguyên văn): giữ số', async () => {
+    const { svc, create } = setup('INAPP');
+    await svc.notify('u1', 'OPS_PANCAKE_ALERT', { order_code: 'TUBU1', message: `khách ${PHONE}` });
+    expect(JSON.stringify(create.mock.calls.map((c) => c[0].data.payload))).toContain(PHONE);
+  });
+});
+
