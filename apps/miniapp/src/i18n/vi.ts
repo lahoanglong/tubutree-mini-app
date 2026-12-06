@@ -101,8 +101,6 @@ export const vi = {
     added: 'Đã thêm vào giỏ 🌿',
     addedShort: 'Đã thêm',
     description: 'Mô tả sản phẩm',
-    descriptionMore: 'Xem thêm',
-    descriptionLess: 'Thu gọn',
     quantity: 'Số lượng',
     share: 'Chia sẻ',
     viewCart: 'Xem giỏ hàng',
