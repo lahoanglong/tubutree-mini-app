@@ -86,22 +86,54 @@ export class GameMiniContentService {
     return cards;
   }
 
-  /** Kho đang bật của một game, kèm thẻ sản phẩm và việc game có đủ nội dung để hiện hay không. */
-  async pool(game: MiniGameId, dayKey: string): Promise<MiniPool> {
-    // Game thao tác chạy theo luật cài sẵn: luôn đủ "nội dung", không đọc DB.
-    if (isMiniArcadeGameId(game)) return { rows: [arcadeRow(game)], products: new Map(), usableCount: 1, available: true, sortHazardous: false };
+  /** Dựng kho của một game từ các dòng đã đọc và bản đồ sản phẩm đã đọc (dùng chung cho `pool` và `pools`). */
+  private buildPool(game: MiniGameId, rows: MiniContentRow[], products: Map<string, MiniProductCard>, dayKey: string): MiniPool {
     const def = MINI_GAMES[game];
-    const items = (await this.prisma.gameContentItem.findMany({ where: { game, active: true }, select: CONTENT_SELECT })).map((r) =>
-      this.toRow(r),
-    );
-    const rows = game === 'daily_quiz' ? [...items, ...(await this.legacyQuizzes())] : items;
-    const products = await this.products(rows.flatMap((r) => def.productSlugs(r)));
     const ctx: MiniPickCtx = { rng: Math.random, dayKey, products };
     const usableCount = rows.filter((r) => def.usable(r, ctx)).length;
     const playable = game === 'basket' ? usableCount > 0 : game === 'kitchen_swap' ? kitchenSwapReady(rows, ctx) : usableCount >= MINI_MIN_ACTIVE_ITEMS;
     const available = rows.length >= MINI_MIN_ACTIVE_ITEMS && playable;
     const sortHazardous = game === 'sort' && rows.some((r) => (r.payload as { bin?: unknown } | null)?.bin === 'hazardous');
     return { rows, products, usableCount, available, sortHazardous };
+  }
+
+  /** Kho đang bật của một game, kèm thẻ sản phẩm và việc game có đủ nội dung để hiện hay không. */
+  async pool(game: MiniGameId, dayKey: string): Promise<MiniPool> {
+    return (await this.pools([game], dayKey)).get(game)!;
+  }
+
+  /**
+   * Kho của NHIỀU game trong một lượt đọc: một truy vấn nội dung cho mọi game đọc DB, một lượt câu đố cũ (nếu có Đố Xanh) và MỘT lượt thẻ sản phẩm
+   * cho tất cả slug (trước đây mỗi game đọc riêng: GET /game/mini/today công khai tốn ~12 truy vấn). Kết quả từng game giống hệt `pool` riêng lẻ:
+   * bản đồ sản phẩm của game chỉ gồm slug của chính game đó.
+   */
+  async pools(games: readonly MiniGameId[], dayKey: string): Promise<Map<MiniGameId, MiniPool>> {
+    const out = new Map<MiniGameId, MiniPool>();
+    const dbGames = [...new Set(games)].filter((g) => {
+      if (!isMiniArcadeGameId(g)) return true;
+      // Game thao tác chạy theo luật cài sẵn: luôn đủ "nội dung", không đọc DB.
+      out.set(g, { rows: [arcadeRow(g)], products: new Map(), usableCount: 1, available: true, sortHazardous: false });
+      return false;
+    });
+    if (dbGames.length === 0) return out;
+    const [items, legacy] = await Promise.all([
+      this.prisma.gameContentItem.findMany({ where: { game: { in: dbGames }, active: true }, select: CONTENT_SELECT }),
+      dbGames.includes('daily_quiz') ? this.legacyQuizzes() : Promise.resolve([] as MiniContentRow[]),
+    ]);
+    const rowsOf = new Map<MiniGameId, MiniContentRow[]>(dbGames.map((g) => [g, []]));
+    for (const r of items) rowsOf.get(r.game as MiniGameId)?.push(this.toRow(r));
+    rowsOf.get('daily_quiz')?.push(...legacy);
+    const slugsOf = new Map(dbGames.map((g) => [g, rowsOf.get(g)!.flatMap((r) => MINI_GAMES[g].productSlugs(r))] as const));
+    const all = await this.products([...slugsOf.values()].flat());
+    for (const g of dbGames) {
+      const products = new Map<string, MiniProductCard>();
+      for (const slug of slugsOf.get(g)!) {
+        const card = all.get(slug);
+        if (card) products.set(slug, card);
+      }
+      out.set(g, this.buildPool(g, rowsOf.get(g)!, products, dayKey));
+    }
+    return out;
   }
 
   /**

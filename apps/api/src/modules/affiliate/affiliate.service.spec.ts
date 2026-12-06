@@ -2150,12 +2150,14 @@ describe('AffiliateService.grantReferralReward (Q-05: không còn voucher REFER,
 describe('AffiliateService analytics', () => {
   it('storefrontAnalytics gom theo gian hàng của tôi', async () => {
     const orderAggregate = jest.fn().mockResolvedValue({ _count: { _all: 3 } });
-    const commissionAggregate = jest.fn().mockResolvedValue({ _sum: { amount: 72000 } });
+    const commissionAggregate = jest.fn();
     const prisma = {
       storefront: { findMany: jest.fn().mockResolvedValue([{ slug: 'linh', title: 'Cửa hàng Linh' }]) },
       order: { aggregate: orderAggregate },
-      // Doanh thu gian hàng tính trong DB (500000 + 400000 − 120000); bigint như Postgres SUM trả về.
-      $queryRaw: jest.fn().mockResolvedValue([{ slug: 'linh', orders: 3n, revenue: 780000n }]),
+      // Lần 1: doanh thu gian hàng tính trong DB (500000 + 400000 − 120000), bigint như Postgres SUM; lần 2: hoa hồng theo gian hàng.
+      $queryRaw: jest.fn()
+        .mockResolvedValueOnce([{ slug: 'linh', orders: 3n, revenue: 780000n }])
+        .mockResolvedValueOnce([{ slug: 'linh', amount: 72000n }]),
       commission: { aggregate: commissionAggregate },
     } as unknown as PrismaService;
     const svc = new AffiliateService(prisma, config, pricing, pancakeOrder, coins, analytics);
@@ -2163,28 +2165,46 @@ describe('AffiliateService analytics', () => {
     expect(r.storefronts[0]).toMatchObject({ slug: 'linh', orders: 3, revenue: 780000, commission: 72000 });
     // Số đơn lấy từ cùng truy vấn doanh thu (cùng bộ lọc trạng thái), không đếm riêng gồm cả đơn huỷ/trả.
     expect(orderAggregate).not.toHaveBeenCalled();
-    expect(commissionAggregate).toHaveBeenCalledWith(
-      expect.objectContaining({
-        where: expect.objectContaining({ affiliateUserId: 'u1', order: { storefrontSlug: 'linh' } }),
-      }),
-    );
+    expect(commissionAggregate).not.toHaveBeenCalled();
   });
 
-  // P0 A5-11 (cùng họ lỗi với dashboard — commAgg ở đây cộng CẢ commission đã REJECTED, xem
-  // AffiliateService.storefrontAnalytics): số "hoa hồng" theo từng gian hàng không giảm khi
-  // đơn của gian hàng đó bị huỷ/trả.
-  it('storefrontAnalytics: hoa hồng theo gian hàng LOẠI commission đã REJECTED (P0 A5-11)', async () => {
-    const commissionAggregate = jest.fn().mockResolvedValue({ _sum: { amount: 72000 } });
+  // P0 A5-11 (cùng họ lỗi với dashboard): số "hoa hồng" theo gian hàng không cộng commission đã REJECTED.
+  it('storefrontAnalytics: hoa hồng theo gian hàng LOẠI commission đã REJECTED, lọc đúng CTV và các gian hàng của họ (P0 A5-11)', async () => {
+    const queryRaw = jest.fn().mockResolvedValue([]);
     const prisma = {
-      storefront: { findMany: jest.fn().mockResolvedValue([{ slug: 'linh', title: 'Cửa hàng Linh' }]) },
-      order: { aggregate: jest.fn().mockResolvedValue({ _count: { _all: 3 } }) },
-      $queryRaw: jest.fn().mockResolvedValue([]),
-      commission: { aggregate: commissionAggregate },
+      storefront: { findMany: jest.fn().mockResolvedValue([{ slug: 'linh', title: 'Cửa hàng Linh' }, { slug: 'mai', title: 'Mai' }]) },
+      $queryRaw: queryRaw,
     } as unknown as PrismaService;
     await new AffiliateService(prisma, config, pricing, pancakeOrder, coins, analytics).storefrontAnalytics('u1');
-    expect(commissionAggregate).toHaveBeenCalledWith(
-      expect.objectContaining({ where: expect.objectContaining({ status: { not: 'REJECTED' } }) }),
-    );
+    const commissionCall = queryRaw.mock.calls[1] as unknown as [TemplateStringsArray, ...unknown[]];
+    expect(commissionCall[0].join('?')).toContain("<> 'REJECTED'");
+    expect(commissionCall[0].join('?')).toContain('GROUP BY o."storefrontSlug"');
+    expect(commissionCall[1]).toBe('u1');
+    expect(JSON.stringify(commissionCall.slice(2))).toContain('linh');
+    expect(JSON.stringify(commissionCall.slice(2))).toContain('mai');
+  });
+
+  it('storefrontAnalytics: nhiều gian hàng chỉ tốn đúng 2 truy vấn (doanh thu + hoa hồng), không còn aggregate mỗi gian hàng; gian hàng không có hoa hồng ra 0', async () => {
+    const commissionAggregate = jest.fn();
+    const queryRaw = jest.fn()
+      .mockResolvedValueOnce([{ slug: 'a', orders: 1n, revenue: 100n }])
+      .mockResolvedValueOnce([{ slug: 'a', amount: 7 }, { slug: 'c', amount: null }]);
+    const prisma = {
+      storefront: { findMany: jest.fn().mockResolvedValue([{ slug: 'a', title: 'A' }, { slug: 'b', title: 'B' }, { slug: 'c', title: 'C' }]) },
+      $queryRaw: queryRaw,
+      commission: { aggregate: commissionAggregate },
+    } as unknown as PrismaService;
+    const r = await new AffiliateService(prisma, config, pricing, pancakeOrder, coins, analytics).storefrontAnalytics('u1');
+    expect(queryRaw).toHaveBeenCalledTimes(2);
+    expect(commissionAggregate).not.toHaveBeenCalled();
+    expect(r.storefronts.map((x) => [x.slug, x.commission])).toEqual([['a', 7], ['b', 0], ['c', 0]]);
+  });
+
+  it('storefrontAnalytics: CTV chưa có gian hàng nào thì không chạy truy vấn hoa hồng', async () => {
+    const queryRaw = jest.fn().mockResolvedValue([]);
+    const prisma = { storefront: { findMany: jest.fn().mockResolvedValue([]) }, $queryRaw: queryRaw } as unknown as PrismaService;
+    expect(await new AffiliateService(prisma, config, pricing, pancakeOrder, coins, analytics).storefrontAnalytics('u1')).toEqual({ storefronts: [] });
+    expect(queryRaw.mock.calls.length).toBeLessThanOrEqual(1);
   });
 
   it('productCommissionBreakdown nhóm theo sản phẩm', async () => {
