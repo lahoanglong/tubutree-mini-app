@@ -1,5 +1,5 @@
 import type { SystemConfigService } from '../system-config/system-config.service';
-import { floorMoneyByRate } from '../../common/money-rate';
+import { floorMoneyByRate } from '@tubutree/shared-types';
 
 /**
  * Trần giảm gộp của một đơn (luật A6): giảm theo voucher/mã + giảm bằng Điểm Xanh (lô thường) cộng lại không vượt

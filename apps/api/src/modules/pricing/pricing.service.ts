@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { floorMoneyByRate } from '../../common/money-rate';
+import { floorMoneyByRate } from '@tubutree/shared-types';
 import type { PrismaService } from '../../prisma/prisma.service';
 import { SystemConfigService } from '../system-config/system-config.service';
 import { isRealUser } from '../../common/real-user';

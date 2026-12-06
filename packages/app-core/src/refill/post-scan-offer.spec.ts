@@ -1,3 +1,4 @@
+import { floorMoneyByRate } from '@tubutree/shared-types';
 import { describe, expect, it } from 'vitest';
 import type { RefillOfferDTO } from './refill-api';
 import type { RefillLandingDTO, RefillLandingPairDTO } from './refill-landing';
@@ -123,11 +124,11 @@ describe('trần dùng điểm loyalty.max_redeem_pct (w81-01)', () => {
     expect(postScanMinOrderVnd(300, 0.1)).toBe(3_000);
   });
 
-  it('đơn tối thiểu đủ cho máy chủ, vốn làm tròn xuống floor(tạm tính × trần): 11.000đ × 35% ra 3.849,99… nên 3.850đ cần đơn từ 12.000đ', () => {
-    expect(postScanMinOrderVnd(3_850, 0.35)).toBe(12_000);
-    expect(postScanMinOrderVnd(7_700, 0.35)).toBe(23_000);
+  it('đơn tối thiểu đủ cho máy chủ, vốn tính floorMoneyByRate (khử sai số số thực): 11.000đ × 35% ra đúng 3.850 nên 3.850đ cần đơn từ 11.000đ', () => {
+    expect(postScanMinOrderVnd(3_850, 0.35)).toBe(11_000);
+    expect(postScanMinOrderVnd(7_700, 0.35)).toBe(22_000);
     for (const [vnd, pct] of [[3_850, 0.35], [7_700, 0.35], [1_234, 0.7], [999, 0.07], [20_001, 0.2]] as const) {
-      expect(Math.floor(postScanMinOrderVnd(vnd, pct)! * pct)).toBeGreaterThanOrEqual(vnd);
+      expect(floorMoneyByRate(postScanMinOrderVnd(vnd, pct)!, pct)).toBeGreaterThanOrEqual(vnd);
     }
   });
 

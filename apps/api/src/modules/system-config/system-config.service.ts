@@ -68,6 +68,11 @@ function legalDocProblem(value: unknown): string | null {
   return null;
 }
 
+/** Tỉ lệ cấu hình có tối đa 4 chữ số thập phân: floorMoneyByRate chỉ đúng với tỉ lệ dạng này. */
+export function hasAtMost4Decimals(v: number): boolean {
+  return Math.abs(v * 1e4 - Math.round(v * 1e4)) < 1e-7;
+}
+
 @Injectable()
 export class SystemConfigService {
   private cache = new Map<string, { value: unknown; at: number }>();
@@ -420,7 +425,7 @@ export class SystemConfigService {
       if (!Array.isArray(value)) return 'phải là mảng bậc [{ minActive, pct }]';
       for (const t of value as Record<string, unknown>[]) {
         if (!Number.isInteger(t?.minActive) || (t.minActive as number) < 1) return 'mỗi bậc cần minActive là số nguyên ≥ 1';
-        if (typeof t.pct !== 'number' || !(t.pct >= 0 && t.pct <= 1)) return 'mỗi bậc cần pct là phân số 0–1 (0.12 = 12%)';
+        if (typeof t.pct !== 'number' || !(t.pct >= 0 && t.pct <= 1) || !hasAtMost4Decimals(t.pct)) return 'mỗi bậc cần pct là phân số 0–1, tối đa 4 chữ số thập phân (0.12 = 12%)';
       }
       return null;
     },
@@ -548,6 +553,9 @@ export class SystemConfigService {
     }
     if (rule.integer && !Number.isInteger(value)) {
       throw new BadRequestException(`"${key}" phải là số nguyên — ${rule.note}. Giá trị vừa nhập: ${value}.`);
+    }
+    if (rule.note.startsWith('phân số') && !hasAtMost4Decimals(value)) {
+      throw new BadRequestException(`"${key}" tối đa 4 chữ số thập phân — ${rule.note}. Giá trị vừa nhập: ${value}.`);
     }
     if (value < rule.min || value > rule.max) {
       throw new BadRequestException(

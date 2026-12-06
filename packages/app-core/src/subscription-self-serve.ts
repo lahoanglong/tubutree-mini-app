@@ -1,3 +1,4 @@
+import { floorMoneyByRate } from '@tubutree/shared-types';
 import { fillTemplate } from './copy-template';
 import { RESCHEDULE_MAX_DAYS_AHEAD, type SubscriptionDTO, type SubscriptionFirstOrder } from './api/subscriptions';
 
@@ -133,7 +134,7 @@ export function subscriptionCycleView(
   s: Pick<SubscriptionDTO, 'unitPrice' | 'quantity' | 'effectiveDiscountPct' | 'cycleSubtotal' | 'cycleDiscount' | 'cycleGoods'>,
 ) {
   const subtotal = s.cycleSubtotal ?? s.unitPrice * s.quantity;
-  const discount = s.cycleDiscount ?? Math.floor(subtotal * s.effectiveDiscountPct);
+  const discount = s.cycleDiscount ?? floorMoneyByRate(subtotal, s.effectiveDiscountPct);
   const goods = s.cycleGoods ?? Math.max(0, subtotal - discount);
   return { subtotal, discount, goods, savePct: Math.round(s.effectiveDiscountPct * 100) };
 }
