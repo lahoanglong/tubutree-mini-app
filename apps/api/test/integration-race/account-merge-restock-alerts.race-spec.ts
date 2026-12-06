@@ -5,7 +5,6 @@ import { lockMergeRows, moveAccountRows } from '../../src/modules/auth/account-m
 import { RestockAlertsService } from '../../src/modules/restock-alerts/restock-alerts.service';
 import { SystemConfigService } from '../../src/modules/system-config/system-config.service';
 import { RestockAlertsDispatcher } from '../../src/modules/restock-alerts/restock-alerts.dispatcher';
-import type { RestockAlertsService } from '../../src/modules/restock-alerts/restock-alerts.service';
 import type { NotificationsService } from '../../src/modules/notifications/notifications.service';
 import { createUser, deleteItData, pinConfig, randCode, sleep, warmPool } from './helpers';
 
