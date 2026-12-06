@@ -243,7 +243,7 @@ export async function assertStaffCreatedCoupons(
 }
 
 /**
- * Nhân viên không bật lại mã/lô mà quản trị viên đã tắt: người sửa cuối (`updatedById`) là ADMIN thì chỉ ADMIN bật lại.
+ * Nhân viên không bật lại mã/lô mà quản trị viên đã tắt: người sửa cuối (`updatedById`) của mã đang tắt là ADMIN thì chỉ ADMIN ghi được mã đó.
  * Nhân viên tự tắt thì người sửa cuối là chính nhân viên nên vẫn tự bật được; `updatedById` rỗng giữ như trước.
  */
 export async function assertNotDisabledByAdmin(

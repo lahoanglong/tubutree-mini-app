@@ -1777,7 +1777,7 @@ export class DealerService {
           orderId: order.id,
           fromStatus: order.status,
           toStatus,
-          actorType: 'ADMIN',
+          actorType: dto.byStaff ? 'STAFF' : 'ADMIN',
           actorId: adminId,
           note: [
             `${dto.byStaff ? 'Kế toán' : 'Admin'} xác nhận đã nhận chuyển khoản (UNPAID → PAID)`,

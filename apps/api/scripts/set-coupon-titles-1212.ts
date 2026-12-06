@@ -1,6 +1,8 @@
 /**
  * Đổi "Tên hiển thị" (coupons.title) của TUBU1212 và XANH1212 khi hai mã kéo dài tới Tết (W485). Mặc định chỉ in kế hoạch (DRY-RUN), không ghi gì.
  *
+ * Tên có chữ "Tết" cần thêm --tet-end=YYYY-MM-DD. Gia hạn endAt của mã (lệnh chủ) TRƯỚC, không thì --apply bị từ chối.
+ *
  *   pnpm --filter @tubutree/api campaign:1212-titles -- --preset=tet            # xem kế hoạch với mẫu "Ưu đãi kéo dài đến Tết"
  *   pnpm --filter @tubutree/api campaign:1212-titles -- --preset=clear          # xem kế hoạch bỏ tên (phiếu chỉ còn dòng tự sinh)
  *   pnpm --filter @tubutree/api campaign:1212-titles -- --title=TUBU1212="..." --title=XANH1212="..."
@@ -10,7 +12,7 @@
  * Cập nhật có điều kiện: chỉ ghi khi tên hiện tại vẫn đúng như lúc đọc (admin vừa sửa tay giữa chừng thì để nguyên, in cảnh báo). Chạy lại an toàn.
  */
 import { PrismaClient } from '@prisma/client';
-import { COUPON_TITLE_PRESETS, planCouponTitles, type CouponTitleWant } from '../src/modules/bundles/coupon-title-plan';
+import { COUPON_TITLE_PRESETS, planCouponTitles, tetTitleProblems, type CouponTitleWant } from '../src/modules/bundles/coupon-title-plan';
 
 const prisma = new PrismaClient();
 const arg = (name: string): string | undefined => process.argv.find((a) => a.startsWith(`--${name}=`))?.slice(name.length + 3);
@@ -64,7 +66,8 @@ async function main() {
     process.exitCode = 2;
     return;
   }
-  const rows = await prisma.coupon.findMany({ where: { code: { in: Object.keys(want) } }, select: { id: true, code: true, title: true, scope: true, isActive: true } });
+  const rows = await prisma.coupon.findMany({ where: { code: { in: Object.keys(want) } }, select: { id: true, code: true, title: true, scope: true, isActive: true, endAt: true } });
+  for (const r of rows) console.log(`  ${r.code}: hạn (endAt) ${r.endAt.toISOString()}`);
   const plan = planCouponTitles(rows, want);
   for (const p of plan) {
     if (p.status === 'missing') console.log(`✗ ${p.code}: không có mã này trong DB`);
@@ -72,6 +75,13 @@ async function main() {
     else console.log(`→ ${p.code}: ${JSON.stringify(p.from)}  =>  ${JSON.stringify(p.to)}`);
   }
   const changes = plan.filter((p): p is Extract<(typeof plan)[number], { status: 'change' }> => p.status === 'change');
+  const problems = tetTitleProblems(rows, want, arg('tet-end'));
+  for (const p of problems) console.log(`✗ ${p}`);
+  if (apply && problems.length > 0) {
+    console.error('Chưa ghi gì.');
+    process.exitCode = 2;
+    return;
+  }
   if (!apply) {
     console.log(`\nDRY-RUN: chưa ghi gì (${changes.length} mã sẽ đổi). Thêm --apply --confirm-db=${db} để ghi.`);
     return;

@@ -441,6 +441,7 @@ export class PayrollService {
   }
 
   async finalize(staffId: string, year: number, month: number) {
+    await this.assertStaffMember(staffId, true);
     return this.withMonthLock(staffId, year, month, async (tx) => {
       await this.assertNoOpenSessions(tx, staffId, year, month);
       await this.recomputeMonthIn(tx, staffId, year, month);
@@ -462,6 +463,7 @@ export class PayrollService {
     adminId: string,
   ) {
     if (!proofImageUrl) throw new BadRequestException('Cần ảnh xác nhận đã chuyển khoản.');
+    await this.assertStaffMember(staffId, true);
     // Tính lại TRƯỚC khi đóng băng: tháng OPEN có thể vừa nhận thêm phiên chấm công vài phút
     // trước. Đóng băng số cũ là phần công đó không bao giờ được trả (PAID chặn recompute vĩnh
     // viễn). recomputeMonthIn tự bỏ qua tháng đã FINALIZED nên gọi luôn là an toàn.
@@ -496,6 +498,7 @@ export class PayrollService {
    * không còn cách nào sửa trong app.
    */
   async reopen(staffId: string, year: number, month: number, adminId: string) {
+    await this.assertStaffMember(staffId, true);
     // Xoá luôn dấu vết ĐÃ TRẢ. Mở lại một tháng PAID rồi sửa giờ sẽ làm `net` đổi, trong khi
     // paidAt/paidBy/proofImageUrl vẫn là của lần chuyển khoản CŨ — sổ sách nói "đã chuyển X đồng
     // lúc T, ảnh chứng từ Y" cho một số tiền không còn là X, và màn "Lương của tôi" vẫn hiện ảnh

@@ -40,3 +40,17 @@ export function planCouponTitles(rows: readonly CouponTitleRow[], want: CouponTi
     return from === to ? { code, status: 'same', title: from } : { code, status: 'change', from, to };
   });
 }
+
+/**
+ * Tên hứa "Tết" nằm cạnh dòng hạn tự sinh của phiếu: mã hết hạn trước ngày đó thì khách đọc lời hứa sai. Trả danh sách lỗi (rỗng = được ghi).
+ * `tetEnd` dạng YYYY-MM-DD, mã phải còn hạn tới ngày đó (giờ VN).
+ */
+export function tetTitleProblems(rows: readonly (CouponTitleRow & { endAt: Date })[], want: CouponTitleWant, tetEnd: string | undefined): string[] {
+  const codes = Object.keys(want).filter((c) => /tết/i.test((want[c] ?? '').normalize('NFC')));
+  if (codes.length === 0) return [];
+  const end = /^\d{4}-\d{2}-\d{2}$/.test(tetEnd ?? '') ? new Date(`${tetEnd}T00:00:00+07:00`) : null;
+  if (!end || Number.isNaN(end.getTime())) return ['Tên có chữ "Tết": phải thêm --tet-end=YYYY-MM-DD (ngày cuối mã còn dùng được).'];
+  return rows
+    .filter((r) => codes.includes(r.code) && r.endAt < end)
+    .map((r) => `${r.code} hết hạn ${r.endAt.toISOString()}, trước ${tetEnd}: gia hạn mã trước rồi mới đổi tên.`);
+}
