@@ -888,7 +888,7 @@ export class LoyaltyService {
     };
   }
 
-  /** Coupon khả dụng cho user: PUBLIC + đúng hạng + mã CLAIM đã nhận, còn hạn, chưa hết lượt cá nhân. */
+  /** Coupon khả dụng cho user: PUBLIC + đúng hạng + mã CLAIM đã nhận, còn hạn, chưa hết lượt cá nhân, chưa hết tổng lượt của mã. */
   async getAvailableCoupons(userId: string, known: { user?: User; hasPriorOrder?: boolean } = {}) {
     const user = known.user ?? (await this.prisma.user.findUniqueOrThrow({ where: { id: userId } }));
     const now = new Date();
@@ -928,13 +928,18 @@ export class LoyaltyService {
     // Mã đã tắt và mã công khai giới hạn theo người (với tài khoản khách) cũng bị validateAndCompute từ chối.
     // Mã chỉ khách mới bị từ chối khi khách đã có đơn chưa huỷ: ẩn luôn khỏi ví.
     const claimIds = coupons.filter((c) => c.scope === 'CLAIM').map((c) => c.id);
-    const [claims, priorOrder, grouped] = await Promise.all([
+    // Mã đặt trần tổng lượt: đếm lượt dùng của MỌI khách trên couponRedemption, đúng nguồn CouponsService.previewMany.
+    const limitedIds = coupons.filter((c) => c.usageLimit != null).map((c) => c.id);
+    const [claims, priorOrder, grouped, groupedAll] = await Promise.all([
       claimIds.length
         ? this.prisma.couponClaim.findMany({ where: { userId, couponId: { in: claimIds } }, select: { couponId: true } })
         : [],
       coupons.some((c) => c.newCustomerOnly) ? (known.hasPriorOrder ?? hasPriorOrder(this.prisma, userId)) : false,
       coupons.length
         ? this.prisma.couponRedemption.groupBy({ by: ['couponId'], where: { userId, couponId: { in: coupons.map((c) => c.id) } }, _count: { _all: true } })
+        : [],
+      limitedIds.length
+        ? this.prisma.couponRedemption.groupBy({ by: ['couponId'], where: { couponId: { in: limitedIds } }, _count: { _all: true } })
         : [],
     ]);
     const eligibleUser = { ...user, claimedCouponIds: new Set(claims.map((c) => c.couponId)) };
@@ -948,6 +953,7 @@ export class LoyaltyService {
     );
 
     const usedMap = new Map(grouped.map((g) => [g.couponId, g._count._all]));
+    const totalUsedMap = new Map(groupedAll.map((g) => [g.couponId, g._count._all]));
     // Mã chỉ áp cho vài sản phẩm (mã mua chung): trả kèm sản phẩm áp dụng để trang sản phẩm/giỏ chỉ mời dùng đúng chỗ.
     const scopedIds = [...new Set(filtered.flatMap((c) => couponProductIds(c.applyTo) ?? []))];
     const productNames = scopedIds.length
@@ -965,6 +971,9 @@ export class LoyaltyService {
       // perUserLimit <= 0 = không giới hạn (nhất quán với coupons.service.ts validateAndCompute
       // và redeem()) — thiếu guard này trước đây ẩn vĩnh viễn coupon perUserLimit=0 khỏi danh sách.
       if (c.perUserLimit > 0 && used >= c.perUserLimit) continue;
+      // Cùng luật với coupons.service (assertUsageLimit): chỉ null là không trần; usageLimit 0 = hết lượt ngay, validate/previewMany từ chối nên ẩn khỏi ví.
+      const cap = c.usageLimit;
+      if (cap != null && (totalUsedMap.get(c.id) ?? 0) >= cap) continue;
       result.push({
         code: c.code,
         type: c.type,

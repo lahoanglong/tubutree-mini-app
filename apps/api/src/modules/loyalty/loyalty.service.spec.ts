@@ -152,6 +152,44 @@ describe('LoyaltyService.getAvailableCoupons', () => {
   });
 });
 
+describe('LoyaltyService.getAvailableCoupons: tổng lượt dùng của mã (usageLimit)', () => {
+  type Row = { couponId: string; _count: { _all: number } };
+  /** groupBy giả phân biệt hai lượt đếm: theo khách (có userId) và tổng mọi khách (không userId, như coupons.service). */
+  function setup(coupons: ReturnType<typeof coupon>[], totals: Record<string, number>) {
+    const groupBy = jest.fn(async ({ where }: { where: { userId?: string; couponId: { in: string[] } } }): Promise<Row[]> =>
+      where.userId ? [] : where.couponId.in.filter((id) => id in totals).map((id) => ({ couponId: id, _count: { _all: totals[id] } })),
+    );
+    const prisma = {
+      user: { findUniqueOrThrow: jest.fn().mockResolvedValue({ id: 'me', tierId: null, zaloId: 'z-me', phone: null }) },
+      $queryRaw: jest.fn().mockResolvedValue(coupons.map((c) => ({ id: c.id }))),
+      coupon: { findMany: jest.fn().mockResolvedValue(coupons) },
+      couponRedemption: { groupBy },
+    } as unknown as PrismaService;
+    return { svc: new LoyaltyService(prisma, makeConfig()), groupBy };
+  }
+  const limited = (code: string, usageLimit: number | null) => ({ ...coupon(code, 'PUBLIC', null), usageLimit });
+
+  it('usageLimit 2 đã dùng 2 → vắng; usageLimit 2 đã dùng 1, không giới hạn (null), mã không đặt trần → vẫn hiện; usageLimit 0 → vắng (như coupons.service: 0 >= 0 là hết lượt)', async () => {
+    const { svc } = setup(
+      [limited('FULL', 2), limited('HALF', 2), limited('NULL', null), limited('ZERO', 0), coupon('PLAIN', 'PUBLIC', null)],
+      { FULL: 2, HALF: 1, NULL: 99, ZERO: 99 },
+    );
+    expect((await svc.getAvailableCoupons('me')).map((c) => c.code).sort()).toEqual(['HALF', 'NULL', 'PLAIN']);
+  });
+
+  it('đếm theo lượt dùng của MỌI khách (cùng nguồn couponRedemption với coupons.service), chỉ cho mã có trần', async () => {
+    const { svc, groupBy } = setup([limited('FULL', 2), limited('NULL', null), coupon('PLAIN', 'PUBLIC', null)], { FULL: 2 });
+    await svc.getAvailableCoupons('me');
+    expect(groupBy).toHaveBeenCalledWith({ by: ['couponId'], where: { couponId: { in: ['FULL'] } }, _count: { _all: true } });
+  });
+
+  it('không mã nào có trần → không đếm tổng thêm lần nào (chỉ lượt đếm theo khách)', async () => {
+    const { svc, groupBy } = setup([limited('NULL', null), coupon('PLAIN', 'PUBLIC', null)], {});
+    await svc.getAvailableCoupons('me');
+    expect(groupBy).toHaveBeenCalledTimes(1);
+  });
+});
+
 describe('LoyaltyService.getAvailableCoupons: tên hiển thị', () => {
   it('mã có title thì trả title; mã không có trả null (ví vẽ tên admin đặt)', async () => {
     const coupons = [{ ...coupon('A', 'PUBLIC', null), title: 'Mừng bạn mới' }, { ...coupon('B', 'PUBLIC', null), title: null }];
@@ -1941,6 +1979,15 @@ describe('LoyaltyService.getNewCustomerOffer', () => {
 
   it('khách mới nhưng chưa có voucher (cron chưa chạy, đã dùng hay hết hạn) → welcomeVoucher null, vẫn là khách mới', async () => {
     const { svc } = setup({ priorOrder: false, coupons: [coupon('PUB', 'PUBLIC', null)] });
+    expect(await svc.getNewCustomerOffer('me')).toEqual({ isNewCustomer: true, welcomeVoucher: null });
+  });
+
+  it('voucher chào mừng đã hết tổng lượt (usageLimit đã dùng đủ) → welcomeVoucher null, vẫn là khách mới', async () => {
+    const full = { ...welcome, usageLimit: 1 } as unknown as ReturnType<typeof coupon>;
+    const { svc, prisma } = setup({ priorOrder: false, coupons: [full] });
+    (prisma.couponRedemption.groupBy as jest.Mock).mockImplementation(async ({ where }: { where: { userId?: string } }) =>
+      where.userId ? [] : [{ couponId: full.id, _count: { _all: 1 } }],
+    );
     expect(await svc.getNewCustomerOffer('me')).toEqual({ isNewCustomer: true, welcomeVoucher: null });
   });
 
