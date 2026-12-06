@@ -248,13 +248,14 @@ export class AdminCouponBatchService {
     if (actor.staff) {
       const rows = await this.prisma.coupon.findMany({
         where: { batch },
-        distinct: ['createdById', 'updatedById', 'type', 'value', 'maxDiscount', 'usageLimit'],
-        select: { createdById: true, updatedById: true, type: true, value: true, maxDiscount: true, usageLimit: true },
+        distinct: ['createdById', 'updatedById', 'isActive', 'type', 'value', 'maxDiscount', 'usageLimit'],
+        select: { createdById: true, updatedById: true, isActive: true, type: true, value: true, maxDiscount: true, usageLimit: true },
       });
       if (rows.length === 0) throw new NotFoundException('Không tìm thấy lô mã.');
       await assertStaffCreatedCoupons(this.prisma, rows.map((r) => r.createdById));
+      // Cả lệnh tắt: tắt lại mã đã tắt sẽ đè `updatedById` rồi lượt bật sau sẽ lọt.
+      await assertNotDisabledByAdmin(this.prisma, rows.filter((r) => !r.isActive).map((r) => r.updatedById), 'lô');
       if (isActive) {
-        await assertNotDisabledByAdmin(this.prisma, rows.map((r) => r.updatedById), 'lô');
         const caps = await loadStaffCouponCaps(this.config);
         for (const r of rows) assertStaffCouponCaps(r, caps);
       }

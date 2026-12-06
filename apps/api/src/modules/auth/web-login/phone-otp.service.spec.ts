@@ -209,9 +209,9 @@ describe('PhoneOtpService.verify', () => {
     await expect(svc.verify(PHONE, lastCode(), OWNER)).rejects.toMatchObject({ response: { code: 'PHONE_OTP_EXPIRED' } });
   });
 
-  it('khác trình duyệt hoặc thiếu cookie: PHONE_OTP_OTHER_BROWSER, không so mã, không trừ lượt', async () => {
+  it('mã khoá theo (số, trình duyệt): cookie khác thì không thấy mã (PHONE_OTP_EXPIRED), thiếu cookie PHONE_OTP_OTHER_BROWSER; không trừ lượt', async () => {
     const { svc, lastCode } = await issued();
-    await expect(svc.verify(PHONE, lastCode(), ATTACKER)).rejects.toMatchObject({ response: { code: 'PHONE_OTP_OTHER_BROWSER' } });
+    await expect(svc.verify(PHONE, lastCode(), ATTACKER)).rejects.toMatchObject({ response: { code: 'PHONE_OTP_EXPIRED' } });
     await expect(svc.verify(PHONE, lastCode(), undefined)).rejects.toMatchObject({ response: { code: 'PHONE_OTP_OTHER_BROWSER' } });
     expect(await svc.verify(PHONE, lastCode(), OWNER)).toBe(PHONE);
   });

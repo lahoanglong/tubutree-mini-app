@@ -385,9 +385,17 @@ describe('AdminCouponBatchService — nhân viên Marketing (D1-05)', () => {
       expect(updateMany(prisma)).toHaveBeenCalled();
     });
 
-    it('nhân viên TẮT lô mà ADMIN từng sửa: vẫn được (chỉ chặn chiều bật lại)', async () => {
+    it('lách 2 bước: nhân viên "tắt" lại lô ADMIN đã tắt để ghi đè người sửa cuối: 403, không ghi', async () => {
       const { svc, prisma, findMany } = make();
-      findMany.mockResolvedValueOnce([batchRow({ updatedById: 'a1' })]);
+      findMany.mockResolvedValueOnce([batchRow({ isActive: false, updatedById: 'a1' })]);
+      usersById(prisma, { s2: 'STAFF', a1: 'ADMIN' });
+      await expect(svc.setActive('shopee', false, staff)).rejects.toBeInstanceOf(ForbiddenException);
+      expect(updateMany(prisma)).not.toHaveBeenCalled();
+    });
+
+    it('nhân viên TẮT lô đang bật mà ADMIN từng sửa: vẫn được', async () => {
+      const { svc, prisma, findMany } = make();
+      findMany.mockResolvedValueOnce([batchRow({ isActive: true, updatedById: 'a1' })]);
       usersById(prisma, { s2: 'STAFF', a1: 'ADMIN' });
       await svc.setActive('shopee', false, staff);
       expect(updateMany(prisma)).toHaveBeenCalled();

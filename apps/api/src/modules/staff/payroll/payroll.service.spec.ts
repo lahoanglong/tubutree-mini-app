@@ -859,3 +859,15 @@ describe('PayrollService — xem/tính lại lương của admin chỉ cho nhân
   });
 });
 
+
+describe('PayrollService — chốt/đã chi/mở lại chỉ cho nhân viên (R10-FIX)', () => {
+  it.each([
+    ['finalize', (s: ReturnType<typeof mk>) => s.finalize('x1', 2026, 12)],
+    ['markPaid', (s: ReturnType<typeof mk>) => s.markPaid('x1', 2026, 12, 'https://x/p.jpg', undefined, 'a1')],
+    ['reopen', (s: ReturnType<typeof mk>) => s.reopen('x1', 2026, 12, 'a1')],
+  ])('%s với id của khách: 400, không mở giao dịch', async (_n, run) => {
+    const prisma = makePrisma({ user: { findMany: jest.fn(), findUnique: jest.fn().mockResolvedValue({ role: 'CUSTOMER', staffProfile: null }) } });
+    await expect(run(mk(prisma))).rejects.toBeInstanceOf(BadRequestException);
+    expect((prisma as unknown as { $transaction: jest.Mock }).$transaction).not.toHaveBeenCalled();
+  });
+});

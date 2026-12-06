@@ -294,7 +294,7 @@ test.describe('Chi tiết đơn — yêu cầu thu rác gắn kèm', () => {
     await page.goto('/order/TUBU-PK-2');
     await expect(page.getByText('Đã xác nhận').first()).toBeVisible({ timeout: 15_000 });
     await expect.poll(() => api.callsTo('GET', '/waste/requests/by-order/:orderId').length).toBeGreaterThan(0);
-    await expect(page.getByText(/Yêu cầu thu rác/)).toHaveCount(0);
+    await expect(page.getByText(/Yêu cầu thu đồ tái chế/)).toHaveCount(0);
     await expect(page.getByText(/Không tìm thấy mã/)).toHaveCount(0);
   });
 });

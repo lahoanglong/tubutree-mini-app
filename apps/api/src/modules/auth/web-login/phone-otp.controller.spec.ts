@@ -91,7 +91,7 @@ describe('POST /auth/phone-otp/request + verify — cờ bật', () => {
     const right = sender.sent[0]!.code;
     const wrong = right === '000000' ? '111111' : '000000';
     await expect(c.verifyPhoneOtp({ phone: PHONE, code: wrong }, req({ ...WEB, cookie: `${EMAIL_OTP_BINDING_COOKIE}=${binding}` }), makeRes().res)).rejects.toMatchObject({ response: { code: 'PHONE_OTP_WRONG' } });
-    await expect(c.verifyPhoneOtp({ phone: PHONE, code: right }, req({ ...WEB, cookie: `${EMAIL_OTP_BINDING_COOKIE}=${newEmailOtpBinding()}` }), makeRes().res)).rejects.toMatchObject({ response: { code: 'PHONE_OTP_OTHER_BROWSER' } });
+    await expect(c.verifyPhoneOtp({ phone: PHONE, code: right }, req({ ...WEB, cookie: `${EMAIL_OTP_BINDING_COOKIE}=${newEmailOtpBinding()}` }), makeRes().res)).rejects.toMatchObject({ response: { code: 'PHONE_OTP_EXPIRED' } });
     expect(auth.loginWithVerifiedPhone).not.toHaveBeenCalled();
   });
 });

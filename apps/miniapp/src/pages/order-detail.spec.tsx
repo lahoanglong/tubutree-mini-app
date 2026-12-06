@@ -969,7 +969,7 @@ describe('OrderDetailPage — dòng yêu cầu thu rác (§12.2)', () => {
     renderPage();
     await screen.findByText('TT001');
     expect(mocks.getWasteRequestByOrder).not.toHaveBeenCalled();
-    expect(screen.queryByText(/Yêu cầu thu rác/)).toBeNull();
+    expect(screen.queryByText(/Yêu cầu thu đồ tái chế/)).toBeNull();
   });
   it('đơn thu kèm → dòng "Yêu cầu thu đồ tái chế TR-…" dẫn tới trang theo dõi', async () => {
     mocks.fetchOrder.mockResolvedValue({ ...ORDER, hasRecyclingPickup: true, recyclingNote: 'TR-PICK1: 12 thùng' });
@@ -985,7 +985,7 @@ describe('OrderDetailPage — dòng yêu cầu thu rác (§12.2)', () => {
     renderPage();
     await screen.findByText('TT001');
     await waitFor(() => expect(mocks.getWasteRequestByOrder).toHaveBeenCalled());
-    expect(screen.queryByText(/Yêu cầu thu rác/)).toBeNull();
+    expect(screen.queryByText(/Yêu cầu thu đồ tái chế/)).toBeNull();
   });
   it('không còn khối thu gom cũ; mã vận đơn Gomdon vẫn hiện như mọi đơn', async () => {
     mocks.fetchOrder.mockResolvedValue({ ...ORDER, hasRecyclingPickup: true, gomdonStatus: '3', recyclingNote: 'x', shippingCode: 'BE123456', shippingPartner: 'BestExpress' });

@@ -119,6 +119,8 @@ function makeSim(rows: Row[], opts: { outOfStock?: boolean; retryDays?: number }
       findFirst: jest.fn(async (args: { where: { subscriptionId: string; createdAt: { gte: Date } } }) =>
         orders.find((o) => o.subscriptionId === args.where.subscriptionId && o.createdAt >= args.where.createdAt.gte) ?? null,
       ),
+      // Đếm bậc giảm đọc đơn kỳ gần đây; ca ở đây không kiểm bậc.
+      findMany: jest.fn().mockResolvedValue([]),
     },
     $transaction: jest.fn((cb: (tx: unknown) => unknown) => cb(prisma)),
   } as unknown as PrismaService;

@@ -406,7 +406,7 @@ const EXPECTED: Record<string, Access> = {
   'GET /admin/variations/lookup': [MARKETING],
   'GET /admin/waste/gift-redemptions': STAFF,
   'POST /admin/waste/gift-redemptions/:id/cancel': ADMIN_ONLY,
-  'POST /admin/waste/gift-redemptions/:id/fulfil': [KHO],
+  'POST /admin/waste/gift-redemptions/:id/fulfil': STAFF,
   'GET /admin/waste/gifts': ADMIN_ONLY,
   'PATCH /admin/waste/gifts/:id': ADMIN_ONLY,
   'POST /admin/waste/gifts': ADMIN_ONLY,

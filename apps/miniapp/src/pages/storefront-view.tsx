@@ -174,7 +174,7 @@ function StorefrontShop({ sf }: { sf: Storefront }) {
       ) : !configSettled && !waitedOut ? (
         // Chưa biết gian hàng có thuộc khu không: giữ khung chờ, đừng vẽ giao diện thường rồi đổi sang lưới chợ trước mắt khách. Cấu hình lỗi thì hết chờ, về giao diện thường.
         <Box mt={3} px={4} data-zone-pending="">
-          <Skeleton style={{ height: 240, borderRadius: 'var(--radius-control)' }} />
+          <Skeleton style={{ aspectRatio: '3 / 2', borderRadius: 'var(--radius-control)' }} />
         </Box>
       ) : isZone ? (
         <div data-zone-body="" style={{ paddingTop: 'var(--space-inset-card)' }}>

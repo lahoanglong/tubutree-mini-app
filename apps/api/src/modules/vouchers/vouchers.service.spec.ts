@@ -4,7 +4,7 @@ import type { SystemConfigService } from '../system-config/system-config.service
 import type { NotificationsService } from '../notifications/notifications.service';
 import { REAL_USER_WHERE } from '../../common/real-user';
 import { priorOrderWhere } from '../../common/first-order';
-import { startOfVnMonth } from '../../common/vn-time';
+import { endOfVnDayAfterDays, startOfVnMonth } from '../../common/vn-time';
 import { runExclusive } from '../../common/cron-leader/run-exclusive';
 import { holdsLease } from '../../common/cron-leader/run-exclusive.fixtures';
 
@@ -988,6 +988,20 @@ describe('VouchersService.grantWelcomeNow', () => {
     return { svc: new VouchersService(prisma, makeConfig(config), notify), findFirst, create, notify };
   }
 
+  it.each([
+    ['sáng giờ VN (06:00)', '2026-12-05T23:00:00.000Z', '2027-01-05T16:59:59.999Z'],
+    ['tối giờ VN (23:30)', '2026-12-06T16:30:00.000Z', '2027-01-05T16:59:59.999Z'],
+  ])('cấp lúc %s: hạn tới 23:59:59 giờ VN của ngày thứ 30', async (_n, now, endAt) => {
+    jest.useFakeTimers({ doNotFake: ['setImmediate', 'nextTick', 'queueMicrotask'] }).setSystemTime(new Date(now));
+    try {
+      const { svc, create } = setup(true);
+      await svc.grantWelcomeNow('u1');
+      expect(create.mock.calls[0][0].data.endAt.toISOString()).toBe(endAt);
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
   it('user đủ điều kiện → cấp đúng mã WELCOME-<userId> với giá trị/đơn tối thiểu đọc từ cấu hình, hạn 30 ngày', async () => {
     const { svc, create, notify } = setup(true, { 'voucher.welcome_amount': 25000, 'voucher.welcome_min_order': 150000 });
 
@@ -996,7 +1010,7 @@ describe('VouchersService.grantWelcomeNow', () => {
     const data = create.mock.calls[0][0].data;
     expect(data).toMatchObject({ code: 'WELCOME-U1', type: 'AMOUNT', value: 25000, minOrder: 150000, usageLimit: 1, perUserLimit: 1 });
     expect(data.scopeMeta).toEqual({ userId: 'u1', reason: 'WELCOME' });
-    expect(Math.round((data.endAt.getTime() - data.startAt.getTime()) / 864e5)).toBe(30);
+    expect(data.endAt).toEqual(endOfVnDayAfterDays(data.startAt, 30));
     expect(notify.notify).toHaveBeenCalledWith('u1', 'WELCOME_VOUCHER', expect.objectContaining({ value: '25.000' }));
   });
 

@@ -32,7 +32,6 @@ import type {
 } from '@tubutree/shared-types';
 import { CurrentUser } from '../../../common/decorators/current-user.decorator';
 import { OptionalNotNull } from '../../../common/decorators/optional-not-null.decorator';
-import { AllowStaff } from '../../../common/staff-permissions';
 import { Roles } from '../../../common/decorators/roles.decorator';
 import { WasteAdminGiftsService } from './waste-admin-gifts.service';
 import { WasteGiftRedemptionsService } from './waste-gift-redemptions.service';
@@ -272,9 +271,7 @@ export class WasteAdminGiftsController {
 
   @Post('gift-redemptions/:id/fulfil')
   @HttpCode(200)
-  // Đổi quà là việc kho phát: ADMIN, hoặc nhân viên nhóm KHO. `@Roles` có STAFF sẽ cho mọi nhóm vào (RolesGuard cho qua theo vai trò trước khi xét nhóm).
-  @Roles('ADMIN')
-  @AllowStaff('KHO')
+  @Roles('ADMIN', 'STAFF')
   @Throttle({ default: { ttl: 60_000, limit: 30 } })
   fulfil(@CurrentUser('sub') userId: string, @Param('id') id: string, @Body() body: GiftFulfilByIdDto) {
     return this.redemptions.fulfilById(userId, id, body);
