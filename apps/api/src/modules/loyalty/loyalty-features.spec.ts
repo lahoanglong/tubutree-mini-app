@@ -5,6 +5,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { endOfVnDayAfterDays } from '../../common/vn-time';
+import { GIFT_CANCEL_CUSTOMER_TEXT } from '../waste-exchange/catalog/gift-cancel-text';
 import { Prisma } from '@prisma/client';
 import { LoyaltyService, DEFAULT_CHECKIN_POINTS } from './loyalty.service';
 import { REAL_USER_REQUIRED_MSG } from '../../common/real-user';
@@ -516,7 +517,7 @@ describe('LoyaltyService — tính năng CNV Loyalty Parity', () => {
       expect(rows[0]).toEqual({ id: 'r1', giftId: 'g1', giftKind: 'GIFT', giftName: 'Túi vải Tubu', pointsCost: 30_000, status: 'READY', code: 'QG-ABCDEFGH', claimExpiresAt: '2026-12-16T00:00:00.000Z', claimPoint: WAREHOUSE, fulfilledAt: null, cancelledAt: null, cancelReason: null, refundedPoints: null, couponCode: null, couponEndAt: null, couponUsed: false, createdAt: '2026-10-17T00:00:00.000Z' });
       expect(rows[1]).toMatchObject({ id: 'r2', status: 'FULFILLED', code: null, claimPoint: null, couponCode: 'REWARD-FRESHIP-ABCDEFGH', couponEndAt: '2026-11-16T00:00:00.000Z', couponUsed: false, fulfilledAt: '2026-10-16T00:00:00.000Z' });
       expect(rows[2]).toMatchObject({ id: 'r3', status: 'FULFILLED', code: null, claimPoint: null, fulfilledAt: '2026-10-15T00:00:00.000Z' });
-      expect(rows[3]).toMatchObject({ id: 'r4', status: 'CANCELLED', code: null, claimPoint: null, cancelledAt: '2026-10-14T00:00:00.000Z', cancelReason: 'Hết hàng', refundedPoints: 0 });
+      expect(rows[3]).toMatchObject({ id: 'r4', status: 'CANCELLED', code: null, claimPoint: null, cancelledAt: '2026-10-14T00:00:00.000Z', cancelReason: GIFT_CANCEL_CUSTOMER_TEXT, refundedPoints: 0 });
     });
 
     it('getMyRedemptions: coupon đã bị dọn (cron xoá coupon) → couponCode null, không lỗi', async () => {
