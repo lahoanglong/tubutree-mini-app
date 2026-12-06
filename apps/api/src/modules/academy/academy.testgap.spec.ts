@@ -108,7 +108,7 @@ function makeFakePrisma(state: { db: Db }) {
   };
   const progressExists = (userId: unknown, lessonId: unknown) => state.db.progress.some((r) => r.userId === userId && r.lessonId === lessonId);
 
-  return {
+  const fake: Record<string, unknown> = {
     course: {
       findMany: async ({ where, orderBy, include }: Args) =>
         sortRows(state.db.courses.filter((c) => matches(c, where)), orderBy).map((c) => shape(c, include)),
@@ -134,6 +134,13 @@ function makeFakePrisma(state: { db: Db }) {
       },
     },
     lesson: {
+      findUnique: async ({ where }: Args) => {
+        const l = state.db.lessons.find((r) => r.id === where.id);
+        if (!l) return null;
+        const c = state.db.courses.find((r) => r.id === l.courseId);
+        return { ...l, course: c ? { id: c.id, isPublished: c.isPublished } : null };
+      },
+      findMany: async ({ where }: Args) => state.db.lessons.filter((l) => l.courseId === where.courseId).map((l) => ({ id: l.id })),
       create: async ({ data }: Args) => {
         if (!state.db.courses.some((c) => c.id === data.courseId)) failWith('P2003');
         const row: Row = { id: nextId('lesson'), ...data, createdAt: stamp() };
@@ -152,6 +159,12 @@ function makeFakePrisma(state: { db: Db }) {
       },
     },
     userLessonProgress: {
+      deleteMany: async ({ where }: Args) => {
+        const ids = (where.lessonId as { in?: string[] } | string).hasOwnProperty('in') ? ((where.lessonId as { in: string[] }).in) : [where.lessonId as string];
+        const before = state.db.progress.length;
+        state.db.progress = state.db.progress.filter((r) => !ids.includes(r.lessonId as string));
+        return { count: before - state.db.progress.length };
+      },
       findMany: async ({ where, select }: Args) => state.db.progress.filter((r) => matches(r, where)).map((r) => pick(r, select)),
       create: async ({ data }: Args) => {
         if (progressExists(data.userId, data.lessonId)) failWith('P2002');
@@ -172,6 +185,9 @@ function makeFakePrisma(state: { db: Db }) {
       },
     },
   };
+  // Giao dịch giả: chạy callback với chính DB giả (không rollback; ca cần rollback kiểm bằng thứ tự lỗi trước khi ghi).
+  fake.$transaction = async (cb: (tx: unknown) => unknown) => cb(fake);
+  return fake;
 }
 
 @Injectable()
@@ -496,10 +512,49 @@ describe('Academy qua HTTP (guard, pipe, filter thật; DB giả trong bộ nh�
     });
   });
 
-  // Hành vi cần có nhưng mã hiện tại KHÔNG làm; không ghim hành vi sai bằng ca xanh. Khi sửa mã, đổi từng todo thành ca thật.
-  describe('hành vi cần có, hiện đang SAI (lỗi thật, ghi todo)', () => {
-    it.todo('completeLesson với id bài không tồn tại: trả 404 và KHÔNG ghi dòng tiến độ (hiện chỉ upsert; bảng user_lesson_progress không có khoá ngoại tới lessons nên không ra 500 mà lặng lẽ ghi dòng mồ côi)');
-    it.todo('completeLesson cho bài thuộc khoá CHƯA ĐĂNG khi người gọi không phải quản trị: trả 404 như getCourse và không ghi tiến độ (hiện vẫn đánh dấu được)');
-    it.todo('xoá bài hoặc xoá khoá nên dọn dòng user_lesson_progress của bài đó (hiện bảng không có khoá ngoại/cascade nên dòng mồ côi nằm lại mãi; số liệu khoá vẫn đúng vì chỉ đếm bài còn tồn tại)');
+  describe('R11 T-ACADEMY-FIX: tiến độ chỉ ghi cho bài có thật của khoá đã đăng; xoá dọn tiến độ', () => {
+    it('completeLesson với id bài không tồn tại: 404 và KHÔNG ghi dòng tiến độ', async () => {
+      const before = snap();
+      const res = await complete(learner('u1'), 'KHONG-CO');
+      expect(res.status).toBe(404);
+      expect(snap()).toBe(before);
+    });
+
+    it('completeLesson bài của khoá CHƯA ĐĂNG: 404 như getCourse, không ghi tiến độ', async () => {
+      const before = snap();
+      const res = await complete(learner('u1'), 'LD');
+      expect(res.status).toBe(404);
+      expect(snap()).toBe(before);
+    });
+
+    it('bài của khoá đã đăng vẫn đánh dấu được, chạy hai lần chỉ một dòng', async () => {
+      expect((await complete(learner('u1'), 'L1')).body).toEqual({ ok: true });
+      expect((await complete(learner('u1'), 'L1')).body).toEqual({ ok: true });
+      expect(state.db.progress.filter((r) => r.lessonId === 'L1')).toHaveLength(1);
+    });
+
+    it('xoá bài: dọn dòng tiến độ của đúng bài đó (mọi người dùng), tiến độ bài khác giữ nguyên', async () => {
+      await complete(learner('u1'), 'L1');
+      await complete(learner('u2'), 'L1');
+      await complete(learner('u1'), 'L2');
+      expect((await call(ADMIN, 'DELETE', '/admin/academy/lessons/L1')).status).toBeLessThan(300);
+      expect(state.db.progress.map((r) => [r.userId, r.lessonId])).toEqual([['u1', 'L2']]);
+    });
+
+    it('xoá khoá: dọn dòng tiến độ của mọi bài trong khoá, khoá khác giữ nguyên', async () => {
+      await complete(learner('u1'), 'L1');
+      await complete(learner('u1'), 'L3');
+      await complete(learner('u1'), 'L4');
+      expect((await call(ADMIN, 'DELETE', '/admin/academy/courses/C1')).status).toBeLessThan(300);
+      expect(state.db.progress.map((r) => [r.userId, r.lessonId])).toEqual([['u1', 'L4']]);
+    });
+
+    it('xoá bài/khoá không tồn tại: 404 và không đụng tiến độ nào', async () => {
+      await complete(learner('u1'), 'L1');
+      const before = snap();
+      expect((await call(ADMIN, 'DELETE', '/admin/academy/lessons/KHONG-CO')).status).toBe(404);
+      expect((await call(ADMIN, 'DELETE', '/admin/academy/courses/KHONG-CO')).status).toBe(404);
+      expect(snap()).toBe(before);
+    });
   });
 });
