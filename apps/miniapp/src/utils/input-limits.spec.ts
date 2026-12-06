@@ -187,6 +187,15 @@ describe('ô nhập Mini App: maxLength bằng trần DTO', () => {
     for (const f of row.uses) expect(usesLimit(f, `INPUT_LIMITS.${row.key}`, row.value)).toBe(true);
   });
 
+  it('checkout-draft: trần từng ô hoá đơn (INVOICE_MAX, theo thứ tự INVOICE_KEYS) bằng INPUT_LIMITS, không lệch khi đổi trần', () => {
+    const src = read('packages/app-core/src/commerce/checkout-draft.ts');
+    const keys = /INVOICE_KEYS = \[([^\]]+)\]/.exec(src)?.[1]?.match(/'(\w+)'/g)?.map((x) => x.slice(1, -1));
+    const max = /INVOICE_MAX = \[([^\]]+)\]/.exec(src)?.[1]?.split(',').map((x) => Number(x.trim()));
+    expect(keys, 'không đọc được INVOICE_KEYS').toEqual(['taxCode', 'companyName', 'address', 'email']);
+    const limit = { taxCode: INPUT_LIMITS.invoiceTaxCode, companyName: INPUT_LIMITS.invoiceCompanyName, address: INPUT_LIMITS.invoiceAddress, email: INPUT_LIMITS.invoiceEmail };
+    expect(max, 'không đọc được INVOICE_MAX').toEqual(keys!.map((k) => limit[k as keyof typeof limit]));
+  });
+
   it('không có khoá thừa trong bảng', () => {
     const covered = new Set<string>([...DTO_ROWS, ...REGEX_ROWS, ...RAW_ROWS].map((r) => r.key));
     for (const k of Object.keys(INPUT_LIMITS)) expect(covered.has(k), `${k} chưa có dòng đối chiếu`).toBe(true);

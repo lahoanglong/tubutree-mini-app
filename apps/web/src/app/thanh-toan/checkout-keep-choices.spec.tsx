@@ -19,7 +19,7 @@ const A2 = { ...A1, id: 'a2', recipient: 'Bình', street: '9 Hàng Bài', isDefa
 const QUOTE = { subtotal: 100000, discount: 0, pointsUsed: 0, pointsDiscount: 0, shippingFee: 30000, total: 130000, pointsEarned: 0, pointsBalance: 0, redeemablePoints: 0 };
 const KEY = `${CHECKOUT_DRAFT_KEY}:u`;
 
-const m = vi.hoisted(() => ({ addresses: [] as unknown[], quote: vi.fn(), placeOrder: vi.fn() }));
+const m = vi.hoisted(() => ({ addresses: [] as unknown[], config: {} as Record<string, unknown>, quote: vi.fn(), placeOrder: vi.fn() }));
 
 vi.mock('next/navigation', () => ({ useRouter: () => ({ replace: vi.fn(), push: vi.fn(), back: vi.fn() }) }));
 vi.mock('@/lib/auth-context', () => ({ useAuth: () => ({ user: { id: 'u', walletBalance: 0 }, status: 'authenticated' }) }));
@@ -31,6 +31,7 @@ vi.mock('@/lib/shop-client', async (importOriginal) => ({
     couponCode: null, subtotal: 100000, discount: 0, freeship: false, freeshipThreshold: 500000, itemCount: 1,
   }),
   getMe: async () => ({ pointsBalance: 0, walletBalance: 0 }),
+  getPublicConfig: async () => m.config,
   getMyCoupons: async () => [],
   getAddresses: async () => m.addresses,
   checkoutQuote: (...args: unknown[]) => m.quote(...args),
@@ -77,6 +78,7 @@ const failWithFlashLimit = () =>
 
 beforeEach(() => {
   sessionStorage.clear();
+  m.config = {};
   localStorage.clear();
   m.addresses = [A1, A2];
   m.quote.mockReset().mockResolvedValue(QUOTE);
@@ -138,6 +140,51 @@ describe('/thanh-toan — giữ lựa chọn qua một lần sang giỏ sửa h�
     click(placeButton(again));
     await flush(4);
     expect(sentBody()).toMatchObject({ addressId: 'a2', note: 'Để ở bảo vệ', paymentMethod: 'COD' });
+  });
+
+  const byLabel = (r: Rendered, label: string) =>
+    [...r.container.querySelectorAll('label')].find((l) => l.textContent?.includes(label))!.querySelector('input,textarea') as HTMLInputElement;
+
+  it('P-T1-501: tick VAT + 4 ô hoá đơn được ghi khi "Về giỏ hàng để sửa"; mở lại màn thì tick và 4 ô còn nguyên', async () => {
+    failWithFlashLimit();
+    const r = await mount();
+    click(byLabel(r, 'Yêu cầu xuất hoá đơn VAT'));
+    await flush(2);
+    typeInto(byLabel(r, 'Mã số thuế'), '0312345678');
+    typeInto(byLabel(r, 'Tên công ty'), 'Cty ABC');
+    typeInto(byLabel(r, 'Địa chỉ xuất hoá đơn'), '1 Lê Lợi');
+    typeInto(byLabel(r, 'Email nhận hoá đơn'), 'kt@abc.vn');
+    click(placeButton(r));
+    await flush(8);
+    clickWithoutNavigating(r.container.querySelector<HTMLAnchorElement>('[data-testid="checkout-cart-issue"] a')!);
+    const saved = JSON.parse(sessionStorage.getItem(KEY)!) as Record<string, unknown>;
+    expect(saved).toMatchObject({ wantInvoice: true, invoice: { taxCode: '0312345678', companyName: 'Cty ABC', address: '1 Lê Lợi', email: 'kt@abc.vn' } });
+    unmountAll();
+    const again = await mount();
+    expect(byLabel(again, 'Yêu cầu xuất hoá đơn VAT').checked).toBe(true);
+    expect(byLabel(again, 'Mã số thuế').value).toBe('0312345678');
+    expect(byLabel(again, 'Tên công ty').value).toBe('Cty ABC');
+    expect(byLabel(again, 'Địa chỉ xuất hoá đơn').value).toBe('1 Lê Lợi');
+    expect(byLabel(again, 'Email nhận hoá đơn').value).toBe('kt@abc.vn');
+  });
+
+  it('C-T-DRAFT-BYTES: gói quà + lời chúc được ghi khi "Về giỏ hàng để sửa"; mở lại màn thì tick và lời chúc còn nguyên; không lấy hoá đơn thì không ghi ô hoá đơn', async () => {
+    m.config = { giftWrapEnabled: true };
+    failWithFlashLimit();
+    const r = await mount();
+    click(byLabel(r, 'Gói quà + thiệp lời chúc'));
+    await flush(2);
+    typeInto(byLabel(r, 'Lời chúc trên thiệp (không bắt buộc)'), 'Chúc mừng năm mới');
+    click(placeButton(r));
+    await flush(8);
+    clickWithoutNavigating(r.container.querySelector<HTMLAnchorElement>('[data-testid="checkout-cart-issue"] a')!);
+    const saved = JSON.parse(sessionStorage.getItem(KEY)!) as Record<string, unknown>;
+    expect(saved).toMatchObject({ giftWrap: true, giftMessage: 'Chúc mừng năm mới' });
+    expect(saved).not.toHaveProperty('invoice');
+    unmountAll();
+    const again = await mount();
+    expect(byLabel(again, 'Gói quà + thiệp lời chúc').checked).toBe(true);
+    expect(byLabel(again, 'Lời chúc trên thiệp (không bắt buộc)').value).toBe('Chúc mừng năm mới');
   });
 
   it('Ctrl/Cmd-click "Về giỏ hàng để sửa" (mở tab khác): tab này vẫn ở Thanh toán nên không ghi nháp', async () => {

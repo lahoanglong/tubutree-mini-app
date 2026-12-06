@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { GIFT_WRAP_MESSAGE_MAX } from '@tubutree/shared-types';
 import { resolveCheckoutAddressId, CHECKOUT_DRAFT_KEY, CHECKOUT_DRAFT_TTL_MS, draftAddressId, peekCheckoutDraft, saveCheckoutDraft, takeCheckoutDraft, type DraftStorageLike } from './checkout-draft';
 
 function memory(): DraftStorageLike & { map: Map<string, string> } {
@@ -25,6 +26,62 @@ describe('checkout-draft — giữ lựa chọn thanh toán qua một lần sang
     expect(takeCheckoutDraft(s, 'u1', T0 + 60_000)).toEqual({ addressId: 'a2', note: 'Giao giờ hành chính' });
     expect(takeCheckoutDraft(s, 'u1', T0 + 61_000)).toBeNull();
     expect(s.map.size).toBe(0);
+  });
+
+  it('P-T1-501: giữ thêm gói quà, lời chúc, tick VAT và 4 ô hoá đơn qua một lần sang giỏ', () => {
+    const s = memory();
+    const invoice = { taxCode: '0312345678', companyName: 'Cty ABC', address: '1 Lê Lợi, Q.1', email: 'ketoan@abc.vn' };
+    saveCheckoutDraft(s, 'u1', { addressId: 'a2', note: 'Giao sáng', giftWrap: true, giftMessage: 'Chúc mừng sinh nhật', wantInvoice: true, invoice }, T0);
+    expect(takeCheckoutDraft(s, 'u1', T0 + 1000)).toEqual({ addressId: 'a2', note: 'Giao sáng', giftWrap: true, giftMessage: 'Chúc mừng sinh nhật', wantInvoice: true, invoice });
+  });
+
+  it('C-T-DRAFT-BYTES: không bật lấy hoá đơn thì 4 ô hoá đơn KHÔNG nằm trong sessionStorage (khi ghi) và bị bỏ (khi đọc nháp cũ)', () => {
+    const s = memory();
+    const invoice = { taxCode: '0312345678', companyName: 'Cty ABC', address: '1 Lê Lợi', email: 'kt@abc.vn' };
+    saveCheckoutDraft(s, 'u1', { addressId: null, note: '', wantInvoice: false, invoice }, T0);
+    const raw = s.map.get(`${CHECKOUT_DRAFT_KEY}:u1`)!;
+    expect(raw).not.toContain('0312345678');
+    expect(raw).not.toContain('kt@abc.vn');
+    expect(JSON.parse(raw)).not.toHaveProperty('invoice');
+    s.map.set(`${CHECKOUT_DRAFT_KEY}:u1`, JSON.stringify({ addressId: null, note: '', invoice, at: T0 }));
+    expect(takeCheckoutDraft(s, 'u1', T0 + 1000)).toEqual({ addressId: null, note: '' });
+  });
+
+  it('P-T1-501: lời chúc cắt ở GIFT_WRAP_MESSAGE_MAX khi ghi và khi đọc (nháp sửa tay)', () => {
+    const s = memory();
+    saveCheckoutDraft(s, 'u1', { addressId: null, note: '', giftWrap: true, giftMessage: 'x'.repeat(GIFT_WRAP_MESSAGE_MAX + 50) }, T0);
+    expect(JSON.parse(s.map.get(`${CHECKOUT_DRAFT_KEY}:u1`)!).giftMessage).toHaveLength(GIFT_WRAP_MESSAGE_MAX);
+    s.map.set(`${CHECKOUT_DRAFT_KEY}:u1`, JSON.stringify({ addressId: null, note: '', giftWrap: true, giftMessage: 'y'.repeat(999), at: T0 }));
+    expect(takeCheckoutDraft(s, 'u1', T0 + 1000)!.giftMessage).toHaveLength(GIFT_WRAP_MESSAGE_MAX);
+  });
+
+  it('C-T-DRAFT-BYTES-2: lời chúc chỉ được giữ khi đang bật gói quà (khi ghi và khi đọc)', () => {
+    const s = memory();
+    saveCheckoutDraft(s, 'u1', { addressId: null, note: '', giftWrap: false, giftMessage: 'chúc mừng' }, T0);
+    expect(JSON.parse(s.map.get(`${CHECKOUT_DRAFT_KEY}:u1`)!)).not.toHaveProperty('giftMessage');
+    s.map.set(`${CHECKOUT_DRAFT_KEY}:u1`, JSON.stringify({ addressId: null, note: '', giftMessage: 'còn sót', at: T0 }));
+    expect(takeCheckoutDraft(s, 'u1', T0 + 1000)).toEqual({ addressId: null, note: '' });
+  });
+
+  it('P-T1-501: ô hoá đơn bị cắt theo trần từng ô; nháp cũ không có trường mới vẫn đọc được (không gói quà, không VAT)', () => {
+    const s = memory();
+    saveCheckoutDraft(s, 'u1', { addressId: null, note: '', wantInvoice: true, invoice: { taxCode: '1'.repeat(60), companyName: 'c'.repeat(400), address: 'a'.repeat(900), email: 'e'.repeat(400) } }, T0);
+    const got = takeCheckoutDraft(s, 'u1', T0 + 1000)!;
+    expect(got.invoice).toEqual({ taxCode: '1'.repeat(28), companyName: 'c'.repeat(255), address: 'a'.repeat(500), email: 'e'.repeat(254) });
+    s.map.set(`${CHECKOUT_DRAFT_KEY}:u1`, JSON.stringify({ addressId: 'a1', note: 'n', at: T0 }));
+    expect(takeCheckoutDraft(s, 'u1', T0 + 1000)).toEqual({ addressId: 'a1', note: 'n' });
+  });
+
+  it('P-T1-501: trường mới sai kiểu bị bỏ (không ném, không giữ rác); bản nháp vẫn mang địa chỉ và ghi chú', () => {
+    const s = memory();
+    s.map.set(`${CHECKOUT_DRAFT_KEY}:u1`, JSON.stringify({ addressId: 'a1', note: 'n', giftWrap: 'yes', giftMessage: 5, wantInvoice: 1, invoice: { taxCode: 1, companyName: null }, at: T0 }));
+    expect(takeCheckoutDraft(s, 'u1', T0 + 1000)).toEqual({ addressId: 'a1', note: 'n' });
+  });
+
+  it('P-T1-501: không lưu SĐT hay địa chỉ giao (chỉ id địa chỉ) trong nháp mở rộng', () => {
+    const s = memory();
+    saveCheckoutDraft(s, 'u1', { addressId: 'a2', note: '', giftWrap: true, giftMessage: 'hi' }, T0);
+    expect(Object.keys(JSON.parse(s.map.get(`${CHECKOUT_DRAFT_KEY}:u1`)!)).sort()).toEqual(['addressId', 'at', 'giftMessage', 'giftWrap', 'note']);
   });
 
   it('giỏ xem trước (peek, tubu-w75-03): đọc được mà không xoá, màn Thanh toán vẫn nhận đủ; quá hạn, tài khoản khác hay không bộ nhớ thì null', () => {

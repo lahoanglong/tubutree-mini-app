@@ -1189,3 +1189,5 @@ html[data-sticky-bar] [data-bottom-nav] {
 .tubu-switch:disabled ~ .tubu-switch-wrap__label {
   color: var(--color-text-disabled);
 }
+
+.tubu-hero-grad{background:linear-gradient(135deg, var(--color-action-primary-bg), var(--color-action-primary-bg-pressed))}

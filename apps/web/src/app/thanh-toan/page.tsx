@@ -232,6 +232,10 @@ export default function CheckoutPage() {
     draftRef.current = draft;
     if (!draft) return;
     if (draft.note) setNote(draft.note);
+    if (draft.giftWrap) setGiftWrap(true);
+    if (draft.giftMessage) setGiftMessage(draft.giftMessage);
+    if (draft.wantInvoice) setWantInvoice(true);
+    if (draft.invoice) setInvoice(draft.invoice);
     const restored = addrQ.data ? draftAddressId(draft, addrQ.data) : null;
     if (restored) setAddressId(restored);
   }, [userId]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -247,7 +251,8 @@ export default function CheckoutPage() {
   // Ctrl/Cmd/Shift-click mở tab khác: tab này vẫn ở Thanh toán nên không ghi, kẻo nháp nằm lại cho lần mở màn sau.
   const keepChoices = (e?: React.MouseEvent) => {
     if (e && (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey)) return;
-    saveCheckoutDraft(tabStorage(), userId, { addressId, note }, Date.now());
+    // Gồm lời chúc gói quà và tick + 4 ô hoá đơn VAT; KHÔNG gồm SĐT/địa chỉ giao (chỉ id địa chỉ) hay cách trả tiền.
+    saveCheckoutDraft(tabStorage(), userId, { addressId, note, giftWrap, giftMessage, wantInvoice, invoice }, Date.now());
   };
 
   // Gian hàng đang mua qua — quyết định combo giảm giá và việc CTV có được ghi nhận đơn hay
