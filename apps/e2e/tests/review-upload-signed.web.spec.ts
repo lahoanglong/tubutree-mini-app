@@ -39,7 +39,8 @@ async function fakeCloudinary(page: Page): Promise<Seen> {
   await page.route('https://api.cloudinary.com/**', async (route: Route) => {
     const body = route.request().postData() ?? '';
     seen.raw.push(body.slice(0, 4000));
-    /name="signature"/.test(body) && /name="api_key"/.test(body) ? (seen.signed += 1) : (seen.unsigned += 1);
+    if (/name="signature"/.test(body) && /name="api_key"/.test(body)) seen.signed += 1;
+    else seen.unsigned += 1;
     await route.fulfill({
       status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' },
       body: JSON.stringify({ secure_url: 'https://res.cloudinary.com/tubu-cloud/video/upload/v1/fake.mp4', duration: 5 }),
