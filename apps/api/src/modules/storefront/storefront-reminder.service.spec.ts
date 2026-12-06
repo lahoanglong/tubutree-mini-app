@@ -49,6 +49,15 @@ describe('StorefrontReminderService.remindTrendingProducts', () => {
     expect(storefrontFindMany.mock.calls[0]![0].orderBy).toEqual({ id: 'asc' });
   });
 
+  it('SP nổi bật chỉ lấy hàng công khai (isActive + APPROVED), không bị chặn affiliate, có thứ tự cố định', async () => {
+    const { svc, productFindMany } = setup({});
+    await svc.remindTrendingProducts();
+    const arg = productFindMany.mock.calls[0]![0];
+    expect(arg.where).toEqual({ isFeatured: true, isActive: true, approvalStatus: 'APPROVED', affiliateBlocked: false });
+    expect(arg.orderBy).toEqual([{ createdAt: 'desc' }, { id: 'asc' }]);
+    expect(arg.take).toBe(50);
+  });
+
   it('trên 200 gian hàng: duyệt hết các trang theo id, không dừng ở trang đầu toàn gian hàng trắng (DLSF-07)', async () => {
     const blank = Array.from({ length: 200 }, (_, i) => storeRow({ id: `b${String(i).padStart(3, '0')}`, collections: [] }));
     const active = storeRow({ id: 'z-active', collections: [{ items: [{ productId: 'p-have-1' }] }] });

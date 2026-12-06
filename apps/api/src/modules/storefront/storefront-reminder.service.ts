@@ -2,6 +2,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import { Cron } from '@nestjs/schedule';
 import { PrismaService } from '../../prisma/prisma.service';
 import { SystemConfigService } from '../system-config/system-config.service';
+import { PUBLIC_PRODUCT_WHERE } from '../catalog/public-product';
 import { loadPublicVisibility } from './public-visibility';
 import { publicStorefrontWhere } from './storefront-visibility';
 import { NotificationsService } from '../notifications/notifications.service';
@@ -43,8 +44,10 @@ export class StorefrontReminderService {
   async remindTrendingProducts(): Promise<void> {
     try {
       const trending = await this.prisma.product.findMany({
-        where: { isFeatured: true, isActive: true, affiliateBlocked: false },
+        // SP đối tác chưa duyệt vẫn isActive: nhắc CTV thêm SP khách không thấy là sai. Có thứ tự cố định để tuần nào cũng cùng tập 50 SP.
+        where: { isFeatured: true, ...PUBLIC_PRODUCT_WHERE, affiliateBlocked: false },
         select: { id: true, name: true },
+        orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
         take: 50,
       });
       if (trending.length === 0) return;
