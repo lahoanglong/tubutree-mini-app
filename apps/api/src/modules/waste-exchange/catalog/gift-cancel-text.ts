@@ -6,3 +6,13 @@ export const GIFT_EXPIRED_CANCEL_REASON = 'Quá hạn nhận';
  * DTO của nhân viên, không bao giờ vào DTO khách. Chữ này PO cần duyệt.
  */
 export const GIFT_CANCEL_CUSTOMER_TEXT = 'Tubu đã huỷ lượt đổi này, bạn liên hệ CSKH để biết thêm nhé';
+
+/**
+ * Lý do huỷ cho người KHÔNG phải nhân viên Tubu (khách, nhân viên điểm đối tác nơi khách đứng xem màn hình): lý do admin gõ tay
+ * không ra khỏi DB. Chỉ lý do hệ thống cố định (hết hạn nhận, không có người huỷ) giữ nguyên; huỷ tay thì chữ dựng sẵn.
+ */
+export function customerGiftCancelReason(r: { cancelReason: string | null; cancelledByUserId: string | null }): string | null {
+  if (r.cancelReason === null) return null;
+  if (r.cancelledByUserId === null && r.cancelReason === GIFT_EXPIRED_CANCEL_REASON) return GIFT_EXPIRED_CANCEL_REASON;
+  return GIFT_CANCEL_CUSTOMER_TEXT;
+}

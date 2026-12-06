@@ -10,6 +10,7 @@ import { WasteAccessService, type WastePointAccess } from '../core/waste-access.
 import { WasteConfigService, type WasteConfigSnapshot } from '../core/waste-config.service';
 import { writeWasteEvent } from '../core/waste-events';
 import { customerView } from '../core/waste-mask';
+import { customerGiftCancelReason } from '../catalog/gift-cancel-text';
 import { canonicalWasteLookup, lookupMissMeta } from '../waste-codes';
 import { WASTE_DESK_RECENT_MS, WASTE_LOOKUP_PATTERN, WASTE_RECEIVED_CREDIT_KEY } from '../waste.constants';
 import { pointUsage, staffConfirmedToday } from './waste-quota';
@@ -198,6 +199,8 @@ export class WasteDeskService {
     });
     if (!r) return null;
     if (!points.some((p) => p.status === 'ACTIVE' && (p.kind === 'WAREHOUSE' || p.giftHandoverEnabled))) return null;
+    // Lý do huỷ do admin gõ tay (tên, SĐT, nghi ngờ gian lận): chỉ nhân viên Tubu (kho, admin) đọc được; điểm đối tác là người ngoài và khách hay đứng xem màn hình.
+    const tubuStaff = points.some((p) => p.kind === 'WAREHOUSE' && (p.actorRole === 'STAFF' || p.actorRole === 'ADMIN'));
     return {
       type: 'GIFT',
       redemption: {
@@ -209,7 +212,7 @@ export class WasteDeskService {
         // Quà đã trao hoặc đã huỷ chỉ để nhân viên giải thích cho khách: thêm trạng thái chi tiết, không thêm gì về khách.
         ...(r.status === 'FULFILLED' ? { fulfilledAt: r.fulfilledAt?.toISOString() ?? null, pointsCost: r.pointsCost } : {}),
         ...(r.status === 'CANCELLED'
-          ? { cancelledAt: r.cancelledAt?.toISOString() ?? null, cancelReason: r.cancelReason, pointsCost: r.pointsCost, refundedPoints: r.refundedPoints }
+          ? { cancelledAt: r.cancelledAt?.toISOString() ?? null, cancelReason: tubuStaff ? r.cancelReason : customerGiftCancelReason(r), pointsCost: r.pointsCost, refundedPoints: r.refundedPoints }
           : {}),
       },
     };
