@@ -1,3 +1,4 @@
+import { safeErrorText } from '../../common/prisma-log-safe';
 import { Injectable, Logger } from '@nestjs/common';
 import { Cron } from '@nestjs/schedule';
 import { CRON_TZ } from '../../common/cron-tz';
@@ -163,11 +164,14 @@ export class BridgeHealthCron {
       try {
         await this.resumeOne(forward, now);
       } catch (err) {
-        this.logger.warn(`Gửi lại forward ${forward.id} lỗi: ${(err as Error).message}`);
-        const lastError = `RESUME: ${(err as Error).message}`.slice(0, 500);
+        this.logger.warn(`Gửi lại forward ${forward.id} lỗi: ${safeErrorText(err)}`);
+        const lastError = `RESUME: ${safeErrorText(err)}`.slice(0, 500);
         await this.prisma.supportForward
           .updateMany({ where: { id: forward.id, status: 'PENDING' }, data: { status: 'FAILED', lastError } })
-          .catch(() => undefined);
+          // Không chốt lại được FAILED thì forward kẹt ở PENDING (lượt quét chỉ chọn FAILED): ghi lỗi kèm mã forward để admin gỡ tay, đừng nuốt im lặng.
+          .catch((markErr: unknown) => {
+            this.logger.error(`Không chốt lại FAILED cho forward ${forward.id}, forward kẹt PENDING: ${safeErrorText(markErr)}`);
+          });
       }
     }
   }
@@ -205,7 +209,7 @@ export class BridgeHealthCron {
       try {
         await this.chat.scheduleForward(c.id);
       } catch (err) {
-        this.logger.warn(`Quét: không đặt được lịch chuyển hội thoại ${c.id}: ${(err as Error).message}`);
+        this.logger.warn(`Quét: không đặt được lịch chuyển hội thoại ${c.id}: ${safeErrorText(err)}`);
       }
     }
     if (convs.length === SWEEP_BATCH) {
