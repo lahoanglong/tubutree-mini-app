@@ -1,6 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import axios from 'axios';
+import { maskPhoneLikeRuns } from '../../../common/mask-pii';
 import { safeEqualStrings } from '../../../common/safe-equal';
 import type { Env } from '../../../config/env.validation';
 import type { CashbackProvider, NormalizedCashbackEvent } from './cashback-provider.interface';
@@ -63,10 +64,21 @@ export class AccessTradeProvider implements CashbackProvider {
     return Math.round(n);
   }
 
+  /** Postback do bên thứ ba gửi, có thể kèm SĐT/email khách: che trước khi vào log container. */
+  private static maskedBodyForLog(body: unknown): string {
+    let raw: string;
+    try {
+      raw = JSON.stringify(body) ?? String(body);
+    } catch {
+      return '[không đọc được]';
+    }
+    return maskPhoneLikeRuns(raw).replace(/[^\s"@,:{}\\]+@([^\s"@,:{}\\]+)/g, '***@$1').slice(0, 300);
+  }
+
   parseWebhook(body: unknown): NormalizedCashbackEvent | null {
     const p = body as Partial<AccesstradePayload> | null;
     if (!p || typeof p.utm_content !== 'string' || typeof p.order_id !== 'string') {
-      this.logger.warn(`Postback thiếu utm_content/order_id — bỏ qua: ${JSON.stringify(body).slice(0, 300)}`);
+      this.logger.warn(`Postback thiếu utm_content/order_id — bỏ qua: ${AccessTradeProvider.maskedBodyForLog(body)}`);
       return null;
     }
     const orderAmount = AccessTradeProvider.toAmount(p.amount);
