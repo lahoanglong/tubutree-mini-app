@@ -53,7 +53,7 @@ export class WasteGiftRedemptionsService {
     if (access.kind === 'PARTNER' && !access.giftHandoverEnabled) {
       throw new ForbiddenException('Điểm nhận này chưa được bật trao quà; khách nhận quà tại kho Tubu.');
     }
-    if (access.kind === 'WAREHOUSE' && access.actorRole !== 'ADMIN') await this.assertWarehouseHandover(callerUserId);
+    if (access.kind === 'WAREHOUSE' && access.actorRole !== 'ADMIN') await this.assertWarehouseHandover(callerUserId, 'desk');
     const code = canonicalWasteLookup(body.code);
     const row = await this.prisma.wasteGiftRedemption.findUnique({ where: { code } });
     if (!row) {
@@ -64,15 +64,18 @@ export class WasteGiftRedemptionsService {
   }
 
   /** Cùng một luật cho quầy kho và hàng chờ admin (`canHandOverWarehouseGift`); đọc lại DB để không tin phiên cũ. */
-  private async assertWarehouseHandover(userId: string): Promise<void> {
+  private async assertWarehouseHandover(userId: string, via: 'desk' | 'queue'): Promise<void> {
     const user = await this.prisma.user.findUnique({ where: { id: userId }, select: { role: true, staffPermissions: true } });
     if (canHandOverWarehouseGift(user)) return;
-    throw new ForbiddenException('Chỉ nhân viên nhóm Kho hoặc quản trị viên mới trao quà tại kho.');
+    // Để lại dấu vết để admin thấy ai đang thử trao quà mà chưa có nhóm Kho (chỉ mã người dùng, vai trò, đường vào, lý do: KHÔNG SĐT, KHÔNG mã quà).
+    // Lỗi ghi nhật ký không được che quyết định chặn.
+    await writeWasteEvent(this.prisma, { kind: 'GIFT_FULFIL_DENIED', actorUserId: userId, actorRole: 'STAFF', meta: { reason: 'NO_WAREHOUSE_GROUP', via } }).catch(() => undefined);
+    throw new ForbiddenException('Tài khoản chưa được gán nhóm Kho. Nhờ quản trị viên gán nhóm Kho rồi thử lại.');
   }
 
   async fulfilById(callerUserId: string, id: string, body: { code: string }): Promise<GiftRedemptionDTO> {
     const staff = await this.access.assertWarehouseActor(callerUserId);
-    if (staff.role !== 'ADMIN') await this.assertWarehouseHandover(callerUserId);
+    if (staff.role !== 'ADMIN') await this.assertWarehouseHandover(callerUserId, 'queue');
     const wh = await this.access.warehousePoint();
     if (!wh) throw new ConflictException('Chưa có kho Tubu đang hoạt động.');
     const row = await this.prisma.wasteGiftRedemption.findUnique({ where: { id } });
