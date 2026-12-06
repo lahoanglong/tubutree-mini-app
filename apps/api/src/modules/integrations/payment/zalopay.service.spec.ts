@@ -106,6 +106,19 @@ describe('ZalopayService.handleCallback (verify MAC §10.1)', () => {
     expect(eventArg.occurredAt).toEqual(call.data.paidAt);
   });
 
+  it('P-T2-604: lật PAID xong mà đóng lần thử (resolveAttempt) lỗi → callback vẫn gửi tin xác nhận và không ném lỗi (không đợi ZaloPay gọi lại để rồi bị bỏ qua)', async () => {
+    const t = setup();
+    const attempt = { id: 'a1', orderId: 'o1', appTransId: '250101_TUBU1', amount: 250000, order };
+    (t.attemptFindUnique as jest.Mock).mockResolvedValue(attempt);
+    const pa = (t.prisma as unknown as { paymentAttempt: Record<string, jest.Mock> }).paymentAttempt;
+    pa.update = jest.fn().mockResolvedValue({});
+    pa.updateMany = jest.fn().mockRejectedValueOnce(new Error('db blip')).mockResolvedValue({ count: 1 });
+    const raw = JSON.stringify({ app_trans_id: '250101_TUBU1', amount: 250000 });
+    const r = await t.svc.handleCallback(raw, sign(raw));
+    expect(r.return_code).toBe(1);
+    expect(t.notify).toHaveBeenCalledWith('u1', 'ORDER_CONFIRMED', expect.anything());
+  });
+
   it('MAC đúng nhưng đơn đã PAID → không xử lý lại (idempotent)', async () => {
     // Guard atomic where:{paymentStatus:'UNPAID'} không khớp đơn đã PAID → updateMany VẪN được
     // gọi (code không tự kiểm tra paymentStatus trước, để DB làm trọng tài) nhưng count:0 →
