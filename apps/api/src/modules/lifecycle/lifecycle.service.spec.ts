@@ -93,6 +93,10 @@ describe('LifecycleService.sendReorderReminders (§6.14.7)', () => {
     expect(sql).toContain('AND NOT EXISTS (');
     expect(sql).toContain('o2."createdAt" > o."createdAt"');
     expect(sql).toContain(`o2.status::text IN ('PENDING_PAYMENT', 'CONFIRMED', 'PACKED', 'SHIPPING')`);
+    // Quà tặng, đơn đại lý và đơn CTV lên hộ không phải khách tự mua lại: không được che nhắc.
+    expect(sql).toContain('oi2."isGift" = false');
+    expect(sql).toContain(`o2.type::text = 'RETAIL'`);
+    expect(sql).toContain('o2."placedForCustomer" = false');
   });
 
   it('đã nhắc sau đơn cuối (remindedAt >= lastOrderAt) → KHÔNG nhắc lại (chống spam)', async () => {

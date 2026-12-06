@@ -122,6 +122,7 @@ export class LifecycleService {
           AND NOT EXISTS (
             SELECT 1 FROM order_items oi2 JOIN orders o2 ON o2.id = oi2."orderId"
             WHERE o2."userId" = o."userId" AND oi2."variationId" = oi."variationId" AND o2."createdAt" > o."createdAt"
+              AND oi2."isGift" = false AND o2.type::text = 'RETAIL' AND o2."placedForCustomer" = false
               AND o2.status::text IN ('PENDING_PAYMENT', 'CONFIRMED', 'PACKED', 'SHIPPING')
           )
         GROUP BY o."userId", oi."variationId"
