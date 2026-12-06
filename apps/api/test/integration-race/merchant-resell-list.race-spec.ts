@@ -182,4 +182,77 @@ describe('Merchant listMyProducts — món Tubu bán lại (real Postgres)', () 
     expect(orders).toHaveLength(96);
     expect(new Set(orders).size).toBe(96);
   });
+
+  async function seedCollection(owner: { id: string }, size: number, tag: string) {
+    await merchant.listMyProducts(owner.id);
+    const store = await prisma.storefront.findFirstOrThrow({ where: { ownerUserId: owner.id }, include: { collections: true } });
+    const col = store.collections[0]!;
+    const filler = await Promise.all(Array.from({ length: size }, (_, i) => tubuProduct(`${tag}s${i}`)));
+    await prisma.storefrontItem.createMany({ data: filler.map((p, i) => ({ collectionId: col.id, productId: p.id, sortOrder: i })) });
+    return { col, filler };
+  }
+  const orderOf = async (collectionId: string) => (await prisma.storefrontItem.findMany({ where: { collectionId }, select: { sortOrder: true } })).map((r) => r.sortOrder);
+
+  it('C-T-SORTORDER: bộ 98 món, createProduct + addItem + addResellProduct song song (6 lệnh): đúng 100 món, sortOrder không trùng', async () => {
+    const owner = await createUser(prisma, { role: 'DEALER' });
+    const tag = randCode(6).toLowerCase();
+    const { col } = await seedCollection(owner, 98, tag);
+    const extra = await Promise.all(Array.from({ length: 4 }, (_, i) => tubuProduct(`${tag}x${i}`)));
+    const dto = (n: number) => ({ name: `Own ${tag} ${n}`, description: 'Mô tả đủ dài cho sản phẩm', basePrice: 50_000, images: ['https://example.com/a.jpg'] });
+    await Promise.allSettled([
+      merchant.createProduct(owner.id, dto(1)),
+      merchant.createProduct(owner.id, dto(2)),
+      storefront.addItem(owner.id, col.id, { productId: extra[0]!.id }),
+      storefront.addItem(owner.id, col.id, { productId: extra[1]!.id }),
+      merchant.addResellProduct(owner.id, extra[2]!.id, col.id),
+      merchant.addResellProduct(owner.id, extra[3]!.id, col.id),
+    ]);
+    const orders = await orderOf(col.id);
+    expect(orders).toHaveLength(100);
+    expect(new Set(orders).size).toBe(100);
+  });
+
+  it('C-T-SORTORDER: xoá món giữa bộ rồi thêm món mới: sortOrder món mới không trùng món cuối (max+1, không phải count)', async () => {
+    const owner = await createUser(prisma, { role: 'DEALER' });
+    const tag = randCode(6).toLowerCase();
+    const { col } = await seedCollection(owner, 5, tag);
+    const middle = await prisma.storefrontItem.findFirstOrThrow({ where: { collectionId: col.id, sortOrder: 1 } });
+    await storefront.removeItem(owner.id, middle.id);
+    const extra = await tubuProduct(`${tag}n`);
+    await storefront.addItem(owner.id, col.id, { productId: extra.id });
+    const orders = await orderOf(col.id);
+    expect(orders).toHaveLength(5);
+    expect(new Set(orders).size).toBe(5);
+    expect(Math.max(...orders)).toBe(5);
+  });
+
+  it('C-T-SORTORDER: xoá và thêm song song nhiều lệnh: sortOrder vẫn không trùng', async () => {
+    const owner = await createUser(prisma, { role: 'DEALER' });
+    const tag = randCode(6).toLowerCase();
+    const { col } = await seedCollection(owner, 20, tag);
+    const items = await prisma.storefrontItem.findMany({ where: { collectionId: col.id }, orderBy: { sortOrder: 'asc' } });
+    const extra = await Promise.all(Array.from({ length: 6 }, (_, i) => tubuProduct(`${tag}y${i}`)));
+    await Promise.all([
+      ...[2, 5, 9].map((i) => storefront.removeItem(owner.id, items[i]!.id)),
+      ...extra.map((p, i) => (i % 2 ? merchant.addResellProduct(owner.id, p.id, col.id) : storefront.addItem(owner.id, col.id, { productId: p.id }))),
+    ]);
+    const orders = await orderOf(col.id);
+    expect(orders).toHaveLength(23);
+    expect(new Set(orders).size).toBe(23);
+  });
+
+  it('C-T-SORTORDER: sắp xếp lại giữa lúc thêm: không món nào mất, sortOrder không trùng', async () => {
+    const owner = await createUser(prisma, { role: 'DEALER' });
+    const tag = randCode(6).toLowerCase();
+    const { col } = await seedCollection(owner, 10, tag);
+    const items = await prisma.storefrontItem.findMany({ where: { collectionId: col.id }, orderBy: { sortOrder: 'asc' } });
+    const extra = await Promise.all(Array.from({ length: 3 }, (_, i) => tubuProduct(`${tag}z${i}`)));
+    await Promise.all([
+      storefront.reorderItems(owner.id, col.id, items.map((x) => x.id).reverse()),
+      ...extra.map((p) => storefront.addItem(owner.id, col.id, { productId: p.id })),
+    ]);
+    const orders = await orderOf(col.id);
+    expect(orders).toHaveLength(13);
+    expect(new Set(orders).size).toBe(13);
+  });
 });
