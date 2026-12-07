@@ -68,8 +68,8 @@ describe('/thanh-toan — tách đơn theo nơi giao (D4)', () => {
     const region = r.container.querySelector('[aria-label="Sản phẩm trong đơn"]')!;
     expect(region.textContent).toContain('Tubu Tree giao');
     expect(region.textContent).toContain('Mật ong Linh giao');
-    expect(region.textContent).toMatch(/Phí giao\s*30\.000/);
-    expect(region.textContent).toMatch(/Phí giao\s*25\.000/);
+    expect(region.textContent).toMatch(/Phí vận chuyển\s*30\.000/);
+    expect(region.textContent).toMatch(/Phí vận chuyển\s*25\.000/);
     expect(r.container.textContent).toContain('sẽ thành 2 đơn riêng');
   });
 
