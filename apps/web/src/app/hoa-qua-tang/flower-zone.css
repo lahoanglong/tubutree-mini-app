@@ -1,0 +1,54 @@
+/* Khu Hoa & Quà tặng: giao diện "Editorial Floral Boutique". Mọi màu và phông nằm trong .fz-root, không rò ra phần còn lại của web. */
+.fz-root {
+  --fz-ivory: #fbf7f1;
+  --fz-cream: #f4ece0;
+  --fz-blush: #f1d9d2;
+  --fz-rose: #a4566a;
+  --fz-botanical: #44574a;
+  --fz-ink: #2a2522;
+  --fz-mute: #7a6f68;
+  --fz-hair: #e4d8cb;
+  --fz-serif: 'Fraunces', 'Iowan Old Style', 'Palatino Linotype', Georgia, serif;
+  background: var(--fz-ivory);
+  color: var(--fz-ink);
+  min-height: 100dvh;
+}
+.fz-wrap { max-width: 72rem; margin: 0 auto; padding: 0 1.25rem; }
+
+/* Mở đầu: tiêu đề lớn lệch trái, đường cành lá mảnh bên phải. */
+.fz-hero { position: relative; padding: 3rem 0 2.5rem; border-bottom: 1px solid var(--fz-hair); overflow: hidden; }
+.fz-kicker { font-size: 0.6875rem; letter-spacing: 0.28em; text-transform: uppercase; color: var(--fz-botanical); margin: 0 0 1rem; }
+.fz-title { font-family: var(--fz-serif); font-weight: 400; font-size: clamp(2.5rem, 9vw, 4.75rem); line-height: 1.02; letter-spacing: -0.01em; margin: 0; max-width: 11ch; }
+.fz-title em { font-style: italic; color: var(--fz-rose); }
+.fz-lede { max-width: 28rem; margin: 1.25rem 0 0; font-size: 0.9375rem; line-height: 1.65; color: var(--fz-mute); }
+.fz-sprig { position: absolute; right: -1rem; top: 1rem; width: 9rem; height: auto; color: var(--fz-botanical); opacity: 0.35; pointer-events: none; }
+@media (min-width: 768px) { .fz-sprig { right: 4rem; width: 16rem; opacity: 0.45; } .fz-hero { padding: 5rem 0 4rem; } }
+
+.fz-badge { display: inline-flex; align-items: center; gap: 0.4rem; margin-top: 1.5rem; padding: 0.4rem 0.8rem; border: 1px solid var(--fz-botanical); border-radius: 999px; font-size: 0.75rem; letter-spacing: 0.04em; color: var(--fz-botanical); background: var(--fz-cream); }
+.fz-card .fz-badge { margin-top: 0.5rem; padding: 0.2rem 0.5rem; font-size: 0.625rem; letter-spacing: 0.02em; }
+
+/* Ba lời hứa: hàng chữ có đường kẻ, không dùng thẻ hộp. */
+.fz-promises { display: grid; gap: 0; margin: 0; padding: 0; list-style: none; border-bottom: 1px solid var(--fz-hair); }
+.fz-promises li { padding: 1rem 0; border-top: 1px solid var(--fz-hair); font-size: 0.8125rem; line-height: 1.5; color: var(--fz-ink); }
+.fz-promises li:first-child { border-top: 0; }
+.fz-promises strong { display: block; font-family: var(--fz-serif); font-weight: 400; font-size: 1rem; color: var(--fz-botanical); }
+@media (min-width: 768px) { .fz-promises { grid-template-columns: repeat(3, 1fr); } .fz-promises li { border-top: 0; border-left: 1px solid var(--fz-hair); padding: 1.25rem 1.5rem; } .fz-promises li:first-child { border-left: 0; padding-left: 0; } }
+
+.fz-section-head { display: flex; align-items: baseline; justify-content: space-between; margin: 2.5rem 0 1.25rem; }
+.fz-section-head h2 { font-family: var(--fz-serif); font-weight: 400; font-size: 1.5rem; margin: 0; }
+.fz-section-head span { font-size: 0.75rem; letter-spacing: 0.18em; text-transform: uppercase; color: var(--fz-mute); }
+
+/* Lưới ảnh dọc 3:4, khung có viền trong như ảnh in tạp chí; hàng le lệch ở màn rộng. */
+.fz-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.75rem 0.875rem; margin: 0; padding: 0 0 4rem; list-style: none; }
+@media (min-width: 768px) { .fz-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 2.5rem 1.25rem; } .fz-grid > li:nth-child(4n+2), .fz-grid > li:nth-child(4n+4) { margin-top: 2rem; } }
+.fz-card { display: block; color: inherit; text-decoration: none; }
+.fz-frame { position: relative; aspect-ratio: 3 / 4; background: var(--fz-cream); padding: 0.5rem; }
+.fz-frame::after { content: ''; position: absolute; inset: 0.5rem; border: 1px solid var(--fz-hair); pointer-events: none; }
+.fz-frame img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.fz-name { margin: 0.75rem 0 0.125rem; font-family: var(--fz-serif); font-size: 1rem; line-height: 1.25; }
+.fz-price { font-size: 0.8125rem; color: var(--fz-rose); letter-spacing: 0.02em; }
+.fz-card:focus-visible { outline: 2px solid var(--fz-botanical); outline-offset: 4px; }
+.fz-card:hover .fz-name { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; }
+.fz-empty { padding: 3rem 0 5rem; color: var(--fz-mute); font-size: 0.9375rem; }
+
+.fz-foot { border-top: 1px solid var(--fz-hair); padding: 1.5rem 0 3rem; font-size: 0.75rem; color: var(--fz-mute); line-height: 1.6; }

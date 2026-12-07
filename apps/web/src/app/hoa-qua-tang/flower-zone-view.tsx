@@ -1,0 +1,87 @@
+import Link from 'next/link';
+import type { ProductCard } from '@tubutree/app-core/api/catalog';
+import { FLOWER_BADGE_TEXT, FLOWER_DELIVERY_WINDOW } from '@tubutree/app-core/flower-zone';
+import { FlowerPartnerBadge } from '@/components/flower/flower-partner-badge';
+import { formatVnd } from '@/lib/shop-client';
+import './flower-zone.css';
+
+/** Cành lá nét mảnh trang trí; không mang thông tin nên ẩn khỏi trình đọc màn hình. */
+function Sprig() {
+  return (
+    <svg className="fz-sprig" aria-hidden viewBox="0 0 160 240" fill="none" stroke="currentColor" strokeWidth="1" strokeLinecap="round">
+      <path d="M80 238C78 180 84 120 100 20" />
+      {[40, 70, 100, 130, 160, 190].map((y, i) => (
+        <g key={y}>
+          <path d={`M${88 - i * 1.5} ${y}C${60 - i * 2} ${y - 22} ${44 - i * 2} ${y - 20} ${40} ${y - 36}C${68} ${y - 40} ${86 - i * 1.5} ${y - 22} ${88 - i * 1.5} ${y}Z`} />
+          <path d={`M${86 - i * 1.5} ${y - 4}C${106} ${y - 24} ${124} ${y - 22} ${128} ${y - 40}C${102} ${y - 44} ${88 - i * 1.5} ${y - 26} ${86 - i * 1.5} ${y - 4}Z`} />
+        </g>
+      ))}
+      <circle cx="100" cy="18" r="6" />
+      <circle cx="100" cy="18" r="2" />
+    </svg>
+  );
+}
+
+export function FlowerZoneView({ products }: { products: ProductCard[] }) {
+  return (
+    <div className="fz-root" data-testid="flower-zone">
+      <div className="fz-wrap">
+        <header className="fz-hero">
+          <Sprig />
+          <p className="fz-kicker">Hoa &amp; Quà tặng</p>
+          <h1 className="fz-title">
+            Hoa gửi <em>đúng lúc</em>, thiệp viết tay lời bạn
+          </h1>
+          <p className="fz-lede">
+            Chọn bó hoa, viết lời chúc, hẹn giờ giao. Tubu Tree nhận đơn và thanh toán; tiệm hoa chuẩn bị và giao tận tay người nhận.
+          </p>
+          <FlowerPartnerBadge />
+        </header>
+
+        <ul className="fz-promises">
+          <li>
+            <strong>Lời chúc in thiệp</strong>
+            Viết ngay khi đặt, không cần liên hệ riêng.
+          </li>
+          <li>
+            <strong>Hẹn khung giờ giao</strong>
+            Giao trong ngày, từ {FLOWER_DELIVERY_WINDOW.from} đến {FLOWER_DELIVERY_WINDOW.to}.
+          </li>
+          <li>
+            <strong>Ảnh hoa trước khi giao</strong>
+            Tuỳ chọn: tiệm gửi ảnh bó hoa thực tế để bạn duyệt.
+          </li>
+        </ul>
+
+        <div className="fz-section-head">
+          <h2>Bộ sưu tập</h2>
+          <span>{products.length > 0 ? `${products.length} thiết kế` : ''}</span>
+        </div>
+
+        {products.length === 0 ? (
+          <p className="fz-empty">Bộ sưu tập đang được cập nhật. Bạn quay lại sau ít phút nhé.</p>
+        ) : (
+          <ul className="fz-grid">
+            {products.map((p) => (
+              <li key={p.id}>
+                <Link className="fz-card" href={`/san-pham/${p.slug}`}>
+                  <div className="fz-frame">
+                    {p.thumbnail && (
+                      // eslint-disable-next-line @next/next/no-img-element -- ảnh tiệm hoa, chưa qua bộ tối ưu ảnh của web
+                      <img src={p.thumbnail} alt={p.name} loading="lazy" decoding="async" />
+                    )}
+                  </div>
+                  <h3 className="fz-name">{p.name}</h3>
+                  <span className="fz-price">{formatVnd(p.salePrice ?? p.basePrice)}</span>
+                  <FlowerPartnerBadge />
+                </Link>
+              </li>
+            ))}
+          </ul>
+        )}
+
+        <footer className="fz-foot">{FLOWER_BADGE_TEXT}. Đơn hoa do tiệm hoa chuẩn bị và giao; Tubu Tree thu tiền và hỗ trợ sau bán.</footer>
+      </div>
+    </div>
+  );
+}

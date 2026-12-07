@@ -279,6 +279,14 @@ export const FEATURE_FLAGS: FeatureFlag[] = [
     offWarning: 'Hàng của gian hàng khu hiện lại trong danh sách chung như mọi sản phẩm công khai khác.',
   },
   {
+    key: 'zones.flower_enabled',
+    label: 'Khu Hoa & Quà tặng (Giao bởi La Vie Est Belle)',
+    description: 'Mở trang /hoa-qua-tang (web) với giao diện riêng và nhãn "Giao bởi La Vie Est Belle - Flower & Gift". Khách điền lời chúc in thiệp, người nhận, khung giờ giao khi mua hoa. Tắt (mặc định) thì trang trả 404 và cấu hình công khai không đổi.',
+    fallback: false,
+    onWarning: 'Khu Hoa & Quà tặng mở cho khách. Chỉ bật sau khi gian hàng La Vie Est Belle đã có sản phẩm và MSS đã sẵn sàng nhận đơn hoa.',
+    offWarning: 'Trang /hoa-qua-tang ẩn (404). Đơn hoa đã đặt không đổi.',
+  },
+  {
     key: 'orders.timeline_v2_enabled',
     label: 'Một dòng thời gian ở chi tiết đơn',
     description: 'Chi tiết đơn (Mini App và web) gộp thanh tiến trình và khối hành trình thành một: 4 bước kèm giờ, ngày giao dự kiến, mốc hãng vận chuyển gập dưới "Đang giao hàng", dòng "Đã báo qua Zalo" khi tin hành trình đã tới khách.',

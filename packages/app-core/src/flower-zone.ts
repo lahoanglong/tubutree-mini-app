@@ -1,0 +1,115 @@
+import { normalizeVnPhoneInput } from './phone-input';
+
+/**
+ * Khu Hoa & Quà tặng ("Giao bởi La Vie Est Belle - Flower & Gift"). Module thuần dùng chung web, Mini App và API:
+ * hằng số, khung giờ giao, kiểm các ô riêng của đơn hoa và khuôn dữ liệu gửi MSS để nhân viên chuyển đơn sang POS của tiệm hoa.
+ * Cờ `zones.flower_enabled` (mặc định TẮT) quyết định khu có hiện hay không; module này không đọc cờ.
+ */
+export const FLOWER_ZONE_FLAG = 'zones.flower_enabled';
+export const FLOWER_FULFILLMENT_PARTNER = 'LAVIEESTBELLE';
+export const FLOWER_BADGE_TEXT = 'Giao bởi La Vie Est Belle - Flower & Gift';
+export const FLOWER_STOREFRONT_SLUG = 'la-vie-est-belle';
+export const FLOWER_ZONE_PATH = '/hoa-qua-tang';
+
+export const CARD_MESSAGE_MAX = 200;
+export const RECIPIENT_NAME_MIN = 2;
+export const RECIPIENT_NAME_MAX = 60;
+
+/** Tiệm mở 07:30–20:00 mỗi ngày (JSON-LD của lavieestbelle.vn); khung giờ nằm gọn trong giờ mở cửa. */
+export const FLOWER_DELIVERY_SLOTS = ['08:00-10:00', '10:00-12:00', '12:00-15:00', '15:00-18:00', '18:00-20:00'] as const;
+/** Giờ giao sớm nhất và muộn nhất trong ngày (đầu và cuối của các khung trên). */
+export const FLOWER_DELIVERY_WINDOW = { from: '08:00', to: '20:00' } as const;
+export type FlowerDeliverySlot = (typeof FLOWER_DELIVERY_SLOTS)[number];
+
+export interface FlowerOrderInput {
+  cardMessage?: string | null;
+  recipientName?: string | null;
+  recipientPhone?: string | null;
+  deliverySlot?: string | null;
+  /** Ngày giao dạng YYYY-MM-DD (giờ Việt Nam). */
+  deliveryDate?: string | null;
+  photoBeforeDelivery?: boolean | null;
+}
+
+export interface FlowerOrderValue {
+  cardMessage: string | null;
+  recipientName: string;
+  recipientPhone: string;
+  deliverySlot: FlowerDeliverySlot;
+  deliveryDate: string;
+  photoBeforeDelivery: boolean;
+}
+
+export type FlowerOrderField = 'cardMessage' | 'recipientName' | 'recipientPhone' | 'deliverySlot' | 'deliveryDate';
+export type FlowerOrderResult = { ok: true; value: FlowerOrderValue } | { ok: false; errors: Partial<Record<FlowerOrderField, string>> };
+
+const VN_MOBILE = /^0\d{9}$/;
+const DATE = /^\d{4}-\d{2}-\d{2}$/;
+// Dấu điều khiển (trừ xuống dòng) không được vào lời chúc in thiệp.
+// eslint-disable-next-line no-control-regex
+const CONTROL = /[\u0000-\u0009\u000B-\u001F\u007F]/;
+
+const vnToday = (now: Date) => new Date(now.getTime() + 7 * 3_600_000).toISOString().slice(0, 10);
+
+export function validateFlowerOrder(input: FlowerOrderInput, now: Date = new Date()): FlowerOrderResult {
+  const errors: Partial<Record<FlowerOrderField, string>> = {};
+  const card = (input.cardMessage ?? '').replace(/\r\n/g, '\n').trim();
+  if ([...card].length > CARD_MESSAGE_MAX) errors.cardMessage = `Lời chúc tối đa ${CARD_MESSAGE_MAX} ký tự.`;
+  else if (CONTROL.test(card)) errors.cardMessage = 'Lời chúc có ký tự không hợp lệ.';
+
+  const name = (input.recipientName ?? '').trim().replace(/\s+/g, ' ');
+  if ([...name].length < RECIPIENT_NAME_MIN) errors.recipientName = 'Nhập tên người nhận hoa.';
+  else if ([...name].length > RECIPIENT_NAME_MAX) errors.recipientName = `Tên người nhận tối đa ${RECIPIENT_NAME_MAX} ký tự.`;
+
+  const phone = normalizeVnPhoneInput(input.recipientPhone ?? '');
+  if (!phone) errors.recipientPhone = 'Nhập số điện thoại người nhận.';
+  else if (!VN_MOBILE.test(phone)) errors.recipientPhone = 'Số điện thoại người nhận chưa đúng. Nhập 10 số bắt đầu bằng 0.';
+
+  const slot = input.deliverySlot ?? '';
+  if (!(FLOWER_DELIVERY_SLOTS as readonly string[]).includes(slot)) errors.deliverySlot = 'Chọn khung giờ giao hoa.';
+
+  const date = input.deliveryDate ?? '';
+  if (!DATE.test(date) || Number.isNaN(Date.parse(`${date}T00:00:00Z`)) || new Date(`${date}T00:00:00Z`).toISOString().slice(0, 10) !== date) errors.deliveryDate = 'Chọn ngày giao hoa.';
+  else if (date < vnToday(now)) errors.deliveryDate = 'Ngày giao không được ở quá khứ.';
+
+  if (Object.keys(errors).length > 0) return { ok: false, errors };
+  return {
+    ok: true,
+    value: {
+      cardMessage: card === '' ? null : card,
+      recipientName: name,
+      recipientPhone: phone,
+      deliverySlot: slot as FlowerDeliverySlot,
+      deliveryDate: date,
+      photoBeforeDelivery: input.photoBeforeDelivery === true,
+    },
+  };
+}
+
+/**
+ * Khuôn gửi MSS cho đơn hoa: nhân viên MSS thấy đủ lời chúc, người nhận, khung giờ để chuyển một chạm sang POS Pancake của tiệm.
+ * Chỉ dựng dữ liệu; việc nối vào bộ gửi MSS cần thống nhất hợp đồng với MSS (mss-r17) nên CHƯA nối.
+ */
+export interface FlowerFulfillmentPayload {
+  fulfillmentPartner: typeof FLOWER_FULFILLMENT_PARTNER;
+  orderCode: string;
+  cardMessage: string | null;
+  recipient: { name: string; phone: string };
+  delivery: { date: string; slot: FlowerDeliverySlot };
+  photoBeforeDelivery: boolean;
+}
+
+export function buildFlowerFulfillmentPayload(orderCode: string, value: FlowerOrderValue): FlowerFulfillmentPayload {
+  return {
+    fulfillmentPartner: FLOWER_FULFILLMENT_PARTNER,
+    orderCode,
+    cardMessage: value.cardMessage,
+    recipient: { name: value.recipientName, phone: value.recipientPhone },
+    delivery: { date: value.deliveryDate, slot: value.deliverySlot },
+    photoBeforeDelivery: value.photoBeforeDelivery,
+  };
+}
+
+/** Mọi hàng trong đơn phải thuộc đối tác hoa thì đơn mới là "đơn hoa"; trộn với hàng khác thì không (tách đơn ở bước sau). */
+export const isFlowerOrder = (lines: readonly { fulfillmentPartner?: string | null }[]): boolean =>
+  lines.length > 0 && lines.every((l) => l.fulfillmentPartner === FLOWER_FULFILLMENT_PARTNER);

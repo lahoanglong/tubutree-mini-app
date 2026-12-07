@@ -103,6 +103,8 @@ export interface PublicConfig {
   webNavUnifiedBackEnabled?: boolean;
   /** Cờ `product_story.v2_enabled`: trang chi tiết vẽ thêm cảnh câu chuyện v2. API chỉ trả khoá này khi bật; thiếu → tắt. */
   storyV2Enabled?: boolean;
+  /** Khu Hoa & Quà tặng (`zones.flower_enabled`): chỉ có khoá khi bật. Thiếu = tắt. */
+  flowerZoneEnabled?: boolean;
   /** Cờ `shipping.pdp_eta_enabled`: trang chi tiết hiện "Nhận dự kiến …" và câu còn thiếu để miễn phí giao hàng. Thiếu khi API cũ → tắt. */
   pdpEtaEnabled?: boolean;
   /** Lịch kho của ngày nhận dự kiến; thiếu khi API cũ → trang chi tiết và thanh toán dùng `shippingEta` như trước. */

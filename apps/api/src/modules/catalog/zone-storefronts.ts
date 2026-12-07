@@ -11,6 +11,8 @@ import type { Prisma } from '@prisma/client';
 export const ZONES_ENABLED_KEY = 'zones.enabled';
 export const ZONE_STOREFRONTS_KEY = 'catalog.zone_storefronts';
 export const ZONE_NAMES = ['food', 'gifts'] as const;
+/** Khu Hoa & Quà tặng (La Vie Est Belle): cờ riêng, mặc định tắt. Chỉ boolean true thật mới bật. */
+export const ZONE_FLOWER_ENABLED_KEY = 'zones.flower_enabled';
 export const ZONE_CUTOFF_KEY = 'zones.cutoff_time';
 const HHMM = /^([01]\d|2[0-3]):[0-5]\d$/;
 
@@ -35,6 +37,7 @@ export function zoneStorefrontIds(value: unknown): string[] {
 /** Write rule: an object with only `food` / `gifts`, each a storefront id (or a short list of ids) or empty. */
 export const ZONE_JSON_RULES: Record<string, (value: unknown) => string | null> = {
   [ZONES_ENABLED_KEY]: (value) => (typeof value === 'boolean' ? null : 'phải là true hoặc false'),
+  [ZONE_FLOWER_ENABLED_KEY]: (value) => (typeof value === 'boolean' ? null : 'phải là true hoặc false'),
   [ZONE_STOREFRONTS_KEY]: (value) => {
     if (!value || typeof value !== 'object' || Array.isArray(value)) return 'phải là đối tượng {"food": "<mã gian hàng>", "gifts": "<mã gian hàng>"}';
     for (const [k, v] of Object.entries(value)) {
