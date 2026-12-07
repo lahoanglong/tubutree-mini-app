@@ -113,3 +113,14 @@ describe('ZaloPaymentPage', () => {
     expect(q('zalo-pay-failed')).toBeNull();
   });
 });
+
+describe('ZaloPaymentPage — máy chủ từ chối vì lần trước đang xử lý', () => {
+  it('hiện "đang xử lý", không có nút Thanh toán lại hay câu "chưa mở được"', async () => {
+    const message = 'Lần thanh toán trước của đơn đang được xử lý, bạn chờ vài phút rồi xem lại đơn nhé.';
+    mocks.pay.mockRejectedValue(Object.assign(new Error('400'), { isHttpError: true, response: { status: 400, data: { message } } }));
+    await mount();
+    expect(q('zalo-pay-pending')).toBeTruthy();
+    expect(q('zalo-pay-error')).toBeNull();
+    expect(host.textContent).not.toContain('Thanh toán lại');
+  });
+});

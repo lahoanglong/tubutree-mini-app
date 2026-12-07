@@ -17,6 +17,7 @@ const PAGE_TITLE = 'Thanh toán qua Zalo';
 const PAID_TEXT = 'Thanh toán thành công. Tubu Tree đã nhận tiền và đang chuẩn bị đơn của bạn.';
 const FAILED_TEXT = 'Zalo chưa xác nhận thanh toán. Đơn vẫn được giữ. Nếu bạn đã bị trừ tiền, Tubu sẽ tự ghi nhận hoặc hoàn lại.';
 const PENDING_TEXT = 'Zalo đang xử lý giao dịch. Bạn chờ một lát rồi bấm Kiểm tra lại nhé, đừng thanh toán lần nữa.';
+const STILL_PROCESSING = 'đang được xử lý';
 const ERROR_TEXT = 'Chưa mở được thanh toán qua Zalo. Bạn thử lại nhé.';
 
 /**
@@ -59,8 +60,10 @@ export default function ZaloPaymentPage() {
       settle(res.status, res.message);
     } catch (e) {
       // SDK đã mở rồi đóng mà không có kết quả (hoặc lỗi mạng): có mã đơn Zalo thì để khách kiểm tra lại, chưa có thì cho thử lại từ đầu.
-      setPhase(gatewayOrderId.current ? 'pending' : 'error');
-      setMessage(getErrorMessage(e));
+      // Máy chủ từ chối mở phiên mới vì lần trước đang xử lý: đó là "chờ", không phải lỗi để bấm trả lại.
+      const msg = getErrorMessage(e);
+      setPhase(gatewayOrderId.current || msg.includes(STILL_PROCESSING) ? 'pending' : 'error');
+      setMessage(msg);
     }
   }, [code, settle]);
 

@@ -553,3 +553,33 @@ describe('R4', () => {
     expect(recordOverpayment).not.toHaveBeenCalled();
   });
 });
+
+describe('R5: tiền Zalo báo đã trả mà máy chủ không đọc đủ → cron báo người đối soát', () => {
+  it.each([
+    ['cách trả lạ', { method: 'WALLET_X' }],
+    ['thiếu cách trả', { method: undefined }],
+    ['thiếu số tiền', { amount: undefined }],
+  ])('reconcileAttempt %s: đánh dấu 1 lần, không applyGatewayPayment', async (_n, over) => {
+    const { svc, applyGatewayPayment, flagNeedsReview } = setup({ attempt: { gatewayOrderId: 'ZMP-1' } });
+    axiosGet.mockResolvedValueOnce(wire(over));
+    expect(await svc.reconcileAttempt('zc_TUBU1_aaaaaa', 'ZMP-1')).toBe('PENDING');
+    expect(applyGatewayPayment).not.toHaveBeenCalled();
+    expect(flagNeedsReview).toHaveBeenCalledTimes(1);
+    expect(flagNeedsReview.mock.calls[0]![1]).toContain('đối soát tay');
+  });
+
+  it('đồng bộ từ Mini App (callback còn đang tới) không đánh dấu; BANK không đánh dấu hai lần; extradata lệch không đánh dấu', async () => {
+    const a = setup();
+    axiosGet.mockResolvedValueOnce(wire({ method: 'WALLET_X' }));
+    await a.svc.syncFromClient('u1', 'TUBU1', 'ZMP-1');
+    expect(a.flagNeedsReview).not.toHaveBeenCalled();
+    const b = setup({ attempt: { gatewayOrderId: 'ZMP-1' } });
+    axiosGet.mockResolvedValueOnce(wire({ method: 'BANK' }));
+    await b.svc.reconcileAttempt('zc_TUBU1_aaaaaa', 'ZMP-1');
+    expect(b.flagNeedsReview).toHaveBeenCalledTimes(1);
+    const c = setup({ attempt: { gatewayOrderId: 'ZMP-1' } });
+    axiosGet.mockResolvedValueOnce(wire({ extradata: extra('zc_KHAC_bbbbbb') }));
+    await c.svc.reconcileAttempt('zc_TUBU1_aaaaaa', 'ZMP-1');
+    expect(c.flagNeedsReview).not.toHaveBeenCalled();
+  });
+});

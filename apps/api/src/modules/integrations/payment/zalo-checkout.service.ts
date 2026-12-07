@@ -251,7 +251,21 @@ export class ZaloCheckoutService {
   /** Cho cron đối soát: hỏi Zalo về một lần thử đã biết mã đơn Zalo và ghi nhận qua đúng đường của callback. */
   async reconcileAttempt(appTransId: string, gatewayOrderId: string): Promise<ZaloCheckoutStatus> {
     const res = await this.getStatus(gatewayOrderId);
-    return this.applyStatus(appTransId, res, 'query', gatewayOrderId);
+    const status = await this.applyStatus(appTransId, res, 'query', gatewayOrderId);
+    // Chỉ cron báo: lúc Mini App vừa đồng bộ thì callback còn đang tới. Mất callback mà không báo thì đơn tự huỷ với tiền treo.
+    if (status === 'PENDING' && res.returnCode === 1 && this.appTransIdOf(res.extradata) === appTransId) await this.flagUnreadableSuccess(appTransId, res);
+    return status;
+  }
+
+  private async flagUnreadableSuccess(appTransId: string, res: ZaloStatusResponse): Promise<void> {
+    const verdict = this.moneyVerdict(res.method);
+    // BANK đã được holdForReview báo; số tiền đọc được và cách trả thu tiền thì applyGatewayPayment đã tự đánh dấu.
+    if (verdict === 'REVIEW' || (verdict === 'YES' && Number.isInteger(res.amount))) return;
+    const attempt = await this.prisma.paymentAttempt.findUnique({ where: { appTransId } });
+    if (!attempt) return;
+    await this.zalopay
+      .flagNeedsReview(attempt.orderId, `Zalo báo lệnh ${appTransId} thành công nhưng thiếu/lạ cách trả hoặc số tiền: đối soát tay.`, 'kết quả Checkout Zalo không đọc đủ')
+      .catch((err) => this.logger.warn(`Không đánh dấu cần xem cho lần thử ${appTransId}: ${safeErrorText(err)}`));
   }
 
   /** Cách trả có thu tiền thật không. BANK chưa được xác nhận là "thành công = tiền đã về" nên chỉ đưa người đối soát xem, từ cả callback lẫn get-status. */
