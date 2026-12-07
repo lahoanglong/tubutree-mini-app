@@ -1074,11 +1074,6 @@ export default function CartPage() {
           </div>
         </div>
       )}
-      {undoError && (
-        <p role="alert" className="mt-3 text-sm text-danger-fg">
-          {undoError}
-        </p>
-      )}
       {cart && cart.items.length > 0 && pendingRemove && (
         <ConfirmSheetLazy
           open={confirmOpen}
@@ -1123,7 +1118,20 @@ export default function CartPage() {
             </span>
           </div>
         )}
-        {!undoBar && saveNote && (
+        {!undoBar && undoError && (
+          <div
+            data-surface="inverse"
+            data-testid="cart-undo-error"
+            role="alert"
+            className={`${TOAST_BAR} justify-between py-2 ${showBar ? 'bottom-[calc(var(--sticky-bar-h,8rem)+0.5rem)] lg:bottom-6' : 'bottom-6'}`}
+          >
+            <span>{undoError}</span>
+            <button type="button" onClick={() => setUndoError(null)} className={`${TOAST_ACTION} shrink-0`}>
+              Đóng
+            </button>
+          </div>
+        )}
+        {!undoBar && !undoError && saveNote && (
           <div
             data-surface="inverse"
             data-testid="cart-save-note"
