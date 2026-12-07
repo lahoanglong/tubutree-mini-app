@@ -6,6 +6,7 @@ import { APP_GUARD } from '@nestjs/core';
 import { JwtModule, JwtService } from '@nestjs/jwt';
 import { PassportModule } from '@nestjs/passport';
 import { Test } from '@nestjs/testing';
+import { THROTTLER_LIMIT, THROTTLER_TTL } from '@nestjs/throttler/dist/throttler.constants';
 import { IS_PUBLIC_KEY } from '../../common/decorators/public.decorator';
 import { ROLES_KEY } from '../../common/decorators/roles.decorator';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
@@ -219,6 +220,74 @@ describe('DataExportService', () => {
   });
 });
 
+describe('DataExportService — đường chưa phủ (P-T-TG-DATAEXPORT)', () => {
+  const rowsOf = (n: number, extra: (i: number) => Record<string, unknown>): Row[] =>
+    Array.from({ length: n }, (_, i) => ({ ...extra(i), userId: 'a', createdAt: new Date(NOW.getTime() - i * 1000) }));
+
+  it('mỗi danh sách có trần riêng: điểm 2000, ví 2000, đánh giá 500; cắt đúng, giữ dòng mới nhất, chỉ cờ của danh sách đó bật', async () => {
+    const cap = DATA_EXPORT_LIST_CAP;
+    const rows = {
+      pointsTransaction: rowsOf(cap.pointsTransactions + 3, (i) => ({ delta: i, reason: 'CHECKIN:DAY_1', refType: 'CHECKIN', refId: null })),
+      walletTransaction: rowsOf(cap.walletTransactions + 1, (i) => ({ delta: i })),
+      review: rowsOf(cap.reviews + 2, (i) => ({ comment: `R-${i}` })),
+    };
+    const out = await svc(fake({ rows })).export('a', NOW);
+    expect(out.pointsTransactions).toHaveLength(cap.pointsTransactions);
+    expect(out.pointsTransactions[0]).toMatchObject({ delta: 0 });
+    expect(out.walletTransactions).toHaveLength(cap.walletTransactions);
+    expect(out.reviews).toHaveLength(cap.reviews);
+    expect(out.reviews[0]).toMatchObject({ comment: 'R-0' });
+    expect(out.truncated).toEqual({ orders: false, reviews: true, pointsTransactions: true, walletTransactions: true });
+  });
+
+  it('đúng bằng trần thì chưa cắt (take = trần + 1 để biết có dư)', async () => {
+    const cap = DATA_EXPORT_LIST_CAP.reviews;
+    const f = fake({ rows: { review: rowsOf(cap, (i) => ({ comment: `R-${i}` })) } });
+    const out = await svc(f).export('a', NOW);
+    expect(out.reviews).toHaveLength(cap);
+    expect(out.truncated.reviews).toBe(false);
+    expect(f.tx.review.findMany).toHaveBeenCalledWith(expect.objectContaining({ take: cap + 1 }));
+  });
+
+  it('biên 24 giờ: mốc đúng 24 giờ trước vẫn chặn (429, Retry-After tối thiểu 1 giây), quá 1 mili giây thì cho xuất', async () => {
+    const edge = fake({ events: [{ userId: 'a', kind: 'DATA_EXPORT', createdAt: new Date(NOW.getTime() - DATA_EXPORT_WINDOW_MS) }] });
+    const err = await svc(edge).export('a', NOW).catch((e) => e);
+    expect(err.status).toBe(429);
+    expect(err.getResponse()).toMatchObject({ retryAfterSec: 1 });
+    const past = fake({ events: [{ userId: 'a', kind: 'DATA_EXPORT', createdAt: new Date(NOW.getTime() - DATA_EXPORT_WINDOW_MS - 1) }] });
+    await expect(svc(past).export('a', NOW)).resolves.toMatchObject({ user: { id: 'a' } });
+    expect(past.events).toHaveLength(2);
+  });
+
+  it('kiểm nhanh bỏ lỡ (lời gọi song song vừa ghi mốc): kiểm dưới khoá vẫn chặn mốc đúng biên 24 giờ', async () => {
+    const f = fake({ events: [{ userId: 'a', kind: 'DATA_EXPORT', createdAt: new Date(NOW.getTime() - DATA_EXPORT_WINDOW_MS) }] });
+    (f.prisma as unknown as { userAdminEvent: { findFirst: jest.Mock } }).userAdminEvent = { findFirst: jest.fn(async () => null) };
+    const err = await svc(f).export('a', NOW).catch((e) => e);
+    expect(err.status).toBe(429);
+    expect(f.events).toHaveLength(1);
+  });
+
+  it('cờ chỉ nhận đúng true: chuỗi "true", số 1, null đều 404 và không đụng cơ sở dữ liệu', async () => {
+    for (const value of ['true', 1, null, 'on']) {
+      const f = fake();
+      const cfg = { get: jest.fn(async () => value) } as unknown as SystemConfigService;
+      const err = await new DataExportService(f.prisma, cfg).export('a', NOW).catch((e) => e);
+      expect([String(value), err.status]).toEqual([String(value), 404]);
+      expect(f.prisma.$transaction).not.toHaveBeenCalled();
+      expect(f.events).toHaveLength(0);
+    }
+  });
+
+  it('khách bị khoá vẫn xuất được dữ liệu của chính mình (bộ lọc chỉ theo userId, không theo trạng thái)', async () => {
+    const f = fake();
+    await svc(f).export('a', NOW);
+    for (const m of [f.tx.address, f.tx.order, f.tx.review, f.tx.pointsTransaction, f.tx.walletTransaction]) {
+      const where = m.findMany.mock.calls[0]![0].where as Record<string, unknown>;
+      expect(Object.keys(where).filter((k) => k !== 'userId' && k !== 'NOT')).toEqual([]);
+    }
+  });
+});
+
 describe('GET /me/data-export (controller)', () => {
   const handler = DataExportController.prototype.get;
   it('là GET me/data-export, cần đăng nhập, không giới hạn role, không cache chung, không nhận tham số khách', () => {
@@ -229,6 +298,11 @@ describe('GET /me/data-export (controller)', () => {
     expect(Reflect.getMetadata(ROLES_KEY, handler)).toBeUndefined();
     expect(Reflect.getMetadata('__headers__', handler)).toEqual([{ name: 'Cache-Control', value: 'private, no-store' }]);
     expect(handler.length).toBe(2);
+  });
+
+  it('giới hạn tốc độ phụ: 5 lần mỗi 60 giây (chặn dò liên tục; hạn mức 24 giờ do service giữ)', () => {
+    expect(Reflect.getMetadata(`${THROTTLER_LIMIT}default`, handler)).toBe(5);
+    expect(Reflect.getMetadata(`${THROTTLER_TTL}default`, handler)).toBe(60_000);
   });
 });
 
