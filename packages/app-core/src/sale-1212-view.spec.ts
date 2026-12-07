@@ -24,6 +24,12 @@ describe('sale1212View', () => {
       expect(sale1212View(d, now)).toBeNull();
     }
   });
+  it('mã đã quá hạn riêng (khối còn chạy): không đưa mã ra, khối vẫn hiện', () => {
+    const coupon = { code: 'TUBU1212', type: 'AMOUNT' as const, value: 50_000, minOrder: 499_000, maxDiscount: null, endAt: '2026-12-12T16:59:59.000Z' };
+    const view = sale1212View({ enabled: true, endsAt: '2027-01-30T16:59:59.000Z', coupon }, at('2026-12-13T02:00:00Z'));
+    expect(view).not.toBeNull();
+    expect(view!.coupon).toBeNull();
+  });
   it('bật và chưa quá hạn: hiện, giữ mã; qua hạn theo giờ máy khách (HTML cũ) thì tự ẩn', () => {
     const coupon = { code: 'TUBU1212', type: 'AMOUNT' as const, value: 50_000, minOrder: 499_000, maxDiscount: null, endAt: ENDS };
     expect(sale1212View({ ...ON, coupon }, at('2026-12-12T16:59:58Z'))).toEqual({ endsAtMs: at(ENDS), coupon });

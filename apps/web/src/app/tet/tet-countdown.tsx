@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { serverNow } from '@tubutree/app-core/server-clock';
 import { TET_COPY } from '@/lib/tet-landing-copy';
 
 export interface Remaining {
@@ -26,8 +27,8 @@ export function TetCountdown({ endsAt, initialNowMs }: { endsAt: string; initial
   const endsAtMs = Date.parse(endsAt);
   const [now, setNow] = useState(initialNowMs);
   useEffect(() => {
-    setNow(Date.now());
-    const id = window.setInterval(() => setNow(Date.now()), 1000);
+    setNow(serverNow());
+    const id = window.setInterval(() => setNow(serverNow()), 1000);
     return () => window.clearInterval(id);
   }, []);
   const left = remainingUntil(endsAtMs, now);

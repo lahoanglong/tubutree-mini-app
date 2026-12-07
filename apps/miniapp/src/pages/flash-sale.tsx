@@ -289,7 +289,7 @@ export default function FlashSalePage() {
     else if (itemsQ.isError) list = <ErrorState variant="inline" message={getLoadErrorMessage(itemsQ.error)} onRetry={() => itemsQ.refetch()} retrying={itemsQ.isFetching} />;
     else if (serverEnded)
       list = <EmptyState variant="inline" art="sprout" heading={fillCopy('flash.endedTitle')} ctaLabel={fillCopy('flash.endedCta')} onCta={goNextSlot} />;
-    else if (rows.length === 0) list = <EmptyState variant="inline" art="box" heading={fillCopy('flash.slotEmpty')} />;
+    else if (rows.length === 0) list = <EmptyState variant="inline" art="box" heading={fillCopy('flash.slotEmpty')} ctaLabel={fillCopy('flash.endedCta')} onCta={goNextSlot} />;
     else
       list = (
         <ul style={{ listStyle: 'none', margin: 0, padding: '8px 16px 0', display: 'flex', flexDirection: 'column', gap: 8 }}>
