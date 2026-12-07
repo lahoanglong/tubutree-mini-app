@@ -60,3 +60,17 @@ describe('ArticleBody: thẻ sản phẩm giữa bài', () => {
     expect(box.textContent).toContain('{{product:x}}');
   });
 });
+
+describe('ArticleBody: id cho đề mục (mục lục nhảy tới)', () => {
+  it('mỗi h2 có id theo chữ không dấu; trùng tên thì -2; h3 không có id', () => {
+    const box = html(<ArticleBody html="<h2>Cách làm</h2><p>a</p><h3>Con</h3><h2>Cách làm</h2><h2>Lưu ý quan trọng</h2>" />);
+    expect([...box.querySelectorAll('h2')].map((h) => h.id)).toEqual(['cach-lam', 'cach-lam-2', 'luu-y-quan-trong']);
+    expect(box.querySelector('h3')!.id).toBe('');
+  });
+  it('id trong thân bài khớp đúng id trong mục lục (cùng hàm)', async () => {
+    const { articleHeadings } = await import('@/lib/article-reader');
+    const body = '<h2>Khi nào nên rửa tay</h2><p>x</p><h2>5 bước theo CDC</h2><h2>Khi nào nên rửa tay</h2>';
+    const box = html(<ArticleBody html={body} />);
+    expect([...box.querySelectorAll('h2')].map((h) => h.id)).toEqual(articleHeadings(body).map((h) => h.id));
+  });
+});

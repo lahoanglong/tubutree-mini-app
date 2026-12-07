@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { articleReadingMinutes, READING_WORDS_PER_MINUTE } from './article-reader';
+import { articleHeadings, articleReadingMinutes, READING_WORDS_PER_MINUTE } from './article-reader';
 
 const words = (n: number) => Array.from({ length: n }, (_, i) => `từ${i}`).join(' ');
 
@@ -15,5 +15,25 @@ describe('articleReadingMinutes', () => {
   });
   it('thẻ nguy hiểm và thẻ lạ không làm tăng số từ', () => {
     expect(articleReadingMinutes(`<p>Chữ</p><script>${words(2000)}</script>`)).toBe(1);
+  });
+});
+describe('articleHeadings', () => {
+  it('chỉ lấy h2, theo thứ tự, id không dấu gạch nối', () => {
+    const h = articleHeadings('<h2>Hương liệu có mặt ở đâu</h2><p>x</p><h3>Con</h3><h2>Quy định mới: nói gì?</h2>');
+    expect(h).toEqual([
+      { id: 'huong-lieu-co-mat-o-dau', text: 'Hương liệu có mặt ở đâu' },
+      { id: 'quy-dinh-moi-noi-gi', text: 'Quy định mới: nói gì?' },
+    ]);
+  });
+  it('trùng tên thì thêm hậu tố -2, -3; tên toàn ký hiệu rơi về "muc-N"', () => {
+    const h = articleHeadings('<h2>Lưu ý</h2><h2>Lưu ý</h2><h2>Lưu ý</h2><h2>???</h2>');
+    expect(h.map((x) => x.id)).toEqual(['luu-y', 'luu-y-2', 'luu-y-3', 'muc-4']);
+  });
+  it('không có h2: mảng rỗng; h2 rỗng bị bỏ', () => {
+    expect(articleHeadings('<p>x</p>')).toEqual([]);
+    expect(articleHeadings('<h2>  </h2>')).toEqual([]);
+  });
+  it('chữ trong thẻ con của h2 vẫn được đọc (strong)', () => {
+    expect(articleHeadings('<h2>Mục <strong>đậm</strong></h2>')[0]).toEqual({ id: 'muc-dam', text: 'Mục đậm' });
   });
 });

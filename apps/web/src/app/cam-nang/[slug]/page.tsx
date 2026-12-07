@@ -6,6 +6,7 @@ import { fetchProductsBySlugs, type ProductCard } from '@tubutree/app-core/api/c
 import { productTokenSlugs } from '@tubutree/app-core/content/article-product-tokens';
 import { fillCopy } from '@tubutree/app-core/shop-copy';
 import { ArticleBody } from '@/components/articles/article-body';
+import { ArticleToc } from '@/components/articles/article-toc';
 import { ArticleComments } from '@/components/articles/article-comments';
 import { ArticleCard } from '@/components/articles/article-card';
 import { ArticleFaq } from '@/components/articles/article-faq';
@@ -18,7 +19,7 @@ import { ProductGrid, SectionHeader } from '@/components/mini';
 import { JsonLd } from '@/components/seo/json-ld';
 import { PageHeader } from '@/components/ui/page-header';
 import { loadTetComboLinks } from '@/lib/article-tet-combos';
-import { articleReadingMinutes } from '@/lib/article-reader';
+import { articleHeadings, articleReadingMinutes } from '@/lib/article-reader';
 import { READER_COPY } from '@/lib/article-reader-copy';
 import { articleCover, articleCrumbs, articleJsonLd, articleMetadata, fetchArticle, GUIDE_PATH, topicPath, type ArticleDetail } from '@/lib/articles';
 import { ApiNotFoundError, createServerHttp } from '@/lib/core-http-server';
@@ -122,6 +123,7 @@ export default async function GuideArticlePage({ params }: { params: Promise<{ s
             style={{ display: 'block', width: '100%', aspectRatio: '16 / 9', objectFit: 'cover', borderRadius: 'var(--radius-media)', background: 'var(--color-bg-media)' }}
           />
         )}
+        <ArticleToc headings={articleHeadings(a.bodyHtml)} />
         <ArticleBody html={a.bodyHtml} products={slotProducts} />
         <ArticleFaq items={a.faq ?? []} />
         <ArticleSources items={a.sources ?? []} />

@@ -366,4 +366,17 @@ describe('/cam-nang/[slug] — 5 bài Tết: JSON-LD, canonical và link combo T
     const box = await html();
     expect(box.textContent).toContain('Đăng 30/11/2026 · Cập nhật 02/12/2026 · 1 phút đọc');
   });
+
+  it('mục lục chỉ có khi bài có từ 3 đề mục h2; link #id khớp id đề mục trong thân bài', async () => {
+    expect((await html()).querySelector('[data-testid="article-toc"]')).toBeNull();
+    mocks.get.mockImplementation(async (path: string) => {
+      if (path === '/articles/qua-tet-cho-bo-me') return { ...ARTICLE, bodyHtml: '<p>a</p><h2>Một</h2><p>x</p><h2>Hai</h2><p>y</p><h2>Ba</h2><p>z</p>' };
+      throw new mocks.FakeNotFound(path);
+    });
+    const box = await html();
+    const toc = box.querySelector('[data-testid="article-toc"]')!;
+    const hrefs = [...toc.querySelectorAll('a')].map((a) => a.getAttribute('href'));
+    expect(hrefs).toEqual(['#mot', '#hai', '#ba']);
+    expect([...box.querySelectorAll('[data-testid="article-body"] h2')].map((h) => `#${h.id}`)).toEqual(hrefs);
+  });
 });
