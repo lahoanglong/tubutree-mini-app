@@ -88,3 +88,54 @@ describe('giữ lại chờ duyệt (không từ chối)', () => {
     expect(prep('áo unisex đẹp quá').hold).toBeNull();
   });
 });
+
+describe('chuẩn hoá Unicode trước khi xét (Opus MED 1, 2, LOW)', () => {
+  it('chữ fullwidth: từ cấm vẫn bị bắt và chữ lưu là chữ đã chuẩn hoá', () => {
+    expect(prep('mua o ｃａｓｉｎｏ nhe', ['casino'])).toEqual({ body: 'mua o casino nhe', hold: 'banned' });
+  });
+
+  it('link fullwidth ngoài whitelist bị giữ lại chờ duyệt', () => {
+    const out = prep('xem ｈｔｔｐｓ：／／ｅｖｉｌ．ｅｘａｍｐｌｅ／ab');
+    expect(out.hold).toBe('link');
+    expect(out.body).toContain('https://evil.example/ab');
+  });
+
+  it('SĐT xen ký tự zero-width (200B, 2060, FEFF, ZWJ, ZWNJ) vẫn bị che, không chữ số thô nào vào chữ lưu', () => {
+    for (const z of ['​', '⁠', '﻿', '‍', '‌']) {
+      const out = prep(`goi ${'0912000111'.split('').join(z)} nhe`);
+      expect(out.body.replace(/\D/g, '')).toBe('111'); // che kiểu "*******111": còn 3 số cuối như các ô khác
+      expect(out.body).not.toMatch(/\p{Cf}/u);
+    }
+  });
+
+  it('ký tự định dạng (Cf) bị bỏ khỏi chữ lưu, chữ tiếng Việt và xuống dòng giữ nguyên', () => {
+    expect(prep('Bài​ hay\nquá‮').body).toBe('Bài hay\nquá');
+  });
+
+  it('từ cấm bị chèn zero-width giữa chữ vẫn bị bắt', () => {
+    expect(prep('ca​si​no', ['casino']).hold).toBe('banned');
+  });
+
+  it('độ dài xét SAU khi chuẩn hoá và che: 400, không để Prisma ném 500', () => {
+    expect(() => prep('ﷺ'.repeat(999))).toThrow(BadRequestException);
+    expect(() => prep('a@b.cc '.repeat(140))).toThrow(BadRequestException);
+  });
+
+  it('thân sau chuẩn hoá đúng 1000 ký tự vẫn qua', () => {
+    expect(prep('ｘ'.repeat(1000)).body).toHaveLength(1000);
+  });
+});
+
+describe('tên miền trần ngoài whitelist (Opus LOW)', () => {
+  it('giữ lại chờ duyệt: evil.example/khuyen-mai, t.me/abc, site.com, www.x.vn', () => {
+    for (const t of ['xem evil.example/khuyen-mai', 'vào t.me/abc nhé', 'ghé shop-xau.com đi', 'www.hang-gia.vn rẻ lắm', 'bit.ly/3abcd']) {
+      expect([t, prep(t).hold]).toEqual([t, 'link']);
+    }
+  });
+
+  it('không giữ: tubutree.com, zalo.me, email, số thập phân, câu thường', () => {
+    for (const t of ['xem tubutree.com/cam-nang nhé', 'nhắn zalo.me/tubutree', 'em là Lan, giá 1.5kg ổn', 'Dùng xong thấy ổn.Cảm ơn shop', 'liên hệ lan@gmail.com']) {
+      expect([t, prep(t).hold]).toEqual([t, null]);
+    }
+  });
+});

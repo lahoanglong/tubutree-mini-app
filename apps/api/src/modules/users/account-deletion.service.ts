@@ -548,6 +548,18 @@ export class AccountDeletionService {
         warehousePhone: null,
       },
     });
+    // Bình luận bài Cẩm nang: tài khoản không bị xoá cứng nên ON DELETE CASCADE không chạy. Bình luận của người xoá thành REMOVED (hết hiện công khai, lời khách
+    // tự gõ có thể chứa tên/địa chỉ); lượt thích và báo cáo của họ xoá hẳn và đếm trên bình luận người khác giảm tương ứng. UPDATE tự khoá dòng bình luận
+    // nên không đua với lượt thích đang chạy (cùng khoá FOR UPDATE ở ArticleCommentsService.lockVisible).
+    await tx.articleComment.updateMany({ where: { userId, status: { not: 'REMOVED' } }, data: { status: 'REMOVED', isPinned: false } });
+    await tx.$executeRaw`
+      UPDATE "article_comments" c SET "likeCount" = GREATEST(0, c."likeCount" - 1)
+      FROM "article_comment_likes" l WHERE l."userId" = ${userId} AND l."commentId" = c.id`;
+    await tx.$executeRaw`
+      UPDATE "article_comments" c SET "reportCount" = GREATEST(0, c."reportCount" - 1)
+      FROM "article_comment_reports" r WHERE r."userId" = ${userId} AND r."commentId" = c.id`;
+    await tx.articleCommentLike.deleteMany({ where: { userId } });
+    await tx.articleCommentReport.deleteMany({ where: { userId } });
     // Chat CSKH chứa tin nhắn tự do (SĐT, địa chỉ khách tự gõ) nên xoá hẳn thay vì ẩn danh. Khoá cùng khoá advisory với lượt chuyển tin
     // để một lượt đang nhận tin xong rồi mới xoá; khoá này không đòi dòng users nên không tạo vòng chờ với khoá users ở trên.
     const conv = await tx.supportConversation.findUnique({ where: { userId }, select: { id: true, code: true } });

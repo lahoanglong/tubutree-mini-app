@@ -1,4 +1,7 @@
+SET LOCAL lock_timeout = '5s';
 -- Bình luận bài Cẩm nang (cờ articles.comments_enabled, mặc định TẮT): CHỈ tạo kiểu enum + 3 bảng mới + chỉ mục + khoá ngoại. Không đụng bảng cũ, không đổi dữ liệu.
+-- Thêm khoá ngoại giữ khoá SHARE ROW EXCLUSIVE trên "users" và "articles" trong tích tắc (bảng mới rỗng, không phải quét kiểm): lock_timeout 5 giây để migration hỏng sớm
+-- (chạy lại được) thay vì xếp hàng sau một transaction dài rồi chặn mọi ghi vào "users". Image cũ không đọc, không ghi 3 bảng này.
 -- Rollback (khi chưa có dữ liệu thật): xoá 3 bảng article_comment_reports, article_comment_likes, article_comments rồi xoá kiểu ArticleCommentStatus.
 
 -- CreateEnum
@@ -64,6 +67,9 @@ CREATE UNIQUE INDEX "article_comment_likes_commentId_userId_key" ON "article_com
 
 -- CreateIndex
 CREATE UNIQUE INDEX "article_comment_reports_commentId_userId_key" ON "article_comment_reports"("commentId", "userId");
+
+-- CreateIndex
+CREATE INDEX "article_comment_reports_userId_idx" ON "article_comment_reports"("userId");
 
 -- AddForeignKey
 ALTER TABLE "article_comments" ADD CONSTRAINT "article_comments_articleId_fkey" FOREIGN KEY ("articleId") REFERENCES "articles"("id") ON DELETE CASCADE ON UPDATE CASCADE;

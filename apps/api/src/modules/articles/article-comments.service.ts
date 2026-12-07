@@ -1,3 +1,4 @@
+import { ANONYMIZED_NAME } from '../users/account-deletion.service';
 import { BadRequestException, ConflictException, ForbiddenException, HttpException, HttpStatus, Injectable, NotFoundException } from '@nestjs/common';
 import type { Prisma } from '@prisma/client';
 import { publicDisplayName } from '../../common/mask-name';
@@ -30,6 +31,8 @@ import {
 
 type Status = 'PUBLISHED' | 'PENDING' | 'HIDDEN' | 'REMOVED';
 const STATUSES: readonly Status[] = ['PUBLISHED', 'PENDING', 'HIDDEN', 'REMOVED'];
+/** Hàng duyệt "bị báo": đang hiện nhưng đủ báo cáo (ghim/nhân viên không tự ẩn). */
+const REPORTED = 'REPORTED';
 /** Bình luận khách thấy: đang hiện, và nếu là trả lời thì gốc cũng đang hiện (ẩn gốc là ẩn cả nhánh). */
 const visible = (): Prisma.ArticleCommentWhereInput => ({ status: 'PUBLISHED', OR: [{ parentId: null }, { parent: { status: 'PUBLISHED' } }] });
 
@@ -41,6 +44,17 @@ export interface PublicComment {
   likeCount: number;
   isPinned: boolean;
   replies: PublicComment[];
+}
+
+interface LockedComment {
+  id: string;
+  userId: string;
+  status: string;
+  likeCount: number;
+  isPinned: boolean;
+  role: string;
+  parentStatus: string | null;
+  articleStatus: string;
 }
 
 interface CommentRow {
@@ -55,7 +69,7 @@ interface CommentRow {
 
 const toPublic = (r: CommentRow): PublicComment => ({
   id: r.id,
-  author: publicDisplayName(r.user.fullName),
+  author: publicDisplayName(r.user.fullName === ANONYMIZED_NAME ? null : r.user.fullName),
   body: r.body,
   createdAt: r.createdAt.toISOString(),
   likeCount: r.likeCount,
@@ -173,12 +187,22 @@ export class ArticleCommentsService {
     });
   }
 
-  /** Khoá dòng bình luận (FOR UPDATE) và chỉ nhận bình luận đang hiện. */
-  private async lockVisible(tx: Prisma.TransactionClient, commentId: string): Promise<{ id: string; userId: string; status: string; likeCount: number }> {
-    const rows = await tx.$queryRaw<{ id: string; userId: string; status: string; likeCount: number }[]>`
-      SELECT id, "userId", status::text AS status, "likeCount" FROM article_comments WHERE id = ${commentId} FOR UPDATE`;
+  /**
+   * Khoá dòng bình luận (FOR UPDATE) và chỉ nhận bình luận đang hiện THẬT: chính nó, gốc của nó (nếu là trả lời) và bài đều phải đang đăng.
+   * Trả thêm ghim và vai trò tác giả để quyết định có tự ẩn khi bị báo không.
+   */
+  private async lockVisible(tx: Prisma.TransactionClient, commentId: string): Promise<LockedComment> {
+    const rows = await tx.$queryRaw<LockedComment[]>`
+      SELECT c.id, c."userId", c.status::text AS status, c."likeCount", c."isPinned", u.role::text AS role,
+             p.status::text AS "parentStatus", a.status::text AS "articleStatus"
+      FROM article_comments c
+      JOIN users u ON u.id = c."userId"
+      JOIN articles a ON a.id = c."articleId"
+      LEFT JOIN article_comments p ON p.id = c."parentId"
+      WHERE c.id = ${commentId}
+      FOR UPDATE OF c`;
     const c = rows[0];
-    if (!c || c.status !== 'PUBLISHED') throw new NotFoundException('Không tìm thấy bình luận.');
+    if (!c || c.status !== 'PUBLISHED' || c.articleStatus !== 'PUBLISHED' || (c.parentStatus !== null && c.parentStatus !== 'PUBLISHED')) throw new NotFoundException('Không tìm thấy bình luận.');
     return c;
   }
 
@@ -218,9 +242,16 @@ export class ArticleCommentsService {
       if (existing) return { ok: true as const };
       await tx.articleCommentReport.create({ data: { commentId, userId, reason } });
       const reporters = await tx.articleCommentReport.count({ where: { commentId } });
+      // Bình luận đang ghim hay của nhân viên/quản trị không tự ẩn vì ba tài khoản báo: vào hàng duyệt (heldReason) nhưng vẫn hiện.
+      const protectedComment = c.isPinned || c.role === 'STAFF' || c.role === 'ADMIN';
       await tx.articleComment.update({
         where: { id: commentId },
-        data: reporters >= COMMENT_REPORT_AUTO_HOLD ? { reportCount: reporters, status: 'PENDING', heldReason: 'reports' } : { reportCount: reporters },
+        data:
+          reporters < COMMENT_REPORT_AUTO_HOLD
+            ? { reportCount: reporters }
+            : protectedComment
+              ? { reportCount: reporters, heldReason: 'reports' }
+              : { reportCount: reporters, status: 'PENDING', heldReason: 'reports' },
       });
       return { ok: true as const };
     });
@@ -238,7 +269,8 @@ export class ArticleCommentsService {
   async adminList(q: { status?: string; articleId?: string; page?: number }) {
     const status: Status = STATUSES.includes(q.status as Status) ? (q.status as Status) : 'PENDING';
     const page = clamp(q.page, 1, 10_000, 1);
-    const where = { status, ...(q.articleId ? { articleId: q.articleId } : {}) };
+    const base = q.status === REPORTED ? { status: 'PUBLISHED' as const, heldReason: 'reports' } : { status };
+    const where = { ...base, ...(q.articleId ? { articleId: q.articleId } : {}) };
     const rows = await this.prisma.articleComment.findMany({
       where,
       orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
@@ -269,7 +301,7 @@ export class ArticleCommentsService {
         articleTitle: r.article.title,
         parentId: r.parentId,
         userId: r.userId,
-        author: publicDisplayName(r.user.fullName),
+        author: publicDisplayName(r.user.fullName === ANONYMIZED_NAME ? null : r.user.fullName),
         body: r.body,
         status: r.status,
         isPinned: r.isPinned,
@@ -283,32 +315,39 @@ export class ArticleCommentsService {
 
   async moderate(adminId: string, id: string, action: CommentAdminAction) {
     if (!(COMMENT_ADMIN_ACTIONS as readonly string[]).includes(action)) throw new BadRequestException('Thao tác không hợp lệ.');
-    const c = await this.prisma.articleComment.findUnique({ where: { id }, select: { id: true, articleId: true, parentId: true, status: true, isPinned: true } });
-    if (!c) throw new NotFoundException('Không tìm thấy bình luận.');
-    const stamp = { moderatedById: adminId, moderatedAt: new Date() };
-    let data: Prisma.ArticleCommentUpdateInput;
-    switch (action) {
-      case 'hide':
-        data = { status: 'HIDDEN' };
-        break;
-      case 'show':
-        if (c.status === 'REMOVED') throw new ConflictException('Bình luận đã xoá, không hiện lại được.');
-        data = { status: 'PUBLISHED', heldReason: null };
-        break;
-      case 'remove':
-        data = { status: 'REMOVED', isPinned: false };
-        break;
-      case 'pin': {
-        if (c.parentId !== null) throw new BadRequestException('Chỉ ghim được bình luận gốc.');
-        if (c.status !== 'PUBLISHED') throw new BadRequestException('Chỉ ghim được bình luận đang hiện.');
-        const pinned = await this.prisma.articleComment.count({ where: { articleId: c.articleId, isPinned: true, status: 'PUBLISHED' } });
-        if (pinned >= COMMENT_PINNED_MAX) throw new ConflictException(`Mỗi bài ghim tối đa ${COMMENT_PINNED_MAX} bình luận.`);
-        data = { isPinned: true };
-        break;
+    return this.prisma.$transaction(async (tx) => {
+      const c = await tx.articleComment.findUnique({ where: { id }, select: { id: true, articleId: true, parentId: true, status: true, isPinned: true } });
+      if (!c) throw new NotFoundException('Không tìm thấy bình luận.');
+      const stamp = { moderatedById: adminId, moderatedAt: new Date() };
+      let data: Prisma.ArticleCommentUpdateInput;
+      switch (action) {
+        case 'hide':
+          // Ẩn bỏ luôn ghim: hiện lại sau này không làm số ghim vượt trần.
+          data = { status: 'HIDDEN', isPinned: false };
+          break;
+        case 'show':
+          if (c.status === 'REMOVED') throw new ConflictException('Bình luận đã xoá, không hiện lại được.');
+          // Quản trị đã xem xong: báo cáo cũ không được cộng dồn với báo cáo sau (nếu không, một báo cáo nữa là bị ẩn lại ngay).
+          await tx.articleCommentReport.deleteMany({ where: { commentId: id } });
+          data = { status: 'PUBLISHED', heldReason: null, reportCount: 0 };
+          break;
+        case 'remove':
+          data = { status: 'REMOVED', isPinned: false };
+          break;
+        case 'pin': {
+          if (c.parentId !== null) throw new BadRequestException('Chỉ ghim được bình luận gốc.');
+          if (c.status !== 'PUBLISHED') throw new BadRequestException('Chỉ ghim được bình luận đang hiện.');
+          // Khoá theo bài: hai quản trị ghim cùng lúc không cùng qua trần.
+          await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`article-pin:${c.articleId}`}))`;
+          const pinned = await tx.articleComment.count({ where: { articleId: c.articleId, isPinned: true, status: 'PUBLISHED' } });
+          if (pinned >= COMMENT_PINNED_MAX) throw new ConflictException(`Mỗi bài ghim tối đa ${COMMENT_PINNED_MAX} bình luận.`);
+          data = { isPinned: true };
+          break;
+        }
+        default:
+          data = { isPinned: false };
       }
-      default:
-        data = { isPinned: false };
-    }
-    return this.prisma.articleComment.update({ where: { id }, data: { ...data, ...stamp }, select: { id: true, status: true, isPinned: true } });
+      return tx.articleComment.update({ where: { id }, data: { ...data, ...stamp }, select: { id: true, status: true, isPinned: true } });
+    });
   }
 }

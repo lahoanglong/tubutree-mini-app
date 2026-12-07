@@ -9,7 +9,7 @@ export { DATA_EXPORT_ENABLED_KEY };
 /** Mỗi khách một lần trong khoảng này. Mốc lưu ở user_admin_events (kind DATA_EXPORT) nên còn nguyên sau khi deploy, không nằm trong RAM. */
 export const DATA_EXPORT_WINDOW_MS = 24 * 3_600_000;
 /** Trần số dòng mỗi danh sách; vượt thì `truncated[tên]` = true và chỉ trả phần mới nhất. */
-export const DATA_EXPORT_LIST_CAP = { orders: 500, reviews: 500, pointsTransactions: 2000, walletTransactions: 2000 } as const;
+export const DATA_EXPORT_LIST_CAP = { orders: 500, reviews: 500, pointsTransactions: 2000, walletTransactions: 2000, articleComments: 500 } as const;
 
 export type DataExportList = keyof typeof DATA_EXPORT_LIST_CAP;
 
@@ -102,6 +102,13 @@ export class DataExportService {
           take: cap.walletTransactions + 1,
           select: { delta: true, balanceAfter: true, type: true, reason: true, createdAt: true },
         });
+        // Bình luận bài Cẩm nang của chính khách (kể cả đang chờ duyệt/ẩn: là dữ liệu của họ). Không kèm lý do giữ, số người báo, người duyệt: nội bộ.
+        const articleComments = await tx.articleComment.findMany({
+          where: { userId },
+          orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+          take: cap.articleComments + 1,
+          select: { id: true, parentId: true, body: true, status: true, likeCount: true, createdAt: true, article: { select: { slug: true, title: true } } },
+        });
 
         await recordUserAdminEvent(tx, { userId, kind: 'DATA_EXPORT', reason: 'Khách tự xuất dữ liệu cá nhân' });
 
@@ -110,6 +117,7 @@ export class DataExportService {
         const r = cut(reviews, 'reviews');
         const p = cut(pointsTransactions, 'pointsTransactions');
         const w = cut(walletTransactions, 'walletTransactions');
+        const ac = cut(articleComments, 'articleComments');
         return {
           generatedAt: now.toISOString(),
           user,
@@ -118,7 +126,8 @@ export class DataExportService {
           reviews: r.rows,
           pointsTransactions: p.rows,
           walletTransactions: w.rows,
-          truncated: { orders: o.truncated, reviews: r.truncated, pointsTransactions: p.truncated, walletTransactions: w.truncated },
+          articleComments: ac.rows,
+          truncated: { orders: o.truncated, reviews: r.truncated, pointsTransactions: p.truncated, walletTransactions: w.truncated, articleComments: ac.truncated },
         };
       },
       { timeout: 30_000, maxWait: 5_000 },

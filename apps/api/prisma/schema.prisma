@@ -3945,6 +3945,7 @@ model ArticleCommentReport {
   createdAt DateTime       @default(now())
 
   @@unique([commentId, userId])
+  @@index([userId])
   @@map("article_comment_reports")
 }
 

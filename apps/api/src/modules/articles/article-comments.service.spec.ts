@@ -28,8 +28,8 @@ function setup(over: { flags?: Record<string, unknown>; user?: Record<string, un
       update: jest.fn(async ({ data }: { data: Record<string, unknown> }) => row(data)),
     },
     articleCommentLike: { findUnique: jest.fn(async () => null), create: jest.fn(async () => ({})), delete: jest.fn(async () => ({})), count: jest.fn(async () => 0), findMany: jest.fn(async () => []) },
-    articleCommentReport: { findUnique: jest.fn(async () => null), create: jest.fn(async () => ({})), count: jest.fn(async () => 1), findMany: jest.fn(async () => []) },
-    $queryRaw: jest.fn(async () => [{ id: 'c1', userId: 'u2', status: 'PUBLISHED', likeCount: 0 }]),
+    articleCommentReport: { findUnique: jest.fn(async () => null), create: jest.fn(async () => ({})), count: jest.fn(async () => 1), findMany: jest.fn(async () => []), deleteMany: jest.fn(async () => ({ count: 0 })) },
+    $queryRaw: jest.fn(async () => [{ id: 'c1', userId: 'u2', status: 'PUBLISHED', likeCount: 0, isPinned: false, role: 'CUSTOMER', parentStatus: null, articleStatus: 'PUBLISHED' }]),
     $executeRaw: jest.fn(async () => 1),
     $transaction: jest.fn(async (fn: (t: unknown) => unknown): Promise<unknown> => fn(prisma)),
   };
@@ -286,11 +286,11 @@ describe('setLike', () => {
   it('bấm đúp (đã thích rồi bật lại, hoặc chưa thích mà bỏ): giữ nguyên, không ghi thêm', async () => {
     const a = setup();
     a.prisma.articleCommentLike.findUnique.mockResolvedValueOnce({ id: 'l1' });
-    a.prisma.$queryRaw.mockResolvedValueOnce([{ id: 'c1', userId: 'u2', status: 'PUBLISHED', likeCount: 5 }]);
+    a.prisma.$queryRaw.mockResolvedValueOnce([{ id: 'c1', userId: 'u2', status: 'PUBLISHED', likeCount: 5, isPinned: false, role: 'CUSTOMER', parentStatus: null, articleStatus: 'PUBLISHED' }]);
     expect(await a.svc.setLike('u1', 'c1', true)).toEqual({ liked: true, count: 5 });
     expect(a.prisma.articleCommentLike.create).not.toHaveBeenCalled();
     const b = setup();
-    b.prisma.$queryRaw.mockResolvedValueOnce([{ id: 'c1', userId: 'u2', status: 'PUBLISHED', likeCount: 5 }]);
+    b.prisma.$queryRaw.mockResolvedValueOnce([{ id: 'c1', userId: 'u2', status: 'PUBLISHED', likeCount: 5, isPinned: false, role: 'CUSTOMER', parentStatus: null, articleStatus: 'PUBLISHED' }]);
     expect(await b.svc.setLike('u1', 'c1', false)).toEqual({ liked: false, count: 5 });
     expect(b.prisma.articleCommentLike.delete).not.toHaveBeenCalled();
   });
@@ -298,7 +298,7 @@ describe('setLike', () => {
   it('bỏ thích: xoá dòng, giảm đếm nhưng không âm', async () => {
     const t = setup();
     t.prisma.articleCommentLike.findUnique.mockResolvedValueOnce({ id: 'l1' });
-    t.prisma.$queryRaw.mockResolvedValueOnce([{ id: 'c1', userId: 'u2', status: 'PUBLISHED', likeCount: 0 }]);
+    t.prisma.$queryRaw.mockResolvedValueOnce([{ id: 'c1', userId: 'u2', status: 'PUBLISHED', likeCount: 0, isPinned: false, role: 'CUSTOMER', parentStatus: null, articleStatus: 'PUBLISHED' }]);
     t.prisma.articleComment.update.mockResolvedValueOnce({ likeCount: 0 } as never);
     await t.svc.setLike('u1', 'c1', false);
     expect(t.prisma.articleCommentLike.delete).toHaveBeenCalledWith({ where: { id: 'l1' } });
@@ -319,7 +319,7 @@ describe('setLike', () => {
 
   it('không tự thích bình luận của mình (403); khách vãng lai không thích được (403)', async () => {
     const a = setup();
-    a.prisma.$queryRaw.mockResolvedValueOnce([{ id: 'c1', userId: 'u1', status: 'PUBLISHED', likeCount: 0 }]);
+    a.prisma.$queryRaw.mockResolvedValueOnce([{ id: 'c1', userId: 'u1', status: 'PUBLISHED', likeCount: 0, isPinned: false, role: 'CUSTOMER', parentStatus: null, articleStatus: 'PUBLISHED' }]);
     await expect(a.svc.setLike('u1', 'c1', true)).rejects.toBeInstanceOf(ForbiddenException);
     const b = setup({ user: { phone: null, zaloId: 'guest_abc', phoneVerifiedAt: null, isBlocked: false } });
     await expect(b.svc.setLike('u1', 'c1', true)).rejects.toBeInstanceOf(ForbiddenException);
@@ -367,7 +367,7 @@ describe('report', () => {
     expect(a.prisma.articleCommentReport.create).not.toHaveBeenCalled();
     expect(a.prisma.articleComment.update).not.toHaveBeenCalled();
     const b = setup();
-    b.prisma.$queryRaw.mockResolvedValueOnce([{ id: 'c1', userId: 'u1', status: 'PUBLISHED', likeCount: 0 }]);
+    b.prisma.$queryRaw.mockResolvedValueOnce([{ id: 'c1', userId: 'u1', status: 'PUBLISHED', likeCount: 0, isPinned: false, role: 'CUSTOMER', parentStatus: null, articleStatus: 'PUBLISHED' }]);
     await expect(b.svc.report('u1', 'c1', 'spam')).rejects.toBeInstanceOf(ForbiddenException);
   });
 
@@ -470,5 +470,102 @@ describe('admin', () => {
     t.prisma.articleComment.findUnique.mockResolvedValue(found());
     await expect(t.svc.moderate('admin1', 'c1', 'hide')).resolves.toBeDefined();
     await expect(t.svc.adminList({})).resolves.toBeDefined();
+  });
+});
+
+const FULL = { id: 'c1', userId: 'u2', status: 'PUBLISHED', likeCount: 0, isPinned: false, role: 'CUSTOMER', parentStatus: null, articleStatus: 'PUBLISHED' };
+
+describe('Opus MED 3: báo vi phạm không tự ẩn ghim/nhân viên; duyệt "hiện" xoá báo cáo', () => {
+  it('đủ 3 người báo nhưng bình luận đang ghim: vẫn hiện, vào hàng duyệt (heldReason reports), không đổi status', async () => {
+    const t = setup();
+    t.prisma.$queryRaw.mockResolvedValueOnce([{ ...FULL, isPinned: true }]);
+    t.prisma.articleCommentReport.count.mockResolvedValueOnce(3);
+    await t.svc.report('u1', 'c1', 'spam');
+    expect((t.prisma.articleComment.update.mock.calls[0]![0] as { data: unknown }).data).toEqual({ reportCount: 3, heldReason: 'reports' });
+  });
+
+  it('đủ 3 người báo nhưng tác giả là nhân viên hay quản trị: vẫn hiện, vào hàng duyệt', async () => {
+    for (const role of ['STAFF', 'ADMIN']) {
+      const t = setup();
+      t.prisma.$queryRaw.mockResolvedValueOnce([{ ...FULL, role }]);
+      t.prisma.articleCommentReport.count.mockResolvedValueOnce(3);
+      await t.svc.report('u1', 'c1', 'spam');
+      expect([role, (t.prisma.articleComment.update.mock.calls[0]![0] as { data: unknown }).data]).toEqual([role, { reportCount: 3, heldReason: 'reports' }]);
+    }
+  });
+
+  it('khách thường chưa ghim: vẫn tự chuyển chờ duyệt như cũ', async () => {
+    const t = setup();
+    t.prisma.articleCommentReport.count.mockResolvedValueOnce(3);
+    await t.svc.report('u1', 'c1', 'spam');
+    expect((t.prisma.articleComment.update.mock.calls[0]![0] as { data: unknown }).data).toEqual({ reportCount: 3, status: 'PENDING', heldReason: 'reports' });
+  });
+
+  it('"hiện" xoá hết báo cáo cũ và đặt lại số báo: báo thứ 4 không đẩy về chờ duyệt ngay', async () => {
+    const t = setup();
+    t.prisma.articleComment.findUnique.mockResolvedValue({ id: 'c1', articleId: 'art1', parentId: null, status: 'PENDING', isPinned: false });
+    await t.svc.moderate('admin1', 'c1', 'show');
+    expect(t.prisma.articleCommentReport.deleteMany).toHaveBeenCalledWith({ where: { commentId: 'c1' } });
+    expect((t.prisma.articleComment.update.mock.calls[0]![0] as { data: Record<string, unknown> }).data).toMatchObject({ status: 'PUBLISHED', heldReason: null, reportCount: 0 });
+  });
+
+  it('"hiện" trên bình luận đang hiện mà bị báo (bỏ qua báo cáo) cũng xoá báo cáo; ẩn/xoá thì không đụng báo cáo', async () => {
+    const a = setup();
+    a.prisma.articleComment.findUnique.mockResolvedValue({ id: 'c1', articleId: 'art1', parentId: null, status: 'PUBLISHED', isPinned: true });
+    await a.svc.moderate('admin1', 'c1', 'show');
+    expect(a.prisma.articleCommentReport.deleteMany).toHaveBeenCalledTimes(1);
+    for (const action of ['hide', 'remove'] as const) {
+      const b = setup();
+      b.prisma.articleComment.findUnique.mockResolvedValue({ id: 'c1', articleId: 'art1', parentId: null, status: 'PUBLISHED', isPinned: false });
+      await b.svc.moderate('admin1', 'c1', action);
+      expect(b.prisma.articleCommentReport.deleteMany).not.toHaveBeenCalled();
+    }
+  });
+
+  it('admin lọc "REPORTED": bình luận đang hiện nhưng nằm trong hàng duyệt vì bị báo', async () => {
+    const t = setup();
+    await t.svc.adminList({ status: 'REPORTED' });
+    expect((t.prisma.articleComment.findMany.mock.calls[0]![0] as { where: unknown }).where).toEqual({ status: 'PUBLISHED', heldReason: 'reports' });
+  });
+});
+
+describe('Opus nit: thích/báo chỉ khi cả chuỗi đang hiện; ghim an toàn', () => {
+  it('bình luận trả lời dưới gốc chờ duyệt/ẩn, hoặc bài đã gỡ: 404 cho thích và báo', async () => {
+    for (const over of [{ parentStatus: 'PENDING' }, { parentStatus: 'HIDDEN' }, { parentStatus: 'REMOVED' }, { articleStatus: 'DRAFT' }]) {
+      const a = setup();
+      a.prisma.$queryRaw.mockResolvedValueOnce([{ ...FULL, ...over }]);
+      await expect(a.svc.setLike('u1', 'c1', true)).rejects.toBeInstanceOf(NotFoundException);
+      const b = setup();
+      b.prisma.$queryRaw.mockResolvedValueOnce([{ ...FULL, ...over }]);
+      await expect(b.svc.report('u1', 'c1', 'spam')).rejects.toBeInstanceOf(NotFoundException);
+    }
+  });
+
+  it('trả lời dưới gốc đang hiện thì thích được', async () => {
+    const t = setup();
+    t.prisma.$queryRaw.mockResolvedValueOnce([{ ...FULL, parentStatus: 'PUBLISHED' }]);
+    await expect(t.svc.setLike('u1', 'c1', true)).resolves.toBeDefined();
+  });
+
+  it('ghim chạy trong giao dịch có khoá tư vấn theo bài; ẩn bình luận bỏ luôn ghim', async () => {
+    const t = setup();
+    t.prisma.articleComment.findUnique.mockResolvedValue({ id: 'c1', articleId: 'art1', parentId: null, status: 'PUBLISHED', isPinned: false });
+    await t.svc.moderate('admin1', 'c1', 'pin');
+    expect(t.prisma.$transaction).toHaveBeenCalled();
+    expect(t.prisma.$executeRaw).toHaveBeenCalled();
+    const h = setup();
+    h.prisma.articleComment.findUnique.mockResolvedValue({ id: 'c1', articleId: 'art1', parentId: null, status: 'PUBLISHED', isPinned: true });
+    await h.svc.moderate('admin1', 'c1', 'hide');
+    expect((h.prisma.articleComment.update.mock.calls[0]![0] as { data: Record<string, unknown> }).data).toMatchObject({ status: 'HIDDEN', isPinned: false });
+  });
+});
+
+describe('tên hiển thị người đã xoá tài khoản (Opus MED 5)', () => {
+  it('"Người dùng đã xoá" không ra "xoá N.": hiện "Bạn Tubu" ở danh sách công khai và trả lời', async () => {
+    const t = setup();
+    t.prisma.articleComment.findMany.mockResolvedValueOnce([row({ user: { fullName: 'Người dùng đã xoá' }, replies: [row({ id: 'r1', user: { fullName: 'Người dùng đã xoá' } })] })]);
+    const out = await t.svc.list('bai-hay', {});
+    expect(out.items[0]!.author).toBe('Bạn Tubu');
+    expect(out.items[0]!.replies[0]!.author).toBe('Bạn Tubu');
   });
 });

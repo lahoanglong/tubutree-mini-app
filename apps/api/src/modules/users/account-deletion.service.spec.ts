@@ -165,6 +165,7 @@ describe('AccountDeletionService.anonymize — chat CSKH', () => {
       supportRetiredCode: { upsert: jest.fn().mockImplementation(() => { order.push('retired'); return Promise.resolve({}); }) },
       supportMessage: { deleteMany: del('messages') },
       supportForward: { deleteMany: del('forwards') },
+      articleComment: { updateMany: noop }, articleCommentLike: { deleteMany: noop }, articleCommentReport: { deleteMany: noop },
     };
     const svc = new AccountDeletionService({} as unknown as PrismaService);
     await (svc as any).anonymize(tx, 'u1', 'req-1', new Date());
@@ -188,6 +189,7 @@ describe('AccountDeletionService.anonymize — chat CSKH', () => {
       supportConversation: { findUnique: jest.fn().mockResolvedValue({ id: 'c1', code: 'K7Q2' }), delete: jest.fn().mockImplementation(() => { order.push('conversation'); return Promise.resolve({}); }) },
       supportRetiredCode: { upsert: jest.fn().mockImplementation(() => { order.push('retired'); return Promise.resolve({}); }) },
       supportMessage: { deleteMany: jest.fn() }, supportForward: { deleteMany: jest.fn() },
+      articleComment: { updateMany: noop }, articleCommentLike: { deleteMany: noop }, articleCommentReport: { deleteMany: noop },
     };
     await (new AccountDeletionService({} as unknown as PrismaService) as any).anonymize(tx, 'u1', 'req-1', new Date());
     expect(order).toEqual(['retired', 'conversation']);
@@ -202,6 +204,7 @@ describe('AccountDeletionService.anonymize — chat CSKH', () => {
       supportConversation: { findUnique: jest.fn().mockResolvedValue(null), delete: jest.fn() },
       supportRetiredCode: { upsert: jest.fn() },
       supportMessage: { deleteMany: jest.fn() }, supportForward: { deleteMany: jest.fn() },
+      articleComment: { updateMany: noop }, articleCommentLike: { deleteMany: noop }, articleCommentReport: { deleteMany: noop },
     };
     const svc = new AccountDeletionService({} as unknown as PrismaService);
     await expect((svc as any).anonymize(tx, 'u1', 'req-1', new Date())).resolves.toBeUndefined();
@@ -563,5 +566,45 @@ describe('containsPhone: mã đơn ngắn (tubu-w36-02, trước gửi duyệt Z
   it('lý do có mã ngắn: xoá tài khoản vẫn nhận', async () => {
     const { svc } = build([]);
     await expect(svc.process('req-1', 'admin-1', 'đơn TB98765 và TB7K4M đã huỷ, khách đồng ý')).resolves.toMatchObject({ alreadyProcessed: false });
+  });
+});
+
+describe('AccountDeletionService.anonymize — bình luận bài Cẩm nang (Opus MED 5)', () => {
+  // Một describe trên (L41) giữ spy `anonymize` ở cấp describe; bỏ nó trước khi chạy hàm thật.
+  beforeEach(() => jest.restoreAllMocks());
+  const noop = jest.fn().mockResolvedValue({ count: 0 });
+  const mk = () => {
+    const order: string[] = [];
+    const tx: any = {
+      user: { update: jest.fn(), updateMany: noop }, referralTouch: { updateMany: noop }, address: { updateMany: noop }, order: { updateMany: noop }, orderStaffNote: { deleteMany: noop },
+      refreshToken: { updateMany: noop }, mssCartEvent: { findMany: jest.fn().mockResolvedValue([]), createMany: noop, deleteMany: noop }, dealerApplication: { updateMany: noop }, storefront: { updateMany: noop },
+      $executeRaw: jest.fn().mockImplementation(() => { order.push('raw'); return Promise.resolve(0); }),
+      supportConversation: { findUnique: jest.fn().mockResolvedValue(null), delete: jest.fn() }, supportRetiredCode: { upsert: jest.fn() }, supportMessage: { deleteMany: jest.fn() }, supportForward: { deleteMany: jest.fn() },
+      articleComment: { updateMany: jest.fn().mockImplementation(() => { order.push('comments'); return Promise.resolve({ count: 2 }); }) },
+      articleCommentLike: { deleteMany: jest.fn().mockImplementation(() => { order.push('likes'); return Promise.resolve({ count: 1 }); }) },
+      articleCommentReport: { deleteMany: jest.fn().mockImplementation(() => { order.push('reports'); return Promise.resolve({ count: 1 }); }) },
+    };
+    return { tx, order };
+  };
+
+  it('bình luận của người xoá chuyển REMOVED và bỏ ghim; không còn hiện công khai dù dòng users còn', async () => {
+    const { tx } = mk();
+    await (new AccountDeletionService({} as unknown as PrismaService) as any).anonymize(tx, 'u1', 'req-1', new Date());
+    expect(tx.articleComment.updateMany).toHaveBeenCalledWith({ where: { userId: 'u1', status: { not: 'REMOVED' } }, data: { status: 'REMOVED', isPinned: false } });
+  });
+
+  it('lượt thích và báo cáo của người xoá bị xoá; số thích/số báo của bình luận người khác giảm trước khi xoá dòng (UPDATE khoá dòng)', async () => {
+    const { tx, order } = mk();
+    await (new AccountDeletionService({} as unknown as PrismaService) as any).anonymize(tx, 'u1', 'req-1', new Date());
+    expect(tx.articleCommentLike.deleteMany).toHaveBeenCalledWith({ where: { userId: 'u1' } });
+    expect(tx.articleCommentReport.deleteMany).toHaveBeenCalledWith({ where: { userId: 'u1' } });
+    const sqls = tx.$executeRaw.mock.calls.map((c: unknown[]) => (c[0] as readonly string[]).join('?'));
+    const likeIdx = sqls.findIndex((q: string) => q.includes('"likeCount"') && q.includes('article_comment_likes'));
+    const repIdx = sqls.findIndex((q: string) => q.includes('"reportCount"') && q.includes('article_comment_reports'));
+    expect(likeIdx).toBeGreaterThanOrEqual(0);
+    expect(repIdx).toBeGreaterThanOrEqual(0);
+    // giảm đếm (raw) phải đứng trước khi xoá dòng thích/báo, nếu không không còn biết giảm bình luận nào
+    expect(order.indexOf('likes')).toBeGreaterThan(order.indexOf('raw'));
+    expect(order.lastIndexOf('raw')).toBeLessThan(order.indexOf('likes') + 5);
   });
 });
