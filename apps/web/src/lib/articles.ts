@@ -33,6 +33,7 @@ export type {
   ArticleSummary,
   ArticleTopicSummary,
 } from '@tubutree/app-core/api/articles';
+import { fillWebCopy } from '@tubutree/app-core/commerce/web-only-copy';
 
 export const articlePath = (slug: string): string => `${GUIDE_PATH}/${encodeURIComponent(slug)}`;
 /** Trang trụ cột của một chủ đề; `chu-de` không thể trùng slug bài (API giữ chỗ `topics`, và slug bài không có dấu "/"). */
@@ -79,7 +80,7 @@ export function articleMetadata(a: ArticleSummary): Metadata {
 
 /** Vệt breadcrumb của bài: Trang chủ › Cẩm nang › chủ đề (nếu có) › tên bài (cùng chữ với phần hiển thị). */
 export const articleCrumbs = (a: Pick<ArticleSummary, 'slug' | 'title' | 'topic'>) => [
-  { name: fillCopy('browse.crumbHome'), href: '/' },
+  { name: fillWebCopy('browse.crumbHome'), href: '/' },
   { name: fillCopy('guide.title'), href: GUIDE_PATH },
   ...(a.topic ? [{ name: a.topic.name, href: topicPath(a.topic.slug) }] : []),
   { name: a.title, href: articlePath(a.slug) },
@@ -149,7 +150,7 @@ export function topicMetadata(t: ArticleTopicSummary): Metadata {
 
 /** Trang chủ đề trong vệt breadcrumb: Trang chủ › Cẩm nang › tên chủ đề. */
 export const topicCrumbs = (t: Pick<ArticleTopicSummary, 'slug' | 'name'>) => [
-  { name: fillCopy('browse.crumbHome'), href: '/' },
+  { name: fillWebCopy('browse.crumbHome'), href: '/' },
   { name: fillCopy('guide.title'), href: GUIDE_PATH },
   { name: t.name, href: topicPath(t.slug) },
 ];

@@ -23,6 +23,7 @@ import { browseText } from '@/lib/browse-text';
 import { coreHttp } from '@/lib/core-http';
 import { loadErrorText } from '@/lib/error-text';
 import { useShellPathname } from '@/lib/shell-pathname';
+import { fillWebCopy } from '@tubutree/app-core/commerce/web-only-copy';
 
 /** Trang đầu do server tải sẵn cho đúng URL (`category`, `?page=`): hiện ngay và cho crawler, rồi React Query tiếp quản. */
 export interface BestSellersInitial {
@@ -118,7 +119,7 @@ export default function BestSellersView({ initial = null, categories: initialCat
   // Phần tử gốc là Fragment để `PageHeader` là con trực tiếp của <main> (CSS kéo dải tiêu đề sát mép trên ở điện thoại).
   return (
     <>
-      <ListingBreadcrumb trail={[{ label: fillCopy('browse.crumbHome'), href: '/' }, { label: title }]} />
+      <ListingBreadcrumb trail={[{ label: fillWebCopy('browse.crumbHome'), href: '/' }, { label: title }]} />
       <PageHeader title={title} subtitle={heading.subtitle} backHref="/" />
       {/* Hàng tab dính dưới thanh lùi đặc ở điện thoại (`sticky-below-back` đặt top đúng), dưới thanh đầu từ md. Từ md nền lùi đúng đệm khung (24px) mỗi bên: bóng thẻ tràn ra ngoài khung nếu nền hẹp hơn thì lộ thành vệt ở mép phải khi cuộn. */}
       <div className="sticky-below-back sticky top-0 z-[2] -mx-4 bg-[var(--color-bg-canvas)] px-4 py-2 md:top-[var(--header-h)] md:-mx-6 md:px-6">

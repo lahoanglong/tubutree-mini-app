@@ -1,5 +1,6 @@
 import { resolveServedMedia } from '@tubutree/app-core/served-media';
 import { withProductCopyFallback } from '@tubutree/app-core/commerce/product-copy-fallback';
+import { foodZonePageOf, type FoodZonePage } from '@tubutree/app-core/food-zone';
 import { formatVnd } from './format-vnd';
 import { DEFAULT_LEGAL_VARS, isBctNoticeUrl, legalDeliveryOf, type LegalVars } from './legal';
 // API_BASE_URL (server-runtime, ưu tiên) cho phép đổi endpoint khi deploy mà không rebuild;
@@ -507,6 +508,19 @@ export async function getReturnWindowDays(): Promise<number | undefined> {
     return typeof json.returnWindowDays === 'number' ? json.returnWindowDays : undefined;
   } catch {
     return undefined;
+  }
+}
+
+/**
+ * Khu Thực phẩm "Giao bởi Chợ Deli" cho trang /thuc-pham: null khi cờ zones.food_enabled (hoặc zones.enabled) tắt, khu chưa có gian hàng mở được, hay API lỗi.
+ * Cùng nguồn `/config/public` với Mini App nên hai nền tảng bật/tắt cùng lúc. Lỗi API đọc là "tắt" (trang 404 tạm) chứ không ném: ISR giữ bản trước.
+ */
+export async function getFoodZonePage(): Promise<FoodZonePage | null> {
+  try {
+    const res = await fetch(`${BASE}/config/public`, serverInit({ revalidate: 300 }));
+    return res.ok ? foodZonePageOf(await res.json()) : null;
+  } catch {
+    return null;
   }
 }
 

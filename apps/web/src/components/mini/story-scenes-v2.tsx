@@ -5,6 +5,7 @@ import type { StoryFactView, StorySceneV2View, StoryStepView, StoryV2View } from
 import { ecoFactText, hostOf } from '@tubutree/app-core/eco/fact-lines';
 import { ecoGrams } from '@tubutree/app-core/eco/facts';
 import { fillCopy } from '@tubutree/app-core/shop-copy';
+import { fillWebCopy } from '@tubutree/app-core/commerce/web-only-copy';
 
 /**
  * Cảnh câu chuyện v2 của trang chi tiết web (cờ product_story.v2_enabled): bốn khối viết thành HTML thường (chữ có ngay trong SSR, không cần JS):
@@ -31,7 +32,7 @@ function FactRow({ fact, display }: { fact: StoryFactView; display: 'bar' | 'rin
     <li data-testid="story2-fact" data-display={display} className="grid min-w-0 grid-cols-1 gap-1 rounded-card border border-[var(--color-border-subtle)] p-3">
       {display === 'number' && grams ? <span className="text-2xl font-bold break-words text-[color:var(--color-text-brand)]">{grams}</span> : null}
       <span className="min-w-0 break-words text-sm text-[color:var(--color-text-primary)]">{line}</span>
-      <SourceLink href={fact.sourceUrl} label={`${fillCopy('story2.source')} · ${host}`} />
+      <SourceLink href={fact.sourceUrl} label={`${fillWebCopy('story2.source')} · ${host}`} />
     </li>
   );
 }
@@ -43,7 +44,7 @@ function Steps({ steps }: { steps: readonly StoryStepView[] }) {
         <li key={`${i}-${st.title}`} data-testid="story2-step" className="grid min-w-0 grid-cols-1 gap-1">
           <span className="min-w-0 break-words font-semibold text-[color:var(--color-text-primary)]">{st.title}</span>
           {st.body ? <span className="min-w-0 break-words text-sm text-[color:var(--color-text-secondary)]">{st.body}</span> : null}
-          {st.source.url.startsWith('https://') ? <SourceLink href={st.source.url} label={fillCopy('story2.source')} /> : null}
+          {st.source.url.startsWith('https://') ? <SourceLink href={st.source.url} label={fillWebCopy('story2.source')} /> : null}
         </li>
       ))}
     </ol>

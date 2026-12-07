@@ -23,6 +23,7 @@ import { ApiNotFoundError, createServerHttp } from '@/lib/core-http-server';
 import { formatDate } from '@/lib/format-date';
 import { PAGE_NARROW } from '@/lib/page-frame';
 import { GRID_BRAND } from '@/lib/product-grid';
+import { fillWebCopy } from '@tubutree/app-core/commerce/web-only-copy';
 
 // Admin gỡ bài (về nháp) hay sửa bài không làm mới được trang này: hạn 5 phút, cùng cache công khai của API.
 export const revalidate = 300;
@@ -76,7 +77,7 @@ const dateLine = (a: ArticleDetail): string => {
 
 /** Người viết, ngày duyệt và (nếu có) chuyên gia: hai dòng chữ nhỏ dưới tiêu đề, như Mini App. */
 function Byline({ a }: { a: ArticleDetail }) {
-  const reviewed = a.reviewedAt ? fillCopy('guide.reviewed', { date: formatDate(a.reviewedAt) }) : null;
+  const reviewed = a.reviewedAt ? fillWebCopy('guide.reviewed', { date: formatDate(a.reviewedAt) }) : null;
   const who = [a.bylineName, reviewed].filter(Boolean).join(' · ');
   const expert = a.expertName ? (a.expertTitle ? `${a.expertName}, ${a.expertTitle}` : a.expertName) : null;
   if (!who && !expert) return null;
@@ -99,8 +100,8 @@ export default async function GuideArticlePage({ params }: { params: Promise<{ s
   // Hai lần tải độc lập (thẻ sản phẩm giữa bài, link combo Tết) chạy song song: khối combo chỉ có ở bài Tết và không bao giờ ném.
   const [slotProducts, tetCombos] = await Promise.all([loadSlotProducts(a), loadTetComboLinks(createServerHttp({ revalidate }), a.slug)]);
   const cover = articleCover(a);
-  const shopTitle = fillCopy('guide.shopTitle');
-  const relatedTitle = fillCopy('guide.relatedTitle');
+  const shopTitle = fillWebCopy('guide.shopTitle');
+  const relatedTitle = fillWebCopy('guide.relatedTitle');
   return (
     <main className={`${PAGE_NARROW} pb-10 md:pt-6`}>
       <JsonLd data={articleJsonLd(a)} />

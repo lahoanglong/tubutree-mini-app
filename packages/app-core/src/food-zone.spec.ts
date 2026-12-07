@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { SHOP_COPY } from './shop-copy';
-import { b2bPackGrams, FOOD_PARTNER_BADGE, fulfillmentPartnerOfSkus, imageHygiene, isChodeliProduct, isChodeliSku, retailPacks, stripB2bWords } from './food-zone';
+import { foodZonePageOf, b2bPackGrams, FOOD_PARTNER_BADGE, fulfillmentPartnerOfSkus, imageHygiene, isChodeliProduct, isChodeliSku, retailPacks, stripB2bWords } from './food-zone';
 
 describe('đối tác giao', () => {
   it('nhãn đúng chữ PO chốt', () => expect(FOOD_PARTNER_BADGE).toBe('Giao bởi Chợ Deli'));
@@ -97,7 +97,23 @@ describe('vệ sinh ảnh', () => {
 
 describe('chữ đầu khu thực phẩm', () => {
   it('trung tính: không hứa gói lẻ, độ tươi, hạn dùng hay khối lượng khi gói lẻ chưa nối vào sản phẩm thật', () => {
-    const keys = ['zone.freshTitle', 'zone.freshSub', 'zone.freshChip1', 'zone.freshChip2', 'zone.freshChip3'] as const;
+    const keys = ['zone.freshTitle', 'zone.freshSub', 'zone.freshChip1', 'zone.freshChip2'] as const;
     for (const k of keys) expect(SHOP_COPY[k], k).not.toMatch(/gói lẻ|tươi|sạch|hạn dùng|\d\s?(?:g|kg)\b/iu);
+  });
+});
+
+describe('foodZonePageOf', () => {
+  const ON = { foodZone: { partner: 'CHODELI', badge: 'Giao bởi Chợ Deli' }, zoneCards: [{ key: 'gifts', slug: 'qua' }, { key: 'food', slug: 'an-ngon' }], zoneCutoff: '10:00' };
+  it('đủ foodZone + thẻ food: trả slug, nhãn, giờ chốt', () => expect(foodZonePageOf(ON)).toEqual({ slug: 'an-ngon', badge: 'Giao bởi Chợ Deli', cutoff: '10:00' }));
+  it('thiếu foodZone (cờ tắt), thiếu thẻ food, hoặc sai dạng: null', () => {
+    expect(foodZonePageOf({ ...ON, foodZone: undefined })).toBeNull();
+    expect(foodZonePageOf({ ...ON, foodZone: { partner: 'KHAC', badge: 'x' } })).toBeNull();
+    expect(foodZonePageOf({ ...ON, zoneCards: [{ key: 'gifts', slug: 'qua' }] })).toBeNull();
+    expect(foodZonePageOf({ ...ON, zoneCards: [{ key: 'food', slug: '' }] })).toBeNull();
+    for (const v of [null, undefined, 'x', 3, []]) expect(foodZonePageOf(v)).toBeNull();
+  });
+  it('giờ chốt sai dạng thì bỏ; nhãn rỗng thì dùng nhãn chuẩn', () => {
+    expect(foodZonePageOf({ ...ON, zoneCutoff: '25:00' })?.cutoff).toBeNull();
+    expect(foodZonePageOf({ ...ON, foodZone: { partner: 'CHODELI', badge: ' ' } })?.badge).toBe('Giao bởi Chợ Deli');
   });
 });

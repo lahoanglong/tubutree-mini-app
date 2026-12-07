@@ -8,7 +8,6 @@ import type { BundleDTO, BundleItemDTO, ProductBundles } from '@tubutree/app-cor
 import type { ProductCard } from '@tubutree/app-core/api/catalog';
 import { click, flush, render, type Rendered } from '@/test-utils/dom';
 import { smallTouchTargets, unnamedControls } from '@/test-utils/a11y';
-import { fillCopy } from '@tubutree/app-core/shop-copy';
 import { ApiError } from '@/lib/client-api';
 import { addGuestLine, GUEST_CART_MAX_LINES, readGuestCart } from '@/lib/guest-cart/store';
 
@@ -20,6 +19,7 @@ vi.mock('@/lib/core-http', () => ({ coreHttp: { get: mocks.get, post: vi.fn() } 
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: mocks.push }), usePathname: () => '/san-pham/sp-anchor' }));
 
 import { PdpBundles } from './pdp-bundles';
+import { fillWebCopy } from '@tubutree/app-core/commerce/web-only-copy';
 
 const FUTURE = new Date(Date.now() + 86_400_000).toISOString();
 const PAST = new Date(Date.now() - 1_000).toISOString();
@@ -346,7 +346,7 @@ describe('PdpBundles (web): Combo ưu đãi', () => {
     await flush();
     expect(mocks.push).not.toHaveBeenCalled();
     expect(readGuestCart()).toHaveLength(GUEST_CART_MAX_LINES);
-    expect(c.querySelector('[data-testid="pdp-combos"] [role="status"]')!.textContent).toBe(fillCopy('guestCart.full', { n: GUEST_CART_MAX_LINES }));
+    expect(c.querySelector('[data-testid="pdp-combos"] [role="status"]')!.textContent).toBe(fillWebCopy('guestCart.full', { n: GUEST_CART_MAX_LINES }));
   });
 
   it('w81-01: khách chạm "Thêm cả combo" lúc cấu hình chưa về: nút báo đang bận trong lúc chờ (tối đa 1,5 giây), xong thì hết bận', async () => {

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { fillWebCopy } from './web-only-copy';
 import {
   CHECKOUT_LINES_COLLAPSED,
   COMPACT_ADDRESS_MAX,
@@ -18,6 +19,7 @@ import {
   transferPreviewView,
 } from './checkout-display';
 import { fillCopy } from '../shop-copy';
+import { fillWebCopy } from '@tubutree/app-core/commerce/web-only-copy';
 
 const fmt = (n: number) => `${n.toLocaleString('vi-VN')}đ`;
 
@@ -105,9 +107,9 @@ describe('chữ thanh toán dùng chung', () => {
     expect(fillCopy('checkout.totalPending')).toBe('Chưa tính');
     expect(fillCopy('checkout.shipNeedsAddress')).toBe('Nhập địa chỉ để tính phí');
     expect(fillCopy('checkout.calculating')).toBe('Đang tính…');
-    expect(fillCopy('checkout.moreLines', { n: 2 })).toBe('Xem thêm 2 sản phẩm');
-    expect(fillCopy('checkout.fewerLines')).toBe('Thu gọn');
-    expect(fillCopy('checkout.placeWith', { price: '330.000đ' })).toBe('Đặt hàng · 330.000đ');
+    expect(fillWebCopy('checkout.moreLines', { n: 2 })).toBe('Xem thêm 2 sản phẩm');
+    expect(fillWebCopy('checkout.fewerLines')).toBe('Thu gọn');
+    expect(fillWebCopy('checkout.placeWith', { price: '330.000đ' })).toBe('Đặt hàng · 330.000đ');
     expect(fillCopy('coupon.autoApplied')).toBe('Tubu đã tự áp mã tốt nhất');
     expect(fillCopy('flash.priceChangedBody')).toBe('Vài món Giờ vàng vừa hết suất hoặc hết giờ. Bạn xem lại giỏ nhé.');
   });

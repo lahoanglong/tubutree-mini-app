@@ -108,6 +108,7 @@ import { EmptyState } from '@/components/mini/empty-state';
 import { CART_EMPTY } from '@tubutree/app-core/cart-copy';
 import { PointsToggleRow, type PointsToggleNote } from '@/components/mini/points-toggle-row';
 import { PAGE_WIDE } from '@/lib/page-frame';
+import { fillWebCopy } from '@tubutree/app-core/commerce/web-only-copy';
 
 // Form đặt hàng không đăng nhập chỉ hiện cho khách chưa đăng nhập khi cờ web.guest_checkout_enabled bật: tách khỏi JS tải lần đầu của trang
 // (khách đã đăng nhập không bao giờ cần). Khung chờ là RouteSkeleton như lúc chờ phiên đăng nhập và chờ cấu hình.
@@ -867,14 +868,14 @@ export default function CheckoutPage() {
     : place.isPending
       ? 'Đang đặt hàng…'
       : quote
-        ? fillCopy(retryingPlace ? 'checkout.retryWith' : 'checkout.placeWith', { price: formatVnd(quote.total) })
+        ? (retryingPlace ? fillCopy('checkout.retryWith', { price: formatVnd(quote.total) }) : fillWebCopy('checkout.placeWith', { price: formatVnd(quote.total) }))
         : 'Đặt hàng';
   // Lời báo đặt lỗi/giỏ cần sửa nằm cuối khung tóm tắt; thanh dính đáy nhắc lại để khách không phải cuộn xuống mới biết vì sao.
   // Đỏ chỉ cho lỗi thật (đặt lỗi, giá đổi, giỏ cần sửa); lý do khoá nút do thiếu địa chỉ/chưa tính được là chữ phụ như Mini.
   const barError =
     cartIssue ??
     (priceChanged
-      ? fillCopy('checkout.priceChangedHint')
+      ? fillWebCopy('checkout.priceChangedHint')
       : retryingPlace
         ? fillCopy('checkout.retryNote')
         : placeFailed

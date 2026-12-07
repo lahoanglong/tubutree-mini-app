@@ -1,8 +1,8 @@
 import type { Metadata } from 'next';
-import { fillCopy } from '@tubutree/app-core/shop-copy';
 import { ogBase, withBrand } from './og';
 import { breadcrumbJsonLd, type Crumb } from './product-seo';
 import { SITE_URL } from './site';
+import { fillWebCopy } from '@tubutree/app-core/commerce/web-only-copy';
 
 interface StaticPageSeo {
   /** Đường dẫn công khai của trang, bắt đầu bằng "/" và không kèm query (canonical, og:url và JSON-LD cùng dùng chuỗi này). */
@@ -34,7 +34,7 @@ export function staticPageMetadata({ path, title, description }: StaticPageSeo):
  */
 export function staticPageJsonLd({ path, title, description, trail }: StaticPageSeo & { trail?: readonly Crumb[] }): Record<string, unknown> {
   const url = `${SITE_URL}${path}`;
-  const crumbs: Crumb[] = [{ name: fillCopy('browse.crumbHome'), href: '/' }, ...(trail ?? [{ name: title, href: path }])];
+  const crumbs: Crumb[] = [{ name: fillWebCopy('browse.crumbHome'), href: '/' }, ...(trail ?? [{ name: title, href: path }])];
   const { itemListElement } = breadcrumbJsonLd(crumbs);
   return {
     '@context': 'https://schema.org',
