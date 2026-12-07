@@ -157,7 +157,7 @@ describe('LoyaltyService.getAvailableCoupons: tổng lượt dùng của mã (us
   /** groupBy giả phân biệt hai lượt đếm: theo khách (có userId) và tổng mọi khách (không userId, như coupons.service). */
   function setup(coupons: ReturnType<typeof coupon>[], totals: Record<string, number>) {
     const groupBy = jest.fn(async ({ where }: { where: { userId?: string; couponId: { in: string[] } } }): Promise<Row[]> =>
-      where.userId ? [] : where.couponId.in.filter((id) => id in totals).map((id) => ({ couponId: id, _count: { _all: totals[id] } })),
+      where.userId ? [] : where.couponId.in.filter((id) => id in totals).map((id) => ({ couponId: id, _count: { _all: totals[id]! } })),
     );
     const prisma = {
       user: { findUniqueOrThrow: jest.fn().mockResolvedValue({ id: 'me', tierId: null, zaloId: 'z-me', phone: null }) },

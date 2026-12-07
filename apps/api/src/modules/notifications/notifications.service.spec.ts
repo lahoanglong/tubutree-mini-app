@@ -80,7 +80,7 @@ describe('NotificationsService.notify — tài khoản đã gộp (P-T4-482)', (
     (prisma as unknown as { notificationLog: Record<string, unknown> }).notificationLog.findFirst = findFirst;
     await run(prisma, 'src', { dedupeKey: 'X' });
     expect(create).not.toHaveBeenCalled();
-    expect(findFirst.mock.calls[0][0].where.userId).toEqual({ in: ['dst', 'src'] });
+    expect(findFirst.mock.calls[0]![0].where.userId).toEqual({ in: ['dst', 'src'] });
   });
 
   it('trong transaction (khoá advisory theo id đích) cũng tra cả nguồn: lượt đọc nhanh đã lọt thì vẫn không create', async () => {
@@ -94,7 +94,7 @@ describe('NotificationsService.notify — tài khoản đã gộp (P-T4-482)', (
     );
     await run(prisma, 'src', { dedupeKey: 'X' });
     expect(create).not.toHaveBeenCalled();
-    expect(inside.mock.calls[0][0].where.userId).toEqual({ in: ['dst', 'src'] });
+    expect(inside.mock.calls[0]![0].where.userId).toEqual({ in: ['dst', 'src'] });
     expect(JSON.stringify(executeRaw.mock.calls)).toContain('notify:dst:X');
   });
 
@@ -116,7 +116,7 @@ describe('NotificationsService.notify — tài khoản đã gộp (P-T4-482)', (
     (prisma as unknown as { notificationLog: Record<string, unknown> }).notificationLog.findFirst = findFirst;
     const svc = new NotificationsService(prisma, { sendTemplate: jest.fn() } as unknown as ZnsClient, makeAnalytics());
     expect(await svc.sendHeldZns('src', 'ORDER_CONFIRMED', { order_code: 'X1' }, 'zt1', 'X')).toBe('DUPLICATE');
-    expect(findFirst.mock.calls[0][0].where.userId).toEqual({ in: ['dst', 'src'] });
+    expect(findFirst.mock.calls[0]![0].where.userId).toEqual({ in: ['dst', 'src'] });
   });
 
   it('sendHeldZns: nguồn đã gộp, chưa có log: dùng SĐT của đích (nguồn không còn số) → DISPATCHED', async () => {
@@ -133,7 +133,7 @@ describe('NotificationsService.notify — tài khoản đã gộp (P-T4-482)', (
     (prisma as unknown as { notificationLog: Record<string, unknown> }).notificationLog.findFirst = findFirst;
     await run(prisma, 'dst', { dedupeKey: 'X' });
     expect(create).not.toHaveBeenCalled();
-    expect(findFirst.mock.calls[0][0].where.userId).toEqual({ in: ['dst', 'src'] });
+    expect(findFirst.mock.calls[0]![0].where.userId).toEqual({ in: ['dst', 'src'] });
   });
 
   it('chuỗi gộp a→b→c, log nằm ở b (trung gian): notify(c, X) cũng không gửi lại', async () => {
