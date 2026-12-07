@@ -118,7 +118,8 @@ function assertUsageLimit(coupon: Coupon, totalUsed: number): void {
   }
 }
 
-function couponAmount(coupon: Coupon, subtotal: number): { discount: number; freeship: boolean } {
+/** Mức giảm của một mã trên `subtotal` (đã qua kiểm điều kiện). Xuất ra để giá thành viên tính đúng bằng công thức mã, không viết lại. */
+export function couponAmount(coupon: Pick<Coupon, 'type' | 'value' | 'maxDiscount'>, subtotal: number): { discount: number; freeship: boolean } {
   let discount = 0;
   let freeship = false;
   switch (coupon.type) {
