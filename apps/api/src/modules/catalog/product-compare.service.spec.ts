@@ -113,6 +113,21 @@ describe('ProductCompareService.compare (GET /products/:slug/compare)', () => {
     expect(r.others[1]).toMatchObject({ price: 60_000, size: '1L', unitPrice: { per: '100ml', value: 6000 } });
   });
 
+  // UX-14 (đợt 12/12), trang /san-pham/refill-nuoc-rua-chen-fuwa3e-10l: GET /compare trả 2 món Refill nước rửa TAY (Gel, Bọt) kèm giá/100ml cạnh nước rửa chén.
+  it('UX-14: Refill nước rửa chén KHÔNG so với Refill nước rửa tay (Gel, Bọt); vẫn so với chai nước rửa chén và refill nước rửa chén khác', async () => {
+    const current = product({ id: 'refill-chen', name: 'Refill Nước rửa chén Fuwa3e 10L', variations: [v('r1', '10L', 220_000, 5)] });
+    const candidates = [
+      product({ id: 'refill-tay-gel', name: 'Refill Nước rửa tay Gel Fuwa3e 5L', soldApp: 900, variations: [v('t1', '5L', 150_000, 5)] }),
+      product({ id: 'refill-tay-bot', name: 'Refill Nước rửa tay Bọt Fuwa3e 5L', soldApp: 800, variations: [v('t2', '5L', 140_000, 5)] }),
+      product({ id: 'chai-chen', name: 'Nước rửa chén Fuwa3e 500ml', soldApp: 10, variations: [v('c1', '500ml', 39_000, 5)] }),
+      product({ id: 'refill-chen-2', name: 'Túi Refill Nước rửa chén Sokfarm 5L', brand: 'Sokfarm', soldApp: 5, variations: [v('c2', '5L', 120_000, 5)] }),
+    ];
+    const { svc } = setup({ current, candidates });
+    const r = await svc.compare('refill-chen');
+    expect(r.others.map((o) => o.slug)).toEqual(['chai-chen', 'refill-chen-2']);
+    expect(r.others.some((o) => /tay/.test(o.slug))).toBe(false);
+  });
+
   it('hoà đã bán và giá thì xếp theo slug', async () => {
     const candidates = [
       product({ id: 'zz', brand: 'B', name: 'Nước rửa chén B', variations: [v('z1', '1L', 50_000, 5)] }),
