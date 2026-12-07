@@ -90,8 +90,6 @@ const KNOWN_NO_MAX = new Set([
   'modules/storefront/storefront.controller.ts:PickerQuery.limit',
   'modules/users/admin-account-deletion.controller.ts:WalletOverrideDto.expectedWalletBalance',
   'modules/users/users.controller.ts:DeletionRequestDto.acknowledgedWalletBalance',
-  'modules/waste-exchange/catalog/waste-admin-gifts.controller.ts:WasteVoucherSpecDto.maxDiscount',
-  'modules/waste-exchange/catalog/waste-admin-gifts.controller.ts:WasteVoucherSpecDto.minOrder',
 ]);
 
 describe('trường số tiền/điểm/lượt trong DTO API', () => {
