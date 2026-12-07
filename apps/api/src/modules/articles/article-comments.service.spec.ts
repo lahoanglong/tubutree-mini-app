@@ -27,7 +27,7 @@ function setup(over: { flags?: Record<string, unknown>; user?: Record<string, un
       update: jest.fn(async ({ data }: { data: Record<string, unknown> }) => row(data)),
     },
     articleCommentLike: { findUnique: jest.fn(async () => null), create: jest.fn(async () => ({})), delete: jest.fn(async () => ({})), count: jest.fn(async () => 0), findMany: jest.fn(async () => []) },
-    order: { findMany: jest.fn(async () => []) },
+    order: { groupBy: jest.fn(async () => []) },
     adminAuditLog: { create: jest.fn(async () => ({ id: 'au1' })) },
     articleCommentReport: { findUnique: jest.fn(async () => null), create: jest.fn(async () => ({})), count: jest.fn(async () => 1), findMany: jest.fn(async () => []), deleteMany: jest.fn(async () => ({ count: 0 })) },
     $queryRaw: jest.fn(async () => [{ id: 'c1', userId: 'u2', status: 'PUBLISHED', likeCount: 0, isPinned: false, role: 'CUSTOMER', parentStatus: null, articleStatus: 'PUBLISHED' }]),
@@ -638,17 +638,20 @@ describe('huy hiệu (COMMENTS-PRO)', () => {
     const out = await t.svc.list('bai-hay', {});
     expect(out.items[0]!.badges).toEqual([]);
     expect(out.items[0]!.replies[0]!.badges).toEqual(['team']);
-    expect(t.prisma.order.findMany).not.toHaveBeenCalled();
+    expect(t.prisma.order.groupBy).not.toHaveBeenCalled();
   });
 
   it('cờ mua bật: đúng 1 truy vấn gộp cho cả trang, chỉ đơn DELIVERED, mọi userId của trang kể cả trả lời', async () => {
     const t = setup({ flags: { 'articles.comments_purchase_badge': true } });
     withRows(t);
-    t.prisma.order.findMany.mockResolvedValueOnce([{ userId: 'u2' }, { userId: 'u3' }]);
+    t.prisma.order.groupBy.mockResolvedValueOnce([{ userId: 'u2' }, { userId: 'u3' }]);
     const out = await t.svc.list('bai-hay', {});
-    expect(t.prisma.order.findMany).toHaveBeenCalledTimes(1);
-    const arg = t.prisma.order.findMany.mock.calls[0][0];
+    expect(t.prisma.order.groupBy).toHaveBeenCalledTimes(1);
+    const arg = t.prisma.order.groupBy.mock.calls[0][0];
+    expect(arg.by).toEqual(['userId']);
     expect(arg.where.status).toEqual({ in: ['DELIVERED'] });
+    expect(arg.where.placedForCustomer).toBe(false);
+    expect(arg.distinct).toBeUndefined();
     expect([...arg.where.userId.in].sort()).toEqual(['u2', 'u3', 'u4']);
     expect(out.items[0]!.badges).toEqual(['purchased']);
     expect(out.items[0]!.replies[0]!.badges).toEqual(['team', 'purchased']);
@@ -658,19 +661,36 @@ describe('huy hiệu (COMMENTS-PRO)', () => {
   it('trang rỗng: không truy vấn đơn; huy hiệu không lộ userId/đơn', async () => {
     const t = setup({ flags: { 'articles.comments_purchase_badge': true } });
     expect((await t.svc.list('bai-hay', {})).items).toEqual([]);
-    expect(t.prisma.order.findMany).not.toHaveBeenCalled();
+    expect(t.prisma.order.groupBy).not.toHaveBeenCalled();
     const t2 = setup({ flags: { 'articles.comments_purchase_badge': true } });
     withRows(t2);
-    t2.prisma.order.findMany.mockResolvedValueOnce([{ userId: 'u2' }]);
+    t2.prisma.order.groupBy.mockResolvedValueOnce([{ userId: 'u2' }]);
     const json = JSON.stringify(await t2.svc.list('bai-hay', {}));
     for (const leak of ['userId', 'u2', 'DELIVERED', 'orderId']) expect(json).not.toContain(leak);
+  });
+
+  it('chỉ ADMIN và STAFF được "team"; DEALER, AFFILIATE, CUSTOMER không', async () => {
+    const t = setup();
+    t.prisma.articleComment.findMany.mockResolvedValueOnce(
+      ['ADMIN', 'STAFF', 'DEALER', 'AFFILIATE', 'CUSTOMER'].map((role, i) => row({ id: `r${i}`, userId: `x${i}`, user: { fullName: 'Lê Hoa', role } })),
+    );
+    const out = await t.svc.list('bai-hay', {});
+    expect(out.items.map((i) => i.badges)).toEqual([['team'], ['team'], [], [], []]);
+  });
+
+  it('tài khoản đã ẩn danh (xoá tài khoản) không mang huy hiệu nào', async () => {
+    const t = setup({ flags: { 'articles.comments_purchase_badge': true } });
+    t.prisma.articleComment.findMany.mockResolvedValueOnce([row({ id: 'a', userId: 'u2', user: { fullName: 'Người dùng đã xoá', role: 'STAFF' } })]);
+    t.prisma.order.groupBy.mockResolvedValueOnce([{ userId: 'u2' }]);
+    const out = await t.svc.list('bai-hay', {});
+    expect(out.items[0]!.badges).toEqual([]);
   });
 
   it('cờ mua không phải boolean true thì coi là tắt', async () => {
     const t = setup({ flags: { 'articles.comments_purchase_badge': 'true' } });
     withRows(t);
     await t.svc.list('bai-hay', {});
-    expect(t.prisma.order.findMany).not.toHaveBeenCalled();
+    expect(t.prisma.order.groupBy).not.toHaveBeenCalled();
   });
 });
 
@@ -693,13 +713,18 @@ describe('removeOwn — tác giả tự xoá', () => {
     expect(t.prisma.articleComment.update).not.toHaveBeenCalled();
   });
 
-  it('đã xoá/ẩn hoặc không có: 404; cờ tắt: 404; khách vãng lai: 403', async () => {
+  it('bình luận đang CHỜ DUYỆT: tác giả rút lại được; người bị khoá vẫn xoá được bình luận của mình', async () => {
+    const t = setup({ user: { phone: '0900000001', zaloId: '123456789012', phoneVerifiedAt: null, isBlocked: true } });
+    t.prisma.$queryRaw.mockResolvedValueOnce(lockedRow({ status: 'PENDING', isPinned: false }));
+    await expect(t.svc.removeOwn('u1', 'c1')).resolves.toEqual({ ok: true });
+    expect(t.prisma.articleComment.update.mock.calls[0][0].data).toMatchObject({ status: 'REMOVED' });
+  });
+
+  it('đã xoá/ẩn hoặc không có: 404; cờ tắt: 404', async () => {
     const t = setup();
     t.prisma.$queryRaw.mockResolvedValueOnce(lockedRow({ status: 'REMOVED' }));
     await expect(t.svc.removeOwn('u1', 'c1')).rejects.toBeInstanceOf(NotFoundException);
     const t2 = setup({ flags: { 'articles.comments_enabled': false } });
     await expect(t2.svc.removeOwn('u1', 'c1')).rejects.toBeInstanceOf(NotFoundException);
-    const t3 = setup({ user: { phone: null, zaloId: 'guest_x', phoneVerifiedAt: null, isBlocked: false } });
-    await expect(t3.svc.removeOwn('u1', 'c1')).rejects.toBeInstanceOf(ForbiddenException);
   });
 });

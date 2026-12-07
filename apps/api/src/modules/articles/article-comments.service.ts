@@ -74,16 +74,19 @@ interface CommentRow {
   replies?: CommentRow[];
 }
 
-const toPublic = (r: CommentRow, buyers: ReadonlySet<string>): PublicComment => ({
+const toPublic = (r: CommentRow, buyers: ReadonlySet<string>): PublicComment => {
+  const anonymized = r.user.fullName === ANONYMIZED_NAME;
+  return {
   id: r.id,
-  author: publicDisplayName(r.user.fullName === ANONYMIZED_NAME ? null : r.user.fullName),
+  author: publicDisplayName(anonymized ? null : r.user.fullName),
   body: r.body,
   createdAt: r.createdAt.toISOString(),
   likeCount: r.likeCount,
   isPinned: r.isPinned,
-  badges: [...(r.user.role === 'STAFF' || r.user.role === 'ADMIN' ? (['team'] as const) : []), ...(buyers.has(r.userId) ? (['purchased'] as const) : [])],
+  badges: anonymized ? [] : [...(r.user.role === 'STAFF' || r.user.role === 'ADMIN' ? (['team'] as const) : []), ...(buyers.has(r.userId) ? (['purchased'] as const) : [])],
   replies: (r.replies ?? []).map((x) => toPublic(x, buyers)),
-});
+  };
+};
 
 const clamp = (n: unknown, min: number, max: number, fallback: number): number => {
   const v = typeof n === 'number' && Number.isFinite(n) ? Math.trunc(n) : fallback;
@@ -156,7 +159,8 @@ export class ArticleCommentsService {
   private async buyersAmong(userIds: readonly string[]): Promise<Set<string>> {
     const ids = [...new Set(userIds)];
     if (ids.length === 0 || (await this.config.get<boolean>(ARTICLE_COMMENTS_PURCHASE_BADGE_KEY, false)) !== true) return new Set();
-    const rows = await this.prisma.order.findMany({ where: { userId: { in: ids }, status: { in: [...COMMENT_PURCHASE_ORDER_STATUSES] } }, distinct: ['userId'], select: { userId: true } });
+    // Chỉ đơn của chính người bình luận: đơn CTV lên hộ khách (placedForCustomer) mang userId của CTV nên không được tính.
+    const rows = await this.prisma.order.groupBy({ by: ['userId'], where: { userId: { in: ids }, placedForCustomer: false, status: { in: [...COMMENT_PURCHASE_ORDER_STATUSES] } }, orderBy: { userId: 'asc' } });
     return new Set(rows.map((r) => r.userId));
   }
 
@@ -292,9 +296,11 @@ export class ArticleCommentsService {
   async removeOwn(userId: string, commentId: string): Promise<{ ok: true }> {
     await this.assertEnabled();
     return this.prisma.$transaction(async (tx) => {
-      await this.assertCanWrite(tx, userId);
+      // Không dùng assertCanWrite/lockVisible: người bị khoá vẫn rút lại được bình luận của mình, và bình luận CHỜ DUYỆT cũng rút được.
       await this.lockActor(tx, userId);
-      const c = await this.lockVisible(tx, commentId);
+      const rows = await tx.$queryRaw<{ userId: string; status: string }[]>`SELECT "userId", status::text AS status FROM article_comments WHERE id = ${commentId} FOR UPDATE`;
+      const c = rows[0];
+      if (!c || (c.status !== 'PUBLISHED' && c.status !== 'PENDING')) throw new NotFoundException('Không tìm thấy bình luận.');
       if (c.userId !== userId) throw new ForbiddenException('Chỉ xoá được bình luận của chính bạn.');
       await tx.articleComment.update({ where: { id: commentId }, data: { status: 'REMOVED', isPinned: false, moderatedById: userId, moderatedAt: new Date() } });
       return { ok: true as const };
