@@ -10,7 +10,7 @@ import { SystemConfigService } from '../system-config/system-config.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { CRON_TZ } from '../../common/cron-tz';
 import { endOfVnDay, endOfVnDayAfterDays, formatVnDate, startOfNextVnMonth, startOfVnMonth, vnDateParts, vnMonthKey } from '../../common/vn-time';
-import { REAL_USER_SQL, REAL_USER_WHERE } from '../../common/real-user';
+import { ACTIVE_ACCOUNT_SQL, REAL_USER_SQL, REAL_USER_WHERE } from '../../common/real-user';
 import { OWN_RETAIL_SPEND_SQL } from '../orders/own-retail-spend';
 import { COUNTED_ORDER_WHERE } from '../../common/first-order';
 import { voucherCode } from './voucher-code';
@@ -338,7 +338,7 @@ export class VouchersService {
             AND EXTRACT(MONTH FROM u.dob) = ${mm}
             AND EXTRACT(DAY FROM u.dob) = ${dd}
             AND u.role::text NOT IN ('STAFF', 'ADMIN')
-            AND ${REAL_USER_SQL}
+            AND ${REAL_USER_SQL} AND ${ACTIVE_ACCOUNT_SQL}
             AND u.id > ${cursor}
           ORDER BY u.id
           LIMIT ${VouchersService.BATCH_PAGE}`;
@@ -380,7 +380,7 @@ export class VouchersService {
           SELECT o."userId"
           FROM orders o
           JOIN users u ON u.id = o."userId"
-          WHERE u.role::text NOT IN ('STAFF', 'ADMIN') AND ${REAL_USER_SQL} AND o."userId" > ${cursor}
+          WHERE u.role::text NOT IN ('STAFF', 'ADMIN') AND ${REAL_USER_SQL} AND ${ACTIVE_ACCOUNT_SQL} AND o."userId" > ${cursor}
           GROUP BY o."userId"
           HAVING MAX(o."createdAt") < ${cutoff}
           ORDER BY o."userId"
@@ -473,7 +473,7 @@ export class VouchersService {
                     OR (open_rr.status::text = 'APPROVED' AND open_rr."receivedAt" IS NULL)))
               AND o."userId" > ${cursor}
               AND u.role::text NOT IN ('STAFF', 'ADMIN')
-              AND ${REAL_USER_SQL}
+              AND ${REAL_USER_SQL} AND ${ACTIVE_ACCOUNT_SQL}
             GROUP BY o."userId"
             HAVING GREATEST(SUM(o."total") - COALESCE(SUM(rr."refunded"), 0), 0) >= ${lowestSpend}
             ORDER BY o."userId"
@@ -591,7 +591,7 @@ export class VouchersService {
             AND o."createdAt" >= ${createdAfter}
             AND o."deliveredAt" IS NOT NULL AND o."deliveredAt" <= ${deliveredBefore}
             AND u.role::text = 'CUSTOMER'
-            AND ${REAL_USER_SQL}
+            AND ${REAL_USER_SQL} AND ${ACTIVE_ACCOUNT_SQL}
             AND o."userId" > ${cursor}
             AND NOT EXISTS (
               SELECT 1 FROM orders o2

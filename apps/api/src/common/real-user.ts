@@ -73,6 +73,12 @@ export const SIGNED_IN_USER_WHERE: Prisma.UserWhereInput = {
   OR: [{ phone: { not: null } }, { AND: [{ zaloId: { not: null } }, { NOT: { zaloId: { startsWith: GUEST_ZALO_PREFIX } } }] }],
 };
 
+/**
+ * Tài khoản còn dùng được: chưa bị admin khoá và chưa gộp vào tài khoản khác (tổng chi và quyền lợi nay nằm ở tài khoản đích). Voucher tự động theo
+ * ngày/mốc chi tiêu ghép với REAL_USER_SQL; bảng users phải có alias `u`.
+ */
+export const ACTIVE_ACCOUNT_SQL = Prisma.sql`(u."isBlocked" = false AND u."mergedIntoId" IS NULL)`;
+
 /** Bản SQL của SIGNED_IN_USER_WHERE, bảng users phải có alias `u`. */
 export const SIGNED_IN_USER_SQL = Prisma.sql`(u.phone IS NOT NULL OR (u."zaloId" IS NOT NULL AND left(u."zaloId", 6) <> 'guest_'))`;
 
