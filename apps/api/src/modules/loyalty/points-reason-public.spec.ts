@@ -1,4 +1,4 @@
-import { EXPORT_REF_ID_TYPES, publicPointsReason, publicPointsRefId } from './points-reason-public';
+import { EXPORT_REF_ID_TYPES, publicPointsReason, publicPointsRefId, publicPointsRow } from './points-reason-public';
 
 describe('publicPointsReason (reason trả cho khách)', () => {
   it.each([
@@ -28,5 +28,23 @@ describe('publicPointsRefId (refId trong data-export: danh sách trắng refType
   it('REFERRAL, USER, GOODWILL, loại lạ hoặc null: bỏ refId', () => {
     for (const t of ['REFERRAL', 'REFERRAL_DEBT', 'USER', 'GOODWILL', 'CUSTOMER_REFUND', 'LOAI_MOI', null]) expect(publicPointsRefId(t, 'id1')).toBeNull();
     expect(publicPointsRefId('ORDER', null)).toBeNull();
+  });
+});
+
+describe('C-T-REFERRAL-REASON-ID-2: publicPointsReason / publicPointsRow chịu dòng thiếu cột', () => {
+  it('reason undefined hoặc null giữ nguyên, không ném', () => {
+    expect(publicPointsReason(undefined)).toBeUndefined();
+    expect(publicPointsReason(null)).toBeNull();
+  });
+
+  it('dòng không có khoá refId (select lịch sử điểm không chọn cột này): không thêm refId, reason vẫn cắt về mã', () => {
+    const out = publicPointsRow({ id: 't1', reason: 'REFERRAL_FIRST_ORDER_REFERRER:cmfriend99', refType: 'REFERRAL' });
+    expect('refId' in out).toBe(false);
+    expect(out.reason).toBe('REFERRAL_FIRST_ORDER_REFERRER');
+  });
+
+  it('dòng có refId: REFERRAL* bỏ refId, loại khác giữ', () => {
+    expect(publicPointsRow({ reason: 'REFERRAL_X:a', refType: 'REFERRAL_DEBT', refId: 'o:a' }).refId).toBeNull();
+    expect(publicPointsRow({ reason: 'ORDER_DELIVERED:T1', refType: 'ORDER', refId: 'o1' }).refId).toBe('o1');
   });
 });
