@@ -192,6 +192,13 @@ describe('evaluateDb', () => {
       expect(r.status).toBe('PASS');
     });
 
+    it('w355: migration dấu chấm ảnh đánh giá (bảng mới rỗng, FK CASCADE, cờ tắt) nằm trong danh sách tương thích image, không nặng, quay lại bằng image cũ hợp lệ', () => {
+      const name = '20261207150000_tubu_w355_review_image_assessments';
+      expect(IMAGE_COMPATIBLE_MIGRATIONS).toContain(name);
+      expect(HEAVY_MIGRATIONS.map((h) => h.name)).not.toContain(name);
+      expect(byId(run(behind(1_000, [name]), 'pre-deploy'), 'db.pending_scope').status).toBe('PASS');
+    });
+
     it('hg: migration chỉ mục quét log ZNS kẹt nằm trong danh sách tương thích image và danh sách nặng (không khoá orders)', () => {
       const name = '20261105180000_hg_zns_stuck_logs_index';
       expect(IMAGE_COMPATIBLE_MIGRATIONS).toContain(name);

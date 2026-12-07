@@ -3448,6 +3448,7 @@ model Review {
   // Giữ RESTRICT như khi userId bắt buộc: xoá user còn đánh giá vẫn bị chặn (ẩn danh hoá giữ dòng user), không âm thầm thành đánh giá mồ côi.
   user              User?     @relation(fields: [userId], references: [id], onDelete: Restrict, onUpdate: Cascade)
   helpfulVotes      ReviewHelpful[]
+  imageAssessments  ReviewImageAssessment[]
   productId         String
   product           Product   @relation(fields: [productId], references: [id])
   /// Null với đánh giá nhập từ sàn (source khác APP).
@@ -3526,6 +3527,43 @@ model ReviewHelpful {
   // Dọn theo khách (xoá/gộp tài khoản) không quét cả bảng.
   @@index([userId])
   @@map("review_helpful")
+}
+
+/// Gợi ý của AI về từng ảnh trong đánh giá (cờ reviews.ai_image_suggest_enabled, mặc định tắt) và quyết định của NGƯỜI. Quyết định của người (`decision`,
+/// `decidedBy`, `decidedAt`) là nguồn sự thật: ghi của AI không bao giờ đè dòng đã có quyết định (ON CONFLICT ... WHERE decision IS NULL ở
+/// review-image-assessment.service.ts, một câu SQL nguyên tử nên hai lượt song song cũng không đè). `decidedBy` không có khoá ngoại có chủ ý: xoá user
+/// không được làm rỗng cột và biến quyết định của người thành "chưa quyết". Đường đọc công khai của đánh giá không đọc bảng này.
+model ReviewImageAssessment {
+  id         String                   @id @default(cuid())
+  reviewId   String
+  review     Review                   @relation(fields: [reviewId], references: [id], onDelete: Cascade)
+  /// Phần tử của `reviews.imageVersions` (mã md5 10 ký tự hoặc chính URL), không phải ảnh gốc.
+  imageKey   String                   @db.VarChar(500)
+  aiVerdict  ReviewImageAiVerdict?
+  aiReason   String?                  @db.VarChar(300)
+  aiModel    String?                  @db.VarChar(80)
+  assessedAt DateTime?
+  decision   ReviewImageDecision?
+  decidedBy  String?
+  decidedAt  DateTime?
+  createdAt  DateTime                 @default(now())
+  updatedAt  DateTime                 @updatedAt
+
+  @@unique([reviewId, imageKey])
+  /// Hàng chờ admin: ảnh AI nghi ngờ mà chưa ai quyết.
+  @@index([decision, aiVerdict])
+  @@map("review_image_assessments")
+}
+
+enum ReviewImageAiVerdict {
+  SUITABLE
+  NEEDS_REVIEW
+  UNSUITABLE
+}
+
+enum ReviewImageDecision {
+  APPROVED
+  REJECTED
 }
 
 // ============================================================
