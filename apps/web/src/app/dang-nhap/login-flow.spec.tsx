@@ -185,7 +185,7 @@ describe('/dang-nhap — mặt tiền trang', () => {
     mocks.config.mockResolvedValue({ loginZaloFirst: true, newCustomer: { welcomeVoucher: { amount: 70000, minOrder: 199000 } } });
     const { container } = mount(<LoginPage />);
     await flush();
-    expect(container.querySelector('[data-testid="login-benefit"]')!.textContent).toContain('khi đăng nhập Zalo');
+    expect(container.querySelector('[data-testid="login-benefit"]')!.textContent).toBe('Đăng nhập Zalo để nhận ưu đãi thành viên.');
     const buttons = Array.from(container.querySelectorAll('button'));
     expect(buttons[0]!.textContent).toBe('Đăng nhập với Zalo');
     expect(container.querySelector('input[type="email"]')).toBeNull();
@@ -200,16 +200,16 @@ describe('/dang-nhap — mặt tiền trang', () => {
     expect(container.querySelector('[data-testid="login-benefit"]')).toBeNull();
   });
 
-  it('nói lợi ích khi cấu hình công khai có mã chào mừng, con số lấy từ cấu hình', async () => {
+  it('nói lợi ích (lời mời đăng nhập Zalo, không nêu số tiền) khi cấu hình công khai có mã chào mừng', async () => {
     mocks.config.mockResolvedValue({ loginZaloFirst: true, newCustomer: { welcomeVoucher: { amount: 70000, minOrder: 199000 } } });
     const { container } = mount(<LoginPage />);
     await flush();
     const benefit = container.querySelector('[data-testid="login-benefit"]');
     expect(benefit).not.toBeNull();
-    expect(benefit!.textContent).toContain('70.000đ');
-    expect(benefit!.textContent).toContain('199.000đ');
+    expect(benefit!.textContent).not.toContain('70.000');
+    expect(benefit!.textContent).not.toContain('199.000');
     // Tài khoản Email mới không nhận mã chào mừng: dòng lợi ích phải gắn với đăng nhập Zalo.
-    expect(benefit!.textContent).toContain('khi đăng nhập Zalo');
+    expect(benefit!.textContent).toBe('Đăng nhập Zalo để nhận ưu đãi thành viên.');
   });
 
   it.each([

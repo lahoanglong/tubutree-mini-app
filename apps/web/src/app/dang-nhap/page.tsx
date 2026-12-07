@@ -67,7 +67,7 @@ function LoginInner() {
   // Mã chào mừng chỉ cấp cho tài khoản Zalo (hoặc có SĐT); tài khoản Email mới không nhận (isRealUser). Zalo chỉ là cách đăng nhập được mời khi cờ máy chủ loginZaloFirst bật (tắt có chủ ý khi Zalo web chưa duyệt), nên chỉ lúc đó mới hứa mã.
   const benefit =
     welcome && welcome.amount > 0 && zaloFirst
-      ? `${homeText.newGift.title} khi đăng nhập Zalo: ${homeText.newGift.voucherAmount(formatVnd(welcome.amount))}${welcome.minOrder > 0 ? `, ${homeText.newGift.voucherMinOrder(formatVnd(welcome.minOrder)).toLowerCase()}` : ''}.`
+      ? 'Đăng nhập Zalo để nhận ưu đãi thành viên.'
       : null;
   const miniAppUrl = miniAppLink(returnTo);
   const loginTracked = useRef(false);

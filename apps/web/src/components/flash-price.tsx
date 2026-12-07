@@ -51,8 +51,8 @@ export function PdpPrice({ product }: { product: PricedProduct & { variations: P
  * `pdp-price` vẫn nghĩa là "giá lớn thường".
  */
 function PriceRow({ pricing, flash, member = null }: { pricing: VariationPricing; flash: boolean; member?: MemberPriceView | null }) {
-  if (member) return <MemberPriceRow member={member} />;
   const strikeAllowed = useShowStrikePrice();
+  if (member) return <MemberPriceRow member={member} />;
   // Chưa đăng nhập: chỉ giá đang bán, không giá gốc gạch và nhãn %, trừ Giờ vàng (UX-01).
   const showSale = pricing.hasSale && (flash || strikeAllowed);
   const deal = flash || showSale;
