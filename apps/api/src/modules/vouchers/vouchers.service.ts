@@ -231,6 +231,8 @@ export class VouchersService {
       role: 'CUSTOMER',
       orders: { none: COUNTED_ORDER_WHERE },
       mergedIntoId: null,
+      // Tài khoản bị khoá trong 24h đầu không nhận voucher chào mừng (sinh nhật, win-back, mốc, đơn hai đã lọc isBlocked ở SQL).
+      isBlocked: false,
       ...REAL_USER_WHERE,
     };
   }
