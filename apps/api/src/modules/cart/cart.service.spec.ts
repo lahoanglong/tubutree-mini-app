@@ -361,6 +361,7 @@ describe('CartService guard tồn kho', () => {
     expect(result).toEqual({
       items: [],
       couponCode: null,
+      couponSource: null,
       couponNotice: null,
       couponRemoved: null,
       subtotal: 0,
@@ -913,7 +914,7 @@ describe('CartService guard tồn kho', () => {
     expect(validateAndCompute).toHaveBeenCalledWith('SAVE', 'u1', 100000, [{ productId: 'p2', total: 100000 }]);
     expect(validateAndCompute).not.toHaveBeenCalledWith('SAVE', 'u1', 180000, expect.anything());
     // Lưu mã đã chuẩn hoá (ADMINOPS-7) — giỏ/đơn luôn mang đúng Coupon.code.
-    expect(prisma.cart.upsert).toHaveBeenCalledWith({ where: { userId: 'u1' }, update: { couponCode: 'SAVE', couponSource: null }, create: { userId: 'u1', couponCode: 'SAVE' } });
+    expect(prisma.cart.upsert).toHaveBeenCalledWith({ where: { userId: 'u1' }, update: { couponCode: 'SAVE', couponSource: null }, create: { userId: 'u1', couponCode: 'SAVE', couponSource: null } });
   });
 
   describe('D2-03: gõ mã thẻ hộp hàng (mã CLAIM) ở giỏ', () => {
@@ -946,7 +947,7 @@ describe('CartService guard tồn kho', () => {
       );
       expect(claimHiddenForCart).toHaveBeenCalledWith('u1', 'SHOPEE-AB12');
       expect(order.slice(0, 2)).toEqual(['claim', 'validate']);
-      expect(prisma.cart.upsert).toHaveBeenCalledWith({ where: { userId: 'u1' }, update: { couponCode: 'SHOPEE-AB12', couponSource: null }, create: { userId: 'u1', couponCode: 'SHOPEE-AB12' } });
+      expect(prisma.cart.upsert).toHaveBeenCalledWith({ where: { userId: 'u1' }, update: { couponCode: 'SHOPEE-AB12', couponSource: null }, create: { userId: 'u1', couponCode: 'SHOPEE-AB12', couponSource: null } });
     });
 
     it('nhận mã bị từ chối (thẻ đã có người nhận, khách cũ...) → báo đúng lý do, không lưu mã vào giỏ', async () => {

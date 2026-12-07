@@ -64,8 +64,13 @@ export interface MemberPricesResponse {
   eligible: boolean;
   /** Nhãn do cấu hình; chỉ có khi `eligible`. */
   label?: MemberPriceLabel;
+  /** Giỏ HIỆN TẠI của khách có cho máy chủ tự áp mã khi thêm hàng không (ô mã trống hoặc đang là mã tự áp, khách chưa gỡ). Giao diện chỉ được hứa "tự áp" khi true. */
+  autoApply?: boolean;
   items: MemberPriceItem[];
 }
+
+/** Mã tự áp được phép ghi khi ô mã trống hoặc đang là mã AUTO; không bao giờ đè mã khách tự chọn, không áp lại khi khách đã gỡ ('OFF'). */
+export const autoApplyAllowed = (s: { code: string | null; source: string | null }): boolean => s.source !== 'OFF' && (s.code === null || s.source === 'AUTO');
 
 const NOT_ELIGIBLE: MemberPricesResponse = { eligible: false, items: [] };
 
@@ -144,7 +149,7 @@ export class MemberPricingService {
     if (!(await this.isExistingCustomer(userId))) return NOT_ELIGIBLE;
 
     const ids = [...new Set(productIds)].slice(0, MEMBER_PRICE_MAX_PRODUCTS);
-    if (ids.length === 0) return { eligible: true, items: [] };
+    if (ids.length === 0) return { eligible: true, autoApply: false, items: [] };
 
     // Hàng Tubu đang bán: mã mua chung / mã của Tubu không áp cho hàng gian hàng đối tác (cart/partner-goods).
     const where: Prisma.ProductWhereInput = { id: { in: ids }, storefrontId: null, ...channelProductWhere(PUBLIC_PRODUCT_WHERE) };
@@ -203,6 +208,8 @@ export class MemberPricingService {
       const it = priceOne(id);
       if (it) items.push(it);
     }
-    return { eligible: true, label: label === 'MEMBER' ? 'MEMBER' : 'AFTER_VOUCHER', items };
+    const cart = await this.prisma.cart.findUnique({ where: { userId }, select: { couponCode: true, couponSource: true } });
+    const autoApply = autoApplyAllowed({ code: cart?.couponCode ?? null, source: cart?.couponSource ?? null });
+    return { eligible: true, label: label === 'MEMBER' ? 'MEMBER' : 'AFTER_VOUCHER', autoApply, items };
   }
 }

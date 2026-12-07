@@ -37,6 +37,7 @@ function build(wallet: WalletCoupon[]) {
     user: { findUnique: jest.fn().mockResolvedValue({ id: 'u1', phone: '0900000001', zaloId: 'z1', phoneVerifiedAt: null, isBlocked: false, mergedIntoId: null, tierId: null, role: 'CUSTOMER' }) },
     order: { findFirst: jest.fn().mockResolvedValue({ id: 'o1' }) },
     posPointCredit: { findFirst: jest.fn().mockResolvedValue(null) },
+    cart: { findUnique: jest.fn().mockResolvedValue(null) },
     product: { findMany: jest.fn().mockResolvedValue([{ id: 'p1', basePrice: 100_000, salePrice: null, storefrontId: null }]) },
     variation: { findMany: jest.fn().mockResolvedValue([{ id: 'v1', sku: 'A', productId: 'p1', retailPrice: 100_000, salePrice: null, stock: 9 }]) },
     coupon: {
