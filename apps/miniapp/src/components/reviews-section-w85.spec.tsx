@@ -92,4 +92,33 @@ describe('ReviewsSection (W85: ảnh từ khách đã mua, chip Từ sàn TMĐT,
     fireEvent.click(screen.getByRole('button', { name: /Từ sàn TMĐT/ }));
     await waitFor(() => expect(mocks.fetchReviews).toHaveBeenCalledWith('nuoc-rua-chen', 'marketplace'));
   });
+
+  // UX-13 (đợt 12/12): đánh giá nhập từ sàn có createdAt = ngày nhập cho cả lô; ngày hiện ra phải là ngày khách viết trên sàn.
+  it('UX-13: đánh giá từ sàn hiện ngày viết trên sàn (externalReviewedAt), thiếu thì rơi về createdAt', async () => {
+    const base = { rating: 5, images: [], videoUrl: null, author: 'n***9', verifiedPurchase: true, source: 'SHOPEE' };
+    mocks.fetchReviews.mockResolvedValue({
+      average: 5,
+      count: 2,
+      photoCount: 0,
+      videoCount: 0,
+      distribution: { 5: 2, 4: 0, 3: 0, 2: 0, 1: 0 },
+      sourceCounts: { all: 2, withPhoto: 0, marketplace: 2, app: 0 },
+      mediaGallery: [],
+      items: [
+        { ...base, id: 'sp1', comment: 'tốt một', createdAt: '2026-12-02T01:00:00.000Z', externalReviewedAt: '2025-05-15T03:00:00.000Z' },
+        { ...base, id: 'sp2', comment: 'tốt hai', createdAt: '2026-10-01T03:00:00.000Z', externalReviewedAt: null },
+      ],
+    });
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={qc}>
+        <ReviewsSection slug="nuoc-rua-chen" />
+      </QueryClientProvider>,
+    );
+    await waitFor(() => expect(screen.getByText('tốt một')).toBeTruthy());
+    const text = document.body.textContent!;
+    expect(text).toContain('15/05/2025');
+    expect(text).toContain('01/10/2026');
+    expect(text).not.toContain('02/12/2026');
+  });
 });
