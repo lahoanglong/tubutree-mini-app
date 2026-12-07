@@ -91,6 +91,19 @@ describe('luật chuỗi: khuôn và độ dài', () => {
   });
 });
 
+describe('q tìm kiếm: chặn dãy số kể cả khi ngăn bằng ký tự ngoài [ .()-] (Opus MED)', () => {
+  it('search_performed.q và search_result_clicked.q từ chối "0912_345_678", "091/234/5678", "091–234–5678", "sdt0912345678"; chữ tìm kiếm thường qua', () => {
+    for (const q of ['0912_345_678', '091/234/5678', '091\u2013234\u20135678', '091\u2212234\u22125678', 'sdt0912345678']) {
+      expect([q, v('search_performed', { q, resultsCount: 1 })]).toEqual([q, 'bad_value']);
+      expect([q, v('search_result_clicked', { q, position: 1, source: 'x', slug: 's' })]).toEqual([q, 'bad_value']);
+    }
+    for (const q of ['nước rửa chén', 'tinh dầu sả 100ml', 'bàn chải tre']) {
+      expect(v('search_performed', { q, resultsCount: 1 })).toBe('ok');
+      expect(v('search_result_clicked', { q, position: 1, source: 'x', slug: 's' })).toBe('ok');
+    }
+  });
+});
+
 describe('thứ tự phán quyết và giá trị rỗng', () => {
   it('props thiếu hẳn (undefined) tương đương {}: sự kiện không có khoá bắt buộc qua, có khoá bắt buộc thì missing_key', () => {
     expect(checkEventProps('app_opened', undefined)).toBe('ok');
@@ -138,8 +151,19 @@ describe('looksLikePii — ngưỡng', () => {
     for (const s of ['(091) 234-5678', '091 - 234 - 5678', '091) 234 5678', '+84 (912) 345 - 678']) expect(looksLikePii(s)).toBe(true);
   });
 
+  // Opus NO_GO (HIGH): số ngắn đứng cạnh SĐT làm cả dãy thành 11-12 chữ số sai dạng nên SĐT nằm trong lọt qua. Kiểm theo cửa sổ nhóm số.
+  it('SĐT đứng cạnh số ngắn (1–2 chữ số, ngăn 1–3 ký tự) vẫn bị bắt, cả hai phía', () => {
+    for (const s of ['0912345678 - 12', '12 - 0912345678', '(1) 0912345678', '0912345678 (12)', '0912345678 12', '1 0912345678', '5 - 0912345678', 'Q.1 - 0912345678', '09123456789 - 1']) {
+      expect([s, looksLikePii(s)]).toEqual([s, true]);
+    }
+  });
+
+  it('dương tính giả ĐÃ BIẾT (chấp nhận, hậu quả là bỏ sự kiện): khoảng giá "84.000 - 120.000" và "07-12-2026 20:30"', () => {
+    for (const s of ['84.000 - 120.000', '84.000 - 1.200.000', '07-12-2026 20:30']) expect([s, looksLikePii(s)]).toEqual([s, true]);
+  });
+
   it('không dương tính giả khi nới dấu ngăn: ngày giờ, mã đơn, uuid, dãy số không bắt đầu 0/84, nhóm ngăn dài quá 3 ký tự', () => {
-    for (const s of ['2026-12-07 20:30', '07-12-2026', 'TB-2026-1207-0001', '3f2b0a91-0123-4567-8901-a23456789012', '123 - 456 - 789 - 012', '1.2.3.4.5.6.7.8.9', '091 ---- 234 ---- 5678']) expect(looksLikePii(s)).toBe(false);
+    for (const s of ['2026-12-07 20:30', '07-12-2026', 'TB-2026-1207-0001', '3f2b0a91-0123-4567-8901-a23456789012', '123 - 456 - 789 - 012', '1.2.3.4.5.6.7.8.9', '091 -- 234 -- 5678', '091 ---- 234 ---- 5678']) expect(looksLikePii(s)).toBe(false);
   });
 
   it('email phải có "@" kèm tên miền có đuôi chữ; "@" đơn lẻ hay thiếu đuôi thì không', () => {

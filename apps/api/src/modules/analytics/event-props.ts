@@ -55,6 +55,11 @@ const ID = str(/^[A-Za-z0-9_-]{1,64}$/);
 const COUNT = int(0, 500);
 const AGE_DAYS = int(0, 3650);
 const VND = int(0, 1_000_000_000);
+/**
+ * Cụm khách gõ tự do: ≤ 100 ký tự và không chứa dãy 6+ chữ số dù ngăn bằng ký tự nào (isShareableSearchTerm, như search_zero_result). Chuỗi mà
+ * looksLikePii nhận ra (SĐT/email) vẫn qua luật này để checkEventProps trả đúng 'pii'; chuỗi chỉ lọt khỏi looksLikePii (ngăn bằng '/', '_', gạch unicode...) bị 'bad_value'.
+ */
+const SEARCH_Q: Rule = (v) => text(100)(v) && (looksLikePii(v as string) || isShareableSearchTerm(v as string));
 const PAYMENT_METHOD = str(/^[A-Za-z_]{2,32}$/);
 const num = (min: number, max: number): Rule => (v) => typeof v === 'number' && Number.isFinite(v) && v >= min && v <= max;
 /** Khoảng theo từng tên số đo kiểm thêm ở `vitals/vitals-rules.ts` (isPlausibleVital). */
@@ -108,8 +113,8 @@ export const CLIENT_EVENT_RULES: Record<ClientEventName, EventRule> = {
   reorder_clicked: { props: { source: TOKEN, orderCode: ID, variationId: ID } },
   reorder_completed: { props: { source: TOKEN, added: COUNT, skipped: COUNT } },
   reorder_reminder_cta: { props: { notificationId: ID } },
-  search_performed: { props: { q: text(100), resultsCount: int(0, 100_000) } },
-  search_result_clicked: { props: { q: text(100), position: int(0, 1000), source: TOKEN, slug: SLUG } },
+  search_performed: { props: { q: SEARCH_Q, resultsCount: int(0, 100_000) } },
+  search_result_clicked: { props: { q: SEARCH_Q, position: int(0, 1000), source: TOKEN, slug: SLUG } },
   filter_applied: { props: { type: TOKEN } },
   ext_claim_scan: { props: { result: TOKEN, parsed: TOKEN } },
   ext_claim_phone: { props: { result: TOKEN } },
@@ -194,7 +199,7 @@ export const CLIENT_EVENT_RULES: Record<ClientEventName, EventRule> = {
  * Dãy 9 tới 12 chữ số đứng riêng (có thể ngăn bằng 1–3 ký tự dấu cách, chấm, gạch, ngoặc: "(091) 234-5678", "091 - 234 - 5678"), không dính chữ hay số hai đầu: chuỗi số trong id/uuid
  * dính chữ nên không khớp. Sau khi bỏ dấu ngăn, bắt đầu bằng 0 hoặc 84 là dạng số điện thoại Việt Nam.
  */
-const DIGIT_RUN = /(?<![\p{L}\p{N}])\+?\d(?:[ .()-]{0,3}\d){8,11}(?![\p{L}\p{N}])/gu;
+const DIGIT_RUN = /(?<![\p{L}\p{N}])\+?\d{1,12}(?:[ .()-]{1,3}\d{1,12}){0,11}(?![\p{L}\p{N}])/gu;
 const VN_PHONE_DIGITS = /^(?:84|0)\d{9,10}$/;
 const EMAIL = /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/;
 
@@ -203,7 +208,16 @@ export function looksLikePii(raw: string): boolean {
   const s = raw.normalize('NFKC');
   if (s.includes('@') && EMAIL.test(s)) return true;
   for (const m of s.matchAll(DIGIT_RUN)) {
-    if (VN_PHONE_DIGITS.test(m[0].replace(/\D/g, ''))) return true;
+    // Kiểm theo cửa sổ nhóm số liền nhau, không theo cả lần khớp: số ngắn đứng cạnh SĐT ("0912345678 - 12", "(1) 0912345678") kéo cả dãy thành
+    // 11–12 chữ số sai dạng, và matchAll chạy tiếp từ cuối lần khớp nên không thử lại SĐT nằm bên trong.
+    const groups = m[0].match(/\d+/g) ?? [];
+    for (let i = 0; i < groups.length; i += 1) {
+      let digits = '';
+      for (let j = i; j < groups.length && digits.length <= 12; j += 1) {
+        digits += groups[j];
+        if (VN_PHONE_DIGITS.test(digits)) return true;
+      }
+    }
   }
   return false;
 }
