@@ -25,6 +25,7 @@
     "wp-image:sync": "tsx scripts/wp-image-sync.ts",
     "blog:import-articles": "tsx scripts/import-blog-articles.ts",
     "articles:import-health": "tsx scripts/import-health-articles.ts",
+    "images:import": "tsx scripts/import-product-images.ts",
     "price:audit": "tsx scripts/audit-price-hygiene.ts",
     "price:sheet-diff": "tsx scripts/price-sheet-diff.ts",
     "reviews:audit-match": "tsx scripts/audit-review-product-match.ts",
